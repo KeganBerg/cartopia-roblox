@@ -479,7 +479,9 @@ local function island(i: number): { Piece }
 	-- The flag.
 	post(out, "RingPole", 3.4, 2.6, 2.4, 13, 0.4, STEEL, "Metal", { lod = "both" })
 	for k = 0, 3 do
-		box(out, "RingFlag", "Block", 4.4 + k * 1.4, 14, 2.4 + 0.22 * math.sin(k * 1.4), 1.45, 3 - k * 0.15, 0.14, if i == 1 then "#8e4bd8" else "#ff9628", "Fabric", { lod = "both", ry = 0.2 * math.cos(k * 1.4) })
+		-- (Each strip runs from where the last one ends, so the wave has no gaps.)
+		local z0, z1 = 0.22 * math.sin(k * 1.4), 0.22 * math.sin((k + 1) * 1.4)
+		box(out, "RingFlag", "Block", 4.3 + k * 1.4, 14, 2.4 + (z0 + z1) / 2, math.sqrt(1.4 ^ 2 + (z1 - z0) ^ 2) + 0.06, 3 - k * 0.15, 0.14, if i == 1 then "#8e4bd8" else "#ff9628", "Fabric", { lod = "both", ry = -math.atan2(z1 - z0, 1.4) })
 	end
 	box(out, "RingKnob", "Ball", 3.4, 15.8, 2.4, 0.7, 0.7, 0.7, "#c9a227", "Metal", { lod = "near" })
 	return out

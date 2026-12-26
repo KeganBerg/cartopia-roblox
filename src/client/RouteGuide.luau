@@ -127,8 +127,9 @@ end
 -- `start` (where the car is now), in the route's colour. parent: the HUD's Root.
 -- opts.laps: the points go round a circuit that many times (the raceway): no road arrows (its
 -- lines and kerbs show the way) and the map draws one lap (opts.outline: the lap's shape).
+-- opts.noRoad: no road arrows (a winding track, where straight lines between the rings miss it).
 -- opts.mapOnly: just the map (a ski run, client/SkiRuns: its gates show the way).
-function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: Color3, opts: { laps: number?, outline: { Vector3 }?, mapOnly: boolean?, noArrow: boolean? }?)
+function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: Color3, opts: { laps: number?, outline: { Vector3 }?, mapOnly: boolean?, noArrow: boolean?, noRoad: boolean? }?)
 	RouteGuide.hide()
 	color = c
 	path = { start }
@@ -140,7 +141,7 @@ function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: 
 		return
 	end
 	local laps = opts and opts.laps or 1
-	if laps <= 1 and not (opts and opts.mapOnly) then
+	if laps <= 1 and not (opts and (opts.mapOnly or opts.noRoad)) then
 		-- Arrows on the road (the start's piece at the first checkpoint's height).
 		local nodes = table.clone(path)
 		nodes[1] = Vector3.new(start.X, path[2].Y, start.Z)

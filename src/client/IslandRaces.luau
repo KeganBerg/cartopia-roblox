@@ -521,6 +521,14 @@ local function build(Races: any, cfg: Cfg): any
 				info.line = function(): string?
 					return placeLine(race)
 				end
+			elseif Races.rivals then
+				-- (A winding track: the map draws its real line, and its poles show the way.)
+				info.outline = {}
+				local path = Races.path(race)
+				for i = 1, #path, 3 do
+					table.insert(info.outline, Vector3.new(path[i][1], 0, path[i][3]))
+				end
+				table.insert(info.outline, Vector3.new(path[#path][1], 0, path[#path][3]))
 			end
 			if e.leg then
 				info.leg = `{e.leg}/{e.of}`

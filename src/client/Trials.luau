@@ -198,7 +198,7 @@ local function drawRings()
 	local color = Color3.fromHex(route.color)
 	local n = #points
 	local laps = route.laps or route.loop
-	local label = if nextIdx == n then "FINISH" else `{nextIdx}/{n}`
+	local label = if nextIdx == n then "FINISH" else `{nextIdx}/{n - 1}`
 	if laps and laps > 1 and nextIdx < n then
 		-- Laps: the start line's ring says which lap comes next; the rest are plain.
 		local per = n // laps
@@ -535,7 +535,7 @@ local function onEvent(e: any)
 		end
 		if route.notes then
 			-- (Pace notes call the turns, client/PaceNotes: the round arrow would sit on top of them.)
-			opts = { noArrow = true }
+			opts = { noArrow = true, noRoad = route.outline ~= nil, outline = route.outline }
 		end
 		if #points > 0 then
 			RouteGuide.show(root(), from, points, Color3.fromHex(route.color), opts)
