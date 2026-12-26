@@ -1,6 +1,6 @@
 --!strict
 -- The Sundown Badlands' gold nuggets on the client (shared/DesertNuggets; client/Finds draws and
--- counts them): craggy lumps of bright gold, some still in their white quartz, with a warm light
+-- counts them): chunky lumps of bright gold, some still in their white quartz, with a warm light
 -- and a few sparkles so they catch the eye from a distance. The counter shows only while in the
 -- desert (client/Desert sets InDesert); tapping it opens the tracker (client/Panels/Nuggets).
 --
@@ -16,41 +16,32 @@ local GOLD = { Color3.fromHex("#ffc21f"), Color3.fromHex("#f2a516"), Color3.from
 local QUARTZ = { Color3.fromHex("#fff8ee"), Color3.fromHex("#f0dcc8") }
 local part = Finds.part
 local ROUND = Vector3.new(1, 1, 1)
--- The modelled lump's three golds (tools/models/props/nuggets.mjs): the facets that stand out and
--- face up, the rest, the ones down in the hollows.
-local FACETS = { gold = Color3.fromHex("#ffb300"), bright = Color3.fromHex("#ffcb2e"), deep = Color3.fromHex("#e08a00") }
-local CUTS = { "a", "b", "c" }
+local CUTS = { "a", "b", "c" } -- the modelled lumps (tools/models/props/nuggets.mjs)
+local SHINE = Color3.fromHex("#ffa90a")
 
--- A craggy lump of gold, one of three cuts: nil until its meshes have reached this player.
-local function crag(m: Model, cut: string): Part?
-	for key in FACETS do
-		local id = `nuggets:{cut}:{key}`
-		if not Builder.has(id) or not Builder.complete(id) then
-			return nil
+-- One of the modelled pieces, dressed: nil until its mesh has reached this player.
+local function sculpt(m: Model, id: string, name: string, colour: Color3, material: Enum.Material, shine: number): Part?
+	local key = `nuggets:{id}`
+	if not Builder.has(key) or not Builder.complete(key) then
+		return nil
+	end
+	local built = Builder.build(key)
+	for _, d in if built then built:GetDescendants() else {} do
+		if d:IsA("BasePart") then
+			d.Name = name
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+			d.Material = material
+			d.Reflectance = shine
+			d.Color = colour
+			d.Parent = m
+			return d :: any
 		end
 	end
-	local body: BasePart? = nil
-	for key, colour in FACETS do
-		local built = Builder.build(`nuggets:{cut}:{key}`)
-		for _, d in if built then built:GetDescendants() else {} do
-			if d:IsA("BasePart") then
-				d.Name = "Gold"
-				d.Anchored = true
-				d.CanCollide = false
-				d.CanQuery = false
-				d.CanTouch = false
-				d.CastShadow = false
-				d.Material = Enum.Material.SmoothPlastic
-				d.Reflectance = if key == "bright" then 0.3 else 0.16
-				d.Color = colour
-				d.Parent = m
-				if key == "gold" then
-					body = d
-				end
-			end
-		end
-	end
-	return body :: any
+	return nil
 end
 
 -- The simple one drawn till then: its lumps, where, how big, how turned, which gold.
@@ -71,13 +62,16 @@ local LUMPS = {
 
 local function nugget(m: Model, s: any): Part
 	-- (Each one always the same cut, picked by its name.)
-	local body: Part? = crag(m, CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS])
+	local body: Part? = sculpt(m, CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS], "Gold", SHINE, Enum.Material.SmoothPlastic, 0.2)
 	for _, l in if body then {} else LUMPS do
 		local p = part(m, "Gold", ROUND, CFrame.new(l[1], l[2], l[3]) * CFrame.Angles(0.15, l[7], l[7]), GOLD[l[8]], Vector3.new(l[4], l[5], l[6]))
 		p.Reflectance = 0.12
 		body = body or p
 	end
-	if s.kind == "quartz" then
+	local quartz = if s.kind == "quartz" then sculpt(m, "quartz", "Quartz", QUARTZ[1], Enum.Material.Glass, 0.1) else nil
+	if quartz then
+		quartz.Transparency = 0.08
+	elseif s.kind == "quartz" then
 		-- Pointed white crystals growing out of one end (a square prism turned on its corner, a
 		-- smaller one for its tip).
 		for i, q in { { -0.75, 0.75, 0.1, 0.5, 1.3 }, { -1.15, 0.3, 0.25, 1.0, 1.1 }, { -0.95, 0.35, -0.35, 0.8, 1.0 }, { 0.85, -0.6, 0.35, -2.2, 0.9 } } do
