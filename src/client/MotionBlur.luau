@@ -7,13 +7,16 @@
 --     soft disc in the rim's colour fades in over its face, with a darker hub disc in the middle,
 --     the way a fast wheel looks in a photo. Every car whose wheels turn gets it, the player's own
 --     too.
---   - Fast cars: a car moving fast ACROSS THE SCREEN leaves a short smear behind it: a few faint
---     copies of its body, each fainter and further back along the way it's moving on screen. It
---     goes by the car's motion relative to the camera, as real motion blur does, so a car driving
---     alongside the player stays sharp and an oncoming one smears. The player's own driven car is
---     never smeared (it stays crisp in front of the camera), and parked cars aren't either.
+--   - Fast cars: a car moving fast ACROSS THE SCREEN leaves a short soft streak off its back edge,
+--     in its own colours (roof, body, sills). Each streak is a camera-facing Beam wearing a round
+--     soft glow picture, its middle at the car's edge, so it fades out every way with no edge
+--     anywhere, and the half inside the car is hidden by the car. (See-through copies of the car
+--     were tried first: up close they always read as steps, Studio 2026-12-26.) It goes by the
+--     car's motion relative to the camera, as real motion blur does, so a car driving alongside
+--     the player stays sharp and an oncoming one streaks. The player's own driven car never does
+--     (it stays crisp in front of the camera), and parked cars don't either.
 --
--- Phones and low graphics get the wheel blur only (the smear copies cost parts).
+-- Phones and low graphics get the wheel blur only (see-through streaks cost the most there).
 --
 -- It hangs off shared/Models/Wheels: every time a car's wheels are put in place (Wheels.into, for
 -- traffic, other players, rivals and the driven car alike) Wheels.placed tells this module where
@@ -32,7 +35,7 @@ local MotionBlur = {}
 -- fully blurred. 14 is about 25 studs a second on a usual wheel; 42 is where five spokes start to
 -- strobe at 60 frames a second.
 local SPIN_FROM, SPIN_FULL = 14, 42
-local RIM_MAX = 0.8 -- the rim disc's opacity when fully blurred (the spokes still show through)
+local RIM_MAX = 0.7 -- the rim disc's opacity when fully blurred (the spokes still show through)
 local HUB_MAX = 0.6
 local RIM_SHARE = 0.68 -- the rim's radius, a share of the tyre's, when it can't be measured
 local HUB_SHARE = 0.42 -- the hub disc, a share of the rim's radius
@@ -44,17 +47,20 @@ local SMEAR_MIN = 0.4 -- shorter than this isn't worth drawing
 local ACROSS_FROM, ACROSS_FULL = 35, 95 -- studs a second across the screen: starts, full
 local MOVE_FROM, MOVE_FULL = 25, 50 -- and the car's own speed (a parked car never smears)
 local NEAR = 260 -- studs from the camera
-local MAX_CARS = 4 -- the nearest this many smearing cars get copies
--- Each copy's opacity, nearest first (spaced evenly back): many faint ones close together, so
--- they read as one soft streak and no single copy's edge shows.
-local COPIES = { 0.16, 0.13, 0.1, 0.07, 0.045, 0.025 }
-local PIECES = 8 -- the car's biggest this many pieces make up a copy
-local COPY_KEEP = 3 -- seconds a car's copies are kept, unused, before they're let go
+local MAX_CARS = 6 -- the nearest this many get streaks
+-- The streaks up the car: how far up it (0 ground, 1 roof), how tall (a share of its height) and
+-- how solid each is at its middle. They overlap, so together they read as one.
+local BANDS = {
+	{ at = 0.2, tall = 0.6, alpha = 0.4 },
+	{ at = 0.48, tall = 0.8, alpha = 0.6 },
+	{ at = 0.78, tall = 0.6, alpha = 0.32 },
+}
+local SOFT = "rbxasset://textures/particles/forcefield_glow_main.dds" -- a round glow, soft to nothing
 local FRESH = 3 -- frames since a car was last placed that it still counts as on show
 local STALE = 2 -- seconds after which a car not placed any more is forgotten
 
 type Disc = { rim: Part, hub: Part, out: number, front: boolean, centre: Vector3, outward: number }
-type Copy = { parts: { BasePart }, from: { BasePart } }
+type Streak = { holder: Part, from: { Attachment }, to: { Attachment }, beams: { Beam }, low: Vector3, high: Vector3 }
 type Entry = {
 	base: CFrame,
 	seen: number,
@@ -63,9 +69,8 @@ type Entry = {
 	discsOn: boolean,
 	rimRadius: number,
 	rimColour: Color3,
-	copies: { Copy }?,
-	copiesOn: boolean,
-	copiesUsed: number,
+	streak: Streak?,
+	streakOn: boolean,
 	lastLocal: Vector3?,
 	lastPos: Vector3?,
 	across: Vector3, -- smoothed motion across the screen, studs a second, in world space
@@ -189,6 +194,8 @@ local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
 	end
 	local radius = r.radius
 	rimR = if measured then math.clamp(rimR, radius * 0.45, radius * 0.86) else radius * RIM_SHARE
+	-- A spinning rim is its spokes and the dark gaps between them mixed: never a plain pale plate.
+	rimColour = rimColour:Lerp(Color3.new(0.08, 0.08, 0.09), 0.35)
 	e.rimRadius = rimR
 	e.rimColour = rimColour
 	local hubColour = rimColour:Lerp(Color3.new(0.08, 0.08, 0.09), 0.45)
@@ -209,72 +216,78 @@ local function hideDiscs(e: Entry)
 	e.discsOn = false
 end
 
--- A copy of the car's biggest pieces, for the smear.
-local function makeCopy(r: Wheels.Rig): Copy?
-	local list: { BasePart } = {}
+-- A car's streaks: one Beam per band, in the colour of the biggest piece at that height.
+local function makeStreak(r: Wheels.Rig, base: CFrame): Streak?
+	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
+	type Piece = { y: number, size: number, colour: Color3 }
+	local pieces: { Piece } = {}
 	for _, p in r.parts do
-		if p.Parent and p.Transparency < 0.6 then
-			table.insert(list, p)
-		end
-	end
-	table.sort(list, function(a: BasePart, b: BasePart): boolean
-		local sa, sb = a.Size, b.Size
-		return sa.X * sa.Y * sa.Z > sb.X * sb.Y * sb.Z
-	end)
-	local copy: Copy = { parts = {}, from = {} }
-	for n = 1, math.min(PIECES, #list) do
-		local p = list[n]
-		local ok, g = pcall(function()
-			return p:Clone()
-		end)
-		if not ok or not g then
+		if not p.Parent or p.Transparency > 0.9 then
 			continue
 		end
-		local part = g :: BasePart
-		for _, d in part:GetDescendants() do
-			-- Only what draws its surface stays: no lights, sounds, welds, labels or emitters.
-			if not (d:IsA("SurfaceAppearance") or d:IsA("DataModelMesh")) then
-				d:Destroy()
+		local rel = base:ToObjectSpace(p.CFrame)
+		local half = Vector3.new(reach(rel, p.Size, "X"), reach(rel, p.Size, "Y"), reach(rel, p.Size, "Z"))
+		low, high = low:Min(rel.Position - half), high:Max(rel.Position + half)
+		table.insert(pieces, { y = rel.Position.Y, size = half.X * half.Y * half.Z, colour = p.Color })
+	end
+	if #pieces == 0 then
+		return nil
+	end
+	table.sort(pieces, function(a: Piece, b: Piece): boolean
+		return a.size > b.size
+	end)
+	local holder = Instance.new("Part")
+	holder.Name = "Smear"
+	holder.Size = Vector3.one
+	holder.Transparency = 1
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.CastShadow = false
+	local streak: Streak = { holder = holder, from = {}, to = {}, beams = {}, low = low, high = high }
+	local height = high.Y - low.Y
+	for _, band in BANDS do
+		local y = low.Y + height * band.at
+		local colour = pieces[1].colour
+		for _, piece in pieces do
+			if math.abs(piece.y - y) < height * 0.2 then
+				colour = piece.colour
+				break
 			end
 		end
-		for k in part:GetAttributes() do
-			part:SetAttribute(k, nil)
-		end
-		part.Name = "Smear"
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Transparency = 1
-		part.Parent = getFolder()
-		table.insert(copy.parts, part)
-		table.insert(copy.from, p)
+		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+		a.Parent, b.Parent = holder, holder
+		local beam = Instance.new("Beam")
+		beam.Texture = SOFT
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = 1
+		beam.TextureSpeed = 0
+		beam.FaceCamera = true
+		beam.Segments = 1
+		beam.Width0, beam.Width1 = height * band.tall, height * band.tall
+		beam.Color = ColorSequence.new(colour)
+		beam.LightEmission = 0
+		beam.LightInfluence = 1 -- lit like the car, so it never glows at night
+		beam.Transparency = NumberSequence.new(1)
+		beam.Enabled = false
+		beam.Attachment0, beam.Attachment1 = a, b
+		beam.Parent = holder
+		table.insert(streak.from, a)
+		table.insert(streak.to, b)
+		table.insert(streak.beams, beam)
 	end
-	return if #copy.parts > 0 then copy else nil
+	holder.Parent = getFolder()
+	return streak
 end
 
-local function hideCopies(e: Entry)
-	if e.copiesOn and e.copies then
-		for _, c in e.copies do
-			for _, p in c.parts do
-				p.Transparency = 1
-			end
+local function hideStreak(e: Entry)
+	if e.streakOn and e.streak then
+		for _, b in e.streak.beams do
+			b.Enabled = false
 		end
 	end
-	e.copiesOn = false
-end
-
-local function dropCopies(e: Entry)
-	if e.copies then
-		for _, c in e.copies do
-			for _, p in c.parts do
-				p:Destroy()
-			end
-		end
-	end
-	e.copies = nil
-	e.copiesOn = false
+	e.streakOn = false
 end
 
 local function forget(e: Entry)
@@ -285,7 +298,11 @@ local function forget(e: Entry)
 		end
 	end
 	e.discs = nil
-	dropCopies(e)
+	if e.streak then
+		e.streak.holder:Destroy()
+	end
+	e.streak = nil
+	e.streakOn = false
 end
 
 local function onPlaced(r: Wheels.Rig, base: CFrame)
@@ -299,9 +316,8 @@ local function onPlaced(r: Wheels.Rig, base: CFrame)
 			discsOn = false,
 			rimRadius = 0,
 			rimColour = Color3.new(),
-			copies = nil,
-			copiesOn = false,
-			copiesUsed = 0,
+			streak = nil,
+			streakOn = false,
 			lastLocal = nil,
 			lastPos = nil,
 			across = Vector3.zero,
@@ -370,40 +386,33 @@ local function track(e: Entry, cam: CFrame, eyeStep: Vector3, dt: number)
 	e.speed += ((pos - lastPos).Magnitude / dt - e.speed) * k
 end
 
-local function smear(r: Wheels.Rig, e: Entry, strength: number, moved: { BasePart }, cfs: { CFrame })
+local function smear(r: Wheels.Rig, e: Entry, strength: number)
 	local length = math.min(e.across.Magnitude * SHUTTER, SMEAR_MAX)
 	if length < SMEAR_MIN or strength <= 0.01 then
-		hideCopies(e)
+		hideStreak(e)
 		return
 	end
-	local copies: { Copy } = e.copies or {}
-	e.copies = copies
-	if #copies < #COPIES then
-		-- One copy a frame, so a car coming into view never costs a hitch.
-		local c = makeCopy(r)
-		if c then
-			table.insert(copies, c)
-		end
+	local streak = e.streak or makeStreak(r, e.base)
+	e.streak = streak
+	if not streak then
+		return
 	end
-	local back = -e.across.Unit * length
-	for n, c in copies do
-		local shift = CFrame.new(back * (n / #COPIES))
-		local alpha = COPIES[n] * strength
-		for j, p in c.parts do
-			local from = c.from[j]
-			if not from.Parent then
-				continue
-			end
-			table.insert(moved, p)
-			table.insert(cfs, shift * from.CFrame)
-			local t = 1 - (1 - from.Transparency) * (1 - from.LocalTransparencyModifier) * alpha
-			if math.abs(p.Transparency - t) > 0.01 then
-				p.Transparency = t
-			end
-		end
+	local back = -e.across.Unit
+	-- How far the car's own edge is from its middle, that way.
+	local way = e.base:VectorToObjectSpace(back)
+	local low, high = streak.low, streak.high
+	local edge = math.abs(way.X) * (high.X - low.X) / 2 + math.abs(way.Z) * (high.Z - low.Z) / 2
+	streak.holder.CFrame = CFrame.new(e.base.Position)
+	for n, band in BANDS do
+		local mid = Vector3.new((low.X + high.X) / 2, low.Y + (high.Y - low.Y) * band.at, (low.Z + high.Z) / 2)
+		local at = e.base * mid + back * (edge * 0.92)
+		streak.from[n].WorldPosition = at - back * length
+		streak.to[n].WorldPosition = at + back * length
+		local beam = streak.beams[n]
+		beam.Transparency = NumberSequence.new(1 - band.alpha * strength)
+		beam.Enabled = true
 	end
-	e.copiesOn = true
-	e.copiesUsed = os.clock()
+	e.streakOn = true
 end
 
 local lastStep = os.clock()
@@ -440,13 +449,13 @@ local function step()
 		if frame - e.frame > FRESH or not first:IsDescendantOf(workspace) then
 			-- Not being moved now (too far off to turn its wheels, parked, or put away): nothing drawn.
 			hideDiscs(e)
-			hideCopies(e)
+			hideStreak(e)
 			e.lastLocal, e.lastPos = nil, nil
 			continue
 		end
 		wheels(r, e, moved, cfs)
 		if (r :: Wheels.Rig).own or isLow then
-			hideCopies(e)
+			hideStreak(e)
 			continue
 		end
 		if cut then
@@ -461,10 +470,7 @@ local function step()
 		if strength > 0.01 then
 			table.insert(cands, { r = r, e = e, strength = strength, dist = dist })
 		else
-			hideCopies(e)
-			if e.copies and now - e.copiesUsed > COPY_KEEP then
-				dropCopies(e)
-			end
+			hideStreak(e)
 		end
 	end
 	table.sort(cands, function(a: Cand, b: Cand): boolean
@@ -472,9 +478,9 @@ local function step()
 	end)
 	for n, c in cands do
 		if n <= MAX_CARS then
-			smear(c.r, c.e, c.strength, moved, cfs)
+			smear(c.r, c.e, c.strength)
 		else
-			hideCopies(c.e)
+			hideStreak(c.e)
 		end
 	end
 	if #moved > 0 then
@@ -488,7 +494,7 @@ local function step()
 		for r, e in entries do
 			cars += 1
 			spun += if e.discsOn then 1 else 0
-			smeared += if e.copiesOn then 1 else 0
+			smeared += if e.streakOn then 1 else 0
 			own = own or ((r :: Wheels.Rig).own == true and frame - e.frame <= FRESH)
 		end
 		local f = folder :: Folder
