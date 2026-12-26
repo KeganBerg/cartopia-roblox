@@ -122,6 +122,7 @@ function Panel.open(ctx: any, arg: any): Instance
 				if d:IsA("BasePart") then
 					d.Color = Color3.fromHex("#0b1622")
 					d.Material = Enum.Material.SmoothPlastic
+					d.MaterialVariant = ""
 					if d:IsA("MeshPart") then
 						d.TextureID = ""
 					end
