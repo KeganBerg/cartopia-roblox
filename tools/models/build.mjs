@@ -14,6 +14,7 @@
 //
 // One web unit is SCALE studs: a car is about 12 studs long, a tile 20.
 
+import { ROLES as DOG_ROLES } from './props/dogs.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -582,7 +583,9 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
+    const thin = model.id.startsWith('dogs:') ? 0.005 : THIN
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -609,7 +612,7 @@ export function convert(data) {
       const look = lookId(piece.look, paint.has(i), model.kind === 'building')
       const add = (kind, p, axes, size, extra) => {
         const q = quat(axes)
-        parts.push([kind, ...p.map((x) => x * SCALE), ...q, ...size.map((x) => Math.max(THIN, x * SCALE)), look, ...(extra ? [extra] : [])])
+        parts.push([kind, ...p.map((x) => x * SCALE), ...q, ...size.map((x) => Math.max(thin, x * SCALE)), look, ...(extra ? [extra] : [])])
         stats.parts++
       }
       if (model.kind === 'season') return seasonPiece(geo, piece, T, add)
@@ -650,7 +653,7 @@ export function convert(data) {
         const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
         let m = cleaned.get(ck)
         if (!m) {
-          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('avatar:'))
+          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1420,7 +1423,7 @@ Meshes.MESHES = {
   for (const pk of list) {
     const asset = assets[pk.name] ?? 0
     writeFileSync(join(GLB_DIR, `${pk.name}.glb`), glb(pk.meshes))
-    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') ? ', late = true' : ''
+    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' ? ', late = true' : ''
     for (const m of pk.meshes) mesh += `\t[${str(m.key)}] = { asset = ${asset}, size = Vector3.new(${m.size.map((x) => num(x * SCALE)).join(', ')})${lazy} },\n`
   }
   mesh += '}\n\nreturn Meshes\n'
@@ -1452,35 +1455,54 @@ export function loadModels(file) {
       at = end + 1
     }
   }
-  addProps(data, 'bones')
-  addProps(data, 'avatar')
+  addBones(data)
+  addDogs(data)
+  addAvatars(data)
   return data
 }
 
 // The Catacombs' bone models (tools/models/props/bones.mjs, Roblox only, not drawn by the web
 // game): each "bones:<name>" one mesh in studs, its dark insides told apart by vertex colour (so
 // they come out as a second, dark mesh), all in one pack. Kept exactly as modelled (already
-// simplified there). The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs,
-// "avatar:<name>") go the same way, in a pack of their own.
+// simplified there).
 const BONE_DARK = [0.16, 0.11, 0.07]
-export function addProps(data, pack) {
-  const file = join(HERE, `props/${pack}.json`)
-  if (!existsSync(file) || data.models.some((m) => m.id.startsWith(`${pack}:`))) return
-  for (const b of JSON.parse(readFileSync(file, 'utf8'))) {
-    const pos = [], nrm = [], col = [], idx = []
-    for (const [key, sub] of Object.entries(b.subs)) {
-      const base = pos.length / 3
-      const c = key === 'dark' ? BONE_DARK : [1, 1, 1]
-      pos.push(...sub.pos)
-      nrm.push(...sub.nrm)
-      for (let v = 0; v < sub.pos.length / 3; v++) col.push(...c)
-      idx.push(...sub.idx.map((v) => v + base))
-    }
-    data.geos.push({ type: 'BufferGeometry', params: {}, pos, idx, nrm, col })
-    // (Studs, so a tenth of a web unit.)
-    const m = [1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1]
-    data.models.push({ id: `${pack}:${b.name}`, kind: 'piece', pieces: [{ g: data.geos.length - 1, m, look: { c: '#ffffff', o: 1 } }] })
+export function addBones(data) {
+  const file = join(HERE, 'props/bones.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('bones:'))) return
+  for (const b of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `bones:${b.name}`, b.subs, (key) => (key === 'dark' ? BONE_DARK : [1, 1, 1]))
+}
+
+// The townspeople's dogs (tools/models/props/dogs.mjs, Roblox only): each "dogs:<breed>:<piece>" a
+// mesh per colour of its coat, told apart by code colours client/Dogs swaps for the dog's own.
+export function addDogs(data) {
+  const file = join(HERE, 'props/dogs.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('dogs:'))) return
+  for (const d of JSON.parse(readFileSync(file, 'utf8'))) for (const p of d.pieces) addSculpt(data, `dogs:${d.name}:${p.name}`, p.subs, (key) => DOG_ROLES[key])
+}
+
+// The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs, Roblox only): each
+// "avatar:<name>" one white mesh, which client/TownLife colours.
+export function addAvatars(data) {
+  const file = join(HERE, 'props/avatar.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('avatar:'))) return
+  for (const p of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `avatar:${p.name}`, p.subs, () => [1, 1, 1])
+}
+
+// A model made of sculpted meshes in studs, each in its own colour.
+function addSculpt(data, id, subs, colorOf) {
+  const pos = [], nrm = [], col = [], idx = []
+  for (const [key, sub] of Object.entries(subs)) {
+    const base = pos.length / 3
+    const c = colorOf(key)
+    for (const x of sub.pos) pos.push(x)
+    for (const x of sub.nrm) nrm.push(x)
+    for (let v = 0; v < sub.pos.length / 3; v++) col.push(...c)
+    for (const v of sub.idx) idx.push(v + base)
   }
+  data.geos.push({ type: 'BufferGeometry', params: {}, pos, idx, nrm, col })
+  // (Studs, so a tenth of a web unit.)
+  const m = [1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1]
+  data.models.push({ id, kind: 'piece', pieces: [{ g: data.geos.length - 1, m, look: { c: '#ffffff', o: 1 } }] })
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

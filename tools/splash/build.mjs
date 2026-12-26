@@ -1,13 +1,15 @@
-// Turns the web game's loading screen art (scripts/splash/build.mjs and public/splash/ in the web
-// repo) into images Roblox can show, for the loading screen (src/first/LoadingScreen.luau):
+// Turns the loading screen's art into images Roblox can show (src/first/LoadingScreen.luau):
 //   - the "Cartopia" wordmark, from the web's own outline (scripts/splash/wordmark.path)
-//   - the street behind the car (tools/splash/art, rendered from the web game's own models)
-//   - every car's hero render, and its paint layer: the render's own pixels inside the paint mask,
-//     which Roblox tints with ImageColor3 the way the web multiplies the player's paint over it
-//   - the dark edge the web puts round the screen
-//   - the soft round shadow under the car (the web's radial gradient)
-//   - a sharper copy of the street for big screens, cut into tiles, as Roblox shows an
-//     image at most 1024 pixels on a side (the loading screen lays them over the 1024 one)
+//   - Main Street side on (the web's public/splash/street-<season>-day, the strip its own loader
+//     scrolls) and Meridian's skyline behind it (tools/splash/art/side/skyline-<season>.webp), each
+//     cut into tiles across, as Roblox shows an image at most 1024 pixels on a side; the loading
+//     screen lays the tiles end to end and scrolls them as one endless strip
+//   - every car side on in one sheet (tools/splash/art/side/cars, packed by pack.mjs there): the
+//     car in white paint, its paint layer (which Roblox tints with ImageColor3, the way the web
+//     multiplies the player's paint over it) and its two near wheels, which turn as it drives
+//   - a soft white round glow, tinted into the screen's clouds, sun, car shadow and exhaust
+//   - the Hub events' icons for the event strip (drawn, not emoji, which every device draws in a
+//     different spot), each cut tight to its shape so the strip can centre them on the title
 // Writes build/splash/*.png and build/splash/list.json for tools/models/upload.mjs, and
 // src/first/SplashImages.luau with the uploaded ids from tools/models/assets.json
 // ("splash:<name>"). Run it again after uploading to fill the ids in.
@@ -35,16 +37,36 @@ function wordmarkSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="${Math.round((1024 * 1150) / 4070)}" viewBox="-70 170 4070 1150"><defs><linearGradient id="g" x1="0" y1="246" x2="0" y2="1195" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff8d6"/><stop offset=".45" stop-color="#ffe066"/><stop offset="1" stop-color="#ffaa1a"/></linearGradient><path id="w" d="${path}"/></defs><use xlink:href="#w" y="60" fill="${N}" stroke="${N}" stroke-width="120" stroke-linejoin="round"/><use xlink:href="#w" fill="${N}" stroke="${N}" stroke-width="120" stroke-linejoin="round"/><use xlink:href="#w" fill="url(#g)"/></svg>`
 }
 
-// The web's inset shadow round the screen (box-shadow: inset 0 0 18vmin rgba(10,16,40,.45)).
-function vignetteSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter></defs><rect x="-60" y="-60" width="632" height="632" fill="none" stroke="rgba(10,16,40,.45)" stroke-width="150" filter="url(#b)"/></svg>`
+// A soft white round glow (a radial gradient to clear): tinted and stretched by the loading screen
+// into the clouds, the sun's glow, the car's shadow and its exhaust.
+function glowSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><radialGradient id="g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".35" stop-color="#fff" stop-opacity=".78"/><stop offset=".7" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="256" height="256" fill="url(#g)"/></svg>`
 }
 
-// The web's car shadow: radial-gradient(closest-side, rgba(10,14,30,.6), transparent) in an
-// ellipse.
-function shadowSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128"><defs><radialGradient id="g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0a0e1e" stop-opacity=".6"/><stop offset="1" stop-color="#0a0e1e" stop-opacity="0"/></radialGradient></defs><ellipse cx="256" cy="64" rx="256" ry="64" fill="url(#g)"/></svg>`
+// The Hub events' icons (Shared.HubEvents ids; "balloon" is the Snowball Fight out of winter), on
+// the 24-unit grid of tools/icons/build.mjs and in its style (the car and flag are its own).
+const EVENT_ICONS = {
+  meet: `<path d="M3 15.2c0-1.3.7-2.2 1.9-2.5l2.2-.6 2.6-3.3c.5-.6 1.2-.9 2-.9h3.6c.8 0 1.5.4 2 1l2.3 3 1.6.4c1.1.3 1.8 1.2 1.8 2.3v1.8c0 .6-.4 1-1 1H4c-.6 0-1-.4-1-1Z" fill="#a3161c" transform="translate(0 1)"/>
+<path d="M3 15.2c0-1.3.7-2.2 1.9-2.5l2.2-.6 2.6-3.3c.5-.6 1.2-.9 2-.9h3.6c.8 0 1.5.4 2 1l2.3 3 1.6.4c1.1.3 1.8 1.2 1.8 2.3v1.8c0 .6-.4 1-1 1H4c-.6 0-1-.4-1-1Z" fill="#ef3e3e"/>
+<path d="M8.6 12.1 10.6 9.6c.3-.3.6-.5 1-.5h1.6v3Zm5.8 0v-3h1.3c.4 0 .8.2 1 .5l1.9 2.5Z" fill="#bfe6ff"/>
+<path d="M5 13.4h14" stroke="#fff" stroke-opacity=".35" stroke-width=".9" stroke-linecap="round"/>
+<circle cx="7.6" cy="17.3" r="2.5" fill="#263238"/><circle cx="7.6" cy="17.3" r="1.1" fill="#cfd8dc"/>
+<circle cx="16.6" cy="17.3" r="2.5" fill="#263238"/><circle cx="16.6" cy="17.3" r="1.1" fill="#cfd8dc"/>
+<rect x="19.6" y="13.6" width="1.6" height="1.2" rx=".5" fill="#ffe082"/>`,
+  race: `<rect x="3.6" y="2" width="2.2" height="16.5" rx="1.1" fill="#455a64"/>
+<rect x="5.8" y="3" width="15" height="10.5" rx=".8" fill="#fff" stroke="#263238" stroke-width=".8"/>
+<g fill="#263238"><rect x="5.8" y="3" width="3.75" height="3.5"/><rect x="13.3" y="3" width="3.75" height="3.5"/><rect x="9.55" y="6.5" width="3.75" height="3.5"/><rect x="17.05" y="6.5" width="3.75" height="3.5"/><rect x="5.8" y="10" width="3.75" height="3.5"/><rect x="13.3" y="10" width="3.75" height="3.5"/></g>`,
+  snow: (() => {
+    const arm = (c, w) => `<g stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none">${[0, 60, 120, 180, 240, 300].map((a) => `<g transform="rotate(${a} 12 12)"><path d="M12 12V2.6"/><path d="M12 6.2 9.4 3.8M12 6.2l2.6-2.4M12 9.4l-2.2-2M12 9.4l2.2-2"/></g>`).join('')}</g>`
+    return `<g transform="translate(0 1)">${arm('#1676d2', 2.6)}</g>${arm('#8fd3ff', 2.2)}<circle cx="12" cy="12" r="2.2" fill="#fff"/>`
+  })(),
+  balloon: `<path d="M12 18.6c.4 1.2-.9 1.8-.3 2.9.4.8-.4 1.3-.8 1.6" stroke="#90a4ae" stroke-width=".9" fill="none" stroke-linecap="round"/>
+<path d="M12 1.6c4.3 0 7.2 3.4 7.2 7.6 0 4.6-3.6 8.9-7.2 8.9S4.8 13.8 4.8 9.2c0-4.2 2.9-7.6 7.2-7.6Z" fill="#0d5fb3" transform="translate(0 1)"/>
+<path d="M12 1.6c4.3 0 7.2 3.4 7.2 7.6 0 4.6-3.6 8.9-7.2 8.9S4.8 13.8 4.8 9.2c0-4.2 2.9-7.6 7.2-7.6Z" fill="#35a8ff"/>
+<path d="M10.6 18h2.8l-.5 1.4h-1.8Z" fill="#1676d2"/>
+<path d="M8.2 5.4a4.6 4.6 0 0 1 3-1.9" stroke="#fff" stroke-opacity=".8" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="7.9" cy="8" r=".9" fill="#fff" opacity=".7"/>`,
 }
+const ICON_CELL = 128
 
 const list = []
 async function emit(key, image) {
@@ -55,89 +77,96 @@ async function emit(key, image) {
   list.push({ key, name: `${key}-${hash}`, file })
 }
 
-// Cuts a big picture into cols x rows tiles of at most 1024 pixels, each overlapping its
-// neighbours by a few pixels so no seam shows. Records where each sits, as shares of the whole.
-const tiles = {}
+// Cuts a strip that repeats end to end into `cols` tiles across, each overlapping the next by a few
+// pixels so no seam shows, at most 1024 pixels on a side. Records where each starts and how wide
+// it is, as shares of the strip, and the strip's size.
+const strips = {}
 const OVERLAP = 3
-async function emitTiles(key, buffer, cols, rows) {
+async function emitStrip(key, file, cols) {
+  const buffer = await sharp(file).ensureAlpha().png().toBuffer()
   const { width: W, height: H } = await sharp(buffer).metadata()
-  tiles[key] = []
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x0 = Math.max(0, Math.floor((c * W) / cols) - OVERLAP)
-      const y0 = Math.max(0, Math.floor((r * H) / rows) - OVERLAP)
-      const x1 = Math.min(W, Math.ceil(((c + 1) * W) / cols) + OVERLAP)
-      const y1 = Math.min(H, Math.ceil(((r + 1) * H) / rows) + OVERLAP)
-      const n = r * cols + c + 1
-      const tile = sharp(buffer).extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }).resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
-      await emit(`${key}-t${n}`, tile)
-      tiles[key].push({ key: `${key}-t${n}`, x: x0 / W, y: y0 / H, w: (x1 - x0) / W, h: (y1 - y0) / H })
-    }
+  strips[key] = { w: W, h: H, tiles: [] }
+  for (let c = 0; c < cols; c++) {
+    const x0 = Math.floor((c * W) / cols)
+    const x1 = Math.min(W, Math.ceil(((c + 1) * W) / cols) + OVERLAP)
+    const tile = sharp(buffer).extract({ left: x0, top: 0, width: x1 - x0, height: H }).resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
+    await emit(`${key}-t${c + 1}`, tile)
+    strips[key].tiles.push({ key: `${key}-t${c + 1}`, x: x0 / W, w: (x1 - x0) / W })
   }
 }
 
 await emit('wordmark', sharp(Buffer.from(wordmarkSvg())))
-await emit('vignette', sharp(Buffer.from(vignetteSvg())))
-await emit('shadow', sharp(Buffer.from(shadowSvg())))
-// The street behind the player's car (tools/splash/art/street-day.webp, see street.py there):
-// once as one picture, and twice the size in four tiles for big screens.
-const STREET = join(HERE, 'art/street-day.webp')
-// Measured on the render with the Hot Shot in its spot (street.py car) against the one without.
-const STREET_CAR = { x: 0.4021, bottom: 0.8496, w: 0.1527 }
-await emit('street', sharp(STREET).resize(1024, 1024, { fit: 'inside' }))
-await emitTiles('street', await sharp(STREET).png().toBuffer(), 2, 2)
-const cars = readdirSync(join(web, 'public/splash'))
-  .map((f) => f.match(/^hero-([a-z0-9]+)-mask\.webp$/)?.[1])
-  .filter(Boolean)
-  .sort()
-const size = {}
-for (const id of cars) {
-  const hero = sharp(join(web, 'public/splash', `hero-${id}.webp`)).ensureAlpha()
-  const { data, info } = await hero.clone().raw().toBuffer({ resolveWithObject: true })
-  const mask = await sharp(join(web, 'public/splash', `hero-${id}-mask.webp`)).ensureAlpha().resize(info.width, info.height, { fit: 'fill' }).raw().toBuffer()
-  const paint = Buffer.alloc(data.length)
-  for (let i = 0; i < data.length; i += 4) {
-    paint[i] = data[i]
-    paint[i + 1] = data[i + 1]
-    paint[i + 2] = data[i + 2]
-    paint[i + 3] = Math.round((data[i + 3] * mask[i + 3]) / 255)
+await emit('glow', sharp(Buffer.from(glowSvg())))
+const pick = (dir, name) => (existsSync(join(dir, name(season))) ? join(dir, name(season)) : join(dir, name('winter')))
+await emitStrip('street', pick(join(web, 'public/splash'), (s) => `street-${s}-day.webp`), 5)
+await emitStrip('skyline', pick(join(HERE, 'art/side'), (s) => `skyline-${s}.webp`), 4)
+// The event icons in one sheet, each drawn big, cut tight to its shape, fitted in its cell and
+// recorded by that tight box, so its box's middle is its shape's middle.
+const eventIcons = {}
+{
+  const names = Object.keys(EVENT_ICONS)
+  const cells = []
+  for (const [i, name] of names.entries()) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 24 24">${EVENT_ICONS[name]}</svg>`
+    const tight = await sharp(Buffer.from(svg)).trim({ threshold: 1 }).png().toBuffer()
+    const fit = await sharp(tight).resize(ICON_CELL - 4, ICON_CELL - 4, { fit: 'inside' }).png().toBuffer()
+    const { width, height } = await sharp(fit).metadata()
+    const x = i * ICON_CELL + Math.floor((ICON_CELL - width) / 2)
+    const y = Math.floor((ICON_CELL - height) / 2)
+    cells.push({ input: fit, left: x, top: y })
+    eventIcons[name] = [x, y, width, height]
   }
-  size[id] = [info.width, info.height]
-  await emit(`car-${id}`, hero)
-  await emit(`paint-${id}`, sharp(paint, { raw: { width: info.width, height: info.height, channels: 4 } }))
+  await emit('events', sharp({ create: { width: ICON_CELL * names.length, height: ICON_CELL, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(cells))
 }
+const SIDE = join(HERE, 'art/side')
+const sideCars = JSON.parse(readFileSync(join(SIDE, 'cars.json'), 'utf8'))
+const cars = Object.keys(sideCars).filter((c) => existsSync(join(SIDE, 'cars', `${c}.webp`))).sort()
+for (const c of cars) await emit(`side-${c}`, sharp(join(SIDE, 'cars', `${c}.webp`)))
 writeFileSync(join(OUT, 'list.json'), JSON.stringify(list, null, 1))
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
 // The image inside each uploaded decal, where tools/models/resolve-images.mjs has found it.
 const IMAGES = join(ROOT, 'tools/models/images.json')
 const images = existsSync(IMAGES) ? JSON.parse(readFileSync(IMAGES, 'utf8')) : {}
-const imageOf = (decal) => (decal ? images[decal] ?? decal : 0)
-const id = (key) => imageOf(assets[`splash:${list.find((e) => e.key === key).name}`])
+const decalOf = (key) => assets[`splash:${list.find((e) => e.key === key).name}`]
+const id = (key) => {
+  const decal = decalOf(key)
+  return decal ? images[decal] ?? decal : 0
+}
+// Whether every picture is the image's own id (found by resolve-images or in Studio), so the
+// client can show them from its first frame without the server looking them up (server/Splash).
+const baked = list.every((e) => {
+  const decal = decalOf(e.key)
+  return decal && images[decal]
+})
+const r = (v) => +v.toFixed(5)
+const rect = (b) => `{ ${b.join(', ')} }`
 const lines = [
   '--!strict',
-  '-- Generated by tools/splash/build.mjs from the web game\'s loading screen art; do not edit.',
+  '-- Generated by tools/splash/build.mjs from the loading screen\'s art; do not edit.',
   '-- Image ids (0 until tools/models/upload.mjs uploads them; the loading screen then draws its own',
-  `-- stand-ins). SEASON is the one baked into Shared.Models.Catalog.`,
+  '-- stand-ins). SEASON is the one baked into Shared.Models.Catalog.',
   '',
   'return {',
   `\tSEASON = "${season}",`,
+  '\t-- Whether every id below is already the image\'s own (no lookup needed, server/Splash).',
+  `\tbaked = ${baked},`,
   `\twordmark = ${id('wordmark')},`,
-  `\tvignette = ${id('vignette')},`,
-  `\tshadow = ${id('shadow')},`,
-  `\tstreet = ${id('street')},`,
-  '\t-- Where the Hot Shot sits in the street picture (shares of its width and height): its middle,',
-  '\t-- the bottom of its wheels and its width. Other cars scale against it by their render width.',
-  `\tstreetCar = { x = ${STREET_CAR.x}, bottom = ${STREET_CAR.bottom}, w = ${STREET_CAR.w} },`,
-  '\tstreetAspect = 16 / 9,',
-  '\t-- A sharper copy of the street for big screens: tiles laid over the picture of the same',
-  '\t-- name, each at x, y and w by h as shares of the whole.',
-  '\ttiles = {',
-  ...Object.entries(tiles).map(([k, ts]) => `\t\t["${k}"] = { ${ts.map((t) => `{ id = ${id(t.key)}, x = ${+t.x.toFixed(5)}, y = ${+t.y.toFixed(5)}, w = ${+t.w.toFixed(5)}, h = ${+t.h.toFixed(5)} }`).join(', ')} },`),
-  '\t},',
-  '\t-- Each car\'s hero render and paint layer, and the render\'s size in pixels.',
+  `\tglow = ${id('glow')},`,
+  '\t-- The Hub events\' icons in one sheet, each by its tight { x, y, w, h } box (pixels).',
+  `\tevents = { id = ${id('events')}, icons = { ${Object.entries(eventIcons).map(([k, b]) => `${k} = ${rect(b)}`).join(', ')} } },`,
+  '\t-- Strips that repeat end to end: their size in pixels, and their tiles left to right, each',
+  '\t-- starting x and w across (shares of the strip\'s width).',
+  ...Object.entries(strips).map(([k, st]) => `\t${k} = { w = ${st.w}, h = ${st.h}, tiles = { ${st.tiles.map((t) => `{ id = ${id(t.key)}, x = ${r(t.x)}, w = ${r(t.w)} }`).join(', ')} } },`),
+  '\t-- Each car side on, in one sheet: the car (white paint), its paint layer and its two near',
+  '\t-- wheels, as { x, y, w, h } boxes in the sheet (pixels), each wheel\'s centre on the car (cx, cy)',
+  '\t-- and the wheels\' radius. The car\'s box size is its size on screen at scale 1.',
   '\tcars = {',
-  ...cars.map((c) => `\t\t${c} = { car = ${id(`car-${c}`)}, paint = ${id(`paint-${c}`)}, w = ${size[c][0]}, h = ${size[c][1]} },`),
+  ...cars.map((c) => {
+    const m = sideCars[c]
+    const wh = m.wheels.map((w) => `{ rect = ${rect(w.rect)}, cx = ${w.x}, cy = ${w.y} }`).join(', ')
+    return `\t\t${c} = { sheet = ${id(`side-${c}`)}, car = ${rect(m.car)}, paint = ${rect(m.paint)}, wheels = { ${wh} }, r = ${m.r} },`
+  }),
   '\t},',
   '}',
   '',

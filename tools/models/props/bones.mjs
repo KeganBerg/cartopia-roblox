@@ -25,51 +25,51 @@ const { MeshoptSimplifier } = createRequire(join(ROOT, 'tools/models/package.jso
 // ---------------------------------------------------------------------------------------------
 // Distance fields
 
-const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z)
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+export const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z)
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 // Smooth union / intersection (k: how wide the blend, in studs).
-function smin(a, b, k) {
+export function smin(a, b, k) {
   if (k <= 0) return Math.min(a, b)
   const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1)
   return b + (a - b) * h - k * h * (1 - h)
 }
-const smax = (a, b, k) => -smin(-a, -b, k)
+export const smax = (a, b, k) => -smin(-a, -b, k)
 
-function ellipsoid(px, py, pz, c, r) {
+export function ellipsoid(px, py, pz, c, r) {
   const x = (px - c[0]) / r[0], y = (py - c[1]) / r[1], z = (pz - c[2]) / r[2]
   const k0 = len3(x, y, z)
   const k1 = len3(x / r[0], y / r[1], z / r[2])
   return k1 < 1e-9 ? -Math.min(...r) : (k0 * (k0 - 1)) / k1
 }
 // A capsule from a to b, radius ra at a and rb at b (a round cone, near enough).
-function capsule(px, py, pz, a, b, ra, rb = ra) {
+export function capsule(px, py, pz, a, b, ra, rb = ra) {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2]
   const qx = px - a[0], qy = py - a[1], qz = pz - a[2]
   const t = clamp((qx * bx + qy * by + qz * bz) / (bx * bx + by * by + bz * bz), 0, 1)
   return len3(qx - bx * t, qy - by * t, qz - bz * t) - (ra + (rb - ra) * t)
 }
 // A box of half-size h with its edges rounded by r.
-function roundBox(px, py, pz, h, r) {
+export function roundBox(px, py, pz, h, r) {
   const qx = Math.abs(px) - h[0] + r, qy = Math.abs(py) - h[1] + r, qz = Math.abs(pz) - h[2] + r
   return len3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r
 }
 // Shapes as functions of a point, so they can be combined.
-const E = (c, r) => (x, y, z) => ellipsoid(x, y, z, c, r)
-const S = (c, r) => (x, y, z) => len3(x - c[0], y - c[1], z - c[2]) - r
-const C = (a, b, ra, rb) => (x, y, z) => capsule(x, y, z, a, b, ra, rb)
-const union = (k, ...fs) => (x, y, z) => {
+export const E = (c, r) => (x, y, z) => ellipsoid(x, y, z, c, r)
+export const S = (c, r) => (x, y, z) => len3(x - c[0], y - c[1], z - c[2]) - r
+export const C = (a, b, ra, rb) => (x, y, z) => capsule(x, y, z, a, b, ra, rb)
+export const union = (k, ...fs) => (x, y, z) => {
   let d = fs[0](x, y, z)
   for (let i = 1; i < fs.length; i++) d = smin(d, fs[i](x, y, z), k)
   return d
 }
-const cut = (k, f, ...gs) => (x, y, z) => {
+export const cut = (k, f, ...gs) => (x, y, z) => {
   let d = f(x, y, z)
   for (const g of gs) d = smax(d, -g(x, y, z), k)
   return d
 }
 // A shape moved and turned: f drawn with its origin at o, turned yaw about y, then pitch about x,
 // then roll about z (radians).
-function place(f, o, yaw = 0, pitch = 0, roll = 0) {
+export function place(f, o, yaw = 0, pitch = 0, roll = 0) {
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll)
   return (x, y, z) => {
     let px = x - o[0], py = y - o[1], pz = z - o[2]
@@ -81,7 +81,7 @@ function place(f, o, yaw = 0, pitch = 0, roll = 0) {
   }
 }
 // A chain of capsules through points (ribs, a jawbone), radius r.
-const chain = (k, pts, r) => union(k, ...pts.slice(1).map((p, i) => C(pts[i], p, Array.isArray(r) ? r[i] : r, Array.isArray(r) ? r[i + 1] : r)))
+export const chain = (k, pts, r) => union(k, ...pts.slice(1).map((p, i) => C(pts[i], p, Array.isArray(r) ? r[i] : r, Array.isArray(r) ? r[i + 1] : r)))
 
 let seed = 11
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -353,7 +353,7 @@ function sittingField() {
 // ---------------------------------------------------------------------------------------------
 // Surface nets
 
-function mesh(shape) {
+export function mesh(shape) {
   const { f, lo, hi, step } = shape
   const nx = Math.ceil((hi[0] - lo[0]) / step) + 1, ny = Math.ceil((hi[1] - lo[1]) / step) + 1, nz = Math.ceil((hi[2] - lo[2]) / step) + 1
   const V = new Float32Array(nx * ny * nz)
@@ -400,17 +400,17 @@ function mesh(shape) {
   return { pos, idx }
 }
 
-const grad = (f, x, y, z, h = 0.003) => {
+export const grad = (f, x, y, z, h = 0.003) => {
   const gx = f(x + h, y, z) - f(x - h, y, z), gy = f(x, y + h, z) - f(x, y - h, z), gz = f(x, y, z + h) - f(x, y, z - h)
   const l = len3(gx, gy, gz) || 1
   return [gx / l, gy / l, gz / l]
 }
 
-const r4 = (x) => Math.round(x * 1e4) / 1e4
+export const r4 = (x) => Math.round(x * 1e4) / 1e4
 
 // A field's surface as triangles facing out (along the field's gradient), simplified to about
 // `tris` triangles: positions, and indices.
-function surface(f, shape, tris) {
+export function surface(f, shape, tris) {
   const extent = Math.max(...shape.hi.map((x, k) => x - shape.lo[k]))
   const raw = mesh({ ...shape, f })
   for (let i = 0; i < raw.idx.length; i += 3) {
