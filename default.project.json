@@ -50,6 +50,11 @@
         "EnvironmentSpecularScale": 0.4
       }
     },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "CarPaint": { "$path": "src/materials/CarPaint.model.json" },
+      "CarPaintLite": { "$path": "src/materials/CarPaintLite.model.json" }
+    },
     "HttpService": {
       "$className": "HttpService",
       "$properties": {

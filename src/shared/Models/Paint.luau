@@ -10,12 +10,47 @@ local Paint = {}
 
 local LIFT = 0.3
 
+-- Gloss paint's clear coat with metal flakes: the MaterialVariant "CarPaint" in MaterialService
+-- (src/materials, pictures from tools/paintflake). Its low roughness gives the lacquer's shine and
+-- its flakes sparkle in the sun and street lights, so the plain Reflectance drops to a trace (more,
+-- on top of Lighting's sky reflections, would wash light colours white). Phones get the softer
+-- "lite" flakes under the same name (client/PaintFlake). A variant still missing its pictures
+-- (attribute Ready false) isn't used, and the paint stays the plain gloss.
+Paint.VARIANT = "CarPaint"
+local COAT_REFLECT = 0.03
+
+local coatReady: boolean? = nil
+local function coat(): boolean
+	if coatReady == nil then
+		local ok, yes = pcall(function()
+			local v = game:GetService("MaterialService"):FindFirstChild(Paint.VARIANT)
+			return v ~= nil and v:IsA("MaterialVariant") and v:GetAttribute("Ready") == true
+		end)
+		coatReady = ok and yes == true
+	end
+	return coatReady == true
+end
+
+-- Whether gloss paint wears the flake clear coat on this server or client.
+function Paint.coated(): boolean
+	return coat()
+end
+
+-- Copies one painted part's whole finish onto another (panels, mods in the body colour).
+function Paint.copyFinish(to: BasePart, from: BasePart)
+	to.Material = from.Material
+	to.MaterialVariant = from.MaterialVariant
+	to.Reflectance = from.Reflectance
+end
+
 export type Job = { color: string, finish: string?, stripe: (string | boolean)? }
 
 -- Each finish (data.ts FINISH_LOOK): the colour it leans toward and how far, and the Roblox
 -- material closest to its shine.
-local FINISH: { [string]: { material: Enum.Material, toward: string?, lift: number, reflect: number } } = {
-	gloss = { material = Enum.Material.SmoothPlastic, lift = 0, reflect = 0.08 },
+-- coat: wears the flake clear coat (Paint.VARIANT) where it's ready. Matte, the metals and the
+-- Lucky Roll finishes keep their own character.
+local FINISH: { [string]: { material: Enum.Material, toward: string?, lift: number, reflect: number, coat: boolean? } } = {
+	gloss = { material = Enum.Material.SmoothPlastic, lift = 0, reflect = 0.08, coat = true },
 	matte = { material = Enum.Material.Plastic, lift = 0, reflect = 0 },
 	chrome = { material = Enum.Material.Foil, toward = "#ffffff", lift = 0.15, reflect = 0.35 },
 	gold = { material = Enum.Material.Foil, toward = "#ffc83d", lift = 0.62, reflect = 0.25 },
@@ -56,11 +91,15 @@ end
 function Paint.apply(model: Model, job: Job, stripes: Model?)
 	local f = FINISH[job.finish or "gloss"] or FINISH.gloss
 	local c = Paint.color(job.color, job.finish)
+	local coated = f.coat == true and coat()
+	local variant = if coated then Paint.VARIANT else ""
+	local reflect = if coated then COAT_REFLECT else f.reflect
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d:GetAttribute("Paint") then
 			d.Color = c
 			d.Material = f.material
-			d.Reflectance = f.reflect
+			d.MaterialVariant = variant
+			d.Reflectance = reflect
 		end
 	end
 	local old = model:FindFirstChild("Stripes")
@@ -76,6 +115,9 @@ function Paint.apply(model: Model, job: Job, stripes: Model?)
 			if d:IsA("BasePart") then
 				d.Color = Color3.fromHex(stripe)
 				d.Material = Enum.Material.SmoothPlastic
+				-- Under the same clear coat as the paint (on a gloss job).
+				d.MaterialVariant = variant
+				d.Reflectance = if coated then COAT_REFLECT else 0
 				-- A touch higher than the web lays them: Roblox's simpler body meshes can bulge
 				-- through a stripe lying a hair off the paint.
 				d.CFrame = at * CFrame.new(0, LIFT, 0) * d.CFrame
