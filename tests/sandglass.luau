@@ -277,7 +277,7 @@ return function(test)
 			assert(t * 16 > City.front(t) or t < 3, `caught at a steady run at {t} s`)
 		end
 		for _, q in City.GAPS do
-			assert(q.len <= 12, "a gap too wide")
+			assert(q.len <= 8, "a gap too wide")
 		end
 		assert(not City.escaped(0, 50) and not City.escaped(1000, 1003) and City.escaped(1000, 1070) and not City.escaped(1000, 1120), "the clock")
 	end)
