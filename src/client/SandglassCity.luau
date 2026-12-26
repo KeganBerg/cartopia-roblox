@@ -357,6 +357,19 @@ function BUILD.vault(r)
 	flood.CFrame = at(0, -9, 498)
 	flood.Parent = r.model
 	d.flood = flood
+	-- (Heaps riding on it, so it comes up as drifts and not a sheet.)
+	d.drifts = {}
+	for k = 1, 9 do
+		local a = k * 2.4
+		local h = heap:Clone()
+		h.Name = "VaultDrift"
+		h.Transparency = 0
+		h.Color = Color3.fromHex(if k % 2 == 0 then "#d4a96b" else "#edcd9b")
+		h.Size = Vector3.new(22 + k % 3 * 6, 4 + k % 3, 18 + k % 2 * 8)
+		h.CFrame = at(0, -30, 498)
+		h.Parent = r.model
+		table.insert(d.drifts, { part = h, cf = CFrame.new(math.sin(a) * (10 + k * 2.4), 0, math.cos(a) * (12 + k * 2.6)) * CFrame.Angles(0, a, 0) })
+	end
 	if not S.have.out then
 		showCar(r)
 	end
@@ -372,23 +385,26 @@ end
 
 function BUILD.run(r)
 	local d = r.d
-	-- The front of the sand: a rolling heap that fills the way, dust thrown up before it.
+	-- The front of the sand: a tumbling slope of it, low at its toe and up to the roof behind, dust
+	-- thrown up before it. Each lump { part, side, up, back (studs behind the toe), turn }.
 	d.front = {}
-	for k = 1, 5 do
-		local p = Instance.new("Part")
-		p.Name = "SandFront"
-		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
-		p.CastShadow = false
-		p.Material = Enum.Material.Sand
-		p.Color = Color3.fromHex(if k % 2 == 0 then Sand.C.sand else Sand.C.sandDark)
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = p
-		p.Size = Vector3.new(17, 22 - k, 18)
-		p.Transparency = 1
-		p.CFrame = at(56, -40, 480)
-		p.Parent = r.model
-		table.insert(d.front, p)
+	for row = 0, 8 do
+		for k = 0, 1 do
+			local p = Instance.new("Part")
+			p.Name = "SandFront"
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.CastShadow = false
+			p.Material = Enum.Material.Sand
+			p.Color = Color3.fromHex(if (row + k) % 2 == 0 then "#e3bd84" else "#dfb77c")
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+			p.Size = Vector3.new(15 + (row + k) % 3, 4.6 + row * 0.5, 13 + row * 0.6)
+			p.Transparency = 1
+			p.CFrame = at(56, -40, 480)
+			p.Parent = r.model
+			table.insert(d.front, { part = p, side = (k - 0.5) * 6 + math.sin(row * 2.3) * 1.2, up = row * 1.55 + k * 0.5 - 0.6, back = 4 + row * 2.9 + k * 1.3, turn = row * 0.9 + k * 2.1 })
+		end
 	end
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
@@ -401,7 +417,7 @@ function BUILD.run(r)
 	e.SpreadAngle = Vector2.new(40, 40)
 	e.Rate = 30
 	e.Enabled = false
-	e.Parent = d.front[1]
+	e.Parent = d.front[2].part
 	d.dust = e
 	-- The stones the roof lets go.
 	d.falls = {}
@@ -561,7 +577,7 @@ local function showCard(left: number, me: number, sand: number)
 		local time = Ui.text({ Name = "Time", Text = "", TextSize = 32, Position = UDim2.fromOffset(56, 4), Size = UDim2.new(1, -112, 0, 38), Stroke = 2, ZIndex = 21, Parent = face })
 		local bar = Ui.new("Frame", { Name = "Way", Position = UDim2.fromOffset(16, 47), Size = UDim2.new(1, -32, 0, 14), BackgroundColor3 = Color3.fromHex("#22315c"), ClipsDescendants = true, ZIndex = 21, Parent = face }, { Ui.round() })
 		local fill = Ui.new("Frame", { Name = "Sand", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#e0a050"), BorderSizePixel = 0, ZIndex = 22, Parent = bar }, { Ui.round() })
-		local dot = Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.fromHex("#7be08a"), BorderSizePixel = 0, ZIndex = 23, Parent = bar }, { Ui.round(), Ui.stroke(2, Color3.new(1, 1, 1)) })
+		local dot = Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Color3.fromHex("#7be08a"), BorderSizePixel = 0, ZIndex = 23, Parent = bar }, { Ui.round(), Ui.stroke(2, Color3.new(1, 1, 1)) })
 		c = { holder = shadow, time = time, fill = fill, dot = dot }
 		card = c
 		pcall(Motion.pop, shadow);
@@ -636,10 +652,13 @@ local function stepRun(dt: number, p: Vector3, root: BasePart)
 	if r and r.ready then
 		local d = r.d
 		d.dust.Enabled = front > 0
-		for k, q in d.front do
-			local fu, fy, fv, yaw = City.pointAt(math.max(0, front - 6 - (k - 1) * 9))
-			q.Transparency = if front > 0 then 0 else 1
-			q.CFrame = at(fu, fy + 6 + math.sin(os.clock() * 5 + k) * 0.6, fv) * CFrame.Angles(0, yaw, math.sin(os.clock() * 3 + k * 2) * 0.12)
+		local clock = os.clock()
+		for _, q in d.front do
+			local fu, fy, fv, yaw = City.pointAt(math.max(0, front - q.back))
+			q.part.Transparency = if front > q.back then 0 else 1
+			-- (Rolling over itself: each lump heaves up and slumps forward in turn.)
+			local w = clock * 3.4 + q.turn
+			q.part.CFrame = at(fu, fy, fv) * CFrame.Angles(0, yaw, 0) * CFrame.new(q.side, q.up + math.sin(w) * 0.55, math.cos(w) * 1.1) * CFrame.Angles(0.42 + math.sin(w) * 0.12, math.sin(q.turn) * 0.25, math.cos(w * 0.7) * 0.1)
 		end
 		for _, f in d.falls do
 			local near = (f.spot - p).Magnitude < 130
@@ -827,7 +846,13 @@ local function stepVault(r: Room, dt: number)
 	end
 	-- And up through the floor.
 	local up = if running then math.clamp((t - 3) / 14, 0, 1) else 0
-	d.flood.CFrame = at(0, -9 + 11 * up, 498)
+	if d.up ~= up then
+		d.up = up
+		d.flood.CFrame = at(0, -9 + 8 * up, 498)
+		for _, q in d.drifts do
+			q.part.CFrame = at(0, -4.6 + 8.6 * up, 498) * q.cf
+		end
+	end
 end
 
 -- The carved signs: read out once you're near, so you know which ring each is for.

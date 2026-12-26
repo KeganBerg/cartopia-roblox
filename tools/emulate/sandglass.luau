@@ -71,11 +71,17 @@ for _, n in { "Town", "Kart", "LevelPicture" } do
 	r.Parent = remotes
 end
 remotes.Parent = game:GetService("ReplicatedStorage")
+local player = Instance.new("Player")
+Instance.new("PlayerGui").Parent = player
+game:GetService("Players").LocalPlayer = player
+player.Parent = game:GetService("Players")
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Ui = emu.require(client.Ui)
 local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
 local Cards = emu.require(client.Popups.Sandglass)
 local Sand = emu.require(game:GetService("ReplicatedStorage").Shared.Sandglass)
+local CityC = emu.require(client.SandglassCity)
+local SandC = emu.require(client.Sandglass)
 local function state(flags)
 	return Sand.decode(`f={flags}`)
 end
@@ -95,11 +101,21 @@ local CASES = {
 	song = function(ctx)
 		Cards.songCard(ctx)
 	end,
+	-- The escape's countdown, and the counter in the desert.
+	timer = function()
+		CityC._hideCard()
+		CityC._card(72, 330, 215)
+	end,
+	timerlow = function()
+		CityC._hideCard()
+		CityC._card(9, 860, 830)
+	end,
+	pill = function()
+		CityC._hideCard()
+		SandC._pill(false)
+		SandC._pill(true)
+	end,
 }
-local player = Instance.new("Player")
-Instance.new("PlayerGui").Parent = player
-game:GetService("Players").LocalPlayer = player
-player.Parent = game:GetService("Players")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
 for id, show in CASES do
 	for name, wh in SIZES do
@@ -111,7 +127,7 @@ for id, show in CASES do
 		cam.ViewportSize = Vector2.new(W, H)
 		game.Workspace.CurrentCamera = cam
 		local gui = Instance.new("ScreenGui")
-		gui.Name = "Sandglass"
+		gui.Name = "Cartopia"
 		gui.Parent = player.PlayerGui
 		local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
 		Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#2a2420"), BorderSizePixel = 0, Parent = gui })
@@ -119,6 +135,7 @@ for id, show in CASES do
 		Ui.new("UIScale", { Scale = sc, Parent = root })
 		pcall(function()
 			root.AbsoluteSize = Vector2.new(W, H)
+			root.AbsolutePosition = Vector2.new(0, 0)
 		end)
 		store.useGame.setState({ level = 12 })
 		local ctx = { gui = root, open = function() end, toast = function() end }

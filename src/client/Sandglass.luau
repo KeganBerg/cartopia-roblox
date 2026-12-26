@@ -1312,7 +1312,7 @@ function Client.start()
 						unbuild(s)
 					end
 				end
-				setBeam(S.have.dial and not finished() and not under and (dialSpot - p).Magnitude < 2600)
+				setBeam(S.have.dial == true and not finished() and not under and (dialSpot - p).Magnitude < 2600)
 				local want = loaded and step >= 1 and not finished() and not under and player:GetAttribute("InDesert") == true and RaceLock.active() ~= true
 				pcall(setPill, want)
 			end
