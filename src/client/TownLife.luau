@@ -1203,7 +1203,7 @@ local function blockyBody(d: Dresser, p: Person, hair: string, meshes: boolean)
 		for _, s in { -1, 1 } do
 			d.add(ellipsoid(m, Vector3.new(0.022, 0.034, 0.012) * K, "#0d0b0a"), HEAD, at(s * 0.026, 0.014, HEAD_D / 2 - 0.002))
 		end
-		box(HEAD, Vector3.new(0.05, 0.008, 0.01), at(0, -0.03, HEAD_D / 2 - 0.004), "#0d0b0a", true)
+		box(HEAD, Vector3.new(0.05, 0.008, 0.01), at(0, -0.03, HEAD_D / 2), "#0d0b0a", true)
 	end
 	-- Legs (bare under shorts or a skirt), a shoe a little longer than the leg is deep and its sole.
 	for _, bone in { THIGH_L, THIGH_R } do
@@ -1215,7 +1215,9 @@ local function blockyBody(d: Dresser, p: Person, hair: string, meshes: boolean)
 		box(bone, Vector3.new(LIMB, 0.01, LIMB * 1.32), at(0, -SHIN - 0.02, 0.014), if lightness(look.shoes) > 0.8 then "#c9ccd1" else "#f2f2f2", true)
 	end
 	-- Seat, belt and chest (its front wears a tee's print).
-	box(TORSO, Vector3.new(CHEST_W, 0.075, CHEST_D * 0.96), at(0, 0.025, 0), if look.skirt == "dress" then body else c.pants)
+	-- (Over tights the seat is a hair wider than the legs, or its sides would flicker against them.)
+	local seatW = if look.skirt then CHEST_W + 0.008 else CHEST_W
+	box(TORSO, Vector3.new(seatW, 0.075, CHEST_D * 0.96), at(0, 0.025, 0), if look.skirt == "dress" then body else c.pants)
 	if not look.skirt then
 		box(TORSO, Vector3.new(CHEST_W + 0.004, 0.016, CHEST_D + 0.004), at(0, 0.066, 0), "#3a3a3a")
 	end

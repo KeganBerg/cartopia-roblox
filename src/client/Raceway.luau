@@ -446,15 +446,18 @@ local function poseOf(kind: string, t: number, k: number, headT: number?): any
 	local hip, lean, nod, look = LEG, 0, 0, math.sin((headT or t) * 0.4 + k) * 0.25
 	local arms = { arm(-0.08, 0.05), arm(0.08, 0.05) }
 	if kind == "cheer" then
-		local pump = math.sin(ph * 7) * 0.25
+		local pump = math.sin(ph * 7) * 0.14
 		hip = LEG + math.max(0, math.sin(ph * 7)) * 0.03
-		arms = { arm(-2.55 - pump, -0.2), arm(2.55 + pump, -0.2) }
+		-- (Near straight up, each a little more or less forward: fans sit shoulder to shoulder, and
+		-- wider arms go through the next one's.)
+		local fwd = -0.08 - (k * 0.37) % 1 * 0.34
+		arms = { arm(-2.98 - pump, fwd), arm(2.98 + pump, fwd) }
 		nod = -0.25
 	elseif kind == "fist" then
-		arms = { arm(-0.1, 0.05), arm(2.35 + math.sin(ph * 6) * 0.35, -0.5) }
+		arms = { arm(-0.1, 0.05), arm(2.75 + math.sin(ph * 6) * 0.3, -0.5) }
 		nod = -0.15
 	elseif kind == "wave" then
-		arms = { arm(-0.1, 0.05), arm(2.5 + math.sin(ph * 4) * 0.45, -0.1) }
+		arms = { arm(-0.1, 0.05), arm(2.75 + math.sin(ph * 4) * 0.35, -0.1) }
 		nod = -0.2
 	elseif kind == "clap" then
 		local c = 0.32 + math.sin(ph * 9) * 0.14
@@ -588,7 +591,7 @@ local function rowOf(base: CFrame, len: number, seed: number, every: number): { 
 	local x = -len / 2 + 1.6
 	while x < len / 2 - 1 do
 		if rng:NextNumber() < 0.78 then
-			table.insert(out, personOf(rng, base * CFrame.new(x + rng:NextNumber(-0.25, 0.25), 0, 0)))
+			table.insert(out, personOf(rng, base * CFrame.new(x + rng:NextNumber(-0.15, 0.15), 0, 0)))
 		end
 		x += every
 	end
@@ -2548,9 +2551,9 @@ local function paddock()
 		local spots = {}
 		local frng = Random.new(919)
 		for row = 0, 3 do
-			for k = -9, 9 do
+			for k = -7, 7 do
 				if frng:NextNumber() < 0.85 then
-					local at = cf * CFrame.new(k * 2.3 + frng:NextNumber(-0.4, 0.4) + (row % 2) * 1.1, 0, -40 - row * 2.6)
+					local at = cf * CFrame.new(k * 3.1 + frng:NextNumber(-0.12, 0.12) + (row % 2) * 1.5, 0, -40 - row * 2.6)
 					table.insert(spots, at)
 				end
 			end
@@ -2812,8 +2815,8 @@ local function fanZone()
 	-- The queue for it.
 	do
 		local spots = {}
-		for k = 0, 9 do
-			local p = Vector3.new(C.X - 8 + k * 1.7, TOP, C.Z - 24 + (k % 2) * 0.6)
+		for k = 0, 6 do
+			local p = Vector3.new(C.X - 8 + k * 2.4, TOP, C.Z - 24 + (k % 2) * 0.6)
 			table.insert(spots, CFrame.lookAt(p, p + Vector3.new(1, 0, 0.5)))
 		end
 		crowdStanding(spots, 5101, true)
