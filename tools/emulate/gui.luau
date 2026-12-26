@@ -120,7 +120,7 @@ end
 -- A part as render.mjs draws it: shape, place (CFrame components), size and look.
 function Gui.partOf(d)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
-	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:IsA("CornerWedgePart") then "CornerWedge" elseif d:FindFirstChildOfClass("SpecialMesh") then "ellipsoid" else enumName(d.Shape)
+	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:IsA("CornerWedgePart") then "CornerWedge" elseif d:FindFirstChildOfClass("SpecialMesh") then (if d:FindFirstChildOfClass("SpecialMesh").MeshType.Name == "Head" then "head" else "ellipsoid") else enumName(d.Shape)
 	local surface = d:FindFirstChildOfClass("SurfaceGui")
 	if surface and surface.Enabled == false then
 		surface = nil
@@ -147,6 +147,16 @@ function Gui.partOf(d)
 			for _, t in d:GetChildren() do
 				if t:IsA("Texture") and t:GetAttribute("Pattern") then
 					table.insert(list, { image = t:GetAttribute("Pattern"), span = t.StudsPerTileU, spanV = t.StudsPerTileV, face = enumName(t.Face), color = t.Color3:ToHex(), z = t.ZIndex, offset = { t.OffsetStudsU, t.OffsetStudsV }, transparency = t.Transparency })
+				end
+			end
+			return if #list > 0 then list else nil
+		end)(),
+		-- Decals (townspeople's faces and tee prints): picture id, face and tint.
+		decals = (function()
+			local list = {}
+			for _, t in d:GetChildren() do
+				if t:IsA("Decal") then
+					table.insert(list, { texture = t.Texture, face = enumName(t.Face), color = t.Color3:ToHex(), transparency = t.Transparency })
 				end
 			end
 			return if #list > 0 then list else nil

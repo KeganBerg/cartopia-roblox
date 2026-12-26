@@ -582,7 +582,7 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -650,7 +650,7 @@ export function convert(data) {
         const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
         let m = cleaned.get(ck)
         if (!m) {
-          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:'))
+          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1452,18 +1452,20 @@ export function loadModels(file) {
       at = end + 1
     }
   }
-  addBones(data)
+  addProps(data, 'bones')
+  addProps(data, 'avatar')
   return data
 }
 
 // The Catacombs' bone models (tools/models/props/bones.mjs, Roblox only, not drawn by the web
 // game): each "bones:<name>" one mesh in studs, its dark insides told apart by vertex colour (so
 // they come out as a second, dark mesh), all in one pack. Kept exactly as modelled (already
-// simplified there).
+// simplified there). The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs,
+// "avatar:<name>") go the same way, in a pack of their own.
 const BONE_DARK = [0.16, 0.11, 0.07]
-export function addBones(data) {
-  const file = join(HERE, 'props/bones.json')
-  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('bones:'))) return
+export function addProps(data, pack) {
+  const file = join(HERE, `props/${pack}.json`)
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith(`${pack}:`))) return
   for (const b of JSON.parse(readFileSync(file, 'utf8'))) {
     const pos = [], nrm = [], col = [], idx = []
     for (const [key, sub] of Object.entries(b.subs)) {
@@ -1477,7 +1479,7 @@ export function addBones(data) {
     data.geos.push({ type: 'BufferGeometry', params: {}, pos, idx, nrm, col })
     // (Studs, so a tenth of a web unit.)
     const m = [1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1]
-    data.models.push({ id: `bones:${b.name}`, kind: 'piece', pieces: [{ g: data.geos.length - 1, m, look: { c: '#ffffff', o: 1 } }] })
+    data.models.push({ id: `${pack}:${b.name}`, kind: 'piece', pieces: [{ g: data.geos.length - 1, m, look: { c: '#ffffff', o: 1 } }] })
   }
 }
 
