@@ -58,6 +58,8 @@ local current: Item? = nil
 local currentFrame: GuiObject? = nil
 local currentSince = 0
 local freeAt = 0
+-- A reply to a tap (Notices.now) has the toast spot until then.
+local replyUntil = 0
 local started = false
 
 -- Set by client/Hud: draws a toast in the HUD's Toasts list and returns it.
@@ -177,7 +179,7 @@ end
 local function finish()
 	current = nil
 	currentFrame = nil
-	freeAt = os.clock() + Notices.GAP
+	freeAt = math.max(os.clock() + Notices.GAP, replyUntil)
 end
 
 local pump: () -> ()
@@ -343,12 +345,15 @@ end
 -- A reply to the player's own tap is about to be drawn at once: a toast in the spot goes first,
 -- so two never sit on screen together. (A card in the spot stays: the reply draws under it.)
 function Notices.now()
+	-- (Whatever is in the spot, or nothing: the next in line waits till the reply has been read,
+	-- as drawing a toast takes the one before it away.)
+	replyUntil = os.clock() + Notices.HOLD
+	freeAt = math.max(freeAt, replyUntil)
 	if current and current.kind ~= "card" then
 		if currentFrame and Notices.dropToast then
 			pcall(Notices.dropToast :: any, currentFrame)
 		end
 		finish()
-		freeAt = os.clock() + Notices.HOLD
 	end
 end
 
@@ -422,6 +427,7 @@ function Notices._reset()
 	current = nil
 	currentFrame = nil
 	freeAt = 0
+	replyUntil = 0
 end
 
 -- Runs once with the HUD: looks again a few times a second (a menu closing, a race ending, a
