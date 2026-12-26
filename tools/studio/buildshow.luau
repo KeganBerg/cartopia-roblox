@@ -73,6 +73,6 @@ local show = workspace:FindFirstChild("BuildShow")
 for _, a in (if show then show:GetChildren() else {}) do
 	local card = a:FindFirstChild("BuildCard")
 	local car = a:FindFirstChildOfClass("Model")
-	table.insert(report, `{a.Name}: car {car and car.Name or "none"}, "{card and card.Name.Text}" / "{card and card.By.Text}"`)
+	table.insert(report, `{a.Name}: car {car and car.Name or "none"}, "{card and card:FindFirstChild("Name").Text}" / "{card and card:FindFirstChild("By").Text}"`)
 end
 print("[buildshow]\n" .. table.concat(report, "\n"))
