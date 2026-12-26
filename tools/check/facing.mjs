@@ -120,7 +120,8 @@ export function checkRoom(room) {
     const front = add(S.c, n, 0.4)
     if (!inside(front)) say('screens', `${p.n} at ${at(S.c)} faces into a wall`)
     else {
-      const f = hidden(S, S.c, S.ax[others[0]], S.e[others[0]], S.ax[others[1]], S.e[others[1]], n, 1.2, new Set([best.H]))
+      // (What's on the TV, shared/HomeFurniture's raceOnTv, lies on the screen: it hides nothing.)
+      const f = hidden(S, S.c, S.ax[others[0]], S.e[others[0]], S.ax[others[1]], S.e[others[1]], n, 1.2, new Set([best.H, ...items.filter((x) => /^TvShow/.test(x.p.n))]))
       if (f > 0.5) say('screens', `${p.n} at ${at(S.c)} is hidden behind ${hidden.by} right in front of it`)
     }
   }

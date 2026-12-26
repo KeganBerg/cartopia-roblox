@@ -289,14 +289,14 @@ end
 -- What's on: a race (a plain blue screen looked like a set with no signal). Drawn over a screen
 -- whose bottom is `y`, at depth z, sw x sh: hills, the track, its white line and a car.
 local function raceOnTv(k: any, y: number, z: number, sw: number, sh: number)
-	k:box("TvHill", -sw * 0.2, y + sh * 0.4, z - 0.03, sw * 0.6, sh * 0.16, 0.04, "#2c6e49", "Neon")
-	k:box("TvGrass", 0, y, z - 0.035, sw, sh * 0.42, 0.04, "#3f8f4f", "Neon")
-	k:box("TvTrack", 0, y + sh * 0.07, z - 0.045, sw, sh * 0.25, 0.04, "#343a46", "Neon")
-	k:box("TvLine", 0, y + sh * 0.18, z - 0.055, sw * 0.94, sh * 0.02, 0.04, "#cfd8dc", "Neon")
-	k:box("TvCar", sw * 0.1, y + sh * 0.16, z - 0.07, sw * 0.26, sh * 0.12, 0.05, "#d8432f", "Neon")
-	k:box("TvCarRoof", sw * 0.09, y + sh * 0.28, z - 0.07, sw * 0.13, sh * 0.08, 0.05, "#a8301f", "Neon")
+	k:box("TvShowHill", -sw * 0.2, y + sh * 0.4, z - 0.03, sw * 0.6, sh * 0.16, 0.04, "#2c6e49", "Neon")
+	k:box("TvShowGrass", 0, y, z - 0.035, sw, sh * 0.42, 0.04, "#3f8f4f", "Neon")
+	k:box("TvShowTrack", 0, y + sh * 0.07, z - 0.045, sw, sh * 0.25, 0.04, "#343a46", "Neon")
+	k:box("TvShowLine", 0, y + sh * 0.18, z - 0.055, sw * 0.94, sh * 0.02, 0.04, "#cfd8dc", "Neon")
+	k:box("TvShowCar", sw * 0.1, y + sh * 0.16, z - 0.07, sw * 0.26, sh * 0.12, 0.05, "#d8432f", "Neon")
+	k:box("TvShowCarRoof", sw * 0.09, y + sh * 0.28, z - 0.07, sw * 0.13, sh * 0.08, 0.05, "#a8301f", "Neon")
 	for _, x in { 0.01, 0.17 } do
-		k:box("TvCarWheel", sw * x + sw * 0.01, y + sh * 0.12, z - 0.08, sw * 0.05, sh * 0.08, 0.05, "#15181d", "SmoothPlastic")
+		k:box("TvShowCarWheel", sw * x + sw * 0.01, y + sh * 0.12, z - 0.08, sw * 0.05, sh * 0.08, 0.05, "#15181d", "SmoothPlastic")
 	end
 end
 DRAW["tv-unit"] = function(k, w, d, c)
