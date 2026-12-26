@@ -201,6 +201,7 @@ stepDone("drawn")
 local SETTLE_WINDOW = 0.6 -- seconds of quiet in view before the cover lifts
 local SETTLE_PARTS = 25 -- parts in view arriving within that window that still count as quiet
 local SETTLE_MAX = 5 -- seconds step 6 may add at most
+local SETTLE_QUEUE = 100 -- downloads still waiting that count as done enough
 local VIEW_FAR = 1200 -- studs: further than this isn't "in view" (fog, far copies)
 local recent: { { t: number, p: BasePart } } = {}
 local function inView(p: BasePart): boolean
@@ -336,7 +337,11 @@ waitFor(function()
 	if now - settleAt > SETTLE_MAX then
 		return true
 	end
-	return now - settleAt >= SETTLE_WINDOW and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
+	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
+	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
+	return now - settleAt >= SETTLE_WINDOW
+		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
+		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
 end)
 addConn:Disconnect()
 recent = {}
@@ -368,6 +373,8 @@ do
 	end
 end
 screen:finish()
+-- (Pop-ups that open by themselves wait for this: client/Picking.)
+player:SetAttribute("CoverLifted", true)
 spin:Disconnect()
 -- The owner (Kegan) sees where the time went, for half a minute in the corner.
 local OWNER = 122354997
