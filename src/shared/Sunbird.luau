@@ -185,16 +185,16 @@ function Sunbird.pieces(ramp: string?, cars: number?, drop: number?): { Piece }
 	end
 	railing(A0 + AH + 0.25, Bm / 2 - 1.1, s0 + 0.3, s1 - 0.3)
 	railing(F + 0.9, Bm / 2 - 0.4, c0 + 0.4, c1)
-	-- Benches on the promenade deck behind deck B, life rings on deck A's sides.
+	-- Benches on the promenade deck behind deck B, life rings on its railing.
 	for _, sx in { -1, 1 } do
 		put("DeckBench", "Block", sx * 4, A0 + AH + 1.2, s0 + 3, 4.5, 0.3, 1.4, "#a77b4f", "WoodPlanks", { lod = "fine" })
 		put("DeckBenchLegs", "Block", sx * 4, A0 + AH + 0.65, s0 + 3, 3.8, 0.8, 1, "#2b2f33", "Metal", { lod = "fine" })
-		-- (Life rings on the wall under the lounge's windows, clear of the glass.)
+		-- (Hung on the outside of the promenade railing, clear of the lounge's windows.)
 		for k = 0, 2 do
-			local z = s0 + 6 + k * 10
-			for q = 0, 5 do
-				local a = q / 6 * math.pi * 2
-				local seg = put("LifeRing", "Block", sx * (Bm / 2 - 0.75), A0 + 1.15 + math.sin(a) * 0.75, z + math.cos(a) * 0.75, 0.25, 0.75, 0.5, if q % 2 == 0 then "#e53935" else "#f4f4f2", "SmoothPlastic", { lod = "fine" })
+			local z = s0 + 3.5 + k * 13
+			for q = 0, 7 do
+				local a = (q + 0.5) / 8 * math.pi * 2
+				local seg = put("LifeRing", "Block", sx * (Bm / 2 - 0.85), A0 + AH + 2.3 + math.sin(a) * 0.7, z + math.cos(a) * 0.7, 0.26, 0.66, 0.42, if q % 2 == 0 then "#e53935" else "#f4f4f2", "SmoothPlastic", { lod = "fine" })
 				seg.rx = -a
 			end
 		end
