@@ -31,13 +31,14 @@ Reflections.BUDGET = {
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
 Reflections.REACH = 160 -- lamps further than this from the camera get none
-Reflections.LAMP = { range = 30, brightness = 1.6 }
+-- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
+-- It hangs LIFT studs over the ground under the lamp instead.)
+Reflections.LAMP = { range = 32, brightness = 2.4, lift = 12 }
 Reflections.HEAD = { range = 75, angle = 60, brightness = 2.2, color = Color3.fromHex("#fff1d6") }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
 -- lamp so high (studs of streak per stud of height, capped).
 -- (Studio 2026-12-26: at 0.55 and Brightness 1.4 they were all but invisible.)
-Reflections.STREAK = { strength = 0.9, perHeight = 1.8, min = 10, max = 55, brightness = 3 }
-local TEX = "rbxasset://textures/particles/forcefield_glow_main.dds"
+Reflections.STREAK = { strength = 0.75, perHeight = 1.8, min = 10, max = 55, brightness = 1.6 }
 
 -- ---------- The lamps ----------
 -- Lit lamps anywhere in the world: small Neon parts named like a lamp, in a bright colour.
@@ -181,8 +182,17 @@ local function glint(i: number): Glint
 	return g
 end
 
-type Streak = { part: Part, image: ImageLabel }
+-- A streak is a soft rounded band of the lamp's colour (a Frame, so it shows at full strength: the
+-- built-in glow picture was so faint in Studio that the streaks couldn't be seen), fading out along
+-- its length away from the lamp.
+type Streak = { part: Part, image: Frame }
 local streaks: { Streak } = {}
+local FADE = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.08, 0.15),
+	NumberSequenceKeypoint.new(0.35, 0.35),
+	NumberSequenceKeypoint.new(1, 1),
+})
 local function streak(i: number): Streak
 	local s = streaks[i]
 	if not s then
@@ -192,16 +202,26 @@ local function streak(i: number): Streak
 		gui.LightInfluence = 0
 		gui.Brightness = Reflections.STREAK.brightness
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		gui.CanvasSize = Vector2.new(64, 256)
-		local image = Instance.new("ImageLabel")
-		image.BackgroundTransparency = 1
-		image.Image = TEX
-		image.Size = UDim2.fromScale(1, 1)
-		image.ImageTransparency = 1
-		image.Parent = gui
+		gui.CanvasSize = Vector2.new(64, 512)
+		local band = Instance.new("Frame")
+		band.BorderSizePixel = 0
+		band.BackgroundColor3 = Color3.new(1, 1, 1)
+		band.BackgroundTransparency = 1
+		band.AnchorPoint = Vector2.new(0.5, 0)
+		band.Position = UDim2.fromScale(0.5, 0)
+		band.Size = UDim2.fromScale(0.7, 1)
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = band
+		-- Soft along its length: brightest just past the lamp's foot, gone towards the eye.
+		local grad = Instance.new("UIGradient")
+		grad.Rotation = 90
+		grad.Transparency = FADE
+		grad.Parent = band
+		band.Parent = gui
 		gui.Parent = part
 		part.Parent = holder()
-		s = { part = part, image = image }
+		s = { part = part, image = band }
 		streaks[i] = s
 	end
 	return s
@@ -314,7 +334,9 @@ local function step(dt: number)
 	for i = 1, nl do
 		local p = lamps[i]
 		local g = glint(i)
-		g.part.CFrame = CFrame.new(p.Position - Vector3.new(0, p.Size.Y / 2 + 0.6, 0))
+		local gy = groundUnder(p)
+		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + Reflections.LAMP.lift) else p.Position.Y - p.Size.Y / 2 - 0.6
+		g.part.CFrame = CFrame.new(p.Position.X, y, p.Position.Z)
 		g.light.Color = p.Color
 		g.light.Brightness = Reflections.LAMP.brightness * fade
 	end
@@ -346,14 +368,14 @@ local function step(dt: number)
 					s.part.Size = Vector3.new(wide, 0.05, len)
 					-- From just past the point under the lamp out towards the eye.
 					s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
-					s.image.ImageColor3 = p.Color
-					s.image.ImageTransparency = 1 - strength
+					s.image.BackgroundColor3 = p.Color
+					s.image.BackgroundTransparency = 1 - strength
 				end
 			end
 		end
 	end
 	for i = ns + 1, shownStreaks do
-		streaks[i].image.ImageTransparency = 1
+		streaks[i].image.BackgroundTransparency = 1
 	end
 	shownStreaks = ns
 end

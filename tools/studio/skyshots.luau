@@ -287,7 +287,7 @@ _G.SkyShot = {
 	-- Headlights without the server's car (the test place can't hand one out): a plain body in
 	-- the avatar named Car and the Driving flag set on this client, which is all client/Reflections
 	-- looks for. Stand the avatar on the lamp road facing along it first.
-	fakeDrive = function(on)
+	fakeDrive = function(on, sideSign)
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		if not root then
@@ -301,7 +301,7 @@ _G.SkyShot = {
 			player:SetAttribute("Driving", nil)
 			return "off"
 		end
-		local spot = (lampRoad or roadTop) + Vector3.new(0, 3, 0) + along * 30
+		local spot = (lampRoad or roadTop) + Vector3.new(0, 3, 0) + along * 70
 		root.Anchored = true
 		root.CFrame = CFrame.lookAt(spot, spot - along)
 		local m = Instance.new("Model")
@@ -321,9 +321,11 @@ _G.SkyShot = {
 		if held then
 			held:Disconnect()
 		end
-		local eye = spot + along * 40 + Vector3.new(0, 12, 0)
+		-- Behind and off to one side (sideSign 1 or -1), high enough to see over the car, so no lamp
+		-- post stands between the camera and the lit road ahead.
+		local eye = spot + along * 26 + side * 16 * (sideSign or 1) + Vector3.new(0, 14, 0)
 		held = RunService.RenderStepped:Connect(function()
-			cam.CFrame = CFrame.lookAt(eye, spot - along * 50)
+			cam.CFrame = CFrame.lookAt(eye, spot - along * 45)
 			cam.Focus = CFrame.new(spot)
 		end)
 		return "on"
