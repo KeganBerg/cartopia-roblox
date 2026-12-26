@@ -960,8 +960,8 @@ local function lighthousePoint(F: Frame): Out
 			Kit.box(out, "LobsterPot", "Block", -23 + (p % 2) * 2.2, T + 0.8 + math.floor(p / 2) * 1.6, 163, 2, 1.6, 1.6, "#a88a5a", "WoodPlanks", { lod = "near" })
 		end
 	end
-	gull(out, 12, T + 0.5, 160, 2)
-	gull(out, -6, T + 3, 192, -1)
+	gull(out, 12, T, 160, 2)
+	gull(out, -6, T, 192, -1)
 	gull(out, 49, WATER + 1.6, 172, 0.5)
 	return out
 end
@@ -1029,7 +1029,7 @@ local function snapperBay(F: Frame): Out
 		Kit.barrel(out, mu - 12, JETTY, mv - 2, "#5a7a5a")
 		Kit.barrel(out, mu - 12, JETTY, mv + 1.5, nil)
 		Kit.lamp(out, -3.6, JETTY, 248, 0)
-		gull(out, mu + 7, JETTY + 13.4, mv + 3, 1)
+		gull(out, mu, JETTY + 15.8, mv + 6, 1) -- (on the roof's ridge)
 	end
 	-- Boats tied up along the jetty and the walks.
 	boat(out, 9, 160, 0.05, "#e53935", 1, true)

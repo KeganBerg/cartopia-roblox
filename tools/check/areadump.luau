@@ -677,7 +677,7 @@ if spec.pieces then
 			local r = p.r or { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
 			table.insert(parts, withGround({
 				name = `{area}.{p.n or p.name or p.tag or p.s or "Part"}#{i}`,
-				shape = if p.s == "Egg" then "Ball" elseif p.s == "Truss" then "Block" else (p.s or "Block"),
+				shape = if p.s == "Egg" then "Ball" elseif p.s == "Truss" then "Block" elseif p.s == "Mesh" then "mesh" else (p.s or "Block"),
 				size = { p.w, p.h, p.d },
 				cf = { p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9] },
 				color = hex(p.c),
