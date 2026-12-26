@@ -193,7 +193,7 @@ end)
 
 stepDone("drawn")
 -- Parts arriving from here on (streamed in, or built by the client's modules), so the cover can
--- wait for the ones the camera will see (step 6) and the owner's line can say what came in after.
+-- wait for the ones the camera will see (step 6).
 local SETTLE_WINDOW = 0.6 -- seconds of quiet in view before the cover lifts
 local SETTLE_PARTS = 25 -- parts in view arriving within that window that still count as quiet
 local SETTLE_MAX = 5 -- seconds step 6 may add at most
@@ -210,13 +210,6 @@ local function inView(p: BasePart): boolean
 	end
 	local v, on = cam:WorldToViewportPoint(pos)
 	return on and v.Z > 0
-end
-local function sourceOf(p: Instance): string
-	local top = p
-	while top.Parent and top.Parent ~= workspace do
-		top = top.Parent
-	end
-	return top.Name
 end
 local addConn = workspace.DescendantAdded:Connect(function(d)
 	if d:IsA("BasePart") then
@@ -371,40 +364,6 @@ do
 	end
 end
 screen:finish()
--- For the owner and Studio checks: parts the camera saw arrive in the 10 s after the cover lifted,
--- by where they came from (player attribute PopInfo, printed too).
-task.spawn(function()
-	local liftAt = os.clock()
-	local bySource: { [string]: number } = {}
-	local total = 0
-	local conn = workspace.DescendantAdded:Connect(function(d)
-		if d:IsA("BasePart") then
-			task.defer(function()
-				if d:IsA("BasePart") and inView(d) then
-					total += 1
-					local src = sourceOf(d)
-					bySource[src] = (bySource[src] or 0) + 1
-				end
-			end)
-		end
-	end)
-	task.wait(10)
-	conn:Disconnect()
-	local list = {}
-	for k, n in bySource do
-		table.insert(list, { k = k, n = n })
-	end
-	table.sort(list, function(a, b)
-		return a.n > b.n
-	end)
-	local top = {}
-	for i = 1, math.min(5, #list) do
-		table.insert(top, `{list[i].k} {list[i].n}`)
-	end
-	local info = string.format("%d in view in %.0fs after lift%s", total, os.clock() - liftAt, if #top > 0 then ": " .. table.concat(top, ", ") else "")
-	player:SetAttribute("PopInfo", info)
-	print("[Cartopia] Pop-in " .. info)
-end)
 spin:Disconnect()
 -- The owner (Kegan) sees where the time went, for half a minute in the corner.
 local OWNER = 122354997
