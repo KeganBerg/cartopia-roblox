@@ -45,7 +45,7 @@ Server.BOARD_INFO = "ClosestProbeInfo_v1"
 Server.BOARD_FRESH = 60
 
 export type Mods = {
-	now: () -> number, -- server time (workspace:GetServerTimeNow())
+	now: () -> number, -- server time ((workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0)))
 	read: (key: string) -> any, -- nil for none, false if the store failed
 	update: (key: string, fn: (old: any) -> any) -> boolean,
 	-- Where the player is (their feet), whether they're in a car, and whether they're busy (a race,
@@ -575,7 +575,7 @@ export type RobloxMods = {
 
 function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("StormFakeStore")) :: any)
 	local store: any = nil
 	pcall(function()
 		store = DataStoreService:GetDataStore(Server.STORE)
@@ -600,7 +600,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 	local self: Server
 	self = Server.new({
 		now = function(): number
-			return workspace:GetServerTimeNow()
+			return (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 		end,
 		read = function(key: string): any
 			if not store then
@@ -674,7 +674,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 			podParts[id] = part
 			-- (Gone a minute after its storm ends.)
 			local s = Rules.storm(storm)
-			task.delay(math.max(10, s.ends + 60 - workspace:GetServerTimeNow()), function()
+			task.delay(math.max(10, s.ends + 60 - (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))), function()
 				podParts[id] = nil
 				part:Destroy()
 			end)
