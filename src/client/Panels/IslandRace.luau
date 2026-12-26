@@ -4,7 +4,9 @@
 -- them), what Gold wins (10,000 coins, the first time) and what Gold on all three wins (the Dune
 -- Runner itself, 50,000 coins, the Island Racer title, with your Golds so far), and a big RACE
 -- button. Pictures, big text and few words (Kegan's island menus).
--- arg: { id = race id, medals = shared/IslandRaces.decode(...), go = () -> () }
+-- The canyon rally's stages open it too (client/DesertRally): arg.races is then shared/DesertRally,
+-- whose Championship shows the stages still short of Silver in place of RACE! until it's open.
+-- arg: { id = race id, medals = Races.decode(...), go = () -> (), races = the course module? }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,7 +16,7 @@ local Icons = require(script.Parent.Parent.Icons) :: any
 local Medal = require(script.Parent.Parent.Popups.IslandRace) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Races = require(Shared:WaitForChild("IslandRaces")) :: any
+local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
 local Rentals = require(Shared:WaitForChild("IslandRentals")) :: any
 local Paint = require(Shared:WaitForChild("Models"):WaitForChild("Paint")) :: any
 
@@ -22,7 +24,7 @@ local Panel = {}
 Panel.id = "islandRace"
 
 local DARK = Color3.fromHex("#13283d")
-local GOLD = Color3.fromHex(Races.MEDAL_COLOR.gold)
+local GOLD = Color3.fromHex(IslandRaces.MEDAL_COLOR.gold)
 
 local function tile(parent: Instance, name: string, x: UDim, w: UDim): Frame
 	local f = Ui.new("Frame", {
@@ -102,6 +104,7 @@ end
 Panel.tile, Panel.coins = tile, coins
 
 function Panel.open(ctx: any, arg: any): Instance
+	local Races = (arg and arg.races) or IslandRaces
 	local race = Races.get(arg and arg.id)
 	local medals = (arg and arg.medals) or Races.decode(nil)
 	local overlay, _, body = Ui.panel(ctx.gui, string.upper(if race then race.name else "Race"), { width = 760, height = 440, onClose = ctx.close })
@@ -127,7 +130,7 @@ function Panel.open(ctx: any, arg: any): Instance
 	-- The Dune Runner itself; until its model is in the game, a dark buggy silhouette with a "?"
 	-- (never another car's picture: that would promise the wrong prize).
 	local has = Thumb.has("Cars", P.car)
-	local ok, vp = pcall(Thumb.car, if has then P.car else Rentals.get("buggy").model, UDim2.fromScale(1, 1), Paint.jobOf({ color = "#ff7a1a" }), nil, nil, nil, nil, nil, nil, if has
+	local ok, vp = pcall(Thumb.car, if has then P.car else Rentals.get("buggy").model, UDim2.fromScale(1, 1), Paint.jobOf({ color = P.color or "#ff7a1a" }), nil, nil, nil, nil, nil, nil, if has
 		then nil
 		else function(m: Model)
 			for _, d in m:GetDescendants() do
@@ -157,8 +160,9 @@ function Panel.open(ctx: any, arg: any): Instance
 	Ui.text({ Name = "CarName", Text = string.upper(P.carName), TextSize = 22, TextColor3 = Ui.WHITE, Stroke = 2, Position = UDim2.fromOffset(0, 112), Size = UDim2.new(1, 0, 0, 26), Parent = all })
 	coins(all, P.coins, 140, 22)
 	Ui.text({ Name = "Title", Text = `"{P.title}"`, TextSize = 18, TextColor3 = GOLD, Stroke = 2, Position = UDim2.fromOffset(0, 170), Size = UDim2.new(1, 0, 0, 22), Parent = all })
-	-- Your Golds so far: three little medals, one per race (this one ringed).
-	local dots = Ui.new("Frame", { Name = "Golds", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(3 * 34 + 2 * 10, 40), BackgroundTransparency = 1, Parent = all })
+	-- Your Golds so far: a little medal per race.
+	local n = #Races.LIST
+	local dots = Ui.new("Frame", { Name = "Golds", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(n * 34 + (n - 1) * 10, 40), BackgroundTransparency = 1, Parent = all })
 	for i, r in Races.LIST do
 		local m = medals[r.id] or { rank = 0 }
 		Medal.medal(dots, if m.rank >= 3 then "gold" else nil, 28, UDim2.fromOffset((i - 1) * 44 + 17, 22))
@@ -175,6 +179,29 @@ function Panel.open(ctx: any, arg: any): Instance
 			Size = UDim2.new(1, -16, 0, 26),
 			Parent = times,
 		})
+	end
+	-- Shut until Silver on every stage (the rally's Championship): those stages' medals so far, in
+	-- place of RACE!.
+	local short = Races.locked and Races.locked(race, medals)
+	if short then
+		local bar = Ui.new("Frame", {
+			Name = "Locked",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -4),
+			Size = UDim2.fromOffset(460, 56),
+			BackgroundColor3 = DARK,
+			Parent = body,
+		}, { Ui.corner(16) })
+		Ui.text({ Name = "Need", Text = "🔒 SILVER ON EVERY STAGE", TextSize = 24, TextColor3 = Ui.WHITE, Stroke = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -150, 1, 0), Parent = bar })
+		local k = 0
+		for _, r in Races.LIST do
+			if not r.needs then
+				local m = medals[r.id] or { rank = 0 }
+				Medal.medal(bar, Races.medalOf(m.rank), 30, UDim2.new(1, -118 + k * 40, 0.5, 0))
+				k += 1
+			end
+		end
+		return overlay
 	end
 	Ui.buy({
 		Name = "Go",

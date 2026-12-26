@@ -23,6 +23,7 @@ local Races = {}
 
 Races.FIRST_GOLD = 5000
 Races.ALL_GOLD = { coins = 25000, title = "Powder Pro" }
+Races.ALL_HEAD = "Gold on all 3 runs!"
 Races.RANK = Island.RANK
 Races.MEDAL_COLOR = Island.MEDAL_COLOR
 Races.MEDAL_NAME = Island.MEDAL_NAME

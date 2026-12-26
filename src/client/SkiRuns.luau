@@ -148,8 +148,7 @@ local function onEvent(e: any)
 				Juice.confetti(nil, { count = if e.medal == "gold" then 40 else 24 })
 			end
 		end)
-		e.race = Races.get(e.id)
-		e.prizes = Races
+		e.races = Races
 		pcall(function()
 			local Popup = require(script.Parent.Popups.IslandRace) :: any
 			Popup.result(e, function()

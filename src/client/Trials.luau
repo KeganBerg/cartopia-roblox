@@ -465,7 +465,7 @@ local function onEvent(e: any)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
 			-- (And the Phantom of the Highway's races, client/Phantom: its own way out.)
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates }
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes }
 		end
 		if not route then
 			return
@@ -499,6 +499,10 @@ local function onEvent(e: any)
 			opts = { laps = laps, outline = outline }
 		elseif route.gates then
 			opts = { mapOnly = true, outline = e.info.outline }
+		end
+		if route.notes then
+			-- (Pace notes call the turns, client/PaceNotes: the round arrow would sit on top of them.)
+			opts = { noArrow = true }
 		end
 		RouteGuide.show(root(), from, points, Color3.fromHex(route.color), opts)
 		-- The Downtown Half Mile's flag starter, crowd and finish confetti (a listed street race).

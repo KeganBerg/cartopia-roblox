@@ -86,7 +86,7 @@ end
 
 local GRAPHICS = { auto = true, high = true, saver = true }
 -- Head title choices (shared/HeadTitles.clean, kept in step): "all", "none" or a title's name.
-local TITLES = { all = true, none = true, AuraName = true, KeyMasterTitle = true, HubTitle = true, AdventTitle = true, BossTitle = true, SideQuestTitle = true, TownTitle = true, EventTitle = true, HomeTitle = true, StreakTitle = true, ChaseTitle = true, JobTitle = true, HeistTitle = true, TrackTitle = true, NightTitle = true }
+local TITLES = { all = true, none = true, AuraName = true, KeyMasterTitle = true, HubTitle = true, AdventTitle = true, BossTitle = true, SideQuestTitle = true, TownTitle = true, EventTitle = true, HomeTitle = true, StreakTitle = true, ChaseTitle = true, JobTitle = true, HeistTitle = true, TrackTitle = true, NightTitle = true, SpeedTitle = true }
 function Prefs.cleanTitle(v: any): string
 	return if type(v) == "string" and TITLES[v] then v else "all"
 end

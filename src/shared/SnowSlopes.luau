@@ -64,7 +64,7 @@ function Slopes.units(): { { [string]: any } }
 	local out = {}
 	for i, key in { "halfway", "summit" } do
 		local b = Slopes.BUILDINGS[key]
-		table.insert(out, { x = b.at.x, y = b.at.y, z = b.at.z, yaw = b.at.yaw, w = b.shop.w - 2, kind = b.shop.kind, seed = 97100 + i * 43, name = b.shop.name })
+		table.insert(out, { x = b.at.x, y = b.at.y, z = b.at.z, yaw = b.at.yaw, w = b.shop.w - 2, lit = true, kind = b.shop.kind, seed = 97100 + i * 43, name = b.shop.name })
 	end
 	return out
 end
