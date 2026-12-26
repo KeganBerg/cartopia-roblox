@@ -1,5 +1,5 @@
 --!strict
--- The Meridian Museum on this player's screen (shared/Museum lays it out; shared/SideQuests
+-- The Velora Museum on this player's screen (shared/Museum lays it out; shared/SideQuests
 -- "museum" is the Midnight Museum secret; server/Museum checks the plates; the server checks where
 -- players are and pays). Built on this client only:
 --

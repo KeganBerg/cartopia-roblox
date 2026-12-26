@@ -1622,7 +1622,7 @@ it('exports every building and car', async () => {
       const ks = [k1, k2, k3], hs = [h1, h2, h3]
       for (let t = 0; t < 3; t++) vert(d.x0 + (ks[t] % N) * d.step, hs[t] - SINK, d.x0 + Math.floor(ks[t] / N) * d.step, avg)
     }
-    // Meridian City's outskirts (shared/MetroEdge, its own grid in the dump): the same, and its
+    // Velora City's outskirts (shared/MetroEdge, its own grid in the dump): the same, and its
     // houses and shops as a box under a roof each, a little smaller than the real ones (which
     // client/CityProps builds near), so from afar the suburbs read as rows of roofs.
     if (d.edge) {
@@ -1885,7 +1885,7 @@ it('exports every building and car', async () => {
           const to = r <= R0 ? (r * edge) / R0 : edge + ((r - R0) * (R1 - edge)) / (R1 - R0)
           return [(x * to) / r, (z * to) / r]
         }
-        // Meridian City (RBX_CITY, from shared/Metro, in studs): the land under its streets and its
+        // Velora City (RBX_CITY, from shared/Metro, in studs): the land under its streets and its
         // highway is pressed down to just under them, easing back up to the hills round it over
         // SINK_EASE; trees and small things standing in it go too (they'd stand up through the
         // streets). Without this the hills (40-170 studs) stood up through the city.

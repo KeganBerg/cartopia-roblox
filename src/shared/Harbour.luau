@@ -1,5 +1,5 @@
 --!strict
--- Meridian's harbour: the Seaport's corner block (Kegan, 2026-12-15: "a seaport ... district").
+-- Velora's harbour: the Seaport's corner block (Kegan, 2026-12-15: "a seaport ... district").
 -- One whole block at the city's back corner (shared/Metro.LANDMARKS) is a dock basin with quays
 -- round it, the street's sidewalks still running along its four sides:
 --   - the basin: water a few studs under the quays (Metro cuts the street's slab away under it),
@@ -256,7 +256,7 @@ end
 -- rails a shade darker, the doors' end with their locking bars and hinges, the line's name along
 -- both sides.
 local LINES = {
-	{ c = "#1f5aa6", tc = "#ffffff", word = "MERIDIAN LINE" },
+	{ c = "#1f5aa6", tc = "#ffffff", word = "VELORA LINE" },
 	{ c = "#b3261e", tc = "#ffffff", word = "CARTOPIA" },
 	{ c = "#2e7d4f", tc = "#f4f1ea", word = "BLUE GULL" },
 	{ c = "#e07b24", tc = "#ffffff", word = "HARBOR STAR" },
@@ -379,7 +379,7 @@ local function stsCrane(out: { Piece }, u: number, v: number, yaw: number, c1: s
 		put({ n = "CraneSnow", s = "Block", y = by + 7.85, w = 10.8, h = 0.3, d = 12.8, c = "#eef3f6", m = "Snow", lod = "fine" }, 0, z0 + 8)
 	end
 	for _, sd in { -1, 1 } do
-		put({ n = "CraneSign", s = "Block", y = by + 4.4, w = 11, h = 2.2, d = 0.1, ry = sd * -HALF_PI, c = "#000000", t = 1, text = "PORT OF MERIDIAN", font = "GothamBlack", tc = "#1d3346", ts = "none", lod = "fine" }, sd * 5.56, z0 + 8)
+		put({ n = "CraneSign", s = "Block", y = by + 4.4, w = 11, h = 2.2, d = 0.1, ry = sd * -HALF_PI, c = "#000000", t = 1, text = "PORT OF VELORA", font = "GothamBlack", tc = "#1d3346", ts = "none", lod = "fine" }, sd * 5.56, z0 + 8)
 	end
 	-- The trolley on the boom over the ship, the cab under it, the spreader with a box below.
 	local tz = 24 + 10 * hash(seed, 5)
@@ -520,7 +520,7 @@ local function containerShip(out: { Piece }, a: number, b: number, yaw: number, 
 		end
 	end
 	-- The stern: the transom with the ship's name and port, the flag on its staff.
-	put({ n = "ShipStern", s = "Block", y = deck - 2.4, w = 13, h = 1.6, d = 0.1, c = "#000000", t = 1, text = name .. "  MERIDIAN", font = "GothamBlack", tc = "#f4f1ea", ts = "none", lod = "fine" }, 0, zs - 0.06)
+	put({ n = "ShipStern", s = "Block", y = deck - 2.4, w = 13, h = 1.6, d = 0.1, c = "#000000", t = 1, text = name .. "  VELORA", font = "GothamBlack", tc = "#f4f1ea", ts = "none", lod = "fine" }, 0, zs - 0.06)
 	put({ n = "ShipFlagstaff", s = "Block", y = deck + 3, w = 0.3, h = 6, d = 0.3, c = "#e8e8e4", m = "Metal", lod = "fine" }, 0, zs + 1)
 	put({ n = "ShipFlag", s = "Block", y = deck + 5, w = 0.1, h = 2, d = 3, c = "#1f5aa6", m = "Fabric", lod = "fine" }, 0, zs - 0.6)
 end
@@ -676,7 +676,7 @@ local function coldStore(out: { Piece }, u: number, v: number, winter: boolean)
 	put({ n = "StoreSign", s = "Block", y = G + H + 3, w = 24, h = 3.2, d = 0.3, ry = -HALF_PI, c = "#000000", t = 1, text = "COLD STORE", font = "LuckiestGuy", tc = "#f4f1ea", ts = "none", lod = "both" }, fx + 0.2, 0)
 	-- The long sides: the name painted big, a row of high windows.
 	for _, sd in { -1, 1 } do
-		put({ n = "StoreSign", s = "Block", y = G + H - 3.4, w = 34, h = 3.6, d = 0.3, ry = if sd > 0 then math.pi else 0, c = "#000000", t = 1, text = "MERIDIAN COLD STORE", font = "LuckiestGuy", tc = "#f1e6cf", ts = "none", lod = "both" }, 0, sd * (D / 2 + 0.2))
+		put({ n = "StoreSign", s = "Block", y = G + H - 3.4, w = 34, h = 3.6, d = 0.3, ry = if sd > 0 then math.pi else 0, c = "#000000", t = 1, text = "VELORA COLD STORE", font = "LuckiestGuy", tc = "#f1e6cf", ts = "none", lod = "both" }, 0, sd * (D / 2 + 0.2))
 		for k = 0, 4 do
 			window(put, "Store", -W / 2 + 6 + k * 8, G + 6.5, sd * D / 2, 4, 2.6, true, sd)
 		end
@@ -902,7 +902,7 @@ local function fishHall(out: { Piece }, u: number, v: number, winter: boolean)
 	-- The gables: a board with the name across each end.
 	for _, e in { -1, 1 } do
 		put({ n = "HallGable", s = "Block", y = G + H + 2.4, w = W - 4, h = 4.6, d = 0.4, c = "#f4f1ea", m = "WoodPlanks" }, 0, e * (D / 2 + 0.5))
-		put({ n = "HallName", s = "Block", y = G + H + 2.4, w = W - 6, h = 3.4, d = 0.1, ry = if e > 0 then math.pi else 0, c = "#000000", t = 1, text = "MERIDIAN FISH MARKET", font = "LuckiestGuy", tc = "#1d3346", ts = "none", lod = "both" }, 0, e * (D / 2 + 0.75))
+		put({ n = "HallName", s = "Block", y = G + H + 2.4, w = W - 6, h = 3.4, d = 0.1, ry = if e > 0 then math.pi else 0, c = "#000000", t = 1, text = "VELORA FISH MARKET", font = "LuckiestGuy", tc = "#1d3346", ts = "none", lod = "both" }, 0, e * (D / 2 + 0.75))
 	end
 	-- The floor: wet grey concrete a step up.
 	put({ n = "HallFloor", s = "Block", y = G + 0.15, w = W, h = 0.3, d = D, c = "#9ea3a8", m = "Concrete", solid = true }, 0, 0)
@@ -1246,7 +1246,7 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 	-- out to the bollards fore and aft.
 	local S = Harbour.SHIP
 	local shipV = B.v0 + 3 + S.beam / 2
-	containerShip(out, S.u, shipV, HALF_PI, "MERIDIAN STAR", winter)
+	containerShip(out, S.u, shipV, HALF_PI, "VELORA STAR", winter)
 	local shipDeck = WY + 8
 	for _, r in { { -46, -48 }, { -28, -38 }, { 8, 12 }, { 26, 18 } } do
 		rope(out, r[1], B.v0 - 0.8, G + 2.2, r[2], shipV - S.beam / 2 + 0.4, shipDeck + 0.4)
@@ -1356,13 +1356,13 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 		for _, sd in { -1, 1 } do
 			table.insert(out, { n = "AnchorArm", s = "Block", u = au + sd * 1.4 * 0.707, y = G + 2 + 1.6, v = av - sd * 1.4 * 0.707, w = 3.6, h = 0.8, d = 0.8, ry = -math.pi / 4 + math.pi / 2, rz = sd * 0.6, c = "#2a2d30", m = "Metal" })
 		end
-		table.insert(out, { n = "AnchorPlate", s = "Block", u = au + 3.05, y = G + 1, v = av, w = 4, h = 1, d = 0.1, ry = -HALF_PI, c = "#9c7a42", m = "Metal", text = "PORT OF MERIDIAN", font = "Bodoni", tc = "#1c1d21", ts = "none", lod = "fine" })
+		table.insert(out, { n = "AnchorPlate", s = "Block", u = au + 3.05, y = G + 1, v = av, w = 4, h = 1, d = 0.1, ry = -HALF_PI, c = "#9c7a42", m = "Metal", text = "PORT OF VELORA", font = "Bodoni", tc = "#1c1d21", ts = "none", lod = "fine" })
 	end
 	-- The harbour's welcome sign over the way in from the corner, on two posts.
 	for _, sd in { -1, 1 } do
 		table.insert(out, { n = "PortPost", s = "Block", u = -LOTS + 8, y = G + 7, v = -80 + sd * 13, w = 1, h = 14, d = 1, c = "#1d3346", m = "Metal", solid = true })
 	end
-	table.insert(out, { n = "PortSign", s = "Block", u = -LOTS + 8, y = G + 12.4, v = -80, w = 26.4, h = 3.6, d = 0.5, ry = HALF_PI, c = "#1d3346", m = "WoodPlanks", text = "PORT OF MERIDIAN", font = "LuckiestGuy", tc = "#f6cf5a", ts = "#0e1c28", both = true, lod = "both" })
+	table.insert(out, { n = "PortSign", s = "Block", u = -LOTS + 8, y = G + 12.4, v = -80, w = 26.4, h = 3.6, d = 0.5, ry = HALF_PI, c = "#1d3346", m = "WoodPlanks", text = "PORT OF VELORA", font = "LuckiestGuy", tc = "#f6cf5a", ts = "#0e1c28", both = true, lod = "both" })
 
 	-- ---- Clutter on the quays: crates, barrels, lobster pots, nets; lamps and benches; gulls.
 	local spots = { { -100, 8 }, { -70, 95 }, { -76, 146 }, { 150, 122 }, { 152, -20 }, { 20, 152 }, { 90, 152 }, { -40, 152 } }

@@ -1,6 +1,6 @@
 --!nocheck
 -- Writes, as JSON for tools/check/signtext.mjs: shared/SignText's font metrics and shifts, and
--- every lettered piece client/Farmland draws (Meridian, Downtown Highvale, the outskirts, shop
+-- every lettered piece client/Farmland draws (Velora, Downtown Highvale, the outskirts, shop
 -- floors, tower floors, farmsteads, the rim camps and their road posts) with the padding Farmland
 -- gives it (SignText.inset).
 --
@@ -64,8 +64,8 @@ local function walk(v: any, where: string, depth: number)
 	end
 end
 
-walk(Metro.spots(season), "Meridian", 0)
-walk(Metro.fixed(season), "Meridian", 0)
+walk(Metro.spots(season), "Velora", 0)
+walk(Metro.fixed(season), "Velora", 0)
 walk(Downtown.spots(Landscape, season), "Highvale", 0)
 walk(MetroEdge.fixed(season), "outskirts", 0)
 for _, kind in Interiors.ALL do
@@ -88,7 +88,7 @@ for _, c in Landscape.CAMPS do
 	walk(FarmProps.campPost(c.name, season), `camp post {c.name}`, 0)
 end
 
--- The heists' landmarks (client/Reserve.landmark draws them through Farmland.make): the Meridian
+-- The heists' landmarks (client/Reserve.landmark draws them through Farmland.make): the Velora
 -- Reserve with The Hideout behind it, and the Diamond Exchange (Kegan, 2026-12-24: "I can still
 -- see default signage").
 -- A lettered face must face out into the open: a point just in front of its words inside another
@@ -119,9 +119,9 @@ local function faceCheck(list: { any }, where: string)
 end
 local Reserve = require("../../src/shared/Reserve")
 local Exchange = require("../../src/shared/Exchange")
-walk(Reserve.pieces(), "Meridian Reserve", 0)
+walk(Reserve.pieces(), "Velora Reserve", 0)
 walk(Exchange.pieces(), "Diamond Exchange", 0)
-faceCheck(Reserve.pieces(), "Meridian Reserve")
+faceCheck(Reserve.pieces(), "Velora Reserve")
 faceCheck(Exchange.pieces(), "Diamond Exchange")
 
 -- Cactus Junction in the Sundown Badlands (shared/DesertTown, drawn by client/Farmland): every
@@ -150,17 +150,17 @@ for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake"
 	end
 end
 
--- The Old Meridian Road's lettering (server/Landscape builds it: no outline, padded the same way),
+-- The Old Velora Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.
 local OldRoad = require("../../src/shared/OldRoad")
 for _, p in OldRoad.pieces(season) do
 	if p.text then
 		local w, h = OldRoad.face(p)
-		walk({ n = p.n, text = p.text, w = w, h = h, ts = "none" }, "Old Meridian Road", 0)
+		walk({ n = p.n, text = p.text, w = w, h = h, ts = "none" }, "Old Velora Road", 0)
 	end
 end
 
--- Under Meridian: the sewer maze, Gus's pipes and quarters, Rat Joe's cistern and the Catacombs
+-- Under Velora: the sewer maze, Gus's pipes and quarters, Rat Joe's cistern and the Catacombs
 -- (Kegan, 2026-12-21: the sewer's GOING DOWN board had its words touching its edges). Each piece's
 -- lettered face, padded as client/Sewer and client/Catacombs pad it (SignText.face + SignText.pad):
 -- the sewer's painted words have no outline, the Catacombs' light carved ones (no `tc`) a 3 px one.

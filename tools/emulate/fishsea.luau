@@ -1,5 +1,5 @@
 --!nocheck
--- Seaport Quay's fishing spot (shared/FishingDeck.buildSeaport) on Meridian's west quay, for
+-- Seaport Quay's fishing spot (shared/FishingDeck.buildSeaport) on Velora's west quay, for
 -- render.mjs:   lune run tools/emulate/fishsea.luau build/place.rbxl [view] [out.json]
 -- view: quay (walking up the quay from the fish market), water (from out on the basin).
 -- The quay's own pieces near the spot (shared/Harbour: its coping, rail, bollards, fenders, the

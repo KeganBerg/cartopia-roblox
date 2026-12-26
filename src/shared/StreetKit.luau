@@ -117,7 +117,7 @@ local ADS = {
 	{ "TRY THE\nLUCKY\nROLL", "#6a1b9a", "#ffe082" },
 	{ "DRIFT\nNIGHTS", "#0d47a1", "#80deea" },
 	{ "FRESH\nFROM THE\nFARMS", "#2e7d32", "#fffde7" },
-	{ "MERIDIAN\nCITY ZOO", "#ef6c00", "#ffffff" },
+	{ "VELORA\nCITY ZOO", "#ef6c00", "#ffffff" },
 }
 
 -- A bus shelter at (u, v) on the furniture line, its open side to the street (turn as lamp's):
@@ -168,7 +168,7 @@ function StreetKit.shelter(out: { Piece }, u: number, v: number, y: number, turn
 	end
 end
 
--- A subway entrance (Meridian Metro, client/Popups/Subway rides it): a green steel and glass
+-- A subway entrance (Velora Metro, client/Popups/Subway rides it): a green steel and glass
 -- pavilion on a granite plinth, open at the front, stairs going down inside into the dark, white
 -- tiles, the green SUBWAY fascia with the station's name under it and a pair of globe lamps at the
 -- way in. (u, v): the middle of its front edge, y the ground's top there, turn: the way it faces
@@ -409,7 +409,7 @@ function StreetKit.bull(out: { Piece }, u: number, v: number, y: number, turn: n
 	local top = y + 2.4
 	put({ n = "BullPlinth", s = "Block", y = y + 1.2, w = 12, h = 2.4, d = 5.4, c = STONE, m = "SmoothPlastic", solid = true }, 0, 0)
 	put({ n = "BullPlinthCap", s = "Block", y = top - 0.1, w = 12.4, h = 0.3, d = 5.8, c = "#3a3d42", m = "SmoothPlastic", lod = "fine" }, 0, 0)
-	put({ n = "BullPlate", s = "Block", y = y + 1.2, w = 6, h = 1, d = 0.12, c = LIGHT, m = "Metal", text = "THE MERIDIAN BULL", font = "Bodoni", tc = "#1c1d21", ts = "none", pad = 0.1, lod = "fine" }, 0, 2.75)
+	put({ n = "BullPlate", s = "Block", y = y + 1.2, w = 6, h = 1, d = 0.12, c = LIGHT, m = "Metal", text = "THE VELORA BULL", font = "Bodoni", tc = "#1c1d21", ts = "none", pad = 0.1, lod = "fine" }, 0, 2.75)
 	if winter then
 		put({ n = "BullSnow", s = "Block", y = top + 0.1, w = 11.6, h = 0.2, d = 5, c = "#eef2f4", m = "Snow", lod = "fine" }, 0, 0)
 	end
@@ -438,7 +438,7 @@ function StreetKit.bull(out: { Piece }, u: number, v: number, y: number, turn: n
 	put({ n = "BullTuft", s = "Ball", y = top + 6.6, w = 0.7, h = 0.9, d = 0.7, c = BRONZE, m = "Metal", lod = "fine" }, -5.4, 0)
 end
 
--- A city fountain (Meridian's plazas and parks, Highvale Square): an eight-sided granite pool on a
+-- A city fountain (Velora's plazas and parks, Highvale Square): an eight-sided granite pool on a
 -- low step, panelled sides under a pale coping, a pedestal carrying two cream bowls. Warm seasons:
 -- sheets of water fall from each bowl into the one below, a jet sprays from the finial and the pool
 -- splashes (client/Farmland's spray). Winter: the pool and bowls frozen smooth (plain glossy ice,

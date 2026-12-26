@@ -375,7 +375,7 @@ local function drillModel(at: (number, number, number) -> CFrame, spots: any): (
 	return drill, body, sparks
 end
 
--- The Meridian Reserve's props (part 2): the building has its own alarm panel, round vault door
+-- The Velora Reserve's props (part 2): the building has its own alarm panel, round vault door
 -- and sirens (shared/Reserve; client/ReserveHeist moves them on every screen), so here there are
 -- only the prompts on them, the LOOP prompt at the security room's screens, the drill, the bags
 -- and the van backed up to the loading dock.

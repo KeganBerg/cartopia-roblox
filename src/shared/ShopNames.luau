@@ -1,9 +1,9 @@
 --!strict
--- Every business in Meridian City and Downtown Highvale has its own invented name: no two shops
+-- Every business in Velora City and Downtown Highvale has its own invented name: no two shops
 -- anywhere share one (Kegan, 2026-12-15: "every business is unique"). A kind's names come from its
 -- PATTERNS, each filled from one word list (owners' names, place words, or a kind's own), so a kind
 -- has #patterns x #list names. shared/Storefront.number hands every shop of a kind its own number
--- (Meridian counting up from 0, Highvale down from the top), and ShopNames.of turns that number
+-- (Velora counting up from 0, Highvale down from the top), and ShopNames.of turns that number
 -- into a name: different numbers always give different names, as long as a kind has fewer shops
 -- than ShopNames.size(kind) (tests/businesses checks it).
 --
@@ -19,7 +19,7 @@ local OWNERS = {
 	"Ivy", "Malik", "Clara", "Enzo", "Freya", "Hugo", "Leila", "Milo", "Odette", "Pablo",
 	"Quinn", "Rufus", "Saoirse", "Tariq", "Ula", "Viggo", "Wren", "Ximena", "Yusuf", "Zeke",
 }
--- Place words: Meridian's streets, its harbour and hills, and friendly words that read as a name.
+-- Place words: Velora's streets, its harbour and hills, and friendly words that read as a name.
 local PLACES = {
 	"Pier", "Beacon", "Moonlight", "Big Top", "Red Rocket", "Treetop", "Blue Moon", "Hot Rod", "Cloud Nine", "Main Street",
 	"Jukebox", "Neon", "Sugar Hill", "Rooftop", "Daydream", "Wildcat", "Harbor", "Starlight", "Sundown", "Lemon Tree",

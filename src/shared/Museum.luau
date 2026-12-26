@@ -1,5 +1,5 @@
 --!strict
--- The Meridian Museum and its secret, the Midnight Museum heist (Kegan's approved plan,
+-- The Velora Museum and its secret, the Midnight Museum heist (Kegan's approved plan,
 -- 2026-12-18: "secrets galore", every secret's prize unique and OP).
 --
 -- By day the museum is a walk-in like any: a columned front on its own plaza in the old town, an
@@ -37,7 +37,7 @@ local Museum = {}
 
 export type Piece = { [string]: any }
 
-Museum.NAME = "Meridian Museum"
+Museum.NAME = "Velora Museum"
 Museum.PAINTING = "The Midnight Garden"
 Museum.I, Museum.J = 6, 1
 Museum.KEY = "-1520,1" -- shared/Metro.LANDMARKS' key ("<u line>,<j>")
@@ -585,7 +585,7 @@ local function outside(out: { Piece })
 	end
 	add(out, "Architrave", "Block", 0, P + 29.2, 72, 100, 2.4, 14, STONE, { m = "Limestone", solid = true, tier = "far" })
 	add(out, "Frieze", "Block", 0, P + 31.6, 72, 100, 2.4, 13.6, STONE_D, { m = "Limestone" })
-	add(out, "FriezeName", "Block", 0, P + 31.6, 78.9, 64, 2.2, 0.2, STONE_D, { m = "Limestone", text = "MERIDIAN MUSEUM", tc = "#5a4a2e", ts = "none", font = "Garamond", pad = 0.04, ry = math.pi })
+	add(out, "FriezeName", "Block", 0, P + 31.6, 78.9, 64, 2.2, 0.2, STONE_D, { m = "Limestone", text = "VELORA MUSEUM", tc = "#5a4a2e", ts = "none", font = "Garamond", pad = 0.04, ry = math.pi })
 	add(out, "Cornice", "Block", 0, P + 33.2, 72.5, 104, 0.8, 15, STONE, { m = "Limestone" })
 	-- The pediment: a low gable, its tympanum, a gilt clock-like medallion.
 	for _, e in { -1, 1 } do
@@ -622,7 +622,7 @@ local function outside(out: { Piece })
 	-- The sign at the plaza's front corner.
 	add(out, "SignPost", "Block", -42, Museum.PLAZA + 3, 150, 0.6, 6, 0.6, DARK, { m = "Metal" })
 	add(out, "SignPost", "Block", -30, Museum.PLAZA + 3, 150, 0.6, 6, 0.6, DARK, { m = "Metal" })
-	add(out, "Sign", "Block", -36, Museum.PLAZA + 5.2, 150, 13, 3.4, 0.4, "#1f3a68", { text = "MERIDIAN MUSEUM", font = "LuckiestGuy", both = true, pad = 0.1 })
+	add(out, "Sign", "Block", -36, Museum.PLAZA + 5.2, 150, 13, 3.4, 0.4, "#1f3a68", { text = "VELORA MUSEUM", font = "LuckiestGuy", both = true, pad = 0.1 })
 	add(out, "SignHours", "Block", -36, Museum.PLAZA + 3, 150, 10, 1, 0.45, "#1f3a68", { text = "OPEN EVERY DAY", font = "LuckiestGuy", tc = "#ffd27a", both = true, pad = 0.12 })
 end
 

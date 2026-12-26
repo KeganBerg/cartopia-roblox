@@ -1,5 +1,5 @@
 --!strict
--- The time trial: a half-mile street race down Park Street in downtown Meridian, past the city's
+-- The time trial: a half-mile street race down Park Street in downtown Velora, past the city's
 -- tallest towers (server/Trials runs it, server/TrialGates builds its arches, client/Trials draws
 -- the countdown, rings, timer and result card).
 --

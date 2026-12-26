@@ -1,5 +1,5 @@
 --!strict
--- The Old Meridian Road's secret on this player's screen: the gold "SECRET FOUND!" title the first
+-- The Old Velora Road's secret on this player's screen: the gold "SECRET FOUND!" title the first
 -- time they drive (or walk) into the Hollow Peak Tunnel each visit (client/PlaceBanner). The road,
 -- the tunnel and their dressing are built by the server (server/Landscape, shared/OldRoad); the
 -- server marks the tunnel found (server/Prefs.watchFound, shared/Places.entered), which puts it in

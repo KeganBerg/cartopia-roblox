@@ -255,7 +255,7 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		end
 	end
 	-- Invisible walls round the ground's edge, so no one drives off the end of the world. They stop
-	-- short of the -x/-z corner, where the highway out to Meridian City runs through (shared/Metro:
+	-- short of the -x/-z corner, where the highway out to Velora City runs through (shared/Metro:
 	-- its own walls carry on either side of it), and of the +x/+z corner, where the Sundown Gap road
 	-- runs out through its canyon to the desert (shared/Desert's walls carry on along the canyon).
 	local GAP = 34 -- (the walls are 10 thick: their inner corners stay just outside the highway deck)

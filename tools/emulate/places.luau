@@ -297,7 +297,7 @@ pcall(function()
 	cam.ViewportSize = roblox.Vector2.new(W, H)
 end)
 PlaceBanner.HOLD = 0
-PlaceBanner.show("Meridian City", "Towers, shops and lifts to the rooftops", "🏙️", false)
+PlaceBanner.show("Velora City", "Towers, shops and lifts to the rooftops", "🏙️", false)
 local bg = pg:FindFirstChild("PlaceBanner")
 -- (Shown fully: the fade-in runs on frames.)
 for _, d in bg:GetDescendants() do
@@ -312,7 +312,7 @@ end
 local holder = bg:FindFirstChild("Arrival")
 holder.Position = roblox.UDim2.fromScale(0.5, if H < 520 then PlaceBanner.PHONE_Y else PlaceBanner.Y)
 dump("banner", bg)
-PlaceBanner.show("Under Meridian", "Find the three valves", nil, true)
+PlaceBanner.show("Under Velora", "Find the three valves", nil, true)
 for _, d in bg:GetDescendants() do
 	if d:IsA("TextLabel") then
 		d.TextTransparency = 0
@@ -351,9 +351,9 @@ do
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.Parent = root
-	PlaceBanner.show("Meridian City", "Towers, shops and lifts to the rooftops", "🏙️", false)
+	PlaceBanner.show("Velora City", "Towers, shops and lifts to the rooftops", "🏙️", false)
 	for _, d in bg:GetDescendants() do
-		assert(not (d:IsA("TextLabel") and d.Text == "MERIDIAN CITY"), "an arrival title came up over a menu")
+		assert(not (d:IsA("TextLabel") and d.Text == "VELORA CITY"), "an arrival title came up over a menu")
 	end
 	panel:Destroy()
 	if last then
@@ -364,7 +364,7 @@ end
 -- The checkpoint card first (client/CheckpointWarp): the same secret again stays quiet, a
 -- checkpoint move takes the title down, and a new one asked for meanwhile waits.
 local first = bg:FindFirstChild("Arrival")
-PlaceBanner.show("Under Meridian", "Find the three valves", nil, true)
+PlaceBanner.show("Under Velora", "Find the three valves", nil, true)
 assert(bg:FindFirstChild("Arrival") == first, "the same secret's title came up twice")
 PlaceBanner.yieldFor(5)
 assert(bg:FindFirstChild("Arrival") == nil, "the title stayed up over the checkpoint card")

@@ -192,8 +192,8 @@ if wanted("lineup") then
 	folder:ClearAllChildren()
 end
 
--- ---- A busy street in Meridian: the game's own walkers, then a crowd of ours for the numbers ----
-local D = Streets.MERIDIAN
+-- ---- A busy street in Velora: the game's own walkers, then a crowd of ours for the numbers ----
+local D = Streets.VELORA
 local cx, cz, hx, hz = Streets.block(D, 3, 3)
 local zl = cz - hz + D.ring
 local function W(lx, lz, y)

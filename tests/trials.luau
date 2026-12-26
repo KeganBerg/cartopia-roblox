@@ -1,6 +1,6 @@
 --!nocheck
 -- Tests for shared/TrialRoutes and server/Trials: the time trial, a half-mile street race down
--- Park Street in Meridian (shared/Metro.RACE), kept in memory.
+-- Park Street in Velora (shared/Metro.RACE), kept in memory.
 
 local TrialRoutes = require("../src/shared/TrialRoutes")
 local Trials = require("../src/server/Trials")

@@ -1,5 +1,5 @@
 --!strict
--- The Town League game's score on the HUD while you're around Meridian Arena (its plaza and the
+-- The Town League game's score on the HUD while you're around Velora Arena (its plaza and the
 -- streets beside it; not inside, where the jumbotron and boards show it):
 -- a small card in the top-centre stack (client/RacewayHud.layout): the two teams' colours and
 -- short names either side of the score, the period and its clock under it; before the game the

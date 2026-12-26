@@ -3,6 +3,7 @@
 
 local Defs = require("../src/shared/EventDefs")
 local Events = require("../src/server/Events")
+local Story = require("../src/shared/Story")
 
 local MON = 1797206400 -- Mon 14 Dec 2026 00:00 UTC (Inferno Rush)
 
@@ -187,6 +188,12 @@ return function(test)
 		local junk = Events.clean({ w = { key = "x", counts = { wins = -4 } }, trophies = { { k = "inferno", g = 9 } }, titles = { 5 } }, MON)
 		assert(#junk.trophies == 0 and #junk.titles == 0 and next(junk.w.counts) == nil)
 		assert(w.ev:equip(5, 3, nil) == false)
+	end)
+	test("events: titles won before the city's rename are kept, in its new name, and still worn", function()
+		local new = Story.CHAPTERS[5].prize.title
+		local rec = Events.clean({ titles = { "Hero of Meridian", "King of Meridian", new, "Top Cop" }, title = "King of Meridian" }, MON)
+		assert(#rec.titles == 3 and rec.titles[1] == Story.CHAPTERS[4].prize.title and rec.titles[2] == new and rec.titles[3] == "Top Cop")
+		assert(rec.title == new, "it stays on")
 	end)
 	test("events: a town visit counts once a day", function()
 		local w = world(MON + 60)

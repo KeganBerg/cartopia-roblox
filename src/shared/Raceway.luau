@@ -1,5 +1,5 @@
 --!strict
--- The Cartopia Raceway: a walled racing circuit in downtown Meridian City (shared/Metro), on the
+-- The Cartopia Raceway: a walled racing circuit in downtown Velora City (shared/Metro), on the
 -- twelve blocks right of the main avenue behind the city square, the tallest towers rising over
 -- its far end. The Hub Grand Prix is held here, and anyone can drive free laps at any time.
 --
@@ -36,7 +36,7 @@ Raceway.BARRIER_STRAIGHT = 32 -- ... and along the straights
 Raceway.LAPS = 3 -- a Grand Prix's laps
 
 -- ---------------------------------------------------------------------------------------------
--- Where it stands: in Meridian City (shared/Metro), on blocks I0..I1 across (between its street
+-- Where it stands: in Velora City (shared/Metro), on blocks I0..I1 across (between its street
 -- lines U_LINES[I0] and U_LINES[I1 + 1]) by J0..J1 along. Metro gives these blocks up (no
 -- buildings, the streets between them closed) and checks that ARENA agrees with its grid.
 Raceway.CITY = {

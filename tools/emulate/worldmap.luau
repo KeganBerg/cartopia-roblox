@@ -196,7 +196,7 @@ if c then
 	Emu.resumeWaits()
 	count(c)
 	dump("zoomcentre")
-	-- Zoomed in on a place (ZOOM_AT, default Meridian).
+	-- Zoomed in on a place (ZOOM_AT, default Velora).
 	local pin = c:FindFirstChild("Pin" .. (process.env.ZOOM_AT or "meridian"), true)
 	local sx, sy = pin.Position.X.Scale, pin.Position.Y.Scale
 	panel:Destroy()

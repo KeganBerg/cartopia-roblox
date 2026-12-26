@@ -1,5 +1,5 @@
 --!strict
--- What stands along the Old Meridian Road and in the Hollow Peak Tunnel (the road and the tunnel's
+-- What stands along the Old Velora Road and in the Hollow Peak Tunnel (the road and the tunnel's
 -- shape are shared/Landscape's: OLD_ROAD, TUNNEL): server/Landscape builds these pieces once, and
 -- carves the tunnel's bore out of the mountain's Terrain.
 --

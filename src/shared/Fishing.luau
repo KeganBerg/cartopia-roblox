@@ -121,7 +121,7 @@ Fishing.PETE_NAME = "Old Pete"
 Fishing.PETE_LOOK = { skin = "#e0ac69", shirt = "#b23a2e", pants = "#4a5d3a", top = "jacket", coat = "#6b7f4a", hair = "short", hairColour = "#d9d9d9", hat = "bucket", hatColour = "#8a9a6a", beard = "#eeeeee", hold = "rod", pose = "wave" }
 Fishing.PETE_REACH = 14
 
--- Seaport Quay: the west quay of Meridian's harbour (shared/Harbour, in its block's frame), on the
+-- Seaport Quay: the west quay of Velora's harbour (shared/Harbour, in its block's frame), on the
 -- open stretch between the fish market hall and the moored boat, facing out over the basin (+u)
 -- behind the quay's rail; mooring bollards at v 18, 36 and 54 stand between the marks.
 do

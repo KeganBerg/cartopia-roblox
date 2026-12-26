@@ -588,7 +588,7 @@ end
 -- ---- Where it is --------------------------------------------------------------------------------
 
 -- A home's price goes by where it is (Kegan 2026-12-15: starter areas cheaper, late-game areas
--- dearer). Highvale is the city by the towns, the first one players reach; Meridian is the late
+-- dearer). Highvale is the city by the towns, the first one players reach; Velora is the late
 -- game, and its districts climb from Old Town to the Financial District. A tier's TIERS prices are
 -- the 1.0 (Market) price. Gem prices don't change with the area.
 Homes.AREAS = {

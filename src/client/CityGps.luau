@@ -1,5 +1,5 @@
 --!strict
--- GPS round Meridian City (Kegan, 2026-12-15: "users should be able to select POI and a directional
+-- GPS round Velora City (Kegan, 2026-12-15: "users should be able to select POI and a directional
 -- arrow and directional line will appear in front of the users car throughout the city to the
 -- location"). Pick a place on the city's full map (client/Popups/CityMap: tap its pin, then GO) and,
 -- while you're inside the city limits:

@@ -1,10 +1,10 @@
 --!strict
 -- City windows up close (shared/Facades): real 3D glazing on the tower faces round the camera in
--- Meridian City and Downtown Highvale, and the flat window picture everywhere else.
+-- Velora City and Downtown Highvale, and the flat window picture everywhere else.
 --
 -- Facades.dress puts the window picture on a tower's sides, fitted to the same whole-window grid
 -- the glazing uses, and tags the tower "Facade". Every tagged tower in the world (client/Horizon's
--- Meridian towers, client/Farmland's Highvale ones while they're drawn) is watched here: a few
+-- Velora towers, client/Farmland's Highvale ones while they're drawn) is watched here: a few
 -- times a second the faces turned towards the camera and near it are cut into chunks of windows
 -- (shared/Facades.chunk), the nearest MAX of them within REACH are built, nearest first and a
 -- little each frame, and any that fall out of reach are dropped. So only the windows round

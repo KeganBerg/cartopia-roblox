@@ -1,18 +1,18 @@
 // Catches words that sit off the middle of a sign (Kegan, 2026-12-18: "Words on signs on streets
-// always need to be center"). Meridian's street-name blades had their names hugging the blade's
+// always need to be center"). Velora's street-name blades had their names hugging the blade's
 // top edge: Roblox centres a line by its font's line box, and Luckiest Guy's capitals ride 15% of
 // the line above its middle. shared/SignText moves each sign's words by its font's measured shift.
 // This check fails when:
 //
 //   metrics   a font's capitals would still sit more than TOL of the line off the middle after
 //             SignText's shift (worked out here from the raw metrics, not from SignText's sum).
-//   fonts     a piece of lettering in Meridian, Highvale, the outskirts, the shops, towers, farms
+//   fonts     a piece of lettering in Velora, Highvale, the outskirts, the shops, towers, farms
 //             or rim camps (every `text` piece client/Farmland draws, from signtext.luau) uses a
 //             font SignText has no metrics for.
 //   margins   laid out as TextScaled does (biggest size that fits, wrapping at spaces, at most
 //             100 px), that piece's letters (outline included) come nearer an edge of their board
 //             than MARGIN of its shorter side: the Old Granite Quarry's name ran into its sign's edges
-//             (Kegan, 2026-12-18: "scale text correctly on all signage"). Under Meridian too (the
+//             (Kegan, 2026-12-18: "scale text correctly on all signage"). Under Velora too (the
 //             sewer, Gus's pipes, Rat Joe, the Catacombs): the sewer lift's GOING DOWN wrapped onto
 //             two lines touching its board's edges (Kegan, 2026-12-21).
 //   blank     a sign-shaped piece (named ...Sign, ...Plaque, ...Nameplate, ...Name) has no words
@@ -134,7 +134,7 @@ for (const [font, example] of seen) {
 
 // ---- blank: sign-shaped boards with no words, default-looking fonts -----------------------------
 // (Boards their own threads still owe words, by where + name.)
-const BLANK_OK = new Set(['Meridian CruzOpenSign'])
+const BLANK_OK = new Set(['Velora CruzOpenSign'])
 const DEFAULT_LOOK = /^(Legacy|Arial|ArialBold|SourceSans\w*|Roboto\w*)$/
 for (const b of dump.blank ?? []) {
   if (!BLANK_OK.has(`${b.where} ${b.n}`)) problems.push(`${b.where} ${b.n}: a sign-shaped board with no words (letter it, or rename it if it's not a sign)`)

@@ -8,7 +8,7 @@
 -- Loaded on join into the player's SoundPrefs and UiPrefs attributes (JSON) for their client;
 -- the client sends changes on the Prefs remote (the sound settings, or { ui = ... }), and they're
 -- written when the player leaves.
--- - the places they've found (Meridian City, Downtown Highvale, and the secrets once they've been
+-- - the places they've found (Velora City, Downtown Highvale, and the secrets once they've been
 --   inside: the sewer and the ice cave; shared/Places.FINDABLE): kept by
 --   the server only (Prefs.markFound, from Prefs.watchFound), never changed by the client, and
 --   shown to their client in the FoundPlaces attribute (a JSON list). The Warp menu offers a city
