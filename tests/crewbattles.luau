@@ -202,4 +202,23 @@ return function(test)
 		expectEq(bot.their, CrewBattles.streetTime(7, x.bot.members[1].w), "street par")
 		expectEq(select(2, w.b:attackStart(2, "c", "bot99", 7)), "not rival", "no such driver")
 	end)
+
+	test("crew battles: a rival crew's cars are read once, not on every look", function()
+		local w = make({ row("a", 1000, 3), row("b", 1000, 3) })
+		w.members = { b = { ["5"] = { name = "Cy", at = 2 }, ["6"] = { name = "Di", at = 1 } } }
+		local reads = 0
+		w.b.mods.ghost = function(uid)
+			reads += 1
+			return if uid == 5 then { t = 8 } else nil
+		end
+		local first = w.b:battle(1, "a").current.them.roster
+		expectEq(first[1].name, "Di", "longest-serving first")
+		expectEq(first[2].t, 8, "with their time")
+		expectEq(reads, 2, "one read a driver, none for our own crew")
+		w.b:battle(1, "a")
+		expectEq(reads, 2, "kept")
+		w.now += 121
+		w.b:battle(1, "a")
+		expectEq(reads, 4, "read again later")
+	end)
 end
