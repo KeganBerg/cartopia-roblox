@@ -30,6 +30,8 @@ Reflections.BUDGET = {
 	phone = { lights = 2, streaks = 5, heads = 1 },
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
+-- Each effect can be switched off on its own.
+Reflections.ON = { lamps = true, heads = true, streaks = true }
 Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
 -- It hangs LIFT studs over the ground under the lamp instead.)
@@ -337,11 +339,11 @@ local function step(dt: number)
 	local eye = cam.CFrame.Position
 	local focus = cam.Focus.Position
 	local char = Players.LocalPlayer.Character
-	headsFor(char, if char and Players.LocalPlayer:GetAttribute("Driving") then fade else 0, b.heads)
+	headsFor(char, if Reflections.ON.heads and char and Players.LocalPlayer:GetAttribute("Driving") then fade else 0, b.heads)
 
 	local lamps: { BasePart } = if fade > 0.02 then near(focus, Reflections.REACH) else {}
 	-- Lamp light on cars and the road.
-	local nl = math.min(#lamps, b.lights)
+	local nl = if Reflections.ON.lamps then math.min(#lamps, b.lights) else 0
 	for i = 1, nl do
 		local p = lamps[i]
 		local g = glint(i)
@@ -357,7 +359,7 @@ local function step(dt: number)
 	shownLights = nl
 
 	-- Streaks on the wet ground.
-	local strength = Reflections.STREAK.strength * fade * wet
+	local strength = if Reflections.ON.streaks then Reflections.STREAK.strength * fade * wet else 0
 	local ns = 0
 	if strength > 0.02 then
 		for _, p in lamps do
