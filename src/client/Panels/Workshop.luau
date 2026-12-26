@@ -432,7 +432,7 @@ function Panel.open(ctx: any, arg: any): Instance
 			for _, p in W.ENGINES do
 				table.insert(out, { key = `engine:{p.id}`, label = string.upper(p.name), picked = b.engine == p.id, field = "engine", value = p.id, icon = "bolt", stat = p.power })
 			end
-		elseif name == "TYRES" then
+		elseif name == "TIRES" then
 			for _, p in W.TYRES do
 				table.insert(out, { key = `tyres:{p.id}`, label = string.upper(p.name), picked = b.tyres == p.id, field = "tyres", value = p.id, icon = "tires", stat = p.grip })
 			end

@@ -999,7 +999,7 @@ local function missions(): { any }
 		-- (Each step says what the last clue turned up.)
 		local FOUND = {
 			"",
-			"Purple tyre marks outside the herbalist! ",
+			"Purple tire marks outside the herbalist! ",
 			"A Chrome Kings bandana by the games shop! ",
 		}
 		local steps = {}

@@ -456,6 +456,18 @@ local function showroom(out: { Piece })
 	add(out, "WallMarble", "Block", 60.95, P + 13.5, 30.5, 0.1, 18.6, 81, MARBLE, { m = "Marble" })
 	add(out, "WallMarble", "Block", -36, P + 13.5, 70.95, 50, 18.6, 0.1, MARBLE, { m = "Marble" })
 	add(out, "WallMarble", "Block", 36, P + 13.5, 70.95, 50, 18.6, 0.1, MARBLE, { m = "Marble" })
+	-- Deep blue panels in gold frames between marble pilasters, a lamp on each (bare walls before).
+	do
+		local look = { panel = "#2f4f6e", frame = GOLD, pilaster = MARBLE_V, cap = GOLD, sconce = P + 13.5, m = "Fabric" }
+		local rows = { { P + 5.6, P + 20.4 } }
+		local y0, y1 = P + 3.7, P + 22.6
+		for _, side in { -1, 1 } do
+			local s0, s1 = if side < 0 then -60 else 15, if side < 0 then -15 else 60
+			Reserve.panels(out, { axis = "l", at = side * 60.9, dir = -side, s0 = -9, s1 = 70, y0 = y0, y1 = y1, bays = 5, rows = rows }, look)
+			Reserve.panels(out, { axis = "a", at = -10, dir = 1, s0 = s0, s1 = s1, y0 = y0, y1 = y1, bays = 3, rows = rows }, look)
+			Reserve.panels(out, { axis = "a", at = 70.9, dir = -1, s0 = s0, s1 = s1, y0 = y0, y1 = y1, bays = 3, rows = rows }, look)
+		end
+	end
 	-- Gold trim along the walls at the dado.
 	add(out, "Dado", "Block", 0, P + 3.5, -9.9, 120, 0.3, 0.2, GOLD, { m = "Metal" })
 	add(out, "Dado", "Block", -60.9, P + 3.5, 30.5, 0.2, 0.3, 79, GOLD, { m = "Metal" })

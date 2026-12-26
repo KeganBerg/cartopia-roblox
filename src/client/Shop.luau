@@ -480,7 +480,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 		lastTab = id
 		box.Text = ""
 		show()
-	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 54) })
+	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 54), fit = true })
 	box:GetPropertyChangedSignal("Text"):Connect(show)
 	show()
 	return overlay

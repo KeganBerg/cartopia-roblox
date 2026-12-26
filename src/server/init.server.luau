@@ -5466,7 +5466,7 @@ do
 							end
 							local gstore = require(Game:WaitForChild("store")) :: any
 							gstore.useGame.setState({ cars = cars, updatedAt = DateTime.now().UnixTimestampMillis })
-							s.toast(`🔧 Tyre Fix used: your {data.carDef(c.model).name} is back on the road!`)
+							s.toast(`🔧 Tire Fix used: your {data.carDef(c.model).name} is back on the road!`)
 							return true
 						end
 					end

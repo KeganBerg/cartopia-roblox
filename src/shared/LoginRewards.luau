@@ -214,7 +214,10 @@ function Login.chips(step: number, level: number): { { kind: string, icon: strin
 	local g = Login.GIFTS[step]
 	local out = {}
 	local function short(n: number): string
-		return if n >= 10000 then `{math.floor(n / 100) / 10}K` else tostring(n)
+		if n >= 10000 then
+			return `{math.floor(n / 100) / 10}K`
+		end
+		return if n >= 1000 then string.format("%d,%03d", n // 1000, n % 1000) else tostring(n)
 	end
 	if g.crate then
 		table.insert(out, { kind = `crate:{g.crate}`, icon = Advent.CRATE_ICON[g.crate] or "🎁", text = `×{g.crates or 1}` })
