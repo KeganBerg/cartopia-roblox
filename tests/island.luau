@@ -24,9 +24,10 @@ return function(test)
 	local Traffic = require("../src/shared/IslandTraffic")
 	local Folk = require("../src/shared/IslandFolk")
 	local Sea = require("../src/shared/IslandSea")
+	local Animals = require("../src/shared/Animals")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
-	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true }
+	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true, Mesh = true }
 	-- Every piece is a real part: a shape, a size, a colour, a level of detail; a sign's words fit.
 	local function sane(where: string, pieces: { any })
 		for _, p in pieces do
@@ -34,6 +35,7 @@ return function(test)
 				continue
 			end
 			assert(SHAPES[p.s], `{where}: {p.n} is a {tostring(p.s)}`)
+			assert(p.s ~= "Mesh" or Animals.SHAPES[string.match(p.mesh, "^%w+")], `{where}: {p.n} is no animal of shared/Animals`)
 			assert(p.w > 0 and p.h > 0 and p.d > 0, `{where}: {p.n} has no size`)
 			assert(p.w < 2048 and p.h < 2048 and p.d < 2048, `{where}: {p.n} is too big for a part`)
 			assert(type(p.c) == "string" and string.match(p.c, "^#%x%x%x%x%x%x$"), `{where}: {p.n} colour {tostring(p.c)}`)
@@ -1655,7 +1657,7 @@ return function(test)
 	end)
 
 	test("island: the animals, towels, boards and rods are detailed and in one piece", function()
-		local MIN = { gull = 12, pelican = 13, parrot = 13, toucan = 13, crab = 20, turtle = 12, dolphin = 10, whale = 6, fishblue = 4, fishyellow = 4, fishstripe = 4 }
+		local MIN = { gull = 9, pelican = 10, parrot = 10, toucan = 9, crab = 8, turtle = 12, dolphin = 5, whale = 3, fishblue = 5, fishyellow = 5, fishstripe = 5 }
 		local function whole(name, pieces)
 			local boxes = {}
 			for _, p in pieces do
@@ -1688,12 +1690,12 @@ return function(test)
 			whole(look, pieces)
 			local flaps = 0
 			for _, p in pieces do
-				if p.side then
+				if p.bone ~= "body" then
 					flaps += 1
 				end
 			end
 			if look ~= "whale" and not string.match(look, "^fish") then
-				assert(flaps >= 2, `the {look} has nothing that moves`)
+				assert(flaps >= 1, `the {look} has nothing that moves`)
 			end
 		end
 		for _, set in { { "towel", Folk.towel("#ef5350") }, { "surfboard", Folk.board(1) }, { "fishing rod", Folk.rod(9) } } do

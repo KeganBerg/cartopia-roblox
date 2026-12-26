@@ -13,6 +13,11 @@
 
 local FarmProps = {}
 
+local roblox: any = (getfenv(1) :: any).game
+local Animals: any = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Animals"))
+	else (require :: any)("./Animals")
+
 export type Piece = {
 	n: string, -- name
 	s: string, -- "Block" | "Wedge" | "Cylinder" (axis along u, as Roblox's) | "Ball"
@@ -35,7 +40,8 @@ export type Piece = {
 	sy: number?,
 	shadow: boolean?,
 	a: number?, -- an animal's piece: its index in FarmProps.cell's animals
-	flap: number?, -- a bird's wing: which side
+	-- s = "Mesh": a piece of an animal (shared/Animals has its fields).
+	mesh: string?,
 	-- s = "Model": one of the towns' own trees (client/TownTrees builds it), "pine" or "oak", sc
 	-- times the towns' size, its foot at (u, y, v) turned ry; w, h, d are about its size.
 	tree: string?,
@@ -862,29 +868,21 @@ local function wagonModel(): { Piece }
 	return o
 end
 
--- A cow, facing -v, hooves on y = 0: patched hide, pink muzzle, horns, ears, udder, a tufted tail.
-local function cowModel(hide: string, patch: string): { Piece }
-	local o: { Piece } = {}
-	add(o, "Cow", "Block", 0, 3.6, 0, 2.8, 2.6, 5.4, hide, { solid = true })
-	add(o, "Patch", "Block", 0, 3.9, 0.9, 2.86, 1.5, 1.8, patch)
-	add(o, "Patch", "Block", 0, 3.1, -1.4, 2.86, 1.1, 1.3, patch)
-	add(o, "Patch", "Block", 0.5, 4.3, 2.0, 1.6, 0.9, 1.2, patch)
-	add(o, "Neck", "Block", 0, 4.1, -3.0, 1.7, 1.9, 1.3, hide)
-	add(o, "Head", "Block", 0, 4.5, -3.95, 1.6, 1.7, 1.9, hide)
-	add(o, "Muzzle", "Block", 0, 4.0, -5.05, 1.5, 1.0, 0.7, "#eeb3a3")
-	for _, side in { -1, 1 } do
-		add(o, "Nostril", "Block", side * 0.35, 4.15, -5.42, 0.25, 0.25, 0.06, "#7a4a40")
-		add(o, "Eye", "Block", side * 0.82, 4.85, -4.45, 0.06, 0.32, 0.32, "#1a1a1a")
-		add(o, "Horn", "Block", side * 0.95, 5.45, -3.6, 0.8, 0.26, 0.26, "#efe6d2", { rz = side * 0.55 })
-		add(o, "Ear", "Block", side * 1.15, 4.95, -3.3, 0.8, 0.32, 0.55, patch, { rz = side * -0.25 })
-	end
-	for _, l in { { -0.85, -1.95 }, { 0.85, -1.95 }, { -0.85, 1.95 }, { 0.85, 1.95 } } do
-		add(o, "Leg", "Block", l[1], 1.4, l[2], 0.72, 1.9, 0.72, hide)
-		add(o, "Hoof", "Block", l[1], 0.22, l[2], 0.78, 0.44, 0.8, "#3a2e28")
-	end
-	add(o, "Udder", "Block", 0, 2.1, 1.3, 1.1, 0.65, 1.1, "#eeb3a3")
-	add(o, "Tail", "Block", 0, 3.4, 2.78, 0.22, 2.4, 0.22, hide, { rx = 0.12 })
-	add(o, "Tuft", "Ball", 0, 2.15, 2.92, 0.6, 0.6, 0.6, patch)
+-- An animal of shared/Animals, standing on y = 0, facing -v: in a farm's own yard it looks about and
+-- grazes where it is.
+local function animal(kind: string, colours: { [string]: string }?, home: boolean?): { Piece }
+	return Animals.pieces(kind, colours, { idle = home })
+end
+
+-- Something to bump into where an animal stands (the animal itself is only drawn).
+local function bump(o: { Piece }, n: string, y: number, w: number, h: number, d: number)
+	add(o, n, "Block", 0, y, 0, w, h, d, "#ffffff", { solid = true, t = 1 })
+end
+
+-- A cow: patched hide, pink muzzle, horns, udder, a tufted tail.
+local function cowModel(hide: string, patch: string, home: boolean?): { Piece }
+	local o = animal("cow", { coat = hide, mark = patch }, home)
+	bump(o, "CowBump", 3.4, 2.4, 2.8, 5.8)
 	return o
 end
 
@@ -894,26 +892,13 @@ local COWS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", 
 
 local function cow(out: { Piece }, u: number, v: number, turn: number, seed: number?)
 	local pick = COWS[1 + math.floor(hash(seed or 1, 77) * #COWS)]
-	put(out, cowModel(pick[1], pick[2]), u, FarmProps.SINK, v, -turn)
+	put(out, cowModel(pick[1], pick[2], true), u, FarmProps.SINK, v, -turn)
 end
 
--- A pig, facing -v: pink body, snout, floppy ears, curly tail.
-local function pigModel(): { Piece }
-	local o: { Piece } = {}
-	local PINK = "#f2a7a0"
-	add(o, "Pig", "Block", 0, 1.85, 0, 2.3, 2.0, 3.8, PINK, { solid = true })
-	add(o, "Head", "Block", 0, 2.1, -2.35, 1.7, 1.6, 1.1, PINK)
-	add(o, "Snout", "Cylinder", 0, 1.85, -3.0, 0.45, 0.95, 0.95, "#e58f88", { ry = HALF_PI })
-	for _, side in { -1, 1 } do
-		add(o, "Nostril", "Block", side * 0.18, 1.85, -3.24, 0.14, 0.2, 0.04, "#8a4b46")
-		add(o, "Eye", "Block", side * 0.45, 2.5, -2.91, 0.22, 0.22, 0.04, "#1a1a1a")
-		add(o, "Ear", "Block", side * 0.6, 2.95, -2.25, 0.6, 0.15, 0.6, "#e58f88", { rx = -0.6, rz = side * -0.3 })
-	end
-	for _, l in { { -0.7, -1.3 }, { 0.7, -1.3 }, { -0.7, 1.3 }, { 0.7, 1.3 } } do
-		add(o, "Leg", "Block", l[1], 0.45, l[2], 0.55, 0.9, 0.55, "#e58f88")
-	end
-	add(o, "Tail", "Block", 0, 2.4, 2.0, 0.15, 0.5, 0.15, "#e58f88", { rx = 0.6 })
-	add(o, "Tail", "Block", 0.15, 2.7, 2.15, 0.35, 0.15, 0.15, "#e58f88")
+-- A pig: a pink barrel of a body, snout, floppy ears, curly tail.
+local function pigModel(home: boolean?): { Piece }
+	local o = animal("pig", nil, home)
+	bump(o, "PigBump", 1.7, 2, 2, 4)
 	return o
 end
 
@@ -937,96 +922,38 @@ local function pigPen(out: { Piece }, u: number, v: number, seed: number, winter
 	add(out, "Trough", "Block", u - 3, 1.0, v - D / 2 + 1.4, 5, 0.9, 1.4, "#7d5a42", { m = "WoodPlanks" })
 	add(out, "Water", "Block", u - 3, 1.36, v - D / 2 + 1.4, 4.4, 0.2, 0.9, "#6fa8c8", { m = "Glass" })
 	for k, at in { { -5, -0.5 }, { -0.5, 2 }, { 4, -2 } } do
-		put(out, pigModel(), u + at[1], FarmProps.SINK, v + at[2], hash(seed, 190 + k) * math.pi * 2)
+		put(out, pigModel(true), u + at[1], FarmProps.SINK, v + at[2], hash(seed, 190 + k) * math.pi * 2)
 	end
 end
 
--- A sheep, facing -v: a woolly body of puffs, dark face and legs.
-local function sheepModel(winter: boolean): { Piece }
-	local o: { Piece } = {}
-	local wool = if winter then "#ece7dc" else "#f5f1e8"
-	local face = "#3e3a36"
-	add(o, "Sheep", "Block", 0, 2.5, 0, 2.2, 1.7, 3.2, wool, { m = "Fabric" })
-	for _, b in { { 0, 2.6, 0.9, 2.8 }, { 0, 2.6, -0.8, 2.7 }, { 0, 3.3, 0.1, 2.3 }, { 0.6, 2.9, 1.5, 1.9 }, { -0.6, 2.9, 1.5, 1.9 } } do
-		add(o, "Wool", "Ball", b[1], b[2], b[3], b[4], b[4], b[4], wool, { m = "Fabric" })
-	end
-	add(o, "Head", "Block", 0, 3.0, -2.4, 1.1, 1.3, 1.3, face, { rx = -0.3 })
-	add(o, "Topknot", "Ball", 0, 3.75, -2.15, 1.05, 1.05, 1.05, wool, { m = "Fabric" })
-	for _, side in { -1, 1 } do
-		add(o, "Ear", "Block", side * 0.8, 3.35, -2.15, 0.75, 0.25, 0.4, face, { rz = side * -0.3 })
-		add(o, "Eye", "Block", side * 0.56, 3.25, -2.7, 0.05, 0.22, 0.22, "#f0e6c8")
-	end
-	for _, l in { { -0.7, -1.1 }, { 0.7, -1.1 }, { -0.7, 1.1 }, { 0.7, 1.1 } } do
-		add(o, "Leg", "Block", l[1], 0.8, l[2], 0.42, 1.6, 0.42, face)
-	end
+-- A sheep: curly wool, dark face and legs.
+local function sheepModel(winter: boolean, home: boolean?): { Piece }
+	return animal("sheep", if winter then { wool = "#ece7dc" } else nil, home)
+end
+
+-- A horse in a coat, its mane and tail another colour.
+local function horseModel(coat: string, mane: string): { Piece }
+	local o = animal("horse", { coat = coat, mane = mane })
+	bump(o, "HorseBump", 4.9, 2, 2.8, 6)
 	return o
 end
 
--- A horse (deer: smaller, with antlers and a white scut), facing -v.
-local function horseModel(coat: string, mane: string, deer: boolean): { Piece }
-	local o: { Piece } = {}
-	local k = if deer then 0.78 else 1
-	local function a(n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, extra: { [string]: any }?)
-		add(o, n, s, u * k, y * k, v * k, w * k, h * k, d * k, c, extra)
-	end
-	a("Body", "Block", 0, 5.0, 0, 2.4, 2.6, 6.2, coat, { solid = true })
-	a("Chest", "Ball", 0, 5.0, -2.4, 2.38, 2.38, 2.38, coat)
-	a("Rump", "Ball", 0, 5.2, 2.3, 2.38, 2.38, 2.38, coat)
-	a("Neck", "Block", 0, 6.9, -3.3, 1.3, 3.4, 1.7, coat, { rx = -0.5 })
-	a("Head", "Block", 0, 8.3, -4.6, 1.2, 1.3, 2.8, coat, { rx = -0.4 })
-	a("Muzzle", "Block", 0, 7.75, -5.75, 1.05, 1.0, 0.8, if deer then "#2b2420" else "#4a3a32", { rx = -0.4 })
-	for _, side in { -1, 1 } do
-		a("Eye", "Block", side * 0.61, 8.55, -4.75, 0.05, 0.3, 0.3, "#151515")
-		if deer then
-			a("Ear", "Block", side * 0.85, 9.1, -3.75, 1.0, 0.4, 0.2, coat, { rz = side * 0.35 })
-			a("Antler", "Block", side * 0.5, 10.2, -3.55, 0.22, 2.2, 0.22, "#d7ccc8", { rz = side * -0.35 })
-			a("Tine", "Block", side * 0.95, 10.6, -3.9, 0.2, 1.1, 0.2, "#d7ccc8", { rz = side * -0.6, rx = -0.5 })
-			a("Tine", "Block", side * 0.7, 9.8, -3.95, 0.2, 0.9, 0.2, "#d7ccc8", { rx = -0.7 })
-		else
-			a("Ear", "Block", side * 0.38, 9.25, -3.55, 0.3, 0.75, 0.3, coat, { rz = side * -0.15 })
-		end
-	end
-	if deer then
-		a("Belly", "Block", 0, 3.85, 0, 2.0, 0.5, 4.6, "#efe6da")
-		a("Scut", "Block", 0, 5.5, 3.75, 0.7, 1.0, 0.4, "#f5f0e8", { rx = 0.4 })
-	else
-		a("Mane", "Block", 0, 7.3, -2.6, 0.45, 3.4, 0.6, mane, { rx = -0.5 })
-		a("Forelock", "Block", 0, 9.0, -4.1, 0.5, 0.5, 0.7, mane)
-		a("Tail", "Block", 0, 4.6, 3.45, 0.6, 3.2, 0.7, mane, { rx = 0.3 })
-	end
-	for _, l in { { -0.75, -2.4 }, { 0.75, -2.4 }, { -0.75, 2.3 }, { 0.75, 2.3 } } do
-		a("Leg", "Block", l[1], 2.1, l[2], 0.6, 3.4, 0.62, coat)
-		a("Hoof", "Block", l[1], 0.2, l[2], 0.68, 0.4, 0.7, "#2a2420")
-	end
+-- A deer: a stag with his antlers, or a doe.
+local function deerModel(stag: boolean): { Piece }
+	local o = animal(if stag then "stag" else "doe")
+	bump(o, "DeerBump", 3.8, 1.4, 2.2, 4.4)
 	return o
 end
 
--- A hen, facing -v: round body, tail feathers, comb, beak, wattle, legs.
-local function henModel(feather: string): { Piece }
-	local o: { Piece } = {}
-	add(o, "Hen", "Ball", 0, 1.15, 0, 1.5, 1.5, 1.5, feather)
-	add(o, "Tail", "Wedge", 0, 1.6, 0.75, 0.45, 1.0, 0.8, feather)
-	add(o, "Head", "Ball", 0, 2.0, -0.6, 0.85, 0.85, 0.85, feather)
-	add(o, "Comb", "Block", 0, 2.5, -0.6, 0.15, 0.4, 0.55, "#d32f2f")
-	add(o, "Beak", "Block", 0, 1.95, -1.08, 0.25, 0.22, 0.35, "#f9a825")
-	add(o, "Wattle", "Block", 0, 1.62, -0.95, 0.15, 0.35, 0.2, "#d32f2f")
-	for _, side in { -1, 1 } do
-		add(o, "Leg", "Block", side * 0.3, 0.25, 0, 0.12, 0.5, 0.12, "#f9a825")
-	end
-	return o
+-- A hen.
+local HENS: { [string]: string } = { ["#fafafa"] = "#dcd6cc", ["#a1683a"] = "#7d4d28" }
+local function henModel(feather: string, home: boolean?): { Piece }
+	return animal("hen", { coat = feather, mark = HENS[feather] or feather }, home)
 end
 
--- A bird in flight, facing -v (its wings carry flap = side, so client/Farmland beats them).
+-- A crow in flight, its middle on y = 0.
 local function birdModel(): { Piece }
-	local o: { Piece } = {}
-	add(o, "Bird", "Block", 0, 0, 0, 0.6, 0.6, 1.6, "#37474f")
-	add(o, "Head", "Ball", 0, 0.2, -0.9, 0.55, 0.55, 0.55, "#2b3539")
-	add(o, "Beak", "Block", 0, 0.15, -1.25, 0.15, 0.15, 0.3, "#f9a825")
-	add(o, "Tail", "Block", 0, 0.05, 1.05, 0.8, 0.1, 0.6, "#2b3539")
-	for _, side in { -1, 1 } do
-		add(o, "Wing", "Block", side * 1.4, 0.1, 0.1, 2.4, 0.12, 1, "#455a64", { flap = side })
-	end
-	return o
+	return animal("crow")
 end
 
 -- One of the towns' own trees (client/TownTrees: the pine's layered boughs or the oak's, round a
@@ -1176,7 +1103,7 @@ local function coop(out: { Piece }, u: number, v: number, seed: number, winter: 
 	for k = 1, 4 do
 		local a = hash(seed, 120 + k) * math.pi * 2
 		local hen = if hash(seed, 130 + k) < 0.6 then "#fafafa" else "#a1683a"
-		put(out, henModel(hen), ru - RW / 2 + k * 2.4, FarmProps.SINK, rv + (hash(seed, 135 + k) - 0.5) * 2.5, a)
+		put(out, henModel(hen, true), ru - RW / 2 + k * 2.4, FarmProps.SINK, rv + (hash(seed, 135 + k) - 0.5) * 2.5, a)
 	end
 end
 
@@ -1618,15 +1545,34 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		copse = { cx, cz }
 	end
 	local function herd(kind: string, cx: number, cz: number, n: number, spread: number)
+		local isBird = kind == "bird"
 		for k = 1, n do
-			local x = cx + (hash(seed, 200 + k) - 0.5) * spread
-			local z = cz + (hash(seed, 220 + k) - 0.5) * spread
-			local y = ground(x, z, 12)
+			-- Its own ring to wander round, clear of the others'.
+			local x, y, z, r = 0, nil :: number?, 0, 0
+			for try = 0, 5 do
+				x = cx + (hash(seed, 200 + k + try * 1000) - 0.5) * spread
+				z = cz + (hash(seed, 220 + k + try * 1000) - 0.5) * spread
+				r = if isBird then 40 + hash(seed, 280 + k) * 40 else 5 + hash(seed, 280 + k) * 5
+				y = ground(x, z, 12)
+				if isBird then
+					break
+				end
+				for _, b in animals do
+					if b.kind ~= "bird" then
+						r = math.min(r, math.sqrt((b.x - x) ^ 2 + (b.z - z) ^ 2) - b.r - 5)
+					end
+				end
+				if y and r >= 4 then
+					break
+				end
+				y = nil
+			end
 			if not y then
 				continue
 			end
 			local a = #animals + 1
 			local first = #out + 1
+			local model = kind
 			if kind == "sheep" then
 				put(out, sheepModel(winter), 0, 0, 0, 0)
 			elseif kind == "cow" then
@@ -1635,23 +1581,37 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 			elseif kind == "horse" then
 				local coats = { { "#6d4c41", "#2b1d17" }, { "#3e2723", "#1a1210" }, { "#bcaaa4", "#f0ebe6" }, { "#8d6e63", "#3e2723" } }
 				local coat = coats[1 + math.floor(hash(seed, 240 + k) * #coats)]
-				put(out, horseModel(coat[1], coat[2], false), 0, 0, 0, 0)
+				put(out, horseModel(coat[1], coat[2]), 0, 0, 0, 0)
 			elseif kind == "deer" then
-				put(out, horseModel("#a1887f", "#a1887f", true), 0, 0, 0, 0)
+				-- (One stag, the rest does.)
+				model = if k == 1 then "stag" else "doe"
+				put(out, deerModel(k == 1), 0, 0, 0, 0)
 			else
+				model = "crow"
 				put(out, birdModel(), 0, 0, 0, 0)
 			end
 			for q = first, #out do
 				out[q].a = a
 			end
-			local isBird = kind == "bird"
+			-- How high the ground is at eight places round its ring.
+			local rise: { number }? = nil
+			if not isBird then
+				rise = {}
+				for q = 0, 7 do
+					local th = q / 8 * math.pi * 2
+					table.insert(rise :: { number }, Land.sample(x + math.cos(th) * r, z + math.sin(th) * r).h)
+				end
+			end
 			table.insert(animals, {
 				kind = kind,
+				model = model, -- which of shared/Animals it is
 				x = x,
 				y = if isBird then y + 38 + hash(seed, 260 + k) * 14 else y,
 				z = z,
-				r = if isBird then 40 + hash(seed, 280 + k) * 40 else 3 + hash(seed, 280 + k) * 8,
-				speed = (if hash(seed, 300 + k) < 0.5 then -1 else 1) * (if isBird then 0.22 + 0.1 * hash(seed, 320 + k) else 0.03 + 0.05 * hash(seed, 320 + k)),
+				r = r,
+				rise = rise,
+				-- (A bird's: radians a second. A walker's: only which way round it goes.)
+				speed = (if hash(seed, 300 + k) < 0.5 then -1 else 1) * (if isBird then 0.22 + 0.1 * hash(seed, 320 + k) else 1),
 				phase = hash(seed, 340 + k) * math.pi * 2,
 			})
 		end
@@ -1782,6 +1742,15 @@ local function giant(list: { Piece }, k: number, body: { [string]: boolean }): {
 			q.sy = p.sy * k
 		end
 		-- (Only the giant's small bits wait for close up: its legs and horns are big now.)
+		if q.mesh then
+			q.mk, q.mx, q.my, q.mz = q.mk * k, q.mx * k, q.my * k, q.mz * k
+			q.lod = if math.max(q.w, q.h, q.d) < 1.2 then "fine" elseif math.max(q.w, q.h, q.d) < 2.4 then "near" else "both"
+			q.n, q.shadow = "Giant" .. p.n, true
+			table.insert(o, q)
+			continue
+		elseif p.t == 1 then
+			continue -- (what a real one's bumped into by)
+		end
 		q.lod = if body[p.n] then "both" elseif math.max(q.w, q.h, q.d) < 1.6 or (FINE[p.n] and not GIANT_NEAR[p.n]) then "fine" else "near"
 		q.solid = nil
 		q.n = "Giant" .. p.n
@@ -1797,54 +1766,9 @@ local function plinth(out: { Piece }, w: number, d: number, h: number, paint: Pa
 	add(out, "PlinthFoot", "Block", 0, 0.3, 0, w + 0.8, 0.6, d + 0.8, "#8f8a84", { m = "Cobblestone" })
 end
 
--- A rooster: a round body and breast, golden hackles, a fan of dark tail feathers, wings, a big red
--- comb and wattle, a yellow beak, scaly legs and toes. About 15 studs tall.
+-- A rooster, about 15 studs tall: golden hackles, a fan of dark sickle feathers, a big red comb.
 local function roosterModel(): { Piece }
-	local o: { Piece } = {}
-	local BODY, NECK, TAIL, TAIL2, RED, BEAK = "#a8432a", "#e0a63a", "#1f3b2c", "#2c2a26", "#d32f2f", "#f2b632"
-	-- Legs and toes (three forward, one back).
-	for _, side in { -1, 1 } do
-		add(o, "Shank", "Block", side * 1.3, 1.9, 0.4, 0.7, 3.8, 0.7, BEAK)
-		add(o, "Thigh", "Ball", side * 1.3, 4.3, 0.4, 2.2, 2.2, 2.2, BODY)
-		for _, t in { -0.5, 0, 0.5 } do
-			add(o, "Toe", "Block", side * 1.3 + t * 1.6, 0.25, -0.7, 0.45, 0.5, 2.4, BEAK, { ry = t })
-		end
-		add(o, "Toe", "Block", side * 1.3, 0.25, 1.3, 0.45, 0.5, 1.4, BEAK)
-	end
-	-- Body, breast and the back sloping up to the tail.
-	add(o, "Body", "Ball", 0, 7, 0.6, 7, 7, 7, BODY, { solid = true })
-	add(o, "Breast", "Ball", 0, 7.6, -1.6, 5.4, 5.4, 5.4, BODY)
-	-- Wings folded along each side, their flight feathers darker at the tips.
-	for _, side in { -1, 1 } do
-		add(o, "Wing", "Block", side * 2.95, 7.2, 1, 0.9, 3.6, 5.6, "#8d3622", { rx = -0.25 })
-		add(o, "WingTip", "Block", side * 3.05, 6.3, 3.6, 0.7, 1.6, 1.8, TAIL, { rx = -0.25 })
-	end
-	-- The tail: sickle feathers fanned up and back, each a stalk and a hook curling over.
-	for k = -2, 2 do
-		local c = if k % 2 == 0 then TAIL else TAIL2
-		local lean = k * 0.28
-		local up = 6 - math.abs(k) * 0.7
-		-- (The stalk leans back from the rump; the hook at its top curls further back and down.)
-		local bu, by, bv = k * 0.6, 9.2, 3.4
-		local ty, tv = by + up * math.cos(0.5) / 2, bv + up * math.sin(0.5) / 2
-		add(o, "TailFeather", "Block", bu + math.sin(lean) * up / 2, ty, tv, 0.5, up, 1.3, c, { rx = 0.5, rz = -lean })
-		local hy, hv = by + up * math.cos(0.5), bv + up * math.sin(0.5)
-		add(o, "TailHook", "Block", bu + math.sin(lean) * up, hy - 0.4, hv + 1.1, 0.5, 2.6, 1.1, c, { rx = 1.7, rz = -lean })
-	end
-	-- Neck hackles, the head.
-	add(o, "Neck", "Ball", 0, 10.6, -2.1, 3.6, 3.6, 3.6, NECK)
-	add(o, "Head", "Ball", 0, 12.6, -2.6, 3, 3, 3, BODY)
-	-- The comb: three red lobes along the crown.
-	for k, at in { { -3.4, 14.4, 1.2 }, { -2.6, 14.8, 1.5 }, { -1.8, 14.4, 1.2 } } do
-		add(o, "Comb", "Block", 0, at[2], at[1], 0.6, at[3] * 1.2, at[3], RED, { rx = (k - 2) * 0.35 })
-	end
-	add(o, "Beak", "Wedge", 0, 12.4, -4.6, 0.9, 0.8, 1.6, BEAK)
-	add(o, "Wattle", "Block", 0, 11.2, -3.9, 0.6, 1.4, 0.7, RED)
-	for _, side in { -1, 1 } do
-		add(o, "Eye", "Block", side * 1.35, 13.0, -3.2, 0.12, 0.55, 0.55, "#1a1a1a")
-		add(o, "EyeRing", "Block", side * 1.32, 13.0, -3.2, 0.1, 0.9, 0.9, "#f5f2ea")
-	end
-	return o
+	return Animals.pieces("rooster", nil, { k = 5.2 })
 end
 
 -- A giant apple in a wooden crate: the fruit with its stalk and two leaves, the crate's slats, a
@@ -1943,11 +1867,9 @@ end
 
 -- Each giant's few pieces also drawn from mid range, so its figure shows from down the road:
 -- its body and what holds it up (never a body hanging over nothing at mid range).
-local MID_COW = { Cow = true, Leg = true }
-local MID_HORSE = { Body = true, Leg = true }
-local MID_SHEEP = { Sheep = true, Leg = true }
+-- (An animal's are chosen by size: giant.)
+local MID_ANIMAL: { [string]: boolean } = {}
 local MID_TRACTOR = { Bonnet = true, Tyre = true }
-local MID_ROOSTER = { Body = true, Shank = true }
 local MID_APPLE = { Apple = true, CratePost = true }
 
 -- Farm seed's giant figure on its plinth, at the front corner of the yard on its house's side
@@ -1959,15 +1881,15 @@ local function figure(out: { Piece }, kind: string, seed: number, winter: boolea
 	local model: { Piece }
 	local yaw = HALF_PI -- side on to the road (its -v front looking along it)
 	if id == "cow" then
-		model = giant(cowModel("#fafafa", "#1f1f1f"), 3.3, MID_COW)
+		model = giant(cowModel("#fafafa", "#1f1f1f"), 3.3, MID_ANIMAL)
 	elseif id == "horse" then
-		model = giant(horseModel("#8a5a3c", "#2b1d17", false), 2.5, MID_HORSE)
+		model = giant(horseModel("#8a5a3c", "#2b1d17"), 2.5, MID_ANIMAL)
 	elseif id == "sheep" then
-		model = giant(sheepModel(winter), 3.8, MID_SHEEP)
+		model = giant(sheepModel(winter), 3.8, MID_ANIMAL)
 	elseif id == "tractor" then
 		model = giant(tractorModel(seed), 1.7, MID_TRACTOR)
 	elseif id == "rooster" then
-		model = giant(roosterModel(), 1.6, MID_ROOSTER)
+		model = giant(roosterModel(), 1.6, MID_ANIMAL)
 	elseif id == "apple" then
 		model = giant(appleModel(), 1.4, MID_APPLE)
 		yaw = 0
@@ -2025,7 +1947,7 @@ function FarmProps.pieces(kind: string, seed: number, season: string?): { Piece 
 		baleStack(out, -50 * flip, -36, seed)
 		fence(out, math.min(-72 * flip, -50 * flip), math.max(-72 * flip, -50 * flip), 30, 58)
 		for k = 1, 3 do
-			put(out, sheepModel(winter), (-61 + (k - 2) * 5) * flip, FarmProps.SINK, 40 + (k % 2) * 6, hash(seed, 80 + k) * math.pi * 2)
+			put(out, sheepModel(winter, true), (-61 + (k - 2) * 5) * flip, FarmProps.SINK, 40 + (k % 2) * 6, hash(seed, 80 + k) * math.pi * 2)
 		end
 	elseif kind == "orchard" then
 		for r = 0, 2 do
@@ -2730,9 +2652,9 @@ function FarmProps.gallery(kind: string, season: string?): { Piece }
 	elseif kind == "sheep" then
 		put(out, sheepModel(winter), 0, 0, 0, 0)
 	elseif kind == "horse" then
-		put(out, horseModel("#6d4c41", "#2b1d17", false), 0, 0, 0, 0)
+		put(out, horseModel("#6d4c41", "#2b1d17"), 0, 0, 0, 0)
 	elseif kind == "deer" then
-		put(out, horseModel("#a1887f", "#a1887f", true), 0, 0, 0, 0)
+		put(out, deerModel(true), 0, 0, 0, 0)
 	elseif kind == "pig" then
 		put(out, pigModel(), 0, 0, 0, 0)
 	elseif kind == "hen" then

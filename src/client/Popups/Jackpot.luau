@@ -212,7 +212,7 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		local s = Motion.scaleOf(card)
 		s.Scale = 0.35
 		Motion.tween(s, 0.5, { Scale = 1 }, "Back")
-		local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fff6d8"), BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
+		local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fff6d8"), BackgroundTransparency = if Motion.calmFlash() then 0.88 else 0.5, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 		Motion.tween(flash, 0.45, { BackgroundTransparency = 1 }, "Quad")
 		task.delay(0.5, function()
 			flash:Destroy()

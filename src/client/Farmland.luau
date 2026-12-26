@@ -56,6 +56,7 @@ local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
 local TownTrees = require(script.Parent.TownTrees)
 local InsidePeople = require(script.Parent.InsidePeople)
+local AnimalMeshes = require(script.Parent.AnimalMeshes)
 
 local Farmland = {}
 
@@ -175,6 +176,11 @@ end
 -- One piece as a part, at frame (the yard's level, along the road, away from it).
 local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	local part: BasePart
+	if p.s == "Mesh" then
+		-- One of the animals' (shared/Animals).
+		local at = frame * rest(p)
+		return AnimalMeshes.make(p, at), at
+	end
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
 	elseif p.s == "Truss" then
@@ -451,7 +457,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				end
 			end
 			if p.a and f.animals then
-				table.insert(f.moving, { part = part, animal = f.animals[p.a], rest = rest(p), flap = p.flap })
+				table.insert(f.moving, { part = part, animal = f.animals[p.a], p = p, own = AnimalMeshes.own(p) })
 			end
 			if p.spin then
 				-- Turn about the hub: the blade's own frame, spun about its v axis.
@@ -493,16 +499,6 @@ local function dropBlades(f: Farm, model: Model)
 			table.remove(f.moving, i)
 		end
 	end
-end
-
--- Where an animal is at time t: walking round its little circle (birds: a wide one, high up),
--- facing the way it goes.
-local function pose(a: any, t: number): CFrame
-	local th = a.phase + t * a.speed
-	local at = Vector3.new(a.x + math.cos(th) * a.r, a.y, a.z + math.sin(th) * a.r)
-	local s = if a.speed < 0 then -1 else 1
-	local dir = Vector3.new(-math.sin(th) * s, 0, math.cos(th) * s)
-	return CFrame.lookAt(at, at + dir)
 end
 
 -- The field cells built round the player (for Farmland.animalsNear).
@@ -1082,19 +1078,17 @@ function Farmland.start()
 			-- The animals round the player.
 			for _, c in cells do
 				if c.near and #c.moving > 0 then
-					local poses: { [any]: CFrame } = {}
+					local poses: { [any]: { at: CFrame, bones: { [string]: CFrame } } } = {}
 					for _, mv in c.moving do
-						local at = poses[mv.animal]
-						if not at then
-							at = pose(mv.animal, spin)
-							poses[mv.animal] = at
-						end
-						local cf = at * mv.rest
-						if mv.flap then
-							cf *= CFrame.Angles(0, 0, mv.flap * math.sin(spin * 9 + mv.animal.phase) * 0.6)
+						local a = mv.animal
+						local now = poses[a]
+						if not now then
+							local at, state = AnimalMeshes.roam(a, a.model, spin)
+							now = { at = at, bones = AnimalMeshes.bones(a.model, 1, state) }
+							poses[a] = now
 						end
 						table.insert(list, mv.part)
-						table.insert(cfs, cf)
+						table.insert(cfs, now.at * (now.bones[mv.p.bone] or now.bones.body) * mv.own * AnimalMeshes.turnOf(mv.p))
 					end
 				end
 			end

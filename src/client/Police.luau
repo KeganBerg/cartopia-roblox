@@ -1058,7 +1058,7 @@ local function step(dt: number)
 	-- Each police car.
 	local seenNow = false
 	local nearest = math.huge
-	local phase = math.floor(now * 6) % 2 == 0
+	local phase = math.floor(now * (if Prefs.calmFlash() then 1 else 6)) % 2 == 0
 	local copTop = Chase.copTop(top, math.max(1, state.stars))
 	local sirenDone = false
 	local carsNow = if chasing < #cops then WorldLife.cityCars() else {}
