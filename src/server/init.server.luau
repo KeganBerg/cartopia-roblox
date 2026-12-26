@@ -649,7 +649,18 @@ task.spawn(function()
 	end
 	library.Parent = ReplicatedStorage
 	local data = require(Game.data) :: any
+	-- A slice of the server's time each frame, no more: built in one go it held the server for
+	-- seconds just as a new server's first players claim a plot (their claim took 4 to 8 s to
+	-- answer, Studio check 2026-12-26).
+	local slice = os.clock()
+	local function breathe()
+		if os.clock() - slice > 0.008 then
+			task.wait()
+			slice = os.clock()
+		end
+	end
 	for _, def in data.BUILDINGS do
+		breathe()
 		local name = Builder.buildingName(def.id, 1)
 		local m = if name then Builder.build(name) else nil
 		if m then
@@ -658,6 +669,7 @@ task.spawn(function()
 		end
 	end
 	for _, car in data.CARS do
+		breathe()
 		local m = Builder.build(car.id, Color3.fromHex(car.colors[1]))
 		if m then
 			m.Name = car.id
@@ -685,6 +697,7 @@ task.spawn(function()
 		suburbs.Parent = library
 		local MetroEdge = require(ReplicatedStorage.Shared:WaitForChild("MetroEdge")) :: any
 		for _, name in MetroEdge.served() do
+			breathe()
 			TownView.withLevels((string.match(name, "^(%a+)@") :: string))
 			local m = Builder.build(name)
 			if m then
