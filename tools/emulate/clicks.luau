@@ -3016,6 +3016,24 @@ do
 		pcall(function()
 			emu.require(client.HomeShowCar).dress = function() end
 		end)
+		-- DAILY_DAY=2026-12-26: the Daily Run of that day (its venue and loaner); DAILY_BEST=9.5:
+		-- today's run already raced (and paid) in that time.
+		if process.env.DAILY_DAY or process.env.DAILY_BEST then
+			local dm = emu.require(RS.Shared.Game.daily)
+			local orig = dm.dailyRun
+			if process.env.DAILY_DAY then
+				dm.dailyRun = function(day: string?)
+					return orig(day or process.env.DAILY_DAY)
+				end
+			end
+			if process.env.DAILY_BEST then
+				local run = dm.dailyRun()
+				towns:_with(1, function()
+					store.useGame.setState({ daily = { day = run.day, best = tonumber(process.env.DAILY_BEST), paid = true } })
+				end)
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			end
+		end
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then

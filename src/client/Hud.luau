@@ -202,7 +202,7 @@ function Hud.start()
 	end)
 	local MAX_TOASTS = 3
 	local toastN = 0
-	local shown: { { frame: Frame, text: string, n: number } } = {}
+	local shown: { { frame: Frame, text: string, n: number, at: number } } = {}
 	-- While a pop-up covers the screen (Welcome Back, the Daily Spin...), toasts wait till it's
 	-- gone: a mystery car's toast sat over Welcome Back's COLLECT ALL (Studio check, 2026-12-21).
 	-- Open menus keep theirs along the bottom (below). Ones kept waiting over 15 s are dropped.
@@ -229,18 +229,31 @@ function Hud.start()
 		end
 		holding = true
 		task.spawn(function()
-			while covered() do
+			while covered() or root:FindFirstChild("Panel") ~= nil do
 				task.wait(0.25)
 			end
 			holding = false
 			local list = held
 			held = {}
 			for _, h in list do
-				if os.clock() - h.at <= 15 then
+				if os.clock() - h.at <= 45 then
 					toast(h.text)
 				end
 			end
 		end)
+	end
+	-- News that comes in while a menu is open (a reward paid, a level reached elsewhere) waits for
+	-- it to close too: along the menu's foot it sat over the menu's own buttons (Daily Rewards'
+	-- "Day 1 reward" over the Daily Run's loaner and RACE, Kegan's phone 2026-12-26). A menu's
+	-- answer to a tap (bought, not enough coins) still shows at once: anything within a moment of
+	-- the player's last tap or key counts as that.
+	-- (Fields, not locals: this function is at Luau's limit of locals.)
+	Hud.lastInput = 0
+	UserInputService.InputBegan:Connect(function()
+		Hud.lastInput = os.clock()
+	end)
+	function Hud.newsWaits(): boolean
+		return root:FindFirstChild("Panel") ~= nil and os.clock() - Hud.lastInput > 2.5
 	end
 	-- Under the town name, or along the bottom while a menu is open: at the top they covered the
 	-- menu's title ("Pizza Place is now Level 2!" over the upgrade sheet's name). Along the bottom
@@ -266,6 +279,17 @@ function Hud.start()
 	end
 	root.ChildAdded:Connect(function(c: Instance)
 		if c.Name == "Panel" then
+			-- News already up goes as the menu opens, rather than sliding down over its foot (a
+			-- menu's own answer from the tap that opened it stays).
+			for i = #shown, 1, -1 do
+				local e = shown[i]
+				if os.clock() - e.at > 0.6 then
+					if e.frame.Parent then
+						Motion.out(e.frame)
+					end
+					table.remove(shown, i)
+				end
+			end
 			task.defer(Hud.placeToasts)
 			-- (Back up under the stack once it's gone.)
 			c.AncestryChanged:Connect(function()
@@ -294,7 +318,7 @@ function Hud.start()
 			end)
 			return
 		end
-		if covered() then
+		if covered() or Hud.newsWaits() then
 			hold(text)
 			return
 		end
@@ -320,7 +344,7 @@ function Hud.start()
 			warn(t)
 			return
 		end
-		table.insert(shown, { frame = t, text = text, n = n })
+		table.insert(shown, { frame = t, text = text, n = n, at = os.clock() })
 		task.delay(3.5, function()
 			for i, e in shown do
 				if e.n == n then
