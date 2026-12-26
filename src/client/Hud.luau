@@ -12,7 +12,6 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
@@ -23,6 +22,7 @@ local TownFuel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local Remote = require(script.Parent.Remote)
 local LiveDuels = require(script.Parent.LiveDuels)
 local Exploring = require(script.Parent.Exploring)
+local Mixer = require(script.Parent.Sounds.Mixer)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
@@ -728,8 +728,7 @@ function Hud.start()
 	end
 	trophyShadow:GetPropertyChangedSignal("Size"):Connect(fitSlot)
 	fitSlot()
-	-- Sound on/off: mutes the game's sounds (they play through the Cartopia sound group).
-	local soundGroup = SoundService:FindFirstChild("Cartopia") or Ui.new("SoundGroup", { Name = "Cartopia", Volume = 1, Parent = SoundService })
+	-- Sound on/off: mutes the game's sounds, the same switch as Menu > Settings (Sounds/Mixer).
 	local _, soundFace = Ui.hudTile(rightRow, "SoundSlot", 10)
 	soundFace.Name = "Sound"
 	local soundOn = Ui.emojiIcon({ Name = "On", Text = "🔊", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
@@ -739,7 +738,7 @@ function Hud.start()
 		local muted = not soundOff.Visible
 		soundOff.Visible = muted
 		soundOn.Visible = not muted
-		;(soundGroup :: SoundGroup).Volume = if muted then 0 else 1
+		Mixer.mute(muted)
 	end)
 
 	-- Menus with a button of their own in this row (client/Panels with `hudButton`, by `hudOrder`:
@@ -1454,8 +1453,8 @@ function Hud.start()
 		for _, f in panelButtons do
 			f(s)
 		end
-		-- The Menu's Sound switch mutes the same group; keep the button's icon in step.
-		local muted = (soundGroup :: SoundGroup).Volume == 0
+		-- The Menu's Sound switch is the same one; keep the button's icon in step.
+		local muted = Mixer.muted()
 		if soundOff.Visible ~= muted then
 			soundOff.Visible = muted
 			soundOn.Visible = not muted

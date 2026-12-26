@@ -1,6 +1,7 @@
 --!strict
 -- Each player's settings, kept with their account as the web keeps them in the browser:
--- - sound (client/Sounds/Mixer: Music and Town sounds on/off and volume, the Effects volume);
+-- - sound (client/Sounds/Mixer: the Sound switch, and Music, Effects and Town sounds on/off with a
+--   volume each);
 -- - the rest of Menu > Settings and the one-time bits (client/Prefs, the web's lib/prefs.ts and
 --   game/flashing.ts): graphics, the FPS counter, reduce motion and flashing, the flashing
 --   warning's "Don't show me this again", the "Are you sure?" questions, and the tips seen.
@@ -154,6 +155,8 @@ function Prefs.clean(raw: any): any
 	local m = if type(t.music) == "table" then t.music else {}
 	local w = if type(t.town) == "table" then t.town else {}
 	return {
+		on = bool(t.on),
+		effectsOn = bool(t.effectsOn),
 		music = { on = bool(m.on), volume = vol(m.volume, 0.5) },
 		town = { on = bool(w.on), volume = vol(w.volume, 0.7) },
 		effects = vol(t.effects, 1),
@@ -246,10 +249,9 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		if hadEarly then
 			writeSoon(player)
 		end
-		if ok and saved ~= nil then
-			player:SetAttribute("SoundPrefs", HttpService:JSONEncode(p))
-		end
-		-- Always set, so the client knows its settings are in (the flashing warning waits on it).
+		-- Always set, so the client knows its settings are in (the flashing warning waits on them, and
+		-- it sends no change back before then).
+		player:SetAttribute("SoundPrefs", HttpService:JSONEncode(p))
 		player:SetAttribute("UiPrefs", HttpService:JSONEncode(p.ui))
 		Prefs.showTitle(player, p.ui)
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))

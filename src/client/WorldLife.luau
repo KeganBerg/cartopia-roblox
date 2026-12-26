@@ -808,7 +808,7 @@ end
 local callRng = Random.new()
 local function serviceStep(dt: number, eye: Vector3, now: number)
 	local onCall: { Car } = {}
-	local phase = math.floor(now * 6) % 2 == 0
+	local phase = math.floor(now * (if Players.LocalPlayer:GetAttribute("CalmFlashing") == true then 1 else 6)) % 2 == 0
 	for _, c in cars do
 		local flash = c.flash
 		if not flash then

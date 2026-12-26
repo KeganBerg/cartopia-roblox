@@ -71,8 +71,9 @@ local soundLast: (() -> number)? = nil
 local function reducedMotion()
 	-- Settings > Reduce motion (client/Prefs), else Roblox's own setting.
 	local me = game:GetService("Players").LocalPlayer
-	if me and me:GetAttribute("ReduceMotion") == true then
-		return true
+	local pick = me and me:GetAttribute("ReduceMotion")
+	if type(pick) == "boolean" then
+		return pick
 	end
 	local ok, on = pcall(function()
 		return GuiService.ReducedMotionEnabled

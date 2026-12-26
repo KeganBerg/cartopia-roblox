@@ -62,6 +62,11 @@ function PaintFlake.start()
 	if cam then
 		cam:GetPropertyChangedSignal("ViewportSize"):Connect(PaintFlake.refresh)
 	end
+	-- (Settings > Graphics: Saver counts as low.)
+	local me = game:GetService("Players").LocalPlayer
+	if me then
+		me:GetAttributeChangedSignal("Graphics"):Connect(PaintFlake.refresh)
+	end
 	pcall(function()
 		local settings = UserSettings():GetService("UserGameSettings")
 		settings:GetPropertyChangedSignal("SavedQualityLevel"):Connect(PaintFlake.refresh)
