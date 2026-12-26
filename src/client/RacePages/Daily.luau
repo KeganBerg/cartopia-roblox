@@ -1,9 +1,9 @@
 --!strict
--- The Daily Run page (ui/DailyRun.tsx DailyRunTab): today's start line with the loaner car beside
--- its par ghost, chips over it (the venue and the time to the next run), today's best on the
--- timing tower, and the medal times along the bottom (green once beaten). Under it, as the web's
--- bottom bar, the loaner's name and the Run button (the day's pay until the first run, then just
--- Run). The server (server/Modes/Daily) starts the run and pays it.
+-- The Daily Run page (ui/DailyRun.tsx DailyRunTab), in the Race menu's card look: one picture of
+-- today's venue with the loaner car on its start line (where it happens, which car), the venue and
+-- the time to the next one top left, today's best top right, and along the foot the three medal
+-- times, each with the coins it pays on the day's first run, and RACE. The server
+-- (server/Modes/Daily) starts the run and pays it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,8 +14,9 @@ local daily = require(Game.daily) :: any
 local trial = require(Game.trial) :: any
 local Js = require(Game.__js) :: any
 local Ui = require(script.Parent.Parent.Ui)
-local Thumb = require(script.Parent.Parent.Thumb)
 local DragStrip = require(script.Parent.Parent.DragStrip)
+local Icons = require(script.Parent.Parent.Icons)
+local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 
 local Daily = {}
 Daily.id = "daily"
@@ -40,103 +41,222 @@ local function fmt3(t: number): string
 	return string.format("%.3fs", t)
 end
 
--- A dark rounded chip (.dr-chip).
-local function chip(parent: Instance, text: string, color: string, order: number)
-	local w = math.ceil(Ui.textWidth(text, 15)) + 26
-	local f = Ui.new("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(w, 28), BackgroundColor3 = Color3.fromHex(color), Parent = parent }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
-	Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 15, Size = UDim2.fromScale(1, 1), Parent = f })
-end
-
 -- Whether today's run is still to race (the Race menu's This Week door and the RACE button say NEW).
 function Daily.due(s: any): boolean
 	local run = daily.dailyRun()
 	return not (s.daily ~= nil and s.daily.day == run.day)
 end
 
+-- ── The venue, as the race shows it ─────────────────────────────────────────────────────────
+-- The hero picture is the real place: the venue's own drag strip and scenery (Shared.Models
+-- .RaceScenery, the very model the race runs on), today's loaner standing on the start line in
+-- its paint, under the venue's sky. (It was a drawing of flat bands and the car twice, a see-
+-- through "par" copy beside it: Kegan, 2026-12-26: "This looks hideous".)
+local LANE = -7.5 -- the loaner's lane, off the strip's middle (DragStrip LANE, the right-hand one)
+local CAR_SCALE = 1.4 -- racers are drawn 1.4 times their town size (DragStrip CAR_SCALE)
+-- The camera: behind the start line, a little up, looking up the strip past the car: the car on
+-- the right, the street, its crowds and the venue's landmarks running away to the horizon.
+local CAM_FROM = Vector3.new(-5, 10, -56)
+local CAM_AT = Vector3.new(2, 4.5, 30)
+local CAM_FOV = 30
+
+-- The venue's scenery, built once per venue (and again once full-detail meshes are in).
+local sceneCache: { [string]: Model } = {}
+local function venueScene(id: string): Model?
+	local key = `{id}:{Builder.meshVersion}`
+	local m = sceneCache[key]
+	if not m then
+		m = Builder.build(`race:{id}`) or Builder.build("race:main")
+		if not m then
+			return nil
+		end
+		m:PivotTo(CFrame.new())
+		local far = Builder.build(`race:{id}:far`)
+		if far then
+			far:PivotTo(CFrame.new())
+			far.Parent = m
+		end
+		sceneCache[key] = m :: Model
+	end
+	return (m :: Model):Clone()
+end
+
+-- Today's loaner from the model library in its paint, racing size, on the start line.
+local function loaner(id: string, paint: Color3): Model?
+	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
+	local folder = lib and lib:FindFirstChild("Cars")
+	local src = folder and folder:FindFirstChild(id)
+	if not src then
+		return nil
+	end
+	local m = src:Clone() :: Model
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("Paint") then
+			d.Color = paint
+		end
+	end
+	m:ScaleTo(CAR_SCALE)
+	-- Wheels on the road, nose up the strip, in its lane.
+	local _, size = m:GetBoundingBox()
+	m:PivotTo(CFrame.new(LANE, 0, 0))
+	local cf = m:GetBoundingBox()
+	m:PivotTo(m:GetPivot() + Vector3.new(0, size.Y / 2 - cf.Position.Y, 0))
+	return m
+end
+
+-- The picture: the venue's sky behind a ViewportFrame of its strip and the car.
+local function drawScene(face: GuiObject, run: any)
+	local v = run.venue
+	local top, haze = Color3.fromHex(v.sky or "#3d9bff"), Color3.fromHex(v.fog or "#d9f2ff")
+	local sky = Ui.new("Frame", { Name = "Sky", BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, ZIndex = 1, Parent = face })
+	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.62, haze), ColorSequenceKeypoint.new(1, haze) }), Parent = sky })
+	local vp = Ui.new("ViewportFrame", { Name = "Venue", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = face }) :: ViewportFrame
+	vp.Ambient = Color3.fromRGB(178, 184, 196)
+	vp.LightColor = Color3.fromRGB(255, 248, 232)
+	vp.LightDirection = Vector3.new(-0.6, -1.4, 0.8)
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = CAM_FOV
+	cam.CFrame = CFrame.lookAt(CAM_FROM, CAM_AT)
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	local world = Instance.new("WorldModel")
+	world.Parent = vp
+	local scene = venueScene(v.id or "main")
+	if scene then
+		scene.Parent = world
+	end
+	local paint = Color3.fromHex(run.color)
+	local car = loaner(run.car.id, paint)
+	if car then
+		car.Parent = world
+	else
+		-- (The model library reaches a phone a little after the town: the car joins when it does.)
+		task.spawn(function()
+			local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 600)
+			local folder = lib and lib:WaitForChild("Cars", 60)
+			local src = folder and folder:WaitForChild(run.car.id, 600)
+			if src and vp.Parent then
+				local m = loaner(run.car.id, paint)
+				if m then
+					m.Parent = world
+				end
+			end
+		end)
+	end
+	-- A soft shade up from the foot, where the car's name sits.
+	local shade = Ui.new("Frame", { Name = "Shade", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.5), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0b1226"), ZIndex = 3, Parent = face })
+	Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.72), NumberSequenceKeypoint.new(1, 0.38) }), Parent = shade })
+end
+
+-- A time as the game writes it: the number in the title face, a small "s" after it in the body
+-- face (the title face has capitals only, so "9.21s" came out "9.21S"). Centred on `at` in
+-- `parent`; returns how wide it is.
+local function timeText(parent: Instance, t: number, size: number, at: UDim2, color: Color3, z: number, anchorX: number?): number
+	local num = string.format("%.2f", t)
+	local nw = math.ceil(Ui.textWidth(num, size)) + 2
+	local sSize = math.floor(size * 0.72)
+	local sw = math.ceil(sSize * 0.5) + 2
+	local w = nw + sw
+	local holder = Ui.new("Frame", { Name = "Time", AnchorPoint = Vector2.new(anchorX or 0.5, 0.5), Position = at, Size = UDim2.fromOffset(w, size + 6), BackgroundTransparency = 1, ZIndex = z, Parent = parent })
+	Ui.text({ Name = "Number", Text = num, TextSize = size, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(0, nw, 1, 0), ZIndex = z, Parent = holder })
+	Ui.text({ Name = "Unit", Text = "s", Body = true, Weight = "heavy", TextSize = sSize, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom, Position = UDim2.fromOffset(nw, 0), Size = UDim2.new(0, sw, 1, -math.floor(size * 0.12)), ZIndex = z, Parent = holder })
+	return w
+end
+
+-- A dark pill on the picture (the Race menu's chips), left to right from x; returns its width.
+local function pill(face: GuiObject, text: string, x: number, y: number, size: number, color: Color3?): number
+	local w = math.ceil(Ui.textWidth(text, size)) + 26
+	local f = Ui.new("Frame", { Name = "Pill", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, size + 13), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0b0e1a"), BackgroundTransparency = 0.4, ZIndex = 20, Parent = face }, { Ui.round() })
+	f:SetAttribute("Flat", true)
+	Ui.text({ Text = text, TextSize = size, TextColor3 = color or Ui.WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = f })
+	return w
+end
+
 function Daily.draw(page: Frame, ctx: any, api: any)
+	local _ = ctx
 	local run = daily.dailyRun()
 	local s = store.useGame.getState()
 	local best = dailyBest(s.daily, run.day)
 	local medal = if best then daily.dailyMedal(run, best) else nil
 	local paid = s.daily ~= nil and s.daily.day == run.day and s.daily.paid
 	local v = run.venue
-	local BAR = 76
+	local W, H = api.measure(page)
+	local small = H < 430
+	local BAR = if small then 74 else 88
+	local GAP = 12
+	local PAD = 12
+	local INSET = 8.5 -- the card's white frame and edge (RaceMenu tile)
+	local K = api.kit(page)
 
-	-- ── The start line (.dr) ──────────────────────────────────────────────────────────────────
-	local scene = Ui.new("Frame", { Name = "DailyRun", Size = UDim2.new(1, 0, 1, -(BAR + 10)), BackgroundColor3 = Color3.fromHex("#9cc7e8"), ClipsDescendants = true, Parent = page }, {
-		Ui.corner(18),
-		Ui.stroke(3, Ui.LINE),
-	})
-	-- The sky over the whole card (its rounded top), the ground over its lower part (its rounded
-	-- bottom, squared off at the horizon).
-	local sky = Ui.new("Frame", { Name = "Sky", BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, Parent = scene }, { Ui.corner(16) })
-	local top, haze = Color3.fromHex(v.sky or "#3d9bff"), Color3.fromHex(v.fog or "#d9f2ff")
-	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.55, haze), ColorSequenceKeypoint.new(1, haze) }), Parent = sky })
-	local groundColor = Color3.fromHex(v.ground or "#7d8691")
-	local ground = Ui.new("Frame", { Name = "Ground", BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.55), Size = UDim2.fromScale(1, 0.45), BackgroundColor3 = groundColor, Parent = scene }, { Ui.corner(16) })
-	Ui.new("Frame", { Name = "Horizon", BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 20), BackgroundColor3 = groundColor, Parent = ground })
-	local road = Ui.new("Frame", { Name = "Road", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.62, 1), BackgroundColor3 = Color3.fromHex(v.road or "#4d5560"), Parent = ground })
-	if not v.road then
-		Ui.gradient("#7d8691", "#4d5560").Parent = road
+	-- ── The picture: today's venue and loaner ─────────────────────────────────────────────────
+	local face = K.tile({ pos = UDim2.new(), size = UDim2.new(1, 0, 1, -(BAR + GAP)) }, "DailyRun", nil, page)
+	local fw, fh = W - 2 * INSET, H - BAR - GAP - 2 * INSET
+	drawScene(face, run)
+	-- Top left: the venue (where it is) and when the next one comes.
+	local tagSize = if small then 15 else 17
+	local x = PAD - 2
+	x += pill(face, string.upper(v.name), x, PAD - 2, tagSize, Color3.fromHex("#ffe27a")) + 8
+	pill(face, `NEW TRACK IN {trial.shortLeft(msToTomorrow())}`, x, PAD - 2, tagSize - 3)
+	-- Top right: today's best once raced (in green with its medal once one is won), else NEW.
+	if best then
+		local m = if medal and medal < #daily.DAILY_MEDALS then daily.DAILY_MEDALS[medal + 1] else nil
+		local bw = 150
+		local box = Ui.new("Frame", { Name = "Best", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(PAD - 2), 0, PAD - 2), Size = UDim2.fromOffset(bw, 58), BackgroundColor3 = Color3.fromHex("#0b0e1a"), BackgroundTransparency = 0.35, ZIndex = 20, Parent = face }, { Ui.corner(14) })
+		box:SetAttribute("Flat", true)
+		Ui.text({ Text = "YOUR BEST", TextSize = 13, TextColor3 = Color3.fromHex("#cfe0ff"), Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 16), ZIndex = 20, Parent = box })
+		local tw = timeText(box, best, 24, UDim2.new(0.5, if m then 14 else 0, 0, 38), if m then Color3.fromHex("#7ee787") else Ui.WHITE, 20)
+		if m then
+			Ui.text({ Text = m.icon, TextSize = 22, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, 14 - tw / 2 - 4, 0, 38), Size = UDim2.fromOffset(26, 26), ZIndex = 20, Parent = box })
+		end
+	else
+		K.badge(face, "NEW", true)
 	end
-	-- The start line across the road.
-	Ui.new("Frame", { BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.62), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Ui.WHITE, Parent = road })
-	-- The loaner, and its par ghost beside it, see-through.
-	local ghost = Thumb.new("Cars", run.car.id, UDim2.fromScale(0.3, 0.62), Color3.fromHex("#eceff1"))
-	ghost.AnchorPoint = Vector2.new(0.5, 1)
-	ghost.Position = UDim2.fromScale(0.62, 0.86)
-	ghost.ImageTransparency = 0.55
-	ghost.ZIndex = 2
-	ghost.Parent = scene
-	Ui.text({ Text = "👻 Par", Body = true, Weight = "heavy", TextSize = 14, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.02), Size = UDim2.fromOffset(80, 18), Stroke = 2, ZIndex = 3, Parent = ghost })
-	local car = Thumb.new("Cars", run.car.id, UDim2.fromScale(0.34, 0.7), Color3.fromHex(run.color))
-	car.AnchorPoint = Vector2.new(0.5, 1)
-	car.Position = UDim2.fromScale(0.4, 0.9)
-	car.ZIndex = 3
-	car.Parent = scene
+	-- Bottom left: the car they race (a loaner: everyone races the same car today).
+	local chips = { "TODAY'S LOANER", `PI {run.pi}` }
+	local skill = run.car.skill and data.SKILLS[run.car.skill]
+	if skill then
+		table.insert(chips, `{skill.icon} {skill.name}`)
+	end
+	K.chips(face, chips, math.floor(fw * 0.62))
+	K.title(face, run.car.name, if small then 26 else 30, math.floor(fw * 0.6))
+	local _ = fh
 
-	-- The timing tower: day number and today's best.
-	local tower = Ui.new("Frame", { Name = "Tower", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 48), Size = UDim2.fromOffset(150, 74), BackgroundColor3 = Color3.fromHex("#14213d"), ZIndex = 4, Parent = scene }, {
-		Ui.corner(12),
-		Ui.stroke(2.5, Ui.WHITE),
-	})
-	local n = daily.dailyNumber(run.day)
-	Ui.text({ Text = if n >= 1 then `📅 DAILY #{n}` else "📅 DAILY RUN", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#ffd54f"), Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 16), ZIndex = 4, Parent = tower })
-	Ui.text({ Text = if best then fmt3(best) else "--", TextSize = 28, TextColor3 = if medal and medal < #daily.DAILY_MEDALS then Color3.fromHex("#7ee787") else Ui.WHITE, Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 30), ZIndex = 4, Parent = tower })
-	Ui.text({ Text = "Today's best", Body = true, TextSize = 12, TextColor3 = Color3.fromHex("#cfe0ff"), Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 14), ZIndex = 4, Parent = tower })
-
-	-- Chips over it (.dr-top): the venue and the time to the next run.
-	local top = Ui.new("Frame", { Name = "Top", Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 28), BackgroundTransparency = 1, ZIndex = 4, Parent = scene }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
-	})
-	chip(top, `{v.icon} {v.name}`, "#14213d", 1)
-	chip(top, `⏳ {trial.shortLeft(msToTomorrow())}`, "#311b92", 2)
-
-	-- The medal times (.dr-medals), green once beaten.
-	local medals = Ui.new("Frame", { Name = "Medals", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -12), Size = UDim2.new(1, -20, 0, 46), BackgroundTransparency = 1, ZIndex = 4, Parent = scene }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
+	-- ── The foot: the three medal times with what each pays, and RACE ─────────────────────────
+	local _, bar = Ui.shadowed({ Name = "Medals", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, BAR - 4), Parent = page }, { radius = 16, stroke = 2.5, drop = 3, colors = "navy" })
+	local btnW = if small then 176 else 210
+	local btnH = BAR - 4 - 2 * 10
+	local label = if best then "RACE AGAIN" else "RACE"
+	local _, btn = Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(btnW, btnH), Parent = bar }, `{label}  ⛽{trial.TRIAL_FUEL}`, "green", function()
+		api.start("daily", nil)
+	end, if small then 20 else 23)
+	btn:SetAttribute("Tut", "daily-go")
+	local n = #daily.DAILY_MEDALS
+	local tileGap = 8
+	local tileW = math.floor((W - 2 * 10 - btnW - 12 - (n - 1) * tileGap) / n)
+	local tileH = btnH
 	for i, m in daily.DAILY_MEDALS do
 		local got = medal ~= nil and medal <= i - 1
-		local f = Ui.new("Frame", { Name = `Medal{i}`, LayoutOrder = i, BackgroundColor3 = if got then GREEN else Ui.WHITE, ZIndex = 4, Parent = medals }, { Ui.corner(14), Ui.stroke(3, Ui.LINE) })
-		Ui.text({ Text = `{m.icon}  {string.format("%.2fs", run.medals[i])}`, TextSize = 20, TextColor3 = if got then Ui.WHITE else Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = f })
+		local tile = Ui.new("Frame", { Name = `Medal{i}`, Position = UDim2.new(0, 10 + (i - 1) * (tileW + tileGap), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(tileW, tileH), BackgroundColor3 = if got then GREEN else Ui.WHITE, Parent = bar }, { Ui.corner(12), Ui.stroke(2.5, Ui.LINE) })
+		local iconS = if small then 28 else 34
+		Ui.text({ Text = m.icon, TextSize = iconS, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(iconS + 4, iconS + 4), Parent = tile })
+		local textX = 8 + iconS + 6
+		local ink = if got then Ui.WHITE else Ui.INK
+		-- The time to beat, and under it the coins it pays on the day's first run (or a tick once won).
+		local mid = (textX + tileW - 6) / 2
+		local payLine = not paid
+		timeText(tile, run.medals[i], if small then 20 else 24, UDim2.new(0, mid, 0.5, if payLine then -(if small then 9 else 11) else 0), ink, 1)
+		if payLine then
+			local pay = Ui.commas(daily.DAILY_PAY[i])
+			local ps = if small then 15 else 17
+			local pw = math.ceil(Ui.textWidth(pay, ps)) + ps + 6
+			local row = Ui.new("Frame", { Name = "Pay", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, mid, 0.5, if small then 12 else 14), Size = UDim2.fromOffset(pw, ps + 4), BackgroundTransparency = 1, Parent = tile })
+			local coin = Icons.picture("coin", row, ps + 2)
+			coin.AnchorPoint = Vector2.new(0, 0.5)
+			coin.Position = UDim2.fromScale(0, 0.5)
+			Ui.text({ Text = pay, TextSize = ps, TextColor3 = if got then Ui.WHITE else Color3.fromHex("#c77800"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(ps + 6, 0), Size = UDim2.new(1, -(ps + 6), 1, 0), Parent = row })
+		end
 	end
-
-	-- ── The bar: the loaner and the Run button ────────────────────────────────────────────────
-	local _, bar = Ui.shadowed({ Name = "Loaner", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, BAR - 4), Parent = page }, { radius = 16, stroke = 2.5, drop = 3, colors = "navy" })
-	local well = Ui.new("Frame", { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(0, 76, 1, -16), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, Parent = bar }, { Ui.corner(10), Ui.stroke(2, Ui.LINE) })
-	Thumb.new("Cars", run.car.id, UDim2.fromScale(1, 1), Color3.fromHex(run.color)).Parent = well
-	Ui.text({ Text = "📅 TODAY'S LOANER   STOCK", Body = true, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(100, 8), Size = UDim2.fromOffset(300, 16), TextColor3 = Color3.fromHex("#ffd54f"), Parent = bar })
-	Ui.text({ Text = run.car.name, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(100, 24), Size = UDim2.new(1, -330, 0, 26), Shadow = 2, Parent = bar })
-	local piText = `PI {run.pi}`
-	local piChip = Ui.new("Frame", { Position = UDim2.fromOffset(100, 50), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(piText, 13)) + 14, 18), BackgroundColor3 = Color3.fromHex("#ffd54f"), Parent = bar }, { Ui.corner(6), Ui.stroke(1.5, Ui.LINE) })
-	Ui.text({ Text = piText, TextSize = 13, TextColor3 = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = piChip })
-	local skill = if run.car.skill and data.SKILLS[run.car.skill] then `{data.SKILLS[run.car.skill].icon} {data.SKILLS[run.car.skill].name}` else ""
-	Ui.text({ Text = skill, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 108 + piChip.Size.X.Offset, 0, 50), Size = UDim2.fromOffset(200, 18), TextColor3 = Color3.fromHex("#cfe0ff"), Parent = bar })
-	local label = if paid then "🏁 Run" else `🏁 {api.money(daily.DAILY_PAY[1])}`
-	Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(190, 48), Parent = bar }, `{label}  ⛽{trial.TRIAL_FUEL}`, "green", function()
-		api.start("daily", nil)
-	end, 18)
+	K.run(page)
 end
 
 -- The race screen: the venue in the title, and the result card as the web's DailyResult: the
