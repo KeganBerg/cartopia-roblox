@@ -392,8 +392,11 @@ function Kit.chips(parent: Instance, y: number, chips: { Chip }, size: number?):
 end
 
 -- The web's .buy button, centred at y. kind: "green" or "garage" (the blue .alt).
+-- The words are capitals (Ui.caps). The button keeps the written words as its name, and for the
+-- shine on Collect/Claim.
 function Kit.button(parent: Instance, text: string, x: number, y: number, w: number, h: number, kind: string?, onClick: () -> (), size: number?): Frame
-	local shadow = Ui.buy({ Name = text, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, x, 0, y), Size = UDim2.fromOffset(w, h), Parent = parent }, text, kind, onClick, size or 20)
+	local shadow, face = Ui.buy({ Name = text, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, x, 0, y), Size = UDim2.fromOffset(w, h), Parent = parent }, text, kind, onClick, size or 20)
+	Ui.caps(face, text)
 	return shadow
 end
 
@@ -403,7 +406,7 @@ function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: 
 	local widths = {}
 	local total = 0
 	for i, b in list do
-		widths[i] = math.max(110, Ui.textWidth(b.text, 19) + 40)
+		widths[i] = math.max(110, Ui.textWidth(string.upper(Ui.translate(b.text)), 19) + 40)
 		total += widths[i] + (if i > 1 then 10 else 0)
 	end
 	local x = -total / 2
