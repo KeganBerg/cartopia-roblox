@@ -7065,6 +7065,15 @@ ____exports.SKINS = {
         blurb = "Mango Key prize: find all 30 seashells",
         unlock = {event = "shells"},
         swatch = "radial-gradient(circle at 30% 35%, #ff708c 0 9%, transparent 11%) 0 0 / 18px 18px, radial-gradient(circle at 70% 70%, #ff9646 0 8%, transparent 10%) 0 0 / 18px 18px, linear-gradient(180deg, #16aab2, #084a7a)"
+    },
+    {
+        id = "desertcopper",
+        n = 44,
+        name = "Desert Copper",
+        tier = "epic",
+        blurb = "Sundown Badlands prize: find all 25 gold nuggets",
+        unlock = {event = "nuggets"},
+        swatch = "linear-gradient(172deg, transparent 0 46%, #f6b834 47% 52%, transparent 53%) 0 0 / 40px 22px, radial-gradient(circle at 72% 30%, #36a08e 0 10%, transparent 16%) 0 0 / 34px 34px, repeating-linear-gradient(176deg, #7a321c 0 7px, #e28652 7px 14px, #b8582e 14px 21px)"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(

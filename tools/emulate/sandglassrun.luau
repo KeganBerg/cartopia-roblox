@@ -185,6 +185,17 @@ for _, s in SandC._sites do
 	local before = count()
 	put(s.at.X, s.at.Y + 5, s.at.Z)
 	step(4)
+	if s.id == "bank" then
+		for k = 1, 3 do
+			local c = Sand.clueAt(k)
+			local f = CFrame.new(c.x, c.y, c.z) * CFrame.Angles(0, c.yaw, 0)
+			shot("clue" .. k, (f * CFrame.new(2, 1, -9)).Position, f.Position)
+		end
+	elseif s.id == "mesa" then
+		local c = Sand.CLIMB[13]
+		local f = CFrame.new(c.x, c.y, c.z) * CFrame.Angles(0, c.yaw, 0)
+		shot("mesa", (f * CFrame.new(10, 6, 45)).Position, f.Position)
+	end
 	check(s.folder ~= nil and not s.building, `{s.id} built, {count() - before} more parts`)
 end
 
@@ -211,6 +222,7 @@ for _, c in City.CARVINGS do
 	put(City.AT.x + c.u, City.AT.y + 3, City.AT.z + c.v)
 	step(1)
 end
+shot("warn", C(0, 6, 150), C(-3, 2, 185))
 -- Hall: a tile sinks and comes back; a fall goes to the isle.
 local q = City.TILES[2]
 put(City.AT.x + q.u, City.AT.y + 3, City.AT.z + q.v)
@@ -269,6 +281,7 @@ press("Step through")
 step(5)
 print("rooms", builtRooms(), "parts", count())
 check(City.roomAt(root.Position.X, root.Position.Y, root.Position.Z) == "vault", "through to the vault")
+shot("gold", C(12, 7, 470), C(24, 2, 480))
 shot("vault", C(-20, 10, 466), C(4, 14, 520))
 put(City.PRIZE.x, City.PRIZE.y + 3, City.PRIZE.z - 12)
 step(1)
@@ -296,6 +309,9 @@ while s < City.PATH_LEN do
 	local u, y, v = City.pointAt(s)
 	put(City.AT.x + u, City.AT.y + y + 3, City.AT.z + v)
 	step(0.25, 0.125)
+	if s > 128 and s < 132.3 then
+		shot("gap", C(u, y + 8, v + 6), C(56, y - 4, v - 14))
+	end
 	if s > 300 and s < 304.3 then
 		clockAt += 10
 		step(0.25, 0.125)

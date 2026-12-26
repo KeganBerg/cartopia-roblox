@@ -866,19 +866,20 @@ local function setBeam(on: boolean)
 	local to = Kit.anchor(p, "BeamEnd", Sand.GATE.x, Sand.GATE.y + 16, Sand.GATE.z)
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Parent, b.Parent = p, to
-	for k = 1, 2 do
+	-- (Four, each wider and fainter: a soft edge with no picture to load.)
+	for k = 1, 4 do
 		local q = Instance.new("Beam")
 		q.Attachment0, q.Attachment1 = a, b
-		q.Width0, q.Width1 = if k == 1 then 1.6 else 6, if k == 1 then 3.2 else 16
+		q.Width0, q.Width1 = ({ 1.2, 2.6, 4.6, 7 })[k], ({ 2.4, 6, 11, 17 })[k]
 		q.FaceCamera = true
 		q.Segments = 1
 		q.LightEmission = 1
 		q.LightInfluence = 0
-		q.Color = ColorSequence.new(Color3.fromHex(if k == 1 then "#fff2c9" else "#ffc56a"))
-		q.Transparency = NumberSequence.new(if k == 1 then 0.15 else 0.72)
+		q.Color = ColorSequence.new(Color3.fromHex(if k == 1 then "#fff6dc" else "#ffe9b8"))
+		q.Transparency = NumberSequence.new(({ 0.2, 0.8, 0.89, 0.94 })[k])
 		q.Parent = p
 	end
-	Kit.glow(p, "#ffd48a", 40, 3)
+	Kit.glow(p, "#ffd48a", 36, 1)
 	Kit.sparkle(p, "#ffe2a0", 10)
 	beam = p
 end
@@ -1285,6 +1286,12 @@ function Client.start()
 				if under ~= inside then
 					inside = under
 					player:SetAttribute("ExploringSandglass", under or nil)
+					if under then
+						-- (Whatever card was up out in the desert goes.)
+						pcall(function()
+							(require(script.Parent.Notices) :: any).dropCard()
+						end)
+					end
 				end
 				local d = Sand.inDeep(p.X, p.Y, p.Z)
 				if d and DayNight.indoor ~= MINE_LIGHT then
