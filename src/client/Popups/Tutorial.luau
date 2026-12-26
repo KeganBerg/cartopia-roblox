@@ -41,6 +41,11 @@ local Tutorial = {}
 
 local IDLE = 6 -- seconds left alone before the screen dims around the next tap
 local CARD_W = 440
+-- The starter's paint and rim dots: the tap area and the dot drawn in it (a 24 dot came out about
+-- 19 pixels on a phone, its rows touching: 2026-12-26).
+local PICK_ROW = 44
+local PICK_TAP = 46
+local PICK_DOT = 34
 local PAD = 6 -- the clear gap round the target when the screen dims
 local CARD_Z = 15 -- the card's layer
 local CARD_LIT = 60 -- and while the screen is dimmed: over the dim (59)
@@ -328,7 +333,7 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 	local textW = CARD_W - PAD * 2 - leftW - 10 - actW - 12
 	local lines = math.max(1, math.ceil(Ui.textWidth(text, 16) / textW))
 	local textH = lines * 21
-	local bodyH = textH + 5 + (if st.gas then 25 else 0) + (if pick then 2 * 29 else 0) + 6
+	local bodyH = textH + 5 + (if st.gas then 25 else 0) + (if pick then 2 * PICK_ROW + 2 else 0) + 6
 	local h = math.max(if pick then 76 else 40, bodyH, 54 + 4) + PAD * 2
 	local bottom = if editing() then 150 else 96
 
@@ -386,15 +391,15 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 	end
 	if pick then
 		for i, row in { { icon = "🎨", name = "Paint", tut = "tut-paint", get = function() return paint end, set = function(c) paint = c end }, { icon = "🛞", name = "Rims", tut = "tut-rim", get = function() return rim end, set = function(c) rim = c end } } do
-			local r = Ui.new("Frame", { Name = row.name, Position = UDim2.fromOffset(0, y - 2 + (i - 1) * 29), Size = UDim2.fromOffset(textW, 29), BackgroundTransparency = 1, Parent = body }, {
-				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 3), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+			local r = Ui.new("Frame", { Name = row.name, Position = UDim2.fromOffset(0, y - 2 + (i - 1) * PICK_ROW), Size = UDim2.fromOffset(textW, PICK_ROW), BackgroundTransparency = 1, Parent = body }, {
+				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 0), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
 			Ui.text({ Text = row.icon, TextSize = 16, Size = UDim2.fromOffset(24, 24), LayoutOrder = 0, Parent = r })
 			for j, c in Rules.STARTER_PAINTS do
 				local sel = row.get() == c
-				-- (The tap area fills the gaps between the dots: a 24-unit dot is small for a thumb.)
-				local tap = Ui.new("TextButton", { Name = c, Text = "", AutoButtonColor = false, LayoutOrder = j, Size = UDim2.fromOffset(29, 29), BackgroundTransparency = 1, Parent = r })
-				local dot = Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromHex(c), Parent = tap }, {
+				-- (The tap area fills the gaps between the dots: a dot alone is small for a thumb.)
+				local tap = Ui.new("TextButton", { Name = c, Text = "", AutoButtonColor = false, LayoutOrder = j, Size = UDim2.fromOffset(PICK_TAP, PICK_ROW), BackgroundTransparency = 1, Parent = r })
+				local dot = Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(PICK_DOT, PICK_DOT), BackgroundColor3 = Color3.fromHex(c), Parent = tap }, {
 					Ui.round(),
 					Ui.stroke(if sel then 3 else 2, if sel then Color3.fromHex("#ffca28") else Ui.WHITE),
 				})
