@@ -792,7 +792,7 @@ local parts, seen, stops = {}, {}, 0
 local function collect(): number
 	local added = 0
 	for _, d in game.Workspace:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 and not d:GetAttribute("AuditSkip") and not d:GetAttribute("AuditSeen") and not d:IsDescendantOf(character) and not d:IsDescendantOf(world) then
+		if d:IsA("BasePart") and d.Transparency < 1 and d.CFrame.Y > -5000 and not d:GetAttribute("AuditSkip") and not d:GetAttribute("AuditSeen") and not d:IsDescendantOf(character) and not d:IsDescendantOf(world) then
 			d:SetAttribute("AuditSeen", true)
 			local p = d.CFrame.Position
 			local key = string.format("%s|%.1f|%.1f|%.1f|%.2f", d.Name, p.X, p.Y, p.Z, d.Size.Magnitude)
