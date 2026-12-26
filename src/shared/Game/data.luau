@@ -2916,6 +2916,22 @@ ____exports.CARS = {
         colors = {"#ff7a1a", "#1fb5a8", "#ffd23f"}
     },
     {
+        id = "dustdevil",
+        name = "Dust Devil",
+        body = "dustdevil",
+        price = 520000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 121,
+        grip = 115,
+        weight = 28,
+        skill = "launch",
+        likes = {"tires", "lube", "diner"},
+        colors = {"#f2f2ee", "#1e5fbf", "#e8402a"}
+    },
+    {
         id = "voidmonarch",
         name = "Void Monarch",
         body = "monarch",

@@ -92,6 +92,7 @@ local function fbm(x: number, z: number, seed: number, octaves: number): number
 	end
 	return sum / norm
 end
+Desert.fbm = fbm
 
 -- Sharp ridges (craggy tops), 0..1.
 local function ridge(x: number, z: number, seed: number, octaves: number): number
@@ -199,6 +200,7 @@ Desert.PAD_Y = Desert.FLOOR_Y + 1
 Desert.PADS = {
 	dial = { u = 150, v = 11352, r = 44, ease = 40 },
 	dig = { u = -1228, v = 11232, r = 34, ease = 40 },
+	hq = { u = 572, v = 10110, r = 44, ease = 26 }, -- (Rally HQ by the first stage's start, shared/DesertHQ)
 	gulch = { u = 720, v = 10560, r = 120, ease = 50 },
 	church = { u = 640, v = 10440, r = 26, ease = 48, lift = 7 }, -- (up on a rise behind the town)
 	mine = { u = 1405, v = 11388, r = 30, ease = 25 },
@@ -327,9 +329,183 @@ function Desert.dune(x: number, z: number, u: number, v: number): number
 	return w * (5 + 26 * tall) * shape
 end
 
+-- ---- The canyon rally's dirt track (desert step 3) -------------------------------------------------
+-- One winding dirt track, run in three stages (shared/DesertRally): on from the Mesa Road's end by
+-- Rally HQ, round Eagle Mesa and back between the Redrock Mesas (Mesa Sprint); on past Gulch City's
+-- back, round a hairpin and down Rattlesnake Canyon (Rattlesnake Run); through the spires of Hoodoo
+-- Valley and over the Dune Sea's crests to Bone Ridge (Hoodoo Havoc). The Championship runs the lot.
+-- A Catmull-Rom curve through these (u, v) points (the first and last only steer it); its bed is the
+-- ground under it, smoothed and held near it, with kickers (JUMPS) to fly off; packed brown dirt.
+Desert.RALLY = {
+	{ 470, 9945 }, { 548, 9996 }, { 650, 10052 }, { 770, 10010 }, { 870, 9900 }, { 940, 9760 }, { 1080, 9600 }, { 1340, 9530 }, { 1590, 9620 },
+	{ 1710, 9860 }, { 1700, 10110 }, { 1640, 10320 }, { 1500, 10430 }, { 1340, 10340 }, { 1240, 10200 }, { 1070, 10200 }, { 960, 10290 },
+	{ 1010, 10420 }, { 1150, 10470 }, { 1350, 10480 }, { 1520, 10480 }, { 1650, 10495 }, { 1706, 10504 }, { 1742, 10545 }, { 1706, 10587 },
+	{ 1650, 10631 }, { 1500, 10719 }, { 1380, 10790 }, { 1340, 10950 }, { 1300, 11110 }, { 1040, 11130 }, { 780, 11150 }, { 690, 11195 }, { 630, 11265 }, { 530, 11305 },
+	{ 400, 11330 }, { 300, 11420 }, { 190, 11470 }, { 80, 11450 }, { 0, 11380 }, { -80, 11440 }, { -160, 11540 }, { -300, 11650 }, { -480, 11610 },
+	{ -700, 11720 }, { -950, 11790 }, { -1150, 11680 }, { -1210, 11490 }, { -1170, 11330 }, { -1160, 11290 },
+}
+Desert.TRACK_HALF = 12 -- the dirt's half width
+Desert.TRACK_BED = 30 -- the ground eases from the bed back to its own shape out to here
+Desert.TRACK_STEP = 8 -- a point every this far along
+Desert.TRACK_HOLD = 7 -- the bed never strays further than this from the ground under it
+-- The kickers, by where along the track (studs) their lip is: a ramp up over KICK_RUN to KICK_H,
+-- then a short drop back to the bed. (Placed on straights, tests/desertrally.)
+Desert.JUMPS = { 900, 1900, 3420, 3650, 6290, 7000 }
+Desert.KICK_H = 7
+Desert.KICK_RUN = 30
+Desert.KICK_DROP = 12
+
+-- Built the first time it's asked for: { u, v, y, s, tu, tv } every TRACK_STEP studs (y its bed's
+-- top, s how far along, (tu, tv) its way), and its segments bucketed by cell for Desert.track.
+type TrackPt = { number }
+local trackPts: { TrackPt }? = nil
+local trackLen = 0
+local trackCells: { [number]: { number } } = {}
+local building = false
+local TCELL = 64
+local function tkey(cu: number, cv: number): number
+	return (cu + 200) * 8192 + (cv + 200)
+end
+
+local function kick(s: number): number
+	local h = 0
+	for _, lip in Desert.JUMPS do
+		if s > lip - Desert.KICK_RUN and s < lip + Desert.KICK_DROP then
+			if s <= lip then
+				local t = (s - (lip - Desert.KICK_RUN)) / Desert.KICK_RUN
+				h = math.max(h, Desert.KICK_H * t ^ 1.5)
+			else
+				h = math.max(h, Desert.KICK_H * (1 - smooth(lip, lip + Desert.KICK_DROP, s)))
+			end
+		end
+	end
+	return h
+end
+Desert.kick = kick
+
+local function buildTrack(): { TrackPt }
+	building = true
+	local ctrl = Desert.RALLY
+	local pts: { TrackPt } = {}
+	for i = 2, #ctrl - 2 do
+		local p0, p1, p2, p3 = ctrl[i - 1], ctrl[i], ctrl[i + 1], ctrl[i + 2]
+		local seg = math.sqrt((p2[1] - p1[1]) ^ 2 + (p2[2] - p1[2]) ^ 2)
+		local n = math.max(1, math.ceil(seg / 2))
+		for k = 0, (if i == #ctrl - 2 then n else n - 1) do
+			local t = k / n
+			local t2, t3 = t * t, t * t * t
+			local function cr(a: number, b: number, c: number, d: number): number
+				return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+			end
+			table.insert(pts, { cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2]) })
+		end
+	end
+	-- (Fine first, then a point every TRACK_STEP studs along it, so they're evenly spaced.)
+	local even: { TrackPt } = { { pts[1][1], pts[1][2], 0, 0 } }
+	local run, want = 0, Desert.TRACK_STEP
+	for i = 2, #pts do
+		local a, b = pts[i - 1], pts[i]
+		local l = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		while run + l >= want do
+			local f = (want - run) / l
+			table.insert(even, { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, 0, want })
+			want += Desert.TRACK_STEP
+		end
+		run += l
+	end
+	local last = pts[#pts]
+	if even[#even][4] < run - 1 then
+		table.insert(even, { last[1], last[2], 0, run })
+	end
+	trackLen = run
+	-- The ground under it (without the track), its way, then the bed: smoothed, held near the ground.
+	local raw = {}
+	for i, p in even do
+		local x, z = Desert.toWorld(p[1], p[2])
+		raw[i] = Desert.sample(x, z).h
+		local a, b = even[math.max(1, i - 1)], even[math.min(#even, i + 1)]
+		local du, dv = b[1] - a[1], b[2] - a[2]
+		local l = math.sqrt(du * du + dv * dv)
+		p[5], p[6] = du / l, dv / l
+	end
+	local function blur(src: { number }, w: number): { number }
+		local out = {}
+		for i = 1, #src do
+			local sum, n = 0, 0
+			for j = math.max(1, i - w), math.min(#src, i + w) do
+				sum += src[j]
+				n += 1
+			end
+			out[i] = sum / n
+		end
+		return out
+	end
+	local bed = blur(raw, 6)
+	for i = 1, #bed do
+		bed[i] = math.clamp(bed[i], raw[i] - Desert.TRACK_HOLD, raw[i] + Desert.TRACK_HOLD)
+	end
+	bed = blur(bed, 2)
+	for i, p in even do
+		p[3] = bed[i] + kick(p[4])
+	end
+	-- Bucketed: each segment in every cell it (and its bed's reach) touches.
+	local reach = Desert.TRACK_BED + 4
+	for i = 1, #even - 1 do
+		local a, b = even[i], even[i + 1]
+		local c0u, c1u = math.floor((math.min(a[1], b[1]) - reach) / TCELL), math.floor((math.max(a[1], b[1]) + reach) / TCELL)
+		local c0v, c1v = math.floor((math.min(a[2], b[2]) - reach) / TCELL), math.floor((math.max(a[2], b[2]) + reach) / TCELL)
+		for cu = c0u, c1u do
+			for cv = c0v, c1v do
+				local k = tkey(cu, cv)
+				local list = trackCells[k]
+				if not list then
+					list = {}
+					trackCells[k] = list
+				end
+				table.insert(list, i)
+			end
+		end
+	end
+	trackPts = even
+	building = false
+	return even
+end
+
+-- The track's points ({ u, v, y, s, tu, tv }, every TRACK_STEP studs) and its length.
+function Desert.trackPoints(): ({ TrackPt }, number)
+	local p = trackPts or buildTrack()
+	return p, trackLen
+end
+
+-- The track at (u, v): how far its middle is (huge when nowhere near), its bed's top there, and how
+-- far along it that is.
+function Desert.track(u: number, v: number): (number, number, number)
+	if building then
+		return math.huge, 0, 0
+	end
+	local pts = trackPts or buildTrack()
+	local list = trackCells[tkey(math.floor(u / TCELL), math.floor(v / TCELL))]
+	if not list then
+		return math.huge, 0, 0
+	end
+	local best, y, s = math.huge, 0, 0
+	for _, i in list do
+		local a, b = pts[i], pts[i + 1]
+		local du, dv = b[1] - a[1], b[2] - a[2]
+		local l2 = du * du + dv * dv
+		local t = math.clamp(((u - a[1]) * du + (v - a[2]) * dv) / l2, 0, 1)
+		local pu, pv = a[1] + du * t - u, a[2] + dv * t - v
+		local d = pu * pu + pv * pv
+		if d < best then
+			best, y, s = d, a[3] + (b[3] - a[3]) * t, a[4] + (b[4] - a[4]) * t
+		end
+	end
+	return math.sqrt(best), y, s
+end
+
 -- The ground's height at (x, z) (Landscape.Sample's shape: road is how far the nearest road's
 -- middle is; lake and yard don't apply).
-function Desert.sample(x: number, z: number): { h: number, road: number, lake: number, yard: number? }
+function Desert.sample(x: number, z: number, whole: boolean?): { h: number, road: number, lake: number, yard: number? }
 	local u, v = Desert.frame(x, z)
 	-- The floor: a gentle roll.
 	local floor = Desert.FLOOR_Y + 6 * (fbm(x / 260, z / 260, 503, 3) - 0.5) + 2 * (fbm(x / 60, z / 60, 504, 2) - 0.5)
@@ -373,6 +549,12 @@ function Desert.sample(x: number, z: number): { h: number, road: number, lake: n
 		local diff = math.abs(floor - top)
 		floor = lerp(top, floor, smooth(BED, BED + math.min(40 + diff * 1.3, 260), d))
 	end
+	-- The rally's dirt track, its bed levelled through (after the canyon it runs down and the roads'
+	-- embankments, which it never crosses: by the Gulch Road's end they'd lift the canyon's ramp).
+	local td, ty = Desert.track(u, v)
+	if td < Desert.TRACK_BED then
+		floor = lerp(ty, floor, smooth(Desert.TRACK_HALF + 2, Desert.TRACK_BED, td))
+	end
 	-- The Coyote gorge, cut after the roads: under the Hoodoo Road's bridge it stays open.
 	local gd, gdepth = Desert.gorge(u, v)
 	if gdepth > 0 and gd < Desert.GORGE_FLOOR + Desert.GORGE_WALL + 4 then
@@ -412,7 +594,8 @@ function Desert.sample(x: number, z: number): { h: number, road: number, lake: n
 		h = lerp(Landscape.sample(math.min(x, R), math.min(z, R)).h, h, smooth(0, 200, p))
 	end
 	-- The Lucky Strike Mine's tunnel, cut into its hill behind the portal (shared/DesertSites).
-	local cut = Desert.mineCut()
+	-- (whole: the hill as it is over the tunnel, uncut.)
+	local cut = if whole then nil else Desert.mineCut()
 	if cut then
 		local du, dv = u - cut[1], v - cut[2]
 		local along_, side = du * cut[3] + dv * cut[4], -du * cut[4] + dv * cut[3]
@@ -436,6 +619,7 @@ end
 -- The mine's portal: walking from its yard toward its hill, where the ground starts to climb ({ u,
 -- v, du, dv }: the hill's face, the way in). Found once, the first time it's asked for.
 Desert.MINE_TUNNEL = 18 -- how far the tunnel's cut runs in past the portal
+Desert.MINE_ROOF = 12 -- the hill closes over it again this far over its floor (its timbers' roof is under that)
 local mineCutAt: { number }? = nil
 local findingCut = false
 function Desert.mineCut(): { number }?
@@ -486,6 +670,10 @@ function Desert.material(x: number, z: number, s: { h: number, road: number }, s
 		return "Limestone"
 	end
 	local u, v = Desert.frame(x, z)
+	-- (The rally's track: packed brown dirt, its edges ragged into the sand.)
+	if Desert.track(u, v) < Desert.TRACK_HALF + 3 * (fbm(x / 14, z / 14, 531, 2) - 0.5) then
+		return "Mud"
+	end
 	-- (The dunes are sand all over, steep lee faces too; the pan is salt to its edge.)
 	if Desert.dune(x, z, u, v) > 1 and Desert.inward(x, z) > Desert.CLIFF_RUN + Desert.APRON then
 		return "Sand"
