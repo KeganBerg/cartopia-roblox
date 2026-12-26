@@ -144,15 +144,15 @@ function Finds.new(def: Def): any
 			ZIndex = 38,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, 136),
-			Size = UDim2.fromOffset(150, 44),
+			Size = UDim2.fromOffset(136, 44),
 			Parent = parent,
 		}, 22)
 		if def.picture then
-			def.picture(face, 36, UDim2.fromOffset(28, 22), face.ZIndex + 1)
+			def.picture(face, 36, UDim2.fromOffset(33, 22), face.ZIndex + 1)
 		else
-			Ui.emojiIcon({ Text = def.icon, TextSize = 26, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(34, 44), Parent = face })
+			Ui.emojiIcon({ Text = def.icon, TextSize = 26, Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(34, 44), Parent = face })
 		end
-		local count = Ui.text({ Name = "Count", Text = "", TextSize = 24, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -54, 1, 0), Stroke = 2, Parent = face })
+		local count = Ui.text({ Name = "Count", Text = "", TextSize = 24, Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -64, 1, 0), Stroke = 2, Parent = face })
 		local tap = Instance.new("TextButton")
 		tap.Name = "Tap"
 		tap.Text = ""

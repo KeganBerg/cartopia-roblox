@@ -13,19 +13,21 @@ local Builder = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForC
 local Finds = require(script.Parent.Finds) :: any
 
 local GOLD = { Color3.fromHex("#ffc21f"), Color3.fromHex("#f2a516"), Color3.fromHex("#ffd65a"), Color3.fromHex("#d98a12") }
-local QUARTZ = { Color3.fromHex("#fff8ee"), Color3.fromHex("#f0dcc8") }
+local QUARTZ = { Color3.fromHex("#ffffff"), Color3.fromHex("#d9e4f4") }
 local part = Finds.part
 local ROUND = Vector3.new(1, 1, 1)
 local CUTS = { "a", "b", "c" } -- the modelled lumps (tools/models/props/nuggets.mjs)
-local SHINE = Color3.fromHex("#ffa90a")
 
--- One of the modelled pieces, dressed: nil until its mesh has reached this player.
-local function sculpt(m: Model, id: string, name: string, colour: Color3, material: Enum.Material, shine: number): Part?
+-- One of the modelled pieces, a mesh for each tone of it (the light and dark of the metal are in its
+-- colours: no Roblox material reads as gold by itself), all turning about the piece's own middle.
+-- Its first part, or nil until its meshes have reached this player.
+local function sculpt(m: Model, id: string, name: string, material: Enum.Material, shine: number): Part?
 	local key = `nuggets:{id}`
 	if not Builder.has(key) or not Builder.complete(key) then
 		return nil
 	end
 	local built = Builder.build(key)
+	local first: Part? = nil
 	for _, d in if built then built:GetDescendants() else {} do
 		if d:IsA("BasePart") then
 			d.Name = name
@@ -36,12 +38,12 @@ local function sculpt(m: Model, id: string, name: string, colour: Color3, materi
 			d.CastShadow = false
 			d.Material = material
 			d.Reflectance = shine
-			d.Color = colour
+			d.PivotOffset = d.CFrame:Inverse()
 			d.Parent = m
-			return d :: any
+			first = first or (d :: any)
 		end
 	end
-	return nil
+	return first
 end
 
 -- The simple one drawn till then: its lumps, where, how big, how turned, which gold.
@@ -62,16 +64,14 @@ local LUMPS = {
 
 local function nugget(m: Model, s: any): Part
 	-- (Each one always the same cut, picked by its name.)
-	local body: Part? = sculpt(m, CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS], "Gold", SHINE, Enum.Material.SmoothPlastic, 0.2)
+	local body: Part? = sculpt(m, s.cut or CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS], "Gold", Enum.Material.Foil, 0) -- (Foil is the one that glints)
 	for _, l in if body then {} else LUMPS do
 		local p = part(m, "Gold", ROUND, CFrame.new(l[1], l[2], l[3]) * CFrame.Angles(0.15, l[7], l[7]), GOLD[l[8]], Vector3.new(l[4], l[5], l[6]))
 		p.Reflectance = 0.12
 		body = body or p
 	end
-	local quartz = if s.kind == "quartz" then sculpt(m, "quartz", "Quartz", QUARTZ[1], Enum.Material.Glass, 0.1) else nil
-	if quartz then
-		quartz.Transparency = 0.08
-	elseif s.kind == "quartz" then
+	local quartz = if s.kind == "quartz" then sculpt(m, "quartz", "Quartz", Enum.Material.SmoothPlastic, 0.12) else nil
+	if s.kind == "quartz" and not quartz then
 		-- Pointed white crystals growing out of one end (a square prism turned on its corner, a
 		-- smaller one for its tip).
 		for i, q in { { -0.75, 0.75, 0.1, 0.5, 1.3 }, { -1.15, 0.3, 0.25, 1.0, 1.1 }, { -0.95, 0.35, -0.35, 0.8, 1.0 }, { 0.85, -0.6, 0.35, -2.2, 0.9 } } do
@@ -94,15 +94,15 @@ local function picture(parent: Instance, size: number, at: UDim2, z: number): Gu
 	v.Position = at
 	v.Size = UDim2.fromOffset(size, size)
 	v.ZIndex = z
-	v.Ambient = Color3.fromHex("#c9a86a")
-	v.LightColor = Color3.fromHex("#fff6dc")
+	v.Ambient = Color3.fromHex("#b8b0a4")
+	v.LightColor = Color3.fromHex("#fffaf0")
 	v.LightDirection = Vector3.new(-0.5, -1, -0.8)
 	local m = Instance.new("Model")
-	nugget(m, { id = "a", kind = "lump" })
+	nugget(m, { id = "a", kind = "lump", cut = "b" }) -- (the roundest, so it fills the picture)
 	m.Parent = v
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
-	cam.CFrame = CFrame.lookAt(Vector3.new(1.2, 1.3, 6.2), Vector3.new(0, 0.05, 0))
+	cam.CFrame = CFrame.lookAt(Vector3.new(1.2, 1.31, 6.5), Vector3.new(-0.1, -0.09, 0))
 	cam.Parent = v
 	v.CurrentCamera = cam
 	v.Parent = parent
