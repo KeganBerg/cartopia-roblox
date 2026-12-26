@@ -13,8 +13,9 @@ local Exploring = {}
 -- InDerby: client/Derby, in a demolition derby match: only its card and LEAVE RACE.
 -- BizShift: client/Business, on shift at your own business: its panel takes the screen's foot.
 -- SkiRacing: client/SkiRuns, on a timed ski run: only its timer, map and LEAVE RACE.
--- ExploringManor: client/Mansion, inside Grimsworth Manor's fence.)
-Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift", "ExploringManor", "SkiRacing" }
+-- ExploringManor: client/Mansion, inside Grimsworth Manor's fence.
+-- ExploringVale: client/Vale, in the Comet Vault's rooms under Snowcrest Peaks.)
+Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift", "ExploringManor", "SkiRacing", "ExploringVale" }
 
 function Exploring.active(): boolean
 	local player = Players.LocalPlayer

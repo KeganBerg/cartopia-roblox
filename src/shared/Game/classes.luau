@@ -66,6 +66,7 @@ local CLASS_OF_BODY = {
     doppler = "offroad",
     ironjaw = "muscle",
     spindrift = "offroad",
+    silvercomet = "super",
     phantasm = "super",
     magnate = "sport",
     compact = "compact",

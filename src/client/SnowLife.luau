@@ -356,7 +356,7 @@ function SnowLife.start()
 	pcall(function()
 		local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
 		PlaceSounds.place("snowcrest", function(_p: Vector3): number
-			return if player:GetAttribute("InSnowcrest") == true then 1 else 0
+			return if player:GetAttribute("InSnowcrest") == true and player:GetAttribute("ExploringVale") ~= true then 1 else 0
 		end)
 	end)
 	RunService.Heartbeat:Connect(function(dt: number)

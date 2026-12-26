@@ -432,8 +432,9 @@ local function physicsStep(dt: number)
 	-- (Towing a barn find, client/BarnFinds: a lower top speed and no boost.)
 	local scale = CarDrive.speedScale * CarDrive.derbyScale
 	local slow = scale < 1
-	-- (On Snowcrest Peaks' ice: less pull, brakes and bite, longer slides, shared/Ice.)
-	local want = if player:GetAttribute("InSnowcrest") == true and humanoid.FloorMaterial ~= Enum.Material.Air then Snowcrest.grip(root.Position.X, root.Position.Z) else 1
+	-- (On Snowcrest Peaks' ice, and all the way out of the glacier, server/Vale: less pull, brakes and bite, longer slides, shared/Ice.)
+	local out = player:GetAttribute("ValeRun") ~= nil
+	local want = if (out or player:GetAttribute("InSnowcrest") == true) and humanoid.FloorMaterial ~= Enum.Material.Air then (if out then Ice.ICE else Snowcrest.grip(root.Position.X, root.Position.Z)) else 1
 	grip += (want - grip) * (1 - math.exp(-Ice.EASE * dt))
 	if want == 1 and grip > 0.985 then
 		grip = 1

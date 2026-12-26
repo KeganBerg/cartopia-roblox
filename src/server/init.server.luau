@@ -3568,6 +3568,31 @@ do
 			warn(`Island temple: {errT}`)
 		end
 	end
+	-- Snowcrest Peaks' Comet Vault (server/Vale, shared/Vale): the five ski pins, the lodge's clock and
+	-- piano, the drive out, kept with the side quests (its quest "cometvault" pays the prize).
+	do
+		local G = GetIn :: any
+		local clock = require(Game.clock) :: any
+		local okV, vale = pcall((require(script.Vale) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			night = function(): boolean
+				return clock.isNight(DateTime.now().UnixTimestampMillis) == true
+			end,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+		})
+		if okV and vale then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or vale:racing(player.UserId)
+			end
+		else
+			warn(`Comet Vault: {vale}`)
+		end
+	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
 	-- (its quest "manor" pays the prize).
 	do

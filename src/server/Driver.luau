@@ -17,6 +17,16 @@ local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("M
 
 local Driver = {}
 
+-- (Their humanoid turns the torso and head solid again whatever's set here, and they'd shove the
+-- hidden driver along: a group that touches nothing keeps them out of it, the client's copy too.)
+Driver.GROUP = "Rider"
+pcall(function()
+	local Physics = game:GetService("PhysicsService")
+	Physics:RegisterCollisionGroup(Driver.GROUP)
+	Physics:CollisionGroupSetCollidable(Driver.GROUP, "Default", false)
+	Physics:CollisionGroupSetCollidable(Driver.GROUP, Driver.GROUP, false)
+end)
+
 -- The head's top stays this far under the roof (a share of the room over the seat).
 Driver.HEADROOM = 0.9
 -- Never drawn smaller or bigger than this (a share of the avatar's own size).
@@ -287,6 +297,7 @@ function Driver.seat(character: Model, car: Model, carScale: number): Model?
 			d.Anchored = false
 			d.Massless = true
 			d.CanCollide = false
+			d.CollisionGroup = Driver.GROUP
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false

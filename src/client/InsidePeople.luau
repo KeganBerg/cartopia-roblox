@@ -97,6 +97,10 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 	local taken: { [any]: boolean } = {}
 	local people: { Who } = {}
 	for i, sp in order do
+		-- (Someone of a quest's own stands here: Old Bertil, client/Vale.)
+		if sp.dress == "quest" then
+			continue
+		end
 		-- (Someone always there, a clerk at their window, comes on top of the count.)
 		if #people >= most and not sp.keep then
 			continue
