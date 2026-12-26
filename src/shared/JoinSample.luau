@@ -13,8 +13,10 @@ JoinSample.KEYS = { "phone", "tablet", "pc", "console", "gone" }
 -- then its parts ("view" is within "download"). "partly" is 1 for a join whose cover lifted before
 -- the whole town was drawn, so its average is the share of them. "shapes" is within
 -- "town"; "fresh" is 1 on a server under a minute old. (Totals from before a step was
--- kept count it as 0.)
-JoinSample.STEPS = { "total", "place", "town", "stream", "download", "start", "view", "partly", "shapes", "fresh" }
+-- kept count it as 0.) "save", "mods" and "claim" come from the server (JoinSample.server), also
+-- within "town": reading their save, their cars' mod meshes, and drawing their town (with the wait
+-- for a new server's shapes in it).
+JoinSample.STEPS = { "total", "place", "town", "stream", "download", "start", "view", "partly", "shapes", "fresh", "save", "mods", "claim" }
 JoinSample.MAX = 300 -- seconds: anything longer is clamped
 JoinSample.BIN = 5 -- seconds per bar of the totals' histogram
 JoinSample.BINS = 13 -- 0-5, 5-10 ... 55-60, 60+
@@ -40,6 +42,19 @@ function JoinSample.check(payload: any): Sample?
 	end
 	local device = if type(payload.device) == "string" and JoinSample.DEVICES[payload.device] then payload.device else "pc"
 	return { device = device, steps = steps }
+end
+
+-- The server's own part of a join, in seconds, from what it noted as it went (the player's LoadInfo
+-- attribute: "server 71s old · save 0.4s (1 tries) · open 0.4s · car mods 0.3s · town 1.9s (claim
+-- 1.2s)"). A step it didn't note is left out.
+function JoinSample.server(info: any): { [string]: number }
+	local out: { [string]: number } = {}
+	if type(info) == "string" then
+		out.save = tonumber(string.match(info, "save ([%d%.]+)s")) :: number
+		out.mods = tonumber(string.match(info, "car mods ([%d%.]+)s")) :: number
+		out.claim = tonumber(string.match(info, "claim ([%d%.]+)s")) :: number
+	end
+	return out
 end
 
 -- The day's totals for a device with one more sample added (old may be nil or malformed).

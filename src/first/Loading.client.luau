@@ -560,6 +560,14 @@ end)
 -- modules build round it (traffic, props, trees). Only in view, and only briefly: the rest of the
 -- world keeps coming in out of sight. Any new area is covered without a step of its own.
 local settleAt = os.clock()
+-- (What it was still waiting for, and until when, for the output log.)
+local held: { [string]: number } = {}
+local function done(what: string, ok: boolean): boolean
+	if not ok then
+		held[what] = os.clock() - scriptAt
+	end
+	return ok
+end
 waitFor(function()
 	local now = os.clock()
 	-- (A device that isn't getting the whole town drawn, or a new player looking over the plots:
@@ -579,12 +587,11 @@ waitFor(function()
 	-- (And the meshes in view downloaded, or they filled in just after the lift.)
 	-- (And everything's started that waits for the town, and has had a moment to build.)
 	-- (Quiet for the last SETTLE_WINDOW, most of which the downloads step has already waited out.)
-	return worldAt ~= nil
-		and now - worldAt >= WORLD_MIN
-		and state:GetAttribute("WorldStarted") == true
-		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
-		and meshesComing() <= SETTLE_MESHES
-		and (picking or slow or drawn())
+	return done("town", worldAt ~= nil)
+		and done("world", now - (worldAt :: number) >= WORLD_MIN and state:GetAttribute("WorldStarted") == true)
+		and done("parts", inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS)
+		and done("meshes", meshesComing() <= SETTLE_MESHES)
+		and done("drawn", picking or slow or drawn())
 end)
 local wholeTown = drawn()
 buildWorld()
@@ -684,3 +691,15 @@ for name, l in fetchLog do
 	table.insert(got, string.format("%s %d by %.1fs (last %s)", name, l.n, l.last, l.lastId))
 end
 print("[Cartopia] Downloads: " .. table.concat(got, ", "))
+local waits = {}
+for what, at in held do
+	table.insert(waits, { what = what, at = at })
+end
+table.sort(waits, function(a, b)
+	return a.at < b.at
+end)
+local said = {}
+for _, w in waits do
+	table.insert(said, string.format("%s until %.1fs", w.what, w.at))
+end
+print("[Cartopia] View waited for: " .. (if #said > 0 then table.concat(said, ", ") else "nothing"))

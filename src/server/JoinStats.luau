@@ -53,6 +53,11 @@ function JoinStats.start(remotes: Instance)
 		if not sample then
 			return
 		end
+		-- (The server's own steps are its own word, not the client's.)
+		local own = JoinSample.server(player:GetAttribute("LoadInfo"))
+		for _, k in { "save", "mods", "claim" } do
+			sample.steps[k] = own[k]
+		end
 		pcall(function()
 			AnalyticsService:LogCustomEvent(player, "JoinSeconds", sample.steps.total, {
 				[(Enum.AnalyticsCustomFieldKeys :: any).CustomField01.Name] = sample.device,
