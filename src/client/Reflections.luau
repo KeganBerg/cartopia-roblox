@@ -275,8 +275,14 @@ rayParams.IgnoreWater = true
 -- Where the ground is under a lamp (nil: none close under it). Kept per lamp, lamps rarely move.
 local NONE = -1e9
 local groundAt: { [BasePart]: number } = {}
+-- A miss is only believed for a moment: the ground under a lamp can stream in after the lamp does.
+local RETRY = 2
+local missedAt: { [BasePart]: number } = {}
 local function groundUnder(p: BasePart): number?
 	local g = groundAt[p]
+	if g == NONE and os.clock() - (missedAt[p] or 0) > RETRY then
+		g = nil :: any
+	end
 	if g == nil then
 		local skip = { holder() } :: { Instance }
 		local ch = Players.LocalPlayer.Character
@@ -287,6 +293,7 @@ local function groundUnder(p: BasePart): number?
 		local hit = workspace:Raycast(p.Position - Vector3.new(0, p.Size.Y, 0), Vector3.new(0, -90, 0), rayParams)
 		local y = if hit then hit.Position.Y else NONE
 		groundAt[p] = y
+		missedAt[p] = if hit then nil :: any else os.clock()
 		g = y
 	end
 	return if g == NONE then nil else g
@@ -447,6 +454,7 @@ function Reflections.start()
 		if known[d :: any] then
 			remove(d :: BasePart)
 			groundAt[d :: any] = nil
+			missedAt[d :: any] = nil
 		end
 	end)
 	local last = 0
