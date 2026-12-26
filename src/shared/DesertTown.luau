@@ -501,7 +501,10 @@ local function canopyPieces(): { Piece }
 		box(out, "IslandBin", "Cylinder", -0.9, 2.3, b, 2.6, 1.5, 1.5, "#2e6b3a", "Metal", { lod = "near", rz = HALF_PI })
 		box(out, "BinLid", "Cylinder", -0.9, 3.7, b, 0.3, 1.7, 1.7, "#24552e", "Metal", { lod = "fine", rz = HALF_PI })
 		post(out, "TowelPost", 1.1, 1, b, 3.4, 0.25, "#8a939b", "Metal", { lod = "fine" })
-		box(out, "TowelBox", "Block", 1.1, 4.6, b, 1.1, 1.3, 0.9, "#1e88e5", "SmoothPlastic", { lod = "fine" })
+		box(out, "TowelBox", "Block", 1.1, 4.6, b, 1.1, 1.3, 0.9, "#eceff1", "SmoothPlastic", { lod = "fine" })
+		box(out, "TowelBoxLid", "Block", 1.1, 5.3, b, 1.15, 0.15, 0.95, "#1e88e5", "SmoothPlastic", { lod = "fine" })
+		box(out, "TowelSlot", "Block", 1.1, 4.1, b, 0.8, 0.12, 0.95, "#37474f", "SmoothPlastic", { lod = "fine" })
+		box(out, "PaperTowel", "Block", 1.1, 3.75, b - 0.3, 0.7, 0.6, 0.04, "#ffffff", "Fabric", { lod = "fine", rx = 0.2 })
 		-- The squeegee in its bucket of washer fluid: a pail with a rim, bail and blue water, the
 		-- tool standing in it (a sponge head, a rubber blade on a metal bar, a long handle).
 		box(out, "WashBucket", "Cylinder", 1.1, 1.75, b + 1.2, 1.5, 1.3, 1.3, "#2b6fb3", "SmoothPlastic", { lod = "near", rz = HALF_PI })
@@ -537,7 +540,7 @@ local function pylonPieces(): { Piece }
 	for _, s in { -1, 1 } do
 		local ry = if s > 0 then math.pi else nil
 		box(out, "PylonSign", "Block", 0, 23.2, s * 0.7, 11.6, 3.2, 0.2, GAS_RED, "SmoothPlastic", { lod = "near", text = "LAST CHANCE", tc = GAS_CREAM, font = "LuckiestGuy", glow = true, noFrame = true, ry = ry })
-		box(out, "PylonGas", "Block", 0, 20.1, s * 0.7, 6, 1.8, 0.2, GAS_CREAM, "SmoothPlastic", { lod = "near", text = "GAS", tc = GAS_RED, font = "LuckiestGuy", glow = true, noFrame = true, ry = ry })
+		box(out, "PylonGas", "Block", 0, 20.1, s * 0.7, 6, 1.8, 0.2, GAS_SUN, "SmoothPlastic", { lod = "near", text = "GAS", tc = "#2b1a12", font = "LuckiestGuy", glow = true, noFrame = true, ry = ry })
 		sunsetLogo(out, 0, 28.6, s * 0.2, 2.2, s, GAS_RED)
 		for k, w in { "UNLEADED", "DIESEL", "ICE AND SNACKS" } do
 			box(out, "PylonLine", "Block", 0, 17.1 - (k - 1) * 1.9, s * 0.45, 12.6, 1.75, 0.2, GAS_CREAM, "SmoothPlastic", { lod = "near", text = w, tc = "#2b1a12", font = "LuckiestGuy", noFrame = true, ry = ry })

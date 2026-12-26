@@ -416,7 +416,7 @@ function Desert.sample(x: number, z: number): { h: number, road: number, lake: n
 	if cut then
 		local du, dv = u - cut[1], v - cut[2]
 		local along_, side = du * cut[3] + dv * cut[4], -du * cut[4] + dv * cut[3]
-		if along_ > -2 and along_ < Desert.MINE_TUNNEL and math.abs(side) < 5.2 then
+		if along_ > -2 and along_ < Desert.MINE_TUNNEL and math.abs(side) < 6.4 then
 			h = math.min(h, Desert.PAD_Y)
 		end
 	end

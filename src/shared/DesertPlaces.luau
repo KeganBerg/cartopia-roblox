@@ -538,12 +538,12 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 			local px = (hash(seed, k, 806) - 0.5) * (W - 4)
 			local py = 1.5 + hash(seed, k, 807) * (H - 3)
 			if math.abs(px) > door / 2 + 1 or py > dh + 1 then
-				box(out, "BankLath", "Block", px, py, -0.36, 1.6 + hash(seed, k, 808) * 1.4, 0.9 + hash(seed, k, 809), 0.1, "#6b5644", "WoodPlanks", { lod = "fine" })
+				box(out, "BankLath", "Block", px, py, -0.36, 1.6 + hash(seed, k, 808) * 1.4, 0.9 + hash(seed, k, 809), 0.1, "#3e2e22", "WoodPlanks", { lod = "near" })
 			end
 		end
 		span(out, "BankCrack", "Block", { door / 2 + 0.6, dh + 0.6, -0.44 }, { door / 2 + 2.2, H - 1.5, -0.44 }, 0.2, 0.05, "#3e2a20", "SmoothPlastic", { lod = "fine" })
 		box(out, "BankStain", "Block", 0, H - 1, -0.43, W - 1, 1.6, 0.05, "#6e4a3a", "Brick", { lod = "fine" })
-		box(out, "BankFadedAd", "Block", W / 2 + 0.05, H * 0.62, HOUSE_D / 2, HOUSE_D - 6, 4, 0.06, "#a88a6c", "SmoothPlastic", { lod = "fine", text = "GOLD BOUGHT HERE", tc = "#e3d3b2", font = "LuckiestGuy", noFrame = true, ry = -HALF_PI })
+		box(out, "BankFadedAd", "Block", 0, H + 3.2 - 3.4, -0.5, W - 3, 1.2, 0.06, "#7a5240", "SmoothPlastic", { lod = "near", text = "GOLD BOUGHT HERE", tc = "#c9b08c", font = "LuckiestGuy", noFrame = true })
 		-- The old vault door, open a crack inside the doorway (Dusty Mae's shard waits in its safe:
 		-- desert step 5).
 		box(out, "VaultDoor", "Cylinder", 0, 3.6, 4, 0.8, 6, 6, "#5d5a56", "Metal", { lod = "near", ry = HALF_PI + 0.5 })
