@@ -536,7 +536,7 @@ function Codes.roblox(universeId: number, pay: (userId: number, reward: Reward, 
 	local HttpService = game:GetService("HttpService")
 	local store: any = nil
 	pcall(function()
-		store = game:GetService("DataStoreService"):GetDataStore("Codes_v1")
+		store = (require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FakeDataStore")) :: any):GetDataStore("Codes_v1")
 	end)
 	local mem: { [string]: any } = {}
 	local codes = Codes.new({

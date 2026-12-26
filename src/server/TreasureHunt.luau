@@ -235,7 +235,7 @@ end
 
 function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId: number, gift: any, tag: string, tier: any) -> boolean, catchup: (userId: number, rec: any) -> () }): Server
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FakeDataStore")) :: any)
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	local HttpService = game:GetService("HttpService")

@@ -146,7 +146,7 @@ end
 -- turns. week(): this week's key (trial.trialWeek).
 function BossClaims.start(week: () -> string, titleText: string): BossClaims
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FakeDataStore")) :: any)
 	local store: Store? = nil
 	local ok, ds = pcall(function()
 		return DataStoreService:GetDataStore(BossClaims.STORE)

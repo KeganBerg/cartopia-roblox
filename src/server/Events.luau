@@ -629,7 +629,7 @@ end
 
 -- Roblox: DataStores, the player's attributes ("EventTrophy", "EventTitle") and the head title.
 function Events.roblox(mods: { pay: any, aura: any, car: any?, toast: any? }): Events
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FakeDataStore")) :: any)
 	local Players = game:GetService("Players")
 	local store, info = nil, nil
 	pcall(function()

@@ -358,7 +358,7 @@ end
 -- Gantry.Record: Raceway.showBoard). Returns record(player, ms) (a lap done: kept if it's their
 -- best, the board updated, the player told over remote) and board(now) (the top rows, cached).
 function Raceway.lapBoard(folder: Instance, storeName: string, remote: RemoteEvent): ((player: Player, ms: number) -> (), (now: number) -> { any })
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FakeDataStore")) :: any)
 	local best: { [number]: number } = {} -- all-time bests read or set this session
 	local names: { [number]: string } = {}
 	local cache: { at: number, rows: { any } }? = nil
