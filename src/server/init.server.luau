@@ -57,6 +57,11 @@ Generous.apply()
 -- Roblox-only town fuel rebalance (shared/TownFuel, Kegan 2026-12-23), before any town loads.
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(Game.data), require(Game.store))
 -- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
+-- (And the Neon one, free for everyone: shared/NeonTown.)
+do
+	local Shared = ReplicatedStorage.Shared;
+	(require(Shared:WaitForChild("NeonTown")) :: any).add(require(Shared.Game.cityLook))
+end
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 -- Sparkplug Customs builds (shared/CustomCars): data.carDef knows each "cw:<n>" car before any town loads.
 -- (Not a local: this chunk is at Luau's 200-local limit.)
@@ -284,6 +289,10 @@ local duels = Duels.new({
 	card = liveCard,
 	here = function(userId: number): boolean
 		return Players:GetPlayerByUserId(userId) ~= nil and towns:isOpen(userId)
+	end,
+	takes = function(userId: number): boolean
+		local player = Players:GetPlayerByUserId(userId)
+		return player == nil or player:GetAttribute("RaceAsks") ~= false
 	end,
 	wait = function(s: number)
 		task.wait(s)

@@ -18,6 +18,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local arcadeMore = require(Game.arcadeMore) :: any
 local data = require(Game.data) :: any
 local Ui = require(script.Parent.Parent.Ui)
+local Motion = require(script.Parent.Parent.Motion)
 local Kit = require(script.Parent.StarKit)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
@@ -822,7 +823,7 @@ function Pit.new(ctx: any): Round
 		local want, look = camWant(s.phase == "wheels" or s.phase == "push")
 		local wantX = if s.phase == "in" then 1.6 elseif s.phase == "go" then math.min(14, s.x * 0.5) else 0
 		s.camX += (wantX - s.camX) * math.min(1, dt * 3)
-		s.shake = math.max(0, s.shake - dt * 0.6)
+		s.shake = if Motion.reduced() then 0 else math.max(0, s.shake - dt * 0.6)
 		local k = math.min(1, dt * 4)
 		camPos = camPos + (want - camPos) * k + Vector3.new((rand() - 0.5) * s.shake, (rand() - 0.5) * s.shake, 0)
 		cam.CFrame = CFrame.lookAt(O + camPos * S, O + look * S)

@@ -26,6 +26,8 @@ export type Mods = {
 	card: (userId: number) -> any?,
 	-- Whether a player is in this server with a town to race from.
 	here: (userId: number) -> boolean,
+	-- Whether a player takes race requests (Menu > Settings). None: everyone does.
+	takes: ((userId: number) -> boolean)?,
 	-- Waits a moment (task.wait in the game).
 	wait: (s: number) -> (),
 }
@@ -48,6 +50,11 @@ export type Duels = typeof(setmetatable(
 
 function Duels.new(mods: Mods): Duels
 	return setmetatable({ mods = mods, seq = 0, invites = {}, races = {}, of = {}, cool = {}, budget = {} }, Duels)
+end
+
+function Duels._takes(self: Duels, userId: number): boolean
+	local takes = self.mods.takes
+	return takes == nil or takes(userId)
 end
 
 -- Drops challenges that have run out.
@@ -95,7 +102,7 @@ function Duels._outgoing(self: Duels, userId: number): Invite?
 end
 
 -- The other players here a player could race (the Live page's list): each one's card with id,
--- closed (already in a live race), wait (said no a moment ago) and asked (this player's challenge
+-- closed (already in a live race), off (not taking race requests), wait (said no a moment ago) and asked (this player's challenge
 -- out to them). ids: everyone in the server.
 function Duels.others(self: Duels, userId: number, ids: { number }): { any }
 	self:_prune()
@@ -107,6 +114,7 @@ function Duels.others(self: Duels, userId: number, ids: { number }): { any }
 			local row = table.clone(self.mods.card(id) or {})
 			row.id = id
 			row.closed = self.of[id] ~= nil
+			row.off = not self:_takes(id)
 			row.wait = (self.cool[`{userId}>{id}`] or -math.huge) > now
 			row.asked = out ~= nil and out.to == id
 			table.insert(list, row)
@@ -129,6 +137,9 @@ function Duels.challenge(self: Duels, from: number, to: number): (string?, strin
 	end
 	if self.of[from] or self.of[to] then
 		return nil, "racing"
+	end
+	if not self:_takes(to) then
+		return nil, "no requests"
 	end
 	local key = `{from}>{to}`
 	if (self.cool[key] or -math.huge) > self.mods.clock() then
