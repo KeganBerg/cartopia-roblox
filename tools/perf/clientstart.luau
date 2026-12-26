@@ -40,6 +40,18 @@ player.Character = character
 ws.CurrentCamera.ViewportSize = Vector2.new(1280, 800)
 ws.CurrentCamera.CFrame = CFrame.new(0, 60, 0)
 
+-- (Most far places start once the server has set the world's Reach: here from the start, as on a
+-- server that's been up a while.)
+local world = Instance.new("Folder")
+world.Name = "World"
+world:SetAttribute("Pitch", 1400)
+world:SetAttribute("Rings", 2)
+world:SetAttribute("Reach", 4700)
+world.Parent = ws
+local remotes = Instance.new("Folder")
+remotes.Name = "Cartopia"
+remotes.Parent = RS
+
 -- Every module's first load, its own time and with what it loads.
 -- (Without compiling them: Roblox has that done.)
 local function clock(): number
@@ -87,7 +99,7 @@ for line in string.gmatch(fs.readFile("src/client/init.client.luau"), "[^\n]+") 
 		table.insert(steps, { name = name, s = s, err = if ok then nil else string.sub(tostring(err), 1, 140) })
 	end
 end
-print(string.format("start %.2f s", total))
+print(string.format("start %.2f s (and what init.client starts after game.Loaded, its LATE list, isn't in it)", total))
 local function top(list, key)
 	table.sort(list, function(a, b)
 		return a[key] > b[key]

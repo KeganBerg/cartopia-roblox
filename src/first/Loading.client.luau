@@ -374,7 +374,9 @@ waitFor(function()
 	end
 	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
 	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
+	-- (And everything's started that starts after game.Loaded: client/init.client's LATE list.)
 	return now - settleAt >= SETTLE_WINDOW
+		and workspace:GetAttribute("WorldStarted") == true
 		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
 		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
 end)

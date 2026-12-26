@@ -71,17 +71,9 @@ step("AwayLife")
 -- Far towns stand on the skyline: each building's far copy shows until the real one streams in.
 require(script.TownFar).start()
 step("TownFar")
-require(script.WorldLife).start()
-step("WorldLife")
--- People on the sidewalks of Meridian City and Downtown Highvale, and their traffic lights (CityLife).
-require(script.CityLife).start()
-step("CityLife")
 -- Words on signs the server builds (the Hub's) sit in the sign's middle (shared/SignText).
 require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")).watch()
 step("SignText")
--- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
-require(script.Farmland).start()
-step("Farmland")
 -- Benches, fences, snowmen, sleds and rocks on the open meadow round the player (client/MeadowProps).
 require(script.MeadowProps).start()
 step("MeadowProps")
@@ -115,12 +107,6 @@ require(script.HomeView).start()
 step("HomeView")
 require(script.HomeDesk).start()
 step("HomeDesk")
--- The lived-in flats over shops, built up close (client/HomeStreetView).
-require(script.HomeStreetView).start()
-step("HomeStreetView")
--- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
-require(script.CityProps).start()
-step("CityProps")
 -- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
 require(script.Raceway).start()
 step("Raceway")
@@ -166,10 +152,6 @@ step("Sewer")
 -- Frostfall Cavern, the secret ice cave in the mountain pass: built only near it (client/IceCave).
 require(script.IceCave).start()
 step("IceCave")
--- The Rooftop Run up Meridian's tallest tower and the Sky Climb over it: built only near it
--- (client/SkyRun).
-require(script.SkyRun).start()
-step("SkyRun")
 -- The Old Meridian Road's secret tunnel: its "SECRET FOUND!" title (client/OldRoad).
 require(script.OldRoad).start()
 step("OldRoad")
@@ -220,12 +202,6 @@ end)
 -- shared/Phantom).
 require(script.Phantom).start()
 step("Phantom")
--- The story, "Meridian Nights": its cast, the GPS to each mission and the Kings on your tail
--- (client/Story); its street races (client/StoryRace).
-require(script.Story).start()
-step("Story")
-require(script.StoryRace).start()
-step("StoryRace")
 -- After Dark, the night street meet: tonight's spot dressed for the Night Owls' meet while the
 -- game's clock says night (client/AfterDark, shared/AfterDark; its card: Popups/AfterDark).
 require(script.AfterDark).start()
@@ -245,10 +221,6 @@ step("AfterDarkFlyers")
 -- And Car of the Night: the turntable, a car on show, the crowd cheering (client/CarOfTheNight).
 require(script.CarOfTheNight).start()
 step("CarOfTheNight")
--- Bunker 9: the radio masts, Gull Island's boathouse and the bunker under it (client/Bunker,
--- shared/Bunker; its code dials and wiring board are client/Popups/Bunker's cards).
-require(script.Bunker).start()
-step("Bunker")
 -- Storm chasing: the tornado every 15 minutes in the farmland ring, its cloud, lightning and rain,
 -- and the Storm Center with Dr. Rae (client/Storms, shared/Storms); the farms it tears apart and
 -- puts back 15 minutes after (client/StormWreck); probes, photos and the wind (client/StormChase).
@@ -405,21 +377,45 @@ step("Sounds")
 require(script.ModelShelf).start()
 step("ModelShelf")
 
--- These work out a lot as they start (every fan's seat and place, every flat over a shop), all of it
--- away from the towns. Roblox's game.Loaded, the loading screen's first step, waits for this script,
--- so they start just after it, while the town's shapes download and the screen's still up.
+-- The rest start just after Roblox's game.Loaded, the loading screen's first step, which waits for
+-- this script: they work out a lot as they start (every fan's seat, every flat over a shop, every
+-- climb and farm), all of it out past the towns or driving by them. It happens while the town's
+-- shapes download with the screen still up, one a frame, the ones seen from a town first. (On a
+-- device that's quick to download, the screen still waits for them: workspace's WorldStarted.)
+-- Each module's own notes say what it is.
+local LATE = {
+	"WorldLife", -- the traffic and verges on the roads between plots
+	"CityLife", -- the people on the cities' sidewalks, their traffic lights
+	"Farmland", -- the farmsteads past the mountains, drawn by distance
+	"HubCircuit", -- the Hub Circuit's trees and crowd
+	"DragwayLife", -- the Dragway's woods, crowd, fans' cars and teams' trucks
+	"CityProps", -- the cities' parked cars, trees, lamps and street furniture
+	"HomeRings", -- the buy rings outside the home towers' doors
+	"HomeStreetView", -- the lived-in flats over shops
+	"SkyRun", -- the Rooftop Run and the Sky Climb over it
+	"Bunker", -- Bunker 9: the radio masts and Gull Island
+	"Story", -- "Meridian Nights": its cast, the GPS to each mission, the Kings on your tail
+	"StoryRace", -- and its street races
+}
 task.spawn(function()
 	if not game:IsLoaded() then
 		game.Loaded:Wait()
 	end
-	-- Buy rings outside the home towers' doors: step in to rent the flat above (client/HomeRings).
-	require(script.HomeRings).start()
-	task.wait()
-	-- The Hub Circuit's trees and the crowd in its stands, drawn by distance (client/HubCircuit).
-	require(script.HubCircuit).start()
-	task.wait()
-	-- The Dragway's woods, the crowd on its grandstand, the fans' cars and the teams' trucks (client/DragwayLife).
-	require(script.DragwayLife).start()
+	local late = {}
+	for _, name in LATE do
+		task.wait()
+		local t = os.clock()
+		-- (One that fails doesn't keep the others from starting.)
+		local ok, err = pcall(function()
+			(require(script:WaitForChild(name)) :: any).start()
+		end)
+		if not ok then
+			warn(`[Cartopia] {name} didn't start: {err}`)
+		end
+		table.insert(late, string.format("%s %d", name, (os.clock() - t) * 1000))
+	end
+	workspace:SetAttribute("WorldStarted", true)
+	print("[Cartopia] Client late start: " .. table.concat(late, ", "))
 end)
 
 -- Every module is in and started: the total and the slowest few (over 0.05 s each).
