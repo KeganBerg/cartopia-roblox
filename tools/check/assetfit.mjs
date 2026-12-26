@@ -411,8 +411,6 @@ let failed = false
 const report = {}
 for (const a of wanted) {
   const parts = FROM_CITY.has(a) ? cityParts(a) : JSON.parse(fs.readFileSync(join(DIR, a + '.json'), 'utf8')).parts
-    // (An animal waiting to be placed is parked 10,000 studs down, client/AnimalMeshes' HIDDEN: nobody sees it.)
-    .filter((p) => p.cf[1] > -9000)
   const boxes = parts.map(boxOf)
   const G = grid(boxes, 24)
   const res = { floating: FROM_CITY.has(a) ? [] : floating(parts, boxes, G), zfight: zfight(parts, boxes, G), hidden: FROM_CITY.has(a) ? [] : hidden(parts, boxes, G) }
