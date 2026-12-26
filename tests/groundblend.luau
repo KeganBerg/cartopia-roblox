@@ -109,4 +109,23 @@ return function(test)
 		assert(plough > 100, `only {plough} ploughed samples`)
 		assert(mud > plough * 0.05 and mud < plough * 0.38, `{mud} of {plough} winter ploughed samples are bare mud`)
 	end)
+
+	test("groundblend: the rim's cliff faces are banded rock, with snow on their ledges only in winter", function()
+		local seen = { winter = {}, summer = {} }
+		local n = 0
+		for y = 50, 260, 4 do
+			for z = -1700, -1100, 12 do
+				n += 1
+				for season, count in seen do
+					local m = Landscape.cliffRock(5910, y, z, season)
+					count[m] = (count[m] or 0) + 1
+				end
+			end
+		end
+		for season, count in seen do
+			assert((count.Slate or 0) > n * 0.15 and (count.Rock or 0) > n * 0.3, `{season}: not banded`)
+		end
+		assert(seen.winter.Snow > n * 0.05 and seen.winter.Snow < n * 0.35, `{seen.winter.Snow} of {n} snowy`)
+		assert(not seen.summer.Snow, "snow on the cliffs in summer")
+	end)
 end

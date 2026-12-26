@@ -1838,6 +1838,18 @@ function Landscape.redRock(x: number, y: number, z: number, slope: number): stri
 	return if fbm(x / 50, z / 50, 422, 2) > 0.62 then "Sandstone" else "Sand"
 end
 
+-- The rock at height y in the rim's grey cliff faces: the same wavy bands of slate as its tops
+-- (baseMaterial), and in winter snow caught along its ledges. A sheer face is nearly all "deep"
+-- voxels, which were one plain fill: a single texture tiled over 200 studs of cliff, rippling from
+-- afar (Studio, 2026-12-26). server/Landscape asks per voxel.
+function Landscape.cliffRock(x: number, y: number, z: number, season: string?): string
+	if season == "winter" and fbm((x + z) / 46, y / 11 + (x - z) / 90, 443, 2) > 0.63 then
+		return "Snow"
+	end
+	local band = math.floor((y - EDGE_Y + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
+	return if band == 0 then "Slate" else "Rock"
+end
+
 -- What the top of the ground at a point is made of: "Asphalt", "Pavement", "Sand", "Snow",
 -- "Rock", "Slate" (the rim's strata and scree), "Ground" (forest floor, farm yards), "Grass", or in the farmland's fields also
 -- "LeafyGrass" (crops) and "Mud" (ploughed rows). slope: rise over run there.
