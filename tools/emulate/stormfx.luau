@@ -113,7 +113,7 @@ for _, d in k.folder:GetDescendants() do
 		local a0, a1 = d.Attachment0.CFrame, d.Attachment1.CFrame
 		table.insert(out.beams, {
 			name = d.Name, p0 = rel(a0.Position), p1 = rel(a1.Position), x0 = { a0.RightVector.X, a0.RightVector.Y, a0.RightVector.Z }, x1 = { a1.RightVector.X, a1.RightVector.Y, a1.RightVector.Z },
-			c0 = d.CurveSize0, c1 = d.CurveSize1, w0 = d.Width0, w1 = d.Width1, color = kc(d.Color), clear = kn(d.Transparency), li = d.LightInfluence, le = d.LightEmission, pic = pic(d.Texture), off = offsets[d] or 0, z = d.ZOffset, seg = d.Segments,
+			c0 = d.CurveSize0, c1 = d.CurveSize1, w0 = d.Width0, w1 = d.Width1, color = kc(d.Color), clear = kn(d.Transparency), li = d.LightInfluence, le = d.LightEmission, pic = pic(d.Texture), off = offsets[d] or 0, z = d.ZOffset, seg = d.Segments, tl = d.TextureLength,
 		})
 	elseif d:IsA("ParticleEmitter") and d.Enabled and d.Rate > 0 and d.Parent.Name ~= "StormRain" then
 		table.insert(out.emitters, { name = d.Parent.Name, cf = cf(d.Parent.CFrame), size = { d.Parent.Size.X, d.Parent.Size.Y, d.Parent.Size.Z }, rate = d.Rate, life = { d.Lifetime.Min, d.Lifetime.Max }, speed = { d.Speed.Min, d.Speed.Max }, accel = { d.Acceleration.X, d.Acceleration.Y, d.Acceleration.Z }, drag = d.Drag, psize = kn(d.Size), clear = kn(d.Transparency), color = kc(d.Color), rot = { d.Rotation.Min, d.Rotation.Max }, li = d.LightInfluence, pic = pic(d.Texture), box = d.Shape == roblox.Enum.ParticleEmitterShape.Box, inward = d.ShapeInOut == roblox.Enum.ParticleEmitterShapeInOut.Inward })

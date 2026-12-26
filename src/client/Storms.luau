@@ -46,6 +46,7 @@ local RAIN = "rbxasset://textures/particles/forcefield_glow_main.dds"
 local CLOUD_BASE = 230 -- studs over the ground: the wall cloud's underside
 Storms.CLOUD_BASE = CLOUD_BASE
 local SEGS = 4 -- stretches the funnel's body is drawn in
+local FAR_FROM = 650 -- studs off, past which the funnel's drawn whole (Kit.fars)
 local LAP = 0.3 -- how far (of a stretch) each reaches into the next, one melting into the other
 local DROP = 22 -- seconds before touchdown the funnel starts down out of the cloud
 Storms.SPIN = 0.34 -- turns a second its bands go round
@@ -134,6 +135,9 @@ type Kit = {
 	rim: Part,
 	rimE: ParticleEmitter,
 	segs: { Seg },
+	-- The funnel from far off (FAR_FROM): Roblox draws a far beam as one flat piece, with only its two
+	-- ends' see-through and width, so the lapped stretches would vanish. These run the whole way.
+	fars: { { beam: Beam, a0: Attachment, a1: Attachment, up: number, clear: number } },
 	rings: { Ring },
 	dust: Part,
 	dustE: ParticleEmitter,
@@ -334,6 +338,18 @@ local function build(): Kit
 			segs[i] = { body = body, wisp = wisp, a0 = a0, a1 = a1, b0 = b0, b1 = b1 }
 		end
 	end
+	local fars = {}
+	if #segs > 0 then
+		for i, u in { { 1, 0.5 }, { 0.78, 1 } } do
+			local a0, a1 = att(), att()
+			local b = beam(anchor, a0, a1, "FunnelFar")
+			b.Segments = 1
+			b.ZOffset = 46 + i
+			b.TextureLength = 2
+			picture(b, "stormfunnel")
+			fars[i] = { beam = b, a0 = a0, a1 = a1, up = u[1], clear = u[2] }
+		end
+	end
 	-- Cloud boiling off its sides, carried round with it (the whole funnel, till the pictures of its
 	-- body are uploaded).
 	local bodied = #segs > 0
@@ -454,7 +470,7 @@ local function build(): Kit
 			end
 			local topA, footA = att(), att()
 			local b = beam(anchor, topA, footA, "RainShaft")
-			b.Segments = 1
+			b.Segments = 10
 			b.Width0, b.Width1 = s[3], s[3] * 1.12
 			b.Color = ColorSequence.new(Color3.fromHex(if WINTER then "#8b95a2" else "#6f7a87"))
 			picture(b, "stormrain")
@@ -529,6 +545,7 @@ local function build(): Kit
 		rim = rim,
 		rimE = rimE,
 		segs = segs,
+		fars = fars,
 		rings = rings,
 		dust = dust,
 		dustE = dustE,
@@ -576,6 +593,9 @@ local function hide(k: Kit)
 	for _, s in k.segs do
 		s.body.Enabled = false
 		s.wisp.Enabled = false
+	end
+	for _, u in k.fars do
+		u.beam.Enabled = false
 	end
 	for _, r in k.rings do
 		r.e.Enabled = false
@@ -725,6 +745,9 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 		for _, s in k.segs do
 			s.body.Enabled, s.wisp.Enabled = false, false
 		end
+		for _, u in k.fars do
+			u.beam.Enabled = false
+		end
 		for _, r in k.rings do
 			r.e.Enabled = false
 		end
@@ -743,7 +766,31 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 	-- (Far off it's dark against the sky and reaches right into the cloud; close to, its top melts away
 	-- sooner, into the cloud's underside over you.)
 	local far = smooth(400, 1500, dist)
+	local function colour(kk: number): Color3
+		return bodyColor(kk):Lerp(FAR, 0.55 * far * (1 - nightStep)):Lerp(NIGHT, 0.4 * nightStep):Lerp(Color3.fromHex("#e6eeff"), flash)
+	end
+	-- (Come in over the stretches as you draw away, before those go.)
+	local whole = smooth(FAR_FROM - 200, FAR_FROM, dist)
+	for i, u in k.fars do
+		u.beam.Enabled = whole > 0.01
+		if whole > 0.01 then
+			local k1 = sh.tip + span * u.up
+			u.a0.CFrame, u.a1.CFrame = CFrame.new(at(sh.tip)), CFrame.new(at(k1))
+			-- (Not flaring as much as the stretches do: one flat piece would drag the picture askew.)
+			local w0, w1 = Storms.radius(sh, sh.tip) * 2.5, Storms.radius(sh, k1) * 2.36
+			u.beam.Width0, u.beam.Width1 = w0, math.max(math.min(w1, w0 * 2.4), w1 * 0.6)
+			u.beam.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, colour(sh.tip)), ColorSequenceKeypoint.new(1, colour(k1)) })
+			u.beam.LightInfluence = lit
+			local show = whole * (1 - sh.clear)
+			u.beam.Transparency = seq({ { 0, 1 - show }, { 1, 1 - show * (1 - u.clear) } })
+			u.beam:SetTextureOffset((i * 0.4 - turn) % 1)
+		end
+	end
 	for i, g in k.segs do
+		if dist > FAR_FROM + 60 then
+			g.body.Enabled, g.wisp.Enabled = false, false
+			continue
+		end
 		-- (The stretches lap over each other: ends that only met would show as thin lines across it.)
 		local j0, j1 = sh.tip + span * (i - 1) / n, sh.tip + span * i / n
 		local lap = span / n * LAP
@@ -757,9 +804,6 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 		local f1 = CFrame.fromMatrix(p1, t1, t1:Cross(Vector3.zAxis).Unit)
 		g.a0.CFrame, g.a1.CFrame, g.b0.CFrame, g.b1.CFrame = f0, f1, f0, f1
 		local r0, r1 = Storms.radius(sh, k0), Storms.radius(sh, k1)
-		local function colour(kk: number): Color3
-			return bodyColor(kk):Lerp(FAR, 0.55 * far * (1 - nightStep)):Lerp(NIGHT, 0.4 * nightStep):Lerp(Color3.fromHex("#e6eeff"), flash)
-		end
 		local cs = ColorSequence.new({ ColorSequenceKeypoint.new(0, colour(k0)), ColorSequenceKeypoint.new(1, colour(k1)) })
 		-- (Its very foot and the last of it into the cloud melt away.)
 		local function clear(kk: number): number
@@ -957,7 +1001,8 @@ local function step(k: Kit, t: number, clock: number)
 		if a > 0.01 then
 			sh.top.CFrame = CFrame.new(mid + Vector3.new(0, CLOUD_BASE + 20, 0))
 			sh.foot.CFrame = CFrame.new(mid + back * 40 + Vector3.new(0, -4, 0))
-			sh.beam.Transparency = seq({ { 0, 1 }, { 0.14, 1 - a }, { 0.75, 1 - a * 0.9 }, { 1, 1 - a * 0.45 } })
+			-- (Its top fades into the cloud over you; far off a beam's only got its ends, see Kit.fars.)
+			sh.beam.Transparency = seq({ { 0, 1 - a * 0.85 * smooth(550, 800, d) }, { 0.14, 1 - a }, { 0.75, 1 - a * 0.9 }, { 1, 1 - a * 0.45 } })
 			sh.beam:SetTextureOffset(-(clock * 0.35 + i * 0.37) % 1)
 		end
 	end

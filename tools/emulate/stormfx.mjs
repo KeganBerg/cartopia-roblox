@@ -76,11 +76,14 @@ function drawBeams(cam) {
     P[1].addScaledVector(new T.Vector3(...b.x0), b.c0); P[2].addScaledVector(new T.Vector3(...b.x1), -b.c1)
     // (Roblox lays a picture down the beam: its top at Attachment0, its bottom at Attachment1; a
     // rising SetTextureOffset slides it toward Attachment0. Seen in Studio, 2026-12-26.)
-    const cv = new T.CubicBezierCurve3(...P), n = Math.max(1, b.seg), A = 8, pos = [], uv = [], col = [], idx = []
+    const cv = new T.CubicBezierCurve3(...P), 
+      // (Far off Roblox draws a beam as one flat quad with only its ends' colour and see-through:
+      // seen in Studio from about 850 studs.)
+      lod = cam.position.distanceTo(P[0].clone().add(P[3]).multiplyScalar(0.5)) > 850, n = lod ? 1 : Math.max(1, b.seg), A = lod ? 1 : 8, pos = [], uv = [], col = [], idx = []
     for (let i = 0; i <= n; i++) {
       const f = i / n, p = cv.getPoint(f), tan = b.c0 ? cv.getTangent(f) : P[3].clone().sub(P[0]).normalize(), side = tan.clone().cross(cam.position.clone().sub(p)).normalize(), w = b.w0 + (b.w1 - b.w0) * f
       const cc = lit(at(b.color, f), b.li), al = 1 - at(b.clear, f)[0]
-      for (let j = 0; j <= A; j++) { const q = p.clone().addScaledVector(side, (j / A - 0.5) * w); pos.push(...q); uv.push(1 - j / A, 1 - f - b.off); col.push(...cc, al) }
+      for (let j = 0; j <= A; j++) { const q = p.clone().addScaledVector(side, (j / A - 0.5) * w); pos.push(...q); uv.push(1 - j / A, 1 - f * (b.tl || 1) - b.off); col.push(...cc, al) }
       if (i) for (let j = 0; j < A; j++) { const o = (i - 1) * (A + 1) + j; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1) }
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeBoundingSphere()
