@@ -268,10 +268,30 @@ local function showTimer()
 	cpLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
 	-- (No X on its corner: it sat over the card's edge. LEAVE RACE, client/GetIn, quits.)
 	timer = shadow
+	-- The controls, the first time down a ski run (client/SkiRuns: where the route arrow would be).
+	if route.hint then
+		local w = Ui.textWidth(route.hint, 20) + 40
+		local pill = Ui.text({ Name = "ControlsHint", Text = route.hint, TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 104), Size = UDim2.fromOffset(w, 40), BackgroundColor3 = Color3.fromHex("#1b2440"), BackgroundTransparency = 0.15, Parent = shadow })
+		Ui.corner(20).Parent = pill
+		task.delay(9, function()
+			pill:Destroy()
+		end)
+	end
 end
 
-local function setCp()
+-- A ski gate just missed: the card's line says so until then.
+local lateTill, lateBy = 0, 0
+
+local setCp: () -> ()
+setCp = function()
 	if cpLabel then
+		local late = os.clock() < lateTill
+		cpLabel.TextColor3 = if late then Color3.fromHex("#ff8a80") else Ui.WHITE
+		if late then
+			Ui.setText(cpLabel, `MISSED A GATE +{lateBy} s`)
+			task.delay(1.65, setCp)
+			return
+		end
 		local n = #points
 		local done = math.max(0, nextIdx - 1)
 		local laps = route and route.laps
@@ -465,7 +485,7 @@ local function onEvent(e: any)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
 			-- (And the Phantom of the Highway's races, client/Phantom: its own way out.)
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes }
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes, hint = e.info.hint }
 		end
 		if not route then
 			return
@@ -537,6 +557,7 @@ local function onEvent(e: any)
 		if e.late and startAt then
 			startAt -= e.late
 		end
+		lateTill, lateBy = if e.late then os.clock() + 1.6 else 0, e.late or 0
 		nextIdx = e.i + 1
 		RouteGuide.next(nextIdx)
 		setCp()

@@ -498,12 +498,18 @@ local function standSign(out: Out, x: number, z: number, turn: number, w: number
 		return p
 	end
 	for _, e in { -1, 1 } do
-		put("SignPost", e * (w / 2 - 0.5), 4.4, 0.3, 0.55, 8.8, 0.55, TIMBER, "Wood", { lod = "near", solid = true })
+		put("SignPost", e * (w / 2 + 0.3), 4.5, 0, 0.6, 9, 0.6, TIMBER, "Wood", { lod = "near", solid = true })
 	end
-	put("SignFrame", 0, 6.6, 0, w + 0.5, 4.6, 0.35, TIMBER_DARK, "Wood", { lod = "near" })
-	put("SignHead", 0, 7.55, -0.22, w, 2.3, 0.14, c, "Wood", { lod = "near", text = head, tc = "#ffffff", font = "LuckiestGuy" })
-	put("SignLine", 0, 5.35, -0.22, w, 1.7, 0.14, "#1d2b36", "Wood", { lod = "near", text = line, tc = SIGN_TEXT, font = "LuckiestGuy" })
-	put("SignSnow", 0, 9.1, 0, w + 0.8, 0.4, 0.8, SNOW, "Snow", { lod = "near" })
+	put("SignFrame", 0, 6.6, 0, w + 0.1, 4.6, 0.35, TIMBER_DARK, "Wood", { lod = "near" })
+	-- (Read from both sides: you walk up to it from one and come off the lift on the other.)
+	for _, f in { -1, 1 } do
+		local head1 = put("SignHead", 0, 7.55, f * 0.22, w, 2.3, 0.14, c, "Wood", { lod = "near", text = head, tc = "#ffffff", font = "LuckiestGuy" })
+		local line1 = put("SignLine", 0, 5.35, f * 0.22, w, 1.7, 0.14, "#1d2b36", "Wood", { lod = "near", text = line, tc = SIGN_TEXT, font = "LuckiestGuy" })
+		if f == 1 then
+			head1.ry, line1.ry = turn + math.pi, turn + math.pi
+		end
+	end
+	put("SignSnow", 0, 9.1, 0, w + 1.5, 0.4, 0.9, SNOW, "Snow", { lod = "near" })
 end
 
 -- The operator's cabin beside a station, its window toward the line (toward -x * side).

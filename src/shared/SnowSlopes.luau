@@ -760,7 +760,7 @@ function Slopes.spots(): { Spot }
 	end
 	signpost(-17, 10163, { { "HALFWAY CHAIR", -40, 10215 }, { "HALVARD GONDOLA", 100, 10200 }, { "PLAZA", -26, 10090 } })
 	signpost(222, 10150, { { "SKI LIFTS", 100, 10190 }, { "MAGIC CARPET", 420, 10049 }, { "ALPENGLOW VILLAGE", 40, 10080 } })
-	signpost(366, 10872, { { "EDELWEISS GLIDE", 330, 10845 }, { "CHAIR TO VILLAGE", 392, 10868 }, { "HOT CHOCOLATE", 373, 10910 } })
+	signpost(357, 10879, { { "EDELWEISS GLIDE", 330, 10845 }, { "CHAIR TO VILLAGE", 392, 10868 }, { "HOT CHOCOLATE", 373, 10910 } })
 	signpost(676, 11132, { { "DEVIL'S DROP", 748, 11151 }, { "GONDOLA TO VILLAGE", 640, 11150 }, { "SUMMIT CAFE", 700, 11150 } })
 	return Kit.dressSpots(out)
 end

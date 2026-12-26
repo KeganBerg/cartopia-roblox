@@ -34,6 +34,8 @@ local Skiing = {}
 Skiing.held = false
 -- On the start line: skis on, not moving till GO (client/SkiRuns).
 Skiing.wait = false
+-- A run has been asked for (client/SkiRuns): its own card says the controls, not the hint pill.
+Skiing.starting = false
 
 local player = Players.LocalPlayer
 local remote: RemoteEvent? = nil
@@ -181,11 +183,22 @@ local function begin()
 		text = if Skiing.gear() == "board" then "BOARD OFF" else "SKIS OFF",
 		quick = true,
 	})
-	if not hinted then
-		hinted = true
-		local GetIn = require(script.Parent.GetIn) :: any
-		GetIn.hint(if UserInputService.TouchEnabled then "⛷ Steer with the stick. Hold TUCK to go faster!" else "⛷ A D turn, W tuck, S brake, SPACE jump", 6)
+	if not Skiing.starting then
+		local text = Skiing.firstHint()
+		if text then
+			local GetIn = require(script.Parent.GetIn) :: any
+			GetIn.hint(text, 6)
+		end
 	end
+end
+
+-- The controls in a line, the first time only (then nil).
+function Skiing.firstHint(): string?
+	if hinted then
+		return nil
+	end
+	hinted = true
+	return if UserInputService.TouchEnabled then "⛷ Steer with the stick. Hold TUCK to go faster!" else "⛷ A D turn, W tuck, S brake, SPACE jump"
 end
 
 local function finish()
@@ -448,6 +461,31 @@ local function sound(dt: number)
 	end
 end
 
+local camNear = 1
+
+-- How much of the way back to the camera is clear (0..1). Thin things you pass, a gate, a tree's trunk, a
+-- lift's pylon, a sign, are let by: pulling in for each of them made the view jump down a run.
+local function clearTo(from: Vector3, eye: Vector3): number
+	local way = eye - from
+	local at = from
+	for _ = 1, 4 do
+		local hit = workspace:Raycast(at, eye - at, params)
+		if not hit then
+			return 1
+		end
+		local s = hit.Instance.Size
+		local big = hit.Instance:IsA("Terrain") or math.max(s.X, s.Y, s.Z) > 6 and (s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z) - math.min(s.X, s.Y, s.Z)) > 5
+		if big then
+			return math.clamp((hit.Position - from).Magnitude / way.Magnitude - 0.05, 0.15, 1)
+		end
+		at = hit.Position + way.Unit * 0.6
+		if (at - from).Magnitude >= way.Magnitude then
+			return 1
+		end
+	end
+	return 1
+end
+
 local function renderStep(dt: number)
 	sound(dt)
 	if not active or not state then
@@ -473,9 +511,14 @@ local function renderStep(dt: number)
 	local eye = centre - ahead * dist + Vector3.new(0, 5.2 + tilt * dist * 0.72, 0)
 	local look = centre + ahead * 9 + Vector3.new(0, 1.6 - tilt * 5, 0)
 	local from = centre + Vector3.new(0, 1.5, 0)
-	local hit = workspace:Raycast(from, eye - from, params)
-	if hit then
-		eye = hit.Position + (from - eye).Unit * 0.8 + Vector3.new(0, 0.3, 0)
+	local clear = clearTo(from, eye)
+	camNear = if clear < camNear then camNear + (clear - camNear) * (1 - math.exp(-16 * dt)) else camNear + (clear - camNear) * (1 - math.exp(-2.5 * dt))
+	eye = from:Lerp(eye, camNear)
+	-- (Never in the snow itself, however quick the hill comes up behind you.)
+	local u, v = Snow.frame(eye.X, eye.Z)
+	local low = Snow.sample(eye.X, eye.Z).h + Runs.kicker(u, v) + 1.2
+	if eye.Y < low then
+		eye = Vector3.new(eye.X, low, eye.Z)
 	end
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable

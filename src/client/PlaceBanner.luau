@@ -184,6 +184,16 @@ function PlaceBanner.yieldFor(seconds: number, exact: boolean?)
 	task.spawn(flush)
 end
 
+-- Takes a banner off the screen, and any waiting: a race starts (client/SkiRuns).
+function PlaceBanner.drop()
+	pending, shown = nil, nil
+	if current then
+		serial += 1
+		current:Destroy()
+		current = nil
+	end
+end
+
 -- "SECRET FOUND!" once per secret a session (Kegan 2026-12-21: "if they die before reaching the
 -- secret why would it play?"). A secret's code asks again each time you walk back into it (the
 -- Skyframe site, the Bunker, the Museum, a Catacombs level), so a fall and the checkpoint move

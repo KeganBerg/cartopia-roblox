@@ -67,6 +67,7 @@ local WHY_CANCEL = {
 local function start(id: string, gear: string)
 	lastGear = gear
 	if remote then
+		Skiing.starting = true
 		remote:FireServer("start", id, gear)
 	end
 end
@@ -113,6 +114,14 @@ local function onEvent(e: any)
 			return
 		end
 		run = { id = race.id, goAt = e.goAt, went = false }
+		Skiing.starting = false
+		-- The screen is the run's: the town's buttons and tips step aside (client/Exploring), and an
+		-- arrival title or a card that was up goes.
+		player:SetAttribute("SkiRacing", true)
+		pcall(function()
+			(require(script.Parent.PlaceBanner) :: any).drop();
+			(require(script.Parent.Notices) :: any).dropCard()
+		end)
 		-- Onto the start line, held there till GO.
 		Skiing.wait = true
 		local x, y, z, dx, dz = Races.start(race.id)
@@ -131,15 +140,13 @@ local function onEvent(e: any)
 			local wx, wz = Snow.toWorld(u, v)
 			table.insert(outline, Vector3.new(wx, 0, wz))
 		end
-		trials({ op = "count", route = `ski{race.id}`, info = { name = race.name, color = race.glow, quit = quit, gates = true, outline = outline }, points = points, goAt = e.goAt })
+		trials({ op = "count", route = `ski{race.id}`, info = { name = race.name, color = race.glow, quit = quit, gates = true, outline = outline, hint = Skiing.firstHint() }, points = points, goAt = e.goAt })
 	elseif e.op == "gate" then
 		trials({ op = "cp", i = e.i, late = if e.made then nil else Races.MISS })
-		if not e.made then
-			hint(`Missed a gate! +{Races.MISS} s`, 1.6)
-		end
 	elseif e.op == "done" then
 		run = nil
 		Skiing.wait = false
+		player:SetAttribute("SkiRacing", nil)
 		trials({ op = "stop" })
 		sfx(if e.medal then "win" else "coin")
 		pcall(function()
@@ -158,9 +165,11 @@ local function onEvent(e: any)
 	elseif e.op == "cancel" then
 		run = nil
 		Skiing.wait = false
+		player:SetAttribute("SkiRacing", nil)
 		trials({ op = "stop" })
 		hint(WHY_CANCEL[e.why] or WHY_CANCEL.warp, 3)
 	elseif e.op == "no" then
+		Skiing.starting = false
 		hint(WHY_NO[e.why] or WHY_NO.car, 3)
 		sfx("error")
 	end

@@ -22,14 +22,13 @@ local player = Players.LocalPlayer
 local HIDDEN = CFrame.new(0, -10000, 0)
 local K = TownLife._K :: number -- studs per figure unit
 local LEG = TownLife.LEG :: number
-local SHIN = TownLife.SHIN :: number
 local PEOPLE_NEAR = 260 -- people drawn this close to the camera
 local PUFF_NEAR = 750 -- smoke and steam this close
 local BLADE = 0.3 -- a skate's blade lifts its boot this far off the ice
 
 -- Something carried: rides on one of the figure's bones (TownLife.pose's order).
 local ARM_R, SHIN_L, SHIN_R = 9, 6, 7
-type Prop = { part: BasePart, bone: number, rest: CFrame }
+type Prop = { part: BasePart, bone: number, rest: CFrame, foot: boolean? }
 type Person = { one: any, fig: any, stride: number, shown: boolean, props: { Prop } }
 type Puff = { at: Vector3, emitter: ParticleEmitter }
 
@@ -128,11 +127,10 @@ local function buildFolk(parent: Instance)
 		if o.kind == "skate" then
 			-- A steel blade under each boot, on two short posts.
 			for _, bone in { SHIN_L, SHIN_R } do
-				-- (By the figure's own leg, where it says: not everybody's is the same length.)
-				local foot = CFrame.new(0, -((fig.shin or SHIN) + (fig.ankle or 0.03)) * fig.k, 0.02 * fig.k)
-				table.insert(props, { part = newPart(fig.model, "SkateBlade", Vector3.new(0.1, 0.14, 1.15), "#cfd8dc", Enum.Material.Metal), bone = bone, rest = foot * CFrame.new(0, -0.24, 0) })
+				-- (From the sole, found in draw: a figure's legs change when its meshes come, TownLife.figure.)
+				table.insert(props, { part = newPart(fig.model, "SkateBlade", Vector3.new(0.1, 0.14, 1.15), "#cfd8dc", Enum.Material.Metal), bone = bone, foot = true, rest = CFrame.new(0, -0.24, 0) })
 				for _, e in { -0.3, 0.3 } do
-					table.insert(props, { part = newPart(fig.model, "SkatePost", Vector3.new(0.12, 0.2, 0.16), "#90a4ae", Enum.Material.Metal), bone = bone, rest = foot * CFrame.new(0, -0.09, e) })
+					table.insert(props, { part = newPart(fig.model, "SkatePost", Vector3.new(0.12, 0.2, 0.16), "#90a4ae", Enum.Material.Metal), bone = bone, foot = true, rest = CFrame.new(0, -0.09, e) })
 				end
 			end
 		elseif o.sip then
@@ -289,9 +287,10 @@ local function draw(f: Person, t: number, dt: number, eye: Vector3, list: { Base
 		pose = { hip = LEG, lean = 0.02, twist = math.sin(k * 0.3) * 0.08, nod = math.sin(k * 1.3) * 0.04 * talk, look = math.sin(k * 0.27) * 0.25, legs = LEGS_STRAIGHT, arms = { CFrame.Angles(-talk * 0.8, 0, 0) * CFrame.Angles(0, 0, -0.12), if o.sip then sipping(k) else CFrame.Angles(0, 0, 0.12) } }
 	end
 	local bones = TownLife.pose(f.fig, base, pose, eye, list, cfs)
+	local sole = CFrame.new(0, -(f.fig.shin + f.fig.ankle) * f.fig.k, 0.02 * f.fig.k)
 	for _, p in f.props do
 		table.insert(list, p.part)
-		table.insert(cfs, bones[p.bone] * p.rest)
+		table.insert(cfs, bones[p.bone] * (if p.foot then sole * p.rest else p.rest))
 	end
 end
 

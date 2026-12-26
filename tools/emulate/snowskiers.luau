@@ -14,6 +14,12 @@ local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 
+-- (No Terrain to hit here: they stand where the land's numbers say.)
+pcall(function()
+	roblox.implementMethod("Workspace", "Raycast", function()
+		return nil
+	end)
+end)
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local phone = process.args[2] == "phone"
 local out = process.args[if phone then 3 else 2]
@@ -93,7 +99,7 @@ if out then
 		end
 		table.insert(dump, { s = { s.X, s.Y, s.Z }, m = { (back * d.CFrame):GetComponents() }, c = "#" .. d.Color:ToHex(), k = if mesh then "Ball" elseif d:IsA("Part") then d.Shape.Name else "Block", a = d.Transparency })
 	end
-	for _, case in { { 1, "ski" }, { 3, "ski" }, { 1, "walk" }, { 1, "lift" }, { 3, "lift" }, { 8, "lift" }, { 9, "lift" } } do
+	for _, case in { { 1, "ski" }, { 3, "ski" }, { 14, "ski" }, { 12, "ski" }, { 15, "ski" }, { 1, "walk" }, { 1, "lift" }, { 3, "lift" }, { 8, "lift" }, { 9, "lift" } } do
 		local o = Skiers.LIST[case[1]]
 		local k = 0
 		for t = 0, Skiers.round(o.hill), 0.5 do

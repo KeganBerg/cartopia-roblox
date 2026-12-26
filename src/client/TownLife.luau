@@ -414,12 +414,12 @@ end
 
 type Pt = { number }
 type Dest = { kind: string, key: string, def: string }
-type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean }
+type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean, foot: boolean? }
 -- (sx ... front: the body style's joints, see Frame; own: how many of its bits figure() made.)
 type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, human: boolean, skirt: boolean, lap: boolean, at: CFrame?, how: any, own: number, sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number, still: boolean?, last: { CFrame }? }
 -- How a figure stands (see pose()): hips and head (figure units and radians), each leg's swing
 -- and knee bend, and each arm's turn at the shoulder (left, then right).
-export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame } }
+export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame }, flat: boolean? }
 type Person = {
 	id: string,
 	type: string,
@@ -1324,6 +1324,12 @@ local function buildBody(fig: any, p: Person)
 		fig.over = Color3.fromHex(if look.skirt ~= "dress" then c.pants elseif covered then look.coat else c.shirt)
 		fig.under = Color3.fromHex(if WINTER then "#23262b" else c.skin)
 	end
+	-- (Which are the shoes: a pose can keep them flat, for skis.)
+	for _, b in bits do
+		if (b.bone == SHIN_L or b.bone == SHIN_R) and b.off.Position.Y < -0.9 * frame.shin * K then
+			b.foot = true
+		end
+	end
 	fig.bits = bits
 	fig.own = #bits
 	fig.last = nil
@@ -1448,6 +1454,14 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 			end
 		end
 	end
+	-- (Feet flat with the hips, whatever the knees do: p.flat, for skis and boards.)
+	local feet: { [number]: CFrame } = {}
+	if p.flat then
+		for _, bone in { SHIN_L, SHIN_R } do
+			local ankle = (bones[bone] * CFrame.new(0, -fig.shin * K, 0)).Position
+			feet[bone] = CFrame.new(ankle) * hips.Rotation * CFrame.new(0, fig.shin * K, 0)
+		end
+	end
 	-- (A figure marked `still` by its owner, e.g. the Raceway's stand fans, only sends the pieces
 	-- whose bone moved since its last pose: a seated fan clapping moves its arms and head, not its
 	-- whole body. Moving fewer parts is the crowd's biggest cost.)
@@ -1472,13 +1486,13 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 	elseif near then
 		for _, b in fig.bits do
 			table.insert(list, b.part)
-			table.insert(cfs, bones[b.bone] * b.off)
+			table.insert(cfs, (b.foot and feet[b.bone] or bones[b.bone]) * b.off)
 		end
 	else
 		for _, b in fig.bits do
 			if not b.near then
 				table.insert(list, b.part)
-				table.insert(cfs, bones[b.bone] * b.off)
+				table.insert(cfs, (b.foot and feet[b.bone] or bones[b.bone]) * b.off)
 			elseif fig.near then
 				table.insert(list, b.part)
 				table.insert(cfs, HIDDEN)

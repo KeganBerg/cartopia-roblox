@@ -327,6 +327,22 @@ local function add(it: Item)
 	task.defer(pump)
 end
 
+-- Takes the card or toast on screen away: a race starts (client/SkiRuns).
+function Notices.dropCard()
+	local f = currentFrame
+	if not current or current.quiet then
+		return
+	end
+	if f and f.Parent then
+		if current.kind ~= "card" and Notices.dropToast then
+			pcall(Notices.dropToast :: any, f)
+		else
+			f:Destroy()
+		end
+	end
+	finish()
+end
+
 -- Queues a toast. kind: "activity" (default, rank 1), "news" (the world's: rank 2, waits out
 -- races, secret places and the tutorial) or "tip" (rank 3, waits for the tutorial). key merges repeats (default:
 -- the words themselves).

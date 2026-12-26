@@ -392,6 +392,9 @@ local function stepPoses(dt: number)
 			-- As bent as it takes for their feet to reach the snow from where they are.
 			crouch = 0.35
 			if air == 0 and fallen == 0 then
+				-- (Stood on a floor over the snow, a lift's platform, your body holds you your own height
+				-- up: knees bent by the thickness of what's under your boots.)
+				off = math.min(off, set.hip)
 				local lo, hi = 0, 0.9
 				for _ = 1, 6 do
 					local mid = (lo + hi) / 2

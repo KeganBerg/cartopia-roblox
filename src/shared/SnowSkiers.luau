@@ -355,12 +355,14 @@ function Skiers.at(o: One, now: number, exact: boolean?): State
 	if waiting then
 		return { mode = "wait", x = x, y = y, z = z, yaw = yaw, pitch = 0, lean = 0, speed = 0 }
 	end
+	-- (Shuffling about between the lift and the run, off a station's step: never tipped far over.)
+	local tilt = math.atan2(drop, math.max(run, 0.1))
 	local lean = 0
 	if on == 1 then
 		local rate = turn((heading(math.max(e - 0.25, 0.35))), (heading(math.min(e + 0.25, way.dur - 0.35)))) / 0.5
 		lean = math.clamp(rate * speed / 75, -0.6, 0.6)
 	end
-	return { mode = if on == 1 then "ski" else "walk", x = x, y = y, z = z, yaw = yaw, pitch = math.atan2(drop, math.max(run, 0.1)), lean = lean, speed = speed }
+	return { mode = if on == 1 then "ski" else "walk", x = x, y = y, z = z, yaw = yaw, pitch = if on == 1 then tilt else math.clamp(tilt, -0.3, 0.3), lean = lean, speed = speed }
 end
 
 -- Whether one of these is sat in a chair's seat (client/SnowLifts puts you in another).
