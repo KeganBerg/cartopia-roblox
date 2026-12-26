@@ -2046,6 +2046,10 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 		if not clean then
 			return false, "filter"
 		end
+		-- (A town name Roblox hides comes back as ####: say so rather than call the town that.)
+		if name == "renameTown" and clean ~= args[typed] then
+			return false, "town name hidden"
+		end
 		args[typed] = clean
 	end
 	if tradeLock[player.UserId] then
