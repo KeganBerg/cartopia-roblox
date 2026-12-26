@@ -981,7 +981,7 @@ local function masts(list: { Piece })
 			platform(list, h, "nest")
 			Wreck.key(list, h.x + 1.2, h.y, h.z - 0.8)
 			-- Tam's carving inside the staves.
-			put(list, nil, "Carving", "Block", h.x, h.y + 1.6, h.z + h.w / 2 - 0.5, rotY(math.pi), 2.4, 0.9, 0.05, "#6e4d2c", "Wood", { text = "KEPT IT SAFE, CAP'N - TAM", textFace = "Front", tc = "#2a1708", font = "hand" })
+			put(list, nil, "Carving", "Block", h.x, h.y + 1.6, h.z + h.w / 2 - 0.5, rotY(math.pi), 2.4, 0.9, 0.05, "#6e4d2c", "Wood", { text = "KEPT IT SAFE, CAP'N - TAM", textFace = "Back", tc = "#ecd6a4", font = "hand" })
 		end
 	end
 	-- The swung-out yard over the cask, the spar and the block: lashed to a strut off the masthead,
@@ -1116,7 +1116,7 @@ local function props(list: { Piece })
 		local mm = Cove.MAINMAST
 		local a = mm.s - Cove.BREAK_BOW
 		local note = K.sub(f, a + 1.3, Cove.depth(mm.s) + 4.6, 0, rotY(-math.pi / 2))
-		put(list, note, "Note", "Block", 0, 0, 0, rotZ(0.04), 2.6, 1.9, 0.05, "#efe3c2", "Fabric", { text = "Storm took us. Cap'n sent young Tam up to the crow's nest with her cabin key. He never came down. - Bosun Pike", textFace = "Back", tc = "#3a2a14", font = "hand" })
+		put(list, note, "Note", "Block", 0, 0, 0, rotZ(0.04), 2.6, 1.9, 0.05, "#efe3c2", "Fabric", { text = "Storm took us. Cap'n sent young Tam up to the crow's nest with her cabin key. He never came down. - Bosun Pike", textFace = "Front", tc = "#3a2a14", font = "hand" })
 		put(list, note, "Nail", "Ball", 0, 0.8, -0.05, ID, 0.15, 0.15, 0.15, IRON, "Metal")
 	end
 	-- A lantern on the forecastle rail (lit), and one on the stern's quarterdeck.
@@ -1309,7 +1309,7 @@ local function beach(list: { Piece })
 		for k = 0, 2 do
 			put(list, f, "Log", "Cylinder", 0, 0.3, 0, ypr(k * 1.1, 0, 0.15), 3, 0.5, 0.5, "#2a1f16", "Wood")
 		end
-		put(list, f, "Embers", "Cylinder", 0, 0.1, 0, UP, 0.2, 1.8, 1.8, "#a83a14", "Neon", { t = 0.4, light = { colour = "#ff7a2a", range = 10, brightness = 0.8 } })
+		put(list, f, "Embers", "Cylinder", 0, 0.1, 0, UP, 0.2, 1.8, 1.8, "#a83a14", "Neon", { t = 0.4, light = { colour = "#ff7a2a", range = 10, brightness = 0.8 }, heat = true })
 		put(list, f, "Pot", "Ball", 2.8, 0.6, -2.4, ID, 1.3, 1, 1.3, IRON, "Metal")
 		put(list, f, "Bedroll", "Cylinder", -3.6, 0.4, 1.2, rotY(0.4), 3.6, 0.8, 0.8, "#7a2f2f", "Fabric")
 		beam(list, f, "LeanTo", "Block", -4, 3, -2.5, -6.5, 0.2, -2.5, 0.2, "#7a6248", "Wood", nil, 5)

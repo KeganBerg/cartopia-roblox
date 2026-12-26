@@ -38,7 +38,7 @@ local LOOK = {
 	open = { colors = "red", edge = "#7a0f1c", ribbon = "#ffd23f", ribbonInk = "#5a2a00", word = "OPEN ME!" },
 	catchup = { colors = "friends", edge = "#3d1f80", ribbon = "#ffd23f", ribbonInk = "#5a2a00", word = "CATCH UP" },
 	claimed = { colors = "green", edge = "#1d6b22", ribbon = "#1d6b22", ribbonInk = "#ffffff", word = "OPENED" },
-	missed = { colors = "missed", edge = "#3b2a33", ribbon = "#c62828", ribbonInk = "#ffffff", word = "MISSED" },
+	missed = { colors = "missed", edge = "#3b2a33", ribbon = "#5a4853", ribbonInk = "#d9cdd3", word = "MISSED" },
 	locked = { colors = "navy", edge = "#0e1d38", ribbon = "#34507f", ribbonInk = "#cfe0ff", word = "LOCKED" },
 }
 Ui.COLORS.missed = Ui.COLORS.missed or { "#6d5a66", "#463844" }

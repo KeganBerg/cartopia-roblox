@@ -3568,6 +3568,19 @@ do
 			warn(`Island temple: {errT}`)
 		end
 	end
+	-- Sandglass City under the Dune Sea (server/Sandglass, shared/Sandglass): its shards, dial, gate
+	-- and rooms, kept with the side quests (its quest "sandglass" pays the prize).
+	do
+		local okS, errS = pcall((require(script.Sandglass) :: any).start, remotes, { sideQuests = sideQuests }, function(player: Player): number?
+			local character = player.Character
+			local car = character and character:FindFirstChild("Car")
+			local pi = car and car:GetAttribute("PI")
+			return if type(pi) == "number" then pi else nil
+		end)
+		if not okS then
+			warn(`Sandglass City: {errS}`)
+		end
+	end
 	-- Snowcrest Peaks' Comet Vault (server/Vale, shared/Vale): the five ski pins, the lodge's clock and
 	-- piano, the drive out, kept with the side quests (its quest "cometvault" pays the prize).
 	do
@@ -5057,9 +5070,7 @@ do
 				return paid
 			end,
 			boost = function(userId: number, kind: string): number
-				-- (Without the owner's 2x Coins hour: server/Storms multiplies the pay itself by this, and
-				-- visitorPrize then adds the hour, so here it would count twice.)
-				local ok, m = pcall(boosts.bought, boosts, userId, kind)
+				local ok, m = pcall(boosts.mult, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1
 			end,
 			-- A job shift or a heist under way: no probes and no core punch.

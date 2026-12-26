@@ -391,15 +391,101 @@ local function painting(out: { Piece }, a: number, y: number, l: number, fa: num
 	end
 	local pal = CANVAS[(seed % #CANVAS) + 1]
 	at(0, 0, 0.12, w, h, 0.1, pal[1], "Canvas")
-	-- A simple landscape: a hill, a band of light, a sun or a moon.
-	-- (On phones too: without the paint the canvases were blank colour; Studio walk 2026-12-21.)
-	at(0, -h * 0.25, 0.16, w, h * 0.5, 0.06, pal[2], "Paint", {})
-	at((hash(seed, 1) - 0.5) * w * 0.5, h * 0.2, 0.18, w * 0.18, w * 0.18, 0.05, pal[3], "Paint", {})
-	at((hash(seed, 2) - 0.5) * w * 0.6, -h * 0.05, 0.19, w * 0.3, h * 0.12, 0.05, pal[3], "Paint", { rz = 0.2 })
-	-- Far hills, a dark tree, and the brush's sheen.
-	at((hash(seed, 3) - 0.5) * w * 0.4, -h * 0.02, 0.17, w * 0.55, h * 0.16, 0.05, pal[2], "Paint", { rz = -0.12, tier = "fine" })
-	at((hash(seed, 4) - 0.5) * w * 0.7, -h * 0.12, 0.2, w * 0.05, h * 0.3, 0.05, "#2b2a24", "Paint", {})
-	at(0, 0, 0.21, w, h, 0.02, "#fffaf0", "Varnish", { m = "Glass", t = 0.85, tier = "fine" })
+	-- The paint: six kinds of picture, each worked in flat shapes laid one over the next (drawn on
+	-- phones too: without the paint the canvases were blank colour; Studio walk 2026-12-21). Every
+	-- shape stays inside the frame. (They were all one picture of squares, the sun square too.)
+	local layer = 0.15
+	local function rect(du: number, dy: number, pw: number, ph: number, c: string, o: { [string]: any }?)
+		layer += 0.012
+		at(du * w, dy * h, layer, pw * w, ph * h, 0.05, c, "Paint", o)
+	end
+	local function oval(du: number, dy: number, pw: number, ph: number, c: string, o: { [string]: any }?)
+		layer += 0.012
+		local q: { [string]: any } = { s = "Egg" }
+		for k, x in (o or {}) :: { [string]: any } do
+			q[k] = x
+		end
+		at(du * w, dy * h, layer + 0.02, pw, ph, 0.07, c, "Paint", q)
+	end
+	-- (A peak: two wedges back to back, its foot at dy.)
+	local function peak(du: number, dy: number, pw: number, ph: number, c: string)
+		layer += 0.012
+		for _, e in { -1, 1 } do
+			-- (Each wedge's tall end to the middle, whichever way the wall faces.)
+			local turn = if along then -e * HALF_PI elseif e > 0 then math.pi else 0
+			at(du * w + e * pw * w / 4, (dy + ph / 2) * h, layer, 0.05, ph * h, pw * w / 2, c, "Paint", { s = "Wedge", ry = turn })
+		end
+	end
+	local kind = seed % 6
+	local j1 = hash(seed, 1) - 0.5
+	if kind == 0 then
+		-- Hills at sunset: the sky's glow, a low sun, two lines of hills, a tree.
+		rect(0, 0.02, 1, 0.3, pal[2])
+		oval(j1 * 0.5, 0.06, h * 0.26, h * 0.26, pal[3])
+		oval(-0.24, -0.16, w * 0.5, h * 0.3, "#3f5a4a")
+		oval(0.22, -0.18, w * 0.54, h * 0.36, "#35493c")
+		rect(0, -0.36, 1, 0.28, "#2a3a2e")
+		rect(0.3, -0.12, 0.018, 0.26, "#2b211a")
+		oval(0.3, 0.06, w * 0.13, h * 0.24, "#1f2c22")
+	elseif kind == 1 then
+		-- The sea: a pale sun over it, its track on the water, a boat under two sails.
+		rect(0, -0.28, 1, 0.44, "#1f5673")
+		oval(0.26, 0.2, h * 0.2, h * 0.2, "#f7e3b0")
+		rect(0.26, -0.12, 0.1, 0.02, "#f7e3b0")
+		rect(0.24, -0.2, 0.15, 0.02, "#d9d8b8", { tier = "fine" })
+		rect(0.27, -0.3, 0.09, 0.02, "#d9d8b8", { tier = "fine" })
+		rect(-0.14 + j1 * 0.1, -0.13, 0.26, 0.07, "#4a2c1a")
+		rect(-0.13 + j1 * 0.1, 0.08, 0.012, 0.38, "#2b1a10")
+		peak(-0.13 + j1 * 0.1, -0.06, 0.24, 0.32, "#f1ead8")
+	elseif kind == 2 then
+		-- A portrait: someone in a dark coat against a dim room.
+		rect(0, 0, 1, 1, "#33281f")
+		rect(0, -0.44, 0.44, 0.12, "#1c2233")
+		oval(0, -0.3, w * 0.46, h * 0.36, "#1c2233")
+		peak(0, -0.32, 0.12, 0.2, "#e8e2d2")
+		rect(0, -0.09, 0.07, 0.14, "#d9a987")
+		oval(0, 0.16, h * 0.36, h * 0.44, "#3a2415")
+		oval(0, 0.1, h * 0.29, h * 0.38, "#e6b896")
+		oval(-0.04, 0.13, h * 0.035, h * 0.03, "#241710")
+		oval(0.04, 0.13, h * 0.035, h * 0.03, "#241710")
+		rect(0, 0, 0.045, 0.016, "#a3503f")
+	elseif kind == 3 then
+		-- A still life: a jug, a bowl of fruit on a cloth.
+		rect(0, 0, 1, 1, "#4a3a2c")
+		rect(0, -0.34, 1, 0.32, "#c9b48f")
+		oval(-0.24, -0.08, w * 0.17, h * 0.42, "#5f7f8a")
+		rect(-0.24, 0.17, 0.07, 0.14, "#5f7f8a")
+		rect(-0.24, 0.24, 0.1, 0.03, "#7d9ba5")
+		oval(0.08, 0, h * 0.18, h * 0.18, "#c8402f")
+		oval(0.17, 0.02, h * 0.19, h * 0.19, "#e39a2d")
+		oval(0.26, -0.01, h * 0.17, h * 0.17, "#8fa83a")
+		oval(0.17, -0.12, w * 0.34, h * 0.24, "#e9e2d0")
+		rect(0.17, -0.25, 0.12, 0.05, "#d3cab4")
+	elseif kind == 4 then
+		-- Mountains by moonlight: a full moon, stars, three peaks, snow on the tallest.
+		rect(0, 0, 1, 1, "#1b2440")
+		oval(-0.28, 0.27, h * 0.2, h * 0.2, "#f3eccf")
+		for k = 0, 4 do
+			oval(-0.1 + k * 0.13, 0.24 + hash(seed, k + 7) * 0.18, h * 0.025, h * 0.025, "#f3eccf", { tier = "fine" })
+		end
+		peak(-0.24, -0.5, 0.5, 0.55, "#33406a")
+		peak(0.27, -0.5, 0.44, 0.48, "#2c385e")
+		peak(0.04, -0.5, 0.56, 0.74, "#44527f")
+		peak(0.04, 0.085, 0.118, 0.156, "#e4e9f2")
+	else
+		-- The old town at dusk: a row of house fronts, their windows lit, the street below.
+		rect(0, 0.2, 1, 0.6, "#c9705a")
+		rect(0, -0.17, 1, 0.62, "#e8a56a")
+		for k = 0, 5 do
+			local tall = 0.26 + hash(seed, k + 3) * 0.3
+			rect(-0.415 + k * 0.166, -0.36 + tall / 2, 0.15, tall, if k % 2 == 0 then "#3a2d4a" else "#4b3a5c")
+			for r = 0, 1 do
+				rect(-0.415 + k * 0.166 + (if r == 0 then -0.03 else 0.03), -0.26 + r * 0.1, 0.025, 0.05, "#ffd58a", { tier = "fine" })
+			end
+		end
+		rect(0, -0.43, 1, 0.14, "#2a2033")
+	end
+	at(0, 0, 0.5, w, h, 0.02, "#fffaf0", "Varnish", { m = "Glass", t = 0.92, tier = "fine" })
 end
 Museum.painting = painting
 
@@ -575,7 +661,8 @@ local function shell(out: { Piece })
 	for _, side in { -1, 1 } do
 		local a = if side < 0 then A0 else A1
 		for k = 0, 7 do
-			local l = L0 + 12 + k * 24
+			-- (The first at the corner, clear of the staff door and its sign.)
+			local l = if k == 0 then L0 + 1.5 else L0 + 12 + k * 24
 			add(out, "Pilaster", "Block", a + side * 0.9, P + H / 2, l, 1, H, 3, STONE_D, { m = "Limestone" })
 			if k > 0 and k < 7 and math.abs(l - Museum.DOORS.west.l) > 8 then
 				add(out, "Window", "Block", a + side * 1.05, P + 18, l + 12, 0.2, 12, 6, "#2e3f56", { m = "Glass", t = 0.1 })
@@ -622,6 +709,167 @@ local function shell(out: { Piece })
 	add(out, "Lantern", "Cylinder", 0, P + H + 24.5, -4, 5, 5, 5, STONE, { m = "Limestone", rz = HALF_PI, tier = "far" })
 	add(out, "LanternCap", "Ball", 0, P + H + 27.8, -4, 5.4, 3, 5.4, "#7fa79a", { s = "Egg", m = "Metal" })
 	add(out, "Finial", "Cylinder", 0, P + H + 30.3, -4, 3, 0.4, 0.4, GOLD, { m = "Metal", rz = HALF_PI })
+end
+
+-- The halls' walls dressed (they stood 30 bare): a marble dado with a skirting and a rail, damask
+-- over it up to a gilt picture rail, a cornice under the ceiling, pilasters between the paintings.
+-- One face of a wall: `along` runs along a (else along l), at `at` (the wall's own face), its room
+-- on the `dir` side, from `from` to `to`; `gaps` are the archways ({ from, to, top }).
+local DADO = 5
+local RAIL = 23
+local function dressed(out: { Piece }, along: boolean, at: number, dir: number, from: number, to: number, gaps: { { number } }, cloth: string?, pilasters: { number })
+	local function strip(n: string, c0: number, c1: number, y0: number, y1: number, deep: number, c: string, o: { [string]: any })
+		if c1 - c0 < 0.05 then
+			return
+		end
+		local mid, n0 = (c0 + c1) / 2, at + dir * deep / 2
+		add(out, n, "Block", if along then mid else n0, P + (y0 + y1) / 2, if along then n0 else mid, if along then c1 - c0 else deep, y1 - y0, if along then deep else c1 - c0, c, o)
+	end
+	local cuts = table.clone(gaps)
+	table.sort(cuts, function(x: { number }, y: { number }): boolean
+		return x[1] < y[1]
+	end)
+	local pos = from
+	local function stretch(c0: number, c1: number)
+		strip("Dado", c0, c1, 0, DADO, 0.16, MARBLE_V, { m = "Marble" })
+		strip("Skirting", c0, c1, 0, 0.9, 0.4, "#4a4038", { m = "Marble" })
+		strip("DadoRail", c0, c1, DADO, DADO + 0.4, 0.42, MARBLE, { m = "Marble" })
+		if cloth then
+			strip("Damask", c0, c1, DADO + 0.4, RAIL, 0.1, cloth, { m = "Fabric" })
+		end
+	end
+	for _, g in cuts do
+		stretch(pos, g[1] - 1.1)
+		-- The archway's own surround: two jambs and a head with a keystone.
+		for _, e in { g[1] - 0.55, g[2] + 0.55 } do
+			strip("ArchJamb", e - 0.55, e + 0.55, 0, g[3] + 1.1, 0.5, MARBLE_V, { m = "Marble" })
+		end
+		strip("ArchHead", g[1], g[2], g[3], g[3] + 1.1, 0.5, MARBLE_V, { m = "Marble" })
+		strip("Keystone", (g[1] + g[2]) / 2 - 0.8, (g[1] + g[2]) / 2 + 0.8, g[3] - 0.2, g[3] + 1.8, 0.75, MARBLE, { m = "Marble" })
+		if cloth then
+			strip("Damask", g[1] - 1.1, g[2] + 1.1, g[3] + 1.1, RAIL, 0.1, cloth, { m = "Fabric" })
+		end
+		pos = g[2] + 1.1
+	end
+	stretch(pos, to)
+	strip("PictureRail", from, to, RAIL, RAIL + 0.35, 0.35, GOLD, { m = "Metal" })
+	strip("Cornice", from, to, H - 2.6, H - 1, 0.6, MARBLE_V, { m = "Marble" })
+	strip("CorniceLip", from, to, H - 1.7, H - 1, 1.2, MARBLE, { m = "Marble" })
+	for _, c in pilasters do
+		strip("HallPilaster", c - 0.9, c + 0.9, 0.9, H - 3.4, 0.5, MARBLE, { m = "Marble" })
+		strip("PilasterBase", c - 1.2, c + 1.2, 0, 1.5, 0.7, MARBLE_V, { m = "Marble" })
+		strip("PilasterCap", c - 1.2, c + 1.2, H - 3.8, H - 2.6, 0.75, GOLD, { m = "Metal" })
+	end
+end
+
+-- A small thing of interest in a gallery's glass case, on a velvet pad, its brass label.
+local function exhibit(out: { Piece }, a: number, l: number, k: number, face: number)
+	local y = P + 4.02
+	add(out, "CasePad", "Block", a, y + 0.1, l, 4.6, 0.2, 2.8, "#5b1f2a", { m = "Fabric" })
+	y += 0.2
+	local function thing(n: string, s: string, da: number, dy: number, dl: number, w: number, h: number, d: number, c: string, o: { [string]: any }?)
+		add(out, n, s, a + da, y + dy, l + dl, w, h, d, c, o)
+	end
+	if k == 1 then
+		-- A crown: its band, five points, a stone in each.
+		thing("Crown", "Cylinder", 0, 0.3, 0, 0.6, 1.7, 1.7, GOLD, { m = "Metal", rz = HALF_PI })
+		thing("CrownCap", "Ball", 0, 0.62, 0, 1.45, 1, 1.45, "#7a1f3a", { s = "Egg", m = "Fabric" })
+		for j = 0, 4 do
+			local ang = j / 5 * math.pi * 2
+			thing("CrownPoint", "Block", math.cos(ang) * 0.8, 0.85, math.sin(ang) * 0.8, 0.14, 0.7, 0.4, GOLD, { m = "Metal", ry = -ang })
+			thing("CrownStone", "Ball", math.cos(ang) * 0.8, 1.3, math.sin(ang) * 0.8, 0.26, 0.26, 0.26, if j % 2 == 0 then "#c42b3c" else "#2b6bc4", { m = "Glass" })
+		end
+	elseif k == 2 then
+		-- A two-handled vase, banded.
+		thing("VaseFoot", "Cylinder", 0, 0.12, 0, 0.24, 0.9, 0.9, "#2a1c14", { m = "Slate", rz = HALF_PI })
+		thing("Vase", "Ball", 0, 1, 0, 1.5, 1.7, 1.5, "#b5562c", { s = "Egg", m = "Slate" })
+		thing("VaseBand", "Cylinder", 0, 1.05, 0, 0.26, 1.54, 1.54, "#2a1c14", { m = "Slate", rz = HALF_PI })
+		thing("VaseNeck", "Cylinder", 0, 1.95, 0, 0.5, 0.6, 0.6, "#b5562c", { m = "Slate", rz = HALF_PI })
+		thing("VaseLip", "Cylinder", 0, 2.24, 0, 0.12, 0.95, 0.95, "#2a1c14", { m = "Slate", rz = HALF_PI })
+		for _, e in { -1, 1 } do
+			thing("VaseHandle", "Block", e * 0.5, 2.05, 0, 0.5, 0.12, 0.16, "#2a1c14", { m = "Slate" })
+			thing("VaseHandle", "Block", e * 0.72, 1.75, 0, 0.12, 0.7, 0.16, "#2a1c14", { m = "Slate" })
+		end
+	else
+		-- A little brass racing car, the city's first: body, tail, wheels, the driver's screen.
+		thing("ModelBody", "Block", 0, 0.62, 0, 2.6, 0.5, 0.8, "#1f5b45", { m = "Metal" })
+		thing("ModelNose", "Cylinder", 1.35, 0.62, 0, 0.3, 0.62, 0.62, GOLD, { m = "Metal" })
+		thing("ModelTail", "Ball", -1.35, 0.66, 0, 1.1, 0.5, 0.76, "#1f5b45", { s = "Egg", m = "Metal" })
+		thing("ModelSeat", "Block", -0.45, 0.93, 0, 0.6, 0.16, 0.6, "#5a3a22", { m = "Leather" })
+		thing("ModelScreen", "Block", 0, 1.02, 0, 0.06, 0.32, 0.6, "#d7ecf5", { m = "Glass", t = 0.4 })
+		for _, w in { { 0.95, 0.56 }, { 0.95, -0.56 }, { -0.95, 0.56 }, { -0.95, -0.56 } } do
+			thing("ModelWheel", "Cylinder", w[1], 0.4, w[2], 0.16, 0.8, 0.8, DARK, { m = "Rubber", ry = HALF_PI })
+			thing("ModelHub", "Cylinder", w[1], 0.4, w[2] * 1.05, 0.16, 0.3, 0.3, GOLD, { m = "Metal", ry = HALF_PI })
+		end
+	end
+	local names = { "CROWN OF THE FIRST MAYOR", "VASE FROM THE OLD HARBOUR", "THE CITY'S FIRST RACER" }
+	add(out, "CaseLabel", "Block", a + face * 3.06, P + 3, l, 0.1, 0.9, 3.4, GOLD, { m = "Metal", text = names[k], font = "LuckiestGuy", tc = "#2b2b33", ts = "none", pad = 0.1, ry = 0, textFace = if face > 0 then "Right" else "Left" })
+	-- The case's brass corner posts and its top.
+	for _, e in { { -2.85, -1.85 }, { 2.85, -1.85 }, { -2.85, 1.85 }, { 2.85, 1.85 } } do
+		add(out, "CasePost", "Block", a + e[1], P + 5.4, l + e[2], 0.16, 2.8, 0.16, BRONZE, { m = "Metal" })
+	end
+	add(out, "CaseTop", "Block", a, P + 6.88, l, 6, 0.18, 4, BRONZE, { m = "Metal" })
+end
+
+-- A sculpture on a square plinth, for the sculpture gallery: each a different one.
+local function sculpture(out: { Piece }, a: number, l: number, k: number)
+	add(out, "SculptFoot", "Block", a, P + 0.3, l, 4.6, 0.6, 4.6, MARBLE_V, { m = "Marble", solid = true })
+	add(out, "SculptPlinth", "Block", a, P + 2, l, 3.8, 2.8, 3.8, MARBLE, { m = "Marble", solid = true })
+	add(out, "SculptCap", "Block", a, P + 3.6, l, 4.2, 0.4, 4.2, MARBLE_V, { m = "Marble" })
+	local y = P + 3.8
+	if k == 1 then
+		-- Rings turned one inside another round a small gold sun.
+		add(out, "RingStem", "Cylinder", a, y + 0.5, l, 1, 0.5, 0.5, BRONZE, { m = "Metal", rz = HALF_PI })
+		for j = 0, 2 do
+			local r = 2.4 - j * 0.55
+			for i = 0, 15 do
+				local ang = i / 16 * math.pi * 2
+				local yaw = 0.5 + j * 1.05
+				local u, v = math.cos(ang) * r, math.sin(ang) * r
+				add(out, "Ring", "Block", a + u * math.cos(yaw), y + 3.3 + v, l - u * math.sin(yaw), 0.28, 2 * r * math.sin(math.pi / 16) + 0.12, 0.34, if j == 1 then GOLD else BRONZE, { m = "Metal", ry = yaw, rz = ang, tier = if j == 0 then "near" else "fine" })
+			end
+		end
+		add(out, "RingSun", "Ball", a, y + 3.3, l, 1, 1, 1, GOLD, { m = "Metal" })
+	elseif k == 2 then
+		-- A twist of marble slabs climbing.
+		for i = 0, 11 do
+			add(out, "Twist", "Block", a, y + 0.28 + i * 0.5, l, 2.4 - i * 0.12, 0.5, 1.3 - i * 0.05, if i % 2 == 0 then MARBLE else "#cfd6dc", { m = "Marble", ry = i * 0.26 })
+		end
+		add(out, "TwistBall", "Ball", a, y + 6.6, l, 1, 1, 1, GOLD, { m = "Metal" })
+	else
+		-- A bronze gull on the wind: a curl of wave under it, two wings swept up.
+		add(out, "WaveStem", "Block", a, y + 1.2, l, 0.5, 2.6, 0.9, "#4f7f7a", { m = "Metal", rz = 0.25 })
+		add(out, "WaveCurl", "Ball", a + 0.1, y + 0.5, l, 2.6, 1.1, 1.8, "#4f7f7a", { s = "Egg", m = "Metal" })
+		add(out, "GullBody", "Ball", a - 0.3, y + 3.1, l, 2.8, 0.9, 0.9, BRONZE, { s = "Egg", m = "Metal", rz = 0.2 })
+		add(out, "GullHead", "Ball", a + 0.95, y + 3.42, l, 0.8, 0.7, 0.7, BRONZE, { s = "Egg", m = "Metal" })
+		add(out, "GullBeak", "Block", a + 1.4, y + 3.42, l, 0.5, 0.16, 0.18, GOLD, { m = "Metal" })
+		for _, e in { -1, 1 } do
+			add(out, "GullWing", "Block", a - 0.3, y + 3.75, l + e * 1.1, 1.3, 0.16, 2, BRONZE, { m = "Metal", rx = -e * 0.6 })
+			add(out, "GullWing", "Block", a - 0.5, y + 4.5, l + e * 2.75, 0.9, 0.14, 1.9, BRONZE, { m = "Metal", rx = -e * 0.2 })
+		end
+	end
+	add(out, "SculptPlaque", "Block", a - 1.94, P + 2.3, l, 0.08, 0.7, 2.4, GOLD, { m = "Metal", tier = "fine" })
+end
+
+local function dress(out: { Piece })
+	local arches = { { -24, -8, 16 }, { 8, 24, 16 } }
+	for _, e in { -1, 1 } do
+		-- The Grand Hall's side walls, seen from it, then from the gallery behind.
+		dressed(out, false, e * 49, -e, -41, 29, arches, nil, { 27 })
+		local cloth = if e < 0 then "#6e2430" else "#2f4a63"
+		dressed(out, false, e * 51, e, -41, 29, arches, cloth, { -39.5, 0, 27.5 })
+		-- The gallery's outer wall and its two ends.
+		dressed(out, false, e * 99, -e, -41, 29, {}, cloth, { -20, 4, 27.5 })
+		dressed(out, true, -41, 1, if e < 0 then -99 else 51, if e < 0 then -51 else 99, {}, cloth, {})
+		dressed(out, true, 29, -1, if e < 0 then -99 else 51, if e < 0 then -51 else 99, {}, cloth, {})
+		-- The entrance hall's end.
+		dressed(out, false, e * 99, -e, 31, 59, {}, nil, {})
+	end
+	-- The Grand Hall's back wall (the empty frame's) and its front; the entrance hall's two long walls.
+	dressed(out, true, -41, 1, -49, 49, {}, nil, { -44, -22, 22, 44 })
+	dressed(out, true, 29, -1, -49, 49, { { -18, 18, 22 } }, nil, { -26, 26 })
+	dressed(out, true, 31, 1, -99, 99, { { -18, 18, 22 } }, nil, { -84, -62, -40, 40, 62, 84 })
+	dressed(out, true, 59, -1, -99, 99, { { -8, 8, 16 } }, nil, { -84, -62, -14, 14, 62, 84 })
 end
 
 -- The public halls: the entrance hall (l 30..58), the Grand Hall under the dome (l -40..30), the
@@ -673,7 +921,7 @@ local function halls(out: { Piece })
 	for _, e in { -4, 4 } do
 		add(out, "SignPost", "Cylinder", 30 + e, P + 4.9, 42.15, 1.5, 0.3, 0.3, BRONZE, { m = "Metal", rz = HALF_PI })
 	end
-	add(out, "PlanBoard", "Block", -34, P + 6, 56.8, 14, 8, 0.3, "#1f3a68", { text = "GRAND HALL   OLD MASTERS   SCULPTURE", font = "LuckiestGuy", pad = 0.1, ry = math.pi })
+	add(out, "PlanBoard", "Block", -34, P + 6, 56.8, 14, 8, 0.3, "#1f3a68", { text = "GRAND HALL   OLD MASTERS   SCULPTURE", font = "LuckiestGuy", pad = 0.1 })
 	-- (Stood on two bronze posts with weighted feet, a rail along its top.)
 	for _, e in { -5.6, 5.6 } do
 		add(out, "PlanPost", "Block", -34 + e, P + 5.1, 57.15, 0.5, 10.2, 0.4, BRONZE, { m = "Metal" })
@@ -700,8 +948,13 @@ local function halls(out: { Piece })
 	end
 	local seed = 1
 	for _, e in { -1, 1 } do
-		for _, l in { -30, 0, 22 } do
+		-- (Clear of the archways: two of these hung across them.)
+		for _, l in { -32.5, 0 } do
 			painting(out, e * 48.8, P + 13, l, -e, 0, 11, 8, seed)
+			seed += 1
+		end
+		do
+			painting(out, e * 33, P + 13, Museum.WING + 1.2, 0, 1, 11, 8, seed)
 			seed += 1
 		end
 	end
@@ -727,14 +980,22 @@ local function halls(out: { Piece })
 		add(out, "PedestalCap", "Block", a, P + 6.2, l, 3, 0.4, 3, MARBLE_V, { m = "Marble" })
 		local tone = if k % 2 == 0 then "#f2efe8" else "#e9e4da"
 		add(out, "BustBase", "Cylinder", a, P + 6.7, l, 0.6, 1.4, 1.4, tone, { m = "Marble", rz = HALF_PI })
-		add(out, "BustChest", "Ball", a, P + 7.9, l, 1.6, 1.8, 3.4, tone, { s = "Egg", m = "Marble", ry = 0 })
-		add(out, "BustNeck", "Cylinder", a, P + 9, l, 0.8, 0.8, 0.8, tone, { m = "Marble", rz = HALF_PI })
+		-- (A cut chest, sloped shoulders either side: it was one egg.)
+		add(out, "BustChest", "Block", a, P + 7.6, l, 1.15, 1.3, 1.9, tone, { m = "Marble" })
+		add(out, "BustChest", "Ball", a + f * 0.12, P + 7.85, l, 1.55, 1.6, 2.9, tone, { s = "Egg", m = "Marble" })
+		for _, e in { -1, 1 } do
+			add(out, "BustShoulder", "Ball", a, P + 7.95, l + e * 1.05, 1.15, 1.1, 1.1, tone, { s = "Egg", m = "Marble" })
+			add(out, "BustTrap", "Block", a, P + 8.45, l + e * 0.55, 0.8, 0.3, 1, tone, { m = "Marble", rx = e * 0.42 })
+		end
+		add(out, "BustNeck", "Cylinder", a, P + 8.85, l, 1.1, 0.8, 0.8, tone, { m = "Marble", rz = HALF_PI })
 		add(out, "BustHead", "Ball", a + f * 0.1, P + 9.9, l, 1.5, 1.8, 1.4, tone, { s = "Egg", m = "Marble" })
 		add(out, "BustHair", "Ball", a - f * 0.15, P + 10.4, l, 1.4, 1.2, 1.5, if k <= 2 then MARBLE_V else tone, { s = "Egg", m = "Marble" })
 		-- The face: brow, nose, the eyes set in under the brow, lips. (On phones too: without them
 		-- the busts read as stacked balls; Studio walk, 2026-12-21.)
-		add(out, "BustBrow", "Block", a + f * 0.8, P + 10.25, l, 0.24, 0.22, 0.95, tone, { m = "Marble" })
-		add(out, "BustNose", "Block", a + f * 0.9, P + 9.85, l, 0.26, 0.5, 0.26, tone, { m = "Marble" })
+		for _, e in { -1, 1 } do
+			add(out, "BustBrow", "Block", a + f * 0.76, P + 10.22, l + e * 0.29, 0.16, 0.1, 0.42, tone, { m = "Marble", rx = e * 0.12 })
+		end
+		add(out, "BustNose", "Block", a + f * 0.86, P + 9.86, l, 0.24, 0.42, 0.17, tone, { m = "Marble", rz = f * 0.18 })
 		for _, e in { -1, 1 } do
 			add(out, "BustEye", "Ball", a + f * 0.76, P + 10.05, l + e * 0.3, 0.12, 0.16, 0.24, "#cfc8ba", { s = "Egg", m = "Marble" })
 		end
@@ -771,7 +1032,13 @@ local function halls(out: { Piece })
 		for k, l in { -24, 0, 24 } do
 			add(out, "Case", "Block", mid, P + 2, l, 6, 4, 4, "#3b2e25", { m = "Wood", solid = true })
 			add(out, "CaseGlass", "Block", mid, P + 5.4, l, 5.6, 2.8, 3.6, "#d7ecf5", { m = "Glass", t = 0.6 })
-			add(out, "CaseThing", "Ball", mid, P + 4.8, l, 1.4, 1.6, 1.4, if k == 2 then GOLD else "#7a5b3c", { s = "Egg", m = if k == 2 then "Metal" else "Wood", tier = "fine" })
+			exhibit(out, mid, l, if e < 0 then k else 4 - k, -e)
+		end
+		if e > 0 then
+			-- (The sculpture gallery's own: along its outer wall, between the paintings.)
+			for k, l in { -20, 4, 24 } do
+				sculpture(out, 90, l, k)
+			end
 		end
 		add(out, "GalleryName", "Block", e * 50 - e * 1.2, P + 20, -16, 12, 2.2, 0.2, "#1f3a68", { text = if e < 0 then "OLD MASTERS" else "SCULPTURE", font = "LuckiestGuy", pad = 0.1, ry = if e < 0 then -HALF_PI else HALF_PI })
 		add(out, "Chandelier", "Ball", mid, P + H - 6, 0, 4, 3, 4, "#fff1c9", { m = "Neon", t = 0.2, light = { colour = "#ffe2a8", range = 30, brightness = 1 } })
@@ -975,6 +1242,7 @@ function Museum.pieces(): { Piece }
 	outside(out)
 	shell(out)
 	halls(out)
+	dress(out)
 	wing(out)
 	cache = out
 	return out

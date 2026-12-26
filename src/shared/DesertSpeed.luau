@@ -393,9 +393,9 @@ local function campPieces(): { Piece }
 	box(out, "Cooler", "Block", 4.3, 0.9, 3.4, 2.4, 1.5, 1.5, "#2a7de1", "SmoothPlastic", { lod = "near", solid = true })
 	box(out, "CoolerLid", "Block", 4.3, 1.77, 3.4, 2.5, 0.28, 1.6, "#ffffff", "SmoothPlastic", { lod = "near" })
 	-- The camp's sign, over the table's front.
-	box(out, "CampSign", "Block", 0, 6.7, -5.3, 9.4, 1.7, 0.25, "#14202c", "Metal", { lod = "near", text = "TIMEKEEPERS", font = "LuckiestGuy", tc = GOLD })
+	box(out, "CampSign", "Block", 0, 5.95, -5.75, 9.4, 1.7, 0.25, "#14202c", "Metal", { lod = "near", text = "TIMEKEEPERS", font = "LuckiestGuy", tc = GOLD })
 	for _, u in { -4, 4 } do
-		span(out, "CampSignRope", "Block", { u, 7.5, -5.3 }, { u, 8.2, -5.2 }, 0.1, 0.1, "#5c6468", "Fabric", { lod = "fine" })
+		span(out, "CampSignRope", "Block", { u, 6.8, -5.75 }, { u, 8, -5.72 }, 0.1, 0.1, "#5c6468", "Fabric", { lod = "fine" })
 	end
 	-- Fuel drums by the side.
 	for q, p in { { 9.4, 1.5 }, { 9.8, 4.2 }, { 11.9, 2.6 } } do

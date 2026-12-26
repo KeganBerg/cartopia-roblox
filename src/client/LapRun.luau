@@ -41,6 +41,8 @@ local Mastery = require(script.Parent.Mastery) :: any
 local Kit = require(script.Parent.Popups.Kit) :: any
 local TrackMoments = require(script.Parent.TrackMoments) :: any
 local Podium = require(script.Parent.Podium) :: any
+local TownCamera = require(script.Parent.TownCamera) :: any
+local store = require(Shared:WaitForChild("Game").store) :: any
 
 local LapRun = {}
 
@@ -181,6 +183,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	local conns: { RBXScriptConnection } = {}
 	local run: any = { passed = 0, over = false, place = LapRace.FIELD, myProg = nil }
 	current = run
+	Kit.lap = true
 
 	-- The AI cars on their grid slots.
 	local folder = Instance.new("Folder")
@@ -421,6 +424,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		stopped = true
 		if current == run then
 			current = nil
+			Kit.lap = false
 		end
 		for _, c in conns do
 			c:Disconnect()
@@ -464,6 +468,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		end
 		stop()
 		ctx.toast("Race left: no prize this time")
+		LapRun.homeIfNew()
 	end
 	-- No EXIT mid-race: LEAVE RACE ends it (client/GetIn).
 	RaceLock.set("lap", leave)
@@ -902,6 +907,17 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	run.step = step
 	table.insert(conns, RunService.Heartbeat:Connect(step))
 	return run
+end
+
+-- A new player's first race over (or left): back over their own town, where the tutorial goes on.
+-- They were left on the track, no card and no keys to say what next (phone play-through 2026-12-26).
+-- True when it took them.
+function LapRun.homeIfNew(): boolean
+	if (store.useGame.getState().tutorial or 99) >= 99 then
+		return false
+	end
+	TownCamera.setWalking(false)
+	return true
 end
 
 -- Whether a lap race is on this screen right now.

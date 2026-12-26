@@ -86,7 +86,8 @@ function DesertClient.start()
 		local cam = workspace.CurrentCamera
 		local p = if root then root.Position elseif cam then cam.Focus.Position else nil
 		if p then
-			setLook(Desert.near(p.X, p.Z, 0))
+			-- (Down in Sandglass City or the mine's deep level it's neither warm nor the desert's HUD.)
+			setLook(Desert.near(p.X, p.Z, 0) and player:GetAttribute("ExploringSandglass") ~= true)
 		end
 	end)
 end

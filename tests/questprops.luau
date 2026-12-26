@@ -35,9 +35,10 @@ return function(test)
 				-- (The Keeper's Pipes' vent, valves and chest are client/GusPipes': tests/guspipes.)
 				-- (The Temple of the Sun's Kimo, cave, altar, door and vault are client/IslandTemple's and
 				-- shared/IslandTemple's: tests/temple. Grimsworth Manor's Mortimer, graves, crypt and
-				-- rooms are client/Mansion's and shared/Mansion*'s: tests/mansion. The
+				-- rooms are client/Mansion's and shared/Mansion*'s: tests/mansion.
+				-- Sandglass City's Dusty Mae, dial and rooms are client/Sandglass's: tests/sandglass. The
 				-- Comet Vault's are client/Vale's and shared/Vale*'s: tests/valeserver.)
-				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "cometvault" then
+				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" then
 					continue
 				end
 				-- (Plough the Pass's snowdrifts are client/SnowQuests': tests/snowquests.)

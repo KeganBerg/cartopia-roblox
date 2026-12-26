@@ -93,4 +93,30 @@ return function(test)
 		end
 		assert(prizes == 1 and paid == 1 and titles == 1 and skins == 1, `{prizes} cards, {paid} paid, {titles} titles, {skins} paints`)
 	end)
+
+	-- (Game audit, 2026-12-26: the hot chocolate arm at Halfway poked into the station's wall.)
+	test("snow signs: every finger arm hangs clear of the walls and posts round it", function()
+		local Grid = require("./snowgrid")
+		local arms = 0
+		for _, sp in require("../src/shared/SnowSlopes").spots("winter") do
+			local c, sn = math.cos(sp.yaw or 0), math.sin(sp.yaw or 0)
+			for _, p in sp.pieces or sp.make() do
+				if p.n == "FingerArm" then
+					arms += 1
+					local y = sp.y - 0.6 + p.y
+					local ax, az = math.cos(p.ry or 0), -math.sin(p.ry or 0)
+					for k = -6, 6 do
+						local u, v = p.u + ax * p.w / 2 * k / 6, p.v + az * p.w / 2 * k / 6
+						local x, z = sp.x + u * c + v * sn, sp.z - u * sn + v * c
+						for _, b in Grid.around(x, z) do
+							if not string.find(b.n, "^Finger") and b.n ~= "SignFrame" and b.lo < y + 0.6 and b.hi > y - 0.6 then
+								assert(not Grid.inside(b, x, z, 0.3), `{p.text} runs into {b.n} at {x // 1}, {z // 1}`)
+							end
+						end
+					end
+				end
+			end
+		end
+		assert(arms >= 12, `{arms} arms`)
+	end)
 end

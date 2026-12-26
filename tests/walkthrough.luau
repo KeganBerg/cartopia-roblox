@@ -96,6 +96,10 @@ return function(test)
 			end
 			for i, s in q.steps do
 				local before = p[q.id] or 0
+				-- (Every flag held at once finishes a secret that can be done before its first clue.)
+				if before >= Quests.DONE then
+					break
+				end
 				at(s.x, s.z, middle(s))
 				assert((p[q.id] or 0) > before, `{q.id}: stuck at step {i} of {#q.steps}`)
 			end

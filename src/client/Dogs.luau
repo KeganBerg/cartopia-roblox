@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local DogShapes = require(Shared:WaitForChild("DogShapes")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 
 local Dogs = {}
 
@@ -100,10 +101,10 @@ local FIXED: { [string]: string } = {
 	tag = "#ffd23f",
 }
 
-local NEAR = 90
+local NEAR = if Detail.low() then 50 else 90
 local HIDDEN = CFrame.new(0, -10000, 0)
-local LINKS = 10 -- lengths a leash is drawn in
-local STEPS = 20 -- steps its curve is worked out in
+local LINKS = 16 -- lengths a leash is drawn in
+local STEPS = 32 -- steps its curve is worked out in
 local LEASH_THICK = 0.06
 local ROUND = 2 -- how far round its neck a collar's ring slides (radians, from the back)
 

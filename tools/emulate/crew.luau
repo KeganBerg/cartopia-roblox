@@ -142,12 +142,23 @@ local SCENES = {
 		w.news:add(id, 5, NAMES[5], "🎲", "rolled Golden Phantom (1 in 25K)")
 		mates = { 2, 5 }
 	end },
+	-- A Leader with drivers asking to join, parts asked for and one part given.
+	asked = { function()
+		reset(true)
+		local id = start(w, 1, "Sunset Drifters", "SDX9", { joinMode = "request" })
+		w.crews:ask(4, who(4), id)
+		w.crews:ask(5, who(5), id)
+		w.parts:ask(1, id, "Kegan")
+	end },
 }
 local SHOTS = {
 	{ "nohouse", "nohouse" }, { "browse", "browse" }, { "create", "create" },
 	{ "solo", "solo", "home" }, { "solowar", "solo", "war" }, { "solochests", "solo", "chests" }, { "solodrivers", "solo", "drivers" },
 	{ "home", "busy", "home" }, { "war", "busy", "war" }, { "chests", "busy", "chests" }, { "drivers", "busy", "drivers" },
 	{ "manage", "busy", "drivers", nil, { manage = 2 } }, { "ladder", "busy", "drivers", "ladder" }, { "parts", "busy", "drivers", "parts" }, { "settings", "busy", "settings" },
+	{ "requests", "asked", "drivers" }, { "myask", "asked", "drivers", "parts" },
+	-- The lower halves (the last number: how far the list is scrolled).
+	{ "homelow", "busy", "home", nil, nil, 260 }, { "warlow", "busy", "war", nil, nil, 400 }, { "chestslow", "busy", "chests", nil, nil, 400 }, { "settingslow", "busy", "settings", nil, nil, 480 }, { "browselow", "browse", nil, nil, nil, 330 },
 }
 roblox.implementMethod("RemoteFunction", "InvokeServer", function(remote, op, arg)
 	if remote.Name == "Social" and op == "crew" then
@@ -186,7 +197,7 @@ Crew.draw = function(list, kit, state)
 	return draw(list, kit, state)
 end
 local only = process.env.ONLY
-local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
+local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 }, notch = { 749, 369 } }
 for _, shot in SHOTS do
 	if only and not table.find(only:split(","), shot[1]) then
 		continue
@@ -212,7 +223,7 @@ for _, shot in SHOTS do
 		Friends.open(ctx, "clan")
 		Emu.resumeWaits()
 		Emu.resumeWaits()
-		local scroll = tonumber(process.env.SCROLL)
+		local scroll = tonumber(process.env.SCROLL) or shot[6]
 		local list = root:FindFirstChild("List", true)
 		if scroll and list then
 			list.CanvasPosition = Vector2.new(0, scroll)

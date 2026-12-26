@@ -1,6 +1,6 @@
 --!strict
 -- The Sundown Badlands' gold nuggets on the client (shared/DesertNuggets; client/Finds draws and
--- counts them): knobbly lumps of bright gold, some still in their white quartz, with a warm light
+-- counts them): chunky lumps of bright gold, some still in their white quartz, with a warm light
 -- and a few sparkles so they catch the eye from a distance. The counter shows only while in the
 -- desert (client/Desert sets InDesert); tapping it opens the tracker (client/Panels/Nuggets).
 --
@@ -9,14 +9,42 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Nuggets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DesertNuggets")) :: any
+local Builder = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Finds = require(script.Parent.Finds) :: any
 
 local GOLD = { Color3.fromHex("#ffc21f"), Color3.fromHex("#f2a516"), Color3.fromHex("#ffd65a"), Color3.fromHex("#d98a12") }
 local QUARTZ = { Color3.fromHex("#fff8ee"), Color3.fromHex("#f0dcc8") }
 local part = Finds.part
 local ROUND = Vector3.new(1, 1, 1)
+local CUTS = { "a", "b", "c" } -- the modelled lumps (tools/models/props/nuggets.mjs)
+local SHINE = Color3.fromHex("#ffa90a")
 
--- The lumps of one nugget: where, how big, how turned, which gold.
+-- One of the modelled pieces, dressed: nil until its mesh has reached this player.
+local function sculpt(m: Model, id: string, name: string, colour: Color3, material: Enum.Material, shine: number): Part?
+	local key = `nuggets:{id}`
+	if not Builder.has(key) or not Builder.complete(key) then
+		return nil
+	end
+	local built = Builder.build(key)
+	for _, d in if built then built:GetDescendants() else {} do
+		if d:IsA("BasePart") then
+			d.Name = name
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+			d.Material = material
+			d.Reflectance = shine
+			d.Color = colour
+			d.Parent = m
+			return d :: any
+		end
+	end
+	return nil
+end
+
+-- The simple one drawn till then: its lumps, where, how big, how turned, which gold.
 local LUMPS = {
 	{ 0, 0, 0, 2.3, 1.75, 1.6, 0.2, 1 },
 	{ -0.72, 0.38, 0.12, 1.35, 1.2, 1.25, 0.6, 3 },
@@ -33,13 +61,17 @@ local LUMPS = {
 }
 
 local function nugget(m: Model, s: any): Part
-	local body: Part? = nil
-	for _, l in LUMPS do
+	-- (Each one always the same cut, picked by its name.)
+	local body: Part? = sculpt(m, CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS], "Gold", SHINE, Enum.Material.SmoothPlastic, 0.2)
+	for _, l in if body then {} else LUMPS do
 		local p = part(m, "Gold", ROUND, CFrame.new(l[1], l[2], l[3]) * CFrame.Angles(0.15, l[7], l[7]), GOLD[l[8]], Vector3.new(l[4], l[5], l[6]))
 		p.Reflectance = 0.12
 		body = body or p
 	end
-	if s.kind == "quartz" then
+	local quartz = if s.kind == "quartz" then sculpt(m, "quartz", "Quartz", QUARTZ[1], Enum.Material.Glass, 0.1) else nil
+	if quartz then
+		quartz.Transparency = 0.08
+	elseif s.kind == "quartz" then
 		-- Pointed white crystals growing out of one end (a square prism turned on its corner, a
 		-- smaller one for its tip).
 		for i, q in { { -0.75, 0.75, 0.1, 0.5, 1.3 }, { -1.15, 0.3, 0.25, 1.0, 1.1 }, { -0.95, 0.35, -0.35, 0.8, 1.0 }, { 0.85, -0.6, 0.35, -2.2, 0.9 } } do
@@ -66,7 +98,7 @@ local function picture(parent: Instance, size: number, at: UDim2, z: number): Gu
 	v.LightColor = Color3.fromHex("#fff6dc")
 	v.LightDirection = Vector3.new(-0.5, -1, -0.8)
 	local m = Instance.new("Model")
-	nugget(m, { kind = "lump" })
+	nugget(m, { id = "a", kind = "lump" })
 	m.Parent = v
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30

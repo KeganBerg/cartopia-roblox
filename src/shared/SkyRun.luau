@@ -1390,7 +1390,7 @@ local function buildRooftop()
 	do
 		local x, z = facePoint(pf, ta - 4, -6)
 		put({ n = "RoofNote", s = "Block", x = x, y = roofTop + 3.2, z = z, w = 2.4, h = 3, d = 0.1, ry = ry + math.pi, c = "#fff8e1", m = "SmoothPlastic", text = "UP IS THE ONLY WAY. - R.", tc = "#3e2723", font = "hand", textFace = "Front", fine = true })
-		local px, pz = facePoint(pf, ta - 4, -6.4)
+		local px, pz = facePoint(pf, ta - 4, -5.74)
 		put({ n = "NotePost", s = "Block", x = px, y = roofTop + 2, z = pz, w = 0.4, h = 4, d = 0.4, ry = ry, c = "#5d4037", m = "Wood", fine = true })
 	end
 
@@ -2602,16 +2602,30 @@ local function buildSky()
 	-- (The trophy stands back from the middle, where you land.)
 	local tx, tz = along(cx, cz, yawOf(hx, hz), 0, 9)
 	put({ n = "TrophyBase", s = "Block", x = tx, y = top + 2, z = tz, w = 6, h = 4, d = 6, ry = yawOf(hx, hz), c = "#5d4037", m = "Wood", solid = true })
-	put({ n = "TrophyCup", s = "Cylinder", x = tx, y = top + 9, z = tz, w = 6, h = 6, d = 6, rz = HALF_PI, c = "#ffd54f", m = "Metal" })
-	put({ n = "TrophyStem", s = "Cylinder", x = tx, y = top + 5, z = tz, w = 2, h = 1.6, d = 1.6, rz = HALF_PI, c = "#ffd54f", m = "Metal" })
-	put({ n = "TrophyStar", s = "Ball", x = tx, y = top + 13.2, z = tz, w = 2.4, h = 2.4, d = 2.4, c = "#fff59d", m = "Neon", light = { range = 24, brightness = 1.2, colour = "#ffe082" } })
-	-- (The sign, its words both ways: two thin boards back to back.)
-	for _, side in { -1, 1 } do
-		local wx, wz = along(cx, cz, yawOf(hx, hz), 0, -12 + side * 0.21)
-		put({ n = "SummitSign", s = "Block", x = wx, y = top + 6, z = wz, w = 18, h = 4, d = 0.4, ry = yawOf(hx, hz) + (if side > 0 then math.pi else 0), c = "#263238", m = "SmoothPlastic", text = "ABOVE THE CLOUDS", tc = "#ffd54f", textFace = "Front", sign = true })
+	-- (A proper cup: foot, stem, a round bowl flaring to its lip, a handle each side, a plaque.)
+	local ty = yawOf(hx, hz)
+	put({ n = "TrophyFoot", s = "Cylinder", x = tx, y = top + 4.3, z = tz, w = 0.6, h = 3.6, d = 3.6, rz = HALF_PI, c = "#ffd54f", m = "Metal" })
+	put({ n = "TrophyStem", s = "Cylinder", x = tx, y = top + 5.4, z = tz, w = 1.8, h = 1.3, d = 1.3, rz = HALF_PI, c = "#ffd54f", m = "Metal" })
+	put({ n = "TrophyBowl", s = "Egg", x = tx, y = top + 8.8, z = tz, w = 5.6, h = 6, d = 5.6, c = "#ffd54f", m = "Metal" })
+	put({ n = "TrophyCup", s = "Cylinder", x = tx, y = top + 10.2, z = tz, w = 2.8, h = 5.6, d = 5.6, rz = HALF_PI, c = "#ffd54f", m = "Metal" })
+	put({ n = "TrophyLip", s = "Cylinder", x = tx, y = top + 11.7, z = tz, w = 0.4, h = 6.2, d = 6.2, rz = HALF_PI, c = "#ffe082", m = "Metal" })
+	for _, e in { -1, 1 } do
+		for _, q in { { 3.5, 10.9, 1.8, 0.45 }, { 4.25, 9.6, 0.45, 3 }, { 3.4, 8.2, 2, 0.45 } } do
+			local qx, qz = along(tx, tz, ty, e * q[1], 0)
+			put({ n = "TrophyHandle", s = "Block", x = qx, y = top + q[2], z = qz, w = q[3], h = q[4], d = 0.6, ry = ty, c = "#ffca28", m = "Metal" })
+		end
 	end
-	local wx, wz = along(cx, cz, yawOf(hx, hz), 0, -12)
-	put({ n = "SummitSignPost", s = "Block", x = wx, y = top + 2, z = wz, w = 0.6, h = 4, d = 0.6, c = "#37474f", m = "Metal" })
+	do
+		local qx, qz = along(tx, tz, ty, 0, -3.05)
+		put({ n = "TrophyPlaque", s = "Block", x = qx, y = top + 2.2, z = qz, w = 4.6, h = 1.6, d = 0.12, ry = ty, c = "#ffd54f", m = "Metal", text = "SKY RUN SUMMIT", tc = "#3e2723", textFace = "Front" })
+	end
+	put({ n = "TrophyStar", s = "Ball", x = tx, y = top + 13.2, z = tz, w = 2.4, h = 2.4, d = 2.4, c = "#fff59d", m = "Neon", light = { range = 24, brightness = 1.2, colour = "#ffe082" } })
+	-- (The sign, hung between the two pillars you come in through, over your head: its words both
+	-- ways, two thin boards back to back. Pillars stood in front of it on its own post.)
+	for _, side in { -1, 1 } do
+		local wx, wz = along(cx, cz, yawOf(hx, hz), 0, -14.78 + side * 0.21)
+		put({ n = "SummitSign", s = "Block", x = wx, y = top + 8.4, z = wz, w = 11, h = 2.6, d = 0.4, ry = yawOf(hx, hz) + (if side > 0 then math.pi else 0), c = "#263238", m = "SmoothPlastic", text = "ABOVE THE CLOUDS", tc = "#ffd54f", textFace = "Front", sign = true })
+	end
 	C.stands[si].via = "hop"
 	C.stands[si].tag = "summit"
 	SkyRun.SUMMIT = { x = cx, y = top, z = cz }
