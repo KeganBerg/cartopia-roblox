@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion) :: any
 local RacewayHud = require(script.Parent.Parent.RacewayHud)
+local Notices = require(script.Parent.Parent.Notices) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 
 local Knock = {}
@@ -68,31 +69,35 @@ function Knock.start(ctx: any)
 		end
 		root = root or me:WaitForChild("PlayerGui"):WaitForChild("Cartopia"):WaitForChild("Root")
 		hide()
-		local card
-		card = Knock.card(root :: Instance, name, function()
-			local ok, why = ask("letIn", id)
-			if ok then
-				ctx.toast(`🚪 {name} can come in`)
-			elseif why then
-				ctx.toast(why)
-			end
-			if current == card then
-				hide()
-			end
-		end, function()
-			if current == card then
-				hide()
-			end
-		end)
-		current = card
-		RacewayHud.layout()
-		pcall(Motion.pop, card)
-		pcall(Sfx.notify)
-		task.delay(SHOW, function()
-			if current == card then
-				hide()
-			end
-		end)
+		-- First in line for the main screen's one spot (client/Notices): someone's waiting.
+		Notices.card("knock", function(): GuiObject?
+			local card
+			card = Knock.card(root :: Instance, name, function()
+				local ok, why = ask("letIn", id)
+				if ok then
+					ctx.toast(`🚪 {name} can come in`)
+				elseif why then
+					ctx.toast(why)
+				end
+				if current == card then
+					hide()
+				end
+			end, function()
+				if current == card then
+					hide()
+				end
+			end)
+			current = card
+			RacewayHud.layout()
+			pcall(Motion.pop, card)
+			pcall(Sfx.notify)
+			task.delay(SHOW, function()
+				if current == card then
+					hide()
+				end
+			end)
+			return card
+		end, { rank = 0, quiet = true })
 	end
 	me:GetAttributeChangedSignal("Knock"):Connect(knocked)
 	me:GetAttributeChangedSignal("LetIn"):Connect(function()

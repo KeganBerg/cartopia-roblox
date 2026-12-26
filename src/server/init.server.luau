@@ -1905,12 +1905,18 @@ local function joinPlayer(player: Player)
 	if homes then
 		pcall(homes.opened, homes, player)
 	end
-	-- They pick a plot first (the claim screen, Popups/Claim); the loading screen lifts for it
-	-- straight away, without waiting for the server's 3D shapes: the plot map has none, and they
-	-- keep loading while the player picks (claim waits for any still missing).
-	note(string.format("plot picker %.1fs", os.clock() - joinAt))
+	-- Everyone's plot is picked for them as they join (server/AutoPlot; Kegan 2026-12-26: press
+	-- Play and land in your finished town, new players too), so the loading screen lifts straight
+	-- into their town, built once. Only if no plot can be claimed at all do they get the picker
+	-- (Popups/Claim), so nobody is ever left on the loading screen.
 	joinClock[player] = joinAt
-	player:SetAttribute("NeedsPlot", true)
+	if not (require(script.AutoPlot) :: any).place(player) then
+		note(string.format("plot picker %.1fs", os.clock() - joinAt))
+		if not player.Parent then
+			return
+		end
+		player:SetAttribute("NeedsPlot", true)
+	end
 	spawnAt(player)
 	player.CharacterAdded:Connect(function()
 		task.wait()
@@ -2944,6 +2950,13 @@ end
 local function claim(player: Player, want: any): (number?, string?)
 	local have = slotOf(player)
 	if have then
+		-- (Claimed, but a step below failed before the town was marked ready: finish it rather
+		-- than leave them on the loading screen for good.)
+		if player:GetAttribute("TownReady") ~= true and views[player] then
+			pcall(push, player, true)
+			player:SetAttribute("NeedsPlot", nil)
+			player:SetAttribute("TownReady", true)
+		end
 		return have, nil
 	end
 	-- In a server that has only just started, its 3D shapes may still be coming in: the town is
@@ -3009,6 +3022,8 @@ local function claim(player: Player, want: any): (number?, string?)
 	player:SetAttribute("TownReady", true)
 	return i, nil
 end
+-- Returning players' plots are claimed for them as they join (server/AutoPlot).
+;(require(script.AutoPlot) :: any).claim = claim
 
 -- Every half second: whose plot each player is on.
 task.spawn(function()

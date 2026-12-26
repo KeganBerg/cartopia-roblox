@@ -401,6 +401,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local rw = if root and root:IsA("GuiObject") then root.Size.X.Offset else 1280
 			local rh = if root and root:IsA("GuiObject") then root.Size.Y.Offset else 800
 			local _, top = Ui.topbarInset()
+			-- (In the HUD's units, as Ui.panel takes it.)
+			top = if top > 0 then top / k + 4 else 0
 			w = math.min(860, rw - 200) - 28
 			h = math.min(900, rh - 40 - top) - 61 - 6 - 14
 			if page.Position.Y.Offset > 0 then
@@ -679,6 +681,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		return K
 	end
+	-- (The cards' kit and colours, for client/RacePages drawn in the same look: the Daily Run.)
+	api.kit = makeKit
+	api.BURST = BURST
 	-- A scrolling page for the doors' lists: a canvas `w` wide inside it.
 	local function scroller(page: Frame): (ScrollingFrame, Frame)
 		local scroll = Ui.new("ScrollingFrame", { Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromHex("#9fb0cc"), ScrollBarImageTransparency = 0.2, ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(), ElasticBehavior = Enum.ElasticBehavior.Never, Parent = page })
