@@ -3,7 +3,7 @@
 --
 --   - Over the road ahead: a few thin, near-invisible Glass sheets stand on the ground 80 to 300
 --     studs in front of the camera, low and wide, and drift a little every frame. Roblox's Glass
---     bends whatever is behind it (high graphics only; which level is to be measured in Studio), so the far road and horizon wobble like a
+--     bends whatever is behind it (high graphics only: HeatHaze.canBend), so the far road and horizon wobble like a
 --     mirage. Nothing is closer than 80 studs, so the road you're steering along stays clear.
 --   - Behind your own car's tail: one small Glass block that shimmers harder with the throttle,
 --     like hot exhaust.
@@ -19,7 +19,7 @@
 -- The road and exhaust shimmer: only in the Sundown Badlands (DayNight.desert) and on Mango Key
 -- (DayNight.tropic), by day, out of doors and on the ground (not from the town's top-down view).
 -- Never in the cold farms and town, except behind a car on boost, and never while it's snowing.
--- Fires shimmer anywhere. All of it is off on phones and low graphics (client/Detail): their Glass
+-- Fires shimmer anywhere. All of it is off unless graphics are set by hand to 9 or 10 (HeatHaze.canBend): other Glass
 -- doesn't bend, it would only be a faint pane. Everything eases in and out, so it never pops. No
 -- particles, no sound.
 
@@ -97,6 +97,19 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = false
 -- Only solid ground and buildings: not leaves, glass, people or the cars passing by.
 rayParams.RespectCanCollide = true
+
+-- Whether this player's Glass bends light at all. Seen in Studio (2026-12-26): it bends at graphics
+-- levels 16 to 21; at 14 and under it bends nothing and shows as pale sheets. A game can't read what
+-- Automatic is running at, so only a level set by hand to 9 or 10 bars counts.
+function HeatHaze.canBend(): boolean
+	if Detail.low() then
+		return false
+	end
+	local ok, level = pcall(function()
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel
+	end)
+	return ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value >= 9
+end
 
 local function glass(name: string, size: Vector3): Part
 	local p = Instance.new("Part")
@@ -405,7 +418,7 @@ local function step(dt: number)
 		return
 	end
 	local now = os.clock()
-	local hot = if Detail.low() then 0 else hotNow()
+	local hot = if not HeatHaze.canBend() then 0 else hotNow()
 
 	-- Grounds, a few times a second (the sheets drift between).
 	local camPos = cam.CFrame.Position
@@ -471,7 +484,7 @@ local function step(dt: number)
 	end
 
 	-- Fires, wherever they are.
-	if Detail.low() then
+	if not HeatHaze.canBend() then
 		for _, pl in plumes do
 			pl.src = nil
 			pl.amount = 0
@@ -541,7 +554,7 @@ local function step(dt: number)
 		end
 	end
 
-	stepBursts(camPos, now, Detail.low())
+	stepBursts(camPos, now, not HeatHaze.canBend())
 
 	-- A hot engine: after a hard run, the air ripples over the bonnet once you stop.
 	do
@@ -565,7 +578,7 @@ local function step(dt: number)
 		end
 		local left = hotUntil - now
 		local want = 0
-		if driving and rt and speed < 8 and left > 0 and not Detail.low() and DayNight.indoor == nil then
+		if driving and rt and speed < 8 and left > 0 and not not HeatHaze.canBend() and DayNight.indoor == nil then
 			want = math.clamp(left / (HeatHaze.HOT_FOR / 3), 0, 1)
 		end
 		bonnetHeat = ease(bonnetHeat, want, dt)
@@ -598,7 +611,7 @@ local function step(dt: number)
 	if engine and (CarDrive.drifting() or math.abs(CarDrive.slip()) > math.rad(9)) then
 		driftAt = now
 	end
-	if engine and root and not engine.air and now - driftAt > HeatHaze.SMOKE_CLEAR and not Detail.low() then
+	if engine and root and not engine.air and now - driftAt > HeatHaze.SMOKE_CLEAR and not not HeatHaze.canBend() then
 		if hot > 0 then
 			want = hot * (0.55 + 0.45 * math.clamp(engine.throttle, 0, 1))
 		end

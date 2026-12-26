@@ -81,6 +81,7 @@ CarDrive.slip = function() return S.slip end
 Detail.low = function() return S.low end
 clock.dayPhase = function() return S.phase end
 
+HeatHaze.canBend = function() return not S.low end
 HeatHaze.start()
 local cam = ws.CurrentCamera
 local function look(at, to)
