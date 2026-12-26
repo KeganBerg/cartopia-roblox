@@ -355,36 +355,17 @@ local function focus(): Vector3?
 	return cam.Focus.Position
 end
 
--- Where the focus was at the last look, for building ahead of a pan or a drive: the squares
--- round where it will be in LEAD seconds come in too, before they're on screen.
-local LEAD = 1.2
-local lastAt: Vector3? = nil
-
 local function look()
 	local at = focus()
 	local inside = at ~= nil and math.max(math.abs(at.X), math.abs(at.Z)) < MeadowLand.REACH + 200 and at.Y < MeadowLand.MEADOW_TOP + 120
 	local r = if Detail.low() then RADIUS_LOW else RADIUS
 	local C = MeadowLand.CELL
 	local want: { [string]: boolean } = {}
-	local centres: { Vector3 } = {}
 	if inside and at then
-		table.insert(centres, at)
-		local prev = lastAt
-		if prev then
-			local step = Vector3.new(at.X - prev.X, 0, at.Z - prev.Z)
-			-- (A jump, like a warp or the camera's first move, isn't a pan.)
-			if step.Magnitude > 2 and step.Magnitude < 600 then
-				table.insert(centres, at + step * (LEAD / CHECK))
-			end
-		end
-	end
-	lastAt = at
-	local added = false
-	for _, centre in centres do
-		for ix = math.floor((centre.X - r) / C), math.floor((centre.X + r) / C) do
-			for iz = math.floor((centre.Z - r) / C), math.floor((centre.Z + r) / C) do
+		for ix = math.floor((at.X - r) / C), math.floor((at.X + r) / C) do
+			for iz = math.floor((at.Z - r) / C), math.floor((at.Z + r) / C) do
 				local cx, cz = (ix + 0.5) * C, (iz + 0.5) * C
-				local d = math.max(math.abs(cx - centre.X), math.abs(cz - centre.Z)) - C / 2
+				local d = math.max(math.abs(cx - at.X), math.abs(cz - at.Z)) - C / 2
 				local k = cellKey(ix, iz)
 				if d < r then
 					want[k] = true
@@ -394,27 +375,12 @@ local function look()
 						for _, p in MeadowLand.cell(ix, iz, SEASON) do
 							table.insert(queue, { k, p })
 						end
-						added = true
 					end
 				elseif cells[k] and d < r + KEEP then
 					want[k] = true
 				end
 			end
 		end
-	end
-	-- Nearest first: what's on screen now before what's coming.
-	if added and at then
-		local function dist(item: { any }): number
-			local p = item[2]
-			local x, z = (p :: any).x, (p :: any).z
-			if type(x) ~= "number" or type(z) ~= "number" then
-				return math.huge
-			end
-			return (x - at.X) ^ 2 + (z - at.Z) ^ 2
-		end
-		table.sort(queue, function(i1, i2)
-			return dist(i1) < dist(i2)
-		end)
 	end
 	for k, c in cells do
 		if not want[k] then
