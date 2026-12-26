@@ -13,9 +13,16 @@
 --
 -- Plain numbers (no Roblox calls), so the tests can check every spot.
 
-local Shells = {}
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
 
-Shells.TITLE = "Beachcomber"
+local Shells = {} :: any
+
 Shells.PRIZE = { coins = 75000, gems = 750, title = "Beachcomber", skin = "coralreef", skinName = "Coral Reef" }
 -- How close (studs, from the character's middle) counts as reaching a shell.
 Shells.REACH = 7
@@ -24,6 +31,11 @@ Shells.REACH = 7
 Shells.KEY = "shell."
 Shells.PRIZE_KEY = "shellPrize.paid"
 Shells.PAINT_KEY = "shellPrize.paint"
+-- Its words and looks (shared/Hunt).
+Shells.ATTR, Shells.ZONE = "IslandShells", "OnIsland"
+Shells.REMOTE, Shells.PANEL, Shells.PILL = "IslandShell", "shells", "ShellPill"
+Shells.ICON, Shells.TITLE_WORDS, Shells.PRIZE_WORDS = "🐚", "Seashells", "All 30 seashells!"
+Shells.COLORS = { tile = "#e9f7f8", tileEdge = "#9fd6dc", chip = "#d4f1f4", chipText = "#0f8fa8", bar0 = "#6fe3ee", bar1 = "#1aa0b4" }
 
 export type Shell = {
 	id: string, -- saved by this: never change one
@@ -76,88 +88,4 @@ Shells.LIST = {
 	{ id = "summit", area = "Volcano", hint = "On the last bend below the summit", kind = "conch", x = -17323.8, y = 197.2, z = -12281.6 },
 } :: { Shell }
 
-Shells.TOTAL = #Shells.LIST
-
-local byId: { [string]: Shell } = {}
-for _, s in Shells.LIST do
-	byId[s.id] = s
-end
-Shells.byId = byId
-
--- The saved state key of a shell.
-function Shells.key(id: string): string
-	return Shells.KEY .. id
-end
-
--- The shells found in a player's side-quest state ({ [key] = number }), as a set of ids.
-function Shells.fromState(st: { [string]: number }?): { [string]: boolean }
-	local out: { [string]: boolean } = {}
-	for _, s in Shells.LIST do
-		if st and (st[Shells.KEY .. s.id] or 0) > 0 then
-			out[s.id] = true
-		end
-	end
-	return out
-end
-
--- "castle,pier,..." (in list order) and back. Unknown ids are dropped.
-function Shells.encode(found: { [string]: any }): string
-	local ids = {}
-	for _, s in Shells.LIST do
-		if found[s.id] then
-			table.insert(ids, s.id)
-		end
-	end
-	return table.concat(ids, ",")
-end
-
-function Shells.decode(text: string?): { [string]: boolean }
-	local out: { [string]: boolean } = {}
-	for id in string.gmatch(text or "", "[^,]+") do
-		if byId[id] then
-			out[id] = true
-		end
-	end
-	return out
-end
-
-function Shells.count(found: { [string]: any }): number
-	local n = 0
-	for _, s in Shells.LIST do
-		if found[s.id] then
-			n += 1
-		end
-	end
-	return n
-end
-
--- How many of an area's shells there are, and how many are found.
-function Shells.inArea(area: string, found: { [string]: any }): (number, number)
-	local all, got = 0, 0
-	for _, s in Shells.LIST do
-		if s.area == area then
-			all += 1
-			if found[s.id] then
-				got += 1
-			end
-		end
-	end
-	return got, all
-end
-
--- The shells not yet found within REACH of (x, y, z).
-function Shells.near(x: number, y: number, z: number, found: { [string]: any }): { Shell }
-	local out = {}
-	local r2 = Shells.REACH * Shells.REACH
-	for _, s in Shells.LIST do
-		if not found[s.id] then
-			local dx, dy, dz = s.x - x, s.y - y, s.z - z
-			if dx * dx + dy * dy + dz * dz <= r2 then
-				table.insert(out, s)
-			end
-		end
-	end
-	return out
-end
-
-return Shells
+return shared("Hunt").make(Shells)
