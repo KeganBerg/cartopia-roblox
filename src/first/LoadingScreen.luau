@@ -863,7 +863,7 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	local es = 18 * u
 	local timeW = 96 * u
 	p.eventIcon.TextSize = es
-	p.eventIcon.Position = UDim2.fromOffset(pad, -0.1 * es) -- (emoji draw a touch low: up to the title's middle)
+	p.eventIcon.Position = UDim2.fromOffset(pad, -0.25 * es) -- (emoji draw low: up to the middle of the title's capitals)
 	p.eventIcon.Size = UDim2.fromOffset(es * 1.2, sh)
 	local nx = pad + es * 1.2 + 6 * u
 	-- (Luckiest Guy's capitals sit high in their box: down a fifth of the size puts them on the middle.)
