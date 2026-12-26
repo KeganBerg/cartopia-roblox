@@ -1542,6 +1542,31 @@ function TownView.render(self: TownView, save: any)
 	self:_publishLife(save)
 end
 
+-- Draws again the buildings and cars built with stand-in boxes, once their shapes are in (a new
+-- server lets players in before its last few packs: Builder.loadMeshes). Returns how many.
+function TownView.redrawBoxed(self: TownView): number
+	local n = 0
+	for _, list in { self.buildings, self.cars } :: { any } do
+		for _, have in list do
+			if Builder.boxed(have.model) then
+				have.key = "boxed"
+				n += 1
+			end
+		end
+	end
+	for key, m in self.roads do
+		if Builder.boxed(m) then
+			m:Destroy()
+			self.roads[key] = nil
+			n += 1
+		end
+	end
+	if n > 0 and self.last and self.folder.Parent then
+		self:render(self.last)
+	end
+	return n
+end
+
 -- What other players' screens need to drive this town's cars round its roads (client/AwayLife):
 -- the roads, the buildings the traffic parks at and turns by, and the cars with their speed (PI),
 -- the town's traffic pace and whether each is stalled. Only the town's owner runs its traffic

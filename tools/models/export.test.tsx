@@ -2034,7 +2034,18 @@ it('exports every building and car', async () => {
   // Far-off pieces ride along with the camera in the web game (too distant to show parallax):
   // the scene is drawn twice with the camera in two places, and whatever moved with it becomes
   // "race:<venue>:far", drawn round the camera; the rest is "race:<venue>".
-  if (!only || only === 'race') await races()
+  // At noon on a fixed day, as the countryside is: the scene lights its lamps and towers by the clock,
+  // so Main Street's skyline came out black, or glowing white, by the hour the conversion ran.
+  if (!only || only === 'race') {
+    const { DAY_MS } = await import('./game/clock')
+    const realNow = Date.now
+    Date.now = () => Math.ceil(Date.UTC(2026, 0, 1) / DAY_MS) * DAY_MS
+    try {
+      await races()
+    } finally {
+      Date.now = realNow
+    }
+  }
   async function races() {
     const { RaceScene } = await import('./scene/RaceScene')
     const { VENUES } = await import('./scene/venues')
