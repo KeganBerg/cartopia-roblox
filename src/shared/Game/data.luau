@@ -2932,22 +2932,6 @@ ____exports.CARS = {
         colors = {"#f2f2ee", "#1e5fbf", "#e8402a"}
     },
     {
-        id = "spindrift",
-        name = "Spindrift",
-        body = "spindrift",
-        price = 500000,
-        unlockLevel = 1,
-        pack = true,
-        roll = true,
-        event = true,
-        power = 122,
-        grip = 114,
-        weight = 34,
-        skill = "launch",
-        likes = {"tires", "diner", "market"},
-        colors = {"#5fb8e6", "#f4f7fa", "#1c3d5a"}
-    },
-    {
         id = "voidmonarch",
         name = "Void Monarch",
         body = "monarch",
@@ -3474,6 +3458,22 @@ ____exports.CARS = {
         skill = "torque",
         likes = {"diner", "motel", "market"},
         colors = {"#b71c1c", "#3a3f47", "#d4a017"}
+    },
+    {
+        id = "spindrift",
+        name = "Spindrift",
+        body = "spindrift",
+        price = 500000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 122,
+        grip = 114,
+        weight = 34,
+        skill = "launch",
+        likes = {"tires", "diner", "market"},
+        colors = {"#5fb8e6", "#f4f7fa", "#1c3d5a"}
     },
     {
         id = "phantasm",
@@ -7049,15 +7049,6 @@ ____exports.SKINS = {
         blurb = "Mango Key prize: find all 30 seashells",
         unlock = {event = "shells"},
         swatch = "radial-gradient(circle at 30% 35%, #ff708c 0 9%, transparent 11%) 0 0 / 18px 18px, radial-gradient(circle at 70% 70%, #ff9646 0 8%, transparent 10%) 0 0 / 18px 18px, linear-gradient(180deg, #16aab2, #084a7a)"
-    },
-    {
-        id = "desertcopper",
-        n = 44,
-        name = "Desert Copper",
-        tier = "epic",
-        blurb = "Sundown Badlands prize: find all 25 gold nuggets",
-        unlock = {event = "nuggets"},
-        swatch = "linear-gradient(172deg, transparent 0 46%, #f6b834 47% 52%, transparent 53%) 0 0 / 40px 22px, radial-gradient(circle at 72% 30%, #36a08e 0 10%, transparent 16%) 0 0 / 34px 34px, repeating-linear-gradient(176deg, #7a321c 0 7px, #e28652 7px 14px, #b8582e 14px 21px)"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(
