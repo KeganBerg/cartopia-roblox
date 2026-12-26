@@ -53,6 +53,56 @@ local function coins(parent: Instance, n: number, y: number, size: number)
 	Ui.text({ Text = text, TextSize = size, TextColor3 = Ui.WHITE, Stroke = 2, Position = UDim2.fromOffset(size + 8, 0), Size = UDim2.new(1, -(size + 8), 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
 end
 
+-- The left tile: the three medal times, the ones won lit, your best under them.
+-- (These two are client/Panels/SkiRun's too: R is the races' module, for its medals and clock.)
+function Panel.times(area: Instance, R: any, race: any, mine: any): Frame
+	local times = tile(area, "Medals", UDim.new(0, 0), UDim.new(0.36, -8))
+	for i, m in { "gold", "silver", "bronze" } do
+		local lit = R.RANK[m] <= mine.rank
+		local y = 12 + (i - 1) * 56
+		Medal.medal(times, if lit then m else nil, 40, UDim2.fromOffset(24, y), Vector2.new(0, 0))
+		Ui.text({
+			Name = `{m}Time`,
+			Text = (R.clock((race.times :: any)[m] * 1000):gsub("%.00$", "")),
+			TextSize = 32,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Color3.fromHex(R.MEDAL_COLOR[m]),
+			Stroke = 2.5,
+			Position = UDim2.fromOffset(80, y + 10),
+			Size = UDim2.new(1, -90, 0, 40),
+			Parent = times,
+		})
+	end
+	if mine.best then
+		Ui.text({
+			Name = "Best",
+			Text = `BEST {R.clock(mine.best)}`,
+			TextSize = 20,
+			TextColor3 = Ui.WHITE,
+			Stroke = 2,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -10),
+			Size = UDim2.new(1, -16, 0, 26),
+			Parent = times,
+		})
+	end
+	return times
+end
+
+-- The middle tile: what this race's first Gold pays (the medal and the coins, in its middle).
+function Panel.first(area: Instance, R: any, mine: any)
+	local gold = tile(area, "GoldPrize", UDim.new(0.36, 4), UDim.new(0.26, -8))
+	local mid = Ui.new("Frame", { Name = "Middle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 150), BackgroundTransparency = 1, Parent = gold })
+	Medal.medal(mid, "gold", 80, UDim2.new(0.5, 0, 0, 0), Vector2.new(0.5, 0))
+	if mine.rank >= 3 then
+		Ui.text({ Name = "Won", Text = "✔ WON", TextSize = 28, TextColor3 = Color3.fromHex("#7CFC6A"), Stroke = 2.5, Position = UDim2.fromOffset(0, 116), Size = UDim2.new(1, 0, 0, 34), Parent = mid })
+	else
+		coins(mid, R.FIRST_GOLD, 118, 28)
+	end
+end
+
+Panel.tile, Panel.coins = tile, coins
+
 function Panel.open(ctx: any, arg: any): Instance
 	local Races = (arg and arg.races) or IslandRaces
 	local race = Races.get(arg and arg.id)
@@ -63,46 +113,8 @@ function Panel.open(ctx: any, arg: any): Instance
 	end
 	local mine = medals[race.id] or { rank = 0 }
 	local area = Ui.new("Frame", { Name = "Area", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -70), Parent = body })
-	-- Left: the medal times.
-	local times = tile(area, "Medals", UDim.new(0, 0), UDim.new(0.36, -8))
-	for i, m in { "gold", "silver", "bronze" } do
-		local lit = Races.RANK[m] <= mine.rank
-		local y = 12 + (i - 1) * 56
-		Medal.medal(times, if lit then m else nil, 40, UDim2.fromOffset(24, y), Vector2.new(0, 0))
-		Ui.text({
-			Name = `{m}Time`,
-			Text = (Races.clock((race.times :: any)[m] * 1000):gsub("%.00$", "")),
-			TextSize = 32,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = Color3.fromHex(Races.MEDAL_COLOR[m]),
-			Stroke = 2.5,
-			Position = UDim2.fromOffset(80, y + 10),
-			Size = UDim2.new(1, -90, 0, 40),
-			Parent = times,
-		})
-	end
-	if mine.best then
-		Ui.text({
-			Name = "Best",
-			Text = `BEST {Races.clock(mine.best)}`,
-			TextSize = 20,
-			TextColor3 = Ui.WHITE,
-			Stroke = 2,
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -10),
-			Size = UDim2.new(1, -16, 0, 26),
-			Parent = times,
-		})
-	end
-	-- Middle: what this race's first Gold pays (the medal and the coins, in the tile's middle).
-	local gold = tile(area, "GoldPrize", UDim.new(0.36, 4), UDim.new(0.26, -8))
-	local mid = Ui.new("Frame", { Name = "Middle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 150), BackgroundTransparency = 1, Parent = gold })
-	Medal.medal(mid, "gold", 80, UDim2.new(0.5, 0, 0, 0), Vector2.new(0.5, 0))
-	if mine.rank >= 3 then
-		Ui.text({ Name = "Won", Text = "✔ WON", TextSize = 28, TextColor3 = Color3.fromHex("#7CFC6A"), Stroke = 2.5, Position = UDim2.fromOffset(0, 116), Size = UDim2.new(1, 0, 0, 34), Parent = mid })
-	else
-		coins(mid, Races.FIRST_GOLD, 118, 28)
-	end
+	local times = Panel.times(area, Races, race, mine)
+	Panel.first(area, Races, mine)
 	-- Right: Gold on all three, with the Golds you have.
 	local all = tile(area, "AllGold", UDim.new(0.62, 4), UDim.new(0.38, -4))
 	local P = Races.ALL_GOLD

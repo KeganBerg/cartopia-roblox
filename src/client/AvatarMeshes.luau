@@ -3,7 +3,7 @@
 -- Catalog models "avatar:<name>"): the human style's body and face, haircuts, hats and clothes for
 -- both body styles. client/TownLife dresses its figures with them.
 --
---   AvatarMeshes.ready()        whether every one of them has reached this client
+--   AvatarMeshes.ready()        whether every one this build has is on this client
 --   AvatarMeshes.make(name, k)  a copy of one, sized for a figure k studs to the unit, and where it
 --                               sits from the joint it hangs on; nil until it's here
 
@@ -26,9 +26,14 @@ function AvatarMeshes.ready(): boolean
 	if allHere or AvatarMeshes.preview then
 		return true
 	end
+	-- (A piece merged since the last upload isn't in this build's Catalog yet: people go without that
+	-- one, rather than everyone going back to plain parts till the next publish.)
+	if not Builder.has("avatar:hHead") then
+		return false
+	end
 	for name in AvatarShapes.SHAPES do
 		local id = `avatar:{name}`
-		if not Builder.has(id) or not Builder.complete(id) then
+		if Builder.has(id) and not Builder.complete(id) then
 			return false
 		end
 	end

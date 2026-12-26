@@ -47,6 +47,9 @@ local BUILT: { [string]: number } = {}
 for _, u in require("../../src/shared/SnowPlaces").units() do
 	BUILT[u.kind] = u.w
 end
+for _, u in require("../../src/shared/SnowSlopes").units() do
+	BUILT[u.kind] = u.w
+end
 for _, k in Interiors.ALL do
 	local seeds = {}
 	local seen = {}

@@ -414,12 +414,12 @@ end
 
 type Pt = { number }
 type Dest = { kind: string, key: string, def: string }
-type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean }
+type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean, foot: boolean? }
 -- (sx ... front: the body style's joints, see Frame; own: how many of its bits figure() made.)
 type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, human: boolean, skirt: boolean, at: CFrame?, how: any, own: number, sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number, still: boolean?, last: { CFrame }? }
 -- How a figure stands (see pose()): hips and head (figure units and radians), each leg's swing
 -- and knee bend, and each arm's turn at the shoulder (left, then right).
-export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame } }
+export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame }, flat: boolean? }
 type Person = {
 	id: string,
 	type: string,
@@ -1320,6 +1320,12 @@ local function buildBody(fig: any, p: Person)
 	end
 	fig.human = human
 	fig.skirt = p.look.skirt ~= nil and ready
+	-- (Which are the shoes: a pose can keep them flat, for skis.)
+	for _, b in bits do
+		if (b.bone == SHIN_L or b.bone == SHIN_R) and b.off.Position.Y < -0.9 * frame.shin * K then
+			b.foot = true
+		end
+	end
 	fig.bits = bits
 	fig.own = #bits
 	fig.last = nil
@@ -1397,7 +1403,7 @@ local NEAR = 90
 local function footDrop(f: any, legs: { { number } }): number
 	local far = 0
 	for _, l in legs do
-		far = math.max(far, f.thigh * math.cos(l[1]) + f.shin * math.cos(l[1] + l[2]))
+		far = math.max(far, (f.thigh * math.cos(l[1]) + f.shin * math.cos(l[1] + l[2])) * math.cos(l[3] or 0))
 	end
 	return far + f.ankle
 end
@@ -1416,7 +1422,7 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 	if not sitting and (fig.human or fig.skirt) then
 		-- Longer legs swing less for the same step, and steps are short in a skirt.
 		local k = if fig.skirt then 0.5 else 0.85
-		legs = { { legs[1][1] * k, legs[1][2] * k }, { legs[2][1] * k, legs[2][2] * k } }
+		legs = { { legs[1][1] * k, legs[1][2] * k, legs[1][3] }, { legs[2][1] * k, legs[2][2] * k, legs[2][3] } }
 		hip += footDrop(fig, legs) - footDrop(BLOCKY, p.legs)
 	end
 	fig.at, fig.how = base, p
@@ -1425,7 +1431,8 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 	local head = torso * CFrame.new(0, fig.neck * K, 0) * CFrame.Angles(p.nod, p.look, 0)
 	local bones = { hips, torso, head }
 	for i, s in { -1, 1 } do
-		local thigh = hips * CFrame.new(s * fig.hx * K, 0, 0) * CFrame.Angles(legs[i][1], 0, 0)
+		-- (legs[i][3] spreads a leg out to its side, for a snowboarder's stance.)
+		local thigh = hips * CFrame.new(s * fig.hx * K, 0, 0) * CFrame.Angles(0, 0, s * (legs[i][3] or 0)) * CFrame.Angles(legs[i][1], 0, 0)
 		bones[3 + i] = thigh
 		bones[5 + i] = thigh * CFrame.new(0, -fig.thigh * K, 0) * CFrame.Angles(legs[i][2], 0, 0)
 		bones[7 + i] = torso * CFrame.new(s * fig.sx * K, fig.sy * K, 0) * p.arms[i]
@@ -1434,6 +1441,14 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 		-- (Seated, the standing skirt is put away for one that lies over the lap and knees.)
 		bones[SKIRT] = if sitting then HIDDEN else torso
 		bones[LAP] = if sitting then hips * CFrame.Angles((legs[1][1] + legs[2][1]) / 2 + math.pi / 2, 0, 0) else HIDDEN
+	end
+	-- (Feet flat with the hips, whatever the knees do: p.flat, for skis and boards.)
+	local feet: { [number]: CFrame } = {}
+	if p.flat then
+		for _, bone in { SHIN_L, SHIN_R } do
+			local ankle = (bones[bone] * CFrame.new(0, -fig.shin * K, 0)).Position
+			feet[bone] = CFrame.new(ankle) * hips.Rotation * CFrame.new(0, fig.shin * K, 0)
+		end
 	end
 	-- (A figure marked `still` by its owner, e.g. the Raceway's stand fans, only sends the pieces
 	-- whose bone moved since its last pose: a seated fan clapping moves its arms and head, not its
@@ -1459,13 +1474,13 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 	elseif near then
 		for _, b in fig.bits do
 			table.insert(list, b.part)
-			table.insert(cfs, bones[b.bone] * b.off)
+			table.insert(cfs, (b.foot and feet[b.bone] or bones[b.bone]) * b.off)
 		end
 	else
 		for _, b in fig.bits do
 			if not b.near then
 				table.insert(list, b.part)
-				table.insert(cfs, bones[b.bone] * b.off)
+				table.insert(cfs, (b.foot and feet[b.bone] or bones[b.bone]) * b.off)
 			elseif fig.near then
 				table.insert(list, b.part)
 				table.insert(cfs, HIDDEN)
