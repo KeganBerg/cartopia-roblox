@@ -7,7 +7,7 @@
   "attributes": {
     "Ready": false,
     "Role": "lite",
-    "Set": "lite",
-    "Pictures": "lite-color-e481942b85,lite-metalness-621be0ed6f,lite-roughness-0bbe237e53,lite-normal-fb52562d7e"
+    "Set": "ld",
+    "Pictures": "ld-color-fb995c4968,ld-metalness-0230990442,ld-roughness-4a7ad4e34a,ld-normal-00828d41ca"
   }
 }

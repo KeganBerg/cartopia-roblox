@@ -10,6 +10,7 @@ export type Priority = "first" | "normal" | "last"
 
 local AT_ONCE = 16 -- loads in flight together
 local TRIES = 4
+local LIMIT = 10 -- seconds before a load that hasn't answered is asked for again
 
 local ORDER = { "first", "normal", "last" }
 local queues: { [string]: { () -> () } } = { first = {}, normal = {}, last = {} }
@@ -49,13 +50,32 @@ function Insert.load(id: number, priority: Priority?): (Model?, string?)
 	table.insert(queues[level], function()
 		local InsertService = game:GetService("InsertService")
 		for attempt = 1, TRIES do
-			local ok, model = pcall(InsertService.LoadAsset, InsertService, id)
-			if ok and model then
-				result = model
+			-- (On its own thread: a load that never answers mustn't keep its place in line for
+			-- good. One that answers late, while another try is out, still counts.)
+			local answered = false
+			task.spawn(function()
+				local ok, model = pcall(InsertService.LoadAsset, InsertService, id)
+				if ok and model then
+					if result then
+						model:Destroy()
+					else
+						result = model
+					end
+				else
+					err = tostring(model)
+				end
+				answered = true
+			end)
+			local since = os.clock()
+			while not answered and not result and os.clock() - since < LIMIT do
+				task.wait()
+			end
+			if result then
 				break
 			end
-			err = tostring(model)
-			if attempt < TRIES then
+			if not answered then
+				err = `no answer in {LIMIT} s`
+			elseif attempt < TRIES then
 				task.wait(attempt)
 			end
 		end

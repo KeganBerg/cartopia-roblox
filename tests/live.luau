@@ -42,6 +42,7 @@ local function setup(opts)
 		filter = function(_, text)
 			return (string.gsub(text, "badword", "#######"))
 		end,
+		span = opts.span,
 	})
 	return live, clock, box
 end
@@ -194,5 +195,38 @@ return function(test)
 		box.storeDown = false
 		live:refresh()
 		assert(#running(live:current(), clock.t) == 1, "the store missed it, so it carries on")
+	end)
+
+	test("live: tornadoes, Hub events and confetti are checked, and keep their own length", function()
+		local busy = false
+		local live, clock = setup({ span = function(kind, now)
+			if kind == "storm" then
+				if busy then
+					return nil, "storm on"
+				end
+				return now + 420000, nil
+			end
+			return nil, nil
+		end })
+		for _, ef in { -1, 6, 1.5, "3" } do
+			local _, why = live:start(OWNER, "storm", 7, { ef = ef })
+			assert(why == "bad strength")
+		end
+		local _, why = live:start(OWNER, "hubevent", 10, { id = "lava" })
+		assert(why == "bad event")
+		assert(live:start(OWNER, "storm", 60, { ef = 5 }))
+		local e = live:current()[1]
+		assert(e.payload.ef == 5 and e.to - e.from == 420000, "the storm's length, not the 60 minutes asked for")
+		busy = true
+		_, why = live:start(OWNER, "storm", 60, { ef = 1 })
+		assert(why == "storm on")
+		assert(live:start(OWNER, "hubevent", 10, { id = "race" }))
+		assert(live:start(OWNER, "confetti", 1, {}))
+		assert(#running(live:current(), clock.t) == 3)
+		-- END ALL leaves the tornado: it blows itself out.
+		clock.t += 1000
+		live:finish(nil)
+		local left = running(live:current(), clock.t)
+		assert(#left == 1 and left[1].kind == "storm")
 	end)
 end

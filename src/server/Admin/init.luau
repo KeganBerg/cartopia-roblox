@@ -28,6 +28,11 @@
 --     "kick"   target, reason        removes them from this server
 --     "flight" target, on            lets them fly (client/Flight) or stops it: the CanFly attribute
 --                                    on their Player, so it ends when they leave. Admins always can.
+--     "place"  target, id            moves target to a place or a secret's way in (shared/Places)
+--     "bring"  target                brings them to the admin, on foot
+--     "bringAll" nil                 brings everyone here who isn't racing; how many came
+--     "unstick" target               takes them safely back to their own town
+--     "size"   target, scale         their avatar tiny, normal or giant until they respawn or drive
 
 local Admin = {}
 Admin.__index = Admin
@@ -41,6 +46,7 @@ Admin.FIELDS = { coins = true, bucks = true, parts = true, xp = true, level = tr
 Admin.MAX = 1e12 -- more than any town will ever hold, and still exact in a double
 Admin.MAX_LEVEL = 200
 Admin.MAX_CRATES = 50
+Admin.SIZES = { [0.5] = true, [1] = true, [2.5] = true } :: { [number]: boolean }
 
 function Admin.isAdmin(userId: any): boolean
 	return type(userId) == "number" and Admin.IDS[userId] == true
@@ -63,6 +69,12 @@ export type Mods = {
 	hub: () -> CFrame,
 	plot: (i: number) -> CFrame?,
 	plots: number,
+	-- Moves the player to a place or a secret's way in: "drive" or "foot", or nil and why not.
+	place: ((player: any, id: string) -> (string?, string?))?,
+	-- Brings the player to stand by another, the n-th of a ring round them: true, or false and why.
+	bring: ((player: any, to: any, n: number) -> (boolean, string?))?,
+	-- Takes the player back to their own town: true, or false and why.
+	unstick: ((player: any) -> (boolean, string?))?,
 	-- Starts Rave Mode as the admin's press of the DJ button would.
 	rave: (player: any) -> (boolean, string?),
 	-- Live events for every server (server/LiveEvents).
@@ -116,7 +128,7 @@ end
 -- One player's line in the panel.
 function Admin._card(self: Admin, p: any): { [string]: any }
 	local m = self.mods
-	local out: { [string]: any } = { userId = p.UserId, name = p.Name, display = p.DisplayName, canFly = p:GetAttribute("CanFly") == true }
+	local out: { [string]: any } = { userId = p.UserId, name = p.Name, display = p.DisplayName, canFly = p:GetAttribute("CanFly") == true, size = p:GetAttribute("HostSize") or 1 }
 	if m.towns:isOpen(p.UserId) then
 		local s = m.towns:save(p.UserId)
 		out.town = s.townName
@@ -169,6 +181,17 @@ function Admin.run(self: Admin, caller: any, op: any, target: any, a: any, b: an
 			return false, why
 		end
 		return true, result
+	elseif op == "bringAll" then
+		if not m.bring then
+			return false, "unknown"
+		end
+		local n = 0
+		for _, p in m.players() do
+			if p.UserId ~= caller.UserId and m.bring(p, caller, n) then
+				n += 1
+			end
+		end
+		return true, n
 	end
 
 	-- Everything else is done to one player in this server, whose town is open.
@@ -186,6 +209,36 @@ function Admin.run(self: Admin, caller: any, op: any, target: any, a: any, b: an
 			return true, true
 		end
 		who:SetAttribute("CanFly", a)
+		return true, a
+	elseif op == "place" then
+		if type(a) ~= "string" or #a > 32 or not m.place then
+			return false, "nowhere"
+		end
+		local how, why = m.place(who, a)
+		return how ~= nil, how or why
+	elseif op == "bring" then
+		if who.UserId == caller.UserId or not m.bring then
+			return false, "nowhere"
+		end
+		return m.bring(who, caller, 0)
+	elseif op == "unstick" then
+		if not m.unstick then
+			return false, "unknown"
+		end
+		return m.unstick(who)
+	elseif op == "size" then
+		if type(a) ~= "number" or not Admin.SIZES[a] then
+			return false, "bad amount"
+		end
+		if who:GetAttribute("Driving") == true then
+			return false, "driving"
+		end
+		local character = who.Character
+		if not character then
+			return false, "no character"
+		end
+		character:ScaleTo(a)
+		who:SetAttribute("HostSize", if a == 1 then nil else a)
 		return true, a
 	elseif op == "kick" then
 		local reason = if type(a) == "string" and #a > 0 then string.sub(a, 1, 120) else "Removed by the game's owner."
@@ -354,6 +407,16 @@ function Admin.start(self: Admin, Players: Players)
 		remote.Parent = holder
 		panel:Clone().Parent = holder
 		holder.Parent = gui
+	end
+	-- A new body is back to its own size.
+	local function sized(p: Player)
+		p.CharacterAdded:Connect(function()
+			p:SetAttribute("HostSize", nil)
+		end)
+	end
+	Players.PlayerAdded:Connect(sized)
+	for _, p in Players:GetPlayers() do
+		sized(p)
 	end
 	Players.PlayerAdded:Connect(give)
 	for _, p in Players:GetPlayers() do

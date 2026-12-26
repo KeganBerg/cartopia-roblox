@@ -99,7 +99,8 @@ export function audit(nodes, { name = '' } = {}) {
     const report = (kind, axis, off, m1, m2) => found.push({ kind, path: p, off: Math.round(off * 10) / 10, m1: Math.round(m1), m2: Math.round(m2), box: box.abs.map(Math.round), axis })
     // A segmented picker or tab strip (equal cells side by side across the box, one lit) is
     // centred by its cells, not by the words in them.
-    const cells = kids(box).filter((c) => c.visible !== false && !c.billboard && c.abs[2] > 0)
+    // (Ui.seg's shade along its top edge and the lit cell's side aren't cells.)
+    const cells = kids(box).filter((c) => c.visible !== false && !c.billboard && c.abs[2] > 0 && !(box.name === 'Seg' && (c.name === 'Inset' || c.name === 'Side')))
     const strip = cells.length >= 2 && (() => {
       const ws = cells.map((c) => c.abs[2]), tot = ws.reduce((a, v) => a + v, 0)
       const same = cells.filter((c) => Math.abs(c.abs[2] - ws[ws.length - 1]) <= 2).length >= cells.length - 1
