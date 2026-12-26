@@ -874,6 +874,11 @@ local function pierPieces(): { Piece }
 			rope({ u, v2 }, { u, v2 + 8 })
 			v2 += 8
 		end
+		-- (The last, shorter span: its ropes used to stop in the air, posts short of the end.)
+		if L - v2 > 1.5 then
+			ropePost(u, v2)
+			rope({ u, v2 }, { u, L })
+		end
 		ropePost(u, L)
 		-- The T-head's shore side, from the walkway out to its end, then its end.
 		local a = PIER_W + 0.6
@@ -881,6 +886,10 @@ local function pierPieces(): { Piece }
 			ropePost(e * a, L + 0.6)
 			rope({ e * a, L + 0.6 }, { e * (a + 8), L + 0.6 })
 			a += 8
+		end
+		if HEAD_W - 0.6 - a > 1.5 then
+			ropePost(e * a, L + 0.6)
+			rope({ e * a, L + 0.6 }, { e * (HEAD_W - 0.6), L + 0.6 })
 		end
 		ropePost(e * (HEAD_W - 0.6), L + 0.6)
 		local endU = e * (HEAD_W - 0.6)
