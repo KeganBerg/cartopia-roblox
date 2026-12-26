@@ -729,6 +729,41 @@ do
 	end
 	Landscape.SUNDOWN_ROAD = pts
 end
+-- The Sundown Badlands' own roads (shared/Desert; desert step 2), out of Cactus Junction across the
+-- open desert, in the desert's frame (u across the +x/+z diagonal, v out along it; driving out, -u
+-- is on your right). Each a Catmull-Rom curve through its points (the first and last only steer
+-- it), a point every STEP studs, its top level with the town's.
+Landscape.DESERT = 3 -- Landscape.road's kind for them
+local DESERT_TOP = SUNDOWN_TOP
+Landscape.DESERT_WAYS = {
+	-- The Gulch Road: on south out of town, past the fork, west by Gulch City to Rattlesnake Canyon.
+	gulch = { { 0, 9600 }, { 0, 9700 }, { 0, 9900 }, { 40, 10100 }, { 240, 10330 }, { 460, 10500 }, { 700, 10580 }, { 1000, 10610 }, { 1400, 10620 }, { 1560, 10600 }, { 1660, 10590 } },
+	-- The Hoodoo Road: off the Gulch Road at the fork, south over the Coyote gorge to Hoodoo Valley.
+	hoodoo = { { 200, 10250 }, { 240, 10330 }, { 230, 10600 }, { 150, 10850 }, { 90, 11000 }, { 80, 11150 }, { 140, 11290 }, { 160, 11370 } },
+	-- The Salt Road: east out of town, along the Bonewhite Salt Flats' edge, on to Bone Ridge.
+	salt = { { 40, 9890 }, { 0, 9890 }, { -200, 9875 }, { -440, 9930 }, { -560, 10080 }, { -580, 10230 }, { -560, 10500 }, { -600, 10750 }, { -800, 10930 }, { -1050, 11070 }, { -1240, 11180 }, { -1300, 11220 } },
+	-- The Mesa Road: west out of town toward the Redrock Mesas (Rally HQ at its end, step 3).
+	mesa = { { -40, 9890 }, { 0, 9890 }, { 200, 9900 }, { 420, 9930 }, { 540, 9990 }, { 600, 10030 } },
+}
+Landscape.DESERT_ROADS = {} :: { [string]: { { number } } }
+for name, ctrl in Landscape.DESERT_WAYS do
+	local pts: { { number } } = {}
+	for i = 2, #ctrl - 2 do
+		local p0, p1, p2, p3 = ctrl[i - 1], ctrl[i], ctrl[i + 1], ctrl[i + 2]
+		local seg = math.sqrt((p2[1] - p1[1]) ^ 2 + (p2[2] - p1[2]) ^ 2)
+		local n = math.max(1, math.ceil(seg / STEP))
+		for k = 0, (if i == #ctrl - 2 then n else n - 1) do
+			local t = k / n
+			local t2, t3 = t * t, t * t * t
+			local function cr(a: number, b: number, c: number, d: number): number
+				return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+			end
+			local u, v = cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2])
+			table.insert(pts, { (v + u) * R2, (v - u) * R2, DESERT_TOP })
+		end
+	end
+	Landscape.DESERT_ROADS[name] = pts
+end
 -- How far along the edges (x, z) is from the +x/+z corner (as cornerAlong, from the other corner).
 function Landscape.sundownAlong(x: number, z: number): number
 	return math.max(Landscape.REACH - x, Landscape.REACH - z)
@@ -773,6 +808,9 @@ for _, road in ROADS do
 end
 bucket(Landscape.OLD_ROAD, Landscape.OLD)
 bucket(Landscape.SUNDOWN_ROAD, Landscape.SUNDOWN)
+for _, road in Landscape.DESERT_ROADS do
+	bucket(road, Landscape.DESERT)
+end
 
 -- The nearest road to (x, z): how far its middle is, its top there (or huge, nil far away), and
 -- which kind of road (Landscape.OLD for the Old Meridian Road, Landscape.SUNDOWN for the Sundown
