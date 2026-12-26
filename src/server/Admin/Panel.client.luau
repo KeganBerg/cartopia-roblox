@@ -654,6 +654,7 @@ local function pageGo(list: Instance, redraw: (boolean?) -> ())
 			end
 		end
 	elseif goTab == "secrets" then
+		note(list, "Going there counts as finding it, prize and all.")
 		for _, p in Places.SECRETS do
 			if not p.deep then
 				place(p.id, p.name, p.icon)
