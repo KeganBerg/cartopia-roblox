@@ -9020,11 +9020,11 @@ do
 		if motion ~= true or calm ~= true or player:GetAttribute("CalmFlashing") ~= false then
 			problem("the accessibility switches didn't set their attributes")
 		end
-		flip(panel(), "Selling a car")
+		flip(panel(), "Ask before selling a car")
 		local askSell = Confirm.prefs.askSell
-		flip(panel(), "Selling a car")
+		flip(panel(), "Ask before selling a car")
 		if askSell ~= false or Confirm.prefs.askSell ~= true then
-			problem("Ask first > Selling a car didn't switch")
+			problem("Ask before selling a car didn't switch")
 		end
 		-- The changes go back to be kept with the account, a moment later.
 		local sent = prefsSent[#prefsSent]

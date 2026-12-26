@@ -285,6 +285,10 @@ local duels = Duels.new({
 	here = function(userId: number): boolean
 		return Players:GetPlayerByUserId(userId) ~= nil and towns:isOpen(userId)
 	end,
+	takes = function(userId: number): boolean
+		local player = Players:GetPlayerByUserId(userId)
+		return player == nil or player:GetAttribute("RaceAsks") ~= false
+	end,
 	wait = function(s: number)
 		task.wait(s)
 	end,
