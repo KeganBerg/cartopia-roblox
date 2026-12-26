@@ -269,6 +269,67 @@ local function inViewSince(since: number, keep: number): number
 	recent = kept
 	return n
 end
+-- Arrived isn't drawn. Roblox's automatic graphics level falls while a join's frames are long, and
+-- the lowest ones draw only 500 or 800 studs out, short of a town seen from above: with every part
+-- and mesh in, the cover lifted on bare ground, and the town came a few seconds later as the level
+-- climbed back, about one step every 2.5 s (Studio 2026-12-26). The level can't be read, but the
+-- triangles drawn show it. drawn() is true once the town's near half has been drawn for long
+-- enough that the level's next step, its far half, has come too.
+local DRAWN_STEP = 2.8 -- seconds from the near half being drawn to the far half
+local DRAWN_RISE = 1.6 -- or the triangles growing this much since (the far half came sooner)
+local DRAWN_MAX = 6 -- seconds step 6 may wait for it: a weak device may stay at the lowest level
+local DRAWN_PART = 6 -- triangles for each of the town's parts in view that say it's drawn at all
+local drawnFrom: number? = nil
+local drawnAt = 0
+local townParts, townPartsAt = 0, 0
+local function drawn(): boolean
+	local ok, tris = pcall(function(): number
+		return game:GetService("Stats").SceneTriangleCount
+	end)
+	if not ok or type(tris) ~= "number" then
+		return true
+	end
+	-- (A level the player picked themselves doesn't move: nothing to wait for.)
+	local okQ, picked = pcall(function(): boolean
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel ~= Enum.SavedQualitySetting.Automatic
+	end)
+	if okQ and picked then
+		return true
+	end
+	local now = os.clock()
+	if now - townPartsAt > 1 then
+		townPartsAt = now
+		townParts = 0
+		local f = myTown()
+		if f then
+			for _, d in f:GetDescendants() do
+				if d:IsA("BasePart") and d.LocalTransparencyModifier < 1 and inView(d) then
+					townParts += 1
+				end
+			end
+		end
+	end
+	if townParts == 0 then
+		drawnFrom = nil
+		return false
+	end
+	if tris < townParts * DRAWN_PART then
+		drawnFrom = nil
+		return false
+	end
+	if not drawnFrom then
+		drawnFrom, drawnAt = now, tris
+	end
+	return now - (drawnFrom :: number) >= DRAWN_STEP or tris >= drawnAt * DRAWN_RISE
+end
+-- (Watched from here, behind the downloads, so a town drawn early costs no wait at the end.)
+local watching = true
+task.spawn(function()
+	while watching do
+		drawn()
+		task.wait(0.2)
+	end
+end)
 -- 4. Its parts streamed in round its middle, and the countryside round it.
 creepTo = 0.58
 screen:set(LABEL, 0.5)
@@ -370,7 +431,8 @@ local settleAt = os.clock()
 waitFor(function()
 	local now = os.clock()
 	if now - settleAt > SETTLE_MAX then
-		return true
+		-- (Once its near half is drawn, the few seconds its far half takes are worth it.)
+		return picking or drawn() or (now - settleAt > DRAWN_MAX and drawnFrom == nil)
 	end
 	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
 	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
@@ -379,7 +441,9 @@ waitFor(function()
 		and workspace:GetAttribute("WorldStarted") == true
 		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
 		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
+		and (picking or drawn())
 end)
+watching = false
 addConn:Disconnect()
 recent = {}
 stepDone("view")
