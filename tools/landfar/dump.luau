@@ -415,14 +415,20 @@ do
 			local slope = math.sqrt(ddx * ddx + ddz * ddz) / 12
 			local sum = { 0, 0, 0 }
 			local k = 0
-			-- (Never over the real ground round it: the lowest of the cell's samples.)
+			-- (Never over the real ground round it: the lowest ground within a whole step, since each
+			-- facet runs a full step to the next point; on the mountains' steep faces the lowest of the
+			-- point's own cell still stood 40 studs proud, Studio 2026-12-26.)
 			local low = s.h
+			for a = -4, 4 do
+				for b = -4, 4 do
+					low = math.min(low, at(x + a * DSTEP / 4, z + b * DSTEP / 4).h)
+				end
+			end
 			for a = 0, 2 do
 				for b = 0, 2 do
 					local px = x + (a - 1) * DSTEP / 3
 					local pz = z + (b - 1) * DSTEP / 3
 					local ps = at(px, pz)
-					low = math.min(low, ps.h)
 					local mat = if Snowcrest.inside(px, pz) then Snowcrest.material(px, pz, ps, slope, season) else Landscape.material(px, pz, ps, slope, season)
 					local c = COLOURS[mat] or meadow
 					sum[1] += c[1]

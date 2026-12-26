@@ -2048,7 +2048,8 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 	if s.road < Landscape.SHOULDER and not Landscape.underBridge(x, z) then
 		-- (The Sundown Gap's verge is the desert's pale gravel, shared/Desert.material.)
 		local _, _, kind = Landscape.road(x, z)
-		return if kind == Landscape.SUNDOWN then "Limestone" else "Pavement"
+		-- (Whitepine Pass's verge is ploughed snow, as up in Snowcrest: no paving showing through.)
+		return if kind == Landscape.SUNDOWN then "Limestone" elseif kind == Landscape.WHITEPINE then "Snow" else "Pavement"
 	end
 	if s.yard and s.yard < 3 then
 		return "Ground"

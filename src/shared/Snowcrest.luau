@@ -290,9 +290,7 @@ function Snow.material(x: number, z: number, s: { h: number, road: number }, slo
 	if s.road < Landscape.ROAD_HALF then
 		return "Asphalt"
 	end
-	if s.road < Landscape.SHOULDER then
-		return "Pavement"
-	end
+	-- (Its verges are ploughed snow, not the farm roads' pale paving: Studio 2026-12-26.)
 	local u, v = Snow.frame(x, z)
 	if Snow.lake(x, z, u, v) > 0.012 and math.abs(s.h - Snow.LAKE.y) < 0.6 then
 		return "Ice"

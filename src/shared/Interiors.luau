@@ -136,7 +136,7 @@ type Kit = {
 }
 -- Where someone can be (client/InsidePeople): at (a, b) facing (fa, fb), sitting on a seat whose
 -- top is `seat` high or standing (nil), as role: "staff" (behind a counter), "guest" (anywhere else).
-export type Spot = { a: number, b: number, turn: number, seat: number?, role: string }
+export type Spot = { a: number, b: number, turn: number, seat: number?, role: string, keep: boolean? }
 
 local Kit = {}
 Kit.__index = Kit
@@ -2998,7 +2998,8 @@ FIT.gasshop = function(kit)
 	for k = 0, 5 do
 		kit:pole("IceCreamTub", -2.2 + (k % 3) * 2.2, 2.2, 16.4 + math.floor(k / 3) * 1.2, 0.7, 0.95, CANDY[(k * 3) % #CANDY + 1], "SmoothPlastic")
 	end
-	gasSign(kit, "FreezerSign", 0, 3.4, 18.3, 4.6, 1.3, "#29b6f6", "ICE CREAM", "#ffffff")
+	-- (Solid, so nobody is stood where their head goes through it: Studio 2026-12-26.)
+	gasSign(kit, "FreezerSign", 0, 3.4, 18.3, 4.6, 1.3, "#29b6f6", "ICE CREAM", "#ffffff").solid = true
 	-- The counter by the door on the right, the till facing the room, a PAY HERE sign over it.
 	counter(kit, W / 2 - 6, 6, 8, "#e9dcc4", GAS_RED)
 	hungSign(kit, W / 2 - 6, 10.4, 8.6, 5, 1.4, "#fdd835", "PAY HERE", GAS_RED)
@@ -3381,9 +3382,25 @@ local function fireplace(kit: Kit, side: number, b: number, wide: number)
 		local p = kit:rod("FireLog", a + side * 0.2, 1.1 + (k == 2 and 0.5 or 0), b - 0.8 + (k % 2) * 1.6 - (k == 2 and 0.8 or 0), 2, 0.6, "#5d4037", "Wood")
 		p.ry = HALF_PI + (k - 1) * 0.3
 	end
-	local f = kit:box("Fire", a + side * 0.1, 0.9, b, 1.2, 2, wide - 1.6, "#ff9a3a", "Neon")
-	f.fire = true
-	f.light = { range = 18, brightness = 1.2, colour = "#ffb067" }
+	-- The flames: tongues of orange round yellow hearts, leaning a little, licking up off the logs
+	-- (not one glowing block, Studio 2026-12-26), the fire's light in the middle one.
+	local tongues = math.max(3, math.floor((wide - 1.6) / 1.1))
+	for k = 0, tongues - 1 do
+		local tb = b - (wide - 2.4) / 2 + k * (wide - 2.4) / (tongues - 1)
+		local tall = 1.1 + kit:r(3600 + k) * 0.9
+		local lean = (kit:r(3620 + k) - 0.5) * 0.4
+		local ta = a + side * (0.1 + kit:r(3610 + k) * 0.3)
+		-- (Each tongue wide at its foot, narrowing in two steps to a tip, leaning a little.)
+		local f = kit:box("Flame", ta, 1.1, tb, 0.7, tall, 0.7, if k % 2 == 0 then "#ff8a2a" else "#ff6f1a", "Neon")
+		f.ry, f.rz, f.t = math.pi / 4, lean, 0.2
+		local m = kit:box("FlameTip", ta, 1.1 + tall * 0.75, tb, 0.42, tall * 0.6, 0.42, "#ffa03a", "Neon")
+		m.ry, m.rz, m.t = math.pi / 4, lean * 1.6, 0.25
+		local heart = kit:box("FlameHeart", ta, 1.05, tb, 0.36, tall * 0.65, 0.36, "#ffd65a", "Neon")
+		heart.ry = math.pi / 4
+		if k == tongues // 2 then
+			heart.light = { range = 18, brightness = 1.2, colour = "#ffb067" }
+		end
+	end
 	kit:box("Embers", a + side * 0.1, 0.62, b, 1.4, 0.3, wide - 1, "#ff6a1a", "Neon")
 	-- A stack of logs by it, a poker and a brush on a stand.
 	for row = 0, 2 do
@@ -3603,53 +3620,94 @@ FIT.tickets = function(kit)
 	chaletRoom(kit, "#8f6a46")
 	-- The ticket counter: a timber front with three glazed windows.
 	local cw = W - 10
-	kit:box("TicketFront", 0, 0.08, D - 6, cw, 4, 1.4, "#7a4e2e", "WoodPlanks", true)
-	kit:box("TicketTop", 0, 4.08, D - 6, cw + 0.4, 0.3, 1.8, "#5a3a22", "Wood")
+	kit:box("TicketFront", 0, 0.08, D - 6, cw, 3.3, 1.4, "#7a4e2e", "WoodPlanks", true)
+	kit:box("TicketTop", 0, 3.38, D - 6, cw + 0.4, 0.3, 1.8, "#5a3a22", "Wood")
 	for k = 0, 2 do
 		local a = -cw / 3 + k * cw / 3
-		kit:box("TicketGlass", a, 4.38, D - 6.1, cw / 3 - 2, 4.4, 0.15, "#cfe8f7", "Glass").t = 0.55
+		kit:box("TicketGlass", a, 3.68, D - 6.1, cw / 3 - 2, 5.1, 0.15, "#cfe8f7", "Glass").t = 0.55
 		kit:box("TicketFrame", a, 8.78, D - 6.1, cw / 3 - 1.4, 0.4, 0.4, "#5a3a22", "Wood")
-		kit:box("TicketSlot", a, 4.38, D - 6.5, 1.6, 0.25, 0.8, "#3a2617", "Wood")
-		local n = kit:box("WindowNum", a, 9.4, D - 6.15, 1.6, 1.4, 0.15, "#7a1f1f")
+		kit:box("TicketSlot", a, 3.68, D - 6.5, 1.6, 0.25, 0.8, "#3a2617", "Wood")
+		-- (Its number on a plate at the top of its glass, clear of the lift map over the windows.)
+		local n = kit:box("WindowNum", a, 7.1, D - 6.25, 1.4, 1.3, 0.1, "#7a1f1f")
 		n.text, n.tc, n.font = tostring(k + 1), "#fff4e0", "LuckiestGuy"
-		kit:spot(a, D - 4, 0, -1, nil, "staff")
-		monitor(kit, a + 1.6, 4.38, D - 4.6, -1, 0, 1.6, 1.1, "#7cc6f2")
+		-- (One clerk is the shop's staff; the other two windows have clerks of their own, always in.)
+		kit:spot(a, D - 4, 0, -1, nil, if k == 0 then "staff" else "work")
+		if k > 0 then
+			kit.spots[#kit.spots].keep = true
+		end
+		monitor(kit, a + 1.6, 3.68, D - 4.6, -1, 0, 1.6, 1.1, "#7cc6f2")
 	end
 	for _, e in { -1, 1 } do
-		kit:box("TicketPost", e * cw / 2, 4.38, D - 6.1, 0.5, 4.8, 0.5, "#5a3a22", "Wood")
+		kit:box("TicketPost", e * cw / 2, 3.68, D - 6.1, 0.5, 5.5, 0.5, "#5a3a22", "Wood")
 	end
-	-- The lift map: a painted board of the mountain over the windows.
+	-- The lift map: a painted board of the mountain over the windows, every line and tag inside its
+	-- sky (Studio 2026-12-26: lines ran off its edges, tags off it and over each other).
 	local mw = math.min(W - 12, 26)
-	kit:box("MapFrame", 0, 10.2, D - 0.6, mw + 0.8, 4.6, 0.3, "#5a3a22", "Wood")
-	kit:box("MapSky", 0, 10.6, D - 0.8, mw, 3.8, 0.1, "#cfe8f7")
-	for k = 0, 4 do
-		local pa = -mw / 2 + 2 + k * (mw - 4) / 4
-		local ph = 1.6 + (k % 2) * 1.4 + (if k == 3 then 0.8 else 0)
-		local p = kit:box("MapPeak", pa, 10.6, D - 0.86, 4.6, ph, 0.06, "#8fa3b8")
-		p.rz = 0
-		kit:box("MapSnowcap", pa, 10.6 + ph - 0.6, D - 0.9, 2, 0.6, 0.06, "#ffffff")
+	local MV = D - 0.6 -- the board's face
+	local SKY0, SKY1 = 10.4, 13.9
+	kit:box("MapFrame", 0, 10, MV, mw + 0.8, 5.1, 0.3, "#5a3a22", "Wood")
+	kit:box("MapSky", 0, SKY0, MV - 0.2, mw, SKY1 - SKY0, 0.1, "#cfe8f7")
+	-- Peaks: squares stood on a corner, the back row bigger, white caps on their tips.
+	local peaks: { { at: number, half: number, c: string } } = {
+		{ at = -0.32, half = 1.6, c = "#8fa3b8" },
+		{ at = 0.02, half = 1.75, c = "#7d93aa" },
+		{ at = 0.34, half = 1.55, c = "#8fa3b8" },
+		{ at = -0.15, half = 1.15, c = "#9fb2c5" },
+		{ at = 0.19, half = 1.1, c = "#9fb2c5" },
+	}
+	for i, pk in peaks do
+		local pa, half = pk.at * mw, pk.half
+		local front = i > 3
+		local cy = SKY0 + 0.15 + half
+		local sz = half * math.sqrt(2)
+		local p = kit:box("MapPeak", pa, cy - sz / 2, MV - (if front then 0.3 else 0.26), sz, sz, 0.05, pk.c)
+		p.rz = math.pi / 4
+		local cap = 0.95
+		local c = kit:box("MapSnowcap", pa, cy + half - cap * math.sqrt(2) / 2 - cap / 2, MV - (if front then 0.34 else 0.3), cap, cap, 0.05, "#ffffff")
+		c.rz = math.pi / 4
 	end
-	kit:box("MapLift", 2, 11.6, D - 0.95, 10, 0.18, 0.04, "#f2c230").rz = 0.28
-	kit:box("MapGondola", 6, 12.2, D - 0.95, 12, 0.18, 0.04, "#e84393").rz = 0.32
-	kit:box("MapRun", -1, 11.4, D - 0.95, 8, 0.15, 0.04, "#43a047").rz = -0.2
-	kit:box("MapRun", 5, 11.8, D - 0.95, 9, 0.15, 0.04, "#1e88e5").rz = -0.35
-	kit:box("MapRun", 9, 12.2, D - 0.95, 8, 0.15, 0.04, "#212121").rz = -0.5
-	local t = kit:box("MapTitle", 0, 13.6, D - 1.05, mw - 4, 0.9, 0.1, "#7a1f1f")
+	-- The valley floor along the bottom, in front of the peaks' feet.
+	kit:box("MapValley", 0, SKY0, MV - 0.38, mw, 0.75, 0.05, "#f4f7fa")
+	-- Lifts and runs: each a stroke from one point to another on the board, kept inside the sky.
+	local function stroke(n: string, a0: number, y0: number, a1: number, y1: number, th: number, c: string)
+		local len = math.sqrt((a1 - a0) ^ 2 + (y1 - y0) ^ 2)
+		local p = kit:box(n, (a0 + a1) / 2, (y0 + y1) / 2 - th / 2, MV - 0.42, len, th, 0.04, c)
+		p.rz = math.atan2(y1 - y0, a1 - a0)
+	end
+	local lifts: { { from: number, to: number, c: string } } = {
+		{ from = -0.36, to = -0.3, c = "#f2c230" }, -- the chairlift up the left peak
+		{ from = -0.05, to = 0.02, c = "#e84393" }, -- the gondola up Mount Halvard
+		{ from = 0.27, to = 0.34, c = "#f2c230" }, -- the drag up the right
+	}
+	for k, L in lifts do
+		local a0, a1 = L.from * mw, L.to * mw
+		local top = SKY0 + 0.15 + peaks[k].half * 2 - 0.55
+		stroke("MapLift", a0 - 1.4, SKY0 + 0.45, a1, top, 0.16, L.c)
+		local tag = kit:box("MapTag", a1 + 0.75, top - 0.35, MV - 0.46, 0.8, 0.8, 0.05, L.c)
+		tag.text, tag.tc, tag.font = tostring(k), "#1b1b1b", "LuckiestGuy"
+	end
+	stroke("MapRun", -0.3 * mw, SKY0 + 2.6, -0.2 * mw, SKY0 + 0.5, 0.13, "#43a047")
+	stroke("MapRun", 0.03 * mw, SKY0 + 2.9, 0.12 * mw, SKY0 + 0.5, 0.13, "#1e88e5")
+	stroke("MapRun", 0.35 * mw, SKY0 + 2.5, 0.42 * mw, SKY0 + 0.6, 0.13, "#212121")
+	local t = kit:box("MapTitle", 0, 14.05, MV - 0.25, mw - 4, 0.8, 0.1, "#7a1f1f")
 	t.text, t.tc, t.font = "SNOWCREST PEAKS", "#fff4e0", "LuckiestGuy"
 end
 
 MORE.tickets = function(kit)
 	local W, D = kit.W, kit.D
-	-- Lockers down the right wall, numbered, a bench in front.
+	-- Lockers down the right wall: one steel cabinet, its doors in an even grid (Studio 2026-12-26:
+	-- separate boxes looked uneven and ran into each other), a bench in front.
 	local la = W / 2 - 1.4
 	local n = math.floor((D - 12) / 2)
+	local b0, b1 = 5, 5 + n * 2
+	kit:box("LockerCabinet", la + 0.1, 0.08, (b0 + b1) / 2, 1.7, 9, b1 - b0, "#1a3f63", "Metal", true)
+	kit:box("LockerTop", la, 9.08, (b0 + b1) / 2, 2, 0.25, b1 - b0 + 0.3, "#163a5c", "Metal")
 	for k = 0, n - 1 do
-		local b = 6 + k * 2
+		local b = b0 + 1 + k * 2
 		for row = 0, 2 do
-			local p = kit:box("Locker", la, 0.08 + row * 3, b, 1.8, 2.9, 1.9, if (k + row) % 2 == 0 then "#1f4e79" else "#2b5f8f", "Metal")
-			p.solid = row == 0
-			kit:box("LockerVent", la - 0.92, 1.8 + row * 3, b, 0.05, 0.6, 1.2, "#163a5c", "Metal")
-			kit:box("LockerKey", la - 0.94, 1.2 + row * 3, b + 0.5, 0.05, 0.3, 0.2, "#c9a227", "Metal")
+			kit:box("LockerDoor", la - 0.8, 0.28 + row * 2.95, b, 0.1, 2.75, 1.8, if (k + row) % 2 == 0 then "#1f4e79" else "#2b5f8f", "Metal")
+			kit:box("LockerVent", la - 0.87, 1.9 + row * 2.95, b, 0.05, 0.6, 1.2, "#163a5c", "Metal")
+			kit:box("LockerKey", la - 0.89, 1.3 + row * 2.95, b + 0.55, 0.05, 0.3, 0.2, "#c9a227", "Metal")
 		end
 	end
 	kit:legged("LockerBench", la - 4, 0.08, 6 + n, 2, 2, n * 2 - 2, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
@@ -3666,7 +3724,7 @@ MORE.tickets = function(kit)
 	kit:spot(-4, D - 10, 0, 1)
 	kit:spot(0, D - 10.4, 0, 1)
 	-- Opening hours, a sign for the lifts, a ski rack by the door, benches on the left.
-	poster(kit, 1, 4.5, 8.4, 3.4, 3.6, "#fff4e0", "LIFTS 8 TO 5")
+	poster(kit, -1, 4.5, 8.4, 3.4, 3.6, "#fff4e0", "LIFTS 8 TO 5")
 	kit:legged("Bench", -W / 2 + 2.6, 0.08, 12, 2.2, 2, 8, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
 	kit:spot(-W / 2 + 2.6, 10, 1, 0, 2.1)
 	skiRack(kit, -1, 16, D - 9, 11)
@@ -3681,18 +3739,29 @@ end
 FIT.gear = function(kit)
 	local W, D = kit.W, kit.D
 	chaletRoom(kit, "#a07a52")
-	-- Jacket rails: two free-standing rails down the middle.
-	for _, ra in { -5, 5 } do
-		kit:pole("RailPost", ra, 0.08, 8, 6, 0.3, "#3a3f45", "Metal")
-		kit:pole("RailPost", ra, 0.08, 18, 6, 0.3, "#3a3f45", "Metal")
-		local r = kit:rod("JacketRail", ra, 6, 13, 10, 0.25, "#3a3f45", "Metal")
+	-- Jacket rails: two free-standing rails either side of the aisle to the till (wide apart, short,
+	-- so the cashier shows from the door), each jacket on its hanger with sleeves, a zip and a hood,
+	-- room between them (Studio 2026-12-26: packed slabs, into the posts, hiding the cashier).
+	for _, ra in { -7.5, 7.5 } do
+		kit:pole("RailPost", ra, 0.08, 7, 6.2, 0.3, "#3a3f45", "Metal")
+		kit:pole("RailPost", ra, 0.08, 16, 6.2, 0.3, "#3a3f45", "Metal")
+		kit:pole("RailFoot", ra, 0.08, 7, 0.2, 1.4, "#3a3f45", "Metal")
+		kit:pole("RailFoot", ra, 0.08, 16, 0.2, 1.4, "#3a3f45", "Metal")
+		local r = kit:rod("JacketRail", ra, 6.1, 11.5, 9, 0.22, "#3a3f45", "Metal")
 		r.ry = HALF_PI
-		for k = 0, 8 do
-			local b = 8.6 + k * 1.1
-			local c = SKI[(k + (ra > 0 and 4 or 0)) % #SKI + 1]
-			kit:box("Jacket", ra, 2.6, b, 2.2, 3.2, 0.55, c, "Fabric")
-			kit:box("JacketHood", ra, 5.5, b, 1.2, 0.6, 0.5, c, "Fabric")
-			kit:box("Hanger", ra, 5.8, b, 0.15, 0.4, 0.1, "#9e9e9e", "Metal")
+		for k = 0, 5 do
+			local b = 8 + k * 1.4
+			local c = SKI[(k + (ra > 0 and 3 or 0)) % #SKI + 1]
+			kit:box("Hanger", ra, 5.55, b, 1.6, 0.12, 0.08, "#9e9e9e", "Metal")
+			kit:box("HangerHook", ra, 5.67, b, 0.1, 0.45, 0.08, "#9e9e9e", "Metal")
+			kit:box("Jacket", ra, 2.55, b, 1.7, 2.95, 0.42, c, "SmoothPlastic")
+			for _, e in { -1, 1 } do
+				kit:box("JacketSleeve", ra + e * 1.02, 2.7, b, 0.34, 2.6, 0.36, c, "SmoothPlastic")
+				kit:box("JacketCuff", ra + e * 1.02, 2.5, b, 0.36, 0.25, 0.38, "#263238", "Fabric")
+			end
+			kit:box("JacketHood", ra, 5.2, b, 1.0, 0.4, 0.4, c, "SmoothPlastic")
+			kit:box("JacketZip", ra, 2.8, b, 0.08, 2.6, 0.47, "#263238", "Metal")
+			kit:box("JacketHem", ra, 2.5, b, 1.76, 0.24, 0.5, "#263238", "Fabric")
 		end
 	end
 	-- The helmet and goggle wall along the left.
@@ -3852,10 +3921,11 @@ FIT.inn = function(kit)
 	chaletRoom(kit, "#7d5636")
 	-- Reception at the back right.
 	local ra = W / 2 - 12
-	kit:box("Reception", ra, 0.08, D - 7, 14, 4, 2.2, "#6b4428", "WoodPlanks", true)
-	kit:box("ReceptionTop", ra, 4.08, D - 7, 14.4, 0.3, 2.6, "#4a2e1a", "Wood")
-	kit:pole("Bell", ra - 3, 4.38, D - 7.4, 0.5, 0.7, "#c9a227", "Metal")
-	kit:box("Ledger", ra + 2, 4.38, D - 7.3, 1.8, 0.2, 1.3, "#7a1f1f", "Leather")
+	-- (Counter height, as every shop's: a taller desk hid the receptionist to the chin, Studio 2026-12-26.)
+	kit:box("Reception", ra, 0.08, D - 7, 14, 3.34, 2.2, "#6b4428", "WoodPlanks", true)
+	kit:box("ReceptionTop", ra, 3.42, D - 7, 14.4, 0.3, 2.6, "#4a2e1a", "Wood")
+	kit:pole("Bell", ra - 3, 3.72, D - 7.4, 0.5, 0.7, "#c9a227", "Metal")
+	kit:box("Ledger", ra + 2, 3.72, D - 7.3, 1.8, 0.2, 1.3, "#7a1f1f", "Leather")
 	kit:spot(ra, D - 5, 0, -1, nil, "staff")
 	-- The key board behind it: hooks with brass keys and wooden tags.
 	kit:box("KeyBoard", ra, 6.4, D - 0.6, 8, 5, 0.3, "#5a3a22", "Wood")
@@ -3910,13 +3980,37 @@ MORE.inn = function(kit)
 	kit:box("Pendulum", ca - 0.85, 3.6, 6, 0.05, 2.4, 0.3, "#c9a227", "Metal")
 	kit:box("PortraitFrame", pa, 8, D - 0.6, 4.4, 5, 0.3, "#c9a227", "Wood")
 	kit:box("Portrait", pa, 8.4, D - 0.78, 3.6, 4.2, 0.1, "#2d4a3e")
-	kit:ball("MarmotBody", pa, 9.8, D - 0.85, 2, "#8d5a2b")
-	kit:ball("MarmotHead", pa, 11.1, D - 0.9, 1.3, "#9c6a3a")
-	for _, e in { -0.5, 0.5 } do
-		kit:ball("MarmotEye", pa + e * 0.9, 11.3, D - 1.45, 0.2, "#1b1b1b")
+	-- The marmot painted flat on the canvas, in layers of discs (a body, a pale belly, a round head
+	-- with ears and muzzle, eyes shut in sleep, a striped nightcap flopping over): Studio 2026-12-26
+	-- found the old balls-and-box marmot crude, its cap floating off its head.
+	local function disc(n: string, a: number, y: number, layer: number, dia: number, c: string): Piece
+		local p = kit:rod(n, a, y, D - 0.86 - layer * 0.03, 0.02, dia, c)
+		p.ry = HALF_PI
+		return p
 	end
-	kit:box("MarmotNightcap", pa + 0.2, 11.9, D - 0.95, 1.2, 0.8, 0.2, "#c62828").rz = -0.4
-	kit:box("PortraitPlate", pa, 7.2, D - 0.82, 2.4, 0.5, 0.06, "#c9a227", "Metal")
+	kit:box("PortraitSky", pa, 10.3, D - 0.84, 3.5, 2.2, 0.01, "#3f6b5c")
+	disc("MarmotBody", pa, 9.75, 0, 2.6, "#8d5a2b")
+	disc("MarmotBelly", pa, 9.55, 1, 1.6, "#c99a62")
+	for _, e in { -1, 1 } do
+		disc("MarmotEar", pa + e * 0.62, 11.85, 0, 0.5, "#7a4b22")
+		disc("MarmotEarIn", pa + e * 0.62, 11.85, 1, 0.26, "#d79a8a")
+		disc("MarmotPaw", pa + e * 0.55, 9.0, 2, 0.5, "#7a4b22")
+	end
+	disc("MarmotHead", pa, 11.25, 1, 1.6, "#9c6a3a")
+	disc("MarmotMuzzle", pa, 11.0, 2, 0.75, "#e0c093")
+	disc("MarmotNose", pa, 11.15, 3, 0.22, "#2b1a12")
+	for _, e in { -1, 1 } do
+		-- (Shut: a short dark stroke each, a sleepy marmot.)
+		kit:box("MarmotEye", pa + e * 0.36, 11.42, D - 0.98, 0.34, 0.07, 0.02, "#1b1b1b")
+	end
+	-- The nightcap: a red cone (a square on its corner, its lower half behind the head) with a
+	-- white band round the brow and a pompom on the tip, drooping to one side.
+	local cap = kit:box("MarmotNightcap", pa + 0.15, 11.55, D - 0.89, 1.15, 1.15, 0.02, "#c62828")
+	cap.rz = math.pi / 4 + 0.25
+	kit:box("MarmotCapBand", pa, 11.86, D - 0.95, 1.5, 0.24, 0.02, "#f4f1ea")
+	disc("MarmotPompom", pa + 0.62, 12.6, 3, 0.36, "#f4f1ea")
+	local plate = kit:box("PortraitPlate", pa, 7.2, D - 0.82, 3, 0.55, 0.06, "#c9a227", "Metal")
+	plate.text, plate.tc, plate.font = "BARON SNOOZE", "#3b2a20", "LuckiestGuy"
 	-- Painted mountains in gilt frames either side, a brass sconce between each and the portrait.
 	if W >= 46 then
 		for _, e in { -1, 1 } do
@@ -3929,10 +4023,10 @@ MORE.inn = function(kit)
 				kit:box("PaintedSnow", ma - 1.8 + k * 1.8, 7 + h - 0.45, D - 0.85, 1.2, 0.45, 0.04, "#ffffff")
 			end
 			kit:box("PaintedPines", ma, 7, D - 0.88, 5.4, 0.5, 0.04, "#2f5d3a")
-			local sa = pa + e * 4.4
-			kit:box("SconcePlate", sa, 9.4, D - 0.65, 0.5, 0.9, 0.1, "#c9a227", "Metal")
-			kit:box("SconceArm", sa, 9.7, D - 1, 0.15, 0.15, 0.7, "#c9a227", "Metal")
-			kit:pole("SconceShade", sa, 9.9, D - 1.35, 0.8, 0.7, "#fff1cc")
+			local sca = pa + e * 4.4
+			kit:box("SconcePlate", sca, 9.4, D - 0.65, 0.5, 0.9, 0.1, "#c9a227", "Metal")
+			kit:box("SconceArm", sca, 9.7, D - 1, 0.15, 0.15, 0.7, "#c9a227", "Metal")
+			kit:pole("SconceShade", sca, 9.9, D - 1.35, 0.8, 0.7, "#fff1cc")
 		end
 	end
 	kit:box("CoatRail", W / 2 - 0.7, 7.4, 12, 0.3, 0.4, 6, "#5a3a22", "Wood")

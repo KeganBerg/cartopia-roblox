@@ -415,7 +415,9 @@ function Town.units(): { { [string]: any } }
 	local out = {}
 	for i, shop in Town.SHOPS do
 		local x, z, yaw = shopFrame(shop)
-		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, kind = shop.kind, seed = 96000 + i * 41, name = shop.name, sign = { name = shop.name, font = "LuckiestGuy", tc = shop.tc } })
+		-- (No name board hung inside the glass: the chalets' carved sign outside says it, and inside the
+		-- board crowded the band over the windows, Studio 2026-12-26.)
+		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, kind = shop.kind, seed = 96000 + i * 41, name = shop.name })
 	end
 	local F = Town.FUEL
 	local fx, fz = at(F.martA, F.martB)
@@ -540,10 +542,23 @@ local function treePieces(): { Piece }
 		local t = k / tiers
 		local r = 11 * (1 - t) + 1.6
 		local y = 4 + t * (H - 8)
-		box(out, "TreeTier", "Cylinder", 0, y + 2.6, 0, 5.2, r * 2, r * 2, if k % 2 == 0 then "#255c35" else "#2c6a3e", "Grass", { lod = "both", rz = HALF_PI })
-		box(out, "TreeTierTop", "Cylinder", 0, y + 5.3, 0, 0.6, r * 1.5, r * 1.5, "#2f7244", "Grass", { lod = "near", rz = HALF_PI })
-		-- (Snow on each tier's shelf, round the foot of the one above.)
-		box(out, "TreeSnow", "Cylinder", 0, y + 5.4, 0, 0.3, r * 2 - 0.4, r * 2 - 0.4, SNOW, "Snow", { lod = "fine", rz = HALF_PI })
+		-- Each tier a skirt of boughs sloping out and down (a ring of wedges round a core), so the
+		-- tree reads as a cone of branches, not a stack of discs (Studio 2026-12-26).
+		local rIn = r * 0.42
+		local green = if k % 2 == 0 then "#255c35" else "#2c6a3e"
+		post(out, "TreeCore", 0, y, 0, 5.4, rIn * 2, green, "Grass", { lod = "both" })
+		local N = 14
+		for f = 0, N - 1 do
+			local a = (f + (k % 2) * 0.5) / N * math.pi * 2
+			local ca, sa = math.cos(a), math.sin(a)
+			local mid = (r + rIn) / 2
+			box(out, "TreeBough", "Wedge", ca * mid, y + 2.7, sa * mid, 2 * r * math.tan(math.pi / N) + 0.5, 5.4, r - rIn + 0.2, if f % 3 == 0 then "#2f7244" else green, "Grass", { lod = "both", ry = math.atan2(-ca, -sa) })
+			-- (Snow lying on the upper half of every other bough: the same slope, a little proud of it.)
+			if f % 2 == 0 then
+				local sd = (r - rIn + 0.2) * 0.45
+				box(out, "TreeSnow", "Wedge", ca * (rIn - 0.1 + sd / 2), y + 5.4 - 5.4 * 0.45 / 2 + 0.22, sa * (rIn - 0.1 + sd / 2), r * math.tan(math.pi / N) + 0.3, 5.4 * 0.45, sd, SNOW, "Snow", { lod = "fine", ry = math.atan2(-ca, -sa) })
+			end
+		end
 		local n = math.floor(6 + r * 1.2)
 		local below = if k > 0 then 4 + (k - 1) / tiers * (H - 8) + 5.2 else -math.huge
 		for i = 0, n - 1 do
@@ -553,9 +568,12 @@ local function treePieces(): { Piece }
 			if y + 1.4 + (i % 3) * 1.2 - 0.3 < below then
 				continue
 			end
-			box(out, "TreeLight", "Ball", ca * (r + 0.05), y + 1.4 + (i % 3) * 1.2, sa * (r + 0.05), 0.6, 0.6, 0.6, bulbs[(i + k) % #bulbs + 1], "SmoothPlastic", { lod = "fine", lamp = bulbs[(i + k) % #bulbs + 1] })
+			-- (On the boughs' slope at its height: the skirt narrows from r at its foot to rIn on top.)
+			local hh = 1.4 + (i % 3) * 1.2
+			local sr = r - (r - rIn) * hh / 5.4 + 0.15
+			box(out, "TreeLight", "Ball", ca * sr, y + hh, sa * sr, 0.6, 0.6, 0.6, bulbs[(i + k) % #bulbs + 1], "SmoothPlastic", { lod = "fine", lamp = bulbs[(i + k) % #bulbs + 1] })
 			if i % 2 == 0 then
-				box(out, "Bauble", "Ball", ca * (r - 0.3), y + 0.7, sa * (r - 0.3), 1.2, 1.2, 1.2, balls[(i // 2 + k) % #balls + 1], "Glass", { lod = "near" })
+				box(out, "Bauble", "Ball", ca * (r - 0.5), y - 0.45, sa * (r - 0.5), 1.2, 1.2, 1.2, balls[(i // 2 + k) % #balls + 1], "Glass", { lod = "near" })
 			end
 		end
 	end
@@ -631,7 +649,7 @@ local function plazaThings(): { Piece }
 		for _, e in { -4.6, 4.6 } do
 			box(out, "MapPost", "Block", a + e, 3.6, b, 0.8, 7.2, 0.8, "#5a3a22", "Wood", { lod = "near", solid = true })
 		end
-		box(out, "MapBoard", "Block", a, 5, b - 0.1, 8.4, 4.6, 0.3, "#24452f", "Wood", { lod = "near", text = "ALPENGLOW\nVILLAGE", tc = "#ffe9b0", font = "LuckiestGuy", ry = math.pi })
+		box(out, "MapBoard", "Block", a, 5, b - 0.1, 8.4, 4.6, 0.3, "#24452f", "Wood", { lod = "near", text = "ALPENGLOW\nVILLAGE", tc = "#ffe9b0", font = "LuckiestGuy", both = true, ry = math.pi })
 		box(out, "MapRoof", "Wedge", a, 7.95, b - 0.6, 10.4, 1.3, 1.3, "#5a3a22", "WoodPlanks", { lod = "near", ry = math.pi })
 		box(out, "MapRoof", "Wedge", a, 7.95, b + 0.6, 10.4, 1.3, 1.3, "#5a3a22", "WoodPlanks", { lod = "near" })
 		box(out, "MapRoofSnow", "Block", a, 8.7, b, 10.2, 0.35, 1.4, SNOW, "Snow", { lod = "fine" })
@@ -887,7 +905,7 @@ local function galleryPieces(len: number): { Piece }
 	-- (Frame: the gallery's middle on the road, +z along the road, +x across.)
 	box(out, "GalleryWall", "Block", -WD - 1.2, H / 2, 0, 2.4, H, len, CONC, "Concrete", { lod = "both", solid = true })
 	box(out, "GalleryRoof", "Block", 0, H + 0.9, 0, WD * 2 + 5, 1.8, len, CONC, "Concrete", { lod = "both", solid = true })
-	box(out, "GalleryFill", "Wedge", -WD - 3, H + 3.4, 0, 4, 3.2, len, "#d9dde1", "Snow", { lod = "both", ry = -HALF_PI })
+	box(out, "GalleryFill", "Wedge", -WD - 0.4, H + 3.4, 0, len, 3.2, 4, "#d9dde1", "Snow", { lod = "both", ry = -HALF_PI })
 	box(out, "GallerySnow", "Block", 0.8, H + 2.2, 0, WD * 2 + 2.6, 0.9, len - 0.6, SNOW, "Snow", { lod = "both" })
 	local n = math.floor(len / 10)
 	for k = 0, n do
@@ -906,7 +924,7 @@ local function galleryPieces(len: number): { Piece }
 	box(out, "GalleryKerb", "Block", -WD + 0.4, 0.4, 0, 0.8, 0.8, len, "#d8d4cc", "Concrete", { lod = "near" })
 	for _, s in { -1, 1 } do
 		box(out, "PortalBand", "Block", 0, H + 0.9, s * (len / 2 + 0.1), WD * 2 + 5.2, 1.9, 0.2, "#f2c230", "SmoothPlastic", { lod = "near" })
-		box(out, "PortalSign", "Block", -1, H - 1.2, s * (len / 2 + 0.2), 16, 2, 0.25, "#24452f", "Wood", { lod = "near", text = "WHITEPINE PASS", tc = "#ffe9b0", font = "LuckiestGuy", ry = if s < 0 then 0 else math.pi })
+		box(out, "PortalSign", "Block", -1, H - 1.2, s * (len / 2 + 0.2), 16, 2, 0.25, "#24452f", "Wood", { lod = "near", text = "WHITEPINE PASS", tc = "#ffe9b0", font = "LuckiestGuy", both = true, ry = if s < 0 then 0 else math.pi })
 		-- Icicles along the portal's lip.
 		for k = 0, 11 do
 			local x = -WD + k * (WD * 2 + 2) / 11
