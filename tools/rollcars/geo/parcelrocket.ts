@@ -44,10 +44,10 @@ export function parcelrocketGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     glassRing(0.38, 0.38, 0.41, 0.35, 0.56, true),
     glassRing(0.45, 0.375, 0.405, 0.35, 0.48, true),
     glassRing(0.5, 0.37, 0.4, 0.352, 0.43, true),
-  ], 5)
+  ].reverse(), 5)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
   canopy(k, h, glass, { roof: [0.3, 0.15], pillar: [0.5, 0.3], belt: [0.49, 0.16] })
-  cabin(k, h, { seatY: 0.27, seatZ: 0.22, dashZ: 0.44, dashY: 0.42, x: 0.15 })
+  cabin(k, h, { seatY: 0.41, seatZ: 0.24, dashZ: 0.43, dashY: 0.43, x: 0.15, back: 0.13 })
 
   // Roof: a spoiler over the back doors, a slim amber light bar over the screen.
   if (!fit.spoiler) {
