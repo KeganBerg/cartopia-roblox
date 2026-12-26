@@ -19,16 +19,18 @@ local LIFT = 0.3
 Paint.VARIANT = "CarPaint"
 local COAT_REFLECT = 0.03
 
-local coatReady: boolean? = nil
+-- Remembered once it's ready; until then asked again each time, since on a client MaterialService's
+-- variants can replicate after the first cars are painted.
+local coatReady = false
 local function coat(): boolean
-	if coatReady == nil then
+	if not coatReady then
 		local ok, yes = pcall(function()
 			local v = game:GetService("MaterialService"):FindFirstChild(Paint.VARIANT)
 			return v ~= nil and v:IsA("MaterialVariant") and v:GetAttribute("Ready") == true
 		end)
 		coatReady = ok and yes == true
 	end
-	return coatReady == true
+	return coatReady
 end
 
 -- Whether gloss paint wears the flake clear coat on this server or client.
