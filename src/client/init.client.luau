@@ -184,6 +184,11 @@ require(script.Cove).start()
 step("Cove")
 -- The Catacombs: Old Silas, the shack in the woods, the gate in the sewer and the four levels
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
+-- (The Neon theme, free for everyone, goes in before it: shared/NeonTown.)
+do
+	local Shared = ReplicatedStorage:WaitForChild("Shared");
+	(require(Shared:WaitForChild("NeonTown")) :: any).add(require(Shared:WaitForChild("Game"):WaitForChild("cityLook")))
+end
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 step("Inferno")
 require(script.Catacombs).start()
