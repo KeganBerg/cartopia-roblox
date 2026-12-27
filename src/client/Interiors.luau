@@ -247,7 +247,7 @@ function InteriorsClient.start()
 			table.insert(all, u)
 		end
 		-- (The shops of Velora in 1955, shared/PastTown.)
-		for _, u in PastTown.units() do
+		for _, u in if Past.OPEN then PastTown.units() else {} do
 			table.insert(all, u)
 		end
 		for _, u in all do

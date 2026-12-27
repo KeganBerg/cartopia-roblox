@@ -221,6 +221,10 @@ step("DesertLife")
 -- snowfall while you're there (client/Snowcrest).
 require(script.Snowcrest).start()
 step("Snowcrest")
+-- The Lost Valley behind the farms' south-west cliffs: its vine gate and always-summer look
+-- (client/LostValley; nothing while it's closed).
+require(script.LostValley).start()
+step("LostValley")
 -- Its three timed ski runs (client/SkiRuns; the skiing itself, client/Skiing, starts with
 -- client/GetIn, whose buttons it shares).
 require(script.SkiRuns).start()

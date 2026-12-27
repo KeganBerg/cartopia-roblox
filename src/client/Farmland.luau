@@ -39,6 +39,7 @@ local IslandJungle = require(Shared:WaitForChild("IslandJungle")) :: any
 local IslandCover = require(Shared:WaitForChild("IslandCover")) :: any
 local IslandSites = require(Shared:WaitForChild("IslandSites")) :: any
 local IslandTemple = require(Shared:WaitForChild("IslandTemple")) :: any
+local LostValley = require(Shared:WaitForChild("LostValley")) :: any
 local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local RoadPaint = require(Shared:WaitForChild("RoadPaint")) :: any
 local DesertSites = require(Shared:WaitForChild("DesertSites")) :: any
@@ -59,6 +60,7 @@ local DesertHQ = require(Shared:WaitForChild("DesertHQ")) :: any
 local DesertCover = require(Shared:WaitForChild("DesertCover")) :: any
 local DesertQuests = require(Shared:WaitForChild("DesertQuests")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
+local Past = require(Shared:WaitForChild("Past")) :: any
 local Route55 = require(Shared:WaitForChild("Route55")) :: any
 local PastTown = require(Shared:WaitForChild("PastTown")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
@@ -154,6 +156,7 @@ type Farm = {
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
 	close: number?, -- how near its detail is built, if nearer than NEAR (CLOSE_LOW on phones)
 	wide: boolean?, -- a wide landmark block: its fine pieces from further off (WIDE_FINE)
+	valley: boolean?, -- in the Lost Valley, shut in by its cliffs: only while the player's in there too
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
 	-- meshes were on their way: built again once they're here.
 	redo: boolean?,
@@ -546,6 +549,8 @@ local liveCells: { [number]: any } = {}
 
 -- (Things that move and are drawn from the same pieces: client/SnowLifts' chairs and cabins.)
 Farmland.makePart = make
+-- Whether the player's in the Lost Valley or its tunnel (client/LostValley says).
+Farmland.valley = false
 
 -- The animals grazing in the fields within reach of p, drawn up close right now: { kind, at }
 -- (client/PlaceSounds calls the moos and baas from them). Birds aren't counted.
@@ -713,9 +718,22 @@ function Farmland.start()
 		-- round its valley (shared/SnowPlaces), its lifts (shared/SnowLifts), what stands along its
 		-- ski runs (shared/SnowSlopes), its ice races' gates and boards (shared/IceRaces), the lake's stand
 		-- and tower (shared/SnowLake), Eagle Leap (shared/SnowLeapSite), its secret (shared/ValePlaces) and its pinewoods (shared/SnowWoods).
-		-- (And the country roads' painted lines, shared/RoadPaint; the road to 1955,
-		-- shared/Route55; and Velora as it was then, shared/PastTown, far off from it all.)
-		for _, list in { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots(), Route55.spots(), PastTown.spots() } do
+		-- (And the country roads' painted lines, shared/RoadPaint.)
+		local places = { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() }
+		if LostValley.OPEN then
+			-- The Lost Valley behind the south-west cliffs: its gate, tunnel, camp and ruins
+			-- (shared/ValleyPlaces), its temple (shared/ValleyTemple) and its jungle (shared/ValleyJungle).
+			for _, name in { "ValleyPlaces", "ValleyTemple", "ValleyJungle" } do
+				table.insert(places, (require(Shared:WaitForChild(name)) :: any).spots())
+			end
+		end
+		if Past.OPEN then
+			-- The road to 1955 (shared/Route55), and Velora as it was then (shared/PastTown), far off
+			-- from it all.
+			table.insert(places, Route55.spots())
+			table.insert(places, PastTown.spots())
+		end
+		for _, list in places do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {
@@ -728,8 +746,9 @@ function Farmland.start()
 					city = s.city,
 					wide = s.wide,
 					close = s.close,
-					midAt = if s.hill then HILL_MID else nil,
-					outMid = if s.hill then HILL_OUT_MID else nil,
+					midAt = if s.far then math.huge elseif s.hill then HILL_MID else nil,
+					outMid = if s.far then math.huge elseif s.hill then HILL_OUT_MID else nil,
+					valley = s.valley,
 					tag = s.tag,
 				})
 			end
@@ -1099,7 +1118,7 @@ function Farmland.start()
 					return math.max(d, math.abs(ny - at.Y) * 0.5)
 				end
 				for _, f in farms do
-					local d = far(f.at)
+					local d = if f.valley and not Farmland.valley then math.huge else far(f.at)
 					place(f, d)
 					-- (Well away and nothing of it being built: its pieces go till they're needed.)
 					if f.make and f.pieces and f ~= busy and not queue[f] and not f.near and not f.fine and d > OUT_NEAR + KEEP_PIECES then

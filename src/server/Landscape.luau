@@ -21,6 +21,7 @@ local FishingDeck = require(Shared:WaitForChild("FishingDeck")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
+local Valley = require(Shared:WaitForChild("LostValley")) :: any
 local GroundBlend = require(Shared:WaitForChild("GroundBlend")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
@@ -31,8 +32,14 @@ local Wires = require(Shared:WaitForChild("Wires")) :: any
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
 -- level neighbours).
 -- (And the Sundown Badlands' past its +x/+z corner, shared/Desert; Snowcrest Peaks' past its
--- +x/-z corner, shared/Snowcrest.)
+-- +x/-z corner, shared/Snowcrest; the Lost Valley's behind its -x/+z corner's cliffs, shared/LostValley.)
+local function valleyAt(x: number, z: number): boolean
+	return Valley.OPEN and Valley.near(x, z)
+end
 local function sampleAt(x: number, z: number): any
+	if valleyAt(x, z) then
+		return Valley.sample(x, z)
+	end
 	if math.max(math.abs(x), math.abs(z)) > Land.REACH then
 		if Edge.near(x, z, 40) then
 			return Edge.sample(x, z)
@@ -46,9 +53,12 @@ local function sampleAt(x: number, z: number): any
 end
 local function insideAt(x: number, z: number): boolean
 	-- (Not beside the highway past its exits: its ground is parts there, shared/MetroEdge.ground.)
-	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z) or Snowcrest.inside(x, z)
+	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z) or Snowcrest.inside(x, z) or valleyAt(x, z)
 end
 local function materialAt(x: number, z: number, s: any, slope: number, season: string?): string
+	if valleyAt(x, z) then
+		return Valley.material(x, z, s, slope, season)
+	end
 	if Edge.inside(x, z) then
 		return Edge.material(x, z, s, slope, season)
 	end
@@ -157,8 +167,13 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local lakes: { { number } } = {}
 	local yards: { { number } } = {}
 	local any = false
+	-- (The Lost Valley's: how far its river and its paths are, shared/LostValley.)
+	local lost = Valley.OPEN and Valley.near(x0 + CHUNK * V / 2, z0 + CHUNK * V / 2, CHUNK * V)
+	local rivers: { { number } } = {}
+	local paths: { { number } } = {}
 	for i = 1, ns do
 		local hr, rr, lr, yr = {}, {}, {}, {}
+		local vr: { number }, pr: { number } = {}, {}
 		for j = 1, ns do
 			local x, z = x0 + (i - 2) * SAMPLE * V, z0 + (j - 2) * SAMPLE * V
 			if insideAt(x, z) or insideAt(x + SAMPLE * V, z + SAMPLE * V) then
@@ -166,8 +181,12 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			end
 			local s = sampleAt(x, z)
 			hr[j], rr[j], lr[j], yr[j] = s.h, s.road, s.lake, math.min(s.yard or 1000, 1000)
+			if lost then
+				vr[j], pr[j] = math.min(s.river or 200, 200), math.min(s.path or 200, 200)
+			end
 		end
 		hs[i], roads[i], lakes[i], yards[i] = hr, rr, lr, yr
+		rivers[i], paths[i] = vr, pr
 	end
 	if not any then
 		return
@@ -208,6 +227,13 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- The Lucky Strike Mine's hill over its tunnel (by column): its top and what it's made of there.
 	-- (Cut open to the sky, the tunnel left a slot up the whole cliff over its portal, audit 2026-12-26.)
 	local overTop: { [number]: number }, overMat: { [number]: Enum.Material } = {}, {}
+	-- ... and how far up it starts (the Lost Valley's tunnel's arched roof; the mine's is level).
+	local overFrom: { [number]: number } = {}
+	-- The Lost Valley's river, over its columns.
+	local levels: { [number]: number } = {}
+	-- ... and the columns beside its tunnel, whose sides show inside it: bare rock, never the snow on top.
+	local beside: { [number]: number } = {} -- (up to this height)
+	local boring = lost and Valley.nearTunnel(x0 + CHUNK * V / 2, z0 + CHUNK * V / 2, CHUNK * V)
 	-- Winter: where the lake is iced over, the ice's fill height (see Land.iceLine).
 	local frozen = season == "winter"
 	local icy: { { number } } = {}
@@ -277,8 +303,30 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					if hill.h > h + Desert.MINE_ROOF then
 						local key = u * CHUNK + v + 1
 						overTop[key] = hill.h
+						overFrom[key] = h + Desert.MINE_ROOF
 						overMat[key] = MATERIALS[materialAt(x, z, hill, 1.5, season)] or Enum.Material.Rock
 						top = math.max(top, hill.h)
+					end
+				end
+			end
+			local side = math.huge -- the tunnel's floor beside this column
+			if boring then
+				local floor, roof = Valley.bore(x, z)
+				if floor and roof then
+					local key = u * CHUNK + v + 1
+					if h > roof + Valley.TUNNEL_SKIN then
+						overTop[key], overFrom[key] = h, roof
+						overMat[key] = MATERIALS[materialAt(x, z, { h = h, road = 9999, lake = 9 }, 1.5, season)] or Enum.Material.Rock
+						top = math.max(top, h)
+					end
+					h = floor
+					apron = true
+				else
+					for _, n in { { V, 0 }, { -V, 0 }, { 0, V }, { 0, -V }, { V, V }, { -V, -V }, { V, -V }, { -V, V } } do
+						side = math.min(side, Valley.bore(x + n[1], z + n[2]) or math.huge)
+					end
+					if side < h - 14 then
+						beside[u * CHUNK + v + 1] = side + Valley.TUNNEL_HIGH + 6
 					end
 				end
 			end
@@ -288,8 +336,11 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			-- (There the road's own distance too: filled in between samples, some of them over the
 			-- tunnel where the old road is under the mountain, it read far off the road and laid a
 			-- strip of snow across the road at each mouth, Studio 2026-12-21.)
-			local s = { h = h, road = if exact then exact.road else at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
-			local m = MATERIALS[materialAt(x, z, s, slope, season)] or Enum.Material.Grass
+			local s: any = { h = h, road = if exact then exact.road else at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
+			if lost then
+				s.river, s.path = at(rivers, u, v), at(paths, u, v)
+			end
+			local m = MATERIALS[if apron and boring then Valley.tunnelFloor(x, z, season) else materialAt(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
 			if frozen then
 				-- Winter: the lake is ice (Terrain Ice), out to a ragged line up its shores (Land.iceLine, not the
@@ -304,10 +355,16 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					end
 				end
 			end
+			local level = if lost and not apron and valleyAt(x, z) then Valley.water(x, z, h) else nil
+			if level then
+				water = true
+				levels[u * CHUNK + v + 1] = level
+				top = math.max(top, level)
+			end
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
 			-- (The diagonal neighbours too: down a cliff running diagonally, the desert's are, the shell's
 			-- voxels only met corner to corner, which drew as rows of dark holes, Studio 2026-12-26.)
-			local low = math.min(h, l, r, dn, up, H[u + 1][v + 1], H[u + 1][v + 3], H[u + 3][v + 1], H[u + 3][v + 3]) - 12
+			local low = math.min(h, l, r, dn, up, H[u + 1][v + 1], H[u + 1][v + 3], H[u + 3][v + 1], H[u + 3][v + 3], side) - 12
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
 			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
 			top = math.max(top, if water or ir[v + 1] then math.max(h, Land.WATER) else h)
@@ -355,6 +412,8 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			local ice = icy[u][v]
 			local br, bf = boreRoof[u][v], boreFloor[u][v]
 			local over = overTop[(u - 1) * CHUNK + v]
+			local from = overFrom[(u - 1) * CHUNK + v]
+			local WATER = levels[(u - 1) * CHUNK + v] or Land.WATER
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
@@ -375,10 +434,10 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				if hi <= floor then
 					continue
 				end
-				if over and lo >= h + Desert.MINE_ROOF then
+				if over and from and lo >= from then
 					local solid = math.clamp((over - SURFACE_LIFT - lo) / V, 0, 1)
 					if solid > 0 then
-						material[u][y][v], occupancy[u][y][v] = overMat[(u - 1) * CHUNK + v], solid
+						material[u][y][v], occupancy[u][y][v] = if boring and over - hi > V * 1.5 and lo < from + 14 then Enum.Material.Rock else overMat[(u - 1) * CHUNK + v], solid
 					end
 					continue
 				end
@@ -391,7 +450,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					-- The top two voxels are the surface's material; under that, rock (cuttings
 					-- show stone) except under roads, which sit on packed ground.
 					local deep = h - hi > V * 1.5
-					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone elseif m == Enum.Material.Snow or m == Enum.Material.Slate then m else Enum.Material.Rock
+					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone elseif (m == Enum.Material.Snow or m == Enum.Material.Slate) and not (lo < (beside[(u - 1) * CHUNK + v] or -math.huge)) then m else Enum.Material.Rock
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end
@@ -401,7 +460,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 						-- foot kept a darker stone, along a zigzag line, Studio 2026-12-26.)
 						local cx, cz = x0 + (u - 1) * V + V / 2, z0 + (v - 1) * V + V / 2
 						local m2 = math.max(math.abs(cx), math.abs(cz))
-						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
+						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 and not (lost and valleyAt(cx, cz)) then
 							-- The rim's sheer faces on the land's side (the far side faces nothing):
 							-- layered, not one plain fill.
 							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]
@@ -418,9 +477,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					else
 						material[u][y][v], occupancy[u][y][v] = fill, solid
 					end
-				elseif water and lo < Land.WATER then
-					local level = math.clamp((Land.WATER - lo) / V, 0, 1)
-					material[u][y][v], occupancy[u][y][v] = Water, if hi >= Land.WATER then level else 1
+				elseif water and lo < WATER then
+					local level = math.clamp((WATER - lo) / V, 0, 1)
+					material[u][y][v], occupancy[u][y][v] = Water, if hi >= WATER then level else 1
 				end
 			end
 		end
@@ -702,7 +761,18 @@ local function rimWall(parent: Instance)
 	m.Name = "RimWall"
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local THICK, LOW, HIGH = 8, -60, 900
-	for _, w in Land.rimWall() do
+	local walls: { { number } } = Land.rimWall()
+	if Valley.OPEN then
+		-- (Open at the Vine Gate; the Lost Valley's own wall round its cliffs' foot: shared/LostValley.)
+		local rim = walls
+		walls = Valley.walls()
+		for _, w in rim do
+			for _, cut in Valley.opened(w) do
+				table.insert(walls, cut)
+			end
+		end
+	end
+	for _, w in walls do
 		local x0, z0, x1, z1 = w[1], w[2], w[3], w[4]
 		local dx, dz = x1 - x0, z1 - z0
 		local len = math.sqrt(dx * dx + dz * dz)
@@ -974,6 +1044,23 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 					sz += S
 				end
 				sx += S
+			end
+			-- And the Lost Valley behind the -x/+z corner (shared/LostValley), last of all.
+			if Valley.OPEN then
+				local W = Valley.R + Valley.OUT + 120
+				local vx = math.floor((Valley.X - W) / S) * S
+				while vx < Valley.X + W do
+					local vz = math.floor((Valley.Z - W) / S) * S
+					while vz < Valley.Z + W do
+						local mine = vx < lo or vx >= hi or vz < lo or vz >= hi
+						if mine and Valley.near(vx + S / 2, vz + S / 2, S * 0.75) then
+							-- (Nearest the ledge first.)
+							table.insert(chunks, { vx, vz, 3e9 + math.abs(vx + S / 2 - Valley.LEDGE.x) + math.abs(vz + S / 2 - Valley.LEDGE.z) })
+						end
+						vz += S
+					end
+					vx += S
+				end
 			end
 			table.sort(chunks, function(a, b)
 				return a[3] < b[3]

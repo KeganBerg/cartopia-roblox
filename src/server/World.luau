@@ -30,6 +30,10 @@ local Fireworks = if roblox
 local TreasureStand = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TreasureStand")) :: any
 	else nil
+-- The Lost Valley behind the -x/+z corner's cliffs, for the gap in the world's edge walls there.
+local LostValley = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("LostValley")) :: any
+	else (require :: any)("../shared/LostValley")
 local MeadowLand = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MeadowLand")) :: any
 	else nil
@@ -263,6 +267,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- (And of the +x/-z corner, where Whitepine Pass runs out through its gorge to Snowcrest Peaks:
 	-- shared/Snowcrest's walls carry on along the gorge, the same width as the desert's canyon.)
 	local WHITEPINE_GAP = 58
+	-- (And round the -x/+z corner, where the Lost Valley's near end reaches in: its own wall stands
+	-- round it, shared/LostValley, and rock behind that.)
+	local LOST_GAP = if LostValley.OPEN then 280 else 0
 	for side = 0, 3 do
 		for k = 0, n - 1 do
 			local a, b = -reach + k * size, -reach + (k + 1) * size
@@ -275,6 +282,12 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			end
 			if side == 0 and k == 0 then
 				a += WHITEPINE_GAP
+			end
+			if side == 1 and k == 0 then
+				a += LOST_GAP
+			end
+			if side == 2 and k == n - 1 then
+				b -= LOST_GAP
 			end
 			if side == 3 and k == n - 1 then
 				b -= WHITEPINE_GAP
