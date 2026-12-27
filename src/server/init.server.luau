@@ -3562,6 +3562,7 @@ do
 				return ok
 			end,
 		}
+		(GetIn :: any).findPay = findOpts.pay -- (server/CliffLab pays its golds the same way)
 		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes } do
 			local okS, errS = pcall((require(module) :: any).start, remotes, findOpts)
 			if not okS then
@@ -3629,6 +3630,28 @@ do
 			end
 		else
 			warn(`Comet Vault: {vale}`)
+		end
+	end
+	-- Halloran's Lab in the south cliffs (server/CliffLab, shared/CliffLab): the truck's signal, five
+	-- experiments, the gravity wheel and the last run, kept with the side quests (its quest "clifflab"
+	-- pays the prize); Kegan's gold prizes (10,000 coins for each experiment's first gold time; all
+	-- five: 75,000 coins, 750 gems and the Gravity Breaker title).
+	do
+		local G = GetIn :: any
+		local okL, lab = pcall((require(script.CliffLab) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			pay = G.findPay,
+			giveTitle = raceTitle,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+		})
+		if okL and lab then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or lab:busy(player.UserId)
+			end
+		else
+			warn(`Cliff lab: {lab}`)
 		end
 	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
