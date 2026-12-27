@@ -1,5 +1,5 @@
 --!strict
--- Inside the Temple of the Stone Serpent (shared/Serpent has the rules): its first four rooms, each a
+-- Inside the Temple of the Stone Serpent (shared/Serpent has the rules): its rooms, each a
 -- hollow of its own far under the Lost Valley, stepped into behind a fade (client/Serpent builds a
 -- room as you're about to go in and clears it once you've gone). A room is a frame { x, y, z } whose z
 -- runs from the way in to the way out; everything's a list of pieces in shared/IslandKit's shape
@@ -10,6 +10,7 @@
 --   idol      the idol on its altar, nine stones on stands, a bronze balance between them
 --   boulder   a run downhill with four forks, half of the branches walled up
 --   cisterns  three great stone cisterns at the foot of a shaft, the way out high above
+--   (the last three are drawn in shared/SerpentDeep, the drive out in shared/SerpentCoil)
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -50,6 +51,11 @@ do
 	room("idol", -6420, -110, 6400, 42, -8, 96, -8, 46)
 	room("boulder", -6540, -90, 6300, 38, -8, 470, -56, 30)
 	room("cisterns", -6660, -190, 6400, 40, -8, 86, -12, 84)
+	room("watchers", -6780, -110, 6400, 42, -8, 170, -8, 42)
+	room("halls", -6940, -110, 6400, 106, -8, 148, -8, 40)
+	room("heart", -7110, -110, 6400, 52, -8, 138, -8, 46)
+	-- (The way out, with the Basilisk: shared/SerpentCoil.)
+	room("coil", -6700, -290, 7000, 78, -8, 151, -12, 186)
 end
 function Rooms.where(x: number, y: number, z: number): string?
 	if y > -40 then
@@ -176,7 +182,7 @@ local function wall(out: Out, a: { number }, b: { number }, H: number, to: { num
 				local w = W * (if q == 0 then cut else 1 - cut)
 				local at = i * W + (if q == 0 then w / 2 else W * cut + w / 2)
 				local out_ = 0.15 + 0.5 * hash(seed + i, r * 5 + q)
-				put("WallStone", "Block", at, foot + 2.4 + (r + 0.5) * h, out_ / 2, w - 0.35, h - 0.35, out_ + 0.5, pick(STONE, seed + i * 5 + q, r), "Limestone", "near")
+				put("WallStone", "Block", at, foot + 2.4 + (r + 0.5) * h, out_ / 2, w - 0.35, h - 0.35 - seed % 7 * 0.031, out_ + 0.5, pick(STONE, seed + i * 5 + q, r), "Limestone", "near")
 			end
 		end
 		local r = hash(seed + i, 77)
@@ -267,7 +273,7 @@ local function doorway(out: Out, u: number, y: number, v: number, s: number)
 	box(out, "DoorLintel", "Block", u, y + H + 1.3, v + s * 0.9, W + 8, 2.8, 3, STONE[1], "Limestone", { lod = "near" })
 	box(out, "DoorLintelBand", "Block", u, y + H + 1.3, v + s * 2.5, W + 6, 1, 0.3, GOLD, "Slate", { lod = "near" })
 	box(out, "DoorStep", "Block", u, y + H + 3.3, v + s * 0.8, W + 3, 1.4, 2.6, STONE[4], "Limestone", { lod = "near" })
-	Temple.head(out, u, y + H + 2.6, v - s * 1.2, if s > 0 then 0 else math.pi, 0.24, 0.3, "near")
+	Temple.mask(out, u, y + H + 2.6, v - s * 1.2, if s > 0 then 0 else math.pi, 0.24, 0.3, "near")
 end
 -- The door's leaf, round the middle of its foot, its carving on +v's side (s = 1) or -v's.
 function Rooms.door(s: number): Out
@@ -422,7 +428,7 @@ local function idolRoom(): Out
 		torch(out, s * U, 13, 48, -s, 0, 1.6)
 		-- The darts' mouths: little serpents' heads along the walls.
 		for k = 0, 4 do
-			Temple.head(out, s * (U - 0.2), 7.5, 17 + k * 15, -s * HALF_PI, 0.13, 0.55, "near")
+			Temple.mask(out, s * (U - 0.2), 7.5, 17 + k * 15, -s * HALF_PI, 0.13, 0.55, "near")
 		end
 		brazier(out, s * 15, 60)
 		pots(out, s * 32, 78, s + 4)
@@ -780,7 +786,7 @@ local function cisterns(): Out
 			box(out, "TideLine", "Block", s * (U - 0.9), 12 + k * 11, L / 2, 0.3, 0.5, L, if k == 3 then GOLD else JADE[2], "Slate", { lod = "near" })
 		end
 		-- The great spouts the flood comes from.
-		Temple.head(out, s * (U - 1), 24, 30, -s * HALF_PI, 0.4, 0.7, "near")
+		Temple.mask(out, s * (U - 1), 24, 30, -s * HALF_PI, 0.4, 0.7, "near")
 	end
 	-- The ledge high up, before the way out.
 	box(out, "LedgeSlab", "Block", 0, CI.ledge - 1.5, (CI.ledgeV + L) / 2, U * 2, 3, L - CI.ledgeV, STONE[4], "Cobblestone", { lod = "near", solid = true })
@@ -815,7 +821,8 @@ local function cisterns(): Out
 	return out
 end
 -- A cistern `size` measures deep, round the middle of its foot: a ring of staves, open at the front with a
--- pane of crystal so the water shows, a gold notch for every measure. (Its front is -v.)
+-- pane of crystal so the water shows, a gold notch for every measure. (Its front is -v. The pane isn't
+-- the Glass material: Roblox draws nothing see-through behind that, and the water is.)
 function Rooms.tank(size: number): Out
 	local out: Out = {}
 	local T = Rooms.TANK
@@ -831,7 +838,7 @@ function Rooms.tank(size: number): Out
 		end
 		box(out, "TankRim", "Block", math.sin(a) * R, h + 0.3, math.cos(a) * R, 2.95, 1, 2, if k % 2 == 0 then JADE[1] else JADE[2], "Marble", { lod = "near", ry = a })
 	end
-	box(out, "TankPane", "Block", 0, h / 2 + 0.6, -R * 0.86, 9, h - 1.2, 0.3, "#cfeee6", "Glass", { lod = "near", t = 0.72, solid = true })
+	box(out, "TankPane", "Block", 0, h / 2 + 0.6, -R * 0.86, 9, h - 1.2, 0.3, "#cfeee6", "SmoothPlastic", { lod = "near", t = 0.86, solid = true })
 	for _, s in { -1, 1 } do
 		box(out, "TankPost", "Block", s * 4.9, h / 2 + 0.3, -R * 0.82, 1.2, h, 1.6, STONE[3], "Limestone", { lod = "near", solid = true })
 	end
@@ -860,6 +867,31 @@ end
 -- ---- All of them ---------------------------------------------------------------------------------------------
 
 local MAKE = { walls = walls, idol = idolRoom, boulder = run, cisterns = cisterns } :: { [string]: () -> Out }
+local HANDED = {
+	Serpent = Serpent,
+	Temple = Temple,
+	box = box,
+	post = post,
+	rod = rod,
+	hash = hash,
+	pick = pick,
+	floor = floor,
+	wall = wall,
+	ceiling = ceiling,
+	torch = torch,
+	column = column,
+	pots = pots,
+	rubble = rubble,
+	endWall = endWall,
+	brazier = brazier,
+	hanging = hanging,
+	doorway = doorway,
+}
+for _, file in { "SerpentDeep", "SerpentCoil" } do
+	for id, make in shared(file)(Rooms, HANDED) do
+		MAKE[id] = make
+	end
+end
 function Rooms.pieces(id: string): Out
 	return MAKE[id]()
 end
@@ -869,12 +901,19 @@ Rooms.IN = {
 	idol = { u = 0, y = 0, v = 8 },
 	boulder = { u = 0, y = 0, v = 8 },
 	cisterns = { u = 0, y = 0, v = 8 },
+	watchers = { u = 0, y = 0, v = 8 },
+	halls = { u = 0, y = 0, v = 8 },
+	heart = { u = 0, y = 0, v = 8 },
+	coil = { u = 0, y = 0, v = 9 },
 } :: { [string]: { u: number, y: number, v: number } }
 Rooms.OUT = {
 	walls = { u = 0, y = 0, v = WH.len, s = -1 },
 	idol = { u = 0, y = 0, v = ID.len, s = -1 },
 	boulder = { u = 0, y = Rooms.runY(BR.len), v = BR.len, s = -1 },
 	cisterns = { u = 0, y = CI.ledge, v = CI.len, s = -1 },
+	watchers = { u = 0, y = 0, v = Serpent.WATCH.len, s = -1 },
+	halls = { u = 0, y = 0, v = Rooms.HALL.len, s = -1 },
+	heart = { u = 0, y = 0, v = Rooms.HEART.len, s = -1 },
 } :: { [string]: { u: number, y: number, v: number, s: number } }
 
 return Rooms

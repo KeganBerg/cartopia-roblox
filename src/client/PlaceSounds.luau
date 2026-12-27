@@ -54,6 +54,10 @@ local PRESETS = {
 	valeIce = { bed = "iceCave", music = "iceCaveMusic", calls = { "ice", "drip" } },
 	-- The Temple of the Stone Serpent (client/Serpent): dripping stone and low, far-off music.
 	serpent = { bed = "sewer", music = "iceCaveMusic", calls = { "drip" } },
+	-- The Lost Valley round it (client/LostValley): birds by day, and the river.
+	valley = { calls = {} },
+	valleyBirds = { bed = "valleyBirds", calls = {} },
+	valleyRiver = { bed = "valleyRiver", calls = {} },
 	-- The Catacombs' four levels, under the sewers (client/Catacombs; the Inferno's lava bed is its
 	-- own loop there).
 	catacombs = { bed = "catacombs", music = "sewerMusic", calls = { "drip" } },
