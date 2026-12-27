@@ -1870,6 +1870,8 @@ SideQuests.LOOKS = {
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
 	-- Old Bertil at Hollowmere Lodge's front desk since 1931 (the Comet Vault's first clue).
 	bertil = { skin = "#e9c3a3", shirt = "#f5f0e1", pants = "#2b2b2b", top = "jacket", coat = "#6e2323", glasses = true, hair = "short", hairColour = "#e6e6e6", beard = "#efefef", pose = "hold" },
+	-- Pilar Quill, the mapmaker camped in the Lost Valley (client/Serpent).
+	quill = { skin = "#b97a56", shirt = "#e9dcc0", pants = "#6b5a3e", top = "jacket", coat = "#4f7a5a", glasses = true, hair = "short", hairColour = "#5b3a24", hat = "sun", hatColour = "#c9a86a", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }
 -- The story cast's looks (shared/Story).
