@@ -83,7 +83,9 @@ local PRESETS = {
 	sandglass = { bed = "catacombs", music = "iceCaveMusic", calls = {} },
 	-- Snowcrest Peaks (client/SnowLife): a hush of mountain wind.
 	snowcrest = { bed = "snowWind", calls = {} },
-	-- Velora in 1955 (client/PastLife): up the radio mast, the wind.
+	-- Velora in 1955 (client/PastLife): crickets and a radio playing slow jazz; up the radio mast,
+	-- the wind.
+	past = { bed = "pastEvening", music = "pastMusic", calls = {} },
 	pastMast = { bed = "mastWind", calls = {} },
 }
 function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, calls: { string }?)
