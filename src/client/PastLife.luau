@@ -55,7 +55,7 @@ type Ride = {
 	lamps: { Light },
 	lit: boolean,
 }
-type Still = { model: Model, detail: any, at: Vector3 }
+type Still = { model: Model, detail: any, at: Vector3, home: CFrame, block: Part, truck: number?, gone: boolean }
 type Soul = {
 	w: any?, -- a Walker
 	s: any?, -- or a Stander
@@ -67,6 +67,13 @@ type Soul = {
 	shown: boolean,
 	clear: number, -- how see-through they're drawn just now
 }
+
+-- Set by client/PastRun: anything else in the streets that traffic stops for, by name ({ x, z, r });
+-- which of the dozen trucks aren't in their bays; and the streets cleared of traffic ("main": only
+-- the cars that use Main Street, "all": every one).
+PastLife.extra = {} :: { [string]: { x: number, z: number, r: number } }
+PastLife.hidden = {} :: { [number]: boolean }
+PastLife.cleared = nil :: string?
 
 local rides: { Ride } = {}
 local stills: { Still } = {}
@@ -105,8 +112,10 @@ local function headlights(model: Model): { Light }
 	return { l }
 end
 
+PastLife.headlights = headlights -- (client/PastRun's cars have them too)
+
 -- An unseen box round a parked car, so nobody walks or drives through it.
-local function bumper(at: CFrame, model: Model, parent: Instance)
+local function bumper(at: CFrame, model: Model, parent: Instance): Part
 	local size = model:GetExtentsSize()
 	local p = Instance.new("Part")
 	p.Name = "ParkedCar"
@@ -117,6 +126,7 @@ local function bumper(at: CFrame, model: Model, parent: Instance)
 	p.CanTouch, p.CanQuery = false, false
 	p.CastShadow = false
 	p.Parent = parent
+	return p
 end
 
 local function buildCars(parent: Folder)
@@ -146,8 +156,7 @@ local function buildCars(parent: Folder)
 			local at = townCFrame(s.a, s.b, Past.Y, s.yaw + ((i * 7) % 5 - 2) * 0.012)
 			m:PivotTo(at)
 			m.Parent = parent
-			bumper(at, m, parent)
-			table.insert(stills, { model = m, detail = detail, at = at.Position })
+			table.insert(stills, { model = m, detail = detail, at = at.Position, home = at, block = bumper(at, m, parent), truck = s.truck, gone = false })
 		end
 		if i % 4 == 0 then
 			task.wait()
@@ -191,6 +200,9 @@ local function inTheWay(): { { x: number, z: number, r: number } }
 			table.insert(out, { x = root.Position.X, z = root.Position.Z, r = if seated then 7 else 2 })
 		end
 	end
+	for _, e in PastLife.extra do
+		table.insert(out, e)
+	end
 	return out
 end
 
@@ -206,9 +218,31 @@ local function ahead(at: CFrame, x: number, z: number, r: number): number?
 	return nil
 end
 
+-- How clear of traffic the road is ahead of something at `at` (0 to 1).
+function PastLife.room(at: CFrame): number
+	local room = 1
+	for _, o in rides do
+		if o.shown then
+			local d = ahead(at, o.at.X, o.at.Z, 5)
+			if d then
+				room = math.min(room, math.clamp((d - 2) / 10, 0, 1))
+			end
+		end
+	end
+	return room
+end
+
 local function driveCars(t: number, dt: number, eye: Vector3)
 	local people = inTheWay()
 	for i, r in rides do
+		if PastLife.cleared == "all" or (PastLife.cleared == "main" and r.c.way <= 2) then
+			if r.shown then
+				r.shown = false
+				r.model:PivotTo(HIDDEN)
+			end
+			r.at, r.late, r.go = HIDDEN, 0, 1
+			continue
+		end
 		-- What pace it can go at: up to its time, or a little over to make some up.
 		local want = if r.late > 0 then 1.4 else 1
 		for _, p in people do
@@ -278,6 +312,12 @@ local function driveCars(t: number, dt: number, eye: Vector3)
 		end
 	end
 	for _, s in stills do
+		local gone = s.truck ~= nil and PastLife.hidden[s.truck] == true
+		if gone ~= s.gone then
+			s.gone = gone
+			s.model:PivotTo(if gone then HIDDEN else s.home)
+			s.block.CanCollide = not gone
+		end
 		CarDetail.lod(s.detail, (s.at - eye).Magnitude)
 	end
 end

@@ -35,6 +35,8 @@ Trip.LOANS = {
 	{ id = "past2", model = "svc:pickup55", name = "FARMHAND", color = "#a8332a", pi = 56, a = Places.BARN.a + 50, b = -27, yaw = 0 },
 	{ id = "past3", model = "svc:wagon55", name = "WOODY WAGON", color = "#e3c65b", pi = 58, a = Places.BARN.a + 62, b = -27, yaw = 0 },
 } :: { Loan }
+-- The Tomorrow herself, once she's found (server/PastCase lends her).
+Trip.TOMORROW = { id = "past55", model = "tomorrow", name = "THE TOMORROW", pi = 143 }
 Trip.LOAN_REACH = 16 -- how close to one you have to be
 
 function Trip.loan(id: any): Loan?
@@ -44,6 +46,11 @@ function Trip.loan(id: any): Loan?
 		end
 	end
 	return nil
+end
+
+-- Whether a rental's one of 1955's.
+function Trip.lent(id: any): boolean
+	return id == Trip.TOMORROW.id or Trip.loan(id) ~= nil
 end
 
 -- Where a borrowed car's set down: on the road before its spot, facing the town.
@@ -77,9 +84,8 @@ function Trip.sample(list: { Sample }, t: number, s: number)
 	end
 end
 
--- Whether those samples show a run at the line fast enough to open the wall.
-function Trip.fast(list: { Sample }): boolean
-	local need = Route55.NEED / Route55.MPH * ALLOW
+-- The fastest those samples show, over SPAN (studs a second), and how far along they got.
+local function fastest(list: { Sample }): (number, number)
 	local best, far = 0, 0
 	local j = 1
 	for i, p in list do
@@ -95,7 +101,22 @@ function Trip.fast(list: { Sample }): boolean
 			end
 		end
 	end
-	return best >= need and far > Route55.LINE - 60
+	return best, far
+end
+
+-- Whether those samples show a run at the line fast enough to open the wall.
+function Trip.fast(list: { Sample }): boolean
+	local best, far = fastest(list)
+	return best >= Route55.NEED / Route55.MPH * ALLOW and far > Route55.LINE - 60
+end
+-- ... and whether a run down Main Street (how far east they were) was fast enough to get home on.
+function Trip.homeward(list: { Sample }): boolean
+	return (fastest(list)) >= Route55.NEED / Route55.MPH * ALLOW
+end
+
+-- What someone's told who comes to the road home too slowly in the Tomorrow.
+function Trip.slow(mph: number): string
+	return `{mph} MPH. She only takes you home at {Route55.NEED}. Turn round and take the whole of Main Street`
 end
 
 -- What the board by the wall tells someone who came up short.
