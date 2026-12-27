@@ -166,6 +166,51 @@ function Lab.wheelOrder(userId: number): { string }
 end
 Lab.WHEEL_WAIT = 60 -- seconds after a wrong order
 
+-- ---- The rock that opens ----------------------------------------------------------------------------
+-- The Terrain that sinks out of the way (client/CliffLab): nx by ny by nz voxels from (x, y, z), its
+-- lowest row the ground's own. server/Landscape says what it's made of once it stands (attribute
+-- ROCK_KEY on ReplicatedStorage, Lab.packRock), so every client puts it back just as it was.
+Lab.ROCK = { x = LAB.x - 18, y = LAB.floor - 4, z = LAB.face - 2, nx = 9, ny = 8, nz = 3 }
+Lab.ROCK_KEY = "CliffRock"
+-- mats[x][y][z]: material numbers; full[x][y][z]: how full, 0..1.
+function Lab.packRock(mats: any, full: any): string
+	local out = {}
+	local R = Lab.ROCK
+	for x = 1, R.nx do
+		for y = 1, R.ny do
+			for z = 1, R.nz do
+				table.insert(out, string.format("%d:%d", mats[x][y][z], math.floor(full[x][y][z] * 255 + 0.5)))
+			end
+		end
+	end
+	return table.concat(out, ",")
+end
+-- (nil, nil, 0 if it isn't whole.) Third: how full it is altogether.
+function Lab.unpackRock(text: any): (any, any, number)
+	local R = Lab.ROCK
+	local cells = if type(text) == "string" then string.split(text, ",") else {}
+	if #cells ~= R.nx * R.ny * R.nz then
+		return nil, nil, 0
+	end
+	local mats: any, full: any, sum, i = {}, {}, 0, 0
+	for x = 1, R.nx do
+		mats[x], full[x] = {}, {}
+		for y = 1, R.ny do
+			mats[x][y], full[x][y] = {}, {}
+			for z = 1, R.nz do
+				i += 1
+				local m, q = string.match(cells[i], "^(%d+):(%d+)$")
+				if not m then
+					return nil, nil, 0
+				end
+				mats[x][y][z], full[x][y][z] = tonumber(m), tonumber(q) :: number / 255
+				sum += full[x][y][z]
+			end
+		end
+	end
+	return mats, full, sum
+end
+
 -- ---- The truck and its signal -----------------------------------------------------------------------
 
 Lab.FLASHES = 5

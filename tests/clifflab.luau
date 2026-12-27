@@ -229,4 +229,30 @@ return function(test)
 			end
 		end
 	end)
+
+	test("the rock's put back just as the server made it", function()
+		local R = Lab.ROCK
+		local mats, full, sum = {}, {}, 0
+		for x = 1, R.nx do
+			mats[x], full[x] = {}, {}
+			for y = 1, R.ny do
+				mats[x][y], full[x][y] = {}, {}
+				for z = 1, R.nz do
+					mats[x][y][z], full[x][y][z] = 1280 + (x + y) % 5 * 16, (x * y * z) % 11 / 10
+					sum += full[x][y][z]
+				end
+			end
+		end
+		local m, f, s = Lab.unpackRock(Lab.packRock(mats, full))
+		assert(math.abs(s - sum) < 0.5, `{s}, not {sum}`)
+		for x = 1, R.nx do
+			for y = 1, R.ny do
+				for z = 1, R.nz do
+					assert(m[x][y][z] == mats[x][y][z] and math.abs(f[x][y][z] - full[x][y][z]) < 0.003)
+				end
+			end
+		end
+		assert(Lab.unpackRock(nil) == nil and Lab.unpackRock("1:2,3") == nil, "half a rock taken")
+		assert(R.x % 4 == 0 and R.y % 4 == 0 and R.z % 4 == 0, "off the voxel grid")
+	end)
 end

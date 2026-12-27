@@ -1614,7 +1614,8 @@ function Landscape.labBore(x: number, z: number): (number?, number?)
 	if math.abs(x - LAB.x) > LAB.HALF or z < LAB.face + LAB.SKIN or z > LAB.back then
 		return nil, nil
 	end
-	return LAB.floor, LAB.floor + LAB.ROOF
+	-- (Just under the tunnel's own concrete, so none of it lies on top.)
+	return LAB.floor - 1, LAB.floor + LAB.ROOF
 end
 -- Whether the rock at (x, z) is the hidden door itself.
 function Landscape.labSkin(x: number, z: number): boolean

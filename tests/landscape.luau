@@ -53,7 +53,7 @@ return function(test)
 		assert(math.abs(whole - left - 2 * (L.HALF + 4)) < 3, `{whole - left} studs open`)
 		-- And the rock itself stands there until it's opened.
 		assert(Landscape.labBore(L.x, L.face + 4) == nil and Landscape.labSkin(L.x, L.face + 4), "solid at the face")
-		assert(Landscape.labBore(L.x, L.face + 14) == L.floor, "hollow behind it")
+		assert(Landscape.labBore(L.x, L.face + 14) == L.floor - 1, "hollow behind it")
 	end)
 
 	test("landscape: level beside the ring road and at the world's edge", function()

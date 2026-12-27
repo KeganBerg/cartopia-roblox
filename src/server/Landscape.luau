@@ -20,6 +20,7 @@ local Fishing = require(Shared:WaitForChild("Fishing")) :: any
 local FishingDeck = require(Shared:WaitForChild("FishingDeck")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
+local CliffLab = require(Shared:WaitForChild("CliffLab")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local Valley = require(Shared:WaitForChild("LostValley")) :: any
 local GroundBlend = require(Shared:WaitForChild("GroundBlend")) :: any
@@ -156,6 +157,35 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	pcall(function()
 		(terrain :: any).Decoration = false
 	end)
+end
+
+-- Once the chunks under the hidden door in the south cliffs stand, what it's made of is told to the
+-- clients, who open and shut it (shared/CliffLab.packRock).
+local labParts = 0
+local function labRock(terrain: Terrain, x0: number, z0: number)
+	local R, S = CliffLab.ROCK, CHUNK * V
+	local x1, y1, z1 = R.x + R.nx * V, R.y + R.ny * V, R.z + R.nz * V
+	if x0 >= x1 or x0 + S <= R.x or z0 >= z1 or z0 + S <= R.z then
+		return
+	end
+	labParts += 1
+	local across = math.floor((x1 - 1) / S) - math.floor(R.x / S) + 1
+	local along = math.floor((z1 - 1) / S) - math.floor(R.z / S) + 1
+	if labParts < across * along then
+		return
+	end
+	local mats, full = terrain:ReadVoxels(Region3.new(Vector3.new(R.x, R.y, R.z), Vector3.new(x1, y1, z1)), V)
+	local numbers = {}
+	for x = 1, R.nx do
+		numbers[x] = {}
+		for y = 1, R.ny do
+			numbers[x][y] = {}
+			for z = 1, R.nz do
+				numbers[x][y][z] = mats[x][y][z].Value
+			end
+		end
+	end
+	ReplicatedStorage:SetAttribute(CliffLab.ROCK_KEY, CliffLab.packRock(numbers, full))
 end
 
 -- One chunk of ground: x0, z0 its corner (studs, on the voxel grid).
@@ -508,6 +538,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	end
 	local region = Region3.new(Vector3.new(x0, y0, z0), Vector3.new(x0 + CHUNK * V, y1, z0 + CHUNK * V))
 	terrain:WriteVoxels(region, V, material, occupancy)
+	if nearLab then
+		labRock(terrain, x0, z0)
+	end
 end
 
 -- The bridge over the lake: a straight deck along the loop, with pale walkways beside it at the

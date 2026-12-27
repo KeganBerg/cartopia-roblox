@@ -131,24 +131,10 @@ function Hall.tunnel(): Out
 	local out: Out = {}
 	local W, H = Hall.TUNNEL_W, Hall.TUNNEL_H
 	local len = Hall.V0 + 2
+	local IN = 4.4 -- how far in from the rock's foot its walls start
 	-- Its floor starts at the rock's face, level with the track.
 	for i = 0, 5 do
 		box(out, "TunnelFloor", "Block", 0, -1, (i + 0.5) * len / 6, 2 * W, 2, len / 6 - 0.12, if i % 2 == 0 then CONC else CONC_L, "Concrete", SOLID)
-	end
-	-- A concrete collar just inside the rock, so the way in has a finished edge.
-	for _, q in { -1, 1 } do
-		box(out, "Collar", "Block", q * (W + 6), (H + 3) / 2, 3.2, 13, H + 3, 3, CONC, "Concrete", SOLID)
-		box(out, "CollarLamp", "Block", q * (W - 0.7), H / 2 + 2, 1.8, 0.5, 10, 0.8, WARM, "Neon")
-	end
-	box(out, "Collar", "Block", 0, H + 4.6, 3.3, 2 * W + 25, 9, 3.2, CONC, "Concrete", SOLID)
-	-- (Its joints and bolts.)
-	for _, q in { -1, 1 } do
-		for i = 0, 2 do
-			box(out, "CollarJoint", "Block", q * (W + 6), 7 + i * 8, 1.68, 12.9, 0.35, 0.1, STEEL_D, "Metal", { lod = "fine" })
-			for _, k in { 6.2, 11 } do
-				box(out, "CollarBolt", "Ball", q * (W + k), 5.6 + i * 8, 1.7, 0.7, 0.7, 0.7, STEEL_D, "Metal", { lod = "fine" })
-			end
-		end
 	end
 	-- Two steel doors across its far end ("leaf:-1" and "leaf:1"), which slide into the walls.
 	for _, q in { -1, 1 } do
@@ -165,35 +151,38 @@ function Hall.tunnel(): Out
 	box(out, "TunnelBed", "Block", 0, -2.6, len / 2, 2 * W + 6, 1.1, len, CONC_D, "Concrete", SOLID)
 	for _, q in { -1, 1 } do
 		for i = 0, 3 do
-			box(out, "TunnelWall", "Block", q * (W + 1.5), H / 2, (i + 0.5) * len / 4, 3, H, len / 4 - 0.1, if i % 2 == 0 then CONC_L else CONC, "Concrete", SOLID)
+			box(out, "TunnelWall", "Block", q * (W + 1.5), H / 2, IN + (i + 0.5) * (len - IN) / 4, 3, H, (len - IN) / 4 - 0.1, if i % 2 == 0 then CONC_L else CONC, "Concrete", SOLID)
 		end
-		box(out, "Kerb", "Block", q * (W - 1), 0.5, len / 2, 2, 1, len, CONC_D, "Concrete", SOLID)
-		box(out, "KerbLine", "Block", q * (W - 1), 1.04, len / 2, 0.7, 0.08, len, YELLOW)
-		rod(out, "Pipe", { q * (W - 1), H - 5, 1 }, { q * (W - 1), H - 5, len }, 1.3, if q < 0 then RUST else STEEL, "Metal")
-		rod(out, "Pipe", { q * (W - 0.9), H - 7, 1 }, { q * (W - 0.9), H - 7, len }, 0.7, STEEL_D, "Metal", { lod = "fine" })
+		box(out, "Kerb", "Block", q * (W - 1), 0.5, (IN + len) / 2, 2, 1, len - IN, CONC_D, "Concrete", SOLID)
+		box(out, "KerbLine", "Block", q * (W - 1), 1.04, (IN + len) / 2, 0.7, 0.08, len - IN, YELLOW)
+		rod(out, "Pipe", { q * (W - 1), H - 5, IN + 1 }, { q * (W - 1), H - 5, len }, 1.3, if q < 0 then RUST else STEEL, "Metal")
+		rod(out, "Pipe", { q * (W - 0.9), H - 7, IN + 1 }, { q * (W - 0.9), H - 7, len }, 0.7, STEEL_D, "Metal", { lod = "fine" })
 		for i = 0, 3 do
 			local v = 9 + i * 18
 			box(out, "TunnelRib", "Block", q * (W - 0.6), H / 2, v, 1.8, H, 2.4, STEEL_D, "Metal")
 			local l = box(out, "TunnelLamp", "Block", q * (W - 0.5), 13, v + 7, 0.6, 1, 6, WARM, "Neon")
-			if q < 0 and i % 2 == 0 then
-				l.light = { range = 34, brightness = 0.7, colour = WARM }
+			if q < 0 and i == 1 then
+				-- (One, well short of the steel doors: lit, they looked white from outside.)
+				l.light = { range = 24, brightness = 0.7, colour = WARM }
 			end
 			box(out, "TunnelLampBack", "Block", q * (W - 0.15), 13, v + 7, 0.3, 1.9, 7, IRON, "Metal")
 		end
 	end
-	box(out, "TunnelRoof", "Block", 0, H + 1.5, len / 2, 2 * W + 6, 3, len, CONC_D, "Concrete", SOLID)
+	box(out, "TunnelRoof", "Block", 0, H + 1.5, (IN + len) / 2, 2 * W + 6, 3, len - IN, CONC_D, "Concrete", SOLID)
 	for i = 0, 3 do
 		box(out, "TunnelBeam", "Block", 0, H - 0.7, 9 + i * 18, 2 * W - 3, 1.6, 2.4, STEEL_D, "Metal")
 	end
 	for i = 0, 5 do
 		box(out, "LaneDash", "Block", 0, 0.05, 6 + i * 12, 1, 0.1, 5, YELLOW)
 	end
-	-- Round the mouth: a steel frame, proud of the concrete collar.
+	-- Round the mouth: a steel frame with a lamp down each side, back where the rock over it is
+	-- higher than it is (it leans away: in front of IN the frame's corners stuck out of the snow).
 	for _, q in { -1, 1 } do
-		box(out, "MouthPost", "Block", q * (W + 2.2), H / 2 + 0.5, 1.2, 4.6, H + 3, 4, STEEL_D, "Metal", SOLID)
-		box(out, "MouthEdge", "Block", q * (W - 0.02), H / 2, -0.7, 0.8, H, 0.5, YELLOW, "Metal")
+		box(out, "MouthPost", "Block", q * (W + 1.4), H / 2 + 0.5, IN + 1, 3.2, H + 1, 2.6, STEEL_D, "Metal", SOLID)
+		box(out, "MouthEdge", "Block", q * (W - 0.02), H / 2, IN - 0.4, 0.8, H, 0.5, YELLOW, "Metal")
+		box(out, "MouthLamp", "Block", q * (W - 0.3), H / 2 + 2, IN + 2.9, 0.5, 10, 0.8, WARM, "Neon")
 	end
-	box(out, "MouthLintel", "Block", 0, H + 2, 1.2, 2 * W + 9, 3.4, 4.2, STEEL_D, "Metal", SOLID)
+	box(out, "MouthLintel", "Block", 0, H + 1.4, IN + 1.05, 2 * W + 6, 2.6, 2.8, STEEL_D, "Metal", SOLID)
 	return out
 end
 

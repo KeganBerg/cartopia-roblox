@@ -212,7 +212,7 @@ function CliffLab.timerCard(parent: Instance, name: string, colour: string, line
 	local hints = keyWord ~= nil and not UserInputService.TouchEnabled
 	local shadow, face = Ui.shadowed({
 		Name = "LabTimer",
-		ZIndex = 40,
+		ZIndex = 20,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 136),
 		Size = UDim2.fromOffset(250, if hints then 136 else 96),
@@ -303,7 +303,7 @@ end
 function CliffLab.signalCard(parent: Instance, down: (boolean) -> ()): any
 	local shadow, face = Ui.shadowed({
 		Name = "LabSignal",
-		ZIndex = 40,
+		ZIndex = 20,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 136),
 		Size = UDim2.fromOffset(330, 132),
@@ -544,32 +544,15 @@ local function run()
 	local rockWant = 0
 	local tunnel: Model? = nil -- the way in seen past the truck, before the hall is the player's
 	local HIGH = 28 -- how much of it goes, up from the floor
-	local LIFT = 2 -- the server fills Terrain this far under the height it wants (server/Landscape)
-	local REGION = Region3.new(Vector3.new(LAB.x - 18, LAB.floor - 4, LAB.face - 2), Vector3.new(LAB.x + 18, LAB.floor + HIGH, LAB.face + 10))
-	-- How full of rock each voxel is with the door shut, from the land's own shape: Terrain read
-	-- while it's still streaming in, or part cleared, can't be told from the real thing.
-	local shut: { { { number } } } = {}
-	local SHUT_SUM = 0
-	for x = 1, 9 do
-		shut[x] = {}
-		local high = {}
-		for z = 1, 3 do
-			high[z] = Landscape.sample(LAB.x - 16 + (x - 1) * 4, LAB.face + (z - 1) * 4).h
-		end
-		for y = 1, 1 + HIGH / 4 do
-			shut[x][y] = {}
-			for z = 1, 3 do
-				local q = math.clamp((high[z] - LIFT - (LAB.floor - 4 + (y - 1) * 4)) / 4, 0, 1)
-				shut[x][y][z] = q
-				SHUT_SUM += q
-			end
-		end
-	end
-	local stone: any = nil -- what each voxel is made of, as it was last seen whole
-	local full: any = shut -- and how full it was
+	local ROCK = Lab.ROCK
+	local REGION = Region3.new(Vector3.new(ROCK.x, ROCK.y, ROCK.z), Vector3.new(ROCK.x + ROCK.nx * 4, ROCK.y + ROCK.ny * 4, ROCK.z + ROCK.nz * 4))
+	-- What it's made of when shut, from the server (Lab.packRock): Terrain read here while it's still
+	-- streaming in, or part cleared, can't be told from the real thing.
+	local stone: any, full: any, shutSum = nil, nil, 0
 	local left = 0 -- how much of it stands now
-	local function readRock(): (any, any, number)
-		local mats, had = workspace.Terrain:ReadVoxels(REGION, 4)
+	local stop: Part? = nil -- holds cars at the rock while it's shut: they climbed its foot
+	local function readRock(): number
+		local _, had = workspace.Terrain:ReadVoxels(REGION, 4)
 		local sum = 0
 		-- (Counted, not looped over with `in`: both tables also hold a Size.)
 		for x = 1, #had do
@@ -579,23 +562,26 @@ local function run()
 				end
 			end
 		end
-		return mats, had, sum
+		return sum
 	end
-	-- Leaves the bottom (1 - k) of it standing, over a floor level with the track.
+	-- Leaves the bottom (1 - k) of it standing. (Its lowest row, once open, is bare earth just under
+	-- the tunnel's concrete.)
 	local function carve(k: number)
+		if not full then
+			return
+		end
 		local stands = (1 - k) * HIGH / 4
 		local mats, now = {}, {}
 		left = 0
-		for x = 1, 9 do
+		for x = 1, ROCK.nx do
 			mats[x], now[x] = {}, {}
-			for y = 1, 1 + HIGH / 4 do
+			for y = 1, ROCK.ny do
 				mats[x][y], now[x][y] = {}, {}
-				local most = if y == 1 then 1 - k * LIFT / 4 else math.clamp(stands - (y - 2), 0, 1)
-				for z = 1, 3 do
+				for z = 1, ROCK.nz do
+					local most = if y == 1 then 1 - k * (if z == 1 then 0.5 else 0.75) else math.clamp(stands - (y - 2), 0, 1)
 					local q = math.min(full[x][y][z], most)
-					local m = stone and stone[x][y][z]
 					now[x][y][z] = q
-					mats[x][y][z] = if q <= 0 then Enum.Material.Air elseif m and m ~= Enum.Material.Air then m else Enum.Material.Rock
+					mats[x][y][z] = if q <= 0 then Enum.Material.Air elseif y == 1 and z > 1 and k > 0.7 then Enum.Material.Ground else stone[x][y][z]
 					left += q
 				end
 			end
@@ -608,25 +594,46 @@ local function run()
 			return
 		end
 		looked = os.clock() + 0.5
-		local mats, had, sum = readRock()
+		if not full then
+			local mats, had, sum = Lab.unpackRock(ReplicatedStorage:GetAttribute(Lab.ROCK_KEY))
+			if not mats then
+				return -- (The server hasn't got to it.)
+			end
+			for x = 1, ROCK.nx do
+				for y = 1, ROCK.ny do
+					for z = 1, ROCK.nz do
+						mats[x][y][z] = Enum.Material:FromValue(mats[x][y][z]) or Enum.Material.Rock
+					end
+				end
+			end
+			stone, full, shutSum = mats, had, sum
+		end
+		local sum = readRock()
 		if sum < 12 then
 			return -- (Not here yet.)
 		end
-		if math.abs(sum - SHUT_SUM) < SHUT_SUM * 0.04 then
-			stone, full = mats, had
-		end
 		-- Just streamed in, or left with a hole in it: put as it should be.
-		local k = rockAt * rockAt * (3 - 2 * rockAt)
-		if rockAt > 0 and sum > left + 1.5 or rockAt == 0 and sum < SHUT_SUM * 0.96 then
-			carve(k)
+		if rockAt > 0 and sum > left + 1.5 or rockAt == 0 and sum < shutSum - 0.5 then
+			carve(rockAt * rockAt * (3 - 2 * rockAt))
 		end
 	end
 	local function buildOutside()
 		local m = Instance.new("Model")
 		m.Name = "CliffLabRock"
-		for _, p in Props.tracks() do
+		for _, p in Props.stones() do
 			piece(p, HALL, m)
 		end
+		local wall = Instance.new("Part")
+		wall.Name = "RockStop"
+		wall.Anchored = true
+		wall.Transparency = 1
+		wall.CanQuery = false
+		wall.CanTouch = false
+		wall.CastShadow = false
+		wall.Size = Vector3.new(46, 60, 4)
+		wall.CFrame = HALL * CFrame.new(0, 20, 2.4)
+		wall.Parent = m
+		stop = wall
 		m.Parent = workspace
 		outside = m
 		rockAt = if state().door then 1 else 0
@@ -636,6 +643,9 @@ local function run()
 	local dust: ParticleEmitter? = nil
 	local function moveRock(dt: number)
 		lookRock()
+		if stop then
+			stop.CanCollide = rockAt < 0.95
+		end
 		if rockAt == rockWant then
 			if dust then
 				dust.Enabled = false
@@ -788,7 +798,8 @@ local function run()
 		local _, y1 = Lab.along(way, d + 8)
 		local _, y0 = Lab.along(way, d - 8)
 		T.model:PivotTo(CFrame.new(x, (y0 + y1) / 2, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.atan2(y1 - y0, 16), 0, 0))
-		T.beam.Brightness = if full then 9 else 2.2
+		-- (Turned down once it's in the tunnel: it lit the steel doors up white.)
+		T.beam.Brightness = if z > LAB.face - 8 then 0.4 elseif full then 9 else 2.2
 		T.beam.Range = if full then 60 else 46
 		local glow = if full then Color3.fromHex("#ffffff") else Color3.fromHex("#e8cf8e")
 		each(T.tags, "beam", function(part)
@@ -1725,7 +1736,7 @@ local function run()
 			buildOutside()
 		elseif far > NEAR * 2 + 200 and not now and outside then
 			outside:Destroy()
-			outside, dust = nil, nil
+			outside, dust, stop = nil, nil, nil
 		end
 		local s = state()
 		if s.door and (far < NEAR or now) and not rooms.hall then

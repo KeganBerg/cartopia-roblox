@@ -1,7 +1,7 @@
 --!strict
--- Round the cliff lab's mouth (client/CliffLab): the ruts and stones in front of the rock, and the
--- slate truck that drives into it at night. Pieces in shared/IslandKit's shape. The ruts are in the
--- hall's own frame (shared/CliffHall); the truck's round (0, 0, 0) on the road under its middle, nose to -v.
+-- Round the cliff lab's mouth (client/CliffLab): the stones in front of the rock, and the
+-- slate truck that drives into it at night. Pieces in shared/IslandKit's shape. The stones are in
+-- the hall's own frame (shared/CliffHall); the truck's round (0, 0, 0) on the road under its middle, nose to -v.
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -21,21 +21,10 @@ local PI = math.pi
 local HALF_PI = PI / 2
 local box: (...any) -> any, rod: (...any) -> any = Kit.box, Kit.rod
 
--- In front of the rock: two ruts worn by tyres that run straight into the cliff, fading out down
--- the track, and stones fallen from the face.
-function Props.tracks(): Out
+-- In front of the rock: stones fallen from the face, either side of the worn track that runs straight
+-- into it (the track's the Terrain's own earth, shared/Landscape.labTrack).
+function Props.stones(): Out
 	local out: Out = {}
-	local N = 14
-	for _, q in { -3.4, 3.4 } do
-		for i = 0, N - 1 do
-			local v = -1.5 - i * 2.5
-			-- (Each rut soft at its edges: a wider, fainter strip under it.)
-			for k, wide in { 2.3, 1.2 } do
-				local p = box(out, "TyreTrack", "Block", q + 0.2 * math.sin(i * 0.7), 0.012 * k - 0.02, v, wide, 0.05, 2.5, if k == 1 then "#74685a" else "#665a4c", "Ground")
-				p.t = 1 - (1 - (i / N) ^ 1.6) * (if k == 1 then 0.4 else 0.55)
-			end
-		end
-	end
 	for i, s in { { -24, -10, 5 }, { -28.5, -13, 3 }, { -21.5, -14, 1.8 }, { 24.5, -10, 5.6 }, { 29.5, -13.5, 3.4 }, { 21, -14.5, 1.7 }, { 32, -9, 4 }, { -33, -9, 4.4 } } do
 		-- (Lumps of three, so none is a plain ball.)
 		for k = 0, 2 do
