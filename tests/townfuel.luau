@@ -63,4 +63,69 @@ return function(test)
 		TownFuel._undo(saved)
 		assert(data.fuelPerMin(5) == 1 and data.baseFuelCap(1) == 17, "web numbers back")
 	end)
+
+	test("townfuel: a neighbour's full tank doesn't stop yours refilling", function()
+		local towns = Towns.new(store, function()
+			return now
+		end)
+		towns:open(1, nil)
+		towns:open(2, nil)
+		towns:_with(1, function()
+			store.useGame.setState({ fuel = 0, fuelUpdatedAt = now, tutorial = 99 })
+		end)
+		towns:_with(2, function()
+			store.useGame.setState({ fuel = 999, fuelUpdatedAt = now, tutorial = 99 })
+		end)
+		-- The server's clock: every town once a second, for five minutes.
+		for _ = 1, 300 do
+			now += 1000
+			towns:tick(2)
+			towns:tick(1)
+		end
+		local perMin = 60 / data.fuelRegenSeconds(towns.states[1].level)
+		assert(towns.states[1].fuel == math.floor(5 * perMin + 1e-6), `five minutes' fuel beside a full tank, got {towns.states[1].fuel}`)
+		-- Coming back after an hour away counts that hour, whoever else is on the server.
+		local save = towns:save(1)
+		towns:close(1)
+		now += 3600 * 1000
+		towns:tick(2)
+		towns:open(1, save)
+		assert(towns.states[1].fuel == store.fuelCap(towns.states[1]), `an hour away fills the tank, got {towns.states[1].fuel}`)
+	end)
+
+	test("townfuel: the driver tip shows once to each player, not once a server", function()
+		local towns = Towns.new(store, function()
+			return now
+		end)
+		for user = 1, 2 do
+			towns:open(user, nil)
+			towns:_with(user, function(s)
+				store.useGame.setState({ tutorial = 99, coins = 10000, fuel = 30, level = 5 })
+			end)
+			local uid
+			for _, b in towns.states[user].buildings do
+				local d = data.buildingDef(b.def)
+				if data.takesDriver(d) and data.isOpen(d, now) and b.jobEndsAt == nil then
+					uid = b.uid
+				end
+			end
+			if uid == nil then
+				for z = -16, 40 do
+					for x = -16, 40 do
+						if uid == nil and store.canPlace(towns.states[user], "pizza", x, z) then
+							towns:run(user, "placeBuilding", "pizza", x, z)
+							uid = towns.states[user].buildings[#towns.states[user].buildings].uid
+						end
+					end
+				end
+			end
+			towns:snapshot(user)
+			towns:run(user, "tapBuilding", uid)
+			local said = false
+			for _, t in towns:snapshot(user).toasts do
+				said = said or string.find(t, "give it a driver", 1, true) ~= nil
+			end
+			assert(said, `player {user} is told about drivers`)
+		end
+	end)
 end
