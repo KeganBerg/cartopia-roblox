@@ -137,10 +137,19 @@ function Hall.tunnel(): Out
 	end
 	-- A concrete collar just inside the rock, so the way in has a finished edge.
 	for _, q in { -1, 1 } do
-		box(out, "Collar", "Block", q * (W + 3), (H + 3) / 2, 3.2, 7, H + 3, 3, CONC_D, "Concrete", SOLID)
+		box(out, "Collar", "Block", q * (W + 6), (H + 3) / 2, 3.2, 13, H + 3, 3, CONC, "Concrete", SOLID)
 		box(out, "CollarLamp", "Block", q * (W - 0.7), H / 2 + 2, 1.8, 0.5, 10, 0.8, WARM, "Neon")
 	end
-	box(out, "Collar", "Block", 0, H + 2.6, 3.3, 2 * W + 13, 5, 3.2, CONC_D, "Concrete", SOLID)
+	box(out, "Collar", "Block", 0, H + 4.6, 3.3, 2 * W + 25, 9, 3.2, CONC, "Concrete", SOLID)
+	-- (Its joints and bolts.)
+	for _, q in { -1, 1 } do
+		for i = 0, 2 do
+			box(out, "CollarJoint", "Block", q * (W + 6), 7 + i * 8, 1.68, 12.9, 0.35, 0.1, STEEL_D, "Metal", { lod = "fine" })
+			for _, k in { 6.2, 11 } do
+				box(out, "CollarBolt", "Ball", q * (W + k), 5.6 + i * 8, 1.7, 0.7, 0.7, 0.7, STEEL_D, "Metal", { lod = "fine" })
+			end
+		end
+	end
 	-- Two steel doors across its far end ("leaf:-1" and "leaf:1"), which slide into the walls.
 	for _, q in { -1, 1 } do
 		local tag = `leaf:{q}`
@@ -167,7 +176,7 @@ function Hall.tunnel(): Out
 			box(out, "TunnelRib", "Block", q * (W - 0.6), H / 2, v, 1.8, H, 2.4, STEEL_D, "Metal")
 			local l = box(out, "TunnelLamp", "Block", q * (W - 0.5), 13, v + 7, 0.6, 1, 6, WARM, "Neon")
 			if q < 0 and i % 2 == 0 then
-				l.light = { range = 40, brightness = 1.2, colour = WARM }
+				l.light = { range = 34, brightness = 0.7, colour = WARM }
 			end
 			box(out, "TunnelLampBack", "Block", q * (W - 0.15), 13, v + 7, 0.3, 1.9, 7, IRON, "Metal")
 		end
@@ -179,20 +188,12 @@ function Hall.tunnel(): Out
 	for i = 0, 5 do
 		box(out, "LaneDash", "Block", 0, 0.05, 6 + i * 12, 1, 0.1, 5, YELLOW)
 	end
-	-- Round the mouth: a steel frame deep in the rock, and rock filling in over it and beside it.
+	-- Round the mouth: a steel frame, proud of the concrete collar.
 	for _, q in { -1, 1 } do
 		box(out, "MouthPost", "Block", q * (W + 2.2), H / 2 + 0.5, 1.2, 4.6, H + 3, 4, STEEL_D, "Metal", SOLID)
 		box(out, "MouthEdge", "Block", q * (W - 0.02), H / 2, -0.7, 0.8, H, 0.5, YELLOW, "Metal")
-		for j = 0, 3 do
-			local p = box(out, "MouthRock", "Block", q * (W + 8.5), 4 + j * 11, 3 + j * 1.8, 11, 15, 11, ROCK[j % 4 + 1], "Rock", SOLID)
-			p.ry, p.rz = q * 0.12 * (j % 2 * 2 - 1), 0.08 * (j % 2 * 2 - 1)
-		end
 	end
 	box(out, "MouthLintel", "Block", 0, H + 2, 1.2, 2 * W + 9, 3.4, 4.2, STEEL_D, "Metal", SOLID)
-	for i = -2, 2 do
-		local p = box(out, "MouthRock", "Block", i * 9, H + 10, 5 + math.abs(i), 12, 14, 11, ROCK[(i + 2) % 4 + 1], "Rock", SOLID)
-		p.rz, p.rx = 0.09 * (i % 2 * 2 - 1), -0.12
-	end
 	return out
 end
 

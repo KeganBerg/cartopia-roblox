@@ -153,6 +153,25 @@ return function(test)
 		end
 	end)
 
+	test("lab rooms: Feather Field: flat out, all four rings, gliding or not", function()
+		for _, glide in { true, false } do
+			local s = begin("feather", Rooms.STARTS.feather)
+			local got, was = 0, s.pos
+			drive("feather", s, 20, function(s)
+				if Rooms.ringed(was.x, was.y + 2.5, was.z, s.pos.x, s.pos.y + 2.5, s.pos.z) then
+					got += 1
+				end
+				was = s.pos
+				if s.pos.z > Rooms.RINGS[4].v + 5 then
+					return "done"
+				end
+				local at = Rooms.RINGS[1].u + (Rooms.RINGS[4].u - Rooms.RINGS[1].u) / (Rooms.RINGS[4].v - Rooms.RINGS[1].v) * (s.pos.z + 35 - Rooms.RINGS[1].v)
+				return 1, toward(s, at, s.pos.z + 35), glide and s.pos.z > 25
+			end)
+			assert(got == 4, `{got} rings, gliding {glide}`)
+		end
+	end)
+
 	test("lab rooms: Feather Field: too fast sails past the landing; the slabs are a slow way over", function()
 		local s = begin("feather", Rooms.STARTS.feather)
 		local ok = pcall(drive, "feather", s, 12, function(s)
@@ -377,7 +396,8 @@ return function(test)
 			total += drive("flip", s, 30, function(s)
 				sayFell("flip", s)
 				assert(not Rooms.fanned(i, s.pos.y, s.pos.z), `lane {i}: into a fan at {s.pos.z}`)
-				if s.pos.z > Rooms.FLIP.long - 20 then
+				-- (The last lane ends at the core's stand, which stops the car.)
+				if if i == 3 then Rooms.atCore("flip", s.pos.x, s.pos.y, s.pos.z) else s.pos.z > Rooms.FLIP.long - 20 then
 					return "done"
 				end
 				local flipNow = false

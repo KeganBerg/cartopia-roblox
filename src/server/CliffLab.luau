@@ -107,7 +107,7 @@ function Server.act(self: any, userId: number, action: string, id: string, x: nu
 		end
 		self:watch(userId, x, y, z)
 		local r = Rooms.ROOMS[t.id]
-		if not Rooms.atCore(t.id, x - r.x, y - r.y, z - r.z, 14) or t.check < #Rooms.CHECKS[t.id] then
+		if not Rooms.atCore(t.id, x - r.x, y - r.y, z - r.z, 20) or t.check < #Rooms.CHECKS[t.id] then
 			return "far", nil
 		end
 		local took = now - (t.at :: number)

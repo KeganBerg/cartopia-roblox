@@ -153,6 +153,8 @@ end
 local function core(out: Out, u: number, y: number, v: number, c: string)
 	post(out, "CoreStand", u, y, v, 1, 9, IRON, "Metal")
 	post(out, "CoreStandRing", u, y + 1, v, 0.25, 7.6, c, "Neon")
+	-- (Nobody drives through it: they pull up beside it.)
+	box(out, "CoreGuard", "Block", u, y + 2.5, v, 5.6, 5, 5.6, IRON, nil, { t = 1, solid = true })
 	post(out, "CoreStem", u, y + 1.2, v, 2, 2.4, STEEL, "Metal")
 	local b = box(out, "Core", "Ball", u, y + 6, v, 4, 4, 4, c, "Neon", { tag = "core" })
 	b.light = { range = 34, brightness = 2, colour = c }
@@ -243,12 +245,14 @@ Rooms.RINGS = {
 	{ u = -10, y = 0, v = 0, r = 8, s = 0.5 },
 	{ u = -7, y = 0, v = 0, r = 8, s = 1.05 },
 	{ u = -4, y = 0, v = 0, r = 8, s = 1.6 },
-	{ u = -1, y = 0, v = 0, r = 8, s = 2.15 },
+	{ u = -1, y = 0, v = 0, r = 9, s = 2.15 },
 }
 for _, r in Rooms.RINGS do
 	r.v = Rooms.PIT.from + 90 * math.cos(RAMP) * r.s
 	r.y = Rooms.PIT.lip + 2.5 + 90 * math.sin(RAMP) * r.s - 0.5 * 196.2 * 0.2 * r.s * r.s
 end
+-- (The last a little high: a car that's gliding by then still goes through it.)
+Rooms.RINGS[4].y += 2.8
 -- Which ring a car's middle went through between two points, nil for none.
 function Rooms.ringed(u0: number, y0: number, v0: number, u1: number, y1: number, v1: number): number?
 	for i, r in Rooms.RINGS do

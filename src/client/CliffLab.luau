@@ -6,6 +6,7 @@
 -- car there), their clocks, falls, checkpoints and timer, Wendell and the tapes, the gravity wheel,
 -- the 90 second run up to the ceiling, and the sixth car coming down.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -208,26 +209,27 @@ end
 -- An experiment's timer (the time trials' place and look, client/Trials): its name, the time, and
 -- the gold time to beat. set(time, line?, colour?) changes it.
 function CliffLab.timerCard(parent: Instance, name: string, colour: string, line: string, keyWord: string?): any
+	local hints = keyWord ~= nil and not UserInputService.TouchEnabled
 	local shadow, face = Ui.shadowed({
 		Name = "LabTimer",
 		ZIndex = 40,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 136),
-		Size = UDim2.fromOffset(250, 96),
+		Size = UDim2.fromOffset(250, if hints then 136 else 96),
 		Parent = parent,
 	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 	Ui.gradient("#2c3444", "#161c28").Parent = face
 	Ui.text({ Name = "What", Text = name, TextSize = 17, Position = UDim2.fromOffset(0, 9), Size = UDim2.new(1, 0, 0, 19), TextColor3 = Color3.fromHex(colour), Parent = face })
 	local time = Ui.text({ Name = "Time", Text = "0.00", TextSize = 38, Position = UDim2.fromOffset(0, 27), Size = UDim2.new(1, 0, 0, 40), Stroke = 2, Shadow = 3, Parent = face })
-	-- On a computer: which key does this experiment's trick, on a cap under the card.
-	if keyWord and not UserInputService.TouchEnabled then
+	-- On a computer: which key does this experiment's trick, on a cap at the card's foot.
+	if hints and keyWord then
 		local okPad, pad = pcall(function()
 			return UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled
 		end)
 		local key = if okPad and pad then "R1" else "SPACE"
 		local a, b = math.ceil(Ui.textWidth(key, 15)) + 16, math.ceil(Ui.textWidth(keyWord, 17)) + 4
 		local w = a + b + 34
-		local hint = Ui.new("Frame", { Name = "LabKey", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 12), Size = UDim2.fromOffset(w, 36), BackgroundColor3 = Color3.fromHex("#161c28"), BackgroundTransparency = 0.2, Parent = shadow }, { Ui.round() })
+		local hint = Ui.new("Frame", { Name = "LabKey", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 92), Size = UDim2.fromOffset(w, 36), BackgroundColor3 = Color3.fromHex("#0c1119"), BackgroundTransparency = 0.25, Parent = face }, { Ui.round() })
 		local cap = Ui.new("Frame", { Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(a, 24), BackgroundColor3 = Ui.WHITE, Parent = hint }, { Ui.corner(7) })
 		Ui.text({ Text = key, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Color3.fromHex("#263238"), Size = UDim2.fromScale(1, 1), Parent = cap })
 		Ui.text({ Name = "LabKeyWord", Text = keyWord, TextSize = 17, Position = UDim2.fromOffset(12 + a + 8, 0), Size = UDim2.fromOffset(b, 36), Parent = hint })
@@ -313,7 +315,7 @@ function CliffLab.signalCard(parent: Instance, down: (boolean) -> ()): any
 		local slot = Ui.new("Frame", { Name = "Slot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(165 + (i - 3) * 58, 30), Size = UDim2.fromOffset(48, 22), BackgroundColor3 = Color3.fromHex("#0c1119"), Parent = face }, { Ui.corner(11) })
 		slots[i] = Ui.new("Frame", { Name = "Lit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 0), BackgroundColor3 = Color3.fromHex("#ffe9a8"), Visible = false, Parent = slot }, { Ui.corner(8) })
 	end
-	local key = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "" else "  F"
+	local key = if UserInputService.TouchEnabled then "" else "  F"
 	local _, button = Ui.button({ Name = "Flash", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 54), Size = UDim2.fromOffset(210, 62), Parent = face }, "gold", nil, { text = "💡 FLASH" .. key, textSize = 26, textShadow = 2 })
 	local holding = false
 	local conns = {
@@ -509,6 +511,20 @@ local function run()
 			unflash(f)
 		end)
 	end
+	-- Puts the player down on their wheels (or feet) at `at`, looking along `look`.
+	local function putAt(at: Vector3, look: Vector3)
+		local character, root, humanoid = body()
+		if not (character and root and humanoid) then
+			return
+		end
+		local from = at + Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight + 0.2, 0)
+		local cf = CFrame.lookAt(from, from + look)
+		if driving() then
+			CarDrive.place(cf)
+		else
+			CheckpointWarp.place(character, cf)
+		end
+	end
 	local function roomFrame(id: string, c: any): CFrame
 		local x, y, z = Rooms.at(id, c.u, c.y, c.v)
 		local yaw = c.yaw or 0
@@ -534,9 +550,10 @@ local function run()
 	local function readRock(): (any, any, number)
 		local mats, full = workspace.Terrain:ReadVoxels(REGION, 4)
 		local sum = 0
-		for _, sheet in full do
-			for _, row in sheet do
-				for _, q in row do
+		-- (Counted, not looped over with `in`: both tables also hold a Size.)
+		for x = 1, #full do
+			for y = 1, #full[x] do
+				for _, q in full[x][y] do
 					sum += q
 				end
 			end
@@ -551,12 +568,12 @@ local function run()
 		local stands = (1 - k) * HIGH / 4
 		local mats, full = {}, {}
 		left = 0
-		for x, sheet in whole.full do
+		for x = 1, #whole.full do
 			mats[x], full[x] = {}, {}
-			for y, row in sheet do
+			for y = 1, #whole.full[x] do
 				mats[x][y], full[x][y] = {}, {}
 				local most = math.clamp(stands - (y - 1), 0, 1)
-				for z, q in row do
+				for z, q in whole.full[x][y] do
 					local now = math.min(q, most)
 					full[x][y][z] = now
 					mats[x][y][z] = if now > 0 then whole.mats[x][y][z] else Enum.Material.Air
@@ -635,6 +652,10 @@ local function run()
 		end
 		local at = HALL * Vector3.new(0, 6, Hall.V0 - 5)
 		local near = (p - at).Magnitude < 75 or truckAt ~= nil and (truckAt - at).Magnitude < 75 or Lab.where(p.X, p.Y, p.Z) == "hall"
+		-- (Not yet let in: they open for the truck, and shut behind it.)
+		if not state().door then
+			near = truckAt ~= nil and (truckAt - at).Magnitude < 40
+		end
 		local want = if near then 1 else 0
 		if apart == want and tags == doored then
 			return
@@ -666,6 +687,17 @@ local function run()
 			truck = nil
 		end
 		truckAt = nil
+		-- Somebody who slipped in behind it, with nowhere to go: back out in front as the rock closes.
+		local _, root = body()
+		if tunnel and not state().door and root then
+			local u, h, v = Lab.into(root.Position.X, root.Position.Y, root.Position.Z)
+			if math.abs(u) < 22 and v > -4 and v < 90 and h > -20 and h < 40 then
+				behind("#0d121b", 0.25, function()
+					putAt(Vector3.new(Lab.OUTSIDE.x, Lab.OUTSIDE.y, Lab.OUTSIDE.z), Vector3.zAxis)
+				end)
+				toast("Shut out! The rock only lets you in if you flash the truck's lights back 💡")
+			end
+		end
 		if tunnel then
 			tunnel:Destroy()
 			tunnel, tunnelTags = nil, nil
@@ -750,7 +782,8 @@ local function run()
 				tunnelTags = tags
 				for _, q in Hall.tunnel() do
 					if q.lod ~= "fine" then
-						piece(q, HALL, m, tags).CanCollide = false
+						local part = piece(q, HALL, m, tags)
+						part.CanCollide = part.CanCollide or q.n == "Leaf"
 					end
 				end
 				m.Parent = workspace
@@ -859,16 +892,16 @@ local function run()
 	local function paintCar(colour: string?)
 		local character = player.Character
 		tint = nil
-		-- (Every one of them: a car that's been built again brings a copy of its old tint.)
-		for _, d in if character then character:GetDescendants() else {} do
-			if d:IsA("Highlight") and d.Name == "LabTint" then
-				d:Destroy()
-			end
+		-- (Every one of them: a copy made of the car while it's tinted, client/CarDrive's for one,
+		-- brings the tint and its tag along.)
+		for _, d in CollectionService:GetTagged("LabTint") do
+			d:Destroy()
 		end
 		local car = character and character:FindFirstChild("Car")
 		if colour and car then
 			local h = Instance.new("Highlight")
 			h.Name = "LabTint"
+			h:AddTag("LabTint")
 			h.FillColor = Color3.fromHex(Rooms.PHASE_COLOUR[colour])
 			h.FillTransparency = 0.45
 			h.OutlineColor = h.FillColor
@@ -895,24 +928,13 @@ local function run()
 	-- Back in the hall: in the car before the gate, or on foot if they got out.
 	local function toHall(id: string?)
 		build("hall")
-		local wasIn = driving()
 		stopTry()
 		local x, y, z = Lab.world(0, 0, Hall.V0 + 40)
 		if id then
 			x, y, z = Lab.gateOut(id)
 		end
-		local character, root, humanoid = body()
-		if not (character and root and humanoid) then
-			return
-		end
-		local at = Vector3.new(x, y + root.Size.Y / 2 + humanoid.HipHeight + 0.2, z)
 		-- (Away from the gate, looking up the hall.)
-		local cf = CFrame.lookAt(at, at + (if id then Vector3.new(1, 0, 0.35).Unit else Vector3.zAxis))
-		if wasIn then
-			CarDrive.place(cf)
-		else
-			CheckpointWarp.place(character, cf)
-		end
+		putAt(Vector3.new(x, y, z), if id then Vector3.new(1, 0, 0.35).Unit else Vector3.zAxis)
 	end
 	local function leave()
 		local t = try
@@ -941,7 +963,7 @@ local function run()
 		end
 	end
 	local HOW = {
-		feather = "Everything floats. Take the ramp, fly through all four rings, hold GLIDE to come down slower",
+		feather = "Everything floats. Take the ramp, fly through all four rings, then hold GLIDE for a soft landing",
 		magnet = "The wheels grip steel. Drive up the wall and over the ceiling. LET GO drops you",
 		bounce = "The car won't stop bouncing. Hold BOUNCE as you land to go twice as high",
 		phase = "Drive through an arch to take its colour. A car goes through walls of its own colour",
@@ -1028,6 +1050,7 @@ local function run()
 				end
 			end
 			t.was = (LabRide.state() :: any).pos
+			t.ended = nil
 		end)
 		if words then
 			toast(words)
@@ -1067,6 +1090,8 @@ local function run()
 		if not t.ended then
 			t.ended = at
 		end
+		-- (It pulls up beside it, so a fast car hasn't left before the server's looked.)
+		LabRide.brake()
 		ask("core", tostring(math.floor(((t.ended :: number) - (t.from or at)) * 1000 + 0.5)))
 	end
 	-- Each frame of an experiment, after the car has moved.
@@ -1092,6 +1117,15 @@ local function run()
 		local w = t.was
 		local wu, wy, wv = w.X - r.x, w.Y - r.y, w.Z - r.z
 		t.was = s.pos
+		if t.ended then
+			-- At the core: ask till the server says it's theirs. Never heard: back to try again.
+			if now - t.ended < 5 then
+				gotCore(t)
+			else
+				back("The core slipped. Take it again")
+			end
+			return
+		end
 		-- Rolling: the clock starts, and the server's told (again until it's heard).
 		if t.id ~= "run" and not t.from and math.abs(s.feel.speed) > 3 then
 			t.from = now
@@ -1413,7 +1447,7 @@ local function run()
 			end
 		end
 		-- The wheel's desk.
-		desk = prompt(m, world(Hall.WHEEL.u, 5.5, Hall.WHEEL.v - 19), "Set the cores", "Gravity wheel", 16, function()
+		desk = prompt(m, world(Hall.WHEEL.u, 5.5, Hall.WHEEL.v - 19), "Set the cores", "Gravity wheel", 22, function()
 			local now = state()
 			if now.wheel then
 				if try or covered then
@@ -1569,6 +1603,7 @@ local function run()
 			if t then
 				t.done = true
 			end
+			LabRide.brake()
 			sfx("win")
 			toast("You reached her! The wheel lets the sixth car go")
 			task.delay(1, function()
@@ -1655,7 +1690,7 @@ local function run()
 		wait = 0.1
 		-- The rock and its tracks when you're about; the hall once it's yours.
 		local far = (p - HALL.Position).Magnitude
-		local now = Lab.where(p.X, p.Y, p.Z)
+		local now = if state().door then Lab.where(p.X, p.Y, p.Z) else nil
 		if (far < NEAR * 2 or now) and not outside then
 			buildOutside()
 		elseif far > NEAR * 2 + 200 and not now and outside then

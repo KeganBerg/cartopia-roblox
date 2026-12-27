@@ -610,11 +610,11 @@ local function renderStep(dt: number)
 		want = hit.Position + (from - want).Unit * 1.5
 	end
 	if frame then
-		-- Indoors, among ledges and gates: in at once, but out again gently, so what flits past
+		-- Indoors, among ledges and gates: in quickly, but out again gently, so what flits past
 		-- behind the car doesn't throw the view back and forth.
 		local far = (want - from).Magnitude
-		if pulled and pulled < far then
-			far = math.min(pulled + (far - pulled) * (1 - math.exp(-1.6 * dt)), far)
+		if pulled then
+			far = pulled + (far - pulled) * (1 - math.exp(-(if pulled < far then 1.6 else 14) * dt))
 			want = from + (want - from).Unit * far
 		end
 		pulled = far

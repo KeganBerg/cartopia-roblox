@@ -84,7 +84,7 @@ local function ride(dt: number, root: BasePart, humanoid: Humanoid, throttle: nu
 	if braked then
 		-- (The core's theirs: it rolls to a stop by itself.)
 		throttle, steer = 0, 0
-		s.feel.speed *= math.exp(-3.5 * dt)
+		s.feel.speed *= math.exp(-7 * dt)
 	end
 	LabDrive.step(s, dt, { throttle = throttle, steer = steer, action = CarDrive.action() and not braked }, cast)
 	put(root, humanoid)
@@ -196,6 +196,7 @@ function LabRide.place(at: CFrame)
 		state.lead = lead
 		state.held = true -- (a button still down from the fall doesn't count as a press)
 		jumped = true
+		braked = false
 	end
 end
 
