@@ -874,7 +874,8 @@ function Horizon.start()
 			-- and nothing of it can be seen from underground anyway.
 			-- Out on Mango Key (client/Island sets OnIsland) the mainland is out of sight over the sea's
 			-- horizon: its far land, the skyline and the wind farm and balloons go while you're there.
-			local island = me ~= nil and me:GetAttribute("OnIsland") == true
+			-- (And from Velora in 1955, shared/Past, which has hills of its own all round it.)
+			local island = me ~= nil and (me:GetAttribute("OnIsland") == true or me:GetAttribute("InPast") == true)
 			local l = land
 			if l then
 				-- (Indoors at Grimsworth Manor too: client/Mansion sets ManorIndoors; the frame cut

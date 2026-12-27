@@ -27,6 +27,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local Dogs = require(script.Parent.Dogs)
 local QuestProps = require(Shared:WaitForChild("QuestProps")) :: any
+local PastCase = require(Shared:WaitForChild("PastCase")) :: any
 local StoryData = require(Shared:WaitForChild("Story")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
 local TownTrees = require(script.Parent.TownTrees) :: any
@@ -518,6 +519,17 @@ function SideQuests.start()
 		-- (The HUD's menus put their overlay, "Panel", in its Root: Ui.panel; a few in the ScreenGui.)
 		local hudGui = root:FindFirstAncestorOfClass("ScreenGui")
 		refreshTracker = function()
+			-- (In 1955 it's the mystery's next step, wherever in town they are: shared/PastCase.)
+			if player:GetAttribute("InPast") == true then
+				local line = PastCase.nextLine(PastCase.decode(player:GetAttribute("PastCase") :: string?))
+				if line and `1955|{line}` ~= openKey then
+					openKey = `1955|{line}`
+					openUntil = os.clock() + OPEN_SECS
+				end
+				local menuUp = root:FindFirstChild("Panel") ~= nil or (hudGui ~= nil and hudGui:FindFirstChild("Panel") ~= nil)
+				showTracker(root, if line and not menuUp then PastCase.NAME else nil, line, os.clock() > openUntil, tapped)
+				return
+			end
 			local q = latest and Quests.byId[latest]
 			local step = q and progress[q.id] or 0
 			local text = q and Quests.hint(q, step)

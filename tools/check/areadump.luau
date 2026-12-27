@@ -605,6 +605,26 @@ AREAS.desert = {
 	end,
 }
 
+-- Velora in 1955 (shared/PastTown): its streets, shops, houses and places as client/Farmland draws
+-- them, on their own flat ground.
+AREAS.past = {
+	pieces = function()
+		local Past = emu.require(RS.Shared.Past)
+		local SINK = emu.require(RS.Shared.FarmProps).SINK
+		local out = {}
+		for _, s in emu.require(RS.Shared.PastTown).spots() do
+			if s.kind ~= "hill" then
+				local n = #out
+				framed(s.make(), out, s.x, s.y - SINK, s.z, s.yaw or 0)
+				for i = n + 1, #out do
+					out[i].floorAt = Past.Y
+				end
+			end
+		end
+		return out
+	end,
+}
+
 -- Snowcrest Peaks (shared/Snowcrest, shared/SnowTown, shared/SnowPlaces): what client/Farmland draws
 -- in Alpenglow Village, Peak Fuel and the places round the valley. Ground: the resort's own (Snowcrest.sample). (The pinewoods are the towns'
 -- own pine models: not pieces.)
