@@ -1507,7 +1507,8 @@ function Cases.start(ctx: any)
 		local tried: { [number]: boolean } = {}
 		while true do
 			task.wait(4)
-			if os.clock() - began < Cases.FIRST_AFTER or shownCard or open then
+			-- (Never inside a secret place, Station 13 itself above all.)
+			if os.clock() - began < Cases.FIRST_AFTER or shownCard or open or (require(script.Parent.Parent.Exploring) :: any).active() then
 				continue
 			end
 			local ok, err = pcall(function()

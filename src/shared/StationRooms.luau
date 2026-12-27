@@ -867,6 +867,7 @@ end
 
 -- ---- The driver's cab ------------------------------------------------------------------------------------
 
+Rooms.LADDER = -4.6 -- the cab's ladder, across from the middle
 Rooms.LEVER = { u = 2.6, y = DECK + 3.6, v = 5.4 }
 Rooms.DIAL = { u = -2.4, y = DECK + 4.5, v = 6.4, d = 2.6 }
 local function cab(): Out
@@ -908,10 +909,10 @@ local function cab(): Out
 	box(out, "Photo", "Block", 5, DECK + 3.6, 8, 1.3, 1.5, 0.15, WOOD_L, "Wood", { lod = "near", rx = 0.2 })
 	box(out, "PhotoFace", "Block", 5, DECK + 3.6, 7.9, 1, 1.2, 0.1, "#cdb98f", "SmoothPlastic", { lod = "near", rx = 0.2 })
 	post(out, "Flask", 4, DECK + 2.85, 7.4, 1.2, 0.6, "#a5402f", "Metal", near)
-	-- Behind you, the bulkhead with the ladder you came down.
+	-- Behind you, the bulkhead with the ladder you came down (to one side: the camera sits in the middle).
 	box(out, "CabBack", "Block", 0, DECK + 5.6, -6, W - 0.1, 11.6, 0.5, "#4f6f61", "Metal", { lod = "near", solid = true })
 	for k = 0, 8 do
-		box(out, "CabRung", "Block", 0, DECK + 1 + k * 1.2, -5.4, 2.8, 0.3, 0.4, "#c9a227", "Metal", near)
+		box(out, "CabRung", "Block", Rooms.LADDER, DECK + 1 + k * 1.2, -5.4, 2.8, 0.3, 0.4, "#c9a227", "Metal", near)
 	end
 	-- The tunnel round it (what goes by is Rooms.passing).
 	bore(out, -14, 230, THALF, TSIDE, TCROWN, false)
@@ -1101,7 +1102,7 @@ Rooms.BACK = {
 	hall = { u = 0, y = 4, v = 1.5 },
 	tunnel = { u = 0, y = 4, v = 1.5 },
 	train = { u = 0, y = ROOF + 3, v = 0.4 },
-	cab = { u = 0, y = DECK + 4, v = -5.4 },
+	cab = { u = Rooms.LADDER, y = DECK + 4, v = -5.4 },
 	depot = { u = -4, y = 4, v = 5 },
 } :: { [string]: { u: number, y: number, v: number } }
 -- How near the end counts as having got through.

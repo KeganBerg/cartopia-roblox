@@ -198,7 +198,7 @@ return function(test)
 				assert(S.stopped(r, right))
 				-- A fair half: about half a second in all (a phone's thumb needs it), never a whole one.
 				local half = S.STOP_WINDOW / r.speed
-				assert(half * 2 > 0.45 and half * 2 < 0.85)
+				assert(half * 2 >= 0.55 and half * 2 < 0.85)
 				assert(not S.stopped(r, right + half + 0.01) and not S.stopped(r, right - half - 0.01))
 			end
 		end

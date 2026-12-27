@@ -12,6 +12,7 @@
 --   api.on(id)             on to another room
 --   api.busy()             being moved: nothing should catch them
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -692,6 +693,7 @@ do
 		"See the car on the wagon? That was his. Now it's yours.",
 	}
 	Traps.SAYS = SAYS
+	Traps.LAST_WORD = 3 -- seconds his last line has to itself
 
 	-- What he says, over his head.
 	local function makeBubble(head: BasePart)
@@ -719,6 +721,12 @@ do
 		SandKit.sfx("click")
 		if n >= #SAYS then
 			prompt.Enabled = false
+			-- (It counts now; the prize card waits for the line to be read: Popups/SecretPrize.)
+			local player = Players.LocalPlayer
+			player:SetAttribute("LeroyTalking", true)
+			task.delay(Traps.LAST_WORD, function()
+				player:SetAttribute("LeroyTalking", nil)
+			end)
 			api.ask("leroy", "")
 			task.delay(9, function()
 				if bubble.gui.Parent then

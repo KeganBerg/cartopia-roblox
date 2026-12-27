@@ -183,7 +183,7 @@ Station.DOOR_CLEAR = 0.45 -- open this far, you fit through
 
 -- ---- 4. The driver's cab ------------------------------------------------------------------------------
 
-Station.STOP_WINDOW = 20 -- studs either side of the depot's mark that count
+Station.STOP_WINDOW = 23 -- studs either side of the depot's mark that count
 Station.SLOWEST, Station.FASTEST = 58, 82
 export type Run = { speed: number, slow: number, mark: number }
 -- Run n (0, 1, ...) of a player's: how fast she's going (studs a second), how hard the brake takes hold,
