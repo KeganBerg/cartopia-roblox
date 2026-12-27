@@ -161,6 +161,17 @@ function snowBox() {
   return [-half - out, half + out, corner - half - out, vEnd + out].join(',')
 }
 
+// The Lost Valley behind the -x/+z corner (shared/LostValley): its middle and how far out its ring of
+// cliffs reaches, in studs; empty while it's closed (Valley.OPEN), when the far land stays as it is.
+function lostBox() {
+  const src = readFileSync(join(ROOT, 'src/shared/LostValley.luau'), 'utf8')
+  if (!/^Valley\.OPEN = true$/m.test(src)) return ''
+  const mid = src.match(/^Valley\.X, Valley\.Z = (-?\d+), (-?\d+)/m)
+  const r = src.match(/^Valley\.R = (\d+)/m), out = src.match(/^Valley\.OUT = (\d+)/m)
+  if (!mid || !r || !out) throw new Error('shared/LostValley.luau: no X, Z, R or OUT')
+  return [mid[1], mid[2], Number(r[1]) + Number(out[1]) + 110].join(',')
+}
+
 function render(web) {
   const test = join(web, 'src/__rbx_export__.test.tsx')
   const out = join(ROOT, 'build/models.json')
@@ -171,7 +182,7 @@ function render(web) {
       cwd: web,
       stdio: 'inherit',
       // (Every model's shapes are in memory at once, past Node's own 4 GB limit; the runner has 16.)
-      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_ROOT: ROOT },
+      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_LOST: lostBox(), RBX_ROOT: ROOT },
     })
   } finally {
     rmSync(test, { force: true })
