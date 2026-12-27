@@ -18,6 +18,8 @@ return {
 	drop = { id = 124257748150164 },
 	feather = { id = 83776168973426 },
 	shard = { id = 117878892593389 },
+	bolt = { id = 0 },
+	pebble = { id = 0 },
 	rays = { id = 79243631779220 },
 	raysfine = { id = 124407521185513 },
 	glow = { id = 126441812199962 },

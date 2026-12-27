@@ -86,6 +86,7 @@ local SHOCK = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 local LEAF, PETAL, SNOW, BUBBLE, STAR, EMBER = "leaf", "petal", "snowflake", "bubble", "star", "ember"
 local WISP, ARC, RING, NEBULA = "wisp", "arc", "ring", "nebula"
 local DROP, FEATHER, SHARD = "drop", "feather", "shard"
+local BOLT, PEBBLE = "bolt", "pebble"
 
 -- A soft disc of light on the ground under the player.
 local function disc(colors: { string }, size: number, light: number?): Emit
@@ -1306,7 +1307,41 @@ Auras.LOOKS = {
 		},
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#f6eeff", "#b99cff", "#2a1640" } } },
 		trail = { width = 4, life = 1.6, colors = { "#f6eeff", "#b99cff", "#2a1640" } },
-	},	-- Snowcrest Peaks' (the Comet Vault under Hollowmere Lodge): Frost Halo. A ring of ice light
+	},
+	-- The cliff lab's (shared/CliffLab): Free Fall. Gravity's let go of the ground round you: bolts
+	-- and chips of rock lift off it, turn over slowly and drift up, inside a violet field whose
+	-- rings climb past you, tilted like a gyroscope.
+	freefall = {
+		colors = { "#f4ecff", "#a970ff", "#ff8a3a" },
+		blurb = "Free Fall: bolts and pebbles lift off the ground round you and drift up through violet rings",
+		icon = BOLT,
+		emit = {
+			-- The loose things: slow, solid (no glow), each tumbling its own way. They stay a little
+			-- out from the body, so they float round you and never cover you.
+			{ at = V(-2.1, FEET + 0.2, 0.5), tex = BOLT, rate = 1.4, life = { 4.2, 5 }, speed = { 0.5, 0.9 }, spread = 26, size = { 0.62, 0.52 }, accel = V(0, 0.22, 0), spin = 55, light = 0, colors = { "#eceef4", "#cfd3de" } },
+			{ at = V(2.1, FEET + 0.2, -0.4), tex = BOLT, rate = 1.2, life = { 4.2, 5 }, speed = { 0.5, 0.9 }, spread = 26, size = { 0.5, 0.44 }, accel = V(0, 0.24, 0), spin = 75, light = 0, colors = { "#ffb27a", "#e0813f" } },
+			{ at = V(1.6, FEET + 0.2, 1.5), tex = PEBBLE, rate = 1.2, life = { 3.8, 4.8 }, speed = { 0.4, 0.9 }, spread = 30, size = { 0.55, 0.45 }, accel = V(0, 0.2, 0), spin = 40, light = 0, colors = { "#c9bfd6", "#a79cba" } },
+			{ at = V(-1.6, FEET + 0.2, -1.5), tex = PEBBLE, rate = 1.2, life = { 3.8, 4.8 }, speed = { 0.4, 0.9 }, spread = 30, size = { 0.4, 0.34 }, accel = V(0, 0.26, 0), spin = 60, light = 0, colors = { "#d8d0e2", "#b3a8c6" } },
+			-- Dust let go with them, a glint at a time.
+			{ at = V(0, FEET + 0.2, 0), tex = STAR, rate = 6, life = { 1.6, 2.2 }, speed = { 0.6, 1.3 }, spread = 50, size = { 0.26, 0.26 }, sizeKeys = TWINKLE, accel = V(0, 0.5, 0), light = 1, colors = { "#ffffff", "#c79bff" } },
+			-- The field: a ring lit into the ground and a faint swirl inside it.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.4, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 5.5, 6.5 }, light = 0.4, colors = { "#d9c2ff", "#8b45ff" }, locked = true, flat = true, spin = -90 },
+			flatRing(FEET + 0.06, 3, { "#e9dcff", "#8b45ff" }, 1),
+			disc({ "#8b45ff" }, 8, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.34, colors = { "#f4ecff", "#8b45ff" }, spin = 0.4 },
+			{ y = -0.4, r = 2.7, width = 0.2, colors = { "#f4ecff", "#a970ff" }, tilt = 24, spin = 0.35 },
+			{ y = -0.1, r = 2.45, width = 0.16, colors = { "#ffd2ad", "#ff8a3a" }, tilt = -28, spin = -0.28 },
+		},
+		orbits = {
+			-- Two bolts caught in the field, sparking as they go round.
+			{ n = 2, r = 2.6, y = 0.4, speed = 0.45, tilt = 24, emit = comet({ "#f4ecff", "#a970ff" }, 0.8, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#f4ecff", "#a970ff", "#3a1470" } } },
+		trail = { width = 4, life = 1.6, colors = { "#f4ecff", "#a970ff", "#ff8a3a" } },
+	},
+	-- Snowcrest Peaks' (the Comet Vault under Hollowmere Lodge): Frost Halo. A ring of ice light
 	-- floating over your head, snowflakes drifting down out of it, soft aurora light rising either
 	-- side of you, frost in a ring at your feet and ice crystals circling on tilted paths.
 	frosthalo = {
