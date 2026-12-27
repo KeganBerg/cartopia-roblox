@@ -146,7 +146,7 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
       if (z < h1 + 0.03) break
       beam(k, 'black', [sd * (S.side(z) + 0.001), belt - 0.075, z], [sd * (S.side(z - 0.006) + 0.001), belt - 0.135, z - 0.006], 0.004, 0.012)
     }
-    beam(k, 'dark', [sd * (S.side(h1) + 0.001), belt - 0.05, h1], [sd * (S.side(h1) + 0.001), low + 0.03, h1], 0.004, 0.004)
+    beam(k, 'black', [sd * (S.side(h1) + 0.001), belt - 0.05, h1], [sd * (S.side(h1) + 0.001), low + 0.03, h1], 0.004, 0.004)
   }
   const mid = (h0 + h1) / 2 + 0.005
   const top = S.y(0, mid)
@@ -222,7 +222,7 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
   // ---- Doors, tail and trim ----
   for (const sd of SIDES) {
     const at = (z: number, y: number): V3 => [sd * (S.side(z) + 0.002), y, z]
-    for (const z of [cf - 0.02, cr + 0.09]) beam(k, 'dark', at(z, belt - 0.04), at(z, low + 0.035), 0.004, 0.004)
+    for (const z of [cf - 0.02, cr + 0.09]) beam(k, 'black', at(z, belt - 0.04), at(z, low + 0.035), 0.004, 0.004)
     k.add('chrome', rbox(0.01, 0.011, 0.05, 0.004), [sd * (S.side(cr + 0.14) + 0.006), belt - 0.07, cr + 0.14])
     // The body line running back from the cowl.
     tube(k, 'chrome', [cf + 0.02, cf - 0.1, (cf + cr) / 2, cr + 0.05, cr - 0.08].map((z) => at(z, belt - 0.05)), 0.0035, 24, 5)

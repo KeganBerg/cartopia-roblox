@@ -1456,6 +1456,41 @@ return function(test)
 		assert(#w.prizes == 3, "paid again")
 	end)
 
+	test("depths: no rock adrift in the Void hides a stair's sign", function()
+		local signs, rocks = 0, 0
+		for run = 1, 12 do
+			for n = 41, 45 do
+				local ps = Look.pieces(D.floor(run, n, 1))
+				for _, q in ps do
+					if q.n ~= "Plaque" or q.y < Y + 9 then
+						continue
+					end
+					signs += 1
+					local ry = q.ry or 0
+					local ox, oz, ax, az = math.sin(ry), math.cos(ry), math.cos(ry), -math.sin(ry)
+					for _, p in ps do
+						if p.n ~= "DriftRock" then
+							continue
+						end
+						rocks += 1
+						local r = math.max(p.w, p.h, p.d) / 2
+						-- From the floor near and further off to five spots along the words.
+						for _, far in { 8, 12, 18 } do
+							for i = -2, 2 do
+								local ex, ey, ez = q.x + ox * far, Y + 5, q.z + oz * far
+								local dx, dy, dz = q.x + ax * i * q.w * 0.2 - ex, q.y - ey, q.z + az * i * q.w * 0.2 - ez
+								local t = math.clamp(((p.x - ex) * dx + (p.y - ey) * dy + (p.z - ez) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1)
+								local gx, gy, gz = ex + dx * t - p.x, ey + dy * t - p.y, ez + dz * t - p.z
+								assert(gx * gx + gy * gy + gz * gz > r * r, `run {run}, floor {n}: a rock in front of "{q.text}"`)
+							end
+						end
+					end
+				end
+			end
+		end
+		assert(signs > 60 and rocks > 0, `{signs} signs, {rocks} rocks looked at`)
+	end)
+
 	test("depths: the way back on the Warp map leads to the seal, and only counts as found down there", function()
 		local Places = require("../src/shared/Places")
 		local s = Places.secretSpot("depths")

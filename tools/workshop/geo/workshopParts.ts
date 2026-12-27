@@ -106,8 +106,10 @@ export function shell(k: Kit, glass: Loft, o: {
   const roof = (part: Part, e: number) => {
     // (A half at a time, each facing up and out: its rolled edge stands upright, so "up" alone
     // leaves the way it faces to chance, and Roblox doesn't draw a face's back.)
-    k.add(part, sheet(zs.map((z) => roofAt(z, e).slice(0, 6)), [1, 1, 0]))
-    k.add(part, sheet(zs.map((z) => roofAt(z, e).slice(5)), [-1, 1, 0]))
+    // (Its ends reach out as far as the end pieces below, so a second color leaves no line at the corners.)
+    const rows = zs.map((z, i) => roofAt(z, e).map(([x, y]) => [x, y, z + (i === 0 ? e : i === zs.length - 1 ? -e : 0)] as V3))
+    k.add(part, sheet(rows.map((r) => r.slice(0, 6)), [1, 1, 0]))
+    k.add(part, sheet(rows.map((r) => r.slice(5)), [-1, 1, 0]))
     for (const [z, d] of [[za, 1], [zb, -1]] as const) {
       const top = roofAt(z, e)
       k.add(part, sheet([top.map(([x, y]) => [x, y, z + d * e] as V3), top.map(([x, y]) => [x * 0.98, Math.min(y, top[0][1]) - 0.001, z + d * (e - 0.002)] as V3)], [0, 0, d]))

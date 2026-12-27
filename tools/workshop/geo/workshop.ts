@@ -328,7 +328,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
         // The sliding door's rail and shut lines, and a chrome strip round the window line.
         for (const sd of SIDES) {
           const at = (z: number, v: number): V3 => cab.side(sd, z, v, v < 0.03 ? 0.019 : 0.0135)
-          for (const z of [mid - 0.055, mid - 0.375]) beam(k, 'dark', at(z, 0.02), at(z, 0.92), 0.0035, 0.004)
+          for (const z of [mid - 0.055, mid - 0.375]) beam(k, 'black', at(z, 0.02), at(z, 0.92), 0.0035, 0.004)
           tube(k, 'chrome', [front - 0.03, front - 0.2, mid, mid - 0.2, (mid + back) / 2 - 0.1, back + 0.02].map((z) => at(z, 0.02)), 0.004, 20, 5)
         }
         if (s.hightop) {
@@ -461,7 +461,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   {
     const za = fz - (st.lamps === 'blade' || st.lamps === 'pods' ? 0.119 : st.round + 0.016), zb = cf + 0.049
     const x = (z: number) => halfW(za) * 0.72 + (wb(zb) - 0.045 - halfW(za) * 0.72) * ((za - z) / (za - zb))
-    if (tone === 'hood') decal('stripe', (u, v) => { const z = za + (zb - za) * v; return [(x(z) - 0.004) * (1 - 2 * u), z] }, 0.0025, 24, 20)
+    if (tone === 'hood') decal('stripe', (u, v) => { const z = za + (zb - za) * v; return [x(z) * (1 - 2 * u), z] }, 0.0025, 24, 20) // (its edges under the shut lines)
     if (tone === 'stripes') {
       // One broad band with a thin line each side, nose to tail.
       const zc = key === 'super' ? Math.max(tz + 0.16, cr - 0.26) - 0.008 : (open ? cr : clamp(cr, tz + inset, cf - 0.25)) - 0.036, zd = tz + 0.05
@@ -491,16 +491,20 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
         return [0.0022 * Math.max(0.5, Math.cos(t)), 0.0022 * Math.sin(t)]
       }
       for (const sd of SIDES) {
-        // (Rows on the body's own rings and corners, the lowest round the sill's bevel, so no body
-        // color shows along the bottom, at a crease or at the car's corners.)
-        const run = (z0: number, z1: number) => k.add('stripe', face(ringsAt(loft, z0, z1).map((z) => {
-          const p = loft.near(z).pts, f = foot(z), h = head(z)
-          const ys = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((j) => f + (h - f) * (j / 8))
-          for (const q of [p[3][1], p[4][1]]) if (q > f && q < h) ys[Math.min(7, Math.max(1, Math.round((8 * (q - f)) / (h - f))))] = q
-          const zz = z === fz ? fz + END[0] : z === tz ? tz - END[1] : z
-          const [ox, oz] = lift(z), zo = zz === z ? z + oz : zz
-          return [[sd * (p[1][0] + ox), p[1][1] - 0.0016, zo] as V3, ...ys.map((y) => [sd * (sideAt(z, y) + ox), y, zo] as V3)]
-        }), [sd, -0.2, 0]))
+        // (Columns on the body's own rings and rows along its own edges, so no body color shows at a
+        // crease or at the car's corners.)
+        const run = (z0: number, z1: number) => {
+          const cols = ringsAt(loft, z0, z1).map((z) => {
+            const p = loft.near(z).pts, f = foot(z), h = head(z), [ox, oz] = lift(z)
+            const zo = z === fz ? fz + END[0] : z === tz ? tz - END[1] : z + oz
+            const a = clamp(p[3][1], f, h), b = clamp(p[4][1], a, h)
+            const side = [f, (f + a) / 2, a, (a + b) / 2, b, h].map((y) => [sd * (sideAt(z, y) + ox), y, zo] as V3)
+            return { side, sill: [[sd * (p[1][0] + ox), p[1][1] - 0.0016, zo] as V3, side[0]] }
+          })
+          k.add('stripe', face(cols.map((c) => c.side), [sd, 0, 0]))
+          // (Round the sill's bevel on its own: a hard edge, as the body's is, so the side shades clean.)
+          k.add('stripe', face(cols.map((c) => c.sill), [sd, -0.5, 0]))
+        }
         // (Over an arch, from its lip up, where the split stands above it.)
         const g = R + 0.005
         const over = (zz: number) => {
@@ -511,11 +515,23 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
             return [sd * (sideAt(z, y) + ox), y, z + oz] as V3
           })), [sd, 0, 0]))
         }
-        run(fz, wz + g)
+        const E = R - 0.007 // (in under the black wells' edges)
+        run(fz, wz + E)
         over(wz)
-        run(wz - g, -wz + g)
+        run(wz - E, -wz + E)
         over(-wz)
-        run(-wz - g, tz)
+        // The arches' lips, below the split, in its color too.
+        for (const zz of [wz, -wz]) {
+          let line: V3[] = []
+          const done = () => { if (line.length > 1) tube(k, 'stripe', line, 0.0118, line.length - 1, 8); line = [] }
+          for (let i = 0; i <= 20; i++) {
+            const a = (Math.PI * i) / 20, z = zz + Math.cos(a) * R, y = r + Math.sin(a) * R
+            if (y <= head(z)) line.push([sd * (sideAt(z, y) + 0.004), y, z])
+            else done()
+          }
+          done()
+        }
+        run(-wz - E, tz)
       }
       for (const [z, e, d] of [[fz, END[0], 1], [tz, -END[1], -1]] as const) k.add('stripe', face(Array.from({ length: 10 }, (_, j) => {
         const p = loft.near(z).pts[1]
@@ -616,7 +632,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     // Shut lines for the doors.
     const d0 = clamp(cf - 0.02, wz - R - 0.01, fz), d1 = clamp(cr + (open ? 0.06 : 0.02), -wz + R + 0.02, d0 - 0.1)
     const dy0 = low + 0.02, dy1 = crown(d1) - 0.035
-    for (const dz of [d0, d1]) beam(k, 'dark', [side(dz), dy0, dz], [side(dz), dy1, dz - 0.008], 0.003, 0.003)
+    for (const dz of [d0, d1]) beam(k, 'black', [side(dz), dy0, dz], [side(dz), dy1, dz - 0.008], 0.003, 0.003)
     // Door handle and a side marker lamp on each end.
     // (Ahead of the side intake on the cars that have one.)
     const hz = st.intakes ? Math.max(d1 + 0.05, -wz + R + 0.17) : d1 + 0.05
@@ -673,7 +689,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     if (!fit.kit) for (const sd of SIDES) {
       const x = sd * (halfW(0) + 0.02)
       beam(k, 'black', [x, low - 0.004, wz - R - 0.045], [x, low - 0.004, -wz + R + 0.045], 0.05, 0.016)
-      for (const z of [wz - R - 0.08, -wz + R + 0.08]) beam(k, 'dark', [x, low, z], [x - sd * 0.05, low + 0.02, z], 0.014)
+      for (const z of [wz - R - 0.08, -wz + R + 0.08]) beam(k, 'black', [x - sd * 0.02, low - 0.004, z], [x - sd * 0.06, low + 0.016, z], 0.013)
     }
     const sy = deck + (open ? -0.02 : 0.035), sz = tz - 0.046
     k.add('black', new TorusGeometry(0.1, 0.036, 10, 28), [0, sy, sz], [0, 0, 0], [1, 1, 1.05])
@@ -709,10 +725,16 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     } else if (lamps === 'hidden') {
       // Pop-up lamps folded flat: two lids on the hood in their dark shut lines, slim parking lamps below.
       for (const sd of SIDES) {
-        const z = fz - 0.07
         const w = Math.min(0.06, nose * 0.24)
-        patch('black', sd * lx - w - 0.006, sd * lx + w + 0.006, z + 0.04, z - 0.05, 0.007, 12, 10)
-        patch('paint', sd * lx - w, sd * lx + w, z + 0.034, z - 0.044, 0.011, 12, 10)
+        // (Inside the hood's own shut lines on the tall noses; on the low ones they lie ahead of the hood.)
+        const ahead = st.lamps === 'blade' || st.lamps === 'pods'
+        const z = ahead ? fz - 0.07 : fz - st.round - 0.068
+        const mx = ahead ? lx : Math.min(lx, halfW(fz - st.round - 0.012) * 0.72 - w - 0.02)
+        // The lid, with its shut line drawn on top all the way round, so it shows from every side.
+        patch('paint', sd * mx - w, sd * mx + w, z + 0.034, z - 0.044, 0.0055, 12, 10)
+        const t = 0.0022
+        for (const x of [-w, w]) patch('black', sd * mx + x - t, sd * mx + x + t, z + 0.034 + t, z - 0.044 - t, 0.0082, 1, 10)
+        for (const zz of [0.034, -0.044]) patch('black', sd * mx - w, sd * mx + w, z + zz + t, z + zz - t, 0.0082, 12, 1)
         k.add('amber', rbox(0.07, 0.012, 0.006, 0.004), [sd * lx, by + 0.03, lz])
       }
     } else if (lamps === 'oval') {
