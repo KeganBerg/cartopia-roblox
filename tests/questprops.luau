@@ -39,8 +39,9 @@ return function(test)
 				-- Sandglass City's Dusty Mae, dial and rooms are client/Sandglass's: tests/sandglass. The
 				-- Comet Vault's are client/Vale's and shared/Vale*'s: tests/valeserver. The Stone
 				-- Serpent's are client/Serpent's and shared/Valley*'s and Serpent*'s: tests/serpent. Halloran's
-				-- Lab's truck, rock, hall and chambers are client/CliffLab's: tests/clifflab, tests/labrooms.)
-				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" then
+				-- Lab's truck, rock, hall and chambers are client/CliffLab's: tests/clifflab, tests/labrooms. Velora
+				-- 1955's are client/OldTown's and shared/Past*'s: tests/pastmarks, tests/past.)
+				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" or q.id == "past55" then
 					continue
 				end
 				-- (Plough the Pass's snowdrifts are client/SnowQuests': tests/snowquests.)

@@ -11,7 +11,7 @@ local Past = {}
 
 -- Shut until the whole mystery can be played through: until then nothing of it shows in today's
 -- Velora, and nobody can get in.
-Past.OPEN = false
+Past.OPEN = true
 
 -- The town's frame: a = +x (east), b = +z (south), y = 0 the road's top, from here.
 Past.X, Past.Y, Past.Z = 30000, 20, 30000

@@ -25,7 +25,9 @@ return function(test)
 	end)
 
 	test("past: it's shut, so nothing of it shows in today's world", function()
-		assert(Past.OPEN == false, "stays shut until the whole secret can be played")
+		if Past.OPEN then
+			return
+		end
 		assert(#Route55.spots() == 0 and Route55.carve(3970, 11000, 200) == 200)
 	end)
 
@@ -137,6 +139,24 @@ return function(test)
 		end
 	end)
 
+	test("past: the way after the truck, the race and its way in are clear, with room to steer wide", function()
+		local Run = require("../src/shared/PastRun")
+		local found, list = {}, {}
+		for name, w in { trail = Run.TRAIL, race = Run.RACE, leadIn = Run.LEAD_IN } do
+			for s = 0, w.length, 2 do
+				local a, b, yaw = Run.point(w, s)
+				for o = -4, 4, 2 do
+					local q = blocked(a + math.cos(yaw) * o, b - math.sin(yaw) * o, 1.5)
+					if q and not found[`{name}{q[1]}{q[2]}`] then
+						found[`{name}{q[1]}{q[2]}`] = true
+						table.insert(list, `{name} at {math.floor(s)}: {q[6]} ({q[7]}) at {math.floor(q[1])}, {math.floor(q[2])}, {o} off its middle`)
+					end
+				end
+			end
+		end
+		assert(#list == 0, table.concat(list, "\n"))
+	end)
+
 	test("past: every parked car has its own room, on the ground", function()
 		local list = Life.parked()
 		for i, p in list do
@@ -228,6 +248,7 @@ return function(test)
 
 	-- Drives the straight at `v` studs a second and asks to go through at the end of it.
 	local function run(server, id, v, from)
+		local wasOpen = Past.OPEN
 		Past.OPEN = true -- (as it'll be once the secret's ready)
 		local t = 100
 		local s = from or Route55.STRAIGHT
@@ -238,7 +259,7 @@ return function(test)
 			t += 1 / 30
 			s += v / 30
 		end
-		Past.OPEN = false
+		Past.OPEN = wasOpen
 		return server:act(id, "go", "", 0, 0, t), t
 	end
 
@@ -295,5 +316,16 @@ return function(test)
 		assert(not server:gone(1, 0, 0, t + 20) and server:gone(1, 0, 0, t + 25), "warped away")
 		server:forget(1)
 		assert(not server:gone(1, 0, 0, t + 40))
+	end)
+
+	test("past: every car lent in 1955, the Tomorrow too, has the paint and speed it's built with", function()
+		local all = { Trip.TOMORROW :: any }
+		for _, l in Trip.LOANS do
+			table.insert(all, l)
+		end
+		for _, l in all do
+			assert(type(l.color) == "string" and #l.color == 7, `{l.name}: no color`)
+			assert(l.pi > 0 and l.model ~= "", l.name)
+		end
 	end)
 end

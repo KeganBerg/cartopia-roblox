@@ -82,6 +82,39 @@ return function(test)
 		assert(not s:home(1), "the once")
 	end)
 
+	test("past55: the secret's three steps, each done by its flag, in any order they come", function()
+		local Quests = require("../src/shared/SideQuests")
+		local q = Quests.byId.past55
+		if not Past.OPEN then
+			assert(not q, "not before it's open")
+			return
+		end
+		local Places = require("../src/shared/Places")
+		local Book = require("../src/shared/ExplorerBook")
+		assert(q.secret and q.title == "Time Traveler" and #q.steps == 3)
+		assert(Places.FINDABLE.past55 and Places.secretSpot("past55").drive == 1)
+		assert(Places.entered("past55", Past.X, Past.Y + 3, Past.Z) and not Places.entered("past55", 0, 3, 0))
+		local page = 0
+		for _, p in Book.PAGES do
+			page += if p.id == "secret:past55" then 1 else 0
+		end
+		assert(page == 1)
+		local function step(progress, flags)
+			for _, c in Quests.move(progress, 0, 0, 0, flags) do
+				if c.id == "past55" then
+					return c.step, c.event
+				end
+			end
+			return nil
+		end
+		assert(step({}, {}) == nil)
+		assert(step({}, { ["past55.june"] = true }) == 2)
+		assert(step({}, { ["past55.in"] = true }) == 3, "found the road without ever meeting June")
+		assert(step({ past55 = 2 }, { ["past55.june"] = true, ["past55.in"] = true }) == 3)
+		local s, e = step({ past55 = 3 }, { ["past55.june"] = true, ["past55.in"] = true, ["past55.home"] = true })
+		assert(s == Quests.DONE and e == "finish")
+	end)
+
 	test("oldtown: nothing of it till the secret's open", function()
 		if Past.OPEN then
 			return

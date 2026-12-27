@@ -117,6 +117,23 @@ local function orb(parent: Instance, id: string, size: number, at: UDim2): (Fram
 			Ui.round(),
 			Ui.stroke(math.max(1, size * 0.03), Color3.fromHex("#ff8a1a")),
 		})
+	elseif id == "timeslip" then
+		-- Time Slip (Velora, 1955): the clock at your feet, a night-blue dial with its hours in gold and
+		-- the minute hand glowing teal, swept back past the hour.
+		local half = Vector2.new(0.5, 0.5)
+		local mid = UDim2.fromScale(0.5, 0.5)
+		Ui.new("Frame", { Name = "Dial", AnchorPoint = half, Position = mid, Size = UDim2.fromScale(0.84, 0.84), BackgroundColor3 = Color3.fromHex("#12203a"), Parent = core }, { Ui.round() })
+		for k = 0, 11 do
+			local rad = math.rad(k * 30)
+			local long = if k % 3 == 0 then 0.09 else 0.05
+			Ui.new("Frame", { Name = "Hour", AnchorPoint = half, Position = UDim2.fromScale(0.5 + math.sin(rad) * 0.33, 0.5 - math.cos(rad) * 0.33), Size = UDim2.fromScale(0.04, long), Rotation = k * 30, BackgroundColor3 = Color3.fromHex("#ffd98a"), ZIndex = 2, Parent = core }, { Ui.round() })
+		end
+		for _, hand in { { turn = -60, long = 0.2, wide = 0.07, color = "#fff3d0" }, { turn = -20, long = 0.29, wide = 0.05, color = "#5cf2e4" } } do
+			local rad = math.rad(hand.turn)
+			local long = hand.long
+			Ui.new("Frame", { Name = "Hand", AnchorPoint = half, Position = UDim2.fromScale(0.5 + math.sin(rad) * long / 2, 0.5 - math.cos(rad) * long / 2), Size = UDim2.fromScale(hand.wide, long), Rotation = hand.turn, BackgroundColor3 = Color3.fromHex(hand.color), ZIndex = 3, Parent = core }, { Ui.round() })
+		end
+		Ui.new("Frame", { Name = "Pin", AnchorPoint = half, Position = mid, Size = UDim2.fromScale(0.11, 0.11), BackgroundColor3 = Color3.fromHex("#ffd98a"), ZIndex = 4, Parent = core }, { Ui.round() })
 	elseif pic and pic.id ~= 0 then
 		local img = Ui.new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.72), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Parent = core }) :: ImageLabel
 		if pic.grid then

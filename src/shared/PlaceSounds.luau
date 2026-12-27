@@ -212,6 +212,35 @@ PlaceSounds.BEDS = {
 			{ id = 9118187543, rms = -22.2, name = "River Water 1" },
 		},
 	},
+	-- Up Station VLRA's mast in 1955 (client/PastLife): the same gusts, closer the higher you climb.
+	mastWind = {
+		target = -36,
+		clips = {
+			{ id = 9114057104, rms = -47.0, name = "Desert Wind Whistley Light Gusts 1" },
+			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
+		},
+	},
+	-- Velora in 1955 (client/PastLife): crickets on a warm evening, far under everything, and a slow
+	-- jazz quartet as if from a radio left on somewhere, in place of the game's music. (Measured in
+	-- Studio 2026-12-27 as above, three stretches of each; the steadiest and softest of what the
+	-- library has for the time.)
+	pastEvening = {
+		target = -42,
+		clips = {
+			{ id = 108750790460172, rms = -14.7, name = "Night Cricket Stillness A (Rajiv)" },
+			{ id = 108819773799825, rms = -12.9, name = "Night Cricket Stillness B (Rajiv)" },
+		},
+	},
+	pastMusic = {
+		target = -34,
+		music = true,
+		clips = {
+			{ id = 72917542405568, rms = -19.6, name = "The Fading Hour (Jazz Plus Coffee)" },
+			{ id = 134009919907652, rms = -17.4, name = "Empty Chair by the Window (New York Jazz Cafe Band)" },
+			{ id = 123044646292211, rms = -17.1, name = "The Last Song Before Closing Time (Morning Velvet Jazz)" },
+			{ id = 134680858099744, rms = -16.2, name = "Late Night Saxophone (New York Jazz Cafe Band)" },
+		},
+	},
 	islandMusic = {
 		target = -34,
 		music = true,

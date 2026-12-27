@@ -3679,6 +3679,10 @@ do
 					case:arrived(player.UserId)
 				end
 			end,
+			ready = function(player: Player, at: Vector3)
+				pcall(Landscape.prepare, at)
+				pcall(player.RequestStreamAroundAsync, player, at, 10)
+			end,
 			home = function(player: Player): boolean
 				return okC and case:home(player.UserId)
 			end,

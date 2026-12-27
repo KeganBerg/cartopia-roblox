@@ -286,6 +286,17 @@ local function spot(list: { Spot }, kind: string, a: number, b: number, yaw: num
 	table.insert(list, s)
 	return s
 end
+-- Where a lane turns off the ring's sidewalk: Steele's, and the cannery's. No lamp or tree there.
+local MOUTHS = { { -307, -163 }, { 304, 185 } }
+local function laneMouth(a: number, b: number): boolean
+	for _, m in MOUTHS do
+		if (a - m[1]) ^ 2 + (b - m[2]) ^ 2 < 12 ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+
 Town.CLOSE = 230 -- how near a building or a stretch of street gets its full detail
 
 local function mainStreet(list: { Spot })
@@ -465,7 +476,9 @@ local function ringRoad(list: { Spot })
 							k += 1
 							local o = fixed + sd * (AVE + 2)
 							local u, v = if along == "a" then p - ca else o - ca, if along == "a" then o - cb else p - cb
-							if (k + (if sd > 0 then 1 else 0)) % 2 == 1 then
+							if laneMouth(ca + u, cb + v) then
+								-- (Left open for whoever turns in.)
+							elseif (k + (if sd > 0 then 1 else 0)) % 2 == 1 then
 								Kit.lamp(out, u, WALK, v, if along == "a" then HALF_PI else 0)
 							else
 								Kit.streetTree(out, u, WALK, v, seed * 7 + k + i * 5, 0.95)
@@ -517,7 +530,9 @@ local function ringRoad(list: { Spot })
 				for k = 0, 2 do
 					local an = (k * 2 + 1) / 6 * HALF_PI
 					local u, v = sa * math.cos(an) * (CORNER + AVE + 2.2) - sa * 32, sb * math.sin(an) * (CORNER + AVE + 2.2) - sb * 32
-					if k == 1 then
+					if laneMouth(ca + sa * 32 + u, cb + sb * 32 + v) then
+						-- (Left open for whoever turns in.)
+					elseif k == 1 then
 						Kit.lamp(out, u, WALK, v, -sa * sb * an)
 					else
 						Kit.streetTree(out, u, WALK, v, k + sa * 3 + sb, 0.95)

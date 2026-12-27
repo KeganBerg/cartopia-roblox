@@ -79,13 +79,34 @@ local function rim(b: Instance, c: Color3, thick: number)
 	end
 end
 
+-- One of the cards, let down on a small phone until it's clear of Roblox's own buttons in the top
+-- corner (as far as the screen has room under it).
+local ROOM = 8 -- pixels of screen left under it
+local function newCard(ctx: any, remote: RemoteEvent?, w: number, h: number, ...: any): any
+	local c = Manor._card(ctx, remote, w, h, ...)
+	local shadow = c.face:FindFirstAncestor("Card") :: GuiObject?
+	local overlay = shadow and shadow.Parent :: GuiObject?
+	if shadow and overlay then
+		local left, top = Ui.topbarInset()
+		local k = Ui.scaleOf(overlay)
+		local cam = workspace.CurrentCamera
+		local room = if cam then cam.ViewportSize else Vector2.new(1280, 720)
+		local over = top + 4 - (room.Y - h * k) / 2
+		if top > 0 and over > 0 and (room.X - w * k) / 2 < left then
+			local down = math.min(over, (room.Y - h * k) / 2 - ROOM)
+			shadow.Position += UDim2.fromOffset(0, math.max(0, down) / k)
+		end
+	end
+	return c
+end
+
 -- ---- Someone talking ------------------------------------------------------------------------------
 
 -- Their lines a page at a time; `after` once the last is read.
 function Popup.talkCard(ctx: any, who: string, lines: { string }, after: (() -> ())?)
 	local W, H = 580, 300
 	local read = false
-	local c = Manor._card(ctx, nil, W, H, who, nil, function()
+	local c = newCard(ctx, nil, W, H, who, nil, function()
 		done()
 		if read and after then
 			after()
@@ -148,7 +169,7 @@ end
 function Popup.tireCard(ctx: any, remote: RemoteEvent?, k: number)
 	local W, H = 580, 470
 	local truck = Case.TRUCKS[k]
-	local c = Manor._card(ctx, remote, W, H, "Do the Tires Match?", nil, done)
+	local c = newCard(ctx, remote, W, H, "Do the Tires Match?", nil, done)
 	for i, q in { { "Dottie's marks", Case.MARKS }, { string.upper(string.sub(truck.name, 1, 1)) .. string.sub(truck.name, 2), truck.mark } } :: { { any } } do
 		local x = 34 + (i - 1) * 266
 		words(c.face, q[1], x, 58, 246, 26, 21, INK, true)
@@ -191,7 +212,7 @@ end
 
 function Popup.slipsCard(ctx: any, userId: number)
 	local W, H = 640, 480
-	local c = Manor._card(ctx, nil, W, H, "Tonight's Slips", "The napkin says: black coffee and cherry pie.", done)
+	local c = newCard(ctx, nil, W, H, "Tonight's Slips", "The napkin says: black coffee and cherry pie.", done)
 	c.line.Visible = false
 	for i, s in Case.slips(userId) do
 		local x, y = 26 + ((i - 1) % 3) * 200, 88 + math.floor((i - 1) / 3) * 162
@@ -210,8 +231,8 @@ function Popup.slipsCard(ctx: any, userId: number)
 end
 
 function Popup.jukeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
-	local W, H = 640, 490
-	local c = Manor._card(ctx, remote, W, H, "The Jukebox", "Pick his three songs, first to last.", done)
+	local W, H = 640, 478
+	local c = newCard(ctx, remote, W, H, "The Jukebox", "Pick his three songs, first to last.", done)
 	local picked: { number } = preset or {}
 	local buttons: { any } = {}
 	local function draw()
@@ -361,8 +382,8 @@ local function person(p: Instance, x: number, y: number, k: number, c: string, k
 end
 
 function Popup.reelCard(ctx: any, remote: RemoteEvent?, userId: number, right: boolean?)
-	local W, H = 700, 400
-	local c = Manor._card(ctx, remote, W, H, "The Cut Newsreel", "Tap two frames to swap them. Make the parade run smoothly.", done)
+	local W, H = 700, 380
+	local c = newCard(ctx, remote, W, H, "The Cut Newsreel", "Tap two frames to swap them. Make the parade run smoothly.", done)
 	-- The strip itself, sprocket holes along both edges.
 	local strip = Ui.new("Frame", { Position = UDim2.fromOffset(16, 96), Size = UDim2.fromOffset(W - 32, 176), BackgroundColor3 = hex("#241d1a"), Parent = c.face }, { Ui.corner(8) })
 	for k = 0, 21 do
@@ -563,7 +584,7 @@ end
 local prints: { [number]: boolean } = {} -- the ones developed so far (kept if the card's put away)
 
 function Popup.printsCard(ctx: any, remote: RemoteEvent?, userId: number, preset: string?)
-	local W, H = 640, 500
+	local W, H = 640, 490
 	local order = Case.prints(userId)
 	local n = 0
 	for _, id in order do
@@ -573,7 +594,7 @@ function Popup.printsCard(ctx: any, remote: RemoteEvent?, userId: number, preset
 	end
 	if n < #order then
 		-- One at a time in the tray: it comes up out of the white, and goes black if it's left.
-		local c = Manor._card(ctx, remote, W, H, "In the Darkroom", "Lift each photo out while the bar is green.", done)
+		local c = newCard(ctx, remote, W, H, "In the Darkroom", "Lift each photo out while the bar is green.", done)
 		local tray = Ui.new("Frame", { Position = UDim2.fromOffset(W / 2 - 170, 92), Size = UDim2.fromOffset(340, 216), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, { Ui.corner(16), Ui.stroke(4, hex("#8a2a22")), Ui.gradient("#d8483c", "#9c2b24") })
 		local bath = Ui.new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(308, 184), BackgroundColor3 = Color3.new(1, 1, 1), Parent = tray }, { Ui.corner(10), Ui.gradient("#7c3a38", "#5a2624") })
 		local page = Ui.new("Frame", { Position = UDim2.fromOffset(64, 14), Size = UDim2.fromOffset(180, 156), BackgroundColor3 = hex("#f3efe4"), Parent = bath }, { Ui.corner(4) })
@@ -672,16 +693,16 @@ function Popup.printsCard(ctx: any, remote: RemoteEvent?, userId: number, preset
 		})
 		return
 	end
-	local c = Manor._card(ctx, remote, W, H, "The Herald's Photos", "Earliest first: read the clocks, the shadows and the sky.", done)
+	local c = newCard(ctx, remote, W, H, "The Herald's Photos", "Earliest first: read the clocks, the shadows and the sky.", done)
 	local text = swapper(c, order, function(i: number)
-		return 32 + ((i - 1) % 3) * 196, 90 + math.floor((i - 1) / 3) * 156, 184, 146
+		return 32 + ((i - 1) % 3) * 196, 86 + math.floor((i - 1) / 3) * 152, 184, 146
 	end, "#fffdf4", "#ece4d0", function(b: Instance, id: number)
 		photo(b, 8, 8, 168, 130, id)
 	end)
 	Manor._say(c, "Tap two photos to swap them.")
 	for i = 1, #order do
 		-- (Which place each is in, on its corner.)
-		local badge = Ui.new("Frame", { Position = UDim2.fromOffset(24 + ((i - 1) % 3) * 196, 82 + math.floor((i - 1) / 3) * 156), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = hex("#ff9d2e"), ZIndex = above(c.face), Parent = c.face }, { Ui.round(), Ui.stroke(2.5, INK) })
+		local badge = Ui.new("Frame", { Position = UDim2.fromOffset(24 + ((i - 1) % 3) * 196, 78 + math.floor((i - 1) / 3) * 152), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = hex("#ff9d2e"), ZIndex = above(c.face), Parent = c.face }, { Ui.round(), Ui.stroke(2.5, INK) })
 		Ui.text({ Text = tostring(i), TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = badge })
 	end
 	c.on(function(action: string, _a: any, result: string)
@@ -717,7 +738,7 @@ local ASKS = { "Get me the %s, please!", "%s, and hurry!", "Operator? The %s.", 
 
 function Popup.boardCard(ctx: any, remote: RemoteEvent?, preset: number?)
 	local W, H = 640, 480
-	local c = Manor._card(ctx, remote, W, H, "Number, Please", nil, done)
+	local c = newCard(ctx, remote, W, H, "Number, Please", nil, done)
 	local panel = Ui.new("Frame", { Position = UDim2.fromOffset(24, 62), Size = UDim2.fromOffset(W - 48, 84), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, { Ui.corner(14), Ui.gradient("#f8edd2", "#efdfba") })
 	local ask = words(panel, "Three wrong or lost calls and you start again.", 16, 3, W - 80, 48, 25, INK, true)
 	local rail = Ui.new("Frame", { Position = UDim2.fromOffset(16, 56), Size = UDim2.fromOffset(W - 80, 12), BackgroundColor3 = hex("#d8c49a"), Parent = panel }, { Ui.round() })
@@ -873,7 +894,7 @@ local PIECE, PITCH = 150, 172 -- a word's length of tape, and from one to the ne
 -- His words go by under the blade; `preset` (previews): how many are cut, and where the tape is.
 function Popup.tapeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 	local W, H = 660, 420
-	local c = Manor._card(ctx, remote, W, H, "Lou's Tape Machine", "Cut four pieces to tell his driver what to do, and when.", done)
+	local c = newCard(ctx, remote, W, H, "Lou's Tape Machine", "Cut four pieces to tell his driver what to do, and when.", done)
 	local IN = W - 48
 	local deck = Ui.new("Frame", { Name = "CardArt", Position = UDim2.fromOffset(24, 96), Size = UDim2.fromOffset(IN, 124), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = c.face }, { Ui.corner(14), Ui.gradient("#3a4248", "#262c30") }) :: Frame
 	shape(deck, 0, 34, IN, 60, "#5a3a26")
@@ -1003,7 +1024,7 @@ end
 -- `preset` (previews): numbers found so far, and where the dial is.
 function Popup.safeCard(ctx: any, remote: RemoteEvent?, userId: number, preset: { number }?)
 	local W, H = 620, 470
-	local c = Manor._card(ctx, remote, W, H, "Steele's Safe", "Turn the dial. Stop where it ticks loudest.", done)
+	local c = newCard(ctx, remote, W, H, "Steele's Safe", "Turn the dial. Stop where it ticks loudest.", done)
 	local want = Case.combo(userId)
 	local got: { number } = {}
 	local at, turn, waiting = 0, 0, false
@@ -1166,7 +1187,7 @@ end
 -- done, and where the needle stands.
 function Popup.wakeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 	local W, H = 600, 380
-	local c = Manor._card(ctx, remote, W, H, "The Tomorrow", "Stop each needle in the green.", done)
+	local c = newCard(ctx, remote, W, H, "The Tomorrow", "Stop each needle in the green.", done)
 	local n, t, waiting = 0, 0, false
 	local BW, BX, BH = 380, 158, 46
 	local rows: { { needle: Frame, lamp: Frame, bar: Frame } } = {}
@@ -1274,7 +1295,7 @@ end
 -- First who, then the three things that prove it. preset: who's picked, and which proofs.
 function Popup.stageCard(ctx: any, remote: RemoteEvent?, userId: number, preset: { number }?)
 	local W, H = 640, 430
-	local c = Manor._card(ctx, remote, W, H, "Who took the Tomorrow?", "Point to the thief, then to the proof.", done)
+	local c = newCard(ctx, remote, W, H, "Who took the Tomorrow?", "Point to the thief, then to the proof.", done)
 	local page: Frame? = nil
 	local who = 0
 	local picked: { number } = {}
@@ -1385,15 +1406,15 @@ end
 -- Sal's tubes for the Starlight's sign: tap one and the sign over the card's window lights up in it.
 function Popup.neonCard(ctx: any, remote: RemoteEvent?, preset: number?)
 	local W, H = 600, 430
-	local c = Manor._card(ctx, nil, W, H, "The Starlight's neon", "Which color should it glow?", done)
+	local c = newCard(ctx, nil, W, H, "The Starlight's neon", "Which color should it glow?", done)
 	c.line.Visible = false
 	local pick = preset or Marks.mine.neon or 1
 	local night = shape(c.face, 28, 100, W - 56, 130, "#141c33", 16)
 	local sign = shape(night, (W - 56 - 400) / 2, 24, 400, 82, "#1b2a4a", 18)
 	local tube = Ui.stroke(6, hex(Marks.NEON[pick].c))
 	tube.Parent = sign
-	local name = words(sign, "STARLIGHT DINER", 10, 0, 380, 82, 40, hex("#d4fff5"), true)
-	name.FontFace = Ui.HEAVY
+	local name = words(sign, "STARLIGHT DINER", 10, 6, 380, 82, 40, hex("#d4fff5"), true)
+	name.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
 	local tiles: { TextButton } = {}
 	local w, gap = 82, 10
 	local x0 = (W - w * #Marks.NEON - gap * (#Marks.NEON - 1)) / 2
@@ -1432,7 +1453,7 @@ end
 -- June's photograph of Route 55, and where it is.
 function Popup.photoCard(ctx: any)
 	local W, H = 600, 440
-	local c = Manor._card(ctx, nil, W, H, "June's photograph", nil, done)
+	local c = newCard(ctx, nil, W, H, "June's photograph", nil, done)
 	c.line.Visible = false
 	local PW, PH = 440, 196
 	local print = shape(c.face, (W - PW) / 2, 70, PW, PH, "#f7efdc", 6, -1.5)

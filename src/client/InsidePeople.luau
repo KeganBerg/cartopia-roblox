@@ -13,12 +13,14 @@ local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InView = require(script.Parent:WaitForChild("InView"))
 local PastWear = require(script.Parent:WaitForChild("PastWear")) :: any
-local Past = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Past")) :: any
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Past = require(Shared:WaitForChild("Past")) :: any
 
 local InsidePeople = {}
 
 local NEAR = 90 -- posed (and shown) this close to the camera
 local MOST = 6 -- people in one shop or floor at most
+local CLUE_ROOM = 7 -- no sitting this close to one of 1955's clues
 local MOST_LOW = 2 -- ... on phones and low graphics
 
 type Who = { fig: any, base: CFrame, role: string, sit: boolean, phase: number, shown: boolean }
@@ -150,9 +152,30 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 		table.insert(groups, { model = model, people = people, at = frame.Position })
 	end
 	-- The seats nobody's in are yours: E to sit, jump to get up.
+	-- (Not the stools at one of 1955's clues, whose own button must be the one that shows: shared/PastPlaces.)
+	local clues: { Vector3 } = {}
+	if past then
+		local Places = require(Shared:WaitForChild("PastPlaces")) :: any
+		for what in Places.CLUE_ROOMS do
+			local a, b, y = Places.clue(what)
+			if a then
+				local x, z = Past.toWorld(a, b)
+				table.insert(clues, Vector3.new(x, Past.Y + (y or 0), z))
+			end
+		end
+	end
+	local function atClue(sp: any): boolean
+		local at = frame * Vector3.new(sp.a, sp.seat, sp.b)
+		for _, c in clues do
+			if (c - at).Magnitude < CLUE_ROOM then
+				return true
+			end
+		end
+		return false
+	end
 	local made = 0
 	for _, sp in spots do
-		if made < 14 and sp.seat and sp.role ~= "run" and not taken[sp] then
+		if made < 14 and sp.seat and sp.role ~= "run" and not taken[sp] and not atClue(sp) then
 			made += 1
 			local seat = Instance.new("Seat")
 			seat.Name = "ChairSeat"
