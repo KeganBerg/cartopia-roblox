@@ -100,6 +100,40 @@ return function(test)
 		end
 	end)
 
+	test("prison: nothing from another building stands in the cell block, and its doors line up", function()
+		for _, s in Places.spots() do
+			if s.kind == "blockhall" or s.kind == "blockrow" or s.kind == "cellblock" then
+				continue
+			end
+			for _, p in s.make() do
+				local u, v = s.x + p.u - G.X, s.z + p.v - G.Z
+				assert(not (u > -37 and u < 161 and v > -41 and v < 25 and p.y > G.TOP + 1 and p.y < G.TOP + 56), `{s.kind} {p.n} in the block`)
+			end
+		end
+		for n = 1, 54 do
+			local D, C = Rooms.door(n), Rooms.cell(n)
+			assert(Rooms.inBlock(D.u, D.y, D.v) and math.abs(D.u - C.u) < 7 and (D.v - C.v) * D.out > 0)
+		end
+	end)
+
+	test("prison: the officer walks without a jump, and leaves everywhere unwatched a while", function()
+		local a, h, b = Rooms.officer(0)
+		local lit = {}
+		for t = 0.05, Rooms.ROUND_TIME * 1.1, 0.05 do
+			local u, y, v = Rooms.officer(t)
+			assert(math.abs(u - a) + math.abs(y - h) + math.abs(v - b) < 1, t)
+			a, h, b = u, y, v
+			for i, c in Rooms.CARDS do
+				if Rooms.lit(t, c.u, c.y - G.TOP - Rooms.LIP - 4.3, c.v) then
+					lit[i] = (lit[i] or 0) + 0.05
+				end
+			end
+		end
+		for i = 1, 3 do
+			assert((lit[i] or 0) < Rooms.ROUND_TIME * 0.5, `card {i} is watched {lit[i]} s`)
+		end
+	end)
+
 	test("prison: the server takes a challenge only in order, and only there", function()
 		local saved = {}
 		local sq = { loaded = { [7] = true }, state = { [7] = saved }, mark = function(_, _, k, v)

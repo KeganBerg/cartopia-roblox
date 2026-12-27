@@ -200,6 +200,21 @@ function Prison.spotted(u: number, v: number, t: number): number?
 	end
 	return nil
 end
+-- The third lamp's platform: whether a sweeping lamp's light is over it at time t, or will be within
+-- `ahead` seconds. (Whoever's got hold of the lamp then is seen; let go, and the rail hides them.)
+Prison.DECK = { u = -68, v = 176, r = 15 }
+function Prison.deckLit(t: number, ahead: number?): boolean
+	local D = Prison.DECK
+	for k = 1, 2 do
+		for q = 0, ahead or 0, 0.25 do
+			local u, v = Prison.lampAt(k, t + q)
+			if (u - D.u) ^ 2 + (v - D.v) ^ 2 < D.r * D.r then
+				return true
+			end
+		end
+	end
+	return false
+end
 -- Held on the sensor this long opens the main door; how near the beam's middle has to pass (studs).
 Prison.AIM = { hold = 3, near = 4.6, fade = 0.35 }
 

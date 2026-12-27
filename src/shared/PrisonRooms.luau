@@ -107,7 +107,7 @@ Rooms.CARDS = {
 }
 Rooms.LEVERS = {}
 for i = 1, Prison.LEVERS do
-	Rooms.LEVERS[i] = { u = 84 + i * 4, y = TOP + Rooms.LIP + 3.4, v = -8 }
+	Rooms.LEVERS[i] = { u = 104 - i * 4, y = TOP + Rooms.LIP + 3.4, v = -8 }
 end
 Rooms.PLAN = { u = 94, y = TOP + Rooms.LIP + 11, v = -9.6, w = 24, h = 8 } -- the gates' board over them
 
@@ -495,9 +495,9 @@ local function deskPieces(out: Out)
 		local x = P.u + (if f == 2 then 1 else -1) * P.w / 4
 		local t = box(out, "PlanWord", "Block", x, P.y + P.h / 2 - 1, P.v + 1.75, P.w / 2 - 1.4, 1.3, 0.1, "#1f3a34", "SmoothPlastic", { lod = "near", t = 1, text = `FLOOR {f}`, tc = CREAM, ts = "none", noFrame = true, dressed = true })
 		t.ry = 0
-		-- (Seen from the levers, facing +v: east is on the left.)
+		-- (Seen from the levers, facing +v: east is on the left, the south side at the top.)
 		for side = 1, 2 do
-			local h = P.y - 0.2 + (if side == 1 then 1.1 else -2.3)
+			local h = P.y - 0.2 + (if side == 2 then 1.1 else -2.3)
 			box(out, "PlanWalk", "Block", x, h, P.v + 1.78, P.w / 2 - 2, 0.5, 0.06, "#7fb8a4", "SmoothPlastic", { lod = "near" })
 		end
 		box(out, "PlanWalk", "Block", x, P.y - 0.8, P.v + 1.78, 0.5, 3.4, 0.06, "#7fb8a4", "SmoothPlastic", { lod = "near" })
@@ -511,7 +511,7 @@ function Rooms.planLamp(i: number): (number, number, number)
 	if g.at == 3 then
 		return x, P.y - 0.8, P.v + 1.7
 	end
-	return x + (if g.at == 1 then 1 else -1) * 2.7, P.y - 0.2 + (if g.side == 1 then 1.1 else -2.3), P.v + 1.7
+	return x + (if g.at == 1 then -1 else 1) * 2.7, P.y - 0.2 + (if g.side == 2 then 1.1 else -2.3), P.v + 1.7
 end
 -- A lever about its foot, up (off): client/PrisonBlock tips it.
 function Rooms.lever(): Out
@@ -532,6 +532,100 @@ function Rooms.card(): Out
 	end
 	box(out, "CardStamp", "Block", 0.7, 0.16, -0.9, 0.8, 0.05, 0.5, "#c43f3a", "SmoothPlastic", { ry = 0.2 })
 	return out
+end
+
+-- The main door: a steel shutter 18 wide and 16 high, about its middle at the foot. It rolls up into the
+-- wall over it.
+function Rooms.shutter(): Out
+	local out: Out = {}
+	for k = 0, 9 do
+		box(out, "ShutterRib", "Block", 0, 0.8 + k * 1.6, 0, 18, 1.5, 1.2, if k % 2 == 0 then "#566a76" else "#4d606c", "Metal", { solid = true })
+	end
+	for _, s in { -1, 1 } do
+		box(out, "ShutterRivets", "Block", s * 8.4, 8, 0.62, 0.7, 15.6, 0.2, IRON, "Metal")
+	end
+	box(out, "ShutterStripe", "Block", 0, 5.6, 0.66, 16, 1.2, 0.1, "#d9b23a", "Metal")
+	return out
+end
+Rooms.SHUTTER = { u = Rooms.DOOR_U, y = TOP, v = 27.1, up = 16 }
+Rooms.SENSOR = { u = Rooms.DOOR_U, y = TOP + 29.4, v = 29.4 }
+
+-- A guard's locker to hide in, about its foot, its louvred door to the front (+z).
+function Rooms.locker(): Out
+	local out: Out = {}
+	box(out, "LockerBack", "Block", 0, 4, -1.5, 4, 8, 0.3, "#4d6a78", "Metal", { solid = true })
+	for _, s in { -1, 1 } do
+		box(out, "LockerSide", "Block", s * 1.9, 4, 0, 0.3, 8, 3.2, "#4d6a78", "Metal")
+	end
+	box(out, "LockerTop", "Block", 0, 8.1, 0, 4.2, 0.3, 3.4, "#5d7c8b", "Metal")
+	box(out, "LockerFoot", "Block", 0, 0.2, 0, 4.2, 0.4, 3.4, "#3d5663", "Metal")
+	box(out, "LockerDoor", "Block", 0, 4.1, 1.6, 3.6, 7.4, 0.25, "#587786", "Metal")
+	for k = 0, 4 do
+		box(out, "LockerLouvre", "Block", 0, 6 + k * 0.36, 1.76, 2.2, 0.16, 0.12, "#22303a", "Metal")
+	end
+	box(out, "LockerHandle", "Block", 1.3, 4, 1.85, 0.24, 1.2, 0.3, STEEL, "Metal")
+	return out
+end
+-- (Two on the ground floor, one by the first landing: { u, floor, v, yaw }.)
+Rooms.LOCKERS = { { 34, 1, 0.2, math.pi }, { 118, 1, -16.2, 0 }, { -35.6, 2, -8, HALF_PI } }
+
+-- ---- Officer Hargreave's round --------------------------------------------------------------------------------
+
+-- Round the hall, up to the first landing for a look, and down again: { u, y over the hall's floor, v,
+-- seconds stood there }.
+Rooms.ROUND = {
+	{ -20, 0, -20.6, 1 }, { 58, 0, -20.6, 0 }, { 100, 0, -20.6, 1.5 }, { 154, 0, -20.6, 2 }, { 154, 0, 4.4, 0 }, { 88, 0, 4.4, 1.5 }, { 12, 0, 4.4, 2 }, { 6, 0, -14.4, 0 },
+	{ 2, 0, -14.4, 0 }, { -27, 17, -14.4, 0 }, { -31, 17, -8, 3 }, { -27, 17, -14.4, 0 }, { 2, 0, -14.4, 0 }, { -14, 0, -20.6, 0 },
+} :: { { number } }
+Rooms.PACE = 7.5 -- studs a second
+Rooms.SIGHT, Rooms.SPREAD = 30, math.rad(25)
+local legs: { { t: number, long: number } } = {}
+local whole = 0
+do
+	local R = Rooms.ROUND
+	for i, a in R do
+		local b = R[i % #R + 1]
+		local long = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2) / Rooms.PACE
+		legs[i] = { t = whole, long = long }
+		whole += a[4] + long
+	end
+end
+Rooms.ROUND_TIME = whole
+-- Where the officer is at time t: u, y over the hall's floor, v, the way they look (0 is +v), walking or not.
+function Rooms.officer(t: number): (number, number, number, number, boolean)
+	local R = Rooms.ROUND
+	local at = t % whole
+	for i, a in R do
+		local b = R[i % #R + 1]
+		local from = at - legs[i].t
+		if from < a[4] + legs[i].long then
+			local yaw = math.atan2(b[1] - a[1], b[3] - a[3])
+			if from < a[4] then
+				-- (Stood still, looking about.)
+				local p = R[(i - 2) % #R + 1]
+				local was = math.atan2(a[1] - p[1], a[3] - p[3])
+				local k = from / a[4]
+				local turn = (yaw - was + math.pi) % (math.pi * 2) - math.pi
+				return a[1], a[2], a[3], was + turn * k * k * (3 - 2 * k) + math.sin(k * math.pi * 2) * 0.5, false
+			end
+			local k = (from - a[4]) / legs[i].long
+			return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, yaw, true
+		end
+	end
+	return R[1][1], R[1][2], R[1][3], 0, false
+end
+-- Whether feet at (u, y, v) are in the officer's light at time t (walls apart).
+function Rooms.lit(t: number, u: number, y: number, v: number): boolean
+	local a, h, b, yaw = Rooms.officer(t)
+	local du, dv = u - a, v - b
+	local d = math.sqrt(du * du + dv * dv)
+	if d > Rooms.SIGHT or math.abs(y - h) > 7 then
+		return false
+	elseif d < 4 then
+		return true
+	end
+	local off = (math.atan2(du, dv) - yaw + math.pi) % (math.pi * 2) - math.pi
+	return math.abs(off) < Rooms.SPREAD
 end
 
 -- The laundry, the last place on the ground floor's north side: two big washers, a mangle, baskets,
@@ -706,6 +800,14 @@ function Rooms.blockPieces(): Out
 	hallPieces(out)
 	deskPieces(out)
 	laundryPieces(out)
+	for _, L in Rooms.LOCKERS do
+		local list = Rooms.locker()
+		for _, p in list do
+			p.lod = "near"
+			p.y += TOP + Rooms.LIP + (L[2] - 1) * Rooms.STEP
+		end
+		Kit.place(out, list, L[1], L[3], L[4])
+	end
 	return out
 end
 function Rooms.rowPieces(floor: number, side: number): Out

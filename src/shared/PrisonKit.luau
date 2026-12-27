@@ -191,7 +191,7 @@ function Kit.flatRoof(out: Out, u: number, v: number, w: number, d: number, y: n
 		put("ParapetCap", "Block", 0, y + 2.7, -0.7, if side == "s" or side == "n" then wide + 0.8 else wide - 3.6, 0.5, 2.2, Kit.CAP, "Concrete", { lod = "near" })
 	end
 	for i = 0, 2 do
-		local a, b = (hash(seed, i) - 0.5) * w * 0.6, (hash(seed, i + 9) - 0.5) * d * 0.5
+		local a, b = u + (hash(seed, i) - 0.5) * w * 0.6, v + (hash(seed, i + 9) - 0.5) * d * 0.5
 		if i == 0 then
 			box(out, "RoofTank", "Block", a, y + 3, b, 9, 5, 7, "#6e7a83", "Metal", { lod = "both" })
 			box(out, "TankLid", "Block", a, y + 5.7, b, 9.6, 0.5, 7.6, Kit.IRON, "Metal", { lod = "near" })
