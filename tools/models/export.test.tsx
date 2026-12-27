@@ -2466,11 +2466,16 @@ it('exports every building and car', async () => {
     batching.off = false
   }
   // Each car's size in town traffic (townCarSize.ts): drawn smaller so it fits its lane.
-  const { townSize, bodyScale } = await import('./scene/townCarSize')
+  // A model drawn to its own length and width (tools/workshop) goes by those, not its body's, or it
+  // would be wider than its lane.
+  const { townSize, bodyScale, townScale } = await import('./scene/townCarSize')
+  const { MODEL_SHAPE: SHAPES } = (await import('./scene/carLooks')) as { MODEL_SHAPE: Record<string, { shape: { len?: number; wid?: number } }> }
   const townSizes: Record<string, [number, number, number]> = {}
   for (const c of ALL_CARS) {
-    const s = townSize(c.body)
-    townSizes[c.id] = [r4(s.len), r4(s.wid), r4(bodyScale(c.body))]
+    const own = SHAPES[c.id]?.shape
+    const k = own?.len && own.wid ? townScale(own.wid) : bodyScale(c.body)
+    const s = own?.len && own.wid ? { len: own.len * k, wid: own.wid * k } : townSize(c.body)
+    townSizes[c.id] = [r4(s.len), r4(s.wid), r4(k)]
   }
   // Season-only pieces (decorProps.ts). The town's trees, hedges and wild land were drawn above in
   // today's season (SEASON). Each is drawn again in every season, piece by piece, and compared with
