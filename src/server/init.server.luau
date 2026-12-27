@@ -5861,8 +5861,13 @@ end
 local trades: any
 do
 	local data = require(Game.data) :: any
+	local carPi = (require(Game.raceCar) :: any).carPi
 	local gameStore = require(Game.store).useGame
 	local store: any = nil
+	local function piOf(car: any): number?
+		local ok, pi = pcall(carPi, car)
+		return if ok and type(pi) == "number" then pi else nil
+	end
 	pcall(function()
 		store = DataStoreService:GetDataStore("Trades_v1")
 	end)
@@ -5915,6 +5920,11 @@ do
 		towns:_with(userId, function(s: any)
 			local nextState = Trades.apply(s, e.give or {}, e.get or {})
 			nextState.updatedAt = now()
+			-- The top PI of their own cars, kept so trading their best away doesn't lower what
+			-- they may be given next (Trades.limit).
+			local stats = table.clone(s.stats or {})
+			stats.tradePi = Trades.topPi(s.cars, piOf, stats.tradePi)
+			nextState.stats = stats
 			gameStore.setState(nextState, true)
 		end)
 		purchases:mark(userId, `trade:{e.id}`)
@@ -5976,6 +5986,14 @@ do
 		def = function(model: string): any
 			return data.carDef(model)
 		end,
+		pi = piOf,
+		best = function(userId: number): number?
+			if not towns:isOpen(userId) then
+				return nil
+			end
+			local stats = towns:save(userId).stats
+			return if stats then tonumber(stats.tradePi) else nil
+		end,
 		name = function(userId: number): string
 			local player = Players:GetPlayerByUserId(userId)
 			return if player then player.DisplayName else "Someone"
@@ -6007,6 +6025,7 @@ do
 						-- A fresh uid in the new garage, so it can't clash with one there.
 						local copy = Trades.deepClone(c)
 						copy.uid = "t" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+						copy.traded = true -- never raises the new owner's PI limit (Trades.limit)
 						table.insert(out, copy)
 					end
 				end
@@ -6062,24 +6081,36 @@ do
 			pcall(trades.tick, trades)
 		end
 	end)
-	Players.PlayerAdded:Connect(function(player)
-		-- Once their town is open: the journal first, then they can trade.
-		for _ = 1, 60 do
-			if not player.Parent then
-				return
-			end
+	local checking: { [Player]: boolean } = {}
+	local function join(player: Player)
+		if checking[player] then
+			return
+		end
+		checking[player] = true
+		-- Once their town is open: the journal first, then they can trade. (Until then nobody can
+		-- trade with them, so a journal that can't be read is tried again.)
+		while player.Parent do
 			if towns:isOpen(player.UserId) and saves:holds(player.UserId) then
 				local ok, err = pcall(reconcile, player.UserId)
+				if not player.Parent then
+					break
+				end
 				if ok then
 					checked[player.UserId] = true
-				else
-					warn(`[Cartopia] trade journal for {player.Name}: {err}`)
+					break
 				end
-				return
+				warn(`[Cartopia] trade journal for {player.Name}: {err}`)
+				task.wait(25)
 			end
 			task.wait(5)
 		end
-	end)
+		checking[player] = nil
+	end
+	Players.PlayerAdded:Connect(join)
+	-- (Anyone already here when this ran, as a new server's first player can be.)
+	for _, player in Players:GetPlayers() do
+		task.spawn(join, player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		checked[player.UserId] = nil
 		pcall(trades.leave, trades, player.UserId)
@@ -6579,10 +6610,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local here = {}
 			for _, other in Players:GetPlayers() do
 				if other ~= player and towns:isOpen(other.UserId) then
-					table.insert(here, { id = other.UserId, name = other.DisplayName, level = towns:save(other.UserId).level or 1, friend = areFriends(player, other.UserId), busy = trades:tradeOf(other.UserId) ~= nil })
+					table.insert(here, { id = other.UserId, name = other.DisplayName, level = towns:save(other.UserId).level or 1, friend = areFriends(player, other.UserId), busy = trades:tradeOf(other.UserId) ~= nil, max = trades:limit(other.UserId) })
 				end
 			end
-			return { kind = "lobby", invites = trades:invitesFor(player.UserId), players = here }, nil
+			return { kind = "lobby", invites = trades:invitesFor(player.UserId), players = here, max = trades:limit(player.UserId) }, nil
 		elseif op == "rolls" then
 			-- Lucky Roll's menu (server/Rolls).
 			local info = rollsInfo(player)

@@ -295,6 +295,12 @@ function Friends.open(ctx: any, arg: any?): Instance
 				Ui.text({ Name = "InviteNote", LayoutOrder = nextOrder(), Text = hint, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = SUB, TextWrapped = true, Size = UDim2.new(1, 0, 0, 24), Parent = list })
 			end
 
+			-- Car trades (Panels/Trade): the same menu as the hub's Trading Post, from anywhere.
+			local swap = Ui.new("Frame", { Name = "TradeCars", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list })
+			Ui.buy({ Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 54), Parent = swap }, "🤝 Trade cars", "garage", function()
+				ctx.open("trade")
+			end, 22)
+
 			local byId: { [number]: any } = {}
 			for _, p in (if okPlayers then here else {}) :: { any } do
 				byId[p.id] = p
