@@ -218,6 +218,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 		local s, c = Land.tunnelFrame(x0 + S / 2, z0 + S / 2)
 		nearBore = s > -S and s < T.len + S and math.abs(c) < T.BORE + S
 	end
+	-- (And the hidden mouth in the south cliffs, Land.labBore: the same, at one end only.)
+	local L = Land.LAB
+	local nearLab = x0 + CHUNK * V > L.x - L.HALF - 8 and x0 < L.x + L.HALF + 8 and z0 + CHUNK * V > L.face - APRON and z0 < L.back + 4
 	-- (And the Lucky Strike Mine's tunnel cut, shared/Desert.mineCut: narrower than SAMPLE * V, so
 	-- filled in between samples it vanished and left the portal against rock, Studio 2026-12-26.)
 	local cut = nil
@@ -264,6 +267,11 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					h = math.min(h, exact.h)
 					apron = true
 				end
+			end
+			if nearLab and z < L.face and z > L.face - APRON and math.abs(x - L.x) <= L.HALF then
+				exact = sampleAt(x, z)
+				h = math.min(h, exact.h)
+				apron = true
 			end
 			if cut then
 				local cu, cv = Desert.frame(x, z)
@@ -312,6 +320,16 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
 			top = math.max(top, if water or ir[v + 1] then math.max(h, Land.WATER) else h)
 			bottom = math.min(bottom, low)
+			if nearLab then
+				local bt, br = Land.labBore(x, z)
+				if bt and br then
+					brr[v + 1] = br
+					if z < L.face + FLOOR_IN then
+						fl[v + 1], flm[v + 1] = bt, Enum.Material.Ground
+						bottom = math.min(bottom, bt - FLOOR_DEEP)
+					end
+				end
+			end
 			if nearBore then
 				local bt, br = Land.bore(x, z)
 				if bt and br then

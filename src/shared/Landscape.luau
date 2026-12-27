@@ -1583,6 +1583,38 @@ function Landscape.manorDrive(x: number, z: number): (number, number?)
 	return d1, (top1 * e2 + top2 * e1) / (e1 + e2)
 end
 
+-- The dirt track that leaves the Farm Loop's south side and runs straight into the rim's cliff, and
+-- the mouth hidden there (shared/CliffLab builds what's inside; client/CliffLab its rock door). The
+-- track winds a little, levelled over the hill in the way. LAB.face: where the rock stands sheer;
+-- the Terrain is carved away behind it, back to LAB.back, HALF each side and up to ROOF over the
+-- floor. (Further in, the rim is a shell of rock with nothing in it.)
+local LAB = { x = -3850, z0 = 5400, face = 5906, back = 5976, floor = 44, HALF = 19, ROOF = 34 }
+Landscape.LAB = LAB
+local LAB_BED = 9
+-- The track's middle at z.
+function Landscape.labTrackX(z: number): number
+	local t = math.clamp((z - LAB.z0) / (LAB.face - LAB.z0), 0, 1)
+	-- (Straight as it meets the road and the rock.)
+	return LAB.x + 16 * math.sin(2 * math.pi * t) * math.sin(math.pi * t)
+end
+-- How far (x, z) is from the track (huge far away) and the track's top there.
+function Landscape.labTrack(x: number, z: number): (number, number?)
+	if x < -4000 or x > -3700 or z < LAB.z0 or z > LAB.face then
+		return math.huge, nil
+	end
+	local t = z - LAB.z0
+	-- Off the road's shoulder, up over the hill's shoulder, down to the rock, level at its foot.
+	local top = if t < 270 then lerp(20.5, 60, smooth(20, 270, t)) else lerp(60, LAB.floor, smooth(270, 470, t))
+	return math.abs(x - Landscape.labTrackX(z)), top
+end
+-- Where the Terrain is carved for the lab's way in: its floor and roof at (x, z), or nil.
+function Landscape.labBore(x: number, z: number): (number?, number?)
+	if math.abs(x - LAB.x) > LAB.HALF or z < LAB.face or z > LAB.back then
+		return nil, nil
+	end
+	return LAB.floor, LAB.floor + LAB.ROOF
+end
+
 -- The Storm Center (storm chasing, 2026-12-25: shared/Storms, shared/StormCenter builds it): a level
 -- lot beside the Farm Loop's east side, just south of where the east gorge road meets it, at the
 -- road's own height so its drive runs straight off the verge. A frame like a farm's: (ax, az) along
@@ -1769,6 +1801,14 @@ function Landscape.sample(x: number, z: number): Sample
 			-- gives way to the loop's own.)
 			local keep = if top then smooth(BED, BED + 40, d) else 1
 			h = lerp(h, lerp(mtop, h, smooth(DRIVE_BED, DRIVE_BED + blend, md)), keep)
+		end
+	end
+	local ld, ltop = Landscape.labTrack(x, z)
+	if ltop then
+		local blend = 16 + math.abs(h - ltop) * 1.4
+		if ld < LAB_BED + blend then
+			local keep = if top then smooth(BED, BED + 30, d) else 1
+			h = lerp(h, lerp(ltop, h, smooth(LAB_BED, LAB_BED + blend, ld)), keep)
 		end
 	end
 	-- The shipwreck cove on the lake's east shore (Landscape.coveCut): a sandy beach under a cliff.
@@ -2172,6 +2212,10 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		-- (Grimsworth Manor's gravel drive, kept clear in winter: it shows the way up.)
 		return "Slate"
 	end
+	if (Landscape.labTrack(x, z)) < Landscape.TRACK_HALF + 1 + 3 * (fbm(x / 14, z / 14, 611, 2) - 0.5) then
+		-- (The track into the south cliffs: earth, worn through the snow by something heavy.)
+		return "Ground"
+	end
 	if Landscape.cityDistance(x, z) <= 0 then
 		return "Pavement"
 	end
@@ -2388,6 +2432,9 @@ function Landscape.clearing(x: number, z: number, margin: number?): boolean
 	end
 	-- (Grimsworth Manor's pad and its drive, verges and all.)
 	if Landscape.manorPad(x, z) < 4 + (margin or 0) or (Landscape.manorDrive(x, z)) < Landscape.DRIVE_HALF + 4 + (margin or 0) then
+		return true
+	end
+	if (Landscape.labTrack(x, z)) < LAB_BED + 2 + (margin or 0) then
 		return true
 	end
 	for _, c in Landscape.CLEARINGS do
