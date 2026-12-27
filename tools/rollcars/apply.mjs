@@ -8,7 +8,8 @@
 //   src/game/data.ts       the Body type, CarDef's `roll` flag and the cars in CARS (as pack cars,
 //                          so no Showroom, crate, Rusty's or Car pack ever offers them)
 //   src/game/classes.ts    each body's car class
-//   src/scene/CarModel.tsx each body's Shape numbers
+//   src/scene/CarModel.tsx each body's Shape numbers, and our two fixed colours (violet, orange)
+//   src/scene/carTrim.ts   the wheels of the cars that have their own (cars.mjs `wheels`)
 //   src/scene/packCars.ts  the drawings, from src/scene/rollCars/ (copied from geo/)
 
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -78,7 +79,30 @@ export function apply(web) {
     must(model, open, 'CarModel.tsx')
     const rows = ROLL_CARS.map((c) => `  ${c.body}: ${JSON.stringify(c.shape).replace(/"(\w+)":/g, '$1: ')},`)
     model = model.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
+    // Two colours of our own for the drawings: 'violet' glows (the lab's magnets; lit, so it converts to Neon), 'orange' is
+    // flat safety paint. Each goes wherever the web game lists its fixed colours.
+    for (const [find, put] of [
+      ["export type Part = 'paint'", "export type Part = 'violet' | 'orange' | 'paint'"],
+      ['  waffle: new MeshStandardMaterial(', "  violet: new MeshStandardMaterial({ color: '#8b45ff', emissive: '#8b45ff' }),\n  orange: new MeshStandardMaterial({ color: '#ff6a1a', roughness: 0.55 }),\n  waffle: new MeshStandardMaterial("],
+['{shared.map((k) => <mesh key={k} geometry={p[k]} material={MAT[k]} />)}', "{shared.map((k) => <mesh key={k} geometry={p[k]} material={MAT[k]} />)}\n        {(['violet', 'orange'] as const).map((k) => p[k] && <mesh key={k} geometry={p[k]} material={MAT[k]} />)}"],
+      ['waffle: finishOf(MAT.waffle),', 'waffle: finishOf(MAT.waffle), violet: finishOf(MAT.violet), orange: finishOf(MAT.orange),'],
+      // A car whose own rims are lit violet (CarStyle.glow), until its player fits or paints others.
+      [": matOf('rim', look.rimColor ?? '#d5d9de', 0.75, 0.28)\n  return (", ": look.glow ? MAT.violet : matOf('rim', look.rimColor ?? '#d5d9de', 0.75, 0.28)\n  return ("],
+    ]) {
+      must(model, find, 'CarModel.tsx')
+      model = model.replace(find, put)
+    }
     write('scene/CarModel.tsx', model)
+  }
+
+  let trim = read('scene/carTrim.ts')
+  if (!trim.includes(MARK)) {
+    const open = 'const STYLES: Record<string, CarStyle> = {\n'
+    must(trim, open, 'carTrim.ts')
+    must(trim, 'ww?: boolean }', 'carTrim.ts')
+    const rows = ROLL_CARS.filter((c) => c.wheels).map((c) => `  ${c.id}: ${c.wheels},`)
+    trim = trim.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`).replace('ww?: boolean }', 'ww?: boolean; glow?: boolean }')
+    write('scene/carTrim.ts', trim)
   }
 
   let pack = read('scene/packCars.ts')
