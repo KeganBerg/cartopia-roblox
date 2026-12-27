@@ -411,6 +411,16 @@ local function node(g, r)
 		end
 		local tk = grad.Transparency.Keypoints
 		n.grad = { stops = stops, rot = grad.Rotation, t0 = tk[1].Value, t1 = tk[#tk].Value }
+		if #tk > 2 then
+			-- See-through by more than its two ends (a sweep of light, a band soft at both sides).
+			n.grad.ts = {}
+			-- (How far along the gradient it has slid: UIGradient.Offset.)
+			local r = math.rad(grad.Rotation)
+			n.grad.slide = grad.Offset.X * math.cos(r) + grad.Offset.Y * math.sin(r)
+			for i, k in tk do
+				n.grad.ts[i] = { k.Time, k.Value }
+			end
+		end
 	end
 	for _, s in g:GetChildren() do
 		if s:IsA("UIStroke") and s.Enabled then

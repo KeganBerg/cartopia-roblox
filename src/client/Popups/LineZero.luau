@@ -210,12 +210,39 @@ local function title(c: Card, text: string)
 	l.Size = UDim2.new(1, -140, 0, 42)
 end
 
--- What the clue pays: a coin and a gem with their numbers, from x.
-local function prize(parent: Instance, x: number, y: number)
-	RewardPic.draw("coin", "🪙", parent, 38, UDim2.fromOffset(x + 19, y + 18), 2)
-	Ui.text({ Text = Ui.commas(LineZero.PAY.coins), TextSize = 26, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x + 44, y), Size = UDim2.fromOffset(100, 36), Parent = parent })
-	RewardPic.draw("bucks", "💎", parent, 38, UDim2.fromOffset(x + 169, y + 18), 2)
-	Ui.text({ Text = Ui.commas(LineZero.PAY.gems), TextSize = 26, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x + 194, y), Size = UDim2.fromOffset(60, 36), Parent = parent })
+-- Pictures with their words beside them in one row, its middle at `mid` (or its left edge at `from`).
+local function row(parent: Instance, y: number, size: number, gap: number, items: { { pic: string, emoji: string, words: string } }, from: number?, mid: number?)
+	local PIC, NEAR = math.floor(size * 1.45), 6
+	local wide: { number } = {}
+	local whole = -gap
+	for i, it in items do
+		wide[i] = math.ceil(Ui.textWidth(it.words, size)) + 4
+		whole += PIC + NEAR + wide[i] + gap
+	end
+	local x = from or (mid or 0) - whole / 2
+	for i, it in items do
+		RewardPic.draw(it.pic, it.emoji, parent, PIC, UDim2.fromOffset(x + PIC / 2, y + 18), 2)
+		Ui.text({ Text = it.words, TextSize = size, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x + PIC + NEAR, y), Size = UDim2.fromOffset(wide[i], 36), Parent = parent })
+		x += PIC + NEAR + wide[i] + gap
+	end
+end
+
+-- What the clue pays, along the card's foot: on the left, or in the middle when it's alone there.
+local function prize(c: Card, W: number, H: number, alone: boolean?)
+	row(c.face, H - 66, 26, 24, {
+		{ pic = "coin", emoji = "🪙", words = Ui.commas(LineZero.PAY.coins) },
+		{ pic = "bucks", emoji = "💎", words = Ui.commas(LineZero.PAY.gems) },
+	}, if alone then nil else 28, W / 2)
+end
+
+-- How wide a label should be for its lines to come out about even (never one word alone on the last).
+local function even(text: string, size: number, room: number): number
+	local whole = Ui.textWidth(text, size, Ui.BODY_ENUM)
+	if whole <= room then
+		return room
+	end
+	local lines = math.ceil(whole / room * 1.04)
+	return math.min(room, math.ceil(whole / lines * 1.14))
 end
 
 -- One of Art's canvases, w x h, shrunk by k.
@@ -255,11 +282,11 @@ function Cases.boardCard(ctx: any)
 	local B = Art.BOARD
 	local bw, bh = math.floor(B.w * k), math.floor(B.h * k)
 	local W, BAR = bw + 44, 96
-	local H = bh + 72 + BAR + 6
+	local H = bh + 77 + BAR + 6
 	local c = card(ctx, W, H)
 	title(c, "Line Zero")
 	-- The cork in its oak frame.
-	local frame = Ui.new("Frame", { Name = "Cork", Position = UDim2.fromOffset(22, 66), Size = UDim2.fromOffset(bw, bh), BackgroundColor3 = Color3.fromHex("#c49a63"), Parent = c.face }, {
+	local frame = Ui.new("Frame", { Name = "Cork", Position = UDim2.fromOffset(22, 71), Size = UDim2.fromOffset(bw, bh), BackgroundColor3 = Color3.fromHex("#c49a63"), Parent = c.face }, {
 		Ui.corner(6),
 		Ui.stroke(8, Color3.fromHex("#7a5230")),
 		Ui.gradient("#ffffff", "#e6d9c8"),
@@ -280,14 +307,17 @@ function Cases.boardCard(ctx: any)
 		tick(Cases.now())
 	end)
 	-- Nora, and what she makes of it.
-	local y = bh + 81
+	local y = bh + 86
 	local StoryTalk = require(Client.StoryTalk) :: any
 	StoryTalk.portrait("nora", c.face, 82, UDim2.fromOffset(20, y), 21)
 	local cur = LineZero.current(v)
 	local BW = if cur then 190 else 0
-	Ui.text({ Text = LineZero.CAST.nora.name, TextSize = 24, TextColor3 = Kit.ORANGE, Stroke = 1.5, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(116, y + 2), Size = UDim2.new(1, -136 - BW, 0, 28), Parent = c.face })
+	local line = if cur then LineZero.hint(cur, now) elseif v.live == 0 then LineZero.SAY.before elseif (tonumber(player:GetAttribute("Station13")) or 0) >= #Station.ROOMS then LineZero.SAY.closed elseif LineZero.opened(now) then LineZero.SAY.open elseif v.live == #LineZero.CLUES then LineZero.SAY.last else LineZero.SAY.between
+	-- (Her name and one line, or two, in the middle of the bar beside her picture.)
+	local down = if Ui.textWidth(line, 21, Ui.BODY_ENUM) < W - 140 - BW then 13 else 0
+	Ui.text({ Text = LineZero.CAST.nora.name, TextSize = 24, TextColor3 = Kit.ORANGE, Stroke = 1.5, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(116, y + 2 + down), Size = UDim2.new(1, -136 - BW, 0, 28), Parent = c.face })
 	local say = Ui.text({
-		Text = if cur then LineZero.hint(cur, now) elseif v.live == 0 then LineZero.SAY.before elseif (tonumber(player:GetAttribute("Station13")) or 0) >= #Station.ROOMS then LineZero.SAY.closed elseif LineZero.opened(now) then LineZero.SAY.open elseif v.live == #LineZero.CLUES then LineZero.SAY.last else LineZero.SAY.between,
+		Text = line,
 		Body = true,
 		TextSize = 21,
 		TextScaled = true,
@@ -295,7 +325,7 @@ function Cases.boardCard(ctx: any)
 		TextColor3 = INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Position = UDim2.fromOffset(116, y + 32),
+		Position = UDim2.fromOffset(116, y + 32 + down),
 		Size = UDim2.new(1, -136 - BW, 0, 56),
 		Parent = c.face,
 	})
@@ -319,7 +349,7 @@ function Cases.mapCard(ctx: any, k: number)
 	local v = Cases.view()
 	local M, ks = Art.MAP, 0.62
 	local mw, mh = math.floor(M.w * ks), math.floor(M.h * ks)
-	local W, H = mw + 262, mh + 98
+	local W, H = mw + 258, mh + 98
 	local c = card(ctx, W, H)
 	title(c, "Subway Map")
 	local frame = Ui.new("Frame", { Name = "Map", Position = UDim2.fromOffset(24, 74), Size = UDim2.fromOffset(mw, mh), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.stroke(5, Color3.fromHex("#16294a")) })
@@ -329,7 +359,7 @@ function Cases.mapCard(ctx: any, k: number)
 	end)
 	-- The corner where something's scratched, under its soot.
 	local S = 180
-	local x = mw + 50
+	local x = mw + 51
 	Ui.text({ Name = "Scratched", Text = "Scratched here", TextSize = 21, TextColor3 = Kit.ORANGE, Stroke = 1.5, Shadow = 2, Position = UDim2.fromOffset(x - 10, 74), Size = UDim2.fromOffset(S + 20, 28), Parent = c.face })
 	local patch = Ui.new("Frame", { Name = "Patch", Position = UDim2.fromOffset(x, 106), Size = UDim2.fromOffset(S, S), BackgroundColor3 = Color3.fromHex("#dfe3e4"), Active = true, Parent = c.face }, {
 		Ui.corner(14),
@@ -522,14 +552,14 @@ function Cases.wordCard(ctx: any, preset: { number }?)
 	draw()
 	local all = read(v) >= LineZero.STATIONS
 	say = status(c, "word", 462, if all then "Tap the letters to spell the missing station." else `{read(v)} of {LineZero.STATIONS} letters. Read the map in each subway station.`)
-	prize(c.face, 28, H - 66)
+	prize(c, W, H)
 	if not all then
-		Kit.button(c.face, "Next map", W / 2 - 24 - 190 - 12 - 90, H - 72, 180, 50, "garage", function()
+		Kit.button(c.face, "Next map", W / 2 - 28 - 190 - 12 - 90, H - 72, 180, 50, "garage", function()
 			c.close()
 			Cases.wayToMap(ctx)
 		end, 21)
 	end
-	Kit.button(c.face, "Spell it", W / 2 - 24 - 95, H - 72, 190, 50, "green", function()
+	Kit.button(c.face, "Spell it", W / 2 - 28 - 95, H - 72, 190, 50, "green", function()
 		if #picked < n then
 			play("error")
 			say(`Pick {n} letters first.`, RED)
@@ -618,10 +648,11 @@ function Cases.photoCard(ctx: any, k: number)
 		oldPhoto(print, k, 14, 14, PW - 28, PH - 66)
 	end
 	Ui.text({ Text = CAPTIONS[k], FontFace = Art.MARKER, TextSize = 30, TextColor3 = Color3.fromHex("#2b2a48"), Position = UDim2.new(0, 14, 1, -48), Size = UDim2.new(1, -28, 0, 42), Parent = print })
-	local hint = Ui.text({ Name = "Hint", Text = LineZero.hint(k, now), Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 428), Size = UDim2.new(1, -80, 0, 62), Parent = c.face })
+	local hint = Ui.text({ Name = "Hint", Text = LineZero.hint(k, now), Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 432), Size = UDim2.fromOffset(even(LineZero.hint(k, now), 22, W - 80), 62), Parent = c.face })
 	hint.TextScaled = true
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = hint })
-	prize(c.face, 28, H - 66)
+	local shows = LineZero.hintLevel(k, now) >= 3
+	prize(c, W, H, k ~= 3 and not shows)
 	if k == 3 then
 		-- (Whether they're ringing now.)
 		local function moonSays(): string
@@ -634,8 +665,8 @@ function Cases.photoCard(ctx: any, k: number)
 		return c
 	end
 	-- (By Friday she's worked out where: a light over it shows the way.)
-	if LineZero.hintLevel(k, now) >= 3 then
-		Kit.button(c.face, "Show me", W / 2 - 24 - 95, H - 72, 190, 50, "green", function()
+	if shows then
+		Kit.button(c.face, "Show me", W / 2 - 28 - 95, H - 72, 190, 50, "green", function()
 			c.close()
 			if k == 4 then
 				pcall(function()
@@ -691,8 +722,8 @@ function Cases.hatchCard(ctx: any, preset: { number }?)
 		end)
 	end
 	status(c, "hatch", 380, "Four stickers, four suitcases. Whose are they?")
-	prize(c.face, 28, H - 66)
-	Kit.button(c.face, "Open it", W / 2 - 24 - 95, H - 72, 190, 50, "green", function()
+	prize(c, W, H)
+	Kit.button(c.face, "Open it", W / 2 - 28 - 95, H - 72, 190, 50, "green", function()
 		send("hatch", digits)
 	end, 21)
 	return c
@@ -759,7 +790,7 @@ function Cases.gateCard(ctx: any, onTry: (code: string) -> (), preset: { number 
 		-- (Not all four yet: what's still to solve, and where.)
 		l.Text = "The gate wants all four things from Line Zero."
 		l.Position = UDim2.fromOffset(20, 214)
-		local wide = Ui.text({ Name = "Where", Text = "Solve the missing clues at the case board in Velora Square. They stay open, so take your time.", Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(60, 254), Size = UDim2.new(1, -120, 0, 64), Parent = c.face })
+		local wide = Ui.text({ Name = "Where", Text = "Solve the missing clues at the case board in Velora Square. They stay open, so take your time.", Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 254), Size = UDim2.fromOffset(even("Solve the missing clues at the case board in Velora Square. They stay open, so take your time.", 22, W - 120), 64), Parent = c.face })
 		wide.Name = "Where"
 		Kit.button(c.face, "Got it", 0, H - 72, 190, 50, "green", c.close, 21)
 		return c
@@ -922,7 +953,7 @@ function Cases.phoneCard(ctx: any, call: any?, preset: { number }?)
 	end
 	draw()
 	local idle = "Play the whole tune back, all ten notes."
-	local say = status(c, "tune", 312, idle)
+	local say = status(c, "tune", 332, idle)
 	press = function(i: number)
 		if #played >= n then
 			return
@@ -952,8 +983,8 @@ function Cases.phoneCard(ctx: any, call: any?, preset: { number }?)
 			end)
 		end
 	end
-	prize(c.face, 28, H - 66)
-	Kit.button(c.face, "Hear it again", W / 2 - 24 - 105, H - 72, 210, 50, "garage", function()
+	prize(c, W, H)
+	Kit.button(c.face, "Hear it again", W / 2 - 28 - 105, H - 72, 210, 50, "garage", function()
 		table.clear(played)
 		draw()
 		say("Listen…")
@@ -1083,7 +1114,7 @@ function Cases.trackCard(ctx: any, preset: { boolean }?, still: number?)
 		local path = LineZero.run(t, pulled)
 		art.light(math.min(still, #path - 1), path)
 	end
-	prize(c.face, 28, H - 66)
+	prize(c, W, H)
 	Kit.button(c.face, "Send the light", W / 2 - 28 - 150, y + 20, 300, 64, "green", go, 24)
 	local r = remote()
 	if r then
@@ -1118,7 +1149,7 @@ function Cases.evidenceCard(ctx: any, k: number)
 	title(c, clue.name)
 	local art = Ui.new("Frame", { Name = "Evidence", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(420, 250), BackgroundTransparency = 1, Parent = c.face })
 	Art.evidence(art, k, 0, (250 - Art.LEFT[k].h) / 2)
-	local says = Ui.text({ Name = "Story", Text = clue.story, Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 334), Size = UDim2.new(1, -80, 0, 54), Parent = c.face })
+	local says = Ui.text({ Name = "Story", Text = clue.story, Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 336), Size = UDim2.fromOffset(even(clue.story, 22, W - 80), 54), Parent = c.face })
 	says.TextScaled = true
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = says })
 	local n = Cases.solves(k)
@@ -1205,7 +1236,13 @@ function Cases.stationCard(ctx: any)
 	local left = panel(28, 392, "Express Zero", "#6fae93", "#1f4a36")
 	pcall(function()
 		local Thumb = require(Client.Thumb) :: any
-		local vp = Thumb.car(prizes.car, UDim2.new(1, -20, 0, 170), { color = def and def.colors and def.colors[1] or "#b0b7bd" })
+		local vp = Thumb.car(prizes.car, UDim2.new(1, -20, 0, 164), { color = def and def.colors and def.colors[1] or "#b0b7bd" }, nil, nil, nil, nil, nil, nil, function(m: Model)
+			-- (As big as fits, in the middle of its panel.)
+			local now = m:FindFirstAncestorOfClass("ViewportFrame")
+			if now then
+				Thumb.pose(now, m, { yaw = 30, pitch = 14, aspect = 372 / 164, fill = 0.94, middle = true })
+			end
+		end)
 		vp.Position = UDim2.fromOffset(10, 6)
 		vp.Parent = left
 	end)
@@ -1216,13 +1253,11 @@ function Cases.stationCard(ctx: any)
 			c.keep(spin)
 		end
 	end)
-	local y = 338
-	RewardPic.draw("coin", "🪙", c.face, 40, UDim2.fromOffset(94, y + 20), 2)
-	Ui.text({ Text = Ui.commas(prizes.coins), TextSize = 28, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(122, y), Size = UDim2.fromOffset(130, 40), Parent = c.face })
-	RewardPic.draw("bucks", "💎", c.face, 40, UDim2.fromOffset(284, y + 20), 2)
-	Ui.text({ Text = Ui.commas(prizes.gems), TextSize = 28, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(312, y), Size = UDim2.fromOffset(100, 40), Parent = c.face })
-	RewardPic.draw("title", "🚇", c.face, 40, UDim2.fromOffset(444, y + 20), 2)
-	Ui.text({ Text = Station.TITLE, TextSize = 28, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(472, y), Size = UDim2.fromOffset(240, 40), Parent = c.face })
+	row(c.face, 340, 28, 30, {
+		{ pic = "coin", emoji = "🪙", words = Ui.commas(prizes.coins) },
+		{ pic = "bucks", emoji = "💎", words = Ui.commas(prizes.gems) },
+		{ pic = "title", emoji = "🚇", words = Station.TITLE },
+	}, nil, W / 2)
 	local early = not LineZero.opened(Cases.now())
 	Ui.text({
 		Name = "How",

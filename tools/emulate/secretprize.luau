@@ -1,6 +1,8 @@
 --!nocheck
 -- The secrets' prize cards (client/Popups/SecretPrize), each secret's, on a laptop, a phone sideways
 -- and a phone upright.
+-- FILM=<first>,<last>,<frames a second> writes the moving background as well: one gui file a frame
+-- (build/film/<id>-<size>-<n>.json). LOOK=rays shows Station 13's with the ordinary rays.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -78,6 +80,21 @@ local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
+local film = process.env.FILM and string.split(process.env.FILM, ",")
+local clock = 100
+Emu.clock = function()
+	return clock
+end
+-- The soft pictures by name, for render.mjs (one not uploaded yet counts as there).
+local Tex = emu.require(game:GetService("ReplicatedStorage").Shared.AuraTextures)
+for _, t in Tex do
+	if t.id == 0 then
+		t.id = 1
+	end
+end
+if process.env.LOOK == "rays" then
+	Tex.tunnelwalls.id = 0
+end
 -- (Real car meshes in the pictures, where build/meshes.json has them, and the model library with the
 -- cars these cards show.)
 Emu.fakeMeshPacks(emu)
@@ -111,6 +128,7 @@ for _, id in (process.env.IDS and string.split(process.env.IDS, ",") or { "cata4
 			continue
 		end
 		local W, H = wh[1], wh[2]
+		table.clear(Emu.frames)
 		local cam = Instance.new("Camera")
 		cam.ViewportSize = Vector2.new(W, H)
 		game.Workspace.CurrentCamera = cam
@@ -127,8 +145,40 @@ for _, id in (process.env.IDS and string.split(process.env.IDS, ",") or { "cata4
 		store.useGame.setState({ level = 12 })
 		SecretPrize.show({ gui = root, open = function() end, toast = function() end }, id, process.env.BUNDLE == "1", 12, function() end)
 		Emu.resumeWaits()
-		local nodes = Gui.dump(gui, W, H)
-		fs.writeFile(`build/secretprize-{id}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
+		-- Nothing is laid out here: the background is told its size (the stage's), then stepped.
+		local bg
+		for _, d in gui:GetDescendants() do
+			if d.Name == "TunnelBg" or d.Name == "RarityBg" then
+				bg = d
+			end
+		end
+		local face = bg.Parent.Parent.Parent
+		bg.AbsoluteSize = Vector2.new(face.Size.X.Offset - 16, face.Size.Y.Offset - 16)
+		bg.Probe.AbsoluteSize = Vector2.new(100, 100)
+		for _, d in bg:GetDescendants() do
+			if d:IsA("ImageLabel") then
+				d:SetAttribute("Key", "auratex:" .. d.Name)
+			end
+		end
+		local function at(t)
+			clock = 100 + t
+			for _, f in Emu.frames do
+				if f.on then
+					f.fn(1 / 60)
+				end
+			end
+			return serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} })
+		end
+		if film then
+			pcall(fs.writeDir, "build/film")
+			local n = 0
+			for t = tonumber(film[1]), tonumber(film[2]), 1 / tonumber(film[3]) do
+				fs.writeFile(string.format("build/film/%s-%s-%03d.json", id, name, n), at(t))
+				n += 1
+			end
+		end
+		fs.writeFile(`build/secretprize-{id}-{name}-gui.json`, at(1.3))
+		clock = 100
 		gui:Destroy()
 		Emu.resumeWaits()
 	end

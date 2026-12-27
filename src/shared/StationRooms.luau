@@ -100,7 +100,8 @@ local function spot(k: number): number
 end
 local LETTERS = { "A", "B", "C", "D", "E", "F" }
 Rooms.LETTERS = LETTERS
-local ON_LOCKER, ON_HOOK = 4.4, 4.2 -- a locker's width, the step between hooks
+local SIDE = 22 -- the middle of the lockers and of the key board, each side of the gate
+local ON_LOCKER, ON_HOOK = 3.85, 3.75 -- a locker's width, the step between hooks
 
 -- Six posters, each a flat picture in a few shapes, W by H about its middle.
 local PW, PH = 7.2, 10
@@ -342,27 +343,27 @@ local function hall(): Out
 	end
 	-- The far wall: the lockers left of the gate, the key rack right of it.
 	local far = on(out, 0, LEN, FACE.far)
-	far("LockerTop", "Block", -21, 10.6, 1.8, 26.4 + 0.8, 0.6, 3.8, GREEN_D, "Metal")
+	far("LockerTop", "Block", -SIDE, 10.6, 1.8, ON_LOCKER * 6 + 0.4, 0.6, 3.8, GREEN_D, "Metal")
 	for k = 1, Station.EACH do
-		local r = -21 + (k - 3.5) * ON_LOCKER
+		local r = -SIDE + (k - 3.5) * ON_LOCKER
 		far("Locker", "Block", r, 5.2, 1.7, ON_LOCKER - 0.1, 10.3, 3.4, if k % 2 == 0 then "#58786a" else "#4f6f61", "Metal", { solid = true })
 		far("LockerDoor", "Block", r, 5.3, 3.45, ON_LOCKER - 0.6, 9.4, 0.2, "#6a8c7c", "Metal")
 		for q = 0, 2 do
 			far("LockerVent", "Block", r, 1.6 + q * 0.5, 3.58, 2.2, 0.2, 0.1, DARK, "Metal")
 		end
-		far("LockerHandle", "Block", r + 1.3, 5, 3.75, 0.3, 1.3, 0.4, BRASS, "Metal")
-		far("LockerName", "Block", r, 9, 3.6, 3.3, 1, 0.1, "#cbb98d", "SmoothPlastic", { text = Station.LOCKERS[k], font = "Oswald", tc = INK, ts = "none", pad = 0.1 })
+		far("LockerHandle", "Block", r + 1.15, 5, 3.75, 0.3, 1.3, 0.4, BRASS, "Metal")
+		far("LockerName", "Block", r, 9, 3.6, 3, 1, 0.1, "#cbb98d", "SmoothPlastic", { text = Station.LOCKERS[k], font = "Oswald", tc = INK, ts = "none", pad = 0.1 })
 	end
-	far("LockerSign", "Block", -21, 12.4, 0.8, 13, 1.7, 0.4, GREEN_D, "SmoothPlastic", { text = "STAFF LOCKERS", font = "Oswald", tc = "#f3ead2", ts = "none", pad = 0.12 })
-	far("RackBoard", "Block", 21, 7.4, 0.6, 26.4, 7, 0.8, WOOD_D, "Wood")
-	far("RackFelt", "Block", 21, 7.4, 1.05, 25.4, 6, 0.1, GREEN_D, "Fabric")
+	far("LockerSign", "Block", -SIDE, 12.4, 0.8, 13, 1.7, 0.4, GREEN_D, "SmoothPlastic", { text = "STAFF LOCKERS", font = "Oswald", tc = "#f3ead2", ts = "none", pad = 0.12 })
+	far("RackBoard", "Block", SIDE, 7.4, 0.6, 23.5, 7, 0.8, WOOD_D, "Wood")
+	far("RackFelt", "Block", SIDE, 7.4, 1.05, 22.6, 6, 0.1, GREEN_D, "Fabric")
 	for k, id in Station.HOOKS do
-		local r = 21 + (k - 3.5) * ON_HOOK
+		local r = SIDE + (k - 3.5) * ON_HOOK
 		far("HookPlate", "Block", r, 9.7, 1.15, 2.6, 0.35, 0.12, BRASS_D, "Metal")
 		emblem(far, id, r, 8.4, 1.2, BRASS)
 		far("Hook", "Block", r, 7.1, 1.4, 0.25, 0.7, 0.6, BRASS, "Metal")
 	end
-	far("RackSign", "Block", 21, 12.4, 0.8, 13, 1.7, 0.4, GREEN_D, "SmoothPlastic", { text = "STATION KEYS", font = "Oswald", tc = "#f3ead2", ts = "none", pad = 0.12 })
+	far("RackSign", "Block", SIDE, 12.4, 0.8, 13, 1.7, 0.4, GREEN_D, "SmoothPlastic", { text = "STATION KEYS", font = "Oswald", tc = "#f3ead2", ts = "none", pad = 0.12 })
 	far("GateSign", "Block", 0, 16.6, 1, 15, 2.4, 0.5, GREEN_D, "SmoothPlastic", { text = "LINE ZERO", font = "Oswald", tc = "#ffffff", ts = "none", glow = true, pad = 0.12 })
 	-- (Behind the gate: the top of the way down, dark.)
 	box(out, "GateWayFloor", "Block", 0, -0.3, LEN + 8, 18, 0.6, 14, "#1d1f1e", "Concrete", { lod = "near", solid = true })
@@ -466,9 +467,9 @@ function Rooms.hallNumbers(digits: { { number } }): Out
 	local far = on(out, 0, LEN, FACE.far)
 	for k = 1, Station.EACH do
 		plate(on(out, -HW, spot(k), FACE.left), digits[1][k], 0, 11.2, 3.75, 1.7)
-		plate(far, digits[2][k], -21 + (k - 3.5) * ON_LOCKER, 7.2, 3.6, 1.5)
+		plate(far, digits[2][k], -SIDE + (k - 3.5) * ON_LOCKER, 7.2, 3.6, 1.5)
 		plate(on(out, HW, spot(Station.EACH + 1 - k), FACE.right), digits[3][k], PW / 2 - 1.1, 7.1, 0.95, 1.6)
-		plate(far, digits[4][k], 21 + (k - 3.5) * ON_HOOK, 5.6, 1.5, 1.6)
+		plate(far, digits[4][k], SIDE + (k - 3.5) * ON_HOOK, 5.6, 1.5, 1.6)
 	end
 	return out
 end
@@ -986,9 +987,11 @@ local function depot(): Out
 		rod(out, "TrussTie", { -DHALF, DH, v }, { DHALF, DH, v }, 0.8, GREEN_D, "Metal", near)
 		for _, u in { -22, 6, 26 } do
 			if (j + (if u == 6 then 1 else 0)) % 2 == 0 then
-				rod(out, "LampFlex", { u, DH, v }, { u, 19.4, v }, 0.2, DARK, "Metal", near)
-				post(out, "LampShade", u, 18.3, v, 1.1, 4.6, GREEN_D, "Metal", near)
-				post(out, "LampBulb", u, 17.9, v, 0.5, 2.6, "#fff0cf", "Neon", { lod = "near", light = { range = 44, brightness = 1.2, colour = WARM } })
+				-- (The last one hangs high, clear of the depot's sign.)
+				local y = if j == 5 then 23.6 else 18.3
+				rod(out, "LampFlex", { u, DH, v }, { u, y + 1.1, v }, 0.2, DARK, "Metal", near)
+				post(out, "LampShade", u, y, v, 1.1, 4.6, GREEN_D, "Metal", near)
+				post(out, "LampBulb", u, y - 0.4, v, 0.5, 2.6, "#fff0cf", "Neon", { lod = "near", light = { range = 44, brightness = 1.2, colour = WARM } })
 			end
 		end
 	end
