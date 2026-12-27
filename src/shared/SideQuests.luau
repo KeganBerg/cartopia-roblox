@@ -158,6 +158,16 @@ local ValePlaces = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValePlaces"))
 		else (require :: any)("./ValePlaces")
 ) :: any
+local ValleyPlaces = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValleyPlaces"))
+		else (require :: any)("./ValleyPlaces")
+) :: any
+local Serpent = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Serpent"))
+		else (require :: any)("./Serpent")
+) :: any
 local ValeCaves = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValeCaves"))
@@ -1742,6 +1752,41 @@ local function build(): { Quest }
 			prize = { car = "silvercomet", aura = "frosthalo", coins = 450000, gems = 4500 },
 		})
 	end
+	-- Secret: the Temple of the Stone Serpent in the Lost Valley (shared/Serpent, SerpentRooms,
+	-- LostValley; server/Serpent, client/Serpent). Pilar Sorrel at the camp, the temple's seven rooms,
+	-- and the leap off its roof in the Basilisk. Kegan's approved prize (2026-12-27).
+	-- (Every room counts by what the server saved, wherever you are; someone who walks straight past
+	-- Pilar starts it at the first room they beat.)
+	do
+		local Q = ValleyPlaces.QUILL
+		local M = ValleyPlaces.MOUTH_OUT
+		local steps: { Step } = {
+			{ x = Q.x, y = Q.y + 3, z = Q.z, band = { Q.y - 4, Q.y + 10 }, reach = 14, text = "Pilar Sorrel: \"The front door is a trick! The real way in is the stone serpent's mouth, down in the gorge. Swing over on the vines.\"" },
+		}
+		local words = {
+			"The Breathing Walls are behind you! Six rooms to go.",
+			"You fooled the Golden Idol! Five rooms to go.",
+			"You outran the boulder! Four rooms to go.",
+			"Four and four! The water floats you up. Three rooms to go.",
+			"The Watchers never saw you! Two rooms to go.",
+			"Out of the Shifting Halls! One room to go.",
+			"The Serpent's Heart beats again! Take the wheel of the Basilisk and drive it out.",
+		}
+		for i, r in Serpent.ROOMS do
+			table.insert(steps, { x = M.x, y = M.y + 3, z = M.z, needs = Serpent.key(r.id), anywhere = true, early = true, hidden = true, text = words[i] })
+		end
+		local L = ValleyPlaces.LANDING
+		table.insert(steps, { x = L.x, y = L.y + 3, z = L.z, needs = Serpent.OUT_KEY, anywhere = true, early = true, hidden = true, text = "What a leap! The Basilisk, the temple's gold and the Emerald Coil are yours, Serpent Keeper!" })
+		table.insert(quests, {
+			id = Serpent.QUEST,
+			name = "Temple of the Stone Serpent",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = Serpent.TITLE,
+			prize = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000 },
+		})
+	end
 	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client
 	-- Mansion). Mortimer at the chained gates, the bent bar by the graveyard, Little Rose's grave,
 	-- the crypt's candles, the front door at midnight, then the house's nine rooms in order, the
@@ -1870,7 +1915,7 @@ SideQuests.LOOKS = {
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
 	-- Old Bertil at Hollowmere Lodge's front desk since 1931 (the Comet Vault's first clue).
 	bertil = { skin = "#e9c3a3", shirt = "#f5f0e1", pants = "#2b2b2b", top = "jacket", coat = "#6e2323", glasses = true, hair = "short", hairColour = "#e6e6e6", beard = "#efefef", pose = "hold" },
-	-- Pilar Quill, the mapmaker camped in the Lost Valley (client/Serpent).
+	-- Pilar Sorrel, the mapmaker camped in the Lost Valley (client/Serpent).
 	quill = { skin = "#b97a56", shirt = "#e9dcc0", pants = "#6b5a3e", top = "jacket", coat = "#4f7a5a", glasses = true, hair = "short", hairColour = "#5b3a24", hat = "sun", hatColour = "#c9a86a", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }

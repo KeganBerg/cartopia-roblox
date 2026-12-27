@@ -150,6 +150,19 @@ for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake"
 	end
 end
 
+-- The Lost Valley and its temple's rooms (shared/ValleyPlaces, SerpentRooms).
+for _, sp in require("../../src/shared/ValleyPlaces").spots() do
+	local list = sp.make()
+	walk(list, `Lost Valley {sp.kind}`, 0)
+	faceCheck(list, `Lost Valley {sp.kind}`)
+end
+local SerpentRooms = require("../../src/shared/SerpentRooms")
+for id in SerpentRooms.ROOMS do
+	local list = SerpentRooms.pieces(id)
+	walk(list, `Stone Serpent {id}`, 0)
+	faceCheck(list, `Stone Serpent {id}`)
+end
+
 -- The Old Velora Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.
 local OldRoad = require("../../src/shared/OldRoad")

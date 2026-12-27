@@ -161,7 +161,7 @@ return function(test)
 		for id, r in R.ROOMS do
 			assert(r.y + r.high < -30 and r.y + r.low > -450, id)
 			table.insert(list, r)
-			local I, O = R.IN[id], R.OUT[id]
+			local I, O = R.IN[id], R.OUT[id] or { u = 0, y = R.COIL.TURNS * R.COIL.RISE, v = R.COIL.V }
 			assert(R.where(stand(id, I.u, I.y, I.v)) == id and R.where(stand(id, O.u, O.y, O.v)) == id, id)
 		end
 		for i, a in list do
@@ -248,5 +248,241 @@ return function(test)
 			last = s:act(5, "pour", if k % 2 == 1 then "1>2" else "2>1", x, y, z, 10)
 		end
 		assert(string.find(last, ",out") and s:look(5) == "2,0,8/0/0,0", last)
+	end)
+
+	test("serpent: the watchers catch a straight walk, and each shield hides whoever's behind it", function()
+		local W = S.WATCH
+		local through = 0
+		for uid = 1, 60 do
+			local blocks = {}
+			for k, r in S.rails(uid) do
+				blocks[k] = { u = r.u, v = r.v }
+				assert(r.v + r.notches * W.notch + W.deep / 2 < W.len - 14, "a shield runs to the door")
+			end
+			assert(not S.spotted(uid, 0, 8, uid, blocks), "seen in the way in")
+			local held, caught = 0, false
+			for i = 0, 180 do
+				held = if S.spotted(uid, 0, 9 + i * 0.8, uid * 1.7 + i * 0.05, blocks) then held + 0.05 else 0
+				caught = caught or held > S.SEEN
+			end
+			if not caught then
+				through += 1
+			end
+			-- At every notch there's somewhere behind the shield that's safe for as long as they like.
+			for k, r in S.rails(uid) do
+				for n = 0, r.notches do
+					blocks[k].v = r.v + n * W.notch
+					local safe = false
+					for du = -5, 5 do
+						local ok = true
+						for t = 0, 60, 0.5 do
+							if S.spotted(uid, r.u + du, blocks[k].v - 4.5, t, blocks) then
+								ok = false
+								break
+							end
+						end
+						safe = safe or ok
+					end
+					assert(safe, `player {uid}: no shelter behind shield {k} at notch {n}`)
+				end
+			end
+		end
+		assert(through <= 6, `{through} of 60 just walked through`)
+	end)
+
+	test("serpent: the heart opens only for water that really reaches the seal", function()
+		local s, saved = world()
+		for _, id in { "walls", "idol", "boulder", "cisterns", "watchers", "halls" } do
+			saved["serpent." .. id] = 1
+		end
+		local x, y, z = stand("heart", 0, 0, 60)
+		s:seen(5, x, y, z, 100)
+		local h = S.heart(5)
+		local function digits()
+			local out = {}
+			for i, q in h.stones do
+				out[i] = tostring(q.turn)
+			end
+			return table.concat(out)
+		end
+		assert(s:act(5, "heart", digits(), x, y, z, 120) == nil, "opened as it was")
+		-- (Turned stone by stone along the way.)
+		for n, i in h.path do
+			local function side(j)
+				return ({ [5] = 1, [1] = 2, [-5] = 3, [-1] = 4 })[j - i]
+			end
+			local a, b = side(h.path[n - 1] or i - 5), side(h.path[n + 1] or i + 5)
+			while not (S.sides(h.stones[i])[a] and S.sides(h.stones[i])[b]) do
+				S.turn(h, i)
+			end
+		end
+		assert(s:act(5, "heart", digits(), x, y, z, 101) == nil, "too quick")
+		assert(s:act(5, "heart", "4" .. string.sub(digits(), 2), x, y, z, 120) == nil)
+		assert(s:act(5, "heart", digits(), x, y, z, 120) == "open" and saved["serpent.heart"] == 1)
+	end)
+
+	test("serpent: the drive out can be won at an easy pace, and a slow one is shut in", function()
+		local R = require("../src/shared/SerpentRooms")
+		local F = require("../src/shared/CarFeel")
+		local C = R.COIL
+		-- Drives the real car's steering from the lift, aiming a little way up the road round what's fallen.
+		local function drive(cap)
+			local s, saved = world()
+			for _, q in S.ROOMS do
+				saved["serpent." .. q.id] = 1
+			end
+			local x, y, z = stand("coil", 0, 0, 9)
+			assert(s:act(5, "wake", "", x, y, z, 0) == "far")
+			x, y, z = stand("coil", 14, 0, C.V)
+			assert(s:act(5, "wake", "", x, y, z, 0) == "go")
+			local ends = s:begin(5, 0)
+			assert(s:racing(5) and s:act(5, "wake", "", x, y, z, 0) == nil)
+			local u, h, v, yaw = 0, 0, C.V, C.CAR.yaw
+			local car, tune, now, along, lead = F.new(), F.tune(144), 0, 0, 0
+			while now < 70 do
+				now += 1 / 30
+				local ahead = if along < 0.5 then 0 else along + 1.6
+				local off = 0
+				for _, q in C.FALLEN do
+					if math.abs(q[1] - (along + 2)) < 5 then
+						off = -q[2] * 7
+					end
+				end
+				local tu, _, tv = R.coilRoad(ahead, C.R + off)
+				if lead < 1 then
+					-- (Round the arrows on the floor first.)
+					lead = math.min(1, lead + math.max(car.speed, 4) / 30 / (math.pi * C.R / 2))
+					if lead < 0.86 then
+						tu, tv = R.coilLead(lead + 0.14)
+					end
+				end
+				local d = (math.atan2(tu - u, tv - v) - yaw + math.pi) % (2 * math.pi) - math.pi
+				car = F.step(car, 1 / 30, if car.speed < (if lead < 1 then math.min(cap, 34) else cap) then 1 else 0, math.clamp(-d * 3, -1, 1), false, tune)
+				yaw -= car.turn / 30
+				u += math.sin(yaw) * car.speed / 30
+				v += math.cos(yaw) * car.speed / 30
+				along = math.max(along, R.coilAlong(u, h, v))
+				h = along / 36 * C.RISE
+				local r = math.sqrt(u * u + (v - C.V) ^ 2)
+				assert(along < 0.5 or (r > C.R - C.HALF + 2 and r < C.OUTER - 2), `off the road at {along} ({r})`)
+				for _, q in C.FALLEN do
+					if math.abs(along - q[1]) < 0.4 then
+						assert(math.abs(r - C.R - q[2] * 8.4) > 9, `into the fallen column at {q[1]}: {r}`)
+					end
+				end
+				local x1, y1, z1 = stand("coil", u, h, v)
+				local over = s:drive(5, x1, y1, z1, true, now)
+				if over then
+					return over, now - s.WARM, saved["serpent.out"], ends
+				end
+			end
+			return "never", now
+		end
+		local over, t, out = drive(58)
+		assert(over == "won" and out == 1 and t < 34, `{over} after {t}`)
+		over, t, out = drive(42)
+		assert(over == "won" and t < 45, `an easy pace: {over} after {t}`)
+		over, t, out = drive(22)
+		assert(over == "late" and not out, `slow: {over}`)
+		-- Left the wheel, or taken straight to the top.
+		local s, saved = world()
+		for _, q in S.ROOMS do
+			saved["serpent." .. q.id] = 1
+		end
+		s:begin(5, 0)
+		local x, y, z = stand("coil", 0, 0, C.V)
+		assert(s:drive(5, x, y, z, true, 1) == nil and s:drive(5, x, y, z, false, 1.1) == "left")
+		s:begin(5, 0)
+		local u, h, v = R.coilRoad(C.END)
+		x, y, z = stand("coil", u, h, v)
+		assert(s:drive(5, x, y, z, true, 1) == nil and not saved["serpent.out"], "jumped to the end")
+	end)
+
+	test("serpent: the leap clears the temple and the river, and lands in the glade", function()
+		local P = require("../src/shared/ValleyPlaces")
+		local V = require("../src/shared/LostValley")
+		local river = false
+		for i = 0, 40 do
+			local x, y, z = P.leapAt(i / 40)
+			local g = V.sample(x, z)
+			assert(y >= g.h - 0.7, `into the ground at {i}`)
+			river = river or g.river < 14
+			if i < 34 and i > 6 then
+				assert(y > g.h + 24, `too low over the trees at {i}: {y - g.h}`)
+			end
+		end
+		assert(river, "the river's not under it")
+		local x, y, z = P.leapAt(1)
+		assert(math.abs(y - V.sample(x, z).h) < 1.5 and (x - V.GLADE.x) ^ 2 + (z - V.GLADE.z) ^ 2 < 60 ^ 2)
+	end)
+
+	test("serpent: the quest starts at Pilar or at the first room beaten, and pays once", function()
+		local Quests = require("../src/shared/SideQuests")
+		local SideQuests = require("../src/server/SideQuests")
+		local q = Quests.byId.stoneserpent
+		assert(q.prize.car == "basilisk" and q.prize.aura == "emeraldcoil" and q.prize.coins == 700000 and q.prize.gems == 7000 and q.title == S.TITLE)
+		for _, skip in { false, true } do
+			local paid = {}
+			local sq = SideQuests.new(nil, function(_, quest)
+				table.insert(paid, quest.id)
+				return true
+			end)
+			local U = 51
+			sq:load(U)
+			local function poll(x, y, z)
+				return sq:touch(U, x, z, y, SideQuests.flags(sq.progress[U], false, false, false, false, sq.state[U]))
+			end
+			local a = q.steps[1]
+			assert(SideQuests.watched(a.x, a.z), "the camp isn't watched")
+			if not skip then
+				poll(a.x + 4, a.y, a.z)
+				assert(sq.progress[U].stoneserpent == 2, "Pilar didn't start it")
+			end
+			for i, r in S.ROOMS do
+				local x, y, z = -6700, -290, 7000
+				poll(x, y, z)
+				assert((sq.progress[U].stoneserpent or 2) == i + 1 or (skip and i == 1), `before room {i}`)
+				sq:mark(U, S.key(r.id), 1)
+				poll(x, y, z)
+				assert(sq.progress[U].stoneserpent == i + 2, `room {i}: step {sq.progress[U].stoneserpent}`)
+			end
+			assert(#paid == 0, "paid before the leap")
+			sq:mark(U, S.OUT_KEY, 1)
+			for _ = 1, 3 do
+				poll(0, 0, 0)
+			end
+			assert(#paid == 1 and paid[1] == "stoneserpent" and sq.progress[U].stoneserpent == Quests.DONE, `paid {#paid} times`)
+		end
+	end)
+
+	test("serpent: a rumour, a findable secret, its Warp spot at the camp, a page in the Explorer's Book", function()
+		local Places = require("../src/shared/Places")
+		local Book = require("../src/shared/ExplorerBook")
+		local Prefs = require("../src/server/Prefs")
+		local P = require("../src/shared/ValleyPlaces")
+		local V = require("../src/shared/LostValley")
+		local rumour, page = false, false
+		for _, r in Places.RUMOURS do
+			rumour = rumour or r.id == "stoneserpent"
+		end
+		for _, p in Book.PAGES do
+			page = page or p.id == "secret:stoneserpent"
+		end
+		assert(rumour and page and Places.FINDABLE.stoneserpent and Prefs.FINDABLE.stoneserpent, "not in the book")
+		local R = require("../src/shared/SerpentRooms")
+		local I = R.IN.walls
+		local w = R.at("walls", I.u, I.y + 3, I.v)
+		assert(Places.entered("stoneserpent", w.x, w.y, w.z) and Places.underground(w.x, w.y, w.z), "not found in the first room")
+		assert(not Places.entered("stoneserpent", P.MOUTH_OUT.x, P.MOUTH_OUT.y, P.MOUTH_OUT.z), "found from the gorge")
+		local s = Places.secretSpot("stoneserpent")
+		assert(s and math.abs(s.y - V.sample(s.x, s.z).h) < 0.5 and V.reachable(s.x, s.z), "the Warp spot isn't on the ground")
+		for _, sp in P.spots() do
+			for _, p in sp.make() do
+				if sp.y + p.y - (p.h or 0) / 2 < s.y + 5 and sp.y + p.y + (p.h or 0) / 2 > s.y + 0.6 then
+					local dx, dz = sp.x + p.u - s.x, sp.z + p.v - s.z
+					assert(dx * dx + dz * dz > 9, `the Warp spot's in {p.n}`)
+				end
+			end
+		end
 	end)
 end

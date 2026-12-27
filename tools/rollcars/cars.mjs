@@ -298,7 +298,7 @@ export const ROLL_CARS = [
   {
     id: 'abysswraith', name: 'Abyss Wraith', body: 'abysswraith', geo: 'abysswraithGeo', cls: 'super', price: 850000, unlockLevel: 1, event: true,
     power: 155, grip: 136, weight: 18, skill: 'slipstream', likes: ['haunted', 'club', 'cinema'], colors: ['#3a1d5c', '#10222e', '#4a0f24'],
-    shape: { len: 1.52, wid: 0.88, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.13, cabinZ: -0.1, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+    shape: { len: 1.52, wid: 0.86, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.13, cabinZ: -0.1, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
   },
   {
     id: 'endless', name: 'The Endless', body: 'endless', geo: 'endlessGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
@@ -388,5 +388,14 @@ export const ROLL_CARS = [
     id: 'magnate', name: 'Magnate', body: 'magnate', geo: 'magnateGeo', cls: 'sport', price: 650000, unlockLevel: 1, event: true,
     power: 146, grip: 112, weight: 64, skill: 'smooth', likes: ['hq', 'glasstower', 'club'], colors: ['#111215', '#f4f1e8', '#4a0e1e'],
     shape: { len: 2.1, wid: 0.76, body: 0.27, lift: 0.1, cabinLen: 1.2, cabinH: 0.2, cabinZ: -0.2, taper: 0.9, hood: 0, wheel: 0.16, drop: 0.01, nose: 0.03 },
+  },
+
+  // The Temple of the Stone Serpent's prize (Roblox only, Kegan's approved plan 2026-12-27; shown to
+  // him before the valley opens; shared/SideQuests "stoneserpent"): a low jade serpent of a supercar.
+  // PI 144. Never rolled, sold or in a crate.
+  {
+    id: 'basilisk', name: 'Basilisk', body: 'basilisk', geo: 'basiliskGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 160, grip: 132, weight: 18, skill: 'nitro', likes: ['glasstower', 'club', 'library'], colors: ['#148a5f', '#14342b', '#e8d9a8'],
+    shape: { len: 1.52, wid: 0.86, track: 0.404, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.08, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
   },
 ]

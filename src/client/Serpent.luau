@@ -1,9 +1,9 @@
 --!strict
 -- The Temple of the Stone Serpent on the player's screen (shared/Serpent has the rules, shared/
--- ValleyPlaces and SerpentRooms the places, client/SerpentTraps what moves in each room, server/Serpent
+-- ValleyPlaces and SerpentRooms the places, client/SerpentTraps, SerpentTrials and SerpentDrive what moves in each room, server/Serpent
 -- keeps what they've done; client/Farmland draws the valley's still things):
 --
---   - Pilar Quill at the camp, and their notebook;
+--   - Pilar Sorrel at the camp, and their notebook;
 --   - the great stair that flattens into a slide, down to the hidden beach;
 --   - the vines up the gorge, and the river that washes you back to the beach;
 --   - the serpent's mouth, and each room behind it: built as you're about to step in, its light, its way
@@ -28,6 +28,10 @@ local PlaceSounds = require(script.Parent.PlaceSounds) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local SandKit = require(script.Parent.SandKit) :: any
 local Traps = require(script.Parent.SerpentTraps) :: any
+for id, t in require(script.Parent.SerpentTrials) :: any do
+	Traps[id] = t
+end
+Traps.coil = require(script.Parent.SerpentDrive) :: any
 
 local ClientSerpent = {}
 
@@ -56,6 +60,10 @@ local LIGHT = {
 	idol = look("#7a6b50", -0.1, "#2c2416", 90, 340),
 	boulder = look("#75684f", -0.05, "#2a2114", 60, 230),
 	cisterns = look("#66705c", -0.1, "#1d2a24", 90, 340),
+	watchers = look("#6f624c", -0.15, "#2a2114", 80, 320),
+	halls = look("#7a6d54", -0.05, "#2c2416", 90, 330),
+	heart = look("#66705c", -0.1, "#1d2a24", 90, 340),
+	coil = look("#7c745c", -0.05, "#2a2a1c", 130, 420),
 } :: { [string]: any }
 
 local function state(): any
@@ -173,7 +181,9 @@ function ClientSerpent.start()
 			end
 			-- Its way in, shut behind you, and its way on.
 			SandKit.parts(Rooms.door(1), r.frame * CFrame.new(0, 0, -0.9), m)
-			r.door = SandKit.parts(Rooms.door(Rooms.OUT[id].s), doorFrame(r, 0), m)
+			if Rooms.OUT[id] then
+				r.door = SandKit.parts(Rooms.door(Rooms.OUT[id].s), doorFrame(r, 0), m)
+			end
 			local exit = r.frame * CFrame.new(0, 4, 2)
 			local out = SandKit.prompt(SandKit.anchor(m, "WayBack", exit.X, exit.Y, exit.Z), "Leave the temple", "The Way Out", 7)
 			out.Triggered:Connect(function()
@@ -235,7 +245,7 @@ function ClientSerpent.start()
 					if not id then
 						clear()
 					else
-						local r = Serpent.ROOMS[Serpent.INDEX[id]]
+						local r = if id == Serpent.EXIT.id then Serpent.EXIT else Serpent.ROOMS[Serpent.INDEX[id]]
 						if banner and type(banner.show) == "function" then
 							pcall(banner.show, r.name, r.sub, "🐍", true)
 						end
@@ -248,11 +258,8 @@ function ClientSerpent.start()
 		end
 		-- The next room that's theirs to do.
 		local function ahead(): string?
-			local n = math.min(state().done + 1, #Serpent.ROOMS)
-			while n > 1 and not Rooms.ROOMS[Serpent.ROOMS[n].id] do
-				n -= 1
-			end
-			return Serpent.ROOMS[n].id
+			local next = Serpent.ROOMS[state().done + 1] or Serpent.EXIT
+			return next.id
 		end
 		if event then
 			event.OnClientEvent:Connect(function(action: string, arg: string, result: string)
@@ -297,11 +304,11 @@ function ClientSerpent.start()
 				local Q = Places.QUILL
 				local f = QuestFolk.build("quill", Quests.LOOKS.quill, CFrame.new(Q.x + 1.6, Q.y + 0.6, Q.z + 5) * CFrame.Angles(0, 0.6, 0), m)
 				quill = f
-				SandKit.nameTag(m, f.head, "Pilar Quill")
-				local p = SandKit.prompt(SandKit.anchor(m, "QuillSpot", Q.x + 1.6, Q.y + 3.6, Q.z + 5), "Talk", "Pilar Quill", 11)
+				SandKit.nameTag(m, f.head, "Pilar Sorrel")
+				local p = SandKit.prompt(SandKit.anchor(m, "PilarSpot", Q.x + 1.6, Q.y + 3.6, Q.z + 5), "Talk", "Pilar Sorrel", 11)
 				p.Triggered:Connect(function()
 					local card = script.Parent:FindFirstChild("Popups")
-					card = card and card:FindFirstChild("QuillNotebook")
+					card = card and card:FindFirstChild("PilarNotebook")
 					if card then
 						(require(card :: any) :: any).open()
 					end
@@ -422,6 +429,9 @@ function ClientSerpent.start()
 				end
 				local open = r.open
 				local o = Rooms.OUT[r.id]
+				if not o then
+					return -- (the way out: client/SerpentDrive's)
+				end
 				if open and open < 1 then
 					open = math.min(1, open + dt / 1.6)
 					r.open = open
@@ -430,7 +440,7 @@ function ClientSerpent.start()
 				if root then
 					if r.open == 1 and not leaving and math.abs(p.X - o.u) < 6 and math.abs(p.Y - o.y) < 9 and p.Z > o.v - 3.4 then
 						local n = Serpent.ROOMS[Serpent.INDEX[r.id] + 1]
-						go(if n and Rooms.ROOMS[n.id] then n.id else nil)
+						go((n or Serpent.EXIT).id)
 					elseif Rooms.where(root.Position.X, root.Position.Y, root.Position.Z) == r.id and p.Y < o.y - 60 and not leaving then
 						-- (Under the floor somehow: back to the way in.)
 						local I = Rooms.at(r.id, Rooms.IN[r.id].u, Rooms.IN[r.id].y, Rooms.IN[r.id].v)
@@ -576,7 +586,7 @@ function ClientSerpent.start()
 			end
 			if not greeted and outer and (p - Vector3.new(Places.QUILL.x, Places.QUILL.y, Places.QUILL.z)).Magnitude < 60 then
 				greeted = true
-				SandKit.toast("Pilar Quill: \"Over here! You found it too!\"")
+				SandKit.toast("Pilar Sorrel: \"Over here! You found it too!\"")
 			end
 		end)
 	end)

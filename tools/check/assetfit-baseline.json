@@ -123,5 +123,15 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 3
+  },
+  "valley": {
+    "floating": 112,
+    "zfight": 0,
+    "hidden": 11
+  },
+  "serpent": {
+    "floating": 0,
+    "zfight": 3,
+    "hidden": 125
   }
 }

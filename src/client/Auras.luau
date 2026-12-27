@@ -1345,6 +1345,51 @@ Auras.LOOKS = {
 		trail = { width = 4, life = 1.5, colors = { "#ffffff", "#a8f0ff", "#3d7cff" } },
 	},
 
+	-- The Lost Valley's (the Temple of the Stone Serpent): Emerald Coil. A serpent of green light
+	-- wound round you from the ground to your shoulders, its scales sliding along the coils, a
+	-- bright head with an amber eye leading them, jungle leaves turning down through it.
+	emeraldcoil = {
+		colors = { "#eafff2", "#23d98a", "#0b5a3c" },
+		blurb = "Emerald Coil: a serpent of green light wound round you, its scales sliding along and jungle leaves turning down",
+		icon = SHARD,
+		emit = {
+			-- Warm valley mist at your feet and a soft green glow behind it all.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.6, life = { 2, 2.6 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, light = 0.2, colors = { "#8fe8bd", "#0f8a58" }, locked = true, flat = true, spin = 130 },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 1.5, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 5, 5.6 }, light = 0.25, colors = { "#23d98a" }, locked = true },
+			-- Leaves drifting down, and gold dust off the old stones rising.
+			falling(LEAF, "#4fd08a", 1.4, V(0, 2.4, 0)),
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 5, life = { 0.9, 1.3 }, speed = { 0.8, 1.8 }, spread = 40, size = { 0.34, 0.34 }, sizeKeys = TWINKLE, light = 1, colors = { "#fff3c4", "#e0b24a" } },
+			flatRing(FEET + 0.06, 3, { "#e0b24a", "#23d98a" }, 0.6),
+			disc({ "#0f8a58" }, 7.5, 0.35),
+		},
+		rings = {
+			-- The coils: all leaning the same way and narrowing as they climb, so they read as one
+			-- long body wound round you.
+			{ y = -2.35, r = 2.75, width = 0.5, colors = { "#0a6b43", "#3df0a0", "#0a6b43" }, tilt = 11, spin = 0.55 },
+			{ y = -1.35, r = 2.5, width = 0.44, colors = { "#0a6b43", "#3df0a0", "#0a6b43" }, tilt = 11, spin = 0.55 },
+			{ y = -0.35, r = 2.25, width = 0.38, colors = { "#0c7a4d", "#4df5ac", "#0c7a4d" }, tilt = 11, spin = 0.55 },
+			{ y = 0.65, r = 2, width = 0.3, colors = { "#109a62", "#6cffc0", "#109a62" }, tilt = 11, spin = 0.55 },
+		},
+		orbits = {
+			-- Scales sliding along the coils.
+			{ n = 3, r = 2.5, y = -1.35, speed = 0.55, tilt = 11, emit = { { at = V(0, 0, 0), tex = SHARD, rate = 7, life = { 0.5, 0.8 }, speed = { 0, 0.15 }, spread = 180, size = { 0.5, 0.12 }, spin = 60, light = 0.9, colors = { "#eafff2", "#23d98a" } } } },
+			-- The head, up by your shoulders: a bright green glow round an amber eye.
+			{
+				n = 1,
+				r = 2.05,
+				y = 1.15,
+				speed = 0.55,
+				tilt = 11,
+				emit = {
+					{ at = V(0, 0, 0), tex = GLOW, rate = 24, life = { 0.3, 0.42 }, speed = { 0, 0 }, size = { 1.15, 0.35 }, light = 0.7, colors = { "#5cffb4", "#149c66" } },
+					{ at = V(0, 0.08, 0), tex = GLOW, rate = 20, life = { 0.1, 0.12 }, speed = { 0, 0 }, size = { 0.5, 0.45 }, light = 1, colors = { "#ffc23a" } },
+				},
+			},
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#eafff2", "#23d98a", "#0b5a3c" } } },
+		trail = { width = 4, life = 1.6, colors = { "#eafff2", "#23d98a", "#0b5a3c" } },
+	},
+
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
 	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
 	-- tilted rings of current, a column of sea light.

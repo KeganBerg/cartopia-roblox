@@ -7,7 +7,7 @@
 -- ledge high over the valley. No sign, pin or road leads to it.
 --
 -- Everything here is in the world's own (x, z). In the valley: the track down from the ledge to
--- Quill's Camp; the river's gorge from the Twin Falls round to the hole in the far wall it pours
+-- Pilar's Camp; the river's gorge from the Twin Falls round to the hole in the far wall it pours
 -- into; the giant fallen tree over it; the Temple of the Stone Serpent on its level plaza, its front
 -- toward the camp; the pebble beach down in the gorge; the landing glade. A ring of cliffs stands
 -- round it all, joining the world's own rim on the corner's side.
@@ -40,7 +40,7 @@ type P2 = { number }
 
 -- Closed until the whole temple is finished (Kegan's rule: nothing half-baked): while false the
 -- cliffs stand as they always have, and nothing of the valley is built, named or hinted at.
-Valley.OPEN = false
+Valley.OPEN = true
 
 Valley.X, Valley.Z = -6720, 6730 -- its middle
 Valley.R = 730 -- the cliffs' foot is about this far from it

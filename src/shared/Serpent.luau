@@ -25,7 +25,7 @@ Serpent.QUEST = "stoneserpent"
 Serpent.TITLE = "Serpent Keeper"
 
 export type Room = { id: string, name: string, sub: string, hint: string }
--- (ids are saved: never rename. hint: a page of Quill's notebook.)
+-- (ids are saved: never rename. hint: a page of Pilar's notebook.)
 Serpent.ROOMS = {
 	{ id = "walls", name = "The Breathing Walls", sub = "Room 1 of 7", hint = "A serpent's eyes light up just before it strikes. Stand by the one that's dark." },
 	{ id = "idol", name = "The Golden Idol", sub = "Room 2 of 7", hint = "Weigh three against three. The heavy stone is in the pan that sinks, or in neither." },
@@ -35,6 +35,8 @@ Serpent.ROOMS = {
 	{ id = "halls", name = "The Shifting Halls", sub = "Room 6 of 7", hint = "Each lever slides one whole row. The stone model shows where the doorways line up." },
 	{ id = "heart", name = "The Serpent's Heart", sub = "Room 7 of 7", hint = "Start at the serpent's mouth and lead the water on, one stone at a time." },
 } :: { Room }
+-- What's after the last room: the way out, in the Basilisk (shared/SerpentCoil).
+Serpent.EXIT = { id = "coil", name = "The Serpent's Coil", sub = "The way out" }
 Serpent.INDEX = {} :: { [string]: number }
 for i, r in Serpent.ROOMS do
 	Serpent.INDEX[r.id] = i
@@ -211,13 +213,50 @@ end
 
 -- ---- 5. The Watchers ---------------------------------------------------------------------------------
 
+-- A hall WATCH.half wide each way and WATCH.len long. Stone heads turn from side to side; a block on a
+-- rail is pushed ahead a notch at a time and hides whoever's in its shadow. Each rail stops short, and
+-- the next block waits across the hall. Half the players have it all the other way round.
 Serpent.SEEN = 0.45 -- seconds in a watcher's sight before it has you
-Serpent.GAZE = 0.3 -- half its sight's width, in radians
--- Which way a watcher looks at time t (radians round from straight at the way in): it holds one side,
--- turns, holds the other.
-function Serpent.gazeAt(k: number, t: number, swing: number): number
+Serpent.WATCH = { half = 34, len = 160, notch = 9, push = 0.8, wide = 11, deep = 5 }
+-- (u, v): where its eyes are; face: the middle of its look (radians round from +v); swing: how far it
+-- turns each way; half: half its sight's width; range: how far it sees.
+export type Watcher = { u: number, v: number, face: number, swing: number, half: number, range: number }
+export type Rail = { u: number, v: number, notches: number }
+local WATCHERS: { Watcher } = {
+	{ u = 31, v = 72, face = math.pi + 0.86, swing = 0.42, half = 0.24, range = 62 },
+	{ u = -31, v = 101, face = math.pi - 0.86, swing = 0.42, half = 0.24, range = 62 },
+	{ u = 31, v = 151, face = math.pi + 0.86, swing = 0.42, half = 0.24, range = 62 },
+	{ u = -31, v = 151, face = math.pi - 0.95, swing = 0.4, half = 0.2, range = 40 },
+}
+local RAILS: { Rail } = {
+	{ u = -15, v = 26, notches = 4 },
+	{ u = 15, v = 68, notches = 4 },
+	{ u = -13, v = 108, notches = 3 },
+}
+function Serpent.mirror(userId: number): number
+	return if Serpent.rng(userId, 500)(2) == 1 then 1 else -1
+end
+function Serpent.watchers(userId: number): { Watcher }
+	local m = Serpent.mirror(userId)
+	local out = {}
+	for k, w in WATCHERS do
+		out[k] = { u = w.u * m, v = w.v, face = if m == 1 then w.face else 2 * math.pi - w.face, swing = w.swing, half = w.half, range = w.range }
+	end
+	return out
+end
+function Serpent.rails(userId: number): { Rail }
+	local m = Serpent.mirror(userId)
+	local out = {}
+	for k, r in RAILS do
+		out[k] = { u = r.u * m, v = r.v, notches = r.notches }
+	end
+	return out
+end
+-- Which way watcher k looks at time t: it holds one side, turns, holds the other.
+function Serpent.gazeAt(userId: number, k: number, t: number): number
+	local w = WATCHERS[k]
 	local period = 7.5 + (k % 3) * 0.8
-	local p = ((t + k * 2.1) % period) / period
+	local p = ((t + k * 2.1 + userId % 97 * 0.31) % period) / period
 	local function ease(q: number): number
 		return q * q * (3 - 2 * q)
 	end
@@ -231,7 +270,45 @@ function Serpent.gazeAt(k: number, t: number, swing: number): number
 	else
 		s = 1 - 2 * ease((p - 0.8) / 0.2)
 	end
-	return s * swing
+	local m = Serpent.mirror(userId)
+	return (if m == 1 then w.face else 2 * math.pi - w.face) + s * w.swing * m
+end
+-- How far a look from (u, v) along `angle` goes before a block stops it. blocks: { u, v } middles.
+function Serpent.sight(u: number, v: number, angle: number, range: number, blocks: { { u: number, v: number } }): number
+	local du, dv = math.sin(angle), math.cos(angle)
+	local W = Serpent.WATCH
+	local best = range
+	-- (The hall's own walls.)
+	if math.abs(du) > 1e-4 then
+		best = math.min(best, ((if du > 0 then W.half else -W.half) - u) / du)
+	end
+	for _, b in blocks do
+		local near, far = 0, math.huge
+		for _, q in { { u, du, b.u, W.wide / 2 }, { v, dv, b.v, W.deep / 2 } } do
+			local d = if math.abs(q[2]) < 1e-6 then 1e-6 else q[2]
+			local t1, t2 = (q[3] - q[4] - q[1]) / d, (q[3] + q[4] - q[1]) / d
+			near, far = math.max(near, math.min(t1, t2)), math.min(far, math.max(t1, t2))
+		end
+		if near < far and near > 0 then
+			best = math.min(best, near)
+		end
+	end
+	return best
+end
+-- Whether any watcher sees someone at (u, v) at time t: which one.
+function Serpent.spotted(userId: number, u: number, v: number, t: number, blocks: { { u: number, v: number } }): number?
+	for k, w in Serpent.watchers(userId) do
+		local du, dv = u - w.u, v - w.v
+		local d = math.sqrt(du * du + dv * dv)
+		if d < w.range then
+			local a = math.atan2(du, dv)
+			local off = (a - Serpent.gazeAt(userId, k, t) + math.pi) % (2 * math.pi) - math.pi
+			if math.abs(off) < w.half and Serpent.sight(w.u, w.v, a, w.range, blocks) >= d - 0.5 then
+				return k
+			end
+		end
+	end
+	return nil
 end
 
 -- ---- 6. The Shifting Halls ---------------------------------------------------------------------------

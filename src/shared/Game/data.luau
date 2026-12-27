@@ -3538,6 +3538,22 @@ ____exports.CARS = {
         skill = "smooth",
         likes = {"hq", "glasstower", "club"},
         colors = {"#111215", "#f4f1e8", "#4a0e1e"}
+    },
+    {
+        id = "basilisk",
+        name = "Basilisk",
+        body = "basilisk",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 160,
+        grip = 132,
+        weight = 18,
+        skill = "nitro",
+        likes = {"glasstower", "club", "library"},
+        colors = {"#148a5f", "#14342b", "#e8d9a8"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
