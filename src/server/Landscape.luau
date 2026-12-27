@@ -23,6 +23,7 @@ local Desert = require(Shared:WaitForChild("Desert")) :: any
 local CliffLab = require(Shared:WaitForChild("CliffLab")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local Valley = require(Shared:WaitForChild("LostValley")) :: any
+local Blackgull = require(Shared:WaitForChild("Blackgull")) :: any
 local GroundBlend = require(Shared:WaitForChild("GroundBlend")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
@@ -33,13 +34,20 @@ local Wires = require(Shared:WaitForChild("Wires")) :: any
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
 -- level neighbours).
 -- (And the Sundown Badlands' past its +x/+z corner, shared/Desert; Snowcrest Peaks' past its
--- +x/-z corner, shared/Snowcrest; the Lost Valley's behind its -x/+z corner's cliffs, shared/LostValley.)
+-- +x/-z corner, shared/Snowcrest; the Lost Valley's behind its -x/+z corner's cliffs, shared/LostValley;
+-- Blackgull's behind its -z cliffs, shared/Blackgull.)
+local function blackgullAt(x: number, z: number): boolean
+	return Blackgull.OPEN and Blackgull.near(x, z)
+end
 local function valleyAt(x: number, z: number): boolean
 	return Valley.OPEN and Valley.near(x, z)
 end
 local function sampleAt(x: number, z: number): any
 	if valleyAt(x, z) then
 		return Valley.sample(x, z)
+	end
+	if blackgullAt(x, z) then
+		return Blackgull.sample(x, z)
 	end
 	if math.max(math.abs(x), math.abs(z)) > Land.REACH then
 		if Edge.near(x, z, 40) then
@@ -54,11 +62,14 @@ local function sampleAt(x: number, z: number): any
 end
 local function insideAt(x: number, z: number): boolean
 	-- (Not beside the highway past its exits: its ground is parts there, shared/MetroEdge.ground.)
-	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z) or Snowcrest.inside(x, z) or valleyAt(x, z)
+	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z) or Snowcrest.inside(x, z) or valleyAt(x, z) or blackgullAt(x, z)
 end
 local function materialAt(x: number, z: number, s: any, slope: number, season: string?): string
 	if valleyAt(x, z) then
 		return Valley.material(x, z, s, slope, season)
+	end
+	if blackgullAt(x, z) then
+		return Blackgull.material(x, z, s, slope, season)
 	end
 	if Edge.inside(x, z) then
 		return Edge.material(x, z, s, slope, season)
@@ -199,6 +210,8 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local any = false
 	-- (The Lost Valley's: how far its river and its paths are, shared/LostValley.)
 	local lost = Valley.OPEN and Valley.near(x0 + CHUNK * V / 2, z0 + CHUNK * V / 2, CHUNK * V)
+	-- (Blackgull's: how far its road is, shared/Blackgull. The two are nowhere near each other.)
+	local gull = Blackgull.OPEN and Blackgull.near(x0 + CHUNK * V / 2, z0 + CHUNK * V / 2, CHUNK * V)
 	local rivers: { { number } } = {}
 	local paths: { { number } } = {}
 	for i = 1, ns do
@@ -211,7 +224,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			end
 			local s = sampleAt(x, z)
 			hr[j], rr[j], lr[j], yr[j] = s.h, s.road, s.lake, math.min(s.yard or 1000, 1000)
-			if lost then
+			if lost or gull then
 				vr[j], pr[j] = math.min(s.river or 200, 200), math.min(s.path or 200, 200)
 			end
 		end
@@ -264,6 +277,11 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- ... and the columns beside its tunnel, whose sides show inside it: bare rock, never the snow on top.
 	local beside: { [number]: number } = {} -- (up to this height)
 	local boring = lost and Valley.nearTunnel(x0 + CHUNK * V / 2, z0 + CHUNK * V / 2, CHUNK * V)
+	-- (Blackgull's tunnel is bored the same way.)
+	local Bored = Valley
+	if gull and Blackgull.nearTunnel(x0 + CHUNK * V / 2, z0 + CHUNK * V / 2, CHUNK * V) then
+		boring, Bored = true, Blackgull
+	end
 	-- Winter: where the lake is iced over, the ice's fill height (see Land.iceLine).
 	local frozen = season == "winter"
 	local icy: { { number } } = {}
@@ -349,10 +367,10 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			end
 			local side = math.huge -- the tunnel's floor beside this column
 			if boring then
-				local floor, roof = Valley.bore(x, z)
+				local floor, roof = Bored.bore(x, z)
 				if floor and roof then
 					local key = u * CHUNK + v + 1
-					if h > roof + Valley.TUNNEL_SKIN then
+					if h > roof + Bored.TUNNEL_SKIN then
 						overTop[key], overFrom[key] = h, roof
 						overMat[key] = MATERIALS[materialAt(x, z, { h = h, road = 9999, lake = 9 }, 1.5, season)] or Enum.Material.Rock
 						top = math.max(top, h)
@@ -361,10 +379,10 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					apron = true
 				else
 					for _, n in { { V, 0 }, { -V, 0 }, { 0, V }, { 0, -V }, { V, V }, { -V, -V }, { V, -V }, { -V, V } } do
-						side = math.min(side, Valley.bore(x + n[1], z + n[2]) or math.huge)
+						side = math.min(side, Bored.bore(x + n[1], z + n[2]) or math.huge)
 					end
 					if side < h - 14 then
-						beside[u * CHUNK + v + 1] = side + Valley.TUNNEL_HIGH + 6
+						beside[u * CHUNK + v + 1] = side + Bored.TUNNEL_HIGH + 6
 					end
 				end
 			end
@@ -375,10 +393,10 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			-- tunnel where the old road is under the mountain, it read far off the road and laid a
 			-- strip of snow across the road at each mouth, Studio 2026-12-21.)
 			local s: any = { h = h, road = if exact then exact.road else at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
-			if lost then
+			if lost or gull then
 				s.river, s.path = at(rivers, u, v), at(paths, u, v)
 			end
-			local m = MATERIALS[if apron and boring then Valley.tunnelFloor(x, z, season) else materialAt(x, z, s, slope, season)] or Enum.Material.Grass
+			local m = MATERIALS[if apron and boring then Bored.tunnelFloor(x, z, season) else materialAt(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
 			if frozen then
 				-- Winter: the lake is ice (Terrain Ice), out to a ragged line up its shores (Land.iceLine, not the
@@ -827,6 +845,16 @@ local function rimWall(parent: Instance)
 			end
 		end
 	end
+	if Blackgull.OPEN then
+		-- (Open at the old road tunnel in the north cliffs, with walls of its own past it.)
+		local rim = walls
+		walls = Blackgull.walls()
+		for _, w in rim do
+			for _, cut in Blackgull.opened(w) do
+				table.insert(walls, cut)
+			end
+		end
+	end
 	-- (And open at the hidden mouth in the south cliffs.)
 	local open: { { number } } = {}
 	for _, w in walls do
@@ -1122,6 +1150,21 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 						vz += S
 					end
 					vx += S
+				end
+			end
+			-- And Blackgull out behind the -z cliffs (shared/Blackgull), after it: from the landing out.
+			if Blackgull.OPEN then
+				local W = Blackgull.REACH + 130
+				local gx = math.floor((Blackgull.X - W) / S) * S
+				while gx < Blackgull.X + W do
+					local gz = math.floor((Blackgull.Z - W) / S) * S
+					while gz < lo do
+						if gx >= lo and gx < hi and Blackgull.near(gx + S / 2, gz + S / 2, S * 0.75) then
+							table.insert(chunks, { gx, gz, 4e9 + math.abs(gz - Blackgull.LANDING.z) + math.abs(gx - Blackgull.X) })
+						end
+						gz += S
+					end
+					gx += S
 				end
 			end
 			table.sort(chunks, function(a, b)

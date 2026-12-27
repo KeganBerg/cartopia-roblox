@@ -26,6 +26,7 @@ local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local LostValley = require(Shared:WaitForChild("LostValley")) :: any
+local Blackgull = require(Shared:WaitForChild("Blackgull")) :: any
 local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Temple = require(Shared:WaitForChild("IslandTemple")) :: any
@@ -106,6 +107,15 @@ function LandCatch.start()
 				lost = floor
 			elseif m <= Land.REACH or LostValley.reachable(x, z) then
 				lost = LostValley.sample(x, z).h
+			end
+		end
+		-- (Or on Blackgull behind the -z cliffs, or its road or tunnel: shared/Blackgull.)
+		if Blackgull.OPEN and not ig and not lost and Blackgull.near(x, z) then
+			local floor, roof = Blackgull.bore(x, z)
+			if floor and roof and feet < roof then
+				lost = floor
+			elseif Blackgull.reachable(x, z) then
+				lost = Blackgull.sample(x, z).h
 			end
 		end
 		if ig then
@@ -244,6 +254,13 @@ function LandCatch.start()
 		if LostValley.OPEN and LostValley.near(p.X, p.Z) then
 			local lostDown, ly = LostValley.fallen(p.X, feet, p.Z)
 			down, g = lostDown, ly
+		end
+		-- On Blackgull, its road or in its tunnel: the same.
+		if Blackgull.OPEN and Blackgull.near(p.X, p.Z) then
+			local gullDown, by = Blackgull.fallen(p.X, feet, p.Z)
+			if gullDown or p.Z < -Land.REACH or Blackgull.bore(p.X, p.Z) then
+				down, g = gullDown, by
+			end
 		end
 		-- On Mango Key: under its ground, back on top; sunk in the sea off its shore, back on the
 		-- Coast Road at its nearest point, facing along it.
