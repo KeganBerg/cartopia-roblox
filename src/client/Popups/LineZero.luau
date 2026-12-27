@@ -270,10 +270,10 @@ function Cases.boardCard(ctx: any)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Position = UDim2.fromOffset(116, y + 32),
-		Size = UDim2.new(1, -136 - BW, 0, 52),
+		Size = UDim2.new(1, -136 - BW, 0, 56),
 		Parent = c.face,
 	})
-	Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 14, Parent = say })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 6, Parent = say })
 	if cur then
 		Kit.button(c.face, if cur == 1 then "Solve it" else "The photo", W / 2 - 20 - 84, y + 14, 168, 56, "green", function()
 			if cur == 1 then
@@ -583,7 +583,7 @@ function Cases.photoCard(ctx: any)
 	Ui.text({ Text = "Remember her?", FontFace = Art.MARKER, TextSize = 30, TextColor3 = Color3.fromHex("#2b2a48"), Position = UDim2.new(0, 14, 1, -48), Size = UDim2.new(1, -28, 0, 42), Parent = print })
 	local hint = Ui.text({ Name = "Hint", Text = LineZero.hint(2, now), Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 428), Size = UDim2.new(1, -80, 0, 62), Parent = c.face })
 	hint.TextScaled = true
-	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 15, Parent = hint })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = hint })
 	prize(c.face, 28, H - 66)
 	-- (By Friday she's worked out which farm: a light over it shows the way.)
 	if LineZero.hintLevel(2, now) >= 3 then
@@ -657,7 +657,7 @@ function Cases.evidenceCard(ctx: any, k: number)
 	end
 	local says = Ui.text({ Name = "Story", Text = clue.story, Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 334), Size = UDim2.new(1, -80, 0, 54), Parent = c.face })
 	says.TextScaled = true
-	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 15, Parent = says })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = says })
 	local n = Cases.solves(k)
 	if n > 0 then
 		Ui.text({ Name = "Solves", Text = if n == 1 then "Solved by 1 player" else `Solved by {Ui.commas(n)} players`, Body = true, TextSize = 21, TextColor3 = GREEN, Position = UDim2.fromOffset(20, 396), Size = UDim2.new(1, -40, 0, 28), Parent = c.face })
@@ -793,7 +793,7 @@ function Cases.newClue(root: Instance, ctx: any, k: number): Frame
 	local x = ph + 40
 	Ui.text({ Text = "NEW CLUE", TextSize = 26, TextColor3 = Color3.fromHex("#ffe36b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 120, 0, 32), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
 	local name = Ui.text({ Text = LineZero.CLUES[k].name, TextSize = 21, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 48), Size = UDim2.new(1, -x - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
-	Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 14, Parent = name })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 6, Parent = name })
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
 		closeCard()
 		play("click")

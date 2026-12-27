@@ -277,7 +277,10 @@ function LineZero.start()
 		f.Parent = root
 		local size = CaseBoard.FACE
 		local cork = sheet(f, "Cork", Vector3.new(size.w, size.h, 0.04), at(P.board) * CFrame.new(0, size.y, size.b - 0.02))
-		prompt(sheet(f, "BoardPrompt", Vector3.one, at(P.board) * CFrame.new(0, 1.2, -3)), "Look", "Case Board", Rules.BOARD_REACH).Triggered:Connect(function()
+		local see = prompt(sheet(f, "BoardPrompt", Vector3.one, at(P.board) * CFrame.new(0, 1.2, -3)), "Look", "Case Board", Rules.BOARD_REACH)
+		-- (Down off the clues' captions, which a phone's bigger button reached from a few steps back.)
+		see.UIOffset = Vector2.new(0, -40)
+		see.Triggered:Connect(function()
 			Cases.board()
 		end)
 		local look = Looks.quill
@@ -332,7 +335,8 @@ function LineZero.start()
 		end
 		local read = prompt(sheet(part, "MapPrompt", Vector3.one, at(P.maps[i]) * CFrame.new(0, -1.5, -1.5)), "Look closer", "Subway Map", Rules.MAP_REACH, true)
 		-- (Lifted clear of the ride's prompt beside it, which on a phone reached into it.)
-		read.UIOffset = Vector2.new(0, -44)
+		-- (A prompt's offset counts upward.)
+		read.UIOffset = Vector2.new(0, 60)
 		read.Enabled = ghost == "flicker"
 		read.Triggered:Connect(function()
 			Cases.map(i)
