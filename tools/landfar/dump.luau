@@ -244,6 +244,24 @@ local function clearTunnel(hs: { any }, gx: number, gz: number, nx: number, nz: 
 	end
 end
 clearTunnel(heights, x0, x0, n, n, STEP)
+-- And out of the way into the cliff lab (Landscape.LAB): facets from the cliff's foot to its top hung
+-- across its tunnel, a pale sheet hiding the steel doors once the rock had opened.
+do
+	local L = Landscape.LAB
+	local W = n + 1
+	for j = 0, n - 1 do
+		for i = 0, n - 1 do
+			local x, z = x0 + i * STEP, x0 + j * STEP
+			if x < L.x + L.HALF + 4 and x + STEP > L.x - L.HALF - 4 and z < L.back + 2 and z + STEP > L.face - 4 then
+				for _, k in { j * W + i + 1, j * W + i + 2, (j + 1) * W + i + 1, (j + 1) * W + i + 2 } do
+					if heights[k] ~= -9999 then
+						heights[k] = math.min(heights[k], L.floor - 6)
+					end
+				end
+			end
+		end
+	end
+end
 
 -- Softened: each point's colour blended with its neighbours' (a 3 by 3 weighted blur), so the
 -- facets of a slope change colour gradually rather than in patches (rock, snow and grass meeting).

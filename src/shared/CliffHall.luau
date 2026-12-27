@@ -131,10 +131,10 @@ function Hall.tunnel(): Out
 	local out: Out = {}
 	local W, H = Hall.TUNNEL_W, Hall.TUNNEL_H
 	local len = Hall.V0 + 2
-	local IN = 4.4 -- how far in from the rock's foot its walls start
-	-- Its floor starts at the rock's face, level with the track.
+	local IN = 5.6 -- how far in from the rock's foot its walls start
+	-- Its floor starts at the frame, level with the track.
 	for i = 0, 5 do
-		box(out, "TunnelFloor", "Block", 0, -1, (i + 0.5) * len / 6, 2 * W, 2, len / 6 - 0.12, if i % 2 == 0 then CONC else CONC_L, "Concrete", SOLID)
+		box(out, "TunnelFloor", "Block", 0, -1, IN - 0.6 + (i + 0.5) * (len - IN + 0.6) / 6, 2 * W, 2, (len - IN + 0.6) / 6 - 0.12, if i % 2 == 0 then CONC else CONC_L, "Concrete", SOLID)
 	end
 	-- Two steel doors across its far end ("leaf:-1" and "leaf:1"), which slide into the walls.
 	for _, q in { -1, 1 } do
@@ -148,7 +148,7 @@ function Hall.tunnel(): Out
 		box(out, "LeafEdge", "Block", q * 0.75, H / 2, v - 0.85, 1.1, H - 0.8, 0.5, YELLOW, "Metal", { tag = tag })
 		box(out, "LeafLamp", "Block", q * 3.2, H / 2 + 9, v - 1.1, 2.2, 0.9, 0.3, BLUE, "Neon", { tag = tag })
 	end
-	box(out, "TunnelBed", "Block", 0, -2.6, len / 2, 2 * W + 6, 1.1, len, CONC_D, "Concrete", SOLID)
+	box(out, "TunnelBed", "Block", 0, -2.6, (IN + len) / 2, 2 * W + 6, 1.1, len - IN, CONC_D, "Concrete", SOLID)
 	for _, q in { -1, 1 } do
 		for i = 0, 3 do
 			box(out, "TunnelWall", "Block", q * (W + 1.5), H / 2, IN + (i + 0.5) * (len - IN) / 4, 3, H, (len - IN) / 4 - 0.1, if i % 2 == 0 then CONC_L else CONC, "Concrete", SOLID)
@@ -173,14 +173,13 @@ function Hall.tunnel(): Out
 		box(out, "TunnelBeam", "Block", 0, H - 0.7, 9 + i * 18, 2 * W - 3, 1.6, 2.4, STEEL_D, "Metal")
 	end
 	for i = 0, 5 do
-		box(out, "LaneDash", "Block", 0, 0.05, 6 + i * 12, 1, 0.1, 5, YELLOW)
+		box(out, "LaneDash", "Block", 0, 0.05, 9 + i * 12, 1, 0.1, 5, YELLOW)
 	end
-	-- Round the mouth: a steel frame with a lamp down each side, back where the rock over it is
+	-- Round the mouth: a steel frame, back where the rock over it is
 	-- higher than it is (it leans away: in front of IN the frame's corners stuck out of the snow).
 	for _, q in { -1, 1 } do
 		box(out, "MouthPost", "Block", q * (W + 1.4), H / 2 + 0.5, IN + 1, 3.2, H + 1, 2.6, STEEL_D, "Metal", SOLID)
 		box(out, "MouthEdge", "Block", q * (W - 0.02), H / 2, IN - 0.4, 0.8, H, 0.5, YELLOW, "Metal")
-		box(out, "MouthLamp", "Block", q * (W - 0.3), H / 2 + 2, IN + 2.9, 0.5, 10, 0.8, WARM, "Neon")
 	end
 	box(out, "MouthLintel", "Block", 0, H + 1.4, IN + 1.05, 2 * W + 6, 2.6, 2.8, STEEL_D, "Metal", SOLID)
 	return out

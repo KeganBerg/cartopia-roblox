@@ -2245,7 +2245,8 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		-- (Grimsworth Manor's gravel drive, kept clear in winter: it shows the way up.)
 		return "Slate"
 	end
-	if (Landscape.labTrack(x, z)) < Landscape.TRACK_HALF + 1 + 3 * (fbm(x / 14, z / 14, 611, 2) - 0.5) then
+	-- (Not on the rock itself: a brown patch up its face over the track gave the door away.)
+	if z < LAB.face - 1 and (Landscape.labTrack(x, z)) < Landscape.TRACK_HALF + 1 + 3 * (fbm(x / 14, z / 14, 611, 2) - 0.5) then
 		-- (The track into the south cliffs: earth, worn through the snow by something heavy.)
 		return "Ground"
 	end

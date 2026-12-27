@@ -564,8 +564,8 @@ local function run()
 		end
 		return sum
 	end
-	-- Leaves the bottom (1 - k) of it standing. (Its lowest row, once open, is bare earth just under
-	-- the tunnel's concrete.)
+	-- Leaves the bottom (1 - k) of it standing. (Its lowest row, once open, is bare earth, level
+	-- with the track, then just under the tunnel's concrete.)
 	local function carve(k: number)
 		if not full then
 			return
@@ -578,10 +578,10 @@ local function run()
 			for y = 1, ROCK.ny do
 				mats[x][y], now[x][y] = {}, {}
 				for z = 1, ROCK.nz do
-					local most = if y == 1 then 1 - k * (if z == 1 then 0.5 else 0.75) else math.clamp(stands - (y - 2), 0, 1)
+					local most = if y == 1 then 1 - k * (if z <= 2 then 0.5 else 0.75) else math.clamp(stands - (y - 2), 0, 1)
 					local q = math.min(full[x][y][z], most)
 					now[x][y][z] = q
-					mats[x][y][z] = if q <= 0 then Enum.Material.Air elseif y == 1 and z > 1 and k > 0.7 then Enum.Material.Ground else stone[x][y][z]
+					mats[x][y][z] = if q <= 0 then Enum.Material.Air elseif y == 1 and k > 0.7 and (z > 1 or x >= 4 and x <= 6) then Enum.Material.Ground else stone[x][y][z]
 					left += q
 				end
 			end
@@ -631,7 +631,7 @@ local function run()
 		wall.CanTouch = false
 		wall.CastShadow = false
 		wall.Size = Vector3.new(46, 60, 4)
-		wall.CFrame = HALL * CFrame.new(0, 20, 2.4)
+		wall.CFrame = HALL * CFrame.new(0, 20, -2.6) -- (A car's nose reaches past what stops it.)
 		wall.Parent = m
 		stop = wall
 		m.Parent = workspace
