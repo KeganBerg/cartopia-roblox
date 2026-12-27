@@ -9,6 +9,30 @@ type Top = { y: (x: number, z: number) => number }
 // The top of each lofted body, by car, as it was last drawn.
 export const TOPS: Record<string, Top> = {}
 
+// Where custom paint panels (the hood, the doors and the roof in colors of their own) part from the
+// body, by car: each panel is one or more solids, a solid the inside of planes [x, y, z, d] (x * px +
+// y * py + z * pz <= d). They follow the shut lines, so a panel ends where its line is drawn.
+export type Plane = [number, number, number, number]
+export type Solids = { hood: Plane[][]; doors: Plane[][]; roof: Plane[][] }
+export const SOLIDS: Record<string, Solids> = {}
+
+// The usual car's: a hood from z = za (at the windshield, half as wide as xa) to zb (xb), doors from
+// d0 back to d1 between two heights, leaning back by `lean`, and a roof from `roof` up (an open car has
+// none: `lid`, the panel over its tail, takes that color, from z = za to zb and as wide each side as xa
+// and xb there).
+export function solids(o: { za: number; xa: number; zb: number; xb: number; under: number; d0: number; d1: number; y0: number; y1: number; lean: number; roof?: number; lid?: { za: number; xa: number; zb: number; xb: number } }): Solids {
+  const top = (p: { za: number; xa: number; zb: number; xb: number }): Plane[] => {
+    const k = (p.xb - p.xa) / (p.zb - p.za)
+    return [[0, 0, 1, p.zb], [0, 0, -1, -p.za], [0, -1, 0, -o.under], [1, 0, -k, p.xa - k * p.za], [-1, 0, -k, p.xa - k * p.za]]
+  }
+  const s = o.lean / (o.y1 - o.y0)
+  return {
+    hood: [top(o)],
+    doors: [1, -1].map((sd) => [[-sd, 0, 0, -0.1], [0, 1, 0, o.y1], [0, -1, 0, -o.y0], [0, s, 1, o.d0 + s * o.y0], [0, -s, -1, -o.d1 - s * o.y0]] as Plane[]),
+    roof: [o.lid ? top(o.lid) : [[0, -1, 0, -o.roof!]]],
+  }
+}
+
 // Slats lie on the hood one by one; anything taller stays in one piece.
 const LAID = ['vented', 'louvres']
 

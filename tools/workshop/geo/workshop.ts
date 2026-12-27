@@ -19,7 +19,7 @@ import { Surface, box, disc, glassRing, greenhouse, honey, poly, type ExoticFit,
 import { SIDES, beam, cabin, rbox, roundLamp, sheet as face, tube, wellX, type V3 } from './rollCars/kit'
 import { hotrod } from './workshopHotrod'
 import { engineOut, ringsAt, shell } from './workshopParts'
-import { TOPS } from './workshopSeat'
+import { SOLIDS, TOPS, solids } from './workshopSeat'
 
 type Sh = Record<string, any>
 
@@ -495,6 +495,10 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
     const za = cf + 0.045, zb = fz - (st.lamps === 'blade' || st.lamps === 'pods' ? 0.115 : st.round + 0.012)
     const xa = wb(za) - 0.045, xb = halfW(zb) * 0.72
     seam(xb, zb, xa, za)
+    // (What custom paint panels color: inside those lines, the doors' below, and the roof.)
+    const d0 = wz - R - 0.018, d1 = clamp(cr + (open ? 0.06 : 0.02), -wz + R + 0.024, d0 - 0.1)
+    const lb = Math.max(cr - 0.03, tz + 0.29) // (the open off-roader's seats run nearly to its tail)
+    SOLIDS[id] = solids({ za, xa, zb, xb, under: low + (hood - low) * 0.5, d0, d1, y0: low + 0.02, y1: crown(d1) - 0.035, lean: 0.008, roof: roofY - (boxy ? 0.03 : 0.012), lid: open ? { za: tz + 0.045, xa: halfW(tz + 0.045) * 0.74, zb: lb, xb: halfW(lb) * 0.74 } : undefined })
     seam(-xb, zb, xb, zb)
     const zc = (open ? cr : clamp(cr, tz + inset, cf - 0.25)) - 0.03, zd = tz + 0.045
     if (!bed && zc - zd > 0.06) {

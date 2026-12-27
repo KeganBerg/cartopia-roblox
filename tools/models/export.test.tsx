@@ -1055,9 +1055,45 @@ it('exports every building and car', async () => {
     if (Math.abs(n[0]) > 0.55 && p[2] < z[2] && p[2] > z[3] && p[1] < z[1]) return 'doors'
     return 'body'
   }
+  const SOLIDS = (await import('./scene/workshopSeat').catch(() => null))?.SOLIDS
+  // A polygon (its corners [x, y, z, normal]) parted into what lies in each panel's solids and the body.
+  const cutSolids = (poly: number[][], solids: Record<string, number[][][]>) => {
+    const out: Record<string, number[][][]> = {}
+    let left = [poly]
+    const side = (shape: number[][], [a, b, c, d]: number[], keep: 1 | -1) => {
+      const at = shape.map((p) => (d - a * p[0] - b * p[1] - c * p[2]) * keep)
+      return shape.flatMap((p, i) => {
+        const j = (i + 1) % shape.length, q = shape[j], got = at[i] >= 0 ? [p] : []
+        if (at[i] >= 0 === at[j] >= 0) return got
+        const t = at[i] / (at[i] - at[j])
+        return [...got, p.map((v, k) => v + (q[k] - v) * t)]
+      })
+    }
+    for (const [panel, list] of Object.entries(solids)) for (const planes of list) {
+      const next: number[][][] = []
+      for (const shape of left) {
+        let inside = shape
+        const rest: number[][][] = []
+        for (const plane of planes) {
+          rest.push(side(inside, plane, -1))
+          inside = side(inside, plane, 1)
+          if (inside.length < 3) break
+        }
+        if (inside.length < 3) next.push(shape)
+        else {
+          ;(out[panel] ??= []).push(inside)
+          next.push(...rest.filter((r) => r.length > 2))
+        }
+      }
+      left = next
+    }
+    if (left.length) out.body = left
+    return out
+  }
   const cutPanels = (car: string, body: string, pieces: Piece[], paint: number[]) => {
     const zones = isBike(body as never) ? undefined : freshGeo(body as never, {}, car).zones
     if (!zones || !paint.length) return
+    const solids = SOLIDS?.[car]
     const out: Record<string, Piece[]> = {}
     for (const i of paint) {
       const piece = pieces[i]
@@ -1072,6 +1108,22 @@ it('exports every building and car', async () => {
         const e1 = new Vector3(...vs[1]).sub(new Vector3(...vs[0])), e2 = new Vector3(...vs[2]).sub(new Vector3(...vs[0]))
         const face = e1.cross(e2).normalize()
         const n = G.nrm ? [0, 1, 2].map((a) => G.nrm![idx[t] * 3 + a] + G.nrm![idx[t + 1] * 3 + a] + G.nrm![idx[t + 2] * 3 + a]) : [face.x, face.y, face.z]
+        // (A lofted car's panels part along its shut lines, through its triangles.)
+        if (solids) {
+          const poly = vs.map((v, k) => [...v, ...(G.nrm ? G.nrm.slice(idx[t + k] * 3, idx[t + k] * 3 + 3) : [])])
+          for (const [panel, bits] of Object.entries(cutSolids(poly, solids))) {
+            const into = (cut[panel] ??= { pos: [], nrm: [] })
+            for (const bit of bits) for (let k = 1; k + 1 < bit.length; k++) for (const q of [bit[0], bit[k], bit[k + 1]]) {
+              const v = new Vector3(q[0], q[1], q[2]).applyMatrix4(M)
+              into.pos.push(r4(v.x), r4(v.y), r4(v.z))
+              if (G.nrm) {
+                const w = new Vector3(q[3], q[4], q[5]).transformDirection(M)
+                into.nrm.push(r4(w.x), r4(w.y), r4(w.z))
+              }
+            }
+          }
+          continue
+        }
         const len = Math.hypot(n[0], n[1], n[2]) || 1
         const panel = panelOf(mid, n.map((x) => x / len), zones)
         const into = (cut[panel] ??= { pos: [], nrm: [] })
