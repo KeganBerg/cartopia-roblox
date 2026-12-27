@@ -25,6 +25,7 @@ local Sewer = require(Shared:WaitForChild("Sewer")) :: any
 local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
+local LostValley = require(Shared:WaitForChild("LostValley")) :: any
 local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Temple = require(Shared:WaitForChild("IslandTemple")) :: any
@@ -96,17 +97,27 @@ function LandCatch.start()
 		-- (Or in Snowcrest Peaks past the +x/-z corner: shared/Snowcrest.)
 		local snow = m > Land.REACH and not suburbs and not desert and Snowcrest.reachable(x, z)
 		-- (Nor in the Hollow Peak Tunnel, under the mountain: its floor is under the land's top.)
+		-- (Or in the Lost Valley past the -x/+z corner, or its tunnel: shared/LostValley.)
+		local lost: number? = nil
+		if LostValley.OPEN and not ig and LostValley.near(x, z) then
+			local floor, roof = LostValley.bore(x, z)
+			if floor and roof and feet < roof then
+				lost = floor
+			elseif m <= Land.REACH or LostValley.reachable(x, z) then
+				lost = LostValley.sample(x, z).h
+			end
+		end
 		if ig then
 			-- (Out at sea there's nothing to hold up: the sea's rescue below has it.)
 			if ig < Island.WATER then
 				park()
 				return
 			end
-		elseif not suburbs and not desert and not snow and (m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z) or Land.inTunnel(x, feet, z, 2)) then
+		elseif not lost and not suburbs and not desert and not snow and (m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z) or Land.inTunnel(x, feet, z, 2)) then
 			park()
 			return
 		end
-		local g = if ig then ig elseif suburbs then MetroEdge.sample(x, z).h elseif desert then Desert.sample(x, z).h elseif snow then Snowcrest.sample(x, z).h else Land.sample(x, z).h
+		local g = if ig then ig elseif lost then lost elseif suburbs then MetroEdge.sample(x, z).h elseif desert then Desert.sample(x, z).h elseif snow then Snowcrest.sample(x, z).h else Land.sample(x, z).h
 		if feet > g + 25 or feet < g - 1.5 then
 			-- High in the air (it'll come down onto the floor if it's still needed), or already
 			-- under the ground (the catch below stands it back up).
@@ -226,6 +237,11 @@ function LandCatch.start()
 		local snowDown, sy = Snowcrest.fallen(p.X, feet, p.Z)
 		if snowDown then
 			down, g = true, sy
+		end
+		-- In the Lost Valley or its tunnel: back onto their ground, here.
+		if LostValley.OPEN and LostValley.near(p.X, p.Z) then
+			local lostDown, ly = LostValley.fallen(p.X, feet, p.Z)
+			down, g = lostDown, ly
 		end
 		-- On Mango Key: under its ground, back on top; sunk in the sea off its shore, back on the
 		-- Coast Road at its nearest point, facing along it.
