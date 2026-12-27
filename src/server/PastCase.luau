@@ -122,4 +122,100 @@ function Server.forget(self: any, userId: number)
 	self.goes[userId] = nil
 end
 
+-- Whether (x, y, z) is at one of the case's places: a truck by its number, or one of Clues.SPOTS.
+function Server.at(what: string, k: number?, x: number, y: number, z: number): boolean
+	local Past, Places, Clues = shared("Past"), shared("PastPlaces"), shared("PastClues")
+	local a, b = Past.toTown(x, z)
+	local pa, pb, py
+	if what == "truck" then
+		for _, t in shared("PastLife").parked() do
+			if t.truck == k then
+				pa, pb, py = t.a, t.b, 0
+			end
+		end
+	else
+		pa, pb, py = Places.clue(what)
+	end
+	if not pa then
+		return false
+	end
+	-- (Standing up is about 3 over the floor; the projector room's a storey over the Bijou's seats.)
+	return (a - pa) ^ 2 + (b - pb) ^ 2 <= (Clues.REACH + 3) ^ 2 and math.abs(y - Past.Y - py) < 14
+end
+
+-- ---- In Roblox ------------------------------------------------------------------------------------
+
+--   PastCase  RemoteEvent  client -> server: (action, a), see act above; server -> client:
+--             (action, a, result, seed)
+--   Player attribute PastCase = Case.encode of what they've found.
+function Server.start(remotes: Instance, opts: { sideQuests: any }): any
+	local self = Server.new({ sideQuests = opts.sideQuests, at = Server.at })
+	if not shared("Past").OPEN then
+		return self
+	end
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local event = Instance.new("RemoteEvent")
+	event.Name = "PastCase"
+	event.Parent = remotes
+	local last: { [number]: number } = {}
+	local shown: { [number]: string } = {}
+
+	local function show(player: Player)
+		local text = self:encode(player.UserId)
+		if text and shown[player.UserId] ~= text then
+			shown[player.UserId] = text
+			player:SetAttribute("PastCase", text)
+		end
+	end
+
+	event.OnServerEvent:Connect(function(player: Player, action: any, a: any)
+		if type(action) ~= "string" or #action > 8 or (a ~= nil and type(a) ~= "string" and type(a) ~= "number") then
+			return
+		end
+		if type(a) == "string" and #a > 32 then
+			return
+		end
+		-- (A few a second at most, and only from 1955.)
+		local now = os.clock()
+		if now - (last[player.UserId] or 0) < 0.2 or player:GetAttribute("InPast") ~= true then
+			return
+		end
+		last[player.UserId] = now
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return
+		end
+		local p = root.Position
+		local ok, result, seed = pcall(self.act, self, player.UserId, action, a, p.X, p.Y, p.Z, now)
+		if not ok then
+			warn(`1955 mystery: {result}`)
+			return
+		end
+		if result ~= nil then
+			show(player)
+			event:FireClient(player, action, a, result, seed)
+		end
+	end)
+
+	-- (The attribute once their quests have loaded.)
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		acc += dt
+		if acc >= 1 then
+			acc = 0
+			for _, player in Players:GetPlayers() do
+				show(player)
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		last[player.UserId] = nil
+		shown[player.UserId] = nil
+		self:forget(player.UserId)
+	end)
+	return self
+end
+
 return Server

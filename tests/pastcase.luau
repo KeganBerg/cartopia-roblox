@@ -29,6 +29,26 @@ return function(test)
 		end
 	end)
 
+	test("pastcase: the server knows each place by where it stands, and no other", function()
+		local Past, Places, Life = require("../src/shared/Past"), require("../src/shared/PastPlaces"), require("../src/shared/PastLife")
+		for _, what in { "dottie", "jukebox", "reel", "darkroom", "switchboard" } do
+			local a, b, y = Places.clue(what)
+			local x, z = Past.toWorld(a, b)
+			assert(Server.at(what, nil, x + 5, Past.Y + y + 3, z), what)
+			assert(not Server.at(what, nil, x + 30, Past.Y + y + 3, z), what)
+		end
+		local a, b, y = Places.clue("reel")
+		local x, z = Past.toWorld(a, b)
+		assert(not Server.at("reel", nil, x, Past.Y + 4, z), "not from the seats under it")
+		for _, t in Life.parked() do
+			if t.truck then
+				local tx, tz = Past.toWorld(t.a, t.b)
+				assert(Server.at("truck", t.truck, tx + 6, Past.Y + 3, tz))
+			end
+		end
+		assert(not Server.at("nowhere", nil, 0, 0, 0))
+	end)
+
 	test("pastcase: the slips say which songs and in what order", function()
 		for _, id in USERS do
 			local his, seen = {}, {}

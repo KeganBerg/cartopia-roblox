@@ -3645,6 +3645,11 @@ do
 		if not okP then
 			warn(`Velora 1955: {errP}`)
 		end
+		-- (And its mystery, kept with the side quests: server/PastCase, shared/PastCase.)
+		local okC, errC = pcall((require(script.PastCase) :: any).start, remotes, { sideQuests = sideQuests })
+		if not okC then
+			warn(`1955 mystery: {errC}`)
+		end
 	end
 	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done,
 	-- kept with the side quests.

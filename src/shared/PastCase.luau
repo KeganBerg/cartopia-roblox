@@ -52,6 +52,7 @@ function Case.decode(text: string?): { [string]: boolean }
 	return have
 end
 
+Case.NAME = "The Missing Tomorrow"
 -- What to do next, in a few words, for the card at the top of the screen.
 Case.NEXT = {
 	met = "Talk to Dottie at the Quill Motor Works",
