@@ -203,7 +203,7 @@ local function roofline(out: Out, W: number, y: number, style: string, wall: str
 		end
 		local n = math.floor(W / 1.8)
 		for k = 0, n - 1 do
-			put("Tooth", -W / 2 + (k + 0.5) * W / n, -2.3, f - 0.15, 0.8, 0.9, 0.5, shade(wall, 0.9), "Brick", { lod = "fine" })
+			put("Tooth", -W / 2 + (k + 0.5) * W / n, -2.1, f - 0.15, 0.8, 0.5, 0.5, shade(wall, 0.9), "Brick", { lod = "fine" })
 		end
 		put("ParapetWall", 0, 1.1, -0.35, W, 2.2, 1.1, wall, "Brick", { lod = "both" })
 		put("Coping", 0, 2.4, -0.35, W + 0.6, 0.5, 1.8, trim, "Limestone", { lod = "both" })
@@ -263,7 +263,7 @@ local function shopfront(out: Out, s: Shop, seed: number)
 				put("PanelIn", "Block", pa, 1.25, -0.68, gw / np - 1.3, 0.85, 0.1, paint, "Wood", { lod = "fine" })
 			end
 		end
-		put("WindowSill", "Block", ga, 2.5, -0.45, gw + 0.1, 0.3, 1, if tile then CHROME else pale, if tile then "Metal" else "Wood", { lod = "near" })
+		put("WindowSill", "Block", ga, 2.5, -0.46, gw + 0.1, 0.3, 0.97, if tile then CHROME else pale, if tile then "Metal" else "Wood", { lod = "near" })
 		put("ShopGlass", "Block", ga, 2.6 + 4.6, -0.1, gw, 9.3, 0.3, GLASS, "Glass", { lod = "both", t = 0.6, solid = true })
 		-- Small panes along the top of the window, and one upright in its middle.
 		put("TransomRail", "Block", ga, 9.6, -0.28, gw, 0.3, 0.4, if tile then CHROME else paint, if tile then "Metal" else "Wood", { lod = "near" })
@@ -307,8 +307,8 @@ local function shopfront(out: Out, s: Shop, seed: number)
 			put("CanopyLight", "Cylinder", -W / 2 + 2 + k * (W - 4) / math.floor(W / 5), 12.04, -3.4, 0.14, 1, 1, "#fff1cf", "Neon", { lod = "fine", rz = HALF_PI, lamp = "#ffe2a8" })
 		end
 	else
-		put("BandTop", "Block", 0, H1 - 0.1, -0.75, W + 0.5, 0.5, 1.7, pale, "Wood", { lod = "both" })
-		put("BandFoot", "Block", 0, 12.75, -0.75, W + 0.1, 0.3, 1.2, pale, "Wood", { lod = "near" })
+		put("BandTop", "Block", 0, H1 - 0.1, -0.77, W + 0.5, 0.5, 1.66, pale, "Wood", { lod = "both" })
+		put("BandFoot", "Block", 0, 12.72, -0.75, W + 0.1, 0.3, 1.2, pale, "Wood", { lod = "near" })
 		put("ShopSign", "Block", 0, 14.45, -0.95, sw, 2.5, 0.3, dark, "Wood", { lod = "both", text = s.name, tc = s.tc, font = "LuckiestGuy", ts = "none", glow = true })
 		-- Gooseneck lamps leaning over the sign.
 		local nl = if sw > 18 then 3 else 2
@@ -353,7 +353,7 @@ function Past.shop(out: Out, s: Shop, seed: number)
 	for _, sx in { -1, 1 } do
 		put("SideWall", "Block", sx * (W / 2 + 0.4), (top + 2) / 2, D / 2 + 0.2, 0.8, top + 2, D + 1.4, s.wall, mat, { lod = "both", solid = true })
 		put("SideCoping", "Block", sx * (W / 2 + 0.4), top + 2.15, D / 2 + 0.2, 1.3, 0.35, D + 1.8, s.trim, "Limestone", { lod = "near" })
-		put("Quoin", "Block", sx * (W / 2 + 0.4), H1 + (top - H1) / 2, -0.55, 0.95, math.max(0.1, top - H1), 0.3, s.trim, if mat == "Brick" then "Limestone" else mat, { lod = "near" })
+		put("Quoin", "Block", sx * (W / 2 + 0.4), H1 + (top - H1) / 2, -0.55, 0.95, math.max(0.1, top - H1), 0.2 + (seed % 2) * 0.05, s.trim, if mat == "Brick" then "Limestone" else mat, { lod = "near" })
 	end
 	put("BackWall", "Block", 0, (top + 2) / 2, D + 0.5, W, top + 2, 0.8, s.wall, mat, { lod = "both", solid = true })
 	-- (Behind the glass until the room itself is furnished, client/Interiors: a floor, and a papered
@@ -374,7 +374,7 @@ function Past.shop(out: Out, s: Shop, seed: number)
 		put("FrontWall", "Block", 0, H1 + 1.6, -0.15, W, 3.2, 0.9, s.wall, mat, { lod = "both", solid = true })
 	end
 	for f = 0, s.up - 1 do
-		local mid = H1 + f * H2 + 6
+		local mid = H1 + f * H2 + 4.85 -- (its lintel clear of the roofline over it)
 		for i = 0, nw - 1 do
 			sash(out, -W / 2 + (i + 0.5) * W / nw, mid, -0.6, -1, ww, wh, s.trim, s.head, seed * 31 + f * 7 + i)
 		end
@@ -384,7 +384,7 @@ function Past.shop(out: Out, s: Shop, seed: number)
 	end
 	roofline(out, W, if s.up == 0 then H1 + 3.2 else top, s.top, s.wall, s.trim, s.year, s.name)
 	-- Up on the roof: a brick chimney, a vent, and on some a skylight or a water tank on legs.
-	local rx, rz = (hash(seed, 1) - 0.5) * (W - 10), 10 + hash(seed, 2) * 12
+	local rx, rz = (hash(seed, 1) - 0.5) * (W - 10), if s.up >= 2 then 9 else 10 + hash(seed, 2) * 12
 	put("Chimney", "Block", rx, top + 3, rz, 2.4, 6, 2, shade(s.wall, 0.85), "Brick", { lod = "near" })
 	put("ChimneyCap", "Block", rx, top + 6.2, rz, 3, 0.5, 2.6, s.trim, "Limestone", { lod = "near" })
 	for _, e in { -0.55, 0.55 } do
@@ -778,6 +778,7 @@ function Past.house(out: Out, h: House)
 	put("ChimneyCap", "Block", cx, top + 4.2, D / 2 + 3, 3.2, 0.5, 3, STONE, "Limestone", { lod = "near" })
 	-- A television aerial on the ridge: everybody's getting one.
 	rod(out, "AerialMast", { -cx, top, D / 2 }, { -cx, top + 5.4, D / 2 }, 0.16, "#8d979d", "Metal", { lod = "near" })
+	rod(out, "AerialBoom", { -cx, top + 5.1, D / 2 - 0.9 }, { -cx, top + 3.35, D / 2 + 0.7 }, 0.12, "#8d979d", "Metal", { lod = "fine" })
 	for k = 0, 3 do
 		rod(out, "AerialRod", { -cx - 1.6 + k * 0.25, top + 5 - k * 0.5, D / 2 - 0.7 + k * 0.4 }, { -cx + 1.6 - k * 0.25, top + 5 - k * 0.5, D / 2 - 0.7 + k * 0.4 }, 0.1, "#8d979d", "Metal", { lod = "fine" })
 	end

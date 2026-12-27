@@ -123,5 +123,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 3
+  },
+  "past": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

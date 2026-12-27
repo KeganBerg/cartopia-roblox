@@ -231,9 +231,9 @@ local function quill(out: Out)
 	-- The front: brick piers, two tall workshop doors, and the office with its show window.
 	local bays = { { -34.2, 1.6 }, { -13.4, 1.8 }, { 7.4, 1.8 }, { 34.2, 1.6 } }
 	for _, p in bays do
-		put("WorksPier", p[1], H / 2, -0.1, p[2] + 0.4, H, 1.6, BR, "Brick", SOLID())
+		put("WorksPier", p[1], H / 2, -0.12, p[2] + 0.4, H, 1.6, BR, "Brick", SOLID())
 		put("PierFoot", p[1], 0.8, -0.25, p[2] + 0.9, 1.6, 1.9, TR, "Limestone", NEAR())
-		put("PierCap", p[1], H - 4, -0.25, p[2] + 0.9, 0.8, 1.9, TR, "Limestone", NEAR())
+		put("PierCap", p[1], H - 4, -0.3, p[2] + 0.9, 0.8, 1.9, TR, "Limestone", NEAR())
 	end
 	put("WorksLintel", 0, H - 1.8, 0, W, 3.6, 1.4, BR, "Brick", SOLID())
 	for i = 0, 1 do
@@ -267,9 +267,9 @@ local function quill(out: Out)
 	put("OfficeRiser", 17.2, 1.5, 0, 17.4, 3, 1, TR, "Limestone", SOLID())
 	put("OfficeGlass", 17.2, 8.6, 0, 17.4, 11.2, 0.3, GLASS, "Glass", SOLID({ t = 0.55 }))
 	for k = 0, 4 do
-		put("OfficeMullion", 8.5 + k * 4.35, 8.6, -0.1, 0.35, 11.2, 0.5, GR, "Wood", NEAR())
+		put("OfficeMullion", 8.5 + k * 4.35, 8.6, -0.12, 0.35, 11.2, 0.5, GR, "Wood", NEAR())
 	end
-	put("OfficeRail", 17.2, 11.4, -0.1, 17.4, 0.35, 0.5, GR, "Wood", NEAR())
+	put("OfficeRail", 17.2, 11.4, -0.13, 17.4, 0.35, 0.5, GR, "Wood", NEAR())
 	put("OfficeHead", 17.2, 15.2, -0.2, 25.4, 2.4, 1, GR, "Wood", BOTH())
 	put("OfficeWords", 17.2, 15.2, -0.78, 17, 1.8, 0.12, GR, "Wood", words({ text = "D. QUILL, INVENTOR", tc = "#fff1c9", lod = "near", glow = true }))
 	put("OfficeDoorPost", 26.4, 7, -0.1, 0.7, 14, 0.9, GR, "Wood", BOTH())
@@ -301,6 +301,10 @@ local function quill(out: Out)
 	put("DeskLampShade", 16, 6.3, 5, 1.8, 0.5, 0.8, "#2f8f6a", "Glass", NEAR({ lamp = "#9fe0b8" }))
 	local tyre = box(out, "ShowTyre", "Cylinder", 22, 3.6, 4, 1.4, 5.4, 5.4, "#1f1d1c", "Rubber", NEAR())
 	tyre.ry = HALF_PI
+	for _, s in { -1, 1 } do -- (chocked on a little plinth)
+		put("TyreChock", 22 + s * 1.7, 0.9, 4, 1, 1.4, 1.8, "#8a6a48", "Wood", NEAR())
+	end
+	put("TyrePlinth", 22, 0.5, 4, 6.4, 0.8, 3, TR, "Limestone", NEAR({ solid = true }))
 	for i, q in { { 4.3, "#f3efe4" }, { 3.4, "#1f1d1c" }, { 3, CHROME }, { 1, "#9c2b3a" } } :: { { any } } do
 		local d = q[1]
 		local w = box(out, "ShowWheel", "Cylinder", 22, 3.6, 4, 1.4 + i * 0.06, d, d, q[2], if i >= 3 then "Metal" else "SmoothPlastic", NEAR())
@@ -419,13 +423,13 @@ local function diner(out: Out)
 			put("DinerFlute", gc, 11.8 + r * 0.7, -0.52, gw, 0.16, 0.1, "#9aa7ae", "Metal", FINE())
 		end
 		-- The way in: a little vestibule of glass and chrome.
-		put("DoorPost", s * 3.3, 6.2, -0.2, 0.8, 12.4, 1, RED, "Metal", BOTH())
+		put("DoorPost", s * 3.3, 6.2, -0.23, 0.8, 12.4, 1, RED, "Metal", BOTH())
 		put("DoorLeaf", s * 3.0, 5, 2.4, 0.22, 9.6, 3.2, CH, "Metal", NEAR({ t = 0 }))
 		put("DoorPorthole", s * 2.86, 6.8, 2.4, 0.1, 2.4, 2, "#ffe3b0", "Glass", NEAR({ lamp = "#ffe3b0", t = 0.2 }))
 		post(out, "PlanterPot", s * 5, 0, -2, 1.7, 2.2, CH, "Metal", NEAR())
 		box(out, "PlanterBush", "Ball", s * 5, 2.7, -2, 2.4, 2.4, 2.4, "#4f8a3f", "Grass", NEAR())
 	end
-	put("DoorHead", 0, 13, -0.2, 7.4, 5, 1, RED, "Metal", SOLID())
+	put("DoorHead", 0, 13, -0.24, 7.4, 5, 1, RED, "Metal", SOLID())
 	put("OpenSign", 0, 11.8, -0.8, 5, 1.8, 0.15, "#1b2a4a", "SmoothPlastic", words({ text = "OPEN LATE", tc = "#ffe07a", glow = true, lod = "near" }))
 	put("EntryCanopy", 0, 10.4, -3, 9, 0.5, 5.4, CH, "Metal", BOTH())
 	put("CanopyNeon", 0, 10.4, -5.8, 9.2, 0.26, 0.26, TEAL, "Neon", BOTH({ lamp = TEAL }))
@@ -442,6 +446,9 @@ local function diner(out: Out)
 	for _, s in { -1, 1 } do
 		for k = 0, 2 do
 			put("SignFin", s * (20.9 + k * 1), y - k * 1.2, 1.6, 0.6, 9.4 - k * 2.4, 1.5, CH, "Metal", BOTH())
+		end
+		for _, e in { -0.9, -3.1 } do
+			put("FinBar", s * 21.4, y + e, 1.6, 3, 0.4, 0.5, "#8d979d", "Metal", NEAR())
 		end
 		rod(out, "SignStay", { s * 12, H + 0.6, 7 }, { s * 12, y, 2 }, 0.4, "#8d979d", "Metal", NEAR())
 		put("SignLeg", s * 12, H + 2, 1.6, 0.8, 3, 0.8, "#8d979d", "Metal", BOTH())
@@ -464,10 +471,21 @@ local function diner(out: Out)
 			put("EatNeon", eu - 0.78, ly, -4 + e * 2.45, 0.2, 4.8, 0.2, TEAL, "Neon", NEAR({ lamp = TEAL }))
 		end
 	end
-	for k = 0, 6 do
+	local function bend(k: number): { number }
 		local an = k / 6 * HALF_PI
-		box(out, "ArrowBulb", "Ball", eu, 29.4 + math.sin(an) * 3 - (k * 0.05), -4 + math.cos(an) * 4 - 0.5, 0.7, 0.7, 0.7, "#ffe07a", "Neon", NEAR({ lamp = "#ffe07a" }))
+		return { eu, 29.2 + math.sin(an) * 2.7, -4 + math.cos(an) * 2.3 }
 	end
+	post(out, "ArrowPost", eu, 28.4, -4, 3.6, 0.4, CH, "Metal", NEAR())
+	for k = 0, 6 do
+		local q = bend(k)
+		if k < 6 then
+			rod(out, "ArrowArm", q, bend(k + 1), 0.4, CH, "Metal", NEAR())
+		end
+		for _, s in { -1, 1 } do
+			box(out, "ArrowBulb", "Ball", eu + s * 0.3, q[2], q[3], 0.7, 0.7, 0.7, "#ffe07a", "Neon", NEAR({ lamp = "#ffe07a" }))
+		end
+	end
+	post(out, "ArrowFoot", eu, 28.3, -1.7, 1, 0.4, CH, "Metal", NEAR())
 	-- The kitchen's vent, bins and door round the back.
 	put("KitchenVent", 14, H + 2.6, 22, 3, 4, 3, "#aeb7bc", "Metal", NEAR())
 	post(out, "VentCowl", 14, H + 4.6, 22, 1.4, 2.4, "#8d979d", "Metal", NEAR())
@@ -489,7 +507,7 @@ local function bijou(out: Out)
 	put("HouseBlock", 0, H * 0.45, D / 2 + 6, W, H * 0.9, D - 12, "#a5654f", "Brick", SOLID())
 	put("HouseRoof", 0, H * 0.9 + 0.3, D / 2 + 6, W + 0.6, 0.6, D - 11.6, "#55504e", "Slate", BOTH())
 	-- The front over the lobby: a stepped cream tower of fins between plain wings.
-	put("FrontBlock", 0, (17 + H) / 2, 6.2, W, H - 17, 12, CR, "SmoothPlastic", SOLID())
+	put("FrontBlock", 0, (17 + H) / 2, 6.2, W + 0.1, H - 17, 12, CR, "SmoothPlastic", SOLID())
 	for i, q in { { 40, 4 }, { 28, 8 }, { 16, 12 } } do
 		put("FrontStep", 0, H + q[2] / 2, 6.2 - i * 0.2, q[1], q[2], 11 - i, CR, "SmoothPlastic", BOTH())
 		put("StepCap", 0, H + q[2] + 0.2, 6.2 - i * 0.2, q[1] + 0.7, 0.45, 11.7 - i, GO, "Metal", BOTH())
@@ -524,7 +542,7 @@ local function bijou(out: Out)
 		p.ry = math.pi / 4
 	end
 	put("LobbyBack", 0, 8.5, 12, W - 2, 17, 0.8, "#c9a878", "Wood", SOLID())
-	put("LobbyCeiling", 0, 16.6, 6, W - 2, 0.8, 12, "#f4e6c4", "SmoothPlastic", BOTH())
+	put("LobbyCeiling", 0, 16.6, 5.8, W - 2.1, 0.8, 12, "#f4e6c4", "SmoothPlastic", BOTH())
 	for i = -3, 3 do
 		local u = i * 6.4
 		if i ~= 0 then
@@ -565,7 +583,7 @@ local function bijou(out: Out)
 	put("MarqueeUnder", 0, MY - 0.1, -MD / 2 + 0.6, MW - 0.6, 0.3, MD - 0.6, "#f4e6c4", "SmoothPlastic", BOTH())
 	put("MarqueeTop", 0, MY + 6.2, -MD / 2 + 0.6, MW + 0.8, 0.5, MD + 0.8, GO, "Metal", BOTH())
 	put("MarqueeFoot", 0, MY + 0.05, -MD / 2 + 0.6, MW + 0.8, 0.5, MD + 0.8, GO, "Metal", BOTH())
-	put("LetterBoard", 0, MY + 3.1, -MD + 0.02, MW - 3, 4.4, 0.2, "#fff6df", "SmoothPlastic", words({ text = "MOON OVER VELORA\nTONIGHT AT EIGHT", tc = "#2a1c1c", glow = true, font = "Oswald", pad = 0.08 }))
+	put("LetterBoard", 0, MY + 3.1, -MD + 0.54, MW - 3, 4.4, 0.2, "#fff6df", "SmoothPlastic", words({ text = "MOON OVER VELORA\nTONIGHT AT EIGHT", tc = "#2a1c1c", glow = true, font = "Oswald", pad = 0.08 }))
 	for _, s in { -1, 1 } do
 		local p = put("LetterBoard", s * (MW / 2 + 0.08), MY + 3.1, -MD / 2 + 0.6, MD - 2.4, 4.4, 0.2, "#fff6df", "SmoothPlastic", words({ text = "MOON OVER\nVELORA", tc = "#2a1c1c", glow = true, font = "Oswald", pad = 0.1 }))
 		p.ry = -s * HALF_PI
@@ -726,7 +744,7 @@ local function herald(out: Out)
 		put("PressMullion", -6.6 + k * 5.6, 7.6, 0, 0.5, 11.2, 0.6, BL, "Metal", NEAR())
 	end
 	put("PressRail", 7.4, 10.6, 0, 28, 0.4, 0.6, BL, "Metal", NEAR())
-	put("HeraldBand", 0, 14.8, 0, W, 3.2, 1, BL, "Metal", SOLID())
+	put("HeraldBand", 0, 14.8, 0, W + 0.1, 3.16, 1.04, BL, "Metal", SOLID())
 	put("HeraldWords", 7.4, 14.8, -0.62, 24, 2.2, 0.16, BL, "Metal", words({ text = "READ ALL ABOUT IT", tc = "#fff1c9", glow = true, lod = "near" }))
 	for _, s in { { -22.2, 1.6 }, { -7.4, 1.6 }, { 22.2, 1.6 } } do
 		put("HeraldPier", s[1], 8.2, -0.1, s[2], 16.4, 1.4, BR, "Brick", SOLID())
@@ -753,7 +771,7 @@ local function herald(out: Out)
 		put("PressLamp", 1 + k * 13, 14.6, 10, 6, 0.3, 1.6, "#fff1cf", "Neon", NEAR({ lamp = "#ffe7b8", light = { range = 24, brightness = 0.7, colour = "#ffdca0" } }))
 	end
 	-- The way in, left of the press.
-	put("HeraldEntry", -14.8, 7, 1, 13.4, 14, 0.8, BR, "Brick", SOLID())
+	put("HeraldEntry", -14.8, 6.95, 1, 13.4, 13.9, 0.8, BR, "Brick", SOLID())
 	grandDoor(out, -14.8, 0.6, BL, TR)
 	-- Two floors of windows, a stone frame round each, and the name across the top.
 	for f = 0, 1 do
@@ -951,6 +969,9 @@ local function driveIn(out: Out)
 		end
 	end
 	put("SnackSign", 0, 13.6, cv - 7.6, 14, 3, 0.5, "#24506b", "Metal", words({ text = "POPCORN", tc = "#ffe07a", glow = true, both = true }))
+	for _, e in { -5, 5 } do
+		put("SnackSignLeg", e, 12, cv - 7.6, 0.4, 1.2, 0.4, "#8d979d", "Metal", NEAR())
+	end
 	put("ProjectorBox", 0, 13.6, cv + 2, 7, 4, 7, "#e6cf98", "WoodPlanks", BOTH())
 	put("ProjectorHole", 0, 14, cv + 5.6, 1.6, 1, 0.2, "#ffffff", "Neon", BOTH({ lamp = "#dfe8ff" }))
 	-- The fence round it and the ticket hut by the road (the road is at -v... its left).
@@ -1005,7 +1026,7 @@ local function radio(out: Out)
 	for _, s in { -1, 1 } do
 		put("RadioDoorGlass", s * 1.7, Y + 6, -6.86, 2.4, 6, 0.14, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
 	end
-	put("RadioCanopy", 0, Y + 11, -9, 14, 0.7, 6, RE, "Metal", BOTH())
+	put("RadioCanopy", 0, Y + 11, -9, 14.2, 0.7, 6, RE, "Metal", BOTH())
 	put("RadioStep", 0, Y + 0.2, -8.4, 12, 0.5, 4, STONE, "Limestone", SOLID())
 	-- The mast.
 	local mv, H, B = 44, 150, 7
@@ -1029,8 +1050,13 @@ local function radio(out: Out)
 		end
 	end
 	post(out, "MastTip", 0, Y + H, mv, 16, 0.4, "#f3efe4", "Metal", BOTH())
-	for _, h in { 0.34, 0.67, 1.1 } do
-		box(out, "MastLamp", "Ball", 0, Y + H * h, mv, 1.8, 1.8, 1.8, "#ff4a3a", "Neon", BOTH({ lamp = "#ff4a3a" }))
+	put("MastCap", 0, Y + H, mv, 2.8, 0.6, 2.8, "#c8372d", "Metal", BOTH())
+	box(out, "MastLamp", "Ball", 0, Y + H + 16, mv, 1.8, 1.8, 1.8, "#ff4a3a", "Neon", BOTH({ lamp = "#ff4a3a" }))
+	for _, h in { 0.34, 0.67 } do -- (on its legs, a pair a level)
+		local o = B + (0.9 - B) * h
+		for _, e in { -1, 1 } do
+			box(out, "MastLamp", "Ball", e * o, Y + H * h, mv + e * o, 1.8, 1.8, 1.8, "#ff4a3a", "Neon", BOTH({ lamp = "#ff4a3a" }))
+		end
 	end
 end
 
@@ -1074,7 +1100,9 @@ local function mansion(out: Out)
 		if i ~= 3 then
 			Kit.sash(out, u, Y + 8.6, 0, -1, 4.6, 9, TR, "key", 900 + i)
 		end
-		Kit.sash(out, u, Y + 22.4, 0, -1, 4.6, 8, TR, "flat", 910 + i)
+		-- (Under the portico, shorter ones: clear of its beam.)
+		local porch = i >= 2 and i <= 4
+		Kit.sash(out, u, if porch then Y + 21.2 else Y + 22.4, 0, -1, 4.6, if porch then 6.6 else 8, TR, "flat", 910 + i)
 		Kit.sash(out, u, Y + 22.4, D, 1, 4.6, 8, TR, "flat", 920 + i)
 		Kit.sash(out, u, Y + 8.6, D, 1, 4.6, 9, TR, "flat", 930 + i)
 	end
@@ -1082,7 +1110,7 @@ local function mansion(out: Out)
 	put("StudyLight", 30.6, Y + 22.4, -0.1, 4.4, 7.8, 0.1, "#ffd890", "Glass", BOTH({ lamp = "#ffcf7a" }))
 	-- The portico.
 	put("PorticoFloor", 0, Y + 1, -5, 30, 2, 11, TR, "Marble", SOLID())
-	for k = 0, 3 do
+	for k = 0, 2 do
 		put("PorticoStep", 0, Y + 0.8 - k * 0.45, -11.2 - k * 1.3, 18, 0.5, 1.5, TR, "Marble", SOLID())
 	end
 	for _, u in { -13, -5.4, 5.4, 13 } do
@@ -1103,6 +1131,7 @@ local function mansion(out: Out)
 		put("DoorPanel", s * 1.6, Y + 5.2, -0.5, 2.2, 3.6, 0.14, "#5f2e29", "Wood", NEAR())
 		put("DoorPanel", s * 1.6, Y + 10.2, -0.5, 2.2, 5, 0.14, "#5f2e29", "Wood", NEAR())
 		box(out, "DoorLion", "Ball", s * 0.6, Y + 7.4, -0.7, 0.6, 0.6, 0.6, "#c9a24a", "Metal", NEAR())
+		rod(out, "LanternArm", { s * 5.6, Y + 10.4, 0 }, { s * 5.6, Y + 10.4, -1.2 }, 0.24, DK, "Metal", NEAR())
 		box(out, "PorchLantern", "Ball", s * 5.6, Y + 10, -1.2, 1.2, 1.2, 1.2, "#fff1cf", "Neon", NEAR({ lamp = "#ffdf9e" }))
 		-- Clipped box trees in urns, a stone lion's plinth each side of the steps.
 		post(out, "Urn", s * 11.4, Y - 0.4, -14.6, 2.4, 2.4, TR, "Marble", NEAR({ solid = true }))
@@ -1131,7 +1160,7 @@ local function mansion(out: Out)
 			put("GateRail", s * 8, y, -104, 0.3, 0.4, 8, DK, "Metal", NEAR())
 		end
 		for j = 0, 3 do
-			put("WallRun", s * (12 + 11 + j * 22), 3, -100, 22, 6.4, 1.6, WA, "Brick", SOLID())
+			put("WallRun", s * (12 + 11 + j * 22), 3, -100, 21.96, 6.4, 1.6, WA, "Brick", SOLID())
 			put("WallCap", s * (12 + 11 + j * 22), 6.4, -100, 22, 0.6, 2.4, TR, "Limestone", BOTH())
 		end
 	end
@@ -1225,7 +1254,7 @@ local function barn(out: Out)
 	local put = maker(out)
 	local RE, WH, RO = "#9c3a2e", "#f3ece0", "#5d5a58"
 	local W, D, H = 40, 46, 15
-	put("BarnFloor", 0, 0.05, D / 2, W, 0.3, D, "#8a6f4f", "WoodPlanks", SOLID())
+	put("BarnFloor", 0, 0.05, D / 2, W - 0.1, 0.3, D - 0.1, "#8a6f4f", "WoodPlanks", SOLID())
 	put("BarnApron", 0, 0.02, -11, 20, 0.2, 24, "#a08e6f", "Ground", SOLID())
 	for _, s in { -1, 1 } do
 		put("BarnSide", s * (W / 2 - 0.4), H / 2, D / 2, 0.8, H, D, RE, "WoodPlanks", SOLID())
@@ -1279,6 +1308,7 @@ local function barn(out: Out)
 	for _, v in { 21, 31 } do
 		put("BenchLeg", -16.6, 1.5, v, 3.4, 3, 0.6, "#6b4a30", "Wood", NEAR())
 	end
+	put("BarnTie", 0, H + 4, 20, 34, 0.9, 0.9, "#6b4a30", "Wood", NEAR())
 	post(out, "BarnLampCord", 0, 14, 20, 5, 0.12, "#2b2b2b", "SmoothPlastic", NEAR())
 	post(out, "BarnShade", 0, 13.2, 20, 0.9, 2.8, IRON, "Metal", NEAR())
 	box(out, "BarnBulb", "Ball", 0, 12.9, 20, 1.2, 1.2, 1.2, "#fff1cf", "Neon", NEAR({ lamp = "#ffdf9e", light = { range = 34, brightness = 0.9, colour = "#ffdca0" } }))

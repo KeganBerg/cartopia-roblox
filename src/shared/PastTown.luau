@@ -71,7 +71,7 @@ Town.SHOPS = {
 	shop("N", -218.4, 26, 1, "BAKERY", "55bakery", CREAM, DARK, "#b5663a", "awning", R, "flat", "#ffb84d", { stripe = { "#d98a3d", "#fff3dc" }, extra = "bench" }),
 	shop("N", -248, 30, 2, "HOTEL VELORA", "55hotel", RUST, STONE, "#5a2f3a", "tile", T, "key", "#ff6a5a", { side = 1, blade = "HOTEL" }),
 	-- North side, east of the square, past the Quill Motor Works.
-	shop("N", 169, 28, 1, "RECORDS", "55records", GREY, IVORY, "#7a3a8c", "tile", "deco", "flat", "#c58bff", { side = 1, blade = "MUSIC", tc = "#ecd9ff" }),
+	shop("N", 169, 28, 1, "RECORDS", "55records", GREY, IVORY, "#7a3a8c", "tile", "deco", "flat", "#c58bff", { blade = "MUSIC", tc = "#ecd9ff" }),
 	shop("N", 198.6, 28, 2, "FIVE AND DIME", "55dime", BRICK, STONE, "#b8372f", "awning", T, "arch", "#ff6a5a", { stripe = { "#c8372d", "#fff1d8" }, extra = "gumball" }),
 	shop("N", 226.2, 24, 1, "SHOES", "55shoes", SAND, DARK, "#3f5f4a", "wood", S_, "flat", "#7dff8a", { year = "1924" }),
 	shop("N", 253.8, 28, 2, "CYCLES", "55cycles", PLUM, STONE, "#1f6f8b", "wood", R, "key", "#6db8ff", { side = -1, extra = "bikes" }),
@@ -259,7 +259,9 @@ local function kerbside(out: Out, ca: number, cb: number, on: string, from: numb
 	while p < to - 4 do
 		k += 1
 		local u, v = at(p)
-		if k % 4 == 1 then
+		if on == "S" and math.abs(p - Places.BIJOU.a) < 27 and k % 2 == 1 then
+			Kit.meter(out, u, WALK, v, toRoad) -- (Nothing tall under the picture house's marquee.)
+		elseif k % 4 == 1 then
 			Kit.lamp(out, u, WALK, v, along)
 		elseif k % 4 == 3 and not byDoor(on, p, 6) then
 			Kit.streetTree(out, u, WALK, v, seed + k, 0.82)
@@ -537,7 +539,7 @@ local function square(list: { Spot })
 		local STEP = 2
 		for _, sa in { -1, 1 } do
 			for _, sb in { -1, 1 } do
-				local a = AVE
+				local a = AVE + 0.4
 				while a < 70 do
 					local a2 = math.min(a + STEP, 70)
 					-- (From its nearer corner, a little back from the rim: the kerb covers the steps.)
@@ -545,7 +547,7 @@ local function square(list: { Spot })
 					local b0 = if a < r then math.sqrt(r * r - a * a) else 0
 					b0 = math.max(b0, MAIN + 0.4)
 					if b0 < 70 then
-						slab(out, "Sidewalk", 0, 0, sa * a, sa * a2, sb * b0, sb * 70, WALK, 1.6, PAVING, "Concrete", { lod = "both" })
+						slab(out, "Sidewalk", 0, 0, sa * a, sa * a2, sb * b0, sb * 70.02, WALK, 1.6, PAVING, "Concrete", { lod = "both" })
 					end
 					a = a2
 				end

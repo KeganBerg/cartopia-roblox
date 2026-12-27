@@ -61,8 +61,10 @@ local function lot(out: Out, su: number, sv: number)
 		box(out, "FenceCap", "Block", u, 5.75, sv * 20, 16, 0.3, 0.8, "#6f573e", "Wood", { lod = "near" })
 		box(out, "FencePost", "Block", u - 8, 3, sv * 20.3, 0.7, 6.2, 0.7, "#6f573e", "Wood", { lod = "near" })
 	end
+	-- (Closer together in the lot that the back of the picture house reaches into.)
+	local step = if su < 0 and sv > 0 then 35 else 52
 	for k = 0, 2 do
-		Props.crates(out, -60 + k * 52, 0, -sv * 16.5, 2 + k, 31 + k + su * 3 + sv)
+		Props.crates(out, -60 + k * step, 0, -sv * 16.5, 2 + k, 31 + k + su * 3 + sv)
 	end
 end
 
