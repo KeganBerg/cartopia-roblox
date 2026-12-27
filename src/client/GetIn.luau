@@ -752,6 +752,7 @@ local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
 local driftButton: GuiObject? = nil
+local driftWord: TextLabel? = nil
 local footText = "EXIT"
 local placeExitRow: () -> () = function() end
 
@@ -918,15 +919,21 @@ end
 local function paintButtons()
 	-- (A full-screen place of its own, like the Track Lab's builder, says so with FullScreenUi.)
 	local covered = hudCovered() or player:GetAttribute("FullScreenUi") == true
+	-- In an experiment DRIFT is its action button, and says so (GLIDE, LET GO, BOUNCE, FLIP).
+	local labAction = player:GetAttribute("LabAction") :: string?
 	if boostButton then
-		boostButton.Visible = UserInputService.TouchEnabled and TownCamera.isWalking() and not covered
+		-- (Every car runs at one speed in the cliff lab's experiments, client/LabRide: no BOOST there.)
+		boostButton.Visible = UserInputService.TouchEnabled and TownCamera.isWalking() and not covered and not (driving() and labAction)
 		;(boostButton :: any).BackgroundColor3 = if buttonOn then Color3.fromHex("#ff9100") else Color3.fromHex("#1b1f24")
 	end
 	if boostLabel then
 		boostLabel.Text = if driving() then "BOOST" elseif skiing() then "TUCK" else "SPRINT"
 	end
 	if driftButton then
-		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking() and not covered
+		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking() and not covered and labAction ~= ""
+		if driftWord then
+			Ui.setText(driftWord, labAction or "DRIFT")
+		end
 		;(driftButton :: any).BackgroundColor3 = if driftOn then Color3.fromHex("#2ec5ff") else Color3.fromHex("#1b1f24")
 	end
 	local inCar = driving() and TownCamera.isWalking() and not TownCamera.isPaused()
@@ -1056,7 +1063,7 @@ local function makeButtons()
 		Parent = gui,
 	}, { Ui.round(), Ui.stroke(3, Color3.fromHex("#2ec5ff")) })
 	Ui.text({ Text = "💨", TextSize = 26, Position = UDim2.new(0, 0, 0.5, -26), Size = UDim2.new(1, 0, 0, 32), Parent = driftB })
-	Ui.text({ Text = "DRIFT", TextSize = 12, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 16), Parent = driftB })
+	driftWord = Ui.text({ Text = "DRIFT", TextSize = 12, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 16), Parent = driftB })
 	driftButton = driftB
 	driftB.InputBegan:Connect(function(input: InputObject)
 		if isPress(input) then
@@ -1341,6 +1348,7 @@ function GetIn.start()
 	end
 	CarDrive.start(boosting, drifting)
 	Skiing.start(boosting)
+	player:GetAttributeChangedSignal("LabAction"):Connect(paintButtons)
 	player:GetAttributeChangedSignal("Ski"):Connect(function()
 		buttonOn = false
 		paintButtons()
