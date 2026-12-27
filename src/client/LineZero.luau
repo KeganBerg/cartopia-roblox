@@ -500,11 +500,16 @@ function LineZero.start()
 	-- The second phone shares its bit of sidewalk with a cafe's FOR LEASE hoop, whose E would answer
 	-- before the phone's: while a phone here's waiting for them, the hoop's sign and prompt step aside.
 	local hushed: { Instance } = {}
+	local hidden: { BasePart } = {}
 	local function unhush()
 		for _, d in hushed do
 			(d :: any).Enabled = true
 		end
 		table.clear(hushed)
+		for _, p in hidden do
+			p.LocalTransparencyModifier = 0
+		end
+		table.clear(hidden)
 	end
 	local function hush(spot: any)
 		local shops = workspace:FindFirstChild("Businesses")
@@ -512,14 +517,25 @@ function LineZero.start()
 			return
 		end
 		for _, m in shops:GetChildren() do
+			local close = false
 			for _, name in { "PromptAnchor", "SignAnchor" } do
 				local a = m:FindFirstChild(name)
 				if a and a:IsA("BasePart") and (Vector3.new(spot.x, a.Position.Y, spot.z) - a.Position).Magnitude < HUSH then
+					close = true
 					for _, d in a:GetChildren() do
 						if (d:IsA("ProximityPrompt") or d:IsA("BillboardGui")) and d.Enabled then
 							d.Enabled = false
 							table.insert(hushed, d)
 						end
+					end
+				end
+			end
+			if close then
+				-- (And its gold hoop and glowing pad, which outshone the phone.)
+				for _, p in m:GetChildren() do
+					if p:IsA("BasePart") and (p.Name == "Hoop" or p.Name == "PadRim" or p.Name == "PadGlow") and p.LocalTransparencyModifier == 0 then
+						p.LocalTransparencyModifier = 1
+						table.insert(hidden, p)
 					end
 				end
 			end
