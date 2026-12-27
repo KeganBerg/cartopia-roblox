@@ -307,6 +307,7 @@ local function bamboo(out: Out, x: number, g: number, z: number, seed: number)
 		end
 	end
 end
+Jungle.bamboo = bamboo
 
 -- ---- Where the jungle grows ----------------------------------------------------------------------
 
