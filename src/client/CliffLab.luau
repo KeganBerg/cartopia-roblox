@@ -630,8 +630,8 @@ local function run()
 		wall.CanQuery = false
 		wall.CanTouch = false
 		wall.CastShadow = false
-		wall.Size = Vector3.new(46, 60, 4)
-		wall.CFrame = HALL * CFrame.new(0, 20, -2.6) -- (A car's nose reaches past what stops it.)
+		wall.Size = Vector3.new(46, 60, 14)
+		wall.CFrame = HALL * CFrame.new(0, 20, -4.1) -- (A car's nose reaches past what stops it.)
 		wall.Parent = m
 		stop = wall
 		m.Parent = workspace
@@ -1777,7 +1777,7 @@ local function run()
 			if id then
 				gateWait = 1.5
 				if player:GetAttribute("Rental") == Lab.CAR then
-					toast("Get her out into the open first 🌅")
+					toast(if state().out then "She's only lent for the way out. Bring your own car 🚗" else "Get her out into the open first 🌅")
 				elseif driving() then
 					begin(id)
 				else
