@@ -7,6 +7,12 @@
 --   hall      Ashgate's ticket hall, shut since 1978: green tiles and cream vaults, six wooden ticket
 --             booths down the left, six posters down the right, lockers and a key rack either side of
 --             the gate. What each player's own numbers are goes on top (Rooms.hallNumbers).
+--   tunnel    the old running tunnel: seven stretches of live rail with safe ground between, the last
+--             train's red tail lamps at the end of it
+--   train     six ribbed steel carriages in a row, roofs and aisles by turns (Station.CAR). It stands
+--             still: the tunnel goes by (Rooms.passing, which client/StationThirteen moves)
+--   cab       the front of the first carriage, the tunnel coming at its windows
+--   depot     the hall where the train was hidden: Leroy's camp, his workbench, and a flat wagon
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -43,6 +49,10 @@ do
 		Rooms.ROOMS[id] = { x = x, y = y, z = z, half = half, z0 = z0, z1 = z1, low = low, high = high }
 	end
 	room("hall", -7000, -110, 6400, 40, -16, 112, -8, 40)
+	room("tunnel", -7120, -110, 6300, 20, -6, 216, -8, 30)
+	room("train", -7220, -110, 6200, 24, -20, 330, -12, 34)
+	room("cab", -7320, -110, 6400, 24, -14, 30, -10, 30)
+	room("depot", -7440, -110, 6400, 50, -8, 124, -8, 50)
 end
 function Rooms.where(x: number, y: number, z: number): string?
 	if y > -40 then
@@ -474,10 +484,611 @@ function Rooms.leaf(s: number): Out
 	return out
 end
 
-Rooms.IN = { hall = { u = 0, y = 3.4, v = 5 } } :: { [string]: { u: number, y: number, v: number } }
+-- ---- The tunnel ------------------------------------------------------------------------------------------
 
+local SOOT, SOOT_D, SOOT_L = "#5d5a52", "#48463f", "#716d62"
+local RAIL, SLEEPER, BALLAST = "#8d9396", "#4d3b2b", "#4a463f"
+local HALF, SIDE_H, CROWN = 14, 11, 19 -- the tunnel's half width, its straight walls and its crown
+
+-- A length of horseshoe tunnel from v0 to v1 (its brick lining, no floor).
+local function bore(out: Out, v0: number, v1: number, half: number, side: number, crown: number, solid: boolean)
+	local mid, len = (v0 + v1) / 2, v1 - v0
+	for _, s in { -1, 1 } do
+		box(out, "TunnelSide", "Block", s * (half + 1.5), side / 2 - 1, mid, 3, side + 3, len, SOOT, "Brick", { lod = "near", solid = solid })
+		local pts = { { half, side }, { half * 0.8, side + (crown - side) * 0.58 }, { half * 0.42, side + (crown - side) * 0.9 }, { 0, crown } }
+		for k = 1, 3 do
+			local a, b = pts[k], pts[k + 1]
+			local du, dy = b[1] - a[1], b[2] - a[2]
+			box(out, "TunnelArch", "Block", s * (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + 0.7, mid, math.sqrt(du * du + dy * dy) + 0.8, 1.4, len, if k == 2 then SOOT else SOOT_D, "Brick", { lod = "near", rz = math.atan2(dy, du * s) })
+		end
+	end
+end
+-- An iron ring round it at v.
+local function ring(out: Out, v: number, half: number, side: number, crown: number, c: string, extra: { [string]: any }?)
+	local e: { [string]: any } = extra or { lod = "near" }
+	for _, s in { -1, 1 } do
+		box(out, "TunnelRing", "Block", s * (half - 0.3), side / 2, v, 0.8, side, 1, c, "Metal", table.clone(e))
+		local pts = { { half, side }, { half * 0.8, side + (crown - side) * 0.58 }, { half * 0.42, side + (crown - side) * 0.9 }, { 0, crown } }
+		for k = 1, 3 do
+			local a, b = pts[k], pts[k + 1]
+			local du, dy = b[1] - a[1], b[2] - a[2]
+			local q = table.clone(e)
+			q.rz = math.atan2(dy, du * s)
+			box(out, "TunnelRing", "Block", s * (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.25, v, math.sqrt(du * du + dy * dy) + 0.4, 0.8, 1, c, "Metal", q)
+		end
+	end
+end
+-- Track from v0 to v1: sleepers and two running rails at +-3.9 over y.
+local function track(out: Out, v0: number, v1: number, y: number, u: number?)
+	local c = u or 0
+	for v = v0 + 1.6, v1 - 0.5, 3.2 do
+		box(out, "Sleeper", "Block", c, y + 0.12, v, 11.4, 0.5, 1.2, SLEEPER, "Wood", { lod = "near", ry = (hash(math.floor(v * 7), 3) - 0.5) * 0.04 })
+	end
+	for _, s in { -1, 1 } do
+		box(out, "Rail", "Block", c + s * 3.9, y + 0.62, (v0 + v1) / 2, 0.42, 0.55, v1 - v0, RAIL, "Metal", near)
+		box(out, "RailFoot", "Block", c + s * 3.9, y + 0.4, (v0 + v1) / 2, 0.95, 0.14, v1 - v0, "#6b4a35", "CorrodedMetal", near)
+	end
+end
+
+local FIRST, STEP, DEEP = 24, 24, 14 -- the first stretch's start, from one to the next, a stretch's length
+Rooms.TUNNEL = { half = HALF, len = 210, deep = DEEP }
+function Rooms.stretch(k: number): (number, number)
+	local v0 = FIRST + (k - 1) * STEP
+	return v0, v0 + DEEP
+end
+
+-- The back of the last train: a ribbed steel end with its tail lamps, its foot at y, facing `ry`.
+local STEEL, STEEL_D, STEEL_P, FRAME, LINE = "#a9b1b4", "#7e878b", "#c3cacc", "#33393b", "#2f8f5b"
+local CAR_W, CAR_L, GAP = 13, 44, 6
+local DECK, ROOF = 4, 15.6 -- a carriage's floor and roof over the rails
+local function carEnd(out: Out, v: number, s: number, opening: boolean, ladder: boolean, lamps: boolean)
+	-- s: 1 its face looks toward +v, -1 toward -v.
+	local face = v + s * 0.2
+	local W = CAR_W
+	for _, e in { -1, 1 } do
+		box(out, "CarEnd", "Block", e * (W / 4 + 1), (DECK + ROOF) / 2 - 0.4, v, W / 2 - 2, ROOF - DECK + 0.2, 0.5, STEEL, "Metal", { lod = "near", solid = true })
+		for k = 0, 4 do
+			box(out, "CarEndRib", "Block", e * (W / 4 + 1), DECK + 0.5 + k * 0.62, face, W / 2 - 2.2, 0.24, 0.2, STEEL_P, "Metal", near)
+		end
+		box(out, "CarEndLine", "Block", e * (W / 4 + 1), DECK + 3.8, face + s * 0.05, W / 2 - 2, 0.8, 0.2, LINE, "SmoothPlastic", near)
+		box(out, "CarEndGlass", "Block", e * (W / 4 + 1), DECK + 6.4, face, 2.9, 2.8, 0.2, "#ffdf9f", "Neon", { lod = "near", t = 0.25 })
+		if lamps then
+			box(out, "TailLamp", "Cylinder", e * 5, DECK + 2, face + s * 0.25, 0.5, 1.3, 1.3, "#ff3b30", "Neon", { lod = "near", ry = HALF_PI, light = { range = 20, brightness = 1.2, colour = "#ff5a48" } })
+			box(out, "TailLampRim", "Cylinder", e * 5, DECK + 2, face + s * 0.12, 0.4, 1.7, 1.7, FRAME, "Metal", { lod = "near", ry = HALF_PI })
+		end
+	end
+	box(out, "CarEndHead", "Block", 0, ROOF - 1.6, v, 4.2, 2.6, 0.5, STEEL, "Metal", { lod = "near", solid = true })
+	for _, e in { -1, 1 } do
+		box(out, "CarDoorPost", "Block", e * 2.15, DECK + 4.4, v, 0.4, 8.8, 0.8, FRAME, "Metal", { lod = "near", solid = true })
+	end
+	if not opening then
+		box(out, "CarEndDoor", "Block", 0, DECK + 4.4, v, 4.1, 8.8, 0.4, STEEL_D, "Metal", { lod = "near", solid = true })
+		if not ladder then
+			box(out, "CarEndDoorGlass", "Block", 0, DECK + 6.3, face, 2.6, 3, 0.2, "#ffdf9f", "Neon", { lod = "near", t = 0.25 })
+		end
+	end
+	if ladder then
+		for _, e in { -1, 1 } do
+			box(out, "LadderSide", "Block", e * 1.5, (DECK + ROOF) / 2 + 0.6, face + s * 0.7, 0.3, ROOF - DECK + 1.2, 0.4, "#c9a227", "Metal", near)
+		end
+		for k = 0, 9 do
+			box(out, "LadderRung", "Block", 0, DECK + 1 + k * 1.2, face + s * 0.7, 2.8, 0.3, 0.5, "#c9a227", "Metal", { lod = "near", solid = true })
+		end
+	end
+end
+
+local function tunnel(): Out
+	local out: Out = {}
+	local len = Rooms.TUNNEL.len
+	box(out, "TunnelBed", "Block", 0, -2, len / 2, HALF * 2 + 6, 4, len + 8, BALLAST, "Pebble", { lod = "near", solid = true })
+	for v = 0, len - 1, 30 do
+		bore(out, v, math.min(len, v + 30), HALF, SIDE_H, CROWN, true)
+	end
+	for v = 3, len, 24 do
+		ring(out, v, HALF, SIDE_H, CROWN, "#3d4a45")
+	end
+	track(out, 0, len, 0)
+	-- The live rail down the middle on its white pots, under a yellow guard where it's safe to step.
+	box(out, "LiveRail", "Block", 0, 0.85, len / 2, 0.5, 0.4, len, "#b7793a", "Metal", near)
+	for v = 4, len, 8 do
+		post(out, "RailPot", 0, 0.3, v, 0.5, 0.8, "#d9d6cb", "Marble", near)
+	end
+	-- Behind you, the gate's arch; the ends closed off.
+	box(out, "TunnelEnd", "Block", 0, 9, -1.5, HALF * 2 + 4, 24, 3, SOOT_D, "Brick", { lod = "near", solid = true })
+	for k = 1, Station.STRETCHES do
+		local v0, v1 = Rooms.stretch(k)
+		local mid = (v0 + v1) / 2
+		-- The stretch itself: scorched ballast between two striped boards.
+		box(out, "Scorch", "Block", 0, 0.03, mid, HALF * 2, 0.12, DEEP, "#2f2c29", "Pebble", near)
+		for _, v in { v0, v1 } do
+			for q = -6, 6 do
+				box(out, "StripeBoard", "Block", q * 2.15, 0.13, v, 2.15, 0.14, 0.9, if q % 2 == 0 then "#e6b422" else "#23211e", "SmoothPlastic", near)
+			end
+		end
+		if Station.halves(k) then
+			-- (Taken by halves: a board down the middle.)
+			box(out, "HalfBoard", "Block", 0, 1.3, mid, 0.9, 0.24, DEEP, "#e6b422", "Metal", near)
+		end
+		-- Cable brackets, and a niche in each wall of the safe ground after it with a bulb over it.
+		local safe = v1 + (STEP - DEEP) / 2
+		for _, s in { -1, 1 } do
+			box(out, "Niche", "Block", s * (HALF - 0.1), 4.4, safe, 0.4, 8, 5, "#2b2925", "SmoothPlastic", near)
+			box(out, "NicheHead", "Block", s * (HALF - 0.3), 8.8, safe, 0.8, 0.8, 6.2, SOOT_L, "Concrete", near)
+			box(out, "NicheBulb", "Ball", s * (HALF - 1), 9.9, safe, 0.9, 0.9, 0.9, "#ffe0a3", "Neon", { lod = "near", light = { range = 24, brightness = 0.9, colour = WARM } })
+			box(out, "NicheCage", "Block", s * (HALF - 0.6), 10.5, safe, 1.2, 0.25, 1.2, IRON, "Metal", near)
+		end
+	end
+	for _, s in { -1, 1 } do
+		for q = 0, 2 do
+			rod(out, "TunnelCable", { s * (HALF - 0.35), 6.2 + q * 0.7, 0 }, { s * (HALF - 0.35), 6.2 + q * 0.7, len }, 0.28, if q == 1 then "#7a3b2c" else "#2b2f30", "SmoothPlastic", near)
+		end
+	end
+	-- The last train, waiting: its back end, tail lamps lit, steps up to its open door.
+	local V = len - 3
+	carEnd(out, V, -1, true, false, true)
+	box(out, "CarGlow", "Block", 0, DECK + 4.4, V + 2.5, 5, 9, 0.4, "#ffdf9f", "Neon", { lod = "near", light = { range = 30, brightness = 1.2, colour = WARM } })
+	box(out, "CarName", "Block", 0, ROOF - 1.5, V - 0.35, 4, 1.3, 0.2, "#16342a", "SmoothPlastic", { lod = "near", text = "LINE ZERO", font = "Oswald", tc = "#f3e6c8", ts = "none", glow = true, pad = 0.08 })
+	for _, e in { -1, 1 } do
+		box(out, "CarRoofEdge", "Block", e * 3.2, ROOF + 0.3, V + 1, 6.7, 0.6, 3, STEEL_D, "Metal", { lod = "near", rz = -e * 0.12 })
+	end
+	for k = 0, 3 do
+		box(out, "TrainStep", "Block", 0, 0.5 + k, V - 4.4 + k * 1.2, 4.4, 1 + k * 0.001, 1.3, IRON, "DiamondPlate", { lod = "near", solid = true })
+	end
+	-- (Dark past it, down the train's sides.)
+	bore(out, len, len + 14, HALF, SIDE_H, CROWN, false)
+	box(out, "TunnelDark", "Block", 0, 10, len + 14, HALF * 2 + 6, 28, 1, "#0a0b0c", "SmoothPlastic", near)
+	box(out, "TunnelBed", "Block", 0, -2, len + 9, HALF * 2 + 6, 4, 10, BALLAST, "Pebble", near)
+	for _, e in { -1, 1 } do
+		box(out, "CarSide", "Block", e * (CAR_W / 2 - 0.2), (DECK + ROOF) / 2, V + 8, 0.4, ROOF - DECK, 16, STEEL_D, "Metal", { lod = "near", solid = true })
+	end
+	box(out, "CarRoof", "Block", 0, ROOF, V + 8, CAR_W - 1, 0.6, 16, STEEL_D, "Metal", near)
+	box(out, "TrainUnder", "Block", 0, 2, V + 0.6, CAR_W - 1, 3.6, 1, FRAME, "Metal", { lod = "near", solid = true })
+	return out
+end
+-- Where a stretch's four warning lamps go (client/StationThirteen lights them), and its half's middle.
+function Rooms.arcLamps(k: number, side: number): Out
+	local out: Out = {}
+	local v0, v1 = Rooms.stretch(k)
+	for _, v in { v0, v1 } do
+		for _, s in (if side == 0 then { -1, 1 } else { side }) do
+			post(out, "ArcPost", s * (HALF - 1.6), 0, v, 5, 0.35, IRON, "Metal", near)
+			box(out, "ArcLamp", "Ball", s * (HALF - 1.6), 5.5, v, 1.3, 1.3, 1.3, "#4a1f1c", "SmoothPlastic", near)
+		end
+	end
+	return out
+end
+
+-- ---- The last train --------------------------------------------------------------------------------------
+
+Rooms.TRAIN = { car = CAR_L, gap = GAP, deck = DECK, roof = ROOF, half = CAR_W / 2 }
+-- Carriage k's back and front ends (1 the rear one, where you start).
+function Rooms.carAt(k: number): (number, number)
+	local v0 = (k - 1) * (CAR_L + GAP)
+	return v0, v0 + CAR_L
+end
+local WELL = 6 -- a roof's sunk hatch, halfway along: how long
+Rooms.WELL = { len = WELL, deep = 3.6 }
+-- Aisle door d of a carriage: how far along it, and which side it's hung on.
+function Rooms.doorAt(d: number): (number, number)
+	return CAR_L * (0.2 + 0.3 * (d - 1)), if d % 2 == 0 then 1 else -1
+end
+Rooms.DOORWAY = 6.4
+
+local function carriage(out: Out, k: number)
+	local v0, v1 = Rooms.carAt(k)
+	local mid, W = (v0 + v1) / 2, CAR_W
+	local roofed = Station.CAR[k] == "roof"
+	-- Under it.
+	box(out, "Solebar", "Block", 0, DECK - 0.6, mid, W - 0.6, 0.8, CAR_L, FRAME, "Metal", near)
+	for _, e in { -1, 1 } do
+		local bv = mid + e * 14
+		box(out, "BogieFrame", "Block", 0, 2.2, bv, 8.4, 0.8, 9, "#3a3f42", "Metal", near)
+		for _, s in { -1, 1 } do
+			for _, w in { -2.9, 2.9 } do
+				box(out, "CarWheel", "Cylinder", s * 3.95, 1.9, bv + w, 0.7, 2.4, 2.4, "#6d7072", "Metal", near)
+			end
+		end
+	end
+	-- Its sides: ribbed steel, the green line, lit windows.
+	for _, s in { -1, 1 } do
+		local u = s * (W / 2 - 0.2)
+		box(out, "CarSide", "Block", u, DECK + 1.7, mid, 0.4, 4, CAR_L, STEEL, "Metal", { lod = "near", solid = true })
+		box(out, "CarSide", "Block", u, ROOF - 2, mid, 0.4, 3, CAR_L, STEEL, "Metal", { lod = "near", solid = true })
+		for q = 0, 3 do
+			box(out, "CarRib", "Block", s * W / 2, DECK + 0.3 + q * 0.62, mid, 0.2, 0.26, CAR_L, STEEL_P, "Metal", near)
+		end
+		box(out, "CarLine", "Block", s * (W / 2 + 0.06), DECK + 3.1, mid, 0.2, 0.8, CAR_L, LINE, "SmoothPlastic", near)
+		for q = 0, 5 do
+			local v = v0 + 3.8 + q * 7.28
+			box(out, "CarWindow", "Block", u, DECK + 5.5, v, 0.24, 3.6, 5.4, if roofed then "#ffdf9f" else "#1f2a30", if roofed then "Neon" else "Glass", { lod = "near", solid = true, t = if roofed then 0.2 else 0.45 })
+			box(out, "CarPillar", "Block", u, DECK + 5.5, v + 3.64, 0.42, 3.8, 1.9, STEEL, "Metal", { lod = "near", solid = true })
+		end
+		box(out, "CarPillar", "Block", u, DECK + 5.5, v0 + 0.55, 0.42, 3.8, 1.1, STEEL, "Metal", { lod = "near", solid = true })
+		box(out, "CarGutter", "Block", s * (W / 2 - 0.1), ROOF - 0.4, mid, 0.6, 0.4, CAR_L, FRAME, "Metal", near)
+	end
+	carEnd(out, v0, -1, not roofed, roofed and k > 1, k == 1)
+	carEnd(out, v1, 1, not roofed, false, false)
+	-- The roof: a flat walkway of tread plate between two sloping shoulders.
+	local function deck(a: number, b: number)
+		box(out, "CarRoof", "Block", 0, ROOF - 0.25, (a + b) / 2, 7, 0.5, b - a, STEEL_D, "DiamondPlate", { lod = "near", solid = true })
+	end
+	for _, s in { -1, 1 } do
+		box(out, "CarShoulder", "Block", s * 5, ROOF - 0.55, mid, 3.2, 0.5, CAR_L, STEEL, "Metal", { lod = "near", solid = true, rz = -s * 0.22 })
+		if roofed then
+			box(out, "RoofEdge", "Block", s * 3.4, ROOF + 0.06, mid, 0.25, 0.2, CAR_L, "#e6b422", "SmoothPlastic", near)
+		end
+	end
+	if roofed then
+		local a, b = mid - WELL / 2, mid + WELL / 2
+		deck(v0, a)
+		deck(b, v1)
+		-- The sunk hatch to duck into when a beam comes.
+		local floor = ROOF - Rooms.WELL.deep
+		box(out, "WellFloor", "Block", 0, floor - 0.2, mid, 7, 0.4, WELL, "#50575b", "DiamondPlate", { lod = "near", solid = true })
+		for _, s in { -1, 1 } do
+			box(out, "WellSide", "Block", s * 3.4, (floor + ROOF) / 2, mid, 0.3, Rooms.WELL.deep, WELL, "#e6b422", "Metal", { lod = "near", solid = true })
+			box(out, "WellEnd", "Block", 0, (floor + ROOF) / 2 - 0.1, mid + s * WELL / 2, 7, Rooms.WELL.deep - 0.2, 0.3, "#3a3f42", "Metal", { lod = "near", solid = true })
+			box(out, "WellLip", "Block", 0, ROOF + 0.05, mid + s * (WELL / 2 + 0.4), 7, 0.16, 0.7, "#e6b422", "SmoothPlastic", near)
+		end
+		box(out, "WellLamp", "Block", 0, floor + 0.05, mid, 3, 0.12, 0.8, "#8dffc0", "Neon", { lod = "near", light = { range = 14, brightness = 1, colour = "#8dffc0" } })
+		for _, q in { -0.36, 0.36 } do
+			box(out, "RoofVent", "Block", 4.9, ROOF + 0.3, mid + q * CAR_L, 1.6, 1, 3, STEEL_P, "Metal", near)
+			box(out, "RoofVent", "Block", -4.9, ROOF + 0.3, mid + q * CAR_L, 1.6, 1, 3, STEEL_P, "Metal", near)
+		end
+	else
+		deck(v0, v1)
+		-- Inside: a slatted floor, green benches down both sides, straps, lamps, three partitions.
+		box(out, "CarFloor", "Block", 0, DECK - 0.12, mid, W - 0.6, 0.24, CAR_L, "#6f5a43", "WoodPlanks", { lod = "near", solid = true })
+		box(out, "CarCeiling", "Block", 0, ROOF - 0.7, mid, W - 0.8, 0.3, CAR_L - 0.6, "#e4dcc2", "SmoothPlastic", near)
+		for _, s in { -1, 1 } do
+			-- (Cream boards inside, over and under the windows.)
+			box(out, "CarLining", "Block", s * (W / 2 - 0.48), ROOF - 2, mid, 0.16, 2.9, CAR_L - 0.6, "#e4dcc2", "SmoothPlastic", near)
+			box(out, "CarLining", "Block", s * (W / 2 - 0.48), DECK + 1.8, mid, 0.16, 3.8, CAR_L - 0.6, "#e4dcc2", "SmoothPlastic", near)
+			rod(out, "GrabRail", { s * 3.1, ROOF - 2.6, v0 + 1 }, { s * 3.1, ROOF - 2.6, v1 - 1 }, 0.22, "#c9ced1", "Metal", near)
+			for q = 0, 8 do
+				box(out, "Strap", "Block", s * 3.1, ROOF - 3.3, v0 + 4 + q * 4.6, 0.12, 1.3, 0.4, "#4a3527", "Leather", { lod = "fine" })
+			end
+		end
+		for q = 0, 3 do
+			post(out, "CeilingLamp", 0, ROOF - 1.1, v0 + 5.5 + q * 11, 0.3, 2, "#fff1cf", "Neon", { lod = "near", light = { range = 20, brightness = 0.9, colour = WARM } })
+		end
+		local edges = { 0 }
+		for d = 1, Station.DOORS do
+			table.insert(edges, (Rooms.doorAt(d)))
+		end
+		table.insert(edges, CAR_L)
+		for q = 1, #edges - 1 do
+			local a, b = v0 + edges[q] + 1.6, v0 + edges[q + 1] - 1.6
+			for _, s in { -1, 1 } do
+				box(out, "Seat", "Block", s * 5.1, DECK + 1.7, (a + b) / 2, 2.2, 0.6, b - a, "#4d7a5c", "Leather", { lod = "near", solid = true })
+				box(out, "SeatBox", "Block", s * 5.2, DECK + 0.7, (a + b) / 2, 1.8, 1.4, b - a - 0.4, WOOD_D, "Wood", near)
+				box(out, "SeatBack", "Block", s * 6, DECK + 2.9, (a + b) / 2, 0.5, 1.7, b - a, "#456f53", "Leather", near)
+			end
+		end
+		for d = 1, Station.DOORS do
+			local v = v0 + Rooms.doorAt(d)
+			for _, s in { -1, 1 } do
+				box(out, "Partition", "Block", s * (Rooms.DOORWAY / 2 + 1.5), DECK + 5, v, 3, 10, 0.5, WOOD, "Wood", { lod = "near", solid = true })
+				box(out, "PartitionTrim", "Block", s * (Rooms.DOORWAY / 2 + 0.15), DECK + 4.6, v, 0.4, 9.2, 0.8, WOOD_L, "Wood", { lod = "near", solid = true })
+			end
+			box(out, "PartitionHead", "Block", 0, DECK + 9.8, v, Rooms.DOORWAY + 0.6, 1, 0.8, WOOD_L, "Wood", near)
+		end
+	end
+	-- The plates between it and the next, rails either side.
+	if k < Station.CARS then
+		local g = v1 + GAP / 2
+		box(out, "GapPlate", "Block", 0, DECK - 0.15, g, 7, 0.3, GAP + 0.6, "#50575b", "DiamondPlate", { lod = "near", solid = true })
+		for _, s in { -1, 1 } do
+			box(out, "GapRail", "Block", s * 3.3, DECK + 3, g, 0.3, 0.3, GAP, "#c9a227", "Metal", { lod = "near", solid = true })
+			box(out, "GapGuard", "Block", s * 3.3, DECK + 1.5, g, 0.15, 3, GAP, "#2d3234", "Metal", { lod = "near", solid = true, t = 0.35 })
+		end
+		box(out, "GapLamp", "Ball", 0, DECK + 9.6, v1 + 0.7, 0.8, 0.8, 0.8, "#ffe0a3", "Neon", { lod = "near", light = { range = 18, brightness = 1, colour = WARM } })
+	end
+end
+-- The hatch into the cab, at the front of the first carriage's roof.
+Rooms.HATCH = { u = 0, y = ROOF, v = (Station.CARS - 1) * (CAR_L + GAP) + CAR_L - 4 }
+local TRAIN_LEN = Station.CARS * (CAR_L + GAP) - GAP
+local THALF, TSIDE, TCROWN = 18, 19, 28 -- the running tunnel is wider and higher: there's a roof to climb on
+
+local function train(): Out
+	local out: Out = {}
+	for k = 1, Station.CARS do
+		carriage(out, k)
+	end
+	local v0, v1 = -20, TRAIN_LEN + 20
+	for v = v0, v1 - 1, 42 do
+		bore(out, v, math.min(v1, v + 42), THALF, TSIDE, TCROWN, false)
+	end
+	box(out, "TunnelBed", "Block", 0, -2, (v0 + v1) / 2, THALF * 2 + 6, 4, v1 - v0, BALLAST, "Pebble", near)
+	for _, s in { -1, 1 } do
+		box(out, "Rail", "Block", s * 3.9, 0.62, (v0 + v1) / 2, 0.42, 0.55, v1 - v0, RAIL, "Metal", near)
+	end
+	for _, v in { v0, v1 } do
+		box(out, "TunnelDark", "Block", 0, 13, v, THALF * 2 + 4, 34, 1, "#0a0b0c", "SmoothPlastic", near)
+	end
+	local H = Rooms.HATCH
+	box(out, "HatchRing", "Block", 0, ROOF + 0.1, H.v, 4.6, 0.3, 4.6, "#e6b422", "Metal", near)
+	box(out, "HatchLid", "Block", 0, ROOF + 0.2, H.v, 3.8, 0.4, 3.8, "#50575b", "DiamondPlate", near)
+	box(out, "HatchWheel", "Cylinder", 0, ROOF + 0.6, H.v, 0.3, 2, 2, "#c9a227", "Metal", { lod = "near", rz = HALF_PI })
+	return out
+end
+-- One length of what goes by the train: a ring, sleepers, a lamp on each wall. PASS studs, round v = 0.
+Rooms.PASS = 28
+function Rooms.passing(cab: boolean?): Out
+	local out: Out = {}
+	ring(out, 0, THALF, TSIDE, TCROWN, "#3d4a45")
+	for q = 0, 3 do
+		box(out, "Sleeper", "Block", 0, 0.12, -10.5 + q * 7, 11.4, 0.5, 1.6, SLEEPER, "Wood", near)
+	end
+	for _, s in { -1, 1 } do
+		box(out, "WallLamp", "Block", s * (THALF - 0.6), 14, 12, 0.6, 0.8, 3, "#ffd9a0", "Neon", { lod = "near", light = if cab or s > 0 then { range = 30, brightness = 0.9, colour = WARM } else nil })
+	end
+	return out
+end
+-- A beam that comes over the roofs, its underside 2.6 studs above them, round the middle of its foot.
+Rooms.BEAM_LOW = 2.6
+function Rooms.beam(): Out
+	local out: Out = {}
+	box(out, "LowBeam", "Block", 0, ROOF + Rooms.BEAM_LOW + 0.9, 0, THALF * 2, 1.8, 1.6, "#5b5f61", "Metal", near)
+	for q = -7, 7 do
+		box(out, "BeamStripe", "Block", q * 1.6, ROOF + Rooms.BEAM_LOW + 0.9, 0, 0.8, 1.84, 1.7, if q % 2 == 0 then "#e6b422" else "#23211e", "SmoothPlastic", near)
+	end
+	for _, s in { -1, 1 } do
+		box(out, "BeamLamp", "Ball", s * 5.2, ROOF + Rooms.BEAM_LOW - 0.4, -0.9, 1.1, 1.1, 1.1, "#ff3b30", "Neon", { lod = "near", light = { range = 22, brightness = 1.6, colour = "#ff5a48" } })
+	end
+	return out
+end
+-- An aisle door's leaf, hung at u = 0 and reaching to +u, round its hinge's foot.
+function Rooms.aisleDoor(): Out
+	local out: Out = {}
+	local w = Rooms.DOORWAY - 0.3
+	box(out, "AisleDoor", "Block", w / 2, 4.6, 0, w, 8.8, 0.35, WOOD_L, "Wood", near)
+	box(out, "AisleDoorGlass", "Block", w / 2, 6.6, 0, w - 1.8, 3, 0.4, "#ffe3ad", "Glass", { lod = "near", t = 0.35 })
+	box(out, "AisleDoorPanel", "Block", w / 2, 2.4, 0, w - 1.8, 2.8, 0.45, WOOD, "Wood", near)
+	box(out, "AisleDoorHandle", "Block", w - 0.6, 4.4, 0, 0.25, 1.2, 0.8, "#c9a227", "Metal", near)
+	return out
+end
+
+-- ---- The driver's cab ------------------------------------------------------------------------------------
+
+Rooms.LEVER = { u = 2.6, y = DECK + 3.6, v = 5.4 }
+Rooms.DIAL = { u = -2.4, y = DECK + 4.5, v = 6.4, d = 2.6 }
+local function cab(): Out
+	local out: Out = {}
+	local W = CAR_W
+	box(out, "CabFloor", "Block", 0, DECK - 0.15, 1.5, W, 0.3, 15, "#50575b", "DiamondPlate", { lod = "near", solid = true })
+	box(out, "CabRoof", "Block", 0, ROOF - 0.6, 1.5, W, 0.5, 15, "#e4dcc2", "SmoothPlastic", { lod = "near", solid = true })
+	for _, s in { -1, 1 } do
+		box(out, "CabSide", "Block", s * (W / 2 - 0.2), DECK + 2, 1.5, 0.5, 4.2, 15, GREEN_D, "Metal", { lod = "near", solid = true })
+		box(out, "CabSide", "Block", s * (W / 2 - 0.2), ROOF - 2, 1.5, 0.5, 2.6, 15, GREEN_D, "Metal", { lod = "near", solid = true })
+		box(out, "CabGlass", "Block", s * (W / 2 - 0.2), DECK + 6.3, 1.5, 0.2, 4.6, 14.6, "#9fc0c4", "Glass", { lod = "near", solid = true, t = 0.75 })
+		for _, v in { -5.8, 1.5, 8.7 } do
+			box(out, "CabPillar", "Block", s * (W / 2 - 0.2), DECK + 6.2, v, 0.6, 4.8, 0.6, FRAME, "Metal", near)
+		end
+	end
+	-- The front: two windows, the desk under them.
+	box(out, "CabFront", "Block", 0, DECK + 2, 9, W, 4.2, 0.5, GREEN_D, "Metal", { lod = "near", solid = true })
+	box(out, "CabFront", "Block", 0, ROOF - 1.9, 9, W, 2.4, 0.5, GREEN_D, "Metal", { lod = "near", solid = true })
+	box(out, "CabWindscreen", "Block", 0, DECK + 6.4, 9, W, 4.7, 0.2, "#9fc0c4", "Glass", { lod = "near", solid = true, t = 0.82 })
+	box(out, "CabMullion", "Block", 0, DECK + 6.4, 9, 0.5, 4.7, 0.6, FRAME, "Metal", near)
+	box(out, "CabDesk", "Block", 0, DECK + 2.6, 7.6, W - 0.8, 0.5, 2.8, WOOD_D, "Wood", { lod = "near", solid = true })
+	box(out, "CabDeskFront", "Block", 0, DECK + 1.3, 6.5, W - 0.8, 2.6, 0.4, GREEN, "Metal", { lod = "near", solid = true })
+	-- The dial's brass drum (its hand's the client's), the brake's stand, a lamp and Grandpa's things.
+	local D = Rooms.DIAL
+	box(out, "DialDrum", "Cylinder", D.u, D.y, D.v + 0.5, 0.9, D.d + 0.5, D.d + 0.5, BRASS, "Metal", { lod = "near", ry = HALF_PI })
+	box(out, "DialFace", "Cylinder", D.u, D.y, D.v + 0.02, 0.1, D.d, D.d, "#f3e9cc", "Neon", { lod = "near", ry = HALF_PI, t = 0.1 })
+	box(out, "DialFoot", "Block", D.u, DECK + 3.2, D.v + 0.6, 1, 0.9, 0.8, BRASS_D, "Metal", near)
+	for q = 0, 8 do
+		local a = math.rad(-120 + q * 30)
+		box(out, "DialMark", "Block", D.u - math.sin(a) * 1.05, D.y + math.cos(a) * 1.05, D.v - 0.06, 0.1, 0.3, 0.06, if q >= 6 then "#c8402f" else INK, "SmoothPlastic", { lod = "near", rz = a })
+	end
+	box(out, "BrakeStand", "Block", Rooms.LEVER.u, DECK + 1.6, Rooms.LEVER.v, 1.6, 3.2, 1.4, GREEN, "Metal", { lod = "near", solid = true })
+	box(out, "BrakeCap", "Block", Rooms.LEVER.u, DECK + 3.3, Rooms.LEVER.v, 1.9, 0.3, 1.7, BRASS, "Metal", near)
+	box(out, "BrakePlate", "Block", Rooms.LEVER.u, DECK + 2, Rooms.LEVER.v - 0.74, 1.4, 0.7, 0.1, "#a5402f", "SmoothPlastic", { lod = "near", text = "BRAKE", font = "Oswald", tc = "#ffffff", ts = "none", pad = 0.08 })
+	box(out, "CabLamp", "Block", 0, ROOF - 1, 1, 3, 0.3, 1.2, "#ffe2a8", "Neon", { lod = "near", light = { range = 20, brightness = 1, colour = WARM } })
+	box(out, "DriverSeat", "Block", -2.4, DECK + 2.1, 2.6, 2.4, 0.5, 2.2, "#4a3527", "Leather", { lod = "near", solid = true })
+	box(out, "DriverSeatPost", "Block", -2.4, DECK + 0.9, 2.6, 0.6, 1.8, 0.6, IRON, "Metal", near)
+	box(out, "DriverSeatBack", "Block", -2.4, DECK + 3.9, 1.5, 2.4, 2.4, 0.4, "#4a3527", "Leather", near)
+	box(out, "Photo", "Block", 5, DECK + 3.6, 8, 1.3, 1.5, 0.15, WOOD_L, "Wood", { lod = "near", rx = 0.2 })
+	box(out, "PhotoFace", "Block", 5, DECK + 3.6, 7.9, 1, 1.2, 0.1, "#cdb98f", "SmoothPlastic", { lod = "near", rx = 0.2 })
+	post(out, "Flask", 4, DECK + 2.85, 7.4, 1.2, 0.6, "#a5402f", "Metal", near)
+	-- Behind you, the bulkhead with the ladder you came down.
+	box(out, "CabBack", "Block", 0, DECK + 5.6, -6, W, 11.6, 0.5, "#4f6f61", "Metal", { lod = "near", solid = true })
+	for k = 0, 8 do
+		box(out, "CabRung", "Block", 0, DECK + 1 + k * 1.2, -5.4, 2.8, 0.3, 0.4, "#c9a227", "Metal", near)
+	end
+	-- The tunnel round it (what goes by is Rooms.passing).
+	bore(out, -14, 230, THALF, TSIDE, TCROWN, false)
+	box(out, "TunnelBed", "Block", 0, -2, 108, THALF * 2 + 6, 4, 244, BALLAST, "Pebble", near)
+	for _, s in { -1, 1 } do
+		box(out, "Rail", "Block", s * 3.9, 0.62, 108, 0.42, 0.55, 244, RAIL, "Metal", near)
+	end
+	box(out, "TunnelDark", "Block", 0, 13, 230, THALF * 2 + 4, 34, 1, "#0a0b0c", "SmoothPlastic", near)
+	return out
+end
+
+-- ---- The depot -------------------------------------------------------------------------------------------
+
+local DHALF, DLEN, DH = 44, 116, 26
+Rooms.LEROY = { u = -4, y = 0, v = 62, yaw = 0 }
+Rooms.WAGON = { u = 24, y = 4.4, v = 66 } -- the flat wagon's bed, where the Express Zero stands
+local function depot(): Out
+	local out: Out = {}
+	box(out, "DepotBed", "Block", 0, -2.05, DLEN / 2, DHALF * 2 + 6, 4, DLEN + 6, "#6b675e", "Concrete", { lod = "near", solid = true })
+	for i = 0, 7 do
+		for j = 0, 9 do
+			local r = hash(i + 3, j + 21)
+			box(out, "DepotSlab", "Block", -DHALF + 5.5 + i * 11, 0, 5.8 + j * 11.6, 10.85, 0.16, 11.45, if r < 0.4 then "#7c776c" elseif r < 0.8 then "#827d71" else "#746f64", "Concrete", { lod = "near", solid = true })
+		end
+	end
+	for _, f in { { -DHALF, DLEN / 2, FACE.left, DLEN }, { DHALF, DLEN / 2, FACE.right, DLEN }, { 0, 0, FACE.back, DHALF * 2 }, { 0, DLEN, FACE.far, DHALF * 2 } } do
+		local put, w = on(out, f[1], f[2], f[3]), f[4]
+		put("DepotWall", "Block", 0, DH / 2, -1.5, w, DH + 2, 3, "#7d5140", "Brick", { solid = true })
+		put("DepotSkirt", "Block", 0, 2.2, 0.2, w, 4.4, 0.4, GREEN_D, "Marble")
+		put("DepotRail", "Block", 0, 4.6, 0.3, w, 0.4, 0.6, GREEN_L, "Marble")
+		local n = math.floor(w / 14)
+		for k = 0, n do
+			local r = (k - n / 2) * w / n
+			if math.abs(r) < w / 2 - 0.5 then
+				put("DepotPier", "Block", r, DH / 2, 0.5, 2, DH, 1, "#6a4435", "Brick")
+			end
+			if k < n then
+				-- (Tall arched windows with only earth behind them: painted-over panes.)
+				local m = r + w / n / 2
+				put("DepotPane", "Block", m, 14, 0.1, 7.6, 10, 0.2, "#33463f", "SmoothPlastic")
+				for q = -1, 1 do
+					put("DepotBar", "Block", m + q * 1.9, 14, 0.25, 0.25, 10, 0.2, IRON, "Metal")
+				end
+				for q = -1, 1 do
+					put("DepotBar", "Block", m, 14 + q * 2.5, 0.25, 7.6, 0.25, 0.2, IRON, "Metal")
+				end
+				put("DepotSill", "Block", m, 8.8, 0.5, 8.4, 0.5, 1, "#8f8875", "Concrete")
+			end
+		end
+	end
+	-- A pitched roof on iron trusses.
+	for _, s in { -1, 1 } do
+		local rise = 11
+		local w = math.sqrt(DHALF * DHALF + rise * rise)
+		box(out, "DepotRoof", "Block", s * DHALF / 2, DH + rise / 2 + 0.8, DLEN / 2, w + 1, 0.8, DLEN + 4, "#4b5551", "Metal", { lod = "near", rz = -s * math.atan2(rise, DHALF) })
+		for j = 0, 5 do
+			local v = 8 + j * 20
+			rod(out, "TrussRafter", { s * DHALF, DH - 0.4, v }, { 0, DH + rise - 0.6, v }, 0.9, GREEN_D, "Metal", near)
+			rod(out, "TrussStrut", { s * DHALF * 0.5, DH + 0.2, v }, { s * DHALF * 0.5, DH + rise / 2 - 0.4, v }, 0.6, GREEN_D, "Metal", near)
+			rod(out, "TrussStrut", { s * DHALF * 0.5, DH + 0.2, v }, { 0, DH + rise - 0.8, v }, 0.6, GREEN_D, "Metal", near)
+		end
+	end
+	for _, g in { { 0, -1.5 }, { DLEN, 1.5 } } do
+		for q = 0, 4 do
+			box(out, "DepotGable", "Block", 0, DH + 1.1 + q * 2.2, g[1] + g[2], (DHALF * 2) * (1 - q * 0.2), 2.3, 2.6, "#7d5140", "Brick", near)
+		end
+	end
+	for j = 0, 5 do
+		local v = 8 + j * 20
+		rod(out, "TrussTie", { -DHALF, DH, v }, { DHALF, DH, v }, 0.8, GREEN_D, "Metal", near)
+		for _, u in { -22, 6, 26 } do
+			if (j + (if u == 6 then 1 else 0)) % 2 == 0 then
+				rod(out, "LampFlex", { u, DH, v }, { u, 19.4, v }, 0.2, DARK, "Metal", near)
+				post(out, "LampShade", u, 18.3, v, 1.1, 4.6, GREEN_D, "Metal", near)
+				post(out, "LampBulb", u, 17.9, v, 0.5, 2.6, "#fff0cf", "Neon", { lod = "near", light = { range = 44, brightness = 1.2, colour = WARM } })
+			end
+		end
+	end
+	-- Two tracks set in the floor: the train you came on at the left one, the flat wagon on the right.
+	for _, u in { -28, 24 } do
+		for _, s in { -1, 1 } do
+			box(out, "DepotTrack", "Block", u + s * 3.9, 0.12, DLEN / 2, 0.5, 0.3, DLEN - 6, RAIL, "Metal", near)
+		end
+		box(out, "BufferBeam", "Block", u, 3.4, DLEN - 6, 9, 1.4, 1.2, "#a5402f", "Metal", { lod = "near", solid = true })
+		for _, s in { -1, 1 } do
+			box(out, "BufferPost", "Block", u + s * 3.6, 1.8, DLEN - 5, 1, 3.6, 1, IRON, "Metal", near)
+			box(out, "Buffer", "Cylinder", u + s * 2.6, 3.4, DLEN - 7.2, 1.4, 1.5, 1.5, "#4a5054", "Metal", { lod = "near", ry = HALF_PI })
+		end
+	end
+	-- The train's nose: the great round headlamp and LINE ZERO on its blind.
+	local N, T = -28, 52
+	local W = CAR_W
+	local function nose(n: string, s: string, du: number, y: number, v: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?)
+		local e: { [string]: any } = { lod = "near" }
+		for k, x in (extra or {}) :: { [string]: any } do
+			e[k] = x
+		end
+		box(out, n, s, N + du, y, v, w, h, d, c, m, e)
+	end
+	nose("TrainBody", "Block", 0, (DECK + ROOF) / 2, T / 2 - 0.5, W, ROOF - DECK, T, STEEL, "Metal", { solid = true })
+	nose("TrainUnder", "Block", 0, 2.2, T / 2 - 1, W - 2, 3.4, T - 2, FRAME, "Metal", { solid = true })
+	nose("TrainRoof", "Block", 0, ROOF + 0.4, T / 2 - 0.5, W - 3, 1.2, T, STEEL_D, "Metal")
+	for _, s in { -1, 1 } do
+		for q = 0, 3 do
+			nose("CarRib", "Block", s * W / 2, DECK + 0.4 + q * 0.62, T / 2 - 0.5, 0.24, 0.26, T, STEEL_P, "Metal")
+		end
+		nose("CarLine", "Block", s * (W / 2 + 0.06), DECK + 3.3, T / 2 - 0.5, 0.2, 0.8, T, LINE, "SmoothPlastic")
+		for q = 0, 5 do
+			nose("CarWindow", "Block", s * (W / 2 + 0.02), DECK + 6.2, 5 + q * 7.4, 0.2, 3.6, 5.2, "#ffdf9f", "Neon", { t = 0.2 })
+			nose("CarWinFrame", "Block", s * (W / 2 + 0.04), DECK + 8.15, 5 + q * 7.4, 0.3, 0.3, 5.8, FRAME, "Metal")
+			nose("CarWinFrame", "Block", s * (W / 2 + 0.04), DECK + 4.25, 5 + q * 7.4, 0.3, 0.3, 5.8, FRAME, "Metal")
+		end
+		for q = 0, 1 do
+			for _, w in { -2.9, 2.9 } do
+				nose("CarWheel", "Cylinder", s * 3.95, 1.4, 12 + q * 28 + w, 0.7, 2.4, 2.4, "#6d7072", "Metal")
+			end
+		end
+	end
+	nose("NoseWindow", "Block", 0, DECK + 7, T - 0.4, W - 2, 3.4, 0.3, "#ffdf9f", "Neon", { t = 0.25 })
+	nose("NosePillar", "Block", 0, DECK + 7, T - 0.3, 0.5, 3.6, 0.3, FRAME, "Metal")
+	nose("NoseLine", "Block", 0, DECK + 3.3, T - 0.3, W, 0.8, 0.3, LINE, "SmoothPlastic")
+	for q = 0, 3 do
+		nose("NoseRib", "Block", 0, DECK + 0.4 + q * 0.62, T - 0.35, W - 0.4, 0.26, 0.3, STEEL_P, "Metal")
+	end
+	nose("Headlamp", "Cylinder", 0, DECK + 2.4, T, 1, 3.4, 3.4, BRASS, "Metal", { ry = HALF_PI })
+	nose("HeadlampGlass", "Cylinder", 0, DECK + 2.4, T + 0.5, 0.2, 2.8, 2.8, "#fff6dc", "Neon", { ry = HALF_PI, light = { range = 40, brightness = 1.4, colour = "#fff0cf" } })
+	nose("NoseBlind", "Block", 0, ROOF - 1.4, T - 0.2, 7, 1.5, 0.3, "#121513", "SmoothPlastic", { ry = math.pi, text = "LINE ZERO", font = "Oswald", tc = "#ffe08a", ts = "none", glow = true, pad = 0.1 })
+	-- The flat wagon, with a ramp down to the floor.
+	local G = Rooms.WAGON
+	box(out, "WagonBed", "Block", G.u, G.y - 0.35, G.v, 13, 0.7, 24, "#6f5a43", "WoodPlanks", { lod = "near", solid = true })
+	box(out, "WagonFrame", "Block", G.u, G.y - 1.2, G.v, 11.6, 1, 23.4, FRAME, "Metal", near)
+	box(out, "WagonLine", "Block", G.u, G.y - 0.95, G.v, 13.1, 0.4, 24.1, LINE, "SmoothPlastic", near)
+	for _, e in { -1, 1 } do
+		for _, s in { -1, 1 } do
+			for _, w in { -2, 2 } do
+				box(out, "WagonWheel", "Cylinder", G.u + s * 3.95, 1.5, G.v + e * 7 + w, 0.7, 2.5, 2.5, "#6d7072", "Metal", near)
+			end
+		end
+		box(out, "WagonSide", "Block", G.u + e * 6.2, G.y + 0.35, G.v, 0.5, 0.7, 24, "#c9a227", "Metal", near)
+	end
+	-- Leroy's camp by it: a rug, a crate to sit on, an oil drum fire, his amp, a workbench of parts.
+	local L = Rooms.LEROY
+	box(out, "Rug", "Block", L.u, 0.12, L.v - 2, 16, 0.12, 12, "#7c3b33", "Fabric", near)
+	box(out, "RugBorder", "Block", L.u, 0.14, L.v - 2, 14.6, 0.12, 10.6, "#d9b98a", "Fabric", near)
+	box(out, "RugMiddle", "Block", L.u, 0.16, L.v - 2, 13.8, 0.12, 9.8, "#8f4a3c", "Fabric", near)
+	Kit.crates(out, L.u + 9, 0, L.v + 5, 3, 13)
+	box(out, "Amp", "Block", L.u - 5.6, 1.7, L.v + 1.4, 3, 3.2, 1.7, "#2a2420", "Leather", { lod = "near", solid = true, ry = 0.25 })
+	box(out, "AmpGrille", "Block", L.u - 5.82, 1.4, L.v + 0.56, 2.5, 2, 0.12, "#a98f63", "Fabric", { lod = "near", ry = 0.25 })
+	box(out, "AmpLamp", "Ball", L.u - 5, 2.85, L.v + 0.36, 0.28, 0.28, 0.28, "#ff5a48", "Neon", near)
+	Kit.lights(out, { -16, 15, L.v + 14 }, { 12, 15, L.v + 14 }, 2.4, 5)
+	local bench = on(out, 0, DLEN, FACE.far)
+	bench("WorkBench", "Block", 0, 3.4, 3, 26, 0.6, 4.6, WOOD_L, "Wood", { solid = true })
+	for _, r in { -11.6, 0, 11.6 } do
+		bench("WorkBenchLeg", "Block", r, 1.6, 3, 1, 3.2, 4, WOOD_D, "Wood", { solid = true })
+	end
+	bench("PegBoard", "Block", 0, 7.6, 0.9, 26, 6.6, 0.3, "#b69a6c", "Wood")
+	for k = 0, 7 do
+		local r = -11 + k * 3.1
+		bench("ToolGrip", "Block", r, 6.7, 1.2, 0.5, 1.6, 0.3, ({ "#a5402f", "#2f5d73", "#e6b422" })[k % 3 + 1], "SmoothPlastic")
+		bench("ToolShaft", "Block", r, 8.3, 1.2, 0.28, 1.8, 0.2, STEEL_P, "Metal")
+		if k % 2 == 0 then
+			bench("ToolHead", "Block", r, 9.2, 1.2, 1.3, 0.6, 0.35, STEEL_D, "Metal")
+		end
+	end
+	bench("SpareLamp", "Cylinder", -8, 4.9, 3, 1, 2.4, 2.4, BRASS, "Metal", { ry = HALF_PI })
+	bench("SpareLampGlass", "Cylinder", -8, 4.9, 3.55, 0.15, 2, 2, "#fff6dc", "Glass", { ry = HALF_PI })
+	bench("PaintTin", "Cylinder", 6, 4.4, 3.4, 1.4, 1.3, 1.3, LINE, "Metal", { rz = HALF_PI })
+	bench("PaintTin", "Cylinder", 8, 4.4, 2.6, 1.4, 1.3, 1.3, STEEL_P, "Metal", { rz = HALF_PI })
+	bench("Blueprint", "Block", 1, 3.75, 3.2, 5, 0.06, 3, "#2f5d8a", "SmoothPlastic")
+	bench("DepotSign", "Block", 0, 21, 1.2, 26, 3.4, 0.5, GREEN_D, "SmoothPlastic", { text = "LINE ZERO DEPOT", font = "Oswald", tc = "#f3ead2", ts = "none", glow = true, pad = 0.12 })
+	for k = 0, 3 do
+		Kit.barrel(out, 38 - (k % 2) * 3.2, 0, 14 + math.floor(k / 2) * 3.4, if k == 1 then "#a5402f" else "#4f6f61")
+	end
+	return out
+end
+
+Rooms.IN = {
+	hall = { u = 0, y = 3.4, v = 5 },
+	tunnel = { u = 0, y = 3.4, v = 8 },
+	train = { u = 0, y = ROOF + 3.2, v = 4 },
+	cab = { u = 0, y = DECK + 3.2, v = -2 },
+	depot = { u = -4, y = 3.4, v = 12 },
+} :: { [string]: { u: number, y: number, v: number } }
+-- How near the end counts as having got through.
+Rooms.OUT = {
+	tunnel = { u = 0, y = 4, v = 205 },
+	train = Rooms.HATCH,
+	depot = Rooms.LEROY,
+} :: { [string]: { u: number, y: number, v: number } }
+
+local MAKE: { [string]: () -> Out } = { hall = hall, tunnel = tunnel, train = train, cab = cab, depot = depot }
 function Rooms.pieces(id: string): Out
-	return hall()
+	return MAKE[id]()
 end
 
 return Rooms
