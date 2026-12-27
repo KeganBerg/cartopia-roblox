@@ -519,10 +519,18 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		left, right = arm(0.62, -1.05 + snore), arm(-0.62, -1.05 + snore)
 		look, nod = 0.15, 0.55 + snore
 	end
+	if f.look.pose == "sit" then
+		-- Sat on a bench, hands in her lap (Nana June, client/OldTown).
+		hip = SIT_HIP + breathe * 0.5
+		legs = { { -HALF_PI, HALF_PI }, { -HALF_PI, HALF_PI } }
+		if not two then
+			left, right = arm(0.34, -0.72), arm(-0.34, -0.72)
+		end
+	end
 	local pose = {
 		hip = hip,
 		lean = 0,
-		twist = if f.look.pose == "sleep" then 0 else math.sin(ph * 0.5) * 0.03,
+		twist = if f.look.pose == "sleep" or f.look.pose == "sit" then 0 else math.sin(ph * 0.5) * 0.03,
 		nod = nod,
 		look = look,
 		legs = legs,

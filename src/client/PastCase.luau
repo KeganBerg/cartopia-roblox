@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Case = require(Shared:WaitForChild("PastCase")) :: any
 local Life = require(Shared:WaitForChild("PastLife")) :: any
+local Marks = require(Shared:WaitForChild("PastMarks")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
 local Places = require(Shared:WaitForChild("PastPlaces")) :: any
 local Guards = require(script.Parent:WaitForChild("PastGuards")) :: any
@@ -89,9 +90,17 @@ local function talkToDottie()
 end
 
 local function refresh()
-	local step = Client.step(have())
+	local h = have()
+	local step = Client.step(h)
+	local mine = Marks.decode(player:GetAttribute("PastMarks") :: string?)
 	for _, p in prompts do
-		p.prompt.Enabled = p.step == "" or p.step == step
+		if p.step == "mark" then
+			p.prompt.Enabled = h.met == true
+		elseif p.step == "oak" or p.step == "name" then
+			p.prompt.Enabled = h.met == true and not (mine :: any)[p.step]
+		else
+			p.prompt.Enabled = p.step == "" or p.step == step
+		end
 	end
 	PastRun.at(step)
 	local what = step and (WHERE :: any)[step]
@@ -181,6 +190,26 @@ local function build()
 			c.safeCard(ctx, event, player.UserId)
 		end)
 	end)
+	-- What they leave behind them (shared/PastMarks): what today's Velora is changed by.
+	add("mark", clueAt("neon", 4), "Pick the neon", "Starlight Diner", function()
+		open(function(c, ctx)
+			c.neonCard(ctx, event)
+		end)
+	end)
+	add("oak", clueAt("sapling", 3), "Plant the tree", "Young oak", function()
+		if event then
+			event:FireServer("plant")
+			SandKit.sfx("sparkle")
+			SandKit.toast("Planted! It has a long time to grow 🌱")
+		end
+	end)
+	add("name", clueAt("cement", 3), "Write your name", "Wet cement", function()
+		if event then
+			event:FireServer("sign")
+			SandKit.sfx("sparkle")
+			SandKit.toast("Your name's in the cement. That'll last ✍️")
+		end
+	end)
 	Mast.build(f)
 	Guards.build(f)
 	PastRun.build(f, {
@@ -264,6 +293,7 @@ function Client.start()
 	end
 	player:GetAttributeChangedSignal("InPast"):Connect(moved)
 	player:GetAttributeChangedSignal("PastCase"):Connect(refresh)
+	player:GetAttributeChangedSignal("PastMarks"):Connect(refresh)
 	moved()
 	RunService.Heartbeat:Connect(function(dt: number)
 		local p = column

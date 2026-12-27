@@ -152,7 +152,8 @@ export type LiveOpts = {
 	rentals: any, -- server/IslandRentals: give, giveBack, driven
 	rentalOpts: any,
 	walk: (Player) -> (), -- out of the car, on foot
-	home: ((Player) -> ())?, -- driven home fast in the Tomorrow (server/PastCase)
+	arrived: ((Player) -> ())?, -- got to 1955
+	home: ((Player) -> boolean)?, -- true: the end of the mystery; driven home fast in the Tomorrow (server/PastCase)
 }
 
 function Server.start(remotes: Instance, opts: LiveOpts): any
@@ -197,16 +198,21 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 		if not ok or result == nil then
 			return
 		end
+		-- ("home": the end of the mystery, and they're set down by what it's changed.)
+		local told: any = result
 		if result == "fast" then
-			if rentals.driven(player) == Trip.TOMORROW.id and opts.home then
-				opts.home(player)
-			end
+			told = if rentals.driven(player) == Trip.TOMORROW.id and opts.home and opts.home(player) then "home" else "ok"
 			result = "ok"
+			-- (Said before InPast goes, which is what sends them.)
+			event:FireClient(player, action, id, told)
 		end
 		if result == "ok" then
 			if action == "in" then
 				onFoot(player)
 				player:SetAttribute("InPast", true)
+				if opts.arrived then
+					opts.arrived(player)
+				end
 			elseif action == "back" then
 				onFoot(player)
 				player:SetAttribute("InPast", nil :: any)

@@ -3647,10 +3647,13 @@ do
 			rentals = G.rentals,
 			rentalOpts = G.rentalOpts,
 			walk = walk,
-			home = function(player: Player)
+			arrived = function(player: Player)
 				if okC then
-					case:home(player.UserId)
+					case:arrived(player.UserId)
 				end
+			end,
+			home = function(player: Player): boolean
+				return okC and case:home(player.UserId)
 			end,
 		})
 		if not okP then

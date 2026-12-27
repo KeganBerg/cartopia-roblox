@@ -13,6 +13,7 @@ local function shared(name: string): any
 end
 local Case = shared("PastCase")
 local Run = shared("PastRun")
+local Marks = shared("PastMarks")
 
 local Server = {}
 Server.__index = Server
@@ -60,6 +61,10 @@ end
 --   raced          at the square in her in time: "right" | "wrong"
 --   accuse "a:b-c-d" the thief and three proofs, from the stage: "right" | "wrong"
 --   ride           into her on Main Street, to go home: "ok"
+--   neon k         the diner's tubes, from Sal's easel (shared/PastMarks): "ok"
+--   plant          the sapling, in its hole: "ok"
+--   sign           their name, in the wet cement: "ok"
+--   june           Nana June's told them about it (in today's Velora): "ok"
 --   air "a-b-c-d"  the pieces of tape they kept: "right" | "wrong"
 function Server.act(self: any, userId: number, action: string, a: any, x: number, y: number, z: number, now: number): (string?, number?)
 	local st = self:state(userId)
@@ -73,7 +78,13 @@ function Server.act(self: any, userId: number, action: string, a: any, x: number
 		self.opts.sideQuests:mark(userId, Case.key(id), 1)
 		return "right"
 	end
-	if action == "met" then
+	if action == "june" then
+		if not at("june") then
+			return nil
+		end
+		self.opts.sideQuests:mark(userId, Case.key("june"), 1)
+		return "ok"
+	elseif action == "met" then
 		if Case.has(st, "met") or not at("dottie") then
 			return nil
 		end
@@ -81,6 +92,20 @@ function Server.act(self: any, userId: number, action: string, a: any, x: number
 		return "ok"
 	elseif not Case.has(st, "met") then
 		return nil
+	end
+	-- What they leave behind them: any time once they know Dottie, the neon as often as they like.
+	if action == "neon" then
+		if type(a) ~= "number" or not Marks.NEON[a] or not at("neon") then
+			return nil
+		end
+		self.opts.sideQuests:mark(userId, Marks.KEYS.neon, Marks.nextNeon(st[Marks.KEYS.neon], a))
+		return "ok"
+	elseif action == "plant" or action == "sign" then
+		local id = if action == "plant" then "oak" else "name"
+		if not at(if action == "plant" then "sapling" else "cement") or not self.opts.sideQuests:mark(userId, Marks.KEYS[id], 1) then
+			return nil
+		end
+		return "ok"
 	end
 	local step = Case.STEPS[Case.at(st)]
 	if action == "truck" then
@@ -196,8 +221,14 @@ function Server.home(self: any, userId: number): boolean
 	if not st or Case.STEPS[Case.at(st)] ~= "home" then
 		return false
 	end
+	-- (And June's word with them, if they found the road without her: the quest starts from it.)
+	self.opts.sideQuests:mark(userId, Case.key("june"), 1)
 	self.opts.sideQuests:mark(userId, Case.key("home"), 1)
 	return true
+end
+-- They've got to 1955.
+function Server.arrived(self: any, userId: number)
+	self.opts.sideQuests:mark(userId, Case.key("in"), 1)
 end
 
 function Server.forget(self: any, userId: number)
@@ -210,6 +241,10 @@ end
 -- Whether (x, y, z) is at one of the case's places: a truck by its number, or one of Clues.SPOTS.
 function Server.at(what: string, k: number?, x: number, y: number, z: number): boolean
 	local Past, Places, Clues = shared("Past"), shared("PastPlaces"), shared("PastClues")
+	if what == "june" then
+		local jx, jy, jz = shared("OldTown").june()
+		return (x - jx) ^ 2 + (z - jz) ^ 2 < (Clues.REACH + 4) ^ 2 and math.abs(y - jy) < 14
+	end
 	local a, b = Past.toTown(x, z)
 	local pa, pb, py
 	if what == "truck" then
@@ -267,14 +302,22 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 	local event = Instance.new("RemoteEvent")
 	event.Name = "PastCase"
 	event.Parent = remotes
+	local TODAY: { [string]: boolean } = { june = true } -- (asked in today's Velora)
 	local last: { [number]: number } = {}
 	local shown: { [number]: string } = {}
+	local marked: { [number]: string } = {}
 
 	local function show(player: Player)
 		local text = self:encode(player.UserId)
 		if text and shown[player.UserId] ~= text then
 			shown[player.UserId] = text
 			player:SetAttribute("PastCase", text)
+		end
+		local st = self:state(player.UserId)
+		local marks = if st then Marks.encode(st) else nil
+		if marks and marked[player.UserId] ~= marks then
+			marked[player.UserId] = marks
+			player:SetAttribute("PastMarks", marks)
 		end
 	end
 
@@ -287,7 +330,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 		end
 		-- (A few a second at most, and only from 1955.)
 		local now = os.clock()
-		if now - (last[player.UserId] or 0) < 0.2 or player:GetAttribute("InPast") ~= true then
+		if now - (last[player.UserId] or 0) < 0.2 or (player:GetAttribute("InPast") ~= true and not TODAY[action]) then
 			return
 		end
 		last[player.UserId] = now
@@ -336,6 +379,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 	Players.PlayerRemoving:Connect(function(player: Player)
 		last[player.UserId] = nil
 		shown[player.UserId] = nil
+		marked[player.UserId] = nil
 		self:forget(player.UserId)
 	end)
 	return self
