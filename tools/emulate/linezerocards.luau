@@ -223,6 +223,12 @@ for id, draw in CARDS do
 		local ctx = { gui = root, open = function() end, toast = function() end }
 		draw(ctx)
 		Emu.resumeWaits()
+		-- (LANG_ID=es or pt: as a Spanish or Portuguese player sees it.)
+		if process.env.LANG_ID then
+			local Lang = emu.require(client.Lang)
+			Lang.set(process.env.LANG_ID)
+			Lang.sweep(gui)
+		end
 		local nodes = Gui.dump(gui, W, H)
 		fs.writeFile(`build/linezerocards-{id}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
 		gui:Destroy()

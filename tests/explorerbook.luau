@@ -64,8 +64,8 @@ local function payer()
 	end
 end
 
--- How many Fish Book and Case Files pages there are (free chapters: no coins, no NEW PAGE card, not in the
--- whole book's count).
+-- How many Fish Book pages there are, and with the Case Files' (free chapters: no coins, no NEW
+-- PAGE card, not in the whole book's count).
 local function fishPages()
 	local n = 0
 	for _, p in Book.PAGES do

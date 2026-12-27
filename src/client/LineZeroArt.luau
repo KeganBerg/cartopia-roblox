@@ -288,7 +288,7 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 		end
 		if open then
 			words(card, clue.name, 8, ph + 18, PW - 16, 42, 32, MARKER, INK)
-			words(card, if solved then "SOLVED" else "OPEN", 8, ph + 58, PW - 16, 34, 27, MARKER, if solved then GREEN else RED)
+			words(card, if solved then "SOLVED" else "UNSOLVED", 8, ph + 58, PW - 16, 34, 27, MARKER, if solved then GREEN else RED)
 		else
 			words(card, `Clue {k}`, 8, ph + 18, PW - 16, 42, 32, MARKER, INK)
 			local w = words(card, "", 8, ph + 58, PW - 16, 34, 27, MARKER, hex("#6b6558"))
