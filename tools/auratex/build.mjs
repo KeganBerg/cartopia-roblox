@@ -1,9 +1,8 @@
 // Draws the Lucky Roll auras' particle pictures (client/Auras), so each aura looks like its name:
-// real maple leaves and cherry petals that tumble as they fall (4x4 flipbooks), six-armed
-// snowflakes, see-through bubbles with a rainbow sheen and a highlight, twinkling stars, embers,
-// wind curls, lightning crackles, a soft glowing ring and a nebula cloud. All but the bubble are
-// drawn white or grey so the game tints them (ParticleEmitter.Color); the bubble keeps its own
-// colours.
+// maple leaves and cherry petals that tumble as they fall (4x4 flipbooks) here, and the stars, flames,
+// lightning, feathers, coins, rings on the ground and light beams in particles.mjs; also the smoke,
+// storm and race menu pictures below. Nearly all are drawn white or grey so the game tints them
+// (ParticleEmitter.Color); the bubble keeps its own colours.
 // Writes build/auratex/<name>.png and build/auratex/list.json for tools/models/upload.mjs
 // ("auratex:<name>-<hash>"), and src/shared/AuraTextures.luau with each uploaded id from
 // tools/models/assets.json. Run it again after uploading to fill the ids in; until then the game
@@ -16,6 +15,7 @@ import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { particles } from './particles.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -97,16 +97,6 @@ async function tumble(kind) {
   return sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png({ compressionLevel: 9 }).toBuffer()
 }
 
-// A six-armed snowflake: each arm with two pairs of side branches, a soft glow behind.
-function snowflake() {
-  let arm = 'M0 0 L0 -44 M0 -16 L-11 -26 M0 -16 L11 -26 M0 -29 L-8 -37 M0 -29 L8 -37'
-  const arms = [0, 60, 120, 180, 240, 300].map((d) => `<path d="${arm}" transform="rotate(${d})"/>`).join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
-<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
-<g stroke="#ffffff" stroke-linecap="round" fill="none"><g stroke-width="7" opacity=".55" filter="url(#b)">${arms}</g><g stroke-width="3.6">${arms}</g></g>
-<polygon points="${[0, 60, 120, 180, 240, 300].map((d) => `${(Math.sin((d * Math.PI) / 180) * 7).toFixed(2)},${(-Math.cos((d * Math.PI) / 180) * 7).toFixed(2)}`).join(' ')}" fill="#ffffff"/></svg>`
-}
-
 // Time Slip's clock (client/Auras): the dial, twelve batons (the quarters doubled) between two fine
 // rings with a tick for each minute, and a hand to turn over it. The same seen from either side, so
 // it reads right however the game lays it on the ground.
@@ -126,93 +116,7 @@ function clockDial() {
 // (Turning about the picture's middle. The hour's is short and broad, the minute's long and fine.)
 const clockHand = (long, wide) => glowing(`<path d="M0 7 L${-wide} -${long * 0.3} L0 -${long} L${wide} -${long * 0.3} Z" fill="#ffffff" stroke-width=".8" stroke-linejoin="round"/><circle r="${wide * 1.15}" fill="#ffffff" stroke-width=".6"/>`)
 
-// A bubble: nearly clear in the middle, a thin rim with a soap-film rainbow, a bright highlight
-// at the top left and a small one at the bottom right.
-const film = (h) => {
-  const t = h * Math.PI * 2
-  return [0.75 + 0.25 * Math.cos(t), 0.75 + 0.25 * Math.cos(t - 2.1), 0.8 + 0.2 * Math.cos(t + 2.1)]
-}
-const bubble = () => pixels(256, (x, y) => {
-  const d = Math.hypot(x, y) / 0.94
-  if (d > 1.04) return [0, 0, 0, 0]
-  const rim = smooth(0.72, 0.97, d) * (1 - smooth(0.985, 1.03, d))
-  const h = (Math.atan2(y, x) / (Math.PI * 2) + d * 0.6 + 1) % 1
-  const [r, g, b] = film(h)
-  let a = 0.07 + 0.78 * rim
-  // Highlights: a curved streak at the top left and a dot at the bottom right.
-  const hx = x + 0.38, hy = y + 0.42
-  const u = (hx + hy) * 0.7071, v = (hx - hy) * 0.7071
-  const hi = Math.max(gauss(u, 0.07) * gauss(v, 0.2), 0.8 * gauss(Math.hypot(x - 0.42, y - 0.4), 0.07))
-  a = Math.min(1, a + hi)
-  const w = Math.min(1, hi * 1.4)
-  return [r + (1 - r) * w, g + (1 - g) * w, b + (1 - b) * w, a]
-})
-
-// A four-pointed twinkle with thinner diagonal rays and a round glow.
-const star = () => pixels(256, (x, y) => {
-  const d = Math.hypot(x, y)
-  const ax = Math.abs(x), ay = Math.abs(y)
-  const ray = (along, across) => Math.max(0, 1 - along / 0.95) ** 1.6 * gauss(across, 0.035 + 0.05 * Math.max(0, 0.4 - along))
-  const u = Math.abs(x + y) * 0.7071, v = Math.abs(x - y) * 0.7071
-  const a = Math.max(ray(ax, ay), ray(ay, ax), 0.55 * ray(u * 1.6, v), 0.55 * ray(v * 1.6, u)) + 0.9 * gauss(d, 0.12) + 0.35 * gauss(d, 0.32)
-  return [1, 1, 1, Math.min(1, a)]
-})
-
-// An ember: a small glowing fleck, a little ragged, hot in the middle.
-const ember = () => pixels(128, (x, y) => {
-  const ang = Math.atan2(y, x)
-  const r = Math.hypot(x, y) / (0.42 + 0.05 * Math.sin(ang * 3 + 1) + 0.03 * Math.sin(ang * 5))
-  const a = Math.min(1, gauss(r, 0.5) * 1.3 + 0.35 * gauss(r, 1.4))
-  return [1, 1, 1, a]
-})
-
-// A curl of wind: a tapering stroke that sweeps round into a little spiral.
-function wisp() {
-  const pts = []
-  for (let i = 0; i <= 60; i++) {
-    const f = i / 60
-    const a = -Math.PI * 0.95 + f * Math.PI * 2.3
-    const r = 40 - f * 30
-    pts.push([Math.cos(a) * r + (1 - f) * -6, Math.sin(a) * r * 0.75])
-  }
-  let paths = ''
-  for (let i = 0; i < 60; i++) {
-    const f = i / 60, w = 1.2 + 6.5 * Math.sin(Math.PI * Math.min(1, f * 1.15))
-    paths += `<path d="M${pts[i][0].toFixed(2)} ${pts[i][1].toFixed(2)} L${pts[i + 1][0].toFixed(2)} ${pts[i + 1][1].toFixed(2)}" stroke-width="${w.toFixed(2)}" opacity="${(0.25 + 0.75 * Math.sin(Math.PI * f)).toFixed(2)}"/>`
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
-<defs><filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1"/></filter></defs>
-<g stroke="#ffffff" stroke-linecap="round" fill="none" filter="url(#b)">${paths}</g></svg>`
-}
-
-// A crackle of lightning: a jagged bolt with two forks, white with a glow round it.
-function arc() {
-  seed = 23
-  const bolt = (x, y, dx, dy, n, jag) => {
-    const p = [[x, y]]
-    for (let i = 1; i <= n; i++) p.push([x + (dx * i) / n + (rnd() - 0.5) * jag, y + (dy * i) / n + (rnd() - 0.5) * jag])
-    return p
-  }
-  const main = bolt(-8, -46, 14, 92, 9, 16)
-  const f1 = bolt(...main[3], 26, 18, 4, 10)
-  const f2 = bolt(...main[6], -24, 14, 3, 9)
-  const d = (p) => `M${p.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L')}`
-  const all = (k) => `<path d="${d(main)}" stroke-width="${3.4 * k}"/><path d="${d(f1)}" stroke-width="${2 * k}"/><path d="${d(f2)}" stroke-width="${1.8 * k}"/>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
-<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>
-<g stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" fill="none"><g opacity=".7" filter="url(#b)">${all(3)}</g>${all(1)}</g></svg>`
-}
-
-// Across a beam: a bright thin core and a soft glow either side (for the lightning bolts).
-const beamGlow = () => pixels(128, (x, y) => [1, 1, 1, Math.min(1, gauss(y, 0.12) + 0.45 * gauss(y, 0.42))])
-
-// A soft glowing ring (a halo seen from above, a ring of heat on the ground).
-const ring = () => pixels(256, (x, y) => {
-  const d = Math.hypot(x, y)
-  return [1, 1, 1, Math.min(1, gauss(d - 0.74, 0.07) + 0.35 * gauss(d - 0.74, 0.2))]
-})
-
-// A nebula: soft cloud made of layered noise, fading out towards the edge.
+// Layered noise for the clouds and smoke below.
 function noise2(seedOff) {
   const N = 64, g = []
   seed = 97 + seedOff
@@ -226,57 +130,11 @@ function noise2(seedOff) {
     return a + (b - a) * sy
   }
 }
-const nebula = () => {
-  const n = noise2(0)
-  return pixels(256, (x, y) => {
-    let v = 0, amp = 0.5, f = 3
-    for (let o = 0; o < 5; o++) { v += amp * n(x * f + 20, y * f + 20); amp *= 0.5; f *= 2 }
-    const d = Math.hypot(x, y)
-    const a = Math.max(0, v - 0.28) * 1.9 * (1 - smooth(0.35, 0.98, d))
-    const lit = 0.75 + 0.25 * v
-    return [lit, lit, lit, Math.min(1, a)]
-  })
-}
-
-// A raindrop: a teardrop, round at the bottom, with a bright glint (Rain Cloud).
-function drop() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
-<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
-<linearGradient id="g" x1="0" y1="-44" x2="0" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity=".35"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
-<path d="M0 -44 C10 -20 22 0 22 16 C22 30 12 40 0 40 C-12 40 -22 30 -22 16 C-22 0 -10 -20 0 -44 Z" fill="#ffffff" opacity=".45" filter="url(#b)"/>
-<path d="M0 -44 C10 -20 22 0 22 16 C22 30 12 40 0 40 C-12 40 -22 30 -22 16 C-22 0 -10 -20 0 -44 Z" fill="url(#g)"/>
-<ellipse cx="-8" cy="18" rx="4" ry="8" fill="#ffffff"/></svg>`
-}
-
-// A feather: a curved quill with soft barbs either side, brighter at the tip (Phoenix).
-function feather() {
-  let barbs = ''
-  for (let i = 0; i < 18; i++) {
-    const f = i / 17, y = 38 - f * 78, w = 16 * Math.sin(Math.PI * Math.min(1, 0.15 + f * 0.95))
-    const bend = f * f * 10
-    barbs += `<path d="M${bend.toFixed(1)} ${y.toFixed(1)} Q${(bend - w * 0.6).toFixed(1)} ${(y - 3).toFixed(1)} ${(bend - w).toFixed(1)} ${(y - 9).toFixed(1)}"/><path d="M${bend.toFixed(1)} ${y.toFixed(1)} Q${(bend + w * 0.6).toFixed(1)} ${(y - 3).toFixed(1)} ${(bend + w).toFixed(1)} ${(y - 9).toFixed(1)}"/>`
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
-<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
-<g stroke="#ffffff" stroke-linecap="round" fill="none"><g stroke-width="5" opacity=".5" filter="url(#b)">${barbs}</g><g stroke-width="2.4" opacity=".9">${barbs}</g>
-<path d="M0 46 Q2 0 10 -44" stroke-width="3"/></g></svg>`
-}
-
-// A diamond glint: a small faceted gem with a cross of light (Sparkle Dust).
-function shard() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
-<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>
-<path d="M0 -30 L20 0 L0 30 L-20 0 Z" fill="#ffffff" opacity=".6" filter="url(#b)"/>
-<path d="M0 -30 L20 0 L0 30 L-20 0 Z" fill="#ffffff"/>
-<path d="M0 -30 L8 0 L0 30 M-20 0 L20 0" stroke="#c8c8c8" stroke-width="1.6" fill="none"/>
-<path d="M0 -48 L0 48 M-48 0 L48 0" stroke="#ffffff" stroke-width="2" opacity=".7" filter="url(#b)"/></svg>`
-}
-
 // A hex bolt, head up, its shank threaded (Free Fall): greys, so the game's tint keeps its shading.
 function bolt() {
   let threads = ''
   for (let i = 0; i < 6; i++) threads += `<path d="M-8 ${(-4 + i * 6.4).toFixed(1)} L8 ${(-1 + i * 6.4).toFixed(1)}"/>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
 <defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#8c8c8c"/><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#7a7a7a"/></linearGradient></defs>
 <path d="M-8 -10 L8 -10 L8 34 Q8 38 4 38 L-4 38 Q-8 38 -8 34 Z" fill="url(#s)"/><g stroke="#6a6a6a" stroke-width="2.2">${threads}</g>
 <path d="M-22 -26 Q-22 -31 -17 -31 L17 -31 Q22 -31 22 -26 L22 -13 Q22 -9 17 -9 L-17 -9 Q-22 -9 -22 -13 Z" fill="url(#s)"/>
@@ -285,7 +143,7 @@ function bolt() {
 
 // A chip of broken rock (Free Fall): three facets, lit from the upper left.
 function pebble() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
 <path d="M-30 6 L-19 -21 L6 -30 L28 -13 L31 9 L12 28 L-14 25 Z" fill="#9a9a9a" stroke="#9a9a9a" stroke-width="3" stroke-linejoin="round"/>
 <path d="M-19 -21 L6 -30 L28 -13 L4 -5 Z" fill="#ffffff"/><path d="M-30 6 L-19 -21 L4 -5 L-6 12 Z" fill="#d4d4d4"/><path d="M28 -13 L31 9 L12 28 L-6 12 L4 -5 Z" fill="#a6a6a6"/><path d="M-30 6 L-6 12 L12 28 L-14 25 Z" fill="#7c7c7c"/></svg>`
 }
@@ -392,6 +250,13 @@ async function smokeBillow() {
   for (let k = 0; k < 16; k++) {
     layers.push({ input: await puffPixels(256, k / 15, { lumps, contrast: 0.5, peak: 1, seedOff: 40, lift: 0.14, fade: [0.1, 0.65] }), left: (k % 4) * 256, top: Math.floor(k / 4) * 256 })
   }
+  return sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png({ compressionLevel: 9 }).toBuffer()
+}
+// An aura's puff of smoke or cloud: the same ageing billow, but whole and round, sat in the middle of
+// its square (it hangs in the air, no road cuts it).
+async function puff() {
+  const lumps = lumpsOf(733, 7).map(([x, y, r]) => [x * 0.9, y * 0.85, r * 0.86])
+  const layers = await Promise.all(Array.from({ length: 16 }, async (_, k) => ({ input: await puffPixels(256, k / 15, { lumps, contrast: 0.55, peak: 1, seedOff: 80, lift: 0, fade: [2, 3] }), left: (k % 4) * 256, top: Math.floor(k / 4) * 256 })))
   return sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png({ compressionLevel: 9 }).toBuffer()
 }
 // The lingering haze the billows leave hanging: one broad, softer, lower-contrast cloud.
@@ -645,23 +510,14 @@ const gridSlot = (turn) => () => dithered(1024, (x0, y) => {
 const TEXTURES = [
   { key: 'leaf', grid: 4, make: () => tumble('leaf') },
   { key: 'petal', grid: 4, make: () => tumble('petal') },
-  { key: 'snowflake', make: () => svgPng(snowflake(), 256) },
-  { key: 'bubble', make: bubble },
+  // Everything else the auras throw (particles.mjs).
+  ...Object.entries(particles(sharp)).map(([key, t]) => ({ key, ...t })),
+  { key: 'puff', grid: 4, make: puff },
   { key: 'clockdial', make: () => svgPng(clockDial(), 512) },
-  { key: 'clockhour', make: () => svgPng(clockHand(25, 2.7), 256) },
-  { key: 'clockminute', make: () => svgPng(clockHand(38, 1.7), 256) },
-  { key: 'star', make: star },
-  { key: 'ember', make: ember },
-  { key: 'wisp', make: () => svgPng(wisp(), 256) },
-  { key: 'arc', make: () => svgPng(arc(), 256) },
-  { key: 'beam', make: beamGlow },
-  { key: 'ring', make: ring },
-  { key: 'nebula', make: nebula },
-  { key: 'drop', make: () => svgPng(drop(), 128) },
-  { key: 'feather', make: () => svgPng(feather(), 256) },
-  { key: 'shard', make: () => svgPng(shard(), 128) },
-  { key: 'bolt', make: () => svgPng(bolt(), 128) },
-  { key: 'pebble', make: () => svgPng(pebble(), 128) },
+  { key: 'clockhour', make: () => svgPng(clockHand(25, 2.7), 512) },
+  { key: 'clockminute', make: () => svgPng(clockHand(38, 1.7), 512) },
+  { key: 'bolt', make: () => svgPng(bolt(), 256) },
+  { key: 'pebble', make: () => svgPng(pebble(), 256) },
   { key: 'rays', make: raysOf(12, 1.6, 0) },
   { key: 'raysfine', make: raysOf(20, 4, 0.3) },
   { key: 'glow', make: glow },
