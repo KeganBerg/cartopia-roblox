@@ -162,7 +162,7 @@ local function buildPeople(parent: Folder)
 		if phone and not o.phone then
 			return
 		end
-		local fig = PastWear.figure(o.who, o.seed, parent, o.size, o.holds, o.does == "sit")
+		local fig = PastWear.figure(o.who, o.seed, parent, o.size, o.holds, o.does == "sit" or o.does == "plug")
 		table.insert(souls, { w = w, s = s, fig = fig, phase = o.seed * 1.7 % 20, last = -1, go = if w then 1 else 0, base = HIDDEN, shown = true, clear = 0 })
 		made += 1
 		if made % 4 == 0 then
@@ -333,6 +333,13 @@ local function manner(does: string, holds: string?, k: number): any
 		pose.arms[1] = arm(-1, 0.05 + late * 0.95, 0.09 - late * 0.4)
 		pose.nod = late * 0.35
 		pose.look = if late > 0.3 then -0.3 else math.sin(k * 0.37) * 0.5
+	elseif does == "plug" then
+		-- At the switchboard: one hand up to a jack, then the other.
+		pose.hip = SIT_HIP
+		pose.legs = SIT
+		local a, b = math.max(0, math.sin(k * 1.3)), math.max(0, -math.sin(k * 1.3))
+		pose.arms = { arm(-1, 0.7 + a * 0.75, 0.05), arm(1, 0.7 + b * 0.75, 0.05) }
+		pose.look = math.sin(k * 0.65) * 0.3
 	elseif does == "sit" then
 		pose.hip = SIT_HIP
 		pose.legs = SIT

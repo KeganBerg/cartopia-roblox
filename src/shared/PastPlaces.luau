@@ -14,6 +14,7 @@ local function shared(name: string): any
 end
 
 local Props = shared("IslandKit")
+local Clues = shared("PastClues")
 local Kit = shared("PastKit")
 
 local Places = {}
@@ -239,7 +240,8 @@ local function quill(out: Out)
 	for i = 0, 1 do
 		local c = -23.8 + i * 20.8
 		-- (A sectioned wooden door, a row of panes across it, shut.)
-		for r = 0, 5 do
+		-- (The first stands open: shared/PastClues has it rolled up, and what's inside.)
+		for r = if i == 0 then 6 else 0, 5 do
 			local y = 1.35 + r * 2.6
 			put("WorkDoor", c, y, 0.1, 18.6, 2.52, 0.5, GR, "Wood", SOLID())
 			for k = 0, 4 do
@@ -251,7 +253,9 @@ local function quill(out: Out)
 				end
 			end
 		end
-		put("DoorHandle", c, 3.4, -0.35, 1.2, 0.3, 0.35, "#d9b45a", "Metal", NEAR())
+		if i == 1 then
+			put("DoorHandle", c, 3.4, -0.35, 1.2, 0.3, 0.35, "#d9b45a", "Metal", NEAR())
+		end
 		put("DoorHead", c, 16.2, -0.4, 19.4, 0.7, 1.2, TR, "Limestone", NEAR())
 		put("Apron", c, 0.05, -3, 18, 0.1, 5, "#a49b8a", "Concrete", NEAR())
 		put("BayNumber", c, 18.2, -0.78, 2.4, 2.2, 0.15, "#24302c", "Metal", words({ text = tostring(i + 1), tc = "#fff1c9", lod = "near" }))
@@ -350,6 +354,7 @@ local function quill(out: Out)
 	for k = 0, 1 do
 		Props.barrel(out, -34 + k * 2.6, 0, -2.6, ({ "#2f5a50", "#9c2b3a" })[k + 1])
 	end
+	Clues.works(out)
 end
 
 -- ---- The Starlight Diner ------------------------------------------------------------------------
@@ -617,11 +622,8 @@ local function bijou(out: Out)
 			put("BladeNeon", s * 1, by, bv + e * 2.2, 0.2, bh - 1, 0.2, "#ff5d8f", "Neon", BOTH({ lamp = "#ff5d8f" }))
 		end
 	end
-	-- Round the back: the iron ladder up to the projector room, and its little door.
-	put("ProjectorRoom", 14, H * 0.9 + 4.2, D - 7, 14, 8, 10, "#a5654f", "Brick", SOLID())
-	put("ProjectorRoof", 14, H * 0.9 + 8.4, D - 7, 15, 0.6, 11, "#55504e", "Slate", BOTH())
-	put("ProjectorDoor", 14, H * 0.9 + 3.8, D - 1.9, 3.6, 7, 0.3, RO, "Metal", NEAR())
-	put("ProjectorWindow", 18.4, H * 0.9 + 5, D - 1.9, 2.4, 2.4, 0.2, "#ffe3b0", "Glass", BOTH({ lamp = "#ffd890" }))
+	-- Up on the roof round the back: the projector room and the iron ladder to it.
+	Clues.booth(out)
 end
 
 -- ---- The Telephone Exchange and the Herald ------------------------------------------------------
@@ -650,16 +652,23 @@ local function archWindow(out: Out, u: number, y: number, v: number, w: number, 
 end
 
 -- A double door up a couple of steps, in a stone surround with a little pediment.
-local function grandDoor(out: Out, u: number, v: number, c: string, trim: string)
+-- (open: its leaves swung back inside.)
+local function grandDoor(out: Out, u: number, v: number, c: string, trim: string, open: boolean?)
 	local put = maker(out)
 	for k = 0, 2 do
 		put("GrandStep", u, 0.2 + k * 0.4, v - 3.4 + k * 1.1, 13 - k * 1.4, 0.42 + k * 0.4, 1.2, trim, "Limestone", SOLID()).y = (0.42 + k * 0.4) / 2
 	end
 	for _, s in { -1, 1 } do
-		put("DoorLeaf", u + s * 1.75, 6.2, v - 0.2, 3.4, 10, 0.4, c, "Wood", BOTH())
-		put("DoorGlass", u + s * 1.75, 7.6, v - 0.44, 2.2, 5.4, 0.12, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
-		put("DoorPanel", u + s * 1.75, 2.9, v - 0.44, 2.2, 2.2, 0.12, shade(c, 1.25), "Wood", FINE())
-		box(out, "DoorKnob", "Ball", u + s * 0.4, 5.6, v - 0.65, 0.45, 0.45, 0.45, "#d9b45a", "Metal", NEAR())
+		if open then
+			put("DoorLeaf", u + s * 3.3, 6.2, v + 2.5, 0.4, 10, 3.4, c, "Wood", BOTH())
+			put("DoorGlass", u + s * 3.06, 7.6, v + 2.5, 0.12, 5.4, 2.2, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
+			put("DoorPanel", u + s * 3.06, 2.9, v + 2.5, 0.12, 2.2, 2.2, shade(c, 1.25), "Wood", FINE())
+		else
+			put("DoorLeaf", u + s * 1.75, 6.2, v - 0.2, 3.4, 10, 0.4, c, "Wood", BOTH())
+			put("DoorGlass", u + s * 1.75, 7.6, v - 0.44, 2.2, 5.4, 0.12, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
+			put("DoorPanel", u + s * 1.75, 2.9, v - 0.44, 2.2, 2.2, 0.12, shade(c, 1.25), "Wood", FINE())
+			box(out, "DoorKnob", "Ball", u + s * 0.4, 5.6, v - 0.65, 0.45, 0.45, 0.45, "#d9b45a", "Metal", NEAR())
+		end
 		post(out, "DoorColumn", u + s * 4.8, 1.2, v - 1.4, 11.4, 1.2, trim, "Limestone", SOLID())
 		put("ColumnFoot", u + s * 4.8, 1.4, v - 1.4, 1.8, 0.6, 1.8, trim, "Limestone", NEAR())
 		put("ColumnHead", u + s * 4.8, 12.7, v - 1.4, 1.8, 0.6, 1.8, trim, "Limestone", NEAR())
@@ -678,8 +687,18 @@ local function exchange(out: Out)
 	local put = maker(out)
 	local W, D, H = 52, 32, 32
 	local BR, TR = "#b07a58", "#eadfc8"
-	put("ExchangeBlock", 0, H / 2, D / 2, W, H, D, BR, "Brick", SOLID())
-	put("Plinth", 0, 1.5, D / 2 - 0.2, W + 0.8, 3, D + 0.8, TR, "Limestone", SOLID())
+	-- (Hollow to 16.6 up, its door open: the switchboard room's in shared/PastClues.)
+	local G = 16.6
+	put("ExchangeBlock", 0, (G + H) / 2, D / 2, W, H - G, D, BR, "Brick", SOLID())
+	put("ExchangeWall", 0, G / 2, D - 0.5, W, G, 1, BR, "Brick", SOLID())
+	put("Plinth", 0, 1.5, D + 0.05, W + 0.8, 3, 0.9, TR, "Limestone", SOLID())
+	for _, s in { -1, 1 } do
+		put("ExchangeWall", s * (W / 2 - 0.5), G / 2, D / 2, 1, G, D - 2, BR, "Brick", SOLID())
+		put("ExchangeWall", s * (3.6 + W / 2) / 2, G / 2, 0.5, W / 2 - 3.6, G, 1, BR, "Brick", SOLID())
+		put("Plinth", s * (W / 2 + 0.05), 1.5, D / 2 - 0.2, 0.7, 3, D + 0.76, TR, "Limestone", SOLID())
+		put("Plinth", s * (5.5 + W / 2) / 2, 1.5, -0.2, W / 2 - 5.5, 3, 0.8, TR, "Limestone", SOLID())
+	end
+	put("ExchangeWall", 0, (11.2 + G) / 2, 0.5, 7.2, G - 11.2, 1, BR, "Brick", SOLID())
 	put("BeltCourse", 0, 18.4, D / 2 - 0.2, W + 0.6, 1, D + 0.6, TR, "Limestone", BOTH())
 	put("Cornice", 0, H - 0.3, D / 2 - 0.4, W + 2, 1.2, D + 2, TR, "Limestone", BOTH())
 	put("Parapet", 0, H + 1.4, 0.4, W, 2.4, 1, BR, "Brick", BOTH())
@@ -700,7 +719,8 @@ local function exchange(out: Out)
 		Kit.sash(out, -W / 2 + (i + 0.5) * W / 6, 25, D, 1, 4.2, 7.4, TR, "flat", 720 + i)
 		Kit.sash(out, -W / 2 + (i + 0.5) * W / 6, 9.4, D, 1, 4.2, 7.4, TR, "flat", 740 + i)
 	end
-	grandDoor(out, 0, 0, "#2f4f3f", TR)
+	grandDoor(out, 0, 0, "#2f4f3f", TR, true)
+	Clues.exchange(out)
 	put("ExchangeSign", 0, 18.9, -0.3, 34, 2.4, 0.4, TR, "Limestone", words({ text = "TELEPHONE EXCHANGE", tc = "#2f4f3f", pad = 0.08 }))
 	-- Bell's own emblem in a round stone over the door: a receiver on its hook.
 	local r0 = box(out, "Roundel", "Cylinder", 0, 30.4, -0.3, 0.5, 5.4, 5.4, TR, "Limestone", BOTH())
@@ -771,8 +791,12 @@ local function herald(out: Out)
 		put("PressLamp", 1 + k * 13, 14.6, 10, 6, 0.3, 1.6, "#fff1cf", "Neon", NEAR({ lamp = "#ffe7b8", light = { range = 24, brightness = 0.7, colour = "#ffdca0" } }))
 	end
 	-- The way in, left of the press.
-	put("HeraldEntry", -14.8, 6.95, 1, 13.4, 13.9, 0.8, BR, "Brick", SOLID())
-	grandDoor(out, -14.8, 0.6, BL, TR)
+	for _, s in { -1, 1 } do
+		put("HeraldEntry", -14.8 + s * 5.15, 6.95, 1, 3.1, 13.9, 0.8, BR, "Brick", SOLID())
+	end
+	put("HeraldEntry", -14.8, 12.55, 1, 7.2, 2.7, 0.8, BR, "Brick", SOLID())
+	grandDoor(out, -14.8, 0.6, BL, TR, true)
+	Clues.herald(out)
 	-- Two floors of windows, a stone frame round each, and the name across the top.
 	for f = 0, 1 do
 		for i = 0, 4 do
@@ -1435,6 +1459,22 @@ function Places.spots(spot: AddSpot)
 	place("tower", Places.TOWER, 260, waterTower)
 	place("welcome", Places.WELCOME, 220, welcome)
 	place("gate", Places.GATE, 260, gate)
+end
+
+-- ---- Where the clues are (shared/PastCase, shared/PastClues) --------------------------------------
+
+local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER" }
+-- A point { u, y, v } of a place's frame in the town's: a, b, y over the road.
+function Places.point(place: any, p: { number }): (number, number, number)
+	local c, s = math.cos(place.yaw), math.sin(place.yaw)
+	return place.a + p[1] * c + p[3] * s, place.b - p[1] * s + p[3] * c, p[2] + (place.y or WALK)
+end
+function Places.clue(what: string): (number?, number?, number?)
+	local name, p = CLUE_IN[what], Clues.SPOTS[what]
+	if not name or not p then
+		return nil
+	end
+	return Places.point((Places :: any)[name], p)
 end
 
 return Places

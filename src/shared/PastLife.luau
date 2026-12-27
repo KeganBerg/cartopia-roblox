@@ -20,6 +20,7 @@ end
 
 local Past = shared("Past")
 local Case = shared("PastCase")
+local Clues = shared("PastClues")
 local Places = shared("PastPlaces")
 local Town = shared("PastTown")
 
@@ -479,6 +480,18 @@ Life.STANDERS = {
 	{ who = "work", seed = 73, a = 124.6, b = -27.3, yaw = PI - 0.2, does = "hands", from = 21.05, to = 22.4 },
 	{ who = "matron", seed = 79, a = 129.4, b = -27.5, yaw = PI - 0.4, does = "talk", from = 21.05, to = 22.6, phone = true },
 } :: { Stander }
+do
+	-- Dottie in her workshop by the empty stand, and the three operators at their boards (the fourth
+	-- chair is empty: shared/PastClues).
+	local a, b, y = Places.clue("dottie")
+	table.insert(Life.STANDERS, { who = "dottie", seed = 7, a = a, b = b, y = y - Past.WALK, yaw = 0.85, does = "talk", phone = true })
+	for k, u in Clues.POSITIONS do
+		if k ~= 3 then
+			local oa, ob, oy = Places.point(Places.EXCHANGE, { u, 1.26, 23.8 })
+			table.insert(Life.STANDERS, { who = "operator", seed = 83 + k * 5, a = oa, b = ob, y = oy - Past.WALK, yaw = Places.EXCHANGE.yaw, does = "plug", seat = 2.4, phone = true })
+		end
+	end
+end
 
 -- Whether someone standing about is there at hour h, and how solid they look (0 to 1): they come
 -- and go in the crowd over a couple of minutes of the evening.

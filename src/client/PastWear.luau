@@ -62,6 +62,10 @@ local KINDS: { [string]: Kind } = {
 	pump = { body = "blocky", top = "polo", hair = { "buzz" }, shirt = { "#f7f7f2" }, pants = { "#f7f7f2" }, shoes = { "#17130f" }, wears = { "peaked", "bowtie", "patch" } },
 	officer = { body = "blocky", top = "polo", hair = { "buzz" }, shirt = { "#26364f" }, pants = { "#26364f" }, shoes = { "#17130f" }, wears = { "peaked", "tie", "badge", "sash" } },
 	-- Behind a counter: the diner's waitress, the soda jerk and the grocer.
+	-- Dottie Quill: overalls, sleeves rolled, a red kerchief over her curls.
+	dottie = { body = "blocky", woman = true, top = "polo", hair = { "curly" }, shirt = { "#e9dcbf" }, pants = { "#3f5876" }, shoes = { "#5a3b22" }, wears = { "kerchief", "bib", "cuffs" } },
+	-- The Telephone Exchange's operators.
+	operator = { body = "blocky", woman = true, top = "polo", skirt = "skirt", hair = { "bun", "curly", "ponytail" }, shirt = { "#f4efe4", "#bfe0dc", "#f3c6cf" }, pants = { "#2f4f3f", "#4d6472" }, shoes = { "#2a1c14" }, wears = { "headset", "belt" } },
 	waitress = { body = "blocky", woman = true, top = "polo", skirt = "dress", hair = { "bun", "ponytail" }, shirt = { "#e58ba0" }, pants = { "#e58ba0" }, shoes = { "#f4efe4" }, wears = { "apron", "tiara", "socks" } },
 	clerk = { body = "blocky", top = "polo", hair = { "short", "buzz" }, shirt = { "#f7f1e3" }, pants = { "#4b4640" }, shoes = { "#2a1c14" }, wears = { "apron", "bowtie" } },
 }
@@ -145,6 +149,31 @@ function WEAR.bow(add, m, K, _F, c)
 		add(egg(m, Vector3.new(0.05, 0.03, 0.016) * K, c.accent, SATIN), HEAD, s * 0.026, 0.066, -0.092, CFrame.Angles(0, 0, s * 0.35), true)
 	end
 	add(egg(m, Vector3.new(0.018, 0.02, 0.018) * K, c.accent, SATIN), HEAD, 0, 0.064, -0.093, nil, true)
+end
+
+-- Dottie's red kerchief, over her hair and knotted at the front.
+function WEAR.kerchief(add, m, K)
+	add(egg(m, Vector3.new(0.206, 0.05, 0.2) * K, "#c8322b"), HEAD, 0, 0.078, 0.004, CFrame.Angles(-0.32, 0, 0))
+	for _, s in { -1, 1 } do
+		add(egg(m, Vector3.new(0.048, 0.03, 0.02) * K, "#c8322b"), HEAD, s * 0.024, 0.122, 0.074, CFrame.Angles(0, 0, s * 0.5))
+	end
+	add(egg(m, Vector3.new(0.022, 0.022, 0.022) * K, "#a3231d"), HEAD, 0, 0.114, 0.08, nil, true)
+	for i = 0, 4 do
+		add(egg(m, Vector3.new(0.012, 0.006, 0.012) * K, "#fbfbf6"), HEAD, (i - 2) * 0.036, 0.106 - math.abs(i - 2) * 0.006, 0.03, CFrame.Angles(-0.32, 0, 0), true)
+	end
+end
+
+-- An operator's headset: a band over the hair, a pad on one ear, the mouthpiece.
+function WEAR.headset(add, m, K)
+	for k = -2, 2 do
+		local an = k * 0.5
+		add(part(m, Vector3.new(0.056, 0.01, 0.016) * K, "#c9d2d7", nil, METAL), HEAD, math.sin(an) * 0.108, 0.004 + math.cos(an) * 0.108, 0, CFrame.Angles(0, 0, -an))
+	end
+	for _, s in { -1, 1 } do
+		add(part(m, Vector3.new(0.024, 0.056, 0.056) * K, "#1d1d1f", CYL, SATIN), HEAD, s * 0.098, 0, 0.004)
+	end
+	add(part(m, Vector3.new(0.008, 0.008, 0.09) * K, "#c9d2d7", nil, METAL), HEAD, 0.092, -0.034, 0.05, CFrame.Angles(0.3, -0.35, 0), true)
+	add(egg(m, Vector3.new(0.02, 0.02, 0.02) * K, "#1d1d1f", SATIN), HEAD, 0.074, -0.05, 0.096, nil, true)
 end
 
 function WEAR.tie(add, m, K, F, c)

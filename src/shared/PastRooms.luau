@@ -91,7 +91,7 @@ local function basics(kit: Kit, info: { [string]: any })
 		end
 	end
 	kit:box("DoorMat", 0, 0.08, 1.9, 5, 0.06, 2.2, "#4a3a2e", "Fabric")
-	-- A round clock over the counter, and a calendar for November 1955.
+	-- A round clock over the counter, and a calendar for July 1955.
 	local clock = kit:pole("WallClock", W / 2 - 4, 10.4, D - 0.6, 0.2, 2, CREAM)
 	clock.rz, clock.ry, clock.y = 0, HALF_PI, 11
 	kit:box("ClockHand", W / 2 - 4, 11, D - 0.75, 0.12, 0.75, 0.05, "#2a2320")
@@ -662,6 +662,13 @@ ROOM["55starlight"] = function(kit, info)
 	kit:pole("Pie", len / 2 - 2.6, 4.24, b, 0.4, 1.7, "#d9a066", "SmoothPlastic")
 	kit:ball("PieDome", len / 2 - 2.6, 4.7, b, 2.1, "#e3f2fd", "Glass").t = 0.65
 	till(kit, -len / 2 + 1.6, 3.74, b + 0.2)
+	-- (The spike by it, tonight's slips stuck on: shared/PastCase's second clue.)
+	kit:pole("SpikeFoot", -len / 2 + 3.4, 3.74, b, 0.12, 0.8, "#26221f", "Metal")
+	kit:pole("Spike", -len / 2 + 3.4, 3.86, b, 1.5, 0.08, CH, "Metal")
+	for k = 0, 5 do
+		local slip = kit:box("OrderSlip", -len / 2 + 3.4, 3.96 + k * 0.17, b, 0.62, 0.03, 0.95, if k % 2 == 0 then "#fff8e4" else "#d8efd6", "SmoothPlastic")
+		slip.ry = (k * 37 % 11 - 5) * 0.09
+	end
 	kit:spot(-len / 4, b + 2.4, 0, -1, nil, "staff")
 	kit:spot(len / 4, b + 2.4, 0, -1, nil, "staff")
 	-- Behind it: quilted steel, the hatch to the kitchen with two orders up, coffee urns, glasses.

@@ -172,7 +172,7 @@ return function(test)
 
 	test("past: the ones standing about have room, hours and something to do", function()
 		for i, s in Life.STANDERS do
-			if s.does ~= "sit" then
+			if not s.seat then
 				local q = blocked(s.a, s.b, 0.5)
 				assert(not q, `stander {i} is stood in {q and q[6]}`)
 			end
