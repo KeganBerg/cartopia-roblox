@@ -3687,12 +3687,25 @@ do
 			warn(`Velora 1955: {errP}`)
 		end
 	end
-	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done,
-	-- kept with the side quests.
+	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done
+	-- and the drive out, kept with the side quests (its quest "stoneserpent" pays the prize).
 	if (require(ReplicatedStorage.Shared.LostValley) :: any).OPEN then
-		local okT, errT = pcall((require(script.Serpent) :: any).start, remotes, { sideQuests = sideQuests })
-		if not okT then
-			warn(`Stone Serpent: {errT}`)
+		local G = GetIn :: any
+		local okT, serpent = pcall((require(script.Serpent) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+		})
+		if okT and serpent then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or serpent:racing(player.UserId)
+			end
+		else
+			warn(`Stone Serpent: {serpent}`)
 		end
 	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests

@@ -182,6 +182,21 @@ PlaceSounds.BEDS = {
 			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
 		},
 	},
+	-- The Lost Valley (client/LostValley): warm-weather birds whatever the season outside (the
+	-- summer towns' recordings, shared/BirdSongs), and its river, louder the nearer you are.
+	valleyBirds = {
+		target = -35,
+		clips = {
+			{ id = 9116969481, rms = -43.2, name = "Morning Birds 5" },
+			{ id = 9119383249, rms = -47.6, name = "Sonoma Birds 1" },
+		},
+	},
+	valleyRiver = {
+		target = -35,
+		clips = {
+			{ id = 9118187543, rms = -22.2, name = "River Water 1" },
+		},
+	},
 	islandMusic = {
 		target = -34,
 		music = true,

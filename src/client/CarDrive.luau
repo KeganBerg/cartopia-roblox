@@ -57,6 +57,9 @@ CarDrive.held = false
 -- turntable turning it), and the camera blends (showBlend 0 to 1) to showCam.
 CarDrive.spinYaw = nil :: number?
 CarDrive.showCam = nil :: CFrame?
+-- Something that carries the car for a while (the leap off the Stone Serpent's temple, client/
+-- SerpentDrive): called each physics step with the avatar's root, which it places; false when done.
+CarDrive.carry = nil :: ((number, BasePart) -> boolean)?
 CarDrive.showBlend = 0
 -- The top speed's share while towing (client/BarnFinds sets shared/BarnFinds.TOW_SPEED; 1 otherwise).
 CarDrive.speedScale = 1
@@ -415,6 +418,16 @@ local function physicsStep(dt: number)
 	end
 	local hooks = CarDrive.hooks
 	carried, flying = false, false
+	local carry = CarDrive.carry
+	if carry then
+		if carry(dt, root) then
+			carried = true
+			state.speed = 0
+			humanoid:Move(Vector3.zero, false)
+			return
+		end
+		CarDrive.carry = nil
+	end
 	if hooks and hooks.ride(dt, root, humanoid, -move.Z, move.X) then
 		carried = true
 		throttleNow = -move.Z

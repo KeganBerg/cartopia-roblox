@@ -892,6 +892,8 @@ Places.RUMOURS = {
 	{ id = "cometvault", icon = "☄️", text = "The old clock in Hollowmere Lodge is missing five pins, and one wing is chained shut" },
 	-- (Halloran's Lab in the south cliffs, shared/CliffLab: tail the slate truck after dark.)
 	{ id = "clifflab", icon = "🚚", text = "A slate-grey truck goes down the southern farm road at night, straight into the cliffs" },
+	-- (The Lost Valley's Temple of the Stone Serpent, shared/LostValley and Serpent: behind the Vine Gate.)
+	{ id = "stoneserpent", icon = "🐍", text = "Farmers say warm mist and parrots come over the south-west cliffs" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -912,14 +914,15 @@ Places.SECRETS = {
 	{ id = "manor", name = "Grimsworth Manor", sub = "The chained gates on the western hills", icon = "🕯️" },
 	{ id = "sandglass", name = "Sandglass City", sub = "Under the desert's Dune Sea", icon = "⏳" },
 	{ id = "cometvault", name = "The Comet Vault", sub = "The east wing of Hollowmere Lodge", icon = "☄️" },
-	{ id = "clifflab", name = "Halloran's Lab", sub = "The rock at the end of the tyre tracks", icon = "🧲" },
+	{ id = "clifflab", name = "Halloran's Lab", sub = "The rock at the end of the worn track", icon = "🧲" },
+	{ id = "stoneserpent", name = "Temple of the Stone Serpent", sub = "Pilar's Camp in the Lost Valley", icon = "🐍" },
 	-- (Opens with the Catacombs conquered: server/Depths pins it. deep: far underground, so the
 	-- client takes you there, client/Catacombs' move.)
 	{ id = "depths", name = "The Endless Depths", sub = "The seal in the Hell Gate's vault", icon = "🔥", deep = true },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, clifflab = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -962,6 +965,9 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	elseif id == "clifflab" then
 		-- (Found once the rock has let you in, not from the track outside.)
 		return shared("CliffLab").inside(x, y, z)
+	elseif id == "stoneserpent" then
+		-- (Found once you're through the serpent's mouth, not from the valley.)
+		return shared("SerpentRooms").where(x, y, z) ~= nil
 	elseif id == "cove" then
 		-- (Found once you're on the wreck or down in the grotto, not from the beach.)
 		local Cove = shared("Cove")
@@ -989,6 +995,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 		or shared("Sandglass").inDeep(x, y, z)
 		or shared("ValeCaves").inside(x, y, z)
 		or shared("CliffLab").inside(x, y, z)
+		or shared("SerpentRooms").where(x, y, z) ~= nil
 		or Landscape.inTunnel(x, y, z)
 end
 
@@ -1062,6 +1069,9 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- On the track in front of the rock, facing it.
 		local L = shared("CliffLab")
 		return { x = L.SPOT.x, y = L.SPOT.y, z = L.SPOT.z, lx = L.SPOT.x, lz = L.SPOT.z + 20 }
+	elseif id == "stoneserpent" then
+		-- At Pilar's Camp, a few steps from Pilar, facing them.
+		return shared("ValleyPlaces").warpSpot()
 	elseif id == "cove" then
 		-- On the beach by the wreck's warning sign, facing the bow.
 		local s = shared("Cove").BEACH_SPOT

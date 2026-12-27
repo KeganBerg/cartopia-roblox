@@ -2,7 +2,7 @@
 -- The Temple of the Stone Serpent, outside (shared/LostValley): a stepped pyramid on a paved plaza,
 -- its grand stair flanked by two stone serpents, the car it hides carved in its wall, and a great
 -- serpent coiled on its roof. Pieces in shared/FarmProps' shape in the temple's own frame: v out of
--- its front (toward Quill's Camp), u across, real heights. Plain arithmetic, for the tests and the
+-- its front (toward Pilar's Camp), u across, real heights. Plain arithmetic, for the tests and the
 -- preview tools.
 
 local function shared(name: string): any
@@ -222,6 +222,19 @@ function Temple.head(out: Out, u: number, y: number, v: number, turn: number, k:
 		p.u, p.v, p.y = u + pu * c + pv * s, v - pu * s + pv * c, y + p.y
 		p.ry = (p.ry or 0) + turn
 		table.insert(out, p)
+	end
+end
+
+-- A head set in a wall: only what comes out of it (its feathers, crest, moss and throat would be
+-- buried in the stone).
+local BURIED = { SerpentPlume = true, SerpentCrest = true, SerpentMoss = true, SerpentThroat = true }
+function Temple.mask(out: Out, u: number, y: number, v: number, turn: number, k: number, open: number?, lod: string?)
+	local list: Out = {}
+	Temple.head(list, u, y, v, turn, k, open, lod)
+	for _, p in list do
+		if not BURIED[p.n] then
+			table.insert(out, p)
+		end
 	end
 end
 

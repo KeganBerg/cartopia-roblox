@@ -1,5 +1,5 @@
 --!nocheck
--- The Temple of the Stone Serpent's cards (client/Popups/SerpentScale, QuillNotebook), on a laptop, a phone
+-- The Temple of the Stone Serpent's cards (client/Popups/SerpentScale, PilarNotebook), on a laptop, a phone
 -- sideways and a phone upright.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -74,7 +74,7 @@ local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Ui = emu.require(client.Ui)
 local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
 local Scale = emu.require(client.Popups.SerpentScale)
-local Notebook = emu.require(client.Popups.QuillNotebook)
+local Notebook = emu.require(client.Popups.PilarNotebook)
 local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player

@@ -34,6 +34,16 @@ local function round(x: number, z: number, p: { [string]: number }, r: number): 
 	return (x - p.x) ^ 2 + (z - p.z) ^ 2 < r * r
 end
 
+-- Whether (x, z) is under the last of the Basilisk's leap (ValleyPlaces.leapAt), where it and the camera
+-- behind it come down through where a crown would be.
+local function landing(x: number, z: number, room: number): boolean
+	local ax, _, az = Places.leapAt(0.72)
+	local B = Places.LANDING
+	local dx, dz = B.x - ax, B.z - az
+	local t = math.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
+	return (x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2 < (16 + room) ^ 2
+end
+
 -- Whether a plant reaching `room` may stand at (x, z).
 function Jungle.clear(x: number, z: number, room: number): boolean
 	if Valley.inward(x, z) < 16 then
@@ -85,7 +95,7 @@ function Jungle.plants(): { Plant }
 			else
 				continue
 			end
-			if not Jungle.clear(x, z, room) then
+			if not Jungle.clear(x, z, room) or ((kind == "tree" or kind == "palm") and landing(x, z, room)) then
 				if kind == "tree" and Jungle.clear(x, z, 0) then
 					kind = "fern"
 				else

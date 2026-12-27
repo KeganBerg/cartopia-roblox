@@ -412,4 +412,13 @@ export const ROLL_CARS = [
     // (Its rims, seats and whitewalls: carTrim.ts's CarStyle, put in by tools/servicecars/apply.mjs.)
     wheels: { rim: 'classic', band: true, seat: '#c8372d' },
   },
+
+  // The Temple of the Stone Serpent's prize (Roblox only, Kegan's approved plan 2026-12-27; shown to
+  // him before the valley opens; shared/SideQuests "stoneserpent"): a low jade serpent of a supercar.
+  // PI 144. Never rolled, sold or in a crate.
+  {
+    id: 'basilisk', name: 'Basilisk', body: 'basilisk', geo: 'basiliskGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 160, grip: 132, weight: 18, skill: 'nitro', likes: ['glasstower', 'club', 'library'], colors: ['#148a5f', '#14342b', '#e8d9a8'],
+    shape: { len: 1.52, wid: 0.86, track: 0.404, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.08, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
 ]

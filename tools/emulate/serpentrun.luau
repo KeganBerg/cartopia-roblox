@@ -298,7 +298,7 @@ put(L.x, L.y + 3, L.z)
 step(1)
 press("Step inside")
 step(5)
-check(here() == Rules.ROOMS[FROM].id, `into room {FROM}`)
+check(here() == (Rules.ROOMS[FROM] or Rules.EXIT).id, `into room {FROM}`)
 print("parts", count())
 
 if FROM <= 1 then
@@ -418,7 +418,214 @@ if FROM <= 4 and TO >= 4 then
 	check(y > Rooms.SHAFT.ledge and v > 45, `the flood lifts you to the ledge ({math.floor(y)}, {math.floor(v)})`)
 	walk("cisterns", 0, Rooms.SHAFT.ledge, Rooms.OUT.cisterns.v - 3)
 	step(6)
-	print("then", here() or "outside")
+	check(here() == "watchers", "on to the watchers")
+end
+if FROM <= 5 and TO >= 5 then
+	print("parts", count())
+	local rails = Rules.rails(UID)
+	local m = Rules.mirror(UID)
+	-- Standing in the open, in the first one's sight.
+	walk("watchers", 18 * m, 0, 45)
+	step(9, 0.05)
+	local _, _, v = into()
+	check(math.abs(v - 8) < 2, "seen, and back to the way in")
+	for k, r in rails do
+		for n = 1, r.notches do
+			walk("watchers", r.u, 0, r.v + (n - 1) * Rules.WATCH.notch - 5)
+			press("Push", at("watchers", r.u, 3.4, r.v + (n - 1) * Rules.WATCH.notch - 3.9))
+			step(0.85, 0.05)
+		end
+		if k == 1 then
+			shot("watchers", at("watchers", -6 * m, 24, 20), at("watchers", 0, 0, 72))
+		end
+	end
+	walk("watchers", 5 * m, 0, 128)
+	step(9, 0.05)
+	local u
+	u, _, v = into()
+	check(math.abs(u - rails[3].u) < 2 and v > 120, `seen again: back to the last shield ({math.floor(v)})`)
+	walk("watchers", 0, 0, Rooms.OUT.watchers.v - 6)
+	step(3)
+	check(saved["serpent.watchers"] == 1, "past the watchers")
+	walk("watchers", 0, 0, Rooms.OUT.watchers.v - 3)
+	step(6)
+	check(here() == "halls", "on to the halls")
+end
+if FROM <= 6 and TO >= 6 then
+	print("parts", count())
+	local h = Rules.halls(UID)
+	-- The way through, worked out from the rules, then walked and pulled for real.
+	local first = { r = 1, i = Rules.hallCell(h.start, h.at[1]), at = h.at }
+	local function code(q)
+		return `{q.r}.{q.i}.{table.concat(q.at)}`
+	end
+	local seen, todo, k, last = { [code(first)] = true }, { first }, 1, nil
+	while todo[k] and not last do
+		local q = todo[k]
+		k += 1
+		if q.r == Rules.HALL_ROWS and h.rows[q.r][q.i].n and q.i - 2 + q.at[q.r] == h.goal then
+			last = q
+		end
+		for _, n in Rules.hallMoves(h, q.r, q.i, q.at) do
+			if not seen[code(n)] then
+				seen[code(n)] = true
+				n.from = q
+				table.insert(todo, n)
+			end
+		end
+	end
+	local way = {}
+	while last do
+		table.insert(way, 1, last)
+		last = last.from
+	end
+	local pulls, good = 0, true
+	for n, q in way do
+		if q.lever then
+			pulls += 1
+			local was = way[n - 1].at
+			press("Pull", at("halls", Rooms.hallU(q.i, was[q.r]) + Rooms.LEVER.u, 4, Rooms.hallRowV(q.r)))
+			if pulls == 2 then
+				step(0.7, 0.05)
+				local u, _, v = into()
+				shot("slide", at("halls", u - 26, 24, v - 24), at("halls", u, 2, v))
+			end
+			step(2.6, 0.05)
+			local u, _, v = into()
+			local r, i = Rooms.hallAt(u, v, q.at)
+			good = good and r == q.r and i == q.i
+		else
+			walk("halls", Rooms.hallU(q.i, q.at[q.r]), 0, Rooms.hallRowV(q.r) - 5)
+			step(0.2)
+		end
+		if n == 2 then
+			local u, _, v = into()
+			shot("model", at("halls", u, 8.5, v), at("halls", u, 3, v + 5))
+		end
+	end
+	check(good, `the rows carry you with them ({pulls} levers)`)
+	-- (Nothing solid in the way out of the last hall.)
+	walk("halls", 0, 0, Rooms.HALL.len - 8)
+	step(4)
+	check(saved["serpent.halls"] == 1, "out of the halls")
+	walk("halls", 0, 0, Rooms.OUT.halls.v - 3)
+	step(6)
+	check(here() == "heart", "on to the heart")
+end
+if FROM <= 7 and TO >= 7 then
+	print("parts", count())
+	local h = Rules.heart(UID)
+	local function tread(i)
+		local u, v = Rooms.heartAt((i - 1) % 5 + 1, (i - 1) // 5 + 1)
+		walk("heart", u, 0, v)
+		step(0.1)
+		walk("heart", u + 7, 0, v)
+		step(0.1)
+	end
+	tread(1)
+	tread(1)
+	step(92, 0.1)
+	step(1)
+	shot("heart", at("heart", 0, 26, 6), at("heart", 0, 0, 62))
+	-- Each stone of the way turned until the water runs through it.
+	local N = Rules.HEART
+	for n, i in h.path do
+		local cols, before, after = N, h.path[n - 1] or i - N, h.path[n + 1] or i + N
+		local function side(j)
+			local d = j - i
+			return if d == cols then 1 elseif d == 1 then 2 elseif d == -cols then 3 else 4
+		end
+		for _ = 1, 4 do
+			local open = Rules.sides(h.stones[i])
+			if open[side(before)] and open[side(after)] then
+				break
+			end
+			tread(i)
+			Rules.turn(h, i)
+		end
+		if n == 8 then
+			step(1)
+			shot("water", at("heart", 0, 26, 6), at("heart", 0, 0, 62))
+		end
+	end
+	step(3)
+	check(saved["serpent.heart"] == 1, "the water reaches the seal")
+	shot("seal", at("heart", 12, 14, 84), at("heart", 0, 3, 122))
+	walk("heart", 0, 0, Rooms.OUT.heart.v - 3)
+	step(6)
+	check(here() == "coil", "on to the way out")
+end
+if FROM >= 8 then
+	-- The drive out: the lift, the walls, too slow once, then up and off the top.
+	local CarDrive = emu.require(Client.CarDrive)
+	CarDrive.isActive = function()
+		return true
+	end
+	local function answer(result)
+		for _, f in answers do
+			f("escape", "", result)
+		end
+	end
+	local C = Rooms.COIL
+	print("parts", count())
+	shot("den", at("coil", 0, 8, 6), at("coil", 0, 9, 70))
+	walk("coil", 14, 0, C.V - 22)
+	step(5)
+	shot("lift", at("coil", 26, 9, C.V - 34), at("coil", 0, 2, C.V))
+	local function go()
+		check(press("Take the wheel"), "the wheel can be taken")
+		player:SetAttribute("SerpentRun", server:begin(UID, clockAt))
+		answer("go")
+	end
+	go()
+	step(0.3)
+	check(emu ~= nil and pg:FindFirstChild("ValeTimer", true) ~= nil, "the timer's up")
+	step(24)
+	shot("walls2", at("coil", 0, 60, 30), at("coil", 10, 40, 140))
+	player:SetAttribute("SerpentRun", nil)
+	server.runs[UID] = nil
+	answer("late")
+	step(3)
+	check(pg:FindFirstChild("ValeTimer", true) == nil, "and gone once it's over")
+	walk("coil", 14, 0, C.V - 22)
+	step(1)
+	go()
+	local over
+	for i = 0, C.END * 2 + 4 do
+		local u, y, v, yaw = Rooms.coilRoad(i / 2)
+		local p = at("coil", u, y + 3, v)
+		sync(CFrame.new(p) * CFrame.Angles(0, yaw + math.pi, 0))
+		over = server:drive(UID, p.X, p.Y, p.Z, true, clockAt)
+		if over then
+			break
+		end
+		step(0.1, 0.1)
+		if i == 150 then
+			local bu, by, bv = Rooms.coilRoad(i / 2 - 1.6)
+			local fu, fy, fv = Rooms.coilRoad(i / 2 + 2)
+			shot("road", at("coil", bu, by + 10, bv), at("coil", fu, fy + 3, fv))
+		end
+	end
+	check(over == "won" and saved["serpent.out"] == 1, "out at the top")
+	player:SetAttribute("SerpentRun", nil)
+	answer("won")
+	step(0.5, 0.05)
+	local A = Places.LAUNCH
+	put(A.x, A.y + 3, A.z)
+	step(0.3, 0.05)
+	check(CarDrive.carry ~= nil, "the leap starts")
+	local n = 0
+	while CarDrive.carry and n < 200 do
+		n += 1
+		if not CarDrive.carry(0.05, root) then
+			CarDrive.carry = nil
+		end
+		step(0.05, 0.05)
+	end
+	local B = Places.LANDING
+	check((root.CFrame.Position - Vector3.new(B.x, B.y + 3, B.z)).Magnitude < 3 and CarDrive.showCam == nil, `it lands in the glade after {n / 20} s`)
+	step(1)
+	check(workspace == nil or game.Workspace:FindFirstChild("Temple_coil") == nil, "the shaft's cleared away")
 end
 for _, l in log do
 	print("   ", l)

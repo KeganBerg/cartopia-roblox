@@ -24,6 +24,7 @@ local Folk = require(Shared:WaitForChild("IslandFolk")) :: any
 local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
 local DayNight = require(script.Parent.DayNight) :: any
 local Detail = require(script.Parent.Detail) :: any
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
 
 local LostValleyClient = {}
@@ -96,6 +97,7 @@ LostValleyClient.setLook = setLook
 
 -- Whether p is in the valley: over its ground, or this far along the tunnel (studs).
 local INSIDE_FROM = 300
+local RIVER_HEARD = 340 -- how far off the river can be heard
 function LostValleyClient.inside(p: Vector3): boolean
 	if not Valley.near(p.X, p.Z) then
 		return false
@@ -284,6 +286,25 @@ function LostValleyClient.start()
 	local near, gateNear = false, false
 	local lastPos: Vector3? = nil
 	local pull = 0
+	-- Its sounds in place of the season's outside: birds by day, and the river, softer the further off.
+	local riverNear, dayNow = 0, 1
+	pcall(function()
+		local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
+		local function here(share: () -> number): () -> number
+			return function(): number
+				return if lookOn and player:GetAttribute("ExploringTemple") ~= true then share() else 0
+			end
+		end
+		PlaceSounds.place("valley", here(function()
+			return 1
+		end))
+		PlaceSounds.place("valleyBirds", here(function()
+			return dayNow
+		end))
+		PlaceSounds.place("valleyRiver", here(function()
+			return riverNear
+		end))
+	end)
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		local char = player.Character
@@ -297,6 +318,11 @@ function LostValleyClient.start()
 			last = now
 			near = Valley.near(p.X, p.Z, 700)
 			setLook(LostValleyClient.inside(p))
+			if lookOn then
+				local d = Valley.off(Valley.RIVER, p.X, p.Z, RIVER_HEARD)
+				riverNear = math.clamp((RIVER_HEARD - d) / (RIVER_HEARD - 40), 0, 1)
+				dayNow = 1 - clock.nightAmount(clock.dayPhase())
+			end
 			Farmland.valley = lookOn or (near and Valley.inTunnel(p.X, p.Y, p.Z, 6) and (select(2, Valley.off(Valley.TUNNEL, p.X, p.Z, 24)) :: any) > INSIDE_FROM - 140)
 			if near and not Places then
 				Places = require(Shared:WaitForChild("ValleyPlaces")) :: any

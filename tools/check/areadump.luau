@@ -726,6 +726,35 @@ AREAS.clifflab = {
 		return out
 	end,
 }
+-- The Lost Valley (shared/LostValley, ValleyPlaces), and the Temple of the Stone Serpent's rooms far
+-- under it (shared/SerpentRooms: the pieces that never move). Ground: the valley's own; the rooms
+-- are closed hollows with none.
+AREAS.valley = {
+	pieces = function()
+		local Valley = emu.require(RS.Shared.LostValley)
+		local SINK = emu.require(RS.Shared.FarmProps).SINK
+		local out = {}
+		for _, s in emu.require(RS.Shared.ValleyPlaces).spots() do
+			local n = #out
+			framed(s.make(), out, s.x, s.y - SINK, s.z, s.yaw or 0)
+			for i = n + 1, #out do
+				local q = out[i]
+				q.floorAt = Valley.sample(q.x, q.z).h
+			end
+		end
+		return out
+	end,
+}
+AREAS.serpent = {
+	pieces = function()
+		local Rooms = emu.require(RS.Shared.SerpentRooms)
+		local out = {}
+		for id, r in Rooms.ROOMS do
+			framed(Rooms.pieces(id), out, r.x, r.y, r.z, 0)
+		end
+		return out
+	end,
+}
 
 -- A grown town (server/TownView: roads, lawns, square, the buildings of the showcase town, its
 -- cars) with the countryside the client draws round it (client/Countryside).
