@@ -753,6 +753,9 @@ local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
 local driftButton: GuiObject? = nil
 local driftWord: TextLabel? = nil
+local driftIcon: TextLabel? = nil
+-- The cliff lab's action button (client/LabRide): its picture for each word.
+local LAB_ICONS: { [string]: string } = { GLIDE = "☁️", ["LET GO"] = "🧲", BOUNCE = "⬆️", FLIP = "🔄" }
 local footText = "EXIT"
 local placeExitRow: () -> () = function() end
 
@@ -934,6 +937,9 @@ local function paintButtons()
 		if driftWord then
 			Ui.setText(driftWord, labAction or "DRIFT")
 		end
+		if driftIcon then
+			Ui.setText(driftIcon, (labAction and LAB_ICONS[labAction]) or "💨")
+		end
 		;(driftButton :: any).BackgroundColor3 = if driftOn then Color3.fromHex("#2ec5ff") else Color3.fromHex("#1b1f24")
 	end
 	local inCar = driving() and TownCamera.isWalking() and not TownCamera.isPaused()
@@ -1062,7 +1068,7 @@ local function makeButtons()
 		Visible = false,
 		Parent = gui,
 	}, { Ui.round(), Ui.stroke(3, Color3.fromHex("#2ec5ff")) })
-	Ui.text({ Text = "💨", TextSize = 26, Position = UDim2.new(0, 0, 0.5, -26), Size = UDim2.new(1, 0, 0, 32), Parent = driftB })
+	driftIcon = Ui.text({ Text = "💨", TextSize = 26, Position = UDim2.new(0, 0, 0.5, -26), Size = UDim2.new(1, 0, 0, 32), Parent = driftB })
 	driftWord = Ui.text({ Text = "DRIFT", TextSize = 12, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 16), Parent = driftB })
 	driftButton = driftB
 	driftB.InputBegan:Connect(function(input: InputObject)

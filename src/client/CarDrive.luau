@@ -39,13 +39,16 @@ local CarDrive = {}
 --   ground(dt, throttle, steer, speed): on the ground, any extra turn (drifting), radians;
 --   pose(): an extra turn of the drawn body round its middle (flips, the drift's slide);
 --   view(dt) (only client/LabRide): the camera's frame while it carries the car (its up and look,
---     under the wheels), so the view turns with a car on a wall or a ceiling. nil: the usual one.
+--     under the wheels), so the view turns with a car on a wall or a ceiling. nil: the usual one;
+--   at(root) (only client/LabRide): exactly where the root should be drawn. (The physics carries the
+--     root a further step on, so a car drawn there would shake against the camera.)
 export type Hooks = {
 	ride: (dt: number, root: BasePart, humanoid: Humanoid, throttle: number, steer: number) -> boolean,
 	air: (dt: number, throttle: number, steer: number) -> number,
 	ground: (dt: number, throttle: number, steer: number, speed: number) -> number,
 	pose: () -> CFrame?,
 	view: ((dt: number) -> CFrame?)?,
+	at: ((root: BasePart) -> CFrame?)?,
 }
 CarDrive.hooks = nil :: Hooks?
 -- Held on a race's grid until GO (client/LapRun): no throttle, the car stays put.
@@ -515,6 +518,9 @@ local function renderStep(dt: number)
 	end
 	dt = math.min(dt, 0.1)
 	local here = root.CFrame
+	if carried and CarDrive.hooks and CarDrive.hooks.at then
+		here = CarDrive.hooks.at(root) or here
+	end
 	if titleMount then
 		titleMount.CFrame = here
 	end
@@ -587,6 +593,14 @@ local function renderStep(dt: number)
 	params.FilterDescendantsInstances = if body then { character, body.copy } else { character }
 	local from = centre + over * 4
 	local hit = if carried and not frame then nil else workspace:Raycast(from, want - from, params)
+	-- (Never pulled in by the lab's coloured walls, which are see-through.)
+	for _ = 1, 4 do
+		if not (frame and hit and hit.Instance:GetAttribute("Phase")) then
+			break
+		end
+		params:AddToFilter(hit.Instance)
+		hit = workspace:Raycast(from, want - from, params)
+	end
 	if hit then
 		want = hit.Position + (from - want).Unit * 1.5
 	end

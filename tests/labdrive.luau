@@ -113,6 +113,13 @@ return function(test)
 		assert(s.fwd.z > 0.2, `facing +x, right is +z: {s.fwd.z}`)
 	end)
 
+	test("it backs up, and backs into a wall no further than its bumper", function()
+		local cast = room({ FLOOR, box(V(-40, 6, 0), V(1, 6, 30)) })
+		local s = start("road")
+		go(s, cast, 5, { throttle = -1 })
+		assert(s.pos.x < -28 and s.pos.x > -34, `{s.pos.x}`)
+	end)
+
 	test("Feather Field: a jump at speed lasts seconds and crosses the pit", function()
 		local a = math.rad(35)
 		local ramp = box(V(0, 0, 0) - V(-math.sin(a), math.cos(a), 0) * 1, V(30, 1, 20), a)
@@ -148,6 +155,13 @@ return function(test)
 		local ceiling, wall, round = false, false, 0
 		go(s, cast, 14, { throttle = 1 }, function(c)
 			assert(c.grounded, `fell off at {c.pos}`)
+			for _, q in { 5.5, -5.5 } do
+				-- Each pair of wheels stands on the steel: not in it, not over it.
+				local at = c.pos + c.up * (c.lift + 3) + c.fwd * q
+				local hit = cast(at, c.up * -6)
+				local gap = if hit then vector.magnitude(hit.pos - at) - 3 else 9
+				assert(math.abs(gap) < 0.45, `wheels {gap} off the steel at {c.pos}`)
+			end
 			ceiling = ceiling or (c.up.y < -0.98 and c.pos.y > 99)
 			wall = wall or (math.abs(c.up.x) > 0.98 and c.pos.x > 82)
 			if ceiling and c.up.y > 0.98 and c.pos.y < 0.5 then
@@ -238,7 +252,7 @@ return function(test)
 		local t = start("phase")
 		t.colour = "blue"
 		go(t, cast, 4, { throttle = 1 })
-		assert(t.pos.x < 59 - 7 and t.pos.x > 45, `stopped at its bumper: {t.pos.x}`)
+		assert(t.pos.x < 59 - 5 and t.pos.x > 48, `stopped at its bumper: {t.pos.x}`)
 	end)
 
 	test("it slides along a wall it meets at an angle, and its doors stay out", function()

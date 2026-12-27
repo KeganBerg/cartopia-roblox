@@ -20,7 +20,8 @@ export type Cast = (from: vector, way: vector, colour: string?) -> Hit?
 export type Input = { throttle: number, steer: number, action: boolean }
 export type State = {
 	mode: Mode,
-	pos: vector, -- under the wheels
+	pos: vector, -- what it drives on, under its middle
+	lift: number, -- how far the wheels hold its middle over that, in the hollow of a curve
 	up: vector,
 	fwd: vector,
 	head: vector, -- in the air: the way over the ground it's heading
@@ -49,7 +50,8 @@ LabDrive.BOUNCE = 63 -- a plain bounce: 10 studs up
 LabDrive.BIG_BOUNCE = 84 -- held as it lands: 18 studs up
 
 local MIDDLE = 2.5 -- the car's middle over its wheels; it turns over round this
-local HALF = 8 -- middle to bumper
+local HALF = 6 -- middle to bumper
+local AXLE = 5.5 -- middle to each pair of wheels
 local SIDE = 3.6 -- middle to door
 local FOOT = 3 -- how far over the wheels the ground ray starts
 local STEP = 1 / 60
@@ -78,6 +80,7 @@ function LabDrive.new(mode: Mode, pos: vector, fwd: vector): State
 	return {
 		mode = mode,
 		pos = pos,
+		lift = 0,
 		up = UP,
 		fwd = f,
 		head = f,
@@ -113,6 +116,8 @@ function LabDrive.drop(s: State)
 		-- Nose straight up (or down) a wall: it tips back onto its wheels facing the wall (or away).
 		s.head = unit(onto(s.up, sky) * -math.sign(vector.dot(s.fwd, sky)), s.head)
 	end
+	s.pos += s.up * s.lift
+	s.lift = 0
 	local v = s.fwd * s.feel.speed
 	s.rise = vector.dot(v, sky)
 	s.feel.speed = vector.dot(v, s.head)
@@ -189,7 +194,23 @@ local function groundStep(s: State, dt: number, input: Input, cast: Cast)
 		return
 	end
 	s.pos = h.pos
-	s.up = unit(s.up + (h.normal - s.up) * (1 - math.exp(-30 * dt)), h.normal)
+	-- It stands on its front and back wheels, so on a curve it spans the hollow instead of its nose
+	-- going into the steel.
+	local normal, lift = h.normal, 0
+	local ends = {}
+	for i, q in { 1, -1 } do
+		local e = cast(s.pos + s.up * (FOOT + s.lift) + s.fwd * (q * AXLE), s.up * -(FOOT * 2 + s.lift), s.colour)
+		if e and vector.dot(e.normal, h.normal) > STEEP then
+			ends[i] = e.pos
+		end
+	end
+	if ends[1] and ends[2] then
+		local along = unit(ends[1] - ends[2], s.fwd)
+		normal = unit(onto(h.normal, along), h.normal)
+		lift = math.max(vector.dot((ends[1] + ends[2]) / 2 - h.pos, normal), 0)
+	end
+	s.lift += (lift - s.lift) * (1 - math.exp(-40 * dt))
+	s.up = unit(s.up + (normal - s.up) * (1 - math.exp(-60 * dt)), normal)
 	s.fwd = unit(onto(s.fwd, s.up), s.fwd)
 end
 

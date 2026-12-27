@@ -60,10 +60,15 @@ local function cast(from: any, way: any, colour: string?): any
 	return nil
 end
 
-local function put(root: BasePart, humanoid: Humanoid)
+-- Where the root goes: the car stands on its wheels under it.
+local function stand(root: BasePart, humanoid: Humanoid): CFrame
 	local up, fwd = v3(state.up), v3(state.fwd)
-	local at = v3(state.pos) + up * (root.Size.Y / 2 + humanoid.HipHeight)
-	root.CFrame = CFrame.lookAt(at, at + fwd, up)
+	local at = v3(state.pos) + up * (state.lift + root.Size.Y / 2 + humanoid.HipHeight)
+	return CFrame.lookAt(at, at + fwd, up)
+end
+
+local function put(root: BasePart, humanoid: Humanoid)
+	root.CFrame = stand(root, humanoid)
 	root.AssemblyLinearVelocity = v3(LabDrive.velocity(state))
 	root.AssemblyAngularVelocity = Vector3.zero
 end
@@ -111,6 +116,11 @@ local hooks = {
 		return nil
 	end,
 	view = view,
+	at = function(root: BasePart): CFrame?
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		return if state and humanoid then stand(root, humanoid) else nil
+	end,
 }
 
 local function sayAction(mode: string?)
@@ -192,7 +202,8 @@ function LabRide.stop()
 			local flat = v3(s.fwd) * Vector3.new(1, 0, 1)
 			local nose = if flat.Magnitude > 0.1 then flat.Unit else v3(s.head)
 			local over = root.Size.Y / 2 + humanoid.HipHeight
-			local at = v3(s.pos) + Vector3.new(0, over, 0)
+			-- (Off a wall or a ceiling: into the room, clear of it, and down from there.)
+			local at = if s.up.Y > 0.6 then v3(s.pos) + Vector3.new(0, over, 0) else v3(s.pos) + v3(s.up) * (over + 2)
 			root.CFrame = CFrame.lookAt(at, at + nose)
 		end
 	end
