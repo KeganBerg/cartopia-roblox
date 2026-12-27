@@ -31,6 +31,18 @@ swap(
     "\tif UserInputService:GetFocusedTextBox() then\n\t\tmove = Vector3.zero\n\tend\n\tif CarDrive.held then",
     "\tif (_G :: any).StMove then\n\t\tmove = (_G :: any).StMove(root) or move\n\tend\n\tif CarDrive.held then",
 )
+# The Basilisk's own model is only there after a publish: the Hellhound stands in for it.
+c = root / "src/shared/Models/Catalog.luau"
+s = c.read_text(encoding="utf-8")
+if '"basilisk"' not in s and "basilisk =" not in s:
+    end = s.rindex("return ")
+    s = s[:end] + """for _, t in Catalog :: any do
+	if type(t) == "table" and t.hellhound ~= nil and t.basilisk == nil then
+		t.basilisk = t.hellhound
+	end
+end
+""" + s[end:]
+    c.write_text(s, encoding="utf-8", newline="\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaSerpentCheck"

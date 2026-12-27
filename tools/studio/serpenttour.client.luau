@@ -134,4 +134,16 @@ on("StDo", function(what)
 		_G.StMove = nil
 	end
 end)
+-- A local build has the old far copy of the land, from before the valley: a publish makes it afresh.
+task.spawn(function()
+	while true do
+		local far = workspace:FindFirstChild("Horizon")
+		for _, p in if far then far:GetDescendants() else {} do
+			if p:IsA("BasePart") and (p.Position - Vector3.new(-6700, p.Position.Y, 6700)).Magnitude < 1600 then
+				p.LocalTransparencyModifier = 1
+			end
+		end
+		task.wait(2)
+	end
+end)
 print("STOUR client ready")
