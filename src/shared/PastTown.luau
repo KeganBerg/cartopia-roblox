@@ -82,7 +82,7 @@ Town.SHOPS = {
 	shop("S", -253.8, 28, 1, "TAILOR", "55tailor", TAN, DARK, "#35507e", "wood", S_, "key", "#6db8ff", { side = -1, year = "1919" }),
 	-- South side, east, past the Starlight Diner.
 	shop("S", 171, 28, 1, "GROCER", "55grocer", OX, STONE, "#3f6b3a", "awning", T, "arch", "#7dff8a", { side = -1, stripe = { "#3f8a3a", "#f8f1e2" }, extra = "fruit" }),
-	shop("S", 200.6, 28, 2, "PHARMACY", "55chemist", SAND, DARK, "#1f7a73", "tile", R, "flat", "#6dffe0", { blade = "DRUGS", tc = "#d4fff5" }),
+	shop("S", 200.6, 28, 2, "PHARMACY", "55chemist", SAND, DARK, "#1f7a73", "tile", R, "flat", "#6dffe0", { blade = "SODA", tc = "#d4fff5" }),
 	shop("S", 229.2, 26, 1, "TOYS", "55toys", RUST, STONE, "#c8872d", "awning", S_, "arch", "#ffb84d", { stripe = { "#e0a02f", "#fff6e0" }, year = "1930", extra = "bikes" }),
 	shop("S", 255.8, 24, 1, "WATCHES", "55watches", PLUM, IVORY, "#2b2f4a", "wood", R, "key", "#ffe07a", { side = 1, extra = "bench" }),
 	-- The Avenue, north of the square: past the Telephone Exchange (west) and before the Herald (east).
