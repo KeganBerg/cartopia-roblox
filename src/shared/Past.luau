@@ -58,9 +58,10 @@ function Past.clock(t: number): string
 	return string.format("%d:%02d PM", if hh > 12 then hh - 12 else hh, m % 60)
 end
 
--- The town clock's phase (shared/DayClock's: 0 = noon, 0.5 = midnight) to draw the sky at.
+-- The town clock's phase (game/clock's: 0 = noon, 0.5 = midnight) to draw the sky at: a long summer
+-- sunset for the first couple of hours, then the stars, deep night as the Motor Show starts.
 function Past.phase(t: number): number
-	return (Past.hour(t) - 12) / 24
+	return 0.232 + 0.268 * Past.through(t) ^ 1.3
 end
 
 return Past

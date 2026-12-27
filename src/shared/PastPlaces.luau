@@ -454,7 +454,7 @@ local function diner(out: Out)
 	for _, s in { -1, 1 } do
 		put("EatPole", eu + s * 1.6, 12, -4, 0.7, 24, 0.7, CH, "Metal", SOLID())
 	end
-	put("EatFoot", eu, 0.6, -4, 5.4, 1.2, 2.4, "#a79e8d", "Concrete", SOLID())
+	put("EatFoot", eu, 0.6, -4, 5.4, 1.2, 1.6, "#a79e8d", "Concrete", SOLID())
 	for i, ch in { "E", "A", "T" } do
 		local ly = 26 - (i - 1) * 5.4
 		local p = put("EatBoard", eu, ly, -4, 5.2, 5, 1.4, RED, "Metal", words({ text = ch, tc = "#fff1c9", glow = true, both = true, pad = 0.06 }))
@@ -1308,6 +1308,28 @@ local function welcome(out: Out)
 	end
 end
 
+-- The road home at the other end of town (shared/PastTrip.GATE): an arch over the road like the
+-- welcome's, its board lit, and the ring of light under it (client/Past).
+Places.GATE = { a = 712, b = 0, yaw = HALF_PI }
+local function gate(out: Out)
+	local put = maker(out)
+	for _, s in { -1, 1 } do
+		put("GateFoot", s * 25, 1.4, 0, 5, 2.8, 5, STONE, "Limestone", SOLID())
+		put("GatePost", s * 25, 18, 0, 3, 32, 3, STONE, "Limestone", SOLID())
+		put("GateCap", s * 25, 34.4, 0, 4.4, 1, 4.4, "#2f5a50", "Wood", BOTH())
+		box(out, "GateLamp", "Ball", s * 25, 36.4, 0, 2.6, 2.6, 2.6, "#fff4d6", "Neon", BOTH({ lamp = "#ffdf9e" }))
+		for _, y in { 8, 16, 24 } do
+			put("GateBand", s * 25, y, 0, 3.4, 0.5, 3.4, "#d9b45a", "Metal", NEAR())
+		end
+	end
+	put("GateBoard", 0, 38, 0, 46, 7, 1, "#2f5a50", "Wood", words({ text = "BACK TO TODAY", tc = "#fff1c9", glow = true, both = true, pad = 0.12 }))
+	put("GateBeam", 0, 33.6, 0, 47, 1, 1.8, "#d9b45a", "Metal", BOTH())
+	put("GateBoardTop", 0, 41.8, 0, 46.4, 0.7, 1.6, "#d9b45a", "Metal", BOTH())
+	for _, v in { -0.95, 0.95 } do
+		Kit.bulbs(out, { -22, 42.6, v }, { 22, 42.6, v }, 2.2, "#ffdf9e", 0.7)
+	end
+end
+
 -- ---- Everything ---------------------------------------------------------------------------------
 
 type AddSpot = (string, number, number, number, number?, () -> Out, number?) -> any
@@ -1341,6 +1363,7 @@ function Places.spots(spot: AddSpot)
 	place("barn", Places.BARN, 230, barn)
 	place("tower", Places.TOWER, 260, waterTower)
 	place("welcome", Places.WELCOME, 220, welcome)
+	place("gate", Places.GATE, 260, gate)
 end
 
 return Places

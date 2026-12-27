@@ -564,6 +564,7 @@ function Route55.spots(): { { [string]: any } }
 	end
 	add("ruin", S0 + 890, ruin, true)
 	add("speedsign", Route55.SIGN, speedSign, true)
+	out[#out].tag = "route55:speed" -- (client/Past writes its figures.)
 	add("line", Route55.LINE, line, true)
 	add("sandbed", (Route55.SAND + Route55.LENGTH) / 2, function(list)
 		sand(list, Route55.LENGTH - Route55.SAND)

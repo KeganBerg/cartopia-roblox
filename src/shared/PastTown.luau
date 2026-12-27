@@ -71,20 +71,20 @@ Town.SHOPS = {
 	shop("N", -218.4, 26, 1, "BAKERY", "55bakery", CREAM, DARK, "#b5663a", "awning", R, "flat", "#ffb84d", { stripe = { "#d98a3d", "#fff3dc" }, extra = "bench" }),
 	shop("N", -248, 30, 2, "HOTEL VELORA", "55hotel", RUST, STONE, "#5a2f3a", "tile", T, "key", "#ff6a5a", { side = 1, blade = "HOTEL" }),
 	-- North side, east of the square, past the Quill Motor Works.
-	shop("N", 175, 28, 1, "RECORDS", "55records", GREY, IVORY, "#7a3a8c", "tile", "deco", "flat", "#c58bff", { side = 1, blade = "MUSIC", tc = "#ecd9ff" }),
-	shop("N", 204.6, 28, 2, "FIVE AND DIME", "55dime", BRICK, STONE, "#b8372f", "awning", T, "arch", "#ff6a5a", { stripe = { "#c8372d", "#fff1d8" }, extra = "gumball" }),
-	shop("N", 232.2, 24, 1, "SHOES", "55shoes", SAND, DARK, "#3f5f4a", "wood", S_, "flat", "#7dff8a", { year = "1924" }),
-	shop("N", 259.8, 28, 2, "CYCLES", "55cycles", PLUM, STONE, "#1f6f8b", "wood", R, "key", "#6db8ff", { side = -1, extra = "bikes" }),
+	shop("N", 169, 28, 1, "RECORDS", "55records", GREY, IVORY, "#7a3a8c", "tile", "deco", "flat", "#c58bff", { side = 1, blade = "MUSIC", tc = "#ecd9ff" }),
+	shop("N", 198.6, 28, 2, "FIVE AND DIME", "55dime", BRICK, STONE, "#b8372f", "awning", T, "arch", "#ff6a5a", { stripe = { "#c8372d", "#fff1d8" }, extra = "gumball" }),
+	shop("N", 226.2, 24, 1, "SHOES", "55shoes", SAND, DARK, "#3f5f4a", "wood", S_, "flat", "#7dff8a", { year = "1924" }),
+	shop("N", 253.8, 28, 2, "CYCLES", "55cycles", PLUM, STONE, "#1f6f8b", "wood", R, "key", "#6db8ff", { side = -1, extra = "bikes" }),
 	-- South side, west, past the Bijou.
-	shop("S", -167, 30, 2, "TELEVISIONS", "55tv", GREY, IVORY, "#24506b", "tile", "deco", "flat", "#6db8ff", { extra = "tvs", tc = "#d6efff", blade = "RADIO" }),
-	shop("S", -197.6, 28, 1, "FLOWERS", "55flowers", CREAM, DARK, "#5b7f3f", "awning", R, "arch", "#7dff8a", { stripe = { "#5f9a48", "#fff6e4" }, extra = "flowers" }),
-	shop("S", -227.2, 28, 2, "BOOKS", "55books", BRICK, STONE, "#5d3b2a", "wood", T, "arch", "#ffb84d", { extra = "bench", ghost = "READ\nMORE" }),
-	shop("S", -256.8, 28, 1, "TAILOR", "55tailor", TAN, DARK, "#35507e", "wood", S_, "key", "#6db8ff", { side = -1, year = "1919" }),
+	shop("S", -164, 30, 2, "TELEVISIONS", "55tv", GREY, IVORY, "#24506b", "tile", "deco", "flat", "#6db8ff", { extra = "tvs", tc = "#d6efff", blade = "RADIO" }),
+	shop("S", -194.6, 28, 1, "FLOWERS", "55flowers", CREAM, DARK, "#5b7f3f", "awning", R, "arch", "#7dff8a", { stripe = { "#5f9a48", "#fff6e4" }, extra = "flowers" }),
+	shop("S", -224.2, 28, 2, "BOOKS", "55books", BRICK, STONE, "#5d3b2a", "wood", T, "arch", "#ffb84d", { extra = "bench", ghost = "READ\nMORE" }),
+	shop("S", -253.8, 28, 1, "TAILOR", "55tailor", TAN, DARK, "#35507e", "wood", S_, "key", "#6db8ff", { side = -1, year = "1919" }),
 	-- South side, east, past the Starlight Diner.
-	shop("S", 180, 28, 1, "GROCER", "55grocer", OX, STONE, "#3f6b3a", "awning", T, "arch", "#7dff8a", { side = -1, stripe = { "#3f8a3a", "#f8f1e2" }, extra = "fruit" }),
-	shop("S", 209.6, 28, 2, "PHARMACY", "55chemist", SAND, DARK, "#1f7a73", "tile", R, "flat", "#6dffe0", { blade = "DRUGS", tc = "#d4fff5" }),
-	shop("S", 238.2, 26, 1, "TOYS", "55toys", RUST, STONE, "#c8872d", "awning", S_, "arch", "#ffb84d", { stripe = { "#e0a02f", "#fff6e0" }, year = "1930", extra = "bikes" }),
-	shop("S", 264.8, 24, 1, "WATCHES", "55watches", PLUM, IVORY, "#2b2f4a", "wood", R, "key", "#ffe07a", { side = 1, extra = "bench" }),
+	shop("S", 171, 28, 1, "GROCER", "55grocer", OX, STONE, "#3f6b3a", "awning", T, "arch", "#7dff8a", { side = -1, stripe = { "#3f8a3a", "#f8f1e2" }, extra = "fruit" }),
+	shop("S", 200.6, 28, 2, "PHARMACY", "55chemist", SAND, DARK, "#1f7a73", "tile", R, "flat", "#6dffe0", { blade = "DRUGS", tc = "#d4fff5" }),
+	shop("S", 229.2, 26, 1, "TOYS", "55toys", RUST, STONE, "#c8872d", "awning", S_, "arch", "#ffb84d", { stripe = { "#e0a02f", "#fff6e0" }, year = "1930", extra = "bikes" }),
+	shop("S", 255.8, 24, 1, "WATCHES", "55watches", PLUM, IVORY, "#2b2f4a", "wood", R, "key", "#ffe07a", { side = 1, extra = "bench" }),
 	-- The Avenue, north of the square: past the Telephone Exchange (west) and before the Herald (east).
 	shop("W", -151, 24, 1, "CAMERAS", "55cameras", CREAM, DARK, "#4a4f5a", "wood", S_, "flat", "#ffb84d", { year = "1927" }),
 	shop("W", -177, 25, 2, "FURNITURE", "55sofas", BRICK, STONE, "#6b3f5a", "awning", T, "key", "#c58bff", { side = -1, stripe = { "#8a5a7a", "#fbf0e4" } }),
@@ -268,7 +268,7 @@ local function kerbside(out: Out, ca: number, cb: number, on: string, from: numb
 		elseif k == 6 and seed % 2 == 0 then
 			Kit.mailbox(out, u, WALK, v, toRoad + math.pi)
 		elseif k == 6 and not byDoor(on, p, 7) then
-			local bu, bv = at(p, 0.6)
+			local bu, bv = at(p, 0.1)
 			Kit.phoneBooth(out, bu, WALK, bv, toRoad + math.pi)
 		else
 			Kit.meter(out, u, WALK, v, toRoad)
@@ -297,13 +297,14 @@ local function mainStreet(list: { Spot })
 				local out: Out = {}
 				slab(out, "Road", ca, 0, a0, a1, -MAIN, MAIN, 0, 0.8, ASPHALT, "Asphalt")
 				dashes(out, ca, 0, "a", a0 + (if sa > 0 and i == 0 then 10 else 0), a1 - (if sa < 0 and i == 0 then 10 else 0), 0)
-				-- Parking bays along both kerbs, slanted in as they were.
+				-- Parking bays along both kerbs, a car's length each (shared/PastLife parks in them).
 				for _, sb in { -1, 1 } do
 					local k = a0 + (if sa > 0 and i == 0 then 20 else 9)
 					while k < a1 - (if sa < 0 and i == 0 then 20 else 4) do
-						local p = slab(out, "BayLine", ca, 0, k - 0.18, k + 0.18, sb * (MAIN - 4.6) - 4.4, sb * (MAIN - 4.6) + 4.4, 0.05, 0.1, WHITE, "SmoothPlastic", { solid = false, lod = "near" })
-						p.ry = sb * 0.45
-						k += 11
+						slab(out, "BayLine", ca, 0, k - 0.18, k + 0.18, sb * (MAIN - 4.3) - 3.7, sb * (MAIN - 4.3) + 3.7, 0.05, 0.1, WHITE, "SmoothPlastic", { solid = false, lod = "near" })
+						-- (Its corner's marked along the road too, as a T.)
+						slab(out, "BayTee", ca, 0, k - 1.6, k + 1.6, sb * (MAIN - 8) - 0.18, sb * (MAIN - 8) + 0.18, 0.05, 0.1, WHITE, "SmoothPlastic", { solid = false, lod = "near" })
+						k += 20
 					end
 				end
 				walk(out, ca, 0, a0, a1, -MAIN - MAIN_WALK - 1, -MAIN, "b1")

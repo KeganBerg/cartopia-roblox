@@ -3631,6 +3631,21 @@ do
 			warn(`Comet Vault: {vale}`)
 		end
 	end
+	-- Route 55 and Velora in 1955 (server/Past, shared/PastTrip): the trip there and back, a car of
+	-- the time lent while they're there. Shut until the whole secret's ready (shared/Past.OPEN).
+	do
+		local G = GetIn :: any
+		local okP, errP = pcall((require(script.Past) :: any).start, remotes, {
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+		})
+		if not okP then
+			warn(`Velora 1955: {errP}`)
+		end
+	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
 	-- (its quest "manor" pays the prize).
 	do

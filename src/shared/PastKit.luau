@@ -879,4 +879,33 @@ function Past.house(out: Out, h: House)
 	end
 end
 
+-- The ring of light people come and go through time by (client/Past opens and turns it): its frame
+-- is its middle, facing +z, RING studs in radius. The rim, a lighter one inside it and the pane of
+-- light they frame; then the arms of the swirl, which turn on their own.
+Past.RING = 16
+function Past.ring(): (Out, Out)
+	local still: Out, turning: Out = {}, {}
+	local R = Past.RING
+	local n = 44
+	for i = 0, n - 1 do
+		local an = i / n * math.pi * 2
+		local c, s = math.cos(an), math.sin(an)
+		box(still, "RingRim", "Cylinder", c * R, s * R, 0, 2 * math.pi * R / n + 0.5, 1.5, 1.5, "#e9b25c", "Neon", { rz = an + HALF_PI })
+		box(still, "RingInner", "Cylinder", c * (R - 1.7), s * (R - 1.7), 0, 2 * math.pi * (R - 1.7) / n + 0.3, 0.5, 0.5, "#8fd6d2", "Neon", { rz = an + HALF_PI })
+	end
+	box(still, "RingLight", "Cylinder", 0, 0, -0.4, 0.3, R * 2 - 3, R * 2 - 3, "#e8c890", "Neon", { ry = HALF_PI, t = 0.55 })
+	for arm = 0, 5 do
+		for k = 0, 13 do
+			local f = k / 13
+			local r = 1.2 + (R - 3.4) * f
+			local an = arm / 6 * math.pi * 2 + f * 2.7
+			local len = 1.2 + 2.6 * f
+			-- (Each lies along the spiral: mostly round, a little outward.)
+			box(turning, "RingArm", "Egg", math.cos(an) * r, math.sin(an) * r, 0.2, len, 0.35 + 0.75 * f, 0.5, if arm % 2 == 0 then "#e9b25c" else "#8fd6d2", "Neon", { rz = an + HALF_PI - 0.35, t = 0.15 + 0.35 * f })
+		end
+	end
+	box(turning, "RingHeart", "Ball", 0, 0, 0.2, 3, 3, 3, "#f0d6a0", "Neon")
+	return still, turning
+end
+
 return Past

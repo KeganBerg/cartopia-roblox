@@ -730,6 +730,7 @@ function Farmland.start()
 					close = s.close,
 					midAt = if s.hill then HILL_MID else nil,
 					outMid = if s.hill then HILL_OUT_MID else nil,
+					tag = s.tag,
 				})
 			end
 		end

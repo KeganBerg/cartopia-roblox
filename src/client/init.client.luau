@@ -402,6 +402,8 @@ local LATE = {
 	"Vale", -- the Comet Vault under Hollowmere Lodge: its pins, puzzles, caves and the drive out
 	"SnowQuests", -- the resort's quests: the lost skier's flare, the cocoa tray, the snowplough
 	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
+	"Past", -- Route 55 and the trip to Velora in 1955: the jump, its evening, the way home
+	"PastLife", -- and the people and cars of 1955
 	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }
 local LATE_BUDGET = 0.01 -- seconds of them started per frame
