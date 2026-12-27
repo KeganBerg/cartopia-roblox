@@ -14,6 +14,7 @@ local Scenery = require(script.Parent.Scenery)
 local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
 local ShapesWait = require(script.Parent.Parent.ShapesWait)
+local TownNeeds = require(script.Parent.Parent.TownNeeds)
 local GlobeCrown = require(script.Parent.GlobeCrown)
 local Pictures = require(script.Parent.Parent.Pictures)
 local Paint = require(script.Parent.Paint)
@@ -153,13 +154,51 @@ local function venueOnly(): { [number]: boolean }
 	return set
 end
 
+-- The packs these models' meshes are in (names as in shared/TownNeeds), but for a car's mod packs
+-- and the far land's, which load at their own time.
+local function assetsFor(names: { string }): { [number]: boolean }
+	local want: { [string]: boolean } = {}
+	for _, name in names do
+		want[name] = true
+	end
+	local set: { [number]: boolean } = {}
+	for name, parts in Catalog.MODELS do
+		if TownNeeds.has(want, name) then
+			for _, p in parts do
+				local m = p[1] == "m" and Meshes.MESHES[p[13]]
+				if m and m.asset ~= 0 and not (m :: any).lazy and not (m :: any).late then
+					set[m.asset] = true
+				end
+			end
+		end
+	end
+	return set
+end
+
+-- Puts these models' packs ahead of the rest still to load (server only, once Builder.loadMeshes has
+-- asked for them). Returns whether they're all in, to be asked again until they are: false for good
+-- if one of them failed, so whoever waits on it needs another way out.
+function Builder.fetchFirst(names: { string }): () -> boolean
+	local set = assetsFor(names)
+	Insert.hurry(set)
+	return function()
+		for asset in set do
+			if packState[asset] ~= "done" then
+				return false
+			end
+		end
+		return true
+	end
+end
+
 -- Loads every uploaded mesh pack (server only: InsertService). Waits for all of them, up to
 -- timeout seconds, calling progress(done, total) as each one finishes. Safe to call more than once.
 -- playable is called once, as soon as players' towns can be drawn: when they're all in, or when a
 -- few slow packs are holding up the rest (shared/ShapesWait). The clients' library is up by then, and
 -- what's still coming reaches it as it lands; a town drawn meanwhile with stand-in boxes is drawn
--- again (TownView.redrawBoxed).
-function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: number) -> ())?, playable: (() -> ())?)
+-- again (TownView.redrawBoxed). first: models whose packs are asked for before the others (as
+-- Builder.fetchFirst).
+function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: number) -> ())?, playable: (() -> ())?, first: { string }?)
 	local byAsset: { [number]: boolean } = {}
 	local venues = venueOnly()
 	for _, m in Meshes.MESHES do
@@ -171,8 +210,13 @@ function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: n
 		end
 	end
 	local list = {}
+	local ahead = if first then assetsFor(first) else {}
 	for asset in byAsset do
-		table.insert(list, asset)
+		if ahead[asset] then
+			table.insert(list, 1, asset)
+		else
+			table.insert(list, asset)
+		end
 	end
 	local total = #list
 	local left = total
@@ -729,6 +773,7 @@ function Builder.useLibrary(timeout: number?): boolean
 			Builder.meshVersion += 1
 		end
 	end)
+	Builder.meshVersion += 1 -- (What was tried before the library came can be tried again.)
 	return true
 end
 

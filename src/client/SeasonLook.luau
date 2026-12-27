@@ -202,7 +202,7 @@ local function whenMeshes(again: () -> ())
 	local v = Builder.meshVersion
 	task.spawn(function()
 		while Builder.meshVersion == v do
-			task.wait(5)
+			task.wait(0.5)
 		end
 		again()
 	end)

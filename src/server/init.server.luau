@@ -638,7 +638,14 @@ task.spawn(function()
 		-- (Players in, towns drawn: a few slow files don't hold them up.)
 		meshesReady = true
 		workspace:SetAttribute("ShapesPlayable", true)
-	end)
+		;(require(ReplicatedStorage.Shared.Models:WaitForChild("Insert")) :: any).picturesFirst()
+	end, (function()
+		-- (A new player's town first: nobody's save has been read yet.)
+		local TownNeeds = require(ReplicatedStorage.Shared:WaitForChild("TownNeeds")) :: any
+		return TownNeeds.names(TownNeeds.STARTER, function()
+			return 1
+		end)
+	end)())
 	workspace:SetAttribute("ShapesSeconds", math.floor((os.clock() - BOOT) * 10) / 10)
 	workspace:SetAttribute("ShapesReady", true)
 	-- The far land past the countryside (client/Horizon) starts loading now, ahead of the race
@@ -1912,6 +1919,13 @@ local function joinPlayer(player: Player)
 		return
 	end
 	note(string.format("open %.1fs", os.clock() - joinAt))
+	-- In a new server: their own town's 3D shapes before the rest of the game's (claim draws it once
+	-- they're in).
+	if not meshesReady then
+		pcall(function()
+			TownView.fetchFirst(towns:snapshot(player.UserId).save)
+		end)
+	end
 	-- Their cars' mod and custom-panel meshes, loading from now: the town is drawn with them the
 	-- first time, before the loading screen lifts. (In a server that hadn't loaded them yet, every
 	-- modded car was drawn plain and then drawn again once its meshes came in: ~5,400 parts arriving
@@ -3059,10 +3073,16 @@ local function claim(player: Player, want: any): (number?, string?)
 		have = nil
 	end
 	-- In a server that has only just started, its 3D shapes may still be coming in: the town is
-	-- drawn once they're in, so it has no stand-in boxes (the Claim banner shows how far along).
+	-- drawn once its own are, so it has no stand-in boxes, while the rest of the game's follow
+	-- (the loading screen stays up for those). If one of its own fails, once the rest are in.
 	local start = os.clock()
-	while not meshesReady and os.clock() - start < 45 do
-		task.wait(0.2)
+	if not meshesReady then
+		local okNeeds, townIn = pcall(function()
+			return TownView.fetchFirst(towns:snapshot(player.UserId).save)
+		end)
+		while not meshesReady and not (okNeeds and townIn()) and os.clock() - start < 45 do
+			task.wait(0.05)
+		end
 	end
 	if not player.Parent then
 		return nil, "left"
