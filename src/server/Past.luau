@@ -21,6 +21,7 @@ local Metro = shared("Metro")
 local Past = shared("Past")
 local Route55 = shared("Route55")
 local Trip = shared("PastTrip")
+local OldTown = shared("OldTown")
 
 local Server = {}
 Server.__index = Server
@@ -153,6 +154,7 @@ export type LiveOpts = {
 	rentalOpts: any,
 	walk: (Player) -> (), -- out of the car, on foot
 	arrived: ((Player) -> ())?, -- got to 1955
+	ready: ((Player, Vector3) -> ())?, -- has the ground at a spot built and streamed to them (yields)
 	home: ((Player) -> boolean)?, -- true: the end of the mystery; driven home fast in the Tomorrow (server/PastCase)
 }
 
@@ -214,6 +216,20 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 					opts.arrived(player)
 				end
 			elseif action == "back" then
+				-- (Today's hills have streamed out while they were away, and in the light of the way
+				-- home they're sent for before the car is even gone.)
+				if opts.ready then
+					local spot: Vector3
+					if told == "home" then
+						local x, y, z = OldTown.home()
+						spot = Vector3.new(x, y, z)
+					else
+						local u, v = Route55.point(Trip.HOME)
+						local x, z = Metro.toWorld(u, v)
+						spot = Vector3.new(x, Route55.Y, z)
+					end
+					task.spawn(opts.ready, player, spot)
+				end
 				onFoot(player)
 				player:SetAttribute("InPast", nil :: any)
 			elseif action == "borrow" then

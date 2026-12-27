@@ -6,6 +6,7 @@
 --   PtClue   a clue's name (shared/PastPlaces.clue: dottie, reel, tape, safe, aerial, neon ...) : stand there
 --   PtAt     "a,b" or "a,b,y" in the town's own numbers : stand there
 --   PtToday  route | fence | june | park : stand there today
+--   PtSee    true : what a line ahead of them meets, and how see-through
 --   PtQuest  true : prints where the quest and its saved flags are
 -- And on workspace:
 --   PtFind   "words" or "words|min|max" : the sound library's music for them (id, seconds, title, artist)
@@ -61,6 +62,28 @@ local TODAY = {
 		return x, y, z
 	end,
 }
+-- PtSee true: what's in front of them: every part a line from the camera's height meets for 1500
+-- studs, and how see-through each is.
+local function see(player)
+	local c = player.Character
+	local from = c:GetPivot() * CFrame.new(0, 6, 0)
+	local dir = from.LookVector
+	local skip = { c }
+	for _ = 1, 8 do
+		local p = RaycastParams.new()
+		p.FilterType = Enum.RaycastFilterType.Exclude
+		p.FilterDescendantsInstances = skip
+		local hit = workspace:Raycast(from.Position, dir * 1500, p)
+		if not hit then
+			break
+		end
+		print("PTSEE", hit.Instance:GetFullName(), math.floor(hit.Distance), "transparency", if hit.Instance:IsA("BasePart") and hit.Instance ~= workspace.Terrain then hit.Instance.Transparency else "-", hit.Material)
+		if hit.Instance == workspace.Terrain then
+			break
+		end
+		table.insert(skip, hit.Instance)
+	end
+end
 local function watch(player)
 	local function on(name, f)
 		player:GetAttributeChangedSignal(name):Connect(function()
@@ -99,7 +122,13 @@ local function watch(player)
 		put(player, x, Past.Y + (t[3] or 0), z)
 	end)
 	on("PtToday", function(what)
-		put(player, TODAY[what]())
+		-- (The ground there first, as every real way there has it.)
+		local x, y, z, tx, tz = TODAY[what]()
+		pcall(require(game:GetService("ServerScriptService").Server.Landscape).prepare, Vector3.new(x, y, z))
+		put(player, x, y, z, tx, tz)
+	end)
+	on("PtSee", function()
+		see(player)
 	end)
 	on("PtQuest", function()
 		local quests = _G.P55Case.opts.sideQuests
