@@ -36,7 +36,7 @@ Trip.LOANS = {
 	{ id = "past3", model = "svc:wagon55", name = "WOODY WAGON", color = "#e3c65b", pi = 58, a = Places.BARN.a + 62, b = -27, yaw = 0 },
 } :: { Loan }
 -- The Tomorrow herself, once she's found (server/PastCase lends her).
-Trip.TOMORROW = { id = "past55", model = "tomorrow", name = "THE TOMORROW", pi = 143 }
+Trip.TOMORROW = { id = "past55", model = "tomorrow", name = "THE TOMORROW", color = "#2fb5ae", pi = 143 }
 Trip.LOAN_REACH = 16 -- how close to one you have to be
 
 function Trip.loan(id: any): Loan?

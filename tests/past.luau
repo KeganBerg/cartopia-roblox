@@ -299,4 +299,15 @@ return function(test)
 		server:forget(1)
 		assert(not server:gone(1, 0, 0, t + 40))
 	end)
+
+	test("past: every car lent in 1955, the Tomorrow too, has the paint and speed it's built with", function()
+		local all = { Trip.TOMORROW :: any }
+		for _, l in Trip.LOANS do
+			table.insert(all, l)
+		end
+		for _, l in all do
+			assert(type(l.color) == "string" and #l.color == 7, `{l.name}: no color`)
+			assert(l.pi > 0 and l.model ~= "", l.name)
+		end
+	end)
 end
