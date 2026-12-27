@@ -46,6 +46,7 @@ PastRooms.KINDS = {
 	["55gowns"] = { label = "DEPARTMENT STORE", awning = "#4a3a6b", floor = "#c9b79a", wall = "#efe8f6", panel = "#4a3a6b" },
 	["55fishing"] = { label = "FISHING", awning = "#2f6b4f", floor = "#a57f56", wall = "#e4eee0", panel = "#2f6b4f" },
 	["55optics"] = { label = "OPTICIAN", awning = "#2f3f5f", floor = "#d4ccba", wall = "#e8ecf2", panel = "#2f3f5f" },
+	["55starlight"] = { label = "DINER", awning = "#c4303a", floor = "#f3ede0", wall = "#d8f0ec", panel = "#c4303a" },
 } :: { [string]: { [string]: any } }
 
 local SWEET = { "#e5484d", "#f2b632", "#5fae6b", "#ff8fb0", "#5aa3d8", "#f7f1e1", "#a86fc9", "#f08a3c" }
@@ -610,6 +611,142 @@ ROOM["55cones"] = function(kit, info)
 end
 ROOM["55lunch"] = function(kit, info)
 	sodaBar(kit, info, "HOT LUNCH 45 CENTS", true)
+end
+
+-- The Starlight Diner (shared/PastPlaces): a long chrome counter with the kitchen's hatch behind it,
+-- booths down the windows, and the jukebox the whole town knows.
+ROOM["55starlight"] = function(kit, info)
+	local W, D = kit.W, kit.D
+	local CH, RED, TEAL, CREAMY = "#d5dde2", info.awning, "#2f8f8a", "#fbf6ea"
+	-- Chequered tiles.
+	for i = -7, 6 do
+		for j = 0, 5 do
+			if (i + j) % 2 == 0 then
+				kit:box("FloorTile", (i + 0.5) * 2.8, 0.08, 4 + j * 2.8, 2.8, 0.03, 2.8, "#2c3a40", "SmoothPlastic")
+			end
+		end
+	end
+	-- The counter: red panels between chrome ribs, a cream top, eleven stools.
+	local len, b = W - 14, D - 8.4
+	kit:box("Bar", 0, 0.08, b, len, 3.4, 2.2, RED, "SmoothPlastic", true)
+	for k = 0, 10 do
+		kit:box("BarRib", -len / 2 + k * len / 10, 0.4, b - 1.13, 0.3, 2.8, 0.1, CH, "Metal")
+	end
+	kit:box("BarKick", 0, 0.08, b - 1.12, len, 0.4, 0.08, CH, "Metal")
+	kit:box("BarTop", 0, 3.48, b - 0.2, len + 0.5, 0.26, 3, CREAMY, "Marble", true)
+	kit:box("BarEdge", 0, 3.5, b - 1.74, len + 0.5, 0.2, 0.12, CH, "Metal")
+	kit:rod("FootRail", 0, 0.7, b - 1.6, len, 0.2, CH, "Metal")
+	for k = 0, 8 do
+		stool(kit, -len / 2 + (k + 0.5) * len / 9, b - 3.1, if k % 2 == 0 then RED else TEAL, 0, 1)
+	end
+	for k = 0, 4 do
+		local a = -len / 2 + 2 + k * (len - 4) / 4
+		kit:box("Napkins", a, 3.74, b - 0.7, 0.6, 0.7, 0.5, CH, "Metal")
+		kit:pole("Ketchup", a + 0.8, 3.74, b - 0.7, 0.9, 0.34, "#c62828", "SmoothPlastic")
+		kit:pole("Mustard", a + 1.25, 3.74, b - 0.7, 0.9, 0.34, "#f2b632", "SmoothPlastic")
+	end
+	-- Supper on it: burgers and fries, a malt with a cherry, mugs of coffee, pies under glass.
+	for k = 0, 2 do
+		local a = -len / 2 + 5.2 + k * 8.6
+		kit:pole("Plate", a, 3.74, b - 1, 0.08, 1.4, "#ffffff", "SmoothPlastic")
+		kit:pole("Bun", a - 0.25, 3.82, b - 1, 0.18, 0.7, "#d9a066", "SmoothPlastic")
+		kit:pole("Patty", a - 0.25, 4, b - 1, 0.14, 0.74, "#5d3a1a", "SmoothPlastic")
+		kit:ball("BunTop", a - 0.25, 4.18, b - 1, 0.66, "#e0a85a", "SmoothPlastic")
+		kit:box("Fries", a + 0.38, 3.82, b - 1, 0.4, 0.36, 0.5, "#ffca28", "SmoothPlastic")
+		kit:pole("Malt", a + 1.4, 3.74, b - 1, 1, 0.5, ({ "#ff8fb0", "#7a4a2c", "#fff1c9" })[k + 1], "Glass")
+		kit:ball("MaltTop", a + 1.4, 4.85, b - 1, 0.52, "#fffaf0", "SmoothPlastic")
+		kit:ball("Cherry", a + 1.4, 5.14, b - 1, 0.2, "#d9303a", "SmoothPlastic")
+	end
+	kit:pole("PieStand", len / 2 - 2.6, 3.74, b, 0.4, 0.5, CH, "Metal")
+	kit:pole("PiePlate", len / 2 - 2.6, 4.14, b, 0.1, 2.2, CH, "Metal")
+	kit:pole("Pie", len / 2 - 2.6, 4.24, b, 0.4, 1.7, "#d9a066", "SmoothPlastic")
+	kit:ball("PieDome", len / 2 - 2.6, 4.7, b, 2.1, "#e3f2fd", "Glass").t = 0.65
+	till(kit, -len / 2 + 1.6, 3.74, b + 0.2)
+	kit:spot(-len / 4, b + 2.4, 0, -1, nil, "staff")
+	kit:spot(len / 4, b + 2.4, 0, -1, nil, "staff")
+	-- Behind it: quilted steel, the hatch to the kitchen with two orders up, coffee urns, glasses.
+	kit:box("BackSteel", 0, 0.08, D - 0.55, len + 4, 7.6, 0.2, "#c3ccd1", "DiamondPlate")
+	kit:box("SteelTrim", 0, 7.68, D - 0.6, len + 4, 0.24, 0.3, CH, "Metal")
+	kit:box("BackBar", 0, 0.08, D - 1.7, len, 3.2, 1.9, CH, "Metal", true)
+	kit:box("BackBarTop", 0, 3.28, D - 1.7, len + 0.2, 0.16, 2, CREAMY, "Marble")
+	kit:box("HatchDark", 0, 4.4, D - 0.7, 9, 2.8, 0.1, "#3a2f2a", "SmoothPlastic")
+	kit:box("HatchGlow", 0, 6.5, D - 0.78, 8.6, 0.5, 0.08, "#ffc27a", "Neon")
+	for _, e in { -1, 1 } do
+		kit:box("HatchSide", e * 4.7, 4.2, D - 0.8, 0.4, 3.3, 0.5, RED, "SmoothPlastic")
+		kit:pole("OrderPlate", e * 2.4, 4.5, D - 1.2, 0.08, 1.3, "#ffffff", "SmoothPlastic")
+		kit:pole("OrderBun", e * 2.4, 4.58, D - 1.2, 0.34, 0.8, "#d9a066", "SmoothPlastic")
+		-- (An urn of coffee either side, and rows of tumblers over it.)
+		kit:pole("Urn", e * 7.4, 3.44, D - 1.6, 2, 1.3, CH, "Metal")
+		kit:ball("UrnLid", e * 7.4, 5.4, D - 1.6, 1.24, CH, "Metal")
+		kit:box("UrnTap", e * 7.4, 3.9, D - 2.35, 0.2, 0.3, 0.4, "#26221f", "Metal")
+		kit:box("GlassShelf", e * 11, 5.6, D - 1.1, 5.4, 0.12, 1, "#dff1f7", "Glass")
+		for k = 0, 4 do
+			kit:pole("Tumbler", e * 11 - 2 + k, 5.72, D - 1.1, 0.8, 0.5, pick(SWEET, k + e), "Glass").t = 0.25
+			kit:pole("Mug", e * 11 - 2 + k, 3.44, D - 1.7, 0.6, 0.55, "#ffffff", "SmoothPlastic")
+		end
+	end
+	kit:box("HatchTop", 0, 7.2, D - 0.8, 9.8, 0.4, 0.5, RED, "SmoothPlastic")
+	kit:box("HatchShelf", 0, 4.3, D - 1.1, 9.8, 0.2, 1, CH, "Metal")
+	board(kit, 0, 8.6, 17, 3, "#1b2a4a", "TRY OUR STARLIGHT MALT", "#d4fff5")
+	board(kit, -14, 8.6, 7, 3, "#1b2a4a", "BURGER 35c\nPIE 20c", "#ffe2a0")
+	-- Booths down the windows either side of the door, their backs to one another.
+	for _, s in { -1, 1 } do
+		for k = 0, 1 do
+			local a = s * (8.2 + k * 8)
+			kit:box("BoothTable", a, 2.6, 4.2, 2.6, 0.22, 4.4, CREAMY, "Marble", true)
+			kit:box("TableEdge", a, 2.56, 4.2, 2.72, 0.14, 4.52, CH, "Metal")
+			kit:pole("BoothLeg", a, 0.08, 4.2, 2.5, 0.4, CH, "Metal")
+			kit:pole("BoothFoot", a, 0.08, 4.2, 0.16, 1.5, CH, "Metal")
+			kit:box("Napkins", a, 2.82, 2.6, 0.6, 0.7, 0.5, CH, "Metal")
+			kit:pole("Malt", a + 0.6, 2.82, 4.6, 0.9, 0.46, if k == 0 then "#ff8fb0" else "#7a4a2c", "Glass")
+			for _, e in { -1, 1 } do
+				local c = if (k + (s + 1) / 2) % 2 == 0 then RED else TEAL
+				kit:box("BoothSeat", a + e * 2.6, 0.08, 4.2, 1.8, 1.7, 4.6, c, "Leather", true)
+				kit:box("BoothBack", a + e * 3.5, 1.78, 4.2, 0.6, 2.8, 4.6, c, "Leather")
+				kit:box("BoothTrim", a + e * 3.5, 4.58, 4.2, 0.7, 0.16, 4.7, CH, "Metal")
+				for t = -1, 1 do
+					kit:box("BoothTuft", a + e * 3.18, 2, 4.2 + t * 1.4, 0.06, 2.3, 0.12, CREAMY, "Leather")
+				end
+				kit:spot(a + e * 2.5, 4.9, -e, 0, 1.8)
+			end
+		end
+	end
+	-- The jukebox against the side wall: a walnut arch, tubes of coloured light round it that never
+	-- stop bubbling, the records behind glass, the buttons and a brass grille.
+	local ja, jb = -W / 2 + 1.7, 14
+	kit:box("Jukebox", ja, 0.08, jb, 2.2, 4.6, 3.8, "#6b3f24", "Wood", true)
+	kit:rod("JukeArch", ja, 4.68, jb, 2.2, 3.8, "#6b3f24", "Wood")
+	kit:rod("JukeGlowArch", ja + 0.08, 4.68, jb, 2.14, 3.4, "#ff9d4a", "Neon")
+	kit:rod("JukeInner", ja + 0.16, 4.68, jb, 2.1, 2.7, "#7a2230", "SmoothPlastic")
+	kit:rod("JukeWindow", ja + 0.22, 4.68, jb, 2.08, 2.4, "#ffe2a0", "Neon")
+	kit:box("JukeFace", ja + 1.13, 3, jb, 0.12, 1.7, 2.6, "#7a2230", "SmoothPlastic")
+	kit:rod("JukeRecord", ja + 1.16, 4.4, jb, 0.16, 1.5, "#1d1b1f", "SmoothPlastic")
+	kit:rod("JukeLabel", ja + 1.2, 4.4, jb, 0.14, 0.5, "#e5484d", "SmoothPlastic")
+	for _, e in { -1, 1 } do
+		for t = 0, 2 do
+			kit:pole("JukeTube", ja + 1.16, 0.6 + t * 1.36, jb + e * 1.55, 1.3, 0.34, ({ "#ff8a4a", "#6dffe0", "#ff7fb0" })[t + 1], "Neon")
+			kit:pole("TubeRing", ja + 1.16, 0.5 + t * 1.36, jb + e * 1.55, 0.12, 0.44, BRASS, "Metal")
+		end
+	end
+	for r = 0, 1 do
+		for t = 0, 4 do
+			kit:box("JukeButton", ja + 1.24, 2.7 + r * 0.34, jb - 0.8 + t * 0.4, 0.12, 0.22, 0.26, if r == 0 then CREAMY else "#ffd98a", "SmoothPlastic")
+		end
+	end
+	kit:box("JukeGrille", ja + 1.12, 0.5, jb, 0.12, 2, 2.3, BRASS, "DiamondPlate")
+	kit:box("JukeStar", ja + 1.2, 1.2, jb, 0.08, 0.6, 0.6, "#fff1c9", "Neon").rx = math.pi / 4
+	-- The walls: records, a pennant, and tonight's bill; a hat stand by the end of the counter.
+	for k = 0, 2 do
+		local r = kit:rod("WallRecord", W / 2 - 0.56, 7.4 + (k % 2) * 1.2, 9 + k * 3, 0.14, 2.2, "#1d1b1f", "SmoothPlastic")
+		r.m = "SmoothPlastic"
+		kit:rod("RecordLabel", W / 2 - 0.62, 7.4 + (k % 2) * 1.2, 9 + k * 3, 0.12, 0.8, SWEET[k * 2 + 1], "SmoothPlastic")
+	end
+	poster(kit, 1, 20, 6, 3.4, 4.6, "#24506b", "MOTOR\nSHOW\nTONIGHT", "#ffe07a")
+	poster(kit, -1, 21, 6, 3.4, 4.6, "#f2e2b8", "MOON\nOVER\nVELORA", "#a83232")
+	poster(kit, -1, 8, 6, 3, 4, "#cfe9e4", "FIZZ\nPOP\n5c", "#a83232")
+	kit:pole("HatStand", W / 2 - 2, 0.08, D - 6, 6, 0.25, WOOD, "Wood", true)
+	hat(kit, W / 2 - 2, 6, D - 6, 2)
+	hat(kit, W / 2 - 2.7, 4.8, D - 6.2, 5)
 end
 
 ROOM["55barber"] = function(kit, info)

@@ -540,9 +540,10 @@ local function square(list: { Spot })
 				local a = AVE
 				while a < 70 do
 					local a2 = math.min(a + STEP, 70)
-					local m = (a + a2) / 2
-					local b0 = if m < CIRCLE then math.sqrt(CIRCLE * CIRCLE - m * m) else 0
-					b0 = math.max(b0, MAIN)
+					-- (From its nearer corner, a little back from the rim: the kerb covers the steps.)
+					local r = CIRCLE + 0.4
+					local b0 = if a < r then math.sqrt(r * r - a * a) else 0
+					b0 = math.max(b0, MAIN + 0.4)
 					if b0 < 70 then
 						slab(out, "Sidewalk", 0, 0, sa * a, sa * a2, sb * b0, sb * 70, WALK, 1.6, PAVING, "Concrete", { lod = "both" })
 					end
@@ -553,7 +554,7 @@ local function square(list: { Spot })
 				local N = 12
 				for k = 0, N - 1 do
 					local an = an0 + (k + 0.5) / N * (an1 - an0)
-					local len = 2 * CIRCLE * math.tan((an1 - an0) / N / 2) + 0.5
+					local len = 2 * CIRCLE * math.tan((an1 - an0) / N / 2) + 0.12
 					local p = box(out, "Kerb", "Block", sa * math.cos(an) * (CIRCLE + 0.3), WALK + 0.05 - 0.8, sb * math.sin(an) * (CIRCLE + 0.3), 1.9, 1.6, len, KERB, "Concrete", { lod = "both", solid = true })
 					p.ry = -sa * sb * an
 				end
@@ -631,6 +632,8 @@ function Town.units(): { { [string]: any } }
 		local a, b, yaw = Town.front(l.on, l.at)
 		table.insert(out, { x = Past.X + a, y = Past.Y + WALK, z = Past.Z + b, yaw = yaw, w = l.shop.w - 1.4, kind = l.shop.kind, seed = 95500 + i * 37, name = l.shop.name })
 	end
+	local d = Places.DINER
+	table.insert(out, { x = Past.X + d.a, y = Past.Y + WALK, z = Past.Z + d.b, yaw = d.yaw, w = d.room - 0.8, kind = "55starlight", seed = 95480, name = "STARLIGHT DINER" })
 	return out
 end
 

@@ -239,6 +239,19 @@ local function poseOf(w: Who, t: number): any
 	}
 end
 
+-- Everyone posed once where they are, for a picture (tools/emulate).
+function InsidePeople.once(eye: Vector3)
+	local list: { BasePart }, cfs: { CFrame } = {}, {}
+	for _, g in groups do
+		for _, w in g.people do
+			TownLife.pose(w.fig, w.base, poseOf(w, 3), eye, list, cfs)
+		end
+	end
+	for i, p in list do
+		p.CFrame = cfs[i]
+	end
+end
+
 function InsidePeople.start()
 	RunService.RenderStepped:Connect(function()
 		if #groups == 0 then

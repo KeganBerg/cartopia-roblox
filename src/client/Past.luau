@@ -24,6 +24,7 @@ local ClockShift = require(script.Parent:WaitForChild("ClockShift")) :: any
 local DayNight = require(script.Parent:WaitForChild("DayNight")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local Farmland = require(script.Parent:WaitForChild("Farmland")) :: any
+local PastFilm = require(script.Parent:WaitForChild("PastFilm")) :: any
 local PlaceBanner = require(script.Parent:WaitForChild("PlaceBanner")) :: any
 local SandKit = require(script.Parent:WaitForChild("SandKit")) :: any
 local WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
@@ -441,6 +442,7 @@ local function evening(dt: number)
 	end
 	lastThrough = through
 	showLoans()
+	PastFilm.step(t)
 	local root = rootOf()
 	if not root or jumping then
 		return
@@ -523,6 +525,12 @@ function PastClient.start()
 			end
 		end
 	end
+	Farmland.onBuilt(function(tag: string, _lod: string, model: Model)
+		local screen = tag == "past:drivein" and model:FindFirstChild("ScreenFace", true)
+		if screen and screen:IsA("BasePart") then
+			PastFilm.attach(screen)
+		end
+	end)
 	player:GetAttributeChangedSignal("InPast"):Connect(moved)
 	moved()
 	RunService.Heartbeat:Connect(PastClient.step)

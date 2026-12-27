@@ -25,7 +25,7 @@ local SHIN = TownLife.SHIN :: number
 local TIGHTS = Color3.fromHex("#23262b") -- (TownLife's winter ones: nobody here wears them)
 
 local SKIN = { "#f3cfae", "#e6b58c", "#c98d62", "#8d5a3b", "#f7dcc4", "#6f432a", "#d9a47a" }
-local HAIR = { "#2a1d16", "#4a2f1f", "#7a4a26", "#b9803f", "#15110f", "#8c3b1e", "#d8b56a" }
+local HAIR = { "#2a1d16", "#4a2f1f", "#7a4a26", "#b9803f", "#15110f", "#6e3c20", "#d8b56a" }
 local GREY = { "#8d8a86", "#c9c6c0" }
 
 -- Each kind: the look TownLife's figures take, its colours to pick from, and what's added to it.
@@ -101,18 +101,19 @@ local WEAR: { [string]: (add: Add, m: Instance, K: number, F: number, colour: { 
 
 function WEAR.fedora(add, m, K, _F, c)
 	local felt = c.hat
-	add(egg(m, Vector3.new(0.262, 0.022, 0.292) * K, felt), HEAD, 0, 0.068, 0)
-	add(part(m, Vector3.new(0.075, 0.172, 0.182) * K, felt, CYL), HEAD, 0, 0.1, -0.006, UP)
-	for _, s in { -1, 1 } do
-		add(egg(m, Vector3.new(0.092, 0.05, 0.168) * K, felt), HEAD, s * 0.036, 0.136, -0.008, CFrame.Angles(0.12, 0, s * 0.2))
-	end
-	add(part(m, Vector3.new(0.024, 0.179, 0.189) * K, c.band, CYL, SATIN), HEAD, 0, 0.078, -0.006, UP)
+	-- The brim (dipped at the front), a straight crown, and a top with a long crease down it.
+	add(egg(m, Vector3.new(0.252, 0.018, 0.286) * K, felt), HEAD, 0, 0.056, 0.004, CFrame.Angles(0.06, 0, 0))
+	add(part(m, Vector3.new(0.084, 0.172, 0.172) * K, felt, CYL), HEAD, 0, 0.096, -0.004, UP * CFrame.Angles(0, -0.06, 0))
+	add(egg(m, Vector3.new(0.17, 0.036, 0.172) * K, felt), HEAD, 0, 0.137, -0.006, CFrame.Angles(0.06, 0, 0))
+	add(egg(m, Vector3.new(0.05, 0.03, 0.142) * K, c.crease), HEAD, 0, 0.142, -0.002, CFrame.Angles(0.06, 0, 0), true)
+	add(part(m, Vector3.new(0.022, 0.181, 0.181) * K, c.band, CYL, SATIN), HEAD, 0, 0.07, -0.004, UP)
+	add(part(m, Vector3.new(0.01, 0.026, 0.036) * K, c.band, nil, SATIN), HEAD, 0.091, 0.07, -0.004, nil, true)
 end
 
 function WEAR.flatcap(add, m, K, _F, c)
-	add(egg(m, Vector3.new(0.19, 0.075, 0.205) * K, c.hat), HEAD, 0, 0.066, -0.002)
-	add(egg(m, Vector3.new(0.14, 0.018, 0.08) * K, c.hat), HEAD, 0, 0.054, 0.088, CFrame.Angles(0.16, 0, 0))
-	add(egg(m, Vector3.new(0.018, 0.012, 0.018) * K, c.hat), HEAD, 0, 0.104, -0.004, nil, true)
+	add(egg(m, Vector3.new(0.2, 0.078, 0.214) * K, c.hat), HEAD, 0, 0.066, 0.002, CFrame.Angles(0.08, 0, 0))
+	add(egg(m, Vector3.new(0.14, 0.018, 0.08) * K, c.hat), HEAD, 0, 0.052, 0.09, CFrame.Angles(0.18, 0, 0))
+	add(egg(m, Vector3.new(0.018, 0.012, 0.018) * K, c.hat), HEAD, 0, 0.105, 0, nil, true)
 end
 
 function WEAR.peaked(add, m, K, _F, c)
@@ -173,8 +174,12 @@ function WEAR.pearls(add, m, K, F)
 end
 
 function WEAR.belt(add, m, K, F, c)
-	local w = if F > 0.06 then CHEST_W + 0.01 else 0.146
-	add(part(m, Vector3.new(0.016, F * 2 + 0.012, w) * K, c.belt, CYL, SATIN), TORSO, 0, if F > 0.06 then 0.068 else 0.078, 0, UP * CFrame.Angles(math.pi / 2, 0, 0), true)
+	if F > 0.06 then
+		add(part(m, Vector3.new(CHEST_W + 0.012, 0.018, F * 2 + 0.014) * K, c.belt, nil, SATIN), TORSO, 0, 0.09, 0, nil, true)
+	else
+		-- (A slim waist is oval: a flattened egg, since a cylinder is always round.)
+		add(egg(m, Vector3.new(0.15, 0.034, F * 2 + 0.016) * K, c.belt, SATIN), TORSO, 0, 0.078, 0, nil, true)
+	end
 end
 
 -- A trench coat's or an officer's belt, buckled.
@@ -268,6 +273,9 @@ local function paper(add: Add, m: Instance, K: number, open: boolean)
 	end
 end
 
+-- (Under a hat the hair is close cut, as the townspeople's own caps have it, so none pokes through.)
+local HATTED = { fedora = true, flatcap = true, peaked = true, dixie = true }
+
 local HATS = { "#4a4038", "#5f5a52", "#3b3f46", "#7a6449", "#2f2a27" }
 local ACCENT = { "#a83232", "#2f5f8f", "#c98a2b", "#3f7a55", "#7a3f6d" }
 
@@ -296,7 +304,7 @@ function PastWear.figure(who: string, seed: number, parent: Instance, size: numb
 	p.colors = { shirt = shirt, pants = pants, skin = pick(SKIN, 4), hair = if kind.old then pick(GREY, 5) else pick(HAIR, 5) }
 	p.look = {
 		top = kind.top,
-		hair = pick(kind.hair, 6),
+		hair = if HATTED[kind.wears[1]] then "buzz" else pick(kind.hair, 6),
 		shorts = kind.shorts == true,
 		coat = coat,
 		trim = kind.trim or "#f7f1e3",
@@ -331,6 +339,7 @@ function PastWear.figure(who: string, seed: number, parent: Instance, size: numb
 		bag = if who == "matron" then "#3a2618" else p.look.shoes,
 		pants = pants,
 	}
+	colour.crease = Color3.fromHex(colour.hat):Lerp(Color3.new(), 0.3):ToHex()
 	for i, w in kind.wears do
 		-- (Half the men go bareheaded of an evening; hatless ladies too.)
 		if (w == "fedora" and who == "suit" or w == "bag" and who == "dress") and roll(seed, 20 + i, 3) == 1 then
@@ -358,7 +367,7 @@ end
 
 -- Who serves in a shop of this kind (shared/PastRooms' and the diner).
 function PastWear.staff(shop: string): string
-	if shop == "diner" or shop == "55soda" or shop == "55lunch" or shop == "55cones" then
+	if shop == "diner" or shop == "55starlight" or shop == "55soda" or shop == "55lunch" or shop == "55cones" then
 		return "waitress"
 	elseif shop == "55bank" or shop == "55hotel" or shop == "55gowns" or shop == "55tailor" or shop == "55optics" then
 		return "suit"

@@ -185,7 +185,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 				player:SetAttribute("InPast", true)
 			elseif action == "back" then
 				onFoot(player)
-				player:SetAttribute("InPast", nil)
+				player:SetAttribute("InPast", nil :: any)
 			elseif action == "borrow" then
 				local l = Trip.loan(id) :: any
 				local a, b, yaw = Trip.start(l)
@@ -214,7 +214,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 				local p = root.Position
 				self:watch(player.UserId, p.X, p.Z, player:GetAttribute("Driving") == true, now)
 				if second and self:gone(player.UserId, p.X, p.Z, now) then
-					player:SetAttribute("InPast", nil)
+					player:SetAttribute("InPast", nil :: any)
 					if Trip.loan(player:GetAttribute("Rental")) then
 						pcall(rentals.giveBack, player, opts.rentalOpts)
 					end

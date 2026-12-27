@@ -908,8 +908,47 @@ local function driveIn(out: Out)
 		end
 	end
 	for _, s in { -1, 1 } do
-		put("SnackHatch", 0, 6, cv + s * 6.55, 9, 4.4, 0.2, "#ffe3b0", "Glass", BOTH({ lamp = "#ffd890", t = 0.1 }))
-		put("SnackCounter", 0, 3.6, cv + s * 7.2, 10, 0.4, 1.6, "#fff6e0", "SmoothPlastic", NEAR())
+		local f = cv + s * 6.5 -- (its front this side)
+		put("SnackHatch", 0, 6, f + s * 0.05, 9, 4.4, 0.2, "#ffe3b0", "SmoothPlastic", BOTH({ lamp = "#ffd890" }))
+		for _, e in { -1, 1 } do
+			put("HatchFrame", e * 4.7, 6, f + s * 0.2, 0.5, 5, 0.5, "#c8372d", "Wood", NEAR())
+		end
+		put("HatchFrame", 0, 8.4, f + s * 0.2, 9.9, 0.5, 0.5, "#c8372d", "Wood", NEAR())
+		put("SnackCounter", 0, 3.6, f + s * 0.9, 10.6, 0.4, 2, "#fff6e0", "SmoothPlastic", NEAR({ solid = true }))
+		put("CounterEdge", 0, 3.6, f + s * 1.92, 10.7, 0.28, 0.1, "#d5dde2", "Metal", FINE())
+		for _, e in { -4.4, 4.4 } do
+			put("CounterBracket", e, 3, f + s * 0.6, 0.3, 0.9, 1.2, "#c8372d", "Wood", NEAR())
+		end
+		-- On it: the popping machine, a row of striped boxes, straws and two soda taps.
+		put("PopperBase", -2.7, 4.3, f + s * 0.8, 2.2, 1, 1.4, "#c8372d", "Metal", NEAR())
+		put("PopperCorn", -2.7, 5.2, f + s * 0.8, 1.9, 0.8, 1.1, "#fff0b8", "Sand", NEAR())
+		put("PopperGlass", -2.7, 5.9, f + s * 0.8, 2.1, 2.2, 1.3, "#e8f4fa", "Glass", NEAR({ t = 0.6 }))
+		put("PopperTop", -2.7, 7.2, f + s * 0.8, 2.4, 0.5, 1.6, "#c8372d", "Metal", NEAR())
+		post(out, "PopperKettle", -2.7, 6.2, f + s * 0.8, 0.6, 0.8, "#b9c4ca", "Metal", FINE())
+		for k = 0, 3 do
+			put("CornBox", -0.7 + k * 0.85, 4.3, f + s * 0.9, 0.62, 1, 0.5, if k % 2 == 0 then "#c8372d" else "#fff6e0", "SmoothPlastic", NEAR())
+			put("BoxCorn", -0.7 + k * 0.85, 4.88, f + s * 0.9, 0.54, 0.24, 0.42, "#fff0b8", "Sand", FINE())
+		end
+		put("SodaTower", 3.5, 4.8, f + s * 0.6, 1.8, 2, 0.8, "#d5dde2", "Metal", NEAR())
+		for _, e in { -0.4, 0.4 } do
+			put("SodaTap", 3.5 + e, 5.1, f + s * 1.15, 0.2, 0.7, 0.3, "#2b2b2b", "Metal", FINE())
+			post(out, "SodaCup", 3.5 + e, 3.8, f + s * 1.3, 0.7, 0.5, "#fff6e0", "SmoothPlastic", FINE())
+		end
+		-- The price list by the hatch, and a poster the other side of it.
+		local list = put("PriceList", s * 6.1, 6.1, f + s * 0.12, 2.2, 4.6, 0.2, "#24506b", "Wood", words({ text = "CORN 10c\nSODA 5c\nHOT DOG 15c", tc = "#fff1c9", lod = "near", pad = 0.08 }))
+		local bill = put("ShowBill", -s * 6.1, 6.1, f + s * 0.12, 2.2, 3.4, 0.2, "#a83232", "Wood", words({ text = "MOON\nOVER\nVELORA", tc = "#fff1c9", lod = "near", pad = 0.1 }))
+		if s > 0 then
+			list.ry, bill.ry = math.pi, math.pi
+		end
+		-- Red bands round its foot.
+		put("SnackBand", 0, 1.2, f + s * 0.06, 15.1, 1.4, 0.16, "#c8372d", "WoodPlanks", BOTH())
+	end
+	for _, e in { -1, 1 } do
+		put("SnackBand", e * 7.56, 1.2, cv, 0.16, 1.4, 13.1, "#c8372d", "WoodPlanks", BOTH())
+		put("SideShutter", e * 7.6, 6.4, cv, 0.2, 3.6, 5, "#2f7d8c", "Wood", NEAR())
+		for k = -1, 1 do
+			put("ShutterSlat", e * 7.74, 6.4 + k * 1.1, cv, 0.1, 0.16, 4.6, "#24606c", "Wood", FINE())
+		end
 	end
 	put("SnackSign", 0, 13.6, cv - 7.6, 14, 3, 0.5, "#24506b", "Metal", words({ text = "POPCORN", tc = "#ffe07a", glow = true, both = true }))
 	put("ProjectorBox", 0, 13.6, cv + 2, 7, 4, 7, "#e6cf98", "WoodPlanks", BOTH())
@@ -1335,11 +1374,13 @@ end
 type AddSpot = (string, number, number, number, number?, () -> Out, number?) -> any
 function Places.spots(spot: AddSpot)
 	local function place(kind: string, at: { [string]: number }, close: number, draw: (Out) -> (), y: number?)
-		spot(kind, at.a, at.b, at.yaw or 0, close, function()
+		local s = spot(kind, at.a, at.b, at.yaw or 0, close, function()
 			local out: Out = {}
 			draw(out)
 			return out
-		end, y).wide = true
+		end, y)
+		s.wide = true
+		s.tag = `past:{kind}` -- (client/Past shows the drive-in's film on its screen.)
 	end
 	for _, su in { -1, 1 } do
 		for _, sv in { -1, 1 } do

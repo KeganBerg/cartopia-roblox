@@ -245,7 +245,7 @@ local function shopfront(out: Out, s: Shop, seed: number)
 		put("Pier", "Block", sx * (W / 2 - 0.75), 12.6 / 2, -0.3, 1.5, 12.6, 1.1, if tile then paint else s.wall, if tile then "SmoothPlastic" else "Brick", { lod = "both", solid = true })
 		if tile then
 			for k = 1, 5 do
-				put("TileJoint", "Block", sx * (W / 2 - 0.75), k * 2.1, -0.87, 1.5, 0.1, 0.06, dark, "SmoothPlastic", { lod = "fine" })
+				put("TileJoint", "Block", sx * (W / 2 - 0.75), k * 2.1, -0.86, 1.5, 0.06, 0.04, dark, "SmoothPlastic", { lod = "fine" })
 			end
 		else
 			put("PierFoot", "Block", sx * (W / 2 - 0.75), 0.6, -0.42, 1.8, 1.2, 1.3, s.trim, "Limestone", { lod = "near" })
@@ -356,6 +356,10 @@ function Past.shop(out: Out, s: Shop, seed: number)
 		put("Quoin", "Block", sx * (W / 2 + 0.4), H1 + (top - H1) / 2, -0.55, 0.95, math.max(0.1, top - H1), 0.3, s.trim, if mat == "Brick" then "Limestone" else mat, { lod = "near" })
 	end
 	put("BackWall", "Block", 0, (top + 2) / 2, D + 0.5, W, top + 2, 0.8, s.wall, mat, { lod = "both", solid = true })
+	-- (Behind the glass until the room itself is furnished, client/Interiors: a floor, and a papered
+	-- back wall with the lights on. The furnished room's own floor and wall stand just before them.)
+	put("ShopSlab", "Block", 0, -0.12, D / 2 - 0.3, W - 0.1, 0.3, D + 0.9, "#8a7a66", "WoodPlanks", { lod = "both" })
+	put("ShopPaper", "Block", 0, 6.3, D + 0.03, W - 0.1, 12.6, 0.1, "#ecd3a0", "SmoothPlastic", { lod = "both", lamp = "#c99a58" })
 	put("BackCoping", "Block", 0, top + 2.15, D + 0.5, W, 0.35, 1.3, s.trim, "Limestone", { lod = "near" })
 	put("RoofDeck", "Block", 0, top + 0.1, D / 2 + 0.2, W, 0.8, D + 0.6, "#4b474a", "Slate", { lod = "both", solid = true })
 	shopfront(out, s, seed)
