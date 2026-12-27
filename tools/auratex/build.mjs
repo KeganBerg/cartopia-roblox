@@ -272,6 +272,25 @@ function shard() {
 <path d="M0 -48 L0 48 M-48 0 L48 0" stroke="#ffffff" stroke-width="2" opacity=".7" filter="url(#b)"/></svg>`
 }
 
+// A railway signal's lens (Night Signal): a dark rim, stepped rings of glass bright in the middle,
+// a highlight on top. Greys, so the game's tint colours the glass and keeps the rim dark.
+function lens() {
+  let rings = ''
+  for (const [r, o] of [[32, 0.4], [24, 0.32], [16, 0.25]]) rings += `<circle r="${r}" fill="none" stroke="#8a8a8a" stroke-width="1.6" opacity="${o}"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
+<defs><radialGradient id="g"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#ffffff"/><stop offset="1" stop-color="#cfcfcf"/></radialGradient><filter id="b"><feGaussianBlur stdDeviation="2.4"/></filter></defs>
+<circle r="46" fill="#26282a"/><circle r="43" fill="none" stroke="#6f7376" stroke-width="1.6"/><circle r="38" fill="url(#g)"/>${rings}
+<ellipse cx="-9" cy="-20" rx="16" ry="7" fill="#ffffff" opacity=".95" transform="rotate(-20 -9 -20)" filter="url(#b)"/></svg>`
+}
+
+// A ring of railway track from above (Night Signal): two rails, thirty sleepers, soft at the edges.
+function rails() {
+  let ties = ''
+  for (let i = 0; i < 30; i++) ties += `<rect x="-1.5" y="-47" width="3" height="16" rx="1" transform="rotate(${i * 12})"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-50 -50 100 100">
+<g fill="#6b6259">${ties}</g><g fill="none"><circle r="43.2" stroke="#8d969b" stroke-width="2.2"/><circle r="34.8" stroke="#8d969b" stroke-width="2.2"/><circle r="43.2" stroke="#ffffff" stroke-width=".9"/><circle r="34.8" stroke="#ffffff" stroke-width=".9"/></g></svg>`
+}
+
 // ── The prize cards' rarity backgrounds (client/RarityBg) ─────────────────────────────────────
 // White, so the game tints them each rarity's colour. Every edge is soft (no hard lines), the
 // alpha is dithered so the faint outer glow never bands, and each picture fades to nothing well
@@ -642,6 +661,8 @@ const TEXTURES = [
   { key: 'drop', make: () => svgPng(drop(), 128) },
   { key: 'feather', make: () => svgPng(feather(), 256) },
   { key: 'shard', make: () => svgPng(shard(), 128) },
+  { key: 'lens', make: () => svgPng(lens(), 128) },
+  { key: 'rails', make: () => svgPng(rails(), 512) },
   { key: 'rays', make: raysOf(12, 1.6, 0) },
   { key: 'raysfine', make: raysOf(20, 4, 0.3) },
   { key: 'glow', make: glow },

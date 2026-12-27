@@ -8,7 +8,8 @@
 //   src/game/data.ts       the Body type, CarDef's `roll` flag and the cars in CARS (as pack cars,
 //                          so no Showroom, crate, Rusty's or Car pack ever offers them)
 //   src/game/classes.ts    each body's car class
-//   src/scene/CarModel.tsx each body's Shape numbers
+//   src/scene/CarModel.tsx each body's Shape numbers, and our own lit green (signal)
+//   src/scene/carTrim.ts   the wheels of the cars that have their own (cars.mjs `wheels`)
 //   src/scene/packCars.ts  the drawings, from src/scene/rollCars/ (copied from geo/)
 
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -78,7 +79,27 @@ export function apply(web) {
     must(model, open, 'CarModel.tsx')
     const rows = ROLL_CARS.map((c) => `  ${c.body}: ${JSON.stringify(c.shape).replace(/"(\w+)":/g, '$1: ')},`)
     model = model.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
+    // A colour of our own for the drawings: 'signal', Line Zero's lit green (emissive, so it converts
+    // to Neon). It goes wherever the web game lists its fixed colours.
+    for (const [find, put] of [
+      ["export type Part = 'paint'", "export type Part = 'signal' | 'paint'"],
+      ['  waffle: new MeshStandardMaterial(', "  signal: new MeshStandardMaterial({ color: '#1fd873', emissive: '#1fd873' }),\n  waffle: new MeshStandardMaterial("],
+      ['{shared.map((k) => <mesh key={k} geometry={p[k]} material={MAT[k]} />)}', "{shared.map((k) => <mesh key={k} geometry={p[k]} material={MAT[k]} />)}\n        {p.signal && <mesh geometry={p.signal} material={MAT.signal} />}"],
+      ['waffle: finishOf(MAT.waffle),', 'waffle: finishOf(MAT.waffle), signal: finishOf(MAT.signal),'],
+    ]) {
+      must(model, find, 'CarModel.tsx')
+      model = model.replace(find, put)
+    }
     write('scene/CarModel.tsx', model)
+  }
+
+  // The wheels of the cars that have their own.
+  let trim = read('scene/carTrim.ts')
+  if (!trim.includes(MARK)) {
+    const open = 'const STYLES: Record<string, CarStyle> = {\n'
+    must(trim, open, 'carTrim.ts')
+    const rows = ROLL_CARS.filter((c) => c.wheels).map((c) => `  ${c.id}: ${c.wheels},`)
+    write('scene/carTrim.ts', trim.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`))
   }
 
   let pack = read('scene/packCars.ts')

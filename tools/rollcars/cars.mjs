@@ -372,6 +372,16 @@ export const ROLL_CARS = [
     shape: { len: 1.62, wid: 0.8, body: 0.24, lift: 0.08, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.2, taper: 0.7, fastback: 0.8, hood: 0, wheel: 0.16, drop: 0, nose: 0.06, track: 0.335, tyre: 0.1 },
   },
 
+  // Station 13's prize (Roblox only, shared/LineZero; Kegan's approved plan 2026-12-27, look shown
+  // to him before it goes in): Express Zero, a low wide coupe in ribbed stainless steel, one great
+  // round headlamp and Line Zero's green lit along each side. PI 140. Never rolled, sold or in a crate.
+  {
+    id: 'expresszero', name: 'Express Zero', body: 'expresszero', geo: 'expresszeroGeo', cls: 'super', price: 850000, unlockLevel: 1, event: true,
+    power: 155, grip: 129, weight: 21, skill: 'smooth', likes: ['subway', 'cinema', 'glasstower'], colors: ['#b0b7bd', '#23262b', '#1fd873'],
+    shape: { len: 1.6, wid: 0.88, body: 0.24, lift: 0.08, cabinLen: 0.62, cabinH: 0.15, cabinZ: -0.1, taper: 0.75, fastback: 0.7, hood: 0, wheel: 0.145, drop: 0, nose: 0.04, track: 0.4, tyre: 0.13 },
+    wheels: "{ rim: 'turbine', rimColor: '#d3d8dc', caliper: '#1fd873', seat: '#1f3b2e' }",
+  },
+
   // Grimsworth Manor's prize (Roblox only, Kegan's approved plan 2026-12-25, model and value shown
   // to him before it goes in; shared/SideQuests "manor"): Lord Cornelius's pearl-white brass-era
   // grand tourer, coach lanterns and a glowing ghost line. PI 142. Never rolled, sold or in a crate.
