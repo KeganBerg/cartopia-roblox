@@ -682,7 +682,10 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
         const a = s0 + ((s1 - s0) * i) / 6, b = s0 + ((s1 - s0) * (i + 1)) / 6
         beam(k, 'black', [sd * (S.side(a) - 0.012), low + 0.01, a + 0.002], [sd * (S.side(b) - 0.012), low + 0.01, b - 0.002], 0.034, 0.024)
       }
-      else if (st.chrome) beam(k, 'chrome', [sd * (S.side(s0) + 0.003), low + 0.022, s0], [sd * (S.side(s1) + 0.003), low + 0.022, s1], 0.006, 0.004)
+      else if (st.chrome) for (let i = 0; i < 8; i++) {
+        const a = s0 + ((s1 - s0) * i) / 8, b = s0 + ((s1 - s0) * (i + 1)) / 8
+        beam(k, 'chrome', [sd * (sideAt(a, low + 0.022) + 0.002), low + 0.022, a + 0.001], [sd * (sideAt(b, low + 0.022) + 0.002), low + 0.022, b - 0.001], 0.006, 0.004)
+      }
     }
     // Side intakes ahead of the rear wheels (wedge and super).
     if (st.intakes) {
