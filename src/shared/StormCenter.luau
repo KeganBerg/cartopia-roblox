@@ -345,9 +345,13 @@ function StormCenter.pieces(season: string?, ground: ((u: number, v: number) -> 
 		add(out, "Brace", "Block", du, T + dr.h / 2 + 0.2, lv0 - 1, math.sqrt(half ^ 2 + (dr.h - 1.4) ^ 2) - 0.5, 0.5, 0.15, TRIM, { m = "Wood", rz = s * math.atan2(dr.h - 1.4, half) })
 		add(out, "Roller", "Cylinder", du, T + dr.h + 0.6, lv0 - 0.75, 0.3, 0.5, 0.5, STEEL_DARK, { m = "Metal" })
 	end
-	-- STORM CENTER over the doorway: a board with white letters and a dark outline.
-	add(out, "LabSign", "Block", (dr.u0 + dr.u1) / 2, T + dr.h + 2.35, lv0 - 0.2, 20, 2.6, 0.3, INK, { m = "SmoothPlastic", text = "STORM CENTER", pad = 0.06 })
-	add(out, "SignFrame", "Block", (dr.u0 + dr.u1) / 2, T + dr.h + 2.35, lv0 - 0.1, 20.6, 3.2, 0.2, ORANGE, { m = "SmoothPlastic" })
+	-- STORM CENTER over the doorway: a board with white letters and a dark outline, held out on two
+	-- arms clear of the eaves (flat on the wall, the roof's edge hid the top of its letters).
+	add(out, "LabSign", "Block", (dr.u0 + dr.u1) / 2, T + dr.h + 2.85, lv0 - 1.45, 20, 2.6, 0.3, INK, { m = "SmoothPlastic", text = "STORM CENTER", pad = 0.06 })
+	add(out, "SignFrame", "Block", (dr.u0 + dr.u1) / 2, T + dr.h + 2.85, lv0 - 1.35, 20.6, 3.2, 0.2, ORANGE, { m = "SmoothPlastic" })
+	for _, s in { -1, 1 } do
+		add(out, "SignArm", "Block", (dr.u0 + dr.u1) / 2 + s * 8.5, T + dr.h + 1.6, lv0 - 0.64, 0.3, 0.3, 1.3, STEEL_DARK, { m = "Metal" })
+	end
 	-- The roof: two metal slopes (the ridge along u), standing seams, the ridge cap, the gables.
 	local slope = math.atan2(L.rise, L.d / 2)
 	local len = math.sqrt((L.d / 2) ^ 2 + L.rise ^ 2) + 1

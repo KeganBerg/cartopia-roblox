@@ -855,8 +855,15 @@ local function platform(list: { Piece }, h: any, rim: string)
 				put(list, f, "Stave", "Block", px, 1.3, pz, rotY(-a), 0.35, 2.6, r * 2 * math.pi / n + 0.1, "#6e4d2c", "Wood", { solid = true })
 			end
 		end
-		put(list, f, "NestHoop", "Cylinder", 0, 2.3, 0, UP, 0.25, h.w + 0.2, h.w + 0.2, IRON, "Metal")
-		put(list, f, "NestHoop", "Cylinder", 0, 0.4, 0, UP, 0.25, h.w + 0.2, h.w + 0.2, IRON, "Metal")
+		-- (Its hoops in lengths round the staves: each one whole cylinder was a lid over the nest.)
+		for k = 0, n - 1 do
+			local a = k / n * math.pi * 2
+			if math.abs(((a - math.pi) + math.pi) % (2 * math.pi) - math.pi) > 0.55 then
+				for _, y in { 2.3, 0.4 } do
+					put(list, f, "NestHoop", "Block", math.cos(a) * r, y, math.sin(a) * r, rotY(-a), 0.14, 0.25, (r + 0.07) * 2 * math.tan(math.pi / n) + 0.02, IRON, "Metal")
+				end
+			end
+		end
 	end
 end
 

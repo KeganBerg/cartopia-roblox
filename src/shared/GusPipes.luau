@@ -1266,7 +1266,7 @@ local function valveRoom(out: { Piece }, put: any, r: Room, opens: { Open }, k: 
 	local hw = r.w / 2
 	stool(wall, hw - 2.6, 3.4)
 	-- Chalk tallies on the wall: how many times he's had to shut it.
-	wall({ n = "Chalk", s = "Block", w = 1.4, h = 0.9, d = 0.04, c = "#000000", t = 1, text = "IIII IIII II", textFace = "Back", tc = "#d8d4c4", font = "hand" }, -4.9, 4.2, 0.03)
+	wall({ n = "Chalk", s = "Block", w = 1.4, h = 0.9, d = 0.04, c = "#000000", t = 1, text = "IIII IIII II", textFace = "Back", tc = "#d8d4c4", font = "hand" }, -4.9, 5.6, 0.03)
 	-- A crate of spare packing in a corner on the way-in side.
 	local opp = onWall(out, r, opens[1].side)
 	crate(opp, { n = "Crate", s = "Block", w = 1.6, h = 1.2, d = 1.4, ry = 0.2 * k, c = "#6d4f33", m = "WoodPlanks", solid = true }, -hw + 2.2, 0.6, 1.9)
