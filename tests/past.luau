@@ -183,6 +183,21 @@ return function(test)
 		end
 	end)
 
+	test("past: the crowd for the drive home stands along the kerbs, off the road and in nobody's way", function()
+		local phone = 0
+		for i, s in Life.CROWD do
+			local q = blocked(s.a, s.b, 0.5)
+			assert(not q, `crowd {i} is stood in {q and q[6]} at {math.floor(s.a)}, {s.b}`)
+			assert(math.abs(s.b) > Town.MAIN + 1.2 and s.a > 90 and s.a < Town.RA, `crowd {i} is off the kerb`)
+			phone += if s.phone then 1 else 0
+			for j = 1, i - 1 do
+				local o = Life.CROWD[j]
+				assert((o.a - s.a) ^ 2 + (o.b - s.b) ^ 2 > 2 ^ 2, `crowd {j} and {i}`)
+			end
+		end
+		assert(#Life.CROWD >= 40 and phone >= 10 and phone <= 20, `{#Life.CROWD} of them, {phone} on a phone`)
+	end)
+
 	-- ---- The trip ------------------------------------------------------------------------------
 
 	test("past: you step out clear of everything, by the cars you can borrow", function()
