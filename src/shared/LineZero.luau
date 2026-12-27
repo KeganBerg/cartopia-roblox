@@ -118,6 +118,15 @@ function LineZero.wait(seconds: number): string
 	return string.format("%d:%02d", m, s % 60)
 end
 
+-- Who minds the case (client/StoryTalk draws their face; the look's in shared/SideQuests.LOOKS).
+LineZero.CAST = { nora = { name = "Detective Quill", colour = "#4a6a94", look = "quill" } }
+
+-- What Nora says with nothing for you to do: before the first clue, and between two.
+LineZero.SAY = {
+	before = "Someone calling themselves The Conductor wrote to me. Clue one lands Monday.",
+	between = "Good work. The Conductor's next clue lands Monday.",
+}
+
 -- ---------------------------------------------------------------------------------------------
 -- What a clue pays (Kegan's OK, 2026-12-27), once each.
 LineZero.PAY = { coins = 25000, gems = 250 }
@@ -379,7 +388,7 @@ function LineZero.places(): { board: Spot, nora: Spot, maps: { Spot }, hatch: Sp
 		-- way in's middle: 1.7 further back, 6.4 to the left; it faces across the steps.
 		local u, v = Metro.toCity(st.x, st.z)
 		local x, z = Metro.toWorld(u + 1.7, v + 6.4)
-		maps[i] = { x = x, y = Metro.Y + 6.6, z = z, yaw = Metro.YAW }
+		maps[i] = { x = x, y = Metro.Y + 7.9, z = z, yaw = Metro.YAW }
 		if st.name == "Velora Square" then
 			square = { u = u - 9.5, v = v + 146 }
 		end

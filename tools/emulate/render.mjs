@@ -733,6 +733,8 @@ document.head.append(fonts)
 const ui = document.getElementById('ui')
 // Builder Sans (Roblox's own face) isn't on Google Fonts: Figtree is the closest stand-in here.
 const FAMILY = { BuilderSans: (window.BUILDER && window.BUILDER.length ? "'Builder Sans'," : '') + 'Figtree,system-ui,sans-serif', FredokaOne: "'Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif", Nunito: "Nunito,system-ui,sans-serif", Bangers: 'Bangers,sans-serif', LuckiestGuy: "'Luckiest Guy',sans-serif", Michroma: 'Michroma,sans-serif', Oswald: 'Oswald,sans-serif', Sarpanch: 'Sarpanch,sans-serif' }
+// (Any other of Roblox's faces the FONTS folder has: PermanentMarker, Merriweather...)
+for (const f of window.FONTS) FAMILY[f] ??= 'rbx-' + f + ',sans-serif'
 const rgba = (h, t = 0) => { const n = parseInt(h, 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + (1 - t).toFixed(3) + ')' }
 function fill(node) {
   if (node.bg == null || node.bgT >= 1) return null

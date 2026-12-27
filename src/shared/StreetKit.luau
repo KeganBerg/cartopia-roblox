@@ -227,8 +227,9 @@ function StreetKit.subway(out: { Piece }, u: number, v: number, y: number, turn:
 		put({ n = "SubwayGlobePost", s = "Cylinder", y = y + 4, w = 8, h = 0.45, d = 0.45, rz = math.pi / 2, c = green, m = "Metal", solid = true }, sd * (W / 2 + 1.2), -0.8)
 		put({ n = "SubwayGlobe", s = "Ball", y = y + 8.6, w = 1.6, h = 1.6, d = 1.6, c = "#e8f5e9", m = "Glass", t = 0.1, lamp = "#b9f6ca" }, sd * (W / 2 + 1.2), -0.8)
 	end
-	-- The route map inside, on the glass by the way down (close up only).
-	put({ n = "SubwayMap", s = "Block", y = y + P + 4, w = 0.2, h = 3.4, d = 4.4, c = "#f5f5f5", m = "SmoothPlastic", lod = "fine" }, -(W / 2 - 0.6), 3.2)
+	-- The route map inside, on the glass by the way down, over the handrail (close up only;
+	-- client/LineZero draws it).
+	put({ n = "SubwayMap", s = "Block", y = y + P + 5.3, w = 0.2, h = 3.4, d = 4.4, c = "#f5f5f5", m = "SmoothPlastic", lod = "fine" }, -(W / 2 - 0.6), 3.2)
 end
 
 -- A festoon of bulbs hung across a street from (u0, v0) to (u1, v1), y over the lamp's foot at
