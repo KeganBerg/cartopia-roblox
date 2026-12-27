@@ -17,6 +17,19 @@ local season = process.args[2] or "winter"
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+-- (What the client's own modules wait for before they start.)
+if not RS:FindFirstChild("Cartopia") then
+	local remotes = Instance.new("Folder")
+	remotes.Name = "Cartopia"
+	for class, names in { RemoteFunction = { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink" }, RemoteEvent = { "Town", "Kart", "LevelPicture" } } do
+		for _, n in names do
+			local r = Instance.new(class)
+			r.Name = n
+			r.Parent = remotes
+		end
+	end
+	remotes.Parent = RS
+end
 local SH = RS.Shared
 pcall(function()
 	emu.require(client.AvatarMeshes).preview = true

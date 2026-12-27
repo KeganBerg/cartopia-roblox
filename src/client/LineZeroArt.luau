@@ -320,7 +320,7 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 	-- Top left the city's power meter while it's filling, and otherwise the newspaper.
 	local p = state.power
 	local power = if p and p.target > 0 and not LineZero.opened(now) then p else nil
-	local news = paper(34, 30, 330, 250, if power then -2 else -3, if power then "#f6f3ea" else "#efe6cf")
+	local news = paper(42, 30, 330, 250, if power then -2 else -3, if power then "#f6f3ea" else "#efe6cf")
 	if power then
 		local k = math.clamp(power.n / power.target, 0, 1)
 		words(news, "CITY POWER", 14, 10, 302, 44, 38, OSWALD, INK)
@@ -353,19 +353,22 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 	end
 
 	-- The note, top right: how long till the next one.
-	local note = paper(812, 34, 258, 236, 3, "#ffe36b")
+	local note = paper(748, 30, 330, 250, 3, "#ffe36b")
 	Ui.gradient("#ffec8a", "#fbd44a").Parent = note
-	local headL = words(note, "", 14, 18, 230, 56, 40, MARKER, INK)
-	local waitL = words(note, "", 14, 78, 230, 90, 66, MARKER, RED)
-	local dayL = words(note, "Every Monday", 14, 176, 230, 40, 28, MARKER, INK)
+	local headL = words(note, "", 14, 22, 302, 58, 44, MARKER, INK)
+	local waitL = words(note, "", 14, 82, 302, 92, 72, MARKER, RED)
+	local dayL = words(note, "Every Monday", 14, 184, 302, 42, 31, MARKER, INK)
 	table.insert(ticks, function(t: number)
 		local h, w = noteOf(t)
 		headL.Text, waitL.Text = h, w
 		dayL.Visible = h ~= "STATION 13"
+		-- (Without its last line the other two sit in the note's middle.)
+		local down = if dayL.Visible then 0 else 25
+		headL.Position, waitL.Position = UDim2.fromOffset(14, 22 + down), UDim2.fromOffset(14, 82 + down)
 	end)
 
 	-- Station 13, top middle: the photo it all leads to, and when it opens.
-	local top = paper(412, 22, 316, 288, 0, "#f6f3ea")
+	local top = paper(402, 22, 316, 288, 0, "#f6f3ea")
 	local tp = box(top, 14, 14, 288, 176, "#2c3036")
 	archPicture(tp, 288, 176)
 	words(top, "STATION 13", 10, 192, 296, 40, 34, MARKER, INK)
@@ -392,13 +395,13 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 			onPhoto(k)
 		end)
 	end
-	button(0, 412, 22, 316, 288)
+	button(0, 402, 22, 316, 288)
 
 	-- The four clues along the bottom, a string from each up to Station 13.
 	local PW, PH = 244, 296
 	for k, clue in LineZero.CLUES do
-		local x = 40 + (k - 1) * 264
-		local y = 344 + (if k % 2 == 0 then 6 else -4)
+		local x = 42 + (k - 1) * 264
+		local y = 345
 		local turn = ({ -2.5, 1.5, -1.5, 2.5 })[k]
 		local open = k <= view.live
 		local solved = view.solved[k] == true
@@ -433,18 +436,18 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 	end
 	-- The strings over them, and every pin.
 	local function pinOf(k: number): (number, number)
-		return 40 + (k - 1) * 264 + PW / 2, 356 + (if k % 2 == 0 then 6 else -4)
+		return 42 + (k - 1) * 264 + PW / 2, 357
 	end
 	for k = 1, #LineZero.CLUES do
 		local x, y = pinOf(k)
-		line(parent, x, y, 570, 296, 5, STRING)
+		line(parent, x, y, 560, 296, 5, STRING)
 	end
 	for k = 1, #LineZero.CLUES do
 		pin(parent, pinOf(k))
 	end
-	pin(parent, 570, 296, "#e0a92e")
-	pin(parent, 199, 30)
-	pin(parent, 941, 36)
+	pin(parent, 560, 296, "#e0a92e")
+	pin(parent, 207, 32)
+	pin(parent, 913, 32)
 
 	local function tick(t: number)
 		for _, f in ticks do

@@ -431,6 +431,15 @@ function Emu.load(placeFile: string)
 			warn = function(...)
 				print("WARN", ...)
 			end,
+			-- (A harness that films something sets Emu.clock to its own time: tools/emulate/secretprize.)
+			os = {
+				clock = function()
+					return if Emu.clock then Emu.clock() else os.clock()
+				end,
+				time = os.time,
+				date = os.date,
+				difftime = os.difftime,
+			},
 			DateTime = { now = function() return { UnixTimestampMillis = os.time() * 1000 } end },
 			-- Tweens jump straight to where they end: a still picture has no in-between.
 			TweenInfo = { new = function(...) return { ... } end },

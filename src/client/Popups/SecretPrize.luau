@@ -31,6 +31,7 @@ local Juice = require(script.Parent.Parent.Juice)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local CataPrize = require(script.Parent.CataPrize) :: any
 local RarityBg = require(script.Parent.Parent.RarityBg) :: any
+local TunnelBg = require(script.Parent.Parent.TunnelBg) :: any
 
 local SecretPrize = {}
 
@@ -211,6 +212,7 @@ export type Spec = {
 	trophy: string?,
 	theme: any?,
 	accent: string?,
+	scene: string?, -- a moving scene of its own behind the car (SCENES)
 	hero: string?,
 	heroName: string?,
 	plain: boolean?, -- pictures and amounts only: no name tag, no PI tag, no words under a picture
@@ -273,8 +275,12 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 		Ui.corner(24),
 	})
 	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromHex("#141b3a"):Lerp(accent, 0.3), Color3.fromHex("#080b1d")), Parent = stage })
-	local bg = RarityBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.36) })
-	bg:show({ rank = "mythic", color = accent })
+	if prize.scene == "tunnel" and TunnelBg.ready() then
+		TunnelBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.27) }):show({ color = accent })
+	else
+		local bg = RarityBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.36) })
+		bg:show({ rank = "mythic", color = accent })
+	end
 
 	-- The heading on an orange banner across the top edge.
 	local head = prize.head
@@ -471,6 +477,9 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 end
 SecretPrize.card = card
 
+-- The secrets whose card has a moving scene of its own behind the car (the rest have RarityBg's rays).
+local SCENES: { [string]: string } = { station13 = "tunnel" }
+
 -- A secret's card: what quest `id` paid at `level`.
 local function show(ctx: any, id: string, bundleOnly: boolean, level: number, done: () -> ())
 	local q = Quests.byId[id]
@@ -486,6 +495,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 		title = q.title,
 		trophy = if bundleOnly then nil else prize.trophy,
 		theme = if bundleOnly then nil else prize.theme,
+		scene = SCENES[id],
 	}, done)
 end
 SecretPrize.show = show

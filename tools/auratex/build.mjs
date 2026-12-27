@@ -193,6 +193,70 @@ const glow = () => dithered(256, (x, y) => {
   return [1, 1, 1, Math.min(1, (0.75 * gauss(d, 0.38) + 0.35 * gauss(d, 0.7)) * (1 - smooth(0.62, 0.98, d)))]
 })
 
+// ── Station 13's prize card: the Line Zero tunnel (client/TunnelBg) ─────────────────────────────
+// Three pictures of one round tunnel seen down its middle, all to the same measure: the tunnel is 1
+// from its middle to its wall, the track bed lies 0.5 below the middle. The walls and rails run on
+// past that (out to VIEW), so the game can cut a piece that fills the whole card. The walls are blurred along the way they rush past, so only what runs the
+// tunnel's whole length shows (tiles, cables, rails); the ribs, lamps and sleepers that stream by
+// are the game's own (the rib is here, once, and the game draws it at each distance).
+const BED = 0.5
+const VIEW = 1.3
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+const band = (a, b, soft, x) => smooth(a - soft, a + soft, x) * (1 - smooth(b - soft, b + soft, x))
+const tunnelWalls = () => {
+  const n = noise2(41)
+  return pixels(1024, (x0, y0) => {
+    const x = x0 * VIEW, y = y0 * VIEW
+    const d = Math.max(1e-4, Math.hypot(x, y))
+    const onBed = smooth(BED - 0.012, BED + 0.012, y / d)
+    // Up the wall: -30 where it meets the bed, 0 level with the middle, 90 overhead.
+    const up = (Math.atan2(-y, Math.abs(x)) * 180) / Math.PI
+    const grain = n(up * 0.9 + 20, 3) * 0.6 + n(up * 2.7 + 20, 9) * 0.4
+    // Bottle green tiles, a cream line, cream tiles gone brown towards the roof, two cables.
+    let wall = mix([0.05, 0.24, 0.19], [0.42, 0.36, 0.27], smooth(-1, 1, up))
+    wall = mix(wall, [0.8, 0.72, 0.54], band(-3.2, 1.2, 0.8, up))
+    wall = mix(wall, [0.15, 0.13, 0.13], smooth(30, 74, up) * 0.85)
+    for (const at of [27, 32]) {
+      wall = mix(wall, [0.07, 0.07, 0.09], band(at - 1.2, at + 1.2, 0.6, up))
+      wall = mix(wall, [0.5, 0.45, 0.36], band(at + 0.5, at + 1, 0.4, up) * 0.5)
+    }
+    wall = wall.map((v) => v * (0.78 + 0.42 * grain))
+    // The bed: u is how far across, from the middle of the track.
+    const u = Math.abs((x / Math.max(1e-4, y)) * BED)
+    const stones = n(u * 26 + 5, 17) * 0.5 + n(u * 9 + 5, 23) * 0.5
+    let bed = [0.17, 0.13, 0.11].map((v) => v * (0.6 + 0.8 * stones))
+    bed = mix(bed, [0.33, 0.3, 0.27], band(0.7, 0.9, 0.012, u))
+    // Lit by the lamps along the walls, going dark with distance.
+    const lamp = 0.62 + 0.75 * gauss(up - 16, 26)
+    const col = mix(wall.map((v) => v * lamp), bed, y > 0 ? onBed : 0)
+    const far = 0.12 + 0.88 * smooth(0.02, 0.62, d)
+    // (A grain of noise, so the dark parts never band.)
+    const speck = (rnd() - 0.5) / 160
+    return [...col.map((v) => v * far + speck), 1]
+  })
+}
+// The two rails, over the sleepers: steel, lit along the top.
+const tunnelRails = () => dithered(1024, (x0, y0) => {
+  const x = x0 * VIEW, y = y0 * VIEW
+  if (y <= 0.002) return [1, 1, 1, 0]
+  const u = Math.abs((x / y) * BED)
+  const soft = Math.max(0.006, 0.0016 / y)
+  const steel = band(0.33, 0.395, soft, u)
+  const top = band(0.345, 0.372, soft, u)
+  const v = 0.26 + 0.62 * top
+  return [v, v, v * 1.04, steel * smooth(0.03, 0.2, y)]
+})
+// One iron rib round the wall, open at the bottom where the bed is, lit on the lamps' side.
+const tunnelRib = () => dithered(1024, (x, y) => {
+  const d = Math.hypot(x, y)
+  const up = (Math.atan2(-y, Math.abs(x)) * 180) / Math.PI
+  const iron = band(0.885, 0.965, 0.009, d)
+  const edge = band(0.89, 0.904, 0.006, d)
+  const lit = 0.45 + 0.8 * gauss(up - 16, 24)
+  const v = (0.2 + 0.42 * edge) * lit
+  return [v * 1.12, v * 1.02, v * 0.88, iron * smooth(-31, -28, up)]
+})
+
 // ── Drift smoke (client/DriftFx) ──────────────────────────────────────────────────────────────
 // Roblox has no real volume smoke, so each puff is a picture of one: a lumpy cloud lit from
 // above, its underside in its own shadow (light marched through the cloud's own thickness), so a
@@ -542,6 +606,9 @@ const TEXTURES = [
   { key: 'rays', make: raysOf(12, 1.6, 0) },
   { key: 'raysfine', make: raysOf(20, 4, 0.3) },
   { key: 'glow', make: glow },
+  { key: 'tunnelwalls', make: tunnelWalls },
+  { key: 'tunnelrails', make: tunnelRails },
+  { key: 'tunnelrib', make: tunnelRib },
   { key: 'smoke', grid: 4, make: smokeBillow },
   { key: 'smokehaze', make: smokeHaze },
   { key: 'hazeroad', make: hazeRoad },
