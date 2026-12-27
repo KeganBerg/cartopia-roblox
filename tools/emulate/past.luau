@@ -42,6 +42,8 @@ local Past = emu.require(RS.Shared.Past)
 local Town = emu.require(RS.Shared.PastTown)
 local Rooms = emu.require(RS.Shared.Interiors)
 local Farmland = emu.require(Client.Farmland)
+-- MARKS=neon2,oak,name: what this player's left there (shared/PastMarks).
+emu.require(RS.Shared.PastMarks).set(process.env.MARKS or "", "PLAYERNAME")
 local PastLife = emu.require(Client.PastLife)
 local InsidePeople = emu.require(Client.InsidePeople)
 local Gui = require("./gui")
@@ -71,6 +73,75 @@ for _ = 1, SECONDS * 15 do
 	now += 1 / 15
 	step(1 / 15, eye)
 	Emu.resumeWaits()
+end
+-- Steele's guards as they'd be then (client/PastGuards), their lights at full reach.
+do
+	pcall(roblox.implementMethod, "Workspace", "Raycast", function()
+		return nil
+	end)
+	local Guards = emu.require(Client.PastGuards)
+	local f = Instance.new("Folder")
+	f.Parent = game.Workspace
+	Guards.build(f)
+	Guards.step(0.1, now)
+end
+-- RUN=<step>[@studs]: the last clues on this player's client (client/PastRun): "tail@500" the ice
+-- truck that far along, "race@600" the player that far round in the Tomorrow, "free", "stage", "home".
+if process.env.RUN then
+	local clue, along = string.match(process.env.RUN, "(%a+)@?(%d*)")
+	along = tonumber(along) or 0
+	local Run, Rules = emu.require(Client.PastRun), emu.require(RS.Shared.PastRun)
+	local f = Instance.new("Folder")
+	f.Parent = game.Workspace
+	local function frame(dt)
+		now += dt
+		Run.step(dt)
+		step(dt, eye)
+		Emu.resumeWaits()
+	end
+	Run.build(f, { send = function(action, a)
+		print("sends", action, a or "")
+	end, open = function() end })
+	Run.at(clue)
+	frame(0.1)
+	if clue == "tail" then
+		local st = Run._all().trail
+		st.waiting, st.s = false, along
+		st.looked = 0
+		for _, x in Rules.LOOKS do
+			st.looked += if along > x then 1 else 0
+		end
+		for _ = 1, 10 do
+			frame(0.1)
+		end
+	elseif clue == "race" then
+		local ch = Instance.new("Model")
+		local root = Instance.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Transparency = 1
+		root.Parent = ch
+		local hum = Instance.new("Humanoid")
+		hum.Health = 100
+		hum.Parent = ch
+		player.Character = ch
+		player:SetAttribute("Driving", true)
+		player:SetAttribute("Rental", emu.require(RS.Shared.PastTrip).TOMORROW.id)
+		local pace = 60
+		emu.require(Client.CarDrive).speed = function()
+			return pace
+		end
+		Run._begin()
+		for s = 0, along, 4 do
+			local a, b = Rules.point(Rules.RACE, s)
+			root.CFrame = CFrame.new(world(a, 3, b))
+			frame(4 / pace)
+		end
+		local r = Run._all().race
+		print("gate", r and r.gate, "clock", player:GetAttribute("PastClock"))
+		for i, c in r and r.chasers or {} do
+			print("chaser", i, r.gone - c.s, c.v)
+		end
+	end
 end
 local rides, stills, souls = PastLife._all()
 local cars, people = 0, 0

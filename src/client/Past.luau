@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
+local OldTown = require(Shared:WaitForChild("OldTown")) :: any
 local PastKit = require(Shared:WaitForChild("PastKit")) :: any
 local Route55 = require(Shared:WaitForChild("Route55")) :: any
 local Trip = require(Shared:WaitForChild("PastTrip")) :: any
@@ -331,6 +332,7 @@ local function land(cf: CFrame, f: Frame?, ensure: (() -> ())?, after: () -> ())
 end
 
 local flashFrame: Frame? = nil
+local quick = 0 -- how fast they've just been going, in the Tomorrow
 local function go()
 	jumping = true
 	SandKit.sfx("sparkle")
@@ -364,7 +366,23 @@ local function arrived()
 	end)
 end
 
+-- Home in the Tomorrow at 155, the mystery solved: by the statue in Old Town, and what else has
+-- changed pointed out.
+local solved = false
+local function homeSolved()
+	local x, y, z, yaw = OldTown.home()
+	land(CFrame.new(x, y + 3.2, z) * CFrame.Angles(0, yaw + math.pi, 0), flashFrame, nil, function()
+		PlaceBanner.show("Velora, today", "The Tomorrow never vanished", "✨", true)
+	end)
+	flashFrame = nil
+end
+
 local function home()
+	if solved then
+		solved = false
+		homeSolved()
+		return
+	end
 	local at = roadFrame(Trip.HOME, 3.6)
 	land(at, flashFrame, nil, function()
 		SandKit.toast("Back in today's Velora. Your car's yours again: call it whenever you like 🚗")
@@ -431,8 +449,10 @@ end
 local function evening(dt: number)
 	local t = PastClient._now()
 	local through = Past.through(t)
-	ClockShift.frozen = clock.nextPhaseAt(Past.phase(t), SUMMER)
-	if through < lastThrough - 0.5 and not jumping then
+	-- (Five to midnight for someone at the end of the mystery, whatever the hour: client/PastRun.)
+	local late = player:GetAttribute("PastLate") == true
+	ClockShift.frozen = clock.nextPhaseAt(Past.phase(if late then Past.LOOP * 0.99 else t), SUMMER)
+	if through < lastThrough - 0.5 and not jumping and not late then
 		-- Midnight: the evening starts over, behind a breath of the same light.
 		local f = SandKit.flash(LIGHT, 0.6)
 		task.delay(0.8, function()
@@ -459,7 +479,14 @@ local function evening(dt: number)
 	if homeRing then
 		stepRing(homeRing, dt, 1)
 	end
-	if Trip.atGate(a, b) and a > Trip.GATE.a + 6 and os.clock() - leaving > 3 then
+	-- (In the Tomorrow it only opens at speed: the best of the last moments, as the server sees it.)
+	local herself = player:GetAttribute("Rental") == Trip.TOMORROW.id and player:GetAttribute("Driving") == true
+	quick = if herself then math.max(CarDrive.speed(), quick - 40 * dt) else 0
+	local open = Trip.atGate(a, b) and a > Trip.GATE.a + 6 and os.clock() - leaving > 3
+	if open and herself and quick * Route55.MPH < Route55.NEED then
+		leaving = os.clock()
+		SandKit.toast(Trip.slow(math.floor(quick * Route55.MPH + 0.5)))
+	elseif open then
 		leaving = os.clock()
 		jumping = true
 		SandKit.sfx("sparkle")
@@ -502,6 +529,8 @@ function PastClient.start()
 			opened.ok = result == "ok"
 		elseif action == "borrow" and result == "far" then
 			SandKit.toast("Come a little closer to the car 🚗")
+		elseif action == "back" and result == "home" then
+			solved = true
 		elseif action == "back" and result ~= "ok" then
 			SandKit.unflash(flashFrame)
 			flashFrame = nil

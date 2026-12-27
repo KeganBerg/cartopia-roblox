@@ -138,5 +138,15 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 0
+  },
+  "oldtown": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
+  },
+  "oldtownbefore": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

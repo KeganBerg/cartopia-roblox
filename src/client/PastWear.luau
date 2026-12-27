@@ -61,6 +61,8 @@ local KINDS: { [string]: Kind } = {
 	paperboy = { body = "blocky", top = "polo", shorts = true, hair = { "short" }, shirt = { "#e8dcc0" }, pants = { "#6b5847" }, shoes = { "#5a3b22" }, wears = { "flatcap", "vest", "satchel", "socks" } },
 	pump = { body = "blocky", top = "polo", hair = { "buzz" }, shirt = { "#f7f7f2" }, pants = { "#f7f7f2" }, shoes = { "#17130f" }, wears = { "peaked", "bowtie", "patch" } },
 	officer = { body = "blocky", top = "polo", hair = { "buzz" }, shirt = { "#26364f" }, pants = { "#26364f" }, shoes = { "#17130f" }, wears = { "peaked", "tie", "badge", "sash" } },
+	-- Steele's night guards.
+	guard = { body = "blocky", top = "jacket", hair = { "buzz" }, shirt = { "#d8dde2" }, pants = { "#2b2f38" }, coat = { "#2b2f38" }, shoes = { "#17130f" }, suit = true, wears = { "peaked", "tie" } },
 	-- Behind a counter: the diner's waitress, the soda jerk and the grocer.
 	-- Dottie Quill: overalls, sleeves rolled, a red kerchief over her curls.
 	dottie = { body = "blocky", woman = true, top = "polo", hair = { "curly" }, shirt = { "#e9dcbf" }, pants = { "#3f5876" }, shoes = { "#5a3b22" }, wears = { "kerchief", "bib", "cuffs" } },
@@ -302,6 +304,14 @@ local function paper(add: Add, m: Instance, K: number, open: boolean)
 	end
 end
 
+-- A flashlight in the right hand, pointing the way the arm does.
+local function torch(add: Add, m: Instance, K: number)
+	local along = CFrame.Angles(0, 0, math.pi / 2)
+	add(part(m, Vector3.new(0.13, 0.034, 0.034) * K, "#3a3d42", Enum.PartType.Cylinder, SATIN), ARM_R, 0, -0.27, 0.012, along)
+	add(part(m, Vector3.new(0.035, 0.056, 0.056) * K, "#c9d0d4", Enum.PartType.Cylinder, SATIN), ARM_R, 0, -0.35, 0.012, along)
+	add(part(m, Vector3.new(0.008, 0.046, 0.046) * K, "#ffe9b8", Enum.PartType.Cylinder, Enum.Material.Neon), ARM_R, 0, -0.37, 0.012, along)
+end
+
 -- (Under a hat the hair is close cut, as the townspeople's own caps have it, so none pokes through.)
 local HATTED = { fedora = true, flatcap = true, peaked = true, dixie = true }
 
@@ -361,7 +371,7 @@ function PastWear.figure(who: string, seed: number, parent: Instance, size: numb
 		table.insert(fig.bits, { part = x, bone = bone, off = CFrame.new(u * K, y * K, v * K) * (turn or CFrame.identity), near = near == true })
 	end
 	local colour = {
-		hat = if who == "officer" then "#26364f" elseif who == "pump" then "#f7f7f2" elseif who == "matron" then coat else pick(HATS, 9),
+		hat = if who == "officer" then "#26364f" elseif who == "guard" then "#2b2f38" elseif who == "pump" then "#f7f7f2" elseif who == "matron" then coat else pick(HATS, 9),
 		band = "#1d1916",
 		accent = if who == "officer" then "#17130f" else pick(ACCENT, 10),
 		belt = if who == "coat" then "#8a6f45" elseif kind.skirt then "#f4efe4" else "#2a1c14",
@@ -378,6 +388,8 @@ function PastWear.figure(who: string, seed: number, parent: Instance, size: numb
 	end
 	if holds == "paper" then
 		paper(add, m, K, sitting == true)
+	elseif holds == "torch" then
+		torch(add, m, K)
 	end
 	for _, x in m:GetDescendants() do
 		if x:IsA("BasePart") then
