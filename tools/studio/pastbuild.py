@@ -27,9 +27,9 @@ s = (root / "src/shared/Past.luau").read_text(encoding="utf-8")
 if "\nPast.OPEN = true" not in s:
     swap("src/shared/Past.luau", "\nPast.OPEN = false", "\nPast.OPEN = true")
 # What the tour needs to reach inside: the way through, and the clues they've found.
-swap("src/server/Past.luau", '\tlocal event = Instance.new("RemoteEvent")\n', '\t(_G :: any).P55Trip = self\n\tlocal event = Instance.new("RemoteEvent")\n')
-swap("src/server/PastCase.luau", '\tlocal RunService = game:GetService("RunService")\n', '\t(_G :: any).P55Case = { opts = opts, lend = lend }\n\tlocal RunService = game:GetService("RunService")\n')
-swap("src/client/Past.luau", "local function arrived()\n", "(_G :: any).P55Go = go\nlocal function arrived()\n")
+swap("src/server/Past.luau", '\tlocal event = Instance.new("RemoteEvent")\n', '\t;(_G :: any).P55Trip = self\n\tlocal event = Instance.new("RemoteEvent")\n')
+swap("src/server/PastCase.luau", '\tlocal RunService = game:GetService("RunService")\n', '\t;(_G :: any).P55Case = { opts = opts, lend = lend }\n\tlocal RunService = game:GetService("RunService")\n')
+swap("src/client/Past.luau", "local function arrived()\n", ";(_G :: any).P55Go = go\nlocal function arrived()\n")
 # The Tomorrow's own model is only there after a publish: until then the Stratos stands in for it.
 c = root / "src/shared/Models/Catalog.luau"
 s = c.read_text(encoding="utf-8")
