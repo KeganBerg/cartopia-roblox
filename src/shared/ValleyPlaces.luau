@@ -797,6 +797,141 @@ local function beachPieces(out: Out, cx: number, cz: number)
 	Temple.head(out, B.x - 9 - cx, ground(B.x - 9, B.z - 22) - 3.2, B.z - 22 - cz, 1.1, 0.7, 0.25)
 end
 
+-- ---- The vine swings and the serpent's mouth -------------------------------------------------------
+
+-- The only way into the temple: from the beach, stone by stone up the river on the vines hanging from
+-- trees fallen across the gorge, to the stone serpent's mouth. (client/Serpent swings the vines.)
+-- STONES: the tops to land on. SWINGS: between each and the next, the last onto the mouth's ledge;
+-- pivot (x, y, z), the way it swings (yaw: its own +v is onward), how long the vine is.
+Places.STONES = {
+	{ x = -6526, y = 18, z = 6750 },
+	{ x = -6514, y = 18, z = 6789 },
+	{ x = -6520, y = 19, z = 6828 },
+	{ x = -6533, y = 20, z = 6866 },
+}
+Places.MOUTH_LAND = { x = -6563, y = Valley.MOUTH.y, z = 6893 }
+Places.VINE = 27
+Places.SWINGS = {} :: { { x: number, y: number, z: number, yaw: number, from: number, to: any } }
+for i, a in Places.STONES do
+	local b = Places.STONES[i + 1] or Places.MOUTH_LAND
+	Places.SWINGS[i] = { x = (a.x + b.x) / 2, y = 52 + (i % 2), z = (a.z + b.z) / 2, yaw = math.atan2(b.x - a.x, b.z - a.z), from = i, to = b }
+end
+Places.MOUTH = { x = -6594, y = Valley.MOUTH.y - 1.6, z = 6901, yaw = HALF_PI + 0.12, k = 1.3 }
+Places.MOUTH_PROMPT = { x = -6580, y = Valley.MOUTH.y + 7, z = 6900 }
+Places.MOUTH_OUT = { x = -6564, y = Valley.MOUTH.y + 0.2, z = 6898, yaw = -HALF_PI }
+Places.BEACH_LAND = { x = Valley.BEACH.x + 3, y = 11, z = Valley.BEACH.z + 6, yaw = math.pi }
+
+local function swingPieces(out: Out, cx: number, cz: number)
+	for i, q in Places.STONES do
+		-- A drowned column's stump: drums, a jade band, a flat top with a serpent ring on it.
+		local list: Out = {}
+		local drop = q.y + 8
+		post(list, "SwingStump", 0, q.y - drop, 0, drop - 1.2, 8.6, STONE[i % 4 + 1], "Cobblestone", { lod = "both", solid = true })
+		for b = 0, 2 do
+			post(list, "StumpBand", 0, q.y - 3.4 - b * 4.4, 0, 0.8, 9.1, JADE[b % 3 + 1], "Marble", { lod = "near" })
+		end
+		post(list, "StumpTop", 0, q.y - 1.3, 0, 1.3, 10.6, STONE[3], "Limestone", { lod = "both", solid = true })
+		for k = 0, 11 do
+			local a = k / 12 * math.pi * 2
+			box(list, "StumpRing", "Block", math.sin(a) * 3.6, q.y + 0.02, math.cos(a) * 3.6, 1.7, 0.14, 0.6, if k % 3 == 0 then GOLD else JADE[1], "Marble", { lod = "near", ry = a })
+		end
+		for k = 0, 3 do
+			local a = k * 1.7 + i
+			box(list, "StumpMoss", "Egg", math.sin(a) * 4.6, q.y - 0.5, math.cos(a) * 4.6, 2.8, 1.1, 2.4, MOSS[k % 3 + 1], "Grass", { lod = "near", ry = a })
+			vine(list, math.sin(a) * 5.2, q.y - 0.6, math.cos(a) * 5.2, 3 + 3 * hash(i, k), i * 11 + k)
+		end
+		post(list, "StumpFoam", 0, Valley.RIVER_Y - 0.1, 0, 0.3, 11.4, "#dff5f2", "SmoothPlastic", { lod = "near", t = 0.45 })
+		place(out, list, q.x, q.z, i, cx, cz)
+	end
+	-- The steps up from the beach onto the first.
+	for k = 0, 3 do
+		local a = Places.STONES[1]
+		local x, z = a.x - 3 - k * 2.4, a.z - 6.2 - k * 2.6
+		local top = a.y - 1.6 - k * 1.7
+		box(out, "SwingStep", "Block", x - cx, top - 3, z - cz, 6, 6, 4.4, STONE[k % 4 + 1], "Cobblestone", { lod = "near", solid = true, ry = 0.7 })
+	end
+	-- The trees the vines hang from, bank to bank.
+	for i, q in Places.SWINGS do
+		-- (Across the gorge from the vine, each way, till it's well into the bank.)
+		local ends: { [number]: { number } } = {}
+		local ux, uz = math.cos(q.yaw), -math.sin(q.yaw)
+		for _, s in { -1, 1 } do
+			local d = 12
+			while d < 78 and ground(q.x + ux * s * d, q.z + uz * s * d) < q.y - 9 do
+				d += 1
+			end
+			ends[s] = { q.x + ux * s * (d + 8) - cx, math.max(q.y - 1, ground(q.x + ux * s * (d + 8), q.z + uz * s * (d + 8)) + 1.4), q.z + uz * s * (d + 8) - cz }
+		end
+		local mid = { q.x - cx, q.y + 1.4, q.z - cz }
+		rod(out, "SwingTree", ends[-1], mid, 4.6, BARK[i % #BARK + 1], "Wood", { lod = "both", solid = true })
+		rod(out, "SwingTree", mid, ends[1], 3.9, BARK[(i + 1) % #BARK + 1], "Wood", { lod = "both", solid = true })
+		for k = 0, 8 do
+			local t = k / 8
+			local e = if t < 0.5 then ends[-1] else ends[1]
+			local w = math.abs(t - 0.5) * 2
+			local x, y, z = mid[1] + (e[1] - mid[1]) * w, mid[2] + (e[2] - mid[2]) * w, mid[3] + (e[3] - mid[3]) * w
+			box(out, "SwingTreeMoss", "Egg", x, y + 2, z, 5 + 3 * hash(i, k), 1.3, 3.8, MOSS[k % 3 + 1], "Grass", { lod = "near", ry = q.yaw })
+			if w > 0.25 then
+				vine(out, x, y - 1.6, z, 5 + 8 * hash(k, i), i * 17 + k)
+			end
+			if k % 3 == 1 then
+				rod(out, "SwingBranch", { x, y, z }, { x + ux * 3, y + 7, z + uz * 3 + 3 }, 1, BARK[1], "Wood", { lod = "near" })
+				box(out, "SwingLeaves", "Egg", x + ux * 3, y + 8, z + uz * 3 + 3, 8, 4.4, 7, MOSS[(k + i) % 3 + 1], "LeafyGrass", { lod = "both" })
+			end
+		end
+		rod(out, "SwingKnot", { mid[1] - math.sin(q.yaw) * 2.6, mid[2] - 0.4, mid[3] - math.cos(q.yaw) * 2.6 }, { mid[1] + math.sin(q.yaw) * 2.6, mid[2] - 0.4, mid[3] + math.cos(q.yaw) * 2.6 }, 2.2, "#4a7d31", "Wood", { lod = "near" })
+	end
+end
+-- A swinging vine, hanging from (0, 0, 0): two cords wound together, leaves, a knot to hold.
+function Places.swingVine(): Out
+	local out: Out = {}
+	local L = Places.VINE
+	for k = 0, 8 do
+		local a, b = k / 9 * L, (k + 1) / 9 * L
+		for _, s in { 0, math.pi } do
+			local p, q = k * 1.2 + s, (k + 1) * 1.2 + s
+			rod(out, "SwingVine", { math.sin(p) * 0.3, -a, math.cos(p) * 0.3 }, { math.sin(q) * 0.3, -b, math.cos(q) * 0.3 }, 0.55, if s == 0 then "#4a7d31" else "#5e9440", "Wood", { lod = "near" })
+		end
+		for _, s in { -1, 1 } do
+			box(out, "SwingLeaf", "Egg", s * 0.9, -a - 1, 0, 1.7, 0.3, 1, MOSS[k % 3 + 1], "Grass", { lod = "near", rz = s * -0.6, ry = k })
+		end
+	end
+	box(out, "SwingGrip", "Egg", 0, -L, 0, 1.7, 1.9, 1.7, "#d6b45c", "Fabric", { lod = "near" })
+	box(out, "SwingTail", "Egg", 0, -L - 1.7, 0, 0.8, 2.2, 0.8, "#5e9440", "Grass", { lod = "near" })
+	return out
+end
+
+local function mouthPieces(out: Out, cx: number, cz: number)
+	local M = Places.MOUTH
+	local list: Out = {}
+	Temple.head(list, 0, 0, 0, 0, M.k, 1.05)
+	-- The dark behind its throat, the cliff's own stones round it, plumes carved up the rock.
+	box(list, "MouthDark", "Block", 0, 9.5, -1, 12, 12, 1.4, "#14100c", "Slate", { lod = "both" })
+	for _, s in { -1, 1 } do
+		for k = 0, 3 do
+			box(list, "MouthJamb", "Block", s * (12.6 + 0.6 * hash(k, s + 3)), 3 + k * 5.2, 1.5 - k * 0.4, 6.2, 5, 9 - k, STONE[k % 4 + 1], "Cobblestone", { lod = "both", solid = true, ry = s * 0.12 })
+		end
+		for f = 0, 4 do
+			box(list, "MouthPlume", "Block", s * (4.4 + f * 4.6), 29.5 - f * 3.4, -3 + f * 0.5, 3.4, 12, 1.6, if f % 2 == 0 then JADE[1] else GOLD, "Slate", { lod = "both", rz = s * -(0.22 + f * 0.2) })
+		end
+		-- Braziers either side of the ledge.
+		Temple.brazier(list, s * 13, 1.6, 17)
+		vine(list, s * 8, 21, 6, 8, 70 + s)
+		vine(list, s * 11, 25, 3, 12, 80 + s)
+	end
+	box(list, "MouthPlume", "Block", 0, 31.5, -3, 3.4, 13, 1.7, GOLD, "Slate", { lod = "both" })
+	-- A ramp of worn steps up onto its tongue.
+	for k = 0, 2 do
+		box(list, "MouthStep", "Block", 0, 0.9 + k * 1.3 - 0.4, 30 - k * 2.2, 11, 2 + k * 1.3, 2.6, STONE[k + 1], "Limestone", { lod = "near", solid = true })
+	end
+	local walk = box(list, "MouthWalk", "Wedge", 0, 3.4, 29.4, 10, 4.4, 8, STONE[2], "Limestone", { lod = "near", solid = true, t = 1 })
+	walk.ry = math.pi
+	for _, p in list do
+		p.y += M.y
+	end
+	place(out, list, M.x, M.z, M.yaw, cx, cz)
+end
+
 -- ---- The ruins, the lookout, the springs, the glade -------------------------------------------------
 
 local function ruinsPieces(out: Out, cx: number, cz: number)
@@ -1025,6 +1160,8 @@ function Places.spots(): { { [string]: any } }
 	local R = Valley.RIVER
 	table.insert(out, spot("riverhole", R.x[#R.x], R.z[#R.z], holePieces))
 	table.insert(out, spot("pebblebeach", Valley.BEACH.x, Valley.BEACH.z, beachPieces))
+	table.insert(out, spot("vineswings", -6522, 6812, swingPieces))
+	table.insert(out, spot("serpentmouth", Places.MOUTH.x, Places.MOUTH.z, mouthPieces, { far = true }))
 	table.insert(out, spot("valleyruins", Valley.RUINS.x, Valley.RUINS.z, ruinsPieces, { far = true }))
 	table.insert(out, spot("lookouttree", Places.LOOKOUT.x, Places.LOOKOUT.z, lookoutPieces, { far = true }))
 	table.insert(out, spot("warmsprings", Valley.SPRINGS.x, Valley.SPRINGS.z, springsPieces))

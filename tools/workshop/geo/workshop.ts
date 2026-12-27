@@ -193,7 +193,7 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
   const loft = new Loft(rings, 5)
   k.add('paint', loft.geometry({ capFront: true, capBack: true }))
   const S = new Surface(k, loft, 6, 4)
-  TOPS[id] = S
+  TOPS[id] = { y: (x, z) => S.y(x, z), back: cf + 0.045 }
 
   // A decal lying on the body, following its curve, lifted `out`: at(u, v) gives its x and z, u
   // across from the car's left (+x) and v from front to back, both 0 to 1.
@@ -450,6 +450,12 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
         for (let n = 0; n < 20; n++) { const m = (a + b) / 2; if (above(m) > 0) a = m; else b = m }
         met.push({ z, x: a })
       }
+      // (The seal goes on up beside the painted pillar to the roof.)
+      const z0 = met.length > 2 ? met[met.length - 1].z - 0.004 : b1 + 0.004, z1 = Math.min(b1 + Math.max(st.pillar, (roofR - b1) * 0.78) + 0.07, roofF - 0.05)
+      for (const sd of SIDES) k.add('black', face(Array.from({ length: 21 }, (_, i) => {
+        const z = z0 + (z1 - z0) * (i / 20), [x, y] = pane!.near(z).pts[2]
+        return [[sd * (x + 0.0122), y + 0.007, z], [sd * (x + 0.0095), y + 0.0112, z], [sd * (x + 0.001), y + 0.0112, z], [sd * (x - 0.005), pane!.top(x - 0.005, z, 1) + 0.0005, z]] as V3[]
+      }), [sd * 0.3, 1, 0]))
       if (met.length > 2) {
         // The edge: straight runs inside every place they meet, narrowest at the back.
         const edge = met.map((p) => ({ z: p.z, x: p.x - 0.006 }))
@@ -479,7 +485,7 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
     }
     if (!bed && !boxy && cut === undefined) across('black', b1 + 0.004, b1 - 0.012, 0.004, 2)
     else if (cut !== undefined) k.add('black', face([0.007, 0.004, -0.004, -0.012].map((dz, i) => Array.from({ length: 25 }, (_, j) => {
-      const x = cut! * (1 - j / 12), z = b1 + dz
+      const x = (cut! + 0.004) * (1 - j / 12), z = b1 + dz
       return [x, Math.max(S.y(x, z), dz > 0.002 ? pane!.top(x, z, 1) : 0) + (i % 3 ? 0.0055 : 0.001), z] as V3
     })), [0, 1, 0]))
     for (const sd of [-1, 1]) decal('chrome', (u, v) => [sd * 0.08 + 0.085 - 0.17 * u, cf + 0.026 - 0.012 * u - 0.004 * v], 0.008, 6, 1)
@@ -498,7 +504,7 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
     // (What custom paint panels color: inside those lines, the doors' below, and the roof.)
     const d0 = wz - R - 0.018, d1 = clamp(cr + (open ? 0.06 : 0.02), -wz + R + 0.024, d0 - 0.1)
     const lb = Math.max(cr - 0.03, tz + 0.29) // (the open off-roader's seats run nearly to its tail)
-    SOLIDS[id] = solids({ za, xa, zb, xb, under: low + (hood - low) * 0.5, d0, d1, y0: low + 0.02, y1: crown(d1) - 0.035, lean: 0.008, roof: roofY - (boxy ? 0.03 : 0.012), lid: open ? { za: tz + 0.045, xa: halfW(tz + 0.045) * 0.74, zb: lb, xb: halfW(lb) * 0.74 } : undefined })
+    SOLIDS[id] = solids({ za: za - 0.001, xa, zb: zb - 0.004, xb, under: low + (hood - low) * 0.5, d0, d1, y0: low + 0.02, y1: crown(d1) - 0.035, lean: 0.008, roof: roofY - (boxy ? 0.03 : 0.012), lid: open ? { za: tz + 0.045, xa: halfW(tz + 0.045) * 0.74, zb: lb, xb: halfW(lb) * 0.74 } : undefined })
     seam(-xb, zb, xb, zb)
     const zc = (open ? cr : clamp(cr, tz + inset, cf - 0.25)) - 0.03, zd = tz + 0.045
     if (!bed && zc - zd > 0.06) {
@@ -679,12 +685,12 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
     } else if (bonnet === 'vents') for (const sd of SIDES) {
       // (The wedge's and the super's own are smaller, between their lamps.)
       const big = !st.hoodVents, vz = (hoodEnd + fz) / 2 - 0.035, l = (big ? 0.075 : 0.05) * fits, w = big ? 0.048 : 0.035
-      patch('black', sd * 0.1 - w, sd * 0.1 + w, vz + l, vz - l, 0.0045)
-      for (let i = 0; i < 5; i++) patch('dark', sd * 0.1 - w + 0.003, sd * 0.1 + w - 0.003, vz + l * (0.86 - i * 0.4), vz + l * (0.66 - i * 0.4), 0.0085)
+      // (Slots alone, so the hood shows between them in whatever color it's painted.)
+      for (let i = 0; i < 5; i++) patch('black', sd * 0.1 - w, sd * 0.1 + w, vz + l * (0.92 - i * 0.4), vz + l * (0.68 - i * 0.4), 0.0045)
     } else if (bonnet === 'engine') {
       engineOut(k, S.y(0, mid) - 0.004, mid, Math.max(0.74, fits))
     }
-    if (key === 'muscle') {
+    if (key === 'muscle' && s.lamps !== 'hidden') { // (hidden lamps' lids lie there)
       // Two hood pins.
       for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.008, 0.008, 0.004, 12), [sd * 0.2, S.y(0.2, fz - 0.08) + 0.003, fz - 0.08])
     }
@@ -778,6 +784,8 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
       k.add('black', face([a, b], [sd, 0, 0]))
       k.add('black', face([b, c], [sd, 0.6, 0]))
       k.add('black', face([arc(0.0, 0.03), arc(0.0, -0.02)], [0, -1, 0]))
+      // (Its foot runs on in over the shoulder, so no light shows between them from above.)
+      k.add('black', face([c, arc(0.034, -0.05).map(([x, y, z]) => [x, Math.min(y, S.y(Math.abs(x), z)) - 0.003, z] as V3)], [0, 1, 0]))
     }
     if (!fit.kit) for (const sd of SIDES) {
       const x = sd * (halfW(0) + 0.02)

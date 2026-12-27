@@ -32,6 +32,7 @@ local Temple = require(Shared:WaitForChild("IslandTemple")) :: any
 local Sandglass = require(Shared:WaitForChild("Sandglass")) :: any
 local SandglassCity = require(Shared:WaitForChild("SandglassCity")) :: any
 local ValeCaves = require(Shared:WaitForChild("ValeCaves")) :: any
+local SerpentRooms = require(Shared:WaitForChild("SerpentRooms")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 local Depths = require(Shared:WaitForChild("Depths")) :: any
 local Museum = require(Shared:WaitForChild("Museum")) :: any
@@ -183,6 +184,10 @@ function LandCatch.start()
 		end
 		-- (Nor the Comet Vault's caves and rooms under Snowcrest Peaks: client/Vale catches their falls.)
 		if ValeCaves.inside(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor the Temple of the Stone Serpent's rooms under the Lost Valley: client/Serpent.)
+		if SerpentRooms.where(p.X, p.Y, p.Z) then
 			return
 		end
 		-- (Nor the Catacombs, deep under the sewer: shared/Catacombs catches its own falls.)
