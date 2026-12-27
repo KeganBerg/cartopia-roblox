@@ -103,7 +103,7 @@ function Gate.pieces(): Out
 		box(out, "SignRust", "Block", -6.6 + k * 3.1 + hash(k, 2), T + 1.7 + (if k % 2 == 0 then 0.98 else -0.98), -1.83, 0.8 + hash(k, 5), 0.22, 0.03, "#7a5238", "SmoothPlastic", { lod = "fine" })
 	end
 	slab(out, "MouthRoof", -H - 1.5, H + 1.5, 0.3, L, T + 1.4, 1.4, WALL, "Concrete")
-	box(out, "MouthBack", "Block", 0, T / 2, L - 0.4, H * 2, T, 0.8, "#05090b", "SmoothPlastic", { lod = "both", solid = true })
+	box(out, "MouthBack", "Block", 0, T / 2, L - 0.45, H * 2, T, 0.8, "#05090b", "SmoothPlastic", { lod = "both", solid = true })
 	box(out, "MouthDark", "Block", 0, T / 2, 22, H * 2 - 0.3, T - 0.2, 0.2, "#05090b", "SmoothPlastic", { lod = "near" })
 	box(out, "MouthLamp", "Block", 0, T - 0.2, 6, 1.2, 0.3, 4, WARM, "Neon", { lod = "near", light = { range = 18, brightness = 0.9, colour = WARM } })
 	-- The containers stacked on it, which is why nobody's noticed.

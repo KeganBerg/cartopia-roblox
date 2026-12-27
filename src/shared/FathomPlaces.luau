@@ -102,7 +102,7 @@ function Places.tunnel(len: number, deep: boolean): Out
 			box(out, "BoreJamb", "Block", e * 13.6, T / 2, h2 + 2, 4, T + 1, 5, "#8b9ea0", "Limestone", { lod = "both", solid = true })
 			box(out, "BoreJambLamp", "Ball", e * 11.4, 12.4, h2 - 1.4, 1.5, 1.5, 1.5, WARM, "Neon", { lod = "near", light = { range = 26, brightness = 1.2, colour = WARM } })
 		end
-		box(out, "BoreHead", "Block", 0, T + 1.6, h2 + 2, 31, 3.2, 5, "#8b9ea0", "Limestone", { lod = "both" })
+		box(out, "BoreHead", "Block", 0, T + 1.62, h2 + 2, 31, 3.2, 5, "#8b9ea0", "Limestone", { lod = "both" })
 		board(out, 0, T - 2.4, h2 - 0.8, 20, 3.4, "WELCOME TO FATHOM", 0)
 		-- (Shut off behind: they've come through the dark.)
 		box(out, "BoreEnd", "Block", 0, T / 2, -h2 - 1, H * 2 + 3, T + 4, 2, "#05090b", "SmoothPlastic", { lod = "both", solid = true })
@@ -435,7 +435,7 @@ function Places.cinema(): Out
 	local out: Out = {}
 	local W, D, H = 74, 62, 34
 	local wall, trim = "#c9785f", "#f0e2c4"
-	slab(out, "CinemaFloor", -W / 2, W / 2, 0, D, 0.5, 1.6, "#6f4a4a", "WoodPlanks")
+	slab(out, "CinemaFloor", -W / 2 + 0.3, W / 2 - 0.3, 0, D - 0.3, 0.5, 1.6, "#6f4a4a", "WoodPlanks")
 	for e = -1, 1, 2 do
 		box(out, "CinemaSide", "Block", e * (W / 2 - 0.8), H / 2, D / 2, 1.6, H, D, wall, "Concrete", { lod = "both", solid = true })
 		-- The front's two towers, a stepped crown on each, a tall fin of neon between their windows.
@@ -456,11 +456,11 @@ function Places.cinema(): Out
 		local words = if e < 0 then "THE GIRL\nWHO DROVE\nTO SEA" else "NIGHT\nOF THE\nJELLYFISH"
 		board(out, e * 28, 5.4, -1.3, 6.4, 8.4, words, 0, if e < 0 then "#1f5f8a" else "#5a2f7a", "#ffe9a8")
 		F.crust(out, e * 28 - 9, e * 28 + 9, 0, -1.2, 40 + e, 3)
-		F.drape(out, e * 28 - 8, e * 28 + 8, 42, -1.6, 44 + e)
+		F.drape(out, e * 28 - 8, e * 28 + 8, 42.1, -1.04, 44 + e)
 	end
 	box(out, "CinemaBack", "Block", 0, H / 2, D - 0.8, W, H, 1.6, wall, "Concrete", { lod = "both", solid = true })
 	-- The roof: gone at the front, its beams left.
-	slab(out, "CinemaRoof", -W / 2, W / 2, 26, D, H + 1, 1.4, "#4a5f66", "Slate", { solid = false })
+	slab(out, "CinemaRoof", -W / 2 - 0.4, W / 2 + 0.4, 26, D + 0.4, H + 1, 1.4, "#4a5f66", "Slate", { solid = false })
 	for i = -2, 2 do
 		box(out, "RoofBeam", "Block", i * 11, H - 0.4, 14, 1, 1.4, 26, "#4a5f66", "Metal", { lod = "both" })
 	end
@@ -502,7 +502,13 @@ function Places.cinema(): Out
 		end
 	end
 	box(out, "ScreenFrame", "Block", 0, 17, D - 3, 46, 25, 1, "#1a1418", "SmoothPlastic", { lod = "both" })
+	for e = -1, 1, 2 do
+		for _, y in { 9, 25 } do
+			box(out, "ScreenArm", "Block", e * 16, y, D - 2, 1, 1, 1.6, "#2f3f44", "Metal", { lod = "near" })
+		end
+	end
 	box(out, "ScreenFace", "Block", 0, 17, D - 3.7, 42, 21.5, 0.3, "#cfe6ff", "Neon", { lod = "both", light = { range = 58, brightness = 1.8, colour = "#bfe0ff" }, tag = "screen" })
+	rod(out, "CurtainRail", { -W / 2 + 1, 29.2, D - 4.4 }, { W / 2 - 1, 29.2, D - 4.4 }, 0.5, BRASS, "Metal", { lod = "near" })
 	for e = -1, 1, 2 do
 		for i = 0, 3 do
 			box(out, "Curtain", "Egg", e * (25.4 + i * 2), 16, D - 4.4, 2.3, 29, 1.8, if i % 2 == 0 then "#a8303c" else "#8a2530", "Fabric", { lod = "near" })
@@ -536,22 +542,26 @@ function Places.bandstand(): Out
 		span(out, "BandBeam", "Block", { u, 14, v }, { u2, 14, v2 }, 0.8, 1.2, "#3f8a86", "Wood", { lod = "both" })
 		-- (Its rail, open to the promenade at -v.)
 		if i ~= 3 then
-			F.rail(out, { u, 2.4, v }, { u2, 2.4, v2 })
+			F.rail(out, { u, 2.4, v }, { u2, 2.4, v2 }, true, true)
 		end
 		-- The roof: eight sloping sides, alternately coral and cream, up to a lantern.
 		local am = (a0 + a1) / 2
-		for k = 0, 2 do
-			local r0, r1 = (R + 1.4) * (1 - k * 0.3), (R + 1.4) * (1 - (k + 1) * 0.3)
-			local y0, y1 = 14.4 + k * 2.5, 14.4 + (k + 1) * 2.5
-			local p = span(out, "BandRoof", "Block", { math.sin(am) * r0 * 0.95, y0, math.cos(am) * r0 * 0.95 }, { math.sin(am) * r1 * 0.9, y1, math.cos(am) * r1 * 0.9 }, 2 * r0 * math.tan(PI / 8) + 0.1, 0.5, if i % 2 == 0 then "#e58a6a" else "#f0e2c4", "Wood", { lod = "both" })
-			p.d += 0.5
+		local TIERS = 6
+		for k = 0, TIERS - 1 do
+			local r0, r1 = (R + 1.4) * (1 - k * 0.9 / TIERS), (R + 1.4) * (1 - (k + 1) * 0.9 / TIERS)
+			local y0, y1 = 14.2 + k * 7.5 / TIERS, 14.2 + (k + 1) * 7.5 / TIERS
+			local c = math.cos(PI / 8)
+			local p = span(out, "BandRoof", "Block", { math.sin(am) * r0 * c, y0, math.cos(am) * r0 * c }, { math.sin(am) * r1 * c, y1, math.cos(am) * r1 * c }, (r0 + r1) * math.sin(PI / 8), 0.44, if i % 2 == 0 then "#e58a6a" else "#f0e2c4", "Wood", { lod = "both" })
+			p.d += 0.1
 		end
-		box(out, "BandBulb", "Ball", math.sin(am) * (R - 0.4), 13, math.cos(am) * (R - 0.4), 0.9, 0.9, 0.9, WARM, "Neon", { lod = "near" })
+		rod(out, "BandHip", { math.sin(a0) * (R + 1.5), 14.3, math.cos(a0) * (R + 1.5) }, { math.sin(a0) * 1.8, 21.7, math.cos(a0) * 1.8 }, 0.8, "#3f8a86", "Metal", { lod = "both" })
+		box(out, "BandBulb", "Ball", math.sin(am) * (R - 0.6) * math.cos(PI / 8), 13.1, math.cos(am) * (R - 0.6) * math.cos(PI / 8), 0.9, 0.9, 0.9, WARM, "Neon", { lod = "near" })
 	end
 	post(out, "BandCrown", 0, 20.6, 0, 2.4, 4.4, "#3f8a86", "Wood", { lod = "both" })
 	box(out, "BandDome", "Egg", 0, 23.4, 0, 4.6, 3.6, 4.6, VERDIGRIS, "Metal", { lod = "both" })
 	rod(out, "BandSpike", { 0, 24.6, 0 }, { 0, 28, 0 }, 0.34, BRASS, "Metal", { lod = "near" })
 	box(out, "BandLamp", "Egg", 0, 14, 0, 3, 1.5, 3, WARM, "Neon", { lod = "both", light = { range = 42, brightness = 1.6, colour = WARM } })
+	rod(out, "BandLampRod", { 0, 14.6, 0 }, { 0, 21, 0 }, 0.3, BRASS, "Metal", { lod = "near" })
 	-- (Music stands and a drum the band left behind.)
 	for i = -2, 2 do
 		local an = i * 0.5
@@ -731,6 +741,7 @@ function Places.stall(i: number): Out
 		end
 	end
 	box(out, "StallLamp", "Ball", 0, 10.4, 0, 1.2, 1.2, 1.2, WARM, "Neon", { lod = "near", light = { range = 20, brightness = 1.2, colour = WARM } })
+	rod(out, "StallCord", { 0, 10.9, 0 }, { 0, 11.7, 0 }, 0.14, "#2f3f44", "Metal", { lod = "near" })
 	F.crust(out, -7, 7, 0.4, -4, 120 + i)
 	return out
 end

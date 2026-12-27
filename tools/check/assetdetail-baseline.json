@@ -196,5 +196,17 @@
     "perObject": 13.51,
     "materials": 15,
     "colours": 150
+  },
+  "fathom": {
+    "bare": 0,
+    "perObject": 14.95,
+    "materials": 18,
+    "colours": 396
+  },
+  "fathomgate": {
+    "bare": 0,
+    "perObject": 10.25,
+    "materials": 9,
+    "colours": 32
   }
 }

@@ -165,7 +165,20 @@ local function road(list: { Spot }, r: any)
 				end
 			end
 			for k = 0, 3 do
-				slab(out, "RoadDash", -0.3, 0.3, -each / 2 + 4 + k * each / 4, -each / 2 + 11 + k * each / 4, 0.03, 0.2, WHITE, "SmoothPlastic", { solid = false, lod = "near" })
+				-- (None across another road or the square, or over a stream of bubbles' grate.)
+				local v0 = -each / 2 + 4 + k * each / 4
+				local clear = true
+				for q = 0, 7, 3.5 do
+					local da_, db_ = a + math.sin(yaw) * (v0 + q), b + math.cos(yaw) * (v0 + q)
+					clear = clear and not Town.crossed(r.id, da_, db_)
+					for _, w in Fathom.VENTS do
+						clear = clear and (da_ - w.a) ^ 2 + (db_ - w.b) ^ 2 > 8 ^ 2
+					end
+				end
+				if not clear then
+					continue
+				end
+				slab(out, "RoadDash", -0.3, 0.3, v0, v0 + 7, 0.03, 0.2, WHITE, "SmoothPlastic", { solid = false, lod = "near" })
 			end
 			return out
 		end)
@@ -241,7 +254,7 @@ local function way(list: { Spot })
 		box(out, "CliffRock", "Block", 0, top / 2 - 4, 0, 50, top - 6, 44, F.ROCKS[1], "Slate", { lod = "both", solid = true })
 		box(out, "CliffRock", "Block", -4, top + 52, 0, 50, 50, 60, F.ROCKS[2], "Slate", { lod = "both" })
 		for e = -1, 1, 2 do
-			local p = box(out, "CliffRock", "Block", 2, top + 12, e * 35, 46, 46, 24, F.ROCKS[3], "Slate", { lod = "both" })
+			local p = box(out, "CliffRock", "Block", 2, top + 12, e * 35, 46.3, 46, 24, F.ROCKS[3], "Slate", { lod = "both" })
 			p.rx = e * 0.1
 		end
 		return out
@@ -266,11 +279,11 @@ local function crack(list: { Spot })
 						p.ry = (hash(i + k, d + 5) - 0.5) * 0.3
 						-- (Its top level with the sand.)
 						if d == 0 then
-							p.y = BED - 16.02
+							p.y = BED - 16.02 - (k % 2) * 0.03
 						end
 					end
 					if hash(i * 3 + k, e + 4) < 0.55 then
-						F.reef(out, e * (half - 2), BED - 0.4, v, 1200 + i * 10 + k * 2 + e, 2.4, 2, 1.1)
+						F.reef(out, e * (half - 2), BED, v, 1200 + i * 10 + k * 2 + e, 2.4, 2, 1.1)
 					end
 				end
 			end
@@ -332,7 +345,7 @@ local function street(list: { Spot })
 			for s = -1, 1, 2 do
 				slab(out, "Sidewalk", s * 12.9, s * (GLASS + 0.6), -each / 2, each / 2, 0.5, 1.4, PAVING, "Slate")
 				for k = 0, 3 do
-					slab(out, "PavingJoint", s * 13, s * GLASS, -each / 2 + k * 10 + 0.02, -each / 2 + k * 10 + 0.24, 0.53, 0.1, "#6f8688", "SmoothPlastic", { solid = false, lod = "fine" })
+					slab(out, "PavingJoint", s * 13, s * (GLASS - 0.85), -each / 2 + k * 10 + 0.02, -each / 2 + k * 10 + 0.24, 0.53, 0.1, "#6f8688", "SmoothPlastic", { solid = false, lod = "fine" })
 				end
 				if (i + (if s > 0 then 1 else 0)) % 2 == 0 then
 					F.lantern(out, s * 14.6, 0.5, 0, 0, true)
@@ -420,7 +433,7 @@ local function promenade(list: { Spot })
 			local out: Out = {}
 			slab(out, "Boardwalk", -each / 2, each / 2, 11.9, 26, 0.5, 1.2, "#8f7556", "WoodPlanks")
 			for k = 0, math.floor(each / 2.4) do
-				slab(out, "BoardGap", -each / 2 + k * 2.4, -each / 2 + k * 2.4 + 0.14, 11.9, 26, 0.52, 0.08, "#5f4a34", "SmoothPlastic", { solid = false, lod = "fine" })
+				slab(out, "BoardGap", -each / 2 + k * 2.4 + 0.02, -each / 2 + k * 2.4 + 0.16, 11.9, 26, 0.52, 0.08, "#5f4a34", "SmoothPlastic", { solid = false, lod = "fine" })
 			end
 			-- (The town's side, open where the road from the square comes in.)
 			local u0 = if a > 0 and a < each then -each / 2 + 12 else -each / 2
@@ -452,13 +465,53 @@ function Town.hut(out: Out, u: number, v: number, seed: number)
 		box(out, "HutWall", "Block", u - 2.75 + k * 1.1, 4, v, 1.1, 7, 6, if k % 2 == 0 then c else "#f6ead0", "WoodPlanks", { lod = "both", solid = true })
 	end
 	for s = -1, 1, 2 do
-		local p = box(out, "HutRoof", "Block", u + s * 1.75, 8.7, v, 4.6, 0.4, 7, shade(c, 0.7), "Wood", { lod = "both" })
+		local p = box(out, "HutRoof", "Block", u + s * 1.75, 8.35, v, 4.6, 0.4, 7, shade(c, 0.7), "Wood", { lod = "both" })
 		p.rz = -s * 0.62
 	end
 	box(out, "HutGable", "Block", u, 7.9, v - 2.98, 3, 1.5, 0.1, "#f6ead0", "Wood", { lod = "near" })
 	box(out, "HutDoor", "Block", u, 3.4, v - 3.1, 2.8, 5.6, 0.2, shade(c, 0.6), "Wood", { lod = "near" })
 	box(out, "HutKnob", "Ball", u + 1, 3.4, v - 3.3, 0.3, 0.3, 0.3, F.BRASS, "Metal", { lod = "fine" })
 	F.drape(out, u - 3.2, u + 3.2, 7.4, v - 3.2, seed)
+end
+
+-- The rock rising all round, where the light gives out: each stack's place and its three pieces.
+local rim: { { a: number, b: number, make: () -> Out } }? = nil
+local function rims(): { { a: number, b: number, make: () -> Out } }
+	if rim then
+		return rim
+	end
+	local list = {}
+	for i = 0, 43 do
+		local t = i / 44
+		local a, b
+		local A0, A1, B = -880, 772, 474
+		local peri = 2 * (A1 - A0) + 2 * (2 * B)
+		local d = t * peri
+		if d < A1 - A0 then
+			a, b = A0 + d, -B
+		elseif d < A1 - A0 + 2 * B then
+			a, b = A1, -B + d - (A1 - A0)
+		elseif d < 2 * (A1 - A0) + 2 * B then
+			a, b = A1 - (d - (A1 - A0) - 2 * B), B
+		else
+			a, b = A0, B - (d - 2 * (A1 - A0) - 2 * B)
+		end
+		if a > 740 and math.abs(b) < 60 then
+			continue -- (the way out)
+		elseif a < -860 and math.abs(b) < 90 then
+			continue -- (the way in)
+		end
+		table.insert(list, { a = a, b = b, make = function(): Out
+			local out: Out = {}
+			for k = 0, 2 do
+				local p = box(out, "RimRock", "Block", (hash(i, k) - 0.5) * 50, 18 + k * 30, (hash(i, k + 5) - 0.5) * 24, 92 - k * 16, 54, 60 - k * 9, F.pick(F.ROCKS, i, k + 10), "Slate", { lod = "both", solid = k == 0 })
+				p.ry, p.rz, p.rx = (hash(i, k + 15) - 0.5) * 1.4, (hash(i, k + 25) - 0.5) * 0.3, (hash(i, k + 35) - 0.5) * 0.3
+			end
+			return out
+		end })
+	end
+	rim = list
+	return list
 end
 
 -- The open sea floor: sand in big slabs either side of the crack, dunes, rocks, reef and grass.
@@ -491,7 +544,14 @@ local function floor(list: { Spot })
 			if not Town.clear(a, b, r) then
 				continue
 			end
-			spot(list, if kelpy then "kelp" else "reef", a, b, hash(s0, 3) * 6, if kelpy then 170 else 150, function()
+			local yaw = hash(s0, 3) * 6
+			local near = {}
+			for _, r in rims() do
+				if (r.a - a) ^ 2 + (r.b - b) ^ 2 < 110 ^ 2 then
+					table.insert(near, r)
+				end
+			end
+			spot(list, if kelpy then "kelp" else "reef", a, b, yaw, if kelpy then 170 else 150, function()
 				local out: Out = {}
 				box(out, "Dune", "Egg", 0, BED, 0, 40, 2.6, 26, shade(F.SAND, 0.94 + 0.1 * hash(s0, 4)), "Sand", { lod = "both" })
 				if kelpy then
@@ -516,40 +576,24 @@ local function floor(list: { Spot })
 						F.reef(out, 3, BED + 0.4, 6, s0, 6, 3, 1)
 					end
 				end
+				-- (What's grown into a boulder, or into the rock at the edge of it all, isn't drawn.)
+				out = F.prune(out)
+				for _, r in near do
+					local rocks = r.make()
+					for _, p in rocks do
+						local du, dv = p.u + r.a - a, p.v + r.b - b
+						p.u, p.v = du * math.cos(yaw) - dv * math.sin(yaw), du * math.sin(yaw) + dv * math.cos(yaw)
+						p.y += BED
+						p.ry = (p.ry or 0) - yaw
+					end
+					out = F.prune(out, rocks)
+				end
 				return out
 			end)
 		end
 	end
-	-- Rock rising all round: where the light gives out.
-	for i = 0, 43 do
-		local t = i / 44
-		local a, b
-		local A0, A1, B = -880, 772, 474
-		local peri = 2 * (A1 - A0) + 2 * (2 * B)
-		local d = t * peri
-		if d < A1 - A0 then
-			a, b = A0 + d, -B
-		elseif d < A1 - A0 + 2 * B then
-			a, b = A1, -B + d - (A1 - A0)
-		elseif d < 2 * (A1 - A0) + 2 * B then
-			a, b = A1 - (d - (A1 - A0) - 2 * B), B
-		else
-			a, b = A0, B - (d - 2 * (A1 - A0) - 2 * B)
-		end
-		if a > 740 and math.abs(b) < 60 then
-			continue -- (the way out)
-		elseif a < -860 and math.abs(b) < 90 then
-			continue -- (the way in)
-		end
-		local s = spot(list, "rim", a, b, 0, nil, function()
-			local out: Out = {}
-			for k = 0, 2 do
-				local p = box(out, "RimRock", "Block", (hash(i, k) - 0.5) * 50, 18 + k * 30, (hash(i, k + 5) - 0.5) * 24, 92 - k * 16, 54, 60 - k * 9, F.pick(F.ROCKS, i, k + 10), "Slate", { lod = "both", solid = k == 0 })
-				p.ry, p.rz, p.rx = (hash(i, k + 15) - 0.5) * 1.4, (hash(i, k + 25) - 0.5) * 0.3, (hash(i, k + 35) - 0.5) * 0.3
-			end
-			return out
-		end, BED)
-		s.wide = true
+	for _, r in rims() do
+		spot(list, "rim", r.a, r.b, 0, nil, r.make, BED).wide = true
 	end
 end
 

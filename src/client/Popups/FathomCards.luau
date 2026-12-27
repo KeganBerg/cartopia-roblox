@@ -92,7 +92,7 @@ function Cards.token(parent: Instance, props: { [string]: any }): any
 	round("Edge", 0.96, "#ffe2a0", "#a8762c", 6)
 	round("Ring", 0.82, "#6fc0ae", "#2f6f62", 7)
 	local face = round("Face", 0.7, "#ffdf95", "#c08a38", 8)
-	Ui.text({ Name = "TokenWord", Text = "FATHOM", TextSize = math.floor(size * 0.15), Position = UDim2.fromScale(0, 0.38), Size = UDim2.fromScale(1, 0.24), TextColor3 = Color3.fromHex("#6b4a1c"), ZIndex = 9, Parent = face })
+	Ui.text({ Name = "TokenWord", Text = "FATHOM", TextSize = math.floor(size * 0.125), Position = UDim2.fromScale(0, 0.38), Size = UDim2.fromScale(1, 0.24), TextColor3 = Color3.fromHex("#6b4a1c"), ZIndex = 9, Parent = face })
 	for _, y in { 0.24, 0.76 } do
 		Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromScale(0.11, 0.11), BackgroundColor3 = Color3.fromHex("#8a6428"), ZIndex = 9, Parent = face }, { Ui.round() })
 	end

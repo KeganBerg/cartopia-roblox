@@ -116,7 +116,7 @@ Fathom.VENTS = {
 	{ id = "promwest", a = -200, b = 140 },
 	{ id = "promeast", a = 205, b = 140 },
 	{ id = "east", a = 190, b = 0 },
-	{ id = "fair", a = 400, b = 92 },
+	{ id = "fair", a = 400, b = 64 },
 	{ id = "gate", a = 560, b = 0 },
 	{ id = "kelp", a = 250, b = 330 },
 	{ id = "kelp2", a = 500, b = 350 },

@@ -251,11 +251,95 @@ function F.drape(out: Out, u0: number, u1: number, y: number, v: number, seed: n
 			local u = math.min(u0, u1) + (i + hash(seed, i)) * 2.6
 			if u < math.max(u0, u1) then
 				local h = 1 + 3.2 * hash(seed, i + 60)
-				local p = box(out, "HangingWeed", "Block", u, y - h / 2, v, 0.5 + 0.5 * hash(seed, i + 70), h, 0.1, pick(KELP, seed, i + 80), "SmoothPlastic", { lod = "near" })
+				local p = box(out, "HangingWeed", "Block", u, y - h / 2, v + (i % 2) * 0.12, 0.5 + 0.5 * hash(seed, i + 70), h, 0.1, pick(KELP, seed, i + 80), "SmoothPlastic", { lod = "near" })
 				p.rz = (hash(seed, i + 85) - 0.5) * 0.24
 			end
 		end
 	end
+end
+
+-- Weed under whatever sticks out of a building's front (`own`, its face at v = 0 looking to -v)
+-- between y0 and y1 up it, a strand every so often from u0 to u1.
+function F.hang(out: Out, own: Out, u0: number, u1: number, y0: number, y1: number, seed: number)
+	for i = 0, math.floor((u1 - u0) / 2.6) do
+		local u = u0 + (i + hash(seed, i)) * 2.6
+		if hash(seed, i + 40) < 0.62 and u < u1 then
+			-- (The ledge furthest out over the street there; its underside is where the weed holds on.)
+			local ledge: Piece? = nil
+			for _, p in own do
+				local low = p.y - p.h / 2
+				if p.s == "Block" and not p.text and not p.rx and not p.ry and not p.rz and (p.t or 0) == 0 and p.w > 1 and low > y0 and low < y1 and math.abs(p.u - u) < p.w / 2 - 0.4 and p.v - p.d / 2 < -0.7 then
+					if not ledge or p.v - p.d / 2 < ledge.v - ledge.d / 2 then
+						ledge = p
+					end
+				end
+			end
+			if ledge then
+				local h = 1 + 3.2 * hash(seed, i + 60)
+				local p = box(out, "HangingWeed", "Block", u, ledge.y - ledge.h / 2 - h / 2 + 0.12, ledge.v - ledge.d / 2 + 0.1 + (i % 2) * 0.12, 0.5 + 0.5 * hash(seed, i + 70), h, 0.1, pick(KELP, seed, i + 80), "SmoothPlastic", { lod = "near" })
+				p.rz = (hash(seed, i + 85) - 0.5) * 0.24
+			end
+		end
+	end
+end
+
+-- Takes out whatever's wholly inside a rock (nobody would ever see it): `rocks`, or the boulders in
+-- `out` itself.
+local function turned(p: Piece): { number }
+	local a, b, c = p.ry or 0, p.rz or 0, p.rx or 0
+	local ca, sa, cb, sb, cc, sc = math.cos(a), math.sin(a), math.cos(b), math.sin(b), math.cos(c), math.sin(c)
+	-- (Round y, then z, then x: client/Farmland's order.)
+	return {
+		ca * cb, -ca * sb * cc + sa * sc, ca * sb * sc + sa * cc,
+		sb, cb * cc, -cb * sc,
+		-sa * cb, sa * sb * cc + ca * sc, -sa * sb * sc + ca * cc,
+	}
+end
+function F.prune(out: Out, rocks: Out?): Out
+	local solid = {}
+	for _, p in rocks or out do
+		if rocks or p.n == "SeaRock" then
+			table.insert(solid, { p = p, m = turned(p) })
+		end
+	end
+	local kept: Out = {}
+	for _, q in out do
+		local buried = false
+		for _, r in solid do
+			local p, m = r.p, r.m
+			if p == q or p.w * p.h * p.d <= q.w * q.h * q.d then
+				continue
+			end
+			local du, dy, dv = q.u - p.u, q.y - p.y, q.v - p.v
+			local function out_(x: number, y: number, z: number): boolean
+				return math.abs(m[1] * x + m[4] * y + m[7] * z) > p.w / 2
+					or math.abs(m[2] * x + m[5] * y + m[8] * z) > p.h / 2
+					or math.abs(m[3] * x + m[6] * y + m[9] * z) > p.d / 2
+			end
+			if out_(du, dy, dv) then
+				continue
+			end
+			local t = turned(q)
+			local all = true
+			for c = 0, 7 do
+				local x = (if c % 2 == 0 then 0.5 else -0.5) * q.w
+				local y = (if math.floor(c / 2) % 2 == 0 then 0.5 else -0.5) * q.h
+				local z = (if c < 4 then 0.5 else -0.5) * q.d
+				if out_(du + t[1] * x + t[2] * y + t[3] * z, dy + t[4] * x + t[5] * y + t[6] * z, dv + t[7] * x + t[8] * y + t[9] * z) then
+					all = false
+					break
+				end
+			end
+			if all then
+				buried = true
+				break
+			end
+		end
+		if not buried then
+			table.insert(kept, q)
+		end
+	end
+	return kept
 end
 
 -- ---- The town's own things ----------------------------------------------------------------------
@@ -312,7 +396,7 @@ function F.tube(out: Out, v0: number, v1: number, y0: number, y1: number, r: num
 		end
 		for k = 0, S - 1 do
 			local an = first + (k + 0.5) * step
-			local p = box(out, "TubeRib", "Block", math.cos(an) * (mid + 0.35), y + rise + math.sin(an) * (mid + 0.35), v, 0.9, chord + 0.45, 1.1, if (i + k) % 5 == 0 then BRASS else VERDIGRIS, "Metal", { lod = "both" })
+			local p = box(out, "TubeRib", "Block", math.cos(an) * (mid + 0.35), y + rise + math.sin(an) * (mid + 0.35), v, 0.9, chord + 0.45, 1.1 - (k % 2) * 0.06, if (i + k) % 5 == 0 then BRASS else VERDIGRIS, "Metal", { lod = "both" })
 			p.rz = an
 		end
 		if i % 2 == 0 then
@@ -372,7 +456,7 @@ function F.seahorse(out: Out, u: number, y: number, v: number, face: number, k: 
 		post(out, "StatueStep", u, y, v, 0.8, 5.4 * k, "#8b9ea0", "Limestone", { lod = "both", solid = true })
 		post(out, "StatuePlinth", u, y + 0.8, v, 2.6 * k, 3.6 * k, "#a5b4b1", "Limestone", { lod = "both", solid = true })
 		post(out, "StatueLip", u, y + 0.8 + 2.6 * k, v, 0.4, 4.2 * k, "#8b9ea0", "Limestone", { lod = "near" })
-		base = y + 1.2 + 2.6 * k
+		base = y + 1.2 + 2.6 * k - 0.66 * k -- (its tail curls onto the plinth)
 	end
 	-- (Forward d, up h.)
 	local function at(d: number, h: number): { number }
@@ -385,7 +469,7 @@ function F.seahorse(out: Out, u: number, y: number, v: number, face: number, k: 
 		return p
 	end
 	-- The tail, curling forward and in on itself.
-	local px, py = 0.0, 2.6
+	local px, py = 0.0, 2.9
 	local an = PI * 0.94
 	for i = 0, 9 do
 		local len = 0.62 - i * 0.03
@@ -408,7 +492,7 @@ function F.seahorse(out: Out, u: number, y: number, v: number, face: number, k: 
 	for i = 0, 3 do
 		lump("SeahorseRing", 0.24 + i * 0.05, 3.3 + i * 0.55, 1.72 + (i % 2) * 0.05, 0.16, 1.9 + i * 0.04, BRASS, "fine")
 	end
-	lump("SeahorseFin", -0.85, 4.6, 0.14, 1.7, 1.3, BRASS, "near")
+	lump("SeahorseFin", -0.62, 4.6, 0.14, 1.7, 1.3, BRASS, "near")
 	for s = -1, 1, 2 do
 		local q = at(0.72, 7.3)
 		box(out, "SeahorseEye", "Ball", q[1] + fv * s * 0.5 * k, q[2], q[3] - fu * s * 0.5 * k, 0.3 * k, 0.3 * k, 0.3 * k, "#ffe9a8", "Neon", { lod = "fine" })
@@ -416,10 +500,14 @@ function F.seahorse(out: Out, u: number, y: number, v: number, face: number, k: 
 end
 
 -- A brass railing from a to b (u, y, v each): posts, two rails, a ball on each post.
-function F.rail(out: Out, a: { number }, b: { number }, solid: boolean?)
+-- solid: false lets a car through it; ended: something else stands at its two ends already.
+function F.rail(out: Out, a: { number }, b: { number }, solid: boolean?, ended: boolean?)
 	local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[3] - a[3]) ^ 2)
 	local n = math.max(1, math.floor(len / 7 + 0.5))
 	for i = 0, n do
+		if ended and (i == 0 or i == n) then
+			continue
+		end
 		local t = i / n
 		local u, y, v = a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t
 		post(out, "RailPost", u, y, v, 3.5, 0.4, VERDIGRIS, "Metal", { lod = "near" })
@@ -465,7 +553,9 @@ function F.shop(out: Out, s: any, seed: number)
 		if p.m == "Brick" then
 			p.m = "WoodPlanks"
 		end
-		if p.n == "UpperGlass" then
+		if p.n == "BladeSign" then
+			p.n = "BladeBoard" -- (its name is in the letters down it)
+		elseif p.n == "UpperGlass" then
 			p.room = nil
 			p.m = "SmoothPlastic"
 			local on = hash(seed, math.floor(p.u * 3 + p.y * 7)) < 0.34
@@ -488,12 +578,12 @@ function F.shop(out: Out, s: any, seed: number)
 	end
 	local W, H1, top = s.w, Past.H1, Past.H1 + s.up * Past.H2
 	F.crust(out, -W / 2, W / 2, 0, -0.95, seed + 1, 2, 4.4)
-	F.drape(out, -W / 2 + 1, W / 2 - 1, top + 0.2, -1.6, seed + 2)
+	F.hang(out, own, -W / 2 + 1, W / 2 - 1, top - 1.4, top + 4, seed + 2)
 	-- (Under the shop's sign only at its two ends: its name stays clear.)
 	local clear = math.min(W - 3.4, 4 + #s.name * 1.15) / 2 + 1.4
 	for e = -1, 1, 2 do
 		if W / 2 - 0.4 - clear > 1 then
-			F.drape(out, e * clear, e * (W / 2 - 0.4), H1 - 0.3, -1.7, seed + 3 + e)
+			F.hang(out, own, math.min(e * clear, e * (W / 2 - 0.4)), math.max(e * clear, e * (W / 2 - 0.4)), 12, H1 + 0.6, seed + 3 + e)
 		end
 	end
 	-- Coral grown along the roof's edge and in the corners by the door.
@@ -511,6 +601,10 @@ end
 function F.shopRoom(out: Out, s: any, seed: number)
 	local W = s.w - 2
 	box(out, "RoomLamp", "Egg", 0, 11.2, 10, 2.6, 1, 2.6, s.neon, "Neon", { lod = "near", light = { range = 30, brightness = 1.3, colour = s.neon } })
+	rod(out, "RoomCord", { 0, 11.6, 10 }, { 0, 16.5, 10 }, 0.16, "#2f3f44", "Metal", { lod = "near" })
+	for e = -1, 1 do
+		box(out, "ShelfEnd", "Block", e * (W - 4) / 2, 5.4, 28, 0.3, 10.8, 1.7, "#6a4a30", "Wood", { lod = "near" })
+	end
 	box(out, "Counter", "Block", W * 0.2, 1.7, 17, W * 0.46, 3.4, 2.2, shade(s.paint, 0.9), "Wood", { lod = "near" })
 	box(out, "CounterTop", "Block", W * 0.2, 3.5, 17, W * 0.46 + 0.6, 0.3, 2.8, "#d8d2bf", "Marble", { lod = "near" })
 	for k = 0, 2 do
@@ -519,7 +613,7 @@ function F.shopRoom(out: Out, s: any, seed: number)
 		for i = 0, math.floor((W - 6) / 2.1) do
 			if hash(seed + k, i) < 0.6 then
 				local h = 0.8 + hash(seed + k, i + 30)
-				box(out, "ShelfThing", if i % 3 == 0 then "Egg" else "Block", -W / 2 + 3.4 + i * 2.1, y + 0.12 + h / 2, 28, 1.1, h, 0.9, pick(CORAL, seed + k, i + 60), "SmoothPlastic", { lod = "fine" })
+				box(out, "ShelfThing", if i % 3 == 0 then "Egg" else "Block", -W / 2 + 3.4 + i * 2.1, y + (if i % 3 == 0 then -0.08 else 0.12) + h / 2, 28, 1.1, h, 0.9, pick(CORAL, seed + k, i + 60), "SmoothPlastic", { lod = "fine" })
 			end
 		end
 	end
