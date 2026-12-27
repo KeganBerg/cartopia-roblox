@@ -514,8 +514,8 @@ local function flagship(model: Model, def: any, level: number, W: number, D: num
 					continue
 				end
 				part(model, Vector3.new(cells, 0.7, 3.4), CFrame.new(x, y + 0.65, front + 1.7), trim, Enum.Material.SmoothPlastic)
-				part(model, Vector3.new(cells - 0.9, 2.2, 0.2), CFrame.new(x, y + 2.1, front + 3.2), GLASS, Enum.Material.SmoothPlastic, { transparency = 0.45, reflect = 0.15, name = "BalconyRail" })
-				part(model, Vector3.new(cells, 0.35, 0.5), CFrame.new(x, y + 3.3, front + 3.2), LAMP, Enum.Material.Metal)
+				part(model, Vector3.new(cells - 0.9, 2.2, 0.2), CFrame.new(x, y + 2.1, front + 3.2), GLASS, Enum.Material.SmoothPlastic, { transparency = 0.45, reflect = 0.15 })
+				part(model, Vector3.new(cells, 0.35, 0.5), CFrame.new(x, y + 3.3, front + 3.2), LAMP, Enum.Material.Metal, { name = "BalconyRail" })
 				for _, sx in { -1, 1 } do
 					part(model, Vector3.new(0.3, 2.8, 3.2), CFrame.new(x + sx * (cells / 2 - 0.25), y + 2.1, front + 1.7), LAMP, Enum.Material.Metal, { transparency = 0.45 })
 				end
