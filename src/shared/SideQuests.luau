@@ -1785,6 +1785,7 @@ local function build(): { Quest }
 			},
 			finish = "Secret Side Quest found!",
 			title = L.TITLE,
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
 			prize = L.PRIZE,
 		})
 	end

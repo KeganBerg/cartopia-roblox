@@ -181,6 +181,12 @@ function Hall.tunnel(): Out
 		box(out, "MouthPost", "Block", q * (W + 1.4), H / 2 + 0.5, IN + 1, 3.2, H + 1, 2.6, STEEL_D, "Metal", SOLID)
 		box(out, "MouthEdge", "Block", q * (W - 0.02), H / 2, IN - 0.4, 0.8, H, 0.5, YELLOW, "Metal")
 	end
+	-- (Concrete behind the frame, out to where the rock's whole: the opened rock's ragged edge left dark
+	-- gaps beside it.)
+	for _, q in { -1, 1 } do
+		box(out, "MouthPack", "Block", q * (W + 4.6), (H + 6) / 2, IN + 3.2, 6, H + 6, 1.4, CONC_D, "Concrete", SOLID)
+	end
+	box(out, "MouthPack", "Block", 0, H + 4.4, IN + 3.25, 2 * W + 6, 3.4, 1.2, CONC_D, "Concrete", SOLID)
 	box(out, "MouthLintel", "Block", 0, H + 1.4, IN + 1.05, 2 * W + 6, 2.6, 2.8, STEEL_D, "Metal", SOLID)
 	return out
 end
