@@ -45,6 +45,9 @@ local function source(d: any): { Kit.Item }
 	elseif u.event == "globes" then
 		-- (Snowcrest Peaks' prize for all 25 snow globes, server/SnowGlobes.)
 		return { { kind = "lock", text = "Snowcrest" } }
+	elseif u.event == "postcards" then
+		-- (A secret's prize for all 20 vintage postcards, server/PastCards: it doesn't say whose.)
+		return { { kind = "lock", text = "Secret" } }
 	elseif u.event then
 		return { { kind = "lock", text = "Event" } }
 	end

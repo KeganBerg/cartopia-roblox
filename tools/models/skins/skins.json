@@ -430,6 +430,17 @@
     "skin45-glow3.png",
     "skin45-glow4.png"
    ]
+  },
+  {
+   "n": 46,
+   "depth": 0,
+   "base": "skin46-base.png",
+   "glows": [
+    "skin46-glow1.png",
+    "skin46-glow2.png",
+    "skin46-glow3.png",
+    "skin46-glow4.png"
+   ]
   }
  ],
  "swatches": [
@@ -624,6 +635,10 @@
   {
    "id": "glacierpearl",
    "file": "swatch-glacierpearl.png"
+  },
+  {
+   "id": "seafoam55",
+   "file": "swatch-seafoam55.png"
   }
  ]
 }

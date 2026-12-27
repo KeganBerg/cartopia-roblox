@@ -13,6 +13,8 @@ return function(test)
 		-- Kegan's prize (2026-12-27).
 		local P = Cards.PRIZE
 		assert(P.coins == 75000 and P.gems == 750 and P.title == nil and P.skin == "seafoam55" and P.skinName == "Seafoam 1955")
+		local def = require("../src/shared/Game/data").skinDef(P.skin)
+		assert(def and def.unlock and def.unlock.event == "postcards" and def.name == P.skinName, "the Seafoam 1955 paint isn't in the game's paints")
 		for _, k in { Cards.key("hats"), Cards.PRIZE_KEY, Cards.PAINT_KEY, Cards.NEEDS } do
 			assert(string.match(k, "^[%w_]+%.[%w_]+$"), `{k}: not a side-quest state key`)
 		end
