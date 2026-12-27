@@ -64,12 +64,21 @@ local function payer()
 	end
 end
 
--- How many Fish Book pages there are (a free chapter: no coins, no NEW PAGE card, not in the
--- whole book's count).
+-- How many Fish Book pages there are, and with the Case Files' (free chapters: no coins, no NEW
+-- PAGE card, not in the whole book's count).
 local function fishPages()
 	local n = 0
 	for _, p in Book.PAGES do
 		if p.chapter == "fish" then
+			n += 1
+		end
+	end
+	return n
+end
+local function freePages()
+	local n = 0
+	for _, p in Book.PAGES do
+		if p.chapter == "fish" or p.chapter == "cases" then
 			n += 1
 		end
 	end
@@ -152,7 +161,7 @@ return function(test)
 			assert(has["key:" .. k.id], `no page for key {k.id}`)
 		end
 		local got, total = Book.total({})
-		assert(got == 0 and total == #Book.PAGES - 4 - fishPages(), `{total} pages to find (4 bonus and the Fish Book left out)`)
+		assert(got == 0 and total == #Book.PAGES - 4 - freePages(), `{total} pages to find (4 bonus, the Fish Book and the Case Files left out)`)
 	end)
 
 	test("explorer's book: Kegan's approved prizes", function()
@@ -166,7 +175,7 @@ return function(test)
 		}
 		for _, c in Book.CHAPTERS do
 			if c.free then
-				assert(c.id == "fish" and c.prize == nil, "only the Fish Book is free, with no prize")
+				assert((c.id == "fish" or c.id == "cases") and c.prize == nil, "only the Fish Book and the Case Files are free, with no prize")
 				continue
 			end
 			local w = want[c.id]
@@ -241,7 +250,7 @@ return function(test)
 		-- Everything at once (but the bonus pages): every page, then 5 chapters and the book.
 		flagAll(s, 1)
 		got = s:check(1, everything(true))
-		local total = #Book.PAGES - 4 - fishPages()
+		local total = #Book.PAGES - 4 - freePages()
 		assert(#got.pages == total - 1, `{#got.pages} new pages`)
 		assert(#got.prizes == 6 and got.prizes[6] == "book", "5 chapters, then the book")
 		local coins = 2500 * total + 50000 + 500000 + 150000 + 100000 + 75000 + 1000000
@@ -277,7 +286,7 @@ return function(test)
 		ok = true
 		got = s:check(7, everything(true))
 		assert(#got.pages == 0 and got.coins > 0 and #got.prizes == 6, "paid on the next check")
-		assert(paid[1].coins == 2500 * (#Book.PAGES - 4 - fishPages()) and not paid[1].title, "the pages come first")
+		assert(paid[1].coins == 2500 * (#Book.PAGES - 4 - freePages()) and not paid[1].title, "the pages come first")
 	end)
 
 	test("explorer's book: old finds count (backfill) and places come from the server's own visits", function()

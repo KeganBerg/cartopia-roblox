@@ -108,6 +108,7 @@ const FAMILY = [
   [/^(Basin|Water|Column|Bowl|Spout)$|^Fountain/, 'fountain'],
   [/^(Hedge|HedgeSnow)$/, 'hedge'],
   [/^(Barrier|Cone(Base|Body|Mid|Band|Tip)|Trench|RoadPlate|Spoil|Shovel|Digger|SignLeg|SignBoard|SignRim|SignText|Pipe(Bearer|Stack|Snow))/, 'roadworks'],
+  [/^(Case(Post|PostFoot|PostRing)|NewsTwine|Newspapers|Evidence(Box|Lid|Label))$/, 'case board'], // Detective Quill's: rings on its posts, twine round its newspapers
   [/^(Cart|Sausage|Bottle|Espresso|Cup|Pretzel|Mustard|Napkins|Fruit|Steamer|Wok|Lantern(Pole|Arm)|Roaster|Chestnut|PaperCone|FlowerStep|Bucket|Stems|Bloom|Urn|Mug|Marshmallow|Freezer|ConeSign|Scoop|Cherry)/, 'vendor cart'],
   [/^(Table|TableLeg|Chair|ChairBack|Umbrella|Parasol)/, 'cafe seats'],
   [/^Gate/, 'chinatown gate'],

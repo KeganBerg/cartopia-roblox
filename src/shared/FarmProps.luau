@@ -1077,6 +1077,7 @@ local function cowModel(hide: string, patch: string, home: boolean?): { Piece }
 end
 
 FarmProps.cowPieces = cowModel
+FarmProps.put = put
 
 local COWS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", "#7a4b2e" } }
 
@@ -1140,6 +1141,7 @@ local HENS: { [string]: string } = { ["#fafafa"] = "#dcd6cc", ["#a1683a"] = "#7d
 local function henModel(feather: string, home: boolean?): { Piece }
 	return animal("hen", { coat = feather, mark = HENS[feather] or feather }, home)
 end
+FarmProps.henPieces = henModel
 
 -- A crow in flight, its middle on y = 0.
 local function birdModel(): { Piece }
