@@ -70,6 +70,7 @@ local CLASS_OF_BODY = {
     silvercomet = "super",
     phantasm = "super",
     magnate = "sport",
+    tomorrow = "super",
     basilisk = "super",
     compact = "compact",
     sedan = "compact",

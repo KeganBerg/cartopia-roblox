@@ -298,7 +298,7 @@ export const ROLL_CARS = [
   {
     id: 'abysswraith', name: 'Abyss Wraith', body: 'abysswraith', geo: 'abysswraithGeo', cls: 'super', price: 850000, unlockLevel: 1, event: true,
     power: 155, grip: 136, weight: 18, skill: 'slipstream', likes: ['haunted', 'club', 'cinema'], colors: ['#3a1d5c', '#10222e', '#4a0f24'],
-    shape: { len: 1.52, wid: 0.86, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.13, cabinZ: -0.1, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+    shape: { len: 1.52, wid: 0.88, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.13, cabinZ: -0.1, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
   },
   {
     id: 'endless', name: 'The Endless', body: 'endless', geo: 'endlessGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
@@ -388,6 +388,17 @@ export const ROLL_CARS = [
     id: 'magnate', name: 'Magnate', body: 'magnate', geo: 'magnateGeo', cls: 'sport', price: 650000, unlockLevel: 1, event: true,
     power: 146, grip: 112, weight: 64, skill: 'smooth', likes: ['hq', 'glasstower', 'club'], colors: ['#111215', '#f4f1e8', '#4a0e1e'],
     shape: { len: 2.1, wid: 0.76, body: 0.27, lift: 0.1, cabinLen: 1.2, cabinH: 0.2, cabinZ: -0.2, taper: 0.9, hood: 0, wheel: 0.16, drop: 0.01, nose: 0.03 },
+  },
+
+  // Velora 1955's prize (Roblox only, shared/PastCase; Kegan's approved plan 2026-12-27, look and
+  // numbers shown to him before it goes in): Dottie Quill's 1955 dream car, a jet's nose, two
+  // bubbles and rocket fins. PI 143. Never rolled, sold or in a crate.
+  {
+    id: 'tomorrow', name: 'The Tomorrow', body: 'tomorrow', geo: 'tomorrowGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 159, grip: 131, weight: 20, skill: 'nitro', likes: ['diner', 'cinema', 'motel'], colors: ['#2fb5ae', '#f4ead2', '#c8372d'],
+    shape: { len: 1.74, wid: 0.88, body: 0.2, lift: 0.08, cabinLen: 0.5, cabinH: 0.14, cabinZ: -0.12, taper: 0.8, hood: 0, wheel: 0.155, drop: 0, nose: 0.06, track: 0.397, tyre: 0.1 },
+    // (Its rims, seats and whitewalls: carTrim.ts's CarStyle, put in by tools/servicecars/apply.mjs.)
+    wheels: { rim: 'classic', band: true, seat: '#c8372d' },
   },
 
   // The Temple of the Stone Serpent's prize (Roblox only, Kegan's approved plan 2026-12-27; shown to

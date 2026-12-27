@@ -3540,6 +3540,22 @@ ____exports.CARS = {
         colors = {"#111215", "#f4f1e8", "#4a0e1e"}
     },
     {
+        id = "tomorrow",
+        name = "The Tomorrow",
+        body = "tomorrow",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 159,
+        grip = 131,
+        weight = 20,
+        skill = "nitro",
+        likes = {"diner", "cinema", "motel"},
+        colors = {"#2fb5ae", "#f4ead2", "#c8372d"}
+    },
+    {
         id = "basilisk",
         name = "Basilisk",
         body = "basilisk",
