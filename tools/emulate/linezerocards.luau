@@ -196,6 +196,15 @@ local CARDS = {
 	key = card(MON + 22 * DAY, nil, { MON, MON, MON, MON }, function(ctx)
 		Cards.evidenceCard(ctx, 4)
 	end),
+	gate = card(LineZero.OPENING + DAY, nil, { MON, MON, MON, MON }, function(ctx)
+		Cards.gateCard(ctx, function() end, { 3, 9, 4, 8 })
+	end),
+	gate2 = card(LineZero.OPENING + DAY, nil, { MON, MON }, function(ctx)
+		Cards.gateCard(ctx, function() end)
+	end),
+	keyopen = card(LineZero.OPENING + DAY, nil, { MON, MON, MON, MON }, function(ctx)
+		Cards.evidenceCard(ctx, 4)
+	end),
 	prize3 = card(MON, nil, nil, function(ctx)
 		Cards.prize(ctx, 3, function() end)
 	end),

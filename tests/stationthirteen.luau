@@ -161,12 +161,19 @@ return function(test)
 		assert(#S.CAR == S.CARS)
 		for k, kind in S.CAR do
 			if kind == "roof" then
-				local free, most = 0, 0
+				-- Between one beam and the next there's time to walk half a roof (hatch to end) and more.
+				local v0, v1 = Rooms.carAt(k)
+				local free, most, seen = 0, 0, false
 				for i = 0, 2000 do
-					free = if S.beamAt(k, i * 0.01) then 0 else free + 0.01
+					local over = false
+					for _, v in S.beams(i * 0.01) do
+						over = over or (v > v0 - 2 and v < v1 + 2)
+					end
+					seen = seen or over
+					free = if over then 0 else free + 0.01
 					most = math.max(most, free)
 				end
-				assert(most >= S.BEAM_WARN + 1.8, `roof {k}: {most}s`)
+				assert(seen and most >= 22 / 16 + 1.8, `roof {k}: {most}s`)
 			else
 				for d = 1, S.DOORS do
 					local open = 0

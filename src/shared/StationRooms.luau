@@ -1079,6 +1079,14 @@ Rooms.IN = {
 	cab = { u = 0, y = DECK + 3.2, v = -2 },
 	depot = { u = -4, y = 3.4, v = 12 },
 } :: { [string]: { u: number, y: number, v: number } }
+-- Where the way back is asked for, by each way in.
+Rooms.BACK = {
+	hall = { u = 0, y = 4, v = 1.5 },
+	tunnel = { u = 0, y = 4, v = 1.5 },
+	train = { u = 0, y = ROOF + 3, v = 0.4 },
+	cab = { u = 0, y = DECK + 4, v = -5.4 },
+	depot = { u = -4, y = 4, v = 5 },
+} :: { [string]: { u: number, y: number, v: number } }
 -- How near the end counts as having got through.
 Rooms.OUT = {
 	tunnel = { u = 0, y = 4, v = 205 },

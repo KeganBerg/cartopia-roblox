@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LineZero = require(Shared:WaitForChild("LineZero")) :: any
 local LostCarriage = require(Shared:WaitForChild("LostCarriage")) :: any
 local SignalBox = require(Shared:WaitForChild("SignalBox")) :: any
+local Station = require(Shared:WaitForChild("StationThirteen")) :: any
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
@@ -688,6 +689,105 @@ function Cases.hatchCard(ctx: any, preset: { number }?)
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- Station 13's gate: four wheels, over each the thing we found whose number it wants and what that
+-- points at in the ticket hall. onTry(code) sends it; Cases.gateSays tells how it went.
+
+local gateOpen: ((result: string) -> ())? = nil
+function Cases.gateSays(result: string)
+	if gateOpen then
+		gateOpen(result)
+	end
+end
+
+function Cases.gateCard(ctx: any, onTry: (code: string) -> (), preset: { number }?)
+	local v = Cases.view()
+	local hall = v.hall or { wheels = { 1, 2, 3, 4 } }
+	local points = hall.points
+	local W, H = 640, if points then 520 else 420
+	local c = card(ctx, W, H)
+	title(c, "The Gate")
+	local digits = table.clone(preset or { 1, 1, 1, 1 })
+	local DW, GAP = 136, 12
+	local x0 = (W - 4 * DW - 3 * GAP) / 2
+	for i = 1, 4 do
+		local x = x0 + (i - 1) * (DW + GAP)
+		local k = hall.wheels[i]
+		local got = v.solved[k] == true
+		local size = Art.LEFT[k]
+		local s = 122 / size.w
+		local tile = Ui.new("Frame", { Name = "Item", Position = UDim2.fromOffset(x, 68), Size = UDim2.fromOffset(DW, 122), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(14), Ui.stroke(3, Color3.fromHex(if got then "#5f9a7b" else "#b9b3a2")) })
+		if got then
+			local art = canvas(tile, 7, 8 + (74 - size.h * s) / 2, size.w, size.h, s)
+			Art.evidence(art, k, 0, 0)
+		else
+			Ui.text({ Text = "?", TextSize = 56, TextColor3 = Color3.fromHex("#b9b3a2"), Position = UDim2.fromOffset(0, 10), Size = UDim2.fromOffset(DW, 70), Parent = tile })
+		end
+		local says = Ui.text({ Name = "Points", Text = if got and points then Station.says(k, points[k]) elseif got then "Found" else LineZero.CLUES[k].name, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(4, 82), Size = UDim2.new(1, -8, 0, 38), Parent = tile })
+		says.TextScaled = true
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 6, Parent = says })
+		if points then
+			local shown: TextLabel
+			local function turn(by: number)
+				digits[i] = (digits[i] - 1 + by) % 9 + 1
+				shown.Text = tostring(digits[i])
+				play("tab")
+			end
+			local bx = x + (DW - 100) / 2
+			Puzzle.holdButton(c.face, "▲", bx, 198, 100, 42, function()
+				turn(1)
+			end)
+			local wheel = Ui.new("Frame", { Name = "Wheel", Position = UDim2.fromOffset(bx, 250), Size = UDim2.fromOffset(100, 80), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(14), Ui.stroke(4, Color3.fromHex("#6a5414")), Ui.gradient("#f2dc86", "#a07f22") })
+			shown = Ui.text({ Name = "Digit", Text = tostring(digits[i]), TextSize = 56, TextColor3 = Color3.fromHex("#3a2a10"), Size = UDim2.fromScale(1, 1), Parent = wheel })
+			Puzzle.holdButton(c.face, "▼", bx, 340, 100, 42, function()
+				turn(-1)
+			end)
+		end
+	end
+	local idle = "Each has a number on it in this hall."
+	local l = Ui.text({ Name = "Status", Text = idle, Body = true, TextSize = 22, TextColor3 = INK, Position = UDim2.fromOffset(20, 398), Size = UDim2.new(1, -40, 0, 30), Parent = c.face })
+	if not points then
+		-- (Not all four yet: what's still to solve, and where.)
+		l.Text = "The gate wants all four things from Line Zero."
+		l.Position = UDim2.fromOffset(20, 214)
+		local wide = Ui.text({ Name = "Where", Text = "Solve the missing clues at the case board in Velora Square. They stay open, so take your time.", Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(60, 254), Size = UDim2.new(1, -120, 0, 64), Parent = c.face })
+		wide.Name = "Where"
+		Kit.button(c.face, "Got it", 0, H - 72, 190, 50, "green", c.close, 21)
+		return c
+	end
+	local till = 0
+	gateOpen = function(result: string)
+		if c.closed() then
+			return
+		end
+		if result == "open" then
+			play("unlock")
+			c.close()
+		else
+			till = os.clock() + 4
+			l.TextColor3 = RED
+			play("error")
+		end
+	end
+	c.keep(RunService.Heartbeat:Connect(function()
+		if till > 0 then
+			local left = math.ceil(till - os.clock())
+			if left <= 0 then
+				till = 0
+				l.Text, l.TextColor3 = idle, INK
+			else
+				l.Text = `Not right. Try again in {left}s`
+			end
+		end
+	end))
+	Kit.button(c.face, "Open it", 0, H - 72, 190, 50, "green", function()
+		if till == 0 then
+			onTry(table.concat(digits))
+		end
+	end, 21)
+	return c
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- Clue 3: the phones.
 
 -- The phone they've last answered and when the next one stops (os.clock), for client/LineZero.
@@ -1012,7 +1112,11 @@ function Cases.evidenceCard(ctx: any, k: number)
 	says.TextScaled = true
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = says })
 	local n = Cases.solves(k)
-	if n > 0 then
+	local hall = Cases.view().hall
+	if hall and hall.points then
+		-- (Station 13's open: what this points at in its ticket hall.)
+		Ui.text({ Name = "Points", Text = `At Station 13: {Station.says(k, hall.points[k])}`, Body = true, Weight = "heavy", TextSize = 21, TextColor3 = GREEN, Position = UDim2.fromOffset(20, 396), Size = UDim2.new(1, -40, 0, 28), Parent = c.face })
+	elseif n > 0 then
 		Ui.text({ Name = "Solves", Text = if n == 1 then "Solved by 1 player" else `Solved by {Ui.commas(n)} players`, Body = true, TextSize = 21, TextColor3 = GREEN, Position = UDim2.fromOffset(20, 396), Size = UDim2.new(1, -40, 0, 28), Parent = c.face })
 	end
 	return c
@@ -1194,6 +1298,7 @@ Cases.map = opened("mapCard")
 Cases.word = opened("wordCard")
 Cases.photo = opened("photoCard")
 Cases.hatch = opened("hatchCard")
+Cases.gate = opened("gateCard")
 Cases.phone = opened("phoneCard")
 Cases.track = opened("trackCard")
 Cases.evidence = opened("evidenceCard")

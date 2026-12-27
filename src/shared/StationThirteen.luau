@@ -79,6 +79,18 @@ Station.POSTERS = { "The Lighthouse", "The Circus", "The Racing Car", "The Mount
 Station.LOCKERS = { "BAKER", "COLE", "FINCH", "HOLT", "LANE", "MOSS" }
 Station.HOOKS = { "star", "moon", "sun", "bell", "crown", "anchor" }
 
+-- What item k (ITEMS' order) says, pointing at the n-th of its six.
+function Station.says(k: number, n: number): string
+	if k == 1 then
+		return `Booth {string.sub("ABCDEF", n, n)}`
+	elseif k == 2 then
+		return `{Station.LOCKERS[n]}'s locker`
+	elseif k == 3 then
+		return `{(string.gsub(Station.POSTERS[n], "^The ", ""))} poster`
+	end
+	return `{string.upper(string.sub(Station.HOOKS[n], 1, 1))}{string.sub(Station.HOOKS[n], 2)} hook`
+end
+
 -- points: which of the six each item means, in ITEMS' order. digits[item][n]: the number on each (all
 -- six of a kind different). wheels[w]: the item (1 to 4) wheel w wants.
 export type Hall = { points: { number }, digits: { { number } }, wheels: { number } }
@@ -143,18 +155,22 @@ end
 Station.CARS = 6
 -- What's in the way on each carriage, back to front: its roof (beams come over) or its aisle (doors).
 Station.CAR = { "roof", "aisle", "roof", "aisle", "roof", "roof" }
-Station.BEAM_BEAT = 5 -- seconds between beams over a roof
-Station.BEAM_WARN = 1.4
-Station.BEAM_TIME = 0.8 -- a beam's own time from the front of a carriage to its back
--- How far a beam has come along roof k at time t (0 the front, 1 the back), nil between beams; and the
--- seconds until the next one gets there.
-function Station.beamAt(k: number, t: number): (number?, number)
-	local beat = Station.BEAM_BEAT - (if k >= 5 then 0.8 else 0)
-	local at = (t + k * 1.7) % beat
-	if at < Station.BEAM_TIME then
-		return at / Station.BEAM_TIME, beat - at
+-- The beams hang from the tunnel's roof and she runs under them, so they come at one steady speed, front
+-- to back over the whole train: where each is along it (studs from its back end) at time t.
+Station.BEAM_SPEED = 55
+Station.BEAM_BEAT = 4.6 -- seconds from one beam to the next
+Station.BEAM_FROM, Station.BEAM_TO = 420, -30
+function Station.beams(t: number): { number }
+	local out = {}
+	local at = t % Station.BEAM_BEAT
+	while true do
+		local v = Station.BEAM_FROM - at * Station.BEAM_SPEED
+		if v < Station.BEAM_TO then
+			return out
+		end
+		table.insert(out, v)
+		at += Station.BEAM_BEAT
 	end
-	return nil, beat - at
 end
 Station.DOORS = 3 -- to an aisle
 Station.DOOR_BEAT = 3.2
