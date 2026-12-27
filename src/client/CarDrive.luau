@@ -665,7 +665,7 @@ end
 
 -- What a hook carrying the car itself drives it at (client/LabRide): the wheels, the lean, the engine
 -- and the camera go by it, and the car drives on from there, facing `look`, once it's let go.
-function CarDrive.carry(feel: any, look: Vector3)
+function CarDrive.carriedAt(feel: any, look: Vector3)
 	state = feel
 	drift = Drift.new()
 	if math.abs(look.X) + math.abs(look.Z) > 0.05 then
