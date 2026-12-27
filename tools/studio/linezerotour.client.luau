@@ -1,8 +1,8 @@
 --!nocheck
 -- The Citywide Mystery's Studio check, on the player's screen (see linezerotour.server.luau).
 -- workspace "LzGo" (set on the SERVER): before, board, nora, station, board2, field, carriage,
--- inside, hatch. Player attribute "LzCard" (set on the CLIENT): board, map, word, photo, hatch, new,
--- none; "solve1" and "solve2" play the clues through the real server; "look" frees the camera.
+-- inside, hatch, phone, phoneday, last, signal, signalday, steps, levers. Player attribute "LzCard" (set on the CLIENT): board, map, word, photo, hatch, new,
+-- photo3, photo4, track, tape, key, none; "solve1" to "solve4" play the clues through the real server; "look" frees the camera.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then
 	return
@@ -34,6 +34,13 @@ local VIEW = {
 	carriage = { from(P.carriage, 24, 11, -32), from(P.carriage, 2, 6, 0) },
 	inside = { from(P.carriage, -19, 9.8, 0), from(P.carriage, 6, 6.4, 0.4) },
 	hatch = { from(P.carriage, 10, 10.5, 2), from(P.carriage, 17.6, 4, 0) },
+	phone = { from(P.phones[1], 4, 6.5, -12), from(P.phones[1], 0, 5, 0) },
+	phoneday = { from(P.phones[1], 4, 6.5, -12), from(P.phones[1], 0, 5, 0) },
+	last = { from(P.phones[5], 4, 6.5, -12), from(P.phones[5], 0, 5, 0) },
+	signal = { from(P.signal, 22, 11, -44), from(P.signal, 0, 9, 0) },
+	signalday = { from(P.signal, 22, 11, -44), from(P.signal, 0, 9, 0) },
+	steps = { from(P.signal, 34, 13, -16), from(P.signal, 5, 8, 0) },
+	levers = { from(P.levers, 1.5, 5.4, -8.4), from(P.levers, 0, 3.6, 1) },
 }
 RunService:BindToRenderStep("LzTour", 5000, function()
 	local v = VIEW[workspace:GetAttribute("LzGo")]
@@ -60,7 +67,22 @@ local DO = {
 		Cases.word()
 	end,
 	photo = function()
-		Cases.photo()
+		Cases.photo(2)
+	end,
+	photo3 = function()
+		Cases.photo(3)
+	end,
+	photo4 = function()
+		Cases.photo(4)
+	end,
+	track = function()
+		Cases.track()
+	end,
+	tape = function()
+		Cases.evidence(3)
+	end,
+	key = function()
+		Cases.evidence(4)
 	end,
 	hatch = function()
 		Cases.hatch()
@@ -104,6 +126,36 @@ local DO = {
 		RS:WaitForChild("LineZero"):FireServer("hatch", code)
 		task.wait(2)
 		print("LZTOUR code", table.concat(code, ""), "solved 2:", lz().solved[2])
+	end,
+	-- (Stands at each phone in turn and picks up; then plays the tune.)
+	solve3 = function()
+		local remote = RS:WaitForChild("LineZero")
+		for n = 1, #Rules.PHONES do
+			ev:FireServer("phone", n)
+			task.wait(2.5)
+			remote:FireServer("call", n)
+			task.wait(4)
+		end
+		local tune = lz().tune
+		print("LZTOUR tune", tune and table.concat(tune, ""))
+		task.wait(8)
+		remote:FireServer("tune", tune)
+		task.wait(2)
+		print("LZTOUR solved 3:", lz().solved[3])
+	end,
+	solve4 = function()
+		local remote = RS:WaitForChild("LineZero")
+		for n = 1, #Rules.BOARDS do
+			local t = lz().track
+			local a, pulled = Rules.answers(t)[1], {}
+			for i = 1, t.levers do
+				pulled[i] = a // 2 ^ (i - 1) % 2 == 1
+			end
+			remote:FireServer("track", { n, pulled })
+			task.wait(4)
+			print("LZTOUR boards", lz().boards)
+		end
+		print("LZTOUR solved 4:", lz().solved[4])
 	end,
 }
 player:GetAttributeChangedSignal("LzCard"):Connect(function()

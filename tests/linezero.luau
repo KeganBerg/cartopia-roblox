@@ -1,6 +1,6 @@
 --!nocheck
 -- Tests for the Citywide Mystery "Line Zero" (shared/LineZero, server/LineZero; Kegan's approved
--- plan and prizes, 2026-12-27): the calendar, that every player's two puzzles can be solved one way
+-- plan and prizes, 2026-12-27): the calendar, that every player's four puzzles can be solved one way
 -- from what's on their screen, that nothing on the screen gives an answer away, where things stand,
 -- and the server: right place, right answer, a wait after a wrong one, each clue paid once.
 
@@ -8,6 +8,8 @@ local LineZero = require("../src/shared/LineZero")
 local Server = require("../src/server/LineZero")
 local LostCarriage = require("../src/shared/LostCarriage")
 local CaseBoard = require("../src/shared/CaseBoard")
+local SignalBox = require("../src/shared/SignalBox")
+local MetroEdge = require("../src/shared/MetroEdge")
 local Metro = require("../src/shared/Metro")
 local Landscape = require("../src/shared/Landscape")
 local RoadClear = require("../src/shared/RoadClear")
@@ -46,6 +48,9 @@ local function server(st, clock, opts)
 		update = st.update,
 		ready = function()
 			return opts.closed ~= true
+		end,
+		night = function()
+			return opts.day ~= true
 		end,
 		pay = function(userId, k)
 			if opts.broke then
@@ -241,6 +246,171 @@ return function(test)
 		assert(not down:load(5) and down:view(5) == nil)
 		local other = server(st, clock, { seed = 77 })
 		assert(other:load(5) and other:record(5).seed == seed)
+	end)
+
+	test("line zero: every seed's tune is ten keys, never one twice running", function()
+		local kinds, seen = 0, {}
+		for seed = 1, 300 do
+			local t = LineZero.tune(seed * 7717)
+			assert(#t == 10)
+			for i, k in t do
+				assert(k >= 1 and k <= #LineZero.KEYS and k ~= t[i - 1])
+			end
+			assert(LineZero.playsTune(seed * 7717, t))
+			local key = table.concat(t)
+			if not seen[key] then
+				seen[key] = true
+				kinds += 1
+			end
+			t[10] = t[10] % 5 + 1
+			assert(not LineZero.playsTune(seed * 7717, t))
+		end
+		assert(kinds > 290 and not LineZero.playsTune(1, nil) and not LineZero.playsTune(1, { 1 }))
+	end)
+
+	test("line zero: every seed's track boards have one answer, and it's not the way they start", function()
+		for seed = 1, 60 do
+			for n, B in LineZero.BOARDS do
+				local t = LineZero.track(seed * 7717, n)
+				local all = LineZero.answers(t)
+				assert(#all == 1 and all[1] ~= 0, `seed {seed} board {n}: {#all} answers`)
+				assert(#t.switches >= B.cols and t.levers == B.levers and #t.gaps > 0)
+				local on, used = {}, {}
+				for _, s in t.switches do
+					used[s.lever] = true
+					for _, l in { s.lane, s.lane + 1 } do
+						assert(l >= 1 and l <= t.lanes and not on[s.c * 10 + l], "two switches on one rail")
+						on[s.c * 10 + l] = true
+					end
+				end
+				for i = 1, t.levers do
+					assert(used[i], "a lever that does nothing")
+				end
+				local path, home = LineZero.run(t, {})
+				assert(not home and path[1] == t.from and #path <= t.cols + 1)
+			end
+		end
+	end)
+
+	test("line zero: the five phones are the city's own, and each can be reached in time", function()
+		local found = {}
+		for _, s in Metro.spots("winter", true) do
+			local near = false
+			for _, p in P.phones do
+				near = near or (s.x - p.x) ^ 2 + (s.z - p.z) ^ 2 < 420 ^ 2
+			end
+			if near then
+				local c, sn = math.cos(s.yaw), math.sin(s.yaw)
+				for _, q in s.make() do
+					if q.n == "PhoneRoof" or q.n == "PhoneBack" then
+						local x, z = s.x + q.u * c + q.v * sn, s.z - q.u * sn + q.v * c
+						for i, p in P.phones do
+							-- (In the phone's own frame: its back behind its front.)
+							local dx, dz = x - p.x, z - p.z
+							local ahead = -dx * math.sin(p.yaw) - dz * math.cos(p.yaw)
+							if dx * dx + dz * dz < 2 then
+								found[i] = found[i] or {}
+								found[i][q.n] = ahead
+							end
+						end
+					end
+				end
+			end
+		end
+		for i = 1, #P.phones do
+			assert(found[i] and found[i].PhoneRoof and found[i].PhoneBack, `phone {i} has gone from its corner`)
+			assert(found[i].PhoneRoof > found[i].PhoneBack + 0.3, `phone {i} faces the other way`)
+		end
+		for n = 2, 5 do
+			assert(LineZero.ringFor(n) >= 45 and LineZero.ringFor(n) <= 90)
+		end
+	end)
+
+	test("line zero: the signal box stands clear beside the highway", function()
+		local A = SignalBox.AT
+		for u = -26, 10, 4 do
+			for v = -22, 18, 4 do
+				local x, z = Metro.toWorld(A.u - u, A.v + v)
+				assert(math.abs(MetroEdge.sample(x, z).h - P.signal.y) < 1.4, "level ground")
+			end
+		end
+		assert(math.abs(A.u) - 26 > Metro.HIGHWAY_HALF, "off the highway")
+		for _, l in MetroEdge.lots() do
+			assert((l.u - A.u) ^ 2 + (l.v - A.v) ^ 2 > 60 ^ 2, "a lot on top of it")
+		end
+		for _, p in MetroEdge.props() do
+			assert((p.x - P.signal.x) ^ 2 + (p.z - P.signal.z) ^ 2 > 32 ^ 2, `{p.name} in the way`)
+		end
+		for _, season in { "winter", "summer" } do
+			for _, p in SignalBox.pieces(season) do
+				assert(p.w > 0 and p.h > 0 and p.d > 0, p.n)
+			end
+		end
+		assert(math.abs(P.levers.y - P.signal.y - SignalBox.FLOOR) < 0.01)
+	end)
+
+	test("line zero server: five phones after dark, each in its time, then the tune", function()
+		local st, clock, opts = store(), { t = MON + 14 * DAY }, { day = true }
+		local s, paid = server(st, clock, opts)
+		s:load(9)
+		local tune = LineZero.tune(s:record(9).seed)
+		assert(select(2, s:call(9, 1, P.phones[1])) == "day")
+		opts.day = false
+		assert(select(2, s:call(9, 1, P.phones[2])) == "far")
+		assert(select(2, s:call(9, 2, P.phones[2])) == "quiet", "out of turn")
+		assert(select(2, s:call(9, 6, P.phones[1])) == "bad" and select(2, s:call(9, "1", P.phones[1])) == "bad")
+		local call = s:call(9, 1, P.phones[1])
+		assert(call.n == 1 and call.notes[1] == tune[1] and call.notes[2] == tune[2] and call.secs == LineZero.ringFor(2))
+		assert(s:view(9).tune == nil)
+		-- Too late for the second: back to the first.
+		clock.t += call.secs + Server.LATE + 1
+		assert(select(2, s:call(9, 2, P.phones[2])) == "late")
+		assert(select(2, s:call(9, 2, P.phones[2])) == "quiet")
+		assert(select(2, s:tune(9, tune, P.phones[5])) == "wrong", "not heard yet")
+		s:call(9, 1, P.phones[1])
+		opts.day = true -- (a run that's started goes on past dawn)
+		for n = 2, 5 do
+			clock.t += LineZero.ringFor(n)
+			local got = s:call(9, n, P.phones[n])
+			assert(got and got.notes[1] == tune[n * 2 - 1] and (got.secs == nil) == (n == 5))
+		end
+		assert(#s:view(9).tune == 10 and st.data.u_9.heard == true)
+		assert(select(2, s:call(9, 1, P.phones[1])) == "done")
+		assert(select(2, s:tune(9, tune, P.phones[1])) == "far")
+		assert(s:tune(9, tune, P.phones[5]) and #paid == 1 and paid[1] == 3)
+	end)
+
+	test("line zero server: three boards in turn, the third pays once", function()
+		local st, clock = store(), { t = MON + 20 * DAY }
+		local s, paid = server(st, clock)
+		s:load(4)
+		local seed = s:record(4).seed
+		local function pulled(n)
+			local t = LineZero.track(seed, n)
+			local a, out = LineZero.answers(t)[1], {}
+			for i = 1, t.levers do
+				out[i] = a // 2 ^ (i - 1) % 2 == 1
+			end
+			return out
+		end
+		assert(select(2, s:track(4, 1, pulled(1), P.levers)) == "early" and s:view(4).track == nil)
+		clock.t = MON + 21 * DAY
+		assert(s:view(4).boards == 0 and s:view(4).track.cols == LineZero.BOARDS[1].cols)
+		assert(select(2, s:track(4, 3, pulled(3), P.levers)) == "wrong", "not that one yet")
+		clock.t += LineZero.JAM[4]
+		assert(select(2, s:track(4, 1, {}, P.levers)) == "wrong")
+		assert(select(2, s:track(4, 1, pulled(1), P.levers)) == "jam")
+		clock.t += LineZero.JAM[4]
+		assert(select(2, s:track(4, 1, pulled(1), P.hatch)) == "far")
+		assert(select(2, s:track(4, 1, "x", P.levers)) == "bad")
+		for n = 1, 2 do
+			local ok, why = s:track(4, n, pulled(n), P.levers)
+			assert(ok and why == "next" and s:view(4).boards == n and #paid == 0)
+		end
+		local ok, why = s:track(4, 3, pulled(3), P.levers)
+		assert(ok and why == nil and #paid == 1 and paid[1] == 4)
+		assert(s:view(4).track == nil and s:view(4).boards == 3 and s:view(4).solved[4])
+		assert(select(2, s:track(4, 3, pulled(3), P.levers)) == "done")
 	end)
 
 	test("line zero: Nora's look is her own (a second one by the same key would dress her as them)", function()

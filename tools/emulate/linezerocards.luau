@@ -97,8 +97,12 @@ local function readList(maps)
 	return out
 end
 -- A player's screen at t, having read these maps and solved these clues.
-local function view(t, read, solved)
-	local rec = LineZero.clean({ seed = 7717, read = readList(read), solved = solved or {} })
+local function view(t, read, solved, more)
+	local raw = { seed = 7717, read = readList(read), solved = solved or {} }
+	for k, v in more or {} do
+		raw[k] = v
+	end
+	local rec = LineZero.clean(raw)
 	return LineZero.view(rec, t)
 end
 local ALL = table.create(10, true)
@@ -110,11 +114,11 @@ local function flat(ctx, w, h, draw)
 	draw(hold)
 end
 -- One of the cards, for a player who's read and solved this much at t.
-local function card(t, maps, solved, draw)
+local function card(t, maps, solved, draw, more)
 	return function(ctx)
-		player:SetAttribute("LineZero", serde.encode("json", view(t, maps, solved)))
+		player:SetAttribute("LineZero", serde.encode("json", view(t, maps, solved, more)))
 		game.Workspace:SetAttribute("LineZeroShift", t - game.Workspace:GetServerTimeNow())
-		game.Workspace:SetAttribute("LineZeroSolves", "1284,37")
+		game.Workspace:SetAttribute("LineZeroSolves", "1284,37,512,96")
 		draw(ctx)
 	end
 end
@@ -145,6 +149,65 @@ local CARDS = {
 			Art.logbook(f, 460, 20)
 		end)
 	end,
+	evidence2 = function(ctx)
+		flat(ctx, 900, 300, function(f)
+			Art.tape(f, 15, 20)
+			Art.key(f, 460, 20)
+		end)
+	end,
+	trackart = function(ctx)
+		flat(ctx, 1060, 330, function(f)
+			Art.track(f, 1060, 330, view(MON + 22 * DAY, nil, { MON, MON, MON }, { boards = 1 }).track)
+		end)
+	end,
+	powerart = function(ctx)
+		flat(ctx, 1060, 330, function(f)
+			Art.power(f, 1060, 330)
+		end)
+	end,
+	board4 = card(MON + 22 * DAY, ALL, { MON, MON, MON }, function(ctx)
+		Cards.boardCard(ctx)
+	end),
+	photocall = card(MON + 15 * DAY, nil, { MON, MON }, function(ctx)
+		Cards.photoCard(ctx, 3)
+	end),
+	photosignal = card(MON + 26 * DAY, nil, { MON, MON, MON }, function(ctx)
+		Cards.photoCard(ctx, 4)
+	end),
+	phone = card(MON + 15 * DAY, nil, { MON, MON }, function(ctx)
+		Cards.phoneCard(ctx, { n = 2, notes = { 1, 4 }, secs = 74 })
+	end),
+	tune = card(MON + 15 * DAY, nil, { MON, MON }, function(ctx)
+		local tune = Cards.view().tune
+		Cards.phoneCard(ctx, nil, { tune[1], tune[2], tune[3], tune[4] })
+	end, { heard = true }),
+	track1 = card(MON + 22 * DAY, nil, { MON, MON, MON }, function(ctx)
+		Cards.trackCard(ctx, { false, true, false }, 2.4)
+	end),
+	track2 = card(MON + 22 * DAY, nil, { MON, MON, MON }, function(ctx)
+		Cards.trackCard(ctx)
+	end, { boards = 1 }),
+	track3 = card(MON + 22 * DAY, nil, { MON, MON, MON }, function(ctx)
+		Cards.trackCard(ctx, { true, false, false, true, false })
+	end, { boards = 2 }),
+	tape = card(MON + 22 * DAY, nil, { MON, MON, MON }, function(ctx)
+		Cards.evidenceCard(ctx, 3)
+	end),
+	key = card(MON + 22 * DAY, nil, { MON, MON, MON, MON }, function(ctx)
+		Cards.evidenceCard(ctx, 4)
+	end),
+	prize3 = card(MON, nil, nil, function(ctx)
+		Cards.prize(ctx, 3, function() end)
+	end),
+	prize4 = card(MON, nil, nil, function(ctx)
+		Cards.prize(ctx, 4, function() end)
+	end),
+	new3 = card(MON, nil, nil, function(ctx)
+		Cards.newClue(ctx.gui, ctx, 3)
+	end),
+	new4 = card(MON, nil, nil, function(ctx)
+		Cards.newClue(ctx.gui, ctx, 4)
+	end),
 	board0 = card(MON - 3 * DAY, nil, nil, function(ctx)
 		Cards.boardCard(ctx)
 	end),
@@ -170,10 +233,10 @@ local CARDS = {
 		Cards.wordCard(ctx, { 6, 1, 2 })
 	end),
 	photo = card(MON + 8 * DAY, nil, nil, function(ctx)
-		Cards.photoCard(ctx)
+		Cards.photoCard(ctx, 2)
 	end),
 	photo3 = card(MON + 12 * DAY, nil, nil, function(ctx)
-		Cards.photoCard(ctx)
+		Cards.photoCard(ctx, 2)
 	end),
 	hatch = card(MON + 8 * DAY, nil, nil, function(ctx)
 		Cards.hatchCard(ctx, { 3, 9, 4, 8 })

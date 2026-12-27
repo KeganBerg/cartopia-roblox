@@ -234,7 +234,7 @@ function LostCarriage.pieces(season: string?, ground: ((u: number, v: number) ->
 		add("CarDoorHandle", "Block", s * (DOOR / 2 + 0.45), F + 3.6, -(W / 2 - 0.78), 0.14, 1, 0.12, "#c9a227", { m = "Metal", lod = "fine" })
 	end
 	add("CarDoorHead", "Block", 0, F + 8.75, -(W / 2 - 0.2), DOOR, 1.3, 0.7, STEEL, { m = "Metal", solid = true })
-	add("CarStep", "Block", 0, F - 0.1, -(W / 2 + 0.2), DOOR, 0.2, 0.9, "#c9a227", { m = "DiamondPlate", solid = true })
+	add("CarStep", "Block", 0, F - 0.07, -(W / 2 + 0.2), DOOR, 0.2, 0.9, "#c9a227", { m = "DiamondPlate", solid = true })
 	-- The hen ramp up to it: planks with battens, on two trestles.
 	local foot = g(0, -W / 2 - 10.6)
 	local rise, run = F - 0.05 - foot, 10
@@ -260,7 +260,7 @@ function LostCarriage.pieces(season: string?, ground: ((u: number, v: number) ->
 		add("CarEnd", "Block", eu, F + 8.45, 0, 0.34, 1.9, W - 0.7, STEEL, { m = "Metal", solid = true })
 		for _, s in { -1, 1 } do
 			add("CarEnd", "Block", eu, F + 5.5, s * (W / 2 - 1.35), 0.34, 4, 2, STEEL, { m = "Metal", solid = true })
-			add("CarCorner", "Cylinder", e * (half - 0.3), F + H / 2 - 0.2, s * (W / 2 - 0.3), H + 0.3, 0.8, 0.8, STEEL_PALE, { rz = HALF_PI, m = "Metal" })
+			add("CarCorner", "Cylinder", e * (half - 0.3), F + H / 2 - 0.25, s * (W / 2 - 0.3), H + 0.4, 0.8, 0.8, STEEL_PALE, { rz = HALF_PI, m = "Metal" })
 		end
 		add("CarEndPillar", "Block", eu, F + 5.5, 0, 0.4, 4, 0.5, FRAME, { m = "Metal", solid = true })
 		add("CarEndGlass", "Block", eu, F + 5.5, 0, 0.1, 4, 8.4, GLASS, { m = "Glass", t = 0.5, solid = true })

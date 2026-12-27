@@ -6,7 +6,9 @@
 --   - the subway map inside each station's way in, its rubbed-out line and the thirteenth dot
 --   - in the lost carriage behind Wildflower Farm: who has each seat, whose each suitcase is, the
 --     stickers, and the floor hatch, shut or open
---   - LineZero.guide("carriage"): a tall green light over the carriage, once Nora's found it
+--   - the payphones after dark: the first one ringing, then the next with its seconds counting down
+--   - in the signal box by the highway: the track board, its lamps, the levers, the lights once it's on
+--   - LineZero.guide("carriage" or "signal"): a tall green light over it, once Nora's found it
 -- What's written on any of it is this player's own ("LineZero", server/LineZero), so none of it is
 -- built with the city or the farm: it's put there when the player comes near.
 
@@ -18,11 +20,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("LineZero")) :: any
 local CaseBoard = require(Shared:WaitForChild("CaseBoard")) :: any
 local LostCarriage = require(Shared:WaitForChild("LostCarriage")) :: any
+local SignalBox = require(Shared:WaitForChild("SignalBox")) :: any
 local Looks = (require(Shared:WaitForChild("SideQuests")) :: any).LOOKS
 local Ui = require(script.Parent.Ui) :: any
 local Art = require(script.Parent.LineZeroArt) :: any
 local Farmland = require(script.Parent.Farmland) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
 
 local LineZero = {}
 
@@ -30,7 +34,10 @@ local BOARD_DRAW = 320 -- the board's papers and Nora are there within this of t
 local POSE = 150 -- and she moves within this
 local MAP_DRAW = 70 -- a station's map
 local TAGS_DRAW = 170 -- what's in the carriage
-local GUIDE_DONE = 50 -- the light over the carriage goes out this near
+local BOX_DRAW = 420 -- the signal box's lights and board (lit windows show from the highway)
+local PHONE_DRAW = 700 -- the first phone, ringing
+local RING_GAP = 2.6 -- seconds between two rings
+local GUIDE_DONE = 50 -- the light over the carriage (or the signal box) goes out this near
 
 local LINE = Color3.fromHex("#37d67a")
 local HALF_PI = math.pi / 2
@@ -131,6 +138,42 @@ function LineZero.carriage(view: any): { Piece }
 	return out
 end
 
+-- ---- What stands in the signal box for them ---------------------------------------------------
+
+-- In the box's own frame: a lamp over the track board for each board done, and once the power's
+-- back, light in the windows, over the door and on the signal.
+function LineZero.signal(view: any): { Piece }
+	local out: { Piece } = {}
+	local F, B = SignalBox.FLOOR, SignalBox.BOARD
+	local function add(n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, o: Piece?)
+		local p: Piece = { n = n, s = s, u = u, y = y, v = v, w = w, h = h, d = d, c = c }
+		for k, x in o or {} do
+			p[k] = x
+		end
+		table.insert(out, p)
+	end
+	local done, on = view.boards or 0, view.solved[4] == true
+	for i = 1, #Rules.BOARDS do
+		-- (Left to right as you face the board: from +u.)
+		local u, y = B.u - (i - 2) * 1.3, B.y + B.h / 2 + 0.68
+		local lit = on or i <= done
+		add("BoardLampRim", "Cylinder", u, y, B.v + 0.1, 0.2, 0.66, 0.66, "#c9a227", { ry = HALF_PI, m = "Metal" })
+		add("BoardLamp", "Ball", u, y, B.v, 0.5, 0.5, 0.5, if lit then "#5dff9a" else "#3a4440", { m = if lit then "Neon" else "Glass" })
+	end
+	if on then
+		local mid = F + (SignalBox.SILL + SignalBox.HEAD) / 2
+		for _, u in SignalBox.WINDOWS do
+			add("WindowGlow", "Block", u, mid, -SignalBox.W / 2 + 0.1, SignalBox.PANE - 0.4, SignalBox.HEAD - SignalBox.SILL - 0.4, 0.04, "#ffd98a", { m = "Neon", t = 0.72 })
+		end
+		add("Bulb", "Ball", 0, F + SignalBox.HEAD + 0.75, 0, 0.6, 0.6, 0.6, "#fff0c4", { m = "Neon", light = { range = 26, brightness = 1.3, colour = "#ffd9a0" } })
+		add("BulbCord", "Cylinder", 0, F + SignalBox.HEAD + 1.25, 0, 0.6, 0.06, 0.06, "#1d1f21", { rz = HALF_PI })
+		add("DoorBulb", "Ball", SignalBox.L / 2 + 1.2, F + SignalBox.HEAD + 0.35, SignalBox.DOOR_LAMP, 0.5, 0.5, 0.5, "#fff0c4", { m = "Neon", light = { range = 18, brightness = 1.1, colour = "#ffd9a0" } })
+		local S = SignalBox.LENS
+		add("SignalGreen", "Cylinder", S.u, S.y, S.v - 0.08, 0.1, 1, 1, "#4dff8c", { ry = HALF_PI, m = "Neon", light = { range = 16, brightness = 1, colour = "#4dff8c" } })
+	end
+	return out
+end
+
 -- ---- Parts, prompts, signs -----------------------------------------------------------------------
 
 local function sheet(parent: Instance, name: string, size: Vector3, at: CFrame): Part
@@ -208,55 +251,76 @@ local function signs(m: Model, head: BasePart): BillboardGui
 	return board("Sign", 3.4, 3.4, 4.6, BOARD_DRAW, "🔍", Ui.TITLE, 0)
 end
 
--- ---- The light over the carriage -------------------------------------------------------------------
+-- ---- Lights to follow ------------------------------------------------------------------------------
 
 local folder: Folder? = nil
-local light: { part: Part, dist: TextLabel }? = nil
 
-local function lightOff()
-	if light then
-		light.part:Destroy()
-		light = nil
+-- A tall green light over a place, a tile with its picture and a line of words under it.
+type Light = { part: Part, tile: Frame, words: TextLabel }
+local function lightOn(name: string, x: number, y: number, z: number, icon: string, beamed: boolean, reach: number): Light
+	local p = sheet(folder :: Folder, name, Vector3.one, CFrame.new(x, y, z))
+	if beamed then
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Parent = p
+		a1.Position = Vector3.new(0, 260, 0)
+		a1.Parent = p
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.Width0, beam.Width1 = 7, 3
+		beam.FaceCamera = true
+		beam.LightEmission, beam.LightInfluence = 0.6, 0
+		beam.Segments = 1
+		beam.Color = ColorSequence.new(LINE)
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 1) })
+		beam.Parent = p
 	end
-end
-
-function LineZero.guide(what: string)
-	if what ~= "carriage" or light or not folder then
-		return
-	end
-	local c = Rules.places().carriage
-	local p = sheet(folder, "CarriageLight", Vector3.one, CFrame.new(c.x, c.y + 14, c.z))
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Parent = p
-	a1.Position = Vector3.new(0, 260, 0)
-	a1.Parent = p
-	local beam = Instance.new("Beam")
-	beam.Attachment0, beam.Attachment1 = a0, a1
-	beam.Width0, beam.Width1 = 7, 3
-	beam.FaceCamera = true
-	beam.LightEmission, beam.LightInfluence = 0.6, 0
-	beam.Segments = 1
-	beam.Color = ColorSequence.new(LINE)
-	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 1) })
-	beam.Parent = p
 	local gui = Instance.new("BillboardGui")
-	gui.Name = "CarriageMarker"
+	gui.Name = "Marker"
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Size = UDim2.fromOffset(110, 104)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 14, 0)
+	gui.Size = UDim2.fromOffset(130, 112)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, if beamed then 14 else 5, 0)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
-	gui.MaxDistance = math.huge
+	gui.MaxDistance = reach
 	gui.Adornee = p
 	gui.Parent = p
-	local tile = Ui.new("Frame", { Name = "Tile", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Ui.WHITE, Parent = gui }, {
+	local tile = Ui.new("Frame", { Name = "Tile", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 38), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Ui.WHITE, Parent = gui }, {
 		Ui.corner(18),
 		Ui.stroke(4, Ui.LINE),
 		Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(LINE:Lerp(Color3.new(1, 1, 1), 0.35), LINE) }),
 	})
-	Ui.text({ Text = "🚃", TextSize = 36, Size = UDim2.fromScale(1, 1), Parent = tile })
-	local dist = Ui.text({ Name = "Distance", Text = "", TextSize = 26, TextColor3 = Ui.WHITE, Stroke = 3, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 34), Parent = gui })
-	light = { part = p, dist = dist }
+	Ui.text({ Text = icon, TextSize = 36, Size = UDim2.fromScale(1, 1), Parent = tile })
+	local words = Ui.text({ Name = "Distance", Text = "", TextSize = 26, TextColor3 = Ui.WHITE, Stroke = 3, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 34), Parent = gui })
+	return { part = p, tile = tile, words = words }
+end
+
+-- The lights Nora's hints put up: over the carriage, over the signal box.
+local GUIDES = {
+	carriage = { k = 2, icon = "🚃" },
+	signal = { k = 4, icon = "🚦" },
+}
+local lights: { [string]: Light } = {}
+
+function LineZero.guide(what: string)
+	local g = GUIDES[what]
+	if not g or lights[what] or not folder then
+		return
+	end
+	local s = Rules.places()[what]
+	lights[what] = lightOn("GuideLight", s.x, s.y + 14, s.z, g.icon, true, math.huge)
+end
+
+-- The phone's bell: two soft notes, trilled.
+local function ring(from: BasePart)
+	for k = 0, 5 do
+		task.delay(k * 0.075 + (if k > 2 then 0.22 else 0), function()
+			if from.Parent then
+				pcall(function()
+					Sfx.play("arcade-ding", { speed = if k % 2 == 0 then 1.05 else 1.25, volume = 0.3, length = 0.4, at = from })
+				end)
+			end
+		end)
+	end
 end
 
 -- ---- All of it, as the player comes and goes -------------------------------------------------------
@@ -382,6 +446,117 @@ function LineZero.start()
 		tags = { folder = f, key = key }
 	end
 
+	-- The signal box: the track board, its lamps, the levers' prompt, the lights once it's solved.
+	local box: { folder: Folder, key: string }? = nil
+	local function boxOff()
+		if box then
+			box.folder:Destroy()
+			box = nil
+		end
+	end
+	local function boxOn(view: any, frame: CFrame)
+		local solved = view.solved[4] == true
+		local key = `{view.live >= 4}:{view.boards or 0}:{solved}`
+		if box and box.key == key then
+			return
+		end
+		boxOff()
+		local f = Instance.new("Folder")
+		f.Name = "SignalBox"
+		f.Parent = root
+		for _, p in LineZero.signal(view) do
+			local part = Farmland.makePart(p, frame) :: BasePart
+			part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
+			part.Parent = f
+		end
+		local B = SignalBox.BOARD
+		local g = face(sheet(f, "TrackBoard", Vector3.new(B.w, B.h, 0.04), frame * CFrame.new(B.u, B.y, B.v - 0.05)), 1060, 330, Enum.NormalId.Front, 90)
+		if solved then
+			Art.power(g, 1060, 330)
+			g.LightInfluence = 0
+		elseif view.track then
+			Art.track(g, 1060, 330, view.track)
+		end
+		local L = SignalBox.LEVERS
+		local spot = sheet(f, "LeversPrompt", Vector3.one, frame * CFrame.new(L.u, SignalBox.FLOOR + 3.4, L.v - 0.8))
+		prompt(spot, if solved then "Look" elseif view.track then "Pull" else "Try", if solved then "Brass Key" else "Signal Levers", Rules.LEVER_REACH).Triggered:Connect(function()
+			local v = Cases.view()
+			if v.solved[4] then
+				Cases.evidence(4)
+			elseif v.track then
+				Cases.track()
+			else
+				Cases.say("⚡ Dead. The levers won't budge without power.")
+			end
+		end)
+		box = { folder = f, key = key }
+	end
+
+	-- The payphones. While clue 3's open to them: the first one ringing after dark, then the next one
+	-- with its seconds counting down, then the last one waiting for the tune.
+	local phone: { key: string, light: Light, prompt: ProximityPrompt, ringing: boolean, spot: any }? = nil
+	local rang = 0
+	local function phoneOff()
+		if phone then
+			phone.light.part:Destroy()
+			phone = nil
+		end
+	end
+	local function phoneLook(view: any, eye: Vector3)
+		local run = Cases.run
+		if run and os.clock() > run.till + 1 then
+			-- (Too late for that one.)
+			Cases.run = nil
+			run = nil
+			Cases.say("📞 It stopped ringing. Back to the first phone!")
+			Cases.wayToPhone(1)
+		end
+		local n, kind = 0, ""
+		if view.live >= 3 and not view.solved[3] then
+			if view.tune then
+				n, kind = #P.phones, "tune"
+			elseif run then
+				n, kind = run.n + 1, "run"
+			else
+				n, kind = 1, if Cases.night() then "first" else "day"
+			end
+		end
+		local s = P.phones[n]
+		if not s or (kind ~= "run" and (Vector3.new(s.x, s.y, s.z) - eye).Magnitude > PHONE_DRAW) then
+			phoneOff()
+			return
+		end
+		local key = kind .. n
+		if not phone or phone.key ~= key then
+			phoneOff()
+			local l = lightOn("PhoneLight", s.x, s.y + 6, s.z, if kind == "tune" then "🎵" else "📞", kind == "run", if kind == "run" then math.huge else PHONE_DRAW)
+			;(l.part:FindFirstChild("Marker") :: BillboardGui).Enabled = kind ~= "day"
+			if kind ~= "day" then
+				-- (A warm light in its hood.)
+				local glow = Instance.new("PointLight")
+				glow.Color = Color3.fromHex("#ffd36b")
+				glow.Range, glow.Brightness = 22, 1.6
+				glow.Shadows = false
+				glow.Parent = sheet(l.part :: any, "PhoneGlow", Vector3.one, at(s) * CFrame.new(0, 4.6, -1.4))
+			end
+			local ask = prompt(sheet(l.part :: any, "PhonePrompt", Vector3.one, at(s) * CFrame.new(0, 3, -1)), if kind == "tune" then "Play the tune" elseif kind == "day" then "Listen" else "Answer", "Payphone", Rules.PHONE_REACH)
+			ask.Triggered:Connect(function()
+				if kind == "tune" then
+					Cases.phone()
+				elseif kind == "day" then
+					Cases.say("🌙 Silent. It only rings after dark.")
+				else
+					Cases.answer(n)
+				end
+			end)
+			phone = { key = key, light = l, prompt = ask, ringing = kind == "run" or kind == "first", spot = s }
+		end
+		local now = phone :: any
+		if kind == "run" and run then
+			now.light.words.Text = `{math.max(0, math.ceil(run.till - os.clock()))}s`
+		end
+	end
+
 	-- A look round four times a second: what's near enough to be there.
 	local function look()
 		local cam = workspace.CurrentCamera
@@ -420,15 +595,25 @@ function LineZero.start()
 		elseif tags then
 			tagsOff()
 		end
-		if light then
+		local bx = far(P.signal)
+		local boxLive = Farmland.live.signalbox
+		if bx < BOX_DRAW and boxLive and boxLive.near and boxLive.near.Parent then
+			boxOn(view, boxLive.frame)
+		elseif box then
+			boxOff()
+		end
+		phoneLook(view, eye)
+		for what, light in lights do
+			local spot = P[what]
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local from = if hrp then hrp.Position else eye
-			local d = (Vector3.new(P.carriage.x, from.Y, P.carriage.z) - from).Magnitude
-			if d < GUIDE_DONE or view.solved[2] then
-				lightOff()
+			local d = (Vector3.new(spot.x, from.Y, spot.z) - from).Magnitude
+			if d < GUIDE_DONE or view.solved[GUIDES[what].k] then
+				light.part:Destroy()
+				lights[what] = nil
 			else
-				light.dist.Text = `{math.floor(d / 10 + 0.5) * 10}m`
+				light.words.Text = `{math.floor(d / 10 + 0.5) * 10}m`
 			end
 		end
 	end
@@ -455,6 +640,16 @@ function LineZero.start()
 		for _, m in maps do
 			for _, tick in m.ticks do
 				tick(t)
+			end
+		end
+		if phone and phone.ringing then
+			-- Two short rings, then quiet: its tile shakes with them, the bell from the phone itself.
+			local beat = t % RING_GAP
+			phone.light.tile.Rotation = if beat < 0.9 then math.sin(t * 42) * 9 * (1 - beat / 0.9) else 0
+			local k = math.floor(t / RING_GAP)
+			if k ~= rang then
+				rang = k
+				ring(phone.light.part)
 			end
 		end
 	end)

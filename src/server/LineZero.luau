@@ -14,7 +14,8 @@
 -- Without DataStores (tests, the emulator) it all lives in memory.
 --
 -- "LineZero" RemoteEvent, from the player: "look" station, "word" {stations}, "hatch" {digits},
--- "seen" clue. To them: "read" station; "solved" clue; "no" what, why, seconds.
+-- "call" phone, "tune" {keys}, "track" {board, {levers}}, "seen" clue. To them: "read" station;
+-- "call" {n, notes, secs}; "track" board; "solved" clue; "no" what, why, seconds.
 
 local roblox: any = (getfenv(1) :: any).game
 local Shared = (
@@ -30,7 +31,8 @@ Server.STORE = "LineZero_v1"
 Server.REMOTE = "LineZero"
 Server.GAP = 0.25 -- seconds between two asks by one player
 -- How far from each place an answer still counts (its prompt's reach, and some to spare).
-Server.NEAR = { map = 34, board = 34, hatch = 18 }
+Server.NEAR = { map = 34, board = 34, hatch = 18, phone = 24, levers = 18 }
+Server.LATE = 3 -- a phone answered this many seconds after its last ring still counts (the way here)
 
 export type Mods = {
 	now: () -> number,
@@ -39,6 +41,7 @@ export type Mods = {
 	update: (key: string, fn: (old: any) -> any) -> boolean, -- false if the store failed
 	ready: (userId: number) -> boolean, -- their town is open (so a clue can be paid)
 	pay: (userId: number, k: number) -> boolean,
+	night: () -> boolean, -- after dark in the game (the phones ring)
 	-- Solved clue k: its Explorer's Book page, the game's count.
 	solved: ((userId: number, k: number) -> ())?,
 	changed: ((userId: number) -> ())?,
@@ -51,12 +54,13 @@ export type Server = typeof(setmetatable(
 		last: { [number]: number },
 		jam: { [number]: { [number]: number } },
 		busy: { [number]: boolean },
+		calls: { [number]: { n: number, till: number } }, -- the phone they last answered, and how long the next rings
 	},
 	Server
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, last = {}, jam = {}, busy = {} }, Server)
+	return setmetatable({ mods = mods, recs = {}, last = {}, jam = {}, busy = {}, calls = {} }, Server)
 end
 
 local function keyOf(userId: number): string
@@ -115,6 +119,7 @@ function Server.forget(self: Server, userId: number)
 	self.last[userId] = nil
 	self.jam[userId] = nil
 	self.busy[userId] = nil
+	self.calls[userId] = nil
 end
 
 function Server.view(self: Server, userId: number): any
@@ -255,6 +260,106 @@ function Server.hatch(self: Server, userId: number, digits: any, at: At): (boole
 	end)
 end
 
+export type Call = { n: number, notes: { number }, secs: number? } -- secs: how long the next one rings
+
+-- Clue 3: the player answers phone n. The first only rings after dark; each of the others for a
+-- while after the one before it. Returns what it plays, or nil and why.
+function Server.call(self: Server, userId: number, n: any, at: At): (Call?, string?)
+	if type(n) ~= "number" or n ~= math.floor(n) or n < 1 or n > #Shared.PHONES then
+		return nil, "bad"
+	end
+	local now = self.mods.now()
+	if Shared.live(now) < 3 then
+		return nil, "early"
+	end
+	if not near(at, Shared.places().phones[n], Server.NEAR.phone) then
+		return nil, "far"
+	end
+	if not self:load(userId) then
+		return nil, "busy"
+	end
+	local rec = self.recs[userId]
+	if rec.solved[3] > 0 or rec.heard then
+		return nil, "done"
+	end
+	if n == 1 then
+		if not self.mods.night() then
+			return nil, "day"
+		end
+	else
+		local c = self.calls[userId]
+		if not c or c.n ~= n - 1 then
+			return nil, "quiet"
+		end
+		if now > c.till + Server.LATE then
+			self.calls[userId] = nil
+			return nil, "late"
+		end
+	end
+	local tune = Shared.tune(rec.seed)
+	local notes = {}
+	for i = 1, Shared.NOTES do
+		notes[i] = tune[(n - 1) * Shared.NOTES + i]
+	end
+	if n < #Shared.PHONES then
+		local secs = Shared.ringFor(n + 1)
+		self.calls[userId] = { n = n, till = now + secs }
+		return { n = n, notes = notes, secs = secs }, nil
+	end
+	-- (The fifth: written down, so they can play it back whenever they like.)
+	change(self, userId, function(r: any): boolean
+		r.heard = true
+		return true
+	end)
+	if not self.recs[userId].heard then
+		return nil, "busy"
+	end
+	self.calls[userId] = nil
+	changed(self, userId)
+	return { n = n, notes = notes }, nil
+end
+
+-- Clue 3: the whole tune, played back on the last phone.
+function Server.tune(self: Server, userId: number, keys: any, at: At): (boolean, string?, number?)
+	return answer(self, userId, 3, Shared.places().phones[#Shared.PHONES], Server.NEAR.phone, at, function(rec: any): boolean
+		return rec.heard and Shared.playsTune(rec.seed, keys)
+	end)
+end
+
+-- Clue 4: the light sent over board n with these levers pulled. The third board solves it; for the
+-- others it returns true and "next".
+function Server.track(self: Server, userId: number, n: any, pulled: any, at: At): (boolean, string?, number?)
+	if type(n) ~= "number" or type(pulled) ~= "table" then
+		return false, "bad", nil
+	end
+	local moved = false
+	local ok, why, wait = answer(self, userId, 4, Shared.places().levers, Server.NEAR.levers, at, function(rec: any): boolean
+		if n ~= rec.boards + 1 then
+			return false
+		end
+		local _, home = Shared.run(Shared.track(rec.seed, n), pulled)
+		moved = home and n < #Shared.BOARDS
+		return home and not moved
+	end)
+	if not moved then
+		return ok, why, wait
+	end
+	-- (Home on one of the first two: no solve yet, and no wait either.)
+	self.jam[userId][4] = nil
+	local kept = change(self, userId, function(r: any): boolean
+		if r.boards ~= n - 1 then
+			return false
+		end
+		r.boards = n
+		return true
+	end)
+	changed(self, userId)
+	if not kept then
+		return false, "busy", nil
+	end
+	return true, "next", nil
+end
+
 -- They've had clue k's NEW CLUE card.
 function Server.seen(self: Server, userId: number, k: any): boolean
 	if type(k) ~= "number" or k ~= math.floor(k) or k < 1 or k > Shared.live(self.mods.now()) then
@@ -300,6 +405,7 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = Server.REMOTE
 	remote.Parent = ReplicatedStorage
+	local clock = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("clock")) :: any
 	local rng = Random.new()
 	local studio = RunService:IsStudio()
 	-- (Studio tests move the calendar with workspace attribute "LineZeroShift", in seconds; the
@@ -350,6 +456,14 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 			end))
 		end,
 		ready = mods.ready,
+		night = function(): boolean
+			-- (Studio tests hold it at night or day with workspace attribute "LineZeroNight".)
+			local held = if studio then workspace:GetAttribute("LineZeroNight") else nil
+			if type(held) == "boolean" then
+				return held
+			end
+			return clock.isNight(DateTime.now().UnixTimestampMillis)
+		end,
 		pay = function(userId: number, _k: number): boolean
 			return mods.pay(userId, Shared.PAY.coins, Shared.PAY.gems)
 		end,
@@ -393,15 +507,32 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 			else
 				remote:FireClient(player, "no", "look", why)
 			end
-		elseif op == "word" or op == "hatch" then
-			local k = if op == "word" then 1 else 2
-			local ok, why, wait
-			if k == 1 then
-				ok, why, wait = self:word(id, what, at)
+		elseif op == "call" then
+			local call, why = self:call(id, what, at)
+			if call then
+				remote:FireClient(player, "call", call)
 			else
-				ok, why, wait = self:hatch(id, what, at)
+				remote:FireClient(player, "no", "call", why)
 			end
-			if ok then
+		elseif op == "word" or op == "hatch" or op == "tune" or op == "track" then
+			local k, ok, why, wait
+			if op == "word" then
+				k = 1
+				ok, why, wait = self:word(id, what, at)
+			elseif op == "hatch" then
+				k = 2
+				ok, why, wait = self:hatch(id, what, at)
+			elseif op == "tune" then
+				k = 3
+				ok, why, wait = self:tune(id, what, at)
+			else
+				k = 4
+				local t: any = if type(what) == "table" then what else {}
+				ok, why, wait = self:track(id, t[1], t[2], at)
+			end
+			if ok and why == "next" then
+				remote:FireClient(player, "track", (what :: any)[1])
+			elseif ok then
 				remote:FireClient(player, "solved", k)
 			else
 				remote:FireClient(player, "no", op, why, wait)

@@ -69,6 +69,8 @@ local Wires = require(Shared:WaitForChild("Wires")) :: any
 local BarnSheds = require(Shared:WaitForChild("BarnSheds")) :: any
 local BarnShed = require(Shared:WaitForChild("BarnShed")) :: any
 local LostCarriage = require(Shared:WaitForChild("LostCarriage")) :: any
+local SignalBox = require(Shared:WaitForChild("SignalBox")) :: any
+local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Storms = require(Shared:WaitForChild("Storms")) :: any
 local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
 local Facades = require(script.Parent.Facades)
@@ -638,6 +640,25 @@ function Farmland.start()
 				blades = {},
 				moving = {},
 				tag = "lostcarriage",
+			})
+		end
+		-- And its signal box beside the highway into Velora (shared/SignalBox).
+		do
+			local S = SignalBox.site()
+			local at = Vector3.new(S.x, S.y, S.z)
+			local frame = CFrame.new(at) * CFrame.Angles(0, S.yaw, 0)
+			table.insert(farms, {
+				at = at,
+				frame = frame,
+				make = function()
+					return SignalBox.pieces(Catalog.SEASON, function(u: number, v: number): number
+						local p = frame * Vector3.new(u, 0, v)
+						return MetroEdge.sample(p.X, p.Z).h - S.y
+					end)
+				end,
+				blades = {},
+				moving = {},
+				tag = "signalbox",
 			})
 		end
 		-- The camps at the foot of the rim's cliffs (shared/Landscape.CAMPS), drawn like farms.

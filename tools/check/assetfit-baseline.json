@@ -128,5 +128,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 0
+  },
+  "linezero": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 2
   }
 }
