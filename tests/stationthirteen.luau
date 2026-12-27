@@ -4,7 +4,109 @@
 
 local S = require("../src/shared/StationThirteen")
 
+local Rooms = require("../src/shared/StationRooms")
+local Server = require("../src/server/StationThirteen")
+local SQ = require("../src/server/SideQuests")
+local LineZero = require("../src/shared/LineZero")
+
 return function(test)
+	test("station 13: played through on the server, each room only from inside it, in order", function()
+		local paid = {}
+		local sq = SQ.new(nil, function(_, q)
+			table.insert(paid, q.id)
+			return true
+		end)
+		sq:load(7)
+		local open, seed = false, nil
+		local s = Server.new({
+			sideQuests = sq,
+			open = function()
+				return open
+			end,
+			seed = function()
+				return seed
+			end,
+		})
+		local function at(room, o)
+			local w = Rooms.at(room, o.u, o.y, o.v)
+			return w.x, w.y, w.z
+		end
+		local function ask(action, arg, room, o, now)
+			local x, y, z = at(room, o)
+			return s:act(7, action, arg, x, y, z, now)
+		end
+		local function touch(room, o)
+			local x, y, z = at(room, o)
+			sq:touch(7, x, z, y, SQ.flags(sq.progress[7], false, false, false, false, sq.state[7]))
+		end
+		local code = S.code(S.hall(4242))
+		assert(ask("gate", code, "hall", Rooms.WHEELS, 10) == nil, "before it opens")
+		open = true
+		assert(ask("gate", code, "hall", Rooms.WHEELS, 10) == "items", "without the four things")
+		seed = 4242
+		assert(ask("gate", code, "hall", Rooms.IN.hall, 10) == nil, "from across the hall")
+		touch("hall", Rooms.IN.hall)
+		assert(ask("gate", "0000", "hall", Rooms.WHEELS, 20) == "wrong")
+		assert(ask("gate", code, "hall", Rooms.WHEELS, 21) == "jam")
+		assert(ask("done", "tunnel", "tunnel", Rooms.OUT.tunnel, 22) == nil, "past a shut gate")
+		assert(ask("gate", code, "hall", Rooms.WHEELS, 30) == "open" and s:done(7) == 1)
+		for i, id in { "tunnel", "train" } do
+			s:seen(7, select(1, at(id, Rooms.IN[id])), select(2, at(id, Rooms.IN[id])), select(3, at(id, Rooms.IN[id])), 100 * i)
+			touch(id, Rooms.IN[id])
+			assert(ask("done", id, id, Rooms.OUT[id], 100 * i + 2) == nil, "too quick")
+			assert(ask("done", id, id, Rooms.IN[id], 100 * i + 40) == nil, "from the start")
+			assert(ask("done", id, id, Rooms.OUT[id], 100 * i + 41) == "open" and s:done(7) == i + 1)
+		end
+		touch("cab", Rooms.IN.cab)
+		local function run(now)
+			local t = string.split(ask("start", "", "cab", Rooms.IN.cab, now), ",")
+			local r = { speed = tonumber(t[1]), slow = tonumber(t[2]), mark = tonumber(t[3]) }
+			return (r.mark - S.brakingLength(r)) / r.speed
+		end
+		local right = run(400)
+		assert(ask("brake", right + 1, "cab", Rooms.IN.cab, 400 + right + 1) == "over")
+		assert(ask("brake", right, "cab", Rooms.IN.cab, 400 + right + 2) == nil, "twice on one run")
+		right = run(500)
+		assert(ask("brake", right, "cab", Rooms.IN.cab, 503 + right) == nil, "a time that isn't now")
+		right = run(600)
+		assert(ask("brake", right - 1, "cab", Rooms.IN.cab, 600 + right - 1) == "short")
+		right = run(700)
+		assert(ask("brake", right, "cab", Rooms.IN.cab, 700.2 + right) == "open" and s:done(7) == 4)
+		touch("depot", Rooms.IN.depot)
+		touch("depot", Rooms.WAGON)
+		assert(#paid == 0, "paid before Leroy")
+		assert(ask("leroy", "", "depot", Rooms.LEROY, 800) == "open" and s:done(7) == 5)
+		touch("depot", Rooms.WAGON)
+		assert(#paid == 1 and paid[1] == "station13" and sq:title(7) == "Case Closed")
+	end)
+
+	test("station 13: what the four things point at is only told to those who have them", function()
+		local rec = LineZero.clean({ seed = 4242, solved = { 1, 1, 1, 0 } })
+		assert(LineZero.view(rec, LineZero.OPENING - 1).hall == nil)
+		local h = LineZero.view(rec, LineZero.OPENING).hall
+		assert(h and h.digits and h.wheels and h.points == nil)
+		rec.solved[4] = 5
+		assert(#LineZero.view(rec, LineZero.OPENING).hall.points == 4)
+	end)
+
+	test("station 13: the rooms stand clear of one another and hold what's in them", function()
+		local list = {}
+		for id, r in Rooms.ROOMS do
+			table.insert(list, { id = id, r = r })
+		end
+		assert(#list == #S.ROOMS)
+		for i, a in list do
+			for j = i + 1, #list do
+				local b = list[j]
+				assert(math.abs(a.r.x - b.r.x) >= a.r.half + b.r.half, `{a.id} and {b.id} share ground`)
+			end
+			for _, spot in { Rooms.IN[a.id], Rooms.OUT[a.id] } do
+				local w = Rooms.at(a.id, spot.u, spot.y, spot.v)
+				assert(Rooms.where(w.x, w.y, w.z) == a.id, `{a.id}: a spot outside it`)
+			end
+		end
+	end)
+
 	test("station 13: the gate's code reads off the hall, and is a player's own", function()
 		local seen, kinds = {}, 0
 		for seed = 1, 400 do

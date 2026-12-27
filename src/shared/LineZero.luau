@@ -561,7 +561,13 @@ export type View = {
 	tune: { number }?, -- once they've heard it all
 	boards: number?, -- the signal box's boards done, and the one that's up
 	track: Track?,
+	hall: { digits: { { number } }, wheels: { number }, points: { number }? }?, -- Station 13's, once it's open
 }
+
+-- Whether Station 13 is open at t (every server's, at once, for good).
+function LineZero.opened(t: number): boolean
+	return t >= LineZero.OPENING
+end
 
 function LineZero.view(rec: Record, t: number): View
 	local live = LineZero.live(t)
@@ -590,6 +596,11 @@ function LineZero.view(rec: Record, t: number): View
 		if not solved[4] then
 			out.track = LineZero.track(rec.seed, rec.boards + 1)
 		end
+	end
+	if rec.seed > 0 and LineZero.opened(t) then
+		-- (Anyone can look round the ticket hall; what the four things point at takes having them.)
+		local h = shared("StationThirteen").hall(rec.seed)
+		out.hall = { digits = h.digits, wheels = h.wheels, points = if LineZero.solvedCount(rec) == #LineZero.CLUES then h.points else nil }
 	end
 	return out
 end

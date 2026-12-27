@@ -127,6 +127,15 @@ function Server.view(self: Server, userId: number): any
 	return if rec then Shared.view(rec, self.mods.now()) else nil
 end
 
+-- Whether Station 13 is open yet; and the seed of a player with all four clues solved, or nil.
+function Server.opened(self: Server): boolean
+	return Shared.opened(self.mods.now())
+end
+function Server.whole(self: Server, userId: number): number?
+	local rec = self.recs[userId]
+	return if rec and rec.seed > 0 and Shared.solvedCount(rec) == #Shared.CLUES then rec.seed else nil
+end
+
 local function changed(self: Server, userId: number)
 	if self.mods.changed then
 		self.mods.changed(userId)
@@ -577,10 +586,14 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 
 	-- Monday midnight UTC: everyone in the game gets the new clue there and then.
 	task.spawn(function()
-		local was = Shared.live(now())
+		-- (And Station 13 opening counts as one more.)
+		local function count(): number
+			return Shared.live(now()) + (if Shared.opened(now()) then 1 else 0)
+		end
+		local was = count()
 		while true do
 			task.wait(2)
-			local live = Shared.live(now())
+			local live = count()
 			if live ~= was then
 				was = live
 				for _, p in Players:GetPlayers() do
@@ -605,6 +618,8 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 			task.wait(120)
 		end
 	end)
+	-- (server/StationThirteen asks it who's solved everything.)
+	;(Server :: any).main = self
 	return self
 end
 

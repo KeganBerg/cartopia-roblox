@@ -296,6 +296,14 @@ do
 			how = { kind = "flag", key = c.flag },
 		})
 	end
+	table.insert(ExplorerBook.PAGES, {
+		id = "case:linezero.station13",
+		chapter = "cases",
+		name = "Station 13",
+		icon = "🚉",
+		hint = "Solve all four clues, then ride the subway to a stop that isn't on any map",
+		how = { kind = "quest", key = "station13" },
+	})
 end
 
 -- The Fish Book: one page per fish at each fishing spot that's open (shared/Fishing), found the
