@@ -157,7 +157,7 @@ window.play = (look, frames, fps, warm) => {
         if (b.mesh) scene.remove(b.mesh)
         // As client/Auras: 6 joints from the storm cloud (y 4.4) down to the ground, a core and glow.
         const a = -Math.PI / 2 + (rnd() < 0.5 ? -1 : 1) * (0.75 + rnd() * 0.65), r = look.bolts.r, pts = [], n = 6
-        for (let j = 0; j < n; j++) { const f = j / (n - 1), jit = j === 0 || j === n - 1 ? 0 : (rnd() - 0.5) * 1.2, rr = r * Math.min(1, 0.25 + f * 1.5) + jit; pts.push(new T.Vector3(Math.cos(a + jit * 0.25) * rr, ROOT.y + (look.bolts.top || 4.4) - f * ((look.bolts.top || 4.4) + 2.85), Math.sin(a + jit * 0.25) * rr)) }
+        for (let j = 0; j < n; j++) { const f = j / (n - 1), jit = j === 0 || j === n - 1 ? 0 : (rnd() - 0.5) * 1.2, rr = r * Math.min(1, ((look.bolts.top || 4.4) > 5 ? 0.25 : 0.95) + f * 1.5) + jit; pts.push(new T.Vector3(Math.cos(a + jit * 0.25) * rr, ROOT.y + (look.bolts.top || 4.4) - f * ((look.bolts.top || 4.4) + 2.85), Math.sin(a + jit * 0.25) * rr)) }
         b.mesh = new T.Group(); scene.add(b.mesh)
         for (let j = 0; j < n - 1; j++) {
           const d = pts[j + 1].clone().sub(pts[j]), line = []

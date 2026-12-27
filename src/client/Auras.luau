@@ -498,9 +498,9 @@ Auras.LOOKS = {
 		icon = RING,
 		emit = {
 			-- The dark moon over the sun, its fiery corona, and the sky dimmed round them.
-			{ at = V(0, 6.5, 0.2), tex = MOON, rate = 3, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 2.9, 2.9 }, fade = { 1, 0, 0, 1 }, colors = { "#000000" }, locked = true },
-			{ at = V(0, 6.5, 0), tex = RING, rate = 2, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 3.6, 3.75 }, light = 1, colors = { "#fff2c0", "#ff8a1f" }, locked = true },
-			{ at = V(0, 6.5, -0.2), behind = true, tex = STAR, rate = 1.5, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.4, 6 }, spin = 10, light = 1, colors = { "#ffcf6e", "#ff3d00" }, locked = true },
+			{ at = V(0, 7.6, 0.2), tex = MOON, rate = 3, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 2.9, 2.9 }, fade = { 1, 0, 0, 1 }, colors = { "#000000" }, locked = true },
+			{ at = V(0, 7.6, 0), tex = RING, rate = 2, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 3.6, 3.75 }, light = 1, colors = { "#fff2c0", "#ff8a1f" }, locked = true },
+			{ at = V(0, 7.6, -0.2), behind = true, tex = STAR, rate = 1.5, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.4, 6 }, spin = 10, light = 1, colors = { "#ffcf6e", "#ff3d00" }, locked = true },
 			{ at = V(0, 0, 0), tex = SMOKE, rate = 3, life = { 2, 2.6 }, speed = { 0.3, 0.6 }, spread = 180, size = { 2, 3.4 }, spin = 20, fade = { 1, 0.72, 0.8, 1 }, colors = { "#2b0010", "#000000" } },
 			disc({ "#ff3d00" }, 7, 0.6),
 		},
@@ -877,7 +877,7 @@ Auras.LOOKS = {
 		},
 		rings = {
 			{ y = FEET + 0.05, r = 2.6, width = 0.3, colors = { "#fff1c4", "#ff6a00" }, spin = 0.6 },
-			{ y = 0.6, r = 2.4, width = 0.22, colors = { "#ff9a2e", "#7f8a9c" }, tilt = 14, spin = -1 },
+			{ y = 0.6, r = 2.4, width = 0.4, colors = { "#ff8a1a", "#ff6a00" }, tilt = 14, spin = -1 },
 		},
 		orbits = {
 			-- Scraps of steel turning round you, glinting.
@@ -2294,12 +2294,14 @@ function Auras.animate(anim: Anim, now: number)
 				a = math.atan2(-eye.Z, -eye.X) + (if math.random() < 0.5 then -1 else 1) * (0.75 + math.random() * 0.65)
 			end
 			local r = anim.boltR
+			-- Out of the cloud's middle, or with no cloud, from out beside the name.
+			local start = if anim.boltTop > 5 then 0.25 else 0.95
 			local n = #b.beams
 			local points: { Vector3 } = {}
 			for j = 0, n do
 				local f = j / n
 				local jitter = if j == 0 or j == n then 0 else (math.random() - 0.5) * 1.2
-				local rr = r * math.min(1, 0.25 + f * 1.5) + jitter
+				local rr = r * math.min(1, start + f * 1.5) + jitter
 				points[j] = Vector3.new(math.cos(a + jitter * 0.25) * rr, anim.boltTop - f * (anim.boltTop + 2.85), math.sin(a + jitter * 0.25) * rr)
 			end
 			for j, beam in b.beams do
