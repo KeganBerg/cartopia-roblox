@@ -16,14 +16,16 @@ local SLOW = 4 -- seconds before a load that hasn't answered gives its place to 
 local LIMIT = 10 -- seconds before it's asked for again
 
 local ORDER = { "first", "shapes", "normal", "last" }
-local queues: { [string]: { () -> () } } = { first = {}, shapes = {}, normal = {}, last = {} }
+type Job = { id: number, run: () -> () }
+local queues: { [string]: { Job } } = { first = {}, shapes = {}, normal = {}, last = {} }
 local running = 0
 
 local function nextJob(): (() -> ())?
 	for _, p in ORDER do
 		local q = queues[p]
 		if #q > 0 then
-			return table.remove(q, 1)
+			local job = table.remove(q, 1) :: Job
+			return job.run
 		end
 	end
 	return nil
@@ -44,6 +46,21 @@ local function pump()
 	end
 end
 
+-- Moves the loads of these assets that are still waiting in line to the front of it, keeping their
+-- order. Ones already asked for, or not asked for at all, are left alone.
+function Insert.hurry(ids: { [number]: boolean })
+	for _, p in ORDER do
+		if p == "first" then
+			continue
+		end
+		local rest: { Job } = {}
+		for _, job in queues[p] do
+			table.insert(if ids[job.id] then queues.first else rest, job)
+		end
+		queues[p] = rest
+	end
+end
+
 -- Loads asset id (yielding), trying a few times. Returns the model, or nil and the last error.
 -- A load that doesn't answer keeps its place only for SLOW seconds: sixteen slow files at once held
 -- up every other one for as long as they took (Studio 2026-12-26: not one shape in after 44 s).
@@ -53,7 +70,7 @@ function Insert.load(id: number, priority: Priority?): (Model?, string?)
 	local thread = coroutine.running()
 	local result: Model?, err: string? = nil, nil
 	local done, waiting = false, false
-	local queue = queues[priority or "normal"]
+	local line = priority or "normal"
 
 	local function finish()
 		if done then
@@ -76,9 +93,12 @@ function Insert.load(id: number, priority: Priority?): (Model?, string?)
 		end
 		task.delay(wait, function()
 			if not done then
-				table.insert(queue, function()
-					ask(attempt + 1)
-				end)
+				table.insert(queues[line], {
+					id = id,
+					run = function()
+						ask(attempt + 1)
+					end,
+				})
 				pump()
 			end
 		end)
@@ -122,9 +142,12 @@ function Insert.load(id: number, priority: Priority?): (Model?, string?)
 		end
 	end
 
-	table.insert(queue, function()
-		ask(1)
-	end)
+	table.insert(queues[line], {
+		id = id,
+		run = function()
+			ask(1)
+		end,
+	})
 	pump()
 	if not done then
 		waiting = true

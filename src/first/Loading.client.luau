@@ -192,6 +192,9 @@ end
 
 stepDone("place")
 -- 2. The 3D shapes, which the server loads once when it starts.
+local function shapesIn(): boolean
+	return workspace:GetAttribute("ShapesPlayable") == true or workspace:GetAttribute("ShapesReady") == true
+end
 creepTo = 0.42
 screen:set(LABEL, 0.05)
 waitFor(function()
@@ -202,7 +205,9 @@ waitFor(function()
 	end
 	-- (A new player waits for them too: the plot picker flies over the 3D world, and without its
 	-- shapes it was bare flat plates.)
-	return workspace:GetAttribute("ShapesPlayable") == true or workspace:GetAttribute("ShapesReady") == true
+	-- (Or their town's up already: the server draws it as soon as its own shapes are in, and it
+	-- streams in and downloads while the rest of them load. The land's wait in step 4 is for those.)
+	return shapesIn() or player:GetAttribute("TownReady") == true
 end)
 
 stepDone("shapes")
@@ -409,7 +414,8 @@ local function buildWorld()
 end
 task.spawn(function()
 	while watching do
-		if drawn() then
+		-- (What builds round the towns takes the game's shared shapes: not before they're in.)
+		if drawn() and shapesIn() then
 			buildWorld()
 		end
 		task.wait(0.2)
@@ -519,6 +525,14 @@ if origin and workspace.StreamingEnabled then
 end
 local streamS = os.clock() - stepAt
 screen:set(LABEL, 0.55)
+-- (The land is drawn with the shapes all players share. On a new server whose files are slow to
+-- come, those aren't counted against the time this step has: the cover would lift on bare ground.
+-- The server gives up on the slowest after 30 s: shared/ShapesWait.)
+local shapesFrom = os.clock()
+while not shapesIn() and os.clock() - shapesFrom < 45 do
+	task.wait(0.1)
+end
+started = math.max(started, os.clock() - MAX / 2)
 waitFor(function()
 	local c = workspace:FindFirstChild("Countryside")
 	return picking or (c ~= nil and c:GetAttribute("Drawn") == true)

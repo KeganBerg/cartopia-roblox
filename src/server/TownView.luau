@@ -38,6 +38,7 @@ local Grand = require(Shared.Models.Grand)
 local TownLink = require(Shared.TownLink)
 local RoadLook = require(Shared.RoadLook)
 local StreetLamps = require(Shared.StreetLamps)
+local TownNeeds = require(Shared.TownNeeds)
 
 local SCALE = Catalog.SCALE
 local TILE = data.TILE * SCALE -- studs per tile
@@ -912,6 +913,15 @@ local function withLevels(id: string)
 	end
 end
 TownView.withLevels = withLevels
+
+-- Puts what this save's town is drawn with ahead of the rest of a new server's 3D shapes. Returns
+-- whether it's all in (Builder.fetchFirst).
+function TownView.fetchFirst(save: any): () -> boolean
+	for _, b in save.buildings or {} do
+		withLevels(b.def)
+	end
+	return Builder.fetchFirst(TownNeeds.names(save, data.buildingLevel))
+end
 
 local function blockModel(b: any, g: any, turn: number, level: number): Model?
 	withLevels(b.def)
