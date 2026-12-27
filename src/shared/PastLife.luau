@@ -19,6 +19,7 @@ local function shared(name: string): any
 end
 
 local Past = shared("Past")
+local Case = shared("PastCase")
 local Places = shared("PastPlaces")
 local Town = shared("PastTown")
 
@@ -305,7 +306,7 @@ end
 
 -- The cars standing along the streets: in Main Street's bays, in the lots
 -- behind the shops and in front of the drive-in's screen.
-export type Parked = { model: string, color: string?, a: number, b: number, yaw: number, phone: boolean? }
+export type Parked = { model: string, color: string?, a: number, b: number, yaw: number, phone: boolean?, truck: number? }
 local parked: { Parked }? = nil
 function Life.parked(): { Parked }
 	if parked then
@@ -330,12 +331,17 @@ function Life.parked(): { Parked }
 	for i, p in { { -1, -1, 3 }, { -1, 1, 8 }, { 1, -1, 5 }, { 1, 1, 2 }, { 1, 1, 9 }, { -1, 1, 4 } } do
 		table.insert(list, { model = MODEL[(i * 2) % #MODEL + 1], color = PAINT[(i * 5 + 1) % #PAINT + 1], a = p[1] * 168 - 72.5 + p[3] * 11, b = p[2] * (88 + 7.4), yaw = if p[2] > 0 then 0 else PI, phone = i % 3 == 1 })
 	end
+	-- The dozen trucks of the first clue (shared/PastCase), backed into the same lots: their tyres to
+	-- whoever comes to look.
+	for k, t in Case.TRUCKS do
+		table.insert(list, { model = t.model, color = t.color, a = t.su * 168 - 72.5 + t.bay * 11, b = t.sv * (88 + 7.4), yaw = if t.sv > 0 then PI else 0, phone = true, truck = k })
+	end
 	-- At the drive-in, noses to the screen (shared/PastPlaces: four rows, a speaker to each).
 	local D = Places.DRIVEIN
 	for i, p in { { 0, -20 }, { 0, 20 }, { 1, -34 }, { 1, 20 }, { 1, 48 }, { 2, -20 }, { 2, 34 } } do
 		table.insert(list, { model = MODEL[(i * 5) % #MODEL + 1], color = PAINT[(i * 3 + 2) % #PAINT + 1], a = D.a + 44 - p[1] * 28, b = D.b - p[2], yaw = HALF_PI, phone = i % 3 == 1 })
 	end
-	-- One at the pumps, and the canvas truck backed up behind the Motor Works.
+	-- One at the pumps.
 	table.insert(list, { model = "svc:sedan55", color = "#a8c686", a = Places.GAS.a - 6, b = Places.GAS.b + 22, yaw = -HALF_PI, phone = true })
 	parked = list
 	return list
