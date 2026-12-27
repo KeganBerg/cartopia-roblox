@@ -6,7 +6,7 @@
 // The vehicles are boxy work bodies: x across (half width w), y up from the road, z forward. The
 // body stands clear over the wheels, with square wheel openings cut into its lower skirt and a
 // black flare round each, the way trucks and vans are built.
-import { CylinderGeometry, SphereGeometry } from 'three'
+import { CylinderGeometry, LatheGeometry, SphereGeometry, Vector2, type BufferGeometry } from 'three'
 import type { Kit, Part } from '../CarModel'
 import { box, disc, plane } from '../exoticCars'
 import { SIDES, rbox, tube } from '../rollCars/kit'
@@ -145,4 +145,22 @@ export function grab(k: Kit, p: V3, l = 0.1, along: 'y' | 'z' = 'y') {
 export function handle(k: Kit, sd: number, x: number, z: number, y: number) {
   k.add('black', rbox(0.006, 0.014, 0.05, 0.003), [sd * (x + 0.004), y, z])
   k.add('chrome', rbox(0.006, 0.008, 0.036, 0.002), [sd * (x + 0.007), y, z])
+}
+
+// A whitewall: the white band standing a hair proud of a tyre's outer wall (radius r, width w,
+// on side sd), its edges turned in so it reads as part of the rubber. Centred on the hub, so it
+// rolls and steers with the wheel.
+const bands = new Map<string, BufferGeometry>()
+export function tyreBand(r: number, w: number, sd: number) {
+  const key = `${r}|${w}|${sd}`
+  const hit = bands.get(key)
+  if (hit) return hit
+  const h = w / 2
+  // (Outside in: a lathe's faces look out from the side its outline climbs along.)
+  const pts = [[0.9, 0.95], [0.885, 1.03], [0.86, 1.045], [0.765, 1.0], [0.75, 0.92]].map(([a, b]) => new Vector2(r * a, h * b))
+  const g = new LatheGeometry(pts, 30).rotateZ(Math.PI / 2)
+  // (The lathe stands on +y, which that turn lays on -x.)
+  const out = sd < 0 ? g : g.rotateY(Math.PI)
+  bands.set(key, out)
+  return out
 }

@@ -29,20 +29,19 @@ function Props.tracks(): Out
 	for _, q in { -3.4, 3.4 } do
 		for i = 0, N - 1 do
 			local v = -1.5 - i * 2.5
-			local p = box(out, "TyreTrack", "Block", q + 0.2 * math.sin(i * 0.7), 0, v, 1.5, 0.06, 2.5, "#5a4c3d", "Ground")
-			p.t = 0.35 + 0.6 * (i / (N - 1)) ^ 1.5
-			if i < N - 4 then
-				local k = box(out, "TyreTread", "Block", q + 0.2 * math.sin(i * 0.7), 0.02, v, 1.3, 0.06, 0.4, "#463a2e", "Ground", { lod = "fine" })
-				k.t = p.t
+			-- (Each rut soft at its edges: a wider, fainter strip under it.)
+			for k, wide in { 2.3, 1.2 } do
+				local p = box(out, "TyreTrack", "Block", q + 0.2 * math.sin(i * 0.7), 0.012 * k - 0.02, v, wide, 0.05, 2.5, if k == 1 then "#74685a" else "#665a4c", "Ground")
+				p.t = 1 - (1 - (i / N) ^ 1.6) * (if k == 1 then 0.4 else 0.55)
 			end
 		end
 	end
 	for i, s in { { -24, -10, 5 }, { -28.5, -13, 3 }, { -21.5, -14, 1.8 }, { 24.5, -10, 5.6 }, { 29.5, -13.5, 3.4 }, { 21, -14.5, 1.7 }, { 32, -9, 4 }, { -33, -9, 4.4 } } do
-		-- (Lumps of three, round and broken, so none is a plain ball or a cube.)
+		-- (Lumps of three, so none is a plain ball.)
 		for k = 0, 2 do
 			local h1, h2 = Kit.hash(i, k * 3 + 1), Kit.hash(i, k * 3 + 2)
 			local z = s[3] * (1 - 0.22 * k)
-			local p = box(out, "FallenStone", if k == 1 then "Block" else "Ball", s[1] + (h1 - 0.5) * z * 0.5, z * 0.22, s[2] + (h2 - 0.5) * z * 0.5, z * 1.15, z * 0.8, z * 0.9, ({ "#97959a", "#8b898d", "#a5a4a6" })[(i + k) % 3 + 1], "Slate", { solid = k == 0 })
+			local p = box(out, "FallenStone", "Ball", s[1] + (h1 - 0.5) * z * 0.5, z * 0.22, s[2] + (h2 - 0.5) * z * 0.5, z * 1.15, z * 0.8, z * 0.9, ({ "#97959a", "#8b898d", "#a5a4a6" })[(i + k) % 3 + 1], "Slate", { solid = k == 0 })
 			p.ry, p.rz, p.rx = i * 1.1 + k * 1.3, (h1 - 0.5) * 1.1, (h2 - 0.5) * 1.1
 		end
 	end

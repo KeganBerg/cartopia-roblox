@@ -46,6 +46,8 @@ local Metro = shared("Metro")
 local RoadLook = shared("RoadLook")
 local AutoRow = shared("AutoRow")
 local Baked = shared("Baked")
+local Past = shared("Past")
+local Route55 = shared("Route55")
 
 local MetroEdge = {}
 
@@ -705,6 +707,8 @@ function MetroEdge.sample(x: number, z: number): { h: number, road: number, lake
 		-- Craggy peaks behind its top.
 		h += 240 * ridge(x / 500, z / 500, 305, 5) ^ 1.2 * smooth(foot + MetroEdge.CLIFF_RUN, 260, past) * fall
 	end
+	-- (And Route 55's canyon through them, once it's open: shared/Route55.)
+	h = Route55.carve(u, v, h)
 	-- Down to the rim, where the far land (pressed down under all this) carries on.
 	h = lerp(h, MetroEdge.RIM_Y, smooth(OUT - 300, OUT - 5, d))
 	-- And to the world's edge level at the world's edge, where shared/Landscape's ground meets it.
@@ -771,6 +775,10 @@ function MetroEdge.material(x: number, z: number, s: { h: number, road: number }
 		end
 		return "Rock"
 	end
+	-- (Route 55's canyon floor: bare dry ground, too sheltered for the snow to lie.)
+	if d > MetroEdge.WALL and Route55.inside(u, v, 8) then
+		return "Ground"
+	end
 	if winter then
 		return "Snow"
 	end
@@ -804,7 +812,7 @@ function MetroEdge.trees(season: string?): { { any } }
 				continue
 			end
 			local open = MetroEdge.open(d, hwyDist(u, v), v)
-			if open < MetroEdge.HILLS + 40 then
+			if open < MetroEdge.HILLS + 40 or Route55.bare(u, v) then
 				continue
 			end
 			local x, z = Metro.toWorld(u, v)
@@ -1093,7 +1101,7 @@ function MetroEdge.reachable(x: number, z: number): boolean
 	if v < V0 and math.abs(u) < MetroEdge.ROADSIDE_U then
 		return math.abs(u) > Metro.HIGHWAY_HALF and v > Metro.EXIT_FROM
 	end
-	return d < MetroEdge.WALL
+	return d < MetroEdge.WALL or Route55.inside(u, v)
 end
 
 -- In the roadside stop, by the highway before the suburb street?
@@ -1153,7 +1161,18 @@ function MetroEdge.fixed(season: string?): { { [string]: any } }
 	arc(U0, V0, math.pi, 3 * math.pi / 2)
 	table.insert(pts, { -RU, V0 - W })
 	for k = 1, #pts - 1 do
-		wall(pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2])
+		local a, b = pts[k], pts[k + 1]
+		if Past.OPEN and a[1] == b[1] and a[1] > U1 and b[2] - a[2] > 1000 then
+			-- (Along the far side, open where Route 55 goes through; its own walls carry on from there.)
+			local _, v = Route55.point(Route55.HOUSE_WALL)
+			wall(a[1], a[2], a[1], v - Route55.WALL - 8)
+			wall(a[1], v + Route55.WALL + 8, a[1], b[2])
+			for _, q in Route55.walls() do
+				wall(q[1], q[2], q[3], q[4])
+			end
+		else
+			wall(a[1], a[2], b[1], b[2])
+		end
 	end
 	-- The roadside stop's sides and end, closing on the highway's own walls before the exits.
 	for _, side in { -1, 1 } do

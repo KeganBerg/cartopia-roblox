@@ -155,9 +155,9 @@ function Hall.tunnel(): Out
 		local tag = `leaf:{q}`
 		local v = Hall.V0 - 6
 		local mid = q * W / 2
-		box(out, "Leaf", "Block", mid, H / 2, v, W - 0.1, H - 0.3, 1.4, STEEL_D, "Metal", { tag = tag })
+		box(out, "Leaf", "Block", mid, H / 2, v, W - 0.1, H - 0.3, 1.4, IRON, "SmoothPlastic", { tag = tag })
 		for i = 0, 3 do
-			box(out, "LeafPanel", "Block", mid, 3.6 + i * 6.2, v - 0.8, W - 2.6, 5, 0.4, if i % 2 == 0 then STEEL else "#5c6573", "Metal", { tag = tag })
+			box(out, "LeafPanel", "Block", mid, 3.6 + i * 6.2, v - 0.8, W - 2.6, 5, 0.4, if i % 2 == 0 then "#3b4452" else "#323a46", "SmoothPlastic", { tag = tag })
 		end
 		box(out, "LeafEdge", "Block", q * 0.75, H / 2, v - 0.85, 1.1, H - 0.8, 0.5, YELLOW, "Metal", { tag = tag })
 		box(out, "LeafLamp", "Block", q * 3.2, H / 2 + 9, v - 1.1, 2.2, 0.9, 0.3, BLUE, "Neon", { tag = tag })

@@ -543,45 +543,64 @@ local function run()
 	local rockAt = 0 -- how far down it is now, 0..1
 	local rockWant = 0
 	local tunnel: Model? = nil -- the way in seen past the truck, before the hall is the player's
-	local HIGH = 28
-	local REGION = Region3.new(Vector3.new(LAB.x - 18, LAB.floor, LAB.face - 2), Vector3.new(LAB.x + 18, LAB.floor + HIGH, LAB.face + 10))
-	local whole: any = nil -- the rock as the server has it: { its materials, how full each is, their sum }
+	local HIGH = 28 -- how much of it goes, up from the floor
+	local LIFT = 2 -- the server fills Terrain this far under the height it wants (server/Landscape)
+	local REGION = Region3.new(Vector3.new(LAB.x - 18, LAB.floor - 4, LAB.face - 2), Vector3.new(LAB.x + 18, LAB.floor + HIGH, LAB.face + 10))
+	-- How full of rock each voxel is with the door shut, from the land's own shape: Terrain read
+	-- while it's still streaming in, or part cleared, can't be told from the real thing.
+	local shut: { { { number } } } = {}
+	local SHUT_SUM = 0
+	for x = 1, 9 do
+		shut[x] = {}
+		local high = {}
+		for z = 1, 3 do
+			high[z] = Landscape.sample(LAB.x - 16 + (x - 1) * 4, LAB.face + (z - 1) * 4).h
+		end
+		for y = 1, 1 + HIGH / 4 do
+			shut[x][y] = {}
+			for z = 1, 3 do
+				local q = math.clamp((high[z] - LIFT - (LAB.floor - 4 + (y - 1) * 4)) / 4, 0, 1)
+				shut[x][y][z] = q
+				SHUT_SUM += q
+			end
+		end
+	end
+	local stone: any = nil -- what each voxel is made of, as it was last seen whole
+	local full: any = shut -- and how full it was
 	local left = 0 -- how much of it stands now
 	local function readRock(): (any, any, number)
-		local mats, full = workspace.Terrain:ReadVoxels(REGION, 4)
+		local mats, had = workspace.Terrain:ReadVoxels(REGION, 4)
 		local sum = 0
 		-- (Counted, not looped over with `in`: both tables also hold a Size.)
-		for x = 1, #full do
-			for y = 1, #full[x] do
-				for _, q in full[x][y] do
+		for x = 1, #had do
+			for y = 1, #had[x] do
+				for _, q in had[x][y] do
 					sum += q
 				end
 			end
 		end
-		return mats, full, sum
+		return mats, had, sum
 	end
-	-- Leaves the bottom (1 - k) of it standing.
+	-- Leaves the bottom (1 - k) of it standing, over a floor level with the track.
 	local function carve(k: number)
-		if not whole then
-			return
-		end
 		local stands = (1 - k) * HIGH / 4
-		local mats, full = {}, {}
+		local mats, now = {}, {}
 		left = 0
-		for x = 1, #whole.full do
-			mats[x], full[x] = {}, {}
-			for y = 1, #whole.full[x] do
-				mats[x][y], full[x][y] = {}, {}
-				local most = math.clamp(stands - (y - 1), 0, 1)
-				for z, q in whole.full[x][y] do
-					local now = math.min(q, most)
-					full[x][y][z] = now
-					mats[x][y][z] = if now > 0 then whole.mats[x][y][z] else Enum.Material.Air
-					left += now
+		for x = 1, 9 do
+			mats[x], now[x] = {}, {}
+			for y = 1, 1 + HIGH / 4 do
+				mats[x][y], now[x][y] = {}, {}
+				local most = if y == 1 then 1 - k * LIFT / 4 else math.clamp(stands - (y - 2), 0, 1)
+				for z = 1, 3 do
+					local q = math.min(full[x][y][z], most)
+					local m = stone and stone[x][y][z]
+					now[x][y][z] = q
+					mats[x][y][z] = if q <= 0 then Enum.Material.Air elseif m and m ~= Enum.Material.Air then m else Enum.Material.Rock
+					left += q
 				end
 			end
 		end
-		workspace.Terrain:WriteVoxels(REGION, 4, mats, full)
+		workspace.Terrain:WriteVoxels(REGION, 4, mats, now)
 	end
 	local looked = 0
 	local function lookRock()
@@ -589,14 +608,17 @@ local function run()
 			return
 		end
 		looked = os.clock() + 0.5
-		local mats, full, sum = readRock()
-		if sum > 20 and (not whole or sum > left + 3) then
-			-- (Just streamed in.)
-			whole = { mats = mats, full = full }
-			left = sum
-			if rockAt > 0 then
-				carve(rockAt)
-			end
+		local mats, had, sum = readRock()
+		if sum < 12 then
+			return -- (Not here yet.)
+		end
+		if math.abs(sum - SHUT_SUM) < SHUT_SUM * 0.04 then
+			stone, full = mats, had
+		end
+		-- Just streamed in, or left with a hole in it: put as it should be.
+		local k = rockAt * rockAt * (3 - 2 * rockAt)
+		if rockAt > 0 and sum > left + 1.5 or rockAt == 0 and sum < SHUT_SUM * 0.96 then
+			carve(k)
 		end
 	end
 	local function buildOutside()
@@ -609,7 +631,7 @@ local function run()
 		outside = m
 		rockAt = if state().door then 1 else 0
 		rockWant = rockAt
-		whole, looked = nil, 0
+		looked = 0
 	end
 	local dust: ParticleEmitter? = nil
 	local function moveRock(dt: number)
@@ -1012,7 +1034,7 @@ local function run()
 		elseif s and id == "run" then
 			s.top = 85
 		end
-		RaceLock.set("cliffLab", leave, id ~= "run", if id ~= "run" then "LEAVE" else nil)
+		RaceLock.set("cliffLab", leave, id ~= "run", "LEAVE")
 		startCard(id)
 		toast(HOW[id])
 	end
@@ -1106,8 +1128,16 @@ local function run()
 			local U = Lab.UPSIDE
 			if (s.pos - Vector3.new(U.x, U.y, U.z)).Magnitude < 22 and now - t.coreAsked > 0.5 then
 				t.coreAsked = now
+				t.ended = t.ended or now
+				-- (She's reached: it pulls up under her, whatever's held down.)
+				LabRide.brake()
 				ask("up")
-			elseif s.pos.Y < LAB.floor + 2 and math.abs(s.up.Y) > 0.9 and (s.pos.X - LAB.x < -40 or math.abs(s.pos.Z - LAB.face - Hall.ROAD.v) > 60) then
+			elseif t.ended and now - t.ended > 4 then
+				-- (Never heard back: another go.)
+				t.ended = nil
+				LabRide.place(CliffLab.roadStart())
+			elseif s.grounded and s.up.Y > 0.9 and (s.pos.Y > LAB.floor + 26 or s.pos.X - LAB.x < -40 or math.abs(s.pos.Z - LAB.face - Hall.ROAD.v) > 60) then
+				-- (Down on the hall's floor, or up on the walkway.)
 				LabRide.place(CliffLab.roadStart())
 			end
 			return
@@ -1695,7 +1725,7 @@ local function run()
 			buildOutside()
 		elseif far > NEAR * 2 + 200 and not now and outside then
 			outside:Destroy()
-			outside, dust, whole = nil, nil, nil
+			outside, dust = nil, nil
 		end
 		local s = state()
 		if s.door and (far < NEAR or now) and not rooms.hall then

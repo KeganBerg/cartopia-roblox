@@ -240,12 +240,12 @@ end
 local RAMP = math.rad(35)
 Rooms.PIT = { from = 30 * math.cos(RAMP), to = 30 * math.cos(RAMP) + 170, lip = 30 * math.sin(RAMP), far = 254, land = 16 }
 -- The four rings' middles, on the flight of a car that leaves the ramp at 90,
--- a little across the pit: line up from the left.
+-- a little across the pit: line up beside the ramp's middle.
 Rooms.RINGS = {
 	{ u = -10, y = 0, v = 0, r = 8, s = 0.5 },
 	{ u = -7, y = 0, v = 0, r = 8, s = 1.05 },
 	{ u = -4, y = 0, v = 0, r = 8, s = 1.6 },
-	{ u = -1, y = 0, v = 0, r = 9, s = 2.15 },
+	{ u = -1, y = 0, v = 0, r = 10.5, s = 2.15 },
 }
 for _, r in Rooms.RINGS do
 	r.v = Rooms.PIT.from + 90 * math.cos(RAMP) * r.s

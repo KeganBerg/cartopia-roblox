@@ -1136,13 +1136,13 @@ local function makeButtons()
 		Confirm.ask(over, {
 			pref = "askLeave",
 			icon = "🏁",
-			title = "Leave the race?",
+			title = if RaceLock.word() == "LEAVE" then "Leave the last run?" else "Leave the race?",
 			ok = "Leave",
 			z = 60,
 			-- (Room for three lines: 48 cut "Your checkpoints are saved." after "are".)
 			bodyHeight = 64,
 			body = function(b: Frame)
-				Ui.text({ Text = if skiing() then "You stop the run and keep your skis on." else "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
+				Ui.text({ Text = if RaceLock.word() == "LEAVE" then "You go back to the hall and keep your car." elseif skiing() then "You stop the run and keep your skis on." else "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
 			end,
 			onOk = function()
 				RaceLock.leave()
@@ -1524,6 +1524,13 @@ function GetIn.start()
 	FootExit.onChange(paintButtons)
 	RaceLock.onChange(function()
 		paintButtons()
+		-- (It ended while LEAVE was asking: nothing left to ask.)
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		local over = pg and pg:FindFirstChild("LeaveRace")
+		local box = over and over:FindFirstChild("Confirm")
+		if box and not RaceLock.active() then
+			box:Destroy()
+		end
 		-- (The car picker's tile hides in a race.)
 		changed()
 	end)

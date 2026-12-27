@@ -600,7 +600,7 @@ local function renderStep(dt: number)
 	local hit = if carried and not frame then nil else workspace:Raycast(from, want - from, params)
 	-- (Never pulled in by the lab's coloured walls, which are see-through.)
 	for _ = 1, 4 do
-		if not (frame and hit and hit.Instance:GetAttribute("Phase")) then
+		if not (frame and hit and (hit.Instance:GetAttribute("Phase") or CarDrive.hooks.through and CarDrive.hooks.through(hit.Instance))) then
 			break
 		end
 		params:AddToFilter(hit.Instance)
@@ -610,11 +610,11 @@ local function renderStep(dt: number)
 		want = hit.Position + (from - want).Unit * 1.5
 	end
 	if frame then
-		-- Indoors, among ledges and gates: in quickly, but out again gently, so what flits past
+		-- Indoors, among ledges and gates: in at once, but out again gently, so what flits past
 		-- behind the car doesn't throw the view back and forth.
 		local far = (want - from).Magnitude
-		if pulled then
-			far = pulled + (far - pulled) * (1 - math.exp(-(if pulled < far then 1.6 else 14) * dt))
+		if pulled and pulled < far then
+			far = pulled + (far - pulled) * (1 - math.exp(-1.6 * dt))
 			want = from + (want - from).Unit * far
 		end
 		pulled = far

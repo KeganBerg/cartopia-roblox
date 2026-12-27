@@ -115,7 +115,43 @@ local function still(): number
 	return 0
 end
 
+-- The Bounce Shaft's ledges: the camera looks through one that's in the way, faded with its spring
+-- and rim, instead of jumping in under it.
+local faded: { [BasePart]: number } = {}
+local groups: { [Instance]: { BasePart } } = setmetatable({}, { __mode = "k" }) :: any
+local function through(hit: BasePart): boolean
+	if hit.Name ~= "Ledge" then
+		return false
+	end
+	local group = groups[hit]
+	if not group then
+		group = {}
+		for _, p in (hit.Parent :: Instance):GetChildren() do
+			if p:IsA("BasePart") and string.sub(p.Name, 1, 5) == "Ledge" and (p.Position - hit.Position).Magnitude < 14 then
+				table.insert(group, p)
+			end
+		end
+		groups[hit] = group
+	end
+	for _, p in group do
+		faded[p] = os.clock()
+	end
+	return true
+end
+RunService.RenderStepped:Connect(function(dt: number)
+	for p, at in faded do
+		local want = if os.clock() - at < 0.15 then 0.8 else 0
+		local now = p.LocalTransparencyModifier + (want - p.LocalTransparencyModifier) * (1 - math.exp(-12 * dt))
+		if want == 0 and now < 0.02 then
+			now = 0
+			faded[p] = nil
+		end
+		p.LocalTransparencyModifier = now
+	end
+end)
+
 local hooks = {
+	through = through,
 	ride = ride,
 	air = still,
 	ground = still,

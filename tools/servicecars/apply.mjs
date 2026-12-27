@@ -3,6 +3,7 @@
 // export them. They are NOT cars in the game's CARS: nobody owns, buys or rolls them. It changes:
 //   src/scene/CarModel.tsx  each body's Shape numbers (wheels), and RIDERLESS: motorbikes drawn
 //                           without their rider (the city's motorcyclists, "bike:<id>")
+//   src/scene/carTrim.ts    the wheels of those with a style of their own (and white tyre bands)
 //   src/scene/packCars.ts   the drawings, from src/scene/serviceCars/ (copied from geo/)
 // and writes src/scene/serviceCars/index.ts, whose SERVICE_LIST the exporter reads.
 //
@@ -49,6 +50,30 @@ export function apply(web) {
     must(model, open, 'CarModel.tsx')
     const rows = SERVICE_CARS.map((c) => `  ${c.body}: ${JSON.stringify(c.shape).replace(/"(\w+)":/g, '$1: ')},`)
     model = model.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
+    write('scene/CarModel.tsx', model)
+  }
+
+  // The wheels and seats of the ones that ask for their own (whitewalls on 1955's cars).
+  let trim = read('scene/carTrim.ts')
+  if (!trim.includes(MARK)) {
+    const open = 'const STYLES: Record<string, CarStyle> = {\n'
+    must(trim, open, 'carTrim.ts')
+    const rows = SERVICE_CARS.filter((c) => c.wheels).map((c) => `  'svc:${c.id}': ${JSON.stringify(c.wheels)},`)
+    trim = trim.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
+    // band: a white band on each tyre's outer wall, in its own colour (the web game's own `ww` is
+    // only a ridge in the black tyre).
+    const type = 'export type CarStyle = { '
+    must(trim, type, 'carTrim.ts')
+    trim = trim.replace(type, `${type}band?: boolean; `)
+    write('scene/carTrim.ts', trim)
+  }
+  const BANDS = '// servicecars white tyre bands (Roblox only, tools/servicecars/apply.mjs)'
+  model = read('scene/CarModel.tsx')
+  if (!model.includes(BANDS)) {
+    const mesh = '            <mesh geometry={geo.rims[x < 0 ? 0 : 1]} material={rim} />\n'
+    must(model, mesh, 'CarModel.tsx')
+    model = `${BANDS}\nimport { tyreBand } from './serviceCars/svckit'\n${model}`
+      .replace(mesh, `${mesh}            {look.band && <mesh geometry={tyreBand(r, w, x < 0 ? -1 : 1)} material={MAT.cream} />}\n`)
     write('scene/CarModel.tsx', model)
   }
 
