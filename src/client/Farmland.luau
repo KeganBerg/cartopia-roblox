@@ -164,6 +164,8 @@ type Farm = {
 	midGoing: boolean?, -- its simple shape is fading away (client/FadeIn.hide)
 	cover: boolean?, -- a ground cover or crop cell (only its near pieces, built through the queue)
 	gone: boolean?, -- dropped while it was being built: what that build made is cleared at the end
+	version: (() -> string)?, -- its pieces are made again when this changes (shared/PastMarks)
+	made: string?, -- (what it said when they were made)
 	tag: string?, -- "farm:<seed>" or "shed:<id>": Farmland.built hears when its pieces are built
 }
 
@@ -456,6 +458,9 @@ local function piecesOf(f: Farm): { any }
 	local got = f.pieces
 	if got then
 		return got
+	end
+	if f.version then
+		f.made = f.version()
 	end
 	local made = if f.make then f.make() else {}
 	f.pieces = made
@@ -754,6 +759,8 @@ function Farmland.start()
 			-- from it all.
 			table.insert(places, Route55.spots())
 			table.insert(places, PastTown.spots())
+			-- (And the park in today's Old Town where it starts, shared/OldTown.)
+			table.insert(places, (require(Shared:WaitForChild("OldTown")) :: any).spots())
 		end
 		for _, list in places do
 			for _, s in list do
@@ -771,6 +778,7 @@ function Farmland.start()
 					midAt = if s.far then math.huge elseif s.hill then HILL_MID else nil,
 					outMid = if s.far then math.huge elseif s.hill then HILL_OUT_MID else nil,
 					valley = s.valley,
+					version = s.version,
 					tag = s.tag,
 				})
 			end
@@ -1140,6 +1148,19 @@ function Farmland.start()
 					return math.max(d, math.abs(ny - at.Y) * 0.5)
 				end
 				for _, f in farms do
+					if f.version and f.made and f ~= busy and f.made ~= f.version() then
+						-- (It's changed: what's up fades out, and it's built again as it is now.)
+						for _, key in { "near", "fine", "mid" } do
+							local had = (f :: any)[key] :: Model?
+							if had then
+								dropBlades(f, had)
+								FadeIn.out(had)
+								;(f :: any)[key] = nil
+							end
+						end
+						f.midGoing = nil
+						f.pieces, f.made = nil, nil
+					end
 					local d = if f.valley and not Farmland.valley then math.huge else far(f.at)
 					place(f, d)
 					-- (Well away and nothing of it being built: its pieces go till they're needed.)

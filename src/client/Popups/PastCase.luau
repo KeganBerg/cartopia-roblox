@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Case = require(Shared:WaitForChild("PastCase")) :: any
+local Marks = require(Shared:WaitForChild("PastMarks")) :: any
 
 local Ui = require(script.Parent.Parent.Ui) :: any
 local Kit = require(script.Parent.Kit) :: any
@@ -1377,6 +1378,93 @@ function Popup.stageCard(ctx: any, remote: RemoteEvent?, userId: number, preset:
 		end
 	end
 	suspects()
+end
+
+-- ---- What they leave behind --------------------------------------------------------------------------
+
+-- Sal's tubes for the Starlight's sign: tap one and the sign over the card's window lights up in it.
+function Popup.neonCard(ctx: any, remote: RemoteEvent?, preset: number?)
+	local W, H = 600, 430
+	local c = Manor._card(ctx, nil, W, H, "The Starlight's neon", "Which color should it glow?", done)
+	c.line.Visible = false
+	local pick = preset or Marks.mine.neon or 1
+	local night = shape(c.face, 28, 100, W - 56, 130, "#141c33", 16)
+	local sign = shape(night, (W - 56 - 400) / 2, 24, 400, 82, "#1b2a4a", 18)
+	local tube = Ui.stroke(6, hex(Marks.NEON[pick].c))
+	tube.Parent = sign
+	local name = words(sign, "STARLIGHT DINER", 10, 0, 380, 82, 40, hex("#d4fff5"), true)
+	name.FontFace = Ui.HEAVY
+	local tiles: { TextButton } = {}
+	local w, gap = 82, 10
+	local x0 = (W - w * #Marks.NEON - gap * (#Marks.NEON - 1)) / 2
+	local function draw()
+		tube.Color = hex(Marks.NEON[pick].c)
+		for i, b in tiles do
+			rim(b, if i == pick then hex("#ffd23f") else hex("#8a6a4a"), if i == pick then 5 else 3)
+		end
+	end
+	for i, q in Marks.NEON do
+		local b = sheet(c.face, x0 + (i - 1) * (w + gap), 248, w, 96, "#22304f", "#141c33", function()
+			pick = i
+			draw()
+		end)
+		shape(b, w / 2 - 6, 12, 12, 48, q.c, 6)
+		words(b, q.name, 2, 64, w - 4, 26, 18, Color3.new(1, 1, 1), true)
+		tiles[i] = b
+	end
+	draw()
+	Kit.buttons(c.face, H - 66, {
+		{ text = "Close", kind = "grey", go = c.close },
+		{
+			text = "Light it up!",
+			kind = "green",
+			go = function()
+				if remote then
+					remote:FireServer("neon", pick)
+				end
+				play("sparkle")
+				c.close()
+			end,
+		},
+	})
+end
+
+-- June's photograph of Route 55, and where it is.
+function Popup.photoCard(ctx: any)
+	local W, H = 600, 440
+	local c = Manor._card(ctx, nil, W, H, "June's photograph", nil, done)
+	c.line.Visible = false
+	local PW, PH = 440, 196
+	local print = shape(c.face, (W - PW) / 2, 70, PW, PH, "#f7efdc", 6, -1.5)
+	local pic = shape(print, 12, 12, PW - 24, PH - 44, "#d8c39a")
+	pic.ClipsDescendants = true
+	local w = PW - 24
+	Ui.gradient("#e9d9b4", "#c9ae7e").Parent = pic
+	pic.BackgroundColor3 = Color3.new(1, 1, 1)
+	-- (The sun, the canyon's walls stepping down either side, the road running in to the rock.)
+	shape(pic, w / 2 - 23, 18, 46, 46, "#f6ead0", 23)
+	local rocks: { any } = { { -30, 34, 130, 140, "#a98a5e" }, { 70, 58, 74, 120, "#b89a6c" }, { w - 100, 30, 130, 140, "#a07f54" }, { w - 146, 56, 74, 120, "#b39365" }, { w / 2 - 74, 66, 148, 60, "#c0a477" } }
+	for _, q in rocks do
+		shape(pic, q[1], q[2], q[3], q[4], q[5], 10)
+	end
+	shape(pic, -10, 104, w + 20, 60, "#9a7d54")
+	for k = 0, 47 do
+		local rw = 26 + k * 3.2
+		shape(pic, w / 2 - rw / 2, 104 + k, rw, 2, "#6e5a40")
+		if math.floor((k / 48) ^ 0.6 * 11) % 2 == 0 then
+			local lw = 2 + k * 0.1
+			shape(pic, w / 2 - lw / 2, 104 + k, lw, 2, "#efe0bd")
+		end
+	end
+	local post = shape(pic, 58, 84, 6, 62, "#5a4630")
+	post.ZIndex += 1
+	local sign = shape(pic, 26, 58, 70, 46, "#f3e6c8", 8)
+	Ui.stroke(3, hex("#5a4630")).Parent = sign
+	words(sign, "ROUTE", 0, 3, 70, 16, 14, hex("#5a4630"), true)
+	words(sign, "55", 0, 16, 70, 28, 28, hex("#5a4630"), true)
+	words(print, "Route 55, summer 1955", 0, PH - 32, PW, 30, 18, hex("#6a563c"), true)
+	words(c.face, "Find the broken fence behind Velora's back yards, then hit 155 MPH before the rock wall!", 40, 280, W - 80, 84, 22, INK, true)
+	Kit.buttons(c.face, H - 66, { { text = "Got it", kind = "green", go = c.close } }, 48)
 end
 
 function Popup.start(ctx: any)

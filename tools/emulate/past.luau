@@ -42,6 +42,8 @@ local Past = emu.require(RS.Shared.Past)
 local Town = emu.require(RS.Shared.PastTown)
 local Rooms = emu.require(RS.Shared.Interiors)
 local Farmland = emu.require(Client.Farmland)
+-- MARKS=neon2,oak,name: what this player's left there (shared/PastMarks).
+emu.require(RS.Shared.PastMarks).set(process.env.MARKS or "", "PLAYERNAME")
 local PastLife = emu.require(Client.PastLife)
 local InsidePeople = emu.require(Client.InsidePeople)
 local Gui = require("./gui")
