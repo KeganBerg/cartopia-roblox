@@ -11,6 +11,7 @@ local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
 local Desert = require("../../src/shared/Desert")
 local Snowcrest = require("../../src/shared/Snowcrest")
+local Valley = require("../../src/shared/LostValley")
 local SnowWoods = require("../../src/shared/SnowWoods")
 local GroundBlend = require("../../src/shared/GroundBlend")
 local Metro = require("../../src/shared/Metro")
@@ -81,6 +82,18 @@ for name, k in LOOK_FAR do
 	end
 end
 
+-- The Lost Valley's own colours (shared/LostValley: green whatever the season), the same way.
+local LOST: { [string]: { number } } = table.clone(COLOURS)
+for name, h in Valley.GROUND do
+	local c, k = hex(h), LOOK_FAR[name] or { 1, 1 }
+	local grey = (c[1] + c[2] + c[3]) / 3
+	local out = {}
+	for i = 1, 3 do
+		out[i] = math.clamp((grey + (c[i] - grey) * k[2]) * k[1], 0, 255)
+	end
+	LOST[name] = out
+end
+
 -- The lake: open water, or in winter the ice server/Landscape lays over it (its Ice colour), so
 -- past the Terrain's streaming the far copy doesn't show open blue water beyond the ice in a
 -- straight line (Studio, 2026-12-21).
@@ -90,6 +103,18 @@ local R = Landscape.REACH
 local INNER = Landscape.INNER
 local n = math.ceil(R * 2 / STEP)
 local x0 = -n * STEP / 2
+
+-- The world's ground, the Lost Valley's near end included (shared/LostValley: the cliffs round it stand
+-- a little inside the -x/+z corner).
+local function lostAt(x: number, z: number): boolean
+	return Valley.OPEN and Valley.near(x, z)
+end
+local function landAt(x: number, z: number): any
+	return if lostAt(x, z) then Valley.sample(x, z) else Landscape.sample(x, z)
+end
+local function landMaterial(x: number, z: number, s: any, slope: number): string
+	return if lostAt(x, z) then Valley.material(x, z, s, slope, season) else Landscape.material(x, z, s, slope, season)
+end
 
 local heights: { number } = {}
 local colours: { number } = {}
@@ -105,21 +130,21 @@ for j = 0, n do
 			table.insert(colours, 0)
 			continue
 		end
-		local s = Landscape.sample(x, z)
-		local dx = Landscape.sample(x + 6, z).h - Landscape.sample(x - 6, z).h
-		local dz = Landscape.sample(x, z + 6).h - Landscape.sample(x, z - 6).h
+		local s = landAt(x, z)
+		local dx = landAt(x + 6, z).h - landAt(x - 6, z).h
+		local dz = landAt(x, z + 6).h - landAt(x, z - 6).h
 		local slope = math.sqrt(dx * dx + dz * dz) / 12
 		local sum = { 0, 0, 0 }
 		for a = 0, SUB - 1 do
 			for b = 0, SUB - 1 do
 				local px = x + (a + 0.5) * STEP / SUB - STEP / 2
 				local pz = z + (b + 0.5) * STEP / SUB - STEP / 2
-				local ps = Landscape.sample(px, pz)
+				local ps = landAt(px, pz)
 				local c: { number }
 				if ps.h < Landscape.WATER - 0.5 and ps.lake < 1.25 then
 					c = WATER
 				else
-					c = COLOURS[Landscape.material(px, pz, ps, slope, season)] or meadow
+					c = COLOURS[landMaterial(px, pz, ps, slope)] or meadow
 				end
 				sum[1] += c[1]
 				sum[2] += c[2]
@@ -167,7 +192,7 @@ do
 				local m = h
 				for a = -STEP, STEP, FINE do
 					for b = -STEP, STEP, FINE do
-						local ps = Landscape.sample(x + a, z + b)
+						local ps = landAt(x + a, z + b)
 						m = math.min(m, math.max(ps.h, Landscape.WATER - 0.5))
 					end
 				end
@@ -181,6 +206,44 @@ end
 -- Kept out of the Hollow Peak Tunnel (tools/landfar/tunnel.luau): the grid lowered under its road
 -- along it, and the true mountain over it drawn again as a lid.
 local lid = Tunnel.fit(heights, n, x0, STEP)
+
+-- Kept out of the Lost Valley's tunnel too: where a facet of the copy would hang inside it (from the
+-- low ground at the cliffs' foot up to their tops), that facet's corners drop under its floor. hs: a
+-- grid's heights, false where it has none.
+local function clearTunnel(hs: { any }, gx: number, gz: number, nx: number, nz: number, step: number)
+	if not Valley.OPEN then
+		return
+	end
+	local T = Valley.TUNNEL
+	for s = 0, T.len, 6 do
+		local x, z, tx, tz = Valley.at(T, s)
+		for _, side in { -20, 0, 20 } do
+			local floor, roof = Valley.bore(x, z)
+			local px, pz = x - tz * side, z + tx * side
+			local i, j = math.floor((px - gx) / step), math.floor((pz - gz) / step)
+			if not floor or not roof or i < 0 or j < 0 or i >= nx or j >= nz then
+				continue
+			end
+			local W = nx + 1
+			local ks = { j * W + i + 1, j * W + i + 2, (j + 1) * W + i + 1, (j + 1) * W + i + 2 }
+			local lo, hi, whole = math.huge, -math.huge, true
+			for _, k in ks do
+				local h = hs[k]
+				if not h or h == -9999 then
+					whole = false
+				else
+					lo, hi = math.min(lo, h), math.max(hi, h)
+				end
+			end
+			if whole and lo < roof + 4 and hi > floor - 6 then
+				for _, k in ks do
+					hs[k] = math.min(hs[k], math.floor(floor - 6))
+				end
+			end
+		end
+	end
+end
+clearTunnel(heights, x0, x0, n, n, STEP)
 
 -- Softened: each point's colour blended with its neighbours' (a 3 by 3 weighted blur), so the
 -- facets of a slope change colour gradually rather than in patches (rock, snow and grass meeting).
@@ -448,6 +511,48 @@ do
 	table.insert(snow, string.format('"snow":{"step":%d,"x0":%d,"z0":%d,"nx":%d,"nz":%d,"h":[%s],"c":[%s]}', DSTEP, dx0, dz0, nx, nz, table.concat(dh, ","), table.concat(dc, ",")))
 end
 
+-- The Lost Valley behind the -x/+z corner's cliffs (shared/LostValley), on a grid of its own the same
+-- way, once it's open.
+local lost = {}
+if Valley.OPEN then
+	local W = Valley.R + Valley.OUT + 110
+	local dx0 = math.floor((Valley.X - W) / DSTEP) * DSTEP
+	local dz0 = math.floor((Valley.Z - W) / DSTEP) * DSTEP
+	local nx = math.ceil((Valley.X + W - dx0) / DSTEP)
+	local nz = math.ceil((Valley.Z + W - dz0) / DSTEP)
+	local dh: { any }, dc = {}, {}
+	for j = 0, nz do
+		local z = dz0 + j * DSTEP
+		for i = 0, nx do
+			local x = dx0 + i * DSTEP
+			-- (Past the world's own grid, from a little inside its edge; the ring's round.)
+			if math.max(-x, z) < Landscape.REACH - 30 or not Valley.near(x, z, DSTEP) then
+				table.insert(dh, false)
+				table.insert(dc, "0")
+				continue
+			end
+			local s = Valley.sample(x, z)
+			local ddx = Valley.sample(x + 6, z).h - Valley.sample(x - 6, z).h
+			local ddz = Valley.sample(x, z + 6).h - Valley.sample(x, z - 6).h
+			local slope = math.sqrt(ddx * ddx + ddz * ddz) / 12
+			local low = s.h
+			for a = -4, 4 do
+				for b = -4, 4 do
+					low = math.min(low, Valley.sample(x + a * DSTEP / 4, z + b * DSTEP / 4).h)
+				end
+			end
+			local c = (if Valley.inward(x, z) > -120 then LOST else COLOURS)[Valley.material(x, z, s, slope, season)] or meadow
+			table.insert(dh, math.floor(low * 10) / 10)
+			table.insert(dc, tostring(math.floor(c[1] + 0.5) * 65536 + math.floor(c[2] + 0.5) * 256 + math.floor(c[3] + 0.5)))
+		end
+	end
+	clearTunnel(dh, dx0, dz0, nx, nz, DSTEP)
+	for k, h in dh do
+		dh[k] = if h then tostring(h) else "null"
+	end
+	table.insert(lost, string.format('"lost":{"step":%d,"x0":%d,"z0":%d,"nx":%d,"nz":%d,"h":[%s],"c":[%s]},', DSTEP, dx0, dz0, nx, nz, table.concat(dh, ","), table.concat(dc, ",")))
+end
+
 local trees = {}
 -- server/Landscape stands each real tree 1.5 studs into its slope, and the export sinks every far
 -- tree 6 with the land: raised by the difference, a far copy sits exactly inside its real tree (4.5
@@ -531,4 +636,4 @@ for _, f in lid do
 end
 local B = Tunnel.BARE
 local bare = string.format('{"x0":%.3f,"z0":%.3f,"ax":%.6f,"az":%.6f,"cx":%.6f,"cz":%.6f,"s0":%.1f,"s1":%.1f,"c":%.1f}', B.x0, B.z0, B.ax, B.az, B.cx, B.cz, B.s0, B.s1, B.c)
-print(string.format('{%s,%s,%s,"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"lid":[%s],"bare":%s,"trees":[%s]}', edge[1], desert[1], snow[1], STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(lids, ","), bare, table.concat(trees, ",")))
+print(string.format('{%s,%s,%s,%s"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"lid":[%s],"bare":%s,"trees":[%s]}', edge[1], desert[1], snow[1], lost[1] or "", STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(lids, ","), bare, table.concat(trees, ",")))
