@@ -31,6 +31,20 @@ return function(test)
 		assert(#Route55.spots() == 0 and Route55.carve(3970, 11000, 200) == 200)
 	end)
 
+	test("past: the canyon's slopes run all the way back into the hills, never cut short in a sheer step", function()
+		-- (Hills far higher than any there. The bend's outer side: nothing of the road is nearer.)
+		local function outer(s, off)
+			local u, v, tu, tv = Route55.point(s)
+			return Route55.carve(u - tv * off, v + tu * off, 600)
+		end
+		for s = 100, Route55.LENGTH, 20 do
+			assert(outer(s, 180) < 600, `cut short at {s}`)
+			assert(outer(s, 196) == 600, `the hills are whole again at {s}`)
+		end
+		local u, v = Route55.point(Route55.LENGTH)
+		assert(Route55.carve(u, v - 180, 600) < 600 and Route55.carve(u, v - 196, 600) == 600)
+	end)
+
 	-- ---- The streets ---------------------------------------------------------------------------
 
 	local HL, HW = 8.2, 3.6
