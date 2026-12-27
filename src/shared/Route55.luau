@@ -102,10 +102,14 @@ local function smooth(e0: number, e1: number, x: number): number
 	return t * t * (3 - 2 * t)
 end
 
+local REACH = 200 -- how far from the road's middle its slopes run (their foot and 150 more)
+
 -- The hills with the canyon through them. Its sides rise sheer from the floor in two or three broken
 -- steps, in and out as they go, and close round the end.
 function Route55.carve(u: number, v: number, h: number): number
-	if not Past.OPEN or u < U_IN + 80 or u > RUN_U + 180 or v < V_IN - BEND - 2720 or v > V_IN + 140 then
+	-- (REACH is past the last of its slopes, so the hills are whole again before the cut-off: any
+	-- closer and it shows as a sheer step.)
+	if not Past.OPEN or u < U_IN + 80 or u > RUN_U + REACH or v < V_IN - BEND - 2520 - REACH or v > V_IN + REACH then
 		return h
 	end
 	local s, off, side = Route55.where(u, v)
