@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LineZero = require(Shared:WaitForChild("LineZero")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Ui = require(script.Parent.Ui) :: any
+local RewardPic = require(script.Parent.RewardPic) :: any
 
 local Art = {}
 
@@ -286,6 +287,7 @@ export type BoardState = {
 	view: any, -- LineZero.View
 	now: number,
 	solves: { number }?, -- how many players solved each clue
+	power: { n: number, target: number }?, -- the city's power meter, while it's filling
 }
 
 -- What the note says: its head, and the wait under it.
@@ -297,7 +299,7 @@ local function noteOf(now: number): (string, string)
 	elseif left then
 		return "NEXT CLUE", "SOON"
 	end
-	return "STATION 13", LineZero.wait(math.max(0, LineZero.OPENING - now))
+	return "STATION 13", if LineZero.opened(now) then "OPEN!" else LineZero.wait(LineZero.OPENING - now)
 end
 
 -- Returns a function that keeps the waits going: call it with a new time (or a new state, to
@@ -315,22 +317,40 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 		return box(hold, 0, 0, w, h, c, { round = 3 })
 	end
 
-	-- The newspaper, top left.
-	local news = paper(34, 30, 330, 250, -3, "#efe6cf")
-	words(news, "THE VELORA POST", 14, 12, 302, 32, 28, NEWS, INK)
-	box(news, 14, 46, 302, 3, "#26221c")
-	words(news, "LAST TRAIN VANISHES", 14, 54, 302, 40, 34, OSWALD, INK)
-	local pic = box(news, 14, 102, 180, 112, "#b9b09a", { grad = { "#cfc7b2", "#8d8571" } })
-	-- (The train's face, coming out of its tunnel.)
-	box(pic, 30, 8, 120, 104, "#3b372f", { round = 50 })
-	box(pic, 52, 28, 76, 84, "#a59d88", { round = 10 })
-	box(pic, 60, 40, 26, 28, "#2f2c26", { round = 3 })
-	box(pic, 94, 40, 26, 28, "#2f2c26", { round = 3 })
-	disc(pic, 90, 88, 22, "#fff8dc")
-	for k = 0, 4 do
-		box(news, 206, 106 + k * 23, if k == 4 then 74 else 110, 8, "#8d8674").BackgroundTransparency = 0.25
+	-- Top left the city's power meter while it's filling, and otherwise the newspaper.
+	local p = state.power
+	local power = if p and p.target > 0 and not LineZero.opened(now) then p else nil
+	local news = paper(34, 30, 330, 250, if power then -2 else -3, if power then "#f6f3ea" else "#efe6cf")
+	if power then
+		local k = math.clamp(power.n / power.target, 0, 1)
+		words(news, "CITY POWER", 14, 10, 302, 44, 38, OSWALD, INK)
+		local bar = box(news, 20, 62, 290, 58, "#26313a", { round = 14 })
+		if k > 0 then
+			local fill = box(bar, 6, 6, math.max(34, 278 * k), 46, "#49d08b", { round = 10 })
+			Ui.gradient("#8ff0bd", "#2fae6c").Parent = fill
+		end
+		words(bar, `{math.floor(k * 100)}%`, 0, 4, 290, 50, 40, OSWALD, Color3.new(1, 1, 1))
+		words(news, "Every clue solved fills it", 14, 126, 302, 32, 24, MARKER, INK)
+		RewardPic.draw("potion:super", "⚗️", news, 74, UDim2.fromOffset(56, 200), 3)
+		words(news, "Full by the opening?", 98, 166, 220, 32, 24, MARKER, RED)
+		words(news, "Super Lucky Potion", 98, 196, 220, 30, 23, MARKER, INK)
+		words(news, "for every solver", 98, 220, 220, 28, 21, MARKER, INK)
+	else
+		words(news, "THE VELORA POST", 14, 12, 302, 32, 28, NEWS, INK)
+		box(news, 14, 46, 302, 3, "#26221c")
+		words(news, "LAST TRAIN VANISHES", 14, 54, 302, 40, 34, OSWALD, INK)
+		local pic = box(news, 14, 102, 180, 112, "#b9b09a", { grad = { "#cfc7b2", "#8d8571" } })
+		-- (The train's face, coming out of its tunnel.)
+		box(pic, 30, 8, 120, 104, "#3b372f", { round = 50 })
+		box(pic, 52, 28, 76, 84, "#a59d88", { round = 10 })
+		box(pic, 60, 40, 26, 28, "#2f2c26", { round = 3 })
+		box(pic, 94, 40, 26, 28, "#2f2c26", { round = 3 })
+		disc(pic, 90, 88, 22, "#fff8dc")
+		for k = 0, 4 do
+			box(news, 206, 106 + k * 23, if k == 4 then 74 else 110, 8, "#8d8674").BackgroundTransparency = 0.25
+		end
+		words(news, "1978", 14, 217, 302, 28, 24, NEWS, INK)
 	end
-	words(news, "1978", 14, 217, 302, 28, 24, NEWS, INK)
 
 	-- The note, top right: how long till the next one.
 	local note = paper(812, 34, 258, 236, 3, "#ffe36b")
@@ -351,8 +371,28 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 	words(top, "STATION 13", 10, 192, 296, 40, 34, MARKER, INK)
 	local openL = words(top, "", 10, 230, 296, 32, 26, MARKER, RED)
 	table.insert(ticks, function(t: number)
-		openL.Text = if t < LineZero.OPENING then `Opens in {LineZero.wait(LineZero.OPENING - t)}` else "Opening soon"
+		openL.Text = if t < LineZero.OPENING then `Opens in {LineZero.wait(LineZero.OPENING - t)}` else "Ride there on any subway"
 	end)
+
+	-- A press on a photo (0: Station 13's).
+	local function button(k: number, x: number, y: number, w: number, h: number)
+		if not onPhoto then
+			return
+		end
+		local b = Instance.new("TextButton")
+		b.Name = `Clue{k}`
+		b.Text = ""
+		b.BackgroundTransparency = 1
+		b.AutoButtonColor = false
+		b.Size = UDim2.fromOffset(w, h)
+		b.Position = UDim2.fromOffset(x, y)
+		b.ZIndex = 200
+		b.Parent = parent
+		b.Activated:Connect(function()
+			onPhoto(k)
+		end)
+	end
+	button(0, 412, 22, 316, 288)
 
 	-- The four clues along the bottom, a string from each up to Station 13.
 	local PW, PH = 244, 296
@@ -387,19 +427,8 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 				w.Text = if left > 0 then `In {LineZero.wait(left)}` else "Soon"
 			end)
 		end
-		if onPhoto and open then
-			local b = Instance.new("TextButton")
-			b.Name = `Clue{k}`
-			b.Text = ""
-			b.BackgroundTransparency = 1
-			b.AutoButtonColor = false
-			b.Size = UDim2.fromOffset(PW, PH)
-			b.Position = UDim2.fromOffset(x, y)
-			b.ZIndex = 200
-			b.Parent = parent
-			b.Activated:Connect(function()
-				onPhoto(k)
-			end)
+		if open then
+			button(k, x, y, PW, PH)
 		end
 	end
 	-- The strings over them, and every pin.
@@ -659,6 +688,8 @@ function Art.key(parent: Instance, x: number, y: number): Frame
 	return hold
 end
 
+-- Station 13's bricked-up arch.
+Art.arch = archPicture
 -- What each clue leaves, and its size.
 Art.LEFT = { { w = 420, h = 210 }, { w = 420, h = 250 }, { w = 420, h = 250 }, { w = 420, h = 250 } }
 function Art.evidence(parent: Instance, k: number, x: number, y: number): Frame

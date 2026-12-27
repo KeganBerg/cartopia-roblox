@@ -37,6 +37,7 @@ local SecretPrize = {}
 -- The middle of each aura's orb until its picture is uploaded.
 SecretPrize.EMOJI = {
 	hellfire = "🔥",
+	nightsignal = "🚦",
 	toxic = "☣️",
 	permafrost = "🧊",
 	shootingstar = "🌠",

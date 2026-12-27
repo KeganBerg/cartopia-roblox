@@ -15,7 +15,7 @@
 --
 -- "LineZero" RemoteEvent, from the player: "look" station, "word" {stations}, "hatch" {digits},
 -- "call" phone, "tune" {keys}, "track" {board, {levers}}, "seen" clue. To them: "read" station;
--- "call" {n, notes, secs}; "track" board; "solved" clue; "no" what, why, seconds.
+-- "call" {n, notes, secs}; "track" board; "solved" clue; "bonus"; "no" what, why, seconds.
 
 local roblox: any = (getfenv(1) :: any).game
 local Shared = (
@@ -44,6 +44,8 @@ export type Mods = {
 	night: () -> boolean, -- after dark in the game (the phones ring)
 	-- Solved clue k: its Explorer's Book page, the game's count.
 	solved: ((userId: number, k: number) -> ())?,
+	title: ((userId: number, title: string) -> boolean)?, -- gives a title (once; true if they have it)
+	potion: ((userId: number, id: string) -> boolean)?,
 	changed: ((userId: number) -> ())?,
 }
 
@@ -175,6 +177,37 @@ function Server.look(self: Server, userId: number, k: any, at: At): (boolean?, s
 		return nil, "busy"
 	end
 	return kept, nil
+end
+
+-- "First Passenger", for all four solved before Station 13 opened: theirs already or given now.
+function Server.first(self: Server, userId: number): boolean
+	local rec = self.recs[userId]
+	return rec ~= nil and Shared.early(rec, true) and self.mods.title ~= nil and self.mods.title(userId, Shared.FIRST_TITLE)
+end
+
+-- The full power meter's potion, once, for anyone who'd solved a clue by the opening. Written down
+-- first, and taken back if it couldn't be given. Returns whether it was given now.
+function Server.bonus(self: Server, userId: number): boolean
+	local rec = self.recs[userId]
+	local give = self.mods.potion
+	if not rec or not give or rec.bonus or not self:opened() or not Shared.early(rec, false) then
+		return false
+	end
+	if not change(self, userId, function(r: any): boolean
+		local new = not r.bonus
+		r.bonus = true
+		return new
+	end) then
+		return false
+	end
+	if give(userId, Shared.POWER.potion) then
+		return true
+	end
+	change(self, userId, function(r: any): boolean
+		r.bonus = false
+		return true
+	end)
+	return false
 end
 
 -- Marks clue k solved, then pays it.
@@ -371,7 +404,7 @@ end
 
 -- They've had clue k's NEW CLUE card.
 function Server.seen(self: Server, userId: number, k: any): boolean
-	if type(k) ~= "number" or k ~= math.floor(k) or k < 1 or k > Shared.live(self.mods.now()) then
+	if type(k) ~= "number" or k ~= math.floor(k) or k < 1 or k > Shared.live(self.mods.now()) + (if self:opened() then 1 else 0) then
 		return false
 	end
 	if not self:load(userId) or self.recs[userId].seen >= k then
@@ -400,7 +433,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Roblox
 
-function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId: number, coins: number, gems: number) -> boolean, page: (userId: number, key: string) -> () }): Server
+function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId: number, coins: number, gems: number) -> boolean, page: (userId: number, key: string) -> (), title: (userId: number, title: string) -> boolean, potion: (userId: number, id: string) -> boolean }): Server
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -435,6 +468,16 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 	local function showSolves()
 		workspace:SetAttribute("LineZeroSolves", table.concat(solves, ","))
 	end
+	-- The city's power: how many solves so far, how many fill it (0 until it's set), and whether it
+	-- was full when Station 13 opened. ("LineZeroPower", "212,400,0")
+	local target, full = 0, false
+	local function showPower()
+		local n = 0
+		for _, k in solves do
+			n += k
+		end
+		workspace:SetAttribute("LineZeroPower", `{n},{target},{if full then 1 else 0}`)
+	end
 	self = Server.new({
 		now = now,
 		seed = function(): number
@@ -465,6 +508,8 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 			end))
 		end,
 		ready = mods.ready,
+		title = mods.title,
+		potion = mods.potion,
 		night = function(): boolean
 			-- (Studio tests hold it at night or day with workspace attribute "LineZeroNight".)
 			local held = if studio then workspace:GetAttribute("LineZeroNight") else nil
@@ -480,6 +525,8 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 			mods.page(userId, Shared.CLUES[k].flag)
 			solves[k] += 1
 			showSolves()
+			showPower()
+			self:first(userId)
 			if store then
 				task.spawn(pcall, function()
 					store:IncrementAsync(`solves_{k}`, 1)
@@ -573,6 +620,7 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 						mods.page(player.UserId, Shared.CLUES[k].flag)
 					end
 				end
+				self:first(player.UserId)
 			end
 		end)
 	end
@@ -602,6 +650,54 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 			end
 		end
 	end)
+	-- What's kept of the power meter: its target, set by whichever server gets there first, and that it
+	-- was full before the opening.
+	local function power()
+		local t = now()
+		if t < Shared.POWER.from then
+			return
+		end
+		if target == 0 then
+			local ask = Shared.powerTarget(solves[1])
+			local ok, v = pcall(function()
+				return store:UpdateAsync("power_target", function(old: any): any
+					return if type(old) == "number" and old > 0 then old else ask
+				end)
+			end)
+			if ok and type(v) == "number" then
+				target = v
+			end
+		end
+		if target > 0 and not full then
+			local n = 0
+			for _, k in solves do
+				n += k
+			end
+			if n >= target and t < Shared.OPENING then
+				full = pcall(function()
+					store:SetAsync("power_full", true)
+				end)
+			elseif t >= Shared.OPENING then
+				local ok, v = pcall(function()
+					return store:GetAsync("power_full")
+				end)
+				full = ok and v == true
+			end
+		end
+	end
+	-- And the potion it gives, once the station's open.
+	task.spawn(function()
+		while true do
+			task.wait(6)
+			if full and self:opened() then
+				for _, p in Players:GetPlayers() do
+					if mods.ready(p.UserId) and self:bonus(p.UserId) then
+						remote:FireClient(p, "bonus")
+					end
+				end
+			end
+		end
+	end)
 	-- The game's counts, every two minutes.
 	showSolves()
 	task.spawn(function()
@@ -615,6 +711,8 @@ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId:
 				end
 			end
 			showSolves()
+			power()
+			showPower()
 			task.wait(120)
 		end
 	end)

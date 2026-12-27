@@ -763,7 +763,7 @@ do
 			task.spawn(function()
 				local ok, err = pcall(function()
 					local Kit = require(script.Parent.ArcadeKit) :: any
-					local m = Kit.car({ model = "expresszero", color = "#b9c2c6" }, 2.4, 1.15, api.model)
+					local m = Kit.car({ model = "expresszero", color = "#b0b7bd" }, 2.4, 1.15, api.model)
 					local n = 0
 					for _, d in m:GetDescendants() do
 						if d:IsA("BasePart") then

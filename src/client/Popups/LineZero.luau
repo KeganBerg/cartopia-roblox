@@ -28,6 +28,7 @@ local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Jobs = require(Shared:WaitForChild("Jobs")) :: any
+local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 local store = require(Shared:WaitForChild("Game"):WaitForChild("store")) :: any
 
 local Client = script.Parent.Parent
@@ -103,6 +104,13 @@ end
 function Cases.solves(k: number): number
 	local raw = workspace:GetAttribute("LineZeroSolves")
 	return if type(raw) == "string" then tonumber(string.split(raw, ",")[k] or "") or 0 else 0
+end
+-- The city's power meter (server/LineZero), nil before it's set.
+function Cases.power(): { n: number, target: number, full: boolean }?
+	local raw = workspace:GetAttribute("LineZeroPower")
+	local n = string.split(if type(raw) == "string" then raw else "", ",")
+	local target = tonumber(n[2]) or 0
+	return if target > 0 then { n = tonumber(n[1]) or 0, target = target, full = n[3] == "1" } else nil
 end
 local function read(v: any): number
 	local n = 0
@@ -256,9 +264,11 @@ function Cases.boardCard(ctx: any)
 		Ui.stroke(8, Color3.fromHex("#7a5230")),
 		Ui.gradient("#ffffff", "#e6d9c8"),
 	})
-	local tick = Art.board(canvas(frame, 0, 0, B.w, B.h, k), { view = v, now = now }, function(n: number)
+	local tick = Art.board(canvas(frame, 0, 0, B.w, B.h, k), { view = v, now = now, power = Cases.power() }, function(n: number)
 		play("click")
-		if v.solved[n] then
+		if n == 0 then
+			Cases.station()
+		elseif v.solved[n] then
 			Cases.evidence(n)
 		elseif n == 1 then
 			Cases.word()
@@ -277,7 +287,7 @@ function Cases.boardCard(ctx: any)
 	local BW = if cur then 190 else 0
 	Ui.text({ Text = LineZero.CAST.nora.name, TextSize = 24, TextColor3 = Kit.ORANGE, Stroke = 1.5, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(116, y + 2), Size = UDim2.new(1, -136 - BW, 0, 28), Parent = c.face })
 	local say = Ui.text({
-		Text = if cur then LineZero.hint(cur, now) elseif v.live == 0 then LineZero.SAY.before elseif v.live == #LineZero.CLUES then LineZero.SAY.last else LineZero.SAY.between,
+		Text = if cur then LineZero.hint(cur, now) elseif v.live == 0 then LineZero.SAY.before elseif (tonumber(player:GetAttribute("Station13")) or 0) >= #Station.ROOMS then LineZero.SAY.closed elseif LineZero.opened(now) then LineZero.SAY.open elseif v.live == #LineZero.CLUES then LineZero.SAY.last else LineZero.SAY.between,
 		Body = true,
 		TextSize = 21,
 		TextScaled = true,
@@ -313,7 +323,7 @@ function Cases.mapCard(ctx: any, k: number)
 	local c = card(ctx, W, H)
 	title(c, "Subway Map")
 	local frame = Ui.new("Frame", { Name = "Map", Position = UDim2.fromOffset(24, 74), Size = UDim2.fromOffset(mw, mh), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.stroke(5, Color3.fromHex("#16294a")) })
-	local tick = Art.map(canvas(frame, 0, 0, M.w, M.h, ks), { here = k, ghost = if v.solved[1] then "on" else "flicker" })
+	local tick = Art.map(canvas(frame, 0, 0, M.w, M.h, ks), { here = k, ghost = if v.solved[1] or LineZero.opened(Cases.now()) then "on" else "flicker" })
 	every(c, 1 / 20, function()
 		tick(os.clock())
 	end)
@@ -1125,6 +1135,15 @@ end
 -- The prize card for solving clue k.
 function Cases.prize(ctx: any, k: number, done: () -> ())
 	local clue = LineZero.CLUES[k]
+	local tiles: { any } = { { pic = "coin", value = LineZero.PAY.coins }, { pic = "bucks", value = LineZero.PAY.gems } }
+	-- (The last of the four, in time: the title too.)
+	local v, all = Cases.view(), not LineZero.opened(Cases.now())
+	for i = 1, #LineZero.CLUES do
+		all = all and (i == k or v.solved[i] == true)
+	end
+	if all then
+		table.insert(tiles, { pic = "title", words = LineZero.FIRST_TITLE, weight = 1.8 })
+	end
 	return Jackpot.show(ctx, {
 		head = "Clue solved!",
 		banner = Jackpot.BANNER.gold,
@@ -1138,10 +1157,91 @@ function Cases.prize(ctx: any, k: number, done: () -> ())
 				return nil
 			end,
 		},
-		tiles = { { pic = "coin", value = LineZero.PAY.coins }, { pic = "bucks", value = LineZero.PAY.gems } },
+		tiles = tiles,
 		button = "Awesome!",
 		sound = Sfx.win,
 	}, done)
+end
+
+-- The city's power was full when the station opened: a potion for everyone who'd solved a clue.
+function Cases.bonusPrize(ctx: any, done: () -> ())
+	return Jackpot.show(ctx, {
+		head = "City at full power!",
+		banner = Jackpot.BANNER.gold,
+		hero = {
+			name = "Super Lucky Potion",
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				RewardPic.draw(`potion:{LineZero.POWER.potion}`, "⚗️", box, math.min(w, h) * 0.9, UDim2.fromScale(0.5, 0.5), 5)
+				return nil
+			end,
+		},
+		button = "Awesome!",
+		sound = Sfx.win,
+	}, done)
+end
+
+-- Station 13 itself: when it opens (or how to get there), and everything at the end of the line.
+function Cases.stationCard(ctx: any)
+	local W, H = 700, 496
+	local c = card(ctx, W, H)
+	title(c, "Station 13")
+	local when = Ui.text({ Name = "When", Text = "", Body = true, Weight = "heavy", TextSize = 24, TextColor3 = GREEN, Position = UDim2.fromOffset(20, 60), Size = UDim2.new(1, -40, 0, 36), Parent = c.face })
+	every(c, 1, function()
+		local now = Cases.now()
+		when.Text = if LineZero.opened(now) then "Open now! Ride there on any subway" else `Opens in {LineZero.wait(LineZero.OPENING - now)}`
+	end)
+	local prizes: any = nil
+	for _, q in (require(Shared:WaitForChild("SideQuests")) :: any).LIST do
+		if q.id == Station.QUEST then
+			prizes = q.prize
+		end
+	end
+	local function panel(x: number, w: number, name: string, a: string, b: string): Frame
+		local f = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(x, 106), Size = UDim2.fromOffset(w, 220), BackgroundColor3 = WHITE, ClipsDescendants = true, Parent = c.face }, { Ui.corner(18), Ui.stroke(3, Color3.fromHex(b)), Ui.gradient(a, b) })
+		Ui.text({ Text = name, TextSize = 26, TextColor3 = WHITE, Stroke = 2, Shadow = 2, Position = UDim2.new(0, 8, 1, -46), Size = UDim2.new(1, -16, 0, 38), ZIndex = 4, Parent = f })
+		return f
+	end
+	local def = data.carDef(prizes.car)
+	local left = panel(28, 392, "Express Zero", "#6fae93", "#1f4a36")
+	pcall(function()
+		local Thumb = require(Client.Thumb) :: any
+		local vp = Thumb.car(prizes.car, UDim2.new(1, -20, 0, 170), { color = def and def.colors and def.colors[1] or "#b0b7bd" })
+		vp.Position = UDim2.fromOffset(10, 6)
+		vp.Parent = left
+	end)
+	local right = panel(436, 236, "Night Signal", "#5b6fb8", "#1c2348")
+	pcall(function()
+		local _, spin = (require(script.Parent.SecretPrize) :: any).orb(right, prizes.aura, 116, UDim2.new(0.5, 0, 0, 90))
+		if spin then
+			c.keep(spin)
+		end
+	end)
+	local y = 338
+	RewardPic.draw("coin", "🪙", c.face, 40, UDim2.fromOffset(94, y + 20), 2)
+	Ui.text({ Text = Ui.commas(prizes.coins), TextSize = 28, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(122, y), Size = UDim2.fromOffset(130, 40), Parent = c.face })
+	RewardPic.draw("bucks", "💎", c.face, 40, UDim2.fromOffset(284, y + 20), 2)
+	Ui.text({ Text = Ui.commas(prizes.gems), TextSize = 28, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(312, y), Size = UDim2.fromOffset(100, 40), Parent = c.face })
+	RewardPic.draw("title", "🚇", c.face, 40, UDim2.fromOffset(444, y + 20), 2)
+	Ui.text({ Text = Station.TITLE, TextSize = 28, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(472, y), Size = UDim2.fromOffset(240, 40), Parent = c.face })
+	local early = not LineZero.opened(Cases.now())
+	Ui.text({
+		Name = "How",
+		Text = if early then `Solve all four clues before it opens for the title {LineZero.FIRST_TITLE}` else "All four things from the clues open its gate",
+		Body = true,
+		TextSize = 21,
+		TextWrapped = true,
+		TextColor3 = INK,
+		Position = UDim2.fromOffset(28, 384),
+		Size = UDim2.new(1, -56, 0, 32),
+		Parent = c.face,
+	})
+	Kit.button(c.face, if early then "Got it" else "Show me", 0, H - 68, 190, 50, "green", function()
+		c.close()
+		if not early then
+			Cases.wayToStation(ctx)
+		end
+	end, 21)
+	return c
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -1211,6 +1311,33 @@ function Cases.noWay()
 	end)
 end
 
+-- The nearest way in to the subway, for Station 13.
+function Cases.wayToStation(ctx: any)
+	local at = rootPos() or Vector3.zero
+	if Jobs.cityAt(at.X, at.Z) ~= "meridian" then
+		if cityFound() then
+			(require(script.Parent.Warp) :: any).go("place:meridian", "Velora City")
+			at = Vector3.new(LineZero.places().board.x, 0, LineZero.places().board.z)
+		elseif ctx.toast then
+			ctx.toast("🚇 Drive the highway to Velora City, then ride any subway")
+			return
+		end
+	end
+	local best: any, bd = nil, math.huge
+	for _, st in Metro.stations() do
+		local d = (st.x - at.X) ^ 2 + (st.z - at.Z) ^ 2
+		if d < bd then
+			best, bd = st, d
+		end
+	end
+	if best then
+		gps(best.x, best.z, `{best.name} station`)
+		if ctx.toast then
+			ctx.toast(`🚇 Ride the subway at {best.name} to Ashgate`)
+		end
+	end
+end
+
 -- The nearest station whose map they haven't read.
 function Cases.wayToMap(ctx: any)
 	local v, at = Cases.view(), rootPos() or Vector3.zero
@@ -1249,7 +1376,9 @@ local function closeCard()
 	end
 end
 
+-- k past the last clue: Station 13's own, once it's open.
 function Cases.newClue(root: Instance, ctx: any, k: number): Frame
+	local opening = k > #LineZero.CLUES
 	if shownCard then
 		shownCard:Destroy()
 		shownCard = nil
@@ -1260,15 +1389,24 @@ function Cases.newClue(root: Instance, ctx: any, k: number): Frame
 	local ph = H - 24
 	local pic = Ui.new("Frame", { Name = "Photo", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(ph + 14, ph), BackgroundColor3 = Color3.fromHex("#f6f3ea"), ZIndex = 21, Parent = face }, { Ui.corner(6) })
 	local inner = Ui.new("Frame", { Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(ph + 4, ph - 10), BackgroundTransparency = 1, ZIndex = 22, Parent = pic })
-	Art.photo(inner, k, ph + 4, ph - 10)
+	if opening then
+		inner.ClipsDescendants = true
+		Art.arch(inner, ph + 4, ph - 10)
+	else
+		Art.photo(inner, k, ph + 4, ph - 10)
+	end
 	local x = ph + 40
-	Ui.text({ Text = "NEW CLUE", TextSize = 26, TextColor3 = Color3.fromHex("#ffe36b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 120, 0, 32), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
-	local name = Ui.text({ Text = LineZero.CLUES[k].name, TextSize = 21, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 48), Size = UDim2.new(1, -x - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
+	Ui.text({ Text = if opening then "STATION 13" else "NEW CLUE", TextSize = 26, TextColor3 = Color3.fromHex("#ffe36b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 120, 0, 32), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
+	local name = Ui.text({ Text = if opening then "Is now open!" else LineZero.CLUES[k].name, TextSize = 21, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 48), Size = UDim2.new(1, -x - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 6, Parent = name })
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
 		closeCard()
 		play("click")
-		Cases.go(ctx)
+		if opening then
+			Cases.wayToStation(ctx)
+		else
+			Cases.go(ctx)
+		end
 	end, 22)
 	shownCard = shadow
 	RacewayHud.layout()
@@ -1302,6 +1440,7 @@ Cases.gate = opened("gateCard")
 Cases.phone = opened("phoneCard")
 Cases.track = opened("trackCard")
 Cases.evidence = opened("evidenceCard")
+Cases.station = opened("stationCard")
 function Cases.isOpen(): boolean
 	return open ~= nil
 end
@@ -1345,6 +1484,13 @@ function Cases.start(ctx: any)
 				Cases.say(if why == "day" then "🌙 Silent. It only rings after dark." elseif why == "late" or why == "quiet" then "📞 It just stopped ringing. Back to the first phone!" else "📞 Try again in a moment.")
 				return
 			end
+			if what == "bonus" then
+				Kit.push(ctx, "lineZero:bonus", 6, function(done)
+					Juice.celebrate(2)
+					Cases.bonusPrize(ctx, done)
+				end)
+				return
+			end
 			if what == "solved" and LineZero.CLUES[k] then
 				if open then
 					open.close()
@@ -1370,7 +1516,7 @@ function Cases.start(ctx: any)
 					return
 				end
 				local v = Cases.view()
-				local k = v.live
+				local k = if LineZero.opened(Cases.now()) then #LineZero.CLUES + 1 else v.live
 				if k < 1 or v.seen >= k or v.solved[k] or tried[k] then
 					return
 				end

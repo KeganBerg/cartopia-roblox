@@ -5137,6 +5137,13 @@ do
 		page = function(userId: number, key: string)
 			require(script.ExplorerBook).mark(userId, key)
 		end,
+		title = function(userId: number, title: string): boolean
+			local ev = (QuestHooks :: any).events
+			return ev ~= nil and ev:giveTitle(userId, title)
+		end,
+		potion = function(userId: number, id: string): boolean
+			return rolls:give(userId, id, 1)
+		end,
 	})
 	-- Storm chasing (server/Storms, rules and Kegan's approved pay in shared/Storms): probe hits,
 	-- photos and core punches paid into the town (visitorPrize: coins, XP and gems with the
