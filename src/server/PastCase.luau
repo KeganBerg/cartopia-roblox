@@ -12,6 +12,7 @@ local function shared(name: string): any
 	return (require :: any)(`../shared/{name}`)
 end
 local Case = shared("PastCase")
+local Run = shared("PastRun")
 
 local Server = {}
 Server.__index = Server
@@ -19,6 +20,7 @@ Server.__index = Server
 export type Opts = {
 	sideQuests: any, -- server/SideQuests: state[uid], loaded[uid], mark(uid, key, value)
 	at: (what: string, k: number?, x: number, y: number, z: number) -> boolean, -- are they there?
+	riding: ((userId: number) -> boolean)?, -- are they in the Tomorrow?
 }
 
 function Server.new(opts: Opts)
@@ -26,6 +28,8 @@ function Server.new(opts: Opts)
 		opts = opts,
 		boards = {} :: { [number]: { seed: number, from: number } }, -- a go at the switchboard under way
 		goes = {} :: { [number]: number },
+		trails = {} :: { [number]: number }, -- when they set off after the truck
+		races = {} :: { [number]: number }, -- when they set off for the square
 	}, Server)
 end
 
@@ -49,6 +53,13 @@ end
 --   board "..."    the lines they plugged in: "right" | "wrong"
 --   mend           the aerial's cable, at the top of the mast: "right"
 --   safe "a-b-c"   the numbers they stopped the safe's dial at: "right" | "wrong"
+--   trail          behind the ice truck as it leaves Steele's gates: "ok"
+--   trailed        it's turned in at the cannery, and they're still behind it: "right"
+--   wake           the Tomorrow's engine, in the cannery: "right" (and they're off in her)
+--   run            another go at the race: "ok"
+--   raced          at the square in her in time: "right" | "wrong"
+--   accuse "a:b-c-d" the thief and three proofs, from the stage: "right" | "wrong"
+--   ride           into her on Main Street, to go home: "ok"
 --   air "a-b-c-d"  the pieces of tape they kept: "right" | "wrong"
 function Server.act(self: any, userId: number, action: string, a: any, x: number, y: number, z: number, now: number): (string?, number?)
 	local st = self:state(userId)
@@ -130,13 +141,70 @@ function Server.act(self: any, userId: number, action: string, a: any, x: number
 		end
 		local right = Case.comboRight(userId, a)
 		return if right == nil then nil elseif right then found("safe") else "wrong"
+	elseif action == "trail" then
+		if step ~= "tail" or not at("gates") then
+			return nil
+		end
+		self.trails[userId] = self.trails[userId] or now
+		return "ok"
+	elseif action == "trailed" then
+		local from = self.trails[userId]
+		if step ~= "tail" or not from or now - from < Run.TRAIL_TIME * 0.8 or not at("trailed") then
+			return nil
+		end
+		self.trails[userId] = nil
+		return found("tail")
+	elseif action == "wake" then
+		if step ~= "free" or not at("tomorrow") then
+			return nil
+		end
+		self.races[userId] = now
+		return found("free")
+	elseif action == "run" then
+		-- (From the cannery, or from wherever the last go at it ended.)
+		if step ~= "race" or not (self.races[userId] or at("tomorrow")) then
+			return nil
+		end
+		self.races[userId] = now
+		return "ok"
+	elseif action == "raced" then
+		local from = self.races[userId]
+		if step ~= "race" or not from or not at("square") or not self:riding(userId) then
+			return nil
+		end
+		local took = now - from
+		return if took >= Run.LEAST and took <= Run.TIME + Run.GRACE then found("race") else "wrong"
+	elseif action == "accuse" then
+		if step ~= "stage" or not at("stage") then
+			return nil
+		end
+		local right = Case.accuseRight(a)
+		return if right == nil then nil elseif right then found("stage") else "wrong"
+	elseif action == "ride" then
+		return if step == "home" and at("start") then "ok" else nil
 	end
 	return nil
+end
+
+function Server.riding(self: any, userId: number): boolean
+	return self.opts.riding == nil or self.opts.riding(userId)
+end
+-- Home to today down Main Street in the Tomorrow, fast enough (server/Past has seen it): true the
+-- once, when that's the end of the mystery.
+function Server.home(self: any, userId: number): boolean
+	local st = self:state(userId)
+	if not st or Case.STEPS[Case.at(st)] ~= "home" then
+		return false
+	end
+	self.opts.sideQuests:mark(userId, Case.key("home"), 1)
+	return true
 end
 
 function Server.forget(self: any, userId: number)
 	self.boards[userId] = nil
 	self.goes[userId] = nil
+	self.trails[userId] = nil
+	self.races[userId] = nil
 end
 
 -- Whether (x, y, z) is at one of the case's places: a truck by its number, or one of Clues.SPOTS.
@@ -150,6 +218,9 @@ function Server.at(what: string, k: number?, x: number, y: number, z: number): b
 				pa, pb, py = t.a, t.b, 0
 			end
 		end
+	elseif what == "trailed" then
+		pa, pb = Run.point(Run.TRAIL, Run.TRAIL.length)
+		py = 0
 	else
 		pa, pb, py = Places.clue(what)
 	end
@@ -157,7 +228,8 @@ function Server.at(what: string, k: number?, x: number, y: number, z: number): b
 		return false
 	end
 	-- (Standing up is about 3 over the floor; the projector room's a storey over the Bijou's seats.)
-	return (a - pa) ^ 2 + (b - pb) ^ 2 <= (Clues.REACH + 3) ^ 2 and math.abs(y - Past.Y - py) < 14
+	local reach = if what == "trailed" then Run.FAR + 20 else Clues.WIDE[what] or Clues.REACH + 3
+	return (a - pa) ^ 2 + (b - pb) ^ 2 <= reach ^ 2 and math.abs(y - Past.Y - py) < 14
 end
 
 -- ---- In Roblox ------------------------------------------------------------------------------------
@@ -165,12 +237,32 @@ end
 --   PastCase  RemoteEvent  client -> server: (action, a), see act above; server -> client:
 --             (action, a, result, seed)
 --   Player attribute PastCase = Case.encode of what they've found.
-function Server.start(remotes: Instance, opts: { sideQuests: any }): any
-	local self = Server.new({ sideQuests = opts.sideQuests, at = Server.at })
-	if not shared("Past").OPEN then
+export type LiveOpts = {
+	sideQuests: any,
+	rentals: any, -- server/IslandRentals: give, driven
+	rentalOpts: any,
+	walk: (Player) -> (), -- out of the car, on foot
+}
+function Server.start(remotes: Instance, opts: LiveOpts): any
+	local Players = game:GetService("Players")
+	local Past, Trip, Places = shared("Past"), shared("PastTrip"), shared("PastPlaces")
+	local self = Server.new({
+		sideQuests = opts.sideQuests,
+		at = Server.at,
+		riding = function(userId: number): boolean
+			local player = Players:GetPlayerByUserId(userId)
+			return player ~= nil and opts.rentals.driven(player) == Trip.TOMORROW.id
+		end,
+	})
+	if not Past.OPEN then
 		return self
 	end
-	local Players = game:GetService("Players")
+	-- Into the Tomorrow at (a, b) of the town, facing `yaw`. False if she couldn't be made.
+	local function lend(player: Player, a: number, b: number, yaw: number): boolean
+		local x, z = Past.toWorld(a, b)
+		local at = Vector3.new(x, Past.Y + 0.2, z)
+		return opts.rentals.give(player, Trip.TOMORROW, CFrame.lookAt(at, at + Vector3.new(math.sin(yaw), 0, math.cos(yaw))), opts.rentalOpts)
+	end
 	local RunService = game:GetService("RunService")
 	local event = Instance.new("RemoteEvent")
 	event.Name = "PastCase"
@@ -205,13 +297,27 @@ function Server.start(remotes: Instance, opts: { sideQuests: any }): any
 			return
 		end
 		local p = root.Position
-		local ok, result, seed = pcall(self.act, self, player.UserId, action, a, p.X, p.Y, p.Z, now)
+		local ok, result: any, seed = pcall(self.act, self, player.UserId, action, a, p.X, p.Y, p.Z, now)
 		if not ok then
 			warn(`1955 mystery: {result}`)
 			return
 		end
 		if result ~= nil then
 			show(player)
+			local ra, rb, ryaw = Run.point(Run.RACE, 0)
+			if (action == "wake" and result == "right") or (action == "run" and result == "ok") then
+				if not lend(player, ra, rb, ryaw) then
+					result = "car"
+				end
+			elseif action == "ride" and result == "ok" then
+				local ga, gb = Places.clue("start")
+				if not lend(player, ga, gb, math.pi / 2) then
+					result = "car"
+				end
+			elseif action == "raced" and result == "right" then
+				player:SetAttribute("Rental", nil)
+				opts.walk(player)
+			end
 			event:FireClient(player, action, a, result, seed)
 		end
 	end)

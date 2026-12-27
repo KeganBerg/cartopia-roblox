@@ -3,7 +3,7 @@
 -- every answer; client/PastCase opens these from its prompts): someone talking; a truck's tyre
 -- held against the marks on Dottie's floor; the slips off the diner's spike and its jukebox; the cut
 -- newsreel; the Herald's photographs, developed and put in order; the telephone switchboard; 
--- VLRA's tape machine; and the dial of Steele's safe.
+-- VLRA's tape machine; the dial of Steele's safe; the Tomorrow's engine; and naming the thief.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -1157,6 +1157,226 @@ function Popup.safeCard(ctx: any, remote: RemoteEvent?, userId: number, preset: 
 			end
 		end
 	end)
+end
+
+-- ---- Waking the engine ----------------------------------------------------------------------------
+
+-- Three gauges, one after another: the needle swings, stop it in the green. preset: how many are
+-- done, and where the needle stands.
+function Popup.wakeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
+	local W, H = 600, 380
+	local c = Manor._card(ctx, remote, W, H, "The Tomorrow", "Stop each needle in the green.", done)
+	local n, t, waiting = 0, 0, false
+	local BW, BX, BH = 380, 158, 46
+	local rows: { { needle: Frame, lamp: Frame, bar: Frame } } = {}
+	for i, w in Case.WAKE do
+		local y = 104 + (i - 1) * 64
+		words(c.face, w.name, 28, y, 120, BH, 26, INK, true).TextXAlignment = Enum.TextXAlignment.Left
+		local bar = shape(c.face, BX, y, BW, BH, "#23272b", 14)
+		shape(bar, (w.at - w.half) * BW, 6, w.half * 2 * BW, BH - 12, "#3fae5a", 8)
+		local needle = shape(bar, -4, 2, 8, BH - 4, "#ff5a4a", 4)
+		local lamp = shape(c.face, BX + BW + 12, y + 10, 26, 26, "#d8c49a", 13)
+		rows[i] = { needle = needle, lamp = lamp, bar = bar }
+	end
+	local function draw()
+		for i, r in rows do
+			local x = if i <= n then Case.WAKE[i].at elseif i == n + 1 then Case.needle(Case.WAKE[i], t) else 0
+			r.needle.Position = UDim2.fromOffset(x * BW - 4, 2)
+			r.needle.Visible = i <= n + 1
+			r.bar.BackgroundTransparency = if i <= n + 1 then 0 else 0.6
+			r.lamp.BackgroundColor3 = hex(if i <= n then "#ffd23f" else "#d8c49a")
+		end
+	end
+	local function stop()
+		local w = Case.WAKE[n + 1]
+		if waiting or not w then
+			return
+		end
+		if not Case.caught(w, Case.needle(w, t)) then
+			n, t = 0, 0
+			draw()
+			Manor._say(c, "She coughs and dies. Start again from the fuel.", RED)
+			play("error")
+			return
+		end
+		n += 1
+		t = 0
+		draw()
+		play("click")
+		if n < #Case.WAKE then
+			Manor._say(c, if n == 1 then "She's drinking it in." else "There's the spark!", GREEN)
+			return
+		end
+		waiting = true
+		Manor._say(c, "She's awake!", GREEN)
+		play("unlock")
+		if remote then
+			remote:FireServer("wake")
+		end
+		task.delay(1, c.close)
+	end
+	Kit.buttons(c.face, H - 66, { { text = "Close", kind = "grey", go = c.close }, { text = "Stop", kind = "green", go = stop } })
+	if preset then
+		n, t = preset[1], preset[2]
+		draw()
+		return
+	end
+	draw()
+	local conn: RBXScriptConnection? = nil
+	conn = RunService.Heartbeat:Connect(function(dt: number)
+		if c.closed() then
+			if conn then
+				conn:Disconnect()
+			end
+			return
+		end
+		t += dt
+		draw()
+	end)
+end
+
+-- ---- Naming the thief -----------------------------------------------------------------------------
+
+-- A suspect from the shoulders up, in a frame w by h.
+local function portrait(parent: Instance, x: number, y: number, w: number, h: number, s: any)
+	local p = Ui.new("Frame", { Name = "CardArt", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, ZIndex = above(parent), Parent = parent }, { Ui.corner(10), Ui.gradient("#9fc3cf", "#5f8fa3") }) :: Frame
+	local cx = w / 2
+	if s.long then
+		shape(p, cx - 28, 26, 56, 62, s.hair, 24)
+	end
+	shape(p, cx - 9, 66, 18, 24, s.skin, 6)
+	shape(p, cx - 42, h - 34, 84, 60, s.suit, 22)
+	shape(p, cx - 9, h - 38, 18, 20, "#f7f2e6", 6)
+	if not s.long then
+		shape(p, cx - 4, h - 30, 8, 34, s.tie, 3)
+	else
+		shape(p, cx - 12, h - 26, 24, 9, s.tie, 4)
+	end
+	shape(p, cx - 21, 28, 42, 48, s.skin, 20)
+	shape(p, cx - 22, 23, 44, if s.long then 17 else 14, s.hair, 8)
+	for _, e in { -1, 1 } do
+		shape(p, cx + e * 9 - 3, 49, 6, 7, "#2b211c", 3)
+		shape(p, cx + e * 9 - 6, 43, 12, 3, s.hair, 1)
+	end
+	if s.tash then
+		shape(p, cx - 10, 62, 20, 5, s.hair, 2)
+	else
+		shape(p, cx - 7, 65, 14, 4, "#7d2f2a", 2)
+	end
+	if s.hat then
+		shape(p, cx - 32, 24, 64, 7, s.suit, 3)
+		shape(p, cx - 21, 6, 42, 22, s.suit, 7)
+		shape(p, cx - 21, 20, 42, 5, "#9c2b3a", 0)
+	end
+end
+
+-- First who, then the three things that prove it. preset: who's picked, and which proofs.
+function Popup.stageCard(ctx: any, remote: RemoteEvent?, userId: number, preset: { number }?)
+	local W, H = 640, 430
+	local c = Manor._card(ctx, remote, W, H, "Who took the Tomorrow?", "Point to the thief, then to the proof.", done)
+	local page: Frame? = nil
+	local who = 0
+	local picked: { number } = {}
+	local waiting = false
+	local function fresh(): Frame
+		if page then
+			page:Destroy()
+		end
+		local p = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = above(c.face), Parent = c.face }) :: Frame
+		page = p
+		return p
+	end
+	local proofs: () -> ()
+	local function suspects()
+		who = 0
+		table.clear(picked)
+		Manor._say(c, "", INK)
+		local p = fresh()
+		local w, gap = 138, 12
+		local x0 = (W - w * 4 - gap * 3) / 2
+		for i, s in Case.SUSPECTS do
+			local b = sheet(p, x0 + (i - 1) * (w + gap), 112, w, 216, "#fffaf0", "#f0e2c4", function()
+				who = i
+				proofs()
+			end)
+			portrait(b, 10, 10, w - 20, 112, s)
+			words(b, s.name, 4, 126, w - 8, 44, 18, INK, true)
+			words(b, s.who, 6, 170, w - 12, 40, 15, INK)
+		end
+		Kit.buttons(p, H - 66, { { text = "Close", kind = "grey", go = c.close } })
+	end
+	function proofs()
+		local s = Case.SUSPECTS[who]
+		local p = fresh()
+		local function ask()
+			Manor._say(c, `Which {Case.NEEDED} prove it was {s.name}, not just a driver?`, INK)
+		end
+		ask()
+		local w, h, gap = 284, 60, 12
+		local x0 = (W - w * 2 - gap) / 2
+		for i, id in Case.table(userId) do
+			local b: TextButton
+			local function mark()
+				rim(b, if table.find(picked, id) then hex("#3fae5a") else hex("#8a6a4a"), if table.find(picked, id) then 5 else 3)
+			end
+			b = sheet(p, x0 + ((i - 1) % 2) * (w + gap), 104 + math.floor((i - 1) / 2) * (h + 10), w, h, "#fffaf0", "#f0e2c4", function()
+				local at = table.find(picked, id)
+				if at then
+					table.remove(picked, at)
+				elseif #picked < Case.NEEDED then
+					table.insert(picked, id)
+				end
+				mark()
+			end)
+			words(b, Case.PROOFS[id], 10, 2, w - 20, h - 4, 19, INK, true)
+			mark()
+		end
+		Kit.buttons(p, H - 66, {
+			{ text = "Back", kind = "grey", go = suspects },
+			{
+				text = "That's the thief!",
+				kind = "green",
+				go = function()
+					if waiting then
+						return
+					elseif #picked < Case.NEEDED then
+						Manor._say(c, `Pick {Case.NEEDED - #picked} more.`, RED)
+						play("error")
+						return
+					end
+					waiting = true
+					table.sort(picked)
+					if remote then
+						remote:FireServer("accuse", `{who}:{table.concat(picked, "-")}`)
+					end
+				end,
+			},
+		})
+	end
+	c.on(function(action: string, _a: any, result: string)
+		if action ~= "accuse" then
+			return
+		end
+		if result == "right" then
+			Manor._say(c, "The whole square gasps!", GREEN)
+			play("unlock")
+		else
+			Manor._say(c, "The crowd shakes its head. That doesn't prove it.", RED)
+			play("error")
+		end
+		task.delay(1.2, c.close)
+	end)
+	if preset then
+		who = preset[1]
+		for i = 2, #preset do
+			table.insert(picked, preset[i])
+		end
+		if who > 0 then
+			proofs()
+			return
+		end
+	end
+	suspects()
 end
 
 function Popup.start(ctx: any)

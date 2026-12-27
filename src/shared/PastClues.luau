@@ -13,6 +13,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 
+local Cannery = shared("PastCannery")
 local Case = shared("PastCase")
 local Kit = shared("PastKit")
 local Manor = shared("PastManor")
@@ -108,10 +109,15 @@ Clues.SPOTS = {
 	lou = { 3.4, 1.8, 15.6 },
 	-- (Steele Mansion: shared/PastManor.)
 	safe = Manor.SPOTS.safe,
+	-- (The cannery: shared/PastCannery.)
+	gate = Cannery.SPOTS.gate,
+	tomorrow = Cannery.SPOTS.tomorrow,
 } :: { [string]: { number } }
 
 -- How close (studs, on the flat) counts as being at one.
 Clues.REACH = 11
+-- (Further off for what's done from a car: following the truck, the end of the race.)
+Clues.WIDE = { gates = 210, gate = 24, tomorrow = 20, square = 45, stage = 20, start = 20 }
 
 -- One tread's marks on the floor from v0 to v1, its middle at u: the pieces of shared/PastCase's
 -- pattern, `wide` across, a piece gone from one edge every so often.
@@ -736,7 +742,10 @@ function Clues.mast(out: Out)
 	local P = Clues.SPOTS.aerial
 	put("AerialBox", P[1], top + 3.3, M.v - 0.9, 2.2, 3, 1, "#2f7d8c", "Metal", SOLID())
 	put("AerialPanel", P[1], top + 3.3, M.v - 1.44, 1.8, 2.6, 0.08, "#1f2422", "Metal", NEAR())
-	put("AerialDoor", P[1] + 1.8, top + 3.3, M.v - 1.9, 0.14, 2.8, 1.9, "#2f7d8c", "Metal", NEAR()).ry = 0.5
+	put("AerialDoor", P[1] + 1.45, top + 3.3, M.v - 2.2, 0.14, 2.8, 1.9, "#2f7d8c", "Metal", NEAR()).ry = -0.4
+	for _, h in { 2.3, 4.3 } do
+		put("AerialHinge", P[1] + 1.12, top + h, M.v - 1.4, 0.3, 0.3, 0.3, GREY, "Metal", FINE())
+	end
 	post(out, "AerialStand", P[1], M.y + top, M.v - 0.9, 1.8, 0.4, GREY, "Metal", NEAR())
 	for i = 0, 2 do
 		local d = box(out, "AerialDial", "Cylinder", P[1] - 0.55 + i * 0.55, M.y + top + 4.1, M.v - 1.5, 0.12, 0.42, 0.42, "#f4e2b8", "SmoothPlastic", FINE())
@@ -780,10 +789,9 @@ function Clues.studio(out: Out)
 	for _, s in { -1, 1 } do
 		put("StudioPaint", s * 12.45, H / 2, 8, 0.1, H, 22, CREAM, "SmoothPlastic", NEAR())
 		put("StudioDado", s * 12.34, 1.9, 8, 0.16, 3.8, 21.8, TEAL, "Wood", NEAR())
-		put("StudioPaint", s * 7.6, H / 2, -2.95, 9.6, H, 0.1, CREAM, "SmoothPlastic", NEAR())
-		put("StudioDado", s * 7.6, 1.9, -2.84, 9.6, 3.8, 0.16, TEAL, "Wood", NEAR())
+		put("StudioPaint", s * 7.68, H / 2, -2.95, 9.44, H, 0.1, CREAM, "SmoothPlastic", NEAR())
+		put("StudioDado", s * 7.68, 1.9, -2.84, 9.44, 3.8, 0.16, TEAL, "Wood", NEAR())
 	end
-	put("StudioPaint", 0, 11.6, -2.95, 5.6, 2.4, 0.1, CREAM, "SmoothPlastic", NEAR())
 	-- The back wall in soft padded squares, so a voice sounds close.
 	for i = 0, 9 do
 		for j = 0, 4 do

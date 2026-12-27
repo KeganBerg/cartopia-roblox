@@ -14,6 +14,7 @@ local function shared(name: string): any
 end
 
 local Props = shared("IslandKit")
+local Cannery = shared("PastCannery")
 local Clues = shared("PastClues")
 local Manor = shared("PastManor")
 local Kit = shared("PastKit")
@@ -1023,7 +1024,6 @@ local function radio(out: Out)
 	-- (Hollow between its round ends, its door open: the studio's in shared/PastClues.)
 	put("RadioBlock", 0, Y + 14.6, 8, 50, 2.8, 24, CR, "SmoothPlastic", SOLID())
 	put("RadioWall", 0, Y + 6.6, 19.5, 50, 13.2, 1, CR, "SmoothPlastic", SOLID())
-	put("RadioWall", 0, Y + 11.6, -3.5, 5.6, 3.2, 1, CR, "SmoothPlastic", SOLID())
 	for _, s in { -1, 1 } do
 		put("RadioWall", s * 13.9, Y + 6.6, -3.5, 22.2, 13.2, 1, CR, "SmoothPlastic", SOLID())
 		put("RadioWall", s * 13, Y + 6.6, 8, 1, 13.2, 22, CR, "SmoothPlastic", SOLID())
@@ -1060,7 +1060,7 @@ local function radio(out: Out)
 	for _, s in { -1, 1 } do
 		put("RadioDoor", s * 2.62, Y + 5.1, -5, 0.3, 9.6, 2.6, TL, "Wood", BOTH())
 		put("RadioDoorGlass", s * 2.42, Y + 6.2, -5, 0.12, 5.6, 1.6, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
-		put("RadioDoorTrim", s * 3.1, Y + 5.1, -6.6, 0.6, 10.2, 0.4, TL, "Wood", BOTH())
+		put("RadioDoorTrim", s * 3.05, Y + 5.1, -6.6, 0.6, 10.2, 0.4, TL, "Wood", BOTH())
 	end
 	put("RadioDoorTrim", 0, Y + 10.2, -6.6, 6.8, 0.5, 0.4, TL, "Wood", BOTH())
 	Clues.studio(out)
@@ -1210,7 +1210,7 @@ local function mansion(out: Out)
 end
 
 -- The shut cannery out east: two long brick sheds, a chimney, a loading dock and a faded name.
-Places.CANNERY = { a = 590, b = 330, yaw = 0 }
+Places.CANNERY = { a = 590, b = 330, yaw = 0, y = 0 }
 local function cannery(out: Out)
 	local put = maker(out)
 	local BR, TR, TIN = "#7f4a3c", "#bfb39a", "#6f7a78"
@@ -1218,12 +1218,18 @@ local function cannery(out: Out)
 	for i = 0, 1 do
 		local c = -34 + i * 58
 		local W, D, H = 56, 76, 26
-		put("ShedBlock", c, H / 2, 40, W, H, D, BR, "Brick", SOLID())
+		if i == 0 then
+			put("ShedBlock", c, H / 2, 40, W, H, D, BR, "Brick", SOLID())
+		else
+			Cannery.shed(out, BR, TR) -- (hollow, with its own doors: shared/PastCannery)
+		end
 		for _, s in { -1, 1 } do
 			local r = put("ShedRoof", c + s * 14.6, H + 5.6, 40, 31.6, 0.8, D + 3, TIN, "CorrodedMetal", BOTH())
 			r.rz = -s * 0.4
-			local g = box(out, "ShedGable", "Wedge", c + s * W / 4, H + 5.6, 2.4, 1, 11.4, W / 2, BR, "Brick", BOTH())
-			g.ry = -s * HALF_PI
+			for _, v in { 2.4, D + 1.6 } do
+				local g = box(out, "ShedGable", "Wedge", c + s * W / 4, H + 5.6, v, 1, 11.4, W / 2, BR, "Brick", BOTH())
+				g.ry = -s * HALF_PI
+			end
 			for k = 0, 4 do
 				put("ShedButtress", c + s * (W / 2 + 0.4), H / 2, 8 + k * 16, 1.4, H, 2.4, BR, "Brick", NEAR())
 			end
@@ -1232,7 +1238,7 @@ local function cannery(out: Out)
 		-- Tall windows, half of them boarded, broken panes in the rest.
 		for k = 0, 3 do
 			local u = c - 20 + k * 13.4
-			if not (i == 0 and (k == 1 or k == 2)) then
+			if not (k == 1 or k == 2) then -- (the doors)
 				put("ShedWindow", u, 15, 1.9, 7, 12, 0.3, "#4f5f66", "Glass", BOTH({ t = 0.05 }))
 				for r = 0, 3 do
 					put("ShedBar", u, 10.4 + r * 3, 1.7, 7, 0.24, 0.24, TR, "Metal", NEAR())
@@ -1281,7 +1287,7 @@ local function cannery(out: Out)
 	Props.crates(out, -58, 0, -6, 5, 3)
 	Props.crates(out, 6, 0, -5, 4, 8)
 	for k = 0, 3 do
-		Props.barrel(out, 20 + k * 2.6, 0, -4 - (k % 2) * 1.6, "#5f6f6a")
+		Props.barrel(out, 44 + k * 2.6, 0, -4 - (k % 2) * 1.6, "#5f6f6a")
 	end
 	post(out, "YardPole", -62, 0, -14, 22, 0.7, "#5a4a3a", "Wood", SOLID())
 	rod(out, "YardArm", { -62, 21, -14 }, { -57, 22, -14 }, 0.3, IRON, "Metal", NEAR())
@@ -1481,13 +1487,20 @@ end
 
 -- ---- Where the clues are (shared/PastCase, shared/PastClues) --------------------------------------
 
-local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER", aerial = "RADIO", tape = "RADIO", lou = "RADIO", land = "RADIO", safe = "MANSION" }
+local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER", aerial = "RADIO", tape = "RADIO", lou = "RADIO", land = "RADIO", safe = "MANSION", gate = "CANNERY", tomorrow = "CANNERY" }
 -- A point { u, y, v } of a place's frame in the town's: a, b, y over the road.
 function Places.point(place: any, p: { number }): (number, number, number)
 	local c, s = math.cos(place.yaw), math.sin(place.yaw)
 	return place.a + p[1] * c + p[3] * s, place.b - p[1] * s + p[3] * c, p[2] + (place.y or WALK)
 end
+-- (Out in the streets: Steele's gates, where the race in the Tomorrow ends, the show's stage, and
+-- where she waits on Main Street to go home. a, b, y.)
+local CLUE_AT: { [string]: { number } } = { gates = { -598, -254, 0 }, square = { -5, -82, 0 }, stage = { 0, 15, WALK }, start = { 82, 5, 0 } }
 function Places.clue(what: string): (number?, number?, number?)
+	local at = CLUE_AT[what]
+	if at then
+		return at[1], at[2], at[3]
+	end
 	local name, p = CLUE_IN[what], Clues.SPOTS[what]
 	if not name or not p then
 		return nil

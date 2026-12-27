@@ -2,7 +2,7 @@
 -- The 1955 mystery on this player's client (shared/PastCase, server/PastCase): while they're there,
 -- what to press at Dottie, the dozen trucks, the diner's slips and jukebox, the Bijou's projector,
 -- the Herald's darkroom, the empty seat at the Exchange, VLRA's aerial and tape machine, and
--- Steele's safe; a glowing column over the next place to
+-- Steele's safe (the ice truck, the race and the stage are client/PastRun's); a glowing column over the next place to
 -- go; and what's said once a clue's found. The cards are client/Popups/PastCase's; the next step
 -- shows in the quest tracker (client/SideQuests).
 
@@ -16,6 +16,7 @@ local Life = require(Shared:WaitForChild("PastLife")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
 local Places = require(Shared:WaitForChild("PastPlaces")) :: any
 local Guards = require(script.Parent:WaitForChild("PastGuards")) :: any
+local PastRun = require(script.Parent:WaitForChild("PastRun")) :: any
 local Mast = require(script.Parent:WaitForChild("PastMast")) :: any
 local SandKit = require(script.Parent:WaitForChild("SandKit")) :: any
 
@@ -27,7 +28,7 @@ local COLUMN_FROM = 40 -- studs from the next place that its column fades out wi
 
 -- Which place each step is at, and who has the word once it's done.
 local WHERE = { met = "dottie", diner = "slips", film = "reel", photos = "darkroom", calls = "switchboard", mast = "aerial", radio = "tape", safe = "safe" }
-local SAYS = { works = "The Ice Truck", diner = "The Cook", film = "The Newsreel", photos = "The Photos", calls = "A Low Voice", mast = "Lou, the Night Man", radio = "Lou's Phone", safe = "Steele's Safe" }
+local SAYS = { works = "The Ice Truck", diner = "The Cook", film = "The Newsreel", photos = "The Photos", calls = "A Low Voice", mast = "Lou, the Night Man", radio = "Lou's Phone", safe = "Steele's Safe", tail = "The Cannery", race = "Dottie Quill", stage = "Dottie Quill" }
 
 local event: RemoteEvent? = nil
 local folder: Folder? = nil
@@ -92,6 +93,7 @@ local function refresh()
 	for _, p in prompts do
 		p.prompt.Enabled = p.step == "" or p.step == step
 	end
+	PastRun.at(step)
 	local what = step and (WHERE :: any)[step]
 	columnAt = if what then clueAt(what, 0) else nil
 end
@@ -181,6 +183,15 @@ local function build()
 	end)
 	Mast.build(f)
 	Guards.build(f)
+	PastRun.build(f, {
+		event = event,
+		open = open,
+		send = function(action: string, a: any?)
+			if event then
+				event:FireServer(action, a)
+			end
+		end,
+	})
 	local p = Instance.new("Part")
 	p.Name = "CaseColumn"
 	p.Shape = Enum.PartType.Cylinder
@@ -204,6 +215,7 @@ local function clear()
 		folder = nil
 		Mast.clear()
 		Guards.clear()
+		PastRun.clear()
 	end
 	table.clear(prompts)
 	column = nil
@@ -224,7 +236,7 @@ local function told(id: string)
 		end
 	end)
 end
-local FOUND = { truck = "works", songs = "diner", reel = "film", prints = "photos", board = "calls", mend = "mast", air = "radio", safe = "safe" }
+local FOUND = { truck = "works", songs = "diner", reel = "film", prints = "photos", board = "calls", mend = "mast", air = "radio", safe = "safe", trailed = "tail", raced = "race", accuse = "stage" }
 
 function Client.start()
 	if not Past.OPEN then
@@ -238,6 +250,7 @@ function Client.start()
 	event = e
 	e.OnClientEvent:Connect(function(action: string, _a: any, result: string)
 		local id = (FOUND :: any)[action]
+		PastRun.told(action, result)
 		if id and result == "right" then
 			told(id)
 		end
@@ -260,7 +273,12 @@ function Client.start()
 		local now = workspace:GetServerTimeNow()
 		Mast.step(dt, now)
 		Guards.step(dt, now)
+		PastRun.step(dt)
 		local at = columnAt
+		local its, there = PastRun.column()
+		if its then
+			at = there
+		end
 		local cam = workspace.CurrentCamera
 		local away = if at and cam then Vector2.new(cam.CFrame.X - at.X, cam.CFrame.Z - at.Z).Magnitude else 0
 		p.Transparency = 1 - 0.45 * math.clamp((away - COLUMN_FROM) / 40, 0, 1)

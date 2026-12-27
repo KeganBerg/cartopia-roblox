@@ -331,6 +331,7 @@ local function land(cf: CFrame, f: Frame?, ensure: (() -> ())?, after: () -> ())
 end
 
 local flashFrame: Frame? = nil
+local quick = 0 -- how fast they've just been going, in the Tomorrow
 local function go()
 	jumping = true
 	SandKit.sfx("sparkle")
@@ -431,8 +432,10 @@ end
 local function evening(dt: number)
 	local t = PastClient._now()
 	local through = Past.through(t)
-	ClockShift.frozen = clock.nextPhaseAt(Past.phase(t), SUMMER)
-	if through < lastThrough - 0.5 and not jumping then
+	-- (Five to midnight for someone at the end of the mystery, whatever the hour: client/PastRun.)
+	local late = player:GetAttribute("PastLate") == true
+	ClockShift.frozen = clock.nextPhaseAt(Past.phase(if late then Past.LOOP * 0.99 else t), SUMMER)
+	if through < lastThrough - 0.5 and not jumping and not late then
 		-- Midnight: the evening starts over, behind a breath of the same light.
 		local f = SandKit.flash(LIGHT, 0.6)
 		task.delay(0.8, function()
@@ -459,7 +462,14 @@ local function evening(dt: number)
 	if homeRing then
 		stepRing(homeRing, dt, 1)
 	end
-	if Trip.atGate(a, b) and a > Trip.GATE.a + 6 and os.clock() - leaving > 3 then
+	-- (In the Tomorrow it only opens at speed: the best of the last moments, as the server sees it.)
+	local herself = player:GetAttribute("Rental") == Trip.TOMORROW.id and player:GetAttribute("Driving") == true
+	quick = if herself then math.max(CarDrive.speed(), quick - 40 * dt) else 0
+	local open = Trip.atGate(a, b) and a > Trip.GATE.a + 6 and os.clock() - leaving > 3
+	if open and herself and quick * Route55.MPH < Route55.NEED then
+		leaving = os.clock()
+		SandKit.toast(Trip.slow(math.floor(quick * Route55.MPH + 0.5)))
+	elseif open then
 		leaving = os.clock()
 		jumping = true
 		SandKit.sfx("sparkle")

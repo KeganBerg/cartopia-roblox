@@ -259,6 +259,15 @@ return function(test)
 		local gx, gz = Past.toWorld(Trip.GATE.a + 10, 0)
 		assert(server:act(1, "back", "", gx, gz, t + 9) == "ok")
 		assert(server:act(1, "back", "", gx, gz, t + 9) == nil, "gone home")
+		-- Down Main Street flat out it's a fast one (server/PastCase: the end of the mystery).
+		for _, pace in { 80, 108 } do
+			local _, t2 = run(server, 1, 110)
+			assert(server:act(1, "in", "", 0, 0, t2 + 1) == "ok")
+			for k = 0, 60 do
+				server:watch(1, Past.toWorld(300, 5) + pace * k / 10, Past.Z + 5, true, t2 + 2 + k / 10)
+			end
+			assert(server:act(1, "back", "", gx, gz, t2 + 9) == if pace > 100 then "fast" else "ok")
+		end
 	end)
 
 	test("past: warping off counts as leaving, a slow landing doesn't", function()

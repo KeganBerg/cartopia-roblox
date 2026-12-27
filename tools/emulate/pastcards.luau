@@ -114,6 +114,15 @@ local CASES = {
 	safe = function(ctx)
 		Cards.safeCard(ctx, nil, 7, { 1, Case.combo(7)[2] - 2 })
 	end,
+	wake = function(ctx)
+		Cards.wakeCard(ctx, nil, { 1, 0.7 })
+	end,
+	suspects = function(ctx)
+		Cards.stageCard(ctx, nil, 7)
+	end,
+	proofs = function(ctx)
+		Cards.stageCard(ctx, nil, 7, { 3, 1, 4 })
+	end,
 	tape = function(ctx)
 		Cards.tapeCard(ctx, nil, { 2, 11.25 })
 	end,

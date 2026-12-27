@@ -171,13 +171,13 @@ function Manor.shell(out: Out, wall: string, trim: string)
 	put("SteeleWall", (r + W / 2) / 2, (Y + top) / 2, D - 0.5, W / 2 - r, top - Y, 1, wall, "Brick", BOTH())
 	put("SteeleWall", BACK.u, (F1 + BACK.h + top) / 2, D - 0.5, BACK.half * 2, top - F1 - BACK.h, 1, wall, "Brick", BOTH())
 	-- The kitchen door, standing open, three steps down to the garden and a lamp over it.
-	put("KitchenDoor", l - 0.1, F1 + BACK.h / 2, D + 2.4, 0.3, BACK.h - 0.2, 4.8, "#2f4f3f", "Wood", NEAR())
+	put("KitchenDoor", l - 0.1, F1 + BACK.h / 2, D + 2.42, 0.3, BACK.h - 0.2, 4.1, "#2f4f3f", "Wood", NEAR())
 	put("KitchenDoorPane", l + 0.08, F1 + 6.4, D + 2.4, 0.1, 3.6, 3, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
 	box(out, "KitchenKnob", "Ball", l + 0.3, F1 + 4, D + 4.3, 0.45, 0.45, 0.45, GILT, "Metal", FINE())
 	for _, s in { -1, 1 } do
 		put("KitchenJamb", BACK.u + s * (BACK.half + 0.35), F1 + BACK.h / 2, D + 0.1, 0.8, BACK.h, 0.5, trim, "Wood", NEAR())
 	end
-	put("KitchenLintel", BACK.u, F1 + BACK.h + 0.4, D + 0.1, BACK.half * 2 + 1.5, 0.8, 0.5, trim, "Wood", NEAR())
+	put("KitchenLintel", BACK.u, F1 + BACK.h + 0.34, D + 0.1, BACK.half * 2 + 1.5, 0.8, 0.5, trim, "Wood", NEAR())
 	for k = 0, 2 do
 		local h = 2.4 - k * 0.8
 		put("KitchenStep", BACK.u, Y + h / 2 - 0.05, D + 1.6 + k * 1.3, 7, h, 1.4 + (if k == 0 then 1 else 0), trim, "Limestone", SOLID())
@@ -221,7 +221,7 @@ local function painting(out: Out, u: number, y: number, v: number, w: number, h:
 		slab("PictureMoustache", 0, h * 0.03, w * 0.2, h * 0.045, 0.39, 0.04, "#c9c4ba", "SmoothPlastic", FINE())
 	else -- (Hills under an evening sky, or a ship out at sea.)
 		slab("PictureBack", 0, 0, w, h, 0.26, 0.06, if kind == 2 then "#e8b27a" else "#a9c3cf", "SmoothPlastic", NEAR())
-		slab("PictureLand", 0, -h * 0.3, w, h * 0.4, 0.3, 0.06, if kind == 2 then "#5f6f42" else "#3f6474", "SmoothPlastic", NEAR())
+		slab("PictureLand", 0, -h * 0.3, w, h * 0.39, 0.3, 0.06, if kind == 2 then "#5f6f42" else "#3f6474", "SmoothPlastic", NEAR())
 		if kind == 2 then
 			slab("PictureHill", -w * 0.2, -h * 0.05, w * 0.5, h * 0.16, 0.29, 0.06, "#7d8a5a", "SmoothPlastic", FINE())
 			slab("PictureSun", w * 0.24, h * 0.18, h * 0.16, h * 0.16, 0.3, 0.04, "#fbe3a8", "SmoothPlastic", FINE())
@@ -272,6 +272,11 @@ local function armchair(out: Out, u: number, y: number, v: number, yaw: number, 
 		p.ry = yaw
 	end
 	part("ChairSeat", 0, 1.1, 0, 3, 1.3, 3, c, SOLID())
+	for _, e in { -1, 1 } do
+		for _, f in { -1.2, 1.2 } do
+			part("ChairFoot", e * 1.2, 0.24, f, 0.34, 0.5, 0.34, "#3a2418", NEAR())
+		end
+	end
 	part("ChairBack", 0, 2.9, -1.4, 3.4, 3.8, 0.9, c, SOLID())
 	for _, e in { -1, 1 } do
 		part("ChairArm", e * 1.7, 1.7, 0.1, 0.7, 2.2, 3, shade(c, 0.88), NEAR())
@@ -361,7 +366,7 @@ function Manor.rooms(out: Out)
 		for _, r in runs do
 			local m, ww = (r[1] + r[2]) / 2, r[2] - r[1]
 			put("RoomPaper", m, (y0 + y1) / 2, 32.95, ww, y1 - y0, 0.1, c, "SmoothPlastic", NEAR())
-			put("RoomDado", m, y0 + 1.7, 32.84, ww, 3.4, 0.14, OAK, "Wood", NEAR())
+			put("RoomDado", m, y0 + 1.72, 32.84, ww, 3.4, 0.14, OAK, "Wood", NEAR())
 			put("RoomRail", m, y0 + 3.5, 32.76, ww, 0.26, 0.24, DARK, "Wood", FINE())
 		end
 		for _, s in { -1, 1 } do
@@ -591,10 +596,18 @@ function Manor.rooms(out: Out)
 	local bu, bv = 16.2, 27.6
 	local b0 = put("DrawingBoard", bu, F2 + 4.4, bv, 5.4, 3.8, 0.2, OAK, "Wood", SOLID())
 	b0.ry, b0.rx = math.pi + 0.35, -0.3
-	local b1 = put("DrawingSheet", bu + 0.05, F2 + 4.42, bv - 0.14, 4.9, 3.3, 0.06, "#2f5f8f", "SmoothPlastic", NEAR())
+	-- (A point of the board's own face: x across, y up, z off it.)
+	local function on(x: number, y: number, z: number): (number, number, number)
+		local ry, rx = math.pi + 0.35, -0.3
+		local up, off = y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+		return bu + x * math.cos(ry) + off * math.sin(ry), F2 + 4.4 + up, bv - x * math.sin(ry) + off * math.cos(ry)
+	end
+	local su, sy, sv = on(0, 0, 0.12)
+	local b1 = put("DrawingSheet", su, sy, sv, 4.9, 3.3, 0.06, "#2f5f8f", "SmoothPlastic", NEAR())
 	b1.ry, b1.rx = b0.ry, b0.rx
 	for i, q in { { 0, -0.4, 3.8, 0.1 }, { -0.5, 0.35, 1.7, 0.1 }, { -1.85, -0.02, 0.1, 0.75 }, { 1.85, -0.1, 0.1, 0.6 }, { 1.1, 0.12, 1.5, 0.1 } } do
-		local l = put("DrawingLine", bu + 0.09 - q[1] * math.cos(0.35), F2 + 4.42 + q[2], bv - 0.2 + q[1] * math.sin(-0.35) * -1 - q[2] * 0.3, q[3], q[4], 0.05, "#f4f8ff", "SmoothPlastic", FINE())
+		local lu, ly, lv = on(q[1], q[2], 0.17)
+		local l = put("DrawingLine", lu, ly, lv, q[3], q[4], 0.05, "#f4f8ff", "SmoothPlastic", FINE())
 		l.ry, l.rx = b0.ry, b0.rx
 		l.tag = `sheet{i}`
 	end
@@ -627,10 +640,15 @@ function Manor.rooms(out: Out)
 	painting(out, 35.9, F2 + 7.4, 27, 5.6, 4.2, "u", -1, 3)
 	-- (A long leather settee under the picture, and a stand of rolled drawings.)
 	put("Settee", 33.4, F2 + 1.2, 27, 3, 1.4, 7.4, "#4a2a1c", "Fabric", SOLID())
+	for _, s in { -1, 1 } do
+		for _, e in { 32.2, 34.6 } do
+			post(out, "SetteeFoot", e, F2, 27 + s * 3.3, 0.55, 0.4, "#3a2418", "Wood", NEAR())
+		end
+	end
 	put("SetteeBack", 34.9, F2 + 2.8, 27, 0.8, 3.2, 7.4, "#4a2a1c", "Fabric", NEAR())
 	for _, s in { -1, 1 } do
 		put("SetteeArm", 33.5, F2 + 1.7, 27 + s * 3.8, 3, 2.4, 0.7, shade("#4a2a1c", 0.88), "Fabric", NEAR())
-		put("SetteeCushion", 33.2, F2 + 2, 27 + s * 1.75, 2.6, 0.35, 3.3, shade("#4a2a1c", 1.25), "Fabric", FINE())
+		put("SetteeCushion", 33.28, F2 + 2, 27 + s * 1.75, 2.6, 0.35, 3.3, shade("#4a2a1c", 1.25), "Fabric", FINE())
 	end
 	post(out, "PlanStand", 20.4, F2, 30.4, 2, 1.5, OAK, "Wood", NEAR())
 	for i = 0, 4 do

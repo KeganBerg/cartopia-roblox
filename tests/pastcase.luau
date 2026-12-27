@@ -348,14 +348,114 @@ return function(test)
 		local combo = Case.combo(7)
 		assert(act("safe", "1-1-1") == "wrong" and act("safe", "x") == nil)
 		assert(act("safe", table.concat(combo, "-")) == "right")
+		-- The truck: from Steele's gates, and no quicker than it drives.
+		local Run = require("../src/shared/PastRun")
+		where = "gates"
+		assert(act("trailed") == nil and act("trail") == "ok")
+		where = "trailed"
+		now += 10
+		assert(act("trailed") == nil, "it's not there yet")
+		now += Run.TRAIL_TIME
+		assert(act("trailed") == "right")
+		assert(act("wake") == nil and act("raced") == nil)
+		where = "tomorrow"
+		assert(act("run") == nil and act("wake") == "right")
+		-- The race: not in a flash, not after midnight, and as many goes as it takes.
+		where = "square"
+		now += 5
+		assert(act("raced") == "wrong", "nobody's that quick")
+		assert(act("run") == "ok")
+		now += Run.TIME + Run.GRACE + 1
+		assert(act("raced") == "wrong", "too late")
+		assert(act("run") == "ok")
+		now += Run.TIME - 5
+		s.opts.riding = function()
+			return false
+		end
+		assert(act("raced") == nil, "only in the Tomorrow")
+		s.opts.riding = nil
+		assert(act("raced") == "right" and not s:home(7))
+		where = "stage"
+		assert(act("accuse", "3:1-2-4") == "wrong" and act("accuse", "1:1-2-3") == "wrong" and act("accuse", "3:1-1-2") == nil and act("accuse", "3:1-2") == nil)
+		assert(act("accuse", "3:3-1-2") == "right")
+		assert(act("ride") == nil)
+		where = "start"
+		assert(act("ride") == "ok" and act("ride") == "ok", "as many tries as they like")
+		assert(s:home(7) and not s:home(7), "home once")
 		local have = Case.decode(s:encode(7))
 		for _, id in Case.KEYS do
 			assert(have[id], id)
-			assert(Case.SAYS[id] and #Case.SAYS[id] >= 2, `{id}: someone says what it means`)
+			-- (Waking the engine goes straight into the race, and the end's today's to tell.)
+			assert(id == "free" or id == "home" or (Case.SAYS[id] and #Case.SAYS[id] >= 2), `{id}: someone says what it means`)
 		end
 		assert(Case.nextLine(have) == nil and Case.at(quests.state[7]) == #Case.STEPS + 1)
 		s:forget(7)
 		quests.loaded[7] = false
 		assert(act("met") == nil and s:encode(7) == nil, "nothing until their save's in")
+	end)
+
+	test("pastcase: the truck's way and the race keep to the roads, clear of what stands there", function()
+		local Run, Town, Life, Places = require("../src/shared/PastRun"), require("../src/shared/PastTown"), require("../src/shared/PastLife"), require("../src/shared/PastPlaces")
+		for name, w in { trail = Run.TRAIL, race = Run.RACE } do
+			for s = 0, w.length, 3 do
+				local a, b, yaw = Run.point(w, s)
+				local a2, b2, yaw2 = Run.point(w, s + 3)
+				assert(math.abs((yaw2 - yaw + math.pi) % (2 * math.pi) - math.pi) < 0.45, `{name}: a kink at {s}`)
+				for _, p in Life.parked() do
+					assert((p.a - a) ^ 2 + (p.b - b) ^ 2 > 8 ^ 2, `{name}: a parked car in the way at {s}`)
+				end
+			end
+		end
+		local a, b, yaw = Run.point(Run.RACE, Run.RACE.length)
+		local sa, sb = Places.clue("square")
+		assert((a - sa) ^ 2 + (b - sb) ^ 2 < 30 and math.cos(yaw) > 0.95, "it ends before the square, facing it")
+		assert(Run.GATES[#Run.GATES] < Run.RACE.length)
+		-- Flat out it can't be done in a flash; at a steady 50 it's well before midnight.
+		assert(Run.RACE.length / 50 < Run.TIME * 0.8 and Run.LEAST > 8)
+	end)
+
+	test("pastcase: following the truck: hang back and it leads you there, crowd it or lose it and it doesn't", function()
+		local Run = require("../src/shared/PastRun")
+		-- Someone who keeps `gap` studs behind (or as near as a car doing 60 can).
+		local function chase(gap, look)
+			local st = Run.trail()
+			local behind = 100
+			local t = 0
+			while t < 200 do
+				t += 1 / 30
+				local want = if st.look > 0 or st.waiting then look or gap else gap
+				behind += math.clamp(want - behind, -30 / 30, 30 / 30)
+				local what = Run.follow(st, 1 / 30, behind, 1)
+				if what == "there" or what == "seen" or what == "lost" then
+					return what, t, st
+				end
+			end
+			return "nothing", t, st
+		end
+		local what, t = chase(85)
+		assert(what == "there" and t > Run.TRAIL_TIME * 0.85 and t < 110, `{what} after {t}`)
+		assert(chase(42) == "seen", "too close when he looks round")
+		assert(chase(42, 80) == "there", "close behind, but dropping back for his looks")
+		assert(chase(24, 60) == "seen")
+		local lost, _, st = chase(260)
+		assert(lost == "lost" and st.waiting, "too far back")
+		assert(Run.follow(st, 5, 260, 1) == nil and st.waiting, "he waits for someone to follow")
+		-- Seen at his second stop: he's back where he last looked round, waiting.
+		st = Run.trail()
+		st.waiting = false
+		while st.looked < 2 or st.look > 0 do
+			Run.follow(st, 1 / 30, 90, 1)
+		end
+		local from = st.from
+		for _ = 1, 90 do
+			if Run.follow(st, 1 / 30, 10, 1) == "seen" then
+				break
+			end
+		end
+		assert(st.waiting and st.s == from and st.looked == 2 and st.v == 0)
+		assert(Run.follow(st, 2, 20, 1) == nil and st.waiting, "not with you on his bumper")
+		assert(Run.follow(st, 2, 80, 1) == "off")
+		-- Their cars in the race: always some way back of someone at speed, on top of someone who isn't.
+		assert(Run.chaser(38, 70, 1) < 70 and Run.chaser(10, 20, 1) < 20 and Run.chaser(200, 0, 1) > 60)
 	end)
 end
