@@ -204,6 +204,29 @@ return function(test)
 		end
 	end)
 
+	test("station 13: its rooms are under empty land, clear of every other hidden room", function()
+		local Landscape, Metro, Edge = require("../src/shared/Landscape"), require("../src/shared/Metro"), require("../src/shared/MetroEdge")
+		local Away = { require("../src/shared/LostValley"), require("../src/shared/Desert"), require("../src/shared/Snowcrest") }
+		-- (Whoever's ground it is would lift players up to it: client/LandCatch.)
+		for id, r in Rooms.ROOMS do
+			for x = r.x - r.half - 60, r.x + r.half + 60, 20 do
+				for z = r.z + r.z0 - 60, r.z + r.z1 + 60, 20 do
+					assert(math.max(math.abs(x), math.abs(z)) > Landscape.REACH, `{id} is under the countryside`)
+					assert(not Metro.inside(x, z) and not Edge.reachable(x, z), `{id} is under Velora`)
+					for _, land in Away do
+						assert(not land.near(x, z, 100), `{id} is under other land`)
+					end
+				end
+			end
+			for _, other in { require("../src/shared/SerpentRooms"), require("../src/shared/ValeCaves") } do
+				for name, o in other.ROOMS do
+					local apart = math.abs(o.x - r.x) > o.half + r.half + 100 or o.z + o.z0 > r.z + r.z1 + 100 or r.z + r.z0 > o.z + o.z1 + 100
+					assert(apart, `{id} is beside {name}`)
+				end
+			end
+		end
+	end)
+
 	test("station 13: rooms count in order", function()
 		assert(S.done(nil) == 0 and S.done({}) == 0)
 		assert(S.done({ ["station13.hall"] = 1 }) == 1)

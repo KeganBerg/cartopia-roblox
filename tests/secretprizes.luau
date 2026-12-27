@@ -34,6 +34,8 @@ local WANT = {
 	sandglass = { car = "dunewraith", aura = "sandveil", coins = 450000, gems = 4500, luck = 1.8 },
 	-- Station 13 (Kegan's "Build it as planned", 2026-12-27 12:54 UTC; the car and aura seen 16:47).
 	station13 = { car = "expresszero", aura = "nightsignal", coins = 500000, gems = 5000, luck = 1.8 },
+	-- Halloran's Lab (Kegan's "Build it as planned", 2026-12-27 12:56 UTC).
+	clifflab = { car = "upside", aura = "freefall", coins = 650000, gems = 6500, luck = 1.9 },
 	manor = { car = "phantasm", aura = "poltergeist", coins = 600000, gems = 6000, luck = 2 },
 	-- The Temple of the Stone Serpent (Kegan's "Build it as planned", 2026-12-27 12:55 UTC).
 	stoneserpent = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000, luck = 2 },

@@ -3540,6 +3540,22 @@ ____exports.CARS = {
         colors = {"#f2efe6", "#c9d4dc", "#bfe9ff"}
     },
     {
+        id = "upside",
+        name = "The Upside",
+        body = "upside",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 159,
+        grip = 131,
+        weight = 20,
+        skill = "smooth",
+        likes = {"library", "glasstower", "cinema"},
+        colors = {"#f4f3ee", "#23262b", "#7a4dff"}
+    },
+    {
         id = "magnate",
         name = "Magnate",
         body = "magnate",

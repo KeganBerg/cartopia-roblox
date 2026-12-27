@@ -52,6 +52,8 @@ local PRESETS = {
 	-- Under Snowcrest Peaks, the Comet Vault's rooms (client/Vale): Steamvale's cave, and the ice.
 	valeSteam = { bed = "sewer", music = "iceCaveMusic", calls = { "drip" } },
 	valeIce = { bed = "iceCave", music = "iceCaveMusic", calls = { "ice", "drip" } },
+	-- Halloran's Lab in the south cliffs (client/CliffLab): a low hum in the rock, slow glassy music.
+	cliffLab = { bed = "catacombs", music = "iceCaveMusic", calls = {} },
 	-- The Temple of the Stone Serpent (client/Serpent): dripping stone and low, far-off music.
 	serpent = { bed = "sewer", music = "iceCaveMusic", calls = { "drip" } },
 	-- Station 13 (client/StationThirteen): old tiles, a drip, the hum of the tunnels.

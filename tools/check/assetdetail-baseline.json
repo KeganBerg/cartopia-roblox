@@ -149,6 +149,12 @@
     "materials": 20,
     "colours": 133
   },
+  "clifflab": {
+    "bare": 0,
+    "perObject": 6.91,
+    "materials": 14,
+    "colours": 133
+  },
   "valley": {
     "bare": 0,
     "perObject": 4.57,

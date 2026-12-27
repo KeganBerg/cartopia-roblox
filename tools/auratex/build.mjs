@@ -291,6 +291,24 @@ function rails() {
 <g fill="#6b6259">${ties}</g><g fill="none"><circle r="43.2" stroke="#8d969b" stroke-width="2.2"/><circle r="34.8" stroke="#8d969b" stroke-width="2.2"/><circle r="43.2" stroke="#ffffff" stroke-width=".9"/><circle r="34.8" stroke="#ffffff" stroke-width=".9"/></g></svg>`
 }
 
+// A hex bolt, head up, its shank threaded (Free Fall): greys, so the game's tint keeps its shading.
+function bolt() {
+  let threads = ''
+  for (let i = 0; i < 6; i++) threads += `<path d="M-8 ${(-4 + i * 6.4).toFixed(1)} L8 ${(-1 + i * 6.4).toFixed(1)}"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
+<defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#8c8c8c"/><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#7a7a7a"/></linearGradient></defs>
+<path d="M-8 -10 L8 -10 L8 34 Q8 38 4 38 L-4 38 Q-8 38 -8 34 Z" fill="url(#s)"/><g stroke="#6a6a6a" stroke-width="2.2">${threads}</g>
+<path d="M-22 -26 Q-22 -31 -17 -31 L17 -31 Q22 -31 22 -26 L22 -13 Q22 -9 17 -9 L-17 -9 Q-22 -9 -22 -13 Z" fill="url(#s)"/>
+<path d="M-8 -31 L-8 -9 M9 -31 L9 -9" stroke="#8a8a8a" stroke-width="1.8"/><path d="M-18 -28 L18 -28" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity=".8"/></svg>`
+}
+
+// A chip of broken rock (Free Fall): three facets, lit from the upper left.
+function pebble() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
+<path d="M-30 6 L-19 -21 L6 -30 L28 -13 L31 9 L12 28 L-14 25 Z" fill="#9a9a9a" stroke="#9a9a9a" stroke-width="3" stroke-linejoin="round"/>
+<path d="M-19 -21 L6 -30 L28 -13 L4 -5 Z" fill="#ffffff"/><path d="M-30 6 L-19 -21 L4 -5 L-6 12 Z" fill="#d4d4d4"/><path d="M28 -13 L31 9 L12 28 L-6 12 L4 -5 Z" fill="#a6a6a6"/><path d="M-30 6 L-6 12 L12 28 L-14 25 Z" fill="#7c7c7c"/></svg>`
+}
+
 // ── The prize cards' rarity backgrounds (client/RarityBg) ─────────────────────────────────────
 // White, so the game tints them each rarity's colour. Every edge is soft (no hard lines), the
 // alpha is dithered so the faint outer glow never bands, and each picture fades to nothing well
@@ -663,6 +681,8 @@ const TEXTURES = [
   { key: 'shard', make: () => svgPng(shard(), 128) },
   { key: 'lens', make: () => svgPng(lens(), 128) },
   { key: 'rails', make: () => svgPng(rails(), 512) },
+  { key: 'bolt', make: () => svgPng(bolt(), 128) },
+  { key: 'pebble', make: () => svgPng(pebble(), 128) },
   { key: 'rays', make: raysOf(12, 1.6, 0) },
   { key: 'raysfine', make: raysOf(20, 4, 0.3) },
   { key: 'glow', make: glow },

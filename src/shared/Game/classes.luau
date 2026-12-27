@@ -70,6 +70,7 @@ local CLASS_OF_BODY = {
     silvercomet = "super",
     expresszero = "super",
     phantasm = "super",
+    upside = "super",
     magnate = "sport",
     tomorrow = "super",
     basilisk = "super",

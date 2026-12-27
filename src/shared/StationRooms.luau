@@ -48,11 +48,11 @@ do
 	local function room(id: string, x: number, y: number, z: number, half: number, z0: number, z1: number, low: number, high: number)
 		Rooms.ROOMS[id] = { x = x, y = y, z = z, half = half, z0 = z0, z1 = z1, low = low, high = high }
 	end
-	room("hall", -7000, -110, 6400, 40, -16, 112, -8, 40)
-	room("tunnel", -7120, -110, 6300, 20, -6, 216, -8, 30)
-	room("train", -7220, -110, 6200, 24, -20, 330, -12, 34)
-	room("cab", -7320, -110, 6400, 24, -14, 30, -10, 30)
-	room("depot", -7440, -110, 6400, 50, -8, 124, -8, 50)
+	room("hall", -7000, -110, 200, 40, -16, 112, -8, 40)
+	room("tunnel", -7120, -110, 100, 20, -6, 216, -8, 30)
+	room("train", -7220, -110, 0, 24, -20, 330, -12, 34)
+	room("cab", -7320, -110, 200, 24, -14, 30, -10, 30)
+	room("depot", -7440, -110, 200, 50, -8, 124, -8, 50)
 end
 function Rooms.where(x: number, y: number, z: number): string?
 	if y > -40 then

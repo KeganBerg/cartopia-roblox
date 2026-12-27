@@ -159,6 +159,7 @@ RollOdds.AURA_NAMES = {
 	timeslip = "Time Slip",
 	frosthalo = "Frost Halo",
 	nightsignal = "Night Signal",
+	freefall = "Free Fall",
 	emeraldcoil = "Emerald Coil",
 	undertow = "Undertow",
 	moonlight = "Moonlight",
@@ -354,6 +355,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "frosthalo", name = "Frost Halo", x = 0, color = "#a8f0ff", luck = 1.8, secret = true, cars = { "frosthalo" } },
 	-- Station 13's, the Citywide Mystery (Kegan approved the plan 2026-12-27, "Build it as planned": x1.8).
 	{ id = "nightsignal", name = "Night Signal", x = 0, color = "#1fd873", luck = 1.8, secret = true, cars = { "nightsignal" } },
+	-- The cliff lab's (Kegan approved the plan 2026-12-27, "Build it as planned": x1.9).
+	{ id = "freefall", name = "Free Fall", x = 0, color = "#a970ff", luck = 1.9, secret = true, cars = { "freefall" } },
 	-- The Temple of the Stone Serpent's (Kegan approved the plan 2026-12-27, "Build it as planned": x2).
 	{ id = "emeraldcoil", name = "Emerald Coil", x = 0, color = "#23d98a", luck = 2, secret = true, cars = { "emeraldcoil" } },
 	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan

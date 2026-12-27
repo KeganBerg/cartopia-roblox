@@ -32,6 +32,7 @@ local Temple = require(Shared:WaitForChild("IslandTemple")) :: any
 local Sandglass = require(Shared:WaitForChild("Sandglass")) :: any
 local SandglassCity = require(Shared:WaitForChild("SandglassCity")) :: any
 local ValeCaves = require(Shared:WaitForChild("ValeCaves")) :: any
+local CliffLab = require(Shared:WaitForChild("CliffLab")) :: any
 local SerpentRooms = require(Shared:WaitForChild("SerpentRooms")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 local Depths = require(Shared:WaitForChild("Depths")) :: any
@@ -186,8 +187,9 @@ function LandCatch.start()
 		if ValeCaves.inside(p.X, p.Y, p.Z) then
 			return
 		end
-		-- (Nor the Temple of the Stone Serpent's rooms under the Lost Valley: client/Serpent.)
-		if SerpentRooms.where(p.X, p.Y, p.Z) then
+		-- (Nor Halloran's Lab in the south cliffs, client/CliffLab catches its falls; nor the Temple
+		-- of the Stone Serpent's rooms under the Lost Valley: client/Serpent.)
+		if CliffLab.inside(p.X, p.Y, p.Z) or SerpentRooms.where(p.X, p.Y, p.Z) then
 			return
 		end
 		-- (Nor the Catacombs, deep under the sewer: shared/Catacombs catches its own falls.)

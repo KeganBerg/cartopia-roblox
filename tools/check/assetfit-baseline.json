@@ -124,6 +124,11 @@
     "zfight": 0,
     "hidden": 3
   },
+  "clifflab": {
+    "floating": 17,
+    "zfight": 57,
+    "hidden": 2
+  },
   "valley": {
     "floating": 112,
     "zfight": 0,
