@@ -132,6 +132,15 @@ function Panels.apply(model: Model, carId: string, panels: any, finish: string?,
 				end
 				built[z]:Destroy()
 			end
+			-- (A built car's hood pieces, its scoop say, go with the hood. Looked up now: builds come and go.)
+			local hood = own(panels.hood) and panels.hood.color and Paint.color(panels.hood.color, finish)
+			for _, i in hood and ((Catalog :: any).HOOD_PARTS or {})[carId] or {} do
+				local part = model:FindFirstChild(tostring(i))
+				if part and part:IsA("BasePart") and part:GetAttribute("Paint") then
+					Paint.copyFinish(part, like, hood)
+					part:SetAttribute("Paint", nil)
+				end
+			end
 			for _, i in drops do
 				local old = model:FindFirstChild(tostring(i))
 				if old then

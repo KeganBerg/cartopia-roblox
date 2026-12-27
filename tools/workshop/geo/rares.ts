@@ -143,9 +143,11 @@ export const RARES: Record<string, Rare> = {
       band(k, b, 'black', b.wz - b.R - 0.06, -b.wz + b.R + 0.06, () => b.low + 0.03, () => b.low + h * 0.3, 0.003)
       band(k, b, 'amber', b.wz - b.R - 0.06, -b.wz + b.R + 0.06, () => b.low + h * 0.345, () => b.low + h * 0.375, 0.003)
       // A ladder up the back beside the spare, to the rack.
+      // (Gone with the rack when a garage wing or light bar stands there.)
+      const racked = !fit.spoiler && (fit as { lights?: string }).lights !== 'roofbar'
       const y1 = b.top(b.roofR + 0.02), x0 = -b.tw + 0.03
-      for (const dx of [0, 0.075]) tube(k, 'black', [[x0 + dx, b.low + 0.12, b.tz - 0.035], [x0 + dx, b.deck, b.tz - 0.04], [x0 + dx, y1, b.roofR - 0.045], [x0 + dx, y1 + 0.035, b.roofR + 0.01]], 0.0055, 20, 6)
-      for (let i = 0; i < 6; i++) { const y = b.low + 0.15 + ((y1 - b.low - 0.18) * i) / 5, t = clamp((y - b.deck) / (y1 - b.deck), 0, 1); beam(k, 'black', [x0, y, b.tz - 0.038 + (b.roofR - b.tz - 0.006) * t], [x0 + 0.075, y, b.tz - 0.038 + (b.roofR - b.tz - 0.006) * t], 0.007) }
+      if (racked) for (const dx of [0, 0.075]) tube(k, 'black', [[x0 + dx, b.low + 0.12, b.tz - 0.035], [x0 + dx, b.deck, b.tz - 0.04], [x0 + dx, y1, b.roofR - 0.045], [x0 + dx, y1 + 0.035, b.roofR + 0.01]], 0.0055, 20, 6)
+      if (racked) for (let i = 0; i < 6; i++) { const y = b.low + 0.15 + ((y1 - b.low - 0.18) * i) / 5, t = clamp((y - b.deck) / (y1 - b.deck), 0, 1); beam(k, 'black', [x0, y, b.tz - 0.038 + (b.roofR - b.tz - 0.006) * t], [x0 + 0.075, y, b.tz - 0.038 + (b.roofR - b.tz - 0.006) * t], 0.007) }
     },
   },
   // Nordvik Wraith: a hypercar out of the north. A wing hung from two swan necks, a scoop on the
