@@ -647,6 +647,61 @@ type Piece = { g: number; group?: number; m: number[]; look: Look; spin?: number
 
 type Geo = { type: string; params: Record<string, unknown>; pos: number[]; idx: number[]; nrm?: number[]; col?: number[] }
 
+// A shape's numbers, rounded, and a hash of them (what makes two shapes the same). Every mod draws
+// the whole car again, so most shapes come round many times: one whose raw numbers have been read
+// before gets the same answer without rounding and writing them all out again (that was 4/10 of the
+// export's time). The last few hundred MB of them are kept.
+type Read = { sum: string; geo: Geo }
+const shapesRead = new Map<string, Read>()
+let shapesHeld = 0
+const HOLD = 24e6 // numbers
+function readShape(g: BufferGeometry): Read {
+  const params = { ...((g as { parameters?: Record<string, unknown> }).parameters ?? {}) }
+  // Material groups: which triangles each material slot draws.
+  const groups = g.groups.map((x) => ({ start: x.start, count: x.count, materialIndex: x.materialIndex ?? 0 }))
+  const raw = createHash('sha1').update(JSON.stringify([g.type, params, groups]))
+  let plain = true
+  let numbers = 0
+  for (const a of [g.getAttribute('position'), g.index, g.getAttribute('normal'), g.getAttribute('color')]) {
+    if (!a) {
+      raw.update('|none')
+      continue
+    }
+    const list = (a as { array?: ArrayBufferView & { length: number } }).array
+    if (!(a as { isBufferAttribute?: boolean }).isBufferAttribute || !ArrayBuffer.isView(list)) {
+      plain = false // (numbers shared between attributes: read the long way)
+      break
+    }
+    raw.update(`|${list.constructor.name},${a.itemSize},${a.count},${a.normalized}|`).update(new Uint8Array(list.buffer, list.byteOffset, list.byteLength))
+    numbers += list.length
+  }
+  const key = plain ? raw.digest('hex') : ''
+  const before = plain ? shapesRead.get(key) : undefined
+  if (before) return before
+  const pos = g.getAttribute('position')
+  const p: number[] = []
+  for (let i = 0; i < pos.count; i++) p.push(r4(pos.getX(i)), r4(pos.getY(i)), r4(pos.getZ(i)))
+  const idx: number[] = g.index ? Array.from(g.index.array as ArrayLike<number>) : Array.from({ length: pos.count }, (_, i) => i)
+  const n = g.getAttribute('normal')
+  const nrm: number[] | undefined = n ? [] : undefined
+  if (n && nrm) for (let i = 0; i < n.count; i++) nrm.push(r4(n.getX(i)), r4(n.getY(i)), r4(n.getZ(i)))
+  const c = g.getAttribute('color')
+  const col: number[] | undefined = c ? [] : undefined
+  if (c && col) for (let i = 0; i < c.count; i++) col.push(r4(c.getX(i)), r4(c.getY(i)), r4(c.getZ(i)))
+  const sum = createHash('sha1').update(JSON.stringify([g.type, params, p, idx, nrm, col, groups])).digest('hex')
+  const geo = { type: g.type, params, pos: p, idx, nrm, col, groups } as Geo
+  const shape = { sum, geo }
+  if (plain) {
+    if (shapesHeld > HOLD) {
+      shapesRead.clear()
+      shapesHeld = 0
+    }
+    shapesRead.set(key, shape)
+    shapesHeld += numbers
+  }
+  return shape
+}
+
 // Per list of shapes: the same shape drawn again maps to the id it already has in that list.
 const sameShapes = new WeakMap<Geo[], Map<string, number>>()
 function walk(root: Object3D, geos: Map<BufferGeometry, number>, geoList: Geo[]) {
@@ -658,28 +713,13 @@ function walk(root: Object3D, geos: Map<BufferGeometry, number>, geoList: Geo[])
     if (id !== undefined) return id
     const pos = g.getAttribute('position')
     if (!pos) return -1
-    const p: number[] = []
-    for (let i = 0; i < pos.count; i++) p.push(r4(pos.getX(i)), r4(pos.getY(i)), r4(pos.getZ(i)))
-    const idx: number[] = g.index ? Array.from(g.index.array as ArrayLike<number>) : Array.from({ length: pos.count }, (_, i) => i)
-    const n = g.getAttribute('normal')
-    const nrm: number[] | undefined = n ? [] : undefined
-    if (n && nrm) for (let i = 0; i < n.count; i++) nrm.push(r4(n.getX(i)), r4(n.getY(i)), r4(n.getZ(i)))
-    const c = g.getAttribute('color')
-    const col: number[] | undefined = c ? [] : undefined
-    if (c && col) for (let i = 0; i < c.count; i++) col.push(r4(c.getX(i)), r4(c.getY(i)), r4(c.getZ(i)))
-    const params = { ...((g as { parameters?: Record<string, unknown> }).parameters ?? {}) }
-    // Material groups: which triangles each material slot draws.
-    const groups = g.groups.map((x) => ({ start: x.start, count: x.count, materialIndex: x.materialIndex ?? 0 }))
-    // Each render makes its shapes afresh: the same shape drawn again (a building at its next
-    // level) is kept once, so its pieces compare equal.
-    const sum = createHash('sha1').update(JSON.stringify([g.type, params, p, idx, nrm, col, groups])).digest('hex')
+    const { sum, geo } = readShape(g)
     let sameShape = sameShapes.get(geoList)
     if (!sameShape) sameShapes.set(geoList, (sameShape = new Map()))
     id = sameShape.get(sum)
     if (id === undefined) {
       id = geoList.length
-      geoList.push({ type: g.type, params, pos: p, idx, nrm, col })
-      ;(geoList[id] as Geo & { groups?: { start: number; count: number; materialIndex: number }[] }).groups = groups
+      geoList.push(geo)
       sameShape.set(sum, id)
     }
     geos.set(g, id)
@@ -2616,7 +2656,9 @@ it('exports every building and car', async () => {
   // in as the cars are drawn. None in a checkout tools/interiors/apply.mjs hasn't patched.
   const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN ?? {}
   writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
-}, 3_600_000)
+  // (Two hours at most: it took 48 to 52 minutes in the publishes of 2026-12-27, a little more with
+  // every new car.)
+}, 7_200_000)
 
 // Keep these referenced so tree-shaking type checks don't complain.
 void Quaternion
