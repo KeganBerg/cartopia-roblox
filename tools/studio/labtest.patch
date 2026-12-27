@@ -1,5 +1,5 @@
 diff --git a/src/server/Advent.luau b/src/server/Advent.luau
-index e822584..1cae11e 100644
+index e8225840..1cae11e9 100644
 --- a/src/server/Advent.luau
 +++ b/src/server/Advent.luau
 @@ -264,7 +264,7 @@ end
@@ -12,7 +12,7 @@ index e822584..1cae11e 100644
  	pcall(function()
  		store = DataStoreService:GetDataStore(Advent.STORE)
 diff --git a/src/server/BarnFinds.luau b/src/server/BarnFinds.luau
-index 8ec35b8..f786e44 100644
+index 8ec35b83..f786e44e 100644
 --- a/src/server/BarnFinds.luau
 +++ b/src/server/BarnFinds.luau
 @@ -227,7 +227,7 @@ export type RobloxMods = {
@@ -25,7 +25,7 @@ index 8ec35b8..f786e44 100644
  	local ProximityPromptService = game:GetService("ProximityPromptService")
  	local HttpService = game:GetService("HttpService")
 diff --git a/src/server/BossClaims.luau b/src/server/BossClaims.luau
-index 81f281d..2f88e5c 100644
+index 81f281d4..2f88e5c5 100644
 --- a/src/server/BossClaims.luau
 +++ b/src/server/BossClaims.luau
 @@ -146,7 +146,7 @@ end
@@ -38,7 +38,7 @@ index 81f281d..2f88e5c 100644
  	local ok, ds = pcall(function()
  		return DataStoreService:GetDataStore(BossClaims.STORE)
 diff --git a/src/server/BuildVotes.luau b/src/server/BuildVotes.luau
-index f777d8b..a977016 100644
+index f777d8bf..a9770163 100644
 --- a/src/server/BuildVotes.luau
 +++ b/src/server/BuildVotes.luau
 @@ -244,7 +244,7 @@ end
@@ -51,7 +51,7 @@ index f777d8b..a977016 100644
  		store = DataStoreService:GetDataStore(BV.STORE)
  	end)
 diff --git a/src/server/Business.luau b/src/server/Business.luau
-index 4d74906..b4c678d 100644
+index 4d74906c..b4c678d4 100644
 --- a/src/server/Business.luau
 +++ b/src/server/Business.luau
 @@ -1470,7 +1470,7 @@ export type RobloxMods = {
@@ -64,7 +64,7 @@ index 4d74906..b4c678d 100644
  	local TextService = game:GetService("TextService")
  	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 diff --git a/src/server/CliffLab.luau b/src/server/CliffLab.luau
-index adb5190..9af53a4 100644
+index 2eb19a7f..08ffd301 100644
 --- a/src/server/CliffLab.luau
 +++ b/src/server/CliffLab.luau
 @@ -293,7 +293,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
@@ -77,7 +77,7 @@ index adb5190..9af53a4 100644
  	local self = Server.new({
  		sideQuests = opts.sideQuests,
 diff --git a/src/server/Codes.luau b/src/server/Codes.luau
-index 32393ca..c38fad6 100644
+index 32393caa..c38fad68 100644
 --- a/src/server/Codes.luau
 +++ b/src/server/Codes.luau
 @@ -536,7 +536,7 @@ function Codes.roblox(universeId: number, pay: (userId: number, reward: Reward,
@@ -90,7 +90,7 @@ index 32393ca..c38fad6 100644
  	local mem: { [string]: any } = {}
  	local codes = Codes.new({
 diff --git a/src/server/Depths.luau b/src/server/Depths.luau
-index 63da2da..238f488 100644
+index 63da2dac..238f4884 100644
 --- a/src/server/Depths.luau
 +++ b/src/server/Depths.luau
 @@ -630,7 +630,7 @@ end
@@ -103,7 +103,7 @@ index 63da2da..238f488 100644
  	pcall(function()
  		store = DataStoreService:GetDataStore(Server.STORE)
 diff --git a/src/server/Events.luau b/src/server/Events.luau
-index 3030a00..3e1edcb 100644
+index 3030a00f..3e1edcb9 100644
 --- a/src/server/Events.luau
 +++ b/src/server/Events.luau
 @@ -637,7 +637,7 @@ end
@@ -116,7 +116,7 @@ index 3030a00..3e1edcb 100644
  	local store, info = nil, nil
  	pcall(function()
 diff --git a/src/server/ExplorerBook.luau b/src/server/ExplorerBook.luau
-index 17fe456..9874c22 100644
+index 17fe456c..9874c22c 100644
 --- a/src/server/ExplorerBook.luau
 +++ b/src/server/ExplorerBook.luau
 @@ -304,7 +304,7 @@ export type Mods = {
@@ -130,7 +130,7 @@ index 17fe456..9874c22 100644
  
 diff --git a/src/server/FakeStore.luau b/src/server/FakeStore.luau
 new file mode 100644
-index 0000000..dc0879f
+index 00000000..dc0879f3
 --- /dev/null
 +++ b/src/server/FakeStore.luau
 @@ -0,0 +1,51 @@
@@ -186,7 +186,7 @@ index 0000000..dc0879f
 +function F:GetRequestBudgetForRequestType() return 1000 end
 +return F
 diff --git a/src/server/Fishing.luau b/src/server/Fishing.luau
-index 337daca..c78a9e8 100644
+index 337daca4..c78a9e82 100644
 --- a/src/server/Fishing.luau
 +++ b/src/server/Fishing.luau
 @@ -572,7 +572,7 @@ export type RobloxMods = {
@@ -199,7 +199,7 @@ index 337daca..c78a9e8 100644
  	pcall(function()
  		store = DataStoreService:GetDataStore(Shared.STORE)
 diff --git a/src/server/GoldenKeys.luau b/src/server/GoldenKeys.luau
-index 09dc5b5..b1aa6f5 100644
+index 09dc5b58..b1aa6f57 100644
 --- a/src/server/GoldenKeys.luau
 +++ b/src/server/GoldenKeys.luau
 @@ -166,7 +166,7 @@ end
@@ -212,7 +212,7 @@ index 09dc5b5..b1aa6f5 100644
  
  	local store: Store? = nil
 diff --git a/src/server/IslandRaces.luau b/src/server/IslandRaces.luau
-index 65bebb7..da60f01 100644
+index 65bebb7d..da60f01c 100644
 --- a/src/server/IslandRaces.luau
 +++ b/src/server/IslandRaces.luau
 @@ -283,7 +283,7 @@ local function build(Races: any, cfg: Cfg): any
@@ -225,7 +225,7 @@ index 65bebb7..da60f01 100644
  
  		local self = Server.new()
 diff --git a/src/server/JoinStats.luau b/src/server/JoinStats.luau
-index 9c9f866..8f41a68 100644
+index 9c9f866c..8f41a682 100644
 --- a/src/server/JoinStats.luau
 +++ b/src/server/JoinStats.luau
 @@ -9,7 +9,7 @@
@@ -239,7 +239,7 @@ index 9c9f866..8f41a68 100644
  local JoinSample = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("JoinSample")) :: any
 diff --git a/src/server/LabDo.luau b/src/server/LabDo.luau
 new file mode 100644
-index 0000000..2145b73
+index 00000000..de383cca
 --- /dev/null
 +++ b/src/server/LabDo.luau
 @@ -0,0 +1,35 @@
@@ -278,8 +278,21 @@ index 0000000..2145b73
 +	for _, p in P:GetPlayers() do hook(p) end
 +end
 +return M
+diff --git a/src/server/LineZero.luau b/src/server/LineZero.luau
+index e5b6c2cb..9094dc50 100644
+--- a/src/server/LineZero.luau
++++ b/src/server/LineZero.luau
+@@ -288,7 +288,7 @@ end
+ 
+ function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId: number, coins: number, gems: number) -> boolean, page: (userId: number, key: string) -> () }): Server
+ 	local Players = game:GetService("Players")
+-	local DataStoreService = game:GetService("DataStoreService")
++	local DataStoreService = (require(game:GetService("ServerScriptService"):FindFirstChild("FakeStore", true)) :: any)
+ 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 	local HttpService = game:GetService("HttpService")
+ 	local RunService = game:GetService("RunService")
 diff --git a/src/server/LiveEvents.luau b/src/server/LiveEvents.luau
-index 448c104..08f6e78 100644
+index 448c1042..08f6e782 100644
 --- a/src/server/LiveEvents.luau
 +++ b/src/server/LiveEvents.luau
 @@ -306,7 +306,7 @@ function LiveEvents.roblox(): LiveEvents
@@ -292,7 +305,7 @@ index 448c104..08f6e78 100644
  	local live: LiveEvents
  	live = LiveEvents.new({
 diff --git a/src/server/LoginRewards.luau b/src/server/LoginRewards.luau
-index f15b66c..b623224 100644
+index f15b66cc..b623224e 100644
 --- a/src/server/LoginRewards.luau
 +++ b/src/server/LoginRewards.luau
 @@ -194,7 +194,7 @@ end
@@ -305,7 +318,7 @@ index f15b66c..b623224 100644
  	pcall(function()
  		store = DataStoreService:GetDataStore(Login.STORE)
 diff --git a/src/server/Raceway.luau b/src/server/Raceway.luau
-index 3addb9c..d2476d3 100644
+index 3addb9ce..d2476d3c 100644
 --- a/src/server/Raceway.luau
 +++ b/src/server/Raceway.luau
 @@ -362,7 +362,7 @@ end
@@ -318,7 +331,7 @@ index 3addb9c..d2476d3 100644
  	local names: { [number]: string } = {}
  	local cache: { at: number, rows: { any } }? = nil
 diff --git a/src/server/Reminders.luau b/src/server/Reminders.luau
-index 85c6296..5d1560c 100644
+index 85c62967..5d1560c3 100644
 --- a/src/server/Reminders.luau
 +++ b/src/server/Reminders.luau
 @@ -50,7 +50,7 @@ end
@@ -331,7 +344,7 @@ index 85c6296..5d1560c 100644
  	if Reminders.MESSAGE_ID ~= "" then
  		pcall(function()
 diff --git a/src/server/SideQuests.luau b/src/server/SideQuests.luau
-index 5ad0a5f..292960d 100644
+index 5ad0a5fe..292960de 100644
 --- a/src/server/SideQuests.luau
 +++ b/src/server/SideQuests.luau
 @@ -479,7 +479,7 @@ end
@@ -344,7 +357,7 @@ index 5ad0a5f..292960d 100644
  	local clock = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("clock")) :: any
  	local Lantern = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Lantern")) :: any
 diff --git a/src/server/SkiRuns.luau b/src/server/SkiRuns.luau
-index 2fe86a1..3ed2552 100644
+index 2fe86a1f..3ed2552a 100644
 --- a/src/server/SkiRuns.luau
 +++ b/src/server/SkiRuns.luau
 @@ -230,7 +230,7 @@ function Server.start(remotes: Instance, opts: Opts)
@@ -357,7 +370,7 @@ index 2fe86a1..3ed2552 100644
  
  	local self = Server.new()
 diff --git a/src/server/Storms.luau b/src/server/Storms.luau
-index 285f40e..8eb0017 100644
+index 285f40ed..8eb00174 100644
 --- a/src/server/Storms.luau
 +++ b/src/server/Storms.luau
 @@ -586,7 +586,7 @@ export type RobloxMods = {
@@ -370,7 +383,7 @@ index 285f40e..8eb0017 100644
  	pcall(function()
  		store = DataStoreService:GetDataStore(Server.STORE)
 diff --git a/src/server/TrackLab.luau b/src/server/TrackLab.luau
-index 1837c93..9a2afef 100644
+index 1837c930..9a2afefa 100644
 --- a/src/server/TrackLab.luau
 +++ b/src/server/TrackLab.luau
 @@ -1164,7 +1164,7 @@ export type RobloxMods = {
@@ -383,7 +396,7 @@ index 1837c93..9a2afef 100644
  	local Lab = require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrackLab")) :: any
  	local store: any = nil
 diff --git a/src/server/TreasureHunt.luau b/src/server/TreasureHunt.luau
-index 7a88948..d6f6c06 100644
+index 7a889486..d6f6c06d 100644
 --- a/src/server/TreasureHunt.luau
 +++ b/src/server/TreasureHunt.luau
 @@ -235,7 +235,7 @@ end
@@ -396,7 +409,7 @@ index 7a88948..d6f6c06 100644
  	local ProximityPromptService = game:GetService("ProximityPromptService")
  	local HttpService = game:GetService("HttpService")
 diff --git a/src/server/Trials.luau b/src/server/Trials.luau
-index 1fef027..6b8a638 100644
+index 1fef0275..6b8a6382 100644
 --- a/src/server/Trials.luau
 +++ b/src/server/Trials.luau
 @@ -545,7 +545,7 @@ end
@@ -409,7 +422,7 @@ index 1fef027..6b8a638 100644
  	local Gates = require(script.Parent.TrialGates) :: any
  	local QuestHooks = require(script.Parent.QuestHooks) :: any
 diff --git a/src/server/Workshop.luau b/src/server/Workshop.luau
-index 605d7dd..67e7904 100644
+index 605d7ddd..67e79048 100644
 --- a/src/server/Workshop.luau
 +++ b/src/server/Workshop.luau
 @@ -328,7 +328,7 @@ end
@@ -422,7 +435,7 @@ index 605d7dd..67e7904 100644
  	local Players = game:GetService("Players")
  	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 diff --git a/src/server/init.server.luau b/src/server/init.server.luau
-index 723afb1..f729b4b 100644
+index 4ce8725a..ff5baa6d 100644
 --- a/src/server/init.server.luau
 +++ b/src/server/init.server.luau
 @@ -38,7 +38,7 @@
@@ -443,7 +456,7 @@ index 723afb1..f729b4b 100644
  			GetIn.racing = function(player: Player): boolean
  				return racing(player) or lab:busy(player.UserId)
 diff --git a/src/shared/Game/clock.luau b/src/shared/Game/clock.luau
-index 9e7486d..4c7bc6a 100644
+index 9e7486d9..4c7bc6a6 100644
 --- a/src/shared/Game/clock.luau
 +++ b/src/shared/Game/clock.luau
 @@ -14,13 +14,7 @@ local __ns___hours_1 = require("./hours")
