@@ -37,6 +37,7 @@ local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
+local CaseBoard = shared("CaseBoard")
 local PropDetail = shared("PropDetail")
 local DistrictKit = shared("DistrictKit")
 local Museum = shared("Museum")
@@ -1671,6 +1672,10 @@ end
 -- Velora Metro: a subway entrance in every park, beside the path in from its -v street, its way
 -- in facing the path (StreetKit.subway; client/Popups/Subway rides between them).
 local KIOSK = { 8, -146 } -- its front edge's middle, in the park's frame
+-- Whether a spot on Velora Square's lawn is where Detective Quill's case board stands (no trees).
+local function byCaseBoard(u: number, v: number): boolean
+	return (u - CaseBoard.U) ^ 2 + (v - CaseBoard.V) ^ 2 < CaseBoard.CLEAR ^ 2
+end
 local function titled(s: string): string
 	local t = string.gsub(string.lower(s), "(%a)([%w]*)", function(a: string, b: string): string
 		return string.upper(a) .. b
@@ -1933,6 +1938,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 			end
 		end
 		-- Trees out in each corner of the lawn, between the loop and the hedge.
+		local square = b.square
 		for q, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 			for t = 1, 3 do
 				local a = 112 + 34 * hash(seed, 300 + q * 7 + t)
@@ -1943,6 +1949,9 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 				end
 				if math.abs(c[1] * tu - (KIOSK[1] + 6)) < 16 and math.abs(c[2] * tv - KIOSK[2]) < 16 then
 					continue -- (the subway entrance stands here)
+				end
+				if square and byCaseBoard(c[1] * tu, c[2] * tv) then
+					continue
 				end
 				prop(if hash(seed, 360 + q * 7 + t) < 0.35 then "pine@1" else "tree@1", c[1] * tu, c[2] * tv, curb + 0.4, hash(seed, 380 + q * 7 + t) * math.pi * 2, { scale = 1.1 + 0.5 * hash(seed, 390 + q * 7 + t), reach = 900 })
 			end
@@ -1982,7 +1991,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 			local a = k / 14 * math.pi * 2
 			local r = inner * (0.55 + 0.3 * hash(seed, 200 + k))
 			local tu, tv = math.cos(a) * r, math.sin(a) * r
-			if math.abs(tu) < 10 or math.abs(tv) < 10 or (math.abs(tu - (KIOSK[1] + 6)) < 16 and math.abs(tv - KIOSK[2]) < 16) then
+			if math.abs(tu) < 10 or math.abs(tv) < 10 or (math.abs(tu - (KIOSK[1] + 6)) < 16 and math.abs(tv - KIOSK[2]) < 16) or (b.square and byCaseBoard(tu, tv)) then
 				continue
 			end
 			prop(if hash(seed, 260 + k) < 0.3 then "pine@1" else "tree@1", tu, tv, curb + 0.4, hash(seed, 230 + k) * math.pi * 2, { scale = 1.2 + 0.5 * hash(seed, 240 + k), reach = 900 })
@@ -2007,6 +2016,8 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 			-- The city's sign, at the square's corner by the highway's end, facing the way in (-v).
 			local su, sv = -inner + 27.2, -inner + 27.2 -- (its ends clear of the hedges)
 			table.insert(out, { n = "Sign", s = "Block", u = su, y = SINK + curb + 10, v = sv, w = 60, h = 13, d = 2, ry = math.pi / 4, c = "#1e3a5f", lod = "both", solid = true, text = Metro.NAME })
+			-- Detective Quill's case board, by the path up from the subway (shared/CaseBoard).
+			CaseBoard.pieces(out, SINK + curb + 0.4, winter)
 		end
 	end
 	if not b.park and #b.lots == 1 then

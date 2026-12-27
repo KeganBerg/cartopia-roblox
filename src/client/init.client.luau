@@ -263,6 +263,10 @@ step("IslandTemple")
 -- secret garage (client/Mansion).
 require(script.Mansion).start()
 step("Mansion")
+-- The Citywide Mystery, "Line Zero": Detective Quill and her case board in Velora Square, the subway
+-- stations' maps, the lost carriage's tags and hatch (client/LineZero).
+require(script.LineZero).start()
+step("LineZero")
 require(script.TownSquare).start()
 step("TownSquare")
 require(script.GetIn).start()

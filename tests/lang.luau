@@ -56,6 +56,15 @@ return function(test)
 		assert(not string.find(Translate.nodots(es_line), "\xC2\xB7", 1, true), es_line)
 	end)
 
+	test("lang: the case board's lines with a number or a name", function()
+		local Extra = require("../src/shared/I18nExtra")
+		local c = Translate.compile({ Extra.es }, Extra.pats.es)
+		assert(Translate.text(c, "3 of 10 letters") == "3 de 10 letras")
+		assert(Translate.text(c, "Read the map at Bank St station first.") == "Primero lee el mapa de la estación Bank St.")
+		assert(Translate.text(c, "Opens in 6d 4h") == "Abre en 6d 4h")
+		assert(Translate.text(c, "Not right. Try again in 20s") == "No es así. Prueba en 20s")
+	end)
+
 	test("lang: the Roblox-only lines are in Spanish and Portuguese alike", function()
 		local Extra = require("../src/shared/I18nExtra")
 		for lang, other in { es = "pt", pt = "es" } do
@@ -71,6 +80,11 @@ return function(test)
 			end
 			if n < 20 then
 				error(`{lang}: only {n} lines`)
+			end
+			-- The lines with a gap: the same ones in both, each found by a word of its own.
+			assert(#Extra.pats[lang] == #Extra.pats[other])
+			for i, p in Extra.pats[lang] do
+				assert(p[2] == Extra.pats[other][i][2] and string.find(string.lower(p[2]), p[1], 1, true), p[2])
 			end
 		end
 	end)

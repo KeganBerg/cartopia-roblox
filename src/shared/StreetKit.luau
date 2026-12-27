@@ -211,11 +211,12 @@ function StreetKit.subway(out: { Piece }, u: number, v: number, y: number, turn:
 	for _, c in { { -1, 0.3 }, { 1, 0.3 }, { -1, D - 0.3 }, { 1, D - 0.3 } } do
 		put({ n = "SubwayPost", s = "Block", y = y + P + H / 2, w = 0.6, h = H, d = 0.6, c = green, m = "Metal", solid = true }, c[1] * (W / 2 - 0.3), c[2])
 	end
+	-- (Its panes are clear plastic: Roblox leaves out whatever lettering is behind real Glass.)
 	for _, sd in { -1, 1 } do
-		put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = 0.15, h = H - 0.6, d = D - 1.2, c = "#a9c7d6", m = "Glass", t = 0.5, solid = true }, sd * (W / 2 - 0.3), D / 2)
+		put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = 0.15, h = H - 0.6, d = D - 1.2, c = "#a9c7d6", m = "SmoothPlastic", t = 0.5, solid = true }, sd * (W / 2 - 0.3), D / 2)
 		put({ n = "SubwayRail", s = "Block", y = y + P + 3, w = 0.18, h = 0.18, d = D - 4, c = green, m = "Metal", lod = "fine" }, sd * (WELL + 0.6), 3 + (D - 4) / 2)
 	end
-	put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = W - 1.2, h = H - 0.6, d = 0.15, c = "#a9c7d6", m = "Glass", t = 0.5 }, 0, D - 0.3)
+	put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = W - 1.2, h = H - 0.6, d = 0.15, c = "#a9c7d6", m = "SmoothPlastic", t = 0.5 }, 0, D - 0.3)
 	put({ n = "SubwayRoof", s = "Block", y = y + P + H + 0.3, w = W + 1, h = 0.6, d = D + 1, c = green, m = "Metal", solid = true }, 0, D / 2)
 	if winter then
 		put({ n = "SubwayRoofSnow", s = "Block", y = y + P + H + 0.75, w = W + 0.8, h = 0.3, d = D + 0.8, c = "#eef2f5", m = "Snow" }, 0, D / 2)
@@ -227,8 +228,9 @@ function StreetKit.subway(out: { Piece }, u: number, v: number, y: number, turn:
 		put({ n = "SubwayGlobePost", s = "Cylinder", y = y + 4, w = 8, h = 0.45, d = 0.45, rz = math.pi / 2, c = green, m = "Metal", solid = true }, sd * (W / 2 + 1.2), -0.8)
 		put({ n = "SubwayGlobe", s = "Ball", y = y + 8.6, w = 1.6, h = 1.6, d = 1.6, c = "#e8f5e9", m = "Glass", t = 0.1, lamp = "#b9f6ca" }, sd * (W / 2 + 1.2), -0.8)
 	end
-	-- The route map inside, on the glass by the way down (close up only).
-	put({ n = "SubwayMap", s = "Block", y = y + P + 4, w = 0.2, h = 3.4, d = 4.4, c = "#f5f5f5", m = "SmoothPlastic", lod = "fine" }, -(W / 2 - 0.6), 3.2)
+	-- The route map inside, on the glass by the way down, over the handrail (close up only;
+	-- client/LineZero draws it).
+	put({ n = "SubwayMap", s = "Block", y = y + P + 5.3, w = 0.2, h = 3.4, d = 4.4, c = "#f5f5f5", m = "SmoothPlastic", lod = "fine" }, -(W / 2 - 0.6), 3.2)
 end
 
 -- A festoon of bulbs hung across a street from (u0, v0) to (u1, v1), y over the lamp's foot at

@@ -68,6 +68,7 @@ local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
 local BarnSheds = require(Shared:WaitForChild("BarnSheds")) :: any
 local BarnShed = require(Shared:WaitForChild("BarnShed")) :: any
+local LostCarriage = require(Shared:WaitForChild("LostCarriage")) :: any
 local Storms = require(Shared:WaitForChild("Storms")) :: any
 local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
 local Facades = require(script.Parent.Facades)
@@ -342,11 +343,13 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 				font = f
 			end
 		end
+		-- (Pixels a stud: more, `px`, on small words read up close.)
+		local px = p.px or 20
 		for _, face in (if p.both then { Enum.NormalId.Front, Enum.NormalId.Back } else { Enum.NormalId.Front }) do
 			local gui = Instance.new("SurfaceGui")
 			gui.Face = face
 			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			gui.PixelsPerStud = 20
+			gui.PixelsPerStud = px
 			if p.glow then
 				-- Lit letters: not shaded by the sun, bright at night.
 				gui.LightInfluence = 0
@@ -359,7 +362,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			label.TextScaled = true
 			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 			label.FontFace = font
-			local outline = if p.ts == "none" then 0 else SignText.outline(p.h * 20, p.tw or (if p.ts then 2 else 6))
+			local outline = if p.ts == "none" then 0 else SignText.outline(p.h * px, p.tw or (if p.ts then 2 else 6))
 			if outline > 0 then
 				local stroke = Instance.new("UIStroke")
 				stroke.Thickness = outline
@@ -367,7 +370,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 				stroke.Parent = label
 			end
 			-- A clear margin round the words (and their outline) on every sign (shared/SignText).
-			local px, py = SignText.inset(p.w * 20, p.h * 20, p.pad, outline)
+			local px, py = SignText.inset(p.w * px, p.h * px, p.pad, outline)
 			local pad = Instance.new("UIPadding")
 			pad.PaddingTop = UDim.new(0, py)
 			pad.PaddingBottom = UDim.new(0, py)
@@ -616,6 +619,25 @@ function Farmland.start()
 				blades = {},
 				moving = {},
 				tag = `shed:{s.id}`,
+			})
+		end
+		-- The Line Zero carriage behind Wildflower Farm (shared/LostCarriage), drawn like a farm.
+		do
+			local S = LostCarriage.SITE
+			local at = Vector3.new(S.x, S.y, S.z)
+			local frame = CFrame.new(at) * CFrame.Angles(0, S.yaw, 0)
+			table.insert(farms, {
+				at = at,
+				frame = frame,
+				make = function()
+					return LostCarriage.pieces(Catalog.SEASON, function(u: number, v: number): number
+						local p = frame * Vector3.new(u, 0, v)
+						return Landscape.sample(p.X, p.Z).h - S.y
+					end)
+				end,
+				blades = {},
+				moving = {},
+				tag = "lostcarriage",
 			})
 		end
 		-- The camps at the foot of the rim's cliffs (shared/Landscape.CAMPS), drawn like farms.
