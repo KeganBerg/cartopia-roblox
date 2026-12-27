@@ -39,7 +39,7 @@ local function build(pieces, frame, keep)
 	for _, p in pieces do
 		if p.lod ~= "mid" and not p.who and (not keep or keep(p)) then
 			local ok, part = pcall(Farmland.makePart, p, frame)
-			if ok and part and part.Transparency < 1 then
+			if ok and part and (part.Transparency < 1 or p.text) then
 				table.insert(out, Gui.partOf(part))
 			elseif not ok then
 				print(p.n, part)
@@ -88,6 +88,25 @@ do
 		end
 	end
 end
+-- What client/LineZero draws on the cork and a station's map (linezerocards' boardart and mapart6
+-- pictures: pass them in the scene's `textures` as "board" and "map", data: URLs).
+local function picture(at, w, h, d, image)
+	local g = Instance.new("Part")
+	g.Size = Vector3.new(w, h, d)
+	g.CFrame = at
+	g.Transparency = 1
+	local p = Gui.partOf(g)
+	p.picture = { image = image, face = "Front" }
+	table.insert(square, p)
+end
+do
+	local B = emu.require(SH.CaseBoard).FACE
+	local function at(o)
+		return CFrame.new(o.x, o.y, o.z) * CFrame.Angles(0, o.yaw, 0)
+	end
+	picture(at(P.board) * CFrame.new(0, B.y, B.b - 0.02), B.w, B.h, 0.04, "board")
+	picture(at(P.maps[6]), 4.4, 3.4, 0.26, "map")
+end
 -- The carriage, the farm behind it.
 local S = LostCarriage.SITE
 local frame = CFrame.new(S.x, S.y, S.z) * CFrame.Angles(0, S.yaw, 0)
@@ -96,6 +115,9 @@ add(field, build(LostCarriage.pieces(season, function(u, v)
 	local p = frame * Vector3.new(u, 0, v)
 	return Landscape.sample(p.X, p.Z).h - S.y
 end), frame))
+-- (This player's own tags, cards and hatch; STATE=before or open for the other two ways it's seen.)
+local state = process.env.STATE
+add(field, build(emu.require(client.LineZero).carriage({ solved = { true, state == "open", false, false }, luggage = if state == "before" then nil else LineZero.luggage(4242) }), frame))
 local farm = Landscape.FARMS[S.farm]
 add(field, build(FarmProps.pieces(farm.kind, farm.seed, season), CFrame.fromMatrix(Vector3.new(farm.x, farm.y - FarmProps.SINK, farm.z), Vector3.new(farm.ax, 0, farm.az), Vector3.yAxis)))
 

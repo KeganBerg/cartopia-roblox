@@ -176,6 +176,16 @@ function CityRoute.places(): { Place }
 			add("parcel", "Velora Parcel Co.", "📦", "parcel", d.x, d.z, su, sv)
 		end
 	end
+	-- Detective Quill's case board in Velora Square (shared/CaseBoard, the Citywide Mystery): its stop
+	-- on the street nearest it.
+	do
+		local okL, LineZero = pcall(shared, "LineZero")
+		if okL and LineZero then
+			local b = LineZero.places().board
+			local su, sv = Metro.toCity(b.x, b.z)
+			add("caseboard", "Case Board", "🔍", "caseboard", b.x, b.z, su, sv)
+		end
+	end
 	-- The subway stations (their parks): stop on the street by the station's way in.
 	for _, st in Metro.stations() do
 		local su, sv = Metro.toCity(st.x, st.z)

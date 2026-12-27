@@ -354,7 +354,7 @@ local STOPS = {
 	{ x = 760, y = 190, side = -1 },
 }
 Art.STOPS = STOPS
-Art.GHOST = { x = 586, y = 270 } -- the 13th dot
+Art.GHOST = { x = 578, y = 306 } -- the 13th dot
 local LOOP = { 1, 2, 3, 4, 6, 7, 8, 9, 10 }
 
 export type MapState = {
@@ -376,7 +376,7 @@ function Art.map(parent: Instance, state: MapState): (t: number) -> ()
 	-- Line Zero: rubbed out, its dashes still showing through, and its last dot.
 	local G = Art.GHOST
 	local S6 = STOPS[6]
-	local smear = box(card, (S6.x + G.x) / 2 + 12, (S6.y + G.y) / 2 - 12, 310, 104, "#dcd9cd", { round = 52, Rotation = -61 })
+	local smear = box(card, (S6.x + G.x) / 2, (S6.y + G.y) / 2, math.sqrt((G.x - S6.x) ^ 2 + (G.y - S6.y) ^ 2) + 100, 100, "#dcd9cd", { round = 50, Rotation = math.deg(math.atan2(G.y - S6.y, G.x - S6.x)) })
 	smear.AnchorPoint = Vector2.new(0.5, 0.5)
 	smear.BackgroundTransparency = 0.35
 	-- The two lines, corners rounded by their joints.
@@ -386,7 +386,7 @@ function Art.map(parent: Instance, state: MapState): (t: number) -> ()
 		local a, b = STOPS[LOOP[i - 1]], STOPS[LOOP[i]]
 		line(card, a.x, a.y, b.x, b.y, 18, BLUE)
 	end
-	for k = 1, 9 do
+	for k = 1, 8 do
 		local t = k / 10
 		disc(card, S6.x + (G.x - S6.x) * t, S6.y + (G.y - S6.y) * t, 9, "#a9a698")
 	end
@@ -399,7 +399,7 @@ function Art.map(parent: Instance, state: MapState): (t: number) -> ()
 		core.BackgroundTransparency = 1 - a
 	end
 	if state.ghost == "on" then
-		words(card, "Ashgate", G.x - 90, G.y - 86, 180, 40, 32, MARKER, RED)
+		words(card, "Ashgate", G.x - 90, G.y - 84, 180, 40, 31, MARKER, RED)
 	end
 
 	for i, st in Metro.stations() do

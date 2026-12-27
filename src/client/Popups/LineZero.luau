@@ -811,6 +811,13 @@ function Cases.isOpen(): boolean
 	return open ~= nil
 end
 
+-- A word from the world (a hatch that won't open yet).
+function Cases.say(text: string)
+	if saved and saved.toast then
+		saved.toast(text)
+	end
+end
+
 function Cases.start(ctx: any)
 	saved = ctx
 	local root = ctx.gui and ctx.gui:FindFirstChild("Root") or ctx.gui
