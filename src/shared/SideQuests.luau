@@ -221,6 +221,26 @@ local MansionPuzzles = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MansionPuzzles"))
 		else (require :: any)("./MansionPuzzles")
 ) :: any
+local Past = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Past"))
+		else (require :: any)("./Past")
+) :: any
+local Route55 = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Route55"))
+		else (require :: any)("./Route55")
+) :: any
+local Metro = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Metro"))
+		else (require :: any)("./Metro")
+) :: any
+local OldTown = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("OldTown"))
+		else (require :: any)("./OldTown")
+) :: any
 
 local SideQuests = {}
 
@@ -1897,6 +1917,29 @@ local function build(): { Quest }
 			finish = "Secret Side Quest found!",
 			title = Station.TITLE,
 			prize = { car = "expresszero", aura = "nightsignal", coins = 500000, gems = 5000 },
+		})
+	end
+	-- Secret: Velora, 1955 (shared/Past..., server/Past, server/PastCase): Nana June by the empty statue
+	-- base in Old Town, Route 55 behind the back yards, and the mystery there, which ends with the drive
+	-- home in the Tomorrow. (Its eight clues are shared/PastCase's own.) Every flag is set by the server at
+	-- its own spot, so a held one's done wherever you are. Kegan's approved prize (2026-12-27).
+	if Past.OPEN then
+		local jx, jy, jz = OldTown.june()
+		local u, v = Route55.point(Route55.HOUSE_WALL)
+		local rx, rz = Metro.toWorld(u, v)
+		local ry = Route55.Y
+		table.insert(quests, {
+			id = "past55",
+			name = "Velora, 1955",
+			secret = true,
+			steps = {
+				{ x = jx, y = jy, z = jz, band = { jy - 5, jy + 9 }, reach = 12, needs = "past55.june", anywhere = true, early = true, text = "Nana June's photograph: Route 55, summer 1955. It starts behind Velora's back yards, through a broken fence. Hit 155 MPH before the rock wall!" },
+				{ x = rx, y = ry, z = rz, band = { ry - 5, ry + 12 }, reach = 30, needs = "past55.in", anywhere = true, early = true, text = "You made it to 1955! Find out who took the Tomorrow. Take Route 55 at 155 MPH whenever you want to go back." },
+				{ x = rx, y = ry, z = rz, band = { ry - 5, ry + 12 }, reach = 30, needs = "past55.home", anywhere = true, early = true, text = "Home, and the Tomorrow never vanished! She's yours now, with Dottie's reward and the Time Slip aura, Time Traveler!" },
+			},
+			finish = "Secret Side Quest found!",
+			title = "Time Traveler",
+			prize = { car = "tomorrow", aura = "timeslip", coins = 650000, gems = 6500 },
 		})
 	end
 	return quests

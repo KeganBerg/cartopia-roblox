@@ -260,6 +260,15 @@ ExplorerBook.PAGES = {
 	rare("divine", "Divine", "Own a Divine car. Try your luck at the Lucky Roll!", 5000),
 	rare("ethereal", "Ethereal", "Own an Ethereal car. Try your luck at the Lucky Roll!", 10000),
 } :: { Page }
+-- (Velora in 1955, once it's open: shared/Past. After the other secrets, before the side quests.)
+if shared("Past").OPEN then
+	for i, p in ExplorerBook.PAGES do
+		if p.id == "secret:cometvault" then
+			table.insert(ExplorerBook.PAGES, i + 1, secret("past55", "Velora, 1955", "🕰️", "Someone scratched the name off an empty statue base in Velora's old town"))
+			break
+		end
+	end
+end
 
 -- One page per Golden Key, in the keys' own order, before the Rare Finds.
 do
