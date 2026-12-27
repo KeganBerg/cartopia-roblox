@@ -283,7 +283,7 @@ function LineZero.start()
 		see.Triggered:Connect(function()
 			Cases.board()
 		end)
-		local look = Looks.quill
+		local look = Looks.noraquill
 		-- (Townsfolk face +z, the board -z.)
 		local folk = QuestFolk.build("case:nora", look, at(P.nora) * CFrame.Angles(0, math.pi, 0), f)
 		QuestFolk.setHold(folk, look.hold)

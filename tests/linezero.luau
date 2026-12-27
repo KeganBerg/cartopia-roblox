@@ -242,4 +242,9 @@ return function(test)
 		local other = server(st, clock, { seed = 77 })
 		assert(other:load(5) and other:record(5).seed == seed)
 	end)
+
+	test("line zero: Nora's look is her own (a second one by the same key would dress her as them)", function()
+		local look = require("../src/shared/SideQuests").LOOKS[LineZero.CAST.nora.look]
+		assert(look and look.hold == "lens" and look.hat == "fedora")
+	end)
 end

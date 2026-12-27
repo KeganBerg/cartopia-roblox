@@ -77,7 +77,7 @@ end
 local QuestFolk = emu.require(client.QuestFolk)
 do
 	local m = Instance.new("Model")
-	local look = emu.require(SH.SideQuests).LOOKS.quill
+	local look = emu.require(SH.SideQuests).LOOKS.noraquill
 	local n = P.nora
 	local f = QuestFolk.build("case:nora", look, CFrame.new(n.x, n.y, n.z) * CFrame.Angles(0, n.yaw + math.pi, 0), m)
 	QuestFolk.setHold(f, look.hold)

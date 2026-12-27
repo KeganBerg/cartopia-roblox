@@ -119,7 +119,7 @@ function LineZero.wait(seconds: number): string
 end
 
 -- Who minds the case (client/StoryTalk draws their face; the look's in shared/SideQuests.LOOKS).
-LineZero.CAST = { nora = { name = "Detective Quill", colour = "#4a6a94", look = "quill" } }
+LineZero.CAST = { nora = { name = "Detective Quill", colour = "#4a6a94", look = "noraquill" } }
 
 -- What Nora says with nothing for you to do: before the first clue, and between two.
 LineZero.SAY = {

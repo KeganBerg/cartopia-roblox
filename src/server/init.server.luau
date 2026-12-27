@@ -3631,6 +3631,14 @@ do
 			warn(`Comet Vault: {vale}`)
 		end
 	end
+	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done,
+	-- kept with the side quests.
+	if (require(ReplicatedStorage.Shared.LostValley) :: any).OPEN then
+		local okT, errT = pcall((require(script.Serpent) :: any).start, remotes, { sideQuests = sideQuests })
+		if not okT then
+			warn(`Stone Serpent: {errT}`)
+		end
+	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
 	-- (its quest "manor" pays the prize).
 	do
