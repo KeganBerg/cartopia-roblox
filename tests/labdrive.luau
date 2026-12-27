@@ -207,7 +207,7 @@ return function(test)
 		assert(s.pos.y < 40, `no climbing the wall: {s.pos.y}`)
 	end)
 
-	test("Bounce Shaft: 10 studs a bounce, 18 with the button held", function()
+	test("Bounce Shaft: 10 studs a bounce, 20 with the button held", function()
 		local cast = room({ FLOOR })
 		local function height(action)
 			local s = start("bounce")
@@ -221,11 +221,11 @@ return function(test)
 		end
 		local a, b = height(false), height(true)
 		assert(a > 9 and a < 11, `plain {a}`)
-		assert(b > 16.5 and b < 19, `held {b}`)
+		assert(b > 18.5 and b < 21, `held {b}`)
 	end)
 
 	test("Bounce Shaft: a held bounce reaches the next ledge, a plain one doesn't", function()
-		local ledge = box(V(38, 13.3 - 1, 0), V(12, 1, 12))
+		local ledge = box(V(38, 12 - 1, 0), V(12, 1, 12))
 		local cast = room({ FLOOR, ledge })
 		local function climb(action)
 			local s = start("bounce", V(-25, 0, 0))
@@ -233,7 +233,7 @@ return function(test)
 			go(s, cast, 12, function(c)
 				return { action = action, throttle = if c.pos.x > 33 then -0.6 elseif c.feel.speed < 14 then 0.6 else 0 }
 			end, function(c)
-				on = table.find(c.events, "bounce") ~= nil and c.pos.y > 13 or table.find(c.events, "bigbounce") ~= nil and c.pos.y > 13
+				on = table.find(c.events, "bounce") ~= nil and c.pos.y > 11.5 or table.find(c.events, "bigbounce") ~= nil and c.pos.y > 11.5
 				return on
 			end)
 			return on

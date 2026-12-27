@@ -47,7 +47,9 @@ LabDrive.TUNES = {
 LabDrive.FEATHER = 0.2 -- the share of its weight a car keeps in the Feather Field
 LabDrive.GLIDE = 0.6 -- and of that, while falling with the action held
 LabDrive.BOUNCE = 63 -- a plain bounce: 10 studs up
-LabDrive.BIG_BOUNCE = 84 -- held as it lands: 18 studs up
+LabDrive.BIG_BOUNCE = 88 -- held as it lands: 20 studs up
+
+LabDrive.SPIN = 2.6 -- how fast a bouncing car turns (radians a second)
 
 local MIDDLE = 2.5 -- the car's middle over its wheels; it turns over round this
 local HALF = 6 -- middle to bumper
@@ -281,6 +283,10 @@ local function one(s: State, dt: number, input: Input, cast: Cast)
 	s.feel = CarFeel.step(s.feel, dt, input.throttle, input.steer, false, tune)
 	if coasting and s.mode ~= "bounce" then
 		s.feel.speed = speed
+	end
+	if s.mode == "bounce" then
+		-- Bouncing, it spins on the spot as well as on the move, whichever way it's rolling.
+		s.feel.turn += (input.steer * LabDrive.SPIN - s.feel.turn) * (1 - math.exp(-9 * dt))
 	end
 	local pressed = input.action and not s.held
 	s.held = input.action

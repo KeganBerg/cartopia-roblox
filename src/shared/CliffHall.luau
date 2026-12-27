@@ -111,6 +111,8 @@ local function rockRoof(out: Out, y: number, u0: number, u1: number, v0: number,
 	end
 end
 
+Hall.rockWall, Hall.rockRoof, Hall.text = rockWall, rockRoof, text
+
 -- A tube lamp in its bracket on a rib, upright, facing +u (side -1) or -u.
 local function tube(out: Out, u: number, y: number, v: number, side: number, light: number?)
 	box(out, "LampPlate", "Block", u, y, v, 0.5, 13.6, 2.6, IRON, "Metal")
