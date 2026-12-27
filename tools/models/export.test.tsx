@@ -2616,7 +2616,9 @@ it('exports every building and car', async () => {
   // in as the cars are drawn. None in a checkout tools/interiors/apply.mjs hasn't patched.
   const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN ?? {}
   writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
-}, 3_600_000)
+  // (Two hours at most: it took 48 to 52 minutes in the publishes of 2026-12-27, a little more with
+  // every new car.)
+}, 7_200_000)
 
 // Keep these referenced so tree-shaking type checks don't complain.
 void Quaternion
