@@ -70,6 +70,21 @@ for _, n in { "Town", "Kart", "LevelPicture" } do
 	r.Parent = remotes
 end
 remotes.Parent = game:GetService("ReplicatedStorage")
+-- (The empty shelf the server makes: client/ModelShelf builds each prize car onto it.)
+pcall(function()
+	local Builder = emu.require(game:GetService("ReplicatedStorage").Shared.Models.Builder)
+	Builder.previewMeshes = true
+	Emu.fakeMeshPacks(emu)
+	Builder.loadMeshes(1)
+end)
+local shelf = Instance.new("Folder")
+shelf.Name = "ModelLibrary"
+for _, kind in { "Cars", "Buildings", "Stripes" } do
+	local f = Instance.new("Folder")
+	f.Name = kind
+	f.Parent = shelf
+end
+shelf.Parent = game:GetService("ReplicatedStorage")
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Ui = emu.require(client.Ui)
 local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)

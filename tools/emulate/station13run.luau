@@ -82,6 +82,16 @@ pcall(function()
 	emu.require(RS.Shared.Models.Builder).loadMeshes(1)
 end)
 
+-- (The empty shelf the server makes: client/ModelShelf builds the prize car onto it.)
+local shelf = Instance.new("Folder")
+shelf.Name = "ModelLibrary"
+for _, kind in { "Cars", "Buildings", "Stripes" } do
+	local f = Instance.new("Folder")
+	f.Name = kind
+	f.Parent = shelf
+end
+shelf.Parent = RS
+
 local remotes = RS:FindFirstChild("Cartopia") or Instance.new("Folder")
 remotes.Name = "Cartopia"
 remotes.Parent = RS
