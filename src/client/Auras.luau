@@ -1359,7 +1359,7 @@ Auras.LOOKS = {
 			-- Dust let go with them, a glint at a time.
 			{ at = V(0, FEET + 0.2, 0), tex = STAR, rate = 6, life = { 1.6, 2.2 }, speed = { 0.6, 1.3 }, spread = 50, size = { 0.26, 0.26 }, sizeKeys = TWINKLE, accel = V(0, 0.5, 0), light = 1, colors = { "#ffffff", "#c79bff" } },
 			-- The field: a ring lit into the ground and a faint swirl inside it.
-			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.4, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 5.5, 6.5 }, light = 0.4, colors = { "#d9c2ff", "#8b45ff" }, locked = true, flat = true, spin = -90 },
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.4, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 5.5, 6.5 }, light = 0.4, colors = { "#d9c2ff", "#8b45ff" }, locked = true, flat = true, spin = 90 },
 			flatRing(FEET + 0.06, 3, { "#e9dcff", "#8b45ff" }, 1),
 			disc({ "#8b45ff" }, 8, 0.6),
 		},
@@ -1892,7 +1892,10 @@ local function emitter(id: string, i: number | string, e: Emit, look: Look, thin
 		p.Orientation = Enum.ParticleOrientation.VelocityParallel
 	end
 	if e.spin then
-		p.RotSpeed = NumberRange.new(-e.spin, e.spin)
+		-- (Either way at random. Never backwards: NumberRange refuses that, the aura was left half built,
+		-- and built again on top of itself every tick.)
+		local spin = math.abs(e.spin)
+		p.RotSpeed = NumberRange.new(-spin, spin)
 		p.Rotation = NumberRange.new(0, 360)
 	end
 	if e.turn then

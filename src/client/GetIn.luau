@@ -762,6 +762,7 @@ local placeExitRow: () -> () = function() end
 -- EXIT/📸 row, in the HUD's units (client/Hud Race: an 84-wide holder 10 from the right and
 -- bottom, its button's side ending 5 above the holder's bottom).
 local RACE_BOTTOM = 15 -- the bottom of Race's raised side, from the screen's bottom
+local RACE_LEFT = 94 + 12 -- Race's left side, from the screen's right, and a gap
 local BTN_DROP = 5 -- Race's raised side
 local EXIT_ROW_GAP = 10
 local EXIT_ROW_W = 92 + EXIT_ROW_GAP + 48
@@ -1282,7 +1283,8 @@ local function makeButtons()
 			row.Position = UDim2.new(1, -edge, 0, edge - barH + 48 + BTN_DROP)
 			return
 		end
-		row.Position = UDim2.new(1, if touch then -200 else -120, 1, -math.floor(RACE_BOTTOM * s + 0.5))
+		-- (Clear of RACE at the HUD's scale: on a 1080p screen it grew left past 120 and touched EXIT.)
+		row.Position = UDim2.new(1, if touch then -200 else -math.max(120, math.ceil(RACE_LEFT * s)), 1, -math.floor(RACE_BOTTOM * s + 0.5))
 	end
 	placeExitRow()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeExitRow)
