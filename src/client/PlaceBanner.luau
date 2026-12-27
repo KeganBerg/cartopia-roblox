@@ -16,6 +16,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Ui)
+local HeadTitles = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any
+local NOWHERE = 0.1 -- a head title's MaxDistance that shows it to nobody (0 would be everybody)
 local Prefs = require(script.Parent.Prefs) :: any
 local RaceLock = require(script.Parent.RaceLock) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -229,6 +231,30 @@ local function middle(usual: number, wordsH: number): number
 	return math.clamp((top + wordsH / 2) / H, usual, math.max(usual, 1 - (wordsH / 2 + 8) / H))
 end
 
+-- The player's own titles over their head, out of the way while the banner's up (it came up right
+-- across "TIME TRAVELER", Studio test 2026-12-27); on their screen only, and back when it goes.
+local function headTitles(from: (number) -> boolean, to: number)
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	for _, g in if head then head:GetChildren() else {} do
+		if g:IsA("BillboardGui") and (table.find(HeadTitles.ORDER, g.Name) or g.Name == HeadTitles.TOP) and from(g.MaxDistance) then
+			g.MaxDistance = to
+		end
+	end
+end
+local function clearHead(holder: Instance)
+	headTitles(function()
+		return true
+	end, NOWHERE)
+	holder.Destroying:Once(function()
+		-- (Unless another banner's taken its place: that one puts them back.)
+		if current == nil or current == holder then
+			headTitles(function(d)
+				return math.abs(d - NOWHERE) < 0.01
+			end, HeadTitles.MAX_DISTANCE)
+		end
+	end)
+end
+
 function display(title: string, sub: string?, icon: string?, secret: boolean?)
 	if os.clock() < waitUntil or blocked() then
 		pending = { title, sub, icon, secret } :: { any }
@@ -264,6 +290,7 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?)
 		Parent = screen(),
 	})
 	current = holder
+	clearHead(holder)
 	-- A soft dark glow behind the words, smooth both ways (Kegan, 2026-12-14: "Make grey smoother
 	-- and less blocky"; no hard lines): 3-pixel strips from top to bottom, each fading out to its
 	-- ends, darkest in the middle row and easing to nothing at the top and bottom, a touch narrower
