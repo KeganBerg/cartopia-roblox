@@ -341,17 +341,31 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       }
     } else if (tone === 'roof') {
       // The roof (and its rear pillars) in the second colour.
-      k.add('stripe', sheet(Array.from({ length: 13 }, (_, j) => {
+      // (Its ends stand just past the painted roof's own, and close over them.)
+      const rows = Array.from({ length: 13 }, (_, j) => {
         const z = roofF - ((roofF - roofR) * j) / 12
-        const p = glass.near(z).pts, w = p[2][0] - 0.01, y = p[4][1]
-        return [[w, y - 0.0105, z], [w, y + 0.004, z], [w - 0.016, y + 0.0105, z], [0, y + 0.0115, z], [-w + 0.016, y + 0.0105, z], [-w, y + 0.004, z], [-w, y - 0.0105, z]] as V3[]
-      })))
+        const p = glass.near(z).pts, w = p[2][0] - 0.01, y = p[4][1], zo = z + (j === 0 ? 0.002 : j === 12 ? -0.002 : 0)
+        return [[w, y - 0.0105, zo], [w, y + 0.004, zo], [w - 0.016, y + 0.0105, zo], [0, y + 0.0115, zo], [-w + 0.016, y + 0.0105, zo], [-w, y + 0.004, zo], [-w, y - 0.0105, zo]] as V3[]
+      })
+      k.add('stripe', sheet(rows))
+      for (const [row, d] of [[rows[0], 1], [rows[12], -1]] as const) k.add('stripe', face([row, row.map(([x, , z]) => [x, row[0][1], z] as V3)], [0, 0, d]))
       for (const sd of SIDES) {
         const post = back + (bed ? st.pillar : Math.max(st.pillar, (roofR - back) * 0.78))
         k.add('stripe', face(Array.from({ length: 25 }, (_, i) => Array.from({ length: 6 }, (_, j) => {
           const v = j / 5, za = Math.min(post + lean * v, roofF - 0.05)
           return lie(sd, za + (back + 0.004 - za) * (i / 24), v, 0.012)
         })), [sd, 0.3, 0]))
+        // (Turned in over the painted pillar's edges, front and back.)
+        for (const d of [1, -1]) k.add('stripe', face([0.012, 0.0105, -0.003].map((o) => Array.from({ length: 6 }, (_, j) => {
+          const v = j / 5, [x, y, z] = lie(sd, d > 0 ? Math.min(post + lean * v, roofF - 0.05) : back + 0.004, v, o)
+          return [x, y, z + (o < 0.012 ? d * 0.0012 : 0)] as V3
+        })), [0, 0, d]))
+        // (And over its top edge, which runs down the back glass.)
+        const run = Math.min(post + lean, roofF - 0.05), up: V3 = [-sd * 0.6, 0.85, -0.5]
+        k.add('stripe', face([0.012, 0.0105, -0.003].map((o) => Array.from({ length: 25 }, (_, i) => {
+          const p = lie(sd, run + (back + 0.004 - run) * (i / 24), 1, o)
+          return p.map((c, n) => c + (o < 0.012 ? up[n] * 0.0012 : 0)) as V3
+        })), up))
       }
     }
     // A shark-fin aerial and a thin drip rail along the roof's edge.
@@ -520,16 +534,24 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
         over(wz)
         run(wz - E, -wz + E)
         over(-wz)
-        // The arches' lips, below the split, in its color too.
-        for (const zz of [wz, -wz]) {
-          let line: V3[] = []
-          const done = () => { if (line.length > 1) tube(k, 'stripe', line, 0.0118, line.length - 1, 8); line = [] }
-          for (let i = 0; i <= 20; i++) {
-            const a = (Math.PI * i) / 20, z = zz + Math.cos(a) * R, y = r + Math.sin(a) * R
-            if (y <= head(z)) line.push([sd * (sideAt(z, y) + 0.004), y, z])
-            else done()
+        // The arches' lips, below the split, in its color too. (Each line along a lip stops where it
+        // meets the split's own height, so the two colors change on one level line.)
+        for (const zz of [wz, -wz]) for (const end of [1, -1]) {
+          const at = (a: number, q: number): V3 => {
+            const g = R + 0.0118 * Math.sin(q), z = zz + end * Math.cos(a) * g, y = r + Math.sin(a) * g
+            const c = zz + end * Math.cos(a) * R
+            return [sd * (sideAt(c, r + Math.sin(a) * R) + 0.004 + 0.0118 * Math.cos(q)), y, z]
           }
-          done()
+          const lines = Array.from({ length: 9 }, (_, j) => {
+            const q = (Math.PI * 2 * j) / 8
+            let a0 = 0, a1 = Math.PI / 2
+            const under = (a: number) => { const [, y, z] = at(a, q); return y <= head(z) }
+            if (!under(a1)) for (let i = 0; i < 24; i++) { const m = (a0 + a1) / 2; if (under(m)) a0 = m; else a1 = m }
+            return Array.from({ length: 13 }, (_, i) => at((a1 * i) / 12, q))
+          })
+          const g = sheet(lines), n = g.getAttribute('normal')
+          // (The first line, q = 0, is the lip's outermost: it has to face out.)
+          k.add('stripe', n.getX(6) * sd >= 0 ? g : sheet(lines.map((l) => [...l].reverse())))
         }
         run(-wz - E, tz)
       }
@@ -630,9 +652,16 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   for (const sd of SIDES) {
     const side = (z: number) => sd * (S.side(z) + 0.003)
     // Shut lines for the doors.
-    const d0 = clamp(cf - 0.02, wz - R - 0.01, fz), d1 = clamp(cr + (open ? 0.06 : 0.02), -wz + R + 0.02, d0 - 0.1)
+    const d0 = wz - R - 0.018, d1 = clamp(cr + (open ? 0.06 : 0.02), -wz + R + 0.024, d0 - 0.1)
     const dy0 = low + 0.02, dy1 = crown(d1) - 0.035
-    for (const dz of [d0, d1]) beam(k, 'black', [side(dz), dy0, dz], [side(dz), dy1, dz - 0.008], 0.003, 0.003)
+    // (Along the body's own edges, so a crease never comes through one.)
+    for (const dz of [d0, d1]) {
+      const p = loft.near(dz).pts
+      const ys = [dy0, ...[p[2][1], p[3][1], p[4][1]].filter((y) => y > dy0 + 0.003 && y < dy1 - 0.003), dy1]
+      const at = (y: number, w: number): V3 => { const z = dz - 0.008 * ((y - dy0) / (dy1 - dy0)) + w; return [sd * (sideAt(z, y) + 0.0045), y, z] }
+      k.add('black', face([0.0017, -0.0017].map((w) => ys.map((y) => at(y, w))), [sd, 0, 0]))
+      for (const w of [0.0017, -0.0017]) k.add('black', face([ys.map((y) => at(y, w)), ys.map((y) => { const [x, yy, z] = at(y, w); return [x - sd * 0.005, yy, z] as V3 })], [0, 0, w]))
+    }
     // Door handle and a side marker lamp on each end.
     // (Ahead of the side intake on the cars that have one.)
     const hz = st.intakes ? Math.max(d1 + 0.05, -wz + R + 0.17) : d1 + 0.05
@@ -653,22 +682,30 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
         const a = s0 + ((s1 - s0) * i) / 6, b = s0 + ((s1 - s0) * (i + 1)) / 6
         beam(k, 'black', [sd * (S.side(a) - 0.012), low + 0.01, a + 0.002], [sd * (S.side(b) - 0.012), low + 0.01, b - 0.002], 0.034, 0.024)
       }
-      else if (st.chrome) beam(k, 'chrome', [sd * (S.side(s0) + 0.003), low + 0.022, s0], [sd * (S.side(s1) + 0.003), low + 0.022, s1], 0.006, 0.004)
+      else if (st.chrome) for (let i = 0; i < 8; i++) {
+        const a = s0 + ((s1 - s0) * i) / 8, b = s0 + ((s1 - s0) * (i + 1)) / 8
+        beam(k, 'chrome', [sd * (sideAt(a, low + 0.022) + 0.002), low + 0.022, a + 0.001], [sd * (sideAt(b, low + 0.022) + 0.002), low + 0.022, b - 0.001], 0.006, 0.004)
+      }
     }
     // Side intakes ahead of the rear wheels (wedge and super).
     if (st.intakes) {
       const iz = -wz + R + 0.07
       const iy = low + (deck - low) * 0.55
       // (Laid along the side, which swells out towards the wheel.)
-      const lay = (part: 'black' | 'paint', y0: number, y1: number, z0: number, z1: number, o: number) => {
-        const row = (y: number) => Array.from({ length: 9 }, (_, i) => {
-          const z = z0 + ((z1 - z0) * i) / 8
-          return [sd * (sideAt(z, y) + o), y, z] as V3
-        })
-        k.add(part, strip(row(y0), row(y1), [sd, 0, 0]))
+      const lay = (part: 'black' | 'paint' | 'stripe', y0: number, y1: number, z0: number, z1: number, o: number) => {
+        // (On the body's own rings and edges, so nothing under it comes through.)
+        k.add(part, face(ringsAt(loft, z0, z1).map((z) => {
+          const p = loft.near(z).pts, a = clamp(p[3][1], y0, y1), b = clamp(p[4][1], a, y1)
+          return [y0, (y0 + a) / 2, a, (a + b) / 2, b, y1].map((y) => [sd * (sideAt(z, y) + o), y, z] as V3)
+        }), [sd, 0, 0]))
       }
       lay('black', iy - 0.03, iy + 0.03, iz + 0.06, iz - 0.05, 0.005)
-      for (let i = 0; i < 3; i++) lay('paint', iy - 0.018 + i * 0.015, iy - 0.012 + i * 0.015, iz + 0.05, iz - 0.04, 0.01)
+      for (let i = 0; i < 3; i++) {
+        const y0 = iy - 0.018 + i * 0.015, y1 = y0 + 0.006
+        lay('paint', y0, y1, iz + 0.05, iz - 0.04, 0.01)
+        // (Its slats below a split are in the split's color.)
+        if (tone === 'split' && y1 < low + (deck - low) * 0.6) lay('stripe', y0 - 0.0004, y1 + 0.0004, iz + 0.0504, iz - 0.0404, 0.0112)
+      }
     }
   }
 
