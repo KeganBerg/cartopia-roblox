@@ -145,6 +145,21 @@ PlaceSounds.BEDS = {
 			{ id = 9038245085, rms = -20, name = "Pagoda in the Rain (Cezame, crystalline, serene)" },
 		},
 	},
+	-- Station 13 (client/StationThirteen): aboard the last train, a subway train's steady roll; in the
+	-- depot, Leroy's guitar.
+	trainRide = {
+		target = -33,
+		clips = {
+			{ id = 9118773471, rms = -24, name = "San Francisco Bart Train 2 (Pro Sound Effects, steady)" },
+		},
+	},
+	depotGuitar = {
+		target = -31,
+		music = true,
+		clips = {
+			{ id = 1839919878, rms = -18, name = "Peaceful Journey 30 (APM, quiet guitar)" },
+		},
+	},
 	-- Mango Key (client/IslandLife registers it): soft waves lapping the beaches, the steadiest of
 	-- the long wave recordings (p95 about twice its mean), and the island's own slow, warm tune in
 	-- place of the game's music. (Measured in Studio 2026-12-24 as above: PlaybackLoudness on the

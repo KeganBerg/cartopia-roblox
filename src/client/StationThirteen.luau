@@ -43,8 +43,8 @@ local function look(ambient: string, exposure: number, fog: string, from: number
 	}
 end
 local LIGHT = {
-	hall = look("#7d7a68", -0.05, "#23261f", 110, 420),
-	tunnel = look("#59605c", -0.05, "#0e1211", 50, 210),
+	hall = look("#747160", -0.24, "#23261f", 110, 420),
+	tunnel = look("#6c746f", 0.05, "#0e1211", 50, 210),
 	train = look("#646660", -0.05, "#0f1211", 60, 190),
 	cab = look("#64635c", -0.05, "#0f1211", 70, 230),
 	depot = look("#7b725f", -0.05, "#231f18", 110, 420),
@@ -59,6 +59,29 @@ function StationThirteen.isOpen(): boolean
 end
 function StationThirteen.done(): number
 	return tonumber(player:GetAttribute("Station13")) or 0
+end
+
+-- Which way the camera looks: on into the room, over the shoulder.
+local function face(id: string)
+	local cam = workspace.CurrentCamera
+	local _, root = SandKit.body()
+	if cam and root and cam.CameraType ~= Enum.CameraType.Scriptable then
+		local I, q = Rooms.IN[id], Rooms.ROOMS[id]
+		local at = CFrame.new(q.x, q.y, q.z) * CFrame.new(I.u, I.y + 1.5, I.v)
+		cam.CFrame = CFrame.lookAt((at * CFrame.new(0, 2.5, -10)).Position, at.Position)
+	end
+end
+-- Your own titles stay off your own screen in here: the rooms' names and Leroy's words go there.
+local function titles(hide: boolean)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if character and head then
+		for _, d in character:GetDescendants() do
+			if d:IsA("BillboardGui") and (hide or d.PlayerToHideFrom == player) then
+				d.PlayerToHideFrom = if hide then player else nil
+			end
+		end
+	end
 end
 
 type Room = { id: string, model: Model, frame: CFrame, ready: boolean }
@@ -155,6 +178,7 @@ go = function(id: string?, st: any?)
 		ensure = function()
 			if id then
 				build(id)
+				face(id)
 			else
 				clear()
 			end
@@ -162,6 +186,7 @@ go = function(id: string?, st: any?)
 		after = function()
 			leaving = false
 			if id then
+				face(id)
 				local r = Station.ROOMS[Station.INDEX[id]]
 				if banner and type(banner.show) == "function" then
 					pcall(banner.show, r.name, r.sub, "🚇", true)
@@ -214,9 +239,12 @@ function StationThirteen.start()
 		end
 	end)
 	pcall(function()
-		PlaceSounds.place("station13", function(): number
-			return if room ~= nil and player:GetAttribute("InStation13") == true then 1 else 0
-		end)
+		-- (The hall and tunnel's own hush, the train's roll, Leroy's guitar in the depot.)
+		for preset, ids in { station13 = { hall = true, tunnel = true }, station13Train = { train = true, cab = true }, station13Depot = { depot = true } } :: { [string]: { [string]: boolean } } do
+			PlaceSounds.place(preset, function(): number
+				return if room and ids[room.id] and player:GetAttribute("ExploringStation") == true then 1 else 0
+			end)
+		end
 	end)
 	local where: string? = nil
 	local wait = 0
@@ -234,10 +262,13 @@ function StationThirteen.start()
 		if wait <= 0 then
 			wait = 0.25
 			local at = Rooms.where(p.X, p.Y, p.Z)
+			if at or where then
+				titles(at ~= nil)
+			end
 			if at ~= where then
 				where = at
 				DayNight.setIndoor(if at then LIGHT[at] else nil)
-				player:SetAttribute("InStation13", if at then true else nil)
+				player:SetAttribute("ExploringStation", if at then true else nil)
 			end
 			if not SandKit.moving and not leaving then
 				if at == nil and r then

@@ -49,18 +49,6 @@ local function spot(api: Api, name: string, at: any): Part
 	local p = api.frame * CFrame.new(at.u, at.y, at.v)
 	return SandKit.anchor(api.model, name, p.X, p.Y, p.Z)
 end
--- A low rumble that goes on: soft beats of it, one running into the next.
-local function rumbler(gap: number, speed: number, volume: number): (dt: number, k: number) -> ()
-	local at = 0
-	return function(dt: number, k: number)
-		at -= dt
-		if at <= 0 and k > 0.05 then
-			at = gap
-			SandKit.play("rescue-rumble", speed, volume * k)
-		end
-	end
-end
-
 -- ---- 1. The ticket hall ------------------------------------------------------------------------------
 
 do
@@ -325,7 +313,6 @@ do
 	local asked = 0
 	local shoved = 0
 	local hush = 0
-	local rumble = rumbler(2.4, 0.75, 0.2)
 	local T = Rooms.TRAIN
 
 	local function start(k: number): any
@@ -374,7 +361,6 @@ do
 		end,
 		step = function(dt: number, u: number, y: number, v: number, now: number)
 			roll(api, sets, now * Station.BEAM_SPEED % (#sets * Rooms.PASS), math.clamp(v, 60, 240))
-			rumble(dt, 1)
 			hush -= dt
 			shoved -= dt
 			local free = not api.busy()
@@ -397,7 +383,7 @@ do
 					end
 					-- (Over the roofs: under it in the hatch or a gap between, or clean over the top.)
 					local low = T.roof + Rooms.BEAM_LOW
-					if free and math.abs(v - b) < 2 and y + 1.9 > low and y - 3 < low + 1.8 then
+					if free and v < Rooms.HATCH.v - 3 and math.abs(v - b) < 2 and y + 1.9 > low and y - 3 < low + 1.8 then
 						free = false
 						api.back(start(car), "Bonk! Drop into the yellow hatch when a beam comes 🚇")
 					end
@@ -429,6 +415,12 @@ do
 						end
 					end
 				end
+			end
+			-- (Stood on the last hatch: down they go, no beam to catch them there.)
+			local H = Rooms.HATCH
+			if free and math.abs(v - H.v) < 1.9 and math.abs(u - H.u) < 1.9 and y > H.y and y < H.y + 5 and os.clock() - asked > 1 then
+				asked = os.clock()
+				api.ask("done", "train")
 			end
 			-- Off the side, or down between the carriages.
 			if free and y < T.deck + 1 and y > -30 then
@@ -464,7 +456,6 @@ do
 	local asked = -100
 	local clock = 0 -- the server's time, last frame
 	local held: { cam: Enum.CameraType, fov: number }? = nil
-	local rumble = rumbler(2.4, 0.85, 0.2)
 	local IDLE = 60
 	local L, D = Rooms.LEVER, Rooms.DIAL
 	local AHEAD = 180 -- studs of the way to the mark (and past it) on the gauge, each end
@@ -660,7 +651,6 @@ do
 				SandKit.shift(portal, api.frame * CFrame.new(0, -80, 0))
 			end
 			roll(api, sets, gone % (#sets * Rooms.PASS), 98)
-			rumble(dt, speed / 70)
 			local a = math.rad(-120 + 240 * math.clamp(speed / 90, 0, 1))
 			hand.CFrame = api.frame * CFrame.new(D.u, D.y, D.v - 0.12) * CFrame.Angles(0, 0, a) * CFrame.new(0, 0.42, 0)
 		end,

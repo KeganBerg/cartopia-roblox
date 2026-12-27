@@ -1886,11 +1886,12 @@ local function build(): { Quest }
 			secret = true,
 			steps = {
 				step("hall", Rooms.IN.hall, "Ashgate, shut since 1978. The gate to the tracks has four wheels: everything you found points at a number in this hall.", nil, 14),
-				step("tunnel", Rooms.IN.tunnel, "The gate swings open. The live rail still sparks down there: go when its lamps are dark.", "hall", 14),
+				step("tunnel", Rooms.IN.tunnel, "The gate swings open. The live rail still sparks down there: go while its lamps are green.", "hall", 14),
 				step("train", Rooms.IN.train, "The last train, and she's rolling! Get to the driver's cab: over the roofs, and through the carriages.", "tunnel", 14),
 				step("cab", Rooms.IN.cab, "Nobody's driving. One pull on the brake, at the right moment, stops her in the hidden depot.", "train", 14),
 				step("depot", Rooms.IN.depot, "She's home. Somebody is playing a guitar down here.", "cab", 16),
-				step("depot", Rooms.WAGON, "The last ride is finished. The Express Zero and the Night Signal aura are yours. Case closed!", "depot", 13),
+				-- (Anywhere in the depot, once Leroy's said his last: the prize comes as he gives it.)
+				step("depot", Rooms.LEROY, "The last ride is finished. The Express Zero and the Night Signal aura are yours. Case closed!", "depot", 90),
 			},
 			finish = "Secret Side Quest found!",
 			title = Station.TITLE,

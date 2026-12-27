@@ -200,10 +200,12 @@ local function emblem(put: Put, id: string, r: number, y: number, o: number, c: 
 		bar(0, -0.45, 1.35, 0.22)
 		disc(0, -0.68, 0.34, c, 0)
 	elseif id == "crown" then
-		bar(0, -0.4, 1.4, 0.45)
+		-- (A band, three points leaning out from it, a ball on each.)
+		bar(0, -0.46, 1.6, 0.4)
+		bar(0, -0.18, 1.5, 0.3)
 		for k = -1, 1 do
-			bar(k * 0.52, 0.1, 0.32, 0.8)
-			disc(k * 0.52, 0.58, 0.36, c, 0)
+			bar(k * 0.6, 0.14, 0.42, 0.62, -k * 0.35)
+			disc(k * 0.74, 0.56 + (if k == 0 then 0.1 else 0), 0.36, c, 0)
 		end
 	else
 		bar(0, 0, 0.22, 1.35)
@@ -349,7 +351,7 @@ local function hall(): Out
 			far("LockerVent", "Block", r, 1.6 + q * 0.5, 3.58, 2.2, 0.2, 0.1, DARK, "Metal")
 		end
 		far("LockerHandle", "Block", r + 1.3, 5, 3.75, 0.3, 1.3, 0.4, BRASS, "Metal")
-		far("LockerName", "Block", r, 9, 3.6, 3.3, 1, 0.1, PAPER, "SmoothPlastic", { text = Station.LOCKERS[k], font = "Oswald", tc = INK, ts = "none", pad = 0.1 })
+		far("LockerName", "Block", r, 9, 3.6, 3.3, 1, 0.1, "#cbb98d", "SmoothPlastic", { text = Station.LOCKERS[k], font = "Oswald", tc = INK, ts = "none", pad = 0.1 })
 	end
 	far("LockerSign", "Block", -21, 12.4, 0.8, 13, 1.7, 0.4, GREEN_D, "SmoothPlastic", { text = "STAFF LOCKERS", font = "Oswald", tc = "#f3ead2", ts = "none", pad = 0.12 })
 	far("RackBoard", "Block", 21, 7.4, 0.6, 26.4, 7, 0.8, WOOD_D, "Wood")
@@ -362,6 +364,13 @@ local function hall(): Out
 	end
 	far("RackSign", "Block", 21, 12.4, 0.8, 13, 1.7, 0.4, GREEN_D, "SmoothPlastic", { text = "STATION KEYS", font = "Oswald", tc = "#f3ead2", ts = "none", pad = 0.12 })
 	far("GateSign", "Block", 0, 16.6, 1, 15, 2.4, 0.5, GREEN_D, "SmoothPlastic", { text = "LINE ZERO", font = "Oswald", tc = "#ffffff", ts = "none", glow = true, pad = 0.12 })
+	-- (Behind the gate: the top of the way down, dark.)
+	box(out, "GateWayFloor", "Block", 0, -0.3, LEN + 8, 18, 0.6, 14, "#1d1f1e", "Concrete", { lod = "near", solid = true })
+	box(out, "GateWayEnd", "Block", 0, 7, LEN + 15, 19, 16, 0.6, "#050606", "SmoothPlastic", near)
+	box(out, "GateWayTop", "Block", 0, 14.6, LEN + 9, 18, 0.6, 12, "#0a0b0c", "SmoothPlastic", near)
+	for _, s in { -1, 1 } do
+		box(out, "GateWaySide", "Block", s * 9, 7, LEN + 9, 0.6, 15.6, 12, "#121413", "SmoothPlastic", { lod = "near", solid = true })
+	end
 	far("GateSignLine", "Block", 0, 15.2, 1.1, 15, 0.3, 0.5, "#4dffa0", "Neon")
 	-- The near end: the stairs you came down, bricked up past the first landing, and the station's name.
 	local back = on(out, 0, 0, FACE.back)
@@ -480,7 +489,14 @@ function Rooms.leaf(s: number): Out
 	for k = 0, 5 do
 		box(out, "GateScroll", "Ball", (k - 2.5) * w / 7, 5.4, 0, 0.6, 0.6, 0.6, BRASS, "Metal", near)
 	end
-	box(out, "GateLock", "Block", s * -(w / 2 - 0.6), 6, -0.2, 1.4, 3.4, 0.9, IRON, "Metal", near)
+	-- (The lock's two halves meet in the middle, two number wheels on each.)
+	local at = s * -(w / 2 - 1.1)
+	box(out, "GateLock", "Block", at, 6, -0.2, 2.3, 3, 0.9, IRON, "Metal", near)
+	box(out, "GateLockFace", "Block", at, 6, -0.68, 2, 2.6, 0.1, BRASS_D, "Metal", near)
+	for _, e in { -0.48, 0.48 } do
+		box(out, "GateWheel", "Cylinder", at + e, 6, -0.72, 0.7, 1.7, 1.7, BRASS, "Metal", near)
+		box(out, "GateWheelMark", "Block", at + e, 6, -1.56, 0.5, 0.75, 0.1, "#e9dfc3", "SmoothPlastic", near)
+	end
 	return out
 end
 
@@ -551,7 +567,7 @@ local function carEnd(out: Out, v: number, s: number, opening: boolean, ladder: 
 			box(out, "CarEndRib", "Block", e * (W / 4 + 1), DECK + 0.5 + k * 0.62, face, W / 2 - 2.2, 0.24, 0.2, STEEL_P, "Metal", near)
 		end
 		box(out, "CarEndLine", "Block", e * (W / 4 + 1), DECK + 3.8, face + s * 0.05, W / 2 - 2, 0.8, 0.2, LINE, "SmoothPlastic", near)
-		box(out, "CarEndGlass", "Block", e * (W / 4 + 1), DECK + 6.4, face, 2.9, 2.8, 0.2, "#ffdf9f", "Neon", { lod = "near", t = 0.25 })
+		box(out, "CarEndGlass", "Block", e * (W / 4 + 1), DECK + 6.4, face, 2.9, 2.8, 0.2, "#d9a866", "Neon", { lod = "near", t = 0.25 })
 		if lamps then
 			box(out, "TailLamp", "Cylinder", e * 5, DECK + 2, face + s * 0.25, 0.5, 1.3, 1.3, "#ff3b30", "Neon", { lod = "near", ry = HALF_PI, light = { range = 20, brightness = 1.2, colour = "#ff5a48" } })
 			box(out, "TailLampRim", "Cylinder", e * 5, DECK + 2, face + s * 0.12, 0.4, 1.7, 1.7, FRAME, "Metal", { lod = "near", ry = HALF_PI })
@@ -626,7 +642,7 @@ local function tunnel(): Out
 	-- The last train, waiting: its back end, tail lamps lit, steps up to its open door.
 	local V = len - 3
 	carEnd(out, V, -1, true, false, true)
-	box(out, "CarGlow", "Block", 0, DECK + 4.4, V + 2.5, 5, 9, 0.4, "#ffdf9f", "Neon", { lod = "near", light = { range = 30, brightness = 1.2, colour = WARM } })
+	box(out, "CarGlow", "Block", 0, DECK + 4.4, V + 2.5, 5, 9, 0.4, "#c98f4e", "Neon", { lod = "near", light = { range = 30, brightness = 0.7, colour = WARM } })
 	box(out, "CarName", "Block", 0, ROOF - 1.5, V - 0.35, 4, 1.3, 0.2, "#16342a", "SmoothPlastic", { lod = "near", text = "LINE ZERO", font = "Oswald", tc = "#f3e6c8", ts = "none", glow = true, pad = 0.08 })
 	for _, e in { -1, 1 } do
 		box(out, "CarRoofEdge", "Block", e * 3.2, ROOF + 0.3, V + 1, 6.7, 0.6, 3, STEEL_D, "Metal", { lod = "near", rz = -e * 0.12 })
@@ -876,7 +892,7 @@ local function cab(): Out
 	-- The dial's brass drum (its hand's the client's), the brake's stand, a lamp and Grandpa's things.
 	local D = Rooms.DIAL
 	box(out, "DialDrum", "Cylinder", D.u, D.y, D.v + 0.5, 0.9, D.d + 0.5, D.d + 0.5, BRASS, "Metal", { lod = "near", ry = HALF_PI })
-	box(out, "DialFace", "Cylinder", D.u, D.y, D.v + 0.02, 0.1, D.d, D.d, "#f3e9cc", "Neon", { lod = "near", ry = HALF_PI, t = 0.1 })
+	box(out, "DialFace", "Cylinder", D.u, D.y, D.v + 0.02, 0.1, D.d, D.d, "#d8cba4", "SmoothPlastic", { lod = "near", ry = HALF_PI })
 	box(out, "DialFoot", "Block", D.u, DECK + 3.2, D.v + 0.6, 1, 0.9, 0.8, BRASS_D, "Metal", near)
 	for q = 0, 8 do
 		local a = math.rad(-120 + q * 30)
@@ -899,7 +915,8 @@ local function cab(): Out
 	end
 	-- The tunnel round it (what goes by is Rooms.passing).
 	bore(out, -14, 230, THALF, TSIDE, TCROWN, false)
-	box(out, "TunnelBed", "Block", 0, -2, 108, THALF * 2 + 6, 4, 244, BALLAST, "Pebble", near)
+	box(out, "TunnelDark", "Block", 0, 13, -14.4, THALF * 2 + 4, 34, 1, "#0a0b0c", "SmoothPlastic", near)
+	box(out, "TunnelBed", "Block", 0, -2, 108, THALF * 2 + 6, 4, 243.9, BALLAST, "Pebble", near)
 	for _, s in { -1, 1 } do
 		box(out, "Rail", "Block", s * 3.9, 0.62, 108, 0.42, 0.55, 244, RAIL, "Metal", near)
 	end
@@ -1076,7 +1093,7 @@ Rooms.IN = {
 	hall = { u = 0, y = 3.4, v = 5 },
 	tunnel = { u = 0, y = 3.4, v = 8 },
 	train = { u = 0, y = ROOF + 3.2, v = 4 },
-	cab = { u = 0, y = DECK + 3.2, v = -2 },
+	cab = { u = 0, y = DECK + 3.2, v = 1.5 },
 	depot = { u = -4, y = 3.4, v = 12 },
 } :: { [string]: { u: number, y: number, v: number } }
 -- Where the way back is asked for, by each way in.

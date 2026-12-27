@@ -196,9 +196,9 @@ return function(test)
 				assert(right >= 3, `{right}s to look about`)
 				assert(right <= 14, `{right}s is a long wait`)
 				assert(S.stopped(r, right))
-				-- A fair half: at least a third of a second in all, never a whole one.
+				-- A fair half: about half a second in all (a phone's thumb needs it), never a whole one.
 				local half = S.STOP_WINDOW / r.speed
-				assert(half * 2 > 0.33 and half * 2 < 0.6)
+				assert(half * 2 > 0.45 and half * 2 < 0.85)
 				assert(not S.stopped(r, right + half + 0.01) and not S.stopped(r, right - half - 0.01))
 			end
 		end

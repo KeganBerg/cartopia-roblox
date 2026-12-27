@@ -214,9 +214,9 @@ local function holdThing(f: Folk, what: string)
 		add(part(m, Vector3.new(0.3, 0.45, 0.16), "#e53935"), CFrame.new(0, 1.35, 0.2))
 	elseif what == "guitar" then
 		-- His guitar across his front, neck up to the left.
-		local at = CFrame.new(0, 0.2, 0.45) * CFrame.Angles(0, 0, 0.9)
-		add(egg(m, Vector3.new(1.5, 1.8, 0.42), "#e65100", Enum.Material.Wood), at)
-		add(egg(m, Vector3.new(1.15, 1.2, 0.4), "#e65100", Enum.Material.Wood), at * CFrame.new(0, 1.0, 0))
+		local at = CFrame.new(0.25, 0.1, 0.5) * CFrame.Angles(0, 0, 1.25)
+		add(egg(m, Vector3.new(1.5, 1.8, 0.42), "#a85a24", Enum.Material.Wood), at)
+		add(egg(m, Vector3.new(1.15, 1.2, 0.4), "#a85a24", Enum.Material.Wood), at * CFrame.new(0, 1.0, 0))
 		add(part(m, Vector3.new(0.05, 0.45, 0.45), "#3e2723", Enum.PartType.Cylinder), at * CFrame.new(0, 0.55, 0.22) * CFrame.Angles(0, HALF_PI, 0))
 		add(part(m, Vector3.new(0.28, 2.4, 0.16), "#5d4037", nil, Enum.Material.Wood), at * CFrame.new(0, 2.6, 0))
 		add(part(m, Vector3.new(0.42, 0.55, 0.15), "#3e2723", nil, Enum.Material.Wood), at * CFrame.new(0, 4.0, 0))
@@ -473,6 +473,10 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		local c = if hold == "camera" or hold == "binoculars" then 0.42 else 0.3
 		local pitch = if hold == "camera" then -1.35 elseif hold == "binoculars" then -1.55 else -1.15
 		left, right = arm(c, pitch), arm(-c, pitch)
+		if hold == "guitar" then
+			-- (One hand out on the neck, the other over the strings.)
+			left, right = arm(0.02, -1.35), arm(-0.4, -0.95)
+		end
 	elseif hold == "pail" or hold == "shopping" or hold == "duffel" or hold == "briefcase" or hold == "lead" or hold == "lantern" then
 		right = arm(0.22, 0.05)
 	elseif hold == "canvas" then

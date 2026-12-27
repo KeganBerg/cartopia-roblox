@@ -1308,8 +1308,8 @@ local function build(season: string?): { Group }
 		-- The guitar leaning by the record bar's door.
 		local g1 = at("buskerGuitar", q.id, l[1].thing, 0, 1)
 		local G = g1.pieces
-		add(G, "GuitarBody", "Ball", 0, 1.2, 0, 1.6, 1.9, 0.45, "#e65100", { s = "Egg", m = "Wood", rx = -0.15 })
-		add(G, "GuitarWaist", "Ball", 0, 2.2, -0.13, 1.25, 1.3, 0.42, "#e65100", { s = "Egg", m = "Wood", rx = -0.15 })
+		add(G, "GuitarBody", "Ball", 0, 1.2, 0, 1.6, 1.9, 0.45, "#a85a24", { s = "Egg", m = "Wood", rx = -0.15 })
+		add(G, "GuitarWaist", "Ball", 0, 2.2, -0.13, 1.25, 1.3, 0.42, "#a85a24", { s = "Egg", m = "Wood", rx = -0.15 })
 		add(G, "GuitarHole", "Cylinder", 0, 1.75, 0.2, 0.05, 0.5, 0.5, "#3e2723", { ry = HALF_PI, rz = HALF_PI, lod = "fine", rx = -0.15 })
 		add(G, "GuitarNeck", "Block", 0, 3.7, -0.4, 0.3, 2.6, 0.18, "#5d4037", { m = "Wood", rx = -0.15 })
 		add(G, "GuitarHead", "Block", 0, 5.1, -0.62, 0.45, 0.6, 0.16, "#3e2723", { m = "Wood", rx = -0.15 })

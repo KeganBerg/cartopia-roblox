@@ -84,7 +84,8 @@ function Station.says(k: number, n: number): string
 	if k == 1 then
 		return `Booth {string.sub("ABCDEF", n, n)}`
 	elseif k == 2 then
-		return `{Station.LOCKERS[n]}'s locker`
+		local who = Station.LOCKERS[n]
+		return `{string.sub(who, 1, 1)}{string.lower(string.sub(who, 2))}'s locker`
 	elseif k == 3 then
 		return `{(string.gsub(Station.POSTERS[n], "^The ", ""))} poster`
 	end
@@ -182,7 +183,7 @@ Station.DOOR_CLEAR = 0.45 -- open this far, you fit through
 
 -- ---- 4. The driver's cab ------------------------------------------------------------------------------
 
-Station.STOP_WINDOW = 14 -- studs either side of the depot's mark that count
+Station.STOP_WINDOW = 20 -- studs either side of the depot's mark that count
 Station.SLOWEST, Station.FASTEST = 58, 82
 export type Run = { speed: number, slow: number, mark: number }
 -- Run n (0, 1, ...) of a player's: how fast she's going (studs a second), how hard the brake takes hold,

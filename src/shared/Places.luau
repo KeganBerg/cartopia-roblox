@@ -996,6 +996,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 		or shared("ValeCaves").inside(x, y, z)
 		or shared("CliffLab").inside(x, y, z)
 		or shared("SerpentRooms").where(x, y, z) ~= nil
+		or shared("StationRooms").where(x, y, z) ~= nil
 		or Landscape.inTunnel(x, y, z)
 end
 
