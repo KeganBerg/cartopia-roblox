@@ -5586,13 +5586,17 @@ local function mix(a: string, b: string, t: number): string
 	return out
 end
 
+-- The shops of Velora in 1955 (shared/PastRooms).
+shared("PastRooms").add(Interiors.KINDS, FIT, MORE)
+
 -- A business's own look inside: { wall, floor, accent, feature (a feature back wall), mirror }.
 -- Kinds whose insides are a look of their own (the arcade's dark walls, the gallery's white cube,
 -- the lobby) keep their walls.
 local KEEP_WALLS = { games = true, vinyl = true, gallery = true, lobby = true }
 function Interiors.look(kind: string, seed: number): { [string]: any }
 	local info = Interiors.KINDS[kind]
-	local keep = KEEP_WALLS[kind] == true
+	-- (The old town's shops too, shared/PastRooms: each kept as it was in 1955.)
+	local keep = KEEP_WALLS[kind] == true or info.past == true
 	local wall = if keep then info.wall else mix(info.wall, TINTS[1 + math.floor(hash(seed, 601) * #TINTS)], 0.35 + 0.3 * hash(seed, 602))
 	-- (Peak Fuel's slate tiles keep their pale grey between them.)
 	local floor = if keep or kind == "snowmart" or kind == "bathhouse" or hash(seed, 603) < 0.4 then info.floor else FLOORS[1 + math.floor(hash(seed, 604) * #FLOORS)]
@@ -5636,13 +5640,18 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	-- flat white glare after dark.)
 	kit.out[#kit.out].light.front = { a = fronts, y = Interiors.FRONT_Y, b = 3, range = Interiors.FRONT_REACH, brightness = 0.55 }
 	local lights = math.max(1, math.floor(W / 14))
+	if info.past then
+		lights = 0 -- (globes on brass stems instead: shared/PastRooms)
+	end
 	for i = 0, lights - 1 do
 		kit:box("CeilingLight", -W / 2 + (i + 0.5) * W / lights, H - 0.5, D / 2, 3, 0.2, D - 8, CEILING_GLOW, "Neon")
 	end
 	local before = #kit.out
 	FIT[kind](kit)
 	MORE[kind](kit)
-	fittings(kit, info, kind)
+	if not info.past then
+		fittings(kit, info, kind)
+	end
 	if CENTRED[kind] then
 		-- (Every word in the middle of its board, up and down too, with a clear margin: Studio 2026-12-26.)
 		for _, p in kit.out do
