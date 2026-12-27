@@ -59,6 +59,8 @@ local DesertHQ = require(Shared:WaitForChild("DesertHQ")) :: any
 local DesertCover = require(Shared:WaitForChild("DesertCover")) :: any
 local DesertQuests = require(Shared:WaitForChild("DesertQuests")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
+local Route55 = require(Shared:WaitForChild("Route55")) :: any
+local PastTown = require(Shared:WaitForChild("PastTown")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -113,6 +115,11 @@ local CITY_MID, CITY_OUT_MID = 2600, 2800
 -- small under the towers, and the street's core stands in for them: client/Horizon.city.)
 local ROW_MID, ROW_OUT_MID = 1500, 1650
 local ROW_MID_LOW, ROW_OUT_MID_LOW = 800, 900
+-- A spot that says how close its detail is worth building (Farm.close: the old town's, whose streets
+-- are all shops) drops it this much further out, and on phones builds it only this share as near.
+local CLOSE_OUT, CLOSE_LOW = 50, 0.65
+-- The hills right round a place far from the rest of the world: their plain shapes from anywhere in it.
+local HILL_MID, HILL_OUT_MID = 2600, 2800
 -- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
 -- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
 local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
@@ -145,6 +152,7 @@ type Farm = {
 	outMid: number?,
 	rows: boolean?, -- a low street's shop buildings (ROW_MID, closer on phones)
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
+	close: number?, -- how near its detail is built, if nearer than NEAR (CLOSE_LOW on phones)
 	wide: boolean?, -- a wide landmark block: its fine pieces from further off (WIDE_FINE)
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
 	-- meshes were on their way: built again once they're here.
@@ -705,8 +713,9 @@ function Farmland.start()
 		-- round its valley (shared/SnowPlaces), its lifts (shared/SnowLifts), what stands along its
 		-- ski runs (shared/SnowSlopes), its ice races' gates and boards (shared/IceRaces), the lake's stand
 		-- and tower (shared/SnowLake), Eagle Leap (shared/SnowLeapSite), its secret (shared/ValePlaces) and its pinewoods (shared/SnowWoods).
-		-- (And the country roads' painted lines, shared/RoadPaint.)
-		for _, list in { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() } do
+		-- (And the country roads' painted lines, shared/RoadPaint; the road to 1955,
+		-- shared/Route55; and Velora as it was then, shared/PastTown, far off from it all.)
+		for _, list in { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots(), Route55.spots(), PastTown.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {
@@ -718,6 +727,9 @@ function Farmland.start()
 					moving = {},
 					city = s.city,
 					wide = s.wide,
+					close = s.close,
+					midAt = if s.hill then HILL_MID else nil,
+					outMid = if s.hill then HILL_OUT_MID else nil,
 				})
 			end
 		end
@@ -783,6 +795,10 @@ function Farmland.start()
 		local function wantsNear(f: Farm, d: number): boolean
 			if f.city and low then
 				return if f.near then d < CITY_OUT_NEAR_LOW else d < CITY_NEAR_LOW
+			end
+			if f.close then
+				local at = if low then f.close * CLOSE_LOW else f.close
+				return d < (if f.near then at + CLOSE_OUT else at)
 			end
 			return if f.near then d < OUT_NEAR else d < NEAR
 		end

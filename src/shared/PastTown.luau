@@ -346,9 +346,13 @@ local function mainStreet(list: { Spot })
 					slab(out, "Verge", ca, 0, r0, r1, sb * MAIN, sb * (MAIN + 5), -0.06, 0.8, "#a08e6f", "Ground")
 				end
 				for k = 0, 1 do
-					local a = r0 + 28.5 + k * 57 - ca
-					Kit.pole(out, a, 0, -MAIN - 8, HALF_PI)
-					Kit.wires(out, { a, 0, -MAIN - 8 }, { a + 57, 0, -MAIN - 8 }, HALF_PI)
+					-- (Clear of the barn's door to the north out west, of the gas station's forecourt and
+					-- the drive-in's way in out east.)
+					local a, b = r0 + k * 57 - ca, sa * (MAIN + 8)
+					Kit.pole(out, a, 0, b, HALF_PI)
+					if not (sa > 0 and i == 3 and k == 1) then
+						Kit.wires(out, { a, 0, b }, { a + 57, 0, b }, HALF_PI)
+					end
 				end
 				return out
 			end)

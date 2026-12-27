@@ -57,6 +57,20 @@ local function SOLID(e: Extra?): Extra
 	return x
 end
 
+-- Ground that swells up to a level place Y high: r0 out from (0, v) it's flat, and by r1 it has
+-- sloped away to nothing.
+local function rise(out: Out, v: number, Y: number, r0: number, r1: number, c: string)
+	post(out, "Rise", 0, Y - 4, v, 4, 2 * r0 + 1, c, "Grass", SOLID())
+	local n = 24
+	local lean = math.atan((Y + 0.15) / (r1 - r0))
+	for k = 0, n - 1 do
+		local an = k / n * math.pi * 2
+		local mid = (r0 + r1) / 2
+		local p = box(out, "RiseSide", "Block", math.sin(an) * mid, (Y - 0.15) / 2 - 1, v + math.cos(an) * mid, 2 * r1 * math.tan(math.pi / n), 2, (r1 - r0) / math.cos(lean), c, "Grass", SOLID())
+		p.ry, p.rx = an, lean
+	end
+end
+
 -- Lettering with nothing but its face: a board's words, lit.
 local function words(e: Extra): Extra
 	e.noFrame, e.dressed = true, true
@@ -669,7 +683,7 @@ local function exchange(out: Out)
 		Kit.sash(out, -W / 2 + (i + 0.5) * W / 6, 9.4, D, 1, 4.2, 7.4, TR, "flat", 740 + i)
 	end
 	grandDoor(out, 0, 0, "#2f4f3f", TR)
-	put("ExchangeSign", 0, 20.6, -0.3, 34, 2.6, 0.4, TR, "Limestone", words({ text = "TELEPHONE EXCHANGE", tc = "#2f4f3f", pad = 0.08 }))
+	put("ExchangeSign", 0, 18.9, -0.3, 34, 2.4, 0.4, TR, "Limestone", words({ text = "TELEPHONE EXCHANGE", tc = "#2f4f3f", pad = 0.08 }))
 	-- Bell's own emblem in a round stone over the door: a receiver on its hook.
 	local r0 = box(out, "Roundel", "Cylinder", 0, 30.4, -0.3, 0.5, 5.4, 5.4, TR, "Limestone", BOTH())
 	r0.ry = HALF_PI
@@ -916,11 +930,11 @@ Places.RADIO = { a = 0, b = -548, yaw = math.pi }
 local function radio(out: Out)
 	local put = maker(out)
 	local CR, TL, RE = "#ead9b6", "#2f7d8c", "#c8372d"
-	for k = 0, 2 do
-		post(out, "Rise", 0, -3, 14, 3.4 + k * 0.5, 124 - k * 12, "#5b8542", "Grass", SOLID())
-	end
 	local Y = 1.4
-	put("StationDrive", 0, Y - 0.05, -42, 22, 0.5, 46, "#8f8877", "Ground", SOLID()).rx = -0.035
+	rise(out, 14, Y, 46, 72, "#5b8542")
+	put("StationDrive", 0, Y - 0.12, -23, 22, 0.5, 20, "#8f8877", "Ground", SOLID())
+	put("StationDrive", 0, Y / 2 - 0.12, -46, 22, 0.5, 26.2, "#8f8877", "Ground", SOLID()).rx = -math.atan(Y / 26)
+	put("StationDrive", 0, -0.12, -63, 22, 0.5, 9, "#8f8877", "Ground", SOLID())
 	put("RadioBlock", 0, Y + 8, 8, 50, 16, 24, CR, "SmoothPlastic", SOLID())
 	for _, s in { -1, 1 } do
 		post(out, "RadioEnd", s * 25, Y, 8, 16, 24, CR, "SmoothPlastic", SOLID())
@@ -986,10 +1000,12 @@ Places.MANSION = { a = -600, b = -360, yaw = math.pi }
 local function mansion(out: Out)
 	local put = maker(out)
 	local WA, TR, RO, DK = "#b9a58c", "#efe6d4", "#3f454d", "#2a2f38"
-	for k = 0, 3 do
-		post(out, "Knoll", 0, -4, 20, 4.4 + k * 1, 190 - k * 16, "#557d3d", "Grass", SOLID())
-	end
 	local Y = 3.4
+	rise(out, 20, Y, 56, 98, "#5b8542")
+	-- (How high the ground is down the middle, for what runs along the drive.)
+	local function at(v: number): number
+		return math.clamp((78 + v) / 42, 0, 1) * Y
+	end
 	local W, D, H = 74, 34, 30
 	put("SteeleBlock", 0, Y + H / 2, D / 2, W, H, D, WA, "Brick", SOLID())
 	put("SteeleFoot", 0, Y + 1.2, D / 2, W + 1.4, 2.4, D + 1.4, TR, "Limestone", SOLID())
@@ -1056,11 +1072,14 @@ local function mansion(out: Out)
 		end
 	end
 	-- The drive, the hedges and the gates.
-	local drive = put("SteeleDrive", 0, 1.3, -56, 14, 0.5, 86, "#b3a68c", "Pebble", SOLID())
-	drive.rx = 0.03
+	put("SteeleDrive", 0, Y - 0.12, -25, 14, 0.5, 24, "#b3a68c", "Pebble", SOLID())
+	put("SteeleDrive", 0, Y / 2 - 0.12, -57, 14, 0.5, 42.3, "#b3a68c", "Pebble", SOLID()).rx = -math.atan(Y / 42)
+	put("SteeleDrive", 0, -0.12, -91, 14, 0.5, 27, "#b3a68c", "Pebble", SOLID())
 	for _, s in { -1, 1 } do
 		for k = 0, 5 do
-			put("Hedge", s * 10.5, 3.4 - k * 0.36, -24 - k * 13, 3, 4, 12.4, "#3f6b35", "Grass", SOLID())
+			local v = -26 - k * 13
+			local h = put("Hedge", s * 10.5, at(v) + 1.6, v, 3, 4, 13.2, "#3f6b35", "Grass", SOLID())
+			h.rx = -math.atan((at(v + 6) - at(v - 6)) / 12)
 		end
 		put("GatePier", s * 10, 5, -100, 4, 12, 4, WA, "Brick", SOLID())
 		put("GatePierCap", s * 10, 11.4, -100, 5, 0.9, 5, TR, "Limestone", BOTH())
@@ -1227,7 +1246,7 @@ local function barn(out: Out)
 end
 
 -- The town's water tower, its name round the tank.
-Places.TOWER = { a = -392, b = -190 }
+Places.TOWER = { a = -380, b = -112 }
 local function waterTower(out: Out)
 	local put = maker(out)
 	local WH, BL = "#dfe4dc", "#2f7d8c"

@@ -203,7 +203,7 @@ function Land.spots(add: AddSpot, houses: { { [string]: any } })
 	end
 	-- The lanes to the Steele house (off the ring road's north-west corner) and the cannery (off its
 	-- south-east one): packed dirt, in straight stretches.
-	for _, l in { { -304, -169, -420, -196 }, { -420, -196, -560, -232 }, { -560, -232, -600, -262 }, { 304, 169, 400, 236 }, { 400, 236, 590, 262 }, { 0, -487, 0, -500 }, { -560, -18, -560, -22 } } do
+	for _, l in { { -304, -169, -420, -196 }, { -420, -196, -560, -232 }, { -560, -232, -600, -262 }, { 304, 169, 400, 236 }, { 400, 236, 590, 276 }, { 0, -487, 0, -500 }, { -560, -18, -560, -22 } } do
 		local du, dv = l[3] - l[1], l[4] - l[2]
 		local len = math.sqrt(du * du + dv * dv)
 		add("track", (l[1] + l[3]) / 2, (l[2] + l[4]) / 2, math.atan2(du, dv), 240, function()
