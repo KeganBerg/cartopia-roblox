@@ -11,15 +11,19 @@ local DEFS = {
 	packcar = { id = "packcar", price = 0, pack = true },
 	gemcar = { id = "gemcar", price = 0, bucks = 50 },
 	nightfall = { id = "nightfall", price = 24000, season = 1 },
+	hyper = { id = "hyper", price = 250000 },
+	hover = { id = "hover", price = 280000 },
 }
+local PI = { beetle = 30, vette = 63, packcar = 70, gemcar = 75, nightfall = 75, hyper = 91, hover = 91 }
 
 local function fake()
 	local t = { clock = 100, sent = {}, gone = {}, commits = {} }
 	t.garage = {
 		[1] = { { uid = "a1", model = "beetle", color = "#ff0000" }, { uid = "a2", model = "vette", color = "#00ff00", finish = "gold" }, { uid = "a3", model = "packcar" } },
 		[2] = { { uid = "b1", model = "beetle" }, { uid = "b2", model = "gemcar" }, { uid = "b3", model = "nightfall" } },
-		[3] = { { uid = "c1", model = "beetle" } },
+		[3] = { { uid = "c1", model = "beetle" }, { uid = "c2", model = "hyper" } },
 	}
+	t.best = {}
 	t.trades = Trades.new({
 		clock = function()
 			return t.clock
@@ -37,6 +41,12 @@ local function fake()
 		def = function(model)
 			return DEFS[model]
 		end,
+		pi = function(c)
+			return PI[c.model] + (c.tune or 0)
+		end,
+		best = function(id)
+			return t.best[id]
+		end,
 		name = function(id)
 			return "P" .. id
 		end,
@@ -52,11 +62,11 @@ local function fake()
 	return t
 end
 
--- Opens a trade between 1 and 2 and returns it.
-local function open(t)
-	local id = assert(t.trades:request(1, 2))
-	assert(t.trades:answer(2, id, true))
-	return t.trades:tradeOf(1)
+-- Opens a trade between 1 and 2 (or `a` and `b`) and returns it.
+local function open(t, a, b)
+	local id = assert(t.trades:request(a or 1, b or 2))
+	assert(t.trades:answer(b or 2, id, true))
+	return t.trades:tradeOf(a or 1)
 end
 
 return function(test)
@@ -215,6 +225,91 @@ return function(test)
 		t.clock += Trades.IDLE + 1
 		t.trades:tick()
 		assert(t.trades:tradeOf(1) == nil and t.last(2).why == "timeout")
+	end)
+
+	test("PI limit: a car can't go to a player whose own top PI is far under it", function()
+		local t = fake()
+		t.garage[2] = { { uid = "b1", model = "beetle" } }
+		assert(t.trades:limit(2) == 30 + Trades.STEP)
+		assert(t.trades:limit(3) == 91 + Trades.STEP)
+		open(t, 3, 2)
+		local ok, why = t.trades:offer(3, { "c2" })
+		assert(not ok and why == "too fast")
+		assert(#t.trades:tradeOf(3).offers[3] == 0)
+		assert(t.trades:offer(3, { "c1" }))
+		-- Down is fine: the fast player may take any car under their own limit.
+		assert(t.trades:offer(2, { "b1" }))
+		local v = t.last(2)
+		assert(v.me.max == 30 + Trades.STEP and v.them.max == 91 + Trades.STEP)
+		assert(v.them.offer[1].pi == 30)
+	end)
+
+	test("PI limit: exactly at the limit is fine, one over isn't, and tuning counts", function()
+		local t = fake()
+		t.garage[2] = { { uid = "b1", model = "beetle" } }
+		t.garage[1] = { { uid = "a1", model = "beetle", tune = Trades.STEP }, { uid = "a2", model = "beetle", tune = Trades.STEP + 1 } }
+		open(t)
+		assert(t.trades:offer(1, { "a1" }))
+		local ok, why = t.trades:offer(1, { "a2" })
+		assert(not ok and why == "too fast")
+	end)
+
+	test("PI limit: cars got in trades never raise it, so trades can't be chained upwards", function()
+		local t = fake()
+		t.garage[2] = {
+			{ uid = "b1", model = "beetle" },
+			{ uid = "b2", model = "vette", traded = true },
+			{ uid = "t0123456789abcd", model = "hyper" }, -- traded before cars were marked
+		}
+		assert(t.trades:limit(2) == 30 + Trades.STEP)
+		-- A Top Towns prize car has the same kind of uid, but was won.
+		table.insert(t.garage[2], { uid = "t0123456789abce", model = "hover" })
+		assert(t.trades:limit(2) == 91 + Trades.STEP)
+	end)
+
+	test("PI limit: trading a top car away keeps the limit it earned", function()
+		local t = fake()
+		t.garage[2] = { { uid = "x", model = "vette", traded = true } }
+		t.best[2] = 63
+		assert(t.trades:limit(2) == 63 + Trades.STEP)
+		t.garage[2], t.best[2] = {}, nil
+		assert(t.trades:limit(2) == Trades.FLOOR + Trades.STEP)
+	end)
+
+	test("PI limit: checked again at the swap (the top car sold, or a car tuned up)", function()
+		for _, how in { "sold", "tuned" } do
+			local t = fake()
+			t.garage[2] = { { uid = "b1", model = "beetle" }, { uid = "b2", model = "vette" } }
+			open(t)
+			assert(t.trades:offer(1, { "a2" }))
+			assert(t.trades:offer(2, { "b1" }))
+			t.trades:setReady(1, true)
+			t.trades:setReady(2, true)
+			t.clock += Trades.COUNTDOWN
+			t.trades:tick()
+			if how == "sold" then
+				table.remove(t.garage[2], 2)
+			else
+				t.garage[1][2].tune = Trades.STEP + 1
+			end
+			assert(t.trades:confirm(1))
+			local ok, why = t.trades:confirm(2)
+			assert(not ok and why == "too fast" and #t.commits == 0)
+			assert(t.last(1).kind == "closed" and t.last(1).why == "too fast")
+		end
+	end)
+
+	test("the town's own store keeps the traded mark through paint and a save", function()
+		local store = require("../src/shared/Game/store")
+		local cars = { { uid = "tq", model = "civic", color = "#112233", upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 }, traded = true } }
+		local g = store.useGame
+		local before = g.getState()
+		g.setState({ cars = cars, coins = 1e6, parts = 1e4, level = 20, stats = { tradePi = 63 } })
+		g.getState().upgradeCar("tq", "engine")
+		local c = g.getState().cars[1]
+		assert(c.upgrades.engine == 1 and c.traded == true, "upgrading dropped the mark")
+		assert(g.getState().stats.tradePi == 63)
+		g.setState(before, true)
 	end)
 
 	test("apply moves cars out of buildings, the showcase and the race car slot", function()

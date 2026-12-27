@@ -8,6 +8,11 @@
 --   * A trade is asked for and answered (INVITE seconds). In the trade both see both offers. Any
 --     change to an offer un-readies both. Both Ready starts a COUNTDOWN, then each must Confirm.
 --   * COOLDOWN seconds between a player's trades.
+--   * A PI limit on what a player can GET (Kegan, 2026-12-27: "so new players can't just get the best
+--     cars immediately ... based on their TOP PI"): the top PI of the cars they got themselves, plus
+--     STEP. Tuning counts, as on the garage's PI. Cars that came from a trade (car.traded) never
+--     raise it, so trades can't be chained up to the best cars, nor one lent to lift a friend's
+--     limit; and trading their own top car away doesn't lower it (stats.tradePi, server/init).
 --
 -- The swap itself (mods.commit) is done by server/init: it writes a journal of the trade for both
 -- players before changing either town, so a server that stops between the two saves can't copy or
@@ -23,6 +28,8 @@ Trades.COUNTDOWN = 5 -- seconds from both Ready to Confirm opening
 Trades.COOLDOWN = 30 -- seconds between a player's trades
 Trades.ASK_AGAIN = 20 -- seconds before asking the same player again after a no
 Trades.IDLE = 300 -- a trade nobody touches for this long closes
+Trades.STEP = 5 -- how far over their own top PI a car they get may be
+Trades.FLOOR = 30 -- the top PI of a player with no car of their own (about the starter cars')
 
 export type Mods = {
 	clock: () -> number,
@@ -34,6 +41,10 @@ export type Mods = {
 	cars: (userId: number) -> { any }?,
 	-- A car's catalog entry (data.carDef).
 	def: (model: string) -> any?,
+	-- A car's PI, with its tuning, or nil if it can't be worked out (then it can't be traded).
+	pi: (car: any) -> number?,
+	-- The top PI of their own cars at their last trade (stats.tradePi), or nil.
+	best: (userId: number) -> number?,
 	name: (userId: number) -> string,
 	-- Swaps the cars and saves both towns. Yields.
 	commit: (a: number, aGive: { string }, b: number, bGive: { string }) -> (boolean, string?),
@@ -93,6 +104,30 @@ function Trades.tradable(def: any): (boolean, string?)
 		return false, "parked"
 	end
 	return true, nil
+end
+
+-- The Top Towns prize cars (server/Ratings), whose uids look like a traded car's.
+local PRIZES = { singularity = true, prism = true, orbita = true, hover = true }
+
+-- Whether a car came from a trade. (Cars traded before 2026-12-27 have no mark, only the uid
+-- server/init's commit gives them: "t" and 14 hex digits.)
+function Trades.wasTraded(car: any): boolean
+	if car.traded then
+		return true
+	end
+	local uid = car.uid
+	return type(uid) == "string" and #uid == 15 and string.match(uid, "^t%x+$") ~= nil and not PRIZES[car.model]
+end
+
+-- The top PI of the cars a player got themselves (`best`: what it was at their last trade).
+function Trades.topPi(cars: { any }?, pi: (any) -> number?, best: number?): number
+	local top = math.max(Trades.FLOOR, best or 0)
+	for _, c in (cars or {}) :: { any } do
+		if not Trades.wasTraded(c) then
+			top = math.max(top, pi(c) or 0)
+		end
+	end
+	return top
 end
 
 local function deepClone(v: any): any
@@ -178,6 +213,11 @@ local function carById(list: { any }?, uid: string): any?
 	return nil
 end
 
+-- The highest PI this player may be given in a trade.
+function Trades.limit(self: Trades, userId: number): number
+	return Trades.topPi(self.mods.cars(userId), self.mods.pi, self.mods.best(userId)) + Trades.STEP
+end
+
 -- What the menu shows of one side's offer.
 function Trades._offerView(self: Trades, userId: number, uids: { string }): { any }
 	local out = {}
@@ -185,7 +225,7 @@ function Trades._offerView(self: Trades, userId: number, uids: { string }): { an
 	for _, uid in uids do
 		local c = carById(cars, uid)
 		if c then
-			table.insert(out, { uid = c.uid, model = c.model, color = c.color, finish = c.finish, skin = c.skin, trim = c.trim, upgrades = c.upgrades })
+			table.insert(out, { uid = c.uid, model = c.model, color = c.color, finish = c.finish, skin = c.skin, trim = c.trim, upgrades = c.upgrades, pi = self.mods.pi(c) })
 		end
 	end
 	return out
@@ -202,8 +242,8 @@ function Trades.view(self: Trades, t: Trade, me: number): any
 		id = t.id,
 		stage = t.stage,
 		left = left,
-		me = { offer = self:_offerView(me, t.offers[me]), ready = t.ready[me] == true, confirm = t.confirm[me] == true },
-		them = { id = them, name = self.mods.name(them), offer = self:_offerView(them, t.offers[them]), ready = t.ready[them] == true, confirm = t.confirm[them] == true },
+		me = { max = self:limit(me), offer = self:_offerView(me, t.offers[me]), ready = t.ready[me] == true, confirm = t.confirm[me] == true },
+		them = { id = them, name = self.mods.name(them), max = self:limit(them), offer = self:_offerView(them, t.offers[them]), ready = t.ready[them] == true, confirm = t.confirm[them] == true },
 	}
 end
 
@@ -330,8 +370,9 @@ function Trades.answer(self: Trades, userId: number, id: string, yes: boolean): 
 	return true, nil
 end
 
--- Checks one side's offer against what they own now. Returns why not, or nil.
-function Trades._check(self: Trades, userId: number, uids: any): string?
+-- Checks one side's offer against what they own now, and the PI limit of the player `to` who'd get
+-- it. Returns why not, or nil.
+function Trades._check(self: Trades, userId: number, uids: any, to: number): string?
 	if type(uids) ~= "table" then
 		return "bad"
 	end
@@ -342,6 +383,7 @@ function Trades._check(self: Trades, userId: number, uids: any): string?
 	if not cars then
 		return "town not loaded"
 	end
+	local limit = self:limit(to)
 	local seen: { [string]: boolean } = {}
 	for i, uid in uids do
 		if type(i) ~= "number" or type(uid) ~= "string" or seen[uid] then
@@ -356,6 +398,10 @@ function Trades._check(self: Trades, userId: number, uids: any): string?
 		if not ok then
 			return why
 		end
+		local pi = self.mods.pi(c)
+		if not pi or pi > limit then
+			return "too fast"
+		end
 	end
 	return nil
 end
@@ -369,7 +415,7 @@ function Trades.offer(self: Trades, userId: number, uids: any): (boolean, string
 	if t.stage == "commit" then
 		return false, "busy"
 	end
-	local why = self:_check(userId, uids)
+	local why = self:_check(userId, uids, if t.a == userId then t.b else t.a)
 	if why then
 		return false, why
 	end
@@ -447,7 +493,7 @@ function Trades.confirm(self: Trades, userId: number): (boolean, string?)
 	end
 	-- Both: check again against what they own right now, then swap.
 	for _, u in { t.a, t.b } do
-		local why = if self.mods.here(u) then self:_check(u, t.offers[u]) else "not here"
+		local why = if self.mods.here(u) then self:_check(u, t.offers[u], if t.a == u then t.b else t.a) else "not here"
 		if why or #t.offers[u] == 0 then
 			self:_close(t, why or "add a car")
 			return false, why or "add a car"

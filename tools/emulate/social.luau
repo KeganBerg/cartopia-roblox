@@ -127,8 +127,17 @@ roblox.implementMethod("RemoteFunction", "InvokeServer", function(remote, op, ar
 		return true, if case == "alone" then { notes = {}, cards = cards } else { notes = notes, cards = cards }
 	elseif op == "card" then
 		return true, { id = arg, name = "Rosa", town = "Rosaville", level = 14, trophies = 52, raceWins = 31, bestPi = 96, cars = { car(1), car(2), car(3), car(4), car(5), car(6), car(7), car(8) }, showcase = { "c1", "c2", "c3" }, here = arg == 2, away = arg ~= 2, likes = { likes = 12 }, crew = { tag = "HK", emblem = "👑", color = "#1e88e5" } }
+	elseif op == "tradeState" and case == "trading" then
+		-- A trade on: one of the player's cars is over what Rosa can be given.
+		return true, {
+			kind = "trade",
+			id = "t1",
+			stage = "pick",
+			me = { max = 98, ready = false, confirm = false, offer = { car(1), car(2) } },
+			them = { id = 2, name = "TurboTimothy2015", max = 56, ready = true, confirm = false, offer = { car(4), car(5), car(6), car(7) } },
+		}
 	elseif op == "tradeState" then
-		return true, { kind = "lobby", invites = if case == "alone" then {} else { { id = "q1", from = 2, name = "Rosa", left = 25 } }, players = if case == "alone" then {} else { { id = 2, name = "Rosa", level = 14, friend = true }, { id = 12, name = "Kai", level = 23, busy = true } } }
+		return true, { kind = "lobby", invites = if case == "alone" then {} else { { id = "q1", from = 2, name = "Rosa", left = 25 } }, players = if case == "alone" then {} else { { id = 2, name = "Rosa", level = 14, friend = true, max = 52 }, { id = 12, name = "Kai", level = 23, busy = true, max = 88 } }, max = 68 }
 	end
 	return false, "no"
 end)
@@ -144,6 +153,11 @@ players.LocalPlayer = player
 player.Parent = players
 player:SetAttribute("PolicySharing", true)
 player:SetAttribute("PolicyReady", true)
+-- (The trade screen's garage reads the server's last push.)
+local function owned(uid, model, tune)
+	return { uid = uid, model = model, color = "#3a6ea5", upgrades = { engine = tune, turbo = tune, tires = tune, weight = tune }, mods = {} }
+end
+emu.require(client.Remote).last = { save = { cars = { owned("c1", "pip", 3), owned("c2", "civic", 4), owned("x1", "vette", 0), owned("x2", "gtr", 2), owned("x3", "miata", 1), owned("x4", "lambo", 0), owned("x5", "camper", 0) } } }
 store.useGame.setState({ townName = "Kegan City", level = 12, cars = { car(1), car(2), car(3), car(9) }, showcase = { "c1", "c2" }, friendship = { ["2"] = 22, ["3"] = 6 } })
 local Friends = emu.require(client.Panels.Friends)
 local Gifts = emu.require(client.Panels.Gifts)
@@ -169,6 +183,7 @@ local SHOTS = {
 	{ "postcard", "full", function(ctx) Postcards.pick(ctx.gui, 2, "Rosa", function() end) end },
 	{ "gift", "full", function(ctx) Postcards.gift(ctx.gui, 2, "Rosa", function() end) end },
 	{ "trade", "full", function(ctx) Trade.open(ctx) end },
+	{ "trade-on", "trading", function(ctx) Trade.open(ctx) end },
 	{ "trade-alone", "alone", function(ctx) Trade.open(ctx) end },
 	{ "duels", "full", function(ctx)
 		LiveDuels.invites = { { id = "d1", name = "Rosa", carName = "Pocket Rocket", pi = 84, left = 40, model = models[3], color = "#e53935" } }

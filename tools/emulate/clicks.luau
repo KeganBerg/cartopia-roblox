@@ -971,7 +971,7 @@ local function socialDesk(op, arg)
 			return { displays = out, likes = meetDesk:likesFor(1, { 1, 2, 7 }) }, nil
 		elseif op == "tradeState" then
 			-- The Trading Post (Panels/Trade): the view the block below sets, or the lobby.
-			return Emu.tradeView or { kind = "lobby", invites = { { id = "q1", from = 2, name = "Rosa", left = 25 } }, players = { { id = 2, name = "Rosa", level = 7, friend = true } } }, nil
+			return Emu.tradeView or { kind = "lobby", invites = { { id = "q1", from = 2, name = "Rosa", left = 25 } }, players = { { id = 2, name = "Rosa", level = 7, friend = true, max = 52 } }, max = 68 }, nil
 		elseif op == "tradeOffer" or op == "tradeReady" or op == "tradeCancel" or op == "tradeAsk" then
 			return true, nil
 		elseif op == "rolls" then
@@ -4476,8 +4476,8 @@ do
 		id = "t1",
 		stage = "count",
 		left = 4,
-		me = { offer = { view(mine[1]) }, ready = true, confirm = false },
-		them = { id = 2, name = "Rosa", offer = { view(hers[1], "diamond"), view(hers[#hers]) }, ready = true, confirm = false },
+		me = { max = 68, offer = { view(mine[1]) }, ready = true, confirm = false },
+		them = { id = 2, name = "Rosa", max = 52, offer = { view(hers[1], "diamond"), view(hers[#hers]) }, ready = true, confirm = false },
 	}
 	hud.openPanel("trade")
 	Emu.resumeWaits()

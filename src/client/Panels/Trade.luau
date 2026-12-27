@@ -20,6 +20,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Juice = require(script.Parent.Parent.Juice)
 local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
 local Data = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
+local RaceCar = require(ReplicatedStorage.Shared.Game:WaitForChild("raceCar")) :: any
 
 local Trade = {}
 Trade.id = "trade"
@@ -52,6 +53,7 @@ local WHY: { [string]: string } = {
 	parked = "That car can't be traded yet",
 	["add a car"] = "Add at least one car first",
 	["not yet"] = "Wait for the countdown",
+	["too fast"] = "That car's PI is over what they can get",
 	busy = "Couldn't trade right now. Try again.",
 	failed = "The trade didn't go through. Nothing changed.",
 	["no trade"] = "That trade has ended",
@@ -65,6 +67,7 @@ local CLOSED: { [string]: string } = {
 	failed = "The trade didn't go through. Nothing changed.",
 	["not here"] = "The other player left, so the trade closed",
 	gone = "A car left a garage, so the trade closed",
+	["too fast"] = "A car went over the PI limit, so the trade closed",
 }
 
 -- What the menu shows now (the server's last word): { kind = "lobby" | "trade", ... }.
@@ -114,6 +117,12 @@ local function lockOf(def: any): string?
 	return nil
 end
 Trade.lockOf = lockOf
+
+-- A car's PI, with its tuning, as the garage shows it (the server's limit goes by the same).
+local function piOf(car: any): number
+	local ok, pi = pcall(RaceCar.carPi, car)
+	return if ok and type(pi) == "number" then pi else 0
+end
 
 local function commas(n: number): string
 	return RollOdds.commas(math.floor(n))
@@ -196,17 +205,21 @@ local function offerTile(parent: Instance, car: any, order: number)
 	end)
 	Ui.text({ Name = "CarName", Text = if def then def.name else car.model, TextSize = 13, TextScaled = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 56), Size = UDim2.new(1, -8, 0, 16), Parent = tile })
 	Ui.text({ Name = "Tag", Text = if tag ~= "" then tag else "Car", Body = true, Weight = "heavy", TextSize = 11, TextScaled = true, TextColor3 = tagColor, Position = UDim2.fromOffset(4, 72), Size = UDim2.new(1, -8, 0, 13), Parent = tile })
-	Ui.text({ Name = "Value", Text = `🪙 {commas(def and def.price or 0)}`, Body = true, TextSize = 11, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(4, 85), Size = UDim2.new(1, -8, 0, 13), Parent = tile })
+	Ui.text({ Name = "Value", Text = `PI {car.pi or piOf(car)}   🪙 {commas(def and def.price or 0)}`, Body = true, Weight = "heavy", TextSize = 11, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 85), Size = UDim2.new(1, -8, 0, 13), Parent = tile })
 end
 
 -- One side's offer box.
-local function offerBox(parent: Instance, title: string, side: any, x: number, accent: Color3)
+-- max: the top PI the cars in it may have (what the player getting them can be given).
+local function offerBox(parent: Instance, title: string, max: number?, side: any, x: number, accent: Color3)
 	local box = Ui.new("Frame", { Name = "Offer", Position = UDim2.new(x, if x > 0 then 4 else 0, 0, 0), Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = Ui.WHITE, Parent = parent }, {
 		Ui.corner(14),
 		Ui.stroke(if side.ready then 3 else 2, if side.confirm then GREEN elseif side.ready then GOLD else Ui.EDGE),
 	})
 	local head = Ui.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = accent, Parent = box }, { Ui.corner(14) })
-	Ui.text({ Text = title, TextSize = 15, TextScaled = true, Stroke = 1.2, StrokeColor = Ui.BLACK, Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 1, -6), Parent = head })
+	Ui.text({ Text = title, TextSize = 15, TextScaled = true, Stroke = 1.2, StrokeColor = Ui.BLACK, TextXAlignment = if max then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, if max then -118 else -24, 1, -6), Parent = head })
+	if max then
+		Ui.text({ Name = "Max", Text = `Max PI {max}`, TextSize = 15, TextScaled = true, Stroke = 1.2, StrokeColor = Ui.BLACK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 5), Size = UDim2.new(0, 80, 1, -6), Parent = head })
+	end
 	local badge = if side.confirm then "✅ Confirmed" elseif side.ready then "⭐ Ready" else "Picking…"
 	Ui.text({ Name = "Status", Text = badge, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = if side.confirm then GREEN elseif side.ready then GOLD_DARK else Ui.MUTED, Position = UDim2.new(0, 0, 1, -18), Size = UDim2.new(1, 0, 0, 16), Parent = box })
 	local grid = Ui.new("Frame", { Name = "Cars", Position = UDim2.fromOffset(6, 36), Size = UDim2.new(1, -12, 1, -56), BackgroundTransparency = 1, Parent = box }, {
@@ -274,16 +287,19 @@ function Trade.open(ctx: any): Instance
 	local function lobby()
 		clear()
 		local rules = Ui.new("Frame", { Name = "Rules", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 104), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(16), Ui.stroke(3, TEAL), Ui.gradient("#13827f", "#0b4b50") })
-		Ui.text({ Text = "🚗 ⇄ 🚗", TextSize = 34, Stroke = 2, StrokeColor = Ui.BLACK, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 44), Parent = rules })
-		-- The rules in one bold line (the garage greys out cars that can't be traded).
+		-- The one rule to know: the top PI they can be given, and how to raise it. (The garage greys
+		-- out cars that can't be traded, and the trade screen walks through Ready and Confirm.)
+		local max = state and state.max
+		Ui.text({ Name = "Max", Text = if max then `🚗 ⇄ 🚗  Get cars up to PI {max}` else "🚗 ⇄ 🚗", TextSize = 30, TextScaled = true, Stroke = 2, StrokeColor = Ui.BLACK, Position = UDim2.fromOffset(16, 21), Size = UDim2.new(1, -32, 0, 40), Parent = rules })
 		Ui.text({
-			Text = `Up to {MAX} each   ✅ Ready, then Confirm`,
+			Name = "How",
+			Text = if max then "Win or buy a faster car to raise it" else `Up to {MAX} cars each`,
 			TextSize = 20,
-			TextWrapped = true,
+			TextScaled = true,
 			Stroke = 2,
 			StrokeColor = Color3.fromHex("#063236"),
-			Position = UDim2.fromOffset(12, 56),
-			Size = UDim2.new(1, -24, 0, 40),
+			Position = UDim2.fromOffset(16, 68),
+			Size = UDim2.new(1, -32, 0, 26),
 			Parent = rules,
 		})
 		local n = 1
@@ -326,7 +342,7 @@ function Trade.open(ctx: any): Instance
 			Ui.text({ Text = "Nobody else here yet", TextSize = 20, TextWrapped = true, TextColor3 = Color3.fromHex("#37506a"), LayoutOrder = n, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 		end
 		for _, p in players do
-			local r = row(`{if p.friend then "⭐ " else ""}{p.name}`, `Lvl {p.level or 1}`)
+			local r = row(`{if p.friend then "⭐ " else ""}{p.name}`, `Lvl {p.level or 1}{if p.max then `   Gets up to PI {p.max}` else ""}`)
 			if p.busy then
 				Ui.buy({ Name = "Busy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(150, 50), Parent = r }, "Trading…", "grey", nil, 19)
 			else
@@ -358,8 +374,8 @@ function Trade.open(ctx: any): Instance
 		end
 		-- The two offers side by side.
 		local offers = Ui.new("Frame", { Name = "Offers", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 260), BackgroundTransparency = 1, Parent = list })
-		local mine = offerBox(offers, "You give", s.me, 0, Color3.fromHex("#ff8a1f"))
-		local theirs = offerBox(offers, `{s.them.name} gives`, s.them, 0.5, TEAL)
+		local mine = offerBox(offers, "You give", s.them.max, s.me, 0, Color3.fromHex("#ff8a1f"))
+		local theirs = offerBox(offers, `{s.them.name} gives`, s.me.max, s.them, 0.5, TEAL)
 		-- A swap badge between them.
 		local swap = Ui.new("Frame", { Name = "Swap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = GOLD, ZIndex = 3, Parent = offers }, { Ui.round(), Ui.stroke(3, Ui.WHITE) })
 		Ui.text({ Text = "⇄", TextSize = 24, ZIndex = 4, Size = UDim2.fromScale(1, 1), TextColor3 = DARK, Parent = swap })
@@ -439,10 +455,16 @@ function Trade.open(ctx: any): Instance
 		for _, uid in picked do
 			inOffer[uid] = true
 		end
+		-- Why a car can't go to this player: never tradable, or over the PI they can be given.
+		local limit = s.them.max or math.huge
+		local locks: { [string]: string } = {}
+		for _, c in cars do
+			locks[c.uid] = lockOf(Data.carDef(c.model)) or (if piOf(c) > limit then "too fast" else nil) :: any
+		end
 		-- Tradable first, the most valuable first.
 		table.sort(cars, function(a, b)
 			local da, db = Data.carDef(a.model), Data.carDef(b.model)
-			local la, lb = lockOf(da) ~= nil, lockOf(db) ~= nil
+			local la, lb = locks[a.uid] ~= nil, locks[b.uid] ~= nil
 			if la ~= lb then
 				return lb
 			end
@@ -454,13 +476,14 @@ function Trade.open(ctx: any): Instance
 		end)
 		local rows = math.max(1, math.ceil(#cars / 3))
 		local garage = Ui.new("Frame", { Name = "Garage", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, rows * 70 + (rows - 1) * 6), BackgroundTransparency = 1, Parent = list }, {
-			Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -4, 0, 70), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+			Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -5, 0, 70), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		for i, c in cars do
 			local def = Data.carDef(c.model)
-			local lock = lockOf(def)
+			local lock = locks[c.uid]
 			local on = inOffer[c.uid] == true
 			local tag, tagColor = tagOf(c)
+			local drop = if lock and not on then 9 else 0 -- (two lines, not three: down to the middle)
 			local cell = Ui.new("TextButton", {
 				Name = "Car",
 				Text = "",
@@ -469,28 +492,28 @@ function Trade.open(ctx: any): Instance
 				BackgroundColor3 = if on then Color3.fromHex("#fff4cc") elseif lock then Color3.fromHex("#eef1f5") else Ui.WHITE,
 				Parent = garage,
 			}, { Ui.corner(10), Ui.stroke(if on then 3 else 2, if on then GOLD elseif lock then Ui.EDGE else tagColor) })
-			local dot = Ui.new("Frame", { Name = "Paint", Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex(c.color or "#e53935"), Parent = cell }, { Ui.round(), Ui.stroke(1.5, Ui.WHITE) })
+			local dot = Ui.new("Frame", { Name = "Paint", Position = UDim2.fromOffset(8, 10 + drop), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex(c.color or "#e53935"), Parent = cell }, { Ui.round(), Ui.stroke(1.5, Ui.WHITE) })
 			local _ = dot
-			Ui.text({ Text = if def then def.name else c.model, TextSize = 13, TextScaled = true, TextColor3 = if lock then Ui.MUTED else Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(30, 6), Size = UDim2.new(1, -36, 0, 22), Parent = cell })
+			Ui.text({ Text = if def then def.name else c.model, TextSize = 13, TextScaled = true, TextColor3 = if lock then Ui.MUTED else Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(30, 6 + drop), Size = UDim2.new(1, -42, 0, 22), Parent = cell })
 			Ui.text({
-				Text = if lock then `🔒 {LOCK_TAG[lock] or "Locked"}` elseif tag ~= "" then tag else `🪙 {commas(def and def.price or 0)}`,
+				Text = if lock == "too fast" then `🔒 PI {piOf(c)}, over {limit}` elseif lock then `🔒 {LOCK_TAG[lock] or "Locked"}` elseif tag ~= "" then tag else `🪙 {commas(def and def.price or 0)}`,
 				Body = true,
 				Weight = "heavy",
 				TextSize = 11,
 				TextScaled = true,
 				TextColor3 = if lock then Ui.MUTED else tagColor,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(8, 30),
+				Position = UDim2.fromOffset(8, 30 + drop),
 				Size = UDim2.new(1, -16, 0, 14),
 				Parent = cell,
 			})
-			Ui.text({ Text = if on then "✓ In your offer" elseif lock then "" else "Tap to add", Body = true, TextSize = 11, TextColor3 = if on then GREEN else Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 48), Size = UDim2.new(1, -16, 0, 14), Parent = cell })
+			Ui.text({ Text = if on then `PI {piOf(c)}   ✓ In your offer` elseif lock then "" else `PI {piOf(c)}   Tap to add`, Body = true, TextSize = 11, TextColor3 = if on then GREEN else Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 48), Size = UDim2.new(1, -16, 0, 14), Parent = cell })
 			cell.Activated:Connect(function()
 				if busy then
 					return
 				end
 				if lock then
-					ctx.toast(WHY[lock] or "That car can't be traded")
+					ctx.toast(if lock == "too fast" then `{s.them.name} can only get cars up to PI {limit}` else WHY[lock] or "That car can't be traded")
 					return
 				end
 				if on then
