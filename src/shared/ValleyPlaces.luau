@@ -436,9 +436,10 @@ end
 
 -- Where Pilar Sorrel stands, and which way they look (over their table, to the ledge's track).
 Places.QUILL = { x = -6240, z = 6660, y = Valley.FLOOR_Y }
--- Where the Warp menu puts you once you've found the temple: a few steps from Pilar, facing it.
+-- Where the Warp menu puts you once you've found the temple: a few steps from Pilar, facing
+-- them with the temple behind.
 function Places.warpSpot(): { [string]: number }
-	return { x = -6228, y = Valley.FLOOR_Y, z = 6650, lx = Valley.TEMPLE.x, lz = Valley.TEMPLE.z }
+	return { x = -6228, y = Valley.FLOOR_Y, z = 6650, lx = Places.QUILL.x, lz = Places.QUILL.z }
 end
 
 local function campPieces(out: Out, cx: number, cz: number)

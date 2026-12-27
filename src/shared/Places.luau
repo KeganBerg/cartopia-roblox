@@ -1059,7 +1059,7 @@ function Places.secretSpot(id: string): { [string]: number }?
 		local o, d = V.EAST_OUT, V.EAST_DOOR
 		return { x = o.x, y = o.y - 3.2, z = o.z, lx = d.x, lz = d.z }
 	elseif id == "stoneserpent" then
-		-- At Pilar's Camp, a few steps from Pilar, facing the temple across the river.
+		-- At Pilar's Camp, a few steps from Pilar, facing them.
 		return shared("ValleyPlaces").warpSpot()
 	elseif id == "cove" then
 		-- On the beach by the wreck's warning sign, facing the bow.
