@@ -173,7 +173,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local paths: { { number } } = {}
 	for i = 1, ns do
 		local hr, rr, lr, yr = {}, {}, {}, {}
-		local vr, pr = {}, {}
+		local vr: { number }, pr: { number } = {}, {}
 		for j = 1, ns do
 			local x, z = x0 + (i - 2) * SAMPLE * V, z0 + (j - 2) * SAMPLE * V
 			if insideAt(x, z) or insideAt(x + SAMPLE * V, z + SAMPLE * V) then
@@ -231,6 +231,8 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local overFrom: { [number]: number } = {}
 	-- The Lost Valley's river, over its columns.
 	local levels: { [number]: number } = {}
+	-- ... and the columns beside its tunnel, whose sides show inside it: bare rock, never the snow on top.
+	local beside: { [number]: number } = {} -- (up to this height)
 	local boring = lost and Valley.nearTunnel(x0 + CHUNK * V / 2, z0 + CHUNK * V / 2, CHUNK * V)
 	-- Winter: where the lake is iced over, the ice's fill height (see Land.iceLine).
 	local frozen = season == "winter"
@@ -323,6 +325,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					for _, n in { { V, 0 }, { -V, 0 }, { 0, V }, { 0, -V }, { V, V }, { -V, -V }, { V, -V }, { -V, V } } do
 						side = math.min(side, Valley.bore(x + n[1], z + n[2]) or math.huge)
 					end
+					if side < h - 14 then
+						beside[u * CHUNK + v + 1] = side + Valley.TUNNEL_HIGH + 6
+					end
 				end
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
@@ -335,7 +340,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			if lost then
 				s.river, s.path = at(rivers, u, v), at(paths, u, v)
 			end
-			local m = MATERIALS[if apron and boring then Valley.tunnelFloor(x, z) else materialAt(x, z, s, slope, season)] or Enum.Material.Grass
+			local m = MATERIALS[if apron and boring then Valley.tunnelFloor(x, z, season) else materialAt(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
 			if frozen then
 				-- Winter: the lake is ice (Terrain Ice), out to a ragged line up its shores (Land.iceLine, not the
@@ -432,7 +437,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				if over and from and lo >= from then
 					local solid = math.clamp((over - SURFACE_LIFT - lo) / V, 0, 1)
 					if solid > 0 then
-						material[u][y][v], occupancy[u][y][v] = overMat[(u - 1) * CHUNK + v], solid
+						material[u][y][v], occupancy[u][y][v] = if boring and over - hi > V * 1.5 and lo < from + 14 then Enum.Material.Rock else overMat[(u - 1) * CHUNK + v], solid
 					end
 					continue
 				end
@@ -445,7 +450,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					-- The top two voxels are the surface's material; under that, rock (cuttings
 					-- show stone) except under roads, which sit on packed ground.
 					local deep = h - hi > V * 1.5
-					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone elseif m == Enum.Material.Snow or m == Enum.Material.Slate then m else Enum.Material.Rock
+					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone elseif (m == Enum.Material.Snow or m == Enum.Material.Slate) and not (lo < (beside[(u - 1) * CHUNK + v] or -math.huge)) then m else Enum.Material.Rock
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end

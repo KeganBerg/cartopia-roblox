@@ -28,7 +28,7 @@ local box, post, span, rod, blade, hash = Kit.box, Kit.post, Kit.span, Kit.rod, 
 local HALF_PI = math.pi / 2
 local SINK = 0.6
 local STONE: { string }, MOSS: { string }, JADE: { string } = Temple.STONE, Temple.MOSS, Temple.JADE
-local GOLD, DARK = Temple.GOLD, Temple.DARK
+local GOLD = Temple.GOLD
 local ROCK = { "#7f7668", "#8b8172", "#736a5d", "#94897a" }
 local WOOD, WOOD_DARK, BARK = "#8a6a48", "#5a4330", { "#6f5a44", "#7d6650", "#63503c" }
 local ROPE = "#c8a878"
@@ -37,6 +37,25 @@ local GLOW = { "#7ff0c8", "#8fe3ff", "#b6f59a" }
 
 local function ground(x: number, z: number): number
 	return Valley.sample(x, z).h
+end
+
+-- The ground as it's drawn: server/Landscape works its shape out every 8 studs and fills in between,
+-- so at a sheer face the drawn rock is a few studs off the shape itself.
+local drawnAt: { [number]: number } = {}
+local function drawn(x: number, z: number): number
+	local i, j = math.floor(x / 8), math.floor(z / 8)
+	local tx, tz = x / 8 - i, z / 8 - j
+	local function h(a: number, b: number): number
+		local key = a * 8192 + b
+		local got = drawnAt[key]
+		if not got then
+			got = ground(a * 8, b * 8)
+			drawnAt[key] = got
+		end
+		return got
+	end
+	local n, s = h(i, j) + (h(i + 1, j) - h(i, j)) * tx, h(i, j + 1) + (h(i + 1, j + 1) - h(i, j + 1)) * tx
+	return n + (s - n) * tz
 end
 
 -- Pieces built in a local frame (u across, v forward, at (x, z) turned yaw), moved into the world less
@@ -75,7 +94,16 @@ end
 
 local function boulder(out: Out, x: number, y: number, z: number, r: number, seed: number, lod: string?, solid: boolean?)
 	box(out, "ValleyRock", "Egg", x, y, z, r * 2.2, r * 1.6, r * 1.9, ROCK[seed % 4 + 1], "Rock", { lod = lod or "near", ry = seed * 1.3, rz = (hash(seed, 3) - 0.5) * 0.6, solid = solid })
-	box(out, "RockMoss", "Egg", x, y + r * 0.62, z, r * 1.5, r * 0.5, r * 1.3, MOSS[seed % 3 + 1], "Grass", { lod = "near", ry = seed * 1.3 })
+	-- (A coat of moss lying over its top, off to one side; some have none.)
+	if hash(seed, 9) > 0.3 then
+		local a = seed * 2.1
+		box(out, "RockMoss", "Egg", x + math.sin(a) * r * 0.22, y + r * 0.3, z + math.cos(a) * r * 0.2, r * 1.75, r * 1.12, r * 1.5, MOSS[seed % 3 + 1], "Grass", { lod = "near", ry = seed * 1.3, rz = (hash(seed, 3) - 0.5) * 0.9 })
+	end
+	-- A smaller lump against it, so it isn't a plain egg.
+	if r > 2.4 then
+		local a = seed * 1.7 + 1
+		box(out, "ValleyRock", "Egg", x + math.sin(a) * r * 0.75, y - r * 0.2, z + math.cos(a) * r * 0.65, r * 1.25, r * 0.95, r * 1.1, ROCK[(seed + 1) % 4 + 1], "Rock", { lod = "near", ry = a, rz = 0.3 })
+	end
 end
 
 -- A hanging vine: its cord with leaves in pairs down it.
@@ -144,26 +172,71 @@ end
 local function gatePieces(out: Out, cx: number, cz: number)
 	local G = Places.GATE
 	local list: Out = {}
-	-- Boulders in an arch round the opening, bigger at its feet, roots and ivy over them.
-	for i = 0, 14 do
-		local a = math.pi * i / 14
-		local u = math.cos(a) * (G.half + 3.5)
-		local y = G.y + math.sin(a) * (G.high + 3) - 1
-		local r = 5.2 - 1.6 * math.sin(a)
-		boulder(list, u, y, 0.5 + hash(i, 1) * 2, r, i, "both", i < 2 or i > 12)
-		if i > 1 and i < 13 and i % 2 == 0 then
-			vine(list, u * 0.92, y + 1, -3.4, 6 + 7 * hash(i, 2), 200 + i, 0.45)
+	-- How far in the cliff's face is at (u across, height y over the floor).
+	local function face(u: number, y: number): number
+		for v = -20, 40 do
+			if drawn(G.x + G.nz * u + G.nx * v, G.z - G.nx * u + G.nz * v) > G.y + y + 2 then
+				return v
+			end
+		end
+		return 40
+	end
+	-- Fallen rock heaped round the opening, no two alike, the biggest at its feet; roots and ivy over it.
+	for i = 0, 16 do
+		local a = math.pi * (i + (hash(i, 61) - 0.5) * 0.7) / 16
+		local low = 1 - math.sin(a)
+		local r = 2.6 + 3.2 * hash(i, 62) + 2.4 * low
+		local e = G.half + 1.5 + r * 0.8
+		local u, y = math.cos(a) * e, G.y + math.sin(a) * (G.high + r * 0.7) - 1
+		boulder(list, u, y, 1 + hash(i, 1) * 2.5 - low * 2, r, i * 3 + 1, "both", i < 2 or i > 14)
+		if hash(i, 63) > 0.45 then
+			boulder(list, u * 1.13, y - 1.5 + 3 * hash(i, 64), -1.5, r * 0.5, i * 5 + 2, "near")
+		end
+		if i > 1 and i < 15 and i % 2 == 0 then
+			vine(list, u * 0.9, y, -3.2, 5 + 8 * hash(i, 2), 200 + i, 0.45)
+		end
+	end
+	-- Ivy down the cliff over it and beside it: thick over the arch, thinning out to the sides.
+	for i = 0, 27 do
+		local u = -44 + 88 * (i + hash(i, 71)) / 28
+		local over = math.abs(u) < G.half + 3
+		local top = 14 + (44 - math.abs(u)) * 0.95 + 14 * (hash(i, 73) - 0.5)
+		local foot = if over then G.high * 0.9 else 3 + 10 * hash(i, 74)
+		local y, n = top, 0
+		while y > foot do
+			local thin = 1 - 0.5 * math.clamp((top - y) / 30, 0, 1)
+			for k = 0, 1 do
+				local seed = i * 31 + n * 2 + k
+				local lu = u + (hash(seed, 76) - 0.5) * 5.5 * thin
+				local ly = y + hash(seed, 77) * 1.8
+				local v = face(lu, ly)
+				if v < 30 then
+					local s = (1.7 + 1.5 * hash(seed, 75)) * (0.6 + 0.4 * thin)
+					box(list, "GateIvy", "Egg", lu, G.y + ly, v - 0.4, s * 1.25, s * 1.1, 0.8, MOSS[seed % 3 + 1], "Grass", { lod = if seed % 5 == 0 then "both" else "near", rz = (hash(seed, 78) - 0.5) * 2.4, rx = -0.45 + 0.3 * hash(seed, 79), ry = (hash(seed, 80) - 0.5) * 0.8 })
+				end
+			end
+			y -= 1.9
+			n += 1
 		end
 	end
 	for _, s in { -1, 1 } do
-		for i = 0, 3 do
-			boulder(list, s * (G.half + 6 + i * 5), ground(G.x - G.nx * (4 + i * 2) + G.nz * s * (G.half + 6 + i * 5), G.z - G.nz * (4 + i * 2) - G.nx * s * (G.half + 6 + i * 5)) + 0.6, -4 - i * 2, 3.6 - i * 0.6, 20 + i + s, "near")
+		-- Loose rock along the cliff's foot, scattered, not in a row.
+		for i = 0, 6 do
+			local u = s * (G.half + 7 + i * 4.2 + 3 * hash(i, 81 + s))
+			local v = face(u, 6) - 3 - 10 * hash(i, 83 + s)
+			local r = 1.4 + 2.8 * hash(i, 85 + s) * (1 - i * 0.08)
+			boulder(list, u, drawn(G.x + G.nz * u + G.nx * v, G.z - G.nx * u + G.nz * v) + r * 0.25, v, r, 20 + i * 3 + s, "near", true)
 		end
 		Jungle.fern(list, s * (G.half + 1), G.y, -8, 31 + s)
-		Jungle.fern(list, s * (G.half + 8), G.y + 0.4, -12, 37 + s)
-		Jungle.flowerBush(list, s * (G.half + 5), G.y, -11, 41 + s)
-		rod(list, "GateRoot", { s * 6, G.y + G.high + 4, -2 }, { s * (G.half - 0.5), G.y + 9, -3 }, 1.6, BARK[1], "Wood", { lod = "near" })
-		rod(list, "GateRoot", { s * (G.half - 0.5), G.y + 9, -3 }, { s * (G.half + 3), G.y - 1, -6 }, 1.9, BARK[2], "Wood", { lod = "near" })
+		Jungle.fern(list, s * (G.half + 7), G.y + 0.4, -13, 37 + s)
+		Jungle.fern(list, s * (G.half - 3), G.y, -15, 39 + s)
+		Jungle.flowerBush(list, s * (G.half + 4), G.y, -11, 41 + s)
+		-- A root grown down over the rocks, bending with them.
+		local pts = { { s * 4, G.y + G.high + 9, 0 }, { s * 9, G.y + G.high + 2, -3 }, { s * (G.half - 1), G.y + 17, -4 }, { s * (G.half + 2.5), G.y + 8, -4.6 }, { s * (G.half + 2), G.y - 1, -8 } }
+		for k = 1, #pts - 1 do
+			rod(list, "GateRoot", pts[k], pts[k + 1], 1 + k * 0.3, BARK[k % 3 + 1], "Wood", { lod = "near" })
+			box(list, "GateRoot", "Ball", pts[k + 1][1], pts[k + 1][2], pts[k + 1][3], 1.1 + k * 0.32, 1.1 + k * 0.32, 1.1 + k * 0.32, BARK[k % 3 + 1], "Wood", { lod = "near" })
+		end
 	end
 	-- Warm breath coming out through the leaves (the one thing to notice from the road).
 	for _, u in { -9, 0, 9 } do
@@ -195,14 +268,15 @@ local function tunnelPieces(out: Out, s0: number, s1: number, cx: number, cz: nu
 			end
 			if (i + sd) % 3 == 0 then
 				-- A root coming through the wall and down it.
-				rod(out, "TunnelRoot", { wx + tz * sd * 3.4, floor + 17, wz - tx * sd * 3.4 }, { wx, floor + 8, wz }, 0.9, BARK[i % 3 + 1], "Wood", { lod = "near" })
+				rod(out, "TunnelRoot", { wx - tz * sd * 1.6, floor + 17, wz + tx * sd * 1.6 }, { wx, floor + 8, wz }, 0.9, BARK[i % 3 + 1], "Wood", { lod = "near" })
 				rod(out, "TunnelRoot", { wx, floor + 8, wz }, { wx - tz * sd * 0.8 + tx * 2, floor - 0.6, wz + tx * sd * 0.8 + tz * 2 }, 1.2, BARK[i % 3 + 1], "Wood", { lod = "near" })
 			end
 		end
 		if i % 2 == 0 then
 			for k = 0, 2 do
 				local a = (hash(i, 30 + k) - 0.5) * 16
-				vine(out, x - tz * a - cx, roof - 1.5 - math.abs(a) * 0.5, z + tx * a - cz, 4 + 5 * hash(i, 40 + k), i * 5 + k)
+				local _, over = Valley.bore(x - tz * a, z + tx * a)
+				vine(out, x - tz * a - cx, (over or roof) + 1.5, z + tx * a - cz, 4 + 5 * hash(i, 40 + k), i * 5 + k)
 			end
 		end
 	end
@@ -595,7 +669,7 @@ local function fall(out: Out, dx: number, dz: number, wide: number, seed: number
 	dx /= len
 	dz /= len
 	-- The rock's profile, going out from the pool's middle; the water stands off its steepest front.
-	local pts = {}
+	local pts: { { r: number, y: number } } = {}
 	local r = P.r - 34
 	local high = Valley.RIVER_Y
 	while r < 330 and high < 215 do
@@ -829,17 +903,23 @@ end
 
 local function springsPieces(out: Out, cx: number, cz: number)
 	local S = Valley.SPRINGS
-	for i, p in { { 4, -8, 23, 2.4 }, { -26, 14, 16, 1.2 }, { 14, 26, 13, 0.5 } } do
+	for i, p in { { 4, -8, 23, 1.9 }, { -28, 15, 15, 1.1 }, { 15, 28, 12, 0.6 } } do
 		local x, z, r = S.x + p[1], S.z + p[2], p[3]
 		local y = S.y + p[4]
 		-- Each basin's stepped mineral rim, its water, and a paler shallow in the middle.
-		box(out, "SpringStep", "Cylinder", x - cx, y - 1.9, z - cz, 3.2, r * 2 + 8, r * 2 + 8, "#d9cfb4", "Limestone", { lod = "both", solid = true, rz = HALF_PI })
+		box(out, "SpringStep", "Cylinder", x - cx, y - 2, z - cz, 3, r * 2 + 4, r * 2 + 4, "#b7a985", "Limestone", { lod = "both", solid = true, rz = HALF_PI })
 		box(out, "SpringWater", "Cylinder", x - cx, y - 0.15, z - cz, 0.6, r * 2 + 1, r * 2 + 1, "#4fd0c4", "Glass", { lod = "both", rz = HALF_PI, t = 0.15 })
 		box(out, "SpringWater", "Cylinder", x - cx, y + 0.18, z - cz, 0.08, r * 1.1, r * 1.1, "#a5f0e2", "Glass", { lod = "near", rz = HALF_PI, t = 0.35 })
-		local n = math.floor(r * 1.15)
+		-- The rim: weathered mineral stones of every size, mossy here and there, with loose ones outside.
+		local n = math.floor(r * 1.25)
 		for k = 0, n - 1 do
-			local a = k * math.pi * 2 / n
-			box(out, "SpringRim", "Egg", x + math.cos(a) * (r + 1.8) - cx, y + 0.1, z + math.sin(a) * (r + 1.8) - cz, 6.4, 2.2 + hash(k, i) * 0.8, 4.4, ({ "#e6dcc2", "#d6c9a8", "#ece4cf" })[k % 3 + 1], "Limestone", { lod = if k % 3 == 0 then "both" else "near", ry = HALF_PI - a, solid = true })
+			local a = (k + 0.5 * hash(k, 90 + i)) * math.pi * 2 / n
+			local big = 0.75 + 0.7 * hash(k, 91 + i)
+			local e = r + 1.6 + 1.4 * hash(k, 92 + i)
+			box(out, "SpringRim", "Egg", x + math.cos(a) * e - cx, y - 0.2 + 0.5 * hash(k, 93), z + math.sin(a) * e - cz, 5.4 * big, 2.3 * big + 0.6, 4.6 * big, ({ "#cbbf9f", "#b7a985", "#d8cca8", "#a89c80" })[math.floor(hash(k, 94 + i) * 4) % 4 + 1], "Limestone", { lod = if k % 3 == 0 then "both" else "near", ry = HALF_PI - a + (hash(k, 95) - 0.5), rz = (hash(k, 96) - 0.5) * 0.4, solid = true })
+			if hash(k, 97 + i) > 0.72 then
+				boulder(out, x + math.cos(a + 0.1) * (e + 3.4) - cx, S.y + 0.2, z + math.sin(a + 0.1) * (e + 3.4) - cz, 1.3 + 1.6 * hash(k, 98), k * 5 + i, "near", true)
+			end
 		end
 		for k = 0, 2 do
 			local a = k * 2.1 + i
@@ -890,6 +970,39 @@ local function gladePieces(out: Out, cx: number, cz: number)
 	end
 end
 
+-- Parrots and toucans on the wing, for client/LostValley: each wheels round (x, z) at height y, r out.
+-- The first two circle over the Vine Gate, seen from the farms' south-west bend: the rumour's parrots.
+function Places.birds(): { { [string]: any } }
+	local G = Places.GATE
+	local out = {}
+	local function add(x: number, y: number, z: number, r: number, look: string)
+		local n = #out + 1
+		table.insert(out, { x = x, y = y, z = z, r = r, look = look, speed = (if n % 2 == 0 then 1 else -1) * (0.4 + hash(n, 41) * 0.2), phase = hash(n, 42) * 40, gate = n <= 2 })
+	end
+	add(G.x + 26, G.y + 46, G.z - 26, 17, "parrot")
+	add(G.x + 34, G.y + 38, G.z - 20, 22, "parrot")
+	for i, p in { { -6300, 6420 }, { -6420, 6560 }, { -6560, 6700 }, { -6690, 6560 }, { -6840, 6640 }, { -7040, 6560 }, { -6700, 7010 }, { -6430, 7000 }, { -7000, 7060 }, { -7130, 6420 } } do
+		local g = math.max(Valley.FLOOR_Y, ground(p[1], p[2]))
+		add(p[1], g + 44 + hash(i, 43) * 26, p[2], 22 + hash(i, 44) * 26, if i % 3 == 0 then "toucan" else "parrot")
+	end
+	return out
+end
+
+-- Where warm mist drifts, for client/LostValley: { x, y, z, how wide, how thick }.
+function Places.mist(): { { number } }
+	local G = Places.GATE
+	local P, S = Valley.POOL, Valley.SPRINGS
+	return {
+		{ G.x - G.nx * 6, G.y + 1, G.z - G.nz * 6, 26, 1.3 },
+		{ G.x - G.nx * 20, G.y + 1, G.z - G.nz * 20, 30, 0.8 },
+		{ P.x, Valley.RIVER_Y + 1, P.z, 70, 1.6 },
+		{ P.x + 50, Valley.RIVER_Y + 1, P.z + 50, 50, 0.8 },
+		{ S.x - 16, S.y + 1, S.z - 6, 26, 0.9 },
+		{ S.x + 18, S.y + 1, S.z + 14, 26, 0.9 },
+		{ Valley.MOUTH.x + 8, Valley.MOUTH.y - 6, Valley.MOUTH.z - 6, 24, 0.7 },
+	}
+end
+
 function Places.spots(): { { [string]: any } }
 	local out = {}
 	local G = Places.GATE
@@ -900,7 +1013,7 @@ function Places.spots(): { { [string]: any } }
 		local x, z = Valley.at(Valley.TUNNEL, (s + s1) / 2)
 		table.insert(out, spot("valleytunnel", x, z, function(list: Out, cx: number, cz: number)
 			tunnelPieces(list, s, s1, cx, cz)
-		end, { hidden = true }))
+		end))
 	end
 	table.insert(out, spot("valleyledge", Valley.LEDGE.x, Valley.LEDGE.z, ledgePieces))
 	table.insert(out, spot("quillcamp", Valley.CAMP.x, Valley.CAMP.z, campPieces))
@@ -916,6 +1029,9 @@ function Places.spots(): { { [string]: any } }
 	table.insert(out, spot("lookouttree", Places.LOOKOUT.x, Places.LOOKOUT.z, lookoutPieces, { far = true }))
 	table.insert(out, spot("warmsprings", Valley.SPRINGS.x, Valley.SPRINGS.z, springsPieces))
 	table.insert(out, spot("landingglade", Valley.GLADE.x, Valley.GLADE.z, gladePieces, { far = true }))
+	for _, s in out do
+		s.valley = s.kind ~= "vinegate" and s.kind ~= "valleytunnel"
+	end
 	return Kit.dressSpots(out)
 end
 

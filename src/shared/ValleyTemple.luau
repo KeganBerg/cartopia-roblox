@@ -471,8 +471,8 @@ end
 function Temple.spots(): { { [string]: any } }
 	local T = Valley.TEMPLE
 	return {
-		{ x = T.x, y = SINK, z = T.z, yaw = T.yaw, kind = "stonetemple", far = true, wide = true, make = Temple.pyramid },
-		{ x = T.x, y = SINK, z = T.z, yaw = T.yaw, kind = "templeplaza", far = true, wide = true, make = Temple.plazaPieces },
+		{ x = T.x, y = SINK, z = T.z, yaw = T.yaw, kind = "stonetemple", far = true, wide = true, valley = true, make = Temple.pyramid },
+		{ x = T.x, y = SINK, z = T.z, yaw = T.yaw, kind = "templeplaza", far = true, wide = true, valley = true, make = Temple.plazaPieces },
 	}
 end
 

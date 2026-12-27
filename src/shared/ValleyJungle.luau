@@ -198,6 +198,7 @@ function Jungle.spots(): { any }
 			kind = "valleyjungle",
 			city = true,
 			far = true,
+			valley = true,
 			make = function()
 				local pieces: Out = {}
 				for _, p in list do

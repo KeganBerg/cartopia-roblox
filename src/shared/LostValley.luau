@@ -51,6 +51,10 @@ Valley.RIVER_Y = 10 -- the water's top, down in its gorge
 Valley.BED_Y = -4
 Valley.OUT = 570 -- the ring of cliffs reaches this far out from their foot
 Valley.WALL_IN = 14 -- the invisible wall stands this far in from the cliffs' foot
+-- The valley's own colours for the Terrain's materials while you're in it (client/LostValley draws them
+-- on, tools/landfar bakes them into the far copy): green and warm whatever the season outside.
+Valley.GROUND = { Grass = "#64a83c", LeafyGrass = "#4b8f33", Sand = "#cdbd95", Ground = "#7d5f41", Rock = "#847d6e", Mud = "#56603c" }
+Valley.WATER = { color = "#1c9a86", transparency = 0.4, reflectance = 0.35 }
 Valley.BACK_Y = -22 -- the ground past the ring, just over the far land
 
 -- The temple: its middle, half its foot's width, half its plaza's, and the way it faces (yaw: its own
@@ -79,7 +83,7 @@ export type Line = { x: { number }, z: { number }, s: { number }, len: number, x
 
 -- A smooth line through points (Catmull-Rom), as points about every `step` studs.
 local function line(pts: { P2 }, step: number): Line
-	local xs, zs, ss = {}, {}, {}
+	local xs: { number }, zs: { number }, ss: { number } = {}, {}, {}
 	local n = #pts
 	local total = 0
 	local function add(x: number, z: number)
@@ -97,7 +101,8 @@ local function line(pts: { P2 }, step: number): Line
 		for k = 0, cuts - 1 do
 			local t = k / cuts
 			local function f(q: number): number
-				return 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t)
+				local pa, pb, pc, pd = a[q], b[q], c[q], d[q]
+				return 0.5 * (2 * pb + (pc - pa) * t + (2 * pa - 5 * pb + 4 * pc - pd) * t * t + (3 * pb - pa - 3 * pc + pd) * t * t * t)
 			end
 			add(f(1), f(2))
 		end
@@ -351,9 +356,24 @@ function Valley.nearTunnel(x: number, z: number, r: number): boolean
 	return (off(Valley.TUNNEL, x, z, r)) < r
 end
 
+-- Round the Vine Gate the ground stays warm: grass there whatever the season (nil past its frayed edge).
+function Valley.thaw(x: number, z: number): string?
+	local gx, gz = Valley.at(Valley.TUNNEL, Valley.TUNNEL_IN + 4)
+	local r = math.sqrt((x - gx) ^ 2 + (z - gz) ^ 2)
+	if r > 50 then
+		return nil
+	end
+	r += 22 * (fbm(x / 22, z / 22, 713, 3) - 0.5)
+	return if r < 20 then "LeafyGrass" elseif r < 33 then "Grass" else nil
+end
+
 -- What the tunnel's floor is made of: worn earth down the middle, moss at its sides.
-function Valley.tunnelFloor(x: number, z: number): string
-	local d = off(Valley.TUNNEL, x, z, 30)
+-- (Outside the gate it's the ground as it is, no track: nothing to say there's a way in.)
+function Valley.tunnelFloor(x: number, z: number, season: string?): string
+	local d, s = off(Valley.TUNNEL, x, z, 30)
+	if s < Valley.TUNNEL_IN + 12 then
+		return Valley.thaw(x, z) or (if season == "winter" then "Snow" else "Grass")
+	end
 	return if d < 8 + 5 * (fbm(x / 18, z / 18, 712, 2) - 0.5) then "Ground" else "Grass"
 end
 
@@ -375,6 +395,10 @@ function Valley.material(x: number, z: number, s: any, slope: number, season: st
 	local din = Valley.inward(x, z)
 	local fray = 10 * (fbm(x / 30, z / 30, 710, 2) - 0.5)
 	if din < -120 + fray * 4 then
+		local warm = if slope < 1 then Valley.thaw(x, z) else nil
+		if warm then
+			return warm
+		end
 		return if season == "winter" then "Snow" elseif slope > 1 then "Rock" else "Grass"
 	end
 	if slope > 1.15 + fray * 0.05 then
@@ -415,8 +439,13 @@ function Valley.fallen(x: number, y: number, z: number): (boolean, number?)
 		return false, nil
 	end
 	local floor = Valley.bore(x, z)
-	if floor and y < floor - 8 then
-		return true, floor
+	if floor then
+		return y < floor - 8, floor
+	end
+	-- (On the world's own side, in front of the gate.)
+	if Valley.near(x, z) and x > -Landscape.REACH and z < Landscape.REACH then
+		local g = Valley.sample(x, z).h
+		return y < g - 8, g
 	end
 	return false, nil
 end
