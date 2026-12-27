@@ -3562,7 +3562,11 @@ do
 				return ok
 			end,
 		}
-		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes } do
+		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes, ["Postcards"] = script.PastCards } do
+			-- (1955's wait with the rest of it: shared/Past.)
+			if module == script.PastCards and not (require(ReplicatedStorage.Shared.Past) :: any).OPEN then
+				continue
+			end
 			local okS, errS = pcall((require(module) :: any).start, remotes, findOpts)
 			if not okS then
 				warn(`{name}: {errS}`)
