@@ -91,6 +91,9 @@ export function iconLevel(nodes) {
 }
 
 // The things drawn inside a box, down to the next box: each drawn box, picture and label's letters.
+// Something in a scrolling list also carries the list's own frame (list): how far down the rows
+// reach depends on how many the player has, so up and down the frame is judged, not the rows (a
+// short list at the top of a tall card isn't sitting high).
 function items(box) {
   const out = []
   const visit = (n, chain) => {
@@ -111,6 +114,10 @@ function items(box) {
     for (const k of kids(n)) visit(k, [...chain, n])
   }
   for (const k of kids(box)) visit(k, [])
+  for (const i of out) {
+    const list = i.chain.find((n) => n.scroll)
+    if (list) i.list = R(list.abs)
+  }
   return out
 }
 
@@ -181,10 +188,11 @@ export function audit(nodes, { name = '' } = {}) {
       if (Math.abs(off) > tol && Math.min(mL, mR) >= 2 * k && Math.max(mL, mR) <= W * 0.42) report('GROUP OFF-CENTRE', 'x', off, mL, mR)
     }
     // Up and down: things shorter than the box.
-    const ay = its.filter((i) => i.r.B - i.r.T < H * 0.9)
+    const tall = (i) => i.list ?? i.r
+    const ay = its.filter((i) => tall(i).B - tall(i).T < H * 0.9)
     const edgeText = ay.some((i) => i.text && (i.n.yAlign === 'Top' || i.n.yAlign === 'Bottom'))
     if (ay.length && !edgeText && !(lay && (lay.v === 'Top' || lay.v === 'Bottom') && lay.kind !== 'Horizontal')) {
-      const T = Math.min(...ay.map((i) => i.r.T)), B = Math.max(...ay.map((i) => i.r.B))
+      const T = Math.min(...ay.map((i) => tall(i).T)), B = Math.max(...ay.map((i) => tall(i).B))
       const mT = T - b.T, mB = b.B - B, off = (mT - mB) / 2
       const tol = Math.max(3 * k, H * 0.04)
       if (DEBUG) console.log(name, p, 'y', Math.round(mT), Math.round(mB))
