@@ -188,9 +188,16 @@ const REWRITES = [
   // front) instead of riding its bumper; queued at a light it still closes up to GAP.
   [/\n(\s*)cap\(a\.gap - room\)\n/, '\n$1cap(a.gap - room)\n$1limit = Math.min(limit, Math.max(0, a.gap - room) / HEADWAY)\n'],
   [/\nconst GAP = ([\d.]+) \/\/ bumper to bumper when queued\n/, '\nconst GAP = $1 // bumper to bumper when queued\nconst HEADWAY = 0.7 // seconds kept behind the car in front (tools/transpile)\n'],
+  // The store's notes about one browser's one town (when its tank was last full, whether it showed
+  // the driver tip). The server runs every player's town through this one store, so they live in
+  // `turn`, which server/Towns swaps for each player's own: shared, one full tank on the server
+  // stopped everyone else's fuel refilling.
+  [/^let fullAt = 0$/m, '// (tools/transpile: server/Towns gives each player their own.)\nexport let turn = { fullAt: 0, driverTipShown: false }'],
+  [/^let driverTipShown = false$/m, ''],
+  [/(?<![\w.])(fullAt|driverTipShown)\b(?!:)/g, 'turn.$1'],
 ]
 // Rewrites that must find their spot: the build fails if the web's code moves out from under them.
-const REQUIRED = [['scene/traffic/sim.ts', 'a.gap - room) / HEADWAY'], ['scene/traffic/sim.ts', 'const HEADWAY = ']]
+const REQUIRED = [['game/store.ts', 'export let turn = {'], ['game/store.ts', 'turn.fullAt = now'], ['scene/traffic/sim.ts', 'a.gap - room) / HEADWAY'], ['scene/traffic/sim.ts', 'const HEADWAY = ']]
 
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
