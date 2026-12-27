@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Serpent = require(Shared:WaitForChild("Serpent")) :: any
 local Rooms = require(Shared:WaitForChild("SerpentRooms")) :: any
 local Places = require(Shared:WaitForChild("ValleyPlaces")) :: any
 local Temple = require(Shared:WaitForChild("ValleyTemple")) :: any
@@ -127,6 +128,7 @@ end
 local function vale(): any
 	return require(script.Parent.Vale) :: any
 end
+local again = false -- they'd leapt it before this drive (no prize card this time, so a word instead)
 local function stop()
 	running = false
 	if timer then
@@ -141,6 +143,7 @@ local function start()
 		return
 	end
 	running, along = true, 0
+	again = Serpent.decode(player:GetAttribute("Serpent") :: string?).out
 	clearGates()
 	if car then
 		car:Destroy()
@@ -195,10 +198,17 @@ local function burst()
 	end)
 end
 
+-- While they're in the air nothing else comes up: the prize card (Popups/SecretPrize) and the notices
+-- (client/Notices) wait for this player attribute to go.
+local function hush(on: boolean)
+	player:SetAttribute("Leaping", if on then true else nil)
+end
+
 local function leap(fade: Frame?)
 	local _, root, humanoid = SandKit.body()
 	if not root or not humanoid then
 		SandKit.unflash(fade)
+		hush(false)
 		return
 	end
 	local L, B, over = Places.LAUNCH, Places.LANDING, Places.LEAP.time
@@ -237,7 +247,11 @@ local function leap(fade: Frame?)
 		dust(Vector3.new(B.x, B.y + 1, B.z), "#b9a57a", 24, 12)
 		SandKit.play("step", 0.6, 0.5)
 		SandKit.sfx("win")
-		SandKit.toast("You leapt the river! The Basilisk is yours 🐍")
+		-- (A moment to roll to a stop, then the prize.)
+		task.delay(1.4, hush, false)
+		if again then
+			SandKit.toast("You leapt the river again! 🐍")
+		end
 		return false
 	end
 	-- (Out of the car, or gone, half way over: nothing's left holding the camera.)
@@ -250,6 +264,8 @@ local function leap(fade: Frame?)
 end
 
 local function won()
+	hush(true)
+	task.delay(12, hush, false) -- (whatever happens on the way)
 	SandKit.sfx("sparkle")
 	local fade = SandKit.flash("#fff6d8", 0.35)
 	task.spawn(function()
@@ -264,11 +280,13 @@ local function won()
 					warn("Temple: leap:", err)
 					CarDrive.carry = nil
 					SandKit.unflash(fade)
+					hush(false)
 				end
 				return
 			end
 		end
 		SandKit.unflash(fade)
+		hush(false)
 	end)
 end
 
@@ -349,7 +367,7 @@ function Drive.step(dt: number, u: number, y: number, v: number, now: number)
 		if v > 16 and (car or v > 40) then
 			risen = 0
 			SandKit.sfx("rescue.rumble")
-			SandKit.toast("Something is rising through the floor...")
+			SandKit.toast("The floor is opening...")
 		end
 	elseif risen < 1 then
 		risen = math.min(1, risen + dt / RISE)

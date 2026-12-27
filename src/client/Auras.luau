@@ -1386,7 +1386,7 @@ Auras.LOOKS = {
 				},
 			},
 		},
-		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#eafff2", "#23d98a", "#0b5a3c" } } },
+		pillars = { { x = 0, z = 0, height = 80, width = 0.9, colors = { "#23d98a", "#149c66", "#0b5a3c" } } },
 		trail = { width = 4, life = 1.6, colors = { "#eafff2", "#23d98a", "#0b5a3c" } },
 	},
 

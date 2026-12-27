@@ -421,6 +421,8 @@ return function(test)
 		local SideQuests = require("../src/server/SideQuests")
 		local q = Quests.byId.stoneserpent
 		assert(q.prize.car == "basilisk" and q.prize.aura == "emeraldcoil" and q.prize.coins == 700000 and q.prize.gems == 7000 and q.title == S.TITLE)
+		local paid = require("../src/shared/SideQuests").reward(q, 30)
+		assert(paid.coins == 0 and paid.bucks == 0, "the prize is all of it, to the coin")
 		for _, skip in { false, true } do
 			local paid = {}
 			local sq = SideQuests.new(nil, function(_, quest)

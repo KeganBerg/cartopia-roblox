@@ -1784,6 +1784,7 @@ local function build(): { Quest }
 			steps = steps,
 			finish = "Secret Side Quest found!",
 			title = Serpent.TITLE,
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
 			prize = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000 },
 		})
 	end

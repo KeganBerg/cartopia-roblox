@@ -247,7 +247,8 @@ function ClientSerpent.start()
 					else
 						local r = if id == Serpent.EXIT.id then Serpent.EXIT else Serpent.ROOMS[Serpent.INDEX[id]]
 						if banner and type(banner.show) == "function" then
-							pcall(banner.show, r.name, r.sub, "🐍", true)
+							-- ("SECRET FOUND!" over the first room's name only.)
+							pcall(banner.show, r.name, r.sub, "🐍", id == Serpent.ROOMS[1].id)
 						end
 					end
 				end,

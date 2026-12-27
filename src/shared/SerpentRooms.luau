@@ -821,7 +821,8 @@ local function cisterns(): Out
 	return out
 end
 -- A cistern `size` measures deep, round the middle of its foot: a ring of staves, open at the front with a
--- pane of crystal so the water shows, a gold notch for every measure. (Its front is -v.)
+-- pane of crystal so the water shows, a gold notch for every measure. (Its front is -v. The pane isn't
+-- the Glass material: Roblox draws nothing see-through behind that, and the water is.)
 function Rooms.tank(size: number): Out
 	local out: Out = {}
 	local T = Rooms.TANK
@@ -837,7 +838,7 @@ function Rooms.tank(size: number): Out
 		end
 		box(out, "TankRim", "Block", math.sin(a) * R, h + 0.3, math.cos(a) * R, 2.95, 1, 2, if k % 2 == 0 then JADE[1] else JADE[2], "Marble", { lod = "near", ry = a })
 	end
-	box(out, "TankPane", "Block", 0, h / 2 + 0.6, -R * 0.86, 9, h - 1.2, 0.3, "#cfeee6", "Glass", { lod = "near", t = 0.72, solid = true })
+	box(out, "TankPane", "Block", 0, h / 2 + 0.6, -R * 0.86, 9, h - 1.2, 0.3, "#cfeee6", "SmoothPlastic", { lod = "near", t = 0.86, solid = true })
 	for _, s in { -1, 1 } do
 		box(out, "TankPost", "Block", s * 4.9, h / 2 + 0.3, -R * 0.82, 1.2, h, 1.6, STONE[3], "Limestone", { lod = "near", solid = true })
 	end

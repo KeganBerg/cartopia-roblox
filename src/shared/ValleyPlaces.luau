@@ -922,6 +922,8 @@ local function mouthPieces(out: Out, cx: number, cz: number)
 	Temple.head(list, 0, 0, 0, 0, M.k, 1.05)
 	-- The dark behind its throat, the cliff's own stones round it, plumes carved up the rock.
 	box(list, "MouthDark", "Block", 0, 9.5, -1, 12, 12, 1.4, "#14100c", "Slate", { lod = "both" })
+	-- (And between the jaws, in front of where the rock's slope runs through the head.)
+	box(list, "MouthDark", "Block", 0, 10.4, 6.6, 11.4, 11.6, 1, "#14100c", "Slate", { lod = "both" })
 	for _, s in { -1, 1 } do
 		for k = 0, 3 do
 			box(list, "MouthJamb", "Block", s * (12.6 + 0.6 * hash(k, s + 3)), 3 + k * 5.2, 1.5 - k * 0.4, 6.2, 5, 9 - k, STONE[k % 4 + 1], "Cobblestone", { lod = "both", solid = true, ry = s * 0.12 })
