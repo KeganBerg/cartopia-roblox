@@ -4,23 +4,33 @@
 -- away for good left boxes in the town. Urgent loads (the loading screen's pictures) go ahead of
 -- the towns' 3D shapes, which players are waiting for, then come the several hundred textures and
 -- pictures (they went ahead of the shapes, and with slow files no shape came in at all, Studio
--- 2026-12-26), and the far land waits behind everything.
+-- 2026-12-26), and the far land waits behind everything. Pictures players' screens ask for as they
+-- join ("asked") take one place in four beside the shapes, and go right after them: all ahead,
+-- some 50 at once, they stopped the shapes for 8 of a new server's first 18 s (Studio 2026-12-27,
+-- 2.5 s a file).
 
 local Insert = {}
 
-export type Priority = "first" | "shapes" | "normal" | "last"
+export type Priority = "first" | "shapes" | "asked" | "normal" | "last"
 
 local AT_ONCE = 16 -- loads in flight together
 local TRIES = 4
 local SLOW = 4 -- seconds before a load that hasn't answered gives its place to the next one
 local LIMIT = 10 -- seconds before it's asked for again
 
-local ORDER = { "first", "shapes", "normal", "last" }
+local ORDER = { "first", "shapes", "asked", "normal", "last" }
+local ASKED_EVERY = 4 -- one load in this many is an asked-for picture while shapes are waiting
 type Job = { id: number, run: () -> () }
-local queues: { [string]: { Job } } = { first = {}, shapes = {}, normal = {}, last = {} }
+local queues: { [string]: { Job } } = { first = {}, shapes = {}, asked = {}, normal = {}, last = {} }
 local running = 0
+local sinceAsked = 0
 
 local function nextJob(): (() -> ())?
+	sinceAsked += 1
+	if sinceAsked >= ASKED_EVERY and #queues.asked > 0 then
+		sinceAsked = 0
+		return (table.remove(queues.asked, 1) :: Job).run
+	end
 	for _, p in ORDER do
 		local q = queues[p]
 		if #q > 0 then

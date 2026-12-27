@@ -5,7 +5,7 @@
 --
 -- No picture may stay blank for the server's life (a Daily Spin paint slice did, 2026-12-17): a
 -- lookup that fails is tried again later, and a client showing a picture that isn't in yet asks for
--- it (Pictures.hurry), which moves it to the front, or tries a failed one again at once.
+-- it (Pictures.hurry), which moves it up beside the 3D shapes, or tries a failed one again at once.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -28,12 +28,12 @@ local ASKS_PER_MINUTE = 60
 local asks: { [Player]: { t: number, n: number } } = {}
 
 -- Looks up id once (up to TRIES loads). True when the image was found (or the id holds none).
-local function lookUp(id: number, first: boolean?): boolean
+local function lookUp(id: number, priority: string): boolean
 	local model, tries = nil, 0
 	-- Roblox turns away part of a burst of loads at server start: ask again, more slowly each time.
 	while not model and tries < TRIES and state[id] ~= "done" do
 		tries += 1
-		model = Insert.load(id, if first then "first" else "normal")
+		model = Insert.load(id, priority)
 		if not model and tries < TRIES then
 			task.wait(SkyPick.retryAfter(tries))
 		end
@@ -58,8 +58,8 @@ local function lookUp(id: number, first: boolean?): boolean
 	return true
 end
 
-local function run(id: number, first: boolean?)
-	if lookUp(id, first) or state[id] == "done" then
+local function run(id: number, priority: string)
+	if lookUp(id, priority) or state[id] == "done" then
 		return
 	end
 	-- Not a decal (already an image's own id) or not loadable now: try again later, rather than
@@ -73,7 +73,7 @@ local function run(id: number, first: boolean?)
 		task.delay(wait, function()
 			if state[id] == "failed" then
 				state[id] = "pending"
-				run(id, false)
+				run(id, "normal")
 			end
 		end)
 	end
@@ -84,7 +84,7 @@ function Pictures.resolve(id: number?, first: boolean?)
 		return
 	end
 	state[id] = "pending"
-	task.spawn(run, id, first)
+	task.spawn(run, id, if first then "first" else "normal")
 end
 
 -- Pictures looked up only once a client shows one (Pictures.hurry), so many big, seldom seen ones
@@ -95,16 +95,16 @@ function Pictures.offer(id: number?)
 	end
 end
 
--- A client is showing picture `id` and it isn't in yet: move it to the front of the queue, or try
+-- A client is showing picture `id` and it isn't in yet: move it up the queue, or try
 -- a failed one again now. Only ids the server already looks up (the game's own pictures).
 function Pictures.hurry(id: number)
 	local s = state[id]
 	if s == "pending" and not hurried[id] then
 		hurried[id] = true
-		task.spawn(lookUp, id, true)
+		task.spawn(lookUp, id, "asked")
 	elseif s == "failed" or s == "waiting" then
 		state[id] = "pending"
-		task.spawn(run, id, true)
+		task.spawn(run, id, "asked")
 	end
 end
 
