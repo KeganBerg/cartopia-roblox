@@ -76,7 +76,7 @@ function Sunbird.pieces(ramp: string?, cars: number?, drop: number?): { Piece }
 		-- The name on each bow.
 		put("BowName", "Block", sx * (Bm / 2 + 0.08), F - 0.88, L / 2 - 24, 18, 1.6, 0.1, "#000000", "SmoothPlastic", { lod = "near", t = 1, text = Sunbird.NAME, tc = NAVY, ts = "none", font = "LuckiestGuy", ry = sx * -HALF_PI })
 	end
-	put("SternName", "Block", 0, F - 3.6, -L / 2 - 0.08, 12, 1.6, 0.1, "#000000", "SmoothPlastic", { lod = "near", t = 1, text = Sunbird.NAME .. "\nMANGO KEY", tc = NAVY, ts = "none", font = "LuckiestGuy", ry = math.pi })
+	put("SternName", "Block", 0, 1.8, -L / 2 - 0.08, 16, 1.9, 0.1, "#000000", "SmoothPlastic", { lod = "near", t = 1, text = Sunbird.NAME .. "\nMANGO KEY", tc = NAVY, ts = "none", font = "LuckiestGuy" })
 	-- ---- The car deck aft: open to the sky between the bulwarks (the hull's top), its deck, lane
 	-- lines, and cars parked in two lanes.
 	put("CarDeck", "Block", 0, D, (c0 + c1) / 2, Bm - 2, 0.2, c1 - c0, DECKC, "DiamondPlate", { lod = "near" })

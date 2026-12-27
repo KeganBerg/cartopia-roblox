@@ -1051,12 +1051,14 @@ local function pitLane()
 			local sign = part(m, Vector3.new(x1 - x0 - 4, 4.2, 0.6), CFrame.new((x0 + x1) / 2, TOP + H - 2.8, gz), if inSide then Color3.fromHex("#1e63c6") else Color3.fromHex("#2e7d32"))
 			words(sign, if inSide then "PIT IN" else "PIT OUT", WHITE, Enum.NormalId.Front, NAVY, nil, 20, 600)
 			words(sign, if inSide then "PIT IN" else "PIT OUT", WHITE, Enum.NormalId.Back, NAVY, nil, 20, 600)
-			-- The speed limit: a white disc ringed in red, on the lane's wall side.
-			local disc0 = CFrame.new(x0 + 0.2, TOP + 9, gz) * CFrame.Angles(0, math.pi / 2, 0)
-			disc(m, 5, 0.3, disc0 * CFrame.Angles(0, math.pi / 2, 0), RED)
-			local face = part(m, Vector3.new(4, 4, 0.2), disc0 * CFrame.new(0, 0, inSide and -0.25 or 0.25), WHITE)
+			-- The speed limit: a white disc ringed in red, on the front of the wall side's post, square
+			-- to the cars coming down the lane.
+			local round = CFrame.Angles(0, math.pi / 2, 0)
+			disc(m, 5, 0.3, CFrame.new(x0, TOP + 9, gz - 0.85) * round, RED)
+			disc(m, 4, 0.3, CFrame.new(x0, TOP + 9, gz - 0.93) * round, WHITE)
+			local face = part(m, Vector3.new(3.2, 3.2, 0.1), CFrame.new(x0, TOP + 9, gz - 1.15), WHITE)
 			face.Transparency = 1
-			words(face, "50", BLACK, if inSide then Enum.NormalId.Front else Enum.NormalId.Back, nil, family("Oswald", Enum.FontWeight.Bold), 24, 300)
+			words(face, "50", BLACK, Enum.NormalId.Front, nil, family("Oswald", Enum.FontWeight.Bold), 24, 300)
 			if not inSide then
 				-- The exit light, on the wall end: red over green, the green lit.
 				local lx = x1 + 1.6

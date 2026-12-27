@@ -222,7 +222,7 @@ function SerpentScale.scale(ctx: any, remote: RemoteEvent?, load: (({ [number]: 
 			draw()
 		end)
 	end
-	Kit.buttons(face, H - 66, { { text = "Weigh", kind = "green", go = weigh }, { text = "Close", kind = "grey", go = close } }, 48)
+	Kit.buttons(face, H - 66, { { text = "Close", kind = "grey", go = close }, { text = "Weigh", kind = "green", go = weigh } }, 48)
 	draw()
 	if preview then
 		line.Text = preview.line or line.Text

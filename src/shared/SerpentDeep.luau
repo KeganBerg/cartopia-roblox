@@ -234,7 +234,7 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 			for q, v in { HA.v0 - 0.5, v1 + 0.5 } do
 				local into = if q == 1 then 1 else -1
 				wall(out, { s * D, v }, { s * (E - 1), v }, H, { 0, v - into * 10 }, 230 + q + s, { thick = 0.9 })
-				box(out, "HallEnd", "Block", s * (U + D) / 2, H / 2 - 1.5, v, U - D, H + 3, 0.9, "#8b8468", "Cobblestone", { lod = "near", solid = true })
+				box(out, "HallEnd", "Block", s * (U + D) / 2, H / 2 - 1.5, v, U - D, H + 3, 0.84, "#8b8468", "Cobblestone", { lod = "near", solid = true })
 			end
 			-- Outside the middle five, the rows are walled from each other.
 			for r = 1, Serpent.HALL_ROWS - 1 do
