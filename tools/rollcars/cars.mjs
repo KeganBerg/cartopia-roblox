@@ -390,7 +390,7 @@ export const ROLL_CARS = [
     power: 159, grip: 131, weight: 20, skill: 'smooth', likes: ['library', 'glasstower', 'cinema'], colors: ['#f4f3ee', '#23262b', '#7a4dff'],
     shape: { len: 1.52, wid: 0.88, body: 0.2, lift: 0.08, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.1, taper: 0.8, fastback: 0.6, hood: 0, wheel: 0.142, drop: 0, nose: 0.02, track: 0.4, tyre: 0.14 },
     // Its wheels: turbine blades that glow violet (carTrim's STYLES).
-    wheels: "{ rim: 'turbine', glow: true, caliper: '#ff6a1a', seat: '#23262b' }",
+    wheels: { rim: 'turbine', glow: true, caliper: '#ff6a1a', seat: '#23262b' },
   },
 
   // The businesses' MAGNATE prize, 2,500,000 coins taken (Roblox only, shared/Business MILESTONES;
@@ -409,7 +409,7 @@ export const ROLL_CARS = [
     id: 'tomorrow', name: 'The Tomorrow', body: 'tomorrow', geo: 'tomorrowGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
     power: 159, grip: 131, weight: 20, skill: 'nitro', likes: ['diner', 'cinema', 'motel'], colors: ['#2fb5ae', '#f4ead2', '#c8372d'],
     shape: { len: 1.74, wid: 0.88, body: 0.2, lift: 0.08, cabinLen: 0.5, cabinH: 0.14, cabinZ: -0.12, taper: 0.8, hood: 0, wheel: 0.155, drop: 0, nose: 0.06, track: 0.397, tyre: 0.1 },
-    // (Its rims, seats and whitewalls: carTrim.ts's CarStyle, put in by tools/servicecars/apply.mjs.)
+    // (Its rims, seats and whitewalls: carTrim.ts's CarStyle, put in by tools/rollcars/apply.mjs; the white band is drawn by servicecars'.)
     wheels: { rim: 'classic', band: true, seat: '#c8372d' },
   },
 

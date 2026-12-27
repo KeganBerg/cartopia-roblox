@@ -21,16 +21,29 @@ function tex(draw, size = 128) {
   const g = c.getContext('2d'); draw(g, size)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
 }
+// A white picture whose alpha is worked out pixel by pixel (x and y from -1 to 1).
+function pix(f, size = 256) {
+  return tex((g) => {
+    const im = g.createImageData(size, size)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size * 2 - 1, v = (y + 0.5) / size * 2 - 1, k = (y * size + x) * 4
+      const edge = Math.min(1, Math.max(0, (1 - Math.max(Math.abs(u), Math.abs(v))) / 0.12))
+      im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = Math.round(255 * Math.min(1, f(u, v)) * edge)
+    }
+    g.putImageData(im, 0, 0)
+  }, size)
+}
 const T = {
   glow: tex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) }),
   flame: tex((g, s) => { // soft teardrop
     for (let i = 0; i < 40; i++) { const k = i / 40; const r = g.createRadialGradient(s / 2, s * (0.62 - 0.3 * k), 0, s / 2, s * (0.62 - 0.3 * k), s * 0.38 * (1 - k)); r.addColorStop(0, `rgba(255,255,255,${0.09})`); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) }
   }),
-  star: tex((g, s) => { g.translate(s / 2, s / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.15, 'rgba(255,255,255,0.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(-s / 2, -s / 2, s, s); g.fillStyle = 'white'; for (const a of [0, Math.PI / 2]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, -s * 0.48); g.quadraticCurveTo(s * 0.03, 0, 0, s * 0.48); g.quadraticCurveTo(-s * 0.03, 0, 0, -s * 0.48); g.fill(); g.restore() } }),
+  // a glint: a small white-hot heart, four fine rays drawn out to nothing, a breath of glow
+  star: pix((x, y) => { const d = Math.hypot(x, y), ray = (a, b) => Math.exp(-((b / (0.012 + 0.035 * (1 - Math.abs(a)) ** 2)) ** 2)) * Math.max(0, 1 - Math.abs(a)) ** 1.6; return 1.1 * Math.exp(-((d / 0.1) ** 2)) + 0.3 * Math.exp(-((d / 0.26) ** 2)) + 0.95 * (ray(x, y) + ray(y, x)) }),
   flake: tex((g, s) => { g.translate(s / 2, s / 2); g.strokeStyle = 'white'; g.lineCap = 'round'; g.lineWidth = s * 0.05; g.shadowColor = 'white'; g.shadowBlur = s * 0.06; for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s * 0.42); for (const d of [0.18, 0.3]) { g.moveTo(0, -s * d); g.lineTo(s * 0.1, -s * (d + 0.1)); g.moveTo(0, -s * d); g.lineTo(-s * 0.1, -s * (d + 0.1)) } g.stroke(); g.restore() } }),
   smoke: tex((g, s) => { for (let i = 0; i < 14; i++) { const x = s / 2 + (hash(i) - 0.5) * s * 0.4, y = s / 2 + (hash(i + 9) - 0.5) * s * 0.4; const r = g.createRadialGradient(x, y, 0, x, y, s * 0.3); r.addColorStop(0, 'rgba(255,255,255,0.18)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) } }),
   confetti: tex((g, s) => { g.fillStyle = 'white'; g.beginPath(); g.roundRect(s * 0.3, s * 0.12, s * 0.4, s * 0.76, s * 0.06); g.fill() }),
-  ring: tex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, s * 0.3, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.75, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s) }),
+  ring: pix((x, y) => { const d = Math.hypot(x, y); return Math.exp(-(((d - 0.78) / 0.035) ** 2)) + 0.4 * Math.exp(-(((d - 0.78) / 0.11) ** 2)) }),
 }
 
 // A pool of additive sprites; set(i, pos, size, color, alpha).
@@ -38,12 +51,16 @@ class Sprites {
   constructor(parent, map, n, blending = THREE.AdditiveBlending) {
     this.list = []
     for (let i = 0; i < n; i++) {
-      const m = new THREE.SpriteMaterial({ map, blending, transparent: true, depthWrite: false, color: 0xffffff })
-      const s = new THREE.Sprite(m); s.visible = false; parent.add(s); this.list.push(s)
+      // (A ring lies flat on the plinth; everything else faces the camera.)
+      const o = { map, blending, transparent: true, depthWrite: false, color: 0xffffff }
+      const s = map === T.ring ? new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ ...o, side: THREE.DoubleSide })) : new THREE.Sprite(new THREE.SpriteMaterial(o))
+      if (map === T.ring) s.rotation.x = -Math.PI / 2
+      this.k = map === T.star ? 1.9 : 1 // (a glint is mostly its fine rays)
+      s.visible = false; parent.add(s); this.list.push(s)
     }
   }
   set(i, p, size, color, a, rot = 0) {
-    const s = this.list[i]; s.visible = a > 0.003; s.position.copy(p); s.scale.set(size, size, 1)
+    const s = this.list[i]; s.visible = a > 0.003; s.position.copy(p); s.scale.set(size * this.k, size * this.k, 1)
     s.material.color.set(color); s.material.opacity = Math.min(1, a); s.material.rotation = rot
   }
 }
@@ -419,7 +436,7 @@ export function makeTrophy(look) {
   // handles
   for (const s of [-1, 1]) {
     const h = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 16, 48, Math.PI * 1.25), metal)
-    h.position.set(s * 0.7, 2.05, 0); h.rotation.z = s > 0 ? -Math.PI * 0.62 : Math.PI * 0.38 + Math.PI; g.add(h)
+    h.position.set(s * 0.7, 2.05, 0); h.rotation.z = s > 0 ? -Math.PI * 0.62 : Math.PI * 0.37; g.add(h)
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12), gem); ball.position.set(s * 1.0, 2.2, 0); g.add(ball)
   }
   // topper floating over the cup
@@ -602,8 +619,8 @@ export function addEffects(trophy, kind, tier = 4) {
     }
   } else if (kind === 'storm') {
     const n = up(4)
-    const SEG = 14, PER = 5
-    const boltS = P(T.glow, n * SEG * PER), boltC = P(T.glow, n * SEG * PER)
+    const SEG = 14, PER = 3
+    const bolts = Array.from({ length: n }, () => [new Ribbon(fx, SEG * PER, { core: 0 }), new Ribbon(fx, SEG * PER, { core: 1 })])
     const sparks = P(T.star, up(36)), flash = P(T.glow, n)
     f = (t, frame) => {
       for (let b = 0; b < n; b++) {
@@ -614,7 +631,8 @@ export function addEffects(trophy, kind, tier = 4) {
         const pts = []
         for (let k = 0; k <= SEG; k++) { const u = k / SEG; const p = from.clone().lerp(to, u); if (k && k < SEG) { const j = Math.sin(u * Math.PI); p.x += (hash(slot * 31 + b * 17 + k) - 0.5) * 0.5 * j; p.y += (hash(slot * 37 + b * 11 + k) - 0.5) * 0.4 * j; p.z += (hash(slot * 41 + b * 7 + k) - 0.5) * 0.5 * j } pts.push(p) }
         const fade = on ? 1 - (frame % 3) * 0.25 : 0
-        for (let k = 0; k < SEG; k++) for (let q = 0; q < PER; q++) { const i = (b * SEG + k) * PER + q; const p = pts[k].clone().lerp(pts[k + 1], q / PER); boltS.set(i, p, 0.22, 0x3f8cff, 0.5 * fade); boltC.set(i, p, 0.07, 0xffffff, 1.0 * fade) }
+        for (let k = 0; k < SEG; k++) for (let q = 0; q < PER; q++) { const i = k * PER + q, u = i / (SEG * PER - 1); const p = pts[k].clone().lerp(pts[k + 1], q / PER); bolts[b][0].set(i, p, 0.5, 0x3f8cff, 0.7 * fade * (1 - u * 0.4)); bolts[b][1].set(i, p, 0.11 * (1 - u * 0.5), 0xe8f4ff, 1.4 * fade) }
+        for (const rb of bolts[b]) rb.update()
         flash.set(b, to, 0.8, 0x6fb8ff, 0.55 * fade)
       }
       sparks.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i)) % 1; const a = hash(i + 4) * TAU + p * TAU * 2; const r = 0.95 + 0.25 * Math.sin(p * TAU * 3 + i); sparks.set(i, V(Math.cos(a) * r, 1.0 + hash(i + 9) * 2.4 + Math.sin(p * TAU) * 0.2, Math.sin(a) * r), 0.2, i % 3 ? 0x9fd4ff : 0xffffff, Math.sin(p * Math.PI) * 1.2) })
@@ -622,11 +640,10 @@ export function addEffects(trophy, kind, tier = 4) {
   } else if (kind === 'cosmic') {
     const rings = []
     for (let k = 0; k < up(2.4); k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.15 + k * 0.18, 0.025, 8, 128), new THREE.MeshBasicMaterial({ color: k ? 0xff8ae0 : 0xa98bff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })); r.position.y = 2.0; fx.add(r); rings.push(r) }
-    const comets = P(T.star, up(3) * 8), dust = P(T.star, up(50)), neb = P(T.smoke, up(10))
+    const nc = up(3), heads = P(T.star, nc), tails = Array.from({ length: nc }, () => new Ribbon(fx, 24)), dust = P(T.star, up(50)), neb = P(T.smoke, up(10))
     f = (t) => {
       rings.forEach((r, k) => { r.rotation.set(Math.PI / 2 + (k ? -0.5 : 0.45), (t / L) * TAU * (k ? -1 : 1), 0) })
-      const nc = comets.list.length / 8
-      for (let c = 0; c < nc; c++) for (let j = 0; j < 8; j++) { const a = (t / L) * TAU * (c % 2 ? -1 : 1) + c * TAU / nc - j * 0.07 * (c % 2 ? -1 : 1); const tilt = c % 2 ? -0.5 : 0.45; const ring = rings[c % rings.length] ?? rings[0]; const R = 1.15 + (c % 2) * 0.18; let p = V(Math.cos(a) * R, 0, Math.sin(a) * R); p.applyAxisAngle(V(1, 0, 0), tilt); p.y += 2.0; comets.set(c * 8 + j, p, 0.32 * (1 - j / 8), j ? 0xffb8f0 : 0xffffff, (1 - j / 8)) }
+      for (let c = 0; c < nc; c++) { for (let j = 0; j < 24; j++) { const a = (t / L) * TAU * (c % 2 ? -1 : 1) + c * TAU / nc - j * 0.04 * (c % 2 ? -1 : 1); const tilt = c % 2 ? -0.5 : 0.45; const ring = rings[c % rings.length] ?? rings[0]; const R = 1.15 + (c % 2) * 0.18; let p = V(Math.cos(a) * R, 0, Math.sin(a) * R); p.applyAxisAngle(V(1, 0, 0), tilt); p.y += 2.0; const u = j / 23; if (!j) heads.set(c, p, 0.3, 0xffffff, 1); tails[c].set(j, p, 0.16 * (1 - u * 0.7), u < 0.15 ? 0xffffff : 0xffb8f0, (1 - u) ** 1.5) } tails[c].update() }
       dust.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i)) % 1; dust.set(i, V((hash(i + 1) - 0.5) * 3, 0.6 + hash(i + 2) * 3.4, (hash(i + 3) - 0.5) * 3), 0.18 * Math.sin(p * Math.PI), i % 2 ? 0xffe6a0 : 0xd0a0ff, Math.sin(p * Math.PI)) })
       neb.list.forEach((_, i) => { const a = hash(i) * TAU + (t / L) * TAU * 0.5 * (i % 2 ? 1 : -1); neb.set(i, V(Math.cos(a) * 0.6, 2.1 + (hash(i + 3) - 0.5) * 1.2, Math.sin(a) * 0.6 - 0.9), 1.6, i % 2 ? 0x8a3cff : 0xff4ab0, 0.1, a) })
     }
@@ -706,7 +723,7 @@ export function stage(canvas, w, h, { bloom = 0.9, bg = 0x0b1230 } = {}) {
   const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 6, 5); scene.add(key)
   const rim = new THREE.DirectionalLight(0x88aaff, 1.2); rim.position.set(-4, 3, -4); scene.add(rim)
   const camera = new THREE.PerspectiveCamera(30, w / h, 0.1, 100)
-  const comp = new EffectComposer(renderer); comp.setSize(w, h)
+  const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 })); comp.setSize(w, h)
   comp.addPass(new RenderPass(scene, camera))
   comp.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), bloom, 0.4, 0.82))
   comp.addPass(new OutputPass())

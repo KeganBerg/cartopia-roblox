@@ -2,7 +2,9 @@
 // written by tools/emulate/auras.luau from client/Auras.LOOKS), on a stand-in player, and saves a
 // short GIF of each. It runs each emitter the way Roblox does: its Rate, Lifetime, Speed,
 // SpreadAngle, Acceleration, Drag, RotSpeed, Size and Color over life, the fade every aura uses,
-// and LightEmission as additive light. Each ring is drawn as its two curved beams (core + glow).
+// and LightEmission as Roblox blends it (the picture hides less of what's behind it as it rises).
+// Rings, light pillars, crowns and lightning are beams wearing their pictures, laid down the beam
+// (top at Attachment0) and sliding toward it, as in Roblox.
 // The auras' own pictures (build/auratex, from tools/auratex/build.mjs: run it first) are used as
 // they are, flipbooks included; Roblox's built-in sparkles/fire/smoke/glow are drawn stand-ins.
 //
@@ -22,7 +24,9 @@ const ROOT = resolve(HERE, '../..')
 const [web = '/tmp/rweb', ...want] = process.argv.slice(2)
 const looks = JSON.parse(readFileSync(join(ROOT, 'build/aura-looks.json'), 'utf8'))
 const ids = want.length ? want : Object.keys(looks)
-const SIZE = 420, FPS = 30, SECONDS = 2.4
+// STILLS=1: only one picture of each (no GIF), a second or so of play in: a quick look at them all.
+const STILLS = !!process.env.STILLS
+const SIZE = 420, FPS = 30, SECONDS = STILLS ? 1 / 30 : 2.4
 
 const dir = join(resolve(web), '.aura-fx')
 mkdirSync(dir, { recursive: true })
@@ -31,7 +35,9 @@ const threeDir = dirname(req.resolve('three'))
 for (const f of ['three.module.js', 'three.core.js']) copyFileSync(join(threeDir, f), join(dir, f))
 const AURATEX = JSON.parse(readFileSync(join(ROOT, 'build/auratex/list.json'), 'utf8')).map((t) => t.key)
 for (const k of AURATEX) copyFileSync(join(ROOT, 'build/auratex', `${k}.png`), join(dir, `${k}.png`))
-const GRIDS = { leaf: 4, petal: 4 }
+const GRIDS = { leaf: 4, petal: 4, flame: 4, arc: 4, coin: 4, confetti: 4, puff: 4 }
+// ZOOM=<n> zooms the camera in (2 = twice as close).
+const ZOOM = Number(process.env.ZOOM ?? 1)
 
 const page = `<!doctype html><html><body style="margin:0;background:#000">
 <canvas id="c" width="${SIZE}" height="${SIZE}"></canvas>
@@ -64,7 +70,7 @@ function tex(kind) {
 const texCache = {}
 const OWN = new Set(${JSON.stringify(AURATEX)}), GRID = ${JSON.stringify(GRIDS)}
 const loader = new T.TextureLoader()
-window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; texCache[k] = t } }
+window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (['ribbon', 'pillar'].includes(k)) t.wrapS = t.wrapT = T.RepeatWrapping; texCache[k] = t } }
 const lerp = (a, b, f) => a + (b - a) * f
 const colorAt = (cols, f) => { const n = cols.length - 1; if (n === 0) return new T.Color(cols[0]); const x = Math.min(n, f * n), i = Math.min(n - 1, Math.floor(x)); return new T.Color(cols[i]).lerp(new T.Color(cols[i + 1]), x - i) }
 // The fade every aura particle uses (client/Auras fade()): 1 -> .2 at 15% -> .35 at 75% -> 1.
@@ -72,18 +78,29 @@ const fade = (f) => f < 0.15 ? lerp(1, 0.2, f / 0.15) : f < 0.75 ? lerp(0.2, 0.3
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const range = (r) => lerp(r[0], r[1], rnd())
 
-// A ribbon along points, facing the camera: colours along it, opacity per point.
-function ribbon(pts, width, colorsAt, opAt, cam, additive) {
-  const pos = [], col = [], idx = []
+// Roblox's blend: colour x alpha is added, and what's behind is dimmed by alpha x (1 - LightEmission).
+function emit(m, le) {
+  m.transparent = true; m.depthWrite = false; m.fog = false; m.side = T.DoubleSide
+  m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.le = { value: le }
+    sh.fragmentShader = 'uniform float le;\\n' + sh.fragmentShader.replace(/}\\s*$/, 'gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a, gl_FragColor.a * (1.0 - le)); }')
+  }
+  return m
+}
+// A beam along points, facing the camera, wearing a picture: its top at the first point, repeated
+// \`times\` down the beam and slid toward the start by \`slide\`.
+function beam(pts, key, width, colorsAt, opAt, cam, le, times, slide) {
+  const pos = [], col = [], uv = [], idx = [], n = pts.length - 1
   pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
-    const side = b.clone().sub(a).cross(cam.position.clone().sub(p)).normalize().multiplyScalar(width(i / (pts.length - 1)) / 2)
-    const c = colorsAt(i / (pts.length - 1)), op = opAt(i / (pts.length - 1))
-    for (const q of [p.clone().sub(side), p.clone().add(side)]) { pos.push(q.x, q.y, q.z); col.push(c.r, c.g, c.b, op) }
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], f = i / n
+    const side = b.clone().sub(a).cross(cam.position.clone().sub(p)).normalize().multiplyScalar(width(f) / 2)
+    const c = colorsAt(f), op = opAt(f)
+    for (const [q, x] of [[p.clone().sub(side), 0], [p.clone().add(side), 1]]) { pos.push(q.x, q.y, q.z); col.push(c.r, c.g, c.b, op); uv.push(x, 1 - f * times - slide) }
     if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2)
   })
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 4)); g.setIndex(idx)
-  return new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: additive ? T.AdditiveBlending : T.NormalBlending, depthWrite: false, side: T.DoubleSide }))
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx)
+  return new T.Mesh(g, emit(new T.MeshBasicMaterial({ map: texCache[key], vertexColors: true }), le))
 }
 const FEET = -2.9
 window.play = (look, frames, fps, warm) => {
@@ -97,37 +114,35 @@ window.play = (look, frames, fps, warm) => {
   const box = (w, h, d, x, y, z, c) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: c })); m.position.set(x, y, z); scene.add(m); return m }
   box(2, 2, 1, 0, 3, 0, '#2f6fd6'); box(1, 2, 1, -0.5, 1, 0, '#253a5e'); box(1, 2, 1, 0.5, 1, 0, '#253a5e'); box(1, 2, 1, -1.5, 3, 0, '#f5c99b'); box(1, 2, 1, 1.5, 3, 0, '#f5c99b')
   const head = new T.Mesh(new T.SphereGeometry(0.62, 24, 16), new T.MeshLambertMaterial({ color: '#f5c99b' })); head.position.set(0, 4.6, 0); scene.add(head)
-  const cam = new T.PerspectiveCamera(42, 1, 0.1, 200); cam.position.set(0, 9.5, 13); cam.lookAt(0, 3.4, 0)
+  const cam = new T.PerspectiveCamera(42, 1, 0.1, 200); cam.position.set(0, 9.5, 13); cam.lookAt(0, 3.4, 0); cam.zoom = ${ZOOM}; cam.updateProjectionMatrix()
   const ROOT = new T.Vector3(0, 3, 0)
-  // The crown's points: Neon parts round the top of the head.
+  const ringPts = (R, k, half, P) => new T.CubicBezierCurve3(...(half ? [P(R, 0), P(R, -k), P(-R, -k), P(-R, 0)] : [P(-R, 0), P(-R, k), P(R, k), P(R, 0)])).getPoints(24)
+  // The crown: points of light, tall and short in turn, on a thin band.
   if (look.crown) {
     const c = look.crown
     for (let i = 0; i < c.n; i++) {
-      const a = i / c.n * Math.PI * 2
-      const m = new T.Mesh(new T.BoxGeometry(0.26, 0.7, 0.26), new T.MeshBasicMaterial({ color: c.colors[i % c.colors.length] }))
-      m.position.set(Math.cos(a) * c.r, 4.6 + 0.75, Math.sin(a) * c.r); m.rotation.set(0, -a, -12 * Math.PI / 180); scene.add(m)
+      const a = i / c.n * Math.PI * 2, tall = i % 2 ? 0.85 : 1.25, x = Math.cos(a), z = Math.sin(a), y = 4.6 + 0.42
+      const col = new T.Color(c.colors[i % c.colors.length])
+      scene.add(beam([new T.Vector3(x * (c.r + tall * 0.22), y + tall, z * (c.r + tall * 0.22)), new T.Vector3(x * c.r, y, z * c.r)], 'spike', () => 0.95, () => col, () => 1, cam, 0.45, 1, 0))
     }
+    for (const half of [0, 1]) scene.add(beam(ringPts(c.r, c.r * 4 / 3, half, (x, z) => new T.Vector3(x, 5.05, z)), 'ribbon', () => 0.5, () => new T.Color(c.colors[0]), () => 1, cam, 0.45, 1, 0))
   }
-  // Pillars: one straight beam from the feet up, fading as it climbs (0.5 -> 0.75 -> 1).
-  for (const pl of look.pillars || []) {
-    const pts = []; for (let i = 0; i <= 8; i++) pts.push(new T.Vector3(pl.x, ROOT.y + FEET + pl.height * i / 8, pl.z))
-    const tr = (f) => f < 0.5 ? lerp(0.5, 0.75, f / 0.5) : lerp(0.75, 1, (f - 0.5) / 0.5)
-    scene.add(ribbon(pts, (f) => lerp(pl.width, pl.width * 0.4, f), (f) => colorAt(pl.colors, f), (f) => 1 - tr(f), cam, true))
-  }
-  // Rings (rebuilt each frame when they spin): two cubic half-circles, core and glow.
-  const ringMeshes = []
-  const drawRings = (t) => {
-    for (const m of ringMeshes) { scene.remove(m); m.geometry.dispose() }
-    ringMeshes.length = 0
+  // Pillars, rings (rebuilt each frame as they turn and flow).
+  const flows = []
+  const drawFlows = (t) => {
+    for (const m of flows) { scene.remove(m); m.geometry.dispose(); m.material.dispose() }
+    flows.length = 0
+    const add = (m) => { scene.add(m); flows.push(m) }
+    for (const pl of look.pillars || []) {
+      const pts = []; for (let i = 0; i <= 25; i++) pts.push(new T.Vector3(pl.x, ROOT.y + FEET + pl.height * i / 25, pl.z))
+      const tr = (f) => f < 0.05 ? lerp(0.9, 0.45, f / 0.05) : f < 0.5 ? lerp(0.45, 0.75, (f - 0.05) / 0.45) : lerp(0.75, 1, (f - 0.5) / 0.5)
+      const w = pl.width * 2 + 0.3
+      add(beam(pts, 'pillar', (f) => lerp(w, w / 2, f), (f) => colorAt(pl.colors, f), (f) => 1 - tr(f), cam, 0.45, Math.max(1, Math.round(pl.height / 25)), t * 0.12))
+    }
     for (const r of look.rings || []) {
       const f = new T.Matrix4().makeTranslation(0, ROOT.y + r.y, 0).multiply(new T.Matrix4().makeRotationY((r.spin || 0) * t * Math.PI * 2)).multiply(new T.Matrix4().makeRotationX((r.tilt || 0) * Math.PI / 180))
-      const k = r.r * 4 / 3
-      for (const [w, op, glow] of [[r.width, 1, false], [r.width * 2.2, 0.2, true]]) for (const s of [1, -1]) {
-        const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f)
-        const curve = new T.CubicBezierCurve3(P(-r.r, 0), P(-r.r, k * s), P(r.r, k * s), P(r.r, 0))
-        const m = ribbon(curve.getPoints(16), () => w, (q) => colorAt(r.colors, q), () => op, cam, glow)
-        scene.add(m); ringMeshes.push(m)
-      }
+      const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f), w = r.width * 2.6 + 0.3
+      for (const half of [0, 1]) add(beam(ringPts(r.r, r.r * 4 / 3, half, P), 'ribbon', () => w, (q) => colorAt(r.colors, half ? 1 - q : q), () => 1, cam, 0.45, 1, t * ((r.spin || 0) < 0 ? -0.35 : 0.35)))
     }
   }
   // Lightning: three short beams zigzagging from high on one side down to the ground.
@@ -140,9 +155,8 @@ window.play = (look, frames, fps, warm) => {
         // As client/Auras: 6 joints from the storm cloud (y 4.4) down to the ground, a core and glow.
         const a = rnd() * Math.PI * 2, r = look.bolts.r, pts = [], n = 6
         for (let j = 0; j < n; j++) { const f = j / (n - 1), jit = j === 0 || j === n - 1 ? 0 : (rnd() - 0.5) * 1.2, rr = r * Math.min(1, 0.25 + f * 1.5) + jit; pts.push(new T.Vector3(Math.cos(a + jit * 0.25) * rr, ROOT.y + 4.4 - f * 7.25, Math.sin(a + jit * 0.25) * rr)) }
-        b.mesh = new T.Group()
-        b.mesh.add(ribbon(pts, () => 0.7, (f) => colorAt(look.bolts.colors, f), () => 0.35, cam, true))
-        b.mesh.add(ribbon(pts, () => 0.16, () => new T.Color('#ffffff'), () => 1, cam, true)); scene.add(b.mesh)
+        b.mesh = new T.Group(); scene.add(b.mesh)
+        for (let j = 0; j < n - 1; j++) b.mesh.add(beam([pts[j], pts[j + 1]], 'beam', () => 0.75, (f) => colorAt(look.bolts.colors, f), () => 1, cam, 0.7, 1, 0))
         b.offAt = now + 0.12; b.nextAt = now + 0.35 + rnd() * 0.8
       } else if (now >= b.offAt && b.mesh) { scene.remove(b.mesh); b.mesh = null }
     }
@@ -167,12 +181,12 @@ window.play = (look, frames, fps, warm) => {
         const grid = GRID[e.tex]
         let map = em.map
         if (grid) { map = em.map.clone(); map.repeat.set(1 / grid, 1 / grid); map.needsUpdate = true }
-        const m = new mat({ map, transparent: true, depthWrite: false, blending: e.light >= 0.75 ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide })
+        const m = emit(new mat({ map }), e.light)
         // A flat one lies on the ground, facing up (VelocityPerpendicular, moving up).
         const sp = e.flat ? new T.Mesh(new T.PlaneGeometry(1, 1), m) : new T.Sprite(m)
         if (e.flat) sp.rotation.x = -Math.PI / 2
         scene.add(sp)
-        em.parts.push({ sp, pos: ROOT.clone().add(em.at(t)), vel: dir.multiplyScalar(range(e.speed)), age: 0, life: range(e.life), rot: e.turn != null ? 0 : rnd() * Math.PI * 2, spin: (e.turn ?? (rnd() * 2 - 1) * (e.spin || 0)) * Math.PI / 180, frame0: Math.floor(rnd() * 16), fps: (e.flip || 10) * lerp(0.7, 1.3, rnd()), grid })
+        em.parts.push({ sp, pos: ROOT.clone().add(em.at(t)), vel: dir.multiplyScalar(range(e.speed)), age: 0, life: range(e.life), rot: e.turn || !e.spin ? 0 : rnd() * Math.PI * 2, spin: (e.turn ?? (rnd() * 2 - 1) * (e.spin || 0)) * Math.PI / 180, frame0: Math.floor(rnd() * 16), fps: (e.flip || (e.tex === 'flame' ? 18 : 10)) * lerp(0.7, 1.3, rnd()), grid })
       }
       for (const p of em.parts) {
         p.age += dt
@@ -185,14 +199,13 @@ window.play = (look, frames, fps, warm) => {
       const fadeOf = (f) => e.fadeKeys ? keysAt(e.fadeKeys, f) : f < 0.15 ? lerp(fk[0], fk[1], f / 0.15) : f < 0.75 ? lerp(fk[1], fk[2], (f - 0.15) / 0.6) : lerp(fk[2], fk[3], (f - 0.75) / 0.25)
       for (const p of em.parts) {
         const f = p.age / p.life, sz = (e.sizeKeys ? keysAt(e.sizeKeys, f) * e.size[0] : lerp(e.size[0], e.size[1], f)), c = colorAt(e.colors, f)
-        if (p.grid) { const fr = Math.floor(p.frame0 + p.age * p.fps) % 16; p.sp.material.map.offset.set((fr % 4) / 4, 1 - (Math.floor(fr / 4) + 1) / 4) }
-        // LightEmission: 0.75 and up drawn as added light, below as plain colour.
-        p.sp.position.copy(p.pos); p.sp.scale.set(sz, sz, 1)
+        if (p.grid) { const fr = e.tex === 'puff' ? Math.min(15, Math.floor(f * 16)) : Math.floor(p.frame0 + p.age * p.fps) % 16; p.sp.material.map.offset.set((fr % 4) / 4, 1 - (Math.floor(fr / 4) + 1) / 4) }
+        p.sp.position.copy(p.pos); if (e.tex === 'flame') p.sp.position.addScaledVector(cam.position.clone().sub(p.pos).normalize(), 1.4); p.sp.scale.set(sz, sz, 1)
         p.sp.material.color.copy(c); p.sp.material.opacity = 1 - fadeOf(f)
-        if (e.flat) p.sp.rotation.z = p.rot; else p.sp.material.rotation = p.rot
+        if (e.flat) p.sp.rotation.z = p.rot; else if (e.along) { const a = p.pos.clone().project(cam), b = p.pos.clone().addScaledVector(p.vel, 0.05).project(cam); p.sp.material.rotation = Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2 } else p.sp.material.rotation = p.rot
       }
     }
-    drawRings(t); drawBolts(t)
+    drawFlows(t); drawBolts(t)
   }
   for (let i = 0; i < warm * fps; i++) step()
   const out = []
@@ -213,8 +226,10 @@ const port = server.address().port
 const { chromium } = createRequire(import.meta.url)('playwright')
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
 const tab = await browser.newPage({ viewport: { width: SIZE, height: SIZE } })
+tab.on('pageerror', (e) => console.error(String(e)))
+tab.on('console', (m) => { if (m.type() === 'error') console.error(m.text().slice(0, 400)) })
 await tab.goto(`http://localhost:${port}/`)
-await tab.waitForFunction(() => window.ready)
+await tab.waitForFunction(() => window.ready, null, { timeout: 15000 })
 await tab.evaluate(() => window.loadOwn())
 for (const id of ids) {
   const frames = await tab.evaluate(([l, n, fps]) => window.play(l, n, fps, 2.5), [looks[id], Math.round(SECONDS * FPS), FPS])
@@ -222,6 +237,7 @@ for (const id of ids) {
   rmSync(fdir, { recursive: true, force: true }); mkdirSync(fdir, { recursive: true })
   frames.forEach((d, i) => writeFileSync(join(fdir, `${String(i).padStart(3, '0')}.png`), Buffer.from(d.split(',')[1], 'base64')))
   copyFileSync(join(fdir, `${String(Math.floor(frames.length / 2)).padStart(3, '0')}.png`), join(ROOT, 'build', `aura-${id}.png`))
+  if (STILLS) continue
   // A label strip under the picture: the aura's name, tier and odds come from the menu, not here.
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(fdir, '%03d.png'), '-vf', 'split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a', '-loop', '0', join(ROOT, 'build', `aura-${id}.gif`)])
   console.log(`aura-${id}.gif: ${frames.length} frames`)
