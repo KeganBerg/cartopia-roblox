@@ -208,7 +208,7 @@ return function(test)
 						elseif q.lane then
 							first = first or q.at.x
 							votes[q.off] = (votes[q.off] or 0) + (if on then 1 else -6) / (far + 20)
-						elseif not on or far < 34 and not (Rooms.beat(q.beat, t)) and s.feel.speed < 30 then
+						elseif not on or not Rooms.beat(q.beat, t + far / math.max(s.feel.speed, 20) + 0.4) or not Rooms.beat(q.beat, t + far / math.max(s.feel.speed, 20) - 0.2) or far < 34 and not (Rooms.beat(q.beat, t)) and s.feel.speed < 30 then
 							speed = if far < 34 then 0 else 30
 						end
 					end

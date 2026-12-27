@@ -470,7 +470,6 @@ local function bounce(out: Out)
 	-- (Its clock's hood: from the ledge it hides the face, from the top of a bounce it doesn't.)
 	clock(out, "bounce")
 	box(out, "ClockHood", "Block", 0, 120.6, 34, 20, 1, 9, STEEL_D, "Metal")
-	arch(out, -30, 0, -26, 16, 14, c, nil, PI / 4)
 end
 
 -- ---- 4. Phase Maze ----------------------------------------------------------------------------------
@@ -805,17 +804,18 @@ function Rooms.fell(id: string, u: number, y: number, v: number, check: number):
 	end
 	return false
 end
--- The next checkpoint passed at (u, y, v), given the last one.
-function Rooms.passed(id: string, u: number, y: number, v: number, check: number): number
+-- The next checkpoint passed at (u, y, v), given the last one. loose: as the server sees it, ten
+-- times a second and from the driver's middle.
+function Rooms.passed(id: string, u: number, y: number, v: number, check: number, loose: boolean?): number
 	local n = Rooms.CHECKS[id] and Rooms.CHECKS[id][check + 1]
 	if not n then
 		return check
 	end
 	local hit = false
 	if id == "magnet" then
-		hit = math.abs(v - n.v) < 12 and u > n.u and u < n.u + 70 and math.abs(y) < 4
+		hit = math.abs(v - n.v) < 12 and u > n.u and u < n.u + 70 and y > -4 and y < (if loose then 14 else 4)
 	elseif id == "bounce" then
-		hit = math.abs(y - n.y) < 3 and (u - n.u) ^ 2 + (v - n.v) ^ 2 < 144
+		hit = y > n.y - 3 and y < n.y + (if loose then 26 else 3) and (u - n.u) ^ 2 + (v - n.v) ^ 2 < (if loose then 324 else 144)
 	elseif id == "flip" then
 		hit = math.abs(u - n.u) < 30
 	end
