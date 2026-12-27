@@ -15,6 +15,7 @@ end
 
 local Props = shared("IslandKit")
 local Clues = shared("PastClues")
+local Manor = shared("PastManor")
 local Kit = shared("PastKit")
 
 local Places = {}
@@ -1099,7 +1100,7 @@ local function radio(out: Out)
 end
 
 -- The Steele house on its knoll: white columns, a slate roof, dark windows but one.
-Places.MANSION = { a = -600, b = -360, yaw = math.pi }
+Places.MANSION = { a = -600, b = -360, yaw = math.pi, y = 0 }
 local function mansion(out: Out)
 	local put = maker(out)
 	local WA, TR, RO, DK = "#b9a58c", "#efe6d4", "#3f454d", "#2a2f38"
@@ -1110,9 +1111,10 @@ local function mansion(out: Out)
 		return math.clamp((78 + v) / 42, 0, 1) * Y
 	end
 	local W, D, H = 74, 34, 30
-	put("SteeleBlock", 0, Y + H / 2, D / 2, W, H, D, WA, "Brick", SOLID())
+	-- (Hollow, its kitchen door open at the back: the rooms and the garden are in shared/PastManor.)
+	Manor.shell(out, WA, TR)
+	Manor.rooms(out)
 	put("SteeleFoot", 0, Y + 1.2, D / 2, W + 1.4, 2.4, D + 1.4, TR, "Limestone", SOLID())
-	put("SteeleBelt", 0, Y + 15.4, D / 2, W + 0.8, 0.9, D + 0.8, TR, "Limestone", BOTH())
 	put("SteeleEave", 0, Y + H + 0.4, D / 2, W + 4, 1.2, D + 4, TR, "Limestone", BOTH())
 	-- A steep hipped roof, a flat deck with an iron rail on top.
 	for _, s in { -1, 1 } do
@@ -1142,7 +1144,9 @@ local function mansion(out: Out)
 		local porch = i >= 2 and i <= 4
 		Kit.sash(out, u, if porch then Y + 21.2 else Y + 22.4, 0, -1, 4.6, if porch then 6.6 else 8, TR, "flat", 910 + i)
 		Kit.sash(out, u, Y + 22.4, D, 1, 4.6, 8, TR, "flat", 920 + i)
-		Kit.sash(out, u, Y + 8.6, D, 1, 4.6, 9, TR, "flat", 930 + i)
+		if i ~= 1 then -- (the kitchen door)
+			Kit.sash(out, u, Y + 8.6, D, 1, 4.6, 9, TR, "flat", 930 + i)
+		end
 	end
 	-- (Someone's up late: the study's lamp.)
 	put("StudyLight", 30.6, Y + 22.4, -0.1, 4.4, 7.8, 0.1, "#ffd890", "Glass", BOTH({ lamp = "#ffcf7a" }))
@@ -1477,7 +1481,7 @@ end
 
 -- ---- Where the clues are (shared/PastCase, shared/PastClues) --------------------------------------
 
-local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER", aerial = "RADIO", tape = "RADIO", lou = "RADIO", land = "RADIO" }
+local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER", aerial = "RADIO", tape = "RADIO", lou = "RADIO", land = "RADIO", safe = "MANSION" }
 -- A point { u, y, v } of a place's frame in the town's: a, b, y over the road.
 function Places.point(place: any, p: { number }): (number, number, number)
 	local c, s = math.cos(place.yaw), math.sin(place.yaw)

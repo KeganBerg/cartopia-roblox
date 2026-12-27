@@ -2,8 +2,8 @@
 -- The cards of the 1955 mystery (shared/PastCase has the clues and the rules, server/PastCase checks
 -- every answer; client/PastCase opens these from its prompts): someone talking; a truck's tyre
 -- held against the marks on Dottie's floor; the slips off the diner's spike and its jukebox; the cut
--- newsreel; the Herald's photographs, developed and put in order; the telephone switchboard; and
--- VLRA's tape machine.
+-- newsreel; the Herald's photographs, developed and put in order; the telephone switchboard; 
+-- VLRA's tape machine; and the dial of Steele's safe.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -992,6 +992,169 @@ function Popup.tapeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 		if not waiting then
 			at = (at + dt * Case.tapeSpeed(#kept)) % LOOP
 			place()
+		end
+	end)
+end
+
+-- ---- The safe ---------------------------------------------------------------------------------------
+
+-- Hold a button to turn the dial; the lock ticks louder the nearer it is to the number it wants.
+-- `preset` (previews): numbers found so far, and where the dial is.
+function Popup.safeCard(ctx: any, remote: RemoteEvent?, userId: number, preset: { number }?)
+	local W, H = 620, 470
+	local c = Manor._card(ctx, remote, W, H, "Steele's Safe", "Turn the dial. Stop where it ticks loudest.", done)
+	local want = Case.combo(userId)
+	local got: { number } = {}
+	local at, turn, waiting = 0, 0, false
+	local R = 118
+	local cx, cy = W / 2, 96 + R
+	local art = Ui.new("Frame", { Name = "CardArt", BackgroundTransparency = 1, Position = UDim2.fromOffset(cx - R, cy - R), Size = UDim2.fromOffset(R * 2, R * 2), ZIndex = above(c.face), Parent = c.face }) :: Frame
+	shape(art, 0, 0, R * 2, R * 2, "#c9d0d4", R)
+	shape(art, 7, 7, R * 2 - 14, R * 2 - 14, "#23272b", R)
+	local dial = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = above(art), Parent = art }) :: Frame
+	for i = 0, Case.DIAL - 1 do
+		local an = i / Case.DIAL * math.pi * 2
+		local big = i % 5 == 0
+		local long = if big then 18 else 10
+		local r = R - 13 - long / 2
+		shape(dial, R + math.sin(an) * r - 1.5, R - math.cos(an) * r - long / 2, 3, long, if big then "#ffffff" else "#9aa3a9", 1, math.deg(an))
+		if big then
+			local q = R - 47
+			Ui.text({ Text = tostring(i), TextSize = 22, Stroke = 0, Rotation = math.deg(an), Position = UDim2.fromOffset(R + math.sin(an) * q - 20, R - math.cos(an) * q - 14), Size = UDim2.fromOffset(40, 28), ZIndex = above(dial), Parent = dial })
+		end
+	end
+	shape(dial, R - 36, R - 36, 72, 72, "#c9d0d4", 36)
+	shape(dial, R - 28, R - 28, 56, 56, "#8f999f", 28)
+	shape(dial, R - 4, R - 32, 8, 30, "#3a4248", 4)
+	-- (The mark it's read at.)
+	shape(art, R - 6, -8, 12, 26, "#ff5a4a", 5)
+	-- How loud it's ticking, up the side; the numbers found, down the other.
+	local ear = shape(c.face, 46, 108, 30, 212, "#d8c49a", 15)
+	local loud = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.1), BackgroundColor3 = hex("#3fae5a"), BorderSizePixel = 0, Parent = ear }, { Ui.corner(15) }) :: Frame
+	local slots: { Frame } = {}
+	for i = 1, 3 do
+		slots[i] = shape(c.face, W - 118, 108 + (i - 1) * 74, 72, 64, "#d8c49a", 12)
+	end
+	local function number(): number
+		return math.floor(at + 0.5) % Case.DIAL
+	end
+	local function draw()
+		dial.Rotation = -at / Case.DIAL * 360
+		local w = want[#got + 1]
+		local k = if w then Case.tick(number(), w) else 0
+		loud.Size = UDim2.fromScale(1, 0.15 + 0.85 * k)
+		loud.BackgroundColor3 = hex(if k >= 1 then "#ff9d2e" elseif k > 0.45 then "#f0c63a" else "#3fae5a")
+	end
+	local function fill()
+		for i, s in slots do
+			s:ClearAllChildren()
+			Ui.corner(12).Parent = s
+			s.BackgroundColor3 = hex(if got[i] then "#ffe7a3" else "#d8c49a")
+			if got[i] then
+				Ui.text({ Text = tostring(got[i]), TextSize = 32, TextColor3 = INK, Stroke = 0, Size = UDim2.fromScale(1, 1), Parent = s })
+			end
+		end
+	end
+	local function stop()
+		if waiting or #got >= 3 then
+			return
+		end
+		local n = number()
+		if n ~= want[#got + 1] then
+			table.clear(got)
+			fill()
+			draw()
+			Manor._say(c, "The bolts slip back. Start again from the first.", RED)
+			play("error")
+			return
+		end
+		table.insert(got, n)
+		fill()
+		draw()
+		play("click")
+		if #got < 3 then
+			Manor._say(c, `Clunk! {3 - #got} more.`, GREEN)
+			return
+		end
+		waiting = true
+		if remote then
+			remote:FireServer("safe", table.concat(got, "-"))
+		end
+	end
+	c.on(function(action: string, _a: any, result: string)
+		if action ~= "safe" then
+			return
+		end
+		if result == "right" then
+			Manor._say(c, "It swings open!", GREEN)
+			play("unlock")
+			task.delay(1.2, c.close)
+		else
+			waiting = false
+			table.clear(got)
+			fill()
+			draw()
+		end
+	end)
+	-- (Held down, a turn button keeps turning; a tap moves it one.)
+	for _, s in { -1, 1 } do
+		local b = Ui.new("TextButton", { Text = "", AutoButtonColor = true, Position = UDim2.fromOffset(if s < 0 then 24 else W - 24 - 130, H - 68), Size = UDim2.fromOffset(130, 45), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = above(c.face), Parent = c.face }, { Ui.corner(14), Ui.stroke(3, INK), Ui.gradient("#ffc45a", "#ff9d2e") }) :: TextButton
+		Ui.text({ Text = if s < 0 then "Left" else "Right", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = b })
+		b.MouseButton1Down:Connect(function()
+			at = (math.floor(at + 0.5) + s) % Case.DIAL
+			turn = s
+			draw()
+			play("click")
+		end)
+		local function up()
+			if turn == s then
+				turn = 0
+				at = number()
+				draw()
+			end
+		end
+		b.MouseButton1Up:Connect(up)
+		b.MouseLeave:Connect(up)
+	end
+	local row = Ui.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(160, 0), Size = UDim2.fromOffset(W - 320, H), ZIndex = above(c.face), Parent = c.face })
+	Kit.buttons(row, H - 66, { { text = "Close", kind = "grey", go = c.close }, { text = "Stop here", kind = "green", go = stop } })
+	if preset then
+		for i = 1, preset[1] do
+			got[i] = want[i]
+		end
+		at = preset[2]
+		fill()
+		draw()
+		return
+	end
+	fill()
+	draw()
+	local held, last = 0, number()
+	local conn: RBXScriptConnection? = nil
+	conn = RunService.Heartbeat:Connect(function(dt: number)
+		if c.closed() then
+			if conn then
+				conn:Disconnect()
+			end
+			return
+		end
+		if turn == 0 or waiting then
+			held = 0
+			last = number()
+			return
+		end
+		held += dt
+		if held > 0.28 then
+			at = (at + turn * dt * 9) % Case.DIAL
+			draw()
+			if number() ~= last then
+				last = number()
+				local w = want[#got + 1]
+				-- (The tick itself: every number a small one, the right one a proper clunk.)
+				if w and last == w then
+					play("click")
+				end
+			end
 		end
 	end)
 end

@@ -48,6 +48,7 @@ end
 --   sit            down at the switchboard: "ok" and the go's seed
 --   board "..."    the lines they plugged in: "right" | "wrong"
 --   mend           the aerial's cable, at the top of the mast: "right"
+--   safe "a-b-c"   the numbers they stopped the safe's dial at: "right" | "wrong"
 --   air "a-b-c-d"  the pieces of tape they kept: "right" | "wrong"
 function Server.act(self: any, userId: number, action: string, a: any, x: number, y: number, z: number, now: number): (string?, number?)
 	local st = self:state(userId)
@@ -123,6 +124,12 @@ function Server.act(self: any, userId: number, action: string, a: any, x: number
 		end
 		local right = Case.cutRight(a)
 		return if right == nil then nil elseif right then found("radio") else "wrong"
+	elseif action == "safe" then
+		if step ~= "safe" or not at("safe") then
+			return nil
+		end
+		local right = Case.comboRight(userId, a)
+		return if right == nil then nil elseif right then found("safe") else "wrong"
 	end
 	return nil
 end

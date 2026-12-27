@@ -1,7 +1,8 @@
 --!strict
 -- The 1955 mystery on this player's client (shared/PastCase, server/PastCase): while they're there,
 -- what to press at Dottie, the dozen trucks, the diner's slips and jukebox, the Bijou's projector,
--- the Herald's darkroom, the empty seat at the Exchange, and VLRA's aerial and tape machine; a glowing column over the next place to
+-- the Herald's darkroom, the empty seat at the Exchange, VLRA's aerial and tape machine, and
+-- Steele's safe; a glowing column over the next place to
 -- go; and what's said once a clue's found. The cards are client/Popups/PastCase's; the next step
 -- shows in the quest tracker (client/SideQuests).
 
@@ -14,6 +15,7 @@ local Case = require(Shared:WaitForChild("PastCase")) :: any
 local Life = require(Shared:WaitForChild("PastLife")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
 local Places = require(Shared:WaitForChild("PastPlaces")) :: any
+local Guards = require(script.Parent:WaitForChild("PastGuards")) :: any
 local Mast = require(script.Parent:WaitForChild("PastMast")) :: any
 local SandKit = require(script.Parent:WaitForChild("SandKit")) :: any
 
@@ -24,8 +26,8 @@ local REACH = 9 -- studs a prompt shows within
 local COLUMN_FROM = 40 -- studs from the next place that its column fades out within
 
 -- Which place each step is at, and who has the word once it's done.
-local WHERE = { met = "dottie", diner = "slips", film = "reel", photos = "darkroom", calls = "switchboard", mast = "aerial", radio = "tape" }
-local SAYS = { works = "The Ice Truck", diner = "The Cook", film = "The Newsreel", photos = "The Photos", calls = "A Low Voice", mast = "Lou, the Night Man", radio = "Lou's Phone" }
+local WHERE = { met = "dottie", diner = "slips", film = "reel", photos = "darkroom", calls = "switchboard", mast = "aerial", radio = "tape", safe = "safe" }
+local SAYS = { works = "The Ice Truck", diner = "The Cook", film = "The Newsreel", photos = "The Photos", calls = "A Low Voice", mast = "Lou, the Night Man", radio = "Lou's Phone", safe = "Steele's Safe" }
 
 local event: RemoteEvent? = nil
 local folder: Folder? = nil
@@ -172,7 +174,13 @@ local function build()
 		end)
 	end)
 	SandKit.nameTag(f, lou, "Lou")
+	add("safe", clueAt("safe", 4), "Crack the safe", "Steele's safe", function()
+		open(function(c, ctx)
+			c.safeCard(ctx, event, player.UserId)
+		end)
+	end)
 	Mast.build(f)
+	Guards.build(f)
 	local p = Instance.new("Part")
 	p.Name = "CaseColumn"
 	p.Shape = Enum.PartType.Cylinder
@@ -195,6 +203,7 @@ local function clear()
 		folder:Destroy()
 		folder = nil
 		Mast.clear()
+		Guards.clear()
 	end
 	table.clear(prompts)
 	column = nil
@@ -215,7 +224,7 @@ local function told(id: string)
 		end
 	end)
 end
-local FOUND = { truck = "works", songs = "diner", reel = "film", prints = "photos", board = "calls", mend = "mast", air = "radio" }
+local FOUND = { truck = "works", songs = "diner", reel = "film", prints = "photos", board = "calls", mend = "mast", air = "radio", safe = "safe" }
 
 function Client.start()
 	if not Past.OPEN then
@@ -248,7 +257,9 @@ function Client.start()
 		if not p then
 			return
 		end
-		Mast.step(dt, workspace:GetServerTimeNow())
+		local now = workspace:GetServerTimeNow()
+		Mast.step(dt, now)
+		Guards.step(dt, now)
 		local at = columnAt
 		local cam = workspace.CurrentCamera
 		local away = if at and cam then Vector2.new(cam.CFrame.X - at.X, cam.CFrame.Z - at.Z).Magnitude else 0

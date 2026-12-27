@@ -10,6 +10,7 @@
 --   calls  the Telephone Exchange: a busy hour at the switchboard, one call of which is the thief's
 --   mast   Station VLRA's mast: up four ladders in the wind, to mend its aerial
 --   radio  VLRA's tape machine: his own words cut into an order for his driver
+--   safe   Steele Mansion: past four guards with flashlights to the study's safe (shared/PastManor)
 --
 -- What's found stays found, evening after evening. Plain arithmetic and words, so the tests can play
 -- it: server/PastCase checks every answer, client/PastCase draws the cards. What differs from player
@@ -17,9 +18,9 @@
 
 local Case = {}
 
-Case.STEPS = { "works", "diner", "film", "photos", "calls", "mast", "radio" }
+Case.STEPS = { "works", "diner", "film", "photos", "calls", "mast", "radio", "safe" }
 -- Every flag kept with their side quests, "past55.<id>" (saved: never rename).
-Case.KEYS = { "met", "works", "diner", "film", "photos", "calls", "mast", "radio" }
+Case.KEYS = { "met", "works", "diner", "film", "photos", "calls", "mast", "radio", "safe" }
 function Case.key(id: string): string
 	return `past55.{id}`
 end
@@ -65,6 +66,7 @@ Case.NEXT = {
 	calls = "Take a seat at the Telephone Exchange",
 	mast = "Climb the VLRA mast and mend the aerial",
 	radio = "Cut his words into an order on Lou's tape machine",
+	safe = "Slip into Steele Mansion by the back door and open the safe upstairs",
 }
 function Case.nextLine(have: { [string]: boolean }): string?
 	if not have.met then
@@ -363,6 +365,48 @@ function Case.cutRight(text: any): boolean?
 	return true
 end
 
+-- ---- 7: the safe ------------------------------------------------------------------------------------
+
+Case.DIAL = 40 -- numbers round the dial
+-- The three numbers that open it for this player, each well away from the last.
+function Case.combo(userId: number): { number }
+	local out: { number } = {}
+	local at = 0
+	for i = 1, 3 do
+		at = (at + 9 + math.floor(roll(userId, 210 + i) * 22)) % Case.DIAL
+		out[i] = at
+	end
+	return out
+end
+-- How far round the dial a is from b (0 to half of it).
+function Case.dialOff(a: number, b: number): number
+	local d = math.abs(a - b) % Case.DIAL
+	return math.min(d, Case.DIAL - d)
+end
+-- How loud the lock ticks with the dial at `at` and `want` the number it's waiting for (0 to 1).
+function Case.tick(at: number, want: number): number
+	return math.clamp(1 - Case.dialOff(at, want) / 9, 0, 1) ^ 1.6
+end
+-- "12-33-7": right or not (nil: not three numbers).
+function Case.comboRight(userId: number, text: any): boolean?
+	if type(text) ~= "string" or #text > 12 then
+		return nil
+	end
+	local got: { number } = {}
+	for d in string.gmatch(text, "%d+") do
+		table.insert(got, tonumber(d) :: number)
+	end
+	if #got ~= 3 then
+		return nil
+	end
+	for i, k in Case.combo(userId) do
+		if got[i] ~= k then
+			return false
+		end
+	end
+	return true
+end
+
 -- ---- What people say -----------------------------------------------------------------------------
 
 -- One line a page; the last tells them where to go next.
@@ -399,6 +443,10 @@ Case.SAYS = {
 	radio = {
 		"\"Move her at ten.\" His own voice, all over Velora.",
 		"Lou's phone rings. It's the driver: \"Boss? The key's still in your safe, up at the big house on the hill.\"",
+	},
+	safe = {
+		"A brass key with no name on it. And Dottie's own drawings, with her name scratched out.",
+		"An engine starts up by the gates. The ice truck! Follow it, and it'll lead you to whatever this key opens.",
 	},
 } :: { [string]: { string } }
 

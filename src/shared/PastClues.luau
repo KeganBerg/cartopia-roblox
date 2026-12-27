@@ -15,6 +15,7 @@ end
 
 local Case = shared("PastCase")
 local Kit = shared("PastKit")
+local Manor = shared("PastManor")
 local Props = shared("IslandKit")
 
 local Clues = {}
@@ -105,6 +106,8 @@ Clues.SPOTS = {
 	land = { -34, 1.4, -13 },
 	tape = { -8.4, 1.8, 11 },
 	lou = { 3.4, 1.8, 15.6 },
+	-- (Steele Mansion: shared/PastManor.)
+	safe = Manor.SPOTS.safe,
 } :: { [string]: { number } }
 
 -- How close (studs, on the flat) counts as being at one.

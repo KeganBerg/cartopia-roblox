@@ -72,6 +72,17 @@ for _ = 1, SECONDS * 15 do
 	step(1 / 15, eye)
 	Emu.resumeWaits()
 end
+-- Steele's guards as they'd be then (client/PastGuards), their lights at full reach.
+do
+	pcall(roblox.implementMethod, "Workspace", "Raycast", function()
+		return nil
+	end)
+	local Guards = emu.require(Client.PastGuards)
+	local f = Instance.new("Folder")
+	f.Parent = game.Workspace
+	Guards.build(f)
+	Guards.step(0.1, now)
+end
 local rides, stills, souls = PastLife._all()
 local cars, people = 0, 0
 for _, r in rides do

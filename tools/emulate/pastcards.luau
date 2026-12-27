@@ -111,6 +111,9 @@ local CASES = {
 	board = function(ctx)
 		Cards.boardCard(ctx, nil, 5)
 	end,
+	safe = function(ctx)
+		Cards.safeCard(ctx, nil, 7, { 1, Case.combo(7)[2] - 2 })
+	end,
 	tape = function(ctx)
 		Cards.tapeCard(ctx, nil, { 2, 11.25 })
 	end,
