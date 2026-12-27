@@ -503,7 +503,7 @@ function SecretPrize.start(ctx: any)
 			show(ctx, id, event == "bundle", level, done)
 		end, function()
 			-- (The temple's leap plays first: client/SerpentDrive.)
-			return player:GetAttribute("SerpentRun") == nil and player:GetAttribute("Leaping") == nil and os.clock() - ranAt > 0.5
+			return player:GetAttribute("SerpentRun") == nil and player:GetAttribute("Leaping") ~= true and os.clock() - ranAt > 0.5
 		end)
 	end)
 	-- (The drive's end and the leap's start reach us a moment apart.)

@@ -157,7 +157,7 @@ local function start()
 	end
 	RaceLock.set("serpent", function()
 		a.ask("leave")
-	end)
+	end, true) -- (straight away: no time for a question with the walls closing, and a new try is free)
 	SandKit.sfx("unlock")
 	SandKit.sfx("rescue.rumble")
 end
@@ -179,7 +179,7 @@ local function burst()
 		p.Color = Color3.fromHex(if i % 4 == 0 then Temple.JADE[1] else Temple.STONE[i % 4 + 1])
 		p.Material = Enum.Material.Limestone
 		p.Parent = workspace
-		parts[i] = { p = p, v = Vector3.new((i - 5) * 6, 16 + i % 4 * 7, -44 - i % 3 * 14), s = (i % 3 - 1) * 5 + 1.5 }
+		parts[i] = { p = p, v = Vector3.new((i - 7) * 5, 16 + i % 4 * 7, -44 - i % 3 * 14), s = (i % 3 - 1) * 5 + 1.5 }
 	end
 	local t = 0
 	local c: RBXScriptConnection
@@ -187,9 +187,9 @@ local function burst()
 		t += dt
 		for _, q in parts do
 			q.p.CFrame = at * CFrame.new(q.v * t + Vector3.new(0, -48 * t * t, 0)) * CFrame.Angles(q.s * t, q.s * 0.7 * t, 0)
-			q.p.Transparency = math.clamp((t - 1.6) / 0.6, 0, 1)
+			q.p.Transparency = math.clamp((t - 0.9) / 0.4, 0, 1)
 		end
-		if t > 2.3 then
+		if t > 1.3 then
 			c:Disconnect()
 			for _, q in parts do
 				q.p:Destroy()
@@ -201,7 +201,17 @@ end
 -- While they're in the air nothing else comes up: the prize card (Popups/SecretPrize) and the notices
 -- (client/Notices) wait for this player attribute to go.
 local function hush(on: boolean)
-	player:SetAttribute("Leaping", if on then true else nil)
+	-- (The prize card goes first: "landed" lets it up, and a moment later the notices.)
+	if not on and player:GetAttribute("Leaping") == true then
+		player:SetAttribute("Leaping", "landed")
+		task.delay(0.6, function()
+			if player:GetAttribute("Leaping") == "landed" then
+				player:SetAttribute("Leaping", nil)
+			end
+		end)
+	elseif on then
+		player:SetAttribute("Leaping", true)
+	end
 end
 
 local function leap(fade: Frame?)
