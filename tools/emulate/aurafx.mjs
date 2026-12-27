@@ -144,7 +144,7 @@ window.play = (look, frames, fps, warm) => {
       // (Its halves meet nearest and farthest from the camera, as client/Auras turns them.)
       const eye = cam.position.clone().applyMatrix4(f.clone().invert())
       f.multiply(new T.Matrix4().makeRotationY(-Math.atan2(eye.z, eye.x)))
-      const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f), w = r.width * 2.6 + 0.3
+      const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f), w = r.width * 3 + 0.5
       for (const half of [0, 1]) add(beam(ringPts(r.r, r.r * 4 / 3, half, P), 'ribbon', () => w, (q) => colorAt(r.colors, half ? 1 - q : q), () => 1, cam, 0.45, 1, t * ((r.spin || 0) < 0 ? -0.35 : 0.35)))
     }
   }
@@ -159,7 +159,11 @@ window.play = (look, frames, fps, warm) => {
         const a = rnd() * Math.PI * 2, r = look.bolts.r, pts = [], n = 6
         for (let j = 0; j < n; j++) { const f = j / (n - 1), jit = j === 0 || j === n - 1 ? 0 : (rnd() - 0.5) * 1.2, rr = r * Math.min(1, 0.25 + f * 1.5) + jit; pts.push(new T.Vector3(Math.cos(a + jit * 0.25) * rr, ROOT.y + (look.bolts.top || 4.4) - f * ((look.bolts.top || 4.4) + 2.85), Math.sin(a + jit * 0.25) * rr)) }
         b.mesh = new T.Group(); scene.add(b.mesh)
-        for (let j = 0; j < n - 1; j++) b.mesh.add(beam([pts[j], pts[j + 1]], 'beam', () => 0.75, (f) => colorAt(look.bolts.colors, f), j ? () => 1 : (f) => f, cam, 0.7, 1, 0))
+        for (let j = 0; j < n - 1; j++) {
+          const d = pts[j + 1].clone().sub(pts[j]), line = []
+          for (let q = 0; q <= 10; q++) line.push(pts[j].clone().addScaledVector(d, -0.0556 + q / 10 * 1.1112))
+          b.mesh.add(beam(line, 'beam', () => 0.75, (f) => colorAt(look.bolts.colors, f), (f) => Math.min(f / (j ? 0.1 : 0.9), (1 - f) / 0.1, 1), cam, 0.7, 1, 0))
+        }
         b.offAt = now + 0.2; b.nextAt = now + 0.3 + rnd() * 0.6
       } else if (now >= b.offAt && b.mesh) { scene.remove(b.mesh); b.mesh = null }
     }

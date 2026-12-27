@@ -22,6 +22,7 @@ return {
 	bubble = { id = 137031684904817 },
 	coin = { id = 97259462929758, grid = 4 },
 	confetti = { id = 135244525919631, grid = 4 },
+	moon = { id = 0 },
 	beam = { id = 116227764004902 },
 	ribbon = { id = 94771021821900 },
 	pillar = { id = 126108300880595 },
