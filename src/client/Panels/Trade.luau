@@ -198,14 +198,14 @@ local function offerTile(parent: Instance, car: any, order: number)
 	local def = Data.carDef(car.model)
 	local tag, tagColor = tagOf(car)
 	local tile = Ui.new("Frame", { Name = "Car", LayoutOrder = order, BackgroundColor3 = Ui.WHITE, Parent = parent }, { Ui.corner(10), Ui.stroke(2, tagColor) })
-	local pic = Ui.new("Frame", { Name = "Pic", Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 0, 54), BackgroundTransparency = 1, Parent = tile })
+	local pic = Ui.new("Frame", { Name = "Pic", Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 0, 51), BackgroundTransparency = 1, Parent = tile })
 	pcall(function()
 		local vp = Thumb.car(car.model, UDim2.fromScale(1, 1), { color = car.color or "#e53935", finish = car.finish or "gloss" } :: any, nil, nil, nil, car.trim, car.skin)
 		vp.Parent = pic
 	end)
-	Ui.text({ Name = "CarName", Text = if def then def.name else car.model, TextSize = 13, TextScaled = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 56), Size = UDim2.new(1, -8, 0, 16), Parent = tile })
-	Ui.text({ Name = "Tag", Text = if tag ~= "" then tag else "Car", Body = true, Weight = "heavy", TextSize = 11, TextScaled = true, TextColor3 = tagColor, Position = UDim2.fromOffset(4, 72), Size = UDim2.new(1, -8, 0, 13), Parent = tile })
-	Ui.text({ Name = "Value", Text = `PI {car.pi or piOf(car)}   🪙 {commas(def and def.price or 0)}`, Body = true, Weight = "heavy", TextSize = 11, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 85), Size = UDim2.new(1, -8, 0, 13), Parent = tile })
+	Ui.text({ Name = "CarName", Text = if def then def.name else car.model, TextSize = 13, TextScaled = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 52), Size = UDim2.new(1, -16, 0, 15), Parent = tile })
+	Ui.text({ Name = "Tag", Text = if tag ~= "" then tag else "Car", Body = true, Weight = "heavy", TextSize = 11, TextScaled = true, TextColor3 = tagColor, Position = UDim2.fromOffset(4, 67), Size = UDim2.new(1, -8, 0, 13), Parent = tile })
+	Ui.text({ Name = "Value", Text = `PI {car.pi or piOf(car)}   🪙 {commas(def and def.price or 0)}`, Body = true, Weight = "heavy", TextSize = 11, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 80), Size = UDim2.new(1, -8, 0, 13), Parent = tile })
 end
 
 -- One side's offer box.
@@ -223,7 +223,7 @@ local function offerBox(parent: Instance, title: string, max: number?, side: any
 	local badge = if side.confirm then "✅ Confirmed" elseif side.ready then "⭐ Ready" else "Picking…"
 	Ui.text({ Name = "Status", Text = badge, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = if side.confirm then GREEN elseif side.ready then GOLD_DARK else Ui.MUTED, Position = UDim2.new(0, 0, 1, -18), Size = UDim2.new(1, 0, 0, 16), Parent = box })
 	local grid = Ui.new("Frame", { Name = "Cars", Position = UDim2.fromOffset(6, 36), Size = UDim2.new(1, -12, 1, -56), BackgroundTransparency = 1, Parent = box }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -3, 0.5, -3), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0.5, -5), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, car in side.offer or {} do
 		offerTile(grid, car, i)
@@ -434,7 +434,7 @@ function Trade.open(ctx: any): Instance
 		end
 		Ui.buy({ Name = "Main", Position = UDim2.fromOffset(12, 54), Size = UDim2.new(0.62, -18, 0, 42), Parent = bar }, mainText, if busy then "grey" else mainKind, if busy then nil else mainFn, 18)
 		-- Un-ready during the countdown too (any change to an offer does the same).
-		Ui.buy({ Name = "Cancel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 54), Size = UDim2.new(0.38, -6, 0, 42), Parent = bar }, if s.stage == "count" then "Wait, stop!" else "Leave trade", if busy then "grey" else "broke", if busy then nil else function()
+		Ui.buy({ Name = "Cancel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 54), Size = UDim2.new(0.38, -18, 0, 42), Parent = bar }, if s.stage == "count" then "Wait, stop!" else "Leave trade", if busy then "grey" else "broke", if busy then nil else function()
 			if s.stage == "count" then
 				task.spawn(Remote.social, "tradeReady", false, true)
 			else
@@ -442,7 +442,7 @@ function Trade.open(ctx: any): Instance
 				inTrade = false
 				ctx.close()
 			end
-		end, 15)
+		end, 18)
 
 		-- The garage: tap a car to add it to the offer or take it off.
 		Ui.text({ Text = `Your garage ({#picked}/{MAX} picked)`, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 24), Parent = list })
@@ -474,9 +474,12 @@ function Trade.open(ctx: any): Instance
 			end
 			return tostring(a.uid) < tostring(b.uid)
 		end)
-		local rows = math.max(1, math.ceil(#cars / 3))
-		local garage = Ui.new("Frame", { Name = "Garage", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, rows * 70 + (rows - 1) * 6), BackgroundTransparency = 1, Parent = list }, {
-			Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -5, 0, 70), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+		-- (Three across, or two on a phone held upright, where three left the names too small to read.)
+		local screen = workspace.CurrentCamera.ViewportSize
+		local across = if screen.X < screen.Y then 2 else 3
+		local rows = math.max(1, math.ceil(#cars / across))
+		local garage = Ui.new("Frame", { Name = "Garage", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, rows * 70 + (rows - 1) * 10), BackgroundTransparency = 1, Parent = list }, {
+			Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / across, -7, 0, 70), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		for i, c in cars do
 			local def = Data.carDef(c.model)
@@ -494,7 +497,7 @@ function Trade.open(ctx: any): Instance
 			}, { Ui.corner(10), Ui.stroke(if on then 3 else 2, if on then GOLD elseif lock then Ui.EDGE else tagColor) })
 			local dot = Ui.new("Frame", { Name = "Paint", Position = UDim2.fromOffset(8, 10 + drop), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex(c.color or "#e53935"), Parent = cell }, { Ui.round(), Ui.stroke(1.5, Ui.WHITE) })
 			local _ = dot
-			Ui.text({ Text = if def then def.name else c.model, TextSize = 13, TextScaled = true, TextColor3 = if lock then Ui.MUTED else Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(30, 6 + drop), Size = UDim2.new(1, -42, 0, 22), Parent = cell })
+			Ui.text({ Text = if def then def.name else c.model, TextSize = 13, TextScaled = true, TextColor3 = if lock then Ui.MUTED else Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(30, 9 + drop), Size = UDim2.new(1, -40, 0, 18), Parent = cell })
 			Ui.text({
 				Text = if lock == "too fast" then `🔒 PI {piOf(c)}, over {limit}` elseif lock then `🔒 {LOCK_TAG[lock] or "Locked"}` elseif tag ~= "" then tag else `🪙 {commas(def and def.price or 0)}`,
 				Body = true,

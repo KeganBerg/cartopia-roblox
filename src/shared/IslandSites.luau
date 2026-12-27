@@ -1226,7 +1226,10 @@ local function wreckPieces(): Out
 	box(H, "CabinDoor", "Block", -10.3, 1.4, 3.4, 0.2, 2.8, 1.4, "#4e3d2c", "Wood", { rx = 0.25 })
 	-- Her name on the bow, weathered.
 	for sd = -1, 1, 2 do
-		box(H, "WreckName", "Block", LEN / 2 - 9, -1.2, sd * (beam(LEN / 2 - 9) + 0.25), 6, 1.1, 0.1, "#000000", "SmoothPlastic", {
+		-- (Along the hull's side where it draws in to the bow, or the planks hide half her name.)
+		local at = LEN / 2 - 9
+		local draw = math.atan2(beam(at - 3) - beam(at + 3), 6)
+		box(H, "WreckName", "Block", at, -1.2, sd * (beam(at) + 0.35), 6, 1.1, 0.1, "#000000", "SmoothPlastic", {
 			t = 1,
 			text = "OLD MARGARET",
 			font = "LuckiestGuy",
@@ -1234,7 +1237,7 @@ local function wreckPieces(): Out
 			ts = "#3a2a1c",
 			tw = 2,
 			noFrame = true,
-			ry = if sd > 0 then math.pi else 0,
+			ry = if sd > 0 then math.pi + draw else -draw,
 		})
 	end
 	-- Pitch her bow up, turn her on the reef, set her down: each piece's ry/rz carry the turn.

@@ -17,7 +17,7 @@
   "cove": {
     "floating": 0,
     "zfight": 2,
-    "hidden": 167
+    "hidden": 163
   },
   "skyframe": {
     "floating": 3,
@@ -62,7 +62,7 @@
   "raceway": {
     "floating": 206,
     "zfight": 351,
-    "hidden": 429
+    "hidden": 333
   },
   "bunker": {
     "floating": 0,
@@ -96,7 +96,7 @@
   },
   "island": {
     "floating": 0,
-    "zfight": 40,
+    "zfight": 38,
     "hidden": 34
   },
   "desert": {
@@ -126,7 +126,7 @@
   },
   "clifflab": {
     "floating": 17,
-    "zfight": 57,
+    "zfight": 50,
     "hidden": 2
   },
   "valley": {
@@ -137,7 +137,7 @@
   "serpent": {
     "floating": 0,
     "zfight": 3,
-    "hidden": 125
+    "hidden": 122
   },
   "past": {
     "floating": 0,

@@ -445,7 +445,8 @@ function Past.shop(out: Out, s: Shop, seed: number)
 	end
 	-- An old painted advert on a wall that can be seen.
 	if s.ghost and s.up > 0 then
-		local h = math.min(11, top - H1 + 4)
+		-- (All of it over the roof next door: a storey up, its parapet and coping 2.4 over that.)
+		local h = math.min(8.4, top - H1 + 4)
 		for _, sx in { -1, 1 } do
 			if sx == s.side then
 				continue

@@ -374,7 +374,7 @@ local function magnet(out: Out)
 		-- its face a hair lower, so nothing flickers. Far too little for a wheel to feel.)
 		local thin = 2 - (n % 3) * 0.08 - (if beat then 0.3 else 0)
 		local down = thin / 2 + 0.01 + (n % 3) * 0.015
-		local p = box(out, if beat then "BeatPlate" else "SteelPlate", "Block", x - nx * down, y - ny * down, v + dv, len, thin, if beat then w else w - (n % 3) * 0.08, col, if beat then "SmoothPlastic" else "DiamondPlate", { solid = true, steel = true, tag = if beat then `beat:{beat}` else nil })
+		local p = box(out, if beat then "BeatPlate" else "SteelPlate", "Block", x - nx * down, y - ny * down, v + dv, len, thin, if beat then w + 0.1 else w - (n % 3) * 0.08, col, if beat then "SmoothPlastic" else "DiamondPlate", { solid = true, steel = true, tag = if beat then `beat:{beat}` else nil })
 		p.rz, p.ry = a, slant
 		if not beat then
 			for _, q in { -1, 1 } do
