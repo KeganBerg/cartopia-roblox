@@ -135,12 +135,15 @@ window.play = (look, frames, fps, warm) => {
     const add = (m) => { scene.add(m); flows.push(m) }
     for (const pl of look.pillars || []) {
       const pts = []; for (let i = 0; i <= 25; i++) pts.push(new T.Vector3(pl.x, ROOT.y + FEET + pl.height * i / 25, pl.z))
-      const tr = (f) => f < 0.05 ? lerp(0.9, 0.45, f / 0.05) : f < 0.5 ? lerp(0.45, 0.75, (f - 0.05) / 0.45) : lerp(0.75, 1, (f - 0.5) / 0.5)
+      const tr = (f) => f < 0.05 ? lerp(0.95, 0.6, f / 0.05) : f < 0.5 ? lerp(0.6, 0.8, (f - 0.05) / 0.45) : lerp(0.8, 1, (f - 0.5) / 0.5)
       const w = pl.width * 2 + 0.3
       add(beam(pts, 'pillar', (f) => lerp(w, w / 2, f), (f) => colorAt(pl.colors, f), (f) => 1 - tr(f), cam, 0.45, Math.max(1, Math.round(pl.height / 25)), t * 0.12))
     }
     for (const r of look.rings || []) {
       const f = new T.Matrix4().makeTranslation(0, ROOT.y + r.y, 0).multiply(new T.Matrix4().makeRotationY((r.spin || 0) * t * Math.PI * 2)).multiply(new T.Matrix4().makeRotationX((r.tilt || 0) * Math.PI / 180))
+      // (Its halves meet nearest and farthest from the camera, as client/Auras turns them.)
+      const eye = cam.position.clone().applyMatrix4(f.clone().invert())
+      f.multiply(new T.Matrix4().makeRotationY(-Math.atan2(eye.z, eye.x)))
       const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f), w = r.width * 2.6 + 0.3
       for (const half of [0, 1]) add(beam(ringPts(r.r, r.r * 4 / 3, half, P), 'ribbon', () => w, (q) => colorAt(r.colors, half ? 1 - q : q), () => 1, cam, 0.45, 1, t * ((r.spin || 0) < 0 ? -0.35 : 0.35)))
     }
@@ -154,10 +157,10 @@ window.play = (look, frames, fps, warm) => {
         if (b.mesh) scene.remove(b.mesh)
         // As client/Auras: 6 joints from the storm cloud (y 4.4) down to the ground, a core and glow.
         const a = rnd() * Math.PI * 2, r = look.bolts.r, pts = [], n = 6
-        for (let j = 0; j < n; j++) { const f = j / (n - 1), jit = j === 0 || j === n - 1 ? 0 : (rnd() - 0.5) * 1.2, rr = r * Math.min(1, 0.25 + f * 1.5) + jit; pts.push(new T.Vector3(Math.cos(a + jit * 0.25) * rr, ROOT.y + 4.4 - f * 7.25, Math.sin(a + jit * 0.25) * rr)) }
+        for (let j = 0; j < n; j++) { const f = j / (n - 1), jit = j === 0 || j === n - 1 ? 0 : (rnd() - 0.5) * 1.2, rr = r * Math.min(1, 0.25 + f * 1.5) + jit; pts.push(new T.Vector3(Math.cos(a + jit * 0.25) * rr, ROOT.y + (look.bolts.top || 4.4) - f * ((look.bolts.top || 4.4) + 2.85), Math.sin(a + jit * 0.25) * rr)) }
         b.mesh = new T.Group(); scene.add(b.mesh)
-        for (let j = 0; j < n - 1; j++) b.mesh.add(beam([pts[j], pts[j + 1]], 'beam', () => 0.75, (f) => colorAt(look.bolts.colors, f), () => 1, cam, 0.7, 1, 0))
-        b.offAt = now + 0.12; b.nextAt = now + 0.35 + rnd() * 0.8
+        for (let j = 0; j < n - 1; j++) b.mesh.add(beam([pts[j], pts[j + 1]], 'beam', () => 0.75, (f) => colorAt(look.bolts.colors, f), j ? () => 1 : (f) => f, cam, 0.7, 1, 0))
+        b.offAt = now + 0.2; b.nextAt = now + 0.3 + rnd() * 0.6
       } else if (now >= b.offAt && b.mesh) { scene.remove(b.mesh); b.mesh = null }
     }
   }

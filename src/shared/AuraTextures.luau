@@ -34,7 +34,7 @@ return {
 	ringbolt = { id = 138446535952046 },
 	ringroad = { id = 75168320252151 },
 	ringpetal = { id = 113434266681111 },
-	puff = { id = 93984630533617, grid = 4 },
+	puff = { id = 0, grid = 4 },
 	clockdial = { id = 84859366250804 },
 	clockhour = { id = 129943569346007 },
 	clockminute = { id = 98268153149746 },

@@ -256,7 +256,7 @@ async function smokeBillow() {
 // its square (it hangs in the air, no road cuts it).
 async function puff() {
   const lumps = lumpsOf(733, 7).map(([x, y, r]) => [x * 0.9, y * 0.85, r * 0.86])
-  const layers = await Promise.all(Array.from({ length: 16 }, async (_, k) => ({ input: await puffPixels(256, k / 15, { lumps, contrast: 0.55, peak: 1, seedOff: 80, lift: 0, fade: [2, 3] }), left: (k % 4) * 256, top: Math.floor(k / 4) * 256 })))
+  const layers = await Promise.all(Array.from({ length: 16 }, async (_, k) => ({ input: await puffPixels(256, k / 15, { lumps, contrast: 0.28, peak: 1, seedOff: 80, lift: 0, fade: [2, 3] }), left: (k % 4) * 256, top: Math.floor(k / 4) * 256 })))
   return sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png({ compressionLevel: 9 }).toBuffer()
 }
 // The lingering haze the billows leave hanging: one broad, softer, lower-contrast cloud.

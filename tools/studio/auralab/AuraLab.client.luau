@@ -1,7 +1,7 @@
 --!nocheck
 -- Studio only: every aura on a plain figure, four to a page, then driving, then the trophies. Set the
 -- Workspace attribute LabPage from the server ("1" to "17", "car <aura>", "t96", "t170a", "t170b",
--- "t250") and LabNight (true for night). LabSay tells what is up. Faults go to the output as
+-- "t250"), LabNight (true for night) and LabTrail (the car trail's picture, "beam" unless set). LabSay tells what is up. Faults go to the output as
 -- "AURALAB fault", and the attribute LabFaults on this player counts them.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -48,7 +48,7 @@ local function light(night)
 	Lighting.ExposureCompensation = math.log(if night then 1.1 else 0.94, 2)
 	local b = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect", Lighting)
 	b.Intensity, b.Threshold, b.Size = (if night then 0.9 else 0.32) * 0.6, (if night then 0.75 else 0.95) + 0.25, 24
-	workspace.LabGround.Color = Color3.fromHex(if night then "#3d4a30" else "#8c9a43")
+	workspace.LabGround.Color = Color3.fromHex(if night then "#4a4a55" else "#b4ada0")
 end
 
 local function part(size, cf, color, parent)
@@ -57,7 +57,7 @@ local function part(size, cf, color, parent)
 	p.Parent = parent
 	return p
 end
-local ground = part(Vector3.new(2000, 2, 2000), CFrame.new(0, -1, 0), "#8c9a43", workspace)
+local ground = part(Vector3.new(2000, 2, 2000), CFrame.new(0, -1, 0), "#b4ada0", workspace)
 ground.Name = "LabGround"
 
 -- A plain figure the size of a Roblox body, its root 3 studs off the ground; every part keeps its
@@ -210,6 +210,7 @@ end
 
 local function show()
 	clear()
+	Auras.TRAIL_PIC = workspace:GetAttribute("LabTrail") or "beam"
 	light(workspace:GetAttribute("LabNight") == true)
 	local page = tostring(workspace:GetAttribute("LabPage") or "1")
 	local say
@@ -229,7 +230,7 @@ local function show()
 	print(`AURALAB page {page}: {say}; faults so far {faults}`)
 end
 show()
-for _, attr in { "LabPage", "LabNight" } do
+for _, attr in { "LabPage", "LabNight", "LabTrail" } do
 	workspace:GetAttributeChangedSignal(attr):Connect(show)
 end
 
