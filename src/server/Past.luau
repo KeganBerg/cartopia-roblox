@@ -41,11 +41,24 @@ end
 
 -- Someone at (x, z) at time `now`, driving or not: kept while they're on Route 55.
 function Server.watch(self: any, userId: number, x: number, z: number, driving: boolean, now: number)
+	if driving and self.inside[userId] then
+		-- (In the old town: how fast they're going down Main Street, eastward.)
+		local a, b = Past.toTown(x, z)
+		if math.abs(b) > 24 or a < 0 then
+			self.runs[userId] = nil
+			return
+		end
+		self:keep(userId, now, a)
+		return
+	end
 	local u, v = Metro.toCity(x, z)
 	if not driving or not Route55.inside(u, v, 30) then
 		self.runs[userId] = nil
 		return
 	end
+	self:keep(userId, now, (Route55.where(u, v)))
+end
+function Server.keep(self: any, userId: number, now: number, s: number)
 	local list = self.runs[userId]
 	if not list then
 		list = {}
@@ -53,7 +66,7 @@ function Server.watch(self: any, userId: number, x: number, z: number, driving: 
 	end
 	local last = list[#list]
 	if not last or now - last.t >= 0.1 then
-		Trip.sample(list, now, (Route55.where(u, v)))
+		Trip.sample(list, now, s)
 	end
 end
 
@@ -75,6 +88,7 @@ function Server.act(self: any, userId: number, action: string, id: string, x: nu
 			return "no"
 		end
 		self.won[userId] = nil
+		self.runs[userId] = nil
 		self.inside[userId] = true
 		self.away[userId] = nil
 		return "ok"
@@ -98,7 +112,10 @@ function Server.act(self: any, userId: number, action: string, id: string, x: nu
 			return "far"
 		end
 		self.inside[userId] = nil
-		return "ok"
+		-- (Fast enough down Main Street to be the end of the mystery, if it's in the Tomorrow.)
+		local list = self.runs[userId]
+		self.runs[userId] = nil
+		return if list and Trip.homeward(list) then "fast" else "ok"
 	end
 	return nil
 end
@@ -135,6 +152,7 @@ export type LiveOpts = {
 	rentals: any, -- server/IslandRentals: give, giveBack, driven
 	rentalOpts: any,
 	walk: (Player) -> (), -- out of the car, on foot
+	home: ((Player) -> ())?, -- driven home fast in the Tomorrow (server/PastCase)
 }
 
 function Server.start(remotes: Instance, opts: LiveOpts): any
@@ -175,9 +193,15 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 		if not root or (action ~= "in" and opts.rentalOpts.racing(player)) then
 			return
 		end
-		local ok, result = pcall(self.act, self, player.UserId, action, id, root.Position.X, root.Position.Z, now)
+		local ok, result: any = pcall(self.act, self, player.UserId, action, id, root.Position.X, root.Position.Z, now)
 		if not ok or result == nil then
 			return
+		end
+		if result == "fast" then
+			if rentals.driven(player) == Trip.TOMORROW.id and opts.home then
+				opts.home(player)
+			end
+			result = "ok"
 		end
 		if result == "ok" then
 			if action == "in" then
@@ -215,7 +239,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 				self:watch(player.UserId, p.X, p.Z, player:GetAttribute("Driving") == true, now)
 				if second and self:gone(player.UserId, p.X, p.Z, now) then
 					player:SetAttribute("InPast", nil :: any)
-					if Trip.loan(player:GetAttribute("Rental")) then
+					if Trip.lent(player:GetAttribute("Rental")) then
 						pcall(rentals.giveBack, player, opts.rentalOpts)
 					end
 				end

@@ -8,6 +8,14 @@
 --   film   the Bijou's projector room: a cut newsreel put back together
 --   photos the Velora Herald's darkroom: six pictures developed, then put in the order they were taken
 --   calls  the Telephone Exchange: a busy hour at the switchboard, one call of which is the thief's
+--   mast   Station VLRA's mast: up four ladders in the wind, to mend its aerial
+--   radio  VLRA's tape machine: his own words cut into an order for his driver
+--   safe   Steele Mansion: past four guards with flashlights to the study's safe (shared/PastManor)
+--   tail   the ice truck followed from Steele's gates to the old cannery, unseen (shared/PastRun)
+--   free   the cannery unlocked with the key from the safe, and the Tomorrow's engine woken
+--   race   the Tomorrow raced round the ring road to the square before midnight
+--   stage  the thief named on the show's stage, with the three proofs that point to him
+--   home   the Tomorrow taken down Main Street at 155, home to today: the end of it
 --
 -- What's found stays found, evening after evening. Plain arithmetic and words, so the tests can play
 -- it: server/PastCase checks every answer, client/PastCase draws the cards. What differs from player
@@ -15,16 +23,16 @@
 
 local Case = {}
 
-Case.STEPS = { "works", "diner", "film", "photos", "calls" }
+Case.STEPS = { "works", "diner", "film", "photos", "calls", "mast", "radio", "safe", "tail", "free", "race", "stage", "home" }
 -- Every flag kept with their side quests, "past55.<id>" (saved: never rename).
-Case.KEYS = { "met", "works", "diner", "film", "photos", "calls" }
+Case.KEYS = { "met", "works", "diner", "film", "photos", "calls", "mast", "radio", "safe", "tail", "free", "race", "stage", "home" }
 function Case.key(id: string): string
 	return `past55.{id}`
 end
 function Case.has(st: { [string]: number }?, id: string): boolean
 	return st ~= nil and (st[Case.key(id)] or 0) > 0
 end
--- The clue they're on (1 to 5; 6 once all of these are found).
+-- The clue they're on (one past the last once all of them are found).
 function Case.at(st: { [string]: number }?): number
 	for i, id in Case.STEPS do
 		if not Case.has(st, id) then
@@ -32,6 +40,14 @@ function Case.at(st: { [string]: number }?): number
 		end
 	end
 	return #Case.STEPS + 1
+end
+
+-- Whether clue `a` comes before clue `b` (or after it).
+function Case.before(a: string, b: string): boolean
+	return (table.find(Case.KEYS, a) or 0) < (table.find(Case.KEYS, b) or 0)
+end
+function Case.after(a: string, b: string): boolean
+	return Case.before(b, a)
 end
 
 -- The player's "PastCase" attribute, and back.
@@ -61,6 +77,14 @@ Case.NEXT = {
 	film = "Get up to the Bijou's projector room",
 	photos = "See the photographs at the Velora Herald",
 	calls = "Take a seat at the Telephone Exchange",
+	mast = "Climb the VLRA mast and mend the aerial",
+	radio = "Cut his words into an order on Lou's tape machine",
+	safe = "Slip into Steele Mansion by the back door and open the safe upstairs",
+	tail = "Borrow a car and follow the ice truck from Steele's gates. Don't let him see you",
+	free = "Unlock the Silver Fin Cannery with the brass key and wake the Tomorrow",
+	race = "Race the Tomorrow round the ring road to the square before midnight",
+	stage = "Name the thief from the show's stage in the square",
+	home = "Take the Tomorrow down Main Street and reach 155 MPH to get home",
 }
 function Case.nextLine(have: { [string]: boolean }): string?
 	if not have.met then
@@ -318,6 +342,157 @@ end
 -- The least time a whole go can take a person.
 Case.BOARD_TIME = Case.CALLS * Case.RUNG
 
+-- ---- 6: the mast and the tape ---------------------------------------------------------------------
+
+-- The wind up the mast (shared/PastClues.MAST), the same for everyone at server time t: calm, then
+-- "warn" as it gets up, then "gust". Anyone still climbing in a gust loses their grip and lands on
+-- the deck below; hold still and it goes by.
+Case.WIND = { every = 7, warn = 1.3, gust = 1.7 }
+Case.GRIP = 0.3 -- seconds of climbing in a gust that a hand can stand
+Case.LEE = 18 -- no wind to speak of this near the ground
+function Case.wind(t: number): string
+	local w = Case.WIND
+	local x = t % w.every
+	return if x < w.every - w.warn - w.gust then "calm" elseif x < w.every - w.gust then "warn" else "gust"
+end
+
+-- What the Exchange's recorder caught, piece by piece, and the four that make an order of it.
+Case.TAPE = { "THE CAR", "IS SAFE", "NOBODY", "MOVE", "HER", "UNTIL", "YOU HEAR ME", "ON VLRA", "AT", "TEN" }
+Case.CUT = { 4, 5, 9, 10 }
+-- How many pieces of tape a second go by once n are cut.
+function Case.tapeSpeed(n: number): number
+	return 0.85 + 0.17 * n
+end
+-- The pieces kept, "4-5-9-10": the order or not (nil: not four pieces).
+function Case.cutRight(text: any): boolean?
+	if type(text) ~= "string" or #text > 12 then
+		return nil
+	end
+	local got: { number } = {}
+	for d in string.gmatch(text, "%d+") do
+		table.insert(got, tonumber(d) :: number)
+	end
+	if #got ~= #Case.CUT then
+		return nil
+	end
+	for i, k in Case.CUT do
+		if got[i] ~= k then
+			return false
+		end
+	end
+	return true
+end
+
+-- ---- 7: the safe ------------------------------------------------------------------------------------
+
+Case.DIAL = 40 -- numbers round the dial
+-- The three numbers that open it for this player, each well away from the last.
+function Case.combo(userId: number): { number }
+	local out: { number } = {}
+	local at = 0
+	for i = 1, 3 do
+		at = (at + 9 + math.floor(roll(userId, 210 + i) * 22)) % Case.DIAL
+		out[i] = at
+	end
+	return out
+end
+-- How far round the dial a is from b (0 to half of it).
+function Case.dialOff(a: number, b: number): number
+	local d = math.abs(a - b) % Case.DIAL
+	return math.min(d, Case.DIAL - d)
+end
+-- How loud the lock ticks with the dial at `at` and `want` the number it's waiting for (0 to 1).
+function Case.tick(at: number, want: number): number
+	return math.clamp(1 - Case.dialOff(at, want) / 9, 0, 1) ^ 1.6
+end
+-- "12-33-7": right or not (nil: not three numbers).
+function Case.comboRight(userId: number, text: any): boolean?
+	if type(text) ~= "string" or #text > 12 then
+		return nil
+	end
+	local got: { number } = {}
+	for d in string.gmatch(text, "%d+") do
+		table.insert(got, tonumber(d) :: number)
+	end
+	if #got ~= 3 then
+		return nil
+	end
+	for i, k in Case.combo(userId) do
+		if got[i] ~= k then
+			return false
+		end
+	end
+	return true
+end
+
+-- ---- 9: waking the engine ---------------------------------------------------------------------------
+
+-- Three things to catch, one after another: the needle swings to and fro across its gauge (0 to 1)
+-- and has to be stopped in the green.
+export type Wake = { name: string, every: number, at: number, half: number }
+Case.WAKE = {
+	{ name = "Fuel", every = 2.6, at = 0.62, half = 0.13 },
+	{ name = "Spark", every = 2, at = 0.36, half = 0.11 },
+	{ name = "Starter", every = 1.5, at = 0.74, half = 0.1 },
+} :: { Wake }
+-- Where the needle is t seconds into swinging.
+function Case.needle(w: Wake, t: number): number
+	return 0.5 - 0.5 * math.cos(t / w.every * math.pi * 2)
+end
+function Case.caught(w: Wake, x: number): boolean
+	return math.abs(x - w.at) <= w.half
+end
+
+-- ---- 10: who did it ---------------------------------------------------------------------------------
+
+export type Suspect = { name: string, who: string, suit: string, tie: string, hair: string, skin: string, hat: boolean?, long: boolean?, tash: boolean? }
+Case.SUSPECTS = {
+	{ name = "Mayor Pruitt", who = "Runs the Motor Show", suit = "#3f5f4a", tie = "#d9a520", hair = "#d9d6cf", tash = true, skin = "#e6b48e" },
+	{ name = "Vera Lane", who = "The Herald's reporter", suit = "#b5475a", tie = "#f4ead2", long = true, hair = "#7a3f24", skin = "#c98f68" },
+	{ name = "Augustus Steele", who = "Owns Steele Motors", suit = "#2b2f3a", tie = "#9c2b3a", hair = "#5a5f66", hat = true, skin = "#efc4a0" },
+	{ name = "Buck Calloway", who = "Dottie's old racing rival", suit = "#c98a2d", tie = "#2f6f73", hair = "#2b211c", skin = "#8a5a3c" },
+} :: { Suspect }
+Case.THIEF = 3
+-- What they've found: the first three are his alone, the rest only lead to his driver.
+Case.PROOFS = {
+	"His voice on the phone tape",
+	"Dottie's drawings, in his safe",
+	"The cannery's key, in his safe",
+	"The napkin from the diner",
+	"The tire marks on the floor",
+	"The newsreel of the ice truck",
+}
+Case.NEEDED = 3
+-- The proofs in the order this player sees them.
+function Case.table(userId: number): { number }
+	return shuffled(userId, #Case.PROOFS, 250)
+end
+-- "3:1-2-3", a suspect and three proofs: right or not (nil: not one and three).
+function Case.accuseRight(text: any): boolean?
+	if type(text) ~= "string" or #text > 12 then
+		return nil
+	end
+	local who, rest = string.match(text, "^(%d):([%d%-]+)$")
+	if not who or not Case.SUSPECTS[tonumber(who) :: number] then
+		return nil
+	end
+	local n, right = 0, tonumber(who) == Case.THIEF
+	local seen: { [number]: boolean } = {}
+	for d in string.gmatch(rest :: string, "%d+") do
+		local k = tonumber(d) :: number
+		if not Case.PROOFS[k] or seen[k] then
+			return nil
+		end
+		seen[k] = true
+		n += 1
+		right = right and k <= Case.NEEDED
+	end
+	if n ~= Case.NEEDED then
+		return nil
+	end
+	return right
+end
+
 -- ---- What people say -----------------------------------------------------------------------------
 
 -- One line a page; the last tells them where to go next.
@@ -344,8 +519,32 @@ Case.SAYS = {
 		"Every call in Velora goes through the Telephone Exchange.",
 	},
 	calls = {
-		"\"The car is safe. Nobody moves her until you hear it from me on VLRA.\"",
-		"He listens to the radio. So let's give him something to hear.",
+		"\"The car is safe. Nobody move her until you hear me on VLRA at ten.\" And it's all on the Exchange's tape.",
+		"His driver listens to VLRA. But the wind has knocked the station off the air. Someone has to climb that mast.",
+	},
+	mast = {
+		"We're back on the air! I've been talking to nobody since the wind got up.",
+		"You've got a voice on tape, and you'd like it to say something else? My machine's all yours. I never saw a thing.",
+	},
+	radio = {
+		"\"Move her at ten.\" His own voice, all over Velora.",
+		"Lou's phone rings. It's the driver: \"Boss? The key's still in your safe, up at the big house on the hill.\"",
+	},
+	safe = {
+		"A brass key with no name on it. And Dottie's own drawings, with her name scratched out.",
+		"An engine starts up by the gates. The ice truck! Follow it, and it'll lead you to whatever this key opens.",
+	},
+	tail = {
+		"The old Silver Fin Cannery. It's been shut for years, and there's a light on inside.",
+		"Big doors, and a heavy padlock. Time to see what that brass key opens.",
+	},
+	race = {
+		"You brought her home! One minute to midnight, and the whole town's out to see her.",
+		"Now tell them who took her. The stage is all yours.",
+	},
+	stage = {
+		"Augustus Steele! \"That car would have finished Steele Motors,\" he says. The officer has heard enough.",
+		"You're a long way from home, aren't you? They've cleared Main Street for you. Take her down it at 155, and don't lift.",
 	},
 } :: { [string]: { string } }
 

@@ -527,7 +527,9 @@ function SideQuests.start()
 					openUntil = os.clock() + OPEN_SECS
 				end
 				local menuUp = root:FindFirstChild("Panel") ~= nil or (hudGui ~= nil and hudGui:FindFirstChild("Panel") ~= nil)
-				showTracker(root, if line and not menuUp then PastCase.NAME else nil, line, os.clock() > openUntil, tapped)
+				-- (Racing the Tomorrow to the square: the time left in its title, client/PastRun.)
+				local left = player:GetAttribute("PastClock") :: string?
+				showTracker(root, if line and not menuUp then (if left then `{PastCase.NAME}  ⏱ {left}` else PastCase.NAME) else nil, line, os.clock() > openUntil, tapped)
 				return
 			end
 			local q = latest and Quests.byId[latest]

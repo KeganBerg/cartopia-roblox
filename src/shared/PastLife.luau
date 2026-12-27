@@ -485,6 +485,9 @@ do
 	-- chair is empty: shared/PastClues).
 	local a, b, y = Places.clue("dottie")
 	table.insert(Life.STANDERS, { who = "dottie", seed = 7, a = a, b = b, y = y - Past.WALK, yaw = 0.85, does = "talk", phone = true })
+	-- Lou, VLRA's night man, at his microphone.
+	local la, lb, ly = Places.clue("lou")
+	table.insert(Life.STANDERS, { who = "suit", seed = 97, a = la, b = lb, y = ly - Past.WALK, yaw = Places.RADIO.yaw + PI, does = "sit", seat = 2.4, phone = true })
 	for k, u in Clues.POSITIONS do
 		if k ~= 3 then
 			local oa, ob, oy = Places.point(Places.EXCHANGE, { u, 1.26, 23.8 })
