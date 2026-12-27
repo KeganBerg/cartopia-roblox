@@ -64,6 +64,7 @@ local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
 local BarnSheds = require(Shared:WaitForChild("BarnSheds")) :: any
 local BarnShed = require(Shared:WaitForChild("BarnShed")) :: any
+local LostCarriage = require(Shared:WaitForChild("LostCarriage")) :: any
 local Storms = require(Shared:WaitForChild("Storms")) :: any
 local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
 local Facades = require(script.Parent.Facades)
@@ -603,6 +604,25 @@ function Farmland.start()
 				blades = {},
 				moving = {},
 				tag = `shed:{s.id}`,
+			})
+		end
+		-- The Line Zero carriage behind Wildflower Farm (shared/LostCarriage), drawn like a farm.
+		do
+			local S = LostCarriage.SITE
+			local at = Vector3.new(S.x, S.y, S.z)
+			local frame = CFrame.new(at) * CFrame.Angles(0, S.yaw, 0)
+			table.insert(farms, {
+				at = at,
+				frame = frame,
+				make = function()
+					return LostCarriage.pieces(Catalog.SEASON, function(u: number, v: number): number
+						local p = frame * Vector3.new(u, 0, v)
+						return Landscape.sample(p.X, p.Z).h - S.y
+					end)
+				end,
+				blades = {},
+				moving = {},
+				tag = "lostcarriage",
 			})
 		end
 		-- The camps at the foot of the rim's cliffs (shared/Landscape.CAMPS), drawn like farms.
