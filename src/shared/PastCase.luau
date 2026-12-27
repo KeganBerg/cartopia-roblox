@@ -545,6 +545,22 @@ Case.SAYS = {
 	stage = {
 		"Augustus Steele! \"That car would have finished Steele Motors,\" he says. The officer has heard enough.",
 		"You're a long way from home, aren't you? They've cleared Main Street for you. Take her down it at 155, and don't lift.",
+		"Leave something of yours here first. Sal's picking the diner's neon, there's a tree to plant and wet cement to sign, all round the square.",
+	},
+} :: { [string]: { string } }
+
+-- Nana June, by the empty statue base in today's Old Town: before they've been to 1955, once they
+-- have, and once it's solved.
+Case.JUNE = {
+	before = {
+		"Ninety years I've lived in this town. There was going to be a statue right here. Then the car vanished.",
+		"My aunt Dottie built it. They said she lost it, and they scratched her name off. She never got over it.",
+		"Take this. It's Route 55, in 1955. They say if you go fast enough out there, the old town lets you in.",
+	},
+	during = { "You've seen it? The old town? Then you can still find out who took the Tomorrow. Route 55 will let you back in." },
+	after = {
+		"Look at her. That's my aunt Dottie, and that's the Tomorrow. That's how it always was, wasn't it?",
+		"The Starlight never closed, either. Go and have some pie. 1955's still there on Route 55, if you miss it.",
 	},
 } :: { [string]: { string } }
 

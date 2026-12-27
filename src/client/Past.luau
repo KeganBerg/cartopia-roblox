@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
+local OldTown = require(Shared:WaitForChild("OldTown")) :: any
 local PastKit = require(Shared:WaitForChild("PastKit")) :: any
 local Route55 = require(Shared:WaitForChild("Route55")) :: any
 local Trip = require(Shared:WaitForChild("PastTrip")) :: any
@@ -365,7 +366,23 @@ local function arrived()
 	end)
 end
 
+-- Home in the Tomorrow at 155, the mystery solved: by the statue in Old Town, and what else has
+-- changed pointed out.
+local solved = false
+local function homeSolved()
+	local x, y, z, yaw = OldTown.home()
+	land(CFrame.new(x, y + 3.2, z) * CFrame.Angles(0, yaw + math.pi, 0), flashFrame, nil, function()
+		PlaceBanner.show("Velora, today", "The Tomorrow never vanished", "✨", true)
+	end)
+	flashFrame = nil
+end
+
 local function home()
+	if solved then
+		solved = false
+		homeSolved()
+		return
+	end
 	local at = roadFrame(Trip.HOME, 3.6)
 	land(at, flashFrame, nil, function()
 		SandKit.toast("Back in today's Velora. Your car's yours again: call it whenever you like 🚗")
@@ -512,6 +529,8 @@ function PastClient.start()
 			opened.ok = result == "ok"
 		elseif action == "borrow" and result == "far" then
 			SandKit.toast("Come a little closer to the car 🚗")
+		elseif action == "back" and result == "home" then
+			solved = true
 		elseif action == "back" and result ~= "ok" then
 			SandKit.unflash(flashFrame)
 			flashFrame = nil

@@ -123,6 +123,12 @@ local CASES = {
 	proofs = function(ctx)
 		Cards.stageCard(ctx, nil, 7, { 3, 1, 4 })
 	end,
+	neon = function(ctx)
+		Cards.neonCard(ctx, nil, 2)
+	end,
+	photo = function(ctx)
+		Cards.photoCard(ctx)
+	end,
 	tape = function(ctx)
 		Cards.tapeCard(ctx, nil, { 2, 11.25 })
 	end,

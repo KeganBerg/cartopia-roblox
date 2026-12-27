@@ -653,6 +653,28 @@ AREAS.past = {
 	end,
 }
 
+-- The Old Town park's own things in today's Velora (shared/OldTown), as a player who's solved the
+-- 1955 mystery sees it, and (oldtownbefore) as everyone else does, on its lawn.
+for name, marks in { oldtown = "home,neon2,oak,name", oldtownbefore = "" } do
+	AREAS[name] = {
+		pieces = function()
+			local Past, Park = emu.require(RS.Shared.Past), emu.require(RS.Shared.OldTown)
+			emu.require(RS.Shared.PastMarks).set(marks, "PLAYERNAME")
+			Past.OPEN = true
+			local out = {}
+			local _, lawn = Park.world(0, 0)
+			for _, s in Park.spots() do
+				local n = #out
+				framed(s.make(), out, s.x, s.y - emu.require(RS.Shared.FarmProps).SINK, s.z, s.yaw)
+				for i = n + 1, #out do
+					out[i].floorAt = lawn
+				end
+			end
+			return out
+		end,
+	}
+end
+
 -- Snowcrest Peaks (shared/Snowcrest, shared/SnowTown, shared/SnowPlaces): what client/Farmland draws
 -- in Alpenglow Village, Peak Fuel and the places round the valley. Ground: the resort's own (Snowcrest.sample). (The pinewoods are the towns'
 -- own pine models: not pieces.)
