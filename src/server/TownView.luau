@@ -1208,7 +1208,9 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 		-- one under the whole of a merged block.
 		part({
 			Name = "Lot",
-			Size = Vector3.new(w * TILE - 0.1 * SCALE, 0.02 * SCALE - LAND_BASE, h * TILE - 0.1 * SCALE),
+			-- (A little inside the slabs and yards the models lay out to 0.05 of a unit from the lot's
+			-- edge: level with them, their sides flickered.)
+			Size = Vector3.new(w * TILE - 0.12 * SCALE, 0.02 * SCALE - LAND_BASE, h * TILE - 0.12 * SCALE),
 			CFrame = CFrame.new(c + Vector3.new(0, (0.02 * SCALE + LAND_BASE) / 2, 0)),
 			-- (Dark under the Neon theme: a cream lot outshone its glow.)
 			Color = if theme and theme.id == NeonTown.ID then Color3.fromHex(NeonTown.PAVING) else PAVING,

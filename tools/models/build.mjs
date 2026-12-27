@@ -545,7 +545,7 @@ export function convert(data) {
   // Meshes by key, the model that first used each, and a cache of cleaned geometry.
   const meshes = new Map()
   const cleaned = new Map()
-  const stats = { parts: 0, meshes: 0, tris: 0, moved: 0, windows: 0 }
+  const stats = { parts: 0, meshes: 0, tris: 0, moved: 0, windows: 0, settled: 0 }
 
   const meshKey = (m) => createHash('sha1').update(new Float32Array(m.pos)).update(new Uint32Array(m.idx)).digest('hex').slice(0, 16)
 
@@ -719,6 +719,7 @@ export function convert(data) {
       const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true))
       stats.moved += r.moved
       stats.windows += r.windows
+      stats.settled += r.settled
       if (process.env.WALK_LOG && (r.moved || r.windows)) console.log(`${name}: ${r.moved} moved, ${r.windows} windows`)
     }
     out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id, model.bare) : parts

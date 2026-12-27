@@ -811,6 +811,37 @@ AREAS.town = {
 	end,
 }
 
+-- Every merged home's and shop's own design (shared/Models/Grand), small and large, early and grown,
+-- each on its own lot in a row. (A flat roof level with its parapet flickered on every one, and
+-- side windows sat inside the walls, for as long as only the showcase town was looked at.)
+AREAS.merged = {
+	floor = 0,
+	plainParts = true,
+	build = function()
+		local data = emu.require(RS.Shared.Game.data)
+		local Grand = emu.require(RS.Shared.Models.Grand)
+		local folder = Instance.new("Folder")
+		folder.Name = "Merged"
+		folder.Parent = game.Workspace
+		local x = 0
+		for _, def in data.BUILDINGS do
+			for _, k in { 2, 4 } do
+				local w, d = def.w * k * 20, def.h * k * 20
+				for _, level in { 1, 7 } do
+					local m = Grand.build(def, level, w, d, data.levelName(def, level), 0)
+					if m then
+						m.Name = `{def.id}{k}x{k}L{level}`
+						m:PivotTo(CFrame.new(x + w / 2, 0.2, 0))
+						m.Parent = folder
+						x += w + 60
+					end
+				end
+			end
+		end
+		return folder
+	end,
+}
+
 local spec = AREAS[area]
 assert(spec, `unknown area {area}`)
 local function hex(c)

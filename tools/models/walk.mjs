@@ -6,6 +6,8 @@
 // 1. Props standing on the ground that are sunk deep into a wall (the garage's tyre stack sat
 //    inside its side wall, so only three black slivers showed) move out to the nearest free spot.
 // 2. Big bare walls get a few windows, in the stretches no other piece covers.
+// 3. Two pieces whose faces lie in the same plane, in different colours, flicker through each other
+//    as the camera moves: the smaller one (a trim, a panel, a door) stands a hair proud.
 
 // A wall: an upright block at least this tall (studs), this wide and deep, standing on the ground.
 const WALL_HIGH = 10
@@ -223,11 +225,72 @@ function addWindows(parts, walls, frameLook, glassLook) {
   return added.length
 }
 
+// Faces closer than this (studs) count as one plane; how far proud a piece is made to stand; the
+// least overlap (square studs) worth it.
+const SAME_PLANE = 0.03
+const PROUD = 0.08
+const OVERLAP = 0.3
+
+// The world axis a part's own axis runs along (0, 1, 2), or -1 when it's slanted.
+const alongOf = (v) => v.findIndex((x) => Math.abs(x) > 0.9995)
+
+export function settleFaces(parts, looks) {
+  const seen = (p) => (p[0] === 'b' || p[0] === 'c') && looks[p[11] - 1].transparency <= 0.95
+  const kind = (p) => { const l = looks[p[11] - 1]; return `${l.color}/${l.material}` }
+  const world = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  const raised = new Set()
+  for (let pass = 0; pass < 6; pass++) {
+    let changed = false
+    const faces = new Map()
+    parts.forEach((p, i) => {
+      if (!seen(p)) return
+      const axes = axesOf(p)
+      const e = extent(p, world)
+      axes.forEach((v, own) => {
+        // (A cylinder's flat ends are across its own X.)
+        if (p[0] === 'c' && own !== 0) return
+        const k = alongOf(v)
+        if (k < 0) return
+        const [a, b] = [0, 1, 2].filter((x) => x !== k)
+        for (const side of [1, -1]) {
+          if (k === 1 && side < 0) continue // (undersides)
+          const key = `${k}${side}`
+          if (!faces.has(key)) faces.set(key, [])
+          faces.get(key).push({ i, own, k, side, at: side > 0 ? e[k][1] : e[k][0], box: [e[a], e[b]], area: (e[a][1] - e[a][0]) * (e[b][1] - e[b][0]) })
+        }
+      })
+    })
+    for (const list of faces.values()) {
+      list.sort((x, y) => x.at - y.at)
+      const moved = new Set()
+      for (let n = 0; n < list.length; n++) {
+        for (let m = n + 1; m < list.length && list[m].at - list[n].at < SAME_PLANE; m++) {
+          const f = list[n], g = list[m]
+          if (moved.has(f) || moved.has(g) || f.i === g.i || kind(parts[f.i]) === kind(parts[g.i])) continue
+          const w = Math.min(f.box[0][1], g.box[0][1]) - Math.max(f.box[0][0], g.box[0][0])
+          const h = Math.min(f.box[1][1], g.box[1][1]) - Math.max(f.box[1][0], g.box[1][0])
+          if (w < 0.1 || h < 0.1 || w * h < OVERLAP) continue
+          // The smaller face is the detail; of two alike, the one drawn later.
+          const out = f.area < g.area * 0.98 ? f : g.area < f.area * 0.98 ? g : f.i > g.i ? f : g
+          const p = parts[out.i]
+          p[8 + out.own] += PROUD
+          p[1 + out.k] += (out.side * PROUD) / 2
+          moved.add(out)
+          raised.add(out.i)
+          changed = true
+        }
+      }
+    }
+    if (!changed) break
+  }
+  return raised.size
+}
+
 // lot: the building's footprint in studs, [width, depth], round the origin (when the export gave it).
 export function polishBuilding(parts, lot, looks, frameLook, glassLook) {
   const walls = wallsOf(parts, looks)
-  if (!walls.length) return { moved: 0, windows: 0 }
+  if (!walls.length) return { moved: 0, windows: 0, settled: settleFaces(parts, looks) }
   const moved = moveProps(parts, walls, lot)
   const windows = addWindows(parts, walls, frameLook, glassLook)
-  return { moved, windows }
+  return { moved, windows, settled: settleFaces(parts, looks) }
 }
