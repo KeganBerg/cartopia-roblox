@@ -16,8 +16,9 @@ local player = Players.LocalPlayer
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 
 local SETTLE, SECS = 0.6, 1.6
-local WAIT = 100 -- seconds after the cover lifts before anything's measured: the world's still being built
+local WAIT = 20 -- seconds after the cover lifts before anything's measured: the world's still being built
 
+local joined = os.clock()
 local out: { any } = {}
 local function say(row: any)
 	table.insert(out, row)
@@ -223,7 +224,7 @@ local function toggles(): { { any } }
 		for _, c in home:GetChildren() do
 			if not c:IsA("Terrain") and not c:IsA("Camera") then
 				local n = count(c)
-				if n >= 250 then
+				if n >= 60 then
 					table.insert(folders, { c, n })
 				end
 			end
@@ -232,12 +233,68 @@ local function toggles(): { { any } }
 	table.sort(folders, function(a, b)
 		return a[2] > b[2]
 	end)
-	for i = 1, math.min(#folders, 9) do
+	for i = 1, math.min(#folders, 16) do
 		local f = folders[i]
 		table.insert(list, { `folder {f[1].Name} ({f[2]} parts)`, function()
 			return shown(f[1])
 		end })
 	end
+	-- The far land's own kinds, and what's too small or turned too far to make out.
+	local horizon = workspace:FindFirstChild("Horizon")
+	if horizon then
+		for kind, test in {
+			["far trees"] = function(d)
+				return d:FindFirstAncestor("FarTrees") ~= nil
+			end,
+			["countryside copy"] = function(d)
+				return d:GetAttribute("Landscape") == true
+			end,
+			["mountains and backing"] = function(d)
+				return d:GetAttribute("Landscape") ~= true and d:FindFirstAncestor("FarTrees") == nil and d:IsA("MeshPart")
+			end,
+		} do
+			table.insert(list, { "horizon: " .. kind, function()
+				return set(all(function(d)
+					return d:IsA("BasePart") and test(d)
+				end, horizon), "LocalTransparencyModifier", 1)
+			end })
+		end
+	end
+	local cam = workspace.CurrentCamera
+	local function pixels(d: any): number
+		local far = math.max(1, (d.Position - cam.CFrame.Position).Magnitude)
+		return math.max(d.Size.X, d.Size.Y, d.Size.Z) * cam.ViewportSize.Y / (2 * far * math.tan(math.rad(cam.FieldOfView) / 2))
+	end
+	for _, px in { 1.5, 4 } do
+		table.insert(list, { `parts under {px} pixels`, function()
+			local l = all(function(d)
+				return d:IsA("BasePart") and d.Transparency < 1 and pixels(d) < px
+			end)
+			say({ name = "small parts", px = px, count = #l })
+			return set(l, "LocalTransparencyModifier", 1)
+		end })
+	end
+	local function face(d: any): any
+		local on = d.Adornee or d.Parent
+		return if on and on:IsA("BasePart") then on else nil
+	end
+	table.insert(list, { "signs facing away", function()
+		return set(all(function(d)
+			local on = d:IsA("SurfaceGui") and d.Enabled and face(d)
+			if not on then
+				return false
+			end
+			local n = Vector3.FromNormalId(d.Face)
+			local out = on.CFrame:VectorToWorldSpace(n)
+			return out:Dot(cam.CFrame.Position - (on.Position + out * (on.Size * n).Magnitude / 2)) < 0
+		end), "Enabled", false)
+	end })
+	table.insert(list, { "signs under 6 pixels", function()
+		return set(all(function(d)
+			local on = d:IsA("SurfaceGui") and d.Enabled and face(d)
+			return on ~= nil and on ~= false and pixels(on) < 6
+		end), "Enabled", false)
+	end })
 	table.insert(list, { "every part (ground, sky and effects left)", function()
 		return shown()
 	end })
@@ -307,7 +364,7 @@ local function measure(place: string)
 		undo()
 		task.wait(SETTLE)
 		local after = sample(SECS)
-		say({ place = place, name = "without " .. t[1], saves = r2(cost(before, after) - cost(off, off)), off = off, on = after })
+		say({ place = place, name = "without " .. t[1], saves = r2(cost(before, after) - cost(off, off)), savesCpu = r2((before.cpu + after.cpu) / 2 - off.cpu), savesDraws = math.floor((before.draws + after.draws) / 2 - off.draws), off = off, on = after })
 		before = after
 	end
 	if view then
@@ -398,7 +455,7 @@ local function run()
 	TownCamera.setWalking(true, true)
 	task.wait(2)
 	-- On the ground, as a player walking there sees it.
-	local function stand(place: string, at: Vector3, look: Vector3)
+	local function stand(place: string, at: Vector3, look: Vector3, always: boolean?)
 		local character = player.Character or player.CharacterAdded:Wait()
 		local root = character:WaitForChild("HumanoidRootPart") :: BasePart
 		-- (Held by its owner, not anchored: the server must see it there to send the place.)
@@ -418,33 +475,20 @@ local function run()
 			now = sample(2)
 			say({ place = place, name = `{at} s after arriving`, now = now })
 		end
-		if now.fps < SLOW then
+		if always or now.fps < SLOW then
 			measure(place)
 		end
 		keep:Disconnect()
 	end
-	-- The snow resort's spots that read about 26 in its own walk (2026-12-26), and two that didn't.
-	local v = Vector3.new
-	for _, w in {
-		{ "resort depot", v(7368, 108, -6633), v(7430, 104, -6600) },
-		{ "resort far view", v(5576, 159, -7661), v(5996, 49, -7241) },
-		{ "resort woods", v(5901, 58, -7336), v(5996, 61, -7241) },
-		{ "resort dense woods", v(8164, 159, -5978), v(8259, 164, -5883) },
-		{ "resort summit", v(8463, 765, -7431), v(8390, 747, -7394) },
-	} :: { { any } } do
-		stand(w[1], w[2], w[3])
-	end
 	local f = Places.FARMS[1].farm
 	local ground = Land.sample(f.x, f.z).h
 	local fx, fz = f.x + 130, f.z + 90
-	stand("farm", Vector3.new(fx, math.max(ground, Land.sample(fx, fz).h) + 12, fz), Vector3.new(f.x, ground + 8, f.z))
-	local road = Vector3.new(f.x - f.ox * (Land.YARD_D / 2 + Land.YARD_GAP), 0, f.z - f.oz * (Land.YARD_D / 2 + Land.YARD_GAP))
-	road += Vector3.new(0, Land.sample(road.X, road.Z).h + 1, 0)
-	moving("farm", road, road + Vector3.new(f.ax, 0, f.az) * 1000)
-	stand("Hub", Vector3.new(0, 12, 134), Vector3.new(0, 6, 0))
-	moving("Hub", Vector3.new(6, 2, 330), Vector3.new(6, 2, 2000))
-	stand("Velora street", Vector3.new(-7397, 31, -7920), Vector3.new(-7471, 25, -8014))
-	moving("Velora street", Vector3.new(-7397, 27, -7920), Vector3.new(-7471, 27, -8014))
+	-- (Studio's first five minutes read slow whatever's on screen.)
+	task.wait(math.max(0, 320 - (os.clock() - joined)))
+	stand("farm", Vector3.new(fx, math.max(ground, Land.sample(fx, fz).h) + 12, fz), Vector3.new(f.x, ground + 8, f.z), true)
+	stand("Hub", Vector3.new(0, 12, 134), Vector3.new(0, 6, 0), true)
+	stand("Hub outwards", Vector3.new(6, 12, 330), Vector3.new(6, 10, 2000), true)
+	stand("resort depot", Vector3.new(7368, 108, -6633), Vector3.new(7430, 104, -6600))
 	view = nil
 	TownCamera.setWalking(false)
 	task.wait(20)
