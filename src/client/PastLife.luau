@@ -596,6 +596,11 @@ function PastLife.start()
 		PlaceSounds.place("past", function(p: Vector3): number
 			return if Past.near(p.X, p.Z, 60) then 1 else 0
 		end)
+		-- (The wind up the radio mast: nothing at its foot, all of it by the third deck.)
+		local Mast = require(script.Parent:WaitForChild("PastMast")) :: any
+		PlaceSounds.place("pastMast", function(p: Vector3): number
+			return math.clamp(((Mast.height(p) or 0) - 12) / 90, 0, 1)
+		end)
 	end)
 	RunService.Heartbeat:Connect(function(dt: number)
 		step(dt)

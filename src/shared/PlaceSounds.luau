@@ -212,6 +212,14 @@ PlaceSounds.BEDS = {
 			{ id = 9118187543, rms = -22.2, name = "River Water 1" },
 		},
 	},
+	-- Up Station VLRA's mast in 1955 (client/PastLife): the same gusts, closer the higher you climb.
+	mastWind = {
+		target = -36,
+		clips = {
+			{ id = 9114057104, rms = -47.0, name = "Desert Wind Whistley Light Gusts 1" },
+			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
+		},
+	},
 	islandMusic = {
 		target = -34,
 		music = true,
