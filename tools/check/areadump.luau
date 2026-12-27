@@ -633,6 +633,30 @@ AREAS.snow = {
 	end,
 }
 
+-- Halloran's Lab (shared/CliffHall): the hall and the chambers (LabRooms).
+AREAS.clifflab = {
+	pieces = function()
+		local Hall = emu.require(RS.Shared.CliffHall)
+		local Rooms = emu.require(RS.Shared.LabRooms)
+		local out = {}
+		-- (Each in its own frame, stood well apart. Rock and steel all round, so a piece counts as
+		-- standing on its room's lowest one.)
+		for k, id in { "hall", "feather", "magnet", "bounce", "phase", "flip", "run" } do
+			local list = if id == "hall" then Hall.all() else Rooms.pieces(id)
+			local n = #out
+			framed(list, out, k * 3000, 0, 0, 0)
+			local low = math.huge
+			for m = n + 1, #out do
+				low = math.min(low, out[m].y - out[m].h / 2)
+			end
+			for m = n + 1, #out do
+				out[m].floorAt = low
+			end
+		end
+		return out
+	end,
+}
+
 -- A grown town (server/TownView: roads, lawns, square, the buildings of the showcase town, its
 -- cars) with the countryside the client draws round it (client/Countryside).
 AREAS.town = {

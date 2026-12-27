@@ -374,13 +374,15 @@ function CliffLab.timesBoard(part: BasePart, rows: { [string]: { any } }, mine: 
 		local row = Ui.new("Frame", { BackgroundColor3 = Color3.fromHex(g.c), BackgroundTransparency = 0.84, Position = UDim2.fromOffset(22, y), Size = UDim2.fromOffset(W - 44, 78), BorderSizePixel = 0, ZIndex = 0, Parent = gui }, { Ui.corner(14) })
 		local _ = row
 		cell(g.name, X[1], y, 360, 78, 40, g.c, Enum.TextXAlignment.Left)
-		cell(string.format("%d.0", Lab.GOLD[g.id]), X[2], y, 130, 78, 34, "#ffd75e")
+		cell(string.format("%d.00", Lab.GOLD[g.id]), X[2], y, 130, 78, 34, "#ffd75e")
 		cell(if mine[g.id] then stopwatch(mine[g.id]) else "...", X[3], y, 140, 78, 34, if gold[g.id] then "#ffd75e" else "#ffffff")
 		for k = 1, 2 do
 			local r = rows[g.id] and rows[g.id][k]
+			-- (A lone name sits in the row's middle.)
+			local ry = if rows[g.id] and rows[g.id][2] then y + 4 + (k - 1) * 36 else y + 22
 			if r then
-				cell(r.name, X[4] + 6, y + 4 + (k - 1) * 36, 190, 34, 26, if k == 1 then "#ffffff" else "#aeb8c6", Enum.TextXAlignment.Left)
-				cell(stopwatch(r.ms), X[4] + 200, y + 4 + (k - 1) * 36, W - X[4] - 236, 34, 26, if k == 1 then "#ffffff" else "#aeb8c6", Enum.TextXAlignment.Right)
+				cell(r.name, X[4] + 6, ry, 180, 34, 26, if k == 1 then "#ffffff" else "#aeb8c6", Enum.TextXAlignment.Left)
+				cell(stopwatch(r.ms), X[4] + 192, ry, W - X[4] - 228, 34, 26, if k == 1 then "#ffffff" else "#aeb8c6", Enum.TextXAlignment.Right)
 			elseif k == 1 then
 				cell("Nobody yet", X[4], y, W - X[4] - 30, 78, 26, "#8a95a5")
 			end

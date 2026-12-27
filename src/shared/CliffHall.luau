@@ -121,7 +121,7 @@ local function tube(out: Out, u: number, y: number, v: number, side: number, lig
 		p.light = { range = light, brightness = 1.1, colour = WARM }
 	end
 	for _, q in { -6.4, 6.4 } do
-		box(out, "LampCap", "Block", u + side * 0.75, y + q, v, 1.4, 0.8, 1.4, STEEL_D, "Metal", { lod = "fine" })
+		box(out, "LampCap", "Block", u + side * 0.75, y + q * 1.02, v, 1.4, 0.8, 1.4, STEEL_D, "Metal", { lod = "fine" })
 	end
 end
 
@@ -185,7 +185,7 @@ local function gate(out: Out, g: any, v: number)
 	local W, H = 11, 19
 	for _, q in { -1, 1 } do
 		box(out, "GatePier", "Block", u - 4, H / 2 + 1, v + q * (W + 2), 8, H + 2, 4, CONC_D, "Concrete", SOLID)
-		box(out, "GateNeon", "Block", u + 0.2, H / 2, v + q * (W + 0.5), 0.8, H + 1, 1, g.c, "Neon")
+		box(out, "GateNeon", "Block", u + 0.2, H / 2, v + q * (W + 0.45), 0.8, H + 1, 1, g.c, "Neon")
 		for j = 0, 4 do
 			box(out, "GateBolt", "Cylinder", u + 0.2, 2 + j * 4, v + q * (W + 2.8), 0.5, 0.8, 0.8, STEEL, "Metal", { lod = "fine" })
 		end
@@ -197,7 +197,7 @@ local function gate(out: Out, g: any, v: number)
 	box(out, "GatePlateLine", "Block", u + 0.52, H + 3.3, v, 0.06, 0.28, 2 * W + 0.8, g.c)
 	text(out, "GateName", u + 0.62, H + 5.25, v, 2 * W, 3, FACE_PU, g.name, "#26303c")
 	-- The film of light across it, and the dark way on behind.
-	box(out, "GateBack", "Block", u - 6.5, H / 2, v, 1, H, 2 * W, "#0b0f16", "SmoothPlastic", SOLID)
+	box(out, "GateBack", "Block", u - 5.2, H / 2, v, 0.6, H, 2 * W, "#0b0f16", "SmoothPlastic", SOLID)
 	box(out, "GateSill", "Block", u - 3, 0.1, v, 6, 0.2, 2 * W, IRON, "DiamondPlate")
 	box(out, "GateFilm", "Block", u - 1.2, H / 2, v, 0.2, H, 2 * W, g.c, "ForceField", { t = 0.35, tag = "film:" .. g.id })
 	text(out, "GateNumber", u - 1.4, H / 2, v, 12, 12, FACE_PU, g.n, "#ffffff", { glow = true, tag = "number:" .. g.id })
@@ -218,8 +218,8 @@ local function crate(out: Out, u: number, v: number, s: number, ry: number, y: n
 	at("Crate", 0, s / 2, 0, s, s, s, "#a8743f", "WoodPlanks", true)
 	for _, q in { -1, 1 } do
 		at("CrateBand", 0, s / 2 + q * (s / 2 - 0.5), 0, s + 0.3, 0.9, s + 0.3, IRON, "Metal")
-		at("CratePost", q * (s / 2 - 0.4), s / 2, s / 2, 0.8, s - 1.8, 0.4, "#8a5c30", "Wood")
-		at("CratePost", q * (s / 2 - 0.4), s / 2, -s / 2, 0.8, s - 1.8, 0.4, "#8a5c30", "Wood")
+		at("CratePost", q * (s / 2 - 0.34), s / 2, s / 2, 0.8, s - 1.8, 0.4, "#8a5c30", "Wood")
+		at("CratePost", q * (s / 2 - 0.34), s / 2, -s / 2, 0.8, s - 1.8, 0.4, "#8a5c30", "Wood")
 	end
 end
 
@@ -289,7 +289,7 @@ function Hall.hall(): Out
 			local haunch = box(out, "RibHaunch", "Block", q * (W - 13), H - 12, v, 16, 5, 7.4, CONC, "Concrete")
 			haunch.rz = -q * PI / 4
 		end
-		box(out, "RibBeam", "Block", 0, H - 3.5, v, 2 * W - 8, 7, 8, CONC, "Concrete", SOLID)
+		box(out, "RibBeam", "Block", 0, H - 3.4, v, 2 * W - 8, 7, 7.7, CONC, "Concrete", SOLID)
 		tube(out, W - 8.3, 14, v, -1, 46)
 		if k > 0 then
 			tube(out, -W + 8.3, 30, v, 1)
@@ -342,6 +342,7 @@ function Hall.hall(): Out
 		rod(out, "WallPipe", { W - 9.5, d[1], Hall.ROAD.v + 15 }, { W - 9.5, d[1], V1 - 1 }, d[2], d[3], "Metal")
 		for _, v in { 100, 140, 220, 260 } do
 			post(out, "PipeBand", W - 9.5, d[1] - 0.4, v, 0.8, d[2] + 0.6, STEEL_D, "Metal", { lod = "fine" }).ry = HALF_PI
+			box(out, "PipeArm", "Block", W - 4.7, d[1], v, 9.6, 0.5, 0.5, STEEL_D, "Metal", { lod = "fine" })
 		end
 	end
 	return out
@@ -674,6 +675,7 @@ function ROOMS.reception(out: Out, i: number)
 	box(out, "Bench", "Block", mid + 11.5, D + 1.7, v + 5, 2.4, 0.5, 11, "#3f6b57", "Fabric", SOLID)
 	box(out, "BenchBack", "Block", mid + 12.6, D + 2.9, v + 5, 0.4, 0.9, 11, "#3f6b57", "Fabric")
 	for _, q in { 0, 10 } do
+		box(out, "BenchPost", "Block", mid + 12.65, D + 2.3, v + q, 0.25, 1.4, 0.3, STEEL_D, "Metal", { lod = "fine" })
 		box(out, "BenchLeg", "Block", mid + 11.5, D + 0.75, v + q, 2, 1.5, 0.3, STEEL_D, "Metal")
 	end
 	post(out, "PlantPot", back + 2.6, D, v + 13, 2, 2.2, "#b0623c", "SmoothPlastic", SOLID)
@@ -770,7 +772,7 @@ function ROOMS.lockers(out: Out, i: number)
 		box(out, "Basin", "Block", mid + 1 + q, D + 3.6, v - Hall.ROOM_LEN / 2 + 0.95 + 1.1, 2.6, 0.7, 2, "#eef1f2", "SmoothPlastic", SOLID)
 		box(out, "BasinIn", "Block", mid + 1 + q, D + 3.92, v - Hall.ROOM_LEN / 2 + 0.95 + 1.2, 2, 0.1, 1.4, "#c3ccd1", "SmoothPlastic")
 		post(out, "BasinPipe", mid + 1 + q, D, v - Hall.ROOM_LEN / 2 + 0.95 + 0.7, 3.3, 0.35, STEEL, "Metal")
-		rod(out, "Tap", { mid + 1 + q, D + 4.6, v - Hall.ROOM_LEN / 2 + 0.95 + 0.2 }, { mid + 1 + q, D + 4.4, v - Hall.ROOM_LEN / 2 + 0.95 + 1 }, 0.22, STEEL, "Metal")
+		rod(out, "Tap", { mid + 1 + q, D + 4.6, v - Hall.ROOM_LEN / 2 + 0.95 }, { mid + 1 + q, D + 4.4, v - Hall.ROOM_LEN / 2 + 0.95 + 1 }, 0.22, STEEL, "Metal")
 	end
 end
 
@@ -821,7 +823,7 @@ function ROOMS.canteen(out: Out, i: number)
 	for k = 0, 5 do
 		box(out, "UnitDoor", "Block", back + 3.78, D + 1.7, v - 6.5 + k * 3, 0.16, 2.8, 2.7, "#d79a5c", "Wood")
 		box(out, "UnitPull", "Block", back + 3.95, D + 2.6, v - 5.6 + k * 3, 0.2, 0.2, 0.7, STEEL, "Metal", { lod = "fine" })
-		box(out, "Cupboard", "Block", back + 1.4, D + 9.2, v - 6.5 + k * 3, 2, 3.4, 2.9, "#d79a5c", "Wood")
+		box(out, "Cupboard", "Block", back + 1.05, D + 9.2, v - 6.5 + k * 3, 2, 3.4, 2.9, "#d79a5c", "Wood")
 	end
 	box(out, "Hob", "Block", back + 2.1, D + 3.8, v - 4, 2.8, 0.15, 3.6, "#20262e", "Metal")
 	post(out, "Kettle", back + 2, D + 3.88, v - 4.7, 1.2, 1.4, "#c4542f", "Metal", { tag = "kettle" })

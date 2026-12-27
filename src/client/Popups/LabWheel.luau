@@ -29,7 +29,7 @@ local showing = false
 
 -- A core as it looks in its chamber: a glowing ball in a steel cage, its gate's number on it.
 local function drawCore(parent: Instance, g: any, x: number, y: number)
-	local ring = Ui.new("Frame", { Name = "Core", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(CORE, CORE), BackgroundColor3 = Color3.new(1, 1, 1), Parent = parent }, {
+	local ring = Ui.new("Frame", { Name = "Core", ZIndex = 2, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(CORE, CORE), BackgroundColor3 = Color3.new(1, 1, 1), Parent = parent }, {
 		Ui.round(),
 		Ui.stroke(2.5, INK),
 		Ui.gradient("#9aa5b4", "#4b5563"),

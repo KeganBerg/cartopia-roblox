@@ -143,7 +143,8 @@ return function(test)
 			for i = 1, #q.steps do
 				local x, _, z = SideQuests.target(q, i)
 				-- (Velora City stands on its own ground, out past the rim: tests/cityquests.)
-				if x and not Metro.inside(x, z) then
+				-- (Halloran's Lab is inside the rock on purpose, past its own door: tests/clifflab.)
+				if x and not Metro.inside(x, z) and not (q.id == "clifflab" and i > 1) then
 					clear(`side quest {q.id} step {i}`, x, z)
 				end
 			end

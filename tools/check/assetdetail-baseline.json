@@ -148,5 +148,11 @@
     "perObject": 7.9,
     "materials": 20,
     "colours": 133
+  },
+  "clifflab": {
+    "bare": 0,
+    "perObject": 7.1,
+    "materials": 15,
+    "colours": 131
   }
 }

@@ -123,5 +123,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 3
+  },
+  "clifflab": {
+    "floating": 17,
+    "zfight": 44,
+    "hidden": 2
   }
 }

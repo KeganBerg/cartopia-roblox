@@ -169,7 +169,7 @@ Rooms.CLOCKS = {
 	magnet = { u = 0, y = 78, v = 159, r = 12, ry = 0, upside = true },
 	bounce = { u = 0, y = 130, v = 37, r = 8, ry = 0 },
 	phase = { u = -20, y = 8.5, v = 138.4, r = 5, ry = 0, mirrored = true },
-	flip = { u = 24.4, y = 23, v = 330, r = 9, ry = HALF_PI, upside = true },
+	flip = { u = 23.8, y = 23, v = 330, r = 9, ry = HALF_PI, upside = true },
 } :: { [string]: any }
 local function clock(out: Out, id: string)
 	local C = Rooms.CLOCKS[id]
@@ -330,7 +330,11 @@ local function magnet(out: Out)
 		x += (off or 0) * math.sin(slant)
 		local nx, ny = -math.sin(a), math.cos(a)
 		local col = if beat then "#58d0ff" else if n % 2 == 0 then BLUE else "#2868b4"
-		local p = box(out, if beat then "BeatPlate" else "SteelPlate", "Block", x - nx, y - ny, v + dv, len, 2, w, col, if beat then "SmoothPlastic" else "DiamondPlate", { solid = true, steel = true, tag = if beat then `beat:{beat}` else nil })
+		-- (Neighbours lap at their ends: each of three in turn is a hair thinner and narrower, and
+		-- its face a hair lower, so nothing flickers. Far too little for a wheel to feel.)
+		local thin = 2 - (n % 3) * 0.08 - (if beat then 0.3 else 0)
+		local down = thin / 2 + 0.01 + (n % 3) * 0.015
+		local p = box(out, if beat then "BeatPlate" else "SteelPlate", "Block", x - nx * down, y - ny * down, v + dv, len, thin, if beat then w else w - (n % 3) * 0.08, col, if beat then "SmoothPlastic" else "DiamondPlate", { solid = true, steel = true, tag = if beat then `beat:{beat}` else nil })
 		p.rz, p.ry = a, slant
 		if not beat then
 			for _, q in { -1, 1 } do
@@ -377,7 +381,7 @@ local function magnet(out: Out)
 	end
 	-- (Under each join of a slanting run and a bend, a square plate a hair lower fills the wedge.)
 	local function join(q: number, y: number, v: number)
-		box(out, "SteelJoin", "Block", q * span, if y > 0 then MH + 1.04 else -1.04, v, 9, 2, 2 * MHALF, "#2868b4", "DiamondPlate", { solid = true, steel = true })
+		box(out, "SteelJoin", "Block", q * span, if y > 0 then MH + 1.1 else -1.1, v, 9, 2, 2 * MHALF - 0.4, "#2868b4", "DiamondPlate", { solid = true, steel = true })
 	end
 	for lap = 0, 2 do
 		local v = lap * 40
@@ -397,7 +401,7 @@ local function magnet(out: Out)
 		for _, u in { -40, 0, 40 } do
 			box(out, "MileLeg", "Block", u, -26, v + 10 + u / 6, 4, 48, 6, CONC_D, "Concrete")
 			for _, q in { -8, 8 } do
-				rod(out, "MileHanger", { u, MH + 2, v + 30 - u / 6 + q }, { u, 118, v + 30 - u / 6 + q }, 1.2, STEEL_D, "Metal")
+				rod(out, "MileHanger", { u, MH + 1.5, v + 30 - u / 6 + q }, { u, 118, v + 30 - u / 6 + q }, 1.2, STEEL_D, "Metal")
 			end
 		end
 		for _, q in { -1, 1 } do
@@ -451,12 +455,13 @@ local function bounce(out: Out)
 		local mark = i % 3 == 0 and i < 9
 		local top = box(out, "Ledge", "Block", l.u, l.y - 0.8, l.v, 20, 1.6, l.w, if mark then "#e9efe9" else "#2fae62", "SmoothPlastic", { solid = true, tag = `ledge:{i}` })
 		top.ry = -l.a
-		local rim = box(out, "LedgeRim", "Block", l.u, l.y - 1.1, l.v, 20.8, 1, l.w + 0.8, c, "Neon")
+		local rim = box(out, "LedgeRim", "Block", l.u, l.y - 1.05, l.v, 20.8, 1, l.w + 0.8, c, "Neon")
 		rim.ry = -l.a
 		-- Its spring, and an arm back to the shaft's wall.
 		for k = 0, 3 do
-			post(out, "LedgeSpring", l.u, l.y - 2.6 - k * 0.9, l.v, 0.45, 7 - k % 2 * 1.2, STEEL, "Metal", { lod = "fine" })
+			post(out, "LedgeSpring", l.u, l.y - 2.1 - k * 0.9, l.v, 0.45, 7 - k % 2 * 1.2, STEEL, "Metal", { lod = "fine" })
 		end
+		post(out, "LedgePin", l.u, l.y - 6, l.v, 4.4, 1.6, STEEL_D, "Metal", { lod = "fine" })
 		post(out, "LedgeCup", l.u, l.y - 7, l.v, 1.2, 8, STEEL_D, "Metal")
 		local wall = 46
 		rod(out, "LedgeArm", { l.u, l.y - 6.4, l.v }, { wall * math.cos(l.a), l.y - 9, wall * math.sin(l.a) }, 2, STEEL_D, "Metal")
@@ -498,13 +503,14 @@ local function phase(out: Out)
 				local l = box(out, "MazeLamp", "Block", u, 24, v, 9, 0.6, 9, WARM, "Neon")
 				l.light = { range = 50, brightness = 1.3, colour = WARM }
 				box(out, "MazeLampBox", "Block", u, 24.8, v, 10, 1, 10, IRON, "Metal")
+				post(out, "MazeLampRod", u, 25.2, v, Rooms.ROOMS.phase.y1 - SKIN - 19, 0.5, IRON, "Metal", { lod = "fine" })
 			end
 		end
 	end
 	-- Pillars at every corner; between them a wall, a coloured wall, or an open way.
 	for r = 0, 4 do
 		for q = 0, 6 do
-			box(out, "MazePillar", "Block", (q - 3) * CELL, H / 2 + 0.5, (r - 0.5) * CELL, 4, H + 1, 4, STEEL_D, "Metal", SOLID)
+			box(out, "MazePillar", "Block", (q - 3) * CELL, H / 2 + 0.5, (r - 0.5) * CELL, 3.96, H + 1, 3.96, STEEL_D, "Metal", SOLID)
 			box(out, "MazeCap", "Block", (q - 3) * CELL, H + 1.4, (r - 0.5) * CELL, 5, 0.8, 5, c, "Neon")
 		end
 	end
@@ -525,8 +531,8 @@ local function phase(out: Out)
 			local col = Rooms.PHASES[kind]
 			local hex = Rooms.PHASE_COLOUR[col]
 			b("PhaseWall", H / 2, 1.4, H, long, hex, "ForceField", { solid = true, t = 0.25, phase = col })
-			b("PhaseCore", H / 2, 0.5, H, long, hex, "SmoothPlastic", { t = 0.55 })
-			for _, y in { 0.4, H - 0.1 } do
+			b("PhaseCore", H / 2, 0.5, H - 0.3, long, hex, "SmoothPlastic", { t = 0.55 })
+			for _, y in { 0.45, H - 0.1 } do
 				b("PhaseRail", y, 2.2, 0.8, long, hex, "Neon")
 			end
 		end
@@ -640,7 +646,7 @@ local function tunnel(out: Out, u: number, v0: number, v1: number, holes: { any 
 		for _, h in holes do
 			if h[3] == side then
 				for _, q in { h[1] - 1, h[2] + 1 } do
-					box(out, "HoleEdge", "Block", u, y + up * 0.07, q, 2 * W, 0.16, 2, YELLOW, "Neon")
+					box(out, "HoleEdge", "Block", u, y + up * 0.07, q, 2 * W - 0.2, 0.16, 2.1, YELLOW, "Neon")
 				end
 				box(out, "HoleGlow", "Block", u, y - up * 14, (h[1] + h[2]) / 2, 2 * W - 2, 0.4, h[2] - h[1] - 2, "#7a2bff", "Neon", { t = 0.55 })
 			end
@@ -662,7 +668,7 @@ local function tunnel(out: Out, u: number, v0: number, v1: number, holes: { any 
 		local y, up = if f[2] == "floor" then 0 else H, if f[2] == "floor" then 1 else -1
 		post(out, "FanHub", u, if up > 0 then 0 else H - 5, f[1], 5, 4, IRON, "Metal")
 		for b = 0, 2 do
-			local p = box(out, "FanBlade", "Block", u, y + up * 3.4, f[1], Rooms.FAN.r * 2 + 8, 0.7, 3.6, if b == 0 then YELLOW else "#e7e9ee", "Metal", { tag = `fan:{k0 + i}` })
+			local p = box(out, "FanBlade", "Block", u, y + up * (3.4 + b * 0.04), f[1], Rooms.FAN.r * 2 + 8, 0.7, 3.6, if b == 0 then YELLOW else "#e7e9ee", "Metal", { tag = `fan:{k0 + i}` })
 			p.ry = b * PI / 3
 		end
 		post(out, "FanRing", u, y + up * 0.1 - 0.06, f[1], 0.14, Rooms.FAN.r * 2 + 10, YELLOW, "Neon").t = 0.35
@@ -723,7 +729,7 @@ local function run(out: Out)
 	arch(out, 0, 0, 330, 26, 18, Rooms.COLOUR.bounce, "leg:2")
 	for _, l in Rooms.RUN_LEDGES do
 		box(out, "Ledge", "Block", 0, l[2] - 0.8, l[1], 34, 1.6, 18, "#2fae62", "SmoothPlastic", SOLID)
-		box(out, "LedgeRim", "Block", 0, l[2] - 1.1, l[1], 34.8, 1, 18.8, Rooms.COLOUR.bounce, "Neon")
+		box(out, "LedgeRim", "Block", 0, l[2] - 1.05, l[1], 34.8, 1, 18.8, Rooms.COLOUR.bounce, "Neon")
 		for _, q in { -15, 15 } do
 			box(out, "LedgeLeg", "Block", q, (l[2] - 2) / 2, l[1], 2, l[2] - 2, 3, STEEL_D, "Metal")
 		end
@@ -745,8 +751,8 @@ local function run(out: Out)
 		end
 		local hex = Rooms.PHASE_COLOUR[p[5]]
 		box(out, "PhaseWall", "Block", 0, T + 7, p[2], 48, 14, 1.4, hex, "ForceField", { solid = true, t = 0.25, phase = p[5] })
-		box(out, "PhaseCore", "Block", 0, T + 7, p[2], 48, 14, 0.5, hex, "SmoothPlastic", { t = 0.55 })
-		for _, y in { 0.4, 13.8 } do
+		box(out, "PhaseCore", "Block", 0, T + 7, p[2], 48, 13.7, 0.5, hex, "SmoothPlastic", { t = 0.55 })
+		for _, y in { 0.45, 13.8 } do
 			box(out, "PhaseRail", "Block", 0, T + y, p[2], 48, 0.8, 2.2, hex, "Neon")
 		end
 	end
@@ -838,10 +844,6 @@ function Rooms.pieces(id: string): Out
 	local make = ({ feather = feather, magnet = magnet, bounce = bounce, phase = phase, flip = flip, run = run } :: any)[id]
 	make(out)
 	return out
-end
-
-function Rooms.all(): Out
-	return Rooms.pieces("feather")
 end
 
 return Rooms

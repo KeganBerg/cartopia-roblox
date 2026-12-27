@@ -1061,7 +1061,7 @@ function Places.secretSpot(id: string): { [string]: number }?
 	elseif id == "clifflab" then
 		-- On the track in front of the rock, facing it.
 		local L = shared("CliffLab")
-		return { x = L.SPOT.x, y = L.SPOT.y, z = L.SPOT.z, lx = L.SPOT.x, lz = L.SPOT.z + 40 }
+		return { x = L.SPOT.x, y = L.SPOT.y, z = L.SPOT.z, lx = L.SPOT.x, lz = L.SPOT.z + 20 }
 	elseif id == "cove" then
 		-- On the beach by the wreck's warning sign, facing the bow.
 		local s = shared("Cove").BEACH_SPOT

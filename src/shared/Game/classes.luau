@@ -69,6 +69,7 @@ local CLASS_OF_BODY = {
     spindrift = "offroad",
     silvercomet = "super",
     phantasm = "super",
+    upside = "super",
     magnate = "sport",
     compact = "compact",
     sedan = "compact",
