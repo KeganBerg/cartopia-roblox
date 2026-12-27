@@ -61,7 +61,7 @@ export function shell(k: Kit, glass: Loft, o: {
 
   // The painted sides and back.
   lay(paint, o.post, o.back + 0.002, 0, 1, 0.011, 16)
-  for (const z of o.posts ?? []) lay(paint, z + 0.018, z - 0.018, 0, 1, 0.011, 2)
+  for (const z of o.posts ?? []) lay(paint, z + 0.018, z - 0.018, -0.12, 1, 0.011, 2) // (its foot down inside the body)
   layRear(paint, -1, 1, 0, 1, 0.011)
   // Down past the belt into the body, so the sides and back stand on it with no gap.
   const drop = (l: V3[], by: number) => l.map(([x, y, z]) => [x, y - by, z] as V3)
