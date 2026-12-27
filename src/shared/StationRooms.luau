@@ -108,7 +108,7 @@ local POSTER: { (Put, number) -> () } = {
 	-- The Lighthouse
 	function(put, r)
 		put("PosterSky", "Block", r, 11, 0.62, PW, PH, 0.1, "#2f5d73")
-		put("PosterSea", "Block", r, 7.2, 0.66, PW, 2.4, 0.1, "#1d3f52")
+		put("PosterSea", "Block", r, 7.2, 0.66, PW - 0.04, 2.4, 0.1, "#1d3f52")
 		put("PosterRock", "Block", r - 0.6, 7.9, 0.7, 3.4, 1.2, 0.1, "#50483d")
 		for k = 0, 3 do
 			put("PosterTower", "Block", r - 0.6, 9.1 + k * 1.1, 0.74, 1.9 - k * 0.2, 1.1, 0.1, if k % 2 == 0 then "#e8e0cc" else "#b5493a")
@@ -251,7 +251,7 @@ local function hall(): Out
 			put("OverArch", "Block", 0, 16.5, -1.5, 16, 6, 3, CREAM, "Plaster", { solid = true })
 			put("Cornice", "Block", 0, EAVES - 0.6, 0.5, 16, 1.2, 1, GREEN_D, "Marble")
 			-- (The end of the vault above it.)
-			put("Gable", "Block", 0, EAVES + 6, -1.5, HW * 2, 13, 3, CREAM_D, "Plaster")
+			put("Gable", "Block", 0, EAVES + 6, -1.5, HW * 2, 13, 2.9, CREAM_D, "Plaster")
 			for _, s in { -1, 1 } do
 				put("ArchPier", "Block", s * 8.6, 6.8, 0.5, 1.8, 13.6, 1.6, GREEN_D, "Marble", { solid = true })
 			end
@@ -388,7 +388,7 @@ local function hall(): Out
 		box(out, "StairWall", "Block", s * 8.6, 8, -8, 1.8, 18, 14, GREEN, "Marble", { lod = "near", solid = true })
 		rod(out, "StairRail", { s * 7.2, 3.4, -1 }, { s * 7.2, 7.4, -12 }, 0.3, BRASS, "Metal", near)
 	end
-	box(out, "StairRoof", "Block", 0, 15, -8, 17, 1.6, 14, CREAM_D, "Plaster", near)
+	box(out, "StairRoof", "Block", 0, 15, -8, 17, 1.6, 13.9, CREAM_D, "Plaster", near)
 	local brick = on(out, 0, -13.4, FACE.back)
 	for q = 0, 8 do
 		for k = 0, 4 do
@@ -602,7 +602,7 @@ local function tunnel(): Out
 		box(out, "Scorch", "Block", 0, 0.03, mid, HALF * 2, 0.12, DEEP, "#2f2c29", "Pebble", near)
 		for _, v in { v0, v1 } do
 			for q = -6, 6 do
-				box(out, "StripeBoard", "Block", q * 2.15, 0.13, v, 2.15, 0.14, 0.9, if q % 2 == 0 then "#e6b422" else "#23211e", "SmoothPlastic", near)
+				box(out, "StripeBoard", "Block", q * 2.15, 0.35, v, 2.15, 0.14, 0.9, if q % 2 == 0 then "#e6b422" else "#23211e", "SmoothPlastic", near)
 			end
 		end
 		if Station.halves(k) then
@@ -639,7 +639,7 @@ local function tunnel(): Out
 	box(out, "TunnelDark", "Block", 0, 10, len + 14, HALF * 2 + 6, 28, 1, "#0a0b0c", "SmoothPlastic", near)
 	box(out, "TunnelBed", "Block", 0, -2, len + 9, HALF * 2 + 6, 4, 10, BALLAST, "Pebble", near)
 	for _, e in { -1, 1 } do
-		box(out, "CarSide", "Block", e * (CAR_W / 2 - 0.2), (DECK + ROOF) / 2, V + 8, 0.4, ROOF - DECK, 16, STEEL_D, "Metal", { lod = "near", solid = true })
+		box(out, "CarSide", "Block", e * (CAR_W / 2 - 0.26), (DECK + ROOF) / 2, V + 8, 0.4, ROOF - DECK, 16, STEEL_D, "Metal", { lod = "near", solid = true })
 	end
 	box(out, "CarRoof", "Block", 0, ROOF, V + 8, CAR_W - 1, 0.6, 16, STEEL_D, "Metal", near)
 	box(out, "TrainUnder", "Block", 0, 2, V + 0.6, CAR_W - 1, 3.6, 1, FRAME, "Metal", { lod = "near", solid = true })
@@ -704,7 +704,7 @@ local function carriage(out: Out, k: number)
 			box(out, "CarPillar", "Block", u, DECK + 5.5, v + 3.64, 0.42, 3.8, 1.9, STEEL, "Metal", { lod = "near", solid = true })
 		end
 		box(out, "CarPillar", "Block", u, DECK + 5.5, v0 + 0.55, 0.42, 3.8, 1.1, STEEL, "Metal", { lod = "near", solid = true })
-		box(out, "CarGutter", "Block", s * (W / 2 - 0.1), ROOF - 0.4, mid, 0.6, 0.4, CAR_L, FRAME, "Metal", near)
+		box(out, "CarGutter", "Block", s * (W / 2 - 0.04), ROOF - 0.4, mid, 0.6, 0.4, CAR_L, FRAME, "Metal", near)
 	end
 	carEnd(out, v0, -1, not roofed, roofed and k > 1, k == 1)
 	carEnd(out, v1, 1, not roofed, false, false)
@@ -777,7 +777,7 @@ local function carriage(out: Out, k: number)
 	-- The plates between it and the next, rails either side.
 	if k < Station.CARS then
 		local g = v1 + GAP / 2
-		box(out, "GapPlate", "Block", 0, DECK - 0.15, g, 7, 0.3, GAP + 0.6, "#50575b", "DiamondPlate", { lod = "near", solid = true })
+		box(out, "GapPlate", "Block", 0, DECK - 0.18, g, 7, 0.3, GAP + 0.6, "#50575b", "DiamondPlate", { lod = "near", solid = true })
 		for _, s in { -1, 1 } do
 			box(out, "GapRail", "Block", s * 3.3, DECK + 3, g, 0.3, 0.3, GAP, "#c9a227", "Metal", { lod = "near", solid = true })
 			box(out, "GapGuard", "Block", s * 3.3, DECK + 1.5, g, 0.15, 3, GAP, "#2d3234", "Metal", { lod = "near", solid = true, t = 0.35 })
@@ -799,7 +799,7 @@ local function train(): Out
 	for v = v0, v1 - 1, 42 do
 		bore(out, v, math.min(v1, v + 42), THALF, TSIDE, TCROWN, false)
 	end
-	box(out, "TunnelBed", "Block", 0, -2, (v0 + v1) / 2, THALF * 2 + 6, 4, v1 - v0, BALLAST, "Pebble", near)
+	box(out, "TunnelBed", "Block", 0, -2, (v0 + v1) / 2, THALF * 2 + 6, 4, v1 - v0 - 0.1, BALLAST, "Pebble", near)
 	for _, s in { -1, 1 } do
 		box(out, "Rail", "Block", s * 3.9, 0.62, (v0 + v1) / 2, 0.42, 0.55, v1 - v0, RAIL, "Metal", near)
 	end
@@ -893,7 +893,7 @@ local function cab(): Out
 	box(out, "PhotoFace", "Block", 5, DECK + 3.6, 7.9, 1, 1.2, 0.1, "#cdb98f", "SmoothPlastic", { lod = "near", rx = 0.2 })
 	post(out, "Flask", 4, DECK + 2.85, 7.4, 1.2, 0.6, "#a5402f", "Metal", near)
 	-- Behind you, the bulkhead with the ladder you came down.
-	box(out, "CabBack", "Block", 0, DECK + 5.6, -6, W, 11.6, 0.5, "#4f6f61", "Metal", { lod = "near", solid = true })
+	box(out, "CabBack", "Block", 0, DECK + 5.6, -6, W - 0.1, 11.6, 0.5, "#4f6f61", "Metal", { lod = "near", solid = true })
 	for k = 0, 8 do
 		box(out, "CabRung", "Block", 0, DECK + 1 + k * 1.2, -5.4, 2.8, 0.3, 0.4, "#c9a227", "Metal", near)
 	end

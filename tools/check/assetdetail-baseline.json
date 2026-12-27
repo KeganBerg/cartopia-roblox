@@ -190,5 +190,11 @@
     "perObject": 10.75,
     "materials": 15,
     "colours": 130
+  },
+  "station13": {
+    "bare": 0,
+    "perObject": 13.51,
+    "materials": 15,
+    "colours": 150
   }
 }

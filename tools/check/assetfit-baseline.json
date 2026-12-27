@@ -158,5 +158,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 2
+  },
+  "station13": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 26
   }
 }
