@@ -448,7 +448,7 @@ function Cases.wordCard(ctx: any, preset: { number }?)
 		local b = Ui.new("TextButton", { Name = `Row{k}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(CW, RH - 8), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#c6b88f")) })
 		local tile = Ui.new("Frame", { Name = "Tile", Position = UDim2.fromOffset(5, 4), Size = UDim2.fromOffset(RH - 16, RH - 16), BackgroundColor3 = Color3.fromHex(if (letters[k] or "") ~= "" then "#8c1c1c" else "#b9bcc2"), Parent = b }, { Ui.corner(8) })
 		Ui.text({ Name = "Letter", Text = if (letters[k] or "") ~= "" then letters[k] else "?", TextSize = 27, TextColor3 = WHITE, Size = UDim2.fromScale(1, 1), Parent = tile })
-		local name = Ui.text({ Text = if stations[k] then stations[k].name else "", Body = true, TextSize = 23, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -150, 1, 0), Parent = b })
+		local name = Ui.text({ Text = if stations[k] then stations[k].name else "", Body = true, TextSize = 23, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 2), Size = UDim2.new(1, -150, 1, 0), Parent = b })
 		Ui.text({ Name = "Time", Text = times[k] or "", TextSize = 26, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0, 90, 1, 0), Parent = b })
 		tiles[k] = { b = b, l = name }
 		b.Activated:Connect(function()
