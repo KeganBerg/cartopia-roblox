@@ -48,7 +48,7 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
   ], 5)
   k.add('paint', loft.geometry({ capFront: true, capBack: true }))
   const S = new Surface(k, loft, 5, 3)
-  TOPS[id] = S
+  TOPS[id] = { y: (x, z) => S.y(x, z), back: cf + 0.065 }
   const patch = (part: Part, xa: number, xb: number, za: number, zb: number, out: number, n = 6, m = 8) =>
     k.add(part, sheet(range(m).map((v) => range(n).map((u) => { const x = xa + (xb - xa) * u, z = za + (zb - za) * v; return [x, S.y(x, z) + out, z] as V3 })), [0, 1, 0]))
 

@@ -330,6 +330,7 @@ return function(test)
 		local two = Catalog.MODELS["cw:43"]
 		expectEq(#two, 8, "core, front, back, hood and two-tone")
 		expectEq(two[7], 8, "the hood after the back")
+		expectEq(Catalog.HOOD_PARTS["cw:43"][1], 7, "and known as the hood's, for custom panel paint")
 		expectEq(Catalog.LOOKS[two[8][12]].tone, "#212121", "the two-tone in the second color")
 		expectEq(base["kit:cw_hatch_f:tone:split"][1][12], 1, "the shop's own piece is left alone")
 		expectEq(table.concat(Catalog.MOD_DROPS["cw:43"].cowl, ","), "1,7", "a hood mod takes the hood's place")

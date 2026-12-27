@@ -172,6 +172,13 @@ local function draw(model: string, b: any)
 		end
 		Catalog.MOD_DROPS[model] = drops
 	end
+	-- (The hood's own pieces, a scoop say: a hood in custom panel paint colors them too, Models/Panels.)
+	Catalog.HOOD_PARTS = Catalog.HOOD_PARTS or {}
+	local hoodParts = {}
+	for i = 1, #hood do
+		hoodParts[i] = #core + #front + #back + i
+	end
+	Catalog.HOOD_PARTS[model] = hoodParts
 	-- Trim: the core's own, then the front's, back's and hood's, moved past the parts before them.
 	local TRIM = Catalog.TRIM
 	if TRIM then

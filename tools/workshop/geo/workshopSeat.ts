@@ -2,9 +2,10 @@
 // game's src/scene/workshopSeat.ts and has CarMods.tsx call seatMods). The game's mods are drawn for a
 // box car's flat hood; these hoods fall away to the nose and the sides, so each hood mod is brought down
 // onto the hood and leant with it.
-import type { BufferGeometry } from 'three'
+import { CylinderGeometry, type BufferGeometry } from 'three'
 
-type Top = { y: (x: number, z: number) => number }
+// (back: where the hood's shut line runs in front of the windshield)
+type Top = { y: (x: number, z: number) => number; back: number }
 
 // The top of each lofted body, by car, as it was last drawn.
 export const TOPS: Record<string, Top> = {}
@@ -38,8 +39,17 @@ const LAID = ['vented', 'louvres']
 
 export function seatMods(model: string | undefined, id: string, slot: string | undefined, hoodTop: number, parts: Record<string, BufferGeometry[]>) {
   const S = model ? TOPS[model] : undefined
+  // Tail pipes get a dark bore (the game's own are drawn with closed ends).
+  if (S && (id === 'twintips' || id === 'quadtips')) for (const g of parts.chrome) {
+    g.computeBoundingBox()
+    const { min, max } = g.boundingBox!
+    parts.carbon.push(new CylinderGeometry((max.x - min.x) * 0.38, (max.x - min.x) * 0.38, 0.003, 16).rotateX(Math.PI / 2).translate((min.x + max.x) / 2, (min.y + max.y) / 2, min.z - 0.0008))
+  }
   if (!S || slot !== 'hood') return
   const all = Object.values(parts).flat()
+  // On a short hood it moves up to clear the wipers behind the hood's back edge.
+  const rear = Math.min(...all.map((g) => { g.computeBoundingBox(); return g.boundingBox!.min.z }))
+  if (rear < S.back + 0.006) for (const g of all) g.translate(0, 0, S.back + 0.006 - rear)
   for (const list of LAID.includes(id) ? all.map((g) => [g]) : [all]) {
     if (!list.length) continue
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]
