@@ -12,6 +12,8 @@ local RunService = game:GetService("RunService")
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InView = require(script.Parent:WaitForChild("InView"))
+local PastWear = require(script.Parent:WaitForChild("PastWear")) :: any
+local Past = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Past")) :: any
 
 local InsidePeople = {}
 
@@ -97,6 +99,8 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 	end
 	local taken: { [any]: boolean } = {}
 	local people: { Who } = {}
+	-- (In the Velora of 1955 everyone's dressed for it: client/PastWear.)
+	local past = Past.near(frame.Position.X, frame.Position.Z)
 	for i, sp in order do
 		-- (Someone of a quest's own stands here: Old Bertil, client/Vale.)
 		if sp.dress == "quest" then
@@ -120,7 +124,7 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 			p.look.hat = "#f9b90f"
 			p.look.shorts = false
 		end
-		local fig = TownLife.figure(p, model)
+		local fig = if past then PastWear.figure(if sp.role == "staff" then PastWear.staff(model.Name) else PastWear.guest(seed * 7 + i), seed + i, model) else TownLife.figure(p, model)
 		for _, x in fig.model:GetDescendants() do
 			if x:IsA("BasePart") then
 				x.CanCollide = false
@@ -233,6 +237,19 @@ local function poseOf(w: Who, t: number): any
 		legs = legs,
 		arms = arms,
 	}
+end
+
+-- Everyone posed once where they are, for a picture (tools/emulate).
+function InsidePeople.once(eye: Vector3)
+	local list: { BasePart }, cfs: { CFrame } = {}, {}
+	for _, g in groups do
+		for _, w in g.people do
+			TownLife.pose(w.fig, w.base, poseOf(w, 3), eye, list, cfs)
+		end
+	end
+	for i, p in list do
+		p.CFrame = cfs[i]
+	end
 end
 
 function InsidePeople.start()

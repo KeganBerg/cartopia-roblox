@@ -60,6 +60,9 @@ local DesertHQ = require(Shared:WaitForChild("DesertHQ")) :: any
 local DesertCover = require(Shared:WaitForChild("DesertCover")) :: any
 local DesertQuests = require(Shared:WaitForChild("DesertQuests")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
+local Past = require(Shared:WaitForChild("Past")) :: any
+local Route55 = require(Shared:WaitForChild("Route55")) :: any
+local PastTown = require(Shared:WaitForChild("PastTown")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -115,6 +118,11 @@ local CITY_MID, CITY_OUT_MID = 2600, 2800
 -- small under the towers, and the street's core stands in for them: client/Horizon.city.)
 local ROW_MID, ROW_OUT_MID = 1500, 1650
 local ROW_MID_LOW, ROW_OUT_MID_LOW = 800, 900
+-- A spot that says how close its detail is worth building (Farm.close: the old town's, whose streets
+-- are all shops) drops it this much further out, and on phones builds it only this share as near.
+local CLOSE_OUT, CLOSE_LOW = 50, 0.65
+-- The hills right round a place far from the rest of the world: their plain shapes from anywhere in it.
+local HILL_MID, HILL_OUT_MID = 2600, 2800
 -- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
 -- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
 local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
@@ -147,6 +155,7 @@ type Farm = {
 	outMid: number?,
 	rows: boolean?, -- a low street's shop buildings (ROW_MID, closer on phones)
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
+	close: number?, -- how near its detail is built, if nearer than NEAR (CLOSE_LOW on phones)
 	wide: boolean?, -- a wide landmark block: its fine pieces from further off (WIDE_FINE)
 	valley: boolean?, -- in the Lost Valley, shut in by its cliffs: only while the player's in there too
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
@@ -740,6 +749,12 @@ function Farmland.start()
 				table.insert(places, (require(Shared:WaitForChild(name)) :: any).spots())
 			end
 		end
+		if Past.OPEN then
+			-- The road to 1955 (shared/Route55), and Velora as it was then (shared/PastTown), far off
+			-- from it all.
+			table.insert(places, Route55.spots())
+			table.insert(places, PastTown.spots())
+		end
 		for _, list in places do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
@@ -752,9 +767,11 @@ function Farmland.start()
 					moving = {},
 					city = s.city,
 					wide = s.wide,
-					midAt = if s.far then math.huge else nil,
-					outMid = if s.far then math.huge else nil,
+					close = s.close,
+					midAt = if s.far then math.huge elseif s.hill then HILL_MID else nil,
+					outMid = if s.far then math.huge elseif s.hill then HILL_OUT_MID else nil,
 					valley = s.valley,
+					tag = s.tag,
 				})
 			end
 		end
@@ -820,6 +837,10 @@ function Farmland.start()
 		local function wantsNear(f: Farm, d: number): boolean
 			if f.city and low then
 				return if f.near then d < CITY_OUT_NEAR_LOW else d < CITY_NEAR_LOW
+			end
+			if f.close then
+				local at = if low then f.close * CLOSE_LOW else f.close
+				return d < (if f.near then at + CLOSE_OUT else at)
 			end
 			return if f.near then d < OUT_NEAR else d < NEAR
 		end
