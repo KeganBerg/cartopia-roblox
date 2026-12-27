@@ -2,7 +2,8 @@
 -- The tracker of a far place's hidden finds (shared/Finds), opened by its counter (client/Finds):
 -- pictures and big text, few words (Kegan: island menus): the count and a bar, the exact prize for
 -- all of them as tiles (the coins, the gems, the title, the paint's own swatch), then each area
--- with a hint for every one, the found ones ticked. Panels/Shells and Panels/Nuggets are its two.
+-- with a hint for every one, the found ones ticked. Panels/Shells, Panels/Nuggets
+-- and Panels/Globes are lists; Panels/Postcards is an album.
 
 local Players = game:GetService("Players")
 
@@ -26,6 +27,9 @@ export type Def = {
 	chip: string, -- an area's count's pill, and its letters
 	chipInk: string,
 	bar: { string }, -- the bar's gradient
+	-- Draws a found one in `parent`, `w` wide and two thirds as tall: then each area's are kept as an
+	-- album, two to a row, instead of a list of hints (client/Panels/Postcards).
+	album: ((parent: Instance, s: any, w: number) -> ())?,
 }
 
 -- One prize tile: its picture over its words.
@@ -36,6 +40,44 @@ local function tile(def: Def, parent: Instance, order: number, kind: string, ico
 	})
 	RewardPic.draw(kind, icon, t, 58, UDim2.new(0.5, 0, 0, 42), 3)
 	Ui.text({ Text = words, TextSize = 16, TextColor3 = Ui.INK, Position = UDim2.new(0, 4, 1, -30), Size = UDim2.new(1, -8, 0, 24), Parent = t })
+end
+
+-- An area's finds as an album: each found one's picture, or a blank to fill, its hint under it.
+local function album(def: Def, card: Instance, area: string, have: { [string]: boolean })
+	local W, H = 236, 157
+	local grid = Ui.new("Frame", { Name = "Album", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = card }, {
+		Ui.new("UIGridLayout", {
+			CellSize = UDim2.fromOffset(W, H + 50),
+			CellPadding = UDim2.fromOffset(16, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+	for i, s in def.set.LIST do
+		if s.area == area then
+			local yes = have[s.id] == true
+			local cell = Ui.new("Frame", { Name = s.id, LayoutOrder = i, BackgroundTransparency = 1, Parent = grid })
+			if yes then
+				(def.album :: any)(cell, s, W)
+			else
+				local blank = Ui.new("Frame", { Name = "Blank", Size = UDim2.fromOffset(W, H), BackgroundColor3 = Color3.fromHex(def.tile), Parent = cell }, { Ui.corner(8), Ui.stroke(2.5, Color3.fromHex(def.edge)) })
+				Ui.text({ Text = "?", TextSize = 64, TextColor3 = Color3.fromHex(def.edge), Size = UDim2.fromScale(1, 1), Parent = blank })
+			end
+			Ui.text({
+				Name = "Hint",
+				Text = s.hint,
+				Body = true,
+				Weight = "heavy",
+				TextSize = 17,
+				TextColor3 = if yes then GREEN else Ui.INK,
+				TextWrapped = true,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				Position = UDim2.fromOffset(0, H + 6),
+				Size = UDim2.new(1, 0, 0, 42),
+				Parent = cell,
+			})
+		end
+	end
 end
 
 function FindsPanel.open(def: Def, ctx: any): Instance
@@ -71,7 +113,7 @@ function FindsPanel.open(def: Def, ctx: any): Instance
 	})
 	local row = Ui.new("Frame", { Name = "Prizes", Position = UDim2.fromOffset(12, 88), Size = UDim2.new(1, -24, 0, 116), BackgroundTransparency = 1, Parent = top }, {
 		Ui.new("UIGridLayout", {
-			CellSize = UDim2.new(0.25, -8, 1, 0),
+			CellSize = UDim2.new(if set.PRIZE.title then 0.25 else 1 / 3, -8, 1, 0),
 			CellPadding = UDim2.fromOffset(10, 0),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -80,7 +122,9 @@ function FindsPanel.open(def: Def, ctx: any): Instance
 	local P = set.PRIZE
 	tile(def, row, 1, "coin", "💰", Ui.commas(P.coins))
 	tile(def, row, 2, "bucks", "💎", Ui.commas(P.gems))
-	tile(def, row, 3, "title", "👑", P.title)
+	if P.title then
+		tile(def, row, 3, "title", "👑", P.title)
+	end
 	tile(def, row, 4, "skin:" .. P.skin, "🎨", P.skinName)
 
 	-- ── Every one, by area ─────────────────────────────────────────────────────────────────
@@ -96,6 +140,10 @@ function FindsPanel.open(def: Def, ctx: any): Instance
 		Ui.text({ Text = `{set.ICONS[area] or def.icon} {area}`, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -90, 1, 0), Parent = headRow })
 		local chip = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(76, 32), BackgroundColor3 = if got == of then GOLD else Color3.fromHex(def.chip), Parent = headRow }, { Ui.round() })
 		Ui.text({ Text = `{got}/{of}`, TextSize = 20, TextColor3 = if got == of then Ui.INK else Color3.fromHex(def.chipInk), Size = UDim2.fromScale(1, 1), Parent = chip })
+		if def.album then
+			album(def, card, area, have)
+			continue
+		end
 		local j = 0
 		for _, s in set.LIST do
 			if s.area == area then

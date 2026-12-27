@@ -495,6 +495,7 @@ function Run.clear()
 	PastLife.extra.truck = nil
 	PastLife.hidden[Case.RIGHT_TRUCK] = nil
 	player:SetAttribute("PastLate", nil :: any)
+	PastLife.crowd, PastLife.watch = false, nil
 end
 
 -- The server's answers (server/PastCase).
@@ -554,6 +555,31 @@ function Run.column(): (boolean, Vector3?)
 	return false, nil
 end
 
+-- The crowd along Main Street, all eyes on the Tomorrow: a cheer goes up as she pulls away and again
+-- halfway down.
+local cheered = 0
+local function cheer()
+	local ch = player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if whereabouts() == "start" then
+		cheered = 0
+		PastLife.watch = if tomorrow then tomorrow.model:GetPivot().Position else nil
+		return
+	end
+	if not root then
+		return
+	end
+	PastLife.watch = root.Position
+	local a = Past.toTown(root.Position.X, root.Position.Z)
+	local due = if a > 200 then 2 elseif a > 100 then 1 else 0
+	if due > cheered then
+		cheered = due
+		pcall(function()
+			(require(script.Parent:WaitForChild("PlaceSounds")) :: any).call("cheer", nil, 0.7)
+		end)
+	end
+end
+
 function Run.step(dt: number)
 	if not folder then
 		return
@@ -584,9 +610,11 @@ function Run.step(dt: number)
 	elseif step == "home" then
 		-- (They've cleared the street for her.)
 		PastLife.cleared = "all"
+		cheer()
 	elseif PastLife.cleared then
 		PastLife.cleared = nil
 	end
+	PastLife.crowd = step == "home"
 	stand()
 	-- (Near midnight for them, whatever the evening's clock says.)
 	local late = race ~= nil or step == "stage" or step == "home"

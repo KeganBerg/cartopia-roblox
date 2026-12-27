@@ -66,6 +66,7 @@ type Soul = {
 	base: CFrame,
 	shown: boolean,
 	clear: number, -- how see-through they're drawn just now
+	age: number?, -- one of the crowd for the drive home: how long they've been out
 }
 
 -- Set by client/PastRun: anything else in the streets that traffic stops for, by name ({ x, z, r });
@@ -74,6 +75,9 @@ type Soul = {
 PastLife.extra = {} :: { [string]: { x: number, z: number, r: number } }
 PastLife.hidden = {} :: { [number]: boolean }
 PastLife.cleared = nil :: string?
+-- Set by client/PastRun too: the town's out along Main Street to see the Tomorrow off.
+PastLife.crowd = false
+PastLife.watch = nil :: Vector3? -- what they're all looking at
 
 local rides: { Ride } = {}
 local stills: { Still } = {}
@@ -162,6 +166,39 @@ local function buildCars(parent: Folder)
 			task.wait()
 		end
 	end
+end
+
+-- The crowd for the drive home, made when it's called out and gone when it isn't.
+local crowded = false
+local function crowd(parent: Folder)
+	if PastLife.crowd == crowded then
+		return
+	end
+	crowded = PastLife.crowd
+	if not crowded then
+		for i = #souls, 1, -1 do
+			if souls[i].age then
+				souls[i].fig.model:Destroy()
+				table.remove(souls, i)
+			end
+		end
+		return
+	end
+	task.spawn(function()
+		local phone = Detail.low()
+		for i, s in Life.CROWD do
+			if not phone or s.phone then
+				local fig = PastWear.figure(s.who, s.seed, parent, s.size, nil, false)
+				table.insert(souls, { s = s, fig = fig, phase = s.seed * 1.7 % 20, last = -1, go = 0, base = HIDDEN, shown = true, clear = 0, age = 0 })
+			end
+			if i % 3 == 0 then
+				task.wait()
+				if not crowded or folder ~= parent then
+					return
+				end
+			end
+		end
+	end)
 end
 
 local function buildPeople(parent: Folder)
@@ -356,6 +393,20 @@ local function manner(does: string, holds: string?, k: number): any
 		pose.arms[1] = if g and math.sin(k * 0.9) > 0 then arm(-1, 0.7 - beat, 0.05) else pose.arms[1]
 		pose.nod = math.max(0, math.sin(k * 2.2)) * 0.1
 		pose.look = math.sin(k * 0.8) * 0.12
+	elseif does == "cheer" then
+		-- Both arms up, bouncing on their toes.
+		local hop = math.abs(math.sin(k * 4.2))
+		pose.arms = { arm(-1, 2.75 + math.sin(k * 8.4) * 0.16, 0.24), arm(1, 2.75 - math.sin(k * 8.4) * 0.16, 0.24) }
+		pose.hip = LEG + hop * 0.05
+		pose.nod = -0.1
+	elseif does == "wave" then
+		pose.arms[2] = arm(1, 2.8, 0.18 + math.sin(k * 6.5) * 0.3)
+		pose.arms[1] = arm(-1, 0.05, 0.1)
+		pose.lean = math.sin(k * 1.3) * 0.03
+	elseif does == "clap" then
+		local c = math.abs(math.sin(k * 6))
+		pose.arms = { arm(-1, 1.25, -0.42 + c * 0.3), arm(1, 1.25, -0.42 + c * 0.3) }
+		pose.nod = math.sin(k * 3) * 0.05
 	elseif does == "point" then
 		local up = math.sin(k * 0.45) > -0.35
 		pose.arms[2] = if up then arm(1, 1.45 + math.sin(k * 2.3) * 0.04, 0) else arm(1, 0.1, 0.1)
@@ -434,6 +485,15 @@ local function drawSoul(o: Soul, t: number, dt: number, eye: Vector3, reach: num
 			return
 		end
 		-- (Coming and going with the crowd: a soft fade rather than a pop.)
+		if o.age then
+			-- The crowd turn to follow her as she goes by.
+			o.age += dt
+			here = math.min(here, o.age / 0.8)
+			local to = o.base:PointToObjectSpace(PastLife.watch or eye)
+			local turn = math.clamp(math.atan2(to.X, to.Z), -1.1, 1.1)
+			o.go += (turn - o.go) * math.min(1, dt * 5)
+			o.base *= CFrame.Angles(0, o.go, 0)
+		end
 		local clear = 1 - here
 		if clear ~= o.clear then
 			o.clear = clear
@@ -477,6 +537,7 @@ local function clearAway()
 	table.clear(rides)
 	table.clear(stills)
 	table.clear(souls)
+	crowded = false
 end
 
 -- One frame of it (`eye` the camera's position, default the current camera's). Returned for
@@ -505,6 +566,9 @@ function PastLife.attach(): (rawDt: number, eye: Vector3?) -> ()
 		end
 		local dt = math.min(rawDt, 0.1)
 		local t = PastLife._now()
+		if peopled and not building then
+			crowd(f)
+		end
 		driveCars(t, dt, eye)
 		local list, cfs = {}, {}
 		local reach = if Detail.low() then FOLK_FAR_LOW else FOLK_FAR

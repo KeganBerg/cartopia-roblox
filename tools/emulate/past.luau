@@ -114,6 +114,10 @@ if process.env.RUN then
 		for _ = 1, 10 do
 			frame(0.1)
 		end
+	elseif clue == "home" then
+		for _ = 1, 40 do
+			frame(0.1)
+		end
 	elseif clue == "race" then
 		local ch = Instance.new("Model")
 		local root = Instance.new("Part")
