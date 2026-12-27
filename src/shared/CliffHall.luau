@@ -135,6 +135,24 @@ function Hall.tunnel(): Out
 	for i = 0, 5 do
 		box(out, "TunnelFloor", "Block", 0, -1, (i + 0.5) * len / 6, 2 * W, 2, len / 6 - 0.12, if i % 2 == 0 then CONC else CONC_L, "Concrete", SOLID)
 	end
+	-- A concrete collar just inside the rock, so the way in has a finished edge.
+	for _, q in { -1, 1 } do
+		box(out, "Collar", "Block", q * (W + 3), (H + 3) / 2, 3.2, 7, H + 3, 3, CONC_D, "Concrete", SOLID)
+		box(out, "CollarLamp", "Block", q * (W - 0.7), H / 2 + 2, 1.8, 0.5, 10, 0.8, WARM, "Neon")
+	end
+	box(out, "Collar", "Block", 0, H + 2.6, 3.3, 2 * W + 13, 5, 3.2, CONC_D, "Concrete", SOLID)
+	-- Two steel doors across its far end ("leaf:-1" and "leaf:1"), which slide into the walls.
+	for _, q in { -1, 1 } do
+		local tag = `leaf:{q}`
+		local v = Hall.V0 - 6
+		local mid = q * W / 2
+		box(out, "Leaf", "Block", mid, H / 2, v, W - 0.1, H - 0.3, 1.4, STEEL_D, "Metal", { tag = tag })
+		for i = 0, 3 do
+			box(out, "LeafPanel", "Block", mid, 3.6 + i * 6.2, v - 0.8, W - 2.6, 5, 0.4, if i % 2 == 0 then STEEL else "#5c6573", "Metal", { tag = tag })
+		end
+		box(out, "LeafEdge", "Block", q * 0.75, H / 2, v - 0.85, 1.1, H - 0.8, 0.5, YELLOW, "Metal", { tag = tag })
+		box(out, "LeafLamp", "Block", q * 3.2, H / 2 + 9, v - 1.1, 2.2, 0.9, 0.3, BLUE, "Neon", { tag = tag })
+	end
 	box(out, "TunnelBed", "Block", 0, -2.6, len / 2, 2 * W + 6, 1.1, len, CONC_D, "Concrete", SOLID)
 	for _, q in { -1, 1 } do
 		for i = 0, 3 do
@@ -390,6 +408,15 @@ function Hall.road(): Out
 	straight(R.side, R.r + 0.25, R.side, R.top - R.r)
 	bend(R.side - R.r, R.top - R.r, 0)
 	straight(R.side - R.r, R.top, R.to, R.top)
+	-- Its two ends, finished: a striped ramp up onto it off the floor, and up on the ceiling a
+	-- buffer with a lamp at each side.
+	local on = box(out, "RoadRamp", "Wedge", R.from - 2.2, 0.12, R.v, 2 * R.half, 0.25, 4.4, YELLOW, "DiamondPlate")
+	on.ry = HALF_PI
+	box(out, "RoadBuffer", "Block", R.to - 0.9, R.top - 1.6, R.v, 1.8, 4.4, 2 * R.half + 1, YELLOW, "Metal")
+	for _, q in { -1, 1 } do
+		box(out, "RoadBufferPost", "Block", R.to - 0.6, R.top + 4, R.v + q * (R.half - 1), 1.6, 9, 1.6, STEEL_D, "Metal")
+		box(out, "RoadBufferLamp", "Ball", R.to - 1, R.top - 4.6, R.v + q * (R.half - 1), 1.6, 1.6, 1.6, BLUE, "Neon")
+	end
 	-- What holds it: brackets to the wall, hangers from the roof.
 	for _, y in { 32, 52, 72 } do
 		for _, q in { -7, 7 } do
@@ -434,6 +461,12 @@ function Hall.wheel(): Out
 		lip.ry = HALF_PI
 		local eye = box(out, "SocketEye", "Cylinder", u, y, C.v - 3.8, 0.3, 3.8, 3.8, "#10151d", "SmoothPlastic", { tag = "socket:" .. i })
 		eye.ry = HALF_PI
+	end
+	-- Two floodlights at its foot, on whether it's awake or not.
+	for _, q in { -1, 1 } do
+		box(out, "FloodBox", "Block", C.u + q * 18, 1.1, C.v - 9, 3.4, 2.2, 2.2, IRON, "Metal")
+		local f = box(out, "FloodLamp", "Block", C.u + q * 18, 2.4, C.v - 9, 2.8, 0.4, 1.6, WARM, "Neon")
+		f.light = { range = 60, brightness = 2.2, colour = WARM }
 	end
 	-- Its pedestal, with feet and hazard edges.
 	box(out, "WheelFoot", "Block", C.u, 2, C.v, 26, 4, 14, CONC_D, "Concrete", SOLID)

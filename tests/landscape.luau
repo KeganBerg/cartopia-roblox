@@ -36,6 +36,26 @@ return function(test)
 		assert(Landscape.clearing(Landscape.labTrackX(5600), 5600), "nothing grows on it")
 	end)
 
+	test("landscape: the rim's hidden wall is open at the lab's mouth, and nowhere else", function()
+		local L = Landscape.LAB
+		local crossed, whole, left = 0, 0, 0
+		for _, w in Landscape.rimWall() do
+			local long = math.sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+			whole += long
+			for _, c in Landscape.labOpened(w) do
+				left += math.sqrt((c[3] - c[1]) ^ 2 + (c[4] - c[2]) ^ 2)
+				if c[2] > 5700 and math.min(c[1], c[3]) < L.x + L.HALF and math.max(c[1], c[3]) > L.x - L.HALF then
+					crossed += 1
+				end
+			end
+		end
+		assert(crossed == 0, "the way in is walled up")
+		assert(math.abs(whole - left - 2 * (L.HALF + 4)) < 3, `{whole - left} studs open`)
+		-- And the rock itself stands there until it's opened.
+		assert(Landscape.labBore(L.x, L.face + 4) == nil and Landscape.labSkin(L.x, L.face + 4), "solid at the face")
+		assert(Landscape.labBore(L.x, L.face + 14) == L.floor, "hollow behind it")
+	end)
+
 	test("landscape: level beside the ring road and at the world's edge", function()
 		for k = 0, 199 do
 			local a = k / 200 * 2 * math.pi

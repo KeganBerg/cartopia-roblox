@@ -1,7 +1,7 @@
 --!strict
--- What moves in the cliff lab (client/CliffLab): the rock that hides its mouth, and the slate truck
--- that drives into it at night. Pieces in shared/IslandKit's shape. The rock's are in the hall's own
--- frame (shared/CliffHall); the truck's round (0, 0, 0) on the road under its middle, nose to -v.
+-- Round the cliff lab's mouth (client/CliffLab): the ruts and stones in front of the rock, and the
+-- slate truck that drives into it at night. Pieces in shared/IslandKit's shape. The ruts are in the
+-- hall's own frame (shared/CliffHall); the truck's round (0, 0, 0) on the road under its middle, nose to -v.
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -21,36 +21,30 @@ local PI = math.pi
 local HALF_PI = PI / 2
 local box: (...any) -> any, rod: (...any) -> any = Kit.box, Kit.rod
 
-Props.SINK = 46 -- how far down the rock goes to let you by
-
--- The rock over the mouth: craggy slabs, wider and taller than the way in behind them.
-function Props.rock(): Out
-	local out: Out = {}
-	Hall.rockWall(out, "u", -7, -26, 26, -2, 40, 1, 131)
-	-- Crags on its face and rubble at its foot, so it reads as cliff and not as a door.
-	local crags = { { -15, 9, 9, 12 }, { -4, 25, 12, 9 }, { 11, 15, 10, 14 }, { 17, 31, 9, 10 }, { -18, 30, 8, 11 }, { 3, 7, 11, 8 } }
-	for i, c in crags do
-		local h1, h2 = Kit.hash(i, 5), Kit.hash(i, 9)
-		local p = box(out, "Crag", "Block", c[1], c[2], -7.5, c[3], c[4], 4 + 2 * h1, ({ "#6f7079", "#64666f", "#7b7b83", "#5d5f69" })[i % 4 + 1], "Slate", { solid = true })
-		p.ry, p.rz = (h1 - 0.5) * 0.6, (h2 - 0.5) * 0.7
-	end
-	return out
-end
--- What stays put in front of it: tyre tracks that run straight into the cliff, and fallen stones.
+-- In front of the rock: two ruts worn by tyres that run straight into the cliff, fading out down
+-- the track, and stones fallen from the face.
 function Props.tracks(): Out
 	local out: Out = {}
+	local N = 14
 	for _, q in { -3.4, 3.4 } do
-		for i = 0, 9 do
-			local p = box(out, "TyreTrack", "Block", q + 0.25 * math.sin(i * 1.7), 0.04, -10 - i * 6, 1.5, 0.14, 6.1, "#3a332b", "Ground")
-			p.ry = 0.03 * math.sin(i * 2.3)
-			for k = -1, 1 do
-				box(out, "TyreTread", "Block", q + 0.25 * math.sin(i * 1.7), 0.09, -10 - i * 6 + k * 2, 1.4, 0.1, 0.35, "#2a241e", "Ground", { lod = "fine" })
+		for i = 0, N - 1 do
+			local v = -1.5 - i * 2.5
+			local p = box(out, "TyreTrack", "Block", q + 0.2 * math.sin(i * 0.7), 0.03, v, 1.5, 0.1, 2.52, "#5a4c3d", "Ground")
+			p.t = 0.15 + 0.75 * (i / (N - 1)) ^ 1.5
+			if i < N - 4 then
+				local k = box(out, "TyreTread", "Block", q + 0.2 * math.sin(i * 0.7), 0.06, v, 1.3, 0.08, 0.4, "#463a2e", "Ground", { lod = "fine" })
+				k.t = p.t
 			end
 		end
 	end
-	for i, s in { { -24, -13, 3.4 }, { -28, -18, 2.2 }, { 24, -12, 3.9 }, { 29, -17, 2.4 }, { 21, -19, 1.4 }, { -20, -20, 1.6 } } do
-		local p = box(out, "FallenStone", "Block", s[1], s[3] * 0.32, s[2], s[3] * 1.2, s[3], s[3], ({ "#6f7079", "#7b7b83", "#64666f" })[i % 3 + 1], "Slate", { solid = true })
-		p.ry, p.rz = i * 1.1, 0.25 * math.sin(i * 2)
+	for i, s in { { -24, -10, 5 }, { -28.5, -13, 3 }, { -21.5, -14, 1.8 }, { 24.5, -10, 5.6 }, { 29.5, -13.5, 3.4 }, { 21, -14.5, 1.7 }, { 32, -9, 4 }, { -33, -9, 4.4 } } do
+		-- (Lumps of three, so none is a plain ball or a cube.)
+		for k = 0, 2 do
+			local h1, h2 = Kit.hash(i, k * 3 + 1), Kit.hash(i, k * 3 + 2)
+			local z = s[3] * (1 - 0.22 * k)
+			local p = box(out, "FallenStone", "Block", s[1] + (h1 - 0.5) * z * 0.5, z * 0.22, s[2] + (h2 - 0.5) * z * 0.5, z * 1.15, z * 0.8, z * 0.9, ({ "#97959a", "#8b898d", "#a5a4a6" })[(i + k) % 3 + 1], "Slate", { solid = k == 0 })
+			p.ry, p.rz, p.rx = i * 1.1 + k * 1.3, (h1 - 0.5) * 1.1, (h2 - 0.5) * 1.1
+		end
 	end
 	return out
 end

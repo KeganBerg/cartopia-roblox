@@ -410,7 +410,7 @@ function GetIn.exit()
 	end
 	if locked() then
 		if RaceLock.active() then
-			hint("🏁 You're in a race! Press LEAVE RACE to stop.")
+			hint(if RaceLock.word() == "LEAVE" then "🧲 Press LEAVE to go back to the hall." else "🏁 You're in a race! Press LEAVE RACE to stop.")
 		end
 		return
 	end
@@ -950,6 +950,10 @@ local function paintButtons()
 	end
 	if leaveButton then
 		leaveButton.Visible = racing and not covered
+		local label = leaveButton:FindFirstChildWhichIsA("TextLabel", true)
+		if label and racing then
+			Ui.setText(label, RaceLock.word())
+		end
 	end
 	local onFoot = not driving() and TownCamera.isWalking() and not TownCamera.isPaused() and FootExit.current() ~= nil
 	if footButton then

@@ -70,6 +70,7 @@ local player = Players.LocalPlayer
 local CAM_DIST = 30 -- studs behind the car
 local CAM_HIGH = 10 -- and above its middle
 local CAM_SWING = 4 -- how fast the camera swings round behind the car
+local pulled: number? = nil -- how far back the camera is in the cliff lab (see renderStep)
 local LOOK_AHEAD = 10
 local FOV = 70
 local MAX_BODY_PARTS = 600
@@ -584,6 +585,10 @@ local function renderStep(dt: number)
 		local turnedFrame = frame * CFrame.Angles(0, orbit, 0)
 		centre = turnedFrame.Position
 		look = turnedFrame:PointToWorldSpace(Vector3.new(0, 6, -LOOK_AHEAD))
+		if CarDrive.hooks.seat then
+			-- (A room with a place of its own for the camera: over the Phase Maze's walls.)
+			dist, high = CarDrive.hooks.seat(dist, high)
+		end
 		want = turnedFrame:PointToWorldSpace(Vector3.new(0, high, dist))
 		camY = nil
 	end
@@ -603,6 +608,18 @@ local function renderStep(dt: number)
 	end
 	if hit then
 		want = hit.Position + (from - want).Unit * 1.5
+	end
+	if frame then
+		-- Indoors, among ledges and gates: in at once, but out again gently, so what flits past
+		-- behind the car doesn't throw the view back and forth.
+		local far = (want - from).Magnitude
+		if pulled and pulled < far then
+			far = math.min(pulled + (far - pulled) * (1 - math.exp(-1.6 * dt)), far)
+			want = from + (want - from).Unit * far
+		end
+		pulled = far
+	else
+		pulled = nil
 	end
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable

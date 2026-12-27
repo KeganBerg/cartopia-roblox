@@ -31,6 +31,7 @@ export type State = {
 	feel: any, -- shared/CarFeel's state: speed, steering
 	colour: string?, -- Phase Maze: the arch it last drove through
 	top: number?, -- a top speed of its own (each stretch of the Flip Tunnel is faster)
+	lead: ((s: any) -> vector?)?, -- the way the lane runs where the car is: hands off, it follows that
 	held: boolean, -- the action button was down last step
 	events: { string }, -- what happened this step: "land", "bounce", "bigbounce", "flip", "drop", "wall"
 }
@@ -49,6 +50,7 @@ LabDrive.GLIDE = 0.6 -- and of that, while falling with the action held
 LabDrive.BOUNCE = 63 -- a plain bounce: 10 studs up
 LabDrive.BIG_BOUNCE = 88 -- held as it lands: 20 studs up
 
+LabDrive.LEAD = 5 -- how quickly a car nobody's steering comes round to its lane (Magnet Mile)
 LabDrive.SPIN = 2.6 -- how fast a bouncing car turns (radians a second)
 
 local MIDDLE = 2.5 -- the car's middle over its wheels; it turns over round this
@@ -92,6 +94,7 @@ function LabDrive.new(mode: Mode, pos: vector, fwd: vector): State
 		feel = CarFeel.new(),
 		colour = nil,
 		top = nil,
+		lead = nil,
 		held = false,
 		events = {},
 	}
@@ -181,6 +184,15 @@ end
 
 local function groundStep(s: State, dt: number, input: Input, cast: Cast)
 	s.fwd = unit(turned(s.fwd, s.up, -s.feel.turn * dt), s.fwd)
+	local lane = if s.lead and math.abs(input.steer) < 0.15 and s.feel.speed > 8 then s.lead(s) else nil
+	if lane then
+		-- Hands off the wheel it eases round to the lane, if it's more or less going that way.
+		local want = unit(onto(lane, s.up), s.fwd)
+		local a = math.atan2(vector.dot(vector.cross(s.fwd, want), s.up), vector.dot(s.fwd, want))
+		if math.abs(a) < 0.7 then
+			s.fwd = unit(turned(s.fwd, s.up, a * (1 - math.exp(-LabDrive.LEAD * dt))), s.fwd)
+		end
+	end
 	local way = slide(s, s.pos + s.up * MIDDLE, s.fwd, s.fwd * s.feel.speed, dt, cast, s.up)
 	s.pos += way * dt
 	local sky = UP * s.sky

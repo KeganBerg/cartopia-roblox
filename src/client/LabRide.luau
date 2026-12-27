@@ -25,6 +25,8 @@ local previous: any = nil
 local onEvent: ((name: string, s: any) -> ())? = nil
 local camUp, camFwd = vector.create(0, 1, 0), vector.create(0, 0, -1)
 local watch: RBXScriptConnection? = nil
+local lead: ((any) -> any)? = nil -- which way the lane runs (shared/LabDrive's lead)
+local braked = false
 local jumped = false -- just put somewhere: the camera goes straight there
 
 local params = RaycastParams.new()
@@ -79,7 +81,12 @@ local function ride(dt: number, root: BasePart, humanoid: Humanoid, throttle: nu
 		return false
 	end
 	humanoid.PlatformStand = true
-	LabDrive.step(s, dt, { throttle = throttle, steer = steer, action = CarDrive.action() }, cast)
+	if braked then
+		-- (The core's theirs: it rolls to a stop by itself.)
+		throttle, steer = 0, 0
+		s.feel.speed *= math.exp(-3.5 * dt)
+	end
+	LabDrive.step(s, dt, { throttle = throttle, steer = steer, action = CarDrive.action() and not braked }, cast)
 	put(root, humanoid)
 	CarDrive.carry(s.feel, v3(s.fwd))
 	if onEvent then
@@ -116,6 +123,12 @@ local hooks = {
 		return nil
 	end,
 	view = view,
+	seat = function(dist: number, high: number): (number, number)
+		if state and state.mode == "phase" then
+			return 21, 20
+		end
+		return dist, high
+	end,
 	at = function(root: BasePart): CFrame?
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -129,8 +142,10 @@ end
 
 -- Starts carrying the car: `rooms` is what it drives on and into. at: under its wheels, facing the
 -- way it looks. event(name, state): lands, bounces, flips, drops and bumps, for sounds and effects;
+-- way: which way the lane runs where the car is (shared/LabDrive).
 -- "out" when the player gets out of the car (or loses it) part way, once the ride has ended.
-function LabRide.start(rooms: { Instance }, at: CFrame, mode: string, event: ((string, any) -> ())?)
+function LabRide.start(rooms: { Instance }, at: CFrame, mode: string, event: ((string, any) -> ())?, way: ((any) -> any)?)
+	lead, braked = way, false
 	params.FilterDescendantsInstances = rooms
 	if CarDrive.hooks ~= hooks then
 		previous = CarDrive.hooks
@@ -138,6 +153,7 @@ function LabRide.start(rooms: { Instance }, at: CFrame, mode: string, event: ((s
 	local speed = if CarDrive.isActive() then CarDrive.speed() else 0
 	state = LabDrive.new(mode, vec(at.Position), vec(at.LookVector))
 	state.feel.speed = speed
+	state.lead = lead
 	camUp, camFwd = state.up, state.fwd
 	onEvent = event
 	CarDrive.hooks = hooks
@@ -166,12 +182,18 @@ function LabRide.setMode(mode: string)
 	end
 end
 
+-- Rolls to a stop with nobody at the wheel, until the ride ends or starts again.
+function LabRide.brake()
+	braked = state ~= nil
+end
+
 -- Back to a checkpoint, stopped, in the same experiment.
 function LabRide.place(at: CFrame)
 	if state then
 		local mode, top = state.mode, state.top
 		state = LabDrive.new(mode, vec(at.Position), vec(at.LookVector))
 		state.top = top
+		state.lead = lead
 		state.held = true -- (a button still down from the fall doesn't count as a press)
 		jumped = true
 	end

@@ -37,12 +37,12 @@ Rooms.COLOUR = { feather = "#58c8ff", magnet = "#ffd23f", bounce = "#5be584", ph
 
 -- Where each stands (its frame's origin) and how far it reaches from there.
 Rooms.ROOMS = {
-	feather = { x = -3850, y = -150, z = 6080, u0 = -75, u1 = 75, y0 = -70, y1 = 95, v0 = -215, v1 = 315 },
+	feather = { x = -3850, y = -150, z = 6080, u0 = -75, u1 = 75, y0 = -70, y1 = 95, v0 = -232, v1 = 315 },
 	magnet = { x = -3550, y = -190, z = 5960, u0 = -110, u1 = 110, y0 = -50, y1 = 125, v0 = -45, v1 = 170 },
 	bounce = { x = -4080, y = -240, z = 6000, u0 = -48, u1 = 48, y0 = -5, y1 = 154, v0 = -48, v1 = 48 },
 	phase = { x = -4080, y = -300, z = 5900, u0 = -132, u1 = 132, y0 = -5, y1 = 36, v0 = -32, v1 = 152 },
-	flip = { x = -3700, y = -330, z = 5870, u0 = -36, u1 = 176, y0 = -30, y1 = 78, v0 = -30, v1 = 680 },
-	run = { x = -3850, y = -330, z = 5870, u0 = -36, u1 = 36, y0 = -45, y1 = 100, v0 = -30, v1 = 1090 },
+	flip = { x = -3700, y = -330, z = 5870, u0 = -36, u1 = 176, y0 = -30, y1 = 78, v0 = -50, v1 = 680 },
+	run = { x = -3850, y = -330, z = 5870, u0 = -36, u1 = 36, y0 = -45, y1 = 100, v0 = -50, v1 = 1090 },
 } :: { [string]: any }
 
 -- Which room (x, y, z) is in, nil for none.
@@ -74,6 +74,15 @@ local function shell(out: Out, id: string, seed: number, bottom: string?)
 	Hall.rockWall(out, "u", v1, u0, u1, y0, y1, 1, seed + 13)
 	Hall.rockWall(out, "u", v0, u0, u1, y0, y1, -1, seed + 19)
 	Hall.rockRoof(out, y1, u0, u1, v0, v1, seed + 29)
+	-- Solid dark behind the rocks, so no sky shows where they meet.
+	local BACK, G, T = "#1b1d23", 17, 2
+	local um, vm, ym = (u0 + u1) / 2, (v0 + v1) / 2, (y0 + y1 + G) / 2
+	local uw, vw, yh = u1 - u0 + 2 * G, v1 - v0 + 2 * G, y1 - y0 + G
+	for _, q in { -1, 1 } do
+		box(out, "Backing", "Block", um + q * (uw + T) / 2, ym, vm, T, yh, vw, BACK, "Slate")
+		box(out, "Backing", "Block", um, ym, vm + q * (vw + T) / 2, uw, yh, T, BACK, "Slate")
+	end
+	box(out, "Backing", "Block", um, y1 + G + T / 2, vm, uw, T, vw, BACK, "Slate")
 	local n = math.ceil((v1 - v0) / 90)
 	for i = 1, n do
 		box(out, "PitFloor", "Block", (u0 + u1) / 2, y0 - 1, v0 + (i - 0.5) * (v1 - v0) / n, u1 - u0 + 14, 2, (v1 - v0) / n + 0.1, bottom or "#10141c", "Slate", SOLID)
@@ -231,10 +240,10 @@ Rooms.PIT = { from = 30 * math.cos(RAMP), to = 30 * math.cos(RAMP) + 170, lip = 
 -- The four rings' middles, on the flight of a car that leaves the ramp at 90,
 -- a little across the pit: line up from the left.
 Rooms.RINGS = {
-	{ u = -6, y = 0, v = 0, r = 9.5, s = 0.5 },
-	{ u = -2, y = 0, v = 0, r = 9.5, s = 1.05 },
-	{ u = 2, y = 0, v = 0, r = 9.5, s = 1.6 },
-	{ u = 6, y = 0, v = 0, r = 9.5, s = 2.15 },
+	{ u = -10, y = 0, v = 0, r = 8, s = 0.5 },
+	{ u = -7, y = 0, v = 0, r = 8, s = 1.05 },
+	{ u = -4, y = 0, v = 0, r = 8, s = 1.6 },
+	{ u = -1, y = 0, v = 0, r = 8, s = 2.15 },
 }
 for _, r in Rooms.RINGS do
 	r.v = Rooms.PIT.from + 90 * math.cos(RAMP) * r.s
@@ -262,7 +271,7 @@ local SLAB_U = -44
 local function feather(out: Out)
 	local c = Rooms.COLOUR.feather
 	shell(out, "feather", 101)
-	deck(out, -30, 30, 0, -200, 0, c, -70)
+	deck(out, -30, 30, 0, -220, 0, c, -70)
 	-- (The way round to the slabs.)
 	deck(out, -56, -30, 0, -60, 0, c, -70)
 	local r = box(out, "Ramp", "Block", 0, 15 * math.sin(RAMP) - math.cos(RAMP), 15 * math.cos(RAMP) + math.sin(RAMP), 34, 2, 30, YELLOW, "DiamondPlate", SOLID)
@@ -316,6 +325,33 @@ function Rooms.beat(kind: string, t: number): (boolean, number)
 	local k = (t + (if kind == "A" then 0 else Rooms.BEAT)) % (2 * Rooms.BEAT)
 	local stays = Rooms.BEAT + Rooms.BEAT_OVER
 	return k < stays, if k < stays then stays - k else 2 * Rooms.BEAT - k
+end
+
+-- The way the lane runs under a car on its steel at (u, y, v), wheels away from (nu, ny): along u,
+-- y and v. It bends back in for a car more than a few studs off the lane's middle.
+function Rooms.lane(u: number, y: number, v: number, nu: number, ny: number): (number, number, number)
+	local du, dy = ny, -nu
+	local M = Rooms.MAGNET
+	local span = M.W - M.R
+	local t = math.clamp((du * u + span) / (2 * span), 0, 1)
+	local flat = math.abs(du) > 0.9 and math.abs(u) < span
+	local last = v > M.laps * 40 - 14 and du > 0.9
+	local middle, dv = 0, 0
+	if last then
+		middle = M.laps * 40
+	elseif flat then
+		middle, dv = (if du > 0 then 0 else M.shift) + M.shift * t, M.shift / (2 * span)
+	else
+		middle = if u > 0 then M.shift else 0
+	end
+	local off = v - middle
+	if not last then
+		off = (off + M.shift) % (2 * M.shift) - M.shift
+	end
+	if math.abs(off) > 6 then
+		dv -= math.clamp((off - 6 * math.sign(off)) * 0.06, -0.4, 0.4)
+	end
+	return du, dy, dv
 end
 
 local function magnet(out: Out)
@@ -679,9 +715,9 @@ local function flip(out: Out)
 	local c = Rooms.COLOUR.flip
 	local L = Rooms.FLIP.long
 	for i, lane in Rooms.FLIP.lanes do
-		tunnel(out, lane.u, -20, L, lane.holes, lane.fans, c, i * 10)
+		tunnel(out, lane.u, -40, L, lane.holes, lane.fans, c, i * 10)
 		-- Its two ends: a wall behind the start, the way on (or the core) at the far one.
-		for _, v in { -21, L + 1 } do
+		for _, v in { -41, L + 1 } do
 			box(out, "TunnelEnd", "Block", lane.u, Rooms.FLIP.high / 2, v, 2 * Rooms.FLIP.half + 6, Rooms.FLIP.high + 4, 2, "#2b3346", "Metal", SOLID)
 		end
 		if i > 1 then
@@ -690,7 +726,7 @@ local function flip(out: Out)
 		if i < 3 then
 			arch(out, lane.u, 0, L - 14, 26, 18, c, `next:{i}`)
 		end
-		local t = text(out, "LaneNumber", lane.u, 24, -19.8, 16, 14, PI, `{i}`, "#ffffff", { glow = true })
+		local t = text(out, "LaneNumber", lane.u, 24, -39.8, 16, 14, PI, `{i}`, "#ffffff", { glow = true })
 		t.t = 1
 	end
 	clock(out, "flip")
@@ -721,8 +757,8 @@ local function run(out: Out)
 	shell(out, "run", 503)
 	local T = Rooms.RUN_TOP
 	-- The tunnel.
-	tunnel(out, 0, -16, 316, Rooms.RUN_HOLES, {}, Rooms.COLOUR.flip, 1)
-	box(out, "TunnelEnd", "Block", 0, Rooms.FLIP.high / 2, -17, 54, 50, 2, "#2b3346", "Metal", SOLID)
+	tunnel(out, 0, -36, 316, Rooms.RUN_HOLES, {}, Rooms.COLOUR.flip, 1)
+	box(out, "TunnelEnd", "Block", 0, Rooms.FLIP.high / 2, -37, 54, 50, 2, "#2b3346", "Metal", SOLID)
 	arch(out, 0, 0, 24, 26, 18, Rooms.COLOUR.flip, "leg:1")
 	-- The bounce: its floor, two ledges, up onto the high road.
 	deck(out, -24, 24, 0, 316, 397, Rooms.COLOUR.bounce, -45)
@@ -764,8 +800,8 @@ end
 Rooms.STARTS = {
 	feather = { u = 0, y = 0, v = -186 },
 	magnet = { u = -68, y = 0, v = 0, yaw = HALF_PI },
-	bounce = { u = -28, y = 0, v = -28, yaw = PI / 4 },
-	phase = { u = -100, y = 0, v = -8 },
+	bounce = { u = -15, y = 0, v = -15, yaw = PI / 4 },
+	phase = { u = -100, y = 0, v = 2 },
 	flip = { u = 0, y = 0, v = -8 },
 	run = { u = 0, y = 0, v = -4 },
 } :: { [string]: Spot }

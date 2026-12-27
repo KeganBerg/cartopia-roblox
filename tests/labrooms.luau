@@ -144,7 +144,7 @@ return function(test)
 			end
 			if s.pos.z < Rooms.PIT.to - 5 then
 				-- (Lined up from the left, straight through all four.)
-				return hold(s, 90), toward(s, -6 + 0.0987 * (s.pos.z + 35 - Rooms.RINGS[1].v), s.pos.z + 35)
+				return hold(s, 90), toward(s, Rooms.RINGS[1].u + (Rooms.RINGS[4].u - Rooms.RINGS[1].u) / (Rooms.RINGS[4].v - Rooms.RINGS[1].v) * (s.pos.z + 35 - Rooms.RINGS[1].v), s.pos.z + 35)
 			end
 			return hold(s, if s.grounded then 25 else 60), toward(s, 0, Rooms.PIT.far - 8)
 		end)
@@ -230,6 +230,22 @@ return function(test)
 			assert(long > 1300 and check == 2, `{long} studs, {check} checkpoints`)
 			assert(finished - from < 40, "slow")
 		end
+	end)
+
+	test("lab rooms: Magnet Mile: with nobody steering, the car follows its lane round the first lap", function()
+		local s = begin("magnet", Rooms.STARTS.magnet)
+		s.lead = function(q)
+			return V(Rooms.lane(q.pos.x, q.pos.y, q.pos.z, q.up.x, q.up.y))
+		end
+		local over = false
+		drive("magnet", s, 20, function()
+			sayFell("magnet", s)
+			for _, e in s.events do
+				assert(e ~= "drop", string.format("let go at %.0f %.0f %.0f", s.pos.x, s.pos.y, s.pos.z))
+			end
+			over = over or s.up.y < -0.9
+			return if over and s.up.y > 0.9 and s.pos.x > 0 then "done" else hold(s, 74)
+		end)
 	end)
 
 	test("lab rooms: Bounce Shaft: nine ledges on held bounces, and never on plain ones", function()

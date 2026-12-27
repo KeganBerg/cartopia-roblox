@@ -373,6 +373,10 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			-- (The diagonal neighbours too: down a cliff running diagonally, the desert's are, the shell's
 			-- voxels only met corner to corner, which drew as rows of dark holes, Studio 2026-12-26.)
 			local low = math.min(h, l, r, dn, up, H[u + 1][v + 1], H[u + 1][v + 3], H[u + 3][v + 1], H[u + 3][v + 3], side) - 12
+			if nearLab and Land.labSkin(x, z) then
+				-- (The hidden door is solid right down: further in, the rim is only a shell.)
+				low = math.min(low, L.floor - FLOOR_DEEP)
+			end
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
 			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
 			top = math.max(top, if water or ir[v + 1] then math.max(h, Land.WATER) else h)
@@ -381,7 +385,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				local bt, br = Land.labBore(x, z)
 				if bt and br then
 					brr[v + 1] = br
-					if z < L.face + FLOOR_IN then
+					if z < L.face + L.SKIN + FLOOR_IN then
 						fl[v + 1], flm[v + 1] = bt, Enum.Material.Ground
 						bottom = math.min(bottom, bt - FLOOR_DEEP)
 					end
@@ -790,7 +794,14 @@ local function rimWall(parent: Instance)
 			end
 		end
 	end
+	-- (And open at the hidden mouth in the south cliffs.)
+	local open: { { number } } = {}
 	for _, w in walls do
+		for _, cut in Land.labOpened(w) do
+			table.insert(open, cut)
+		end
+	end
+	for _, w in open do
 		local x0, z0, x1, z1 = w[1], w[2], w[3], w[4]
 		local dx, dz = x1 - x0, z1 - z0
 		local len = math.sqrt(dx * dx + dz * dz)

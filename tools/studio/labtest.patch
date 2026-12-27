@@ -253,7 +253,7 @@ index 0000000..2145b73
 +		print("LABDO car", G.rentals.give(player, { id = "charger", model = "charger", name = "TEST", color = "#d0402c" }, at, G.rentalOpts))
 +	end
 +	local do_ = {}
-+	function do_.spot(p) car(p, Lab.SPOT.x, Lab.SPOT.y, Lab.SPOT.z - 40, math.pi) end
++	function do_.spot(p) car(p, Lab.SPOT.x, Lab.SPOT.y + 1, Lab.SPOT.z - 12, math.pi) end
 +	function do_.hall(p) sq:mark(p.UserId, Lab.DOOR_KEY, 1) local x, y, z = Lab.world(0, 0, 40) car(p, x, y, z, math.pi) end
 +	function do_.cores(p)
 +		for _, id in Lab.ORDER do sq:mark(p.UserId, Lab.coreKey(id), 1) end

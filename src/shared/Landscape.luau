@@ -1587,8 +1587,10 @@ end
 -- the mouth hidden there (shared/CliffLab builds what's inside; client/CliffLab its rock door). The
 -- track winds a little, levelled over the hill in the way. LAB.face: where the rock stands sheer;
 -- the Terrain is carved away behind it, back to LAB.back, HALF each side and up to ROOF over the
--- floor. (Further in, the rim is a shell of rock with nothing in it.)
-local LAB = { x = -3850, z0 = 5400, face = 5906, back = 5976, floor = 44, HALF = 19, ROOF = 34 }
+-- floor. The first SKIN studs are left solid: that's the hidden door, natural rock that
+-- client/CliffLab clears for whoever has opened it. (Further in, the rim is a shell of rock with
+-- nothing in it.)
+local LAB = { x = -3850, z0 = 5400, face = 5906, back = 5976, floor = 44, HALF = 19, ROOF = 34, SKIN = 10 }
 Landscape.LAB = LAB
 local LAB_BED = 9
 -- The track's middle at z.
@@ -1609,10 +1611,40 @@ function Landscape.labTrack(x: number, z: number): (number, number?)
 end
 -- Where the Terrain is carved for the lab's way in: its floor and roof at (x, z), or nil.
 function Landscape.labBore(x: number, z: number): (number?, number?)
-	if math.abs(x - LAB.x) > LAB.HALF or z < LAB.face or z > LAB.back then
+	if math.abs(x - LAB.x) > LAB.HALF or z < LAB.face + LAB.SKIN or z > LAB.back then
 		return nil, nil
 	end
 	return LAB.floor, LAB.floor + LAB.ROOF
+end
+-- Whether the rock at (x, z) is the hidden door itself.
+function Landscape.labSkin(x: number, z: number): boolean
+	return math.abs(x - LAB.x) <= LAB.HALF and z >= LAB.face and z < LAB.face + LAB.SKIN
+end
+-- One stretch of the rim's hidden wall (Landscape.rimWall), less the way in: what's left of it.
+-- (The rock there stops everyone it hasn't opened for.)
+function Landscape.labOpened(w: { number }): { { number } }
+	local x0, x1 = w[1], w[3]
+	local lo, hi = LAB.x - LAB.HALF - 4, LAB.x + LAB.HALF + 4
+	if math.min(w[2], w[4]) < LAB.z0 or math.max(x0, x1) <= lo or math.min(x0, x1) >= hi then
+		return { w }
+	end
+	local out: { { number } } = {}
+	local function at(x: number): (number, number)
+		local t = (x - x0) / (x1 - x0)
+		return x, w[2] + (w[4] - w[2]) * t
+	end
+	local west, east = math.min(x0, x1), math.max(x0, x1)
+	if west < lo then
+		local ax, az = at(west)
+		local bx, bz = at(lo)
+		table.insert(out, { ax, az, bx, bz })
+	end
+	if east > hi then
+		local ax, az = at(hi)
+		local bx, bz = at(east)
+		table.insert(out, { ax, az, bx, bz })
+	end
+	return out
 end
 
 -- The Storm Center (storm chasing, 2026-12-25: shared/Storms, shared/StormCenter builds it): a level

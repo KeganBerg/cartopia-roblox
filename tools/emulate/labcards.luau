@@ -104,7 +104,7 @@ for _, id in { "signal", "timer", "speech", "wheel", "wheelset", "board" } do
 		if id == "signal" then
 			Lab.signalCard(root, function() end).show("SLS", nil)
 		elseif id == "timer" then
-			Lab.timerCard(root, "Magnet Mile", "#ff6b6b", "🥇 Gold 28.00").set("21.46")
+			Lab.timerCard(root, "Magnet Mile", "#ff6b6b", "🥇 Gold 28.00", "LET GO").set("21.46")
 		elseif id == "board" then
 			-- (Its wall face as a flat frame, 34 x 19 studs at 30 pixels each.)
 			local wall = Ui.new("Frame", { Name = "Wall", BackgroundTransparency = 1, Parent = root })
