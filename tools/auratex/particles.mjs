@@ -267,6 +267,8 @@ export function particles(sharp) {
 
   // ── Beams ──────────────────────────────────────────────────────────────────────────────────
   const side = (x) => 1 - smooth(0.7, 1, Math.abs(x))
+  // A plain round moon, its edge just soft enough to have no steps (Eclipse).
+  const moon = () => paint(256, 256, (x, y) => [1, 1 - smooth(0.86, 0.94, Math.hypot(x, y))])
   // Lightning: a white-hot wire in a glow.
   const beam = () => paint(128, 64, (x) => [1, side(x) * (gauss(x, 0.075) + 0.5 * gauss(x, 0.2) + 0.22 * gauss(x, 0.55))])
   // The rings round the body: a bright thread with finer ones winding about it, light running along.
@@ -320,7 +322,7 @@ export function particles(sharp) {
     flame: { make: flame, grid: 4 }, arc: { make: arc, grid: 4 },
     wisp: { make: wisp }, snowflake: { make: snowflake }, shard: { make: shard }, drop: { make: drop }, feather: { make: feather }, bubble: { make: bubble },
     coin: { make: coin, grid: 4 }, confetti: { make: confetti, grid: 4 },
-    beam: { make: beam }, ribbon: { make: ribbon }, pillar: { make: pillar }, spike: { make: spike },
+    moon: { make: moon }, beam: { make: beam }, ribbon: { make: ribbon }, pillar: { make: pillar }, spike: { make: spike },
     ...Object.fromEntries(Object.entries(rings).map(([k, make]) => [k, { make }])),
   }
 }

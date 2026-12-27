@@ -1,0 +1,17 @@
+{
+  "name": "AuraLab",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": { "$className": "Workspace", "$properties": { "StreamingEnabled": false } },
+    "Lighting": { "$className": "Lighting", "$properties": { "Technology": "ShadowMap" } },
+    "Players": { "$className": "Players", "$properties": { "CharacterAutoLoads": false } },
+    "ReplicatedStorage": { "Shared": { "$path": "../../src/shared" } },
+    "ServerScriptService": { "AuraLab": { "$path": "../../tools/studio/auralab/AuraLab.server.luau" } },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Modules": { "$path": "client" },
+        "AuraLab": { "$path": "../../tools/studio/auralab/AuraLab.client.luau" }
+      }
+    }
+  }
+}
