@@ -6,6 +6,7 @@
 --   PtClue   a clue's name (shared/PastPlaces.clue: dottie, reel, tape, safe, aerial, neon ...) : stand there
 --   PtAt     "a,b" or "a,b,y" in the town's own numbers : stand there
 --   PtToday  route | fence | june | park : stand there today
+--   PtQuest  true : prints where the quest and its saved flags are
 -- And on workspace:
 --   PtFind   "words" or "words|min|max" : the sound library's music for them (id, seconds, title, artist)
 if not game:GetService("RunService"):IsStudio() then
@@ -49,9 +50,11 @@ local TODAY = {
 		return x, 3, z, tx, tz
 	end,
 	june = function()
-		local x, z = block(OldTown.JUNE.u + 6, OldTown.JUNE.v - 9)
-		local tx, tz = block(OldTown.JUNE.u, OldTown.JUNE.v)
-		return x, OldTown.LAWN, z, tx, tz
+		local jx, _, jz = OldTown.june()
+		local bx, bz = block(OldTown.BASE.u, OldTown.BASE.v)
+		-- (Before her, on the base's side.)
+		local d = Vector3.new(bx - jx, 0, bz - jz).Unit * 6
+		return jx + d.X, OldTown.LAWN or 3, jz + d.Z, jx, jz
 	end,
 	park = function()
 		local x, y, z = OldTown.home()
@@ -98,7 +101,35 @@ local function watch(player)
 	on("PtToday", function(what)
 		put(player, TODAY[what]())
 	end)
+	on("PtQuest", function()
+		local quests = _G.P55Case.opts.sideQuests
+		print("PTQUEST", quests:text(player.UserId), "busy:", quests.busy[player.UserId], "loaded:", quests.loaded[player.UserId])
+		for k, v in quests.state[player.UserId] or {} do
+			if string.sub(k, 1, 6) == "past55" then
+				print("PTQUEST", k, v)
+			end
+		end
+	end)
 end
+-- (What the side quests' prizes answer, and what each needs first.)
+task.spawn(function()
+	while not (_G.P55Case and _G.P55Case.opts.sideQuests) do
+		task.wait(0.5)
+	end
+	local quests = _G.P55Case.opts.sideQuests
+	local pay = quests.pay
+	quests.pay = function(userId, q, ...)
+		local hooks = require(game:GetService("ServerScriptService").Server.QuestHooks)
+		print("PTPAY", q.id, "rolls loaded:", hooks.rolls ~= nil and hooks.rolls:has(userId))
+		local got = table.pack(pcall(pay, userId, q, ...))
+		print("PTPAY", q.id, "answered:", got[1], got[2])
+		if not got[1] then
+			error(got[2])
+		end
+		return table.unpack(got, 2, got.n)
+	end
+	print("PTPAY ready")
+end)
 Players.PlayerAdded:Connect(watch)
 for _, p in Players:GetPlayers() do
 	watch(p)
