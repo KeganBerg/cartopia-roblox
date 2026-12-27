@@ -88,7 +88,7 @@ local function ride(dt: number, root: BasePart, humanoid: Humanoid, throttle: nu
 	end
 	LabDrive.step(s, dt, { throttle = throttle, steer = steer, action = CarDrive.action() and not braked }, cast)
 	put(root, humanoid)
-	CarDrive.carry(s.feel, v3(s.fwd))
+	CarDrive.carriedAt(s.feel, v3(s.fwd))
 	if onEvent then
 		for _, name in s.events do
 			onEvent(name, s)
