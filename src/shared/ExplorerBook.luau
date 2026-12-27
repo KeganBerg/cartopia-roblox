@@ -55,8 +55,8 @@ export type Page = {
 	fish: string?, -- a Fish Book page: the fish (shared/Fishing) its card draws
 }
 export type Prize = { coins: number, gems: number, title: string?, car: string?, aura: string? }
--- free: a chapter of its own (the Fish Book): its pages pay nothing, show no NEW PAGE card and
--- aren't counted in the whole book (fishing pays for itself).
+-- free: a chapter of its own (the Fish Book, the Case Files): its pages pay nothing, show no NEW
+-- PAGE card and aren't counted in the whole book (fishing and the cases pay for themselves).
 export type Chapter = { id: string, name: string, icon: string, color: string, prize: Prize?, free: boolean? }
 
 -- Every new page (Kegan's OK, 2026-12-23).
@@ -73,6 +73,7 @@ ExplorerBook.CHAPTERS = {
 	-- The story, Velora Nights (shared/Story): a page a chapter. No prize of its own: each story
 	-- chapter pays its own (Kegan's plan, 2026-12-24).
 	{ id = "story", name = "Story", icon = "⭐", color = "#ffb300", prize = nil },
+	{ id = "cases", name = "Case Files", icon = "🔍", color = "#c0392b", free = true },
 	{ id = "fish", name = "Fish Book", icon = "🎣", color = "#1fa3c9", free = true },
 } :: { Chapter }
 
@@ -276,6 +277,24 @@ do
 			icon = "🔑",
 			hint = k.hint,
 			how = { kind = "key", key = k.id },
+		})
+	end
+end
+
+-- The Case Files: one page per clue of the Citywide Mystery that's in the game (shared/LineZero),
+-- found once it's solved (server/LineZero marks its flag).
+do
+	local LineZero = shared("LineZero")
+	local icons = { dot = "🚇", carriage = "🚃", call = "📞", signal = "🚦" }
+	for k = 1, LineZero.BUILT do
+		local c = LineZero.CLUES[k]
+		table.insert(ExplorerBook.PAGES, {
+			id = "case:linezero." .. c.id,
+			chapter = "cases",
+			name = c.name,
+			icon = icons[c.id] or "🔍",
+			hint = "Ask Detective Quill at the Case Board in Velora Square",
+			how = { kind = "flag", key = c.flag },
 		})
 	end
 end

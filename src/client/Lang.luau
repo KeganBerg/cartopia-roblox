@@ -84,12 +84,17 @@ local function compile(id: Id): Translate.Compiled?
 		table.insert(parts, (require :: any)(m))
 	end
 	-- The lines only this game has.
-	local extra = (require(ReplicatedStorage.Shared:WaitForChild("I18nExtra")) :: any)[id]
-	if extra then
-		table.insert(parts, extra)
+	local Extra = require(ReplicatedStorage.Shared:WaitForChild("I18nExtra")) :: any
+	if Extra[id] then
+		table.insert(parts, Extra[id])
 	end
 	local pats = folder:FindFirstChild("pats")
-	local c = Translate.compile(parts, if pats then (require :: any)(pats) else {})
+	local lines = if pats then table.clone((require :: any)(pats)) else {}
+	-- (First, so they win over the web's looser ones.)
+	for i, p in Extra.pats[id] or {} do
+		table.insert(lines, i, p)
+	end
+	local c = Translate.compile(parts, lines)
 	loaded[id] = c
 	return c
 end
