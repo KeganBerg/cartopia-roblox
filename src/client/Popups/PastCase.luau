@@ -234,6 +234,10 @@ function Popup.jukeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 			draw()
 		end)
 		shape(b, 0, 23, 284, 4, "#d9576b")
+		-- (A button either end, as on the machine; the left one lights with its number.)
+		for _, e in { 6, 250 } do
+			shape(b, e, 11, 28, 28, "#e2c48a", 14)
+		end
 		local label = Ui.new("Frame", { Position = UDim2.fromOffset(38, 8), Size = UDim2.fromOffset(208, 34), BackgroundColor3 = hex(PAPER), ZIndex = above(b), Parent = b }, { Ui.corner(6) })
 		words(label, name, 2, 0, 204, 34, 19, INK, true)
 		local badge = Ui.new("Frame", { Position = UDim2.fromOffset(6, 11), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = hex("#ff9d2e"), ZIndex = above(b), Parent = b }, { Ui.round() })
@@ -315,7 +319,7 @@ end
 
 -- A little picture the sepia way: a clipped box to draw a street in.
 local function picture(parent: Instance, x: number, y: number, w: number, h: number, top: string, bottom: string): Frame
-	return Ui.new("Frame", { Name = "Picture", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = above(parent), Parent = parent }, { Ui.gradient(top, bottom) }) :: Frame
+	return Ui.new("Frame", { Name = "CardArt", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = above(parent), Parent = parent }, { Ui.gradient(top, bottom) }) :: Frame
 end
 -- The ice truck from the side, its middle at x, its wheels on y; `trim` is its glass and stripe.
 local function drawTruck(p: Instance, x: number, y: number, k: number, c: string, trim: string)
@@ -713,8 +717,8 @@ function Popup.boardCard(ctx: any, remote: RemoteEvent?, preset: number?)
 	local W, H = 640, 480
 	local c = Manor._card(ctx, remote, W, H, "Number, Please", nil, done)
 	local panel = Ui.new("Frame", { Position = UDim2.fromOffset(24, 62), Size = UDim2.fromOffset(W - 48, 84), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, { Ui.corner(14), Ui.gradient("#f8edd2", "#efdfba") })
-	local ask = words(panel, "Three wrong or lost calls and you start again.", 16, 6, W - 80, 50, 25, INK, true)
-	local rail = Ui.new("Frame", { Position = UDim2.fromOffset(16, 62), Size = UDim2.fromOffset(W - 80, 12), BackgroundColor3 = hex("#d8c49a"), Parent = panel }, { Ui.round() })
+	local ask = words(panel, "Three wrong or lost calls and you start again.", 16, 3, W - 80, 48, 25, INK, true)
+	local rail = Ui.new("Frame", { Position = UDim2.fromOffset(16, 56), Size = UDim2.fromOffset(W - 80, 12), BackgroundColor3 = hex("#d8c49a"), Parent = panel }, { Ui.round() })
 	local wait = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("#3fae5a"), Parent = rail }, { Ui.round() })
 	local lost: { Frame } = {}
 	for k = 1, Case.LIVES do
@@ -786,9 +790,9 @@ function Popup.boardCard(ctx: any, remote: RemoteEvent?, preset: number?)
 			answer(k)
 		end)
 		-- (A brass jack over the line's name.)
-		local jack = shape(b, 53, 10, 36, 36, "#d9b45a", 18)
+		local jack = shape(b, 53, 13, 36, 36, "#d9b45a", 18)
 		shape(jack, 9, 9, 18, 18, "#1f1a17", 9)
-		Ui.text({ Text = name, TextSize = 24, Position = UDim2.fromOffset(4, 52), Size = UDim2.fromOffset(134, 34), Parent = b })
+		Ui.text({ Text = name, TextSize = 24, Position = UDim2.fromOffset(4, 56), Size = UDim2.fromOffset(134, 34), Parent = b })
 		jacks[k] = b
 	end
 	local row = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = above(c.face), Parent = c.face }) :: Frame
