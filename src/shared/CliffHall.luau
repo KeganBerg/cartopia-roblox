@@ -175,19 +175,20 @@ function Hall.tunnel(): Out
 	for i = 0, 5 do
 		box(out, "LaneDash", "Block", 0, 0.05, 9 + i * 12, 1, 0.1, 5, YELLOW)
 	end
-	-- Round the mouth: a steel frame, back where the rock over it is
+	-- Round the mouth: a pale concrete frame (at night a dark steel one, with the rock's ragged edge
+	-- over it, looked like a hole), back where the rock over it is
 	-- higher than it is (it leans away: in front of IN the frame's corners stuck out of the snow).
 	for _, q in { -1, 1 } do
-		box(out, "MouthPost", "Block", q * (W + 1.4), H / 2 + 0.5, IN + 1, 3.2, H + 1, 2.6, STEEL_D, "Metal", SOLID)
+		box(out, "MouthPost", "Block", q * (W + 1.4), H / 2 + 0.5, IN + 1, 3.2, H + 1, 2.6, CONC_L, "Concrete", SOLID)
 		box(out, "MouthEdge", "Block", q * (W - 0.02), H / 2, IN - 0.4, 0.8, H, 0.5, YELLOW, "Metal")
 	end
 	-- (Concrete behind the frame, out to where the rock's whole: the opened rock's ragged edge left dark
 	-- gaps beside it.)
 	for _, q in { -1, 1 } do
-		box(out, "MouthPack", "Block", q * (W + 4.6), (H + 6) / 2, IN + 3.2, 6, H + 6, 1.4, CONC_D, "Concrete", SOLID)
+		box(out, "MouthPack", "Block", q * (W + 4.6), (H + 6) / 2, IN + 3.2, 6, H + 6, 1.4, CONC, "Concrete", SOLID)
 	end
-	box(out, "MouthPack", "Block", 0, H + 4.4, IN + 3.25, 2 * W + 6, 3.4, 1.2, CONC_D, "Concrete", SOLID)
-	box(out, "MouthLintel", "Block", 0, H + 1.4, IN + 1.05, 2 * W + 6, 2.6, 2.8, STEEL_D, "Metal", SOLID)
+	box(out, "MouthPack", "Block", 0, H + 4.4, IN + 3.25, 2 * W + 6, 3.4, 1.2, CONC, "Concrete", SOLID)
+	box(out, "MouthLintel", "Block", 0, H + 1.4, IN + 1.05, 2 * W + 6, 2.6, 2.8, CONC_L, "Concrete", SOLID)
 	return out
 end
 
