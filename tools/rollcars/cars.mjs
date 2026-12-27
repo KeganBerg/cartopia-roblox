@@ -266,7 +266,7 @@ export const ROLL_CARS = [
   {
     id: 'parcelrocket', name: 'Parcel Rocket', body: 'parcelrocket', geo: 'parcelrocketGeo', cls: 'muscle', price: 500000, unlockLevel: 1, event: true,
     power: 131, grip: 116, weight: 33, skill: 'nitro', likes: ['postoffice', 'garage', 'diner'], colors: ['#d7261e', '#14171c', '#f4f6f8'],
-    shape: { len: 1.34, wid: 0.8, body: 0.4, lift: 0.13, cabinLen: 0.36, cabinH: 0.24, cabinZ: 0.3, taper: 0.96, hood: 0, wheel: 0.155, drop: 0, nose: 0.02 },
+    shape: { len: 1.34, wid: 0.8, body: 0.4, lift: 0.13, cabinLen: 0.36, cabinH: 0.24, cabinZ: 0.3, taper: 0.96, hood: 0, wheel: 0.142, drop: 0, nose: 0.02, track: 0.4, tyre: 0.14 },
   },
   // The Explorer's Book's prize (Roblox only, Kegan's OK 2026-12-23; shared/ExplorerBook BOOK):
   // the Wayfinder, an expedition shooting brake for the one who filled every page. PI 146, one
@@ -381,6 +381,18 @@ export const ROLL_CARS = [
     shape: { len: 1.6, wid: 0.78, body: 0.22, lift: 0.12, cabinLen: 0.6, cabinH: 0.3, cabinZ: -0.3, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.02, tyre: 0.1 },
   },
 
+  // The secret lab in the south cliffs' prize (Roblox only, shared/CliffLab; Kegan's approved plan
+  // 2026-12-27, look shown to him before it goes in): the Upside, Dr. Ines Halloran's sixth car,
+  // a white 1986 test wedge with orange stripes and glowing violet magnet wheels. PI 143. Never
+  // rolled, sold or in a crate.
+  {
+    id: 'upside', name: 'The Upside', body: 'upside', geo: 'upsideGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 159, grip: 131, weight: 20, skill: 'smooth', likes: ['library', 'glasstower', 'cinema'], colors: ['#f4f3ee', '#23262b', '#7a4dff'],
+    shape: { len: 1.52, wid: 0.88, body: 0.2, lift: 0.08, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.1, taper: 0.8, fastback: 0.6, hood: 0, wheel: 0.142, drop: 0, nose: 0.02, track: 0.4, tyre: 0.14 },
+    // Its wheels: turbine blades that glow violet (carTrim's STYLES).
+    wheels: "{ rim: 'turbine', glow: true, caliper: '#ff6a1a', seat: '#23262b' }",
+  },
+
   // The businesses' MAGNATE prize, 2,500,000 coins taken (Roblox only, shared/Business MILESTONES;
   // Kegan's approved plan 2026-12-25, model shown to him before it goes in): the Magnate, a tall
   // gold-trimmed stretch limousine. PI 125. Never rolled, sold or in a crate.
@@ -399,5 +411,14 @@ export const ROLL_CARS = [
     shape: { len: 1.74, wid: 0.88, body: 0.2, lift: 0.08, cabinLen: 0.5, cabinH: 0.14, cabinZ: -0.12, taper: 0.8, hood: 0, wheel: 0.155, drop: 0, nose: 0.06, track: 0.397, tyre: 0.1 },
     // (Its rims, seats and whitewalls: carTrim.ts's CarStyle, put in by tools/servicecars/apply.mjs.)
     wheels: { rim: 'classic', band: true, seat: '#c8372d' },
+  },
+
+  // The Temple of the Stone Serpent's prize (Roblox only, Kegan's approved plan 2026-12-27; shown to
+  // him before the valley opens; shared/SideQuests "stoneserpent"): a low jade serpent of a supercar.
+  // PI 144. Never rolled, sold or in a crate.
+  {
+    id: 'basilisk', name: 'Basilisk', body: 'basilisk', geo: 'basiliskGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 160, grip: 132, weight: 18, skill: 'nitro', likes: ['glasstower', 'club', 'library'], colors: ['#148a5f', '#14342b', '#e8d9a8'],
+    shape: { len: 1.52, wid: 0.86, track: 0.404, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.08, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
   },
 ]

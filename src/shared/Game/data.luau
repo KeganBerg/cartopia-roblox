@@ -3524,6 +3524,22 @@ ____exports.CARS = {
         colors = {"#f2efe6", "#c9d4dc", "#bfe9ff"}
     },
     {
+        id = "upside",
+        name = "The Upside",
+        body = "upside",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 159,
+        grip = 131,
+        weight = 20,
+        skill = "smooth",
+        likes = {"library", "glasstower", "cinema"},
+        colors = {"#f4f3ee", "#23262b", "#7a4dff"}
+    },
+    {
         id = "magnate",
         name = "Magnate",
         body = "magnate",
@@ -3554,6 +3570,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"diner", "cinema", "motel"},
         colors = {"#2fb5ae", "#f4ead2", "#c8372d"}
+    },
+    {
+        id = "basilisk",
+        name = "Basilisk",
+        body = "basilisk",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 160,
+        grip = 132,
+        weight = 18,
+        skill = "nitro",
+        likes = {"glasstower", "club", "library"},
+        colors = {"#148a5f", "#14342b", "#e8d9a8"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

@@ -309,7 +309,8 @@ local function hideTimer()
 	end
 end
 -- (In the time trials' place on the screen and their look, client/Trials.)
-function ClientVale.showTimer(parent: Instance): any
+-- (words, first: what it says over the time, and the time it starts at; client/SerpentDrive uses it too.)
+function ClientVale.showTimer(parent: Instance, words: string?, first: string?): any
 	hideTimer()
 	local shadow, face = Ui.shadowed({
 		Name = "ValeTimer",
@@ -320,8 +321,8 @@ function ClientVale.showTimer(parent: Instance): any
 		Parent = parent,
 	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 	Ui.gradient("#24345c", "#14213d").Parent = face
-	Ui.text({ Text = "THE ROOF IS COMING DOWN", TextSize = 15, Position = UDim2.fromOffset(0, 9), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex("#9fdcff"), Parent = face })
-	local time = Ui.text({ Text = "60.0", TextSize = 40, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
+	Ui.text({ Text = words or "THE ROOF IS COMING DOWN", TextSize = 15, Position = UDim2.fromOffset(0, 9), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex("#9fdcff"), Parent = face })
+	local time = Ui.text({ Text = first or "75.0", TextSize = 40, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
 	-- How far up the tunnel.
 	local track = Ui.new("Frame", { Name = "Way", Position = UDim2.fromOffset(20, 71), Size = UDim2.new(1, -40, 0, 10), BackgroundColor3 = Color3.fromHex("#0c1528"), Parent = face }, { Ui.corner(5) })
 	local fill = Ui.new("Frame", { Name = "Done", Size = UDim2.fromScale(0.04, 1), BackgroundColor3 = Color3.fromHex("#ffc62e"), Parent = track }, { Ui.corner(5) })
@@ -329,6 +330,8 @@ function ClientVale.showTimer(parent: Instance): any
 	timer = { shadow = shadow, time = time, fill = fill, big = big }
 	return timer
 end
+
+ClientVale.hideTimer = hideTimer
 
 -- ---- All of it --------------------------------------------------------------------------------------
 

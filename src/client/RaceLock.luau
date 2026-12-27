@@ -20,9 +20,21 @@ local function changed()
 	end
 end
 
+-- What the button says, for one that isn't a race (the cliff lab's experiments: LEAVE).
+local words: { [string]: string } = {}
+function RaceLock.word(): string
+	for key in on do
+		if words[key] then
+			return words[key]
+		end
+	end
+	return "LEAVE RACE"
+end
+
 -- The race `key` is on (leave: what LEAVE RACE does), or over (leave = nil).
--- quiet: leaving it loses nothing, so LEAVE RACE doesn't ask first.
-function RaceLock.set(key: string, leave: (() -> ())?, quietLeave: boolean?)
+-- quiet: leaving it loses nothing, so LEAVE RACE doesn't ask first. word: what its button says.
+function RaceLock.set(key: string, leave: (() -> ())?, quietLeave: boolean?, word: string?)
+	words[key] = if leave then word :: any else nil
 	quiet[key] = if leave then quietLeave == true else nil
 	if on[key] == leave then
 		return

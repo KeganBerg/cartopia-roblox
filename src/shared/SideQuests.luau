@@ -153,10 +153,25 @@ local Vale = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Vale"))
 		else (require :: any)("./Vale")
 ) :: any
+local CliffLab = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CliffLab"))
+		else (require :: any)("./CliffLab")
+) :: any
 local ValePlaces = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValePlaces"))
 		else (require :: any)("./ValePlaces")
+) :: any
+local ValleyPlaces = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValleyPlaces"))
+		else (require :: any)("./ValleyPlaces")
+) :: any
+local Serpent = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Serpent"))
+		else (require :: any)("./Serpent")
 ) :: any
 local ValeCaves = (
 	if roblox
@@ -1742,6 +1757,67 @@ local function build(): { Quest }
 			prize = { car = "silvercomet", aura = "frosthalo", coins = 450000, gems = 4500 },
 		})
 	end
+	-- Secret: Halloran's Lab in the south cliffs (shared/CliffLab, CliffHall, LabRooms; server/CliffLab,
+	-- client/CliffLab). Tyre tracks into the rock, the slate truck's light signal, five experiments
+	-- that change your car, the gravity wheel, one last run up to the ceiling, and the sixth car's
+	-- way out. Kegan's approved prize (2026-12-27).
+	do
+		local L = CliffLab
+		local s, k, d, o = L.SPOT, L.DESK, L.DOWN, L.OUTSIDE
+		local ix, iy, iz = L.world(0, 3, 90)
+		table.insert(quests, {
+			id = L.QUEST,
+			name = L.NAME,
+			secret = true,
+			steps = {
+				{ x = s.x, y = s.y, z = s.z, band = { s.y - 6, s.y + 14 }, reach = 30, text = "A worn track runs straight into the cliff! A slate-grey truck drives in here at night. Tail it from a distance, watch how its lights flash at the rock, then park here and flash the same back." },
+				{ x = ix, y = iy, z = iz, band = { iy - 8, iy + 12 }, reach = 40, needs = L.DOOR_KEY, hidden = true, text = "Dr. Halloran's gravity works, shut since 1986. Five gates, five experiments, five power cores. Drive your car into any gate, and look out for the clock that stopped in each." },
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 8, k.y + 10 }, reach = 60, needs = L.CORES_KEY, hidden = true, text = "All five cores! Set them in the gravity wheel in the order the five clocks stopped, the earliest first." },
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 8, k.y + 10 }, reach = 60, needs = L.WHEEL_KEY, hidden = true, text = "The wheel is awake! One last run: all five experiments in one drive, then up the wall to the car on the ceiling. You have 90 seconds." },
+				{ x = d.x, y = d.y, z = d.z, band = { d.y - 6, d.y + 12 }, reach = 90, needs = L.UP_KEY, hidden = true, text = "The sixth car is down, for the first time since 1986. Drive her out through the tunnel!" },
+				{ x = o.x, y = o.y, z = o.z, band = { o.y - 6, o.y + 14 }, reach = 80, needs = L.OUT_KEY, hidden = true, text = "Out into the light! The Upside, the lab's fortune and the Free Fall aura are yours, Test Driver!" },
+			},
+			finish = "Secret Side Quest found!",
+			title = L.TITLE,
+			prize = L.PRIZE,
+		})
+	end
+	-- Secret: the Temple of the Stone Serpent in the Lost Valley (shared/Serpent, SerpentRooms,
+	-- LostValley; server/Serpent, client/Serpent). Pilar Sorrel at the camp, the temple's seven rooms,
+	-- and the leap off its roof in the Basilisk. Kegan's approved prize (2026-12-27).
+	-- (Every room counts by what the server saved, wherever you are; someone who walks straight past
+	-- Pilar starts it at the first room they beat.)
+	do
+		local Q = ValleyPlaces.QUILL
+		local M = ValleyPlaces.MOUTH_OUT
+		local steps: { Step } = {
+			{ x = Q.x, y = Q.y + 3, z = Q.z, band = { Q.y - 4, Q.y + 10 }, reach = 14, text = "Pilar Sorrel: \"The front door is a trick! The real way in is the stone serpent's mouth, down in the gorge. Swing over on the vines.\"" },
+		}
+		local words = {
+			"The Breathing Walls are behind you! Six rooms to go.",
+			"You fooled the Golden Idol! Five rooms to go.",
+			"You outran the boulder! Four rooms to go.",
+			"Four and four! The water floats you up. Three rooms to go.",
+			"The Watchers never saw you! Two rooms to go.",
+			"Out of the Shifting Halls! One room to go.",
+			"The Serpent's Heart beats again! Take the wheel of the Basilisk and drive it out.",
+		}
+		for i, r in Serpent.ROOMS do
+			table.insert(steps, { x = M.x, y = M.y + 3, z = M.z, needs = Serpent.key(r.id), anywhere = true, early = true, hidden = true, text = words[i] })
+		end
+		local L = ValleyPlaces.LANDING
+		table.insert(steps, { x = L.x, y = L.y + 3, z = L.z, needs = Serpent.OUT_KEY, anywhere = true, early = true, hidden = true, text = "What a leap! The Basilisk, the temple's gold and the Emerald Coil are yours, Serpent Keeper!" })
+		table.insert(quests, {
+			id = Serpent.QUEST,
+			name = "Temple of the Stone Serpent",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = Serpent.TITLE,
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
+			prize = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000 },
+		})
+	end
 	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client
 	-- Mansion). Mortimer at the chained gates, the bent bar by the graveyard, Little Rose's grave,
 	-- the crypt's candles, the front door at midnight, then the house's nine rooms in order, the
@@ -1872,7 +1948,9 @@ SideQuests.LOOKS = {
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
 	-- Old Bertil at Hollowmere Lodge's front desk since 1931 (the Comet Vault's first clue).
 	bertil = { skin = "#e9c3a3", shirt = "#f5f0e1", pants = "#2b2b2b", top = "jacket", coat = "#6e2323", glasses = true, hair = "short", hairColour = "#e6e6e6", beard = "#efefef", pose = "hold" },
-	-- Pilar Quill, the mapmaker camped in the Lost Valley (client/Serpent).
+	-- Wendell, caretaker of Halloran's Lab for forty years, in its canteen by the kettle.
+	wendell = { skin = "#d9a47c", shirt = "#c9b48a", pants = "#3c4652", top = "jacket", coat = "#4f6375", glasses = true, hair = "short", hairColour = "#e4e4e4", hat = "flat", hatColour = "#39434f", beard = "#eaeaea", pose = "hold" },
+	-- Pilar Sorrel, the mapmaker camped in the Lost Valley (client/Serpent).
 	quill = { skin = "#b97a56", shirt = "#e9dcc0", pants = "#6b5a3e", top = "jacket", coat = "#4f7a5a", glasses = true, hair = "short", hairColour = "#5b3a24", hat = "sun", hatColour = "#c9a86a", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }

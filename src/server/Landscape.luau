@@ -20,6 +20,7 @@ local Fishing = require(Shared:WaitForChild("Fishing")) :: any
 local FishingDeck = require(Shared:WaitForChild("FishingDeck")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
+local CliffLab = require(Shared:WaitForChild("CliffLab")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local Valley = require(Shared:WaitForChild("LostValley")) :: any
 local GroundBlend = require(Shared:WaitForChild("GroundBlend")) :: any
@@ -158,6 +159,35 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	end)
 end
 
+-- Once the chunks under the hidden door in the south cliffs stand, what it's made of is told to the
+-- clients, who open and shut it (shared/CliffLab.packRock).
+local labParts = 0
+local function labRock(terrain: Terrain, x0: number, z0: number)
+	local R, S = CliffLab.ROCK, CHUNK * V
+	local x1, y1, z1 = R.x + R.nx * V, R.y + R.ny * V, R.z + R.nz * V
+	if x0 >= x1 or x0 + S <= R.x or z0 >= z1 or z0 + S <= R.z then
+		return
+	end
+	labParts += 1
+	local across = math.floor((x1 - 1) / S) - math.floor(R.x / S) + 1
+	local along = math.floor((z1 - 1) / S) - math.floor(R.z / S) + 1
+	if labParts < across * along then
+		return
+	end
+	local mats, full = terrain:ReadVoxels(Region3.new(Vector3.new(R.x, R.y, R.z), Vector3.new(x1, y1, z1)), V)
+	local numbers = {}
+	for x = 1, R.nx do
+		numbers[x] = {}
+		for y = 1, R.ny do
+			numbers[x][y] = {}
+			for z = 1, R.nz do
+				numbers[x][y][z] = mats[x][y][z].Value
+			end
+		end
+	end
+	ReplicatedStorage:SetAttribute(CliffLab.ROCK_KEY, CliffLab.packRock(numbers, full))
+end
+
 -- One chunk of ground: x0, z0 its corner (studs, on the voxel grid).
 local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- Samples every SAMPLE voxels, one row past each side (for slopes and cliff sides).
@@ -244,6 +274,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 		local s, c = Land.tunnelFrame(x0 + S / 2, z0 + S / 2)
 		nearBore = s > -S and s < T.len + S and math.abs(c) < T.BORE + S
 	end
+	-- (And the hidden mouth in the south cliffs, Land.labBore: the same, at one end only.)
+	local L = Land.LAB
+	local nearLab = x0 + CHUNK * V > L.x - L.HALF - 8 and x0 < L.x + L.HALF + 8 and z0 + CHUNK * V > L.face - APRON and z0 < L.back + 4
 	-- (And the Lucky Strike Mine's tunnel cut, shared/Desert.mineCut: narrower than SAMPLE * V, so
 	-- filled in between samples it vanished and left the portal against rock, Studio 2026-12-26.)
 	local cut = nil
@@ -290,6 +323,11 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					h = math.min(h, exact.h)
 					apron = true
 				end
+			end
+			if nearLab and z < L.face and z > L.face - APRON and math.abs(x - L.x) <= L.HALF then
+				exact = sampleAt(x, z)
+				h = math.min(h, exact.h)
+				apron = true
 			end
 			if cut then
 				local cu, cv = Desert.frame(x, z)
@@ -365,10 +403,24 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			-- (The diagonal neighbours too: down a cliff running diagonally, the desert's are, the shell's
 			-- voxels only met corner to corner, which drew as rows of dark holes, Studio 2026-12-26.)
 			local low = math.min(h, l, r, dn, up, H[u + 1][v + 1], H[u + 1][v + 3], H[u + 3][v + 1], H[u + 3][v + 3], side) - 12
+			if nearLab and Land.labSkin(x, z) then
+				-- (The hidden door is solid right down: further in, the rim is only a shell.)
+				low = math.min(low, L.floor - FLOOR_DEEP)
+			end
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
 			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
 			top = math.max(top, if water or ir[v + 1] then math.max(h, Land.WATER) else h)
 			bottom = math.min(bottom, low)
+			if nearLab then
+				local bt, br = Land.labBore(x, z)
+				if bt and br then
+					brr[v + 1] = br
+					if z < L.face + L.SKIN + FLOOR_IN then
+						fl[v + 1], flm[v + 1] = bt, Enum.Material.Ground
+						bottom = math.min(bottom, bt - FLOOR_DEEP)
+					end
+				end
+			end
 			if nearBore then
 				local bt, br = Land.bore(x, z)
 				if bt and br then
@@ -486,6 +538,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	end
 	local region = Region3.new(Vector3.new(x0, y0, z0), Vector3.new(x0 + CHUNK * V, y1, z0 + CHUNK * V))
 	terrain:WriteVoxels(region, V, material, occupancy)
+	if nearLab then
+		labRock(terrain, x0, z0)
+	end
 end
 
 -- The bridge over the lake: a straight deck along the loop, with pale walkways beside it at the
@@ -772,7 +827,14 @@ local function rimWall(parent: Instance)
 			end
 		end
 	end
+	-- (And open at the hidden mouth in the south cliffs.)
+	local open: { { number } } = {}
 	for _, w in walls do
+		for _, cut in Land.labOpened(w) do
+			table.insert(open, cut)
+		end
+	end
+	for _, w in open do
 		local x0, z0, x1, z1 = w[1], w[2], w[3], w[4]
 		local dx, dz = x1 - x0, z1 - z0
 		local len = math.sqrt(dx * dx + dz * dz)

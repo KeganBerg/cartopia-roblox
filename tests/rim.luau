@@ -122,6 +122,7 @@ return function(test)
 	test("rim: everything players are sent to stands in front of the cliffs", function()
 		local Desert = require("../src/shared/Desert")
 		local Snowcrest = require("../src/shared/Snowcrest")
+		local LostValley = require("../src/shared/LostValley")
 		local function clear(what: string, x: number, z: number)
 			-- (Out past the world's edge in the Sundown Badlands: on the desert's own drivable ground.)
 			if math.max(math.abs(x), math.abs(z)) > Landscape.REACH and Desert.near(x, z, 0) then
@@ -131,6 +132,11 @@ return function(test)
 			-- (Or in Snowcrest Peaks: on its own drivable ground.)
 			if math.max(math.abs(x), math.abs(z)) > Landscape.REACH and Snowcrest.near(x, z, 0) then
 				assert(Snowcrest.reachable(x, z), `{what} at {x},{z} is on Snowcrest's mountains`)
+				return
+			end
+			-- (Or in the Lost Valley behind the cliffs: inside its own wall.)
+			if LostValley.near(x, z, 0) then
+				assert(LostValley.reachable(x, z), `{what} at {x},{z} is in the Lost Valley's cliffs`)
 				return
 			end
 			assert(not Landscape.inRock(x, z, 4), `{what} at {x},{z} is in the rim's rock`)
@@ -143,7 +149,8 @@ return function(test)
 			for i = 1, #q.steps do
 				local x, _, z = SideQuests.target(q, i)
 				-- (Velora City stands on its own ground, out past the rim: tests/cityquests.)
-				if x and not Metro.inside(x, z) then
+				-- (Halloran's Lab is inside the rock on purpose, past its own door: tests/clifflab.)
+				if x and not Metro.inside(x, z) and not (q.id == "clifflab" and i > 1) then
 					clear(`side quest {q.id} step {i}`, x, z)
 				end
 			end

@@ -414,6 +414,34 @@ AREAS.stormcenter = {
 	end,
 }
 
+-- Line Zero's two buildings (shared/LostCarriage behind Wildflower Farm, shared/SignalBox beside the
+-- highway), in winter, as client/Farmland draws them.
+AREAS.linezero = {
+	pieces = function()
+		local out = {}
+		local function put(mod, S, ground)
+			local c, s = math.cos(S.yaw), math.sin(S.yaw)
+			local near = {}
+			for _, p in mod.pieces("winter", function(u, v)
+				return ground.sample(S.x + u * c + v * s, S.z - u * s + v * c).h - S.y
+			end) do
+				if p.lod ~= "mid" then
+					table.insert(near, p)
+				end
+			end
+			local from = #out
+			framed(near, out, S.x, S.y, S.z, S.yaw)
+			for i = from + 1, #out do
+				out[i].floorAt = ground.sample(out[i].x, out[i].z).h
+			end
+		end
+		local LostCarriage, SignalBox = emu.require(RS.Shared.LostCarriage), emu.require(RS.Shared.SignalBox)
+		put(LostCarriage, LostCarriage.SITE, Landscape)
+		put(SignalBox, SignalBox.site(), emu.require(RS.Shared.MetroEdge))
+		return out
+	end,
+}
+
 -- The shared world the server builds (server/World): the Hub plaza and its booths, the world
 -- roads, signposts, plot fences and meadow, the stunt park, Motor Row, the Raceway.
 AREAS.world = {
@@ -670,6 +698,59 @@ AREAS.snow = {
 				local q = out[i]
 				q.floorAt = Snowcrest.sample(q.x, q.z).h
 			end
+		end
+		return out
+	end,
+}
+
+-- Halloran's Lab (shared/CliffHall): the hall and the chambers (LabRooms).
+AREAS.clifflab = {
+	pieces = function()
+		local Hall = emu.require(RS.Shared.CliffHall)
+		local Rooms = emu.require(RS.Shared.LabRooms)
+		local out = {}
+		-- (Each in its own frame, stood well apart. Rock and steel all round, so a piece counts as
+		-- standing on its room's lowest one.)
+		for k, id in { "hall", "feather", "magnet", "bounce", "phase", "flip", "run" } do
+			local list = if id == "hall" then Hall.all() else Rooms.pieces(id)
+			local n = #out
+			framed(list, out, k * 3000, 0, 0, 0)
+			local low = math.huge
+			for m = n + 1, #out do
+				low = math.min(low, out[m].y - out[m].h / 2)
+			end
+			for m = n + 1, #out do
+				out[m].floorAt = low
+			end
+		end
+		return out
+	end,
+}
+-- The Lost Valley (shared/LostValley, ValleyPlaces), and the Temple of the Stone Serpent's rooms far
+-- under it (shared/SerpentRooms: the pieces that never move). Ground: the valley's own; the rooms
+-- are closed hollows with none.
+AREAS.valley = {
+	pieces = function()
+		local Valley = emu.require(RS.Shared.LostValley)
+		local SINK = emu.require(RS.Shared.FarmProps).SINK
+		local out = {}
+		for _, s in emu.require(RS.Shared.ValleyPlaces).spots() do
+			local n = #out
+			framed(s.make(), out, s.x, s.y - SINK, s.z, s.yaw or 0)
+			for i = n + 1, #out do
+				local q = out[i]
+				q.floorAt = Valley.sample(q.x, q.z).h
+			end
+		end
+		return out
+	end,
+}
+AREAS.serpent = {
+	pieces = function()
+		local Rooms = emu.require(RS.Shared.SerpentRooms)
+		local out = {}
+		for id, r in Rooms.ROOMS do
+			framed(Rooms.pieces(id), out, r.x, r.y, r.z, 0)
 		end
 		return out
 	end,

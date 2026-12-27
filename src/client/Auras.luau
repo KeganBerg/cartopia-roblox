@@ -87,6 +87,7 @@ local WISP, ARC, RING, NEBULA = "wisp", "arc", "ring", "nebula"
 local DROP, FEATHER, SHARD = "drop", "feather", "shard"
 local SPARK, FIRE, SMOKE, GLOW, SHOCK = "spark", "flame", "puff", "glow", "shock"
 local COIN, CONFETTI = "coin", "confetti"
+local BOLT, PEBBLE = "bolt", "pebble"
 local DIAL, HOUR, MINUTE = "clockdial", "clockhour", "clockminute"
 
 -- A soft disc of light on the ground under the player.
@@ -1340,7 +1341,41 @@ Auras.LOOKS = {
 		},
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#f6eeff", "#b99cff", "#2a1640" } } },
 		trail = { width = 4, life = 1.6, colors = { "#f6eeff", "#b99cff", "#2a1640" } },
-	},	-- Snowcrest Peaks' (the Comet Vault under Hollowmere Lodge): Frost Halo. A ring of ice light
+	},
+	-- The cliff lab's (shared/CliffLab): Free Fall. Gravity's let go of the ground round you: bolts
+	-- and chips of rock lift off it, turn over slowly and drift up, inside a violet field whose
+	-- rings climb past you, tilted like a gyroscope.
+	freefall = {
+		colors = { "#f4ecff", "#a970ff", "#ff8a3a" },
+		blurb = "Free Fall: bolts and pebbles lift off the ground round you and drift up through violet rings",
+		icon = BOLT,
+		emit = {
+			-- The loose things: slow, solid (no glow), each tumbling its own way. They stay a little
+			-- out from the body, so they float round you and never cover you.
+			{ at = V(-2.1, FEET + 0.2, 0.5), tex = BOLT, rate = 1.4, life = { 4.2, 5 }, speed = { 0.5, 0.9 }, spread = 26, size = { 0.62, 0.52 }, accel = V(0, 0.22, 0), spin = 55, light = 0, colors = { "#eceef4", "#cfd3de" } },
+			{ at = V(2.1, FEET + 0.2, -0.4), tex = BOLT, rate = 1.2, life = { 4.2, 5 }, speed = { 0.5, 0.9 }, spread = 26, size = { 0.5, 0.44 }, accel = V(0, 0.24, 0), spin = 75, light = 0, colors = { "#ffb27a", "#e0813f" } },
+			{ at = V(1.6, FEET + 0.2, 1.5), tex = PEBBLE, rate = 1.2, life = { 3.8, 4.8 }, speed = { 0.4, 0.9 }, spread = 30, size = { 0.55, 0.45 }, accel = V(0, 0.2, 0), spin = 40, light = 0, colors = { "#c9bfd6", "#a79cba" } },
+			{ at = V(-1.6, FEET + 0.2, -1.5), tex = PEBBLE, rate = 1.2, life = { 3.8, 4.8 }, speed = { 0.4, 0.9 }, spread = 30, size = { 0.4, 0.34 }, accel = V(0, 0.26, 0), spin = 60, light = 0, colors = { "#d8d0e2", "#b3a8c6" } },
+			-- Dust let go with them, a glint at a time.
+			{ at = V(0, FEET + 0.2, 0), tex = STAR, rate = 6, life = { 1.6, 2.2 }, speed = { 0.6, 1.3 }, spread = 50, size = { 0.26, 0.26 }, sizeKeys = TWINKLE, accel = V(0, 0.5, 0), light = 1, colors = { "#ffffff", "#c79bff" } },
+			-- The field: a ring lit into the ground and a faint swirl inside it.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.4, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 5.5, 6.5 }, light = 0.4, colors = { "#d9c2ff", "#8b45ff" }, locked = true, flat = true, spin = -90 },
+			flatRing(FEET + 0.06, 3, { "#e9dcff", "#8b45ff" }, 1),
+			disc({ "#8b45ff" }, 8, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.34, colors = { "#f4ecff", "#8b45ff" }, spin = 0.4 },
+			{ y = -0.4, r = 2.7, width = 0.2, colors = { "#f4ecff", "#a970ff" }, tilt = 24, spin = 0.35 },
+			{ y = -0.1, r = 2.45, width = 0.16, colors = { "#ffd2ad", "#ff8a3a" }, tilt = -28, spin = -0.28 },
+		},
+		orbits = {
+			-- Two bolts caught in the field, sparking as they go round.
+			{ n = 2, r = 2.6, y = 0.4, speed = 0.45, tilt = 24, emit = comet({ "#f4ecff", "#a970ff" }, 0.8, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#f4ecff", "#a970ff", "#3a1470" } } },
+		trail = { width = 4, life = 1.6, colors = { "#f4ecff", "#a970ff", "#ff8a3a" } },
+	},
+	-- Snowcrest Peaks' (the Comet Vault under Hollowmere Lodge): Frost Halo. A ring of ice light
 	-- floating over your head, snowflakes drifting down out of it, soft aurora light rising either
 	-- side of you, frost in a ring at your feet and ice crystals circling on tilted paths.
 	frosthalo = {
@@ -1377,6 +1412,51 @@ Auras.LOOKS = {
 		},
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffffff", "#a8f0ff", "#3d7cff" } } },
 		trail = { width = 4, life = 1.5, colors = { "#ffffff", "#a8f0ff", "#3d7cff" } },
+	},
+
+	-- The Lost Valley's (the Temple of the Stone Serpent): Emerald Coil. A serpent of green light
+	-- wound round you from the ground to your shoulders, its scales sliding along the coils, a
+	-- bright head with an amber eye leading them, jungle leaves turning down through it.
+	emeraldcoil = {
+		colors = { "#eafff2", "#23d98a", "#0b5a3c" },
+		blurb = "Emerald Coil: a serpent of green light wound round you, its scales sliding along and jungle leaves turning down",
+		icon = SHARD,
+		emit = {
+			-- Warm valley mist at your feet and a soft green glow behind it all.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.6, life = { 2, 2.6 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, light = 0.2, colors = { "#8fe8bd", "#0f8a58" }, locked = true, flat = true, spin = 130 },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 1.5, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 5, 5.6 }, light = 0.25, colors = { "#23d98a" }, locked = true },
+			-- Leaves drifting down, and gold dust off the old stones rising.
+			falling(LEAF, "#4fd08a", 1.4, V(0, 2.4, 0)),
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 5, life = { 0.9, 1.3 }, speed = { 0.8, 1.8 }, spread = 40, size = { 0.34, 0.34 }, sizeKeys = TWINKLE, light = 1, colors = { "#fff3c4", "#e0b24a" } },
+			flatRing(FEET + 0.06, 3, { "#e0b24a", "#23d98a" }, 0.6),
+			disc({ "#0f8a58" }, 7.5, 0.35),
+		},
+		rings = {
+			-- The coils: all leaning the same way and narrowing as they climb, so they read as one
+			-- long body wound round you.
+			{ y = -2.35, r = 2.75, width = 0.5, colors = { "#0a6b43", "#3df0a0", "#0a6b43" }, tilt = 11, spin = 0.55 },
+			{ y = -1.35, r = 2.5, width = 0.44, colors = { "#0a6b43", "#3df0a0", "#0a6b43" }, tilt = 11, spin = 0.55 },
+			{ y = -0.35, r = 2.25, width = 0.38, colors = { "#0c7a4d", "#4df5ac", "#0c7a4d" }, tilt = 11, spin = 0.55 },
+			{ y = 0.65, r = 2, width = 0.3, colors = { "#109a62", "#6cffc0", "#109a62" }, tilt = 11, spin = 0.55 },
+		},
+		orbits = {
+			-- Scales sliding along the coils.
+			{ n = 3, r = 2.5, y = -1.35, speed = 0.55, tilt = 11, emit = { { at = V(0, 0, 0), tex = SHARD, rate = 7, life = { 0.5, 0.8 }, speed = { 0, 0.15 }, spread = 180, size = { 0.5, 0.12 }, spin = 60, light = 0.9, colors = { "#eafff2", "#23d98a" } } } },
+			-- The head, up by your shoulders: a bright green glow round an amber eye.
+			{
+				n = 1,
+				r = 2.05,
+				y = 1.15,
+				speed = 0.55,
+				tilt = 11,
+				emit = {
+					{ at = V(0, 0, 0), tex = GLOW, rate = 24, life = { 0.3, 0.42 }, speed = { 0, 0 }, size = { 1.15, 0.35 }, light = 0.7, colors = { "#5cffb4", "#149c66" } },
+					{ at = V(0, 0.08, 0), tex = GLOW, rate = 20, life = { 0.1, 0.12 }, speed = { 0, 0 }, size = { 0.5, 0.45 }, light = 1, colors = { "#ffc23a" } },
+				},
+			},
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 0.9, colors = { "#23d98a", "#149c66", "#0b5a3c" } } },
+		trail = { width = 4, life = 1.6, colors = { "#eafff2", "#23d98a", "#0b5a3c" } },
 	},
 
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
@@ -1721,6 +1801,8 @@ Auras.STAND_IN = {
 	feather = OLD_SPARK,
 	shard = OLD_SPARK,
 	coin = OLD_SPARK,
+	bolt = OLD_SPARK,
+	pebble = OLD_SPARK,
 	confetti = OLD_SPARK,
 	clockdial = OLD_GLOW,
 	clockhour = "",

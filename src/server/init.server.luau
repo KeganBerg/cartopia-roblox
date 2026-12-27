@@ -3562,6 +3562,7 @@ do
 				return ok
 			end,
 		}
+		(GetIn :: any).findPay = findOpts.pay -- (server/CliffLab pays its golds the same way)
 		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes, ["Postcards"] = script.PastCards } do
 			-- (1955's wait with the rest of it: shared/Past.)
 			if module == script.PastCards and not (require(ReplicatedStorage.Shared.Past) :: any).OPEN then
@@ -3635,6 +3636,28 @@ do
 			warn(`Comet Vault: {vale}`)
 		end
 	end
+	-- Halloran's Lab in the south cliffs (server/CliffLab, shared/CliffLab): the truck's signal, five
+	-- experiments, the gravity wheel and the last run, kept with the side quests (its quest "clifflab"
+	-- pays the prize); Kegan's gold prizes (10,000 coins for each experiment's first gold time; all
+	-- five: 75,000 coins, 750 gems and the Gravity Breaker title).
+	do
+		local G = GetIn :: any
+		local okL, lab = pcall((require(script.CliffLab) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			pay = G.findPay,
+			giveTitle = raceTitle,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+		})
+		if okL and lab then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or lab:busy(player.UserId)
+			end
+		else
+			warn(`Cliff lab: {lab}`)
+		end
+	end
 	-- Route 55 and Velora in 1955 (server/Past, shared/PastTrip): the trip there and back, a car of
 	-- the time lent while they're there. Shut until the whole secret's ready (shared/Past.OPEN).
 	do
@@ -3664,12 +3687,25 @@ do
 			warn(`Velora 1955: {errP}`)
 		end
 	end
-	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done,
-	-- kept with the side quests.
+	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done
+	-- and the drive out, kept with the side quests (its quest "stoneserpent" pays the prize).
 	if (require(ReplicatedStorage.Shared.LostValley) :: any).OPEN then
-		local okT, errT = pcall((require(script.Serpent) :: any).start, remotes, { sideQuests = sideQuests })
-		if not okT then
-			warn(`Stone Serpent: {errT}`)
+		local G = GetIn :: any
+		local okT, serpent = pcall((require(script.Serpent) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+		})
+		if okT and serpent then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or serpent:racing(player.UserId)
+			end
+		else
+			warn(`Stone Serpent: {serpent}`)
 		end
 	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests

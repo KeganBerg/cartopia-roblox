@@ -32,7 +32,11 @@ local WANT = {
 	-- Grimsworth Manor (Kegan's "Build it as planned", 2026-12-25 17:25 UTC).
 	-- Sandglass City (Kegan's "Build it as planned", 2026-12-25 17:24 UTC).
 	sandglass = { car = "dunewraith", aura = "sandveil", coins = 450000, gems = 4500, luck = 1.8 },
+	-- Halloran's Lab (Kegan's "Build it as planned", 2026-12-27 12:56 UTC).
+	clifflab = { car = "upside", aura = "freefall", coins = 650000, gems = 6500, luck = 1.9 },
 	manor = { car = "phantasm", aura = "poltergeist", coins = 600000, gems = 6000, luck = 2 },
+	-- The Temple of the Stone Serpent (Kegan's "Build it as planned", 2026-12-27 12:55 UTC).
+	stoneserpent = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000, luck = 2 },
 }
 
 return function(test)

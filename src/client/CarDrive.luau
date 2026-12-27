@@ -32,17 +32,23 @@ local HeadTitles = require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) 
 local CarDrive = {}
 
 -- Stunt hooks (client/StuntPark sets them while the car is in the hub's stunt park, nil elsewhere):
---   ride(dt, root, humanoid): true while it's carrying the car itself (round the loop), and this
---     step's driving is skipped;
+--   ride(dt, root, humanoid, throttle, steer): true while it's carrying the car itself (round the
+--     loop, or through the cliff lab's experiments), and this step's driving is skipped;
 --   air(dt, throttle, steer): while airborne, the stick turns the car in the air instead of
 --     steering; returns how far to turn it round (radians, this step). The speed is held;
 --   ground(dt, throttle, steer, speed): on the ground, any extra turn (drifting), radians;
---   pose(): an extra turn of the drawn body round its middle (flips, the drift's slide).
+--   pose(): an extra turn of the drawn body round its middle (flips, the drift's slide);
+--   view(dt) (only client/LabRide): the camera's frame while it carries the car (its up and look,
+--     under the wheels), so the view turns with a car on a wall or a ceiling. nil: the usual one;
+--   at(root) (only client/LabRide): exactly where the root should be drawn. (The physics carries the
+--     root a further step on, so a car drawn there would shake against the camera.)
 export type Hooks = {
-	ride: (dt: number, root: BasePart, humanoid: Humanoid) -> boolean,
+	ride: (dt: number, root: BasePart, humanoid: Humanoid, throttle: number, steer: number) -> boolean,
 	air: (dt: number, throttle: number, steer: number) -> number,
 	ground: (dt: number, throttle: number, steer: number, speed: number) -> number,
 	pose: () -> CFrame?,
+	view: ((dt: number) -> CFrame?)?,
+	at: ((root: BasePart) -> CFrame?)?,
 }
 CarDrive.hooks = nil :: Hooks?
 -- Held on a race's grid until GO (client/LapRun): no throttle, the car stays put.
@@ -51,6 +57,9 @@ CarDrive.held = false
 -- turntable turning it), and the camera blends (showBlend 0 to 1) to showCam.
 CarDrive.spinYaw = nil :: number?
 CarDrive.showCam = nil :: CFrame?
+-- Something that carries the car for a while (the leap off the Stone Serpent's temple, client/
+-- SerpentDrive): called each physics step with the avatar's root, which it places; false when done.
+CarDrive.carry = nil :: ((number, BasePart) -> boolean)?
 CarDrive.showBlend = 0
 -- The top speed's share while towing (client/BarnFinds sets shared/BarnFinds.TOW_SPEED; 1 otherwise).
 CarDrive.speedScale = 1
@@ -64,6 +73,7 @@ local player = Players.LocalPlayer
 local CAM_DIST = 30 -- studs behind the car
 local CAM_HIGH = 10 -- and above its middle
 local CAM_SWING = 4 -- how fast the camera swings round behind the car
+local pulled: number? = nil -- how far back the camera is in the cliff lab (see renderStep)
 local LOOK_AHEAD = 10
 local FOV = 70
 local MAX_BODY_PARTS = 600
@@ -408,8 +418,19 @@ local function physicsStep(dt: number)
 	end
 	local hooks = CarDrive.hooks
 	carried, flying = false, false
-	if hooks and hooks.ride(dt, root, humanoid) then
+	local carry = CarDrive.carry
+	if carry then
+		if carry(dt, root) then
+			carried = true
+			state.speed = 0
+			humanoid:Move(Vector3.zero, false)
+			return
+		end
+		CarDrive.carry = nil
+	end
+	if hooks and hooks.ride(dt, root, humanoid, -move.Z, move.X) then
 		carried = true
+		throttleNow = -move.Z
 		humanoid:Move(Vector3.zero, false)
 		return
 	end
@@ -511,6 +532,9 @@ local function renderStep(dt: number)
 	end
 	dt = math.min(dt, 0.1)
 	local here = root.CFrame
+	if carried and CarDrive.hooks and CarDrive.hooks.at then
+		here = CarDrive.hooks.at(root) or here
+	end
 	if titleMount then
 		titleMount.CFrame = here
 	end
@@ -555,6 +579,7 @@ local function renderStep(dt: number)
 			aim = math.atan2(-v.X, -v.Z)
 		end
 	end
+	local frame = if carried and CarDrive.hooks and CarDrive.hooks.view then CarDrive.hooks.view(dt) else nil
 	camYaw = wrap(camYaw + wrap(aim + orbit - camYaw) * (1 - math.exp(-swing * dt)))
 	local target = here.Position
 	-- Smooth only the height, so bumps and kerbs don't shake the view.
@@ -567,21 +592,54 @@ local function renderStep(dt: number)
 	local look = centre + ahead * LOOK_AHEAD + Vector3.new(0, 3, 0)
 	local want = centre - ahead * dist + Vector3.new(0, high, 0)
 	-- Don't look through walls: pull in in front of whatever is between the car and the camera.
+	local over = Vector3.yAxis
+	if frame then
+		over = frame.UpVector
+		local turnedFrame = frame * CFrame.Angles(0, orbit, 0)
+		centre = turnedFrame.Position
+		look = turnedFrame:PointToWorldSpace(Vector3.new(0, 6, -LOOK_AHEAD))
+		if CarDrive.hooks.seat then
+			-- (A room with a place of its own for the camera: over the Phase Maze's walls.)
+			dist, high = CarDrive.hooks.seat(dist, high)
+		end
+		want = turnedFrame:PointToWorldSpace(Vector3.new(0, high, dist))
+		camY = nil
+	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.RespectCanCollide = true
 	params.FilterDescendantsInstances = if body then { character, body.copy } else { character }
-	local from = centre + Vector3.new(0, 4, 0)
-	local hit = if carried then nil else workspace:Raycast(from, want - from, params)
+	local from = centre + over * 4
+	local hit = if carried and not frame then nil else workspace:Raycast(from, want - from, params)
+	-- (Never pulled in by the lab's coloured walls, which are see-through.)
+	for _ = 1, 4 do
+		if not (frame and hit and (hit.Instance:GetAttribute("Phase") or CarDrive.hooks.through and CarDrive.hooks.through(hit.Instance))) then
+			break
+		end
+		params:AddToFilter(hit.Instance)
+		hit = workspace:Raycast(from, want - from, params)
+	end
 	if hit then
 		want = hit.Position + (from - want).Unit * 1.5
+	end
+	if frame then
+		-- Indoors, among ledges and gates: in at once, but out again gently, so what flits past
+		-- behind the car doesn't throw the view back and forth.
+		local far = (want - from).Magnitude
+		if pulled and pulled < far then
+			far = pulled + (far - pulled) * (1 - math.exp(-1.6 * dt))
+			want = from + (want - from).Unit * far
+		end
+		pulled = far
+	else
+		pulled = nil
 	end
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	local wantFov = FOV + 9 * math.min(speedish, 1) + (if boosting() and state.speed > tune.top then 6 else 0)
 	fov += (wantFov - fov) * (1 - math.exp(-4 * dt))
 	cam.FieldOfView = fov
-	cam.CFrame = CFrame.lookAt(want, look)
+	cam.CFrame = CFrame.lookAt(want, look, over)
 	local show = CarDrive.showCam
 	if show and CarDrive.showBlend > 0 then
 		cam.CFrame = cam.CFrame:Lerp(show, math.clamp(CarDrive.showBlend, 0, 1))
@@ -603,6 +661,22 @@ end
 
 function CarDrive.setSpeed(v: number)
 	state.speed = v
+end
+
+-- What a hook carrying the car itself drives it at (client/LabRide): the wheels, the lean, the engine
+-- and the camera go by it, and the car drives on from there, facing `look`, once it's let go.
+function CarDrive.carry(feel: any, look: Vector3)
+	state = feel
+	drift = Drift.new()
+	if math.abs(look.X) + math.abs(look.Z) > 0.05 then
+		yaw = math.atan2(-look.X, -look.Z)
+		camYaw = yaw
+	end
+end
+
+-- The drift button, held (Space, R1 or DRIFT on a phone): the action button in the cliff lab.
+function CarDrive.action(): boolean
+	return driftHeld()
 end
 
 -- Puts the car at cf, stopped and facing its look (a story race's start box: client/StoryRace),

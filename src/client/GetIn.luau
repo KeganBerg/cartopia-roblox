@@ -410,7 +410,7 @@ function GetIn.exit()
 	end
 	if locked() then
 		if RaceLock.active() then
-			hint("🏁 You're in a race! Press LEAVE RACE to stop.")
+			hint(if RaceLock.word() == "LEAVE" then "🧲 Press LEAVE to go back to the hall." else "🏁 You're in a race! Press LEAVE RACE to stop.")
 		end
 		return
 	end
@@ -752,6 +752,10 @@ local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
 local driftButton: GuiObject? = nil
+local driftWord: TextLabel? = nil
+local driftIcon: TextLabel? = nil
+-- The cliff lab's action button (client/LabRide): its picture for each word.
+local LAB_ICONS: { [string]: string } = { GLIDE = "☁️", ["LET GO"] = "🧲", BOUNCE = "⬆️", FLIP = "🔄" }
 local footText = "EXIT"
 local placeExitRow: () -> () = function() end
 
@@ -918,15 +922,24 @@ end
 local function paintButtons()
 	-- (A full-screen place of its own, like the Track Lab's builder, says so with FullScreenUi.)
 	local covered = hudCovered() or player:GetAttribute("FullScreenUi") == true
+	-- In an experiment DRIFT is its action button, and says so (GLIDE, LET GO, BOUNCE, FLIP).
+	local labAction = player:GetAttribute("LabAction") :: string?
 	if boostButton then
-		boostButton.Visible = UserInputService.TouchEnabled and TownCamera.isWalking() and not covered
+		-- (Every car runs at one speed in the cliff lab's experiments, client/LabRide: no BOOST there.)
+		boostButton.Visible = UserInputService.TouchEnabled and TownCamera.isWalking() and not covered and not (driving() and labAction)
 		;(boostButton :: any).BackgroundColor3 = if buttonOn then Color3.fromHex("#ff9100") else Color3.fromHex("#1b1f24")
 	end
 	if boostLabel then
 		boostLabel.Text = if driving() then "BOOST" elseif skiing() then "TUCK" else "SPRINT"
 	end
 	if driftButton then
-		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking() and not covered
+		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking() and not covered and labAction ~= ""
+		if driftWord then
+			Ui.setText(driftWord, labAction or "DRIFT")
+		end
+		if driftIcon then
+			Ui.setText(driftIcon, (labAction and LAB_ICONS[labAction]) or "💨")
+		end
 		;(driftButton :: any).BackgroundColor3 = if driftOn then Color3.fromHex("#2ec5ff") else Color3.fromHex("#1b1f24")
 	end
 	local inCar = driving() and TownCamera.isWalking() and not TownCamera.isPaused()
@@ -937,6 +950,10 @@ local function paintButtons()
 	end
 	if leaveButton then
 		leaveButton.Visible = racing and not covered
+		local label = leaveButton:FindFirstChildWhichIsA("TextLabel", true)
+		if label and racing then
+			Ui.setText(label, RaceLock.word())
+		end
 	end
 	local onFoot = not driving() and TownCamera.isWalking() and not TownCamera.isPaused() and FootExit.current() ~= nil
 	if footButton then
@@ -1055,8 +1072,8 @@ local function makeButtons()
 		Visible = false,
 		Parent = gui,
 	}, { Ui.round(), Ui.stroke(3, Color3.fromHex("#2ec5ff")) })
-	Ui.text({ Text = "💨", TextSize = 26, Position = UDim2.new(0, 0, 0.5, -26), Size = UDim2.new(1, 0, 0, 32), Parent = driftB })
-	Ui.text({ Text = "DRIFT", TextSize = 12, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 16), Parent = driftB })
+	driftIcon = Ui.text({ Text = "💨", TextSize = 26, Position = UDim2.new(0, 0, 0.5, -26), Size = UDim2.new(1, 0, 0, 32), Parent = driftB })
+	driftWord = Ui.text({ Text = "DRIFT", TextSize = 12, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 16), Parent = driftB })
 	driftButton = driftB
 	driftB.InputBegan:Connect(function(input: InputObject)
 		if isPress(input) then
@@ -1119,13 +1136,13 @@ local function makeButtons()
 		Confirm.ask(over, {
 			pref = "askLeave",
 			icon = "🏁",
-			title = "Leave the race?",
+			title = if RaceLock.word() == "LEAVE" then "Leave the last run?" else "Leave the race?",
 			ok = "Leave",
 			z = 60,
 			-- (Room for three lines: 48 cut "Your checkpoints are saved." after "are".)
 			bodyHeight = 64,
 			body = function(b: Frame)
-				Ui.text({ Text = if skiing() then "You stop the run and keep your skis on." else "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
+				Ui.text({ Text = if RaceLock.word() == "LEAVE" then "You go back to the hall and keep your car." elseif skiing() then "You stop the run and keep your skis on." else "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
 			end,
 			onOk = function()
 				RaceLock.leave()
@@ -1341,6 +1358,7 @@ function GetIn.start()
 	end
 	CarDrive.start(boosting, drifting)
 	Skiing.start(boosting)
+	player:GetAttributeChangedSignal("LabAction"):Connect(paintButtons)
 	player:GetAttributeChangedSignal("Ski"):Connect(function()
 		buttonOn = false
 		paintButtons()
@@ -1506,6 +1524,13 @@ function GetIn.start()
 	FootExit.onChange(paintButtons)
 	RaceLock.onChange(function()
 		paintButtons()
+		-- (It ended while LEAVE was asking: nothing left to ask.)
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		local over = pg and pg:FindFirstChild("LeaveRace")
+		local box = over and over:FindFirstChild("Confirm")
+		if box and not RaceLock.active() then
+			box:Destroy()
+		end
 		-- (The car picker's tile hides in a race.)
 		changed()
 	end)

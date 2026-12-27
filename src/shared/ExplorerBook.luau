@@ -213,6 +213,8 @@ ExplorerBook.PAGES = {
 	secret("manor", "Grimsworth Manor", "🕯️", "Country folk say a candle burns at midnight in the old manor on the western hills"),
 	secret("sandglass", "Sandglass City", "⏳", "A prospector at the Rusty Spur talks of a city that sank in a single night"),
 	secret("cometvault", "The Comet Vault", "☄️", "The old clock in Hollowmere Lodge is missing five pins, and one wing is chained shut"),
+	secret("clifflab", "Halloran's Lab", "🧲", "A slate-grey truck goes down the southern farm road at night, straight into the cliffs"),
+	secret("stoneserpent", "Temple of the Stone Serpent", "🐍", "Farmers say warm mist and parrots come over the south-west cliffs"),
 
 	-- ── Side Quests (shared/SideQuests everyday quests): found by finishing them ────────────────
 	quest("cows", "Runaway Cows", "🐄", "A farmer's cows have got loose"),

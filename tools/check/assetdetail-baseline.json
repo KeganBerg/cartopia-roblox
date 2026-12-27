@@ -149,6 +149,24 @@
     "materials": 20,
     "colours": 133
   },
+  "clifflab": {
+    "bare": 0,
+    "perObject": 6.91,
+    "materials": 14,
+    "colours": 133
+  },
+  "valley": {
+    "bare": 0,
+    "perObject": 4.57,
+    "materials": 18,
+    "colours": 142
+  },
+  "serpent": {
+    "bare": 0,
+    "perObject": 2.7,
+    "materials": 9,
+    "colours": 48
+  },
   "past": {
     "bare": 0,
     "perObject": 7.82,
@@ -166,5 +184,11 @@
     "perObject": 8.49,
     "materials": 11,
     "colours": 43
+  },
+  "linezero": {
+    "bare": 0,
+    "perObject": 10.75,
+    "materials": 15,
+    "colours": 130
   }
 }

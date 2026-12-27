@@ -15,6 +15,47 @@ return function(test)
 		assert(Landscape.INNER == ring + World.ROAD_W / 2 + 3, `band starts at {Landscape.INNER}, ring kerb at {ring + World.ROAD_W / 2 + 3}`)
 	end)
 
+	test("landscape: the track into the south cliffs is gentle, and ends at sheer rock", function()
+		local L = Landscape.LAB
+		local last = nil
+		for z = L.z0 + 4, L.face - 1, 4 do
+			local x = Landscape.labTrackX(z)
+			local mid = Landscape.sample(x, z).h
+			for _, q in { -6, 6 } do
+				assert(math.abs(Landscape.sample(x + q, z).h - mid) < 1.2, `level across at z {z}`)
+			end
+			assert(last == nil or math.abs(mid - last) < 4 * 0.27, `too steep at z {z}: {mid - (last or 0)}`)
+			last = mid
+			assert(z < 5430 or Landscape.material(x, z, Landscape.sample(x, z), 0.1, "winter") == "Ground", `earth at z {z}`)
+		end
+		assert(math.abs(last - L.floor) < 0.3, `at the rock {last}`)
+		-- Rock enough over the mouth, and over every room behind it.
+		for x = L.x - L.HALF - 6, L.x + L.HALF + 6, 5 do
+			assert(Landscape.sample(x, L.face + 16).h > L.floor + L.ROOF + 40, `rock over the mouth at {x}`)
+		end
+		assert(Landscape.clearing(Landscape.labTrackX(5600), 5600), "nothing grows on it")
+	end)
+
+	test("landscape: the rim's hidden wall is open at the lab's mouth, and nowhere else", function()
+		local L = Landscape.LAB
+		local crossed, whole, left = 0, 0, 0
+		for _, w in Landscape.rimWall() do
+			local long = math.sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+			whole += long
+			for _, c in Landscape.labOpened(w) do
+				left += math.sqrt((c[3] - c[1]) ^ 2 + (c[4] - c[2]) ^ 2)
+				if c[2] > 5700 and math.min(c[1], c[3]) < L.x + L.HALF and math.max(c[1], c[3]) > L.x - L.HALF then
+					crossed += 1
+				end
+			end
+		end
+		assert(crossed == 0, "the way in is walled up")
+		assert(math.abs(whole - left - 2 * (L.HALF + 4)) < 3, `{whole - left} studs open`)
+		-- And the rock itself stands there until it's opened.
+		assert(Landscape.labBore(L.x, L.face + 4) == nil and Landscape.labSkin(L.x, L.face + 4), "solid at the face")
+		assert(Landscape.labBore(L.x, L.face + 14) == L.floor - 1, "hollow behind it")
+	end)
+
 	test("landscape: level beside the ring road and at the world's edge", function()
 		for k = 0, 199 do
 			local a = k / 200 * 2 * math.pi
