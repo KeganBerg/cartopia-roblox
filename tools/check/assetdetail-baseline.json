@@ -149,6 +149,18 @@
     "materials": 20,
     "colours": 133
   },
+  "valley": {
+    "bare": 0,
+    "perObject": 4.57,
+    "materials": 18,
+    "colours": 142
+  },
+  "serpent": {
+    "bare": 0,
+    "perObject": 2.7,
+    "materials": 9,
+    "colours": 48
+  },
   "past": {
     "bare": 0,
     "perObject": 7.82,

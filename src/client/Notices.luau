@@ -95,7 +95,7 @@ local function racing(): boolean
 		return true
 	end
 	local lp = Players.LocalPlayer
-	if lp and (lp:GetAttribute("Racing") == true or lp:GetAttribute("InDerby") == true) then
+	if lp and (lp:GetAttribute("Racing") == true or lp:GetAttribute("InDerby") == true or lp:GetAttribute("Leaping") ~= nil) then
 		return true
 	end
 	local pg = lp and lp:FindFirstChild("PlayerGui")

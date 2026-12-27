@@ -1,6 +1,6 @@
 --!strict
 -- What stands in the Lost Valley (shared/LostValley) round its temple (shared/ValleyTemple): the Vine
--- Gate in the cliffs, the tunnel's roots and glowing mushrooms, the first-look ledge, Quill's Camp, the
+-- Gate in the cliffs, the tunnel's roots and glowing mushrooms, the first-look ledge, Pilar's Camp, the
 -- snapped rope bridge, the giant fallen tree over the river, the Twin Falls, the hole the river pours
 -- into, the old ruins, the lookout tree, the warm springs and the landing glade. As spots for
 -- client/Farmland: { x, y, z, yaw, make } whose pieces are in shared/FarmProps' shape, carrying their
@@ -330,7 +330,7 @@ local function ledgePieces(out: Out, cx: number, cz: number)
 	place(out, list, L.x, L.z, yaw, cx, cz)
 end
 
--- ---- Quill's Camp ---------------------------------------------------------------------------------
+-- ---- Pilar's Camp ---------------------------------------------------------------------------------
 
 -- A canvas tent (u across its door, v out of it): ridge pole, two leaning sides, back, open flaps, bed.
 local function tent(out: Out, x: number, z: number, yaw: number, cx: number, cz: number, canvas: string, trim: string, seed: number)
@@ -365,12 +365,18 @@ local function tent(out: Out, x: number, z: number, yaw: number, cx: number, cz:
 		box(list, "BedLeg", "Block", bu, y + 0.6, a, 3.2, 1.2, 0.35, WOOD_DARK, "Wood", { lod = "fine" })
 	end
 	box(list, "TentCrate", "Block", -bu, y + 1.3, -4.6, 2.6, 2.4, 2.6, WOOD, "WoodPlanks", { lod = "near" })
+	-- (Its lid, a batten round either end, and a rope handle.)
+	box(list, "TentCrateLid", "Block", -bu, y + 2.58, -4.6, 2.8, 0.22, 2.8, "#9a7a52", "WoodPlanks", { lod = "near" })
+	for _, s in { -1, 1 } do
+		box(list, "TentCrateBatten", "Block", -bu + s * 0.95, y + 1.3, -4.6, 0.34, 2.3, 2.8, WOOD_DARK, "Wood", { lod = "near" })
+	end
+	box(list, "TentCrateHandle", "Cylinder", -bu, y + 1.7, -3.2, 1.1, 0.2, 0.2, ROPE, "Fabric", { lod = "fine" })
 	box(list, "TentLantern", "Cylinder", -bu, y + 3.2, -4.6, 1.3, 0.9, 0.9, "#ffe2a0", "Neon", { lod = "near", rz = HALF_PI, light = { range = 16, brightness = 0.8, colour = "#ffd48a" } })
 	box(list, "LanternCap", "Cylinder", -bu, y + 4, -4.6, 0.3, 1.1, 1.1, "#3a3f42", "Metal", { lod = "fine", rz = HALF_PI })
 	place(out, list, x, z, yaw, cx, cz)
 end
 
--- Quill's old truck: open-topped, canvas roll, spare wheel, jerrycans, mud to the sills. +v its nose.
+-- Pilar's old truck: open-topped, canvas roll, spare wheel, jerrycans, mud to the sills. +v its nose.
 local function truck(out: Out, x: number, z: number, yaw: number, cx: number, cz: number)
 	local y = Valley.FLOOR_Y
 	local list: Out = {}
@@ -399,7 +405,7 @@ local function truck(out: Out, x: number, z: number, yaw: number, cx: number, cz
 		b("TruckLamp", s * 2.4, 4, 7.5, 0.5, 1.4, 1.4, "#fff3cf", "Glass", { s = "Cylinder", ry = HALF_PI })
 		b("LampRing", s * 2.4, 4, 7.42, 0.4, 1.7, 1.7, "#b9bdb6", "Metal", { s = "Cylinder", ry = HALF_PI, lod = "fine" })
 		b("TailLamp", s * 3.1, 3.4, -7.3, 0.7, 0.7, 0.3, "#c23a2e", nil, { lod = "fine" })
-		b("TruckMud", s * 3.74, 2.6, -3, 0.12, 0.8, 8, "#7d6242", "Mud", { lod = "fine" })
+		b("TruckMud", s * 3.74, 2.66, -3, 0.12, 0.8, 8, "#7d6242", "Mud", { lod = "fine" })
 		for _, v in { 4.9, -4.6 } do
 			b("Fender", s * 3.7, 4.1, v, 1.7, 0.4, 4.4, D, nil, { lod = "both" })
 			b("Fender", s * 3.7, 3.4, v + 2.4, 1.7, 1.6, 0.4, D, nil, { rx = -0.35 })
@@ -428,8 +434,13 @@ local function truck(out: Out, x: number, z: number, yaw: number, cx: number, cz
 	place(out, list, x, z, yaw, cx, cz)
 end
 
--- Where Pilar Quill stands, and which way they look (over their table, to the ledge's track).
+-- Where Pilar Sorrel stands, and which way they look (over their table, to the ledge's track).
 Places.QUILL = { x = -6240, z = 6660, y = Valley.FLOOR_Y }
+-- Where the Warp menu puts you once you've found the temple: a few steps from Pilar, facing
+-- them with the temple behind.
+function Places.warpSpot(): { [string]: number }
+	return { x = -6228, y = Valley.FLOOR_Y, z = 6650, lx = Places.QUILL.x, lz = Places.QUILL.z }
+end
 
 local function campPieces(out: Out, cx: number, cz: number)
 	local y = Valley.FLOOR_Y
@@ -462,7 +473,7 @@ local function campPieces(out: Out, cx: number, cz: number)
 	rod(out, "PotChain", { fx - cx, y + 7.2, fz - cz }, { fx - cx, y + 4.8, fz - cz }, 0.14, "#4a4d4f", "Metal", { lod = "near" })
 	box(out, "CampPot", "Egg", fx - cx, y + 3.9, fz - cz, 2.7, 2.2, 2.7, "#2f3234", "Metal", { lod = "near" })
 	box(out, "PotRim", "Cylinder", fx - cx, y + 4.8, fz - cz, 0.25, 2.2, 2.2, "#44484a", "Metal", { lod = "fine", rz = HALF_PI })
-	-- Quill's map table: trestles, the valley's map with its temple drawn on it, a compass, books, a lamp.
+	-- Pilar's map table: trestles, the valley's map with its temple drawn on it, a compass, books, a lamp.
 	do
 		local list: Out = {}
 		for _, s in { -1, 1 } do
@@ -600,7 +611,7 @@ local function treePieces(out: Out, cx: number, cz: number)
 	local dx, dz = B.x - A.x, B.z - A.z
 	local L = math.sqrt(dx * dx + dz * dz)
 	local list: Out = {}
-	local y = top - R + 0.5
+	local y = top - R - 0.05
 	-- (v from the root plate, A, to the broken top, B.) The trunk in lengths, a bit thinner each.
 	local N = 6
 	for i = 0, N - 1 do
@@ -644,7 +655,7 @@ local function treePieces(out: Out, cx: number, cz: number)
 		local n = 5
 		for i = 1, n do
 			local h = g + (top - g) * i / n
-			box(list, "TrunkStep", "Block", sd * (3 + (n - i) * 2.1 + 1.2), (h + g - 2) / 2, v, 2.6, h - g + 2, 7, if i % 2 == 0 then "#a5845c" else "#94744e", "Wood", { lod = if i % 2 == 0 then "both" else "near", solid = true })
+			box(list, "TrunkStep", "Block", sd * (3 + (n - i) * 2.1 + 1.2), (h + g - 2) / 2 - 0.05, v, 2.6, h - g + 1.9, 7, if i % 2 == 0 then "#a5845c" else "#94744e", "Wood", { lod = if i % 2 == 0 then "both" else "near", solid = true })
 		end
 	end
 	-- Its broken top, and dead branches along it.
@@ -691,7 +702,7 @@ local function fall(out: Out, dx: number, dz: number, wide: number, seed: number
 	for k = 1, #pts - 1 do
 		for i = -1, 1 do
 			local w = wide / 3 + 1
-			local s = span(out, "FallsWater", "Block", at(k, i * wide / 3, i * i), at(k + 1, i * wide / 3, i * i), w, 1, ({ "#c4ecf7", "#a8e0f2", "#b7e7f5" })[(i + k) % 3 + 1], "Glass", { lod = "both", t = 0.12 })
+			local s = span(out, "FallsWater", "Block", at(k, i * wide / 3, i * i + k % 2 * 0.2), at(k + 1, i * wide / 3, i * i + k % 2 * 0.2), w - k % 2 * 0.14, 1, ({ "#c4ecf7", "#a8e0f2", "#b7e7f5" })[(i + k) % 3 + 1], "Glass", { lod = "both", t = 0.12 })
 			s.d += 1.5
 			Kit.orient(s, { -dz, 0, dx }, (function()
 				local a, b = at(k, 0, 0), at(k + 1, 0, 0)
@@ -753,7 +764,11 @@ local function fallsPieces(out: Out, cx: number, cz: number)
 		local a = i * math.pi / 6 + 0.3
 		local r = P.r - 30 + hash(i, 5) * 5
 		local x, z = P.x + math.cos(a) * r, P.z + math.sin(a) * r
-		boulder(out, x - cx, Valley.RIVER_Y - 0.6, z - cz, 2.2 + 2.4 * hash(i, 6), i, "near", true)
+		local size = 2.2 + 2.4 * hash(i, 6)
+		boulder(out, x - cx, Valley.RIVER_Y - 0.6, z - cz, size, i, "near", true)
+		-- (Its foot, down to the pool's bed: the water's clear.)
+		local bed, up = ground(x, z), Valley.RIVER_Y - 0.4
+		box(out, "ValleyRock", "Egg", x - cx, (bed + up) / 2 - 0.6, z - cz, size * 1.9, up - bed + 1.6, size * 1.7, ROCK[(i + 1) % 4 + 1], "Rock", { lod = "near", ry = i * 1.3 })
 	end
 end
 
@@ -907,6 +922,8 @@ local function mouthPieces(out: Out, cx: number, cz: number)
 	Temple.head(list, 0, 0, 0, 0, M.k, 1.05)
 	-- The dark behind its throat, the cliff's own stones round it, plumes carved up the rock.
 	box(list, "MouthDark", "Block", 0, 9.5, -1, 12, 12, 1.4, "#14100c", "Slate", { lod = "both" })
+	-- (And between the jaws, in front of where the rock's slope runs through the head.)
+	box(list, "MouthDark", "Block", 0, 10.2, 6.6, 12.4, 12, 5, "#14100c", "Slate", { lod = "both" })
 	for _, s in { -1, 1 } do
 		for k = 0, 3 do
 			box(list, "MouthJamb", "Block", s * (12.6 + 0.6 * hash(k, s + 3)), 3 + k * 5.2, 1.5 - k * 0.4, 6.2, 5, 9 - k, STONE[k % 4 + 1], "Cobblestone", { lod = "both", solid = true, ry = s * 0.12 })
@@ -922,7 +939,7 @@ local function mouthPieces(out: Out, cx: number, cz: number)
 	box(list, "MouthPlume", "Block", 0, 31.5, -3, 3.4, 13, 1.7, GOLD, "Slate", { lod = "both" })
 	-- A ramp of worn steps up onto its tongue.
 	for k = 0, 2 do
-		box(list, "MouthStep", "Block", 0, 0.9 + k * 1.3 - 0.4, 30 - k * 2.2, 11, 2 + k * 1.3, 2.6, STONE[k + 1], "Limestone", { lod = "near", solid = true })
+		box(list, "MouthStep", "Block", 0, 0.9 + k * 1.3 - 0.4, 30 - k * 2.2, 11 - k % 2 * 0.12, 2 + k * 1.3, 2.6, STONE[k + 1], "Limestone", { lod = "near", solid = true })
 	end
 	local walk = box(list, "MouthWalk", "Wedge", 0, 3.4, 29.4, 10, 4.4, 8, STONE[2], "Limestone", { lod = "near", solid = true, t = 1 })
 	walk.ry = math.pi
@@ -1004,7 +1021,7 @@ local function lookoutPieces(out: Out, cx: number, cz: number)
 	for i = 0, 11 do
 		local a = i * math.pi / 6
 		-- (Boards fanned round the trunk; posts, rails and braces at their ends.)
-		box(out, "DeckBoard", "Block", x + math.sin(a) * 9.5, deck - 0.4, z + math.cos(a) * 9.5, 6.9, 0.8, 11, if i % 2 == 0 then WOOD else "#9a7a52", "WoodPlanks", { lod = "both", solid = true, ry = a })
+		box(out, "DeckBoard", "Block", x + math.sin(a) * 9.5, deck - 0.4 - i % 2 * 0.04, z + math.cos(a) * 9.5, 6.9, 0.8, 11, if i % 2 == 0 then WOOD else "#9a7a52", "WoodPlanks", { lod = "both", solid = true, ry = a })
 		local px, pz = x + math.sin(a) * 14.3, z + math.cos(a) * 14.3
 		post(out, "DeckPost", px, deck, pz, 4, 0.6, WOOD_DARK, "Wood", { lod = "near", solid = true })
 		rod(out, "DeckBrace", { x + math.sin(a) * 3.4, deck - 11, z + math.cos(a) * 3.4 }, { px, deck - 0.8, pz }, 0.8, WOOD_DARK, "Wood", { lod = if i % 3 == 0 then "both" else "near" })
@@ -1098,7 +1115,7 @@ local function gladePieces(out: Out, cx: number, cz: number)
 		local t = i / 63
 		local a = t * 11 + 0.6
 		local r = 9 + 46 * t
-		box(out, "GladeSerpent", "Block", G.x + math.cos(a) * r - cx, y + 0.12, G.z + math.sin(a) * r - cz, 7, 0.5, 4.4, JADE[i % 3 + 1], "Marble", { lod = if i % 2 == 0 then "both" else "near", ry = -a + HALF_PI })
+		box(out, "GladeSerpent", "Block", G.x + math.cos(a) * r - cx, y + 0.12 + i % 2 * 0.03, G.z + math.sin(a) * r - cz, 0.18 * r + 0.7, 0.5, 4.4, JADE[i % 3 + 1], "Marble", { lod = if i % 2 == 0 then "both" else "near", ry = -a + HALF_PI })
 	end
 	for _, e in { -1, 1 } do
 		box(out, "GladeSerpentEye", "Cylinder", G.x + e * 1.6 + 5 - cx, y + 0.45, G.z + 4 - cz, 0.3, 1.8, 1.8, GOLD, "Slate", { lod = "near", rz = HALF_PI })
@@ -1136,6 +1153,28 @@ function Places.mist(): { { number } }
 		{ S.x + 18, S.y + 1, S.z + 14, 26, 0.9 },
 		{ Valley.MOUTH.x + 8, Valley.MOUTH.y - 6, Valley.MOUTH.z - 6, 24, 0.7 },
 	}
+end
+
+-- The leap: out of the blind doorway high on the temple's glade side in the Basilisk, over the river,
+-- down in the landing glade (feet; yaw as a character's, which faces -z).
+do
+	local x, z = Valley.fromTemple(-47, 4)
+	local G = Valley.GLADE
+	local dx, dz = G.x - x, G.z - z
+	local d = math.sqrt(dx * dx + dz * dz)
+	dx, dz = dx / d, dz / d
+	local yaw = math.atan2(-dx, -dz)
+	Places.LAUNCH = { x = x, y = Temple.TOP + 6, z = z, yaw = yaw }
+	Places.LANDING = { x = G.x - dx * 52, y = Valley.FLOOR_Y + 0.4, z = G.z - dz * 52, yaw = yaw }
+	Places.LEAP = { time = 3.6, high = 46 }
+end
+-- Where they are `t` of the way over (0 to 1): feet, and how steeply they're climbing (radians).
+function Places.leapAt(t: number): (number, number, number, number)
+	local A, B, L = Places.LAUNCH, Places.LANDING, Places.LEAP
+	local x, z = A.x + (B.x - A.x) * t, A.z + (B.z - A.z) * t
+	local y = A.y + (B.y - A.y) * t + 4 * L.high * t * (1 - t)
+	local flat = math.sqrt((B.x - A.x) ^ 2 + (B.z - A.z) ^ 2)
+	return x, y, z, math.atan2(B.y - A.y + 4 * L.high * (1 - 2 * t), flat)
 end
 
 function Places.spots(): { { [string]: any } }
