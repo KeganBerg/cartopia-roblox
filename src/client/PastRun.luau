@@ -119,6 +119,9 @@ local function say(text: string, colour: string?)
 			Text = text,
 			TextSize = 40,
 			TextColor3 = Color3.fromHex(colour or "#ff7a5a"),
+			-- (Read over anything: the drive-in's lit screen comes up right behind it.)
+			Stroke = 4,
+			Shadow = 3,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.34),
 			Size = UDim2.fromOffset(460, 56),

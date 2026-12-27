@@ -103,7 +103,7 @@ end
 -- Down the lane from the house, along Main Street, round the square and out by the south to the
 -- cannery's yard.
 do
-	local pts: { Pt } = { { -598, -254 }, { -560, -234 }, { -420, -198 }, { -312, -170 }, { -RA - LANE, -148 }, { -RA - LANE, -30 }, { -RA + 26, LANE }, { -80, LANE } }
+	local pts: { Pt } = { { -588, -243 }, { -560, -234 }, { -420, -198 }, { -312, -170 }, { -RA - LANE, -148 }, { -RA - LANE, -12 }, { -RA + 8, LANE }, { -RA + 26, LANE }, { -80, LANE } }
 	arc(pts, 0, 0, 48, math.pi - 0.5, math.pi / 2 + 0.5)
 	for _, p in { { -LANE, 80 }, { -LANE, RB - 24 }, { 24, RB + LANE }, { RA - C - 20, RB + LANE } } do
 		table.insert(pts, p)
