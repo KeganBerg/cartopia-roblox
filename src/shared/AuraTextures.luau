@@ -35,7 +35,7 @@ return {
 	ringroad = { id = 0 },
 	ringpetal = { id = 0 },
 	puff = { id = 0, grid = 4 },
-	clockdial = { id = 0 },
+	clockdial = { id = 84859366250804 },
 	clockhour = { id = 0 },
 	clockminute = { id = 0 },
 	bolt = { id = 0 },
