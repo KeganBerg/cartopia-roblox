@@ -111,6 +111,9 @@ local CASES = {
 	board = function(ctx)
 		Cards.boardCard(ctx, nil, 5)
 	end,
+	tape = function(ctx)
+		Cards.tapeCard(ctx, nil, { 2, 11.25 })
+	end,
 }
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
 for id, show in CASES do

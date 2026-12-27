@@ -100,6 +100,11 @@ Clues.SPOTS = {
 	-- (In the Starlight Diner: shared/PastRooms' jukebox, and the spike by the till.)
 	jukebox = { -18, 0.1, 14 },
 	slips = { -11.7, 0.1, 19.4 },
+	-- (Station VLRA: the top of its mast, where its cable comes down, and the studio.)
+	aerial = { 1.8, 141.4, 41.4 },
+	land = { -34, 1.4, -13 },
+	tape = { -8.4, 1.8, 11 },
+	lou = { 3.4, 1.8, 15.6 },
 } :: { [string]: { number } }
 
 -- How close (studs, on the flat) counts as being at one.
@@ -631,6 +636,239 @@ function Clues.exchange(out: Out)
 	for _, u in { -15, 0, 15 } do
 		post(out, "GlobeStem", u, Y + 11.6, 14, 3.6, 0.2, "#d9b45a", "Metal", NEAR())
 		box(out, "GlobeLamp", "Ball", u, Y + 10.8, 14, 2, 2, 2, "#f4e2b8", "Neon", NEAR({ lamp = "#ffe0a4", light = if u == 0 then { range = 34, brightness = 0.8, colour = WARM } else { range = 22, brightness = 0.6, colour = WARM } }))
+	end
+end
+
+-- ---- Station VLRA --------------------------------------------------------------------------------
+
+-- Its mast (feet at y on the rise, `foot` out from its middle, closing to `tip` at the top) and the
+-- way up: a ladder on alternate faces to each deck, the next one starting from that deck's far side,
+-- so whoever loses their grip comes down on the deck they climbed from.
+Clues.MAST = { v = 44, y = 1.4, h = 150, foot = 7, tip = 0.9, decks = { 36, 72, 108, 140 } }
+function Clues.mastHalf(h: number): number
+	local M = Clues.MAST
+	return M.foot + (M.tip - M.foot) * h / M.h
+end
+-- Ladder k: which face it's on (-1 the station's side), how far out, and from and to what heights.
+function Clues.ladder(k: number): { side: number, out: number, from: number, to: number }
+	local M = Clues.MAST
+	local from = M.decks[k - 1] or 0
+	return { side = if k % 2 == 1 then -1 else 1, out = Clues.mastHalf(from) + 1.3, from = from, to = M.decks[k] }
+end
+-- Deck k: from v0 to v1 out from the mast's middle, `half` to either side.
+function Clues.deck(k: number): { v0: number, v1: number, half: number, y: number }
+	local M = Clues.MAST
+	local up = Clues.ladder(k)
+	local near = up.side * (up.out - 1)
+	local far = -up.side * (if M.decks[k + 1] then Clues.ladder(k + 1).out + 6 else 5)
+	return { v0 = math.min(near, far), v1 = math.max(near, far), half = if k <= 2 then 8.4 else 6.6, y = M.decks[k] }
+end
+function Clues.mast(out: Out)
+	local M = Clues.MAST
+	local put = maker(out, M.y)
+	local GREY, RED, WHITE = "#8b9298", "#c8372d", "#f3efe4"
+	for k = 1, #M.decks do
+		local L, D = Clues.ladder(k), Clues.deck(k)
+		local long, mid = D.v1 - D.v0, (D.v0 + D.v1) / 2
+		-- The ladder: an unseen truss to climb inside rails and rungs.
+		local lv = M.v + L.side * L.out
+		-- (TrussParts are 2 by 2 and a whole number of 2s high.)
+		box(out, "MastClimb", "Truss", 0, M.y + (L.from + L.to) / 2, lv, 2, L.to - L.from, 2, GREY, "Metal", { lod = "both", solid = true, t = 1 })
+		for _, s in { -1, 1 } do
+			put("LadderRail", s * 0.95, (L.from + L.to) / 2 + 0.05, lv, 0.24, L.to - L.from, 0.34, "#e8bd3a", "Metal", { lod = "both" })
+		end
+		for r = 1, L.to - L.from - 1 do
+			local bar = box(out, "LadderRung", "Cylinder", 0, M.y + L.from + r, lv, 1.8, 0.2, 0.2, "#e8bd3a", "Metal", if r % 2 == 0 then NEAR() else FINE())
+			bar.solid = nil
+		end
+		for q = 1, 4 do
+			-- (Stays from the ladder to the mast's face.)
+			local h = L.from + (L.to - L.from) * (q - 0.5) / 4
+			for _, s in { -1, 1 } do
+				rod(out, "LadderStay", { s * 0.95, M.y + h, lv }, { s * Clues.mastHalf(h) * 0.9, M.y + h, M.v + L.side * Clues.mastHalf(h) }, 0.2, GREY, "Metal", NEAR())
+			end
+		end
+		-- The deck: planks on a frame, a kick board, two rails with a gap for the ladder.
+		put("MastDeck", 0, D.y - 0.25, M.v + mid, D.half * 2, 0.5, long, "#7d6a52", "WoodPlanks", { lod = "both", solid = true })
+		for _, s in { -1, 1 } do
+			put("DeckBeam", s * (D.half - 0.2), D.y - 0.6, M.v + mid, 0.5, 0.9, long + 0.3, GREY, "Metal", NEAR())
+			put("DeckBeam", 0, D.y - 0.6, M.v + (if s < 0 then D.v0 else D.v1), D.half * 2, 0.9, 0.4, GREY, "Metal", NEAR())
+			for _, h in { 1.9, 3.6 } do
+				put("DeckRail", s * (D.half - 0.15), D.y + h, M.v + mid, 0.24, 0.24, long, if h > 2 then RED else WHITE, "Metal", NEAR())
+			end
+			local wall = put("DeckGuard", s * (D.half - 0.15), D.y + 2.4, M.v + mid, 0.3, 4.8, long, GREY, "SmoothPlastic", SOLID({ t = 1 }))
+			wall.lod = "both"
+			local n = math.max(2, math.floor(long / 4))
+			for i = 0, n do
+				post(out, "DeckPost", s * (D.half - 0.15), M.y + D.y, M.v + D.v0 + 0.15 + (long - 0.3) * i / n, 3.7, 0.3, WHITE, "Metal", NEAR())
+			end
+			-- The two ends: the ladder comes up through the middle of one.
+			local v = M.v + (if s < 0 then D.v0 + 0.15 else D.v1 - 0.15)
+			local gap = if s == L.side then 1.7 else 0
+			for _, e in { -1, 1 } do
+				local w = D.half - gap
+				for _, h in { 1.9, 3.6 } do
+					put("DeckRail", e * (gap + w / 2), D.y + h, v, w, 0.24, 0.24, if h > 2 then RED else WHITE, "Metal", NEAR())
+				end
+				local g = put("DeckGuard", e * (gap + w / 2), D.y + 2.4, v, w, 4.8, 0.3, GREY, "SmoothPlastic", SOLID({ t = 1 }))
+				g.lod = "both"
+				post(out, "DeckPost", e * math.max(gap, 0.01), M.y + D.y, v, 3.7, 0.3, WHITE, "Metal", NEAR())
+				-- Struts under the overhang, back to the legs.
+				local h = D.y - 7
+				if (math.abs(if s < 0 then D.v0 else D.v1)) > Clues.mastHalf(D.y) + 2 then
+					rod(out, "DeckStrut", { e * (D.half - 0.6), M.y + D.y - 0.8, v }, { e * Clues.mastHalf(h), M.y + h, M.v + s * Clues.mastHalf(h) }, 0.34, GREY, "Metal", NEAR())
+				end
+			end
+		end
+		-- A windsock on its corner, blowing the way the wind goes.
+		local far = if L.side < 0 then D.v1 - 0.15 else D.v0 + 0.15
+		post(out, "SockPole", D.half - 0.15, M.y + D.y, M.v + far, 8, 0.22, WHITE, "Metal", NEAR())
+		for i = 0, 3 do
+			local s0 = box(out, "Windsock", "Cylinder", D.half + 0.7 + i * 1.05, M.y + D.y + 7.6 - i * 0.12, M.v + far, 1.08, 1.5 - i * 0.22, 1.5 - i * 0.22, if i % 2 == 0 then "#e8642e" else WHITE, "Fabric", NEAR())
+			s0.rz = -0.11
+		end
+	end
+	-- The top deck: the aerial's box with its door hanging open, the loose cable, a work lamp.
+	local top = M.decks[#M.decks]
+	local P = Clues.SPOTS.aerial
+	put("AerialBox", P[1], top + 3.3, M.v - 0.9, 2.2, 3, 1, "#2f7d8c", "Metal", SOLID())
+	put("AerialPanel", P[1], top + 3.3, M.v - 1.44, 1.8, 2.6, 0.08, "#1f2422", "Metal", NEAR())
+	put("AerialDoor", P[1] + 1.8, top + 3.3, M.v - 1.9, 0.14, 2.8, 1.9, "#2f7d8c", "Metal", NEAR()).ry = 0.5
+	post(out, "AerialStand", P[1], M.y + top, M.v - 0.9, 1.8, 0.4, GREY, "Metal", NEAR())
+	for i = 0, 2 do
+		local d = box(out, "AerialDial", "Cylinder", P[1] - 0.55 + i * 0.55, M.y + top + 4.1, M.v - 1.5, 0.12, 0.42, 0.42, "#f4e2b8", "SmoothPlastic", FINE())
+		d.ry = HALF_PI
+		box(out, "AerialSocket", "Cylinder", P[1] - 0.55 + i * 0.55, M.y + top + 2.8, M.v - 1.5, 0.12, 0.34, 0.34, "#d9b45a", "Metal", FINE()).ry = HALF_PI
+	end
+	local prev = { P[1] - 0.6, M.y + top + 6.4, M.v - 0.6 }
+	for i, q in { { -0.9, 4.2, -2 }, { -1.5, 1.6, -2.3 }, { -0.6, 0.25, -2.6 }, { 0.6, 0.2, -2.9 } } do
+		local here = { P[1] + q[1], M.y + top + q[2], M.v + q[3] }
+		rod(out, "LooseCable", prev, here, 0.26, "#1d1d1f", "Rubber", NEAR())
+		prev = here
+		if i == 4 then
+			box(out, "CablePlug", "Cylinder", here[1] + 0.3, here[2], here[3], 0.7, 0.42, 0.42, "#d9b45a", "Metal", NEAR())
+		end
+	end
+	box(out, "DeckLamp", "Ball", -1.6, M.y + top + 6, M.v - 0.8, 0.9, 0.9, 0.9, "#fff1cf", "Neon", NEAR({ lamp = "#ffe0a4", light = { range = 18, brightness = 0.9, colour = WARM } }))
+	-- The quick way down: a cable to a post on the lawn before the door.
+	local Z = Clues.zip()
+	rod(out, "SlideCable", Z.from, Z.to, 0.22, "#2b2f33", "Metal", { lod = "both" })
+	post(out, "SlidePost", Z.to[1], M.y, Z.to[3], Z.to[2] - M.y + 0.6, 0.9, "#5a4a3a", "Wood", { lod = "both", solid = true })
+	post(out, "SlideCollar", Z.to[1], Z.to[2] - 0.3, Z.to[3], 0.6, 1.2, "#e8bd3a", "Metal", NEAR())
+end
+-- The slide's two ends, in the station's frame.
+function Clues.zip(): { from: { number }, to: { number } }
+	local M = Clues.MAST
+	return { from = { -4, M.y + 148, M.v - 3 }, to = { -38, M.y + 9, -14 } }
+end
+
+-- Its studio, in through the front door: u -12.5 to 12.5, v -3 to 19, floor 0.4 over the rise.
+function Clues.studio(out: Out)
+	local Y = Clues.MAST.y + 0.4
+	local put = maker(out, Y)
+	local CREAM, TEAL, OAK, RED = "#ece2c8", "#2f7d8c", "#8a5a34", "#c8372d"
+	local H = 12.8
+	put("StudioFloor", 0, -0.21, 8, 25, 0.42, 22, OAK, "WoodPlanks", SOLID())
+	put("StudioSill", 0, -0.21, -4.9, 5.6, 0.42, 3.8, "#d9cfb8", "Limestone", SOLID())
+	put("StudioCeiling", 0, H - 0.1, 8, 25, 0.2, 22, "#f6efdc", "SmoothPlastic", NEAR())
+	put("StudioRug", 0, 0.04, 7.4, 13, 0.08, 9, RED, "Fabric", NEAR())
+	put("StudioRug", 0, 0.06, 7.4, 11.6, 0.08, 7.6, "#e8dcc4", "Fabric", NEAR())
+	put("StudioRug", 0, 0.08, 7.4, 10.8, 0.08, 6.8, TEAL, "Fabric", NEAR())
+	for _, s in { -1, 1 } do
+		put("StudioPaint", s * 12.45, H / 2, 8, 0.1, H, 22, CREAM, "SmoothPlastic", NEAR())
+		put("StudioDado", s * 12.34, 1.9, 8, 0.16, 3.8, 21.8, TEAL, "Wood", NEAR())
+		put("StudioPaint", s * 7.6, H / 2, -2.95, 9.6, H, 0.1, CREAM, "SmoothPlastic", NEAR())
+		put("StudioDado", s * 7.6, 1.9, -2.84, 9.6, 3.8, 0.16, TEAL, "Wood", NEAR())
+	end
+	put("StudioPaint", 0, 11.6, -2.95, 5.6, 2.4, 0.1, CREAM, "SmoothPlastic", NEAR())
+	-- The back wall in soft padded squares, so a voice sounds close.
+	for i = 0, 9 do
+		for j = 0, 4 do
+			put("StudioPad", -11.25 + i * 2.5, 1.3 + j * 2.56, 18.85, 2.36, 2.42, 0.3, if (i + j) % 2 == 0 then "#d9c9a4" else "#c9b48a", "Fabric", NEAR())
+		end
+	end
+	put("OnAir", 0, 10.6, 18.5, 7.4, 2.2, 0.5, "#3a1614", "SmoothPlastic", words({ text = "ON AIR", tc = "#ff6a5a", glow = true, pad = 0.14 }))
+	for _, s in { -1, 1 } do
+		put("OnAirEdge", 0, 10.6 + s * 1.2, 18.45, 7.8, 0.24, 0.7, CHROME, "Metal", NEAR())
+		put("OnAirEdge", s * 3.8, 10.6, 18.45, 0.24, 2.6, 0.7, CHROME, "Metal", NEAR())
+	end
+	-- Lou's desk: two turntables, the mixer between them, his microphone on its arm.
+	local dv = 12.4
+	put("AirDesk", 3.4, 3.1, dv, 12, 0.4, 4, OAK, "Wood", SOLID())
+	put("AirDeskFront", 3.4, 1.5, dv - 1.8, 11.6, 2.9, 0.3, TEAL, "Wood", NEAR())
+	for k = 0, 5 do
+		put("AirDeskSlat", -1.8 + k * 2.08, 1.5, dv - 2, 0.24, 2.7, 0.16, CHROME, "Metal", FINE())
+	end
+	for _, s in { -1, 1 } do
+		put("AirDeskEnd", 3.4 + s * 5.8, 1.5, dv, 0.3, 2.9, 3.8, shade(OAK, 0.85), "Wood", NEAR())
+		local u = 3.4 + s * 3.7
+		put("DeckCase", u, 3.6, dv, 3.4, 0.6, 3, "#3a3f42", "Metal", NEAR())
+		post(out, "Platter", u - 0.2, Y + 3.9, dv, 0.16, 2.6, CHROME, "Metal", NEAR())
+		post(out, "Record", u - 0.2, Y + 4.06, dv, 0.08, 2.4, "#161616", "SmoothPlastic", NEAR())
+		post(out, "RecordLabel", u - 0.2, Y + 4.1, dv, 0.08, 0.8, if s < 0 then RED else "#e8bd3a", "SmoothPlastic", FINE())
+		rod(out, "ToneArm", { u + 1.4, Y + 4.4, dv + 1 }, { u + 0.6, Y + 4.25, dv - 0.5 }, 0.14, CHROME, "Metal", FINE())
+		post(out, "ToneArmFoot", u + 1.4, Y + 3.9, dv + 1, 0.6, 0.4, CHROME, "Metal", FINE())
+	end
+	put("Mixer", 3.4, 3.75, dv + 0.2, 3.2, 0.9, 2.4, TEAL, "Metal", NEAR()).rx = 0.12
+	for i = 0, 3 do
+		post(out, "MixerKnob", 2.3 + i * 0.74, Y + 4.2, dv + 0.8, 0.2, 0.4, "#f3efe4", "SmoothPlastic", FINE())
+		put("MixerMeter", 2.3 + i * 0.74, 4.28, dv - 0.2, 0.55, 0.06, 0.5, "#ffe7b0", "Neon", FINE({ lamp = "#ffd890" }))
+	end
+	rod(out, "MicArm", { 6.2, Y + 3.3, dv + 1.6 }, { 5.6, Y + 6.6, dv + 0.9 }, 0.18, CHROME, "Metal", NEAR())
+	rod(out, "MicArm", { 5.6, Y + 6.6, dv + 0.9 }, { 4.9, Y + 6, dv + 1.4 }, 0.18, CHROME, "Metal", NEAR())
+	local mic = post(out, "MicHead", 4.8, Y + 5.1, dv + 1.4, 1.1, 0.75, "#c9d0d4", "Metal", NEAR())
+	mic.solid = nil
+	for i = 0, 2 do
+		post(out, "MicBand", 4.8, Y + 5.3 + i * 0.3, dv + 1.4, 0.1, 0.82, "#3a3f42", "Metal", FINE())
+	end
+	stool(out, 3.4, Y, 15.6, 2.4, RED)
+	-- The tape machine against the left wall: two tall racks of reels and the bench to cut on.
+	for k = 0, 1 do
+		local v = 7.4 + k * 7.2
+		put("TapeRack", -11.2, 4.2, v, 2, 8.4, 4.2, "#8b9298", "Metal", SOLID())
+		put("TapeFace", -10.16, 4.4, v, 0.1, 7.6, 3.8, "#2b2f33", "Metal", NEAR())
+		for _, s in { -1, 1 } do
+			local c = { -10.02, Y + 6.5, v + s * 0.98 }
+			box(out, "Reel", "Cylinder", c[1], c[2], c[3], 0.16, 1.8, 1.8, "#c9d0d4", "Metal", NEAR())
+			box(out, "ReelTape", "Cylinder", c[1] + 0.05, c[2], c[3], 0.16, 1.35, 1.35, "#5a3a26", "SmoothPlastic", NEAR())
+			box(out, "ReelHub", "Cylinder", c[1] + 0.1, c[2], c[3], 0.16, 0.5, 0.5, "#f3efe4", "SmoothPlastic", FINE())
+			for i = 0, 2 do
+				local an = i * math.pi * 2 / 3 + k
+				box(out, "ReelHole", "Cylinder", c[1] + 0.02, c[2] + math.cos(an) * 0.72, c[3] + math.sin(an) * 0.72, 0.16, 0.24, 0.24, "#2b2f33", "SmoothPlastic", FINE())
+			end
+		end
+		put("TapeHead", -9.95, 4.9, v, 0.4, 0.7, 1.4, CHROME, "Metal", NEAR())
+		rod(out, "TapeRun", { -9.9, Y + 5.8, v - 1.7 }, { -9.8, Y + 4.9, v - 0.6 }, 0.1, "#5a3a26", "SmoothPlastic", FINE())
+		rod(out, "TapeRun", { -9.8, Y + 4.9, v + 0.6 }, { -9.9, Y + 5.8, v + 1.7 }, 0.1, "#5a3a26", "SmoothPlastic", FINE())
+		for i = 0, 2 do
+			box(out, "RackKnob", "Cylinder", -10, Y + 3.3, v - 1 + i, 0.24, 0.5, 0.5, "#f3efe4", "SmoothPlastic", FINE())
+			box(out, "RackLamp", "Ball", -10.05, Y + 2.3, v - 1 + i, 0.26, 0.26, 0.26, if i == 1 then "#ff8a5a" else "#8fe0b0", "Neon", FINE({ lamp = "#8fe0b0" }))
+		end
+	end
+	put("CutBench", -10.7, 2.9, 11, 3, 0.4, 2.9, OAK, "Wood", SOLID())
+	put("CutBenchDoor", -10.7, 1.4, 11, 2.7, 2.7, 2.7, shade(OAK, 0.85), "Wood", NEAR())
+	put("CutBlock", -10.3, 3.2, 11, 0.7, 0.24, 2, CHROME, "Metal", NEAR())
+	put("CutTape", -10.3, 3.34, 11, 0.24, 0.05, 2.5, "#5a3a26", "SmoothPlastic", FINE())
+	put("CutBlade", -9.8, 3.18, 10.2, 0.18, 0.06, 0.8, "#e6ebee", "Metal", FINE()).ry = 0.5
+	-- The right wall: a tall shelf of records, a bench to wait on.
+	put("RecordShelf", 11.5, 4.4, 4.6, 1.7, 8.8, 8, OAK, "Wood", SOLID())
+	local SPINES = { "#c8372d", "#2f7d8c", "#e8bd3a", "#5f7a6a", "#d98a3d", "#6a4a7a", "#f3efe4" }
+	for r = 0, 3 do
+		put("ShelfDark", 10.62, 1.4 + r * 2.1, 4.6, 0.06, 1.8, 7.5, "#4a2f1c", "Wood", NEAR())
+		for i = 0, 17 do
+			local h = 1.45 + ((i * 7 + r * 3) % 4) * 0.07
+			put("RecordSleeve", 10.56, 0.56 + r * 2.1 + h / 2, 1.05 + i * 0.415, 0.12, h, 0.3 + (i * 5 + r) % 3 * 0.03, SPINES[(i * 3 + r * 5) % 7 + 1], "SmoothPlastic", if i % 2 == 0 then NEAR() else FINE())
+		end
+	end
+	put("StudioBench", 7.4, 1.7, -1.4, 7.6, 0.6, 2.2, RED, "Fabric", SOLID())
+	put("StudioBenchBack", 7.4, 3, -2.5, 7.6, 2, 0.4, RED, "Fabric", NEAR())
+	for _, e in { -3.4, 3.4 } do
+		post(out, "StudioBenchLeg", 7.4 + e, Y, -1.4, 1.4, 0.3, CHROME, "Metal", NEAR())
+	end
+	clock(out, -7.4, 8.6, -2.8, -1, 9, 40, 2.8)
+
+	for _, u in { -6, 6 } do
+		hanging(out, u, Y + 9.4, 7.4, Y + H, TEAL, { range = 26, brightness = 0.8, colour = WARM })
 	end
 end
 

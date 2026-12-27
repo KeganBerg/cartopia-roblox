@@ -3,7 +3,7 @@
 -- platform ("Ride zipline", E), and the ride itself: you hang from a trolley under the cable and run
 -- down it to the landing on the beach, easing off at the end, then step onto the landing's deck.
 -- The character stays unanchored (moved every frame, so other players see the ride), with
--- PlatformStand on so it doesn't fight the move.
+-- PlatformStand on so it doesn't fight the move. (client/PastMast rides another cable with it.)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,10 +22,11 @@ local SPEED = 62 -- studs a second at full run
 local riding = false
 
 -- A point on the cable (t from 0 at the top to 1 at the bottom).
-local function cableAt(t: number): Vector3
-	local Z = Jungle.ZIP
-	local a, b = Vector3.new(Z.a.x, Z.a.y, Z.a.z), Vector3.new(Z.b.x, Z.b.y, Z.b.z)
-	return a:Lerp(b, t) - Vector3.new(0, SAG * 4 * t * (1 - t), 0)
+type Cable = { [string]: any } -- as Jungle.ZIP: a, b, dir, land; sag if not SAG
+local function cableAt(Z: Cable, t: number): Vector3
+	local a = Vector3.new(Z.a.x, Z.a.y, Z.a.z)
+	local b = Vector3.new(Z.b.x, Z.b.y, Z.b.z)
+	return a:Lerp(b, t) - Vector3.new(0, (Z.sag or SAG) * 4 * t * (1 - t), 0)
 end
 
 local function trolley(): Model
@@ -55,7 +56,7 @@ local function trolley(): Model
 	return m
 end
 
-local function ride()
+local function ride(cable: Cable?)
 	if riding or player:GetAttribute("Driving") == true then
 		return
 	end
@@ -66,8 +67,8 @@ local function ride()
 		return
 	end
 	riding = true
-	local Z = Jungle.ZIP
-	local length = (cableAt(1) - cableAt(0)).Magnitude
+	local Z: Cable = cable or Jungle.ZIP
+	local length = (cableAt(Z, 1) - cableAt(Z, 0)).Magnitude
 	local run = length / SPEED
 	local ease = 1.2 -- seconds speeding up at the top and slowing at the bottom
 	local total = run + ease
@@ -108,8 +109,8 @@ local function ride()
 			s = length - SPEED * r * r / (2 * h)
 		end
 		local t = math.clamp(s / length, 0, 1)
-		local at = cableAt(t)
-		local ahead = cableAt(math.min(1, t + 0.01))
+		local at = cableAt(Z, t)
+		local ahead = cableAt(Z, math.min(1, t + 0.01))
 		local look = CFrame.lookAt(at, at + Vector3.new(ahead.X - at.X, 0, ahead.Z - at.Z))
 		m:PivotTo(look)
 		root.AssemblyLinearVelocity = Vector3.zero
@@ -151,7 +152,7 @@ function Zipline.start()
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = a
 		prompt.Triggered:Connect(function()
-			task.spawn(ride)
+			ride()
 		end)
 		local function fit()
 			prompt.Enabled = not riding and player:GetAttribute("Driving") ~= true

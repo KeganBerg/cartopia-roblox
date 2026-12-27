@@ -1,5 +1,5 @@
 --!nocheck
--- The 1955 mystery's first five clues (shared/PastCase, server/PastCase): each has one answer that
+-- The 1955 mystery's clues (shared/PastCase, server/PastCase): each has one answer that
 -- can be worked out from what's shown, and the server takes no other, from no one who isn't there.
 return function(test)
 	local Case = require("../src/shared/PastCase")
@@ -31,7 +31,7 @@ return function(test)
 
 	test("pastcase: the server knows each place by where it stands, and no other", function()
 		local Past, Places, Life = require("../src/shared/Past"), require("../src/shared/PastPlaces"), require("../src/shared/PastLife")
-		for _, what in { "dottie", "jukebox", "reel", "darkroom", "switchboard" } do
+		for _, what in { "dottie", "jukebox", "reel", "darkroom", "switchboard", "aerial", "tape" } do
 			local a, b, y = Places.clue(what)
 			local x, z = Past.toWorld(a, b)
 			assert(Server.at(what, nil, x + 5, Past.Y + y + 3, z), what)
@@ -114,6 +114,33 @@ return function(test)
 		assert(Case.boardRight(1, "12") == nil)
 	end)
 
+	test("pastcase: up the mast, a slip always lands on the deck below, and calm outlasts the wind", function()
+		local Clues = require("../src/shared/PastClues")
+		local M = Clues.MAST
+		for k = 1, #M.decks do
+			local L = Clues.ladder(k)
+			assert((L.to - L.from) % 2 == 0, "a truss is a whole number of twos high")
+			assert(L.out > Clues.mastHalf(L.from) + 1, "clear of the mast's legs")
+			if k > 1 then
+				-- (A climber hangs about 1.5 off the ladder and drifts 2.6 studs a second for the fall.)
+				local D = Clues.deck(k - 1)
+				local v = L.side * (L.out + 1.5)
+				local drift = L.side * 2.6 * math.sqrt(2 * (L.to - L.from) / 196.2)
+				for _, x in { v, v + drift } do
+					assert(x > D.v0 + 0.5 and x < D.v1 - 0.5, `ladder {k}: over the edge`)
+				end
+			end
+			-- Whatever deck's over a ladder is out of its climber's way.
+			for j = k + 1, #M.decks do
+				local D = Clues.deck(j)
+				assert(D.y > L.to + 8)
+			end
+		end
+		local w = Case.WIND
+		assert(w.every - w.gust - w.warn > w.gust + w.warn)
+		assert(Case.wind(0) == "calm" and Case.wind(w.every - w.gust - 0.1) == "warn" and Case.wind(w.every - 0.1) == "gust")
+	end)
+
 	test("pastcase: played through in order, from where each thing is, and kept", function()
 		local quests = { state = { [7] = {} }, loaded = { [7] = true } }
 		function quests:mark(id, key, value)
@@ -158,12 +185,17 @@ return function(test)
 		assert(again ~= seed, "other calls the next time")
 		now += Case.BOARD_TIME + 1
 		assert(act("board", text(Case.board(again))) == "right")
+		assert(act("mend") == nil, "not from the switchboard")
+		where = "aerial"
+		assert(act("mend") == "right" and act("mend") == nil)
+		where = "tape"
+		assert(act("air", "3-4-5-10") == "wrong" and act("air", "4-5-9") == nil and act("air", "4-5-9-10") == "right")
 		local have = Case.decode(s:encode(7))
 		for _, id in Case.KEYS do
 			assert(have[id], id)
 			assert(Case.SAYS[id] and #Case.SAYS[id] >= 2, `{id}: someone says what it means`)
 		end
-		assert(Case.nextLine(have) == nil and Case.at(quests.state[7]) == 6)
+		assert(Case.nextLine(have) == nil and Case.at(quests.state[7]) == #Case.STEPS + 1)
 		s:forget(7)
 		quests.loaded[7] = false
 		assert(act("met") == nil and s:encode(7) == nil, "nothing until their save's in")

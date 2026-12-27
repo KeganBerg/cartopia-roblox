@@ -2,7 +2,8 @@
 -- The cards of the 1955 mystery (shared/PastCase has the clues and the rules, server/PastCase checks
 -- every answer; client/PastCase opens these from its prompts): someone talking; a truck's tyre
 -- held against the marks on Dottie's floor; the slips off the diner's spike and its jukebox; the cut
--- newsreel; the Herald's photographs, developed and put in order; and the telephone switchboard.
+-- newsreel; the Herald's photographs, developed and put in order; the telephone switchboard; and
+-- VLRA's tape machine.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -860,6 +861,137 @@ function Popup.boardCard(ctx: any, remote: RemoteEvent?, preset: number?)
 			if left <= 0 then
 				answer(0)
 			end
+		end
+	end)
+end
+
+-- ---- VLRA's tape machine ----------------------------------------------------------------------------
+
+local PIECE, PITCH = 150, 172 -- a word's length of tape, and from one to the next
+
+-- His words go by under the blade; `preset` (previews): how many are cut, and where the tape is.
+function Popup.tapeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
+	local W, H = 660, 420
+	local c = Manor._card(ctx, remote, W, H, "Lou's Tape Machine", "Cut four pieces to tell his driver what to do, and when.", done)
+	local IN = W - 48
+	local deck = Ui.new("Frame", { Name = "CardArt", Position = UDim2.fromOffset(24, 96), Size = UDim2.fromOffset(IN, 124), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = c.face }, { Ui.corner(14), Ui.gradient("#3a4248", "#262c30") }) :: Frame
+	shape(deck, 0, 34, IN, 60, "#5a3a26")
+	shape(deck, 0, 34, IN, 3, "#7a5236")
+	shape(deck, 0, 91, IN, 3, "#432a1a")
+	local n = #Case.TAPE
+	local LOOP = n + 1.5 -- (a stretch of nothing before it comes round again)
+	local pieces: { Frame } = {}
+	for k, text in Case.TAPE do
+		local p = shape(deck, 0, 42, PIECE, 44, "#fbf4e0", 6)
+		Ui.text({ Text = text, TextSize = 20, TextColor3 = INK, Stroke = 0, Size = UDim2.fromScale(1, 1), Parent = p })
+		pieces[k] = p
+	end
+	-- (The blade, over the middle.)
+	shape(deck, IN / 2 - 2, 14, 4, 96, "#ff5a4a", 2)
+	shape(deck, IN / 2 - 11, 6, 22, 16, "#ff5a4a", 5)
+	local slots: { Frame } = {}
+	for i = 1, #Case.CUT do
+		slots[i] = shape(c.face, 24 + (i - 1) * 155, 236, 147, 54, "#d8c49a", 10)
+	end
+	local kept: { number } = {}
+	local at = 0
+	local waiting = false
+	local function place()
+		for k, p in pieces do
+			local d = (k - at + LOOP / 2) % LOOP - LOOP / 2
+			p.Position = UDim2.fromOffset(IN / 2 + d * PITCH - PIECE / 2, 42)
+		end
+	end
+	local function fill()
+		for i, s in slots do
+			s:ClearAllChildren()
+			Ui.corner(10).Parent = s
+			local k = kept[i]
+			s.BackgroundColor3 = hex(if k then "#ffe7a3" else "#d8c49a")
+			if k then
+				Ui.text({ Text = Case.TAPE[k], TextSize = 22, TextColor3 = INK, Stroke = 0, Size = UDim2.fromScale(1, 1), Parent = s })
+			end
+		end
+	end
+	local function under(): number?
+		for k = 1, n do
+			local d = (k - at + LOOP / 2) % LOOP - LOOP / 2
+			if math.abs(d) * PITCH <= PIECE / 2 then
+				return k
+			end
+		end
+		return nil
+	end
+	local function cut()
+		if waiting then
+			return
+		end
+		local k = under()
+		if not k then
+			Manor._say(c, "Nothing but hiss there. Try again.", RED)
+			play("error")
+			return
+		end
+		table.insert(kept, k)
+		play("click")
+		fill()
+		if #kept < #Case.CUT then
+			Manor._say(c, `{#Case.CUT - #kept} to go. The tape's getting faster.`)
+			return
+		end
+		waiting = true
+		if remote then
+			remote:FireServer("air", table.concat(kept, "-"))
+		end
+	end
+	local function again()
+		if #kept > 0 and not waiting then
+			table.clear(kept)
+			fill()
+			Manor._say(c, "Fresh copy on the machine.")
+		end
+	end
+	c.on(function(action: string, _a: any, result: string)
+		if action ~= "air" then
+			return
+		end
+		if result == "right" then
+			Manor._say(c, "You're on the air!", GREEN)
+			play("unlock")
+			task.delay(1.4, c.close)
+		else
+			waiting = false
+			again()
+			Manor._say(c, "No driver would make sense of that. Try again.", RED)
+			play("error")
+		end
+	end)
+	Kit.buttons(c.face, H - 62, {
+		{ text = "Close", kind = "grey", go = c.close },
+		{ text = "Start over", kind = "grey", go = again },
+		{ text = "Cut!", kind = "green", go = cut },
+	})
+	if preset then
+		at = preset[2]
+		for i = 1, preset[1] do
+			kept[i] = Case.CUT[i]
+		end
+		place()
+		fill()
+		return
+	end
+	place()
+	local conn: RBXScriptConnection? = nil
+	conn = RunService.Heartbeat:Connect(function(dt: number)
+		if c.closed() then
+			if conn then
+				conn:Disconnect()
+			end
+			return
+		end
+		if not waiting then
+			at = (at + dt * Case.tapeSpeed(#kept)) % LOOP
+			place()
 		end
 	end)
 end

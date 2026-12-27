@@ -47,6 +47,8 @@ end
 --   prints "..."   the photographs pegged up in this order: "right" | "wrong"
 --   sit            down at the switchboard: "ok" and the go's seed
 --   board "..."    the lines they plugged in: "right" | "wrong"
+--   mend           the aerial's cable, at the top of the mast: "right"
+--   air "a-b-c-d"  the pieces of tape they kept: "right" | "wrong"
 function Server.act(self: any, userId: number, action: string, a: any, x: number, y: number, z: number, now: number): (string?, number?)
 	local st = self:state(userId)
 	if not st then
@@ -113,6 +115,14 @@ function Server.act(self: any, userId: number, action: string, a: any, x: number
 		end
 		self.boards[userId] = nil
 		return if right and now - b.from >= Case.BOARD_TIME then found("calls") else "wrong"
+	elseif action == "mend" then
+		return if step == "mast" and at("aerial") then found("mast") else nil
+	elseif action == "air" then
+		if step ~= "radio" or not at("tape") then
+			return nil
+		end
+		local right = Case.cutRight(a)
+		return if right == nil then nil elseif right then found("radio") else "wrong"
 	end
 	return nil
 end

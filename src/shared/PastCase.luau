@@ -8,6 +8,8 @@
 --   film   the Bijou's projector room: a cut newsreel put back together
 --   photos the Velora Herald's darkroom: six pictures developed, then put in the order they were taken
 --   calls  the Telephone Exchange: a busy hour at the switchboard, one call of which is the thief's
+--   mast   Station VLRA's mast: up four ladders in the wind, to mend its aerial
+--   radio  VLRA's tape machine: his own words cut into an order for his driver
 --
 -- What's found stays found, evening after evening. Plain arithmetic and words, so the tests can play
 -- it: server/PastCase checks every answer, client/PastCase draws the cards. What differs from player
@@ -15,16 +17,16 @@
 
 local Case = {}
 
-Case.STEPS = { "works", "diner", "film", "photos", "calls" }
+Case.STEPS = { "works", "diner", "film", "photos", "calls", "mast", "radio" }
 -- Every flag kept with their side quests, "past55.<id>" (saved: never rename).
-Case.KEYS = { "met", "works", "diner", "film", "photos", "calls" }
+Case.KEYS = { "met", "works", "diner", "film", "photos", "calls", "mast", "radio" }
 function Case.key(id: string): string
 	return `past55.{id}`
 end
 function Case.has(st: { [string]: number }?, id: string): boolean
 	return st ~= nil and (st[Case.key(id)] or 0) > 0
 end
--- The clue they're on (1 to 5; 6 once all of these are found).
+-- The clue they're on (one past the last once all of them are found).
 function Case.at(st: { [string]: number }?): number
 	for i, id in Case.STEPS do
 		if not Case.has(st, id) then
@@ -61,6 +63,8 @@ Case.NEXT = {
 	film = "Get up to the Bijou's projector room",
 	photos = "See the photographs at the Velora Herald",
 	calls = "Take a seat at the Telephone Exchange",
+	mast = "Climb the VLRA mast and mend the aerial",
+	radio = "Cut his words into an order on Lou's tape machine",
 }
 function Case.nextLine(have: { [string]: boolean }): string?
 	if not have.met then
@@ -318,6 +322,47 @@ end
 -- The least time a whole go can take a person.
 Case.BOARD_TIME = Case.CALLS * Case.RUNG
 
+-- ---- 6: the mast and the tape ---------------------------------------------------------------------
+
+-- The wind up the mast (shared/PastClues.MAST), the same for everyone at server time t: calm, then
+-- "warn" as it gets up, then "gust". Anyone still climbing in a gust loses their grip and lands on
+-- the deck below; hold still and it goes by.
+Case.WIND = { every = 7, warn = 1.3, gust = 1.7 }
+Case.GRIP = 0.3 -- seconds of climbing in a gust that a hand can stand
+Case.LEE = 18 -- no wind to speak of this near the ground
+function Case.wind(t: number): string
+	local w = Case.WIND
+	local x = t % w.every
+	return if x < w.every - w.warn - w.gust then "calm" elseif x < w.every - w.gust then "warn" else "gust"
+end
+
+-- What the Exchange's recorder caught, piece by piece, and the four that make an order of it.
+Case.TAPE = { "THE CAR", "IS SAFE", "NOBODY", "MOVE", "HER", "UNTIL", "YOU HEAR ME", "ON VLRA", "AT", "TEN" }
+Case.CUT = { 4, 5, 9, 10 }
+-- How many pieces of tape a second go by once n are cut.
+function Case.tapeSpeed(n: number): number
+	return 0.85 + 0.17 * n
+end
+-- The pieces kept, "4-5-9-10": the order or not (nil: not four pieces).
+function Case.cutRight(text: any): boolean?
+	if type(text) ~= "string" or #text > 12 then
+		return nil
+	end
+	local got: { number } = {}
+	for d in string.gmatch(text, "%d+") do
+		table.insert(got, tonumber(d) :: number)
+	end
+	if #got ~= #Case.CUT then
+		return nil
+	end
+	for i, k in Case.CUT do
+		if got[i] ~= k then
+			return false
+		end
+	end
+	return true
+end
+
 -- ---- What people say -----------------------------------------------------------------------------
 
 -- One line a page; the last tells them where to go next.
@@ -344,8 +389,16 @@ Case.SAYS = {
 		"Every call in Velora goes through the Telephone Exchange.",
 	},
 	calls = {
-		"\"The car is safe. Nobody moves her until you hear it from me on VLRA.\"",
-		"He listens to the radio. So let's give him something to hear.",
+		"\"The car is safe. Nobody move her until you hear me on VLRA at ten.\" And it's all on the Exchange's tape.",
+		"His driver listens to VLRA. But the wind has knocked the station off the air. Someone has to climb that mast.",
+	},
+	mast = {
+		"We're back on the air! I've been talking to nobody since the wind got up.",
+		"You've got a voice on tape, and you'd like it to say something else? My machine's all yours. I never saw a thing.",
+	},
+	radio = {
+		"\"Move her at ten.\" His own voice, all over Velora.",
+		"Lou's phone rings. It's the driver: \"Boss? The key's still in your safe, up at the big house on the hill.\"",
 	},
 } :: { [string]: { string } }
 

@@ -1010,7 +1010,7 @@ local function driveIn(out: Out)
 end
 
 -- Station VLRA: a low rounded building and a lattice mast with red lamps, on its rise.
-Places.RADIO = { a = 0, b = -548, yaw = math.pi }
+Places.RADIO = { a = 0, b = -548, yaw = math.pi, y = 0 }
 local function radio(out: Out)
 	local put = maker(out)
 	local CR, TL, RE = "#ead9b6", "#2f7d8c", "#c8372d"
@@ -1019,7 +1019,14 @@ local function radio(out: Out)
 	put("StationDrive", 0, Y - 0.12, -23, 22, 0.5, 20, "#8f8877", "Ground", SOLID())
 	put("StationDrive", 0, Y / 2 - 0.12, -46, 22, 0.5, 26.2, "#8f8877", "Ground", SOLID()).rx = -math.atan(Y / 26)
 	put("StationDrive", 0, -0.12, -63, 22, 0.5, 9, "#8f8877", "Ground", SOLID())
-	put("RadioBlock", 0, Y + 8, 8, 50, 16, 24, CR, "SmoothPlastic", SOLID())
+	-- (Hollow between its round ends, its door open: the studio's in shared/PastClues.)
+	put("RadioBlock", 0, Y + 14.6, 8, 50, 2.8, 24, CR, "SmoothPlastic", SOLID())
+	put("RadioWall", 0, Y + 6.6, 19.5, 50, 13.2, 1, CR, "SmoothPlastic", SOLID())
+	put("RadioWall", 0, Y + 11.6, -3.5, 5.6, 3.2, 1, CR, "SmoothPlastic", SOLID())
+	for _, s in { -1, 1 } do
+		put("RadioWall", s * 13.9, Y + 6.6, -3.5, 22.2, 13.2, 1, CR, "SmoothPlastic", SOLID())
+		put("RadioWall", s * 13, Y + 6.6, 8, 1, 13.2, 22, CR, "SmoothPlastic", SOLID())
+	end
 	for _, s in { -1, 1 } do
 		post(out, "RadioEnd", s * 25, Y, 8, 16, 24, CR, "SmoothPlastic", SOLID())
 		for k = 0, 1 do
@@ -1040,20 +1047,27 @@ local function radio(out: Out)
 	end
 	put("RadioRoof", 0, Y + 16.35, 8, 50, 0.7, 25, TL, "SmoothPlastic", BOTH())
 	-- The entrance: a taller tower of three fins and the call sign.
-	put("RadioTower", 0, Y + 13, -4, 14, 26, 5, CR, "SmoothPlastic", SOLID())
+	put("RadioTower", 0, Y + 18, -4, 14, 16, 5, CR, "SmoothPlastic", SOLID())
+	for _, s in { -1, 1 } do
+		put("RadioTower", s * 4.9, Y + 5, -4, 4.2, 10, 5, CR, "SmoothPlastic", SOLID())
+	end
 	for i = -1, 1 do
 		put("RadioFin", i * 3.4, Y + 24 + (1 - math.abs(i)) * 2, -6.8, 1, 18 + (1 - math.abs(i)) * 4, 1, RE, "SmoothPlastic", BOTH())
 	end
 	put("RadioSign", 0, Y + 17, -7.6, 16, 6, 0.6, TL, "Metal", words({ text = "VLRA", tc = "#fff1c9", glow = true }))
 	Kit.neonFrame(out, 0, Y + 17, -8, 16.6, 6.6, "#ff6a5a", "both")
-	put("RadioDoor", 0, Y + 5, -6.6, 7, 10, 0.4, TL, "Wood", BOTH())
 	for _, s in { -1, 1 } do
-		put("RadioDoorGlass", s * 1.7, Y + 6, -6.86, 2.4, 6, 0.14, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
+		put("RadioDoor", s * 2.62, Y + 5.1, -5, 0.3, 9.6, 2.6, TL, "Wood", BOTH())
+		put("RadioDoorGlass", s * 2.42, Y + 6.2, -5, 0.12, 5.6, 1.6, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
+		put("RadioDoorTrim", s * 3.1, Y + 5.1, -6.6, 0.6, 10.2, 0.4, TL, "Wood", BOTH())
 	end
+	put("RadioDoorTrim", 0, Y + 10.2, -6.6, 6.8, 0.5, 0.4, TL, "Wood", BOTH())
+	Clues.studio(out)
 	put("RadioCanopy", 0, Y + 11, -9, 14.2, 0.7, 6, RE, "Metal", BOTH())
 	put("RadioStep", 0, Y + 0.2, -8.4, 12, 0.5, 4, STONE, "Limestone", SOLID())
 	-- The mast.
-	local mv, H, B = 44, 150, 7
+	local mv, H, B = Clues.MAST.v, Clues.MAST.h, Clues.MAST.foot
+	Clues.mast(out)
 	for _, e in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
 		put("MastFoot", e[1] * B, Y + 1, mv + e[2] * B, 3, 2.4, 3, "#a79e8d", "Concrete", SOLID())
 		rod(out, "MastLeg", { e[1] * B, Y, mv + e[2] * B }, { e[1] * 0.9, Y + H, mv + e[2] * 0.9 }, 0.8, "#c8372d", "Metal", SOLID())
@@ -1463,7 +1477,7 @@ end
 
 -- ---- Where the clues are (shared/PastCase, shared/PastClues) --------------------------------------
 
-local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER" }
+local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER", aerial = "RADIO", tape = "RADIO", lou = "RADIO", land = "RADIO" }
 -- A point { u, y, v } of a place's frame in the town's: a, b, y over the road.
 function Places.point(place: any, p: { number }): (number, number, number)
 	local c, s = math.cos(place.yaw), math.sin(place.yaw)
