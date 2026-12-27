@@ -154,6 +154,11 @@ for id, show in CASES do
 			root.AbsoluteSize = Vector2.new(W, H)
 			root.AbsolutePosition = Vector2.new(0, 0)
 		end)
+		-- Roblox's own menu and chat buttons, which a phone's cards keep clear of.
+		Ui.topbar = if name == "sideways" then { left = 224, height = 58 } else nil
+		if name == "sideways" then
+			Ui.new("Frame", { Name = "RobloxButton", Position = UDim2.fromOffset(12, 11), Size = UDim2.fromOffset(204, 42), BackgroundColor3 = Color3.fromHex("#0f1014"), ZIndex = 99, Parent = gui }, { Ui.round() })
+		end
 		store.useGame.setState({ level = 12 })
 		local ctx = { gui = root, open = function() end, toast = function() end }
 		show(ctx)

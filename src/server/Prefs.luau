@@ -30,6 +30,14 @@ end
 
 -- The places that can be found (their Warp rows wait until then; shared/Places.FINDABLE).
 Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, snowcrest = true }
+-- (Velora in 1955, once it's open: shared/Past.)
+do
+	local roblox: any = (getfenv(1) :: any).game
+	local Past = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Past")) else (require :: any)("../shared/Past")) :: any
+	if Past.OPEN then
+		Prefs.FINDABLE.past55 = true
+	end
+end
 local function cleanFound(raw: any): { string }
 	local out = {}
 	if type(raw) == "table" then

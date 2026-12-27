@@ -359,7 +359,7 @@ local function arrived()
 	land(cf, f, makeBounds, function()
 		PlaceBanner.show("Velora, 1955", Past.clock(PastClient._now()), "🕰️", true)
 		task.delay(5, function()
-			if there then
+			if there and player:GetAttribute("Driving") ~= true then
 				SandKit.toast("Your car needs to cool down. Borrow one of these to look round town 🚗")
 			end
 		end)

@@ -1,12 +1,13 @@
 // Catches the mistakes in the game's own scripts that only show up as errors in the live game:
 // a name used before its `local` line, or misspelt, reads as an unknown global (nil there), and a
-// syntax error stops the whole script. Runs luau-analyze over every hand-written script (not the
+// syntax error stops the whole script. So does one name given to two things in a module (two merges
+// each adding a CarDrive.carry stopped every car on 2026-12-27): the second wipes out the first. Runs luau-analyze over every hand-written script (not the
 // converted src/shared/Game) and fails on either; Roblox's own globals are allowed.
 //
 //   node tools/check/globals.mjs        (luau-analyze on PATH, as publish.yml installs it)
 
 import { execFileSync } from 'node:child_process'
-import { readdirSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const ROOT = join(import.meta.dirname, '../..')
@@ -49,6 +50,17 @@ for (const line of text.split('\n')) {
   const unknown = line.match(/^(.*?\(\d+,\d+\)): TypeError: Unknown global '([^']+)'/)
   if (unknown && !ROBLOX.has(unknown[2])) bad.push(`${unknown[1]}: unknown global '${unknown[2]}' (used before its local line, or misspelt?)`)
   else if (/: SyntaxError: /.test(line)) bad.push(line)
+}
+// `function M.name(` at the top of a script where M.name was already given something.
+for (const file of files) {
+  const first = new Map()
+  readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+    const fn = line.match(/^function (\w+[.:]\w+)\(/)
+    const name = (fn ?? line.match(/^(\w+\.\w+) = /))?.[1].replace(':', '.')
+    if (!name) return
+    if (fn && first.has(name)) bad.push(`${file}(${i + 1}): ${name} is already something else on line ${first.get(name)} (rename one)`)
+    if (!first.has(name)) first.set(name, i + 1)
+  })
 }
 for (const b of bad) console.log(b.replace(ROOT + '/', ''))
 console.log(`globals: ${files.length} scripts, ${bad.length} problems`)

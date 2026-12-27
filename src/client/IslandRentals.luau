@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rentals = require(Shared:WaitForChild("IslandRentals")) :: any
+local Past = require(Shared:WaitForChild("Past")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion) :: any
@@ -134,8 +135,9 @@ function Client.start()
 			if had and not now and player:GetAttribute("Driving") == true then
 				local character = player.Character
 				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				-- (Nor down in the serpent temple, its Basilisk back on the lift: client/SerpentDrive says.)
-				if root and root.Position.Y > -60 and not Rentals.onIsland(root.Position.X, root.Position.Z) then
+				-- (Nor down in the serpent temple, its Basilisk back on the lift: client/SerpentDrive says. Nor in 1955, where
+				-- every car's borrowed: shared/Past.)
+				if root and root.Position.Y > -60 and not Rentals.onIsland(root.Position.X, root.Position.Z) and not Past.near(root.Position.X, root.Position.Z) then
 					toast("🛻 Rental handed back. Here's your own car")
 				end
 			end

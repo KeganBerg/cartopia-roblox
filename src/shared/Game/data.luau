@@ -7163,6 +7163,15 @@ ____exports.SKINS = {
         blurb = "Snowcrest Peaks prize: find all 25 snow globes",
         unlock = {event = "globes"},
         swatch = "radial-gradient(circle at 28% 30%, #ffffff 0 14%, transparent 34%) 0 0 / 40px 40px, radial-gradient(circle at 76% 68%, #c9f4e6 0 10%, transparent 34%) 0 0 / 46px 46px, linear-gradient(135deg, #f4fafe, #a9d3ec 45%, #dcd3f8 70%, #7fb8dc)"
+    },
+    {
+        id = "seafoam55",
+        n = 46,
+        name = "Seafoam 1955",
+        tier = "epic",
+        blurb = "Secret prize: find all 20 vintage postcards",
+        unlock = {event = "postcards"},
+        swatch = "linear-gradient(174deg, transparent 0 34%, #7f949c 35% 38%, #fff8e4 39% 60%, #7f949c 61% 64%, transparent 65%) 0 0 / 60px 34px, radial-gradient(circle at 70% 82%, #f89680 0 6%, transparent 9%) 0 0 / 34px 34px, linear-gradient(180deg, #a6e4cf, #62bba5)"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(

@@ -170,6 +170,32 @@ const PEARL_DEFS = `  // Snowcrest Peaks' prize for all 25 snow globes. ${PEARL_
     swatch: 'radial-gradient(circle at 28% 30%, #ffffff 0 14%, transparent 34%) 0 0 / 40px 40px, radial-gradient(circle at 76% 68%, #c9f4e6 0 10%, transparent 34%) 0 0 / 46px 46px, linear-gradient(135deg, #f4fafe, #a9d3ec 45%, #dcd3f8 70%, #7fb8dc)' },
 `
 
+// The Seafoam 1955 wrap (n 46): Velora 1955's prize for all 20 vintage postcards (shared/PastCards;
+// Kegan approved the prize 2026-12-27). A 1950s two-tone: seafoam enamel, long cream sweeps edged in
+// chrome, a diner counter's boomerangs, and a showroom light sliding over it. Its Roblox tiles are
+// drawn by tools/models/skins-roblox/seafoam55.py (skin46-*.png, kept in tools/models/skins/).
+const SEAFOAM_MARK = '// postcardskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const SEAFOAM_GLSL = `  } else if (id == 46) { ${SEAFOAM_MARK}
+    // Seafoam 1955 (Velora 1955, all 20 postcards): seafoam and cream in long sweeps, a chrome
+    // moulding between them, and a soft bar of showroom light sliding along the car.
+    float p55 = (uv0.y + 0.028 * sin(6.2832 * uv0.x) + 0.009 * sin(6.2832 * (2.0 * uv0.x + 0.2))) * 3.0;
+    float band55 = mod(floor(p55), 3.0);
+    float off55 = abs(fract(p55) - 0.5) - 0.15 - 0.06 * sin(6.2832 * (uv0.x + 0.3333 * band55 + 0.1));
+    vec3 sea55 = mix(vec3(0.68, 0.91, 0.83), vec3(0.36, 0.72, 0.64), clamp(off55 / 0.35, 0.0, 1.0));
+    col = mix(vec3(0.99, 0.95, 0.86), sea55, smoothstep(-0.004, 0.004, off55));
+    float bead55 = smoothstep(0.027, 0.023, abs(off55));
+    col = mix(col, mix(vec3(0.95, 0.98, 1.0), vec3(0.38, 0.46, 0.5), smoothstep(0.012, 0.0, abs(off55))), bead55);
+    float wave55 = 0.5 + 0.5 * cos(6.2832 * (uv0.x - t * 0.25));
+    glow += vec3(0.96, 1.0, 0.98) * (pow(wave55, 8.0) * 0.25 + bead55 * pow(wave55, 3.0) * 0.4);
+    rough = 0.22;
+`
+
+const SEAFOAM_DEFS = `  // Velora 1955's prize for all 20 vintage postcards. ${SEAFOAM_MARK}
+  { id: 'seafoam55', n: 46, name: 'Seafoam 1955', tier: 'epic', blurb: 'Secret prize: find all 20 vintage postcards', unlock: { event: 'postcards' },
+    swatch: 'linear-gradient(174deg, transparent 0 34%, #7f949c 35% 38%, #fff8e4 39% 60%, #7f949c 61% 64%, transparent 65%) 0 0 / 60px 34px, radial-gradient(circle at 70% 82%, #f89680 0 6%, transparent 9%) 0 0 / 34px 34px, linear-gradient(180deg, #a6e4cf, #62bba5)' },
+`
+
 function edit(file, find, put, mark = MARK) {
   let s = readFileSync(file, 'utf8')
   if (s.includes(mark)) return 0
@@ -191,10 +217,12 @@ export function apply(web) {
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', COPPER_DEFS, COPPER_MARK)
   n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', PEARL_GLSL, PEARL_MARK)
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', PEARL_DEFS, PEARL_MARK)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', SEAFOAM_GLSL, SEAFOAM_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', SEAFOAM_DEFS, SEAFOAM_MARK)
   return n
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = apply(process.argv[2] ?? '../web')
-  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl)` : 'jobskins: already there')
+  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl, Seafoam 1955)` : 'jobskins: already there')
 }
