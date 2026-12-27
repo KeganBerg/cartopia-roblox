@@ -363,6 +363,16 @@ local function arrived()
 				SandKit.toast("Your car needs to cool down. Borrow one of these to look round town 🚗")
 			end
 		end)
+		-- (Something to come back for, once its mystery's solved: client/PastCards.)
+		task.delay(12, function()
+			if there and player:GetAttribute("PastCardsOut") == true then
+				local Cards = require(Shared:WaitForChild("PastCards")) :: any
+				local n = Cards.count(Cards.decode(player:GetAttribute(Cards.ATTR)))
+				if n < Cards.TOTAL then
+					SandKit.toast(if n == 0 then `{Cards.TOTAL} vintage postcards are hidden round town ✉️` elseif n == Cards.TOTAL - 1 then "One last postcard is hidden round town ✉️" else `{Cards.TOTAL - n} more postcards are hidden round town ✉️`)
+				end
+			end
+		end)
 	end)
 end
 

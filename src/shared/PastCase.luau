@@ -561,6 +561,7 @@ Case.JUNE = {
 	after = {
 		"Look at her. That's my aunt Dottie, and that's the Tomorrow. That's how it always was, wasn't it?",
 		"The Starlight never closed, either. Go and have some pie. 1955's still there on Route 55, if you miss it.",
+		"Folks left postcards all over town that night, twenty of them. I'd love to know what you get for finding every one.",
 	},
 } :: { [string]: { string } }
 
