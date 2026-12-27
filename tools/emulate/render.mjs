@@ -541,7 +541,7 @@ addParts(scene, S.parts)
 // A room (the Daily Spin's tyre shop): no sun or sky light, only its ambient and its own lamps.
 if (S.room) {
   scene.background = new T.Color('#' + (S.fog?.color ?? '120c1c'))
-  hemi.color.set('#' + S.room.ambient); hemi.groundColor.set('#' + S.room.ambient); hemi.intensity = 1.2
+  hemi.color.set('#' + S.room.ambient); hemi.groundColor.set('#' + S.room.ambient); hemi.intensity = S.room.strength ?? 1.2
   sun.visible = false
 }
 for (const l of Array.isArray(S.lights) ? S.lights : []) {

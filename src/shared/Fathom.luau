@@ -1,0 +1,233 @@
+--!strict
+-- Fathom, the town on the sea floor: where it stands, how it's laid out, how long a tank of air
+-- lasts, and what a player has done there. shared/FathomKit is what it's built from, shared/
+-- FathomTown lays it out for client/Farmland, shared/FathomGate is the way in; client/Fathom and
+-- server/Fathom run the visit.
+--
+-- The town is far off from everything else in the world, so only a visitor standing in it ever has
+-- any of it built. Plain arithmetic, so the tests and preview tools can use it.
+
+local Fathom = {}
+
+-- Shut until the whole secret can be played through: until then nothing of it shows anywhere, and
+-- nobody can get in.
+Fathom.OPEN = false
+
+-- The town's frame: a = +x (east), b = +z (south), y = 0 the roads' top, from the middle of Town
+-- Square.
+Fathom.X, Fathom.Y, Fathom.Z = -30000, 20, -30000
+-- As far as anyone can go: rock all round.
+Fathom.WEST, Fathom.EAST, Fathom.NORTH, Fathom.SOUTH = -1060, 760, -470, 470
+Fathom.ROOF = 230 -- the light on the water, far up
+
+function Fathom.toWorld(a: number, b: number): (number, number)
+	return Fathom.X + a, Fathom.Z + b
+end
+function Fathom.toTown(x: number, z: number): (number, number)
+	return x - Fathom.X, z - Fathom.Z
+end
+-- Whether (x, z) is in the town, or within `out` studs of it.
+function Fathom.near(x: number, z: number, out: number?): boolean
+	local a, b = Fathom.toTown(x, z)
+	local o = out or 0
+	return a > Fathom.WEST - o and a < Fathom.EAST + o and b > Fathom.NORTH - o and b < Fathom.SOUTH + o
+end
+
+-- ---- The layout ---------------------------------------------------------------------------------
+
+Fathom.ROAD = 11 -- half a road's width
+Fathom.TUBE = 16 -- a glass tunnel's radius
+
+-- The way down: the tunnel from the mouth, dark first, then glass. It drops from HIGH to the
+-- town's level between two flats.
+Fathom.WAY = { from = -1040, dark = -905, glass = -900, foot = -650, high = 62, start = -1015 }
+-- The road's height in it at a.
+function Fathom.wayY(a: number): number
+	local W = Fathom.WAY
+	local k = math.clamp((a - W.dark) / (W.foot - W.dark), 0, 1)
+	return W.high * (1 - k * k * (3 - 2 * k))
+end
+
+-- Odessa's Dome: the one dry place left.
+Fathom.DOME = { a = -580, b = 0, r = 66 }
+Fathom.SQUARE = { a = 0, b = 0, r = 70 }
+Fathom.CRACK = { a0 = -415, a1 = -295, deep = 90 }
+Fathom.STREET = { b0 = -72, b1 = -352 } -- Lantern Street, along a = 0
+Fathom.CIRCLE = { a = 0, b = -384, r = 34 } -- the turning circle at its top
+Fathom.PROM = { b = 140, a0 = -240, a1 = 300 } -- the promenade
+Fathom.CINEMA = { a = 150, b = 172 }
+Fathom.BAND = { a = -90, b = 192 }
+Fathom.FAIR = { a = 430, b = 120 }
+Fathom.WHEEL = { a = 500, b = 150, r = 40 }
+Fathom.CAROUSEL = { a = 372, b = 158, r = 17 }
+Fathom.KELP = { a0 = 40, a1 = 640, b0 = 250, b1 = 440 }
+Fathom.GATE = { a = 640, b = 0 } -- the Sea Gate, shut across the road out
+Fathom.LAIR = { a = 215, b = -330 } -- the way into the Sleeper's cavern
+Fathom.TRENCH = { a = -262, b = 178 } -- and into the Trench
+
+-- Every road: from, to (a, b), half its width.
+export type Road = { id: string, a0: number, b0: number, a1: number, b1: number, half: number }
+local R = Fathom.ROAD
+Fathom.ROADS = {
+	{ id = "west", a0 = -516, b0 = 0, a1 = Fathom.CRACK.a0, b1 = 0, half = R },
+	{ id = "bridge", a0 = Fathom.CRACK.a0, b0 = 0, a1 = Fathom.CRACK.a1, b1 = 0, half = R },
+	{ id = "square", a0 = Fathom.CRACK.a1, b0 = 0, a1 = -60, b1 = 0, half = R },
+	{ id = "street", a0 = 0, b0 = -60, a1 = 0, b1 = Fathom.CIRCLE.b, half = 12 },
+	{ id = "south", a0 = 0, b0 = 60, a1 = 0, b1 = Fathom.PROM.b, half = R },
+	{ id = "prom", a0 = Fathom.PROM.a0, b0 = Fathom.PROM.b, a1 = Fathom.PROM.a1, b1 = Fathom.PROM.b, half = R },
+	{ id = "east", a0 = 60, b0 = 0, a1 = Fathom.GATE.a, b1 = 0, half = R },
+	{ id = "lair", a0 = 0, b0 = Fathom.LAIR.b - 54, a1 = Fathom.LAIR.a, b1 = Fathom.LAIR.b - 54, half = 9 },
+} :: { Road }
+
+-- How far (a, b) is from the nearest road's edge (negative on it).
+function Fathom.offRoad(a: number, b: number): number
+	local best = math.huge
+	for _, r in Fathom.ROADS do
+		local da, db = r.a1 - r.a0, r.b1 - r.b0
+		local t = math.clamp(((a - r.a0) * da + (b - r.b0) * db) / (da * da + db * db), 0, 1)
+		best = math.min(best, math.sqrt((a - r.a0 - da * t) ^ 2 + (b - r.b0 - db * t) ^ 2) - r.half)
+	end
+	local S, C = Fathom.SQUARE, Fathom.CIRCLE
+	best = math.min(best, math.sqrt((a - S.a) ^ 2 + (b - S.b) ^ 2) - S.r)
+	return math.min(best, math.sqrt((a - C.a) ^ 2 + (b - C.b) ^ 2) - C.r)
+end
+
+-- ---- Air ----------------------------------------------------------------------------------------
+
+Fathom.TANK = 60 -- seconds of air
+Fathom.BOOST = 2 -- how many times as fast boosting uses it
+Fathom.AMBER, Fathom.RED = 20, 10
+Fathom.FILL = 30 -- seconds of air a second in a stream of bubbles (full from empty in two)
+Fathom.SPEED = 40 -- every car's top speed under water, studs a second
+Fathom.ACCEL = 34
+Fathom.GRAVITY = 74 -- floaty (the world's is 196.2)
+
+-- Where bubbles rise (a, b): drive through for air.
+export type Vent = { id: string, a: number, b: number }
+Fathom.VENT_REACH = 9
+Fathom.VENTS = {
+	{ id = "west", a = -440, b = 0 },
+	{ id = "bridge", a = -278, b = 0 },
+	{ id = "square", a = -48, b = 30 },
+	{ id = "square2", a = 48, b = -30 },
+	{ id = "street", a = 0, b = -194 },
+	{ id = "top", a = 22, b = -384 },
+	{ id = "lair", a = 180, b = -384 },
+	{ id = "promwest", a = -200, b = 140 },
+	{ id = "promeast", a = 205, b = 140 },
+	{ id = "east", a = 190, b = 0 },
+	{ id = "fair", a = 400, b = 92 },
+	{ id = "gate", a = 560, b = 0 },
+	{ id = "kelp", a = 250, b = 330 },
+	{ id = "kelp2", a = 500, b = 350 },
+} :: { Vent }
+
+-- Whether a player at (a, y, b) is out of the water: in the way down, or under Odessa's Dome.
+function Fathom.dry(a: number, y: number, b: number): boolean
+	local D = Fathom.DOME
+	if a < Fathom.WAY.foot + 8 then
+		return true
+	end
+	return (a - D.a) ^ 2 + (b - D.b) ^ 2 < (D.r - 1) ^ 2 and y < D.r
+end
+-- The stream of bubbles (a, b) is in, if it is.
+function Fathom.vent(a: number, b: number): Vent?
+	for _, v in Fathom.VENTS do
+		if (a - v.a) ^ 2 + (b - v.b) ^ 2 < Fathom.VENT_REACH ^ 2 then
+			return v
+		end
+	end
+	return nil
+end
+-- What's left of `air` after dt seconds.
+function Fathom.breathe(air: number, dt: number, dry: boolean, venting: boolean, boosting: boolean): number
+	if dry then
+		return Fathom.TANK
+	elseif venting then
+		return math.min(Fathom.TANK, air + Fathom.FILL * dt)
+	end
+	return math.max(0, air - dt * (if boosting then Fathom.BOOST else 1))
+end
+-- The gauge's colour for that much air: "blue", "amber", "red".
+function Fathom.level(air: number): string
+	return if air <= Fathom.RED then "red" elseif air <= Fathom.AMBER then "amber" else "blue"
+end
+
+-- Where they're set down when the air runs out: the last place they breathed (a stream, or the
+-- dome), facing the way on.
+export type Rest = { a: number, b: number, yaw: number }
+Fathom.HOME = { a = -560, b = 0, yaw = -math.pi / 2 } :: Rest -- (yaw: a car's, nose to -z at 0)
+function Fathom.rest(id: string?): Rest
+	for _, v in Fathom.VENTS do
+		if v.id == id then
+			-- (Beside the stream, its nose to it.)
+			return { a = v.a, b = v.b, yaw = Fathom.HOME.yaw }
+		end
+	end
+	return Fathom.HOME
+end
+
+-- The light down here (client/Fathom sets it): one cool colour from every side, and the water
+-- closing in blue beyond a few hundred studs. dry: under Odessa's Dome and in the way down.
+Fathom.LOOK = { ambient = "#7fb0c4", fog = "#0d4d66", from = 40, to = 560, exposure = 0.1 }
+Fathom.DRY = { ambient = "#9fb4b8", fog = "#0d4d66", from = 90, to = 640, exposure = 0.1 }
+
+-- ---- What they've done --------------------------------------------------------------------------
+
+-- Kept with the side quests (server/SideQuests), a number each.
+Fathom.QUEST = "fathom"
+Fathom.SEEN, Fathom.TRIES, Fathom.TOKEN, Fathom.PAID = "fathom.seen", "fathom.tries", "fathom.token", "fathom.paid"
+Fathom.GEARS = { "glass", "street", "trench", "rising" }
+function Fathom.gearKey(id: string): string
+	return "fathom.gear." .. id
+end
+Fathom.WON = "fathom.won"
+Fathom.CATCHES = 3 -- the token's on the line by this catch at the Seaport
+
+export type State = { seen: boolean, token: boolean, paid: boolean, gears: { [string]: boolean }, won: boolean }
+local function has(s: any, key: string): boolean
+	return (tonumber(s and s[key]) or 0) > 0
+end
+function Fathom.fromState(s: any): State
+	local gears: { [string]: boolean } = {}
+	for _, id in Fathom.GEARS do
+		gears[id] = has(s, Fathom.gearKey(id))
+	end
+	return { seen = has(s, Fathom.SEEN), token = has(s, Fathom.TOKEN), paid = has(s, Fathom.PAID), gears = gears, won = has(s, Fathom.WON) }
+end
+-- As one word on the player ("sp" and the gears' first letters), and back.
+function Fathom.encode(s: State): string
+	local out = (if s.seen then "s" else "") .. (if s.token then "t" else "") .. (if s.paid then "p" else "") .. (if s.won then "w" else "")
+	for i, id in Fathom.GEARS do
+		if s.gears[id] then
+			out ..= tostring(i)
+		end
+	end
+	return out
+end
+function Fathom.decode(text: any): State
+	local t = if type(text) == "string" then text else ""
+	local function on(c: string): boolean
+		return string.find(t, c, 1, true) ~= nil
+	end
+	local gears: { [string]: boolean } = {}
+	for i, id in Fathom.GEARS do
+		gears[id] = on(tostring(i))
+	end
+	return { seen = on("s"), token = on("t"), paid = on("p"), gears = gears, won = on("w") }
+end
+function Fathom.gears(s: State): number
+	local n = 0
+	for _, id in Fathom.GEARS do
+		n += if s.gears[id] then 1 else 0
+	end
+	return n
+end
+
+-- Whether a catch at the Seaport brings the token up: only once they've seen the machine that wants
+-- it, one catch in three, and always by the third.
+function Fathom.hooked(s: State, tries: number, roll: number): boolean
+	return s.seen and not s.token and (tries + 1 >= Fathom.CATCHES or roll < 1 / 3)
+end
+
+return Fathom
