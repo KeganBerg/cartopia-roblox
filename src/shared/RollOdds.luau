@@ -156,6 +156,7 @@ RollOdds.AURA_NAMES = {
 	solarflare = "Solar Flare",
 	poltergeist = "Poltergeist",
 	sandveil = "Sand Veil",
+	timeslip = "Time Slip",
 	frosthalo = "Frost Halo",
 	freefall = "Free Fall",
 	undertow = "Undertow",
@@ -344,6 +345,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "solarflare", name = "Solar Flare", x = 0, color = "#ffb21a", luck = 1.7, secret = true, cars = { "solarflare" } },
 	-- Sandglass City's, under the Sundown Badlands (Kegan approved the plan 2026-12-25: x1.8).
 	{ id = "sandveil", name = "Sand Veil", x = 0, color = "#e9b96a", luck = 1.8, secret = true, cars = { "sandveil" } },
+	-- Velora 1955's (Kegan approved the plan 2026-12-27, "Build it as planned": x2).
+	{ id = "timeslip", name = "Time Slip", x = 0, color = "#ffb84d", luck = 2, secret = true, cars = { "timeslip" } },
 	-- Grimsworth Manor's (Kegan approved the plan 2026-12-25, "Build it as planned": x2).
 	{ id = "poltergeist", name = "Poltergeist", x = 0, color = "#b99cff", luck = 2, secret = true, cars = { "poltergeist" } },
 	-- Snowcrest Peaks' Comet Vault (Kegan approved the plan 2026-12-26, "Build it as planned": x1.8).

@@ -71,6 +71,7 @@ local CLASS_OF_BODY = {
     phantasm = "super",
     upside = "super",
     magnate = "sport",
+    tomorrow = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

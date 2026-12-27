@@ -5,8 +5,10 @@
 --   Cases.board()         the case board: every clue, the waits, Nora's hint, the clue to work on
 --   Cases.map(k)          station k's subway map: wipe the soot off its scratched letter
 --   Cases.word()          clue 1: the ten letters and times, seven slots to spell the station
---   Cases.photo()         clue 2: the photograph that came in the post
+--   Cases.photo(k)        clues 2 to 4: the photograph that came in the post
 --   Cases.hatch()         clue 2: the carriage hatch's four dials
+--   Cases.phone(call)     clue 3: a phone's two notes, or the whole tune played back on its keys
+--   Cases.track()         clue 4: the signal box's levers and its boards
 --   Cases.evidence(k)     what a solved clue left you
 --   (and by itself)       the NEW CLUE card once a clue, and the prize card for a solved one
 
@@ -19,6 +21,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LineZero = require(Shared:WaitForChild("LineZero")) :: any
 local LostCarriage = require(Shared:WaitForChild("LostCarriage")) :: any
+local SignalBox = require(Shared:WaitForChild("SignalBox")) :: any
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
@@ -83,6 +87,17 @@ end
 function Cases.now(): number
 	local shift = workspace:GetAttribute("LineZeroShift")
 	return workspace:GetServerTimeNow() + (if type(shift) == "number" then shift else 0)
+end
+-- After dark, as the server has it (shared/Game/clock), and seconds until it is.
+function Cases.night(): boolean
+	local held = workspace:GetAttribute("LineZeroNight")
+	if type(held) == "boolean" then
+		return held
+	end
+	return clock.isNight(workspace:GetServerTimeNow() * 1000)
+end
+function Cases.untilNight(): number
+	return if Cases.night() then 0 else math.max(0, clock.msUntilNight(workspace:GetServerTimeNow() * 1000) / 1000)
 end
 function Cases.solves(k: number): number
 	local raw = workspace:GetAttribute("LineZeroSolves")
@@ -247,7 +262,7 @@ function Cases.boardCard(ctx: any)
 		elseif n == 1 then
 			Cases.word()
 		else
-			Cases.photo()
+			Cases.photo(n)
 		end
 	end)
 	every(c, 1, function()
@@ -261,7 +276,7 @@ function Cases.boardCard(ctx: any)
 	local BW = if cur then 190 else 0
 	Ui.text({ Text = LineZero.CAST.nora.name, TextSize = 24, TextColor3 = Kit.ORANGE, Stroke = 1.5, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(116, y + 2), Size = UDim2.new(1, -136 - BW, 0, 28), Parent = c.face })
 	local say = Ui.text({
-		Text = if cur then LineZero.hint(cur, now) elseif v.live == 0 then LineZero.SAY.before else LineZero.SAY.between,
+		Text = if cur then LineZero.hint(cur, now) elseif v.live == 0 then LineZero.SAY.before elseif v.live == #LineZero.CLUES then LineZero.SAY.last else LineZero.SAY.between,
 		Body = true,
 		TextSize = 21,
 		TextScaled = true,
@@ -279,7 +294,7 @@ function Cases.boardCard(ctx: any)
 			if cur == 1 then
 				Cases.word()
 			else
-				Cases.photo()
+				Cases.photo(cur)
 			end
 		end, 23)
 	end
@@ -515,9 +530,9 @@ function Cases.wordCard(ctx: any, preset: { number }?)
 end
 
 -- ---------------------------------------------------------------------------------------------
--- Clue 2: the photograph.
+-- Clues 2 to 4: the photograph.
 
-local function sceneParts(): { BasePart }
+local function sceneParts(k: number): { BasePart }
 	local Farmland = require(Client.Farmland) :: any
 	local out: { BasePart } = {}
 	local S = LostCarriage.SITE
@@ -531,6 +546,10 @@ local function sceneParts(): { BasePart }
 			end
 		end
 	end
+	if k == 4 then
+		add(SignalBox.pieces("summer"), CFrame.new())
+		return out
+	end
 	add(LostCarriage.pieces("summer", function()
 		return 0
 	end), CFrame.new(0, 0, 0))
@@ -540,8 +559,8 @@ local function sceneParts(): { BasePart }
 	return out
 end
 
--- The carriage in its field, faded like an old print.
-local function oldPhoto(parent: Instance, x: number, y: number, w: number, h: number)
+-- The carriage in its field (or the signal box by its rails), faded like an old print.
+local function oldPhoto(parent: Instance, k: number, x: number, y: number, w: number, h: number)
 	local vp = Instance.new("ViewportFrame")
 	vp.Name = "OldPhoto"
 	vp.Position = UDim2.fromOffset(x, y)
@@ -559,12 +578,12 @@ local function oldPhoto(parent: Instance, x: number, y: number, w: number, h: nu
 	ground.Color = Color3.fromHex("#9aa15c")
 	ground.Material = Enum.Material.SmoothPlastic
 	ground.Parent = vp
-	for _, p in sceneParts() do
+	for _, p in sceneParts(k) do
 		p.Parent = vp
 	end
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 44
-	cam.CFrame = CFrame.lookAt(Vector3.new(-34, 13, 52), Vector3.new(4, 9, -20))
+	cam.CFrame = if k == 4 then CFrame.lookAt(Vector3.new(24, 11, -44), Vector3.new(-1.5, 9.5, 0)) else CFrame.lookAt(Vector3.new(-34, 13, 52), Vector3.new(4, 9, -20))
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	vp.Parent = parent
@@ -572,23 +591,50 @@ local function oldPhoto(parent: Instance, x: number, y: number, w: number, h: nu
 	Ui.new("Frame", { Name = "Haze", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromHex("#e6cf98"), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 3, Parent = parent })
 end
 
-function Cases.photoCard(ctx: any)
+-- What's written on each print.
+local CAPTIONS = { [2] = "Remember her?", [3] = "Pick up.", [4] = "It still works." }
+
+function Cases.photoCard(ctx: any, k: number)
 	local now = Cases.now()
 	local W, H = 720, 574
 	local c = card(ctx, W, H)
-	title(c, LineZero.CLUES[2].name)
+	title(c, LineZero.CLUES[k].name)
 	local PW, PH = 520, 352
 	local print = Ui.new("Frame", { Name = "Print", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(PW, PH), BackgroundColor3 = Color3.fromHex("#fbf7ea"), Rotation = 0, Parent = c.face }, { Ui.corner(4), Ui.stroke(2, Color3.fromHex("#cdbf98")) })
-	oldPhoto(print, 14, 14, PW - 28, PH - 66)
-	Ui.text({ Text = "Remember her?", FontFace = Art.MARKER, TextSize = 30, TextColor3 = Color3.fromHex("#2b2a48"), Position = UDim2.new(0, 14, 1, -48), Size = UDim2.new(1, -28, 0, 42), Parent = print })
-	local hint = Ui.text({ Name = "Hint", Text = LineZero.hint(2, now), Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 428), Size = UDim2.new(1, -80, 0, 62), Parent = c.face })
+	if k == 3 then
+		Art.photo(print, 3, PW - 28, PH - 66).Position = UDim2.fromOffset(14, 14)
+	else
+		oldPhoto(print, k, 14, 14, PW - 28, PH - 66)
+	end
+	Ui.text({ Text = CAPTIONS[k], FontFace = Art.MARKER, TextSize = 30, TextColor3 = Color3.fromHex("#2b2a48"), Position = UDim2.new(0, 14, 1, -48), Size = UDim2.new(1, -28, 0, 42), Parent = print })
+	local hint = Ui.text({ Name = "Hint", Text = LineZero.hint(k, now), Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 428), Size = UDim2.new(1, -80, 0, 62), Parent = c.face })
 	hint.TextScaled = true
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = hint })
 	prize(c.face, 28, H - 66)
-	-- (By Friday she's worked out which farm: a light over it shows the way.)
-	if LineZero.hintLevel(2, now) >= 3 then
+	if k == 3 then
+		-- (Whether they're ringing now.)
+		local function moonSays(): string
+			return if Cases.night() then "📞 Ringing now!" else `🌙 Dark in {LineZero.wait(Cases.untilNight())}`
+		end
+		local moon = Ui.text({ Name = "Night", Text = moonSays(), TextSize = 24, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0, 300, 1, -66), Size = UDim2.new(1, -328, 0, 36), Parent = c.face })
+		every(c, 1, function()
+			moon.Text = moonSays()
+		end)
+		return c
+	end
+	-- (By Friday she's worked out where: a light over it shows the way.)
+	if LineZero.hintLevel(k, now) >= 3 then
 		Kit.button(c.face, "Show me", W / 2 - 24 - 95, H - 72, 190, 50, "green", function()
 			c.close()
+			if k == 4 then
+				pcall(function()
+					(require(Client.LineZero) :: any).guide("signal")
+				end)
+				if ctx.toast then
+					ctx.toast("🚦 Follow the light to the signal box")
+				end
+				return
+			end
 			pcall(function()
 				(require(Client.LineZero) :: any).guide("carriage")
 			end)
@@ -642,6 +688,317 @@ function Cases.hatchCard(ctx: any, preset: { number }?)
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- Clue 3: the phones.
+
+-- The phone they've last answered and when the next one stops (os.clock), for client/LineZero.
+Cases.run = nil :: { n: number, till: number }?
+
+local function note(key: number)
+	pcall(function()
+		Sfx.play("arcade-ding", { speed = 0.7 * 2 ^ (LineZero.KEYS[key].semi / 12), volume = 0.45 })
+	end)
+end
+
+-- call: what a phone they've just answered plays ({ n, notes, secs }), or nil for the last phone,
+-- where the whole tune's played back.
+function Cases.phoneCard(ctx: any, call: any?, preset: { number }?)
+	local v = Cases.view()
+	local tune: { number } = v.tune or {}
+	local n = #LineZero.PHONES * LineZero.NOTES
+	local W, H = 640, 470
+	local c = card(ctx, W, H)
+	title(c, LineZero.CLUES[3].name)
+
+	-- The tune's ten notes: a colour once it's played back, a ♪ for one they've heard.
+	local heard = if call then call.n * LineZero.NOTES else n
+	local SL, GAP = 46, 10
+	local x0 = (W - n * SL - (n - 1) * GAP) / 2
+	local slots: { { f: Frame, l: TextLabel } } = {}
+	for i = 1, n do
+		local f = Ui.new("Frame", { Name = `Note{i}`, Position = UDim2.fromOffset(x0 + (i - 1) * (SL + GAP), 76), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = Color3.fromHex("#e4d6b4"), Parent = c.face }, { Ui.round(), Ui.stroke(3, INK) })
+		slots[i] = { f = f, l = Ui.text({ Text = if i <= heard then "♪" else "", TextSize = 28, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = f }) }
+	end
+
+	-- The phone: a dark steel plate, five big keys.
+	local plate = Ui.new("Frame", { Name = "Phone", Position = UDim2.fromOffset(30, 146), Size = UDim2.fromOffset(W - 60, 150), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(20), Ui.stroke(4, Color3.fromHex("#8e1b1b")), Ui.gradient("#4a5058", "#2a2e34") })
+	local KEY, KG = 92, 18
+	local kx = (W - 60 - 5 * KEY - 4 * KG) / 2
+	local keys: { { b: TextButton, glow: Frame } } = {}
+	local press: (number) -> () = function() end
+	for i, k in LineZero.KEYS do
+		local glow = Ui.new("Frame", { Name = "Glow", Position = UDim2.fromOffset(kx + (i - 1) * (KEY + KG) - 9, 20), Size = UDim2.fromOffset(KEY + 18, KEY + 18), BackgroundColor3 = Color3.fromHex(k.colour):Lerp(WHITE, 0.55), BackgroundTransparency = 1, Parent = plate }, { Ui.round() })
+		local b = Ui.new("TextButton", { Name = `Key{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(kx + (i - 1) * (KEY + KG), 29), Size = UDim2.fromOffset(KEY, KEY), BackgroundColor3 = Color3.fromHex(k.colour), Parent = plate }, { Ui.round(), Ui.stroke(4, WHITE) })
+		Ui.text({ Text = tostring(i), TextSize = 46, TextColor3 = WHITE, Stroke = 2.5, Shadow = 3, Size = UDim2.fromScale(1, 1), Parent = b })
+		keys[i] = { b = b, glow = glow }
+		b.Activated:Connect(function()
+			press(i)
+		end)
+	end
+	-- One key lit and sounded for a moment.
+	local function flash(i: number)
+		local k = keys[i]
+		note(i)
+		k.glow.BackgroundTransparency = 0.1
+		k.b.BackgroundColor3 = Color3.fromHex(LineZero.KEYS[i].colour):Lerp(WHITE, 0.4)
+		task.delay(0.3, function()
+			if k.b.Parent then
+				k.glow.BackgroundTransparency = 1
+				k.b.BackgroundColor3 = Color3.fromHex(LineZero.KEYS[i].colour)
+			end
+		end)
+	end
+	-- Plays these notes one after another, then goes on.
+	local playing = 0
+	local function sing(list: { number }, first: number, after: () -> ())
+		playing += 1
+		local mine = playing
+		task.spawn(function()
+			task.wait(0.5)
+			for i, k in list do
+				if c.closed() or playing ~= mine then
+					return
+				end
+				flash(k)
+				local s = slots[first + i - 1]
+				Motion.pop(s.f)
+				task.wait(0.55)
+			end
+			if not c.closed() and playing == mine then
+				after()
+			end
+		end)
+	end
+
+	if call then
+		local line = Ui.text({ Name = "Status", Text = "Listen…", TextSize = 28, TextColor3 = WHITE, Stroke = 2, Shadow = 2, Position = UDim2.fromOffset(20, 312), Size = UDim2.new(1, -40, 0, 40), Parent = c.face })
+		-- The five phones, the ones answered lit.
+		for i = 1, #LineZero.PHONES do
+			local on = i <= call.n
+			local d = Ui.new("Frame", { Name = `Phone{i}`, Position = UDim2.fromOffset(W / 2 - 5 * 34 + (i - 1) * 70, 376), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = if on then Color3.fromHex("#37d67a") else Color3.fromHex("#b9bcc2"), Parent = c.face }, { Ui.corner(18), Ui.stroke(3, INK) })
+			local t = Ui.text({ Text = "📞", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = d })
+			t.TextTransparency = if on then 0 else 0.55
+		end
+		sing(call.notes, (call.n - 1) * LineZero.NOTES + 1, function()
+			if call.secs then
+				every(c, 0.5, function()
+					local run = Cases.run
+					if run and run.n == call.n then
+						line.Text = `The next phone's ringing! {math.max(0, math.ceil(run.till - os.clock()))}s`
+					end
+				end)
+				task.wait(2.5)
+				if not c.closed() then
+					c.close()
+				end
+			else
+				line.Text = "That's all of it!"
+				task.wait(1.4)
+				if not c.closed() then
+					Cases.phone()
+				end
+			end
+		end)
+		return c
+	end
+
+	-- Playing it back.
+	local played: { number } = table.clone(preset or {})
+	local function draw()
+		for i, s in slots do
+			local k = played[i]
+			s.f.BackgroundColor3 = if k then Color3.fromHex(LineZero.KEYS[k].colour) else Color3.fromHex("#e4d6b4")
+			s.l.TextColor3 = if k then WHITE else INK
+		end
+	end
+	draw()
+	local idle = "Play the whole tune back, all ten notes."
+	local say = status(c, "tune", 312, idle)
+	press = function(i: number)
+		if #played >= n then
+			return
+		end
+		playing += 1 -- (stops a tune that's still playing)
+		flash(i)
+		if tune[#played + 1] ~= i then
+			table.clear(played)
+			draw()
+			play("error")
+			say("Wrong note. Start again from the first.", RED)
+			return
+		end
+		table.insert(played, i)
+		draw()
+		Motion.pop(slots[#played].f)
+		say(idle)
+		if #played == n then
+			say("That's it!", GREEN)
+			send("tune", played)
+			-- (Nothing back, or a no: they can play it again.)
+			task.delay(4, function()
+				if not c.closed() then
+					table.clear(played)
+					draw()
+				end
+			end)
+		end
+	end
+	prize(c.face, 28, H - 66)
+	Kit.button(c.face, "Hear it again", W / 2 - 24 - 105, H - 72, 210, 50, "garage", function()
+		table.clear(played)
+		draw()
+		say("Listen…")
+		sing(tune, 1, function()
+			say(idle)
+		end)
+	end, 21)
+	if not preset then
+		say("Listen…")
+		sing(tune, 1, function()
+			say(idle)
+		end)
+	end
+	return c
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Clue 4: the levers.
+
+function Cases.trackCard(ctx: any, preset: { boolean }?, still: number?)
+	local v = Cases.view()
+	local t = v.track
+	if not t then
+		return nil
+	end
+	local n = (v.boards or 0) + 1
+	local W, H = 860, 574
+	local c = card(ctx, W, H)
+	title(c, LineZero.CLUES[4].name)
+	-- The three boards' lamps, lit as they're done.
+	for i = 1, #LineZero.BOARDS do
+		Ui.new("Frame", { Name = `Lamp{i}`, Position = UDim2.fromOffset(24 + (i - 1) * 34, 22), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Color3.fromHex(if i < n then "#37d67a" elseif i == n then "#ffd36b" else "#9aa3a0"), Parent = c.face }, { Ui.round(), Ui.stroke(3, INK) })
+	end
+	local BW, BH = W - 48, 290
+	local frame = Ui.new("Frame", { Name = "Board", Position = UDim2.fromOffset(24, 68), Size = UDim2.fromOffset(BW, BH), BackgroundColor3 = Color3.fromHex("#16241c"), Parent = c.face }, { Ui.corner(8), Ui.stroke(6, Color3.fromHex("#7a5230")) })
+	local art = Art.track(frame, BW, BH, t)
+
+	local pulled: { boolean } = table.clone(preset or table.create(t.levers, false))
+	local levers: { { slot: Frame, knob: Frame } } = {}
+	local running = false
+	local function draw()
+		art.set(pulled)
+		for i, l in levers do
+			-- (Up as it was left, down when it's pulled.)
+			l.knob.Position = UDim2.fromOffset(5, if pulled[i] then 46 else 5)
+			l.slot.BackgroundColor3 = if pulled[i] then Color3.fromHex(LineZero.LEVERS[i].colour):Lerp(INK, 0.45) else Color3.fromHex("#3a4048")
+		end
+	end
+	-- The levers along the bottom left, a big one each.
+	local LW, LG = 82, 14
+	local y = 384
+	for i = 1, t.levers do
+		local spec = LineZero.LEVERS[i]
+		local slot = Ui.new("TextButton", { Name = `Lever{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(28 + (i - 1) * (LW + LG), y), Size = UDim2.fromOffset(LW, 104), BackgroundColor3 = Color3.fromHex("#3a4048"), Parent = c.face }, { Ui.corner(18), Ui.stroke(3, INK) })
+		local knob = Ui.new("Frame", { Name = "Knob", Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(LW - 10, 53), BackgroundColor3 = Color3.fromHex(spec.colour), Parent = slot }, { Ui.corner(14), Ui.stroke(3, WHITE) })
+		Ui.text({ Text = spec.letter, TextSize = 36, TextColor3 = WHITE, Stroke = 2.5, Shadow = 2, Size = UDim2.fromScale(1, 1), Parent = knob })
+		levers[i] = { slot = slot, knob = knob }
+		slot.Activated:Connect(function()
+			if not running then
+				play("tab")
+				pulled[i] = not pulled[i]
+				art.dark()
+				draw()
+			end
+		end)
+	end
+	draw()
+	local idle = "Get the light to the green lamp."
+	local say = status(c, "track", 482, idle)
+	-- (Beside the prize, right under the button.)
+	local line = c.face:FindFirstChild("Status") :: TextLabel
+	line.Position, line.Size = UDim2.new(1, -28 - 420, 1, -64), UDim2.fromOffset(420, 32)
+	line.TextXAlignment = Enum.TextXAlignment.Right
+
+	local go: (() -> ())
+	go = function()
+		if running then
+			return
+		end
+		running = true
+		say("Here it goes…")
+		local path, home = LineZero.run(t, pulled)
+		task.spawn(function()
+			local len = #path - 1
+			local at, last = 0, -1
+			while at < len do
+				if c.closed() then
+					return
+				end
+				at = math.min(len, at + task.wait() * 3.4)
+				art.light(at, path)
+				-- (A soft tick at each switch it runs over.)
+				if math.floor(at) > last and at < len then
+					last = math.floor(at)
+					note(math.min(5, path[last + 1] + 1))
+				end
+			end
+			if home then
+				art.home()
+				note(5)
+				say("It's home!", GREEN)
+				send("track", { n, pulled })
+				task.delay(4, function()
+					running = false
+				end)
+				return
+			end
+			art.crash(path)
+			play("error")
+			say("Crash! The levers fly back.", RED)
+			task.wait(1.6)
+			if c.closed() then
+				return
+			end
+			art.dark()
+			table.clear(pulled)
+			for i = 1, t.levers do
+				pulled[i] = false
+			end
+			draw()
+			say(idle)
+			running = false
+		end)
+	end
+	if still then
+		-- (Previews: the light part of its way.)
+		local path = LineZero.run(t, pulled)
+		art.light(math.min(still, #path - 1), path)
+	end
+	prize(c.face, 28, H - 66)
+	Kit.button(c.face, "Send the light", W / 2 - 28 - 150, y + 20, 300, 64, "green", go, 24)
+	local r = remote()
+	if r then
+		c.keep(r.OnClientEvent:Connect(function(what: any, done: any)
+			if what ~= "track" or type(done) ~= "number" then
+				return
+			end
+			-- On to the next board, once it's reached this screen.
+			task.spawn(function()
+				local by = os.clock() + 3
+				while (Cases.view().boards or 0) < done and os.clock() < by do
+					task.wait(0.1)
+				end
+				task.wait(0.9)
+				if not c.closed() then
+					play("levelUp")
+					Cases.track()
+				end
+			end)
+		end))
+	end
+	return c
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- What a solved clue left.
 
 function Cases.evidenceCard(ctx: any, k: number)
@@ -650,11 +1007,7 @@ function Cases.evidenceCard(ctx: any, k: number)
 	local c = card(ctx, W, H)
 	title(c, clue.name)
 	local art = Ui.new("Frame", { Name = "Evidence", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(420, 250), BackgroundTransparency = 1, Parent = c.face })
-	if k == 1 then
-		Art.ticket(art, 0, 16)
-	else
-		Art.logbook(art, 0, 0)
-	end
+	Art.evidence(art, k, 0, (250 - Art.LEFT[k].h) / 2)
 	local says = Ui.text({ Name = "Story", Text = clue.story, Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 334), Size = UDim2.new(1, -80, 0, 54), Parent = c.face })
 	says.TextScaled = true
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = says })
@@ -674,14 +1027,10 @@ function Cases.prize(ctx: any, k: number, done: () -> ())
 		hero = {
 			name = clue.evidence,
 			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
-				local aw, ah = 420, if k == 1 then 210 else 250
+				local aw, ah = Art.LEFT[k].w, Art.LEFT[k].h
 				local s = math.min(w / aw, h / ah) * 0.94
 				local art = canvas(box, (w - aw * s) / 2, (h - ah * s) / 2, aw, ah, s)
-				if k == 1 then
-					Art.ticket(art, 0, 0)
-				else
-					Art.logbook(art, 0, 0)
-				end
+				Art.evidence(art, k, 0, 0)
 				return nil
 			end,
 		},
@@ -706,7 +1055,7 @@ local function cityFound(): boolean
 end
 
 -- The GPS line along Velora's streets to (x, z).
-local function gps(x: number, z: number, name: string)
+local function gps(x: number, z: number, name: string, ringOnly: boolean?)
 	pcall(function()
 		local CityGps = require(Client.CityGps) :: any
 		local stop = (require(Client.Story) :: any).kerbStop(x, z, name)
@@ -715,6 +1064,7 @@ local function gps(x: number, z: number, name: string)
 			name = name,
 			icon = "🔍",
 			kind = "story",
+			ringOnly = ringOnly,
 			x = stop.cx,
 			y = stop.cy,
 			z = stop.cz,
@@ -738,6 +1088,23 @@ function Cases.go(ctx: any)
 	end
 	local b = LineZero.places().board
 	gps(b.x, b.z, "Case Board")
+end
+
+-- The way to phone n.
+function Cases.wayToPhone(n: number)
+	local p = LineZero.places().phones[n]
+	-- (From the second on, the phone's own light and seconds stand over it.)
+	gps(p.x, p.z, "Payphone", n > 1)
+end
+-- And no more of it.
+function Cases.noWay()
+	pcall(function()
+		local CityGps = require(Client.CityGps) :: any
+		local way = CityGps.target()
+		if way and way.id == "linezero" then
+			CityGps.setWay(nil)
+		end
+	end)
 end
 
 -- The nearest station whose map they haven't read.
@@ -827,6 +1194,8 @@ Cases.map = opened("mapCard")
 Cases.word = opened("wordCard")
 Cases.photo = opened("photoCard")
 Cases.hatch = opened("hatchCard")
+Cases.phone = opened("phoneCard")
+Cases.track = opened("trackCard")
 Cases.evidence = opened("evidenceCard")
 function Cases.isOpen(): boolean
 	return open ~= nil
@@ -839,6 +1208,11 @@ function Cases.say(text: string)
 	end
 end
 
+-- They pick up phone n.
+function Cases.answer(n: number)
+	send("call", n)
+end
+
 function Cases.start(ctx: any)
 	saved = ctx
 	local root = ctx.gui and ctx.gui:FindFirstChild("Root") or ctx.gui
@@ -848,7 +1222,24 @@ function Cases.start(ctx: any)
 		if not r then
 			return
 		end
-		r.OnClientEvent:Connect(function(what: any, k: any)
+		r.OnClientEvent:Connect(function(what: any, k: any, why: any)
+			if what == "call" and type(k) == "table" then
+				-- A phone's picked up: its notes, and the next one starts ringing.
+				Cases.run = if k.secs then { n = k.n, till = os.clock() + k.secs } else nil
+				Cases.phone(k)
+				if k.secs then
+					Cases.wayToPhone(k.n + 1)
+				else
+					Cases.noWay()
+				end
+				return
+			elseif what == "no" and k == "call" then
+				if why == "late" or why == "quiet" then
+					Cases.run = nil
+				end
+				Cases.say(if why == "day" then "🌙 Silent. It only rings after dark." elseif why == "late" or why == "quiet" then "📞 It just stopped ringing. Back to the first phone!" else "📞 Try again in a moment.")
+				return
+			end
 			if what == "solved" and LineZero.CLUES[k] then
 				if open then
 					open.close()

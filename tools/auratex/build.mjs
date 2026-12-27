@@ -107,6 +107,25 @@ function snowflake() {
 <polygon points="${[0, 60, 120, 180, 240, 300].map((d) => `${(Math.sin((d * Math.PI) / 180) * 7).toFixed(2)},${(-Math.cos((d * Math.PI) / 180) * 7).toFixed(2)}`).join(' ')}" fill="#ffffff"/></svg>`
 }
 
+// Time Slip's clock (client/Auras): the dial, twelve batons (the quarters doubled) between two fine
+// rings with a tick for each minute, and a hand to turn over it. The same seen from either side, so
+// it reads right however the game lays it on the ground.
+const glowing = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-50 -50 100 100">
+<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.3"/></filter></defs>
+<g fill="none" stroke="#ffffff" stroke-linecap="round"><g opacity=".6" filter="url(#b)">${body}</g>${body}</g></svg>`
+function clockDial() {
+  let s = '<circle r="46" stroke-width="1.5"/><circle r="43.6" stroke-width=".5"/><circle r="27" stroke-width=".6"/>'
+  for (let i = 0; i < 60; i++) {
+    const at = `transform="rotate(${i * 6})"`
+    if (i % 15 === 0) s += `<g ${at}><path d="M-1.9 -41 V-30.5 M1.9 -41 V-30.5" stroke-width="2.2"/></g>`
+    else if (i % 5 === 0) s += `<path d="M0 -41 V-32.5" stroke-width="2.2" ${at}/>`
+    else s += `<path d="M0 -41.6 V-39.6" stroke-width=".7" ${at}/>`
+  }
+  return glowing(s)
+}
+// (Turning about the picture's middle. The hour's is short and broad, the minute's long and fine.)
+const clockHand = (long, wide) => glowing(`<path d="M0 7 L${-wide} -${long * 0.3} L0 -${long} L${wide} -${long * 0.3} Z" fill="#ffffff" stroke-width=".8" stroke-linejoin="round"/><circle r="${wide * 1.15}" fill="#ffffff" stroke-width=".6"/>`)
+
 // A bubble: nearly clear in the middle, a thin rim with a soap-film rainbow, a bright highlight
 // at the top left and a small one at the bottom right.
 const film = (h) => {
@@ -628,6 +647,9 @@ const TEXTURES = [
   { key: 'petal', grid: 4, make: () => tumble('petal') },
   { key: 'snowflake', make: () => svgPng(snowflake(), 256) },
   { key: 'bubble', make: bubble },
+  { key: 'clockdial', make: () => svgPng(clockDial(), 512) },
+  { key: 'clockhour', make: () => svgPng(clockHand(25, 2.7), 256) },
+  { key: 'clockminute', make: () => svgPng(clockHand(38, 1.7), 256) },
   { key: 'star', make: star },
   { key: 'ember', make: ember },
   { key: 'wisp', make: () => svgPng(wisp(), 256) },

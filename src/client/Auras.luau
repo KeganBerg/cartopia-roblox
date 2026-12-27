@@ -44,6 +44,8 @@ export type Emit = {
 	light: number?,
 	spin: number?,
 	drag: number?,
+	turn: number?, -- starts upright and turns at just this many degrees a second (a clock's hand). For
+	-- one to take over from the last without a jump, turn / rate is a whole number of turns
 	colors: { string }?,
 	locked: boolean?,
 	flat: boolean?,
@@ -87,6 +89,7 @@ local LEAF, PETAL, SNOW, BUBBLE, STAR, EMBER = "leaf", "petal", "snowflake", "bu
 local WISP, ARC, RING, NEBULA = "wisp", "arc", "ring", "nebula"
 local DROP, FEATHER, SHARD = "drop", "feather", "shard"
 local BOLT, PEBBLE = "bolt", "pebble"
+local DIAL, HOUR, MINUTE = "clockdial", "clockhour", "clockminute"
 
 -- A soft disc of light on the ground under the player.
 local function disc(colors: { string }, size: number, light: number?): Emit
@@ -1265,6 +1268,37 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 80, width = 1.1, colors = { "#fff1cf", "#e9b96a", "#8a5a2b" } } },
 		trail = { width = 4.2, life = 1.5, colors = { "#fff1cf", "#e9b96a", "#8a5a2b" } },
 	},
+	-- Velora 1955's (shared/PastCase): Time Slip. A great clock of light at your feet, its hands
+	-- running backwards; two rings of time crossing round you, one of 1955's gold and one of today's
+	-- neon teal; sparks falling up; moments of the past winking in and out.
+	timeslip = {
+		colors = { "#fff3d0", "#ffb84d", "#2fd6c8" },
+		blurb = "Time Slip: a clock of light at your feet running backwards, 1955's gold and today's neon crossing round you",
+		icon = DIAL,
+		emit = {
+			-- The clock: its dial still, the hands sweeping back over it.
+			{ at = V(0, FEET + 0.1, 0), tex = DIAL, rate = 0.5, life = { 2.6, 2.6 }, speed = { 0.01, 0.01 }, size = { 8, 8 }, light = 0.9, colors = { "#ffe2a0", "#ffc870" }, locked = true, flat = true, turn = 0, fade = { 1, 0.05, 0.05, 1 } },
+			{ at = V(0, FEET + 0.14, 0), tex = HOUR, rate = 0.125, life = { 8.6, 8.6 }, speed = { 0.01, 0.01 }, size = { 8, 8 }, light = 0.9, colors = { "#ffffff", "#ffffff" }, locked = true, flat = true, turn = -45, fadeKeys = { { 0, 1 }, { 0.07, 0.05 }, { 0.93, 0.05 }, { 1, 1 } } },
+			{ at = V(0, FEET + 0.18, 0), tex = MINUTE, rate = 0.5, life = { 2.3, 2.3 }, speed = { 0.01, 0.01 }, size = { 8, 8 }, light = 0.9, colors = { "#8ffff2", "#8ffff2" }, locked = true, flat = true, turn = -180, fadeKeys = { { 0, 1 }, { 0.13, 0.05 }, { 0.87, 0.05 }, { 1, 1 } } },
+			-- Sparks falling up, gathering speed.
+			{ at = V(0, FEET + 0.3, 0), tex = EMBER, rate = 11, life = { 1.4, 2 }, speed = { 0.2, 0.6 }, spread = 55, size = { 0.3, 0.12 }, accel = V(0, 3.2, 0), light = 0.9, colors = { "#ffc870", "#fff3d0", "#2fd6c8" } },
+			-- Moments winking in and out round you.
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 4, life = { 0.8, 1.3 }, speed = { 0.2, 0.7 }, spread = 180, size = { 0.45, 0.45 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#8ffff2" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 1.5, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 4.4, 5 }, light = 0.15, colors = { "#ffb84d" }, locked = true },
+			disc({ "#d98a2e" }, 9, 0.35),
+		},
+		rings = {
+			-- Then and now, turning against each other.
+			{ y = 0, r = 2.7, width = 0.2, colors = { "#fff3d0", "#ffb84d" }, tilt = 28, spin = 0.55 },
+			{ y = 0, r = 2.45, width = 0.2, colors = { "#d8fffa", "#2fd6c8" }, tilt = -32, spin = -0.55 },
+		},
+		orbits = {
+			{ n = 1, r = 2.7, y = 0, speed = 0.8, tilt = 28, emit = comet({ "#fff3d0", "#ffb84d" }, 1.1, 1) },
+			{ n = 1, r = 2.45, y = 0, speed = -0.8, tilt = -32, emit = comet({ "#d8fffa", "#2fd6c8" }, 1.1, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.1, colors = { "#fff3d0", "#ffb84d", "#2fd6c8" } } },
+		trail = { width = 4.2, life = 1.5, colors = { "#ffb84d", "#fff3d0", "#2fd6c8" } },
+	},
 	-- Grimsworth Manor's (the secret garage under the hill): Poltergeist. Candles floating round you
 	-- on their own, their little flames bobbing; a violet haunting mist curling up off you; debris
 	-- tossed round on crossing, tilted paths; a cold ring of ghost light at your feet that flickers.
@@ -1613,6 +1647,9 @@ Auras.STAND_IN = {
 	ring = GLOW,
 	nebula = SMOKE,
 	beam = "",
+	clockdial = GLOW,
+	clockhour = "",
+	clockminute = "",
 	drop = SPARK,
 	feather = SPARK,
 	shard = SPARK,
@@ -1638,7 +1675,7 @@ local function emitter(id: string, i: number | string, e: Emit, look: Look, thin
 	else
 		p.Texture = Auras.STAND_IN[e.tex] or e.tex
 	end
-	p.Rate = math.max(1, e.rate * thin)
+	p.Rate = if e.turn then e.rate else math.max(1, e.rate * thin)
 	p.Lifetime = NumberRange.new(e.life[1], e.life[2])
 	p.Speed = NumberRange.new(e.speed[1], e.speed[2])
 	p.SpreadAngle = Vector2.new(e.spread or 0, e.spread or 0)
@@ -1675,7 +1712,19 @@ local function emitter(id: string, i: number | string, e: Emit, look: Look, thin
 		p.RotSpeed = NumberRange.new(-e.spin, e.spin)
 		p.Rotation = NumberRange.new(0, 360)
 	end
+	if e.turn then
+		p.RotSpeed = NumberRange.new(e.turn)
+		p.Rotation = NumberRange.new(0)
+	end
 	p.Parent = parent
+	if e.turn then
+		-- (Not a whole interval's wait for the first.)
+		task.defer(function()
+			if p:IsDescendantOf(workspace) then
+				p:Emit(1)
+			end
+		end)
+	end
 	return p
 end
 
