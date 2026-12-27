@@ -459,6 +459,8 @@ local function buildBeam(f: Folder)
 		x, z = Metro.toWorld(target.u, target.v)
 		y = R.groundY(target.u, target.v)
 	end
+	-- (Its owner has a light of its own over it: only the ring on the road.)
+	local bareWay = target.ringOnly == true
 	-- A soft column of light, and a glowing ring on the road under it.
 	local col = Instance.new("Part")
 	col.Name = "Column"
@@ -467,7 +469,7 @@ local function buildBeam(f: Folder)
 	col.Transparency = 0.72
 	col.Size = Vector3.new(240, 9, 9)
 	col.CFrame = CFrame.new(x, y + 120, z) * CFrame.Angles(0, 0, math.rad(90))
-	col.Parent = b
+	col.Parent = if bareWay then nil else b
 	local core = Instance.new("Part")
 	core.Name = "Core"
 	core.Shape = Enum.PartType.Cylinder
@@ -475,7 +477,7 @@ local function buildBeam(f: Folder)
 	core.Transparency = 0.5
 	core.Size = Vector3.new(240, 3, 3)
 	core.CFrame = col.CFrame
-	core.Parent = b
+	core.Parent = if bareWay then nil else b
 	local ring = Instance.new("Part")
 	ring.Name = "Ring"
 	ring.Shape = Enum.PartType.Cylinder
@@ -484,6 +486,12 @@ local function buildBeam(f: Folder)
 	ring.Size = Vector3.new(0.1, 26, 26)
 	ring.CFrame = CFrame.new(x, y + CityGps.LIFT, z) * CFrame.Angles(0, 0, math.rad(90))
 	ring.Parent = b
+	if bareWay then
+		beamLabel = nil
+		b.Parent = f
+		beam = b
+		return
+	end
 	-- The place's tag: its icon on a violet disc over its name, a little way up the beam.
 	local anchor = Instance.new("Part")
 	anchor.Name = "Tag"
@@ -551,7 +559,8 @@ end
 
 -- Route along a way of its own (client/Taxi's fares, in either city and on the highway): `t` is
 -- { id, name, icon, x, y, z (the stop, for the beam and the maps), way = function(x, z) giving world
--- { x, y, z } points from there, near = function(at) whether to show it there (nil: anywhere) }.
+-- { x, y, z } points from there, near = function(at) whether to show it there (nil: anywhere),
+-- ringOnly = true for just the ring on the road, no beam or tag (it has a light of its own) }.
 -- It never ends by itself: its owner sets nil (or another) when the stop is reached.
 function CityGps.setWay(t: any?): boolean
 	route()

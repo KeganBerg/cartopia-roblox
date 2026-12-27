@@ -9,7 +9,7 @@
 -- clue pays, and the record kept for each player. server/LineZero checks and pays;
 -- client/LineZero draws the board's face, the station maps, the carriage's tags and Nora;
 -- client/Popups/LineZero has the cards. The board itself is shared/CaseBoard, the carriage
--- shared/LostCarriage.
+-- shared/LostCarriage, the signal box shared/SignalBox; the phones are the city's own.
 --
 -- The repo is public, so nobody's answer is in here: each player's puzzles come from a random seed
 -- made on the server and kept in their record (never sent), and only what they've seen so far
@@ -33,7 +33,7 @@ LineZero.WEEK = 7 * DAY
 LineZero.START = 1799020800 -- Monday, January 4, 2027, 00:00 UTC
 LineZero.OPENING = 1801332000 -- Saturday, January 30, 2027, 18:00 UTC: Station 13
 -- How many of the four clues are in the game yet (the next parts of the build raise it).
-LineZero.BUILT = 2
+LineZero.BUILT = 4
 
 export type Clue = {
 	id: string,
@@ -69,8 +69,30 @@ LineZero.CLUES = {
 			"It's Wildflower Farm, on the east side of the Farm Loop.",
 		},
 	},
-	{ id = "call", name = "The Midnight Call", flag = "case.linezero.3", evidence = "", story = "", hints = {} },
-	{ id = "signal", name = "The Signal Box", flag = "case.linezero.4", evidence = "", story = "", hints = {} },
+	{
+		id = "call",
+		name = "The Midnight Call",
+		flag = "case.linezero.3",
+		evidence = "The Conductor's tape",
+		story = "The voice says: \"Find the signal box by the highway. Turn its power back on.\"",
+		hints = {
+			"After dark, payphones ring across Velora. Answer one, then race to the next before it stops.",
+			"The first phone is the one nearest my board. There are five, so bring a car.",
+			"Each phone plays two notes. After the fifth, play all ten back in order.",
+		},
+	},
+	{
+		id = "signal",
+		name = "The Signal Box",
+		flag = "case.linezero.4",
+		evidence = "The brass Line Zero key",
+		story = "The tag on it says: \"Station 13.\" Keep it safe.",
+		hints = {
+			"There's an old signal box by the highway, just outside Velora. Its power went off in 1978.",
+			"Each lever moves the switches with its letter. Trace the light's way before you send it.",
+			"Work back from the green lamp. Every lever counts, and only one setting gets the light home.",
+		},
+	},
 } :: { Clue }
 
 -- When clue k opens.
@@ -125,6 +147,7 @@ LineZero.CAST = { nora = { name = "Detective Quill", colour = "#4a6a94", look = 
 LineZero.SAY = {
 	before = "Someone calling themselves The Conductor wrote to me. Clue one lands Monday.",
 	between = "Good work. The Conductor's next clue lands Monday.",
+	last = "That's all four. Now we wait for Station 13 to open.",
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -279,8 +302,207 @@ function LineZero.opensHatch(seed: number, digits: any): boolean
 	return true
 end
 
+-- Clue 3, The Midnight Call. After dark (shared/Game/clock) the first of five payphones rings;
+-- answering it plays two notes and sets the next one ringing, for as long as a starter car needs to
+-- get there. Too late, and it's back to the first. After the fifth, the ten notes are played back
+-- on that phone's keys, five keys to a phone.
+-- (The city's own payphones, shared/StreetClutter: the kerb post's place in the city's frame, and
+-- the way its front faces. tests/linezero holds them to where the city draws them.)
+LineZero.PHONES = {
+	{ u = -290, v = 9780, fu = 0, fv = -1 },
+	{ u = -780, v = 10622, fu = -1, fv = 0 },
+	{ u = -318, v = 11668, fu = 0, fv = -1 },
+	{ u = 342, v = 12100, fu = 0, fv = 1 },
+	{ u = 822, v = 11340, fu = 0, fv = 1 },
+}
+LineZero.KEYS = {
+	{ colour = "#e53935", semi = 0 },
+	{ colour = "#f9a825", semi = 2 },
+	{ colour = "#43a047", semi = 4 },
+	{ colour = "#1e88e5", semi = 7 },
+	{ colour = "#8e44ad", semi = 9 },
+}
+LineZero.NOTES = 2 -- a phone's
+LineZero.ANSWER = 20 -- seconds to hear a phone out, get back in and stop at the next
+LineZero.PACE = 28 -- studs a second through the streets: a starter car's, corners and traffic in it
+
+-- How long phone n (2 to 5) rings once the one before it's answered.
+function LineZero.ringFor(n: number): number
+	local a, b = LineZero.PHONES[n - 1], LineZero.PHONES[n]
+	return LineZero.ANSWER + math.ceil((math.abs(a.u - b.u) + math.abs(a.v - b.v)) / LineZero.PACE)
+end
+
+-- The player's tune: ten keys (1 to 5), never one twice running.
+function LineZero.tune(seed: number): { number }
+	local pick = stream(seed, 3)
+	local out: { number } = {}
+	local was = 0
+	for i = 1, #LineZero.PHONES * LineZero.NOTES do
+		local k = pick(if was == 0 then #LineZero.KEYS else #LineZero.KEYS - 1)
+		if was ~= 0 and k >= was then
+			k += 1
+		end
+		out[i], was = k, k
+	end
+	return out
+end
+
+function LineZero.playsTune(seed: number, keys: any): boolean
+	local tune = LineZero.tune(seed)
+	if type(keys) ~= "table" or #keys ~= #tune then
+		return false
+	end
+	for i, k in tune do
+		if keys[i] ~= k then
+			return false
+		end
+	end
+	return true
+end
+
+-- Clue 4, The Signal Box: three boards of old track. The light runs left to right along the lanes;
+-- where it meets a switch that's thrown it crosses to the lane beside it. Each lever throws every
+-- switch with its letter. A gap in the rails crashes the light, and so does any end but the green
+-- lamp's.
+LineZero.BOARDS = {
+	{ lanes = 3, cols = 5, levers = 3, switches = 6, gaps = 2 },
+	{ lanes = 4, cols = 7, levers = 4, switches = 9, gaps = 4 },
+	{ lanes = 4, cols = 9, levers = 5, switches = 13, gaps = 5 },
+}
+LineZero.LEVERS = {
+	{ letter = "A", colour = "#e53935" },
+	{ letter = "B", colour = "#1e88e5" },
+	{ letter = "C", colour = "#f9a825" },
+	{ letter = "D", colour = "#43a047" },
+	{ letter = "E", colour = "#8e44ad" },
+}
+
+export type Switch = { c: number, lane: number, lever: number, thrown: boolean } -- between lane and lane + 1
+export type Track = {
+	lanes: number,
+	cols: number,
+	levers: number,
+	from: number, -- the light's lane
+	goal: number, -- the green lamp's
+	switches: { Switch }, -- as they lie with no lever pulled
+	gaps: { { number } }, -- { column, lane }: the rail's out after that column
+}
+
+-- Sends the light over a track with these levers pulled: its lane at the start and after each
+-- column it got past, and whether it got home.
+function LineZero.run(t: Track, pulled: { boolean }): ({ number }, boolean)
+	local lane = t.from
+	local path = { lane }
+	for c = 1, t.cols do
+		for _, s in t.switches do
+			if s.c == c and (s.lane == lane or s.lane + 1 == lane) then
+				if s.thrown ~= (pulled[s.lever] == true) then
+					lane = if s.lane == lane then lane + 1 else s.lane
+				end
+				break
+			end
+		end
+		table.insert(path, lane)
+		for _, g in t.gaps do
+			if g[1] == c and g[2] == lane then
+				return path, false
+			end
+		end
+	end
+	return path, lane == t.goal
+end
+
+-- Every lever setting that gets the light home, as numbers (lever 1 is bit 1).
+function LineZero.answers(t: Track): { number }
+	local out = {}
+	for n = 0, 2 ^ t.levers - 1 do
+		local pulled = {}
+		for i = 1, t.levers do
+			pulled[i] = n // 2 ^ (i - 1) % 2 == 1
+		end
+		local _, home = LineZero.run(t, pulled)
+		if home then
+			table.insert(out, n)
+		end
+	end
+	return out
+end
+
+-- The player's board n: tried over until just one setting works, and not the one it starts in.
+function LineZero.track(seed: number, n: number): Track
+	local B = LineZero.BOARDS[n]
+	local pick = stream(seed, 3 + n)
+	local best: Track? = nil
+	local fewest = math.huge
+	for _ = 1, 600 do
+		-- One switch in every column first, then the rest where there's room beside it.
+		local switches: { Switch } = {}
+		local taken: { [number]: boolean } = {}
+		local function put(c: number): boolean
+			local lane = pick(B.lanes - 1)
+			for l = lane - 1, lane + 1 do
+				if taken[c * 10 + l] then
+					return false
+				end
+			end
+			taken[c * 10 + lane] = true
+			local i = #switches
+			table.insert(switches, { c = c, lane = lane, lever = i % B.levers + 1, thrown = pick(2) == 1 })
+			return true
+		end
+		for c = 1, B.cols do
+			put(c)
+		end
+		for _ = 1, 30 do
+			if #switches >= B.switches then
+				break
+			end
+			put(pick(B.cols))
+		end
+		-- (Whose switch is whose: shuffled, so a lever's aren't always as far apart.)
+		local levers = {}
+		for i, s in switches do
+			levers[i] = s.lever
+		end
+		for i, l in shuffled(levers, pick) do
+			switches[i].lever = l
+		end
+		local pulled, any = {}, false
+		for i = 1, B.levers do
+			pulled[i] = pick(2) == 1
+			any = any or pulled[i]
+		end
+		local t: Track = { lanes = B.lanes, cols = B.cols, levers = B.levers, from = pick(B.lanes), goal = 0, switches = switches, gaps = {} }
+		local path = LineZero.run(t, pulled)
+		t.goal = path[#path]
+		for _ = 1, 40 do
+			if #t.gaps >= B.gaps then
+				break
+			end
+			local c, lane = pick(B.cols - 1), pick(B.lanes)
+			local free = path[c + 1] ~= lane
+			for _, g in t.gaps do
+				if g[2] == lane and math.abs(g[1] - c) < 2 then
+					free = false
+				end
+			end
+			if free then
+				table.insert(t.gaps, { c, lane })
+			end
+		end
+		local count = #LineZero.answers(t)
+		if any and count < fewest and not select(2, LineZero.run(t, {})) then
+			best, fewest = t, count
+			if count == 1 then
+				break
+			end
+		end
+	end
+	return best :: Track
+end
+
 -- A wrong answer stops the next try for this long (seconds).
-LineZero.JAM = { 20, 45 }
+LineZero.JAM = { 20, 45, 3, 2 }
 
 -- ---------------------------------------------------------------------------------------------
 -- The record kept for each player.
@@ -290,10 +512,12 @@ export type Record = {
 	solved: { number }, -- when each clue was solved (0: not yet)
 	read: { boolean }, -- the station maps they've read
 	seen: number, -- the newest clue whose NEW CLUE card they've had
+	heard: boolean, -- they've answered all five phones
+	boards: number, -- the signal box's boards they've got the light over (the third solves it)
 }
 
 function LineZero.clean(raw: any): Record
-	local rec: Record = { seed = 0, solved = {}, read = {}, seen = 0 }
+	local rec: Record = { seed = 0, solved = {}, read = {}, seen = 0, heard = false, boards = 0 }
 	local t: any = if type(raw) == "table" then raw else {}
 	if type(t.seed) == "number" and t.seed >= 1 and t.seed < 2147483647 then
 		rec.seed = math.floor(t.seed)
@@ -307,6 +531,10 @@ function LineZero.clean(raw: any): Record
 	end
 	if type(t.seen) == "number" then
 		rec.seen = math.clamp(math.floor(t.seen), 0, #LineZero.CLUES)
+	end
+	rec.heard = t.heard == true
+	if type(t.boards) == "number" and t.boards == t.boards then
+		rec.boards = math.clamp(math.floor(t.boards), 0, #LineZero.BOARDS - 1)
 	end
 	return rec
 end
@@ -330,6 +558,9 @@ export type View = {
 	letters: { string }?, -- "" for a map not read yet
 	times: { string }?,
 	luggage: Luggage?,
+	tune: { number }?, -- once they've heard it all
+	boards: number?, -- the signal box's boards done, and the one that's up
+	track: Track?,
 }
 
 function LineZero.view(rec: Record, t: number): View
@@ -350,6 +581,15 @@ function LineZero.view(rec: Record, t: number): View
 	end
 	if live >= 2 and rec.seed > 0 then
 		out.luggage = LineZero.luggage(rec.seed)
+	end
+	if live >= 3 and rec.seed > 0 and rec.heard then
+		out.tune = LineZero.tune(rec.seed)
+	end
+	if live >= 4 and rec.seed > 0 then
+		out.boards = if solved[4] then #LineZero.BOARDS else rec.boards
+		if not solved[4] then
+			out.track = LineZero.track(rec.seed, rec.boards + 1)
+		end
 	end
 	return out
 end
@@ -372,15 +612,19 @@ export type Spot = { x: number, y: number, z: number, yaw: number }
 LineZero.BOARD_REACH = 16 -- how near the board (or Nora) its prompt shows
 LineZero.MAP_REACH = 10 -- and a station's map
 LineZero.HATCH_REACH = 9
+LineZero.PHONE_REACH = 12
+LineZero.LEVER_REACH = 9
 
-local places: { board: Spot, nora: Spot, maps: { Spot }, hatch: Spot, carriage: Spot }? = nil
-function LineZero.places(): { board: Spot, nora: Spot, maps: { Spot }, hatch: Spot, carriage: Spot }
+export type Places = { board: Spot, nora: Spot, maps: { Spot }, hatch: Spot, carriage: Spot, phones: { Spot }, signal: Spot, levers: Spot }
+local places: Places? = nil
+function LineZero.places(): Places
 	if places then
 		return places
 	end
 	local Metro = shared("Metro")
 	local CaseBoard = shared("CaseBoard")
 	local LostCarriage = shared("LostCarriage")
+	local SignalBox = shared("SignalBox")
 	local maps: { Spot } = {}
 	local square: any = nil
 	for i, st in Metro.stations() do
@@ -398,6 +642,15 @@ function LineZero.places(): { board: Spot, nora: Spot, maps: { Spot }, hatch: Sp
 		local x, z = Metro.toWorld(square.u + u, square.v + v)
 		return { x = x, y = Metro.Y + 0.8 + y, z = z, yaw = Metro.YAW + CaseBoard.TURN }
 	end
+	local phones: { Spot } = {}
+	for i, p in LineZero.PHONES do
+		local x, z = Metro.toWorld(p.u, p.v)
+		local fx, fz = Metro.toWorld(p.u + p.fu, p.v + p.fv)
+		phones[i] = { x = x, y = Metro.Y + 1, z = z, yaw = math.atan2(x - fx, z - fz) }
+	end
+	local b = SignalBox.site()
+	local lu, lv = SignalBox.LEVERS.u, SignalBox.LEVERS.v
+	local bc, bs = math.cos(b.yaw), math.sin(b.yaw)
 	local c = LostCarriage.SITE
 	local hu, hv = LostCarriage.HATCH.u, LostCarriage.HATCH.v
 	local cs, sn = math.cos(c.yaw), math.sin(c.yaw)
@@ -406,6 +659,9 @@ function LineZero.places(): { board: Spot, nora: Spot, maps: { Spot }, hatch: Sp
 		nora = at(CaseBoard.NORA.a, CaseBoard.NORA.b, 0),
 		maps = maps,
 		carriage = { x = c.x, y = c.y, z = c.z, yaw = c.yaw },
+		phones = phones,
+		signal = b,
+		levers = { x = b.x + lu * bc + lv * bs, y = b.y + SignalBox.FLOOR, z = b.z - lu * bs + lv * bc, yaw = b.yaw },
 		hatch = { x = c.x + hu * cs + hv * sn, y = c.y + LostCarriage.FLOOR, z = c.z - hu * sn + hv * cs, yaw = c.yaw },
 	}
 	places = got

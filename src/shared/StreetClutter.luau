@@ -145,18 +145,18 @@ local function payphone(put: Put, y: number)
 	-- A post behind, an open hood (back, sides, roof) round the phone, which faces the shops.
 	local red = "#c62828"
 	put({ n = "PhonePost", s = "Block", y = y + 1.75, w = 0.35, h = 3.5, d = 0.35, c = "#8c969e", m = "Metal", solid = true, lod = "near" }, 0, 0.35)
-	put({ n = "PhoneBack", s = "Block", y = y + 4.4, w = 2.0, h = 2.6, d = 0.12, c = red, m = "SmoothPlastic" }, 0, 0.5)
+	put({ n = "PhoneBack", s = "Block", y = y + 4.4, w = 2.0, h = 2.6, d = 0.12, c = red, m = "SmoothPlastic", lod = "near" }, 0, 0.5)
 	for _, e in { -1, 1 } do
-		put({ n = "PhoneSide", s = "Block", y = y + 4.4, w = 0.1, h = 2.6, d = 1.3, c = red, m = "SmoothPlastic" }, e * 0.95, -0.09)
+		put({ n = "PhoneSide", s = "Block", y = y + 4.4, w = 0.1, h = 2.6, d = 1.3, c = red, m = "SmoothPlastic", lod = "near" }, e * 0.95, -0.09)
 	end
-	put({ n = "PhoneRoof", s = "Block", y = y + 5.75, w = 2.1, h = 0.12, d = 1.4, c = red, m = "SmoothPlastic" }, 0, -0.09)
-	put({ n = "PhoneSign", s = "Block", y = y + 6.1, w = 2.0, h = 0.55, d = 0.5, c = "#1d1f21", m = "SmoothPlastic", text = "PHONE", both = true, tc = "#ffffff", ts = "none", font = "Oswald", pad = 0.06 }, 0, -0.09)
-	put({ n = "PhoneShelf", s = "Block", y = y + 3.25, w = 1.8, h = 0.1, d = 0.7, c = "#8c969e", m = "Metal" }, 0, 0.1)
-	put({ n = "PhoneBody", s = "Block", y = y + 4.25, w = 0.95, h = 1.5, d = 0.4, c = "#3a3d40", m = "Metal" }, 0, 0.24)
-	put({ n = "PhoneKeys", s = "Block", y = y + 4.1, w = 0.5, h = 0.6, d = 0.04, c = "#c0c6cc", m = "Metal" }, 0.05, 0.03)
-	put({ n = "PhoneSlot", s = "Block", y = y + 4.8, w = 0.3, h = 0.06, d = 0.04, c = "#111111", m = "Metal" }, 0.15, 0.03)
-	put({ n = "PhoneHandset", s = "Block", y = y + 4.25, w = 0.22, h = 1.0, d = 0.25, c = "#1d1f21", m = "SmoothPlastic" }, -0.45, -0.02)
-	put({ n = "PhoneCord", s = "Cylinder", y = y + 3.6, w = 0.45, h = 0.08, d = 0.08, rz = HALF_PI, c = "#5f6468", m = "Metal" }, -0.38, 0.05)
+	put({ n = "PhoneRoof", s = "Block", y = y + 5.75, w = 2.1, h = 0.12, d = 1.4, c = red, m = "SmoothPlastic", lod = "near" }, 0, -0.09)
+	put({ n = "PhoneSign", s = "Block", y = y + 6.1, w = 2.0, h = 0.55, d = 0.5, c = "#1d1f21", m = "SmoothPlastic", text = "PHONE", both = true, tc = "#ffffff", ts = "none", font = "Oswald", pad = 0.06, lod = "near" }, 0, -0.09)
+	put({ n = "PhoneShelf", s = "Block", y = y + 3.25, w = 1.8, h = 0.1, d = 0.7, c = "#8c969e", m = "Metal", lod = "near" }, 0, 0.1)
+	put({ n = "PhoneBody", s = "Block", y = y + 4.25, w = 0.95, h = 1.5, d = 0.4, c = "#3a3d40", m = "Metal", lod = "near" }, 0, 0.24)
+	put({ n = "PhoneKeys", s = "Block", y = y + 4.1, w = 0.5, h = 0.6, d = 0.04, c = "#c0c6cc", m = "Metal", lod = "near" }, 0.05, 0.03)
+	put({ n = "PhoneSlot", s = "Block", y = y + 4.8, w = 0.3, h = 0.06, d = 0.04, c = "#111111", m = "Metal", lod = "near" }, 0.15, 0.03)
+	put({ n = "PhoneHandset", s = "Block", y = y + 4.25, w = 0.22, h = 1.0, d = 0.25, c = "#1d1f21", m = "SmoothPlastic", lod = "near" }, -0.45, -0.02)
+	put({ n = "PhoneCord", s = "Cylinder", y = y + 3.6, w = 0.45, h = 0.08, d = 0.08, rz = HALF_PI, c = "#5f6468", m = "Metal", lod = "near" }, -0.38, 0.05)
 end
 
 local function mapboard(put: Put, y: number, winter: boolean)
