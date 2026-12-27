@@ -3538,6 +3538,22 @@ ____exports.CARS = {
         skill = "smooth",
         likes = {"hq", "glasstower", "club"},
         colors = {"#111215", "#f4f1e8", "#4a0e1e"}
+    },
+    {
+        id = "tomorrow",
+        name = "The Tomorrow",
+        body = "tomorrow",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 159,
+        grip = 131,
+        weight = 20,
+        skill = "nitro",
+        likes = {"diner", "cinema", "motel"},
+        colors = {"#2fb5ae", "#f4ead2", "#c8372d"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

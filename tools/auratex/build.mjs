@@ -97,6 +97,25 @@ async function tumble(kind) {
   return sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png({ compressionLevel: 9 }).toBuffer()
 }
 
+// Time Slip's clock (client/Auras): the dial, twelve batons (the quarters doubled) between two fine
+// rings with a tick for each minute, and a hand to turn over it. The same seen from either side, so
+// it reads right however the game lays it on the ground.
+const glowing = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-50 -50 100 100">
+<defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.3"/></filter></defs>
+<g fill="none" stroke="#ffffff" stroke-linecap="round"><g opacity=".6" filter="url(#b)">${body}</g>${body}</g></svg>`
+function clockDial() {
+  let s = '<circle r="46" stroke-width="1.5"/><circle r="43.6" stroke-width=".5"/><circle r="27" stroke-width=".6"/>'
+  for (let i = 0; i < 60; i++) {
+    const at = `transform="rotate(${i * 6})"`
+    if (i % 15 === 0) s += `<g ${at}><path d="M-1.9 -41 V-30.5 M1.9 -41 V-30.5" stroke-width="2.2"/></g>`
+    else if (i % 5 === 0) s += `<path d="M0 -41 V-32.5" stroke-width="2.2" ${at}/>`
+    else s += `<path d="M0 -41.6 V-39.6" stroke-width=".7" ${at}/>`
+  }
+  return glowing(s)
+}
+// (Turning about the picture's middle. The hour's is short and broad, the minute's long and fine.)
+const clockHand = (long, wide) => glowing(`<path d="M0 7 L${-wide} -${long * 0.3} L0 -${long} L${wide} -${long * 0.3} Z" fill="#ffffff" stroke-width=".8" stroke-linejoin="round"/><circle r="${wide * 1.15}" fill="#ffffff" stroke-width=".6"/>`)
+
 // Layered noise for the clouds and smoke below.
 function noise2(seedOff) {
   const N = 64, g = []
@@ -476,6 +495,9 @@ const TEXTURES = [
   // Everything else the auras throw (particles.mjs).
   ...Object.entries(particles(sharp)).map(([key, t]) => ({ key, ...t })),
   { key: 'puff', grid: 4, make: puff },
+  { key: 'clockdial', make: () => svgPng(clockDial(), 512) },
+  { key: 'clockhour', make: () => svgPng(clockHand(25, 2.7), 512) },
+  { key: 'clockminute', make: () => svgPng(clockHand(38, 1.7), 512) },
   { key: 'rays', make: raysOf(12, 1.6, 0) },
   { key: 'raysfine', make: raysOf(20, 4, 0.3) },
   { key: 'glow', make: glow },

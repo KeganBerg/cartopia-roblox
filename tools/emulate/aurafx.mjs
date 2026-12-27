@@ -163,7 +163,7 @@ window.play = (look, frames, fps, warm) => {
   }
   // Emitters: the body's own, and each orbiter's (which move).
   const orbitAt = (o, i, t) => { const a = o.speed * t * Math.PI * 2 + i * Math.PI * 2 / o.n; return new T.Vector3(Math.cos(a) * o.r, 0, Math.sin(a) * o.r).applyEuler(new T.Euler((o.tilt || 0) * Math.PI / 180, 0, 0)).add(new T.Vector3(0, o.y, 0)) }
-  const ems = look.emit.map((e) => ({ e, at: () => new T.Vector3(...e.at), acc: 0, parts: [] }))
+  const ems = look.emit.map((e) => ({ e, at: () => new T.Vector3(...e.at), acc: e.turn != null ? 1 : 0, parts: [] }))
   for (const o of look.orbits || []) for (let i = 0; i < o.n; i++) for (const e of o.emit) ems.push({ e, at: (t) => orbitAt(o, i, t), acc: 0, parts: [] })
   for (const em of ems) em.map = texCache[em.e.tex] ??= tex(em.e.tex)
   const dt = 1 / fps
