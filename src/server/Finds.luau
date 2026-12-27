@@ -23,7 +23,7 @@ export type Opts = {
 	grantSkin: (userId: number, skin: string) -> boolean, -- false: not yet (try again later)
 }
 
--- set: one of shared/Finds' (shared/IslandShells, shared/DesertNuggets).
+-- set: one of shared/Finds' (shared/IslandShells, shared/DesertNuggets, shared/PastCards...).
 function Server.new(set: any, opts: Opts)
 	-- The box round every one of them (and their reach), for a quick "nowhere near" test.
 	local box = { x0 = math.huge, x1 = -math.huge, z0 = math.huge, z1 = -math.huge }
@@ -52,7 +52,8 @@ function Server.touch(self: any, userId: number, x: number, y: number, z: number
 		return out
 	end
 	local found = self:found(userId)
-	if not found then
+	-- (Some are only there once a player's done something first: set.NEEDS, a side-quest key.)
+	if not found or set.NEEDS and (self.opts.sideQuests.state[userId][set.NEEDS] or 0) < 1 then
 		return out
 	end
 	for _, s in set.near(x, y, z, found) do
@@ -81,7 +82,9 @@ function Server.settle(self: any, userId: number): { { [string]: any } }
 	local prize = set.PRIZE
 	if (st[set.PRIZE_KEY] or 0) < 1 and opts.pay(userId, prize.coins, prize.gems) then
 		sq:mark(userId, set.PRIZE_KEY, 1)
-		opts.giveTitle(userId, prize.title)
+		if prize.title then
+			opts.giveTitle(userId, prize.title)
+		end
 		table.insert(out, { op = "prize" })
 	end
 	if (st[set.PRIZE_KEY] or 0) >= 1 and (st[set.PAINT_KEY] or 0) < 1 and opts.grantSkin(userId, prize.skin) then

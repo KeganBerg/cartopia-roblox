@@ -3563,7 +3563,11 @@ do
 			end,
 		}
 		(GetIn :: any).findPay = findOpts.pay -- (server/CliffLab pays its golds the same way)
-		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes } do
+		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes, ["Postcards"] = script.PastCards } do
+			-- (1955's wait with the rest of it: shared/Past.)
+			if module == script.PastCards and not (require(ReplicatedStorage.Shared.Past) :: any).OPEN then
+				continue
+			end
 			local okS, errS = pcall((require(module) :: any).start, remotes, findOpts)
 			if not okS then
 				warn(`{name}: {errS}`)
@@ -3658,20 +3662,29 @@ do
 	-- the time lent while they're there. Shut until the whole secret's ready (shared/Past.OPEN).
 	do
 		local G = GetIn :: any
+		local function walk(player: Player)
+			Drive.set(player, false)
+		end
+		-- (Its mystery, kept with the side quests: server/PastCase, shared/PastCase.)
+		local okC, case = pcall((require(script.PastCase) :: any).start, remotes, { sideQuests = sideQuests, rentals = G.rentals, rentalOpts = G.rentalOpts, walk = walk })
+		if not okC then
+			warn(`1955 mystery: {case}`)
+		end
 		local okP, errP = pcall((require(script.Past) :: any).start, remotes, {
 			rentals = G.rentals,
 			rentalOpts = G.rentalOpts,
-			walk = function(player: Player)
-				Drive.set(player, false)
+			walk = walk,
+			arrived = function(player: Player)
+				if okC then
+					case:arrived(player.UserId)
+				end
+			end,
+			home = function(player: Player): boolean
+				return okC and case:home(player.UserId)
 			end,
 		})
 		if not okP then
 			warn(`Velora 1955: {errP}`)
-		end
-		-- (And its mystery, kept with the side quests: server/PastCase, shared/PastCase.)
-		local okC, errC = pcall((require(script.PastCase) :: any).start, remotes, { sideQuests = sideQuests })
-		if not okC then
-			warn(`1955 mystery: {errC}`)
 		end
 	end
 	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done,

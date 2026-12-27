@@ -1672,6 +1672,12 @@ end
 -- Velora Metro: a subway entrance in every park, beside the path in from its -v street, its way
 -- in facing the path (StreetKit.subway; client/Popups/Subway rides between them).
 local KIOSK = { 8, -146 } -- its front edge's middle, in the park's frame
+-- Whether a park tree there would stand in the Old Town park's diner, statue or oak (shared/OldTown;
+-- only once the 1955 secret's open). (Asked for here and not at the top: OldTown reads Metro.)
+local PastOpen = shared("Past").OPEN
+local function inOldTown(b: Block, u: number, v: number): boolean
+	return PastOpen and not (shared("OldTown") :: any).clear(b.i, b.j, u, v)
+end
 -- Whether a spot on Velora Square's lawn is where Detective Quill's case board stands (no trees).
 local function byCaseBoard(u: number, v: number): boolean
 	return (u - CaseBoard.U) ^ 2 + (v - CaseBoard.V) ^ 2 < CaseBoard.CLEAR ^ 2
@@ -1991,7 +1997,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 			local a = k / 14 * math.pi * 2
 			local r = inner * (0.55 + 0.3 * hash(seed, 200 + k))
 			local tu, tv = math.cos(a) * r, math.sin(a) * r
-			if math.abs(tu) < 10 or math.abs(tv) < 10 or (math.abs(tu - (KIOSK[1] + 6)) < 16 and math.abs(tv - KIOSK[2]) < 16) or (b.square and byCaseBoard(tu, tv)) then
+			if math.abs(tu) < 10 or math.abs(tv) < 10 or (math.abs(tu - (KIOSK[1] + 6)) < 16 and math.abs(tv - KIOSK[2]) < 16) or (b.square and byCaseBoard(tu, tv)) or inOldTown(b, tu, tv) then
 				continue
 			end
 			prop(if hash(seed, 260 + k) < 0.3 then "pine@1" else "tree@1", tu, tv, curb + 0.4, hash(seed, 230 + k) * math.pi * 2, { scale = 1.2 + 0.5 * hash(seed, 240 + k), reach = 900 })

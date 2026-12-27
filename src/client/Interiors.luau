@@ -250,6 +250,10 @@ function InteriorsClient.start()
 		for _, u in if Past.OPEN then PastTown.units() else {} do
 			table.insert(all, u)
 		end
+		-- (And its diner in today's Old Town, for whoever's had it opened again: shared/OldTown.)
+		for _, u in (require(Shared:WaitForChild("OldTown")) :: any).units() do
+			table.insert(all, u)
+		end
 		for _, u in all do
 			local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
 			-- (Its middle: half its depth in from the glass.)
@@ -331,7 +335,7 @@ function InteriorsClient.start()
 				for iz = cz - 1, cz + 1 do
 					for _, s in grid[key(ix, iz)] or {} do
 						local d = (s.at - p).Magnitude
-						if d < within and not s.model then
+						if d < within and not s.model and (s.unit.shown == nil or s.unit.shown()) then
 							table.insert(near, { shop = s, d = d })
 						end
 					end

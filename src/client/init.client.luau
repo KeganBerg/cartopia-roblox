@@ -414,6 +414,8 @@ local LATE = {
 	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
 	"Past", -- Route 55 and the trip to Velora in 1955: the jump, its evening, the way home
 	"PastCase", -- its mystery: Dottie, the trucks, the diner, the film, the photographs, the calls
+	"OldTown", -- the park in today's Velora it starts in, and what solving it changes there
+	"PastCards", -- 1955's 20 vintage postcards and their counter, once its mystery's solved
 	"PastLife", -- and the people and cars of 1955
 	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }

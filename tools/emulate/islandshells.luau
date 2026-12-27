@@ -83,6 +83,7 @@ local Ui = emu.require(client.Ui)
 local SETS = {
 	shells = { file = "islandshells", set = "IslandShells", ui = "Shells", kinds = { "scallop", "conch" }, some = "castle,volley,stacks,cabana,pier,lifeguard,tower,ruins,bridge,landing,rim,tube1" },
 	nuggets = { file = "desertnuggets", set = "DesertNuggets", ui = "Nuggets", kinds = { "lump", "quartz" }, some = "pool,gasback,petes,watertower,welcome,porch,livery,cart,walk,bridge,ridge,tent" },
+	cards = { file = "postcards", set = "PastCards", ui = "Postcards", kinds = { "diner", "car", "bijou" }, some = "hats,records,quill,garden,candy,herald,alley,tower,mast,barn" },
 	globes = { file = "snowglobes", set = "SnowGlobes", ui = "Globes", kinds = { "pine", "cabin", "snowman" }, some = "cafe,tree,rink,icebox,gallery,gun,cairn,stand,hut,pool,ramp,cabin" },
 }
 local SET = SETS[process.env.SET or "shells"]
@@ -111,6 +112,13 @@ local CASES = {
 	end,
 	-- Every kind big, as the set's picture draws it (sets with a picture of their own).
 	kinds = function(ctx)
+		-- (The postcards: every one of them.)
+		for i, s in if CShells.face then Shells.LIST else {} do
+			CShells.face(ctx.gui, s.kind, 10 + (i - 1) % 5 * 254, 6 + math.floor((i - 1) / 5) * 172, 244, 5)
+		end
+		if CShells.face then
+			return
+		end
 		for i, kind in if CShells.picture then SET.kinds else {} do
 			local v = CShells.picture(ctx.gui, 380, UDim2.new(0.5, (i - (#SET.kinds + 1) / 2) * 400, 0.5, 0), 5)
 			v.Model:Destroy()

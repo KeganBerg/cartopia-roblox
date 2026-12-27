@@ -157,8 +157,20 @@
   },
   "past": {
     "bare": 0,
-    "perObject": 7.45,
-    "materials": 21,
-    "colours": 497
+    "perObject": 7.82,
+    "materials": 22,
+    "colours": 605
+  },
+  "oldtown": {
+    "bare": 0,
+    "perObject": 8.14,
+    "materials": 12,
+    "colours": 39
+  },
+  "oldtownbefore": {
+    "bare": 0,
+    "perObject": 8.49,
+    "materials": 11,
+    "colours": 43
   }
 }

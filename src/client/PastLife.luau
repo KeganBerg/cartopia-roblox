@@ -55,7 +55,7 @@ type Ride = {
 	lamps: { Light },
 	lit: boolean,
 }
-type Still = { model: Model, detail: any, at: Vector3 }
+type Still = { model: Model, detail: any, at: Vector3, home: CFrame, block: Part, truck: number?, gone: boolean }
 type Soul = {
 	w: any?, -- a Walker
 	s: any?, -- or a Stander
@@ -66,7 +66,18 @@ type Soul = {
 	base: CFrame,
 	shown: boolean,
 	clear: number, -- how see-through they're drawn just now
+	age: number?, -- one of the crowd for the drive home: how long they've been out
 }
+
+-- Set by client/PastRun: anything else in the streets that traffic stops for, by name ({ x, z, r });
+-- which of the dozen trucks aren't in their bays; and the streets cleared of traffic ("main": only
+-- the cars that use Main Street, "all": every one).
+PastLife.extra = {} :: { [string]: { x: number, z: number, r: number } }
+PastLife.hidden = {} :: { [number]: boolean }
+PastLife.cleared = nil :: string?
+-- Set by client/PastRun too: the town's out along Main Street to see the Tomorrow off.
+PastLife.crowd = false
+PastLife.watch = nil :: Vector3? -- what they're all looking at
 
 local rides: { Ride } = {}
 local stills: { Still } = {}
@@ -105,8 +116,10 @@ local function headlights(model: Model): { Light }
 	return { l }
 end
 
+PastLife.headlights = headlights -- (client/PastRun's cars have them too)
+
 -- An unseen box round a parked car, so nobody walks or drives through it.
-local function bumper(at: CFrame, model: Model, parent: Instance)
+local function bumper(at: CFrame, model: Model, parent: Instance): Part
 	local size = model:GetExtentsSize()
 	local p = Instance.new("Part")
 	p.Name = "ParkedCar"
@@ -117,6 +130,7 @@ local function bumper(at: CFrame, model: Model, parent: Instance)
 	p.CanTouch, p.CanQuery = false, false
 	p.CastShadow = false
 	p.Parent = parent
+	return p
 end
 
 local function buildCars(parent: Folder)
@@ -146,13 +160,45 @@ local function buildCars(parent: Folder)
 			local at = townCFrame(s.a, s.b, Past.Y, s.yaw + ((i * 7) % 5 - 2) * 0.012)
 			m:PivotTo(at)
 			m.Parent = parent
-			bumper(at, m, parent)
-			table.insert(stills, { model = m, detail = detail, at = at.Position })
+			table.insert(stills, { model = m, detail = detail, at = at.Position, home = at, block = bumper(at, m, parent), truck = s.truck, gone = false })
 		end
 		if i % 4 == 0 then
 			task.wait()
 		end
 	end
+end
+
+-- The crowd for the drive home, made when it's called out and gone when it isn't.
+local crowded = false
+local function crowd(parent: Folder)
+	if PastLife.crowd == crowded then
+		return
+	end
+	crowded = PastLife.crowd
+	if not crowded then
+		for i = #souls, 1, -1 do
+			if souls[i].age then
+				souls[i].fig.model:Destroy()
+				table.remove(souls, i)
+			end
+		end
+		return
+	end
+	task.spawn(function()
+		local phone = Detail.low()
+		for i, s in Life.CROWD do
+			if not phone or s.phone then
+				local fig = PastWear.figure(s.who, s.seed, parent, s.size, nil, false)
+				table.insert(souls, { s = s, fig = fig, phase = s.seed * 1.7 % 20, last = -1, go = 0, base = HIDDEN, shown = true, clear = 0, age = 0 })
+			end
+			if i % 3 == 0 then
+				task.wait()
+				if not crowded or folder ~= parent then
+					return
+				end
+			end
+		end
+	end)
 end
 
 local function buildPeople(parent: Folder)
@@ -191,6 +237,9 @@ local function inTheWay(): { { x: number, z: number, r: number } }
 			table.insert(out, { x = root.Position.X, z = root.Position.Z, r = if seated then 7 else 2 })
 		end
 	end
+	for _, e in PastLife.extra do
+		table.insert(out, e)
+	end
 	return out
 end
 
@@ -206,9 +255,31 @@ local function ahead(at: CFrame, x: number, z: number, r: number): number?
 	return nil
 end
 
+-- How clear of traffic the road is ahead of something at `at` (0 to 1).
+function PastLife.room(at: CFrame): number
+	local room = 1
+	for _, o in rides do
+		if o.shown then
+			local d = ahead(at, o.at.X, o.at.Z, 5)
+			if d then
+				room = math.min(room, math.clamp((d - 2) / 10, 0, 1))
+			end
+		end
+	end
+	return room
+end
+
 local function driveCars(t: number, dt: number, eye: Vector3)
 	local people = inTheWay()
 	for i, r in rides do
+		if PastLife.cleared == "all" or (PastLife.cleared == "main" and r.c.way <= 2) then
+			if r.shown then
+				r.shown = false
+				r.model:PivotTo(HIDDEN)
+			end
+			r.at, r.late, r.go = HIDDEN, 0, 1
+			continue
+		end
 		-- What pace it can go at: up to its time, or a little over to make some up.
 		local want = if r.late > 0 then 1.4 else 1
 		for _, p in people do
@@ -278,6 +349,12 @@ local function driveCars(t: number, dt: number, eye: Vector3)
 		end
 	end
 	for _, s in stills do
+		local gone = s.truck ~= nil and PastLife.hidden[s.truck] == true
+		if gone ~= s.gone then
+			s.gone = gone
+			s.model:PivotTo(if gone then HIDDEN else s.home)
+			s.block.CanCollide = not gone
+		end
 		CarDetail.lod(s.detail, (s.at - eye).Magnitude)
 	end
 end
@@ -316,6 +393,20 @@ local function manner(does: string, holds: string?, k: number): any
 		pose.arms[1] = if g and math.sin(k * 0.9) > 0 then arm(-1, 0.7 - beat, 0.05) else pose.arms[1]
 		pose.nod = math.max(0, math.sin(k * 2.2)) * 0.1
 		pose.look = math.sin(k * 0.8) * 0.12
+	elseif does == "cheer" then
+		-- Both arms up, bouncing on their toes.
+		local hop = math.abs(math.sin(k * 4.2))
+		pose.arms = { arm(-1, 2.75 + math.sin(k * 8.4) * 0.16, 0.24), arm(1, 2.75 - math.sin(k * 8.4) * 0.16, 0.24) }
+		pose.hip = LEG + hop * 0.05
+		pose.nod = -0.1
+	elseif does == "wave" then
+		pose.arms[2] = arm(1, 2.8, 0.18 + math.sin(k * 6.5) * 0.3)
+		pose.arms[1] = arm(-1, 0.05, 0.1)
+		pose.lean = math.sin(k * 1.3) * 0.03
+	elseif does == "clap" then
+		local c = math.abs(math.sin(k * 6))
+		pose.arms = { arm(-1, 1.25, -0.42 + c * 0.3), arm(1, 1.25, -0.42 + c * 0.3) }
+		pose.nod = math.sin(k * 3) * 0.05
 	elseif does == "point" then
 		local up = math.sin(k * 0.45) > -0.35
 		pose.arms[2] = if up then arm(1, 1.45 + math.sin(k * 2.3) * 0.04, 0) else arm(1, 0.1, 0.1)
@@ -394,6 +485,15 @@ local function drawSoul(o: Soul, t: number, dt: number, eye: Vector3, reach: num
 			return
 		end
 		-- (Coming and going with the crowd: a soft fade rather than a pop.)
+		if o.age then
+			-- The crowd turn to follow her as she goes by.
+			o.age += dt
+			here = math.min(here, o.age / 0.8)
+			local to = o.base:PointToObjectSpace(PastLife.watch or eye)
+			local turn = math.clamp(math.atan2(to.X, to.Z), -1.1, 1.1)
+			o.go += (turn - o.go) * math.min(1, dt * 5)
+			o.base *= CFrame.Angles(0, o.go, 0)
+		end
 		local clear = 1 - here
 		if clear ~= o.clear then
 			o.clear = clear
@@ -437,6 +537,7 @@ local function clearAway()
 	table.clear(rides)
 	table.clear(stills)
 	table.clear(souls)
+	crowded = false
 end
 
 -- One frame of it (`eye` the camera's position, default the current camera's). Returned for
@@ -465,6 +566,9 @@ function PastLife.attach(): (rawDt: number, eye: Vector3?) -> ()
 		end
 		local dt = math.min(rawDt, 0.1)
 		local t = PastLife._now()
+		if peopled and not building then
+			crowd(f)
+		end
 		driveCars(t, dt, eye)
 		local list, cfs = {}, {}
 		local reach = if Detail.low() then FOLK_FAR_LOW else FOLK_FAR

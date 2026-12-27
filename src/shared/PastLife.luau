@@ -485,10 +485,53 @@ do
 	-- chair is empty: shared/PastClues).
 	local a, b, y = Places.clue("dottie")
 	table.insert(Life.STANDERS, { who = "dottie", seed = 7, a = a, b = b, y = y - Past.WALK, yaw = 0.85, does = "talk", phone = true })
+	-- Lou, VLRA's night man, at his microphone.
+	local la, lb, ly = Places.clue("lou")
+	table.insert(Life.STANDERS, { who = "suit", seed = 97, a = la, b = lb, y = ly - Past.WALK, yaw = Places.RADIO.yaw + PI, does = "sit", seat = 2.4, phone = true })
 	for k, u in Clues.POSITIONS do
 		if k ~= 3 then
 			local oa, ob, oy = Places.point(Places.EXCHANGE, { u, 1.26, 23.8 })
 			table.insert(Life.STANDERS, { who = "operator", seed = 83 + k * 5, a = oa, b = ob, y = oy - Past.WALK, yaw = Places.EXCHANGE.yaw, does = "plug", seat = 2.4, phone = true })
+		end
+	end
+end
+
+-- The whole town out along Main Street's kerbs to see the Tomorrow off, once the thief's been named
+-- (client/PastRun calls them out for whoever's about to drive her home): kerb by kerb from where she
+-- stands to the east end, two deep here and there, in between the lamps and whatever else is there.
+Life.CROWD = {} :: { Stander }
+do
+	local WHO = { "suit", "bobby", "matron", "teen", "dress", "work", "girl", "coat", "greaser", "boy", "sailor", "dress" }
+	local DOES = { "cheer", "wave", "clap", "wave", "cheer", "clap", "cheer" }
+	-- (Where a lamp, a tree or a meter stands already: a step to one side of it.)
+	local function step(...: number): { [number]: number }
+		local out = {}
+		for _, k in { ... } do
+			out[math.abs(k)] = if k < 0 then -2.5 else 2.5
+		end
+		return out
+	end
+	local ASIDE = { [-1] = step(-3, -5, -8, -12, 14, 17, -20, -25), [1] = step(-3, -5, -8, -12, -15, 17, -20, 22, -23, -25) }
+	ASIDE[-1][0], ASIDE[1][0] = -2.5, -2.5
+	for _, side in { -1, 1 } do
+		for k = 0, 27 do
+			if k == 26 then
+				continue -- (the traffic signal's)
+			end
+			local n = k * 2 + (side + 1) // 2
+			local who = WHO[(n * 5 + k // 3) % #WHO + 1]
+			local small = who == "boy" or who == "girl"
+			local back = k % 3 == 1 and not small
+			table.insert(Life.CROWD, {
+				who = who,
+				seed = 700 + n * 13,
+				a = 96 + k * 6.8 + (n * 7 % 5 - 2) * 0.35 + (ASIDE[side][k] or 0),
+				b = side * (Town.MAIN + if back then 3.6 else 1.9),
+				yaw = if side < 0 then 0 else PI, -- (facing the road)
+				does = DOES[n % #DOES + 1],
+				size = if small then 0.72 else nil,
+				phone = k % 3 == 0,
+			})
 		end
 	end
 end

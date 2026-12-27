@@ -183,6 +183,21 @@ return function(test)
 		end
 	end)
 
+	test("past: the crowd for the drive home stands along the kerbs, off the road and in nobody's way", function()
+		local phone = 0
+		for i, s in Life.CROWD do
+			local q = blocked(s.a, s.b, 0.5)
+			assert(not q, `crowd {i} is stood in {q and q[6]} at {math.floor(s.a)}, {s.b}`)
+			assert(math.abs(s.b) > Town.MAIN + 1.2 and s.a > 90 and s.a < Town.RA, `crowd {i} is off the kerb`)
+			phone += if s.phone then 1 else 0
+			for j = 1, i - 1 do
+				local o = Life.CROWD[j]
+				assert((o.a - s.a) ^ 2 + (o.b - s.b) ^ 2 > 2 ^ 2, `crowd {j} and {i}`)
+			end
+		end
+		assert(#Life.CROWD >= 40 and phone >= 10 and phone <= 20, `{#Life.CROWD} of them, {phone} on a phone`)
+	end)
+
 	-- ---- The trip ------------------------------------------------------------------------------
 
 	test("past: you step out clear of everything, by the cars you can borrow", function()
@@ -259,6 +274,15 @@ return function(test)
 		local gx, gz = Past.toWorld(Trip.GATE.a + 10, 0)
 		assert(server:act(1, "back", "", gx, gz, t + 9) == "ok")
 		assert(server:act(1, "back", "", gx, gz, t + 9) == nil, "gone home")
+		-- Down Main Street flat out it's a fast one (server/PastCase: the end of the mystery).
+		for _, pace in { 80, 108 } do
+			local _, t2 = run(server, 1, 110)
+			assert(server:act(1, "in", "", 0, 0, t2 + 1) == "ok")
+			for k = 0, 60 do
+				server:watch(1, Past.toWorld(300, 5) + pace * k / 10, Past.Z + 5, true, t2 + 2 + k / 10)
+			end
+			assert(server:act(1, "back", "", gx, gz, t2 + 9) == if pace > 100 then "fast" else "ok")
+		end
 	end)
 
 	test("past: warping off counts as leaving, a slow landing doesn't", function()

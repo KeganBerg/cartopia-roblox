@@ -163,10 +163,17 @@ for rank = 0, 1 do
 	for k = 0, n - 1 do
 		local an = (k + 0.4 * hash(k, 200 + rank)) / n * math.pi * 2
 		local ra, rb = if rank == 0 then 1010 else 1420, if rank == 0 then 860 else 1280
+		local w = 420 + 200 * hash(k, 210 + rank)
+		-- (Pushed back from the cannery's sheds: one of them's hollow.)
+		local a, b = math.sin(an) * ra, -80 + math.cos(an) * rb
+		while math.sqrt((a - 594) ^ 2 + (b - 366) ^ 2) < w / 2 + 90 do
+			a += math.sin(an) * 10
+			b += math.cos(an) * 10
+		end
 		table.insert(Land.HILLS, {
-			a = math.sin(an) * ra,
-			b = -80 + math.cos(an) * rb,
-			w = 420 + 200 * hash(k, 210 + rank),
+			a = a,
+			b = b,
+			w = w,
 			h = (if rank == 0 then 190 else 420) * (0.75 + 0.6 * hash(k, 220 + rank)),
 			d = 300 + 120 * hash(k, 230 + rank),
 			far = rank == 1,

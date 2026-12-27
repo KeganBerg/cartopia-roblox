@@ -14,8 +14,11 @@ local function shared(name: string): any
 end
 
 local Props = shared("IslandKit")
+local Cannery = shared("PastCannery")
 local Clues = shared("PastClues")
+local Manor = shared("PastManor")
 local Kit = shared("PastKit")
+local Marks = shared("PastMarks")
 
 local Places = {}
 
@@ -360,10 +363,12 @@ end
 -- ---- The Starlight Diner ------------------------------------------------------------------------
 
 Places.DINER = { a = 122, b = 31, yaw = 0, w = 62, room = 45 }
+-- (Its tubes are the colour the player picked: shared/PastMarks. Today's is built from it too:
+-- shared/OldTown.)
 local function diner(out: Out)
 	local put = maker(out)
 	local W, D, H = Places.DINER.room, 30, 16.4
-	local CH, RED, TEAL = "#d5dde2", "#c4303a", "#6dffe0"
+	local CH, RED, TEAL = "#d5dde2", "#c4303a", Marks.neon()
 	local R = 7 -- its rounded ends
 	-- The shell: a long chrome car with rounded ends, three red bands round it.
 	put("DinerBack", 0, H / 2, D + 0.5, W + 2 * R, H, 1, CH, "Metal", SOLID())
@@ -435,7 +440,7 @@ local function diner(out: Out)
 		box(out, "PlanterBush", "Ball", s * 5, 2.7, -2, 2.4, 2.4, 2.4, "#4f8a3f", "Grass", NEAR())
 	end
 	put("DoorHead", 0, 13, -0.24, 7.4, 5, 1, RED, "Metal", SOLID())
-	put("OpenSign", 0, 11.8, -0.8, 5, 1.8, 0.15, "#1b2a4a", "SmoothPlastic", words({ text = "OPEN LATE", tc = "#ffe07a", glow = true, lod = "near" }))
+	put("OpenSign", 0, 11.55, -5.4, 5.6, 1.9, 0.3, "#1b2a4a", "SmoothPlastic", words({ text = "OPEN LATE", tc = "#ffe07a", glow = true, lod = "near" }))
 	put("EntryCanopy", 0, 10.4, -3, 9, 0.5, 5.4, CH, "Metal", BOTH())
 	put("CanopyNeon", 0, 10.4, -5.8, 9.2, 0.26, 0.26, TEAL, "Neon", BOTH({ lamp = TEAL }))
 	for k = 0, 2 do
@@ -471,6 +476,9 @@ local function diner(out: Out)
 		local ly = 26 - (i - 1) * 5.4
 		local p = put("EatBoard", eu, ly, -4, 5.2, 5, 1.4, RED, "Metal", words({ text = ch, tc = "#fff1c9", glow = true, both = true, pad = 0.06 }))
 		p.ry = HALF_PI
+		for _, y in { -1.6, 1.6 } do
+			put("EatBar", eu, ly + y, -4, 3.3, 0.36, 0.5, CH, "Metal", NEAR())
+		end
 		for _, e in { -1, 1 } do
 			put("EatNeon", eu + 0.78, ly, -4 + e * 2.45, 0.2, 4.8, 0.2, TEAL, "Neon", NEAR({ lamp = TEAL }))
 			put("EatNeon", eu - 0.78, ly, -4 + e * 2.45, 0.2, 4.8, 0.2, TEAL, "Neon", NEAR({ lamp = TEAL }))
@@ -499,6 +507,116 @@ local function diner(out: Out)
 	for k = 0, 1 do
 		post(out, "AshCan", -4 + k * 2.6, 0, D + 2.4, 2.7, 2, "#8d979d", "Metal", NEAR())
 		post(out, "AshCanLid", -4 + k * 2.6, 2.7, D + 2.4, 0.25, 2.2, "#79848a", "Metal", NEAR())
+	end
+end
+
+Places.diner = diner
+
+Places.NEON = { a = Places.DINER.a - 15, b = Places.DINER.b - 2, yaw = 0 }
+-- Sal the neon man's easel on the diner's sidewalk: a tube of every colour he has, lit, and which
+-- one's up now.
+local function neonStand(out: Out)
+	local put = maker(out)
+	local n = #Marks.NEON
+	for _, s in { -1, 1 } do
+		rod(out, "EaselLeg", { s * 2.3, 0, -0.5 }, { s * 1.7, 6.2, 0.35 }, 0.26, "#7a4d2c", "Wood", NEAR())
+	end
+	rod(out, "EaselLeg", { 0, 0, 0.95 }, { 0, 6, 0.3 }, 0.26, "#7a4d2c", "Wood", NEAR())
+	put("SampleBoard", 0, 3.9, 0, 5.4, 3.5, 0.24, "#1b2a4a", "Wood", BOTH())
+	put("SampleShelf", 0, 2.05, -0.2, 5.6, 0.22, 0.7, "#7a4d2c", "Wood", NEAR())
+	put("SampleTitle", 0, 6.1, 0, 5.5, 0.95, 0.32, "#c4303a", "Wood", words({ text = "PICK THE NEON", tc = "#fff1c9", lod = "near", pad = 0.1 }))
+	for k, q in Marks.NEON do
+		local u = ((n + 1) / 2 - k) * 0.82 -- (the first at the left, from the front)
+		local on = k == (Marks.mine.neon or 1)
+		post(out, "SampleTube", u, 2.5, -0.26, 2.6, 0.24, q.c, "Neon", NEAR({ lamp = q.c }))
+		for _, y in { 2.42, 5.02 } do
+			post(out, "SampleCap", u, y, -0.26, 0.2, 0.34, "#d5dde2", "Metal", FINE())
+		end
+		if on then
+			box(out, "SamplePick", "Ball", u, 2.3, -0.42, 0.34, 0.34, 0.34, "#ffe07a", "SmoothPlastic", NEAR())
+		end
+	end
+	-- His toolbox and a coil of cable.
+	put("ToolBox", 3.9, 0.5, 0.2, 1.9, 1, 1, "#c4303a", "Metal", NEAR({ solid = true }))
+	put("ToolBoxLid", 3.9, 1.06, 0.2, 2, 0.14, 1.1, "#8a222a", "Metal", NEAR())
+	rod(out, "ToolBoxGrip", { 3.4, 1.35, 0.2 }, { 4.4, 1.35, 0.2 }, 0.16, IRON, "Metal", FINE())
+	for _, e in { 3.4, 4.4 } do
+		post(out, "GripPost", e, 1.1, 0.2, 0.3, 0.14, IRON, "Metal", FINE())
+	end
+	for k = 0, 2 do
+		post(out, "CableCoil", -3.7, k * 0.17, 0.3, 0.17, 1.7 - k * 0.12, if k % 2 == 0 then "#24302c" else "#34433e", "Rubber", NEAR())
+	end
+end
+
+-- The two things to do on the square's south corners, on the lawn beside the bench: a hole dug
+-- for a tree (their sapling in it, once it's planted), and the statue's footing, its cement still
+-- wet (their name in it, once it's written).
+Places.SAPLING = { a = -75.5, b = 63.5, yaw = -HALF_PI }
+Places.CEMENT = { a = 75.5, b = 64, yaw = HALF_PI }
+local function sapling(out: Out)
+	local put = maker(out)
+	local Y = 0.55 -- (the corner lawn's top)
+	post(out, "SoilRing", 0, Y - 0.3, 0, 0.42, 5.4, "#5a4633", "Ground", NEAR())
+	if Marks.mine.oak then
+		post(out, "SoilHeap", 0, Y - 0.2, 0, 0.5, 3.6, "#4a3828", "Ground", NEAR())
+		rod(out, "SaplingStem", { 0, Y, 0 }, { 0.12, Y + 4.6, 0 }, 0.24, "#7a5a3a", "Wood", BOTH())
+		for k, q in { { 0.9, 3.2, 0.2 }, { -0.9, 3.7, -0.3 }, { 0.3, 4.3, 0.8 }, { 0.2, 4.5, -0.7 } } do
+			rod(out, "SaplingTwig", { 0.08, Y + q[2] - 0.8, 0 }, { q[1], Y + q[2], q[3] }, 0.12, "#7a5a3a", "Wood", NEAR())
+			box(out, "SaplingLeaves", "Ball", q[1], Y + q[2] + 0.2, q[3], 1.5, 1.3, 1.5, if k % 2 == 0 then "#6fa548" else "#5e943c", "LeafyGrass", BOTH())
+		end
+		box(out, "SaplingLeaves", "Ball", 0.1, Y + 5.2, 0, 1.6, 1.5, 1.6, "#7ab552", "LeafyGrass", BOTH())
+		-- (A stake to lean on, tied with string.)
+		post(out, "Stake", -0.8, Y - 0.2, 0.5, 3.6, 0.2, "#b98a5a", "Wood", NEAR())
+		rod(out, "StakeString", { -0.8, Y + 2.7, 0.5 }, { 0.1, Y + 2.7, 0 }, 0.09, "#efe6d2", "Fabric", FINE())
+	else
+		post(out, "PlantHole", 0, Y - 0.2, 0, 0.36, 3, "#2f2219", "Ground", NEAR())
+		-- The young oak in its sack, waiting by the hole.
+		post(out, "SackFoot", 3.6, Y, 0.4, 1.3, 1.7, "#b99a6a", "Fabric", NEAR())
+		post(out, "SackTie", 3.6, Y + 1.25, 0.4, 0.2, 1.2, "#7a5a3a", "Fabric", FINE())
+		rod(out, "SaplingStem", { 3.6, Y + 1.2, 0.4 }, { 3.7, Y + 4.6, 0.4 }, 0.22, "#7a5a3a", "Wood", NEAR())
+		for k, q in { { 0.7, 3.7, 0.2 }, { -0.7, 4.1, -0.2 }, { 0.1, 5, 0.1 } } do
+			box(out, "SaplingLeaves", "Ball", 3.6 + q[1], Y + q[2], 0.4 + q[3], 1.4, 1.3, 1.4, if k % 2 == 0 then "#6fa548" else "#5e943c", "LeafyGrass", NEAR())
+		end
+	end
+	-- The spade stuck in what came out of the hole, a watering can.
+	box(out, "DirtPile", "Ball", -3.7, Y - 0.1, 0.6, 2.6, 1.5, 2.2, "#6b5440", "Ground", NEAR())
+	rod(out, "SpadeShaft", { -3.7, Y + 0.6, 0.6 }, { -4.2, Y + 3.6, 0.9 }, 0.18, "#b98a5a", "Wood", NEAR())
+	rod(out, "SpadeGrip", { -4.6, Y + 3.6, 0.9 }, { -3.8, Y + 3.6, 0.9 }, 0.2, "#8a5f3a", "Wood", FINE())
+	put("TreeSign", 0, Y + 1.3, -3.2, 5.4, 1.3, 0.2, "#2f5a50", "Wood", words({ text = "PLANT A TREE FOR VELORA", tc = "#fff1c9", lod = "near", pad = 0.1 }))
+	for _, s in { -1, 1 } do
+		put("TreeSignPost", s * 2.2, Y + 0.9, -3.05, 0.22, 2.2, 0.22, "#7a4d2c", "Wood", NEAR())
+	end
+end
+local function cement(out: Out)
+	local put = maker(out)
+	local Y = 0.55
+	-- Boards round a square of fresh cement, a barrow of it alongside.
+	put("WetCement", 0, Y + 0.18, 0, 7, 0.6, 4.4, "#b3aea4", "Concrete", NEAR({ solid = true }))
+	for _, s in { -1, 1 } do
+		put("CementForm", 0, Y + 0.24, s * 2.32, 7.6, 0.76, 0.24, "#a9774a", "Wood", NEAR())
+		put("CementForm", s * 3.62, Y + 0.24, 0, 0.24, 0.74, 4.4, "#a9774a", "Wood", NEAR())
+		for _, e in { -2.9, 2.9 } do
+			put("FormPeg", e, Y + 0.3, s * 2.56, 0.26, 1, 0.24, "#8a5f3a", "Wood", FINE())
+		end
+	end
+	if Marks.mine.name then
+		local p = put("CementName", 0, Y + 0.465, 0, 6.2, 2.4, 0.05, "#b3aea4", "Concrete", words({ text = Marks.player, tc = "#6f6a61", lod = "near", pad = 0.08 }))
+		p.rx = HALF_PI
+	end
+	put("FootingSign", 0, Y + 2.2, 3.5, 6.6, 2.2, 0.24, "#f3ead6", "Wood", words({ text = "A STATUE FOR THE\nSHOW'S WINNER", tc = "#24302c", lod = "near", pad = 0.1 }))
+	put("FootingSignTop", 0, Y + 3.4, 3.5, 6.8, 0.22, 0.4, "#c4303a", "Wood", NEAR())
+	for _, s in { -1, 1 } do
+		put("FootingSignPost", s * 2.8, Y + 1.5, 3.7, 0.28, 3.4, 0.28, "#7a4d2c", "Wood", NEAR())
+	end
+	-- (The barrow: a tray on a wheel, two legs and its handles.)
+	local bu = 6.2
+	put("BarrowTray", bu, Y + 1.5, 0, 2, 0.9, 2.8, "#7f9a8a", "Metal", NEAR())
+	put("BarrowLoad", bu, Y + 1.9, 0, 1.7, 0.2, 2.5, "#b3aea4", "Concrete", NEAR())
+	local w = box(out, "BarrowWheel", "Cylinder", bu, Y + 0.6, 1.7, 0.4, 1.2, 1.2, "#24221f", "Rubber", NEAR())
+	w.ry = 0
+	for _, s in { -1, 1 } do
+		rod(out, "BarrowHandle", { bu + s * 0.8, Y + 1.1, 1.7 }, { bu + s * 0.9, Y + 1.7, -3 }, 0.18, "#8a5f3a", "Wood", NEAR())
+		rod(out, "BarrowLeg", { bu + s * 0.8, Y + 1.2, -1 }, { bu + s * 0.8, Y, -1.3 }, 0.16, "#5a5f5a", "Metal", NEAR())
 	end
 end
 
@@ -1010,7 +1128,7 @@ local function driveIn(out: Out)
 end
 
 -- Station VLRA: a low rounded building and a lattice mast with red lamps, on its rise.
-Places.RADIO = { a = 0, b = -548, yaw = math.pi }
+Places.RADIO = { a = 0, b = -548, yaw = math.pi, y = 0 }
 local function radio(out: Out)
 	local put = maker(out)
 	local CR, TL, RE = "#ead9b6", "#2f7d8c", "#c8372d"
@@ -1019,7 +1137,13 @@ local function radio(out: Out)
 	put("StationDrive", 0, Y - 0.12, -23, 22, 0.5, 20, "#8f8877", "Ground", SOLID())
 	put("StationDrive", 0, Y / 2 - 0.12, -46, 22, 0.5, 26.2, "#8f8877", "Ground", SOLID()).rx = -math.atan(Y / 26)
 	put("StationDrive", 0, -0.12, -63, 22, 0.5, 9, "#8f8877", "Ground", SOLID())
-	put("RadioBlock", 0, Y + 8, 8, 50, 16, 24, CR, "SmoothPlastic", SOLID())
+	-- (Hollow between its round ends, its door open: the studio's in shared/PastClues.)
+	put("RadioBlock", 0, Y + 14.6, 8, 50, 2.8, 24, CR, "SmoothPlastic", SOLID())
+	put("RadioWall", 0, Y + 6.6, 19.5, 50, 13.2, 1, CR, "SmoothPlastic", SOLID())
+	for _, s in { -1, 1 } do
+		put("RadioWall", s * 13.9, Y + 6.6, -3.5, 22.2, 13.2, 1, CR, "SmoothPlastic", SOLID())
+		put("RadioWall", s * 13, Y + 6.6, 8, 1, 13.2, 22, CR, "SmoothPlastic", SOLID())
+	end
 	for _, s in { -1, 1 } do
 		post(out, "RadioEnd", s * 25, Y, 8, 16, 24, CR, "SmoothPlastic", SOLID())
 		for k = 0, 1 do
@@ -1040,20 +1164,27 @@ local function radio(out: Out)
 	end
 	put("RadioRoof", 0, Y + 16.35, 8, 50, 0.7, 25, TL, "SmoothPlastic", BOTH())
 	-- The entrance: a taller tower of three fins and the call sign.
-	put("RadioTower", 0, Y + 13, -4, 14, 26, 5, CR, "SmoothPlastic", SOLID())
+	put("RadioTower", 0, Y + 18, -4, 14, 16, 5, CR, "SmoothPlastic", SOLID())
+	for _, s in { -1, 1 } do
+		put("RadioTower", s * 4.9, Y + 5, -4, 4.2, 10, 5, CR, "SmoothPlastic", SOLID())
+	end
 	for i = -1, 1 do
 		put("RadioFin", i * 3.4, Y + 24 + (1 - math.abs(i)) * 2, -6.8, 1, 18 + (1 - math.abs(i)) * 4, 1, RE, "SmoothPlastic", BOTH())
 	end
 	put("RadioSign", 0, Y + 17, -7.6, 16, 6, 0.6, TL, "Metal", words({ text = "VLRA", tc = "#fff1c9", glow = true }))
 	Kit.neonFrame(out, 0, Y + 17, -8, 16.6, 6.6, "#ff6a5a", "both")
-	put("RadioDoor", 0, Y + 5, -6.6, 7, 10, 0.4, TL, "Wood", BOTH())
 	for _, s in { -1, 1 } do
-		put("RadioDoorGlass", s * 1.7, Y + 6, -6.86, 2.4, 6, 0.14, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
+		put("RadioDoor", s * 2.62, Y + 5.1, -5, 0.3, 9.6, 2.6, TL, "Wood", BOTH())
+		put("RadioDoorGlass", s * 2.42, Y + 6.2, -5, 0.12, 5.6, 1.6, "#ffe3b0", "Glass", NEAR({ lamp = "#ffd890", t = 0.1 }))
+		put("RadioDoorTrim", s * 3.05, Y + 5.1, -6.6, 0.6, 10.2, 0.4, TL, "Wood", BOTH())
 	end
+	put("RadioDoorTrim", 0, Y + 10.2, -6.6, 6.8, 0.5, 0.4, TL, "Wood", BOTH())
+	Clues.studio(out)
 	put("RadioCanopy", 0, Y + 11, -9, 14.2, 0.7, 6, RE, "Metal", BOTH())
 	put("RadioStep", 0, Y + 0.2, -8.4, 12, 0.5, 4, STONE, "Limestone", SOLID())
 	-- The mast.
-	local mv, H, B = 44, 150, 7
+	local mv, H, B = Clues.MAST.v, Clues.MAST.h, Clues.MAST.foot
+	Clues.mast(out)
 	for _, e in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
 		put("MastFoot", e[1] * B, Y + 1, mv + e[2] * B, 3, 2.4, 3, "#a79e8d", "Concrete", SOLID())
 		rod(out, "MastLeg", { e[1] * B, Y, mv + e[2] * B }, { e[1] * 0.9, Y + H, mv + e[2] * 0.9 }, 0.8, "#c8372d", "Metal", SOLID())
@@ -1085,7 +1216,7 @@ local function radio(out: Out)
 end
 
 -- The Steele house on its knoll: white columns, a slate roof, dark windows but one.
-Places.MANSION = { a = -600, b = -360, yaw = math.pi }
+Places.MANSION = { a = -600, b = -360, yaw = math.pi, y = 0 }
 local function mansion(out: Out)
 	local put = maker(out)
 	local WA, TR, RO, DK = "#b9a58c", "#efe6d4", "#3f454d", "#2a2f38"
@@ -1096,9 +1227,10 @@ local function mansion(out: Out)
 		return math.clamp((78 + v) / 42, 0, 1) * Y
 	end
 	local W, D, H = 74, 34, 30
-	put("SteeleBlock", 0, Y + H / 2, D / 2, W, H, D, WA, "Brick", SOLID())
+	-- (Hollow, its kitchen door open at the back: the rooms and the garden are in shared/PastManor.)
+	Manor.shell(out, WA, TR)
+	Manor.rooms(out)
 	put("SteeleFoot", 0, Y + 1.2, D / 2, W + 1.4, 2.4, D + 1.4, TR, "Limestone", SOLID())
-	put("SteeleBelt", 0, Y + 15.4, D / 2, W + 0.8, 0.9, D + 0.8, TR, "Limestone", BOTH())
 	put("SteeleEave", 0, Y + H + 0.4, D / 2, W + 4, 1.2, D + 4, TR, "Limestone", BOTH())
 	-- A steep hipped roof, a flat deck with an iron rail on top.
 	for _, s in { -1, 1 } do
@@ -1128,7 +1260,9 @@ local function mansion(out: Out)
 		local porch = i >= 2 and i <= 4
 		Kit.sash(out, u, if porch then Y + 21.2 else Y + 22.4, 0, -1, 4.6, if porch then 6.6 else 8, TR, "flat", 910 + i)
 		Kit.sash(out, u, Y + 22.4, D, 1, 4.6, 8, TR, "flat", 920 + i)
-		Kit.sash(out, u, Y + 8.6, D, 1, 4.6, 9, TR, "flat", 930 + i)
+		if i ~= 1 then -- (the kitchen door)
+			Kit.sash(out, u, Y + 8.6, D, 1, 4.6, 9, TR, "flat", 930 + i)
+		end
 	end
 	-- (Someone's up late: the study's lamp.)
 	put("StudyLight", 30.6, Y + 22.4, -0.1, 4.4, 7.8, 0.1, "#ffd890", "Glass", BOTH({ lamp = "#ffcf7a" }))
@@ -1192,7 +1326,7 @@ local function mansion(out: Out)
 end
 
 -- The shut cannery out east: two long brick sheds, a chimney, a loading dock and a faded name.
-Places.CANNERY = { a = 590, b = 330, yaw = 0 }
+Places.CANNERY = { a = 590, b = 330, yaw = 0, y = 0 }
 local function cannery(out: Out)
 	local put = maker(out)
 	local BR, TR, TIN = "#7f4a3c", "#bfb39a", "#6f7a78"
@@ -1200,12 +1334,18 @@ local function cannery(out: Out)
 	for i = 0, 1 do
 		local c = -34 + i * 58
 		local W, D, H = 56, 76, 26
-		put("ShedBlock", c, H / 2, 40, W, H, D, BR, "Brick", SOLID())
+		if i == 0 then
+			put("ShedBlock", c, H / 2, 40, W, H, D, BR, "Brick", SOLID())
+		else
+			Cannery.shed(out, BR, TR) -- (hollow, with its own doors: shared/PastCannery)
+		end
 		for _, s in { -1, 1 } do
 			local r = put("ShedRoof", c + s * 14.6, H + 5.6, 40, 31.6, 0.8, D + 3, TIN, "CorrodedMetal", BOTH())
 			r.rz = -s * 0.4
-			local g = box(out, "ShedGable", "Wedge", c + s * W / 4, H + 5.6, 2.4, 1, 11.4, W / 2, BR, "Brick", BOTH())
-			g.ry = -s * HALF_PI
+			for _, v in { 2.4, D + 1.6 } do
+				local g = box(out, "ShedGable", "Wedge", c + s * W / 4, H + 5.6, v, 1, 11.4, W / 2, BR, "Brick", BOTH())
+				g.ry = -s * HALF_PI
+			end
 			for k = 0, 4 do
 				put("ShedButtress", c + s * (W / 2 + 0.4), H / 2, 8 + k * 16, 1.4, H, 2.4, BR, "Brick", NEAR())
 			end
@@ -1214,7 +1354,7 @@ local function cannery(out: Out)
 		-- Tall windows, half of them boarded, broken panes in the rest.
 		for k = 0, 3 do
 			local u = c - 20 + k * 13.4
-			if not (i == 0 and (k == 1 or k == 2)) then
+			if not (k == 1 or k == 2) then -- (the doors)
 				put("ShedWindow", u, 15, 1.9, 7, 12, 0.3, "#4f5f66", "Glass", BOTH({ t = 0.05 }))
 				for r = 0, 3 do
 					put("ShedBar", u, 10.4 + r * 3, 1.7, 7, 0.24, 0.24, TR, "Metal", NEAR())
@@ -1263,7 +1403,7 @@ local function cannery(out: Out)
 	Props.crates(out, -58, 0, -6, 5, 3)
 	Props.crates(out, 6, 0, -5, 4, 8)
 	for k = 0, 3 do
-		Props.barrel(out, 20 + k * 2.6, 0, -4 - (k % 2) * 1.6, "#5f6f6a")
+		Props.barrel(out, 44 + k * 2.6, 0, -4 - (k % 2) * 1.6, "#5f6f6a")
 	end
 	post(out, "YardPole", -62, 0, -14, 22, 0.7, "#5a4a3a", "Wood", SOLID())
 	rod(out, "YardArm", { -62, 21, -14 }, { -57, 22, -14 }, 0.3, IRON, "Metal", NEAR())
@@ -1427,7 +1567,7 @@ end
 
 type AddSpot = (string, number, number, number, number?, () -> Out, number?) -> any
 function Places.spots(spot: AddSpot)
-	local function place(kind: string, at: { [string]: number }, close: number, draw: (Out) -> (), y: number?)
+	local function place(kind: string, at: { [string]: number }, close: number, draw: (Out) -> (), y: number?): any
 		local s = spot(kind, at.a, at.b, at.yaw or 0, close, function()
 			local out: Out = {}
 			draw(out)
@@ -1435,6 +1575,7 @@ function Places.spots(spot: AddSpot)
 		end, y)
 		s.wide = true
 		s.tag = `past:{kind}` -- (client/Past shows the drive-in's film on its screen.)
+		return s
 	end
 	for _, su in { -1, 1 } do
 		for _, sv in { -1, 1 } do
@@ -1446,7 +1587,10 @@ function Places.spots(spot: AddSpot)
 		end
 	end
 	place("quill", Places.QUILL, 260, quill, WALK)
-	place("diner", Places.DINER, 260, diner, WALK)
+	place("diner", Places.DINER, 260, diner, WALK).version = Marks.version
+	place("neonstand", Places.NEON, 200, neonStand, WALK).version = Marks.version
+	place("sapling", Places.SAPLING, 200, sapling).version = Marks.version
+	place("cement", Places.CEMENT, 200, cement).version = Marks.version
 	place("bijou", Places.BIJOU, 280, bijou, WALK)
 	place("exchange", Places.EXCHANGE, 250, exchange, WALK)
 	place("herald", Places.HERALD, 250, herald, WALK)
@@ -1463,13 +1607,20 @@ end
 
 -- ---- Where the clues are (shared/PastCase, shared/PastClues) --------------------------------------
 
-local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER" }
+local CLUE_IN = { dottie = "QUILL", marks = "QUILL", stand = "QUILL", reel = "BIJOU", darkroom = "HERALD", switchboard = "EXCHANGE", jukebox = "DINER", slips = "DINER", aerial = "RADIO", tape = "RADIO", lou = "RADIO", land = "RADIO", safe = "MANSION", gate = "CANNERY", tomorrow = "CANNERY" }
 -- A point { u, y, v } of a place's frame in the town's: a, b, y over the road.
 function Places.point(place: any, p: { number }): (number, number, number)
 	local c, s = math.cos(place.yaw), math.sin(place.yaw)
 	return place.a + p[1] * c + p[3] * s, place.b - p[1] * s + p[3] * c, p[2] + (place.y or WALK)
 end
+-- (Out in the streets: Steele's gates, where the race in the Tomorrow ends, the show's stage, and
+-- where she waits on Main Street to go home. a, b, y.)
+local CLUE_AT: { [string]: { number } } = { gates = { -598, -254, 0 }, square = { -5, -82, 0 }, stage = { 0, 15, WALK }, start = { 82, 5, 0 }, neon = { Places.NEON.a, Places.NEON.b - 2, WALK }, sapling = { Places.SAPLING.a, Places.SAPLING.b, 0.55 }, cement = { Places.CEMENT.a, Places.CEMENT.b, 0.55 } }
 function Places.clue(what: string): (number?, number?, number?)
+	local at = CLUE_AT[what]
+	if at then
+		return at[1], at[2], at[3]
+	end
 	local name, p = CLUE_IN[what], Clues.SPOTS[what]
 	if not name or not p then
 		return nil
