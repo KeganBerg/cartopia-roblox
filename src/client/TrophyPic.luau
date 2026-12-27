@@ -2,7 +2,8 @@
 -- An event trophy's animated picture (the weekly and monthly events, shared/EventDefs, and the
 -- campaign chapters' trophies, shared/RaceUnlocks). Each
 -- trophy is a baked sheet of 25 frames (tools/trophies, ids in shared/TrophyArt) played in a loop
--- on one ImageLabel, every copy on screen in step. Until CI has uploaded a sheet (id 0) a plain
+-- on one ImageLabel, every copy on screen in step. Shown large (the reveal), a sharper version takes
+-- over once it has loaded: 27 bigger frames over three sheets. Until CI has uploaded a sheet (id 0) a plain
 -- cup in the trophy's colours stands in.
 -- Used by the Events menu, the Social Events board, the reveal pop-up and the over-head badge.
 
@@ -59,6 +60,69 @@ local function show(img: ImageLabel, f: number)
 	img.ImageRectOffset = Vector2.new((f % Art.grid) * cell, (f // Art.grid) * cell)
 end
 
+-- From this many pixels across, the small sheet's 204-pixel frames would look soft.
+local LARGE = 150
+-- A sheet waiting its turn: all but invisible, so Roblox still loads it.
+local WAITING = 0.999
+
+-- The large version: its three sheets lie on top of each other and only the one holding the
+-- current frame shows. Nothing shows until all three are in; then ready() is called once.
+local function large(holder: Instance, key: string, scale: number, z: number, seen: number, tint: Color3?, ready: () -> ()): (() -> ())?
+	local big = Art.big
+	local ids = big and big.ids[key]
+	if not ids then
+		return nil
+	end
+	for _, id in ids do
+		if id == 0 and not TrophyPic.preview then
+			return nil
+		end
+	end
+	local sheets: { ImageLabel } = {}
+	for i, id in ids do
+		local img = Ui.new("ImageLabel", {
+			Name = `Large{i}`,
+			ImageRectSize = Vector2.new(big.cell, big.cell),
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(scale, scale),
+			ImageTransparency = WAITING,
+			ZIndex = z,
+			Parent = holder,
+		}) :: ImageLabel
+		if tint then
+			img.ImageColor3 = tint
+		end
+		if id ~= 0 then
+			Pictures.set(img, "Image", id)
+		end
+		img:SetAttribute("Key", `trophy:{string.gsub(key, ":", "-")}-big{i}`)
+		sheets[i] = img
+	end
+	local per = big.grid * big.grid
+	local going = false
+	return function()
+		if not going then
+			if Pictures.onClient then
+				for i, img in sheets do
+					if Pictures.missing(ids[i]) or not img.IsLoaded then
+						return
+					end
+				end
+			end
+			going = true
+			ready()
+		end
+		local f = math.floor(os.clock() * big.fps) % big.frames
+		local on, cell = f // per + 1, f % per
+		for i, img in sheets do
+			img.ImageTransparency = if i == on then seen else WAITING
+		end
+		sheets[on].ImageRectOffset = Vector2.new((cell % big.grid) * big.cell, (cell // big.grid) * big.cell)
+	end
+end
+
 local function plainCup(holder: Instance, size: number, z: number, dim: boolean?): TextLabel
 	return Ui.text({ Name = "Cup", Text = "🏆", TextSize = math.floor(size * 0.7), TextTransparency = if dim then 0.6 else 0, Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = holder })
 end
@@ -113,9 +177,25 @@ function TrophyPic.draw(parent: Instance, kind: string, grade: number, size: num
 			img.ImageTransparency = 0.25
 		end
 		show(img, frameAt(os.clock()))
-		if not o.still then
+		local big = if size >= LARGE
+			then large(holder, `{kind}:{grade}`, img.Size.X.Scale, z + 1, if o.dim then 0.25 else 0, if o.dim then img.ImageColor3 else nil, function()
+				img.ImageTransparency = 1
+			end)
+			else nil
+		if big and TrophyPic.preview then
+			big()
+		end
+		if not o.still or big then
+			local settled = false
 			Motion.loop(img, function()
+				if o.still and settled then
+					return
+				end
 				show(img, frameAt(os.clock()))
+				if big then
+					big()
+					settled = img.ImageTransparency == 1
+				end
 			end)
 		end
 	else
