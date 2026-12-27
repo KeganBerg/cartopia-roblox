@@ -225,6 +225,10 @@ step("Snowcrest")
 -- (client/LostValley; nothing while it's closed).
 require(script.LostValley).start()
 step("LostValley")
+-- Blackgull Prison out at sea behind the north cliffs: its gate, sea, tide and fog
+-- (client/Blackgull; nothing while it's closed).
+require(script.Blackgull).start()
+step("Blackgull")
 -- Its three timed ski runs (client/SkiRuns; the skiing itself, client/Skiing, starts with
 -- client/GetIn, whose buttons it shares).
 require(script.SkiRuns).start()

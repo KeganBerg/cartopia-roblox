@@ -56,6 +56,9 @@ local PRESETS = {
 	cliffLab = { bed = "catacombs", music = "iceCaveMusic", calls = {} },
 	-- The Temple of the Stone Serpent (client/Serpent): dripping stone and low, far-off music.
 	serpent = { bed = "sewer", music = "iceCaveMusic", calls = { "drip" } },
+	-- Blackgull (client/Blackgull): the sea all round, and its gulls; inside, dripping stone.
+	blackgull = { bed = "islandWaves", calls = { "gull" } },
+	blackgullIn = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },
 	-- Station 13 (client/StationThirteen): old tiles, a drip, the hum of the tunnels.
 	station13 = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },
 	station13Train = { bed = "trainRide", calls = {} },

@@ -277,7 +277,7 @@ local function gatePieces(out: Out)
 			box(list, "PortalJamb", "Block", s * (half + 1), 1.4 + k * 2.9, 0.7, if k % 2 == 0 then 4.4 else 3.6, 2.8, 5.4, if k % 2 == 0 then "#8b9297" else "#80878c", "Slate", { lod = "both", solid = true })
 		end
 	end
-	box(list, "PortalCap", "Block", 0, 35.6, 0, 46, 1.4, 6.8, CAP, "Concrete", { lod = "both" })
+	box(list, "PortalCap", "Block", 0, 35.6, 0, 41, 1.4, 6.8, CAP, "Concrete", { lod = "both" })
 	local put = face(list, 0, 0, w / 2, 2.6, "s")
 	Kit.board(put, "TUNNEL CLOSED", 0, 29.4, 0.6, 20, 3.6, "#c8b98a", "#2b3036")
 	-- (Ivy hung over its front, rocks come down at its feet.)
@@ -303,6 +303,107 @@ local function gatePieces(out: Out)
 		p.y += G.y
 	end
 	place(out, list, G.x, G.z, G.yaw)
+end
+
+-- One of the two barred leaves (side -1 or 1), hung from its outer edge at (0, 0): client/Blackgull
+-- swings them open.
+function Places.gateLeaf(side: number): Out
+	local list: Out = {}
+	local w, h = Places.GATE.w / 2 - 0.3, 17
+	local function at(k: number): number
+		return -side * k -- (from its hinge toward the middle)
+	end
+	for _, y in { 0.7, 5.6, 11, h - 0.4 } do
+		box(list, "GateBar", "Block", at(w / 2), y, 0, w, 0.9, 0.7, "#5b3a2c", "CorrodedMetal", { solid = y < 6 })
+	end
+	for k = 0, 8 do
+		box(list, "GateBar", "Block", at(0.4 + k * (w - 0.8) / 8), h / 2, 0, 0.55, h, 0.55, if k % 3 == 1 then "#6b4634" else "#54372b", "CorrodedMetal", { solid = true })
+		if k > 0 and k < 8 then
+			box(list, "GateSpike", "Egg", at(0.4 + k * (w - 0.8) / 8), h + 0.6, 0, 0.7, 1.8, 0.7, "#6b4634", "CorrodedMetal")
+		end
+	end
+	rod(list, "GateBrace", { at(0.6), 1, 0.2 }, { at(w - 0.6), 10.8, 0.2 }, 0.5, "#6b4634", "CorrodedMetal")
+	-- (Unseen, so nothing slips through between the bars.)
+	box(list, "GateBlock", "Block", at(w / 2), h / 2 + 2, 0, w, h + 4, 0.8, "#54372b", "Metal", { t = 1, solid = true })
+	return list
+end
+-- The chain and its padlock across the middle, about the gate's middle.
+function Places.gateChain(): Out
+	local list: Out = {}
+	for k = 0, 8 do
+		local u = -2.4 + k * 0.6
+		box(list, "ChainLink", "Egg", u, 6.4 - math.sin(k / 8 * math.pi) * 0.9, 0.7, 0.85, 0.5, 0.4, STEEL, "Metal", { rz = if k % 2 == 0 then 0.5 else -0.5 })
+	end
+	box(list, "Padlock", "Block", 0, 4.6, 0.9, 1.7, 1.6, 0.7, "#b58a3c", "Metal")
+	for k = 0, 5 do
+		local a, b = k / 6 * math.pi, (k + 1) / 6 * math.pi
+		rod(list, "PadlockShackle", { math.cos(a) * 0.55, 5.4 + math.sin(a) * 0.7, 0.9 }, { math.cos(b) * 0.55, 5.4 + math.sin(b) * 0.7, 0.9 }, 0.24, STEEL, "Metal")
+	end
+	box(list, "Keyhole", "Block", 0, 4.5, 1.28, 0.24, 0.6, 0.06, "#1d2530", "SmoothPlastic")
+	return list
+end
+-- The key on its hook, about the hook: a big iron key with a brass tag.
+function Places.gateKey(): Out
+	local list: Out = {}
+	for k = 0, 7 do
+		local a, b = k / 8 * math.pi * 2, (k + 1) / 8 * math.pi * 2
+		rod(list, "KeyBow", { math.cos(a) * 0.36, math.sin(a) * 0.36, 0 }, { math.cos(b) * 0.36, math.sin(b) * 0.36, 0 }, 0.16, "#d9b23a", "Metal")
+	end
+	box(list, "KeyShaft", "Block", 0, -1.05, 0, 0.18, 1.5, 0.18, "#d9b23a", "Metal")
+	box(list, "KeyTooth", "Block", 0.2, -1.6, 0, 0.36, 0.16, 0.16, "#d9b23a", "Metal")
+	box(list, "KeyTooth", "Block", 0.2, -1.3, 0, 0.28, 0.16, 0.16, "#d9b23a", "Metal")
+	box(list, "KeyTag", "Block", -0.5, -0.7, 0, 0.5, 0.8, 0.08, "#c43f3a", "Metal", { rz = 0.2 })
+	return list
+end
+-- A tide clock's hand, pointing up from the dial's middle.
+function Places.clockHand(): Out
+	local list: Out = {}
+	box(list, "ClockHand", "Block", 0, 1.7, 0, 0.44, 4, 0.16, "#1d2530", "Metal")
+	box(list, "ClockHandTip", "Block", 0, 3.7, 0, 0.9, 0.9, 0.16, "#c43f3a", "Metal", { rz = math.pi / 4 })
+	box(list, "ClockHub", "Ball", 0, 0, 0, 0.9, 0.9, 0.9, "#c9a24a", "Metal")
+	return list
+end
+
+-- Gulls on the wing, for client/Blackgull: each wheels round (x, z) at height y, r out. The first
+-- three are over the cliffs at the gate: the only sign of the place from outside.
+function Places.birds(): { { [string]: any } }
+	local out = {}
+	local function add(x: number, y: number, z: number, r: number)
+		local n = #out + 1
+		table.insert(out, { x = x, y = y, z = z, r = r, look = "gull", speed = (if n % 2 == 0 then 1 else -1) * (0.28 + hash(n, 41) * 0.16), phase = hash(n, 42) * 40, gate = n <= 3 })
+	end
+	local G = Places.GATE
+	add(G.x + 6, G.y + 52, G.z + 18, 26)
+	add(G.x - 14, G.y + 44, G.z + 26, 20)
+	add(G.x + 22, G.y + 62, G.z + 14, 32)
+	for i = 1, 9 do
+		local r = Gull.GULLS
+		add(Gull.X + r.x + (hash(i, 50) - 0.5) * 60, 34 + hash(i, 51) * 40, Gull.Z + r.z + (hash(i, 52) - 0.5) * 60, 16 + hash(i, 53) * 26)
+	end
+	for i, q in { { 0, 330 }, { -240, 220 }, { 250, 190 }, { -60, -292 }, { 60, 0 }, { 300, -60 } } do
+		add(Gull.X + q[1], 104 + hash(i, 61) * 30, Gull.Z + q[2], 30 + hash(i, 62) * 24)
+	end
+	add(Gull.LANDING.x, 60, Gull.LANDING.z - 60, 30)
+	add(Gull.LANDING.x + 30, 50, Gull.LANDING.z - 90, 22)
+	return out
+end
+
+-- Where sea mist drifts: { x, y, z, how wide, how thick }.
+function Places.mist(): { { number } }
+	local G = Places.GATE
+	local out = {
+		{ G.x, G.y + 1, G.z + 6, 34, 1.2 },
+		{ G.x + 24, G.y + 5, G.z + 34, 30, 0.7 },
+		{ Gull.LANDING.x, Gull.LAND_Y + 1, Gull.LANDING.z - 20, 60, 0.7 },
+	}
+	for s = 300, Gull.ASHORE - 100, 420 do
+		local x, z = Gull.at(Gull.ROAD, s)
+		table.insert(out, { x + (if #out % 2 == 0 then 40 else -40), 8, z, 80, 0.9 })
+	end
+	for i, q in { { -60, 130 }, { 120, 90 }, { -180, -40 }, { 0, 300 }, { -300, 40 }, { 300, 0 } } do
+		table.insert(out, { Gull.X + q[1], TOP + 1, Gull.Z + q[2], 70, 0.5 + (i % 2) * 0.2 })
+	end
+	return out
 end
 
 -- ---- The tunnel --------------------------------------------------------------------------------------------
@@ -359,15 +460,18 @@ end
 -- ---- The landing ------------------------------------------------------------------------------------------
 
 local L = Gull.LANDING
-Places.CLOCK = { x = L.x + 25, y = Gull.LAND_Y, z = L.z - 20, yaw = math.atan2(-25, 26), dial = 13.4, r = 4.6 }
+-- The tide clocks: by the tunnel's mouth, and its twin outside the prison's gate. (x, z the world's.)
+Places.CLOCKS = {
+	{ x = L.x + 25, y = Gull.LAND_Y, z = L.z - 20, yaw = math.atan2(-25, 26), dial = 13.4 },
+	{ x = Gull.X + 30, y = TOP, z = Gull.Z + 246, yaw = -0.5, dial = 13.4 },
+}
 -- Where a player stands who was caught by the sea (or fell), facing the road.
 Places.LANDING = { x = L.x - 10, y = Gull.LAND_Y + 0.4, z = L.z - 6, yaw = 0 }
 
-local function landingPieces(out: Out)
-	local y = Gull.LAND_Y
-	-- The tide clock: an iron post clock, green for the road up, blue for under water. Its hand and the
-	-- count under it are client/Blackgull's.
-	local C = Places.CLOCK
+-- A tide clock: an iron clock on two legs, green for the road up, blue for under water. Its hand and
+-- the count on its board are client/Blackgull's.
+local function clockPieces(out: Out, C: any)
+	local y = C.y
 	local_(out, C.x, C.z, C.yaw, function(list: Out)
 		box(list, "ClockPlinth", "Block", 0, y + 0.8, 0, 7, 2, 5, "#6d757a", "Slate", { lod = "both", solid = true })
 		box(list, "ClockPlinth", "Block", 0, y + 2.1, 0, 5.6, 0.8, 3.8, CAP, "Concrete", { lod = "near" })
@@ -394,6 +498,11 @@ local function landingPieces(out: Out)
 		box(list, "ClockBoardFrame", "Block", 0, y + 6, 0.5, 11.4, 3.4, 0.7, "#c9a24a", "Metal", { lod = "both" })
 		box(list, "ClockBoard", "Block", 0, y + 6, 0.8, 10.8, 2.8, 0.4, "#152029", "Metal", { lod = "both" })
 	end)
+end
+
+local function landingPieces(out: Out)
+	local y = Gull.LAND_Y
+	clockPieces(out, Places.CLOCKS[1])
 	-- The barrier across the road, its arm up; a board; the keeper's hut, a lifebuoy, coils of rope.
 	local_(out, L.x - 16, L.z - 34, 0, function(list: Out)
 		box(list, "BarrierPost", "Block", 0, y + 2.6, 0, 2, 5.6, 2, "#d9b23a", "Metal", { lod = "both", solid = true })
@@ -455,7 +564,7 @@ local function landingPieces(out: Out)
 		end
 	end
 	for i = 0, 2 do
-		Kit.lamp(out, L.x + (if i == 1 then 19 else -19), y, L.z - 30 + i * 22, if i == 1 then -HALF_PI else HALF_PI)
+		Kit.lamp(out, L.x + (if i == 1 then -19 else 19), y, L.z - 44 + i * 29, if i == 1 then HALF_PI else -HALF_PI)
 	end
 	barrel(out, L.x + 34, y, L.z + 2, "#3a6c8a")
 	barrel(out, L.x + 36.6, y, L.z - 1, "#8a4a38")
@@ -678,6 +787,16 @@ local function gatehousePieces(out: Out)
 	for k = 0, 1 do
 		box(out, "PortcullisBar", "Block", 0, TOP + 24.4 + k * 3, GATE_V + 5, 33.6, 0.6, 0.8, IRON, "Metal", { lod = "near" })
 	end
+	do
+		-- (The tide clock's twin: worked in the world's own frame, as the landing's is.)
+		local list: Out = {}
+		clockPieces(list, Places.CLOCKS[2])
+		for _, p in list do
+			p.u -= Gull.X
+			p.v -= Gull.Z
+			table.insert(out, p)
+		end
+	end
 	-- The visitors' window with its book, and a sentry box outside.
 	local put = face(out, 27, GATE_V, 10, 13, "s")
 	put("BookShelf", "Block", -5.6, TOP + 4, 1.4, 5, 0.5, 3, WOOD, "Wood", { lod = "near", solid = true })
@@ -694,7 +813,7 @@ end
 
 -- ---- The buildings -------------------------------------------------------------------------------------------
 
-Places.BLOCKC = { u = 62, v = -8, w = 204, d = 72, h = 58, door = 20 }
+Places.BLOCKC = { u = 62, v = -8, w = 204, d = 72, h = 58, door = 12 }
 Places.CANTEEN = { u = -140, v = 14, w = 96, d = 82, h = 26 }
 Places.LIBRARY = { u = -132, v = -116, w = 134, d = 62, h = 40 }
 Places.PLATES = { u = 48, v = -124, w = 112, d = 62, h = 26 }
@@ -704,7 +823,7 @@ Places.CONTROL = { u = 166, v = -124, w = 72, d = 66, h = 36 }
 local function blockPieces(out: Out)
 	local B = Places.BLOCKC
 	local a = B.door - B.u -- (the main door, along the +v side)
-	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = Kit.BRICK, floors = 3, first = 9, step = 17, win = { 5, 8 }, lit = 0.14, seed = 1, bay = 13, doors = { { side = "s", a = a, w = 20, h = 20 } } })
+	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = Kit.BRICK, floors = 3, first = 9, step = 17, win = { 5, 8 }, lit = 0.14, seed = 1, bay = 13, doors = { { side = "s", a = a, w = 18, h = 16 } } })
 	Kit.gable(out, B.u, B.v, B.w, B.d, TOP + B.h, 20, Kit.BRICK, 7, { -70, 48 })
 	local put = face(out, B.u, B.v, B.w / 2, B.d / 2, "s")
 	-- The porch round the main door (its leaves are client/Blackgull's: they roll open), the light
@@ -1422,6 +1541,23 @@ function Places.spots(): { { [string]: any } }
 	end
 	isle("gatehouse", 0, GATE_V, gatehousePieces, { far = true })
 	isle("cellblock", Places.BLOCKC.u, Places.BLOCKC.v, blockPieces, { far = true })
+	do
+		-- (Its insides, shared/PrisonRooms: only from close by.)
+		local Rooms = shared("PrisonRooms")
+		local U, V = 62, -8
+		isle("blockhall", U, V, function(list: Out)
+			local hall = Rooms.blockPieces()
+			table.move(hall, 1, #hall, 1, list)
+		end, { close = 190 })
+		for floor = 1, 3 do
+			for side = 1, 2 do
+				isle("blockrow", U, V, function(list: Out)
+					local row = Rooms.rowPieces(floor, side)
+					table.move(row, 1, #row, 1, list)
+				end, { close = 170 })
+			end
+		end
+	end
 	isle("canteen", Places.CANTEEN.u, Places.CANTEEN.v, canteenPieces, { far = true })
 	isle("prisonlibrary", Places.LIBRARY.u, Places.LIBRARY.v, libraryPieces, { far = true })
 	isle("plateshop", Places.PLATES.u, Places.PLATES.v, platesPieces, { far = true })
