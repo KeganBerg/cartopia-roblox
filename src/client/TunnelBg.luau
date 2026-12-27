@@ -200,7 +200,7 @@ function TunnelBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2? 
 		pool.Size = UDim2.fromOffset(reach * 1.5, reach * 0.9)
 		pool.ImageColor3 = WARM
 		pool.ImageTransparency = see(0.2 + 0.14 * math.min(1, wash))
-		under.Position = UDim2.fromOffset(fx, size.Y * 0.445)
+		under.Position = UDim2.fromOffset(fx, size.Y * 0.45)
 		under.Size = UDim2.fromOffset(reach * 1.25, reach * 0.34)
 		under.ImageTransparency = see(0.75)
 		shade.BackgroundTransparency = 1 - a

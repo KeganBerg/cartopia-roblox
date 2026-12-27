@@ -13,6 +13,7 @@ local Panels = require(Models:WaitForChild("Panels"))
 local Trim = require(Models:WaitForChild("Trim"))
 local Skins = require(Models:WaitForChild("Skins"))
 local CityTint = require(ReplicatedStorage.Shared:WaitForChild("CityTint"))
+local CarShape = require(ReplicatedStorage.Shared:WaitForChild("CarShape")) :: any
 
 local ModelShelf = require(script.Parent.ModelShelf)
 
@@ -64,6 +65,32 @@ local function fillLater(vp: ViewportFrame, kind: string, id: string, paint: Col
 			ready(m)
 		end
 	end)
+end
+
+-- Where a car's outermost points really are (shared/CarShape), in its own frame: a part's box says
+-- nothing of the rounded nose inside it. nil for a car it doesn't know, or one that isn't that
+-- shape any more (redrawn since, or wearing parts from the garage).
+local function outline(m: Model, cf: CFrame, corners: { Vector3 }): { Vector3 }?
+	local shape = CarShape[m.Name]
+	if not shape then
+		return nil
+	end
+	local lo: Vector3 = cf:PointToObjectSpace(corners[1])
+	local hi: Vector3 = lo
+	for _, c in corners do
+		local p: Vector3 = cf:PointToObjectSpace(c)
+		lo, hi = lo:Min(p), hi:Max(p)
+	end
+	local size, mid = hi - lo, (lo + hi) / 2
+	local k = size.Z / shape[3]
+	if math.abs(size.X / shape[1] / k - 1) > 0.03 or math.abs(size.Y / shape[2] / k - 1) > 0.03 then
+		return nil
+	end
+	local out = {}
+	for i = 4, #shape, 3 do
+		table.insert(out, cf:PointToWorldSpace(mid + Vector3.new(shape[i], shape[i + 1], shape[i + 2]) * k))
+	end
+	return out
 end
 
 -- Points a car picture's camera for a scene on a road (the Race menu's cards): low, from the front
@@ -133,12 +160,30 @@ function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: numbe
 	-- still seen from the same low angle, it just stands at the foot of the picture.
 	local mx0, mx1, y0, my1 = measure(dist)
 	local from = centre + dir * dist
-	local look
+	local look: Vector3
 	if o.middle then
 		-- Turn the camera so the car's picture sits in the middle both ways.
 		local yawBy = math.atan((mx0 + mx1) / 2 * tv * aspect)
 		local tiltBy = math.atan((y0 + my1) / 2 * tv)
 		look = (f + right * math.tan(yawBy) + up * math.tan(tiltBy)).Unit
+		-- Then onto the middle of the car itself, where its real shape's known.
+		local real = outline(m, cf, corners)
+		if real then
+			-- (Aimed from the last look each time: turning the camera moves the picture's edges a little.)
+			for _ = 1, 3 do
+				local at: Vector3 = look
+				local r = at:Cross(Vector3.yAxis).Unit
+				local u = r:Cross(at).Unit
+				local x0, x1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
+				for _, c in real do
+					local v = c - from
+					local z = v:Dot(at)
+					x0, x1 = math.min(x0, v:Dot(r) / z), math.max(x1, v:Dot(r) / z)
+					b0, b1 = math.min(b0, v:Dot(u) / z), math.max(b1, v:Dot(u) / z)
+				end
+				look = (at + r * ((x0 + x1) / 2) + u * ((b0 + b1) / 2)).Unit
+			end
+		end
 	else
 		local below = math.atan(-y0 * tv)
 		local tilt = math.atan(tv * 0.985) - below
