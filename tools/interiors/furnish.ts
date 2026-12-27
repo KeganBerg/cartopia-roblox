@@ -677,7 +677,10 @@ export function furnish(k: Kit): Cabin | null {
   k.add('black', rb(0.018, 0.04, 0.004, 0.002), [wheel.x - side * 0.068, pFloor + 0.025, pz + 0.01], [-0.7, 0, 0])
 
   // Console between the front seats: one of the car's own, or a new one up to the dash.
-  if (front.length >= 2 || Math.abs(driver.x) > 0.08) {
+  // (Not where each seat's under a bubble of its own, with the open air between: The Tomorrow.)
+  const topAt = (x: number) => 2 - hit([x, 2, driver.z], [0, -1, 0], 3)
+  const bubbles = front.length >= 2 && front.every((s) => topAt(s.x) > topAt(0) + 0.06)
+  if (!bubbles && (front.length >= 2 || Math.abs(driver.x) > 0.08)) {
     const gz = driver.z + 0.11
     const top0 = driver.y + 0.2
     const dc = inside([0, top0, gz], [0, -1, 0], 0.3)
