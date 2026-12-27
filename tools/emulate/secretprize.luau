@@ -78,8 +78,34 @@ local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
+-- (Real car meshes in the pictures, where build/meshes.json has them, and the model library with the
+-- cars these cards show.)
+Emu.fakeMeshPacks(emu)
+local RS = game:GetService("ReplicatedStorage")
+local Builder = emu.require(RS.Shared.Models.Builder)
+pcall(Builder.loadMeshes, 1)
+pcall(Builder.useLibrary, 1)
+Builder.previewMeshes = true
+local Quests = emu.require(RS.Shared.SideQuests)
+local lib = Instance.new("Folder")
+lib.Name = "ModelLibrary"
+lib:SetAttribute("Ready", true)
+local cars = Instance.new("Folder")
+cars.Name = "Cars"
+cars.Parent = lib
+lib.Parent = RS
+local function shelve(quest)
+	local q = Quests.byId and Quests.byId[quest]
+	local id = q and q.prize and q.prize.car
+	local m = id and not cars:FindFirstChild(id) and Builder.build(id, Color3.fromHex("#888888"))
+	if m then
+		m.Name = id
+		m.Parent = cars
+	end
+end
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
 for _, id in (process.env.IDS and string.split(process.env.IDS, ",") or { "cata4", "sewer", "icecave", "circle", "cityKey", "lantern" }) do
+	shelve(id)
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue

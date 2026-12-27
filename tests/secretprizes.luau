@@ -150,4 +150,18 @@ return function(test)
 		assert(again.bundles[7].lantern and not again:owed(7), "ledger lost")
 		assert(#again:catchUp(7) == 0, "caught up again")
 	end)
+
+	test("secret prizes: every prize car's real outline is known, so its picture stands in the card's middle", function()
+		local Shape = require("../src/shared/CarShape")
+		for _, q in Quests.LIST do
+			local car = q.prize and q.prize.car
+			if car then
+				local s = Shape[car]
+				assert(s and #s >= 3 + 3 * 8 and #s % 3 == 0, `{car}: run tools/carshape/make.mjs for it`)
+				for i = 4, #s do
+					assert(math.abs(s[i]) <= s[(i - 4) % 3 + 1] / 2 + 0.02, `{car}: a point outside its box`)
+				end
+			end
+		end
+	end)
 end
