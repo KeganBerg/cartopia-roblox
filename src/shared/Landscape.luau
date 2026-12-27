@@ -2446,6 +2446,7 @@ Landscape.CLEARINGS = {
 	{ x = PARK.x, z = PARK.z, r = PARK.r }, -- Hollow Pines Funland (shared/ThemePark), and its track
 	{ x = COVE_X - 5, z = COVE_Z, r = 100 }, -- the shipwreck cove's beach (shared/Cove)
 	Landscape.STAR_CRATER, -- the falling star's crater
+	{ x = 5670, z = -81, r = 36 }, -- the lost Line Zero carriage (shared/LostCarriage.SITE)
 }
 -- The barn finds' hidden old sheds in the woods (shared/BarnSheds, shared/BarnShed): their ground.
 do

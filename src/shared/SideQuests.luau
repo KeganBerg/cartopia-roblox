@@ -1874,6 +1874,8 @@ SideQuests.LOOKS = {
 	-- heist wing's gallery (QuestFolk pose "sleep": sat in his chair, chin on his chest).
 	nightguard = { skin = "#8d5524", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#bdbdbd", hat = "flat", hatColour = "#1f2a44", beard = "#e0e0e0", glasses = true, pose = "wave" },
 	sleeper = { skin = "#ffdbac", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#6d4c41", hat = "flat", hatColour = "#1f2a44", beard = "#6d4c41", pose = "sleep" },
+	-- Detective Nora Quill by her case board in Velora Square (shared/LineZero).
+	noraquill = { skin = "#c68642", shirt = "#f3ead8", pants = "#3a3230", top = "jacket", coat = "#b08d5b", hair = "long", hairColour = "#2b1d17", hat = "fedora", hatColour = "#6b4f34", hold = "lens", pose = "hold" },
 	mascot = { skin = "#e0ac69", shirt = "#1e3a8a", pants = "#1e3a8a", top = "hoodie", coat = "#1565c0", hair = "short", hairColour = "#3e2723", pose = "wave" },
 	-- Mango Key (shared/IslandQuests): summer clothes, shorts.
 	coconuts = { skin = "#c68642", shirt = "#ff9800", pants = "#5d4037", top = "tee", shorts = true, hair = "bun", hairColour = "#2b1d17", apron = "#2e7d32", hold = "smoothie", pose = "wave" },
@@ -1902,6 +1904,8 @@ SideQuests.LOOKS = {
 	bertil = { skin = "#e9c3a3", shirt = "#f5f0e1", pants = "#2b2b2b", top = "jacket", coat = "#6e2323", glasses = true, hair = "short", hairColour = "#e6e6e6", beard = "#efefef", pose = "hold" },
 	-- Wendell, caretaker of Halloran's Lab for forty years, in its canteen by the kettle.
 	wendell = { skin = "#d9a47c", shirt = "#c9b48a", pants = "#3c4652", top = "jacket", coat = "#4f6375", glasses = true, hair = "short", hairColour = "#e4e4e4", hat = "flat", hatColour = "#39434f", beard = "#eaeaea", pose = "hold" },
+	-- Pilar Quill, the mapmaker camped in the Lost Valley (client/Serpent).
+	quill = { skin = "#b97a56", shirt = "#e9dcc0", pants = "#6b5a3e", top = "jacket", coat = "#4f7a5a", glasses = true, hair = "short", hairColour = "#5b3a24", hat = "sun", hatColour = "#c9a86a", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }
 -- The story cast's looks (shared/Story).

@@ -3654,6 +3654,14 @@ do
 			warn(`Cliff lab: {lab}`)
 		end
 	end
+	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done,
+	-- kept with the side quests.
+	if (require(ReplicatedStorage.Shared.LostValley) :: any).OPEN then
+		local okT, errT = pcall((require(script.Serpent) :: any).start, remotes, { sideQuests = sideQuests })
+		if not okT then
+			warn(`Stone Serpent: {errT}`)
+		end
+	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
 	-- (its quest "manor" pays the prize).
 	do
@@ -5072,6 +5080,34 @@ do
 		end,
 		keys = function(text: any): { [string]: boolean }
 			return (require(ReplicatedStorage.Shared:WaitForChild("GoldenKeys")) :: any).decode(text)
+		end,
+	})
+	-- The Citywide Mystery (server/LineZero, rules and Kegan's prizes in shared/LineZero): each clue
+	-- pays its coins and gems into the town and finds its page in the Explorer's Book.
+	require(script.LineZero).roblox({
+		ready = function(userId: number): boolean
+			return towns:isOpen(userId)
+		end,
+		pay = function(userId: number, coins: number, gems: number): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local gameStore = require(Game.store).useGame
+			local ok = pcall(towns._with, towns, userId, function(s: any)
+				gameStore.setState({ coins = (s.coins or 0) + coins, bucks = (s.bucks or 0) + gems, updatedAt = now() })
+			end)
+			if not ok then
+				return false
+			end
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end,
+		page = function(userId: number, key: string)
+			require(script.ExplorerBook).mark(userId, key)
 		end,
 	})
 	-- Storm chasing (server/Storms, rules and Kegan's approved pay in shared/Storms): probe hits,

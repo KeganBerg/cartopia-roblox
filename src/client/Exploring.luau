@@ -15,9 +15,10 @@ local Exploring = {}
 -- SkiRacing: client/SkiRuns, on a timed ski run: only its timer, map and LEAVE RACE.
 -- ExploringManor: client/Mansion, inside Grimsworth Manor's fence.
 -- ExploringSandglass: client/Sandglass, in Sandglass City or the mine's deep level.
--- ExploringVale: client/Vale, in the Comet Vault's rooms under Snowcrest Peaks.
+-- ExploringVale: client/Vale, in the Comet Vault's rooms under Snowcrest Peaks; ExploringTemple:
+-- client/Serpent, in the Temple of the Stone Serpent's;
 -- ExploringLab: client/CliffLab, in Halloran's Lab in the south cliffs.)
-Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift", "ExploringManor", "ExploringSandglass", "SkiRacing", "ExploringVale", "ExploringLab" }
+Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift", "ExploringManor", "ExploringSandglass", "SkiRacing", "ExploringVale", "ExploringTemple", "ExploringLab" }
 
 function Exploring.active(): boolean
 	local player = Players.LocalPlayer

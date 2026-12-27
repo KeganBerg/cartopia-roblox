@@ -263,6 +263,10 @@ step("IslandTemple")
 -- secret garage (client/Mansion).
 require(script.Mansion).start()
 step("Mansion")
+-- The Citywide Mystery, "Line Zero": Detective Quill and her case board in Velora Square, the subway
+-- stations' maps, the lost carriage's tags and hatch (client/LineZero).
+require(script.LineZero).start()
+step("LineZero")
 require(script.TownSquare).start()
 step("TownSquare")
 require(script.GetIn).start()
@@ -403,6 +407,7 @@ local LATE = {
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
 	"SnowGlobes", -- Snowcrest Peaks' 25 snow globes and their counter
+	"Serpent", -- the Lost Valley's temple: Pilar Quill, the vines, the rooms and their traps
 	"Vale", -- the Comet Vault under Hollowmere Lodge: its pins, puzzles, caves and the drive out
 	"CliffLab", -- Halloran's Lab in the south cliffs: the slate truck, its light signal, five experiments, the wheel
 	"SnowQuests", -- the resort's quests: the lost skier's flare, the cocoa tray, the snowplough

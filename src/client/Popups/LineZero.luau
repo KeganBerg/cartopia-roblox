@@ -1,0 +1,900 @@
+--!strict
+-- The Citywide Mystery's cards (rules in shared/LineZero, the drawings client/LineZeroArt, the
+-- places in the world and what opens these client/LineZero; server/LineZero checks the answers):
+--
+--   Cases.board()         the case board: every clue, the waits, Nora's hint, the clue to work on
+--   Cases.map(k)          station k's subway map: wipe the soot off its scratched letter
+--   Cases.word()          clue 1: the ten letters and times, seven slots to spell the station
+--   Cases.photo()         clue 2: the photograph that came in the post
+--   Cases.hatch()         clue 2: the carriage hatch's four dials
+--   Cases.evidence(k)     what a solved clue left you
+--   (and by itself)       the NEW CLUE card once a clue, and the prize card for a solved one
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local LineZero = require(Shared:WaitForChild("LineZero")) :: any
+local LostCarriage = require(Shared:WaitForChild("LostCarriage")) :: any
+local Landscape = require(Shared:WaitForChild("Landscape")) :: any
+local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Jobs = require(Shared:WaitForChild("Jobs")) :: any
+local store = require(Shared:WaitForChild("Game"):WaitForChild("store")) :: any
+
+local Client = script.Parent.Parent
+local Ui = require(Client.Ui) :: any
+local RewardPic = require(Client.RewardPic) :: any
+local Motion = require(Client.Motion) :: any
+local Juice = require(Client.Juice) :: any
+local Notices = require(Client.Notices) :: any
+local RaceLock = require(Client.RaceLock) :: any
+local RacewayHud = require(Client.RacewayHud) :: any
+local Picking = require(Client.Picking) :: any
+local Sfx = require(Client.Sounds.Sfx) :: any
+local Art = require(Client.LineZeroArt) :: any
+local Kit = require(script.Parent.Kit) :: any
+local Puzzle = require(script.Parent.StarCircle) :: any
+local Jackpot = require(script.Parent.Jackpot) :: any
+
+local Cases = {}
+
+local INK = Color3.fromHex("#1d2b4f")
+local GREEN = Color3.fromHex("#2e7d32")
+local RED = Color3.fromHex("#c62828")
+local WHITE = Color3.new(1, 1, 1)
+
+local player = Players.LocalPlayer
+local saved: any = nil
+
+-- The remote, once there; previews have none.
+local function remote(): RemoteEvent?
+	return ReplicatedStorage:FindFirstChild("LineZero") :: RemoteEvent?
+end
+local function send(op: string, what: any)
+	local r = remote()
+	if r then
+		r:FireServer(op, what)
+	end
+end
+
+local function play(name: string)
+	pcall(function()
+		(Sfx :: any)[name]()
+	end)
+end
+
+-- What this player's screen knows (server/LineZero), and the game's time for the calendar.
+function Cases.view(): any
+	local raw = player and player:GetAttribute("LineZero")
+	if type(raw) == "string" then
+		local ok, v = pcall(function()
+			return HttpService:JSONDecode(raw)
+		end)
+		if ok and type(v) == "table" then
+			return v
+		end
+	end
+	return { live = 0, solved = {}, seen = 0 }
+end
+function Cases.now(): number
+	local shift = workspace:GetAttribute("LineZeroShift")
+	return workspace:GetServerTimeNow() + (if type(shift) == "number" then shift else 0)
+end
+function Cases.solves(k: number): number
+	local raw = workspace:GetAttribute("LineZeroSolves")
+	return if type(raw) == "string" then tonumber(string.split(raw, ",")[k] or "") or 0 else 0
+end
+local function read(v: any): number
+	local n = 0
+	for _, l in v.letters or {} do
+		if l ~= "" then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- A card with its X, put away when the player walks off.
+
+type Card = {
+	face: Frame,
+	close: () -> (),
+	closed: () -> boolean,
+	keep: (c: RBXScriptConnection) -> (),
+}
+local open: Card? = nil
+
+local function rootPos(): Vector3?
+	local ch = player and player.Character
+	local r = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if r then r.Position else nil
+end
+
+-- On a phone held sideways the card fills the screen's height, and Roblox's own menu and chat buttons
+-- lay over its corner: there it's fitted under the top bar instead, as the menus are.
+local function clearTopbar(overlay: Instance, w: number, h: number)
+	local holder = overlay:FindFirstChild("Fit") :: Frame?
+	local scale = holder and holder:FindFirstChildOfClass("UIScale")
+	local left, bar = Ui.topbarInset()
+	if not holder or not scale or bar <= 0 then
+		return
+	end
+	local hud = Ui.scaleOf(overlay)
+	local view = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize / hud else Vector2.new(1280, 720)
+	local units = bar / hud + 4
+	if (view.X - w * scale.Scale) / 2 >= left / hud + 8 or (view.Y - h * scale.Scale) / 2 >= units then
+		return
+	end
+	scale.Scale = math.min(scale.Scale, (view.Y - units - 12) / h)
+	-- (In the middle of what's under the bar, 4 of it kept for the card's own edge.)
+	holder.Position = UDim2.new(0.5, 0, 0.5, (units - 8) / 2)
+end
+
+local function card(ctx: any, w: number, h: number): Card
+	if open then
+		open.close()
+	end
+	local overlay, face = Puzzle.card(ctx, w, h)
+	clearTopbar(overlay, w, h)
+	local isClosed = false
+	local conns: { RBXScriptConnection } = {}
+	local c: Card
+	c = {
+		face = face,
+		close = function()
+			if isClosed then
+				return
+			end
+			isClosed = true
+			for _, k in conns do
+				k:Disconnect()
+			end
+			Kit.dismiss(overlay)
+			if open == c then
+				open = nil
+			end
+		end,
+		closed = function()
+			return isClosed
+		end,
+		keep = function(k: RBXScriptConnection)
+			table.insert(conns, k)
+		end,
+	}
+	Ui.closeButton({ Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(44, 44), ZIndex = 60, Parent = face }, c.close)
+	local from = rootPos()
+	if from then
+		c.keep(RunService.Heartbeat:Connect(function()
+			local now = rootPos()
+			if now and (now - from).Magnitude > 22 then
+				c.close()
+			end
+		end))
+	end
+	open = c
+	return c
+end
+
+local function title(c: Card, text: string)
+	local l = Kit.title(c.face, text, 14, 32)
+	l.Position = UDim2.fromOffset(70, 14)
+	l.Size = UDim2.new(1, -140, 0, 42)
+end
+
+-- What the clue pays: a coin and a gem with their numbers, from x.
+local function prize(parent: Instance, x: number, y: number)
+	RewardPic.draw("coin", "🪙", parent, 38, UDim2.fromOffset(x + 19, y + 18), 2)
+	Ui.text({ Text = Ui.commas(LineZero.PAY.coins), TextSize = 26, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x + 44, y), Size = UDim2.fromOffset(100, 36), Parent = parent })
+	RewardPic.draw("bucks", "💎", parent, 38, UDim2.fromOffset(x + 169, y + 18), 2)
+	Ui.text({ Text = Ui.commas(LineZero.PAY.gems), TextSize = 26, TextColor3 = WHITE, Stroke = 2, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x + 194, y), Size = UDim2.fromOffset(60, 36), Parent = parent })
+end
+
+-- One of Art's canvases, w x h, shrunk by k.
+local function canvas(parent: Instance, x: number, y: number, w: number, h: number, k: number): Frame
+	local hold = Ui.new("Frame", { Name = "Art", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w * k, h * k), BackgroundTransparency = 1, Parent = parent })
+	local f = Ui.new("Frame", { Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Parent = hold })
+	Ui.new("UIScale", { Scale = k, Parent = f })
+	return f
+end
+
+-- Runs fn now and every `gap` seconds while the card's up.
+local function every(c: Card, gap: number, fn: () -> ())
+	fn()
+	local at = 0
+	c.keep(RunService.Heartbeat:Connect(function(dt: number)
+		at += dt
+		if at >= gap then
+			at = 0
+			fn()
+		end
+	end))
+end
+
+-- How much taller than a sideways phone the screen is (a bigger board on a laptop).
+local function roomy(ctx: any): boolean
+	local hud = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale") :: UIScale?
+	local view = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize else Vector2.new(1280, 720)
+	return view.Y / (if hud then hud.Scale else 1) >= 740 and view.X / (if hud then hud.Scale else 1) >= 1000
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The case board.
+
+function Cases.boardCard(ctx: any)
+	local v, now = Cases.view(), Cases.now()
+	local k = if roomy(ctx) then 0.82 else 0.62
+	local B = Art.BOARD
+	local bw, bh = math.floor(B.w * k), math.floor(B.h * k)
+	local W, BAR = bw + 44, 96
+	local H = bh + 72 + BAR + 6
+	local c = card(ctx, W, H)
+	title(c, "Line Zero")
+	-- The cork in its oak frame.
+	local frame = Ui.new("Frame", { Name = "Cork", Position = UDim2.fromOffset(22, 66), Size = UDim2.fromOffset(bw, bh), BackgroundColor3 = Color3.fromHex("#c49a63"), Parent = c.face }, {
+		Ui.corner(6),
+		Ui.stroke(8, Color3.fromHex("#7a5230")),
+		Ui.gradient("#ffffff", "#e6d9c8"),
+	})
+	local tick = Art.board(canvas(frame, 0, 0, B.w, B.h, k), { view = v, now = now }, function(n: number)
+		play("click")
+		if v.solved[n] then
+			Cases.evidence(n)
+		elseif n == 1 then
+			Cases.word()
+		else
+			Cases.photo()
+		end
+	end)
+	every(c, 1, function()
+		tick(Cases.now())
+	end)
+	-- Nora, and what she makes of it.
+	local y = bh + 81
+	local StoryTalk = require(Client.StoryTalk) :: any
+	StoryTalk.portrait("nora", c.face, 82, UDim2.fromOffset(20, y), 21)
+	local cur = LineZero.current(v)
+	local BW = if cur then 190 else 0
+	Ui.text({ Text = LineZero.CAST.nora.name, TextSize = 24, TextColor3 = Kit.ORANGE, Stroke = 1.5, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(116, y + 2), Size = UDim2.new(1, -136 - BW, 0, 28), Parent = c.face })
+	local say = Ui.text({
+		Text = if cur then LineZero.hint(cur, now) elseif v.live == 0 then LineZero.SAY.before else LineZero.SAY.between,
+		Body = true,
+		TextSize = 21,
+		TextScaled = true,
+		TextWrapped = true,
+		TextColor3 = INK,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(116, y + 32),
+		Size = UDim2.new(1, -136 - BW, 0, 56),
+		Parent = c.face,
+	})
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 6, Parent = say })
+	if cur then
+		Kit.button(c.face, if cur == 1 then "Solve it" else "The photo", W / 2 - 20 - 84, y + 14, 168, 56, "green", function()
+			if cur == 1 then
+				Cases.word()
+			else
+				Cases.photo()
+			end
+		end, 23)
+	end
+	return c
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Clue 1: a station's map.
+
+function Cases.mapCard(ctx: any, k: number)
+	local v = Cases.view()
+	local M, ks = Art.MAP, 0.62
+	local mw, mh = math.floor(M.w * ks), math.floor(M.h * ks)
+	local W, H = mw + 262, mh + 98
+	local c = card(ctx, W, H)
+	title(c, "Subway Map")
+	local frame = Ui.new("Frame", { Name = "Map", Position = UDim2.fromOffset(24, 74), Size = UDim2.fromOffset(mw, mh), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.stroke(5, Color3.fromHex("#16294a")) })
+	local tick = Art.map(canvas(frame, 0, 0, M.w, M.h, ks), { here = k, ghost = if v.solved[1] then "on" else "flicker" })
+	every(c, 1 / 20, function()
+		tick(os.clock())
+	end)
+	-- The corner where something's scratched, under its soot.
+	local S = 180
+	local x = mw + 50
+	Ui.text({ Name = "Scratched", Text = "Scratched here", TextSize = 21, TextColor3 = Kit.ORANGE, Stroke = 1.5, Shadow = 2, Position = UDim2.fromOffset(x - 10, 74), Size = UDim2.fromOffset(S + 20, 28), Parent = c.face })
+	local patch = Ui.new("Frame", { Name = "Patch", Position = UDim2.fromOffset(x, 106), Size = UDim2.fromOffset(S, S), BackgroundColor3 = Color3.fromHex("#dfe3e4"), Active = true, Parent = c.face }, {
+		Ui.corner(14),
+		Ui.stroke(4, Color3.fromHex("#16294a")),
+		Ui.gradient("#ffffff", "#c9d0d2"),
+	})
+	local letter = Ui.text({ Name = "Letter", Text = (v.letters or {})[k] or "", FontFace = Art.MARKER, TextSize = 130, TextColor3 = Color3.fromHex("#8c1c1c"), Rotation = -6, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = patch })
+	Ui.text({ Text = "Last train", Body = true, TextSize = 21, TextColor3 = INK, Position = UDim2.fromOffset(x, 294), Size = UDim2.fromOffset(S, 26), Parent = c.face })
+	Ui.text({ Name = "Time", Text = (v.times or {})[k] or "", TextSize = 40, TextColor3 = INK, Position = UDim2.fromOffset(x, 320), Size = UDim2.fromOffset(S, 44), Parent = c.face })
+	local count = Ui.text({ Name = "Count", Text = "", Body = true, TextSize = 23, TextColor3 = GREEN, Position = UDim2.fromOffset(x - 10, H - 104), Size = UDim2.fromOffset(S + 20, 30), Parent = c.face })
+	local say = Ui.text({ Name = "Say", Text = "", Body = true, TextSize = 21, TextColor3 = INK, Position = UDim2.fromOffset(x - 14, H - 72), Size = UDim2.fromOffset(S + 28, 44), TextWrapped = true, Parent = c.face })
+	local function show()
+		local now = Cases.view()
+		letter.Text = (now.letters or {})[k] or ""
+		count.Text = `{read(now)} of {LineZero.STATIONS} letters`
+	end
+	show()
+	if player then
+		c.keep(player:GetAttributeChangedSignal("LineZero"):Connect(show))
+	end
+	if letter.Text ~= "" then
+		say.Text = "Already read."
+		return c
+	end
+	-- The soot: soft overlapping puffs, each gone once a finger or the mouse has rubbed it.
+	say.Text = "Rub off the soot!"
+	local N = 6
+	local puffs: { { f: Frame, x: number, y: number } } = {}
+	local left = 0
+	for i = 0, N - 1 do
+		for j = 0, N - 1 do
+			local px, py = (i + 0.5) / N * S, (j + 0.5) / N * S
+			local d = S / N * (1.85 + ((i * 5 + j * 3) % 4) * 0.12)
+			local inX, inY = math.clamp(px, d / 2, S - d / 2), math.clamp(py, d / 2, S - d / 2)
+			local f = Ui.new("Frame", { Name = "Soot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(inX, inY), Size = UDim2.fromOffset(d, d), BackgroundColor3 = Color3.fromHex(({ "#3b3a3a", "#454342", "#504d4b" })[(i * 2 + j) % 3 + 1]), BorderSizePixel = 0, ZIndex = 3, Parent = patch }, { Ui.round() })
+			table.insert(puffs, { f = f, x = px, y = py })
+			left += 1
+		end
+	end
+	local asked, done = false, false
+	local function rub(at: Vector2)
+		if done then
+			return
+		end
+		if not asked then
+			-- (The letter's on its way while they rub.)
+			asked = true
+			send("look", k)
+		end
+		local size = patch.AbsoluteSize.X
+		local at2 = (at - patch.AbsolutePosition) / math.max(size, 1) * S
+		for i = #puffs, 1, -1 do
+			local p = puffs[i]
+			if (Vector2.new(p.x, p.y) - at2).Magnitude < 34 then
+				table.remove(puffs, i)
+				left -= 1
+				Motion.tween(p.f, 0.18, { BackgroundTransparency = 1 })
+			end
+		end
+		if left <= N * N * 0.3 then
+			done = true
+			for _, p in puffs do
+				Motion.tween(p.f, 0.35, { BackgroundTransparency = 1 })
+			end
+			play("sparkle")
+			say.Text = if read(Cases.view()) >= LineZero.STATIONS then "That's every letter! Back to the board." else "Got it! Ride to the next station."
+		end
+	end
+	local rubbing = false
+	patch.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			rubbing = true
+			rub(Vector2.new(input.Position.X, input.Position.Y))
+		end
+	end)
+	c.keep(UserInputService.InputChanged:Connect(function(input: InputObject)
+		if rubbing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			rub(Vector2.new(input.Position.X, input.Position.Y))
+		end
+	end))
+	c.keep(UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			rubbing = false
+		end
+	end))
+	return c
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Clue 1: spelling the station.
+
+-- The status line under a puzzle: a wrong answer's wait, counted down.
+local function status(c: Card, op: string, y: number, idle: string): (string, Color3?) -> ()
+	local l = Ui.text({ Name = "Status", Text = idle, Body = true, TextSize = 22, TextColor3 = INK, Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -40, 0, 30), Parent = c.face })
+	local function say(text: string, colour: Color3?)
+		l.Text = text
+		l.TextColor3 = colour or INK
+	end
+	local till = 0
+	local r = remote()
+	if r then
+		c.keep(r.OnClientEvent:Connect(function(what: any, which: any, why: any, wait: any)
+			if what ~= "no" or which ~= op then
+				return
+			end
+			if why == "wrong" or why == "jam" then
+				till = os.clock() + (tonumber(wait) or 5)
+				play("error")
+			else
+				say(if why == "far" then "Step a little closer." elseif why == "done" then "You've solved this one." else "Try again in a moment.", RED)
+			end
+		end))
+		c.keep(RunService.Heartbeat:Connect(function()
+			if till > 0 then
+				local left = math.ceil(till - os.clock())
+				if left <= 0 then
+					till = 0
+					say(idle)
+				else
+					say(`Not right. Try again in {left}s`, RED)
+				end
+			end
+		end))
+	end
+	return say
+end
+
+function Cases.wordCard(ctx: any, preset: { number }?)
+	local v = Cases.view()
+	local W, H = 780, 574
+	local c = card(ctx, W, H)
+	title(c, LineZero.CLUES[1].name)
+	local n = #LineZero.WORD
+	local picked: { number } = table.clone(preset or {})
+	local letters, times = v.letters or {}, v.times or {}
+	local stations = Metro.stations()
+
+	-- The slots.
+	local SL, GAP = 72, 12
+	local x0 = (W - n * SL - (n - 1) * GAP) / 2
+	local slots: { TextLabel } = {}
+	local draw: () -> ()
+	for i = 1, n do
+		local b = Ui.new("TextButton", { Name = `Slot{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(x0 + (i - 1) * (SL + GAP), 68), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = Color3.fromHex("#e4d6b4"), Parent = c.face }, { Ui.corner(12), Ui.stroke(3, INK) })
+		slots[i] = Ui.text({ Name = "Letter", Text = "", TextSize = 46, TextColor3 = Color3.fromHex("#8c1c1c"), Size = UDim2.fromScale(1, 1), Parent = b })
+		b.Activated:Connect(function()
+			if picked[i] then
+				play("click")
+				table.remove(picked, i)
+				draw()
+			end
+		end)
+	end
+
+	Ui.text({ Name = "Head", Text = "Last trains, 1978", TextSize = 24, TextColor3 = Kit.ORANGE, Stroke = 1.5, Shadow = 2, Position = UDim2.fromOffset(20, 152), Size = UDim2.new(1, -40, 0, 30), Parent = c.face })
+	local say: (string, Color3?) -> ()
+	-- The timetable: each station's letter, name and time.
+	local tiles: { [number]: { b: TextButton, l: TextLabel } } = {}
+	local CW, RH = (W - 60) / 2, 54
+	for k = 1, LineZero.STATIONS do
+		local col, row = (k - 1) // 5, (k - 1) % 5
+		local x, y = 24 + col * (CW + 12), 188 + row * RH
+		local b = Ui.new("TextButton", { Name = `Row{k}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(CW, RH - 8), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#c6b88f")) })
+		local tile = Ui.new("Frame", { Name = "Tile", Position = UDim2.fromOffset(5, 4), Size = UDim2.fromOffset(RH - 16, RH - 16), BackgroundColor3 = Color3.fromHex(if (letters[k] or "") ~= "" then "#8c1c1c" else "#b9bcc2"), Parent = b }, { Ui.corner(8) })
+		Ui.text({ Name = "Letter", Text = if (letters[k] or "") ~= "" then letters[k] else "?", TextSize = 27, TextColor3 = WHITE, Size = UDim2.fromScale(1, 1), Parent = tile })
+		local name = Ui.text({ Text = if stations[k] then stations[k].name else "", Body = true, TextSize = 23, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 2), Size = UDim2.new(1, -150, 1, 0), Parent = b })
+		Ui.text({ Name = "Time", Text = times[k] or "", TextSize = 26, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0, 90, 1, 0), Parent = b })
+		tiles[k] = { b = b, l = name }
+		b.Activated:Connect(function()
+			if (letters[k] or "") == "" then
+				play("error")
+				say(`Read the map at {stations[k].name} station first.`, RED)
+			elseif not table.find(picked, k) and #picked < n then
+				play("click")
+				table.insert(picked, k)
+				draw()
+			end
+		end)
+	end
+	draw = function()
+		for i, l in slots do
+			l.Text = if picked[i] then letters[picked[i]] or "" else ""
+		end
+		for k, t in tiles do
+			local used = table.find(picked, k) ~= nil
+			t.b.BackgroundTransparency = if used then 0.55 else 0
+			t.l.TextTransparency = if used then 0.5 else 0
+		end
+	end
+	draw()
+	local all = read(v) >= LineZero.STATIONS
+	say = status(c, "word", 462, if all then "Tap the letters to spell the missing station." else `{read(v)} of {LineZero.STATIONS} letters. Read the map in each subway station.`)
+	prize(c.face, 28, H - 66)
+	if not all then
+		Kit.button(c.face, "Next map", W / 2 - 24 - 190 - 12 - 90, H - 72, 180, 50, "garage", function()
+			c.close()
+			Cases.wayToMap(ctx)
+		end, 21)
+	end
+	Kit.button(c.face, "Spell it", W / 2 - 24 - 95, H - 72, 190, 50, "green", function()
+		if #picked < n then
+			play("error")
+			say(`Pick {n} letters first.`, RED)
+			return
+		end
+		send("word", picked)
+	end, 21)
+	return c
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Clue 2: the photograph.
+
+local function sceneParts(): { BasePart }
+	local Farmland = require(Client.Farmland) :: any
+	local out: { BasePart } = {}
+	local S = LostCarriage.SITE
+	local function add(pieces: { any }, frame: CFrame)
+		for _, p in pieces do
+			if p.lod ~= "fine" and p.lod ~= "mid" and p.s ~= "Mesh" and p.s ~= "Model" and not p.who and not p.text and (p.t or 0) < 1 then
+				local ok, part = pcall(Farmland.makePart, p, frame)
+				if ok and part then
+					table.insert(out, part)
+				end
+			end
+		end
+	end
+	add(LostCarriage.pieces("summer", function()
+		return 0
+	end), CFrame.new(0, 0, 0))
+	-- (The farm behind it, where it really stands from the carriage.)
+	local farm = Landscape.FARMS[S.farm]
+	add(FarmProps.pieces(farm.kind, farm.seed, "summer"), CFrame.fromMatrix(Vector3.new(farm.x - S.x, farm.y - FarmProps.SINK - S.y, farm.z - S.z), Vector3.new(farm.ax, 0, farm.az), Vector3.yAxis))
+	return out
+end
+
+-- The carriage in its field, faded like an old print.
+local function oldPhoto(parent: Instance, x: number, y: number, w: number, h: number)
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "OldPhoto"
+	vp.Position = UDim2.fromOffset(x, y)
+	vp.Size = UDim2.fromOffset(w, h)
+	vp.BorderSizePixel = 0
+	vp.BackgroundColor3 = Color3.fromHex("#e2d6b4")
+	vp.Ambient = Color3.fromRGB(150, 140, 120)
+	vp.LightColor = Color3.fromRGB(255, 240, 205)
+	vp.LightDirection = Vector3.new(-0.5, -1, -0.7)
+	vp.ImageColor3 = Color3.fromHex("#fbe6bf")
+	Ui.gradient("#cfd3bd", "#e8d9b0").Parent = vp
+	local ground = Instance.new("Part")
+	ground.Size = Vector3.new(900, 1, 900)
+	ground.CFrame = CFrame.new(0, -0.6, 0)
+	ground.Color = Color3.fromHex("#9aa15c")
+	ground.Material = Enum.Material.SmoothPlastic
+	ground.Parent = vp
+	for _, p in sceneParts() do
+		p.Parent = vp
+	end
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 44
+	cam.CFrame = CFrame.lookAt(Vector3.new(-34, 13, 52), Vector3.new(4, 9, -20))
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	vp.Parent = parent
+	-- (Years in a drawer: a warm haze over it.)
+	Ui.new("Frame", { Name = "Haze", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromHex("#e6cf98"), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 3, Parent = parent })
+end
+
+function Cases.photoCard(ctx: any)
+	local now = Cases.now()
+	local W, H = 720, 574
+	local c = card(ctx, W, H)
+	title(c, LineZero.CLUES[2].name)
+	local PW, PH = 520, 352
+	local print = Ui.new("Frame", { Name = "Print", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(PW, PH), BackgroundColor3 = Color3.fromHex("#fbf7ea"), Rotation = 0, Parent = c.face }, { Ui.corner(4), Ui.stroke(2, Color3.fromHex("#cdbf98")) })
+	oldPhoto(print, 14, 14, PW - 28, PH - 66)
+	Ui.text({ Text = "Remember her?", FontFace = Art.MARKER, TextSize = 30, TextColor3 = Color3.fromHex("#2b2a48"), Position = UDim2.new(0, 14, 1, -48), Size = UDim2.new(1, -28, 0, 42), Parent = print })
+	local hint = Ui.text({ Name = "Hint", Text = LineZero.hint(2, now), Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 428), Size = UDim2.new(1, -80, 0, 62), Parent = c.face })
+	hint.TextScaled = true
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = hint })
+	prize(c.face, 28, H - 66)
+	-- (By Friday she's worked out which farm: a light over it shows the way.)
+	if LineZero.hintLevel(2, now) >= 3 then
+		Kit.button(c.face, "Show me", W / 2 - 24 - 95, H - 72, 190, 50, "green", function()
+			c.close()
+			pcall(function()
+				(require(Client.LineZero) :: any).guide("carriage")
+			end)
+			if ctx.toast then
+				ctx.toast("🚃 Follow the light to Wildflower Farm")
+			end
+		end, 21)
+	end
+	return c
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Clue 2: the hatch.
+
+function Cases.hatchCard(ctx: any, preset: { number }?)
+	local v = Cases.view()
+	local W, H = 640, 500
+	local c = card(ctx, W, H)
+	title(c, "The Floor Hatch")
+	local marks = v.luggage and v.luggage.marks or { 1, 2, 3, 4 }
+	local digits = table.clone(preset or { 1, 1, 1, 1 })
+	local DW, GAP = 108, 26
+	local x0 = (W - 4 * DW - 3 * GAP) / 2
+	for i = 1, 4 do
+		local x = x0 + (i - 1) * (DW + GAP)
+		local case = LineZero.CASES[marks[i]]
+		-- (The sticker over each dial, the same as on one of the suitcases.)
+		local st = Ui.new("Frame", { Name = "Sticker", Position = UDim2.fromOffset(x + (DW - 78) / 2, 68), Size = UDim2.fromOffset(78, 78), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.round(), Ui.stroke(4, Color3.fromHex("#b08d57")) })
+		Ui.text({ Text = case.sticker, TextSize = 46, Size = UDim2.fromScale(1, 1), Parent = st })
+		local shown: TextLabel
+		local function turn(by: number)
+			digits[i] = (digits[i] - 1 + by) % LineZero.SEATS + 1
+			shown.Text = tostring(digits[i])
+			play("tab")
+		end
+		Puzzle.holdButton(c.face, "▲", x, 160, DW, 48, function()
+			turn(1)
+		end)
+		local wheel = Ui.new("Frame", { Name = "Dial", Position = UDim2.fromOffset(x, 216), Size = UDim2.fromOffset(DW, 92), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(14), Ui.stroke(4, Color3.fromHex("#6a5414")), Ui.gradient("#f2dc86", "#a07f22") })
+		shown = Ui.text({ Name = "Digit", Text = tostring(digits[i]), TextSize = 60, TextColor3 = Color3.fromHex("#3a2a10"), Size = UDim2.fromScale(1, 1), Parent = wheel })
+		Puzzle.holdButton(c.face, "▼", x, 316, DW, 48, function()
+			turn(-1)
+		end)
+	end
+	status(c, "hatch", 380, "Four stickers, four suitcases. Whose are they?")
+	prize(c.face, 28, H - 66)
+	Kit.button(c.face, "Open it", W / 2 - 24 - 95, H - 72, 190, 50, "green", function()
+		send("hatch", digits)
+	end, 21)
+	return c
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- What a solved clue left.
+
+function Cases.evidenceCard(ctx: any, k: number)
+	local clue = LineZero.CLUES[k]
+	local W, H = 600, 440
+	local c = card(ctx, W, H)
+	title(c, clue.name)
+	local art = Ui.new("Frame", { Name = "Evidence", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(420, 250), BackgroundTransparency = 1, Parent = c.face })
+	if k == 1 then
+		Art.ticket(art, 0, 16)
+	else
+		Art.logbook(art, 0, 0)
+	end
+	local says = Ui.text({ Name = "Story", Text = clue.story, Body = true, TextSize = 22, TextWrapped = true, TextColor3 = INK, Position = UDim2.fromOffset(40, 334), Size = UDim2.new(1, -80, 0, 54), Parent = c.face })
+	says.TextScaled = true
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 6, Parent = says })
+	local n = Cases.solves(k)
+	if n > 0 then
+		Ui.text({ Name = "Solves", Text = if n == 1 then "Solved by 1 player" else `Solved by {Ui.commas(n)} players`, Body = true, TextSize = 21, TextColor3 = GREEN, Position = UDim2.fromOffset(20, 396), Size = UDim2.new(1, -40, 0, 28), Parent = c.face })
+	end
+	return c
+end
+
+-- The prize card for solving clue k.
+function Cases.prize(ctx: any, k: number, done: () -> ())
+	local clue = LineZero.CLUES[k]
+	return Jackpot.show(ctx, {
+		head = "Clue solved!",
+		banner = Jackpot.BANNER.gold,
+		hero = {
+			name = clue.evidence,
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				local aw, ah = 420, if k == 1 then 210 else 250
+				local s = math.min(w / aw, h / ah) * 0.94
+				local art = canvas(box, (w - aw * s) / 2, (h - ah * s) / 2, aw, ah, s)
+				if k == 1 then
+					Art.ticket(art, 0, 0)
+				else
+					Art.logbook(art, 0, 0)
+				end
+				return nil
+			end,
+		},
+		tiles = { { pic = "coin", value = LineZero.PAY.coins }, { pic = "bucks", value = LineZero.PAY.gems } },
+		button = "Awesome!",
+		sound = Sfx.win,
+	}, done)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The way there.
+
+local function cityFound(): boolean
+	local raw = player:GetAttribute("FoundPlaces")
+	if type(raw) ~= "string" then
+		return false
+	end
+	local ok, list = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	return ok and type(list) == "table" and table.find(list, "meridian") ~= nil
+end
+
+-- The GPS line along Velora's streets to (x, z).
+local function gps(x: number, z: number, name: string)
+	pcall(function()
+		local CityGps = require(Client.CityGps) :: any
+		local stop = (require(Client.Story) :: any).kerbStop(x, z, name)
+		CityGps.setWay({
+			id = "linezero",
+			name = name,
+			icon = "🔍",
+			kind = "story",
+			x = stop.cx,
+			y = stop.cy,
+			z = stop.cz,
+			way = function(px: number, pz: number): { { number } }
+				return Jobs.way(px, pz, stop)
+			end,
+			near = function(at: Vector3): boolean
+				return Jobs.cityAt(at.X, at.Z) ~= nil
+			end,
+		})
+	end)
+end
+
+function Cases.go(ctx: any)
+	local at = rootPos()
+	local inCity = at ~= nil and Jobs.cityAt(at.X, at.Z) == "meridian"
+	if not inCity and cityFound() then
+		(require(script.Parent.Warp) :: any).go("place:meridian", "Velora City")
+	elseif not inCity and ctx.toast then
+		ctx.toast("🔍 Drive the highway to Velora City, then follow the violet line")
+	end
+	local b = LineZero.places().board
+	gps(b.x, b.z, "Case Board")
+end
+
+-- The nearest station whose map they haven't read.
+function Cases.wayToMap(ctx: any)
+	local v, at = Cases.view(), rootPos() or Vector3.zero
+	local best: any, bd = nil, math.huge
+	for k, st in Metro.stations() do
+		if ((v.letters or {})[k] or "") == "" then
+			local d = (st.x - at.X) ^ 2 + (st.z - at.Z) ^ 2
+			if d < bd then
+				best, bd = st, d
+			end
+		end
+	end
+	if best then
+		gps(best.x, best.z, `{best.name} station`)
+		if ctx.toast then
+			ctx.toast(`🚇 Follow the violet line to {best.name} station, or ride the subway`)
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The NEW CLUE card, in the top-centre stack ("CaseCard", client/RacewayHud.layout).
+
+Cases.CARD_W, Cases.CARD_H = 440, 92
+Cases.SHOW_FOR = 12
+Cases.FIRST_AFTER = 60 -- seconds into a session before it
+
+local shownCard: Frame? = nil
+local function closeCard()
+	if shownCard then
+		local s = shownCard
+		shownCard = nil
+		s.Name = "CaseCardOut"
+		Motion.out(s)
+		RacewayHud.layout()
+	end
+end
+
+function Cases.newClue(root: Instance, ctx: any, k: number): Frame
+	if shownCard then
+		shownCard:Destroy()
+		shownCard = nil
+	end
+	local W, H = Cases.CARD_W, Cases.CARD_H
+	local shadow, face = Ui.shadowed({ Name = "CaseCard", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(W, H), Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
+	-- (The clue's own photo.)
+	local ph = H - 24
+	local pic = Ui.new("Frame", { Name = "Photo", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(ph + 14, ph), BackgroundColor3 = Color3.fromHex("#f6f3ea"), ZIndex = 21, Parent = face }, { Ui.corner(6) })
+	local inner = Ui.new("Frame", { Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(ph + 4, ph - 10), BackgroundTransparency = 1, ZIndex = 22, Parent = pic })
+	Art.photo(inner, k, ph + 4, ph - 10)
+	local x = ph + 40
+	Ui.text({ Text = "NEW CLUE", TextSize = 26, TextColor3 = Color3.fromHex("#ffe36b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 120, 0, 32), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
+	local name = Ui.text({ Text = LineZero.CLUES[k].name, TextSize = 21, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 48), Size = UDim2.new(1, -x - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 6, Parent = name })
+	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
+		closeCard()
+		play("click")
+		Cases.go(ctx)
+	end, 22)
+	shownCard = shadow
+	RacewayHud.layout()
+	Motion.pop(shadow)
+	pcall(Sfx.notify)
+	Juice.sparkles(face, { count = 8 })
+	task.delay(Cases.SHOW_FOR, function()
+		if shownCard == shadow then
+			closeCard()
+		end
+	end)
+	return shadow
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Opened by client/LineZero's prompts and by each other.
+
+local function opened(name: string): (...any) -> ()
+	return function(...: any)
+		if saved then
+			(Cases :: any)[name](saved, ...)
+		end
+	end
+end
+Cases.board = opened("boardCard")
+Cases.map = opened("mapCard")
+Cases.word = opened("wordCard")
+Cases.photo = opened("photoCard")
+Cases.hatch = opened("hatchCard")
+Cases.evidence = opened("evidenceCard")
+function Cases.isOpen(): boolean
+	return open ~= nil
+end
+
+-- A word from the world (a hatch that won't open yet).
+function Cases.say(text: string)
+	if saved and saved.toast then
+		saved.toast(text)
+	end
+end
+
+function Cases.start(ctx: any)
+	saved = ctx
+	local root = ctx.gui and ctx.gui:FindFirstChild("Root") or ctx.gui
+	local began = os.clock()
+	task.spawn(function()
+		local r = ReplicatedStorage:WaitForChild("LineZero", 60) :: RemoteEvent?
+		if not r then
+			return
+		end
+		r.OnClientEvent:Connect(function(what: any, k: any)
+			if what == "solved" and LineZero.CLUES[k] then
+				if open then
+					open.close()
+				end
+				Kit.push(ctx, `lineZero:{k}`, 6, function(done)
+					Juice.celebrate(2)
+					Cases.prize(ctx, k, done)
+				end)
+			end
+		end)
+	end)
+	-- The NEW CLUE card: once for each clue, for the newest still to solve.
+	task.spawn(function()
+		local tried: { [number]: boolean } = {}
+		while true do
+			task.wait(4)
+			if os.clock() - began < Cases.FIRST_AFTER or shownCard or open then
+				continue
+			end
+			local ok, err = pcall(function()
+				local s = store.useGame.getState()
+				if s.level == nil or (s.tutorial or 99) < 99 or s.visiting then
+					return
+				end
+				local v = Cases.view()
+				local k = v.live
+				if k < 1 or v.seen >= k or v.solved[k] or tried[k] then
+					return
+				end
+				if player:GetAttribute("NeedsPlot") == true or RaceLock.active() or Picking.active() or Kit.menuOpen(ctx) or Kit.showing() then
+					return
+				end
+				if (require(script.Parent.Tips) :: any).current() ~= nil then
+					return
+				end
+				tried[k] = true
+				Notices.card("linezero", function()
+					send("seen", k)
+					return Cases.newClue(root, ctx, k)
+				end, { rank = 2 })
+			end)
+			if not ok then
+				warn("Line Zero card:", err)
+			end
+		end
+	end)
+end
+
+return Cases

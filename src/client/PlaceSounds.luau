@@ -54,6 +54,8 @@ local PRESETS = {
 	valeIce = { bed = "iceCave", music = "iceCaveMusic", calls = { "ice", "drip" } },
 	-- Halloran's Lab in the south cliffs (client/CliffLab): a low hum in the rock, slow glassy music.
 	cliffLab = { bed = "catacombs", music = "iceCaveMusic", calls = {} },
+	-- The Temple of the Stone Serpent (client/Serpent): dripping stone and low, far-off music.
+	serpent = { bed = "sewer", music = "iceCaveMusic", calls = { "drip" } },
 	-- The Catacombs' four levels, under the sewers (client/Catacombs; the Inferno's lava bed is its
 	-- own loop there).
 	catacombs = { bed = "catacombs", music = "sewerMusic", calls = { "drip" } },
