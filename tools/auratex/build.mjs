@@ -130,6 +130,25 @@ function noise2(seedOff) {
     return a + (b - a) * sy
   }
 }
+// A railway signal's lens (Night Signal): a dark rim, stepped rings of glass bright in the middle,
+// a highlight on top. Greys, so the game's tint colours the glass and keeps the rim dark.
+function lens() {
+  let rings = ''
+  for (const [r, o] of [[32, 0.4], [24, 0.32], [16, 0.25]]) rings += `<circle r="${r}" fill="none" stroke="#8a8a8a" stroke-width="1.6" opacity="${o}"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-50 -50 100 100">
+<defs><radialGradient id="g"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#ffffff"/><stop offset="1" stop-color="#cfcfcf"/></radialGradient><filter id="b"><feGaussianBlur stdDeviation="2.4"/></filter></defs>
+<circle r="46" fill="#26282a"/><circle r="43" fill="none" stroke="#6f7376" stroke-width="1.6"/><circle r="38" fill="url(#g)"/>${rings}
+<ellipse cx="-9" cy="-20" rx="16" ry="7" fill="#ffffff" opacity=".95" transform="rotate(-20 -9 -20)" filter="url(#b)"/></svg>`
+}
+
+// A ring of railway track from above (Night Signal): two rails, thirty sleepers, soft at the edges.
+function rails() {
+  let ties = ''
+  for (let i = 0; i < 30; i++) ties += `<rect x="-1.5" y="-47" width="3" height="16" rx="1" transform="rotate(${i * 12})"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-50 -50 100 100">
+<g fill="#6b6259">${ties}</g><g fill="none"><circle r="43.2" stroke="#8d969b" stroke-width="2.2"/><circle r="34.8" stroke="#8d969b" stroke-width="2.2"/><circle r="43.2" stroke="#ffffff" stroke-width=".9"/><circle r="34.8" stroke="#ffffff" stroke-width=".9"/></g></svg>`
+}
+
 // A hex bolt, head up, its shank threaded (Free Fall): greys, so the game's tint keeps its shading.
 function bolt() {
   let threads = ''
@@ -514,6 +533,8 @@ const TEXTURES = [
   ...Object.entries(particles(sharp)).map(([key, t]) => ({ key, ...t })),
   { key: 'puff', grid: 4, make: puff },
   { key: 'clockdial', make: () => svgPng(clockDial(), 512) },
+  { key: 'lens', make: () => svgPng(lens(), 128) },
+  { key: 'rails', make: () => svgPng(rails(), 512) },
   { key: 'clockhour', make: () => svgPng(clockHand(25, 2.7), 512) },
   { key: 'clockminute', make: () => svgPng(clockHand(38, 1.7), 512) },
   { key: 'bolt', make: () => svgPng(bolt(), 256) },

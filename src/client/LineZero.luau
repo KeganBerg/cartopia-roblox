@@ -15,6 +15,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("LineZero")) :: any
@@ -22,7 +23,9 @@ local CaseBoard = require(Shared:WaitForChild("CaseBoard")) :: any
 local LostCarriage = require(Shared:WaitForChild("LostCarriage")) :: any
 local SignalBox = require(Shared:WaitForChild("SignalBox")) :: any
 local Looks = (require(Shared:WaitForChild("SideQuests")) :: any).LOOKS
+local Jobs = require(Shared:WaitForChild("Jobs")) :: any
 local Ui = require(script.Parent.Ui) :: any
+local Motion = require(script.Parent.Motion) :: any
 local Art = require(script.Parent.LineZeroArt) :: any
 local Farmland = require(script.Parent.Farmland) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
@@ -364,12 +367,13 @@ function LineZero.start()
 		for k = 1, #Rules.CLUES do
 			solves[k] = Cases.solves(k)
 		end
-		local key = raw .. table.concat(solves, ",")
+		local power = Cases.power()
+		local key = raw .. table.concat(solves, ",") .. (if power then `{power.n},{power.target}` else "")
 		if b.key ~= key then
 			b.key = key
 			local old = b.face:FindFirstChild("Face")
 			local g = face(b.face, Art.BOARD.w, Art.BOARD.h, Enum.NormalId.Front, 200)
-			b.tick = Art.board(g, { view = Cases.view(), now = Cases.now(), solves = solves })
+			b.tick = Art.board(g, { view = Cases.view(), now = Cases.now(), solves = solves, power = power })
 			if old then
 				old:Destroy()
 			end
@@ -384,7 +388,7 @@ function LineZero.start()
 	type Map = { part: Part, key: string, ticks: { (t: number) -> () }, read: ProximityPrompt }
 	local maps: { [number]: Map } = {}
 	local function mapOn(i: number, view: any)
-		local ghost = if view.solved[1] then "on" elseif view.live >= 1 then "flicker" else "off"
+		local ghost = if view.solved[1] or Rules.opened(Cases.now()) then "on" elseif view.live >= 1 then "flicker" else "off"
 		local m = maps[i]
 		if m and m.key == ghost then
 			return
@@ -606,6 +610,42 @@ function LineZero.start()
 		end
 	end
 
+	-- The moment Station 13 opens, for whoever's in the game: its lights dip three times across Velora,
+	-- a train rolls by far below and its horn calls, low and soft.
+	local was = Rules.opened(Cases.now())
+	local function opening()
+		local open = Rules.opened(Cases.now())
+		if open == was then
+			return
+		end
+		was = open
+		if not open then
+			return -- (a test moving the calendar back)
+		end
+		task.spawn(function()
+			local play = (require(script.Parent.SandKit) :: any).play
+			play("rescue-rumble", 0.7, 0.35)
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local at = if hrp then hrp.Position else Vector3.new(0, 0, 1e5)
+			if Jobs.cityAt(at.X, at.Z) == "meridian" and not Motion.reduced() then
+				local dim = Instance.new("ColorCorrectionEffect")
+				dim.Name = "LineZeroFlicker"
+				dim.Parent = game:GetService("Lighting")
+				for _, q in { { -0.16, 0.25 }, { 0, 0.45 }, { -0.24, 0.25 }, { -0.04, 0.5 }, { -0.3, 0.35 }, { 0, 1.4 } } do
+					TweenService:Create(dim, TweenInfo.new(q[2], Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Brightness = q[1] }):Play()
+					task.wait(q[2])
+				end
+				dim:Destroy()
+			else
+				task.wait(2.4)
+			end
+			play("horn", 0.42, 0.22)
+			task.wait(1.1)
+			play("horn", 0.36, 0.26)
+		end)
+	end
+
 	-- A look round four times a second: what's near enough to be there.
 	local function look()
 		local cam = workspace.CurrentCamera
@@ -668,6 +708,7 @@ function LineZero.start()
 	end
 	task.spawn(function()
 		while true do
+			pcall(opening)
 			local ok, err = pcall(look)
 			if not ok then
 				warn("Line Zero:", err)

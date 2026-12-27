@@ -3508,6 +3508,22 @@ ____exports.CARS = {
         colors = {"#c9ced6", "#1b2a3a", "#bfe9ff"}
     },
     {
+        id = "expresszero",
+        name = "Express Zero",
+        body = "expresszero",
+        price = 850000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 155,
+        grip = 129,
+        weight = 21,
+        skill = "smooth",
+        likes = {"subway", "cinema", "glasstower"},
+        colors = {"#b0b7bd", "#23262b", "#1fd873"}
+    },
+    {
         id = "phantasm",
         name = "Phantasm",
         body = "phantasm",

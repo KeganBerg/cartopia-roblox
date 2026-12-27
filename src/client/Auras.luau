@@ -56,7 +56,9 @@ export type Emit = {
 export type Ring = { y: number, r: number, width: number, colors: { string }, tilt: number?, spin: number? }
 -- Sparks circling the body: n of them, radius r at height y, `speed` turns a second, their path
 -- tilted `tilt` degrees; each throws `emit` (a comet's head and tail).
-export type Orbit = { n: number, r: number, y: number, speed: number, tilt: number?, emit: { Emit } }
+-- start: how far round (turns) the first one sets off. lamp: a picture of its own at its head, one
+-- crisp disc turned to the camera (particles smear along a moving point), `size` studs across.
+export type Orbit = { n: number, r: number, y: number, speed: number, tilt: number?, start: number?, emit: { Emit }, lamp: { tex: string, size: number, color: string }? }
 -- Beams of light from the feet up into the sky.
 export type Pillar = { x: number, z: number, height: number, width: number, colors: { string } }
 -- Lightning: n zigzag bolts round the body (radius r), flashing at random.
@@ -89,6 +91,7 @@ local SPARK, FIRE, SMOKE, GLOW, SHOCK = "spark", "flame", "puff", "glow", "shock
 local COIN, CONFETTI = "coin", "confetti"
 local BOLT, PEBBLE = "bolt", "pebble"
 local DIAL, HOUR, MINUTE = "clockdial", "clockhour", "clockminute"
+local LENS, RAILS = "lens", "rails"
 
 -- A soft disc of light on the ground under the player.
 local function disc(colors: { string }, size: number, light: number?): Emit
@@ -113,6 +116,23 @@ local function falling(tex: string, color: string, rate: number, at: Vector3?): 
 end
 -- A star that twinkles: grows in, then shrinks away.
 local TWINKLE = { { 0, 0 }, { 0.3, 1 }, { 1, 0 } }
+-- One of Night Signal's lamps: a round lens, its glow, and a short streak of light behind it.
+-- start: where on the track it sets off (turns).
+local function signalLamp(pale: string, deep: string, start: number): Orbit
+	return {
+		n = 1,
+		r = 2.7,
+		y = 0.1,
+		speed = 0.22,
+		tilt = 7,
+		start = start,
+		emit = {
+			{ at = V(0, 0, 0), tex = GLOW, rate = 14, life = { 0.1, 0.14 }, speed = { 0, 0 }, size = { 0.85, 0.75 }, light = 1, colors = { deep } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 20, life = { 0.55, 0.7 }, speed = { 0, 0 }, size = { 0.75, 0.15 }, light = 0.9, colors = { deep } },
+		},
+		lamp = { tex = LENS, size = 1.05, color = pale },
+	}
+end
 
 Auras.LOOKS = {
 	glow = {
@@ -1342,6 +1362,28 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#f6eeff", "#b99cff", "#2a1640" } } },
 		trail = { width = 4, life = 1.6, colors = { "#f6eeff", "#b99cff", "#2a1640" } },
 	},
+	-- Station 13's (shared/LineZero): Night Signal. Line Zero's signals, red, amber and green, run
+	-- round you one behind another over a ring of steel rail laid at your feet.
+	nightsignal = {
+		colors = { "#ff4b3e", "#ffc02e", "#1fd873" },
+		blurb = "Night Signal: red, amber and green signal lamps run round you over a ring of railway track",
+		icon = LENS,
+		emit = {
+			-- The track (no spin: each copy lies exactly on the last) and its green glow on the ground.
+			{ at = V(0, FEET + 0.1, 0), tex = RAILS, rate = 1.5, life = { 1.3, 1.5 }, speed = { 0.01, 0.01 }, size = { 7.4, 7.4 }, light = 0, colors = { "#eef4f6" }, locked = true, flat = true },
+			disc({ "#1fd873" }, 7.5, 0.55),
+			-- Sparks off the rail, a glint at a time, and a wisp of tunnel steam.
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 7, life = { 0.7, 1.1 }, speed = { 1.2, 2.6 }, spread = 70, size = { 0.28, 0.28 }, sizeKeys = TWINKLE, accel = V(0, -1.4, 0), light = 1, colors = { "#ffffff", "#ffe2a0" } },
+			{ at = V(0, FEET + 0.4, 0), tex = SMOKE, rate = 2.5, life = { 1.6, 2.2 }, speed = { 0.7, 1.2 }, spread = 60, size = { 1, 2.2 }, drag = 1.2, fade = { 1, 0.86, 0.9, 1 }, colors = { "#cfe6dc" } },
+		},
+		orbits = {
+			signalLamp("#ff5a48", "#ff2a1c", 0),
+			signalLamp("#ffc93f", "#ffa800", 1 / 3),
+			signalLamp("#45f29a", "#10d867", 2 / 3),
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.3, colors = { "#eafff3", "#1fd873", "#0a3a22" } } },
+		trail = { width = 4, life = 1.6, colors = { "#ff4b3e", "#ffc02e", "#1fd873" } },
+	},
 	-- The cliff lab's (shared/CliffLab): Free Fall. Gravity's let go of the ground round you: bolts
 	-- and chips of rock lift off it, turn over slowly and drift up, inside a violet field whose
 	-- rings climb past you, tilted like a gyroscope.
@@ -1807,6 +1849,8 @@ Auras.STAND_IN = {
 	clockdial = OLD_GLOW,
 	clockhour = "",
 	clockminute = "",
+	lens = OLD_GLOW,
+	rails = OLD_GLOW,
 } :: { [string]: string }
 -- (Every ring on the ground: ringstar, ringfire, ...)
 local function standIn(tex: string): string
@@ -1924,7 +1968,7 @@ local function ringFrame(r: Ring, t: number): CFrame
 end
 -- Where orbiter i of n is at time t.
 function Auras.orbitAt(o: Orbit, i: number, t: number): Vector3
-	local a = o.speed * t * math.pi * 2 + (i - 1) * math.pi * 2 / o.n
+	local a = (o.speed * t + (o.start or 0) + (i - 1) / o.n) * math.pi * 2
 	local p = CFrame.Angles(math.rad(o.tilt or 0), 0, 0) * Vector3.new(math.cos(a) * o.r, 0, math.sin(a) * o.r)
 	return p + Vector3.new(0, o.y, 0)
 end
@@ -1995,6 +2039,22 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 			table.insert(made, a)
 			for ei, e in o.emit do
 				emitter(id, `o{oi}_{i}_{ei}`, e, look, thin, a)
+			end
+			local lamp = o.lamp
+			local pic = lamp and AuraTextures[lamp.tex]
+			if lamp and pic and pic.id ~= 0 then
+				local g = Instance.new("BillboardGui")
+				g.Name = "AuraLamp"
+				g.Size = UDim2.fromScale(lamp.size, lamp.size)
+				g.LightInfluence = 0
+				g.AlwaysOnTop = false
+				local face = Instance.new("ImageLabel")
+				face.BackgroundTransparency = 1
+				face.Size = UDim2.fromScale(1, 1)
+				face.ImageColor3 = Color3.fromHex(lamp.color)
+				Pictures.set(face, "Image", pic.id)
+				face.Parent = g
+				g.Parent = a
 			end
 			table.insert(anim.orbits, { orbit = o, i = i, a = a })
 		end

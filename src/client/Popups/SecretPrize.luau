@@ -37,6 +37,7 @@ local SecretPrize = {}
 -- The middle of each aura's orb until its picture is uploaded.
 SecretPrize.EMOJI = {
 	hellfire = "🔥",
+	nightsignal = "🚦",
 	toxic = "☣️",
 	permafrost = "🧊",
 	shootingstar = "🌠",
@@ -503,13 +504,17 @@ function SecretPrize.start(ctx: any)
 			show(ctx, id, event == "bundle", level, done)
 		end, function()
 			-- (The temple's leap plays first: client/SerpentDrive.)
-			return player:GetAttribute("SerpentRun") == nil and player:GetAttribute("Leaping") ~= true and os.clock() - ranAt > 0.5
+			-- (And Leroy's last line is read first: client/StationTraps.)
+			return player:GetAttribute("LeroyTalking") == nil and player:GetAttribute("SerpentRun") == nil and player:GetAttribute("Leaping") ~= true and os.clock() - ranAt > 0.5
 		end)
 	end)
 	-- (The drive's end and the leap's start reach us a moment apart.)
 	player:GetAttributeChangedSignal("SerpentRun"):Connect(function()
 		ranAt = os.clock()
 		task.delay(0.6, Kit.pump)
+	end)
+	player:GetAttributeChangedSignal("LeroyTalking"):Connect(function()
+		task.delay(0.1, Kit.pump)
 	end)
 	player:GetAttributeChangedSignal("Leaping"):Connect(function()
 		task.delay(0.1, Kit.pump)

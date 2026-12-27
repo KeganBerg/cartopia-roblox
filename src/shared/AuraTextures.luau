@@ -38,6 +38,8 @@ return {
 	clockdial = { id = 84859366250804 },
 	clockhour = { id = 129943569346007 },
 	clockminute = { id = 98268153149746 },
+	lens = { id = 0 },
+	rails = { id = 0 },
 	bolt = { id = 92905441083701 },
 	pebble = { id = 81155811577290 },
 	rays = { id = 79243631779220 },

@@ -1,8 +1,8 @@
 --!nocheck
 -- The Citywide Mystery's Studio check, on the player's screen (see linezerotour.server.luau).
 -- workspace "LzGo" (set on the SERVER): before, board, nora, station, board2, field, carriage,
--- inside, hatch, phone, phoneday, last, signal, signalday, steps, levers. Player attribute "LzCard" (set on the CLIENT): board, map, word, photo, hatch, new,
--- photo3, photo4, track, tape, key, none; "solve1" to "solve4" play the clues through the real server; "look" frees the camera.
+-- inside, hatch, phone, phoneday, last, signal, signalday, steps, levers, soon, opening, open. Player attribute "LzCard" (set on the CLIENT): board, map, word, photo, hatch, new,
+-- photo3, photo4, track, tape, key, station, ride13, none; "solve1" to "solve4" play the clues through the real server; "look" frees the camera.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then
 	return
@@ -83,6 +83,12 @@ local DO = {
 	end,
 	key = function()
 		Cases.evidence(4)
+	end,
+	station = function()
+		Cases.station()
+	end,
+	ride13 = function()
+		require(Client:WaitForChild("StationThirteen")).ride()
 	end,
 	hatch = function()
 		Cases.hatch()

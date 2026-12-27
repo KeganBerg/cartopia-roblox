@@ -48,6 +48,10 @@ local STOPS = {
 	signalday = { 22.2, at(P.signal, 10, 4, -34), true },
 	steps = { 22.2, at(P.signal, 12.3, 4, -20) },
 	levers = { 22.2, at(P.levers, 0, 3.4, -4) },
+	-- (Station 13: two days before it opens, twenty seconds before, and an hour after.)
+	soon = { (Rules.OPENING - Rules.START) / DAY - 2, at(P.board, 1, 4, -13) },
+	opening = { (Rules.OPENING - Rules.START - 20) / DAY, at(P.maps[6], 0, -2, -5) },
+	open = { (Rules.OPENING - Rules.START) / DAY + 0.04, at(P.maps[6], 0, -2, -5) },
 }
 workspace:GetAttributeChangedSignal("LzGo"):Connect(function()
 	local s = STOPS[workspace:GetAttribute("LzGo")]

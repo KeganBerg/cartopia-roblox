@@ -56,6 +56,10 @@ local PRESETS = {
 	cliffLab = { bed = "catacombs", music = "iceCaveMusic", calls = {} },
 	-- The Temple of the Stone Serpent (client/Serpent): dripping stone and low, far-off music.
 	serpent = { bed = "sewer", music = "iceCaveMusic", calls = { "drip" } },
+	-- Station 13 (client/StationThirteen): old tiles, a drip, the hum of the tunnels.
+	station13 = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },
+	station13Train = { bed = "trainRide", calls = {} },
+	station13Depot = { bed = "catacombs", music = "depotGuitar", calls = {} },
 	-- The Lost Valley round it (client/LostValley): birds by day, and the river.
 	valley = { calls = {} },
 	valleyBirds = { bed = "valleyBirds", calls = {} },
