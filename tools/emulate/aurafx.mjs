@@ -145,7 +145,7 @@ window.play = (look, frames, fps, warm) => {
       const eye = cam.position.clone().applyMatrix4(f.clone().invert())
       f.multiply(new T.Matrix4().makeRotationY(-Math.atan2(eye.z, eye.x)))
       const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f), w = r.width * 3 + 0.5
-      for (const half of [0, 1]) add(beam(ringPts(r.r, r.r * 4 / 3, half, P), 'ribbon', () => w, (q) => colorAt(r.colors, half ? 1 - q : q), () => 1, cam, 0.45, 1, t * ((r.spin || 0) < 0 ? -0.35 : 0.35)))
+      for (const half of [0, 1]) add(beam(ringPts(r.r, r.r * 4 / 3, half, P), 'ribbon', () => w, (q) => colorAt(r.colors, half ? 1 - q : q), () => 1, cam, 0.3, 1, t * ((r.spin || 0) < 0 ? -0.35 : 0.35)))
     }
   }
   // Lightning: three short beams zigzagging from high on one side down to the ground.
@@ -156,7 +156,7 @@ window.play = (look, frames, fps, warm) => {
       if (now >= b.nextAt) {
         if (b.mesh) scene.remove(b.mesh)
         // As client/Auras: 6 joints from the storm cloud (y 4.4) down to the ground, a core and glow.
-        const a = rnd() * Math.PI * 2, r = look.bolts.r, pts = [], n = 6
+        const a = -Math.PI / 2 + (rnd() < 0.5 ? -1 : 1) * (0.75 + rnd() * 0.65), r = look.bolts.r, pts = [], n = 6
         for (let j = 0; j < n; j++) { const f = j / (n - 1), jit = j === 0 || j === n - 1 ? 0 : (rnd() - 0.5) * 1.2, rr = r * Math.min(1, 0.25 + f * 1.5) + jit; pts.push(new T.Vector3(Math.cos(a + jit * 0.25) * rr, ROOT.y + (look.bolts.top || 4.4) - f * ((look.bolts.top || 4.4) + 2.85), Math.sin(a + jit * 0.25) * rr)) }
         b.mesh = new T.Group(); scene.add(b.mesh)
         for (let j = 0; j < n - 1; j++) {
