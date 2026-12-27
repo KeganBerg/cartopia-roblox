@@ -1016,10 +1016,10 @@ it('exports every building and car', async () => {
     return { ...p, g }
   }
   // The stock pieces missing from `next`, and the indices of `next`'s pieces stock doesn't have.
-  const diff = (stock: Piece[], next: Drawn) => {
+  const diff = (stock: Piece[], next: Drawn, stockList = geoList) => {
     const left = new Map<string, number[]>()
     stock.forEach((p, i) => {
-      const k = sigOf(p, geoList)
+      const k = sigOf(p, stockList)
       left.set(k, [...(left.get(k) ?? []), i])
     })
     const added: number[] = []
@@ -1031,6 +1031,9 @@ it('exports every building and car', async () => {
     return { dropped: [...left.values()].flat().sort((a, b) => a - b), added }
   }
   const modDrops: Record<string, Record<string, number[]>> = {}
+  // The lofted cars (Sparkplug Customs' bodies and the rares redrawn on them): each mod's own pieces
+  // that are the car redrawn (a plate moved up over a body kit), not the mod.
+  const modRedraws: Record<string, Record<string, number[]>> = {}
   const wheelsOf: Record<string, number[]> = {}
   // Each fly-over's turning parts (rotors, props): where it turns about, the axis, how fast, and its pieces.
   const spinsOf: Record<string, { at: number[]; axis: number[]; speed: number; pieces: number[] }[]> = {}
@@ -1110,10 +1113,9 @@ it('exports every building and car', async () => {
     WORKSHOP_CARS: { id: string; body: string; colors: string[]; shape: Record<string, unknown>; fronts: string[]; backs: string[]; hoods: string[]; bonnet: string; tones: string[] }[]
   }
   const WORKSHOP = new Map((wsKit?.WORKSHOP_CARS ?? []).map((w) => [w.id, w]))
+  const RARE_IDS = new Set(Object.keys((await import('./scene/workshopRares').catch(() => null))?.RARES ?? {}))
   // Every car drawn: the game's own and the base cars (which aren't in CARS).
   const ALL_CARS = [...CARS, ...(wsKit?.WORKSHOP_CARS ?? []).map((w) => ({ id: w.id, body: w.body as (typeof CARS)[number]['body'], colors: w.colors }))]
-  // Each base car's front and back triangles, which its mods leave out.
-  const wsDrop = new Map<string, Set<string>>()
   type Tri = { key: string; look: string; v: number[]; n?: number[] }
   // A piece's triangles in the car's own space (wound as they face out), each keyed by its look and corners.
   const trisOf = (p: Piece, list: Geo[]): Tri[] => {
@@ -1170,16 +1172,57 @@ it('exports every building and car', async () => {
     if (kept.length === tris.length) return p
     return kept.length ? triPiece(kept, p.look) : null
   }
+  // A lofted car's pieces are merged by look, so a wing and a scoop on one car would both redraw the
+  // same whole piece and the first one's redraw would bring back what the second takes away. So
+  // whatever any mod takes away is cut out into pieces of its own here (`pieces` gets them at its end,
+  // the rest stays in place), and a mod's model holds only what it adds.
+  type ModDraw = { id: string; now: Drawn; paint: boolean[]; dropped: number[]; added: number[] }
+  const splitMods = (car: string, pieces: Piece[], paint: number[], stock: Set<string>, mods: ModDraw[]) => {
+    const left = mods.map((m) => new Set(m.added.flatMap((i) => trisOf(m.now.pieces[i], m.now.list).map((t) => t.key))))
+    pieces.slice().forEach((p, i) => {
+      const by = mods.flatMap((m, j) => (m.dropped.includes(i) ? [j] : []))
+      if (!by.length) return
+      const groups = new Map<string, Tri[]>()
+      for (const t of trisOf(p, geoList)) {
+        const off = by.filter((j) => !left[j].has(t.key)).join()
+        groups.set(off, [...(groups.get(off) ?? []), t])
+      }
+      if (groups.size === 1 && groups.has('')) return
+      // (The part no mod touches keeps the piece's place, or when every bit goes, one of the bits.)
+      const keep = groups.has('') ? '' : groups.keys().next().value!
+      for (const [off, tris] of groups) {
+        const at = off === keep ? i : pieces.length
+        pieces[at] = triPiece(tris, p.look)
+        if (at !== i) {
+          if (paint.includes(i)) paint.push(at)
+          for (const list of Object.values(trimOf[car] ?? {})) if (list.includes(i)) list.push(at)
+        }
+        for (const j of off ? off.split(',') : []) ((modDrops[car] ??= {})[mods[j].id] ??= []).push(at)
+      }
+    })
+    for (const m of mods) {
+      const own: Piece[] = [], ownPaint: number[] = [], redraws: number[] = []
+      for (const i of m.added) {
+        const p = m.now.pieces[i], q = without(p, m.now.list, stock)
+        if (!q) continue
+        if (m.paint[i]) ownPaint.push(own.length)
+        if (q !== p) redraws.push(own.length)
+        own.push(q === p ? adopt(p, m.now.list) : q)
+      }
+      models.push({ id: `mod:${car}:${m.id}`, kind: 'piece', pieces: own, paint: ownPaint })
+      ;(modRedraws[car] ??= {})[m.id] = redraws
+    }
+  }
   // A base car drawn with its shape changed, once in each of these paints (CarModel keeps each
   // model's shapes once drawn, so the shape goes in for the draws; ownShape puts the car's own back).
   const { MODEL_SHAPE } = (await import('./scene/carLooks')) as { MODEL_SHAPE: Record<string, { body: string; shape: Record<string, unknown> }> }
-  const drawAs = async (c: { id: string; body: string }, shape: Record<string, unknown>, paints: { color: string; stripe?: string }[]) => {
+  const drawAs = async (c: { id: string; body: string }, shape: Record<string, unknown>, paints: { color: string; stripe?: string; mods?: string[] }[]) => {
     const own = MODEL_SHAPE[c.id]
     MODEL_SHAPE[c.id] = { body: c.body, shape: { ...own.shape, ...shape } }
     try {
       freshGeo(c.body as never, {}, c.id)
       const out: Drawn[] = []
-      for (const p of paints) out.push(await renderApart(<CarModel body={c.body as never} model={c.id} color={p.color} stripe={p.stripe} />))
+      for (const p of paints) out.push(await renderApart(<CarModel body={c.body as never} model={c.id} color={p.color} stripe={p.stripe} mods={p.mods} />))
       return out
     } finally {
       MODEL_SHAPE[c.id] = own
@@ -1190,13 +1233,24 @@ it('exports every building and car', async () => {
     const w = WORKSHOP.get(c.id)!
     const stock = pieces.map((p) => trisOf(p, geoList))
     const stockKeys = new Set(stock.flat().map((t) => t.key))
-    // Each front and back: its triangles, with which are paint (from a second draw in magenta).
-    const drawn: Record<string, { tris: (Tri & { paint: boolean })[]; keys: Set<string> }> = {}
+    // Each front and back: its triangles, with which are paint (from a second draw in magenta), and
+    // which slot's mods take each away (a garage wing takes the ducktail's place).
+    // (Only a body kit touches a front, only a wing a back; a hood mod takes the whole hood.)
+    const KIT_SLOTS = { front: ['kit'], back: ['spoiler'], hood: [] as string[] }
+    type Part = Tri & { paint: boolean; off: string }
+    const drawn: Record<string, { tris: Part[]; keys: Set<string> }> = {}
     for (const [side, ids, flags] of [['front', w.fronts, wsKit!.WORKSHOP_FRONTS], ['back', w.backs, wsKit!.WORKSHOP_BACKS], ['hood', w.hoods, wsKit!.WORKSHOP_HOODS]] as const) {
       for (const id of ids) {
         const sh = flags[id] ?? {}
-        const [d, m] = await drawAs(c, sh, [{ color: c.colors[0] }, { color: '#ff00ff' }])
-        const tris = d.pieces.flatMap((p, j) => trisOf(p, d.list).map((t) => ({ ...t, paint: !!m.pieces[j] && m.pieces[j].look.c !== p.look.c })))
+        const slots = process.env.RBX_MODS === '0' ? [] : KIT_SLOTS[side].filter((slot) => MODS.some((q) => q.slot === slot && modFits(q, c.body as never)))
+        const [d, m, ...fitted] = await drawAs(c, sh, [{ color: c.colors[0] }, { color: '#ff00ff' }, ...slots.map((slot) => ({ color: c.colors[0], mods: [MODS.find((q) => q.slot === slot && modFits(q, c.body as never))!.id] }))])
+        const gone = fitted.map((f) => {
+          const { dropped, added } = diff(d.pieces, f, d.list)
+          const kept = new Set(added.flatMap((i) => trisOf(f.pieces[i], f.list).map((t) => t.key)))
+          return new Set(dropped.flatMap((i) => trisOf(d.pieces[i], d.list).map((t) => t.key)).filter((key) => !kept.has(key)))
+        })
+        const offOf = (key: string) => gone.flatMap((keys, i) => (keys.has(key) ? [slots[i]] : [])).join()
+        const tris = d.pieces.flatMap((p, j) => trisOf(p, d.list).map((t) => ({ ...t, off: offOf(t.key), paint: !!m.pieces[j] && m.pieces[j].look.c !== p.look.c })))
         drawn[`${side}:${id}`] = { tris, keys: new Set(tris.map((t) => t.key)) }
       }
     }
@@ -1212,7 +1266,6 @@ it('exports every building and car', async () => {
     const backOnly = new Set([...Bv].filter((t) => !Fv.has(t)))
     const hoodOnly = new Set([...Hv].filter((t) => !Fv.has(t) && !Bv.has(t)))
     const drop = new Set([...Fv, ...Bv, ...Hv])
-    wsDrop.set(c.id, drop)
     const core = new Set([...stockKeys].filter((t) => !drop.has(t)))
     // The core in the base car's own places.
     pieces.forEach((p, i) => {
@@ -1227,18 +1280,20 @@ it('exports every building and car', async () => {
       const [side] = k.split(':')
       const skip = side === 'front' ? new Set([...backOnly, ...hoodOnly]) : side === 'back' ? new Set([...Fv, ...hoodOnly]) : new Set([...Fv, ...backOnly])
       const tris = d.tris.filter((t) => !core.has(t.key) && !skip.has(t.key))
-      const groups = new Map<string, (Tri & { paint: boolean })[]>()
+      const groups = new Map<string, Part[]>()
       for (const t of tris) {
-        const g = `${t.paint ? 1 : 0}${t.look}`
+        const g = `${t.paint ? 1 : 0}${t.off}${t.look}`
         groups.set(g, [...(groups.get(g) ?? []), t])
       }
-      const list: Piece[] = [], paintIdx: number[] = []
+      const list: Piece[] = [], paintIdx: number[] = [], offs: Record<string, number[]> = {}
       for (const g of groups.values()) {
         if (g[0].paint) paintIdx.push(list.length)
+        for (const slot of g[0].off ? g[0].off.split(',') : []) (offs[slot] ??= []).push(list.length)
         list.push(triPiece(g, JSON.parse(g[0].look)))
       }
       const id = `kit:${c.id}:${k}`
       models.push({ id, kind: 'piece', pieces: list, paint: paintIdx })
+      if (Object.keys(offs).length) modDrops[id] = offs // (by slot: src/shared/CustomCars.luau gives them to each mod)
       for (const [kind, looks] of trimLooks) {
         const hit = list.flatMap((p, j) => (looks.has(JSON.stringify(p.look)) ? [j] : []))
         if (hit.length) (trimOf[id] ??= {})[kind] = hit
@@ -1306,19 +1361,28 @@ it('exports every building and car', async () => {
     const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
     const pieces = await render(<CarModel body={c.body} model={c.id} color={c.colors[0]} />)
     models.push({ id: c.id, kind: 'car', pieces, paint })
+    const lofted = WORKSHOP.has(c.id) || RARE_IDS.has(c.id)
     // Its racing stripes (drawn only when painted on), in a colour nothing else on a car uses: the
     // game lays them over the car and paints them the stripe colour.
     const striped = await render(<CarModel body={c.body} model={c.id} color={c.colors[0]} stripe="#0000fe" />)
     const stripes = striped.filter((p) => p.look.c === '#0000fe')
+    // (The game lifts them 0.3 studs, for the box cars' bodies: src/shared/Models/Paint.luau. These bodies
+    // are followed closely, so theirs go down by nearly all of that and lie on the paint.)
+    if (lofted) for (const p of stripes) p.m = p.m.map((v, i) => (i === 13 ? v - 0.03 : v))
     if (stripes.length) models.push({ id: `stripe:${c.id}`, kind: 'piece', pieces: stripes })
-    cutPanels(c.id, c.body, pieces, paint)
+    const stock = lofted ? new Set(pieces.flatMap((p) => trisOf(p, geoList).map((t) => t.key))) : undefined
+    if (!lofted) cutPanels(c.id, c.body, pieces, paint)
     const trimmed = (await renderApart(<CarModel body={c.body} model={c.id} color="#ff00ff" trim={{ tint: 'limo', lights: 'violet', handles: 'black' }} />)).pieces
     for (const [kind, mark] of Object.entries(TRIM_MARK)) {
       const list = a.flatMap((p, i) => (trimmed[i] && trimmed[i].look.c !== p.look.c && trimmed[i].look.c === mark ? [i] : []))
       if (list.length) (trimOf[c.id] ??= {})[kind] = list
     }
     if (WORKSHOP.has(c.id)) await workshop(c, pieces)
-    if (process.env.RBX_MODS === '0') continue
+    if (process.env.RBX_MODS === '0') {
+      if (lofted) cutPanels(c.id, c.body, pieces, paint)
+      continue
+    }
+    const shapeMods: ModDraw[] = []
     for (const m of MODS) {
       if (!modFits(m, c.body) || m.slot === 'tires') continue
       const ma = await renderApart(<CarModel body={c.body} model={c.id} color="#ff00ff" mods={[m.id]} />)
@@ -1332,15 +1396,10 @@ it('exports every building and car', async () => {
       }
       if (!added.length && !dropped.length) continue
       const mc = await renderApart(<CarModel body={c.body} model={c.id} color={c.colors[0]} mods={[m.id]} />)
-      const wsd = wsDrop.get(c.id)
-      if (wsd) {
-        // A Sparkplug Customs base car's mod: without the stock front's and back's triangles.
-        const kept = added.flatMap((i) => {
-          const p = without(mc.pieces[i], mc.list, wsd)
-          return p ? [{ p: p === mc.pieces[i] ? adopt(p, mc.list) : p, paint: ma.pieces[i].look.c === '#ff00ff' }] : []
-        })
-        models.push({ id: `mod:${c.id}:${m.id}`, kind: 'piece', pieces: kept.map((k) => k.p), paint: kept.flatMap((k, j) => (k.paint ? [j] : [])) })
-      } else
+      if (lofted && m.slot !== 'rims') {
+        shapeMods.push({ id: m.id, now: mc, paint: ma.pieces.map((p) => p.look.c === '#ff00ff'), dropped, added })
+        continue
+      }
       models.push({ id: `mod:${c.id}:${m.id}`, kind: 'piece', pieces: added.map((i) => adopt(mc.pieces[i], mc.list)), paint: added.flatMap((i, k) => (ma.pieces[i].look.c === '#ff00ff' ? [k] : [])) })
       if (dropped.length) (modDrops[c.id] ??= {})[m.id] = dropped
       // The stock rims are what a set of rims replaces; with the tyres round them they're the
@@ -1350,6 +1409,12 @@ it('exports every building and car', async () => {
         const hubs = dropped.map((i) => a[i].m.slice(12, 15))
         wheelsOf[c.id] = a.flatMap((p, i) => (hubs.some((h) => Math.abs(p.m[13] - h[1]) < 1e-3 && Math.abs(p.m[14] - h[2]) < 1e-3 && Math.abs(p.m[12] - h[0]) < 0.2) ? [i] : []))
       }
+    }
+    if (lofted) {
+      const whole = paint.length
+      splitMods(c.id, pieces, paint, stock!, shapeMods)
+      // (Its panels are cut from the paint no mod takes away: the rest stays, in the body's color.)
+      cutPanels(c.id, c.body, pieces, paint.slice(0, whole))
     }
   }
   // The city's riderless motorbikes are drawn piece for piece as their own bike, so their wheels
@@ -2494,7 +2559,7 @@ it('exports every building and car', async () => {
   // Where each car's driver sits (tools/interiors, which furnishes every car's cabin): CABIN fills
   // in as the cars are drawn. None in a checkout tools/interiors/apply.mjs hasn't patched.
   const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN ?? {}
-  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins, hatSpots: hatSpotOf, modDrops, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
+  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
 }, 3_600_000)
 
 // Keep these referenced so tree-shaking type checks don't complain.

@@ -140,21 +140,33 @@ local function draw(model: string, b: any)
 		table.insert(parts, q)
 	end
 	Catalog.MODELS[model] = parts
-	for _, key in { "MOD_DROPS", "WHEELS", "RIMS", "STANCE", "PANEL_DROPS", "CABINS", "HAT_SPOTS", "TOWN_SIZE", "SPINS" } do
+	for _, key in { "MOD_DROPS", "MOD_REDRAWS", "WHEELS", "RIMS", "STANCE", "PANEL_DROPS", "CABINS", "HAT_SPOTS", "TOWN_SIZE", "SPINS" } do
 		local t = Catalog[key]
 		if t then
 			t[model] = t[base]
 		end
 	end
-	-- (A hood mod from the garage takes the place of the build's hood.)
-	if #hood > 0 and Catalog.MOD_DROPS and data and data.MODS then
+	-- What each garage mod takes away of the front, back and hood (a kit's drops are by slot): a wing the
+	-- ducktail, a body kit the bumpers. (A hood mod takes the place of the build's whole hood.)
+	if Catalog.MOD_DROPS and data and data.MODS then
 		local drops = table.clone(Catalog.MOD_DROPS[base] or {})
 		for _, m in data.MODS do
-			if m.slot == "hood" and Catalog.MODELS[`mod:{base}:{m.id}`] then
-				local list = table.clone(drops[m.id] or {})
-				for i = 1, #hood do
-					table.insert(list, #core + #front + #back + i)
+			if not Catalog.MODELS[`mod:{base}:{m.id}`] then
+				continue
+			end
+			local list: { number }? = nil
+			local at = #core
+			for _, k in { { front, `kit:{base}:front:{b.front}` }, { back, `kit:{base}:back:{b.back}` }, { hood, hoodName } } :: { any } do
+				local own = (Catalog.MOD_DROPS[k[2]] or {})[m.slot] or {}
+				for i = 1, #k[1] do
+					if (m.slot == "hood" and k[1] == hood) or table.find(own, i) then
+						list = list or table.clone(drops[m.id] or {})
+						table.insert(list :: { number }, at + i)
+					end
 				end
+				at += #k[1]
+			end
+			if list then
 				drops[m.id] = list
 			end
 		end

@@ -7,6 +7,7 @@
 import { CylinderGeometry, SphereGeometry } from 'three'
 import { carFrame, type Kit, type Part } from './CarModel'
 import { MODEL_SHAPE } from './carLooks'
+import { TOPS } from './workshopSeat'
 import { Loft } from './loft'
 import { Surface, bodyRing, box, disc, frame, glassRing, greenhouse, poly, type ExoticFit, type ExoticHelpers } from './exoticCars'
 import { SIDES, beam, cabin, lampPod, rbox, sheet, tube, wellX, type V3 } from './rollCars/kit'
@@ -47,6 +48,7 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
   ], 5)
   k.add('paint', loft.geometry({ capFront: true, capBack: true }))
   const S = new Surface(k, loft, 5, 3)
+  TOPS[id] = S
   const patch = (part: Part, xa: number, xb: number, za: number, zb: number, out: number, n = 6, m = 8) =>
     k.add(part, sheet(range(m).map((v) => range(n).map((u) => { const x = xa + (xb - xa) * u, z = za + (zb - za) * v; return [x, S.y(x, z) + out, z] as V3 })), [0, 1, 0]))
 

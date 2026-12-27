@@ -305,7 +305,7 @@ return function(test)
 
 	test("workshop: a build becomes its own car (data and drawing)", function()
 		local base = { cw_hatch_f = { 1, 2, 3 }, ["kit:cw_hatch_f:front:round"] = { 4 }, ["kit:cw_hatch_f:back:wing"] = { 5, 6 }, ["mod:cw_hatch_f:spoiler"] = { 7 }, ["mod:cw_hatch_f:cowl"] = { 7 }, ["kit:cw_hatch_f:hood:vents"] = { 8 }, ["kit:cw_hatch_f:tone:split"] = { { "m", [12] = 1 } } }
-		local Catalog = { MODELS = base, LOOKS = { { color = "#0000fe" } }, MOD_DROPS = { cw_hatch_f = { cowl = { 1 } } }, WHEELS = { cw_hatch_f = "w" }, TRIM = { cw_hatch_f = { tint = { 2 } }, ["kit:cw_hatch_f:front:round"] = { lights = { 1 } } } }
+		local Catalog = { MODELS = base, LOOKS = { { color = "#0000fe" } }, MOD_DROPS = { cw_hatch_f = { cowl = { 1 } }, ["kit:cw_hatch_f:back:wing"] = { spoiler = { 2 } } }, WHEELS = { cw_hatch_f = "w" }, TRIM = { cw_hatch_f = { tint = { 2 } }, ["kit:cw_hatch_f:front:round"] = { lights = { 1 } } } }
 		local data = { carDef = function(id)
 			return { id = id, name = "plain" }
 		end, MODS = { { id = "cowl", slot = "hood" }, { id = "spoiler", slot = "spoiler" } } }
@@ -333,6 +333,7 @@ return function(test)
 		expectEq(Catalog.LOOKS[two[8][12]].tone, "#212121", "the two-tone in the second color")
 		expectEq(base["kit:cw_hatch_f:tone:split"][1][12], 1, "the shop's own piece is left alone")
 		expectEq(table.concat(Catalog.MOD_DROPS["cw:43"].cowl, ","), "1,7", "a hood mod takes the hood's place")
+		expectEq(table.concat(Catalog.MOD_DROPS["cw:43"].spoiler, ","), "6", "a garage wing takes the back's own wing away")
 		expectEq(table.concat(Catalog.MOD_DROPS.cw_hatch_f.cowl, ","), "1", "on that build alone")
 	end)
 

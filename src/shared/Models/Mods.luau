@@ -7,6 +7,10 @@
 -- carries the redrawn stand-ins (the car's trim without the roof gear), one for each part taken
 -- away (standIn finds which). Two mods that take the same part away would both bring a stand-in,
 -- so only the first, in slot order, keeps its own.
+-- The lofted cars (Catalog.MOD_REDRAWS: Sparkplug Customs' builds and the rares on their bodies) are
+-- cut finer: whatever a mod takes away is a part of its own there, and the mod's model holds only what
+-- it adds, so any set of mods goes together. MOD_REDRAWS lists the few parts of it that are the car
+-- redrawn (a number plate moved up over a body kit).
 -- A stance lifts or drops the body over bigger or smaller tyres.
 
 local Catalog = require(script.Parent.Catalog)
@@ -16,6 +20,7 @@ local Mods = {}
 
 -- Written by the model build (tools/models/build.mjs); empty in a build from before mods.
 local MOD_DROPS: { [string]: any } = (Catalog :: any).MOD_DROPS or {}
+local MOD_REDRAWS: { [string]: any } = (Catalog :: any).MOD_REDRAWS or {}
 local WHEELS: { [string]: any } = (Catalog :: any).WHEELS or {}
 local RIMS: { [string]: any } = (Catalog :: any).RIMS or {}
 local STANCE: { [string]: any } = (Catalog :: any).STANCE or {}
@@ -116,6 +121,7 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 	end)
 	local parts = Catalog.MODELS[carId]
 	local drops = MOD_DROPS[carId] or {}
+	local redraws = MOD_REDRAWS[carId]
 	local pivot = model:GetPivot()
 	local painted: BasePart? = nil
 	for _, d in model:GetDescendants() do
@@ -161,7 +167,7 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 			keep[i] = not claimed[i] and model:FindFirstChild(tostring(i)) ~= nil
 			claimed[i] = true
 			gone[i] = true
-			local k = own and parts and parts[i] and standIn(own, parts[i], standFor, d.slot ~= "rims")
+			local k = not (redraws and redraws[d.id]) and own and parts and parts[i] and standIn(own, parts[i], standFor, d.slot ~= "rims")
 			if k then
 				standFor[k] = i
 			end
@@ -176,9 +182,10 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 			local i = tonumber(p.Name)
 			local look = i and own[i] and own[i][12]
 			local stands = i and standFor[i]
+			local redrawn = i and redraws and redraws[d.id] and table.find(redraws[d.id], i)
 			if p:IsA("BasePart") and not (stands and not keep[stands]) then
-				p.CFrame = pivot * (if stands then p.CFrame else CFrame.new(0, -seat, 0) * p.CFrame)
-				if stands then
+				p.CFrame = pivot * (if stands or redrawn then p.CFrame else CFrame.new(0, -seat, 0) * p.CFrame)
+				if stands or redrawn then
 					-- The car's own part redrawn, not the mod's: a mod skin leaves it be (Skins).
 					p:SetAttribute("StandIn", true)
 				end
