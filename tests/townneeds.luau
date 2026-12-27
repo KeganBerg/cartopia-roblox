@@ -38,7 +38,7 @@ return function(test)
 
 	test("townneeds: the starter town is the one a new player gets", function()
 		local store = require("../src/shared/Game/store")
-		local save = store.useGame.getState()
+		local save = store.starterTown()
 		local want = set(TownNeeds.names(TownNeeds.STARTER, level))
 		local n = 0
 		for _, b in save.buildings do
