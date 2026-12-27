@@ -61,8 +61,8 @@ function LineZero.carriage(view: any): { Piece }
 			local u, y, v, ry = LostCarriage.cardAt(i)
 			local inward = if ry == 0 then -1 else 1
 			add("SeatCard", "Block", u, y, v, C.w, C.h, 0.06, "#f6f1e4", {})
-			add("SeatCardBand", "Block", u, y + C.h / 2 - 0.15, v + inward * 0.04, C.w, 0.3, 0.03, "#8c1c1c", { ry = ry, text = "RESERVED", font = "Oswald", tc = "#fff4da", ts = "none", pad = 0.1 })
-			add("SeatCardName", "Block", u, y - 0.15, v + inward * 0.04, C.w - 0.1, C.h - 0.36, 0.03, "#f6f1e4", { ry = ry, text = Rules.PEOPLE[who], font = "Oswald", tc = "#1b1b1b", ts = "none", pad = 0.03 })
+			add("SeatCardBand", "Block", u, y + C.h / 2 - 0.15, v + inward * 0.04, C.w, 0.3, 0.03, "#8c1c1c", { ry = ry, text = "RESERVED", font = "Oswald", tc = "#fff4da", ts = "none", pad = 0.04, px = 90 })
+			add("SeatCardName", "Block", u, y - 0.15, v + inward * 0.04, C.w - 0.1, C.h - 0.36, 0.03, "#f6f1e4", { ry = ry, text = Rules.PEOPLE[who], font = "Oswald", tc = "#1b1b1b", ts = "none", pad = 0.03, px = 90 })
 		end
 		-- Each suitcase: its owner's tag tied to the handle, its sticker under it.
 		local K = LostCarriage.CASE
@@ -76,9 +76,9 @@ function LineZero.carriage(view: any): { Piece }
 			local front = -K.d / 2
 			on("CaseTagString", "Block", 0, K.h + 0.12, front - 0.05, 0.05, 0.5, 0.05, "#e9dfc6", { rx = -0.12 })
 			on("CaseTagRim", "Block", 0, K.h - 0.24, front - 0.09, 1.86, 0.62, 0.05, "#7a5230", {})
-			on("CaseTag", "Block", 0, K.h - 0.24, front - 0.125, 1.76, 0.52, 0.03, "#f6ead0", { text = Rules.PEOPLE[l.owners[i]], font = "Oswald", tc = "#1b1b1b", ts = "none", pad = 0.03 })
+			on("CaseTag", "Block", 0, K.h - 0.24, front - 0.125, 1.76, 0.52, 0.03, "#f6ead0", { text = Rules.PEOPLE[l.owners[i]], font = "Oswald", tc = "#1b1b1b", ts = "none", pad = 0.03, px = 90 })
 			on("CaseSticker", "Cylinder", 0, 0.72, front - 0.06, 0.05, 1.12, 1.12, "#ffffff", { ry = HALF_PI })
-			on("CaseStickerPic", "Block", 0, 0.72, front - 0.1, 0.92, 0.92, 0.02, "#ffffff", { t = 1, text = Rules.CASES[i].sticker, ts = "none", pad = 0.02 })
+			on("CaseStickerPic", "Block", 0, 0.72, front - 0.1, 0.92, 0.92, 0.02, "#ffffff", { t = 1, text = Rules.CASES[i].sticker, ts = "none", pad = 0.02, px = 90 })
 		end
 	end
 
@@ -92,10 +92,16 @@ function LineZero.carriage(view: any): { Piece }
 		for _, s in { -1, 1 } do
 			add("HatchStrap", "Block", X.u + X.w / 2 + 0.14, F + 1.72 + s * 1.05, 0, 0.06, 0.22, 3.3, "#3a3f42", { rz = -0.07, m = "Metal" })
 		end
+		-- (The well: dark boards inside an oak rim.)
+		add("HatchWell", "Block", X.u, F + 0.03, 0, X.w - 0.2, 0.05, X.d - 0.2, "#17110d", { m = "WoodPlanks" })
+		for _, e in { -1, 1 } do
+			add("HatchRim", "Block", X.u, F + 0.1, e * (X.d / 2 - 0.08), X.w, 0.2, 0.18, "#5b3b22", { m = "Wood" })
+			add("HatchRim", "Block", X.u + e * (X.w / 2 - 0.08), F + 0.1, 0, 0.18, 0.2, X.d - 0.36, "#5b3b22", { m = "Wood" })
+		end
 		add("HatchCloth", "Block", X.u, F + 0.08, 0, 2.3, 0.05, 1.9, "#7c2f2a", { ry = 0.16, m = "Fabric" })
 		add("LogbookPages", "Block", X.u, F + 0.2, 0, 1.06, 0.16, 1.46, "#efe4c8", { ry = 0.16 })
 		add("LogbookCover", "Block", X.u, F + 0.3, 0, 1.16, 0.06, 1.56, "#4a2f1c", { ry = 0.16, m = "Leather" })
-		add("LogbookWords", "Block", X.u, F + 0.345, 0, 1.3, 0.5, 0.02, "#4a2f1c", { ry = HALF_PI + 0.16, rx = HALF_PI, text = "LINE ZERO", font = "Oswald", tc = "#e9c767", ts = "none", pad = 0.08 })
+		add("LogbookWords", "Block", X.u, F + 0.345, 0, 1.3, 0.5, 0.02, "#4a2f1c", { ry = HALF_PI + 0.16, rx = HALF_PI, t = 1, px = 90, text = "LINE ZERO", font = "Oswald", tc = "#e9c767", ts = "none", pad = 0.08 })
 		return out
 	end
 	for k = -1, 1 do
@@ -117,9 +123,9 @@ function LineZero.carriage(view: any): { Piece }
 		for i, mark in l.marks do
 			local v = (i - 2.5) * 0.82
 			add("HatchSticker", "Cylinder", X.u + 0.1, F + 0.24, v, 0.05, 0.72, 0.72, "#ffffff", { rz = HALF_PI })
-			add("HatchStickerPic", "Block", X.u + 0.1, F + 0.28, v, 0.6, 0.6, 0.02, "#ffffff", { ry = HALF_PI, rx = HALF_PI, t = 1, text = Rules.CASES[mark].sticker, ts = "none", pad = 0.02 })
+			add("HatchStickerPic", "Block", X.u + 0.1, F + 0.28, v, 0.6, 0.6, 0.02, "#ffffff", { ry = HALF_PI, rx = HALF_PI, t = 1, text = Rules.CASES[mark].sticker, ts = "none", pad = 0.02, px = 90 })
 			add("HatchDial", "Block", X.u - 0.62, F + 0.26, v, 0.5, 0.12, 0.56, "#c9a227", { m = "Metal" })
-			add("HatchDialNumber", "Block", X.u - 0.62, F + 0.325, v, 0.44, 0.4, 0.02, "#f2dc86", { ry = HALF_PI, rx = HALF_PI, text = "1", font = "Oswald", tc = "#2a1d08", ts = "none", pad = 0.04 })
+			add("HatchDialNumber", "Block", X.u - 0.62, F + 0.325, v, 0.44, 0.4, 0.02, "#f2dc86", { ry = HALF_PI, rx = HALF_PI, text = "1", font = "Oswald", tc = "#2a1d08", ts = "none", pad = 0.04, px = 90 })
 		end
 	end
 	return out
@@ -145,7 +151,9 @@ local function face(part: BasePart, w: number, h: number, side: Enum.NormalId, r
 	g.Face = side
 	g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	g.CanvasSize = Vector2.new(w, h)
-	g.LightInfluence = 0.5
+	-- (A SurfaceGui made in a script otherwise draws by ZIndex alone, a picture's card over the picture.)
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	g.LightInfluence = 0.35
 	g.MaxDistance = reach
 	g.ClipsDescendants = true
 	g.Parent = part
@@ -233,6 +241,7 @@ function LineZero.guide(what: string)
 	beam.Parent = p
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "CarriageMarker"
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Size = UDim2.fromOffset(110, 104)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 14, 0)
 	gui.AlwaysOnTop = true
@@ -268,7 +277,7 @@ function LineZero.start()
 		f.Parent = root
 		local size = CaseBoard.FACE
 		local cork = sheet(f, "Cork", Vector3.new(size.w, size.h, 0.04), at(P.board) * CFrame.new(0, size.y, size.b - 0.02))
-		prompt(sheet(f, "BoardPrompt", Vector3.one, at(P.board) * CFrame.new(-1.5, 4, -2.5)), "Look", "Case Board", Rules.BOARD_REACH).Triggered:Connect(function()
+		prompt(sheet(f, "BoardPrompt", Vector3.one, at(P.board) * CFrame.new(0, 1.2, -3)), "Look", "Case Board", Rules.BOARD_REACH).Triggered:Connect(function()
 			Cases.board()
 		end)
 		local look = Looks.quill
@@ -322,6 +331,8 @@ function LineZero.start()
 			table.insert(ticks, Art.map(face(part, Art.MAP.w, Art.MAP.h, side, MAP_DRAW), { here = i, ghost = ghost }))
 		end
 		local read = prompt(sheet(part, "MapPrompt", Vector3.one, at(P.maps[i]) * CFrame.new(0, -1.5, -1.5)), "Look closer", "Subway Map", Rules.MAP_REACH, true)
+		-- (Lifted clear of the ride's prompt beside it, which on a phone reached into it.)
+		read.UIOffset = Vector2.new(0, -44)
 		read.Enabled = ghost == "flicker"
 		read.Triggered:Connect(function()
 			Cases.map(i)

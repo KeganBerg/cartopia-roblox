@@ -219,6 +219,13 @@ for id, draw in CARDS do
 		pcall(function()
 			root.AbsoluteSize = Vector2.new(W, H)
 		end)
+		-- Roblox's own menu and chat buttons, which a phone's cards keep clear of.
+		Ui.topbar = if name == "laptop" then nil else { left = tonumber(process.env.TOPBAR) or 104, height = 58 }
+		if name ~= "laptop" then
+			for k = 0, 1 do
+				Ui.new("Frame", { Name = "RobloxButton", Position = UDim2.fromOffset(12 + k * 48, 11), Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Color3.fromHex("#0f1014"), ZIndex = 99, Parent = gui }, { Ui.round() })
+			end
+		end
 		store.useGame.setState({ level = 12 })
 		local ctx = { gui = root, open = function() end, toast = function() end }
 		draw(ctx)

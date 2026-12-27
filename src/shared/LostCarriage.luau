@@ -335,8 +335,8 @@ function LostCarriage.pieces(season: string?, ground: ((u: number, v: number) ->
 	end
 	for _, s in { -1, 1 } do
 		add("GrabRail", "Cylinder", 0, F + 8.2, s * 3.1, 31, 0.16, 0.16, "#d3d8da", { m = "Metal", lod = "fine" })
-		-- (A pair by each pole, clear of the seats' numbers and cards.)
-		for _, u in { -11.8, -10.2, -4.7, -3.1, 3.1, 4.7, 10.2, 11.8 } do
+		-- (Only by the doors: further along they hung in front of the seats' cards.)
+		for _, u in { -3.3, 3.3 } do
 			add("Strap", "Block", u, F + 7.7, s * 3.1, 0.14, 0.9, 0.1, "#5b3b22", { m = "Leather", lod = "fine" })
 			add("StrapRing", "Cylinder", u, F + 7.05, s * 3.1, 0.12, 0.62, 0.62, CREAM, { ry = HALF_PI, lod = "fine" })
 		end

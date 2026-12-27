@@ -211,11 +211,12 @@ function StreetKit.subway(out: { Piece }, u: number, v: number, y: number, turn:
 	for _, c in { { -1, 0.3 }, { 1, 0.3 }, { -1, D - 0.3 }, { 1, D - 0.3 } } do
 		put({ n = "SubwayPost", s = "Block", y = y + P + H / 2, w = 0.6, h = H, d = 0.6, c = green, m = "Metal", solid = true }, c[1] * (W / 2 - 0.3), c[2])
 	end
+	-- (Its panes are clear plastic: Roblox leaves out whatever lettering is behind real Glass.)
 	for _, sd in { -1, 1 } do
-		put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = 0.15, h = H - 0.6, d = D - 1.2, c = "#a9c7d6", m = "Glass", t = 0.5, solid = true }, sd * (W / 2 - 0.3), D / 2)
+		put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = 0.15, h = H - 0.6, d = D - 1.2, c = "#a9c7d6", m = "SmoothPlastic", t = 0.5, solid = true }, sd * (W / 2 - 0.3), D / 2)
 		put({ n = "SubwayRail", s = "Block", y = y + P + 3, w = 0.18, h = 0.18, d = D - 4, c = green, m = "Metal", lod = "fine" }, sd * (WELL + 0.6), 3 + (D - 4) / 2)
 	end
-	put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = W - 1.2, h = H - 0.6, d = 0.15, c = "#a9c7d6", m = "Glass", t = 0.5 }, 0, D - 0.3)
+	put({ n = "SubwayGlass", s = "Block", y = y + P + H / 2, w = W - 1.2, h = H - 0.6, d = 0.15, c = "#a9c7d6", m = "SmoothPlastic", t = 0.5 }, 0, D - 0.3)
 	put({ n = "SubwayRoof", s = "Block", y = y + P + H + 0.3, w = W + 1, h = 0.6, d = D + 1, c = green, m = "Metal", solid = true }, 0, D / 2)
 	if winter then
 		put({ n = "SubwayRoofSnow", s = "Block", y = y + P + H + 0.75, w = W + 0.8, h = 0.3, d = D + 0.8, c = "#eef2f5", m = "Snow" }, 0, D / 2)

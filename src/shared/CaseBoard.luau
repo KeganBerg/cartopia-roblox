@@ -17,7 +17,7 @@ export type Piece = { [string]: any }
 CaseBoard.U, CaseBoard.V = -18, -118
 CaseBoard.TURN = -0.63
 CaseBoard.CLEAR = 20 -- no trees within this of it
-CaseBoard.NORA = { a = 8.6, b = -2.4 } -- Nora beside it (a across, b back from the cork)
+CaseBoard.NORA = { a = 10.2, b = -2.4 } -- Nora beside it (a across, b back from the cork)
 -- The cork's face: its size, its middle over the lawn, and how far in front of (0, 0) it is.
 CaseBoard.FACE = { w = 11.2, h = 6.6, y = 5.7, b = -0.31 }
 
@@ -94,7 +94,7 @@ function CaseBoard.pieces(out: { Piece }, ground: number, winter: boolean)
 		local ly = roof - 0.5
 		add("CaseLampArm", "Block", a, ly, -1.0, 0.12, 0.12, 1.9, "#1b1b1b", { m = "Metal", lod = "fine" })
 		add("CaseLampShade", "Cylinder", a, ly - 0.16, -2.0, 0.34, 0.95, 0.95, GREEN, { rz = HALF_PI, m = "Metal" })
-		add("CaseLampGlass", "Cylinder", a, ly - 0.36, -2.0, 0.1, 0.72, 0.72, "#fff1cf", { rz = HALF_PI, m = "Glass", lamp = "#ffdf9e" })
+		add("CaseLampGlass", "Cylinder", a, ly - 0.36, -2.0, 0.1, 0.72, 0.72, "#fff1cf", { rz = HALF_PI, m = "Glass", lamp = "#ffdf9e", light = { range = 12, brightness = 0.9, colour = "#ffe2b0" } })
 	end
 
 	-- At its foot: Nora's evidence boxes (one with its lid off, files in it), a tied stack of

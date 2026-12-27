@@ -115,11 +115,32 @@ local function rootPos(): Vector3?
 	return if r then r.Position else nil
 end
 
+-- On a phone held sideways the card fills the screen's height, and Roblox's own menu and chat buttons
+-- lay over its corner: there it's fitted under the top bar instead, as the menus are.
+local function clearTopbar(overlay: Instance, w: number, h: number)
+	local holder = overlay:FindFirstChild("Fit") :: Frame?
+	local scale = holder and holder:FindFirstChildOfClass("UIScale")
+	local left, bar = Ui.topbarInset()
+	if not holder or not scale or bar <= 0 then
+		return
+	end
+	local hud = Ui.scaleOf(overlay)
+	local view = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize / hud else Vector2.new(1280, 720)
+	local units = bar / hud + 4
+	if (view.X - w * scale.Scale) / 2 >= left / hud + 8 or (view.Y - h * scale.Scale) / 2 >= units then
+		return
+	end
+	scale.Scale = math.min(scale.Scale, (view.Y - units - 12) / h)
+	-- (In the middle of what's under the bar, 4 of it kept for the card's own edge.)
+	holder.Position = UDim2.new(0.5, 0, 0.5, (units - 8) / 2)
+end
+
 local function card(ctx: any, w: number, h: number): Card
 	if open then
 		open.close()
 	end
 	local overlay, face = Puzzle.card(ctx, w, h)
+	clearTopbar(overlay, w, h)
 	local isClosed = false
 	local conns: { RBXScriptConnection } = {}
 	local c: Card
@@ -315,9 +336,9 @@ function Cases.mapCard(ctx: any, k: number)
 	for i = 0, N - 1 do
 		for j = 0, N - 1 do
 			local px, py = (i + 0.5) / N * S, (j + 0.5) / N * S
-			local d = S / N * 1.75
+			local d = S / N * (1.85 + ((i * 5 + j * 3) % 4) * 0.12)
 			local inX, inY = math.clamp(px, d / 2, S - d / 2), math.clamp(py, d / 2, S - d / 2)
-			local f = Ui.new("Frame", { Name = "Soot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(inX, inY), Size = UDim2.fromOffset(d, d), BackgroundColor3 = Color3.fromHex(({ "#3b3a3a", "#454342", "#504d4b" })[(i * 2 + j) % 3 + 1]), BorderSizePixel = 0, ZIndex = 3, Parent = patch }, { Ui.corner(14) })
+			local f = Ui.new("Frame", { Name = "Soot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(inX, inY), Size = UDim2.fromOffset(d, d), BackgroundColor3 = Color3.fromHex(({ "#3b3a3a", "#454342", "#504d4b" })[(i * 2 + j) % 3 + 1]), BorderSizePixel = 0, ZIndex = 3, Parent = patch }, { Ui.round() })
 			table.insert(puffs, { f = f, x = px, y = py })
 			left += 1
 		end

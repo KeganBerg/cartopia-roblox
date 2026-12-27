@@ -284,7 +284,7 @@ local function holdThing(f: Folk, what: string)
 		end
 	elseif what == "lens" then
 		-- A big brass magnifying glass held up beside them.
-		add(part(m, Vector3.new(1.15, 0.24, 0.24), "#5b3b22", Enum.PartType.Cylinder, Enum.Material.Wood), CFrame.new(0, 0.35, 0.1) * UP)
+		add(part(m, Vector3.new(0.9, 0.24, 0.24), "#5b3b22", Enum.PartType.Cylinder, Enum.Material.Wood), CFrame.new(0, 0.48, 0.1) * UP)
 		add(part(m, Vector3.new(0.18, 0.3, 0.3), "#c9a227", Enum.PartType.Cylinder, Enum.Material.Metal), CFrame.new(0, 0.98, 0.1) * UP)
 		add(part(m, Vector3.new(0.16, 1.25, 1.25), "#c9a227", Enum.PartType.Cylinder, Enum.Material.Metal), CFrame.new(0, 1.64, 0.1) * CFrame.Angles(0, HALF_PI, 0))
 		add(part(m, Vector3.new(0.2, 1, 1), "#d8f1f7", Enum.PartType.Cylinder, Enum.Material.Glass), CFrame.new(0, 1.64, 0.1) * CFrame.Angles(0, HALF_PI, 0))
