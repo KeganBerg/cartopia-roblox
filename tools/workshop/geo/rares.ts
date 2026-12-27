@@ -41,6 +41,12 @@ function flares(k: Kit, b: Body, part: Parameters<Kit['add']>[0], wide: number, 
       for (let i = 0; i < n; i += 4) k.add(p, face(rows.map((r) => r.slice(i, i + 5)), way(-0.05 + (Math.PI + 0.1) * ((i + 2) / n))))
     }
     const rows = [row(0.001, wide * 0.8), row(0.004, wide), row(0.016, wide), row(0.026, wide * 0.72), row(0.036, 0.001)]
+    // (Its foot runs on in under the shoulder, so no light shows between them from above.)
+    const foot = steps(n).map((t, i) => {
+      const [x, y, z] = at(i, 0.036, -0.045)
+      return [x, Math.min(y, b.S.y(Math.abs(x), z)) - 0.003, z] as V3
+    })
+    rows.push(foot)
     lay(part, rows, (a) => [sd, Math.sin(a) * 0.4, Math.cos(a) * 0.4])
     lay('black', [row(0.001, wide * 0.8), row(0.001, -0.02)], (a) => [0, -Math.sin(a), -Math.cos(a)])
     if (bolts) for (const i of [5, 9, 12, 16, 19, 23]) k.add('chrome', new SphereGeometry(0.005, 8, 6), at(i, 0.026, wide * 0.72))
@@ -83,7 +89,7 @@ export const RARES: Record<string, Rare> = {
       band(k, b, 'black', z0, z1, () => b.low + h * 0.2, (z) => b.low + h * (0.27 + 0.13 * ((z0 - z) / (z0 - z1))))
       band(k, b, 'pink', z0, z1, (z) => b.low + h * (0.295 + 0.13 * ((z0 - z) / (z0 - z1))), (z) => b.low + h * (0.33 + 0.13 * ((z0 - z) / (z0 - z1))))
       // Slats in the hood over the engine.
-      if (!fit.hood) for (const sd of SIDES) for (let i = 0; i < 4; i++) b.patch('black', sd * 0.11 - 0.036, sd * 0.11 + 0.036, b.cf + 0.15 - i * 0.02, b.cf + 0.141 - i * 0.02, 0.004)
+      if (!fit.hood) for (const sd of SIDES) for (let i = 0; i < 3; i++) b.patch('black', sd * 0.11 - 0.036, sd * 0.11 + 0.036, b.cf + 0.15 - i * 0.027, b.cf + 0.135 - i * 0.027, 0.004)
       // The tow strap.
       if (!fit.kit) k.add('tail', rbox(0.016, 0.05, 0.006, 0.003), [-b.nose * 0.62, b.by - 0.008, b.fz + 0.012])
       // One pipe fatter than the other.
@@ -101,8 +107,16 @@ export const RARES: Record<string, Rare> = {
       const h = b.deck - b.low
       // The band over the tail, sill to sill.
       const zc = b.tz + 0.115, zd = b.tz + 0.06
-      band(k, b, 'cream', zc, zd, () => b.low + 0.03, (z) => b.loft.near(z).pts[5][1] - 0.001)
-      b.decal('cream', (u, v) => { const z = zc + (zd - zc) * v; return [(b.loft.near(z).pts[5][0]) * (1 - 2 * u), z] }, 0.0026, 30, 6)
+      // (One sheet a side, up over the shoulder to the middle, on the body's own edges.)
+      for (const sd of SIDES) k.add('cream', face(ringsAt(b.loft, zc, zd).map((z) => {
+        const p = b.loft.near(z).pts, y0 = b.low + 0.03, o = 0.0028
+        return [
+          ...[y0, (y0 + p[3][1]) / 2, p[3][1], p[4][1]].map((y) => [sd * (b.sideAt(z, y) + o), y, z] as V3),
+          [sd * (p[5][0] + o * 0.8), p[5][1] + o * 0.7, z] as V3,
+          [sd * p[6][0], p[6][1] + o, z] as V3,
+          ...steps(8).map((t) => { const x = Math.min(p[7][0], p[6][0]) * (1 - t); return [sd * x, b.S.y(x, z) + o, z] as V3 }),
+        ]
+      }), [sd * 0.6, 0.8, 0]))
       // A chrome belt low along the side and round the wheels.
       for (const [z0, z1] of [[b.wz - b.R - 0.02, -b.wz + b.R + 0.02]]) band(k, b, 'chrome', z0, z1, () => b.low + h * 0.2, () => b.low + h * 0.235, 0.004)
       // Two black scallops down the hood, from the windshield to the lamp lids.
@@ -112,9 +126,9 @@ export const RARES: Record<string, Rare> = {
       }
       if (!fit.kit) k.add('black', rbox(b.nose * 1.7, 0.02, 0.05, 0.006), [0, b.low - 0.008, b.fz - 0.03])
       // The filler cap up on the rear fender.
-      const fz = -b.wz - 0.02, fx = b.halfW(fz) - 0.075
-      k.add('chrome', new CylinderGeometry(0.024, 0.024, 0.008, 20), [fx, b.S.y(fx, fz) + 0.003, fz], [0, 0, -0.12])
-      k.add('black', new CylinderGeometry(0.01, 0.01, 0.009, 14), [fx, b.S.y(fx, fz) + 0.004, fz], [0, 0, -0.12])
+      const fz = -b.wz + 0.13, fx = b.halfW(fz) - 0.04 // (clear of the back glass)
+      k.add('chrome', new CylinderGeometry(0.02, 0.02, 0.008, 20), [fx, b.S.y(fx, fz) + 0.003, fz], [0, 0, -0.3])
+      k.add('black', new CylinderGeometry(0.008, 0.008, 0.009, 14), [fx, b.S.y(fx, fz) + 0.004, fz], [0, 0, -0.3])
     },
   },
   // Kodiak Ridgeback 4x4: the off-roader ready for a crossing. Rack, snorkel, ladder, light bar,

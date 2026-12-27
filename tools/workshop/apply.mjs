@@ -13,6 +13,7 @@
 //                             each base car with its own (by model) instead of the box body
 //   src/scene/workshopRares.ts (new) the showroom's rare cars redrawn on those bodies (rares.mjs,
 //                             geo/rares.ts): their old MODEL_SHAPE rows make way for new ones
+//   src/scene/workshopSeat.ts (new) and CarMods.tsx: hood mods lie on those bodies' falling hoods
 // (after tools/rollcars/apply.mjs: the bodies use its drawing helpers, src/scene/rollCars/kit.ts)
 
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
@@ -57,7 +58,7 @@ export function apply(web) {
     write('scene/carLooks.ts', looks)
   }
 
-  for (const [from, to] of [['workshop', 'workshopGeo'], ['workshopParts', 'workshopParts'], ['workshopHotrod', 'workshopHotrod'], ['rares', 'workshopRares']]) copyFileSync(join(HERE, 'geo', `${from}.ts`), join(src, `scene/${to}.ts`))
+  for (const [from, to] of [['workshop', 'workshopGeo'], ['workshopParts', 'workshopParts'], ['workshopHotrod', 'workshopHotrod'], ['rares', 'workshopRares'], ['workshopSeat', 'workshopSeat']]) copyFileSync(join(HERE, 'geo', `${from}.ts`), join(src, `scene/${to}.ts`))
   let model = read('scene/CarModel.tsx')
   if (!model.includes(MARK)) {
     const find = 'const exotic = EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]'
@@ -70,6 +71,15 @@ export function apply(web) {
     model = model.replace(roof, 'const spoilerOnRoof = (s: Shape) => !(s as { tailWing?: boolean }).tailWing && !s.open &&')
     model += `\n${MARK}\nimport { workshopGeo } from './workshopGeo'\nimport { rareGeo } from './workshopRares'\nconst WORKSHOP_GEO: Record<string, ReturnType<typeof workshopGeo>> = {\n${rows.join('\n')}\n}\n`
     write('scene/CarModel.tsx', model)
+  }
+
+  let mods = read('scene/CarMods.tsx')
+  if (!mods.includes(MARK)) {
+    const own = '    const own = modParts(f, id)\n'
+    if (!mods.includes(own)) throw new Error("workshop: can't find modGeo's parts in CarMods.tsx")
+    mods = mods.replace(own, `${own}    seatMods(model, id, modDef(id)?.slot, f.hoodTop, own) ${MARK}\n`)
+    mods += `\n${MARK}\nimport { seatMods } from './workshopSeat'\n`
+    write('scene/CarMods.tsx', mods)
   }
 
   write('scene/workshopKit.ts', [

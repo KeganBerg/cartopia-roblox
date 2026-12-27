@@ -7,6 +7,7 @@
 import { CylinderGeometry, SphereGeometry } from 'three'
 import { carFrame, type Kit, type Part } from './CarModel'
 import { MODEL_SHAPE } from './carLooks'
+import { SOLIDS, TOPS, solids } from './workshopSeat'
 import { Loft } from './loft'
 import { Surface, bodyRing, box, disc, frame, glassRing, greenhouse, poly, type ExoticFit, type ExoticHelpers } from './exoticCars'
 import { SIDES, beam, cabin, lampPod, rbox, sheet, tube, wellX, type V3 } from './rollCars/kit'
@@ -47,6 +48,7 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
   ], 5)
   k.add('paint', loft.geometry({ capFront: true, capBack: true }))
   const S = new Surface(k, loft, 5, 3)
+  TOPS[id] = S
   const patch = (part: Part, xa: number, xb: number, za: number, zb: number, out: number, n = 6, m = 8) =>
     k.add(part, sheet(range(m).map((v) => range(n).map((u) => { const x = xa + (xb - xa) * u, z = za + (zb - za) * v; return [x, S.y(x, z) + out, z] as V3 })), [0, 1, 0]))
 
@@ -186,6 +188,8 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
   const base = belt - 0.002
   let cab: ReturnType<typeof shell> | undefined
   const roofY = F.roof - 0.026
+  // (What custom paint panels color: the hood with its sides, the doors and the roof.)
+  SOLIDS[id] = solids({ za: h1, xa: 0.3, zb: h0, xb: 0.3, under: low + 0.02, d0: cf - 0.02, d1: cr + 0.09, y0: low + 0.035, y1: belt - 0.04, lean: 0, roof: roofY - 0.03, lid: open ? { za: tz + 0.09, xa: 0.15, zb: cr - 0.035, xb: 0.17 } : undefined })
   const front = cf - 0.008, back = cr + 0.0
   if (!open) {
     const roofF = Math.min(front - 0.05, F.roofZ + F.roofLen / 2), roofR = Math.max(back + 0.05, F.roofZ - F.roofLen / 2)

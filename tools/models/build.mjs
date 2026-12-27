@@ -609,7 +609,7 @@ export function convert(data) {
       convertPiece(piece, i)
       partsOf[i] = Array.from({ length: parts.length - from }, (_, k) => from + k + 1)
     })
-    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:')) piecesToParts[model.id] = partsOf
+    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:') || model.id.startsWith('mod:')) piecesToParts[model.id] = partsOf
     // Parts left out in some seasons (the oak's canopy in winter): part index -> those seasons.
     model.pieces.forEach((piece, i) => {
       if (piece.hide) for (const k of partsOf[i]) (seasonHide[name] ??= {})[k] = piece.hide.join(' ')
@@ -1176,6 +1176,10 @@ export function convert(data) {
   const modDrops = {}
   for (const [car, byMod] of Object.entries(data.modDrops ?? {}))
     for (const [mod, list] of Object.entries(byMod)) (modDrops[car] ??= {})[mod] = toParts(car, list)
+  // (A lofted car's mods: their own parts that are the car redrawn.)
+  const modRedraws = {}
+  for (const [car, byMod] of Object.entries(data.modRedraws ?? {}))
+    for (const [mod, list] of Object.entries(byMod)) (modRedraws[car] ??= {})[mod] = toParts(`mod:${car}:${mod}`, list)
   const wheels = {}
   for (const [car, list] of Object.entries(data.wheelsOf ?? {})) wheels[car] = toParts(car, list)
   const rims = {}
@@ -1197,7 +1201,7 @@ export function convert(data) {
   for (const [id, c] of Object.entries(data.cabins ?? {})) {
     cabins[id] = { hip: c.hip.map((x) => x * SCALE), back: c.back, wheel: c.wheel.map((x) => x * SCALE), tilt: c.tilt, rim: c.rim * SCALE, pedals: c.pedals.map((x) => x * SCALE), roof: c.roof * SCALE }
   }
-  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
+  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
 }
 
 // The game's own prop pictures (tools/models/props: the Catacombs' stacked bone ends), as textures
@@ -1378,8 +1382,10 @@ Catalog.LOOKS = {
   cat += '}\n\n-- Where each car wears a hat ("hat:<id>" models): { x, y, z, qx, qy, qz, qw, scale } from the car\'s\n-- middle on the ground, in studs.\nCatalog.HAT_SPOTS = {\n'
   for (const [id, s] of Object.entries(result.hatSpots ?? {})) cat += `\t[${str(id)}] = { ${s.map(num).join(', ')} },\n`
   const lists = (o) => Object.entries(o).map(([k, v]) => `[${str(k)}] = { ${v.map(num).join(', ')} }`).join(', ')
-  cat += '}\n\n-- Mods ("mod:<car>:<mod>" models): the car\'s own parts (indices into its MODELS entry) each mod\n-- takes away, by car then mod.\nCatalog.MOD_DROPS = {\n'
+  cat += '}\n\n-- Mods ("mod:<car>:<mod>" models): the car\'s own parts (indices into its MODELS entry) each mod\n-- takes away, by car then mod (a kit:<base>:... model\'s by slot).\nCatalog.MOD_DROPS = {\n'
   for (const [car, byMod] of Object.entries(result.modDrops ?? {})) cat += `\t[${str(car)}] = { ${lists(byMod)} },\n`
+  cat += '}\n\n-- The cars whose mods hold only what they add (what a mod takes away is cut out into parts of its\n-- own): each mod\'s parts that are the car redrawn all the same, by car then mod.\nCatalog.MOD_REDRAWS = {\n'
+  for (const [car, byMod] of Object.entries(result.modRedraws ?? {})) cat += `\t[${str(car)}] = { ${lists(byMod)} },\n`
   cat += '}\n\n-- Each car\'s stock wheel parts (tyres and rims), which a set of rims replaces.\nCatalog.WHEELS = {\n'
   for (const [car, list] of Object.entries(result.wheels ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s stock rims (custom paint colours them).\nCatalog.RIMS = {\n'
