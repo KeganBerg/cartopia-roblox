@@ -192,7 +192,7 @@ function Cannery.shed(out: Out, brick: string, trim: string)
 		end
 	end
 	post(out, "CardMug", 37, 3.25, 24.4, 0.6, 0.5, "#c8372d", "SmoothPlastic", FINE())
-	for i, q in { { 24, 24 }, { 24, 54 }, { 38, 24 } } do
+	for i, q in { { 24, 24 }, { 13, 50 }, { 38, 24 } } do
 		post(out, "ShedLampCord", q[1], 15.2, q[2], 9.8, 0.14, "#1d1d1f", "Fabric", NEAR())
 		post(out, "ShedLampShade", q[1], 14.4, q[2], 0.9, 3.6, "#2f5a4a", "Metal", NEAR())
 		box(out, "ShedLampBulb", "Ball", q[1], 14.3, q[2], 1.1, 1.1, 1.1, "#fff1cf", "Neon", NEAR({ lamp = "#ffdf9e", light = { range = 32, brightness = if i < 3 then 1.1 else 0.7, colour = "#ffdca0" } }))

@@ -1614,8 +1614,9 @@ function Places.point(place: any, p: { number }): (number, number, number)
 	return place.a + p[1] * c + p[3] * s, place.b - p[1] * s + p[3] * c, p[2] + (place.y or WALK)
 end
 -- (Out in the streets: Steele's gates, where the race in the Tomorrow ends, the show's stage, and
--- where she waits on Main Street to go home. a, b, y.)
-local CLUE_AT: { [string]: { number } } = { gates = { -598, -254, 0 }, square = { -5, -82, 0 }, stage = { 0, 15, WALK }, start = { 82, 5, 0 }, neon = { Places.NEON.a, Places.NEON.b - 2, WALK }, sapling = { Places.SAPLING.a, Places.SAPLING.b, 0.55 }, cement = { Places.CEMENT.a, Places.CEMENT.b, 0.55 } }
+-- where she waits on Main Street to go home. The stage's is beside the banner's tower, not behind
+-- it. a, b, y.)
+local CLUE_AT: { [string]: { number } } = { gates = { -598, -254, 0 }, square = { -5, -82, 0 }, stage = { 6.5, 14, WALK }, start = { 82, 5, 0 }, neon = { Places.NEON.a, Places.NEON.b - 2, WALK }, sapling = { Places.SAPLING.a, Places.SAPLING.b, 0.55 }, cement = { Places.CEMENT.a, Places.CEMENT.b, 0.55 } }
 Places.CLUE_ROOMS = CLUE_IN
 function Places.clue(what: string): (number?, number?, number?)
 	local at = CLUE_AT[what]
