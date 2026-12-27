@@ -21,10 +21,6 @@ local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
 
 local Auras = {}
 
-local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
-local FIRE = "rbxasset://textures/particles/fire_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-local GLOW = "rbxasset://textures/particles/forcefield_glow_main.dds"
 
 -- How near another player must be for their aura to be drawn (studs; Saver: NEAR_SAVER).
 local NEAR = 140
@@ -53,6 +49,7 @@ export type Emit = {
 	fadeKeys: { { number } }?, -- or its own { time, transparency } keys
 	sizeKeys: { { number } }?, -- size over life as { time, share of size[1] } keys
 	flip: number?, -- frames a second, for a flipbook picture (a leaf or petal tumbling)
+	along: boolean?, -- its top points the way it flies (a wing's feathers)
 }
 -- A glowing ring (y from the root, radius) as two curved beams. tilt: degrees off flat; spin:
 -- turns a second (a tilted ring spinning wobbles like a gyroscope).
@@ -78,6 +75,7 @@ export type Look = {
 	bolts: Bolts?,
 	crown: Crown?,
 	trail: { width: number, life: number, colors: { string } }?,
+	floor: string?, -- the picture of its ring on the ground (default: FLOORS, then "ringstar")
 	icon: string?, -- its picture (an AuraTextures key) for the Lucky Roll menu's orb
 }
 
@@ -85,11 +83,12 @@ local V = Vector3.new
 local FEET = -2.9
 -- Joints in a lightning bolt (so BOLT_POINTS - 1 beams).
 local BOLT_POINTS = 6
-local SHOCK = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 -- The auras' own pictures (tools/auratex, see Shared.AuraTextures), named by key.
 local LEAF, PETAL, SNOW, BUBBLE, STAR, EMBER = "leaf", "petal", "snowflake", "bubble", "star", "ember"
 local WISP, ARC, RING, NEBULA = "wisp", "arc", "ring", "nebula"
 local DROP, FEATHER, SHARD = "drop", "feather", "shard"
+local SPARK, FIRE, SMOKE, GLOW, SHOCK = "spark", "flame", "puff", "glow", "shock"
+local COIN, CONFETTI = "coin", "confetti"
 local BOLT, PEBBLE = "bolt", "pebble"
 local DIAL, HOUR, MINUTE = "clockdial", "clockhour", "clockminute"
 local LENS, RAILS = "lens", "rails"
@@ -224,7 +223,7 @@ Auras.LOOKS = {
 		icon = ARC,
 		emit = {
 			-- A little dark storm cloud churning over the head.
-			{ at = V(0, 4.4, 0), tex = NEBULA, rate = 3, life = { 1.8, 2.4 }, speed = { 0.2, 0.5 }, spread = 180, size = { 3, 3.6 }, spin = 20, colors = { "#7a8098", "#4d5370" }, locked = true },
+			{ at = V(0, 4.4, 0), tex = SMOKE, rate = 3, life = { 1.8, 2.4 }, speed = { 0.2, 0.5 }, spread = 180, size = { 5, 5.8 }, spin = 6, colors = { "#7a8098", "#4d5370" }, locked = true },
 			-- Crackles of electricity jumping over the body.
 			{ at = V(0, 0, 0), tex = ARC, rate = 7, life = { 0.12, 0.2 }, speed = { 0, 0 }, size = { 3, 3.4 }, light = 1, spin = 1, colors = { "#ffffff", "#a9b8ff" }, locked = true },
 			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 0.6, 0.9 }, speed = { 0, 0 }, size = { 5, 6 }, light = 0.5, colors = { "#7d8cff" }, locked = true },
@@ -361,7 +360,7 @@ Auras.LOOKS = {
 		icon = DROP,
 		emit = {
 			-- A grey cloud over the head, raining on them, and the splashes at their feet.
-			{ at = V(0, 3.8, 0), tex = NEBULA, rate = 4, life = { 2, 2.6 }, speed = { 0.1, 0.3 }, spread = 180, size = { 4, 4.6 }, spin = 15, colors = { "#9aa6b8", "#6d788b" }, locked = true },
+			{ at = V(0, 3.8, 0), tex = SMOKE, rate = 4, life = { 2, 2.6 }, speed = { 0.1, 0.3 }, spread = 180, size = { 6, 6.8 }, spin = 6, colors = { "#9aa6b8", "#6d788b" }, locked = true },
 
 			{ at = V(0, FEET + 0.05, 0), tex = RING, rate = 5, life = { 0.35, 0.45 }, speed = { 0.01, 0.01 }, size = { 0.3, 2.2 }, light = 0.2, colors = { "#cfe3ff" }, locked = true, flat = true, fade = { 0.2, 0.3, 0.6, 1 } },
 		},
@@ -440,7 +439,7 @@ Auras.LOOKS = {
 				emit = {
 					{ at = V(0, 0, 0), tex = GLOW, rate = 30, life = { 0.14, 0.18 }, speed = { 0, 0 }, size = { 1.2, 0.9 }, light = 1, colors = { "#ffffff" } },
 					{ at = V(0, 0, 0), tex = STAR, rate = 30, life = { 0.9, 1.3 }, speed = { 0, 0.2 }, spread = 180, size = { 0.5, 0 }, light = 0.9, spin = 90, colors = { "#ffffff", "#4fc3ff", "#1e5bd9" } },
-					{ at = V(0, 0, 0), tex = SMOKE, rate = 10, life = { 0.8, 1 }, speed = { 0, 0.1 }, size = { 0.8, 1.6 }, light = 0.6, colors = { "#bfe8ff", "#4fc3ff" } },
+					{ at = V(0, 0, 0), tex = SMOKE, rate = 22, life = { 0.8, 1 }, speed = { 0, 0.1 }, size = { 0.9, 1.7 }, spin = 40, light = 0.5, fade = { 1, 0.7, 0.8, 1 }, colors = { "#bfe8ff", "#4fc3ff" } },
 				},
 			},
 		},
@@ -471,11 +470,11 @@ Auras.LOOKS = {
 		emit = {
 			-- Flames licking up the body and glowing feathers drifting down.
 			{ at = V(0, -2, 0), tex = FIRE, rate = 10, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 25, size = { 1.6, 0.3 }, light = 0.8, colors = { "#ffe14d", "#ff6a00", "#ff2d1a" } },
-			{ at = V(0, 3, 0), tex = FEATHER, rate = 3, life = { 2.4, 3 }, speed = { 0.5, 1.2 }, spread = 70, size = { 0.7, 0.6 }, accel = V(0, -1.2, 0), drag = 0.8, spin = 60, light = 0.9, colors = { "#fff3a0", "#ff8a1f", "#ff2d1a" } },
+			{ at = V(0, 3, 0), tex = FEATHER, rate = 3, life = { 2.4, 3 }, speed = { 0.5, 1.2 }, spread = 70, size = { 0.7, 0.6 }, accel = V(0, -1.2, 0), drag = 0.8, spin = 60, light = 0.35, colors = { "#fff3a0", "#ff8a1f", "#ff2d1a" } },
 			disc({ "#ff6a00" }, 6, 0.8),
 			-- Two wings of fire: feathers thrown up off the shoulders and swept out to the sides.
-			{ at = V(-0.8, 1.6, 0.6), tex = FEATHER, rate = 12, life = { 0.6, 0.8 }, speed = { 3, 4 }, spread = 20, size = { 1.1, 0.4 }, accel = V(-9, -2, 0), light = 0.9, colors = { "#ffe14d", "#ff6a00", "#ff2d1a" } },
-			{ at = V(0.8, 1.6, 0.6), tex = FEATHER, rate = 12, life = { 0.6, 0.8 }, speed = { 3, 4 }, spread = 20, size = { 1.1, 0.4 }, accel = V(9, -2, 0), light = 0.9, colors = { "#ffe14d", "#ff6a00", "#ff2d1a" } },
+			{ at = V(-0.8, 1.6, 0.6), tex = FEATHER, rate = 12, life = { 0.6, 0.8 }, speed = { 3, 4 }, spread = 20, size = { 1.1, 0.4 }, accel = V(-9, -2, 0), along = true, light = 0.35, colors = { "#ffe14d", "#ff6a00", "#ff2d1a" } },
+			{ at = V(0.8, 1.6, 0.6), tex = FEATHER, rate = 12, life = { 0.6, 0.8 }, speed = { 3, 4 }, spread = 20, size = { 1.1, 0.4 }, accel = V(9, -2, 0), along = true, light = 0.35, colors = { "#ffe14d", "#ff6a00", "#ff2d1a" } },
 		},
 		rings = { { y = 2.9, r = 0.9, width = 0.25, colors = { "#ffe14d", "#ff2d1a" } } },
 		trail = { width = 3.6, life = 1.2, colors = { "#ffe14d", "#ff2d1a" } },
@@ -489,7 +488,7 @@ Auras.LOOKS = {
 			{ at = V(0, 3.4, 1.4), tex = GLOW, rate = 2, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 3.4, 3.4 }, colors = { "#000000" }, locked = true },
 			{ at = V(0, 3.4, 1.5), tex = RING, rate = 2, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 4.6, 4.8 }, light = 1, colors = { "#fff2c0", "#ff8a1f" }, locked = true },
 			{ at = V(0, 3.4, 1.6), tex = STAR, rate = 1.5, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 8, 9 }, spin = 10, light = 1, colors = { "#ffcf6e", "#ff3d00" }, locked = true },
-			{ at = V(0, 0, 0), tex = SMOKE, rate = 3, life = { 2, 2.6 }, speed = { 0.3, 0.6 }, spread = 180, size = { 3, 5 }, colors = { "#2b0010", "#000000" } },
+			{ at = V(0, 0, 0), tex = SMOKE, rate = 3, life = { 2, 2.6 }, speed = { 0.3, 0.6 }, spread = 180, size = { 3, 5 }, spin = 20, fade = { 1, 0.5, 0.6, 1 }, colors = { "#2b0010", "#000000" } },
 			disc({ "#ff3d00" }, 7, 0.6),
 		},
 		pillars = { { x = 0, z = 1.5, height = 70, width = 0.5, colors = { "#ffcf6e", "#ff3d00" } } },
@@ -540,14 +539,14 @@ Auras.LOOKS = {
 		icon = FEATHER,
 		emit = {
 			-- Light pouring off them, white feathers and stars drifting round.
-			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 1.2, 1.6 }, speed = { 0, 0 }, size = { 6, 9 }, light = 1, colors = { "#ffffff", "#ffc8ff" }, locked = true },
-			{ at = V(0, 3.4, 0), tex = FEATHER, rate = 4, life = { 2.4, 3 }, speed = { 0.5, 1 }, spread = 80, size = { 0.6, 0.5 }, accel = V(0, -0.8, 0), drag = 0.8, spin = 50, light = 1, colors = { "#ffffff", "#ffd6ff" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 1.2, 1.6 }, speed = { 0, 0 }, size = { 6, 9 }, light = 0.4, colors = { "#ffd6ff", "#ff9dff" }, locked = true },
+			{ at = V(0, 3.4, 0), tex = FEATHER, rate = 4, life = { 2.4, 3 }, speed = { 0.5, 1 }, spread = 80, size = { 0.6, 0.5 }, accel = V(0, -0.8, 0), drag = 0.8, spin = 50, light = 0.35, colors = { "#ffffff", "#ffd6ff" } },
 			{ at = V(0, 0, 0), tex = STAR, rate = 14, life = { 1.2, 1.8 }, speed = { 1, 2 }, spread = 180, size = { 0.45, 0.45 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ff4dff", "#4dd9ff", "#ffe14d" } },
 			flatRing(FEET + 0.1, 3.4, { "#ffffff", "#ff4dff" }, 1),
 			disc({ "#ff4dff" }, 9, 1),
 			-- Wings: white feathers thrown up off the shoulders and swept wide.
-			{ at = V(-0.8, 1.8, 0.6), tex = FEATHER, rate = 16, life = { 0.7, 0.9 }, speed = { 4, 5 }, spread = 25, size = { 1.3, 0.5 }, accel = V(-11, -2, 0), light = 1, colors = { "#ffffff", "#ffc8ff" } },
-			{ at = V(0.8, 1.8, 0.6), tex = FEATHER, rate = 16, life = { 0.7, 0.9 }, speed = { 4, 5 }, spread = 25, size = { 1.3, 0.5 }, accel = V(11, -2, 0), light = 1, colors = { "#ffffff", "#ffc8ff" } },
+			{ at = V(-0.8, 1.8, 0.6), tex = FEATHER, rate = 16, life = { 0.7, 0.9 }, speed = { 4, 5 }, spread = 25, size = { 1.3, 0.5 }, accel = V(-11, -2, 0), along = true, light = 0.1, colors = { "#ffffff", "#ffc8ff" } },
+			{ at = V(0.8, 1.8, 0.6), tex = FEATHER, rate = 16, life = { 0.7, 0.9 }, speed = { 4, 5 }, spread = 25, size = { 1.3, 0.5 }, accel = V(11, -2, 0), along = true, light = 0.1, colors = { "#ffffff", "#ffc8ff" } },
 		},
 		rings = {
 			{ y = 2.9, r = 1, width = 0.3, colors = { "#ffffff", "#ff4dff" } },
@@ -574,9 +573,9 @@ Auras.LOOKS = {
 		blurb = "The Sky Climb's prize: a cloud underfoot, gold feathers rising into the blue",
 		icon = FEATHER,
 		emit = {
-			{ at = V(0, FEET + 0.3, 0), tex = WISP, rate = 3, life = { 1.6, 2.2 }, speed = { 0.2, 0.5 }, spread = 70, size = { 3.2, 4.4 }, light = 0.4, spin = 30, colors = { "#ffffff", "#e3f2ff" } },
+			{ at = V(0, FEET + 0.3, 0), tex = SMOKE, rate = 5, life = { 1.6, 2.2 }, speed = { 0.5, 1 }, spread = 85, size = { 1.6, 2.6 }, light = 0.2, spin = 30, fade = { 1, 0.4, 0.5, 1 }, colors = { "#ffffff", "#e3f2ff" } },
 			{ at = V(0, FEET + 0.2, 0), tex = WISP, rate = 1.5, life = { 1.8, 2.4 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, light = 0.35, colors = { "#ffffff", "#cfe8ff" }, locked = true, flat = true, spin = 25 },
-			{ at = V(0, -1, 0), tex = FEATHER, rate = 5, life = { 1.8, 2.4 }, speed = { 1.5, 2.5 }, spread = 35, size = { 0.55, 0.4 }, accel = V(0, 1.2, 0), drag = 0.7, spin = 60, light = 0.9, colors = { "#fff3c4", "#ffd54f" } },
+			{ at = V(0, -1, 0), tex = FEATHER, rate = 5, life = { 1.8, 2.4 }, speed = { 1.5, 2.5 }, spread = 35, size = { 0.55, 0.4 }, accel = V(0, 1.2, 0), drag = 0.7, spin = 60, light = 0.35, colors = { "#fff3c4", "#ffd54f" } },
 			{ at = V(0, 0, 0), tex = STAR, rate = 6, life = { 1, 1.4 }, speed = { 0.5, 1.2 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe082" } },
 			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.2, 1.6 }, speed = { 0, 0 }, size = { 5, 6.5 }, light = 0.6, colors = { "#bfe3ff", "#ffffff" }, locked = true },
 			flatRing(FEET + 0.08, 2.8, { "#ffffff", "#ffd54f" }, 0.9),
@@ -630,10 +629,10 @@ Auras.LOOKS = {
 		blurb = "Carnival Lights: marquee bulbs turning round you, confetti falling",
 		icon = STAR,
 		emit = {
-			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#ff3b4e" } },
-			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#ffd23a" } },
-			{ at = V(0, 2.6, 0), tex = PETAL, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#3ac6d1" } },
-			{ at = V(0, 2.6, 0), tex = PETAL, rate = 1.5, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#8a4fd8" } },
+			{ at = V(0, 2.6, 0), tex = CONFETTI, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#ff3b4e" } },
+			{ at = V(0, 2.6, 0), tex = CONFETTI, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#ffd23a" } },
+			{ at = V(0, 2.6, 0), tex = CONFETTI, rate = 2, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#3ac6d1" } },
+			{ at = V(0, 2.6, 0), tex = CONFETTI, rate = 1.5, life = { 2.2, 2.8 }, speed = { 1.5, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -1.6, 0), spin = 160, drag = 1.2, flip = 12, colors = { "#8a4fd8" } },
 			{ at = V(0, 0, 0), tex = GLOW, rate = 3, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6.2 }, light = 0.45, colors = { "#ffcf6a" }, locked = true },
 			disc({ "#ffb03a" }, 6.5, 0.5),
 		},
@@ -684,7 +683,7 @@ Auras.LOOKS = {
 		blurb = "Frostbite Frenzy: a blizzard of snowflakes and ice",
 		icon = SNOW,
 		emit = {
-			{ at = V(0, 3.4, 0), tex = SNOW, rate = 9, life = { 2.4, 3 }, speed = { 0.3, 0.8 }, spread = 70, size = { 0.5, 0.4 }, accel = V(0, -1.4, 0), spin = 60, light = 0.5, colors = { "#ffffff", "#c8ecff" } },
+			{ at = V(0, 3.4, 0), tex = SNOW, rate = 6, life = { 2.4, 3 }, speed = { 1.4, 2.8 }, drag = 1, spread = 75, size = { 0.5, 0.4 }, accel = V(0, -1.4, 0), spin = 60, light = 0.5, colors = { "#ffffff", "#c8ecff" } },
 			{ at = V(0, FEET + 0.2, 0), tex = SHARD, rate = 5, life = { 0.8, 1.2 }, speed = { 1, 2 }, spread = 30, size = { 0.6, 0.2 }, light = 0.7, colors = { "#e8f8ff", "#7fd8ff" } },
 			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.5, life = { 1.4, 1.8 }, speed = { 0.01, 0.01 }, size = { 5, 6.5 }, light = 0.3, colors = { "#e8f8ff" }, locked = true, flat = true, spin = 200 },
 			disc({ "#7fd8ff" }, 7, 0.6),
@@ -743,6 +742,7 @@ Auras.LOOKS = {
 			{ at = V(0, FEET + 0.3, 0), tex = SPARK, rate = 16, life = { 1.4, 2 }, speed = { 1.5, 3 }, spread = 40, size = { 0.35, 0.1 }, accel = V(0, 1.6, 0), drag = 0.5, light = 1, colors = { "#fff6c8", "#ffcf4a" } },
 			{ at = V(0, 3.4, 0), tex = STAR, rate = 6, life = { 1.6, 2.2 }, speed = { 0.3, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, accel = V(0, -1.4, 0), light = 1, colors = { "#ffffff", "#ffd54a" } },
 			{ at = V(0, FEET + 0.1, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0.2 }, spread = 0, size = { 2.4, 3.6 }, light = 0.6, colors = { "#ffcf4a" }, fade = { 0.6, 0.8, 0.9, 1 } },
+			{ at = V(0, 3.4, 0), tex = COIN, rate = 2, life = { 1.6, 2 }, speed = { 0.4, 1 }, spread = 90, size = { 0.3, 0.28 }, accel = V(0, -3.5, 0), drag = 0.4, spin = 60, flip = 14, light = 0.2, colors = { "#ffe07a", "#ffc02e" } },
 			flatRing(FEET + 0.06, 2.5, { "#fff3b0", "#ffb300" }, 0.9),
 			disc({ "#ffcf4a" }, 7, 0.6),
 		},
@@ -910,10 +910,10 @@ Auras.LOOKS = {
 	midas = {
 		colors = { "#fff6d0", "#ffc94a", "#8a5a00" },
 		blurb = "Midas: gold coins tumbling round you, a gold sheen lifting off the ground and a ring of polished gold",
-		icon = RING,
+		icon = COIN,
 		emit = {
-			-- Coins: little gold rings flipping over as they fall.
-			{ at = V(0, 3.6, 0), tex = RING, rate = 7, life = { 1.4, 1.8 }, speed = { 0.4, 1 }, spread = 70, size = { 0.42, 0.38 }, accel = V(0, -5, 0), drag = 0.3, spin = 260, light = 1, colors = { "#fff1b0", "#ffc94a", "#d99a00" } },
+			-- Coins: gold coins turning over as they fall.
+			{ at = V(0, 3.6, 0), tex = COIN, rate = 7, life = { 1.4, 1.8 }, speed = { 0.4, 1 }, spread = 70, size = { 0.42, 0.38 }, accel = V(0, -5, 0), drag = 0.3, spin = 60, flip = 16, light = 0.2, colors = { "#ffe07a", "#ffc02e" } },
 			-- The sheen: gold glints lifting off the ground.
 			{ at = V(0, FEET + 0.2, 0), tex = SHARD, rate = 8, life = { 1, 1.4 }, speed = { 1, 2 }, spread = 30, size = { 0.3, 0.05 }, accel = V(0, 1.5, 0), light = 1, colors = { "#fffbe6", "#ffd54f" } },
 			{ at = V(0, 0.6, 0), tex = STAR, rate = 3, life = { 1, 1.4 }, speed = { 0.1, 0.3 }, spread = 180, size = { 0.3, 0.05 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe08a" } },
@@ -939,7 +939,7 @@ Auras.LOOKS = {
 		emit = {
 			{ at = V(0, -2.4, 0), tex = FIRE, rate = 14, life = { 0.6, 0.9 }, speed = { 2, 3.5 }, spread = 25, size = { 1.8, 0.3 }, light = 0.9, colors = { "#ffd166", "#ff3d00", "#8a0000" } },
 			{ at = V(0, -2.4, 0), tex = EMBER, rate = 22, life = { 1.4, 2 }, speed = { 2, 5 }, spread = 50, size = { 0.5, 0.1 }, accel = V(0, 4, 0), drag = 0.6, light = 1, colors = { "#fff1a8", "#ff8a1a", "#ff2d00" } },
-			{ at = V(0, -1, 0), tex = SMOKE, rate = 4, life = { 1.8, 2.4 }, speed = { 1, 2 }, spread = 30, size = { 2, 4 }, accel = V(0, 1.5, 0), colors = { "#3a0a06", "#0a0000" } },
+			{ at = V(0, -1, 0), tex = SMOKE, rate = 4, life = { 1.8, 2.4 }, speed = { 1, 2 }, spread = 30, size = { 2, 4 }, accel = V(0, 1.5, 0), spin = 20, fade = { 1, 0.45, 0.6, 1 }, colors = { "#3a0a06", "#0a0000" } },
 			flatRing(FEET + 0.06, 3, { "#ff8a1a", "#ff2d00" }, 1),
 			disc({ "#ff3d00" }, 9, 0.9),
 		},
@@ -982,7 +982,7 @@ Auras.LOOKS = {
 		blurb = "Frostfall Cavern's cold: ice crystals, a blizzard and a frozen pillar",
 		icon = SHARD,
 		emit = {
-			{ at = V(0, 3.6, 0), tex = SNOW, rate = 14, life = { 2.4, 3 }, speed = { 0.4, 1 }, spread = 80, size = { 0.55, 0.4 }, accel = V(0, -1.4, 0), spin = 60, light = 0.6, colors = { "#ffffff", "#c8ecff" } },
+			{ at = V(0, 3.6, 0), tex = SNOW, rate = 9, life = { 2.4, 3 }, speed = { 1.6, 3.2 }, drag = 1, spread = 80, size = { 0.55, 0.4 }, accel = V(0, -1.4, 0), spin = 60, light = 0.6, colors = { "#ffffff", "#c8ecff" } },
 			{ at = V(0, FEET + 0.2, 0), tex = SHARD, rate = 9, life = { 0.9, 1.3 }, speed = { 1.5, 3 }, spread = 30, size = { 0.8, 0.2 }, light = 0.9, colors = { "#ffffff", "#7fe3ff" } },
 			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 2, life = { 1.6, 2 }, speed = { 0.01, 0.01 }, size = { 6, 8 }, light = 0.4, colors = { "#e8f8ff" }, locked = true, flat = true, spin = 200 },
 			flatRing(FEET + 0.06, 3, { "#ffffff", "#7fe3ff" }, 1),
@@ -1094,8 +1094,8 @@ Auras.LOOKS = {
 		icon = STAR,
 		emit = {
 			-- Confetti: gold and royal blue, tumbling down round you.
-			{ at = V(0, 4.2, 0), tex = SHARD, rate = 9, life = { 1.8, 2.4 }, speed = { 1, 2.5 }, spread = 70, size = { 0.32, 0.28 }, accel = V(0, -3, 0), drag = 0.7, spin = 160, light = 0.8, colors = { "#ffe066", "#ffc93a" } },
-			{ at = V(0, 4.2, 0), tex = SHARD, rate = 5, life = { 1.8, 2.4 }, speed = { 1, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -3, 0), drag = 0.7, spin = -160, light = 0.7, colors = { "#6f8cff", "#1f3fae" } },
+			{ at = V(0, 4.2, 0), tex = CONFETTI, rate = 9, life = { 1.8, 2.4 }, speed = { 1, 2.5 }, spread = 70, size = { 0.32, 0.28 }, accel = V(0, -3, 0), drag = 0.7, spin = 90, flip = 16, light = 0.1, colors = { "#ffe066", "#ffc93a" } },
+			{ at = V(0, 4.2, 0), tex = CONFETTI, rate = 5, life = { 1.8, 2.4 }, speed = { 1, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -3, 0), drag = 0.7, spin = 90, flip = 16, light = 0.1, colors = { "#6f8cff", "#1f3fae" } },
 			-- Twinkles in the light round you.
 			{ at = V(0, 0.4, 0), tex = STAR, rate = 7, life = { 0.8, 1.2 }, speed = { 0.3, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#fff2a8" } },
 			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6 }, light = 0.45, colors = { "#ffd95a" }, locked = true },
@@ -1370,7 +1370,7 @@ Auras.LOOKS = {
 		icon = LENS,
 		emit = {
 			-- The track (no spin: each copy lies exactly on the last) and its green glow on the ground.
-			{ at = V(0, FEET + 0.1, 0), tex = RAILS, rate = 1.5, life = { 1.3, 1.5 }, speed = { 0.01, 0.01 }, size = { 7.4, 7.4 }, light = 0.15, colors = { "#eef4f6" }, locked = true, flat = true },
+			{ at = V(0, FEET + 0.1, 0), tex = RAILS, rate = 1.5, life = { 1.3, 1.5 }, speed = { 0.01, 0.01 }, size = { 7.4, 7.4 }, light = 0, colors = { "#eef4f6" }, locked = true, flat = true },
 			disc({ "#1fd873" }, 7.5, 0.55),
 			-- Sparks off the rail, a glint at a time, and a wisp of tunnel steam.
 			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 7, life = { 0.7, 1.1 }, speed = { 1.2, 2.6 }, spread = 70, size = { 0.28, 0.28 }, sizeKeys = TWINKLE, accel = V(0, -1.4, 0), light = 1, colors = { "#ffffff", "#ffe2a0" } },
@@ -1427,7 +1427,7 @@ Auras.LOOKS = {
 		emit = {
 			-- The halo's glow and the snow sifting down out of it.
 			{ at = V(0, 2.55, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 1.4, 1.7 }, light = 0.5, colors = { "#c8f4ff" }, locked = true },
-			{ at = V(0, 2.6, 0), tex = SNOW, rate = 10, life = { 2.2, 2.8 }, speed = { 0.2, 0.6 }, spread = 70, size = { 0.45, 0.3 }, accel = V(0, -1.1, 0), spin = 50, drag = 0.6, light = 0.7, colors = { "#ffffff", "#d8f6ff" } },
+			{ at = V(0, 2.6, 0), tex = SNOW, rate = 7, life = { 2.2, 2.8 }, speed = { 1.4, 2.6 }, spread = 75, size = { 0.45, 0.3 }, accel = V(0, -1.1, 0), spin = 50, drag = 1, light = 0.7, colors = { "#ffffff", "#d8f6ff" } },
 			-- The halo itself: a crisp ring of light level over your head, bright enough for noon.
 			flatRing(2.55, 1.25, { "#ffffff", "#d8f8ff" }, 1),
 			flatRing(2.7, 0.95, { "#a8f0ff", "#3d7cff" }, 0.9),
@@ -1562,7 +1562,6 @@ Auras.LOOKS = {
 	taillights = {
 		colors = { "#fff1e6", "#ff2a3a", "#1a0f24" },
 		blurb = "Tail Lights: red streaks circling you like a night race, a headlight glow and sparks off the road",
-		icon = GLOW,
 		emit = {
 			{ at = V(0, 0.3, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 6, 7.5 }, light = 0.5, colors = { "#ff5a4a" }, locked = true },
 			-- Sparks thrown off the road surface.
@@ -1588,12 +1587,12 @@ Auras.LOOKS = {
 	abyssal = {
 		colors = { "#efe0ff", "#b45bff", "#14061f" },
 		blurb = "Abyssal: the Endless Depths' dark pooling round you, violet motes rising and lost lanterns circling",
-		icon = GLOW,
+		icon = NEBULA,
 		emit = {
 			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 5.5, 7 }, light = 0.35, colors = { "#7a2fc4" }, locked = true },
 			-- Motes drifting up out of the dark at your feet.
 			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 6, life = { 1.4, 2 }, speed = { 0.6, 1.4 }, spread = 40, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, accel = V(0, 1.2, 0), light = 1, colors = { "#efe0ff", "#b45bff" } },
-			{ at = V(0, FEET + 0.1, 0), tex = SMOKE, rate = 3, life = { 1.8, 2.4 }, speed = { 0.2, 0.5 }, spread = 80, size = { 2.4, 3.6 }, light = 0.1, colors = { "#3a1060", "#14061f" } },
+			{ at = V(0, FEET + 0.08, 0), tex = NEBULA, rate = 2, life = { 1.8, 2.4 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, spin = 40, light = 0.1, colors = { "#3a1060", "#14061f" }, locked = true, flat = true },
 			flatRing(FEET + 0.06, 2.8, { "#efe0ff", "#b45bff" }, 0.8),
 			disc({ "#3a1060" }, 8, 0.5),
 		},
@@ -1639,7 +1638,7 @@ Auras.LOOKS = {
 		emit = {
 			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 6, 7.6 }, light = 0.45, colors = { "#ff9a3c", "#5a2a9a" }, locked = true },
 			-- The dark at its heart, pooling at your feet.
-			{ at = V(0, FEET + 0.1, 0), tex = SMOKE, rate = 4, life = { 1.6, 2.2 }, speed = { 0.2, 0.5 }, spread = 80, size = { 2.6, 3.8 }, light = 0.05, colors = { "#2a1040", "#0a0414" } },
+			{ at = V(0, FEET + 0.08, 0), tex = NEBULA, rate = 2, life = { 1.8, 2.4 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, spin = 40, light = 0.1, colors = { "#2a1040", "#0a0414" }, locked = true, flat = true },
 			-- Sparks falling in.
 			{ at = V(0, 3, 0), tex = STAR, rate = 7, life = { 1.1, 1.6 }, speed = { 0.4, 1.2 }, spread = 180, size = { 0.36, 0.36 }, sizeKeys = TWINKLE, accel = V(0, -4, 0), light = 1, colors = { "#ffffff", "#ffd08a" } },
 			{ at = V(0, 0, 0), tex = STAR, rate = 5, life = { 0.8, 1.2 }, speed = { 0.6, 1.6 }, spread = 180, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, light = 1, colors = { "#fff4dc", "#b98aff" } },
@@ -1695,6 +1694,96 @@ for k = 0, 7 do
 	table.insert(Auras.LOOKS.flamering.emit, { at = V(math.cos(a) * 2.3, FEET, math.sin(a) * 2.3), tex = FIRE, rate = 3, life = { 0.6, 0.9 }, speed = { 2, 3 }, spread = 10, size = { 1.3, 0.3 }, light = 0.7, colors = { "#ffcf40", "#ff3d00" } })
 end
 
+-- The ring on the ground round the feet: a picture lying flat, its marks saying what the aura is
+-- made of. (A beam always faces the camera, so one down there stood on edge, half in the ground.)
+local FLOORS: { [string]: string } = {
+	flamering = "ringfire",
+	hellfire = "ringfire",
+	ev_inferno = "ringfire",
+	streakflame = "ringfire",
+	solarflare = "ringfire",
+	scrapsparks = "ringfire",
+	ev_frost = "ringfrost",
+	permafrost = "ringfrost",
+	frosthalo = "ringfrost",
+	brass = "ringgear",
+	steelstorm = "ringgear",
+	sewerglow = "ringwave",
+	toxic = "ringwave",
+	tidecaller = "ringwave",
+	undertow = "ringwave",
+	deepglow = "ringwave",
+	thunder = "ringbolt",
+	ev_storm = "ringbolt",
+	staticfield = "ringbolt",
+	stormeye = "ringbolt",
+	blossom = "ringpetal",
+	taillights = "ringroad",
+}
+-- Two copies are out at a time, one fading in as the other fades out. The picture repeats every 30
+-- degrees and turns 30 degrees a second, so the new copy lands exactly on the old one.
+local function floorRing(tex: string, r: Ring): Emit
+	local s = r.r * 2 / 0.74
+	return { at = V(0, FEET + 0.1, 0), tex = tex, rate = 1, life = { 2, 2 }, speed = { 0.01, 0.01 }, size = { s, s }, light = 0.5, colors = r.colors, locked = true, flat = true, turn = if (r.spin or 0) < 0 then -30 else 30, fadeKeys = { { 0, 1 }, { 0.5, 0 }, { 1, 1 } } }
+end
+local function onFloor(y: number): boolean
+	return y < FEET + 0.35
+end
+for id, look in Auras.LOOKS do
+	local kept: { Ring } = {}
+	local floors: { Emit } = {}
+	for _, r in (look.rings or {}) :: { Ring } do
+		if onFloor(r.y) and math.abs(r.tilt or 0) <= 10 then
+			-- (A second ring down there is a plain fine one, so the two don't fight.)
+			table.insert(floors, floorRing(if #floors == 0 then look.floor or FLOORS[id] or "ringstar" else RING, r))
+		else
+			table.insert(kept, r)
+		end
+	end
+	-- Lights left behind by something flying round: many at once in one spot, each only a part of the
+	-- light, or they add up to a flat white blob.
+	for _, o in (look.orbits or {}) :: { Orbit } do
+		for _, e in o.emit do
+			local over = e.rate * (e.life[1] + e.life[2]) / 2
+			if e.tex == GLOW and over > 1.5 and not e.fade then
+				local a = 1.3 / over
+				e.fade = { 1, 1 - a, 1 - a * 0.8, 1 }
+				e.light = math.min(e.light or 0, 0.7)
+			elseif e.tex == SNOW then
+				e.light = 0.2
+			end
+		end
+	end
+	local emit: { Emit } = {}
+	for _, e in look.emit do
+		if e.tex == SNOW then
+			-- (Snow is white already: lit from within, a flurry of it is one white patch.)
+			e.light = 0.2
+		end
+		local lying = e.flat == true and e.locked == true
+		-- The drawn ring takes the place of the plain glowing one under it.
+		local plain = lying and e.tex == RING and onFloor(e.at.Y) and e.size[2] < e.size[1] * 1.1
+		if not (plain and #floors > 0) then
+			if e.tex == GLOW and e.locked and not e.flat then
+				e.light = math.min(e.light or 0, 0.6)
+			end
+			if lying then
+				-- Light on the ground keeps its colour (full light bleaches it white in the day).
+				e.light = math.min(e.light or 0, if e.turn then 0.7 else 0.5)
+				if e.tex == GLOW and not e.fade then
+					e.fade = { 1, 0.5, 0.6, 1 }
+				end
+			end
+			table.insert(emit, e)
+		end
+	end
+	for _, e in floors do
+		table.insert(emit, e)
+	end
+	look.emit = emit
+	look.rings = if #kept > 0 then kept else nil
+end
+
 local function seq(colors: { string }): ColorSequence
 	if #colors == 1 then
 		return ColorSequence.new(Color3.fromHex(colors[1]))
@@ -1706,6 +1795,14 @@ local function seq(colors: { string }): ColorSequence
 	return ColorSequence.new(keys)
 end
 Auras.seq = seq
+
+local function reversed(colors: { string }): { string }
+	local out = {}
+	for i = #colors, 1, -1 do
+		table.insert(out, colors[i])
+	end
+	return out
+end
 
 local FADE = { 1, 0.2, 0.35, 1 }
 local function fade(f: { number }?): NumberSequence
@@ -1722,27 +1819,56 @@ local function attach(root: BasePart, name: string, at: Vector3): Attachment
 end
 
 -- Roblox's own pictures standing in for the auras' until those are uploaded.
+local OLD_SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local OLD_SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local OLD_GLOW = "rbxasset://textures/particles/forcefield_glow_main.dds"
+local OLD_SHOCK = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 Auras.STAND_IN = {
-	leaf = SPARK,
-	petal = SPARK,
-	snowflake = SPARK,
-	bubble = GLOW,
-	star = SPARK,
-	ember = SPARK,
-	wisp = SMOKE,
-	arc = SPARK,
-	ring = GLOW,
-	nebula = SMOKE,
-	beam = "",
-	clockdial = GLOW,
+	leaf = OLD_SPARK,
+	petal = OLD_SPARK,
+	snowflake = OLD_SPARK,
+	bubble = OLD_GLOW,
+	star = OLD_SPARK,
+	spark = OLD_SPARK,
+	ember = OLD_SPARK,
+	flame = "rbxasset://textures/particles/fire_main.dds",
+	wisp = OLD_SMOKE,
+	puff = OLD_SMOKE,
+	arc = OLD_SPARK,
+	ring = OLD_SHOCK,
+	shock = OLD_SHOCK,
+	glow = OLD_GLOW,
+	nebula = OLD_SMOKE,
+	drop = OLD_SPARK,
+	feather = OLD_SPARK,
+	shard = OLD_SPARK,
+	coin = OLD_SPARK,
+	bolt = OLD_SPARK,
+	pebble = OLD_SPARK,
+	confetti = OLD_SPARK,
+	clockdial = OLD_GLOW,
 	clockhour = "",
 	clockminute = "",
-	drop = SPARK,
-	feather = SPARK,
-	shard = SPARK,
-	lens = GLOW,
-	rails = GLOW,
+	lens = OLD_GLOW,
+	rails = OLD_GLOW,
 } :: { [string]: string }
+-- (Every ring on the ground: ringstar, ringfire, ...)
+local function standIn(tex: string): string
+	return Auras.STAND_IN[tex] or (if string.sub(tex, 1, 4) == "ring" then OLD_SHOCK else tex)
+end
+-- A beam's own picture (laid down it, top at Attachment0), or false until it's uploaded.
+local function dress(b: Beam, key: string, speed: number, length: number): boolean
+	b.LightInfluence = 0
+	local pic = AuraTextures[key]
+	if not pic or pic.id == 0 then
+		return false
+	end
+	Pictures.set(b, "Texture", pic.id)
+	b.TextureMode = Enum.TextureMode.Stretch
+	b.TextureLength = length
+	b.TextureSpeed = speed
+	return true
+end
 Auras.TEXTURES = AuraTextures
 
 -- Sparks and embers are drawn a little bigger than listed so they read on a phone screen.
@@ -1757,12 +1883,17 @@ local function emitter(id: string, i: number | string, e: Emit, look: Look, thin
 			-- A 4x4 flipbook: each particle starts at its own frame and plays on.
 			p.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 			p.FlipbookMode = Enum.ParticleFlipbookMode.Loop
-			local fps = e.flip or 10
-			p.FlipbookFramerate = NumberRange.new(fps * 0.7, fps * 1.3)
-			p.FlipbookStartRandom = true
+			if e.tex == SMOKE then
+				-- A puff ages once over its life: dense, rolling open, thinning to wisps.
+				p.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+			else
+				local fps = e.flip or (if e.tex == FIRE then 18 else 10)
+				p.FlipbookFramerate = NumberRange.new(fps * 0.7, fps * 1.3)
+				p.FlipbookStartRandom = true
+			end
 		end
 	else
-		p.Texture = Auras.STAND_IN[e.tex] or e.tex
+		p.Texture = standIn(e.tex)
 	end
 	p.Rate = if e.turn then e.rate else math.max(1, e.rate * thin)
 	p.Lifetime = NumberRange.new(e.life[1], e.life[2])
@@ -1797,6 +1928,13 @@ local function emitter(id: string, i: number | string, e: Emit, look: Look, thin
 		-- Facing along its (upward) motion: flat on the ground.
 		p.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
 	end
+	if e.tex == FIRE then
+		-- Flames lick up over the body, not inside it.
+		p.ZOffset = 1.4
+	end
+	if e.along then
+		p.Orientation = Enum.ParticleOrientation.VelocityParallel
+	end
 	if e.spin then
 		p.RotSpeed = NumberRange.new(-e.spin, e.spin)
 		p.Rotation = NumberRange.new(0, 360)
@@ -1810,7 +1948,10 @@ local function emitter(id: string, i: number | string, e: Emit, look: Look, thin
 		-- (Not a whole interval's wait for the first.)
 		task.defer(function()
 			if p:IsDescendantOf(workspace) then
-				p:Emit(1)
+				-- (The preview harness has no Emit.)
+				pcall(function()
+					p:Emit(1)
+				end)
 			end
 		end)
 	end
@@ -1854,8 +1995,8 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		emitter(id, i, e, look, thin, a)
 	end
 	-- Rings: each a circle of two half-circle beams, which bend out along the attachments' X axis
-	-- (turned to point along Z) by 4/3 of the radius, the cubic curve's nearest match. Each half
-	-- twice: a solid core and a wide faint glow round it.
+	-- (turned to point along Z) by 4/3 of the radius, the cubic curve's nearest match. The
+	-- second half runs back from the far side, so the light in the picture flows all the way round.
 	for ri, ring in (look.rings or {}) :: { Ring } do
 		local k = ring.r * 4 / 3
 		local f = ringFrame(ring, 0)
@@ -1866,22 +2007,24 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		table.insert(made, a0)
 		table.insert(made, a1)
 		for half = 0, 1 do
-			local s = if half == 0 then 1 else -1
-			for layer = 0, 1 do
-				local b = Instance.new("Beam")
-				b.Name = if layer == 0 then `AuraRing{ri}_{half}` else `AuraRingGlow{ri}_{half}`
+			local b = Instance.new("Beam")
+			b.Name = `AuraRing{ri}_{half}`
+			if half == 0 then
 				b.Attachment0, b.Attachment1 = a0, a1
-				b.CurveSize0, b.CurveSize1 = k * s, -k * s
-				local w = if layer == 0 then ring.width else ring.width * 2.2
-				b.Width0, b.Width1 = w, w
-				b.Segments = 16
-				b.FaceCamera = true
-				b.Color = seq(ring.colors)
-				-- A little light on the core keeps its colour (full light turns it white in daylight).
-				b.LightEmission = if layer == 0 then 0.3 else 1
-				b.Transparency = NumberSequence.new(if layer == 0 then 0 else 0.8)
-				b.Parent = a0
+			else
+				b.Attachment0, b.Attachment1 = a1, a0
 			end
+			b.CurveSize0, b.CurveSize1 = if half == 0 then k else -k, if half == 0 then -k else k
+			-- (The picture's bright thread is a tenth of its width; the rest is glow.)
+			local w = if dress(b, "ribbon", if (ring.spin or 0) < 0 then -0.35 else 0.35, 1) then ring.width * 2.6 + 0.3 else ring.width
+			b.Width0, b.Width1 = w, w
+			b.Segments = 24
+			b.FaceCamera = true
+			b.Color = seq(if half == 0 then ring.colors else reversed(ring.colors))
+			-- A little light keeps its colour (full light turns it white in daylight).
+			b.LightEmission = 0.45
+			b.Transparency = NumberSequence.new(0)
+			b.Parent = a0
 		end
 		if (ring.spin or 0) ~= 0 then
 			table.insert(anim.rings, { ring = ring, a0 = a0, a1 = a1 })
@@ -1922,12 +2065,13 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		local b = Instance.new("Beam")
 		b.Name = `AuraPillar{pi}`
 		b.Attachment0, b.Attachment1 = a0, a1
-		b.Width0, b.Width1 = pl.width, pl.width * 0.4
+		local w = if dress(b, "pillar", 0.12, math.max(1, math.round(pl.height / 25))) then pl.width * 2 + 0.3 else pl.width
+		b.Width0, b.Width1 = w, w * 0.5
 		b.FaceCamera = true
 		b.Segments = 1
 		b.Color = seq(pl.colors)
-		b.LightEmission = 1
-		b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.5, 0.75), NumberSequenceKeypoint.new(1, 1) })
+		b.LightEmission = 0.45
+		b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.05, 0.45), NumberSequenceKeypoint.new(0.5, 0.75), NumberSequenceKeypoint.new(1, 1) })
 		b.Parent = a0
 	end
 	-- Lightning: each bolt a zigzag of short beams from the storm cloud to the ground, moved and
@@ -1946,18 +2090,15 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 				local b = Instance.new("Beam")
 				b.Name = `AuraBolt{bi}_{j}`
 				b.Attachment0, b.Attachment1 = pts[j], pts[j + 1]
-				local beamPic = AuraTextures.beam
-				if beamPic and beamPic.id ~= 0 then
-					Pictures.set(b, "Texture", beamPic.id)
-					b.TextureMode = Enum.TextureMode.Stretch
-					b.Width0, b.Width1 = 0.7, 0.55
+				if dress(b, "beam", 0, 1) then
+					b.Width0, b.Width1 = 0.75, 0.75
 				else
 					b.Width0, b.Width1 = 0.26, 0.16
 				end
 				b.FaceCamera = true
 				b.Segments = 1
 				b.Color = seq(bolts.colors)
-				b.LightEmission = 1
+				b.LightEmission = 0.7
 				b.Transparency = NumberSequence.new(0)
 				b.Enabled = false
 				b.Parent = pts[j]
@@ -1968,7 +2109,53 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 	end
 	-- A crown: glowing points standing round the top of the head.
 	local crown = look.crown
-	if crown and head then
+	local spikes = AuraTextures.spike
+	if crown and head and spikes and spikes.id ~= 0 then
+		-- Points of light, tall and short in turn, on a thin band of the same light.
+		for i = 1, crown.n do
+			local a = (i - 1) / crown.n * math.pi * 2
+			local tall = if i % 2 == 1 then 1.25 else 0.85
+			local out = Vector3.new(math.cos(a), 0, math.sin(a))
+			local foot = Vector3.new(0, 0.42, 0) + out * crown.r
+			local top = attach(head, `AuraCrownTop{i}`, foot + Vector3.new(0, tall, 0) + out * tall * 0.22)
+			local base = attach(head, `AuraCrownBase{i}`, foot)
+			local b = Instance.new("Beam")
+			b.Name = `AuraCrown{i}`
+			b.Attachment0, b.Attachment1 = top, base
+			dress(b, "spike", 0, 1)
+			b.Width0, b.Width1 = 0.95, 0.95
+			b.Segments = 1
+			b.FaceCamera = true
+			b.Color = ColorSequence.new(Color3.fromHex(crown.colors[(i - 1) % #crown.colors + 1]))
+			b.LightEmission = 0.45
+			b.Transparency = NumberSequence.new(0)
+			b.Parent = top
+			table.insert(made, top)
+			table.insert(made, base)
+		end
+		local k = 4 / 3 * crown.r
+		local ends = {}
+		for e = 0, 1 do
+			local at = attach(head, `AuraCrownBand{e}`, Vector3.new(if e == 0 then crown.r else -crown.r, 0.45, 0))
+			at.CFrame = CFrame.new(at.Position) * CFrame.Angles(0, -math.pi / 2, 0)
+			ends[e] = at
+			table.insert(made, at)
+		end
+		for half = 0, 1 do
+			local b = Instance.new("Beam")
+			b.Name = `AuraCrownBand_{half}`
+			b.Attachment0, b.Attachment1 = ends[half], ends[1 - half]
+			b.CurveSize0, b.CurveSize1 = if half == 0 then k else -k, if half == 0 then -k else k
+			dress(b, "ribbon", 0.25, 1)
+			b.Width0, b.Width1 = 0.5, 0.5
+			b.Segments = 20
+			b.FaceCamera = true
+			b.Color = ColorSequence.new(Color3.fromHex(crown.colors[1]))
+			b.LightEmission = 0.45
+			b.Transparency = NumberSequence.new(0)
+			b.Parent = ends[half]
+		end
+	elseif crown and head then
 		for i = 1, crown.n do
 			local a = (i - 1) / crown.n * math.pi * 2
 			local p = Instance.new("Part")
@@ -2056,21 +2243,27 @@ function Auras.trail(id: string, seat: BasePart): { Instance }
 		return made
 	end
 	local tr = look.trail
-	local a0 = attach(seat, "AuraTrail0", Vector3.new(-tr.width / 2, -1.2, 1))
-	local a1 = attach(seat, "AuraTrail1", Vector3.new(tr.width / 2, -1.2, 1))
-	local t = Instance.new("Trail")
-	t.Name = "AuraTrail"
-	t.Attachment0, t.Attachment1 = a0, a1
-	t.Lifetime = tr.life
-	t.MinLength = 0.5
-	t.Color = seq(tr.colors)
-	t.LightEmission = 0.8
-	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
-	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
-	t.FaceCamera = false
-	t.Parent = a0
-	table.insert(made, a0)
-	table.insert(made, a1)
+	-- Three, one inside the other, each see-through: the sides fall away softly instead of ending
+	-- in a hard line.
+	for layer, share in { 1, 0.68, 0.36 } do
+		local w = tr.width * share / 2
+		local a0 = attach(seat, `AuraTrail0_{layer}`, Vector3.new(-w, -1.2 + layer * 0.02, 1))
+		local a1 = attach(seat, `AuraTrail1_{layer}`, Vector3.new(w, -1.2 + layer * 0.02, 1))
+		local t = Instance.new("Trail")
+		t.Name = "AuraTrail"
+		t.Attachment0, t.Attachment1 = a0, a1
+		t.Lifetime = tr.life
+		t.MinLength = 0.5
+		t.Color = seq(tr.colors)
+		t.LightEmission = 0.6
+		t.LightInfluence = 0
+		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.62), NumberSequenceKeypoint.new(0.5, 0.8), NumberSequenceKeypoint.new(1, 1) })
+		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
+		t.FaceCamera = false
+		t.Parent = a0
+		table.insert(made, a0)
+		table.insert(made, a1)
+	end
 	return made
 end
 

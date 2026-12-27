@@ -100,7 +100,7 @@ export function apply(web) {
     const open = 'const STYLES: Record<string, CarStyle> = {\n'
     must(trim, open, 'carTrim.ts')
     must(trim, 'ww?: boolean }', 'carTrim.ts')
-    const rows = ROLL_CARS.filter((c) => c.wheels).map((c) => `  ${c.id}: ${c.wheels},`)
+    const rows = ROLL_CARS.filter((c) => c.wheels).map((c) => `  ${c.id}: ${JSON.stringify(c.wheels)},`)
     trim = trim.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`).replace('ww?: boolean }', 'ww?: boolean; glow?: boolean }')
     write('scene/carTrim.ts', trim)
   }

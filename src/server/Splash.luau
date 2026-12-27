@@ -86,6 +86,11 @@ function Splash.start()
 	for _, id in TrophyArt.ids do
 		Pictures.offer(id)
 	end
+	for _, sheets in TrophyArt.big.ids do
+		for _, id in sheets do
+			Pictures.offer(id)
+		end
+	end
 	-- Then the Call Cards' sheets.
 	for _, id in CallCardLooks.sheets do
 		Pictures.resolve(id)
