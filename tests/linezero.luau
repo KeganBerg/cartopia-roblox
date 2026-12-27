@@ -36,7 +36,7 @@ end
 
 local function server(st, clock, opts)
 	opts = opts or {}
-	local paid, pages = {}, {}
+	local paid, pages, titles, potions = {}, {}, {}, {}
 	local s = Server.new({
 		now = function()
 			return clock.t
@@ -62,8 +62,19 @@ local function server(st, clock, opts)
 		solved = function(_, k)
 			table.insert(pages, k)
 		end,
+		title = function(_, name)
+			table.insert(titles, name)
+			return true
+		end,
+		potion = function(_, id)
+			if opts.broke then
+				return false
+			end
+			table.insert(potions, id)
+			return true
+		end,
 	})
-	return s, paid, pages
+	return s, paid, pages, titles, potions
 end
 
 local P = LineZero.places()
@@ -144,7 +155,7 @@ return function(test)
 		assert(LineZero.view(rec, MON + 7 * DAY).luggage ~= nil)
 		-- Rubbish in a record comes out clean.
 		local c = LineZero.clean({ seed = "x", solved = 3, read = { 1, "a" }, seen = 99 })
-		assert(c.seed == 0 and #c.solved == 4 and c.solved[1] == 0 and not c.read[1] and c.seen == 4)
+		assert(c.seed == 0 and #c.solved == 4 and c.solved[1] == 0 and not c.read[1] and c.seen == 5 and c.bonus == false)
 	end)
 
 	test("line zero: the board, the maps and the carriage stand on open ground", function()
@@ -414,6 +425,40 @@ return function(test)
 		assert(ok and why == nil and #paid == 1 and paid[1] == 4)
 		assert(s:view(4).track == nil and s:view(4).boards == 3 and s:view(4).solved[4])
 		assert(select(2, s:track(4, 3, pulled(3), P.levers)) == "done")
+	end)
+
+	test("line zero: the power meter's target comes from the first week's solves", function()
+		assert(LineZero.powerTarget(0) == LineZero.POWER.least and LineZero.powerTarget(4) == LineZero.POWER.least)
+		assert(LineZero.powerTarget(101) == 253)
+		assert(LineZero.POWER.from == MON + 7 * DAY)
+		local rec = LineZero.clean({ solved = { 0, 0, 0, 0 } })
+		assert(not LineZero.early(rec, true) and not LineZero.early(rec, false), "no clue solved")
+		rec.solved = { LineZero.OPENING - 5, 0, 0, 0 }
+		assert(not LineZero.early(rec, true) and LineZero.early(rec, false), "one in time")
+		rec.solved = { LineZero.OPENING, LineZero.OPENING + 9, 0, 0 }
+		assert(not LineZero.early(rec, true) and not LineZero.early(rec, false), "both too late")
+		rec.solved = { MON, MON, MON, LineZero.OPENING - 1 }
+		assert(LineZero.early(rec, true))
+		rec.solved[4] = LineZero.OPENING
+		assert(not LineZero.early(rec, true) and LineZero.early(rec, false), "the last one too late")
+	end)
+
+	test("line zero server: the full meter's potion once, First Passenger for all four in time", function()
+		local st, clock, opts = store(), { t = LineZero.OPENING - 60 }, {}
+		local s, _, _, titles, potions = server(st, clock, opts)
+		s:load(8)
+		s:load(9)
+		s:record(8).solved = { MON, MON, MON, MON }
+		assert(s:first(8) and titles[1] == LineZero.FIRST_TITLE and not s:first(9) and #titles == 1)
+		assert(not s:bonus(8), "not before the opening")
+		clock.t = LineZero.OPENING
+		assert(not s:bonus(9) and #potions == 0, "solved nothing")
+		-- One that couldn't be handed over is still owed.
+		opts.broke = true
+		assert(not s:bonus(8) and not s:record(8).bonus)
+		opts.broke = false
+		assert(s:bonus(8) and #potions == 1 and potions[1] == LineZero.POWER.potion)
+		assert(not s:bonus(8) and #potions == 1, "once")
 	end)
 
 	test("line zero: Nora's look is her own (a second one by the same key would dress her as them)", function()

@@ -68,6 +68,7 @@ local CLASS_OF_BODY = {
     ironjaw = "muscle",
     spindrift = "offroad",
     silvercomet = "super",
+    expresszero = "super",
     phantasm = "super",
     upside = "super",
     magnate = "sport",

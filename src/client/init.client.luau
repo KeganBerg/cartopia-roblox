@@ -407,6 +407,7 @@ local LATE = {
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
 	"SnowGlobes", -- Snowcrest Peaks' 25 snow globes and their counter
+	"StationThirteen", -- Ashgate, the end of Line Zero: its five rooms, once the station's open
 	"Serpent", -- the Lost Valley's temple: Pilar Sorrel, the vines, the rooms and their traps
 	"Vale", -- the Comet Vault under Hollowmere Lodge: its pins, puzzles, caves and the drive out
 	"CliffLab", -- Halloran's Lab in the south cliffs: the slate truck, its light signal, five experiments, the wheel

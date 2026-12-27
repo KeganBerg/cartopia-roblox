@@ -196,6 +196,38 @@ local CARDS = {
 	key = card(MON + 22 * DAY, nil, { MON, MON, MON, MON }, function(ctx)
 		Cards.evidenceCard(ctx, 4)
 	end),
+	gate = card(LineZero.OPENING + DAY, nil, { MON, MON, MON, MON }, function(ctx)
+		Cards.gateCard(ctx, function() end, { 3, 9, 4, 8 })
+	end),
+	gate2 = card(LineZero.OPENING + DAY, nil, { MON, MON }, function(ctx)
+		Cards.gateCard(ctx, function() end)
+	end),
+	keyopen = card(LineZero.OPENING + DAY, nil, { MON, MON, MON, MON }, function(ctx)
+		Cards.evidenceCard(ctx, 4)
+	end),
+	station = card(MON + 22 * DAY, nil, { MON, MON }, function(ctx)
+		Cards.stationCard(ctx)
+	end),
+	stationopen = card(LineZero.OPENING + DAY, nil, { MON, MON, MON, MON }, function(ctx)
+		Cards.stationCard(ctx)
+	end),
+	boardpower = card(MON + 22 * DAY, ALL, { MON, MON, MON }, function(ctx)
+		game.Workspace:SetAttribute("LineZeroPower", "1929,3210,0")
+		Cards.boardCard(ctx)
+	end),
+	boardopen = card(LineZero.OPENING + DAY, ALL, { MON, MON, MON, MON }, function(ctx)
+		game.Workspace:SetAttribute("LineZeroPower", "3400,3210,1")
+		Cards.boardCard(ctx)
+	end),
+	bonus = card(LineZero.OPENING + DAY, ALL, { MON, MON, MON, MON }, function(ctx)
+		Cards.bonusPrize(ctx, function() end)
+	end),
+	first = card(MON + 22 * DAY, ALL, { MON, MON, MON }, function(ctx)
+		Cards.prize(ctx, 4, function() end)
+	end),
+	newopen = card(LineZero.OPENING + DAY, nil, nil, function(ctx)
+		Cards.newClue(ctx.gui, ctx, 5)
+	end),
 	prize3 = card(MON, nil, nil, function(ctx)
 		Cards.prize(ctx, 3, function() end)
 	end),
@@ -291,6 +323,10 @@ for id, draw in CARDS do
 		end
 		store.useGame.setState({ level = 12 })
 		local ctx = { gui = root, open = function() end, toast = function() end }
+		-- (Set before drawing: a button's words are translated as it's made.)
+		if process.env.LANG_ID then
+			(emu.require(client.Lang)).set(process.env.LANG_ID)
+		end
 		draw(ctx)
 		Emu.resumeWaits()
 		-- (LANG_ID=es or pt: as a Spanish or Portuguese player sees it.)

@@ -123,8 +123,9 @@ return function(test)
 				assert(Places.get(k), `{p.id}: no place {k}`)
 			elseif p.how.kind == "quest" then
 				assert(quests[k], `{p.id}: no side quest {k}`)
-				-- Secrets chapter = secret quests, Side Quests chapter = the rest.
-				assert((p.chapter == "secrets") == (quests[k].secret == true), `{p.id}: wrong chapter for its quest`)
+				-- Secrets chapter = secret quests, Side Quests chapter = the rest. (The mystery's cases have
+				-- a chapter of their own.)
+				assert(p.chapter == "cases" or (p.chapter == "secrets") == (quests[k].secret == true), `{p.id}: wrong chapter for its quest`)
 			elseif p.how.kind == "key" then
 				assert(Keys.byId[k], `{p.id}: no golden key {k}`)
 			elseif p.how.kind == "rank" then

@@ -200,6 +200,12 @@ local SandglassCity = (
 		else (require :: any)("./SandglassCity")
 ) :: any
 
+local function one(name: string): any
+	if roblox then
+		return require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
 local Mansion = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Mansion"))
@@ -1865,6 +1871,33 @@ local function build(): { Quest }
 		})
 		local _ = deep
 		local _pl = PL
+	end
+	-- Station 13 (shared/StationThirteen; Kegan's approved plan and prizes, 2026-12-27): the end of
+	-- the Citywide Mystery's first case. Each room is server/StationThirteen's to call done.
+	do
+		local Station = one("StationThirteen")
+		local Rooms = one("StationRooms")
+		local function step(room: string, at: any, text: string, needs: string?, reach: number, last: boolean?): any
+			local w = Rooms.at(room, at.u, at.y, at.v)
+			return { x = w.x, y = w.y, z = w.z, band = { w.y - 9, w.y + 13 }, reach = reach, needs = if needs then Station.key(needs) else nil, hidden = true, text = text }
+		end
+		table.insert(quests, {
+			id = Station.QUEST,
+			name = "Station 13",
+			secret = true,
+			steps = {
+				step("hall", Rooms.IN.hall, "Ashgate, shut since 1978. The gate to the tracks has four wheels: everything you found points at a number in this hall.", nil, 14),
+				step("tunnel", Rooms.IN.tunnel, "The gate swings open. The live rail still sparks down there: go while its lamps are green.", "hall", 14),
+				step("train", Rooms.IN.train, "The last train, and she's rolling! Get to the driver's cab: over the roofs, and through the carriages.", "tunnel", 14),
+				step("cab", Rooms.IN.cab, "Nobody's driving. One pull on the brake, at the right moment, stops her in the hidden depot.", "train", 14),
+				step("depot", Rooms.IN.depot, "She's home. Somebody is playing a guitar down here.", "cab", 16),
+				-- (Anywhere in the depot, once Leroy's said his last: the prize comes as he gives it.)
+				step("depot", Rooms.LEROY, "The last ride is finished. The Express Zero and the Night Signal aura are yours. Case closed!", "depot", 90),
+			},
+			finish = "Secret Side Quest found!",
+			title = Station.TITLE,
+			prize = { car = "expresszero", aura = "nightsignal", coins = 500000, gems = 5000 },
+		})
 	end
 	return quests
 end

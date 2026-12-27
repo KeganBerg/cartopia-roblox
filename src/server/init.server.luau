@@ -3708,6 +3708,24 @@ do
 			warn(`Stone Serpent: {serpent}`)
 		end
 	end
+	-- Station 13, the end of the Citywide Mystery (server/StationThirteen, shared/StationThirteen): its
+	-- rooms, kept with the side quests (its quest "station13" pays the prize).
+	do
+		local okS, errS = pcall((require(script.StationThirteen) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			open = function(): boolean
+				local case = (require(script.LineZero) :: any).main
+				return case ~= nil and case:opened()
+			end,
+			seed = function(userId: number): number?
+				local case = (require(script.LineZero) :: any).main
+				return if case then case:whole(userId) else nil
+			end,
+		})
+		if not okS then
+			warn(`Station 13: {errS}`)
+		end
+	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
 	-- (its quest "manor" pays the prize).
 	do
@@ -5154,6 +5172,13 @@ do
 		end,
 		page = function(userId: number, key: string)
 			require(script.ExplorerBook).mark(userId, key)
+		end,
+		title = function(userId: number, title: string): boolean
+			local ev = (QuestHooks :: any).events
+			return ev ~= nil and ev:giveTitle(userId, title)
+		end,
+		potion = function(userId: number, id: string): boolean
+			return rolls:give(userId, id, 1)
 		end,
 	})
 	-- Storm chasing (server/Storms, rules and Kegan's approved pay in shared/Storms): probe hits,

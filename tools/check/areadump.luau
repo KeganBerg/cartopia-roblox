@@ -442,6 +442,18 @@ AREAS.linezero = {
 	end,
 }
 
+-- Station 13's five rooms (shared/StationRooms, client/StationThirteen), far under the land.
+AREAS.station13 = {
+	pieces = function()
+		local Rooms = emu.require(RS.Shared.StationRooms)
+		local out = {}
+		for id, r in Rooms.ROOMS do
+			framed(Rooms.pieces(id), out, r.x, r.y, r.z, 0)
+		end
+		return out
+	end,
+}
+
 -- The shared world the server builds (server/World): the Hub plaza and its booths, the world
 -- roads, signposts, plot fences and meadow, the stunt park, Motor Row, the Raceway.
 AREAS.world = {

@@ -148,11 +148,24 @@ LineZero.SAY = {
 	before = "Someone calling themselves The Conductor wrote to me. Clue one lands Monday.",
 	between = "Good work. The Conductor's next clue lands Monday.",
 	last = "That's all four. Now we wait for Station 13 to open.",
+	open = "Station 13 is open! Take any subway to Ashgate. All four things open its gate.",
+	closed = "The last ride is finished. Case closed. I couldn't have done it without you.",
 }
 
 -- ---------------------------------------------------------------------------------------------
 -- What a clue pays (Kegan's OK, 2026-12-27), once each.
 LineZero.PAY = { coins = 25000, gems = 250 }
+-- All four solved before Station 13 opens.
+LineZero.FIRST_TITLE = "First Passenger"
+
+-- The city's power meter: every solve in the whole game fills it a little, and if it's full when
+-- Station 13 opens, everyone who's solved a clue gets the potion (shared/RollOdds.POTIONS). How many
+-- solves fill it is set once, from how many real players solved the first clue in its first week, and
+-- the meter shows from then on. It never decides whether the station opens.
+LineZero.POWER = { from = LineZero.START + LineZero.WEEK, per = 2.5, least = 20, potion = "super" }
+function LineZero.powerTarget(first: number): number
+	return math.max(LineZero.POWER.least, math.ceil(first * LineZero.POWER.per))
+end
 
 -- ---------------------------------------------------------------------------------------------
 -- Each player's puzzles, from their seed.
@@ -514,10 +527,11 @@ export type Record = {
 	seen: number, -- the newest clue whose NEW CLUE card they've had
 	heard: boolean, -- they've answered all five phones
 	boards: number, -- the signal box's boards they've got the light over (the third solves it)
+	bonus: boolean, -- they've had the full meter's potion
 }
 
 function LineZero.clean(raw: any): Record
-	local rec: Record = { seed = 0, solved = {}, read = {}, seen = 0, heard = false, boards = 0 }
+	local rec: Record = { seed = 0, solved = {}, read = {}, seen = 0, heard = false, boards = 0, bonus = false }
 	local t: any = if type(raw) == "table" then raw else {}
 	if type(t.seed) == "number" and t.seed >= 1 and t.seed < 2147483647 then
 		rec.seed = math.floor(t.seed)
@@ -530,9 +544,10 @@ function LineZero.clean(raw: any): Record
 		rec.read[i] = type(t.read) == "table" and t.read[i] == true
 	end
 	if type(t.seen) == "number" then
-		rec.seen = math.clamp(math.floor(t.seen), 0, #LineZero.CLUES)
+		rec.seen = math.clamp(math.floor(t.seen), 0, #LineZero.CLUES + 1) -- (one more: Station 13's)
 	end
 	rec.heard = t.heard == true
+	rec.bonus = t.bonus == true
 	if type(t.boards) == "number" and t.boards == t.boards then
 		rec.boards = math.clamp(math.floor(t.boards), 0, #LineZero.BOARDS - 1)
 	end
@@ -549,6 +564,17 @@ function LineZero.solvedCount(rec: Record): number
 	return n
 end
 
+-- Whether they solved all four before Station 13 opened, and whether they'd solved any by then.
+function LineZero.early(rec: Record, all: boolean): boolean
+	for _, at in rec.solved do
+		local before = at > 0 and at < LineZero.OPENING
+		if before ~= all then
+			return not all
+		end
+	end
+	return all
+end
+
 -- What the player's own screen may know at t (the "LineZero" attribute, JSON): how many clues are
 -- open, which they've solved, and of each open puzzle only what stands in the world for them.
 export type View = {
@@ -561,7 +587,13 @@ export type View = {
 	tune: { number }?, -- once they've heard it all
 	boards: number?, -- the signal box's boards done, and the one that's up
 	track: Track?,
+	hall: { digits: { { number } }, wheels: { number }, points: { number }? }?, -- Station 13's, once it's open
 }
+
+-- Whether Station 13 is open at t (every server's, at once, for good).
+function LineZero.opened(t: number): boolean
+	return t >= LineZero.OPENING
+end
 
 function LineZero.view(rec: Record, t: number): View
 	local live = LineZero.live(t)
@@ -590,6 +622,11 @@ function LineZero.view(rec: Record, t: number): View
 		if not solved[4] then
 			out.track = LineZero.track(rec.seed, rec.boards + 1)
 		end
+	end
+	if rec.seed > 0 and LineZero.opened(t) then
+		-- (Anyone can look round the ticket hall; what the four things point at takes having them.)
+		local h = shared("StationThirteen").hall(rec.seed)
+		out.hall = { digits = h.digits, wheels = h.wheels, points = if LineZero.solvedCount(rec) == #LineZero.CLUES then h.points else nil }
 	end
 	return out
 end

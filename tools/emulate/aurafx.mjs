@@ -169,9 +169,15 @@ window.play = (look, frames, fps, warm) => {
     }
   }
   // Emitters: the body's own, and each orbiter's (which move).
-  const orbitAt = (o, i, t) => { const a = o.speed * t * Math.PI * 2 + i * Math.PI * 2 / o.n; return new T.Vector3(Math.cos(a) * o.r, 0, Math.sin(a) * o.r).applyEuler(new T.Euler((o.tilt || 0) * Math.PI / 180, 0, 0)).add(new T.Vector3(0, o.y, 0)) }
+  const orbitAt = (o, i, t) => { const a = (o.speed * t + (o.start || 0) + i / o.n) * Math.PI * 2; return new T.Vector3(Math.cos(a) * o.r, 0, Math.sin(a) * o.r).applyEuler(new T.Euler((o.tilt || 0) * Math.PI / 180, 0, 0)).add(new T.Vector3(0, o.y, 0)) }
   const ems = look.emit.map((e) => ({ e, at: () => new T.Vector3(...e.at), acc: e.turn != null ? 1 : 0, parts: [] }))
   for (const o of look.orbits || []) for (let i = 0; i < o.n; i++) for (const e of o.emit) ems.push({ e, at: (t) => orbitAt(o, i, t), acc: 0, parts: [] })
+  // An orbiter's own lamp: one picture at its head.
+  const lamps = []
+  for (const o of look.orbits || []) if (o.lamp) for (let i = 0; i < o.n; i++) {
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: texCache[o.lamp.tex] ??= tex(o.lamp.tex), color: o.lamp.color, transparent: true, depthWrite: false }))
+    sp.scale.set(o.lamp.size, o.lamp.size, 1); sp.renderOrder = 2; scene.add(sp); lamps.push({ sp, o, i })
+  }
   for (const em of ems) em.map = texCache[em.e.tex] ??= tex(em.e.tex)
   const dt = 1 / fps
   let t = 0
@@ -193,7 +199,7 @@ window.play = (look, frames, fps, warm) => {
         const sp = e.flat ? new T.Mesh(new T.PlaneGeometry(1, 1), m) : new T.Sprite(m)
         if (e.flat) sp.rotation.x = -Math.PI / 2
         scene.add(sp)
-        em.parts.push({ sp, pos: ROOT.clone().add(em.at(t)), vel: dir.multiplyScalar(range(e.speed)), age: 0, life: range(e.life), rot: e.turn || !e.spin ? 0 : rnd() * Math.PI * 2, spin: (e.turn ?? (rnd() * 2 - 1) * (e.spin || 0)) * Math.PI / 180, frame0: Math.floor(rnd() * 16), fps: (e.flip || (e.tex === 'flame' ? 18 : 10)) * lerp(0.7, 1.3, rnd()), grid })
+        em.parts.push({ sp, pos: ROOT.clone().add(em.at(t)), vel: dir.multiplyScalar(range(e.speed)), age: 0, life: range(e.life), rot: e.turn != null || !e.spin ? 0 : rnd() * Math.PI * 2, spin: (e.turn ?? (rnd() * 2 - 1) * (e.spin || 0)) * Math.PI / 180, frame0: Math.floor(rnd() * 16), fps: (e.flip || (e.tex === 'flame' ? 18 : 10)) * lerp(0.7, 1.3, rnd()), grid })
       }
       for (const p of em.parts) {
         p.age += dt
@@ -212,6 +218,7 @@ window.play = (look, frames, fps, warm) => {
         if (e.flat) p.sp.rotation.z = p.rot; else if (e.along) { const a = p.pos.clone().project(cam), b = p.pos.clone().addScaledVector(p.vel, 0.05).project(cam); p.sp.material.rotation = Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2 } else p.sp.material.rotation = p.rot
       }
     }
+    for (const l of lamps) l.sp.position.copy(ROOT.clone().add(orbitAt(l.o, l.i, t)))
     drawFlows(t); drawBolts(t)
   }
   for (let i = 0; i < warm * fps; i++) step()

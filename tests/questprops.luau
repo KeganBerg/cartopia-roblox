@@ -40,7 +40,7 @@ return function(test)
 				-- Comet Vault's are client/Vale's and shared/Vale*'s: tests/valeserver. The Stone
 				-- Serpent's are client/Serpent's and shared/Valley*'s and Serpent*'s: tests/serpent. Halloran's
 				-- Lab's truck, rock, hall and chambers are client/CliffLab's: tests/clifflab, tests/labrooms.)
-				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "clifflab" then
+				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" then
 					continue
 				end
 				-- (Plough the Pass's snowdrifts are client/SnowQuests': tests/snowquests.)

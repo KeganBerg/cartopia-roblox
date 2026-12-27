@@ -235,6 +235,10 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?)
 		task.spawn(flush)
 		return
 	end
+	-- (A street's title that waited its turn while you went down into a secret place: old news.)
+	if not secret and player:GetAttribute("ExploringStation") == true then
+		return
+	end
 	shown = { title, sub, icon, secret } :: { any }
 	serial += 1
 	local mine = serial
