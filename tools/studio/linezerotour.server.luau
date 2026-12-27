@@ -41,17 +41,27 @@ local STOPS = {
 	carriage = { 11.2, at(P.carriage, 6, 5, -26) },
 	inside = { 11.2, at(P.carriage, -8, 7, 0) },
 	hatch = { 11.2, at(P.hatch, -4.5, 3, 0) },
+	phone = { 15.2, at(P.phones[1], 0, 3, -6) },
+	phoneday = { 15.2, at(P.phones[1], 0, 3, -6), true },
+	last = { 15.2, at(P.phones[5], 0, 3, -6) },
+	signal = { 22.2, at(P.signal, 10, 4, -34) },
+	signalday = { 22.2, at(P.signal, 10, 4, -34), true },
+	steps = { 22.2, at(P.signal, 12.3, 4, -20) },
+	levers = { 22.2, at(P.levers, 0, 3.4, -4) },
 }
 workspace:GetAttributeChangedSignal("LzGo"):Connect(function()
 	local s = STOPS[workspace:GetAttribute("LzGo")]
 	if s then
 		when(s[1])
+		workspace:SetAttribute("LineZeroNight", if s[1] > 14 then s[3] ~= true else nil)
 		put(s[2])
 	end
 end)
--- Clue 1 asks to stand at every station: the client says which.
-ev.OnServerEvent:Connect(function(_, k)
-	if k == "board" then
+-- Clues 1 and 3 ask to stand at every station and phone: the client says which.
+ev.OnServerEvent:Connect(function(_, k, n)
+	if k == "phone" then
+		put(at(P.phones[n], 0, 3, -6))
+	elseif k == "board" then
 		put(at(P.board, 1, 4, -13))
 	elseif P.maps[k] then
 		put(at(P.maps[k], 0, -2, -5))

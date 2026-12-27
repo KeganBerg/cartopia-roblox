@@ -166,5 +166,11 @@
     "perObject": 8.49,
     "materials": 11,
     "colours": 43
+  },
+  "linezero": {
+    "bare": 0,
+    "perObject": 10.75,
+    "materials": 15,
+    "colours": 130
   }
 }

@@ -414,6 +414,34 @@ AREAS.stormcenter = {
 	end,
 }
 
+-- Line Zero's two buildings (shared/LostCarriage behind Wildflower Farm, shared/SignalBox beside the
+-- highway), in winter, as client/Farmland draws them.
+AREAS.linezero = {
+	pieces = function()
+		local out = {}
+		local function put(mod, S, ground)
+			local c, s = math.cos(S.yaw), math.sin(S.yaw)
+			local near = {}
+			for _, p in mod.pieces("winter", function(u, v)
+				return ground.sample(S.x + u * c + v * s, S.z - u * s + v * c).h - S.y
+			end) do
+				if p.lod ~= "mid" then
+					table.insert(near, p)
+				end
+			end
+			local from = #out
+			framed(near, out, S.x, S.y, S.z, S.yaw)
+			for i = from + 1, #out do
+				out[i].floorAt = ground.sample(out[i].x, out[i].z).h
+			end
+		end
+		local LostCarriage, SignalBox = emu.require(RS.Shared.LostCarriage), emu.require(RS.Shared.SignalBox)
+		put(LostCarriage, LostCarriage.SITE, Landscape)
+		put(SignalBox, SignalBox.site(), emu.require(RS.Shared.MetroEdge))
+		return out
+	end,
+}
+
 -- The shared world the server builds (server/World): the Hub plaza and its booths, the world
 -- roads, signposts, plot fences and meadow, the stunt park, Motor Row, the Raceway.
 AREAS.world = {
