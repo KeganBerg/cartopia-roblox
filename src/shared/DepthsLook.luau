@@ -1558,6 +1558,41 @@ end
 -- (clear and solid), the walls left standing as ruins; nothing hangs from a ceiling that isn't there.
 local UNSEEN = { Ceiling = true, HallCeil = true, HallWall = true, PitFloor = true, Wall = true }
 local GONE: { [string]: boolean } = { Beam = true, CeilHole = true, CeilCrack = true, Soot = true }
+-- The rocks adrift in front of a stair's sign, lifted over it: hanging lower, they hid its words
+-- from anyone walking up to it. (A rock is three blocks on one middle, sharing one spin.)
+local SIGN_REACH = 20
+local function clearSigns(kept: { Piece })
+	local signs: { Piece } = {}
+	for _, p in kept do
+		if p.n == "Plaque" and p.y > Y + DOOR_H then
+			table.insert(signs, p)
+		end
+	end
+	local rise: { [any]: number } = {}
+	for _, p in kept do
+		if p.n ~= "DriftRock" then
+			continue
+		end
+		local up = rise[p.spin]
+		if not up then
+			up = 0
+			-- (The first block is the biggest: the rock turns inside this ball.)
+			local r = math.sqrt(p.w * p.w + p.h * p.h + p.d * p.d) / 2
+			for _, q in signs do
+				local ry = q.ry or 0
+				local dx, dz = p.x - q.x, p.z - q.z
+				local along, off = dx * math.cos(ry) - dz * math.sin(ry), dx * math.sin(ry) + dz * math.cos(ry)
+				if math.abs(along) < q.w / 2 + r + 0.5 and off > -r and off < SIGN_REACH then
+					up = math.max(up, q.y + q.h / 2 + 0.6 + r - p.y)
+				end
+			end
+			rise[p.spin] = up
+			p.spin.y += up
+		end
+		p.y += up
+	end
+end
+
 local function openUp(out: { Piece }, fl: any, world: any): { Piece }
 	local th = fl.theme
 	local kept: { Piece } = {}
@@ -1623,6 +1658,7 @@ local function openUp(out: { Piece }, fl: any, world: any): { Piece }
 			cutFrom(kept, from, `{hl.id}:{q}`)
 		end
 	end
+	clearSigns(kept)
 	return kept
 end
 
