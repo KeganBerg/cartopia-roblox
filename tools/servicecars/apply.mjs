@@ -15,6 +15,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } fro
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SERVICE_CARS } from './cars.mjs'
+import { ROLL_CARS } from '../rollcars/cars.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MARK = '// servicecars (Roblox only, tools/servicecars/apply.mjs)'
@@ -58,7 +59,10 @@ export function apply(web) {
   if (!trim.includes(MARK)) {
     const open = 'const STYLES: Record<string, CarStyle> = {\n'
     must(trim, open, 'carTrim.ts')
-    const rows = SERVICE_CARS.filter((c) => c.wheels).map((c) => `  'svc:${c.id}': ${JSON.stringify(c.wheels)},`)
+    const rows = [
+      ...SERVICE_CARS.filter((c) => c.wheels).map((c) => `  'svc:${c.id}': ${JSON.stringify(c.wheels)},`),
+      ...ROLL_CARS.filter((c) => c.wheels).map((c) => `  ${c.id}: ${JSON.stringify(c.wheels)},`),
+    ]
     trim = trim.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
     // band: a white band on each tyre's outer wall, in its own colour (the web game's own `ww` is
     // only a ridge in the black tyre).
