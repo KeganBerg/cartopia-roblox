@@ -54,10 +54,10 @@ function Places.tunnel(len: number, deep: boolean): Out
 	local out: Out = {}
 	local H, T = Places.BORE.half, Places.BORE.high
 	local h2 = len / 2
-	slab(out, "BoreRoad", -11, 11, -h2, h2, 0, 1.4, "#4a555a", "Asphalt")
+	slab(out, "BoreRoad", -11, 11, -h2, h2 + (if deep then 5 else 0), 0, 1.4, "#4a555a", "Asphalt")
 	slab(out, "BoreRoof", -H - 1, H + 1, -h2, h2, T + 1.6, 1.6, "#3a474c", "Concrete")
 	for e = -1, 1, 2 do
-		slab(out, "BoreWalk", e * 11, e * H, -h2, h2, 0.8, 2.2, "#7f8e90", "Concrete")
+		slab(out, "BoreWalk", e * 11, e * H, -h2, h2 + (if deep then 5 else 0), 0.8, 2.2, "#7f8e90", "Concrete")
 		box(out, "BoreWall", "Block", e * (H + 0.7), T / 2, 0, 1.4, T + 0.4, len, "#c9d2c8", "CeramicTiles", { lod = "both", solid = true })
 		box(out, "BoreDado", "Block", e * (H - 0.05), 3, 0, 0.3, 4.4, len, "#2f6a70", "CeramicTiles", { lod = "both" })
 		box(out, "BoreBand", "Block", e * (H - 0.08), 5.5, 0, 0.36, 0.5, len, BRASS, "Metal", { lod = "both" })
@@ -92,7 +92,7 @@ function Places.tunnel(len: number, deep: boolean): Out
 			box(out, "BoreLamp", "Block", 0, T - 0.5, v, 1.2, 0.3, 5.2, if on then WARM else "#3f4a4c", if on then "Neon" else "SmoothPlastic", { lod = "both", light = if on then { range = 34, brightness = 1.2, colour = WARM } else nil })
 			slab(out, "BoreDash", -0.3, 0.3, v - 3, v + 3, 0.03, 0.2, "#cfd8d2", "SmoothPlastic", { solid = false, lod = "near" })
 		end
-		if hash(k, 14) < 0.7 then
+		if hash(k, 14) < 0.7 and v + 10 < h2 then
 			disc(out, "Puddle", (hash(k, 15) - 0.5) * 14, v + 5, 2 + 2.4 * hash(k, 16), 0.04, 0.2, "#5f8f9c", "SmoothPlastic", { solid = false, lod = "near" })
 		end
 	end

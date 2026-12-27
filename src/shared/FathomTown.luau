@@ -224,7 +224,7 @@ local function way(list: { Spot })
 	-- The cliff it comes out of.
 	for i = 0, 5 do
 		local e = if i % 2 == 0 then -1 else 1
-		local b = e * (56 + math.floor(i / 2) * 78)
+		local b = e * (74 + math.floor(i / 2) * 74)
 		local s = spot(list, "cliff", W.glass - 34, b, 0, nil, function()
 			local out: Out = {}
 			for k = 0, 3 do
@@ -538,6 +538,8 @@ local function floor(list: { Spot })
 		end
 		if a > 740 and math.abs(b) < 60 then
 			continue -- (the way out)
+		elseif a < -860 and math.abs(b) < 90 then
+			continue -- (the way in)
 		end
 		local s = spot(list, "rim", a, b, 0, nil, function()
 			local out: Out = {}
@@ -574,13 +576,13 @@ function Town.spots(): { Spot }
 	spot(list, "home", D.a, D.b, 0, 200, Places.domeHome, nil, "fathom:home").wide = true
 	spot(list, "townsquare", 0, 0, 0, 260, Places.square, 0.03).wide = true
 	local posts = {
-		{ 20, 46, { { "LANTERN STREET", PI :: any }, { "PROMENADE", 0 :: any }, { "SEA GATE", HALF_PI :: any }, { "ODESSA'S DOME", -HALF_PI :: any } } } :: any,
-		{ -18, 122, { { "TOWN SQUARE", PI :: any }, { "THE ROYAL", HALF_PI :: any }, { "BANDSTAND", -HALF_PI :: any }, { "FUNFAIR", HALF_PI :: any } } } :: any,
+		{ a = 20, b = 46, arms = { { "LANTERN STREET", PI } :: { any }, { "PROMENADE", 0 }, { "SEA GATE", HALF_PI }, { "ODESSA'S DOME", -HALF_PI } } },
+		{ a = -18, b = 122, arms = { { "TOWN SQUARE", PI } :: { any }, { "THE ROYAL", HALF_PI }, { "BANDSTAND", -HALF_PI }, { "FUNFAIR", HALF_PI } } },
 	} :: { any }
 	for i, q in posts do
-		spot(list, "signpost", q[1], q[2], 0, 200, function()
+		spot(list, "signpost", q.a, q.b, 0, 200, function()
 			local out: Out = {}
-			F.signpost(out, 0, 0, 0, q[3])
+			F.signpost(out, 0, 0, 0, q.arms)
 			return out
 		end, if i == 2 then 0.5 else 0.03)
 	end

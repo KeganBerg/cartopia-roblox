@@ -47,7 +47,29 @@ local function draw(p, frame, near)
 		end
 	end
 end
-for _, s in Town.spots() do
+-- GATE=1: the tunnel's mouth in the Seaport's yard instead, in its own frame (GATE=open: the shutter up).
+local gate = process.env.GATE
+if gate then
+	local Gate, Harbour = emu.require(RS.Shared.FathomGate), emu.require(RS.Shared.Harbour)
+	local yard = {}
+	Harbour.build(yard, function() end, false)
+	for _, p in yard do
+		local at = CFrame.Angles(0, -math.pi / 2, 0) * CFrame.new(-Gate.U, -Harbour.G, -Gate.V)
+		if p.lod ~= "mid" and (Vector3.new(p.u - Gate.U, 0, p.v - Gate.V)).Magnitude < 110 then
+			draw(p, at, true)
+		end
+	end
+	draw({ n = "Quay", s = "Block", u = 0, y = -0.5, v = 0, w = 400, h = 1, d = 400, c = "#8f8f88", m = "Cobblestone" }, CFrame.new(0, 0, 0))
+	for _, p in Gate.pieces() do
+		if p.lod ~= "mid" then
+			draw(p, CFrame.new(0, 0, 0), true)
+		end
+	end
+	for _, p in if gate == "open" then {} else Gate.shutter() do
+		draw(p, CFrame.new(0, 0, 0), true)
+	end
+end
+for _, s in if gate then {} else Town.spots() do
 	local at = Vector3.new(s.a, s.y - Fathom.Y - 0.6, s.b)
 	local d = (at - eye).Magnitude
 	if s.kind == "seabed" or d < 640 and (d < 300 or (at - eye).Unit:Dot(ahead) > 0.2) then
@@ -61,8 +83,41 @@ for _, s in Town.spots() do
 		end
 	end
 end
--- What client/FathomLife moves, where it starts.
-do
+-- What client/FathomLife moves, where it is at T seconds.
+if not gate then
+	local Life = emu.require(RS.Shared.FathomLife)
+	local L = emu.require(Client.FathomLife)
+	local home = CFrame.new(-Fathom.X, -Fathom.Y, -Fathom.Z)
+	local T = tonumber(process.env.T or "20")
+	local function all(list, frame)
+		for _, p in list do
+			draw(p, home * frame, true)
+		end
+	end
+	for k, q in Life.SHOALS do
+		for i = 1, q.n do
+			all(Life.fish(k), L.frameOf(Life.fishAt(k, i, T)))
+		end
+	end
+	for k in Life.JELLIES do
+		all(Life.jelly(k), L.frameOf((Life.jellyAt(k, T))))
+	end
+	for k = 1, Life.RAYS do
+		local p, beat = Life.rayAt(k, T)
+		all(Life.rayBody(), L.frameOf(p))
+		for e2 = -1, 1, 2 do
+			local wing, tip = L.wingFrames(L.frameOf(p), e2, beat)
+			all(Life.rayWing(e2, false), wing)
+			all(Life.rayWing(e2, true), tip)
+		end
+	end
+	local p, beat = Life.turtleAt(T)
+	all(Life.turtle(), L.frameOf(p))
+	for e2 = -1, 1, 2 do
+		all(Life.flipper(e2), L.flipperFrame(L.frameOf(p), e2, beat))
+	end
+end
+if not gate then
 	local Places = emu.require(RS.Shared.FathomPlaces)
 	local W, K, G = Fathom.WHEEL, Fathom.CAROUSEL, Fathom.GATE
 	local hub = CFrame.new(W.a, Places.HUB - 0.3, W.b)
@@ -109,8 +164,8 @@ print(#parts, "parts", #lights, "lights")
 fs.writeFile(args[4], serde.encode("json", {
 	parts = parts,
 	lights = kept,
-	room = { ambient = string.sub(L.ambient, 2), strength = 3 },
-	fog = { color = string.sub(L.fog, 2), start = L.from, ["end"] = L.to },
+	room = if gate then { ambient = "b8c4cc", strength = 3 } else { ambient = string.sub(L.ambient, 2), strength = 3 },
+	fog = if gate then { color = "a9c4d6", start = 300, ["end"] = 900 } else { color = string.sub(L.fog, 2), start = L.from, ["end"] = L.to },
 }))
 fs.writeFile(args[4] .. ".cam", serde.encode("json", {
 	from = { eye.X, eye.Y, eye.Z },

@@ -277,6 +277,7 @@ local function at(a: number, b: number, yaw: number, x: number, z: number): (num
 	return a + x * c + z * s, b - x * s + z * c
 end
 -- (yaw: 0 long along v, HALF_PI long along u.)
+-- (Also stacked over the old tunnel in the yard: shared/FathomGate.)
 local function container(out: { Piece }, u: number, y: number, v: number, yaw: number, k: number, winter: boolean, len: number?, lod: string?)
 	local L = len or CL
 	local line = LINES[1 + math.floor(hash(k, 3) * #LINES)]
@@ -303,6 +304,7 @@ local function container(out: { Piece }, u: number, y: number, v: number, yaw: n
 		put({ n = "BoxSnow", s = "Block", y = y + CH + 0.15, w = CW - 0.3, h = 0.3, d = L - 0.3, c = "#eef3f6", m = "Snow", lod = "fine" }, 0, 0)
 	end
 end
+Harbour.container = container
 
 -- A ship-to-shore container crane on its rails along the south quay (turned yaw: in its own frame x
 -- runs along the rails, +z out over the water). Its portal straddles the quay (waterside legs by

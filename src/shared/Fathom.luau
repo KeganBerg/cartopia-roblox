@@ -167,9 +167,69 @@ function Fathom.rest(id: string?): Rest
 	return Fathom.HOME
 end
 
+-- Odessa Marlow, the last engineer, in her dome; what she says, a line further each time they talk.
+Fathom.ODESSA_LOOK = { skin = "#a9714b", shirt = "#f0e2c4", pants = "#2f5f66", top = "jacket", coat = "#3f7f86", hair = "bun", hairColour = "#d9d5cc", glasses = true, pose = "wave" }
+function Fathom.odessa(s: State, said: number): string
+	local n = Fathom.gears(s)
+	if s.won then
+		return "Hear that? Dry road all the way to Mango Key, and the lamps lit. Come and see me any time, warden."
+	elseif n == #Fathom.GEARS then
+		return "All four gears! The Sea Gate's yours. Go quietly past it: something very big is asleep out there."
+	elseif n > 0 and said % 2 == 1 then
+		return if n == 3 then "Three gears in, one to go. I can almost hear the pumps." else `{if n == 1 then "One gear" else "Two gears"} back on the board, {#Fathom.GEARS - n} to find. You're good at this.`
+	end
+	local lines = {
+		"A visitor! I've had the kettle on for years. Odessa Marlow, last engineer in Fathom.",
+		"This was a holiday town, halfway to Mango Key by road. The tunnel cracked in its first week. Everyone got out, and the ferry took over.",
+		"I can drain it, but the Sea Gate's four brass gears washed off: over the glass roads, up Lantern Street, down the Trench and round the big wheel.",
+		"Your car holds a minute of air, and boosting burns it twice as fast. Drive through any stream of bubbles to fill up.",
+	}
+	return lines[(math.max(said, 1) - 1) % #lines + 1]
+end
+
+-- What nobody ever sees: a floor under everything, along the way down and over the bridge, and walls
+-- round it all. Built by the server (so a car can be called and got out of there) and by each
+-- visitor's own game before they land, whatever's still being built round them. rz: tipped, east
+-- end down by that much.
+export type Bound = { a: number, b: number, y: number, w: number, h: number, d: number, tilt: number }
+Fathom.FLOOR = -0.66 -- the floor's top (the sand's a hair over it)
+function Fathom.bounds(): { Bound }
+	local out: { Bound } = {}
+	local function put(a0: number, a1: number, b0: number, b1: number, y0: number, y1: number)
+		table.insert(out, { a = (a0 + a1) / 2, b = (b0 + b1) / 2, y = (y0 + y1) / 2, w = a1 - a0, h = y1 - y0, d = b1 - b0, tilt = 0 })
+	end
+	local W, C = Fathom.WAY, Fathom.CRACK
+	local N, S, T = Fathom.NORTH, Fathom.SOUTH, Fathom.FLOOR
+	put(W.foot - 4, C.a0 + 2, N, S, T - 4, T)
+	put(C.a1 - 2, Fathom.EAST, N, S, T - 4, T)
+	put(C.a0, C.a1, N, S, -C.deep + 2, -C.deep + 6)
+	put(C.a0 - 2, C.a1 + 2, -Fathom.ROAD, Fathom.ROAD, -4.06, -0.06)
+	-- (The way down: flat, then in short tipped lengths, with walls and a roof to keep to it.)
+	put(W.from, W.dark, -14, 14, W.high - 4.06, W.high - 0.06)
+	local n = 14
+	for i = 0, n - 1 do
+		local a0, a1 = W.dark + (W.foot - W.dark) * i / n, W.dark + (W.foot - W.dark) * (i + 1) / n
+		local y0, y1 = Fathom.wayY(a0), Fathom.wayY(a1)
+		local len, tilt = math.sqrt((a1 - a0) ^ 2 + (y0 - y1) ^ 2), math.atan2(y0 - y1, a1 - a0)
+		table.insert(out, { a = (a0 + a1) / 2, b = 0, y = (y0 + y1) / 2 - 0.06 - 2 / math.cos(tilt), w = len + 0.3, h = 4, d = 28, tilt = tilt })
+	end
+	for e = -1, 1, 2 do
+		put(W.from, W.foot, if e < 0 then -20 else 14.6, if e < 0 then -14.6 else 20, -4, W.high + 24)
+	end
+	put(W.from - 8, W.from, -20, 20, W.high - 4, W.high + 30)
+	-- (Round the town: high enough that nothing floats over.)
+	put(W.foot - 14, W.foot - 4, N, -20, -6, 120)
+	put(W.foot - 14, W.foot - 4, 20, S, -6, 120)
+	put(Fathom.EAST, Fathom.EAST + 10, N, S, -6, 120)
+	put(W.foot - 14, Fathom.EAST + 10, N - 10, N, -100, 120)
+	put(W.foot - 14, Fathom.EAST + 10, S, S + 10, -100, 120)
+	return out
+end
+
 -- The light down here (client/Fathom sets it): one cool colour from every side, and the water
 -- closing in blue beyond a few hundred studs. dry: under Odessa's Dome and in the way down.
 Fathom.LOOK = { ambient = "#7fb0c4", fog = "#0d4d66", from = 40, to = 560, exposure = 0.1 }
+Fathom.SURFACE = "#8fe3ea" -- the light on the water, far up
 Fathom.DRY = { ambient = "#9fb4b8", fog = "#0d4d66", from = 90, to = 640, exposure = 0.1 }
 
 -- ---- What they've done --------------------------------------------------------------------------
