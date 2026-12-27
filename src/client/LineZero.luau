@@ -36,6 +36,7 @@ local MAP_DRAW = 70 -- a station's map
 local TAGS_DRAW = 170 -- what's in the carriage
 local BOX_DRAW = 420 -- the signal box's lights and board (lit windows show from the highway)
 local PHONE_DRAW = 700 -- the first phone, ringing
+local HUSH = 14 -- how near a phone a FOR LEASE hoop has to be to step aside for it
 local RING_GAP = 2.6 -- seconds between two rings
 local GUIDE_DONE = 50 -- the light over the carriage (or the signal box) goes out this near
 
@@ -496,7 +497,36 @@ function LineZero.start()
 	-- with its seconds counting down, then the last one waiting for the tune.
 	local phone: { key: string, light: Light, prompt: ProximityPrompt, ringing: boolean, spot: any }? = nil
 	local rang = 0
+	-- The second phone shares its bit of sidewalk with a cafe's FOR LEASE hoop, whose E would answer
+	-- before the phone's: while a phone here's waiting for them, the hoop's sign and prompt step aside.
+	local hushed: { Instance } = {}
+	local function unhush()
+		for _, d in hushed do
+			(d :: any).Enabled = true
+		end
+		table.clear(hushed)
+	end
+	local function hush(spot: any)
+		local shops = workspace:FindFirstChild("Businesses")
+		if not shops then
+			return
+		end
+		for _, m in shops:GetChildren() do
+			for _, name in { "PromptAnchor", "SignAnchor" } do
+				local a = m:FindFirstChild(name)
+				if a and a:IsA("BasePart") and (Vector3.new(spot.x, a.Position.Y, spot.z) - a.Position).Magnitude < HUSH then
+					for _, d in a:GetChildren() do
+						if (d:IsA("ProximityPrompt") or d:IsA("BillboardGui")) and d.Enabled then
+							d.Enabled = false
+							table.insert(hushed, d)
+						end
+					end
+				end
+			end
+		end
+	end
 	local function phoneOff()
+		unhush()
 		if phone then
 			phone.light.part:Destroy()
 			phone = nil
@@ -552,6 +582,9 @@ function LineZero.start()
 			phone = { key = key, light = l, prompt = ask, ringing = kind == "run" or kind == "first", spot = s }
 		end
 		local now = phone :: any
+		if kind ~= "day" then
+			hush(s)
+		end
 		if kind == "run" and run then
 			now.light.words.Text = `{math.max(0, math.ceil(run.till - os.clock()))}s`
 		end

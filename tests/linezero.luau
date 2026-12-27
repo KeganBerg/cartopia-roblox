@@ -302,6 +302,9 @@ return function(test)
 			if near then
 				local c, sn = math.cos(s.yaw), math.sin(s.yaw)
 				for _, q in s.make() do
+					-- (Whole from wherever its post shows: at its block's edge the "fine" pieces never
+					-- did, and a player stood at a bare post. Studio, 2026-12-27.)
+					assert(not string.find(q.n or "", "^Phone") or q.lod == "near", `{q.n} isn't drawn with its post`)
 					if q.n == "PhoneRoof" or q.n == "PhoneBack" then
 						local x, z = s.x + q.u * c + q.v * sn, s.z - q.u * sn + q.v * c
 						for i, p in P.phones do

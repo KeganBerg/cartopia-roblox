@@ -1055,7 +1055,7 @@ local function cityFound(): boolean
 end
 
 -- The GPS line along Velora's streets to (x, z).
-local function gps(x: number, z: number, name: string)
+local function gps(x: number, z: number, name: string, ringOnly: boolean?)
 	pcall(function()
 		local CityGps = require(Client.CityGps) :: any
 		local stop = (require(Client.Story) :: any).kerbStop(x, z, name)
@@ -1064,6 +1064,7 @@ local function gps(x: number, z: number, name: string)
 			name = name,
 			icon = "🔍",
 			kind = "story",
+			ringOnly = ringOnly,
 			x = stop.cx,
 			y = stop.cy,
 			z = stop.cz,
@@ -1092,7 +1093,8 @@ end
 -- The way to phone n.
 function Cases.wayToPhone(n: number)
 	local p = LineZero.places().phones[n]
-	gps(p.x, p.z, "Payphone")
+	-- (From the second on, the phone's own light and seconds stand over it.)
+	gps(p.x, p.z, "Payphone", n > 1)
 end
 -- And no more of it.
 function Cases.noWay()
