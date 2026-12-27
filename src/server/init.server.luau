@@ -638,6 +638,7 @@ task.spawn(function()
 		-- (Players in, towns drawn: a few slow files don't hold them up.)
 		meshesReady = true
 		workspace:SetAttribute("ShapesPlayable", true)
+		;(require(ReplicatedStorage.Shared.Models:WaitForChild("Insert")) :: any).picturesFirst()
 	end, (function()
 		-- (A new player's town first: nobody's save has been read yet.)
 		local TownNeeds = require(ReplicatedStorage.Shared:WaitForChild("TownNeeds")) :: any

@@ -56,6 +56,12 @@ local function pump()
 	end
 end
 
+-- Once players' towns can be drawn, what's left of the shapes is for places they can't see yet: from
+-- then on the pictures their screens ask for go ahead of them.
+function Insert.picturesFirst()
+	ORDER = { "first", "asked", "shapes", "normal", "last" }
+end
+
 -- Moves the loads of these assets that are still waiting in line to the front of it, keeping their
 -- order. Ones already asked for, or not asked for at all, are left alone.
 function Insert.hurry(ids: { [number]: boolean })
