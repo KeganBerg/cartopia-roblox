@@ -11,12 +11,15 @@
 //   src/scene/workshopGeo.ts  (new) the lofted bodies (geo/workshop.ts, with workshopParts.ts and
 //                             workshopHotrod.ts beside it), and CarModel.tsx draws
 //                             each base car with its own (by model) instead of the box body
+//   src/scene/workshopRares.ts (new) the showroom's rare cars redrawn on those bodies (rares.mjs,
+//                             geo/rares.ts): their old MODEL_SHAPE rows make way for new ones
 // (after tools/rollcars/apply.mjs: the bodies use its drawing helpers, src/scene/rollCars/kit.ts)
 
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BACKS, FRONTS, HOODS, TONES, WORKSHOP_CARS } from './cars.mjs'
+import { RARE_CARS } from './rares.mjs'
 
 const MARK = '// workshop (Roblox only, tools/workshop/apply.mjs)'
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -47,19 +50,25 @@ export function apply(web) {
   if (!looks.includes(MARK)) {
     const open = 'export const MODEL_SHAPE: Record<string, Own> = {\n'
     if (!looks.includes(open)) throw new Error("workshop: can't find MODEL_SHAPE in carLooks.ts")
-    const rows = WORKSHOP_CARS.map((c) => `  ${c.id}: { body: '${c.body}', shape: ${lit(c.shape)} },`)
+    // (A rare car's own row, if it has one, goes: its new proportions stand in its place.)
+    for (const c of RARE_CARS) looks = looks.replace(new RegExp(`^  ${c.id}: \\{ body: '\\w+', shape: \\{.*\\n`, 'm'), '')
+    const rows = [...WORKSHOP_CARS, ...RARE_CARS].map((c) => `  ${c.id}: { body: '${c.body}', shape: ${lit(c.shape)} },`)
     looks = looks.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
     write('scene/carLooks.ts', looks)
   }
 
-  for (const [from, to] of [['workshop', 'workshopGeo'], ['workshopParts', 'workshopParts'], ['workshopHotrod', 'workshopHotrod']]) copyFileSync(join(HERE, 'geo', `${from}.ts`), join(src, `scene/${to}.ts`))
+  for (const [from, to] of [['workshop', 'workshopGeo'], ['workshopParts', 'workshopParts'], ['workshopHotrod', 'workshopHotrod'], ['rares', 'workshopRares']]) copyFileSync(join(HERE, 'geo', `${from}.ts`), join(src, `scene/${to}.ts`))
   let model = read('scene/CarModel.tsx')
   if (!model.includes(MARK)) {
     const find = 'const exotic = EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]'
     if (!model.includes(find)) throw new Error("workshop: can't find the exotic lookup in CarModel.tsx")
     model = model.replace(find, `${MARK}\n  const exotic = (model ? WORKSHOP_GEO[model] : undefined) ?? EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]`)
-    const rows = WORKSHOP_CARS.map((c) => `  ${c.id}: workshopGeo('${c.id}', '${c.key}'),`)
-    model += `\n${MARK}\nimport { workshopGeo } from './workshopGeo'\nconst WORKSHOP_GEO: Record<string, ReturnType<typeof workshopGeo>> = {\n${rows.join('\n')}\n}\n`
+    const rows = [...WORKSHOP_CARS.map((c) => `  ${c.id}: workshopGeo('${c.id}', '${c.key}'),`), ...RARE_CARS.map((c) => `  ${c.id}: rareGeo('${c.id}'),`)]
+    // A garage wing stands on the tail, where these cars always wore it, however far back the glass runs.
+    const roof = 'const spoilerOnRoof = (s: Shape) => !s.open &&'
+    if (!model.includes(roof)) throw new Error("workshop: can't find spoilerOnRoof in CarModel.tsx")
+    model = model.replace(roof, 'const spoilerOnRoof = (s: Shape) => !(s as { tailWing?: boolean }).tailWing && !s.open &&')
+    model += `\n${MARK}\nimport { workshopGeo } from './workshopGeo'\nimport { rareGeo } from './workshopRares'\nconst WORKSHOP_GEO: Record<string, ReturnType<typeof workshopGeo>> = {\n${rows.join('\n')}\n}\n`
     write('scene/CarModel.tsx', model)
   }
 

@@ -1,4 +1,4 @@
-// Sparkplug Customs' eight bodies drawn as lofted cars (Roblox only, tools/workshop/apply.mjs
+// Sparkplug Customs' bodies drawn as lofted cars (Roblox only, tools/workshop/apply.mjs
 // copies this file to the web game's src/scene/workshopGeo.ts). Kegan's call 2026-12-26: the
 // built cars must look as good as the best cars in the game (the Lucky Roll cars, the Nocturne),
 // so each body is a smooth loft like theirs, with real glass, lamps, trim and wheel arches,
@@ -39,7 +39,7 @@ const BASE: Record<string, Sh> = {
 // Each body's character: how high its nose and tail stand (share of the body's height), how
 // round its corners are seen from above, how far its haunches swell over the wheels and its waist
 // pinches, its own lamps (the FRONT step's "stock"), its tail lamps, chrome or black bumpers.
-type Style = {
+export type Style = {
   nose: number; tail: number; endW: number; plan: number; haunch: number; pinch: number
   // How far the hood falls from the windscreen to the nose, how long the nose's own rounding is,
   // how wide the roof is (share of the width), how long the painted rear pillar is, and whether
@@ -109,14 +109,15 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 
 // The draw for one base car (id "cw_<key>_<roof>", drawn on its parametric body `body`).
 export function workshopGeo(id: string, key: string) {
-  return (k: Kit, fit: ExoticFit, h: ExoticHelpers) => draw(k, fit, h, id, key)
+  return (k: Kit, fit: ExoticFit, h: ExoticHelpers) => { if (key === 'hotrod') hotrod(k, fit, h, id); else draw(k, fit, h, id, key) }
 }
 
-function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string) {
-  if (key === 'hotrod') return hotrod(k, fit, h, id)
+// (`tweak`: a car of its own on one of these bodies, geo/rares.ts, changes the body's character and
+// adds its own pieces to what this returns.)
+export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string, tweak: Partial<Style> = {}) {
   const own = MODEL_SHAPE[id] as { body: string; shape: Sh }
   const s: Sh = { ...BASE[own.body], ...own.shape }
-  const st = STYLE[own.body]
+  const st = { ...STYLE[own.body], ...tweak }
   const F = carFrame(own.body as never, id)
   const L = s.len, fz = L / 2, tz = -L / 2, r = s.wheel, wz = L * 0.33
   const W = s.wid / 2 + 0.012
@@ -1010,4 +1011,5 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   }
 
   h.brakes(k, (z) => wellX(S, z, R) - 0.03, wz, r, 0.14)
+  return { s, st, loft, S, patch, decal, dot, sideAt, crown, halfW, top, low, deck, hood, noseY, tailY, fz, tz, wz, R, r, cf, cr, roofF, roofR, nose, by, ly, lz, tw, ty, tzF }
 }
