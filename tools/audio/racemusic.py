@@ -1,4 +1,4 @@
-# Writes the racing soundtrack: six original songs, made here from oscillators and filtered noise (no
+# Writes the racing soundtrack: six original songs, made here from oscillators (no
 # samples, nothing borrowed), in the game's warm, soft, lo-fi sound (Kegan, 2026-12-14) with more
 # drive than the town's: drums from the first bar, moving basslines, a tune you can hum.
 #
@@ -9,7 +9,9 @@
 #
 # A song is bars of 16 steps. Each part (drums, bass, keys, lead...) is drawn on its own bus, every
 # bus is set to its own loudness, the pitched ones duck a little under the kick, and the mix is
-# warmed (soft saturation, highs rolled off, a trace of tape drift) and set level with the town songs.
+# warmed (highs rolled off) and set level with the town songs. It is all clean notes: the drums and
+# cymbals too are built from their own ringing tones, not white noise, and nothing is driven into
+# distortion, because Kegan heard the first version's noise as static (2026-12-28).
 import os, subprocess, sys
 import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt, sosfiltfilt
@@ -150,20 +152,23 @@ def kick(vel=1.0, low=48, long=0.16):
     return np.tanh(1.5 * x) * vel * ramp(n, 0.0015, 0.1)
 
 
-def snare(rng, vel=1.0, tone=185, tail=0.085, dull=4600):
-    n = int(0.38 * SR)
+def snare(rng, vel=1.0, tone=185, tail=0.085, dull=2400):
+    """A round, wooden drum: its skin's notes, with only a breath of wires (Kegan, 2026-12-28, of a
+    noisier one: "staticy")."""
+    n = int(0.3 * SR)
     t = np.arange(n) / SR
-    body = (np.sin(TAU * (tone * t + 22 * 0.02 * (1 - np.exp(-t / 0.02)))) + 0.5 * np.sin(TAU * tone * 1.6 * t)) * np.exp(-t / 0.055)
-    wires = band(rng.standard_normal(n), 900, dull) * (0.75 * np.exp(-t / tail) + 0.25 * np.exp(-t / 0.02))
-    return (0.6 * body + 0.62 * wires) * vel * ramp(n, 0.0015, 0.1)
+    bend = 26 * 0.018 * (1 - np.exp(-t / 0.018))
+    body = sum(a * np.sin(TAU * (tone * r * t + bend) + r) * np.exp(-t / d) for r, a, d in ((1, 1, 0.075), (1.59, 0.55, 0.05), (2.14, 0.3, 0.032), (2.65, 0.2, 0.024), (3.6, 0.12, 0.016)))
+    wires = band(rng.standard_normal(n), 700, dull) * np.exp(-t / min(0.045, tail * 0.5))
+    return (0.6 * body + 0.09 * wires) * vel * ramp(n, 0.002, 0.1)
 
 
 def clap(rng, vel=1.0):
-    n = int(0.35 * SR)
+    """A soft finger snap: a few quick, high wooden notes, no noise."""
+    n = int(0.14 * SR)
     t = np.arange(n) / SR
-    e = sum(np.where(t >= d, np.exp(-np.maximum(t - d, 0) / 0.008), 0) * 0.6 for d in (0, 0.011, 0.022)) + np.where(t >= 0.03, np.exp(-np.maximum(t - 0.03, 0) / 0.075), 0)
-    x = band(rng.standard_normal(n), 700, 3800) * band(e, None, 900, 1)
-    return x * 0.9 * vel * ramp(n, 0.002, 0.1)
+    x = sum(a * np.sin(TAU * f * t + f) * np.exp(-t / d) for f, a, d in ((930, 0.7, 0.016), (1370, 1, 0.012), (1910, 0.5, 0.009), (2480, 0.25, 0.006)))
+    return x * 0.3 * vel * ramp(n, 0.0025, 0.05)
 
 
 def rim(vel=1.0):
@@ -172,17 +177,19 @@ def rim(vel=1.0):
     return (np.sin(TAU * 820 * t) + 0.7 * np.sin(TAU * 1240 * t + 1)) * np.exp(-t / 0.014) * 0.6 * vel * ramp(n, 0.0012, 0.03)
 
 
-def hat(rng, vel=1.0, tail=0.03, lo=5200):
-    n = int(min(0.6, tail * 6 + 0.02) * SR)
+def hat(rng, vel=1.0, tail=0.03):
+    """A small metal tick (an open one rings on): a cymbal's own notes rather than hiss."""
+    n = int(min(0.5, tail * 6 + 0.02) * SR)
     t = np.arange(n) / SR
-    x = band(rng.standard_normal(n), lo, 12500) + 0.25 * band(sum(np.sign(np.sin(TAU * f * t)) for f in (3180, 4230, 5410, 6620)) / 4, 6000, 12000)
-    return x * np.exp(-t / tail) * vel * ramp(n, 0.002, tail)
+    x = sum(a * np.sin(TAU * f * t + f) * np.exp(-t / (tail * d)) for f, a, d in ((3150, 0.5, 1.0), (4270, 0.8, 0.9), (5340, 1.0, 0.8), (6210, 0.7, 0.7), (7390, 0.4, 0.55)))
+    return x * 0.4 * vel * ramp(n, 0.0025, tail)
 
 
 def shaker(rng, vel=1.0):
-    n = int(0.085 * SR)
+    """A wood block's tick, very soft."""
+    n = int(0.06 * SR)
     t = np.arange(n) / SR
-    return band(rng.standard_normal(n), 3800, 9500) * np.sin(np.pi * np.clip(t / 0.08, 0, 1)) ** 1.6 * vel
+    return (np.sin(TAU * 1720 * t) + 0.4 * np.sin(TAU * 2590 * t + 1)) * np.exp(-t / 0.009) * 0.4 * vel * ramp(n, 0.002, 0.02)
 
 
 def conga(m, vel=1.0):
@@ -193,18 +200,11 @@ def conga(m, vel=1.0):
 
 
 def crash(rng, vel=1.0):
-    n = int(2.4 * SR)
+    """A ride cymbal's shimmer, struck softly: two dozen of its notes, each dying in its own time."""
+    n = int(2.2 * SR)
     t = np.arange(n) / SR
-    return band(rng.standard_normal(n), 3000, 10000) * (0.3 * np.exp(-t / 0.08) + 0.7 * np.exp(-t / 0.7)) * vel * ramp(n, 0.004, 0.6)
-
-
-def riser(rng, sec):
-    """A soft breath of noise swelling into the next part."""
-    n = int(sec * SR)
-    x = rng.standard_normal(n)
-    u = np.arange(n) / n
-    low, high = band(x, 300, 1500), band(x, 1500, 7000)
-    return (low * (1 - u) + high * u) * u**2.2 * ramp(n, 0.05, 0.03)
+    x = sum(np.sin(TAU * f * t + p) * np.exp(-t / (1.1 * 1500 / f)) / (f / 1500) for f, p in zip(np.geomspace(1450, 6200, 24) * rng.uniform(0.98, 1.02, 24), rng.uniform(0, TAU, 24)))
+    return x * 0.12 * vel * ramp(n, 0.02, 0.6)
 
 
 # ── The song ───────────────────────────────────────────────────────────────────────────────────
@@ -271,12 +271,9 @@ class Song:
             x = self.voice(fn, m, ln * self.step, **k)
             self.put(bus, x, bar, st + strum * i, g * self.rng.uniform(0.88, 1.0), spread * (2 * i / max(1, len(voicing) - 1) - 1), loose=0.005)
 
-    def turn(self, bar, into=True):
-        """Into a new part: a breath of noise over the bar before, a soft cymbal on it."""
-        if bar > 0:
-            self.put("air", riser(self.rng, 16 * self.step), bar - 1, 0)
-        if into:
-            self.put("air", crash(self.rng, 0.9), bar, 0, pan=-0.2)
+    def turn(self, bar):
+        """Into a new part: a soft cymbal."""
+        self.put("air", crash(self.rng, 0.9), bar, 0, pan=-0.2)
 
     # ── The mix ──
     def mix(self, levels, duck=0.35, room=1.4, echo=3, send=None, top=8200):
@@ -311,7 +308,7 @@ class Song:
                 mid = x.mean(axis=0)
                 x = np.stack([mid, mid])
             dry += x
-            r, e = send.get(name, {"snare": (0.16, 0), "perc": (0.12, 0), "keys": (0.18, 0), "lead": (0.24, 0.2), "arp": (0.2, 0.25), "pad": (0.3, 0), "air": (0.2, 0)}.get(name, (0, 0)))
+            r, e = send.get(name, {"snare": (0.05, 0), "perc": (0.08, 0), "keys": (0.18, 0), "lead": (0.24, 0.2), "arp": (0.2, 0.25), "pad": (0.3, 0), "air": (0, 0)}.get(name, (0, 0)))
             wet += x * r
             ech += x * e
         # Echo: a dotted beat, side to side, each repeat duller.
@@ -330,13 +327,11 @@ class Song:
         m = int(room * SR)
         rt = np.arange(m) / SR
         rng = np.random.default_rng(5)
-        imp = np.stack([band(rng.standard_normal(m), 250, 5200, 1) * np.exp(-rt * 6.2 / room) * np.clip(rt / 0.012, 0, 1) for _ in range(2)])
+        imp = np.stack([band(rng.standard_normal(m), 250, 3000, 1) * np.exp(-rt * 6.2 / room) * np.clip(rt / 0.012, 0, 1) for _ in range(2)])
         imp /= np.sqrt((imp**2).sum(axis=1, keepdims=True))
         hall = np.stack([fftconvolve(wet[c], imp[c])[: self.n] for c in range(2)])
         out = dry + line * 0.8 + hall * 1.6
-        # Tape: a trace of drift, warmth, the harsh top rolled off.
-        drift = 0.00035 * np.sin(TAU * 0.43 * t) + 0.00008 * np.sin(TAU * 3.1 * t + 1)
-        out = np.stack([np.interp(t + drift, t, out[c]) for c in range(2)])
+        # Warm: the top rolled off. (No tape drift, hiss or saturation: they read as static.)
         out = band(out, 36, None, 2)
         out = band(out, None, top, 2)
         return master(out)
@@ -347,7 +342,6 @@ def master(x):
     # A gentle glue: 2:1 over a slow level.
     lv = np.sqrt(sosfiltfilt(butter(1, 5, fs=SR, output="sos"), np.mean(x**2, axis=0)).clip(1e-9))
     x = x * np.minimum(1, (0.16 / lv.clip(0.16)) ** 0.5)
-    x = np.tanh(x * 1.5) / 1.5
     for _ in range(3):
         x = x * 10 ** ((-14.0 - loudness(x)) / 20)
         x = limit(x, 10 ** (-2.2 / 20))
@@ -362,7 +356,7 @@ def limit(x, top):
     from scipy.ndimage import minimum_filter1d, uniform_filter1d
 
     g = np.minimum(1, top / np.abs(x).max(axis=0).clip(1e-9))
-    w = int(0.006 * SR)
+    w = int(0.03 * SR)
     return x * uniform_filter1d(minimum_filter1d(g, 2 * w + 1), 2 * w + 1)
 
 
@@ -437,7 +431,7 @@ def sunset_redline():
         if p == "a":
             s.chord("keys", rhodes, bar, 0, 5, v, vel=0.7)
             s.chord("keys", rhodes, bar, 6, 5, v, vel=0.5)
-    return s.mix(dict(kick=-14.5, snare=-22.5, hats=-36.5, bass=-16.5, arp=-25, pad=-27, keys=-23, lead=-21, air=-33), duck=0.4)
+    return s.mix(dict(kick=-14.5, snare=-22.5, hats=-40.5, bass=-16.5, arp=-25, pad=-27, keys=-23, lead=-21, air=-36), duck=0.4)
 
 
 # ── 2. Night Apex: an empty ring road after midnight. 172, rolling drums, round sub, soft keys. ─
@@ -465,7 +459,7 @@ def night_apex():
             s.put("snare", snare(s.rng, 1.0, 205, 0.07), bar, 4)
             s.put("snare", snare(s.rng, 1.0, 205, 0.07), bar, 12)
             for st, vel in ((3, 0.12), (7, 0.2), (9, 0.24), (15, 0.16)):
-                s.put("snare", snare(s.rng, vel, 215, 0.04, 3800), bar, st, loose=0.004)
+                s.put("snare", snare(s.rng, vel, 215, 0.04), bar, st, loose=0.004)
             s.hats(bar, "x-x-x-x-x-x-x-o-" if p in ("A", "B") else "x.-.x.-.x.-.x.-.")
         if i == n - 1 and p != "end":
             for st, vel in ((10, 0.4), (11, 0.35), (13, 0.5), (14, 0.65), (15, 0.8)):
@@ -495,7 +489,7 @@ def night_apex():
         if p in ("A", "B") and i % 4 >= 2:
             for k, st in enumerate((2, 5, 8, 11, 14)):
                 s.put("arp", s.voice(bell, v[(k * 2 + i) % 4] + 12, 2 * s.step, 0.6), bar, st, 0.8, 0.5 * (-1) ** k)
-    return s.mix(dict(kick=-15.5, snare=-21.5, hats=-36.5, bass=-15.5, keys=-22, pad=-27.5, lead=-22, arp=-29, air=-34), duck=0.25, room=1.8, echo=6)
+    return s.mix(dict(kick=-15.5, snare=-21.5, hats=-40.5, bass=-15.5, keys=-22, pad=-27.5, lead=-22, arp=-29, air=-37), duck=0.25, room=1.8, echo=6)
 
 
 # ── 3. Wet Tarmac: city streets after rain. 132, two-step swing, bouncing organ bass. ──────────
@@ -551,7 +545,7 @@ def wet_tarmac():
             s.tune("lead", lead, bar, tuneB[i % 4], bright=2600)
         if p == "brk":
             s.tune("lead", bell, bar, tuneA[i % 4])
-    return s.mix(dict(kick=-15, snare=-22.5, hats=-36.5, perc=-32, bass=-16, keys=-22.5, pad=-29, lead=-22, air=-34), duck=0.3, echo=3)
+    return s.mix(dict(kick=-15, snare=-22.5, hats=-40.5, perc=-38, bass=-16, keys=-22.5, pad=-29, lead=-22, air=-37), duck=0.3, echo=3)
 
 
 # ── 4. Chrome Canyon: sliding through switchbacks. 140 in half time, soft bells, gliding bass. ──
@@ -573,8 +567,8 @@ def chrome_canyon():
                 s.kick(bar, st, vel, low=46, long=0.19)
             s.put("snare", snare(s.rng, 1.0, 165, 0.11), bar, 8)
             s.put("snare", clap(s.rng, 0.7), bar, 8)
-            s.put("snare", snare(s.rng, 0.16, 190, 0.04, 3800), bar, 5)
-            s.put("snare", snare(s.rng, 0.2, 190, 0.04, 3800), bar, 13)
+            s.put("snare", snare(s.rng, 0.16, 190, 0.04), bar, 5)
+            s.put("snare", snare(s.rng, 0.2, 190, 0.04), bar, 13)
             s.hats(bar, "x-x-x-x-x-x-x-x-" if p != "a" else "x.x.x.x.x.x.x.x.")
             if i % 4 == 3:
                 for k in range(4):
@@ -603,7 +597,7 @@ def chrome_canyon():
         s.chord("keys", rhodes, bar, 0, 7, v, vel=0.75, strum=0.08)
         s.chord("keys", rhodes, bar, 10, 5, v, vel=0.5)
         s.chord("pad", saws, bar, 0, 16.4, v, bright=1000, dull=800, decay=1.0, up=0.12, down=0.2, detune=(-11, 10), slope=1.1)
-    return s.mix(dict(kick=-15, snare=-21.5, hats=-37, bass=-15.5, keys=-23.5, pad=-27, lead=-22, arp=-28, air=-34), duck=0.35, room=1.9, echo=3)
+    return s.mix(dict(kick=-15, snare=-21.5, hats=-41, bass=-15.5, keys=-23.5, pad=-27, lead=-22, arp=-28, air=-37), duck=0.35, room=1.9, echo=3)
 
 
 # ── 5. Pit Lane Funk: the crew's on form. 120, busy bass, muted guitar, electric piano. ────────
@@ -629,7 +623,7 @@ def pit_lane_funk():
             for st in (4, 12):
                 s.put("snare", snare(s.rng, 0.95, 195, 0.075), bar, st)
             for st, vel in ((7, 0.16), (9, 0.2), (15, 0.18)):
-                s.put("snare", snare(s.rng, vel, 200, 0.035, 3800), bar, st, loose=0.004)
+                s.put("snare", snare(s.rng, vel, 200, 0.035), bar, st, loose=0.004)
         s.hats(bar, "x-o-x-o-x-o-x-o-" if p in ("A", "B") else "x.x.x.x.x.x.x.x.")
         for st, m, vel in ((3, 64, 0.5), (6, 64, 0.7), (7, 59, 0.6), (10, 64, 0.4), (13, 64, 0.6), (14, 59, 0.7)):
             s.put("perc", s.voice(conga, m, vel), bar, st, pan=-0.4, loose=0.004)
@@ -652,7 +646,7 @@ def pit_lane_funk():
         if p == "B":
             s.tune("lead", lead, bar, tuneB[i % 4], bright=2600)
             s.chord("pad", saws, bar, 0, 16.4, v, bright=1300, dull=1000, decay=1.0, up=0.08, down=0.2, detune=(-9, 9), slope=1.1)
-    return s.mix(dict(kick=-15, snare=-22, hats=-37, perc=-28, bass=-16, keys=-22.5, pad=-27.5, arp=-28, lead=-21.5, air=-34), duck=0.28, room=1.1, echo=3, send={"arp": (0.12, 0.05)})
+    return s.mix(dict(kick=-15, snare=-22, hats=-41, perc=-28, bass=-16, keys=-22.5, pad=-27.5, arp=-28, lead=-21.5, air=-37), duck=0.28, room=1.1, echo=3, send={"arp": (0.12, 0.05)})
 
 
 # ── 6. Last Lap Sunrise: everything on the line. 156, breakbeat, bright bells, a big tune. ─────
@@ -673,7 +667,7 @@ def last_lap_sunrise():
             for st, vel in ((0, 1.0), (2, 0.6), (10, 0.9)) if i % 2 == 0 else ((0, 1.0), (7, 0.55), (10, 0.9), (11, 0.5)):
                 s.kick(bar, st, vel, low=50, long=0.12)
             for st, vel in ((4, 1.0), (12, 1.0), (7, 0.2), (9, 0.24), (14, 0.14)):
-                s.put("snare", snare(s.rng, vel, 200, 0.075 if vel > 0.5 else 0.04, 4600 if vel > 0.5 else 3800), bar, st, loose=0.003)
+                s.put("snare", snare(s.rng, vel, 200, 0.075 if vel > 0.5 else 0.04), bar, st, loose=0.003)
             s.hats(bar, "x-x-x-o-x-x-x-o-" if p in ("A", "B") else "x.x.x.x.x.x.x.x.")
         if i == n - 1 and p != "end":
             for st, vel in ((8, 0.35), (10, 0.45), (12, 0.5), (13, 0.55), (14, 0.65), (15, 0.75)):
@@ -698,7 +692,7 @@ def last_lap_sunrise():
             s.tune("lead", lead, bar, tuneB[i % 4], bright=3000)
         if p in ("brk", "end"):
             s.tune("lead", bell if p == "brk" else lead, bar, tuneA[i % 4] if not (p == "end" and i == 7) else "0 D5 12")
-    return s.mix(dict(kick=-15, snare=-21.5, hats=-37, bass=-16, keys=-23.5, pad=-25.5, arp=-27, lead=-21, air=-33), duck=0.35, room=1.6, echo=3)
+    return s.mix(dict(kick=-15, snare=-21.5, hats=-41, bass=-16, keys=-23.5, pad=-25.5, arp=-27, lead=-21, air=-36), duck=0.35, room=1.6, echo=3)
 
 
 SONGS = {
@@ -714,7 +708,7 @@ SONGS = {
 def save(x, file):
     os.makedirs(os.path.dirname(file), exist_ok=True)
     pcm = np.ascontiguousarray(x.T.astype("<f4")).tobytes()
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "192k", file], input=pcm, check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "256k", file], input=pcm, check=True)
 
 
 if __name__ == "__main__":
