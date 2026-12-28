@@ -88,7 +88,7 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	end
 	for _, j in r.jobs do
 		local d = data.buildingDef(j.def)
-		table.insert(rows, { thumb = d.id, name = if j.n > 1 then `{d.name} ×{j.n}` else d.name, price = `$ {Ui.commas(j.coins)}` })
+		table.insert(rows, { thumb = d.id, name = if j.n > 1 then `{d.name} ×{j.n}` else d.name, price = `🪙 {Ui.commas(j.coins)}` })
 	end
 	if r.cleared > 0 then
 		table.insert(rows, { icon = "🪓", name = `{r.cleared} obstacle{if r.cleared > 1 then "s" else ""} cleared` })
