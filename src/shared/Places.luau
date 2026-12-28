@@ -972,9 +972,9 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	elseif id == "past55" then
 		return shared("Past").near(x, z)
 	elseif id == "blackgull" then
-		-- (Found once you're out on the landing, past the chained gate and through the cliffs.)
+		-- (Found once you set out along the low tide road, not from the landing.)
 		local Gull = shared("Blackgull")
-		return Gull.OPEN and ((z < Gull.LANDING.z + 20 and Gull.near(x, z)) or (y < -80 and Gull.onIsland(x, z)))
+		return Gull.OPEN and ((z < Gull.LANDING.z - 60 and Gull.near(x, z)) or (y < -80 and Gull.onIsland(x, z)))
 	elseif id == "manor" then
 		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
 		return shared("MansionRooms").indoors(x, y, z)
@@ -1091,7 +1091,7 @@ function Places.secretSpot(id: string): { [string]: number }?
 	elseif id == "blackgull" then
 		-- On the landing, by the tide clock, facing the island.
 		local L = shared("Blackgull").LANDING
-		return { x = L.x, y = shared("Blackgull").LAND_Y, z = L.z, lx = L.x, lz = L.z - 40 }
+		return { x = L.x, y = shared("Blackgull").LAND_Y, z = L.z, lx = L.x, lz = L.z - 20 }
 	elseif id == "manor" then
 		-- Outside the chained gates, by Old Mortimer, facing the house.
 		local g = shared("Mansion").GATE_SPOT
