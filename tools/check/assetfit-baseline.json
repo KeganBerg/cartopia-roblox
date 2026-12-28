@@ -62,7 +62,7 @@
   "raceway": {
     "floating": 206,
     "zfight": 351,
-    "hidden": 333
+    "hidden": 391
   },
   "bunker": {
     "floating": 0,
@@ -110,7 +110,7 @@
     "hidden": 0
   },
   "stormcenter": {
-    "floating": 0,
+    "floating": 3,
     "zfight": 0,
     "hidden": 0
   },

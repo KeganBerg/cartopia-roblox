@@ -480,6 +480,9 @@ export function furnish(k: Kit): Cabin | null {
         mz + Math.min(c([driver.x * 0.5, y, mz], [0, 0, 1], 1.5), 1) - 0.012,
       ]
       const t = rect(lid + 0.02, hit)
+      // (Open doors have no glass to stop at: the tub stays inside their rounded tops, which it cut
+      // off, leaving its own black wall showing where the door's paint belongs.)
+      for (const [i, sd] of [[0, -1], [1, 1]]) if (!(hit([0, lid + 0.02, mz], [sd, 0, 0], 1) < 1)) t[i] = sd * Math.min(Math.abs(t[i]), Math.max(half - 0.065, Math.abs(driver.x) + driver.w / 2 + 0.01))
       if (m.front !== undefined) t[3] = Math.min(t[3], m.front)
       // Only the front row's part of the cabin: rear rows keep their seats up on the body.
       // (And never further back than just behind the front seats: past them the body's own top
@@ -487,11 +490,13 @@ export function furnish(k: Kit): Cabin | null {
       // stepped opening under the rear glass that read as a hole in the car.)
       // (Short cabins keep the length a tub needs.)
       t[2] = Math.max(t[2], Math.min(driver.z - 0.1, t[3] - 0.21))
-      // Down to the drawing's own floor when it buried the seats; otherwise as deep as the body
-      // allows, at most 0.1 under its top and clear of the underside.
+      // As deep as the body allows, at most 0.14 under its top and clear of the underside: the
+      // cushion comes out about a stud under the windows, with the room over it a driver needs
+      // under a low roof. (A drawing that buried its seats deeper still keeps its own floor.)
       const under = paintHit([driver.x, lid - 0.004, mz], [0, -1, 0], 0.6)
       const bottom = lid - 0.004 - (Number.isFinite(under) ? under : 0.06)
-      let f = lid > driver.y + 0.035 ? driver.y : Math.max(lid - 0.1, bottom + 0.035)
+      let f = Math.max(lid - 0.14, bottom + 0.035)
+      if (lid > driver.y + 0.035) f = Math.min(f, driver.y)
       // A hollow body (its top over the cabin is glass, the paint under the seats only the
       // underside): the floor goes where the drawing sat the seats, the tub's walls up to the glass.
       const hollow = lid < driver.y - 0.02

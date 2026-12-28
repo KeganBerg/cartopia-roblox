@@ -1345,7 +1345,7 @@ function Derby.build(parent: Instance): Model
 			table.insert(blocks, part(yard, "CrushedWheel", Vector3.new(7.3, 1.2, 2.2), cf * CFrame.new(0, -0.75, z), TYRE, { Material = M.Rubber, CanCollide = false }))
 		end
 		if top then
-			RealCar.stand(detail, { model = WRECKS[k % #WRECKS + 1], color = paint, cf = cf * CFrame.new(0, -1.3, 0), scale = 1, rust = RUST, wheels = false, flat = 0.5, name = "CrushedCar" }, blocks, { solid })
+			RealCar.stand(detail, { model = WRECKS[k % #WRECKS + 1], color = paint, cf = cf * CFrame.new(0, -1.75, 0), scale = 1, rust = RUST, wheels = false, flat = 0.5, name = "CrushedCar" }, blocks, { solid })
 		end
 	end
 	do

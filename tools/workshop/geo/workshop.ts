@@ -413,8 +413,10 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
       k.add('paint', rbox(0.05, 0.03, 0.02, 0.008), [sd * (S.side(mz) + 0.035), b + 0.048, mz - 0.012])
       k.add('glass', box(0.042, 0.022, 0.003), [sd * (S.side(mz) + 0.035), b + 0.048, mz - 0.024])
     }
-    // Cockpit tub: a dark floor and a padded rim round the opening.
-    k.add('dash', rbox(wb(sz) * 2 - 0.06, 0.012, sz - cr - 0.04, 0.006), [0, b - 0.002, (sz + cr) / 2])
+    // Cockpit tub: a dark floor and a padded rim round the opening. (tools/interiors cuts the real
+    // tub through it, so it ends where that does, just behind the front seats.)
+    const tubR = Math.max(cr + 0.02, (cf + cr) / 2 - 0.15)
+    k.add('black', rbox(wb(sz) * 2 - 0.06, 0.012, sz - 0.02 - tubR, 0.006), [0, b - 0.002, (sz - 0.02 + tubR) / 2])
     if (off) {
       // A black roll cage: a hoop behind the seats, bars forward to the windscreen and back to the tail.
       const hz = (cf + cr) / 2 - 0.13, hb = baseAt(hz) - 0.01, x = wb(hz) - 0.03, up = 0.27

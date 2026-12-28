@@ -570,7 +570,7 @@ local function boxTruck(out: { Piece }, u: number, v: number, yaw: number, cab: 
 		out[i].instead = "svc:boxrig"
 	end
 	-- (Up close: tools/servicecars' tractor and its bare trailer, the container lying on it.)
-	put({ n = "TruckRig", s = "Car", car = "svc:boxrig", sc = 0.8, y = G, w = 1, h = 1, d = 1, c = cab }, 0, -1.5)
+	put({ n = "TruckRig", s = "Car", car = "svc:boxrig", sc = 0.8, y = G, w = 0.05, h = 0.05, d = 0.05, c = cab }, 0, -1.5)
 	local cu, cv = at(u, v, yaw, 0, -6.8)
 	container(out, cu, G + 3.86, cv, yaw, seed, winter)
 end
