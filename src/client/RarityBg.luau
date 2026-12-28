@@ -102,6 +102,9 @@ local function fill(parent: Instance, name: string, corner: number, z: number): 
 	}, { Ui.corner(corner) })
 end
 
+-- The pictures it's painted with, to fetch before it shows.
+RarityBg.PICTURES = { "glow", "nebula", "rays", "raysfine", "ring", "star" }
+
 function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?, compact: boolean?, ownBase: boolean?, round: boolean? }?)
 	local o: any = opts or {}
 	local corner = o.corner or 16

@@ -3,6 +3,7 @@
 -- are generated from the web game and don't hold them). client/Lang adds these to the web's.
 return {
 	es = {
+		["Drag to lay road · 🪙 10 a tile"] = "Arrastra para poner calle   🪙 10 por casilla",
 		-- (Shorter than the web's: its row has a slider beside it.)
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo el sonido",
@@ -348,6 +349,7 @@ return {
 		["Your town is big enough for the most."] = "Tu pueblo ya es tan grande que recibe el máximo.",
 	},
 	pt = {
+		["Drag to lay road · 🪙 10 a tile"] = "Arraste para fazer rua   🪙 10 por quadrado",
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo o som",
 		["Your look"] = "Seu estilo",
@@ -697,6 +699,7 @@ return {
 			{ "shops", "^More shops, now %+([%d%.]+)⛽/min$", "Más negocios, ahora +{}⛽/min" },
 			{ "shop", "^Build (%d+) more for %+([%d%.]+)%. Up to (%d+) of the same shop count%.$", "Construye {} más para +{}. Cuentan hasta {} del mismo negocio." },
 			{ "tank", "^Refills your tank and raises the max%. ([%d%.]+)⛽/min at level (%d+)%.$", "Llena tu tanque y sube el máximo. {}⛽/min en el nivel {}." },
+			{ "sale", "^For sale   🪙 (.-)$", "En venta   🪙 {}" },
 			{ "", "^Booth (%u)$", "Taquilla {}" },
 			{ "", "^(%a+)'s locker$", "Casillero de {}" },
 			{ "", "^(%d+) studs past it%. Brake a little sooner! 🚇$", "Te pasaste {} studs. ¡Frena un poco antes! 🚇" },
@@ -737,6 +740,7 @@ return {
 			{ "shops", "^More shops, now %+([%d%.]+)⛽/min$", "Mais negócios, agora +{}⛽/min" },
 			{ "shop", "^Build (%d+) more for %+([%d%.]+)%. Up to (%d+) of the same shop count%.$", "Construa mais {} para +{}. Contam até {} do mesmo negócio." },
 			{ "tank", "^Refills your tank and raises the max%. ([%d%.]+)⛽/min at level (%d+)%.$", "Enche o tanque e aumenta o máximo. {}⛽/min no nível {}." },
+			{ "sale", "^For sale   🪙 (.-)$", "À venda   🪙 {}" },
 			{ "", "^Booth (%u)$", "Guichê {}" },
 			{ "", "^(%a+)'s locker$", "Armário de {}" },
 			{ "", "^(%d+) studs past it%. Brake a little sooner! 🚇$", "Passou {} studs. Freie um pouco antes! 🚇" },

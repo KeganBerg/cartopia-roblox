@@ -136,10 +136,13 @@ local function drawable(text: string): string
 			text = string.gsub(text, from, to)
 		end
 	end
+	-- (Coins are 💰 on every screen: the web's "+$500" reads as real money beside the Store's Robux.)
+	if string.find(text, "+$", 1, true) then
+		text = string.gsub(text, "%+%$(%d)", if string.find(text, "💰", 1, true) or string.find(text, "💵", 1, true) then "+%1" else "+💰%1")
+	end
 	return text
 end
 Lang.drawable = drawable
-
 
 local function doText(t: TextLabel | TextButton | TextBox)
 	if t:IsA("TextBox") then
@@ -190,7 +193,7 @@ local function hook(d: Instance)
 			doText(t)
 		end)
 	end
-	if dict or string.find(t.Text, "\xF0\x9F\x9B\x9E", 1, true) or string.find(t.Text, "\xC2\xB7", 1, true) or string.find(t.Text, "🪙", 1, true) then
+	if dict or string.find(t.Text, "\xF0\x9F\x9B\x9E", 1, true) or string.find(t.Text, "\xC2\xB7", 1, true) or string.find(t.Text, "🪙", 1, true) or string.find(t.Text, "+$", 1, true) then
 		doText(t)
 	end
 end
@@ -224,7 +227,7 @@ end
 function Lang.sweep(root: Instance)
 	for _, d in root:GetDescendants() do
 		hook(d)
-		if hooked[d] and (dict or string.find((d :: any).Text, "\xC2\xB7", 1, true) or string.find((d :: any).Text, "🪙", 1, true)) then
+		if hooked[d] and (dict or string.find((d :: any).Text, "\xC2\xB7", 1, true) or string.find((d :: any).Text, "🪙", 1, true) or string.find((d :: any).Text, "+$", 1, true)) then
 			doText(d :: any)
 		end
 	end
