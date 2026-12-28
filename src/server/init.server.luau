@@ -896,6 +896,13 @@ licences = (require(script.Licences) :: any).start(remotes, {
 GetIn.racing = function(player: Player): boolean
 	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId)) or licences.running(player.UserId) or inLapRace(player.UserId)
 end
+-- In a race, cars go through each other (server/RaceGhost; Kegan, 2026-12-28): these, and each
+-- race added where it starts below.
+do
+	local ghost = require(script.RaceGhost) :: any
+	ghost.start()
+	ghost.add(GetIn.racing)
+end
 -- Mango Key (server/Island, shared/Island): the island's ground, and the Sunbird ferry's rides from
 -- the Seaport terminal and back from Port Sol. (No new top-level local: this script is at Luau's limit.)
 do
@@ -939,6 +946,9 @@ do
 		GetIn.racing = function(player: Player): boolean
 			return racing(player) or lab:testing(player.UserId)
 		end
+		(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+			return lab:testing(player.UserId)
+		end)
 	else
 		warn(`Track Lab: {lab}`)
 	end
@@ -3394,7 +3404,12 @@ do
 	-- The Midnight Museum's plates in the heist wing (server/Museum).
 	require(script.Museum).start(remotes, sideQuests)
 	-- The Phantom of the Highway's midnight races (server/Phantom).
-	require(script.Phantom).start(remotes, sideQuests)
+	do
+		local phantom = (require(script.Phantom) :: any).start(remotes, sideQuests);
+		(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+			return phantom:racing(player.UserId)
+		end)
+	end
 	-- What a race's prizes are paid with (server/IslandRaces, server/SkiRuns).
 	local function racePay(userId: number, coins: number): boolean
 		if not towns:isOpen(userId) then
@@ -3467,6 +3482,9 @@ do
 			GetIn.racing = function(player: Player): boolean
 				return racing(player) or isl:racing(player.UserId)
 			end
+			(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+				return isl:racing(player.UserId)
+			end)
 		else
 			warn(`Island races: {isl}`)
 		end
@@ -3476,6 +3494,9 @@ do
 			GetIn.racing = function(player: Player): boolean
 				return racing(player) or rally:racing(player.UserId)
 			end
+			(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+				return rally:racing(player.UserId)
+			end)
 		else
 			warn(`Desert rally: {rally}`)
 		end
@@ -3488,6 +3509,9 @@ do
 			GetIn.racing = function(player: Player): boolean
 				return racing(player) or ice:racing(player.UserId)
 			end
+			(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+				return ice:racing(player.UserId)
+			end)
 		else
 			warn(`Ice races: {ice}`)
 		end
@@ -3831,7 +3855,12 @@ do
 		end
 	end
 	-- The story's races against the Chrome Kings (server/StoryRace, shared/Story).
-	require(script.StoryRace).start(remotes, sideQuests)
+	do
+		local story = (require(script.StoryRace) :: any).start(remotes, sideQuests);
+		(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+			return story:racing(player.UserId)
+		end)
+	end
 	-- Bunker 9's masts, hatch, generator, wiring, command door and launch keys (server/Bunker).
 	require(script.Bunker).start(remotes, sideQuests)
 	-- Gus's lost log pages round the sewer maze (server/SewerLog).
@@ -4169,6 +4198,9 @@ do
 	local function nightPlain(name: string): any
 		return DataStoreService:GetDataStore(name)
 	end
+	(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+		return player:GetAttribute("AfterDarkRacing") == true
+	end)
 	require(script.AfterDark).start(remotes, {
 		plain = nightPlain,
 		pay = nightPay,
@@ -4765,7 +4797,37 @@ do
 	})
 	;(QuestHooks :: any).rolls = rolls
 	-- Goal chests and level ups give potions.
+	-- What players earn, by level (server/PayStats).
+	local PayStats = require(script.PayStats) :: any
+	local payStore: DataStore? = nil
+	if not RunService:IsStudio() then
+		local ok, ds = pcall(DataStoreService.GetDataStore, DataStoreService, PayStats.STORE)
+		payStore = if ok then ds else nil
+	end
+	local pay = PayStats.new({
+		sample = require(ReplicatedStorage.Shared:WaitForChild("PaySample")),
+		store = payStore,
+		skip = Admin.isAdmin,
+		clock = os.clock,
+		date = os.time,
+		warn = warn,
+	})
+	task.spawn(function()
+		while true do
+			task.wait(PayStats.STEP)
+			local levels: { [number]: number } = {}
+			for userId, state in towns.states do
+				levels[userId] = state.level
+			end
+			pay:count(levels)
+		end
+	end)
+	game:BindToClose(function()
+		pay:keep()
+	end)
 	towns.onChange = function(userId: number, before: any, after: any)
+		-- (What it earned, for the pay by level: counting it must never stop the rest.)
+		pcall(pay.changed, pay, userId, before, after)
 		if not rolls:has(userId) then
 			return
 		end

@@ -31,7 +31,7 @@ CityGps.HEX = "#9b5cff" -- the route's violet (the line, the arrow, the beam, th
 CityGps.COLOR = Color3.fromHex(CityGps.HEX)
 CityGps.AHEAD = 420 -- how far ahead the line is drawn (studs)
 CityGps.FADE = 160 -- ... fading out over its last this many
-CityGps.WIDTH = 2.6 -- the line's width
+CityGps.WIDTH = 3.4 -- the line's width
 CityGps.LIFT = 0.45 -- the line's middle over the road's top (its paint and zebras are lower)
 CityGps.CHUNK = 30 -- the line's longest piece on a straight
 CityGps.CHEVRON_GAP = 16 -- between the chevrons gliding along the line
@@ -305,7 +305,8 @@ local function drawChevrons(f: Folder, now: number)
 				local p = Instance.new("Part")
 				p.Name = "RouteChevron"
 				bare(p, Color3.new(1, 1, 1), Enum.Material.Neon)
-				p.Size = Vector3.new(0.55, 0.06, 1.9)
+				-- (Long and sharp: from the chase camera, low over the road, a wide one flattens to a dash.)
+				p.Size = Vector3.new(0.75, 0.06, 3.6)
 				table.insert(c, p)
 			end
 			chevrons[k] = c
@@ -327,7 +328,7 @@ local function drawChevrons(f: Folder, now: number)
 			local t = math.clamp(fade(s - progress) + 0.05, 0, 1)
 			for side, p in c do
 				local sx = if side == 1 then -1 else 1
-				p.CFrame = base * CFrame.new(sx * 0.6, 0, 0.1) * CFrame.Angles(0, sx * math.rad(42), 0)
+				p.CFrame = base * CFrame.new(sx * 0.66, 0, 0.1) * CFrame.Angles(0, sx * math.rad(22), 0)
 				if p.Transparency ~= t then
 					p.Transparency = t
 				end
@@ -543,6 +544,12 @@ function CityGps.target(): any
 	return target
 end
 
+-- Whether the line's on screen now (client/GuidePill).
+function CityGps.visible(): boolean
+	local r = rootPart()
+	return target ~= nil and #line >= 2 and r ~= nil and showing(r.CFrame.Position)
+end
+
 -- Route to the place with this id (nil stops). Returns whether a way was found from here.
 function CityGps.set(id: string?): boolean
 	local R = route()
@@ -560,7 +567,8 @@ end
 -- Route along a way of its own (client/Taxi's fares, in either city and on the highway): `t` is
 -- { id, name, icon, x, y, z (the stop, for the beam and the maps), way = function(x, z) giving world
 -- { x, y, z } points from there, near = function(at) whether to show it there (nil: anywhere),
--- ringOnly = true for just the ring on the road, no beam or tag (it has a light of its own) }.
+-- ringOnly = true for just the ring on the road, no beam or tag (it has a light of its own),
+-- bare = true for neither (client/GuideMe's clue circles: the exact spot stays the player's to find) }.
 -- It never ends by itself: its owner sets nil (or another) when the stop is reached.
 function CityGps.setWay(t: any?): boolean
 	route()
@@ -586,6 +594,17 @@ function CityGps.remaining(): { { number } }
 		table.insert(out, { line[k][1], line[k][3] })
 	end
 	return out
+end
+
+-- The whole way and where you are on it: its world { x, y, z } points (a new table only when the way is
+-- new), the leg you're on, and your x and z along it.
+function CityGps.way(): ({ { number } }, number, number, number)
+	if #line < 2 then
+		return line, 1, 0, 0
+	end
+	-- (`leg` itself is only looked at a few times a second.)
+	local here, k = pointAt(progress)
+	return line, k, here.X, here.Z
 end
 
 -- ── Every frame ───────────────────────────────────────────────────────────────────────────────
@@ -664,7 +683,9 @@ local function step(dt: number)
 	f.Parent = workspace
 	drawLine(f)
 	drawChevrons(f, now)
-	buildBeam(f)
+	if not target.bare then
+		buildBeam(f)
+	end
 	if beamLabel then
 		-- (Not behind the HUD's top pills.)
 		local tag = beamLabel.Adornee :: BasePart?
@@ -685,9 +706,10 @@ local function step(dt: number)
 	fwd = if fwd.Magnitude > 1e-3 then fwd.Unit else fwdNow
 	arrowFwd = fwd
 	-- (On foot it floats above head height: any lower and, from the camera behind you, your own
-	-- head hid it.)
+	-- head hid it. In a car it's up over the road's far end: lower, it covered the line and its
+	-- chevrons on every straight, Kegan 2026-12-28: "the guide line in front of the car with arrows".)
 	local ahead = if car then 24 else 12
-	local high = if car then 9 else 5.5
+	local high = if car then 15.5 else 5.5
 	local want = Vector3.new(at.X, 0, at.Z) + fwd * ahead
 	local road = if target.way then pointAt(progress).Y else route().groundY(Metro.toCity(at.X, at.Z))
 	want = Vector3.new(want.X, math.max(road, at.Y - 3) + high, want.Z)

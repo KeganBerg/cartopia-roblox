@@ -46,18 +46,6 @@ function Event.chip(_s: any): string
 	return `⏳ {trial.shortLeft(data.msToNextWeek())}`
 end
 
-local function chipOn(parent: Instance, text: string, props: { [string]: any }): Frame
-	local c = Ui.new("Frame", { Size = UDim2.new(0, 0, 0, 24), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.55, Parent = parent }, {
-		Ui.corner(12),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
-	})
-	for k, v in props do
-		(c :: any)[k] = v
-	end
-	Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 13, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = c })
-	return c
-end
-
 function Event.draw(page: Frame, _ctx: any, api: any)
 	local s = store.useGame.getState()
 	local base = Event.base(s)
@@ -75,18 +63,16 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 
 	-- The banner (.rm-banner): the venue, its sky, the event's name and next week's.
 	local left = Ui.new("Frame", { Size = UDim2.new(0.38, -6, 1, 0), BackgroundTransparency = 1, Parent = page })
-	local top = col:Lerp(Ui.WHITE, 0.15)
-	local bottom = col:Lerp(Ui.BLACK, if e.night then 0.6 else 0.35)
-	local _, banner = api.tile(left, { Size = UDim2.fromScale(1, 1) }, top:ToHex(), bottom:ToHex(), true)
-	Ui.text({ Text = `{v.icon} {v.name}{if e.night then "   🌙" else ""}   {SKY_ICON[e.sky] or ""}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
-	Ui.text({ Text = e.name, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 39), Size = UDim2.new(1, -28, 0, 76), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
-	-- (Right under the name, whether it takes one line or two.)
-	local pageW = api.measure(page)
-	local oneLine = Ui.textWidth(e.name, 30) + 8 <= pageW * 0.38 - 34
-	local under = if oneLine then 82 else 116
-	Ui.text({ Text = e.blurb, Body = true, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, under), Size = UDim2.new(1, -28, 0, 60), Parent = banner })
-	Ui.text({ Text = v.icon or "🏁", TextSize = 70, Position = UDim2.fromOffset(0, if oneLine then 160 else 178), Size = UDim2.new(1, 0, 0, 84), Parent = banner })
-	chipOn(banner, `⏭ {nextEv.name}`, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12) })
+	local pageW, pageH = api.measure(page)
+	local sky = `{if e.night then " 🌙" else ""}{if SKY_ICON[e.sky] then ` {SKY_ICON[e.sky]}` else ""}`
+	api.banner(left, "Banner", math.floor(pageW * 0.38 - 6), math.floor(pageH - 5), {
+		venue = e.venue,
+		colors = { col:Lerp(Ui.WHITE, 0.15):ToHex(), col:Lerp(Ui.BLACK, if e.night then 0.6 else 0.35):ToHex() },
+		tag = `{string.upper(v.name)}{sky}`,
+		title = e.name,
+		note = e.blurb,
+		rows = { { `Next week: {nextEv.name}` } },
+	})
 
 	local right = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.62, -6, 1, 0), BackgroundTransparency = 1, Parent = page })
 	-- The ladder of five cars (.ev-steps), the boss in the prize skin.
@@ -105,7 +91,7 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 		-- Each step a little taller than the last (.ev-step's climb).
 		-- (The boss's number still inside the card.)
 		local h = 66 + i * 6
-		local step = Ui.new("Frame", { Name = `Step{i + 1}`, LayoutOrder = i, Size = UDim2.new(0, 40, 0, h), BackgroundColor3 = if state == "next" then Color3.fromHex("#fff8e1") else Color3.fromHex("#f4f6fa"), BackgroundTransparency = if state == "locked" then 0.4 else 0, Parent = steps }, {
+		local step = Ui.new("Frame", { Name = `Step{i + 1}`, LayoutOrder = i, Size = UDim2.new(0, 40, 0, h), BackgroundColor3 = if state == "next" then Ui.GILT else Color3.fromHex("#f4f6fa"), BackgroundTransparency = if state == "locked" then 0.4 else 0, Parent = steps }, {
 			Ui.corner(10),
 			Ui.stroke(if state == "next" then 3 else 1.5, if state == "next" then Color3.fromHex("#ffb300") elseif r.boss then col else Ui.EDGE),
 		})
@@ -142,12 +128,15 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 		Ui.stroke(2.5, if done then GREEN else col),
 	})
 	local d = if car then data.carDef(car.model) else data.CARS[1]
-	local pic = Thumb.car(d.id, UDim2.fromOffset(170, 110), { color = if car then car.color else d.colors[1], finish = car and car.finish, stripe = car and car.stripe }, nil, car and car.mods, nil, nil, e.skin)
+	-- (The skin on your car, as big as the card has room for.)
+	local ch = math.floor(math.clamp(pageH - 188 - 40, 110, 190))
+	local cw = math.floor(ch * 170 / 110)
+	local pic = Thumb.car(d.id, UDim2.fromOffset(cw, ch), { color = if car then car.color else d.colors[1], finish = car and car.finish, stripe = car and car.stripe }, nil, car and car.mods, nil, nil, e.skin)
 	pic.AnchorPoint = Vector2.new(0, 0.5)
 	pic.Position = UDim2.new(0, 8, 0.5, 0)
-	CarStand.put(pic, reward, { aspect = 170 / 110 })
+	CarStand.put(pic, reward, { aspect = cw / ch })
 	Ui.text({ Text = if got then "✔" else "👑", TextSize = 22, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(28, 28), Parent = reward })
-	local info = Ui.new("Frame", { Position = UDim2.fromOffset(188, 0), Size = UDim2.new(1, -198, 1, 0), BackgroundTransparency = 1, Parent = reward }, {
+	local info = Ui.new("Frame", { Position = UDim2.fromOffset(cw + 18, 0), Size = UDim2.new(1, -cw - 28, 1, 0), BackgroundTransparency = 1, Parent = reward }, {
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
 	})
 	Ui.text({ Text = skin and skin.name or e.skin, LayoutOrder = 1, TextSize = 24, TextWrapped = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 56), Parent = info })
@@ -196,7 +185,7 @@ function Event.extras(_ctx: any, _which: any, started: any, again: (string, any)
 			if wonNow >= events.EVENT_RACES then
 				return nil
 			end
-			local label = if res.won then `▶ Next   ${Ui.commas(events.eventPrize(ev.pi, wonNow))}` else "↻ Retry"
+			local label = if res.won then `▶ Next   🪙 {Ui.commas(events.eventPrize(ev.pi, wonNow))}` else "↻ Retry"
 			return { { text = "Back", kind = "garage" }, { text = label, go = again("event", nil) } }
 		end,
 	}

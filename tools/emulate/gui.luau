@@ -185,7 +185,8 @@ function Gui.partOf(d)
 				clear = label.BackgroundTransparency >= 1 or nil,
 				stroke = if label.TextStrokeTransparency < 1 then label.TextStrokeColor3:ToHex() else nil,
 				face = enumName(surface.Face),
-				font = (fontOf(label)),
+				-- (In Lune setting Font leaves FontFace at its default; in the game it sets both.)
+				font = if fontOf(label) == "LegacyArial" then enumName(label.Font) else (fontOf(label)),
 				-- A UIStroke round the letters: its colour and thickness in studs.
 				ustroke = (function()
 					local st = label:FindFirstChildOfClass("UIStroke")
@@ -427,6 +428,15 @@ local function node(g, r)
 			local info = { s.Thickness, hex(s.Color), s.Transparency }
 			if enumName(s.ApplyStrokeMode) == "Border" then
 				n.stroke = info
+				-- An outline cut or faded by its own UIGradient (client/Arc's rings).
+				local g2 = child(s, "UIGradient")
+				if g2 and g2.Enabled then
+					local ts = {}
+					for i, k in g2.Transparency.Keypoints do
+						ts[i] = { k.Time, k.Value }
+					end
+					info[4] = { rot = g2.Rotation, ts = ts }
+				end
 			else
 				n.textStroke = info
 			end
@@ -521,6 +531,7 @@ local function node(g, r)
 	end
 	if g.ClipsDescendants or g:IsA("ScrollingFrame") or g:IsA("CanvasGroup") then
 		n.clip = true
+		n.group = g:IsA("CanvasGroup") or nil -- (the one box Roblox clips to its round corners)
 		n.scroll = g:IsA("ScrollingFrame") or nil
 	end
 	return n
@@ -695,7 +706,7 @@ local function layout(g, r, barW)
 			c.textMax = c.textMax and c.textMax * s
 			c.textMin = c.textMin and c.textMin * s
 			c.corner = c.corner and c.corner * s
-			c.stroke = c.stroke and { c.stroke[1] * s, c.stroke[2], c.stroke[3] }
+			c.stroke = c.stroke and { c.stroke[1] * s, c.stroke[2], c.stroke[3], c.stroke[4] }
 			c.textStroke = c.textStroke and { c.textStroke[1] * s, c.textStroke[2], c.textStroke[3] }
 			for _, cc in c.children do
 				shrink(cc)

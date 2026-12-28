@@ -13,6 +13,8 @@
 -- FOUND=meridian,seaport sets the places and secrets they've found (default Velora and Highvale).
 -- PICK=cata1 taps that quest's or clue's badge (or place's disc): writes "pick", its card up; it
 -- opens on the land it's on (AT, or REGION=desert). ONLY=1 stops after that one.
+-- GUIDE=1 with it presses the card's GUIDE ME and opens the map again: the way there drawn on it, and
+-- the card's STOP GUIDE.
 -- FACE=dx,dz turns the camera that way (default north, 0,-1).
 -- Set src/shared/WorldMapArt.luau's ids to non-zero first to see the baked picture (build/worldmap).
 
@@ -106,6 +108,17 @@ do
 		table.insert(ids, `"{id}"`)
 	end
 	player:SetAttribute("FoundPlaces", `[{table.concat(ids, ",")}]`)
+end
+do
+	-- (Some of the Explorer's Book: two pages in five, and all of the Hub's.)
+	local Areas, Book = require("../../src/shared/FoundAreas"), require("../../src/shared/ExplorerBook")
+	local pages = {}
+	for i, p in Book.PAGES do
+		if i % 5 < 2 or Areas.of(p) == "hub" then
+			pages[p.id] = 1
+		end
+	end
+	player:SetAttribute("Book", Book.encode(pages))
 end
 if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
 
@@ -215,6 +228,20 @@ if process.env.PICK then
 		signalFor(b, "Activated"):Fire()
 	end
 	Emu.resumeWaits()
+	local guide = process.env.GUIDE and c:FindFirstChild("Guide", true)
+	guide = guide and (guide:IsA("TextButton") and guide or guide:FindFirstChildWhichIsA("TextButton", true))
+	if guide then
+		signalFor(guide, "Activated"):Fire()
+		Emu.resumeWaits()
+		Warp.map({ region = process.env.REGION, zoom = 1 })
+		Emu.resumeWaits()
+		c, panel = card()
+		b = c:FindFirstChild("Quest" .. id, true) or c:FindFirstChild("Farm" .. id, true) or c:FindFirstChild("Pin" .. id, true)
+		if b then
+			signalFor(b, "Activated"):Fire()
+			Emu.resumeWaits()
+		end
+	end
 	count(c)
 	dump("pick")
 	panel:Destroy()
@@ -229,6 +256,17 @@ print("map open:", c ~= nil)
 if c then
 	count(c)
 	dump("map")
+	-- The count's list, open; then its LIST_PICK (velora...), tapped.
+	signalFor(c:FindFirstChild("Found"), "Activated"):Fire()
+	Emu.resumeWaits()
+	dump("found")
+	local pick = c:FindFirstChild("Area" .. (process.env.LIST_PICK or "velora"), true)
+	if pick then
+		signalFor(pick, "Activated"):Fire()
+		Emu.resumeWaits()
+		c, panel = card()
+		dump("foundpick")
+	end
 	-- The + button twice, then - back out.
 	local plus = c:FindFirstChild("ZoomIn", true)
 	signalFor(plus, "Activated"):Fire()

@@ -250,11 +250,53 @@ return function(test)
 		-- Where Jett is: waiting beside the box, then along the line, at the end at the finish.
 		local x0, _, z0 = SR.at(r, 0)
 		assert(math.abs(x0 - r.carAt.x) < 1e-6 and math.abs(z0 - r.carAt.z) < 1e-6, "Jett waits beside the box")
-		local x1, _, z1 = SR.at(r, r.time + 5)
+		local x1, _, z1 = SR.at(r, r.time)
 		local e = r.path[#r.path]
-		assert((x1 - e[1]) ^ 2 + (z1 - e[2]) ^ 2 < 25, "Jett ends at the line")
+		assert((x1 - e[1]) ^ 2 + (z1 - e[2]) ^ 2 < 1, "Jett crosses the line at his time")
 		assert(SR.inBox(r, r.box.x, r.box.z) and not SR.inBox(r, r.box.x + 60, r.box.z), "the box")
 		assert(SR.key(r) == "story.story1d", SR.key(r))
+	end)
+
+	test("story: every rival turns smoothly through the corners and rolls to a stop past the line", function()
+		local ADR = require("../src/shared/AfterDarkRace")
+		local RD = require("../src/shared/RivalDriver")
+		local all = {}
+		for _, r in SR.LIST do
+			table.insert(all, r)
+		end
+		for _, spot in { "roof", "docks", "diner" } do
+			for _, rival in ADR.RIVALS do
+				table.insert(all, ADR.byId[`{spot}:{rival.id}`])
+			end
+		end
+		local dt = 1 / 30
+		for _, r in all do
+			local body = { pitch = 0, roll = 0 }
+			local lx, lz, lh, lw
+			for t = dt, r.time + 3, dt do
+				local x, _, z, dx, dz, slope, v, pull = SR.at(r, t)
+				local h = math.atan2(dz, dx)
+				if lx then
+					local moved = math.sqrt((x - lx) ^ 2 + (z - lz) ^ 2) / dt
+					-- (Pulling out from beside the box takes them a little further than the line does.)
+					assert(moved < v * (if t < 4 then 1.45 else 1.1) + 12, `{r.id}: jumps at {t}: {moved} at speed {v}`)
+					local w = ((h - lh + math.pi) % (2 * math.pi) - math.pi) / dt
+					-- (It used to snap round corners in steps, 15 radians a second.)
+					assert(math.abs(w) < 6, `{r.id}: spins at {t}: {w}`)
+					lw = w
+				end
+				assert(math.abs(slope) < 0.4, `{r.id}: slope {slope} at {t}`)
+				RD.lean(body, h, v, pull, dt)
+				assert(math.abs(body.roll) <= 0.06 and math.abs(body.pitch) <= 0.045, `{r.id}: tips over`)
+				lx, lz, lh = x, z, h
+			end
+			assert(lw and math.abs(lw) < 1e-3, `{r.id}: still turning after it stopped`)
+			local _, _, _, _, _, _, v = SR.at(r, r.time + 3)
+			local x, _, z = SR.at(r, r.time + 3)
+			local e = r.path[#r.path]
+			local past = math.sqrt((x - e[1]) ^ 2 + (z - e[2]) ^ 2)
+			assert(v < 1e-6 and past > 10 and past < 110, `{r.id}: stops {past} past the line`)
+		end
 	end)
 
 	test("story: a race starts only on its step, stopped in the box; quick wins, slow loses", function()
@@ -279,6 +321,31 @@ return function(test)
 		s2:race(2, r.id, 0, true, { id = 2, x = b.x, z = b.z, speed = 0, driving = true })
 		local out = s2:step({ [2] = { id = 2, x = b.x + 60, z = b.z, speed = 20, driving = true } }, 1)
 		assert(out[2] and out[2][1].op == "cancel" and out[2][1].why == "false", "false start")
+	end)
+
+	test("story: a checkpoint missed on a wide corner is made up by the next one, but no more than one", function()
+		-- (A straight course, 200 studs between checkpoints; round the ones in skip.)
+		local cps = {}
+		for i = 1, 8 do
+			cps[i] = { i * 200, 0, 0, 1, 0 }
+		end
+		local r = { id = "line", time = 100, box = { x = 0, y = 0, z = 0, dx = 1, dz = 0 }, cps = cps }
+		local function run(skip)
+			local srv = Races.new({ line = r })
+			srv:race(1, r.id, 0, true, { id = 1, x = 0, z = 0, speed = 0, driving = true })
+			local last = 0
+			for i = 1, 6 do
+				local away = if table.find(skip, i) then 120 else 0
+				local out = srv:step({ [1] = { id = 1, x = i * 200, z = away, speed = 60, driving = true } }, SR.COUNT + i)
+				for _, ev in out[1] or {} do
+					last = if ev.op == "cp" then ev.i else last
+				end
+			end
+			return last
+		end
+		assert(run({}) == 6, "every checkpoint counts")
+		assert(run({ 3 }) == 6, `one missed: made up by the next ({run({ 3 })})`)
+		assert(run({ 3, 4 }) == 2, `two missed: go back for them ({run({ 3, 4 })})`)
 	end)
 
 	test("story: the chapters played through on the server's rules, each prize paid once", function()

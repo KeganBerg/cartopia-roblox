@@ -291,7 +291,7 @@ local function openRadar(root: Instance): Radar
 	-- The wind bar: fills as the pull gets stronger near the funnel.
 	local wind = Ui.new("Frame", { Name = "Wind", Position = UDim2.fromOffset(x + 134, 56), Size = UDim2.new(1, -x - 148, 0, 18), BackgroundColor3 = Color3.fromHex("#0b1220"), ZIndex = 21, Parent = face }, { Ui.round(), Ui.stroke(1.5, Color3.fromHex("#8fb3d9"), 0.4) })
 	Ui.text({ Text = "💨", TextSize = 16, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -4, 0.5, 0), Size = UDim2.fromOffset(20, 20), ZIndex = 22, Parent = wind })
-	local windFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Ui.WHITE, ZIndex = 22, Parent = wind }, { Ui.round() })
+	local windFill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Ui.WHITE, ZIndex = 22, Parent = wind }, { Ui.round() }), 18)
 	local g = Instance.new("UIGradient")
 	g.Color = ColorSequence.new(Color3.fromHex("#9be7ff"), Color3.fromHex("#ff5a5a"))
 	g.Parent = windFill
@@ -432,8 +432,9 @@ local function buildPod(at: Vector3, mine: boolean): Pod
 		end
 	end
 	if mine then
-		-- Yours: a soft yellow ring on the ground round it, so you can find it.
-		part(model, "Ring", Enum.PartType.Cylinder, Vector3.new(0.06, 5.6, 5.6), base * CFrame.new(0, 0.04, 0) * up, "#ffd23f", Enum.Material.Neon).Transparency = 0.55
+		-- Yours: a tall yellow pennant beside it, so you can find it in the grass.
+		part(model, "FlagPole", Enum.PartType.Cylinder, Vector3.new(7.2, 0.12, 0.12), base * CFrame.new(1.9, 3.6, 0) * up, "#dfe4e8", Enum.Material.Metal)
+		part(model, "Flag", Enum.PartType.Block, Vector3.new(2, 1.1, 0.06), base * CFrame.new(2.95, 6.55, 0), "#ffd23f", Enum.Material.Fabric)
 	end
 	model.PrimaryPart = cap
 	model.Parent = workspace

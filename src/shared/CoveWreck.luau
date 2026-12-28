@@ -492,11 +492,19 @@ local function cabin(list: { Piece })
 	-- The quarterdeck's wheel and binnacle, its rail.
 	local sq = (q.s0 + q.s1) / 2 + 1.5
 	local qd = K.sub(f, sq - base, laid(q.s0, q.s1 + 0.3, sq) + q.rise, 0)
-	put(list, qd, "WheelPost", "Block", 0, 0.95, 0, ID, 0.6, 3.3, 0.8, "#4a2f1c", "Wood")
-	put(list, qd, "Wheel", "Cylinder", 0.4, 2.8, 0, ID, 0.25, 3, 3, "#5a3a20", "Wood")
+	put(list, qd, "WheelPost", "Block", 0, 1.1, 0, ID, 0.6, 3.6, 0.8, "#4a2f1c", "Wood")
+	put(list, qd, "WheelHub", "Cylinder", 0.45, 2.8, 0, ID, 0.7, 0.75, 0.75, "#4a2f1c", "Wood")
+	put(list, qd, "WheelCap", "Cylinder", 0.83, 2.8, 0, ID, 0.08, 0.4, 0.4, BRASS, "Metal")
+	-- (Turned about its axle: a piece's length lies along the spoke, or along the rim.)
 	for k = 0, 7 do
 		local ang = k / 8 * math.pi * 2
-		put(list, qd, "Spoke", "Block", 0.4, 2.8 + math.sin(ang) * 1.8, math.cos(ang) * 1.8, rotX(ang), 0.2, 0.25, 1.1, "#5a3a20", "Wood")
+		local s, c = math.sin(ang), math.cos(ang)
+		put(list, qd, "Spoke", "Block", 0.5, 2.8 + s * 0.8, c * 0.8, rotX(-ang), 0.16, 0.18, 1.2, "#6e4a28", "Wood")
+		put(list, qd, "WheelHandle", "Block", 0.5, 2.8 + s * 1.85, c * 1.85, rotX(-ang), 0.2, 0.22, 0.75, "#5a3a20", "Wood")
+	end
+	for k = 0, 15 do
+		local ang = (k + 0.5) / 16 * math.pi * 2
+		put(list, qd, "WheelRim", "Block", 0.5, 2.8 + math.sin(ang) * 1.4, math.cos(ang) * 1.4, rotX(-ang - math.pi / 2), 0.26, 0.24, 0.62, "#5a3a20", "Wood")
 	end
 	put(list, qd, "Binnacle", "Cylinder", 2.4, 0.85 + laid(q.s0, q.s1 + 0.3, sq + 2.4) - laid(q.s0, q.s1 + 0.3, sq), 0, UP, 3.1, 1, 1, BRASS, "Metal")
 end

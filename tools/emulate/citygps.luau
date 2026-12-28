@@ -173,7 +173,45 @@ local function dump(name)
 	fs.writeFile(`build/citygps-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(hud.gui, W, H), bubbles = {} }))
 	print(`wrote build/citygps-{name}-gui.json`)
 end
+root.Visible = true -- (the loading screen holds it)
+emu.require(Client.GuidePill).update()
 dump("mini")
+-- Driving on, the minimap's line is moved, not made again (it stuttered: Studio, 2026-12-28).
+do
+	local function bars()
+		local seen, n, shown = 0, 0, 0
+		for _, f in hud.gui:GetDescendants() do
+			if f.Name == "RouteLine" and f:IsA("Frame") then
+				seen += if f:GetAttribute("Seen") then 1 else 0
+				f:SetAttribute("Seen", true)
+				n += 1
+				shown += if f.Visible then 1 else 0
+			end
+		end
+		return seen, n, shown
+	end
+	local home = hrp.CFrame
+	local _, n, shown = bars()
+	local line = Gps.way()
+	local far = math.max(2, math.floor(#line * 0.6))
+	for k = 1, far do
+		hrp.CFrame = CFrame.new(line[k][1], home.Position.Y, line[k][3]) * home.Rotation
+		for _ = 1, 3 do
+			Gps._step(1 / 30)
+		end
+		CM.redraw()
+	end
+	local seen, n2, shown2 = bars()
+	local new = n2 - seen
+	print(`the way has {#line} points; line frames {n} ({shown} showing), {n2} ({shown2} showing) after driving to point {far}, {new} of them new`)
+	assert(Gps.way() ~= line or new == 0, "the line was made again")
+	if process.env.PART == "1" then
+		dump("part")
+	end
+	hrp.CFrame = home
+	Gps.set(id)
+	CM.redraw()
+end
 CM.toggle()
 CM.update()
 CM.redraw()
@@ -185,7 +223,7 @@ dump("pick")
 local parts = {}
 local function add(shape, cf, size, color, material, transparency)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
-	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(color, "#", ""), material = material or "SmoothPlastic", transparency = transparency or 0 })
+	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(color or "#808080", "#", ""), material = material or "SmoothPlastic", transparency = transparency or 0 })
 end
 local function near(x, z, r)
 	return Vector3.new(x - carAt.X, 0, z - carAt.Z).Magnitude < r
@@ -232,6 +270,20 @@ end
 fs.writeFile("build/citygps-scene.json", serde.encode("json", { parts = parts }))
 print(`wrote {#parts} parts to build/citygps-scene.json`)
 print(`camera: {serde.encode("json", { from = { eye.X, eye.Y, eye.Z }, at = { at.X, at.Y, at.Z }, fov = 70, far = 6000 })}`)
+
+-- The pill's X ends the directions: no route, no pill, nothing left on the road.
+do
+	local pill = root:FindFirstChild("GuidePill")
+	local x = pill and pill:FindFirstChild("StopGuide", true)
+	local face = x and (if x:IsA("GuiButton") then x else x:FindFirstChildWhichIsA("GuiButton", true))
+	if face then
+		face.Activated:Fire()
+		Gps._step(1 / 30)
+	end
+	local left = game.Workspace:FindFirstChild("CityGps")
+	print("X pressed:", face ~= nil, "route:", Gps.target() ~= nil, "pill:", root:FindFirstChild("GuidePill") ~= nil, "on the road:", left ~= nil)
+	Gps.set(id)
+end
 
 -- The map with no route and nothing picked (the hint in the title bar).
 CM.toggle()

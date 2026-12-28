@@ -13,6 +13,7 @@ local distance = require(Game.distance) :: any
 local reputation = require(Game.reputation) :: any
 local wt = require(Game.worldTour) :: any
 local raceCar = require(Game.raceCar) :: any
+local TourRivals = require(ReplicatedStorage.Shared:WaitForChild("TourRivals")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
 local CarStand = require(script.Parent.Parent.CarStand)
@@ -65,7 +66,7 @@ function World.draw(page: Frame, ctx: any, api: any)
 	-- The gate: the reputation title that opens the tour (.wt-gate).
 	if not open then
 		local need = reputation.REP_TITLES[wt.WORLD_TOUR_REP + 1]
-		local gate = Ui.new("Frame", { Name = "Gate", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Color3.fromHex("#fff4d6"), Parent = list }, { Ui.corner(12) })
+		local gate = Ui.new("Frame", { Name = "Gate", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Ui.PICK, Parent = list }, { Ui.corner(12) })
 		Ui.text({ Text = `🔒 {need.icon} {need.name}   {Ui.commas(r.toNext)} rep to go`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Parent = gate })
 	end
 
@@ -81,14 +82,14 @@ function World.draw(page: Frame, ctx: any, api: any)
 		})
 		Ui.text({ Text = stop.flag, TextSize = 28, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0, 38, 1, 0), Parent = row })
 		Ui.text({ Text = `{stop.country}   {stop.name}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 8), Size = UDim2.new(1, -230, 0, 20), Parent = row })
-		Ui.text({ Text = `{v.icon} {v.name}{if stop.night then " 🌙" else ""}     {distance.DIST[stop.dist].label}     PI {stop.pi}`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#4a6283"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 30), Size = UDim2.new(1, -230, 0, 18), Parent = row })
+		Ui.text({ Text = `{v.icon} {v.name}{if stop.night then " 🌙" else ""}     {distance.DIST[stop.dist].label}     PI {TourRivals.scaled(stop.pi, if car then raceCar.carPi(car) else nil)}`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#4a6283"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 30), Size = UDim2.new(1, -230, 0, 18), Parent = row })
 		local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(150, 40), Parent = row }
 		if won then
 			Ui.buy(at, `↻ {api.money(wt.worldPrize(idx, false))}`, if open then "garage" else "grey", if open then function()
 				api.start("world", idx)
 			end else nil, 15)
 		elseif nextOne and open then
-			Ui.buy(at, `🏁 {api.money(wt.worldPrize(idx, true))}  ⛽{data.RACE_FUEL}`, "green", function()
+			Ui.buy(at, `RACE   {api.money(wt.worldPrize(idx, true))}   ⛽ {data.RACE_FUEL}`, "green", function()
 				api.start("world", idx)
 			end, 15)
 		else

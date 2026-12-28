@@ -3,7 +3,7 @@
 // crash lab's dummies. Each has its front to +z and its foot at y = 0 (or its middle at the origin, where
 // it says so). Anything that moves by itself is a thing of its own.
 
-import { T, ball, both, box, brass, chrome, clear, copper, dark, glow, group, loft, matte, paint, put, rod, round, steel, tube } from './kit.mjs'
+import { T, ball, both, box, brass, chrome, clear, copper, dark, glow, group, lamp, loft, look, matte, paint, put, rod, round, steel, tube } from './kit.mjs'
 
 const CREAM = '#f3e9d6'
 const TEAL = '#1f6f73'
@@ -180,6 +180,20 @@ const flag = thing((g) => {
   put(band, both(matte('#e8b84c')), 7, -2.6, -0.05, g)
 })
 
+// A clipped ball of leaves: tufts set close all over it, in two greens.
+const bush = (r, x, y, z, g) => {
+  put(ball(r, 22), matte('#2f6b4a'), x, y, z, g)
+  const n = Math.round(15 * r * r), up = new T.Vector3(0, 1, 0)
+  for (let i = 0; i < n; i++) {
+    const h = 1 - (2 * (i + 0.5)) / n, w = Math.sqrt(1 - h * h), a = i * 2.39996
+    const out = new T.Vector3(w * Math.cos(a), h, w * Math.sin(a))
+    const m = put(new T.SphereGeometry(0.5, 7, 3, 0, Math.PI * 2, 0, HALF), matte(i % 3 ? '#3b7f56' : '#4c9468'), x + out.x * r * 0.97, y + out.y * r * 0.97, z + out.z * r * 0.97, g)
+    // (No two the same size, or lying quite the same way.)
+    const k = 1 + 0.28 * Math.sin(i * 5.7)
+    m.scale.set(k, 0.75 * k, 0.8 * k)
+    m.quaternion.setFromUnitVectors(up, out.add(new T.Vector3(Math.sin(i * 3.1), Math.sin(i * 7.3), Math.sin(i * 4.7)).multiplyScalar(0.3)).normalize())
+  }
+}
 // A clipped tree in a teal tub.
 const topiary = thing((g) => {
   put(new T.CylinderGeometry(2.7, 2.1, 3.6, 24), matte(TEAL), 0, 1.8, 0, g)
@@ -187,33 +201,14 @@ const topiary = thing((g) => {
   flatRing(2.15, 0.2, brass(), 0, 0.3, 0, g, 28)
   put(rod(2.5, 0.2, 24), matte('#4a3626'), 0, 3.6, 0, g)
   put(new T.CylinderGeometry(0.3, 0.42, 5, 8), matte('#6b4a2e'), 0, 5.6, 0, g)
-  for (let i = 0; i < 3; i++) {
-    // (Leafy: a ball with its points pushed in and out.)
-    const geo = new T.SphereGeometry(2.9 - i * 0.7, 26, 18), p = geo.attributes.position
-    for (let v = 0; v < p.count; v++) {
-      const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)]
-      const k = 1 + 0.07 * Math.sin(x * 3.1 + i) * Math.sin(y * 3.7) * Math.sin(z * 3.3 + 1)
-      p.setXYZ(v, x * k, y * k, z * k)
-    }
-    geo.computeVertexNormals()
-    put(geo, matte(i % 2 ? '#2f6b4a' : '#3b7f56'), 0, 8.6 + i * 3.5, 0, g)
-  }
+  for (let i = 0; i < 3; i++) bush(2.7 - i * 0.66, 0, 8.6 + i * 3.5, 0, g)
 })
 
 // A bed of clipped bushes, 16 long, in a cream trough.
 const hedge = thing((g) => {
   put(round(16, 1.5, 4, 0.25), matte('#d8c8ae'), 0, 0.75, 0, g)
   put(round(16.3, 0.35, 4.3, 0.12), matte(TEAL), 0, 1.5, 0, g)
-  for (let i = 0; i < 7; i++) {
-    const geo = new T.SphereGeometry(1.75 + 0.25 * Math.sin(i * 2.3), 20, 13), p = geo.attributes.position
-    for (let v = 0; v < p.count; v++) {
-      const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)]
-      const k = 1 + 0.08 * Math.sin(x * 3.3 + i * 2) * Math.sin(y * 3.7 + i) * Math.sin(z * 3.1 + 1)
-      p.setXYZ(v, x * k, y * k, z * k)
-    }
-    geo.computeVertexNormals()
-    put(geo, matte(i % 2 ? '#2f6b4a' : '#3b7f56'), -6.4 + i * 2.13, 2.3, 0.25 * Math.sin(i * 1.9), g)
-  }
+  for (let i = 0; i < 7; i++) bush(1.6 + 0.22 * Math.sin(i * 2.3), -6.4 + i * 2.13, 2.3, 0.25 * Math.sin(i * 1.9), g)
 })
 
 // The two letters V M in brass, 5 tall, about their middle.
@@ -354,6 +349,37 @@ const pendant = thing((g) => {
   put(new T.SphereGeometry(3, 24, 8, 0, Math.PI * 2, HALF, HALF), glow('#ffe0a4'), 0, -7.6, 0, g).scale.y = 0.5
   flatRing(3.6, 0.22, brass(), 0, -7.7, 0, g, 28)
 })
+// A theatre lamp on its yoke, looking out (+z) and down: its can's middle at the origin, the bar it hangs
+// from 1.75 up.
+const stagelamp = thing((g) => {
+  const iron = look('#2b2e38', 'Metal'), k = at(g, 0, 0, 0)
+  k.rotation.x = HALF + 0.6
+  put(new T.CylinderGeometry(1.25, 1.05, 2.3, 32), iron, 0, 0.1, 0, k)
+  put(new T.SphereGeometry(1.05, 32, 8, 0, Math.PI * 2, HALF, HALF), iron, 0, -1.05, 0, k).scale.y = 0.6
+  for (let i = 0; i < 3; i++) flatRing(1.12 + i * 0.05, 0.1, iron, 0, -0.75 + i * 0.32, 0, k, 32)
+  flatRing(1.3, 0.14, brass(), 0, 1.25, 0, k, 36)
+  put(new T.SphereGeometry(1.2, 32, 6, 0, Math.PI * 2, 0, HALF), glow('#ffd9a0'), 0, 1.2, 0, k).scale.y = 0.22
+  put(tube([[-1.55, 0, 0], [-1.6, 0.8, 0], [-1.3, 1.35, 0], [0, 1.45, 0], [1.3, 1.35, 0], [1.6, 0.8, 0], [1.55, 0, 0]], 0.13, 36, 8), iron, 0, 0, 0, g)
+  for (const q of [-1, 1]) put(rod(0.3, 0.55, 18), brass(), q * 1.5, 0, 0, g, 0, 0, HALF)
+  put(round(0.6, 0.7, 0.8, 0.12), iron, 0, 1.75, 0, g)
+})
+// The Ring Gallery's round corner, its middle at the origin and its walls in +x and +z (shared/MotorHalls
+// `lining` has the straight walls' measures): one smooth curve, with no joints to show,
+// its ends let a little way into the straight walls.
+const OVER = 0.01
+const bend = (R, floor, ceil) => thing((g) => {
+  const sheet = (r, y0, y1, l) => put(new T.CylinderGeometry(r, r, y1 - y0, 40, 1, true, -OVER, HALF + 2 * OVER), both(l), 0, (y0 + y1) / 2, 0, g)
+  const ledge = (r0, r1, y, l) => put(new T.RingGeometry(r0, r1, 40, 1, -OVER, HALF + 2 * OVER), both(l), 0, y, 0, g, HALF)
+  const rail = floor + 9
+  sheet(R - 2, rail, ceil, matte('#6b3b50'))
+  sheet(R - 2.3, floor, rail, matte('#e6d9c4'))
+  sheet(R - 2.5, rail, rail + 0.5, brass())
+  for (const y of [rail, rail + 0.5]) ledge(R - 2.5, R - 2, y, brass())
+  sheet(R - 2.49, floor, floor + 0.93, matte('#2a1b34'))
+  ledge(R - 2.49, R - 2.3, floor + 0.93, matte('#2a1b34'))
+})
+// The gallery floor's brass line round a corner, about the bend's middle.
+const linebend = (r) => thing((g) => put(new T.RingGeometry(r - 0.2, r + 0.2, 48, 1, 0, HALF), both(matte('#d9a441')), 0, 0, 0, g, HALF))
 // A fan of glass on a wall, about its middle.
 const sconce = thing((g) => {
   put(new T.CylinderGeometry(1.5, 0.5, 2.6, 16, 1, false, -HALF, Math.PI), { ...glow('#ffcf8a') }, 0, 0.3, 0, g)
@@ -434,6 +460,23 @@ const six = (draw) => thing((g) => {
   g.add(k)
   draw(k)
 })
+// Half his moustache: a pipe that swells beside his nose and curls up to a round tip.
+const handlebar = (q) => {
+  const curve = new T.CatmullRomCurve3([[0.4, 81, 21], [7, 79.2, 23.4], [16, 78.8, 24], [24, 80.8, 23], [29.5, 85.5, 22], [31, 91, 21.4]].map(([x, y, z]) => new T.Vector3(q * x, y, z)))
+  const n = 40, k = 18, geo = new T.TubeGeometry(curve, n, 1, k), p = geo.attributes.position, mid = new T.Vector3(), v = new T.Vector3()
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    const r = Math.max(0.02, Math.min(1, t / 0.03, (1 - t) / 0.02) ** 0.5) * (t < 0.35 ? 1.3 + 0.8 * Math.sin((t / 0.35) * HALF) : 0.45 + 1.65 * Math.cos(((t - 0.35) / 0.65) * HALF))
+    curve.getPointAt(t, mid)
+    for (let j = 0; j <= k; j++) {
+      const at = i * (k + 1) + j
+      v.fromBufferAttribute(p, at).sub(mid).multiplyScalar(r).add(mid)
+      p.setXYZ(at, v.x, v.y, v.z)
+    }
+  }
+  geo.computeVertexNormals()
+  return geo
+}
 const bigsix = six((g) => {
   box(136, 6, 34, steel(), 0, 5, 0, g)
   box(136, 8, 10, red(), 0, 12, -16, g)
@@ -446,7 +489,9 @@ const bigsix = six((g) => {
     put(rod(2.6, 11, 18), copper(), x + 11, 20, -1, g, 0, 0, HALF)
     put(new T.CylinderGeometry(1.4, 1.4, 5, 14), matte('#f4efe4'), x, 80, 0, g)
     put(new T.CylinderGeometry(1.9, 1.9, 1.6, 6), copper(), x, 78, 0, g)
-    put(tube([[x, 83, 0], [x + 2, 92, -10], [x * 0.6, 95, -20]], 0.7, 14, 7), dark(), 0, 0, 0, g)
+    // (Its lead, pushed well down over the plug.)
+    put(rod(1.1, 3, 14), dark(), x, 83, 0, g)
+    put(tube([[x, 83.5, 0], [x + 0.6, 88, -2], [x + 1.4, 92, -10], [x * 0.6, 95, -20]], 0.7, 24, 12), dark(), 0, 0, 0, g)
   }
   for (const [r, x] of [[17, -73], [13, -75.4]]) put(rod(r, 4, 44), steel(), x, 24, -1, g, 0, 0, HALF)
   for (let i = 0; i < 22; i++) {
@@ -459,19 +504,25 @@ const bigsix = six((g) => {
   for (let i = 0; i < 18; i++) put(new T.CylinderGeometry(1, 1, 1, 6), brass(), -66 + i * 7.76, 70.4, 17.4, g, HALF)
   put(round(34, 6.4, 1.6, 0.6), dark(), 0, 73, 17.6, g)
   put(round(36, 7.8, 1, 0.45), brass(), 0, 73, 17.1, g)
-  for (const q of [-1, 1]) put(tube([[q * 1.5, 80.2, 19], [q * 8, 77.8, 23], [q * 17, 78, 24], [q * 25, 81.5, 21]], 2, 20, 12), brass(), 0, 0, 0, g)
+  for (const q of [-1, 1]) {
+    put(handlebar(q), brass(), 0, 0, 0, g)
+    put(rod(1.5, 9, 18), chrome(), q * 12.5, 80, 11, g)
+  }
   for (const y of [9, 11.6]) put(rod(0.8, 136, 10), copper(), 0, y, 19, g, 0, 0, HALF)
-  // His eyes, awake and asleep.
+  // His eyes, awake and asleep: a car's lamps, their lids down when he sleeps.
   const awake = group(g, 'eyes'), asleep = group(g, 'shut')
   for (const q of [-1, 1]) {
-    const e = at(awake, q * 12.5, 90, 8), s = at(asleep, q * 12.5, 90, 8)
-    put(ball(9.2, 30), chrome(), 0, 0, -2, e)
-    put(ball(8.1, 28), glow('#ffe2a0'), 0, 0, 2, e).scale.z = 0.85
-    put(ball(3.6, 20), matte('#1a100a'), -1.2, -1.6, 7.6, e).scale.z = 0.4
-    put(new T.SphereGeometry(9.7, 30, 12, 0, Math.PI * 2, 0, 1.05), both(red()), 0, 0.3, 0.4, e, 0.75, 0, q * 0.28)
-    put(ball(9.2, 30), chrome(), 0, 0, -2, s)
-    put(ball(9.1, 30), red(), 0, 0, 0.8, s)
-    put(new T.TorusGeometry(8.8, 0.45, 6, 24, 2.4), dark(), 0, 1.6, 1.4, s, 0.5, 0, Math.PI + 0.37)
+    // (Leaning out over his moustache and looking down, so he can be seen from the floor.)
+    const e = at(awake, q * 12.5, 90, 14, -HALF), z = at(asleep, q * 12.5, 90, 14, -HALF)
+    e.rotation.x = z.rotation.x = 0.45
+    lamp(e, 0, 0, 0, 9.2, glow('#ffe2a0'))
+    put(ball(3.8, 30), matte('#1a100a'), 6.2, -0.9, q * 0.8, e).scale.x = 0.4
+    put(new T.SphereGeometry(9.9, 40, 12, 0, Math.PI * 2, 0, 0.95), both(red()), -0.6, 0, 0, e, q * 0.24, 0, -0.6)
+    lamp(z, 0, 0, 0, 9.2, red())
+    put(tube(Array.from({ length: 13 }, (_, i) => {
+      const u = (i / 12 - 0.5) * 2.2, y = -0.28 - 0.1 * Math.cos(u), w = Math.sin(u) * 0.82
+      return [1.4 + 9.2 * 0.9 * 0.68 * Math.sqrt(1 - y * y - w * w), y * 8.3, w * 8.3]
+    }), 0.42, 30, 8), dark(), 0, 0, 0, z)
   }
 })
 // One of his pistons (its top at the origin), the rod under it (its small end at the origin, 24 long) and a
@@ -536,24 +587,24 @@ const dummy = (pose) => thing((g) => {
   const skin = matte('#f0b429'), joint = matte('#2a2f38')
   const limb = (a, b, r) => {
     const from = new T.Vector3(...a), to = new T.Vector3(...b), d = to.clone().sub(from)
-    const m = put(new T.CapsuleGeometry(r, Math.max(0.1, d.length() - r), 5, 14), skin, 0, 0, 0, k)
+    const m = put(new T.CapsuleGeometry(r, Math.max(0.1, d.length() - r), 8, 22), skin, 0, 0, 0, k)
     m.position.copy(from.clone().add(to).multiplyScalar(0.5))
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())
-    put(ball(r * 1.05, 12), joint, ...b, k)
+    put(ball(r * 1.28, 24), joint, ...b, k)
   }
   put(round(1.9, 2.1, 1.15, 0.4), skin, 0, 3.5, 0, k)
   put(round(1.5, 0.8, 1, 0.3), joint, 0, 2.3, 0, k)
-  put(rod(0.25, 0.5, 10), joint, 0, 4.75, 0, k)
-  put(ball(0.78, 26), skin, 0, 5.55, 0.05, k).scale.set(0.9, 1.08, 0.98)
+  put(rod(0.27, 0.5, 20), joint, 0, 4.75, 0, k)
+  put(ball(0.78, 34), skin, 0, 5.55, 0.05, k).scale.set(0.9, 1.08, 0.98)
   for (const e of [-1, 1]) {
-    put(ball(0.13, 10), matte('#14181e'), e * 0.27, 5.65, 0.74, k)
-    put(ball(0.36, 12), joint, e * 1.12, 4.25, 0, k)
+    put(ball(0.13, 16), matte('#14181e'), e * 0.27, 5.65, 0.74, k)
+    put(ball(0.42, 24), joint, e * 1.12, 4.25, 0, k)
   }
   // The test marks: black and white quarters on the chest and either side of the head.
   const mark = (x, y, z, r, ry) => {
     const m = at(k, x, y, z, ry)
-    put(new T.CircleGeometry(r, 24), matte('#ffffff'), 0, 0, 0, m)
-    for (const a of [0, Math.PI]) put(new T.CircleGeometry(r * 0.9, 8, a, HALF), matte('#14181e'), 0, 0, 0.02, m)
+    put(new T.CircleGeometry(r, 32), matte('#ffffff'), 0, 0, 0, m)
+    for (const a of [0, Math.PI]) put(new T.CircleGeometry(r * 0.9, 12, a, HALF), matte('#14181e'), 0, 0, 0.02, m)
   }
   mark(0, 3.7, 0.6, 0.55, 0)
   for (const e of [-1, 1]) mark(e * 0.71, 5.62, 0.1, 0.34, e * HALF)
@@ -571,7 +622,7 @@ const cone = thing((g) => {
   put(round(2.4, 0.24, 2.4, 0.1), dark(), 0, 0.12, 0, g)
 })
 const tyres = thing((g) => {
-  for (let i = 0; i < 4; i++) flatRing(1.7, 0.75, dark(), (i % 2) * 0.24, 0.75 + i * 1.4, 0, g, 24)
+  for (let i = 0; i < 4; i++) put(new T.TorusGeometry(1.7, 0.75, 18, 44), dark(), (i % 2) * 0.24, 0.75 + i * 1.4, 0, g, HALF)
 })
 
 export const THINGS = {
@@ -600,6 +651,10 @@ export const THINGS = {
   frame,
   bench,
   pendant,
+  stagelamp,
+  bend: bend(34, 1, 35),
+  linebend1: linebend(29),
+  linebend2: linebend(4),
   sconce,
   clock,
   till,

@@ -20,12 +20,17 @@
 -- positions and speeds: the two push apart and trade speed like the traffic does. As each side
 -- caps what it takes (MAX_PUSH, flat on the ground only), nobody can launch anyone off the map.
 -- Other players' cars shove this player's traffic aside too, without being slowed by it.
+--
+-- In a race (server/RaceGhost sets the player's RaceGhost attribute) a car goes straight through
+-- every other car: rivals, players, traffic, wrecks, parked and police cars (Kegan, 2026-12-28).
+-- Walls, posts and barriers still stop it.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Crash = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Crash"))
+local Chase = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Chase"))
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
@@ -33,10 +38,8 @@ local Wanted = require(script.Parent:WaitForChild("Wanted"))
 
 local Crashes = {}
 
--- A lap race (client/LapRun): its AI cars, bumped like other players' cars (they don't feel it,
--- their race is already worked out), and the players it shows as ghosts (nobody bumps them).
+-- The Scrap Crew's cars in the demolition derby (client/Derby), bumped like other players' cars.
 Crashes.racers = nil :: (() -> { any })?
-Crashes.ghosted = nil :: ((Player) -> boolean)?
 -- The police cars chasing this player (client/Police): bumped like other players' cars, each
 -- told when the player's car hits it (hit(closing, nx, nz), the push's direction from the player).
 Crashes.police = nil :: (() -> { any })?
@@ -83,6 +86,9 @@ local shapes: { [Instance]: Shape } = setmetatable({}, { __mode = "k" }) :: any
 local knocked: { [string]: Knock } = {}
 local last: { [string]: { x: number, z: number, t: number } } = {}
 local frame, prepared = 0, -1
+local passing = false -- this player is in a race: their car goes through other cars
+-- Parked cars the racer has gone through: the parts turned off, solid again after the race.
+local eased: { [Model]: { BasePart } } = {}
 local clock = 0 -- seconds of traffic so far (each frame's dt added up)
 local me: Driver? = nil
 local others: { Driver } = {}
@@ -378,6 +384,37 @@ local function solids(box: Crash.Box, floor: number): ({ Crash.Box }, { Model })
 	return out, cars
 end
 
+-- A parked car in a racer's way: not solid (on this screen) till the race is over.
+local function ease(m: Model)
+	if eased[m] then
+		return
+	end
+	local off = {}
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.CanCollide then
+			d.CanCollide = false
+			table.insert(off, d)
+		end
+	end
+	eased[m] = off
+end
+
+-- After the race: solid again, once the player's car isn't in it any more.
+local function settle(at: Vector3?)
+	for m, off in eased do
+		if m.Parent and at and near(at, m:GetPivot().X, m:GetPivot().Z, 14) then
+			continue
+		end
+		-- (One knocked since then stays Crashes' to move.)
+		if m:GetAttribute("CrashId") == nil then
+			for _, d in off do
+				d.CanCollide = true
+			end
+		end
+		eased[m] = nil
+	end
+end
+
 local STILL: Crash.Body = { vx = 0, vz = 0, w = 0, m = math.huge, i = math.huge }
 
 -- A driving car (the player's, or another player's) against a knocked or parked car: the bump,
@@ -385,11 +422,9 @@ local STILL: Crash.Body = { vx = 0, vz = 0, w = 0, m = math.huge, i = math.huge 
 -- The player rammed a city car (key) hard: the police and the fire engine are called out to it
 -- (client/Emergency). Not to a motorbike, whose rider is thrown off: the ambulance comes for them
 -- (client/WorldLife).
-local function callOut(key: string, model: Model, pos: Vector3, closing: number)
+local function callOut(key: string, model: Model, pos: Vector3, closing: number, d: Driver, before: Crash.Body)
 	-- (And a police car that saw it gives chase: client/Police.)
-	if closing >= Emergency.CRASH_HIT then
-		Wanted.report("ram", pos)
-	end
+	Wanted.report(if model:GetAttribute("Model") == "svc:police" then "cop" else "ram", pos, Chase.own(before.vx, before.vz, pos.X - d.at.X, pos.Z - d.at.Z, closing))
 	if string.find(tostring(model:GetAttribute("Build") or ""), "^bike:") then
 		return
 	end
@@ -423,7 +458,7 @@ local function hitKnock(d: Driver, isMe: boolean, k: Knock, key: string?)
 		takeHit(before, d.body, hit, back, nil)
 		felt(math.max(closing, slide * 0.35))
 		if key then
-			callOut(key, k.model, k.pos, closing)
+			callOut(key, k.model, k.pos, closing, d, before)
 		end
 	end
 end
@@ -476,15 +511,18 @@ local function prepare(dt: number)
 	-- The drivers.
 	local fake = Crashes._driver
 	me = if fake then fake() elseif CarDrive.isActive() then driverOf(player) else nil
+	passing = player:GetAttribute("RaceGhost") == true
+	if not passing and next(eased) ~= nil then
+		settle(if me then me.at else nil)
+	end
 	table.clear(others)
 	local skip: { Instance } = {}
 	for _, p in Players:GetPlayers() do
 		if p.Character then
 			table.insert(skip, p.Character)
 		end
-		local ghost = Crashes.ghosted
-		-- (Someone in a lap race against AI drivers is a ghost to everyone else too.)
-		if p ~= player and not (ghost and ghost(p)) and p:GetAttribute("LapRace") == nil then
+		-- (Someone in a race is a ghost to everyone else too.)
+		if p ~= player and p:GetAttribute("RaceGhost") ~= true then
 			local d = driverOf(p)
 			if d then
 				table.insert(others, d)
@@ -515,7 +553,7 @@ local function prepare(dt: number)
 	-- This player's car against the others': its own half of each bump.
 	local mine = me
 	if mine then
-		for _, o in others do
+		for _, o in if passing then {} else others do
 			if not near(o.at, mine.box.x, mine.box.z, NEAR) then
 				continue
 			end
@@ -537,6 +575,10 @@ local function prepare(dt: number)
 		if CarDrive.hooks == nil then
 			local walls, cars = solids(mine.box, mine.floor)
 			for _, m in cars do
+				if passing then
+					ease(m)
+					continue
+				end
 				local k = wake(m)
 				if k then
 					hitKnock(mine, true, k, `parked:{m:GetAttribute("CrashId")}`)
@@ -610,7 +652,7 @@ local function prepare(dt: number)
 			k.rest = 0
 		end
 		-- The player, or another player, running into it again.
-		if me then
+		if me and not passing then
 			hitKnock(me, true, k, key)
 		end
 		for _, o in others do
@@ -738,7 +780,7 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 	else
 		last[key] = { x = p.X, z = p.Z, t = now }
 	end
-	local mine = me
+	local mine = if passing then nil else me
 	local close = mine ~= nil and near(mine.at, p.X, p.Z, NEAR)
 	if not close then
 		for _, o in others do
@@ -778,7 +820,7 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 			felt(math.max(closing, slide * 0.35))
 			knock(key, model, s, at, body, closing, hit, on)
 			unstick(knocked[key])
-			callOut(key, model, at.Position, closing)
+			callOut(key, model, at.Position, closing, mine, before)
 			return drawn(knocked[key]), false
 		end
 	end

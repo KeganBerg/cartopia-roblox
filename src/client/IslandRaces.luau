@@ -16,6 +16,7 @@ local HttpService = game:GetService("HttpService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion) :: any
+local RivalDriver = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RivalDriver"))
 
 local player = Players.LocalPlayer
 
@@ -88,13 +89,13 @@ local function build(Races: any, cfg: Cfg): any
 	local WHY_CANCEL = {
 		["false"] = "🏁 Wait for GO!",
 		car = "🏁 Race off: you left your car",
-		lost = "🏁 Race off: follow the rings",
+		lost = "🏁 Race off: go through the gates",
 		warp = "🏁 Race off",
 		quit = "🏁 You left the race",
 	}
 
 	local remote: RemoteEvent? = nil
-	local run: { id: string, goAt: number, went: boolean, ended: boolean? }? = nil
+	local run: { id: string, goAt: number, went: boolean, ended: boolean?, flow: ((number, number) -> number)? }? = nil
 	local score: Score? = nil -- a race scored in points, counting
 	local points = 0
 	local lastId: string? = nil
@@ -102,6 +103,13 @@ local function build(Races: any, cfg: Cfg): any
 	local function start(id: string)
 		if remote then
 			remote:FireServer("start", id)
+		end
+	end
+
+	-- (Driven through checkpoint i, as this device saw it: server/RacePasses.)
+	local function pass(i: number, at: number)
+		if remote then
+			remote:FireServer("pass", i, at)
 		end
 	end
 
@@ -152,7 +160,7 @@ local function build(Races: any, cfg: Cfg): any
 
 	-- (A course with Races.rivals says who races each of its races: { key, name, color, secs, lane,
 	-- solid }, solid ones being real drivers in painted cars, as on the Ice Oval. Else the three medals'.)
-	local ghosts: { { model: Model, medal: any, secs: number, side: number, tag: BillboardGui? } } = {}
+	local ghosts: { { model: Model, medal: any, secs: number, side: number, tag: BillboardGui?, speed: number?, body: any } } = {}
 	local ghostRace: any = nil
 	local GHOST_SIDE = { gold = -1, silver = 0, bronze = 1 } -- across the track, times ghostApart
 
@@ -264,7 +272,7 @@ local function build(Races: any, cfg: Cfg): any
 		for _, who in rivalsOf(race) do
 			local m = makeGhost(folder, who)
 			if m then
-				table.insert(ghosts, { model = m, medal = who.key, secs = who.secs, side = who.lane, tag = m:FindFirstChild("Rival") :: any })
+				table.insert(ghosts, { model = m, medal = who.key, secs = who.secs, side = who.lane, tag = m:FindFirstChild("Rival") :: any, body = { pitch = 0, roll = 0 } })
 			end
 		end
 		ghostRace = race
@@ -381,7 +389,7 @@ local function build(Races: any, cfg: Cfg): any
 
 	-- Each ghost where its pace has it, secs after GO (at the start line before), pitched with the
 	-- track, standing a little apart across it; gone a moment after it crosses the finish.
-	local function moveGhosts(secs: number)
+	local function moveGhosts(secs: number, dt: number)
 		local race = ghostRace
 		if not race then
 			return
@@ -391,18 +399,34 @@ local function build(Races: any, cfg: Cfg): any
 				g.tag.Enabled = secs > 0.8
 			end
 			local x, y, z, dx, dz, done = Races.ghostAt(race, g.medal, secs)
-			if done and secs > g.secs + 1.5 then
+			if done and secs > g.secs + 0.8 then
 				g.model:PivotTo(CFrame.new(0, -1000, 0))
 				continue
 			end
-			local x2, y2, z2 = Races.ghostAt(race, g.medal, secs + 0.12)
+			local x2, y2, z2
+			if done then
+				-- (Over the line: straight on, slowing, till it's gone.)
+				local ex, ey, ez = Races.ghostAt(race, g.medal, g.secs - 0.1)
+				local u = secs - g.secs
+				local on = (u - u * u * 0.3) * 10
+				local fx, fy, fz = x - ex, y - ey, z - ez
+				x, y, z = x + fx * on, y + fy * on, z + fz * on
+				x2, y2, z2 = x + fx, y + fy, z + fz
+			else
+				x2, y2, z2 = Races.ghostAt(race, g.medal, secs + 0.12)
+			end
 			local ax, ay, az = x2 - x, y2 - y, z2 - z
 			if ax * ax + az * az < 0.04 then
 				ax, ay, az = dx, 0, dz
 			end
 			-- (Across: the track's right-hand side, (dz, -dx).)
 			local p = Vector3.new(x + dz * g.side, y, z - dx * g.side)
-			g.model:PivotTo(CFrame.lookAt(p, p + Vector3.new(ax, ay, az)) * CFrame.Angles(0, math.pi, 0))
+			-- (The body tips as it drives; its pull is how its speed has changed since the last frame.)
+			local speed = if done then g.speed or 0 else math.sqrt(ax * ax + az * az) / 0.12
+			local pull = if g.speed and dt > 0 and secs > 0.2 then (speed - g.speed) / dt else 0
+			g.speed = speed
+			RivalDriver.lean(g.body, math.atan2(az, ax), speed, pull, dt)
+			g.model:PivotTo(CFrame.lookAt(p, p + Vector3.new(ax, ay, az)) * CFrame.Angles(g.body.pitch, 0, g.body.roll) * CFrame.Angles(0, math.pi, 0))
 		end
 		spreadNames()
 	end
@@ -503,7 +527,7 @@ local function build(Races: any, cfg: Cfg): any
 				table.insert(marks, { c[1], c[2], c[3], c[4], c[5] })
 			end
 			local called = Races.calls ~= nil and (Races.CALLED == nil or Races.CALLED[race.id] == true)
-			local info: { [string]: any } = { name = race.name, color = race.color, quit = quit, notes = called }
+			local info: { [string]: any } = { name = race.name, color = race.color, quit = quit, notes = called, radius = race.radius, pass = pass, arched = true, half = if Races.half then Races.half(race) + 2.5 else nil }
 			if race.points then
 				-- (No rings to follow: the seconds left, and the points so far where the gates are counted.)
 				info.secs = race.secs
@@ -540,7 +564,7 @@ local function build(Races: any, cfg: Cfg): any
 			end
 			startGhosts(race)
 			startNotes(race)
-			moveGhosts(0)
+			moveGhosts(0, 0)
 		elseif e.op == "cp" then
 			trials({ op = "cp", i = e.i })
 		elseif e.op == "leg" then
@@ -811,7 +835,9 @@ local function build(Races: any, cfg: Cfg): any
 					startLamps(nil, nil)
 				end
 				if r and ghostRace then
-					moveGhosts(math.max(0, workspace:GetServerTimeNow() - r.goAt))
+					local flow = r.flow or RivalDriver.clock()
+					r.flow = flow
+					moveGhosts(math.max(0, flow(workspace:GetServerTimeNow() - r.goAt, dt)), dt)
 				end
 				if r and notes then
 					local character = player.Character

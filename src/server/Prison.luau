@@ -23,6 +23,7 @@ local function shared(name: string): any
 	return (require :: any)(`../shared/{name}`)
 end
 local Gull = shared("Blackgull")
+local Clue = shared("PrisonClue")
 local Prison = shared("Prison")
 local Places = shared("PrisonPlaces")
 local Rooms = shared("PrisonRooms")
@@ -76,7 +77,15 @@ function Server.act(self: any, userId: number, action: string, arg: string, x: n
 	local function mark(key: string)
 		self.opts.sideQuests:mark(userId, key, 1)
 	end
-	if action == "gate" then
+	if action == "tip" then
+		-- (The map in the toolbox on Mango Key: it only marks the way.)
+		local C = Clue.where()
+		if s.tip or not within(x, y, z, C.x, C.y + 3, C.z, Clue.REACH) then
+			return nil
+		end
+		mark(Prison.TIP_KEY)
+		return "open"
+	elseif action == "gate" then
 		local G = Places.GATE
 		if s.gate or not within(x, y, z, G.x, G.y + 3, G.z, 34) then
 			return nil

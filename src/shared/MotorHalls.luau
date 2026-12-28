@@ -255,11 +255,12 @@ local function outside(out: Out)
 		end
 		layer(out, "Cornice", r.run, r.side * 0.8, 3.4, CEIL + 3, CEIL + 4.4, CREAM_D, { tier = "far" })
 	end
-	-- (Each corner in six flats.)
+	-- (Each corner in six flats; inside, one smooth curve stands before them.)
 	local N = 6
 	for _, q in { -1, 1 } do
 		for _, e in { -1, 1 } do
 			local ca, cl = q * (A - R), if e < 0 then L0 + R else L1 - R
+			model(out, "bend", ca, 0, cl, { ry = Halls.facing(q, e) - PI / 4, shadow = false })
 			for i = 1, N do
 				local th = (i - 0.5) / N * HALF_PI
 				local da, dl = q * math.sin(th), e * math.cos(th)
@@ -275,10 +276,7 @@ local function outside(out: Out)
 					p.ry = ry
 				end
 				flat("OuterWall", R - 0.5, 1, 0, CEIL + 3, CREAM, { solid = true, tier = "far", shadow = true })
-				flat("Wall", R - 1.5, 1, P, CEIL, PAPER.ring[2], { solid = true, tier = "inside" })
-				flat("Panelling", R - 2.15, 0.3, P, P + PANEL, PAPER.ring[1], { tier = "inside" })
-				flat("PanelRail", R - 2.25, 0.5, P + PANEL, P + PANEL + 0.5, BRASS, { m = "Metal", tier = "inside" })
-				flat("Skirting", R - 2.25, 0.5, P, P + 0.9, DARK, { tier = "inside" })
+				flat("Wall", R - 1.25, 0.5, P, CEIL, PAPER.ring[2], { solid = true, tier = "inside" })
 				flat("TealBand", R + 0.1, 0.5, 0, 2.2, TEAL, { tier = "far" })
 				for _, y in { CEIL - 2.6, CEIL - 0.6 } do
 					flat("TealBand", R + 0.1, 0.4, y, y + 0.9, TEAL, { tier = "far" })
@@ -553,10 +551,20 @@ local function partitions(out: Out)
 		return { along = along, at = at, from = from, to = to, y0 = 0, y1 = 0, gaps = gaps }
 	end
 	-- Round the halls: the gallery's side, then each hall's own.
-	lining(out, run("a", i1, -ia - 1, ia + 1, gap(W[1])), 1, 1, PAPER.ring)
-	lining(out, run("a", i0, -ia - 1, ia + 1), -1, 1, PAPER.ring)
+	lining(out, run("a", i1, -ia, ia, gap(W[1])), 1, 1, PAPER.ring)
+	lining(out, run("a", i0, -ia, ia), -1, 1, PAPER.ring)
 	lining(out, run("l", ia, i0, i1), 1, 1, PAPER.ring)
 	lining(out, run("l", -ia, i0, i1), -1, 1, PAPER.ring)
+	-- (Its corners are round, each layer as far out as `lining` has it.)
+	for _, a in { -ia, ia } do
+		for _, l in { i0, i1 } do
+			local inside = { tier = "inside" }
+			drum(out, "Wall", a, l, 1, P, CEIL, PAPER.ring[2], { solid = true, tier = "inside" })
+			drum(out, "Panelling", a, l, 1.3, P, P + PANEL, PAPER.ring[1], inside)
+			drum(out, "PanelRail", a, l, 1.5, P + PANEL, P + PANEL + 0.5, BRASS, { m = "Metal", tier = "inside" })
+			drum(out, "Skirting", a, l, 1.49, P, P + 0.93, DARK, inside)
+		end
+	end
 	lining(out, run("a", i1, -48, 48, gap(W[1])), -1, 1, PAPER.rotunda)
 	lining(out, run("a", i1, -ia, -48), -1, 1, PAPER.lights)
 	lining(out, run("a", i1, 48, ia), -1, 1, PAPER.crash)
@@ -775,10 +783,7 @@ local function lights(out: Out)
 			p.rz = if i % 2 == 0 then 0.95 else -0.95
 		end
 		for _, a in { -100, -78, -58 } do
-			local p = add(out, "StageLamp", "Cylinder", a, 28, l, 3.2, 2.6, 2.6, "#22242c", { m = "Metal", tier = "inside" })
-			p.rz = 0.6
-			local q = add(out, "StageLens", "Cylinder", a - 1.36, 27.07, l, 0.1, 2.2, 2.2, "#ffd9a0", { m = "Neon", tier = "inside" })
-			q.rz = 0.6
+			model(out, "stagelamp", a, 28, l, { ry = Halls.facing(-1, 0), shadow = false })
 		end
 	end
 	pendant(out, -82, 44.5, "#ffc98f", 50)
@@ -941,6 +946,10 @@ local function ring(out: Out)
 		end
 		for _, l in { l0, l1 } do
 			slab(out, "FloorLine", straight - off, off - straight, P, P + 0.05, l - 0.2, l + 0.2, BRASS, { tier = "fine" })
+			-- (Round each corner: the outer line's bend is a big one, the inner line's small.)
+			for _, q in { -1, 1 } do
+				model(out, if off > 130 then "linebend1" else "linebend2", q * (off - straight), P + 0.05, if l < 0 then l + straight else l - straight, { ry = Halls.facing(q, if l < 0 then -1 else 1) - PI / 4, shadow = false, tier = "fine" })
+			end
 		end
 	end
 	local n = 0

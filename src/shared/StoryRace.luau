@@ -6,7 +6,8 @@
 --
 -- A rival drives the route as a good driver in a car of `pace` PI, boosting all the way, taking
 -- `slack` times as long as a perfect one would (shared/Phantom.profile: the same top speed, pull and
--- turning shared/CarFeel gives a player's car), so the chapter's rival can be beaten by a
+-- turning shared/CarFeel gives a player's car), losing that time the way they drive (shared/
+-- RivalDriver: early on the brakes, slow through the bends, late off the line), so the chapter's rival can be beaten by a
 -- starter car driven well and later ones need a quicker car.
 --
 -- Plain arithmetic: shared/Story, the server, the client and the tests share it.
@@ -22,6 +23,8 @@ end
 local Metro = shared("Metro")
 local CityRoute = shared("CityRoute")
 local Phantom = shared("Phantom")
+local CarFeel = shared("CarFeel")
+local RivalDriver = shared("RivalDriver")
 local Raceway = shared("Raceway")
 local OldRoad = shared("OldRoad")
 local Landscape = shared("Landscape")
@@ -59,6 +62,8 @@ export type Race = {
 	cps: { Point },
 	s: { number },
 	t: { number },
+	v: { number }, -- and how fast they're going there
+	on: { Point }, -- the road past the finish, where the rival rolls to a stop
 	time: number, -- the rival's time (seconds)
 	kind: string, -- "race" | "drift"
 	duration: number?, -- a drift duel's clock (seconds from GO)
@@ -98,11 +103,34 @@ local function build(o: { [string]: any }): Race
 		end
 	end
 	local path = Phantom.dense(line, 4)
-	local s, t, time = Phantom.profile(path, o.pace)
-	for i = 1, #t do
-		t[i] *= o.slack
+	-- (Their time is a perfect run's, `slack` times over; how they lose it is the way they drive.)
+	local s, _, perfect, limit = Phantom.profile(path, o.pace)
+	local time = perfect * o.slack
+	local tune = CarFeel.tune(o.pace)
+	local drive = RivalDriver.run({
+		s = s,
+		limit = limit,
+		top = tune.top * CarFeel.BOOST,
+		pull = tune.accel * CarFeel.BOOST_ACCEL,
+		brake = Phantom.BRAKE,
+		target = time,
+		style = RivalDriver.styleOf(o.rival),
+		seed = #path,
+	})
+	local t, v = drive.t, drive.v
+	t[#t] = time
+	-- (Past the finish: straight on, unless the race says where its road goes.)
+	local on = { path[#path] }
+	if o.on then
+		for _, p in o.on do
+			table.insert(on, p)
+		end
+	else
+		local e, f = path[#path], path[math.max(1, #path - 3)]
+		local ex, ez = e[1] - f[1], e[2] - f[2]
+		local el = math.max(1e-6, math.sqrt(ex * ex + ez * ez))
+		table.insert(on, { e[1] + ex / el * 120, e[2] + ez / el * 120, e[3] })
 	end
-	time *= o.slack
 	-- The box: the line's start, facing along it.
 	local a, b = path[1], path[2]
 	local dx, dz = b[1] - a[1], b[2] - a[2]
@@ -145,6 +173,8 @@ local function build(o: { [string]: any }): Race
 		cps = Phantom.checkpoints(Phantom.dense(line, 10)),
 		s = s,
 		t = t,
+		v = v,
+		on = on,
 		time = time,
 		box = box,
 		boxStand = { x = a[1], y = a[3], z = a[2], yaw = yaw, u = bu, v = bv },
@@ -223,6 +253,17 @@ local function oldRoadLine(): { { number } }
 	while s >= s0 do
 		at(s, -4)
 		s -= 10
+	end
+	return out
+end
+
+-- And on past its finish, back the way you came.
+local function oldRoadOn(): { { number } }
+	local out: { { number } } = {}
+	local s0 = OldRoad.portalsAlong() - 15
+	for k = 1, 12 do
+		local r = OldRoad.roadAt(s0 - k * 10)
+		table.insert(out, { r[1] + r[5] * 4, r[2] - r[4] * 4, r[3] })
 	end
 	return out
 end
@@ -318,6 +359,7 @@ local SPECS: { () -> Race } = {
 			need = 70,
 			laps = 1,
 			line = oldRoadLine(),
+			on = oldRoadOn(),
 			giverSide = 20,
 			carSide = 8,
 			ground = function(x: number, z: number): number
@@ -346,7 +388,7 @@ local SPECS: { () -> Race } = {
 	end,
 }
 -- What a race's line comes to: hundreds of points each, wanted only by someone racing it.
-local LINE = { "path", "cps", "s", "t" }
+local LINE = { "path", "cps", "s", "t", "v", "on" }
 -- (The rest, where its box, giver and rival's car are, is worked out when the game is published:
 -- shared/Baked. Its line is worked out when it's first asked for.)
 StoryRace.LIST = Baked.get("storyraces", function(): { Race }
@@ -366,8 +408,9 @@ for i, r in StoryRace.LIST do
 			if not table.find(LINE, k) then
 				return nil
 			end
-			setmetatable(t, nil)
+			-- (Worked out first: let go of only once it's there, so one failed go isn't for good.)
 			local full = SPECS[i]() :: any
+			setmetatable(t, nil)
 			for _, name in LINE do
 				t[name] = full[name]
 			end
@@ -399,49 +442,74 @@ function StoryRace.inBox(r: Race, x: number, z: number): boolean
 	return (x - r.box.x) ^ 2 + (z - r.box.z) ^ 2 < StoryRace.BOX * StoryRace.BOX
 end
 
--- Where the rival is t seconds after GO: x, y (the road's top), z and the way they face (dx, dz).
--- Before GO they wait in their car beside the box; past the finish they stay there.
-function StoryRace.at(r: Race, t: number): (number, number, number, number, number)
+-- The spot d studs along the rival's way: along the race's line, then on past its finish. i: the
+-- line's point before it, if it's known. x, y, z.
+local function spot(r: Race, d: number, i: number?): (number, number, number)
+	local n = #r.path
+	local a, b, f
+	if d >= r.s[n] then
+		local left, k = d - r.s[n], 1
+		while true do
+			a, b = r.on[k], r.on[k + 1]
+			local len = math.max(1e-6, math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2))
+			if left <= len or not r.on[k + 2] then
+				f = math.min(left / len, 1)
+				break
+			end
+			left -= len
+			k += 1
+		end
+	else
+		local k = math.clamp(i or 1, 1, n - 1)
+		while k > 1 and r.s[k] > d do
+			k -= 1
+		end
+		while k < n - 1 and r.s[k + 1] <= d do
+			k += 1
+		end
+		a, b = r.path[k], r.path[k + 1]
+		-- (Behind the start: straight back from it.)
+		f = (d - r.s[k]) / math.max(r.s[k + 1] - r.s[k], 1e-6)
+	end
+	local x, y, z = a[1] + (b[1] - a[1]) * f, a[3] + (b[3] - a[3]) * f, a[2] + (b[2] - a[2]) * f
+	-- (Pulling out from beside the box over the first stretch.)
+	if d < 90 then
+		local u = math.clamp(d / 90, 0, 1)
+		local k = 1 - u * u * (3 - 2 * u)
+		x += (r.carAt.x - r.box.x) * k
+		z += (r.carAt.z - r.box.z) * k
+	end
+	return x, y, z
+end
+
+local NOSE = 9 -- studs before and behind a car's middle that say which way it faces
+StoryRace.ROLL_OUT = 70 -- how hard a rival brakes past the finish (studs a second each second)
+
+-- Where the rival is t seconds after GO: x, y (the road's top), z and the way they face (dx, dz),
+-- how steep the road is there (studs up a stud on), their speed and their pull (braking negative).
+-- Before GO they wait in their car beside the box; past the finish they brake to a stop.
+function StoryRace.at(r: Race, t: number): (number, number, number, number, number, number, number, number)
 	local n = #r.path
 	if t <= 0 then
 		local c = r.carAt
-		return c.x, c.y, c.z, c.dx, c.dz
+		return c.x, c.y, c.z, c.dx, c.dz, 0, 0, 0
 	end
-	local i
+	local d, v, pull, i
 	if t >= r.time then
-		i = n - 1
+		local v0 = r.v[n]
+		local u = math.min(t - r.time, v0 / StoryRace.ROLL_OUT)
+		d, v, i = r.s[n] + v0 * u - StoryRace.ROLL_OUT * u * u / 2, v0 - StoryRace.ROLL_OUT * u, n - 1
+		pull = if v > 0 then -StoryRace.ROLL_OUT else 0
 	else
-		local lo, hi = 1, n
-		while hi - lo > 1 do
-			local mid = (lo + hi) // 2
-			if r.t[mid] <= t then
-				lo = mid
-			else
-				hi = mid
-			end
-		end
-		i = lo
+		d, v, pull, i = RivalDriver.at({ s = r.s, t = r.t, v = r.v, finish = r.time } :: any, t)
 	end
-	local a, b = r.path[i], r.path[math.min(n, i + 1)]
-	local f = 0
-	if t >= r.time then
-		f = 1
-	elseif r.t[i + 1] and r.t[i + 1] > r.t[i] then
-		f = (t - r.t[i]) / (r.t[i + 1] - r.t[i])
-	end
-	local dx, dz = b[1] - a[1], b[2] - a[2]
+	local x, y, z = spot(r, d, i)
+	-- (Facing along the road under the car, nose to tail, so it turns smoothly through a corner.)
+	local ax, ay, az = spot(r, d - NOSE, i)
+	local bx, by, bz = spot(r, d + NOSE, i)
+	local dx, dz = bx - ax, bz - az
 	local l = math.max(1e-6, math.sqrt(dx * dx + dz * dz))
-	local x, y, z = a[1] + dx * f, a[3] + (b[3] - a[3]) * f, a[2] + dz * f
-	-- (Pulling out from beside the box over the first stretch.)
-	local s = r.s[i] + (r.s[math.min(n, i + 1)] - r.s[i]) * f
-	if s < 90 then
-		local k = 1 - s / 90
-		local c = r.carAt
-		local ox, oz = c.x - r.box.x, c.z - r.box.z
-		x += ox * k
-		z += oz * k
-	end
-	return x, y, z, dx / l, dz / l
+	return x, y, z, dx / l, dz / l, (by - ay) / l, v, pull
 end
 
 -- The state key a win marks (server/SideQuests), and the flag a step needs.

@@ -25,6 +25,7 @@ local Placement = require(script.Parent.Placement)
 local TapPop = require(script.Parent.TapPop)
 local ShotMode = require(script.Parent.ShotMode)
 local HudClear = require(script.Parent.HudClear)
+local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 local BubbleSpread = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BubbleSpread"))
 
 local Jobs = {}
@@ -146,10 +147,10 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#76ff03"), BorderSizePixel = 0, Parent = track }, { Ui.corner(4) })
 	local time = Ui.text({ Text = "", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(WORK_TIME_X, 0), Size = UDim2.new(1, -WORK_TIME_X - 4, 1, 0), Parent = wf })
 
-	-- Ready: a gold coin in a round cream badge.
-	local ready = shell(gui, "Ready", Color3.fromHex("#ffecb3"), 44, 44, true)
+	-- Ready: a gold coin in a round white badge.
+	local ready = shell(gui, "Ready", Ui.WHITE, 44, 44, true)
 	local rf = (ready :: any).Face
-	Ui.gradient("#fff8e1", "#ffecb3").Parent = rf
+	Ui.gradient("#ffffff", "#e3ecf7").Parent = rf
 	rf.BackgroundColor3 = Ui.WHITE
 	-- The baked coin and tick (tools/icons): a "$" typed in Luckiest Guy sat high and left of the
 	-- coin's middle (Kegan, 2026-12-11). Obstacles cleared show the tick instead.
@@ -250,6 +251,93 @@ local function modelsByUid(): { [string]: Model }
 	return out
 end
 
+-- ── One bubble at a time for a new player ──────────────────────────────────────────────────────
+
+-- While the tutorial runs, only the bubble to tap shows (client/TapCue bounces it): three at once,
+-- two of them side by side, read as busy (Kegan, 2026-12-28). The rest come back if the player is
+-- short of coins for the step, and for good after the tutorial. Every building still takes taps.
+-- Of a step's businesses, the one whose bubble covers the least of the other buildings.
+local guided: string? = nil
+
+local function short(s: any): boolean
+	local step = s.tutorial
+	if step == 3 and not Rules.hasRescue(s) then
+		return s.coins < data.buildingDef("rescue").price
+	elseif step == 4 then
+		return s.coins < data.RESCUE_SPOTS[1].cost
+	elseif step == 5 then
+		for _, c in s.junkyard or {} do
+			if s.coins >= data.restoreCost(data.carDef(c.model)) then
+				return false
+			end
+		end
+		return #(s.junkyard or {}) > 0
+	end
+	return false
+end
+
+-- How much of the other buildings (in pixels squared) a bubble over `m` covers on screen.
+local function covers(m: Model, models: { [string]: Model }): number
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return 0
+	end
+	local at = cam:WorldToViewportPoint((m.PrimaryPart or m):GetPivot().Position + Vector3.new(0, Town.overRoof(m, 4), 0))
+	local k = fitScale()
+	local x0, x1, y0, y1 = at.X - 40 * k, at.X + 40 * k, at.Y - 30 * k, at.Y + 12 * k
+	local sum = 0
+	for _, o in models do
+		if o ~= m then
+			local cf, size = o:GetBoundingBox()
+			local a0, a1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
+			for i = 0, 7 do
+				local corner = Vector3.new(if i % 2 == 0 then -0.5 else 0.5, if i // 2 % 2 == 0 then -0.5 else 0.5, if i // 4 == 0 then -0.5 else 0.5)
+				local p = cam:WorldToViewportPoint(cf * (corner * size))
+				a0, a1, b0, b1 = math.min(a0, p.X), math.max(a1, p.X), math.min(b0, p.Y), math.max(b1, p.Y)
+			end
+			sum += math.max(0, math.min(x1, a1) - math.max(x0, a0)) * math.max(0, math.min(y1, b1) - math.max(y0, b0))
+		end
+	end
+	return sum
+end
+
+-- Whether the tutorial has the town to itself now, and the business it's on (nil: none of them).
+local function guide(s: any, models: { [string]: Model }): (boolean, string?)
+	local step = s.tutorial or Rules.DONE
+	if step >= Rules.DONE or s.visiting or short(s) then
+		guided = nil
+		return false, nil
+	end
+	if step ~= 1 and step ~= 2 then
+		guided = nil
+		return true, nil
+	end
+	-- Step 1 sends one out; step 2 waits for that one to come back.
+	local best: string?, bestCost = nil, math.huge
+	for _, b in s.buildings do
+		local d = data.buildingDef(b.def)
+		local m = models[b.uid]
+		if m and d and d.jobSeconds and d.kind ~= "obstacle" and (b.jobEndsAt ~= nil) == (step == 2) then
+			if b.uid == guided then
+				return true, guided
+			end
+			local cost = covers(m, models) + (if b.def == "pizza" then 0 else 1e9)
+			if cost < bestCost then
+				best, bestCost = b.uid, cost
+			end
+		end
+	end
+	guided = best
+	return true, best
+end
+
+-- Where the business the tutorial is on stands, if it's on one.
+function Jobs.guideSpot(): Vector3?
+	local b = if guided then badges[guided] else nil
+	local a = b and b.gui.Adornee
+	return if a and a:IsA("BasePart") then a.CFrame.Position elseif a and a:IsA("Model") then a:GetPivot().Position else nil
+end
+
 local function update(holder: Instance)
 	local s = store.useGame.getState()
 	if not s.buildings then
@@ -267,6 +355,7 @@ local function update(holder: Instance)
 	local shown = not Placement.active() and not ShotMode.hiding()
 	local lit = if highlight and os.clock() < highlight.untilT then highlight.defs else nil
 	local k = fitScale()
+	local alone, only = guide(s, models)
 	for _, b in s.buildings do
 		local d = data.buildingDef(b.def)
 		if not d or not d.jobSeconds or count >= MAX_BADGES then
@@ -302,7 +391,7 @@ local function update(holder: Instance)
 		-- Not while it's behind the HUD's top-centre pills (client/HudClear): its bubble showed
 		-- round them like a card stuck behind. (Where it sits over its own roof: one nudged under
 		-- the pills is spread's to hide, so it doesn't blink on and off.)
-		badge.clear = shown and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), 70 * k, 26 * k, column)
+		badge.clear = shown and (not alone or b.uid == only) and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), 70 * k, 26 * k, column)
 		local vis = badge.clear and not badge.crowded
 		if badge.gui.Enabled ~= vis then
 			badge.gui.Enabled = vis
@@ -359,8 +448,8 @@ local function update(holder: Instance)
 				setLook(badge, "idle")
 			end
 		end
-		-- What the tutorial's pulse looks for (client/Popups/Tutorial): a pizza bubble.
-		local tut = if b.def == "pizza" then `pizza-{badge.look}` else nil
+		-- What the tutorial bounces (client/Popups/Tutorial).
+		local tut = if b.uid == only then `pizza-{badge.look}` else nil
 		if badge.tap:GetAttribute("Tut") ~= tut then
 			badge.tap:SetAttribute("Tut", tut)
 		end

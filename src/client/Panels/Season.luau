@@ -161,7 +161,7 @@ function Season.open(ctx: any): Instance
 	local ends = Ui.new("Frame", { Name = "Ends", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), BackgroundColor3 = Color3.fromHex("#311b92"), Parent = head }, { Ui.round(), Ui.stroke(3, LINE) })
 	local endsLabel = Ui.text({ Text = "", TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = ends })
 	local bar = Ui.new("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex("#dfe7f2"), ClipsDescendants = true, Parent = head }, { Ui.round(), Ui.stroke(3, LINE) })
-	local fill = Ui.new("Frame", { Name = "Fill", BackgroundColor3 = Color3.fromHex("#ffb300"), BorderSizePixel = 0, Parent = bar }, { Ui.round() })
+	local fill = Ui.barFill(Ui.new("Frame", { Name = "Fill", BackgroundColor3 = Color3.fromHex("#ffb300"), BorderSizePixel = 0, Parent = bar }, { Ui.round() }), 28)
 	local toGo = Ui.text({ Name = "ToGo", Text = "", TextSize = 17, TextColor3 = LINE, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bar })
 	local function drawHead(p: any)
 		local reached = math.min(count, p.stars // per)
@@ -283,8 +283,6 @@ function Season.open(ctx: any): Instance
 			local slot = Ui.new("Frame", { Name = `Tier{t.n}`, Position = UDim2.fromOffset(PAD + (i - 1) * step, 0), Size = UDim2.fromOffset(TILE, ROW), BackgroundTransparency = 1, Parent = chips })
 			table.insert(slots, slot)
 			local _, face = Ui.shadowed({ Name = "Tile", Position = UDim2.fromOffset(0, PAD + 1), Size = UDim2.fromOffset(TILE, TILE), Parent = slot }, { radius = 12, stroke = 3, drop = 3, dark = 0.3, class = "TextButton", color = Color3.fromHex(colors) })
-			-- Packed with thick outlines: no room to grow under the mouse.
-			face:SetAttribute("MaxGrow", 0)
 			local faded = if t.state == "locked" then 0.45 else 0
 			if t.car then
 				Ui.text({ Name = "Prize", Text = "🚗", TextSize = 28, TextTransparency = faded, Size = UDim2.fromScale(1, 1), Parent = face })

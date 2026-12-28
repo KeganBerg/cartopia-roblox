@@ -24,6 +24,7 @@ local GuiService = game:GetService("GuiService")
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
 local UIMotion = require(script.Parent.UIMotion)
+local Glide = require(script.Parent.Glide)
 -- The popper's crack and the twinkle (quiet: true leaves them out, as when a sound already plays).
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 
@@ -140,6 +141,14 @@ local conn: RBXScriptConnection? = nil
 
 local function step(dt: number)
 	frameDt += (math.min(dt, 0.25) - frameDt) * 0.08
+	-- (A slow frame carries on from where it was, never a leap.)
+	dt = math.min(dt, 1 / 20)
+	local ok, size = pcall(function()
+		return (layer :: ScreenGui).AbsoluteSize
+	end)
+	if not ok or size.X < 2 or size.Y < 2 then
+		size = viewport()
+	end
 	local i = 1
 	while i <= #live do
 		local q = live[i]
@@ -154,8 +163,8 @@ local function step(dt: number)
 		q.p += q.v * dt
 		q.rot += q.spin * dt
 		local sway = if q.flutter > 0 then math.sin(q.age * 9 + q.phase) * q.flutter else 0
-		q.g.Position = UDim2.fromOffset(q.p.X + sway, q.p.Y)
 		q.g.Rotation = q.rot
+		Glide.put(q.g, q.p.X + sway, q.p.Y, size)
 		local k = q.age / q.life
 		if k > q.fade then
 			local a = (k - q.fade) / (1 - q.fade)
@@ -440,10 +449,10 @@ function Juice.floatText(target: GuiObject | Vector2, text: string, color: Color
 	local p = at :: Vector2
 	local ts = math.floor((textSize or 22) + 0.5)
 	local l = Ui.text({ Name = "Gain", Text = text, TextSize = ts, TextColor3 = color or Juice.GOLD, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(p.X, p.Y), Size = UDim2.fromOffset(Ui.textWidth(text, ts) + 12, ts + 6), Stroke = 2, Shadow = 2, Parent = root })
-	local s = Ui.new("UIScale", { Scale = 0.6, Parent = l })
-	TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	-- (Its size never changes and it settles briskly: words are drawn at whole sizes and pixels only,
+	-- so growing and drifting slowly both showed as jumps.)
 	if not reduced() then
-		TweenService:Create(l, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(p.X + 6, p.Y + 26) }):Play()
+		TweenService:Create(l, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(p.X + 6, p.Y + 26) }):Play()
 	end
 	task.delay(0.8, function()
 		if l.Parent then
@@ -577,11 +586,10 @@ end
 -- ── In the world ───────────────────────────────────────────────────────────────────────────────
 
 local SPARKLE_TEX = "rbxasset://textures/particles/sparkles_main.dds"
-local RING_TEX = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 
 export type WorldOpts = { color: Color3?, big: boolean?, size: number? }
 
--- A burst of gold sparkles and a flat shockwave ring at a spot in the world (a building that just
+-- A burst of gold sparkles at a spot in the world (a building that just
 -- paid, the player's car). size: how wide, in studs (default 14, the town's buildings).
 function Juice.world(at: Vector3, opts: WorldOpts?)
 	local o = opts or {}
@@ -618,24 +626,10 @@ function Juice.world(at: Vector3, opts: WorldOpts?)
 	spark.RotSpeed = NumberRange.new(-180, 180)
 	spark.Rate = 0
 	spark.Parent = part
-	local ring = Instance.new("ParticleEmitter")
-	ring.Texture = RING_TEX
-	ring.Color = ColorSequence.new(color)
-	ring.LightEmission = 1
-	ring.LightInfluence = 0
-	ring.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
-	ring.EmissionDirection = Enum.NormalId.Top
-	ring.Speed = NumberRange.new(0.01)
-	ring.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.3), NumberSequenceKeypoint.new(1, size * 1.6) })
-	ring.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	ring.Lifetime = NumberRange.new(0.45)
-	ring.Rate = 0
-	ring.Parent = part
 	part.Parent = workspace
 	-- (An effect never stops the game: anything wrong here is only a missing sparkle.)
 	pcall(function()
 		spark:Emit(math.max(4, math.floor((if o.big then 34 else 18) * k)))
-		ring:Emit(1)
 	end)
 	if o.big then
 		task.delay(0.12, function()

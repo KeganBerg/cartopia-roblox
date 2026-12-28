@@ -31,6 +31,7 @@ local Snapshot = require(script.Parent.Snapshot)
 local Mastery = require(script.Parent.Mastery)
 local TownCamera = require(script.Parent.TownCamera)
 local DayNight = require(script.Parent.DayNight)
+local RaceMusic = require(script.Parent.Sounds.Race)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local venues = require(Game.scene_venues) :: any
@@ -344,7 +345,7 @@ local function placeCar(model: string, job: Paint.Job, hat: any, mods: { string 
 end
 
 local function money(n: number): string
-	return `${Ui.commas(n)}`
+	return `🪙 {Ui.commas(n)}`
 end
 
 -- A button on the result card: its words, its colour, and what it does once the race screen
@@ -514,6 +515,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local scale = Ui.new("UIScale", { Scale = if hudScale then hudScale.Scale else 1, Parent = screen })
 	hudGui.Enabled = false
 	TownCamera.setPaused(true)
+	RaceMusic.set("drag", true)
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	local oldFov = cam.FieldOfView
@@ -556,6 +558,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		cam.FieldOfView = oldFov
 		TownCamera.setPaused(false)
+		RaceMusic.set("drag", false)
 		onExit()
 	end
 	-- Closes the race screen and does `go` instead of going back to the menu.
@@ -644,15 +647,17 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	Ui.text({ Text = "🔥", TextSize = 44, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 50), ZIndex = 2, Parent = boostBtn })
 	local boostText = Ui.text({ Text = "BOOST", TextSize = 20, Position = UDim2.fromOffset(0, 76), Size = UDim2.new(1, 0, 0, 24), Stroke = 2, ZIndex = 2, Parent = boostBtn })
 
+	-- (Solid, as the HUD's dial is: the arc's colours are parted by rings of the dial's own colour.)
+	local DIAL = Color3.fromHex("#1b1f24")
 	local dialRing = Ui.stroke(4, Color3.fromHex("#cfd8dc"))
-	local dial = Ui.new("Frame", { Name = "Tach", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(180, 180), BackgroundColor3 = Color3.fromHex("#1b1f24"), BackgroundTransparency = 0.15, Parent = bottom }, { Ui.round(), dialRing })
+	local dial = Ui.new("Frame", { Name = "Tach", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(180, 180), BackgroundColor3 = DIAL, Parent = bottom }, { Ui.round(), dialRing })
 	local phoneView = Detail.phone()
 	if phoneView then
 		Ui.new("UIScale", { Scale = 0.82, Parent = dial })
 	end
-	-- The arc: one smooth band (client/Arc; Kegan, 2026-12-13: the dots were "terrible"),
+	-- The arc: one solid curved line (client/Arc; Kegan, 2026-12-13: the dots were "terrible"),
 	-- coloured for the shift band and the red line each time the band moves.
-	local arc = Arc.new({ parent = dial, center = UDim2.fromScale(0.5, 0.5), radius = 70, thickness = 13, from = -210, to = 30, step = 2 })
+	local arc = Arc.new({ parent = dial, center = UDim2.fromScale(0.5, 0.5), radius = 70, thickness = 14, from = -210, to = 30, back = DIAL })
 	local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(132, 6), BackgroundTransparency = 1, ZIndex = 3, Parent = dial })
 	Ui.new("Frame", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromHex("#ff9100"), BorderSizePixel = 0, ZIndex = 3, Parent = needle }, { Ui.round() })
 	-- The gear in the needle's hub and the speed in the dial's open bottom, so nothing floats over
@@ -814,7 +819,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		y += 30
 		local coins = res.coins or 0
 		-- (No coins line on a race that pays none, the weekly boss's.)
-		local loot = if coins < 0 then `💸 -{money(-coins)}` elseif coins > 0 then `💵 +{money(coins)}` else ""
+		local loot = if coins < 0 then `-{money(-coins)}` elseif coins > 0 then `+{money(coins)}` else ""
 		if (res.bucks or 0) > 0 then
 			loot ..= `   💎 +{res.bucks}`
 		end
@@ -840,7 +845,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 					name = p.name
 				end
 			end
-			local row = Ui.new("Frame", { Name = "PaintPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(300, 34), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
+			local row = Ui.new("Frame", { Name = "PaintPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(300, 34), BackgroundColor3 = Ui.WHITE, Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
 			Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex(res.paint), Parent = row }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 			Ui.text({ Text = `{name} unlocked`, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -50, 1, 0), Parent = row })
 			y += 44
@@ -893,7 +898,6 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local glide: { pos: Vector3, at: Vector3, fov: number, t: number }? = nil
 	-- From my car's centre to its front bumper, as the views frame it.
 	local nose = meModel:GetExtentsSize().Z / 2
-	local band = { lo = 0, hi = 0 }
 	local bandKey = ""
 	local lastCall: number = -1
 	local lastCount = -1 -- the count last beeped (3, 2, 1, then 0 at GO)
@@ -1121,10 +1125,16 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		local key = `{onLine}{b.lo}{b.hi}`
 		if key ~= bandKey then
 			bandKey = key
-			band = b
-			arc:paint(function(at)
-				return if at >= band.lo and at <= band.hi then (if onLine then hex("#ffd54f") else hex("#76ff03")) elseif at >= 0.95 then hex("#ff1744") else hex("#37474f")
-			end)
+			-- Grey, the band to hit, grey again, then the red line (which the band may run into).
+			local grey, red = hex("#37474f"), 0.95
+			local zones = { { t = 0, color = grey }, { t = b.lo, color = if onLine then hex("#ffd54f") else hex("#76ff03") } }
+			if b.hi < red then
+				table.insert(zones, { t = b.hi, color = grey })
+			end
+			if b.hi < 1 then
+				table.insert(zones, { t = math.max(b.hi, red), color = hex("#ff1744") })
+			end
+			arc:paint(zones)
 		end
 		dialRing.Color = if light == "now" then hex("#76ff03") elseif light == "late" then hex("#ff1744") elseif light == "soon" then hex("#ffd54f") else hex("#cfd8dc")
 		Ui.setText(shiftText, if onLine then "HOLD ▶" else "SHIFT ▲")

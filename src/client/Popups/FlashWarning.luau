@@ -9,6 +9,8 @@ local Client = script.Parent.Parent
 local Ui = require(Client.Ui)
 local Icons = require(Client.Icons)
 local Prefs = require(Client.Prefs)
+local RaceLock = require(Client.RaceLock)
+local Behind = require(script.Parent.Behind)
 local Kit = require(script.Parent.Kit)
 
 local FlashWarning = {}
@@ -44,6 +46,7 @@ function FlashWarning.show(gui: Instance, done: (() -> ())?): Instance
 	local hide = Prefs.get().flashHide
 	local modal = Ui.new("TextButton", { Name = "FlashWarning", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#080c1e"), BackgroundTransparency = 0.28, BorderSizePixel = 0, ZIndex = z, Parent = gui })
 	modal.Selectable = false
+	Behind.cover(gui, modal)
 	local text = "Cartopia has flashing lights, like Rave Mode and the nightclub. They may trigger seizures for people with photosensitive epilepsy."
 	-- (As tall as its lines: a fixed four left an empty strip under three.)
 	local lines, across = 1, 0
@@ -124,6 +127,50 @@ function FlashWarning.show(gui: Instance, done: (() -> ())?): Instance
 	return modal
 end
 
+-- Whether a race is on, from its countdown to its result card closing: the warning opened over all
+-- three (Studio test 2026-12-28), so it waits for them.
+local RESULTS = { "LapResult", "TrialResult", "LicenceResult" }
+local function racing(ctx: any): boolean
+	if Kit.racing() or RaceLock.active() then
+		return true
+	end
+	for _, name in RESULTS do
+		if ctx.gui:FindFirstChild(name, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Puts the warning in the pop-up queue. A race that starts while it's up (driving onto a grid with
+-- it open) puts it away, and it comes back after.
+local function queue(ctx: any)
+	Kit.push(ctx, "flashWarning", 0, function(done)
+		local modal = FlashWarning.show(ctx.gui, function()
+			Kit.launched()
+			done()
+		end)
+		task.spawn(function()
+			while modal.Parent do
+				if racing(ctx) then
+					modal:Destroy()
+					done()
+					if Prefs.get().flashHide then
+						Kit.launched() -- (ticked "Don't show me this again" before the race)
+					else
+						queue(ctx)
+					end
+					return
+				end
+				task.wait(0.1)
+			end
+		end)
+	end, function()
+		-- (Not over a menu opened in the first moments: it waits for the town.)
+		return not Kit.menuOpen(ctx) and not racing(ctx)
+	end)
+end
+
 -- At launch: once the saved settings are in, unless the player hid it.
 function FlashWarning.start(ctx: any)
 	local waited = 0
@@ -136,15 +183,7 @@ function FlashWarning.start(ctx: any)
 		Kit.pump() -- (whatever waited for this comes now, not a beat later)
 		return
 	end
-	-- (Not over a menu opened in the first moments: it waits for the town.)
-	Kit.push(ctx, "flashWarning", 0, function(done)
-		FlashWarning.show(ctx.gui, function()
-			Kit.launched()
-			done()
-		end)
-	end, function()
-		return not Kit.menuOpen(ctx)
-	end)
+	queue(ctx)
 end
 
 return FlashWarning

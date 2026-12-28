@@ -34,6 +34,7 @@ type Piece = { [string]: any }
 local H = HomeTowers.H
 local SLAB = 2 -- slab under each storey (its top the storey's floor)
 local HALF_PI = math.pi / 2
+local corridorArt: (r: any, u: number, v: number, out: number, seed: number) -> ()
 local hallDress: (r: any, st: any, hall: number, outer: number) -> ()
 local turn = HomeTowers.turn
 
@@ -1507,6 +1508,25 @@ function HomeRooms.inside(st: any): { Piece }
 			sign.text = "EXIT"
 			sign.tc = "#ffffff"
 		end
+		-- Down its long wall, framed prints with a sconce between each two; on the doors' side one print
+		-- in each flat's long stretch of wall (corridorArt), and a border on the carpet.
+		for _, e in { -1, 1 } do
+			local a0, a1 = hall + 4, span - 3
+			local m = math.max(1, math.floor((a1 - a0) / 18 + 0.5))
+			local step = (a1 - a0) / m
+			for i = 1, m do
+				corridorArt(r, e * (a0 + (i - 0.5) * step), v1, side, f.seed + i + (if e > 0 then 3 else 0) + (if side > 0 then 1 else 0))
+				if i < m then
+					local u = e * (a0 + i * step)
+					r:span("SconcePlate", u - 0.25, u + 0.25, 5.7, v1, v1 + side * 0.12, 0.9, "#c9a227", "Metal")
+					local glow = r:span("Sconce", u - 0.25, u + 0.25, 6.1, v1 + side * 0.15, v1 + side * 0.55, 0.9, "#fff1d6", "Neon")
+					glow.lamp = true
+				end
+			end
+		end
+		for _, v in { v0 - side * 0.6, v1 + side * 0.6 } do
+			r:span("CarpetEdge", -span + 0.1, span - 0.1, 0.15, v - 0.12, v + 0.12, 0.02, "#c8a96a", "SmoothPlastic")
+		end
 		r:span("HallHeader", -(hall - 0.4), hall - 0.4, 9.6, v1 + side * 0.25, v1 - side * 1.25, H - 9.9, TRIM, nil, true)
 		-- Every flat's door wall, its cased door, a number plate and a little light over it; party
 		-- walls.
@@ -1566,6 +1586,14 @@ function HomeRooms.inside(st: any): { Piece }
 					k:span("ChairRail", run[1], run[2], 3.5, fw, fw + 0.2, 0.25, rail, "Wood")
 				end
 			end
+			do
+				-- (In the longer stretch beside the door, clear of the light by it.)
+				local left, right = x0 - 0.8 + flat.w / 2, flat.w / 2 - x1 - 2.4
+				local x = if left > right then (-flat.w / 2 + x0 - 0.8) / 2 else (x1 + 2.4 + flat.w / 2) / 2
+				if math.max(left, right) > 8 then
+					corridorArt(r, flat.u - side * x, v0, -side, f.seed + math.floor(math.abs(flat.u)))
+				end
+			end
 			k:span("Crown", xa, xb, H - 0.6, fw, fw + 0.2, 0.3, TRIM)
 			if flat.u < span - flat.w / 2 - 0.1 then
 				-- The party wall to the next flat along (in the row frame: on the +v row a flat's own
@@ -1594,6 +1622,22 @@ function HomeRooms.inside(st: any): { Piece }
 	end
 	hallDress(r, st, hall, outer)
 	return out
+end
+
+-- A framed print on a corridor wall: u along it, v its face, out the way it looks (+-1 along v).
+local PRINTS = { { "#5f7a6b", "#e0a84a" }, { "#4f6378", "#d98c5f" }, { "#a5574a", "#e9c46a" }, { "#6b6f4f", "#c9d6df" }, { "#58506b", "#f2b5a0" } }
+function corridorArt(r: any, u: number, v: number, out: number, seed: number)
+	local c = PRINTS[1 + seed % #PRINTS]
+	local s = if seed % 2 == 0 then 1 else -1
+	local function layer(name: string, du: number, y: number, w: number, h: number, d0: number, d1: number, color: string, mat: string)
+		r:span(name, u + du - w / 2, u + du + w / 2, y, v + out * d0, v + out * d1, h, color, mat)
+	end
+	layer("ArtFrame", 0, 4.7, 4.6, 3.2, 0, 0.2, "#3b2a20", "Wood")
+	layer("ArtCanvas", 0, 4.9, 4.2, 2.8, 0.2, 0.25, "#efe6d6", "SmoothPlastic")
+	-- (Hills under a sun, in two colours.)
+	layer("ArtStroke", 0, 5.1, 3.8, 0.8, 0.25, 0.29, c[1], "SmoothPlastic")
+	layer("ArtStroke", -s * 0.7, 5.9, 2.4, 0.5, 0.25, 0.29, c[1], "SmoothPlastic")
+	layer("ArtSun", s * 1.1, 6.5, 0.7, 0.7, 0.25, 0.29, c[2], "SmoothPlastic")
 end
 
 -- The lift hall's side walls dressed like a good apartment building's: a painted feature wall

@@ -285,7 +285,35 @@ function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock:
 	for k = 0, if bare then -1 else 1 do
 		Kit.timber(list, 0, -0.6, -k * 7 - 0.6, 0, 6.2, 12.8, { near = k == 0 })
 	end
-	-- The rock round it.
+	-- Going back into the rock, not to a black wall: its sides hewn rough, darker the further in, a lantern
+	-- somebody left burning, and the bend it goes round. (The same down every one of the Deep Line's, or
+	-- it'd be a sign.)
+	for k = 0, 4 do
+		for _, a in { -1, 1 } do
+			local q = seed * 37 + k * 2 + a
+			local z = -2.6 - k * 4.4
+			box(list, "TunnelRib", "Block", a * (7.5 + hash(q, 1) * 0.4), 3 + hash(q, 2) * 2, z, 1.6, 7 + 3 * hash(q, 3), 5.2, shade(rock[(k + a) % #rock + 1], 0.8 - k * 0.09), "Slate", { lod = "near", ry = a * (hash(q, 4) - 0.5) * 0.22, rz = a * 0.08, rx = (hash(q, 5) - 0.5) * 0.5 })
+			box(list, "TunnelRib", "Block", a * (7.4 + k * 0.07), 10.4 + hash(q, 6), z - 1.4, 1.8, 5.5, 4.6, shade(rock[(k + a + 1) % #rock + 1], 0.7 - k * 0.09), "Slate", { lod = "near", rz = -a * 0.3, rx = (hash(q, 7) - 0.5) * 0.5 })
+		end
+	end
+	if not bare then
+		Kit.timber(list, 0, -0.6, -15, 0, 6.2, 12.8)
+	end
+	Kit.lantern(list, 4.9, 11.6, -16.4, true, { range = 16, brightness = 0.55, colour = Kit.FLAME }, 0.9)
+	box(list, "TunnelBend", "Block", 4.6, 6, -D + 4.6, 9.5, 17, 4, shade(rock[2], 0.5), "Slate", { lod = "both", ry = 0.55 })
+	box(list, "TunnelBend", "Block", 1.4, 3, -D + 2.2, 5, 10, 2.4, shade(rock[3], 0.42), "Slate", { lod = "near", ry = 0.8, rz = 0.1 })
+	-- The rock its frame's set in: close about the posts and over the cap (flat black showed between them
+	-- and the rock further out; Studio, 2026-12-28).
+	for _, a in { -1, 1 } do
+		for k = 0, 2 do
+			local q = seed * 53 + k * 2 + a
+			box(list, "MouthRock", "Block", a * (9.85 + hash(q, 1) * 0.2), 1.4 + k * 5.6, -1.75 - hash(q, 2) * 0.35, 6.4, 6.6, 4.6, shade(rock[(k + a) % #rock + 1], 0.8 + 0.14 * hash(q, 3)), "Slate", { lod = "both", ry = a * (0.08 + 0.12 * hash(q, 4)), rz = (hash(q, 5) - 0.5) * 0.14 })
+		end
+	end
+	for k = 0, 2 do
+		local q = seed * 59 + k
+		box(list, "MouthRock", "Block", (k - 1) * 6.4, 16.5 + hash(q, 1) * 0.2, -1.8 - hash(q, 2) * 0.3, 7.4, 6, 4.6, shade(rock[k % #rock + 1], 0.8 + 0.14 * hash(q, 3)), "Slate", { lod = "both", rz = (hash(q, 4) - 0.5) * 0.12, rx = -0.08 })
+	end
 	for k = 0, 13 do
 		local a = -0.5 + k / 13 * (math.pi + 1)
 		-- (Bare mouths stand close together: only the rock over them goes further out.)
@@ -353,6 +381,50 @@ function Kit.boulder(out: Out, u: number, y: number, v: number, r: number, c: st
 	for k = 0, 1 do
 		local t = hash(seed, 3 + k) * 6
 		slab(out, "Boulder", { u + math.sin(t) * r * 0.25 * k, y - r * (0.35 + 0.2 * k), v + math.cos(t) * r * 0.25 * k }, { math.cos(t), 0, -math.sin(t) }, { math.sin(t), 0, math.cos(t) }, { 0, 1, 0 }, r * (1.6 - 0.35 * k), r * (1.3 - 0.1 * k), r * (1.2 + 0.25 * k), shade(c, 0.9 + 0.2 * hash(seed, 5 + k)), "Slate", seed + k * 77, 0.7, { lod = if k == 0 then "both" else "near", solid = solid })
+	end
+end
+
+-- A flat floor broken up: bare patches worn into it, loose stones, bits of board. o.hu and o.hv: how far
+-- out it goes; o.free(u, v): whether a place that far from everything is clear, in studs.
+export type Strew = { hu: number, hv: number, seed: number, floor: string, rock: { string }, patches: number, stones: number, boards: number?, free: (number, number) -> number }
+function Kit.strew(out: Out, o: Strew)
+	local function spot(i: number, k: number, need: number): (number?, number)
+		for try = 0, 5 do
+			local u, v = (hash(o.seed + i * 13 + try, k) - 0.5) * 2 * o.hu, (hash(o.seed + i * 13 + try, k + 1) - 0.5) * 2 * o.hv
+			if o.free(u, v) > need then
+				return u, v
+			end
+		end
+		return nil, 0
+	end
+	for i = 1, o.patches do
+		local q = o.seed * 3 + i
+		local r = 3.4 + 3.6 * hash(q, 3)
+		local u, v = spot(i, 10, r + 1)
+		if u then
+			-- (Three blocks turned over each other make a rough round; each a hair higher than the last.)
+			local c = shade(o.floor, if i % 3 == 0 then 1.16 else 0.8 + 0.08 * hash(q, 4))
+			for k = 0, 2 do
+				box(out, "FloorPatch", "Block", u + (hash(q, 5 + k) - 0.5) * r * 0.5, 0.02 + ((i * 3 + k) % 24) * 0.007, v + (hash(q, 8 + k) - 0.5) * r * 0.5, r * (1.5 - k * 0.15), 0.2, r * (1.1 + k * 0.12), c, "Slate", { lod = "near", ry = q + k * 1.05 })
+			end
+		end
+	end
+	for i = 1, o.stones do
+		local u, v = spot(i, 20, 3)
+		if u then
+			for k = 0, 2 + i % 3 do
+				local q = o.seed * 7 + i * 11 + k
+				local s = (0.45 + 0.9 * hash(q, 1)) * (if k == 0 then 1.5 else 1)
+				box(out, "LooseStone", "Block", u + math.cos(k * 1.4 + i) * (if k == 0 then 0 else 1.5 + hash(q, 2)), s * 0.22, v + math.sin(k * 1.4 + i) * (if k == 0 then 0 else 1.5 + hash(q, 3)), s * 1.25, s * 0.8, s, shade(o.rock[q % #o.rock + 1], 0.85 + 0.3 * hash(q, 4)), "Slate", { lod = if k == 0 then "near" else "fine", ry = q, rx = (hash(q, 5) - 0.5) * 0.7, rz = (hash(q, 6) - 0.5) * 0.7 })
+			end
+		end
+	end
+	for i = 1, o.boards or 0 do
+		local q = o.seed * 5 + i
+		local u, v = spot(i, 30, 4)
+		if u then
+			box(out, "LooseBoard", "Block", u, 0.42, v, 4 + 2.4 * hash(q, 1), 0.28, 0.95, if i % 2 == 0 then Kit.WOOD2 else Kit.WOOD, "WoodPlanks", { lod = "near", ry = q * 1.7 })
+		end
 	end
 end
 

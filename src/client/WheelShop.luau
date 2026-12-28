@@ -33,6 +33,10 @@ local FACE = 1.58
 local HUB = 0.42
 local TYRE_IN = 1.66
 local TYRE_OUT = 2.12
+-- The neon sign: its height, how high its middle hangs and the wall it's on.
+local SIGN_H = 1.5
+local SIGN_Y = 6.35
+local SIGN_Z = -5.7
 local FOV = 40
 WheelShop.FOV = FOV
 
@@ -118,6 +122,7 @@ export type Shop = {
 	hits: (origin: Vector3, direction: Vector3) -> boolean,
 	camera: (viewport: Vector2) -> (CFrame, boolean),
 	setWide: (wide: boolean) -> (),
+	placeSign: (view: CFrame) -> (),
 	step: (dt: number) -> (),
 	destroy: () -> (),
 }
@@ -430,8 +435,8 @@ local function buildShop(world: Folder): { BasePart }
 
 	-- The neon sign (wide screens only: on a phone the top bar covers it).
 	local sign: { BasePart } = {}
-	table.insert(sign, part({ Name = "Sign", Size = Vector3.new(5.8, 1.5, 0.12) * S, CFrame = CFrame.new(P(0, 6.35, -5.78)), Color = hex("#120a1e") }, world))
-	local face = part({ Name = "SignFace", Size = Vector3.new(5.5, 1.25, 0.02) * S, CFrame = CFrame.new(P(0, 6.35, -5.71)), Color = hex("#140c22") }, world)
+	table.insert(sign, part({ Name = "Sign", Size = Vector3.new(5.8, SIGN_H, 0.12) * S, CFrame = CFrame.new(P(0, SIGN_Y, -5.78)), Color = hex("#120a1e") }, world))
+	local face = part({ Name = "SignFace", Size = Vector3.new(5.5, 1.25, 0.02) * S, CFrame = CFrame.new(P(0, SIGN_Y, -5.71)), Color = hex("#140c22") }, world)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -449,7 +454,7 @@ local function buildShop(world: Folder): { BasePart }
 	gui.Parent = face
 	table.insert(sign, face)
 	for _, b in { { 0, 0.7, 5.7, 0.05 }, { 0, -0.7, 5.7, 0.05 }, { -2.85, 0, 0.05, 1.4 }, { 2.85, 0, 0.05, 1.4 } } do
-		table.insert(sign, part({ Name = "SignNeon", Size = Vector3.new(b[3], b[4], 0.05) * S, CFrame = CFrame.new(P(b[1], 6.35 + b[2], -5.68)), Color = hex("#ff4fd8"), Material = Enum.Material.Neon }, world))
+		table.insert(sign, part({ Name = "SignNeon", Size = Vector3.new(b[3], b[4], 0.05) * S, CFrame = CFrame.new(P(b[1], SIGN_Y + b[2], -5.68)), Color = hex("#ff4fd8"), Material = Enum.Material.Neon }, world))
 	end
 	local sub = part({ Name = "SubSign", Size = Vector3.new(2.6, 0.6, 0.04) * S, CFrame = CFrame.new(P(6.4, 4.6, -5.8)), Color = hex("#263238") }, world)
 	Kit.sign(sub, "TIRES & RIMS", "#4fc3f7", "#263238")
@@ -625,6 +630,32 @@ function WheelShop.build(level: number, art: Art?): Shop
 		local look = CFrame.lookAt(from, target)
 		local shift = if wide then look.RightVector * (slide * S) else look.UpVector * -(slide * S)
 		return CFrame.lookAt(from + shift, target + shift), wide
+	end
+
+	-- The neon sign for this view: straight over the wheel, whole between the flapper and the top of
+	-- the screen (the wheel stands left of the camera, so a sign fixed to the wall drew to one side
+	-- of it, its top edge off the screen).
+	local signAt: { { off: Vector3, size: Vector3 } } = {}
+	for i, p in sign do
+		signAt[i] = { off = p.CFrame.Position - P(0, SIGN_Y, 0), size = p.Size }
+	end
+	function shop.placeSign(view: CFrame)
+		local eye = view.Position
+		local wall = ORIGIN.Z + SIGN_Z * S
+		-- Where the line from the camera past the flapper's top meets the wall, and the highest the
+		-- screen shows there.
+		local over = P(0, CY + TYRE_OUT + 0.3, 0.3) - eye
+		local foot = eye + over * ((wall - eye.Z) / over.Z)
+		local up = (view * CFrame.Angles(math.rad(FOV / 2), 0, 0)).LookVector
+		local top = eye.Y + up.Y * ((wall - eye.Z) / up.Z)
+		local room = top - foot.Y
+		local k = math.clamp(room * 0.8 / (SIGN_H * S), 0.3, 1)
+		local mid = Vector3.new(foot.X, foot.Y + room * 0.08 + SIGN_H * S * k / 2, ORIGIN.Z)
+		for i, p in sign do
+			local a = signAt[i]
+			p.Size = Vector3.new(a.size.X * k, a.size.Y * k, a.size.Z)
+			p.CFrame = CFrame.new(mid + Vector3.new(a.off.X * k, a.off.Y * k, a.off.Z))
+		end
 	end
 
 	function shop.setWide(wide: boolean)

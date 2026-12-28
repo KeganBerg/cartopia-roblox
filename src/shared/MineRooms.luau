@@ -81,6 +81,15 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 	local opt: { [string]: any } = o or {}
 	local points = Kit.points(g, 5)
 	local mouths = {}
+	-- (Two posts under a little deck beside the rails, down into the Sump's water: it seemed to float on
+	-- it. Elsewhere they'd come down on the lines below, or it's on the ground.)
+	local function legs(list: Out, u: number, y: number, v: number, low: number)
+		if id == "sump" then
+			for _, a in { -1, 1 } do
+				post(list, "DeckLeg", u + a * 1.2, low, v + a * 0.8, y - 0.3 - low, 0.7, Kit.WOOD2, "Wood", { lod = "near" })
+			end
+		end
+	end
 	for i, name in g.order do
 		local e = g.edges[name]
 		local lay: any = { ground = ground, points = points, seed = look.seed * 100 + i, rust = e.quiet, bents = opt.bents }
@@ -118,6 +127,7 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 				Kit.lampPost(out, u, y, v, yaw + (if a > 0 then 0 else math.pi), Kit.LIGHT, 1.4)
 				local bu, by, bv = beside(e, q.s, a * 5.8, -0.7)
 				box(out, "LampDeck", "Block", bu, by, bv, 5, 0.8, 4, Kit.WOOD2, "WoodPlanks", { lod = "near", ry = yaw })
+				legs(out, bu, by, bv, ground(bu, bv))
 			elseif q.k == "vein" then
 				local s = (q.s + q.e) / 2
 				local a = side(points, e, s, 10)
@@ -137,6 +147,7 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 			local a = side(points, e, e.len - 16, 7)
 			local u, y, v, yaw = beside(e, e.len - 16, a * 5.2, 0)
 			box(out, "StandDeck", "Block", u, y - 0.7, v, 4.4, 0.8, 4, Kit.WOOD2, "WoodPlanks", { lod = "near", ry = yaw })
+			legs(out, u, y - 0.7, v, ground(u, v))
 			Kit.stand(out, u, y + 1, v, yaw)
 		elseif e.stop == "dead" then
 			-- The heading's end: a buffer of sleepers, the page by its lantern, the rock face behind.
@@ -147,16 +158,16 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 			box(list, "HeadingFloor", "Block", 0, -0.7, -5, 22, 1.4, 18, Kit.shade(look.rock[1], 0.85), "Slate", { lod = "both" })
 			for k = 0, 6 do
 				local q = look.seed * 60 + k
-				Kit.boulder(list, -12 + k * 4 + hash(q, 1) * 2, 4 + 3 * hash(q, 2) - math.abs(k - 3) * 0.6, -13 - hash(q, 3) * 2, 7 + 3 * hash(q, 4), look.rock[k % #look.rock + 1], q)
+				Kit.boulder(list, -12 + k * 4 + hash(q, 1) * 2, 4 + 3 * hash(q, 2) - math.abs(k - 3) * 0.6, -17.5 - hash(q, 3) * 2, 7 + 3 * hash(q, 4), look.rock[k % #look.rock + 1], q)
 			end
 			for _, a in { -1, 1 } do
-				Kit.boulder(list, a * 11, 2, -4, 5, look.rock[2], look.seed * 70 + a)
+				Kit.boulder(list, a * 13.6, 2, -4, 5, look.rock[2], look.seed * 70 + a)
 			end
 			Kit.timber(list, 0, 0, -6.5, 0, 6.6, 12.5)
 			for k = 0, 2 do
 				box(list, "BufferTie", "Block", 0, 0.7 + k * 1.05, -1 + (k % 2) * 0.3, 6.6, 1, 1.3, if k == 1 then Kit.WOOD else Kit.WOOD2, "Wood", { lod = "near", ry = (k - 1) * 0.06 })
 			end
-			Kit.page(list, 1.2, 0, -5.4, 0, { range = 40, brightness = 1.6, colour = Kit.FLAME })
+			Kit.page(list, 1.2, 0, -5.4, 0, { range = 30, brightness = 1.6, colour = Kit.FLAME })
 			Kit.pick(list, -4.6, 0, -4.8, 0.2)
 			Kit.place(out, list, u, y, v, yaw)
 			-- Her chalk bird, on a board by the switch that leads here.
@@ -170,6 +181,7 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 				Kit.chalk(mark, 0, 6, 0.76, 0, 1.35)
 				box(mark, "ChalkDeck", "Block", -a * 1.4, -0.7, 0, 5, 0.8, 3.4, Kit.WOOD2, "WoodPlanks", { lod = "near" })
 				Kit.place(out, mark, bu, by, bv, byaw)
+				legs(out, bu, by - 0.7, bv, ground(bu, bv))
 			end
 		end
 	end
@@ -235,9 +247,30 @@ builders.lamp = function()
 	for i, u in { -32, -8, 21, 39 } do
 		Kit.timber(out, u, 0, 0, HALF_PI, 27, 19)
 		for _, v in { -11, 14 } do
+			local from = #out + 1
 			Kit.lantern(out, u, 19.2, v, true, if (i + (if v > 0 then 1 else 0)) % 2 == 0 then { range = 40, brightness = 1.5, colour = Kit.FLAME } else nil, 1.15)
+			-- (They swing a little: client/MineAir.)
+			for k = from, #out do
+				out[k].tag = `sway:{u},19.2,{v}`
+			end
 		end
 	end
+	-- Its floor: a walkway of boards either side of the rails, worn patches, stones.
+	for i = 0, 15 do
+		for _, a in { -1, 1 } do
+			local q = 500 + i * 2 + a
+			if hash(q, 1) > 0.12 then
+				box(out, "WalkBoard", "Block", -37 + i * 4.9, 0.16, 4 + a * (6.6 + hash(q, 2) * 0.3), 4.7, 0.3, 2.9, if hash(q, 3) < 0.5 then Kit.WOOD2 else Kit.shade(Kit.WOOD, 0.86), "WoodPlanks", { lod = "near", ry = (hash(q, 4) - 0.5) * 0.07 })
+			end
+		end
+	end
+	Kit.strew(out, { hu = 40, hv = 19, seed = 61, floor = "#5e4c40", rock = WARM, patches = 14, stones = 16, boards = 3, free = function(u, v)
+		-- (Clear of the rails, the walls and the rubble in the corner.)
+		if u < -28 and v > 8 then
+			return 0
+		end
+		return math.min(math.abs(v - 4) - 8.4, 20 - math.abs(v))
+	end })
 	-- The tally board: a brass tag for every miner, and one hook empty.
 	box(out, "TallyBoard", "Block", 6.5, 8.6, -27.4, 25, 13, 0.7, Kit.WOOD2, "WoodPlanks", { lod = "both" })
 	for _, a in { -1, 1 } do
@@ -526,7 +559,25 @@ builders.mill = function()
 		rod(out, "Pulley", { u + 5, 44, -10 }, { u + 7.4, 44, -10 }, 11, "#5d4334", "Metal", { lod = "both" })
 		rod(out, "PulleyHub", { u + 4.6, 44, -10 }, { u + 7.8, 44, -10 }, 3, Kit.BRASS, "Metal", { lod = "near" })
 	end
-	Kit.board(out, "STAMP MILL", -120, 34, -58, 26, 5, -HALF_PI, "#5a3a28", "#ffcf8a")
+	-- Cinders and slag on the floor, clear of the troughs.
+	local troughs = { { -30, -84, -30, 12 }, { -30, 12, 40, 12 }, { 40, 12, 40, 84 }, { 112, -84, 112, 2 }, { 112, 2, 40, 12 }, { -132, -10, -132, 40 }, { -132, 40, -30, 12 } }
+	Kit.strew(out, { hu = 160, hv = 78, seed = 62, floor = "#4a382e", rock = { "#2c2523", "#3a2f2a", "#6a4b3a", "#4d3a30" }, patches = 44, stones = 60, boards = 12, free = function(u, v)
+		local best = Kit.clear(points, u, 5, v) - 4
+		for _, q in troughs do
+			local du, dv = q[3] - q[1], q[4] - q[2]
+			local t = math.clamp(((u - q[1]) * du + (v - q[2]) * dv) / (du * du + dv * dv), 0, 1)
+			best = math.min(best, math.sqrt((u - q[1] - du * t) ^ 2 + (v - q[2] - dv * t) ^ 2) - 5)
+		end
+		-- (Nor under the boulders below.)
+		for i = 0, 11 do
+			best = math.min(best, math.sqrt((u - (hash(i, 51) - 0.5) * 320) ^ 2 + (v - (hash(i, 52) - 0.5) * 160) ^ 2) - 6)
+		end
+		return best
+	end })
+	for _, k in { -1, 1 } do
+		post(out, "SignPost", -112.4, 0, -34 + k * 10, 30.4, 1.2, Kit.WOOD2, "Wood", { lod = "both" })
+	end
+	Kit.board(out, "STAMP MILL", -112, 27, -34, 22, 4.4, -HALF_PI, "#5a3a28", "#ffcf8a")
 	for i = 0, 15 do
 		grown(out, c, i / 16 + 0.02, 0.3 + 0.45 * hash(i, 31), 9 + 7 * hash(i, 32), H.amber, 760 + i, if i % 4 == 0 then 44 else nil, points)
 	end

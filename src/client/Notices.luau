@@ -48,6 +48,7 @@ export type Item = {
 	text: string?, -- a toast's words
 	show: (() -> GuiObject?)?, -- a card's builder: returns the card (it leaves on its own)
 	quiet: boolean?, -- a card that may come up during a race (it's about the race)
+	again: boolean?, -- a card a race sent away comes back after it (a found page)
 	at: number,
 	n: number,
 }
@@ -101,6 +102,12 @@ local function racing(): boolean
 	local pg = lp and lp:FindFirstChild("PlayerGui")
 	local race = pg and pg:FindFirstChild("Race")
 	return race ~= nil and race:FindFirstChild("RaceScreen") ~= nil
+end
+
+-- Down in Canary Deep (client/Mine): invites and stories wait, its own quest's steps still show.
+local function mining(): boolean
+	local lp = Players.LocalPlayer
+	return lp ~= nil and (lp:GetAttribute("InMine") == true or lp:GetAttribute("MineLeap") == true)
 end
 
 local function arrivalUp(): boolean
@@ -164,7 +171,7 @@ local function holds(it: Item): boolean
 		if racing() or exploring() then
 			return true
 		end
-	elseif it.kind == "card" and not it.quiet and racing() then
+	elseif it.kind == "card" and not it.quiet and (racing() or (mining() and string.sub(it.key, 1, 8) ~= "c:quest:")) then
 		return true
 	end
 	-- The world's news and invites wait for the tutorial as tips do ("GRAND PRIX: LIVE!" came up over
@@ -264,6 +271,14 @@ pump = function()
 	if current then
 		if current.kind == "card" and cardGone(currentFrame) then
 			finish()
+		elseif current.kind == "card" and not current.quiet and racing() then
+			-- A race began under it: its timer comes up in the same place.
+			local it: Item = current
+			Notices.dropCard()
+			if it.again then
+				it.at = os.clock()
+				table.insert(queue, it)
+			end
 		else
 			return
 		end
@@ -371,8 +386,8 @@ end
 -- Queues a card for the spot. show builds it (in the top-centre stack, or anywhere) and returns
 -- it; the spot is free again once it's gone (no parent, hidden, or renamed "...Out" as it
 -- shrinks away), or after CARD_CAP seconds. opts.rank (default 1), opts.quiet (may show during a
--- race).
-function Notices.card(key: string, show: () -> GuiObject?, opts: { rank: number?, quiet: boolean? }?)
+-- race). opts.again: a race that starts under it only puts it off till afterwards.
+function Notices.card(key: string, show: () -> GuiObject?, opts: { rank: number?, quiet: boolean?, again: boolean? }?)
 	pushes += 1
 	add({
 		key = `c:{key}`,
@@ -380,6 +395,7 @@ function Notices.card(key: string, show: () -> GuiObject?, opts: { rank: number?
 		kind = "card",
 		show = show,
 		quiet = opts and opts.quiet,
+		again = opts and opts.again,
 		at = os.clock(),
 		n = pushes,
 	})

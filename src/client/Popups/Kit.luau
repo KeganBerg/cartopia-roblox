@@ -9,17 +9,21 @@
 
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 local Picking = require(script.Parent.Parent.Picking)
+local Behind = require(script.Parent.Behind)
+local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 
 local Kit = {}
 
 local LINE = Ui.LINE
-Kit.PANEL = Color3.fromHex("#fffaf0")
+Kit.PANEL = Ui.WHITE
 Kit.ORANGE = Color3.fromHex("#ff8a00")
 Kit.GOLD = Color3.fromHex("#ffca28")
 Kit.SUB = Color3.fromHex("#546e7a")
@@ -65,12 +69,38 @@ function Kit.launched()
 	launchDone = true
 end
 
+-- The menu to go back to once every card a race left has been seen (Kit.backToMenu).
+local back: { name: string, arg: any }? = nil
+local function openBack(now: boolean?)
+	local b = back
+	back = nil
+	if not b or not ctxRef then
+		return
+	end
+	local function go()
+		-- (Not over whatever they went to instead: a card's own button, another race.)
+		if showing == nil and not Kit.menuOpen(ctxRef) and not Kit.racing() then
+			ctxRef.open(b.name, b.arg)
+		end
+	end
+	-- After a card: once it has faded, and its own button has had its say.
+	if now then
+		go()
+	else
+		task.delay(Motion.Timing.out + 0.05, go)
+	end
+end
+
 local pump: () -> ()
 pump = function()
 	if Picking.active() then
 		pickedAt = os.clock()
 	end
-	if showing or #items == 0 or not ctxRef then
+	if showing or not ctxRef then
+		return
+	end
+	if #items == 0 then
+		openBack()
 		return
 	end
 	-- Nothing pops up over the plot picker (Popups/Claim): the queue waits (looked at again every
@@ -126,7 +156,7 @@ pump = function()
 	end)
 	local hold = Kit.launchHold()
 	for i, it in items do
-		if (not hold or it.key == "flashWarning") and (it.when == nil or it.when()) then
+		if (not hold or it.key == "flashWarning") and (not Kit.chasing or it.rank < 1) and (it.when == nil or it.when()) then
 			table.remove(items, i)
 			showing = it.key
 			local finished = false
@@ -144,6 +174,21 @@ pump = function()
 			end
 			return
 		end
+	end
+	openBack()
+end
+
+-- Back from a race: one thing at a time. Every card the race brought (a prize, a level-up) shows
+-- on its own first, then the menu opens (the prize came up over the Race menu: Kegan, 2026-12-28).
+-- With nothing to show the menu opens at once.
+function Kit.backToMenu(ctx: any, name: string, arg: any?)
+	ctxRef = ctxRef or ctx
+	local mine = { name = name, arg = arg }
+	back = nil
+	pump()
+	back = mine
+	if not showing then
+		openBack(true)
 	end
 end
 
@@ -199,9 +244,16 @@ end
 -- when it ends the Race menu comes straight back, so a card shown under the race lands on it.
 -- Kit.lap: a lap race out on a track (client/LapRun sets it), from the grid to its result card
 -- closing: the level-up it brought came up under the result (phone play-through 2026-12-26).
+-- Kit.starting: the server has been asked for the next race (a rematch): the race before it is off
+-- the screen by then, and a card in that gap would be left under the new race.
 Kit.lap = false
+Kit.starting = false
+-- The police are after them (client/Popups/Chase sets it): a card that comes by itself (a level-up,
+-- a goal) waits for the chase to end instead of covering the road mid-chase. Rank 0 still shows:
+-- BUSTED and ESCAPED, a heist's prize, something just bought.
+Kit.chasing = false
 function Kit.racing(): boolean
-	if Kit.lap then
+	if Kit.lap or Kit.starting then
 		return true
 	end
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -227,6 +279,8 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 	})
 	o.Selectable = false
 	o:SetAttribute("NoMotion", true)
+	-- The top-centre cards (the WANTED stars, the goal...) step aside while it's up.
+	Behind.cover(ctx.gui, o)
 	if onTap then
 		-- Not in the first moment: the second click of a double click (or a tap still on its way
 		-- from what opened it) closed the pop-up before it was seen (Ui.TAP_GUARD).
@@ -243,28 +297,10 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 		Motion.tween(o, Motion.Timing.overlayIn, { BackgroundTransparency = 0.3 })
 	end
 	if rays then
-		local spin = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, Parent = o })
-		for i = 0, 7 do
-			Ui.new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(1500, 90),
-				Rotation = i * 22.5,
-				BackgroundColor3 = Color3.fromHex("#ffecb3"),
-				BorderSizePixel = 0,
-				Parent = spin,
-			}, {
-				Ui.new("UIGradient", {
-					Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 1),
-						NumberSequenceKeypoint.new(0.3, 1),
-						NumberSequenceKeypoint.new(0.5, 0.72),
-						NumberSequenceKeypoint.new(0.7, 1),
-						NumberSequenceKeypoint.new(1, 1),
-					}),
-				}),
-			})
-		end
+		-- One soft picture (tools/auratex "rays"): turning bars had hard, stepping edges.
+		local spin = Ui.new("ImageLabel", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(1100, 1100), BackgroundTransparency = 1, ImageColor3 = Color3.fromHex("#ffd54a"), ImageTransparency = 0.86, Parent = o })
+		spin:SetAttribute("Key", "auratex:rays")
+		Pictures.set(spin, "Image", AuraTextures.rays.id)
 		pcall(function()
 			TweenService:Create(spin, TweenInfo.new(24, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
 		end)
@@ -272,7 +308,7 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 	return o
 end
 
--- The splash card (.lvl / .prize): the web's cream panel with a navy outline, a gold ring inside
+-- The splash card (.lvl / .prize): a white panel with a navy outline, a gold ring inside
 -- it and a drop shadow. Centred in the overlay; size it with the returned shadow.
 function Kit.card(overlay: Instance, w: number, h: number, yOffset: number?): (Frame, TextButton)
 	local shadow, face = Ui.shadowed({

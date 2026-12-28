@@ -70,6 +70,7 @@ function GpPick.open(parent: Instance, onPick: ((string) -> ())?)
 	local modal = Ui.new("TextButton", { Name = "GpPick", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#080c1e"), BackgroundTransparency = 0.28, BorderSizePixel = 0, ZIndex = Z, Parent = parent })
 	modal.Activated:Connect(GpPick.close)
 	open = modal
+	require(script.Parent.Popups.Behind).cover(parent, modal)
 	local drop = Ui.new("Frame", { Name = "Drop", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 3), Size = UDim2.new(1, -24, 0, h), BackgroundColor3 = Ui.LINE, ZIndex = Z, Parent = modal }, {
 		Ui.new("UISizeConstraint", { MaxSize = Vector2.new(W, h) }),
 		Ui.corner(18),

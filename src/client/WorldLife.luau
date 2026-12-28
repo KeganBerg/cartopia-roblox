@@ -44,6 +44,7 @@ local ServiceFleet = require(Shared:WaitForChild("ServiceFleet")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
 local CityServices = require(Shared:WaitForChild("CityServices")) :: any
+local RaceCourse = require(Shared:WaitForChild("RaceCourse"))
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 
@@ -162,6 +163,9 @@ type Car = {
 	boxNet: Net?,
 	mid: number?, -- 0..1, how far it's moved over toward the road's middle (rushing to a call)
 	waitTurn: number?, -- seconds it's waited in a crossing to turn
+	-- Off a race's course with nowhere to turn (courseFade): 0..1 gone, and its pieces as they were.
+	gone: number?,
+	pieces: { [BasePart]: number }?,
 	-- A motorbike's rider (a townsperson's figure in a helmet, client/TownLife), how they sit on
 	-- it, and their bones as last drawn (to send them flying from).
 	rider: any?,
@@ -331,6 +335,36 @@ local function openTurn(c: Car, l: number, want: number, rng: Random): number
 		end
 	end
 	return want
+end
+
+-- The race this player's in: the stretches of each net's roads it runs down, by the net's name
+-- (WorldLife.clearCourse), and when it was cleared. Their traffic keeps off them: cars on the side
+-- streets wait at the lights, and the ones already on the course turn off it at the next crossing.
+local courses: { [string]: RaceCourse.Course } = {}
+local courseAt = 0
+local COURSE_EXIT = 40 -- studs past a crossing its next street's looked at
+
+local function racedOn(n: Net, along: "x" | "z", line: number, s: number, margin: number?): boolean
+	local course = courses[n.name]
+	return course ~= nil and RaceCourse.on(course, along, line, s, margin)
+end
+
+-- The way off the course (openTurn's: 0 straight on, +1 / -1 along the road across) at the crossing
+-- on `l`, or nil if every street there is raced down, closed or ends.
+local function wayOff(c: Car, l: number, rng: Random): number?
+	local n = c.net
+	local across = other(c.along)
+	local function open(along: "x" | "z", line: number, s: number): boolean
+		local lo, hi = span(n, along, line)
+		return s > lo and s < hi and not shut(n, along, line, s) and not racedOn(n, along, line, s)
+	end
+	local first = if rng:NextNumber() < 0.5 then 1 else -1
+	for _, t in { first, -first } do
+		if open(across, l, c.line + t * COURSE_EXIT) then
+			return t
+		end
+	end
+	return if open(c.along, c.line, l + c.dir * COURSE_EXIT) then 0 else nil
 end
 
 local function heightAt(n: Net, x: number, z: number): number
@@ -887,6 +921,9 @@ end
 local MAX_TRIP = 2600 -- studs (block by block) from its station a vehicle drives; further, it
 -- comes in from out of sight on the way from there instead
 local FROM_AWAY = 1300 -- (that far from the call)
+-- The police are always about, so they're at a wreck in seconds: from under a block off, on
+-- a street the camera isn't looking down (Kegan, 2026-12-28: "they should respond immediately").
+local POLICE_AWAY = 300
 local UNITS = {
 	hurt = { { model = "svc:ambulance", station = "hospital" } },
 	crash = { { model = "svc:police", station = "police" }, { model = "fireline", station = "firehouse" } },
@@ -943,6 +980,10 @@ end
 -- Sends a car of `model` from `station` to a call on net n (parking `short` before it). False if
 -- there's none.
 local function dispatch(model: string, station: string, call: Emergency.Call, n: Net, short: number, eye: Vector3): boolean
+	if next(courses) then
+		-- (Not across a race.)
+		return false
+	end
 	local c: Car? = nil
 	for _, o in cars do
 		if o.service and not o.taken and not o.job and o.model:GetAttribute("Model") == model then
@@ -976,6 +1017,18 @@ local function dispatch(model: string, station: string, call: Emergency.Call, n:
 		local q = gq + off
 		q = Vector3.new(math.clamp(q.X, n.xs[1], n.xs[#n.xs]), 0, math.clamp(q.Z, n.zs[1], n.zs[#n.zs]))
 		sq = q
+	end
+	if station == "police" then
+		local cam = workspace.CurrentCamera
+		local view = if cam then n.frame:VectorToObjectSpace(cam.CFrame.LookVector) else Vector3.zero
+		local least = math.huge
+		for _, o in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+			local q = gq + o * POLICE_AWAY
+			if q.X > n.xs[1] and q.X < n.xs[#n.xs] and q.Z > n.zs[1] and q.Z < n.zs[#n.zs] and o:Dot(view) < least then
+				least = o:Dot(view)
+				sq = q
+			end
+		end
 	end
 	local along, line, s = roadPoint(n, sq :: Vector3)
 	-- Heading toward the call.
@@ -1271,7 +1324,7 @@ local function respawn(c: Car, eye: Vector3, rng: Random): boolean
 		elseif sAt < slo + 20 or sAt > shi - 20 then
 			continue
 		end
-		if shut(n, along, line, sAt) then
+		if shut(n, along, line, sAt) or racedOn(n, along, line, sAt, 20) then
 			continue
 		end
 		local clear = true
@@ -1492,6 +1545,15 @@ local function stopForLight(c: Car, now: number): number?
 	end
 	local cx = if c.along == "x" then nextLine else c.line
 	local cz = if c.along == "x" then c.line else nextLine
+	if CityStreets.held(d, cx, cz) then
+		-- On a race's course: off it with whoever's still on it, and everyone else waits at the red.
+		if racedOn(n, c.along, c.line, c.s) then
+			c.hold = nil
+			return nil
+		end
+		c.hold = `{cx},{cz}`
+		return math.max(0, before)
+	end
 	if not CityStreets.litAt(d, cx, cz) then
 		-- No lights (the city's outer crossings): the roads along z have the right of way. A car
 		-- along x gives way to anyone on the crossing or coming up to it; one along z waits only
@@ -1520,7 +1582,8 @@ local function stopForLight(c: Car, now: number): number?
 		return math.max(0, before)
 	end
 	local t = CityStreets.phase(cx, cz, now)
-	local light = CityStreets.light(c.along, t)
+	local lightX, lightZ = CityStreets.show(d, cx, cz, now)
+	local light = if c.along == "x" then lightX else lightZ
 	local key = `{cx},{cz}`
 	if light == "yellow" and c.hold ~= key then
 		-- On amber: through if it'll be over the line before red, or if it couldn't stop in time;
@@ -1788,6 +1851,10 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 		elseif nextLine then
 			c.turn = openTurn(c, nextLine, c.turn, rng)
 		end
+		if nextLine and racedOn(n, c.along, c.line, c.s) then
+			-- On a race's course: off it here, if there's a street to take.
+			c.turn = wayOff(c, nextLine, rng) or openTurn(c, nextLine, 0, rng)
+		end
 	end
 	-- The corner ahead, if it's turning: slowing to its speed on the way in, gently.
 	local corner: Corner? = if c.turn ~= 0 and nextLine then cornerAt(c, nextLine, c.turn) else nil
@@ -1972,6 +2039,100 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	end
 end
 
+-- A race's course is cleared by the cars driving off it. Three that can't, or needn't: one nobody can
+-- see is simply put on another road; one with no street to turn off into for a long way (on the
+-- highway), and one the racer's about to reach, fade softly out first. True once it's to go.
+local COURSE_LONG = 420 -- studs to the next crossing that's too far to wait for
+local COURSE_CLOSE = 170 -- the racer this near a car still on the course (once they've had time to go)
+local COURSE_TIME = 3
+local COURSE_FADE = 0.7 -- seconds
+local function courseStep(c: Car, at: Vector3, eye: Vector3, me: Vector3?, dt: number, now: number, see: (Vector3, number) -> boolean): boolean
+	if (at - eye).Magnitude > 60 and not see(at, SEE_R) then
+		return true
+	end
+	if not c.gone then
+		local ahead = math.huge
+		for _, l in crossesOf(c.net, c.along) do
+			local a = (l - c.s) * c.dir
+			if a > 0 then
+				ahead = math.min(ahead, a)
+			end
+		end
+		-- (Right by the box as the racer waits in it, it's held up by them: it goes before GO.)
+		local since = now - courseAt
+		local gap = if me then (me - at).Magnitude else math.huge
+		local close = gap < COURSE_CLOSE and (since > COURSE_TIME or (since > 0.8 and (c.v < 2 or gap < 80)))
+		if ahead < COURSE_LONG and not close then
+			return false
+		end
+		c.gone = 0
+		local pieces: { [BasePart]: number } = {}
+		for _, d in c.model:GetDescendants() do
+			if d:IsA("BasePart") then
+				pieces[d] = 0
+			end
+		end
+		-- (Its small pieces are already hidden this far off: client/CarDetail.)
+		for _, d in if c.detail.far then c.detail.small else {} do
+			pieces[d] = 1
+		end
+		c.pieces = pieces
+	end
+	local gone = math.min(1, (c.gone :: number) + dt / COURSE_FADE)
+	c.gone = gone
+	for p, was in c.pieces :: { [BasePart]: number } do
+		p.LocalTransparencyModifier = math.max(was, gone * gone * (3 - 2 * gone))
+	end
+	return gone >= 1
+end
+
+-- A faded car's itself again (out of sight, on its next road).
+local function unfade(c: Car)
+	for p, was in c.pieces or {} :: { [BasePart]: number } do
+		p.LocalTransparencyModifier = was
+	end
+	c.gone, c.pieces = nil, nil
+end
+
+-- Clears the roads along a race's line (world points, from where it starts) for this player, till
+-- it's called with nil: their traffic turns off or waits at the lights, and nobody crosses.
+function WorldLife.clearCourse(line: { Vector3 }?)
+	courses = {}
+	CityStreets.course = {}
+	if line and #line > 1 then
+		courseAt = workspace:GetServerTimeNow()
+		for _, n in nets do
+			local own = {}
+			for _, p in line do
+				local q = n.frame:PointToObjectSpace(p)
+				table.insert(own, { q.X, q.Z, math.abs(p.Y - heightAt(n, q.X, q.Z)) > 14 } :: any)
+			end
+			local course = RaceCourse.build(n, own)
+			if course then
+				courses[n.name] = course
+				if n.district then
+					CityStreets.course[n.name] = course.crossings
+				end
+			end
+		end
+	end
+	for _, c in cars do
+		-- (An emergency call on the course ends there: its vehicles drive on as any other.)
+		if c.job and next(courses) then
+			Emergency.finish(c.job.call, workspace:GetServerTimeNow())
+			leave(c)
+		end
+		-- Think again about the crossing ahead, unless it's as good as in it.
+		if c.plan and math.abs(c.plan - c.s) > 60 and racedOn(c.net, c.along, c.line, c.s) then
+			c.plan, c.turn = nil, 0
+		end
+		c.hold = nil
+		if c.gone and not next(courses) then
+			unfade(c)
+		end
+	end
+end
+
 -- The traffic's nets: the roads between the plots, and each city's streets (Velora's with its
 -- highway out to Highvale's outer crossing, where the two hand cars over to each other).
 local function buildNets(g: Grid): { Net }
@@ -2027,6 +2188,10 @@ local function buildNets(g: Grid): { Net }
 			return false
 		end
 		local along: "x" | "z" = if rng:NextNumber() < 0.5 then "x" else "z"
+		-- (Not onto a street a race runs down, if the other's free.)
+		if racedOn(highvale, along, roadsOf(highvale, along)[1], crossesOf(highvale, along)[1] + 12) then
+			along = other(along)
+		end
 		local line, s = roadsOf(highvale, along)[1], crossesOf(highvale, along)[1] + 12
 		if not laneClear(c, highvale, along, line, 1, s) then
 			-- No room yet: it waits at the highway's end.
@@ -2038,7 +2203,7 @@ local function buildNets(g: Grid): { Net }
 	end
 	-- And from that crossing, now and then, up the highway to the city.
 	local function upTheHighway(c: Car): boolean
-		return not c.job and c.dir < 0 and c.line == roadsOf(highvale, c.along)[1]
+		return not c.job and c.dir < 0 and c.line == roadsOf(highvale, c.along)[1] and not racedOn(meridian, "z", 0, hwFrom + 12)
 	end
 	highvale.leave = function(c: Car, l: number, rng: Random): boolean
 		local lo = span(highvale, c.along, c.line)
@@ -2320,15 +2485,41 @@ function WorldLife.cars(): { [string]: Model }
 end
 
 -- The city's patrolling police cars where they show now (client/Police: they see crimes).
-function WorldLife.patrols(): { Vector3 }
+function WorldLife.patrols(): { CFrame }
 	local out = {}
 	for _, c in cars do
 		local shown = c.shown
 		if shown and not c.taken and string.sub(c.uid, 1, 19) == "service:svc:police:" then
-			table.insert(out, (shown :: CFrame).Position)
+			table.insert(out, shown :: CFrame)
 		end
 	end
 	return out
+end
+
+-- The patrolling police car nearest `p` (within `reach`, not on its way to a wreck) gives chase:
+-- where it was, for client/Police to carry on from with its own car, while this one goes back to
+-- its rounds on some other street.
+function WorldLife.hail(p: Vector3, reach: number): CFrame?
+	local best: Car?, bestAt: CFrame?, near = nil, nil, reach
+	for _, c in cars do
+		local shown = c.shown
+		if shown and not c.taken and not c.job and not c.gone and not Crashes.knocked(c.uid) and string.sub(c.uid, 1, 19) == "service:svc:police:" then
+			local dist = (shown.Position - p).Magnitude
+			if dist < near then
+				best, bestAt, near = c, shown, dist
+			end
+		end
+	end
+	if best then
+		local cam = workspace.CurrentCamera
+		Crashes.drop(best.uid)
+		best.shown = nil
+		best.model:PivotTo(HIDDEN)
+		if not respawn(best, if cam then cam.CFrame.Position else p, callRng) then
+			best.idle = 1
+		end
+	end
+	return bestAt
 end
 
 -- A police car as the traffic draws one (shared/ServiceFleet's "svc:police" at the traffic's size,
@@ -2615,6 +2806,11 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				c.idle -= rawDt
 				continue
 			end
+			-- Taken off a race's course with no road free just then: another look, never back onto it.
+			if not c.shown and not c.job and racedOn(c.net, c.along, c.line, c.s) and not respawn(c, eye, rng) then
+				c.idle = 0.5
+				continue
+			end
 			-- Knocked out of its lane in a crash (client/Crashes), its place in the lane waits for it.
 			if Crashes.knocked(c.uid) then
 				c.v = 0
@@ -2632,6 +2828,11 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				if not respawn(c, eye, rng) then
 					c.idle = 0.5 + rng:NextNumber() * 0.5
 				end
+			end
+			if racedOn(c.net, c.along, c.line, c.s) and not c.bend and courseStep(c, pose.Position, eye, me, dt, now, see) then
+				away()
+				unfade(c)
+				continue
 			end
 			if (pose.Position - eye).Magnitude > c.net.shown then
 				if c.job then

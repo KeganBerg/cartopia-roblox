@@ -181,8 +181,8 @@
   },
   "blackgull": {
     "floating": 3,
-    "zfight": 1,
-    "hidden": 72
+    "zfight": 0,
+    "hidden": 69
   },
   "prison": {
     "floating": 0,
@@ -203,5 +203,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 60
+  },
+  "suburbs": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

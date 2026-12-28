@@ -21,6 +21,10 @@ Ui.EDGE = Color3.fromHex("#c6d7ee")
 Ui.TAB_EDGE = Color3.fromHex("#b9cde8")
 Ui.MUTED = Color3.fromHex("#4a6283")
 Ui.BLUE = Color3.fromHex("#2f6fd6")
+-- Marked cards and rows: yours or picked (soft blue), won or ready to claim (clear gold). Never cream,
+-- ivory or beige (Kegan, 2026-12-28; tools/check/cream.mjs).
+Ui.PICK = Color3.fromHex("#d6e8ff")
+Ui.GILT = Color3.fromHex("#ffe07a")
 Ui.WHITE = Color3.new(1, 1, 1)
 Ui.BLACK = Color3.new(0, 0, 0)
 
@@ -145,6 +149,8 @@ end
 -- the largest size that fits), and every drop shadow is at least SHADOW_PX down.
 Ui.CRISP_MIN_PX = 10
 Ui.CRISP_SHADOW_PX = 2
+-- The most a shadow under words with no outline grows to, of their text size.
+Ui.CRISP_BARE = 0.08
 function Ui.crisp(root: GuiObject, scale: UIScale)
 	local TextService = game:GetService("TextService")
 	local seen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -158,6 +164,12 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 			return
 		end
 		local want = math.max(base :: number, Ui.CRISP_SHADOW_PX / math.max(scale.Scale, 0.1))
+		-- (Words with no outline: the shadow stays close under them. Pushed the full way down it came
+		-- out from under the letters and read as the word printed twice: MY CARS and the Race menu's
+		-- title chip on Kegan's phone, 2026-12-28.)
+		if not face:FindFirstChildOfClass("UIStroke") then
+			want = math.max(base :: number, math.min(want, face.TextSize * Ui.CRISP_BARE))
+		end
 		if face.Position.Y.Offset ~= -want then
 			face.Position = UDim2.new(face.Position.X.Scale, face.Position.X.Offset, face.Position.Y.Scale, -want)
 		end
@@ -451,6 +463,40 @@ function Ui.emojiIcon(props: { [string]: any }, lift: number?): TextLabel
 	local l = Ui.text(props)
 	l:SetAttribute("EmojiLift", lift or math.floor(l.TextSize * Ui.EMOJI_LIFT + 0.5))
 	Ui.centreText(l)
+	return l
+end
+
+-- An emoji in the middle of a disc or a tile, by what's drawn (Kegan, 2026-12-28: "Icons not centered
+-- properly"). How far above its box's middle Roblox draws one goes by how big it ends up on the screen,
+-- measured in Studio that day (and 32 on 2026-12-14): next to nothing small, where emojiIcon's one amount
+-- for every size pushed it below the middle. Moved by a share of the box, so half a pixel counts too.
+-- parent: the disc, sized in offsets and in the HUD already. at: its middle in it (the disc's own).
+local HIGH = { { 12, 0 }, { 13, 0.4 }, { 15, 1 }, { 18, 1.6 }, { 24, 1.8 }, { 32, 3.5 } }
+function Ui.glyphLift(px: number): number
+	for k = 2, #HIGH do
+		local a, b = HIGH[k - 1], HIGH[k]
+		if px <= b[1] then
+			return a[2] + (b[2] - a[2]) * math.clamp((px - a[1]) / (b[1] - a[1]), 0, 1)
+		end
+	end
+	return px * 0.11
+end
+function Ui.glyph(parent: GuiObject, text: string, size: number, z: number?, at: UDim2?): TextLabel
+	-- (The HUD's own scale, not a pop-up's as it grows in.)
+	local k = 1
+	local p = parent :: Instance?
+	while p and p.Parent do
+		if p.Parent:IsA("LayerCollector") then
+			local s = p:FindFirstChildOfClass("UIScale")
+			k = if s then s.Scale else 1
+			break
+		end
+		p = p.Parent
+	end
+	local box = math.ceil(size * 1.5)
+	local l = Ui.emojiIcon({ Name = "Icon", Text = text, TextSize = size, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(box, box), ZIndex = z or 1 }, 0)
+	l.Position = (at or UDim2.fromScale(0.5, 0.5)) + UDim2.fromScale(0, Ui.glyphLift(size * k) / k / math.max(1, parent.Size.Y.Offset))
+	l.Parent = parent
 	return l
 end
 
@@ -1076,7 +1122,20 @@ function Ui.roundTop(head: GuiObject, radius: number, from: string, to: string)
 	local fill = Ui.new("Frame", { Name = "Square", Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = head.ZIndex - 1, Parent = head })
 	-- (The strip's gradient runs top to bottom: the filler carries its lower half.)
 	local a, b = Color3.fromHex(from), Color3.fromHex(to)
-	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(a:Lerp(b, 0.5), b), Parent = fill })
+	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a:Lerp(b, 0.5)), ColorSequenceKeypoint.new(1, b) }), Parent = fill })
+end
+
+-- The filled part of a rounded progress bar `height` tall. Never narrower than the bar is tall:
+-- a thin sliver of a fill has nearly square ends, so it stuck out of the bar's round one.
+function Ui.barFill(fill: GuiObject, height: number): any
+	local least = Ui.new("UISizeConstraint", { Parent = fill })
+	local function fit()
+		local some = fill.Size.X.Scale > 0 or fill.Size.X.Offset > 0
+		least.MinSize = Vector2.new(if some then height else 0, 0)
+	end
+	fit()
+	fill:GetPropertyChangedSignal("Size"):Connect(fit)
+	return fill
 end
 
 -- Set by client/Hud: where news toasts go that other modules drop straight into the HUD's Toasts
@@ -1225,12 +1284,19 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		Ui.corner(21),
 		Ui.gradient(Ui.COLORS.head[1], Ui.COLORS.head[2]),
 	})
-	-- Square off the bar's bottom corners, then its navy bottom edge.
-	Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#2a6fe0"), ZIndex = 0, Parent = head }, {
-		Ui.gradient("#3a86ea", Ui.COLORS.head[2]),
+	-- Square off the bar's bottom corners, then its navy bottom edge. (The square piece carries on
+	-- the bar's own colours from where it starts, and is white under them like the bar: on a blue
+	-- one the two blues multiplied, and the bar changed colour in a hard line half way down.)
+	local top, foot = Color3.fromHex(Ui.COLORS.head[1]), Color3.fromHex(Ui.COLORS.head[2])
+	Ui.new("Frame", { Name = "HeadFoot", Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, ZIndex = 0, Parent = head }, {
+		Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top:Lerp(foot, 37 / 61)), ColorSequenceKeypoint.new(1, foot) }) }),
 	})
 	Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 3), Position = UDim2.new(0, 0, 1, -3), BorderSizePixel = 0, BackgroundColor3 = Ui.LINE, ZIndex = 2, Parent = head })
-	Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -150, 0, 5), Parent = head }, { Ui.round() })
+	Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -36, 0, 5), Parent = head }, {
+		Ui.round(),
+		-- (The whole width, fading at both ends: it used to stop short of the X in a hard end.)
+		Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0), NumberSequenceKeypoint.new(0.88, 0), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
 	local long = #title > 14
 	-- Anchored 60% down its height, where the web's title grows from when it pops in.
 	local titleLabel = Ui.text({
@@ -1645,7 +1711,6 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 			class = "TextButton",
 			colors = "white",
 		})
-		face:SetAttribute("MaxGrow", 0)
 		-- Tabs grow into spare room but never shrink below their label.
 		Ui.new("UIFlexItem", { FlexMode = Enum.UIFlexMode.Grow, Parent = shadow })
 		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 1), Size = UDim2.new(1, -16, 0, 2), Parent = face }, { Ui.round() })
@@ -1745,7 +1810,6 @@ function Ui.railTabs(sheet: Frame, body: Frame, items: { { id: string, label: st
 			class = "TextButton",
 			colors = "white",
 		})
-		face:SetAttribute("MaxGrow", 0)
 		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 2), Size = UDim2.new(1, -16, 0, 3), Parent = face }, { Ui.round() })
 		gloss.Visible = false
 		local label = Ui.text({ Name = "Label", Text = it.label, TextSize = textSize, TextWrapped = true, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), TextColor3 = Ui.MUTED, Parent = face })

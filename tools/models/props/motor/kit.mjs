@@ -16,7 +16,7 @@ const { RoundedBoxGeometry } = await import(pathToFileURL(join(three, 'examples/
 
 // c: its colour; m: Roblox's material; r: how much it reflects; t: how see-through it is; both: seen from
 // either side (an open tube).
-const look = (c, m = 'SmoothPlastic', r = 0, t = 0) => ({ c, m, r, t })
+export const look = (c, m = 'SmoothPlastic', r = 0, t = 0) => ({ c, m, r, t })
 export const matte = (c) => look(c)
 export const both = (l) => ({ ...l, both: true })
 export const paint = (c) => look(c, 'SmoothPlastic', 0.1)
@@ -174,27 +174,32 @@ export function wheel(g, x, z, R0, w, o = {}) {
   if (z < 0) k.rotation.y = Math.PI
   const ri = o.ri || R0 * 0.66, l = o.m || chrome()
   const profile = [[ri, -w / 2], [R0 * 0.93, -w / 2], [R0, -w * 0.34], [R0, w * 0.34], [R0 * 0.93, w / 2], [ri, w / 2], [ri, -w / 2]]
-  put(new T.LatheGeometry(profile.map((p) => new T.Vector2(...p)), 26), both(dark()), 0, 0, 0, k, Math.PI / 2)
-  if (o.white) put(new T.RingGeometry(ri * 1.04, R0 * 0.9, 30), matte('#f4efe2'), 0, 0, w / 2 + 0.03, k)
-  put(new T.TorusGeometry(ri, 0.13, 5, 26), l, 0, 0, w * 0.42, k)
-  put(new T.CircleGeometry(ri, 24), both(dark()), 0, 0, -w * 0.1, k)
-  if (o.disc) put(new T.SphereGeometry(ri * 0.98, 24, 8, 0, Math.PI * 2, 0, 1.2), l, 0, 0, -w * 0.02, k, Math.PI / 2).scale.y = 0.35
+  put(new T.LatheGeometry(profile.map((p) => new T.Vector2(...p)), 44), both(dark()), 0, 0, 0, k, Math.PI / 2)
+  if (o.white) put(new T.RingGeometry(ri * 1.04, R0 * 0.9, 44), matte('#f4efe2'), 0, 0, w / 2 + 0.03, k)
+  put(new T.TorusGeometry(ri, 0.13, 7, 44), l, 0, 0, w * 0.42, k)
+  put(new T.CircleGeometry(ri, 44), both(dark()), 0, 0, -w * 0.1, k)
+  // (A hubcap stands proud of the dark well behind the wheel.)
+  if (o.disc) {
+    const cap = look('#b4c0ce', 'Metal', 0.4)
+    put(new T.LatheGeometry([[0, 0.34], [0.2, 0.32], [0.34, 0.24], [0.42, 0.14], [0.5, 0.12], [0.62, 0.2], [0.8, 0.22], [0.94, 0.14], [0.98, 0]].map(([r, h]) => new T.Vector2(r * ri, h * ri)), 44), both(cap), 0, 0, w * 0.34, k, Math.PI / 2)
+    put(new T.TorusGeometry(ri * 0.46, ri * 0.035, 6, 44), dark(), 0, 0, w * 0.34 + ri * 0.13, k)
+  }
   else for (let i = 0, n = o.sp || 5; i < n; i++) {
     const a = (i / n) * Math.PI * 2
     put(o.wire ? new T.CylinderGeometry(0.05, 0.05, ri, 4) : new T.BoxGeometry(o.sw || 0.5, ri, 0.3), l, (Math.sin(a) * ri) / 2, (Math.cos(a) * ri) / 2, w * (o.wire ? 0.25 : 0.3), k, 0, 0, -a)
   }
-  put(new T.CylinderGeometry(R0 * 0.17, R0 * 0.2, 0.4, 14), o.cap || l, 0, 0, w * 0.38, k, Math.PI / 2)
+  if (!o.disc) put(new T.CylinderGeometry(R0 * 0.17, R0 * 0.2, 0.4, 24), o.cap || l, 0, 0, w * 0.38, k, Math.PI / 2)
   return k
 }
 
 // (A bowl, a round rim and a domed glass that meet at the rim: two balls let into each other meet in a
 // ragged line once they're simplified.)
-const lamp = (g, x, y, z, r, glass, rim) => {
+export const lamp = (g, x, y, z, r, glass, rim) => {
   const l = rim || chrome(), at = x + r * 0.15
-  const half = (rr) => new T.SphereGeometry(rr, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2)
+  const half = (rr) => new T.SphereGeometry(rr, 36, 10, 0, Math.PI * 2, 0, Math.PI / 2)
   put(half(r * 0.97), l, at, y, z, g, 0, 0, Math.PI / 2).scale.y = 1.3
   put(half(r * 0.9), glass, at, y, z, g, 0, 0, -Math.PI / 2).scale.y = 0.68
-  put(new T.TorusGeometry(r * 0.92, r * 0.11, 10, 28), l, at, y, z, g, 0, Math.PI / 2)
+  put(new T.TorusGeometry(r * 0.92, r * 0.11, 10, 36), l, at, y, z, g, 0, Math.PI / 2)
 }
 // A car's headlamps, plain by day (its group "lamps") and, once it wakes, eyes ("eyes": a warm glow, a
 // dark pupil, a lid in the car's own paint) with a lid down over each to blink ("shut").

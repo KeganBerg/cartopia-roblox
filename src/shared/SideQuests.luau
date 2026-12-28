@@ -1224,7 +1224,7 @@ local function build(): { Quest }
 				x = s.x,
 				y = s.y,
 				z = s.z,
-				say = "My brother went under the city and never came up. Take this rusty key. 'Where the pines hide a roof of tin, far from roads, south and east, it waits within.'",
+				say = "My brother went under the city and never came up. Take this rusty key. 'South and east, where the tall pines grow, a roof of tin and the skull lamps glow.'",
 			},
 			steps = {
 				{ x = c.x, y = c.y, z = c.z, hidden = true, text = "The rusty key fits! Inside: a Bone Key and an old sewer map. The X marks the maze's far corner, a long way from Rat Joe." },
@@ -2428,7 +2428,7 @@ end
 -- set off from the spot (the same way every time for that step) so it says roughly where, not exactly.
 -- A secret that carries on from another (the Catacombs' deeper levels, the Sky Climb: its first step
 -- needs the other done) counts as under way once that one's done. Returns x, z, r or nil.
-SideQuests.SEARCH_R = 450
+SideQuests.SEARCH_R = 270
 -- The middle of a circle r across round (x, z), set off from it (the same way every time for a name
 -- and a number), so the spot's somewhere inside but never in the middle.
 function SideQuests.around(name: string, n: number, x: number, z: number, r: number): (number, number)

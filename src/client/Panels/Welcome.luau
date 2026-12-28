@@ -59,7 +59,15 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	local s = store.useGame.getState()
 	local t = now()
 	local r = store.readyRewards(s, t)
-	local restored = if s.restoring and t >= s.restoring.endsAt then data.carDef(s.restoring.model) else nil
+	-- The cars Rusty finished (he has two bays).
+	local done: { any } = {}
+	for _, bay in { s.restoring or false, s.restoring2 or false } :: { any } do
+		local def = bay and t >= bay.endsAt and data.carDef(bay.model)
+		if def then
+			table.insert(done, def)
+		end
+	end
+	local restored = #done > 0
 	local some = r.collected + r.cleared + r.filled > 0
 	-- Closing hands over to the daily bonus if it hasn't been claimed yet.
 	-- Not while the plot picker is up (Popups/Claim): the spin's dark tyre shop over the picker's
@@ -80,7 +88,7 @@ function Welcome.open(ctx: any, away: any?): Instance?
 
 	-- One bold line per thing that finished, with a big picture: no grey second lines (Kegan,
 	-- 2026-12-09: simple, bold, minimal, like other Roblox games).
-	local rows: { { thumb: string?, icon: string?, name: string, price: string? } } = {}
+	local rows: { { thumb: string?, car: any?, icon: string?, name: string, price: string? } } = {}
 	-- The welcome-back boost, said in full (as a "×2 10" pill nobody could tell what the 10 was).
 	local boosted = (s.boosts and s.boosts.welcome) or 0
 	if boosted > 0 then
@@ -88,7 +96,7 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	end
 	for _, j in r.jobs do
 		local d = data.buildingDef(j.def)
-		table.insert(rows, { thumb = d.id, name = if j.n > 1 then `{d.name} ×{j.n}` else d.name, price = `$ {Ui.commas(j.coins)}` })
+		table.insert(rows, { thumb = d.id, name = if j.n > 1 then `{d.name} ×{j.n}` else d.name, price = `🪙 {Ui.commas(j.coins)}` })
 	end
 	if r.cleared > 0 then
 		table.insert(rows, { icon = "🪓", name = `{r.cleared} obstacle{if r.cleared > 1 then "s" else ""} cleared` })
@@ -96,8 +104,8 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	if r.filled > 0 then
 		table.insert(rows, { icon = "⛽", name = `{r.filled} car{if r.filled > 1 then "s" else ""} refuelled` })
 	end
-	if restored then
-		table.insert(rows, { icon = "🔧", name = `{restored.name} restored!` })
+	for _, def in done do
+		table.insert(rows, { car = def, name = `{def.name} restored!` })
 	end
 	if s.fuel >= store.fuelCap(s) then
 		table.insert(rows, { icon = "⛽", name = "Fuel tank full!" })
@@ -210,11 +218,16 @@ function Welcome.open(ctx: any, away: any?): Instance?
 			local v = Thumb.new("Buildings", row.thumb, UDim2.fromOffset(72, ROW - 6))
 			v.Position = UDim2.fromOffset(4, 1)
 			v.Parent = card
+		elseif row.car then
+			-- The car itself.
+			local v = Thumb.car(row.car.id, UDim2.fromOffset(72, ROW - 6), { color = (row.car.colors or { "#1a1a1a" })[1] }, nil, nil, nil, nil, nil, nil, Thumb.centre)
+			v.Position = UDim2.fromOffset(4, 1)
+			v.Parent = card
 		else
 			Ui.text({ Text = row.icon or "", TextSize = 38, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(72, ROW - 2), Parent = card })
 		end
 		local priceW = if row.price then Ui.textWidth(row.price, 22) + 16 else 0
-		Ui.text({ Text = row.name, Body = true, Weight = "heavy", TextSize = Ui.fitSize(row.name, 20, Ui.panelWidth(ctx.gui, 460) - 28 - 4 - 90 - priceW, 15), TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(82, 0), Size = UDim2.new(1, -90 - priceW, 1, -2), Parent = card })
+		Ui.text({ Text = row.name, Body = true, Weight = "heavy", TextSize = Ui.fitSize(row.name, 20, Ui.panelWidth(ctx.gui, 460) - 28 - 4 - 90 - priceW - 10, 14, Ui.HEAVY_ENUM), TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(82, 0), Size = UDim2.new(1, -90 - priceW, 1, -2), Parent = card })
 		if row.price then
 			Ui.text({ Text = row.price, TextSize = 22, TextColor3 = Color3.fromHex("#8d5a00"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 1), Size = UDim2.fromOffset(priceW, 26), Parent = card })
 		end

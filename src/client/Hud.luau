@@ -28,7 +28,6 @@ local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local RaceLock = require(script.Parent.RaceLock)
 local Icons = require(script.Parent.Icons)
-local Arc = require(script.Parent.Arc)
 local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 local Pictures = require(ReplicatedStorage.Shared.Pictures)
 local Shop = require(script.Parent.Shop)
@@ -245,7 +244,8 @@ function Hud.start()
 	-- over the bar as it came back).
 	-- (A field, not a local: this function is at Luau's limit of locals.)
 	function Hud.placeToasts()
-		local menuOpen = root:FindFirstChild("Panel") ~= nil
+		-- (The world map's a menu too: at the top they covered its title.)
+		local menuOpen = root:FindFirstChild("Panel") ~= nil or root:FindFirstChild("WorldMap") ~= nil
 		local layout = toasts:FindFirstChildOfClass("UIListLayout")
 		local low = -18
 		local b = root:FindFirstChild("BottomBar")
@@ -261,7 +261,7 @@ function Hud.start()
 		end
 	end
 	root.ChildAdded:Connect(function(c: Instance)
-		if c.Name == "Panel" then
+		if c.Name == "Panel" or c.Name == "WorldMap" then
 			-- News already up goes as the menu opens, rather than sliding down over its foot (a
 			-- menu's own answer from the tap that opened it stays).
 			for i = #shown, 1, -1 do
@@ -444,33 +444,26 @@ function Hud.start()
 	local speedo = Ui.new("TextButton", { Name = "Speedo", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(88, 100), Parent = left })
 	Ui.new("Frame", { Name = "Dial", Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(82, 82), BackgroundColor3 = Color3.fromHex("#1b1f24"), Parent = speedo }, { Ui.round(), Ui.stroke(3) })
 	-- The arc: one smooth band, green up to the needle (Kegan, 2026-12-13: the dots were
-	-- "terrible"). client/Arc draws it from soft-edged bars so it stays smooth on Roblox.
-	-- Kegan, 2026-12-14: it must be "one solid curved green line". Once uploaded, the band is one
-	-- whole picture (IconImages.dial, tools/icons/build.mjs): a full arc tinted grey for the track
-	-- and, over it, the frame filled to the XP, tinted green. Until then the soft bars stand in.
-	local dialTrack: ImageLabel?, dialFill: ImageLabel?
-	local arc
-	if IconImages.dial and IconImages.dial ~= 0 then
-		local function band(name: string, color: Color3, z: number): ImageLabel
-			local img = Ui.new("ImageLabel", {
-				Name = name,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(4, 4),
-				Size = UDim2.fromOffset(80, 80),
-				ImageRectSize = Vector2.new(IconImages.dialSize, IconImages.dialSize),
-				ImageColor3 = color,
-				ZIndex = z,
-				Parent = speedo,
-			}) :: ImageLabel
-			img:SetAttribute("Key", "icons:dial")
-			Pictures.set(img, "Image", IconImages.dial)
-			return img
-		end
-		dialTrack = band("DialTrack", Color3.fromHex("#37474f"), 1)
-		dialFill = band("DialFill", Color3.fromHex("#76ff03"), 1)
-	else
-		arc = Arc.new({ parent = speedo, center = UDim2.fromOffset(44, 44), radius = 33, thickness = 8, from = -210, to = 30, step = 3 })
+	-- "terrible"; 2026-12-14: it must be "one solid curved green line"). The band is one whole
+	-- picture (IconImages.dial, tools/icons/build.mjs): a full arc tinted grey for the track and,
+	-- over it, the frame filled to the XP, tinted green.
+	local function band(name: string, color: Color3, z: number): ImageLabel
+		local img = Ui.new("ImageLabel", {
+			Name = name,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(4, 4),
+			Size = UDim2.fromOffset(80, 80),
+			ImageRectSize = Vector2.new(IconImages.dialSize, IconImages.dialSize),
+			ImageColor3 = color,
+			ZIndex = z,
+			Parent = speedo,
+		}) :: ImageLabel
+		img:SetAttribute("Key", "icons:dial")
+		Pictures.set(img, "Image", IconImages.dial)
+		return img
 	end
+	local dialTrack = band("DialTrack", Color3.fromHex("#37474f"), 1)
+	local dialFill = band("DialFill", Color3.fromHex("#76ff03"), 1)
 	-- Shows frame f of the dial picture in img (0 hides it).
 	local function dialFrame(img: ImageLabel, f: number)
 		img.Visible = f > 0
@@ -478,9 +471,7 @@ function Hud.start()
 		local cell, off = IconImages.dialCell, IconImages.dialOffset
 		img.ImageRectOffset = Vector2.new(off + (i % IconImages.dialCols) * cell, off + (i // IconImages.dialCols) * cell)
 	end
-	if dialTrack then
-		dialFrame(dialTrack, IconImages.dialFrames)
-	end
+	dialFrame(dialTrack, IconImages.dialFrames)
 	local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44, 44), Size = UDim2.fromOffset(56, 3), BackgroundTransparency = 1, Rotation = -210, Parent = speedo })
 	Ui.new("Frame", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromHex("#ff1744"), BorderSizePixel = 0, Parent = needle }, { Ui.round() })
 	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44, 44), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#eceff1"), BorderSizePixel = 0, Parent = speedo }, { Ui.round() })
@@ -1083,14 +1074,16 @@ function Hud.start()
 	raceFace:SetAttribute("Tut", "race")
 	Icons.draw("flag", raceFace, 30, Ui.WHITE, Color3.fromHex("#5cce47"), UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0))
 	Ui.text({ Text = "RACE", TextSize = 22, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 22), Shadow = 2.5, Stroke = 2, StrokeColor = Color3.fromHex("#14501a"), Parent = raceFace })
-	-- A pill on RACE's top edge (Kegan's Race rebuild, 2026-12-21) says when racing has news: the
+	-- A pill in RACE's flag's place (Kegan's Race rebuild, 2026-12-21) says when racing has news: the
 	-- Grand Prix's countdown in its last 10 minutes and LIVE while it runs (red), NEW when today's
 	-- Daily Run is waiting (gold), and the wait for enough fuel when there isn't (navy). Hidden
-	-- otherwise, so the button stays quiet most of the time.
+	-- otherwise, so the button stays quiet most of the time. (It stays inside the button: on its
+	-- top edge it covered the flag and touched the tile above. Kegan, 2026-12-28.)
 	do
 		local HubEvents = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
 		local Daily = require(script.Parent.RacePages.Daily) :: any
-		local pill = Ui.new("Frame", { Name = "RacePill", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(64, 24), BackgroundColor3 = Ui.WHITE, Visible = false, ZIndex = 8, Parent = race }, { Ui.round(), Ui.stroke(2.5, Ui.WHITE) })
+		local flag = raceFace:FindFirstChild("Icon") :: Frame
+		local pill = Ui.new("Frame", { Name = "RacePill", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 15), Size = UDim2.fromOffset(64, 20), BackgroundColor3 = Ui.WHITE, Visible = false, ZIndex = 8, Parent = raceFace }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 		local grad = Ui.gradient("#ff6b6b", "#e0262b")
 		grad.Parent = pill
 		local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, Size = UDim2.fromScale(1, 1), Stroke = 1.5, ZIndex = 8, Parent = pill })
@@ -1119,9 +1112,10 @@ function Hud.start()
 			end
 			shown = key
 			pill.Visible = text ~= ""
+			flag.Visible = text == ""
 			if text ~= "" then
 				Ui.setText(label, text)
-				pill.Size = UDim2.fromOffset(math.max(46, math.ceil(Ui.textWidth(text, 14)) + 20), 24)
+				pill.Size = UDim2.fromOffset(math.clamp(math.ceil(Ui.textWidth(text, 14)) + 16, 46, 72), 20)
 				grad.Color = Ui.seq(COLORS[look][1], COLORS[look][2])
 				label.TextColor3 = if look == "gold" then Ui.INK else Ui.WHITE
 				local stroke = label:FindFirstChildOfClass("UIStroke")
@@ -1272,6 +1266,8 @@ function Hud.start()
 	goalsFace:SetAttribute("Tut", "goals")
 	TapTip.hold(goalsFace, "Goals")
 	local goalBadge, goalBadgeText = Ui.badge(goalsFace, Color3.fromHex("#ff5252"))
+	-- (3 lower than other tiles' badges: at the usual spot its ring touched the tile above.)
+	goalBadge.Position = UDim2.new(1, 7, 0, -4)
 	-- The gift bell (web GiftBell): friends' helps, gifts and new postcards waiting (server/Mail
 	-- keeps the count in the player's "Mail" attribute). Opens the mail once a session by itself.
 	local bell = Ui.new("Frame", { Name = "GiftBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -94, 1, -194), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
@@ -1297,11 +1293,12 @@ function Hud.start()
 	local _ = collectShadow
 	local inner = Ui.new("Frame", { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = Ui.WHITE, ZIndex = 0, Parent = collect }, {
 		Ui.corner(14),
-		Ui.new("UIGradient", { Rotation = 70, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#fff3b0")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) }) }),
+		Ui.new("UIGradient", { Rotation = 70, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#ffe97a")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) }) }),
 	})
 	local bolt = Icons.draw("bolt", collect, 30, Color3.fromHex("#7a4a00"), nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	TapTip.hold(collect, "Do it all: fix, fuel, collect, restart")
 	local readyBadge, readyText = Ui.badge(collect)
+	readyBadge.Position = goalBadge.Position
 	-- The recharge countdown: a corner badge on the tile (as Goals' count), not words under it.
 	local coolChip = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 8, 1, 6), Size = UDim2.fromOffset(32, 18), BackgroundColor3 = Color3.fromHex("#263238"), Visible = false, ZIndex = 3, Parent = collect }, { Ui.corner(9), Ui.stroke(2, Ui.WHITE) })
 	local coolText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = coolChip })
@@ -1384,20 +1381,13 @@ function Hud.start()
 			lastXp, lastLevel = s.xp, s.level
 			local need = data.xpToNext(s.level)
 			local pct = math.min(1, s.xp / need)
-			if dialFill then
-				-- The green ends exactly under the needle: both move in the picture's steps.
-				local f = math.round(pct * IconImages.dialFrames)
-				if s.xp > 0 then
-					f = math.max(f, 1)
-				end
-				dialFrame(dialFill, f)
-				needle.Rotation = -210 + f * IconImages.dialStep
-			else
-				needle.Rotation = -210 + pct * 240
-				arc:paint(function(t)
-					return if pct > 0.01 and t <= pct + 0.001 then Color3.fromHex("#76ff03") else Color3.fromHex("#37474f")
-				end)
+			-- The green ends exactly under the needle: both move in the picture's steps.
+			local f = math.round(pct * IconImages.dialFrames)
+			if s.xp > 0 then
+				f = math.max(f, 1)
 			end
+			dialFrame(dialFill, f)
+			needle.Rotation = -210 + f * IconImages.dialStep
 			Ui.setText(levelText, tostring(s.level))
 			Ui.setText(xpText, `{if s.xp < 1e6 then Ui.commas(s.xp) else Ui.compact(s.xp)} XP`)
 			speedo:SetAttribute("Tip", `Menu: {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)
@@ -1496,7 +1486,7 @@ function Hud.start()
 			if ig then
 				ig.Color = if cooling
 					then Ui.seq("#eceff1", "#b0bec5")
-					else ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#fff3b0")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) })
+					else ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#ffe97a")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) })
 			end
 			for _, p in bolt:GetDescendants() do
 				if p:IsA("Frame") then
@@ -1612,6 +1602,13 @@ function Hud.start()
 		return root.AbsolutePosition + Vector2.new(x - 8, y - 8) * s, Vector2.new(w + 16, h + 18) * s
 	end
 	local function touches(g: GuiObject, at: Vector2, size: Vector2): boolean
+		-- (A pill sitting just over the sheet's top edge reads as stuck to it: a town timer on Kegan's
+		-- phone, 2026-12-28. The corners' own pieces keep to the sheet's edge.)
+		if g.Parent == root then
+			local more = 8 * scale.Scale
+			at -= Vector2.new(0, more)
+			size += Vector2.new(0, more)
+		end
 		local pieces: { GuiObject } = {}
 		for _, c in g:GetChildren() do
 			if c:IsA("GuiObject") and c.Visible then
@@ -1636,10 +1633,7 @@ function Hud.start()
 	-- fly bar, and passing reward sparkles.
 	local KEEP: { [string]: boolean } = {
 		Panel = true, Popup = true, Toasts = true, Left = true, Right = true,
-		Tutorial = true, Tip = true, TipPulse = true, Fly = true,
-		-- (The tutorial's pulse and dim point at things inside menus: hidden here, a new player got
-		-- no pointer in SHOP, Rusty's or the race menu; phone play-through 2026-12-26.)
-		TutCue = true, Dim1 = true, Dim2 = true, Dim3 = true, Dim4 = true,
+		Tutorial = true, Tip = true, Fly = true,
 		Sparkle = true, Gain = true,
 	}
 	-- What a menu can cover: every piece of the top corners and every layer on Root but those.
@@ -1772,6 +1766,18 @@ function Hud.start()
 			end
 		end
 	end
+	-- In a race on any screen: the goal ("Build Rusty's Rescue") waits till it's over.
+	local function raceHide()
+		local goal = center:FindFirstChild("GoalTracker")
+		if goal and goal:IsA("GuiObject") and not underMenu[goal] then
+			local was = goal.Visible
+			hide(goal)
+			goal:SetAttribute("DriveHidden", true)
+			if not ruled[goal] then
+				wanted[goal] = was
+			end
+		end
+	end
 	local exploring = Exploring.active
 	local function driveHide()
 		local racing = phoneRace()
@@ -1840,6 +1846,10 @@ function Hud.start()
 		if desk then
 			key ..= "|desk"
 		end
+		local racing = RaceLock.active()
+		if racing then
+			key ..= "|racing"
+		end
 		local explore = exploring()
 		if explore then
 			key ..= "|explore"
@@ -1877,6 +1887,9 @@ function Hud.start()
 		end
 		if desk then
 			deskDriveHide()
+		end
+		if racing then
+			raceHide()
 		end
 		if explore then
 			exploreHide()

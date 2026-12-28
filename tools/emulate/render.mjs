@@ -563,13 +563,29 @@ for (const b of S.beams || []) {
   const p0 = new T.Vector3(...b.from), p1 = new T.Vector3(...b.to)
   const mid = p0.clone().add(p1).multiplyScalar(0.5)
   const side = p1.clone().sub(p0).cross(cam.position.clone().sub(mid)).normalize()
-  const v = [p0.clone().addScaledVector(side, -b.width[0] / 2), p0.clone().addScaledVector(side, b.width[0] / 2), p1.clone().addScaledVector(side, b.width[1] / 2), p1.clone().addScaledVector(side, -b.width[1] / 2)]
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(v.flatMap((q) => [q.x, q.y, q.z]), 3))
+  // (soft: drawn with a picture that fades out to both sides, so it's strips across, bright in the middle.)
+  const n = b.soft ? 16 : 1
+  const pos = [], rgba = [], index = []
   const col = new T.Color('#' + b.color)
-  const a = [1 - b.fade[0], 1 - b.fade[0], 1 - b.fade[1], 1 - b.fade[1]]
-  g.setAttribute('color', new T.Float32BufferAttribute(a.flatMap((x) => [col.r, col.g, col.b, x]), 4))
-  g.setIndex([0, 1, 2, 0, 2, 3])
+  for (let i = 0; i <= n; i++) {
+    const x = i / n - 0.5
+    const k = b.soft ? Math.max(0, Math.exp(-x * x * 18) - Math.exp(-4.5)) : 1
+    // (keys: how see-through it is at points along it, when it's more than its two ends.)
+    const keys = b.keys || [[0, b.fade[0]], [1, b.fade[1]]], m = keys.length
+    for (const [t, clear] of keys) {
+      const q = p0.clone().lerp(p1, t).addScaledVector(side, x * (b.width[0] + (b.width[1] - b.width[0]) * t))
+      pos.push(q.x, q.y, q.z)
+      rgba.push(col.r, col.g, col.b, (1 - clear) * k)
+    }
+    if (i < n) for (let j = 0; j < m - 1; j++) {
+      const a = m * i + j, c = a + m
+      index.push(a, c, a + 1, c, c + 1, a + 1)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(rgba, 4))
+  g.setIndex(index)
   scene.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, blending: b.glow > 0.5 ? T.AdditiveBlending : T.NormalBlending, toneMapped: false })))
 }
 // Haze starts past what the camera looks at, as the game's light Atmosphere does.
@@ -794,7 +810,14 @@ function draw(node, into = ui, ox = 0, oy = 0) {
   if ((bg && (node.bgT ?? 0) < 0.6) || (node.stroke && node.stroke[2] < 0.6) || node.image) el.dataset.box = '1'
   if (node.corner != null) el.style.borderRadius = Math.min(node.corner, pw / 2, ph / 2) + 'px'
   // UIStroke borders sit outside the box, so a shadow ring rather than a CSS border.
-  if (node.stroke && node.stroke[2] < 1) el.style.boxShadow = '0 0 0 ' + node.stroke[0] + 'px ' + rgba(node.stroke[1], node.stroke[2])
+  // (One cut by its own see-through UIGradient is a bordered box of its own, masked by that gradient.)
+  if (node.stroke?.[3] && node.stroke[2] < 1) {
+    const [w, color, t, g] = node.stroke
+    const ring = document.createElement('div')
+    const mask = 'linear-gradient(' + (g.rot + 90) + 'deg,' + g.ts.map(([at, v]) => 'rgba(0,0,0,' + (1 - v) + ') ' + (at * 100).toFixed(3) + '%').join(',') + ')'
+    Object.assign(ring.style, { position: 'absolute', boxSizing: 'border-box', left: -w + 'px', top: -w + 'px', width: pw + 2 * w + 'px', height: ph + 2 * w + 'px', border: w + 'px solid ' + rgba(color, t), borderRadius: (node.corner != null ? Math.min(node.corner, pw / 2, ph / 2) + w : 0) + 'px', maskImage: mask, webkitMaskImage: mask })
+    el.append(ring)
+  } else if (node.stroke && node.stroke[2] < 1) el.style.boxShadow = '0 0 0 ' + node.stroke[0] + 'px ' + rgba(node.stroke[1], node.stroke[2])
   if (node.rot) el.style.transform = 'rotate(' + node.rot + 'deg)'
   if (node.text) {
     const t = document.createElement('span')
@@ -928,6 +951,44 @@ for (const t of document.querySelectorAll('span[data-scaled]')) {
   }
 }
 await new Promise((r) => setTimeout(r, 300))
+// An emoji on its own stands where Roblox draws it: its picture's middle this many pixels above its
+// box's, by its size on the screen (measured in Studio; the same numbers as client/Ui.HIGH). Chrome's
+// own offset differs, so a centred icon looked off in a preview and a wrong one could look right.
+const HIGH = [[12, 0], [13, 0.4], [15, 1], [18, 1.6], [24, 1.8], [32, 3.5]]
+const high = (px) => {
+  for (let k = 1; k < HIGH.length; k++) {
+    const [a, u] = HIGH[k - 1], [b, v] = HIGH[k]
+    if (px <= b) return u + (v - u) * Math.min(1, Math.max(0, (px - a) / (b - a)))
+  }
+  return px * 0.11
+}
+// (The words' font has to be in first: it sets where the line's baseline is.)
+ui.getBoundingClientRect()
+await document.fonts.ready
+const inks = {}
+// How far a picture's middle is above its baseline, as a share of its size.
+const ink = (text, font) => {
+  if (inks[text] !== undefined) return inks[text]
+  const c = document.createElement('canvas'); c.width = 400; c.height = 200
+  const g = c.getContext('2d'); g.font = '100px ' + font; g.fillText(text, 20, 140)
+  const d = g.getImageData(0, 0, 400, 200).data
+  let top = -1, end = -1
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 400; x++) if (d[(y * 400 + x) * 4 + 3] > 60) { if (top < 0) top = y; end = y; break }
+  return (inks[text] = top < 0 ? null : (140 - (top + end + 1) / 2) / 100)
+}
+for (const t of document.querySelectorAll('span[data-label]')) {
+  if (!/^\\p{Extended_Pictographic}[\\p{Extended_Pictographic}\\u{fe0f}\\u{200d}\\u{1f3fb}-\\u{1f3ff}]*$/u.test(t.textContent) || t.parentElement.style.alignItems !== 'center' || t.offsetParent === null) continue
+  const px = parseFloat(t.style.fontSize), up = ink(t.textContent, t.style.fontFamily)
+  if (up === null) continue
+  const mark = document.createElement('i')
+  Object.assign(mark.style, { display: 'inline-block', width: 0, height: 0 })
+  t.append(mark)
+  const was = t.getBoundingClientRect(), base = mark.getBoundingClientRect().bottom, box = t.parentElement.getBoundingClientRect()
+  mark.remove()
+  const pad = parseFloat(t.style.top) || 0
+  const at = base - up * px - pad, want = box.top + box.height / 2 - high(px)
+  if (was.height) Object.assign(t.style, { position: 'relative', top: pad + want - at + 'px' })
+}
 window.DONE = true
 </script></body></html>`
 

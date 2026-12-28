@@ -34,7 +34,7 @@ function Keys.open(ctx: any): Instance
 	local master = n >= total
 
 	-- ── The count and the prize ──────────────────────────────────────────────────────────────
-	local top = Ui.new("Frame", { Name = "Progress", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 142), BackgroundColor3 = if master then Color3.fromHex("#fff8e1") else Ui.WHITE, Parent = list }, {
+	local top = Ui.new("Frame", { Name = "Progress", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 142), BackgroundColor3 = if master then Ui.GILT else Ui.WHITE, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(3, if master then GOLD else Ui.EDGE),
 	})
@@ -45,10 +45,10 @@ function Keys.open(ctx: any): Instance
 		Ui.stroke(3, Ui.LINE),
 	})
 	barBox.ClipsDescendants = true
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(n / total, if n > 0 then 0.04 else 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = barBox }, {
+	Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(n / total, if n > 0 then 0.04 else 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = barBox }, {
 		Ui.round(),
 		Ui.gradient("#ffe27a", "#f0a400"),
-	})
+	}), 24)
 	-- The prize: the gold title, on a gold chip.
 	local prize = Ui.new("Frame", { Name = "Prize", Position = UDim2.fromOffset(14, 92), Size = UDim2.new(1, -28, 0, 38), BackgroundColor3 = GOLD, Parent = top }, {
 		Ui.round(),

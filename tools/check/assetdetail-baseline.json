@@ -229,9 +229,9 @@
   },
   "mine": {
     "bare": 0,
-    "perObject": 17.28,
+    "perObject": 12.46,
     "materials": 11,
-    "colours": 1281
+    "colours": 1649
   },
   "minegate": {
     "bare": 0,
@@ -256,5 +256,11 @@
     "perObject": 5.7,
     "materials": 11,
     "colours": 159
+  },
+  "suburbs": {
+    "bare": 0,
+    "perObject": 7.63,
+    "materials": 18,
+    "colours": 81
   }
 }

@@ -2637,36 +2637,62 @@ end
 
 -- (The studio test place tries others.)
 Auras.TRAIL_PIC = "beam"
--- The trail behind a car (on its seat), removed with the rest.
-function Auras.trail(id: string, seat: BasePart): { Instance }
+-- Its colours along it: the first only where it leaves the car, the next soon after, so it's the aura's
+-- own colour you see behind the car, not the pale start (which was lost on a pale road).
+function Auras.trailColors(colors: { string }): ColorSequence
+	local n = #colors
+	if n == 1 then
+		return seq(colors)
+	end
+	local keys = { ColorSequenceKeypoint.new(0, Color3.fromHex(colors[1])) }
+	for i = 2, n do
+		table.insert(keys, ColorSequenceKeypoint.new(0.16 + 0.44 * (i - 2) / math.max(1, n - 2), Color3.fromHex(colors[i])))
+	end
+	table.insert(keys, ColorSequenceKeypoint.new(1, Color3.fromHex(colors[n])))
+	return ColorSequence.new(keys)
+end
+-- No longer than this behind the car, however fast it's going (studs).
+local TRAIL_LONG = 110
+-- Moved further than this in a frame, they didn't drive there (a warp, a respawn).
+local TRAIL_LEAP = 60
+-- Where a car's trail starts: just over the road, under its tail. nil until the car's there to measure.
+function Auras.tailOf(root: BasePart, car: Instance): Vector3?
+	local r = Auras.roundCar(root, car)
+	return if r then Vector3.new(r.middle.X, FEET + 0.35, r.middle.Z + r.z - RoundCar.GAP - 0.6) else nil
+end
+-- The trail behind a car, removed with the rest. ride: the part that goes where the car's drawn; at:
+-- where on it the trail starts.
+function Auras.trail(id: string, ride: BasePart, at: Vector3?): { Instance }
 	local look = Auras.LOOKS[id]
 	local made: { Instance } = {}
 	if not look or not look.trail then
 		return made
 	end
 	local tr = look.trail
+	local from = at or Vector3.new(0, -1.2, 1)
 	-- A wide soft glow with a brighter one down its middle, wearing the soft beam picture, so the
 	-- sides fade away to nothing. (Until that picture is up: three plain strips, each see-through.)
 	local soft = AuraTextures[Auras.TRAIL_PIC]
 	local drawn = soft ~= nil and soft.id ~= 0
 	for layer, share in if drawn then { 2.4, 1 } else { 1, 0.68, 0.36 } do
 		local w = tr.width * share / 2
-		local a0 = attach(seat, `AuraTrail0_{layer}`, Vector3.new(-w, -1.2 + layer * 0.02, 1))
-		local a1 = attach(seat, `AuraTrail1_{layer}`, Vector3.new(w, -1.2 + layer * 0.02, 1))
+		local a0 = attach(ride, `AuraTrail0_{layer}`, from + Vector3.new(-w, layer * 0.02, 0))
+		local a1 = attach(ride, `AuraTrail1_{layer}`, from + Vector3.new(w, layer * 0.02, 0))
 		local t = Instance.new("Trail")
 		t.Name = "AuraTrail"
 		t.Attachment0, t.Attachment1 = a0, a1
 		t.Lifetime = tr.life
 		t.MinLength = 0.5
-		t.Color = seq(tr.colors)
-		t.LightEmission = if drawn then 0.4 else 0.6
+		t.MaxLength = TRAIL_LONG
+		t.Color = Auras.trailColors(tr.colors)
+		t.LightEmission = 0.1
 		t.LightInfluence = 0
 		if drawn then
 			Pictures.set(t, "Texture", soft.id)
 			t.TextureMode = Enum.TextureMode.Stretch
 		end
 		local seen = if drawn then 0.15 else 0.62
-		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, seen), NumberSequenceKeypoint.new(0.5, 1 - (1 - seen) * 0.55), NumberSequenceKeypoint.new(1, 1) })
+		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, seen), NumberSequenceKeypoint.new(0.55, 1 - (1 - seen) * 0.7), NumberSequenceKeypoint.new(1, 1) })
 		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
 		t.FaceCamera = false
 		t.Parent = a0
@@ -2678,7 +2704,7 @@ end
 
 -- ── Who wears what ─────────────────────────────────────────────────────────────────────────────
 
-type Worn = { id: string, root: BasePart, seat: BasePart?, thin: number, fx: boolean, made: { Instance }, anim: Anim, trail: { Instance } }
+type Worn = { id: string, root: BasePart, ride: BasePart?, car: Instance?, last: Vector3?, thin: number, fx: boolean, made: { Instance }, anim: Anim, trail: { Instance } }
 local worn: { [Player]: Worn } = {}
 
 local function clear(list: { Instance })
@@ -2715,7 +2741,7 @@ local function update(p: Player, eye: Vector3?)
 	local me = p == Players.LocalPlayer
 	local low = saver() or slowFrames
 	local near = me
-		or (root ~= nil and root:IsA("BasePart") and eye ~= nil and (root.Position - eye).Magnitude < (if low then NEAR_SAVER else NEAR))
+		or (root ~= nil and root:IsA("BasePart") and eye ~= nil and (root.CFrame.Position - eye).Magnitude < (if low then NEAR_SAVER else NEAR))
 	if type(id) ~= "string" or not Auras.LOOKS[id] or not root or not root:IsA("BasePart") or not near or (char and char:GetAttribute(HeadTitles.UNSEEN)) then
 		drop(p)
 		return
@@ -2774,18 +2800,46 @@ local function update(p: Player, eye: Vector3?)
 			was.out = true
 		end
 	end
-	-- The car trail: theirs on any graphics, others' only off Saver.
-	local seat = hum and hum.SeatPart
-	-- (A chair or bench is no car: no trail behind it.)
-	if seat and (seat:GetAttribute("Chair") == true or seat.Name == "BenchSeat") then
-		seat = nil
-	end
-	if seat ~= w.seat then
+	-- The car trail: theirs on any graphics, others' only off Saver. (A car being driven is a model on the
+	-- hidden avatar, server/Drive. Your own is drawn where the mount is, a little off the root.)
+	local car = char and char:FindFirstChild("Car")
+	local ride = if car then HeadTitles.mountOf(char) or root else nil
+	if ride ~= w.ride or car ~= w.car then
 		clear(w.trail)
-		w.seat = seat
-		if seat and (me or not low) and fx then
-			w.trail = Auras.trail(id, seat)
+		w.ride, w.car, w.last = nil, nil, nil
+		local tail = if car then Auras.tailOf(root, car) else nil
+		if ride and tail then
+			w.ride, w.car = ride, car
+			if (me or not low) and fx then
+				w.trail = Auras.trail(id, ride, tail)
+			end
 		end
+	end
+end
+
+-- After a warp the trail starts afresh, not with a streak across the map.
+local function noStreak(w: Worn)
+	local ride = w.ride
+	if not ride or #w.trail == 0 then
+		return
+	end
+	local now = ride.CFrame.Position
+	if w.last and (now - w.last).Magnitude > TRAIL_LEAP then
+		for _, a in w.trail do
+			local t = a:FindFirstChildOfClass("Trail")
+			if t then
+				t:Clear()
+			end
+		end
+	end
+	w.last = now
+end
+
+-- One player's, by hand (tools/emulate/auratrail.luau).
+Auras.update, Auras.noStreak = update, function(p: Player)
+	local w = worn[p]
+	if w then
+		noStreak(w)
 	end
 end
 
@@ -2803,6 +2857,7 @@ function Auras.start()
 		local now = os.clock()
 		for _, w in worn do
 			Auras.animate(w.anim, now)
+			noStreak(w)
 		end
 	end)
 	Players.PlayerRemoving:Connect(drop)

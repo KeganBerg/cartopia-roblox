@@ -21,6 +21,7 @@ local RacewayHud = require(script.Parent.Parent.RacewayHud) :: any
 local Police = require(script.Parent.Parent.Police) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local Kit = require(script.Parent.Kit)
+local Behind = require(script.Parent.Behind)
 local Jackpot = require(script.Parent.Jackpot) :: any
 local RankUp = require(script.Parent.RankUp) :: any
 
@@ -35,7 +36,7 @@ local BOUNTY_H = 36
 local METER_H = 30
 local INK = Color3.fromHex("#10131c")
 local GOLD = Color3.fromHex("#ffcc33")
-local GOLD_TOP = Color3.fromHex("#fffbe0")
+local GOLD_TOP = Color3.fromHex("#ffec8a")
 local GOLD_BOTTOM = Color3.fromHex("#ffb070")
 local OFF = Color3.fromHex("#4a5672")
 local GLOW = "rbxasset://textures/particles/forcefield_glow_main.dds"
@@ -65,7 +66,7 @@ local function starLabel(parent: Instance, i: number): TextLabel
 		Body = true,
 		Weight = "heavy",
 		Size = UDim2.fromOffset(STAR, STAR),
-		Position = UDim2.fromOffset(14 + (i - 1) * (STAR + GAP), 9),
+		Position = UDim2.fromOffset(14 + (i - 1) * (STAR + GAP), 7), -- (2 up: Roblox draws the star low in its box)
 		TextColor3 = Color3.new(1, 1, 1),
 		Stroke = 3,
 		StrokeColor = INK,
@@ -103,11 +104,11 @@ local function buildBar(root: Instance): (Frame, { [string]: any })
 	local bounty, bface = Ui.shadowed({ Name = "Bounty", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, PILL_H + 10), Size = UDim2.fromOffset(150, BOUNTY_H), ZIndex = 21, Parent = bar }, { radius = 18, stroke = 3, drop = 4, color = Color3.fromHex("#2fae58") })
 	Ui.gradient("#3fc46a", "#23924a").Parent = bface
 	local amount = Ui.text({ Name = "Amount", Text = "", TextSize = 20, Stroke = 2, StrokeColor = INK, Size = UDim2.fromScale(1, 1), ZIndex = 23, Parent = bface })
-	local meter = Ui.new("Frame", { Name = "Meter", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(math.floor(PILL_W * 0.9), METER_H), BackgroundColor3 = Color3.fromHex("#0e1730"), BackgroundTransparency = 0.12, Visible = false, ClipsDescendants = true, ZIndex = 21, Parent = bar }, {
+	local meter = Ui.new("Frame", { Name = "Meter", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(PILL_W, METER_H), BackgroundColor3 = Color3.fromHex("#0e1730"), BackgroundTransparency = 0.12, Visible = false, ClipsDescendants = true, ZIndex = 21, Parent = bar }, {
 		Ui.round(),
 		Ui.stroke(3, Color3.fromHex("#0e1730")),
 	})
-	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 22, Parent = meter }, { Ui.round() })
+	local fill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 22, Parent = meter }, { Ui.round() }), METER_H)
 	local fillGrad = Ui.new("UIGradient", { Parent = fill })
 	local label = Ui.text({ Name = "Label", Text = "", TextSize = 17, Stroke = 2, StrokeColor = INK, Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = meter })
 	return bar, { red = red, blue = blue, pill = pill, stars = stars, bounty = bounty, amount = amount, meter = meter, fill = fill, fillGrad = fillGrad, label = label }
@@ -231,10 +232,10 @@ function ChaseHud.make(root: Instance, ctx: any): (s: any) -> ()
 	local shownMeter: string? = nil
 	local wasWanted = false
 	local function relayout()
-		local h = PILL_H + 10 + BOUNTY_H
-		if shownMeter then
-			ui.meter.Position = UDim2.new(0.5, 0, 0, h + 10)
-			h += 10 + METER_H
+		local h = RacewayHud.column(if shownMeter then { ui.pill, ui.bounty, ui.meter } else { ui.pill, ui.bounty })
+		-- (The glow stays level with the stars.)
+		for _, glow in { ui.red, ui.blue } do
+			glow.Position = UDim2.new(glow.Position.X.Scale, 0, 0, ui.pill.Position.Y.Offset + PILL_H / 2)
 		end
 		bar.Size = UDim2.fromOffset(W, h)
 		RacewayHud.layout()
@@ -243,6 +244,8 @@ function ChaseHud.make(root: Instance, ctx: any): (s: any) -> ()
 		local wanted = s.stars > 0
 		if wanted ~= wasWanted then
 			wasWanted = wanted
+			Kit.chasing = wanted
+			Behind.chase(root, wanted)
 			bar.Visible = wanted
 			if wanted then
 				shownMeter = nil

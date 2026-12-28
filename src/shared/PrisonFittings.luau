@@ -25,28 +25,26 @@ local PAPER = "#c4b793"
 local WOOD, WOOD_D = "#8a6440", "#5f452e"
 local BRASS = "#c9a24a"
 
--- A shell's ground-floor windows as they're seen from indoors, on the inner face of its walls: the
--- night outside, bars, a stone reveal and sill. keep(side, u, v) says which are wanted; curtains: their
--- cloth's colour, if they have any.
-function Fit.windows(out: Out, b: any, sides: { string }, keep: ((string, number, number) -> boolean)?, curtains: string?)
-	for _, side in sides do
+-- A shell's open ground-floor windows as they're finished indoors, on the inner face of its walls: a stone
+-- frame round the hole (shared/PrisonKit cuts it; its glass and bars are the wall's own), a sill, curtains
+-- if `curtains` is their cloth's colour. keep(u, v): only those in this room.
+function Fit.windows(out: Out, b: any, keep: ((number, number) -> boolean)?, curtains: string?)
+	for _, side in { "s", "n", "e", "w" } do
 		local put = Kit.face(out, b.u, b.v, b.w / 2 - 2, b.d / 2 - 2, side)
 		for _, q in Kit.windowSpots(b, side) do
-			if q.floor > 0 then
+			if q.floor > 0 or Kit.lookOf(b, side, q) ~= "open" then
 				continue
 			end
-			local w, h, a, y = b.win[1], b.win[2], q.a, q.y
-			local at = put("InnerReveal", "Block", a, y, -0.34, w + 1, h + 1, 0.24, "#8f8b7c", "Concrete")
-			if keep and not keep(side, at.u, at.v) then
+			local w, h, a, y = q.w, q.h, q.a, q.y
+			local at = put("InnerHead", "Block", a, y + h / 2 + 0.2, -0.36, w + 0.9, 0.5, 0.5, "#8f8b7c", "Concrete")
+			if keep and not keep(at.u, at.v) then
 				table.remove(out)
 				continue
 			end
-			put("InnerPane", "Block", a, y, -0.44, w, h, 0.2, "#4f7088", "Neon", { t = 0.1 })
-			for k = 1, 3 do
-				put("InnerBar", "Block", a - w / 2 + w * k / 4, y, -0.62, 0.3, h, 0.24, IRON, "Metal")
+			for _, s in { -1, 1 } do
+				put("InnerJamb", "Block", a + s * (w / 2 + 0.2), y, -0.36, 0.5, h - 0.1, 0.5, "#8f8b7c", "Concrete")
 			end
-			put("InnerRail", "Block", a, y + h * 0.18, -0.64, w, 0.26, 0.2, IRON, "Metal")
-			put("InnerSill", "Block", a, y - h / 2 - 0.5, -0.75, w + 1.8, 0.5, 1, Kit.CAP, "Concrete")
+			put("InnerSill", "Block", a, y - h / 2 - 0.15, -0.75, w + 1.8, 0.4, 1, Kit.CAP, "Concrete")
 			if curtains then
 				put("CurtainPole", "Block", a, y + h / 2 + 1, -1, w + 1.2, 0.3, 0.3, BRASS, "Metal")
 				for _, s in { -1, 1 } do
@@ -61,17 +59,14 @@ function Fit.windows(out: Out, b: any, sides: { string }, keep: ((string, number
 end
 
 -- A round clock on a wall, its hands at (hour, minute).
-function Fit.clock(out: Out, u: number, y: number, v: number, turn: number, hour: number, minute: number)
+-- (Its hands are client/PrisonLife's, which runs them: shared/PrisonLife CLOCKS.)
+function Fit.clock(out: Out, u: number, y: number, v: number, turn: number)
 	local list: Out = {}
 	box(list, "ClockRim", "Cylinder", 0, y, 0, 0.5, 3.6, 3.6, IRON, "Metal", { ry = HALF_PI })
 	box(list, "ClockFace", "Cylinder", 0, y, 0.16, 0.3, 3.1, 3.1, PAPER, "SmoothPlastic", { ry = HALF_PI })
 	for k = 0, 11 do
 		local a = k / 12 * math.pi * 2
 		box(list, "ClockHour", "Block", math.sin(a) * 1.26, y + math.cos(a) * 1.26, 0.33, 0.14, if k % 3 == 0 then 0.42 else 0.24, 0.05, "#1d2530", "SmoothPlastic", { lod = "fine", rz = -a })
-	end
-	for _, q in { { (hour + minute / 60) / 12, 0.8, 0.2 }, { minute / 60, 1.15, 0.13 } } do
-		local a = q[1] * math.pi * 2
-		box(list, "ClockHand", "Block", math.sin(a) * q[2] / 2, y + math.cos(a) * q[2] / 2, 0.37, q[3], q[2], 0.06, "#1d2530", "SmoothPlastic", { rz = -a })
 	end
 	Kit.place(out, list, u, v, turn)
 end

@@ -33,10 +33,11 @@ local Mixer = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Mixer")
 
 local PlaceSounds = {}
 
-type Place = { name: string, at: (Vector3) -> number, bed: string?, music: string?, calls: { string } }
+type Place = { name: string, at: (Vector3) -> number, bed: string?, music: string?, open: boolean?, calls: { string } }
 local places: { [string]: Place } = {}
 local shares: { [string]: number } = {} -- each registered place's share of you, last frame
 local cover = 0
+local hushed = 0 -- how far the game's own music gives way (an open place leaves the outdoors be)
 local level = 0
 local tuneLevel = 0
 local rng = Random.new()
@@ -70,6 +71,9 @@ local PRESETS = {
 	station13 = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },
 	station13Train = { bed = "trainRide", calls = {} },
 	station13Depot = { bed = "catacombs", music = "depotGuitar", calls = {} },
+	-- Outside a Symphony Hall (client/LandmarkLife): its quartet in place of the game's music; the
+	-- town's own birds and streets go on round it (open).
+	symphony = { music = "symphonyMusic", calls = {}, open = true },
 	-- The Lost Valley round it (client/LostValley): birds by day, and the river.
 	valley = { calls = {} },
 	valleyBirds = { bed = "valleyBirds", calls = {} },
@@ -107,6 +111,7 @@ function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, 
 		at = at,
 		bed = bed or (preset and preset.bed),
 		music = preset and preset.music,
+		open = preset and preset.open,
 		calls = calls or (preset and preset.calls) or {},
 	}
 end
@@ -248,12 +253,13 @@ local function bed(name: string): Bed?
 	return made
 end
 
-local function drive(name: string, want: number, dt: number)
+-- tau: seconds it takes to follow (1.5 if left out).
+local function drive(name: string, want: number, dt: number, tau: number?)
 	local b = bed(name)
 	if not b then
 		return
 	end
-	b.mix += (want - b.mix) * (1 - math.exp(-dt / 1.5))
+	b.mix += (want - b.mix) * (1 - math.exp(-dt / (tau or 1.5)))
 	if b.mix < 0.003 and want < 0.003 then
 		if b.playing then
 			for _, v in b.voices do
@@ -422,13 +428,15 @@ function PlaceSounds.start()
 	RunService.Heartbeat:Connect(function(dt)
 		local on = Mixer.settings().town.on and not Mixer.muted() and not Mixer.held()
 		level += ((if on then 1 else 0) - level) * (1 - math.exp(-dt / 0.8))
-		local tunes = Mixer.settings().music.on and not Mixer.muted() and not Mixer.held()
-		tuneLevel += ((if tunes then 1 else 0) - tuneLevel) * (1 - math.exp(-dt / 0.8))
+		local tunes = Mixer.settings().music.on and not Mixer.muted() and not Mixer.racing() and not Mixer.held()
+		-- (Quicker out of the racing soundtrack's way, so the two never play over each other.)
+		local quick = Mixer.racing()
+		tuneLevel += ((if tunes then 1 else 0) - tuneLevel) * (1 - math.exp(-dt / (if quick then 0.2 else 0.8)))
 		local p = where()
 		-- The places under the world, how far they shut the outdoors out, and their own music
 		-- (in the Music group, so the Music switch rules it; the game's music gives way to it,
 		-- Mixer.under).
-		local under = 0
+		local under, hush = 0, 0
 		for name, place in places do
 			local share = 0
 			if p then
@@ -436,10 +444,14 @@ function PlaceSounds.start()
 				share = if ok and type(s) == "number" then math.clamp(s, 0, 1) else 0
 			end
 			shares[name] = share
-			under = math.max(under, share)
+			hush = math.max(hush, share)
+			if not place.open then
+				under = math.max(under, share)
+			end
 		end
 		cover += (under - cover) * (1 - math.exp(-dt / 0.6))
-		Mixer.setUnder(cover)
+		hushed += (hush - hushed) * (1 - math.exp(-dt / 0.6))
+		Mixer.setUnder(hushed)
 		local wantTune: { [string]: number } = {}
 		for name, place in places do
 			if place.music then
@@ -447,7 +459,7 @@ function PlaceSounds.start()
 			end
 		end
 		for name, want in wantTune do
-			drive(name, want, dt)
+			drive(name, want, dt, if quick then 0.25 else nil)
 		end
 		if not p or level < 0.002 then
 			for name in beds do

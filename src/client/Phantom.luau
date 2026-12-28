@@ -119,8 +119,6 @@ local function makeCar(parent: Instance, ghost: boolean): Model?
 			probe:Destroy()
 		end
 		local m = Kit.car({ model = model, color = "#eef6fa" }, LEN, WID, parent)
-		local body: BasePart? = nil
-		local biggest = 0
 		for _, d in m:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
@@ -128,10 +126,6 @@ local function makeCar(parent: Instance, ghost: boolean): Model?
 				d.CanQuery = false
 				d.CanTouch = false
 				d.CastShadow = not ghost
-				local size = d.Size.X * d.Size.Y * d.Size.Z
-				if size > biggest then
-					body, biggest = d, size
-				end
 				if ghost then
 					-- A pale, see-through shimmer of a car.
 					d.Material = Enum.Material.ForceField
@@ -141,9 +135,8 @@ local function makeCar(parent: Instance, ghost: boolean): Model?
 				end
 			end
 		end
-		if body and not m.PrimaryPart then
-			m.PrimaryPart = body
-		end
+		-- (No PrimaryPart: it would move the model's pivot from under the wheels to the body's middle,
+		-- and the car drove half sunk in the road, Studio 2026-12-28.)
 		local cf, size = m:GetBoundingBox()
 		local base = Instance.new("Part")
 		base.Name = "GhostBase"
@@ -251,10 +244,13 @@ local race: { k: number, goAt: number, went: boolean, ended: number? }? = nil
 local card: Frame? = nil
 
 local function trials(e: { [string]: any })
-	pcall(function()
+	local ok, err = pcall(function()
 		local T = require(script.Parent.Trials) :: any
 		T._event(e)
 	end)
+	if not ok then
+		warn("Phantom: the race guide:", err)
+	end
 end
 
 local function closeCard()
@@ -282,7 +278,7 @@ local function showCard(won: boolean, k: number, ms: number?, ghostMs: number)
 	}, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#1f3b52", "#0d1a2b").Parent = face
 	Ui.text({ Text = `👻 {string.upper(r.name)}`, TextSize = 20, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 24), TextColor3 = GLOW, Stroke = 1.5, Parent = face })
-	Ui.text({ Text = if won then "YOU BEAT IT!" else "THE PHANTOM WINS", TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
+	Ui.text({ Text = if won then "YOU BEAT IT!" else "THE PHANTOM WINS", TextSize = if won then 46 else 38, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
 	-- The two times side by side.
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(30, 102), Size = UDim2.new(1, -60, 0, 64), BackgroundTransparency = 1, Parent = face })
 	local function time(x: number, label: string, t: string, c: Color3)
@@ -314,10 +310,17 @@ local WHY_NO = {
 local WHY_CANCEL = {
 	["false"] = "👻 You left the box before GO! Stop in it and flash again",
 	car = "👻 Race off: you left your car",
-	lost = "👻 Race off: follow the glowing rings",
+	lost = "👻 Race off: go through the gates",
 	warp = "👻 Race off",
 	quit = "👻 You left the race",
 }
+
+-- (Driven through checkpoint i, as this device saw it: server/RacePasses.)
+local function pass(i: number, at: number)
+	if remote then
+		remote:FireServer("pass", i, at)
+	end
+end
 
 local function quit()
 	if remote then
@@ -343,7 +346,7 @@ local function onEvent(e: any)
 		end
 		closeCard()
 		race = { k = e.k, goAt = e.goAt, went = false }
-		trials({ op = "count", route = `phantom{e.k}`, info = { name = r.name, color = Ph.COLOR, quit = quit }, points = r.cps, goAt = e.goAt })
+		trials({ op = "count", route = `phantom{e.k}`, info = { name = r.name, color = Ph.COLOR, quit = quit, radius = Ph.RADIUS, pass = pass }, points = r.cps, goAt = e.goAt })
 		sfx("unlock")
 	elseif e.op == "cp" then
 		trials({ op = "cp", i = e.i })

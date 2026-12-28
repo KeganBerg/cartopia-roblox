@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Insert = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Insert")) :: any
 local SkyPick = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SkyPick")) :: any
 
+local PictureIds = require(ReplicatedStorage.Shared:WaitForChild("PictureIds")) :: { [number]: number }
+
 local Pictures = {}
 
 local TRIES = 8
@@ -79,8 +81,21 @@ local function run(id: number, priority: string)
 	end
 end
 
+-- An image the game already knows (Shared.PictureIds): shared at once, with nothing to load. (A new
+-- server has some 400 to look up behind its 3D shapes, and the Race menu's cards were blank until
+-- theirs came in: Kegan's phone, 2026-12-28.)
+local function known(id: number): boolean
+	local image = PictureIds[id]
+	if not image then
+		return false
+	end
+	state[id] = "done"
+	workspace:SetAttribute(`Splash{id}`, `rbxassetid://{image}`)
+	return true
+end
+
 function Pictures.resolve(id: number?, first: boolean?)
-	if not id or id == 0 or state[id] ~= nil then
+	if not id or id == 0 or state[id] ~= nil or known(id) then
 		return
 	end
 	state[id] = "pending"
@@ -90,7 +105,7 @@ end
 -- Pictures looked up only once a client shows one (Pictures.hurry), so many big, seldom seen ones
 -- (the trophies) don't load at every server's start.
 function Pictures.offer(id: number?)
-	if id and id ~= 0 and state[id] == nil then
+	if id and id ~= 0 and state[id] == nil and not PictureIds[id] then
 		state[id] = "waiting"
 	end
 end

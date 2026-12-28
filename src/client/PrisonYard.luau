@@ -14,6 +14,7 @@ local Gull = require(Shared:WaitForChild("Blackgull")) :: any
 local Prison = require(Shared:WaitForChild("Prison")) :: any
 local Places = require(Shared:WaitForChild("PrisonPlaces")) :: any
 local Rooms = require(Shared:WaitForChild("PrisonRooms")) :: any
+local Beams = require(script.Parent.Blackgull) :: any -- (its searchlights' soft light)
 local SandKit = require(script.Parent.SandKit) :: any
 local Ui = require(script.Parent.Ui) :: any
 
@@ -114,13 +115,14 @@ local function takeHold()
 	beam.LightInfluence = 0
 	beam.Color = ColorSequence.new(Color3.fromHex("#fff1c8"))
 	beam.Transparency = NumberSequence.new(0.55, 0.82)
+	Beams.soften(beam)
 	beam.Parent = head
 	SandKit.glow(far, "#fff1c8", 22, 2)
 	-- A bar that fills while the light's on the sensor, and a way to let go.
 	local gui = Ui.new("Frame", { Name = "LampAim", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -28), Size = UDim2.fromOffset(340, 124), ZIndex = 20, Parent = root0 })
 	local word = Ui.text({ Name = "Word", Text = "Shine it on the red sensor", TextSize = 24, Stroke = 3, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 30), Parent = gui })
 	local track = Ui.new("Frame", { Name = "Track", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 36), Size = UDim2.fromOffset(280, 22), BackgroundColor3 = INK, Parent = gui }, { Ui.corner(11), Ui.stroke(2.5, INK) })
-	local bar = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = GREEN, Parent = track }, { Ui.corner(11) })
+	local bar = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = GREEN, Parent = track }, { Ui.corner(11) }), 22)
 	local off = Ui.new("TextButton", { Name = "LetGo", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(150, 50), BackgroundColor3 = Color3.fromHex("#e0574f"), Parent = gui }, { Ui.corner(14), Ui.stroke(2.5, INK) })
 	Ui.text({ Text = "LET GO", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = off });
 	(off :: TextButton).Activated:Connect(letGo)

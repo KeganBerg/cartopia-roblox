@@ -194,6 +194,16 @@ function Mixer.under(): number
 	return under
 end
 
+-- Whether the racing soundtrack is playing (client/Sounds/Race sets it): the club's music, After
+-- Dark's, Rave Mode's and the places' own tunes give way to it.
+local racing = false
+function Mixer.setRacing(on: boolean)
+	racing = on
+end
+function Mixer.racing(): boolean
+	return racing
+end
+
 -- A Sound for an uploaded asset (id 0: not uploaded yet, so nil), in a group.
 function Mixer.sound(id: number, into: SoundGroup, name: string?): Sound?
 	if id == 0 then

@@ -22,6 +22,8 @@ local data = require(Game.data) :: any
 local packs = require(Shared:WaitForChild("PackNames")).apply(require(Game.bucksPacks)) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
+local UIMotion = require(script.Parent.Parent.UIMotion)
+local Glide = require(script.Parent.Parent.Glide)
 local Icons = require(script.Parent.Parent.Icons)
 local Thumb = require(script.Parent.Parent.Thumb) :: any
 local Juice = require(script.Parent.Parent.Juice)
@@ -30,6 +32,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Tex = require(Shared:WaitForChild("AuraTextures")) :: any
 local Kit = require(script.Parent.Kit)
+local Arrive = require(script.Parent.Parent.Arrive)
 
 local PackOpen = {}
 
@@ -84,7 +87,7 @@ local GOLD_DARK = Color3.fromHex("#b8680a")
 local FACES = {
 	car = { "#ff8a6a", "#c81e34", "#7a0f25", "#ffe27a", "legendary" },
 	bucks = { "#9fe6ff", "#2a8fe0", "#123f8a", "#bdf3ff", "epic" },
-	coin = { "#ffe27a", "#f0a21a", "#9a5a06", "#fff3b0", "epic" },
+	coin = { "#ffe27a", "#f0a21a", "#9a5a06", "#ffec8a", "epic" },
 	parts = { "#d7e0e6", "#7d8f9c", "#3e4b55", "#ffffff", "rare" },
 }
 
@@ -366,8 +369,10 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			local bottom = if #chips > 0 then chipH + 18 else 14
 			local name = c.label
 			-- (Too long at a readable size: two lines, the same size on every card of the row.)
-			local size = fitSize(name, if small then 26 else 36, if small then 24 else 28, c.w - 24)
-			local two = Ui.textWidth(name, size) > c.w - 24
+			-- (The Lucky Roll's one card keeps a wider margin: GOLD LIBERTY BRAWLER ran edge to edge.)
+			local room = c.w - (if #items == 1 then 48 else 24)
+			local size = fitSize(name, if small then 26 else 36, if small then 24 elseif #items == 1 then 24 else 28, room)
+			local two = Ui.textWidth(name, size) > room
 			if two then
 				size = if small then 22 else 28
 			end
@@ -376,7 +381,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			if small then
 				size = smallName
 			end
-			outlined(face, name, size, { Name = "Name", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -bottom), Size = UDim2.fromOffset(c.w - 20, if two or small then size * 2 + 6 else size + 8), TextWrapped = two or small, TextYAlignment = if small then Enum.TextYAlignment.Bottom else nil })
+			outlined(face, name, size, { Name = "Name", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -bottom), Size = UDim2.fromOffset(if two and #items == 1 then room + 4 else c.w - 20, if two or small then size * 2 + 6 else size + 8), TextWrapped = two or small, TextYAlignment = if small then Enum.TextYAlignment.Bottom else nil })
 			if #chips > 0 then
 				local chipRow = Ui.new("Frame", { Name = "Chips", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -10), Size = UDim2.fromOffset(c.w - 12, chipH), BackgroundTransparency = 1, ZIndex = 6, Parent = face }, {
 					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) }),
@@ -435,10 +440,20 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		againBtn = second
 	end
 
+	-- (After a crate opening the title and button glide up and fade in at full size, as the depot's
+	-- own words do: growing, the letters stepped from size to size. Kegan 2026-12-28.)
+	local soft: { Arrive.Item }? = nil
+	if opener == "none" then
+		soft = { Arrive.new(title, { delay = titleAt, len = 0.65, dy = 30, span = H }), Arrive.new(btn, { delay = if againBtn then buttonAt + 0.08 else buttonAt, len = 0.55, dy = 24, span = H }) }
+		if againBtn then
+			table.insert(soft :: { Arrive.Item }, Arrive.new(againBtn, { delay = buttonAt, len = 0.55, dy = 24, span = H }))
+		end
+	end
+
 	-- The white flash as it tears (over everything, the whole screen); a faint one with Settings >
 	-- Reduce flashing on.
 	local flashFrom = if Motion.calmFlash() then 0.85 else 0.15
-	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fffbe8"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
+	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 
 	-- ── The timeline ─────────────────────────────────────────────────────────────────────────────
 	local fired: { [string]: boolean } = {}
@@ -507,14 +522,20 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			bg:show(o.burst or { rank = "legendary", color = Color3.fromHex("#ffe27a") }, not live)
 		end
 		local f = seg(t, T.burst + 0.02, T.burst + 0.45)
-		flash.BackgroundTransparency = if f > 0 and f < 1 then lerp(flashFrom, 1, quintOut(f)) else 1
+		-- (Nothing tears open after a crate opening: a flash there came from nowhere.)
+		flash.BackgroundTransparency = if f > 0 and f < 1 and not soft then lerp(flashFrom, 1, quintOut(f)) else 1
 		-- The cards: fly out of the pack's middle to their places, face down, growing; then flip.
 		for i, b in built do
 			local q = seg(t, T.cards + (i - 1) * STAGGER * 0.9, T.cards + 0.55 + (i - 1) * STAGGER * 0.9)
 			b.slot.Visible = q > 0
 			local qe = quintOut(q)
 			b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(MID + 10, b.y, qe))
-			b.scale.Scale = lerp(0.2, 1, backOut(q, 1.7))
+			if soft then
+				-- (Dealt up from under the screen, at full size.)
+				b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(H + CARD_H, b.y, qe))
+			else
+				b.scale.Scale = lerp(0.2, 1, backOut(q, 1.7))
+			end
 			-- The flip: the back narrows away (speeding up), the face opens out (slowing, a little
 			-- past, then back).
 			local at = T.flip + (i - 1) * STAGGER
@@ -542,29 +563,38 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 					Juice.sparkles(c, { count = 10, spread = 2, quiet = true })
 				end
 			end)
-			-- Counting up once face up, with a pop as it lands.
+			-- Counting up once face up, lit as it lands.
 			if b.count and b.c.value then
 				local k = seg(t, at + 0.3, at + 1.0)
 				b.count.Text = Ui.commas(math.floor(b.c.value * quintOut(k) + 0.5))
-				local land = seg(t, at + 1.0, at + 1.3)
-				local cs = Motion.scaleOf(b.count)
-				cs.Scale = if land > 0 and land < 1 then 1 + 0.25 * math.sin(land * math.pi) else 1
+				once("land" .. i, at + 1.0, t, live, function()
+					if not soft then
+						UIMotion.bump(b.count)
+					end
+				end)
 				once("count" .. i, at + 0.3, t, live, function()
+					Glide.hold(b.count, Ui.commas(b.c.value))
 					Sfx.coins(b.c.value)
 				end)
 			end
 		end
-		-- The title slams down from big; the button pops in.
+		-- The title slams down from big and the button pops in (after a crate opening they glide in).
 		local ti = seg(t, titleAt, titleAt + 0.35)
-		title.Visible = ti > 0
-		titleScale.Scale = lerp(2.2, 1, backOut(ti, 2.2))
-		local bt = seg(t, buttonAt, buttonAt + 0.3)
-		btn.Visible = bt > 0
-		-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
-		btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
-		if againBtn and againScale then
-			againBtn.Visible = btn.Visible
-			againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+		if soft then
+			for _, item in soft do
+				item:pose(t)
+			end
+		else
+			title.Visible = ti > 0
+			titleScale.Scale = lerp(2.2, 1, backOut(ti, 2.2))
+			local bt = seg(t, buttonAt, buttonAt + 0.3)
+			btn.Visible = bt > 0
+			-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
+			btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+			if againBtn and againScale then
+				againBtn.Visible = btn.Visible
+				againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+			end
 		end
 
 		-- Sounds and confetti, once each.

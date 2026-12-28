@@ -227,32 +227,8 @@ const hash = createHash('sha1').update(sheet).digest('hex').slice(0, 8)
 writeFileSync(join(OUT, 'icons.png'), sheet)
 const entry = { key: 'icons', name: `icons-${hash}`, file: 'icons.png' }
 
-// A white bar for the speedometer arcs (client/Arc): many of these, rotated and overlapping, make
-// one smooth band. Roblox draws a picture's own outline with jagged edges once it is rotated, so
-// the bar sits inside a clear border on every side and only its insides show: solid across the
-// middle half of its length (neighbours overlap end to end), and fading out over about a screen
-// pixel along its long edges, which become the band's smooth inner and outer edges.
-const SOFT = 64
-const PAD = 2
-const FADE = 4
-const CORE = 0.5
-const px = Buffer.alloc(SOFT * SOFT * 4)
-const clamp = (v) => Math.max(0, Math.min(1, v))
-const across = (i) => clamp((Math.min(i, SOFT - 1 - i) + 0.5 - PAD) / FADE)
-const along = (i) => clamp(Math.min(i, SOFT - 1 - i) + 0.5 - SOFT * (1 - CORE) / 2 + 0.5)
-for (let y = 0; y < SOFT; y++) {
-  for (let x = 0; x < SOFT; x++) {
-    const o = (y * SOFT + x) * 4
-    px[o] = px[o + 1] = px[o + 2] = 255
-    px[o + 3] = Math.round(255 * across(y) * along(x))
-  }
-}
-const soft = await sharp(px, { raw: { width: SOFT, height: SOFT, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer()
-writeFileSync(join(OUT, 'soft.png'), soft)
-const softEntry = { key: 'soft', name: `soft-${createHash('sha1').update(soft).digest('hex').slice(0, 8)}`, file: 'soft.png' }
-
 // The HUD level dial's band, drawn whole (Kegan, 2026-12-14: it must be "one solid curved green
-// line"; the soft bars above still left a bumpy edge at HUD size). One frame per DIAL_STEP
+// line"; little bars set round a circle left a bumpy edge at HUD size). One frame per DIAL_STEP
 // degrees of fill, from 1 step to the full 240 degree sweep, each a smooth white arc with round
 // ends; the HUD tints a full one grey for the track and the right one green on top
 // (ImageRectOffset picks the frame). Same shape as before: radius 33, 8 thick, from -210 to 30
@@ -382,15 +358,13 @@ const badgeSheet = await sharp({ create: { width: BADGE_CELL_W * 2, height: BADG
   .toBuffer()
 writeFileSync(join(OUT, 'badges.png'), badgeSheet)
 const badgeEntry = { key: 'badges', name: `badges-${createHash('sha1').update(badgeSheet).digest('hex').slice(0, 8)}`, file: 'badges.png' }
-writeFileSync(join(OUT, 'list.json'), JSON.stringify([entry, softEntry, dialEntry, badgeEntry], null, 1))
+writeFileSync(join(OUT, 'list.json'), JSON.stringify([entry, dialEntry, badgeEntry], null, 1))
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
 const IMAGES = join(ROOT, 'tools/models/images.json')
 const images = existsSync(IMAGES) ? JSON.parse(readFileSync(IMAGES, 'utf8')) : {}
 const decal = assets[`icons:${entry.name}`]
 const id = decal ? images[decal] ?? decal : 0
-const softDecal = assets[`icons:${softEntry.name}`]
-const softId = softDecal ? images[softDecal] ?? softDecal : 0
 const dialDecal = assets[`icons:${dialEntry.name}`]
 const dialId = dialDecal ? images[dialDecal] ?? dialDecal : 0
 const badgeDecal = assets[`icons:${badgeEntry.name}`]
@@ -404,12 +378,6 @@ const lines = [
   'return {',
   `\tsheet = ${id},`,
   `\tsize = ${ICON},`,
-  '\t-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).',
-  `\tsoft = ${softId},`,
-  '\t-- How much of its height is fade and border (the visible edge sits half way up the fade),',
-  '\t-- and how much of its length is solid.',
-  `\tsoftFade = ${(2 * PAD + FADE) / SOFT},`,
-  `\tsoftCore = ${CORE},`,
   '\t-- The level dial\'s band, whole: frame f (1 to dialFrames) fills f * dialStep degrees, at',
   '\t-- dialOffset + ((f - 1) % dialCols, (f - 1) // dialCols) * dialCell, dialSize pixels square',
   '\t-- (0 until uploaded).',
@@ -430,7 +398,7 @@ const lines = [
   '\t},',
   '\t-- Which of these are the image\'s own id already (tools/models/images.json), so the server',
   '\t-- needn\'t look them up (server/Splash).',
-  `\tbaked = { ${[['sheet', decal], ['soft', softDecal], ['dial', dialDecal], ['badges', badgeDecal]].filter(([, d]) => d && images[d]).map(([k]) => `${k} = true`).join(', ')} },`,
+  `\tbaked = { ${[['sheet', decal], ['dial', dialDecal], ['badges', badgeDecal]].filter(([, d]) => d && images[d]).map(([k]) => `${k} = true`).join(', ')} },`,
   '\tat = {',
   ...names.map((n, i) => `\t\t${n} = Vector2.new(${(i % COLS) * CELL + 2}, ${Math.floor(i / COLS) * CELL + 2}),`),
   '\t},',
