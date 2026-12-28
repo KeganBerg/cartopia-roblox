@@ -94,14 +94,15 @@ function Life.trolley(): Out
 	end
 	return list
 end
+-- (Hung high: from the floor it never covers the presses' names or the sign behind them.)
 function Life.load(): Out
 	local list: Out = {}
 	for _, s in { -1, 1 } do
-		rod(list, "CraneChain", { s * 0.4, 0, 0 }, { s * 0.4, -5.8, 0 }, 0.18, STEEL, "Metal")
-		rod(list, "CraneSling", { 0, -7, 0 }, { s * 3, -9.6, 0 }, 0.16, STEEL, "Metal")
+		rod(list, "CraneChain", { s * 0.4, 0, 0 }, { s * 0.4, -1, 0 }, 0.18, STEEL, "Metal")
+		rod(list, "CraneSling", { 0, -2.2, 0 }, { s * 3, -4.6, 0 }, 0.16, STEEL, "Metal")
 	end
-	box(list, "CraneHook", "Block", 0, -6.4, 0, 1.4, 1.4, 0.8, IRON, "Metal")
-	box(list, "CraneSheet", "Block", 0, -9.8, 0, 8, 0.4, 5, "#aab4ba", "Metal", { ry = 0.12 })
+	box(list, "CraneHook", "Block", 0, -1.6, 0, 1.4, 1.4, 0.8, IRON, "Metal")
+	box(list, "CraneSheet", "Block", 0, -4.8, 0, 8, 0.4, 5, "#aab4ba", "Metal", { ry = 0.12 })
 	return list
 end
 
