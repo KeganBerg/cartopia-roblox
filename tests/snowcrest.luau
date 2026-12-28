@@ -74,11 +74,7 @@ return function(test)
 			for _, side in { -1, 1 } do
 				tall = math.min(tall, ground(p[1] + nx * side * 220, p[2] + nz * side * 220) - p[3])
 				local f = ground(p[1] + nx * side * (Landscape.WHITEPINE_GORGE - 14), p[2] + nz * side * (Landscape.WHITEPINE_GORGE - 14))
-				-- (Behind the avalanche gallery the snow is banked up to its roof.)
-				local G = Landscape.SNOW_GALLERY
-				if v < G.v0 - G.ease - 10 or v > G.v1 + G.ease + 10 then
-					floorOff = math.max(floorOff, math.abs(f - p[3]))
-				end
+				floorOff = math.max(floorOff, math.abs(f - p[3]))
 			end
 			n += 1
 		end
@@ -87,22 +83,80 @@ return function(test)
 		assert(floorOff < 4, `the gorge's floor strays {floorOff} from the road`)
 	end)
 
-	test("snowcrest: the avalanche gallery stands against its mountain: snow banked to its roof, its road clear", function()
-		local g = Landscape.snowGallery()
-		local dx, dz = g[3] - g[1], g[4] - g[2]
-		local len = math.sqrt(dx * dx + dz * dz)
-		dx, dz = dx / len, dz / len
-		for k = 0, 10 do
-			local t = len * k / 10
-			for s = -18, 18, 3 do
-				local h = ground(g[1] + dx * t - dz * s, g[2] + dz * t + dx * s) - g[5]
-				assert(math.abs(h) < 2.5, `snow {h} deep on the gallery's road, {s} across`)
+	-- Roblox at times draws Terrain coarsely, and snow heaped by a road then spreads right over it, and
+	-- over the cars on it (Kegan, 2026-12-28, in the avalanche gallery). Drawn that way here: the
+	-- ground averaged over 32-stud blocks, smoothly joined. No snowy road may end up under it.
+	test("snowcrest: its roads stay clear of the snow even where Roblox draws the ground coarsely", function()
+		local C = 32
+		local cells = {}
+		local function cell(i: number, j: number): number
+			local key = i * 100000 + j
+			local h = cells[key]
+			if not h then
+				h = 0
+				for a = 0, 3 do
+					for b = 0, 3 do
+						h += ground((i + (a + 0.5) / 4) * C, (j + (b + 0.5) / 4) * C) / 16
+					end
+				end
+				cells[key] = h
 			end
-			for s = 30, 100, 10 do
-				local h = ground(g[1] + dx * t - dz * s, g[2] + dz * t + dx * s) - g[5]
-				assert(h > 15, `a gully {h} deep behind the gallery, {s} out`)
+			return h
+		end
+		local function drawn(x: number, z: number): number
+			local fu, fv = x / C - 0.5, z / C - 0.5
+			local i, j = math.floor(fu), math.floor(fv)
+			local tu, tv = fu - i, fv - j
+			return (cell(i, j) * (1 - tu) + cell(i + 1, j) * tu) * (1 - tv) + (cell(i, j + 1) * (1 - tu) + cell(i + 1, j + 1) * tu) * tv
+		end
+		local roads = { pass = pts }
+		for name, road in Landscape.SNOW_ROADS do
+			roads[name] = road
+		end
+		for name, road in roads do
+			for i = 2, #road - 1 do
+				local a, p, b = road[i - 1], road[i], road[i + 1]
+				local dx, dz = b[1] - a[1], b[2] - a[2]
+				local len = math.sqrt(dx * dx + dz * dz)
+				for s = -14, 14, 7 do
+					local over = drawn(p[1] + dz / len * s, p[2] - dx / len * s) - p[3]
+					assert(over < 1.5, `{name}: snow drawn {over} over the road at {p[1]}, {p[2]}`)
+				end
 			end
 		end
+	end)
+
+	test("snowcrest: the avalanche gallery: snow banked to its roof behind it, nothing on its road", function()
+		local found = nil
+		for _, sp in require("../src/shared/SnowTown").spots("winter") do
+			if sp.kind == "gallery" then
+				found = sp
+			end
+		end
+		assert(found, "a gallery")
+		local banks = 0
+		for _, p in found.make() do
+			-- (The corners of each piece, turned as client/Farmland turns them: ry, rz, then rx.)
+			local ry, rz, rx = p.ry or 0, p.rz or 0, p.rx or 0
+			local u0, u1, y0 = math.huge, -math.huge, math.huge
+			for _, a in { -0.5, 0.5 } do
+				for _, b in { -0.5, 0.5 } do
+					for _, c in { -0.5, 0.5 } do
+						local x, y, z = p.w * a, p.h * b, p.d * c
+						y, z = y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+						x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+						x, z = x * math.cos(ry) + z * math.sin(ry), -x * math.sin(ry) + z * math.cos(ry)
+						u0, u1, y0 = math.min(u0, p.u + x), math.max(u1, p.u + x), math.min(y0, p.y + y)
+					end
+				end
+			end
+			assert(u1 < -Landscape.SHOULDER or u0 > Landscape.SHOULDER or y0 > 10, `{p.n} stands on the gallery's road`)
+			if p.n == "GalleryBank" then
+				banks += 1
+				assert(u0 < -70, "the bank reaches the mountain's side")
+			end
+		end
+		assert(banks == 3, "banked behind it and past both portals")
 	end)
 
 	test("snowcrest: its ground meets the world's at the world's edge", function()

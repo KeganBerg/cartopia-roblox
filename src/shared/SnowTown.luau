@@ -1130,7 +1130,51 @@ Town.fingerpost = fingerpost
 -- The avalanche gallery over the pass in the gorge, just short of the world's corner: a concrete roof on a
 -- mountain's side and columns on the other, its portals lettered, lamps inside, snow over it.
 Town.GALLERY = Landscape.SNOW_GALLERY
-local function galleryPieces(len: number): { Piece }
+-- The snow banked against the mountain behind the gallery, level with the snow on its roof (y =
+-- top) where they meet, and running down to the gorge's floor past each portal, held off the road
+-- by a concrete wing wall. (Parts, not Terrain: see Landscape.SNOW_GALLERY.)
+local function galleryBank(out: { Piece }, len: number, WD: number, top: number)
+	local EDGE = -WD - 0.5 -- the bank's road side: against the roof's snow, inside the walls
+	local ACROSS = 54 -- from there into the mountain's side
+	local UP, FALL = 0.1, 0.42 -- how steeply it rises to the mountain, and falls past the portals
+	local THICK = 2.2
+	-- A block whose top lies on the bank from (u0, v0) for `run` studs along the way it falls.
+	local function slab(v0: number, run: number, fall: number, dir: number)
+		local a, b = -UP, -fall * dir -- the top's slopes along +u and +v
+		local n = math.sqrt(1 + a * a + b * b)
+		local rz, rx = math.atan(a), -math.asin(b / n)
+		local w, d = ACROSS / math.cos(rz), run / math.cos(rx)
+		-- (Its road-side edge at v0's end is EDGE; a tilted block's other end lies a little uphill.)
+		local lean = math.sin(rz) * math.sin(rx) * d / 2 * dir
+		local u = EDGE - ACROSS / 2 + lean
+		local v = v0 + dir * run / 2
+		local y = top + (u - EDGE) * a + dir * run / 2 * b
+		box(out, "GalleryBank", "Block", u + a / n * THICK / 2, y - THICK / n / 2, v + b / n * THICK / 2, w, THICK, d, SNOW, "Snow", { lod = "both", rz = rz, rx = rx, solid = true })
+	end
+	slab(-len / 2, len, 0, 1)
+	local WING = 42 -- the wing walls' length: to where the bank's edge meets the ground
+	local TALL = WING * FALL
+	for _, s in { -1, 1 } do
+		slab(s * len / 2, 66, FALL, s)
+		local v = s * (len / 2 + WING / 2)
+		local ry = if s < 0 then 0 else math.pi
+		box(out, "GalleryWing", "Block", -WD - 1.2, -1.7, v, 2.4, 4, WING, "#b9bbbe", "Concrete", { lod = "both", solid = true })
+		box(out, "GalleryWing", "Wedge", -WD - 1.2, 0.3 + TALL / 2, v, 2.4, TALL, WING, "#b9bbbe", "Concrete", { lod = "both", solid = true, ry = ry })
+		-- Its coping and the snow lying on it, down to a square pier that ends the wall.
+		local PIER = 2.4
+		local pitch = math.atan(FALL)
+		local run = (WING - PIER) / math.cos(pitch)
+		local cv = s * (len / 2 + (WING - PIER) / 2)
+		local cy = 0.3 + (WING + PIER) / 2 * FALL
+		box(out, "GalleryCoping", "Block", -WD - 1.1, cy + 0.2, cv, 3, 0.7, run, "#d8d4cc", "Concrete", { lod = "near", rx = s * pitch })
+		box(out, "GalleryCopingSnow", "Block", -WD - 1.1, cy + 0.65, cv, 2.6, 0.5, run, SNOW, "Snow", { lod = "near", rx = s * pitch })
+		local pv = s * (len / 2 + WING - PIER / 2 + 0.3)
+		box(out, "GalleryPier", "Block", -WD - 1.1, -0.2, pv, 3.4, 6.4, PIER + 0.8, "#b9bbbe", "Concrete", { lod = "both", solid = true })
+		box(out, "GalleryPierCap", "Block", -WD - 1.1, 3.25, pv, 3.9, 0.5, PIER + 1.3, "#d8d4cc", "Concrete", { lod = "near" })
+		box(out, "GalleryPierSnow", "Block", -WD - 1.1, 3.7, pv, 3.5, 0.4, PIER + 0.9, SNOW, "Snow", { lod = "near" })
+	end
+end
+local function galleryPieces(len: number, climb: number): { Piece } -- (climb: how much its far end's road lies higher)
 	local out: { Piece } = {}
 	local WD = Landscape.SHOULDER + 2.5 -- from the road's middle to the inside of the wall / columns
 	local H = 14
@@ -1138,9 +1182,8 @@ local function galleryPieces(len: number): { Piece }
 	-- (Frame: the gallery's middle on the road, +z along the road, +x across.)
 	box(out, "GalleryWall", "Block", -WD - 1.2, H / 2 - 1.5, 0, 2.4, H + 3, len, CONC, "Concrete", { lod = "both", solid = true })
 	box(out, "GalleryRoof", "Block", 0, H + 0.9, 0, WD * 2 + 5, 1.8, len, CONC, "Concrete", { lod = "both", solid = true })
-	-- (Its snow runs on from the roof over the wall's top into the bank behind it, Landscape's.)
-	box(out, "GalleryFill", "Block", -WD - 5, H + 1.55, 0, 10, 2.2, len - 0.8, SNOW, "Snow", { lod = "both", rz = -0.08 })
 	box(out, "GallerySnow", "Block", 0.8, H + 2.2, 0, WD * 2 + 2.6, 0.9, len - 0.6, SNOW, "Snow", { lod = "both" })
+	galleryBank(out, len, WD, H + 2.65)
 	local n = math.floor(len / 10)
 	for k = 0, n do
 		local z = -len / 2 + k * len / n
@@ -1155,13 +1198,18 @@ local function galleryPieces(len: number): { Piece }
 		local z = -len / 2 + k * len / n
 		box(out, "ColumnStripe", "Block", WD + 1, 1.2, z, 1.9, 2.4, 1.9, "#f2c230", "SmoothPlastic", { lod = "fine" })
 	end
-	box(out, "GalleryKerb", "Block", -WD + 0.4, 0.4, 0, 0.8, 0.8, len, "#d8d4cc", "Concrete", { lod = "near" })
+	-- (Climbing with the road, or it sank out of sight halfway through.)
+	box(out, "GalleryKerb", "Block", -WD + 0.4, 0.4 + climb / 2, 0, 0.8, 0.8, len, "#d8d4cc", "Concrete", { lod = "near", rx = -math.atan2(climb, len) })
 	for _, s in { -1, 1 } do
 		box(out, "PortalBand", "Block", 0, H + 0.9, s * (len / 2 + 0.1), WD * 2 + 5.2, 1.9, 0.2, "#f2c230", "SmoothPlastic", { lod = "near" })
 		box(out, "PortalSign", "Block", -1, H - 1.2, s * (len / 2 + 0.2), 16, 2, 0.25, "#24452f", "Wood", { lod = "near", text = "WHITEPINE PASS", tc = "#ffe9b0", font = "LuckiestGuy", both = true, ry = if s < 0 then 0 else math.pi })
-		-- Icicles along the portal's lip.
+		-- Icicles along the portal's lip. (None across the sign: from inside they hung in front of its
+		-- letters, which read as smeared.)
 		for k = 0, 11 do
 			local x = -WD + k * (WD * 2 + 2) / 11
+			if math.abs(x + 1) < 8.6 then
+				continue
+			end
 			box(out, "Icicle", "Wedge", x, H - 0.4 - hash(k, s + 8) * 0.8, s * (len / 2 - 0.2), 0.3, 1.2 + hash(k, s + 9) * 1.4, 0.3, ICICLE, "Ice", { lod = "fine", rx = math.pi, t = 0.2 })
 		end
 	end
@@ -1490,7 +1538,7 @@ function Town.spots(_season: string?): { Spot }
 		local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
 		local yaw = math.atan2(b[1] - a[1], b[2] - a[2])
 		table.insert(out, { x = (a[1] + b[1]) / 2, y = math.min(a[3], b[3]) + SINK, z = (a[2] + b[2]) / 2, yaw = yaw, kind = "gallery", make = function()
-			return galleryPieces(len)
+			return galleryPieces(len, b[3] - a[3])
 		end })
 	end
 	roadPaintSpots(out)
