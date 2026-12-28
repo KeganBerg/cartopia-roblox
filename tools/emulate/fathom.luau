@@ -123,6 +123,7 @@ if along then
 		local s = (i + 0.5) * E.STEP
 		if math.abs(s - along - 120) < 300 then all(E.bay(i, lit), frame(s)) end
 	end
+	all(E.dark(lit), frame(math.min(along + 432, E.LENGTH)))
 	for _, q in E.BLOCKS do
 		if not lit and math.abs(q.s - along - 120) < 300 then all(E.block(q), frame(q.s)) end
 	end

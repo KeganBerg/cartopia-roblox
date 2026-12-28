@@ -9,9 +9,8 @@
 
 local Fathom = {}
 
--- Shut until the whole secret can be played through: until then nothing of it shows anywhere, and
--- nobody can get in.
-Fathom.OPEN = false
+-- (false: nothing of it shows anywhere, and nobody can get in.)
+Fathom.OPEN = true
 
 -- The town's frame: a = +x (east), b = +z (south), y = 0 the roads' top, from the middle of Town
 -- Square.
