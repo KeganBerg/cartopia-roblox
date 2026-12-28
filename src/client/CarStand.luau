@@ -26,6 +26,9 @@ CarStand.YAW = 34
 CarStand.PITCH = 11
 -- The ground picture's size over the car's footprint (STAND_W, STAND_H there).
 local OVER_W, OVER_H = 2.4, 4
+-- Where the slot's paint starts and ends across its picture, from the middle (the nose reaches
+-- further; the other way round for a car facing left).
+local SLOT_TAIL, SLOT_NOSE = 0.235, 0.32
 
 -- The views already worked out, by car and picture shape (a few hundred small entries at most).
 local views: { [string]: { fov: number, cam: CFrame, fp: any } } = {}
@@ -41,6 +44,10 @@ export type Options = {
 	slot: boolean?,
 	-- Wheels on the picture's bottom edge (a car on a podium), not in the middle of it.
 	foot: boolean?,
+	-- How far the ground may reach left and right of the picture's middle, in the page's units (with
+	-- slot): a car whose painted slot would run past its card's edge, or under a button, is drawn
+	-- smaller, so the slot is never cut off (Kegan's Race menu, 2026-12-28).
+	within: { number }?,
 }
 
 -- Puts `pic` (a Thumb picture, its Position, AnchorPoint and ZIndex already set) in `parent` on its
@@ -56,6 +63,7 @@ function CarStand.put(pic: ViewportFrame, parent: Instance, opts: Options?): Fra
 	stand.ZIndex = pic.ZIndex
 	stand.LayoutOrder = pic.LayoutOrder
 	stand:SetAttribute("Flat", true)
+	local size = pic.Size
 	pic.Size = UDim2.fromScale(1, 1)
 	pic.Position = UDim2.new()
 	pic.AnchorPoint = Vector2.zero
@@ -114,6 +122,17 @@ function CarStand.put(pic: ViewportFrame, parent: Instance, opts: Options?): Fra
 			ground.Position = UDim2.fromScale((fp.x0 + fp.x1) / 2, (fp.y0 + fp.y1) / 2)
 			ground.Size = UDim2.fromScale((fp.x1 - fp.x0) * OVER_W, (fp.y1 - fp.y0) * OVER_H)
 			ground.Visible = true
+			if o.slot and o.within and size.X.Offset > 0 then
+				local mid = (fp.x0 + fp.x1) / 2 - 0.5
+				local w = (fp.x1 - fp.x0) * OVER_W
+				local tail, nose = SLOT_TAIL, SLOT_NOSE
+				if o.left then
+					tail, nose = nose, tail
+				end
+				local l, r = (tail * w - mid) * size.X.Offset, (nose * w + mid) * size.X.Offset
+				local k = math.min(1, o.within[1] / math.max(l, 1), o.within[2] / math.max(r, 1))
+				stand.Size = UDim2.fromOffset(size.X.Offset * k, size.Y.Offset * k)
+			end
 		end
 	end
 	pose()

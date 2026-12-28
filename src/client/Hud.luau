@@ -1612,6 +1612,13 @@ function Hud.start()
 		return root.AbsolutePosition + Vector2.new(x - 8, y - 8) * s, Vector2.new(w + 16, h + 18) * s
 	end
 	local function touches(g: GuiObject, at: Vector2, size: Vector2): boolean
+		-- (A pill sitting just over the sheet's top edge reads as stuck to it: a town timer on Kegan's
+		-- phone, 2026-12-28. The corners' own pieces keep to the sheet's edge.)
+		if g.Parent == root then
+			local more = 8 * scale.Scale
+			at -= Vector2.new(0, more)
+			size += Vector2.new(0, more)
+		end
 		local pieces: { GuiObject } = {}
 		for _, c in g:GetChildren() do
 			if c:IsA("GuiObject") and c.Visible then

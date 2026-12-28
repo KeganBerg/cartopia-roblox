@@ -145,6 +145,8 @@ end
 -- the largest size that fits), and every drop shadow is at least SHADOW_PX down.
 Ui.CRISP_MIN_PX = 10
 Ui.CRISP_SHADOW_PX = 2
+-- The most a shadow under words with no outline grows to, of their text size.
+Ui.CRISP_BARE = 0.08
 function Ui.crisp(root: GuiObject, scale: UIScale)
 	local TextService = game:GetService("TextService")
 	local seen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -158,6 +160,12 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 			return
 		end
 		local want = math.max(base :: number, Ui.CRISP_SHADOW_PX / math.max(scale.Scale, 0.1))
+		-- (Words with no outline: the shadow stays close under them. Pushed the full way down it came
+		-- out from under the letters and read as the word printed twice: MY CARS and the Race menu's
+		-- title chip on Kegan's phone, 2026-12-28.)
+		if not face:FindFirstChildOfClass("UIStroke") then
+			want = math.max(base :: number, math.min(want, face.TextSize * Ui.CRISP_BARE))
+		end
 		if face.Position.Y.Offset ~= -want then
 			face.Position = UDim2.new(face.Position.X.Scale, face.Position.X.Offset, face.Position.Y.Scale, -want)
 		end
@@ -1225,9 +1233,12 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		Ui.corner(21),
 		Ui.gradient(Ui.COLORS.head[1], Ui.COLORS.head[2]),
 	})
-	-- Square off the bar's bottom corners, then its navy bottom edge.
-	Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#2a6fe0"), ZIndex = 0, Parent = head }, {
-		Ui.gradient("#3a86ea", Ui.COLORS.head[2]),
+	-- Square off the bar's bottom corners, then its navy bottom edge. (The square piece carries on
+	-- the bar's own colours from where it starts, and is white under them like the bar: on a blue
+	-- one the two blues multiplied, and the bar changed colour in a hard line half way down.)
+	local top, foot = Color3.fromHex(Ui.COLORS.head[1]), Color3.fromHex(Ui.COLORS.head[2])
+	Ui.new("Frame", { Name = "HeadFoot", Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, ZIndex = 0, Parent = head }, {
+		Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top:Lerp(foot, 37 / 61)), ColorSequenceKeypoint.new(1, foot) }) }),
 	})
 	Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 3), Position = UDim2.new(0, 0, 1, -3), BorderSizePixel = 0, BackgroundColor3 = Ui.LINE, ZIndex = 2, Parent = head })
 	Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -150, 0, 5), Parent = head }, { Ui.round() })
