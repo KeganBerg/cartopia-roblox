@@ -341,7 +341,7 @@ local function prizeCard(parent: Instance, x: number, y: number, w: number, h: n
 		end
 		name(if def then string.upper(def.name) else "NEW CAR")
 		if o.title then
-			RankUp.plate(face, o.title, UDim2.new(0.5, 0, 0, PIC_Y + PIC_H - 10), w - 70, 17, 7)
+			RankUp.plate(face, o.title, UDim2.new(0.5, 0, 0, PIC_Y + PIC_H - 17), w - 70, 17, 7)
 		end
 	elseif o.skin then
 		-- The paint's own swatch, big and round, the light sweeping over it.

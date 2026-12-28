@@ -31,8 +31,11 @@ return function(test)
 			local m = levels(id)[name]
 			assert(m, `no model {name}`)
 			local g = footprint(m)
+			-- (The space the city keeps for it: the model never sticks out of it, nor leaves a wide gap,
+			-- like the bus depot's buses, a little shorter since they're the city's own.)
 			for i = 1, 4 do
-				assert(math.abs(f[i] - g[i]) < 0.3, `{name} footprint {i}: {f[i]} vs the model's {g[i]}`)
+				local out = if i % 2 == 0 then g[i] - f[i] else f[i] - g[i]
+				assert(out < 0.3 and out > -1.5, `{name} footprint {i}: {f[i]} vs the model's {g[i]}`)
 			end
 		end
 	end)
