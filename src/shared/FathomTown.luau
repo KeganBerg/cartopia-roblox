@@ -13,6 +13,8 @@ end
 local Fathom = shared("Fathom")
 local F = shared("FathomKit")
 local Places = shared("FathomPlaces")
+local Glass = shared("FathomGlass")
+local Street = shared("FathomStreet")
 local Kit = shared("IslandKit")
 
 local Town = {}
@@ -80,6 +82,7 @@ local KEEP = {
 	{ Fathom.CAROUSEL.a, Fathom.CAROUSEL.b, 25 },
 	{ Fathom.FAIR.a, Fathom.FAIR.b - 26, 62 },
 	{ Fathom.LAIR.a + 20, Fathom.LAIR.b - 54, 46 },
+	{ 0, -404, 50 }, -- (the great lamps)
 	{ Fathom.TRENCH.a, Fathom.TRENCH.b, 40 },
 }
 -- Whether something `reach` across can stand on the open sea floor at (a, b).
@@ -93,6 +96,8 @@ function Town.clear(a: number, b: number, reach: number): boolean
 		return false
 	elseif a > Fathom.GATE.a - 34 and math.abs(b) < 80 then
 		return false
+	elseif a > Fathom.CRACK.a0 - 80 - reach and a < Fathom.CRACK.a1 + 90 + reach and b < 0 and b > -396 - reach then
+		return false -- (the Glass Roads)
 	elseif Fathom.offRoad(a, b) < reach + 6 then
 		return false
 	end
@@ -120,6 +125,9 @@ function Town.crossed(id: string, a: number, b: number): boolean
 				return true
 			end
 		end
+	end
+	if math.abs(a - Glass.LANE.a) < Glass.LANE.half + 0.9 and b < 0 and b > -62 then
+		return true -- (the lane to the Glass Roads)
 	end
 	local S, C = Fathom.SQUARE, Fathom.CIRCLE
 	return (a - S.a) ^ 2 + (b - S.b) ^ 2 < S.r ^ 2 or (a - C.a) ^ 2 + (b - C.b) ^ 2 < C.r ^ 2
@@ -194,6 +202,9 @@ local function lanterns(list: { Spot }, a0: number, b0: number, a1: number, b1: 
 		local t = if n == 0 then 0.5 else i / n
 		local s = if i % 2 == 0 then 1 else -1
 		local a, b = a0 + da * t - db / len * off * s, b0 + db * t + da / len * off * s
+		if math.abs(a - Glass.LANE.a) < Glass.LANE.half + 4 and b < 0 and b > -62 then
+			continue -- (the lane to the Glass Roads)
+		end
 		spot(list, "lantern", a, b, 0, 170, function()
 			local out: Out = {}
 			F.lantern(out, 0, 0, 0, math.atan2(-db * s, da * s) + HALF_PI, i % 2 == 0)
@@ -282,7 +293,11 @@ local function crack(list: { Spot })
 							p.y = BED - 16.02 - (k % 2) * 0.03
 						end
 					end
-					if hash(i * 3 + k, e + 4) < 0.55 then
+					local tube = false -- (none growing up through a Glass Road)
+					for _, q in Glass.CROSS do
+						tube = tube or math.abs(b + v - q.b) < Glass.R + 6
+					end
+					if hash(i * 3 + k, e + 4) < 0.55 and not tube then
 						F.reef(out, e * (half - 2), BED, v, 1200 + i * 10 + k * 2 + e, 2.4, 2, 1.1)
 					end
 				end
@@ -324,7 +339,9 @@ local function bridge(list: { Spot })
 				F.crust(out, s * 16.4 - 2.5, s * 16.4 + 2.5, 0, -3, 30 + s, 6)
 				F.reef(out, s * 22, BED, 2, 1300 + e * 2 + s, 3, 3, 1.3)
 			end
+			-- (Both arches read the same: the square ahead to whoever's driving in, the dome driving out.)
 			Places.board(out, 0, 20, -0.4, 25, 3.4, if e < 0 then "TOWN SQUARE" else "ODESSA'S DOME", PI)
+			Places.board(out, 0, 20, -1.2, 25, 3.4, if e < 0 then "ODESSA'S DOME" else "TOWN SQUARE", 0)
 			for s = -1, 1, 2 do
 				rod(out, "HeadBar", { s * 16.4, 16, -0.4 }, { s * 12, 20, -0.4 }, 0.6, F.VERDIGRIS, "Metal", { lod = "near" })
 			end
@@ -355,14 +372,21 @@ local function street(list: { Spot })
 					Kit.bench(out, s * 14.9, 0.5, -8, -s * HALF_PI)
 				end
 			end
-			-- (Garlands of glass floats across the road, lit.)
-			local prev = { -GLASS, 15.4, 0 }
+			-- (Garlands of glass floats across the road, lit: over the shops' names, every other one.)
+			if i % 2 == 1 then
+				return out
+			end
+			local HANG = 27
+			for s = -1, 1, 2 do
+				post(out, "GarlandPole", s * (GLASS - 1), 0.5, 0, HANG, 0.4, F.VERDIGRIS, "Metal", { lod = "both", solid = true })
+			end
+			local prev = { -GLASS + 1, HANG, 0 }
 			for k = 1, 10 do
 				local t = k / 10
-				local q = { -GLASS + 2 * GLASS * t, 15.4 - 9 * t * (1 - t) + 4.6 * math.sin(PI * t), 0 }
+				local q = { (GLASS - 1) * (2 * t - 1), HANG - 14 * t * (1 - t), 0 }
 				span(out, "GarlandLine", "Block", prev, q, 0.1, 0.1, "#2b3f44", "SmoothPlastic", { lod = "near" })
 				if k < 10 then
-					box(out, "GlassFloat", "Ball", q[1], q[2] - 0.9, q[3], 1.5, 1.5, 1.5, ({ "#7ff0ff", "#ff8fc7", "#ffd27a", "#9affb0" })[(k + i) % 4 + 1], "Neon", { lod = "both" })
+					box(out, "GlassFloat", "Ball", q[1], q[2] - 0.9, q[3], 1.3, 1.3, 1.3, ({ "#58bfd0", "#cf6d9c", "#cfa75c", "#74cb88" })[(k + i) % 4 + 1], "Neon", { lod = "both" })
 				end
 				prev = q
 			end
@@ -608,6 +632,11 @@ function Town.spots(): { Spot }
 	way(list)
 	crack(list)
 	bridge(list)
+	local function add(kind: string, a: number, b: number, yaw: number, close: number?, make: () -> Out, y: number?): Spot
+		return spot(list, kind, a, b, yaw, close, make, y)
+	end
+	Glass.spots(add)
+	Street.spots(add)
 	for _, r in Fathom.ROADS do
 		if r.id ~= "bridge" then
 			road(list, r)
@@ -672,7 +701,7 @@ function Town.spots(): { Spot }
 			local out: Out = {}
 			F.vent(out, 0, 0, 0)
 			return out
-		end, if Fathom.offRoad(v.a, v.b) < 0 then 0.04 else BED + 0.06)
+		end, if Glass.court(v.a, v.b) then 0.09 elseif Fathom.offRoad(v.a, v.b) < 0 then 0.04 else BED + 0.06)
 	end
 	local G = Fathom.GATE
 	spot(list, "seagate", G.a, G.b, HALF_PI, 320, Places.seaGate, 0, "fathom:gate").wide = true

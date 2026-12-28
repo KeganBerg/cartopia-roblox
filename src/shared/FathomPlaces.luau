@@ -93,7 +93,7 @@ function Places.tunnel(len: number, deep: boolean): Out
 			slab(out, "BoreDash", -0.3, 0.3, v - 3, v + 3, 0.03, 0.2, "#cfd8d2", "SmoothPlastic", { solid = false, lod = "near" })
 		end
 		if hash(k, 14) < 0.7 and v + 10 < h2 then
-			disc(out, "Puddle", (hash(k, 15) - 0.5) * 14, v + 5, 2 + 2.4 * hash(k, 16), 0.04, 0.2, "#5f8f9c", "SmoothPlastic", { solid = false, lod = "near" })
+			disc(out, "Puddle", (hash(k, 15) - 0.5) * 14, v + 5, 2 + 2.4 * hash(k, 16), 0.04, 0.2, "#2b434b", "SmoothPlastic", { solid = false, lod = "near", t = 0.35 })
 		end
 	end
 	if deep then

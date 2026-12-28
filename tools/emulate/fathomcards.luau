@@ -81,7 +81,7 @@ Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
-for _, id in { "full", "amber", "red", "token", "odessa" } do
+for _, id in { "full", "amber", "red", "token", "gear", "odessa" } do
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
@@ -104,10 +104,13 @@ for _, id in { "full", "amber", "red", "token", "odessa" } do
 		local ctx = { gui = root, open = function() end, toast = function() end }
 		if id == "token" then
 			Cards.found(root)
+		elseif id == "gear" then
+			Cards.gauge(root).set(47.2, false, 0.5)
+			Cards.gear(root, 4)
 		elseif id == "odessa" then
 			-- (The longest thing she says.)
 			local longest = ""
-			for said = 1, 4 do
+			for said = 1, 8 do
 				local w = Fathom.odessa(Fathom.fromState({}), said)
 				longest = if #w > #longest then w else longest
 			end
@@ -115,7 +118,7 @@ for _, id in { "full", "amber", "red", "token", "odessa" } do
 		else
 			Cards.gauge(root).set(if id == "full" then 47.2 elseif id == "amber" then 18 else 7.4, false, 0.5)
 		end
-		if id ~= "odessa" and id ~= "token" then
+		if id ~= "odessa" and id ~= "token" and id ~= "gear" then
 			Emu.resumeWaits()
 		end
 		local nodes = Gui.dump(gui, W, H)

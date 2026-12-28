@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: any
 local Fathom = require(Shared:WaitForChild("Fathom")) :: any
 local Gate = require(Shared:WaitForChild("FathomGate")) :: any
+local Glass = require(Shared:WaitForChild("FathomGlass")) :: any
 local Harbour = require(Shared:WaitForChild("Harbour")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
@@ -240,11 +241,13 @@ function FathomClient.makeBounds()
 	end
 	local f = Instance.new("Folder")
 	f.Name = "FathomBounds"
-	for _, q in Fathom.bounds() do
-		local p = unseen("FathomWall", f)
-		p.Size = Vector3.new(q.w, q.h, q.d)
-		p.CFrame = CFrame.new(town(q.a, q.y, q.b)) * CFrame.Angles(0, 0, -q.tilt)
-		p.Transparency = 1
+	for _, list in { Fathom.bounds(), Glass.bounds() } do
+		for _, q in list do
+			local p = unseen("FathomWall", f)
+			p.Size = Vector3.new(q.w, q.h, q.d)
+			p.CFrame = CFrame.new(town(q.a, q.y, q.b)) * CFrame.Angles(0, 0, -q.tilt)
+			p.Transparency = 1
+		end
 	end
 	-- The sea itself: the light on the water far overhead and, past where the blue closes in, blue
 	-- all round, so none of the sky shows. It goes where the camera goes.
@@ -338,16 +341,22 @@ local function leave()
 	end
 end
 
--- Out of air, or off a broken road: the last place they breathed, tank full, nothing lost.
-local function rescue(words: string?)
+-- Lifted to `to` (a, b, yaw; y over the roads), tank full, nothing lost. keep: the last bubbles they
+-- breathed stay the ones they'd be put back at.
+function FathomClient.lift(to: any, words: string?, keep: boolean?)
+	if moving or not there then
+		return
+	end
 	moving = true
 	local f = SandKit.flash(SEA, 0.5)
 	task.delay(0.55, function()
-		local r = Fathom.rest(last)
 		if there then
-			set(CFrame.new(town(r.a, if driving() then ride else 3.2, r.b)) * CFrame.Angles(0, r.yaw, 0))
+			set(CFrame.new(town(to.a, (to.y or 0) + (if driving() then ride else 3.2), to.b)) * CFrame.Angles(0, to.yaw, 0))
 		end
 		air = Fathom.TANK
+		if not keep then
+			last = nil
+		end
 		task.wait(0.2)
 		SandKit.unflash(f)
 		moving = false
@@ -355,6 +364,30 @@ local function rescue(words: string?)
 			SandKit.toast(words)
 		end
 	end)
+end
+-- Out of air, or off the edge of something: the last place they breathed.
+local function rescue(words: string?)
+	FathomClient.lift(Fathom.rest(last), words, true)
+end
+-- Lantern Street: slower, for the fish behind them (nil: as usual).
+function FathomClient.hold(top: number?)
+	if there and wet then
+		CarDrive.medium = if top then { top = top, accel = Fathom.ACCEL } else WATER
+	end
+end
+-- Something done that the server keeps ("lamp.2").
+function FathomClient.done(action: string)
+	send(action)
+end
+-- Whether they're behind a fade, on the way somewhere.
+function FathomClient.busy(): boolean
+	return moving
+end
+-- Picked a gear up: the server says whether it's theirs, then home with it.
+local homeward: any = nil
+function FathomClient.take(id: string, home: any)
+	homeward = home
+	send("gear." .. id)
 end
 
 -- Back up the tunnel into the yard.
@@ -457,6 +490,20 @@ function FathomClient.start()
 				SandKit.sfx("rescue.rumble")
 			end)
 			SandKit.toast("The token drops, and the shutter starts to rise")
+		elseif string.sub(action, 1, 5) == "gear." and result == "ok" then
+			SandKit.sfx("win")
+			local root = SandKit.hud()
+			if root then
+				Cards.gear(root, Fathom.gears(state()))
+			end
+			local home = homeward
+			homeward = nil
+			-- (A moment with it, then lifted back to the road.)
+			task.delay(2.6, function()
+				if home then
+					FathomClient.lift(home)
+				end
+			end)
 		elseif action == "token" then
 			SandKit.sfx("win")
 			-- (After the catch card's had its moment.)

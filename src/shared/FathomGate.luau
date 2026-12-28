@@ -48,7 +48,7 @@ end
 Gate.MACHINE = { u = -11, v = -3.4 } -- the toll machine
 Gate.REACH = 11 -- how near it has to be to work it
 Gate.THROUGH = 13 -- this far in, they're away
-Gate.OUT = { u = 0, v = -16 } -- where they're set down coming back, nose to the street
+Gate.OUT = { u = 0, v = -40 } -- where they're set down coming back, nose to the street
 
 function Gate.atMachine(x: number, z: number, more: number?): boolean
 	local u, v = Gate.toGate(x, z)
@@ -134,7 +134,7 @@ function Gate.pieces(): Out
 	box(out, "TollLamp", "Ball", u, 8.2, v + 0.2, 0.9, 0.9, 0.9, GLOW, "Neon", { lod = "both", light = { range = 20, brightness = 1.3, colour = GLOW } })
 	box(out, "TollLampCup", "Cylinder", u, 7.86, v + 0.2, 0.3, 1.1, 1.1, BRASS, "Metal", { lod = "near" }).rz = HALF_PI
 	-- (Wet round the machine: something's been coming up through the drain.)
-	F.disc(out, "Puddle", u - 1.4, v - 4.2, 1.8, 0.1, 0.1, "#5f8f9c", "SmoothPlastic", { solid = false, lod = "near" })
+	F.disc(out, "Puddle", u - 1.4, v - 4.2, 1.8, 0.1, 0.1, "#2b434b", "SmoothPlastic", { solid = false, lod = "near", t = 0.35 })
 	return out
 end
 

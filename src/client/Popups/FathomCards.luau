@@ -11,6 +11,14 @@ local Ui = require(script.Parent.Parent.Ui) :: any
 
 local Cards = {}
 
+-- The gauge and the gear's card stand in the HUD's top stack (client/RacewayHud), toasts under them.
+local function stack()
+	local ok, hud: any = pcall(require, script.Parent.Parent:FindFirstChild("RacewayHud"))
+	if ok and type(hud) == "table" and hud.layout then
+		pcall(hud.layout)
+	end
+end
+
 local LEVELS = {
 	blue = { "#b9f4ff", "#2fa8e0", "#bff3ff" },
 	amber = { "#ffe9a8", "#f29a1f", "#ffe3a0" },
@@ -41,6 +49,7 @@ function Cards.gauge(parent: Instance): any
 	local word = Ui.text({ Name = "AirWord", Text = "AIR", TextSize = 16, Position = UDim2.fromOffset(0, 17), Size = UDim2.new(1, 0, 0, 18), Stroke = 1.5, ZIndex = 24, Parent = bubble })
 	local number = Ui.text({ Name = "Seconds", Text = "60", TextSize = 36, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 38), Stroke = 2, Shadow = 2, ZIndex = 24, Parent = bubble })
 	local shown, level, k: number = -1, "", -1
+	stack()
 	return {
 		frame = holder,
 		set = function(air: number, filling: boolean, t: number)
@@ -71,6 +80,7 @@ function Cards.gauge(parent: Instance): any
 		end,
 		gone = function()
 			holder:Destroy()
+			stack()
 		end,
 	}
 end
@@ -125,6 +135,55 @@ function Cards.found(parent: Instance): () -> ()
 	end
 	task.delay(7, go)
 	return go
+end
+
+-- A brass gear, drawn flat: ten teeth round a plate, a ring and a boss.
+function Cards.gearPicture(parent: Instance, props: { [string]: any }): any
+	local size = props.Size.X.Offset
+	local holder = Ui.new("Frame", { Name = "GearPicture", BackgroundTransparency = 1 })
+	for key, v in props do
+		holder[key] = v
+	end
+	holder.Parent = parent
+	local mid = UDim2.fromScale(0.5, 0.5)
+	for i = 0, 4 do
+		local tooth = Ui.new("Frame", { Name = "Tooth", AnchorPoint = Vector2.new(0.5, 0.5), Position = mid, Size = UDim2.fromOffset(math.floor(size * 0.17), size), Rotation = i * 36, BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = holder }, { Ui.round(4) })
+		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#ffdf95", "#c08a38"), Parent = tooth })
+	end
+	for z, q in { { at = 0.82, from = "#ffe2a0", to = "#b27f30" }, { at = 0.6, from = "#c99442", to = "#8f6424" }, { at = 0.32, from = "#fff0c4", to = "#d3a04c" } } do
+		local f = Ui.new("Frame", { Name = "GearPlate", AnchorPoint = Vector2.new(0.5, 0.5), Position = mid, Size = UDim2.fromScale(q.at, q.at), BackgroundColor3 = Ui.WHITE, ZIndex = 5 + z, Parent = holder }, { Ui.round() })
+		Ui.new("UIGradient", { Rotation = 60, Color = Ui.seq(q.from, q.to), Parent = f })
+	end
+	return holder
+end
+
+-- "Brass gear": picked up, `n` of four now on Odessa's board.
+function Cards.gear(parent: Instance, n: number): () -> ()
+	local shadow, face = Ui.shadowed({
+		Name = "FathomGear",
+		ZIndex = 42,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 240),
+		Size = UDim2.fromOffset(360, 112),
+		Parent = parent,
+	}, { radius = 18, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
+	Ui.gradient("#1f6a7c", "#0d3444").Parent = face
+	Cards.gearPicture(face, { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(80, 80) })
+	Ui.text({ Name = "GearTitle", Text = "BRASS GEAR!", TextSize = 26, Position = UDim2.fromOffset(108, 20), Size = UDim2.new(1, -120, 0, 30), TextColor3 = Color3.fromHex("#ffe08a"), Stroke = 1.5, Parent = face })
+	Ui.text({ Name = "GearLine", Text = if n >= 4 then "That's all four. The Sea Gate can open" else `{n} of 4 for the Sea Gate`, Body = true, TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(108, 50), Size = UDim2.new(1, -120, 0, 44), Parent = face })
+	stack()
+	if not Motion.reduced() then
+		Motion.pop(shadow)
+	end
+	shadow.Destroying:Connect(function()
+		task.defer(stack)
+	end)
+	task.delay(5.5, function()
+		Motion.out(shadow)
+	end)
+	return function()
+		shadow:Destroy()
+	end
 end
 
 return Cards

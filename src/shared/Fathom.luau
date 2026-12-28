@@ -118,6 +118,12 @@ Fathom.VENTS = {
 	{ id = "east", a = 190, b = 0 },
 	{ id = "fair", a = 400, b = 64 },
 	{ id = "gate", a = 560, b = 0 },
+	-- (In the Glass Roads' courts, shared/FathomGlass.)
+	{ id = "glass2", a = -258, b = -115 },
+	{ id = "glass3", a = -452, b = -185 },
+	{ id = "glass4", a = -258, b = -255 },
+	{ id = "glass5", a = -452, b = -325 },
+	{ id = "glass6", a = -270, b = -346 },
 	{ id = "kelp", a = 250, b = 330 },
 	{ id = "kelp2", a = 500, b = 350 },
 } :: { Vent }
@@ -169,6 +175,12 @@ end
 
 -- Odessa Marlow, the last engineer, in her dome; what she says, a line further each time they talk.
 Fathom.ODESSA_LOOK = { skin = "#a9714b", shirt = "#f0e2c4", pants = "#2f5f66", top = "jacket", coat = "#3f7f86", hair = "bun", hairColour = "#d9d5cc", glasses = true, pose = "wave" }
+local HINTS: { [string]: string } = {
+	glass = "The brass fish over the Glass Roads point where the current's running. Set off when they point your way.",
+	street = "The lantern fish love headlights, if you go slowly. Tuck into an alley when the eel comes by.",
+	trench = "It's black as ink in the Trench. Sound your horn, and the walls will show themselves for a moment.",
+	rising = "Five pumps lift the road to the big wheel, and every one of them moves more than one piece.",
+}
 function Fathom.odessa(s: State, said: number): string
 	local n = Fathom.gears(s)
 	if s.won then
@@ -184,6 +196,12 @@ function Fathom.odessa(s: State, said: number): string
 		"I can drain it, but the Sea Gate's four brass gears washed off: over the glass roads, up Lantern Street, down the Trench and round the big wheel.",
 		"Your car holds a minute of air, and boosting burns it twice as fast. Drive through any stream of bubbles to fill up.",
 	}
+	-- (Then a word on each one still to do.)
+	for _, id in Fathom.GEARS do
+		if not s.gears[id] then
+			table.insert(lines, HINTS[id])
+		end
+	end
 	return lines[(math.max(said, 1) - 1) % #lines + 1]
 end
 
@@ -241,10 +259,11 @@ Fathom.GEARS = { "glass", "street", "trench", "rising" }
 function Fathom.gearKey(id: string): string
 	return "fathom.gear." .. id
 end
+Fathom.LAMP = "fathom.lamp." -- and 1, 2 or 3: Lantern Street's great lamps
 Fathom.WON = "fathom.won"
 Fathom.CATCHES = 3 -- the token's on the line by this catch at the Seaport
 
-export type State = { seen: boolean, token: boolean, paid: boolean, gears: { [string]: boolean }, won: boolean }
+export type State = { seen: boolean, token: boolean, paid: boolean, gears: { [string]: boolean }, lamps: { [number]: boolean }, won: boolean }
 local function has(s: any, key: string): boolean
 	return (tonumber(s and s[key]) or 0) > 0
 end
@@ -253,7 +272,11 @@ function Fathom.fromState(s: any): State
 	for _, id in Fathom.GEARS do
 		gears[id] = has(s, Fathom.gearKey(id))
 	end
-	return { seen = has(s, Fathom.SEEN), token = has(s, Fathom.TOKEN), paid = has(s, Fathom.PAID), gears = gears, won = has(s, Fathom.WON) }
+	local lamps: { [number]: boolean } = {}
+	for k = 1, 3 do
+		lamps[k] = has(s, Fathom.LAMP .. k)
+	end
+	return { seen = has(s, Fathom.SEEN), token = has(s, Fathom.TOKEN), paid = has(s, Fathom.PAID), gears = gears, lamps = lamps, won = has(s, Fathom.WON) }
 end
 -- As one word on the player ("sp" and the gears' first letters), and back.
 function Fathom.encode(s: State): string
@@ -261,6 +284,11 @@ function Fathom.encode(s: State): string
 	for i, id in Fathom.GEARS do
 		if s.gears[id] then
 			out ..= tostring(i)
+		end
+	end
+	for k, c in { "a", "b", "c" } do
+		if s.lamps[k] then
+			out ..= c
 		end
 	end
 	return out
@@ -274,7 +302,8 @@ function Fathom.decode(text: any): State
 	for i, id in Fathom.GEARS do
 		gears[id] = on(tostring(i))
 	end
-	return { seen = on("s"), token = on("t"), paid = on("p"), gears = gears, won = on("w") }
+	local lamps = { on("a"), on("b"), on("c") }
+	return { seen = on("s"), token = on("t"), paid = on("p"), gears = gears, lamps = lamps, won = on("w") }
 end
 function Fathom.gears(s: State): number
 	local n = 0
@@ -282,6 +311,25 @@ function Fathom.gears(s: State): number
 		n += if s.gears[id] then 1 else 0
 	end
 	return n
+end
+
+-- What's next, for the HUD's quest card.
+local LEFT: { [string]: string } = { glass = "the Glass Roads", street = "Lantern Street", trench = "the Trench", rising = "the big wheel" }
+function Fathom.nextLine(s: State): string?
+	if s.won then
+		return nil
+	end
+	local left = {}
+	for _, id in Fathom.GEARS do
+		if not s.gears[id] then
+			table.insert(left, LEFT[id])
+		end
+	end
+	if #left == 0 then
+		return "All four gears are in. The Sea Gate is at the end of the road"
+	end
+	local last = table.remove(left) :: string
+	return `Find the brass {if #left == 0 then "gear" else "gears"}: {if #left == 0 then last else `{table.concat(left, ", ")} and {last}`}`
 end
 
 -- Whether a catch at the Seaport brings the token up: only once they've seen the machine that wants

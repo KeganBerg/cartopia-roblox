@@ -16,6 +16,7 @@ local Places = require(Shared:WaitForChild("FathomPlaces")) :: any
 local CliffLab = require(script.Parent:WaitForChild("CliffLab")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local Farmland = require(script.Parent:WaitForChild("Farmland")) :: any
+local FathomGears = require(script.Parent:WaitForChild("FathomGears")) :: any
 local FathomClient = require(script.Parent:WaitForChild("Fathom")) :: any
 local PastFilm = require(script.Parent:WaitForChild("PastFilm")) :: any
 local QuestFolk = require(script.Parent:WaitForChild("QuestFolk")) :: any
@@ -41,6 +42,7 @@ type Set = {
 	carousel: Built?,
 	motes: Part?,
 	odessa: any,
+	boards: any,
 	said: number,
 	gone: boolean,
 }
@@ -89,6 +91,7 @@ local function build(s: Set)
 		table.insert(s.vents, { at = at, e = e })
 	end
 	pcall(odessa, s)
+	s.boards = FathomGears.boards(f)
 	-- Light coming down.
 	for _, q in Life.SHAFTS do
 		local p = Instance.new("Part")
@@ -289,7 +292,7 @@ function FathomLife.start()
 			local f = Instance.new("Folder")
 			f.Name = "FathomLife"
 			f.Parent = workspace
-			local s: Set = { folder = f, fish = {}, jellies = {}, rays = {}, turtle = nil, vents = {}, wheel = nil, carousel = nil, motes = nil, odessa = nil, said = 0, gone = false }
+			local s: Set = { folder = f, fish = {}, jellies = {}, rays = {}, turtle = nil, vents = {}, wheel = nil, carousel = nil, motes = nil, odessa = nil, boards = nil, said = 0, gone = false }
 			set = s
 			task.spawn(build, s)
 		elseif not now and set then
@@ -299,6 +302,11 @@ function FathomLife.start()
 		end
 	end
 	player:GetAttributeChangedSignal("InFathom"):Connect(moved)
+	player:GetAttributeChangedSignal("FathomState"):Connect(function()
+		if set and set.boards then
+			FathomGears.fill(set.boards)
+		end
+	end)
 	moved()
 	RunService.Heartbeat:Connect(FathomLife.step)
 end

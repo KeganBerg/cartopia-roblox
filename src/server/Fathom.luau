@@ -4,7 +4,8 @@
 -- they've done is kept with the side quests (server/SideQuests).
 --
 --   Fathom  RemoteEvent  client -> server: ("toll", "") at the machine | ("in", "") driven in under
---                        the shutter | ("out", "") back up the tunnel
+--                        the shutter | ("out", "") back up the tunnel | ("gear.<id>") picked one up |
+--                        ("lamp.<k>") lit one of Lantern Street's
 --                        server -> client: (action, result): toll: "need", "paid", "open"; in, out:
 --                        "ok", "car", "no"; token: "ok"
 --   Player attributes: FathomState (Fathom.encode), InFathom (true while they're down there)
@@ -18,6 +19,12 @@ local function shared(name: string): any
 end
 local Fathom = shared("Fathom")
 local Gate = shared("FathomGate")
+local Glass = shared("FathomGlass")
+local Street = shared("FathomStreet")
+
+-- Where each brass gear's picked up (a, b in the town).
+local GEARS: { [string]: { a: number, b: number } } = { glass = Glass.GEAR, street = Street.GEAR }
+local LAMP_GAP = 8 -- seconds between two lamps at the least
 
 local Server = {}
 Server.__index = Server
@@ -27,12 +34,14 @@ local OUT_FOR = 4 -- seconds away from the town before they count as gone
 export type Opts = {
 	sideQuests: any, -- server/SideQuests: state, loaded, mark
 	random: () -> number,
+	now: () -> number, -- seconds
 }
 
 function Server.new(opts: Opts)
 	return setmetatable({
 		opts = opts,
 		inside = {} :: { [number]: boolean },
+		lamped = {} :: { [number]: number }, -- when they last lit a lamp on Lantern Street
 		away = {} :: { [number]: number }, -- since when they've been out of the town
 	}, Server)
 end
@@ -88,6 +97,28 @@ function Server.act(self: any, userId: number, action: string, x: number, z: num
 		self.inside[userId] = true
 		self.away[userId] = nil
 		return "ok"
+	elseif string.sub(action, 1, 5) == "gear." then
+		local id = string.sub(action, 6)
+		local at = GEARS[id]
+		local a, b = Fathom.toTown(x, z)
+		if not at or not self.inside[userId] or s.gears[id] or (a - at.a) ^ 2 + (b - at.b) ^ 2 > 22 ^ 2 then
+			return "no"
+		elseif id == "street" and Street.count(s.lamps) < 3 then
+			return "no"
+		end
+		sq:mark(userId, Fathom.gearKey(id), 1)
+		return "ok"
+	elseif string.sub(action, 1, 5) == "lamp." then
+		local k = tonumber(string.sub(action, 6))
+		local q = if k then Street.KINDS[k] else nil
+		local a, b = Fathom.toTown(x, z)
+		local now = self.opts.now()
+		if not k or not q or not self.inside[userId] or s.lamps[k] or (a - q.a) ^ 2 + (b - q.b) ^ 2 > 80 ^ 2 or now - (self.lamped[userId] or -math.huge) < LAMP_GAP then
+			return "no"
+		end
+		self.lamped[userId] = now
+		sq:mark(userId, Fathom.LAMP .. k, 1)
+		return "ok"
 	elseif action == "out" then
 		local a = Fathom.toTown(x, z)
 		if not self.inside[userId] or not Fathom.near(x, z, 0) or a > Fathom.WAY.dark then
@@ -118,6 +149,7 @@ function Server.gone(self: any, userId: number, x: number, z: number, now: numbe
 end
 
 function Server.forget(self: any, userId: number)
+	self.lamped[userId] = nil
 	self.inside[userId] = nil
 	self.away[userId] = nil
 end
@@ -137,6 +169,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 		random = function(): number
 			return rng:NextNumber()
 		end,
+		now = os.clock,
 	})
 	if not Fathom.OPEN then
 		return self
@@ -150,17 +183,19 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 	-- The unseen floor, so a car can be got out of and called down there.
 	local floor = Instance.new("Folder")
 	floor.Name = "FathomFloor"
-	for _, p in Fathom.bounds() do
-		local part = Instance.new("Part")
-		part.Name = "FathomBound"
-		part.Anchored = true
-		part.Transparency = 1
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Size = Vector3.new(p.w, p.h, p.d)
-		local x, z = Fathom.toWorld(p.a, p.b)
-		part.CFrame = CFrame.new(x, Fathom.Y + p.y, z) * CFrame.Angles(0, 0, -p.tilt)
-		part.Parent = floor
+	for _, list in { Fathom.bounds(), Glass.bounds() } do
+		for _, p in list do
+			local part = Instance.new("Part")
+			part.Name = "FathomBound"
+			part.Anchored = true
+			part.Transparency = 1
+			part.CanTouch = false
+			part.CastShadow = false
+			part.Size = Vector3.new(p.w, p.h, p.d)
+			local x, z = Fathom.toWorld(p.a, p.b)
+			part.CFrame = CFrame.new(x, Fathom.Y + p.y, z) * CFrame.Angles(0, 0, -p.tilt)
+			part.Parent = floor
+		end
 	end
 	floor.Parent = workspace
 

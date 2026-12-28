@@ -137,6 +137,62 @@ if not gate then
 	for _, p in Places.gateDoor() do
 		draw(p, CFrame.new(G.a, Places.GATE_Y, G.b) * CFrame.Angles(0, math.pi / 2, 0), true)
 	end
+	local Glass = emu.require(RS.Shared.FathomGlass)
+	for k in Glass.CROSS do
+		local a, b = Glass.vaneAt(k)
+		for _, p in Glass.vane() do
+			draw(p, CFrame.new(a, Glass.VANE_Y, b), true)
+		end
+	end
+	for _, p in Places.gear(1.25) do
+		draw(p, CFrame.new(Glass.GEAR.a, Glass.GEAR.y, Glass.GEAR.b) * CFrame.Angles(0, 0.5, 0), true)
+	end
+	-- Lantern Street: every shoal in its hole (LIT=1: in their lamps), the eel EEL studs round.
+	local Street = emu.require(RS.Shared.FathomStreet)
+	local lit, T = process.env.LIT ~= nil, tonumber(process.env.T or "20")
+	local run = Street.run(7, if lit then { true, true, true } else {})
+	for k, sh in run.shoals do
+		local mid = Vector3.new(sh.at.a, sh.at.y, sh.at.b)
+		for i = 1, Street.N do
+			local x, y, z, yaw = Street.fishAt(k, i, T, sh.wide)
+			for _, p in Street.fish(k) do
+				draw(p, CFrame.new(mid + Vector3.new(x, y, z)) * CFrame.Angles(0, yaw, 0), true)
+			end
+		end
+		local q = Street.KINDS[k]
+		if lit then
+			for _, p in Street.flame(k) do
+				draw(p, CFrame.new(q.a, 0, q.b), true)
+			end
+		else
+			for _, p in Street.mark(k) do
+				draw(p, CFrame.new(mid + Vector3.new(0, 5.6, 0)) * CFrame.Angles(0, math.atan2(mid.X - eye.X, mid.Z - eye.Z), 0), true)
+			end
+		end
+		local d = (mid - eye).Magnitude
+		table.insert(lights, { d = d - 1000, kind = "PointLight", at = { mid.X, mid.Y, mid.Z }, color = string.sub(q.c, 2), range = if lit then 60 else 26, brightness = 0.7 })
+	end
+	local S0 = tonumber(process.env.EEL or "120")
+	local Eel, home2 = emu.require(Client.FathomStreet), CFrame.new(-Fathom.X, -Fathom.Y, -Fathom.Z)
+	for i = 0, Street.LENGTHS do
+		local frame = home2 * Eel.eelFrame(S0, i)
+		for _, p in if i == 0 then Street.eelHead() else Street.eelBody(i) do
+			draw(p, frame, true)
+		end
+	end
+	-- (GEARS=1: all four in their seats.)
+	if process.env.GEARS then
+		local D, S = Fathom.DOME, Places.SLOTS
+		for i = 0, 3 do
+			local an, a2 = i * math.pi / 2, i * math.pi / 2 + math.pi / 4
+			for _, p in Places.gear(0.88) do
+				draw(p, CFrame.new(D.a + S.u + math.sin(an) * 4.7, S.y + math.cos(an) * 4.7, D.b + S.v - 0.45), true)
+			end
+			for _, p in Places.gear(1.3) do
+				draw(p, CFrame.new(G.a, Places.GATE_Y, G.b) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(math.sin(a2) * Places.GATE_SEATS, math.cos(a2) * Places.GATE_SEATS, -2.9), true)
+			end
+		end
+	end
 	for _, p in Places.sheet() do
 		draw(p, CFrame.new(0, 0, 0), true)
 	end

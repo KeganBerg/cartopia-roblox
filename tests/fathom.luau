@@ -181,6 +181,175 @@ return function(test)
 			assert(y <= want + 0.25 and y > want - 1, `at {a}: {y}, the road's at {want}`)
 		end
 	end)
+	local Glass = require("../src/shared/FathomGlass") :: any
+	-- A car driven at tunnel k's gap, there at server time t0: whether it lands on the far side.
+	-- (speed: 40, or 60 on boost. It leaves the lip going up it, as it would in the game.)
+	local function crosses(k, t0, speed)
+		local q = Glass.CROSS[k]
+		local half = Glass.GAP / 2
+		local x, y, t = -half, Glass.LIP, t0
+		local vy = speed * Glass.LIP / (Glass.EDGE - half)
+		while x < half do
+			local push, held = Glass.push(Glass.MID + x * q.s, q.b, t)
+			vy -= Fathom.GRAVITY / 60
+			if held then
+				vy = math.max(vy, -Glass.SINK)
+			end
+			x += (speed + push * q.s) / 60
+			y += vy / 60
+			t += 1 / 60
+			if y < -7 then
+				return false
+			end
+		end
+		return y > Glass.LAND - 0.6
+	end
+	test("fathom: glass roads: with the current it's over, slack or against it's down, boost or not", function()
+		for k, q in Glass.CROSS do
+			local with = if q.s > 0 then 0 else Glass.PERIOD
+			for t = 2, 15 do
+				assert(crosses(k, with + t, 40) and crosses(k, with + t, 60), `{k} with it at {t}`)
+				assert(not crosses(k, with + Glass.PERIOD + t, 40) and not crosses(k, with + Glass.PERIOD + t, 60), `{k} against it at {t}`)
+			end
+			for _, speed in { 40, 60 } do
+				assert(not crosses(k, with + Glass.PERIOD - 0.3, speed), `{k} slack at {speed}`)
+			end
+		end
+	end)
+	test("fathom: glass roads: they're lifted back onto floor, and every court has air", function()
+		local floor = Glass.bounds()
+		local function stands(a, b)
+			for _, p in floor do
+				if p.h <= 5 and p.y < 5 and math.abs(a - p.a) < p.w / 2 and math.abs(b - p.b) < p.d / 2 then
+					return true
+				end
+			end
+			return false
+		end
+		for k in Glass.CROSS do
+			local at = Glass.back(k)
+			assert(stands(at.a, at.b) and Glass.court(at.a, at.b) == k, k)
+			assert(Glass.fell(Glass.MID, -8, Glass.CROSS[k].b) == k and not Glass.fell(Glass.MID, -8, 0))
+		end
+		for k, q in Glass.COURTS do
+			local n = 0
+			for _, v in Fathom.VENTS do
+				if Glass.court(v.a, v.b) == k then
+					n += 1
+				end
+			end
+			assert(n >= 1 or k == 1, `court {k}`)
+			assert(q.b0 < q.b1)
+		end
+		assert(Glass.court(Glass.GEAR.a, Glass.GEAR.b) == #Glass.COURTS)
+		-- The whole way, waiting a whole turn of the current at every gap, on the air that's there.
+		assert(Glass.PERIOD * 2 < Fathom.TANK)
+	end)
+	test("fathom: a gear's theirs only from where it is, and only once", function()
+		local clock = 0
+		local sq = quests()
+		local s = Server.new({ sideQuests = sq, now = function()
+			return clock
+		end })
+		local Street = require("../src/shared/FathomStreet") :: any
+		local x, z = Fathom.toWorld(Glass.GEAR.a, Glass.GEAR.b)
+		assert(s:act(7, "gear.glass", x, z, true) == "no", "not in the town")
+		s.inside[7] = true
+		assert(s:act(7, "gear.glass", x + 60, z, true) == "no", "too far off")
+		assert(s:act(7, "gear.nothing", x, z, true) == "no")
+		assert(s:act(7, "gear.glass", x, z, true) == "ok")
+		assert(s:act(7, "gear.glass", x, z, true) == "no", "once")
+		assert(Fathom.gears(s:state(7)) == 1)
+		-- Lantern Street's waits for its three lamps, lit one at a time and near by.
+		local gx, gz = Fathom.toWorld(Street.GEAR.a, Street.GEAR.b)
+		assert(s:act(7, "lamp.1", x, z, true) == "no")
+		for k = 1, 3 do
+			assert(s:act(7, "gear.street", gx, gz, true) == "no")
+			assert(s:act(7, `lamp.{k}`, gx, gz, true) == "ok")
+			assert(s:act(7, `lamp.{k % 3 + 1}`, gx, gz, true) == "no", "all at once")
+			clock += 9
+		end
+		assert(Fathom.decode(Fathom.encode(s:state(7))).lamps[3])
+		assert(s:act(7, "gear.street", gx, gz, true) == "ok" and Fathom.gears(s:state(7)) == 2)
+	end)
+	test("fathom: lantern street: a slow car leads a shoal to its lamp; speed or the eel loses it", function()
+		local Street = require("../src/shared/FathomStreet") :: any
+		local seen = {}
+		for uid = 1, 60 do
+			local h = Street.holes(uid)
+			assert(#h == 3 and h[1] ~= h[2] and h[2] ~= h[3] and h[1] ~= h[3])
+			seen[table.concat(h)] = true
+		end
+		local kinds = 0
+		for _ in seen do
+			kinds += 1
+		end
+		assert(kinds > 10, "a player's own order")
+		-- Driven down its alley at `speed`, then up the street behind the eel once it's gone by.
+		local function lead(run, k, waits, speed)
+			local h, q = run.shoals[k].hole, Street.KINDS[k]
+			local side = if h.a > 0 then 1 else -1
+			local car = { a = side * 24, b = h.b, fa = -side, fb = 0, speed = 5 }
+			local got = {}
+			local function tick()
+				local what = Street.step(run, 1 / 30, car)
+				if what then
+					table.insert(got, what)
+				end
+			end
+			for _ = 1, 60 do
+				tick()
+			end
+			if waits then
+				local n = 0
+				while n < 3000 do
+					local e = Street.eelAt(run.eel)
+					if e.y < 20 and e.b > h.b + 30 and e.b < h.b + 60 then
+						break
+					end
+					n += 1
+					tick()
+				end
+				assert(n < 3000)
+			end
+			-- To the street, up it, and round the circle to the lamp.
+			for _, to in { { 0, h.b }, { 0, -346 }, { q.a * 0.55, -384 + (q.b + 384) * 0.55 } } do
+				for _ = 1, 3000 do
+					local da, db = to[1] - car.a, to[2] - car.b
+					local d = math.sqrt(da * da + db * db)
+					if d < 1 then
+						break
+					end
+					car.fa, car.fb, car.speed = da / d, db / d, speed
+					car.a += car.fa * math.min(d, speed / 30)
+					car.b += car.fb * math.min(d, speed / 30)
+					tick()
+				end
+			end
+			for _ = 1, 200 do
+				car.speed = 0
+				tick()
+			end
+			return got
+		end
+		for uid = 1, 24 do
+			local run = Street.run(uid, {})
+			for k = 1, 3 do
+				local got = lead(run, k, true, Street.SLOW)
+				assert(got[1] == "follow" and got[2] == "lit", `{uid} {k} from {run.shoals[k].hole.a},{run.shoals[k].hole.b} at {run.shoals[k].at.a},{run.shoals[k].at.b}: {table.concat(got, " ")}`)
+			end
+			assert(Street.count(run.lit) == 3)
+			local fast = lead(Street.run(uid, {}), 1, true, Street.SLOW * 1.5)
+			assert(fast[2] == "spooked", "boosting loses them")
+		end
+		-- Straight up the middle with the eel coming down it.
+		local run = Street.run(3, {})
+		run.eel = Street.LAP - 40
+		local far = if run.shoals[1].hole.b > -200 then 1 else 2
+		local got = lead(run, far, false, Street.SLOW)
+		assert(got[2] == "eel" or got[3] == "eel", table.concat(got, " "))
+		assert(not Street.scares(100, 40, -246), "an alley's safe")
+	end)
 	test("fathom: whatever swims there keeps to the water: over the roads, under the light, out of the dome", function()
 		local D = Fathom.DOME
 		local function check(name, p)

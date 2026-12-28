@@ -366,7 +366,7 @@ function F.lantern(out: Out, u: number, y: number, v: number, face: number, lit:
 		box(out, "LanternGlow", "Ball", g[1], g[2], g[3], 1.55, 1.55, 1.55, c, "Neon", { lod = "both" })
 		box(out, "LanternBead", "Ball", g[1], g[2] - 0.95, g[3], 0.42, 0.42, 0.42, BRASS, "Metal", { lod = "fine" })
 	end
-	box(out, "LanternCrown", "Ball", u, y + 14.1, v, 1.9, 1.9, 1.9, c, "Neon", { lod = "both", light = if lit then { range = 42, brightness = 1.5, colour = c } else nil })
+	box(out, "LanternCrown", "Ball", u, y + 14.1, v, 1.9, 1.9, 1.9, c, "Neon", { lod = "both", light = if lit then { range = 38, brightness = 0.95, colour = c } else nil })
 	box(out, "LanternSpike", "Ball", u, y + 15.3, v, 0.6, 0.6, 0.6, BRASS, "Metal", { lod = "fine" })
 	box(out, "LanternCup", "Egg", u, y + 13.1, v, 1.7, 0.8, 1.7, BRASS, "Metal", { lod = "near" })
 end
@@ -559,10 +559,8 @@ function F.shop(out: Out, s: any, seed: number)
 			p.room = nil
 			p.m = "SmoothPlastic"
 			local on = hash(seed, math.floor(p.u * 3 + p.y * 7)) < 0.34
-			p.c, p.t = if on then "#ffd890" else "#1c4a58", 0
-			if on then
-				p.m = "Neon"
-			end
+			-- (Lit, but not Neon: a whole street of it washed the shopfronts out to white.)
+			p.c, p.t = if on then "#e9b45e" else "#1c4a58", 0
 		elseif p.n == "ShopPaper" then
 			p.c, p.lamp = shade(s.paint, 0.55), nil
 		elseif p.lamp and p.m == "Neon" then
@@ -600,7 +598,7 @@ end
 -- What's inside a shop, seen through its glass: a counter, shelves, tables gone over, a glow left on.
 function F.shopRoom(out: Out, s: any, seed: number)
 	local W = s.w - 2
-	box(out, "RoomLamp", "Egg", 0, 11.2, 10, 2.6, 1, 2.6, s.neon, "Neon", { lod = "near", light = { range = 30, brightness = 1.3, colour = s.neon } })
+	box(out, "RoomLamp", "Egg", 0, 11.2, 10, 2.6, 1, 2.6, s.neon, "Neon", { lod = "near", light = { range = 24, brightness = 0.6, colour = s.neon } })
 	rod(out, "RoomCord", { 0, 11.6, 10 }, { 0, 16.5, 10 }, 0.16, "#2f3f44", "Metal", { lod = "near" })
 	for e = -1, 1 do
 		box(out, "ShelfEnd", "Block", e * (W - 4) / 2, 5.4, 28, 0.3, 10.8, 1.7, "#6a4a30", "Wood", { lod = "near" })
