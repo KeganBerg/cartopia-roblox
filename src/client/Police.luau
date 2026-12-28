@@ -1006,8 +1006,7 @@ end
 -- driving into them is never their crime.
 local function drove(x: number, z: number, closing: number): number
 	local root = where()
-	local to = if root then Vector3.new(x - root.Position.X, 0, z - root.Position.Z) else Vector3.zero
-	return if to.Magnitude > 0.1 then math.min(closing, lastVel:Dot(to.Unit)) else 0
+	return if root then Chase.own(lastVel.X, lastVel.Z, x - root.Position.X, z - root.Position.Z, closing) else 0
 end
 
 -- A police car hit by the player's car: shoved, and a crime if the player drove into it hard. Not in

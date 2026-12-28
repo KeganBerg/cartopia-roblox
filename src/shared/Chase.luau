@@ -101,6 +101,13 @@ function Chase.bust(fill: number, held: boolean, stars: number, foot: boolean, d
 	return math.max(0, fill - dt / Chase.BREAK_TIME)
 end
 
+-- The player's own part of a bump `closing` studs a second hard: how fast they (going vx, vz) were
+-- driving at what's (dx, dz) away. Someone driving into them is never their crime.
+function Chase.own(vx: number, vz: number, dx: number, dz: number, closing: number): number
+	local dist = math.sqrt(dx * dx + dz * dz)
+	return if dist > 0.1 then math.clamp((vx * dx + vz * dz) / dist, 0, math.max(0, closing)) else 0
+end
+
 -- How much a crime adds to how fed up the police who see it are (1: wanted at once, 0: let go).
 -- "ram" a city car, "walker" someone on foot, "cop" a police car, hit at `speed` studs a second.
 function Chase.crime(kind: string, speed: number): number
