@@ -27,6 +27,14 @@ sign.Parent = gui
 
 local Client = player:WaitForChild("PlayerScripts", 60):WaitForChild("Client", 60)
 local busy, view = false, nil
+-- (A window that isn't in front is held at about 15 frames a second: each reading says which it was.)
+local front, UIS = "not known", game:GetService("UserInputService")
+UIS.WindowFocused:Connect(function()
+	front = true
+end)
+UIS.WindowFocusReleased:Connect(function()
+	front = false
+end)
 RunService:BindToRenderStep("RaceTour", 5000, function(dt)
 	if view then
 		view(dt)
@@ -77,7 +85,7 @@ local function fly(name, seconds, at, fog)
 		sum += t
 	end
 	local slow = times[math.max(1, math.ceil(#times * 0.95))] or 1
-	print(string.format("RACELOG %s frames=%d fps=%.0f slowest5%%=%.0f", name, #times, #times / math.max(sum, 1e-3), 1 / slow))
+	print(string.format("RACELOG %s frames=%d fps=%.0f slowest5%%=%.0f front=%s", name, #times, #times / math.max(sum, 1e-3), 1 / slow, tostring(front)))
 	owner:Destroy()
 end
 

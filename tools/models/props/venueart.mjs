@@ -397,9 +397,16 @@ export function dressStrip(data, model, season) {
 export function farScene(id, season) {
   const sc = new Scene(CUT), winter = season === 'winter'
   const gap = (w) => (a) => { const d = Math.abs(Math.atan2(Math.cos(a), Math.sin(a))); return smooth(w, w + 0.42, d) }
-  const inland = (a) => smooth(-0.5, 0.1, Math.cos(a)) * gap(0.07)(a) // nothing on the sea's side
+  // Nothing on the sea's side: the hills run down to the shore behind the start as they do ahead.
+  const inland = (a) => smooth(-0.5, 0.1, Math.cos(a)) * gap(0.07)(a) * (1 - smooth(2.2, 3, Math.atan2(Math.cos(a), Math.sin(a))))
   const bay = (a) => { const d = Math.atan2(Math.cos(a), Math.sin(a)); return d < -0.02 ? smooth(-0.75, -0.3, d) * smooth(-0.02, -0.12, d) * 0.55 : inland(a) }
   const green = winter ? ['#d9e3e8', '#e3ebef', '#edf2f5'] : ['#7fae5a', '#72a34f', '#679846']
+  // Low ground (and sea, on its side) from past the street's own out to the hills, so no sky shows
+  // between where that ends and their foot.
+  const soil = winter && !['beach', 'desert', 'docks'].includes(id) ? SNOW : { desert: 'Sand|#d9a469', beach: 'Sand|#e9d3a0', snow: SNOW, docks: 'Grass|#86a873' }[id] ?? `Grass|${season === 'fall' ? '#a5a552' : green[0]}`
+  const sea = { beach: 'SmoothPlastic|#2f93b4', docks: 'SmoothPlastic|#357d9b' }[id]
+  const round = Array.from({ length: 49 }, (_, i) => (i / 48) * Math.PI * 2)
+  sc.sheet(round.map((a) => [150, 420, 760, 1240].map((r) => [Math.cos(a) * r, -5, Math.sin(a) * r])), (i) => (sea && Math.cos(round[i] + 0.06) < 0 ? sea : soil), 30)
   if (id === 'desert') {
     ridge(sc, { r: 820, deep: 200, lo: 60, hi: 190, seed: 17, foot: '#c98a5c', bands: ROCK, flat: true, haze: 0.05, tall: gap(0.09) })
     ridge(sc, { r: 1060, deep: 200, lo: 190, hi: 380, seed: 19, foot: '#bf8f78', bands: ['#b27c66', '#a87468', '#ba8a74'], flat: true, haze: 0.2, tall: gap(0.05) })
