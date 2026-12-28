@@ -133,7 +133,8 @@ end
 
 -- ---- A line over the screen's foot --------------------------------------------------------------------
 
--- What to do now, and how it's going, in one short line; nil takes it away.
+-- What to do now, and how it's going, in one short line (32 letters fit; a longer language's takes two);
+-- nil takes it away.
 local word: TextLabel? = nil
 local tint = ""
 function MotorKit.word(text: string?, colour: string?)
@@ -151,7 +152,7 @@ function MotorKit.word(text: string?, colour: string?)
 		if not hud then
 			return
 		end
-		word = Ui.text({ Name = "MotorWord", Text = "", TextSize = 28, Stroke = 3, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 118), Size = UDim2.fromOffset(560, 40), Parent = hud })
+		word = Ui.text({ Name = "MotorWord", Text = "", TextSize = 28, Stroke = 3, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 118), Size = UDim2.fromOffset(560, 40), AutomaticSize = Enum.AutomaticSize.Y, Parent = hud })
 		RacewayHud.layout()
 	end
 	local w = word :: TextLabel

@@ -124,6 +124,7 @@ for _, id in { "none", "some", "all", "map" } do
 			root.AbsoluteSize = Vector2.new(W, H)
 		end)
 		store.useGame.setState({ level = 12 })
+		Ui.topbar = if name == "laptop" then nil else { left = 180, height = 58 }
 		local ctx = { gui = root, open = function() end, toast = function() end }
 		local facts = if id == "some" then { [1] = true, [3] = false } elseif id == "all" then { true, true, true, false } else {}
 		local s = { closing = true, done = { facts[1] ~= nil, facts[2] ~= nil, facts[3] ~= nil, facts[4] ~= nil }, facts = facts, fake = false, out = false, gold = {}, tries = 0 }

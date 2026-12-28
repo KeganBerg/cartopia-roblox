@@ -113,6 +113,7 @@ function MotorBook.card(ctx: any, s: any, a: number, l: number, map: boolean?)
 	local tall = cam ~= nil and cam.ViewportSize.Y > cam.ViewportSize.X
 	local W, H = if tall then 622 else 800, if tall then 754 else 566
 	local overlay, face = Puzzle.card(ctx, W, H)
+	Puzzle.clearTopbar(overlay, W, H)
 	local title = Kit.title(face, "Which one is the fake?", 12, 32)
 	local page = Ui.new("Frame", { Name = "Page", BackgroundTransparency = 1, Position = UDim2.fromOffset(29, 62), Size = UDim2.new(1, -58, 0, H - 146), Parent = face })
 	local closed = false

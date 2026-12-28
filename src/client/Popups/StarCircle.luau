@@ -111,6 +111,26 @@ local function card(ctx: any, w: number, h: number): (TextButton, Frame)
 	return overlay, face
 end
 
+-- On a phone held sideways the card fills the screen's height, and Roblox's own menu and chat buttons
+-- lay over its corner: there it's fitted under the top bar instead, as the menus are.
+local function clearTopbar(overlay: Instance, w: number, h: number)
+	local holder = overlay:FindFirstChild("Fit") :: Frame?
+	local scale = holder and holder:FindFirstChildOfClass("UIScale")
+	local left, bar = Ui.topbarInset()
+	if not holder or not scale or bar <= 0 then
+		return
+	end
+	local hud = Ui.scaleOf(overlay)
+	local view = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize / hud else Vector2.new(1280, 720)
+	local units = bar / hud + 4
+	if (view.X - w * scale.Scale) / 2 >= left / hud + 8 or (view.Y - h * scale.Scale) / 2 >= units then
+		return
+	end
+	scale.Scale = math.min(scale.Scale, (view.Y - units - 12) / h)
+	-- (In the middle of what's under the bar, 4 of it kept for the card's own edge.)
+	holder.Position = UDim2.new(0.5, 0, 0.5, (units - 8) / 2)
+end
+
 -- A line between two points in a frame (px).
 local function segment(parent: Instance, x0: number, y0: number, x1: number, y1: number, w: number, color: Color3, t: number?): Frame
 	local dx, dy = x1 - x0, y1 - y0
@@ -147,6 +167,7 @@ end
 -- (Shared with the other secrets' puzzle cards: Popups/CityKey.)
 StarCircle.holdButton = holdButton
 StarCircle.card = card
+StarCircle.clearTopbar = clearTopbar
 StarCircle.INK, StarCircle.NAVY, StarCircle.LCD, StarCircle.GOLDEN = INK, NAVY, LCD, GOLDEN
 
 -- ---------------------------------------------------------------------------------------------

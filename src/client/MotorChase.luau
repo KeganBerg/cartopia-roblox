@@ -142,7 +142,7 @@ function Chase.step(dt: number, p: Vector3)
 				api.ask("catch")
 			end
 		end
-		MotorKit.word(`Catch {math.min(round, #Ring.CATCHES)} of {#Ring.CATCHES}. Box Pip in with two shutters`, "#ffd97a")
+		MotorKit.word(`Catch {math.min(round, #Ring.CATCHES)} of {#Ring.CATCHES}. Shut both sides`, "#ffd97a")
 	else
 		-- On his stand's spot, facing whoever comes, engine ticking over.
 		place(Halls.PIP.a, Halls.PIP.l, 0, 0.05 + math.abs(math.sin(t * 8)) * 0.06)
