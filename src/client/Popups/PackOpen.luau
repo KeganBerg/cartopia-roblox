@@ -560,7 +560,8 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		titleScale.Scale = lerp(2.2, 1, backOut(ti, 2.2))
 		local bt = seg(t, buttonAt, buttonAt + 0.3)
 		btn.Visible = bt > 0
-		btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2)) * (1 + (if t > buttonAt + 0.6 then math.sin((t - buttonAt - 0.6) * 4) * 0.025 else 0))
+		-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
+		btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
 		if againBtn and againScale then
 			againBtn.Visible = btn.Visible
 			againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
