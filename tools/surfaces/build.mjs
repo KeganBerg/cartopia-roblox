@@ -5,12 +5,26 @@
 //   normal     which way each grain, joint and dent faces, worked out from the surface's height
 //   roughness  where it's worn smooth (shines) and where it's dusty (doesn't)
 //
-//   node tools/surfaces/build.mjs [name...]      writes build/surfaces/<name>-<map>.png
+//   metalness  only on Metal (bare metal, a little duller where it's smudged)
+//   glow       only on Leaves and Fabric, how much light comes through (thin parts more, ribs and
+//              seams less): Roblox has no subsurface scattering, so an emissive mask stands in for it.
+//              Uploaded but not used yet: Rojo 7.4.4 can't write a variant's emissive mask.
+//
+// Writes build/surfaces/<name>-<map>.png and build/surfaces/list.json for tools/models/upload.mjs
+// ("surface:<name>-<map>-<hash>"), then src/materials/Surf*.model.json (in MaterialService) and
+// src/shared/SurfaceSet.luau, which shared/Surfaces reads. A MaterialVariant's maps can't be set by
+// scripts and take IMAGE ids, where an upload gives a decal id, so as with the car paint
+// (tools/paintflake) the image ids are looked up once in Studio: build/surfaces/lookup.luau prints
+// the JSON for tools/surfaces/images.json. Until every picture has one, SurfaceSet.ready is false and
+// the game keeps Roblox's stock materials.
+//
+//   node tools/surfaces/build.mjs
 //
 // Every noise wraps at the picture's edge, so the pictures tile with no seam, and every random is
 // seeded, so they never change by themselves.
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +32,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
 const OUT = join(ROOT, 'build/surfaces')
+const MATERIALS = join(ROOT, 'src/materials')
 const SIZE = 512
 
 const hash = (x, y, seed) => {
@@ -55,7 +70,7 @@ function cells(u, v, n, seed) {
   return [best, id]
 }
 
-// Each surface: studs one picture covers, how deep its relief is drawn, and `at(u, v)` giving a
+// Each surface: the Roblox material it's drawn over (its own name if not given), studs one picture covers, how deep its relief is drawn, and `at(u, v)` giving a
 // spot's height (0 low to 1 high), its shade (times the part's colour) and its roughness.
 export const SURFACES = {
   Brick: {
@@ -124,14 +139,14 @@ export const SURFACES = {
     },
   },
   Metal: {
-    studs: 5, depth: 0.35,
+    metal: 0.6, studs: 5, depth: 0.35,
     at(u, v) {
       const brush = fbm(u, v, 3, 160, 61, 2), smudge = fbm(u, v, 4, 4, 63, 4)
       return { h: 0.5 + brush * 0.2 + smudge * 0.1, c: 0.96 + brush * 0.025 + smudge * 0.04, r: 0.4 + brush * 0.05 + smudge * 0.26 }
     },
   },
   Fabric: {
-    studs: 3, depth: 1.6,
+    glow: true, studs: 3, depth: 1.6,
     at(u, v) {
       const n = 56, a = Math.abs(Math.sin(u * n * Math.PI)), b = Math.abs(Math.sin(v * n * Math.PI)), over = (Math.floor(u * n) + Math.floor(v * n)) % 2
       const th = over ? a * (0.6 + 0.4 * b) : b * (0.6 + 0.4 * a), fold = fbm(u, v, 3, 3, 71, 3)
@@ -140,7 +155,7 @@ export const SURFACES = {
   },
   // Overlapping pointed leaves, each lying its own way with a rib down its middle.
   Leaves: {
-    studs: 4, depth: 6,
+    base: 'Grass', glow: true, studs: 4, depth: 6,
     at(u, v) {
       const n = 13, x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y)
       let top = -1, out = { h: 0.08, c: 0.5, r: 0.95 }
@@ -160,7 +175,7 @@ export const SURFACES = {
     },
   },
   Shingles: {
-    studs: 7, depth: 4,
+    base: 'RoofShingles', studs: 7, depth: 4,
     at(u, v) {
       const rows = 9, across = 7, row = Math.floor(v * rows), f = v * rows - row, x = mod(u * across + (row % 2) * 0.5, across), col = Math.floor(x), g = x - col
       const id = hash(col, row, 91), slot = step(0, 0.05, Math.min(g, 1 - g)), grit = fbm(u, v, 80, 80, 93, 3)
@@ -171,7 +186,7 @@ export const SURFACES = {
 
 const byte = (x) => Math.round(clamp(x) * 255)
 
-// A surface's three maps as raw RGB pictures.
+// A surface's maps as raw RGB pictures.
 export function draw(s) {
   const n = SIZE * SIZE, h = new Float32Array(n), c = new Float32Array(n), r = new Float32Array(n)
   let mean = 0
@@ -191,18 +206,82 @@ export function draw(s) {
     color.fill(byte(c[i] * 0.93 / mean), i * 3, i * 3 + 3)
     roughness.fill(byte(r[i]), i * 3, i * 3 + 3)
   }
-  return { color, normal, roughness }
+  const maps = { color, normal, roughness }
+  if (s.metal) {
+    maps.metalness = Buffer.alloc(n * 3)
+    for (let i = 0; i < n; i++) maps.metalness.fill(byte(s.metal * (1.3 - r[i] * 0.75)), i * 3, i * 3 + 3)
+  }
+  if (s.glow) {
+    maps.glow = Buffer.alloc(n * 3)
+    for (let i = 0; i < n; i++) maps.glow.fill(byte(0.35 + 0.65 * h[i]), i * 3, i * 3 + 3)
+  }
+  return maps
 }
+
+const json = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {})
+const PROP = { color: 'ColorMap', normal: 'NormalMap', roughness: 'RoughnessMap', metalness: 'MetalnessMap' }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sharp = createRequire(process.env.SHARP_FROM ?? join(ROOT, 'tools/models/package.json'))('sharp')
   mkdirSync(OUT, { recursive: true })
-  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SURFACES)
-  for (const name of names) {
-    for (const [map, buf] of Object.entries(draw(SURFACES[name]))) {
-      writeFileSync(join(OUT, `${name}-${map}.png`), await sharp(buf, { raw: { width: SIZE, height: SIZE, channels: 3 } }).png().toBuffer())
+  mkdirSync(MATERIALS, { recursive: true })
+  const assets = json(join(ROOT, 'tools/models/assets.json'))
+  const images = { ...json(join(ROOT, 'tools/models/images.json')), ...json(join(HERE, 'images.json')) }
+  const list = [], drawn = {}
+  for (const [name, s] of Object.entries(SURFACES)) {
+    drawn[name] = {}
+    for (const [map, raw] of Object.entries(draw(s))) {
+      const png = await sharp(raw, { raw: { width: SIZE, height: SIZE, channels: 3 } }).png({ compressionLevel: 9 }).toBuffer()
+      // (Hashed before it's a PNG, so a newer sharp doesn't upload the same picture again.)
+      const key = `${name}-${map}-${createHash('sha1').update(raw).digest('hex').slice(0, 10)}`
+      writeFileSync(join(OUT, `${name}-${map}.png`), png)
+      list.push({ name: key, file: `${name}-${map}.png` })
+      const decal = assets[`surface:${key}`]
+      drawn[name][map] = { key, decal: decal ?? 0, image: images[key] ?? (decal ? images[String(decal)] : undefined) ?? 0 }
     }
   }
-  writeFileSync(join(OUT, 'list.json'), JSON.stringify(Object.fromEntries(names.map((n) => [n, SURFACES[n].studs]))))
-  console.log(`${names.length} surfaces drawn`)
+  writeFileSync(join(OUT, 'list.json'), JSON.stringify(list, null, 1) + '\n')
+
+  const used = Object.values(drawn).flatMap((maps) => Object.entries(maps).filter(([map]) => PROP[map]).map(([, m]) => m))
+  const ready = used.every((m) => m.image)
+  for (const [name, s] of Object.entries(SURFACES)) {
+    const properties = { BaseMaterial: s.base ?? name, StudsPerTile: s.studs }
+    if (ready) for (const [map, m] of Object.entries(drawn[name])) if (PROP[map]) properties[PROP[map]] = `rbxassetid://${m.image}`
+    writeFileSync(join(MATERIALS, `Surf${name}.model.json`), JSON.stringify({ className: 'MaterialVariant', properties, attributes: { Ready: ready } }, null, 2) + '\n')
+  }
+  writeFileSync(join(ROOT, 'src/shared/SurfaceSet.luau'), `--!strict
+-- Generated by tools/surfaces/build.mjs: the game's own surfaces (MaterialVariants in MaterialService),
+-- by the Roblox material each is drawn over, and whether their pictures are all uploaded.
+return {
+	ready = ${ready},
+	variants = {
+${Object.entries(SURFACES).map(([name, s]) => `\t\t${s.base ?? name} = "Surf${name}",`).join('\n')}
+	} :: { [string]: string },
+}
+`)
+
+  // For Studio's command bar (a local copy, edit mode, never saved): looks up the image ids, prints
+  // the JSON for tools/surfaces/images.json and puts the pictures on the variants to look at.
+  const rows = Object.entries(drawn).flatMap(([name, maps]) => Object.entries(maps).filter(([, m]) => m.decal || m.image).map(([map, m]) => `\t{ ${m.decal}, ${m.image}, "Surf${name}", "${PROP[map] ?? ''}", "${m.key}" },`))
+  writeFileSync(join(OUT, 'lookup.luau'), `local InsertService = game:GetService("InsertService")
+local MaterialService = game:GetService("MaterialService")
+local out = {}
+for _, e in {
+${rows.join('\n')}
+} do
+	local image = e[2]
+	if image == 0 then
+		local ok, model = pcall(InsertService.LoadAsset, InsertService, e[1])
+		local decal = ok and model and model:FindFirstChildWhichIsA("Decal", true)
+		image = decal and tonumber(string.match(decal.Texture, "%d+$")) or 0
+	end
+	table.insert(out, string.format('"%s": %d', e[5], image))
+	local v = MaterialService:FindFirstChild(e[3])
+	if v and e[4] ~= "" and image > 0 then
+		v[e[4]] = "rbxassetid://" .. image
+	end
+end
+print("{" .. table.concat(out, ", ") .. "}")
+`)
+  console.log(`${list.length} surface pictures, ${ready ? 'all ready' : `${used.filter((m) => !m.image).length} still need image ids`}`)
 }
