@@ -65,9 +65,13 @@ export type Layout = { week: number, gallery: string, g: any, gems: { [string]: 
 local ARC = { -4.6, 0, 4.6 } -- the three over a hop, about its middle
 local CLEAR = 20 -- nothing on the rails this near a hop's middle
 
-local function lay(e: any, r: () -> number): { Gem }
+local function lay(e: any, r: () -> number, first: boolean): { Gem }
 	local hops: { { s: number, gap: boolean } } = {}
 	local shut: { { number } } = {} -- where nobody should have to hop
+	-- (Setting off, before they've looked round: none to hop for.)
+	if first then
+		table.insert(shut, { 0, 62 })
+	end
 	for _, q in e.things do
 		if q.k == "gap" then
 			table.insert(hops, { s = (q.s + q.e) / 2, gap = true })
@@ -272,7 +276,7 @@ function Rush.layout(week: number): Layout
 	r()
 	local l: Layout = { week = week, gallery = id, g = g, gems = {}, best = 0, goals = {}, many = 0 }
 	for _, name in g.order do
-		l.gems[name] = lay(g.edges[name], r)
+		l.gems[name] = lay(g.edges[name], r, g.edges[name].id == g.first)
 		l.many += #l.gems[name]
 	end
 	l.best = best(l)
