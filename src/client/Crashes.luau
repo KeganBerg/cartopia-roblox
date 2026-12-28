@@ -35,6 +35,7 @@ local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
 local Wanted = require(script.Parent:WaitForChild("Wanted"))
+local Knocks = require(script.Parent:WaitForChild("Knocks"))
 
 local Crashes = {}
 
@@ -57,6 +58,7 @@ local PLAYER_WEIGHT = 1.5 -- the player's car counts as this much heavier than i
 local MAX_PUSH = 40 -- the most another player's car can change this car's speed in one bump
 local NEAR = 30 -- studs between middles worth checking for a hit
 local SEEN = 420 -- studs: a wreck this near and on screen doesn't vanish
+local SWEEP = 300 -- studs: other players' (and police) cars this near the camera knock street things over
 local PUSHED = 4 -- studs a second: a knocked car slower than this doesn't knock others on
 
 type Shape = { cx: number, cz: number, hl: number, hw: number, scale: number }
@@ -330,8 +332,8 @@ end
 
 -- The solid things a car's box overlaps, standing taller than a kerb (a parked car, a lamp post, a
 -- hydrant, a wall), each part as a box. Ramps and anything tilted are left out (cars drive up
--- those), and so are the ground, kerbs and the traffic.
-local function solids(box: Crash.Box, floor: number): ({ Crash.Box }, { Model })
+-- those), and so are the ground, kerbs and the traffic. The third list is each box's part.
+local function solids(box: Crash.Box, floor: number): ({ Crash.Box }, { Model }, { BasePart })
 	local o = overlap or OverlapParams.new()
 	overlap = o
 	o.FilterType = Enum.RaycastFilterType.Exclude
@@ -343,6 +345,7 @@ local function solids(box: Crash.Box, floor: number): ({ Crash.Box }, { Model })
 	local found = workspace:GetPartBoundsInBox(cf, Vector3.new(box.hw * 2 + 0.4, 2.2, box.hl * 2 + 0.4), o)
 	local out: { Crash.Box } = {}
 	local cars: { Model } = {}
+	local parts: { BasePart } = {}
 	for _, p in found do
 		local m = p:FindFirstAncestorOfClass("Model")
 		if m and traffic[m] then
@@ -380,8 +383,25 @@ local function solids(box: Crash.Box, floor: number): ({ Crash.Box }, { Model })
 			f, hl, hw = Y, sz.Y / 2, sz.X / 2
 		end
 		table.insert(out, Crash.box(pc.X, pc.Z, f.X, f.Z, hl, hw))
+		table.insert(parts, p)
 	end
-	return out, cars
+	return out, cars, parts
+end
+
+-- Whether a car whose speed is `body`'s goes through what it's touching (part): a bin, a bench or
+-- a lamp it knocks over (client/Knocks), for a little of its speed. False: it's stopped by it.
+local function flattens(part: BasePart, body: Crash.Body): boolean
+	-- (Knocked already this frame, with another part of it.)
+	if not part.CanCollide then
+		return true
+	end
+	local lose = Knocks.hit(part, Vector3.new(body.vx, 0, body.vz))
+	if not lose then
+		return false
+	end
+	body.vx *= 1 - lose
+	body.vz *= 1 - lose
+	return true
 end
 
 -- A parked car in a racer's way: not solid (on this screen) till the race is over.
@@ -480,7 +500,7 @@ end
 -- there, bouncing off a little.
 local function unstick(k: Knock)
 	local kb = knockBox(k)
-	local walls, cars = solids(kb, k.pos.Y)
+	local walls, cars, parts = solids(kb, k.pos.Y)
 	for _, m in cars do
 		local o = wake(m)
 		if o and o ~= k then
@@ -488,9 +508,9 @@ local function unstick(k: Knock)
 		end
 	end
 	kb = knockBox(k)
-	for _, w in walls do
+	for n, w in walls do
 		local hit = Crash.hit(kb, w)
-		if hit then
+		if hit and not flattens(parts[n], k.body) then
 			Crash.bump(kb, k.body, w, table.clone(STILL), hit, 0.2)
 			k.pos -= Vector3.new(hit.nx * hit.depth, 0, hit.nz * hit.depth)
 			k.body.w *= 0.6
@@ -573,7 +593,7 @@ local function prepare(dt: number)
 		-- Parked cars, lamp posts, hydrants and walls: it stops against them instead of driving into
 		-- them (off the stunt park's ramps and loop, which carry the car themselves).
 		if CarDrive.hooks == nil then
-			local walls, cars = solids(mine.box, mine.floor)
+			local walls, cars, parts = solids(mine.box, mine.floor)
 			for _, m in cars do
 				if passing then
 					ease(m)
@@ -584,10 +604,18 @@ local function prepare(dt: number)
 					hitKnock(mine, true, k, `parked:{m:GetAttribute("CrashId")}`)
 				end
 			end
-			for _, w in walls do
+			for n, w in walls do
 				local hit = Crash.hit(mine.box, w)
 				if hit then
 					local before = table.clone(mine.body)
+					if flattens(parts[n], mine.body) then
+						local dvx, dvz = mine.body.vx - before.vx, mine.body.vz - before.vz
+						if dvx ~= 0 or dvz ~= 0 then
+							CarDrive.knock(dvx, dvz)
+							felt(8 + math.sqrt(dvx * dvx + dvz * dvz))
+						end
+						continue
+					end
 					local closing, slide = Crash.bump(mine.box, mine.body, w, table.clone(STILL), hit, 0.2)
 					takeHit(before, mine.body, hit, hit.depth, nil)
 					felt(math.max(closing, slide * 0.2))
@@ -596,6 +624,21 @@ local function prepare(dt: number)
 		end
 		-- (Against the traffic, the player's car counts a little heavier: it shoves cars aside.)
 		mine.body.m *= PLAYER_WEIGHT
+	end
+	-- Other players' cars (and the police's) flatten the street's small things too, as seen here.
+	local cam = workspace.CurrentCamera
+	if cam then
+		local eye = cam.CFrame.Position
+		for _, o in others do
+			if (o.at - eye).Magnitude < SWEEP and o.body.vx * o.body.vx + o.body.vz * o.body.vz > 100 then
+				local walls, _, parts = solids(o.box, o.floor)
+				for n, w in walls do
+					if parts[n].CanCollide and Crash.hit(o.box, w) then
+						Knocks.hit(parts[n], Vector3.new(o.body.vx, 0, o.body.vz))
+					end
+				end
+			end
+		end
 	end
 	-- The knocked cars slide, spin and hop on.
 	if next(knocked) == nil then

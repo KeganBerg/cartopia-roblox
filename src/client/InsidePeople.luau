@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InView = require(script.Parent:WaitForChild("InView"))
+local Knocks = require(script.Parent:WaitForChild("Knocks"))
 local PastWear = require(script.Parent:WaitForChild("PastWear")) :: any
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Past = require(Shared:WaitForChild("Past")) :: any
@@ -20,11 +21,12 @@ local InsidePeople = {}
 
 local NEAR = 90 -- posed (and shown) this close to the camera
 local MOST = 6 -- people in one shop or floor at most
+local LEAP = 0.4 -- seconds to jump clear of a stall a car's knocked over
 local CLUE_ROOM = 7 -- no sitting this close to one of 1955's clues
 local MOST_LOW = 2 -- ... on phones and low graphics
 
-type Who = { fig: any, base: CFrame, role: string, sit: boolean, phase: number, shown: boolean }
-type Group = { model: Instance, people: { Who }, at: Vector3 }
+type Who = { fig: any, base: CFrame, role: string, sit: boolean, phase: number, shown: boolean, stall: string?, clear: CFrame?, out: number }
+type Group = { model: Instance, people: { Who }, at: Vector3, reach: number }
 
 local groups: { Group } = {}
 
@@ -174,10 +176,19 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 			sit = sit,
 			phase = hash(seed, 100 + i) * 20,
 			shown = true,
+			-- (At a stall a car can knock over, shared/Metro: where they jump clear to.)
+			stall = sp.stall,
+			clear = if sp.leap then frame * CFrame.new(sp.a + sp.leap[1], y, sp.b + sp.leap[2]) * CFrame.Angles(0, sp.turn, 0) else nil,
+			out = 0,
 		})
 	end
 	if #people > 0 then
-		table.insert(groups, { model = model, people = people, at = frame.Position })
+		-- (A city block's sellers and road workers stand out at its kerbs, far from its middle.)
+		local reach = 0
+		for _, w in people do
+			reach = math.max(reach, (w.base.Position - frame.Position).Magnitude)
+		end
+		table.insert(groups, { model = model, people = people, at = frame.Position, reach = reach })
 	end
 	-- The seats nobody's in are yours: E to sit, jump to get up.
 	-- (Not the stools at one of 1955's clues, whose own button must be the one that shows: shared/PastPlaces.)
@@ -209,6 +220,20 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 			InsidePeople.seat(model, frame * CFrame.new(sp.a, sp.seat - 0.1, sp.b) * CFrame.Angles(0, sp.turn + math.pi, 0))
 		end
 	end
+end
+
+-- Where someone stands this frame: on their spot, or clear of their stall while it's knocked over
+-- (client/Knocks), a hop between the two.
+local function standAt(w: Who, dt: number): CFrame
+	local clear = w.clear
+	if not clear or not w.stall then
+		return w.base
+	end
+	w.out = math.clamp(w.out + (if Knocks.down(w.stall) then dt else -dt) / LEAP, 0, 1)
+	if w.out == 0 then
+		return w.base
+	end
+	return w.base:Lerp(clear, w.out) + Vector3.new(0, math.sin(w.out * math.pi) * 1.5, 0)
 end
 
 local LEGS_SIT = { { -math.pi / 2, math.pi / 2 }, { -math.pi / 2, math.pi / 2 } }
@@ -257,6 +282,13 @@ local function poseOf(w: Who, t: number): any
 		arms[1] = CFrame.Angles(0, 0, -0.1)
 		arms[2] = CFrame.Angles(-reach, 0, 0) * CFrame.Angles(0, 0, 0.1)
 	end
+	if w.out > 0 then
+		-- Jumping clear: both hands thrown up, coming down again after.
+		local up = math.sin(math.min(w.out, 1) * math.pi * 0.5) * (if w.out < 1 then 1 else 0.35)
+		for i, s in { -1, 1 } do
+			arms[i] = CFrame.Angles(-2.3 * up, 0, 0) * CFrame.Angles(0, 0, s * 0.15)
+		end
+	end
 	return {
 		hip = if w.sit then TownLife.SIT_HIP else TownLife.LEG,
 		lean = lean,
@@ -282,7 +314,7 @@ function InsidePeople.once(eye: Vector3)
 end
 
 function InsidePeople.start()
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		if #groups == 0 then
 			return
 		end
@@ -302,13 +334,13 @@ function InsidePeople.start()
 				table.remove(groups, gi)
 				continue
 			end
-			local near = (g.at - eye).Magnitude < NEAR + 40
+			local near = (g.at - eye).Magnitude < NEAR + 40 + g.reach
 			local away = InsidePeople.away[g.model] == true
 			for _, w in g.people do
 				if near and not (away and not w.sit) and (w.base.Position - eye).Magnitude < NEAR then
 					-- (They stay on their spot: out of view, they just hold still.)
 					if not w.shown or see(w.base.Position, 6 + InView.SHADOW) then
-						TownLife.pose(w.fig, w.base, poseOf(w, t), eye, list, cfs)
+						TownLife.pose(w.fig, standAt(w, dt), poseOf(w, t), eye, list, cfs)
 						w.shown = true
 					end
 				elseif w.shown then
