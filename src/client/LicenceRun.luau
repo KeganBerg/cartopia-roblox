@@ -318,7 +318,7 @@ local function result(e: any)
 			end },
 		})
 		Sfx.win()
-		task.delay(0.25, function()
+		task.delay(0.5, function() -- (as the badge lands)
 			local at = Juice.centerOf(badge)
 			if at then
 				Juice.confetti(at, { count = 50, power = 1 })
@@ -335,6 +335,7 @@ local function result(e: any)
 		})
 		Sfx.lose()
 	end
+	;(require(script.Parent.WinScreen) :: any).reveal(face, { head = { badge } })
 end
 
 -- ── The run ─────────────────────────────────────────────────────────────────────────────────
@@ -429,5 +430,6 @@ function LicenceRun.start()
 end
 
 LicenceRun._onEvent = onEvent
+LicenceRun._result = result
 
 return LicenceRun

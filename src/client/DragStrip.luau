@@ -29,6 +29,9 @@ local VenueDress = require(script.Parent.VenueDress)
 local Detail = require(script.Parent.Detail) :: any
 local Snapshot = require(script.Parent.Snapshot)
 local Mastery = require(script.Parent.Mastery)
+local Motion = require(script.Parent.Motion)
+local WinScreen = require(script.Parent.WinScreen) :: any
+local FinishFilm = require(ReplicatedStorage.Shared:WaitForChild("FinishFilm")) :: any
 local TownCamera = require(script.Parent.TownCamera)
 local DayNight = require(script.Parent.DayNight)
 local RaceMusic = require(script.Parent.Sounds.Race)
@@ -342,10 +345,6 @@ local function placeCar(model: string, job: Paint.Job, hat: any, mods: { string 
 		back = math.max(0, ORIGIN.Z - (box.Position.Z - size.Z / 2))
 	end
 	return m, flame, trail, smoke, back
-end
-
-local function money(n: number): string
-	return `🪙 {Ui.commas(n)}`
 end
 
 -- A button on the result card: its words, its colour, and what it does once the race screen
@@ -676,6 +675,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local counting = false -- the countdown is running (after a moment to see the street)
 	local held: InputObject? = nil
 	local spaceHeld = false
+	local filmT: number? = nil -- seconds since I crossed the line
+	local hurry = false -- tapped since: straight to the result
 	local function pressDown()
 		if not counting or r.done or r.me.finished ~= nil then
 			return
@@ -733,6 +734,10 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 	end))
 	table.insert(conns, UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		-- (Not the last taps on SHIFT, which land as the car crosses the line.)
+		if filmT and filmT > 0.6 and (isPress(input) or input.KeyCode == Enum.KeyCode.Space) then
+			hurry = true
+		end
 		if processed then
 			return
 		end
@@ -756,6 +761,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		camBtn.Visible = false
 		camFlash.Visible = false
 	end
+	local stage: any = nil -- the win screen (client/WinScreen)
 	local function showResult(res: any)
 		clearTop()
 		local won = res.won
@@ -767,74 +773,50 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		else
 			Sfx.lose()
 		end
-		local overlay = Ui.new("Frame", { Name = "Result", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#0a1630"), BackgroundTransparency = 0.45, ZIndex = 45, Parent = screen })
-		local shadow, card = Ui.shadowed({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 470), Parent = overlay }, { radius = 24, stroke = 4, drop = 8, color = Ui.SHEET })
-		local _ = shadow
+		local margin = if res.theirTime < math.huge then math.abs(res.theirTime - res.myTime) else nil
+		local heading = (ex.heading and ex.heading(res)) or (if won then "YOU WIN!" elseif margin and margin < 0.3 then "SO CLOSE!" else "OUTRUN!")
+		local s = WinScreen.open({
+			parent = screen,
+			size = Vector2.new(screen.Size.X.Offset, screen.Size.Y.Offset),
+			won = won == true,
+			heading = heading,
+			sub = `{if won then `You beat {rival.name}` else `{rival.name} took it`}{if margin then string.format(" by %.2fs", margin) else ""}`,
+			stars = if won and type(res.stars) == "number" then res.stars else nil,
+		})
+		stage = s
 		-- A won race's postcard (the web's SnapshotButton).
 		if won then
-			Snapshot.button(card, overlay, screen, `🏆 Beat {rival.name}`)
+			s:corner(Snapshot.button(s.card, s.overlay, screen, `🏆 Beat {rival.name}`))
 		end
-		local function line(text: string, y: number, size: number, color: Color3?, props: { [string]: any }?)
-			local p: { [string]: any } = { Text = text, TextSize = size, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, size + 6), TextColor3 = color or Ui.INK, Parent = card }
-			for k, v in (props or {}) :: { [string]: any } do
-				p[k] = v
-			end
-			return Ui.text(p)
-		end
-		local margin = if res.theirTime < math.huge then math.abs(res.theirTime - res.myTime) else nil
-		line(ex.icon or (if won then "🏆" else "🏁"), 14, 54)
-		local heading = (ex.heading and ex.heading(res)) or (if won then "YOU WIN!" elseif margin and margin < 0.3 then "SO CLOSE!" else "OUTRUN!")
-		line(heading, 76, 40, if won then Color3.fromHex("#2e7d32") else Color3.fromHex("#c62828"), { Stroke = 0 })
-		line(`{if won then `You beat {rival.name}` else `{rival.name} took it`}{if margin then string.format(" by %.2fs", margin) else ""}`, 122, 17, Ui.MUTED, { Body = true })
-		local y = 150
+		s:versus({ { name = "You", time = res.myTime, won = won }, { name = rival.name, time = res.theirTime, won = not won } })
 		-- What the rival says about it (Rivals.tsx RivalResult's bubble).
 		local quote = ex.quote and ex.quote(res)
 		if quote then
-			local bubble = Ui.new("Frame", { Position = UDim2.fromOffset(30, y), Size = UDim2.new(1, -60, 0, 34), BackgroundColor3 = Ui.WHITE, Parent = card }, { Ui.corner(12), Ui.stroke(2, Ui.LINE) })
-			Ui.text({ Text = quote, Body = true, TextSize = 14, TextWrapped = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = bubble })
-			y += 44
+			s:quote(quote)
 		end
-		if won and type(res.stars) == "number" then
-			line(string.rep("★", res.stars) .. string.rep("☆", 3 - res.stars), y, 30, Color3.fromHex("#ffb300"))
-			y += 38
-		end
-		-- Both times, the winner's in green.
-		local times = Ui.new("Frame", { Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -40, 0, 56), BackgroundTransparency = 1, Parent = card }, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center }),
-		})
-		local rows: { { any } } = { { "You", res.myTime, won }, { rival.name, res.theirTime, not won } }
-		for i, t in rows do
-			local box = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(0.5, -5, 1, 0), BackgroundColor3 = if t[3] then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = times }, { Ui.corner(12), Ui.stroke(2, if t[3] then Color3.fromHex("#43a047") else Ui.EDGE) })
-			Ui.text({ Text = t[1], Body = true, TextSize = 16, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 4), TextColor3 = Ui.MUTED, Parent = box })
-			local secs: number = t[2]
-			Ui.text({ Text = if secs < math.huge then string.format("%.2fs", secs) else "DNF", TextSize = 22, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 24), TextColor3 = Ui.INK, Parent = box })
-		end
-		y += 66
 		-- How the run went: launch, perfect shifts, top speed.
 		local launch = res.launch or ""
 		local launchWord = if launch:sub(1, 7) == "PERFECT" then "Perfect" elseif launch:sub(1, 4) == "Good" then "Good" elseif launch:sub(1, 5) == "WHEEL" then "Spin" else "Bogged"
-		line(`Launch {launchWord}   Perfect {res.perfect}/{math.max(res.shifts, 1)}   Top {race.kmh(res.top)} km/h`, y, 17, Ui.MUTED, { Body = true })
-		y += 30
-		local coins = res.coins or 0
-		-- (No coins line on a race that pays none, the weekly boss's.)
-		local loot = if coins < 0 then `-{money(-coins)}` elseif coins > 0 then `+{money(coins)}` else ""
-		if (res.bucks or 0) > 0 then
-			loot ..= `   💎 +{res.bucks}`
-		end
-		if (res.trophies or 0) > 0 then
-			loot ..= `   🏆 +{res.trophies}`
-		end
-		if (res.xp or 0) > 0 then
-			loot ..= `   ⭐ +{res.xp} XP`
+		-- (Left out beside a big prize, so the panel stays readable on a phone.)
+		if not (res.mastery or res.paint) then
+			s:stats({
+				{ icon = "🚦", text = launchWord },
+				{ icon = "⚙️", text = `{res.perfect}/{math.max(res.shifts, 1)}` },
+				{ icon = "💨", text = `{race.kmh(res.top)} km/h` },
+			})
 		end
 		if ex.view then
-			y = ex.view(card, res, y)
+			s:custom("Extra", function(f, y)
+				return (ex.view :: any)(f, res, y)
+			end)
 		end
-		-- A solo run pays nothing, so it shows no loot.
-		if coins ~= 0 or (res.bucks or 0) > 0 or (res.trophies or 0) > 0 or (res.xp or 0) > 0 then
-			line((string.gsub(loot, "^%s+", "")), y, 22, Ui.INK)
-			y += 40
-		end
+		-- (A solo run pays nothing, and the weekly boss no coins: no tile for those.)
+		s:loot({
+			{ pic = "coin", value = res.coins or 0 },
+			{ pic = "bucks", value = res.bucks or 0 },
+			{ pic = "trophy", icon = "🏆", value = res.trophies or 0 },
+			{ pic = "xp", icon = "⭐", value = res.xp or 0, words = " XP" },
+		})
 		-- A paint rival's colour, won (PaintRivals.tsx PaintPrizePopup).
 		if res.paint then
 			local name = "Paint"
@@ -843,35 +825,40 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 					name = p.name
 				end
 			end
-			local row = Ui.new("Frame", { Name = "PaintPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(300, 34), BackgroundColor3 = Ui.WHITE, Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
-			Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex(res.paint), Parent = row }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
-			Ui.text({ Text = `{name} unlocked`, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -50, 1, 0), Parent = row })
-			y += 44
+			s:custom("Paint", function(f, y)
+				local words = `{name} unlocked`
+				local w = 74 + Ui.textWidth(words, 24)
+				local row = Ui.new("Frame", { Name = "PaintPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 48), BackgroundColor3 = Ui.WHITE, Parent = f }, { Ui.corner(16), Ui.stroke(3, Color3.fromHex("#ffb300")) })
+				Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.fromHex(res.paint), Parent = row }, { Ui.round(), Ui.stroke(2.5, Ui.LINE) })
+				Ui.text({ Text = words, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -56, 1, 0), Parent = row })
+				return y + 58
+			end)
 		end
 		-- What the race unlocked in mastery (ClassCups.tsx MasteryPrizePopup).
 		if res.mastery then
-			y = Mastery.prize(card, res.mastery, y)
+			s:custom("Mastery", function(f, y)
+				return Mastery.prize(f, res.mastery, y)
+			end)
 		end
 		if not won and rival.pi > spec.myPi then
-			line(`Your PI {spec.myPi} < their PI {rival.pi}. Upgrade your car in the Garage.`, y, 16, Color3.fromHex("#c62828"), { Body = true })
-			y += 24
+			s:hint(`Your PI {spec.myPi} < their PI {rival.pi}. Upgrade your car in the Garage.`)
 		end
-		local buttons: { Button } = (ex.buttons and ex.buttons(res)) or { { text = if won then "Collect" else "Back" } }
-		local row = Ui.new("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.new(1, -40, 0, 50), BackgroundTransparency = 1, Parent = card }, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-		})
-		for i, b in buttons do
-			local w = if #buttons == 1 then 200 else math.floor((380 - 10 * (#buttons - 1)) / #buttons)
-			local _s, face = Ui.buy({ LayoutOrder = i, Size = UDim2.fromOffset(w, 50), Parent = row }, b.text, b.kind or "green", function()
-				if b.go then
-					leave(b.go)
-				else
-					close()
-				end
-			end, if #buttons == 1 then 22 else 16)
-			face.Name = `Button{i}`
+		local list = {}
+		for _, b in (ex.buttons and ex.buttons(res)) or ({ { text = if won then "Collect" else "Back" } } :: { Button }) do
+			table.insert(list, {
+				text = b.text,
+				kind = b.kind,
+				go = function()
+					if b.go then
+						leave(b.go)
+					else
+						close()
+					end
+				end,
+			})
 		end
-		shadow.Size = UDim2.fromOffset(420, y + 84)
+		s:buttons(list)
+		s:play()
 	end
 
 	local function showFailed(why: string)
@@ -909,10 +896,41 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		return ro.z
 	end
+	-- The finish, filmed (shared/FinishFilm; filmT above): whether I was first, how each car brakes from there, and how far the camera has moved over for the win screen.
+	local filming = Motion.live() or WinScreen.previewAt ~= nil
+	local filmWon = false
+	local brakes: { any } = { nil, nil }
+	local brakeT = { 0, 0 }
+	local aside = 0
 	local function coast(dt: number, th: any)
+		if r.me.finished ~= nil then
+			if not filmT then
+				filmT = 0
+				filmWon = th.finished == nil or (not live and th.finished > r.me.finished)
+			else
+				filmT = (filmT :: number) + dt
+			end
+		end
 		for i, racer in { r.me, th } do
 			local ro = runOut[i]
-			if racer.finished ~= nil and ro.z < len + runOutLen then
+			-- (On the real Dragway the strip's own run-out is short: braking there is as it was.)
+			if filming and not drag then
+				if racer.finished ~= nil then
+					local b = brakes[i]
+					if not b then
+						local room = runOutLen * 0.92
+						if i == 2 and brakes[1] then
+							-- Second home: it pulls up well short of the winner's slide.
+							room = math.max(25, brakes[1].length - 45)
+						end
+						b = FinishFilm.run(ro.v, room, if i == 1 and not filmWon then 1.1 else 1.3)
+						brakes[i] = b
+					end
+					brakeT[i] += dt
+					local z, v = FinishFilm.at(b, brakeT[i])
+					ro.z, ro.v = len + z, v
+				end
+			elseif racer.finished ~= nil and ro.z < len + runOutLen then
 				local left = math.max(1, len + runOutLen * 0.92 - ro.z)
 				ro.v = math.max(0, ro.v - (ro.v * ro.v) / (2 * left) * dt)
 				ro.z = math.min(len + runOutLen, ro.z + ro.v * dt)
@@ -955,6 +973,15 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		local mz, tz = carZ(1, me), carZ(2, th)
 		local meAt, themAt = FRAME * CFrame.new(meX, 0, mz), FRAME * CFrame.new(themX, 0, tz)
+		-- A win ends in a slide: the nose comes round, away from the camera, the tyres smoking. (A loss
+		-- rolls to a stop at a slight angle.)
+		local sliding = false
+		if filmT and brakes[1] then
+			local k, smoking = FinishFilm.slide(brakes[1], filmT)
+			local out = if meX > 0 then 1 else -1
+			sliding = smoking and filmWon
+			meAt = FRAME * CFrame.new(meX - out * FinishFilm.TUCK * k, 0, mz) * CFrame.Angles(0, -out * math.rad(if filmWon then FinishFilm.SLIDE else FinishFilm.SLANT) * k, 0)
+		end
 		meModel:PivotTo(meAt)
 		themModel:PivotTo(themAt)
 		if meRig then
@@ -972,7 +999,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		meTrail.Enabled = me.burning == true
 		themFlame.CFrame = FRAME * CFrame.new(themX, 0.5, tz - themBack)
 		themTrail.Enabled = th.burning == true
-		;(meSmoke.Parent :: BasePart).CFrame = FRAME * CFrame.new(meX, 0.6, mz - 9 * CAR_SCALE)
+		;(meSmoke.Parent :: BasePart).CFrame = meAt * CFrame.new(0, 0.6, (if sliding then -6 else -9) * CAR_SCALE)
 		;(themSmoke.Parent :: BasePart).CFrame = FRAME * CFrame.new(themX, 0.6, tz - 9 * CAR_SCALE)
 		-- On the Dragway, my real car keeps pace down my lane (everyone else's view of the race),
 		-- and the real cars stay hidden behind the race's own.
@@ -986,7 +1013,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		showReal(false)
 		local t = DragRace.time(r)
-		meSmoke.Enabled = r.spin or (me.launched and t < 0.6)
+		meSmoke.Enabled = r.spin or (me.launched and t < 0.6) or sliding
 		themSmoke.Enabled = th.launched and t < 0.6
 
 		-- The chase camera, off my rear bumper (RaceScene's chase view).
@@ -1024,9 +1051,33 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 				glide = nil
 			end
 		end
+		-- Over the line: the finish shots, then the car held in the free part of the picture beside
+		-- the win screen. (Reduced Motion keeps the chase till the result, then one still shot.)
+		local shotAt: CFrame? = nil
+		if filmT and (filming or stage) then
+			local out = if meX > 0 then 1 else -1
+			local shot, fx, fy, fz, filmFov = FinishFilm.camera(if filming then filmT else 60, filmWon and not drag, out, brakes[1] ~= nil)
+			local from = Vector3.new(fx, fy, fz)
+			if shot > 0 then
+				if stage then
+					aside = if filming and WinScreen.previewAt == nil then math.min(1, aside + dt / 0.8) else 1
+				end
+				local vp = cam.ViewportSize
+				local place = WinScreen.layout(vp)
+				local w = WinScreen.smooth(aside)
+				local car = FRAME:PointToObjectSpace(meAt.Position) + Vector3.new(0, 3, 0)
+				pos, fov = car + from, filmFov
+				look = car
+				-- (An upright phone's picture is narrow: stood further back, the car fits its width.)
+				if vp.X < vp.Y then
+					pos = car + from * 1.7
+				end
+				shotAt = WinScreen.frame(FRAME * pos, FRAME * car, fov, vp.X / math.max(1, vp.Y), place.carX * w, place.carY * w)
+			end
+		end
 		camPos, lastAt = pos, look
 		cam.FieldOfView = fov
-		cam.CFrame = CFrame.lookAt(FRAME * pos, FRAME * look)
+		cam.CFrame = shotAt or CFrame.lookAt(FRAME * pos, FRAME * look)
 
 		-- The far hills and skyline ride along with the camera (RaceVenues Horizon).
 		if far then
@@ -1105,7 +1156,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 				elseif not me.boostUsed and (me.boost or 0) > 0 then "Press Shift to fire your boost"
 				else ""
 		end
-		Ui.setText(hint, if sentFinish then finishNote elseif onLine and counting and n > 0 then (if r.held then (if light == "now" then "Hold it there!" elseif light == "late" then "Too many revs!" else "Revving...") elseif keys then "Hold Space: revs in the green" else "Hold the pedal: revs in the green") else keyNote)
+		Ui.setText(hint, if sentFinish then (if filming and not live and (filmT or 0) < 4 then "" else finishNote) elseif onLine and counting and n > 0 then (if r.held then (if light == "now" then "Hold it there!" elseif light == "late" then "Too many revs!" else "Revving...") elseif keys then "Hold Space: revs in the green" else "Hold the pedal: revs in the green") else keyNote)
 		if r.call and r.callTick ~= lastCall then
 			lastCall = r.callTick
 			Ui.setText(callLabel, r.call)
@@ -1147,16 +1198,28 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		Ui.setText(boostText, if spent then "USED" else "BOOST")
 		boostBtn.BackgroundTransparency = if spent then 0.5 else 0.15
 
+		-- My race is run: the pedals leave the picture to the finish shots.
+		if filming and filmT and filmT >= FinishFilm.START then
+			bottom.Visible = false
+			lanes.Visible = false
+			camBtn.Visible = false
+			titleText.Visible = false
+		end
 		-- Both across the line: the server races it again from the presses and pays it.
 		if over() and not sentFinish then
 			sentFinish = true
 			bottom.Visible = false
 			quit.Visible = false
 			finishNote = "Checking the result..."
-			Ui.setText(hint, finishNote)
 			task.spawn(function()
-				task.wait(1.2)
+				-- (Asked for straight away, so the answer is in by the time the shot has played.)
+				task.wait(0.2)
 				local ok, res = Remote.race("finish", r.events, true)
+				-- A win's slide gets its moment; a tap goes straight to the result.
+				local hold = if filming and filmWon and not drag then 2.1 else 1.2
+				while not closed and not hurry and (filmT or hold) < hold do
+					task.wait()
+				end
 				if closed then
 					return
 				end
