@@ -81,7 +81,7 @@ Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
-for _, id in { "full", "amber", "red", "token", "gear", "odessa" } do
+for _, id in { "full", "amber", "red", "token", "gear", "odessa", "wave" } do
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
@@ -104,6 +104,9 @@ for _, id in { "full", "amber", "red", "token", "gear", "odessa" } do
 		local ctx = { gui = root, open = function() end, toast = function() end }
 		if id == "token" then
 			Cards.found(root)
+		elseif id == "wave" then
+			-- (The drive out, the sea a little way behind.)
+			Cards.gauge(root, "WAVE").set(24, false, 0.5)
 		elseif id == "gear" then
 			Cards.gauge(root).set(47.2, false, 0.5)
 			Cards.gear(root, 4)

@@ -272,8 +272,12 @@ if not gate then
 	for _, p in turn do
 		draw(p, CFrame.new(K.a, -0.3, K.b), true)
 	end
+	-- (OPEN=<0 to 1>: the Sea Gate's door that far aside as client/FathomEscape rolls it, and the sheet off
+	-- the stand once it's all the way.)
+	local aside = tonumber(process.env.OPEN or "0")
+	local e = aside * aside * (3 - 2 * aside)
 	for _, p in Places.gateDoor() do
-		draw(p, CFrame.new(G.a, Places.GATE_Y, G.b) * CFrame.Angles(0, math.pi / 2, 0), true)
+		draw(p, CFrame.new(G.a, Places.GATE_Y, G.b) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(40 * e, 0, 3.4 * math.min(1, e * 6)) * CFrame.Angles(0, 0, -40 * e / Places.GATE_R), true)
 	end
 	local Glass = emu.require(RS.Shared.FathomGlass)
 	for k in Glass.CROSS do
@@ -358,8 +362,10 @@ if not gate then
 			end
 		end
 	end
-	for _, p in Places.sheet() do
-		draw(p, CFrame.new(0, 0, 0), true)
+	if aside < 1 then
+		for _, p in Places.sheet() do
+			draw(p, CFrame.new(0, 0, 0), true)
+		end
 	end
 end
 if args[5] then
