@@ -368,7 +368,7 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 					table.insert(parts, `⚙️ {shortParts}`)
 				end
 				add(48)
-				local need = Ui.new("TextButton", { Name = "Short", Text = "", AutoButtonColor = false, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = list }, {
+				local need = Ui.new("TextButton", { Name = "Short", Text = "", AutoButtonColor = false, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 					Ui.corner(12),
 					Ui.stroke(2, Color3.fromHex("#ffca28")),
 				})

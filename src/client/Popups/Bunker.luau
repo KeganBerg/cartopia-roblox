@@ -85,7 +85,7 @@ function Bunker.hatch(ctx: any, remote: RemoteEvent?, done: (() -> ())?, heard: 
 			Ui.stroke(2.5, Puzzle.INK),
 			Ui.gradient("#647553", "#3c4a2e"),
 		})
-		Ui.text({ Text = `{m.letter}  {string.upper(m.hour)}`, TextSize = 20, TextColor3 = Color3.fromHex("#f4f1de"), Size = UDim2.fromScale(1, 1), Parent = plate })
+		Ui.text({ Text = `{m.letter}  {string.upper(m.hour)}`, TextSize = 20, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = plate })
 		shown[k] = {}
 		for i = 1, 3 do
 			local x = gx + (i - 1) * (DW + GAP)
@@ -101,7 +101,7 @@ function Bunker.hatch(ctx: any, remote: RemoteEvent?, done: (() -> ())?, heard: 
 				Ui.stroke(3, Puzzle.INK),
 				Ui.gradient("#4a5048", "#1d201c"),
 			})
-			local digit = Ui.text({ Text = "0", TextSize = 40, TextColor3 = Color3.fromHex("#f4f1de"), Size = UDim2.fromScale(1, 1), Parent = wheel })
+			local digit = Ui.text({ Text = "0", TextSize = 40, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = wheel })
 			table.insert(shown[k], digit)
 			Puzzle.holdButton(face, "▼", x + 2, 244, DW - 4, 34, function()
 				if not opened then
@@ -329,7 +329,7 @@ function Bunker.keypad(ctx: any, remote: RemoteEvent?, done: (() -> ())?, preset
 			BackgroundColor3 = Color3.fromHex("#4a5048"),
 			Parent = face,
 		}, { Ui.corner(12), Ui.stroke(2.5, Puzzle.INK), Ui.gradient("#5c6359", "#30352e") }) :: TextButton
-		Ui.text({ Text = label, TextSize = 30, TextColor3 = Color3.fromHex("#f4f1de"), Size = UDim2.fromScale(1, 1), Parent = key })
+		Ui.text({ Text = label, TextSize = 30, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = key })
 		key.Activated:Connect(function()
 			if label == "✖" then
 				if not busy then

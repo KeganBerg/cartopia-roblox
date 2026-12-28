@@ -428,7 +428,9 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 		end
 		w.timer += dt
 		local since = CityStreets.walking(w.axis, CityStreets.phase(cross[1], cross[2], now))
-		if since and since < CityStreets.WALK_START then
+		-- (Nobody steps out in front of a race.)
+		local racing = CityStreets.held(w.d, cross[1], cross[2]) ~= nil
+		if since and since < CityStreets.WALK_START and not racing then
 			w.state = "walk"
 			table.remove(w.path, 1)
 		end
@@ -633,14 +635,15 @@ end
 
 local function showLamps(L: Lamps, now: number)
 	local t = CityStreets.phase(L.x, L.z, now)
-	local lx, lz = CityStreets.light("x", t), CityStreets.light("z", t)
-	local key = lx .. lz
+	local lx, lz = CityStreets.show(L.d, L.x, L.z, now)
+	local held = CityStreets.held(L.d, L.x, L.z) ~= nil
+	local key = `{lx}{lz}{held}`
 	if key == L.shown then
 		return
 	end
 	L.shown = key
 	for _, w in L.walks do
-		if CityStreets.walking(w.axis, t) then
+		if not held and CityStreets.walking(w.axis, t) then
 			w.label.Text = "WALK"
 			w.label.TextColor3 = WALK_ON
 		else

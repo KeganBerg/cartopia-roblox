@@ -179,7 +179,7 @@ local function shield(parent: Instance, cx: number, y: number, o: Opts, th: any)
 		local x0 = (W - w) // 2
 		shieldShape(holder, "Drop", x0, 8, w, h, Color3.fromHex("#5a3000"), 4)
 		shieldShape(holder, "Edge", x0, 0, w, h, INK, 4)
-		shieldShape(holder, "Gold", x0 + 5, 5, w - 10, h - 12, Ui.WHITE, 5, "#fff1a0", "#c27400")
+		shieldShape(holder, "Gold", x0 + 5, 5, w - 10, h - 12, Ui.WHITE, 5, "#ffec8a", "#c27400")
 		shieldShape(holder, "Inside", x0 + 17, 17, w - 34, h - 40, Ui.WHITE, 6, th.inside[1], th.inside[2])
 		if o.emblem then
 			local e = Ui.new("Frame", { Name = "Emblem", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, 52), Size = UDim2.fromOffset(64, 34), BackgroundTransparency = 1, ZIndex = 8, Parent = holder })
@@ -271,9 +271,9 @@ local function prizeCard(parent: Instance, x: number, y: number, w: number, h: n
 	card.ZIndex = 4
 	face.ZIndex = 4
 	face.ClipsDescendants = true
-	grad(face, "#fff7dc", "#ffd35c")
+	grad(face, "#ffd95c", "#ffc12e")
 	Ui.stroke(3, Ui.WHITE).Parent = face
-	Ui.text({ Name = "Got", Text = "YOU GOT", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Color3.fromHex("#9a5c00"), Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, Parent = face })
+	Ui.text({ Name = "Got", Text = "YOU GOT", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Color3.fromHex("#7a4700"), Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, Parent = face })
 	local PIC_Y, PIC_H = 32, h - 32 - 52
 	local NAME_Y = h - 50
 	local pic = Ui.new("Frame", { Name = "Pic", Position = UDim2.fromOffset(10, PIC_Y), Size = UDim2.fromOffset(w - 20, PIC_H), BackgroundTransparency = 1, ZIndex = 5, Parent = face })

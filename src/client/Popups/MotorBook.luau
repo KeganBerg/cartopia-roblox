@@ -16,8 +16,8 @@ local Puzzle = require(script.Parent.StarCircle) :: any
 local MotorBook = {}
 
 local INK = Color3.fromHex("#1a1024")
-local PAPER, OLD, LINE = Color3.fromHex("#fffaf0"), Color3.fromHex("#e4d6b8"), Color3.fromHex("#c9b68c")
-local PURPLE, TAN, GOLD, PINK, RED, GREEN = Color3.fromHex("#4a2a72"), Color3.fromHex("#85745c"), Color3.fromHex("#ffd97a"), Color3.fromHex("#ff5f86"), Color3.fromHex("#c4425a"), Color3.fromHex("#4fae6a")
+local PAPER, OLD, LINE = Ui.WHITE, Color3.fromHex("#d3deec"), Color3.fromHex("#a9bfdd")
+local PURPLE, TAN, GOLD, PINK, RED, GREEN = Color3.fromHex("#4a2a72"), Color3.fromHex("#546e7a"), Color3.fromHex("#ffd97a"), Color3.fromHex("#ff5f86"), Color3.fromHex("#c4425a"), Color3.fromHex("#4fae6a")
 
 local saved: any = nil
 local showing: (() -> ())? = nil

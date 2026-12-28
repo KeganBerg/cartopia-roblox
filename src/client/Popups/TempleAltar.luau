@@ -21,7 +21,7 @@ local TempleAltar = {}
 local W, H = 560, 420
 local GOLD = Color3.fromHex("#e8b830")
 local DARK = Color3.fromHex("#3a2a18")
-local STONE = Color3.fromHex("#d9c9a3")
+local STONE = Color3.fromHex("#b4c0cf")
 local GREEN = Color3.fromHex("#2e7d32")
 local RED = Color3.fromHex("#c62828")
 

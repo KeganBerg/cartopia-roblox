@@ -62,7 +62,7 @@ function Gifts.open(ctx: any): Instance
 			local totals = Ui.new("Frame", { Name = "Totals", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 54), BackgroundTransparency = 1, Parent = list }, {
 				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
-			for i, t in { { fuel, "⛽", "#e3f2fd", "#1565c0" }, { parts, "⚙", "#fff3e0", "#e65100" } } do
+			for i, t in { { fuel, "⛽", "#e3f2fd", "#1565c0" }, { parts, "⚙", "#ffffff", "#e65100" } } do
 				if (t[1] :: number) > 0 then
 					Ui.new("Frame", { Name = if i == 1 then "Fuel" else "Parts", LayoutOrder = i, Size = UDim2.fromOffset(150, 52), BackgroundColor3 = Color3.fromHex(t[3] :: string), Parent = totals }, {
 						Ui.round(),
