@@ -223,6 +223,8 @@ jobs:
               # (And the outline of a car merged while this ran: this run never measured it.)
               node tools/carshape/keep.mjs /tmp/carshape-main.luau
               git add tools/models/assets.json tools/models/images.json src/first/SplashImages.luau src/shared/CarShape.luau
+              # (And the lists of sounds and pictures merged while this ran. Never stops the publish.)
+              node tools/publish/relist.mjs "$OURS~1" HEAD~1 || echo "::warning::The sound and picture lists weren't made again (tools/publish/relist.mjs)"
               git diff --cached --quiet || git commit -q --amend --no-edit
               git push && exit 0
             fi
