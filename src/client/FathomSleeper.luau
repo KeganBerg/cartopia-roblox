@@ -157,7 +157,9 @@ local function build(): Set
 		FathomClient.bubbles(from, 26, 26, 6)
 	end
 	local up = at(Sleeper.START.a, Y + 4, Sleeper.START.b)
-	SandKit.prompt(SandKit.anchor(f, "WayUp", up.X, up.Y, up.Z), "Go", "Back up", 15, 0.4).Triggered:Connect(function()
+	local way = SandKit.prompt(SandKit.anchor(f, "WayUp", up.X, up.Y, up.Z), "Go", "Back up", 15, 0.4)
+	way.UIOffset = Vector2.new(0, 110) -- (over the car, not on it)
+	way.Triggered:Connect(function()
 		FathomClient.lift(OUT)
 	end)
 	local S = Sleeper.SWITCH

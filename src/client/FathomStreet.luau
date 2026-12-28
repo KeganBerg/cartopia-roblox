@@ -128,7 +128,7 @@ local function step(dt: number)
 	end
 	s.shown = true
 	local car: any = nil
-	if player:GetAttribute("Driving") == true and not FathomClient.busy() then
+	if player:GetAttribute("Driving") == true and not FathomClient.busy() and not FathomClient.room then
 		local v, look = root.AssemblyLinearVelocity, root.CFrame.LookVector
 		local l = math.max(1e-3, math.sqrt(look.X ^ 2 + look.Z ^ 2))
 		car = { a = a, b = b, fa = look.X / l, fb = look.Z / l, speed = math.sqrt(v.X ^ 2 + v.Z ^ 2) }

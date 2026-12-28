@@ -28,6 +28,8 @@ if "\nFathom.OPEN = true" not in (root / "src/shared/Fathom.luau").read_text(enc
 # What the tour needs to reach inside: the side quests' record, and this player's own game.
 swap("src/server/Fathom.luau", '\tlocal event = Instance.new("RemoteEvent")\n', '\t;(_G :: any).FtServer = self\n\tlocal event = Instance.new("RemoteEvent")\n')
 swap("src/client/Fathom.luau", "\tevent = e\n", "\tevent = e\n\t;(_G :: any).FtClient = { client = FathomClient, drive = CarDrive }\n")
+# (And its own hands on the wheel: FtDrive.)
+swap("src/client/CarDrive.luau", "\tif UserInputService:GetFocusedTextBox() then\n\t\tmove = Vector3.zero\n", "\tmove = (_G :: any).FtMove or move\n\tif UserInputService:GetFocusedTextBox() then\n\t\tmove = Vector3.zero\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaFathomCheck"

@@ -148,7 +148,7 @@ for _, id in (process.env.IDS and string.split(process.env.IDS, ",") or { "cata4
 		-- Nothing is laid out here: the background is told its size (the stage's), then stepped.
 		local bg
 		for _, d in gui:GetDescendants() do
-			if d.Name == "TunnelBg" or d.Name == "RarityBg" then
+			if d.Name == "SceneBg" or d.Name == "RarityBg" then
 				bg = d
 			end
 		end

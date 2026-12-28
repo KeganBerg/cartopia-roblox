@@ -248,7 +248,10 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		}),
 		Parent = stage,
 	})
-	local focus = Vector2.new(0.5, (HERO_Y + HERO_H * 0.5 - 10) / (h - 20))
+	-- (The rays turn round the middle of the prize itself: a car or another hero's box stands higher
+	-- than the gems do, and several cars stand over their names.)
+	local mid = if o.hero or #cars == 1 then HERO_H / 2 - 24 elseif #cars > 1 then 93 else HERO_H / 2
+	local focus = Vector2.new(0.5, (HERO_Y + mid - 10) / (h - 20))
 	local bg = RarityBg.new(stage, { corner = 24, focus = focus, ownBase = true })
 	bg:show({ rank = "legendary", color = Color3.fromHex("#ffe27a") })
 
