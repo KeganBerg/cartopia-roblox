@@ -5,6 +5,7 @@ local Fathom = require("../src/shared/Fathom") :: any
 local Sleeper = require("../src/shared/FathomSleeper") :: any
 local Escape = require("../src/shared/FathomEscape") :: any
 local Exit = require("../src/shared/FathomExit") :: any
+local Gate = require("../src/shared/FathomGate") :: any
 local Island = require("../src/shared/Island") :: any
 local Server = require("../src/server/Fathom") :: any
 
@@ -212,5 +213,58 @@ return function(test)
 				assert(math.abs(p.u) - p.w / 2 > Exit.HALF - 0.5 or p.y - p.h / 2 > Exit.HIGH - 0.2 or p.v - p.d / 2 > Exit.THROUGH + 4, `{p.n} {p.u},{p.y},{p.v}`)
 			end
 		end
+	end)
+	test("fathom: the secret's three steps, its title and prize, once it's open", function()
+		local Quests = require("../src/shared/SideQuests")
+		local Places = require("../src/shared/Places")
+		local Book = require("../src/shared/ExplorerBook")
+		local Prefs = require("../src/server/Prefs")
+		local q = Quests.byId[Fathom.QUEST]
+		local pages, warps, rumours = 0, 0, 0
+		for _, p in Book.PAGES do
+			pages += if p.id == "secret:fathom" then 1 else 0
+		end
+		for _, p in Places.SECRETS do
+			warps += if p.id == "fathom" then 1 else 0
+		end
+		for _, r in Places.RUMOURS do
+			rumours += if r.id == "fathom" then 1 else 0
+		end
+		if not Fathom.OPEN then
+			assert(not q and pages + warps + rumours == 0 and not Places.FINDABLE.fathom and not Prefs.FINDABLE.fathom, "nothing of it till then")
+			return
+		end
+		assert(q.secret and q.title == "Sea Warden" and #q.steps == 3)
+		assert(pages == 1 and warps == 1 and rumours == 1 and Places.FINDABLE.fathom and Prefs.FINDABLE.fathom)
+		assert(Places.entered("fathom", Fathom.X, Fathom.Y + 3, Fathom.Z) and not Places.entered("fathom", 0, 3, 0))
+		local pay = Quests.reward(q, 50)
+		assert(pay.coins == 0 and pay.bucks == 0, "the approved prize and no more")
+		-- (Back at the shutter, facing it.)
+		local at = Places.secretSpot("fathom")
+		local u, v = Gate.toGate(at.x, at.z)
+		local _, lv = Gate.toGate(at.lx, at.lz)
+		assert(math.abs(u) < 0.01 and v < -Gate.REACH and v > -24 and lv > v)
+		local function step(progress, flags)
+			for _, c in Quests.move(progress, 0, 0, 0, flags) do
+				if c.id == Fathom.QUEST then
+					return c.step, c.event
+				end
+			end
+			return nil
+		end
+		local flags = {}
+		assert(step({}, flags) == nil)
+		flags[Fathom.PAID] = true
+		assert(step({}, flags) == 2)
+		flags[Fathom.SWITCH] = true
+		assert(step({ fathom = 2 }, flags) == 3)
+		flags[Fathom.WON] = true
+		local s, e = step({ fathom = 3 }, flags)
+		assert(s == Quests.DONE and e == "finish")
+		-- (The car it lends for the drive out is the car it gives.)
+		assert(q.prize.car == Fathom.CAR.model)
+		local data = require("../src/shared/Game/data")
+		local def = data.carDef(q.prize.car)
+		assert(def.price == 900000 and data.performance(def, { engine = 0, turbo = 0, tires = 0, weight = 0 }) == Fathom.CAR.pi)
 	end)
 end

@@ -29,7 +29,8 @@ return function(test)
 			local most = if q.id == "sewer" then 7 elseif q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "lantern" then 9 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 elseif q.id == "icecave" then 6 elseif q.id == "fares" then 5 elseif q.id == "crates" then 10 elseif q.id == "hikers" then 5 elseif q.id == "museum" then 13 elseif q.id == "phantom" then 9 elseif q.id == "bunker" then 10 elseif q.id == "gus" then 5 elseif q.id == "midnight" then 8 elseif q.id == "turtles" then 6 elseif q.id == "temple" then 5 elseif q.id == "manor" then 15 elseif q.id == "sandglass" then 8 elseif q.id == "cometvault" then 7 elseif q.id == "stoneserpent" then 9 elseif q.id == "clifflab" then 6 elseif q.id == "station13" then 6 else 4
 			assert(#q.steps >= 1 and #q.steps <= most, `{q.id}: {#q.steps} steps`)
 		end
-		assert(side == 27 and secret == if require("../src/shared/Past").OPEN then 27 else 26, `{side} side, {secret} secret`)
+		local open = (if require("../src/shared/Past").OPEN then 1 else 0) + (if require("../src/shared/Fathom").OPEN then 1 else 0)
+		assert(side == 27 and secret == 26 + open, `{side} side, {secret} secret`)
 	end)
 
 	test("side quests: every spot is past the mountains, inside the world, not in a building", function()

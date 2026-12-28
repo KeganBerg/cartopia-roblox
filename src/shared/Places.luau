@@ -1078,7 +1078,7 @@ function Places.secretSpot(id: string): { [string]: number }?
 	elseif id == "fathom" then
 		-- In the harbour yard in front of the tunnel's shutter, facing it.
 		local G = shared("FathomGate")
-		local x, z = G.toWorld(G.OUT.u, G.OUT.v)
+		local x, z = G.toWorld(0, -20)
 		local lx, lz = G.toWorld(0, 0)
 		return { x = x, y = G.Y, z = z, lx = lx, lz = lz }
 	elseif id == "past55" then
