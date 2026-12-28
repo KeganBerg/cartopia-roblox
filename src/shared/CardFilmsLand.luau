@@ -191,8 +191,8 @@ return function(Films: any): { [string]: () -> any }
 			smoke = "#efe6da",
 			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.7), from = 20, time = 12.2, speed = CardDrive.pace(PATH, 58, 1.5, 60), grip = 1.6, power = 60, brake = 60 },
 			shots = {
-				{ kind = "orbit", time = 3, from = -172, till = -148, at = { 16.5, 9, 0 }, to = { 15.67, 7.65, 0 }, look = { 0, 1, -1 }, fov = 44, shake = 0.4 },
-				{ kind = "orbit", time = 3, from = -148, till = -172, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 41, shake = 0.6 },
+				{ kind = "orbit", time = 3, from = -20, till = -44, at = { 13, 9, 0 }, to = { 12.35, 8.28, 0 }, look = { 0, 1, 0 }, fov = 50, shake = 0.4 },
+				{ kind = "orbit", time = 3, from = -164, till = -146, at = { 12.5, 3.2, 0 }, to = { 11.5, 2.94, 0 }, look = { 0, 2, -1 }, fov = 52, shake = 0.6 },
 				{ kind = "orbit", time = 3, from = -22, till = -46, at = { 16.5, 3.2, 0 }, to = { 15.67, 3.36, 0 }, look = { 0, 2, 0 }, fov = 41, shake = 0.8 },
 				{ kind = "orbit", time = 3.2, from = -10, till = -34, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 44, shake = 0.5 },
 			},

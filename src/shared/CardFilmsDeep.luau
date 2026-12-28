@@ -42,14 +42,17 @@ return function(Films: any): { [string]: () -> any }
 			beam = "#ffe9bd",
 			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.7), from = 30, time = 12.4, speed = { { 0, 56 }, { 300, 57 }, { 600, 56 } }, line = line, grip = 1.8, power = 50, bumps = 0.05 },
 			shots = {
-				{ kind = "orbit", time = 3, from = 148, till = 124, at = { 16.5, 12.5, 0 }, to = { 15.67, 10.62, 0 }, look = { 0, 1, -1 }, fov = 45, shake = 0.4 },
-				{ kind = "orbit", time = 3.4, from = 166, till = 142, at = { 16.5, 5.5, 0 }, to = { 15.67, 4.67, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
-				{ kind = "orbit", time = 3, from = 118, till = 160, at = { 13.5, 3.2, 0 }, to = { 12.82, 3.36, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 3, from = 10, till = 34, at = { 16.5, 5.5, 0 }, to = { 14.19, 6.05, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+				{ kind = "orbit", time = 3, from = -20, till = -44, at = { 13, 5.5, 0 }, to = { 12.35, 5.06, 0 }, look = { 0, 2, 0 }, fov = 52, shake = 0.4 },
+				{ kind = "orbit", time = 3.4, from = -104, till = -128, at = { 13, 12, 0 }, to = { 12.35, 11.04, 0 }, look = { 0, 1, -1 }, fov = 50, shake = 0.6 },
+				{ kind = "orbit", time = 3, from = -140, till = -164, at = { 13, 5.5, 0 }, to = { 12.35, 5.06, 0 }, look = { 0, 2, -1 }, fov = 58, shake = 0.8 },
+				{ kind = "orbit", time = 3, from = -20, till = -44, at = { 13, 3.2, 0 }, to = { 12.35, 3.5, 0 }, look = { 0, 2.2, 0 }, fov = 52, shake = 0.5 },
 			},
 			set = function()
 				local list = {}
-				Films.real(list, Rooms.pieces("coil"), nil, worth)
+				-- (Not its fallen columns: they'd sweep by between the camera and the car.)
+				Films.real(list, Rooms.pieces("coil"), nil, function(p: any): boolean
+					return p.n ~= "FallenDrum" and p.n ~= "FallenBand" and p.n ~= "FallenGlow" and worth(p)
+				end)
 				return list
 			end,
 			look = indoor("#7a6f52", "#2c2616", 90, 380, { exposure = -0.05 }),
@@ -89,7 +92,10 @@ return function(Films: any): { [string]: () -> any }
 			set = function()
 				local list = {}
 				for k = 1, Deep.CHUNKS do
-					Films.real(list, Deep.chunk(k), nil, worth)
+					-- (Not the marker boards at the gaps: the camera flies past them, right in its view.)
+					Films.real(list, Deep.chunk(k), nil, function(p: any): boolean
+						return p.n ~= "GapPost" and p.n ~= "GapMarker" and worth(p)
+					end)
 				end
 				return list
 			end,
