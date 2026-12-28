@@ -170,7 +170,7 @@ local function nameTag(m: Instance, adornee: BasePart, name: string, high: numbe
 	words.FontFace = Ui.HEAVY
 	words.TextScaled = true
 	words.Text = name
-	words.TextColor3 = Color3.fromHex("#ffe9a8")
+	words.TextColor3 = Color3.fromHex("#ffe07a")
 	local s2 = Instance.new("UIStroke")
 	s2.Thickness = 2
 	s2.Parent = words

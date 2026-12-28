@@ -164,7 +164,7 @@ function Visit.start(ctx: any)
 		-- Clear of the banner below: its face is lifted 5 over its side and both cards' 3-px
 		-- outlines draw outside them, so this leaves a real ~12 px gap (10 left them touching).
 		local RATE_GAP = 5 + 3 + 3 + 12
-		local shadow, face = Ui.shadowed({ Name = "RateTown", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14 - 64 - RATE_GAP), Size = UDim2.fromOffset(w, 48), Parent = ctx.gui }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Color3.fromHex("#fff8e1") })
+		local shadow, face = Ui.shadowed({ Name = "RateTown", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14 - 64 - RATE_GAP), Size = UDim2.fromOffset(w, 48), Parent = ctx.gui }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Ui.WHITE })
 		rater = shadow
 		-- One centred row (label, stars, score) so the card has even margins whatever the label says
 		-- and whether or not the town has a score yet.

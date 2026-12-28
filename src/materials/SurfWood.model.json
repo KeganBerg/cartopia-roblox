@@ -1,0 +1,10 @@
+{
+  "className": "MaterialVariant",
+  "properties": {
+    "BaseMaterial": "Wood",
+    "StudsPerTile": 5
+  },
+  "attributes": {
+    "Ready": false
+  }
+}

@@ -946,6 +946,44 @@ for (const t of document.querySelectorAll('span[data-scaled]')) {
   }
 }
 await new Promise((r) => setTimeout(r, 300))
+// An emoji on its own stands where Roblox draws it: its picture's middle this many pixels above its
+// box's, by its size on the screen (measured in Studio; the same numbers as client/Ui.HIGH). Chrome's
+// own offset differs, so a centred icon looked off in a preview and a wrong one could look right.
+const HIGH = [[12, 0], [13, 0.4], [15, 1], [18, 1.6], [24, 1.8], [32, 3.5]]
+const high = (px) => {
+  for (let k = 1; k < HIGH.length; k++) {
+    const [a, u] = HIGH[k - 1], [b, v] = HIGH[k]
+    if (px <= b) return u + (v - u) * Math.min(1, Math.max(0, (px - a) / (b - a)))
+  }
+  return px * 0.11
+}
+// (The words' font has to be in first: it sets where the line's baseline is.)
+ui.getBoundingClientRect()
+await document.fonts.ready
+const inks = {}
+// How far a picture's middle is above its baseline, as a share of its size.
+const ink = (text, font) => {
+  if (inks[text] !== undefined) return inks[text]
+  const c = document.createElement('canvas'); c.width = 400; c.height = 200
+  const g = c.getContext('2d'); g.font = '100px ' + font; g.fillText(text, 20, 140)
+  const d = g.getImageData(0, 0, 400, 200).data
+  let top = -1, end = -1
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 400; x++) if (d[(y * 400 + x) * 4 + 3] > 60) { if (top < 0) top = y; end = y; break }
+  return (inks[text] = top < 0 ? null : (140 - (top + end + 1) / 2) / 100)
+}
+for (const t of document.querySelectorAll('span[data-label]')) {
+  if (!/^\\p{Extended_Pictographic}[\\p{Extended_Pictographic}\\u{fe0f}\\u{200d}\\u{1f3fb}-\\u{1f3ff}]*$/u.test(t.textContent) || t.parentElement.style.alignItems !== 'center' || t.offsetParent === null) continue
+  const px = parseFloat(t.style.fontSize), up = ink(t.textContent, t.style.fontFamily)
+  if (up === null) continue
+  const mark = document.createElement('i')
+  Object.assign(mark.style, { display: 'inline-block', width: 0, height: 0 })
+  t.append(mark)
+  const was = t.getBoundingClientRect(), base = mark.getBoundingClientRect().bottom, box = t.parentElement.getBoundingClientRect()
+  mark.remove()
+  const pad = parseFloat(t.style.top) || 0
+  const at = base - up * px - pad, want = box.top + box.height / 2 - high(px)
+  if (was.height) Object.assign(t.style, { position: 'relative', top: pad + want - at + 'px' })
+}
 window.DONE = true
 </script></body></html>`
 

@@ -334,6 +334,11 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 				Ui.corner(14),
 				Ui.stroke(2, Ui.EDGE),
 			})
+			-- (The new values' column is as wide as the longest: each "75 ➜" sits right beside its 83.)
+			local newW = 0
+			for _, r in rows do
+				newW = math.max(newW, math.ceil(Ui.textWidth(r[3], 22)) + 6)
+			end
 			for i, r in rows do
 				local y = 4 + (i - 1) * RH
 				if i % 2 == 0 then
@@ -341,8 +346,8 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 				end
 				Ui.text({ Text = r[1], Body = true, Weight = "heavy", TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, y), Size = UDim2.new(0.5, -16, 0, RH), ZIndex = 2, Parent = tbl })
 				local now = if r[2] ~= "" then `{r[2]}  ➜` else ""
-				Ui.text({ Text = now, TextSize = 19, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.42, 0, 0, y), Size = UDim2.new(0.33, -8, 0, RH), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2, Parent = tbl })
-				Ui.text({ Text = r[3], TextSize = 22, TextColor3 = Color3.fromHex("#2e7d32"), TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.75, 0, 0, y), Size = UDim2.new(0.25, -16, 0, RH), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2, Parent = tbl })
+				Ui.text({ Text = now, TextSize = 19, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.42, 0, 0, y), Size = UDim2.new(0.58, -26 - newW, 0, RH), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2, Parent = tbl })
+				Ui.text({ Text = r[3], TextSize = 22, TextColor3 = Color3.fromHex("#2e7d32"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, y), Size = UDim2.fromOffset(newW, RH), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2, Parent = tbl })
 			end
 			local shortCoins = math.max(0, cost.coins - s.coins)
 			local shortParts = math.max(0, cost.parts - s.parts)
@@ -368,7 +373,7 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 					table.insert(parts, `⚙️ {shortParts}`)
 				end
 				add(48)
-				local need = Ui.new("TextButton", { Name = "Short", Text = "", AutoButtonColor = false, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = list }, {
+				local need = Ui.new("TextButton", { Name = "Short", Text = "", AutoButtonColor = false, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 					Ui.corner(12),
 					Ui.stroke(2, Color3.fromHex("#ffca28")),
 				})

@@ -389,7 +389,7 @@ function Popup.goals(ctx: any)
 	Ui.gradient(RUST[1], RUST[2]).Parent = face
 	Ui.text({ Text = "DERBY GOALS", TextSize = 36, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 40), TextColor3 = AMBER, Stroke = 3, Shadow = 3, ZIndex = 46, Parent = face })
 	local stats = `🏁 {rec.wins} wins   💥 {rec.wrecks} wrecks`
-	Ui.text({ Text = stats, TextSize = 18, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 24), TextColor3 = Color3.fromHex("#f0dcc8"), ZIndex = 46, Parent = face })
+	Ui.text({ Text = stats, TextSize = 18, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 24), TextColor3 = Ui.WHITE, ZIndex = 46, Parent = face })
 	local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
 	for i, m in Rules.MILESTONES do
 		local y = 92 + (i - 1) * (ROW + 8)
@@ -402,7 +402,7 @@ function Popup.goals(ctx: any)
 		Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12, Parent = wl })
 		-- How far: a bar with "7/10" on it, or DONE.
 		local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(ROW + 2, 44), Size = UDim2.new(1, -ROW - 170, 0, 26), BackgroundColor3 = Color3.fromHex("#0a0604"), ZIndex = 47, Parent = row }, { Ui.corner(13), Ui.stroke(1.5, INK) })
-		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if got then "#ffd23f" else "#4fd08a"), ZIndex = 48, Parent = bar }, { Ui.corner(13) })
+		Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if got then "#ffd23f" else "#4fd08a"), ZIndex = 48, Parent = bar }, { Ui.corner(13) }), 26)
 		Ui.text({ Text = if got then "DONE" else `{have}/{need}`, TextSize = 18, Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 49, Parent = bar })
 		-- The prize, exactly: the Ironjaw itself, the aura's orb, or the title; the gems under it.
 		local prize = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(152, ROW - 12), BackgroundColor3 = Color3.fromHex("#3a2a20"), ZIndex = 47, Parent = row }, { Ui.corner(12) })

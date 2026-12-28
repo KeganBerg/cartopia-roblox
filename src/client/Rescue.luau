@@ -364,7 +364,7 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 	local barY = nameSize + (if compact then 10 else 18)
 	local barBack = Ui.new("Frame", { Name = "Progress", Position = UDim2.fromOffset(0, barY), Size = UDim2.new(1, 0, 0, barH), BackgroundColor3 = Color3.fromHex("#141b2b"), ClipsDescendants = true, ZIndex = z + 3, Parent = info }, { Ui.round(), Ui.stroke(2.5, LINE) })
 	barBack:SetAttribute("Flat", true)
-	local bar = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, ZIndex = z + 3, Parent = barBack }, { Ui.round() })
+	local bar = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, ZIndex = z + 3, Parent = barBack }, { Ui.round() }), barH)
 	local barGrad = Ui.gradient("#ffe082", "#ffa000")
 	barGrad.Parent = bar
 	local timeText = Ui.text({ Name = "Time", Text = "", TextSize = if compact then 16 else 19, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = z + 4, Parent = barBack })
@@ -386,7 +386,7 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 		bar.Size = UDim2.fromScale(if done then 1 else math.clamp(1 - left / (r.minutes * 60000), 0.04, 1), 1)
 		Ui.setText(timeText, if done then "Good as new!" else `⏱ {clock(left)}`)
 		if rushLabel and not done then
-			Ui.setText(rushLabel, `Finish now · 💎{data.rushBucks(left)}`)
+			Ui.setText(rushLabel, `Finish now  💎{data.rushBucks(left)}`)
 		end
 		if done ~= lastDone then
 			lastDone = done
@@ -407,11 +407,14 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 				local _, faceB = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = btnHolder }, "✨ Collect", "green", collect, if compact then (if narrow then 16 else 18) else 24)
 				faceB.Name = "Collect"
 			else
-				local _, rush = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = btnHolder }, `Finish now · 💎{data.rushBucks(left)}`, "garage", function()
+				local _, rush = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = btnHolder }, `Finish now  💎{data.rushBucks(left)}`, "garage", function()
 					Remote.act("rushRestore", bay)
 				end, if compact then (if narrow then 13 else 15) else (if narrow then 17 else 20))
 				rush.Name = "Rush"
 				rushLabel = rush:FindFirstChild("Label") :: TextLabel?
+				if rushLabel then
+					rushLabel:SetAttribute("TitleFace", true) -- (the buttons' own face, small as it is on a phone)
+				end
 			end
 		end
 	end
@@ -521,9 +524,9 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 			stat("Classic", 3, "#6d4c41")
 		end
 		skillTag(tags, pick.model, { LayoutOrder = 4 })
-		local scrap = Ui.new("TextButton", { Name = "Scrap", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromOffset(104, 52), BackgroundColor3 = Color3.fromHex("#efebe9"), ZIndex = z + 3, Parent = side }, {
+		local scrap = Ui.new("TextButton", { Name = "Scrap", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromOffset(104, 52), BackgroundColor3 = Color3.fromHex("#e6edf6"), ZIndex = z + 3, Parent = side }, {
 			Ui.corner(12),
-			Ui.stroke(2.5, Color3.fromHex("#bcaaa4")),
+			Ui.stroke(2.5, Color3.fromHex("#a9bfdd")),
 		})
 		scrap:SetAttribute("Flat", true)
 		Ui.text({ Text = `♻ +{data.RARITY[pick.rarity].scrapParts} ⚙️`, TextSize = 17, TextColor3 = Color3.fromHex("#6d4c41"), Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = scrap })
@@ -561,7 +564,7 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 			Ui.stroke(if sel then 4 else 3, edge),
 		})
 		b:SetAttribute("Flat", true)
-		local box = Ui.new("Frame", { Size = UDim2.new(1, 0, 1, -30), BackgroundColor3 = Color3.fromHex("#f6ebdf"), ZIndex = 4, Parent = b }, { Ui.gradient("#fbf3ea", "#ead8c4") })
+		local box = Ui.new("Frame", { Size = UDim2.new(1, 0, 1, -30), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = b }, { Ui.gradient("#eef5fd", "#c9dbf0") })
 		carPic(box, c.model, UDim2.fromScale(1, 1), true, 4)
 		-- The rarity as a coloured band along the bottom, the car's name on it.
 		local band = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = b }, {
@@ -578,7 +581,7 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 	for i = 1, math.max(0, data.STORAGE_MAX - #junk) do
 		local e = Ui.new("TextButton", { LayoutOrder = #junk + i, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 4, Parent = spots }, {
 			Ui.corner(12),
-			Ui.stroke(3, Color3.fromHex("#b9b4a8"), 0.3),
+			Ui.stroke(3, Color3.fromHex("#a9bfdd"), 0.3),
 		})
 		Ui.text({ Text = "P", TextSize = 40, TextColor3 = Color3.fromHex("#8a8577"), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = e })
 		e.Activated:Connect(function()
@@ -610,7 +613,7 @@ local function truckRow(parent: Instance, order: number, s: any)
 		local on = i - 1 <= truck
 		Ui.new("Frame", { Size = UDim2.fromOffset(14, 14), BackgroundColor3 = if on then Color3.fromHex("#ffb300") else Color3.fromHex("#55617a"), ZIndex = 4, Parent = pips }, {
 			Ui.corner(4),
-			Ui.stroke(2, if on then Color3.fromHex("#fff3c4") else Color3.fromHex("#7c879c")),
+			Ui.stroke(2, if on then Color3.fromHex("#ffe07a") else Color3.fromHex("#7c879c")),
 		})
 	end
 	Ui.text({ LayoutOrder = 3, Text = `📍{t.pins}{if nextT then ` <font color="#9fe39a" size="14">→{nextT.pins}</font>` else ""}`, RichText = true, TextSize = 18, Size = UDim2.fromOffset(80, 40), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4, Parent = items }).RichText = true
@@ -727,7 +730,7 @@ local function spotCard(parent: Instance, order: number, s: any, sp: any, hot: s
 	Ui.new("Frame", { Name = "Rule", Size = UDim2.new(1, 0, 0, 2.5), BackgroundColor3 = LINE, BorderSizePixel = 0, ZIndex = 5, Position = UDim2.new(0, 0, 1, -STRIP), Parent = face })
 	for i, c in sp.cars do
 		local own = hasCar(s.cars, c.model)
-		local cell = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(0, 10, 1, 0), BackgroundColor3 = if c.rarity == "rare" then Color3.fromHex("#fff6e0") else Ui.WHITE, ZIndex = 4, Parent = strip }, {
+		local cell = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(0, 10, 1, 0), BackgroundColor3 = if c.rarity == "rare" then Ui.WHITE else Ui.WHITE, ZIndex = 4, Parent = strip }, {
 			Ui.corner(8),
 			Ui.stroke(2, Color3.fromHex(if c.rarity == "rare" then "#ffb300" elseif c.rarity == "scarce" then "#64b5f6" else "#cfd8e3")),
 		})
@@ -784,6 +787,11 @@ local function barnCard(parent: Instance, order: number, ctx: any)
 			top, bottom = Color3.fromHex("#7fa651"), Color3.fromHex("#2f4d1f")
 		else
 			local paint = Color3.fromHex(slot.paint or "#b23a2e")
+			-- (White and ivory cars get a cool silver tile, never a cream one.)
+			local _, sat, bright = paint:ToHSV()
+			if bright > 0.8 and sat < 0.2 then
+				paint = Color3.fromHex("#c3d0e1")
+			end
 			top, bottom = paint:Lerp(Color3.new(1, 1, 1), 0.3), paint:Lerp(Color3.new(0, 0, 0), 0.3)
 		end
 		local edge = if got then Color3.fromHex("#43a047") else Color3.fromHex(RARITY_EDGE[slot.rarity] or "#90a4ae")
@@ -1478,7 +1486,7 @@ local function haulCard(ctx: any, body: Instance, r: { items: { any }, piece: an
 		table.insert(last, chip)
 	end
 	local xp = data.xpGain(s.level, 10 + #cars * 10)
-	local xpChip = Ui.new("Frame", { LayoutOrder = 99, Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex("#fff8e1"), Visible = false, Parent = row }, {
+	local xpChip = Ui.new("Frame", { LayoutOrder = 99, Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Ui.WHITE, Visible = false, Parent = row }, {
 		Ui.corner(10),
 		Ui.stroke(2, Color3.fromHex("#ffca28")),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
@@ -1534,7 +1542,7 @@ local function plateScreen(ctx: any, body: Instance, s: any, bay: number)
 		TextSize = 30,
 		TextColor3 = Color3.fromHex("#1a237e"),
 		Size = UDim2.fromOffset(220, 52),
-		BackgroundColor3 = Color3.fromHex("#fffde7"),
+		BackgroundColor3 = Ui.WHITE,
 		Parent = list,
 	}, { Ui.corner(10), Ui.stroke(4, Color3.fromHex("#1a237e")) })
 	-- Plates are A-Z, 0-9 and spaces, up to seven, as the web's input.

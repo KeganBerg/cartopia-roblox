@@ -530,8 +530,12 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		end
 	end
 	if trial then
-		trial.OnServerEvent:Connect(function(player: Player, op: any)
-			if op == "quit" then
+		trial.OnServerEvent:Connect(function(player: Player, op: any, i: any, at: any)
+			if op == "pass" then
+				for _, v in venues do
+					v.race:pass(player.UserId, i, at, now()) -- (server/RacePasses; nothing if they're not in it)
+				end
+			elseif op == "quit" then
 				for _, v in venues do
 					if v.race:running(player.UserId) then
 						sendRace(player, v.race:quit(player.UserId))

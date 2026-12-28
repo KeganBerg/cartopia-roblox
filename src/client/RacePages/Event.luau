@@ -91,7 +91,7 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 		-- Each step a little taller than the last (.ev-step's climb).
 		-- (The boss's number still inside the card.)
 		local h = 66 + i * 6
-		local step = Ui.new("Frame", { Name = `Step{i + 1}`, LayoutOrder = i, Size = UDim2.new(0, 40, 0, h), BackgroundColor3 = if state == "next" then Color3.fromHex("#fff8e1") else Color3.fromHex("#f4f6fa"), BackgroundTransparency = if state == "locked" then 0.4 else 0, Parent = steps }, {
+		local step = Ui.new("Frame", { Name = `Step{i + 1}`, LayoutOrder = i, Size = UDim2.new(0, 40, 0, h), BackgroundColor3 = if state == "next" then Ui.GILT else Color3.fromHex("#f4f6fa"), BackgroundTransparency = if state == "locked" then 0.4 else 0, Parent = steps }, {
 			Ui.corner(10),
 			Ui.stroke(if state == "next" then 3 else 1.5, if state == "next" then Color3.fromHex("#ffb300") elseif r.boss then col else Ui.EDGE),
 		})

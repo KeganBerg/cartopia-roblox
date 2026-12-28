@@ -114,9 +114,12 @@ const mapList = existsSync(join(MAP_DIR, 'list.json')) ? JSON.parse(readFileSync
 // Gloss car paint's clear coat and flake pictures (tools/paintflake/build.mjs).
 const FLAKE_DIR = join(ROOT, 'build/paintflake')
 const flakeList = existsSync(join(FLAKE_DIR, 'list.json')) ? JSON.parse(readFileSync(join(FLAKE_DIR, 'list.json'), 'utf8')) : []
+// The game's own building surfaces (tools/surfaces/build.mjs).
+const SURFACE_DIR = join(ROOT, 'build/surfaces')
+const surfaceList = existsSync(join(SURFACE_DIR, 'list.json')) ? JSON.parse(readFileSync(join(SURFACE_DIR, 'list.json'), 'utf8')) : []
 // Textures and pictures share assets.json with the packs, as "texture:<name>", "splash:<name>",
 // "sky:<name>", "callcard:<name>", "icons:<name>", "auratex:<name>", "avatarface:<name>", "trophy:<name>", "worldmap:<name>"
-// and "paintflake:<name>".
+// "paintflake:<name>" and "surface:<name>".
 const packs = [
   ...JSON.parse(readFileSync(join(GLB_DIR, 'packs.json'), 'utf8')).map((p) => ({ ...p, path: join(GLB_DIR, p.file) })),
   ...texList.map((t) => ({ name: `texture:${t.name}`, path: join(TEX_DIR, t.file), image: true })),
@@ -128,6 +131,7 @@ const packs = [
   ...faceList.map((t) => ({ name: `avatarface:${t.name}`, path: join(FACE_DIR, t.file), image: true })),
   ...trophyList.map((t) => ({ name: `trophy:${t.name}`, path: join(TROPHY_DIR, t.file), image: true })),
   ...mapList.map((t) => ({ name: `worldmap:${t.name}`, path: join(MAP_DIR, t.file), image: true })),
+  ...surfaceList.map((t) => ({ name: `surface:${t.name}`, path: join(SURFACE_DIR, t.file), image: true })),
   ...flakeList.map((t) => ({ name: `paintflake:${t.name}`, path: join(FLAKE_DIR, t.file), image: true })),
 ]
 // The game's music and sounds (tools/audio/build.mjs), as "audio:<file>:<hash>". Roblox caps

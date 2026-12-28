@@ -83,7 +83,7 @@ function Recap.show(ctx: any, r: any, close: () -> ())
 		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -5, 0, cellH), CellPadding = UDim2.fromOffset(gap, gap), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, st in Recap.stats(r) do
-		local cell = Ui.new("Frame", { Name = st[2], LayoutOrder = i, BackgroundColor3 = Kit.GOLD, BackgroundTransparency = 0.86, Parent = grid }, { Ui.corner(12) })
+		local cell = Ui.new("Frame", { Name = st[2], LayoutOrder = i, BackgroundColor3 = Ui.PICK, Parent = grid }, { Ui.corner(12) })
 		Ui.text({ Text = st[1], TextSize = 20, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 22), Parent = cell })
 		Ui.text({ Name = "Value", Text = st[3], TextSize = 18, TextColor3 = Ui.INK, Position = UDim2.fromOffset(2, 26), Size = UDim2.new(1, -4, 0, 20), TextScaled = #st[3] > 9, Parent = cell })
 		Ui.text({ Text = st[2], Body = true, Weight = "heavy", TextSize = 11, TextColor3 = Color3.fromHex("#607d8b"), Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 14), Parent = cell })

@@ -345,7 +345,7 @@ local function bar(parent: Instance, props: { [string]: any }, pct: number, back
 	for k, v in props do
 		(b :: any)[k] = v
 	end
-	Ui.new("Frame", { Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = GREEN, BorderSizePixel = 0, Visible = pct > 0, Parent = b }, { Ui.round(), Ui.gradient("#7ccf5a", "#3f9a2e") })
+	Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = GREEN, BorderSizePixel = 0, Visible = pct > 0, Parent = b }, { Ui.round(), Ui.gradient("#7ccf5a", "#3f9a2e") }), b.Size.Y.Offset)
 	-- A chunky bar carries its count inside, in white with a dark edge.
 	if label then
 		Ui.text({ Name = "Count", Text = label, TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 2, Stroke = 2, StrokeColor = Color3.fromHex("#29414f"), Parent = b })
@@ -385,7 +385,7 @@ local function row(ctx: any, list: Instance, order: number, o: RowOpts)
 		Ui.text({ Text = o.icon, TextSize = 40, Size = UDim2.fromScale(1, 1), Parent = icon })
 	end
 	local left = 10 + iconW + 14
-	local main = Ui.new("TextButton", { Name = "Main", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(left, 8), Size = UDim2.new(1, -left - 112, 1, -16), Parent = r })
+	local main = Ui.new("TextButton", { Name = "Main", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(left, 8), Size = UDim2.new(1, -left - 122, 1, -16), Parent = r })
 	main.Activated:Connect(function()
 		if not o.done then
 			o.onGo()
@@ -591,7 +591,7 @@ local function tasksTab(ctx: any, list: Instance, s: any, period: string): numbe
 		Name = "Chest",
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, CHEST_H),
-		BackgroundColor3 = Color3.fromHex(if ready then "#fff8e1" else "#ffffff"),
+		BackgroundColor3 = Color3.fromHex(if ready then "#ffe07a" else "#ffffff"),
 		BackgroundTransparency = if opened then 0.45 else 0,
 		Parent = list,
 	}, { Ui.corner(16), Ui.stroke(if ready then 3 else 2, Color3.fromHex(if ready then "#ffb300" else "#a9bfdd")) })

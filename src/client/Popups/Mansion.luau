@@ -24,7 +24,7 @@ local RED = Color3.fromHex("#c62828")
 local BRASS = Color3.fromHex("#c9a227")
 local WOOD = Color3.fromHex("#5a3a22")
 local DARKWOOD = Color3.fromHex("#3a2416")
-local PAPER = Color3.fromHex("#efe3c4")
+local PAPER = Ui.WHITE
 local SEPIA = Color3.fromHex("#4a3626")
 local SERIF = Font.fromEnum(Enum.Font.Fondamento)
 
@@ -124,7 +124,7 @@ local function knob(parent: Instance, text: string, x: number, y: number, w: num
 	}, {
 		Ui.round(),
 		Ui.stroke(3, DARKWOOD),
-		Ui.gradient("#ffffff", "#b8b0a8"),
+		Ui.gradient("#ffffff", "#b3bccb"),
 	}) :: TextButton
 	Ui.text({ Name = "Label", Text = text, TextSize = size or 24, TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 1), Parent = b })
 	b.Activated:Connect(function()
@@ -159,7 +159,7 @@ function Popup.clockCard(ctx: any, remote: RemoteEvent?)
 	local dial = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(D, D), BackgroundColor3 = PAPER, Parent = c.face }, {
 		Ui.round(),
 		Ui.stroke(6, BRASS),
-		Ui.gradient("#fbf4e0", "#dccba2"),
+		Ui.gradient("#ffffff", "#dfe9f6"),
 	})
 	for k = 1, 12 do
 		local a = math.rad(k * 30)
@@ -298,8 +298,8 @@ function Popup.seatingCard(ctx: any, remote: RemoteEvent?, preset: { [string]: s
 		local l = label(b)
 		l.TextWrapped = true
 		l.TextScaled = true
-		Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = l })
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = l })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 11, Parent = l })
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 13), PaddingRight = UDim.new(0, 13), Parent = l })
 		buttons[s] = b
 	end
 	c.on(function(action, _a, result)
@@ -347,10 +347,10 @@ function Popup.sundialCard(ctx: any, remote: RemoteEvent?, state: any?)
 	-- The dial: a stone disc, its gnomon pointing north, four cups at the compass points.
 	local D = 210
 	local cx, cy = W / 2, 92 + D / 2
-	local stone = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(D, D), BackgroundColor3 = Color3.fromHex("#b8b0a0"), Parent = c.face }, {
+	local stone = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(D, D), BackgroundColor3 = Color3.fromHex("#aeb6c2"), Parent = c.face }, {
 		Ui.round(),
 		Ui.stroke(4, Color3.fromHex("#6e665a")),
-		Ui.gradient("#d8d0c0", "#9a9284"),
+		Ui.gradient("#d3dae4", "#8f98a6"),
 	})
 	-- (Hour lines carved round it, the gnomon's shadow-blade to the north.)
 	for k = 0, 11 do
@@ -547,11 +547,11 @@ function Popup.organCard(ctx: any, remote: RemoteEvent?, tune: { string })
 			AutoButtonColor = true,
 			Position = UDim2.fromOffset(10 + (i - 1) * KW + 2, 6),
 			Size = UDim2.fromOffset(KW - 4, KH),
-			BackgroundColor3 = Color3.fromHex("#f6efdc"),
+			BackgroundColor3 = Ui.WHITE,
 			Parent = bed,
 		}, {
 			Ui.corner(6),
-			Ui.gradient("#ffffff", "#d8cdb0"),
+			Ui.gradient("#ffffff", "#ccd6e3"),
 		}) :: TextButton
 		Ui.text({ Text = if n == "C2" then "High\nC" else n, FontFace = SERIF, TextSize = if n == "C2" then 18 else 26, TextColor3 = SEPIA, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(KW - 8, 44), TextYAlignment = Enum.TextYAlignment.Bottom, Parent = key })
 		key.Activated:Connect(function()
@@ -821,7 +821,7 @@ function Popup.boardCard(ctx: any, remote: RemoteEvent?, question: string?)
 			Size = UDim2.fromOffset(KW, KH),
 			Parent = wood,
 		}) :: TextButton
-		Ui.text({ Text = ch, FontFace = SERIF, TextSize = 30, TextColor3 = Color3.fromHex("#f0dca8"), Size = UDim2.fromScale(1, 1), Parent = k })
+		Ui.text({ Text = ch, FontFace = SERIF, TextSize = 30, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = k })
 		k.Activated:Connect(function()
 			play("click")
 			if #answer < 12 then
@@ -893,8 +893,8 @@ function Popup.noteCard(ctx: any, title: string, body: string, signed: string?)
 	c.line.Visible = false
 	local paper = Ui.new("Frame", { Position = UDim2.fromOffset(24, 58), Size = UDim2.new(1, -48, 0, H - 136), BackgroundColor3 = PAPER, Parent = c.face }, {
 		Ui.corner(8),
-		Ui.stroke(2, Color3.fromHex("#b8a47c")),
-		Ui.gradient("#f6ecd2", "#dccaa0"),
+		Ui.stroke(2, Color3.fromHex("#a9bfdd")),
+		Ui.gradient("#ffffff", "#dfe9f6"),
 	})
 	local text = Ui.text({
 		Text = body,

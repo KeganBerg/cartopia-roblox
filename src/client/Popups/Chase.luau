@@ -35,7 +35,7 @@ local BOUNTY_H = 36
 local METER_H = 30
 local INK = Color3.fromHex("#10131c")
 local GOLD = Color3.fromHex("#ffcc33")
-local GOLD_TOP = Color3.fromHex("#fffbe0")
+local GOLD_TOP = Color3.fromHex("#ffec8a")
 local GOLD_BOTTOM = Color3.fromHex("#ffb070")
 local OFF = Color3.fromHex("#4a5672")
 local GLOW = "rbxasset://textures/particles/forcefield_glow_main.dds"
@@ -107,7 +107,7 @@ local function buildBar(root: Instance): (Frame, { [string]: any })
 		Ui.round(),
 		Ui.stroke(3, Color3.fromHex("#0e1730")),
 	})
-	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 22, Parent = meter }, { Ui.round() })
+	local fill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 22, Parent = meter }, { Ui.round() }), METER_H)
 	local fillGrad = Ui.new("UIGradient", { Parent = fill })
 	local label = Ui.text({ Name = "Label", Text = "", TextSize = 17, Stroke = 2, StrokeColor = INK, Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = meter })
 	return bar, { red = red, blue = blue, pill = pill, stars = stars, bounty = bounty, amount = amount, meter = meter, fill = fill, fillGrad = fillGrad, label = label }
