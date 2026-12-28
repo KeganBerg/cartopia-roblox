@@ -317,7 +317,25 @@ local function beamAt(i: number): CFrame
 	local u, y, v, turn = Rooms.beamAt(i, pile.level[i])
 	return api.frame() * CFrame.new(u, y, v) * CFrame.Angles(0, turn, 0)
 end
+local rests: { any } = {}
 local function carReady()
+	-- (The rocks the beams lay on roll away with the last of them, so there's a way in.)
+	for i, b in rests do
+		b.part.CanCollide = false
+		task.spawn(function()
+			local from, t = b.part.CFrame, 0
+			local out = from.Position - (api.frame() * CFrame.new(Rooms.CAR.u, 0, Rooms.CAR.v)).Position
+			local way = if out.Magnitude > 1 then Vector3.new(out.X, 0, out.Z).Unit else Vector3.xAxis
+			while t < 1 and b.part.Parent do
+				t = math.min(1, t + RunService.Heartbeat:Wait() / (1 + i % 3 * 0.15))
+				b.part.CFrame = CFrame.new(from.Position + way * 9 * t - Vector3.new(0, 9 * t * t, 0)) * from.Rotation * CFrame.Angles(t * 2, 0, t)
+			end
+			if b.part.Parent then
+				b.part:Destroy()
+			end
+		end)
+	end
+	rests = {}
 	local C = Rooms.CAR
 	api.spot("CarSpot", { u = C.u - 1, y = 0, v = C.v + 5.5 }, 3, "Climb in", Mine.CAR_NAME, 12, 0.3).Triggered:Connect(function()
 		if not SandKit.moving then
@@ -390,7 +408,7 @@ function Deep.workshop(words: string?)
 			end
 			pile.order, pile.level = Mine.pile(player.UserId)
 			pile.gone = {}
-			api.add(Rooms.rests(pile.order, pile.level), f)
+			rests = api.add(Rooms.rests(pile.order, pile.level), f)
 			local glow = Instance.new("Highlight")
 			glow.FillColor, glow.FillTransparency, glow.OutlineColor = Color3.fromHex("#ffd35c"), 0.72, Color3.fromHex("#ffe9a8")
 			glow.Enabled = false
@@ -470,7 +488,7 @@ local function chunk(k: number)
 	for i, q in C.things do
 		if q.s >= (k - 1) * Rooms.CHUNK and q.s < k * Rooms.CHUNK then
 			if q.k == "split" then
-				SandKit.parts(Rooms.split((splitting :: any)[q.id]), api.place(C, q.s, 0), m)
+				SandKit.parts(Rooms.split(q, (splitting :: any)[q.id]), api.frame(), m)
 			elseif q.k == "hammer" then
 				api.hammer(q, `up{i}`, api.place(C, q.s, 1.2))
 			end
@@ -549,6 +567,7 @@ local function climb(seed: number)
 			end
 		end
 		wall = api.add(Rooms.fall(), api.place(C, 0, -200))
+		api.add(Rooms.behind(), api.frame())
 		Cart.start({
 			parent = api.model(),
 			frame = api.frame(),
@@ -669,6 +688,7 @@ local function leap(result: string)
 	flying = true
 	player:SetAttribute("MineLeap", true)
 	Cart.stop()
+	player:SetAttribute("FullScreenUi", true)
 	api.drop()
 	pcall(function()
 		root.Anchored = true
@@ -681,6 +701,9 @@ local function leap(result: string)
 		car.Parent = workspace
 	end
 	local pivot = if car then car:GetPivot() else CFrame.identity
+	if car then
+		Cart.hide(character, true)
+	end
 	burst()
 	SandKit.unflash(fade)
 	SandKit.play("mine-crash", 1, 0.5)
@@ -692,7 +715,7 @@ local function leap(result: string)
 		local x, y, z, pitch = Mine.leapAt(k)
 		local at = CFrame.new(x, y, z) * CFrame.Angles(0, L.yaw, 0) * CFrame.new(0, 0, -roll) * CFrame.Angles(pitch * 0.8 * math.clamp((1 - k) / 0.12, 0, 1), 0, 0)
 		if car then
-			car:PivotTo(at * pivot)
+			car:PivotTo(at * CFrame.Angles(0, math.pi, 0) * pivot)
 		end
 		root.CFrame = at * CFrame.new(0, 2.2, 0)
 		if cam then
@@ -725,6 +748,7 @@ local function leap(result: string)
 		end
 	end
 	local at = put(1, 16)
+	Cart.hide(nil, false, 1.2)
 	if root.Parent then
 		-- (On the track behind her.)
 		root.CFrame = at * CFrame.new(0, 3.2, 12)

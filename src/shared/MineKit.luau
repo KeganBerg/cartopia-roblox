@@ -306,6 +306,34 @@ function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock:
 	Kit.place(out, list, u, y, v, yaw)
 end
 
+-- Dark all round a room, outside its rock: the slabs don't meet everywhere, and through the gaps round
+-- the tunnels' mouths the sky showed (Studio, 2026-12-28).
+function Kit.backed(out: Out): Out
+	if #out == 0 then
+		return out -- (the climb: drawn a stretch at a time)
+	end
+	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, p in out do
+		local r = math.sqrt(p.w ^ 2 + p.h ^ 2 + p.d ^ 2) / 2
+		for i, q in { p.u, p.y, p.v } do
+			lo[i], hi[i] = math.min(lo[i], q - r), math.max(hi[i], q + r)
+		end
+	end
+	Kit.backing(out, lo, hi)
+	return out
+end
+function Kit.backing(out: Out, lo: { number }, hi: { number })
+	local m, s = {}, {}
+	for i = 1, 3 do
+		m[i], s[i] = (lo[i] + hi[i]) / 2, hi[i] - lo[i] + 8
+	end
+	for _, a in { -1, 1 } do
+		box(out, "Backing", "Block", m[1] + a * s[1] / 2, m[2], m[3], 2, s[2] - 2, s[3] - 2, "#040304", "SmoothPlastic", { lod = "both" })
+		box(out, "Backing", "Block", m[1], m[2] + a * s[2] / 2, m[3], s[1] + 2, 2, s[3] + 2, "#040304", "SmoothPlastic", { lod = "both" })
+		box(out, "Backing", "Block", m[1], m[2], m[3] + a * s[3] / 2, s[1] - 2, s[2] - 2, 2, "#040304", "SmoothPlastic", { lod = "both" })
+	end
+end
+
 -- A timber set across a tunnel: two posts, a cap, corner braces, iron bands. hw: from the middle to a post.
 function Kit.timber(out: Out, u: number, y: number, v: number, yaw: number, hw: number, h: number, o: Extra?)
 	local e: Extra = o or {}
@@ -423,7 +451,7 @@ end
 -- ---- Rails -------------------------------------------------------------------------------------------------------------
 
 Kit.GAUGE = 2
-export type Lay = { ground: ((number, number) -> number)?, rust: boolean?, from: number?, to: number?, points: { { number } }?, bents: number?, seed: number, plain: boolean?, tieFrom: number?, tieTo: number?, sink: number?, colour: string? }
+export type Lay = { ground: ((number, number) -> number)?, rust: boolean?, from: number?, to: number?, points: { { number } }?, bents: number?, seed: number, plain: boolean?, tieFrom: number?, tieTo: number?, sink: number?, colour: string?, pick: string? }
 
 -- One line of a gallery: sleepers, two rails, and (over a drop) the trestle under them. Its gaps are
 -- left open, the timbers broken off either side.
@@ -444,11 +472,18 @@ function Kit.rails(out: Out, e: any, o: Lay)
 		end
 		return false
 	end
+	-- (Down one way of the ride out's forks: `pick`.)
+	local function spot(s: number): (number, number, number, number, number)
+		if o.pick then
+			return Track.on(e, s, o.pick)
+		end
+		return Track.at(e, s)
+	end
 	local rail = o.colour or (if o.rust then Kit.RUST else Kit.STEEL)
 	local function at(s: number, a: number, up: number): { number }
 		-- (On past the line's ends, straight.)
 		local q = math.clamp(s, 0, len)
-		local u, y, v, yaw = Track.at(e, q)
+		local u, y, v, yaw = spot(q)
 		local d = s - q
 		return { u + math.cos(yaw) * a - math.sin(yaw) * d, y + up, v - math.sin(yaw) * a - math.cos(yaw) * d }
 	end
@@ -457,10 +492,10 @@ function Kit.rails(out: Out, e: any, o: Lay)
 	-- The rails: longer lengths on the straight, short ones round a bend.
 	local s = s0
 	while s < s1 - 0.01 do
-		local _, _, _, yaw0, c0 = Track.at(e, math.clamp(s, 0, len))
+		local _, _, _, yaw0, c0 = spot(math.clamp(s, 0, len))
 		local L = 12
 		while L > 3 do
-			local _, _, _, yaw1, c1 = Track.at(e, math.clamp(s + L, 0, len))
+			local _, _, _, yaw1, c1 = spot(math.clamp(s + L, 0, len))
 			local turn = math.abs((yaw1 - yaw0 + math.pi) % (math.pi * 2) - math.pi) + math.abs(c1 - c0)
 			if turn < 0.13 then
 				break
@@ -492,7 +527,7 @@ function Kit.rails(out: Out, e: any, o: Lay)
 		n += 1
 		if not open(k) then
 			local p = at(k, 0, 0.24 - sink)
-			local _, _, _, yaw, climb = Track.at(e, math.clamp(k, 0, len))
+			local _, _, _, yaw, climb = spot(math.clamp(k, 0, len))
 			local q = o.seed * 13 + n
 			box(out, "Sleeper", "Block", p[1], p[2], p[3], 7 + 0.7 * hash(q, 1), 0.5, 1.5, if hash(q, 2) < 0.5 then Kit.WOOD else Kit.WOOD2, "Wood", { lod = "near", ry = yaw + (hash(q, 3) - 0.5) * 0.09, rx = climb })
 		end

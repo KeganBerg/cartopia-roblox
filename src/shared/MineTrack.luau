@@ -117,6 +117,36 @@ function Track.at(e: Edge, s: number): (number, number, number, number, number)
 	return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, math.atan2(-x, -z), math.atan2(y, math.sqrt(x * x + z * z))
 end
 
+-- The ride out's forks: the rails part `from` studs before one, run through its two mouths `wide` studs
+-- either side of the rock between them, and meet again past it.
+Track.FORK = { from = -32, there = -2, back = 18, to = 50, wide = 10.5 }
+-- The fork whose parted rails are at s, if any.
+function Track.fork(e: Edge, s: number): Thing?
+	for _, q in e.things do
+		if q.k == "split" and s > q.s + Track.FORK.from and s < q.s + Track.FORK.to then
+			return q
+		end
+	end
+	return nil
+end
+-- How far off the line's middle the way `pick` runs at s (right is +), and how fast that grows.
+function Track.sway(e: Edge, s: number, pick: string): (number, number)
+	local q, F = Track.fork(e, s), Track.FORK
+	if not q then
+		return 0, 0
+	end
+	local d, side = s - q.s, if pick == "L" then -F.wide else F.wide
+	local long = if d < F.there then F.there - F.from else F.to - F.back
+	local t = if d < F.there then (d - F.from) / long elseif d > F.back then (F.to - d) / long else 1
+	return side * t * t * (3 - 2 * t), if t >= 1 then 0 else side * 6 * t * (1 - t) / long * (if d < F.there then 1 else -1)
+end
+-- Track.at, down the way picked.
+function Track.on(e: Edge, s: number, pick: string): (number, number, number, number, number)
+	local u, y, v, yaw, climb = Track.at(e, s)
+	local a, da = Track.sway(e, s, pick)
+	return u + math.cos(yaw) * a, y, v - math.sin(yaw) * a, yaw - math.atan(da), climb
+end
+
 -- ---- The galleries -----------------------------------------------------------------------------------------------
 
 type Spec = { a: string, via: { { number } }, b: string, L: string?, R: string?, def: string?, next: string?, stop: string?, quiet: boolean?, things: { any }? }
@@ -387,7 +417,8 @@ function Track.step(r: Ride, i: Input, dt: number): { { string } }
 		end
 		return out
 	end
-	if i.side == "L" or i.side == "R" then
+	-- (Not while it's between parted rails: it's on its way.)
+	if (i.side == "L" or i.side == "R") and not Track.fork(e, r.s) then
 		r.pick = i.side :: string
 	end
 	-- The brake.
@@ -521,7 +552,7 @@ function Track.sings(r: Ride): boolean?
 		return r.g.edges[if r.pick == "L" then e.L else e.R :: string].quiet ~= true
 	end
 	for _, q in e.things do
-		if q.k == "split" and r.s < q.s and r.s > q.s - 150 then
+		if q.k == "split" and r.s < q.s + Track.FORK.from and r.s > q.s - 180 then
 			return r.pick == (r.split[q.id :: string] or "L")
 		end
 	end

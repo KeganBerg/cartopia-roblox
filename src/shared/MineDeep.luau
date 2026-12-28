@@ -160,7 +160,8 @@ end
 
 local PINK = { "#7a4f6c", "#6b4460", "#875a78", "#734a66" }
 Deep.CAR = { u = 4, y = 0, v = -6, yaw = HALF_PI } -- its nose toward -u, where the cart comes in
-Deep.CAR_TOP = 7 -- the lowest beam's middle
+Deep.CAR_TOP = 9.2 -- the lowest beam's middle, clear of the car's crystals
+Deep.CAR_HALF = { 9.4, 5.6 } -- the car's room on the floor, each side of its middle: no rock in it
 Deep.CART = { s = 0, u = -34, v = 24 }
 Deep.STEP_OUT = { u = -27, y = 0, v = 9, yaw = -HALF_PI + 0.45 } -- looking at the car, the cart clear of the camera behind
 Deep.LINE_IN = { id = "in", len = 40, line = { { -62, 0, 24 }, { -22, 0, 24 } }, step = 40, things = {} }
@@ -201,11 +202,12 @@ builders.car = function()
 	for i = 0, 19 do
 		local a = i / 20 * math.pi * 2
 		local ru, rv = math.cos(a), math.sin(a)
-		if not (ru > 0.86) then
+		if not (ru > 0.86) and not (-ru * 0.6 + rv * 0.8 > 0.86) then -- (nor the way in to its door)
 			-- (Low toward the way in, so the car's seen; high behind it.)
 			local low = math.clamp(0.5 - 0.6 * (-ru * 0.6 + rv * 0.8), 0, 1)
 			local k = 13.8 + 2.4 * hash(i, 11)
-			Kit.boulder(out, Deep.CAR.u + ru * k, 0.4 + 2.4 * low, Deep.CAR.v + rv * k * 0.95, 2.1 + 2.6 * low + 1.2 * hash(i, 12), PINK[i % 4 + 1], 360 + i, true)
+			local x, z = Deep.CAR.u + ru * k, Deep.CAR.v + rv * k * 0.95
+			Kit.boulder(out, x, 0.4 + 2.4 * low, z, math.min(2.1 + 2.6 * low + 1.2 * hash(i, 12), Deep.carRoom(x, z) / 1.35), PINK[i % 4 + 1], 360 + i, true)
 		end
 	end
 	-- Her workshop, as she left it.
@@ -249,17 +251,33 @@ function Deep.beamAt(i: number, level: number): (number, number, number, number)
 end
 
 -- What the lowest ones lie on: rock heaped under their ends.
+-- How far (u, v) is from the room the car stands in (0 inside it).
+function Deep.carRoom(u: number, v: number): number
+	local H = Deep.CAR_HALF
+	return math.sqrt(math.max(0, math.abs(u - Deep.CAR.u) - H[1]) ^ 2 + math.max(0, math.abs(v - Deep.CAR.v) - H[2]) ^ 2)
+end
 function Deep.rests(order: { number }, level: { number }): Out
 	local out: Out = {}
 	for _, i in order do
 		if level[i] == 0 then
 			local u, y, v, turn = Deep.beamAt(i, 0)
 			for _, a in { -1, 1 } do
-				local d = a * (Mine.BEAMS[i].len / 2 - 3)
-				local x, z = u + math.cos(turn) * d, v - math.sin(turn) * d
+				-- (Under the end wherever there's most room beside the car, and no bigger than that room.)
+				local x, z, room = 0, 0, -math.huge
+				for back = 1, 7, 0.5 do
+					local d = a * (Mine.BEAMS[i].len / 2 - back)
+					local px, pz = u + math.cos(turn) * d, v - math.sin(turn) * d
+					local free = Deep.carRoom(px, pz)
+					if free > room and (room < 5 or back <= 3) then
+						x, z, room = px, pz, free
+					end
+				end
 				local top = y - Mine.BEAM / 2
-				Kit.boulder(out, x, top * 0.32, z, 4.6, PINK[(i + a) % 4 + 1], 380 + i * 3 + a, true)
-				box(out, "RestStone", "Block", x, top * 0.72, z, 4, top * 0.56, 3.8, Kit.shade(PINK[i % 4 + 1], 1.08), "Slate", { lod = "both", ry = i + a, solid = true })
+				local size = math.clamp(room / 6.6, 0, 1)
+				if size > 0.3 then
+					Kit.boulder(out, x, top * 0.32, z, 4.6 * size, PINK[(i + a) % 4 + 1], 380 + i * 3 + a, true)
+					box(out, "RestStone", "Block", x, top * 0.55, z, 4 * size, top * 0.9, 3.8 * size, Kit.shade(PINK[i % 4 + 1], 1.08), "Slate", { lod = "both", ry = i + a, solid = true })
+				end
 			end
 		end
 	end
@@ -290,7 +308,7 @@ function Deep.chunk(k: number): Out
 	local W, T = Deep.WIDE, Deep.TALL
 	local forks = nil
 	for _, q in C.things do
-		if q.k == "split" and q.s > s0 - 34 and q.s < s1 + 34 then
+		if q.k == "split" and q.s + Track.FORK.from < s1 + 4 and q.s + Track.FORK.to > s0 - 4 then
 			forks = q
 		end
 	end
@@ -299,7 +317,7 @@ function Deep.chunk(k: number): Out
 		local s = s0 + (ring + 0.5) * Deep.CHUNK / 2
 		local u, y, v, yaw, climb = Track.at(C, s)
 		local list: Out = {}
-		local wide = if forks and math.abs(s - forks.s) < 34 then W + 9 else W
+		local wide = if forks and s > forks.s + Track.FORK.from and s < forks.s + Track.FORK.to then W + 9 else W
 		for j = 0, 7 do
 			local a = -0.32 + j / 7 * (math.pi + 0.64)
 			local seed = k * 53 + ring * 17 + j
@@ -317,7 +335,18 @@ function Deep.chunk(k: number): Out
 		end
 		Kit.place(out, list, u, y, v, yaw)
 	end
-	Kit.rails(out, C, { from = s0, to = s1, seed = 70 + k, plain = true })
+	-- (Not where they part at a fork: Deep.split lays those.)
+	local r0, r1 = s0, s1
+	if forks then
+		local f0, f1 = forks.s + Track.FORK.from, forks.s + Track.FORK.to
+		if s0 < f0 then
+			Kit.rails(out, C, { from = s0, to = math.min(s1, f0), seed = 70 + k, plain = true })
+		end
+		r0 = math.max(s0, f1)
+	end
+	if r0 < r1 then
+		Kit.rails(out, C, { from = r0, to = r1, seed = 70 + k, plain = true })
+	end
 	local mid = (s0 + s1) / 2
 	local u, y, v, yaw = Track.at(C, mid)
 	if not forks then
@@ -346,16 +375,30 @@ function Deep.chunk(k: number): Out
 				box(out, "Chasm", "Block", gx, gh - 0.5, gz, Deep.WIDE * 1.9, 0.4, q.e - q.s - 1, "#0a0608", "SmoothPlastic", { lod = "both", ry = gw })
 			elseif q.k == "split" then
 				-- Two mouths: the client marks which way is sound (Deep.split).
-				local list: Out = {}
-				box(list, "SplitRock", "Block", 0, 8, -9, 9, 24, 14, rock[1], "Slate", { lod = "both", ry = 0.1 })
-				box(list, "SplitRock", "Block", 0, 7, -3, 6, 18, 8, rock[3], "Slate", { lod = "near", ry = 0.75 })
-				Kit.place(out, list, x, h, z, w)
+				-- (The rock between them bends with the line.)
+				for i, r in { { 4, 6, 18, 6 }, { 10, 8, 24, 9 }, { 17, 7, 24, 8 }, { 23, 5, 20, 7 } } do
+					local ru, ry, rv, rw = Track.at(C, q.s + r[1])
+					box(out, "SplitRock", "Block", ru, ry + 7, rv, r[2], r[3], r[4], rock[i % 4 + 1], "Slate", { lod = "both", ry = rw + (i % 2 - 0.5) * 0.16 })
+				end
 			end
 		end
 	end
 	if k == Deep.CHUNKS then
 		Deep.exit(out, rock)
 	end
+	return out
+end
+-- The dark behind the whole climb's rock (Kit.backing), there from its first stretch to its last.
+function Deep.behind(): Out
+	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for s = 0, C.len, 6 do
+		local u, y, v = Track.at(C, s)
+		for i, q in { u, y, v } do
+			lo[i], hi[i] = math.min(lo[i], q - 60), math.max(hi[i], q + 60)
+		end
+	end
+	local out: Out = {}
+	Kit.backing(out, lo, hi)
 	return out
 end
 -- The top of the climb: the air shaft's boards from inside, the daylight blazing between them.
@@ -390,34 +433,44 @@ function Deep.stone(i: number): Out
 	end
 	return out
 end
--- A fork on the climb, dressed: `good` "L" or "R". The good way's props are notched and its rails
--- bright; the other's are cracked, rusty and coming down. About the rails at the fork, facing it.
-function Deep.split(good: string): Out
+-- A fork on the climb, dressed, in the room's frame: `good` "L" or "R". The good way's props are notched,
+-- its rails bright, and it runs on round the rock to meet the line again; the other's are cracked and
+-- rusty, and it's come down.
+function Deep.split(q: any, good: string): Out
 	local out: Out = {}
-	for _, a in { -1, 1 } do
-		local ok = (a < 0) == (good == "L")
+	local F = Track.FORK
+	local bad = if good == "L" then "R" else "L"
+	Kit.rails(out, C, { from = q.s + F.from, to = q.s + F.to, seed = 90, plain = true, pick = good, colour = "#eef4f8" })
+	-- (The rusty pair starts where it's clear of the bright one, its sleepers where theirs are.)
+	Kit.rails(out, C, { from = q.s + F.from + 5, to = q.s + 1, tieFrom = q.s + F.from + 14, seed = 91, plain = true, pick = bad, colour = "#9a4a22", sink = 0.04 })
+	for _, pick in { "L", "R" } do
+		local ok = pick == good
+		local a = if pick == "L" then -1 else 1
+		local list: Out = {}
 		for _, b in { -1, 1 } do
-			box(out, "SplitPost", "Block", a * 10.5 + b * 5.4, 7, 1, 1.7, 15, 1.7, if ok then Kit.WOOD else Kit.shade(Kit.WOOD2, 0.9), "Wood", { lod = "both", rz = if ok then nil else b * 0.1 })
+			box(list, "SplitPost", "Block", b * 5.6, 7, 0, 1.7, 15, 1.7, if ok then Kit.WOOD else Kit.shade(Kit.WOOD2, 0.9), "Wood", { lod = "both", rz = if ok then nil else b * 0.1 })
 			for k = 0, if ok then 1 else 3 do
 				if ok then
-					box(out, "Notch", "Block", a * 10.5 + b * 5.4, 6.4 + k * 1.7, 1.86, 1.76, 0.8, 0.16, "#ffe3a6", "Neon", { lod = "both" })
+					box(list, "Notch", "Block", b * 5.6, 6.4 + k * 1.7, 0.86, 1.76, 0.8, 0.16, "#ffe3a6", "Neon", { lod = "both" })
 				else
-					box(out, "Crack", "Block", a * 10.5 + b * 5.4 + (k % 2 - 0.5) * 0.4, 3.8 + k * 2, 1.92, 0.4, 2.3, 0.14, "#120a06", "SmoothPlastic", { lod = "both", rz = if k % 2 == 0 then 0.35 else -0.35 })
+					box(list, "Crack", "Block", b * 5.6 + (k % 2 - 0.5) * 0.4, 3.8 + k * 2, 0.92, 0.4, 2.3, 0.14, "#120a06", "SmoothPlastic", { lod = "both", rz = if k % 2 == 0 then 0.35 else -0.35 })
 				end
 			end
 		end
-		box(out, "SplitCap", "Block", a * 10.5, 15.2, 1, 14.4, 1.7, 1.8, if ok then Kit.shade(Kit.WOOD, 1.06) else Kit.WOOD2, "Wood", { lod = "both", rz = if ok then nil else a * 0.08 })
-		for _, b in { -1, 1 } do
-			local x = a * 10.5 + b * 2
-			span(out, "SplitRail", "Block", { b * 2 + a * 1.6, 0.62, 20 }, { x, 0.62, 2 }, 0.42, 0.5, if ok then "#eef4f8" else "#9a4a22", "Metal", { lod = "both" })
-			span(out, "SplitRail", "Block", { x, 0.62, 2 }, { x, 0.62, -10 }, 0.42, 0.5, if ok then "#eef4f8" else "#9a4a22", "Metal", { lod = "both" })
-		end
-		box(out, "SplitGlow", "Block", a * 10.5, 8, -9.5, 9.4, 14, 0.6, if ok then "#3a2a18" else "#050304", "SmoothPlastic", { lod = "both", light = if ok then { range = 26, brightness = 1.4, colour = Kit.FLAME } else nil })
-		if not ok then
+		box(list, "SplitCap", "Block", 0, 15.2, 0, 14.6, 1.7, 1.8, if ok then Kit.shade(Kit.WOOD, 1.06) else Kit.WOOD2, "Wood", { lod = "both", rz = if ok then nil else a * 0.08 })
+		if ok then
+			Kit.lantern(list, a * 4.1, 13.4, -1.6, true, { range = 26, brightness = 1.4, colour = Kit.FLAME }, 1)
+		else
+			box(list, "SplitGlow", "Block", 0, 8, -9.5, 10.6, 15, 0.6, "#050304", "SmoothPlastic", { lod = "both" })
 			for k = 0, 5 do
-				Kit.boulder(out, a * 10.5 - 4 + k * 1.7, 1 + (k % 3) * 1.6, -5 - k % 2 * 2, 2.8, "#6b5b52", 640 + k)
+				Kit.boulder(list, -4 + k * 1.7, 1 + (k % 3) * 1.6, -5 - k % 2 * 2, 2.8, "#6b5b52", 640 + k)
 			end
+			-- (Solid behind, for whoever's going by on the other side.)
+			box(list, "SplitFill", "Block", a * 0.6, 8, -15.4, 10.6, 24, 11, "#5d4f48", "Slate", { lod = "both", ry = a * 0.04 })
 		end
+		local u, y, v = Track.on(C, q.s, pick)
+		local _, _, _, yaw = Track.at(C, q.s)
+		Kit.place(out, list, u, y, v, yaw)
 	end
 	return out
 end

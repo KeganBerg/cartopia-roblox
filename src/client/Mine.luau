@@ -614,7 +614,10 @@ local function event(kind: string, arg: string?)
 		SandKit.play("mine-gems", 1, 0.4)
 	elseif kind == "lamp" then
 		SandKit.play("mine-lantern", 1, 0.25)
-		Cart.say("Checkpoint", "#ffd35c", 1)
+		-- (Not the one you set off from: it came up across the gallery's own name.)
+		if r.t > 4 then
+			Cart.say("Checkpoint", "#ffd35c", 1)
+		end
 	elseif kind == "hop" then
 		SandKit.play("mine-hop", 1, 0.35)
 	elseif kind == "hot" then
@@ -1075,7 +1078,9 @@ local function stepRoom(dt: number)
 		local want = if pick == "R" then math.pi else 0
 		a.turn += (want - a.turn) * (1 - math.exp(-14 * dt))
 		if (a.at.Position - here).Magnitude < 260 and (a.split == nil or a.split.s > r.s) then
-			SandKit.shift(a.list, a.at * CFrame.new(0, math.sin(r.t * 3) * 0.4, 0) * CFrame.Angles(0, a.turn, 0))
+			-- (A fork's goes up into the roof once the rails part: the camera would go through it.)
+			local gone = if a.split then math.clamp((r.s - a.split.s - Track.FORK.from) / 14, 0, 1) else 0
+			SandKit.shift(a.list, a.at * CFrame.new(0, math.sin(r.t * 3) * 0.4 + gone * gone * 26, 0) * CFrame.Angles(0, a.turn, 0))
 		end
 	end
 	dark = math.max(0, dark - dt)

@@ -89,7 +89,11 @@ return function(test)
 				assert(C.y + p.y + math.min(p.w, p.h, p.d) / 2 < low - 12, `the ride out {k}: {p.n} is in the land's rock at {x},{z}`)
 			end
 		end
-		check("a split", Deep.split("L"))
+		for _, q in Track.CLIMB.edges.up.things do
+			if q.k == "split" then
+				check("a split", Deep.split(q, "L"))
+			end
+		end
 		check("the fall", Deep.fall())
 		check("the boards", Gate.pieces(false, false))
 		check("the open mouth", Gate.pieces(true, true))
@@ -309,5 +313,98 @@ return function(test)
 			assert(floor and not slot and Land.sample(x, z).h > floor + 14, `open rock at {q[1]},{q[2]}`)
 		end
 		assert(Land.quarryMouth(0, 0) == nil)
+	end)
+
+	test("mine: nothing on the floor stands in the car, and its way in is clear", function()
+		local Deep = require("../src/shared/MineDeep")
+		local function clear(list: { any })
+			for _, p in list do
+				if (p.n == "Boulder" or p.n == "RestStone") and p.y - p.h / 2 < 8 then
+					local room = Deep.carRoom(p.u, p.v)
+					assert(room > 0.35 * math.max(p.w, p.d), `{p.n} at {p.u}, {p.v}, {room} from the car`)
+				end
+			end
+		end
+		clear(Deep.pieces("car"))
+		for id = 1, 20 do
+			local order, level = Mine.pile(id)
+			clear(Deep.rests(order, level))
+		end
+		for i = 1, #Mine.BEAMS do
+			local _, y = Deep.beamAt(i, 0)
+			assert(y - Mine.BEAM / 2 > 8.1, "a beam through the car's top")
+		end
+	end)
+
+	test("mine: dark behind every room's rock", function()
+		local Rooms = require("../src/shared/MineRooms")
+		for _, id in Mine.LINE do
+			local n = 0
+			for _, p in if id == "climb" then require("../src/shared/MineDeep").behind() else Rooms.pieces(id) do
+				if p.n == "Backing" then
+					n += 1
+				end
+			end
+			assert(id ~= "climb" or #Rooms.pieces(id) == 0)
+			assert(n == 6, `{id} has {n} of its six dark sides`)
+		end
+	end)
+
+	test("mine: the ride out's forks: down the side picked, round the rock, and back on the line", function()
+		local C, F = Track.CLIMB.edges.up, Track.FORK
+		for _, q in C.things do
+			if q.k ~= "split" then
+				continue
+			end
+			local rocks = {}
+			for k = 1, Deep.CHUNKS do
+				if k * Deep.CHUNK > q.s - 60 and (k - 1) * Deep.CHUNK < q.s + 60 then
+					for _, p in Deep.chunk(k) do
+						if p.n == "SplitRock" then
+							table.insert(rocks, p)
+						end
+					end
+				end
+			end
+			assert(#rocks == 4, `{#rocks} rocks at fork {q.id}`)
+			for _, pick in { "L", "R" } do
+				local list = table.clone(rocks)
+				for _, p in Deep.split(q, pick) do
+					if p.n == "SplitPost" or p.n == "SplitGlow" or p.n == "SplitFill" or p.n == "Boulder" then
+						table.insert(list, p)
+					end
+				end
+				local lu, lv
+				for s = q.s + F.from - 10, q.s + F.to + 10 do
+					local u, _, v, yaw = Track.on(C, s, pick)
+					assert(lu == nil or math.sqrt((u - lu) ^ 2 + (v - lv) ^ 2) < 1.6, "a jump sideways")
+					lu, lv = u, v
+					for _, p in list do
+						-- (Its middle and both its sides, in the piece's own way of facing.)
+						for _, a in { -3, 0, 3 } do
+							local du, dv = u + math.cos(yaw) * a - p.u, v - math.sin(yaw) * a - p.v
+							local c, n = math.cos(p.ry or 0), math.sin(p.ry or 0)
+							local x, z = du * c - dv * n, du * n + dv * c
+							assert(math.abs(x) > p.w / 2 or math.abs(z) > p.d / 2, `fork {q.id} {pick}: through {p.n} {s - q.s} past it`)
+						end
+					end
+				end
+			end
+			-- No changing your mind between them; the wrong side comes down.
+			local r = Track.ride(Track.CLIMB, { [q.id] = "L" })
+			r.s, r.v, r.pick = q.s + F.from + 1, 40, "L"
+			Track.step(r, { side = "R" }, 1 / 60)
+			assert(r.pick == "L")
+			r.s = q.s + F.from - 3
+			Track.step(r, { side = "R" }, 1 / 60)
+			assert(r.pick == "R")
+			local why
+			for _ = 1, 200 do
+				for _, e in Track.step(r, {}, 1 / 60) do
+					why = why or (e[1] == "crash" and e[2])
+				end
+			end
+			assert(why == "fall", tostring(why))
+		end
 	end)
 end

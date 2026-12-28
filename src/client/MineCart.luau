@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Kit = require(Shared:WaitForChild("MineKit")) :: any
 local Track = require(Shared:WaitForChild("MineTrack")) :: any
+local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
 local Motion = require(script.Parent.Motion) :: any
 local SandKit = require(script.Parent.SandKit) :: any
 local Mixer = require(script.Parent.Sounds.Mixer) :: any
@@ -133,7 +134,7 @@ end
 
 -- What passes between the camera and the cart (arrows, hammers, props, beams) thins out as it goes by,
 -- so nothing covers the screen. By name: the rock round the ride stays.
-local THROUGH = { "^Arrow", "^Set%u", "^Stamp", "^Hammer", "^Cam%u", "^Signal", "^Lantern", "^Lamp[PAB]", "^SplitPost", "^SplitCap", "^Notch", "^Crack", "^Flume", "^WheelA", "^WheelB", "^WheelL", "^WheelT", "^WheelRim", "^Paddle", "^Trestle", "^Sign%u", "^LineShaft", "^Shaft", "^Pulley", "^Stalactite", "^DrownedProp", "^FallenProp", "^WarnPost", "^Gap[MP]", "^Bin", "^Crystal", "^Bent" }
+local THROUGH = { "^Arrow", "^Set%u", "^Stamp", "^Hammer", "^Cam%u", "^Signal", "^Lantern", "^Lamp[PAB]", "^Split%u", "^Notch", "^Crack", "^Flume", "^WheelA", "^WheelB", "^WheelL", "^WheelT", "^WheelRim", "^Paddle", "^Trestle", "^Sign%u", "^LineShaft", "^Shaft", "^Pulley", "^Stalactite", "^DrownedProp", "^FallenProp", "^WarnPost", "^Gap[MP]", "^Bin", "^Crystal", "^Bent" }
 local passes: { [string]: boolean } = {}
 local function lets(name: string): boolean
 	local p = passes[name]
@@ -185,7 +186,14 @@ end
 local faded: { [BasePart]: number } = {}
 local near: { BasePart } = {}
 local looked = 0
+local wasEye: Vector3? = nil
 local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
+	-- (And of where it's about to be: at full speed a post was through the camera before it had faded.)
+	local go = if wasEye and not c.first then (eye - wasEye) / math.max(dt, 1e-3) * 0.22 else Vector3.zero
+	wasEye = eye
+	if go.Magnitude > 24 then
+		go = go.Unit * 24
+	end
 	looked -= dt
 	if looked <= 0 then
 		looked = 0.4
@@ -198,7 +206,7 @@ local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
 	end
 	local hit: { [any]: boolean } = {}
 	for _, p in near do
-		if p.Parent and Cart.blocks(p, eye, to) then
+		if p.Parent and (Cart.blocks(p, eye, to) or Cart.blocks(p, eye + go, to + go)) then
 			hit[wholes[p] or p] = true
 		end
 	end
@@ -219,6 +227,38 @@ local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
 	for p in faded do
 		if not p.Parent then
 			faded[p] = nil
+		end
+	end
+end
+-- Your avatar hidden while you're in the car, as in any car of the game (server/Drive): it stood through
+-- the car's floor, its legs hanging out under it in the air (Studio, 2026-12-28).
+local unseen: { [Instance]: number } = {}
+local bare: Model? = nil
+function Cart.hide(character: Model?, hidden: boolean, later: number?)
+	if hidden and character then
+		for _, d in character:GetDescendants() do
+			if (d:IsA("BasePart") or d:IsA("Decal")) and unseen[d] == nil and (d :: any).Transparency < 1 then
+				unseen[d] = (d :: any).Transparency;
+				(d :: any).Transparency = 1
+			end
+		end
+		-- (And its titles and its aura, which would float about the car: shared/HeadTitles, client/Auras.)
+		bare = character
+		character:SetAttribute(HeadTitles.UNSEEN, true)
+	elseif not hidden then
+		for d, was in unseen do
+			(d :: any).Transparency = was
+		end
+		table.clear(unseen)
+		local who = bare
+		bare = nil
+		if who then
+			-- (Those once the camera's back behind you, or a crystal of it fills the screen.)
+			task.delay(later or 0, function()
+				if bare ~= who then
+					who:SetAttribute(HeadTitles.UNSEEN, nil)
+				end
+			end)
 		end
 	end
 end
@@ -266,7 +306,7 @@ function Cart.switching(r: any): boolean
 		return true
 	end
 	for _, q in e.things do
-		if q.k == "split" and q.s > r.s and q.s - r.s < 260 then
+		if q.k == "split" and q.s + Track.FORK.from > r.s and q.s - r.s < 260 then
 			return true
 		end
 	end
@@ -347,6 +387,7 @@ function Cart.stop()
 	end
 	if c.car then
 		c.car:Destroy()
+		Cart.hide(nil, false)
 	end
 	WORD.till = 0
 	player:SetAttribute("FullScreenUi", nil)
@@ -409,6 +450,9 @@ function Cart.start(o: Opts)
 	on = c
 	if o.car then
 		c.car = o.car()
+		if c.car then
+			Cart.hide(player.Character, true)
+		end
 	end
 	player:SetAttribute("FullScreenUi", true)
 	player:SetAttribute("MineRide", true)
@@ -598,7 +642,7 @@ function Cart.step(dt: number)
 			end
 		end
 		local e = r.g.edges[r.edge]
-		u, y, v, yaw, climb = Track.at(e, r.s)
+		u, y, v, yaw, climb = Track.on(e, r.s, r.pick)
 		h = r.h
 	end
 	c.side = nil
@@ -636,7 +680,8 @@ function Cart.step(dt: number)
 	end
 	local car = c.car
 	if car then
-		car:PivotTo(at * CFrame.new(0, -0.35, 0))
+		-- (Its model's nose is +Z, the way's -Z.)
+		car:PivotTo(at * CFrame.new(0, -0.35, 0) * CFrame.Angles(0, math.pi, 0))
 	end
 	humanoid.PlatformStand = true
 	root.CFrame = if car then at * CFrame.new(0, 1.6, 0) else Cart.stand(at, o.seat or 1, root, humanoid)

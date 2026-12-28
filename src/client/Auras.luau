@@ -2642,7 +2642,7 @@ local function update(p: Player, eye: Vector3?)
 	local low = saver() or slowFrames
 	local near = me
 		or (root ~= nil and root:IsA("BasePart") and eye ~= nil and (root.Position - eye).Magnitude < (if low then NEAR_SAVER else NEAR))
-	if type(id) ~= "string" or not Auras.LOOKS[id] or not root or not root:IsA("BasePart") or not near then
+	if type(id) ~= "string" or not Auras.LOOKS[id] or not root or not root:IsA("BasePart") or not near or (char and char:GetAttribute(HeadTitles.UNSEEN)) then
 		drop(p)
 		return
 	end
