@@ -59,17 +59,18 @@ local function dress(l: Line)
 	l.aim = 2
 	api.pill({ name = Mine.ROOMS.deep.name, right = `{l.n} of {Mine.FORKS}` })
 end
--- The roof coming in on the wrong track, over the mouth behind the cart (where the camera sees it).
-local function rockfall(at: CFrame)
+-- The roof coming in on the wrong track, over the mouth behind the cart (where the camera sees it); on
+-- the ride out, in front of the car.
+local function rockfall(at: CFrame, live: () -> boolean, ahead: number?)
 	local list = {}
 	for i = 1, 11 do
 		local part = SandKit.parts(Rooms.stone(i), at, api.model())
 		local a = i * 2.4
-		list[i] = { list = part, x = (i - 6) * 1.5 + math.cos(a), z = 6.5 + math.sin(a) * 2, y = 0.6 + (5 - math.abs(i - 6)) * 1.1 + i % 2 * 1.2, wait = i % 5 * 0.05 }
+		list[i] = { list = part, x = (i - 6) * 1.5 + math.cos(a), z = 6.5 - (ahead or 0) + math.sin(a) * 2, y = 0.6 + (5 - math.abs(i - 6)) * 1.1 + i % 2 * 1.2, wait = i % 5 * 0.05 }
 	end
 	task.spawn(function()
 		local t = 0
-		while t < 1.1 and line do
+		while t < (if ahead then 1.5 else 1.1) and live() do
 			t += RunService.Heartbeat:Wait()
 			for i, q in list do
 				local k = math.clamp((t - q.wait) / 0.42, 0, 1)
@@ -124,7 +125,9 @@ local function arrive(l: Line)
 		SandKit.play("mine-crash", 1, 0.45)
 		local at = Cart.at()
 		if at then
-			rockfall(at)
+			rockfall(at, function()
+				return line ~= nil
+			end)
 			api.dust((at * CFrame.new(0, 6, -6)).Position, "#9c8672", 18, 9)
 		end
 		-- (Seen, before it goes dark.)
@@ -542,7 +545,13 @@ local function climbEvent(kind: string, arg: string?)
 	elseif kind == "crash" then
 		SandKit.unflash(white)
 		white = nil
-		api.crash(arg, WHY[arg or ""])
+		local at = Cart.at()
+		if arg == "fall" and at then
+			rockfall(at, function()
+				return climbing
+			end, 16)
+		end
+		api.crash(arg, WHY[arg or ""], if arg == "fall" then 0.75 else nil)
 	elseif kind == "lamp" then
 		SandKit.play("mine-lantern", 1, 0.25)
 		Cart.say("Checkpoint", "#ffd35c", 1)

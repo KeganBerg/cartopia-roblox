@@ -119,7 +119,7 @@ end
 
 -- The ride out's forks: the rails part `from` studs before one, run through its two mouths `wide` studs
 -- either side of the rock between them, and meet again past it.
-Track.FORK = { from = -32, there = -2, back = 18, to = 50, wide = 10.5 }
+Track.FORK = { from = -42, there = -10, back = 22, to = 56, wide = 11.5 }
 -- The fork whose parted rails are at s, if any.
 function Track.fork(e: Edge, s: number): Thing?
 	for _, q in e.things do

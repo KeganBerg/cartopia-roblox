@@ -213,7 +213,8 @@ local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
 	for _, p in near do
 		if p.Parent then
 			local was = faded[p] or 0
-			local want = if hit[wholes[p] or p] then 0.88 else 0
+			-- (What glows still glows through that: gone, or it seems to float.)
+			local want = if not hit[wholes[p] or p] then 0 elseif p.Material == Enum.Material.Neon then 1 else 0.88
 			if was ~= want then
 				local now = was + (want - was) * (1 - math.exp(-16 * dt))
 				if math.abs(now - want) < 0.02 then
@@ -253,8 +254,9 @@ function Cart.hide(character: Model?, hidden: boolean, later: number?)
 		local who = bare
 		bare = nil
 		if who then
-			-- (Those once the camera's back behind you, or a crystal of it fills the screen.)
-			task.delay(later or 0, function()
+			-- (Those once the camera's back behind you, or a crystal of it fills the screen; and not between
+			-- one car and the next.)
+			task.delay(later or 1, function()
 				if bare ~= who then
 					who:SetAttribute(HeadTitles.UNSEEN, nil)
 				end
