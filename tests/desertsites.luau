@@ -57,6 +57,12 @@ return function(test)
 				if p.n == "FingerBoard" then
 					assert(p.text and #p.text > 2, "an arm with no words")
 					words[p.text] = (words[p.text] or 0) + 1
+					-- (No arm reaches out over the asphalt, at a car's windows. Yaw is 0: its frame is the world's.)
+					for _, e in { -1, 1 } do
+						local x = s.x + p.u + math.cos(p.ry) * p.w / 2 * e
+						local z = s.z + p.v - math.sin(p.ry) * p.w / 2 * e
+						assert(Landscape.road(x, z) > Landscape.ROAD_HALF, `signpost {i}'s arm to {p.text} hangs over the road`)
+					end
 				end
 			end
 			for _, arm in Sites.FINGERPOSTS[i].arms do
