@@ -105,11 +105,18 @@ end
 -- ---- The wave -----------------------------------------------------------------------------------
 
 Escape.HEAD = 130 -- how far behind it starts
+Escape.CLEAR = 9 -- how far behind the camera its wall keeps, so it never swallows the view
 Escape.HOLD = 2.6 -- seconds a flood door holds it
 -- Its place `dt` later: never far behind for long, and never quite as fast as a car that keeps going.
 function Escape.wave(w: number, s: number, dt: number): number
 	local gap = s - w
-	return w + (51 + math.clamp((gap - 95) / 70, 0, 1) * 12) * dt
+	return w + (50 + math.clamp((gap - 60) / 70, 0, 1) * 13) * dt
+end
+
+-- Where its wall is drawn, with the camera at `cam` along the tunnel: where it is, unless that's on
+-- top of the camera while it looks on up the tunnel (the wash still runs on ahead to the car).
+function Escape.wall(w: number, s: number, cam: number): number
+	return if cam < s then math.min(w, cam - Escape.CLEAR) else w
 end
 
 -- What's in the way { s, side (1 right, -1 left), kind }: each leaves the other side clear.
@@ -152,7 +159,7 @@ end
 
 Escape.STEP = 24
 Escape.COUNT = math.ceil((Escape.LENGTH + 24) / Escape.STEP)
-local TILE, DADO, WALL = "#cfd8ce", "#2f6a70", "#3a474c"
+local TILE, DADO, WALL = "#8d9c97", "#2f6a70", "#3a474c"
 -- Length i (from 0) of the tunnel, in a frame at its middle, its v running back down it (nose to
 -- -v): client/FathomEscape puts them up as they're come to. lit: once it's a dry road again.
 function Escape.bay(i: number, lit: boolean): Out
@@ -169,12 +176,13 @@ function Escape.bay(i: number, lit: boolean): Out
 		box(out, "RiseWall", "Block", e * (H + 0.7 + e2), T / 2, 0, 1.4, T + 0.4, L, TILE, "CeramicTiles", { lod = "both", solid = true })
 		box(out, "RiseDado", "Block", e * (H - 0.05 + e2), 3, 0, 0.3, 4.4, L, DADO, "CeramicTiles", { lod = "both" })
 		box(out, "RiseBand", "Block", e * (H - 0.08 + e2), 5.5, 0, 0.36, 0.5, L, F.BRASS, "Metal", { lod = "both" })
-		local p = box(out, "RiseHaunch", "Block", e * (H - 1.5 + e2), T - 1.2, 0, 5.6, 0.8, L, "#aebab4", "CeramicTiles", { lod = "both" })
+		local p = box(out, "RiseHaunch", "Block", e * (H - 1.5 + e2), T - 1.2, 0, 5.6, 0.8, L, "#76847f", "CeramicTiles", { lod = "both" })
 		p.rz = -e * PI / 4
 		rod(out, "RisePipe", { e * (H - 0.7), 11.6, -L / 2 }, { e * (H - 0.7), 11.6, L / 2 }, 0.7, F.VERDIGRIS, "Metal", { lod = "both" })
 		box(out, "RiseClip", "Block", e * (H - 0.5), 11.6, 0, 1, 1.1, 0.5, F.BRASS_DARK, "Metal", { lod = "near" })
-		-- (Arrows along the wall: this way up.)
-		if i % 2 == 0 then
+		-- (Arrows along the wall: this way up. Round a bend only on the outside, the wall you're
+		-- looking at: the inside's would seem to point back across the road.)
+		if i % 2 == 0 and not (bent and e == (if s < LEG * 2 then 1 else -1)) then
 			for q = -1, 1, 2 do
 				local c = box(out, "RiseArrow", "Block", e * (H - 0.24), 8.4 + q * 0.62, 0, 0.12, 0.5, 2.2, if lit then "#ffe9a8" else "#ffb03a", "Neon", { lod = "both" })
 				c.rx = -q * 0.62
@@ -185,7 +193,7 @@ function Escape.bay(i: number, lit: boolean): Out
 	local on = lit or i % 2 == 0
 	local col = if lit then F.WARM else "#ff9a3c"
 	box(out, "RiseLampCase", "Block", 0, T - 0.1, 0, 1.8, 0.6, 7, "#5f6f72", "Metal", { lod = "both" })
-	box(out, "RiseLamp", "Block", 0, T - 0.5, 0, 1.2, 0.3, 6.2, if on then col else "#3f4a4c", if on then "Neon" else "SmoothPlastic", { lod = "both", light = if on then { range = 38, brightness = 1.5, colour = col } else nil })
+	box(out, "RiseLamp", "Block", 0, T - 0.5, 0, 1.2, 0.3, 6.2, if on then col else "#3f4a4c", if on then "Neon" else "SmoothPlastic", { lod = "both", light = if on then { range = 34, brightness = if lit then 0.8 else 1, colour = col } else nil })
 	box(out, "RiseDash", "Block", 0, 0.04, 0, 0.6, 0.1, 8, "#e6ecea", "SmoothPlastic", { lod = "both" })
 	if not lit then
 		-- Water down the walls and over the road.
@@ -195,7 +203,18 @@ function Escape.bay(i: number, lit: boolean): Out
 				box(out, "RiseSeep", "Block", e * (H - 0.3), 6, (hash(i, k + 7) - 0.5) * 18, 0.14, 12, 0.35 + 0.5 * hash(i, k + 9), "#bfeef6", "SmoothPlastic", { lod = "near", t = 0.5 })
 			end
 		end
-		F.disc(out, "RisePuddle", (hash(i, 11) - 0.5) * 14, (hash(i, 12) - 0.5) * 14, 2 + 2.6 * hash(i, 13), 0.05, 0.1, "#2b434b", "SmoothPlastic", { solid = false, lod = "near", t = 0.35 })
+		-- (Three pools run together, so no puddle's a plain round one.)
+		local pu, pv, pr = (if hash(i, 11) < 0.5 then -1 else 1) * (2.4 + 5 * hash(i, 16)), (hash(i, 12) - 0.5) * 13, 2.1 + 1.1 * hash(i, 13)
+		local taken = false -- (none where something's come down on the road: it would lie under it)
+		for _, q in Escape.BLOCKS do
+			taken = taken or math.abs(q.s - s) < Escape.STEP
+		end
+		for k = 0, if taken then -1 else 2 do
+			local an = hash(i, 14) * 6 + k * 2.3
+			local far = if k == 0 then 0 else pr * (0.8 + 0.4 * hash(i, 15 + k))
+			local p = box(out, "RisePuddle", "Egg", pu + math.sin(an) * far, 0.055 + k * 0.012, pv + math.cos(an) * far, pr * (2 - k * 0.4), 0.1, pr * (3 - k * 0.5), "#2b434b", "SmoothPlastic", { lod = "near", t = 0.25 })
+			p.ry = an * 0.5
+		end
 	end
 	return out
 end
@@ -304,16 +323,65 @@ function Escape.door(): Out
 	return out
 end
 
--- The wave: a wall of green water and foam filling the tunnel, its front at v = 0 and the rest
+-- The wave: a breaker as high as the tunnel, curling over at the top, its foot at v = 0 and the rest
 -- behind it (+v).
+local FACE = { { 0.6, 0.2 }, { 3.2, 1.3 }, { 5.2, 3.4 }, { 6.2, 6 }, { 6, 8.8 }, { 4.6, 11.2 }, { 2.2, 12.9 }, { -0.8, 13.5 }, { -3.2, 12.7 }, { -4.6, 11 } } -- { v, y }
+local WATER = { "#15606f", "#1a6f7f", "#208090", "#2992a1", "#36a5b2", "#48b8c2", "#63cad1", "#86dadd", "#b2eaea" }
 function Escape.surge(): Out
 	local out: Out = {}
-	box(out, "SurgeWater", "Block", 0, 7.4, 15, 25.6, 15, 26, "#2f9fb0", "SmoothPlastic", { lod = "both", t = 0.12 })
-	box(out, "SurgeLip", "Egg", 0, 10, 2.4, 27, 10, 9, "#4fc3cf", "SmoothPlastic", { lod = "both", t = 0.08 })
-	for k = 0, 25 do
-		local u, y = -12 + 24 * hash(k, 3), if k < 12 then 11 + 4 * hash(k, 5) else 1 + 9 * hash(k, 5)
-		local d = 3 + 3.6 * hash(k, 7)
-		box(out, "SurgeFoam", "Ball", u, y, (if k < 12 then -0.6 else 0.6) + 2.4 * hash(k, 9), d, d, d, if k % 3 == 0 then "#dff6f8" else "#f6ffff", "SmoothPlastic", { lod = if k % 2 == 0 then "both" else "near", tag = "foam" })
+	box(out, "SurgeWater", "Block", 0, 6.2, 19, 25.8, 12.4, 24, "#1d7484", "SmoothPlastic", { lod = "both" })
+	for k = 1, #FACE - 1 do
+		local p, q = FACE[k], FACE[k + 1]
+		-- (Thicker at the foot, thin where it curls over; the roll in each bend keeps it round.)
+		local thick = 2.8 - 0.2 * k
+		Kit.span(out, "SurgeFace", "Block", { 0, p[2], p[1] }, { 0, q[2], q[1] }, 25.8, thick, WATER[k], "SmoothPlastic", { lod = "both" })
+		rod(out, "SurgeRoll", { -12.8, q[2], q[1] }, { 12.8, q[2], q[1] }, thick, WATER[k], "SmoothPlastic", { lod = "both" })
+	end
+	-- White water drawn up the face in long threads.
+	for n = 0, 18 do
+		local u = -11.6 + 23.2 * (n + 0.5) / 19 + (hash(n, 41) - 0.5) * 1
+		local last = 3 + math.floor(4.9 * hash(n, 43))
+		for k = 1 + math.floor(2 * hash(n, 47)), last do
+			local p, q = FACE[k], FACE[k + 1]
+			local d = (0.14 + 0.3 * hash(n, 53) ^ 2) * (if k == last then 0.6 else 1)
+			local off = 1.35 - 0.1 * k
+			-- (Out from the middle of the water to the side it's seen from.)
+			local dv, dy = q[1] - p[1], q[2] - p[2]
+			local l = math.sqrt(dv * dv + dy * dy)
+			local ov, oy = -dy / l * off, dv / l * off
+			local w0, w1 = math.sin(n * 2 + k) * 0.35, math.sin(n * 2 + k + 1) * 0.35
+			rod(out, "SurgeThread", { u + w0, p[2] + oy, p[1] + ov }, { u + w1, q[2] + oy, q[1] + ov }, d, if n % 3 == 0 then "#d8f4f5" else "#8fd3da", "SmoothPlastic", { lod = "near" })
+		end
+	end
+	-- The crest breaking: big soft lumps along the lip, small ones thrown off it.
+	for k = 0, 33 do
+		local row = k % 3
+		local u = -12 + 24 * (k + hash(k, 3)) / 34
+		local d = if row == 2 then 0.45 + 0.65 * hash(k, 7) else 1.9 + 1.9 * hash(k, 7) ^ 2
+		local y = if row == 0 then 12.6 + 0.9 * hash(k, 5) elseif row == 1 then 10.1 + 2 * hash(k, 5) else 6.4 + 7 * hash(k, 5)
+		local v = if row == 0 then -2.4 + 1.6 * hash(k, 9) elseif row == 1 then -4.7 + 0.8 * hash(k, 9) else -9 + 4 * hash(k, 9)
+		box(out, "SurgeFoam", "Egg", u, y, v, d * 1.35, d, d * 1.1, if k % 4 == 0 then "#dff6f8" else "#f8ffff", "SmoothPlastic", { lod = if row == 2 then "near" else "both" })
+	end
+	-- And the churn along its foot.
+	for k = 0, 23 do
+		local d = 1.7 + 1.7 * hash(k, 17)
+		box(out, "SurgeChurn", "Egg", -12 + 24 * (k + hash(k, 13)) / 24, 0.5 + 1.1 * hash(k, 15), 0.2 + 2.8 * hash(k, 19), d * 1.4, d, d * 1.2, if k % 3 == 0 then "#d5f1f3" else "#f4ffff", "SmoothPlastic", { lod = "both" })
+	end
+	return out
+end
+-- What runs out ahead of it over the road: a thin sheet of water with a lacy edge, low enough to
+-- see over from behind the car. Its edge at v = 0.
+function Escape.wash(): Out
+	local out: Out = {}
+	box(out, "WashWater", "Block", 0, 0.4, 24, 24.8, 0.36, 40, "#3fa3b0", "SmoothPlastic", { lod = "both", t = 0.25 })
+	for k = 0, 12 do
+		local u = -11.6 + 23.2 * k / 12
+		local run = 4 + 3 * hash(k, 21)
+		box(out, "WashTongue", "Egg", u, 0.42, 4.4 + run * 0.1, 3.4, 0.5, run + 3, if k % 2 == 0 then "#eafafa" else "#f8ffff", "SmoothPlastic", { lod = "both" })
+	end
+	for k = 0, 19 do
+		local d = 0.8 + 1.1 * hash(k, 27)
+		box(out, "WashFoam", "Egg", -11.6 + 23.2 * hash(k, 23), 0.6, 7 + 34 * hash(k, 25), d * 2, d * 0.6, d * 3, "#eafafa", "SmoothPlastic", { lod = if k % 2 == 0 then "both" else "near" })
 	end
 	return out
 end

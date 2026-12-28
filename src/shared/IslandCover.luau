@@ -26,6 +26,7 @@ end
 local Island = shared("Island")
 local Kit = shared("IslandKit")
 local Coast = shared("IslandCoast")
+local Exit = shared("FathomExit")
 local Jungle = shared("IslandJungle")
 
 local Cover = {}
@@ -71,6 +72,9 @@ local function ground(x: number, z: number, room: number): Ground?
 	end
 	if not Jungle.clear(x, z, room) or Coast.onLookout(x, z, room + 3) then
 		return nil
+	end
+	if Exit.road(x, z, room) then
+		return nil -- (Fathom's tunnel comes up here: shared/FathomExit)
 	end
 	return { x = x, z = z, y = s.h, mat = s.mat, shore = s.shore, jungle = Island.jungleWeight(x, z) }
 end
