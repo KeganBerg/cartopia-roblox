@@ -30,8 +30,11 @@ end)
 
 -- The head's top stays this far under the roof (a share of the room over the seat).
 Driver.HEADROOM = 0.9
+-- And this much again (studs at the car's scale 1): hair tips back with the seat and the head nods
+-- while driving, and under a low, raked roof a share of the room alone left it touching.
+Driver.CLEAR = 0.12
 -- Never drawn smaller or bigger than this (a share of the avatar's own size).
-Driver.MIN_SCALE = 0.25
+Driver.MIN_SCALE = 0.22
 -- Under a low roof the driver first leans back further (as in a racing seat), as far as this,
 -- to stay at least TARGET of their size.
 Driver.MAX_LEAN = 0.45
@@ -98,7 +101,7 @@ function Driver.scaleFor(rig: Model, cab: Cabin, carScale: number): (number, num
 	local thigh = part(rig, "LeftUpperLeg")
 	local seat = (if thigh then thigh.Size.Z / 2 else 0.5)
 	local top = headTop(rig)
-	local room = (if cab.tall then cab.roof else math.min(cab.roof, Driver.MAX_ROOF)) * carScale * Driver.HEADROOM
+	local room = ((if cab.tall then cab.roof else math.min(cab.roof, Driver.MAX_ROOF)) * Driver.HEADROOM - Driver.CLEAR) * carScale
 	local lean = cab.back
 	local s = room / math.max(seat + top * math.cos(lean), 1e-3)
 	if s < Driver.TARGET then
