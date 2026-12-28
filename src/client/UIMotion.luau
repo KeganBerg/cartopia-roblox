@@ -239,6 +239,7 @@ local function homeOf(gui)
 	end
 	return home
 end
+UIMotion.homeOf = homeOf
 
 local function overlayOf(panel)
 	local parent = panel.Parent
@@ -445,8 +446,12 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 	end
 end)
 
--- A soft light (or shade) over a button's own shape, for client/TapCue and the hover and press
--- below: a see-through frame that only ever fades, so it has no edges to step. nil where one can't
+-- Whether a finger or the mouse is holding this button down now (client/TapCue waits for it).
+function UIMotion.held(button: Instance): boolean
+	return pressedNow[button] == true
+end
+
+-- A soft light (or shade) over a button's own shape, for the hover and press below: a see-through frame that only ever fades, so it has no edges to step. nil where one can't
 -- go: a button with no body of its own, or whose insides a layout or padding places.
 function UIMotion.light(gui: GuiObject, name: string, color: Color3): Frame?
 	if gui.BackgroundTransparency >= 0.95 then
@@ -484,7 +489,7 @@ function UIMotion.light(gui: GuiObject, name: string, color: Color3): Frame?
 end
 
 -- White light on a coloured button; on a white or pale one it wouldn't show, so a soft blue.
-function UIMotion.glow(gui: GuiObject): Color3
+local function glowOf(gui: GuiObject): Color3
 	local grad = gui:FindFirstChildOfClass("UIGradient")
 	local c = if grad then grad.Color.Keypoints[1].Value else gui.BackgroundColor3
 	return if math.min(c.R, c.G, c.B) > 0.8 then PALE else WHITE
@@ -575,7 +580,7 @@ function UIMotion.bindButton(button, sfxName)
 	local function leave()
 		if hovering then
 			hovering = false
-			fade("HoverLight", UIMotion.glow(button), T.hover, 1)
+			fade("HoverLight", glowOf(button), T.hover, 1)
 		end
 		release()
 	end
@@ -590,7 +595,7 @@ function UIMotion.bindButton(button, sfxName)
 		end
 		if not hovering and not huge() then
 			hovering = true
-			local glow = UIMotion.glow(button)
+			local glow = glowOf(button)
 			fade("HoverLight", glow, T.hover, if glow == WHITE then B.light else B.paleLight)
 		end
 	end)

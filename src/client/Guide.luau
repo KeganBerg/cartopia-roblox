@@ -2,8 +2,8 @@
 -- Showing new players where to go next, in the first minutes:
 --
 -- - Guide.point(spot): a glowing gold beacon in the town over the tutorial's next tap (the building
---   whose bubble to tap, the lot for Rusty's): a soft column of light from the ground, rings
---   pulsing out on the ground, sparkles drifting up, and a big double chevron bobbing over it.
+--   whose bubble to tap, the lot for Rusty's): a soft column of light from the ground,
+--   sparkles drifting up, and a big double chevron bobbing over it.
 --   Popups/Tutorial calls it every frame with the spot (or nil); it only rebuilds when needed.
 -- - Guide.goalDot(tracker): after the tutorial, for a new town's first levels, a small red dot on
 --   the corner of the HUD's goal tracker while there's a next goal they haven't looked at.
@@ -23,7 +23,6 @@ local Guide = {}
 local GOLD = Color3.fromHex("#ffca28")
 local LIGHT = Color3.fromHex("#fff3c4")
 local SPARKLE_TEX = "rbxasset://textures/particles/sparkles_main.dds"
-local RING_TEX = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 
 -- The chevron's bars: length and thickness in studs, and how far each leans out.
 local BAR_L, BAR_T, LEAN = 15, 3.4, math.rad(42)
@@ -89,21 +88,7 @@ local function build(): Beacon
 	end
 	column(16, 9, GOLD, 0.45)
 	column(3.2, 1.6, LIGHT, 0.2)
-	-- Rings rippling out over the ground, and sparkles drifting up the light.
-	local rings = Instance.new("ParticleEmitter")
-	rings.Name = "Rings"
-	rings.Texture = RING_TEX
-	rings.Color = ColorSequence.new(GOLD)
-	rings.LightEmission = 1
-	rings.LightInfluence = 0
-	rings.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
-	rings.EmissionDirection = Enum.NormalId.Top
-	rings.Speed = NumberRange.new(0.01)
-	rings.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, 20) })
-	rings.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
-	rings.Lifetime = NumberRange.new(1.3)
-	rings.Rate = 1.2
-	rings.Parent = foot
+	-- Sparkles drifting up the light.
 	local motes = Instance.new("ParticleEmitter")
 	motes.Name = "Motes"
 	motes.Texture = SPARKLE_TEX

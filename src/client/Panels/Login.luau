@@ -183,10 +183,10 @@ function Login.open(ctx: any, arg: any?): Instance
 	local tiles: { [number]: GuiObject } = {}
 	local redraw: (first: boolean?) -> ()
 	local claimedNow = false
-	local breathe = TapCue.breather()
+	local bounce = TapCue.bouncer()
 	local nextTile: GuiObject? = nil
 	Motion.loop(bottom, function()
-		breathe(nextTile, os.clock())
+		bounce(nextTile, os.clock())
 	end)
 
 	-- Width units: days 1-6 take 1, Day 7 takes 1.5.
