@@ -16,6 +16,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local arcade = require(Game.arcade) :: any
 local collide = require(Game.collide) :: any
 local data = require(Game.data) :: any
+local Wheels = require(ReplicatedStorage.Shared.Models.Wheels)
 local Kit = require(script.Parent.Parent.ArcadeKit)
 local Ui = require(script.Parent.Parent.Ui)
 local TownCamera = require(script.Parent.Parent.TownCamera)
@@ -402,7 +403,9 @@ function Park.play(ctx: any)
 		frameCam(st.pose.x, st.pose.z, math.min(1, dt * 2.5))
 		-- Rock away from a knock and settle.
 		local wob = st.jolt * math.exp(-st.joltT * 7) * math.cos(st.joltT * 26)
-		player:PivotTo(at(st.pose.x, st.pose.z, st.pose.h) * CFrame.Angles(-st.pitch * wob * 0.14, 0, st.roll * wob * 0.1))
+		local stand = at(st.pose.x, st.pose.z, st.pose.h) * CFrame.Angles(-st.pitch * wob * 0.14, 0, st.roll * wob * 0.1)
+		player:PivotTo(stand)
+		Wheels.roll(player, nil, stand, dt)
 		-- "Hold still" (and the green spot) only once the car is in and slowing down.
 		local settling = st.inSpot and math.abs(st.v) < 1.2
 		fill.Color = if settling then Color3.fromHex("#00e676") else Color3.fromHex("#ffd54f")

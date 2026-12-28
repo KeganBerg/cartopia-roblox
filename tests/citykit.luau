@@ -106,4 +106,9 @@ return function(test)
 		local _, ty = SignText.boardInset(100, 400)
 		assert(ty < 400 * SignText.MARGIN, "tall boards keep their writing room")
 	end)
+
+	test("sign text: a lone emoji isn't shifted for the sign font, words are", function()
+		assert(not SignText.lettered("🏎️") and not SignText.lettered("⭐"), "an emoji sits in the middle already")
+		assert(SignText.lettered("7") and SignText.lettered("💧 CAR WASH") and SignText.lettered("GOAL!"), "words and numbers do shift")
+	end)
 end

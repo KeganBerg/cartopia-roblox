@@ -90,6 +90,18 @@ local DUSK = key({ sun = "#ffb478", sunIntensity = 1.5, sky = "#b890c8", ground 
 -- the town; but not so bright that snowy roofs read almost like day (Kegan, 2026-12-14): lit
 -- windows, lamps and neon are what stand out. Only they glow (the threshold is over plain white).
 local NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.65, sky = "#5f66b4", ground = "#2a2a48", hemi = 0.55, env = 0.25, exposure = 1, contrast = 1.05, saturation = 0.8, vibrance = 0.05, tint = "#f4f6ff", bloom = 0.58, threshold = 0.9, spec = 0.35 })
+-- The prize cards' films (client/CardFilm) keep the light they were lit under: each sets its own moon,
+-- glow and sun over these.
+local function but(k: Key, with: { [string]: any }): Key
+	local c = table.clone(k) :: any
+	for name, v in with do
+		c[name] = v
+	end
+	return c
+end
+local FILM_DAY = but(DAY, { tint = Color3.fromHex("#fff6e9") })
+local FILM_NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.95, sky = "#7478c8", ground = "#3a3450", hemi = 0.62, env = 0.25, exposure = 1.1, contrast = 1.05, saturation = 0.8, vibrance = 0.05, tint = "#ffefda", bloom = 0.9, threshold = 0.75, spec = 0.35 })
+DayNight.film = false
 
 -- look.ts SEASON_NUDGE: the season's sun colour and how strongly it shows by day.
 local NUDGE = {
@@ -231,7 +243,7 @@ local function rays(night: number, dusk: number)
 	if t - plainAt > 1 then
 		plain, plainAt = Detail.low(), t
 	end
-	local on = if plain or DayNight.indoor or DayNight.raceFog then 0 else dusk * math.clamp((0.45 - night) / 0.2, 0, 1)
+	local on = if plain or DayNight.indoor or DayNight.raceFog or DayNight.film then 0 else dusk * math.clamp((0.45 - night) / 0.2, 0, 1)
 	local sun = effect("SunRaysEffect", "Rays") :: SunRaysEffect
 	sun.Enabled = on > 0.02
 	sun.Intensity = DayNight.RAYS.intensity * on
@@ -280,7 +292,7 @@ end
 local function light(now: number)
 	local phase = clock.dayPhase(now)
 	local night, dusk = clock.nightAmount(phase), clock.duskAmount(phase)
-	local look = lerp(lerp(DAY, NIGHT, night), DUSK, dusk)
+	local look = if DayNight.film then lerp(lerp(FILM_DAY, FILM_NIGHT, night), DUSK, dusk) else lerp(lerp(DAY, NIGHT, night), DUSK, dusk)
 	local nudge = if DayNight.tropic or DayNight.desert then NUDGE.summer elseif DayNight.snowcrest then NUDGE.winter or NUDGE.summer else (NUDGE[Catalog.SEASON] or NUDGE.summer)
 	local sun = look.sun:Lerp(nudge.sun, nudge.amount * (1 - night) * (1 - dusk))
 
@@ -401,7 +413,7 @@ local function light(now: number)
 	air.Color = air0.color
 	air.Decay = air0.decay
 	air.Glare = air0.glare
-	air.Haze = air0.haze
+	air.Haze = air0.haze + (if DayNight.film then 0.4 * dusk else 0)
 	local mist = DayNight.mist
 	if mist > 0 then
 		-- (Light: the towns and the skyline stay readable, and by night, kept clear, half as much.)

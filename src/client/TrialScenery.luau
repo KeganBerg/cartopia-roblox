@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local TrialRoutes = require(Shared:WaitForChild("TrialRoutes")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local TownSquare = require(Shared:WaitForChild("TownSquare")) :: any
@@ -239,7 +240,7 @@ function TrialScenery.logo(g: SurfaceGui, s: Sponsor)
 	-- (Scaled to fit in Roblox; textSize is about what that comes to, for previews.)
 	local outline = if s.outline then Color3.fromHex(s.outline) else INK_DARK
 	local function words(text: string, font: Font, color: Color3, pos: UDim2, size: UDim2, textSize: number, yAlign: Enum.TextYAlignment, stroke: number?): TextLabel
-		local l = Instance.new("TextLabel")
+		local l = Instance.new("TextLabel") -- signtext: stands on its line (a billboard's name over its slogan)
 		l.BackgroundTransparency = 1
 		l.Position = pos
 		l.Size = size
@@ -345,8 +346,9 @@ local function stand(parent: Instance, at: Vector3, inward: Vector3, color: Colo
 	st.Color = Color3.new(1, 1, 1)
 	st.Parent = l
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.08, 0)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.1, 0)
 	pad.Parent = l
+	SignText.mark(l)
 	l.Parent = g
 	g.Parent = fascia
 	for _, x in { -W / 2, 0, W / 2 } do

@@ -9,6 +9,7 @@
 -- the hub's ctx.origin.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SignText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignText")) :: any
 
 local ModelShelf = require(script.Parent.Parent.ModelShelf)
 local Ui = require(script.Parent.Parent.Ui)
@@ -65,6 +66,7 @@ function Kit.sign(p: BasePart, text: string, fg: string, bg: string)
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
 	pad.Parent = label
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = p
 end
@@ -81,6 +83,9 @@ export type Car = {
 	-- The wheels' corners in the car's own frame (x across, z forward, studs, scaled), each with
 	-- the parts that make it up.
 	corners: { { x: number, y: number, z: number, parts: { number } } },
+	radius: number, -- a wheel's, studs
+	last: CFrame?, -- where it stood last frame, and how far its wheels have rolled since (radians)
+	angle: number,
 }
 
 local function library(id: string): Model?
@@ -139,6 +144,7 @@ function Kit.car(car: any, length: number, parent: Instance): Car
 	end
 	-- The wheels: the parts Catalog.WHEELS names, gathered by corner.
 	local corners = {}
+	local radius = 0
 	local wheelIdx = (Catalog.WHEELS or {})[id]
 	if wheelIdx then
 		local byKey: { [string]: any } = {}
@@ -159,12 +165,26 @@ function Kit.car(car: any, length: number, parent: Instance): Car
 				c.z += p.Z
 				c.n += 1
 				table.insert(c.parts, i)
+				radius = math.max(radius, w.Size.Y / 2, w.Size.Z / 2)
 			end
 		end
 		for _, c in corners do
 			c.x /= c.n
 			c.y /= c.n
 			c.z /= c.n
+		end
+		-- Anything else sitting inside a wheel goes with it (a rim mod, a hubcap), as in Wheels.rig.
+		for i, p in parts do
+			if table.find(wheelIdx, tonumber(p.Name) or -1) or math.max(p.Size.X, p.Size.Y, p.Size.Z) > radius * 2.1 then
+				continue
+			end
+			local at = rel[i].Position
+			for _, c in corners do
+				if math.abs(at.X - c.x) < radius * 0.8 and Vector2.new(at.Y - c.y, at.Z - c.z).Magnitude < radius * 0.6 then
+					table.insert(c.parts, i)
+					break
+				end
+			end
 		end
 	end
 	if #corners < 2 then
@@ -183,16 +203,41 @@ function Kit.car(car: any, length: number, parent: Instance): Car
 		wid = (hi.X - lo.X) * k,
 		height = (hi.Y - lo.Y) * k,
 		corners = corners :: any,
+		radius = math.max(radius, 0.5),
+		last = nil,
+		angle = 0,
 	}
 end
 
 -- Moves the car so its root sits at `root`; `extra(i)` may give part i a CFrame of its own (a
--- wheel coming off), relative to where it would be.
+-- wheel coming off), relative to where it would be. Its wheels roll with how far it's moved.
 function Kit.place(c: Car, root: CFrame, extra: ((number) -> CFrame?)?)
+	local last = c.last
+	c.last = root
+	if last then
+		local step = root.Position - last.Position
+		if step.Magnitude < 60 then -- (further: put somewhere else)
+			c.angle = (c.angle + step:Dot(root:VectorToWorldSpace(Vector3.zAxis)) / c.radius) % (2 * math.pi)
+		end
+	end
 	local cfs = table.create(#c.parts)
 	for i, r in c.rel do
-		local e = extra and extra(i)
-		cfs[i] = if e then e * (root * r) else root * r
+		cfs[i] = root * r
+	end
+	for _, w in c.corners do
+		local hub = CFrame.new(w.x, w.y, w.z)
+		local spin = root * hub * CFrame.Angles(c.angle, 0, 0) * hub:Inverse()
+		for _, i in w.parts do
+			cfs[i] = spin * c.rel[i]
+		end
+	end
+	if extra then
+		for i, cf in cfs do
+			local e = extra(i)
+			if e then
+				cfs[i] = e * cf
+			end
+		end
 	end
 	workspace:BulkMoveTo(c.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 end

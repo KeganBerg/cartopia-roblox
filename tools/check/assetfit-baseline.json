@@ -208,5 +208,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 0
+  },
+  "windows": {
+    "floating": 0,
+    "zfight": 1,
+    "hidden": 0
   }
 }

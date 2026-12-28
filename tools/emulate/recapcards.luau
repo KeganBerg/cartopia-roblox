@@ -2,9 +2,9 @@
 -- The season recap card (client/Popups/Recap) on a laptop and a phone on its side, and the order
 -- things come up in on joining: the recap and other cards wait while Daily Rewards is open, and the
 -- Daily Spin waits for the cards; and the Flashing lights warning, which stays away from a race, its
--- countdown and its result card. Fails if one comes up over another.
+-- countdown and its result card, and comes up once per player. Fails if one comes up over another.
 --   lune run tools/emulate/recapcards.luau build/place.rbxl
---   node tools/emulate/render.mjs <web> build/recapcards.json out.png build/recapcards-recap-<laptop|phone>-gui.json
+--   node tools/emulate/render.mjs <web> build/recapcards.json out.png build/recapcards-<recap|flash>-<laptop|phone>-gui.json
 --   (SIZE=844x390 for the phone)
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -33,8 +33,13 @@ local function signalFor(inst, name)
 	end
 	function s:Wait() end
 	function s:Fire(...)
+		-- (Listeners run in any order here: one reading a button another just closed is fine in Roblox,
+		-- and only Lune calls it an error.)
 		for _, fn in table.clone(fns) do
-			fn(...)
+			local ok, err = pcall(fn, ...)
+			if not ok and not string.find(tostring(err), "Instance has been destroyed", 1, true) then
+				error(err, 0)
+			end
 		end
 	end
 	signals[key] = s
@@ -111,19 +116,30 @@ local function screen(W, H)
 end
 
 -- ── The pictures ────────────────────────────────────────────────────────────────────────────────
+local FlashWarning = emu.require(client.Popups.FlashWarning)
+local CARDS = {
+	recap = function(root)
+		Recap.show({ gui = root, toast = function() end }, RECAP, function() end)
+	end,
+	flash = function(root)
+		FlashWarning.show(root)
+	end,
+}
 for name, wh in { laptop = { 1280, 720 }, phone = { 844, 390 } } do
-	local gui, root = screen(wh[1], wh[2])
-	Recap.show({ gui = root, toast = function() end }, RECAP, function() end)
-	Emu.resumeWaits()
-	-- (The harness doesn't step tweens: pop-ins are run to the end.)
-	for _, d in gui:GetDescendants() do
-		if d:IsA("UIScale") and d.Parent ~= root then
-			d.Scale = 1
+	for card, show in CARDS do
+		local gui, root = screen(wh[1], wh[2])
+		show(root)
+		Emu.resumeWaits()
+		-- (The harness doesn't step tweens: pop-ins are run to the end.)
+		for _, d in gui:GetDescendants() do
+			if d:IsA("UIScale") and d.Parent ~= root then
+				d.Scale = 1
+			end
 		end
+		fs.writeFile(`build/recapcards-{card}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, wh[1], wh[2]), bubbles = {} }))
+		gui:Destroy()
+		Emu.resumeWaits()
 	end
-	fs.writeFile(`build/recapcards-recap-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, wh[1], wh[2]), bubbles = {} }))
-	gui:Destroy()
-	Emu.resumeWaits()
 end
 fs.writeFile("build/recapcards.json", serde.encode("json", { parts = {} }))
 
@@ -247,7 +263,6 @@ for _, g in { bar, center, corner } do
 end
 
 -- ── The Flashing lights warning and races ───────────────────────────────────────────────────────
-local FlashWarning = emu.require(client.Popups.FlashWarning)
 local RaceLock = emu.require(client.RaceLock)
 local function warning()
 	return root:FindFirstChild("FlashWarning") ~= nil
@@ -275,5 +290,33 @@ assert(not look(), "the warning stayed up over a race that began")
 assert(not look(), "the warning came back during the race")
 RaceLock.set("trial", nil)
 assert(look(), "the warning never came back after the race")
+-- Once per player: Got it puts it away for good, with the Reduce flashing they picked, and the next
+-- visit (the settings as server/Prefs kept them) goes straight on without it.
+do
+	local card = root:FindFirstChild("FlashWarning")
+	assert(not card:FindFirstChild("DontShow", true), "the tick box is still on the card")
+	assert(not Prefs.get().flashHide, "a warning a race put away counted as answered")
+	local calmWas = Prefs.calmFlash()
+	for _, name in { "Calm", "GotIt" } do
+		for _, d in card:GetDescendants() do
+			if d.Name == name and d:IsA("GuiButton") then
+				signalFor(d, "Activated"):Fire()
+				break
+			end
+		end
+	end
+	assert(not look(), "Got it didn't close the warning")
+	assert(not Kit.launchHold(), "the other pop-ups still wait after Got it")
+	local Server = emu.require(game:GetService("ServerScriptService").Server.Prefs)
+	local kept = Server.merge(nil, { ui = Prefs.get() })
+	player:SetAttribute("UiPrefs", serde.encode("json", Server.clean(kept).ui))
+	Prefs.load()
+	assert(Prefs.get().flashHide and Prefs.calmFlash() ~= calmWas, "the answer wasn't kept with the account")
+	FlashWarning.start(ctx)
+	assert(not look(), "the warning came back on the next visit")
+	Prefs.reset()
+	FlashWarning.start(ctx)
+	assert(not look(), "Reset settings brought the warning back")
+end
 
 print("recapcards: one at a time")

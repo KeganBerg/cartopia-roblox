@@ -4,6 +4,14 @@
 -- the life round the far side of the lot: a burger truck, the pit crew's tent, a stand to watch
 -- from, flags, planters and tyre stacks. Everything here is still, one model on the server.
 
+-- (Roblox's `game`, looked up so plain Luau (the tests) can load this too.)
+local FlatPaint = (function(): any
+	local env = (getfenv(1) :: any)
+	return if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+		else (require :: any)("./FlatPaint")
+end)()
+
 local MeetLot = {}
 
 local M = Enum.Material
@@ -60,8 +68,8 @@ function MeetLot.bay(k: Kit, m: Instance, i: number, face: CFrame, long: number,
 	k.part(m, "BayPad", Vector3.new(w, 0.3, l), mid, "#626a7a", soft({ Material = M.Concrete }))
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
-			k.part(m, "BayMark", Vector3.new(4, 0.3, 0.6), mid * CFrame.new(sx * (w / 2 - 2.6), 0.14, sz * (l / 2 - 0.9)), "#ffffff", soft())
-			k.part(m, "BayMark", Vector3.new(0.6, 0.3, 4), mid * CFrame.new(sx * (w / 2 - 0.9), 0.14, sz * (l / 2 - 3.2)), "#ffffff", soft())
+			FlatPaint.mark(k.part(m, "BayMark", Vector3.new(4, 0.3, 0.6), mid * CFrame.new(sx * (w / 2 - 2.6), 0.14, sz * (l / 2 - 0.9)), "#ffffff", soft()), 0.14)
+			FlatPaint.mark(k.part(m, "BayMark", Vector3.new(0.6, 0.3, 4), mid * CFrame.new(sx * (w / 2 - 0.9), 0.14, sz * (l / 2 - 3.2)), "#ffffff", soft()), 0.14)
 		end
 	end
 	for s = 0, 5 do

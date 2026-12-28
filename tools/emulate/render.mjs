@@ -3,6 +3,7 @@
 // part), plus the screens (ScreenGui) laid over it as HTML when given.
 //
 //   node tools/emulate/render.mjs <web repo> <scene.json> <out.png> [gui.json]
+//   FRAMES=0-59 node tools/emulate/render.mjs <web repo> <film.json> <out>   (a scene with `frames`)
 //
 // SIZE=390x844 draws at another screen size (1280x800 by default).
 //
@@ -29,7 +30,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   for (const f of ['three.module.js', 'three.core.js']) copyFileSync(join(threeDir, f), join(dir, f))
   const meshes = JSON.parse(readFileSync(join(ROOT, 'build/meshes.json'), 'utf8'))
   const used = {}
-  for (const p of scene.parts) if (p.mesh && meshes[p.mesh]) used[p.mesh] = meshes[p.mesh]
+  for (const p of [...scene.parts, ...(scene.actors ?? []).flat()]) if (p.mesh && meshes[p.mesh]) used[p.mesh] = meshes[p.mesh]
   // Meshes the screens' 3D pictures (ViewportFrames) show.
   const visit = (n) => {
     if (!n || typeof n !== 'object') return
@@ -37,6 +38,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v)
   }
   visit(gui)
+  visit(scene.frames)
   // The ground textures parts carry (images build.mjs's export painted).
   const textures = { ...(scene.textures ?? {}) } // (pictures a script passes in: data: URLs, by name)
   const wantTexture = (name) => {
@@ -53,6 +55,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   }
   patterns(scene.parts)
   patterns(gui)
+  patterns(scene.frames)
   // The townspeople's faces and tee prints, by their stand-in ids (tools/emulate/faces.luau).
   const decals = { ...(scene.decals ?? {}) }
   try {
@@ -143,6 +146,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const v of Object.values(n)) if (v && typeof v === 'object') findIcons(v)
   }
   findIcons(gui)
+  findIcons(scene.frames)
   // The sky's faces (tools/sky/build.mjs) for the step the scene asks for.
   const sky = {}
   if (scene.sky) {
@@ -181,7 +185,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   await new Promise((res) => server.listen(0, '127.0.0.1', res))
   const { chromium } = req('playwright')
   const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-  const page = await browser.newPage({ viewport: { width, height } })
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +(process.env.DPR ?? 1) })
   page.on('pageerror', (e) => console.error(e))
   page.on('console', (m) => m.type() === 'error' && console.error(m.text()))
   await page.goto(`http://127.0.0.1:${server.address().port}/scene.html`, { timeout: 180000 })
@@ -227,7 +231,16 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const x of bad) console.log(`TEXT EDGE ${JSON.stringify(x.text)} room ${x.room}px text ${x.text_box} in box ${x.box}`)
     if (bad.length) process.exitCode = 1
   }
-  await page.screenshot({ path: out, timeout: 180000 })
+  // CLEAR=1: the screens alone, on nothing (to lay over a film: tools/emulate/cardfilm.mjs).
+  if (process.env.CLEAR) await page.addStyleTag({ content: 'canvas{visibility:hidden!important}html,body{background:transparent!important}' })
+  // A film: FRAMES=from-to (or a list) of scene.frames, each written as <out>-<n>.jpg.
+  if (scene.frames) {
+    const [a, b] = (process.env.FRAMES ?? `0-${scene.frames.length - 1}`).split('-').map(Number)
+    for (let i = a; i <= Math.min(b, scene.frames.length - 1); i++) {
+      await page.evaluate((n) => window.FRAME(n), i)
+      await page.screenshot({ path: `${out}-${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 92, timeout: 180000 })
+    }
+  } else await page.screenshot({ path: out, timeout: 180000, omitBackground: !!process.env.CLEAR })
   await browser.close()
   server.close()
 }
@@ -538,6 +551,15 @@ for (const p of parts) {
 }
 }
 addParts(scene, S.parts)
+// Things that move from frame to frame (scene.actors: lists of parts about their own middle), stood
+// where the frame says by window.FRAME below.
+const actors = (S.actors || []).map((parts) => {
+  const g = new T.Group()
+  g.matrixAutoUpdate = false
+  addParts(g, parts)
+  scene.add(g)
+  return g
+})
 // A room (the Daily Spin's tyre shop): no sun or sky light, only its ambient and its own lamps.
 if (S.room) {
   scene.background = new T.Color('#' + (S.fog?.color ?? '120c1c'))
@@ -976,7 +998,7 @@ const ink = (text, font) => {
   for (let y = 0; y < 200; y++) for (let x = 0; x < 400; x++) if (d[(y * 400 + x) * 4 + 3] > 60) { if (top < 0) top = y; end = y; break }
   return (inks[text] = top < 0 ? null : (140 - (top + end + 1) / 2) / 100)
 }
-for (const t of document.querySelectorAll('span[data-label]')) {
+const seatEmoji = () => { for (const t of document.querySelectorAll('span[data-label]')) {
   if (!/^\\p{Extended_Pictographic}[\\p{Extended_Pictographic}\\u{fe0f}\\u{200d}\\u{1f3fb}-\\u{1f3ff}]*$/u.test(t.textContent) || t.parentElement.style.alignItems !== 'center' || t.offsetParent === null) continue
   const px = parseFloat(t.style.fontSize), up = ink(t.textContent, t.style.fontFamily)
   if (up === null) continue
@@ -988,6 +1010,21 @@ for (const t of document.querySelectorAll('span[data-label]')) {
   const pad = parseFloat(t.style.top) || 0
   const at = base - up * px - pad, want = box.top + box.height / 2 - high(px)
   if (was.height) Object.assign(t.style, { position: 'relative', top: pad + want - at + 'px' })
+} }
+seatEmoji()
+// A film (scene.frames: { cam, at: each actor's place, gui }): FRAME(i) draws one moment of it.
+const vps = document.getElementById('ui')
+window.FRAME = (i) => {
+  const f = S.frames[i]
+  cam.position.set(...f.cam.from); cam.lookAt(new T.Vector3(...f.cam.at)); cam.fov = f.cam.fov; cam.updateProjectionMatrix()
+  const places = f.at ?? []
+  places.forEach(([x, y, z, a, b, c, d, e, g, h, k, l], n) => { actors[n].matrix.set(a, b, c, x, d, e, g, y, h, k, l, z, 0, 0, 0, 1); actors[n].matrixWorldNeedsUpdate = true })
+  sun.position.sub(sun.target.position); sun.target.position.set(...f.cam.at); sun.position.add(sun.target.position); sun.target.updateMatrixWorld()
+  renderer.render(scene, cam)
+  vps.textContent = ''
+  const list = [].concat(f.gui.nodes)
+  for (const [n] of list.map((n, i) => [n, i]).sort((a, b) => (a[0].z ?? 1) - (b[0].z ?? 1) || a[1] - b[1])) draw(n)
+  seatEmoji()
 }
 window.DONE = true
 </script></body></html>`

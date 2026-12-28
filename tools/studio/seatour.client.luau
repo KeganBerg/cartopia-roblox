@@ -3,9 +3,10 @@
 -- SERVER or the client:
 --   SeaCam    "x,y,z x,y,z" : look from the first to the second; "" gives the camera back
 --   SeaNudge  studs the camera is moved sideways, to see whether two pictures differ (flicker)
---   SeaTop    studs: the open sea and its fading strips moved there (Island.SEA_TOP), to find the
---             height the Terrain's water is drawn at
 --   SeaWave   the Terrain water's wave size
+--   SeaSpeed, SeaReflect, SeaClear  the water's wave speed, reflectance and transparency
+--   SeaColor  "#water #sea" : the water's colour and the open sea's
+--   SeaTint   "Concrete #bfe3d0 Cobblestone #5fc4c0" : Terrain materials' colours
 -- and SEALOG prints every two seconds where they are, the sea's sheets and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -27,22 +28,28 @@ RunService:BindToRenderStep("SeaCam", 5000, function()
 		c.Focus = c.CFrame * CFrame.new(0, 0, -40) -- (lamps are drawn round the focus)
 	end
 end)
-workspace:GetAttributeChangedSignal("SeaTop"):Connect(function()
-	local f = workspace:FindFirstChild("MangoKeySea")
-	local top, now = workspace:GetAttribute("SeaTop"), nil
-	for _, p in f and f:GetChildren() or {} do
-		if p.Transparency > 0 then
-			now = p.Position.Y
-		end
-	end
-	for _, p in f and f:GetChildren() or {} do
-		if now and math.abs(p.Position.Y - now) < 0.01 then
-			p.Position = Vector3.new(p.Position.X, top - p.Size.Y / 2, p.Position.Z)
-		end
-	end
-end)
 workspace:GetAttributeChangedSignal("SeaWave"):Connect(function()
 	workspace.Terrain.WaterWaveSize = workspace:GetAttribute("SeaWave")
+end)
+for name, prop in { SeaSpeed = "WaterWaveSpeed", SeaReflect = "WaterReflectance", SeaClear = "WaterTransparency" } do
+	workspace:GetAttributeChangedSignal(name):Connect(function()
+		workspace.Terrain[prop] = workspace:GetAttribute(name)
+	end)
+end
+local function paint(water, sea)
+	workspace.Terrain.WaterColor = Color3.fromHex(water)
+	for _, p in workspace:FindFirstChild("MangoKeySea") and workspace.MangoKeySea:GetChildren() or {} do
+		p.Color = Color3.fromHex(sea)
+	end
+end
+workspace:GetAttributeChangedSignal("SeaColor"):Connect(function()
+	local a, b = string.match(workspace:GetAttribute("SeaColor"), "(#%x+) (#%x+)")
+	paint(a, b)
+end)
+workspace:GetAttributeChangedSignal("SeaTint"):Connect(function()
+	for name, hex in string.gmatch(workspace:GetAttribute("SeaTint"), "(%a+) (#%x+)") do
+		workspace.Terrain:SetMaterialColor(Enum.Material[name], Color3.fromHex(hex))
+	end
 end)
 local frames, since = 0, os.clock()
 RunService.RenderStepped:Connect(function()

@@ -71,10 +71,16 @@ local Emu = require("./roblox")
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
+-- (The drawn icons, once tools/icons/build.mjs has run.)
+if fs.isFile("build/icons/list.json") then
+	emu.require(RS.Shared.IconImages).sheet = 1
+end
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 
 local W, H = 1280, 800
 if process.env.SIZE then
+	-- (A phone has a touch screen: no key letters.)
+	game:GetService("UserInputService").TouchEnabled = (tonumber(string.match(process.env.SIZE, "x(%d+)")) or 800) < 500
 	local w, h = string.match(process.env.SIZE, "(%d+)x(%d+)")
 	W, H = tonumber(w), tonumber(h)
 end
@@ -304,9 +310,7 @@ if c then
 	panel:Destroy()
 end
 -- The Warp menu's small map.
-local button = root:FindFirstChild("WarpButton", true)
-local tap = if button:IsA("TextButton") then button else button:FindFirstChildWhichIsA("TextButton", true)
-signalFor(tap, "Activated"):Fire()
+Warp.open()
 Emu.resumeWaits()
 local picker = root:FindFirstChild("WarpPicker", true)
 if picker then

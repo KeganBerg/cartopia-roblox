@@ -87,7 +87,6 @@ function StoryRace.makeCar(parent: Instance, model: string, color: string): Mode
 	local ok, err = pcall(function()
 		local Kit = require(script.Parent.ArcadeKit) :: any
 		local m = Kit.car({ model = model, color = color }, LEN, WID, parent)
-		m:SetAttribute("WheelsOf", model) -- (whose wheels to roll)
 		for _, d in m:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
@@ -211,7 +210,7 @@ local function showCard(won: boolean, id: string, ms: number?, rivalMs: number)
 	}, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#3a2163", "#170d2b").Parent = face
 	Ui.text({ Text = string.upper(r.name), TextSize = 20, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 24), TextColor3 = Color3.fromHex("#c9a6ff"), Stroke = 1.5, Parent = face })
-	Ui.text({ Text = if won then "YOU WIN!" else `{string.upper(cast.name)} WINS`, TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
+	local head = Ui.text({ Text = if won then "YOU WIN!" else `{string.upper(cast.name)} WINS`, TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(30, 104), Size = UDim2.new(1, -60, 0, 64), BackgroundTransparency = 1, Parent = face })
 	local function time(x: number, label: string, t: string, c: Color3)
 		Ui.text({ Text = label, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.new(x, 0, 0, 0), Size = UDim2.new(0.5, 0, 0, 20), TextColor3 = Color3.fromHex("#d8c8f0"), Parent = row })
@@ -235,6 +234,7 @@ local function showCard(won: boolean, id: string, ms: number?, rivalMs: number)
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 42), Parent = face }, "OK", "green", closeCard)
 	card = shadow
 	Motion.pop(shadow)
+	;(require(script.Parent.WinScreen) :: any).reveal(face, { head = { head } })
 	local mine = shadow
 	task.delay(if won then 6 else 12, function()
 		if card == mine then
