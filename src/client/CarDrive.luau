@@ -26,6 +26,8 @@ local Drift = require(ReplicatedStorage.Shared:WaitForChild("Drift")) :: any
 local Ice = require(ReplicatedStorage.Shared:WaitForChild("Ice")) :: any
 local Snowcrest = require(ReplicatedStorage.Shared:WaitForChild("Snowcrest")) :: any
 local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
+local DriverPose = require(ReplicatedStorage.Shared:WaitForChild("DriverPose"))
+local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local TownCamera = require(script.Parent.TownCamera) :: any
 local Motion = require(script.Parent.Motion)
@@ -140,8 +142,13 @@ local function makeMount(character: Model, root: BasePart)
 	HeadTitles.setMount(character, m)
 end
 
+-- The driver at the wheel (server/Driver seats them; shared/DriverPose): what they're moved from as they
+-- drive, the car's middle from the root, and each of their drawn parts: the body part it is or hangs
+-- from, and where it hangs.
+type Seated = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, from: CFrame, parts: { [number]: { on: string, off: CFrame? } } }
+
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
-local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State, seat: { [number]: boolean }? }? = nil
+local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State, seat: { [number]: boolean }?, driver: Seated? }? = nil
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
 -- How hard the car is being pulled round its bend, studs a second squared, positive to the right (the
@@ -250,6 +257,34 @@ end
 local sat = false -- this time in the car, the driver has come in through its door
 local bodyTried = -math.huge -- when the copy was last built, or tried
 
+-- The copy's driver, ready to move (nil: nobody drawn at the wheel).
+local function seated(copy: Model, car: Model, root: BasePart, copies: { BasePart }, rel: { CFrame }): Seated?
+	local driver = copy:FindFirstChild("Driver")
+	local cab = (Catalog.CABINS or {})[car:GetAttribute("Model")]
+	local lean = driver and driver:GetAttribute("Lean")
+	if not (driver and driver:IsA("Model") and cab and type(lean) == "number" and DriverPose.isRig(driver)) then
+		return nil
+	end
+	local parts = {}
+	local at: { [Instance]: number } = {}
+	for i, p in copies do
+		at[p] = i
+	end
+	for i, p in copies do
+		if p.Parent == driver then
+			parts[i] = { on = p.Name }
+		elseif p:IsDescendantOf(driver) then
+			-- A hat, hair, a bag: carried by what it's on (or left where it is).
+			local on = DriverPose.mount(driver, p)
+			local n = on and at[on]
+			if on and n then
+				parts[i] = { on = on.Name, off = rel[n]:ToObjectSpace(rel[i]) }
+			end
+		end
+	end
+	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = root.CFrame:ToObjectSpace(car:GetPivot()), parts = parts }
+end
+
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 	bodyTried = os.clock()
 	-- (The same car drawn again as more of it arrives: it goes on rocking.)
@@ -330,6 +365,7 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		end),
 		wheels = rig,
 		sway = if was then was else Suspension.new(if rig then Wheels.spots(rig) else nil),
+		driver = seated(copy, car, root, copies, rel),
 	}
 	-- Got in by the door: the driver comes in through it once their copy's here, and it's shut after them.
 	CarDoor.ride(copy, car:GetAttribute("Model"))
@@ -584,6 +620,13 @@ local function feel(at: CFrame, wheels: { Suspension.Wheel }): { number? }
 	return under
 end
 
+-- The pedals' pull on the driver, smoothed (letting go of the throttle isn't a jerk of the neck).
+local pulled = 0
+local function eased(dt: number): number
+	pulled += (state.accel - pulled) * (1 - math.exp(-7 * dt))
+	return pulled
+end
+
 -- Each frame before drawing: the leaning body and the chase camera.
 local function renderStep(dt: number)
 	if not active then
@@ -624,6 +667,16 @@ local function renderStep(dt: number)
 		for i, r in body.rel do
 			cfs[i] = base * r
 		end
+		-- Their hands go round with the wheel, they look into the corner, and the car throws them about.
+		local driver = body.driver
+		if driver then
+			local pose = DriverPose.pose(driver.rig, driver.cab, driver.scale, driver.lean, DriverPose.move(state.steer, side, eased(dt)))
+			local seat = base * driver.from
+			for i, d in driver.parts do
+				local on = pose[d.on]
+				cfs[i] = if d.off then seat * on * d.off else seat * on
+			end
+		end
 		if sitting then
 			-- In from outside the door, a little high over the sill, down onto the seat. (Driven off
 			-- already: they're in.)
@@ -632,7 +685,7 @@ local function renderStep(dt: number)
 			if body.seat and left > 0 then
 				local from = CFrame.new(CarDoor.side() * -2.4 * left, math.sin(math.pi * sitting) * 0.35, 0)
 				for i in body.seat do
-					cfs[i] = base * from * body.rel[i]
+					cfs[i] = base * from * base:ToObjectSpace(cfs[i])
 				end
 			end
 			if sitting >= 1 then
