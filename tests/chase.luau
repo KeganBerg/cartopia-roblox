@@ -57,6 +57,42 @@ return function(test)
 		assert(Chase.copTop(100, 1) > 100 and Chase.copTop(100, 5) < 150, "a boost gets you away")
 	end)
 
+	-- How many seconds of being held fill the bar at `stars`.
+	local function seconds(stars: number, foot: boolean): number
+		local f, t = 0, 0
+		while f < 1 do
+			f = Chase.bust(f, true, stars, foot, 0.1)
+			t += 0.1
+		end
+		return t
+	end
+
+	test("chase: a bust takes an officer holding you for seconds, and breaking free empties the bar", function()
+		for stars = 1, Chase.MAX do
+			local car, foot = seconds(stars, false), seconds(stars, true)
+			assert(car >= 4 and foot >= 2.5 and foot < car, `{stars} stars: {car} s in the car, {foot} s on foot`)
+			assert(stars == 1 or car < seconds(stars - 1, false), "quicker with each star")
+		end
+		local f = Chase.bust(0.9, false, 5, true, Chase.BREAK_TIME / 2)
+		assert(f < 0.5 and Chase.bust(f, false, 5, true, Chase.BREAK_TIME) == 0, "breaking free empties it in about a second")
+		assert(Chase.BUST_GRACE >= 5 and Chase.BUST_TIME >= 5, "never straight away, by the police or a player cop")
+	end)
+
+	test("chase: officers outrun a walk (16) but never a sprint (26)", function()
+		for stars = 1, Chase.MAX do
+			local v = Chase.officerSpeed(stars)
+			assert(v > 16 and v < 26, `{stars} stars: {v}`)
+		end
+	end)
+
+	test("chase: more stars take longer to lose, and a searching police car sees ahead, not behind", function()
+		assert(Chase.loseTime(1) == Chase.LOSE_TIME and Chase.loseTime(5) == Chase.LOSE_TIME + 4 * Chase.LOSE_MORE, "lose times")
+		assert(Chase.spots(0, 150, 0, 1), "150 studs ahead: seen")
+		assert(not Chase.spots(0, -150, 0, 1) and not Chase.spots(150, 0, 0, 1), "behind and to the side: not")
+		assert(Chase.spots(0, -30, 0, 1), "right behind it: seen")
+		assert(not Chase.spots(0, Chase.SEARCH_SEE + 5, 0, 1), "too far ahead: not")
+	end)
+
 	test("chase: every street point is on a street, and toStreet always lands on one", function()
 		for _, d in CityStreets.ALL do
 			local hits = 0
@@ -236,7 +272,7 @@ return function(test)
 		assert(#Server.watch(s, cops, wanted, 1) == 0 and not s.busting[2], "too far: no bar")
 		cops, wanted = cars(10, 2)
 		local done = {}
-		for _ = 1, 10 do
+		for _ = 1, math.ceil(Chase.BUST_TIME / 0.5) + 1 do
 			for _, d in Server.watch(s, cops, wanted, 0.5) do
 				table.insert(done, d)
 			end

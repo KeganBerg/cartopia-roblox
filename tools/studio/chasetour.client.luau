@@ -1,0 +1,192 @@
+--!nocheck
+-- The police chases' Studio check, on the player's screen (see chasebuild.py). Set on the player:
+--   CkRun  "car"    sat in a car, 1 star, until busted
+--          "foot"   stood on foot, 1 star, until busted
+--          "sprint" caught on foot to half a bar, then sprints off
+--          "away"   caught in the car to half a bar, then drives off round the blocks until lost
+--          "hide"   3 stars, drives a little, then into a car park until lost
+--          "five"   5 stars, drives round the blocks for 45 s
+--          "stop"   ends whatever's running
+--   CkCam  true     looks at the nearest officer from the front (false: the game's own camera)
+-- It prints CKLOG twice a second (stars, bars, each police car and officer) and CKEND with how it went.
+if not game:GetService("RunService"):IsStudio() then
+	return
+end
+local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+local player = game:GetService("Players").LocalPlayer
+local Shared = RS:WaitForChild("Shared")
+local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
+local Police = require(Client:WaitForChild("Police"))
+local CarDrive = require(Client:WaitForChild("CarDrive"))
+local GetIn = require(Client:WaitForChild("GetIn"))
+local CarFeel = require(Shared:WaitForChild("CarFeel"))
+local CityStreets = require(Shared:WaitForChild("CityStreets"))
+local Metro = require(Shared:WaitForChild("Metro"))
+local put = RS:WaitForChild("CkPut")
+local d = CityStreets.MERIDIAN
+
+local function world(lx, lz, y)
+	local x, z = CityStreets.toWorld(d, lx, lz)
+	return Vector3.new(x, d.y + (y or 4), z)
+end
+local function rootNow()
+	return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+end
+local run = 0 -- the run under way (a new one stops the last)
+local moving = nil -- { to, speed }: where the autopilot's heading
+local feel = CarFeel.new()
+RunService.Heartbeat:Connect(function()
+	local m, r = moving, rootNow()
+	if not m or not r then
+		return
+	end
+	local flat = Vector3.new(m.to.X - r.Position.X, 0, m.to.Z - r.Position.Z)
+	if flat.Magnitude < 1 then
+		return
+	end
+	if m.car then
+		feel.speed = m.speed
+		CarDrive.carriedAt(feel, flat.Unit)
+	else
+		player.Character.Humanoid:MoveTo(m.to)
+	end
+end)
+RunService:BindToRenderStep("CkCam", 5000, function()
+	if player:GetAttribute("CkCam") ~= true then
+		return
+	end
+	local r = rootNow()
+	for _, c in Police._cops do
+		local o = c.officer
+		if o and r then
+			local f = Vector3.new(math.sin(o.a), 0, math.cos(o.a))
+			local s = Vector3.new(f.Z, 0, -f.X)
+			local at = Vector3.new(o.x, o.y + 3, o.z)
+			workspace.CurrentCamera.CFrame = CFrame.lookAt(at + f * 11 + s * 9 + Vector3.new(0, 3, 0), at)
+			return
+		end
+	end
+end)
+
+local function log(t)
+	local s, r = Police.state(), rootNow()
+	local out = {}
+	for _, c in Police._cops do
+		local o = c.officer
+		table.insert(out, string.format("[%.0f v%.0f%s%s]", math.sqrt((c.x - r.Position.X) ^ 2 + (c.z - r.Position.Z) ^ 2), c.speed, if c.seen then " sees" else "", if o then string.format(" OFFICER %.1f %s feet%+.1f stuck%.1f", math.sqrt((o.x - r.Position.X) ^ 2 + (o.z - r.Position.Z) ^ 2), if o.back then "back" else "after", o.y - d.y, o.stuck) else ""))
+	end
+	print(string.format("CKLOG %.1f stars=%d bust=%.2f losing=%.2f hiding=%.2f v=%.0f driving=%s %s", t, s.stars, s.bust, s.losing, s.hiding, r.AssemblyLinearVelocity.Magnitude, tostring(player:GetAttribute("Driving")), table.concat(out, " ")))
+end
+
+-- The car park, and the crossing nearest it.
+local park, pi, pj = nil, 9, 5
+do
+	local best = math.huge
+	for _, g in Metro.garages() do
+		local x, z = Metro.toWorld(g[1], g[2])
+		local lx, lz = CityStreets.toLocal(d, x, z)
+		for i = 3, #d.xs - 3 do
+			for j = 3, #d.zs - 3 do
+				local dist = math.abs(d.xs[i] - lx) + math.abs(d.zs[j] - lz)
+				if dist < best then
+					best, park, pi, pj = dist, Vector3.new(x, d.y + 5, z), i, j
+				end
+			end
+		end
+	end
+end
+
+local WAY = { { 0, 1 }, { 1, 1 }, { 1, 2 }, { 2, 2 }, { 2, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 } }
+local function begin(kind)
+	run += 1
+	local me = run
+	moving = nil
+	GetIn.speedScale = 1
+	if Police.state().stars > 0 then
+		Police._setStars(0)
+	end
+	Police.state().result = nil
+	if kind == "stop" then
+		return
+	end
+	local car = kind ~= "foot" and kind ~= "sprint"
+	local start = world(d.xs[pi], (d.zs[pj] + d.zs[pj + 1]) / 2)
+	local up = world(d.xs[pi], d.zs[pj + 1])
+	print("CK", kind, "put", put:InvokeServer(CFrame.lookAt(start, Vector3.new(up.X, start.Y, up.Z)), car))
+	task.wait(4)
+	local t0 = os.clock()
+	while #Police._cops == 0 and os.clock() - t0 < 10 do
+		task.wait(0.2)
+	end
+	local c = Police._cops[1]
+	if c then
+		c.x, c.z = CityStreets.toWorld(d, d.xs[pi], (d.zs[pj] + d.zs[pj + 1]) / 2 - 90)
+	else
+		print("CK no patrol car: is a chase allowed here?", Police.allowedHere())
+	end
+	local stars = if kind == "five" then 5 elseif kind == "hide" then 3 else 1
+	Police._setStars(1)
+	t0 = os.clock()
+	if stars > 1 then
+		task.spawn(function()
+			for n = 2, stars do
+				task.wait(2.7)
+				if me == run then
+					Police._setStars(n)
+				end
+			end
+		end)
+	end
+	local k, going, tucked, peak, nextLog = 1, kind == "five" or kind == "hide", false, 0, 0
+	while me == run do
+		local s, t = Police.state(), os.clock() - t0
+		peak = math.max(peak, s.bust)
+		if t >= nextLog then
+			nextLog = t + 0.5
+			log(t)
+		end
+		if s.stars == 0 or t > (if kind == "five" then 45 else 120) then
+			print(string.format("CKEND %s: %s after %.1f s, highest bust bar %.0f%%", kind, if s.stars > 0 then "time up" elseif s.bust == 0 and peak > 0.9 then "BUSTED" else "ESCAPED (or stopped)", t, peak * 100))
+			break
+		end
+		if (kind == "sprint" or kind == "away") and s.bust > 0.5 then
+			going = true
+		end
+		if kind == "hide" and t > 9 and not tucked then
+			-- (Slid in from here over a second: a jump would be a warp, which ends a chase.)
+			tucked, going, moving = true, false, nil
+			local from = player.Character:GetPivot().Position
+			for i = 1, 30 do
+				CarDrive.place(CFrame.new(from:Lerp(park, i / 30)))
+				task.wait(1 / 30)
+			end
+			print("CK in the car park")
+		end
+		if going then
+			local w = WAY[(k - 1) % #WAY + 1]
+			local to = world(d.xs[pi + w[1]], d.zs[pj + w[2]])
+			local r = rootNow()
+			if (Vector3.new(to.X, 0, to.Z) - Vector3.new(r.Position.X, 0, r.Position.Z)).Magnitude < 12 then
+				k += 1
+			else
+				if kind == "sprint" then
+					GetIn.speedScale = 26 / 16
+					GetIn.applySpeed()
+				end
+				moving = { to = to, speed = 95, car = car }
+			end
+		end
+		task.wait(0.05)
+	end
+	moving = nil
+	GetIn.speedScale = 1
+end
+player:GetAttributeChangedSignal("CkRun"):Connect(function()
+	local v = player:GetAttribute("CkRun")
+	if type(v) == "string" and v ~= "" then
+		player:SetAttribute("CkRun", nil)
+		task.spawn(begin, v)
+	end
+end)
+print("CK client ready")

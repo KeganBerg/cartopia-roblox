@@ -48,6 +48,7 @@ local STATES = {
 	wanted = { stars = 3, bounty = 1800, losing = 0, hiding = 0, bust = 0 },
 	losing = { stars = 3, bounty = 1800, losing = 0.62, hiding = 0, bust = 0 },
 	bust = { stars = 4, bounty = 3200, losing = 0, hiding = 0, bust = 0.7 },
+	run = { stars = 2, bounty = 1000, losing = 0, hiding = 0, bust = 0.4, foot = true },
 	hiding = { stars = 5, bounty = 6000, losing = 0, hiding = 0.45, bust = 0 },
 	escaped = "card",
 	escaped5 = "card",
