@@ -237,9 +237,9 @@ return function(test)
 				local _, _, _, _, _, d1 = Races.ghostAt(r, w.key, w.secs + 0.05)
 				assert(not d0 and d1, `{w.name} doesn't finish at {w.secs} s`)
 				local last = -math.huge
-				for t = 0, w.secs, 0.5 do
+				for t = 0, w.secs, 0.1 do
 					local _, _, _, _, _, _, s = Races.ghostAt(r, w.key, t)
-					assert(s >= last - 1, `{w.name} goes backwards at {t} s`)
+					assert(s >= last - 1e-6, `{w.name} goes backwards at {t} s`)
 					last = s
 				end
 			end

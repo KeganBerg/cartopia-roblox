@@ -954,6 +954,111 @@ end)
 		assert(LapRace.ordinal(1) == "1st" and LapRace.ordinal(2) == "2nd" and LapRace.ordinal(3) == "3rd" and LapRace.ordinal(6) == "6th", "ordinal")
 	end)
 
+	test("rivals' clock: an uneven server clock never makes a rival twitch, and it stays true", function()
+		local RD = require("../src/shared/RivalDriver")
+		local flow = RD.clock()
+		local real, last = -3, nil :: number?
+		for i = 1, 60 * 60 do
+			-- (Frames of 8 to 40 ms, a hitch now and then, read up to 12 ms late.)
+			local dt = if i % 400 == 0 then 0.18 else 0.008 + (i * 7919 % 33) / 1000
+			real += dt
+			local t = flow(real + (i * 104729 % 13) / 1000, dt)
+			if last then
+				local rate = (t - last) / dt
+				assert(rate > 0.79 and rate < 1.21, `the rivals ran at {rate} times their speed for a frame`)
+			end
+			assert(math.abs(t - real) < 0.03, "the clock wandered off")
+			last = t
+		end
+		assert(flow(real + 5, 0.016) == real + 5, "a clock that far out goes straight to the time")
+	end)
+
+	test("lap races: rivals drive like people, and take the time their pace says", function()
+		local RD = require("../src/shared/RivalDriver")
+		local CF = require("../src/shared/CarFeel")
+		for _, id in { "hub", "raceway" } do
+			local track = LapRace.track(id)
+			-- The racing line stays on the road, and is quicker than its middle.
+			local line = LapRace.line(track)
+			local used = 0
+			for _, l in line.lane do
+				assert(math.abs(l) <= track.half - LapRace.KEEP_IN + 1e-6, `{id}: line off the road`)
+				used = math.max(used, math.abs(l))
+			end
+			assert(used > 10, `{id}: the line uses the road`)
+			for _, name in { "a", "b", "c", "d" } do
+				for _, c in { { 29, 1.7 }, { 60, 1.25 }, { 100, 1.08 } } do
+					local plan = LapRace.plan(id, 2, { pi = c[1], pace = c[2], slot = 2, name = name }, 77)
+					local ideal = LapRace.ideal(track, 2, plan.back, c[1])
+					assert(math.abs(plan.finish / ideal / c[2] - 1) < 0.02, `{id}: pace {plan.finish / ideal} not {c[2]}`)
+					-- Never quicker than the car, never a jump in speed, and it does slow for bends.
+					local top = CF.tune(c[1]).top * CF.BOOST
+					local slow, fast, was = math.huge, 0, nil
+					for t = 0, plan.finish, 1 / 30 do
+						local _, v = LapRace.stateAt(plan, t)
+						assert(v <= top * 1.02, `{id}: {v} past the car's top {top}`)
+						assert(was == nil or math.abs(v - was) < 5, `{id}: speed jumps {was} to {v}`)
+						was = v
+						if t > 10 then
+							slow, fast = math.min(slow, v), math.max(fast, v)
+						end
+					end
+					assert(c[2] > 1.4 or fast > slow * 1.2, `{id}: one speed all the way ({slow} to {fast})`)
+				end
+			end
+		end
+		-- The same name always drives the same way.
+		assert(RD.styleOf("Big Mike") == RD.styleOf("Big Mike"), "style")
+		-- Every slower chapter is easier, a new player's first race easiest of all.
+		local last = LapRace.rivalPace("campaign", { chapter = 0, race = 0, first = true })
+		for ch = 0, 6 do
+			for r = 0, 4 do
+				local pace = LapRace.rivalPace("campaign", { chapter = ch, race = r, races = 5 })
+				assert(pace <= last, `chapter {ch} race {r}: {pace} after {last}`)
+				last = pace
+			end
+		end
+		assert(last >= LapRace.FAIR, "the last race can be won")
+		assert(LapRace.rivalPace("next", { id = "chal-3" }) < LapRace.rivalPace("next", { id = "chal-0" }), "challengers get quicker")
+		assert(LapRace.rivalPace("quick", { id = "ai-2" }) < LapRace.rivalPace("quick", { id = "ai-0" }), "quick rivals easy to hard")
+	end)
+
+	test("lap races: the field races round each other and the player, never through", function()
+		for _, id in { "hub", "raceway" } do
+			local track = LapRace.track(id)
+			local field = {}
+			for i, pace in { 1.2, 1.32, 1.23, 1.38, 1.27 } do
+				field[i] = LapRace.racer(track, LapRace.plan(id, 2, { pi = 60, pace = pace, slot = i, name = LapRace.DRIVERS[i] }, 5), 11, 4.2)
+			end
+			local my = LapRace.plan(id, 2, { pi = 60, pace = 1.1, slot = LapRace.ME }, 9)
+			local dt, through = 1 / 30, 0
+			for t = dt, my.finish, dt do
+				local d, v = LapRace.stateAt(my, t)
+				local was = {}
+				for i, a in field do
+					was[i] = a.lane
+				end
+				LapRace.move(track, field, { prog = d - my.back, lane = 5, speed = v, hl = 11, hw = 4.2 }, t, dt)
+				for i, a in field do
+					assert(math.abs(a.lane) <= track.half, `{id}: car {i} off the road`)
+					assert(math.abs(a.lane - was[i]) < 60 * dt, `{id}: car {i} jumps across the road`)
+					if t > 4 then
+						for j = i + 1, #field do
+							local b = field[j]
+							if math.abs(a.prog - a.hold - b.prog + b.hold) < 21 and math.abs(a.lane - b.lane) < 8 then
+								through += 1
+							end
+						end
+						if math.abs(a.prog - a.hold - (d - my.back)) < 21 and math.abs(a.lane - 5) < 8 then
+							through += 1
+						end
+					end
+				end
+			end
+			assert(through < 30, `{id}: cars through each other for {through} frames`)
+		end
+	end)
+
 	test("lap races: a quick race starts on a track with five AI drivers and pays 1st as a win", function()
 		local races, towns = setup()
 		races.mods.lap = true

@@ -30,6 +30,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Tex = require(Shared:WaitForChild("AuraTextures")) :: any
 local Kit = require(script.Parent.Kit)
+local Arrive = require(script.Parent.Parent.Arrive)
 
 local PackOpen = {}
 
@@ -463,6 +464,16 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		againBtn = second
 	end
 
+	-- (After a crate opening the title and button glide up and fade in at full size, as the depot's
+	-- own words do: growing, the letters stepped from size to size. Kegan 2026-12-28.)
+	local soft: { Arrive.Item }? = nil
+	if opener == "none" and not o.scene then
+		soft = { Arrive.new(title, { delay = titleAt, len = 0.65, dy = 30, span = H }), Arrive.new(btn, { delay = if againBtn then buttonAt + 0.08 else buttonAt, len = 0.55, dy = 24, span = H }) }
+		if againBtn then
+			table.insert(soft :: { Arrive.Item }, Arrive.new(againBtn, { delay = buttonAt, len = 0.55, dy = 24, span = H }))
+		end
+	end
+
 	-- The white flash as it tears (over everything, the whole screen); a faint one with Settings >
 	-- Reduce flashing on.
 	-- (A scene has its own light as it arrives, and a view worth seeing: only a glint of it there.)
@@ -587,14 +598,14 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			bg:show(o.burst or { rank = "legendary", color = Color3.fromHex("#ffe27a") }, not live)
 		end
 		local f = seg(t, T.burst + 0.02, T.burst + 0.45)
-		flash.BackgroundTransparency = if f > 0 and f < 1 then lerp(flashFrom, 1, quintOut(f)) else 1
+		-- (Nothing tears open after a crate opening: a flash there came from nowhere.)
+		flash.BackgroundTransparency = if f > 0 and f < 1 and not soft then lerp(flashFrom, 1, quintOut(f)) else 1
 		-- The cards: fly out of the pack's middle to their places, face down, growing; then flip.
 		for i, b in built do
 			local q = seg(t, T.cards + (i - 1) * STAGGER * 0.9, T.cards + 0.55 + (i - 1) * STAGGER * 0.9)
 			b.slot.Visible = q > 0
 			local qe = quintOut(q)
 			b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(MID + 10, b.y, qe))
-			b.scale.Scale = lerp(0.2, 1, backOut(q, 1.7))
 			if scene then
 				-- Out of the garage: from the back of the room, up to you, slowing as it comes. (Full
 				-- size before it turns over, so nothing on its face is ever resized.)
@@ -602,6 +613,11 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 				b.slot.Visible = t > T.cards - 0.06
 				b.slot.Position = UDim2.fromOffset(b.x, b.y + 74 * (1 - near))
 				b.scale.Scale = lerp(0.3, 1, near)
+			elseif soft then
+				-- (Dealt up from under the screen, at full size.)
+				b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(H + CARD_H, b.y, qe))
+			else
+				b.scale.Scale = lerp(0.2, 1, backOut(q, 1.7))
 			end
 			-- The flip: the back narrows away (speeding up), the face opens out (slowing, a little
 			-- past, then back).
@@ -636,36 +652,42 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 				b.count.Text = Ui.commas(math.floor(b.c.value * quintOut(k) + 0.5))
 				local land = seg(t, at + 1.0, at + 1.3)
 				local cs = Motion.scaleOf(b.count)
-				cs.Scale = if land > 0 and land < 1 then 1 + 0.25 * math.sin(land * math.pi) else 1
+				cs.Scale = if land > 0 and land < 1 and not soft then 1 + 0.25 * math.sin(land * math.pi) else 1
 				once("count" .. i, at + 0.3, t, live, function()
 					Sfx.coins(b.c.value)
 				end)
 			end
 		end
-		-- The title slams down from big; the button pops in.
+		-- The title slams down from big and the button pops in (after a crate opening they glide in).
 		local ti = seg(t, titleAt, titleAt + 0.35)
-		title.Visible = ti > 0
-		titleScale.Scale = if scene then 1 else lerp(2.2, 1, backOut(ti, 2.2))
-		for _, g in glides do
-			local k = seg(t, g.at, g.at + 0.45)
-			local e = quintOut(k)
-			g.inst.Position = g.home + UDim2.fromOffset(0, g.dy * (1 - e))
-			for _, p in g.parts do
-				p[1][p[2]] = lerp(1, p[3], k * k * (3 - 2 * k))
+		if soft then
+			for _, item in soft do
+				item:pose(t)
 			end
-		end
-		local bt = seg(t, buttonAt, buttonAt + 0.3)
-		btn.Visible = bt > 0
-		-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
-		-- (A show's button slides up from under the screen instead, never resized.)
-		btnScale.Scale = if scene then 1 else lerp(0.3, 1, backOut(bt, 2.2))
-		if scene then
-			local rise = quintOut(seg(t, buttonAt, buttonAt + 0.6))
-			btn.Position = UDim2.fromOffset(W / 2, H - 46 + (1 - rise) * (view.Y / (hs * fit) - H + 160) / 2)
-		end
-		if againBtn and againScale then
-			againBtn.Visible = btn.Visible
-			againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+		else
+			title.Visible = ti > 0
+			titleScale.Scale = if scene then 1 else lerp(2.2, 1, backOut(ti, 2.2))
+			for _, g in glides do
+				local k = seg(t, g.at, g.at + 0.45)
+				local e = quintOut(k)
+				g.inst.Position = g.home + UDim2.fromOffset(0, g.dy * (1 - e))
+				for _, p in g.parts do
+					p[1][p[2]] = lerp(1, p[3], k * k * (3 - 2 * k))
+				end
+			end
+			local bt = seg(t, buttonAt, buttonAt + 0.3)
+			btn.Visible = bt > 0
+			-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
+			-- (A show's button slides up from under the screen instead, never resized.)
+			btnScale.Scale = if scene then 1 else lerp(0.3, 1, backOut(bt, 2.2))
+			if scene then
+				local rise = quintOut(seg(t, buttonAt, buttonAt + 0.6))
+				btn.Position = UDim2.fromOffset(W / 2, H - 46 + (1 - rise) * (view.Y / (hs * fit) - H + 160) / 2)
+			end
+			if againBtn and againScale then
+				againBtn.Visible = btn.Visible
+				againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+			end
 		end
 
 		-- Sounds and confetti, once each.

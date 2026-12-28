@@ -4,6 +4,7 @@
 
 local files = {
 	"./baked",
+	"./racemusic",
 	"./pictureids",
 	"./onequeue",
 	"./avatars",
