@@ -160,6 +160,11 @@ for _, id in (process.env.IDS and string.split(process.env.IDS, ",") or { "cata4
 				still:Destroy()
 			end
 			SecretPrize.openWindow(parts.Popup, parts.PrizeFit, box, face, parts.Stage, box.Size.X.Offset, box.Size.Y.Offset, Color3.fromHex("#141b3a"))
+			for _, c in parts.Stage:GetChildren() do
+				if c:IsA("GuiObject") then
+					c:Destroy()
+				end
+			end
 			-- (The aura's picture by its own file.)
 			local core = parts.Core
 			local pic = core and core:FindFirstChildOfClass("ImageLabel")

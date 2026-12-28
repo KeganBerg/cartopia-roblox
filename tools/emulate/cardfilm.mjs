@@ -68,8 +68,10 @@ function effects(f, dt) {
   // Sparks off the rails, smoke off sliding tyres, a trail in the air: the emitters' stand-ins.
   const P = V(f.p), X = V(f.x), Y = V(f.y), Z = V(f.z), vel = V(f.v)
   const wheel = (k, dy = 0.1) => P.clone().addScaledVector(X, S.wheels[k][0]).addScaledVector(Z, S.wheels[k][2]).addScaledVector(Y, dy)
-  if (S.sparks) for (const k of [0, 1, 2, 3]) for (let n = 0; n < 2; n++) if (rnd() < 0.55) bits.push({ p: wheel(k), v: vel.clone().multiplyScalar(0.35 + rnd() * 0.4).add(new T.Vector3((rnd() - 0.5) * 16, 4 + rnd() * 14, (rnd() - 0.5) * 16)), t: 0, life: 0.25 + rnd() * 0.35 })
-  if (S.smoke && !f.air && (f.slip > 9 || f.hit > 0.5 || (S.spray && f.speed > 16))) for (const k of [2, 3]) for (let n = 0; n < 2; n++) puffs.push({ p: wheel(k, 0.5), v: vel.clone().multiplyScalar(0.25).add(new T.Vector3((rnd() - 0.5) * 7, 2 + rnd() * 3, (rnd() - 0.5) * 7)), t: 0, life: 0.9 + rnd() * 0.7, size: 2.4, grow: 7, a: Math.min(0.4, Math.max(S.spray ? 5 : 0, Math.max(f.slip, f.hit * 30) - 6) * 0.02), c: S.smoke })
+  if (S.sparks && f.speed > 6) for (const k of [0, 1, 2, 3]) for (let n = 0; n < (f.push < -12 ? 5 : 2); n++) if (rnd() < 0.55) bits.push({ p: wheel(k), v: vel.clone().multiplyScalar(0.35 + rnd() * 0.4).add(new T.Vector3((rnd() - 0.5) * 16, 4 + rnd() * 14, (rnd() - 0.5) * 16)), t: 0, life: 0.25 + rnd() * 0.35 })
+  if (S.smoke && !f.air && (f.slip > 9 || f.hit > 0.5 || (S.spray && f.speed > 16))) for (const k of [2, 3]) for (let n = 0; n < 2; n++) if (rnd() < (f.rate ?? 1) * 1.05) puffs.push({ p: wheel(k, 0.7), v: vel.clone().multiplyScalar(0.2).add(new T.Vector3((rnd() - 0.5) * 7, 2 + rnd() * 3, (rnd() - 0.5) * 7)), t: 0, life: 1.1 + rnd() * 1.1, size: 2.6, grow: 10, a: Math.min(0.46, Math.max(S.spray ? 5 : 0, Math.max(f.slip, f.hit * 30) - 6) * 0.02), c: S.smoke })
+  // Rubber on the road behind sliding back wheels (the game's flat Trails).
+  for (const k of [2, 3]) { const c = wheel(k, 0.06); const on = S.smoke && !f.air && f.slip > 9; const was = marks[k]; if (on && was && was.distanceTo(c) < 6) { const d = c.clone().sub(was), r = new T.Vector3(d.z, 0, -d.x).normalize().multiplyScalar(0.62); if (d.lengthSq() > 0.01) { const g = new T.BufferGeometry().setFromPoints([was.clone().add(r), was.clone().sub(r), c.clone().add(r), c.clone().sub(r)]); g.setIndex([0, 2, 1, 1, 2, 3]); const m = new T.Mesh(g, markMat); m.frustumCulled = false; scene.add(m) } } marks[k] = on ? c : null }
   if (S.trail) for (const s of [-1, 1]) puffs.push({ p: P.clone().addScaledVector(X, s * 4.4).addScaledVector(Y, 2.6).addScaledVector(Z, -7), v: vel.clone().multiplyScalar(0.02), t: 0, life: 1.1, size: 1.1, grow: 1.6, a: 0.3, c: S.trail })
   for (const l of [puffs, bits]) for (let i = l.length - 1; i >= 0; i--) { const q = l[i]; q.t += dt; if (q.t > q.life) { q.s && scene.remove(q.s); l.splice(i, 1); continue } if (l === bits) q.v.y -= 60 * dt; else q.v.multiplyScalar(1 - 1.6 * dt); q.p.addScaledVector(q.v, dt) }
 }
@@ -77,10 +79,11 @@ function draw() {
   for (const q of puffs) { if (!q.s) { q.s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: q.c, depthWrite: false, transparent: true })); scene.add(q.s) } const u = q.t / q.life; q.s.position.copy(q.p); q.s.scale.setScalar((q.size + q.grow * u) * 1.7); q.s.material.opacity = q.a * (1 - u) * Math.min(1, u * 8) }
   for (const q of bits) { if (!q.s) { q.s = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]), new T.LineBasicMaterial({ color: '#ffc25a', transparent: true, blending: T.AdditiveBlending, fog: false, toneMapped: false })); q.s.frustumCulled = false; scene.add(q.s) } q.s.geometry.setFromPoints([q.p, q.p.clone().addScaledVector(q.v, -0.022)]); q.s.material.opacity = 1 - q.t / q.life }
 }
+const marks = {}, markMat = new T.MeshBasicMaterial({ color: "#17151a", transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
 let last = -1
 window.frame = (n) => {
   // (The effects are stepped through every frame between, so a sheet of stills is the film's own.)
-  for (let i = Math.max(last + 1, n - 90); i <= n; i++) effects(S.frames[i], 1 / 60)
+  for (let i = Math.max(last + 1, n - 240); i <= n; i++) effects(S.frames[i], (S.frames[i].rate ?? 1) / 60)
   last = n
   const f = S.frames[n]
   f.cfs.forEach((t, i) => { owner[i].matrix.copy(m4(t)); owner[i].matrixWorldNeedsUpdate = true })

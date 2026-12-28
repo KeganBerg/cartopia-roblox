@@ -21,6 +21,7 @@ local Quests = require(ReplicatedStorage.Shared:WaitForChild("SideQuests")) :: a
 local RollOdds = require(ReplicatedStorage.Shared:WaitForChild("RollOdds")) :: any
 local Defs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
 local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 local Serpent = require(ReplicatedStorage.Shared:WaitForChild("Serpent")) :: any
 local CliffLab = require(ReplicatedStorage.Shared:WaitForChild("CliffLab")) :: any
 local Ui = require(script.Parent.Parent.Ui)
@@ -34,6 +35,8 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local CataPrize = require(script.Parent.CataPrize) :: any
 local RarityBg = require(script.Parent.Parent.RarityBg) :: any
 local SceneBg = require(script.Parent.Parent.SceneBg) :: any
+local ModelShelf = require(script.Parent.Parent.ModelShelf) :: any
+local Preload = require(script.Parent.Parent.Preload) :: any
 local CardFilm = require(script.Parent.Parent.CardFilm) :: any
 local Motion = require(script.Parent.Parent.Motion) :: any
 
@@ -229,7 +232,7 @@ local PICTURE = { x = 8, y = 72, h = 240 }
 -- Turns the card's top into a window onto the film: its gold becomes a ring round it, its stage
 -- clears towards the top, and the screen goes dark all round. The film itself is the game's own
 -- picture, behind everything.
-local function open(overlay: any, holder: Instance, box: any, face: any, stage: any, W: number, h: number, deep: Color3)
+local function open(overlay: any, holder: Instance, box: any, face: any, stage: any, W: number, h: number, deep: Color3): Frame
 	overlay.BackgroundTransparency = 1
 	-- (One frame's very thick outline: dark everywhere but the card, round its corners too.)
 	local dim = Ui.new("Frame", { Name = "FilmDim", Position = UDim2.fromOffset(3, -7), Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1, ZIndex = 0, Parent = box }, { Ui.corner(27) })
@@ -248,14 +251,15 @@ local function open(overlay: any, holder: Instance, box: any, face: any, stage: 
 		g:Clone().Parent = gold
 	end
 	for _, c in stage:GetChildren() do
-		if c:IsA("GuiObject") and c.Name ~= "FilmCover" then
-			c:Destroy()
-		elseif c:IsA("UICorner") then
+		if c:IsA("UICorner") then
 			c.CornerRadius = UDim.new(0, 22)
 		end
 	end
 	local shade = stage:FindFirstChildOfClass("UIGradient")
+	-- (What was behind the still picture stays behind it until the film takes over.)
+	local still = Ui.new("Frame", { Name = "FilmStill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = -1, Parent = stage }, { Ui.corner(22) })
 	if shade then
+		shade:Clone().Parent = still
 		shade.Color = ColorSequence.new(deep, Color3.fromHex("#080b1d"))
 		shade.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
@@ -267,6 +271,7 @@ local function open(overlay: any, holder: Instance, box: any, face: any, stage: 
 	end
 	_ = holder
 	_ = W
+	return still
 end
 SecretPrize.openWindow = open
 
@@ -328,11 +333,16 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 		Ui.corner(24),
 	})
 	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromHex("#141b3a"):Lerp(accent, 0.3), Color3.fromHex("#080b1d")), Parent = stage })
-	if SceneBg.ready(prize.scene) then
-		SceneBg.new(stage, prize.scene, { corner = 24, focus = Vector2.new(0.5, 0.27) }):show({ color = accent })
+	-- (A card with a film melts from this into the real place; one without keeps its drawn scene.)
+	local filmed = prize.film ~= nil and CardFilm.has(prize.film) and not Motion.reduced()
+	local scene: any
+	if SceneBg.ready(prize.scene) and not filmed then
+		scene = SceneBg.new(stage, prize.scene, { corner = 24, focus = Vector2.new(0.5, 0.27) })
+		scene:show({ color = accent })
 	else
-		local bg = RarityBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.36) })
-		bg:show({ rank = "mythic", color = accent })
+		scene = RarityBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.36) })
+		-- (Settled: as bright on its first frame as it stays.)
+		scene:show({ rank = "mythic", color = accent }, true)
 	end
 
 	-- The heading on an orange banner across the top edge.
@@ -509,10 +519,10 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 		end
 	end
 
-	-- The film: worked out and built while the card's up with its still picture, then a cut to black
-	-- and it's rolling. (Reduced motion, or a car that hasn't come, keeps the still.)
+	-- The film: worked out and built while the card's up with its still picture, which melts into it
+	-- once it can roll. (Reduced motion, or a car that hasn't come, keeps the still.)
 	local film: any = nil
-	if prize.film and CardFilm.has(prize.film) and not Motion.reduced() then
+	if filmed then
 		local born = os.clock()
 		film = CardFilm.load(prize.film, function()
 			local o = (overlay :: any).AbsolutePosition
@@ -525,28 +535,28 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 			if Kit.closing(overlay) then
 				return
 			end
-			local cover = Ui.new("Frame", { Name = "FilmCover", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#04060e"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 50, Parent = stage }, {
-				Ui.corner(22),
-				Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.64, 1), NumberSequenceKeypoint.new(1, 1) }) }),
-			})
-			local still = carBox:FindFirstChildWhichIsA("ViewportFrame")
-			if still then
-				Motion.tween(still, 0.2, { ImageTransparency = 1 })
-			end
-			Motion.tween(cover, 0.22, { BackgroundTransparency = 0 })
-			task.wait(0.26)
+			-- The still picture stays up, bright, while the camera gets to the set and its lamps come
+			-- on; then it melts into the film, which starts to roll as it does.
+			local back = open(overlay, holder, box, face, stage, W, h, Color3.fromHex("#141b3a"):Lerp(accent, 0.22))
+			film.start()
+			task.wait(CardFilm.SETTLE - 0.1)
 			if Kit.closing(overlay) then
 				return
 			end
+			scene:hide()
+			Motion.tween(back, 0.35, { BackgroundTransparency = 1 })
+			local still = carBox:FindFirstChildWhichIsA("ViewportFrame")
+			if still then
+				Motion.tween(still, 0.3, { ImageTransparency = 1 })
+			end
+			task.wait(0.5)
 			if still then
 				still:Destroy()
 			end
-			open(overlay, holder, box, face, stage, W, h, Color3.fromHex("#141b3a"):Lerp(accent, 0.22))
-			film.start()
-			-- (Dark a few frames more, while the new view's first ones are drawn.)
-			task.wait(0.2)
-			if cover.Parent then
-				Motion.tween(cover, 0.45, { BackgroundTransparency = 1 })
+			for _, c in stage:GetChildren() do
+				if c:IsA("GuiObject") then
+					c:Destroy()
+				end
 			end
 		end, function() end)
 		-- (Gone some other way than CLAIM: the camera still has to come back.)
@@ -604,6 +614,41 @@ local SCENES: { [string]: string } = {
 	nightmuseum = "gallery",
 }
 
+-- Fetches what secret `id`'s card is painted with (its scene or its rays, and its car), and says when
+-- it's all in. The card waits for that: it used to come up first, dark navy where its picture goes,
+-- and turned bright a moment later.
+local WARM = 4 -- seconds it waits at most
+local function warm(id: string): () -> boolean
+	local q = Quests.byId[id]
+	local prize = q and q.prize or {}
+	local from = os.clock()
+	local fetched = false
+	local bin = Instance.new("Frame")
+	local scene = SCENES[id]
+	for _, key in if SceneBg.ready(scene) then SceneBg.pictures(scene) else RarityBg.PICTURES do
+		local t = AuraTextures[key]
+		if t and t.id ~= 0 then
+			local img = Instance.new("ImageLabel")
+			Pictures.set(img, "Image", t.id)
+			img.Parent = bin
+		end
+	end
+	if prize.car then
+		ModelShelf.want("Cars", prize.car)
+	end
+	task.spawn(function()
+		local car = prize.car and ModelShelf.find("Cars", prize.car)
+		Preload.run({ bin, car }, WARM)
+		fetched = true
+		bin:Destroy()
+		Kit.pump()
+	end)
+	return function(): boolean
+		return fetched or os.clock() - from > WARM
+	end
+end
+SecretPrize.warm = warm
+
 -- A secret's card: what quest `id` paid at `level`.
 local function show(ctx: any, id: string, bundleOnly: boolean, level: number, done: () -> ())
 	local q = Quests.byId[id]
@@ -648,6 +693,7 @@ function SecretPrize.start(ctx: any)
 		end
 		-- The level they were paid at (the pay went in just before this note).
 		local level = tonumber(store.useGame.getState().level) or 1
+		local ready = warm(id)
 		Kit.push(ctx, `secretPrize:{id}`, 0, function(done)
 			-- (A new book page's little card would peek out over the top of this one.)
 			pcall(function()
@@ -657,7 +703,7 @@ function SecretPrize.start(ctx: any)
 		end, function()
 			-- (The temple's leap plays first: client/SerpentDrive.)
 			-- (And Leroy's last line is read first: client/StationTraps.)
-			return player:GetAttribute("LeroyTalking") == nil and player:GetAttribute("SerpentRun") == nil and player:GetAttribute("Leaping") ~= true and os.clock() - ranAt > 0.5
+			return player:GetAttribute("LeroyTalking") == nil and player:GetAttribute("SerpentRun") == nil and player:GetAttribute("Leaping") ~= true and os.clock() - ranAt > 0.5 and ready()
 		end)
 	end)
 	-- (The drive's end and the leap's start reach us a moment apart.)

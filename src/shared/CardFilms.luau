@@ -425,26 +425,46 @@ do
 		drive = {
 			kind = "rail",
 			path = PATH,
-			from = 14,
-			time = 11.4,
-			speed = { { 0, 96 }, { 520, 98 }, { 780, 90 }, { 1080, 104 } },
+			from = 34,
+			time = 7.6,
+			speed = { { 0, 104 }, { 500, 104 }, { 1080, 104 } },
 			bank = BANK,
 			joints = 24,
 			bumps = 0.012,
 		},
 		shots = {
-			{ kind = "stand", time = 2.4, s = 292, at = { 8.4, 2.2, 0 }, look = { 0, 2.6, 0 }, fov = 8, fov2 = 38, shake = 0.4 },
-			{ kind = "arm", time = 2.3, at = { 10.4, 2.6, 17 }, to = { 9.6, 3, 9 }, look = { 0, 2.3, 1 }, fov = 36, shake = 1 },
-			{ kind = "arm", time = 3.6, at = { 17, 5, 13 }, to = { 17, 5.6, -7 }, look = { 0, 2.6, 1 }, fov = 36, shake = 0.8 },
-			{ kind = "arm", time = 3, at = { -5.5, 8.5, -27 }, to = { 4, 5.4, -19 }, look = { 0, 2.6, 6 }, fov = 34, shake = 1 },
+			{ kind = "stand", time = 1.9, s = 236, at = { 8.8, 1.9, 0 }, look = { 0, 2.6, 0 }, fov = 12, fov2 = 64, shake = 0.8, off = 40, lag = 1.8 },
+			{ kind = "mount", time = 1.4, at = { -7.4, 1.5, -12 }, look = { -2.6, 1.7, 4 }, fov = 52, shake = 1.4 },
+			{ kind = "orbit", time = 2.2, from = -20, till = 24, at = { 18, 2.8, 0 }, to = { 15, 3, 0 }, look = { 0, 2.3, 0 }, fov = 44, shake = 1.2, whip = 40, tilt = 0.1, tilt2 = -0.1 },
+			{ kind = "arm", time = 1.7, at = { 17, 3.2, 10 }, to = { 17, 4, -8 }, look = { 0, 2.6, 0 }, fov = 40, shake = 1, off = 22 },
+		},
+		more = {
+			{
+				-- In from the tunnel with the brakes on, and a stop at the platform.
+				drive = {
+					kind = "rail",
+					path = PATH,
+					from = 446,
+					time = 6.6,
+					speed = { { 0, 100 }, { 540, 100 }, { 580, 82 }, { 640, 46 }, { 680, 18 }, { 696, 0 }, { 1200, 0 } },
+					bank = BANK,
+					joints = 24,
+					bumps = 0.012,
+					brake = 60,
+				},
+				shots = {
+					{ kind = "stand", time = 1.9, s = 612, at = { -10.5, 5.6, 0 }, look = { 0, 2.6, 0 }, fov = 16, fov2 = 40, shake = 0.7, whip = -14, off = -24 },
+					{ kind = "orbit", time = 4.7, from = -62, till = 22, at = { 14, 7, 0 }, to = { 17.5, 3, 0 }, look = { 0, 2.6, 0 }, fov = 48, fov2 = 40, shake = 0.5, whip = 30 },
+				},
+			},
 		},
 		set = function()
 			local list: { Section } = {}
 			tunnel(list, 4, HALL0)
 			station(list)
-			tunnel(list, HALL1, PATH.len - 6)
+			tunnel(list, HALL1, HALL1 + 128)
 			-- (Dark at both far ends, never the sky.)
-			for _, s in { 2, PATH.len - 4 } do
+			for _, s in { 2, HALL1 + 130 } do
 				local q = at(PATH, s)
 				box(q.pieces, "FarWall", "Block", 0, 9, 0, 44, 34, 1, "#050708", "SmoothPlastic", near)
 				table.insert(list, q)
@@ -452,7 +472,7 @@ do
 			return list
 		end,
 		look = {
-			ambient = "#47524f",
+			ambient = "#66736e",
 			brightness = 0,
 			exposure = -0.1,
 			bloom = 0.5,
@@ -479,7 +499,11 @@ do
 	end
 	-- (Right, then hard left round the garden, then right again and out: true arcs, joined.)
 	bend(-81.7, 66, 60, -90, -39)
-	bend(0, 0, 45, 141, 45.3)
+	for k = 0, 24 do
+		-- (All the way round the garden, and a quarter more.)
+		local an = math.rad(141 - 455.7 * k / 24)
+		table.insert(ROAD, { math.cos(an) * 45, 0, math.sin(an) * 45 })
+	end
 	bend(102.1, 103, 100, -134.7, -90)
 	for _, q in { { 150, 0 }, { 195, 0 }, { 230, 0 }, { 262, 1 }, { 292, 5.5 }, { 316, 10 }, { 334, 11.6 }, { 352, 10 }, { 376, 5.5 }, { 406, 1 }, { 440, 0 }, { 520, 0 }, { 640, 0 }, { 760, 0 } } do
 		table.insert(ROAD, { q[1], q[2], 3 })
@@ -620,23 +644,44 @@ do
 		id = "past55",
 		car = "tomorrow",
 		smoke = "#e9e4dc",
+		lock = 0.3,
 		drive = {
 			kind = "road",
 			path = PATH,
-			from = 24,
-			time = 12.4,
-			speed = { { 0, 86 }, { 190, 86 }, { 250, 52 }, { 385, 52 }, { 450, 74 }, { 510, 96 } },
-			slide = { { 288, 356, 0.5 } },
-			grip = 1.45,
-			power = 46,
-			brake = 40,
-			bumps = 0.02,
+			from = 186,
+			time = 9.7,
+			speed = { { 0, 84 }, { 236, 80 }, { 262, 58 }, { 640, 56 }, { 700, 66 }, { 760, 90 } },
+			drift = { { 0, 0 }, { 236, 0 }, { 256, -0.5 }, { 286, -0.5 }, { 312, 0.72 }, { 420, 0.95 }, { 560, 0.8 }, { 646, 0.9 }, { 676, -0.45 }, { 716, -0.4 }, { 745, 0 } },
+			grip = 1.9,
+			power = 60,
+			brake = 60,
 		},
 		shots = {
-			{ kind = "arm", time = 2.3, at = { 10.5, 2.4, 16 }, to = { 10.5, 2.8, 10 }, look = { 0, 2.3, 0.5 }, fov = 34, shake = 1 },
-			{ kind = "arm", time = 3.6, at = { 13, 3.4, 15 }, to = { 12, 6.5, -12 }, look = { 0, 2.2, 0 }, fov = 46, shake = 0.9 },
-			{ kind = "arm", time = 3.2, at = { 3, 6, -25 }, to = { -4, 3.4, -17 }, look = { 0, 2.6, 5 }, fov = 34, shake = 1 },
-			{ kind = "stand", time = 2.8, s = 806, at = { 15, 2.4, 0 }, look = { 0, 2.4, 0 }, fov = 17, fov2 = 46, shake = 0.6 },
+			{ kind = "stand", time = 1.5, s = 268, at = { 13, 1.5, 0 }, to = { 13, 2.2, 6 }, look = { 0, 2.2, 0 }, fov = 24, fov2 = 40, shake = 0.8, off = 50 },
+			{ kind = "orbit", time = 2.4, from = 62, till = 12, at = { 17, 2.6, 0 }, to = { 18, 3.4, 0 }, look = { 0, 2, 0 }, fov = 46, shake = 1, whip = 50 },
+			{ kind = "mount", time = 1.3, at = { 9.4, 2, 1.5 }, look = { 5, 1.7, -7 }, fov = 50, shake = 1 },
+			{ kind = "orbit", time = 2, from = 214, till = 176, at = { 21, 8, 0 }, to = { 20, 5, 0 }, look = { 0, 1, 0 }, fov = 46, shake = 0.6, off = -40 },
+			{ kind = "orbit", time = 2.4, from = -38, till = 24, at = { 19, 2.4, 0 }, to = { 17, 2.2, 0 }, look = { 0, 2.2, 0 }, fov = 44, shake = 1, whip = -40, tilt = -0.05, tilt2 = 0.05 },
+		},
+		more = {
+			{
+				drive = {
+					kind = "road",
+					path = PATH,
+					from = 884,
+					time = 6.9,
+					speed = { { 0, 96 }, { 1036, 96 }, { 1052, 74 }, { 1090, 50 }, { 1125, 26 }, { 1146, 0 }, { 1300, 0 } },
+					drift = { { 0, 0 }, { 1030, 0 }, { 1056, 0.75 }, { 1110, 1 }, { 1146, 1.15 } },
+					slow = { { 0, 1 }, { 940, 1 }, { 968, 0.36 }, { 1012, 0.36 }, { 1036, 1 } },
+					grip = 1.9,
+					power = 60,
+					brake = 38,
+				},
+				shots = {
+					{ kind = "stand", time = 2.5, s = 996, at = { 15, 2, 0 }, to = { 14, 1.6, 8 }, look = { 0, 2.4, 0 }, fov = 24, fov2 = 46, shake = 0.5, off = 45 },
+					{ kind = "orbit", time = 4.3, from = 8, till = 52, at = { 22, 2, 0 }, to = { 15.5, 2.6, 0 }, look = { 0, 2.4, 0 }, fov = 44, fov2 = 40, shake = 0.6, whip = 45 },
+				},
+			},
 		},
 		set = function()
 			local list: { Section } = {}
@@ -715,6 +760,21 @@ do
 				c.model, c.sc, c.ry, c.paint = m.name, m.scale, m.yaw, m.paint
 			end
 		end
+		-- More of the fair's balloons and planes right by the way: near misses, first one side, then
+		-- the other, some of them in pairs to shoot between.
+		for k = 0, 17 do
+			local s = 250 + k * 104
+			if s < PATH.len - 60 then
+				local p, t = CardDrive.on(PATH, s)
+				local l = CardDrive.left(t)
+				for _, e in if k % 3 == 1 then { -1, 1 } else { if k % 2 == 0 then 1 else -1 } do
+					local plane = (k + (if e > 0 then 1 else 0)) % 4 == 3
+					local o = e * (if plane then 27 else 31 + 6 * hash(k, 81))
+					local c = box(q.pieces, "Float", "Model", p.x + l.x * o, p.y + (if plane then 5 else -24 + 14 * hash(k, 83)), p.z + l.z * o, 1, 1, 1, "#ffffff", nil, { lod = "near" }) :: any
+					c.model, c.sc, c.ry = if plane then `fly:plane:{k % 3 + 1}` else `fly:balloon:{k % 3 + 1}`, 1.3, math.atan2(t.x, t.z)
+				end
+			end
+		end
 		table.insert(list, q)
 	end
 
@@ -761,18 +821,20 @@ do
 		drive = {
 			kind = "air",
 			path = PATH,
-			from = 130,
-			time = 12.6,
-			speed = { { 0, 150 }, { 440, 146 }, { 560, 120 }, { 1100, 122 }, { 1300, 134 }, { 1560, 140 }, { 1760, 190 } },
-			roll = { { 1180, 0 }, { 1430, math.pi * 2 } },
+			from = 0,
+			time = 15,
+			speed = { { 0, 165 }, { 440, 160 }, { 560, 132 }, { 1100, 132 }, { 1300, 150 }, { 1560, 150 }, { 1760, 190 } },
+			roll = { { 330, 0 }, { 560, -math.pi * 2 }, { 1330, -math.pi * 2 }, { 1570, -math.pi * 4 } },
+			slow = { { 0, 1 }, { 1300, 1 }, { 1350, 0.5 }, { 1530, 0.5 }, { 1570, 1 } },
 			power = 60,
 		},
 		shots = {
-			{ kind = "arm", time = 2.7, at = { 9, 8, -26 }, to = { -5, 7, -21 }, look = { 0, 1.6, 8 }, fov = 42, shake = 1 },
-			{ kind = "stand", time = 2.6, s = 880, at = { -24, 7, 0 }, look = { 0, 1.5, 0 }, fov = 15, fov2 = 34, shake = 0.6 },
-			{ kind = "arm", time = 2.4, at = { -2, 14, -26 }, to = { -9, 18, -2 }, look = { 0, 1.5, 1 }, fov = 40, shake = 1, heel = 0.4 },
-			{ kind = "arm", time = 2.2, at = { 13, 4, -21 }, to = { 15, 4, -14 }, look = { 0, 1.6, 2 }, fov = 40, shake = 1 },
-			{ kind = "arm", time = 2.6, at = { 5, 5, -22 }, to = { 8, 5, -36 }, look = { 0, 1.8, 6 }, fov = 38, shake = 0.9 },
+			{ kind = "stand", time = 2, s = 400, at = { 14, -4, 0 }, look = { 0, 1.5, 0 }, fov = 8, fov2 = 60, shake = 0.8, off = 60, lag = 1.6 },
+			{ kind = "arm", time = 1.7, at = { -3, 3, -27 }, to = { 4, 5, -21 }, look = { 0, 1.6, 4 }, fov = 46, shake = 1.2, heel = 0.3 },
+			{ kind = "orbit", time = 2.4, from = -150, till = -50, at = { 19, 6, 0 }, to = { 19, 3, 0 }, look = { 0, 1.5, 0 }, fov = 44, shake = 1, whip = -50 },
+			{ kind = "mount", time = 1.5, at = { 7.6, 3.4, -11 }, look = { 0, 1.8, 9 }, fov = 56, shake = 1.6 },
+			{ kind = "orbit", time = 3.6, from = -64, till = -18, at = { 23, 4, 0 }, to = { 19, 2, 0 }, look = { 0, 1.5, 0 }, fov = 44, shake = 0.7, whip = 45 },
+			{ kind = "orbit", time = 3.2, from = -170, till = -46, at = { 21, 7, 0 }, to = { 18, 3.4, 0 }, look = { 0, 1.6, 0 }, fov = 46, fov2 = 41, shake = 0.8, whip = -40 },
 		},
 		set = function()
 			local list: { Section } = {}

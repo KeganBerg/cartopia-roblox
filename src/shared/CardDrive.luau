@@ -205,6 +205,9 @@ export type Drive = {
 	power: number?, -- the hardest it pulls away, studs a second a second
 	brake: number?,
 	grip: number?, -- how much of its weight its tyres can push sideways
+	drift: Keys?, -- driven sideways all the way: how far its nose points off the road (radians, left
+	-- positive), by how far along. Its tyres scrub it round the line and its weight swings the nose.
+	slow: Keys?, -- how fast time runs (1 = as it is), by how far along
 	slide: { { number } }?, -- { from, to, angle (radians) }: where it's thrown sideways, and how far
 	line: Keys?, -- how far left of the middle it drives, by how far along
 	bank: Keys?, -- the road's or rails' tilt (radians, its left side up), by how far along
@@ -224,6 +227,8 @@ export type Frame = {
 	s: number,
 	speed: number,
 	turn: number, -- how far its wheels have rolled
+	spin: number?, -- how far its back ones have, when they spin faster
+	rate: number?, -- how fast time ran (1 unless slowed)
 	steer: number, -- radians, left positive
 	drop: { number }, -- how far each wheel hangs under where it's drawn: front left, front right, back left, back right
 	slip: number, -- how fast the back tyres scrub, studs a second
@@ -263,7 +268,9 @@ end
 local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 	local w = d.path
 	local rail = d.kind == "rail"
+	local rate = 1
 	local dt = 1 / (CardDrive.FPS * SUB)
+	local spin2 = 0
 	local grip, power, brake = d.grip or 1.15, d.power or 34, d.brake or 44
 	local stiff = (d.stiff or 1) * 125 -- a spring's rate over the weight on it: just under 2 swings a second
 	local damp = 2 * 0.42 * math.sqrt(stiff)
@@ -300,6 +307,8 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 	for frame = -29, frames do
 		local slip, push, air, hang = 0, 0, true, { 0, 0, 0, 0 }
 		local felt = vector.zero
+		rate = if d.slow then read(d.slow, s) else 1
+		dt = rate / (CardDrive.FPS * SUB)
 		if frame == 1 and not settled then
 			settled = true
 		end
@@ -309,7 +318,17 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 			local speed = vector.dot(V, z)
 			-- The driver: a point up the road to aim for, the wheels turned toward it.
 			local ahead = math.max(14, math.abs(speed) * 0.32)
-			if not rail then
+			local aim, bent = 0, 0
+			if d.drift then
+				local _, _, k = on(w, s + 3)
+				local rate2 = vector.magnitude(V) * k
+				local l = leftOf(mt)
+				local gone = math.atan2(vector.dot(V, x), math.max(math.abs(speed), 6))
+				steer += math.clamp(math.clamp(gone * 0.9, -0.62, 0.62) - steer, -7 * dt, 7 * dt)
+				local now = math.atan2(vector.dot(z, l), vector.dot(z, mt))
+				aim = (read(d.drift, s) - now) * 13 - (O.y - rate2) * 3.7
+				bent = k
+			elseif not rail then
 				local ap, at = on(w, s + ahead)
 				local _, _, bend = on(w, s + 4)
 				local turning = bend * math.abs(speed) -- (how fast it should be coming round)
@@ -363,16 +382,16 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 				if frame == -29 and was[i] == 0 then
 					was[i] = c
 				end
-				local rate = math.clamp((c - was[i]) / dt, -60, 60)
+				local sink = math.clamp((c - was[i]) / dt, -60, 60)
 				was[i] = c
 				hang[i] = math.clamp(-c, -0.4, DROOP)
 				local N = 0
 				if c > -DROOP then
 					-- The spring, its damper (softer squeezing than letting go) and the stop at its end.
-					N = stiff / 4 * (sag + c) + damp / 4 * rate * (if rate > 0 then 0.8 else 1.5)
+					N = stiff / 4 * (sag + c) + damp / 4 * sink * (if sink > 0 then 0.8 else 1.5)
 					if c > UPWARD * 0.75 then
 						-- (Rubber: it gives back a quarter of what it takes.)
-						N += stiff * 2.4 * (c - UPWARD * 0.75) * (if rate > 0 then 1 else 0.25)
+						N += stiff * 2.4 * (c - UPWARD * 0.75) * (if sink > 0 then 1 else 0.25)
 					end
 					N = math.max(0, N)
 				end
@@ -394,7 +413,22 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 				local vf, vs = vector.dot(vel, nose), vector.dot(vel, over)
 				-- Driven by the back wheels, braked by all four (the front ones harder).
 				local fore = if pull > 0 then (if front then 0 else pull / 2) else pull * (if front then 0.31 else 0.19)
-				if rail then
+				if d.drift then
+					-- (All four scrubbing: together they push it round the line, at the speed he holds.)
+					local l = leftOf(mt)
+					local v = vector.dot(V, mt)
+					local lane2 = if d.line then read(d.line, s) else 0
+					local ahead2 = math.clamp((read(d.speed, s) - v) * 4, -brake, power)
+					local across = v * v * bent - (vector.dot(P - mp, l) - lane2) * 7 - vector.dot(V, l) * 5
+					local want = mt * ahead2 + l * across
+					local size = vector.magnitude(want)
+					local most = grip * GRAVITY
+					force += want * (math.min(1, most / math.max(size, 1e-6)) * N / GRAVITY)
+					push = ahead2
+					if not front then
+						slip = math.max(slip, math.abs(vs))
+					end
+				elseif rail then
 					fore = pull / 4
 					local gp, gt = on(w, s + off.x * mt.x + off.z * mt.z)
 					local gl = leftOf(gt)
@@ -416,6 +450,9 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 				-- (The arms holding the wheels take a third of the sideways push; the springs the rest.)
 				M += vector.cross(r, force) + vector.cross(y * 0.85, force - slope * vector.dot(force, slope) - nose * vector.dot(force, nose))
 			end
+			if d.drift and not air then
+				M += y * (aim * Iy)
+			end
 			if air then
 				-- (Nose down a little in the air, as a real one goes, never tumbling.)
 				M += x * (-vector.dot(O, x) * 3 * Ix * 0.4)
@@ -435,16 +472,17 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 			x = unit(x - z * vector.dot(x, z))
 			y = vector.cross(z, x)
 			roll += vector.dot(V, z) * dt / car.r
+			spin2 += (vector.dot(V, z) + math.min(slip, 40) * 0.9) * dt / car.r
 		end
 		felt = felt / 1
 		if frame < 1 then
-			roll = 0
+			roll, spin2 = 0, 0
 			continue
 		end
 		local last = out[#out]
 		hit = if last and last.air and not air then math.clamp(-last.v.y / 30, 0, 1) else hit * 0.93
 		local base0 = y * -HIGH - z * mid
-		table.insert(out, { p = P + base0, x = x, y = y, z = z, v = V, s = s, speed = vector.magnitude(V), turn = roll, steer = steer, drop = hang, slip = slip, air = air, hit = hit, push = push, g = felt })
+		table.insert(out, { p = P + base0, x = x, y = y, z = z, v = V, s = s, speed = vector.magnitude(V), turn = roll, steer = steer, drop = hang, slip = slip, air = air, hit = hit, push = push, g = felt, spin = spin2, rate = rate })
 		rest()
 	end
 end
@@ -463,6 +501,8 @@ local function fly(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 	local clock = 0
 	for frame = -59, frames do
 		local g = vector.zero
+		local rate = if d.slow then read(d.slow, s) else 1
+		dt = rate / (CardDrive.FPS * SUB)
 		for _ = 1, SUB do
 			clock += dt
 			s = along(w, P, s)
@@ -505,7 +545,7 @@ local function fly(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 			x = spun(x, z, spin)
 		end
 		local y = vector.cross(z, x)
-		table.insert(out, { p = P - y * 2.4, x = x, y = y, z = z, v = V, s = s, speed = vector.magnitude(V), turn = clock * 3, steer = 0, drop = { DROOP, DROOP, DROOP, DROOP }, slip = 0, air = true, hit = 0, push = 1, g = g })
+		table.insert(out, { p = P - y * 2.4, x = x, y = y, z = z, v = V, s = s, speed = vector.magnitude(V), turn = clock * 3, steer = 0, drop = { DROOP, DROOP, DROOP, DROOP }, slip = 0, air = true, hit = 0, push = 1, g = g, rate = rate })
 		rest()
 	end
 end
@@ -575,6 +615,7 @@ end
 --            `to` over the shot, a beat behind everything the car does.
 --   "stand"  on the ground at `at` (left, up, along: of the road, `s` studs along it), the operator
 --            swinging it round to follow the car, a little late.
+--   "orbit"  round the moving car, `from` to `till` degrees, `at` { how far off, how high } to `to`.
 --   "mount"  bolted to the car: `at` in the car's own frame.
 -- `look` is what it aims at, in the car's own frame (its middle, waist high, unless given), `lead`
 -- how many seconds ahead of the car it aims, `fov` (gliding to `fov2`) how much it takes in from top
@@ -593,6 +634,11 @@ export type Shot = {
 	fov2: number?,
 	shake: number?,
 	tilt: number?,
+	tilt2: number?,
+	from: number?, -- orbit: where round the car it starts and ends (degrees; `at` = { how far, how high })
+	till: number?,
+	whip: number?, -- degrees it swings in from, and off to
+	off: number?,
 	lag: number?,
 	heel: number?, -- how much of a flying car's bank it takes on
 }
@@ -627,6 +673,7 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 				return c.p + c.x * lx + c.y * ly + c.z * lz
 			end
 			local fresh = k == 0
+			local pace = (f.rate or 1) / CardDrive.FPS
 			local want: vector
 			local at, to = q.at, q.to or q.at
 			local o1, o2, o3 = at[1] + (to[1] - at[1]) * e, at[2] + (to[2] - at[2]) * e, at[3] + (to[3] - at[3]) * e
@@ -646,17 +693,28 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 				pos += vector.create(noise(tt * 41, 1), noise(tt * 47, 2), noise(tt * 37, 3)) * (0.018 * sh)
 				want = target(n + math.floor((q.lead or 0) * CardDrive.FPS))
 				aim = if fresh then want else ease(aim, want, 60)
+			elseif q.kind == "orbit" then
+				-- (Round the car: `from` to `to` degrees off the way it's going, left positive.)
+				local flat = unit(vector.create(f.v.x, 0, f.v.z) + f.z * 4)
+				dir = if fresh then flat else unit(ease(dir, flat, 4 * lag))
+				local an = math.rad((q.from or 0) + ((q.till or q.from or 0) - (q.from or 0)) * e)
+				local out2 = o1
+				high = if fresh then f.p.y else high + (f.p.y - high) * 0.1
+				local spotAt = vector.create(f.p.x, high, f.p.z) + (dir * math.cos(an) + leftOf(dir) * math.sin(an)) * out2 + UP * o2
+				pos = if fresh then spotAt else ease(pos + f.v * pace, spotAt, 9 * lag)
+				want = target(n + math.floor((q.lead or 0) * CardDrive.FPS))
+				aim = if fresh then want else ease(aim + f.v * pace, want, 10 * lag)
 			elseif q.kind == "stand" then
 				local p, t = on(w, (q.s or 0) + o3)
-				pos = p + leftOf(t) * o1 + UP * o2
+				pos = p + leftOf(t) * o1 + UP * o2 -- (sliding from `at` to `to`)
 				want = target(n + math.floor(((q.lead or 0) - 0.05) * CardDrive.FPS))
 				aim = if fresh then want else ease(aim, want, 16 * lag)
 			elseif d.kind == "cling" then
 				-- (Beside it, wherever the road takes it, half turning over with it.)
 				local spotAt = f.p + f.x * o1 + f.y * o2 + f.z * o3
-				pos = if fresh then spotAt else ease(pos + f.v / CardDrive.FPS, spotAt, 7 * lag)
+				pos = if fresh then spotAt else ease(pos + f.v * pace, spotAt, 7 * lag)
 				want = target(n + math.floor((q.lead or 0) * CardDrive.FPS))
-				aim = if fresh then want else ease(aim + f.v / CardDrive.FPS, want, 9 * lag)
+				aim = if fresh then want else ease(aim + f.v * pace, want, 9 * lag)
 				over = f.y
 			else
 				-- (The camera car keeps to the road's own line, so every slide and lean of the car
@@ -673,10 +731,10 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 					pos = spotAt
 				else
 					-- (Carried along with the car, so only what changes lags.)
-					pos = ease(pos + f.v / CardDrive.FPS, spotAt, 7 * lag)
+					pos = ease(pos + f.v * pace, spotAt, 7 * lag)
 				end
 				want = target(n + math.floor((q.lead or 0) * CardDrive.FPS))
-				aim = if fresh then want else ease(aim + f.v / CardDrive.FPS, want, 9 * lag)
+				aim = if fresh then want else ease(aim + f.v * pace, want, 9 * lag)
 			end
 			local reach = vector.magnitude(aim - pos)
 			if over then
@@ -691,9 +749,21 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 				lean = full * (q.heel or 0.5)
 			end
 			local hand = if q.kind == "mount" then 0 else sh * reach * 0.0045
+			local aim2: vector? = nil
 			local jolt = f.hit * 0.16 * (if q.kind == "stand" then 0.25 else 1) * math.sin(tt * 52)
 			local wob = vector.create(noise(tt * 3.1, 4), noise(tt * 3.7, 9) + 0.4 * noise(tt * 11, 6), noise(tt * 2.9, 14)) * hand + UP * jolt
-			table.insert(views, { p = pos, a = aim + wob, fov = q.fov + ((q.fov2 or q.fov) - q.fov) * e, tilt = (q.tilt or 0) + lean + noise(tt * 2.1, 17) * 0.006 * sh })
+			-- A whip pan: in from one side as the shot starts, off to the other as it ends.
+			local swing = 0
+			if q.whip then
+				swing += math.rad(q.whip) * math.max(0, 1 - k / (CardDrive.FPS * 0.26)) ^ 3
+			end
+			if q.off then
+				swing += math.rad(q.off) * math.max(0, 1 - (count - 1 - k) / (CardDrive.FPS * 0.16)) ^ 2
+			end
+			if swing ~= 0 then
+				aim2 = pos + spun(aim - pos, UP, swing)
+			end
+			table.insert(views, { p = pos, a = (aim2 or aim) + wob, fov = q.fov + ((q.fov2 or q.fov) - q.fov) * e, tilt = (q.tilt or 0) + ((q.tilt2 or q.tilt or 0) - (q.tilt or 0)) * e + lean + noise(tt * 2.1, 17) * 0.006 * sh })
 			table.insert(which, i)
 			if k % 8 == 0 then
 				rest()

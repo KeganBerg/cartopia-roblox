@@ -113,11 +113,12 @@ function CardFilm.pose(rig: Rig, film: any, i: number, j: number, f: number): { 
 	local a, b = film.car[i], film.car[j]
 	local body = CardFilm.frame(film, i, j, f)
 	local roll = mix(a.turn, b.turn, f)
+	local back = mix(a.spin or a.turn, b.spin or b.turn, f)
 	local lock = math.clamp(mix(a.steer, b.steer, f), -Wheels.MAX_LOCK, Wheels.MAX_LOCK)
 	local at = table.create(4)
 	for k = 1, 4 do
 		local drop = mix(a.drop[k], b.drop[k], f)
-		at[k] = body * CFrame.new(0, -drop, 0) * rig.hub[k] * CFrame.Angles(0, if k <= 2 then lock else 0, 0) * CFrame.Angles(roll, 0, 0)
+		at[k] = body * CFrame.new(0, -drop, 0) * rig.hub[k] * CFrame.Angles(0, if k <= 2 then lock else 0, 0) * CFrame.Angles(if k <= 2 then roll else back, 0, 0)
 	end
 	local out = table.create(#rig.parts)
 	for n, k in rig.wheel do
@@ -156,6 +157,10 @@ end
 
 local ORIGIN = Vector3.new(0, 6200, 0) -- over everything there is
 local SUMMER = 200 * 86400000 -- a day in July: no snow on a film
+-- How long the camera waits on the set before the film rolls: Roblox lights lamps up to a second
+-- late round a camera that has just got there. The card shows its still picture until then.
+local SETTLE = 1.25
+CardFilm.SETTLE = SETTLE
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
@@ -191,8 +196,8 @@ end
 
 -- What comes off the car: smoke from sliding tyres, sparks off the rails, a trail in the air, its
 -- headlamps in the dark.
-type Effects = { step: (f: any, body: CFrame) -> (), cut: () -> () }
-local function effects(folder: Instance, film: any, rig: Rig, low: boolean): Effects
+type Effects = { step: (f: any, body: CFrame) -> (), cut: (far: boolean) -> () }
+local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turned: CFrame): Effects
 	local wheels: { Part } = {}
 	local emitters: { ParticleEmitter } = {}
 	local trails: { Trail } = {}
@@ -220,20 +225,42 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean): Eff
 					e.Texture = SMOKE
 					e.Color = ColorSequence.new(hex(film.smoke))
 					e.LightInfluence = 1
-					e.Size = NumberSequence.new(1.8, 8)
-					e.Transparency = fade(0.62)
+					e.Size = NumberSequence.new(2, 11)
+					e.Transparency = fade(0.55)
 					e.Speed = NumberRange.new(4, 10)
 					e.SpreadAngle = Vector2.new(24, 24)
 					e.Rotation = NumberRange.new(0, 360)
 					e.RotSpeed = NumberRange.new(-30, 30)
 					e.Drag = 1.5
-					e.Lifetime = NumberRange.new(0.7, 1.3)
-					e.Rate = if low then 22 else 40
+					e.Lifetime = NumberRange.new(0.9, 1.7)
+					e.Rate = if low then 24 else 46
 				end
 				e.Parent = a
 				wheels[k] = a
 				emitters[k] = e
 			end
+		end
+	end
+	-- Rubber left on the road behind sliding back wheels.
+	local marks: { Part } = {}
+	local rubber: { Trail } = {}
+	if film.smoke and not film.spray then
+		for n = 1, 2 do
+			local a = anchor(folder, "Rubber")
+			local t0, t1 = Instance.new("Attachment"), Instance.new("Attachment")
+			t0.Position, t1.Position = Vector3.new(-0.6, 0, 0), Vector3.new(0.6, 0, 0)
+			t0.Parent, t1.Parent = a, a
+			local t = Instance.new("Trail")
+			t.Attachment0, t.Attachment1 = t0, t1
+			t.Color = ColorSequence.new(hex("#17151a"))
+			t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.8, 0.5), NumberSequenceKeypoint.new(1, 1) })
+			t.Lifetime = if low then 3 else 6
+			t.MinLength = 0.6
+			t.LightInfluence = 1
+			t.FaceCamera = false
+			t.Enabled = false
+			t.Parent = a
+			marks[n], rubber[n] = a, t
 		end
 	end
 	local tail: Part? = nil
@@ -276,7 +303,25 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean): Eff
 				-- (Thrown back and up, off the tread.)
 				a.CFrame = body * CFrame.new(r[1], 0.3, r[3]) * CFrame.Angles(math.rad(if film.sparks then 24 else 14), 0, 0)
 				local e = emitters[k]
-				e.Enabled = film.sparks == true or (not f.air and (f.slip > 9 or f.hit > 0.5 or film.spray == true and f.speed > 16))
+				e.TimeScale = f.rate or 1
+				if film.sparks then
+					-- (A shower of them under the brakes, none standing still.)
+					e.Enabled = f.speed > 6
+					e.Rate = (if low then 16 else 34) * (if f.push < -12 then 2.6 else 1)
+				else
+					e.Enabled = not f.air and (f.slip > 9 or f.hit > 0.5 or film.spray == true and f.speed > 16)
+				end
+			end
+			for n, a in marks do
+				local r = rig.spots[n + 2]
+				local on = not f.air and f.slip > 9 and f.speed > 3
+				-- (Laid across the way it's going, not the way it points.)
+				local at = (body * CFrame.new(r[1], 0.07, r[3])).Position
+				local way = v3(f.v)
+				if vector.magnitude(way) > 1 then
+					a.CFrame = CFrame.lookAlong(at, turned:VectorToWorldSpace(way))
+				end
+				rubber[n].Enabled = on
 			end
 			if tail then
 				tail.CFrame = body * CFrame.new(0, 2.6, -7)
@@ -285,9 +330,14 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean): Eff
 				nose.CFrame = body * CFrame.new(0, 2.3, 9.2) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(-5), 0, 0)
 			end
 		end,
-		cut = function()
+		cut = function(far: boolean)
 			for _, t in trails do
 				t:Clear()
+			end
+			if far then
+				for _, t in rubber do
+					t:Clear()
+				end
 			end
 		end,
 	}
@@ -390,7 +440,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 				end
 				rest()
 			end
-			fx = effects(folder, def, rig, low)
+			fx = effects(folder, def, rig, low, frame)
 			model.Parent = folder
 			folder.Parent = workspace
 		end)
@@ -450,7 +500,8 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 				fogEnd = look.fogEnd,
 			})
 		end
-		local t, shot = 0, 0
+		local t, shot = -SETTLE, 0
+		local spot = vector.zero
 		local cfs = table.create(#rig.parts)
 		RunService:BindToRenderStep(step, Enum.RenderPriority.Camera.Value + 2, function(dt: number)
 			-- (The HUD shows its own again as it updates, so it's put away every frame.)
@@ -467,11 +518,13 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			if t >= film.time then
 				t %= film.time
 			end
-			local i, j, f = CardDrive.at(film, CardFilm.hold or t)
+			-- (Held on its first frame until the set's lamps have come on.)
+			local i, j, f = CardDrive.at(film, CardFilm.hold or math.max(t, 0))
 			if film.shot[i] ~= shot then
 				shot = film.shot[i]
-				fx.cut()
+				fx.cut(vector.magnitude(film.car[i].p - spot) > 30)
 			end
+			spot = film.car[i].p
 			local body = frame * CardFilm.frame(film, i, j, f)
 			for k, cf in CardFilm.pose(rig, film, i, j, f) do
 				cfs[k] = frame * cf

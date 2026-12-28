@@ -191,7 +191,7 @@ for id in string.gmatch(process.env.IDS or "station13", "[^,]+") do
 			end
 			list[k] = t
 		end
-		frames[i] = { cam = { v.p.x, v.p.y, v.p.z }, aim = { v.a.x, v.a.y, v.a.z }, fov = v.fov, tilt = v.tilt, cfs = list, p = { c.p.x, c.p.y, c.p.z }, x = { c.x.x, c.x.y, c.x.z }, y = { c.y.x, c.y.y, c.y.z }, z = { c.z.x, c.z.y, c.z.z }, v = { c.v.x, c.v.y, c.v.z }, slip = c.slip, air = c.air, hit = c.hit, speed = c.speed }
+		frames[i] = { cam = { v.p.x, v.p.y, v.p.z }, aim = { v.a.x, v.a.y, v.a.z }, fov = v.fov, tilt = v.tilt, cfs = list, p = { c.p.x, c.p.y, c.p.z }, x = { c.x.x, c.x.y, c.x.z }, y = { c.y.x, c.y.y, c.y.z }, z = { c.z.x, c.z.y, c.z.z }, v = { c.v.x, c.v.y, c.v.z }, slip = c.slip, air = c.air, hit = c.hit, speed = c.speed, rate = c.rate, push = c.push }
 	end
 	print(id, #parts, "parts", #lights, "lights", #groups, "car parts", #frames, "frames")
 	fs.writeFile(`build/cardfilm-{id}.json`, serde.encode("json", { parts = parts, lamps = lights, car = groups, frames = frames, look = f.look, beam = f.beam, sparks = f.sparks, smoke = f.smoke, spray = f.spray, trail = f.trail, wheels = rig.spots }))

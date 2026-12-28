@@ -113,12 +113,17 @@ return function(test)
 				local mid = film.car[i].p + film.car[i].y * 2.4
 				local far = vector.magnitude(mid - v.p)
 				local tall = 2 * math.tan(math.rad(v.fov) / 2)
-				local side = math.acos(math.clamp(vector.dot(vector.normalize(v.a - v.p), (mid - v.p) / far), -1, 1))
+				-- (Its middle or one of its ends: a close shot of a back wheel is still the car.)
+				local side = math.pi
+				for _, k in { 0, 5.3, -5.3 } do
+					local to = vector.normalize(mid + film.car[i].z * k - v.p)
+					side = math.min(side, math.acos(math.clamp(vector.dot(vector.normalize(v.a - v.p), to), -1, 1)))
+				end
 				if 12 / (far * tall * 3) < 0.09 then
 					small += 1
 					from.small = from.small or i
 				end
-				if math.tan(side) > tall * 1.1 then
+				if side > 1.5 or math.tan(side) > tall * 1.1 then
 					off += 1
 					from.off = from.off or i
 				end
