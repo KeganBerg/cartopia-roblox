@@ -11,6 +11,10 @@ skill's own `LICENSE`; `roblox-vfx` also credits Roqer's MIT skills in `LICENSE-
 | `roblox-trailer` | shot list + Studio camera rigs for a game trailer |
 | `impeccable` | design direction, critique, polish, "bolder", motion (pbakaus/impeccable, Apache 2.0, text only) |
 | `design-taste-frontend` | Taste Skill (tasteskill.dev, Leonxlnx/taste-skill, MIT, text only): anti-generic taste rules |
+| `roblox-engine-2026` | writing or reviewing Luau: what Roblox changed in 2026, dated rollouts, remote safety checklist |
+| `roblox-pitfalls` | something fails for no clear reason: publish 409, blank images, Studio MCP and Lune traps |
+| `roblox-data-saves` | anything that touches player saves, purchases or trades |
+| `roblox-studio-ai-tools` | driving Roblox Studio through its MCP server |
 
 ## Cartopia rules win over the skills
 - Never copy another game's UI or look: invented names and original art only. The ui-maker's 1:1 "remake"
@@ -32,6 +36,15 @@ skill's own `LICENSE`; `roblox-vfx` also credits Roqer's MIT skills in `LICENSE-
   every turn), all scripts (web photo search, real brand icon downloads, headless Chrome), the 40 MB asset kit
   and the gate/photos/icons references. It targets marketing websites: use its taste rules, not its pipeline.
 - Neither is crypto-linked (Taste's site says "no token or coin"); neither copies other games' assets.
+
+- `roblox-engine-2026`, `roblox-pitfalls`, `roblox-data-saves`, `roblox-studio-ai-tools` (added 2026-12-28,
+  RoDesignerAI/roblox-skills commit 93eac88, MIT, `LICENSE-rodesigner.txt`): text only. Left out: every script,
+  and the other 23 skills (new-game pipeline, art and UI styles, combat, market research; many steer to the
+  authors' own design tool, and their UI and icon rules differ from Kegan's). Removed a
+  pitfalls tip that turned HTTP on in the place to pull code from a local server.
+- Not added: `brockmartin/roblox-game-skill` (read 2026-12-28, commit 3f38c3f). It has no licence, so it can't be
+  copied into this public repo, and it is a beginner's guide from March 2026 that still recommends
+  ProfileService, which is no longer supported. The parts of its checklists tried on this code (receipts, session locks, legacy waits, remotes) turned up nothing new.
 
 ## Things to know
 - No script phones home, collects data or needs an account. Network use is only: Google Fonts in preview

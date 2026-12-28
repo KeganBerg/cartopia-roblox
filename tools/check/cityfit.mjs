@@ -159,7 +159,7 @@ export function check(city) {
       }
     })
   }
-  for (const list of [city.metroFixed, city.edgeFixed]) {
+  for (const list of [city.metroFixed, city.edgeFixed, city.streetFixed]) {
     for (const p of list) {
       if (p.hidden) continue
       add(box(place({ p: [0, 0, 0], R: I }, { u: p.x, y: p.y, v: p.z, ry: p.ry, rx: p.rx }), p), { src: 'fixed', n: p.n, anchor: true, isGround: true })
