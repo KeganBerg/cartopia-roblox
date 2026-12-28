@@ -450,4 +450,12 @@ export const ROLL_CARS = [
     shape: { len: 1.56, wid: 0.86, track: 0.402, body: 0.24, lift: 0.07, cabinLen: 0.62, cabinH: 0.14, cabinZ: -0.16, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.155, drop: 0, nose: 0.03 },
     wheels: { rim: 'classic', seat: '#ece8dc' },
   },
+  // Canary Deep's prize (Roblox only, shared/Mine; Kegan's approved plan 2026-12-28): Birdie
+  // Pettibone's 1928 record car. PI 142. Never rolled, sold or in a crate; event: nothing sells it.
+  {
+    id: 'motherlode', name: 'The Motherlode', body: 'motherlode', geo: 'motherlodeGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 160, grip: 127, weight: 20, skill: 'nitro', likes: ['garage', 'hq', 'club'], colors: ['#c9682f', '#2b2e33', '#3f8f86'],
+    shape: { len: 1.62, wid: 0.92, track: 0.375, body: 0.2, lift: 0.12, cabinLen: 0.4, cabinH: 0.12, cabinZ: -0.11, taper: 0.7, hood: 0, wheel: 0.182, drop: 0, nose: 0.05, open: true },
+    wheels: { rim: 'wire', rimColor: '#d39b55', seat: '#6b3a22' },
+  },
 ]

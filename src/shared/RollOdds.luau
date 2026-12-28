@@ -163,6 +163,7 @@ RollOdds.AURA_NAMES = {
 	freefall = "Free Fall",
 	emeraldcoil = "Emerald Coil",
 	searchlight = "Searchlight",
+	gemvein = "Gem Vein",
 	undertow = "Undertow",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
@@ -365,6 +366,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "emeraldcoil", name = "Emerald Coil", x = 0, color = "#23d98a", luck = 2, secret = true, cars = { "emeraldcoil" } },
 	-- Blackgull Prison's (shared/SideQuests "blackgull"): the Contraband driven home.
 	{ id = "searchlight", name = "Searchlight", x = 0, color = "#ffe08a", luck = 2, secret = true, cars = { "searchlight" } },
+	-- Canary Deep's, the abandoned mine (shared/SideQuests "canarydeep"): The Motherlode ridden out.
+	{ id = "gemvein", name = "Gem Vein", x = 0, color = "#d86bff", luck = 1.9, secret = true, cars = { "gemvein" } },
 	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan
 	-- approved x1.5 with the fishing plan, 2026-12-24).
 	{ id = "undertow", name = "Undertow", x = 0, color = "#1f8fd6", luck = 1.5, secret = true, cars = { "undertow" } },

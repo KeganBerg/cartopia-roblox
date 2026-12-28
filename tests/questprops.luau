@@ -42,8 +42,9 @@ return function(test)
 				-- Lab's truck, rock, hall and chambers are client/CliffLab's: tests/clifflab, tests/labrooms. Velora
 				-- 1955's are client/OldTown's and shared/Past*'s: tests/pastmarks, tests/past. Fathom's
 				-- are client/Fathom*'s: tests/fathom, tests/fathomend. Blackgull
-				-- Prison's are client/Blackgull's and client/Prison*'s: tests/blackgull, tests/prison.)
-				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" or q.id == "past55" or q.id == "fathom" or q.id == "blackgull" then
+				-- Prison's are client/Blackgull's and client/Prison*'s: tests/blackgull, tests/prison.
+				-- Canary Deep's are shared/Mine*'s: tests/mine.)
+				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" or q.id == "past55" or q.id == "fathom" or q.id == "blackgull" or q.id == "canarydeep" then
 					continue
 				end
 				-- (Plough the Pass's snowdrifts are client/SnowQuests': tests/snowquests.)

@@ -41,6 +41,8 @@ local FEATURES = Assets.sprites.features or { id = 0, regions = {} }
 local STORM = Assets.sprites.storm or { id = 0, regions = {} }
 -- Blackgull Prison's (client/Prison).
 local PRISON = Assets.sprites.prison or { id = 0, regions = {} }
+-- Canary Deep's (client/Mine).
+local MINE = Assets.sprites.mine or { id = 0, regions = {} }
 local loaded = false
 
 -- Loads the sprites once, so the first click isn't silent while they download.
@@ -82,6 +84,10 @@ local function find(name: string): (any, any)
 	part = PRISON.regions[name]
 	if part then
 		return PRISON, part
+	end
+	part = MINE.regions[name]
+	if part then
+		return MINE, part
 	end
 	return nil, nil
 end
