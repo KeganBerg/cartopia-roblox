@@ -263,10 +263,11 @@ export const MENUS = [
   'cars', 'cars:shop', 'cars:rivals', 'cars:book', 'cars:cards', 'cars:crates', 'cars:flair',
   'codes', 'crates', 'events', 'events@This Month', 'events@My Trophies', 'flat',
   'friends', 'friends@Crew', 'friends@Meet', 'friends@Top Towns', 'friends@Leaderboards',
-  'garage', 'goals', 'goals@Daily', 'goals@Weekly', 'goals:quests', 'inventory', 'keys', 'login', 'race', 'race:hub', 'race:daily', 'rescue',
+  'garage', 'goals', 'goals@Daily', 'goals@Weekly', 'inventory', 'keys', 'login', 'race', 'race:hub', 'race:daily', 'rescue',
   'roll', 'roll@Skins', 'roll@Auras', 'season', 'shop', 'showroom', 'trade', 'welcome',
   'menu', 'menu@Settings', 'menu@Account', 'menu@Help', 'store', 'deals', 'upgrade:pizza', 'mycars',
   'invites', 'gifts', 'carpacks', 'homes', 'homes@VISIT', 'daily', 'business',
+  'goals:quests',
 ]
 
 // A screen with no words showing: something hid the whole menu (on 2026-12-26 the HUD waited for a

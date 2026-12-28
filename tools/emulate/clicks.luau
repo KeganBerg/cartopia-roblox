@@ -3508,14 +3508,8 @@ do
 				arg = stuckCar("flat")
 			end
 			-- QUESTS="museum=4,cove=2": Side Quests under way, standing at the Hub, for Goals' Quests
-			-- tab (MENU_LIST="goals:quests"); gone again for the menus after it.
+			-- tab (MENU_LIST="goals:quests"; last in the list: the avatar stays, Lune can't take it away).
 			if process.env.QUESTS then
-				if _G.questChar then
-					player.Character = nil
-					_G.questChar:Destroy()
-					_G.questChar = nil
-				end
-				player:SetAttribute("SideQuests", nil)
 				if name == "goals" and arg == "quests" then
 					player:SetAttribute("SideQuests", process.env.QUESTS)
 					local char = roblox.Instance.new("Model")
@@ -3527,7 +3521,6 @@ do
 					hrp.Parent = char
 					char.Parent = game.Workspace
 					player.Character = char
-					_G.questChar = char
 				end
 			end
 			-- MYCARS_STATE=1: the car picker with the second car driven and the fourth left parked.

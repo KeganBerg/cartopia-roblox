@@ -479,6 +479,7 @@ function Icons.picture(kind: string, parent: Instance, size: number): GuiObject
 	t.Name = "Icon"
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromOffset(size, size)
+	t.Font = Enum.Font.LuckiestGuy
 	t.Text = EMOJI[kind] or ""
 	t.TextSize = math.floor(size * 0.8)
 	t.Parent = parent
