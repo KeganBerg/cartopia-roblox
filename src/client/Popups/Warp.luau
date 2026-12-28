@@ -1308,7 +1308,7 @@ function Warp.start(ctx: any)
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(cx / AW, cy / AH),
 					Size = UDim2.fromOffset(w, 28),
-					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" elseif icon == "🔍" then "#ede7f6" elseif moon then "#1a2340" else "#fff8e1"),
+					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" elseif icon == "🔍" then "#ede7f6" elseif moon then "#1a2340" else "#ffffff"),
 					ZIndex = 4,
 					Parent = parent,
 				}, {
