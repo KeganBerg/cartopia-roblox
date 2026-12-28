@@ -2,6 +2,7 @@
 -- The prize films' Studio check, on the player's screen (built by cardfilmbuild.py). Set on the player:
 --   CfShow  "id"        : puts that secret's card up with its film ("" takes it down as CLAIM would)
 --   CfHold  seconds     : holds the film at that moment (nil lets it run)
+--   CfLook  "id lamps=0.3 moon=2 brightness=1.5" : changes a film's light for the next CfShow
 --   CfGo    "id id ..." : plays each film once through and prints how evenly its frames come
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -10,6 +11,7 @@ local RunService = game:GetService("RunService")
 local player = game:GetService("Players").LocalPlayer
 local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local CardFilm = require(Client.CardFilm)
+local CardFilms = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").CardFilms)
 
 local up = {}
 local function down()
@@ -33,6 +35,15 @@ end
 
 player:GetAttributeChangedSignal("CfHold"):Connect(function()
 	CardFilm.hold = player:GetAttribute("CfHold")
+end)
+player:GetAttributeChangedSignal("CfLook"):Connect(function()
+	local text = player:GetAttribute("CfLook") or ""
+	local f = CardFilms.get(string.match(text, "^%S+") or "")
+	for k, v in string.gmatch(text, "(%a+)=([%d%.%-]+)") do
+		if f then
+			f.look[k] = tonumber(v)
+		end
+	end
 end)
 player:GetAttributeChangedSignal("CfShow"):Connect(function()
 	local id = player:GetAttribute("CfShow")

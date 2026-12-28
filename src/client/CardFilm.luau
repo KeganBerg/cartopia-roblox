@@ -164,6 +164,8 @@ CardFilm.SETTLE = SETTLE
 -- Round a camera that's jumped to another place they take up to three seconds, and come on all at
 -- once. So they're down till then, and swell up slowly (what lights the car is the sun or moon).
 local DARK, SWELL = 3, 1.6
+-- (Roblox's lamps burn far whiter than the previews', most of all on a pale car.)
+local LAMP = 0.45
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
@@ -292,7 +294,7 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turn
 		nose = a
 		local b = Instance.new("SpotLight")
 		b.Color = hex(film.beam)
-		b.Brightness = 9
+		b.Brightness = 2.5
 		b.Range = 60
 		b.Angle = 62
 		b.Face = Enum.NormalId.Front
@@ -307,7 +309,7 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turn
 		lamp = a
 		local b = Instance.new("PointLight")
 		b.Color = Color3.fromRGB(255, 244, 230)
-		b.Brightness = film.key * film.look.lamps
+		b.Brightness = film.key * film.look.lamps * LAMP
 		b.Range = 26
 		b.Shadows = false
 		b.Parent = a
@@ -388,6 +390,16 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 	end
 
 	local film: any, rig: Rig, fx: Effects
+	-- Roblox's fog hides everything but the sky, so indoors (and under the sea) walls lost in the
+	-- fog stand all round the camera, wherever it goes, in front of it.
+	local walls: { Part } = {}
+	local function shut(at: Vector3)
+		local d = math.min(def.look.fogEnd * 1.1, 1000)
+		for k, p in walls do
+			local out = if k <= 4 then CFrame.Angles(0, k * math.pi / 2, 0) else CFrame.Angles((k * 2 - 11) * math.pi / 2, 0, 0)
+			p.CFrame = CFrame.new(at) * out * CFrame.new(0, 0, -d)
+		end
+	end
 	local lamps: { { light: any, full: number } } = {}
 	local shown = -1
 	-- The set's lamps, `since` seconds after the camera got here.
@@ -475,12 +487,24 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			end
 			for _, d in folder:GetDescendants() do
 				if d:IsA("Light") then
-					table.insert(lamps, { light = d, full = d.Brightness * def.look.lamps })
+					table.insert(lamps, { light = d, full = d.Brightness * def.look.lamps * LAMP })
 					d.Brightness = 0
 				end
 				rest()
 			end
 			fx = effects(folder, def, rig, low, frame)
+			if def.look.open then
+				local d = math.min(def.look.fogEnd * 1.1, 1000)
+				for k = 1, 6 do
+					local p = anchor(folder, "FogWall")
+					p.Size = Vector3.new(d * 2 + 4, d * 2 + 4, 2)
+					p.Color = hex(def.look.fog)
+					p.Material = Enum.Material.SmoothPlastic
+					p.Transparency = 0
+					walls[k] = p
+				end
+				shut(ORIGIN)
+			end
 			model.Parent = folder
 			folder.Parent = workspace
 		end)
@@ -507,6 +531,15 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			-- the sky and everything under it go black: see DayNight.)
 			Lighting.ClockTime = 12 - low
 			Lighting.Brightness *= look.moon
+			if look.moon > 1 then
+				-- (And a softer glow than the town's by night, or a white car's a blur.)
+				Lighting.Ambient = Lighting.Ambient:Lerp(Color3.new(1, 1, 1), 0.12)
+				Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(Color3.new(1, 1, 1), 0.12)
+				local glow = Lighting:FindFirstChild("Glow") :: BloomEffect?
+				if glow then
+					glow.Intensity, glow.Threshold = 0.3, 1.5
+				end
+			end
 			local air = Lighting:FindFirstChildOfClass("Atmosphere")
 			if air and look.air then
 				air.Density = look.air
@@ -596,6 +629,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			local pitch = CFrame.Angles(math.atan((w.y + w.h / 2 - view.Y / 2) / focal), 0, 0)
 			cam.CFrame = frame * CFrame.new(at.Position) * yaw * at.Rotation * pitch * CFrame.Angles(0, 0, mix(a.tilt, b.tilt, f))
 			cam.Focus = body
+			shut(cam.CFrame.Position)
 			light()
 		end)
 	end
