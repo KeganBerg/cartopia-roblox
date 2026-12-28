@@ -529,6 +529,8 @@ local function node(g, r)
 				table.insert(parts, Gui.partOf(d))
 			end
 		end
+		-- (A moving picture, client/RaceFilm: render.mjs FILMS puts its drawn frames here.)
+		n.film = g:GetAttribute("Film")
 		local cam = g:FindFirstChildOfClass("Camera")
 		-- (An empty one would encode as an object, not a list.)
 		n.viewport = if #parts == 0 then nil else {

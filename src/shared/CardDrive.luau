@@ -223,6 +223,7 @@ export type Drive = {
 	grip: number?, -- how much of its weight its tyres can push sideways
 	drift: Keys?, -- driven sideways all the way: how far its nose points off the road (radians, left
 	-- positive), by how far along. Its tyres scrub it round the line and its weight swings the nose.
+	level: number?, -- how firmly it's kept level off a ramp (it can go over backwards without)
 	slow: Keys?, -- how fast time runs (1 = as it is), by how far along
 	slide: { { number } }?, -- { from, to, angle (radians) }: where it's thrown sideways, and how far
 	line: Keys?, -- how far left of the middle it drives, by how far along
@@ -342,7 +343,8 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 				local gone = math.atan2(vector.dot(V, x), math.max(math.abs(speed), 6))
 				steer += math.clamp(math.clamp(gone * 0.9, -0.62, 0.62) - steer, -7 * dt, 7 * dt)
 				local now = math.atan2(vector.dot(z, l), vector.dot(z, mt))
-				aim = (read(d.drift, s) - now) * 13 - (O.y - rate2) * 3.7
+				-- (The short way round, so a drift can go right on through a full turn.)
+				aim = ((read(d.drift, s) - now + math.pi) % (math.pi * 2) - math.pi) * 13 - (O.y - rate2) * 3.7
 				bent = k
 			elseif not rail then
 				local ap, at = on(w, s + ahead)
@@ -388,6 +390,7 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 			F -= V * (0.0004 * vector.magnitude(V))
 			air = true
 			slip = 0
+			local held = 0 -- how many of its wheels are on the ground
 			for i = 1, 4 do
 				local arm = x * hub[i].x + y * hub[i].y + z * hub[i].z
 				local at = P + arm
@@ -415,6 +418,7 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 					continue
 				end
 				air = false
+				held += 1
 				felt += slope * N
 				local foot = at - y * car.r
 				local r = foot - P
@@ -472,6 +476,13 @@ local function drive(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 			if air then
 				-- (Nose down a little in the air, as a real one goes, never tumbling.)
 				M += x * (-vector.dot(O, x) * 3 * Ix * 0.4)
+			end
+			if held < 4 then
+				if d.level then
+					-- (Off a ramp: its nose follows the way it's going, down to meet the road, wings level.)
+					local nose = z.y - V.y / math.max(vector.magnitude(V), 1) * 0.8
+					M += (x * (nose * 30 - vector.dot(O, x) * 9) * Ix + z * (-x.y * 14 - vector.dot(O, z) * 5) * Iz) * d.level
+				end
 			end
 			V += F * dt
 			P += V * dt
