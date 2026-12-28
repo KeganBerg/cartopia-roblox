@@ -29,6 +29,8 @@ local OVER_W, OVER_H = 2.4, 4
 -- Where the slot's paint starts and ends across its picture, from the middle (the nose reaches
 -- further; the other way round for a car facing left).
 local SLOT_TAIL, SLOT_NOSE = 0.235, 0.32
+-- And how far down it reaches from its picture's middle.
+local SLOT_FOOT = 0.21
 
 -- The views already worked out, by car and picture shape (a few hundred small entries at most).
 local views: { [string]: { fov: number, cam: CFrame, fp: any } } = {}
@@ -46,7 +48,8 @@ export type Options = {
 	foot: boolean?,
 	-- How far the ground may reach left and right of the picture's middle, in the page's units (with
 	-- slot): a car whose painted slot would run past its card's edge, or under a button, is drawn
-	-- smaller, so the slot is never cut off (Kegan's Race menu, 2026-12-28).
+	-- smaller, so the slot is never cut off (Kegan's Race menu, 2026-12-28). A third number: how far
+	-- down, for words under the car.
 	within: { number }?,
 }
 
@@ -131,6 +134,10 @@ function CarStand.put(pic: ViewportFrame, parent: Instance, opts: Options?): Fra
 				end
 				local l, r = (tail * w - mid) * size.X.Offset, (nose * w + mid) * size.X.Offset
 				local k = math.min(1, o.within[1] / math.max(l, 1), o.within[2] / math.max(r, 1))
+				if o.within[3] then
+					local down = ((fp.y1 - fp.y0) * OVER_H * SLOT_FOOT + (fp.y0 + fp.y1) / 2 - 0.5) * size.Y.Offset
+					k = math.min(k, o.within[3] / math.max(down, 1))
+				end
 				stand.Size = UDim2.fromOffset(size.X.Offset * k, size.Y.Offset * k)
 			end
 		end

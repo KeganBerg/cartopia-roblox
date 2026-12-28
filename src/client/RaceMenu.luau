@@ -701,7 +701,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				pic.ZIndex = 5
 				-- (Its painted slot stays on the card, and clear of a button beside it.)
 				local area = o.area or { PAD, PAD, o.w - PAD, o.h - PAD }
-				CarStand.put(pic, art, { aspect = 1.5, left = o.left, slot = true, within = { cx - 4, (if o.area and area[3] < o.w - PAD then area[3] + 4 else o.w - 4) - cx } })
+				CarStand.put(pic, art, { aspect = 1.5, left = o.left, slot = true, within = { cx - 4, (if o.area and area[3] < o.w - PAD then area[3] + 4 else o.w - 4) - cx, area[4] + 4 - cy } })
 			end
 		end
 		function K.button(parent: Instance, props: { [string]: any }, text: string, onClick: (() -> ())?, kind: string?, textSize: number?)
@@ -952,7 +952,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local mid = if many then aw + 8 else 0
 		K.button(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -PAD), Size = UDim2.new(1, -2 * (PAD - 4) - 2 * mid, 0, BTN) }, "MY CARS", function()
 			show("cars")
-		end, "edit", if small then 16 else 19)
+		end, "edit", if small then 16 else 17)
 	end
 
 	-- ── The front page ───────────────────────────────────────────────────────────────────────────
@@ -1293,7 +1293,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local rh = rivalH - 2 * INSET
 			local disc = 72
 			local cx = PAD + disc / 2
-			Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, cx, 0, rh / 2), Size = UDim2.fromOffset(disc + 40, disc + 40), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.84, ZIndex = 2, Parent = rivalFace }, { Ui.round() })
+			-- (A soft light behind the face: a see-through disc had a hard rim.)
+			local halo = Ui.new("ImageLabel", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, cx, 0, rh / 2), Size = UDim2.fromOffset(disc + 84, disc + 84), BackgroundTransparency = 1, ImageColor3 = Ui.WHITE, ImageTransparency = 0.35, ZIndex = 2, Parent = rivalFace })
+			halo:SetAttribute("Key", "auratex:glow")
+			if AuraTextures.glow and AuraTextures.glow.id ~= 0 then
+				Pictures.set(halo, "Image", AuraTextures.glow.id)
+			end
 			local face = Ui.new("Frame", { Name = "Avatar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, cx, 0, rh / 2), Size = UDim2.fromOffset(disc, disc), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = rivalFace }, { Ui.round(), Ui.stroke(3, Ui.LINE), Ui.gradient("#ffffff", "#e3ecf7") })
 			face:SetAttribute("Flat", true)
 			Ui.text({ Text = if cur == nil then "🏆" elseif cur.locked then "❔" else cur.def.icon, TextSize = 40, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = face })
@@ -1949,7 +1954,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local pic = Thumb.new("Cars", card.model, UDim2.fromOffset(w, bh - 90), base)
 			pic.AnchorPoint = Vector2.new(1, 1)
 			pic.Position = UDim2.new(1, -18, 1, -14)
-			CarStand.put(pic, banner, { aspect = w / math.max(1, bh - 90), fill = 1, slot = true })
+			CarStand.put(pic, banner, { aspect = w / math.max(1, bh - 90), fill = 1, slot = true, within = { 999, w / 2 + 14 } })
 		end
 		Ui.text({ Text = `{v.icon} {v.name}{if def.night then "   🌙" else ""}   {distance.DIST[def.dist].label}`, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
 		Ui.text({ Text = card.name, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -28, 0, 36), Stroke = 3, Shadow = 3, Parent = banner })
@@ -2076,7 +2081,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local text = PAGES[which].chip(store.useGame.getState())
 			local w = math.ceil(Ui.textWidth(text, 13) * 1.05) + 22
 			local pc = Ui.new("Frame", { Name = "PageChip", LayoutOrder = 1, Size = UDim2.fromOffset(w, 26), BackgroundColor3 = Color3.fromHex("#0a1e46"), BackgroundTransparency = 0.65, Parent = headExtras }, { Ui.round(), Ui.stroke(2, Ui.LINE, 0.45) })
-			Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 13, Size = UDim2.fromScale(1, 1), Shadow = 1, ShadowTransparency = 0.6, ShadowColor = Ui.BLACK, Parent = pc })
+			Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 13, Position = UDim2.fromOffset(0, 1), Size = UDim2.fromScale(1, 1), Shadow = 1, ShadowTransparency = 0.6, ShadowColor = Ui.BLACK, Parent = pc })
 		end
 		content:ClearAllChildren()
 		-- The car bar along the foot: not on the front page (its own Your car panel), the Ready card,
