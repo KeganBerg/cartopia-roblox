@@ -3,7 +3,7 @@
 saves and tools/studio/finishcheck's script, which drives a drag, a lap and a kart race by itself.
 
   python tools/studio/finishbuild.py <copy>      (the copy must be under the temp folder)
-  rojo build <copy> -o <copy>/finish.rbxl
+  rojo build <copy> -o "<copy>/TEST BUILD win screens (Claude).rbxl"
 
 Play it only when it says FAKECHECK real=0. Never publish what it builds."""
 import json, pathlib, runpy, shutil, sys
@@ -28,7 +28,7 @@ sub("src/client/CarDrive.luau", "local move: Vector3 = if controls then controls
 shutil.copy(here / "finishcheck.client.luau", root / "finishcheck.client.luau")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
-d["name"] = "CartopiaFinishCheck"
+d["name"] = "TEST BUILD win screens (Claude)"
 d["tree"]["ServerScriptService"].pop("LineZeroTour")
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"].pop("LineZeroTour")
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["FinishCheck"] = {"$path": "finishcheck.client.luau"}
