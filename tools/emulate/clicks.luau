@@ -3312,8 +3312,8 @@ do
 			shot("m-welcome", nil, pw, ph)
 			hud.ctx.close()
 		end
-		-- JUICE_SHOTS=1: the reward effects (client/Juice) and the first minute (Popups/FirstWelcome,
-		-- client/Guide), drawn with the HUD (the effects' own layer is moved into it for the picture).
+		-- JUICE_SHOTS=1: the reward effects (client/Juice) and the first minute (Popups/FirstWelcome),
+		-- drawn with the HUD (the effects' own layer is moved into it for the picture).
 		if process.env.JUICE_SHOTS then
 			local Juice = emu.require(client.Juice)
 			local function adopt()
@@ -3378,46 +3378,6 @@ do
 			end
 			adopt()
 			shot("m-juice-welcome", nil, pw, ph)
-			-- The tutorial's beacon over a building in the town (client/Guide).
-			hud.ctx.close()
-			for _, c in hud.gui:GetChildren() do
-				if c.Name == "Popup" then
-					c:Destroy()
-				end
-			end
-			clearFx()
-			-- (No town in this run: a lawn and a stand-in building at the town's scale, 20-stud tiles,
-			-- seen from the town camera's corner and distance.)
-			local stage = Instance.new("Folder")
-			stage.Name = "BeaconStage"
-			stage.Parent = game.Workspace
-			local function block(size, at, color)
-				local p = Instance.new("Part")
-				p.Anchored = true
-				p.Size = size
-				p.CFrame = roblox.CFrame.new(at)
-				p.Color = roblox.Color3.fromHex(color)
-				p.Parent = stage
-			end
-			block(roblox.Vector3.new(400, 1, 400), roblox.Vector3.new(0, -0.5, 0), "#7cb342")
-			block(roblox.Vector3.new(36, 18, 30), roblox.Vector3.new(0, 9, 0), "#e57373")
-			block(roblox.Vector3.new(30, 12, 30), roblox.Vector3.new(60, 6, -20), "#90caf9")
-			block(roblox.Vector3.new(30, 14, 26), roblox.Vector3.new(-50, 7, 40), "#ffe082")
-			block(roblox.Vector3.new(400, 1.2, 16), roblox.Vector3.new(0, -0.3, 40), "#616161")
-			local lit = game:GetService("Lighting")
-			lit.ClockTime = 13
-			lit.Brightness = 2
-			lit.FogEnd = 100000
-			local cam = game.Workspace.CurrentCamera
-			cam.CameraType = roblox.Enum.CameraType.Scriptable
-			cam.FieldOfView = 30
-			cam.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(75, 80, 75).Unit * 330, roblox.Vector3.new(0, 10, 0))
-			emu.require(client.Guide).point(roblox.Vector3.new(0, 22, 0))
-			local g = game.Workspace:FindFirstChild("Guide")
-			if g then
-				g.Parent = stage
-			end
-			shot("m-juice-beacon", stage, pw, ph)
 			process.exit(0)
 		end
 		emu.require(client.TrophyPic).preview = true

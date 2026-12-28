@@ -563,13 +563,29 @@ for (const b of S.beams || []) {
   const p0 = new T.Vector3(...b.from), p1 = new T.Vector3(...b.to)
   const mid = p0.clone().add(p1).multiplyScalar(0.5)
   const side = p1.clone().sub(p0).cross(cam.position.clone().sub(mid)).normalize()
-  const v = [p0.clone().addScaledVector(side, -b.width[0] / 2), p0.clone().addScaledVector(side, b.width[0] / 2), p1.clone().addScaledVector(side, b.width[1] / 2), p1.clone().addScaledVector(side, -b.width[1] / 2)]
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(v.flatMap((q) => [q.x, q.y, q.z]), 3))
+  // (soft: drawn with a picture that fades out to both sides, so it's strips across, bright in the middle.)
+  const n = b.soft ? 16 : 1
+  const pos = [], rgba = [], index = []
   const col = new T.Color('#' + b.color)
-  const a = [1 - b.fade[0], 1 - b.fade[0], 1 - b.fade[1], 1 - b.fade[1]]
-  g.setAttribute('color', new T.Float32BufferAttribute(a.flatMap((x) => [col.r, col.g, col.b, x]), 4))
-  g.setIndex([0, 1, 2, 0, 2, 3])
+  for (let i = 0; i <= n; i++) {
+    const x = i / n - 0.5
+    const k = b.soft ? Math.max(0, Math.exp(-x * x * 18) - Math.exp(-4.5)) : 1
+    // (keys: how see-through it is at points along it, when it's more than its two ends.)
+    const keys = b.keys || [[0, b.fade[0]], [1, b.fade[1]]], m = keys.length
+    for (const [t, clear] of keys) {
+      const q = p0.clone().lerp(p1, t).addScaledVector(side, x * (b.width[0] + (b.width[1] - b.width[0]) * t))
+      pos.push(q.x, q.y, q.z)
+      rgba.push(col.r, col.g, col.b, (1 - clear) * k)
+    }
+    if (i < n) for (let j = 0; j < m - 1; j++) {
+      const a = m * i + j, c = a + m
+      index.push(a, c, a + 1, c, c + 1, a + 1)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(rgba, 4))
+  g.setIndex(index)
   scene.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, blending: b.glow > 0.5 ? T.AdditiveBlending : T.NormalBlending, toneMapped: false })))
 }
 // Haze starts past what the camera looks at, as the game's light Atmosphere does.

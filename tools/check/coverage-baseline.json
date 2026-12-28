@@ -32,6 +32,7 @@
     "src/server/Museum.luau",
     "src/server/ParkChest.luau",
     "src/server/Pictures.luau",
+    "src/server/RaceGhost.luau",
     "src/server/Rave.luau",
     "src/server/RivalCars.luau",
     "src/server/SewerLog.luau",

@@ -44,7 +44,7 @@ HubCircuit.BARRIER = 52 -- tyre walls this far out past a corner's gravel
 HubCircuit.BARRIER_STRAIGHT = 32 -- armco this far out elsewhere
 HubCircuit.LAPS = 3 -- a Grand Prix's laps
 HubCircuit.RADIUS = 34 -- a checkpoint's reach (wider than the asphalt's half)
-HubCircuit.FASTEST = 110 -- studs a second: no car laps faster (shared/Raceway's)
+HubCircuit.FASTEST = 115 * 1.5 -- studs a second: no car goes faster (shared/Raceway's; at 110 the quickest cars' real laps were thrown out)
 
 -- The cell, out to its roads' kerbs (server/World: roads at x -2100 / -700, z 700 / 2100, half 22,
 -- kerb 3).
@@ -270,6 +270,21 @@ function HubCircuit.trap(s: number, side: number): boolean
 		local _ = i
 	end
 	return false
+end
+
+-- Where a bend's braking boards stand (50, 100 and 150 short of it, on its outside): behind the
+-- armco, or behind the tyre wall where the corner before's gravel is still beside them. They're
+-- solid, and one stood in the gravel stopped cars dead (2026-12-28).
+function HubCircuit.brakeSpots(p: any): { { x: number, z: number, dx: number, dz: number, side: number } }
+	local out = {}
+	local side = HubCircuit.outsideOf(p)
+	for _, back in { 50, 100, 150 } do
+		local s = (p.s0 - lap.startS - back) % HubCircuit.LENGTH
+		local x, z, dx, dz = HubCircuit.at(s)
+		local off = if HubCircuit.trap(s, side) then HubCircuit.BARRIER + 7 else HubCircuit.BARRIER_STRAIGHT + 5
+		table.insert(out, { x = x + -dz * side * off, z = z + dx * side * off, dx = dx, dz = dz, side = side })
+	end
+	return out
 end
 
 -- Which side (+1 right of the way cars go, -1 left) a bend's outside is.
@@ -1547,13 +1562,8 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			part(dress, "PostNumberPole", Vector3.new(0.5, 7.2, 0.5), cf * CFrame.new(-5.6, 3.6, -2.4), STEEL_DARK, { Material = M.Metal })
 		end
 		if p.r <= 80 then
-			local start = (p.s0 - S.lap.startS) % L
-			for k, back in { 50, 100, 150 } do
-				local bs = (start - back) % L
-				local bx0, bz0, bdx, bdz = S.at(bs)
-				local side = S.outsideOf(p)
-				local off = S.BARRIER_STRAIGHT + 5
-				local px, pz = bx0 + -bdz * side * off, bz0 + bdx * side * off
+			for k, b in S.brakeSpots(p) do
+				local px, pz, bdx, bdz, side = b.x, b.z, b.dx, b.dz, b.side
 				if S.nearest(px, pz) > S.BARRIER_STRAIGHT and S.covers(px, pz, -6) and not S.barrierGap(px, pz, side) and free(px, pz) then
 					local cf = CFrame.lookAt(Vector3.new(px, ground, pz), Vector3.new(px - bdx, ground, pz - bdz))
 					for _, e in { -1, 1 } do

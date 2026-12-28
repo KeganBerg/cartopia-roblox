@@ -3,12 +3,13 @@
 -- server/Races starts one (the fuel, the rival, the field and the AI drivers' finishing times);
 -- this puts the player in their car on the grid's back slot, holds them there for the countdown,
 -- and times them round the track ten times a second from where their car is: every checkpoint in
--- order, lap after lap, to the line. Their time goes back to Races, which places them among the
+-- order, lap after lap, to the line (shared/LapCount). Their time goes back to Races, which places them among the
 -- AI drivers and pays the race as before.
 --
 -- Remote (in ReplicatedStorage.Cartopia):
 --   LapRace  RemoteEvent  server -> client: { op = "cp", n }            checkpoints passed so far
 --                                           { op = "done", result }     the result card's race
+--                                           { op = "back", cf, why }    "cut" the track or "stuck" off it: put the car here
 --                                           { op = "cancel", why }      called off, nothing paid
 --                         client -> server: ("leave")                   LEAVE RACE
 
@@ -18,12 +19,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LapRace = require(Shared:WaitForChild("LapRace")) :: any
-local TrialRoutes = require(Shared:WaitForChild("TrialRoutes")) :: any
+local LapCount = require(Shared:WaitForChild("LapCount")) :: any
 
 local LapRaces = {}
-
-LapRaces.JUMP = 400 -- studs in one look: a warp, not driving
-LapRaces.AWAY = 200 -- studs off the track's middle: gone
 
 type Deps = {
 	races: any,
@@ -37,16 +35,9 @@ type Run = {
 	player: Player,
 	spec: any,
 	track: any,
-	points: { any },
-	next: number,
+	count: any, -- shared/LapCount's run
 	goAt: number,
 	limit: number,
-	x: number?,
-	z: number?,
-	at: number?,
-	per: number, -- checkpoints a lap
-	lapAt: number, -- when the lap under way began (server time)
-	bestLap: number?,
 }
 
 function LapRaces.start(remotes: Instance, deps: Deps)
@@ -83,9 +74,7 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 			return
 		end
 		stop(player)
-		local last = t - run.lapAt
-		local bestLap = if run.bestLap then math.min(run.bestLap, last) else last
-		local ok, result = pcall(deps.races.finishLap, deps.races, player.UserId, myTime, bestLap)
+		local ok, result = pcall(deps.races.finishLap, deps.races, player.UserId, myTime, run.count.bestLap)
 		if not ok or type(result) ~= "table" then
 			warn(`[Cartopia] {player.Name} lap race finish: {result}`)
 			ev:FireClient(player, { op = "cancel", why = "Couldn't save the race: try again" })
@@ -116,11 +105,8 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 			player = player,
 			spec = spec,
 			track = track,
-			points = track.checkpoints(spec.laps),
-			next = 1,
+			count = LapCount.new(track, spec.laps, spec.goAt),
 			goAt = spec.goAt,
-			per = #track.checkpoints(1),
-			lapAt = spec.goAt,
 			limit = slowest * LapRace.LIMIT,
 		}
 		player:SetAttribute("LapRace", spec.track)
@@ -162,57 +148,23 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 				end
 				continue
 			end
-			local p = root.Position
-			local x, z = p.X, p.Z
-			if now < run.goAt then
-				run.x, run.z, run.at = x, z, now
-				continue
-			end
 			if now - run.goAt > run.limit then
 				cancel(player, "Out of time")
 				continue
 			end
-			local d = run.track.nearest(x, z)
-			if d > LapRaces.AWAY then
+			local p = root.Position
+			local what, at = LapCount.step(run.count, p.X, p.Y, p.Z, now)
+			if what == "finish" then
+				finish(player, run, at :: number)
+			elseif what == "gone" then
 				cancel(player, "You left the track")
-				continue
-			end
-			local px, pz, pt = run.x or x, run.z or z, run.at or now
-			run.x, run.z, run.at = x, z, now
-			if (x - px) ^ 2 + (z - pz) ^ 2 > LapRaces.JUMP ^ 2 then
-				cancel(player, "You left the track")
-				continue
-			end
-			local before = run.next
-			local done = false
-			while run.next <= #run.points do
-				local c = run.points[run.next]
-				if not TrialRoutes.passed(px, pz, x, z, c.x, c.z, run.track.radius) then
-					break
-				end
-				if run.next == #run.points then
-					-- Over the line for the last time: the moment it was passed along this look's move.
-					local vx, vz = x - px, z - pz
-					local len2 = vx * vx + vz * vz
-					local f = if len2 > 1e-9 then math.clamp(((c.x - px) * vx + (c.z - pz) * vz) / len2, 0, 1) else 1
-					finish(player, run, math.max(run.goAt, pt) + (now - math.max(run.goAt, pt)) * f)
-					done = true
-					break
-				end
-				if run.next % run.per == 0 then
-					-- Over the line: a lap done (timed from the last time over it, or GO).
-					local vx, vz = x - px, z - pz
-					local len2 = vx * vx + vz * vz
-					local f = if len2 > 1e-9 then math.clamp(((c.x - px) * vx + (c.z - pz) * vz) / len2, 0, 1) else 1
-					local lt = math.max(run.goAt, pt) + (now - math.max(run.goAt, pt)) * f
-					local lap = lt - run.lapAt
-					run.bestLap = if run.bestLap then math.min(run.bestLap, lap) else lap
-					run.lapAt = lt
-				end
-				run.next += 1
-			end
-			if not done and run.next ~= before then
-				ev:FireClient(player, { op = "cp", n = run.next - 1 })
+			elseif what == "cp" then
+				ev:FireClient(player, { op = "cp", n = run.count.next - 1 })
+			elseif what == "cut" or what == "stuck" then
+				local c = LapCount.backSpot(run.count, run.spec.me)
+				LapCount.sent(run.count, c.x, c.z, now)
+				local at3 = Vector3.new(c.x, c.y or run.track.y, c.z)
+				ev:FireClient(player, { op = "back", why = what, cf = CFrame.lookAt(at3, at3 + Vector3.new(c.dx, 0, c.dz)) })
 			end
 		end
 	end)

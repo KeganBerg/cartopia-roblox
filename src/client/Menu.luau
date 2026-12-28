@@ -1093,7 +1093,7 @@ local function needSources(ctx: any, need: any): (string, { Source })
 				end
 			end
 		end
-		return { label = `Build · ${Ui.commas(d.price)}`, run = function() ctx.open("shop", id) end }
+		return { label = `Build · 🪙 {Ui.commas(d.price)}`, run = function() ctx.open("shop", id) end }
 	end
 	local function isJob(def: string): boolean
 		local d = data.buildingDef(def)

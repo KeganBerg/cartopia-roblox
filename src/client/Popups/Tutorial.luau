@@ -2,10 +2,10 @@
 -- The first ten minutes, as the web game's Tutorial and TutHand (ui/Tutorial.tsx, ui/TutHand.tsx):
 -- a navy card over the bottom bar with the step's one line (and Next or Skip), and a small smooth
 -- bounce of whatever to tap next (client/TapCue): a pizza bubble, a HUD button, a card in a menu, a
--- menu's X when a new player wanders off, the race pedal. (The lot for Rusty's glows by itself.)
+-- menu's X when a new player wanders off, the race pedal. (Rusty's hops on its lot.)
 -- Kegan swapped the web's pointing hand for a pulse (2026-12-18), then the pulse's glow rings for
--- the bounce (2026-12-28). Left alone for a while, the screen dims around that tap. Taps go
--- straight through.
+-- the bounce (2026-12-28). No arrow over the town, no dim: just the one thing that moves, and in
+-- the town only that one bubble (client/Jobs).
 --
 -- The rules (steps, what each waits for, the unlocks) are in shared/Tutorial. The step moves on
 -- with setTutorial, which the server only accepts once the step is done. Buttons that can
@@ -33,22 +33,21 @@ local Ui = require(Client.Ui)
 local Placement = require(Client.Placement)
 local TownCamera = require(Client.TownCamera)
 local Kit = require(script.Parent.Kit)
-local Guide = require(Client.Guide)
+local Jobs = require(Client.Jobs)
+local Motion = require(Client.Motion)
 local TapCue = require(Client.TapCue)
 local Sfx = require(Client.Sounds.Sfx)
 
 local Tutorial = {}
 
-local IDLE = 6 -- seconds left alone before the screen dims around the next tap
+local LOT_HOP = 3 -- how high Rusty's hops on its lot, in studs
 local CARD_W = 440
 -- The starter's paint and rim dots: the tap area and the dot drawn in it (a 24 dot came out about
 -- 19 pixels on a phone, its rows touching: 2026-12-26).
 local PICK_ROW = 44
 local PICK_TAP = 46
 local PICK_DOT = 34
-local PAD = 6 -- the clear gap round the target when the screen dims
 local CARD_Z = 15 -- the card's layer
-local CARD_LIT = 60 -- and while the screen is dimmed: over the dim (59)
 
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
@@ -237,7 +236,8 @@ local function find(names: { string }, layer: GuiObject): (GuiObject?, Vector3?)
 			return best, nil
 		end
 	end
-	return nil, offAt
+	-- (A job bubble the HUD covers, or not drawn yet: its business, to bring into view.)
+	return nil, offAt or (if string.sub(names[1], 1, 6) == "pizza-" then Jobs.guideSpot() else nil)
 end
 
 -- The target's box in the layer, or nil (with a world spot to bring into view, if off screen).
@@ -264,27 +264,6 @@ function Tutorial.box(s: any, layer: GuiObject): ({ x: number, y: number, w: num
 	end
 	local x, y, w, h = Tutorial.rectOf(el, layer)
 	return { x = x, y = y, w = w, h = h }, el, nil
-end
-
--- Where in the town the target is, for the 3D beacon: the glowing lot, the building a bubble
--- floats over (on screen or off it), or nil for a HUD button or a card.
-function Tutorial.worldSpot(s: any, el: GuiObject?, off: Vector3?): Vector3?
-	if Tutorial.target(s) == "lot" then
-		return Placement.tutorialLot()
-	end
-	if el then
-		local board = el:FindFirstAncestorOfClass("BillboardGui")
-		local a = board and board.Adornee
-		-- (The bubble's own spot: over the building's roof.)
-		local up = if board then board.StudsOffsetWorldSpace else Vector3.zero
-		if a and a:IsA("BasePart") then
-			return a.Position + up
-		elseif a and a:IsA("Model") then
-			return a:GetPivot().Position + up
-		end
-		return nil
-	end
-	return off
 end
 
 -- The button to press for the target (the emulator walks the tutorial with it): the GuiButton
@@ -453,20 +432,9 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 	return shadow
 end
 
--- ── The dim ────────────────────────────────────────────────────────────────────────────────────
-
--- The dim round the target: four panes, so the target's middle stays clear.
-local function makeDim(): { Frame }
-	local panes = {}
-	for i = 1, 4 do
-		panes[i] = Ui.new("Frame", { Name = `Dim{i}`, BackgroundColor3 = Color3.fromHex("#081020"), BackgroundTransparency = 0.45, BorderSizePixel = 0, Visible = false, ZIndex = 59 })
-	end
-	return panes
-end
-
 -- ── Running it ─────────────────────────────────────────────────────────────────────────────────
 
--- The layer the dim draws in: the race screen while a race is on, else the HUD's frame.
+-- The screen the step is in: the race screen while a race is on, else the HUD's frame.
 -- Rusty's 3D search has its own screen over the lot (the HUD is off while it's up).
 local function rescueScreen(): Frame?
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -482,15 +450,12 @@ local card: Frame? = nil
 local cardKey = ""
 local lastSent = -1
 local glided = ""
-local lastInput = os.clock()
-local targetKey = ""
 
 function Tutorial.start(ctx: any)
 	ctxRef = ctx
 	local root: GuiObject = ctx.gui
-	local panes = makeDim()
 	local bounce = TapCue.bouncer()
-	local drawnAt = 0 -- how far down the bounce drew the target last frame, in pixels
+	local lotSince: number? = nil
 
 	local function redraw()
 		cardKey = ""
@@ -552,54 +517,22 @@ function Tutorial.start(ctx: any)
 		advance()
 	end
 
-	-- Every frame: the target bounces, and the dim follows it (bubbles move with the camera).
+	-- Every frame: whatever to tap next bounces.
 	local function frame()
 		local s = store.useGame.getState()
 		local layer = layerNow()
-		-- (The flashing-lights warning, up or on its way at launch: no hand, dim or card with it.)
+		-- (The flashing-lights warning, up or on its way at launch: no bounce or card with it.)
 		local warned = Kit.launchHold() or Kit.showing() == "flashWarning" or Kit.lap
 		if warned and card then
 			Tutorial.refresh()
 		end
 		if warned or s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer or picking() then
-			Guide.point(nil)
-			drawnAt = bounce(nil, os.clock())
-			for _, p in panes do
-				p.Visible = false
-			end
+			bounce(nil, os.clock())
 			return
-		end
-		-- (They live in whichever screen the step is in: a menu's layer that was destroyed takes them
-		-- with it, and a destroyed one can't be moved ("Parent property of Dim1 is locked", laptop
-		-- play-through 2026-12-21). Made afresh then.)
-		local function home(): boolean
-			for _, g in panes do
-				if g.Parent ~= layer and not pcall(function()
-					g.Parent = layer
-				end) then
-					return false
-				end
-			end
-			return true
-		end
-		if not home() then
-			for _, g in panes do
-				pcall(g.Destroy, g)
-			end
-			panes = makeDim()
-			home()
 		end
 		local t = Tutorial.target(s)
 		local k = if t == nil then "" elseif type(t) == "string" then t else table.concat(t :: { string }, "|")
-		-- A new step (or menu) restarts the idle clock, so the dim never lands the moment it appears.
-		if k ~= targetKey then
-			targetKey = k
-			lastInput = os.clock()
-		end
-		local box, el, off = Tutorial.box(s, layer)
-		-- The glowing beacon in the town over what to tap (client/Guide): the bubble's building, the
-		-- lot for Rusty's. Not over a menu or another screen.
-		Guide.point(if ctx.panel() == nil and layer == ctx.gui then Tutorial.worldSpot(s, el, off) else nil)
+		local _, el, off = Tutorial.box(s, layer)
 		-- Each step that points into the town brings its spot on screen (scene/TutorialCamera.tsx).
 		local glideKey = `{s.tutorial}:{k}`
 		if off and glided ~= glideKey and not ctx.panel() then
@@ -607,39 +540,18 @@ function Tutorial.start(ctx: any)
 			TownCamera.lookAt(off)
 		end
 		local now = os.clock()
-		if not box then
-			drawnAt = bounce(nil, now)
-			for _, p in panes do
-				p.Visible = false
-			end
-			return
-		end
-		local lw, lh = layer.Size.X.Offset, layer.Size.Y.Offset
-		-- (The dim's window stays put while the button bounces in it.)
-		box.y -= drawnAt / scaleOf(layer)
-		drawnAt = bounce(el, now)
-		-- Left alone, the rest of the screen dims around the next tap.
-		local dim = os.clock() - lastInput > IDLE
-		local x0, y0 = box.x - PAD, box.y - PAD
-		local x1, y1 = box.x + box.w + PAD, box.y + box.h + PAD
-		local rects = { { 0, 0, lw, y0 }, { 0, y1, lw, lh - y1 }, { 0, y0, x0, y1 - y0 }, { x1, y0, lw - x1, y1 - y0 } }
-		-- The card says what to do, so it stays lit over the dim (it was dimmed with everything else,
-		-- too dark to read just when a stuck player needs it).
-		if card then
-			card.ZIndex = if dim then CARD_LIT else CARD_Z
-		end
-		for i, p in panes do
-			local r = rects[i]
-			p.Visible = dim and r[3] > 0 and r[4] > 0
-			p.Position = UDim2.fromOffset(r[1], r[2])
-			p.Size = UDim2.fromOffset(math.max(0, r[3]), math.max(0, r[4]))
+		bounce(el, now)
+		-- The lot for Rusty's: the building waiting on it does the bouncing.
+		if t == "lot" then
+			lotSince = lotSince or now
+			Placement.hop(if Motion.reduced() then 0 else LOT_HOP * TapCue.height(now - (lotSince :: number) - TapCue.WAIT))
+		elseif lotSince then
+			lotSince = nil
+			Placement.hop(0)
 		end
 	end
 	Tutorial.frame = frame
 
-	UserInputService.InputBegan:Connect(function()
-		lastInput = os.clock()
-	end)
 	Remote.changed:Connect(function()
 		Tutorial.refresh()
 	end)
