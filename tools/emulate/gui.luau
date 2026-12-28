@@ -185,7 +185,8 @@ function Gui.partOf(d)
 				clear = label.BackgroundTransparency >= 1 or nil,
 				stroke = if label.TextStrokeTransparency < 1 then label.TextStrokeColor3:ToHex() else nil,
 				face = enumName(surface.Face),
-				font = (fontOf(label)),
+				-- (In Lune setting Font leaves FontFace at its default; in the game it sets both.)
+				font = if fontOf(label) == "LegacyArial" then enumName(label.Font) else (fontOf(label)),
 				-- A UIStroke round the letters: its colour and thickness in studs.
 				ustroke = (function()
 					local st = label:FindFirstChildOfClass("UIStroke")

@@ -13,6 +13,7 @@ local distance = require(Game.distance) :: any
 local reputation = require(Game.reputation) :: any
 local wt = require(Game.worldTour) :: any
 local raceCar = require(Game.raceCar) :: any
+local TourRivals = require(ReplicatedStorage.Shared:WaitForChild("TourRivals")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
 local CarStand = require(script.Parent.Parent.CarStand)
@@ -81,7 +82,7 @@ function World.draw(page: Frame, ctx: any, api: any)
 		})
 		Ui.text({ Text = stop.flag, TextSize = 28, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0, 38, 1, 0), Parent = row })
 		Ui.text({ Text = `{stop.country}   {stop.name}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 8), Size = UDim2.new(1, -230, 0, 20), Parent = row })
-		Ui.text({ Text = `{v.icon} {v.name}{if stop.night then " 🌙" else ""}     {distance.DIST[stop.dist].label}     PI {stop.pi}`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#4a6283"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 30), Size = UDim2.new(1, -230, 0, 18), Parent = row })
+		Ui.text({ Text = `{v.icon} {v.name}{if stop.night then " 🌙" else ""}     {distance.DIST[stop.dist].label}     PI {TourRivals.scaled(stop.pi, if car then raceCar.carPi(car) else nil)}`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#4a6283"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 30), Size = UDim2.new(1, -230, 0, 18), Parent = row })
 		local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(150, 40), Parent = row }
 		if won then
 			Ui.buy(at, `↻ {api.money(wt.worldPrize(idx, false))}`, if open then "garage" else "grey", if open then function()

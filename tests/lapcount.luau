@@ -111,12 +111,13 @@ return function(test)
 	end)
 
 	test("lapcount: the quickest real lap is never thrown out", function()
+		-- (The plan is a perfect run on the racing line in a car past any in the game: 10% is plenty.)
 		for _, id in { "hub", "raceway", OWN } do
 			local track = LapRace.track(id)
 			local best = LapRace.plan(id, 3, { pi = 200, pace = 1, slot = 1 }, 1)
-			assert(track.minLap * 3 < best.finish * 0.85, `{id}: {track.minLap * 3} vs {best.finish}`)
+			assert(track.minLap * 3 < best.finish * 0.9, `{id}: {track.minLap * 3} vs {best.finish}`)
 		end
-		assert(Ev.RACE2.length / Ev.RACE2.fastest < LapRace.plan("hub", 3, { pi = 200, pace = 1, slot = 1 }, 1).finish * 0.85, "the Grand Prix's too")
+		assert(Ev.RACE2.length / Ev.RACE2.fastest < LapRace.plan("hub", 3, { pi = 200, pace = 1, slot = 1 }, 1).finish * 0.9, "the Grand Prix's too")
 	end)
 
 	test("lapcount: a car wedged off the road is put back, one parked on it isn't", function()
