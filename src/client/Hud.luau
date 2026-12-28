@@ -868,11 +868,19 @@ function Hud.start()
 	local function keyCap(face: GuiObject, letter: string): GuiObject
 		local cap = Ui.new("Frame", { Name = "KeyCap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = face }, { Ui.corner(6), Ui.stroke(2, LINE) })
 		Ui.text({ Text = letter, TextSize = 13, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = cap })
+		-- (In Velora M opens the city's own map, which has its M on the minimap.)
+		if letter == "M" then
+			local function mine()
+				cap.Visible = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled and root:GetAttribute("CityMapUp") ~= true
+			end
+			root:GetAttributeChangedSignal("CityMapUp"):Connect(mine)
+			mine()
+		end
 		return cap
 	end
 	local keyboard = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled
 	local carsCap = keyCap(carsFace, "V")
-	keyCap(mapFace, "M").Visible = keyboard
+	keyCap(mapFace, "M")
 	-- Friends, visiting towns and joining friends (Panels/Friends).
 	-- (With crew invites waiting, counted on its badge, it opens on the Crew tab they're on.)
 	local socialButton, socialFace = iconButton(5, "garage", "friends", "SOCIAL", function()
@@ -1179,7 +1187,7 @@ function Hud.start()
 		pin.AnchorPoint = Vector2.new(0.5, 0.5)
 		pin.Position = UDim2.fromScale(0.5, 0.5)
 		face:SetAttribute("Tip", "Map (M)")
-		keyCap(face, "M").Visible = keyboard
+		keyCap(face, "M")
 	end
 	joinColumn(mapTile, 3)
 	-- The gift bell (web GiftBell): friends' helps, gifts and new postcards waiting (server/Mail

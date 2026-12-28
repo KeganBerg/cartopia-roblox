@@ -23,6 +23,7 @@ local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Trials = require(script.Parent.Trials) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
+local RaceLock = require(script.Parent.RaceLock) :: any
 local Exploring = require(script.Parent.Exploring)
 local Notices = require(script.Parent.Notices) :: any
 local Fireworks = require(script.Parent.Fireworks) :: any
@@ -601,7 +602,11 @@ end
 -- (tools/emulate/hubevents.luau: the Grand Prix banner for a player at (x, z).)
 function HubEvents._previewBanner(x: number, z: number, driving: boolean)
 	readInfo()
-	setRaceBanner(Ev.raceHint(info, x, z, driving, Trials.active(), workspace:GetServerTimeNow()))
+	-- (Not in a lap race on the same track: it asked a racer to stop on the grid, Studio check 2026-12-28.)
+	local lapping = RaceLock.any(function(key: string)
+		return key == "lap"
+	end)
+	setRaceBanner(Ev.raceHint(info, x, z, driving, lapping or Trials.active(), workspace:GetServerTimeNow()))
 end
 
 function HubEvents.start()

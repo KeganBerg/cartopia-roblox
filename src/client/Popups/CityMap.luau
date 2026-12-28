@@ -673,6 +673,7 @@ function CityMapUi.start(ctx: any)
 	-- client/RacewayHud corner blocks.
 	local function stack(on: boolean)
 		holder:SetAttribute("CornerBlock", on)
+		root:SetAttribute("CityMapUp", on) -- (M is this map's now: client/Hud takes its key cap off MAP.)
 		local ok, RacewayHud = pcall(require, script.Parent.Parent.RacewayHud)
 		if ok and RacewayHud then
 			(RacewayHud :: any).layout()

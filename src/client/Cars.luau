@@ -1387,7 +1387,7 @@ function Cars.open(ctx: any, tab: any): Instance
 				Ui.stroke(2.5, Color3.fromHex("#ff9f1a")),
 			})
 			Kit.icon("tune", box, 34, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0) })
-			Ui.text({ Text = "Build Rusty's Rescue first", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -200, 1, 0), ZIndex = 3, Parent = box })
+			Ui.text({ Text = "Build Rusty's Rescue first", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -228, 1, 0), ZIndex = 3, Parent = box })
 			local _, b = Kit.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(150, 44), Parent = box }, "green", { { text = "BUILD" }, { kind = "coin", text = Ui.commas(data.buildingDef("rescue").price) } }, function()
 				ctx.open("shop", "rescue")
 			end, 15)
