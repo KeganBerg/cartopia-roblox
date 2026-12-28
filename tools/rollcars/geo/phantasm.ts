@@ -132,18 +132,12 @@ export function phantasmGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // The driver's bench, open to the sky: a buttoned leather seat and back, a raked steering
   // column with a big wheel, a brass-bound dash board, the upright windscreen on its frame, and a
   // bulb horn by the driver's hand.
-  k.add('seat', rbox(0.46, 0.06, 0.15, 0.02), [0, 0.22, 0.06])
-  k.add('seat', rbox(0.46, 0.16, 0.04, 0.02), [0, 0.32, -0.01], [-0.15, 0, 0])
-  for (let i = 0; i < 5; i++) k.add('dark', new SphereGeometry(0.005, 6, 4), [-0.16 + i * 0.08, 0.34, 0.012])
+  // (Two seats, which tools/interiors sinks into a well cut in the body: the bench's cushion drawn
+  // here before was buried under the paint, and there was nowhere for a driver to sit.)
+  for (const sd of SIDES) h.seat(k, sd * 0.12, 0.2, 0.06, 0.17, 0.15)
   k.add('wood', rbox(0.42, 0.07, 0.03, 0.01), [0, 0.33, 0.27])
   for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.012, 0.012, 0.006, 12), [sd * 0.08, 0.34, 0.287], [Math.PI / 2, 0, 0])
-  h.bar(k, 'black', [0.12, 0.2, 0.3], [0.12, 0.38, 0.16], 0.012)
-  k.add('wood', new TorusGeometry(0.07, 0.008, 6, 24), [0.12, 0.385, 0.155], [Math.PI / 2 - 0.6, 0, 0])
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2
-    const v: V3 = [0.12 + Math.cos(a) * 0.065, 0.385 + Math.sin(a) * 0.065 * Math.cos(0.6), 0.155 + Math.sin(a) * 0.065 * Math.sin(0.6)]
-    h.bar(k, 'chrome', [0.12, 0.385, 0.155], v, 0.004)
-  }
+  h.steering(k, 0.12, 0.4, 0.17)
   const ws: [number, number][] = [[-0.21, 0], [0.21, 0], [0.21, 0.13], [-0.21, 0.13]]
   const wsIn: [number, number][] = [[-0.195, 0.012], [0.195, 0.012], [0.195, 0.118], [-0.195, 0.118]]
   k.add('chrome', frame(ws, wsIn, 0.01), [0, 0.35, 0.3])

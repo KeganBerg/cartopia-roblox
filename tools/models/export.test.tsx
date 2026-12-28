@@ -907,6 +907,12 @@ it('exports every building and car', async () => {
   const city: (number | string)[][] = []
   const { BuildingModel } = await import('./scene/BuildingModel')
   const { CarModel } = await import('./scene/CarModel')
+  // Where each car's driver sits (tools/interiors, which furnishes every car's cabin): CABIN fills
+  // in as the cars are drawn. Taken from the module the cars are drawn with, here at the start:
+  // seasonPieces loads the scene's modules afresh, and a CarModel imported after it is a new one
+  // whose CABIN is empty (no car in the live game had a driver's seat until 2026-12-28).
+  // (undefined in a checkout tools/interiors/apply.mjs hasn't patched.)
+  const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN
   const render = async (el: React.ReactElement) => {
     const r = await ReactThreeTestRenderer.create(el)
     const pieces = walk(r.scene.instance as Object3D, geos, geoList)
@@ -2705,10 +2711,8 @@ it('exports every building and car', async () => {
   const fd = openSync(`${OUT}.geos`, 'w')
   for (const g of geoList) writeSync(fd, JSON.stringify(g) + '\n')
   closeSync(fd)
-  // Where each car's driver sits (tools/interiors, which furnishes every car's cabin): CABIN fills
-  // in as the cars are drawn. None in a checkout tools/interiors/apply.mjs hasn't patched.
-  const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN ?? {}
-  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
+  if (cabins && !Object.keys(cabins).length && (!only || only === 'cars')) throw new Error("no car has a driver's seat: CABIN is empty")
+  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins: cabins ?? {}, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
   // (Two hours at most: it took 48 to 52 minutes in the publishes of 2026-12-27, a little more with
   // every new car.)
 }, 7_200_000)
