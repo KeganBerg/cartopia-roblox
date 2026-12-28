@@ -62,10 +62,10 @@ local function buildBar(root: Instance): (Frame, { [string]: any })
 	local bar = Ui.new("Frame", { Name = "CopBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(W, PILL_H), BackgroundTransparency = 1, Visible = false, ZIndex = 20, Parent = root })
 	local red = Ui.new("ImageLabel", { Name = "Red", Image = GLOW, ImageColor3 = Color3.fromHex("#ff2b3c"), ImageTransparency = 0.45, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.25, 0, 0, PILL_H / 2), Size = UDim2.fromOffset(W * 0.6, PILL_H + 36), ZIndex = 20, Parent = bar })
 	local blue = Ui.new("ImageLabel", { Name = "Blue", Image = GLOW, ImageColor3 = Color3.fromHex("#2f6bff"), ImageTransparency = 0.45, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.75, 0, 0, PILL_H / 2), Size = UDim2.fromOffset(W * 0.6, PILL_H + 36), ZIndex = 20, Parent = bar })
-	local _, face = Ui.shadowed({ Name = "Duty", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(W - 20, PILL_H), ZIndex = 21, Parent = bar }, { radius = 22, stroke = 3, drop = 4, colors = "navy" })
+	local duty, face = Ui.shadowed({ Name = "Duty", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(W - 20, PILL_H), ZIndex = 21, Parent = bar }, { radius = 22, stroke = 3, drop = 4, colors = "navy" })
 	local title = Ui.text({ Name = "Title", Text = "🚓 ON DUTY", TextSize = 24, Stroke = 3, StrokeColor = INK, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 28), ZIndex = 23, Parent = face })
 	local count = Ui.text({ Name = "Count", Text = "", TextSize = 17, Body = true, TextColor3 = Color3.fromHex("#ffe17a"), Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 20), ZIndex = 23, Parent = face })
-	local meter = Ui.new("Frame", { Name = "Meter", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, PILL_H + 10), Size = UDim2.fromOffset(W - 40, METER_H), BackgroundColor3 = Color3.fromHex("#0e1730"), BackgroundTransparency = 0.12, Visible = false, ClipsDescendants = true, ZIndex = 21, Parent = bar }, {
+	local meter = Ui.new("Frame", { Name = "Meter", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, PILL_H + 10), Size = UDim2.fromOffset(W - 20, METER_H), BackgroundColor3 = Color3.fromHex("#0e1730"), BackgroundTransparency = 0.12, Visible = false, ClipsDescendants = true, ZIndex = 21, Parent = bar }, {
 		Ui.round(),
 		Ui.stroke(3, Color3.fromHex("#0e1730")),
 	})
@@ -78,7 +78,7 @@ local function buildBar(root: Instance): (Frame, { [string]: any })
 			r:FireServer("offduty")
 		end
 	end, { radius = 14, stroke = 3, drop = 3, dark = 0.35, text = "OFF DUTY", textSize = 17, textStroke = 2, textStrokeColor = INK })
-	return bar, { red = red, blue = blue, title = title, count = count, meter = meter, fill = fill, label = label, off = off }
+	return bar, { duty = duty, red = red, blue = blue, title = title, count = count, meter = meter, fill = fill, label = label, off = off }
 end
 
 -- The ON DUTY card: what to do and what they can win.
@@ -212,7 +212,10 @@ function CopHud.make(root: Instance, ctx: any): () -> ()
 	local shownCount = -1
 	local shownBusting = false
 	local function relayout()
-		local h = PILL_H + 10 + (if shownBusting then METER_H else BTN_H)
+		local h = RacewayHud.column({ ui.duty, if shownBusting then ui.meter else ui.off })
+		for _, glow in { ui.red, ui.blue } do
+			glow.Position = UDim2.new(glow.Position.X.Scale, 0, 0, ui.duty.Position.Y.Offset + PILL_H / 2)
+		end
 		bar.Size = UDim2.fromOffset(W, h)
 		RacewayHud.layout()
 	end
