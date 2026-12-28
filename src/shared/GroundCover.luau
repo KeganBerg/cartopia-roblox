@@ -46,32 +46,33 @@ local DEEP = { summer = { "#6f9a3c", "#7aa644", "#648f36" }, spring = { "#74ab40
 local GRASS = { summer = { "#8dbf4e", "#9ccc5a", "#7cae45" }, spring = { "#94cc55", "#a5d863", "#86bd4a" }, fall = { "#b0a650", "#bfa85a", "#98a048" }, winter = { "#cfc49c", "#d9cfaa", "#bfb48d" } }
 
 -- What the ground is at (x, z), for what may grow there: its height and Landscape material, or nil
--- where nothing goes (roads and their verges, yards, downtown, water, past the world's edge).
-local function ground(x: number, z: number, season: string?, clear: number): (number?, string?)
+-- where nothing goes (roads and their verges, yards, downtown, water, past the world's edge); and
+-- how steep it is (studs up for each along).
+local function ground(x: number, z: number, season: string?, clear: number): (number?, string?, number)
 	local m = math.max(math.abs(x), math.abs(z))
 	if m < Land.INNER + 40 or m > Land.REACH - 30 or Land.cityDistance(x, z) < 20 or Land.underBridge(x, z) or Land.inRock(x, z, 4) then
-		return nil, nil
+		return nil, nil, 0
 	end
 	if RoadClear.blocked(x, z, clear + 2) then
-		return nil, nil
+		return nil, nil, 0
 	end
 	local s = Land.sample(x, z)
 	if (s.yard or 1000) < 6 + clear then
-		return nil, nil
+		return nil, nil, 0
 	end
 	if m > Land.REACH - Land.RIM and Land.camp(x, z) < 4 + clear then
-		return nil, nil
+		return nil, nil, 0
 	end
 	if m > Land.COUNTRY and Land.campTrack(x, z) < Land.TRACK_HALF + 1 + clear then
-		return nil, nil
+		return nil, nil, 0
 	end
 	if s.lake < 1 and s.h < Land.WATER then
-		return nil, nil
+		return nil, nil, 0
 	end
 	local dx = Land.sample(x + 3, z).h - s.h
 	local dz = Land.sample(x, z + 3).h - s.h
 	local slope = math.sqrt(dx * dx + dz * dz) / 3
-	return s.h, Land.material(x, z, s, slope, season)
+	return s.h, Land.material(x, z, s, slope, season), slope
 end
 
 -- The pieces round one cell (ix, iz): CELL studs square from ix * CELL, iz * CELL. `light` (phones
@@ -119,10 +120,11 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 			local r = if i == 0 then 0 elseif i < 4 then 1.3 + 1.2 * hash(seed, k + 400) else 2.8 + 2.2 * hash(seed, k + 400)
 			x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
 		end
-		local y, m = ground(x, z, season, 1)
+		local y, m, slope = ground(x, z, season, 1)
 		if y and (m == "Grass" or m == "Ground" or (winter and m == "Snow")) and clearOfBoulder(x, z) then
 			local tint = 1 + math.floor(hash(seed, g + 200) * #greens)
 			local tall = (if winter then 2.3 else 2.9) * (if i == 0 then 1 else 0.62 + 0.25 * hash(seed, k + 300))
+			y -= tall * 0.3 * slope -- (bedded in on a bank, so its lower side isn't off the ground)
 			if alone or i > 3 then
 				Nature.sprig(out, "Grass", x, y, z, tall * 0.62, seed + k * 7, if k % 3 == 0 then deeps[tint] else greens[tint])
 			elseif i == 1 and hash(seed, g + 210) < 0.5 then
@@ -139,10 +141,10 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 	local flowers = if winter then 0 elseif season == "fall" then 1 else 3
 	for k = 1, flowers do
 		local x, z = spot(40 + k)
-		local y, m = ground(x, z, season, 2)
+		local y, m, slope = ground(x, z, season, 2)
 		if y and m == "Grass" then
 			local colour = FLOWERS[1 + math.floor(hash(seed, 520 + k) * #FLOWERS)]
-			Nature.flowers(out, "Flower", x, y, z, 2.1 + 0.9 * hash(seed, 500 + k), seed + 40 + k, colour, if colour == "#ffd54f" then "#a86a1c" else "#ffc93a")
+			Nature.flowers(out, "Flower", x, y - 0.9 * slope, z, 2.1 + 0.9 * hash(seed, 500 + k), seed + 40 + k, colour, if colour == "#ffd54f" then "#a86a1c" else "#ffc93a")
 		end
 	end
 	-- 3. A patch of sunflowers now and then (summer and early autumn), facing the morning sun.
@@ -198,9 +200,9 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 	if wooded and not winter then
 		for k = 1, 2 do
 			local x, z = spot(900 + k)
-			local y, m = ground(x, z, season, 1)
+			local y, m, slope = ground(x, z, season, 1)
 			if y and m == "Grass" then
-				Nature.fern(out, "Fern", x, y, z, 1.9 + 0.8 * hash(seed, 910 + k), seed + 900 + k)
+				Nature.fern(out, "Fern", x, y - 0.7 * slope, z, 1.9 + 0.8 * hash(seed, 910 + k), seed + 900 + k)
 			end
 		end
 		if hash(seed, 950) < 0.45 then

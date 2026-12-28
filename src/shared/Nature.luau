@@ -122,6 +122,10 @@ local WINTER_GREENS = { "#5d7d52", "#55744d", "#66855a", "#5f7a4c" }
 local WINTER_SHADES = { "#3f5c3c", "#3b5638", "#466442", "#435a36" }
 local SHRUBS = { "shrubA", "shrubB", "shrubC" }
 
+-- What leaves and blades are made of: plain. (Roblox's Grass is the picture of a whole lawn, and on
+-- something this small it comes out as dark blotches: Studio, 2026-12-28.)
+local PLANT = "SmoothPlastic"
+
 -- A leafy shrub `size` studs across (an evergreen with snow on its crown in winter). One that's seen
 -- from afar ("near") has its leaves only up close ("fine", client/Farmland); past that its green mass
 -- and its snow keep its shape.
@@ -132,9 +136,9 @@ function Nature.shrub(out: { Piece }, n: string, x: number, y: number, z: number
 	local tall = size * (0.85 + 0.3 * hash(salt, 23))
 	local tint = 1 + math.floor(hash(salt, 24) * #GREENS)
 	local leaves = if lod == "near" then "fine" else lod
-	table.insert(out, Nature.piece(n, name, "core", x, y, z, size, tall, turn, (if winter then WINTER_CORES else CORES)[tint], "Grass", lod))
-	table.insert(out, Nature.piece(n, name, "leaf", x, y, z, size, tall, turn, (if winter then WINTER_GREENS else GREENS)[tint], "Grass", leaves))
-	table.insert(out, Nature.piece(n, name, "shade", x, y, z, size, tall, turn, (if winter then WINTER_SHADES else SHADES)[tint], "Grass", leaves))
+	table.insert(out, Nature.piece(n, name, "core", x, y, z, size, tall, turn, (if winter then WINTER_CORES else CORES)[tint], PLANT, lod))
+	table.insert(out, Nature.piece(n, name, "leaf", x, y, z, size, tall, turn, (if winter then WINTER_GREENS else GREENS)[tint], PLANT, leaves))
+	table.insert(out, Nature.piece(n, name, "shade", x, y, z, size, tall, turn, (if winter then WINTER_SHADES else SHADES)[tint], PLANT, leaves))
 	if winter then
 		table.insert(out, Nature.piece(n .. "Snow", name, "cap", x, y, z, size, tall, turn, Nature.SNOW, "Snow", lod))
 	end
@@ -149,8 +153,8 @@ function Nature.tuft(out: { Piece }, n: string, x: number, y: number, z: number,
 	local name = pick(TUFTS, salt, 31)
 	local turn = hash(salt, 32) * math.pi * 2
 	local across = tall * (wide or (0.85 + 0.35 * hash(salt, 33)))
-	table.insert(out, Nature.piece(n, name, "blade", x, y, z, across, tall, turn, blade, "Grass", "near"))
-	table.insert(out, Nature.piece(n, name, "deep", x, y, z, across, tall, turn, deep, "Grass", "near"))
+	table.insert(out, Nature.piece(n, name, "blade", x, y, z, across, tall, turn, blade, PLANT, "near"))
+	table.insert(out, Nature.piece(n, name, "deep", x, y, z, across, tall, turn, deep, PLANT, "near"))
 	sways(out, first, x, y, z, 1, 0)
 end
 
@@ -158,7 +162,7 @@ end
 function Nature.sprig(out: { Piece }, n: string, x: number, y: number, z: number, tall: number, salt: number, blade: string)
 	local first = #out + 1
 	local name = if hash(salt, 35) < 0.5 then "sprigA" else "sprigB"
-	table.insert(out, Nature.piece(n, name, "blade", x, y, z, tall * (0.9 + 0.4 * hash(salt, 36)), tall, hash(salt, 37) * math.pi * 2, blade, "Grass", "near"))
+	table.insert(out, Nature.piece(n, name, "blade", x, y, z, tall * (0.9 + 0.4 * hash(salt, 36)), tall, hash(salt, 37) * math.pi * 2, blade, PLANT, "near"))
 	sways(out, first, x, y, z, 1, 0)
 end
 
@@ -167,8 +171,8 @@ function Nature.weed(out: { Piece }, n: string, x: number, y: number, z: number,
 	local first = #out + 1
 	local name = if hash(salt, 45) < 0.5 then "weedA" else "weedB"
 	local turn = hash(salt, 46) * math.pi * 2
-	table.insert(out, Nature.piece(n, name, "stem", x, y, z, tall, tall, turn, stem, "Grass", "near"))
-	table.insert(out, Nature.piece(n .. "Seeds", name, "seed", x, y, z, tall, tall, turn, seeds, "Fabric", "near"))
+	table.insert(out, Nature.piece(n, name, "stem", x, y, z, tall, tall, turn, stem, PLANT, "near"))
+	table.insert(out, Nature.piece(n .. "Seeds", name, "seed", x, y, z, tall, tall, turn, seeds, PLANT, "near"))
 	sways(out, first, x, y, z, 0.9, 0)
 end
 
@@ -178,8 +182,8 @@ function Nature.fern(out: { Piece }, n: string, x: number, y: number, z: number,
 	local name = if hash(salt, 41) < 0.5 then "fernA" else "fernB"
 	local turn = hash(salt, 42) * math.pi * 2
 	local tall = size * (0.9 + 0.3 * hash(salt, 43))
-	table.insert(out, Nature.piece(n, name, "blade", x, y, z, size, tall, turn, "#5c9a3f", "Grass", "near"))
-	table.insert(out, Nature.piece(n, name, "deep", x, y, z, size, tall, turn, "#3f7a32", "Grass", "near"))
+	table.insert(out, Nature.piece(n, name, "blade", x, y, z, size, tall, turn, "#5c9a3f", PLANT, "near"))
+	table.insert(out, Nature.piece(n, name, "deep", x, y, z, size, tall, turn, "#3f7a32", PLANT, "near"))
 	sways(out, first, x, y, z, 0.4, size * 0.15)
 end
 
@@ -189,7 +193,7 @@ function Nature.flowers(out: { Piece }, n: string, x: number, y: number, z: numb
 	local name = if hash(salt, 51) < 0.5 then "flowerA" else "flowerB"
 	local turn = hash(salt, 52) * math.pi * 2
 	local tall = size * (0.85 + 0.3 * hash(salt, 53))
-	table.insert(out, Nature.piece(n .. "Stems", name, "stem", x, y, z, size, tall, turn, "#5f9438", "Grass", "near"))
+	table.insert(out, Nature.piece(n .. "Stems", name, "stem", x, y, z, size, tall, turn, "#5f9438", PLANT, "near"))
 	table.insert(out, Nature.piece(n, name, "petal", x, y, z, size, tall, turn, petal, "SmoothPlastic", "near"))
 	table.insert(out, Nature.piece(n .. "Hearts", name, "heart", x, y, z, size, tall, turn, heart, "SmoothPlastic", "near"))
 	sways(out, first, x, y, z, 0.3, size * 0.35)
