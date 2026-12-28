@@ -113,7 +113,7 @@ function ModShop.draw(parent: Instance, ctx: any, car: any, trying: string?, set
 	})
 	for i, x in slots do
 		local on = x.id == slot
-		local t = Ui.new("TextButton", { Name = x.id, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(30, 48), BackgroundColor3 = if on then Color3.fromHex("#fff3d6") else Ui.WHITE, ZIndex = 3, Parent = tabs }, {
+		local t = Ui.new("TextButton", { Name = x.id, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(30, 48), BackgroundColor3 = if on then Ui.GILT else Ui.WHITE, ZIndex = 3, Parent = tabs }, {
 			Ui.corner(11),
 			Ui.stroke(if on then 3 else 2, if on then Color3.fromHex("#ff9f1a") else Kit.CARD_EDGE),
 		})

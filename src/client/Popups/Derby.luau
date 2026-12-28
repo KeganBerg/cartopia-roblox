@@ -389,7 +389,7 @@ function Popup.goals(ctx: any)
 	Ui.gradient(RUST[1], RUST[2]).Parent = face
 	Ui.text({ Text = "DERBY GOALS", TextSize = 36, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 40), TextColor3 = AMBER, Stroke = 3, Shadow = 3, ZIndex = 46, Parent = face })
 	local stats = `🏁 {rec.wins} wins   💥 {rec.wrecks} wrecks`
-	Ui.text({ Text = stats, TextSize = 18, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 24), TextColor3 = Color3.fromHex("#f0dcc8"), ZIndex = 46, Parent = face })
+	Ui.text({ Text = stats, TextSize = 18, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 24), TextColor3 = Ui.WHITE, ZIndex = 46, Parent = face })
 	local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
 	for i, m in Rules.MILESTONES do
 		local y = 92 + (i - 1) * (ROW + 8)

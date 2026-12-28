@@ -66,7 +66,7 @@ function World.draw(page: Frame, ctx: any, api: any)
 	-- The gate: the reputation title that opens the tour (.wt-gate).
 	if not open then
 		local need = reputation.REP_TITLES[wt.WORLD_TOUR_REP + 1]
-		local gate = Ui.new("Frame", { Name = "Gate", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Color3.fromHex("#fff4d6"), Parent = list }, { Ui.corner(12) })
+		local gate = Ui.new("Frame", { Name = "Gate", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Ui.PICK, Parent = list }, { Ui.corner(12) })
 		Ui.text({ Text = `🔒 {need.icon} {need.name}   {Ui.commas(r.toNext)} rep to go`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Parent = gate })
 	end
 
@@ -89,7 +89,7 @@ function World.draw(page: Frame, ctx: any, api: any)
 				api.start("world", idx)
 			end else nil, 15)
 		elseif nextOne and open then
-			Ui.buy(at, `🏁 {api.money(wt.worldPrize(idx, true))}  ⛽{data.RACE_FUEL}`, "green", function()
+			Ui.buy(at, `RACE   {api.money(wt.worldPrize(idx, true))}   ⛽ {data.RACE_FUEL}`, "green", function()
 				api.start("world", idx)
 			end, 15)
 		else

@@ -21,8 +21,11 @@ local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
 local CarStand = require(script.Parent.Parent.CarStand)
 local DragStrip = require(script.Parent.Parent.DragStrip)
+local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
+-- What a won series opens (server: an "arcade:" crate, game/cups freeCrateOf).
+local CRATE = "gold"
 local Boss = {}
 Boss.id = "boss"
 Boss.title = "Weekly Boss"
@@ -154,11 +157,14 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 	local nameL = Ui.text({ Text = `{b.icon} {b.name}`, TextSize = 30, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 38), Stroke = 3, Shadow = 3, Parent = banner })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 30, MinTextSize = 16, Parent = nameL })
 	Ui.text({ Text = string.upper(b.title), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = col:Lerp(Ui.WHITE, 0.4), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 74), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
-	local pic = Thumb.car(car.id, UDim2.new(1, -20, 0, 140), { color = b.color })
+	-- (As tall as the banner has room for between the title and the words.)
+	local pageW, pageH = api.measure(page)
+	local picH = math.clamp(pageH - 230, 140, 250)
+	local pic = Thumb.car(car.id, UDim2.new(1, -20, 0, picH), { color = b.color })
 	pic.Position = UDim2.fromOffset(10, 100)
 	-- (Small enough that its painted slot stays inside the banner and clear of the boss's words.)
-	CarStand.put(pic, banner, { aspect = 2, fill = 0.7, slot = true })
-	Ui.text({ Text = `“{if info.slain then b.beaten else table.concat(b.intro, " ")}”`, Body = true, Weight = "heavy", TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 250), Size = UDim2.new(1, -28, 0, 64), Parent = banner })
+	CarStand.put(pic, banner, { aspect = (pageW * 0.4 - 26) / picH, fill = 0.7, slot = true })
+	Ui.text({ Text = `“{if info.slain then b.beaten else table.concat(b.intro, " ")}”`, Body = true, Weight = "heavy", TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 110 + picH), Size = UDim2.new(1, -28, 0, 64), Parent = banner })
 	local chipT = `{car.name}{if skill then `  {skill.icon} {skill.name}` else ""}`
 	local c = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 26), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.45, Parent = banner }, { Ui.corner(12) })
 	Ui.text({ Text = chipT, Body = true, Weight = "heavy", TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -12, 1, 0), Position = UDim2.fromOffset(6, 0), Parent = c })
@@ -194,15 +200,39 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 
 	-- The prize.
 	local got = info.slain
-	local reward = Ui.new("Frame", { Name = "Reward", Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 78), BackgroundColor3 = if got then Color3.fromHex("#e8f5e9") else Color3.fromHex("#fff8e1"), Parent = right }, {
+	local reward = Ui.new("Frame", { Name = "Reward", Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = if got then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = right }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, if got then GREEN else Color3.fromHex("#ffb300")),
 	})
 	Ui.text({ Text = if got then `✔ Beaten this week   👹 {Bosses.TITLE}` else `👑 Beat {b.name} to win`, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 24), Parent = reward })
-	Ui.text({ Text = if got then `New boss in {trial.shortLeft(info.leftMs)}   race again for a faster time` else table.concat({ prizeText(info.prize), `👹 {Bosses.TITLE} title` }, if prizeText(info.prize) ~= "" then "   " else ""), Body = true, Weight = "heavy", TextSize = 14, TextWrapped = true, TextColor3 = if got then Ui.MUTED else Color3.fromHex("#e65100"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 36), Parent = reward })
+	if got then
+		Ui.text({ Text = `New boss in {trial.shortLeft(info.leftMs)}   race again for a faster time`, Body = true, Weight = "heavy", TextSize = 14, TextWrapped = true, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 36), Parent = reward })
+	else
+		-- Each thing it pays, by its own picture: the coins, the gems, the real Gold Crate, the title.
+		local row = Ui.new("Frame", { Name = "Prizes", Position = UDim2.fromOffset(12, 38), Size = UDim2.new(1, -24, 0, 50), BackgroundTransparency = 1, Parent = reward }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 18), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		local function prize(order: number, kind: string, icon: string, words: string)
+			local w = math.ceil(Ui.textWidth(words, 17)) + 4
+			local f = Ui.new("Frame", { Name = kind, LayoutOrder = order, Size = UDim2.fromOffset(48 + w, 50), BackgroundTransparency = 1, Parent = row })
+			RewardPic.draw(kind, icon, f, if string.find(kind, "crate", 1, true) then 48 else 38, UDim2.fromOffset(21, 25), 2)
+			Ui.text({ Text = words, TextSize = 17, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(0, w, 1, 0), Parent = f })
+		end
+		local p = info.prize
+		if (p.coins or 0) > 0 then
+			prize(1, "coin", "💰", Ui.commas(p.coins))
+		end
+		if (p.bucks or 0) > 0 then
+			prize(2, "bucks", "💎", tostring(p.bucks))
+		end
+		if (p.crates or 0) > 0 then
+			prize(3, `crate:{CRATE}`, "📦", `×{p.crates}`)
+		end
+		prize(4, "title", "👹", Bosses.TITLE)
+	end
 
 	-- The board: the week's fastest boss beats.
-	local boardF = Ui.new("Frame", { Name = "Board", Position = UDim2.fromOffset(0, 168), Size = UDim2.new(1, 0, 1, -168), BackgroundColor3 = Ui.WHITE, Parent = right }, {
+	local boardF = Ui.new("Frame", { Name = "Board", Position = UDim2.fromOffset(0, 186), Size = UDim2.new(1, 0, 1, -186), BackgroundColor3 = Ui.WHITE, Parent = right }, {
 		Ui.corner(14),
 		Ui.stroke(2, Ui.LINE),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 8) }),
@@ -211,11 +241,12 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 	Ui.text({ Text = "⚡ Fastest boss beats this week", LayoutOrder = 0, TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 22), Parent = boardF })
 	local bd = info.board
 	if not bd or #bd.top == 0 then
-		Ui.text({ Text = "Nobody has beaten the boss yet. Be the first!", LayoutOrder = 1, Body = true, TextSize = 14, TextWrapped = true, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 36), Parent = boardF })
+		-- (In the middle of the empty board.)
+		Ui.text({ Name = "Empty", Text = "Nobody has beaten the boss yet.\nBe the first!", LayoutOrder = 1, Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 1, -40), Parent = boardF })
 	else
 		for i, r in bd.top do
 			local mine = r.owner == me
-			local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Color3.fromHex("#fff8e1"), BackgroundTransparency = if mine then 0 else 1, Parent = boardF }, { Ui.corner(6) })
+			local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Ui.PICK, BackgroundTransparency = if mine then 0 else 1, Parent = boardF }, { Ui.corner(6) })
 			Ui.text({ Text = `{MEDAL[r.place] or `#{r.place}`}  {r.town or "A town"}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -90, 1, 0), Parent = row })
 			Ui.text({ Text = string.format("%.3fs", r.t), TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.fromOffset(84, 24), Parent = row })
 		end

@@ -44,7 +44,7 @@ UIMotion.Timing = {
 	release = 0.14,
 	hover = 0.15, -- a light under the mouse, in and out
 	pop = 0.3, -- unlockPop: 0 -> overshoot -> 100%
-	bump = 0.22, -- count-bump: from 135% back to 100%
+	bump = 0.45, -- a changed number's light, back to its own colour
 	shake = 0.3, -- pitShake: 5px left and right
 	title = 0.26, -- a menu's title pops in from 80% (Back)
 	card = 0.22, -- a menu's cards grow in from 88%, one after another (Quint Out)
@@ -643,14 +643,46 @@ function UIMotion.pop(gui, sfxName)
 	tween(s, UIMotion.Timing.pop, Enum.EasingStyle.Back, OUT, { Scale = 1 })
 end
 
--- A number that just changed (coins, gems, fuel): a quick swell back to size (count-bump).
+-- A number that just changed (coins, gems, fuel): it lights up and settles back to its own colour.
+-- (It used to swell to 135%: Roblox draws words at whole sizes only, so it shrank back in steps.)
+-- Anything else hops up and back.
+local LIT, LIT_PALE = Color3.new(1, 1, 1), Color3.fromHex("#ffd54f")
+local litAt: { [any]: number } = {}
 function UIMotion.bump(gui)
 	if reducedMotion() then
 		return
 	end
-	local s = scaleOf(gui)
-	s.Scale = 1.35
-	tween(s, UIMotion.Timing.bump, Enum.EasingStyle.Quad, OUT, { Scale = 1 })
+	local time = UIMotion.Timing.bump
+	if gui:IsA("TextLabel") or gui:IsA("TextButton") then
+		local face = gui:FindFirstChild("Face")
+		local words = if face and face:IsA("TextLabel") then face else gui
+		local own = words:GetAttribute("UIMotionLit")
+		if typeof(own) ~= "Color3" then
+			own = words.TextColor3
+			words:SetAttribute("UIMotionLit", own)
+		end
+		words.TextColor3 = if math.min(own.R, own.G, own.B) > 0.8 then LIT_PALE else LIT
+		local t = os.clock()
+		litAt[words] = t
+		tween(words, time, Enum.EasingStyle.Sine, OUT, { TextColor3 = own })
+		-- (Lit again before it settled: its own colour is still the one remembered.)
+		task.delay(time + 0.05, function()
+			if litAt[words] == t then
+				litAt[words] = nil
+				words:SetAttribute("UIMotionLit", nil)
+			end
+		end)
+		return
+	end
+	local parent = gui.Parent
+	if not parent or parent:FindFirstChildWhichIsA("UIGridStyleLayout") then
+		return
+	end
+	local home = homeOf(gui)
+	task.spawn(function()
+		tween(gui, time * 0.35, Enum.EasingStyle.Sine, OUT, { Position = home - UDim2.fromOffset(0, 6) }).Completed:Wait()
+		tween(gui, time * 0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, { Position = home })
+	end)
 end
 
 -- "Can't do that": a short side-to-side shake with the error sound (pitShake).

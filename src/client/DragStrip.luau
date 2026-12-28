@@ -345,7 +345,7 @@ local function placeCar(model: string, job: Paint.Job, hat: any, mods: { string 
 end
 
 local function money(n: number): string
-	return `${Ui.commas(n)}`
+	return `🪙 {Ui.commas(n)}`
 end
 
 -- A button on the result card: its words, its colour, and what it does once the race screen
@@ -817,7 +817,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		y += 30
 		local coins = res.coins or 0
 		-- (No coins line on a race that pays none, the weekly boss's.)
-		local loot = if coins < 0 then `💸 -{money(-coins)}` elseif coins > 0 then `💵 +{money(coins)}` else ""
+		local loot = if coins < 0 then `-{money(-coins)}` elseif coins > 0 then `+{money(coins)}` else ""
 		if (res.bucks or 0) > 0 then
 			loot ..= `   💎 +{res.bucks}`
 		end
@@ -843,7 +843,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 					name = p.name
 				end
 			end
-			local row = Ui.new("Frame", { Name = "PaintPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(300, 34), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
+			local row = Ui.new("Frame", { Name = "PaintPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(300, 34), BackgroundColor3 = Ui.WHITE, Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
 			Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex(res.paint), Parent = row }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 			Ui.text({ Text = `{name} unlocked`, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -50, 1, 0), Parent = row })
 			y += 44

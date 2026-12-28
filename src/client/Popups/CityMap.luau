@@ -63,10 +63,10 @@ CityMapUi.stars = nil :: (() -> { Vector3 })?
 -- The map's colours: light streets between blocks tinted by their part of town, darker buildings.
 local LAND = "#d3e1c6"
 local STREET = "#f6f7f9"
-local BLOCK = { downtown = "#b8c4d6", market = "#ecd2ad", old = "#e3c2b2", mixed = "#cfd4db" }
+local BLOCK = { downtown = "#b8c4d6", market = "#ffc98a", old = "#e3c2b2", mixed = "#cfd4db" }
 local BUILDING = { downtown = "#7489a8", market = "#dc9f5c", old = "#c4806a", mixed = "#9aa5b4" }
 local PARK = "#a7d98b"
-local PLAZA = "#f1e8d4"
+local PLAZA = "#e3e8ef"
 local ARENA = "#6e7d8b"
 local TRACK = "#3b4451"
 local INFIELD = "#93cf78"

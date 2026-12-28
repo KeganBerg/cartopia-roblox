@@ -269,7 +269,7 @@ function Cases.boardCard(ctx: any)
 	local frame = Ui.new("Frame", { Name = "Cork", Position = UDim2.fromOffset(22, 71), Size = UDim2.fromOffset(bw, bh), BackgroundColor3 = Color3.fromHex("#c49a63"), Parent = c.face }, {
 		Ui.corner(6),
 		Ui.stroke(8, Color3.fromHex("#7a5230")),
-		Ui.gradient("#ffffff", "#e6d9c8"),
+		Ui.gradient("#ffffff", "#dcdcdc"),
 	})
 	local tick = Art.board(canvas(frame, 0, 0, B.w, B.h, k), { view = v, now = now, power = Cases.power() }, function(n: number)
 		play("click")
@@ -483,7 +483,7 @@ function Cases.wordCard(ctx: any, preset: { number }?)
 	local slots: { TextLabel } = {}
 	local draw: () -> ()
 	for i = 1, n do
-		local b = Ui.new("TextButton", { Name = `Slot{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(x0 + (i - 1) * (SL + GAP), 68), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = Color3.fromHex("#e4d6b4"), Parent = c.face }, { Ui.corner(12), Ui.stroke(3, INK) })
+		local b = Ui.new("TextButton", { Name = `Slot{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(x0 + (i - 1) * (SL + GAP), 68), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = Color3.fromHex("#d3deec"), Parent = c.face }, { Ui.corner(12), Ui.stroke(3, INK) })
 		slots[i] = Ui.text({ Name = "Letter", Text = "", TextSize = 46, TextColor3 = Color3.fromHex("#8c1c1c"), Size = UDim2.fromScale(1, 1), Parent = b })
 		b.Activated:Connect(function()
 			if picked[i] then
@@ -502,7 +502,7 @@ function Cases.wordCard(ctx: any, preset: { number }?)
 	for k = 1, LineZero.STATIONS do
 		local col, row = (k - 1) // 5, (k - 1) % 5
 		local x, y = 24 + col * (CW + 12), 188 + row * RH
-		local b = Ui.new("TextButton", { Name = `Row{k}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(CW, RH - 8), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#c6b88f")) })
+		local b = Ui.new("TextButton", { Name = `Row{k}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(CW, RH - 8), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#a9bfdd")) })
 		local tile = Ui.new("Frame", { Name = "Tile", Position = UDim2.fromOffset(5, 4), Size = UDim2.fromOffset(RH - 16, RH - 16), BackgroundColor3 = Color3.fromHex(if (letters[k] or "") ~= "" then "#8c1c1c" else "#b9bcc2"), Parent = b }, { Ui.corner(8) })
 		Ui.text({ Name = "Letter", Text = if (letters[k] or "") ~= "" then letters[k] else "?", TextSize = 27, TextColor3 = WHITE, Size = UDim2.fromScale(1, 1), Parent = tile })
 		local name = Ui.text({ Text = if stations[k] then stations[k].name else "", Body = true, TextSize = 23, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 2), Size = UDim2.new(1, -150, 1, 0), Parent = b })
@@ -621,7 +621,7 @@ function Cases.photoCard(ctx: any, k: number)
 	local c = card(ctx, W, H)
 	title(c, LineZero.CLUES[k].name)
 	local PW, PH = 520, 352
-	local print = Ui.new("Frame", { Name = "Print", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(PW, PH), BackgroundColor3 = Color3.fromHex("#fbf7ea"), Rotation = 0, Parent = c.face }, { Ui.corner(4), Ui.stroke(2, Color3.fromHex("#cdbf98")) })
+	local print = Ui.new("Frame", { Name = "Print", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(PW, PH), BackgroundColor3 = Ui.WHITE, Rotation = 0, Parent = c.face }, { Ui.corner(4), Ui.stroke(2, Color3.fromHex("#a9bfdd")) })
 	if k == 3 then
 		Art.photo(print, 3, PW - 28, PH - 66).Position = UDim2.fromOffset(14, 14)
 	else
@@ -736,12 +736,12 @@ function Cases.gateCard(ctx: any, onTry: (code: string) -> (), preset: { number 
 		local got = v.solved[k] == true
 		local size = Art.LEFT[k]
 		local s = 122 / size.w
-		local tile = Ui.new("Frame", { Name = "Item", Position = UDim2.fromOffset(x, 68), Size = UDim2.fromOffset(DW, 122), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(14), Ui.stroke(3, Color3.fromHex(if got then "#5f9a7b" else "#b9b3a2")) })
+		local tile = Ui.new("Frame", { Name = "Item", Position = UDim2.fromOffset(x, 68), Size = UDim2.fromOffset(DW, 122), BackgroundColor3 = WHITE, Parent = c.face }, { Ui.corner(14), Ui.stroke(3, Color3.fromHex(if got then "#5f9a7b" else "#9fb0c6")) })
 		if got then
 			local art = canvas(tile, 7, 8 + (74 - size.h * s) / 2, size.w, size.h, s)
 			Art.evidence(art, k, 0, 0)
 		else
-			Ui.text({ Text = "?", TextSize = 56, TextColor3 = Color3.fromHex("#b9b3a2"), Position = UDim2.fromOffset(0, 10), Size = UDim2.fromOffset(DW, 70), Parent = tile })
+			Ui.text({ Text = "?", TextSize = 56, TextColor3 = Color3.fromHex("#9fb0c6"), Position = UDim2.fromOffset(0, 10), Size = UDim2.fromOffset(DW, 70), Parent = tile })
 		end
 		local says = Ui.text({ Name = "Points", Text = if got and points then Station.says(k, points[k]) elseif got then "Found" else LineZero.CLUES[k].name, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(4, 82), Size = UDim2.new(1, -8, 0, 38), Parent = tile })
 		says.TextScaled = true
@@ -836,7 +836,7 @@ function Cases.phoneCard(ctx: any, call: any?, preset: { number }?)
 	local x0 = (W - n * SL - (n - 1) * GAP) / 2
 	local slots: { { f: Frame, l: TextLabel } } = {}
 	for i = 1, n do
-		local f = Ui.new("Frame", { Name = `Note{i}`, Position = UDim2.fromOffset(x0 + (i - 1) * (SL + GAP), 76), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = Color3.fromHex("#e4d6b4"), Parent = c.face }, { Ui.round(), Ui.stroke(3, INK) })
+		local f = Ui.new("Frame", { Name = `Note{i}`, Position = UDim2.fromOffset(x0 + (i - 1) * (SL + GAP), 76), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = Color3.fromHex("#d3deec"), Parent = c.face }, { Ui.round(), Ui.stroke(3, INK) })
 		slots[i] = { f = f, l = Ui.text({ Text = if i <= heard then "♪" else "", TextSize = 28, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = f }) }
 	end
 
@@ -927,7 +927,7 @@ function Cases.phoneCard(ctx: any, call: any?, preset: { number }?)
 	local function draw()
 		for i, s in slots do
 			local k = played[i]
-			s.f.BackgroundColor3 = if k then Color3.fromHex(LineZero.KEYS[k].colour) else Color3.fromHex("#e4d6b4")
+			s.f.BackgroundColor3 = if k then Color3.fromHex(LineZero.KEYS[k].colour) else Color3.fromHex("#d3deec")
 			s.l.TextColor3 = if k then WHITE else INK
 		end
 	end
@@ -1402,7 +1402,7 @@ function Cases.newClue(root: Instance, ctx: any, k: number): Frame
 	local shadow, face = Ui.shadowed({ Name = "CaseCard", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(W, H), Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
 	-- (The clue's own photo.)
 	local ph = H - 24
-	local pic = Ui.new("Frame", { Name = "Photo", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(ph + 14, ph), BackgroundColor3 = Color3.fromHex("#f6f3ea"), ZIndex = 21, Parent = face }, { Ui.corner(6) })
+	local pic = Ui.new("Frame", { Name = "Photo", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(ph + 14, ph), BackgroundColor3 = Ui.WHITE, ZIndex = 21, Parent = face }, { Ui.corner(6) })
 	local inner = Ui.new("Frame", { Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(ph + 4, ph - 10), BackgroundTransparency = 1, ZIndex = 22, Parent = pic })
 	if opening then
 		inner.ClipsDescendants = true

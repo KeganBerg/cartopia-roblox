@@ -43,7 +43,7 @@ Ui.COLORS.loginDone = Ui.COLORS.loginDone or { "#8ef05c", "#2fae35" }
 Ui.COLORS.loginToday = Ui.COLORS.loginToday or { "#ffe066", "#ffb300" }
 Ui.COLORS.loginLater = Ui.COLORS.loginLater or { "#ffffff", "#dfe7f3" }
 Ui.COLORS.loginBig = Ui.COLORS.loginBig or { "#c08bff", "#6a2cff" }
-Ui.COLORS.loginTomorrow = Ui.COLORS.loginTomorrow or { "#fff6d0", "#ffd45a" }
+Ui.COLORS.loginTomorrow = Ui.COLORS.loginTomorrow or { "#ffec8a", "#ffd45a" }
 Ui.COLORS.loginTodayDone = Ui.COLORS.loginTodayDone or { "#effbea", "#cdeec4" }
 
 -- The server's clock (the preview harness can pin it).
@@ -153,8 +153,9 @@ function Login.open(ctx: any, arg: any?): Instance
 	local shield = Ui.new("TextButton", { Name = "Shield", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0, 28), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = Ui.WHITE, Parent = top }, {
 		Ui.round(),
 		Ui.stroke(3, INK),
-		Ui.gradient("#fff3c4", "#ffc23a"),
 	})
+	local shieldFill = Ui.gradient("#ffe97a", "#ffc23a")
+	shieldFill.Parent = shield
 	local shieldIcon = Ui.text({ Name = "Icon", Text = "🛡️", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = shield })
 	-- Luckiest Guy stands its capitals ~15% of the line above the middle (shared/SignText), so the
 	-- line drops 4px to sit level with the shield's middle and the streak bar.
@@ -357,7 +358,7 @@ function Login.open(ctx: any, arg: any?): Instance
 			local badge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(104, 104), BackgroundColor3 = Ui.WHITE, ZIndex = 32, Parent = card }, {
 				Ui.round(),
 				Ui.stroke(4, INK),
-				Ui.gradient("#fff3c4", "#ff9a1a"),
+				Ui.gradient("#ffe97a", "#ff9a1a"),
 			})
 			Ui.text({ Text = "🛡️", TextSize = 60, Size = UDim2.fromScale(1, 1), ZIndex = 33, Parent = badge })
 			if Motion.live() then
@@ -388,7 +389,7 @@ function Login.open(ctx: any, arg: any?): Instance
 			})
 			list:SetAttribute("Flat", true)
 			for k, it in rows do
-				local line = Ui.new("Frame", { Name = `Row{k}`, LayoutOrder = k, Size = UDim2.new(1, 0, 0, 84), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 32, Parent = list }, {
+				local line = Ui.new("Frame", { Name = `Row{k}`, LayoutOrder = k, Size = UDim2.new(1, 0, 0, 84), BackgroundColor3 = Ui.WHITE, ZIndex = 32, Parent = list }, {
 					Ui.corner(18),
 					Ui.stroke(3, Color3.fromHex("#ffc94a")),
 				})
@@ -524,9 +525,9 @@ function Login.open(ctx: any, arg: any?): Instance
 		local today = Shared.dayOf(Login.now())
 		local v = Shared.view(rec, today)
 		Ui.setText(streak, if v.run >= 2 then `🔥 {v.run} DAYS IN A ROW` elseif v.run == 1 then "🔥 1 DAY" else "🔥 START YOUR STREAK!")
-		-- The shield: bright while this week's is free, faded once spent.
+		-- The shield: gold while this week's is free, grey once spent.
 		local free = Shared.shieldFree(rec, today) or v.saved
-		shield.BackgroundTransparency = if free then 0 else 0.6
+		shieldFill.Color = if free then Ui.seq("#ffe97a", "#ffc23a") else Ui.seq("#dfe7f2", "#c3d0e1")
 		shieldIcon.TextTransparency = if free then 0 else 0.6
 		drawBar(rec, if v.claimed then rec.run else v.run)
 		-- Tomorrow's card once today's is claimed (not after Day 7: tomorrow starts the week again).

@@ -81,10 +81,13 @@ local function holder(): Folder
 end
 
 local function trials(e: { [string]: any })
-	pcall(function()
+	local ok, err = pcall(function()
 		local T = require(script.Parent.Trials) :: any
 		T._event(e)
 	end)
+	if not ok then
+		warn("AfterDarkRace: the race guide:", err)
+	end
 end
 
 -- ---- The rival's car ------------------------------------------------------------------------------
@@ -255,10 +258,17 @@ local WHY_NO = {
 local WHY_CANCEL = {
 	["false"] = "You left the box before GO! Stop in it and race again",
 	car = "Race off: you left your car",
-	lost = "Race off: follow the rings",
+	lost = "Race off: go through the gates",
 	warp = "Race off",
 	quit = "You left the race",
 }
+
+-- (Driven through checkpoint i, as this device saw it: server/RacePasses.)
+local function pass(i: number, at: number)
+	if remote then
+		remote:FireServer("pass", i, at)
+	end
+end
 
 local function quit()
 	if remote then
@@ -298,7 +308,7 @@ local function onEvent(e: any)
 			end)
 		end
 		local rv = ADR.RIVALS[ix]
-		trials({ op = "count", route = `afterdark:{e.id}`, info = { name = `vs {rv.name}`, color = rv.glow, quit = quit }, points = r.cps, goAt = e.goAt })
+		trials({ op = "count", route = `afterdark:{e.id}`, info = { name = `vs {rv.name}`, color = rv.glow, quit = quit, radius = SR.RADIUS, pass = pass }, points = r.cps, goAt = e.goAt })
 		sfx("unlock")
 	elseif e.op == "cp" then
 		trials({ op = "cp", i = e.i })

@@ -34,6 +34,7 @@ local KartWorld = require(script.Parent.KartWorld)
 local kartNet = require(Game.lib_kartNet) :: any
 local RaceMusic = require(script.Parent.Sounds.Race)
 local Sfx = require(script.Parent.Sounds.Sfx)
+local Kit = require(script.Parent.Popups.Kit)
 
 local KartRun = {}
 
@@ -137,17 +138,19 @@ function KartRun.start(ctx: any, kind: string, which: any, back: string): boolea
 		return false
 	end
 	starting = true
+	Kit.starting = true
 	local ok, res = Remote.race("kartStart", { kind = kind, which = which })
 	starting = false
+	Kit.starting = false
 	if not ok then
 		return false
 	end
 	ctx.close()
 	KartRun.run(ctx, res, function()
-		ctx.open("race", back)
+		Kit.backToMenu(ctx, "race", back)
 	end, function(nk: string, nw: any)
 		if not KartRun.start(ctx, nk, nw, back) then
-			ctx.open("race", back)
+			Kit.backToMenu(ctx, "race", back)
 		end
 	end)
 	return true
@@ -426,7 +429,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		slot.Position = UDim2.new(0.5, 0, 0, 54)
 	end
 	local charge = Ui.new("Frame", { Name = "Charge", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.66), Size = UDim2.fromOffset(120, 10), BackgroundColor3 = hex("#0a1428"), BackgroundTransparency = 0.5, ClipsDescendants = true, Visible = false, Parent = screen }, { Ui.corner(5) })
-	local chargeFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = hex("#fff59d"), BorderSizePixel = 0, Parent = charge }, { Ui.corner(5) })
+	local chargeFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = hex("#ffee58"), BorderSizePixel = 0, Parent = charge }, { Ui.corner(5) })
 	local wrongWay = Ui.new("Frame", { Name = "WrongWay", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.34), Size = UDim2.fromOffset(math.ceil(Ui.textWidth("↩ WRONG WAY", 28)) + 44, 52), BackgroundColor3 = hex("#d50000"), Visible = false, Parent = screen }, { Ui.corner(14) })
 	Ui.text({ Text = "↩ WRONG WAY", TextSize = 28, Size = UDim2.fromScale(1, 1), Parent = wrongWay })
 	local flash = Ui.text({ Name = "Flash", Text = "", TextSize = 64, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.26), Size = UDim2.new(1, 0, 0, 76), Stroke = 2, StrokeTransparency = 0.7, Shadow = 5, ShadowColor = Ui.BLACK, ShadowTransparency = 0.6, Parent = screen })
@@ -637,7 +640,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 					again("gp", started.series)
 				end }
 			elseif g.round == started.round + 1 and series then
-				return { text = `▶ Race {g.round + 1}   ${Ui.commas(data.gpReward(series, g.round))}`, go = function()
+				return { text = `▶ Race {g.round + 1}   🪙 {Ui.commas(data.gpReward(series, g.round))}`, go = function()
 					again("gp", started.series)
 				end }
 			end
@@ -694,7 +697,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		for n, i in ids do
 			local k = race.karts[i]
 			local mine = i == me
-			local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, (n - 1) * 22), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = if mine then hex("#fff3e0") else hex("#f1f4f6"), BackgroundTransparency = if mine or n % 2 == 1 then 0 else 1, ZIndex = 41, Parent = list }, { Ui.corner(8) })
+			local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, (n - 1) * 22), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = if mine then Ui.PICK else hex("#f1f4f6"), BackgroundTransparency = if mine or n % 2 == 1 then 0 else 1, ZIndex = 41, Parent = list }, { Ui.corner(8) })
 			Ui.text({ Text = ord(n), Body = true, Weight = if mine then "heavy" else nil, TextSize = 14, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(40, 22), ZIndex = 41, Parent = row })
 			Ui.text({ Text = if mine then "You" else field[i].name, Body = true, Weight = if mine then "heavy" else nil, TextSize = 14, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -120, 1, 0), ZIndex = 41, Parent = row })
 			Ui.text({ Text = if k.done ~= nil then fmt(k.done) else "—", Body = true, TextSize = 13, TextColor3 = hex("#607d8b"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.fromOffset(70, 22), ZIndex = 41, Parent = row })
@@ -705,17 +708,17 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 			y += 42
 		elseif live then
 			-- The server's places among the players (LiveKartParty.tsx kt-verdict), once settled.
-			local text = if verdict then `{if verdict.place == 1 then "🏆 " else ""}{ord(verdict.place)} / {verdict.of}   🪙 +${Ui.commas(verdict.coins or 0)}` else "⏳ 🏁"
+			local text = if verdict then `{if verdict.place == 1 then "🏆 " else ""}{ord(verdict.place)} / {verdict.of}   🪙 +{Ui.commas(verdict.coins or 0)}` else "⏳ 🏁"
 			local w = math.ceil(Ui.textWidth(text, 18)) + 26
-			local pill = Ui.new("Frame", { Name = "Verdict", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 28), BackgroundColor3 = hex(if verdict and verdict.place == 1 then "#fff3c4" else "#e8eef4"), ZIndex = 41, Parent = card }, { Ui.round() })
+			local pill = Ui.new("Frame", { Name = "Verdict", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 28), BackgroundColor3 = hex(if verdict and verdict.place == 1 then "#ffe07a" else "#e8eef4"), ZIndex = 41, Parent = card }, { Ui.round() })
 			Ui.text({ Text = text, TextSize = 18, TextColor3 = INK, Size = UDim2.fromScale(1, 1), ZIndex = 41, Parent = pill })
 			y += 38
 		else
 			-- The prize: all of it for a win, the place's share otherwise (Kart.tsx's pay line).
 			local prize = started.prize
-			local text = if won then `🪙 +${Ui.commas(prize)}` else `🪙 +${Ui.commas(math.floor(prize * boosts.placeShare(finishPlace, #field) + 0.5))}`
+			local text = if won then `🪙 +{Ui.commas(prize)}` else `🪙 +{Ui.commas(math.floor(prize * boosts.placeShare(finishPlace, #field) + 0.5))}`
 			local w = math.ceil(Ui.textWidth(text, 18)) + 26
-			local pill = Ui.new("Frame", { Name = "Pay", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 28), BackgroundColor3 = hex("#fff3c4"), ZIndex = 41, Parent = card }, { Ui.round() })
+			local pill = Ui.new("Frame", { Name = "Pay", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 28), BackgroundColor3 = hex("#ffe07a"), ZIndex = 41, Parent = card }, { Ui.round() })
 			Ui.text({ Text = text, TextSize = 18, TextColor3 = INK, Size = UDim2.fromScale(1, 1), ZIndex = 41, Parent = pill })
 			y += 38
 		end
@@ -1012,7 +1015,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 			local fx = v.fx
 			local back = -K.KART_LEN * LOOK / 2 - 0.05
 			local sparking = k.drift ~= 0 and k.charge > K.DRIFT_BLUE * 0.6 and not k.air
-			local sparkColor = hex(if k.charge >= K.DRIFT_ORANGE then "#ff9100" elseif k.charge >= K.DRIFT_BLUE then "#40c4ff" else "#fff59d")
+			local sparkColor = hex(if k.charge >= K.DRIFT_ORANGE then "#ff9100" elseif k.charge >= K.DRIFT_BLUE then "#40c4ff" else "#ffee58")
 			for sd, name in { [-1] = "sparkL", [1] = "sparkR" } do
 				local s = fx[name]
 				s.Transparency = if sparking then 0.1 else 1
@@ -1317,7 +1320,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 				local ch = if mine.drift ~= 0 then mine.charge else 0
 				charge.Visible = ch > 0
 				chargeFill.Size = UDim2.fromScale(math.min(1, ch / K.DRIFT_ORANGE), 1)
-				chargeFill.BackgroundColor3 = hex(if ch >= K.DRIFT_ORANGE then "#ff9100" elseif ch >= K.DRIFT_BLUE then "#40c4ff" else "#fff59d")
+				chargeFill.BackgroundColor3 = hex(if ch >= K.DRIFT_ORANGE then "#ff9100" elseif ch >= K.DRIFT_BLUE then "#40c4ff" else "#ffee58")
 				local dir = t.tx[mine.idx] * math.sin(mine.h) + t.tz[mine.idx] * math.cos(mine.h)
 				wrongWay.Visible = dir < -0.5 and mv > 2
 				wrongWay.BackgroundTransparency = if math.floor(clock * 2) % 2 == 0 then 0 else 0.45

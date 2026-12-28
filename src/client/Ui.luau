@@ -21,6 +21,10 @@ Ui.EDGE = Color3.fromHex("#c6d7ee")
 Ui.TAB_EDGE = Color3.fromHex("#b9cde8")
 Ui.MUTED = Color3.fromHex("#4a6283")
 Ui.BLUE = Color3.fromHex("#2f6fd6")
+-- Marked cards and rows: yours or picked (soft blue), won or ready to claim (clear gold). Never cream,
+-- ivory or beige (Kegan, 2026-12-28; tools/check/cream.mjs).
+Ui.PICK = Color3.fromHex("#d6e8ff")
+Ui.GILT = Color3.fromHex("#ffe07a")
 Ui.WHITE = Color3.new(1, 1, 1)
 Ui.BLACK = Color3.new(0, 0, 0)
 
@@ -1241,7 +1245,11 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top:Lerp(foot, 37 / 61)), ColorSequenceKeypoint.new(1, foot) }) }),
 	})
 	Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 3), Position = UDim2.new(0, 0, 1, -3), BorderSizePixel = 0, BackgroundColor3 = Ui.LINE, ZIndex = 2, Parent = head })
-	Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -150, 0, 5), Parent = head }, { Ui.round() })
+	Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -36, 0, 5), Parent = head }, {
+		Ui.round(),
+		-- (The whole width, fading at both ends: it used to stop short of the X in a hard end.)
+		Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0), NumberSequenceKeypoint.new(0.88, 0), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
 	local long = #title > 14
 	-- Anchored 60% down its height, where the web's title grows from when it pops in.
 	local titleLabel = Ui.text({

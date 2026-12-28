@@ -22,6 +22,8 @@ local data = require(Game.data) :: any
 local packs = require(Shared:WaitForChild("PackNames")).apply(require(Game.bucksPacks)) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
+local UIMotion = require(script.Parent.Parent.UIMotion)
+local Glide = require(script.Parent.Parent.Glide)
 local Icons = require(script.Parent.Parent.Icons)
 local Thumb = require(script.Parent.Parent.Thumb) :: any
 local Juice = require(script.Parent.Parent.Juice)
@@ -93,7 +95,7 @@ local GOLD_DARK = Color3.fromHex("#b8680a")
 local FACES = {
 	car = { "#ff8a6a", "#c81e34", "#7a0f25", "#ffe27a", "legendary" },
 	bucks = { "#9fe6ff", "#2a8fe0", "#123f8a", "#bdf3ff", "epic" },
-	coin = { "#ffe27a", "#f0a21a", "#9a5a06", "#fff3b0", "epic" },
+	coin = { "#ffe27a", "#f0a21a", "#9a5a06", "#ffec8a", "epic" },
 	parts = { "#d7e0e6", "#7d8f9c", "#3e4b55", "#ffffff", "rare" },
 }
 
@@ -478,7 +480,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	-- Reduce flashing on.
 	-- (A scene has its own light as it arrives, and a view worth seeing: only a glint of it there.)
 	local flashFrom = if Motion.calmFlash() then (if o.scene then 0.92 else 0.85) elseif o.scene then 0.72 else 0.15
-	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fffbe8"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
+	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 
 	-- The show, if it has one, behind and round all this.
 	local scene: ((number, boolean) -> ())? = nil
@@ -646,14 +648,17 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 					Juice.sparkles(c, { count = 10, spread = 2, quiet = true })
 				end
 			end)
-			-- Counting up once face up, with a pop as it lands.
+			-- Counting up once face up, lit as it lands.
 			if b.count and b.c.value then
 				local k = seg(t, at + 0.3, at + 1.0)
 				b.count.Text = Ui.commas(math.floor(b.c.value * quintOut(k) + 0.5))
-				local land = seg(t, at + 1.0, at + 1.3)
-				local cs = Motion.scaleOf(b.count)
-				cs.Scale = if land > 0 and land < 1 and not soft then 1 + 0.25 * math.sin(land * math.pi) else 1
+				once("land" .. i, at + 1.0, t, live, function()
+					if not soft then
+						UIMotion.bump(b.count)
+					end
+				end)
 				once("count" .. i, at + 0.3, t, live, function()
+					Glide.hold(b.count, Ui.commas(b.c.value))
 					Sfx.coins(b.c.value)
 				end)
 			end

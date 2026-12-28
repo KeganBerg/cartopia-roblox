@@ -98,7 +98,7 @@ local function drawLight(face: Instance, size: number, at: UDim2, z: number)
 	local box = Ui.new("Frame", { Name = "Light", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromHex("#ffc928"), ZIndex = z, Parent = face }, {
 		Ui.new("UICorner", { CornerRadius = UDim.new(0, math.floor(h * 0.3)) }),
 		Ui.stroke(3, INK),
-		Ui.gradient("#fff3b0", "#ffb300"),
+		Ui.gradient("#ffe97a", "#ffb300"),
 	})
 	Ui.text({ Text = "★ TAXI ★", TextSize = math.floor(h * 0.5), TextColor3 = INK, Size = UDim2.new(1, 0, 0.78, 0), ZIndex = z + 1, Parent = box })
 	local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.new(1, -10, 0, math.max(4, math.floor(h * 0.16))), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = z + 1, Parent = box })
@@ -128,7 +128,7 @@ local function drawRack(face: Instance, size: number, at: UDim2, z: number)
 		Ui.new("Frame", { Name = name, Position = UDim2.new(x, UDim.new(0, y)), Size = UDim2.new(ww, UDim.new(0, hh)), BackgroundColor3 = Ui.WHITE, ZIndex = zz, Parent = holder }, {
 			Ui.new("UICorner", { CornerRadius = UDim.new(0, math.min(hh, ww.Offset > 0 and ww.Offset or hh) // 2) }),
 			Ui.stroke(2.5, INK),
-			Ui.gradient("#fff3b0", "#e09a00"),
+			Ui.gradient("#ffe97a", "#e09a00"),
 		})
 	end
 	gold("Rail", UDim.new(0, 0), railY - rail, UDim.new(1, 0), rail, z + 2)
