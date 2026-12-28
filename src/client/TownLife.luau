@@ -160,11 +160,14 @@ local function updateTraffic(save: any)
 	stars = {}
 	local ordered = {}
 	for _, c in meet.showcaseOf(cars, save.showcase) do
-		table.insert(stars, c.uid)
+		-- (No gem in the tutorial: over a new player's one car it read as a loose yellow dot.)
+		if (save.tutorial or 99) >= 99 then
+			table.insert(stars, c.uid)
+		end
 		table.insert(ordered, c)
 	end
 	for _, c in cars do
-		if not table.find(stars, c.uid) then
+		if not table.find(ordered, c) then
 			table.insert(ordered, c)
 		end
 	end
