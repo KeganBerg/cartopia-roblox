@@ -416,6 +416,26 @@ export function chequer(parts, panels, black) {
   }
 }
 
+// A fuel pump's face (the web's pumpTex, whose words alone made it across: pale green numbers on a
+// bare white pump): its colour band, the dark price screen behind the numbers and the hose's holster.
+export function pumpFaces(parts, faces, { white, band, screen, holster }) {
+  for (const p of faces) {
+    const [across, up, front] = axesOf(p)
+    const [w, h] = [p[8], p[9]]
+    const at = (y, out) => [0, 1, 2].map((k) => p[1 + k] + up[k] * y * h + front[k] * out)
+    const piece = (y, out, wide, high, look) => ['b', ...at(y, out), ...p.slice(4, 8), wide * w, high * h, 0.08, look]
+    const added = [[...p.slice(0, 11), white], piece(0.39, 0.03, 1, 0.22, band), piece(-0.25, 0.03, 0.4, 0.26, holster)]
+    p.splice(0, p.length, ...piece(0.09, 0.05, 0.74, 0.24, screen))
+    parts.push(...added)
+  }
+}
+
+// A sign that is only a bare board (the Showroom's): a frame round it, standing just behind its face.
+export function frameSign(parts, s, look) {
+  const front = axesOf(s)[2]
+  parts.push(['b', ...[0, 1, 2].map((k) => s[1 + k] + front[k] * (s[10] / 2 - 0.2)), ...s.slice(4, 8), s[8] + 0.9, s[9] + 0.9, 0.24, look])
+}
+
 // lot: the building's footprint in studs, [width, depth], round the origin (when the export gave it).
 export function polishBuilding(parts, lot, looks, frameLook, glassLook, curved, panels) {
   liftSheets(parts, looks)

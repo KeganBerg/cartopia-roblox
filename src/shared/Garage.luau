@@ -169,10 +169,11 @@ function Garage.pieces(w: number, d: number, floor: number, entry: { number }, s
 	local coreH = top + 8
 	put({ n = "GarageCore", s = "Block", u = cu, y = floor + coreH / 2, v = cv, w = 11, h = coreH, d = 11, c = "#8f7f72", m = "Brick", lod = "both", solid = true })
 	put({ n = "GarageCoreCap", s = "Block", u = cu, y = floor + coreH + 0.4, v = cv, w = 12, h = 0.8, d = 12, c = "#6f6259", m = "Concrete", lod = "near" })
-	-- (Signs face out of the garage on both of the core's outer sides.)
+	-- (Box signs face out of the garage on both of the core's outer sides, deep enough to stand clear
+	-- of the top deck's parapet band: a flat one was half buried in it.)
 	for _, f in { { if cu > 0 then 1 else -1, 0 }, { 0, if cv > 0 then 1 else -1 } } do
 		local ry = if f[1] ~= 0 then (if f[1] > 0 then -HALF_PI else HALF_PI) else (if f[2] > 0 then math.pi else 0)
-		put({ n = "GarageP", s = "Block", u = cu + f[1] * 5.65, y = floor + coreH - 4.5, v = cv + f[2] * 5.65, w = 8, h = 8, d = 0.3, ry = ry, c = "#1565c0", m = "SmoothPlastic", text = "P", font = "Oswald", tc = "#ffffff", ts = "none", glow = true, pad = 0.04, lod = "both" })
+		put({ n = "GarageP", s = "Block", u = cu + f[1] * 6.05, y = floor + coreH - 4.5, v = cv + f[2] * 6.05, w = 8, h = 8, d = 1.1, ry = ry, c = "#1565c0", m = "SmoothPlastic", text = "P", font = "Oswald", tc = "#ffffff", ts = "none", glow = true, pad = 0.04, lod = "both" })
 	end
 	-- The entrance: the PARKING sign over it, a ticket booth and a barrier arm on each lane.
 	local fu, fv = entry[1], entry[2]
