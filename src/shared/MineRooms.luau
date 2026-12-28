@@ -202,7 +202,7 @@ local builders: { [string]: () -> Out } = {}
 -- ---- The Lamp Room --------------------------------------------------------------------------------------------------------
 
 Rooms.LAMP = {
-	enter = { u = 36, y = 0, v = -4, yaw = HALF_PI }, -- facing -u
+	enter = { u = 24, y = 0, v = -4, yaw = HALF_PI }, -- facing -u, the way out's timbers behind the camera
 	out = { u = 41, y = 0, v = 4 }, -- back up to the camp
 	cart = { u = -2, y = 0, v = 4 }, -- facing -u
 	bench = { u = -20, y = 0, v = 22 }, -- the canary's cage, before she's wound
@@ -299,23 +299,57 @@ builders.lamp = function()
 	rod(out, "OilCan", { L.bench.u - 5.4, 4.1, 26 }, { L.bench.u - 5.4, 5.1, 26 }, 0.9, "#a4562c", "Metal", { lod = "near" })
 	box(out, "Drawing", "Block", L.bench.u, 10, 27.6, 9.5, 5.6, 0.2, "#e9d9b2", "SmoothPlastic", { lod = "near" })
 	do
-		-- (The car, in her pencil: a long low line, two wheels, the crystals out of its tail.)
-		local function stroke(a: number, y: number, w: number, r: number, c: string?)
-			box(out, "Pencil", "Block", L.bench.u + a, 10 + y, 27.46, w, 0.18, 0.08, c or "#5b4632", "SmoothPlastic", { lod = "near", rz = r })
-		end
-		stroke(0, -1.2, 7, 0)
-		stroke(-2.2, -0.1, 3.2, 0.16)
-		stroke(0.7, 0.6, 2.2, 0.35)
-		stroke(2.3, 0.4, 1.8, -0.4)
-		stroke(3.3, -0.5, 1.4, -1.1)
-		for _, q in { { 3, 1.1, 1.5, 0.9 }, { 2.6, 1.3, 1.6, 1.4 }, { 3.5, 0.8, 1.3, 0.5 } } do
-			stroke(q[1], q[2], q[3], q[4], "#d24fb0")
-		end
-		for _, a in { -2.4, 2.2 } do
-			for k = 0, 5 do
-				local t = k / 6 * math.pi * 2
-				stroke(a + math.cos(t) * 0.75, -1.3 + math.sin(t) * 0.75, 0.86, t + HALF_PI)
+		-- (The car, in her pencil, nose to the left as you see it: the long body and its bands, the
+		-- fenders, wire wheels, pipes, the bubble over the seat, the crystals out of her back.)
+		local U, Y = L.bench.u, 9.9
+		local INKED = "#5b4632"
+		-- (Seen from -v, its left is +u.)
+		local function line(pts: { { number } }, c: string?, w: number?)
+			for i = 1, #pts - 1 do
+				local p, q = pts[i], pts[i + 1]
+				local dx, dy = q[1] - p[1], q[2] - p[2]
+				local t = w or 0.13
+				box(out, "Pencil", "Block", U - (p[1] + q[1]) / 2, Y + (p[2] + q[2]) / 2, 27.46, math.sqrt(dx * dx + dy * dy) + t * 0.7, t, 0.06, c or INKED, "SmoothPlastic", { lod = "near", rz = math.atan2(-dy, dx) })
 			end
+		end
+		local function arc(x: number, y: number, r: number, from: number, to: number, n: number, c: string?, w: number?)
+			local pts = {}
+			for i = 0, n do
+				local t = from + (to - from) * i / n
+				pts[i + 1] = { x + math.cos(t) * r, y + math.sin(t) * r }
+			end
+			line(pts, c, w)
+		end
+		line({ { -3.9, -0.95 }, { -4.05, -0.3 }, { -3.85, 0.25 }, { -3.2, 0.5 }, { -1.8, 0.64 }, { -0.2, 0.72 }, { 1.2, 0.68 }, { 2.4, 0.42 }, { 3.4, -0.02 }, { 4.15, -0.45 }, { 3.3, -0.85 }, { 2.6, -1 } })
+		line({ { -1.6, -1.1 }, { 1.4, -1.1 } })
+		for _, x in { -2.7, -1.1 } do
+			line({ { x, -0.2 }, { x + 0.06, 0.52 } }, nil, 0.1)
+		end
+		arc(0.55, 0.66, 0.72, 0.1, math.pi - 0.1, 7, "#6f8fa8", 0.1)
+		for _, x in { -2.6, 2.15 } do
+			arc(x, -1.15, 0.78, 0, math.pi * 2, 14)
+			arc(x, -1.15, 0.2, 0, math.pi * 2, 6, nil, 0.1)
+			for i = 0, 5 do
+				local t = i / 6 * math.pi * 2 + 0.3
+				line({ { x + math.cos(t) * 0.24, -1.15 + math.sin(t) * 0.24 }, { x + math.cos(t) * 0.72, -1.15 + math.sin(t) * 0.72 } }, nil, 0.07)
+			end
+			arc(x, -1.15, 1.04, 0.35, math.pi - 0.2, 9)
+		end
+		for i = 0, 5 do
+			line({ { -1.35 + i * 0.36, 0 }, { -1.1 + i * 0.36, -0.55 } }, "#a8773c", 0.12)
+		end
+		line({ { -1.15, -0.62 }, { 1.05, -0.62 } }, "#a8773c", 0.14)
+		for _, q in { { 1.9, 0.5, 2.15, 1.75, 0.22 }, { 2.4, 0.35, 3, 1.35, 0.2 }, { 1.5, 0.62, 1.42, 1.35, 0.16 }, { 2.9, 0.15, 3.6, 0.72, 0.16 } } do
+			local x0, y0, x1, y1, w = q[1], q[2], q[3], q[4], q[5]
+			local d = math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2)
+			local nx, ny = -(y1 - y0) / d * w, (x1 - x0) / d * w
+			local mx, my = x0 + (x1 - x0) * 0.72, y0 + (y1 - y0) * 0.72
+			line({ { x0 + nx, y0 + ny }, { mx + nx, my + ny }, { x1, y1 }, { mx - nx, my - ny }, { x0 - nx, y0 - ny } }, "#d24fb0", 0.09)
+		end
+		-- (Its measure, along the foot.)
+		line({ { -4.05, -2.3 }, { 4.15, -2.3 } }, "#a08a68", 0.06)
+		for _, x in { -4.05, 4.15 } do
+			line({ { x, -2.12 }, { x, -2.48 } }, "#a08a68", 0.06)
 		end
 	end
 	-- The mine's map: its lines painted on boards, a lamp at each gallery (tagged "map:<room>").

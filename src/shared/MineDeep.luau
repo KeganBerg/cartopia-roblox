@@ -162,7 +162,7 @@ local PINK = { "#7a4f6c", "#6b4460", "#875a78", "#734a66" }
 Deep.CAR = { u = 4, y = 0, v = -6, yaw = HALF_PI } -- its nose toward -u, where the cart comes in
 Deep.CAR_TOP = 7 -- the lowest beam's middle
 Deep.CART = { s = 0, u = -34, v = 24 }
-Deep.STEP_OUT = { u = -27, y = 0, v = 17, yaw = -HALF_PI - 0.4 }
+Deep.STEP_OUT = { u = -27, y = 0, v = 9, yaw = -HALF_PI + 0.45 } -- looking at the car, the cart clear of the camera behind
 Deep.LINE_IN = { id = "in", len = 40, line = { { -62, 0, 24 }, { -22, 0, 24 } }, step = 40, things = {} }
 Deep.LINE_OUT = { id = "out", len = 56, line = { { 4, 0, -6 }, { 60, 0, -6 } }, step = 56, things = {} }
 builders.car = function()
@@ -352,6 +352,41 @@ function Deep.chunk(k: number): Out
 				Kit.place(out, list, x, h, z, w)
 			end
 		end
+	end
+	if k == Deep.CHUNKS then
+		Deep.exit(out, rock)
+	end
+	return out
+end
+-- The top of the climb: the air shaft's boards from inside, the daylight blazing between them.
+function Deep.exit(out: Out, rock: { string })
+	local list: Out = {}
+	local B = -13 -- the boards, past the end of the ride
+	box(list, "Daylight", "Block", 0, 8, B - 3, 19, 19, 0.6, "#fff4d0", "Neon", { lod = "both", light = { range = 48, brightness = 2.6, colour = "#ffe9b8" } })
+	box(list, "ExitFloor", "Block", 0, -2.4, -9, 34, 3.6, 18, Kit.shade(rock[2], 0.75), "Slate", { lod = "both" })
+	for _, a in { -1, 1 } do
+		span(list, "ExitRail", "Block", { a * 2, 0.62, 2 }, { a * 2, 0.62, B - 1 }, 0.42, 0.5, Kit.STEEL, "Metal", { lod = "both" })
+		-- (Rock all round the frame, from the sides and over the top.)
+		for i = 0, 3 do
+			box(list, "ExitRock", "Block", a * (13.8 + hash(i, 201) * 1.6), 0.5 + i * 7, B - 0.6 - hash(i, 202) * 1.4, 11.5, 8.4, 7, Kit.shade(rock[(i + a) % 4 + 1], 0.95 + 0.15 * hash(i, 203)), "Slate", { lod = "both", ry = a * (0.1 + 0.2 * hash(i, 204)), rz = (hash(i, 205) - 0.5) * 0.16 })
+			box(list, "ExitRock", "Block", a * (22 + hash(i, 206) * 2), 1 + i * 7.4, B + 2.5, 12, 9, 9, Kit.shade(rock[(i + 2) % 4 + 1], 0.85), "Slate", { lod = "both", ry = -a * 0.35 })
+		end
+		box(list, "ExitRock", "Block", a * 5.2, 19.6, B - 0.4, 12, 9.4, 7.4, Kit.shade(rock[a + 2], 1.02), "Slate", { lod = "both", rz = a * 0.1, ry = a * 0.12 })
+		box(list, "ExitRock", "Block", a * 7, 27.5, B, 17, 9, 9, rock[2], "Slate", { lod = "both", rz = -a * 0.08 })
+	end
+	Kit.timber(list, 0, -0.6, B + 3.2, 0, 7.6, 14.4)
+	for i = 0, 4 do
+		box(list, "ExitBoard", "Block", (i % 2 - 0.5) * 0.8, 1.9 + i * 2.75, B + i % 2 * 0.2, 15.4, 1.75, 0.5, if i % 2 == 0 then "#8d6748" else "#a1764a", "WoodPlanks", { lod = "both", rz = (hash(i, 207) - 0.5) * 0.2 })
+	end
+	local u, y, v, yaw = Track.at(C, C.len)
+	Kit.place(out, list, u, y, v, yaw)
+end
+-- A rock out of the roof, about its own middle.
+function Deep.stone(i: number): Out
+	local out: Out = {}
+	Kit.boulder(out, 0, 1, 0, 2.2 + hash(i, 211) * 1.4, if i % 2 == 0 then "#6a5950" else "#7a675b", 720 + i)
+	for _, p in out do
+		p.n = "FallStone"
 	end
 	return out
 end

@@ -310,6 +310,13 @@ end
 local function put(x, y, z)
 	sync(CFrame.new(x, y, z))
 end
+-- (Never set, it has no value here.)
+local function thin(p)
+	local ok, k = pcall(function()
+		return p.LocalTransparencyModifier
+	end)
+	return if ok and k then k else 0
+end
 local function shot(name, eye, look)
 	if process.env.SHOTS == "0" then
 		return
@@ -319,7 +326,9 @@ local function shot(name, eye, look)
 	local parts, lights = {}, {}
 	for _, p in game.Workspace:GetDescendants() do
 		if p:IsA("BasePart") and p.Transparency < 1 and (p.CFrame.Position - eye).Magnitude < 300 then
-			table.insert(parts, Gui.partOf(p))
+			local q = Gui.partOf(p)
+			q.transparency = 1 - (1 - (q.transparency or 0)) * (1 - thin(p))
+			table.insert(parts, q)
 		elseif p:IsA("PointLight") and p.Enabled and p.Parent:IsA("BasePart") and (p.Parent.CFrame.Position - eye).Magnitude < 200 then
 			local at = p.Parent.CFrame.Position
 			table.insert(lights, { kind = "PointLight", at = { at.X, at.Y, at.Z }, color = p.Color:ToHex(), range = p.Range, brightness = p.Brightness * 0.3 })
@@ -435,7 +444,10 @@ if process.env.MATE == "1" then
 	tell("mate", "", "over")
 	step(3)
 	check(ClientMine.room() == "lamp", "home when the driver goes")
-	print(bad, "failed,", fails, "errors")
+	for name, k in inway do
+	print("ok   in the camera's way", name, k)
+end
+print(bad, "failed,", fails, "errors")
 	return
 end
 if FROM <= 1 then
@@ -480,6 +492,26 @@ local function lamp()
 	end
 end
 -- A bot at the cart's buttons: it looks ahead as a player would.
+-- What stood solid between the camera and the cart, by name (client/MineCart thins it out).
+local inway = {}
+local function lookAcross()
+	local at, m = Cart.at(), ClientMine.model()
+	if not at or not m then
+		return
+	end
+	local from, to = cam.CFrame.Position, (at * CFrame.new(0, 3.5, 0)).Position
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 0.9 and thin(p) < 0.4 and not string.find(p.Name, "^Cart") then
+			for i = 0, 6 do
+				local q, half = p.CFrame:PointToObjectSpace(from:Lerp(to, i / 8)), p.Size / 2
+				if math.abs(q.X) < half.X + 0.6 and math.abs(q.Y) < half.Y + 0.6 and math.abs(q.Z) < half.Z + 0.6 then
+					inway[p.Name] = (inway[p.Name] or 0) + 1
+					break
+				end
+			end
+		end
+	end
+end
 local function ride(id, side)
 	local was = {}
 	local n, crashes, shots = 0, 0, {}
@@ -487,6 +519,9 @@ local function ride(id, side)
 	while ClientMine.room() == id and n < 9000 do
 		n += 1
 		local r = ClientMine.ride()
+		if n % 5 == 0 then
+			lookAcross()
+		end
 		if Cards.showing() then
 			hold("brake", false, was)
 			step(0.2)
@@ -602,15 +637,19 @@ if FROM <= 3 then
 	shot("book")
 	check(button("Close"), "and shuts")
 	step(0.3)
-	local forks, wrong = 0, false
+	local forks, fell = 0, false
+	local function seen(name)
+		local m = ClientMine.model()
+		return m ~= nil and m:FindFirstChild(name) ~= nil
+	end
 	while ClientMine.room() == "deep" and forks < 30 do
 		local d = server.deeps[UID]
 		if not d then
 			break
 		end
 		local good = Mine.fork(UID, d.seed, d.n).good
-		if d.n == 6 and not wrong then
-			wrong = true
+		local miss = d.n == 6 and not fell
+		if miss then
 			good = good % 3 + 1
 		end
 		for _ = 1, 2 do
@@ -626,10 +665,23 @@ if FROM <= 3 then
 		if forks == 0 then
 			shot("deepgo")
 		end
+		if miss then
+			-- (The roof coming in on the wrong track.)
+			for _ = 1, 150 do
+				step(1 / 30, 1 / 30)
+				if seen("FallStone") then
+					fell = true
+					step(0.35, 1 / 30)
+					shot("fall")
+					break
+				end
+			end
+		end
 		step(5, 1 / 30)
 		forks += 1
 	end
 	step(2)
+	check(fell, "the roof came in on the wrong track")
 	check(done(Mine.key("deep")), `the Deep Line in {forks} forks`)
 end
 if FROM <= 4 then

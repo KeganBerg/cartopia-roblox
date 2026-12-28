@@ -17,6 +17,7 @@ local Track = require(Shared:WaitForChild("MineTrack")) :: any
 local Rooms = require(Shared:WaitForChild("MineDeep")) :: any
 local Cart = require(script.Parent.MineCart) :: any
 local Cards = require(script.Parent:WaitForChild("Popups"):WaitForChild("MineCards")) :: any
+local DayNight = require(script.Parent.DayNight) :: any
 local Motion = require(script.Parent.Motion) :: any
 local SandKit = require(script.Parent.SandKit) :: any
 local Ui = require(script.Parent.Ui) :: any
@@ -58,7 +59,37 @@ local function dress(l: Line)
 	l.aim = 2
 	api.pill({ name = Mine.ROOMS.deep.name, right = `{l.n} of {Mine.FORKS}` })
 end
-local function again(l: Line, words: string?, colour: string?)
+-- The roof coming in on the wrong track, over the mouth behind the cart (where the camera sees it).
+local function rockfall(at: CFrame)
+	local list = {}
+	for i = 1, 11 do
+		local part = SandKit.parts(Rooms.stone(i), at, api.model())
+		local a = i * 2.4
+		list[i] = { list = part, x = (i - 6) * 1.5 + math.cos(a), z = 6.5 + math.sin(a) * 2, y = 0.6 + (5 - math.abs(i - 6)) * 1.1 + i % 2 * 1.2, wait = i % 5 * 0.05 }
+	end
+	task.spawn(function()
+		local t = 0
+		while t < 1.1 and line do
+			t += RunService.Heartbeat:Wait()
+			for i, q in list do
+				local k = math.clamp((t - q.wait) / 0.42, 0, 1)
+				SandKit.shift(q.list, at * CFrame.new(q.x, q.y + 26 * (1 - k * k), q.z) * CFrame.Angles(i + k * 2, i * 1.7, 0))
+			end
+		end
+		for _, q in list do
+			for _, b in q.list do
+				b.part:Destroy()
+			end
+		end
+	end)
+end
+local function again(l: Line, words: string?, colour: string?, after: number?)
+	if after then
+		task.wait(after)
+		if line ~= l then
+			return
+		end
+	end
 	local f = SandKit.flash(DARK, 0.3)
 	task.delay(0.4, function()
 		if line == l then
@@ -93,9 +124,11 @@ local function arrive(l: Line)
 		SandKit.play("mine-crash", 1, 0.45)
 		local at = Cart.at()
 		if at then
+			rockfall(at)
 			api.dust((at * CFrame.new(0, 6, -6)).Position, "#9c8672", 18, 9)
 		end
-		again(l, if l.n > 1 then "Dead end! Back to the lantern" else "Dead end! Back to the first fork", "#ffb08a")
+		-- (Seen, before it goes dark.)
+		task.spawn(again, l, if l.n > 1 then "Dead end! Back to the lantern" else "Dead end! Back to the first fork", "#ffb08a", 0.75)
 	end
 end
 local function go(l: Line)
@@ -417,6 +450,7 @@ local wall: { any } = {}
 local climbing = false
 local ended = 0 -- since it reached the top, waiting for the server's word
 local white: Frame? = nil
+local whiteAt = 0
 
 local function chunk(k: number)
 	local m = Instance.new("Model")
@@ -467,9 +501,15 @@ local WHY = {
 	gap = "The rails were gone! HOP over",
 	hammer = "Flattened! Wait for the green lamp",
 }
+-- The daylight ahead takes over the screen, from just before the boards.
+local function whiten()
+	if not white then
+		white, whiteAt = SandKit.flash("#fff6d8", 0.42), os.clock()
+	end
+end
 local function finish()
 	ended = os.clock()
-	white = SandKit.flash("#fff6d8", 0.4)
+	whiten()
 	player:SetAttribute("Leaping", true)
 	wasOut = api.state().out == true
 	api.ask("out")
@@ -480,6 +520,8 @@ local function climbEvent(kind: string, arg: string?)
 			SandKit.play("mine-switch", 1, 0.4)
 		end
 	elseif kind == "crash" then
+		SandKit.unflash(white)
+		white = nil
 		api.crash(arg, WHY[arg or ""])
 	elseif kind == "lamp" then
 		SandKit.play("mine-lantern", 1, 0.25)
@@ -524,12 +566,21 @@ local function climb(seed: number)
 	end)
 end
 local rumble = 0
+local aired = 0
 local function stepClimb(dt: number)
 	local r = api.ride()
 	if not climbing or not r then
 		return
 	end
 	stream(r.s)
+	if r.mode == "ride" and r.s > C.len - 22 then
+		whiten()
+	end
+	-- (The sky they come out under: it can have changed since they went in.)
+	if os.clock() - aired > 2 then
+		aired = os.clock()
+		DayNight.airing()
+	end
 	local gap = r.s - r.chase
 	SandKit.shift(wall, if r.chase > 0 then api.place(C, math.min(r.chase, C.len), 0) else api.place(C, 0, -200))
 	rumble -= dt
@@ -554,6 +605,7 @@ local function stepClimb(dt: number)
 		ended = 0
 		player:SetAttribute("Leaping", nil)
 		SandKit.unflash(white)
+		white = nil
 		Track.back(r)
 		Cart.cut()
 	end
@@ -609,8 +661,11 @@ local function leap(result: string)
 		hush()
 		return
 	end
-	flying = true
 	SandKit.moving = true
+	-- (All white first: the ride's end is let go behind it.)
+	task.wait(math.max(0, 0.5 - (os.clock() - whiteAt)))
+	flying = true
+	player:SetAttribute("MineLeap", true)
 	Cart.stop()
 	api.drop()
 	pcall(function()
@@ -669,7 +724,8 @@ local function leap(result: string)
 	end
 	local at = put(1, 16)
 	if root.Parent then
-		root.CFrame = at * CFrame.new(-7, 3.2, 0)
+		-- (On the track behind her.)
+		root.CFrame = at * CFrame.new(0, 3.2, 12)
 		root.Anchored = false
 	end
 	Cart.free()
@@ -679,6 +735,7 @@ local function leap(result: string)
 		(require(script.Parent.TownCamera) :: any).follow()
 	end
 	flying, SandKit.moving = false, false
+	player:SetAttribute("MineLeap", nil)
 	hush()
 	local ms = tonumber(string.match(result, "|(%d+)$"))
 	if ms then
@@ -752,6 +809,7 @@ function Deep.answer(action: string, arg: string, result: string)
 					warn("Mine: leap:", err)
 					flying, SandKit.moving = false, false
 					player:SetAttribute("FullScreenUi", nil)
+					player:SetAttribute("MineLeap", nil)
 					local _, root = SandKit.body()
 					if root then
 						root.Anchored = false
@@ -770,10 +828,10 @@ function Deep.drop()
 	end
 	line, climbing, splitting = nil, false, nil
 	beams, chunks, wall = {}, {}, {}
+	SandKit.unflash(white)
+	white = nil
 	if ended > 0 then
 		ended = 0
-		SandKit.unflash(white)
-		white = nil
 		player:SetAttribute("Leaping", nil)
 	end
 end
