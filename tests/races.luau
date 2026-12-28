@@ -954,6 +954,25 @@ end)
 		assert(LapRace.ordinal(1) == "1st" and LapRace.ordinal(2) == "2nd" and LapRace.ordinal(3) == "3rd" and LapRace.ordinal(6) == "6th", "ordinal")
 	end)
 
+	test("rivals' clock: an uneven server clock never makes a rival twitch, and it stays true", function()
+		local RD = require("../src/shared/RivalDriver")
+		local flow = RD.clock()
+		local real, last = -3, nil :: number?
+		for i = 1, 60 * 60 do
+			-- (Frames of 8 to 40 ms, a hitch now and then, read up to 12 ms late.)
+			local dt = if i % 400 == 0 then 0.18 else 0.008 + (i * 7919 % 33) / 1000
+			real += dt
+			local t = flow(real + (i * 104729 % 13) / 1000, dt)
+			if last then
+				local rate = (t - last) / dt
+				assert(rate > 0.79 and rate < 1.21, `the rivals ran at {rate} times their speed for a frame`)
+			end
+			assert(math.abs(t - real) < 0.03, "the clock wandered off")
+			last = t
+		end
+		assert(flow(real + 5, 0.016) == real + 5, "a clock that far out goes straight to the time")
+	end)
+
 	test("lap races: rivals drive like people, and take the time their pace says", function()
 		local RD = require("../src/shared/RivalDriver")
 		local CF = require("../src/shared/CarFeel")

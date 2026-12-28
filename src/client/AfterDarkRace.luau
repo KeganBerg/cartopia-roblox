@@ -167,7 +167,7 @@ end
 
 -- ---- The race -------------------------------------------------------------------------------------
 
-local race: { id: string, goAt: number, went: boolean, ended: number?, body: any? }? = nil
+local race: { id: string, goAt: number, went: boolean, ended: number?, body: any?, flow: ((number, number) -> number)? }? = nil
 local card: Frame? = nil
 
 local function closeCard()
@@ -371,7 +371,9 @@ function Race.start()
 				local car = getRival(rc.id)
 				if car then
 					setPrompt(false)
-					local x, y, z, dx, dz, slope, speed, pull = SR.at(r, t)
+					local flow = rc.flow or RivalDriver.clock()
+					rc.flow = flow
+					local x, y, z, dx, dz, slope, speed, pull = SR.at(r, flow(t, dt))
 					rc.body = rc.body or { pitch = 0, roll = 0 }
 					RivalDriver.lean(rc.body, math.atan2(dz, dx), speed, pull, dt)
 					-- (A lane beside the line, on the side they waited, so they never sit in your

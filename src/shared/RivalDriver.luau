@@ -345,4 +345,24 @@ function RivalDriver.space(cars: { Car }, me: any?, dt: number)
 	end
 end
 
+-- A race's clock for drawing its cars, called every frame with the true time: it runs on by each
+-- frame's own length and drifts gently to the true time. (The server's clock doesn't step evenly
+-- from frame to frame, and at 280 studs a second a few thousandths of a second is a visible twitch.
+-- Seen in Studio 2026-12-28.) Never backwards; more than CLOCK_SNAP out, it goes straight there.
+RivalDriver.CLOCK_SNAP = 0.25
+function RivalDriver.clock(): (number, number) -> number
+	local t: number? = nil
+	return function(now: number, dt: number): number
+		local on = (t or now) + (if t then dt else 0)
+		local off = now - on
+		if math.abs(off) > RivalDriver.CLOCK_SNAP then
+			on = now
+		else
+			on += math.clamp(off * 3 * dt, -0.2 * dt, 0.2 * dt)
+		end
+		t = on
+		return on
+	end
+end
+
 return RivalDriver

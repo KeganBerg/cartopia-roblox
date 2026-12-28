@@ -95,7 +95,7 @@ local function build(Races: any, cfg: Cfg): any
 	}
 
 	local remote: RemoteEvent? = nil
-	local run: { id: string, goAt: number, went: boolean, ended: boolean? }? = nil
+	local run: { id: string, goAt: number, went: boolean, ended: boolean?, flow: ((number, number) -> number)? }? = nil
 	local score: Score? = nil -- a race scored in points, counting
 	local points = 0
 	local lastId: string? = nil
@@ -828,7 +828,9 @@ local function build(Races: any, cfg: Cfg): any
 					startLamps(nil, nil)
 				end
 				if r and ghostRace then
-					moveGhosts(math.max(0, workspace:GetServerTimeNow() - r.goAt), dt)
+					local flow = r.flow or RivalDriver.clock()
+					r.flow = flow
+					moveGhosts(math.max(0, flow(workspace:GetServerTimeNow() - r.goAt, dt)), dt)
 				end
 				if r and notes then
 					local character = player.Character

@@ -178,7 +178,7 @@ end
 -- The race (server/StoryRace), drawn by client/Trials.
 
 local remote: RemoteEvent? = nil
-local race: { id: string, goAt: number, went: boolean, ended: number?, body: any? }? = nil
+local race: { id: string, goAt: number, went: boolean, ended: number?, body: any?, flow: ((number, number) -> number)? }? = nil
 local card: Frame? = nil
 
 local function trials(e: { [string]: any })
@@ -506,7 +506,9 @@ function StoryRace.start()
 			else
 				local car = getRival(r)
 				if car then
-					local x, y, z, dx, dz, slope, speed, pull = SR.at(r, t)
+					local flow = rc.flow or RivalDriver.clock()
+					rc.flow = flow
+					local x, y, z, dx, dz, slope, speed, pull = SR.at(r, flow(t, dt))
 					rc.body = rc.body or { pitch = 0, roll = 0 }
 					RivalDriver.lean(rc.body, math.atan2(dz, dx), speed, pull, dt)
 					-- (A lane to the left of the line, so he never sits in your camera: he starts

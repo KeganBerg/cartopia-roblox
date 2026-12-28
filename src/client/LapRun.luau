@@ -688,12 +688,13 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	local lastCount = -1
 	local lastGhost = -math.huge
 	local lastCard = 0
+	local flow = RivalDriver.clock()
 	local function step(dt: number)
 		if stopped then
 			return
 		end
 		local now = workspace:GetServerTimeNow()
-		local t = now - goAt
+		local t = flow(now - goAt, dt)
 		stepGhost(t)
 		-- Other players, see-through (and anyone who turns up later).
 		if os.clock() - lastGhost > 0.5 then
