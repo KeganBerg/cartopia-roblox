@@ -80,7 +80,7 @@ writeFileSync(join(dir, 'scene.js'), `window.DATA = ${JSON.stringify({ S: scene,
 writeFileSync(join(dir, 'index.html'), PAGE)
 const server = createServer((q, r) => {
   const f = q.url === '/' ? 'index.html' : q.url.slice(1)
-  try { r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html' }).end(readFileSync(join(dir, f))) } catch { r.writeHead(404).end() }
+  try { const body = readFileSync(join(dir, f)); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html' }).end(body) } catch { r.writeHead(404).end() }
 })
 await new Promise((go) => server.listen(0, '127.0.0.1', go))
 const { chromium } = req('playwright')
