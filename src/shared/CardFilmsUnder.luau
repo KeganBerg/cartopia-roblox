@@ -274,6 +274,7 @@ return function(Films: any): { [string]: () -> any }
 		local VAULT = CardDrive.path(ring)
 		return {
 			id = "sandglass",
+			key = 0.6,
 			car = "dunewraith",
 			beam = "#ffe2a8",
 			smoke = "#d9b98a",
