@@ -108,7 +108,7 @@ local function marker(parent: Instance, name: string, x: number, y: number, size
 		Ui.round(),
 		Ui.stroke(2.5, Ui.WHITE),
 	})
-	Ui.text({ Name = "Icon", Text = icon, TextSize = math.floor(size * 0.62), Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = disc })
+	Ui.glyph(disc, icon, math.floor(size * 0.62), z + 1)
 	return disc
 end
 
@@ -435,7 +435,7 @@ function CityMapUi.start(ctx: any)
 					Ui.round(),
 					Ui.stroke(2.5, hex("#5e35b1")),
 				})
-				Ui.text({ Name = "Icon", Text = "🔍", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = badge })
+				Ui.glyph(badge, "🔍", 16, 11)
 				Ui.onTap(badge :: any, function()
 					pcall(Sfx.tab)
 					chooseClue(h, y * fullS)
