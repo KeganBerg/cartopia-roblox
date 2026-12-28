@@ -646,7 +646,7 @@ function Insides.control(): Out
 	-- A curved bank of screens showing the yard, the cells, the sea; a map of the island over it.
 	for k = -2, 2 do
 		local a = k * 0.3
-		local u, v = 156 + math.sin(a) * 26, -118 - math.cos(a) * 26
+		local u, v = 152 + math.sin(a) * 26, -118 - math.cos(a) * 26
 		local list: Out = {}
 		box(list, "Console", "Block", 0, FLOOR + 1.8, 0, 7.6, 3.6, 3.6, "#46606e", "Metal", { solid = true })
 		box(list, "ConsoleTop", "Block", 0, FLOOR + 3.8, 0.6, 7.72, 0.4, 3, "#5d7a8a", "Metal", { rx = 0.2 })
@@ -673,7 +673,7 @@ function Insides.control(): Out
 			end
 		end
 		Kit.place(out, list, u, v, -a)
-		chair(out, 156 + math.sin(a) * 18, -118 - math.cos(a) * 18, math.pi - a, "#3d464e")
+		chair(out, 152 + math.sin(a) * 18, -118 - math.cos(a) * 18, math.pi - a, "#3d464e")
 	end
 	Fit.windows(out, Insides.SHELLS.control)
 	-- The watch officer's table: the island in little, its towers flagged, under the room's middle lamps.
@@ -712,11 +712,11 @@ function Insides.control(): Out
 	end
 	Fit.cupboard(out, u0 + 2.1, FLOOR, -97.4, HALF_PI, "#5f7480")
 	Fit.clock(out, 166, FLOOR + 16.4, v1 - 0.5, math.pi)
-	box(out, "FloorMat", "Block", 156, FLOOR + 0.04, -134.5, 32, 0.08, 9, "#3a444c", "Fabric")
+	box(out, "FloorMat", "Block", 152, FLOOR + 0.04, -134.5, 32, 0.08, 9, "#3a444c", "Fabric")
 	for k = 0, 1 do
 		box(out, "CableTray", "Block", 166, FLOOR + 18.4 - k * 0.9, v0 + 1, 67, 0.5, 1.2, if k == 0 then "#6d7f86" else IRON, "Metal")
 	end
-	for _, u in { 138, 150, 162 } do
+	for _, u in { 140, 152, 164 } do
 		box(out, "CableDrop", "Block", u, FLOOR + 15.3, v0 + 0.7, 0.8, 5.6, 0.5, "#6d7f86", "Metal")
 	end
 	-- The map of the island on the west wall.

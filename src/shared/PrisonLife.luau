@@ -128,7 +128,7 @@ for k = -2, 2 do
 	for h = 0, 1 do
 		local o = 0.9
 		table.insert(Life.SCREENS, {
-			u = 156 + math.sin(a) * (26 - o),
+			u = 152 + math.sin(a) * (26 - o),
 			y = FLOOR + 6.4 + h * 4.4,
 			v = -118 - math.cos(a) * (26 - o),
 			turn = -a,
