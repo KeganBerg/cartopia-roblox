@@ -52,22 +52,22 @@ do
 	local x, z, tx, tz = Gull.at(Gull.ROAD, 1210)
 	add("On the Way", "bottle", "Message in a Bottle", "Washed up on the low tide road", x - tz * 7, Gull.ROAD_Y + Places.DECK, z + tx * 7)
 end
-isle("On the Way", "hubcap", "Hub Cap of Coins", "In an empty bay of the staff car park", -52, 288, Gull.TOP + 0.3)
+isle("On the Way", "hubcap", "Hub Cap of Coins", "In an empty space in the staff parking lot", -52, 288, Gull.TOP + 0.3)
 isle("On the Way", "book", "The Visitor Book", "By the visitors' shelf at the main gate", 21.4, 230)
 isle("In the Yard", "ball", "The Flat Basketball", "In a corner of the basketball court", 148, 104)
 isle("In the Yard", "coal", "The Fake Coal", "One lump by the coal store isn't coal", -176, 162)
 isle("Indoors", "radio", "The Loaf Radio", "Behind the canteen's counter, with the bread", -147, -22, Insides.FLOOR)
 isle("Indoors", "hollow", "The Hollow Book", "In the corner of the library", -190, -93, Insides.FLOOR)
-isle("Indoors", "chess", "The Soap Chess Set", "Among Cell Block C's washing", Rooms.STASH.u, Rooms.STASH.v, Gull.TOP + Rooms.LIP)
+isle("Indoors", "chess", "The Soap Chess Set", "Among Cell Block C's laundry", Rooms.STASH.u, Rooms.STASH.v, Gull.TOP + Rooms.LIP)
 isle("Indoors", "plate", "The HI MOM Plate", "By the racks in the plate shop", 82.4, -101, Insides.FLOOR)
-isle("Indoors", "tin", "The Biscuit Tin", "By the tea table in the control room", 180, -98, Insides.FLOOR)
+isle("Indoors", "tin", "The Cookie Tin", "By the tea table in the control room", 180, -98, Insides.FLOOR)
 do
 	local at = Deep.at("horn", Deep.HORN_STASH.u, Deep.HORN_STASH.y, Deep.HORN_STASH.v)
 	add("Outside the Wall", "plugs", "The Keeper's Earplugs", "At the top of the foghorn's stairs", at.x, at.y, at.z)
 end
 isle("Outside the Wall", "whistle", "The Golden Whistle", "By the warden's fire", 287, 58, Insides.FLOOR)
 isle("Outside the Wall", "spoon", "The Digging Spoon", "Between the beds of the warden's garden", Places.GARDEN.stash.u, Places.GARDEN.stash.v)
-isle("Outside the Wall", "brush", "The Painter's Tin", "Who painted 313? Look under the water tower", -286, -24)
+isle("Outside the Wall", "brush", "The Painter's Can", "Who painted 313? Look under the water tower", -286, -24)
 isle("Outside the Wall", "gulls", "The Gulls' Hoard", "On the gull rocks, when the tide is low", Gull.GULLS.x + 2, Gull.GULLS.z + 3)
 Stashes.LIST = list
 
