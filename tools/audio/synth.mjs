@@ -865,6 +865,144 @@ S['prison-start'] = () => {
   return finish(reverb(warm, 0.16, 0.9), -25)
 }
 
+// Canary Deep, the mine (client/Mine*): old iron, timber and stone, warm and far down.
+// A canary three rooms away: short warbles, a rising call and a slow trill, rounded off so nothing's shrill.
+S['canary-song'] = () => {
+  const b = buf(3)
+  const note = (at, dur, f0, f1, g, vib = 0, rate = 0) => mix(b, tone(dur, (t) => f0 + (f1 - f0) * (t / dur) + vib * Math.sin(TAU * rate * t), swell(dur * 0.25, dur * 0.35, dur * 0.4)), at, g, 0.1)
+  note(0.05, 0.16, 1500, 1850, 0.3)
+  note(0.26, 0.14, 1850, 1600, 0.26)
+  note(0.44, 0.2, 1600, 2050, 0.3)
+  for (let i = 0; i < 7; i++) note(0.74 + i * 0.085, 0.075, 1950 - i * 22, 1780 - i * 22, 0.24 - i * 0.012)
+  note(1.44, 0.42, 1500, 1690, 0.24, 26, 13)
+  const warm = [filter(b[0], 2700, 'lp'), filter(b[1], 2700, 'lp')]
+  return finish(reverb(warm, 0.42, 1.8), -28)
+}
+// Iron wheels on old rails, under the cart: a low roll, the timbers' hum and a soft double knock over each joint.
+S['cart-roll-loop'] = () => {
+  const L = 8, X = 2
+  const b = buf(L + X)
+  for (const pan of [-0.4, 0.4]) {
+    const ph = rand() * TAU
+    mix(b, filter(filter(noise(L + X, (t) => 0.8 + 0.2 * Math.sin(TAU * 0.5 * t + ph), 'brown'), 260, 'lp'), 45, 'hp'), 0, 0.95, pan)
+  }
+  mix(b, filter(noise(L + X, (t) => 0.75 + 0.25 * Math.sin(TAU * 0.25 * t), 'pink'), 420, 'bp', 0.8), 0, 0.3, 0)
+  for (let i = 0; i < (L + X) * 2 - 1; i++) {
+    const at = i * 0.5 + 0.04
+    mix(b, thump(0.16, 135, 78, 0.032, 0), at, 0.34, -0.15)
+    mix(b, thump(0.16, 122, 72, 0.032, 0), at + 0.13, 0.26, 0.15)
+  }
+  const warm = [filter(b[0], 1500, 'lp'), filter(b[1], 1500, 'lp')]
+  return looped(reverb(warm, 0.2, 1.1, 0.6), L, X)
+}
+// The tipped cart set rolling: a shove, the wheels gathering, on down to the boards.
+S['cart-roll'] = () => {
+  const b = buf(2.6)
+  mix(b, thump(0.3, 110, 60, 0.07, 0), 0, 0.5)
+  mix(b, filter(noise(2.2, swell(1.1, 0.7, 0.4), 'brown'), (t) => 180 + 130 * Math.min(1, t / 1.8), 'lp'), 0, 0.9)
+  let at = 0.3, gap = 0.42
+  while (at < 2) {
+    mix(b, thump(0.14, 135, 78, 0.03, 0), at, 0.3, -0.1)
+    at += gap
+    gap = Math.max(0.16, gap * 0.8)
+  }
+  const warm = [filter(b[0], 1500, 'lp'), filter(b[1], 1500, 'lp')]
+  return finish(reverb(warm, 0.2, 1), -26)
+}
+// A points lever thrown: the handle over, the rail home.
+S['mine-switch'] = () => {
+  const b = buf(0.8)
+  mix(b, filter(noise(0.09, swell(0.03, 0.01, 0.05), 'pink'), 900, 'bp', 1.2), 0, 0.35)
+  mix(b, thump(0.24, 175, 92, 0.05, 0), 0.08, 0.6)
+  mix(b, fm(0.5, 294, { ratio: 2.4, index: 0.9, decay: 0.1, idx: 0.03, attack: 0.002 }), 0.08, 0.24)
+  const warm = [filter(b[0], 2400, 'lp'), filter(b[1], 2400, 'lp')]
+  return finish(reverb(warm, 0.26, 1.1), -27)
+}
+// Gems shaken out of the rock: crumbs, then soft glassy notes.
+S['mine-gems'] = () => {
+  const b = buf(1.9)
+  for (let i = 0; i < 8; i++) mix(b, thump(0.06, rr(240, 380), rr(130, 200), 0.014, 0), rand() * 0.3, rr(0.08, 0.2), rr(-0.5, 0.5))
+  bells(b, 0.12, [76, 79, 83, 88, 91], 0.085, { g: 0.26, ratio: 2.01, index: 0.9, decay: 0.26, spread: 0.4 })
+  glints(b, 0.4, 0.7, 6, { lo: 84, hi: 96, g: 0.07, decay: 0.12 })
+  const warm = [filter(b[0], 3800, 'lp'), filter(b[1], 3800, 'lp')]
+  return finish(reverb(warm, 0.3, 1.3), -26)
+}
+// A lantern lit: the match's breath, the flame taking, the glass set down.
+S['mine-lantern'] = () => {
+  const b = buf(0.9)
+  mix(b, filter(noise(0.4, swell(0.07, 0.05, 0.27), 'pink'), (t) => 700 + 900 * Math.exp(-t / 0.12), 'bp', 0.9), 0, 0.55)
+  mix(b, tone(0.6, (t) => 150 + 50 * Math.min(1, t / 0.2), swell(0.12, 0.06, 0.35)), 0.06, 0.28)
+  mix(b, fm(0.4, 698, { ratio: 2.01, index: 0.6, decay: 0.09, idx: 0.03, attack: 0.002 }), 0.3, 0.12)
+  const warm = [filter(b[0], 2800, 'lp'), filter(b[1], 2800, 'lp')]
+  return finish(reverb(warm, 0.22, 0.9), -28)
+}
+// The cart hopped over a gap: up on its springs, and back on the rails.
+S['mine-hop'] = () => {
+  const b = buf(0.9)
+  mix(b, whoosh(0.34, 320, 760, 1), 0, 0.3)
+  mix(b, tone(0.3, (t) => 130 + 190 * (t / 0.3), swell(0.08, 0.05, 0.16)), 0, 0.22)
+  mix(b, thump(0.28, 125, 62, 0.07, 0), 0.4, 0.6)
+  mix(b, thump(0.2, 140, 80, 0.04, 0), 0.47, 0.35)
+  const warm = [filter(b[0], 2200, 'lp'), filter(b[1], 2200, 'lp')]
+  return finish(reverb(warm, 0.18, 0.9), -27)
+}
+// Steam let go: a long soft breath.
+S['mine-hiss'] = () => {
+  const b = buf(1.5)
+  mix(b, filter(noise(1.3, swell(0.12, 0.2, 0.95), 'pink'), (t) => 2100 - 900 * Math.min(1, t / 1), 'bp', 0.7), 0, 0.6, -0.15)
+  mix(b, filter(noise(1.3, swell(0.18, 0.2, 0.9), 'pink'), 620, 'lp'), 0, 0.4, 0.15)
+  const warm = [filter(b[0], 3200, 'lp'), filter(b[1], 3200, 'lp')]
+  return finish(reverb(warm, 0.22, 1), -29)
+}
+// A winch taking up its chain: soft ratchet clicks over a low turning.
+S['mine-winch'] = () => {
+  const b = buf(1.6)
+  for (let i = 0; i < 10; i++) {
+    mix(b, thump(0.09, 230, 140, 0.018, 0), i * 0.115 + 0.02, 0.32, i % 2 ? 0.12 : -0.12)
+    mix(b, fm(0.12, 330 + (i % 3) * 14, { ratio: 1.9, index: 0.6, decay: 0.022, idx: 0.02, attack: 0.002 }), i * 0.115 + 0.02, 0.08)
+  }
+  mix(b, filter(noise(1.35, swell(0.2, 0.7, 0.45), 'brown'), 300, 'lp'), 0, 0.6)
+  const warm = [filter(b[0], 2000, 'lp'), filter(b[1], 2000, 'lp')]
+  return finish(reverb(warm, 0.22, 1), -28)
+}
+// Boards giving way, or a cart into sand: timber, then rubble settling. No crack on the front.
+S['mine-crash'] = () => {
+  const b = buf(2)
+  mix(b, thump(0.6, 98, 44, 0.15, 0), 0, 0.85)
+  mix(b, filter(noise(0.5, perc(0.008, 0.1), 'pink'), 820, 'lp'), 0, 0.6)
+  for (let i = 0; i < 5; i++) mix(b, thump(0.18, rr(170, 260), rr(90, 130), 0.035, 0), 0.04 + i * 0.06 + rand() * 0.03, 0.34, rr(-0.5, 0.5))
+  for (let i = 0; i < 16; i++) mix(b, thump(0.07, rr(180, 340), rr(100, 180), 0.016, 0), 0.35 + rand() ** 1.5 * 1.1, rr(0.05, 0.15), rr(-0.7, 0.7))
+  const warm = [filter(b[0], 1900, 'lp'), filter(b[1], 1900, 'lp')]
+  return finish(reverb(warm, 0.3, 1.3), -25)
+}
+// A stamp hammer coming down on its block.
+S['mine-stamp'] = () => {
+  const b = buf(0.9)
+  mix(b, thump(0.45, 92, 46, 0.12, 0), 0, 0.9)
+  mix(b, fm(0.5, 164, { ratio: 2.4, index: 0.8, decay: 0.1, idx: 0.02, attack: 0.003 }), 0, 0.2)
+  const warm = [filter(b[0], 1500, 'lp'), filter(b[1], 1500, 'lp')]
+  return finish(reverb(warm, 0.26, 1.2), -26)
+}
+// Bats off a ceiling: a crowd of soft wings going over, left to right.
+S['mine-bats'] = () => {
+  const b = buf(2.4)
+  for (let k = 0; k < 9; k++) {
+    const at = rand() * 0.7, rate = rr(0.07, 0.1), n = 10
+    for (let i = 0; i < n; i++) mix(b, filter(noise(0.07, swell(0.02, 0.005, 0.045), 'pink'), rr(420, 760), 'bp', 1.1), at + i * rate, 0.2 * Math.sin((Math.PI * (i + 0.5)) / n), -0.7 + (1.4 * (at + i * rate)) / 1.7)
+  }
+  const warm = [filter(b[0], 1800, 'lp'), filter(b[1], 1800, 'lp')]
+  return finish(reverb(warm, 0.3, 1.3), -28)
+}
+// The roof working behind you: a long low roll with stones in it.
+S['mine-rumble'] = () => {
+  const b = buf(3)
+  mix(b, filter(noise(2.7, swell(0.7, 0.7, 1.3), 'brown'), 190, 'lp'), 0, 1, -0.15)
+  mix(b, filter(noise(2.7, swell(0.8, 0.6, 1.3), 'pink'), 330, 'bp', 0.8), 0, 0.25, 0.2)
+  for (let i = 0; i < 10; i++) mix(b, thump(0.2, rr(110, 180), rr(60, 90), 0.04, 0), 0.4 + rand() * 1.6, rr(0.08, 0.2), rr(-0.7, 0.7))
+  const warm = [filter(b[0], 1000, 'lp'), filter(b[1], 1000, 'lp')]
+  return finish(reverb(warm, 0.3, 1.5), -26)
+}
+
 // ── Write ────────────────────────────────────────────────────────────────────────────────────
 function write(b, file) {
   const n = b[0].length
@@ -882,11 +1020,12 @@ if (!arg) {
   process.exit(1)
 }
 const only = process.argv.slice(3)
-// (Those in STORM and PRISON go to storm/ and prison/, sprites of their own: a new sound in features/ re-uploads all of it,
+// (Those in STORM, PRISON and MINE go to storm/, prison/ and mine/, sprites of their own: a new sound in features/ re-uploads all of it,
 // and while that upload waits every feature is silent.)
 const STORM = new Set(['tornado-loop'])
 const PRISON = new Set(['foghorn', 'pipe-knock', 'prison-spoon', 'prison-gate', 'prison-ratchet', 'prison-start'])
-const folder = (name) => join(resolve(arg), STORM.has(name) ? 'storm' : PRISON.has(name) ? 'prison' : 'features')
+const MINE = new Set(['canary-song', 'cart-roll-loop', 'cart-roll', 'mine-switch', 'mine-gems', 'mine-lantern', 'mine-hop', 'mine-hiss', 'mine-winch', 'mine-crash', 'mine-stamp', 'mine-bats', 'mine-rumble'])
+const folder = (name) => join(resolve(arg), MINE.has(name) ? 'mine' : STORM.has(name) ? 'storm' : PRISON.has(name) ? 'prison' : 'features')
 for (const [name, make] of Object.entries(S)) {
   if (only.length && !only.includes(name)) continue
   // Each sound has its own seed, so changing one doesn't change the others.

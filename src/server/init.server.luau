@@ -3563,6 +3563,14 @@ do
 			end,
 		}
 		(GetIn :: any).findPay = findOpts.pay -- (server/CliffLab pays its golds the same way)
+		-- Canary Deep, the abandoned mine behind the Old Granite Quarry (server/Mine, shared/Mine): its
+		-- rides and gem veins, kept with the side quests.
+		if (require(ReplicatedStorage.Shared.Mine) :: any).OPEN then
+			local okM, errM = pcall((require(script.Mine) :: any).start, remotes, findOpts)
+			if not okM then
+				warn(`Canary Deep: {errM}`)
+			end
+		end
 		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes, ["Postcards"] = script.PastCards, ["Prison stashes"] = script.PrisonStashes } do
 			-- (1955's wait with the rest of it: shared/Past.)
 			if module == script.PastCards and not (require(ReplicatedStorage.Shared.Past) :: any).OPEN then

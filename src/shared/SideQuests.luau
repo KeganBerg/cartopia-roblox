@@ -178,6 +178,11 @@ local Prison = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Prison"))
 		else (require :: any)("./Prison")
 ) :: any
+local Mine = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Mine"))
+		else (require :: any)("./Mine")
+) :: any
 local Serpent = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Serpent"))
@@ -1891,6 +1896,36 @@ local function build(): { Quest }
 			title = Prison.TITLE,
 			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
 			prize = { car = "contraband", aura = "searchlight", coins = 700000, gems = 7000 },
+		})
+	end
+	-- Secret: Canary Deep, the abandoned mine behind the Old Granite Quarry (shared/Mine; server/ and
+	-- client/Mine). Nobody gives it: it starts at the boards, once the tipped cart has gone through
+	-- them. The canary, four galleries, the Deep Line, the buried car and the ride out. Kegan's
+	-- approved prize (2026-12-28).
+	if Mine.OPEN then
+		local steps: { Step } = {}
+		for _, s in {
+			{ Mine.DOOR_KEY, "The boards are down! Something is still singing in the old mine." },
+			{ Mine.BIRD_KEY, "Birdie's canary is singing again! She goes quiet when the air ahead is bad." },
+			{ Mine.key("violet"), "The Violet Cut, done! Another gallery is lit on the map in the Lamp Room." },
+			{ Mine.key("mill"), "Through the Stamp Mill! Two galleries to go." },
+			{ Mine.key("sump"), "Out of the Sump! One gallery left, and it's dark in there." },
+			{ Mine.key("black"), "All four galleries ridden! Birdie's notes say which signs to trust on the Deep Line." },
+			{ Mine.key("deep"), "The end of the Deep Line! There's something big under those beams." },
+			{ Mine.key("car"), "The Motherlode, after a hundred years! Hold on, the roof won't last." },
+			{ Mine.OUT_KEY, "You rode out of Canary Deep! The Motherlode and the Gem Vein are yours, Runaway Legend!" },
+		} do
+			table.insert(steps, { x = Mine.CAMP.x, y = Mine.CAMP.y + 3, z = Mine.CAMP.z, needs = s[1], anywhere = true, early = true, hidden = true, text = s[2] })
+		end
+		table.insert(quests, {
+			id = Mine.QUEST,
+			name = Mine.NAME,
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = Mine.TITLE,
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
+			prize = Mine.PRIZE,
 		})
 	end
 	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client

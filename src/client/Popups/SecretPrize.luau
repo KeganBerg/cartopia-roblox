@@ -487,6 +487,7 @@ local SCENES: { [string]: string } = {
 	[Serpent.QUEST] = "serpent",
 	past55 = "route55",
 	[CliffLab.QUEST] = "lab",
+	canarydeep = "mine",
 }
 
 -- A secret's card: what quest `id` paid at `level`.

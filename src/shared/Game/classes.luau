@@ -76,6 +76,7 @@ local CLASS_OF_BODY = {
     basilisk = "super",
     maelstrom = "super",
     contraband = "super",
+    motherlode = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

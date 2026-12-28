@@ -287,6 +287,15 @@ if shared("Blackgull").OPEN then
 		end
 	end
 end
+-- (And Canary Deep, once its boards are open: shared/Mine.)
+if shared("Mine").OPEN then
+	for i, p in ExplorerBook.PAGES do
+		if p.id == "secret:stoneserpent" then
+			table.insert(ExplorerBook.PAGES, i + 1, secret("canarydeep", "Canary Deep", "🐤", "Something still sings behind the boards at the old quarry"))
+			break
+		end
+	end
+end
 
 -- One page per Golden Key, in the keys' own order, before the Rare Finds.
 do

@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
 const OUT = join(ROOT, 'audio')
-const APART = ['storm', 'prison']
+const APART = ['storm', 'prison', 'mine']
 const LIST = join(OUT, 'list.json')
 const ASSETS = join(ROOT, 'tools/models/assets.json')
 const LUAU = join(ROOT, 'src/shared/AudioAssets.luau')
@@ -143,8 +143,8 @@ function build(src) {
   writeFileSync(LIST, JSON.stringify(list, null, 1) + '\n')
 }
 
-// Sounds added later (tools/audio/synth.mjs), each lot in a sprite of its own: the tornado's, and
-// Blackgull Prison's.
+// Sounds added later (tools/audio/synth.mjs), each lot in a sprite of its own: the tornado's,
+// Blackgull Prison's and Canary Deep's.
 function apart(src, name) {
   const s = sprite(mp3s(join(src, name)).map((f) => ({ name: stem(f), pcm: decode(join(src, name, f)), loop: f.endsWith('-loop.mp3') })))
   const file = `sprites/${name}.mp3`
@@ -204,7 +204,7 @@ function ids() {
 
 const arg = process.argv[2]
 if (!arg) {
-  console.error('usage: node tools/audio/build.mjs <recordings folder> [--storm|--prison] | --ids')
+  console.error('usage: node tools/audio/build.mjs <recordings folder> [--storm|--prison|--mine] | --ids')
   process.exit(1)
 }
 const lot = APART.find((name) => process.argv[3] === `--${name}`)

@@ -3634,6 +3634,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"police", "hq", "club"},
         colors = {"#ece8dc", "#8f9aa4", "#d9792b"}
+    },
+    {
+        id = "motherlode",
+        name = "The Motherlode",
+        body = "motherlode",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 160,
+        grip = 127,
+        weight = 20,
+        skill = "nitro",
+        likes = {"garage", "hq", "club"},
+        colors = {"#c9682f", "#2b2e33", "#3f8f86"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
@@ -7213,6 +7229,15 @@ ____exports.SKINS = {
         blurb = "Secret prize: find all 15 prison stashes",
         unlock = {event = "stashes"},
         swatch = "radial-gradient(circle at 68% 40%, rgba(255, 240, 196, .55) 0 22%, transparent 30%), repeating-linear-gradient(180deg, #f7f0dc 0 9px, #22252c 9px 18px)"
+    },
+    {
+        id = "geode",
+        n = 48,
+        name = "Geode",
+        tier = "epic",
+        blurb = "Secret prize: find all 12 gem veins",
+        unlock = {event = "veins"},
+        swatch = "radial-gradient(circle at 48% 48%, #b06bff 0 16%, #ff8ad8 17% 24%, #7a3aa6 25% 32%, #f3c0e2 33% 38%, #5d2a80 39% 46%, #f6e2d6 47% 50%, #2c2638 51%)"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(

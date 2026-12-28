@@ -195,6 +195,30 @@ SceneBg.SCENES = {
 		pool = hex("#c7a6ff"),
 		drift = { key = "star", n = 12, size = { 12, 22 }, vy = { -0.09, -0.04 }, accent = true },
 	},
+	-- Canary Deep: out along the drift on the old rails, timber sets, sleepers and lanterns going by,
+	-- gems standing out of the walls.
+	mine = {
+		back = "minedrift",
+		speed = 3,
+		middle = { { key = "glow", size = 0.7, color = hex("#ffc861"), solid = 0.7, pulse = 0.12 } },
+		rows = {
+			{ kind = "bar", n = 16, gap = 0.45, w = 0.98, long = 0.14, color = hex("#7d5636"), far = { 3.5, 3.5 } },
+			{ kind = "ring", n = 7, gap = 1.3, key = "minetimber", far = { 5, 4 } },
+			{ kind = "pair", n = 6, gap = 1.5, at = 0.9, x = 1.02, y = 0.37, far = { 5, 4 }, layers = {
+				{ key = "glow", w = 0.6, h = 0.55, color = hex("#a46bff"), solid = 0.4 },
+				{ key = "minegems", w = 0.32, h = 0.32 },
+			} },
+			{
+				kind = "pair", n = 7, gap = 1.3, at = 0.12, x = 0.62, y = -0.36, far = { 5, 4 }, wash = true,
+				layers = {
+					{ key = "glow", w = 0.75, h = 0.75, color = WARM, solid = 0.5 },
+					{ key = "minelamp", w = 0.13, h = 0.195 },
+				},
+			},
+		},
+		pool = WARM,
+		drift = { key = "spark", n = 12, size = { 7, 14 }, vy = { -0.05, -0.02 }, color = hex("#ffd79a"), sway = 0.025 },
+	},
 } :: { [string]: Scene }
 
 local function ease(t: number): number

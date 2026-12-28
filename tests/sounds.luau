@@ -88,6 +88,11 @@ return function(test)
 		for _, name in { "foghorn", "pipe-knock", "prison-spoon", "prison-gate", "prison-ratchet", "prison-start" } do
 			assert(prison and prison.regions[name], `{name} is in Blackgull's sprite`)
 		end
+		local mine = Assets.sprites.mine
+		for _, name in { "canary-song", "cart-roll", "cart-roll-loop", "mine-switch", "mine-gems", "mine-lantern", "mine-hop", "mine-hiss", "mine-winch", "mine-crash", "mine-stamp", "mine-bats", "mine-rumble" } do
+			assert(mine and mine.regions[name], `{name} is in Canary Deep's sprite`)
+		end
+		assert(mine.regions["cart-roll-loop"].loop, "the cart's wheels loop")
 		-- The old effects keep their sprite (and its uploaded id), untouched.
 		assert(Assets.sprites.sfx.regions.coin and Assets.sprites.sfx.id ~= 0, "the old sprite stays")
 	end)

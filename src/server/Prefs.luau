@@ -47,6 +47,11 @@ do
 	if Gull.OPEN then
 		Prefs.FINDABLE.blackgull = true
 	end
+	-- (And Canary Deep: shared/Mine.)
+	local Mine = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Mine")) else (require :: any)("../shared/Mine")) :: any
+	if Mine.OPEN then
+		Prefs.FINDABLE.canarydeep = true
+	end
 end
 local function cleanFound(raw: any): { string }
 	local out = {}

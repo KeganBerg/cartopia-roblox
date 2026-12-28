@@ -232,6 +232,10 @@ require(script.Blackgull).start()
 require(script.Prison).start()
 require(script.PrisonStashes).start()
 step("Blackgull")
+-- Canary Deep, the abandoned mine behind the Old Granite Quarry (client/Mine; nothing while its
+-- boards are shut).
+require(script.Mine).start()
+step("Mine")
 -- Its three timed ski runs (client/SkiRuns; the skiing itself, client/Skiing, starts with
 -- client/GetIn, whose buttons it shares).
 require(script.SkiRuns).start()

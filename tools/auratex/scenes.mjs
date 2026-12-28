@@ -247,7 +247,49 @@ ${mirror('<path d="M74 -62 L92 -62 L92 50 L74 50 Z" fill="url(#p)"/><path d="M74
 <path d="M-34 -14 L4 -28 L36 -14 L-2 2 Z" fill="#e9a35c"/><path d="M-34 -14 L-2 2 L-2 38 L-34 20 Z" fill="#c1702f"/><path d="M36 -14 L-2 2 L-2 38 L36 20 Z" fill="#96501f"/>
 <path d="M-34 -8 L-2 8 L36 -8 M-34 13 L-2 31 L36 13" fill="none" stroke="#3a2a30" stroke-width="4"/><path d="M-34 -14 L4 -28 L36 -14 L36 20 L-2 38 L-34 20 Z" fill="none" stroke="#5a3018" stroke-width="2" stroke-linejoin="round"/></svg>`, 256)
 
+  // ── Canary Deep ──────────────────────────────────────────────────────────────────────────────
+  // The old mine's drift: slate walls with a violet and a copper vein running down them, gravel
+  // and rails underfoot, lamplight at the far end.
+  const mineDrift = () => {
+    const rock = streaks(121), grit = streaks(127), sway = noise2(131)
+    return still((x, y, d) => {
+      const near = smooth(0.05, 0.4, d)
+      const u = y > 0 ? Math.abs((x / y) * BED) : 9
+      const haze = rgb('#d08a3c')
+      let c
+      if (u < 0.92) {
+        c = times(rgb('#6b5a4e'), 0.55 + 0.6 * grit(u * 1.6, near))
+        c = mix(c, rgb('#2b221d'), 0.5 * smooth(0.6, 0.92, u))
+        c = mix(c, rgb('#ffe2b0'), 0.85 * band(0.352, 0.378, 0.006, u))
+      } else {
+        const side = x < 0 ? 0 : 7
+        const h = -y / Math.max(1e-4, Math.abs(x))
+        const a = Math.atan(h)
+        c = times(mix(rgb('#6a5a68'), rgb('#2c2838'), smooth(-0.4, 1, a)), 0.4 + 0.95 * rock(a * 2.1 + side, near))
+        // The vein: a broad seam of ore, brighter and duller in patches, never one clean line.
+        const along = Math.log(d + 0.02)
+        const seam = 0.24 + (sway(a * 3 + side, along * 2.2) - 0.5) * 0.3
+        const rich = smooth(0.3, 0.75, sway(along * 5 + side, a * 9 + 40))
+        const ore = Math.exp(-(((a - seam) / (0.05 + 0.07 * rich)) ** 2)) * (0.35 + 0.65 * rock(a * 9 + 3 + side, near))
+        c = mix(c, rgb(side ? '#d9854d' : '#8f63d6'), 0.8 * ore)
+        c = mix(c, rgb(side ? '#ffd0a0' : '#dcc4ff'), 0.45 * ore * ore * rich)
+      }
+      return mix(haze, c, 0.1 + 0.9 * smooth(0, 0.7, d))
+    })
+  }
+  // A timber set: two squared posts leaning in, a cap beam, wedges and iron dogs, a lantern hook.
+  const mineTimber = () => svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-100 -100 200 200"><defs><linearGradient id="p" x1="0" x2="1"><stop offset="0" stop-color="#5b3a22"/><stop offset=".4" stop-color="#b98250"/><stop offset="1" stop-color="#6d4729"/></linearGradient><linearGradient id="t" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5a3a23"/><stop offset=".6" stop-color="#a8733f"/><stop offset="1" stop-color="#c98f57"/></linearGradient></defs>
+${mirror('<path d="M66 -58 L81 -58 L92 50 L75 50 Z" fill="url(#p)"/><path d="M70 -50 C72 -20 77 10 79 48 M75 -52 C79 -14 82 8 86 47" stroke="#53341e" stroke-width="1" fill="none" opacity=".65"/><path d="M72 42 L95 42 L97 51 L70 51 Z" fill="#74706e"/><path d="M52 -58 L66 -58 L70 -38 Z" fill="#8a5b35"/><rect x="63" y="-61" width="21" height="5" rx="2" fill="#3c3a40"/><circle cx="67" cy="-58.5" r="1.5" fill="#a9a6ac"/><circle cx="80" cy="-58.5" r="1.5" fill="#a9a6ac"/>')}
+<path d="M-93 -76 L93 -78 L94 -59 L-94 -58 Z" fill="url(#t)"/><path d="M-90 -71 C-40 -69 20 -74 91 -72 M-90 -65 C-30 -67 40 -63 91 -65" stroke="#53341e" stroke-width="1" fill="none" opacity=".6"/><ellipse cx="-34" cy="-68" rx="4" ry="2" fill="#53341e" opacity=".6"/><ellipse cx="47" cy="-68" rx="3.4" ry="1.8" fill="#53341e" opacity=".6"/></svg>`, 1024)
+  // A brass miner's lantern on its hook.
+  const mineLamp = () => object(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="384" viewBox="0 0 256 384"><defs><linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#7a4e1e"/><stop offset=".4" stop-color="#ffd98c"/><stop offset="1" stop-color="#8a5a24"/></linearGradient><radialGradient id="g"><stop offset="0" stop-color="#fffbe6"/><stop offset=".5" stop-color="#ffd36b"/><stop offset="1" stop-color="#f09a2e"/></radialGradient></defs>
+<path d="M128 14 C176 14 190 60 186 112 M128 14 C80 14 66 60 70 112" fill="none" stroke="#8a5a24" stroke-width="9" stroke-linecap="round"/><path d="M92 108 Q128 62 164 108 Z" fill="url(#b)"/><rect x="66" y="104" width="124" height="26" rx="11" fill="url(#b)"/><rect x="78" y="130" width="100" height="136" rx="16" fill="url(#g)"/><path d="M98 132 V264 M158 132 V264" stroke="#8a5a24" stroke-width="8"/><rect x="60" y="262" width="136" height="30" rx="12" fill="url(#b)"/><path d="M72 292 H184 L176 340 Q128 356 80 340 Z" fill="url(#b)"/></svg>`, 256, 384)
+  // A cluster of violet gems breaking out of a heap of slate.
+  const mineGems = () => svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-100 -100 200 200">${[[-36, 28, -32, 0.72], [38, 26, 30, 0.76], [0, 14, -3, 1.05], [-16, 40, -14, 0.6], [21, 42, 16, 0.56]].map(([x, y, r, k]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M-19 40 L-22 -38 L0 -78 L0 46 Z" fill="#d3aaff"/><path d="M0 -28 L22 -38 L19 40 L0 46 Z" fill="#7a4cc4"/><path d="M-22 -38 L0 -78 L22 -38 L0 -28 Z" fill="#f1e2ff"/><path d="M0 -78 L22 -38 L0 -28 Z" fill="#b98af2"/></g>`).join('')}
+<path d="M-92 96 L-86 72 L-62 58 L-40 66 L-22 54 L4 64 L26 55 L48 66 L70 60 L88 76 L94 96 Z" fill="#4a4354"/><path d="M-86 72 L-62 58 L-40 66 L-54 82 Z M-22 54 L4 64 L-8 80 L-30 74 Z M26 55 L48 66 L36 82 L14 74 Z M70 60 L88 76 L66 84 Z" fill="#7b7088"/><path d="M-40 66 L-22 54 L-30 74 Z M4 64 L26 55 L14 74 Z M48 66 L70 60 L66 84 Z" fill="#5f566c"/></svg>`, 512)
+
   return {
+    minedrift: mineDrift, minetimber: mineTimber, minelamp: mineLamp, minegems: mineGems,
     infernolava: infernoLava, infernogate: infernoGate, infernoeyes: infernoEyes, torchpost: torchPost,
     serpenthall: serpentHall, serpenthead: serpentHead, serpenteyes: serpentEyes, serpentcolumn: serpentColumn,
     routecanyon: routeCanyon, timering: timeRing, roadpine: roadPine, roadpole: roadPole,

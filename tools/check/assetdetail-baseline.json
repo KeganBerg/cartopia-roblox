@@ -226,5 +226,23 @@
     "perObject": 4.25,
     "materials": 10,
     "colours": 72
+  },
+  "mine": {
+    "bare": 0,
+    "perObject": 17.28,
+    "materials": 11,
+    "colours": 1281
+  },
+  "minegate": {
+    "bare": 0,
+    "perObject": 6.7,
+    "materials": 8,
+    "colours": 39
+  },
+  "mineclimb": {
+    "bare": 0,
+    "perObject": 22.94,
+    "materials": 6,
+    "colours": 884
   }
 }
