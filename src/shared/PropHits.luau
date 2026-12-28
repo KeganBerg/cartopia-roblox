@@ -57,6 +57,45 @@ PropHits.FOOT = {
 	["prop:mail"] = 0.8,
 }
 
+-- What gives way when a car's driven into it (client/Knocks), by its id's kind (`{kind}|{which}`): `need`,
+-- the speed (studs a second) it takes, and `lose`, the share of the car's speed it costs. Anything
+-- slower only nudges up against it, and what isn't here (walls, bus shelters, big park trees, the
+-- Chinatown gates) stops a car as before. The game's own models go by their names; the rest are
+-- shared/Metro's pieces, marked there.
+PropHits.KNOCK = {
+	["prop:lamp"] = { need = 14, lose = 0.08 },
+	["prop:hydrant"] = { need = 8, lose = 0.05 },
+	["prop:bin"] = { need = 4, lose = 0.03 },
+	["prop:bikes"] = { need = 6, lose = 0.05 },
+	["prop:news"] = { need = 4, lose = 0.04 },
+	["prop:planter"] = { need = 8, lose = 0.06 },
+	["prop:meter"] = { need = 6, lose = 0.04 },
+	["prop:mail"] = { need = 5, lose = 0.04 },
+	["bench@1"] = { need = 8, lose = 0.06 },
+	["tree@1"] = { need = 24, lose = 0.15 },
+	["pine@1"] = { need = 24, lose = 0.15 },
+	lamp = { need = 14, lose = 0.08 },
+	light = { need = 14, lose = 0.08 },
+	bin = { need = 4, lose = 0.03 },
+	bench = { need = 8, lose = 0.06 },
+	clock = { need = 16, lose = 0.1 },
+	cart = { need = 8, lose = 0.08 },
+	clutter = { need = 6, lose = 0.05 },
+	barrier = { need = 3, lose = 0.03 },
+	bollard = { need = 12, lose = 0.08 },
+	cone = { need = 1, lose = 0 },
+}
+-- A tree bigger than this (its prop's scale: the parks' and gardens') stands.
+PropHits.TREE_KNOCK = 1.3
+
+-- The kind a street prop is knocked over as, or nil if it stands.
+function PropHits.knocks(name: string, scale: number?): string?
+	if not PropHits.KNOCK[name] or ((name == "tree@1" or name == "pine@1") and (scale or 1) > PropHits.TREE_KNOCK) then
+		return nil
+	end
+	return name
+end
+
 -- Walked (and driven) through on purpose: see above.
 PropHits.WALK = {
 	["playground@1"] = true,

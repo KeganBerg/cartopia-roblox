@@ -56,6 +56,10 @@ end)
 
 local emu = Emu.load(place)
 local game = emu.game
+-- (client/Crashes and the player's settings ask who's playing.)
+local me = roblox.Instance.new("Player")
+me.UserId = 1
+game:GetService("Players").LocalPlayer = me
 local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local CityStreets = emu.require(RS.Shared.CityStreets)
@@ -131,12 +135,19 @@ end
 for _ = 1, 90 do
 	step()
 end
+-- (The city's traffic is light: one may take a while to come by.)
 local target = nil
-for _, c in cars do
-	if c.net.district and c.shown and not c.taken and c.v > 20 and (c.shown.Position - eye).Magnitude < 400 then
-		target = c
+for _ = 1, 30 * 60 do
+	for _, c in cars do
+		if c.net.district and c.shown and not c.taken and not c.service and c.v > 20 and (c.shown.Position - eye).Magnitude < 400 and math.abs(c.shown.Position.Y - d.y) < 3 then
+			target = c
+			break
+		end
+	end
+	if target then
 		break
 	end
+	step()
 end
 assert(target, "no city car moving near the camera")
 local pose = target.shown
@@ -165,6 +176,9 @@ local speed0 = math.sqrt(drv.vx ^ 2 + drv.vz ^ 2)
 print(`ramming {target.uid} ({target.model:GetAttribute("Model")}) at {math.floor(speed0)} studs/s, it at {math.floor(target.v)}`)
 
 local problems = {}
+-- (The camera's behind the player's car, as in the game: cars out of view are drawn less often.)
+eye = Vector3.new(drv.x, d.y + 14, drv.z) - fwd * 40
+game.Workspace.CurrentCamera.CFrame = Emu.lookAt(eye, pose.Position)
 local knockedAt, maxAway, maxSpin, recoveredAt, respawned = nil, 0, 0, nil, false
 local lanePose = nil
 local through = 0

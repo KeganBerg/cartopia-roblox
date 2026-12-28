@@ -9,6 +9,8 @@
 --   car model on every get in), so a script can't spam them and lag everyone.
 -- - drift: the drift seconds a client reports are held to the real time that went by, however
 --   often it reports (sending a report every frame used to count a second each time).
+-- - typed: names players type that others can see change once a minute each, as Roblox asks
+--   (create.roblox.com/docs/ui/temporary-limits: typed text used as a chat slows all of it).
 
 local Guard = {}
 
@@ -75,6 +77,33 @@ function Guard.drift(state: DriftState?, secs: any, now: number): (number, Drift
 	local ok = math.floor(math.min(secs, s.pot))
 	s.pot -= ok
 	return ok, s
+end
+
+-- One new text per player per TYPED_WAIT seconds, for each thing they can name (`what`: "town",
+-- "plate", "car", "sign", "crew"). Ask just before Roblox's filter: 0 lets it through (and starts
+-- the wait), else the whole seconds left. The same text again always goes through, so a name that
+-- fell at a later step (no coins, the filter not answering) can be sent again straight away.
+-- Leaving and coming back doesn't clear it; old waits are dropped as new ones start.
+Guard.TYPED_WAIT = 60
+export type Typed = { take: (number, string, string, number) -> number }
+function Guard.typed(): Typed
+	local last: { [string]: { text: string, at: number } } = {}
+	return {
+		take = function(userId: number, what: string, text: string, now: number): number
+			local key = `{userId}:{what}`
+			local l = last[key]
+			if l and now - l.at < Guard.TYPED_WAIT then
+				return if l.text == text then 0 else math.max(1, math.ceil(Guard.TYPED_WAIT - (now - l.at)))
+			end
+			for k, old in last do
+				if now - old.at >= Guard.TYPED_WAIT then
+					last[k] = nil
+				end
+			end
+			last[key] = { text = text, at = now }
+			return 0
+		end,
+	}
 end
 
 return Guard
