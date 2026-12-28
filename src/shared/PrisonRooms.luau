@@ -115,11 +115,12 @@ Rooms.PLAN = { u = 94, y = TOP + Rooms.LIP + 11, v = -9.6, w = 24, h = 8 } -- th
 -- ---- Pieces -------------------------------------------------------------------------------------------------
 
 -- An upright grille of bars between two points of a floor plan, y0 to y1 (solid, by one unseen block).
-local function bars(out: Out, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, gap: number, c: string, solid: boolean?)
+local function bars(out: Out, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, gap: number, c: string, solid: boolean?, bare: string?)
 	local long = math.sqrt((u1 - u0) ^ 2 + (v1 - v0) ^ 2)
 	local turn = -math.atan2(v1 - v0, u1 - u0)
 	local n = math.max(1, math.floor(long / gap + 0.5))
-	for k = 0, n do
+	-- (bare: the end with a door post there already, so no bar.)
+	for k = if bare == "first" then 1 else 0, if bare == "last" then n - 1 else n do
 		local t = k / n
 		box(out, "CageBar", "Block", u0 + (u1 - u0) * t, (y0 + y1) / 2, v0 + (v1 - v0) * t, 0.26, y1 - y0, 0.26, c, "Metal", { lod = "near" })
 	end
@@ -180,10 +181,10 @@ local function cell(out: Out, n: number)
 		local roll = hash(n, 11 + b) < 0.3
 		if roll then
 			put("Mattress", "Block", -7.4, h + 0.35, 5.2, 3.6, 0.3, 8.2, "#8d8a7c", "Fabric", { lod = "fine" })
-			put("MattressRoll", "Cylinder", -7.4, h + 1.1, 2.2, 3.6, 1.7, 1.7, "#a9a594", "Fabric", { lod = "fine" })
+			put("MattressRoll", "Cylinder", -7.4, h + 1.1, 2.2, 3.5, 1.7, 1.7, "#a9a594", "Fabric", { lod = "fine" })
 		else
 			put("Mattress", "Block", -7.4, h + 0.5, 5.2, 3.6, 0.7, 8.2, "#b9b5a4", "Fabric", { lod = "near" })
-			put("Blanket", "Block", -7.4, h + 0.66, 6.6, 3.8, 0.7, 5.4, BLANKETS[(n + b) % 4 + 1], "Fabric", { lod = "fine" })
+			put("Blanket", "Block", -7.4, h + 0.66, 6.68, 3.8, 0.7, 5.4, BLANKETS[(n + b) % 4 + 1], "Fabric", { lod = "fine" })
 			put("Pillow", "Egg", -7.4, h + 1.1, 1.9, 2.8, 0.8, 1.5, "#ddd8c6", "Fabric", { lod = "fine" })
 		end
 	end
@@ -227,8 +228,8 @@ local function front(out: Out, slot: number, side: number, y: number)
 	local v = S.front
 	local d0, d1 = u + 4.5 - 2.7, u + 4.5 + 2.7
 	local a0, a1 = u - 9.6, u + 9.6
-	bars(out, a0, v, d0, v, y, y + 12, 1.25, RAIL, true)
-	bars(out, d1, v, a1, v, y, y + 12, 1.2, RAIL, true)
+	bars(out, a0, v, d0, v, y, y + 12, 1.25, RAIL, true, "last")
+	bars(out, d1, v, a1, v, y, y + 12, 1.2, RAIL, true, "first")
 	for _, h in { 0.3, 4.2, 9.4 } do
 		box(out, "CellRail", "Block", (a0 + d0) / 2, y + h, v, d0 - a0, 0.5, 0.5, RAIL, "Metal", { lod = "near" })
 		box(out, "CellRail", "Block", (d1 + a1) / 2, y + h, v, a1 - d1, 0.5, 0.5, RAIL, "Metal", { lod = "near" })
@@ -348,7 +349,7 @@ local function hallPieces(out: Out)
 				for _, v in { S.front + S.out * 0.3, S.edge - S.out * 0.3 } do
 					box(out, "GatePost", "Block", u, y + 7.8, v, 1, 15.6, 0.8, "#3d5663", "Metal", { lod = "near" })
 				end
-				box(out, "GateHead", "Block", u, y + 15.3, (S.front + S.edge) / 2, 1.2, 1, math.abs(S.edge - S.front), "#3d5663", "Metal", { lod = "near" })
+				box(out, "GateHead", "Block", u, y + 15.26, (S.front + S.edge) / 2, 1.2, 1, math.abs(S.edge - S.front), "#3d5663", "Metal", { lod = "near" })
 			end
 			-- The stairs' end of each row: no cell, a bricked-up arch with a notice and a fire bucket.
 			local u = Rooms.slotU(1)
@@ -405,7 +406,7 @@ local function hallPieces(out: Out)
 	for k = 0, 6 do
 		local u = U0 + 16 + k * 28
 		local y = TOP + 47
-		post(out, "LampRod", u, y + 1.6, -8, Rooms.HIGH - 49, 0.3, IRON, "Metal", { lod = "near" })
+		post(out, "LampRod", u, y + 1.6, -8, Rooms.HIGH - 48.5, 0.3, IRON, "Metal", { lod = "near" })
 		post(out, "LampShade", u, y + 0.4, -8, 1.3, 4.2, "#2f4a40", "Metal", { lod = "near" })
 		post(out, "LampShadeTop", u, y + 1.6, -8, 0.8, 2.2, "#2f4a40", "Metal", { lod = "near" })
 		if k ~= 2 then

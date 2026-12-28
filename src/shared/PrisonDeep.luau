@@ -84,7 +84,7 @@ end
 
 local function vista(out: Out, kind: string, u: number, y: number, v: number)
 	-- A little lit scene behind a vent, 9 wide, 6 high, 7 deep, going away from the gap (+v).
-	box(out, "VistaBack", "Block", u, y, v + 7, 11, 8, 0.4, if kind == "office" then "#a8894f" else "#8fa395", "Concrete")
+	box(out, "VistaBack", "Block", u, y, v + 7, 10.9, 8, 0.4, if kind == "office" then "#a8894f" else "#8fa395", "Concrete")
 	box(out, "VistaFloor", "Block", u, y - 3.4, v + 3.6, 11, 0.4, 7, "#6d7374", "Concrete")
 	box(out, "VistaTop", "Block", u, y + 3.4, v + 3.6, 11, 0.4, 7, "#5b5f58", "Concrete")
 	for _, s in { -1, 1 } do
@@ -376,7 +376,7 @@ function Deep.lockPieces(userId: number): Out
 		sign.ry = 0
 	end
 	-- The start: a line on the floor, the lever, and the four dials.
-	box(out, "StartLine", "Block", 0, 0.07, 2, W * 2, 0.14, 1.4, "#e8e4d6", "SmoothPlastic")
+	box(out, "StartLine", "Block", 0, 0.07, 2, W * 2, 0.14, 1.52, "#e8e4d6", "SmoothPlastic")
 	for k = 0, 12 do
 		box(out, "StartCheck", "Block", -12 + k * 2, 0.1, 2 + (k % 2 - 0.5) * 0.7, 1, 0.14, 0.7, "#1d2530", "SmoothPlastic")
 	end
@@ -385,7 +385,7 @@ function Deep.lockPieces(userId: number): Out
 	box(out, "LeverPlate", "Block", L.u, 3.3, L.v, 3, 0.3, 3, "#d9b23a", "DiamondPlate")
 	local D = Deep.DIALS
 	box(out, "DialDesk", "Block", D.u, 1.8, D.v, 10, 3.6, 3.4, "#3f5866", "Metal", { solid = true })
-	local face = box(out, "DialFace", "Block", D.u, 5, D.v + 0.9, 10, 3.6, 0.5, "#4d6a78", "Metal")
+	local face = box(out, "DialFace", "Block", D.u, 5, D.v + 0.9, 9.88, 3.6, 0.5, "#4d6a78", "Metal")
 	face.rx = 0.2
 	for i = 1, 4 do
 		local u = D.u + 6 - i * 2.4
@@ -431,7 +431,7 @@ function Deep.hornPieces(): Out
 		box(out, "HornWall", "Block", s * (R + 0.9), high / 2, c * (R + 0.9), 5.6, high, 1.8, "#d9d5c8", "Concrete", { solid = true, ry = a })
 		for h = 0, 6 do
 			-- (Red bands, as outside.)
-			box(out, "HornBand", "Block", s * (R - 0.05), 6 + h * 14, c * (R - 0.05), 5.2, 5, 0.2, "#b8434a", "Concrete", { ry = a })
+			box(out, "HornBand", "Block", s * (R - 0.05), 6 + h * 14, c * (R - 0.05), 5.2, 5.06, 0.2, "#b8434a", "Concrete", { ry = a })
 		end
 	end
 	post(out, "HornFloor", 0, -1, 0, 1, 27, "#6d757a", "Slate", { solid = true })
@@ -449,7 +449,7 @@ function Deep.hornPieces(): Out
 		local y = (k + 1) * rise
 		local s, c = math.sin(a), math.cos(a)
 		box(out, "HornStep", "Block", s * 7.7, y - 0.35, c * 7.7, 3.6, 0.7, 10.4, IRON, "DiamondPlate", { solid = true, ry = a })
-		box(out, "StepEdge", "Block", s * 7.7 - c * 1.6, y + 0.03, c * 7.7 + s * 1.6, 0.4, 0.12, 10.4, "#d9b23a", "Metal", { ry = a, lod = "near" })
+		box(out, "StepEdge", "Block", s * 7.7 - c * 1.6, y + 0.03, c * 7.7 + s * 1.6, 0.46, 0.12, 10.5, "#d9b23a", "Metal", { ry = a, lod = "near" })
 		if k % 3 == 0 then
 			local b = a + turn * 3
 			post(out, "HornPost", s * 12.4, y, c * 12.4, 4, 0.3, STEEL, "Metal")

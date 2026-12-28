@@ -173,6 +173,19 @@ for _, list in { require("../../src/shared/FathomTown").spots(), require("../../
 	end
 end
 
+-- Blackgull Prison and the rooms under it (shared/PrisonPlaces, PrisonDeep).
+for _, sp in require("../../src/shared/PrisonPlaces").spots() do
+	local made = sp.make()
+	walk(made, `Blackgull {sp.kind}`, 0)
+	faceCheck(made, `Blackgull {sp.kind}`)
+end
+local PrisonDeep = require("../../src/shared/PrisonDeep")
+for id in PrisonDeep.ROOMS do
+	local made = if id == "lockdown" then PrisonDeep.lockPieces(7) else PrisonDeep.PIECES[id]()
+	walk(made, `Prison {id}`, 0)
+	faceCheck(made, `Prison {id}`)
+end
+
 -- The Old Velora Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.
 local OldRoad = require("../../src/shared/OldRoad")

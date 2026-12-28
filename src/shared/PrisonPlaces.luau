@@ -169,7 +169,7 @@ local function busPieces(out: Out)
 		box(list, "BusLamp", "Cylinder", L + 2.2, 3.7, s * 3.3, 0.5, 1.5, 1.5, "#d8d2b8", "SmoothPlastic", { lod = "both" })
 		box(list, "BusLampRing", "Cylinder", L + 2.05, 3.7, s * 3.3, 0.5, 1.9, 1.9, STEEL, "CorrodedMetal", { lod = "near" })
 		box(list, "BusTail", "Block", -L - 0.35, 4.6, s * 3.6, 0.3, 1, 1.2, "#8c3a32", "SmoothPlastic", { lod = "near" })
-		rod(list, "BusMirror", { L - 0.4, 8.6, s * W }, { L + 1.2, 8, s * (W + 1.8) }, 0.25, IRON, "Metal", { lod = "near" })
+		rod(list, "BusMirror", { L - 0.4, 8.6, s * (W - 0.3) }, { L + 1.2, 8, s * (W + 1.8) }, 0.25, IRON, "Metal", { lod = "near" })
 		box(list, "BusMirrorGlass", "Block", L + 1.2, 7.6, s * (W + 1.8), 0.3, 2, 1.1, IRON, "Metal", { lod = "near" })
 	end
 	box(list, "BusBack", "Block", -L, 6.4, 0, 0.5, 7.2, W * 2, OLD, "CorrodedMetal", { lod = "both", solid = true })
@@ -207,6 +207,7 @@ local function busPieces(out: Out)
 	end
 	box(list, "BusCageRail", "Block", 8.4, 7.4, 0, 0.25, 0.3, 8.8, IRON, "Metal", { lod = "near" })
 	box(list, "DriverSeat", "Block", 12.6, 4.4, -2.6, 2.4, 0.7, 2.6, "#3d3630", "Fabric", { lod = "near", solid = true })
+	post(list, "DriverSeatPost", 12.6, 2.9, -2.6, 1.3, 0.8, IRON, "Metal", { lod = "near" })
 	box(list, "DriverSeatBack", "Block", 11.4, 6.2, -2.6, 0.6, 3.2, 2.6, "#3d3630", "Fabric", { lod = "near" })
 	box(list, "BusDash", "Block", 18.4, 5.2, 0, 2.2, 1.6, 8.4, TRIM, "CorrodedMetal", { lod = "near" })
 	rod(list, "BusColumn", { 17.6, 5.2, -2.6 }, { 16.2, 6.6, -2.6 }, 0.35, IRON, "Metal", { lod = "near" })
@@ -269,7 +270,7 @@ local function gatePieces(out: Out)
 	end
 	for k = 0, 12 do
 		local a = math.pi * (k + 0.5) / 13
-		local p = box(list, "PortalArch", "Block", math.cos(a) * (half + 1), spring + math.sin(a) * (rise + 1), 0.7, 4.4, if k == 6 then 5.4 else 4.2, 5.4, if k % 2 == 0 then "#8b9297" else "#80878c", "Slate", { lod = "both", solid = true })
+		local p = box(list, "PortalArch", "Block", math.cos(a) * (half + 1), spring + math.sin(a) * (rise + 1), 0.7, 4.4, if k == 6 then 5.4 else 4.2, if k % 2 == 0 then 5.28 else 5.16, if k % 2 == 0 then "#8b9297" else "#80878c", "Slate", { lod = "both", solid = true })
 		p.rz = math.atan2(math.sin(a) * (half + 1), math.cos(a) * (rise + 1)) - HALF_PI
 	end
 	for _, s in { -1, 1 } do
@@ -493,7 +494,7 @@ local function clockPieces(out: Out, C: any)
 			local p = box(list, "ClockTick", "Block", math.sin(a) * 4.1, y + C.dial + math.cos(a) * 4.1, 1.46, 0.26, 1.5, 0.12, "#1d2530", "SmoothPlastic", { lod = "near" })
 			p.rz = -a
 		end
-		box(list, "ClockCrest", "Egg", 0, y + C.dial + 6.6, 0, 3, 2, 1.2, "#c9a24a", "Metal", { lod = "near" })
+		box(list, "ClockCrest", "Egg", 0, y + C.dial + 6.2, 0, 3, 2, 1.2, "#c9a24a", "Metal", { lod = "near" })
 		-- (The board under it, on which the count shows.)
 		box(list, "ClockBoardFrame", "Block", 0, y + 6, 0.5, 11.4, 3.4, 0.7, "#c9a24a", "Metal", { lod = "both" })
 		box(list, "ClockBoard", "Block", 0, y + 6, 0.8, 10.8, 2.8, 0.4, "#152029", "Metal", { lod = "both" })
@@ -744,7 +745,7 @@ local function gatehousePieces(out: Out)
 		for _, side in { "s", "n", "e", "w" } do
 			local put, wide = face(out, u, GATE_V, 11.5, 14.5, side)
 			for k = 0, 3 do
-				put("Battlement", "Block", (k - 1.5) * (wide - 3.4) / 3, TOP + H + 3.6, -1, 3.4, 4.4, 2, STONE, "Brick", { lod = "both" })
+				put("Battlement", "Block", (k - 1.5) * (wide - 3.4) / 3, TOP + H + 3.7, -1, 3.4, 4.4, 2, STONE, "Brick", { lod = "both" })
 				put("BattlementCap", "Block", (k - 1.5) * (wide - 3.4) / 3, TOP + H + 6, -1, 4, 0.5, 2.6, CAP, "Concrete", { lod = "near" })
 			end
 			local wall = face(out, u, GATE_V, 10, 13, side)
@@ -769,7 +770,7 @@ local function gatehousePieces(out: Out)
 		for k = 0, 8 do
 			-- (A shallow arch of voussoirs under it.)
 			local a = (k - 4) * 3.8
-			local st = put("GateArch", "Block", a, TOP + 27.4 - (a / 17) ^ 2 * 3.4, 0.3, 4, 3, 0.9, if k % 2 == 0 then CAP else "#868e95", "Concrete", { lod = "near" })
+			local st = put("GateArch", "Block", a, TOP + 27.4 - (a / 17) ^ 2 * 3.4, 0.3, 4, 3, if k % 2 == 0 then 1.02 else 0.9, if k % 2 == 0 then CAP else "#868e95", "Concrete", { lod = "near" })
 			st.rz = (if side == "s" then -1 else 1) * 0
 		end
 		put("NameStone", "Block", 0, TOP + 34.8, 0.5, 33, 6.6, 0.9, "#39434d", "Slate", { lod = "both" })
@@ -843,8 +844,9 @@ local function blockPieces(out: Out)
 	put("SensorCable", "Block", a + 5, TOP + 26.6, 0.5, 2.6, 0.5, 0.5, "#c43f3a", "SmoothPlastic", { lod = "near" })
 	put("NameStone", "Block", 46, TOP + 53.4, 0.5, 52, 6.4, 0.9, "#39434d", "Slate", { lod = "both" })
 	Kit.words(put, "CELL BLOCK C", 46, TOP + 53.4, 1.02, 50, 5.4)
-	Kit.wallLamp(put, a - 13.4, TOP + 20)
-	Kit.wallLamp(put, a + 13.4, TOP + 20)
+	local pier = face(out, B.u, B.v, B.w / 2, B.d / 2 + 3.1, "s")
+	Kit.wallLamp(pier, a - 13.4, TOP + 20)
+	Kit.wallLamp(pier, a + 13.4, TOP + 20)
 	-- A fire escape down its far end.
 	local east = face(out, B.u, B.v, B.w / 2, B.d / 2, "e")
 	for f = 1, 2 do
@@ -855,6 +857,12 @@ local function blockPieces(out: Out)
 		end
 		for k = 0, 6 do
 			east("EscapePost", "Block", -12.8 + k * 4.27, y + 1.8, 5.8, 0.3, 3.8, 0.3, STEEL, "Metal", { lod = "near" })
+		end
+		-- (Its stair, between two strings.)
+		local way = if f == 1 then -1 else 1
+		for _, o in { 1.1, 4.9 } do
+			local string_ = east("EscapeString", "Block", way * 1.55, y - 8.83, o, 26.6, 0.9, 0.3, IRON, "Metal", { lod = "near" })
+			string_.rz = way * math.atan2(1.65, 2.1)
 		end
 		for k = 0, 9 do
 			east("EscapeStep", "Block", (if f == 1 then -1 else 1) * (11 - k * 2.1), y - 1.4 - k * 1.65, 3, 2, 0.4, 4, IRON, "DiamondPlate", { lod = "near" })
@@ -1034,7 +1042,7 @@ end
 local function bench(out: Out, u: number, v: number, turn: number)
 	local_(out, u, v, turn, function(list: Out)
 		for k = -1, 1 do
-			box(list, "YardBench", "Block", 0, TOP + 2.7, k * 1.2, 15, 0.5, 1, if k == 0 then WOOD else "#7d5a39", "Wood", { lod = "both", solid = true })
+			box(list, "YardBench", "Block", 0, TOP + 2.8, k * 1.2, 15, 0.5, 1, if k == 0 then WOOD else "#7d5a39", "Wood", { lod = "both", solid = true })
 		end
 		for k = 0, 1 do
 			box(list, "BenchBack", "Block", 0, TOP + 4.4 + k * 1.4, -2.1 - k * 0.2, 15, 1, 0.4, WOOD, "Wood", { lod = "near" })
@@ -1161,7 +1169,7 @@ local function coalPieces(out: Out)
 		box(out, "ShutterRib", "Block", u, TOP + 0.8 + k * 1.6, v + 20.6, 31, 0.4, 0.3, "#5d6b77", "Metal", { lod = "near" })
 	end
 	local put = face(out, u, v + 4, 18, 19.5, "s")
-	Kit.board(put, "COAL STORE", 0, TOP + 16.6, 0, 22, 3, "#39434d", Kit.CREAM)
+	Kit.board(put, "COAL STORE", 0, TOP + 15.95, -1, 22, 3, "#39434d", Kit.CREAM)
 	for i = 0, 17 do
 		local a = hash(i, 1) * 6.28
 		local r = hash(i, 2) * 7
@@ -1205,9 +1213,9 @@ local function foghornPieces(out: Out)
 	end
 	-- Its door, in a porch at the foot.
 	box(out, "FogPorch", "Block", u, y + 5, v + 13, 9, 12, 6, "#e8ecee", "Concrete", { lod = "both", solid = true })
-	box(out, "FogPorchRoof", "Block", u, y + 11.4, v + 13.4, 10.4, 0.9, 7.6, "#36424f", "Metal", { lod = "both" })
-	box(out, "FogPorchStep", "Block", u, y + 0.7, v + 17, 8, 1.2, 3, "#6d757a", "Slate", { lod = "near", solid = true })
-	Kit.doors(face(out, u, v + 13, 4.5, 3, "s"), 0, y + 1.3, 5, 8.6, "#2e4a6b", "FogDoor")
+	box(out, "FogPorchRoof", "Block", u, y + 11.4, v + 14.2, 10.4, 0.9, 9.2, "#36424f", "Metal", { lod = "both" })
+	box(out, "FogPorchStep", "Block", u, y + 0.7, v + 17.4, 9.3, 1.2, 4, "#6d757a", "Slate", { lod = "near", solid = true })
+	Kit.doors(face(out, u, v + 13, 4.5, 4, "s"), 0, y + 1.3, 5, 8, "#2e4a6b", "FogDoor")
 	local t = y + 96
 	post(out, "FoghornDeck", u, t, v, 1.6, 25, IRON, "Metal", { lod = "both", solid = true })
 	for k = 0, 15 do

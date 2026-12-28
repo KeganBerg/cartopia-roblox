@@ -687,6 +687,34 @@ for name, module in { fathom = "FathomTown", fathomgate = "FathomGate" } do
 	}
 end
 
+-- Blackgull Prison's island and its road under the sea fog (shared/PrisonPlaces), and the rooms
+-- below it (shared/PrisonDeep), each where it hangs under the island.
+AREAS.blackgull = {
+	pieces = function()
+		local Gull = emu.require(RS.Shared.Blackgull)
+		local SINK = emu.require(RS.Shared.FarmProps).SINK
+		local out = {}
+		for _, s in emu.require(RS.Shared.PrisonPlaces).spots() do
+			local n = #out
+			framed(s.make(), out, s.x, s.y - SINK, s.z, s.yaw or 0)
+			for i = n + 1, #out do
+				out[i].floorAt = Gull.sample(out[i].x, out[i].z).h
+			end
+		end
+		return out
+	end,
+}
+AREAS.prison = {
+	pieces = function()
+		local Deep = emu.require(RS.Shared.PrisonDeep)
+		local out = {}
+		for id, r in Deep.ROOMS do
+			framed(if id == "lockdown" then Deep.lockPieces(7) else Deep.PIECES[id](), out, r.x, r.y, r.z, 0)
+		end
+		return out
+	end,
+}
+
 -- The Old Town park's own things in today's Velora (shared/OldTown), as a player who's solved the
 -- 1955 mystery sees it, and (oldtownbefore) as everyone else does, on its lawn.
 for name, marks in { oldtown = "home,neon2,oak,name", oldtownbefore = "" } do

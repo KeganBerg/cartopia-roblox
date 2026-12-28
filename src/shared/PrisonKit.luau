@@ -184,7 +184,7 @@ end
 
 -- A flat roof with a parapet, and the things that stand on roofs.
 function Kit.flatRoof(out: Out, u: number, v: number, w: number, d: number, y: number, seed: number)
-	box(out, "Roof", "Block", u, y - 0.6, v, w - 1, 1.2, d - 1, "#4c555e", "Slate", { lod = "both", solid = true })
+	box(out, "Roof", "Block", u, y - 0.64, v, w - 1, 1.2, d - 1, "#4c555e", "Slate", { lod = "both", solid = true })
 	for _, side in { "s", "n", "e", "w" } do
 		local put, wide = Kit.face(out, u, v, w / 2, d / 2, side)
 		put("Parapet", "Block", 0, y + 1.2, -0.7, if side == "s" or side == "n" then wide else wide - 2.8, 2.6, 1.4, Kit.STONE, "Brick", { lod = "both" })
@@ -228,7 +228,7 @@ function Kit.gable(out: Out, u: number, v: number, w: number, d: number, y: numb
 			local q = box(out, "SlateRow", "Block", u, y + rise * (1 - t) + 0.62, v + s * half * t, w + 3.5, 0.3, 0.55, "#2f3a45", "Slate", { lod = "near" })
 			q.rx = s * tilt
 		end
-		box(out, "Gutter", "Block", u, y - 0.15, v + s * (half + 0.4), w + 3.6, 0.9, 1, Kit.IRON, "Metal", { lod = "near" })
+		box(out, "Gutter", "Block", u, y - 0.15, v + s * (half + 0.4), w + 3.5, 0.9, 1, Kit.IRON, "Metal", { lod = "near" })
 	end
 	box(out, "RidgeTile", "Block", u, y + rise + 0.55, v, w + 3.8, 0.9, 1.9, Kit.IRON, "Slate", { lod = "both" })
 	-- The gables, in courses that step in with the slope.
@@ -261,7 +261,7 @@ function Kit.gable(out: Out, u: number, v: number, w: number, d: number, y: numb
 			post(out, "ChimneyPot", u + a + s, y + rise + 8.6, v - 4, 2.6, 1.4, "#9a5a42", "Concrete", { lod = "near" })
 		end
 		if i == 1 then
-			box(out, "Weathervane", "Block", u + a, y + rise + 14, v - 4, 0.25, 5.4, 0.25, Kit.IRON, "Metal", { lod = "near" })
+			box(out, "Weathervane", "Block", u + a, y + rise + 12.65, v - 4, 0.25, 8.1, 0.25, Kit.IRON, "Metal", { lod = "near" })
 			box(out, "VaneArrow", "Block", u + a, y + rise + 15.6, v - 4, 5, 0.3, 0.3, Kit.IRON, "Metal", { lod = "near", ry = 0.5 })
 			box(out, "VaneGull", "Egg", u + a, y + rise + 17.3, v - 4, 3, 1.1, 0.8, Kit.IRON, "Metal", { lod = "near", ry = 0.5 })
 		end
@@ -275,7 +275,7 @@ function Kit.doors(put: Put, a: number, y: number, w: number, h: number, c: stri
 		put("DoorPost", "Block", a + s * (w / 2 + 0.7), y + h / 2, 0.1, 1.6, h, 2.6, Kit.CAP, "Concrete", { lod = "both" })
 		local leaf = w / 2 - 0.15
 		if open then
-			put(n or "DoorLeaf", "Block", a + s * (w / 2 - 0.35), y + h / 2, -2 - leaf / 2, 0.7, h, leaf, c, "WoodPlanks", { lod = "both" })
+			put(n or "DoorLeaf", "Block", a + s * (w / 2 - 0.35), y + h / 2, -2.05 - leaf / 2, 0.7, h, leaf, c, "WoodPlanks", { lod = "both" })
 			for k = 0, 2 do
 				put("DoorStrap", "Block", a + s * (w / 2 - 0.78), y + 1.8 + k * (h - 3.6) / 2, -2 - leaf / 2, 0.2, 0.8, leaf - 0.4, Kit.IRON, "Metal", { lod = "near" })
 			end
@@ -291,7 +291,7 @@ function Kit.doors(put: Put, a: number, y: number, w: number, h: number, c: stri
 		end
 		put("DoorRing", "Cylinder", a + s * 1.1, y + h * 0.42, 0, 0.3, 1.5, 1.5, Kit.STEEL, "Metal", { lod = "near", ry = HALF_PI })
 	end
-	put("DoorHead", "Block", a, y + h + 0.9, 0.2, w + 4.4, 1.8, 2.8, Kit.CAP, "Concrete", { lod = "both" })
+	put("DoorHead", "Block", a, y + h + 0.86, 0.2, w + 4.4, 1.8, 2.8, Kit.CAP, "Concrete", { lod = "both" })
 	put("DoorStep", "Block", a, y + 0.2, 1.4, w + 3, 0.5, 3, Kit.CAP, "Concrete", { lod = "near", solid = true })
 end
 
@@ -391,9 +391,9 @@ function Kit.tower(out: Out, u: number, y: number, v: number, face: string, seed
 	for k = 0, math.floor(H / 2.2) - 1 do
 		put("LadderRung", "Block", 5.4, y + 1.5 + k * 2.2, 1.2, 2.6, 0.25, 0.25, Kit.STEEL, "Metal", { lod = if k % 2 == 0 then "near" else "fine" })
 	end
-	put("TowerDoor", "Block", -4.6, y + 4.4, 0.25, 4.4, 8.4, 0.5, "#4b2f22", "WoodPlanks", { lod = "near" })
-	put("TowerDoorHead", "Block", -4.6, y + 9.1, 0.4, 5.8, 1, 1, Kit.CAP, "Concrete", { lod = "near" })
-	put("TowerNumber", "Block", -4.6, y + 11.8, 0.2, 4, 3.4, 0.2, "#d9b23a", "Metal", { lod = "near", text = tostring(seed), tc = "#1d2530", ts = "none", ry = math.pi, pad = 0.1 })
+	put("TowerDoor", "Block", -5.2, y + 4.4, 0.35, 4.4, 8.4, 0.5, "#4b2f22", "WoodPlanks", { lod = "near" })
+	put("TowerDoorHead", "Block", -5.2, y + 9.1, 0.4, 5.8, 1, 1, Kit.CAP, "Concrete", { lod = "near" })
+	put("TowerNumber", "Block", -5.2, y + 11.8, 0.2, 4, 3.4, 0.2, "#d9b23a", "Metal", { lod = "near", text = tostring(seed), tc = "#1d2530", ts = "none", ry = math.pi, pad = 0.1 })
 end
 
 -- A crate: boards, corner battens, a diagonal, stencilled.

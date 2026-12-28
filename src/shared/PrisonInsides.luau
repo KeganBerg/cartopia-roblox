@@ -97,9 +97,9 @@ end
 local function chair(out: Out, u: number, v: number, turn: number, c: string)
 	local list: Out = {}
 	box(list, "ChairSeat", "Block", 0, FLOOR + 2.1, 0, 2.2, 0.35, 2.2, c, "Wood")
-	box(list, "ChairBack", "Block", 0, FLOOR + 3.9, -1, 2.2, 1.5, 0.3, c, "Wood")
+	box(list, "ChairBack", "Block", 0, FLOOR + 3.9, -1, 2.1, 1.5, 0.3, c, "Wood")
 	for _, a in { -1, 1 } do
-		box(list, "ChairPost", "Block", a * 0.95, FLOOR + 2.4, -1, 0.3, 4.6, 0.3, WOOD_D, "Wood")
+		box(list, "ChairPost", "Block", a * 0.95, FLOOR + 2.4, -1, 0.3, 4.6, 0.36, WOOD_D, "Wood")
 		box(list, "ChairLeg", "Block", a * 0.95, FLOOR + 1, 0.95, 0.3, 2, 0.3, WOOD_D, "Wood")
 	end
 	Kit.place(out, list, u, v, turn)
@@ -263,12 +263,12 @@ function Insides.library(): Out
 		box(out, "BoothSide", "Block", -157 + k * 7.33, FLOOR + 6, -99, 0.4, 6, 4.2, WOOD, "Wood", { solid = true })
 		if k < 3 then
 			for _, s in { -1, 1 } do
-				box(out, "BoothPhone", "Block", -155.8 + k * 7.33, FLOOR + 5.4, -99 + s * 1.5, 0.5, 1.8, 0.5, "#1d2530", "SmoothPlastic", { lod = "near" })
+				box(out, "BoothPhone", "Block", -156.58 + k * 7.33, FLOOR + 5.4, -99 + s * 1.5, 0.5, 1.8, 0.5, "#1d2530", "SmoothPlastic", { lod = "near" })
 				post(out, "BoothStool", -153.3 + k * 7.33, FLOOR, -99 + s * 4, 2.2, 1.8, IRON, "Metal", { lod = "near" })
 			end
 		end
 	end
-	board(out, "SHHH!", -165, FLOOR + 15.6, v0 + 1, 12, 3, math.pi, "#234a3c", CREAM)
+	board(out, "SHHH!", -165, FLOOR + 15.6, v0 + 0.38, 12, 3, math.pi, "#234a3c", CREAM)
 	-- A globe and a wheeled ladder.
 	post(out, "GlobeStand", -140, FLOOR, -106, 2.4, 0.5, WOOD_D, "Wood")
 	box(out, "Globe", "Ball", -140, FLOOR + 3.8, -106, 3, 3, 3, "#3f7f9f", "SmoothPlastic")
@@ -326,7 +326,7 @@ function Insides.infirmary(): Out
 	box(out, "CabinetCross", "Block", u1 - 2.95, FLOOR + 12.4, -116, 0.1, 1.8, 0.6, "#c43f3a", "SmoothPlastic")
 	box(out, "CabinetCross", "Block", u1 - 2.95, FLOOR + 12.4, -116, 0.1, 0.6, 1.8, "#c43f3a", "SmoothPlastic")
 	for i, t in { "E", "G U L", "L S A T", "E M Y C H" } do
-		box(out, "EyeChart", "Block", -100, FLOOR + 14.4 - i * 1.7, v0 + 0.66, 7, 1.7, 0.1, "#f7f6f0", "SmoothPlastic", { lod = "near", ry = math.pi, text = t, tc = "#1d2530", ts = "none", pad = 0.04 + i * 0.05, noFrame = true, dressed = true })
+		box(out, "EyeChart", "Block", -100, FLOOR + 14.4 - i * 1.7, v0 + 0.34, 7, 1.7, 0.1, "#f7f6f0", "SmoothPlastic", { lod = "near", ry = math.pi, text = t, tc = "#1d2530", ts = "none", pad = 0.04 + i * 0.05, noFrame = true, dressed = true })
 	end
 	box(out, "ScaleBase", "Block", -74, FLOOR + 0.4, -96, 3, 0.7, 4, "#dfe6e6", "Metal")
 	post(out, "ScaleStem", -74, FLOOR + 0.7, -97.4, 6, 0.5, "#dfe6e6", "Metal")
@@ -402,7 +402,7 @@ function Insides.plateShop(): Out
 	end
 	-- The grating out from between the walls.
 	local G = Insides.GRATE
-	box(out, "GrateHole", "Block", u0 + 0.5, FLOOR + 3.6, G.v, 0.4, 7, 5.6, "#07090b", "SmoothPlastic")
+	box(out, "GrateHole", "Block", u0 + 0.54, FLOOR + 3.6, G.v, 0.4, 7, 5.6, "#07090b", "SmoothPlastic")
 	for k = -2, 2 do
 		box(out, "GrateBar", "Block", u0 + 1.4, FLOOR + 0.3, G.v + k * 1.1 + 4.6, 0.3, 0.3, 0.3, IRON, "Metal", { lod = "fine" })
 	end
@@ -418,7 +418,7 @@ function Insides.plateShop(): Out
 		local u = 74 + r * 17
 		box(out, "RackBack", "Block", u, FLOOR + 6, v1 - 1.2, 15, 11, 0.3, "#4b5863", "Metal", { solid = true })
 		for h = 0, 3 do
-			box(out, "RackShelf", "Block", u, FLOOR + 1.2 + h * 2.9, v1 - 2, 15, 0.25, 1.9, STEEL, "Metal", { lod = "near" })
+			box(out, "RackShelf", "Block", u, FLOOR + 1.2 + h * 2.9, v1 - 2, 15, 0.25, 1.86, STEEL, "Metal", { lod = "near" })
 			for k = 0, 2 do
 				local n = names[(r * 5 + h * 3 + k) % #names + 1]
 				if not (r == 0 and h == 1 and k == 1) then
@@ -451,7 +451,7 @@ function Insides.plateShop(): Out
 			box(out, "TrolleySheet", "Block", u - 0.4, FLOOR + 2.95 + q * 0.22, -116, 7, 0.18, 4, if q % 2 == 0 then "#c6ced3" else "#aab4ba", "Metal", { lod = "near", ry = (q % 2) * 0.05 })
 		end
 	end
-	board(out, "MIND YOUR FINGERS", 48, FLOOR + 20, v0 + 0.8, 34, 3.4, math.pi, "#d9b23a", "#1d2530")
+	board(out, "MIND YOUR FINGERS", 48, FLOOR + 20, v0 + 0.38, 34, 3.4, math.pi, "#d9b23a", "#1d2530")
 	return out
 end
 
@@ -473,7 +473,7 @@ function Insides.control(): Out
 		local u, v = 156 + math.sin(a) * 26, -118 - math.cos(a) * 26
 		local list: Out = {}
 		box(list, "Console", "Block", 0, FLOOR + 1.8, 0, 7.6, 3.6, 3.6, "#46606e", "Metal", { solid = true })
-		box(list, "ConsoleTop", "Block", 0, FLOOR + 3.8, 0.6, 7.6, 0.4, 3, "#5d7a8a", "Metal", { rx = 0.2 })
+		box(list, "ConsoleTop", "Block", 0, FLOOR + 3.8, 0.6, 7.72, 0.4, 3, "#5d7a8a", "Metal", { rx = 0.2 })
 		for q = 0, 4 do
 			post(list, "ConsoleKnob", -2.8 + q * 1.4, FLOOR + 3.9, 0.9, 0.4, 0.7, ({ "#c43f3a", "#d9b23a", "#57d16b", "#e8e4d6", "#3f8fd0" })[(q + k + 2) % 5 + 1], "SmoothPlastic", { lod = "near" })
 		end
@@ -500,10 +500,10 @@ function Insides.control(): Out
 		chair(out, 156 + math.sin(a) * 18, -118 - math.cos(a) * 18, math.pi - a, "#3d464e")
 	end
 	-- The map of the island on the west wall.
-	box(out, "MapBoard", "Block", u0 + 0.8, FLOOR + 11, -108, 0.3, 9, 14, "#1f3a4a", "SmoothPlastic")
-	box(out, "MapIsle", "Egg", u0 + 1, FLOOR + 11, -108, 0.3, 7, 10, "#5d7850", "SmoothPlastic", { lod = "near" })
+	box(out, "MapBoard", "Block", u0 + 0.42, FLOOR + 11, -108, 0.3, 9, 14, "#1f3a4a", "SmoothPlastic")
+	box(out, "MapIsle", "Egg", u0 + 0.62, FLOOR + 11, -108, 0.3, 7, 10, "#5d7850", "SmoothPlastic", { lod = "near" })
 	for _, q in { { 1.4, -1 }, { -1, 1.5 }, { -1.6, -1.8 }, { 1.2, 1.8 }, { 0, 0 } } do
-		box(out, "MapPlace", "Block", u0 + 1.2, FLOOR + 11 + q[1], -108 + q[2], 0.2, 1, 1.4, CREAM, "SmoothPlastic", { lod = "near" })
+		box(out, "MapPlace", "Block", u0 + 0.82, FLOOR + 11 + q[1], -108 + q[2], 0.2, 1, 1.4, CREAM, "SmoothPlastic", { lod = "near" })
 	end
 	-- The steel door to the Lockdown corridor, striped, a lamp over it.
 	local D = Insides.LOCK_DOOR
@@ -565,6 +565,7 @@ function Insides.house(): Out
 		end
 	end
 	box(out, "WardenChair", "Block", 315, FLOOR + 2.2, 70, 3.4, 0.8, 3.8, "#8a2f34", "Leather", { solid = true })
+	post(out, "WardenChairFoot", 315, FLOOR, 70, 1.9, 1.2, "#c9a24a", "Metal", { lod = "near" })
 	box(out, "WardenChairBack", "Block", 316.4, FLOOR + 3.9, 70, 0.8, 3.4, 3.8, "#8a2f34", "Leather")
 	post(out, "WardenLampFoot", 311, FLOOR + 3.5, 75, 1.8, 0.3, "#c9a24a", "Metal", { lod = "near" })
 	box(out, "WardenLampShade", "Egg", 311, FLOOR + 5.6, 75, 1.4, 1.2, 3, "#2f8f5f", "Neon", { t = 0.15, light = { colour = "#d8ffd0", range = 14, brightness = 0.8 } })
@@ -605,7 +606,7 @@ function Insides.house(): Out
 		box(list, "ArmchairSeat", "Block", 0, FLOOR + 1.6, 0, 4, 1.6, 4, "#3f6a58", "Fabric", { solid = true })
 		box(list, "ArmchairBack", "Block", 0, FLOOR + 4, -1.8, 4, 4.4, 1, "#3f6a58", "Fabric")
 		for _, a in { -1, 1 } do
-			box(list, "ArmchairArm", "Block", a * 2.2, FLOOR + 2.4, 0, 0.9, 2.2, 4, "#365c4c", "Fabric")
+			box(list, "ArmchairArm", "Block", a * 2.2, FLOOR + 2.36, 0, 0.9, 2.2, 4.16, "#365c4c", "Fabric")
 		end
 		Kit.place(out, list, 298 + s * 8.6, 62.6, math.pi - s * 0.5)
 	end
