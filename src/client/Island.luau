@@ -85,7 +85,7 @@ end
 -- ---- The island's look -------------------------------------------------------------------------------
 
 IslandClient.GROUND = { Grass = Far.COLOURS.Grass, LeafyGrass = Far.COLOURS.LeafyGrass, Sand = Far.COLOURS.Sand, Ground = Far.COLOURS.Ground, Rock = Far.COLOURS.Rock, Mud = Far.COLOURS.Mud }
-IslandClient.WATER = { color = "#1ea7b8", transparency = 0.5, reflectance = 0.15, size = 0.08, speed = 10 } -- (more reflectance speckles it with bits of bright sky)
+IslandClient.WATER = { color = "#1ea7b8", transparency = 0.4, reflectance = 0.08, size = 0.08, speed = 10 } -- (more reflectance speckles it with bits of bright sky)
 IslandClient.SEA = "#188ca2" -- the sea drawn to the horizon (under the water's top near the island)
 IslandClient.NIGHT = { sea = "#0d4a5e", water = "#10586a" } -- ... and by night, when the sky over it goes dark
 
