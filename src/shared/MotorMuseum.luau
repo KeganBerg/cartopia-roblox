@@ -13,8 +13,8 @@
 
 local MotorMuseum = {}
 
--- The night is kept shut until all of it is finished.
-MotorMuseum.NIGHT_OPEN = false
+-- Open since 2026-12-28. (false shuts the night: its door, quest, book page and prizes; the day museum stays.)
+MotorMuseum.NIGHT_OPEN = true
 MotorMuseum.NAME = "Velora Motor Museum"
 MotorMuseum.I, MotorMuseum.J = 15, 1
 MotorMuseum.KEY = "1900,1" -- shared/Metro.LANDMARKS' key ("<u line>,<j>")
