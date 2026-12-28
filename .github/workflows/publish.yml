@@ -198,6 +198,7 @@ jobs:
             if git pull --rebase -X theirs origin main; then
               cp tools/models/assets.json /tmp/assets-main.json
               cp tools/models/images.json /tmp/images-main.json
+              cp src/shared/CarShape.luau /tmp/carshape-main.luau
               git checkout "$OURS" -- $FILES
               # Ids that reached main while this ran (a merged pull request's) are kept too, and win:
               # a name holds its picture's hash, so both ids show the same thing, and main's may
@@ -212,7 +213,9 @@ jobs:
                   fs.writeFileSync(f, JSON.stringify(Object.fromEntries(Object.entries(all).sort()), null, 1) + "\n")
                 }'
               node tools/splash/build.mjs web
-              git add tools/models/assets.json tools/models/images.json src/first/SplashImages.luau
+              # (And the outline of a car merged while this ran: this run never measured it.)
+              node tools/carshape/keep.mjs /tmp/carshape-main.luau
+              git add tools/models/assets.json tools/models/images.json src/first/SplashImages.luau src/shared/CarShape.luau
               git diff --cached --quiet || git commit -q --amend --no-edit
               git push && exit 0
             fi
