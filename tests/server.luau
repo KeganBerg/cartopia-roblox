@@ -162,6 +162,108 @@ return function(test)
 		expectEq(err.reason, "failed", "why")
 	end)
 
+	-- A server whose waits move the clock, so a wait on a lock takes the time it would.
+	local function waiting(store, job, onWait)
+		return Saves.new({ store = store, job = job, now = function() return clock end, wait = function(s)
+			clock += s
+			if onWait then
+				onWait()
+			end
+		end })
+	end
+
+	test("saves: a crashed server's lock is taken over within a minute, not after half an hour", function()
+		local store = fakeStore()
+		local a, b = saves(store, "A"), waiting(store, "B")
+		a:load(1)
+		a:write(1, { coins = 3 })
+		local from = clock
+		expectEq(b:load(1).coins, 3, "B takes over")
+		expectEq(clock - from >= Saves.TAKE_AFTER and clock - from < 60, true, `after {clock - from}s`)
+		expectEq(a:write(1, { coins = 99 }), false, "A, alive after all, can't write")
+		expectEq(a:holds(1), false, "A knows")
+		expectEq(store.data.town_1.save.coins, 3, "B's copy stays")
+	end)
+
+	test("saves: a lock its server is still writing under isn't taken", function()
+		local store = fakeStore()
+		local a, n = saves(store, "A"), 0
+		local b = waiting(store, "B", function()
+			n += 1
+			if n % 10 == 0 then
+				a:write(1, { coins = n })
+			end
+		end)
+		a:load(1)
+		local ok, err = pcall(b.load, b, 1)
+		expectEq(ok, false, "B loads")
+		expectEq(err.reason, "locked", "why")
+		expectEq(a:holds(1), true, "A keeps it")
+	end)
+
+	test("saves: a Studio test never takes the live game's lock", function()
+		local store = fakeStore()
+		local live, studio = saves(store, "A"), waiting(store, Saves.STUDIO_JOB)
+		live:load(1)
+		expectEq(pcall(studio.load, studio, 1), false, "Studio loads")
+		expectEq(live:write(1, { coins = 5 }), true, "the live game still saves")
+	end)
+
+	test("saves: the last write is tried through an outage", function()
+		local store = fakeStore()
+		local a = waiting(store, "A")
+		a:load(1)
+		store.failNext(7)
+		expectEq(a:write(1, { coins = 8 }, true), true, "last write")
+		expectEq(store.data.town_1.save.coins, 8, "saved")
+		expectEq(store.data.town_1.lock, nil, "lock let go")
+		-- But not for ever.
+		a:load(1)
+		store.failNext(1000)
+		local from = clock
+		expectEq(a:write(1, { coins = 9 }, true), false, "a store that never answers")
+		expectEq(clock - from < Saves.RELEASE_FOR + Saves.RELEASE_WAIT_MAX + 1, true, `gave up after {clock - from}s`)
+	end)
+
+	test("saves: back on the same server, the last visit's write lands before the town opens", function()
+		local store = fakeStore()
+		local a, back
+		a = waiting(store, "A", function()
+			if not back then
+				-- They rejoin while the last write waits to be tried again.
+				back = coroutine.create(function()
+					return a:load(1)
+				end)
+				a.wait = function()
+					coroutine.yield()
+				end
+				local _, save = coroutine.resume(back)
+				expectEq(save, nil, "not open yet")
+				a.wait = function() end
+			end
+		end)
+		a:load(1)
+		store.failNext(1)
+		expectEq(a:write(1, { coins = 12 }, true), true, "last write")
+		local _, save = coroutine.resume(back)
+		expectEq(save.coins, 12, "opens with the last visit's town")
+		expectEq(a:holds(1), true, "and holds it")
+	end)
+
+	test("saves: a write made during the last one still lets the lock go", function()
+		local store = fakeStore()
+		local a
+		a = Saves.new({ store = store, job = "A", now = function() return clock end, wait = function()
+			a.wait = function() end
+			expectEq(a:write(1, { coins = 50 }), true, "newer write")
+		end })
+		a:load(1)
+		store.failNext(1)
+		a:write(1, { coins = 10 }, true)
+		expectEq(store.data.town_1.save.coins, 50, "the newer town")
+		expectEq(store.data.town_1.lock, nil, "lock let go")
+	end)
+
 	test("saves: Studio without API access gives up at once", function()
 		local store = fakeStore()
 		store.message = "StudioAccessToApisNotAllowed: You must publish this place to the web to access DataStore. 403"
