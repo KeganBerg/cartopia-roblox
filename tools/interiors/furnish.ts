@@ -472,6 +472,20 @@ export function furnish(k: Kit): Cabin | null {
       }
     }
   }
+  // The room over a seat. A real roof is never within 0.08 of the cushion: what a ray meets there
+  // is a scrap of the body or its glass running through the cabin (four cars had one, and their
+  // drivers came out the smallest there is, heads through it), so the ray goes on past it to
+  // whatever is over it, if anything is.
+  const over = (p: V3, far: number) => {
+    const first = hit(p, [0, 1, 0], far)
+    for (let up = first, n = 0; n < 6 && up < 0.08; n++) {
+      const d = hit([p[0], p[1] + up + 0.002, p[2]], [0, 1, 0], far)
+      if (!Number.isFinite(d)) break
+      up += d + 0.002
+      if (up >= 0.08) return up
+    }
+    return first
+  }
   // Each seat stands on the floor you see from above, its back no taller than the roof over it
   // allows (headrest and all).
   const sizeOf = new Map<SeatAt, number>()
@@ -482,7 +496,7 @@ export function furnish(k: Kit): Cabin | null {
       const fy = lookFrom - d
       if (Number.isFinite(d) && fy > st.y - 0.05 && fy < st.y + 0.08) st.y = fy - 0.004
     }
-    const room = hit([st.x, st.y + 0.04, st.z - 0.02], [0, 1, 0], 1)
+    const room = over([st.x, st.y + 0.04, st.z - 0.02], 1)
     // Under a low roof the seat is drawn smaller (all round), in step with the smaller driver
     // that fits there (server/Driver), so neither looks out of scale with the other.
     const f = Number.isFinite(room) ? Math.min(1, Math.max(0.62, room / 0.2)) : 1
@@ -494,7 +508,7 @@ export function furnish(k: Kit): Cabin | null {
   // Where the driver sits (the cushion's top in the seat's middle) and the room over it.
   const fs = sizeOf.get(driver) ?? 1
   const hip: V3 = [driver.x, driver.y + 0.045 * fs, driver.z + 0.035 * fs]
-  const head = hit([hip[0], hip[1] + 0.01, hip[2] - 0.02], [0, 1, 0], 1.5)
+  const head = over([hip[0], hip[1] + 0.01, hip[2] - 0.02], 1.5)
   const roof = Number.isFinite(head) ? head + 0.01 : 0.6
   // The driver (an avatar sized to that room, server/Driver) reaches the wheel: one too far up
   // or ahead comes back towards the shoulders on a longer column.

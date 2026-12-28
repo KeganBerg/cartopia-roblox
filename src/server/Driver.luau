@@ -30,7 +30,7 @@ end)
 -- The head's top stays this far under the roof (a share of the room over the seat).
 Driver.HEADROOM = 0.9
 -- Never drawn smaller or bigger than this (a share of the avatar's own size).
-Driver.MIN_SCALE = 0.25
+Driver.MIN_SCALE = 0.22
 -- Under a low roof the driver first leans back further (as in a racing seat), as far as this,
 -- to stay at least TARGET of their size.
 Driver.MAX_LEAN = 0.45
