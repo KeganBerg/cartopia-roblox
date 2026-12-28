@@ -23,6 +23,7 @@ local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Trials = require(script.Parent.Trials) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
+local RaceLock = require(script.Parent.RaceLock) :: any
 local Exploring = require(script.Parent.Exploring)
 local Notices = require(script.Parent.Notices) :: any
 local Fireworks = require(script.Parent.Fireworks) :: any
@@ -42,7 +43,7 @@ local raceBanner: Frame? = nil
 local raceLine: TextLabel? = nil
 local raceSub: TextLabel? = nil
 local lastThrow = 0
-local pillTut = false -- hidden for the tutorial
+local pillUp = false -- whether the pill is up (refresh)
 local pillFireworks = false -- the pill is showing a New Year's fireworks show (client/Fireworks)
 
 local function root(): Instance?
@@ -128,7 +129,7 @@ local function buildPill()
 	if not left or pill then
 		return
 	end
-	local shadow, face = Ui.pill({ Name = "HubEventPill", ZIndex = 20, Position = UDim2.fromOffset(0, 126), Size = UDim2.fromOffset(236, 44), Parent = left }, 16)
+	local shadow, face = Ui.pill({ Name = "HubEventPill", Visible = false, ZIndex = 20, Position = UDim2.fromOffset(0, 126), Size = UDim2.fromOffset(236, 44), Parent = left }, 16)
 	title = Ui.text({ Text = "", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -20, 0, 20), Shadow = 1.5, ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
 	sub = Ui.text({ Text = "", TextSize = 12, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#c6d7ee"), Position = UDim2.fromOffset(12, 22), Size = UDim2.new(1, -20, 0, 16), ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
 	local tap = Ui.new("TextButton", { Name = "Tap", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 22, Parent = face })
@@ -164,13 +165,6 @@ local function refresh()
 	end
 	if not pill or not title or not sub or not info then
 		return
-	end
-	-- (Only on a change: Hud hides the pill under menus and while driving, and keeps what it
-	-- should be once they're gone.)
-	local tut = inTutorial()
-	if tut ~= pillTut then
-		pillTut = tut
-		pill.Visible = not tut
 	end
 	local t = workspace:GetServerTimeNow()
 	-- New Year's Eve: a fireworks show near or on takes the pill (client/Fireworks), but not from
@@ -232,6 +226,14 @@ local function refresh()
 	local coinsTo = HostEvents.coinsUntil(t)
 	if coinsTo then
 		table.insert(turns, { "💰 2x COINS: LIVE!", `{Ev.clock(coinsTo - t)} left   Go earn!` })
+	end
+	-- Up only while something's on or about to be (Kegan's pick, 2026-12-28: "event pill only when
+	-- live or soon"), and never in the tutorial. (Set only on a change: Hud hides the pill under
+	-- menus and while driving, and keeps what it should be once they're gone.)
+	local want = not inTutorial() and (fw ~= nil or info.phase == "live" or info.phase == "soon" or #turns > 0)
+	if want ~= pillUp then
+		pillUp = want
+		pill.Visible = want
 	end
 	local hubs = if info.phase == "live" then 1 else 0
 	local turn = if #turns > 0 then math.floor(os.clock() / 4) % (#turns + hubs) + 1 - hubs else 0
@@ -600,7 +602,11 @@ end
 -- (tools/emulate/hubevents.luau: the Grand Prix banner for a player at (x, z).)
 function HubEvents._previewBanner(x: number, z: number, driving: boolean)
 	readInfo()
-	setRaceBanner(Ev.raceHint(info, x, z, driving, Trials.active(), workspace:GetServerTimeNow()))
+	-- (Not in a lap race on the same track: it asked a racer to stop on the grid, Studio check 2026-12-28.)
+	local lapping = RaceLock.any(function(key: string)
+		return key == "lap"
+	end)
+	setRaceBanner(Ev.raceHint(info, x, z, driving, lapping or Trials.active(), workspace:GetServerTimeNow()))
 end
 
 function HubEvents.start()

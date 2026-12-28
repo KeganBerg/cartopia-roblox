@@ -444,7 +444,7 @@ end
 -- A baked icon (IconImages.at: "coin", "bucks", "parts", "fuel", "car", "town", the garage's), size pixels square: vector
 -- art baked into one picture by tools/icons/build.mjs, so it stays smooth and centred at any size.
 -- Until that picture is uploaded, the coin is drawn with frames and the rest are emoji.
-local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆", potion_lucky = "🧪", potion_super = "⚗️", potion_mega = "🔮", potion_miracle = "🌟", warp = "🌀" }
+local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆", potion_lucky = "🧪", potion_super = "⚗️", potion_mega = "🔮", potion_miracle = "🌟", warp = "🌀", gift = "🎁", wheel = "🎡", chest = "🧰", pass = "⭐", tree = "🎄", cup = "🏆", goldkey = "🔑", tag = "🏷️", ticket = "🎟️", mytown = "🏙️", home = "🏠", fountain = "⛲", skyline = "🌆", pals = "👋", bookmark = "📖", stall = "🌭" }
 function Icons.picture(kind: string, parent: Instance, size: number): GuiObject
 	local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 	local at = IconImages.at[kind]
@@ -469,6 +469,7 @@ function Icons.picture(kind: string, parent: Instance, size: number): GuiObject
 	t.Name = "Icon"
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromOffset(size, size)
+	t.Font = Enum.Font.LuckiestGuy
 	t.Text = EMOJI[kind] or ""
 	t.TextSize = math.floor(size * 0.8)
 	t.Parent = parent

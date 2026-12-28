@@ -4,7 +4,7 @@
 -- Each icon is size pixels square, at the given offset in the sheet.
 
 return {
-	sheet = 77952474539763,
+	sheet = 0,
 	size = 128,
 	-- The level dial's band, whole: frame f (1 to dialFrames) fills f * dialStep degrees, at
 	-- dialOffset + ((f - 1) % dialCols, (f - 1) // dialCols) * dialCell, dialSize pixels square
@@ -63,5 +63,21 @@ return {
 		potion_super = Vector2.new(134, 530),
 		potion_mega = Vector2.new(266, 530),
 		potion_miracle = Vector2.new(398, 530),
+		gift = Vector2.new(530, 530),
+		wheel = Vector2.new(662, 530),
+		chest = Vector2.new(794, 530),
+		pass = Vector2.new(2, 662),
+		tree = Vector2.new(134, 662),
+		cup = Vector2.new(266, 662),
+		goldkey = Vector2.new(398, 662),
+		tag = Vector2.new(530, 662),
+		ticket = Vector2.new(662, 662),
+		mytown = Vector2.new(794, 662),
+		home = Vector2.new(2, 794),
+		fountain = Vector2.new(134, 794),
+		stall = Vector2.new(266, 794),
+		skyline = Vector2.new(398, 794),
+		pals = Vector2.new(530, 794),
+		bookmark = Vector2.new(662, 794),
 	},
 }
