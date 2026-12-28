@@ -212,7 +212,7 @@ SHOW.eventPrize = function(ctx, prize, close)
 	local y = 18
 	y += h2(card, title, y)
 	local stage = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(198, 140), BackgroundTransparency = 1, Parent = card })
-	local pic = Thumb.car(d.id, UDim2.fromScale(1, 1), { color = if top then top.color else d.colors[1], finish = top and top.finish, stripe = top and top.stripe }, nil, top and top.mods, nil, nil, e.skin)
+	local pic = Thumb.car(d.id, UDim2.fromScale(1, 1), { color = if top then top.color else d.colors[1], finish = top and top.finish, stripe = top and top.stripe }, nil, top and top.mods, nil, nil, e.skin, nil, Thumb.centre)
 	pic.Parent = stage
 	y += 146
 	y += h3(card, if prize.skin then `🎨 {skin.name} skin unlocked` else `You already have {skin.name}`, y)

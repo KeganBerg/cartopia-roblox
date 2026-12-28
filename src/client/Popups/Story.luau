@@ -185,7 +185,7 @@ function Story.prizeOf(n: number, level: number): (any?, { any })
 				local d = math.floor(chh * 0.34)
 				if model then
 					-- (Right of the swatch, clear of it.)
-					local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - d * 1.4 - 24, chh - 16), Color3.fromHex(p.color))
+					local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - d * 1.4 - 24, chh - 16), Color3.fromHex(p.color), nil, Thumb.centre)
 					vp.AnchorPoint = Vector2.new(1, 0.5)
 					vp.Position = UDim2.new(1, -12, 0.5, 0)
 					vp.ZIndex = 6
@@ -220,7 +220,7 @@ function Story.prizeOf(n: number, level: number): (any?, { any })
 					Ui.gradient("#ffffff", "#e9eef5"),
 					Ui.stroke(4, Color3.fromHex("#ffd23f")),
 				})
-				local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - 24, chh - 16), Color3.fromHex(color))
+				local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - 24, chh - 16), Color3.fromHex(color), nil, Thumb.centre)
 				vp.AnchorPoint = Vector2.new(0.5, 0.5)
 				vp.Position = UDim2.fromScale(0.5, 0.5)
 				vp.ZIndex = 6
