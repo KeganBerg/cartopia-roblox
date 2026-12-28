@@ -297,6 +297,20 @@ function RacewayHud.setUnderground(on: boolean)
 end
 
 local watchingDrive: Instance? = nil
+-- Pieces under each other inside one card's see-through frame (the WANTED stars, bounty and meter):
+-- EDGE between what you see of each (outline and drop counted), as between the stack's own cards.
+-- Returns the frame's height, from the first one's visible top to the last one's visible bottom.
+function RacewayHud.column(pieces: { GuiObject }): number
+	local y = 0
+	for i, g in pieces do
+		local above, below = Ui.edges(g)
+		local top = y + (if i > 1 then EDGE else 0) + above
+		setTop(g, top)
+		y = top + g.Size.Y.Offset + below
+	end
+	return y
+end
+
 function RacewayHud.layout()
 	local r = root()
 	if not r then

@@ -10,6 +10,7 @@ local Ui = require(Client.Ui)
 local Icons = require(Client.Icons)
 local Prefs = require(Client.Prefs)
 local RaceLock = require(Client.RaceLock)
+local Behind = require(script.Parent.Behind)
 local Kit = require(script.Parent.Kit)
 
 local FlashWarning = {}
@@ -45,6 +46,7 @@ function FlashWarning.show(gui: Instance, done: (() -> ())?): Instance
 	local hide = Prefs.get().flashHide
 	local modal = Ui.new("TextButton", { Name = "FlashWarning", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#080c1e"), BackgroundTransparency = 0.28, BorderSizePixel = 0, ZIndex = z, Parent = gui })
 	modal.Selectable = false
+	Behind.cover(gui, modal)
 	local text = "Cartopia has flashing lights, like Rave Mode and the nightclub. They may trigger seizures for people with photosensitive epilepsy."
 	-- (As tall as its lines: a fixed four left an empty strip under three.)
 	local lines, across = 1, 0
