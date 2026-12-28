@@ -362,6 +362,14 @@ function Ui.text(props: { [string]: any }): TextLabel
 				(f :: any)[prop] = (l :: any)[prop]
 			end)
 		end
+		-- A size limit put on a shadowed label holds its letters too. Only the shadow had it, so the
+		-- letters grew to fill the box and a second, smaller copy showed behind them (Kegan,
+		-- 2026-12-28: "Why two moons", the After Dark card's 🌙).
+		l.ChildAdded:Connect(function(c)
+			if c:IsA("UITextSizeConstraint") and not f:FindFirstChildOfClass("UITextSizeConstraint") then
+				c:Clone().Parent = f
+			end
+		end)
 	end
 	if auto then
 		Ui.centreText(l)
