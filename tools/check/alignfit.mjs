@@ -7,7 +7,8 @@
 //   node tools/check/alignfit.mjs build/shot-tf-*-gui.json   (after textfit.mjs --menus made them)
 //   node tools/check/alignfit.mjs --menus                    (makes them first, as textfit does)
 //
-// Problems print as GROUP OFF-CENTRE / GROUP HIGH / GROUP LOW / ROW STEP / UNEVEN GAPS with the
+// Problems print as GROUP OFF-CENTRE / GROUP HIGH / GROUP LOW / ROW STEP / UNEVEN GAPS, EDGE CUT (a
+// list cutting its cards' outlines off) and OUT OF MENU (a row wider than its menu), with the
 // path of the box (object names) and the run exits 1. ALIGN_DEBUG=1 prints every box it measured.
 //
 // What counts as meant to be centred: a box whose things sit with room on both sides, not pushed to
@@ -87,6 +88,60 @@ export function iconLevel(nodes) {
     const k = w.n.k ?? 1
     if (Math.abs(off) > Math.max(2 * k, w.t.size * 0.1)) out.push({ icon: best.ic, text: w, off: Math.round(off * 10) / 10 })
   }
+  return out
+}
+
+// EDGE CUT (Kegan, 2026-12-28: the Treasure Hunt clues' left edges): a card's outline is drawn
+// outside its box, and a scrolling list cuts whatever passes its frame, so a card as wide as its
+// list loses the outline down that side (and the first one its top). The list needs a few units of
+// padding there. Not the bottom, nor a side the list scrolls toward: rows run on past those.
+export function edgeCuts(nodes) {
+  const out = []
+  // The list's own child that holds the last thing in a path.
+  const n0 = (path, list) => path[path.indexOf(list) + 1]
+  const walk = (n, chain, list) => {
+    // (A spinning reel's tiles are cut at both ends on purpose.)
+    if (!n || n.visible === false || n.billboard || n.name === 'Reel' || Math.abs(n.rot || 0) > 0.5) return
+    const k = n.k ?? 1, t = n.stroke && n.stroke[2] < 0.6 ? n.stroke[0] : 0
+    const path = [...chain, n]
+    if (list && t >= 1.5 * k) {
+      const b = R(n.abs), c = R(list.abs)
+      const within = b.L >= c.L - 0.5 && b.R <= c.R + 0.5 && b.T >= c.T - 0.5
+      // A list that scrolls gives its bar a lane, and in Roblox a card placed by hand (no layout)
+      // keeps the width it had without it, so it reaches half a lane past where it's put: Welcome
+      // back's cards on Kegan's Mac, 2026-12-28, 3 units each side.
+      const lane = !list.lay && kids(list).includes(n0(path, list)) && kids(list).some((x) => x.visible !== false && R(x.abs).B > c.B + k) ? 3 * k : 0
+      const cut = { left: c.L - (b.L - t - lane), right: b.R + t - c.R, top: c.T - (b.T - t) }
+      if (within) for (const side of ['left', 'right', 'top']) if (cut[side] > 0.75 * k) out.push({ kind: 'EDGE CUT', side, path: `${pathOf(path)} ${side}`, off: Math.round(cut[side] * 10) / 10, of: t, box: n.abs.map(Math.round) })
+    }
+    for (const c of kids(n)) walk(c, path, n.scroll ? n : list)
+  }
+  for (const n of nodes) walk(n, [], null)
+  return out
+}
+
+// OUT OF MENU (Kegan, 2026-12-28: Welcome back's reward pills): something in a menu's body reaching
+// past the sides of its sheet. Reported once, for the outermost thing that does.
+export function outOfMenu(nodes) {
+  const out = []
+  const inside = (n, chain, sheet) => {
+    if (!n || n.visible === false || n.billboard || Math.abs(n.rot || 0) > 0.5) return
+    const k = n.k ?? 1, b = R(n.abs), path = [...chain, n]
+    const over = Math.max(sheet.L - b.L, b.R - sheet.R)
+    if (over > 1 * k && (drawn(n) || pictured(n))) return void out.push({ kind: 'OUT OF MENU', path: pathOf(path), off: Math.round(over * 10) / 10, box: n.abs.map(Math.round) })
+    if (n.clip) return // (what's in a list is cut at its frame, which was just judged)
+    for (const c of kids(n)) inside(c, path, sheet)
+  }
+  const walk = (n, chain) => {
+    if (!n || n.visible === false || n.billboard) return
+    const path = [...chain, n]
+    const head = kids(n).some((c) => c.name === 'Head')
+    for (const c of kids(n)) {
+      if (head && c.name === 'Body') inside(c, path, R(n.abs))
+      else walk(c, path)
+    }
+  }
+  for (const n of nodes) walk(n, [])
   return out
 }
 
@@ -230,10 +285,13 @@ export function audit(nodes, { name = '' } = {}) {
     const words = String(x.text.n.text).replace(/[0-9][0-9,.]*/g, '#').slice(0, 24)
     found.push({ kind: 'ICON LEVEL', path: `${x.icon.n.name || '?'} beside "${words}"`, off: x.off, box: x.icon.n.abs.map(Math.round) })
   }
+  found.push(...edgeCuts(nodes), ...outOfMenu(nodes))
   return found
 }
 
 export function describe(f) {
+  if (f.kind === 'OUT OF MENU') return `OUT OF MENU ${f.path} reaches ${f.off}px past its menu's side, box ${f.box}`
+  if (f.kind === 'EDGE CUT') return `EDGE CUT ${f.path}: its list cuts ${f.off}px off a ${f.of}px outline, box ${f.box}`
   if (f.kind === 'ROW STEP') return `ROW STEP ${f.path} middles ${f.off}px apart`
   if (f.kind === 'ICON LEVEL') return `ICON LEVEL ${f.path}: its middle ${Math.abs(f.off)}px ${f.off > 0 ? 'below' : 'above'} the capitals' middle, box ${f.box}`
   if (f.kind === 'UNEVEN GAPS') return `UNEVEN GAPS ${f.path} gaps ${f.gaps.join('/')}`
@@ -242,8 +300,8 @@ export function describe(f) {
 }
 
 // A finding's key for the baseline: the screen, the kind and the box's path, without the
-// measurements (so a known one stays known when it moves a pixel).
-const keyOf = (file, f) => `${basename(file).replace(/^shot-tf-/, '').replace(/-gui\.json$/, '')} ${f.kind} ${f.path}`
+// measurements (the 1440x740 window's screens share the laptop's list; so a known one stays known when it moves a pixel).
+const keyOf = (file, f) => `${basename(file).replace(/^shot-tf-/, '').replace(/^m-m-/, 'l-m-').replace(/-gui\.json$/, '')} ${f.kind} ${f.path}`
 
 if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
   let files = process.argv.slice(2)
@@ -264,6 +322,9 @@ if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
   }
   const known = new Set(base ? JSON.parse(readFileSync(base, 'utf8')).known : [])
   const all = new Set()
+  // --edges: only EDGE CUT and OUT OF MENU (the pop-up cards' pictures, not in the baseline).
+  const edges = files.includes('--edges')
+  if (edges) files = files.filter((f) => f !== '--edges')
   let total = 0, fresh = 0, blanks = 0
   for (const f of files) {
     const nodes = JSON.parse(readFileSync(f, 'utf8')).nodes
@@ -271,7 +332,7 @@ if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
       blanks++
       console.log(`${basename(f)}: BLANK, no words on it: the menu wasn't drawn, so nothing was checked`)
     }
-    const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) })
+    const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) }).filter((x) => !edges || x.kind === 'EDGE CUT' || x.kind === 'OUT OF MENU')
     for (const x of found) {
       const key = keyOf(f, x)
       all.add(key)
