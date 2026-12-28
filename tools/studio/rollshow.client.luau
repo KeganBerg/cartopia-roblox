@@ -1,6 +1,6 @@
 --!nocheck
 -- The Lucky Roll celebration's Studio check, on the player's screen (built by rollshowbuild.py):
--- by itself, plays all eight levels, twice, then a few as a phone (client/Detail), with
+-- by itself, plays three levels to settle, all eight, then a few as a phone (client/Detail), with
 -- the plain game measured just before each, and prints a ROLLRATE line for every one. Keep the
 -- window in front. The second pass counts: Studio is still settling through the first.
 if not game:GetService("RunService"):IsStudio() then
@@ -107,7 +107,8 @@ end
 task.wait(45)
 for pass = 1, 2 do
 	workspace:SetAttribute("DetailTest", "high")
-	for level = 1, 8 do
+	-- (The first pass is only for settling: three levels will do.)
+	for _, level in if pass == 1 then { 1, 4, 8 } else { 1, 2, 3, 4, 5, 6, 7, 8 } do
 		roll(string.format("pass %d  %3d s  high  level %d", pass, os.clock() - start, level), level)
 	end
 	-- What a ride's frames go on: the same roll with one thing at a time left out.
