@@ -1229,6 +1229,21 @@ drawRestock = function(kind: any, own: any)
 	local _d = delS
 end
 
+-- The shift's line (customers, stock and stars, then the takings) centred over the panel as one
+-- group, or as far left of that as it takes to stay clear of an X at the line's end (xRight: that
+-- X's left edge from the middle).
+local function centreLine(status: TextLabel, earned: TextLabel, xRight: number?)
+	local GAP = 20
+	local a, b = Ui.textWidth(status.Text, 26), Ui.textWidth(earned.Text, 26)
+	local mid = (a - b) / 2
+	if xRight then
+		mid = math.min(mid, xRight - 12 - b - GAP / 2)
+	end
+	mid = math.floor(mid + 0.5)
+	status.Size = UDim2.new(0.5, mid - GAP / 2, 0, 32)
+	earned.Position = UDim2.new(0.5, mid + GAP / 2, 0, 0)
+end
+
 local function buildUi(kind: any)
 	local root = ctxRef.gui
 	local W = 600
@@ -1242,8 +1257,8 @@ local function buildUi(kind: any)
 		local CW, BW, G = 400, 150, 10
 		local x0 = -(CW + G + BW) / 2
 		-- (The card and buttons sit under the X with room: it overlapped RINSE's top. UI audit.)
-		frame.Size = UDim2.fromOffset(W, 232)
-		local card, buttons = BizWash.panel(frame, x0, 46, CW, 178, x0 + CW + G, BW)
+		frame.Size = UDim2.fromOffset(W, 238)
+		local card, buttons = BizWash.panel(frame, x0, 52, CW, 178, x0 + CW + G, BW)
 		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -x0, 0, 18), Size = UDim2.fromOffset(42, 42) }, "red", function()
 			pcall(Sfx.click)
 			task.spawn(Business.close)
@@ -1256,7 +1271,8 @@ local function buildUi(kind: any)
 	local order = Ui.new("Frame", { Name = "Order", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, Parent = frame })
 	if kind.id == "dealer" then
 		-- The dealership: no tiles (the cars are on the showroom floor), the X by the takings.
-		frame.Size = UDim2.fromOffset(W, 124)
+		frame.Size = UDim2.fromOffset(W, 138)
+		order.Position = UDim2.fromOffset(0, 50) -- (clear of the X above its end)
 		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0, 16), Size = UDim2.fromOffset(46, 46) }, "red", function()
 			pcall(Sfx.click)
 			task.spawn(Business.close)
@@ -1367,6 +1383,7 @@ local function paintShift()
 	Ui.setText(ui.status, if sh.away then "Come back to serve!" else `🧍 {sh.waiting}   📦 {stock}   {tail}`)
 	ui.status.TextColor3 = if stock < kind.stock * Rules.LOW then Color3.fromHex("#ff8a80") else Ui.WHITE
 	Ui.setText(ui.earned, `💰 {commas(sh.earned or 0)}`)
+	centreLine(ui.status, ui.earned, if sh.kind == "wash" then 280 - 42 elseif sh.kind == "dealer" then 300 - 46 else nil)
 	local dv = v.drive
 	local dk = if dv then `:{dv.leg}{if dv.done then "d" else ""}` else ""
 	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` .. dk else `none:{stock}:{own and own.due and 1 or 0}:{if v.run then (if v.run.loaded then 2 else 1) else 0}`

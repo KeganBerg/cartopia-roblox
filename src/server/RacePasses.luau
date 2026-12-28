@@ -11,7 +11,8 @@
 --   - a reported finish counts only once the server has seen the car go at least half as far as the
 --     course is long, and near the finish, too;
 --   - with no reports, or bad ones, only what the server sees counts, as before.
--- Pure rules, used by server/StoryRace (After Dark's races too), Phantom, IslandRaces and Trials.
+-- Pure rules, used by server/StoryRace (After Dark's races too), Phantom, IslandRaces, Trials
+-- (the street race) and HubRace (the Grand Prix).
 --
 -- `run` is the race's own state: { goAt, next, x, z, ... }; this keeps its things in run.passes.
 
@@ -48,8 +49,9 @@ local function of(run: any): Passes
 	return p
 end
 
--- A report from the player: checkpoint i at time `at`. Whether it's believed.
-function RacePasses.report(run: any, cps: { Point }, radius: number, i: any, at: any, now: number): boolean
+-- A report from the player: checkpoint i at time `at`. Whether it's believed. skip: how many may go
+-- unreported (RacePasses.SKIP; 0 on a track, where a missed one is a cut).
+function RacePasses.report(run: any, cps: { Point }, radius: number, i: any, at: any, now: number, skip: number?): boolean
 	if type(i) ~= "number" or type(at) ~= "number" or i ~= i or at ~= at then
 		return false
 	end
@@ -58,7 +60,7 @@ function RacePasses.report(run: any, cps: { Point }, radius: number, i: any, at:
 	end
 	local p = of(run)
 	local cp = cps[i]
-	if not cp or i <= p.i or i > p.i + 1 + RacePasses.SKIP then
+	if not cp or i <= p.i or i > p.i + 1 + (skip or RacePasses.SKIP) then
 		return false
 	end
 	if at < p.at or at > now + RacePasses.EARLY or now - at > RacePasses.LATE then
@@ -121,6 +123,20 @@ function RacePasses.finish(run: any, cps: { Point }, x: number, z: number, now: 
 		return p.seen.secs
 	end
 	return nil
+end
+
+-- Puts a finisher ({ ms, ... }) among a race's others by time, not by whose news came first, and
+-- numbers their places again. Returns their place.
+function RacePasses.rank(finished: { any }, f: any): number
+	local at = #finished + 1
+	while at > 1 and finished[at - 1].ms > f.ms do
+		at -= 1
+	end
+	table.insert(finished, at, f)
+	for i, o in finished do
+		o.place = i
+	end
+	return at
 end
 
 -- Whether they've finished by one account and the other's still awaited: not lost yet.
