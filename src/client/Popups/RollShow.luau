@@ -66,7 +66,8 @@ local DOOR_W, DOOR_H = 640, 420
 local SECTIONS = 5
 local SECTION_H = DOOR_H / SECTIONS
 local ROWS = { 0, 1, 2, 1, 3 } -- its windows on top, the handle at the bottom
-local STEEL = Color3.fromHex("#93a1c4")
+local STEEL = Color3.fromHex("#b4bdd2")
+local SHADE = { 1, 0.96, 0.9, 0.83, 0.76 } -- the lamps are over the door: each section down is a little darker
 local LAMP_X, LAMP_Y = 418, -112 -- the lamps' glass, from the doorway's middle
 local SIGN_Y = -262 -- the sign board over the door
 local FAN_X, FAN_Y = 544, -108 -- the fan in the wall
@@ -475,7 +476,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				end
 				-- (Just before it bursts the whole door is sucked in: a breath, then the bang.)
 				local size = grow * (1 - 0.035 * gasp)
-				put(door[j], px, py * (1 - 0.035 * gasp), DOOR_W * size, (SECTION_H + 0.5) * size, tilt, shown, STEEL:Lerp(tint, 0.1 + 0.2 * jolt):Lerp(Color3.new(0, 0, 0), 0.5 * hush + 0.25 * gasp))
+				put(door[j], px, py * (1 - 0.035 * gasp), DOOR_W * size, (SECTION_H + 0.5) * size, tilt, shown, STEEL:Lerp(tint, 0.1 + 0.2 * jolt):Lerp(Color3.new(0, 0, 0), 1 - (1 - 0.5 * hush - 0.25 * gasp) * SHADE[j]))
 				if leaks[j] then
 					put(leaks[j], 0, py + SECTION_H / 2, DOOR_W * 1.08, 26 + 40 * jolt, tilt, if shut then lit * here * (0.16 + 0.5 * charge) * (0.45 + 0.55 * jolt) * (1 - gasp) else 0, pale)
 				end
