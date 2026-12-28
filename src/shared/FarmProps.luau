@@ -2678,6 +2678,14 @@ local function stargazer(out: { Piece }, seed: number, winter: boolean)
 	stores(out, -12, cv + 2, seed)
 end
 
+local function mineOpen(): boolean
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return (require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Mine")) :: any).OPEN
+	end
+	return ((require :: any)("./Mine")).OPEN
+end
+
 -- The old quarry: benches cut back up into the cliff's own rock (the terrain: Landscape.quarryCut),
 -- a mine's mouth (a timber frame, boarded up) in the bottom bench's face, rails out of it with a
 -- tipped ore cart, a tool shed, piles of cut stone, a crane's mast and boom, a ladder up to the
@@ -2687,6 +2695,8 @@ end
 -- The cut's numbers (shared/Landscape): FRONT, STEP, RISE, HALF, MOUTH.
 FarmProps.QUARRY = { front = 57, step = 12, rise = 24, half = 48, mouth = 6.4, slot = 11 }
 local function quarry(out: { Piece }, seed: number, winter: boolean)
+	-- (Once Canary Deep is open, the boards, the sign and the cart are each player's own: shared/MineGate.)
+	local open = mineOpen()
 	local back = 60 -- Landscape.CAMP_BACK: the cliff's foot
 	local mv = back - 2 -- where the rails, fire and stores are laid out from
 	local Q = FarmProps.QUARRY
@@ -2748,17 +2758,19 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 		add(out, "MinePost", "Block", side * 5.6, 6.5, mf, 1.6, 13, 1.6, LOG, { m = "Wood", solid = true })
 	end
 	add(out, "Lintel", "Block", 0, 13.6, mf, 14, 1.8, 1.8, LOG, { m = "Wood", solid = true })
-	for k, y in { 3, 6.5, 10 } do
+	for k, y in if open then {} else { 3, 6.5, 10 } do
 		add(out, "Board", "Block", 0, y, mf - 1.1, 11, 1, 0.3, if k % 2 == 0 then "#a1764a" else "#8d6748", { m = "WoodPlanks", rz = (hash(seed, 970 + k) - 0.5) * 0.3, solid = true })
 	end
-	table.insert(out, { n = "MineSign", s = "Block", u = 0, y = 17, v = mf - 0.6, w = 9, h = 2, d = 0.4, c = "#6d4c41", m = "WoodPlanks", lod = "near", text = "KEEP OUT" })
+	if not open then
+		table.insert(out, { n = "MineSign", s = "Block", u = 0, y = 17, v = mf - 0.6, w = 9, h = 2, d = 0.4, c = "#6d4c41", m = "WoodPlanks", lod = "near", text = "KEEP OUT" })
+	end
 	-- Rails out of the mouth (stopping short of the fire's log seats), the cart tipped off their end.
 	for k = 0, 10 do
 		local rv = mend - 1.5 - k * 4
 		add(out, "Sleeper", "Block", 0, 0.2, rv, 5, 0.4, 1, "#5d4037", { m = "Wood" })
 	end
 	for _, side in { -1, 1 } do
-		add(out, "Rail", "Block", side * 1.6, 0.55, (mend - 1 + mv - 31) / 2, 0.3, 0.35, mend - 1 - (mv - 31), "#78909c", { m = "Metal" })
+		add(out, "Rail", "Block", side * (if open then 2 else 1.6), 0.55, (mend - 1 + mv - 31) / 2, 0.3, 0.35, mend - 1 - (mv - 31), "#78909c", { m = "Metal" })
 	end
 	-- The ore cart, tipped off the end of the rails.
 	local cart: { Piece } = {}
@@ -2770,7 +2782,9 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 			add(cart, "Wheel", "Cylinder", side * 2.1, 0.8, wv, 0.4, 1.6, 1.6, "#37474f", { m = "Metal" })
 		end
 	end
-	put(out, cart, 2.5, FarmProps.SINK, mv - 36, 0.4)
+	if not open then
+		put(out, cart, 2.5, FarmProps.SINK, mv - 36, 0.4)
+	end
 	-- Cut stone: stacks of blocks, a heap of rubble.
 	for k = 0, 5 do
 		local su = -18 + (k % 3) * 3.2

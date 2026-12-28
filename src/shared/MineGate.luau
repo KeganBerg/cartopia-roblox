@@ -1,0 +1,115 @@
+--!strict
+-- The Old Granite Quarry's mine as a player finds it once Canary Deep is open (shared/Mine): the ore
+-- cart that's stood up, loaded with cut stone and pushed through the boards, and the air shaft high
+-- on the second bench that the ride out bursts from. In the camp's frame, as shared/FarmProps'
+-- quarry (u along the cliff, v into it); client/Mine draws it, each player's own way.
+
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local Kit = shared("MineKit")
+local Mine = shared("Mine")
+
+local Gate = {}
+type Out = { { [string]: any } }
+local box, post, rod, hash = Kit.box, Kit.post, Kit.rod, Kit.hash
+local HALF_PI = math.pi / 2
+
+Gate.YAW = -HALF_PI -- the camp's frame, as CFrame.Angles(0, YAW, 0) at Mine.CAMP
+Gate.RAIL = 0.73 -- the rails' top there, as the cart's own y 0
+Gate.TIPPED = { u = 5.6, y = 2.3, v = 24, yaw = 0.5, roll = 1.25 } -- how the cart lies to begin with
+Gate.FROM = Mine.CART.from
+Gate.FACE = 57 -- the mouth's front
+Gate.PILE = { u = -14.8, v = 28 } -- the cut stone's stacks (shared/FarmProps), where you pick one up
+Gate.STONE = 3 -- how wide one is, in the stacks and in the cart
+
+-- The boards nailed over the mouth, one by one, and the sign on them. About their own middles.
+Gate.BOARDS = {
+	{ u = 0, y = 2.2, v = 55.7, turn = 0.05 },
+	{ u = 0.3, y = 4.5, v = 55.5, turn = -0.09 },
+	{ u = -0.2, y = 6.9, v = 55.7, turn = 0.07 },
+	{ u = 0, y = 9.4, v = 55.5, turn = -0.05 },
+	{ u = 0.4, y = 11.6, v = 55.7, turn = 0.1 },
+	{ u = 0, y = 7, v = 55, turn = 0.62 },
+}
+function Gate.board(i: number): Out
+	local out: Out = {}
+	local long = if i == 6 then 15.6 else 12.6 - (i % 2) * 0.7
+	box(out, "MineBoard", "Block", 0, 0, 0, long, 1.55, 0.4, if i % 2 == 0 then "#a1764a" else "#8d6748", "WoodPlanks", { lod = "both", solid = true })
+	for _, a in { -1, 1 } do
+		box(out, "BoardNail", "Ball", a * (long / 2 - 0.7), 0.3, -0.22, 0.32, 0.32, 0.32, Kit.IRON, "Metal", { lod = "near" })
+		box(out, "BoardNail", "Ball", a * (long / 2 - 1), -0.35, -0.22, 0.32, 0.32, 0.32, Kit.IRON, "Metal", { lod = "near" })
+	end
+	return out
+end
+-- A cut stone, as it's carried and as it sits in the cart.
+function Gate.stone(i: number): Out
+	local out: Out = {}
+	box(out, "CutStone", "Block", 0, 0, 0, Gate.STONE - 0.9, 1.5, 1.9, if i % 2 == 0 then "#9e9890" else "#8a8580", "Slate", { lod = "both" })
+	return out
+end
+function Gate.stoneAt(i: number): (number, number, number)
+	return if i % 2 == 0 then 0.95 else -0.95, 2.75 + math.floor((i - 1) / 2) * 1.5, if i <= 2 then -1.1 else 1.2
+end
+
+-- What stands there whatever's been done: the name over the mouth, Birdie's chalk mark, buffers at the
+-- end of the rails, and the air shaft.
+-- door: the way in's clear; opened: the air shaft too.
+function Gate.pieces(door: boolean, opened: boolean): Out
+	local out: Out = {}
+	-- The mine's own name, burnt into the lintel's board.
+	Kit.board(out, "CANARY DEEP", 0, 17.3, 56, 13.4, 2.5, math.pi, Kit.WOOD2, "#ffe7b0")
+	for _, a in { -1, 1 } do
+		box(out, "SignStrap", "Block", a * 5.8, 16, 56.1, 0.4, 3.4, 0.3, Kit.IRON, "Metal", { lod = "near" })
+	end
+	Kit.board(out, "DANGER\nKEEP OUT", 9.6, 5.2, 55.8, 5, 3.4, math.pi, "#d9a92e", "#2a1d12")
+	post(out, "DangerPost", 9.6, 0, 56.1, 6.8, 0.6, Kit.WOOD2, "Wood", { lod = "near" })
+	-- (A little bird in chalk, on the post by the boards.)
+	Kit.chalk(out, -9.6, 5.4, 55.6, math.pi, 1.5)
+	for _, a in { -1, 1 } do
+		post(out, "RailStop", a * 2, 0, Gate.FROM - 7.4, 3, 0.9, Kit.WOOD2, "Wood", { lod = "near", solid = true })
+	end
+	box(out, "RailStopBar", "Block", 0, 2.4, Gate.FROM - 7.2, 6.2, 1.1, 0.9, Kit.WOOD, "Wood", { lod = "near", solid = true })
+	if door then
+		-- Lit, with the way in clear.
+		for _, a in { -1, 1 } do
+			Kit.lantern(out, a * 4.6, 11.4, 58.5, true, if a > 0 then { range = 26, brightness = 1.6, colour = Kit.FLAME } else nil, 1.1)
+		end
+		for k = 0, 4 do
+			box(out, "SplitBoard", "Block", -9 + k * 4.4 + (if k > 1 then 2.4 else 0), 0.35, 51 + hash(k, 3) * 3, 4.6 + hash(k, 1) * 2, 0.4, 1.4, if k % 2 == 0 then "#a1764a" else "#8d6748", "WoodPlanks", { lod = "near", ry = hash(k, 2) * 3, rz = 0.05 })
+		end
+	end
+	-- The air shaft: a timbered hole in the second bench's face, two rails run out of it to the edge.
+	local S = Mine.SHAFT
+	local y, v = S.y - 0.4, 77.4
+	box(out, "ShaftDark", "Block", S.u, y + 7, v + 1.2, 11.6, 14, 1, "#050505", "SmoothPlastic", { lod = "both" })
+	for _, a in { -1, 1 } do
+		box(out, "ShaftPost", "Block", S.u + a * 6, y + 7, v, 1.7, 14, 1.9, Kit.WOOD, "Wood", { lod = "both", solid = true })
+		box(out, "ShaftBrace", "Block", S.u + a * 4.2, y + 12, v - 0.1, 1, 5, 1, Kit.WOOD2, "Wood", { lod = "near", rz = -a * 0.78 })
+		box(out, "ShaftBand", "Block", S.u + a * 6, y + 12.6, v, 1.95, 0.6, 2.15, Kit.IRON, "Metal", { lod = "near" })
+		-- (Rock either side, so it's cut into the face and not set against it.)
+		for k = 0, 2 do
+			box(out, "ShaftRock", "Block", S.u + a * (9.4 + hash(k, 5) * 1.4), y + 2 + k * 5.2, v + 2.6, 6, 6.2, 6, if (k + a) % 2 == 0 then "#7a7672" else "#64615f", "Slate", { lod = "both", solid = true, ry = (hash(k, 7 + a) - 0.5) * 0.3 })
+		end
+		rod(out, "ShaftRail", { S.u + a * 2, y + 0.5, v + 0.6 }, { S.u + a * 2, y + 0.5, 70 }, 0.42, Kit.RUST, "Metal", { lod = "near" })
+	end
+	box(out, "ShaftRock", "Block", S.u, y + 18.2, v + 2.8, 20, 6, 6, "#6e6b68", "Slate", { lod = "both", solid = true, rz = 0.03 })
+	box(out, "ShaftCap", "Block", S.u, y + 14.6, v, 15.4, 1.8, 2.1, Kit.shade(Kit.WOOD, 1.06), "Wood", { lod = "both", solid = true })
+	for k = 0, 2 do
+		box(out, "Sleeper", "Block", S.u, y + 0.2, 71.4 + k * 2.4, 6.6, 0.4, 1.2, Kit.WOOD2, "Wood", { lod = "near", ry = (hash(k, 11) - 0.5) * 0.12 })
+	end
+	Kit.board(out, "AIR SHAFT", S.u, y + 14.7, v - 1.2, 9, 1.5, math.pi, Kit.WOOD2, "#ffe7b0")
+	-- (Boarded, till someone drives out through it.)
+	if not opened then
+		for k = 0, 3 do
+			box(out, "ShaftBoard", "Block", S.u + (k % 2 - 0.5) * 0.6, y + 2.2 + k * 3, v - 1, 12.4, 1.6, 0.4, if k % 2 == 0 then "#8d6748" else "#a1764a", "WoodPlanks", { lod = "both", rz = (hash(k, 13) - 0.5) * 0.16 })
+		end
+	end
+	return out
+end
+
+return Gate

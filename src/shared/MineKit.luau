@@ -674,8 +674,7 @@ function Kit.cart(colour: string?): Out
 	end
 	box(out, "CartFloor", "Block", 0, 1.5, 0, 4.4, 0.4, 7.4, Kit.WOOD2, "WoodPlanks", { lod = lod })
 	box(out, "CartFrame", "Block", 0, 1.15, 0, 2.6, 0.6, 8.6, Kit.IRON, "Metal", { lod = lod })
-	box(out, "CartBench", "Block", 0, 2.2, 0.9, 4.1, 0.4, 1.7, Kit.WOOD, "WoodPlanks", { lod = "near" })
-	box(out, "CartBench", "Block", 0, 2.2, 3, 4.1, 0.4, 1.3, Kit.WOOD, "WoodPlanks", { lod = "near" })
+	box(out, "CartBench", "Block", 0, 2.2, 0.6, 4.1, 0.4, 1.4, Kit.WOOD, "WoodPlanks", { lod = "near" })
 	-- Its headlamp.
 	rod(out, "HeadLamp", { 0, 3.9, -4.05 }, { 0, 3.9, -4.8 }, 1.5, Kit.BRASS, "Metal", { lod = "near" })
 	rod(out, "HeadLens", { 0, 3.9, -4.78 }, { 0, 3.9, -4.92 }, 1.25, "#fff0c0", "Neon", { lod = "near", tag = "lens" })

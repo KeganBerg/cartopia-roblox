@@ -1,0 +1,622 @@
+--!nocheck
+-- Canary Deep played through on the client (client/Mine, MineCart, MineDeep, Popups/MineCards), with
+-- the real rules and server/Mine answering: the boards broken, the canary wound, every gallery ridden
+-- by a bot (its veins dug, its page found), the Deep Line solved, the beams lifted, the ride out and
+-- the leap. Frames are stepped by hand. Any error in them is printed; `shot`s write the parts and the
+-- screen for render.mjs:
+--   lune run tools/emulate/minerun.luau build/place.rbxl [first part, 1 (the camp) to 5 (the ride out)]
+--   node tools/emulate/render.mjs <web> build/minerun-<name>.json out.png build/minerun-<name>-gui.json
+-- MATE=1: the galleries from a friend's back seat instead.
+local UID = 7
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Instance, Vector3, CFrame, Vector2 = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Vector2
+local W, H = 1280, 720
+if process.env.SIZE == "phone" then
+	W, H = 844, 390
+end
+
+local clockAt = 1000
+_G.serverTimeNow = function()
+	return clockAt
+end
+local function list(kind, prop, into)
+	pcall(roblox.implementProperty, kind, prop, function(p)
+		return {
+			Connect = function(_, fn)
+				table.insert(into, { p = p, fn = fn })
+				return { Disconnect = function() end }
+			end,
+			Once = function() end,
+		}
+	end)
+end
+local prompts, buttons, clicks, answers, streams = {}, {}, {}, {}, {}
+list("ProximityPrompt", "Triggered", prompts)
+list("GuiButton", "Activated", buttons)
+list("ClickDetector", "MouseClick", clicks)
+for _, n in { "MouseHoverEnter", "MouseHoverLeave" } do
+	list("ClickDetector", n, {})
+end
+pcall(roblox.implementProperty, "Instance", "Destroying", function()
+	return { Connect = function() end, Once = function() end }
+end)
+pcall(roblox.implementMethod, "Workspace", "Raycast", function(_, from)
+	return { Position = from, Normal = Vector3.yAxis, Instance = nil, Distance = 3 }
+end)
+local asked, told = {}, 0
+pcall(roblox.implementMethod, "RemoteEvent", "FireServer", function(self, action, a)
+	if self.Name == "Mine" then
+		table.insert(asked, { action, a })
+	else
+		told += 1
+	end
+end)
+pcall(roblox.implementProperty, "RemoteEvent", "OnClientEvent", function(self)
+	return {
+		Connect = function(_, fn)
+			table.insert(if self.Name == "MineRide" then streams elseif self.Name == "Mine" then answers else {}, fn)
+			return { Disconnect = function() end }
+		end,
+	}
+end)
+-- (A frame waited for comes with the next step.)
+local frames = {}
+local parked = {}
+pcall(roblox.implementProperty, "RunService", "Heartbeat", function()
+	return {
+		Connect = function(_, fn)
+			local c = { fn = fn, on = true }
+			table.insert(frames, c)
+			return {
+				Disconnect = function()
+					c.on = false
+				end,
+			}
+		end,
+		Wait = function()
+			table.insert(parked, coroutine.running())
+			return coroutine.yield()
+		end,
+	}
+end)
+pcall(roblox.implementMethod, "ParticleEmitter", "Emit", function() end)
+pcall(roblox.implementMethod, "Player", "RequestStreamAroundAsync", function() end)
+pcall(roblox.implementMethod, "Humanoid", "ChangeState", function() end)
+for _, p in { "AssemblyLinearVelocity", "AssemblyAngularVelocity" } do
+	pcall(roblox.implementProperty, "BasePart", p, function()
+		return Vector3.zero
+	end, function() end)
+end
+pcall(roblox.implementProperty, "Humanoid", "SeatPart", function()
+	return nil
+end)
+
+local Emu = require("./roblox")
+local Gui = require("./gui")
+Emu.clock = function()
+	return clockAt
+end
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local RS = game:GetService("ReplicatedStorage")
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+pcall(function()
+	Emu.fakeMeshPacks(emu)
+	emu.require(RS.Shared.Models.Builder).loadMeshes(1)
+end)
+local remotes = RS:FindFirstChild("Cartopia") or Instance.new("Folder")
+remotes.Name = "Cartopia"
+remotes.Parent = RS
+for _, n in { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink" } do
+	local r = Instance.new("RemoteFunction")
+	r.Name = n
+	r.Parent = remotes
+end
+for _, n in { "Mine", "MineRide", "Town", "Kart", "LevelPicture" } do
+	local r = Instance.new("RemoteEvent")
+	r.Name = n
+	r.Parent = remotes
+end
+local function person(id, name)
+	local player = Instance.new("Player")
+	player.Name = name
+	player.UserId = id
+	local character = Instance.new("Model")
+	character.Name = name
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 2, 1)
+	root.Transparency = 1
+	root.Anchored = false
+	root.Parent = character
+	character.PrimaryPart = root
+	-- (Somebody to see in the pictures.)
+	for _, q in { { "Body", 2, 2, 1, 0, 0, "#3f7bd9" }, { "Head", 1.2, 1.2, 1.2, 0, 1.6, "#f0c8a0" }, { "LegL", 0.9, 2, 0.9, -0.5, -2, "#2b3a55" }, { "LegR", 0.9, 2, 0.9, 0.5, -2, "#2b3a55" }, { "ArmL", 0.9, 2, 0.9, -1.5, 0, "#f0c8a0" }, { "ArmR", 0.9, 2, 0.9, 1.5, 0, "#f0c8a0" } } do
+		local p = Instance.new("Part")
+		p.Name = q[1]
+		p.Size = Vector3.new(q[2], q[3], q[4])
+		p.Color = roblox.Color3.fromHex(q[7])
+		p:SetAttribute("Off", Vector3.new(q[5], q[6], 0))
+		p.Parent = character
+	end
+	local hum = Instance.new("Humanoid")
+	hum.MaxHealth, hum.Health, hum.HipHeight = 100, 100, 2
+	hum.Parent = character
+	character.Parent = game.Workspace
+	player.Character = character
+	return player, character, root
+end
+game:GetService("GuiService").TouchControlsEnabled = true
+local player, character, root = person(UID, "Player1")
+Instance.new("PlayerGui").Parent = player
+game:GetService("Players").LocalPlayer = player
+player.Parent = game:GetService("Players")
+Emu.players = { player }
+local cam = Instance.new("Camera")
+cam.ViewportSize = Vector2.new(W, H)
+game.Workspace.CurrentCamera = cam
+local ui = Instance.new("ScreenGui")
+ui.Name = "Cartopia"
+local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
+local uroot = Instance.new("Frame")
+uroot.Name = "Root"
+uroot.BackgroundTransparency = 1
+uroot.Size = roblox.UDim2.fromOffset(W / sc, H / sc)
+uroot.AbsolutePosition, uroot.AbsoluteSize = Vector2.new(0, 0), Vector2.new(W, H)
+local us = Instance.new("UIScale")
+us.Scale = sc
+us.Parent = uroot
+uroot.Parent = ui
+local toasts = Instance.new("Frame")
+toasts.Name = "Toasts"
+toasts.Parent = uroot
+ui.Parent = player.PlayerGui
+if W < 900 then
+	game:GetService("UserInputService").TouchEnabled = true
+end
+
+local Mine = emu.require(RS.Shared.Mine)
+Mine.OPEN = true
+local Track = emu.require(RS.Shared.MineTrack)
+local Deep = emu.require(RS.Shared.MineDeep)
+local Rooms = emu.require(RS.Shared.MineRooms)
+local Cart = emu.require(Client.MineCart)
+local ClientMine = emu.require(Client.Mine)
+local ClientDeep = emu.require(Client.MineDeep)
+local Cards = emu.require(Client.Popups.MineCards)
+local store = emu.require(RS.Shared.Game.store)
+Cards.start({ gui = uroot, open = function() end, toast = function() end })
+pcall(function()
+	store.useGame.setState({ level = 12 })
+end)
+local saved = { [UID] = {}, [9] = {} }
+local paid = { coins = 0, gems = 0, skins = {} }
+local server = emu.require(game:GetService("ServerScriptService").Server.Mine).new({
+	sideQuests = {
+		state = saved,
+		loaded = { [UID] = true, [9] = true },
+		mark = function(_, id, key, v)
+			if v <= (saved[id][key] or -math.huge) then
+				return false
+			end
+			saved[id][key] = v
+			return true
+		end,
+	},
+	pay = function(_, coins, gems)
+		paid.coins += coins
+		paid.gems += gems
+		return true
+	end,
+	giveTitle = function()
+		return true
+	end,
+	grantSkin = function(_, skin)
+		table.insert(paid.skins, skin)
+		return true
+	end,
+})
+local FROM = tonumber(process.args[2]) or 1
+local mine = saved[UID]
+if FROM > 1 then
+	mine[Mine.DOOR_KEY] = 1
+end
+if FROM > 2 then
+	mine[Mine.BIRD_KEY] = 1
+	for _, id in Mine.GALLERIES do
+		mine[Mine.key(id)], mine[Mine.pageKey(id)] = 1, 1
+	end
+end
+if FROM > 3 then
+	mine[Mine.key("deep")] = 1
+end
+if FROM > 4 then
+	mine[Mine.key("car")] = 1
+end
+local function show()
+	player:SetAttribute("CanaryDeep", Mine.encode(server:state(UID)))
+end
+show()
+local log, fails, bad, said = {}, 0, 0, {}
+local function sync(want)
+	want = want or root.CFrame
+	character:PivotTo(want)
+	root.CFrame = want
+	root.Position = want.Position
+	for _, p in character:GetChildren() do
+		local off = p:GetAttribute("Off")
+		if off then
+			p.CFrame = want * CFrame.new(off.X, off.Y, off.Z)
+		end
+	end
+end
+local function hear()
+	for _, t in toasts:GetDescendants() do
+		if t:IsA("TextLabel") and #t.Text > 6 and not said[t.Text] then
+			said[t.Text] = true
+			print("      says:", t.Text)
+		end
+	end
+end
+local function step(seconds, dt, each)
+	dt = dt or 0.1
+	for _ = 1, math.ceil(seconds / dt) do
+		clockAt += dt
+		hear()
+		Emu.resumeWaits()
+		local now = parked
+		parked = {}
+		for _, co in now do
+			local ok, err = coroutine.resume(co, dt)
+			if not ok then
+				fails += 1
+				print("ERROR in a frame wait:", err)
+			end
+		end
+		root.Position = root.CFrame.Position
+		while #asked > 0 do
+			local q = table.remove(asked, 1)
+			local p = root.Position
+			local got = server:act(UID, q[1], q[2] or "", p.X, p.Y, p.Z, clockAt)
+			log[#log + 1] = `{q[1]} {q[2]} = {got}`
+			show()
+			if got ~= nil then
+				for _, f in answers do
+					f(q[1], q[2], got)
+				end
+			end
+		end
+		if each then
+			each(dt)
+		end
+		for _, c in table.clone(frames) do
+			if c.on then
+				local ok, err = pcall(c.fn, dt)
+				sync()
+				if not ok then
+					fails += 1
+					if fails < 6 then
+						print("ERROR", err)
+					end
+				end
+			end
+		end
+		hear()
+	end
+end
+local function put(x, y, z)
+	sync(CFrame.new(x, y, z))
+end
+local function shot(name, eye, look)
+	if process.env.SHOTS == "0" then
+		return
+	end
+	eye = eye or cam.CFrame.Position
+	look = look or (cam.CFrame * CFrame.new(0, 0, -20)).Position
+	local parts, lights = {}, {}
+	for _, p in game.Workspace:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 1 and (p.CFrame.Position - eye).Magnitude < 300 then
+			table.insert(parts, Gui.partOf(p))
+		elseif p:IsA("PointLight") and p.Enabled and p.Parent:IsA("BasePart") and (p.Parent.CFrame.Position - eye).Magnitude < 200 then
+			local at = p.Parent.CFrame.Position
+			table.insert(lights, { kind = "PointLight", at = { at.X, at.Y, at.Z }, color = p.Color:ToHex(), range = p.Range, brightness = p.Brightness * 0.3 })
+		end
+	end
+	fs.writeFile(`build/minerun-{name}.json`, serde.encode("json", { parts = parts, lights = lights, night = { sun = if eye.Y > 0 then 0.9 else 0.05, ambient = if eye.Y > 0 then 1 else 0.6 }, camera = { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = cam.FieldOfView, near = 0.5 } }))
+	fs.writeFile(`build/minerun-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(ui, W, H), bubbles = {} }))
+end
+local function check(ok, what)
+	if not ok then
+		bad += 1
+	end
+	print(if ok then "ok  " else "FAIL", what, if ok then "" else `at {root.CFrame.Position} in {Mine.where(root.CFrame.Position.X, root.CFrame.Position.Y, root.CFrame.Position.Z)}, last {log[#log]}`)
+end
+local function press(name)
+	for i = #prompts, 1, -1 do
+		local q = prompts[i]
+		if q.p.Parent and q.p:FindFirstAncestorOfClass("Workspace") and q.p.ActionText == name and q.p.Enabled then
+			q.fn(player)
+			return true
+		end
+	end
+	return false
+end
+local function button(name)
+	for i = #buttons, 1, -1 do
+		local b = buttons[i].p
+		if b.Parent and b:IsDescendantOf(ui) and (b.Name == name or b.Parent.Name == name) then
+			buttons[i].fn()
+			return true
+		end
+		for _, t in if b.Parent and b:IsDescendantOf(ui) then b:GetDescendants() else {} do
+			if t:IsA("TextLabel") and string.upper(t.Text) == string.upper(name) then
+				buttons[i].fn()
+				return true
+			end
+		end
+	end
+	return false
+end
+local function camp(u, v)
+	local x, y, z = Mine.camp(u, 3, v)
+	put(x, y, z)
+end
+local function done(k)
+	return (mine[k] or 0) > 0
+end
+local function hold(what, on, was)
+	if (was[what] or false) ~= on then
+		was[what] = on
+		Cart.press(what, on)
+	end
+end
+
+ClientMine.start()
+if FROM <= 1 then
+	camp(0, 20)
+	step(2)
+	shot("camp", Vector3.new(Mine.camp(16, 14, -6)), Vector3.new(Mine.camp(0, 8, 50)))
+	check(press("Listen"), "someone's singing behind the boards")
+	check(press("Stand it up"), "the cart's stood up")
+	step(2)
+	check(press("Push"), "pushed empty")
+	step(1.4)
+	shot("bounce", Vector3.new(Mine.camp(20, 9, 34)), Vector3.new(Mine.camp(0, 5, 50)))
+	step(3)
+	check(not done(Mine.DOOR_KEY), "it bounces off")
+	for i = 1, Mine.STONES do
+		camp(-12, 26)
+		step(0.3)
+		check(press("Pick up"), `stone {i}`)
+		camp(4, 26)
+		step(0.3)
+		check(press("Load it in"), "into the cart")
+		step(0.3)
+	end
+	shot("loaded", Vector3.new(Mine.camp(11, 9, 17)), Vector3.new(Mine.camp(0, 4, 28)))
+	check(press("Push"), "pushed full")
+	step(1.8)
+	shot("smash", Vector3.new(Mine.camp(16, 9, 30)), Vector3.new(Mine.camp(0, 7, 54)))
+	step(3)
+	check(done(Mine.DOOR_KEY), "the boards give way")
+	camp(0, 50)
+	step(1)
+	shot("open", Vector3.new(Mine.camp(10, 9, 26)), Vector3.new(Mine.camp(2, 9, 56)))
+	shot("shaft", Vector3.new(Mine.camp(24, 40, 20)), Vector3.new(Mine.camp(19, 52, 78)))
+	check(press("Go in"), "in")
+	step(2)
+	check(ClientMine.room() == "lamp", "the Lamp Room")
+end
+local function lamp()
+	if ClientMine.room() ~= "lamp" then
+		ClientMine.home()
+		step(2)
+	end
+end
+-- A bot at the cart's buttons: it looks ahead as a player would.
+local function ride(id, side)
+	local was = {}
+	local n, crashes, shots = 0, 0, {}
+	local paged = done(Mine.pageKey(id))
+	while ClientMine.room() == id and n < 9000 do
+		n += 1
+		local r = ClientMine.ride()
+		if Cards.showing() then
+			hold("brake", false, was)
+			step(0.2)
+			if not shots.page then
+				shots.page = true
+				shot(`{id}-page`)
+			end
+			paged = true
+			check(button("Keep it"), "the page kept")
+		end
+		if r and Cart.active() then
+			local e = r.g.edges[r.edge]
+			local brake = false
+			if e.L and r.mode == "ride" then
+				local want = side
+				for w, name in { L = e.L, R = e.R } do
+					local to = r.g.edges[name]
+					if to.stop == "dead" then
+						want = if paged then (if w == "L" then "R" else "L") else w
+					elseif to.stop == "fall" then
+						want = if w == "L" then "R" else "L"
+					end
+				end
+				if r.pick ~= want then
+					Cart.press(if want == "L" then "left" else "right", true)
+					Cart.press(if want == "L" then "left" else "right", false)
+				end
+				if r.s > e.len - 40 and not shots.fork then
+					shots.fork = true
+					shot(`{id}-fork`)
+				end
+			end
+			for _, q in e.things do
+				local d = q.s - r.s
+				if q.k == "gap" and d > -1 and d < r.v * 0.12 and r.h <= 0 then
+					Cart.press("hop", true)
+				elseif q.k == "hammer" or q.k == "wheel" then
+					local f = d - 4.5
+					if f > -1 and f < r.v * r.v / 100 + r.v * 0.15 + 4 then
+						local _, safe = Track.stamp(q, r.t)
+						brake = brake or (not safe and not (f < 3 and r.v > 8))
+						if not shots[q.k] and brake then
+							shots[q.k] = true
+							shot(`{id}-{q.k}`)
+						end
+					end
+				elseif q.k == "bend" then
+					brake = brake or (d < 26 and r.s < q.e and r.v > q.max - 3)
+				elseif q.k == "vein" and not r.got[q.id] then
+					brake = brake or (d < 12 and r.s < q.e and r.v > 4)
+					if r.dig > 0.5 and not shots.vein then
+						shots.vein = true
+						shot(`{id}-vein`)
+					end
+				elseif q.k == "split" and d > 0 and d < 100 then
+					local want = r.split[q.id]
+					if r.pick ~= want then
+						Cart.press(if want == "L" then "left" else "right", true)
+					end
+					if d < 60 and not shots.split then
+						shots.split = true
+						shot(`{id}-split`)
+					end
+				end
+			end
+			hold("brake", brake, was)
+			if r.mode == "stop" and #log > 0 and r.v == 0 and not was.stop then
+				was.stop = true
+			end
+		end
+		step(1 / 30, 1 / 30)
+	end
+	return n / 30
+end
+if FROM <= 2 then
+	lamp()
+	step(1)
+	shot("lamp", Vector3.new(-5990 + 34, -80 + 9, -1400 - 4), Vector3.new(-5990 - 6, -80 + 6, -1400 + 8))
+	if not done(Mine.BIRD_KEY) then
+		check(press("Climb in"), "no bird, no ride")
+		step(0.5)
+		put(-5990 + Rooms.LAMP.bench.u, -76.8, -1400 + Rooms.LAMP.bench.v - 5)
+		check(ClientMine.room() == "lamp" and press("Wind her up"), "the canary wound")
+		step(0.5)
+		check(done(Mine.BIRD_KEY), "she sings")
+	end
+	check(press("Climb in"), "into the cart")
+	step(1.5)
+	for i, id in Mine.GALLERIES do
+		check(ClientMine.room() == id, `in {id}`)
+		step(0.6)
+		shot(id)
+		local t = ride(id, "L")
+		step(1.5)
+		check(done(Mine.key(id)) and done(Mine.pageKey(id)), `{id} ridden in {math.floor(t)} s, its page found`)
+	end
+	check(paid.coins > 0, `{paid.coins} coins from the veins`)
+end
+if FROM <= 3 then
+	if ClientMine.room() ~= "deep" then
+		lamp()
+		check(press("Climb in"), "the map comes up")
+		step(0.3)
+		shot("map", Vector3.new(-5990 + 34, -80 + 9, -1400 - 4), Vector3.new(-5990 - 6, -80 + 6, -1400 + 8))
+		check(button("deep") or button("RIDE"), "a ride picked")
+		step(3)
+	end
+	check(ClientMine.room() == "deep", "the Deep Line")
+	step(4)
+	shot("deep")
+	check(button("Pages"), "the logbook opens")
+	step(0.3)
+	shot("book")
+	check(button("Close"), "and shuts")
+	step(0.3)
+	local forks, wrong = 0, false
+	while ClientMine.room() == "deep" and forks < 30 do
+		local d = server.deeps[UID]
+		if not d then
+			break
+		end
+		local good = Mine.fork(UID, d.seed, d.n).good
+		if d.n == 6 and not wrong then
+			wrong = true
+			good = good % 3 + 1
+		end
+		for _ = 1, 2 do
+			Cart.press("left", true)
+			step(1 / 30, 1 / 30)
+		end
+		for _ = 2, good do
+			Cart.press("right", true)
+			step(1 / 30, 1 / 30)
+		end
+		Cart.press("hop", true)
+		step(0.9, 1 / 30)
+		if forks == 0 then
+			shot("deepgo")
+		end
+		step(5, 1 / 30)
+		forks += 1
+	end
+	step(2)
+	check(done(Mine.key("deep")), `the Deep Line in {forks} forks`)
+end
+if FROM <= 4 then
+	if ClientMine.room() ~= "car" then
+		ClientMine.go("car")
+		step(2)
+	end
+	check(ClientMine.room() == "car", "the workshop")
+	step(1)
+	local at = Mine.at("car", -26, 14, 20)
+	local to = Mine.at("car", 6, 5, -6)
+	shot("beams", Vector3.new(at.x, at.y, at.z), Vector3.new(to.x, to.y, to.z))
+	local order = Mine.pile(UID)
+	local function lift(i)
+		local live = {}
+		for _, c in clicks do
+			if c.p:FindFirstAncestorOfClass("Workspace") then
+				table.insert(live, c)
+			end
+		end
+		live[i].fn(player)
+		step(2)
+	end
+	lift(order[1])
+	for k = #order, 1, -1 do
+		lift(order[k])
+	end
+	check(done(Mine.key("car")), "every beam lifted")
+	shot("car", Vector3.new(at.x, at.y, at.z), Vector3.new(to.x, to.y, to.z))
+end
+if FROM <= 5 then
+	if ClientMine.room() ~= "car" then
+		ClientMine.go("car")
+		step(2)
+	end
+	check(press("Climb in"), "into the car")
+	step(2)
+	check(ClientMine.room() == "climb", "the ride out")
+	step(3, 1 / 30)
+	shot("climb")
+	local t = ride("climb", "L")
+	check(done(Mine.OUT_KEY), `out in {math.floor(t)} s`)
+	step(1.6, 1 / 30)
+	shot("leap")
+	step(6, 1 / 30)
+	check((root.CFrame.Position - Vector3.new(Mine.LANDING.x, Mine.LANDING.y, Mine.LANDING.z)).Magnitude < 40, "down on the track")
+	check(player:GetAttribute("InMine") == nil and player:GetAttribute("FullScreenUi") == nil and player:GetAttribute("Leaping") == nil, "and everything let go")
+	shot("landed")
+end
+for _, l in if process.env.LOG then log else {} do
+	print(l)
+end
+print(bad, "failed,", fails, "errors")

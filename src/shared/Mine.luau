@@ -62,15 +62,18 @@ function Mine.into(id: string, x: number, y: number, z: number): (number, number
 	local r = Mine.ROOMS[id]
 	return x - r.x, y - r.y, z - r.z
 end
+function Mine.inside(id: string, x: number, y: number, z: number): boolean
+	local u, h, v = Mine.into(id, x, y, z)
+	local r = Mine.ROOMS[id]
+	return math.abs(u) <= r.hu + 6 and math.abs(v) <= r.hv + 6 and h >= r.low - 12 and h <= r.high + 6
+end
 -- Whether a place is in one of the mine's rooms, and which (the climb runs past the others: last).
 function Mine.where(x: number, y: number, z: number): string?
-	if y > -20 or x < -6260 or x > -5860 then
+	if y > -4 or x < -6300 or x > -5860 then
 		return nil
 	end
 	for _, id in { "lamp", "violet", "mill", "sump", "black", "deep", "car", "climb" } do
-		local u, h, v = Mine.into(id, x, y, z)
-		local r = Mine.ROOMS[id]
-		if math.abs(u) <= r.hu + 6 and math.abs(v) <= r.hv + 6 and h >= r.low - 12 and h <= r.high + 6 then
+		if Mine.inside(id, x, y, z) then
 			return id
 		end
 	end

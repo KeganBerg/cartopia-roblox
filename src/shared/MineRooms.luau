@@ -343,7 +343,7 @@ builders.lamp = function()
 	local B = L.best
 	box(out, "TimeSlate", "Block", B.u, B.y, B.v + 0.3, 11, 6, 0.4, "#2b3236", "Slate", { lod = "near" })
 	box(out, "TimeFrame", "Block", B.u, B.y, B.v + 0.55, 12, 7, 0.4, Kit.WOOD, "Wood", { lod = "near" })
-	box(out, "TimeHead", "Block", B.u, B.y + 1.8, B.v + 0.06, 10, 1.5, 0.08, "#2b3236", "SmoothPlastic", { lod = "near", t = 1, text = "THE RIDE OUT", tc = "#ffe7b0", ts = "none", px = 40 })
+	box(out, "TimeHead", "Block", B.u, B.y + 1.8, B.v + 0.06, 10, 1.5, 0.08, "#2b3236", "SmoothPlastic", { lod = "near", t = 1, text = "BEST RUN OUT", tc = "#ffe7b0", ts = "none", px = 40 })
 	box(out, "TimeWords", "Block", B.u, B.y - 0.8, B.v + 0.06, 10, 2.8, 0.08, "#2b3236", "SmoothPlastic", { lod = "near", t = 1, text = "NO TIME YET", tc = "#ffffff", ts = "none", px = 40, tag = "best" })
 	-- What's been left lying about.
 	Kit.crate(out, 25.6, 0, 22.4, 4, 0.2, "FUSE")
