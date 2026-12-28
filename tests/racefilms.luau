@@ -52,10 +52,11 @@ return function(test)
 					end
 				end
 			end
-			local function clash(at: vector, r: number): string?
+			local function clash(at: vector, r: number, floor: number?): string?
 				for _, b in boxes do
 					local v = at - b[1]
-					if math.abs(v.y) < b[4] + r then
+					-- (`floor`: what the road stands on is under the car, not in its way.)
+					if math.abs(v.y) < b[4] + r and (not floor or b[1].y + b[4] > floor) then
 						local c, s = math.cos(b[2]), math.sin(b[2])
 						if math.abs(v.x * c - v.z * s) < b[3] + r and math.abs(v.x * s + v.z * c) < b[5] + r then
 							return b[6]
@@ -74,11 +75,13 @@ return function(test)
 					local lane = if d.line then CardDrive.read(d.line, c.s) else 0
 					local off = vector.dot(c.p - p, CardDrive.left(t)) - lane
 					check(math.abs(off) < 11, `road{n}`, `{id}: car {n} keeps to its road ({off} off its line at {at})`)
-					check(c.y.y > 0.9 and math.abs(c.p.y - p.y) < 1.4, `up{n}`, `{id}: car {n} stays on its wheels at {at}`)
+					-- (Off a ramp it flies clear of the road, level, and it's back down by the end.)
+					local high = c.p.y - p.y
+					check(c.y.y > 0.85 and high > -1.4 and high < (if c.air and i < #lead.view - 60 then 14 else 1.8), `up{n}`, `{id}: car {n} stays on its wheels ({c.y.y} upright, {high} up at {at})`)
 					if def.venue then
 						check(math.abs(c.p.x) < 13.5 and c.p.z < 640, `strip{n}`, `{id}: car {n} stays on the strip ({c.p.x}, {c.p.z} at {at})`)
 					end
-					local hit = clash(c.p + vector.create(0, 3, 0), 3.5)
+					local hit = clash(c.p + vector.create(0, 3, 0), 3.5, p.y)
 					check(hit == nil, `hit{n}`, `{id}: car {n} goes through {hit} at {at}`)
 					for m = n + 1, #films do
 						local v = films[m].car[i].p - c.p
@@ -109,7 +112,7 @@ return function(test)
 			for n, r in def.racers do
 				all[n] = r.drives
 			end
-			local puffs = if id == "garage" then {} else RaceFilms.puffs(films, cars, all)
+			local puffs = if RaceFilms.CARD[id] == "garage" then {} else RaceFilms.puffs(films, cars, all)
 			local most = 0
 			for i, q in puffs do
 				local live = 0
@@ -124,9 +127,17 @@ return function(test)
 			assert(#wrong == 0, table.concat(wrong, "\n       "))
 		end)
 	end
+	test("racefilms: a card's film is another one each time the menu opens", function()
+		for card, list in RaceFilms.TAKES do
+			assert(#list > 1, card)
+			for n = 0, 5 do
+				assert(RaceFilms.take(card, n) ~= RaceFilms.take(card, n + 1), card)
+			end
+		end
+	end)
 	test("racefilms: every venue has its look and its car", function()
 		for v, look in RaceFilms.VENUES do
-			assert(look.top and look.fog and look.mark and RaceFilms.WEEK[v], v)
+			assert(look.top and look.fog and look.mark and RaceFilms.WEEK[v] and RaceFilms.WEEK2[v] and RaceFilms.WEEK[v].car ~= RaceFilms.WEEK2[v].car, v)
 		end
 	end)
 end

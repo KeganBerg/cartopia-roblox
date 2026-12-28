@@ -147,6 +147,8 @@ function CardFilms.seen(film: any, sections: { Section }, cars: { Parked }?, asp
 			else
 				r = math.sqrt(p.w * p.w + p.h * p.h + p.d * p.d) / 2
 				mid = p.w + p.h + p.d - math.max(p.w, p.h, p.d) - math.min(p.w, p.h, p.d)
+				-- (`whole`: part of something bigger, there as long as that is.)
+				mid = math.max(mid, p.whole or 0)
 				if p.light then
 					r = math.max(r, p.light.range * 0.8)
 					mid = math.max(mid, 2)

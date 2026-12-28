@@ -92,8 +92,10 @@ local mine = { model = process.env.MINE or "civic", color = process.env.MINECOLO
 local rival = { model = process.env.RIVAL or "hellcat", color = process.env.RIVALCOLOR or "#e5322d" }
 need(mine.model)
 need(rival.model)
-for _, w in RaceFilms.WEEK do
-	need(w.car)
+for _, list in { RaceFilms.WEEK, RaceFilms.WEEK2 } do
+	for _, w in list do
+		need(w.car)
+	end
 end
 local W, H = string.match(process.env.SIZE or "340x190", "(%d+)x(%d+)")
 local cx, cy = string.match(process.env.CENTER or "0.6,0.42", "([%d.]+),([%d.]+)")

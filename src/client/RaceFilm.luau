@@ -246,11 +246,13 @@ function RaceFilm.build(id: string, key: string, o: Options, rest: () -> ()): Sc
 	local look = def.look or RaceFilms.VENUES[venue] or RaceFilms.VENUES.main
 	local smoke = def.smoke
 	local racers = def.racers
-	if id == "week" then
-		local pick = RaceFilms.WEEK[venue] or RaceFilms.WEEK.main
+	local card = RaceFilms.CARD[id]
+	if card == "week" then
+		local list = if id == "week" then RaceFilms.WEEK else RaceFilms.WEEK2
+		local pick = list[venue] or list.main
 		racers = { { car = pick.car, color = pick.color, drives = def.racers[1].drives } }
 		smoke = pick.smoke
-	elseif id == "next" then
+	elseif card == "next" then
 		smoke = (RaceFilms.WEEK[venue] or RaceFilms.WEEK.main).smoke
 	end
 	-- (The strip's own shapes first: without them there's no place to drive in.)
@@ -322,7 +324,7 @@ function RaceFilm.build(id: string, key: string, o: Options, rest: () -> ()): Sc
 		rest()
 		-- The rubber they lay down.
 		for n, film in films do
-			if id ~= "garage" and (n == 1 or not low) then
+			if card ~= "garage" and (n == 1 or not low) then
 				local lines = { x = 0, y = 0, z = 0, yaw = 0, tilt = 0, pieces = {} }
 				RaceFilms.rubber(lines.pieces, film, cars[n], 0.05 + n * 0.01, look.mark)
 				table.insert(list, lines)
@@ -402,7 +404,7 @@ function RaceFilm.build(id: string, key: string, o: Options, rest: () -> ()): Sc
 		blob.Parent = world
 		blobs[n] = blob
 	end
-	local puffs = if id == "garage" then {} else RaceFilms.puffs(films, cars, drives)
+	local puffs = if card == "garage" then {} else RaceFilms.puffs(films, cars, drives)
 	local quads = {}
 	if #puffs > 0 then
 		-- (The pictures are of grey smoke; a picture can be tinted past white.)
@@ -602,6 +604,8 @@ function RaceFilm.pace(): (number, number, number)
 	return if Detail.low() then 1 else STEPS[level], pace, usual
 end
 
+-- Which of each card's films is on (RaceFilms.TAKES): the next one every time the menu's opened.
+local visit = math.random(0, 1)
 -- Takes the sets off a page about to be cleared, so the next one needn't build them again.
 function RaceFilm.park()
 	for _, v in views do
@@ -615,6 +619,7 @@ function RaceFilm.park()
 end
 -- The menu's closing: lets go of them.
 function RaceFilm.drop()
+	visit += 1
 	RaceFilm.park()
 	for k, s in scenes do
 		s.world:Destroy()
@@ -623,7 +628,8 @@ function RaceFilm.drop()
 end
 
 -- A film in `parent`, from its top left corner. It shows nothing (the sky neither) until it's ready.
-function RaceFilm.put(parent: GuiObject, id: string, o: Options): Frame
+function RaceFilm.put(parent: GuiObject, card: string, o: Options): Frame
+	local id = RaceFilms.take(card, visit)
 	local frame = Instance.new("Frame")
 	frame.Name = "Film"
 	frame.Size = UDim2.fromOffset(o.w, o.h)
@@ -642,7 +648,7 @@ function RaceFilm.put(parent: GuiObject, id: string, o: Options): Frame
 	port.BackgroundTransparency = 1
 	port.ImageTransparency = 1
 	port.ZIndex = frame.ZIndex
-	port:SetAttribute("Film", id)
+	port:SetAttribute("Film", card)
 	local cam = Instance.new("Camera")
 	cam.Parent = port
 	port.CurrentCamera = cam
@@ -652,7 +658,7 @@ function RaceFilm.put(parent: GuiObject, id: string, o: Options): Frame
 	table.insert(views, v)
 
 	local venue = venueOf(o.venue)
-	local key = `{id}|{venue}|{math.floor(o.w / math.max(1, o.h) * 10)}|{if id == "next" or id == "garage" then signature(o.mine) else ""}|{if id == "next" then signature(o.rival) else ""}`
+	local key = `{id}|{venue}|{math.floor(o.w / math.max(1, o.h) * 10)}|{if card == "next" or card == "garage" then signature(o.mine) else ""}|{if card == "next" then signature(o.rival) else ""}`
 	local function ready(s: Scene, now: boolean)
 		v.scene = s
 		local look = s.look
@@ -741,7 +747,7 @@ function RaceFilm.put(parent: GuiObject, id: string, o: Options): Frame
 			if frame:IsDescendantOf(game) then
 				-- (Your car changed: the set with the one before goes.)
 				for k, old in scenes do
-					if old.id == id and k ~= key then
+					if RaceFilms.CARD[old.id] == card and k ~= key then
 						old.world:Destroy()
 						scenes[k] = nil
 					end
