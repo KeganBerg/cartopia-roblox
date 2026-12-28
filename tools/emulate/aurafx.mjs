@@ -70,7 +70,7 @@ function tex(kind) {
 const texCache = {}
 const OWN = new Set(${JSON.stringify(AURATEX)}), GRID = ${JSON.stringify(GRIDS)}
 const loader = new T.TextureLoader()
-window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (['ribbon', 'pillar'].includes(k)) t.wrapS = t.wrapT = T.RepeatWrapping; texCache[k] = t } }
+window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (['ribbon', 'pillar', 'lanternfish'].includes(k)) t.wrapS = t.wrapT = T.RepeatWrapping; texCache[k] = t } }
 const lerp = (a, b, f) => a + (b - a) * f
 const colorAt = (cols, f) => { const n = cols.length - 1; if (n === 0) return new T.Color(cols[0]); const x = Math.min(n, f * n), i = Math.min(n - 1, Math.floor(x)); return new T.Color(cols[i]).lerp(new T.Color(cols[i + 1]), x - i) }
 // The fade every aura particle uses (client/Auras fade()): 1 -> .2 at 15% -> .35 at 75% -> 1.
@@ -144,8 +144,8 @@ window.play = (look, frames, fps, warm) => {
       // (Its halves meet nearest and farthest from the camera, as client/Auras turns them.)
       const eye = cam.position.clone().applyMatrix4(f.clone().invert())
       f.multiply(new T.Matrix4().makeRotationY(-Math.atan2(eye.z, eye.x)))
-      const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f), w = r.width * 3 + 0.5
-      for (const half of [0, 1]) add(beam(ringPts(r.r, r.r * 4 / 3, half, P), 'ribbon', () => w, (q) => colorAt(r.colors, half ? 1 - q : q), () => 1, cam, 0.3, 1, t * ((r.spin || 0) < 0 ? -0.35 : 0.35)))
+      const P = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(f), w = r.tex ? r.width : r.width * 3 + 0.5, flow = (r.speed || 0.35) * ((r.spin || 0) < 0 ? -1 : 1)
+      for (const half of [0, 1]) add(beam(ringPts(r.r, r.r * 4 / 3, half, P), r.tex || 'ribbon', () => w, (q) => colorAt(r.colors, half ? 1 - q : q), () => 1, cam, 0.3, 1, t * flow))
     }
   }
   // Lightning: three short beams zigzagging from high on one side down to the ground.
