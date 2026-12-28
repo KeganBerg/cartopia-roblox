@@ -337,6 +337,24 @@ LOOKS.cabin = {
 	kit = { "bed", "bed", "desk", "sofa" },
 }
 
+-- A hotel's or motel's guest rooms (every one has its bed or a sofa), and its lobby.
+LOOKS.hotel = {
+	walls = { "#b9ab95", "#a6b4b3", "#bda596", "#b3b49a" },
+	floors = { "#7d5f44", "#8a7a63", "#6e523b" },
+	ceiling = "#cfc8bb",
+	back = { "#e3bd7e", "#e8c896" },
+	lamp = "#d8bd86",
+	kit = { "bed", "bed", "tv", "sofa", "table" },
+}
+LOOKS.lobby = {
+	walls = { "#c4b59c", "#c9b7a4" },
+	floors = { "#8a6a4a" },
+	ceiling = "#d8d0c0",
+	back = { "#e6c48e", "#e8c896" },
+	lamp = "#d8bd86",
+	kit = { "sofa", "counter", "table", "sofa", "piano", "shelf" },
+}
+
 -- Abandoned buildings (the desert's ghost town): bare boards under dust, and what was left behind,
 -- by what the place was. Their kinds are "ruin:" and one of these.
 for what, kit in {
