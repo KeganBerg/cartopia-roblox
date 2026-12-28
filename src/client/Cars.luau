@@ -55,6 +55,7 @@ local BUILDING_ICONS: { [string]: string } = {
 	parts = "⚙️", pizza = "🍕", police = "🚓", school = "🎒", stadium = "🏟️", tacos = "🌮", tires = "🛞", tuner = "🔧", university = "🎓",
 	muffler = "💨", brakes = "🛑", wraps = "🎞️", dynolab = "📈", engines = "🔩", racefab = "🏎️",
 	laundry = "🧺", vet = "🐾", postoffice = "📮", library = "📚", busdepot = "🚌", cityhall = "🏛️",
+	grandhotel = "🛎️", aquarium = "🐠", planetarium = "🪐", symphony = "🎻", spacecenter = "🚀",
 	minigolf = "⛳", pool = "🏊", funfair = "🎡", waterpark = "🌊", haunted = "👻",
 }
 local BODY_LABEL: { [string]: string } = { dogvan = "Dog van", ev = "EV", suv = "SUV", icecream = "Ice cream", parcel = "Parcel van", monster = "Monster truck" }
