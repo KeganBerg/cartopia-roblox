@@ -157,4 +157,109 @@ function PeopleMotion.guard(fig: any, walking: boolean, now: number, pace: numbe
 	return pose
 end
 
+local function mix(a: number, b: number, w: number): number
+	return a + (b - a) * w
+end
+
+-- How far a leg bent `a` at the hip and `b` at the knee, spread `out`, reaches down (figure units).
+local function reach(fig: any, a: number, b: number, out: number): number
+	return (fig.thigh * math.cos(a) + fig.shin * math.cos(a + b)) * math.cos(out)
+end
+
+-- Someone gliding on ice skates, `stride` of the way through their pushes (radians): riding one bent
+-- leg while the other pushes out to the side behind, then swings back in under them. Their weight goes
+-- over to the skate they're riding, and they glide off a little that way. Also returns that weight
+-- (-1 to 1, their +x side), for whoever stands them on the ice. `clasped`: hands behind their back.
+function PeopleMotion.skate(fig: any, stride: number, clasped: boolean): (any, number)
+	local u = stride / TAU
+	local weight = -math.sin(stride)
+	local legs, feet, arms = {}, {}, {}
+	local low = 0
+	for i, side in { -1, 1 } do
+		local v = (u + (if side > 0 then 0.5 else 0)) % 1
+		local swing, knee, spread, foot = -0.55, 0.95, 0, 0
+		if v > 0.45 and v < 0.75 then
+			-- The push: out and back till the leg's straight.
+			local w = smooth((v - 0.45) / 0.3)
+			swing, knee, spread, foot = mix(-0.55, 0.22, w), mix(0.95, 0.12, w), 0.45 * w, 0.2 * w
+		elseif v >= 0.75 then
+			-- And back in, the skate just off the ice.
+			local w = smooth((v - 0.75) / 0.25)
+			swing, spread, foot = mix(0.22, -0.55, w), 0.45 * (1 - w), 0.2 * (1 - w)
+			knee = mix(0.12, 0.95, w) + math.sin(math.pi * w) * 0.45
+		end
+		legs[i] = { swing, knee, spread }
+		feet[i] = foot
+		low = math.max(low, reach(fig, swing, knee, spread))
+		arms[i] = if clasped
+			then CFrame.Angles(0.55, 0, 0) * CFrame.Angles(0, 0, -side * 0.22)
+			else CFrame.Angles(0, 0, side * (0.3 + 0.1 * math.abs(weight))) * CFrame.Angles(side * weight * 0.6 - 0.1, 0, 0)
+	end
+	return {
+		exact = true,
+		sway = 0,
+		hip = low + fig.ankle,
+		lean = 0.3,
+		twist = weight * 0.14,
+		roll = -weight * 0.05,
+		nod = -0.24,
+		look = 0,
+		tilt = 0,
+		legs = legs,
+		feet = feet,
+		arms = arms,
+		elbows = if clasped then { 0, 0 } else { 0.55 + weight * 0.2, 0.55 - weight * 0.2 },
+	}, weight
+end
+
+-- Someone on skis, knees bent `bend` radians and tipped `lean` into a turn (to their +x side positive;
+-- they're stood tipped over that far): the outside leg long and the inside one folded up, so both skis
+-- are on the snow, and their chest held back upright over them. `push`: -1 to 1, planting one pole and
+-- then the other (0 gliding).
+function PeopleMotion.ski(fig: any, bend: number, lean: number, push: number): any
+	local full = fig.thigh + fig.shin
+	-- (Both shares of the leg bent alike, so the boot stays under the hip.)
+	local hip = full * math.cos(bend)
+	local apart = fig.hx * math.tan(math.clamp(lean, -0.6, 0.6))
+	local legs, arms = {}, {}
+	for i, side in { -1, 1 } do
+		local a = math.acos(math.clamp((hip - side * apart) / full, 0.45, 0.995))
+		legs[i] = { -a, 2 * a, 0 }
+		arms[i] = CFrame.Angles(0, 0, side * 0.34) * CFrame.Angles(-0.32 + side * push * 0.45, 0, 0)
+	end
+	local fold = 0.18 + bend * 0.55
+	return {
+		exact = true,
+		flat = true,
+		sway = 0,
+		hip = hip + fig.ankle,
+		lean = fold,
+		twist = -lean * 0.25,
+		roll = lean * 0.45,
+		nod = -fold * 0.6,
+		look = lean * 0.5,
+		tilt = lean * 0.25,
+		legs = legs,
+		arms = arms,
+		elbows = { 0.85 + push * 0.3, 0.85 - push * 0.3 },
+	}
+end
+
+-- Someone swimming, face down (or lying on a board, `paddling` with both arms), their hips `hip` up from
+-- their feet. (Whoever draws them lays them flat on the water.)
+function PeopleMotion.swim(now: number, paddling: boolean, hip: number): any
+	-- (Each arm comes over out of the water with its elbow bent, reaches ahead, and pulls down through it;
+	-- the body rolls with it, and now and then they turn their head up for air.)
+	local arms, legs, elbows = {}, {}, {}
+	for i, sd in { -1, 1 } do
+		local stroke = if paddling then now * 2.4 else now * 2.2 + i * math.pi
+		arms[i] = CFrame.Angles(0, 0, sd * 0.15) * CFrame.Angles(stroke % (2 * math.pi), 0, 0)
+		elbows[i] = 0.2 + math.max(0, math.sin(stroke)) * 1.1
+		local kick = if paddling then 0.05 else math.sin(now * 6 + i * math.pi) * 0.22
+		legs[i] = { kick, if paddling then 0.1 else 0.22 + math.sin(now * 6 + i * math.pi - 1.2) * 0.18 }
+	end
+	local roll = if paddling then 0 else math.sin(now * 2.2)
+	return { hip = hip, lean = if paddling then -0.16 else 0, twist = roll * 0.28, nod = -0.9, look = math.max(0, roll) ^ 3 * (if not paddling and math.floor(now * 2.2 / (2 * math.pi)) % 2 == 0 then 0.9 else 0), legs = legs, arms = arms, elbows = elbows }
+end
+
 return PeopleMotion

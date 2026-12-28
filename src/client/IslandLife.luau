@@ -285,14 +285,7 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 		-- Face down along the way they're going: crawl strokes (on a board: paddling both arms).
 		local top = if doing == "paddle" then Island.WATER + 0.75 else Island.WATER - 0.35
 		base = CFrame.new(x, top, z) * CFrame.Angles(0, heading, 0) * CFrame.new(0, 0, -2.4) * CFrame.Angles(1.45, 0, 0)
-		local arms, legs = {}, {}
-		for i, sd in { -1, 1 } do
-			local stroke = if doing == "paddle" then k * 2.4 else k * 2.2 + i * math.pi
-			arms[i] = CFrame.Angles(-(stroke % (2 * math.pi)), 0, 0) * CFrame.Angles(0, 0, sd * 0.15)
-			local kick = if doing == "paddle" then 0.05 else math.sin(k * 6 + i * math.pi) * 0.3
-			legs[i] = { kick, 0.1 }
-		end
-		pose = { hip = LEG, lean = 0, twist = 0, nod = -0.9, look = 0, legs = legs, arms = arms }
+		pose = PeopleMotion.swim(k, doing == "paddle", LEG)
 	else -- ride: standing sideways on the board, knees bent, arms out
 		-- (Up on the wave's face.)
 		base = CFrame.new(x, Island.WATER + 1.02, z) * CFrame.Angles(0, heading + math.pi / 2, 0)
@@ -305,6 +298,7 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 			look = -1.0,
 			legs = { { -0.55, 1.0 }, { -0.55, 1.0 } },
 			arms = { CFrame.Angles(0, 0, -1.25 + sway), CFrame.Angles(0, 0, 1.25 + sway) },
+			elbows = { 0.35 + sway, 0.55 - sway },
 		}
 	end
 	TownLife.pose(f.fig, base, pose, eye, list, cfs)

@@ -6,6 +6,7 @@
 --
 -- Each move is shown by both body styles, side by side. "walk", "jog", "stand" and "sit" are drawn as
 -- the town draws them (client/TownLife); any other is that clip by name (shared/PeopleMoves).
+-- (skate, clasped, ski, poling, swim, paddle, guard, dance and fan:<pose> are the ones worked out as they go.)
 -- SECONDS=4, FPS=60. It also says how far a shoe slides while it's on the ground.
 
 local fs = require("@lune/fs")
@@ -96,6 +97,15 @@ for f = 0, SECONDS * FPS - 1 do
 		local list, cfs = {}, {}
 		if q.d == "walk" or q.d == "jog" or q.d == "stand" or q.d == "sit" or q.d == "dog" then
 			TownLife._draw(Vector3.zero, p, now, nil, list, cfs)
+		elseif q.d == "skate" or q.d == "clasped" then
+			local pose, w = PeopleMotion.skate(p.fig, now * 2.4 + q.n, q.d == "clasped")
+			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN + w * 0.1, 0) * CFrame.new(w * 0.3, 0, 0) * CFrame.Angles(0, 0, -w * 0.05), pose, nil, list, cfs)
+		elseif q.d == "swim" or q.d == "paddle" then
+			TownLife.pose(p.fig, CFrame.new(q.x, 2, 0) * CFrame.Angles(0, TURN, 0) * CFrame.new(0, 0, -2.4) * CFrame.Angles(1.45, 0, 0), PeopleMotion.swim(now + q.n, q.d == "paddle", TownLife.LEG), nil, list, cfs)
+		elseif q.d == "ski" or q.d == "poling" then
+			-- (Turn after turn, or shuffling along on the flat.)
+			local lean = if q.d == "ski" then math.sin(now * 2) * 0.5 else 0
+			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN, 0) * CFrame.Angles(0, 0, -lean), PeopleMotion.ski(p.fig, if q.d == "ski" then 0.6 else 0.18, lean, if q.d == "ski" then 0 else math.sin(now * 4.2)), nil, list, cfs)
 		elseif q.d == "guard" then
 			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN, 0), PeopleMotion.guard(p.fig, true, now, 7), nil, list, cfs)
 		elseif string.sub(q.d, 1, 4) == "fan:" then
