@@ -234,8 +234,8 @@ local function kindsOf(kind: string, ids: string)
 	end
 end
 kindsOf("home", "house bungalow cottage cabin condos duplex townhouse victorian trailer haunted motel crew")
-kindsOf("grand", "mansion villa")
-kindsOf("office", "offices hq glasstower cityhall postoffice police helipad clocktower stadium bank")
+kindsOf("grand", "mansion villa grandhotel symphony")
+kindsOf("office", "offices hq glasstower cityhall postoffice police helipad clocktower stadium bank aquarium planetarium spacecenter")
 kindsOf("shop", "market laundry parts tires arcade showroom wraps junkyard gas bowling cinema minigolf funfair waterpark pool")
 kindsOf("food", "pizza burger diner coffee donut icecream hotdog tacos club")
 kindsOf("clinic", "hospital vet rescue")
