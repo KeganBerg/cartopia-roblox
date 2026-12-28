@@ -241,6 +241,9 @@ local function look()
 				if up > 45 and not flat then
 					problem(`{id} came to rest standing up`)
 				end
+				if string.match(id, "^cart") and math.abs(r.XVector.Y) > 0.7 then
+					problem(`{id} came to rest on its short end`)
+				end
 				if process.env.TRACE then
 					print(`  {id}: {string.format("%.0f x %.0f x %.0f", h.X * 2, h.Y * 2, h.Z * 2)}, its top {math.floor(up)} deg up, {math.floor((k.pos - k.home).Magnitude)} studs away, {string.format("%.1f", k.age)} s`)
 				end
@@ -335,6 +338,13 @@ while (car - Vector3.new(sx, 0, sz)):Dot(dir) < (to - from) and t < 30 do
 		box(CFrame.new(car + Vector3.new(0, 2.2, 0)) * yaw, Vector3.new(6.4, 2.6, 16), "d3322c")
 		box(CFrame.new(car + Vector3.new(0, 4.2, 0) - dir) * yaw, Vector3.new(5.4, 1.8, 8), "22262c")
 		local e, a = car - dir * tonumber(process.env.BEHIND or "30") + Vector3.new(0, 13, 0) + dir:Cross(Vector3.yAxis) * tonumber(process.env.OFF or "-9"), car + dir * tonumber(process.env.AHEAD or "26")
+		-- (AT=<id>: a close look at that thing instead, wherever it is by then.)
+		local on = process.env.AT and Knocks._downs[process.env.AT]
+		local q = if on then on.pos elseif process.env.AT and ids[process.env.AT] then ids[process.env.AT].at else nil
+		if q then
+			a = q
+			e = q - dir * 9 + Vector3.new(0, 7, 0) + dir:Cross(Vector3.yAxis) * 14
+		end
 		fs.writeFile(OUT, serde.encode("json", { parts = parts, camera = { from = { e.X, e.Y, e.Z }, at = { a.X, a.Y, a.Z }, fov = 60, far = 6000 } }))
 		print(`wrote {#parts} parts to {OUT} at {string.format("%.1f", t)} s`)
 	end

@@ -256,12 +256,29 @@ local function shapeOf(d: Down)
 			fitted[l] = true
 		end
 	end
+	-- How long and how wide its bulk is, the part of it a car can touch: a stall's body, not the
+	-- canopy over it. It goes over on its long side, never up on its short one.
+	local x0, x1, z0, z1, i = math.huge, -math.huge, math.huge, -math.huge, 0
+	for _, p in d.pieces do
+		for k in p.parts do
+			i += 1
+			local l = d.shape[i]
+			if l and p.solid[k] then
+				x0, x1 = math.min(x0, -reaches(l, -Vector3.xAxis)), math.max(x1, reaches(l, Vector3.xAxis))
+				z0, z1 = math.min(z0, -reaches(l, -Vector3.zAxis)), math.max(z1, reaches(l, Vector3.zAxis))
+			end
+		end
+	end
+	local wide, deep = x1 - x0, z1 - z0
 	local h = d.half
 	local long = math.max(h.X, h.Y, h.Z)
 	local up = Vector3.yAxis
 	for _, a in { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis } do
 		if math.abs(h:Dot(a)) >= long - 1e-3 and long > math.min(h.X, h.Y, h.Z) * 1.3 then
 			continue -- on end
+		end
+		if i > 0 and ((a.X == 1 and wide > deep * 1.3) or (a.Z == 1 and deep > wide * 1.3)) then
+			continue -- on its short end
 		end
 		for _, s in { 1, -1 } do
 			local n = a * s

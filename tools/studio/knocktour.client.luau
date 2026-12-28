@@ -119,7 +119,7 @@ local function begin(kind)
 	elseif kind == "row" then
 		drive(me, cart.u - 110, cart.u + 420, mid)
 	elseif kind == "road" then
-		drive(me, cart.u - 700, cart.u + 700, mid + side * 14)
+		drive(me, cart.u - 120, cart.u + 700, mid + side * 14)
 	elseif kind == "back" then
 		local x, z = Metro.toWorld(cart.u + 380, mid + side * 14)
 		put:InvokeServer(CFrame.new(x, Metro.Y + 4, z), true)

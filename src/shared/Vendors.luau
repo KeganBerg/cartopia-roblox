@@ -108,14 +108,14 @@ local function canopy(put: (Piece, number, number) -> (), y: number, L: number, 
 	local top = y + 7.4
 	for _, a in { -L / 2 + 0.2, L / 2 - 0.2 } do
 		for _, t in { -D / 2 + 0.15, D / 2 - 0.15 } do
-			put({ n = "CartCanopyPost", s = "Block", y = (y + 3.5 + top) / 2, w = 0.16, h = top - y - 3.5, d = 0.16, c = post, m = "Metal" }, a, t)
+			put({ n = "CartCanopyPost", s = "Block", y = (y + 3.5 + top) / 2, w = 0.16, h = top - y - 3.5, d = 0.16, c = post, m = "Metal", lod = "near" }, a, t)
 		end
 	end
 	local stripes = 6
 	local sw = (L + 0.8) / stripes
 	for k = 0, stripes - 1 do
 		local a = -(L + 0.8) / 2 + sw * (k + 0.5)
-		put({ n = "CartCanopyCloth", s = "Block", y = top + 0.1, w = sw + 0.01, h = 0.2, d = D + 1.4, c = if k % 2 == 0 then c1 else c2, m = "Fabric", lod = if k == 0 then "near" else "fine" }, a, 0)
+		put({ n = "CartCanopyCloth", s = "Block", y = top + 0.1, w = sw + 0.01, h = 0.2, d = D + 1.4, c = if k % 2 == 0 then c1 else c2, m = "Fabric", lod = "near" }, a, 0)
 		for _, t in { -(D + 1.4) / 2, (D + 1.4) / 2 } do
 			put({ n = "CartCanopyFlap", s = "Block", y = top - 0.25, w = sw + 0.01, h = 0.5, d = 0.06, c = if k % 2 == 0 then c1 else c2, m = "Fabric" }, a, t)
 		end
@@ -134,8 +134,8 @@ local function sign(put: (Piece, number, number) -> (), y: number, L: number, D:
 	if OWN then
 		text, bg, tc, stroke = OWN.text, OWN.bg, OWN.tc, OWN.ts
 	end
-	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, ry = math.pi, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08 }, 0, -D / 2 - 0.05)
-	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08 }, 0, D / 2 + 0.05)
+	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, ry = math.pi, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08, lod = "near" }, 0, -D / 2 - 0.05)
+	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08, lod = "near" }, 0, D / 2 + 0.05)
 end
 
 -- The seller (street side, facing the shops) and two places at the counter for customers.
