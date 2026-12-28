@@ -197,9 +197,10 @@ local function phonePicture(p: Instance, w: number, h: number)
 		end
 	end
 	box(back, 0, h * 0.86, w, h * 0.14, "#39435c", { grad = { "#4a5674", "#262f47" } })
-	-- (Its glow, its rings, the red hood on its post.)
-	for k, r in { 0.98, 0.78, 0.6 } do
-		disc(back, w * 0.5, h * 0.42, h * r, "#ffd36b").BackgroundTransparency = 0.93 - k * 0.03
+	-- (Its glow, its rings, the red hood on its post. The glow is many faint discs, so it fades
+	-- out: three stronger ones showed as hard rings.)
+	for k = 0, 13 do
+		disc(back, w * 0.5, h * 0.42, h * (1 - k * 0.036), "#ffd36b").BackgroundTransparency = 0.98
 	end
 	box(back, w * 0.5 - h * 0.022, h * 0.6, h * 0.044, h * 0.3, "#8c969e")
 	local hw, hh = h * 0.42, h * 0.52
