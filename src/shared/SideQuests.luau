@@ -168,6 +168,16 @@ local ValleyPlaces = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValleyPlaces"))
 		else (require :: any)("./ValleyPlaces")
 ) :: any
+local Gull = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Blackgull"))
+		else (require :: any)("./Blackgull")
+) :: any
+local Prison = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Prison"))
+		else (require :: any)("./Prison")
+) :: any
 local Serpent = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Serpent"))
@@ -1851,6 +1861,36 @@ local function build(): { Quest }
 			title = Serpent.TITLE,
 			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
 			prize = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000 },
+		})
+	end
+	-- Secret: Blackgull Prison, out at sea behind the north cliffs (shared/Blackgull, Prison; server/ and
+	-- client/Prison). Nobody gives it: it starts at the chained gate. Six challenges, each a part of
+	-- Ferris Vane's car, then the garage and the Dark Drive. Kegan's approved prize (2026-12-27).
+	if Gull.OPEN then
+		local L = Gull.LANDING
+		local steps: { Step } = {}
+		for _, s in {
+			{ Prison.GATE_KEY, "The gate's open! The old prison road only comes up at low tide. Six parts of a hidden car are out there." },
+			{ Prison.key("yard"), "Headlights! They sat behind the red sensor all along. Inmate 313 slept somewhere in Cell Block C." },
+			{ Prison.key("block"), "The grille was under Vane's bunk! Somebody is still knocking on the pipes in Cell 313." },
+			{ Prison.key("cell"), "Two leather seats, folded in the wall! There's a hole behind the washstand." },
+			{ Prison.key("walls"), "The exhaust was hidden behind the last bricks! You're in the Plate Shop." },
+			{ Prison.key("plates"), "Body panels, made of number plates! The engine is past the lockdown gates." },
+			{ Prison.key("lockdown"), "The engine! That's all six parts. Now build Vane's car." },
+			{ Prison.CAR_KEY, "The Contraband runs! Keep its lights off and drive it out through the front gate." },
+			{ Prison.OUT_KEY, "You broke out of Blackgull! The Contraband, Vane's money and the Searchlight are yours, Escape Artist!" },
+		} do
+			table.insert(steps, { x = L.x, y = Gull.LAND_Y + 3, z = L.z, needs = s[1], anywhere = true, early = true, hidden = true, text = s[2] })
+		end
+		table.insert(quests, {
+			id = Prison.QUEST,
+			name = "Blackgull Prison",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = Prison.TITLE,
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
+			prize = { car = "contraband", aura = "searchlight", coins = 700000, gems = 7000 },
 		})
 	end
 	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client

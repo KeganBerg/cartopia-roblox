@@ -801,6 +801,70 @@ S['fish-splash'] = () => {
   return finish(reverb(warm, 0.25, 0.9), -25)
 }
 
+// Blackgull Prison (client/Prison*): iron, brick and the sea, all soft and a room away.
+S['foghorn'] = () => {
+  const b = buf(8.4)
+  // Two deep notes a fifth apart leaning into each other, breath in the pipe, and the cliffs giving it back.
+  const env = swell(0.9, 4.6, 1.7)
+  const glide = (f) => (t) => f * (1 - 0.05 * Math.exp(-t / 0.35) - 0.035 * Math.max(0, t - 5.2) / 2)
+  for (const [f, g, pan] of [[73.4, 0.5, -0.1], [110.4, 0.34, 0.12], [146.6, 0.16, 0], [55, 0.3, 0]]) {
+    mix(b, filter(tone(7.4, glide(f), env, 'saw', { vib: 0.002, vibRate: 3.1 }), 380, 'lp', 0.7), 0, g, pan)
+    mix(b, tone(7.4, glide(f * 1.004), env, 'sine'), 0, g * 0.6, -pan)
+  }
+  mix(b, filter(noise(7.2, env, 'pink'), 420, 'lp'), 0, 0.1)
+  const warm = [filter(b[0], 1100, 'lp'), filter(b[1], 1100, 'lp')]
+  return finish(reverb(warm, 0.42, 1.8), -25)
+}
+S['pipe-knock'] = () => {
+  const b = buf(0.75)
+  // A spoon's back on an old iron pipe, through a wall.
+  mix(b, fm(0.6, 392, { ratio: 2.76, index: 1.3, decay: 0.11, idx: 0.03, attack: 0.002 }), 0, 0.5)
+  mix(b, tone(0.5, 214, perc(0.002, 0.13)), 0, 0.42)
+  mix(b, thump(0.14, 170, 95, 0.03, 0), 0, 0.4)
+  const warm = [filter(b[0], 2600, 'lp'), filter(b[1], 2600, 'lp')]
+  return finish(reverb(warm, 0.26, 1), -25)
+}
+S['prison-spoon'] = () => {
+  const b = buf(1)
+  // Two scrapes of a spoon in old mortar, and the crumbs falling.
+  for (const [at, g] of [[0, 1], [0.34, 0.85]]) {
+    mix(b, filter(noise(0.26, swell(0.07, 0.03, 0.14), 'pink'), (t) => 1100 + 900 * Math.min(1, t / 0.2), 'bp', 1.3), at, 0.7 * g, at ? 0.15 : -0.15)
+  }
+  for (let i = 0; i < 9; i++) mix(b, thump(0.05, rr(260, 420), rr(150, 220), 0.012, 0), 0.3 + rand() * 0.5, rr(0.05, 0.14), rr(-0.5, 0.5))
+  const warm = [filter(b[0], 3000, 'lp'), filter(b[1], 3000, 'lp')]
+  return finish(reverb(warm, 0.16, 0.7), -28)
+}
+S['prison-gate'] = () => {
+  const b = buf(1.3)
+  // A steel shutter running in its rails, then home.
+  for (let i = 0; i < 9; i++) mix(b, fm(0.12, 180 + i * 6, { ratio: 1.8, index: 0.9, decay: 0.03, idx: 0.02, attack: 0.002 }), i * 0.042, 0.16, rr(-0.2, 0.2))
+  mix(b, filter(noise(0.45, swell(0.08, 0.2, 0.17), 'pink'), 620, 'lp'), 0, 0.4)
+  mix(b, thump(0.4, 105, 52, 0.1, 0), 0.4, 0.75)
+  mix(b, fm(0.7, 146, { ratio: 2.4, index: 1, decay: 0.16, idx: 0.03, attack: 0.002 }), 0.4, 0.22)
+  const warm = [filter(b[0], 2200, 'lp'), filter(b[1], 2200, 'lp')]
+  return finish(reverb(warm, 0.3, 1.2), -26)
+}
+S['prison-ratchet'] = () => {
+  const b = buf(0.9)
+  // Seven clicks of a ratchet, and the bolt biting.
+  for (let i = 0; i < 7; i++) mix(b, filter(noise(0.018, perc(0.001, 0.004)), 1500 + i * 40, 'bp', 2), i * 0.055, 0.42, 0.1)
+  mix(b, thump(0.2, 190, 95, 0.05, 0), 0.42, 0.55)
+  mix(b, fm(0.4, 330, { ratio: 2, index: 0.8, decay: 0.09, idx: 0.02, attack: 0.002 }), 0.42, 0.2)
+  const warm = [filter(b[0], 3200, 'lp'), filter(b[1], 3200, 'lp')]
+  return finish(reverb(warm, 0.18, 0.7), -27)
+}
+S['prison-start'] = () => {
+  const b = buf(3)
+  // The starter turns over, she catches, and settles to a low idle.
+  for (let i = 0; i < 5; i++) mix(b, filter(noise(0.1, swell(0.03, 0.02, 0.05), 'pink'), 480, 'bp', 1.2), i * 0.13, 0.5)
+  const hum = (t) => (t < 0.25 ? 48 + 190 * t : 95.5 - 40 * Math.min(1, (t - 0.25) / 0.8))
+  const env = swell(0.12, 1.1, 1.1)
+  mix(b, filter(tone(2.3, hum, env, 'saw', { vib: 0.012, vibRate: 11 }), 340, 'lp', 0.8), 0.62, 0.55, -0.05)
+  mix(b, tone(2.3, (t) => hum(t) * 2, env, 'sine', { vib: 0.012, vibRate: 11 }), 0.62, 0.22, 0.05)
+  const warm = [filter(b[0], 1500, 'lp'), filter(b[1], 1500, 'lp')]
+  return finish(reverb(warm, 0.16, 0.9), -25)
+}
+
 // ── Write ────────────────────────────────────────────────────────────────────────────────────
 function write(b, file) {
   const n = b[0].length
@@ -818,10 +882,11 @@ if (!arg) {
   process.exit(1)
 }
 const only = process.argv.slice(3)
-// (Those in STORM go to storm/, a sprite of their own: a new sound in features/ re-uploads all of it,
+// (Those in STORM and PRISON go to storm/ and prison/, sprites of their own: a new sound in features/ re-uploads all of it,
 // and while that upload waits every feature is silent.)
 const STORM = new Set(['tornado-loop'])
-const folder = (name) => join(resolve(arg), STORM.has(name) ? 'storm' : 'features')
+const PRISON = new Set(['foghorn', 'pipe-knock', 'prison-spoon', 'prison-gate', 'prison-ratchet', 'prison-start'])
+const folder = (name) => join(resolve(arg), STORM.has(name) ? 'storm' : PRISON.has(name) ? 'prison' : 'features')
 for (const [name, make] of Object.entries(S)) {
   if (only.length && !only.includes(name)) continue
   // Each sound has its own seed, so changing one doesn't change the others.

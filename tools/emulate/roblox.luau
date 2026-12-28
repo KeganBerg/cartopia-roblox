@@ -250,15 +250,22 @@ roblox.implementMethod("Instance", "WaitForChild", function(inst, name, timeout)
 end)
 
 roblox.implementMethod("TweenService", "Create", function(_, inst, _info, goal)
-	local tween = {}
+	local tween, over = {}, {}
 	function tween:Play()
 		for k, v in goal do
 			inst[k] = v
 		end
+		-- (A harness that sets Emu.tweened hears of each one, and its Completed fires at once.)
+		if Emu.tweened then
+			Emu.tweened(inst)
+			for _, fn in over do
+				fn()
+			end
+		end
 	end
 	function tween:Cancel() end
 	function tween:Pause() end
-	tween.Completed = { Connect = function() return { Disconnect = function() end } end, Wait = function() end }
+	tween.Completed = { Connect = function(_, fn) table.insert(over, fn) return { Disconnect = function() end } end, Wait = function() end }
 	return tween
 end)
 

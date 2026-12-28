@@ -40,6 +40,7 @@ local IslandCover = require(Shared:WaitForChild("IslandCover")) :: any
 local IslandSites = require(Shared:WaitForChild("IslandSites")) :: any
 local IslandTemple = require(Shared:WaitForChild("IslandTemple")) :: any
 local LostValley = require(Shared:WaitForChild("LostValley")) :: any
+local Blackgull = require(Shared:WaitForChild("Blackgull")) :: any
 local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local RoadPaint = require(Shared:WaitForChild("RoadPaint")) :: any
 local DesertSites = require(Shared:WaitForChild("DesertSites")) :: any
@@ -160,6 +161,7 @@ type Farm = {
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
 	close: number?, -- how near its detail is built, if nearer than NEAR (CLOSE_LOW on phones)
 	wide: boolean?, -- a wide landmark block: its fine pieces from further off (WIDE_FINE)
+	gull: boolean?, -- on Blackgull, out at sea in its fog: only while the player's out there too
 	valley: boolean?, -- in the Lost Valley, shut in by its cliffs: only while the player's in there too
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
 	-- meshes were on their way: built again once they're here.
@@ -562,6 +564,8 @@ local liveCells: { [number]: any } = {}
 Farmland.makePart = make
 -- Whether the player's in the Lost Valley or its tunnel (client/LostValley says).
 Farmland.valley = false
+-- Or on Blackgull, its road or in its tunnel (client/Blackgull says).
+Farmland.gull = false
 
 -- The animals grazing in the fields within reach of p, drawn up close right now: { kind, at }
 -- (client/PlaceSounds calls the moos and baas from them). Birds aren't counted.
@@ -776,6 +780,11 @@ function Farmland.start()
 				table.insert(places, (require(Shared:WaitForChild(name)) :: any).spots())
 			end
 		end
+		if Blackgull.OPEN then
+			-- Blackgull Prison out at sea behind the north cliffs: its gate, tunnel and road, and the
+			-- island (shared/PrisonPlaces).
+			table.insert(places, (require(Shared:WaitForChild("PrisonPlaces")) :: any).spots())
+		end
 		if Past.OPEN then
 			-- The road to 1955 (shared/Route55), and Velora as it was then (shared/PastTown), far off
 			-- from it all.
@@ -808,6 +817,7 @@ function Farmland.start()
 					midAt = if s.far then math.huge elseif s.hill then HILL_MID else nil,
 					outMid = if s.far then math.huge elseif s.hill then HILL_OUT_MID else nil,
 					valley = s.valley,
+					gull = s.gull,
 					version = s.version,
 					tag = s.tag,
 				})
@@ -1191,7 +1201,7 @@ function Farmland.start()
 						f.midGoing = nil
 						f.pieces, f.made = nil, nil
 					end
-					local d = if f.valley and not Farmland.valley then math.huge else far(f.at)
+					local d = if (f.valley and not Farmland.valley) or (f.gull and not Farmland.gull) then math.huge else far(f.at)
 					place(f, d)
 					-- (Well away and nothing of it being built: its pieces go till they're needed.)
 					if f.make and f.pieces and f ~= busy and not queue[f] and not f.near and not f.fine and d > OUT_NEAR + KEEP_PIECES then

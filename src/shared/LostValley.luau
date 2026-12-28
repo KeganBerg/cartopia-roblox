@@ -137,7 +137,7 @@ local function off(l: Line, x: number, z: number, reach: number): (number, numbe
 	end
 	return math.sqrt(best), along, side
 end
-Valley.off = off
+Valley.off, Valley.line = off, line
 
 -- The point s along a line, and the unit way it runs there.
 function Valley.at(l: Line, s: number): (number, number, number, number)

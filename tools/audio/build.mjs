@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
 const OUT = join(ROOT, 'audio')
+const APART = ['storm', 'prison']
 const LIST = join(OUT, 'list.json')
 const ASSETS = join(ROOT, 'tools/models/assets.json')
 const LUAU = join(ROOT, 'src/shared/AudioAssets.luau')
@@ -134,7 +135,7 @@ function build(src) {
     encode(fs.pcm, join(OUT, 'sprites', 'features.mp3'), 160)
     add('sprites/features.mp3', { regions: fs.regions })
   }
-  if (mp3s(join(src, 'storm')).length) list.push(storm(src))
+  for (const name of APART) if (mp3s(join(src, name)).length) list.push(apart(src, name))
   const voice = sprite(mp3s(join(src, 'voice')).map((f) => ({ name: stem(f), pcm: decode(join(src, 'voice', f)) })))
   encode(voice.pcm, join(OUT, 'sprites', 'voice.mp3'), 96)
   add('sprites/voice.mp3', { regions: voice.regions })
@@ -142,19 +143,20 @@ function build(src) {
   writeFileSync(LIST, JSON.stringify(list, null, 1) + '\n')
 }
 
-// The tornado's own sounds (tools/audio/synth.mjs), in a sprite of their own.
-function storm(src) {
-  const s = sprite(mp3s(join(src, 'storm')).map((f) => ({ name: stem(f), pcm: decode(join(src, 'storm', f)), loop: f.endsWith('-loop.mp3') })))
-  const file = 'sprites/storm.mp3'
+// Sounds added later (tools/audio/synth.mjs), each lot in a sprite of its own: the tornado's, and
+// Blackgull Prison's.
+function apart(src, name) {
+  const s = sprite(mp3s(join(src, name)).map((f) => ({ name: stem(f), pcm: decode(join(src, name, f)), loop: f.endsWith('-loop.mp3') })))
+  const file = `sprites/${name}.mp3`
   encode(s.pcm, join(OUT, file), 160)
   console.log(file)
   return { file, hash: createHash('sha256').update(readFileSync(join(OUT, file))).digest('hex').slice(0, 10), regions: s.regions }
 }
 
-// Just that one again, with every other file (and its uploaded id) left as it is.
-function buildStorm(src) {
-  const list = JSON.parse(readFileSync(LIST, 'utf8')).filter((e) => e.file !== 'sprites/storm.mp3')
-  list.push(storm(src))
+// Just one of those again, with every other file (and its uploaded id) left as it is.
+function buildApart(src, name) {
+  const list = JSON.parse(readFileSync(LIST, 'utf8')).filter((e) => e.file !== `sprites/${name}.mp3`)
+  list.push(apart(src, name))
   writeFileSync(LIST, JSON.stringify(list, null, 1) + '\n')
 }
 
@@ -202,9 +204,10 @@ function ids() {
 
 const arg = process.argv[2]
 if (!arg) {
-  console.error('usage: node tools/audio/build.mjs <recordings folder> [--storm] | --ids')
+  console.error('usage: node tools/audio/build.mjs <recordings folder> [--storm|--prison] | --ids')
   process.exit(1)
 }
-if (process.argv[3] === '--storm') buildStorm(resolve(arg))
+const lot = APART.find((name) => process.argv[3] === `--${name}`)
+if (lot) buildApart(resolve(arg), lot)
 else if (arg !== '--ids') build(resolve(arg))
 ids()

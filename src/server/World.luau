@@ -34,6 +34,9 @@ local TreasureStand = if roblox
 local LostValley = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("LostValley")) :: any
 	else (require :: any)("../shared/LostValley")
+local Blackgull = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Blackgull")) :: any
+	else (require :: any)("../shared/Blackgull")
 local MeadowLand = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MeadowLand")) :: any
 	else nil
@@ -270,6 +273,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- (And round the -x/+z corner, where the Lost Valley's near end reaches in: its own wall stands
 	-- round it, shared/LostValley, and rock behind that.)
 	local LOST_GAP = if LostValley.OPEN then 280 else 0
+	-- (And over the landing where Blackgull's tunnel comes out at the sea, behind the -z cliffs: its own
+	-- walls stand round it, shared/Blackgull.)
+	local GULL = if Blackgull.OPEN then { from = Blackgull.LANDING.x - 70, to = Blackgull.LANDING.x + 70 } else nil
 	for side = 0, 3 do
 		for k = 0, n - 1 do
 			local a, b = -reach + k * size, -reach + (k + 1) * size
@@ -292,11 +298,20 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			if side == 3 and k == n - 1 then
 				b -= WHITEPINE_GAP
 			end
-			local along, len = (a + b) / 2, b - a
-			local wall = part(ground, "Edge", if side % 2 == 0 then Vector3.new(10, 200, len) else Vector3.new(len, 200, 10), if side % 2 == 0 then CFrame.new(out, 90, along) else CFrame.new(along, 90, out), meadow)
-			wall.Transparency = 1
-			wall.CanQuery = false
-			wall.CanTouch = false
+			local spans = { { a, b } }
+			if GULL and side == 3 and a < GULL.to and b > GULL.from then
+				spans = { { a, math.max(a, GULL.from) }, { math.min(b, GULL.to), b } }
+			end
+			for _, span in spans do
+				local along, len = (span[1] + span[2]) / 2, span[2] - span[1]
+				if len < 1 then
+					continue
+				end
+				local wall = part(ground, "Edge", if side % 2 == 0 then Vector3.new(10, 200, len) else Vector3.new(len, 200, 10), if side % 2 == 0 then CFrame.new(out, 90, along) else CFrame.new(along, 90, out), meadow)
+				wall.Transparency = 1
+				wall.CanQuery = false
+				wall.CanTouch = false
+			end
 		end
 	end
 	-- A textured piece over x0..x1, z0..z1 (in pieces of at most TILE), top at the towns' meadow.

@@ -148,7 +148,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   if (scene.sky) {
     for (const face of ['Lf', 'Bk', 'Rt', 'Ft', 'Up', 'Dn']) sky[face] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/sky', `${scene.sky.season}-${scene.sky.step}-${face}.png`)).toString('base64')
   }
-  writeFileSync(join(dir, 'scene.js'), `window.SCENE = ${JSON.stringify({ ...scene, decals, meshes: used, textures, images, imageSize, sky, gui: gui ?? null, camera: camera ?? null, topbar: !!process.env.TOPBAR })}`)
+  writeFileSync(join(dir, 'scene.js'), `window.SCENE = ${JSON.stringify({ ...scene, decals, meshes: used, textures, images, imageSize, sky, gui: gui ?? null, camera: camera ?? scene.camera ?? null, topbar: !!process.env.TOPBAR })}`)
   // Sign fonts (TTFs named by Roblox family, e.g. LuckiestGuy.ttf) from FONTS, when given.
   const fonts = []
   if (process.env.FONTS) {

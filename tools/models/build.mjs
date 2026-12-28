@@ -172,6 +172,16 @@ function lostBox() {
   return [mid[1], mid[2], Number(r[1]) + Number(out[1]) + 110].join(',')
 }
 
+// The two rounds of far land under Blackgull's sea, "x,z,r;x,z,r", in studs: its tunnel and landing,
+// and the island in its fog (shared/Blackgull); empty while it's closed.
+function gullBox() {
+  const src = readFileSync(join(ROOT, 'src/shared/Blackgull.luau'), 'utf8')
+  if (!/^Blackgull\.OPEN = true$/m.test(src)) return ''
+  const mid = src.match(/^Blackgull\.X, Blackgull\.Z = (-?\d+), (-?\d+)/m)
+  if (!mid) throw new Error('shared/Blackgull.luau: no X, Z')
+  return `${mid[1]},-6400,700;${mid[1]},${Number(mid[2]) + 500},2600`
+}
+
 function render(web) {
   const test = join(web, 'src/__rbx_export__.test.tsx')
   const out = join(ROOT, 'build/models.json')
@@ -182,7 +192,7 @@ function render(web) {
       cwd: web,
       stdio: 'inherit',
       // (Every model's shapes are in memory at once, past Node's own 4 GB limit; the runner has 16.)
-      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_LOST: lostBox(), RBX_ROOT: ROOT },
+      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_LOST: lostBox(), RBX_GULL: gullBox(), RBX_ROOT: ROOT },
     })
   } finally {
     rmSync(test, { force: true })

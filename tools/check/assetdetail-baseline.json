@@ -214,5 +214,17 @@
     "perObject": 4.21,
     "materials": 12,
     "colours": 113
+  },
+  "blackgull": {
+    "bare": 1,
+    "perObject": 6.95,
+    "materials": 19,
+    "colours": 330
+  },
+  "prison": {
+    "bare": 0,
+    "perObject": 4.25,
+    "materials": 10,
+    "colours": 72
   }
 }

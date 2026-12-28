@@ -441,4 +441,13 @@ export const ROLL_CARS = [
     shape: { len: 1.54, wid: 0.88, track: 0.406, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.14, cabinZ: -0.06, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
     wheels: { rim: 'turbine', rimColor: '#c8923f', caliper: '#8fdcff', seat: '#d8c9a4' },
   },
+  // Blackgull Prison's prize (Roblox only, Kegan's approved plan 2026-12-27; shown to him before the
+  // gate opens; shared/SideQuests "blackgull"): the car inmate 313 built under the coal store, cell
+  // bars, searchlights and number plates. PI 144. Never rolled, sold or in a crate.
+  {
+    id: 'contraband', name: 'Contraband', body: 'contraband', geo: 'contrabandGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 162, grip: 129, weight: 20, skill: 'nitro', likes: ['police', 'hq', 'club'], colors: ['#ece8dc', '#8f9aa4', '#d9792b'],
+    shape: { len: 1.56, wid: 0.86, track: 0.402, body: 0.24, lift: 0.07, cabinLen: 0.62, cabinH: 0.14, cabinZ: -0.16, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.155, drop: 0, nose: 0.03 },
+    wheels: { rim: 'classic', seat: '#ece8dc' },
+  },
 ]

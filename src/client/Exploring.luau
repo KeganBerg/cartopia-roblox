@@ -19,8 +19,10 @@ local Exploring = {}
 -- client/Serpent, in the Temple of the Stone Serpent's;
 -- ExploringLab: client/CliffLab, in Halloran's Lab in the south cliffs;
 -- ExploringStation: client/StationThirteen, in Station 13's rooms;
--- InFathom: client/Fathom, in the town on the sea floor.)
-Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift", "ExploringManor", "ExploringSandglass", "SkiRacing", "ExploringVale", "ExploringTemple", "ExploringLab", "ExploringStation", "InFathom" }
+-- InFathom: client/Fathom, in the town on the sea floor;
+-- InPrison: client/Prison, inside any of Blackgull Prison's buildings; AimingLamp:
+-- client/PrisonYard, holding its searchlight: LET GO takes the screen's foot.)
+Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift", "ExploringManor", "ExploringSandglass", "SkiRacing", "ExploringVale", "ExploringTemple", "ExploringLab", "ExploringStation", "InFathom", "InPrison", "AimingLamp" }
 
 function Exploring.active(): boolean
 	local player = Players.LocalPlayer
