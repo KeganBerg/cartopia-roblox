@@ -923,6 +923,23 @@ function TownView.fetchFirst(save: any): () -> boolean
 	return Builder.fetchFirst(TownNeeds.names(save, data.buildingLevel))
 end
 
+-- Puts one copy of a model in with the others of its block. Their parked cars are numbered from one
+-- in each copy (tools/models/parked.mjs): this copy's go on from the rest.
+local function join(model: Model, m: Model)
+	local most = 0
+	for _, d in model:GetChildren() do
+		most = math.max(most, (d:GetAttribute("Vehicle") :: number?) or 0)
+	end
+	for _, d in m:GetChildren() do
+		local n = d:GetAttribute("Vehicle") :: number?
+		if n then
+			d:SetAttribute("Vehicle", n + most)
+		end
+		d.Parent = model
+	end
+	m:Destroy()
+end
+
 local function blockModel(b: any, g: any, turn: number, level: number): Model?
 	withLevels(b.def)
 	local name = Builder.buildingName(b.def, level) or Builder.buildingName("parked", 1)
@@ -971,10 +988,7 @@ local function blockModel(b: any, g: any, turn: number, level: number): Model?
 				end
 				m:PivotTo(facing * CFrame.new(at))
 				if model then
-					for _, d in m:GetChildren() do
-						d.Parent = model
-					end
-					m:Destroy()
+					join(model, m)
 				else
 					model = m
 				end
@@ -1001,10 +1015,7 @@ local function blockModel(b: any, g: any, turn: number, level: number): Model?
 		stretch(m, if drawn then Vector3.one * k else Vector3.new(sx, sy, sz))
 		m:PivotTo(CFrame.new(part.at[1] * TILE, 0, part.at[2] * TILE) * facing)
 		if model then
-			for _, d in m:GetChildren() do
-				d.Parent = model
-			end
-			m:Destroy()
+			join(model, m)
 		else
 			model = m
 		end
@@ -1018,6 +1029,39 @@ local LAYER_GAP = 0.5
 -- A small one (a court's key, a mat) isn't seen from that far, and half a stud makes a box of it.
 local SMALL_LAYER, SMALL_GAP = 6, 0.2
 
+-- How much of a car's length and width its wheels stand within.
+local WHEELS_IN = 0.7
+
+-- Stands a parked car, whole, on the highest layer under its wheels: raised layers came up round
+-- them (cars, buses and engines sank half a stud into yards and car parks, Studio 2026-12-28), and
+-- some of a merged block's cars hung just over theirs.
+local function standOn(list: { BasePart }, layers: { any })
+	local low, x0, x1, z0, z1 = math.huge, math.huge, -math.huge, math.huge, -math.huge
+	for _, p in list do
+		local r, size = p.CFrame, p.Size
+		local ex = math.abs(r.RightVector.X) * size.X + math.abs(r.UpVector.X) * size.Y + math.abs(r.LookVector.X) * size.Z
+		local ey = math.abs(r.RightVector.Y) * size.X + math.abs(r.UpVector.Y) * size.Y + math.abs(r.LookVector.Y) * size.Z
+		local ez = math.abs(r.RightVector.Z) * size.X + math.abs(r.UpVector.Z) * size.Y + math.abs(r.LookVector.Z) * size.Z
+		low = math.min(low, r.Y - ey / 2)
+		x0, x1 = math.min(x0, r.X - ex / 2), math.max(x1, r.X + ex / 2)
+		z0, z1 = math.min(z0, r.Z - ez / 2), math.max(z1, r.Z + ez / 2)
+	end
+	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+	local hx, hz = (x1 - x0) / 2 * WHEELS_IN, (z1 - z0) / 2 * WHEELS_IN
+	local top = -math.huge
+	for _, o in layers do
+		-- (One it stood on, or a little in; not a deck or roof over it.)
+		if o.was < low + 0.6 and o.top > top and o.x0 < cx + hx and o.x1 > cx - hx and o.z0 < cz + hz and o.z1 > cz - hz then
+			top = o.top
+		end
+	end
+	if top - low > -1 and math.abs(top - low) > 0.01 then
+		for _, p in list do
+			p.CFrame += Vector3.new(0, top - low, 0)
+		end
+	end
+end
+
 -- The web's models stack flat layers (a yard on a slab, a stripe on a yard) a few hundredths of a
 -- unit apart, which flicker in Roblox (Rusty's yard did). Raises the top of each thin flat block or
 -- disc lying within LAYER_GAP of a lower layer it overlaps, keeping its underside where it was.
@@ -1028,7 +1072,15 @@ local function spreadLayers(model: Model, floor: number?)
 	-- The layers raised, for what lies on them (`was`: how high its top came).
 	local raised: { any } = {}
 	local items = {}
+	-- The parked cars, each one's pieces together: they stand on a layer whole, at the end.
+	local vehicles: { [number]: { BasePart } } = {}
 	for _, p in model:GetDescendants() do
+		local vehicle = p:GetAttribute("Vehicle") :: number?
+		if vehicle and p:IsA("BasePart") then
+			vehicles[vehicle] = vehicles[vehicle] or {}
+			table.insert(vehicles[vehicle], p)
+			continue
+		end
 		-- (The Neon theme's glowing lines run round the walls: not layers.)
 		if not (p:IsA("Part") or p:IsA("MeshPart")) or NeonTown.isTrim(p) then
 			continue
@@ -1198,6 +1250,9 @@ local function spreadLayers(model: Model, floor: number?)
 			end
 		end
 		table.insert(layers, l)
+	end
+	for _, list in vehicles do
+		standOn(list, layers)
 	end
 	-- A raised layer is taller, so its sides can now reach up beside ones they're level with: those
 	-- draw in a hair at a time until they're clear.

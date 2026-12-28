@@ -9,6 +9,8 @@
 //    the boxes were.
 // 2. Fences. The web draws the sports courts' fences and nets, and the garden centre's fence, as a
 //    thin solid sheet. Here they're woven wire you can see through.
+// 3. Every vehicle's pieces are marked (`vehicle`: which of the model's it is), the web's own detailed
+//    cars' too: they stay together, and server/TownView stands them on a raised yard as one.
 
 import { MeshoptSimplifier } from 'meshoptimizer'
 
@@ -17,19 +19,19 @@ await MeshoptSimplifier.ready
 // ---------------------------------------------------------------------------------------------
 // Parked cars
 
-// Everyday cars for lots and garages; low, sporty ones for the tuner shop's floors, and low ones for
-// the market's, under the band along each.
+// Everyday cars for lots and garages; low, sporty ones for the tuner shop's floors; ones with a roof
+// where a car stands half out of a door (an open one looked cut in two).
 const EVERYDAY = ['civic', 'trail', 'pip', 'hotshot', 'woodie', 'miata']
 const SPORTY = ['gtr', 'rally', 'miata', 'charger', 'lambo', 'hotshot']
-const LOW = ['charger', 'miata', 'gtr']
+const ROOFED = ['civic', 'hotshot', 'pip', 'woodie']
 // A one-car workshop's car stood so far inside its shut wall that only its bumper showed: it noses
-// out of the bay, down on the apron. The market's stand further out on their decks too
-// (walk.mjs mendBuilding widens those). How far out and down (web units; a merged block is that much
+// out of the bay, down on the apron. The market's, noses through a wall, stand along their decks
+// instead, whole (walk.mjs mendBuilding widens those). How far out and down (web units; a merged block is that much
 // bigger all round, its cars car-sized).
-const NOSED = { out: 0.28, down: 0.1 }
+const NOSED = { out: 0.42, down: 0.1, cars: ROOFED }
 const SPOTS = {
   carwash: NOSED, tires: NOSED, lube: NOSED, bodyshop: NOSED, parts: NOSED,
-  market: { out: 0.2, down: 0, cars: LOW },
+  market: { out: 0.21, past: 0.22, down: 0, along: true },
   tuner: { out: 0, down: 0, cars: SPORTY },
 }
 
@@ -59,6 +61,8 @@ const BRIGHT = new Set(['#cfd8dc', '#e6e8ea'])
 // Triangles a whole parked car may have, how many the smallest piece keeps, and how far a
 // simplified surface may stray (share of the mesh's size).
 const CAR_TRIS = 2600
+// (A bus or fire engine more, or its mirrors lose their arms and its ladder its rungs.)
+const BIG_TRIS = 7000
 const LEAST_TRIS = 60
 const STRAY = 0.03
 
@@ -80,6 +84,7 @@ const UNDER = 0.8
 // the web's (nose to +z): { size, subs: [{ tone, look, geo }] }. tone: how much of the paint's
 // colour it wears (null: a colour of its own); geo: its place among the shapes.
 function parkedCar(data, id, trianglesOf, mul) {
+  const tris = id === 'fireline' || id === 'schoolbus' ? BIG_TRIS : CAR_TRIS
   const model = data.models.find((m) => m.kind === 'car' && m.id === id)
   if (!model) throw new Error(`parked: no car ${id} in the export`)
   const groups = new Map()
@@ -121,9 +126,9 @@ function parkedCar(data, id, trianglesOf, mul) {
   const total = [...groups.values()].reduce((n, g) => n + g.idx.length / 3, 0)
   const subs = [...groups.values()].map((g) => {
     for (let v = 0; v < g.pos.length; v++) g.pos[v] -= mid[v % 3]
-    const want = Math.max(LEAST_TRIS, Math.round((CAR_TRIS * g.idx.length) / 3 / total)) * 3
+    const want = Math.max(LEAST_TRIS, Math.round((tris * g.idx.length) / 3 / total)) * 3
     const idx = g.idx.length > want ? simplify(g, want) : g.idx
-    data.geos.push({ type: 'BufferGeometry', params: {}, pos: g.pos, nrm: g.nrm, idx })
+    data.geos.push({ type: 'BufferGeometry', params: {}, pos: g.pos, nrm: g.nrm, idx, simple: true })
     return { tone: g.tone, look: g.look, geo: data.geos.length - 1 }
   })
   return { size: hi.map((x, k) => x - lo[k]), subs }
@@ -195,7 +200,7 @@ const WHITE_NET = { c: '#eceff1', o: 1, met: 0, rough: 0.9 }
 const THIN = 0.012
 const SHEETS = {
   court: [{ c: '#b0bec5', look: STEEL_WIRE }],
-  tennis: [{ c: '#1b5e20', look: GREEN_WIRE }, { c: '#37474f', look: WHITE_NET, wire: NET }],
+  tennis: [{ c: '#1b5e20', look: GREEN_WIRE, y: 0.323, h: 0.55 }, { c: '#37474f', look: WHITE_NET, wire: NET }],
   market: [{ c: '#a5d6a7', look: GREEN_WIRE }],
 }
 
@@ -206,9 +211,65 @@ const SIDE = { h: 0.5, long: 2, out: 0.025 }
 
 // ---------------------------------------------------------------------------------------------
 
+// The web's own detailed cars in a model: a body's pieces all share one place, and four tyres with
+// their rims follow it. What rides on the roof (a light bar, a taxi sign) goes with them.
+const isTyre = (p) => p.look.c === '#1c1c1e' && p.look.rough > 0.9
+const RIDERS = 8
+function markCars(model, data, n) {
+  const list = model.pieces
+  for (let i = 1; i < list.length; i++) {
+    if (!isTyre(list[i]) || list[i].vehicle || isTyre(list[i - 1])) continue
+    const body = list[i - 1].m
+    let from = i - 1
+    while (from > 0 && !list[from - 1].vehicle && list[from - 1].m.every((x, k) => Math.abs(x - body[k]) < 1e-6)) from--
+    let to = i, tyres = 0
+    for (; to < list.length && tyres < 4; to++) if (isTyre(list[to])) tyres++
+    if (i - from < 8 || tyres < 4 || to - i > 10) continue
+    // (The last tyre's rim.)
+    to++
+    const at = body.slice(12, 15)
+    const size = Math.hypot(body[0], body[1], body[2])
+    for (let k = to; k < Math.min(list.length, to + RIDERS); k++) {
+      const m = list[k].m
+      const box = boxOf(data.geos[list[k].g])
+      if (!box || Math.max(...box) > 0.5 || Math.hypot(m[12] - at[0], m[14] - at[2]) > 0.35 * size || m[13] - at[1] < 0.3 * size || m[13] - at[1] > 1.1 * size) break
+      to = k + 1
+    }
+    n++
+    const fit = FITTED[model.id]
+    const t = fit && !model.block && (model.level ?? 1) >= (fit.from ?? 1) ? fit : null
+    for (let k = from; k < to; k++) {
+      const m = t ? list[k].m.map((x, j) => (j < 12 ? x * t.s : j < 15 ? at[j - 12] + (x - at[j - 12]) * t.s + t.move[j - 12] : x)) : list[k].m
+      list[k] = { ...list[k], m, vehicle: n }
+    }
+    i = to - 1
+  }
+}
+// Cars too big for where the web parks them (single buildings; a block has the room): the police
+// car hung over the edge of the lot, the villa's stood against its cypress and off its gravel.
+const FITTED = {
+  police: { s: 0.84, move: [0, 0, -0.03] },
+  villa: { from: 7, s: 0.8, move: [0, 0, 0] },
+}
+
+// Single pieces the web draws that didn't come over well, seen up close in Studio (2026-12-28).
+const TURF = { c: '#5fa04a', o: 1, met: 0, rough: 1 }
+const OPEN_BAY = { c: '#263238', o: 1, met: 0, rough: 1 }
+function mend(model, data, piece) {
+  // The sports field turned to snow with the yard round it, and its white lines were lost.
+  if (model.id === 'highschool' && piece.m[13] > 0.07 && (piece.look.tex === 'grassTex' || piece.look.c === data.grass)) return { ...piece, look: TURF }
+  // From level 7 a second engine stands in the other bay, which was drawn shut.
+  if (model.id === 'firehouse' && (model.level ?? 1) >= 7 && piece.look.tex === 'shutterTex') return { ...piece, look: OPEN_BAY }
+  // The umpire's chair stood in the fence.
+  if (model.id === 'tennis') {
+    const box = boxOf(data.geos[piece.g])
+    if (box && ((piece.look.c === '#2e7d32' && Math.max(...box) < 0.5) || isBox(data.geos[piece.g], [0.16, 0.02, 0.02]))) return { ...piece, m: piece.m.map((x, k) => (k === 12 ? x - 0.13 : x)) }
+  }
+  return piece
+}
+
 export function parkCars(data, trianglesOf, mul) {
   const cars = new Map()
-  let parked = 0, fences = 0
   const carOf = (id) => {
     if (!cars.has(id)) cars.set(id, parkedCar(data, id, trianglesOf, mul))
     return cars.get(id)
@@ -221,6 +282,8 @@ export function parkCars(data, trianglesOf, mul) {
   }
   for (const model of data.models) {
     if (model.kind !== 'building') continue
+    // This model's vehicles so far (each one's number).
+    let parked = 0
     const out = []
     const sheets = SHEETS[model.id]
     const roof = underRoof(model, data.geos)
@@ -243,9 +306,10 @@ export function parkCars(data, trianglesOf, mul) {
         const grown = [0, 4, 8].map((c) => Math.hypot(e[c], e[c + 1], e[c + 2]))
         const even = Math.min(...grown)
         const m = e.map((x, k) => (k < 12 ? (x * s * even) / grown[k >> 2] : x))
-        for (let k = 0; k < 3; k++) m[12 + k] = e[12 + k] - e[4 + k] * (v.y + (spot?.down ?? 0) * tall) - e[8 + k] * (v.z - (spot?.out ?? 0) * deep)
-        for (const sub of car.subs) out.push({ g: sub.geo, m, look: sub.tone && !v.keep ? { ...sub.look, c: shade(piece.look.c, sub.tone) } : sub.look, vehicle: true })
+        for (let k = 0; k < 3; k++) m[12 + k] = e[12 + k] - e[4 + k] * (v.y + (spot?.down ?? 0) * tall) - e[8 + k] * (v.z - (spot?.out ?? 0) * deep - (spot?.past ?? 0))
+        if (spot?.along) for (let k = 0; k < 3; k++) [m[k], m[8 + k]] = [-m[8 + k], m[k]]
         parked++
+        for (const sub of car.subs) out.push({ g: sub.geo, m, look: sub.tone && !v.keep ? { ...sub.look, c: shade(piece.look.c, sub.tone) } : sub.look, vehicle: parked })
         continue
       }
       const size = sheets && !piece.look.text && boxOf(geo)
@@ -256,10 +320,15 @@ export function parkCars(data, trianglesOf, mul) {
         const s = [0, 4, 8].map((c) => Math.hypot(e[c], e[c + 1], e[c + 2]))
         const alongZ = size[2] > size[0]
         const w = alongZ ? size[2] * s[2] : size[0] * s[0]
+        const h = sheet.h ?? size[1] * s[1]
         const axis = (c, by) => [e[c] / by, e[c + 1] / by, e[c + 2] / by]
         const X = axis(alongZ ? 8 : 0, alongZ ? s[2] : s[0]), Y = axis(4, s[1]), Z = axis(alongZ ? 0 : 8, alongZ ? -s[0] : s[2])
-        out.push({ g: wireGeo(w, size[1] * s[1], sheet.wire), m: [...X, 0, ...Y, 0, ...Z, 0, e[12], e[13], e[14], 1], look: sheet.look })
-        fences++
+        const wire = (sx, sz) => {
+          out.push({ g: wireGeo(w, h, sheet.wire), m: [...X, 0, ...Y, 0, ...Z, 0, e[12] * sx, sheet.y ?? e[13], e[14] * sz, 1], look: sheet.look })
+        }
+        wire(1, 1)
+        // (The tennis club's front and right had bare rails: the same wire, across from the back's and left's.)
+        if (sheet.y) wire(alongZ ? -1 : 1, alongZ ? 1 : -1)
         continue
       }
       if (model.id === 'court' && isBox(geo, SIDE_RAIL)) {
@@ -275,13 +344,12 @@ export function parkCars(data, trianglesOf, mul) {
           const deep = Math.hypot(e[8], e[9], e[10])
           const w = SIDE_RAIL[2] * deep
           out.push({ g: wireGeo(w, SIDE.h), m: [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, e[12] + Math.sign(e[12]) * SIDE.out, e[13] + SIDE.h / 2, e[14], 1], look: STEEL_WIRE })
-          fences++
         }
         continue
       }
       out.push(piece)
     }
-    model.pieces = out
+    model.pieces = out.map((p) => mend(model, data, p))
+    markCars(model, data, parked)
   }
-  return { parked, fences, cars: cars.size }
 }
