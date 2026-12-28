@@ -8,6 +8,7 @@
 # or crossing its card's edge or sitting off the middle of its button (tools/check/textfit.mjs),
 # card contents off the middle of their card or rows unevenly spaced (tools/check/alignfit.mjs),
 # props left as one plain placeholder box or places that lost detail (tools/check/assetdetail.mjs),
+# anything blocking or breaking a road between places (tools/check/roadblocks.mjs),
 # and the tests, with a coverage check that every game module a test can run has one
 # (tools/check/coverage.mjs).
 name: Check
@@ -67,6 +68,11 @@ jobs:
           node tools/check/alignfit.mjs --baseline tools/check/alignfit-baseline.json build/shot-tf-*-gui.json
           # The Treasure Hunt and Welcome back previews (no cut-off card edges, no row past its menu).
           node tools/check/alignfit.mjs --edges build/huntcards-*-gui.json build/welcomeback-*-gui.json build/levelup-*-gui.json build/workshophud*-gui.json build/social-*-gui.json
+
+      # Every connecting road driven in the emulator: nothing standing in a lane, no ledge, no hole
+      # (tools/check/roadblocks.mjs; about two minutes).
+      - name: Roads clear (every road between towns, cities and places)
+        run: node tools/check/roadblocks.mjs
 
       # The Daily Treasure Hunt's chests, map stand and Captain Ivy held to the game's detail.
       - name: Treasure hunt models

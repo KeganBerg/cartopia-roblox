@@ -1380,7 +1380,10 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		end
 		-- The back walk, back wall, the roof on its columns, sponsor boards along its front edge.
 		slab(m, "BackWalk", -hw, hw, backB, backB + 6, 0, topY, CONCRETE, { Material = M.Concrete, CanCollide = true })
-		slab(m, "BackWall", -hw, hw, backB + 6, backB + 7.6, 0, topY + 6, CONCRETE_DARK, { Material = M.Concrete })
+		-- (Open where the stairs come up behind it.)
+		slab(m, "BackWall", -hw, hw - 8, backB + 6, backB + 7.6, 0, topY + 6, CONCRETE_DARK, { Material = M.Concrete })
+		slab(m, "BackWall", hw - 1, hw, backB + 6, backB + 7.6, 0, topY + 6, CONCRETE_DARK, { Material = M.Concrete })
+		slab(m, "BackWall", hw - 8, hw - 1, backB + 6, backB + 7.6, 0, topY, CONCRETE_DARK, { Material = M.Concrete, CanCollide = true })
 		for _, e in { -1, 1 } do
 			slab(m, "SideWall", if e < 0 then -hw - 1.6 else hw, if e < 0 then -hw else hw + 1.6, front, backB + 7.6, 0, topY + 3, CONCRETE_DARK, { Material = M.Concrete })
 		end
@@ -1419,11 +1422,13 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			local a = -hw + (k + 0.5) * W / cols
 			part(m, "RoofLamp", Vector3.new(4.4, 1.2, 0.5), at(a, roofY - 0.2, 1.6) * CFrame.Angles(math.rad(-30), 0, 0), hexc("#fff6d8"), { Material = M.Neon, CanCollide = false })
 		end
-		-- The stairs up the back to the walk.
+		-- The stairs up the back to the walk: along the wall to a landing at its opening, not straight
+		-- out behind (the West and North stands' came down on the world roads there).
+		slab(m, "BackStair", hw - 8, hw - 1, backB + 7.6, backB + 14.6, 0, topY, CONCRETE_DARK, { Material = M.Concrete, CanCollide = true })
 		local flight = math.ceil(topY / 1.1)
-		for k = 0, flight - 1 do
-			local y1 = math.min(topY, (k + 1) * 1.1)
-			slab(m, "BackStair", hw - 8, hw - 1, backB + 7.6 + (flight - 1 - k) * 1.6, backB + 7.6 + (flight - k) * 1.6, 0, y1, CONCRETE_DARK, { Material = M.Concrete, CanCollide = true })
+		for k = 0, flight - 2 do
+			local a = hw - 8 - (flight - 1 - k) * 1.6
+			slab(m, "BackStair", a, a + 1.6, backB + 7.6, backB + 14.6, 0, (k + 1) * 1.1, CONCRETE_DARK, { Material = M.Concrete, CanCollide = true })
 		end
 	end
 
