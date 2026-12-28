@@ -53,9 +53,9 @@ export type Opts = {
 	-- Seconds from the opener landing to its burst (default T.burst - T.shake).
 	charge: number?,
 	-- A show of its own on the same timeline (Popups/RollShow): given the stage, returns what draws
-	-- the moment t and gives back the opener's extra scale. It brings its own burst and title sounds
-	-- and confetti.
-	scene: ((stage: any) -> (number, boolean) -> number)?,
+	-- the moment t. It is the opener and the burst: the pack, its glow and the rays aren't drawn, and
+	-- it brings its own burst and title sounds and confetti.
+	scene: ((stage: any) -> (number, boolean) -> ())?,
 	-- A second button beside the main one (e.g. "Open again").
 	again: { label: string, onClick: () -> () }?,
 }
@@ -459,16 +459,8 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fffbe8"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 
 	-- The show, if it has one, behind and round all this.
-	local scene: ((number, boolean) -> number)? = nil
+	local scene: ((number, boolean) -> ())? = nil
 	if o.scene then
-		local arts: { UIGradient } = {}
-		for _, piece in { topPiece, botPiece } do
-			local g = (piece :: any).Window.Art:FindFirstChildOfClass("UIGradient")
-			if g then
-				table.insert(arts, g)
-			end
-		end
-		local painted: Color3? = nil
 		local back = Ui.new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, Parent = overlay })
 		scene = o.scene({
 			back = back,
@@ -479,16 +471,6 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			reach = (view / (hs * fit)).Magnitude / 2,
 			burst = T.burst,
 			title = titleAt,
-			paint = function(c: Color3)
-				if c == painted then
-					return
-				end
-				painted = c
-				glow.ImageColor3 = c:Lerp(Color3.new(1, 1, 1), 0.3)
-				for _, g in arts do
-					g.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, c:Lerp(Color3.new(1, 1, 1), 0.55)), ColorSequenceKeypoint.new(0.55, c), ColorSequenceKeypoint.new(1, c:Lerp(Color3.new(0, 0, 0), 0.45)) })
-				end
-			end,
 		})
 	end
 
@@ -511,9 +493,12 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		local opened = seg(t, T.burst, T.burst + 0.5)
 		local jx = math.sin(t * (38 + sh * 34)) * sh * sh * 10
 		local jy = if sh > 0 and sh < 1 then -math.abs(math.sin(t * 11)) * sh * 12 else 0
-		pack.Visible = d > 0 and opened < 1 and opener ~= "none"
+		if scene then
+			scene(t, live)
+		end
+		pack.Visible = d > 0 and opened < 1 and opener ~= "none" and not scene
 		pack.Position = UDim2.fromOffset(W / 2 + jx, MID + lerp(-420, 0, backOut(d, 1.6)) + jy)
-		packScale.Scale = lerp(0.6, 1, quintOut(d)) * (1 + sh * 0.1) * (if scene then scene(t, live) else 1)
+		packScale.Scale = lerp(0.6, 1, quintOut(d)) * (1 + sh * 0.1)
 		-- The sheen sliding across the pack while it shakes.
 		sheenGrad.Offset = Vector2.new(-1 + 2 * ((t * 0.9) % 1.4) / 1.4 * 1.4, 0)
 		packShine.Visible = opened <= 0
@@ -550,11 +535,11 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		local glowA = clamp01(sh * 0.7 + flare * 0.6)
 		glowScale.Scale = 0.6 + sh * 0.5 + quintOut(opened) * 0.9
 		glow.ImageTransparency = 1 - glowA * 0.85
-		glow.Visible = glowA > 0.01
+		glow.Visible = glowA > 0.01 and not scene
 		-- The rays burst out behind and keep turning (RarityBg turns them).
-		burst.Visible = t >= T.burst
+		burst.Visible = t >= T.burst and not scene
 		burstScale.Scale = lerp(0.3, 1, quintOut(seg(t, T.burst, T.burst + 0.5)))
-		if t >= T.burst and not bgShown then
+		if t >= T.burst and not bgShown and not scene then
 			bgShown = true
 			bg:show(o.burst or { rank = "legendary", color = Color3.fromHex("#ffe27a") }, not live)
 		end
@@ -631,7 +616,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		end
 		once("burst", T.burst, t, live, function()
 			if opener ~= "none" then
-				Sfx.crate.open("diamond")
+				Sfx.crate.open(if scene then "garage" else "diamond")
 			end
 			local c = if scene then nil else Juice.centerOf(burst)
 			if c then

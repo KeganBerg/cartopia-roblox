@@ -996,6 +996,7 @@ function Roll.open(ctx: any): Instance
 		end
 		orbs = keep
 	end
+	RollShow.preload()
 	pcall(function()
 		local con = RunService.Heartbeat:Connect(function()
 			moveOrbs(os.clock())
@@ -1322,8 +1323,8 @@ function Roll.open(ctx: any): Instance
 			return
 		end
 		local color = Color3.fromHex(tier.color)
-		-- A new best: the full-screen celebration (Popups/PackOpen's orb and card, with Popups/RollShow
-		-- round them). Rolling (Auto too) waits until KEEP ROLLING. The menu steps aside for it: its
+		-- A new best: the full-screen celebration (Popups/RollShow's garage door, then Popups/PackOpen's
+		-- card). Rolling (Auto too) waits until KEEP ROLLING. The menu steps aside for it: its
 		-- buttons showed through behind the card (Kegan's phone, 2026-12-28). The stage then has the
 		-- pull on it when the menu comes back.
 		if top then

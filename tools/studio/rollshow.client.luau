@@ -1,0 +1,83 @@
+--!nocheck
+-- The Lucky Roll celebration's Studio check, on the player's screen (built by rollshowbuild.py):
+-- by itself, plays levels 1, 5 and 8 over and over, as a PC and as a phone (client/Detail), with
+-- the plain game measured just before each, and prints a ROLLRATE line for every one. Keep the
+-- window in front. Frames only count for much from five minutes after Play.
+if not game:GetService("RunService"):IsStudio() then
+	return
+end
+local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
+local player = game:GetService("Players").LocalPlayer
+local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local X = { [1] = 40, [5] = 380000, [8] = 1200000000 }
+local PASSES = 6
+
+local function read(name)
+	local ok, v = pcall(function()
+		return Stats[name]
+	end)
+	return if ok and type(v) == "number" then v * 1000 else 0
+end
+local function sample(seconds)
+	local dts, cpu, gpu, t = {}, 0, 0, 0
+	_G.ShowWork = 0
+	while t < seconds do
+		local dt = RunService.RenderStepped:Wait()
+		t += dt
+		cpu += read("RenderCPUFrameTime")
+		gpu += read("RenderGPUFrameTime")
+		table.insert(dts, dt * 1000)
+	end
+	local n = #dts
+	local late = 0
+	for _, dt in dts do
+		late += if dt > 20.5 then 1 else 0
+	end
+	table.sort(dts)
+	return string.format("fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  render cpu %.2f gpu %.2f  script %.2f ms", n / t, dts[math.max(1, math.floor(n * 0.99))], dts[n], late, n, cpu / n, gpu / n, _G.ShowWork / n * 1000)
+end
+
+player:WaitForChild("PlayerGui")
+local root = nil
+while not root do
+	task.wait(1)
+	root = player.PlayerGui:FindFirstChild("Root", true)
+end
+local PackOpen = require(Client.Popups.PackOpen)
+local RollShow = require(Client.Popups.RollShow)
+local start = os.clock()
+print("ROLLRATE ready")
+task.wait(45)
+for pass = 1, PASSES do
+	for _, device in { "high", "phone" } do
+		workspace:SetAttribute("DetailTest", device)
+		for _, level in { 1, 5, 8 } do
+			local tag = string.format("pass %d  %3d s  %-5s level %d", pass, os.clock() - start, device, level)
+			print(`ROLLRATE {tag}  before: {sample(2)}`)
+			local color = Color3.fromHex(if level == 1 then "#3cc85a" elseif level == 5 then "#ff3d7f" else "#c9a2ff")
+			local ok, gui = pcall(PackOpen.show, { gui = root, open = function() end, toast = function() end }, {
+				head = RollShow.head(level),
+				opener = "orb",
+				button = "Keep rolling",
+				charge = RollShow.charge(level),
+				scene = RollShow.scene(level, X[level], color),
+				burst = { rank = RollShow.rank(level), color = color, rainbow = level >= 7 },
+				items = { { name = "Test prize", rank = RollShow.rank(level), color = color, tag = "TEST", chips = { "TEST" }, art = function() end } },
+			}, function() end)
+			if ok then
+				local at = PackOpen.T.shake + RollShow.charge(level)
+				print(`ROLLRATE {tag}  knocks: {sample(at)}`)
+				print(`ROLLRATE {tag}  burst : {sample(2.2)}`)
+				print(`ROLLRATE {tag}  after : {sample(3)}`)
+				gui:Destroy()
+			else
+				print("ROLLRATE failed", tag, gui)
+			end
+			task.wait(1)
+		end
+	end
+end
+workspace:SetAttribute("DetailTest", nil)
+print("ROLLRATE done")
