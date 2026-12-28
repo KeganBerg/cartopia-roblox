@@ -20,10 +20,10 @@ local K = require(Game.kart) :: any
 local L = require(Game.lualib_bundle) :: any
 local data = require(Game.data) :: any
 local store = require(Game.store) :: any
-local boosts = require(Game.boosts) :: any
 local nearMiss = require(Game.nearMiss) :: any
 local cones = require(Game.cones) :: any
 local Remote = require(script.Parent.Remote)
+local Juice = require(script.Parent.Juice)
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local Snapshot = require(script.Parent.Snapshot)
@@ -36,6 +36,7 @@ local kartNet = require(Game.lib_kartNet) :: any
 local RaceMusic = require(script.Parent.Sounds.Race)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Kit = require(script.Parent.Popups.Kit)
+local WinScreen = require(script.Parent.WinScreen) :: any
 
 local KartRun = {}
 
@@ -109,12 +110,14 @@ local function heroCam(t: number, x: number, y: number, z: number, h: number, le
 		return a + (b - a) * u
 	end
 	local a, r, up
-	if k < 0.55 then
-		local e = ease(k / 0.55)
-		a, r, up = mix(0.6, 1.5, e), mix(1.9, 1.6, e), mix(0.2, 0.3, e)
+	-- (Stood well back and a little up, so the kart is whole and the pack doesn't fill the lens; it
+	-- ends where the win screen's own camera carries on.)
+	if k < 0.5 then
+		local e = ease(k / 0.5)
+		a, r, up = mix(0.55, 1.4, e), mix(2.9, 2.6, e), mix(0.6, 0.7, e)
 	else
-		local e = ease((k - 0.55) / 0.45)
-		a, r, up = mix(1.5, 2.55, e), mix(1.6, 2.4, e), mix(0.3, 0.95, e)
+		local e = ease((k - 0.5) / 0.5)
+		a, r, up = mix(1.4, 2.6, e), mix(2.6, 3.4, e), mix(0.7, 1.15, e)
 	end
 	local d = math.min(r * len, room)
 	local fx, fz = math.sin(h), math.cos(h)
@@ -266,6 +269,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		raceGui:Destroy()
 		folder:Destroy()
 		hudGui.Enabled = true
+		Juice.releaseMoney()
 		DayNight.endRaceFog(fog)
 		cam.FieldOfView = oldFov
 		TownCamera.setPaused(false)
@@ -350,7 +354,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local _ = band
 	local topTitle = Ui.text({ Name = "Title", Text = started.title, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -90, 0, 44), Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.65, Parent = screen })
 	Ui.clearTopLeft(topTitle, 14)
-	Ui.closeButton({ Name = "Leave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(44, 44), Parent = screen }, function()
+	local quit = Ui.closeButton({ Name = "Leave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(44, 44), Parent = screen }, function()
 		close()
 	end)
 
@@ -651,100 +655,98 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 			again(started.kind, if started.kind == "custom" then started.pick else nil)
 		end }
 	end
+	-- The win screen (client/WinScreen), drawn again as results come in: carried on from where the
+	-- one before it had got to.
+	local stage: any = nil
 	local function drawPodium()
+		local from: number? = nil
 		if podium then
+			from = if stage.settled then math.huge else stage.t
 			podium:Destroy()
 		end
 		local won = finishPlace == 1
-		local overlay = Ui.new("Frame", { Name = "Result", Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex(if won then "#3a3418" else "#0a1428"), BackgroundTransparency = if won then 0.35 else 0.45, ZIndex = 40, Parent = screen })
-		podium = overlay
-		local card = Ui.new("Frame", { Name = "Podium", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 480), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.04, ZIndex = 41, Parent = overlay }, { Ui.corner(22) })
-		local INK = hex("#263238")
+		local s = WinScreen.open({
+			parent = screen,
+			size = Vector2.new(screen.Size.X.Offset, screen.Size.Y.Offset),
+			card = "Podium",
+			won = won,
+			heading = if won then "YOU WIN!" else `{string.upper(ord(finishPlace))} PLACE`,
+			z = 40,
+			from = from,
+		})
+		stage = s
+		podium = s.overlay
 		-- A won race's postcard (the web's SnapshotButton).
 		if won then
-			Snapshot.button(card, overlay, screen, "🏆 1st place")
+			s:corner(Snapshot.button(s.card, s.overlay, screen, "🏆 1st place"))
 		end
-		Ui.text({ Text = if won then "🏆 You win!" else `{ord(finishPlace)} place`, TextSize = 30, TextColor3 = INK, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 36), ZIndex = 41, Parent = card })
 		local order = race:order()
 		local ids = {}
 		for i, k in order do
 			ids[i] = k.id + 1
 		end
-		-- Second, first, third, the winner's block tallest.
-		local steps = Ui.new("Frame", { Name = "Steps", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(342, 166), BackgroundTransparency = 1, ZIndex = 41, Parent = card })
-		local HEIGHTS = { 70, 50, 36 }
+		-- Second, first, third, the winner's block tallest; third comes up first.
+		local INK = Ui.INK
+		local HEIGHTS = { 68, 50, 38 }
 		local GRADS = { { "#ffd740", "#ff8f00" }, { "#eceff1", "#90a4ae" }, { "#ffccbc", "#bf6f4a" } }
+		local steps = s:block("Steps", 164)
+		local W = 136
+		local x0 = math.floor((s.inner - W * 3 - 24) / 2)
 		for col, p in { 2, 1, 3 } do
 			local i = ids[p]
 			if not i then
 				continue
 			end
 			local f = field[i]
-			local x = (col - 1) * 116
 			local h = HEIGHTS[p]
-			local block = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, x, 1, 0), Size = UDim2.fromOffset(110, h), BackgroundColor3 = Ui.WHITE, ZIndex = 41, Parent = steps }, { Ui.corner(10), Ui.gradient(GRADS[p][1], GRADS[p][2]) })
-			Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 10), BackgroundColor3 = hex(GRADS[p][2]), BorderSizePixel = 0, ZIndex = 41, Parent = block })
-			Ui.text({ Text = tostring(p), TextSize = 28, Size = UDim2.fromScale(1, 1), ZIndex = 42, Parent = block })
-			Ui.text({ Text = if i == me then "You" else f.name, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = if i == me then hex("#e65100") else INK, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, x, 1, -h - 4), Size = UDim2.fromOffset(110, 16), ZIndex = 41, Parent = steps })
-			local pic = Thumb.car(f.model, UDim2.fromOffset(100, 70), { color = f.color, finish = f.finish or "gloss", stripe = f.stripe or false }, f.hat, f.mods, f.panels, f.trim, f.skin, f.modSkin)
+			local column = Ui.new("Frame", { Name = `Step{p}`, Position = UDim2.fromOffset(x0 + (col - 1) * (W + 12), 0), Size = UDim2.new(0, W, 1, 0), BackgroundTransparency = 1, Parent = steps })
+			local block = Ui.new("Frame", { Name = "Block", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Ui.WHITE, Parent = column }, { Ui.corner(12), Ui.gradient(GRADS[p][1], GRADS[p][2]) })
+			Ui.text({ Name = "Number", Text = tostring(p), TextSize = 32, Stroke = 3, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = block })
+			Ui.text({ Name = "Driver", Text = if i == me then "You" else f.name, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = if i == me then hex("#1565c0") else INK, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -h - 3), Size = UDim2.new(1, 0, 0, 20), Parent = column })
+			local pic = Thumb.car(f.model, UDim2.fromOffset(104, 72), { color = f.color, finish = f.finish or "gloss", stripe = f.stripe or false }, f.hat, f.mods, f.panels, f.trim, f.skin, f.modSkin)
 			pic.AnchorPoint = Vector2.new(0.5, 1)
-			pic.Position = UDim2.new(0, x + 55, 1, -h - 20)
-			pic.ZIndex = 41
-			pic.Parent = steps
+			pic.Position = UDim2.new(0.5, 0, 1, -h - 22)
+			pic.Parent = column
+			s:rise(column, s.at + (3 - p) * 0.16, 40)
 		end
+		s.at += 0.5
 		-- Everyone, in order, with their times.
-		local y = 58 + 166 + 10
-		local list = Ui.new("Frame", { Name = "Results", Position = UDim2.fromOffset(18, y), Size = UDim2.new(1, -36, 0, #ids * 22), BackgroundTransparency = 1, ZIndex = 41, Parent = card })
+		local rows = {}
 		for n, i in ids do
 			local k = race.karts[i]
-			local mine = i == me
-			local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, (n - 1) * 22), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = if mine then Ui.PICK else hex("#f1f4f6"), BackgroundTransparency = if mine or n % 2 == 1 then 0 else 1, ZIndex = 41, Parent = list }, { Ui.corner(8) })
-			Ui.text({ Text = ord(n), Body = true, Weight = if mine then "heavy" else nil, TextSize = 14, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(40, 22), ZIndex = 41, Parent = row })
-			Ui.text({ Text = if mine then "You" else field[i].name, Body = true, Weight = if mine then "heavy" else nil, TextSize = 14, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -120, 1, 0), ZIndex = 41, Parent = row })
-			Ui.text({ Text = if k.done ~= nil then fmt(k.done) else "—", Body = true, TextSize = 13, TextColor3 = hex("#607d8b"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.fromOffset(70, 22), ZIndex = 41, Parent = row })
+			table.insert(rows, { place = ord(n), name = if i == me then "You" else field[i].name, time = if k.done ~= nil then fmt(k.done) else "—", me = i == me })
 		end
-		y += #ids * 22 + 10
+		s:places(rows, "Results")
 		if refused then
-			Ui.text({ Text = refused, Body = true, Weight = "heavy", TextSize = 14, TextWrapped = true, TextColor3 = hex("#c62828"), Position = UDim2.fromOffset(18, y), Size = UDim2.new(1, -36, 0, 36), ZIndex = 41, Parent = card })
-			y += 42
+			s:hint(refused)
 		elseif live then
 			-- The server's places among the players (LiveKartParty.tsx kt-verdict), once settled.
 			local text = if verdict then `{if verdict.place == 1 then "🏆 " else ""}{ord(verdict.place)} / {verdict.of}   🪙 +{Ui.commas(verdict.coins or 0)}` else "⏳ 🏁"
-			local w = math.ceil(Ui.textWidth(text, 18)) + 26
-			local pill = Ui.new("Frame", { Name = "Verdict", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 28), BackgroundColor3 = hex(if verdict and verdict.place == 1 then "#ffe07a" else "#e8eef4"), ZIndex = 41, Parent = card }, { Ui.round() })
-			Ui.text({ Text = text, TextSize = 18, TextColor3 = INK, Size = UDim2.fromScale(1, 1), ZIndex = 41, Parent = pill })
-			y += 38
+			local f = s:block("VerdictRow", 44)
+			local pill = Ui.new("Frame", { Name = "Verdict", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(text, 26)) + 40, 44), BackgroundColor3 = if verdict and verdict.place == 1 then Ui.GILT else Ui.WHITE, Parent = f }, { Ui.round(), Ui.stroke(2, Ui.EDGE) })
+			Ui.text({ Text = text, TextSize = 26, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = pill })
+			s:rise(f, s.at)
+			s.at += 0.2
 		else
-			-- The prize: all of it for a win, the place's share otherwise (Kart.tsx's pay line).
-			local prize = started.prize
-			local text = if won then `🪙 +{Ui.commas(prize)}` else `🪙 +{Ui.commas(math.floor(prize * boosts.placeShare(finishPlace, #field) + 0.5))}`
-			local w = math.ceil(Ui.textWidth(text, 18)) + 26
-			local pill = Ui.new("Frame", { Name = "Pay", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 28), BackgroundColor3 = hex("#ffe07a"), ZIndex = 41, Parent = card }, { Ui.round() })
-			Ui.text({ Text = text, TextSize = 18, TextColor3 = INK, Size = UDim2.fromScale(1, 1), ZIndex = 41, Parent = pill })
-			y += 38
+			-- What the server paid, to the coin. (Not in yet: the card is drawn again when it is.)
+			local paid = result or {}
+			s:loot({
+				{ pic = "coin", value = paid.coins or 0 },
+				{ pic = "bucks", value = paid.bucks or 0 },
+				{ pic = "trophy", icon = "🏆", value = paid.trophies or 0 },
+				{ pic = "xp", icon = "⭐", value = paid.xp or 0, words = " XP" },
+			})
 		end
 		-- Back, and the next race.
-		local row = Ui.new("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y + 4), Size = UDim2.new(1, -36, 0, 46), BackgroundTransparency = 1, ZIndex = 41, Parent = card })
 		local nb = nextButton()
-		local backW = math.ceil(Ui.textWidth("Back", 16)) + 34
-		local nextW = if nb then math.ceil(Ui.textWidth(nb.text, 16)) + 34 else 0
-		local total = backW + (if nb then nextW + 8 else 0)
-		local back = Ui.new("TextButton", { Name = "Back", Text = "", AutoButtonColor = false, Position = UDim2.new(0.5, -total / 2, 0, 0), Size = UDim2.fromOffset(backW, 44), BackgroundColor3 = Ui.WHITE, ZIndex = 42, Parent = row }, { Ui.corner(10), Ui.stroke(2, hex("#c62828")) })
-		Ui.text({ Text = "Back", TextSize = 16, TextColor3 = hex("#c62828"), Size = UDim2.fromScale(1, 1), ZIndex = 42, Parent = back })
-		back.Activated:Connect(close)
+		local buttons: { any } = { { text = "Back", kind = if nb then "garage" else "green", go = close, name = "Back" } }
 		if nb then
-			local shadow, face = Ui.buy({ Name = "Next", Position = UDim2.new(0.5, -total / 2 + backW + 8, 0, 0), Size = UDim2.fromOffset(nextW, 44), Parent = row }, nb.text, "green", function()
+			table.insert(buttons, { text = nb.text, name = "Next", go = function()
 				leave(nb.go)
-			end, 16)
-			for _, d in shadow:GetDescendants() do
-				if d:IsA("GuiObject") then
-					d.ZIndex = 42
-				end
-			end
-			shadow.ZIndex = 42
-			local _ = face
+			end })
 		end
-		card.Size = UDim2.fromOffset(420, y + 4 + 44 + 18)
+		s:buttons(buttons)
+		s:play()
 	end
 
 	-- ── The loop ──────────────────────────────────────────────────────────────────────────────
@@ -778,6 +780,11 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local shake, kick = 0, 0
 	local hero = -1 -- seconds into the finish hero shot; -2 once it's over
 	local heroSkip = false
+	local heroSide = 1 -- which side of the kart the finish is filmed from (1 or -1)
+	local endT = 0 -- seconds the win screen has been up, and its camera
+	local endPos: Vector3? = nil
+	local endAt: Vector3? = nil
+	local gone: { [number]: number } = {} -- how far each kart has faded out of that camera's way
 	local finished = false
 	local podiumAt = math.huge
 	local podiumUntil = math.huge
@@ -799,9 +806,13 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	end
 
 	local function finish()
+		-- The picture is the finish's own: no title or X over it, or behind the win screen.
+		topTitle.Visible, quit.Visible = false, false
 		local k = race.karts[me]
 		finishPlace = race:place(k)
 		local time = k.done or race.t
+		-- (The coins wait for the win screen to close: flying in at the top left, they gave it away.)
+		Juice.holdMoney()
 		-- Heard as the line is crossed, as the web does (Kart.tsx finish).
 		if finishPlace == 1 then
 			Sfx.win()
@@ -830,6 +841,16 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 				drawPodium()
 			end
 		end)
+		-- Filmed from the side with fewer karts close by, so the pack doesn't cross the picture.
+		local crowd = 0
+		for i, o in race.karts do
+			local dx, dz = o.x - k.x, o.z - k.z
+			local away = math.sqrt(dx * dx + dz * dz)
+			if i ~= me and away < K.KART_LEN * 5 then
+				crowd += math.sign(dx * math.cos(k.h) - dz * math.sin(k.h)) / math.max(away, 1)
+			end
+		end
+		heroSide = if crowd > 0 then -1 else 1
 		podiumAt = clock + 1.4
 		podiumUntil = clock + 4
 		hero = 0
@@ -1196,7 +1217,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		local mv = math.sqrt(mine.vx * mine.vx + mine.vz * mine.vz)
 		if hero >= 0 and not heroSkip and hero + dt < HERO_TIME then
 			hero += dt
-			local pos, at = heroCam(hero, pm.x, pm.y, pm.z, pm.h, K.KART_LEN, 1, K.KART_LEN * 2.2)
+			local pos, at = heroCam(hero, pm.x, pm.y, pm.z, pm.h, K.KART_LEN, heroSide, K.KART_LEN * 3.6)
 			camPos, camAt = W(pos.X, pos.Y, pos.Z), W(at.X, at.Y, at.Z)
 			cam.CFrame = CFrame.lookAt(camPos :: Vector3, camAt :: Vector3)
 			fovNow = if tall then 60 else 42
@@ -1205,21 +1226,68 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 			if hero >= 0 then
 				hero = -2
 			end
-			local backBy = (if tall then 7.4 else 6.0) + (if mine.boost > 0 then 0.6 else 0)
-			local up = if tall then 3.7 else 3.0
-			local swing = mine.drift * 0.35
-			local want = W(pm.x - math.sin(pm.h - swing) * backBy, up + pm.y * 0.6, pm.z - math.cos(pm.h - swing) * backBy)
-			camPos = if camPos then camPos:Lerp(want, math.min(1, dt * 7)) else want
-			local at = W(pm.x + fwd.X * 4, 0.55 + pm.y * 0.8, pm.z + fwd.Z * 4)
-			camAt = if camAt then camAt:Lerp(at, math.min(1, dt * 10)) else at
-			local pos = camPos :: Vector3
-			if shake > 0 then
-				pos += Vector3.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake * 0.6, (math.random() - 0.5) * shake) * S
+			if ended then
+				-- Behind the win screen: a slow swing close behind the kart (farther to the side, the track's
+				-- walls pass in front of it as it drives on), the kart held in the free
+				-- part of the picture. (A cut to it, if the hero shot was skipped.)
+				endT += dt
+				local a = 2.85 + 0.12 * math.cos(endT * 0.3)
+				local side = Vector3.new(math.cos(pm.h), 0, -math.sin(pm.h)) * heroSide
+				local want = W(pm.x, pm.y + K.KART_LEN * 1.15, pm.z) + (fwd * math.cos(a) + side * math.sin(a)) * (K.KART_LEN * 3.4 * S)
+				local at = W(pm.x, pm.y + 0.5, pm.z)
+				if not endPos then
+					endPos = if heroSkip or Motion.reduced() then want else camPos or want
+					endAt = at
+				end
+				-- (Carried along with the kart, so it trails only the turn, never the drive.)
+				endPos = (endPos :: Vector3) + (at - (endAt :: Vector3))
+				endPos = (endPos :: Vector3):Lerp(want, 1 - math.exp(-2.5 * dt))
+				endAt = at
+				local place = WinScreen.layout(Vector2.new(screen.Size.X.Offset, screen.Size.Y.Offset))
+				local w = if Motion.live() then WinScreen.smooth(math.min(1, endT / 0.8)) else 1
+				fovNow = if tall then 60 else 46
+				cam.FieldOfView = fovNow
+				cam.CFrame = WinScreen.frame(endPos :: Vector3, at, fovNow, size.X / math.max(1, size.Y), place.carX * w, place.carY * w)
+				-- A kart driving between the camera and yours fades out of the way, and back once it's past.
+				local sight = at - (endPos :: Vector3)
+				local far = sight.Magnitude
+				local ray = sight.Unit
+				for i, v in views do
+					if i ~= me and drawn[i] then
+						local o = W(drawn[i].x, drawn[i].y + 0.5, drawn[i].z) - (endPos :: Vector3)
+						local along = o:Dot(ray)
+						local off = (o - ray * along).Magnitude
+						local inWay = along > -K.KART_LEN * S and along < far - K.KART_LEN * 0.3 * S and off < K.KART_LEN * 1.5 * S
+						local was = gone[i] or 0
+						local now = math.clamp(was + (if inWay then dt else -dt) * 4, 0, 1)
+						if now ~= was then
+							gone[i] = now
+							v.model:SetAttribute("Aside", now)
+							for _, p in v.model:GetDescendants() do
+								if p:IsA("BasePart") then
+									p.LocalTransparencyModifier = now
+								end
+							end
+						end
+					end
+				end
+			else
+				local backBy = (if tall then 7.4 else 6.0) + (if mine.boost > 0 then 0.6 else 0)
+				local up = if tall then 3.7 else 3.0
+				local swing = mine.drift * 0.35
+				local want = W(pm.x - math.sin(pm.h - swing) * backBy, up + pm.y * 0.6, pm.z - math.cos(pm.h - swing) * backBy)
+				camPos = if camPos then camPos:Lerp(want, math.min(1, dt * 7)) else want
+				local at = W(pm.x + fwd.X * 4, 0.55 + pm.y * 0.8, pm.z + fwd.Z * 4)
+				camAt = if camAt then camAt:Lerp(at, math.min(1, dt * 10)) else at
+				local pos = camPos :: Vector3
+				if shake > 0 then
+					pos += Vector3.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake * 0.6, (math.random() - 0.5) * shake) * S
+				end
+				cam.CFrame = CFrame.lookAt(pos, camAt :: Vector3)
+				local fov = (if tall then 70 else 58) + (if mine.boost > 0 then 7 else 0) + math.min(5, mv * 0.2)
+				fovNow = if fovNow == 0 then fov else fovNow + (fov - fovNow) * math.min(1, dt * 4)
+				cam.FieldOfView = fovNow + kick
 			end
-			cam.CFrame = CFrame.lookAt(pos, camAt :: Vector3)
-			local fov = (if tall then 70 else 58) + (if mine.boost > 0 then 7 else 0) + math.min(5, mv * 0.2)
-			fovNow = if fovNow == 0 then fov else fovNow + (fov - fovNow) * math.min(1, dt * 4)
-			cam.FieldOfView = fovNow + kick
 		end
 		-- Shops and trees in full only near the camera, a little ahead of the kart.
 		nextDetail -= dt
@@ -1277,11 +1345,11 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		-- The HUD, ten times a second.
 		if clock - hudAt >= 0.1 then
 			hudAt = clock
-			local show = running and not ended
+			local show = running and not ended and not finished
 			hudRow.Visible = show
 			map.Visible = show
 			slot.Visible = show and not touch
-			controls.Visible = running and not ended
+			controls.Visible = running and not ended and not finished
 			if show then
 				local place = race:place(mine)
 				Ui.setText(placeBig, tostring(place))

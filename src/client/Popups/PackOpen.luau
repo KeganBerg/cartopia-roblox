@@ -53,6 +53,12 @@ export type Opts = {
 	opener: string?,
 	-- The rays' rarity and colour (default the gold Legendary burst).
 	burst: { rank: string, color: Color3, rainbow: boolean? }?,
+	-- Seconds from the opener landing to its burst (default T.burst - T.shake).
+	charge: number?,
+	-- A show of its own on the same timeline (Popups/RollShow): given the stage, returns what draws
+	-- the moment t. It is the opener and the burst: the pack, its glow and the rays aren't drawn, and
+	-- it brings its own burst and title sounds and confetti.
+	scene: ((stage: any) -> (number, boolean) -> ())?,
 	-- A second button beside the main one (e.g. "Open again").
 	again: { label: string, onClick: () -> () }?,
 }
@@ -78,10 +84,12 @@ local T = {
 }
 local STAGGER = 0.2
 PackOpen.T = T
+local BASE = T
 
 -- The pack's colours and the cards' backs (the mockup's red and gold).
 local RED = { Color3.fromHex("#ff6b4a"), Color3.fromHex("#d3262f"), Color3.fromHex("#8e1230") }
 local GOLD = Color3.fromHex("#ffd84a")
+local NIGHT = Color3.fromHex("#0b0f1f") -- the dark a show's card back falls away to
 local GOLD_DARK = Color3.fromHex("#b8680a")
 -- Each card's face: top, bottom, the edge under it, and its rays' colour and rank.
 local FACES = {
@@ -152,9 +160,9 @@ end
 -- Room round each card inside its flip window for the rims (the back's gold stroke is 6 wide).
 local RIM = 7
 
-local function redCard(parent: Instance, name: string, size: UDim2, z: number, orb: Color3?): Frame
+local function redCard(parent: Instance, name: string, size: UDim2, z: number, orb: Color3?, own: { Color3 }?): Frame
 	-- (orb: a round glowing ball in that colour instead, the Lucky Roll's.)
-	local cols = if orb then { orb:Lerp(Color3.new(1, 1, 1), 0.55), orb, orb:Lerp(Color3.new(0, 0, 0), 0.45) } else RED
+	local cols = if orb then { orb:Lerp(Color3.new(1, 1, 1), 0.55), orb, orb:Lerp(Color3.new(0, 0, 0), 0.45) } else own or RED
 	local f = Ui.new("Frame", { Name = name, Size = size, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = z, Parent = parent }, {
 		Ui.new("UICorner", { CornerRadius = if orb then UDim.new(0.5, 0) else UDim.new(0, 26) }),
 		Ui.new("UIGradient", {
@@ -170,6 +178,15 @@ type Card = { kind: string, w: number, label: string, value: number?, car: strin
 
 -- Builds the card into overlay; returns set(t, live) and when everything has settled.
 local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((number, boolean) -> (), number)
+	-- (A longer charge moves everything after it.)
+	local T = BASE
+	if o.charge then
+		local later = o.charge - (BASE.burst - BASE.shake)
+		T = table.clone(BASE)
+		for _, k in { "burst", "cards", "flip", "title" } do
+			(T :: any)[k] += later
+		end
+	end
 	local cars = o.cars or {}
 	local cards: { Card } = {}
 	for _, id in cars do
@@ -337,10 +354,19 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		-- offsets round the middle, so the narrowing window cuts it rather than squashing it.
 		local flipper = Ui.new("Frame", { Name = "Flip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, RIM * 2, 1, RIM * 2), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 5, Parent = slot })
 		-- (The cards sit RIM inside the window, so the clipping never trims their rims.)
-		local back = redCard(flipper, "Back", UDim2.new(1, -RIM * 2, 1, -RIM * 2), 5)
+		-- (A show's card is its prize's colour on the back too: the light it came out of.)
+		local own = if o.scene and c.item then { c.item.color:Lerp(Color3.new(1, 1, 1), 0.25), c.item.color:Lerp(NIGHT, 0.25), c.item.color:Lerp(NIGHT, 0.62) } else nil
+		local back = redCard(flipper, "Back", UDim2.new(1, -RIM * 2, 1, -RIM * 2), 5, nil, own)
 		back.AnchorPoint = Vector2.new(0.5, 0.5)
 		back.Position = UDim2.fromScale(0.5, 0.5)
-		outlined(back, "?", 96, { Name = "Mark", TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(c.w, 120), ZIndex = 6 })
+		if o.scene then
+			-- (Its mark is a picture: the card grows as it comes, and letters would jump in steps.)
+			local mark = Ui.new("ImageLabel", { Name = "Show_garagemark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(150, 150), BackgroundTransparency = 1, ZIndex = 6, Parent = back }) :: ImageLabel
+			if Tex.garagemark and Tex.garagemark.id ~= 0 then
+				Pictures.set(mark, "Image", Tex.garagemark.id)
+			end
+		end
+		outlined(back, "?", 96, { Visible = o.scene == nil, Name = "Mark", TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(c.w, 120), ZIndex = 6 })
 		local it = c.item
 		local look = FACES[c.kind]
 		if it then
@@ -390,7 +416,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 				for k, words in chips do
 					local w = Ui.textWidth(words, ts) + 22
 					local chip = Ui.new("Frame", { Name = "Chip" .. k, LayoutOrder = k, Size = UDim2.fromOffset(w, chipH), BackgroundColor3 = if k == 1 then Color3.fromHex("#1a1030") else Ui.WHITE, BorderSizePixel = 0, ZIndex = 6, Parent = chipRow }, { Ui.round() })
-					Ui.text({ Text = words, TextSize = ts, TextColor3 = if k == 1 then Color3.fromHex("#ffe27a") else it.color:Lerp(Color3.new(0, 0, 0), 0.35), Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = chip })
+					Ui.text({ Text = words, TextSize = ts, TextColor3 = if k == 1 then Color3.fromHex("#ffe27a") else it.color:Lerp(Color3.new(0, 0, 0), if it.color.G > 0.85 and it.color.B > 0.85 then 0.6 else 0.35), Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = chip })
 				end
 			end
 		elseif c.kind == "car" and c.car then
@@ -443,7 +469,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	-- (After a crate opening the title and button glide up and fade in at full size, as the depot's
 	-- own words do: growing, the letters stepped from size to size. Kegan 2026-12-28.)
 	local soft: { Arrive.Item }? = nil
-	if opener == "none" then
+	if opener == "none" and not o.scene then
 		soft = { Arrive.new(title, { delay = titleAt, len = 0.65, dy = 30, span = H }), Arrive.new(btn, { delay = if againBtn then buttonAt + 0.08 else buttonAt, len = 0.55, dy = 24, span = H }) }
 		if againBtn then
 			table.insert(soft :: { Arrive.Item }, Arrive.new(againBtn, { delay = buttonAt, len = 0.55, dy = 24, span = H }))
@@ -452,8 +478,57 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 
 	-- The white flash as it tears (over everything, the whole screen); a faint one with Settings >
 	-- Reduce flashing on.
-	local flashFrom = if Motion.calmFlash() then 0.85 else 0.15
+	-- (A scene has its own light as it arrives, and a view worth seeing: only a glint of it there.)
+	local flashFrom = if Motion.calmFlash() then (if o.scene then 0.92 else 0.85) elseif o.scene then 0.72 else 0.15
 	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
+
+	-- The show, if it has one, behind and round all this.
+	local scene: ((number, boolean) -> ())? = nil
+	if o.scene then
+		local back = Ui.new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, Parent = overlay })
+		scene = o.scene({
+			back = back,
+			holder = holder,
+			W = W,
+			H = H,
+			mid = MID,
+			reach = (view / (hs * fit)).Magnitude / 2,
+			burst = T.burst,
+			title = titleAt,
+		})
+	end
+
+	-- A show's words arrive by gliding up into place as they fade in, always at their full size:
+	-- letters that grow are redrawn at whole sizes, and that reads as choppy.
+	local glides: { { at: number, dy: number, inst: GuiObject, home: UDim2, parts: { { any } } } } = {}
+	local function glide(inst: GuiObject, at: number, dy: number)
+		local parts: { { any } } = {}
+		local all = inst:GetDescendants()
+		table.insert(all, inst)
+		for _, d in all do
+			if d:IsA("TextLabel") then
+				table.insert(parts, { d, "TextTransparency", d.TextTransparency })
+			end
+			if d:IsA("UIStroke") then
+				table.insert(parts, { d, "Transparency", d.Transparency })
+			elseif d:IsA("GuiObject") and d.BackgroundTransparency < 1 then
+				table.insert(parts, { d, "BackgroundTransparency", d.BackgroundTransparency })
+			end
+		end
+		table.insert(glides, { at = at, dy = dy, inst = inst, home = inst.Position, parts = parts })
+	end
+	if o.scene then
+		glide(title, titleAt, 18)
+		for _, b in built do
+			local face = b.front:FindFirstChild("Face")
+			for i, name in { "Tag", "Name", "Chips" } do
+				local words = face and face:FindFirstChild(name)
+				if words then
+					glide(words :: GuiObject, T.flip + 0.2 + i * 0.09, 14)
+				end
+			end
+		end
+	end
 
 	-- ── The timeline ─────────────────────────────────────────────────────────────────────────────
 	local fired: { [string]: boolean } = {}
@@ -474,7 +549,10 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		local opened = seg(t, T.burst, T.burst + 0.5)
 		local jx = math.sin(t * (38 + sh * 34)) * sh * sh * 10
 		local jy = if sh > 0 and sh < 1 then -math.abs(math.sin(t * 11)) * sh * 12 else 0
-		pack.Visible = d > 0 and opened < 1 and opener ~= "none"
+		if scene then
+			scene(t, live)
+		end
+		pack.Visible = d > 0 and opened < 1 and opener ~= "none" and not scene
 		pack.Position = UDim2.fromOffset(W / 2 + jx, MID + lerp(-420, 0, backOut(d, 1.6)) + jy)
 		packScale.Scale = lerp(0.6, 1, quintOut(d)) * (1 + sh * 0.1)
 		-- The sheen sliding across the pack while it shakes.
@@ -513,11 +591,11 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		local glowA = clamp01(sh * 0.7 + flare * 0.6)
 		glowScale.Scale = 0.6 + sh * 0.5 + quintOut(opened) * 0.9
 		glow.ImageTransparency = 1 - glowA * 0.85
-		glow.Visible = glowA > 0.01
+		glow.Visible = glowA > 0.01 and not scene
 		-- The rays burst out behind and keep turning (RarityBg turns them).
-		burst.Visible = t >= T.burst
+		burst.Visible = t >= T.burst and not scene
 		burstScale.Scale = lerp(0.3, 1, quintOut(seg(t, T.burst, T.burst + 0.5)))
-		if t >= T.burst and not bgShown then
+		if t >= T.burst and not bgShown and not scene then
 			bgShown = true
 			bg:show(o.burst or { rank = "legendary", color = Color3.fromHex("#ffe27a") }, not live)
 		end
@@ -530,7 +608,14 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			b.slot.Visible = q > 0
 			local qe = quintOut(q)
 			b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(MID + 10, b.y, qe))
-			if soft then
+			if scene then
+				-- Out of the garage: from the back of the room, up to you, slowing as it comes. (Full
+				-- size before it turns over, so nothing on its face is ever resized.)
+				local near = quintOut(seg(t, T.cards - 0.06, T.flip - 0.02))
+				b.slot.Visible = t > T.cards - 0.06
+				b.slot.Position = UDim2.fromOffset(b.x, b.y + 74 * (1 - near))
+				b.scale.Scale = lerp(0.3, 1, near)
+			elseif soft then
 				-- (Dealt up from under the screen, at full size.)
 				b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(H + CARD_H, b.y, qe))
 			else
@@ -586,11 +671,24 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			end
 		else
 			title.Visible = ti > 0
-			titleScale.Scale = lerp(2.2, 1, backOut(ti, 2.2))
+			titleScale.Scale = if scene then 1 else lerp(2.2, 1, backOut(ti, 2.2))
+			for _, g in glides do
+				local k = seg(t, g.at, g.at + 0.45)
+				local e = quintOut(k)
+				g.inst.Position = g.home + UDim2.fromOffset(0, g.dy * (1 - e))
+				for _, p in g.parts do
+					p[1][p[2]] = lerp(1, p[3], k * k * (3 - 2 * k))
+				end
+			end
 			local bt = seg(t, buttonAt, buttonAt + 0.3)
 			btn.Visible = bt > 0
 			-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
-			btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+			-- (A show's button slides up from under the screen instead, never resized.)
+			btnScale.Scale = if scene then 1 else lerp(0.3, 1, backOut(bt, 2.2))
+			if scene then
+				local rise = quintOut(seg(t, buttonAt, buttonAt + 0.6))
+				btn.Position = UDim2.fromOffset(W / 2, H - 46 + (1 - rise) * (view.Y / (hs * fit) - H + 160) / 2)
+			end
 			if againBtn and againScale then
 				againBtn.Visible = btn.Visible
 				againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
@@ -604,20 +702,23 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 				Sfx.menuOpen()
 			end)
 			once("charge", T.shake, t, live, function()
-				Sfx.crate.charge(T.burst - T.shake + 0.1)
+				Sfx.crate.charge(if scene then 1 else T.burst - T.shake + 0.1)
 			end)
 		end
 		once("burst", T.burst, t, live, function()
-			if opener ~= "none" then
+			if opener ~= "none" and not scene then
 				Sfx.crate.open("diamond")
 			end
-			local c = Juice.centerOf(burst)
+			local c = if scene then nil else Juice.centerOf(burst)
 			if c then
 				Juice.confetti(c, { count = 90, power = 1.25, spread = 3.2 })
 				Juice.sparkles(c, { count = 16, spread = 3 })
 			end
 		end)
 		once("title", titleAt + 0.12, t, live, function()
+			if scene then
+				return
+			end
 			Sfx.rescue.fanfare(true)
 			Juice.celebrate(2)
 		end)
@@ -656,7 +757,7 @@ function PackOpen.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 			local t = os.clock() - t0
 			set(t, true)
 			-- (After the end only the button breathes: RarityBg and the shine keep their own loops.)
-			if t > settled + 4 then
+			if t > settled + 4 and not o.scene then
 				done = true
 			end
 		end)

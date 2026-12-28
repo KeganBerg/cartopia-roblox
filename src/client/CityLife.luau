@@ -36,6 +36,7 @@ local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
 local Wanted = require(script.Parent:WaitForChild("Wanted"))
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+local Away = require(script.Parent.Away)
 
 type District = CityStreets.District
 
@@ -1209,7 +1210,7 @@ function CityLife.start()
 		local step = CityLife.attach()
 		RunService.RenderStepped:Connect(function(rawDt: number)
 			local cam = workspace.CurrentCamera
-			if cam then
+			if cam and not Away.on then
 				step(rawDt, cam.CFrame.Position, workspace:GetServerTimeNow())
 			end
 		end)

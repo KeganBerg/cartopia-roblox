@@ -4273,7 +4273,6 @@ do
 			rt.Size = was
 		end
 	end
-	assert(not panel:FindFirstChild("Reel", true).Visible, "the reel didn't make way for the reveal")
 	shot("panel-roll-reveal", nil)
 	-- A big win's full-screen card (Popups/PackOpen) waits for KEEP ROLLING before the next roll.
 	local function closePrize()
@@ -4300,7 +4299,14 @@ do
 	end
 	assert(menuSheet and not menuSheet.Visible, "the menu shows through behind the full-screen card")
 	closePrize()
+	do
+		local t1 = os.clock()
+		while not menuSheet.Visible and os.clock() - t1 < 2 do
+			Emu.resumeWaits()
+		end
+	end
 	assert(menuSheet.Visible, "the menu didn't come back after KEEP ROLLING")
+	assert(not panel:FindFirstChild("Reel", true).Visible, "the reel didn't make way for the pull")
 	-- A roll that isn't a new best stays in the menu: no card, no confetti, soon over.
 	do
 		local desk = Emu.rollsDesk

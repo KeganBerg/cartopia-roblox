@@ -24,6 +24,9 @@ import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
 import { parkCars } from './parked.mjs'
+import { kartScene } from './props/kartart.mjs'
+import { dressFar, dressStrip } from './props/venueart.mjs'
+import { carton, cone, gantry, grandstand, prizebox, worker, palmtree, marram } from './props/kartprops.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -42,6 +45,13 @@ const PAD = 0.3
 // (Roblox takes up to 20,000 a mesh).
 const MERGE_CHUNK = 700
 const MERGE_TRIS = 10000
+// The drag strips, always seen looking down them, merge over bigger patches with the street down
+// the middle of one, so a strip is fewer parts (props/venueart.mjs cuts its shapes the same way).
+// Each is a model of its own beside the web's plain one ("race:beach" -> "race:scene-beach"), which
+// the game falls back on while a sculpted one's meshes aren't all in.
+const VENUE = /^race:(main|beach|desert|snow|farm|docks)(:|$)/
+const STRIP = /^race:scene-/
+const STRIP_CHUNK = 1000
 // The far land (horizon:land) reaches 15,000 studs out and is only ever seen from afar, so it
 // merges over bigger patches (a part can measure at most 2,048 studs).
 const HORIZON_CHUNK = 2000
@@ -324,6 +334,8 @@ function lookKey(look, paint, building = false) {
   else if (yard && lawn.season === 'winter') material = 'Snow'
   else if (TEXTURED[c]) material = TEXTURED[c]
   else if (building && TEX_MATERIAL[look.tex]) material = TEX_MATERIAL[look.tex]
+  // (Sculpted race scenery says its own material.)
+  if (look.mat) material = look.mat
   const color = material === 'Neon' && look.e ? look.e : c
   // Curtain glass (export.test.tsx curtainTile): its window picture's size in studs, which Builder
   // tiles over it; club: it glows with the nightclub (Rave Mode's colours).
@@ -685,7 +697,7 @@ export function convert(data) {
       // Small race pieces (anything but signs) go to the mesh merge whatever their shape.
       // (Main Street's lower towers stay parts of their own: client/VenueDress puts windows on them.)
       const box = geo.type === 'BoxGeometry' && T ? [P.width, P.height, P.depth].map((x, k) => x * T.s[k] * SCALE) : null
-      const tower = model.kind === 'race' && model.id.startsWith('race:main') && box !== null && box[1] > 24 && box[0] > 14 && box[2] > 14
+      const tower = model.kind === 'race' && /^race:(scene-)?main/.test(model.id) && box !== null && box[1] > 24 && box[0] > 14 && box[2] > 14
       const small = model.kind === 'race' && !piece.look.text && T && Math.max(...bounds(geo.pos).s.map((x, k) => x * T.s[k])) * SCALE < RACE_SMALL && !tower
       if (T && !T.mirrored && piece.group === undefined && pristine(geo) && !small) {
         const [X, Y, Z] = T.axes
@@ -864,12 +876,14 @@ export function convert(data) {
       }
       // Close shades (a tree's tint varies a few percent) share a look, so they merge too.
       const l = looks[p[11] - 1]
-      const shade = owner.startsWith('horizon:') ? ownShade(owner) : MERGE_SHADE
+      // (Sculpted race scenery's few colours are kept exactly: the road's wear is in small steps.)
+      const shade = owner.startsWith('horizon:') ? ownShade(owner) : owner.startsWith('race:kart-') || STRIP.test(owner) ? 1 : MERGE_SHADE
       const q = '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(l.color.slice(i, i + 2), 16) / shade) * shade).toString(16).padStart(2, '0')).join('')
       const look = lookIds.get(JSON.stringify({ ...l, color: q })) ?? (looks.push({ ...l, color: q }), lookIds.set(JSON.stringify({ ...l, color: q }), looks.length), looks.length)
       p[11] = near?.get(look) ?? look
       const chunk = owner === LANDTREES ? TREE_CHUNK : owner.startsWith('horizon:') ? HORIZON_CHUNK : MERGE_CHUNK
-      const k = `${Math.floor(p[1] / chunk)},${Math.floor(p[3] / chunk)}/${look}`
+      const strip = STRIP.test(owner)
+      const k = strip ? `${Math.floor(p[1] / STRIP_CHUNK + 0.5)},${Math.floor(p[3] / STRIP_CHUNK)}/${look}` : `${Math.floor(p[1] / chunk)},${Math.floor(p[3] / chunk)}/${look}`
       if (!groups.has(k)) groups.set(k, [])
       groups.get(k).push(p)
     }
@@ -1512,7 +1526,8 @@ return Scenery
 `
   writeFileSync(join(OUT_DIR, 'Scenery.luau'), sc)
   // The drag strip at each race venue, in studs from the start line's middle: "race:<venue>", and
-  // "race:<venue>:far", the horizon, drawn round the camera (it rides along with it).
+  // "race:<venue>:far", the horizon, drawn round the camera (it rides along with it); the sculpted
+  // ones are "race:scene-<venue>".
   const rs = header('The drag strip and its scenery at each race venue (RaceScene.tsx, RaceVenues.tsx, Skyline.tsx).') + `local RaceScenery = {}
 
 RaceScenery.MODELS = {
@@ -1533,10 +1548,18 @@ Meshes.MESHES = {
   }
   mesh += '}\n\nreturn Meshes\n'
   writeFileSync(join(OUT_DIR, 'Meshes.luau'), mesh)
-  // Every mesh's geometry, for the preview tools (tools/emulate/render.mjs).
+  // Every mesh's geometry, for the preview tools (tools/emulate/render.mjs), but the web's plain drag
+  // strips' own: previews draw the sculpted ones, and one string holds 512 MB at most. (Only previews
+  // read it, so a build too big for it warns instead of stopping the publish.)
+  const seen = new Set()
+  for (const [name, parts] of Object.entries(models)) if (!VENUE.test(name)) for (const p of parts) if (p[12]) seen.add(p[12])
   const all = {}
-  for (const m of meshes.values()) all[m.key] = { pos: m.pos.map((x) => Math.round(x * 1e4) / 1e4), idx: m.idx, size: m.size }
-  writeFileSync(join(ROOT, 'build/meshes.json'), JSON.stringify(all))
+  for (const m of meshes.values()) if (seen.has(m.key) || !VENUE.test(m.owner)) all[m.key] = { pos: m.pos.map((x) => Math.round(x * 1e4) / 1e4), idx: m.idx, size: m.size }
+  try {
+    writeFileSync(join(ROOT, 'build/meshes.json'), JSON.stringify(all))
+  } catch (e) {
+    console.warn(`build/meshes.json (previews only) not written: ${e.message}`)
+  }
   // The textures for upload.mjs to upload.
   mkdirSync(TEX_DIR, { recursive: true })
   writeFileSync(join(TEX_DIR, 'list.json'), JSON.stringify((result.textures ?? []).map((t) => ({ name: t.name, file: t.file })), null, 1))
@@ -1567,6 +1590,8 @@ export function loadModels(file) {
   addMotor(data)
   addNuggets(data)
   addAvatars(data)
+  addKartCircuits(data)
+  addStrips(data)
   parkCars(data, trianglesOf, mul)
   return data
 }
@@ -1637,6 +1662,44 @@ export function addAvatars(data) {
 }
 
 // A model made of sculpted meshes in studs, each in its own colour.
+// The kart circuits' ground and scenery (tools/models/props/kartart.mjs, Roblox only): each
+// "race:kart-<circuit>" one model, merged and loaded with the race venues'.
+export function addKartCircuits(data) {
+  const file = join(HERE, 'props/karttracks.json')
+  if (!existsSync(file)) return
+  for (const tr of JSON.parse(readFileSync(file, 'utf8'))) {
+    addScene(data, `race:kart-${tr.id}`, kartScene(tr, data.season ?? lawn.season))
+    addScene(data, `race:kart-gantry-${tr.id}`, gantry(tr.wall * SCALE))
+  }
+  for (const [name, scene] of Object.entries({ 'stand-1': grandstand('#c9322c', 42), 'stand-2': grandstand('#2360ad', 43), prize: prizebox(), cone: cone(), carton: carton(), worker: worker(), 'palm-1': palmtree(1), 'palm-2': palmtree(2), marram: marram() })) addScene(data, `race:kart-${name}`, scene)
+}
+
+// The drag strips' street and scenery (tools/models/props/venueart.mjs) on every venue's strips and
+// their horizons: "race:scene-<venue>[:<dist>|:far]", the web's model with its plain shapes swapped
+// for sculpted ones. (After the web's own, so those keep their packs.)
+export function addStrips(data) {
+  const season = data.season ?? lawn.season
+  for (const web of data.models.filter((x) => x.kind === 'race' && VENUE.test(x.id))) {
+    const m = { ...web, pieces: [...web.pieces] }
+    const scene = m.id.endsWith(':far') ? dressFar(data, m, season) : dressStrip(data, m, season)
+    m.id = m.id.replace('race:', 'race:scene-')
+    data.models.push(m)
+    if (scene) addScene(data, m.id, scene)
+  }
+}
+
+// Sculpted race scenery (props/sculpt.mjs Scene, in studs) as a race model, exactly as modelled.
+export function addScene(data, id, scene) {
+  const m = [1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1]
+  const pieces = scene.pieces().map((p) => {
+    data.geos.push({ type: 'BufferGeometry', params: {}, pos: p.pos, nrm: p.nrm, idx: p.idx, simple: true })
+    return { g: data.geos.length - 1, m, look: { c: p.c, o: p.o, mat: p.mat } }
+  })
+  const have = data.models.find((x) => x.id === id && x.kind === 'race')
+  if (have) have.pieces.push(...pieces)
+  else data.models.push({ id, kind: 'race', pieces })
+}
+
 function addSculpt(data, id, subs, colorOf) {
   const pos = [], nrm = [], col = [], idx = []
   for (const [key, sub] of Object.entries(subs)) {
