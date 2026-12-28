@@ -67,7 +67,7 @@ return function(test)
 			return if (fill - lo) / 4 < 0.5 then lo + 2 else fill + 2
 		end
 		local E = Island.terrainEdge()
-		local wet, close = 0, 0
+		local wet, close, shoal = 0, 0, 0
 		for x = E.x0, E.x1, 16 do
 			for z = E.z0, E.z1, 16 do
 				local h = Island.sample(x, z).h
@@ -75,6 +75,12 @@ return function(test)
 					wet += 1
 					h = math.min(h, Island.SHALLOW) -- (as server/Island.chunk)
 					assert(drawn(h) <= -3, `the sand at {x}, {z} is drawn in the water's surface`)
+					-- (Past the water's edge the voxel under the top one is water too, or Roblox speckles the
+					-- lagoon with foam.)
+					local out = -select(2, Island.natural(x, z))
+					if out > 26 and h > Island.LAGOON + 0.01 then
+						shoal += 1 -- (the dunes and the headland run out a little there)
+					end
 					if math.abs(drawn(h) - Island.SEA_BED) < 1 then
 						close += 1
 					end
@@ -82,6 +88,7 @@ return function(test)
 			end
 		end
 		assert(close / wet < 0.01, `{close} of {wet} columns of sea floor lie in the sheet`)
+		assert(shoal / wet < 0.02, `{shoal} of {wet} columns of the lagoon are shallow enough for foam`)
 		-- Every spot from the island out to the horizon has a sheet over it: the low one inside the
 		-- Terrain, the open sea outside; no two sheets lie together there.
 		local sheets = Island.seaSheets()

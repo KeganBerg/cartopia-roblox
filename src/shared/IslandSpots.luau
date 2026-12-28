@@ -726,9 +726,10 @@ local function seaStacks(F: Frame): Out
 		Kit.bench(out, e * 9, top, 106, 0)
 	end
 	-- The stacks out in the lagoon: towers of rock, grass and a palm or two on top, gulls.
-	local STACKS = { { -52, 215, 34, 22 }, { -14, 252, 50, 28 }, { 30, 226, 28, 18 }, { 66, 268, 40, 22 }, { 6, 290, 22, 16 } }
+	-- { u, v, its rock's top (world y), base }
+	local STACKS = { { -52, 215, 32.8, 22 }, { -14, 252, 47.6, 28 }, { 30, 226, 26.2, 18 }, { 66, 268, 37.8, 22 }, { 6, 290, 19.6, 16 } }
 	for i, s in STACKS do
-		local topY = rocks(out, F, s[1], s[2], s[3] + 2, s[4], 500 + i * 17, true)
+		local topY = rocks(out, F, s[1], s[2], s[3] - ground(F, s[1], s[2]), s[4], 500 + i * 17, true)
 		local w = s[4] * 0.55
 		Kit.box(out, "StackGrass", "Block", s[1], topY + 0.6, s[2], w, 1.2, w * 0.9, "#5f9e3a", "Grass", { lod = "both", ry = hash(i, 900) * math.pi })
 		Kit.palm(out, s[1] + 1, topY + 1, s[2] - 1, 9300 + i, hash(i, 2) * 6, 0.7)
@@ -745,7 +746,7 @@ local function seaStacks(F: Frame): Out
 			local a = b / 5 * math.pi * 2 + hash(i, b + 20)
 			local r = s[4] * 0.62
 			local bu, bv = s[1] + math.sin(a) * r, s[2] + math.cos(a) * r
-			local p = Kit.box(out, "RockBoulder", "Block", bu, ground(F, bu, bv) + 1.5, bv, 5 + 3 * hash(i, b), 4 + 5 * hash(i, b + 30), 4 + 3 * hash(i, b + 40), ROCK[(i + b) % #ROCK + 1], "Slate", { lod = "near" })
+			local p = Kit.box(out, "RockBoulder", "Block", bu, ground(F, bu, bv) + 2.8, bv, 5 + 3 * hash(i, b), 6.6 + 5 * hash(i, b + 30), 4 + 3 * hash(i, b + 40), ROCK[(i + b) % #ROCK + 1], "Slate", { lod = "near" })
 			p.ry = a
 			p.rz = (hash(i, b + 50) - 0.5) * 0.5
 		end
@@ -803,7 +804,7 @@ local function lighthousePoint(F: Frame): Out
 		local r = HEAD_R + 4 + 6 * hash(i, 41)
 		local bu, bv = cu + math.sin(a) * r, cv + math.cos(a) * r
 		local bg = ground(F, bu, bv) - 1.5
-		local h = 4 + 7 * hash(i, 42)
+		local h = 4 + 7 * hash(i, 42) + math.max(-2.6 - bg, 0) -- (from the lagoon's floor, their tops well out of it)
 		local p = Kit.box(out, "HeadlandBoulder", "Block", bu, bg + h / 2, bv, 6 + 6 * hash(i, 43), h, 5 + 5 * hash(i, 44), ROCK[(i + 2) % #ROCK + 1], "Slate", { lod = "both" })
 		p.ry = a + hash(i, 45)
 		p.rz = (hash(i, 46) - 0.5) * 0.4

@@ -163,7 +163,7 @@ DayNight.AIR = {
 	city = { density = 1.2 },
 	-- Mango Key by night: a band of deep blue air low over the sea. The baked night sky is black at
 	-- the horizon, and past the bright water that looked like a hole (Kegan, 2026-12-28).
-	island = { color = Color3.fromHex("#2f6f9c"), decay = Color3.fromHex("#1f4f78"), mix = 0.85, haze = 1.6, density = 1.6 },
+	island = { color = Color3.fromRGB(150, 190, 255), decay = Color3.fromRGB(150, 190, 255), mix = 1, haze = 0.5, density = 3.1 },
 	density = 0.08,
 }
 

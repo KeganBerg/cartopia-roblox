@@ -33,9 +33,11 @@ Island.BOX = { x0 = Island.X - 1300, x1 = Island.X + 1300, z0 = Island.Z - 1150,
 Island.CHUNK = 128 -- studs across a chunk of it, on a grid from the world's middle (server/Island)
 -- The sea's sheets (Island.seaSheets): under the Terrain's own water, and out past it.
 Island.SEA_BED = -12 -- the sheet's top under the Terrain's water
-Island.SEA_TOP = -1.2 -- the open sea's top, just over the Terrain's water (Roblox draws that about 2 studs down)
-Island.SEA_BLEND = { width = 128, steps = 8 } -- ... and it fades in over the Terrain's water this far in from its edge
-Island.SHALLOW = -3.5 -- the sea's sand is never drawn shallower than this: at -2 it lay in the water's own surface
+Island.SEA_TOP = 0.3 -- the open sea's top, just over the Terrain's water (so its fading strips aren't hidden under that)
+-- ... and it fades in over the Terrain's water, this far in from its edges (as far as the reef lets it)
+Island.SEA_BLEND = { x0 = 256, x1 = 136, z0 = 224, z1 = 176, steps = 12 }
+Island.SHALLOW = -3.5 -- the sea's sand at the water's edge, drawn no shallower
+Island.LAGOON = -6 -- ... and from a few steps out
 Island.SEA_UNDER = -4 -- the far slabs' top, under the open sea's tiles where they overlap
 Island.SEA_NEAR = 10240 -- the open sea is in plain tiles this far from the island's middle
 Island.SEA_FAR = 60000 -- and in four stretched slabs from there to the horizon
@@ -182,12 +184,14 @@ function Island.natural(x: number, z: number): (number, number)
 		-- The sea floor: a gentle slope off the beach, the lagoon's shallow sand out to the reef
 		-- (rippled), then down to the deep.
 		local t = -s
-		if t < 70 then
-			h = -t * 0.055
-		elseif t < 210 then
-			h = -3.85 - (t - 70) * 0.011 + (fbm(x / 40, z / 40, 51, 2) - 0.5) * 1.2
+		-- (Roblox draws foam on its water over every column whose ground comes within a voxel of the
+		-- top: with the sand at -4 the whole lagoon was speckled with it, flickering as it moved
+		-- (Kegan, 2026-12-28). So the sand drops to 6 studs a few steps out, and the foam stays at the
+		-- water's edge.)
+		if t < 210 then
+			h = lerp(-t * 0.055, Island.LAGOON - math.max(t - 26, 0) * 0.008 - fbm(x / 40, z / 40, 51, 2) * 0.7 * smooth(26, 70, t), smooth(14, 26, t))
 		else
-			local reefEdge = -3.85 - 140 * 0.011
+			local reefEdge = Island.LAGOON - 184 * 0.008 - 0.35
 			h = lerp(reefEdge, Island.DEEP, smooth(210, 300, t))
 		end
 	elseif s < Island.BEACH then
@@ -1485,14 +1489,18 @@ function Island.seaSheets(): { Sheet }
 	ring(tiles, E.x0, E.x1, E.z0, E.z1, Island.SEA_NEAR, Island.SEA_TOP)
 	-- (Frames inside one another, the outermost nearly solid.)
 	local B = Island.SEA_BLEND
-	local step = B.width / B.steps
+	local function inset(k: number): (number, number, number, number)
+		local f = k / B.steps
+		return E.x0 + B.x0 * f, E.x1 - B.x1 * f, E.z0 + B.z0 * f, E.z1 - B.z1 * f
+	end
 	for k = 1, B.steps do
-		local a, b = (k - 1) * step, k * step -- (in from the edge)
+		local ax0, ax1, az0, az1 = inset(k - 1)
+		local bx0, bx1, bz0, bz1 = inset(k)
 		local fade = smooth(0, B.steps + 1, k)
-		tiles(E.x0 + a, E.x0 + b, E.z0 + a, E.z1 - a, Island.SEA_TOP, fade)
-		tiles(E.x1 - b, E.x1 - a, E.z0 + a, E.z1 - a, Island.SEA_TOP, fade)
-		tiles(E.x0 + b, E.x1 - b, E.z0 + a, E.z0 + b, Island.SEA_TOP, fade)
-		tiles(E.x0 + b, E.x1 - b, E.z1 - b, E.z1 - a, Island.SEA_TOP, fade)
+		tiles(ax0, bx0, az0, az1, Island.SEA_TOP, fade)
+		tiles(bx1, ax1, az0, az1, Island.SEA_TOP, fade)
+		tiles(bx0, bx1, az0, bz0, Island.SEA_TOP, fade)
+		tiles(bx0, bx1, bz1, az1, Island.SEA_TOP, fade)
 	end
 	local N = Island.SEA_NEAR - 512
 	ring(function(x0, x1, z0, z1, top)
