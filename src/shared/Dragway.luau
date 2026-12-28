@@ -833,6 +833,16 @@ function Dragway.build(parent: Instance): Model
 	local topY = tiers * rise
 	slab(stand, "BackWalk", backU, G.u1, G.s0, G.s1, 0, topY, CONCRETE, { Material = M.Concrete })
 	slab(stand, "BackWall", G.u1 - 1.6, G.u1, G.s0, G.s1, topY, topY + 6, CONCRETE_DARK, { Material = M.Concrete })
+	-- Its outside, toward the car park (bare concrete, 400 studs of it, until 2026-12-28).
+	do
+		local StandBack = require(script.Parent:WaitForChild("StandBack")) :: any
+		StandBack.dress(detail, at(G.u1, 0, mid) * CFrame.Angles(0, math.pi / 2, 0), len, topY + 6, {
+			colour = NAVY,
+			trim = GOLD,
+			wall = CONCRETE,
+			names = { { a = -len / 4, w = 74, text = "CARTOPIA DRAGWAY" }, { a = len / 4, w = 74, text = "CARTOPIA DRAGWAY" } },
+		})
+	end
 	slab(stand, "FrontRail", G.u0 - 0.4, G.u0 + 0.4, G.s0, G.s1, 0, 3.4, STEEL, { Material = M.Metal })
 	local roofY = topY + 22
 	for k = 0, 8 do

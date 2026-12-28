@@ -451,6 +451,25 @@ function SoccerField.build(parent: Instance): Model
 		part("BoardLeg", Vector3.new(3, 58, 3), CFrame.new(cx + s * 40, top + 29, boardZ - 2.4), POST, { Material = M.Metal })
 	end
 	part("BoardFrame", Vector3.new(96, 30, 2), CFrame.new(cx, top + 58, boardZ - 0.6), GOLD, { Material = M.Metal, CastShadow = true })
+	-- Its back, seen from the road: a navy panel in the gold frame, steel ribs and rails over it,
+	-- and a walkway along its foot.
+	do
+		local bz = boardZ - 1.6
+		part("BoardBack", Vector3.new(93, 27, 0.3), CFrame.new(cx, top + 58, bz - 0.1), Color3.fromHex("#16234a"), { Material = M.Metal, CanCollide = false })
+		for k = -3, 3 do
+			part("BoardRib", Vector3.new(0.7, 27, 0.7), CFrame.new(cx + k * 13.3, top + 58, bz - 0.5), POST, { Material = M.Metal, CanCollide = false })
+		end
+		for _, y in { -8, 0, 8 } do
+			part("BoardRail", Vector3.new(93, 0.6, 0.5), CFrame.new(cx, top + 58 + y, bz - 0.4), POST, { Material = M.Metal, CanCollide = false })
+		end
+		part("BoardWalk", Vector3.new(94, 0.4, 3.6), CFrame.new(cx, top + 43.4, bz - 2), POST, { Material = M.DiamondPlate, CanCollide = false })
+		for _, y in { 1.6, 3.2 } do
+			part("BoardWalkRail", Vector3.new(94, 0.25, 0.25), CFrame.new(cx, top + 43.4 + y, bz - 3.7), POST, { Material = M.Metal, CanCollide = false })
+		end
+		for k = -4, 4 do
+			part("BoardWalkPost", Vector3.new(0.25, 3.3, 0.25), CFrame.new(cx + k * 11.7, top + 45.1, bz - 3.7), POST, { Material = M.Metal, CanCollide = false })
+		end
+	end
 	local board = part("Scoreboard", Vector3.new(92, 26, 2), CFrame.new(cx, top + 58, boardZ), Color3.fromHex("#101826"))
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Score"
@@ -499,6 +518,16 @@ function SoccerField.build(parent: Instance): Model
 		st.Parent = l
 		l.Parent = g
 		g.Parent = p
+	end
+	-- The big stand's outside, toward the road.
+	do
+		local StandBack = require(script.Parent:WaitForChild("StandBack")) :: any
+		StandBack.dress(m, CFrame.new(cx, top - 1, awayBack) * CFrame.Angles(0, math.pi, 0), AW.width - 16, AW.tiers * 3, {
+			colour = NAVY,
+			trim = GOLD,
+			wall = KERB,
+			names = { { a = -71, w = 42, text = "CAR SOCCER" }, { a = 71, w = 42, text = "CAR SOCCER" } },
+		})
 	end
 	local roofFront, roofBack = standZ + 5, awayBack - 1
 	local roofLen, roofZ = roofFront - roofBack, (roofFront + roofBack) / 2

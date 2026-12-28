@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local ModelShelf = require(script.Parent.ModelShelf)
+local Detail = require(script.Parent.Detail) :: any
 local data = require(Game.data) :: any
 local K = require(Game.kart) :: any
 local obstacles = require(Game.obstacles) :: any
@@ -629,46 +630,48 @@ local function trackside(into: Instance, t: any, sp: any)
 			boxAt(into, x, z, h, 0, 0.17 + r * 0.2, -r * 0.7, width, 0.35 + r * 0.4, 0.7, if r % 2 == 1 then "#cfd8dc" else "#b0bec5", { Name = "Stand" })
 		end
 		local roof = if k % 2 == 0 then "#1565c0" else "#c62828"
+		local seat = if k % 2 == 0 then "#1e6fd0" else "#d43a34"
 		for _, sd in { -1, 1 } do
 			boxAt(into, x, z, h, sd * (width / 2 - 0.1), 1.6 + rows * 0.2, -rows * 0.7 + 0.3, 0.12, 3.2 + rows * 0.4, 0.12, "#455a64", { Name = "Post" })
 		end
 		boxAt(into, x, z, h, 0, 3.3 + rows * 0.4, -rows * 0.35 + 0.2, width + 0.4, 0.15, rows * 0.7 + 0.6, roof, { Name = "Roof" })
-		-- The crowd: a fan in a bright top every half a unit or so along each row, painted on the
-		-- track side of one clear part a row (a part a fan was 300 parts a circuit).
+		-- Coloured benches with their backs along each row, a stair up each end and a rail in front.
+		for r = 0, rows - 1 do
+			local y = 0.345 + r * 0.4
+			boxAt(into, x, z, h, 0, y + 0.07, -r * 0.7 - 0.02, width - 1.6, 0.14, 0.3, seat, { Name = "Bench" })
+			boxAt(into, x, z, h, 0, y + 0.26, -r * 0.7 - 0.27, width - 1.6, 0.2, 0.06, seat, { Name = "BenchBack" })
+		end
+		boxAt(into, x, z, h, 0, 0.62, 0.42, width, 0.05, 0.05, "#455a64", { Name = "Rail" })
+		for q = 0, 7 do
+			boxAt(into, x, z, h, -width / 2 + 0.05 + q * (width - 0.1) / 7, 0.4, 0.42, 0.05, 0.45, 0.05, "#455a64", { Name = "Rail" })
+		end
+		boxAt(into, x, z, h, 0, rows * 0.2 + 0.35, -rows * 0.7 + 0.28, width, rows * 0.4 + 0.7, 0.08, "#263b5e", { Name = "StandBack" })
+		-- The crowd: a fan in a bright top along each row, built like the rest of the game's people
+		-- (shoulders, arms up on some, a head and hair); half as many on a phone. (They were flat
+		-- cut-outs until 2026-12-28.)
 		local rr = rand(41 + k)
 		local skins = { "#f1c9a5", "#d9a077", "#a86f4a", "#7a4b30" }
+		local hairs = { "#2b1b12", "#5a3a22", "#d9a441", "#1c1c1c", "#8a3b1e" }
 		local tops = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa", "#fb8c00", "#ffffff", "#00acc1" }
+		local lite = Detail.phone() or Detail.low()
 		for r = 0, rows - 1 do
-			local row = boxAt(into, x, z, h, 0, 0.35 + r * 0.4 + 0.25, -r * 0.7, width, 0.5, 0.22, "#ffffff", { Name = "Fans", Transparency = 1 })
-			local g = Instance.new("SurfaceGui")
-			g.Face = Enum.NormalId.Back -- +Z, toward the track
-			g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			g.PixelsPerStud = 10
-			g.ClipsDescendants = true
-			g:SetAttribute("Strip", 0)
-			for c = 0, math.floor(width / 0.55) - 1 do
-				if (c * 7 + r * 3) % 5 == 0 then
+			for c = 0, math.floor((width - 1.8) / 0.62) - 1 do
+				local top, skin, hair = tops[math.floor(rr() * #tops) + 1], skins[math.floor(rr() * #skins) + 1], hairs[math.floor(rr() * #hairs) + 1]
+				local tall, up = 0.9 + rr() * 0.2, rr() < 0.25
+				if (c * 7 + r * 3) % 5 == 0 or (lite and (c + r) % 2 == 0) then
 					continue
 				end
-				local lx = -width / 2 + 0.3 + c * 0.55 + (r % 2) * 0.2
-				-- A round head over rounded shoulders, at every height from child to grown-up. (The
-				-- face is seen from +Z, so its left is the part's -X.)
-				local top = tops[math.floor(rr() * #tops) + 1]
-				local tall = 0.82 + rr() * 0.18
-				for _, shape in { { 0.34, 0.62, 0.38, top, 0.35 }, { 0.2, 0, 0.42, skins[math.floor(rr() * #skins) + 1], 0.5 } } do
-					local f = Instance.new("Frame")
-					f.AnchorPoint = Vector2.new(0.5, 0)
-					f.Position = UDim2.fromScale(0.5 + lx / width, 1 - tall + shape[2] * tall * 0.7)
-					f.Size = UDim2.fromScale(shape[1] / width, if shape[2] > 0 then 1 else shape[3] * tall)
-					f.BorderSizePixel = 0
-					f.BackgroundColor3 = hex(shape[4])
-					local round = Instance.new("UICorner")
-					round.CornerRadius = UDim.new(shape[5], 0)
-					round.Parent = f
-					f.Parent = g
+				local lx = -width / 2 + 1.1 + c * 0.62 + (r % 2) * 0.2
+				local y, lz = 0.345 + r * 0.4 + 0.14, -r * 0.7 - 0.02
+				boxAt(into, x, z, h, lx, y + 0.17 * tall, lz, 0.25, 0.34 * tall, 0.16, top, { Name = "Fan" })
+				boxAt(into, x, z, h, lx, y + 0.45 * tall, lz + 0.01, 0.19, 0.19, 0.18, skin, { Name = "FanHead" })
+				boxAt(into, x, z, h, lx, y + 0.55 * tall, lz - 0.015, 0.21, 0.09, 0.2, hair, { Name = "FanHair" })
+				if not lite then
+					for _, sd in { -1, 1 } do
+						boxAt(into, x, z, h, lx + sd * 0.17, y + (if up then 0.46 else 0.2) * tall, lz + (if up then 0 else 0.03), 0.08, 0.3 * tall, 0.1, if up then skin else top, { Name = "FanArm" })
+					end
 				end
 			end
-			g.Parent = row
 		end
 	end
 	local i = 0
