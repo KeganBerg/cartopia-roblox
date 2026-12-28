@@ -163,5 +163,5 @@ export function ridge(sc, { r, deep, lo, hi, seed, foot, bands, flat = false, n 
     if (c === 0 || (flat && c < 3)) return `${mat}|${tint(foot)}`
     if (flat) return `Sandstone|${tint(bands[Math.min(bands.length - 1, c - 3) % bands.length])}`
     return `${mat}|${tint(bands[Math.min(bands.length - 1, Math.floor((Math.max(0, y + sink) / hi) * bands.length))])}`
-  }, 48)
+  }, flat ? 48 : 72)
 }
