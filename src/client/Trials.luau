@@ -381,9 +381,20 @@ local function showWait(e: any)
 	Ui.text({ Text = `🏁 {string.upper(r.name)}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(r.color), Parent = face })
 	Ui.text({ Text = if need == 1 then "WAITING FOR 1 DRIVER" else `WAITING FOR {need} DRIVERS`, TextSize = 26, Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 30), Stroke = 2, Shadow = 3, Parent = face })
 	Ui.text({ Text = `{e.have or 1}/{e.need or r.need} in the start box`, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 58), Size = UDim2.new(1, -16, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
-	Ui.text({ Text = `Race them {r.miles} miles. Best times go on the board.`, TextSize = 14, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 82), Size = UDim2.new(1, -16, 0, 20), TextColor3 = Color3.fromHex("#c6d7ee"), Parent = face })
+	local last = Ui.text({ Text = `Race them {r.miles} miles. Best times go on the board.`, TextSize = 14, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 82), Size = UDim2.new(1, -16, 0, 20), TextColor3 = Color3.fromHex("#c6d7ee"), Parent = face })
 	waitCard = shadow
 	waitRoute = e.route
+	-- Alone in the box: counts down to racing the clock instead.
+	local soloAt = e.soloAt
+	if type(soloAt) == "number" then
+		task.spawn(function()
+			while waitCard == shadow do
+				local left = math.max(0, math.ceil(soloAt - workspace:GetServerTimeNow()))
+				last.Text = `Or race the clock in {left}`
+				task.wait(0.2)
+			end
+		end)
+	end
 end
 
 local function stop()
@@ -442,14 +453,20 @@ local function showCard(e: any)
 	Ui.gradient("#2a3d6b", "#14213d").Parent = face
 	Ui.text({ Text = `{if e.race then "🏁" else "⏱"} {string.upper(r.name)}`, TextSize = 22, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 26), TextColor3 = Color3.fromHex(r.color), Stroke = 1.5, Parent = face })
 	Ui.text({ Text = TrialRoutes.format(e.ms), TextSize = 64, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 68), Stroke = 3, Shadow = 5, Parent = face })
-	local line = if e.race
+	-- (The street race with nobody else in it: a time, not a place.)
+	local solo = e.race and e.of == 1 and TrialRoutes.get(e.route) ~= nil
+	local line = if e.race and not solo
 		then `{PLACES[e.place] or `#{e.place}`} ({e.place} of {e.of or e.place})`
 		elseif e.first
 		then "🎉 Your first time on this route!"
 		elseif e.pb then "🎉 NEW PERSONAL BEST!"
 		else `Your best: {TrialRoutes.format(e.best or e.ms)}  (+{TrialRoutes.format(e.ms - (e.best or e.ms))})`
 	Ui.text({ Text = line, TextSize = 20, Position = UDim2.fromOffset(0, 112), Size = UDim2.new(1, 0, 0, 26), TextColor3 = if e.pb then Color3.fromHex("#7CFC6A") else Color3.fromHex("#c6d7ee"), Stroke = 1.5, Parent = face })
-	if e.race and e.allTime then
+	if solo then
+		if e.allPlace then
+			Ui.text({ Text = `#{e.allPlace} of all time!`, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
+		end
+	elseif e.race and e.allTime then
 		Ui.text({ Text = if e.first then "🎉 Your first time on the board!" elseif e.pb then "🎉 NEW PERSONAL BEST!" else `Your best: {TrialRoutes.format(e.best or e.ms)}`, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
 	elseif e.race then
 		Ui.text({ Text = if e.pb then "🎉 Your best time today!" else `Your best today: {TrialRoutes.format(e.best or e.ms)}`, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
@@ -457,7 +474,7 @@ local function showCard(e: any)
 		Ui.text({ Text = `#{e.place} of all time!`, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
 	end
 	local boards = Ui.new("Frame", { Position = UDim2.fromOffset(24, 166), Size = UDim2.new(1, -48, 0, 160), BackgroundTransparency = 1, Parent = face })
-	boardColumn(boards, if e.race then "THIS RACE" else "THIS SERVER", e.server or {}, 0)
+	boardColumn(boards, if solo then "THIS RUN" elseif e.race then "THIS RACE" else "THIS SERVER", e.server or {}, 0)
 	boardColumn(boards, if e.race and not e.allTime then "TODAY'S BEST" else "ALL TIME", e.all or {}, 216)
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(150, 40), Parent = face }, "OK", "green", closeCard)
 	card = shadow
