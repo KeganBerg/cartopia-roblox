@@ -75,6 +75,7 @@ local CLASS_OF_BODY = {
     tomorrow = "super",
     basilisk = "super",
     maelstrom = "super",
+    contraband = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

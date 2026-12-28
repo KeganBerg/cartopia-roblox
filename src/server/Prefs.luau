@@ -42,6 +42,11 @@ do
 	if Fathom.OPEN then
 		Prefs.FINDABLE.fathom = true
 	end
+	-- (And Blackgull Prison: shared/Blackgull.)
+	local Gull = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Blackgull")) else (require :: any)("../shared/Blackgull")) :: any
+	if Gull.OPEN then
+		Prefs.FINDABLE.blackgull = true
+	end
 end
 local function cleanFound(raw: any): { string }
 	local out = {}

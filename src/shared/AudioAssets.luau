@@ -963,5 +963,34 @@ return {
 				},
 			},
 		},
+		prison = {
+			id = 0,
+			regions = {
+				foghorn = {
+					start = 0.28,
+					length = 8.48,
+				},
+				["pipe-knock"] = {
+					start = 8.98,
+					length = 0.83,
+				},
+				["prison-gate"] = {
+					start = 10.03,
+					length = 1.38,
+				},
+				["prison-ratchet"] = {
+					start = 11.63,
+					length = 0.98,
+				},
+				["prison-spoon"] = {
+					start = 12.83,
+					length = 1.08,
+				},
+				["prison-start"] = {
+					start = 14.13,
+					length = 3.08,
+				},
+			},
+		},
 	},
 }

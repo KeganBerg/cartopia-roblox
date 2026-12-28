@@ -43,6 +43,8 @@ local WANT = {
 	manor = { car = "phantasm", aura = "poltergeist", coins = 600000, gems = 6000, luck = 2 },
 	-- The Temple of the Stone Serpent (Kegan's "Build it as planned", 2026-12-27 12:55 UTC).
 	stoneserpent = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000, luck = 2 },
+	-- Blackgull Prison (Kegan's "Build it as planned", 2026-12-27 23:07 UTC).
+	blackgull = if require("../src/shared/Blackgull").OPEN then { car = "contraband", aura = "searchlight", coins = 700000, gems = 7000, luck = 2 } else nil,
 }
 
 return function(test)

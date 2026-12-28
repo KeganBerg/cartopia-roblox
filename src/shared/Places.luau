@@ -903,6 +903,10 @@ end
 if shared("Fathom").OPEN then
 	table.insert(Places.RUMOURS, { id = "fathom", icon = "🐠", text = "Dockers hear dance music coming up through the Seaport's harbour floor" })
 end
+-- (Blackgull Prison out at sea, shared/Blackgull: the chained gate behind the north farms.)
+if shared("Blackgull").OPEN then
+	table.insert(Places.RUMOURS, { id = "blackgull", icon = "🔦", text = "Ironcrag's rangers hear a foghorn behind the northern cliffs, where no map shows any sea" })
+end
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
 -- Once a player has been inside a secret (server/Prefs.watchFound, Places.entered), the Warp menu
@@ -934,9 +938,12 @@ end
 if shared("Fathom").OPEN then
 	table.insert(Places.SECRETS, { id = "fathom", name = "Fathom", sub = "The road tunnel in the Seaport's harbour", icon = "🐠" })
 end
+if shared("Blackgull").OPEN then
+	table.insert(Places.SECRETS, { id = "blackgull", name = "Blackgull Prison", sub = "The landing behind the northern cliffs", icon = "🔦" })
+end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -973,6 +980,10 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		return shared("Past").near(x, z)
 	elseif id == "fathom" then
 		return shared("Fathom").near(x, z)
+	elseif id == "blackgull" then
+		-- (Found once you set out along the low tide road, not from the landing.)
+		local Gull = shared("Blackgull")
+		return Gull.OPEN and ((z < Gull.LANDING.z - 60 and Gull.near(x, z)) or (y < -80 and Gull.onIsland(x, z)))
 	elseif id == "manor" then
 		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
 		return shared("MansionRooms").indoors(x, y, z)
@@ -1015,6 +1026,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 		or shared("CliffLab").inside(x, y, z)
 		or shared("SerpentRooms").where(x, y, z) ~= nil
 		or shared("StationRooms").where(x, y, z) ~= nil
+		or (y < -60 and shared("Blackgull").OPEN and shared("PrisonDeep").where(x, y, z) ~= nil)
 		or Landscape.inTunnel(x, y, z)
 end
 
@@ -1091,6 +1103,10 @@ function Places.secretSpot(id: string): { [string]: number }?
 		local d = math.sqrt((x2 - x) ^ 2 + (z2 - z) ^ 2)
 		local dx, dz = (x2 - x) / d, (z2 - z) / d
 		return { x = x, y = R.Y, z = z, lx = x + dx * 20, lz = z + dz * 20, drive = 1, dx = dx, dz = dz }
+	elseif id == "blackgull" then
+		-- On the landing, by the tide clock, facing the island.
+		local L = shared("Blackgull").LANDING
+		return { x = L.x, y = shared("Blackgull").LAND_Y, z = L.z, lx = L.x, lz = L.z - 20 }
 	elseif id == "manor" then
 		-- Outside the chained gates, by Old Mortimer, facing the house.
 		local g = shared("Mansion").GATE_SPOT

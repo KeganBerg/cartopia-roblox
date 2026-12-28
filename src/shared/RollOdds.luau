@@ -162,6 +162,7 @@ RollOdds.AURA_NAMES = {
 	nightsignal = "Night Signal",
 	freefall = "Free Fall",
 	emeraldcoil = "Emerald Coil",
+	searchlight = "Searchlight",
 	undertow = "Undertow",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
@@ -362,6 +363,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "freefall", name = "Free Fall", x = 0, color = "#a970ff", luck = 1.9, secret = true, cars = { "freefall" } },
 	-- The Temple of the Stone Serpent's (Kegan approved the plan 2026-12-27, "Build it as planned": x2).
 	{ id = "emeraldcoil", name = "Emerald Coil", x = 0, color = "#23d98a", luck = 2, secret = true, cars = { "emeraldcoil" } },
+	-- Blackgull Prison's (shared/SideQuests "blackgull"): the Contraband driven home.
+	{ id = "searchlight", name = "Searchlight", x = 0, color = "#ffe08a", luck = 2, secret = true, cars = { "searchlight" } },
 	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan
 	-- approved x1.5 with the fishing plan, 2026-12-24).
 	{ id = "undertow", name = "Undertow", x = 0, color = "#1f8fd6", luck = 1.5, secret = true, cars = { "undertow" } },
