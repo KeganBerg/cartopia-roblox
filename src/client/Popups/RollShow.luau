@@ -485,7 +485,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			end
 			-- It goes: the halves come at you, turning, out past the edges of the screen.
 			for i, f in flying do
-				local k = if shut then 0 else clamp01(since / (0.62 + 0.25 * scatter(i, 3)))
+				local k = if shut then 0 else math.clamp(since / (0.62 + 0.25 * scatter(i, 3)), 0.002, 1)
 				local side = if i % 2 == 1 then -1 else 1
 				local y0 = sectionY((i + 1) // 2) -- (left half, right half, section by section)
 				local far = k * (0.55 + 0.45 * k)

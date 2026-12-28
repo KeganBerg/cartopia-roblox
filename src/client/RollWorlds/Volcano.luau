@@ -125,7 +125,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			local size = 1.2 + 3 * hash(i * 20 + j, 41)
 			list[j] = part("Block", v(size, size * 1.7, size), AWAY, LAVA[j % 4 + 1], "neon")
 		end
-		table.insert(jets, { k = i, s = 90 + (i - 1) * (stop - 120) / (if low then 6 else 12), side = if i % 2 == 0 then 1 else -1, parts = list, puff = b.puff("glow", AWAY, 90, 120, hex("#ff8a30"), 0.4) })
+		table.insert(jets, { k = i, s = 90 + (i - 1) * (stop - 120) / (if low then 6 else 12), side = if i % 2 == 0 then 1 else -1, parts = list, puff = b.puff("glow", AWAY, 64, 120, hex("#ff8a30"), 0.4) })
 	end
 
 	-- ── The mountain ──
@@ -268,7 +268,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 				local y = LAKE + rise * loop * 1.9 - 78 * loop * loop
 				m.move(p, CFrame.new(foot.X, y, foot.Z) * foot.Rotation * CFrame.new((hash(q.k * 20 + j, 92) - 0.4) * 30 * loop * q.side, 0, (hash(q.k * 20 + j, 93) - 0.5) * 34 * loop) * CFrame.Angles(t * 5 + j, j, t * 4))
 			end
-			m.move(q.puff.part, if up then CFrame.new(foot.X, LAKE + 34, foot.Z) else AWAY)
+			m.move(q.puff.part, if up then CFrame.new((foot * CFrame.new(q.side * 23, 0, 0)).X, LAKE + 40, (foot * CFrame.new(q.side * 23, 0, 0)).Z) else AWAY)
 			q.puff.img.ImageTransparency = 1 - 0.55 * seg(k, 0, 0.25) * (1 - seg(k, 1.4, 2.4))
 		end
 		-- The mountain: smoking all the way, shaking at the last, and then it goes.
@@ -362,7 +362,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			if not (m.due(q.k)) then
 				continue
 			end
-			m.move(q.q.part, CFrame.new(Kit.air(q.k + 400, eye, t, v(12, 6, 0), v(190, 50, 290), 40)))
+			m.move(q.q.part, CFrame.new(Kit.air(q.k + 400, eye, t, v(12, 6, 0), v(190, 36, 290), 40) + v(0, 30, 0)))
 			q.q.img.ImageTransparency = 0.66 + 0.2 * seg(since, -0.2, 0.4)
 		end
 	end

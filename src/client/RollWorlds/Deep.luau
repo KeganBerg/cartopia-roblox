@@ -186,7 +186,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 		end
 	end)
 	for i = 1, if low then 5 else 12 do
-		local at = path.flat(run * i / 12) * CFrame.new((hash(i, 51) - 0.5) * 240, 90, -30) * CFrame.Angles(0.1, 0, 0.3 * (hash(i, 52) - 0.5))
+		local at = path.flat(run * i / 12) * CFrame.new((if i % 2 == 0 then 1 else -1) * (84 + 60 * hash(i, 51)), 90, -30) * CFrame.Angles(0.1, 0, 0.3 * (hash(i, 52) - 0.5))
 		b.puff("towerbeam", at, 46 + 30 * hash(i, 53), 240, hex("#a8fff4"), 0.66)
 	end
 	local bubbles: { BasePart } = {}

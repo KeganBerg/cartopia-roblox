@@ -44,7 +44,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 				b.glows(part("Block", v(0.9, 0.9, 0.9), at * CFrame.new(side * 21.4, 9.3, 0), "#ffffff", "neon"))
 			end
 		end
-		part("Block", v(60, 40, 24), at * CFrame.new(8, -21.5, 0), STONE[i % 4 + 1], "slate")
+		part("Block", v(60, 40, 24), at * CFrame.new(8, -26, 0), STONE[i % 4 + 1], "slate")
 		local wall = at * CFrame.new(44 + 6 * hash(i, 11), 16 + 10 * hash(i, 12), 0)
 		Kit.rock(b, wall, v(30, 64 + 26 * hash(i, 13), 27), STONE[(i * 3) % 4 + 1], i + 50)
 		part("Block", v(20, 5, 22), wall * CFrame.new(-7, 34 + 12 * hash(i, 13), 0) * CFrame.Angles(0, 0.2, 0.3), SNOW[i % 4 + 1], "plastic")
@@ -121,7 +121,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			part("Block", v(size * 0.6, size * 0.6, size * 1.3), CFrame.Angles(0.4, 0.9, 0.2), STONE[i % 4 + 1], "slate")
 		end)
 		-- (Timed to the camera: over the road a moment before it gets there, or as it's gone by.)
-		table.insert(lumps, { g = g, s = s, at = 0.16 + 0.34 * hash(i, 62), k = i, size = size, dust = b.puff("stormpuff", CFrame.new(0, -900, 0), size * 3.6, size * 2.8, hex("#eef5ff"), 0.4) })
+		table.insert(lumps, { g = g, s = s, at = 0.16 + 0.34 * hash(i, 62), k = i, size = size, dust = b.puff("stormpuff", CFrame.new(0, -900, 0), size * 3.2, size * 2.2, hex("#eef5ff"), 0.4) })
 	end
 
 	-- ── Over the edge: the valley, the frozen lake and the palace ──
@@ -243,7 +243,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 				local y = if x > 24 then (x - 24) * 1.35 else (if x > -26 then 11 * math.abs(math.sin((x - 24) / 50 * math.pi)) else -(((-26 - x) / 8) ^ 2))
 				local here = path.flat(q.s) * CFrame.new(x, y + q.size * 0.55, 0)
 				m.carry(q.g, here * CFrame.Angles(0.3 * q.k, 0, k * 13))
-				m.move(q.dust.part, path.flat(q.s) * CFrame.new(x + 7, y + 3, 1))
+				m.move(q.dust.part, path.flat(q.s) * CFrame.new(x + 7, y + 2 + q.size * 1.05, 1))
 				q.dust.img.ImageTransparency = 0.35 + 0.4 * k
 			end
 		end
@@ -272,7 +272,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			if not (m.due(q.k)) then
 				continue
 			end
-			m.move(q.p.part, CFrame.new(Kit.air(q.k + 400, eye, t, v(-60, -4, 30), v(150, 40, 260), 34)))
+			m.move(q.p.part, CFrame.new(Kit.air(q.k + 400, eye, t, v(-60, -4, 30), v(150, 30, 260), 34) + v(0, 24, 0)))
 			q.p.img.ImageTransparency = 0.6 + 0.4 * seg(m.since, -0.35, 0.3)
 		end
 	end

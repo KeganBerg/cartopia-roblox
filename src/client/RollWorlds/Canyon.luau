@@ -336,7 +336,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			if not (m.due(q.k)) then
 				continue
 			end
-			m.move(q.q.part, CFrame.new(Kit.air(q.k + 400, eye, t, v(-60, 0, 20), v(170, 36, 280), 36)))
+			m.move(q.q.part, CFrame.new(Kit.air(q.k + 400, eye, t, v(-60, 0, 20), v(170, 30, 280), 36) + v(0, 22, 0)))
 			q.q.img.ImageTransparency = 0.62 + 0.24 * seg(m.since, -0.2, 0.5)
 		end
 	end
