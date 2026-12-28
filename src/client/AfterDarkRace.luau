@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AD = require(Shared:WaitForChild("AfterDark")) :: any
 local ADR = require(Shared:WaitForChild("AfterDarkRace")) :: any
 local SR = require(Shared:WaitForChild("StoryRace")) :: any
+local RivalDriver = require(Shared:WaitForChild("RivalDriver"))
 local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -62,9 +63,10 @@ local function format(ms: number): string
 end
 
 -- The game's car models face +z: turned round from lookAt's -z (as client/StoryRace's).
-local function carCf(x: number, y: number, z: number, dx: number, dz: number): CFrame
+local function carCf(x: number, y: number, z: number, dx: number, dz: number, slope: number?, body: any?): CFrame
 	local p = Vector3.new(x, y, z)
-	return CFrame.lookAt(p, p + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, math.pi, 0)
+	local lean = if body then CFrame.Angles(body.pitch, 0, body.roll) else CFrame.identity
+	return CFrame.lookAt(p, p + Vector3.new(dx, slope or 0, dz)) * lean * CFrame.Angles(0, math.pi, 0)
 end
 
 local folder: Folder? = nil
@@ -165,7 +167,7 @@ end
 
 -- ---- The race -------------------------------------------------------------------------------------
 
-local race: { id: string, goAt: number, went: boolean, ended: number? }? = nil
+local race: { id: string, goAt: number, went: boolean, ended: number?, body: any?, flow: ((number, number) -> number)? }? = nil
 local card: Frame? = nil
 
 local function closeCard()
@@ -369,13 +371,17 @@ function Race.start()
 				local car = getRival(rc.id)
 				if car then
 					setPrompt(false)
-					local x, y, z, dx, dz = SR.at(r, math.min(math.max(t, 0), r.time))
+					local flow = rc.flow or RivalDriver.clock()
+					rc.flow = flow
+					local x, y, z, dx, dz, slope, speed, pull = SR.at(r, flow(t, dt))
+					rc.body = rc.body or { pitch = 0, roll = 0 }
+					RivalDriver.lean(rc.body, math.atan2(dz, dx), speed, pull, dt)
 					-- (A lane beside the line, on the side they waited, so they never sit in your
 					-- camera: shared/StoryRace.at brings them out from where they waited onto the
 					-- line; this eases them over beside it in the first 3 s.)
 					local k = math.clamp(t / 3, 0, 1)
 					local off = SIDE * (if (r.carSide or 1) < 0 then -1 else 1) * k * k * (3 - 2 * k)
-					local at = carCf(x + dz * off, y, z - dx * off, dx, dz)
+					local at = carCf(x + dz * off, y, z - dx * off, dx, dz, slope, rc.body)
 					car:PivotTo(at)
 					Wheels.roll(car, car:GetAttribute("WheelsOf") :: string?, at, dt)
 				end
