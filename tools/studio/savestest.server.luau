@@ -73,9 +73,19 @@ if job == NewSaves.STUDIO_JOB then
 	check(false, "the build still uses the Studio job, so locks can't be tested")
 end
 
+-- The short run (savesbuild.py ... quick): a saved town made here, then only a join while reads fail,
+-- one while an old build's server is still saving, and one with every read slow.
+local QUICK = false
+local p, open, secs
+if QUICK then
+	towns:open(-999, nil)
+	store.data.town = { save = store.copy(towns:save(-999)), version = 1, receipts = {}, seen = os.time() - 60 }
+	store.data.town.save.coins = 777777
+	towns:close(-999)
+else
 -- 1. A new player, then a normal leave.
-local p = nextClient("1 of 5, a new player")
-local open, secs = untilOpen(p, 60)
+p = nextClient("1 of 5, a new player")
+open, secs = untilOpen(p, 60)
 check(open, string.format("1 new player's town opened after %.1fs", secs))
 waitFor(function() return p:GetAttribute("TownReady") end, 60)
 check(p:GetAttribute("TownReady") == true, string.format("1 town drawn after %.1fs", os.clock() - joinAt))
@@ -108,6 +118,7 @@ towns:_with(p.UserId, function(s) require(game.ReplicatedStorage.Shared.Game.sto
 untilLeft("2, saving is down for a minute from now")
 local ok, took = waitFor(function() return rec().lock == nil end, 125)
 check(ok and rec().save.coins >= lastCoins + 5000, string.format("3 left in an outage: the last save landed after %.0fs with the newest coins", took))
+end
 
 -- 3. Saving is down for the whole join.
 local before
@@ -119,9 +130,7 @@ check(not open and not p.Parent, "4 load failed: kicked, no town opened")
 store.down = false
 task.wait(3)
 check(game:GetService("HttpService"):JSONEncode(rec()) == before, "4 their save is exactly as it was, no new town over it")
-if not left then
-	untilLeft("3")
-end
+untilLeft("3")
 
 -- 4. An old build's server still has them, saves twice and then lets go.
 local a, was = old("old-server"), p.UserId
@@ -161,6 +170,21 @@ for k in now do
 end
 check(back.coins >= 999999 and #back.cars == #now.cars, `6 going back: the old build opens it, {same} fields there`)
 store.data.town.lock = nil
+
+-- Every read and write takes 8 seconds.
+if QUICK then
+	store.latency = 8
+	p = nextClient("slow reads")
+	open, secs = untilOpen(p, 90)
+	check(open and secs >= 7.5 and secs < 20, string.format("S slow read: the town opened after %.1fs", secs))
+	check(open and towns:save(p.UserId).coins >= 999999 and #towns:save(p.UserId).cars == #now.cars, "S slow read: it's their own town")
+	untilLeft("slow reads")
+	waitFor(function() return rec().lock == nil end, 40)
+	check(rec().lock == nil and rec().save.coins >= 999999, "S slow read: left, saved and lock let go")
+	say(if bad == 0 then "ALL PASSED" else `{bad} FAILED`)
+	say("NEXT: stop the server")
+	return
+end
 
 -- 5. The server closes with a player in it.
 p = nextClient("5 of 5, a normal rejoin")
