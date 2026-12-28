@@ -1,6 +1,6 @@
 --!nocheck
 -- Every kart in a race turns its wheels (Kegan, 2026-12-28: "Wheels aren't spinning"): the player's
--- and the rivals', at the speed they're going, in every mode that draws karts, and the arcade's cars.
+-- and the rivals', at the speed they're going, in every mode that draws karts, the arcade's cars, and the ones pulling into the town's shops.
 --
 --   rojo build -o build/place.rbxl && lune run tools/emulate/racewheels.luau build/place.rbxl
 --
@@ -137,6 +137,109 @@ for _, id in ids do
 		StarKit.place(star, cf)
 		return star
 	end)
+end
+
+-- The town's shops (client/Centres/Kit): a car growing into view as it pulls in, then rolling at
+-- full size, then backing out; then the garage's own customer, in to its lift and back out.
+do
+	local Shop = emu.require(client.Centres.Kit)
+	local function pieceOf(model, id)
+		for _, n in Catalog.WHEELS[id] or {} do
+			local p = model:FindFirstChild(tostring(n))
+			if p then
+				return p
+			end
+		end
+		return nil
+	end
+	-- How far the wheel turned (forwards is positive) between two of its places in the car.
+	local function turn(a, b)
+		local v = (b * a:Inverse()).UpVector
+		return math.atan2(v.Z, v.Y)
+	end
+	local tried = 0
+	for i = 1, 30 do
+		local car = Shop.car(folder, i)
+		local piece = car and pieceOf(car.model, car.id)
+		if not piece then
+			continue
+		end
+		tried += 1
+		local z, was, rolled, want = 0, nil, 0, 0
+		local hub
+		for n = 1, 90 do
+			local step = if n <= 60 then 0.1 else -0.1
+			local show = math.min(1, n / 20)
+			z += step
+			local cf = CFrame.new(3, 5, z)
+			local list, cfs = {}, {}
+			Shop.place(car, cf, show, list, cfs)
+			for j, p in list do
+				p.CFrame = cfs[j]
+			end
+			local now = cf:ToObjectSpace(piece.CFrame)
+			if was then
+				rolled += turn(was, now)
+				want += step / (car.rig.radius * show)
+			end
+			if n == 20 then
+				hub = now.Position
+			elseif n > 20 and (now.Position - hub).Magnitude > car.rig.radius * 0.24 then
+				print(`shop car {car.id}: its wheel came off its hub`)
+				bad += 1
+				break
+			end
+			was = now
+		end
+		if math.abs(rolled - want) > 0.05 then
+			print(`shop car {car.id}: its wheels turned {string.format("%.2f", rolled)} rad, not {string.format("%.2f", want)}`)
+			bad += 1
+		end
+	end
+	assert(tried >= 10, `only {tried} shop cars with wheels to try`)
+
+	local BizGarage = emu.require(client.BizGarage)
+	local seen = 0
+	for seed = 1, 6 do
+		local pl = { frame = CFrame.new(0, 0, 500), spot = { seed = seed } }
+		BizGarage.build(pl, { name = "Torque Town" }, folder, true)
+		BizGarage.update(pl, { open = true, order = { "wing" }, waiting = 1 })
+		local g = pl.garage
+		local function drive(seconds)
+			local far, spun, was, at = 0, 0, nil, nil
+			for _ = 1, seconds * 30 do
+				BizGarage.step(pl, 0, 1 / 30)
+				local piece = g.car and pieceOf(g.car.model, g.car.id)
+				if not piece then
+					was = nil
+					continue
+				end
+				local cf = g.car.model:GetPivot()
+				local now = cf:ToObjectSpace(piece.CFrame)
+				if was then
+					far += cf:ToObjectSpace(at).Position.Z * -1
+					spun += turn(was, now)
+				end
+				was, at = now, cf
+			end
+			return far, spun
+		end
+		if pieceOf(g.car.model, g.car.id) then
+			seen += 1
+			local id = g.car.id
+			local far, spun = drive(5)
+			BizGarage.update(pl, { open = true, order = {}, waiting = 0 })
+			local back, unspun = drive(6)
+			if seen == 1 then
+				print(`garage {id}: in {string.format("%.1f", far)} studs, wheels {string.format("%.1f", spun)} rad; out {string.format("%.1f", back)}, {string.format("%.1f", unspun)}`)
+			end
+			if far < 5 or spun < 1 or back > -5 or unspun > -1 then
+				print(`garage {id}: its wheels don't turn with it`)
+				bad += 1
+			end
+		end
+	end
+	assert(seen > 0, "no garage car with wheels to try")
 end
 
 -- A real kart race (client/KartRun), the player's kart on the AI's line: every kart in the field.
