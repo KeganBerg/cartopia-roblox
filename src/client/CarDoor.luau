@@ -36,6 +36,13 @@ type Open = {
 
 local CarDoor = {}
 
+-- A latch letting go, and the soft thump of the door meeting its frame: quiet, under everything else.
+local function sound(speed: number, volume: number)
+	pcall(function()
+		(require(script.Parent.Sounds.Sfx) :: any).play("rescue-clunk", { speed = speed, volume = volume })
+	end)
+end
+
 -- Called as the door shuts (client/CarDrive rocks the car).
 CarDoor.onShut = nil :: ((side: number) -> ())?
 
@@ -326,6 +333,7 @@ local function step(dt: number)
 	if shut then
 		local side = o.entry.side
 		drop()
+		sound(0.95, 0.3)
 		if CarDoor.onShut then
 			CarDoor.onShut(side)
 		end
@@ -354,6 +362,7 @@ function CarDoor.open(car: Model, id: any)
 	end
 	now = o
 	lastSide = entry.side
+	sound(1.8, 0.14)
 	Swing.open(o.swing)
 	draw(o)
 	folder.Parent = workspace
