@@ -59,13 +59,15 @@ if string.find(args[3], ",") then
 		cart = { g.edges[e], tonumber(s) }
 	end
 else
-	cart = { g.edges[args[3]], tonumber(args[4]) }
+	cart = { if id == "deep" then Track.DEEP[args[3]] else g.edges[args[3]], tonumber(args[4]) }
 end
 local at
 if cart then
 	local u, y, v, yaw, climb = Track.at(cart[1], cart[2])
 	at = CFrame.new(u, y + 0.97, v) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(climb, 0, 0)
-	if not eye then
+	if not eye and id == "deep" then
+		eye, look = Vector3.new(0, 14, 40), Vector3.new(0, 5.5, -26)
+	elseif not eye then
 		eye = (at * CFrame.new(0, 11, 17)).Position
 		look = (at * CFrame.new(0, 3, -22)).Position
 	end
@@ -93,6 +95,28 @@ if g then
 		if e.L then
 			local u, y, v, yaw = Track.at(e, e.len - 4)
 			add(Kit.arrow(), CFrame.new(u, y + 13, v) * CFrame.Angles(0, yaw, 0))
+		end
+	end
+end
+local DeepM = emu.require(S.MineDeep)
+if id == "deep" then
+	add(DeepM.fork(Mine.fork(tonumber(process.env.UID) or 7, tonumber(process.env.SEED) or 3, tonumber(process.env.N) or 7)), CFrame.identity)
+elseif id == "car" then
+	local order, level = Mine.pile(7)
+	add(DeepM.rests(order, level), CFrame.identity)
+	for _, i in order do
+		local u, y, v, turn = DeepM.beamAt(i, level[i])
+		add(DeepM.beam(i), CFrame.new(u, y, v) * CFrame.Angles(0, turn, 0))
+	end
+elseif id == "climb" then
+	local k0 = math.floor(cart[2] / DeepM.CHUNK) + 1
+	for k = math.max(1, k0 - 2), math.min(DeepM.CHUNKS, k0 + 10) do
+		add(DeepM.chunk(k), CFrame.identity)
+	end
+	for _, q in Track.CLIMB.edges.up.things do
+		if q.k == "split" then
+			local u, y, v, yaw = Track.at(Track.CLIMB.edges.up, q.s)
+			add(DeepM.split("L"), CFrame.new(u, y, v) * CFrame.Angles(0, yaw, 0))
 		end
 	end
 end

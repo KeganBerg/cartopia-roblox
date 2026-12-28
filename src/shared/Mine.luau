@@ -47,7 +47,7 @@ Mine.ROOMS = {
 	mill = { x = -6105, y = -190, z = -870, hu = 184, hv = 97, low = -10, high = 62, name = "Stamp Mill", sub = "The hammers never stopped", icon = "🔨", colour = "#ff8a3d" },
 	sump = { x = -6167, y = -230, z = -1508, hu = 118, hv = 168, low = -16, high = 62, name = "The Sump", sub = "Hop where the track is gone", icon = "💧", colour = "#3fe0a0" },
 	black = { x = -6105, y = -290, z = -1790, hu = 182, hv = 78, low = -10, high = 54, name = "Blackdamp", sub = "Trust the canary", icon = "🦇", colour = "#4fa8ff" },
-	deep = { x = -6137, y = -350, z = -1960, hu = 74, hv = 74, low = -10, high = 48, name = "The Deep Line", sub = "Eight forks, and the signs disagree", icon = "📖", colour = "#ffe9c9" },
+	deep = { x = -6137, y = -350, z = -1960, hu = 72, hv = 51, low = -10, high = 44, name = "The Deep Line", sub = "Eight forks, and the signs disagree", icon = "📖", colour = "#ffe9c9" },
 	car = { x = -5936, y = -390, z = -1960, hu = 62, hv = 58, low = -10, high = 52, name = "Birdie's Workshop", sub = "Something copper is under the beams", icon = "💎", colour = "#ff9be6" },
 	climb = { x = -6090, y = -384, z = -1400, hu = 150, hv = 580, low = -20, high = 372, name = "The Ride Out", sub = "Don't look back", icon = "💥", colour = "#ffe08a" },
 } :: { [string]: Room }
@@ -84,7 +84,7 @@ Mine.LOOKS = {
 	mill = { ambient = "#8a6a52", fog = "#24150c" },
 	sump = { ambient = "#5f8580", fog = "#0d2224" },
 	black = { ambient = "#343c50", fog = "#07090f" },
-	deep = { ambient = "#76696c", fog = "#171015" },
+	deep = { ambient = "#94868a", fog = "#171015" },
 	car = { ambient = "#8a707c", fog = "#20141c" },
 	climb = { ambient = "#7a6455", fog = "#1b120d" },
 } :: { [string]: { ambient: string, fog: string } }

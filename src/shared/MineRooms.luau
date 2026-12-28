@@ -610,6 +610,9 @@ builders.sump = function()
 		box(list, "WheelBearing", "Block", 0, 0, b * 5.4, 3, 3, 2, Kit.IRON, "Metal", { lod = "near" })
 		box(list, "WheelTie", "Block", 0, -9, b * 5.4, 9, 1, 1, Kit.WOOD, "Wood", { lod = "near" })
 	end
+	for _, b in { -1, 1 } do
+		box(list, "FlumeLeg", "Block", W.side * 21, -1, b * 3, 1.3, 40, 1.3, Kit.WOOD2, "Wood", { lod = "both" })
+	end
 	-- (Its flume, spilling onto the paddles.)
 	box(list, "Flume", "Block", W.side * 12, 19, 0, 22, 0.8, 6, Kit.WOOD, "WoodPlanks", { lod = "near", rz = -W.side * -0.08 })
 	for _, b in { -1, 1 } do
@@ -720,7 +723,8 @@ end
 
 -- (Each room's pieces are worked out as they're asked for and not kept: they're only needed once.)
 function Rooms.pieces(id: string): Out
-	return builders[id]()
+	local b = builders[id]
+	return if b then b() else shared("MineDeep").pieces(id)
 end
 
 return Rooms

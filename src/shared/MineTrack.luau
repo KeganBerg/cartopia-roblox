@@ -230,6 +230,23 @@ Track.GALLERIES = {
 	}),
 } :: { [string]: Gallery }
 
+-- ---- The Deep Line --------------------------------------------------------------------------------------------------
+
+-- One chamber, dressed afresh for each fork (shared/MineDeep): the way in, and three tracks out of it.
+do
+	local function line(id: string, a: Node, via: { { number } }, b: Node): Edge
+		local pts, len = Track.curve(a, via, b)
+		return { id = id, len = len, line = pts, step = STEP, ways = ways(a, b), things = {} } :: any
+	end
+	local K = { 0, 0, 18, 0, -1 }
+	Track.DEEP = {
+		stem = line("stem", { 0, 0, 48, 0, -1 }, {}, K),
+		line("1", K, { { -11, 0, -4 }, { -29, 0, -20 } }, { -38, 0, -44, -0.14, -1 }),
+		line("2", K, {}, { 0, 0, -46, 0, -1 }),
+		line("3", K, { { 11, 0, -4 }, { 29, 0, -20 } }, { 38, 0, -44, 0.14, -1 }),
+	} :: any
+end
+
 -- ---- The ride out ---------------------------------------------------------------------------------------------------
 
 -- One long climb, three times the length of the mountain: a fork (`side` is the good way), gaps, and

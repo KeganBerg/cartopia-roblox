@@ -179,13 +179,13 @@ function Kit.cave(out: Out, c: Cave, points: { { number } }, mouths: { { number 
 	local cell = c.cell or 24
 	local n = 0
 	local mat = "Slate"
-	local function near(u: number, y: number, v: number): boolean
+	-- (How far from the nearest tunnel's middle.)
+	local function near(u: number, y: number, v: number): number
+		local best = math.huge
 		for _, m in mouths do
-			if (u - m[1]) ^ 2 + (y - m[2] - 7) ^ 2 + (v - m[3]) ^ 2 < 17 ^ 2 then
-				return true
-			end
+			best = math.min(best, math.sqrt((u - m[1]) ^ 2 + (y - m[2] - 7) ^ 2 + (v - m[3]) ^ 2))
 		end
-		return false
+		return best
 	end
 	local function lay(a: number, h: number, w: number, tall: number)
 		n += 1
@@ -201,9 +201,12 @@ function Kit.cave(out: Out, c: Cave, points: { { number } }, mouths: { { number 
 			X = { -X[1], -X[2], -X[3] }
 		end
 		Y = cross(Z, X)
-		if near(u, y, v) then
+		-- (Cut down by a tunnel, so none hangs across it.)
+		local room = (near(u, y, v) - 11) * 1.35
+		if room < 9 then
 			return
 		end
+		w, tall = math.min(w, room / 1.4), math.min(tall, room / 1.4)
 		local push = (hash(seed, 1) - 0.45) * 6
 		local col = c.rock[math.floor(hash(seed, 2) * #c.rock) + 1]
 		slab(out, "Rock", { u + Z[1] * push, y + Z[2] * push, v + Z[3] * push }, X, Y, Z, w * (1.34 + 0.2 * hash(seed, 3)), tall * (1.34 + 0.2 * hash(seed, 4)), 9 + 4 * hash(seed, 5), col, mat, seed, 0.5, { lod = "both" })
@@ -213,7 +216,7 @@ function Kit.cave(out: Out, c: Cave, points: { { number } }, mouths: { { number 
 			local da, db = (hash(seed, 10 + k) - 0.5) * w, (hash(seed, 13 + k) - 0.5) * tall
 			local jut = 1.5 + 4 * hash(seed, 16 + k)
 			local pu, py, pv = u + X[1] * da + Y[1] * db - Z[1] * jut, y + X[2] * da + Y[2] * db - Z[2] * jut, v + X[3] * da + Y[3] * db - Z[3] * jut
-			if not near(pu, py, pv) and Kit.clear(points, pu, py, pv) > size * 0.75 + 7 then
+			if near(pu, py, pv) > size * 0.8 + 11 and Kit.clear(points, pu, py, pv) > size * 0.75 + 7 then
 				slab(out, "Outcrop", { pu, py, pv }, X, Y, Z, size, size * (0.8 + 0.4 * hash(seed, 19 + k)), size * 0.7, shade(col, 0.9 + 0.25 * hash(seed, 22 + k)), mat, seed + 5000 * k, 1.1, { lod = "near" })
 			end
 		end
@@ -267,7 +270,7 @@ end
 
 -- A tunnel's mouth in a cavern's wall, where the rails come through at (u, y, v): yaw, the way INTO the
 -- tunnel; a timber frame, the rock closed in round it, the dark behind.
-function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock: { string }, seed: number, deep: number?)
+function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock: { string }, seed: number, deep: number?, bare: boolean?)
 	local list: Out = {}
 	local D = deep or 26
 	-- (Its inside, unlit: into nothing.)
@@ -279,24 +282,25 @@ function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock:
 	box(list, "TunnelRoof", "Block", 0, 13.6, -D * 0.72, 14, 1, D * 0.56, Kit.DARK, "SmoothPlastic", { lod = "both" })
 	box(list, "TunnelFloor", "Block", 0, -1.6, -D / 2, 16.6, 1.8, D, "#1d1612", "Slate", { lod = "both" })
 	box(list, "TunnelEnd", "Block", 0, 6, -D + 0.6, 15.6, 17, 1, "#030304", "SmoothPlastic", { lod = "both" })
-	for k = 0, 1 do
+	for k = 0, if bare then -1 else 1 do
 		Kit.timber(list, 0, -0.6, -k * 7 - 0.6, 0, 6.2, 12.8, { near = k == 0 })
 	end
 	-- The rock round it.
 	for k = 0, 13 do
 		local a = -0.5 + k / 13 * (math.pi + 1)
-		for ring = 0, 1 do
-			local r = 14.5 + ring * 9
+		-- (Bare mouths stand close together: only the rock over them goes further out.)
+		for ring = 0, if not bare then 2 elseif a > 0.9 and a < 2.24 then 1 else 0 do
+			local r = 17.2 + ring * 9
 			local q = seed * 91 + k * 7 + ring
-			local size = 11 + 4 * hash(q, 1)
-			slab(list, "MouthRock", { math.cos(a) * r, 5 + math.sin(a) * r * 1.05, 1.6 - ring * 2.5 - hash(q, 2) * 2.5 }, { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, size, size, 9, shade(rock[(k + ring) % #rock + 1], 0.86 + 0.24 * hash(q, 3)), "Slate", q, 0.7, { lod = "both" })
+			local size = 11 + 4 * hash(q, 1) + ring
+			slab(list, "MouthRock", { math.cos(a) * r, 5 + math.sin(a) * r * 1.05, 1.6 - ring * 2.5 - hash(q, 2) * 2.5 }, { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, size, size, 9, shade(rock[(k + ring) % #rock + 1], 0.86 + 0.24 * hash(q, 3)), "Slate", q, 0.3, { lod = "both" })
 			local p = list[#list]
 			-- (Z runs into the rock, X to its left there: turned to match.)
 			p.rz = (p.rz or 0) + a
 		end
 	end
 	for _, a in { -1, 1 } do
-		box(list, "MouthRock", "Block", a * 15, -9, -3, 16, 17, 10, rock[1], "Slate", { lod = "both", ry = a * 0.15 })
+		box(list, "MouthRock", "Block", a * 16, -9, -3, 16, 17, 10, rock[1], "Slate", { lod = "both", ry = a * 0.15 })
 	end
 	box(list, "MouthRock", "Block", 0, -10, -4, 20, 17, 9, rock[2], "Slate", { lod = "both" })
 	Kit.place(out, list, u, y, v, yaw)
@@ -414,7 +418,7 @@ end
 -- ---- Rails -------------------------------------------------------------------------------------------------------------
 
 Kit.GAUGE = 2
-export type Lay = { ground: ((number, number) -> number)?, rust: boolean?, from: number?, to: number?, points: { { number } }?, bents: number?, seed: number, plain: boolean?, tieFrom: number?, tieTo: number?, sink: number? }
+export type Lay = { ground: ((number, number) -> number)?, rust: boolean?, from: number?, to: number?, points: { { number } }?, bents: number?, seed: number, plain: boolean?, tieFrom: number?, tieTo: number?, sink: number?, colour: string? }
 
 -- One line of a gallery: sleepers, two rails, and (over a drop) the trestle under them. Its gaps are
 -- left open, the timbers broken off either side.
@@ -435,7 +439,7 @@ function Kit.rails(out: Out, e: any, o: Lay)
 		end
 		return false
 	end
-	local rail = if o.rust then Kit.RUST else Kit.STEEL
+	local rail = o.colour or (if o.rust then Kit.RUST else Kit.STEEL)
 	local function at(s: number, a: number, up: number): { number }
 		-- (On past the line's ends, straight.)
 		local q = math.clamp(s, 0, len)
