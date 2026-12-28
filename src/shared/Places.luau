@@ -901,7 +901,7 @@ if shared("Past").OPEN then
 end
 -- (Blackgull Prison out at sea, shared/Blackgull: the chained gate behind the north farms.)
 if shared("Blackgull").OPEN then
-	table.insert(Places.RUMOURS, { id = "blackgull", icon = "🔦", text = "The rangers at Ironcrag hear a foghorn behind the northern cliffs, where no map shows any sea" })
+	table.insert(Places.RUMOURS, { id = "blackgull", icon = "🔦", text = "Ironcrag's rangers hear a foghorn behind the northern cliffs, where no map shows any sea" })
 end
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -1017,6 +1017,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 		or shared("CliffLab").inside(x, y, z)
 		or shared("SerpentRooms").where(x, y, z) ~= nil
 		or shared("StationRooms").where(x, y, z) ~= nil
+		or (y < -60 and shared("Blackgull").OPEN and shared("PrisonDeep").where(x, y, z) ~= nil)
 		or Landscape.inTunnel(x, y, z)
 end
 
@@ -1090,7 +1091,7 @@ function Places.secretSpot(id: string): { [string]: number }?
 	elseif id == "blackgull" then
 		-- On the landing, by the tide clock, facing the island.
 		local L = shared("Blackgull").LANDING
-		return { x = L.x, y = L.y, z = L.z, lx = L.x, lz = L.z - 40 }
+		return { x = L.x, y = shared("Blackgull").LAND_Y, z = L.z, lx = L.x, lz = L.z - 40 }
 	elseif id == "manor" then
 		-- Outside the chained gates, by Old Mortimer, facing the house.
 		local g = shared("Mansion").GATE_SPOT

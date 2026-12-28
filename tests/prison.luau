@@ -14,10 +14,10 @@ return function(test)
 	end
 
 	test("prison: what's done is saved in order, and read back", function()
-		local s = P.fromState({ ["gull.gate"] = 1, ["gull.yard"] = 1, ["gull.cell"] = 1, ["gull.stash3"] = 1, ["gull.stash15"] = 1 })
-		assert(s.gate and s.done == 1 and s.found == 2 and not s.out)
+		local s = P.fromState({ ["gull.gate"] = 1, ["gull.yard"] = 1, ["gull.cell"] = 1 })
+		assert(s.gate and s.done == 1 and not s.car and not s.out)
 		local t = P.decode(P.encode(s))
-		assert(t.gate and t.done == 1 and t.found == 2 and t.stashes[3] and t.stashes[15] and not t.car)
+		assert(t.gate and t.done == 1 and not t.car and not t.out)
 		assert(P.decode(nil).done == 0)
 	end)
 
@@ -182,5 +182,207 @@ return function(test)
 		assert(press(1, { 1, 1, 3, 4 }) == nil)
 		assert(press(1, P.order(7, 1)) == "made" and press(2, P.order(7, 2)) == "made")
 		assert(press(3, P.order(7, 3)) == "open" and s:state(7).done == 5)
+	end)
+
+	-- A server of its own with `keys` already done by player 7, and what it saves.
+	local function server(keys)
+		local saved = {}
+		for _, k in keys do
+			saved[k] = 1
+		end
+		return Server.new({ sideQuests = { loaded = { [7] = true }, state = { [7] = saved }, mark = function(_, _, k, v)
+			saved[k] = v
+		end } }), saved
+	end
+	local function upTo(n)
+		local keys = { P.GATE_KEY }
+		for i = 1, n do
+			table.insert(keys, P.key(P.STAGES[i].id))
+		end
+		return keys
+	end
+
+	test("prison: the climb and the lockdown only count when they were really run", function()
+		local Deep = require("../src/shared/PrisonDeep")
+		local s, saved = server(upTo(3))
+		local w = Deep.at("walls", Deep.WALLS_OUT.u, Deep.WALLS_OUT.y + 3, Deep.WALLS_OUT.v)
+		assert(s:act(7, "walls", "", w.x, w.y, w.z, 100) == nil, "never went in")
+		s:act(7, "in", "walls", 0, 0, 0, 100)
+		assert(s:act(7, "walls", "", w.x, w.y, w.z, 105) == nil, "in five seconds")
+		assert(s:act(7, "walls", "", w.x, w.y - 60, w.z, 160) == nil, "from halfway up")
+		assert(s:act(7, "walls", "", w.x, w.y, w.z, 160) == "open" and saved["gull.walls"])
+
+		s, saved = server(upTo(5))
+		local L = Deep.at("lockdown", Deep.LEVER.u, Deep.LEVER.y + 3, Deep.LEVER.v)
+		local C = Deep.corridor(7)
+		local e = Deep.at("lockdown", 0, 3, C.finish + 6)
+		local dials, text = {}, {}
+		for i, v in C.gates do
+			-- (On foot at 24 studs a second, the dial a step after they'd get there.)
+			dials[i] = P.dial(v / 24 + 0.5)
+			text[i] = tostring(dials[i])
+		end
+		local line = table.concat(text, "|")
+		assert(P.dials(line), line)
+		assert(s:act(7, "lockdown", "", e.x, e.y, e.z, 20) == nil, "without the lever")
+		assert(s:act(7, "lever", "3|2|1|4", L.x, L.y, L.z, 0) == nil, "dials that go down")
+		assert(s:act(7, "lever", "1|1.5|2|2.5", L.x, L.y, L.z, 0) == "go")
+		assert(s:act(7, "lockdown", "", e.x, e.y, e.z, 3) == "wrong", "gates nobody could reach")
+		assert(s:act(7, "lever", line, L.x, L.y, L.z, 0) == "go")
+		assert(s:act(7, "lockdown", "", e.x, e.y, e.z, dials[4] - 2) == "wrong", "through a shut gate")
+		assert(s:act(7, "lever", line, L.x, L.y, L.z, 0) == "go")
+		assert(s:act(7, "lockdown", "", e.x, e.y, e.z, dials[4] + 2) == "open" and saved["gull.lockdown"])
+	end)
+
+	test("prison: every player's lockdown can be run on foot, with room to spare", function()
+		local Deep = require("../src/shared/PrisonDeep")
+		for _, id in ids do
+			local C = Deep.corridor(id)
+			assert(#C.gates == P.LOCK.gates and C.finish > C.gates[4])
+			-- (Weaving is about a third longer than straight; a sprint is over 24 studs a second.)
+			assert(C.gates[4] * 1.35 / 24 < P.LOCK.most, `{id}: the last gate's past the dials`)
+			for i = 2, 4 do
+				assert(C.gates[i] - C.gates[i - 1] >= P.LOCK_CELL * 3, `{id}: gates too near`)
+			end
+		end
+	end)
+
+	test("prison: the car needs all six parts, and the drive every checkpoint at the wheel", function()
+		local Deep = require("../src/shared/PrisonDeep")
+		local Run = require("../src/shared/PrisonRun")
+		local c = Deep.at("garage", Deep.CAR.u, Deep.CAR.y + 3, Deep.CAR.v)
+		assert(server(upTo(5)):act(7, "car", "", c.x, c.y, c.z) == nil, "five parts")
+		local s, saved = server(upTo(6))
+		assert(s:act(7, "drive", "", c.x, c.y, c.z) == nil, "before it's built")
+		assert(s:act(7, "car", "", c.x, c.y, c.z) == "open" and saved["gull.car"])
+		assert(s:act(7, "drive", "", c.x, c.y, c.z) == "go")
+		local function at(k)
+			local u, v = Run.at(Run.CHECKS[k])
+			local x, z = G.fromIsland(u, v)
+			return x, G.TOP + 2, z
+		end
+		s:begin(7, 0)
+		local x, y, z = at(#Run.CHECKS)
+		assert(s:drive(7, x, y, z, true, 30) == nil, "straight to the gate")
+		for k = 2, #Run.CHECKS - 1 do
+			x, y, z = at(k)
+			assert(s:drive(7, x, y, z, true, 10 + k) == "check", `checkpoint {k}`)
+		end
+		x, y, z = at(#Run.CHECKS)
+		assert(s:drive(7, x, y, z, true, 10) == nil, "in ten seconds")
+		assert(s:drive(7, x, y, z, true, 60) == "out" and saved["gull.out"] and not s:racing(7))
+		s:begin(7, 0)
+		assert(s:drive(7, x, y, z, false, 20) == "left" and not s:racing(7), "on foot")
+	end)
+
+	test("prison: the Dark Drive's checkpoints are always dark, and every light leaves a way past", function()
+		local Run = require("../src/shared/PrisonRun")
+		for k, s in Run.CHECKS do
+			local u, v = Run.at(s)
+			for t = 0, 60, 0.1 do
+				assert(not Run.lit(u, v, t), `checkpoint {k} is lit at {t}`)
+			end
+		end
+		for i, B in Run.BEAMS do
+			local u, v = Run.at(B.s)
+			local dark, best = 0, 0
+			for t = 0, B.every * 2, 0.05 do
+				dark = if Run.lit(u, v, t) then 0 else dark + 0.05
+				best = math.max(best, dark)
+			end
+			assert(best > 1.4, `light {i}: only {best} s of dark`)
+		end
+		-- Nothing solid stands in the way.
+		for _, s in Places.spots() do
+			for _, p in s.make() do
+				if s.kind ~= "tideroad" and p.solid and p.y + p.h / 2 > G.TOP + 1.5 and p.y - p.h / 2 < G.TOP + 6 then
+					local u, v = G.toIsland(s.x + p.u, s.z + p.v)
+					local cy, sy = math.cos(p.ry or 0), math.sin(p.ry or 0)
+					for a = -1, 1, 0.5 do
+						for b = -1, 1, 0.5 do
+							local x, z = p.w / 2 * a, p.d / 2 * b
+							local d = Run.near(u + x * cy + z * sy, v - x * sy + z * cy)
+							assert(d > 5, `{s.kind} {p.n}: {d} from the way`)
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	test("prison: the quest pays once, by what's done, in order or found already done", function()
+		if not G.OPEN then
+			return
+		end
+		local Quests = require("../src/shared/SideQuests")
+		local SideQuests = require("../src/server/SideQuests")
+		local q = Quests.byId.blackgull
+		assert(q.prize.car == "contraband" and q.prize.aura == "searchlight" and q.prize.coins == 700000 and q.prize.gems == 7000 and q.title == P.TITLE)
+		local base = Quests.reward(q, 30)
+		assert(base.coins == 0 and base.bucks == 0, "the prize is all of it, to the coin")
+		local paid = {}
+		local sq = SideQuests.new(nil, function(_, quest)
+			table.insert(paid, quest.id)
+			return true
+		end)
+		local U = 51
+		sq:load(U)
+		local function poll()
+			for _ = 1, 2 do
+				sq:touch(U, G.X, G.Z, G.TOP, SideQuests.flags(sq.progress[U], false, false, false, false, sq.state[U]))
+			end
+		end
+		poll()
+		assert(not sq.progress[U].blackgull or sq.progress[U].blackgull == 1, "begun by itself")
+		local keys = upTo(#P.STAGES)
+		table.insert(keys, P.CAR_KEY)
+		for i, k in keys do
+			sq:mark(U, k, 1)
+			poll()
+			assert(sq.progress[U].blackgull == i + 1, `{k}: step {sq.progress[U].blackgull}`)
+		end
+		assert(#paid == 0, "paid before the gate")
+		sq:mark(U, P.OUT_KEY, 1)
+		poll()
+		poll()
+		assert(#paid == 1 and paid[1] == "blackgull" and sq.progress[U].blackgull == Quests.DONE, `paid {#paid} times`)
+	end)
+
+	test("prison: a rumour, a findable secret, its Warp spot by the gate, a page in the Explorer's Book", function()
+		if not G.OPEN then
+			return
+		end
+		local World = require("../src/shared/Places")
+		local Book = require("../src/shared/ExplorerBook")
+		local Prefs = require("../src/server/Prefs")
+		local rumour, page = false, false
+		for _, r in World.RUMOURS do
+			rumour = rumour or r.id == "blackgull"
+		end
+		for _, p in Book.PAGES do
+			page = page or p.id == "secret:blackgull"
+		end
+		assert(rumour and page and World.FINDABLE.blackgull and Prefs.FINDABLE.blackgull, "not in the book")
+		assert(World.entered("blackgull", G.X, G.TOP + 3, G.Z), "not found on the island")
+		assert(not World.entered("blackgull", Places.GATE.x, Places.GATE.y + 3, Places.GATE.z), "found from outside the gate")
+		local Deep = require("../src/shared/PrisonDeep")
+		for id in Deep.ROOMS do
+			local w = Deep.at(id, 0, 3, 0)
+			assert(World.underground(w.x, w.y, w.z), `{id} isn't under the world`)
+			assert(World.entered("blackgull", w.x, w.y, w.z), `{id}: not the prison`)
+		end
+		local s = World.secretSpot("blackgull")
+		assert(s and math.abs(s.y - G.sample(s.x, s.z).h) < 1.5, `the Warp spot isn't on the ground: {s and s.y}`)
+		-- (Room for a car or a walker: nothing solid within 6 studs.)
+		for _, sp in Places.spots() do
+			for _, p in sp.make() do
+				if p.solid and p.y + p.h / 2 > s.y + 1 and p.y - p.h / 2 < s.y + 6 then
+					local dx, dz = s.x - sp.x - p.u, s.z - sp.z - p.v
+					local c, q = math.cos(p.ry or 0), math.sin(p.ry or 0)
+					local a, b = math.abs(dx * c - dz * q) - p.w / 2, math.abs(dx * q + dz * c) - p.d / 2
+					assert(math.max(a, b) > 6, `the Warp spot's by {sp.kind} {p.n}`)
+				end
+			end
+		end
 	end)
 end

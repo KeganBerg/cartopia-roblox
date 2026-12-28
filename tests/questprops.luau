@@ -40,8 +40,9 @@ return function(test)
 				-- Comet Vault's are client/Vale's and shared/Vale*'s: tests/valeserver. The Stone
 				-- Serpent's are client/Serpent's and shared/Valley*'s and Serpent*'s: tests/serpent. Halloran's
 				-- Lab's truck, rock, hall and chambers are client/CliffLab's: tests/clifflab, tests/labrooms. Velora
-				-- 1955's are client/OldTown's and shared/Past*'s: tests/pastmarks, tests/past.)
-				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" or q.id == "past55" then
+				-- 1955's are client/OldTown's and shared/Past*'s: tests/pastmarks, tests/past. Blackgull
+				-- Prison's are client/Blackgull's and client/Prison*'s: tests/blackgull, tests/prison.)
+				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" or q.id == "past55" or q.id == "blackgull" then
 					continue
 				end
 				-- (Plough the Pass's snowdrifts are client/SnowQuests': tests/snowquests.)

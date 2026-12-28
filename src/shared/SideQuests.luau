@@ -1872,7 +1872,7 @@ local function build(): { Quest }
 			{ Prison.CAR_KEY, "The Contraband runs! Keep its lights off and drive it out through the front gate." },
 			{ Prison.OUT_KEY, "You broke out of Blackgull! The Contraband, Vane's money and the Searchlight are yours, Escape Artist!" },
 		} do
-			table.insert(steps, { x = L.x, y = L.y + 3, z = L.z, needs = s[1], anywhere = true, early = true, hidden = true, text = s[2] })
+			table.insert(steps, { x = L.x, y = Gull.LAND_Y + 3, z = L.z, needs = s[1], anywhere = true, early = true, hidden = true, text = s[2] })
 		end
 		table.insert(quests, {
 			id = Prison.QUEST,
