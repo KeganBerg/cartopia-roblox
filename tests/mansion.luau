@@ -12,9 +12,40 @@ local Quests = require("../src/shared/SideQuests")
 local Server = require("../src/server/Mansion")
 local SideQuests = require("../src/server/SideQuests")
 
+local Landscape = require("../src/shared/Landscape")
+
 local C = Mansion.CENTRE
 
 return function(test)
+	-- (Its first hairpin once lay on the Country Loop, and the drive came off it at a cliff.)
+	test("mansion: its drive climbs from the Country Loop to the gate, clear of the loop, on its own ground all the way", function()
+		local drive = Landscape.MANOR.drive
+		local first, last = drive[1], drive[#drive]
+		assert((Landscape.road(first[1], first[2])) < 2, "it leaves the loop")
+		assert(math.abs(last[1] - Landscape.MANOR.gate.x) < 1 and math.abs(last[2] - Landscape.MANOR.gate.z) < 1, "it ends at the gate")
+		for i = 1, #drive - 1 do
+			local a, b = drive[i], drive[i + 1]
+			local dx, dz, dy = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+			local len = math.sqrt(dx * dx + dz * dz)
+			assert(math.abs(dy) / len < 0.15, `too steep near {a[1]}, {a[2]} ({dy / len})`)
+			local n = math.ceil(len / 8)
+			for k = 0, n - 1 do
+				local t = k / n
+				local x, z, y = a[1] + dx * t, a[2] + dz * t, a[3] + dy * t
+				local off = (Landscape.road(x, z))
+				if i > 2 then
+					assert(off > 60, `only {off} from the loop at {x}, {z}`)
+				end
+				if off > 20 then
+					for s = -6, 6, 6 do
+						local g = Landscape.sample(x + dz / len * s, z - dx / len * s).h
+						assert(math.abs(g - y) < 2.5, `the ground is {g - y} off the drive at {x}, {z}`)
+					end
+				end
+			end
+		end
+	end)
+
 	test("mansion: the prize, title and steps as planned", function()
 		local q = Quests.byId.manor
 		assert(q and q.secret, "no secret manor quest")
