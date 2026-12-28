@@ -89,7 +89,7 @@ function World.draw(page: Frame, ctx: any, api: any)
 				api.start("world", idx)
 			end else nil, 15)
 		elseif nextOne and open then
-			Ui.buy(at, `🏁 {api.money(wt.worldPrize(idx, true))}  ⛽{data.RACE_FUEL}`, "green", function()
+			Ui.buy(at, `RACE   {api.money(wt.worldPrize(idx, true))}   ⛽ {data.RACE_FUEL}`, "green", function()
 				api.start("world", idx)
 			end, 15)
 		else

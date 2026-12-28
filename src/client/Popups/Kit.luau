@@ -9,12 +9,15 @@
 
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 local Picking = require(script.Parent.Parent.Picking)
+local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 
 local Kit = {}
 
@@ -65,12 +68,38 @@ function Kit.launched()
 	launchDone = true
 end
 
+-- The menu to go back to once every card a race left has been seen (Kit.backToMenu).
+local back: { name: string, arg: any }? = nil
+local function openBack(now: boolean?)
+	local b = back
+	back = nil
+	if not b or not ctxRef then
+		return
+	end
+	local function go()
+		-- (Not over whatever they went to instead: a card's own button, another race.)
+		if showing == nil and not Kit.menuOpen(ctxRef) and not Kit.racing() then
+			ctxRef.open(b.name, b.arg)
+		end
+	end
+	-- After a card: once it has faded, and its own button has had its say.
+	if now then
+		go()
+	else
+		task.delay(Motion.Timing.out + 0.05, go)
+	end
+end
+
 local pump: () -> ()
 pump = function()
 	if Picking.active() then
 		pickedAt = os.clock()
 	end
-	if showing or #items == 0 or not ctxRef then
+	if showing or not ctxRef then
+		return
+	end
+	if #items == 0 then
+		openBack()
 		return
 	end
 	-- Nothing pops up over the plot picker (Popups/Claim): the queue waits (looked at again every
@@ -145,6 +174,21 @@ pump = function()
 			return
 		end
 	end
+	openBack()
+end
+
+-- Back from a race: one thing at a time. Every card the race brought (a prize, a level-up) shows
+-- on its own first, then the menu opens (the prize came up over the Race menu: Kegan, 2026-12-28).
+-- With nothing to show the menu opens at once.
+function Kit.backToMenu(ctx: any, name: string, arg: any?)
+	ctxRef = ctxRef or ctx
+	local mine = { name = name, arg = arg }
+	back = nil
+	pump()
+	back = mine
+	if not showing then
+		openBack(true)
+	end
 end
 
 -- Queues a pop-up. Returns false when one under that key is already queued or showing.
@@ -199,9 +243,12 @@ end
 -- when it ends the Race menu comes straight back, so a card shown under the race lands on it.
 -- Kit.lap: a lap race out on a track (client/LapRun sets it), from the grid to its result card
 -- closing: the level-up it brought came up under the result (phone play-through 2026-12-26).
+-- Kit.starting: the server has been asked for the next race (a rematch): the race before it is off
+-- the screen by then, and a card in that gap would be left under the new race.
 Kit.lap = false
+Kit.starting = false
 function Kit.racing(): boolean
-	if Kit.lap then
+	if Kit.lap or Kit.starting then
 		return true
 	end
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -243,28 +290,10 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 		Motion.tween(o, Motion.Timing.overlayIn, { BackgroundTransparency = 0.3 })
 	end
 	if rays then
-		local spin = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, Parent = o })
-		for i = 0, 7 do
-			Ui.new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(1500, 90),
-				Rotation = i * 22.5,
-				BackgroundColor3 = Color3.fromHex("#ffecb3"),
-				BorderSizePixel = 0,
-				Parent = spin,
-			}, {
-				Ui.new("UIGradient", {
-					Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 1),
-						NumberSequenceKeypoint.new(0.3, 1),
-						NumberSequenceKeypoint.new(0.5, 0.72),
-						NumberSequenceKeypoint.new(0.7, 1),
-						NumberSequenceKeypoint.new(1, 1),
-					}),
-				}),
-			})
-		end
+		-- One soft picture (tools/auratex "rays"): turning bars had hard, stepping edges.
+		local spin = Ui.new("ImageLabel", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(1100, 1100), BackgroundTransparency = 1, ImageColor3 = Color3.fromHex("#ffecb3"), ImageTransparency = 0.86, Parent = o })
+		spin:SetAttribute("Key", "auratex:rays")
+		Pictures.set(spin, "Image", AuraTextures.rays.id)
 		pcall(function()
 			TweenService:Create(spin, TweenInfo.new(24, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
 		end)

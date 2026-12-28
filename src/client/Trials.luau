@@ -397,8 +397,70 @@ local function showWait(e: any)
 	end
 end
 
+-- Checkpoint i's done: on to the next one.
+local function advance(i: number, late: boolean)
+	local p = points[i]
+	if p and route and not route.gates then
+		burst(p)
+	end
+	nextIdx = i + 1
+	RouteGuide.next(nextIdx)
+	setCp()
+	drawRings()
+	safe(function()
+		if late then
+			Sfx.error()
+		else
+			Sfx.coin()
+		end
+	end)
+end
+
+-- The server says which checkpoints count, but what it sees of a car can be seconds behind on a
+-- slow connection, and the arrow then pointed back at ones already passed ("0/28", Kegan,
+-- 2026-12-28). So where the race takes reports (route.pass, server/RacePasses) the car's own device
+-- moves the arrow, the rings and the count on as it goes through one (route.radius: the server's own
+-- reach, held to a little closer), or through the next after a wide corner, and tells the server
+-- when. The finish is only reported: it's the server's to call.
+local lastAt: Vector3? = nil
+local watched = 0 -- the last checkpoint this device has seen itself through
+local function watchGates()
+	local reach, pass = route.radius, route.pass
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp or not reach or not pass or not startAt then
+		lastAt = nil
+		return
+	end
+	local b = hrp.Position
+	local a = lastAt or b
+	lastAt = b
+	local dx, dz = b.X - a.X, b.Z - a.Z
+	local len2 = dx * dx + dz * dz
+	if len2 > 100 * 100 then
+		return
+	end
+	for i = watched + 1, math.min(watched + 2, #points) do
+		local p = points[i]
+		local f = if len2 < 1e-9 then 0 else math.clamp(((p[1] - a.X) * dx + (p[3] - a.Z) * dz) / len2, 0, 1)
+		-- (The one after next only the way the course goes: it may come back down the same road.)
+		local onward = i == watched + 1 or dx * p[4] + dz * p[5] > 0
+		if onward and (a.X + dx * f - p[1]) ^ 2 + (a.Z + dz * f - p[3]) ^ 2 < (reach - 2) ^ 2 then
+			watched = i
+			safe(function()
+				pass(i, workspace:GetServerTimeNow())
+			end)
+			if i >= nextIdx and i < #points then
+				advance(i, false)
+			end
+			return
+		end
+	end
+end
+
 local function stop()
 	hideWait()
+	lastAt, watched = nil, 0
 	route, points, nextIdx, startAt, goAt, lastCount = nil, {}, 1, nil, nil, -1
 	RaceLock.set("trial", nil)
 	clearRings()
@@ -508,14 +570,14 @@ local function onEvent(e: any)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
 			-- (And the Phantom of the Highway's races, client/Phantom: its own way out.)
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes, hint = e.info.hint, secs = e.info.secs, line = e.info.line, loop = e.info.loop, outline = e.info.outline, leg = e.info.leg }
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes, hint = e.info.hint, secs = e.info.secs, line = e.info.line, loop = e.info.loop, outline = e.info.outline, leg = e.info.leg, radius = e.info.radius, pass = e.info.pass }
 		end
 		if not route then
 			return
 		end
 		points = e.points or {}
 		goAt = e.goAt
-		nextIdx = 1
+		nextIdx, watched, lastAt = 1, 0, nil
 		lateTill = 0
 		-- In the race till it ends: no EXIT, LEAVE RACE instead (client/GetIn).
 		RaceLock.set("trial", route.quit or quit)
@@ -581,26 +643,15 @@ local function onEvent(e: any)
 		if not route then
 			return
 		end
-		local p = points[e.i]
-		if p and not route.gates then
-			burst(p)
-		end
 		-- (A ski gate missed: its seconds go straight on the clock.)
 		if e.late and startAt then
 			startAt -= e.late
 		end
 		lateTill, lateBy = if e.late then os.clock() + 1.6 else 0, e.late or 0
-		nextIdx = e.i + 1
-		RouteGuide.next(nextIdx)
-		setCp()
-		drawRings()
-		safe(function()
-			if e.late then
-				Sfx.error()
-			else
-				Sfx.coin()
-			end
-		end)
+		-- (Seen here first, watchGates: nothing more to show.)
+		if e.i >= nextIdx then
+			advance(e.i, e.late ~= nil)
+		end
 	elseif e.op == "done" then
 		local p = points[#points]
 		if p then
@@ -642,6 +693,7 @@ end
 -- (tools/emulate/trials.luau feeds events straight in, for previews; _step moves the guide.)
 Trials._step = RouteGuide.step
 Trials._event = onEvent
+Trials._watch = watchGates
 
 function Trials.start()
 	task.spawn(function()
@@ -663,6 +715,7 @@ function Trials.start()
 		end
 		local now = workspace:GetServerTimeNow()
 		RouteGuide.step()
+		watchGates()
 		if goAt then
 			local left = math.ceil(goAt - now)
 			if left ~= lastCount and left >= 1 and left <= 3 then

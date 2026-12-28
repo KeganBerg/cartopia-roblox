@@ -24,6 +24,7 @@ local env = (getfenv(1) :: any)
 local Phantom = (if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Phantom"))
 	else (require :: any)("../shared/Phantom")) :: any
+local RacePasses = (if env.game then require((script :: any).Parent.RacePasses) else (require :: any)("./RacePasses")) :: any
 
 local Server = {}
 Server.__index = Server
@@ -34,6 +35,14 @@ type Race = { k: number, goAt: number, next: number, x: number?, z: number?, las
 
 function Server.new()
 	return setmetatable({ races = {} :: { [number]: Race } }, Server)
+end
+
+-- A checkpoint the player's device says it drove through (server/RacePasses).
+function Server.pass(self: any, uid: number, i: any, at: any, now: number)
+	local race = self.races[uid]
+	if race then
+		RacePasses.report(race, Phantom.ROUTES[race.k].cps, Phantom.RADIUS, i, at, now)
+	end
 end
 
 -- A flash from a player: starts their race, or says why not. Returns the event for them.
@@ -116,7 +125,7 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 			continue
 		end
 		local px, pz = race.x or car.x, race.z or car.z
-		if (car.x - px) ^ 2 + (car.z - pz) ^ 2 > Phantom.JUMP * Phantom.JUMP then
+		if RacePasses.warped(race, car.x, car.z, now, Phantom.JUMP) then
 			self.races[uid] = nil
 			send(uid, { op = "cancel", why = "warp" })
 			continue
@@ -139,7 +148,14 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 			send(uid, { op = "cp", i = race.next })
 			race.next += 1
 		end
+		-- (And the ones the player's own device reported.)
+		while race.next < RacePasses.reached(race, route.cps) do
+			race.lastAt = now
+			send(uid, { op = "cp", i = race.next })
+			race.next += 1
+		end
 		race.x, race.z, race.lastSeen = car.x, car.z, now
+		finished = RacePasses.finish(race, route.cps, car.x, car.z, now, finished)
 		if finished then
 			self.races[uid] = nil
 			local ms = math.floor(finished * 1000 + 0.5)
@@ -152,7 +168,10 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 			continue
 		end
 		-- The Phantom's across the line first (a moment's grace for the look's gap): lost.
-		if now - race.goAt > route.time + 0.25 then
+		if RacePasses.pending(race, route.cps, now) then
+			continue
+		end
+		if now - race.goAt > route.time + RacePasses.grace(race, now) then
 			self.races[uid] = nil
 			send(uid, { op = "lost", k = race.k, ghost = math.floor(route.time * 1000 + 0.5) })
 			continue
@@ -191,8 +210,12 @@ function Server.start(remotes: Instance, sideQuests: any)
 		return { id = player.UserId, x = p.X, z = p.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude, driving = player:GetAttribute("Driving") == true }
 	end
 
-	event.OnServerEvent:Connect(function(player: Player, op: any)
+	event.OnServerEvent:Connect(function(player: Player, op: any, i: any, at: any)
 		local uid = player.UserId
+		if op == "pass" then
+			self:pass(uid, i, at, workspace:GetServerTimeNow())
+			return
+		end
 		local t = os.clock()
 		if t - (last[uid] or 0) < 0.5 then
 			return

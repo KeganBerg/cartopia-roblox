@@ -21,6 +21,9 @@ local Fly = require(Client.Fly)
 local Sfx = require(Client.Sounds.Sfx)
 local Motion = require(Client.Motion)
 local UIMotion = require(Client.UIMotion)
+local Glide = require(Client.Glide)
+local Pictures = require(ReplicatedStorage.Shared.Pictures) :: any
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 local Kit = require(script.Parent.Kit)
 local Picking = require(Client.Picking)
 
@@ -88,7 +91,7 @@ local function show(ctx: any, done: () -> ())
 			Fly.from(ctx, from, { coins = coins })
 			local target = ctx.flyTarget and ctx.flyTarget("coins")
 			if target then
-				task.delay(0.95, function()
+				task.delay(1.05, function()
 					Juice.releaseMoney()
 					Juice.sparkles(target, { count = 10 })
 					UIMotion.bump(target)
@@ -150,39 +153,18 @@ local function show(ctx: any, done: () -> ())
 		Ui.round(),
 		Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }),
 	})
-	local burst = Ui.new("Frame", { Name = "Burst", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, ZIndex = 2, Parent = stage })
-	for i = 0, 11 do
-		Ui.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(640, 46),
-			Rotation = i * 15,
-			BackgroundColor3 = Color3.fromHex("#ffe082"),
-			BorderSizePixel = 0,
-			ZIndex = 2,
-			Parent = burst,
-		}, {
-			Ui.new("UIGradient", {
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 1),
-					NumberSequenceKeypoint.new(0.22, 0.55),
-					NumberSequenceKeypoint.new(0.5, 0.2),
-					NumberSequenceKeypoint.new(0.78, 0.55),
-					NumberSequenceKeypoint.new(1, 1),
-				}),
-			}),
-		})
-	end
+	-- One soft picture (tools/auratex "rays"): turning bars had hard, stepping edges.
+	local burst = Ui.new("ImageLabel", { Name = "Burst", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 760), BackgroundTransparency = 1, ImageColor3 = Color3.fromHex("#9cc2ff"), ImageTransparency = 0.55, ZIndex = 2, Parent = stage })
+	burst:SetAttribute("Key", "auratex:rays")
+	Pictures.set(burst, "Image", AuraTextures.rays.id)
 	local tile, tileFace = Ui.shadowed({ Name = "Prize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(PW, PH), ZIndex = 3, Parent = card }, { radius = 22, stroke = 3.5, drop = 6, colors = "gold" })
 	local _t = tile
 	local tf = tileFace :: GuiObject
-	-- A shine across its top half, and a gold ring breathing round it.
+	-- A shine across its top half.
 	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0.34, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 4, Parent = tf }, {
 		Ui.corner(18),
 		Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.1, 1) }),
 	})
-	local glow = Fly.glow(tf, 22, Color3.fromHex("#fff59d"))
-	glow.ZIndex = 4
 	-- The coin and the amount side by side, centred in the tile below the ribbon. No "COINS"
 	-- label: the coin says it. The number's box is sized for the final total, so nothing shifts
 	-- as it counts up.
@@ -256,7 +238,8 @@ local function show(ctx: any, done: () -> ())
 	local lastTick = -1
 	Motion.loop(tf, function(t: number)
 		burst.Rotation = t * 18
-		coinHolder.Position = UDim2.fromOffset(gx, mid + math.round(math.sin(t * 3) * 3))
+		-- (Between pixels: in whole ones the coin moved in seven little jumps.)
+		Glide.put(coin, 0, math.sin(t * 3) * 3, Vector2.new(COIN, COIN))
 		if counted then
 			return
 		end
