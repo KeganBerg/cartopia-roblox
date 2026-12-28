@@ -66,19 +66,34 @@ export function motherlodeGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     for (const [x, y] of p) { w = Math.max(w, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
     return { w, yc: (y0 + y1) / 2, h: (y1 - y0) / 2 }
   }
-  // A point round the body at angle a (0 at its side, a quarter turn at the top), `out` proud of it.
+  // A point round the body at angle a (0 at its side, a quarter turn at the top), `out` proud of
+  // it: where a ray at that angle meets the body's real outline there, not a smooth oval's.
   const round = (z: number, a: number, out = 0): V3 => {
     const q = at(z)
-    return [Math.cos(a) * (q.w + out), q.yc + Math.sin(a) * (q.h + out), z]
+    const dx = Math.abs(Math.cos(a)) * q.w, dy = Math.sin(a) * q.h
+    const p = body.near(z).pts
+    let t = 1
+    for (let i = 0; i + 1 < p.length; i++) {
+      const [ax, ay] = p[i], [bx, by] = p[i + 1]
+      const ex = bx - ax, ey = by - ay
+      const det = dx * ey - dy * ex
+      if (Math.abs(det) < 1e-9) continue
+      const u = (ax * dy - (ay - q.yc) * dx) / det
+      const s = (ax * ey - (ay - q.yc) * ex) / det
+      if (u >= -1e-6 && u <= 1 + 1e-6 && s > 0) t = s
+    }
+    const l = Math.hypot(dx, dy)
+    const k0 = t + out / l
+    return [Math.sign(Math.cos(a)) * dx * k0, q.yc + dy * k0, z]
   }
 
   // Boiler bands, each with its row of rivets; the two by the cockpit are brass.
   const band = (z: number, part: Part, t: number, from: number, to: number) => {
     const grid: V3[][] = []
-    const n = 26
+    const n = 40
     for (let i = 0; i <= n; i++) {
       const a = from + ((to - from) * i) / n
-      grid.push([round(z + t, a, 0.0035), round(z, a, 0.007), round(z - t, a, 0.0035)])
+      grid.push([round(z + t, a, 0.005), round(z, a, 0.0085), round(z - t, a, 0.005)])
     }
     // (In two halves, each facing the way it lies.)
     k.add(part, sheet(grid.slice(0, n / 2 + 1), [1, 0.4, 0]))
@@ -86,7 +101,7 @@ export function motherlodeGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   const rivets = (z: number, n: number, from: number, to: number, part: Part = BRASS) => {
     for (let i = 0; i <= n; i++) {
-      const p = round(z, from + ((to - from) * i) / n, 0.007)
+      const p = round(z, from + ((to - from) * i) / n, 0.0085)
       k.add(part, new SphereGeometry(0.0056, 6, 4), p)
     }
   }
@@ -129,14 +144,18 @@ export function motherlodeGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   k.add(BRASS, rbox(0.2, 0.01, 0.01, 0.003), [0, my, fz + 0.013])
   {
-    // A brass canary, wings half up, for a mascot.
-    const y = my + mh + 0.034, z = fz - 0.008
-    k.add(BRASS, new CylinderGeometry(0.012, 0.018, 0.02, 12), [0, y - 0.024, z])
-    k.add('cream', new SphereGeometry(0.017, 12, 9), [0, y, z], [0.35, 0, 0], [0.85, 0.9, 1.5])
-    k.add('cream', new SphereGeometry(0.0115, 10, 8), [0, y + 0.017, z + 0.017])
-    k.add(BRASS, new ConeGeometry(0.0045, 0.014, 6), [0, y + 0.016, z + 0.032], [Math.PI / 2, 0, 0])
-    k.add('cream', box(0.012, 0.005, 0.034), [0, y + 0.006, z - 0.032], [0.45, 0, 0])
-    for (const sd of SIDES) k.add('cream', new SphereGeometry(0.012, 8, 6), [sd * 0.018, y + 0.008, z - 0.008], [0.5, 0, sd * 0.7], [0.4, 1.2, 1.6])
+    // A brass canary for a mascot, singing: chest out, head up, beak open, wings folded, tail cocked.
+    const y = my + mh + 0.04, z = fz - 0.012
+    k.add(BRASS, new CylinderGeometry(0.01, 0.018, 0.022, 12), [0, y - 0.028, z])
+    k.add(BRASS, new SphereGeometry(0.018, 14, 10), [0, y, z], [-0.55, 0, 0], [0.82, 0.9, 1.45])
+    k.add(BRASS, new SphereGeometry(0.0125, 12, 9), [0, y + 0.024, z + 0.02])
+    k.add('black', new ConeGeometry(0.0042, 0.016, 6), [0, y + 0.031, z + 0.034], [1.1, 0, 0])
+    k.add('black', new ConeGeometry(0.0036, 0.012, 6), [0, y + 0.024, z + 0.034], [1.75, 0, 0])
+    beam(k, BRASS, [0, y - 0.008, z - 0.018], [0, y - 0.03, z - 0.062], 0.014, 0.004)
+    for (const sd of SIDES) {
+      k.add('black', new SphereGeometry(0.0026, 6, 5), [sd * 0.0108, y + 0.027, z + 0.025])
+      k.add(BRASS, new SphereGeometry(0.013, 10, 7), [sd * 0.0135, y - 0.001, z - 0.01], [-0.6, sd * 0.12, 0], [0.32, 0.8, 1.9])
+    }
   }
 
   // The chassis: two riveted rails, an axle and a leaf spring at each end.
@@ -160,7 +179,7 @@ export function motherlodeGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     return [sd * (x0 + (x1 - x0) * t), y + ny * c, z + nz * c]
   })
   const fender = (zz: number, a0: number, a1: number, sd: number) => {
-    const n = 20
+    const n = 26
     const top: V3[][] = [], under: V3[][] = [], rim: V3[] = [], inner: V3[] = []
     for (let i = 0; i <= n; i++) {
       const a = a0 + ((a1 - a0) * i) / n
@@ -172,14 +191,12 @@ export function motherlodeGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       under.push(across(z, y, c, s, sd, -0.009))
       rim.push([sd * x1, y - s * 0.012, z - c * 0.012])
       inner.push([sd * x0, y - s * 0.012, z - c * 0.012])
-      if (i % 2 === 1) k.add(BRASS, new SphereGeometry(0.0052, 6, 4), [sd * (x1 - 0.012), y + s * 0.0095, z + c * 0.0095])
+      if (i % 3 === 1) k.add(BRASS, new SphereGeometry(0.0052, 6, 4), [sd * (x1 - 0.012), y + s * 0.0095, z + c * 0.0095])
     }
-    // (Each stretch of it turned to face out from the wheel.)
-    for (let i = 0; i < n; i++) {
-      const a = a0 + ((a1 - a0) * (i + 0.5)) / n
-      k.add('paint', sheet([top[i], top[i + 1]], [0, Math.sin(a), Math.cos(a)]))
-      k.add('black', sheet([under[i], under[i + 1]], [0, -Math.sin(a), -Math.cos(a)]))
-    }
+    // (Turned to face out from the wheel all the way round: its middle's way out is within a quarter turn of both ends.)
+    const mid = (a0 + a1) / 2
+    k.add('paint', sheet(top, [0, Math.sin(mid), Math.cos(mid)]))
+    k.add('black', sheet(under, [0, -Math.sin(mid), -Math.cos(mid)]))
     tube(k, BRASS, rim, 0.0065, 30, 6)
     tube(k, BRASS, inner, 0.005, 26, 5)
     // Two iron stays to the chassis.
@@ -192,11 +209,11 @@ export function motherlodeGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // Running boards of mine sleepers between them, iron-edged.
   for (const sd of SIDES) {
-    k.add('wood', rbox(0.15, 0.02, 0.5, 0.005), [sd * 0.375, 0.128, 0])
-    for (let i = 0; i < 2; i++) k.add('black', box(0.004, 0.003, 0.5), [sd * (0.35 + i * 0.05), 0.1395, 0])
-    k.add('black', rbox(0.012, 0.03, 0.52, 0.004), [sd * 0.453, 0.127, 0])
-    for (let i = 0; i < 7; i++) k.add(BRASS, new SphereGeometry(0.005, 6, 4), [sd * 0.4595, 0.13, 0.225 - i * 0.075])
-    for (const z of [0.17, -0.17]) k.add('black', box(0.2, 0.014, 0.03), [sd * 0.28, 0.114, z])
+    k.add('wood', rbox(0.15, 0.02, 0.5, 0.005), [sd * 0.375, 0.15, 0])
+    for (let i = 0; i < 2; i++) k.add('black', box(0.004, 0.003, 0.5), [sd * (0.35 + i * 0.05), 0.1615, 0])
+    k.add('black', rbox(0.012, 0.03, 0.52, 0.004), [sd * 0.453, 0.149, 0])
+    for (let i = 0; i < 7; i++) k.add(BRASS, new SphereGeometry(0.005, 6, 4), [sd * 0.4595, 0.152, 0.225 - i * 0.075])
+    for (const z of [0.17, -0.17]) k.add('black', box(0.2, 0.014, 0.03), [sd * 0.28, 0.136, z])
   }
 
   // Six pipes a side, out of the bonnet and down into one long silencer.
@@ -232,18 +249,32 @@ export function motherlodeGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add(BRASS, new TorusGeometry(0.03, 0.0042, 6, 18, Math.PI), [x, y + 0.086, z])
   }
 
-  // The cockpit: a leather tub sunk in the back of the bonnet, a brass-framed bubble over it and a
-  // fairing running back from her head.
+  // The cockpit: a seat sunk in the body under a brass-framed bubble, the bubble bolted to a wide
+  // brass collar like a diving helmet's. (The collar also covers the corners of the square hole
+  // the cabin's cut through, tools/interiors.)
   const cz = -0.11
-  k.add('black', new CylinderGeometry(1, 1, 0.012, 28), [0, S.y(0, cz) - 0.004, cz], [0, 0, 0], [0.172, 1, 0.2])
-  cabin(k, h, { seatY: 0.385, seatZ: -0.17, dashZ: 0.04, dashY: 0.45, seats: 1, w: 0.17, back: 0.13 })
-  dome(k, [0, S.y(0, cz) - 0.004, cz], [0.166, 0.128, 0.19])
-  k.add(BRASS, new TorusGeometry(1, 0.045, 7, 36), [0, S.y(0, cz) + 0.001, cz], [Math.PI / 2, 0, 0], [0.172, 0.197, 0.17])
-  for (const z of [0.0, -0.09]) {
-    const k0 = Math.sqrt(Math.max(0, 1 - (z / 0.19) ** 2))
-    k.add(BRASS, new TorusGeometry(1, 0.03, 5, 26, Math.PI), [0, S.y(0, cz) - 0.002, cz + z], [0, 0, 0], [0.169 * k0, 0.131 * k0, 0.17])
+  const sill = S.y(0, cz) + 0.006
+  {
+    const n = 40
+    const grid: V3[][] = []
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2
+      const c = Math.cos(a), q = Math.sin(a)
+      const foot = S.y(Math.abs(c) * 0.226, cz + q * 0.268) - 0.002
+      grid.push([0, 0.35, 0.6, 0.78, 0.9, 1].map((t): V3 => [c * (0.153 + 0.073 * t), sill + (foot - sill) * t ** 3.6, cz + q * (0.176 + 0.092 * t)]))
+      if (i < n && i % 2 === 0) k.add('chrome', new SphereGeometry(0.0062, 6, 4), [c * 0.183, sill + (foot - sill) * 0.41 ** 3.6 + 0.001, cz + q * 0.214])
+    }
+    k.add(BRASS, sheet(grid, [0, 1, 0]))
+    tube(k, BRASS, grid.map((g) => [g[5][0], g[5][1] + 0.002, g[5][2]] as V3), 0.005, 60, 5)
   }
-  beam(k, BRASS, [0, S.y(0, cz) + 0.126, cz], [0, S.y(0, cz) + 0.108, cz - 0.09], 0.007)
+  cabin(k, h, { seatY: 0.47, seatZ: -0.17, dashZ: 0.02, dashY: 0.505, seats: 1, w: 0.12, back: 0.09 })
+  dome(k, [0, sill - 0.006, cz], [0.151, 0.126, 0.174])
+  k.add(BRASS, new TorusGeometry(1, 0.045, 7, 36), [0, sill + 0.001, cz], [Math.PI / 2, 0, 0], [0.157, 0.18, 0.17])
+  for (const z of [0.0, -0.09]) {
+    const k0 = Math.sqrt(Math.max(0, 1 - (z / 0.174) ** 2))
+    k.add(BRASS, new TorusGeometry(1, 0.03, 5, 26, Math.PI), [0, sill - 0.004, cz + z], [0, 0, 0], [0.154 * k0, 0.129 * k0, 0.16])
+  }
+  beam(k, BRASS, [0, sill + 0.123, cz], [0, sill + 0.106, cz - 0.09], 0.007)
 
   // The number on both flanks: a cream roundel, 28.
   for (const sd of SIDES) {

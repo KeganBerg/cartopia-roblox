@@ -456,6 +456,6 @@ export const ROLL_CARS = [
     id: 'motherlode', name: 'The Motherlode', body: 'motherlode', geo: 'motherlodeGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
     power: 160, grip: 127, weight: 20, skill: 'nitro', likes: ['garage', 'hq', 'club'], colors: ['#c9682f', '#2b2e33', '#3f8f86'],
     shape: { len: 1.62, wid: 0.92, track: 0.375, body: 0.2, lift: 0.12, cabinLen: 0.4, cabinH: 0.12, cabinZ: -0.11, taper: 0.7, hood: 0, wheel: 0.182, drop: 0, nose: 0.05, open: true },
-    wheels: { rim: 'wire', seat: '#6b3a22' },
+    wheels: { rim: 'wire', rimColor: '#d39b55', seat: '#6b3a22' },
   },
 ]
