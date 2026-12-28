@@ -1,15 +1,15 @@
 --!strict
 -- The first ten minutes, as the web game's Tutorial and TutHand (ui/Tutorial.tsx, ui/TutHand.tsx):
--- a navy card over the bottom bar with the step's one line (and Next or Skip), and a soft pulse on
--- whatever to tap next (client/TapCue: the button breathes and a soft gold glow ring ripples out
--- of it): a pizza bubble, a HUD button, a card in a menu, the glowing lot for Rusty's, a menu's X
--- when a new player wanders off, the race pedal. Kegan (2026-12-18) swapped the web's pointing
--- hand for this pulse. Left alone for a while, the screen dims around that tap. Taps go straight
--- through.
+-- a navy card over the bottom bar with the step's one line (and Next or Skip), and a small smooth
+-- bounce of whatever to tap next (client/TapCue): a pizza bubble, a HUD button, a card in a menu, a
+-- menu's X when a new player wanders off, the race pedal. (The lot for Rusty's glows by itself.)
+-- Kegan swapped the web's pointing hand for a pulse (2026-12-18), then the pulse's glow rings for
+-- the bounce (2026-12-28). Left alone for a while, the screen dims around that tap. Taps go
+-- straight through.
 --
 -- The rules (steps, what each waits for, the unlocks) are in shared/Tutorial. The step moves on
--- with setTutorial, which the server only accepts once the step is done. Buttons the pulse can
--- go on carry a `Tut` attribute naming them (set where each button is made).
+-- with setTutorial, which the server only accepts once the step is done. Buttons that can
+-- bounce carry a `Tut` attribute naming them (set where each button is made).
 --
 -- The tutorial has no spoken lines (Kegan asked for the voice to go); a step that moves on by
 -- itself gives the little step sound (Sfx.step).
@@ -156,7 +156,7 @@ function Tutorial.target(s: any): { string } | string | nil
 			return { "start-here" }
 		end
 		-- The race menu: the first campaign race. In the race: the pedal on the line, then SHIFT
-		-- each time its light says now (the pulse comes and goes with it).
+		-- each time its light says now (the bounce comes and goes with it).
 		if panel == "race" then
 			return { "camp-go", "launch", "shift-now" }
 		end
@@ -403,7 +403,7 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 					Ui.round(),
 					Ui.stroke(if sel then 3 else 2, if sel then Color3.fromHex("#ffca28") else Ui.WHITE),
 				})
-				-- The pulse goes on the third dot of a row still to pick, as the web.
+				-- The bounce goes on the third dot of a row still to pick, as the web.
 				if j == 3 and row.get() == nil then
 					tap:SetAttribute("Tut", row.tut)
 				end
@@ -466,7 +466,7 @@ end
 
 -- ── Running it ─────────────────────────────────────────────────────────────────────────────────
 
--- The layer the pulse draws in: the race screen while a race is on, else the HUD's frame.
+-- The layer the dim draws in: the race screen while a race is on, else the HUD's frame.
 -- Rusty's 3D search has its own screen over the lot (the HUD is off while it's up).
 local function rescueScreen(): Frame?
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -489,9 +489,8 @@ function Tutorial.start(ctx: any)
 	ctxRef = ctx
 	local root: GuiObject = ctx.gui
 	local panes = makeDim()
-	-- The pulse's rings (drawn in the layer) and the target's breath.
-	local cue = TapCue.new(nil :: any, 60, "TutCue")
-	local breathe = TapCue.breather()
+	local bounce = TapCue.bouncer()
+	local drawnAt = 0 -- how far down the bounce drew the target last frame, in pixels
 
 	local function redraw()
 		cardKey = ""
@@ -553,7 +552,7 @@ function Tutorial.start(ctx: any)
 		advance()
 	end
 
-	-- Every frame: the pulse follows its target (bubbles move with the camera).
+	-- Every frame: the target bounces, and the dim follows it (bubbles move with the camera).
 	local function frame()
 		local s = store.useGame.getState()
 		local layer = layerNow()
@@ -564,18 +563,17 @@ function Tutorial.start(ctx: any)
 		end
 		if warned or s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer or picking() then
 			Guide.point(nil)
-			cue.frame.Visible = false
-			breathe(nil, os.clock())
+			drawnAt = bounce(nil, os.clock())
 			for _, p in panes do
 				p.Visible = false
 			end
 			return
 		end
 		-- (They live in whichever screen the step is in: a menu's layer that was destroyed takes them
-		-- with it, and a destroyed one can't be moved ("Parent property of TutCue is locked", laptop
+		-- with it, and a destroyed one can't be moved ("Parent property of Dim1 is locked", laptop
 		-- play-through 2026-12-21). Made afresh then.)
 		local function home(): boolean
-			for _, g in { cue.frame, panes[1], panes[2], panes[3], panes[4] } do
+			for _, g in panes do
 				if g.Parent ~= layer and not pcall(function()
 					g.Parent = layer
 				end) then
@@ -585,11 +583,10 @@ function Tutorial.start(ctx: any)
 			return true
 		end
 		if not home() then
-			for _, g in { cue.frame, panes[1], panes[2], panes[3], panes[4] } do
+			for _, g in panes do
 				pcall(g.Destroy, g)
 			end
 			panes = makeDim()
-			cue = TapCue.new(nil :: any, 60, "TutCue")
 			home()
 		end
 		local t = Tutorial.target(s)
@@ -611,20 +608,16 @@ function Tutorial.start(ctx: any)
 		end
 		local now = os.clock()
 		if not box then
-			cue.frame.Visible = false
-			breathe(nil, now)
+			drawnAt = bounce(nil, now)
 			for _, p in panes do
 				p.Visible = false
 			end
 			return
 		end
 		local lw, lh = layer.Size.X.Offset, layer.Size.Y.Offset
-		-- The target breathes and the soft ring ripples out of it (client/TapCue), at sub-pixel
-		-- positions so it glides along with a moving bubble.
-		breathe(el, now)
-		TapCue.place(cue, box.x, box.y, box.w, box.h)
-		TapCue.step(cue, now, box.w, box.h)
-		cue.frame.Visible = true
+		-- (The dim's window stays put while the button bounces in it.)
+		box.y -= drawnAt / scaleOf(layer)
+		drawnAt = bounce(el, now)
 		-- Left alone, the rest of the screen dims around the next tap.
 		local dim = os.clock() - lastInput > IDLE
 		local x0, y0 = box.x - PAD, box.y - PAD

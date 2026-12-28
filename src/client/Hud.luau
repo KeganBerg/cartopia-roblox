@@ -1636,10 +1636,10 @@ function Hud.start()
 	-- fly bar, and passing reward sparkles.
 	local KEEP: { [string]: boolean } = {
 		Panel = true, Popup = true, Toasts = true, Left = true, Right = true,
-		Tutorial = true, Tip = true, TipPulse = true, Fly = true,
-		-- (The tutorial's pulse and dim point at things inside menus: hidden here, a new player got
+		Tutorial = true, Tip = true, Fly = true,
+		-- (The tutorial's dim points at things inside menus: hidden here, a new player got
 		-- no pointer in SHOP, Rusty's or the race menu; phone play-through 2026-12-26.)
-		TutCue = true, Dim1 = true, Dim2 = true, Dim3 = true, Dim4 = true,
+		Dim1 = true, Dim2 = true, Dim3 = true, Dim4 = true,
 		Sparkle = true, Gain = true,
 	}
 	-- What a menu can cover: every piece of the top corners and every layer on Root but those.
