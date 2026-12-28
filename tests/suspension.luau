@@ -95,6 +95,55 @@ return function(test)
 		end
 	end)
 
+	-- Up a ramp and off its end, as CarDrive measures it: the ground under each wheel, or nothing in reach.
+	local function jump(each)
+		local s = Suspension.new()
+		local SPEED, RISE, LONG = 90, 4, 24
+		local function ground(at)
+			return if at > 0 and at < LONG then RISE * at / LONG else 0
+		end
+		local y, v, at = 0, 0, -30
+		for _ = 1, 150 do
+			at += SPEED * DT
+			local floor = ground(at)
+			if y > floor + 0.05 then
+				v -= 196 * DT
+				y = math.max(y + v * DT, floor)
+			else
+				v = if at > 0 and at < LONG then SPEED * RISE / LONG else 0
+				y = floor
+			end
+			local under = {}
+			for i, w in s.wheels do
+				local h = ground(at - w.z) - y
+				under[i] = if h >= -Suspension.REACH then h else nil
+			end
+			Suspension.step(s, DT, { ahead = 0, side = 0, y = y, speed = SPEED }, under)
+			each(s, at, y)
+		end
+		return s
+	end
+
+	test("suspension: flies off a ramp nose up and lands without a flick", function()
+		local last, flew, down = nil, 0, 0
+		local s = jump(function(s, at, y)
+			if at > 24 and y > 1 then
+				flew += 1
+				assert(s.pitch + s.p > -0.06, `diving at {at}: {math.deg(s.pitch + s.p)} degrees`)
+				assert(math.abs(s.y) < 1, `off its path by {s.y}`)
+			end
+			if at > 24 and y == 0 then
+				down = math.min(down, s.h)
+			end
+			local tilt = s.pitch + s.p
+			assert(last == nil or math.abs(tilt - last) < 0.09, `flicked {math.deg(tilt - (last or 0))} degrees at {at}`)
+			last = tilt
+		end)
+		assert(flew > 5, `in the air for {flew} frames`)
+		assert(down < -0.05, `sinks on landing: {down}`)
+		assert(math.abs(s.pitch) < 0.01 and math.abs(s.p) < 0.03, "level again")
+	end)
+
 	test("suspension: getting in rocks it towards the driver's side, then it's still", function()
 		local s = Suspension.new()
 		Suspension.board(s)

@@ -165,7 +165,7 @@ end
 
 local FLIP = CFrame.Angles(0, math.pi, 0) -- car models face +Z, Suspension's cars -Z
 -- Traffic speeds up and brakes gently: its springs show it more than the player's own car's do.
-local SOFT = 1.6
+local SOFT = 1.2
 
 -- Where a car's wheels stand and where its body is, for a car on the road at `pivot`: worked out from
 -- how it moved since last time.
@@ -200,7 +200,7 @@ local function ride(d: Detail, pivot: CFrame, dt: number): (CFrame, CFrame)
 	w.ahead += (math.clamp((speed - w.speed) / dt, -80, 80) - w.ahead) * ease
 	w.side += (math.clamp(speed * turn, -80, 80) - w.side) * ease
 	w.speed = speed
-	Suspension.step(w.state, dt, { ahead = w.ahead * SOFT, side = w.side * (if w.state.bike then 1 else SOFT), y = 0 })
+	Suspension.step(w.state, dt, { ahead = w.ahead * SOFT, side = w.side * (if w.state.bike then 1 else SOFT), y = 0, speed = speed })
 	local stand = pivot * FLIP * Suspension.ground(w.state) * FLIP
 	return stand, stand * FLIP * Suspension.body(w.state) * FLIP
 end

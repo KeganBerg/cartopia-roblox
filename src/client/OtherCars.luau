@@ -236,7 +236,7 @@ local function ride(c: Car, root: BasePart, dt: number): CFrame
 		local hit = workspace:Raycast(at * Vector3.new(w.x, reach, w.z), Vector3.new(0, -2 * reach, 0), c.ray)
 		c.under[i] = if hit and hit.Normal.Y > 0.6 then hit.Position.Y - at.Y else nil
 	end
-	Suspension.step(c.sway, dt, { ahead = c.ahead, side = c.side, y = at.Y }, c.under)
+	Suspension.step(c.sway, dt, { ahead = c.ahead, side = c.side, y = at.Y, speed = speed }, c.under)
 	local plane = at * Suspension.ground(c.sway)
 	local base = plane * Suspension.body(c.sway) * foot:Inverse()
 	local cfs = table.create(#c.shell.rest)

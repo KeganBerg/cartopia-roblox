@@ -654,7 +654,7 @@ local function renderStep(dt: number)
 		local at = here * CFrame.new(p)
 		local sway = body.sway
 		local upright = not carried and at.UpVector.Y > 0.99
-		Suspension.step(sway, dt, { ahead = state.accel, side = side, y = at.Y }, if upright then feel(at, sway.wheels) else nil)
+		Suspension.step(sway, dt, { ahead = state.accel, side = side, y = at.Y, speed = state.speed }, if upright then feel(at, sway.wheels) else nil)
 		local plane = at * Suspension.ground(sway)
 		local base = plane * Suspension.body(sway) * CFrame.new(-p)
 		local ground = plane * CFrame.new(-p)

@@ -6,7 +6,7 @@
 --   node tools/emulate/film.mjs <folder with three and playwright> build/ride.json build/ride.mp4 '{"fov":34,"from":[0,0,0],"at":[0,0,0]}'
 -- (The film's camera follows the cars; only its fov is read.)
 --
--- FPS=60, FROM=0 (seconds in), STIFF=1 for a car with no springs (how it was drawn before),
+-- FPS=60, FROM=0 (seconds in), TRACE=4 (says how it sits as it goes), NEAR=34 (how far off the side view is), STIFF=1 for a car with no springs (how it was drawn before),
 -- VIEW=side|chase|front|close (the wheels in their arches). It also says the most each part of the ride moved, and how far any tyre went
 -- under the road or off it. The meshes need the model build.
 
@@ -34,6 +34,7 @@ local CarFeel = emu.require(Shared.CarFeel)
 local Gui = require("./gui")
 local FLIP = CFrame.Angles(0, math.pi, 0)
 local GAP = 16
+local NEAR = tonumber(process.env.NEAR or "") or 34 -- how far off the side view is (studs)
 
 local folder = Instance.new("Folder")
 folder.Parent = game.Workspace
@@ -65,6 +66,14 @@ ramp.Size = Vector3.new(span + 6, 0.5, math.sqrt(24 ^ 2 + RISE ^ 2))
 ramp.CFrame = CFrame.lookAt(Vector3.new(0, RISE / 2, -RAMP - 12), Vector3.new(0, RISE, -RAMP - 24)) * CFrame.new(0, -0.25, 0)
 ramp.Color = Color3.fromRGB(230, 150, 60)
 ramp.Parent = folder
+-- (The road itself, dark enough to see the wheels against.)
+for _, r in { { -60, HILL }, { HILL + 2 * LONG, 900 } } do
+	local p = Instance.new("Part")
+	p.Size = Vector3.new(span + 30, 0.02, r[2] - r[1])
+	p.CFrame = CFrame.new(0, 0, -(r[1] + r[2]) / 2)
+	p.Color = Color3.fromRGB(120, 124, 130)
+	p.Parent = folder
+end
 for s = 0, 700, 20 do
 	local p = Instance.new("Part")
 	p.Size = Vector3.new(0.6, 0.1, 8)
@@ -130,13 +139,16 @@ for f = 0, SECONDS * SUB - 1 do
 			for i, w in c.sway.wheels do
 				local q = at * Vector3.new(w.x, 0, w.z)
 				local h = groundAt(q.Z) - p.Y
-				under[i] = if math.abs(h) <= Suspension.REACH then h else nil
+				under[i] = if h >= -Suspension.REACH then h else nil
 			end
-			Suspension.step(c.sway, dt, { ahead = c.feel.accel, side = c.side, y = p.Y }, under)
+			Suspension.step(c.sway, dt, { ahead = c.feel.accel, side = c.side, y = p.Y, speed = c.feel.speed }, under)
 			plane = at * Suspension.ground(c.sway)
 			base = plane * Suspension.body(c.sway)
 			lift = c.sway.lift
 			local s = c.sway
+			if process.env.TRACE and f % (tonumber(process.env.TRACE) or 4) == 0 then
+				print(string.format("%5.2f %s y %.2f h %+.2f nose %+.1f + %+.1f side %+.1f", t, if c.air then "air " else "road", p.Y, s.h, math.deg(s.pitch), math.deg(s.p), math.deg(s.r)))
+			end
 			for i, v in { s.h, s.p, s.r, s.pitch } do
 				c.most[i] = math.max(c.most[i], math.abs(v))
 			end
@@ -192,7 +204,7 @@ for f = 0, SECONDS * SUB - 1 do
 	if VIEW == "close" then
 		mid = cars[1].pos - Vector3.new(0, 1, 0)
 	end
-	local from = mid + (if VIEW == "chase" then Vector3.new(4, 11, 34) elseif VIEW == "front" then Vector3.new(-14, 6, -34) elseif VIEW == "close" then CFrame.Angles(0, cars[1].yaw, 0) * Vector3.new(-13, 2.5, -14) else Vector3.new(-34 - span / 2, 6, -9))
+	local from = mid + (if VIEW == "chase" then Vector3.new(4, 11, 34) elseif VIEW == "front" then Vector3.new(-14, 6, -34) elseif VIEW == "close" then CFrame.Angles(0, cars[1].yaw, 0) * Vector3.new(-13, 2.5, -14) else Vector3.new(-NEAR - span / 2, 4.5, -7))
 	table.insert(cams, { from = { from.X, from.Y, from.Z }, at = { mid.X, mid.Y + 2.5, mid.Z } })
 end
 for _, c in cars do

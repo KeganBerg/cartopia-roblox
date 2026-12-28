@@ -170,12 +170,12 @@ function Wheels.into(r: Rig, base: CFrame, cfs: { CFrame }, lift: { number }?)
 	end
 end
 
--- Where a rig's wheels touch the ground, for shared/Suspension: one spot a corner, in the avatar's
--- way round (the nose towards -Z).
-function Wheels.spots(r: Rig): { { x: number, z: number } }
+-- Where a rig's wheels touch the ground (and how high their hubs are), for shared/Suspension: one spot
+-- a corner, in the avatar's way round (the nose towards -Z).
+function Wheels.spots(r: Rig): { { x: number, y: number, z: number } }
 	local list = {}
 	for _, c in r.corners do
-		table.insert(list, { x = -c.centre.X, z = -c.centre.Z })
+		table.insert(list, { x = -c.centre.X, y = c.centre.Y, z = -c.centre.Z })
 	end
 	return list
 end
