@@ -429,7 +429,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			for i, b in bulbs do
 				local on = if i == 1 then first else 1 - first
 				local a = (if shut then lit else 1) * here * math.max(0.22 + 0.78 * on, jolt)
-				put(b, 0, SIGN_Y, 768, 134, if i == 1 then 0 else 180, a, pale:Lerp(Color3.fromHex("#fff3cf"), 0.45))
+				put(b, 0, SIGN_Y, 768, 134, if i == 1 then 0 else 180, a, pale:Lerp(WHITE, 0.45))
 			end
 			-- The fan: idling, then racing, then running down as it all goes quiet.
 			put(fan, FAN_X, FAN_Y, 98, 98, t * 150 + 900 * charge * charge * (gate - SHAKE_AT), here, WHITE:Lerp(tint, 0.15 + 0.25 * jolt))
