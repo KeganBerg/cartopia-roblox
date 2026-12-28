@@ -21,6 +21,8 @@ local Quests = require(ReplicatedStorage.Shared:WaitForChild("SideQuests")) :: a
 local RollOdds = require(ReplicatedStorage.Shared:WaitForChild("RollOdds")) :: any
 local Defs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
 local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
+local Serpent = require(ReplicatedStorage.Shared:WaitForChild("Serpent")) :: any
+local CliffLab = require(ReplicatedStorage.Shared:WaitForChild("CliffLab")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Kit = require(script.Parent.Kit)
 local Icons = require(script.Parent.Parent.Icons)
@@ -31,7 +33,7 @@ local Juice = require(script.Parent.Parent.Juice)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local CataPrize = require(script.Parent.CataPrize) :: any
 local RarityBg = require(script.Parent.Parent.RarityBg) :: any
-local TunnelBg = require(script.Parent.Parent.TunnelBg) :: any
+local SceneBg = require(script.Parent.Parent.SceneBg) :: any
 
 local SecretPrize = {}
 
@@ -275,8 +277,8 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 		Ui.corner(24),
 	})
 	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromHex("#141b3a"):Lerp(accent, 0.3), Color3.fromHex("#080b1d")), Parent = stage })
-	if prize.scene == "tunnel" and TunnelBg.ready() then
-		TunnelBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.27) }):show({ color = accent })
+	if SceneBg.ready(prize.scene) then
+		SceneBg.new(stage, prize.scene, { corner = 24, focus = Vector2.new(0.5, 0.27) }):show({ color = accent })
 	else
 		local bg = RarityBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.36) })
 		bg:show({ rank = "mythic", color = accent })
@@ -478,7 +480,14 @@ end
 SecretPrize.card = card
 
 -- The secrets whose card has a moving scene of its own behind the car (the rest have RarityBg's rays).
-local SCENES: { [string]: string } = { station13 = "tunnel" }
+local SCENES: { [string]: string } = {
+	station13 = "tunnel",
+	skyclimb = "clouds",
+	cata4 = "inferno",
+	[Serpent.QUEST] = "serpent",
+	past55 = "route55",
+	[CliffLab.QUEST] = "lab",
+}
 
 -- A secret's card: what quest `id` paid at `level`.
 local function show(ctx: any, id: string, bundleOnly: boolean, level: number, done: () -> ())
