@@ -26,23 +26,48 @@ const MODELS = {
   duchess,
   pip,
 }
+// The Night Parade aura's cars (client/Auras "nightparade"): three of the exhibits as toys 1.8 studs
+// long, each in two tones of light, the bodywork and what's dark on it.
+const TOY = 0.09
+const toy = (n) => {
+  const g = exhibit(n)
+  const tone = (l) => {
+    const v = [1, 3, 5].map((i) => parseInt(l.c.slice(i, i + 2), 16))
+    return { c: l.t > 0 || (v[0] + v[1] + v[2] < 130 && l.m !== 'Metal') ? '#808080' : '#ffffff', m: 'Neon', r: 0, t: 0 }
+  }
+  g.traverse((o) => {
+    if (o.isMesh) o.userData.look = tone(o.userData.look)
+    if (o.userData.group === 'eyes' || o.userData.group === 'shut') o.visible = false
+  })
+  const root = new T.Group()
+  root.userData.group = 'toy'
+  g.scale.setScalar(TOY)
+  root.add(g)
+  return root
+}
+MODELS.toy1 = () => toy(5)
+MODELS.toy2 = () => toy(9)
+MODELS.toy3 = () => toy(1)
+const TOYS = new Set(['toy1', 'toy2', 'toy3'])
 const cars = new Set(Object.keys(MODELS))
 Object.assign(MODELS, THINGS)
 
 // How far a simplified surface may stray (studs).
 const STRAY = 0.03
+const TOY_STRAY = 0.011
 const r3 = (x) => Math.round(x * 1000) / 1000 || 0
 const r2 = (x) => Math.round(x * 100) / 100 || 0
 
 // Everything of one colour in one group of a model, as one list of triangles.
-function gather(root, face) {
+function gather(root, face, whole) {
   root.updateMatrixWorld(true)
   const sets = new Map()
   root.traverse((o) => {
     if (!o.isMesh) return
     let g = o
     while (g && !g.userData.group) g = g.parent
-    const name = g?.userData.group ?? 'body'
+    if (whole && !g.visible) return
+    const name = whole ?? g?.userData.group ?? 'body'
     const look = o.userData.look
     const key = [name, look.c, look.m, look.r, look.t].join()
     if (!sets.has(key)) sets.set(key, { name, look, tris: [] })
@@ -67,11 +92,12 @@ function gather(root, face) {
 
 // The triangles with shared corners joined, flat ones dropped, and as few as STRAY allows; its middle
 // is its origin.
-function tidy(tris) {
+// (A toy's are joined whichever way they face: it's lit from within, and simplifies without cracks.)
+function tidy(tris, toy) {
   const seen = new Map(), pos = [], nrm = [], idx = []
   for (const t of tris) {
     const ids = t.map((v) => {
-      const k = v.map((x, i) => (i < 3 ? Math.round(x * 500) : Math.round(x * 12))).join()
+      const k = v.map((x, i) => (i < 3 ? Math.round(x * 500) : toy ? 0 : Math.round(x * 12))).join()
       if (!seen.has(k)) {
         seen.set(k, pos.length / 3)
         pos.push(v[0], v[1], v[2])
@@ -81,7 +107,7 @@ function tidy(tris) {
     })
     if (ids[0] !== ids[1] && ids[1] !== ids[2] && ids[0] !== ids[2]) idx.push(...ids)
   }
-  const [few] = MeshoptSimplifier.simplify(new Uint32Array(idx), new Float32Array(pos), 3, 0, STRAY, ['ErrorAbsolute'])
+  const [few] = MeshoptSimplifier.simplify(new Uint32Array(idx), new Float32Array(pos), 3, 0, toy ? TOY_STRAY : STRAY, ['ErrorAbsolute'])
   const kept = new Map(), p = [], n = [], out = []
   for (const i of few) {
     if (!kept.has(i)) {
@@ -106,9 +132,9 @@ const list = Object.entries(MODELS).map(([name, make]) => {
   if (kept) return kept
   const face = cars.has(name) ? (v) => v.set(v.z, v.y, -v.x) : (v) => v
   const count = {}
-  const meshes = gather(make(), face).map(({ name: group, look, tris }) => {
+  const meshes = gather(make(), face, TOYS.has(name) ? 'toy' : undefined).map(({ name: group, look, tris }) => {
     count[group] = (count[group] ?? 0) + 1
-    return { group, n: count[group], look, ...tidy(tris) }
+    return { group, n: count[group], look, ...tidy(tris, TOYS.has(name)) }
   })
   console.log(`${name}: ${meshes.reduce((a, m) => a + m.idx.length / 3, 0)} triangles in ${meshes.length} parts`)
   return { name, meshes }

@@ -60,7 +60,10 @@ export type Ring = { y: number, r: number, width: number, colors: { string }, ti
 -- tilted `tilt` degrees; each throws `emit` (a comet's head and tail).
 -- start: how far round (turns) the first one sets off. lamp: a picture of its own at its head, one
 -- crisp disc turned to the camera (particles smear along a moving point), `size` studs across.
-export type Orbit = { n: number, r: number, y: number, speed: number, tilt: number?, start: number?, emit: { Emit }, lamp: { tex: string, size: number, color: string }? }
+export type Orbit = { n: number, r: number, y: number, speed: number, tilt: number?, start: number?, emit: { Emit }, lamp: { tex: string, size: number, color: string }?, toys: { Toy }? }
+-- A little car of light at the head of orbiter i (the museum's exhibits as toys, shared/MotorShapes), driving
+-- the way it goes with a ribbon of its light behind it: its bodywork's colour, and its glass and tyres'.
+export type Toy = { model: string, color: string, deep: string }
 -- Beams of light from the feet up into the sky. lean: a searchlight instead: its top circles this
 -- many studs out, `spin` turns a second, setting off `start` turns round and opening to `wide`.
 export type Pillar = { x: number, z: number, height: number, width: number, colors: { string }, lean: number?, spin: number?, start: number?, wide: number? }
@@ -98,6 +101,7 @@ local DIAL, HOUR, MINUTE = "clockdial", "clockhour", "clockminute"
 local LENS, RAILS = "lens", "rails"
 local SWEEP = "lampsweep"
 local CRACKS, GEM = "gemcracks", "cutgem"
+local TOYCAR = "toycar"
 
 -- A soft disc of light on the ground under the player.
 local function disc(colors: { string }, size: number, light: number?): Emit
@@ -1574,6 +1578,46 @@ Auras.LOOKS = {
 		floor = "ring",
 	},
 
+	-- The Velora Motor Museum after dark (shared/MotorNight): Night Parade. Six little cars of light, the
+	-- museum's own exhibits, drive round and round you over hill and dale, each with a ribbon of its light
+	-- behind it, under a slow fall of glitter.
+	nightparade = {
+		colors = { "#ffe3a3", "#c58bff", "#4a1a8a" },
+		blurb = "Night Parade: six tiny museum cars, made of light, drive circles round you and leave glowing trails",
+		icon = TOYCAR,
+		emit = {
+			disc({ "#5a2aa0" }, 8.5, 0.15),
+			{ at = V(0, 0, 0), tex = GLOW, rate = 1.5, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 4.6, 5.2 }, light = 0.3, colors = { "#b98aff" }, locked = true },
+			{ at = V(0, 0.6, 0), tex = STAR, rate = 7, life = { 0.9, 1.4 }, speed = { 0.2, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe3a3" } },
+			{ at = V(0, 2.6, 0), tex = CONFETTI, rate = 1.6, life = { 2.6, 3.2 }, speed = { 0.3, 0.9 }, spread = 70, size = { 0.34, 0.3 }, accel = V(0, -1.7, 0), drag = 0.9, spin = 90, flip = 10, light = 0.5, colors = { "#ffd98a", "#c58bff" } },
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3.1, width = 0.24, colors = { "#8a4fd8", "#c58bff" }, spin = 0.2 },
+		},
+		orbits = {
+			{
+				n = 6,
+				r = 3.15,
+				y = -0.7,
+				speed = 0.13,
+				tilt = 21,
+				emit = {
+					{ at = V(0, 0, 0), tex = STAR, rate = 5, life = { 0.6, 1 }, speed = { 0.1, 0.5 }, spread = 180, size = { 0.3, 0 }, light = 1, colors = { "#ffffff", "#ffe9bf" }, spin = 90 },
+				},
+				toys = {
+					{ model = "toy1", color = "#8df0ae", deep = "#1f8a55" },
+					{ model = "toy2", color = "#ffd37a", deep = "#b5661a" },
+					{ model = "toy3", color = "#d2a2ff", deep = "#6a2fc4" },
+					{ model = "toy2", color = "#86e6ff", deep = "#1f78b8" },
+					{ model = "toy1", color = "#ff9ccb", deep = "#b52a72" },
+					{ model = "toy3", color = "#fff0a8", deep = "#a8842a" },
+				},
+			},
+		},
+		trail = { width = 4.2, life = 1.5, colors = { "#ffe3a3", "#c58bff", "#4a1a8a" } },
+		floor = "ring",
+	},
+
 	-- Canary Deep (the abandoned mine under the Old Granite Quarry): Gem Vein. The ground cracks open
 	-- in glowing seams that spread out from your feet and heal again; cut gems lift out of them and
 	-- turn slowly round you, with rock dust, glints and two leaning rings of light.
@@ -1992,6 +2036,7 @@ Auras.STAND_IN = {
 	lampsweep = "",
 	gemcracks = "",
 	cutgem = OLD_SPARK,
+	toycar = OLD_SPARK,
 	clockdial = OLD_GLOW,
 	clockhour = "",
 	clockminute = "",
@@ -2129,6 +2174,69 @@ function Auras.orbitAt(o: Orbit, i: number, t: number): Vector3
 	return p + Vector3.new(0, o.y, 0)
 end
 
+-- And how it's turned, for one that drives round: nose the way it's going, leaning into the bend.
+function Auras.driveAt(o: Orbit, i: number, t: number): CFrame
+	local at = Auras.orbitAt(o, i, t)
+	local ahead = Auras.orbitAt(o, i, t + 0.02)
+	return CFrame.lookAt(at, ahead) * CFrame.Angles(0, 0, if o.speed > 0 then -0.16 else 0.16)
+end
+
+-- One of its cars: its two meshes, welded to the body and moved by Auras.animate, and the ribbon of
+-- light behind it.
+local function toyCar(root: BasePart, a: Attachment, o: Orbit, i: number, made: { Instance }): { { weld: Weld, off: CFrame } }
+	local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
+	local MotorShapes = require(Shared:WaitForChild("MotorShapes")) :: any
+	local toy = (o.toys :: { Toy })[(i - 1) % #(o.toys :: { Toy }) + 1]
+	local welds: { { weld: Weld, off: CFrame } } = {}
+	for _, s in MotorShapes[toy.model] do
+		local piece = {
+			n = "AuraToy",
+			mesh = `motor:{toy.model}:{s[1]}:{s[2]}`,
+			w = s[6],
+			h = s[7],
+			d = s[8],
+			c = if s[9] == "ffffff" then toy.color else toy.deep,
+			m = "Neon",
+		}
+		local w = Instance.new("Weld")
+		local own = { weld = w, off = CFrame.new(s[3], s[4] - 0.35, s[5]) }
+		local part, turn = AnimalMeshes.part(piece, function(_: BasePart, turn: CFrame)
+			-- (Its mesh came later.)
+			own.off = CFrame.new(own.off.Position) * turn
+		end)
+		own.off *= turn
+		part.Anchored = false
+		part.Massless = true
+		w.Part0, w.Part1 = root, part
+		w.C0 = Auras.driveAt(o, i, 0) * own.off
+		w.Parent = part
+		part.Parent = root
+		table.insert(made, part)
+		table.insert(welds, own)
+	end
+	local top, foot = attach(root, `{a.Name}_t`, a.Position + Vector3.new(0, 0.5, 0)), attach(root, `{a.Name}_f`, a.Position - Vector3.new(0, 0.5, 0))
+	local tr = Instance.new("Trail")
+	tr.Name = "AuraToyTrail"
+	tr.Attachment0, tr.Attachment1 = top, foot
+	tr.Lifetime = 1.1
+	tr.MinLength = 0.05
+	tr.FaceCamera = true
+	tr.Color = seq({ toy.color, toy.deep })
+	tr.LightEmission = 0.5
+	tr.LightInfluence = 0
+	tr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	tr.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.15) })
+	local soft = AuraTextures.beam
+	if soft and soft.id ~= 0 then
+		Pictures.set(tr, "Texture", soft.id)
+		tr.TextureMode = Enum.TextureMode.Stretch
+	end
+	tr.Parent = top
+	table.insert(made, top)
+	table.insert(made, foot)
+	return welds
+end
+
 -- Where a searchlight's far end is at time t.
 function Auras.lampAt(pl: Pillar, t: number): Vector3
 	local a = ((pl.spin or 0) * t + (pl.start or 0)) * math.pi * 2
@@ -2138,7 +2246,7 @@ end
 -- What moves each frame: searchlights, rings that tilt and spin, orbiting attachments, lightning.
 export type Anim = {
 	rings: { { ring: Ring, a0: Attachment, a1: Attachment } },
-	orbits: { { orbit: Orbit, i: number, a: Attachment } },
+	orbits: { { orbit: Orbit, i: number, a: Attachment, toy: { { weld: Weld, off: CFrame } }? } },
 	bolts: { { beams: { Beam }, nextAt: number, offAt: number } },
 	lamps: { { pillar: Pillar, a: Attachment } },
 	boltR: number,
@@ -2219,7 +2327,9 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 				face.Parent = g
 				g.Parent = a
 			end
-			table.insert(anim.orbits, { orbit = o, i = i, a = a })
+			-- (Saver graphics: every other car.)
+			local toy = if o.toys and (thin >= 1 or i % 2 == 1) then toyCar(root, a, o, i, made) else nil
+			table.insert(anim.orbits, { orbit = o, i = i, a = a, toy = toy })
 		end
 	end
 	-- Pillars: a beam from the feet into the sky, fading as it climbs.
@@ -2389,6 +2499,20 @@ function Auras.animate(anim: Anim, now: number)
 	end
 	for _, o in anim.orbits do
 		o.a.Position = Auras.orbitAt(o.orbit, o.i, t)
+		if o.toy then
+			local at = Auras.driveAt(o.orbit, o.i, t)
+			for _, w in o.toy do
+				w.weld.C0 = at * w.off
+			end
+			local root = o.a.Parent
+			local tail = at.Position - at.LookVector * 0.7
+			for k, name in { "_t", "_f" } do
+				local e = root and root:FindFirstChild(o.a.Name .. name)
+				if e and e:IsA("Attachment") then
+					e.Position = tail + at.UpVector * (if k == 1 then 0.5 else -0.5)
+				end
+			end
+		end
 	end
 	for _, l in anim.lamps do
 		l.a.Position = Auras.lampAt(l.pillar, t)

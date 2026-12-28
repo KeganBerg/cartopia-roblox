@@ -164,6 +164,7 @@ RollOdds.AURA_NAMES = {
 	emeraldcoil = "Emerald Coil",
 	searchlight = "Searchlight",
 	gemvein = "Gem Vein",
+	nightparade = "Night Parade",
 	undertow = "Undertow",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
@@ -368,6 +369,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "searchlight", name = "Searchlight", x = 0, color = "#ffe08a", luck = 2, secret = true, cars = { "searchlight" } },
 	-- Canary Deep's, the abandoned mine (shared/SideQuests "canarydeep"): The Motherlode ridden out.
 	{ id = "gemvein", name = "Gem Vein", x = 0, color = "#d86bff", luck = 1.9, secret = true, cars = { "gemvein" } },
+	-- The Velora Motor Museum's after dark (shared/MotorNight): the Masquerade driven out into the sunrise.
+	{ id = "nightparade", name = "Night Parade", x = 0, color = "#c58bff", luck = 2, secret = true, cars = { "nightparade" } },
 	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan
 	-- approved x1.5 with the fishing plan, 2026-12-24).
 	{ id = "undertow", name = "Undertow", x = 0, color = "#1f8fd6", luck = 1.5, secret = true, cars = { "undertow" } },
