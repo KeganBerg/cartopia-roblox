@@ -4,12 +4,15 @@
 -- Velora's streets; this joins every road there is into one net: the grid between the towns with the
 -- hub's spokes and each town's spur, the Country Loop, the gorges, the Farm Loop, Highvale, the highway,
 -- Velora's streets, the Sundown Gap and the Badlands' roads, Whitepine Pass and Snowcrest's, and Mango
--- Key's Coast Road. (Not the Old Velora Road: it's a secret.)
+-- Key's Coast Road; and the lantern track to the shack in the south-east woods. (Not the Old Velora Road: it's a secret.)
 --
 --   find(x, z, to) : world { x, y, z } points from (x, z): over the ground to the nearest good road,
 --                    along the roads in the right-hand lane, then over the ground to the spot. With
 --                    to.r it stops at the edge of that circle: inside, the looking is the player's.
 --                    And at the foot (or the brink) of a cliff in between: true comes back with it.
+--
+--   town(x, z, roads) : the streets of the player's town whose plot (x, z) is on, for the ways after
+--                    this: every town's are its player's own, so the net can't know them.
 --
 -- Mango Key's across the sea: from the other shore the way goes to the ferry on this one.
 -- Plain Luau, so the tests can walk it (tests/worldroute).
@@ -45,9 +48,24 @@ Route.ENDS = 60 -- a road ending this near another joins it
 
 export type To = { x: number, z: number, r: number? }
 
+-- The middle of the town plot (x, z) is on, or nil (the hub, the arena's and beyond them).
+local function plot(x: number, z: number): (number?, number?)
+	local gx, gz = math.round(x / RoadClear.PITCH), math.round(z / RoadClear.PITCH)
+	if (gx == 0 and gz == 0) or math.max(math.abs(gx), math.abs(gz)) > RoadClear.RINGS or TownSquare.spare(gx, gz) then
+		return nil, nil
+	end
+	return gx * RoadClear.PITCH, gz * RoadClear.PITCH
+end
+Route.plot = plot
+
 -- The ground's top at (x, z), wherever it is.
 function Route.ground(x: number, z: number): number
 	if math.max(math.abs(x), math.abs(z)) < Landscape.INNER then
+		-- (On a town's land, level with its streets.)
+		local ox, oz = plot(x, z)
+		if ox and math.max(math.abs(x - ox), math.abs(z - oz)) <= TownLink.NEAR then
+			return TownLink.TOWN_TOP
+		end
 		-- (The towns' plain: the meadow, or the roads' and the hub's top.)
 		return math.max(TownLink.ROAD_TOP, MeadowLand.MEADOW_TOP + MeadowLand.groundTop(x, z))
 	elseif Desert.inside(x, z) then
@@ -70,7 +88,8 @@ end
 type Net = { x: { number }, y: { number }, z: { number }, near: { { number } }, segs: { { number } } }
 local NET: Net? = nil
 
-local function build(): Net
+-- rest: called now and then while it's built, to let a frame go by (Route.warm).
+local function build(rest: (() -> ())?): Net
 	local X, Y, Z = {}, {}, {}
 	local near: { { number } } = {}
 	local segs: { { number } } = {} -- { a, b, which road }
@@ -100,6 +119,9 @@ local function build(): Net
 	end
 	-- (pts: { x, y, z }. loose: an end that stops short of another road is joined to it.)
 	local function line(pts: { { number } }, loose: boolean?)
+		if rest then
+			rest()
+		end
 		road += 1
 		local last: number? = nil
 		for k, p in pts do
@@ -208,6 +230,13 @@ local function build(): Net
 		line(land(r), true)
 	end
 
+	-- The lantern track to the shack in the south-east woods.
+	local track = {}
+	for _, p in Landscape.SHACK_TRACK do
+		table.insert(track, { p[1], Landscape.sample(p[1], p[2]).h, p[2] })
+	end
+	line(track, true)
+
 	-- Mango Key's Coast Road, right round.
 	local coast = {}
 	for _, p in Island.ROAD do
@@ -226,6 +255,9 @@ local function build(): Net
 		cells[key] = list
 	end
 	for k = 1, #X do
+		if rest and k % 50 == 0 then
+			rest()
+		end
 		local cx, cz = X[k] // CELL, Z[k] // CELL
 		for i = -1, 1 do
 			for j = -1, 1 do
@@ -238,6 +270,9 @@ local function build(): Net
 		end
 	end
 	for _, e in ends do
+		if rest then
+			rest()
+		end
 		if #near[e] > 1 then
 			continue
 		end
@@ -273,6 +308,89 @@ local function net(): Net
 	return NET :: Net
 end
 Route.net = net
+Route._build = build
+
+-- The same, ahead of time and a little at a time (client/GuideMe), so the first GUIDE ME doesn't stop
+-- the game while every road in the world is joined up.
+function Route.warm(rest: () -> ())
+	if not NET then
+		local n = build(rest)
+		-- (Asked for meanwhile: that one's in use.)
+		NET = NET or n
+	end
+end
+
+-- One town's streets at a time, at the end of the net's lists: { its key, how many points and pieces
+-- there were before it, the net's own points it joins }.
+type Town = { key: string, n: number, segs: number, joined: { number } }
+local TOWN: Town? = nil
+
+-- roads: "tx,tz" tiles, the lane out to the spur among them (server/TownView's "Life" and "Link").
+function Route.town(x: number, z: number, roads: { string })
+	local ox, oz = plot(x, z)
+	local key = if ox then `{ox},{oz}|{table.concat(roads, ";")}` else ""
+	if key == "" or (TOWN and TOWN.key == key) then
+		return
+	end
+	local N = net()
+	local was = TOWN
+	if was then
+		for _, m in was.joined do
+			for k = #N.near[m], 1, -1 do
+				if N.near[m][k] > was.n then
+					table.remove(N.near[m], k)
+				end
+			end
+		end
+		for _, list in { N.x, N.y, N.z, N.near } :: { { any } } do
+			for k = #list, was.n + 1, -1 do
+				list[k] = nil
+			end
+		end
+		for k = #N.segs, was.segs + 1, -1 do
+			N.segs[k] = nil
+		end
+	end
+	local t: Town = { key = key, n = #N.x, segs = #N.segs, joined = {} }
+	TOWN = t
+	local at: { [string]: number } = {}
+	for _, r in roads do
+		local tx, tz = string.match(r, "^(-?%d+),(-?%d+)$")
+		if tx and not at[r] then
+			local mid = (TownLink.GRID - 1) / 2
+			table.insert(N.x, (ox :: number) + ((tonumber(tx) :: number) - mid) * TownLink.TILE)
+			table.insert(N.y, TownLink.TOWN_TOP)
+			table.insert(N.z, (oz :: number) + ((tonumber(tz) :: number) - mid) * TownLink.TILE)
+			table.insert(N.near, {})
+			at[r] = #N.x
+		end
+	end
+	for r, a in at do
+		local tx, tz = string.match(r, "^(-?%d+),(-?%d+)$")
+		for _, d in { { 1, 0 }, { 0, 1 } } do
+			local b = at[`{(tonumber(tx) :: number) + d[1]},{(tonumber(tz) :: number) + d[2]}`]
+			if b then
+				table.insert(N.near[a], b)
+				table.insert(N.near[b], a)
+				-- (All one road: -1.)
+				table.insert(N.segs, { a, b, -1 })
+			end
+		end
+	end
+	-- The tile at the edge of its land meets the spur.
+	local way = at[(TownLink.entry(ox, oz))]
+	if way then
+		local sx, sz = TownLink.spurXZ(ox, oz)
+		for m = 1, t.n do
+			if (N.x[m] - sx) ^ 2 + (N.z[m] - sz) ^ 2 < 1 then
+				table.insert(N.near[way], m)
+				table.insert(N.near[m], way)
+				table.insert(N.segs, { way, m, -1 })
+				table.insert(t.joined, m)
+			end
+		end
+	end
+end
 
 -- The nearest spot on each of the few nearest roads to (x, z): { segment, x, y, z, how far }.
 type Snap = { seg: { number }, x: number, y: number, z: number, d: number }

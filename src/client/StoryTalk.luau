@@ -22,6 +22,7 @@ local StormData = require(Shared:WaitForChild("Storms")) :: any
 local CaseData = require(Shared:WaitForChild("LineZero")) :: any
 local MotorMuseum = require(Shared:WaitForChild("MotorMuseum")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
+local Thumb = require(script.Parent.Thumb) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
 local RaceLock = require(script.Parent.RaceLock) :: any
@@ -55,20 +56,71 @@ local function hudRoot(): Frame?
 	return hud and hud:FindFirstChild("Root") :: Frame?
 end
 
+-- Where the camera stands for a head-and-shoulders picture (square, on that side of them): the head
+-- with its hair and hat in the middle, clear of the picture's top and sides, whatever they wear.
+-- chin: the bottom of the head; everything that reaches over it is what must fit.
+function StoryTalk.bust(world: Instance, chin: Vector3, side: Vector3, fov: number): CFrame
+	local pts: { Vector3 } = {}
+	for _, p in world:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 1 and p.CFrame.Position.Y > chin.Y + 0.15 then
+			local s = p.Size / 2
+			for _, x in { -1, 1 } do
+				for _, y in { -1, 1 } do
+					for _, z in { -1, 1 } do
+						table.insert(pts, p.CFrame * Vector3.new(s.X * x, s.Y * y, s.Z * z))
+					end
+				end
+			end
+		end
+	end
+	table.insert(pts, chin)
+	local f = -side.Unit
+	local right = f:Cross(Vector3.yAxis).Unit
+	local up = right:Cross(f).Unit
+	local tv = math.tan(math.rad(fov / 2))
+	local from = chin + side
+	for _ = 1, 6 do
+		-- What the head takes of the picture from here (-1 to 1 across and up).
+		local x0, x1, y1 = math.huge, -math.huge, -math.huge
+		local depth = (chin - from):Dot(f)
+		for _, p in pts do
+			local v = p - from
+			local z = v:Dot(f) * tv
+			x0, x1, y1 = math.min(x0, v:Dot(right) / z), math.max(x1, v:Dot(right) / z), math.max(y1, v:Dot(up) / z)
+		end
+		local y0 = (chin - from):Dot(up) / (depth * tv)
+		-- As big as fits: 0.72 of its width, and its height from the top's margin down to the chin.
+		local k = math.max((x1 - x0) / 1.44, (y1 - y0) / 1.2)
+		from += right * ((x0 + x1) / 2 * depth * tv) + up * ((y1 - 0.86 * k) * depth * tv)
+		from += f * (depth * (1 - k))
+	end
+	return CFrame.lookAt(from, from + f)
+end
+
 -- A cast member's face: their figure (client/QuestFolk, as they stand in the city) in a
 -- ViewportFrame, the camera on their head and shoulders, on a soft wash of their colour.
 function StoryTalk.portrait(who: string, parent: Instance, size: number, at: UDim2?, z: number?): Frame
 	local cast = Story.CAST[who] or AfterDarkData.CAST[who] or StormData.CAST[who] or CaseData.CAST[who] or MotorMuseum.CAST[who] or Story.CAST.maya
 	local zi = z or 21
-	local tile = Ui.new("Frame", { Name = "Face", Position = at or UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(size, size), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = zi, Parent = parent }, {
-		Ui.corner(math.floor(size * 0.18)),
+	-- (Roblox cuts a picture square, never round, so its corners stuck out past the frame's. The white
+	-- frame is a ring drawn over the picture's edge, wider than a square corner pokes past the ring's own
+	-- rounding (0.41 of it): client/SceneCard does the same.)
+	local inset = math.max(1, math.floor(size * 0.024 + 0.5))
+	local r = math.max(5, math.floor(size * 0.125))
+	local tile = Ui.new("Frame", { Name = "Face", Position = at or UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = zi, Parent = parent })
+	local pic = Ui.new("Frame", { Name = "Picture", Position = UDim2.fromOffset(inset, inset), Size = UDim2.new(1, -inset * 2, 1, -inset * 2), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = zi, Parent = tile }, {
+		Ui.corner(r),
 		Ui.gradient(lighten(cast.colour, 0.72):ToHex(), lighten(cast.colour, 0.3):ToHex()),
-		Ui.stroke(2.5, Ui.WHITE),
+	})
+	Ui.new("Frame", { Name = "Ring", Position = UDim2.fromOffset(inset, inset), Size = UDim2.new(1, -inset * 2, 1, -inset * 2), BackgroundTransparency = 1, ZIndex = zi + 2, Parent = tile }, {
+		Ui.corner(r),
+		Ui.stroke(r * 0.45, Ui.WHITE),
 	})
 	local ok, err = pcall(function()
 		if cast.model then
-			-- (One of the motor museum's: the front of it, on the slant.)
-			local world, cam = require(script.Parent.MotorKit).face(cast)
+			-- (One of the motor museum's, on the slant, in the middle of the picture: all of it, or the
+			-- part of it its face is on.)
+			local world, face = require(script.Parent.MotorKit).face(cast)
 			local vp = Instance.new("ViewportFrame")
 			vp.Name = "Figure"
 			vp.BackgroundTransparency = 1
@@ -78,9 +130,8 @@ function StoryTalk.portrait(who: string, parent: Instance, size: number, at: UDi
 			vp.LightColor = Color3.fromRGB(255, 244, 230)
 			vp.LightDirection = Vector3.new(-0.6, -0.8, 1)
 			world.Parent = vp
-			cam.Parent = vp
-			vp.CurrentCamera = cam
-			vp.Parent = tile
+			vp.Parent = pic
+			Thumb.pose(vp, face or world, { yaw = cast.yaw, pitch = cast.pitch, aspect = 1, fill = 0.9, middle = true })
 			return
 		end
 		local QuestFolk = require(script.Parent.QuestFolk) :: any
@@ -93,7 +144,7 @@ function StoryTalk.portrait(who: string, parent: Instance, size: number, at: UDi
 		vp.Ambient = Color3.fromRGB(190, 190, 200)
 		vp.LightColor = Color3.fromRGB(255, 244, 230)
 		vp.LightDirection = Vector3.new(-0.6, -0.8, -1)
-		vp.Parent = tile
+		vp.Parent = pic
 		local world = Instance.new("WorldModel")
 		world.Parent = vp
 		local f = QuestFolk.build(`face:{who}`, look, CFrame.new(0, 0, 0), world)
@@ -102,16 +153,14 @@ function StoryTalk.portrait(who: string, parent: Instance, size: number, at: UDi
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 24
 		-- (Their front is +z: TownLife's figures face it. Head and shoulders, a touch from the side.)
-		local head = f.head.CFrame.Position
-		local look0 = head + Vector3.new(0, -1.05, 0)
-		cam.CFrame = CFrame.lookAt(look0 + Vector3.new(1.15, 0.35, 5.4), look0)
+		cam.CFrame = StoryTalk.bust(world, f.head.CFrame.Position - Vector3.new(0, 1.35, 0), Vector3.new(1.15, 0.35, 5.4), cam.FieldOfView)
 		cam.Parent = vp
 		vp.CurrentCamera = cam
 	end)
 	if not ok then
 		-- (No figure: their initial, big, on their colour.)
 		warn("StoryTalk: face:", err)
-		Ui.text({ Text = string.sub(cast.name, 1, 1), TextSize = math.floor(size * 0.6), Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = zi + 1, Parent = tile })
+		Ui.text({ Text = string.sub(cast.name, 1, 1), TextSize = math.floor(size * 0.6), Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = zi + 1, Parent = pic })
 	end
 	return tile
 end

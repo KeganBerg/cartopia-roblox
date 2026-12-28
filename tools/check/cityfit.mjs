@@ -159,7 +159,7 @@ export function check(city) {
       }
     })
   }
-  for (const list of [city.metroFixed, city.edgeFixed]) {
+  for (const list of [city.metroFixed, city.edgeFixed, city.streetFixed]) {
     for (const p of list) {
       if (p.hidden) continue
       add(box(place({ p: [0, 0, 0], R: I }, { u: p.x, y: p.y, v: p.z, ry: p.ry, rx: p.rx }), p), { src: 'fixed', n: p.n, anchor: true, isGround: true })
@@ -280,6 +280,30 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.error(`${season}: home ring of tower ${g.key} at (${g.x.toFixed(1)}, ${g.y.toFixed(1)}, ${g.z.toFixed(1)}): ${label(hit)} (${where(hit)}) in it; clear with HomeTowers.RING_SHIFT ${clear.length ? clear[0] : 'none in -12..12'}`)
       if (process.env.RINGDEBUG) for (const t of g.tries) { const b = blocked(t.x, t.z); console.error(`   a=${t.a} ${b ? label(b) : 'clear'} top=${groundTop(t.x, t.z).toFixed(1)}`) }
       bad++
+    }
+    // The blue signs to the Mango Key ferry (server/Signposts): nothing in the way of their posts,
+    // arms and panels, the trees' crowns and the lamps' arms too (boxed only round their trunks above).
+    const CROWN = { 'tree@1': [13, 22, 6], 'pine@1': [11, 20, 6], 'prop:lamp': [7, 17.5, 0] }
+    const crowns = city.metroProps.filter((q) => CROWN[q.name]).map((q) => {
+      const [w, h, up] = CROWN[q.name], k = q.scale || 1
+      const b = box({ p: [q.x, q.y + (up + h) / 2 * k, q.z], R: Ry(q.yaw) }, { w: w * k, h: (h - up) * k, d: w * k })
+      b.meta = { src: 'model', n: `${q.name}'s top` }
+      return b
+    })
+    const standing = r.all.filter((o) => !o.meta.isGround).concat(crowns)
+    for (const f of city.ferrySigns) {
+      const R = Ry(f.yaw), mid = f.y + f.low + f.h / 2
+      const parts = [
+        box({ p: [f.mx, mid, f.mz], R }, { w: f.w + 1, h: f.h + 1, d: 4 }),
+        box({ p: [f.px, f.y + 15, f.pz], R }, { w: 4.4, h: 28, d: 4.4 }),
+        box({ p: [(f.mx + f.px) / 2, mid, (f.mz + f.pz) / 2], R }, { w: Math.hypot(f.mx - f.px, f.mz - f.pz), h: f.h, d: 2.5 }),
+      ]
+      const hit = standing.find((o) => parts.some((q) => o.max[0] > q.min[0] && o.min[0] < q.max[0] && o.max[1] > q.min[1] && o.min[1] < q.max[1] && o.max[2] > q.min[2] && o.min[2] < q.max[2] && depth(o, q) > 0))
+        || (city.homeRings || []).filter((g) => Math.hypot(g.x - f.px, g.z - f.pz) < g.r + 2.2).map((g) => ({ c: [g.x, g.y, g.z], meta: { src: 'ring', n: `ring of ${g.key}` } }))[0]
+      if (hit) {
+        console.error(`${season}: ferry sign ${f.i} (shared/Signposts.FERRY) stands in ${label(hit)} at ${where(hit)}`)
+        bad++
+      }
     }
     // Report each kind once with a few places, so one bad helper doesn't print hundreds of lines.
     const kinds = new Map()

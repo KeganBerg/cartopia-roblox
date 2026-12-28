@@ -1093,33 +1093,75 @@
   }
  },
  {
+  "file": "sprites/soft.mp3",
+  "hash": "ebe04cb58c",
+  "regions": {
+   "buy": {
+    "start": 0.28,
+    "length": 1.28
+   },
+   "click": {
+    "start": 1.78,
+    "length": 0.24
+   },
+   "coin": {
+    "start": 2.24,
+    "length": 1.18
+   },
+   "error": {
+    "start": 3.64,
+    "length": 0.78
+   },
+   "level-up": {
+    "start": 4.64,
+    "length": 3.48
+   },
+   "menu-close": {
+    "start": 8.34,
+    "length": 0.68
+   },
+   "menu-open": {
+    "start": 9.24,
+    "length": 0.68
+   },
+   "reward": {
+    "start": 10.14,
+    "length": 1.68
+   },
+   "roll-reveal-legendary": {
+    "start": 12.04,
+    "length": 3.18
+   }
+  }
+ },
+ {
   "file": "race/chrome-canyon.mp3",
-  "hash": "d58e22cf0e",
+  "hash": "d40cc4b75d",
   "length": 119.771
  },
  {
   "file": "race/last-lap-sunrise.mp3",
-  "hash": "f8326ff1bb",
+  "hash": "1f9fd63848",
   "length": 126.277
  },
  {
   "file": "race/night-apex.mp3",
-  "hash": "765a7350bf",
+  "hash": "906d504cc6",
   "length": 125.991
  },
  {
   "file": "race/pit-lane-funk.mp3",
-  "hash": "85e281427b",
+  "hash": "ee0ae2736c",
   "length": 131.2
  },
  {
   "file": "race/sunset-redline.mp3",
-  "hash": "db5dc0c32f",
+  "hash": "fb332b5653",
   "length": 125.234
  },
  {
   "file": "race/wet-tarmac.mp3",
-  "hash": "d8800c8715",
+  "hash": "958b4586bf",
   "length": 126.836
  }
 ]

@@ -364,7 +364,7 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 	local barY = nameSize + (if compact then 10 else 18)
 	local barBack = Ui.new("Frame", { Name = "Progress", Position = UDim2.fromOffset(0, barY), Size = UDim2.new(1, 0, 0, barH), BackgroundColor3 = Color3.fromHex("#141b2b"), ClipsDescendants = true, ZIndex = z + 3, Parent = info }, { Ui.round(), Ui.stroke(2.5, LINE) })
 	barBack:SetAttribute("Flat", true)
-	local bar = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, ZIndex = z + 3, Parent = barBack }, { Ui.round() })
+	local bar = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, ZIndex = z + 3, Parent = barBack }, { Ui.round() }), barH)
 	local barGrad = Ui.gradient("#ffe082", "#ffa000")
 	barGrad.Parent = bar
 	local timeText = Ui.text({ Name = "Time", Text = "", TextSize = if compact then 16 else 19, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = z + 4, Parent = barBack })
@@ -386,7 +386,7 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 		bar.Size = UDim2.fromScale(if done then 1 else math.clamp(1 - left / (r.minutes * 60000), 0.04, 1), 1)
 		Ui.setText(timeText, if done then "Good as new!" else `⏱ {clock(left)}`)
 		if rushLabel and not done then
-			Ui.setText(rushLabel, `Finish now · 💎{data.rushBucks(left)}`)
+			Ui.setText(rushLabel, `Finish now  💎{data.rushBucks(left)}`)
 		end
 		if done ~= lastDone then
 			lastDone = done
@@ -407,11 +407,14 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 				local _, faceB = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = btnHolder }, "✨ Collect", "green", collect, if compact then (if narrow then 16 else 18) else 24)
 				faceB.Name = "Collect"
 			else
-				local _, rush = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = btnHolder }, `Finish now · 💎{data.rushBucks(left)}`, "garage", function()
+				local _, rush = Ui.buy({ Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = btnHolder }, `Finish now  💎{data.rushBucks(left)}`, "garage", function()
 					Remote.act("rushRestore", bay)
 				end, if compact then (if narrow then 13 else 15) else (if narrow then 17 else 20))
 				rush.Name = "Rush"
 				rushLabel = rush:FindFirstChild("Label") :: TextLabel?
+				if rushLabel then
+					rushLabel:SetAttribute("TitleFace", true) -- (the buttons' own face, small as it is on a phone)
+				end
 			end
 		end
 	end

@@ -51,7 +51,10 @@ local function sampleAt(x: number, z: number): any
 	end
 	if math.max(math.abs(x), math.abs(z)) > Land.REACH then
 		if Edge.near(x, z, 40) then
-			return Edge.sample(x, z)
+			-- (Pressed down under the suburbs' streets, which are parts: shared/SuburbStreets.)
+			local e = Edge.sample(x, z)
+			e.h -= Edge.bed(x, z, e.road)
+			return e
 		elseif Desert.near(x, z, 40) then
 			return Desert.sample(x, z)
 		elseif Snowcrest.near(x, z, 40) then

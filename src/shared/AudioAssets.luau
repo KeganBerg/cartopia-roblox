@@ -104,27 +104,27 @@ return {
 	},
 	race = {
 		["chrome-canyon"] = {
-			id = 0,
+			id = 137090566424145,
 			length = 119.771,
 		},
 		["last-lap-sunrise"] = {
-			id = 0,
+			id = 129089237672539,
 			length = 126.277,
 		},
 		["night-apex"] = {
-			id = 0,
+			id = 73193976641355,
 			length = 125.991,
 		},
 		["pit-lane-funk"] = {
-			id = 0,
+			id = 111222580033345,
 			length = 131.2,
 		},
 		["sunset-redline"] = {
-			id = 0,
+			id = 117084187213306,
 			length = 125.234,
 		},
 		["wet-tarmac"] = {
-			id = 0,
+			id = 97351006503422,
 			length = 126.836,
 		},
 	},

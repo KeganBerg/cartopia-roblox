@@ -11,6 +11,7 @@ local Metro = require("../../src/shared/Metro")
 local Downtown = require("../../src/shared/Downtown")
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
+local SuburbStreets = require("../../src/shared/SuburbStreets")
 local Interiors = require("../../src/shared/Interiors")
 local Floors = require("../../src/shared/Floors")
 local FarmProps = require("../../src/shared/FarmProps")
@@ -179,14 +180,26 @@ for _, s in BizSpots.list("cart") do
 	table.insert(rings, { key = `cart {s.key}`, x = s.x, y = y, z = s.z, yaw = s.yaw, r = 3.2, tries = {} })
 end
 
+-- The blue signs to the Mango Key ferry (shared/Signposts.ferry): the post's foot and the panel.
+local ferrySigns = {}
+do
+	local Signposts = require("../../src/shared/Signposts")
+	for i, s in Signposts.ferry() do
+		local px, pz, mx, mz = Signposts.frame(s)
+		table.insert(ferrySigns, { i = i, y = s.y, px = px, pz = pz, mx = mx, mz = mz, yaw = math.atan2(s.dx, s.dz), low = Signposts.CLEAR, w = Signposts.WIDTH, h = Signposts.ROW + 2.4 })
+	end
+end
+
 print(enc({
 	rooms = rooms,
+	ferrySigns = ferrySigns,
 	homeRings = rings,
 	season = season,
 	metro = Metro.spots(season),
 	downtown = Downtown.spots(Landscape, season),
 	metroFixed = Metro.fixed(season),
 	edgeFixed = MetroEdge.fixed(season),
+	streetFixed = SuburbStreets.fixed(MetroEdge, season),
 	metroProps = Metro.props(),
 	downtownProps = Downtown.props(Landscape),
 	towers = Metro.towers(false),

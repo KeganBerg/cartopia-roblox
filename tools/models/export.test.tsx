@@ -12,7 +12,7 @@ import { deflateSync } from 'zlib'
 import { it, vi } from 'vitest'
 import ReactThreeTestRenderer from '@react-three/test-renderer'
 import {
-  BufferAttribute, BufferGeometry as BufferGeom, BoxGeometry as BoxGeom, Color, CylinderGeometry as CylinderGeom, Euler, Group, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
+  BufferAttribute, BufferGeometry as BufferGeom, BoxGeometry as BoxGeom, Color, CylinderGeometry as CylinderGeom, DoubleSide, Euler, Group, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
   type BoxGeometry, type BufferGeometry, type Material, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PlaneGeometry,
 } from 'three'
 import { BUILDINGS, CARS } from './game/data'
@@ -1651,13 +1651,47 @@ it('exports every building and car', async () => {
   // colourings and the cartoon rocket. client/SkyExtras flies them. Contrails (a shader) stay behind.
   if (!only || only === 'flyby') await flyBys()
   async function flyBys() {
+    type V3 = [number, number, number]
     const { Airliner, BannerPlane, Blimp, NewsHeli, LIVERIES, BANNERS, airlinerGeo, rocketGeo, flyMat } = await import('./scene/FlyByModels')
-    const { BalloonModel } = await import('./scene/Balloon')
+    // The web's balloon (Balloon.tsx) seen close, as it is on the Sky Run: the envelope's gores run on
+    // down to its mouth, a skirt under it, a burner, ropes, and a wicker basket with a padded rim. As
+    // tall and wide as the web's, so what's stood on or steered round stays where it was.
+    const Balloon = ({ c }: { c: readonly string[] }) => {
+      const box = (k: string, p: V3, s: V3, col: string, ry = 0) => (
+        <mesh key={k} position={p} scale={s} rotation-y={ry}><boxGeometry /><meshStandardMaterial color={col} /></mesh>
+      )
+      const rod = (k: string, a: V3, b: V3, r: number, col: string) => {
+        const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+        const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize())
+        return <mesh key={k} position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} quaternion={q} scale={[r, d.length(), r]}><cylinderGeometry args={[1, 1, 1, 6]} /><meshStandardMaterial color={col} /></mesh>
+      }
+      const [W, H, Y] = [1.1, 0.72, -5.49] // the basket: across, tall, its middle
+      const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
+      const posts = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const
+      return (
+        <>
+          {Array.from({ length: 8 }, (_, k) => (
+            <group key={k} rotation-y={(k / 8) * Math.PI * 2}>
+              <mesh><sphereGeometry args={[3.2, 6, 12, 0, Math.PI / 4, 0, Math.PI * 0.75]} /><meshStandardMaterial color={c[k % 2]} side={DoubleSide} /></mesh>
+              <mesh position={[0, -3.09, 0]}><cylinderGeometry args={[2.263, 0.86, 1.66, 6, 1, true, -Math.PI / 2, Math.PI / 4]} /><meshStandardMaterial color={c[k % 2]} side={DoubleSide} /></mesh>
+            </group>
+          ))}
+          <mesh position={[0, -4.06, 0]}><cylinderGeometry args={[0.86, 0.72, 0.28, 16, 1, true]} /><meshStandardMaterial color={c[1]} side={DoubleSide} /></mesh>
+          <mesh position={[0, -3.92, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[0.87, 0.045, 6, 20]} /><meshStandardMaterial color="#4e342e" /></mesh>
+          {posts.map(([x, z], i) => rod(`rope${i}`, [x * 0.52, -4.18, z * 0.52], [x * (W / 2 - 0.04), Y + H / 2, z * (W / 2 - 0.04)], 0.028, '#d7ccc8'))}
+          {box('burnerbar', [0, -4.72, 0], [1.02, 0.05, 0.05], '#78909c')}
+          {box('burner', [0, -4.62, 0], [0.24, 0.22, 0.24], '#b0bec5')}
+          {sides.map(([x, z], i) => box(`side${i}`, [x * (W / 2 - 0.04), Y, z * (W / 2 - 0.04)], [x ? 0.08 : W, H, x ? W - 0.16 : 0.08], '#a1743f'))}
+          {box('floor', [0, Y - H / 2 + 0.04, 0], [W - 0.1, 0.08, W - 0.1], '#6d4c2b')}
+          {[0, 1, 2].flatMap((r) => sides.map(([x, z], i) => box(`weave${r}${i}`, [x * (W / 2 + 0.005), Y - 0.24 + r * 0.2, z * (W / 2 + 0.005)], [x ? 0.03 : W + 0.04, 0.06, x ? W + 0.04 : 0.03], r % 2 ? '#bb8a50' : '#7d5629')))}
+          {sides.map(([x, z], i) => box(`rim${i}`, [x * (W / 2 - 0.03), Y + H / 2 + 0.03, z * (W / 2 - 0.03)], [x ? 0.14 : W + 0.08, 0.1, x ? W + 0.08 - 0.28 : 0.14], '#5d3a1a'))}
+        </>
+      )
+    }
     const { signTexture } = await import('./scene/signTexture')
     const { heliParts } = await import('./scene/ServiceVehicles')
     // spin picks out the parts that turn (useFrame in FlyByModels.tsx): the axis they turn about,
     // in their own frame, and how fast (radians a second).
-    type V3 = [number, number, number]
     type Spin = (o: Mesh) => [V3, number] | null
     const one = async (id: string, el: React.ReactElement, prep?: (root: Object3D) => void, spin?: Spin) => {
       const r = await ReactThreeTestRenderer.create(el)
@@ -1704,7 +1738,7 @@ it('exports every building and car', async () => {
     }, bannerSpin)
     await one('fly:blimp', <group scale={1.4}><Blimp /></group>, undefined, blimpSpin)
     const COLOURS = [['#e53935', '#fdd835'], ['#1e88e5', '#ffffff'], ['#43a047', '#ff7043'], ['#8e24aa', '#ffca28']]
-    for (let i = 0; i < COLOURS.length; i++) await one(`fly:balloon:${i + 1}`, <group scale={0.27}><BalloonModel c={COLOURS[i]} /></group>)
+    for (let i = 0; i < COLOURS.length; i++) await one(`fly:balloon:${i + 1}`, <group scale={0.27}><Balloon c={COLOURS[i]} /></group>)
     await one('fly:rocket', (
       <group>
         <mesh geometry={rocketGeo} material={flyMat} />

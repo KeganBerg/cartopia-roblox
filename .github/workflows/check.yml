@@ -69,6 +69,9 @@ jobs:
           node tools/check/alignfit.mjs --baseline tools/check/alignfit-baseline.json build/shot-tf-*-gui.json
           # The Treasure Hunt and Welcome back previews (no cut-off card edges, no row past its menu).
           node tools/check/alignfit.mjs --edges build/huntcards-*-gui.json build/welcomeback-*-gui.json build/levelup-*-gui.json build/workshophud*-gui.json build/social-*-gui.json
+          # Every picture there is: no square corner sticking out of a round card (a crate opening's
+          # moving frames and the taxi's drawn parcels aside).
+          node tools/check/alignfit.mjs --corners $(ls build/*-gui.json | grep -v ' ' | grep -v -e packopen- -e taxihud- -e build/shot-)
 
       # The Daily Treasure Hunt's chests, map stand and Captain Ivy held to the game's detail.
       - name: Treasure hunt models
@@ -78,6 +81,11 @@ jobs:
       # the same margin all round, at phone to ultrawide sizes (Kegan: "Alignment is key").
       - name: Loading screen alignment
         run: lune run tools/emulate/loadingmeasure.luau build/place.rbxl
+
+      # The car lets go of the camera when another screen takes it, and the Daily Spin never opens
+      # itself over a drive, race or chase (Kegan: "Why so zoomed out?").
+      - name: Daily Spin camera and timing
+        run: lune run tools/emulate/spincamera.luau build/place.rbxl
 
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
