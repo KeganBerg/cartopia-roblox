@@ -1,8 +1,8 @@
 --!nocheck
 -- The main screen's Studio check (built by hudbuild.py). A TEST BUILD tag shows the whole time.
--- Set on the player, from the client:
---   HuRun  "all"            town, walking, driving, the new pages, then a police chase, one by one
---          "town" | "walk" | "drive" | "chase"   one of them
+-- Once the town is drawn it runs "all" by itself. Set on the player, from the client:
+--   HuRun  "all"            town, the new pages, walking, driving, a race, then a police chase
+--          "town" | "walk" | "drive" | "racing" | "chase"   one of them
 --          "open:<menu>"    opens a menu: rewards, goals:quests, cars:shop, map, race ...
 --          "tap:<name>"     presses the button of that name, or with those words on it, as a tap does
 --          "check"          checks the screen as it is
@@ -28,7 +28,7 @@ tag.Name, tag.DisplayOrder, tag.IgnoreGuiInset, tag.ResetOnSpawn = "TestBuild", 
 local words = Instance.new("TextLabel")
 words.Text, words.TextSize, words.Font = "TEST BUILD", 14, Enum.Font.GothamBold
 words.TextColor3, words.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(200, 30, 40)
-words.AnchorPoint, words.Position, words.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, 0), UDim2.fromOffset(110, 18)
+words.AnchorPoint, words.Position, words.Size = Vector2.new(0, 0.5), UDim2.new(0, 0, 0.6, 0), UDim2.fromOffset(110, 18)
 words.Parent = tag
 tag.Parent = gui
 
@@ -104,10 +104,10 @@ local function check(state)
 	print(string.format("HUSHOW %s %dx%d buttons=%d bad=%d", state, screen.X, screen.Y, #list, bad))
 end
 
-local function tap(want)
+local function tap(want, within)
 	want = string.lower(want)
 	for _, exact in { true, false } do
-		for _, b in gui:GetDescendants() do
+		for _, b in (within or gui):GetDescendants() do
 			if b:IsA("GuiButton") and Ui.actionOf(b) and shown(b) then
 				local n = string.lower(nameOf(b))
 				if (exact and (string.lower(b.Name) == want or string.lower(b.Parent.Name) == want)) or (not exact and string.find(n, want, 1, true)) then
@@ -165,6 +165,14 @@ STEPS = {
 		world(true)
 		check("drive")
 	end,
+	racing = function()
+		shut()
+		Hud.open("race", "quick")
+		task.wait(5)
+		tap("race ", gui:FindFirstChild("Panel", true))
+		task.wait(12)
+		check("racing")
+	end,
 	chase = function()
 		player:SetAttribute("CkRun", "car")
 		task.wait(9)
@@ -175,11 +183,17 @@ local function run(v)
 	if STEPS[v] then
 		STEPS[v]()
 	elseif v == "all" then
-		for _, s in { "town", "rewards", "map", "goals:quests", "cars:garage", "cars:shop", "cars:cards", "cars:crates", "walk", "map", "drive", "map", "race", "chase" } do
+		for _, s in { "town", "rewards", "map", "goals:quests", "cars:garage", "cars:shop", "cars:cards", "cars:crates", "walk", "map", "drive", "map", "race", "chase", "racing" } do
 			if STEPS[s] then
-				STEPS[s]()
+				local ok, why = pcall(STEPS[s])
+				if not ok then
+					print("HUFAIL", s, plain(tostring(why)))
+				end
 			else
-				open(s)
+				local ok, why = pcall(open, s)
+				if not ok then
+					print("HUFAIL", s, plain(tostring(why)))
+				end
 			end
 			task.wait(HOLD)
 		end
@@ -209,3 +223,8 @@ player:GetAttributeChangedSignal("HuRun"):Connect(function()
 	end
 end)
 print("HU ready")
+while not player:GetAttribute("CoverLifted") do
+	task.wait(0.5)
+end
+task.wait(8)
+player:SetAttribute("HuRun", "all")

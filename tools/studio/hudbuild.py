@@ -20,6 +20,13 @@ old = "\t\tself.store.useGame.getState().tick(self.now())\n\tend)\n\tself.openin
 if s.count(old) != 1:
     sys.exit("hudbuild: server/Towns has changed, look for: " + old)
 f.write_text(s.replace(old, "\t\tself.store.useGame.setState({ tutorial = Tutorial.DONE, level = 12 })\n" + old), encoding="utf-8", newline="\n")
+# (The flashing lights notice comes up over a new player's town.)
+f = root / "src/client/Popups/FlashWarning.luau"
+s = f.read_text(encoding="utf-8")
+old = "local function queue(ctx: any)\n"
+if s.count(old) != 1:
+    sys.exit("hudbuild: Popups/FlashWarning has changed, look for: " + old)
+f.write_text(s.replace(old, old + "\tif true then\n\t\treturn\n\tend\n"), encoding="utf-8", newline="\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaHudCheck"
