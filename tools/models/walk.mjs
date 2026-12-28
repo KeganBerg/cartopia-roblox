@@ -447,6 +447,16 @@ export function polishBuilding(parts, lot, looks, frameLook, glassLook, curved, 
   return { moved, windows, settled: settleFaces(parts, looks), signs: clearSigns(parts, looks, curved, panels) }
 }
 
+// Takes the bulbs (and the wire between them) that `gone` picks out of the strings on a roof's edge.
+function dropBulbs(parts, looks, gone) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i], [thin, mid, long] = p.slice(8, 11).sort((a, b) => a - b)
+    const wire = looks[p[11] - 1].color === '#263238' && mid < 0.15 && long < 3.5
+    const bulb = thin > 0.4 && long < 0.9 && looks[p[11] - 1].material === 'Neon'
+    if ((wire || bulb) && gone(p)) parts.splice(i, 1)
+  }
+}
+
 // Single flaws in the web's own models, seen up close in Studio (2026-12-28). `look(colour, text)`
 // gives a flat look's id. Pieces are found by what they are, so a model the web redraws is left alone.
 export function mendBuilding(model, parts, looks, look) {
@@ -479,15 +489,15 @@ export function mendBuilding(model, parts, looks, look) {
       parts.push(name)
     }
   }
-  // The parking floors' cars (nosing out, parked.mjs) hung on the wall in front: a deck under their
-  // wheels, with a kerb.
+  // The parking floors' cars hung on the wall in front: a deck for them to stand along (parked.mjs),
+  // with a kerb.
   if (id === 'market') {
     const [wide, tall, deep] = model.block ? model.block.split('x').map(Number) : [1, 1, 1]
     const w = 36.2 * wide, front = 6.6 * deep
     for (const p of parts.filter((q) => sized(q, w, 3.6 * tall, 0.2 * deep) && lookOf(q).color === '#424242')) {
       const y = p[2] - 0.6 * tall - 0.2
-      parts.push(['b', 0, y, front + 2, 0, 0, 0, 1, w, 0.3, 4, look('#9e9e9e')])
-      parts.push(['b', 0, y + 0.35, front + 3.9, 0, 0, 0, 1, w, 0.4, 0.2, look('#fafafa')])
+      parts.push(['b', 0, y, front + 2.3, 0, 0, 0, 1, w, 0.3, 4.6, look('#9e9e9e')])
+      parts.push(['b', 0, y + 0.35, front + 4.5, 0, 0, 0, 1, w, 0.4, 0.2, look('#fafafa')])
     }
   }
   if (model.block) return
@@ -498,6 +508,15 @@ export function mendBuilding(model, parts, looks, look) {
       if (near(p[1], 14.5)) p[1] = 18.2
       else if (near(p[1], 16.2) && sized(p, 3.2, 2, 0.15)) p[1] = 16.5
     }
+  }
+  // A string of bulbs crossed the PARKING sign's letters: it goes behind the sign now.
+  const sign = id === 'parkade' && parts.find((p) => reads(p, 'PARKING'))
+  if (sign) dropBulbs(parts, looks, (p) => p[3] > 15.5 && Math.abs(p[1] - sign[1]) < sign[8] / 2 + 0.3)
+  // The Speedway's highest roof is round, and the string along a square one's front hung over it.
+  // Its flagpoles ran on down through that roof, to end in mid-air under it.
+  if (id === 'stadium') {
+    dropBulbs(parts, looks, (p) => near(p[3], 14.5) && p[2] > 20)
+    for (const p of parts) if (near(p[9], 9) && p[8] < 0.6 && p[10] < 0.6 && p[2] > 20) [p[2], p[9]] = [p[2] + 2.5, 4]
   }
   // The first floors' chimney stuck out of the side of the bell tower built over it: it stands at
   // the roof's other end instead.

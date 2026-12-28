@@ -721,7 +721,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -757,6 +757,9 @@ export function convert(data) {
       const drawnWith = (tex) => model.pieces.flatMap((piece, i) => (piece.look.tex === tex ? partsOf[i].map((k) => parts[k - 1]) : []))
       const chequered = drawnWith('checkerTex'), pads = drawnWith('helipadTex')
       const vehicles = new Set(model.pieces.flatMap((piece, i) => (piece.vehicle ? partsOf[i].map((k) => parts[k - 1]) : [])))
+      model.pieces.forEach((piece, i) => {
+        if (piece.vehicle) for (const k of partsOf[i]) parts[k - 1][13] = piece.vehicle
+      })
       if (model.block) widenSigns(parts, looks)
       const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true), model.id.startsWith('carwash') ? 3 : 0, chequered, vehicles)
       if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
@@ -1396,7 +1399,7 @@ function write(result) {
   let cat = header('Every building (id@level) and car (id): its parts, from the web game\'s own models.') + `
 -- A part is { kind, x, y, z, qx, qy, qz, qw, sx, sy, sz, look, mesh? } in studs, relative to the
 -- model's middle on the ground. kind: "b" block, "c" cylinder (along X), "s" ball, "e" squashed
--- ball, "m" mesh (mesh = its key in Meshes). look indexes LOOKS.
+-- ball, "m" mesh (mesh = its key in Meshes; a part of a parked car has that car's number after it). look indexes LOOKS.
 local Catalog = {}
 
 Catalog.SCALE = ${SCALE}
@@ -1438,7 +1441,7 @@ Catalog.LOOKS = {
       if ((races.has(name) ? 'race' : scenery.has(name) ? 'scenery' : grown ? 'level' : 'town') !== which) continue
       if (only && grown !== only) continue
       s += `\t[${str(name)}] = {\n`
-      for (const p of parts) s += `\t\t{ ${str(p[0])}, ${p.slice(1, 11).map(num).join(', ')}, ${p[11]}${p[12] ? `, ${str(p[12])}` : ''} },\n`
+      for (const p of parts) s += `\t\t{ ${str(p[0])}, ${p.slice(1, 11).map(num).join(', ')}, ${p[11]}${p[12] ? `, ${str(p[12])}` : p[13] ? ', false' : ''}${p[13] ? `, ${p[13]}` : ''} },\n`
       s += '\t},\n'
     }
     return s
