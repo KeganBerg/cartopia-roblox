@@ -81,7 +81,7 @@ function CrateMotion.leap(t: number, len: number, apex: number): Leap
 	end
 	local x = math.min(1, t / len)
 	local grow = math.min(1, x / 0.45)
-	local size = 0.3 + 0.7 * grow * grow * (3 - 2 * grow)
+	local size = 0.45 + 0.55 * grow * grow * (3 - 2 * grow)
 	local turned = 1 - (1 - x) ^ 3
 	if x < 1 then
 		return { y = 4 * apex * x * (1 - x), size = size, pitch = 0.16 * math.sin(2 * math.pi * x) * (1 - x * 0.5), turned = turned, landed = -1 }

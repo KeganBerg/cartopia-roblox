@@ -12,8 +12,8 @@
 --            and crystals on the lid.
 --
 -- All four share the same skeleton (client/CrateScene opens it): `panels` are the front, back, left
--- and right sides, each hinged at its bottom outside edge, `bands` what snaps off each side as it
--- bursts, `lid` sits on top and `core` is the light inside, seen through the gaps.
+-- and right sides, each hinged at its bottom outside edge, `loose` what flies off the front as it
+-- bursts (a lock, a pair of latches), `lid` sits on top and `core` is the light inside, seen through the gaps.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,12 +33,15 @@ local S = 1.5
 local H = S / 2
 CrateModel.S = S
 
+-- A piece that flies off the front: it hangs on the front's hinge, `at` its middle there (metres).
+export type Loose = { node: Node, at: Vector3 }
+
 export type CrateParts = {
 	root: Node,
 	base: Node,
 	lid: Node,
 	panels: { Node },
-	bands: { Node },
+	loose: { Loose },
 	core: BasePart,
 	coreLight: PointLight,
 	glows: { BasePart },
@@ -74,13 +77,13 @@ local function words(folder: Instance, n: Node, w: number, h: number, x: number,
 	g.Parent = p
 end
 
--- What a design fills in: the crate's floor, each side (i: 1 front, 2 back, 3 left, 4 right), what
--- snaps off that side, and the lid (its underside at y 0, its middle over the crate's).
+-- What a design fills in: the crate's floor, each side (i: 1 front, 2 back, 3 left, 4 right), the
+-- lid (its underside at y 0, its middle over the crate's) and the pieces that fly off the front.
 type Design = {
 	base: (f: Instance, n: Node) -> (),
 	panel: (f: Instance, n: Node, i: number, glows: { BasePart }) -> (),
-	band: (f: Instance, n: Node, i: number, glows: { BasePart }) -> (),
 	lid: (f: Instance, n: Node, glows: { BasePart }) -> (),
+	loose: { { at: Vector3, build: (f: Instance, n: Node) -> () } }?,
 }
 local DESIGN: { [string]: (def: any) -> Design } = {}
 
@@ -125,6 +128,10 @@ function DESIGN.street(def: any): Design
 					block(f, n, 0.16, S - 0.36, 0.058, s * 0.6, S / 2, 0.055, frame)
 				end
 			end
+			-- Two steel straps down it.
+			for _, x in { -0.36, 0.36 } do
+				block(f, n, 0.075, S + 0.02, 0.02, x, S / 2, 0.097, steel)
+			end
 			local lean = if i % 2 == 1 then 1 else -1
 			block(f, n, 0.15, 1.66, 0.045, 0, S / 2, 0.05, frame, CFrame.Angles(0, 0, lean * 0.79))
 			for _, s in { -1, 1 } do
@@ -133,8 +140,8 @@ function DESIGN.street(def: any): Design
 				end
 			end
 			if i == 1 then
-				block(f, n, 0.78, 0.4, 0.02, 0, S * 0.5, 0.085, { color = "#c9b896", shadow = false })
-				words(f, n, 0.74, 0.36, 0, S * 0.5, 0.102, string.upper(def.name):gsub(" ", "\n"), "#4a2f1a", "#f3e9d2")
+				block(f, n, 0.78, 0.4, 0.03, 0, S * 0.5, 0.105, { color = "#c9b896", shadow = false })
+				words(f, n, 0.74, 0.36, 0, S * 0.5, 0.127, string.upper(def.name):gsub(" ", "\n"), "#4a2f1a", "#f3e9d2")
 			elseif i >= 3 then
 				-- A rope handle, knotted at both ends.
 				block(f, n, 0.42, 0.055, 0.055, 0, 0.86, 0.15, rope)
@@ -143,17 +150,18 @@ function DESIGN.street(def: any): Design
 					cyl(f, n, 0.05, 0.07, s * 0.19, 1.02, 0.1, rope, FLAT)
 				end
 			else
-				words(f, n, 0.8, 0.26, 0, 1.12, 0.09, "FRAGILE", "#5b2c14")
-			end
-		end,
-		band = function(f, n, _, _)
-			for _, x in { -0.36, 0.36 } do
-				block(f, n, 0.075, S + 0.02, 0.02, x, S / 2, 0.097, steel)
+				-- (A red sticker, on over the straps like the label in front.)
+				block(f, n, 0.84, 0.3, 0.03, 0, 1.06, 0.105, { color = "#f3e9d2", shadow = false })
+				words(f, n, 0.8, 0.26, 0, 1.06, 0.127, "FRAGILE", "#fff4e0", "#c0392b")
 			end
 		end,
 		lid = function(f, n, _)
 			for i = 0, 4 do
 				block(f, n, S + 0.14, 0.06, (S + 0.14) / 5 - 0.025, 0, 0.03, -H - 0.07 + ((S + 0.14) / 5) * (i + 0.5), { color = TONES[(i * 3) % 5 + 1], material = M.Wood })
+			end
+			-- Two battens hold its planks together underneath, seen as it goes over.
+			for _, z in { -0.42, 0.42 } do
+				block(f, n, S - 0.24, 0.05, 0.16, 0, -0.02, z, frame)
 			end
 			for _, s in { -1, 1 } do
 				block(f, n, 0.17, 0.06, S + 0.16, s * 0.66, 0.09, 0, frame)
@@ -178,7 +186,16 @@ function DESIGN.garage(def: any): Design
 	local steel: Look = { color = "#aeb9c0", material = M.Metal }
 	local cast: Look = { color = "#59646c", material = M.Metal }
 	local black: Look = { color = "#23282c", material = M.SmoothPlastic }
+	-- The two spring latches holding the lid.
+	local loose = {}
+	for _, s in { -1, 1 } do
+		table.insert(loose, { at = Vector3.new(s * 0.42, S - 0.1, 0.12), build = function(f: Instance, n: Node)
+			block(f, n, 0.15, 0.26, 0.05, s * 0.42, S - 0.09, 0.11, { color = "#eceff1", material = M.Metal })
+			block(f, n, 0.09, 0.12, 0.04, s * 0.42, S - 0.13, 0.15, { color = "#ffc400", material = M.SmoothPlastic })
+		end })
+	end
 	return {
+		loose = loose,
 		base = function(f, n)
 			block(f, n, S + 0.04, 0.07, S + 0.04, 0, 0.115, 0, cast)
 			for _, x in { -1, 1 } do
@@ -217,18 +234,13 @@ function DESIGN.garage(def: any): Design
 				end
 			end
 		end,
-		band = function(f, n, i, _)
-			if i ~= 1 then
-				return
-			end
-			-- Two spring latches holding the lid.
-			for _, s in { -1, 1 } do
-				block(f, n, 0.15, 0.26, 0.05, s * 0.42, S - 0.09, 0.11, { color = "#eceff1", material = M.Metal })
-				block(f, n, 0.09, 0.12, 0.04, s * 0.42, S - 0.13, 0.15, { color = "#ffc400", material = M.SmoothPlastic })
-			end
-		end,
 		lid = function(f, n, _)
 			block(f, n, S + 0.16, 0.12, S + 0.16, 0, 0.06, 0, steel)
+			-- Its underside: a sunk dark panel with stiffening ribs.
+			block(f, n, S - 0.16, 0.03, S - 0.16, 0, -0.01, 0, dark)
+			for k = -1, 1 do
+				block(f, n, S - 0.24, 0.04, 0.12, 0, -0.03, k * 0.4, steel)
+			end
 			block(f, n, S - 0.04, 0.05, S - 0.04, 0, 0.14, 0, dark)
 			for k = 0, 5 do
 				block(f, n, S - 0.2, 0.05, 0.13, 0, 0.18, -0.55 + k * 0.22, rib)
@@ -250,11 +262,19 @@ function DESIGN.gold(_def: any): Design
 	local deep: Look = { color = "#b46d0a", material = M.SmoothPlastic, reflect = 0.05 }
 	local wood: Look = { color = "#6b2f14", material = M.Wood }
 	local rivet: Look = { color = "#fff0b0", material = M.SmoothPlastic, reflect = 0.2, shadow = false }
+	local velvet: Look = { color = "#8e1538", material = M.Fabric }
 	local function gem(f: Instance, n: Node, r: number, y: number, z: number, glows: { BasePart })
 		block(f, n, r * 1.7, r * 1.7, 0.05, 0, y, z, deep, TILT)
 		table.insert(glows, block(f, n, r, r, 0.1, 0, y, z + 0.03, { color = "#ffd54f", material = M.Neon, shadow = false }, TILT))
 	end
 	return {
+		-- The lock: a plate with a dark keyhole.
+		loose = { { at = Vector3.new(0, 1.12, 0.1), build = function(f, n)
+			block(f, n, 0.5, 0.52, 0.09, 0, 1.12, 0.09, rail)
+			block(f, n, 0.38, 0.4, 0.05, 0, 1.12, 0.13, deep)
+			cyl(f, n, 0.075, 0.03, 0, 1.17, 0.16, { color = "#2b1405" }, FLAT)
+			block(f, n, 0.07, 0.17, 0.03, 0, 1.07, 0.16, { color = "#2b1405" })
+		end } },
 		base = function(f, n)
 			block(f, n, S + 0.12, 0.1, S + 0.12, 0, 0.1, 0, rail)
 			for _, x in { -1, 1 } do
@@ -282,6 +302,13 @@ function DESIGN.gold(_def: any): Design
 					block(f, n, 0.15, S - 0.34, 0.088, s * 0.6, S / 2, 0.045, rail)
 				end
 			end
+			-- Dark wood straps down it, and red velvet lining the inside.
+			for _, x in { -0.4, 0.4 } do
+				block(f, n, 0.15, S - 0.34, 0.03, x, S / 2, 0.045, wood)
+			end
+			for _, y in { 0.41, 1.09 } do
+				block(f, n, S - 0.22, 0.58, 0.03, 0, y, -0.03, velvet)
+			end
 			if i ~= 1 then
 				-- A raised diamond with a jewel in it.
 				block(f, n, 0.5, 0.5, 0.05, 0, S / 2, 0.05, rail, TILT)
@@ -295,22 +322,17 @@ function DESIGN.gold(_def: any): Design
 				end
 			end
 		end,
-		band = function(f, n, i, _)
-			for _, x in { -0.4, 0.4 } do
-				block(f, n, 0.15, S - 0.34, 0.03, x, S / 2, 0.045, wood)
-			end
-			if i == 1 then
-				-- The lock: a plate with a dark keyhole, and the hasp over it.
-				block(f, n, 0.5, 0.52, 0.09, 0, 1.12, 0.09, rail)
-				block(f, n, 0.38, 0.4, 0.05, 0, 1.12, 0.13, deep)
-				cyl(f, n, 0.075, 0.03, 0, 1.17, 0.16, { color = "#2b1405" }, FLAT)
-				block(f, n, 0.07, 0.17, 0.03, 0, 1.07, 0.16, { color = "#2b1405" })
-			end
-		end,
 		lid = function(f, n, _)
 			-- A barrel lid: slats round an arch (R deep, RISE high), arch-shaped ends and two straps.
 			local R, RISE, N = H + 0.06, 0.46, 7
 			block(f, n, S + 0.18, 0.1, S + 0.18, 0, 0.05, 0, rail)
+			-- Lined with the same velvet, buttoned down in rows with gold studs.
+			block(f, n, S - 0.14, 0.04, S - 0.14, 0, -0.01, 0, velvet)
+			for ix = -1, 1 do
+				for iz = -1, 1 do
+					cyl(f, n, 0.05, 0.03, ix * 0.42, -0.035, iz * 0.42, rivet)
+				end
+			end
 			local function at(a: number, k: number): (number, number)
 				return -math.cos(a) * R * k, 0.09 + math.sin(a) * RISE * k
 			end
@@ -363,6 +385,14 @@ function DESIGN.diamond(_def: any): Design
 				block(f, n, S - 0.24, 0.06, 0.06, 0, y + (if y < 1 then 0.1 else -0.1), 0.04, blue)
 			end
 			posts(f, n, i, 0.2, ice)
+			if i <= 2 then
+				-- Ice-blue caps on the posts' feet and tops.
+				for _, s in { -1, 1 } do
+					for _, y in { 0.11, S - 0.11 } do
+						block(f, n, 0.25, 0.2, 0.25, s * (H + 0.02), y, 0.01, blue)
+					end
+				end
+			end
 			for _, s in { -1, 1 } do
 				if i >= 3 then
 					block(f, n, 0.12, S - 0.32, 0.088, s * 0.61, S / 2, 0.04, ice)
@@ -374,16 +404,6 @@ function DESIGN.diamond(_def: any): Design
 			block(f, n, 0.5, 0.5, 0.06, 0, S / 2, 0.075, { color = "#58b4f0", material = M.Glass, reflect = 0.2 }, TILT)
 			block(f, n, 0.36, 0.36, 0.06, 0, S / 2, 0.1, { color = "#a5dcff", material = M.Glass, reflect = 0.25 }, TILT)
 			table.insert(glows, block(f, n, 0.2, 0.2, 0.06, 0, S / 2, 0.12, { color = "#b388ff", material = M.Neon, shadow = false }, TILT))
-		end,
-		band = function(f, n, i, _)
-			if i <= 2 then
-				-- Ice-blue caps on the posts' feet and tops.
-				for _, s in { -1, 1 } do
-					for _, y in { 0.11, S - 0.11 } do
-						block(f, n, 0.25, 0.2, 0.25, s * (H + 0.02), y, 0.01, blue)
-					end
-				end
-			end
 		end,
 		lid = function(f, n, glows)
 			block(f, n, S + 0.18, 0.1, S + 0.18, 0, 0.05, 0, ice)
@@ -418,17 +438,22 @@ function CrateModel.new(folder: Instance, def: any, glow: string): CrateParts
 	local glows = { core }
 	-- Panels: front (+z), back, left, right; each hinged at its bottom outside edge.
 	local sides = { { 0, H, 0 }, { 0, -H, math.pi }, { -H, 0, -math.pi / 2 }, { H, 0, math.pi / 2 } }
-	local panels, bands = {}, {}
+	local panels, loose = {}, {}
 	for i, sd in sides do
 		local hinge = node(root, CFrame.new(P(sd[1], 0.15, sd[2])) * CFrame.Angles(0, sd[3], 0))
 		panels[i] = node(hinge)
 		design.panel(folder, panels[i], i, glows)
-		bands[i] = node(panels[i])
-		design.band(folder, bands[i], i, glows)
+		if i == 1 then
+			for _, l in design.loose or {} do
+				local n = node(hinge)
+				l.build(folder, n)
+				table.insert(loose, { node = n, at = l.at })
+			end
+		end
 	end
 	local lid = node(root, CFrame.new(P(0, S + 0.15, 0)))
 	design.lid(folder, lid, glows)
-	return { root = root, base = base, lid = lid, panels = panels, bands = bands, core = core, coreLight = coreLight, glows = glows }
+	return { root = root, base = base, lid = lid, panels = panels, loose = loose, core = core, coreLight = coreLight, glows = glows }
 end
 
 return CrateModel

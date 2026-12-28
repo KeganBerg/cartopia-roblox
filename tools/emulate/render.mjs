@@ -570,12 +570,17 @@ for (const b of S.beams || []) {
   for (let i = 0; i <= n; i++) {
     const x = i / n - 0.5
     const k = b.soft ? Math.max(0, Math.exp(-x * x * 18) - Math.exp(-4.5)) : 1
-    for (const [p, end] of [[p0, 0], [p1, 1]]) {
-      const q = p.clone().addScaledVector(side, x * b.width[end])
+    // (keys: how see-through it is at points along it, when it's more than its two ends.)
+    const keys = b.keys || [[0, b.fade[0]], [1, b.fade[1]]], m = keys.length
+    for (const [t, clear] of keys) {
+      const q = p0.clone().lerp(p1, t).addScaledVector(side, x * (b.width[0] + (b.width[1] - b.width[0]) * t))
       pos.push(q.x, q.y, q.z)
-      rgba.push(col.r, col.g, col.b, (1 - b.fade[end]) * k)
+      rgba.push(col.r, col.g, col.b, (1 - clear) * k)
     }
-    if (i < n) index.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 2, 2 * i + 3, 2 * i + 1)
+    if (i < n) for (let j = 0; j < m - 1; j++) {
+      const a = m * i + j, c = a + m
+      index.push(a, c, a + 1, c, c + 1, a + 1)
+    }
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))

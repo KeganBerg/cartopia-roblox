@@ -362,8 +362,8 @@ local function showOpen(pace: CrateScene.Pace, keep: boolean?)
 	if not keep then
 		CrateScene.run(crates.crateDef(o.crate) or crates.crateDef(state.pick), pace)
 	end
-	-- (Over the name and buttons; the ×10 run has its strip along the top; the results have the cards too.)
-	CrateScene.raise(if state.ten == nil then 1 elseif state.summary == nil then 0.3 else 1.5)
+	-- (Over the name and the buttons or the ×10 run's strip; the results have the cards too.)
+	CrateScene.raise(if state.ten == nil or state.summary == nil then 1 else 1.5)
 	CrateScene.update("open", o.drop, lookOf(o), onReveal)
 end
 
@@ -1161,8 +1161,8 @@ function Crates.draw(parent: Instance, ctx: any)
 		end
 
 		if state.phase == "open" and not state.shown and not state.ten then
-			local skip = Ui.text({ Name = "Skip", Text = "Tap to skip", TextSize = 15, TextTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(200, 22), Stroke = 1.5, StrokeTransparency = 0.5, ZIndex = 6, Parent = root })
-			TweenService:Create(skip, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { TextTransparency = 0.6 }):Play()
+			local skip = Ui.text({ Name = "Skip", Text = "Tap to skip", TextSize = 22, TextTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(240, 30), Stroke = 2, StrokeTransparency = 0.2, ZIndex = 6, Parent = root })
+			TweenService:Create(skip, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { TextTransparency = 0.35 }):Play()
 		end
 
 		if state.phase == "open" and state.shown and open and not state.ten then
@@ -1196,10 +1196,13 @@ function Crates.draw(parent: Instance, ctx: any)
 
 		local ten = state.ten
 		if ten and state.summary == nil then
-			-- A ×10 run: a slot per crate along the top, lit with each prize's icon once it's out.
+			-- A ×10 run: a slot per crate along the bottom (clear of the depot's sign), lit with each prize's icon once it's out.
 			local at = if state.shown then state.tenAt else state.tenAt - 1
 			local step = 42
-			local strip = Ui.new("Frame", { Name = "TenStrip", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(midX, 0, 0, 54), Size = UDim2.fromOffset(#ten * step + 12, 52), BackgroundColor3 = INK, BackgroundTransparency = 0.2, ZIndex = 5, Parent = root }, {
+			local long = #ten * step + 12
+			-- (Over to the left on a narrow screen, clear of the skip button.)
+			local stripX = math.min(midX * W, W - 92 - long / 2)
+			local strip = Ui.new("Frame", { Name = "TenStrip", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, stripX, 1, -24), Size = UDim2.fromOffset(long, 52), BackgroundColor3 = INK, BackgroundTransparency = 0.2, ZIndex = 5, Parent = root }, {
 				Ui.corner(26),
 				Ui.stroke(3, Ui.WHITE, 0.5),
 			})
@@ -1220,8 +1223,8 @@ function Crates.draw(parent: Instance, ctx: any)
 				end
 			end
 			if state.shown and open and open.drop.kind ~= "callcard" then
-				-- The name of the prize just shown, for a moment, under it.
-				banner(root, open.drop, UDim2.new(midX, 0, 1, -28), if wide then 48 else 36, math.min(W * (if wide then 0.6 else 0.92), 700))
+				-- The name of the prize just shown, for a moment, between it and the strip.
+				banner(root, open.drop, UDim2.new(midX, 0, 1, -90), if wide then 48 else 36, math.min(W * (if wide then 0.6 else 0.92), 700))
 			end
 			local _, skipFace = Ui.button({ Name = "TenSkip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -22), Size = UDim2.fromOffset(60, 60), ZIndex = 6, Parent = root }, "navy", tenSkip, { radius = 30, stroke = 3, drop = 4, strokeColor = Ui.WHITE, text = "⏭", textSize = 28, flat = true })
 			skipFace.Name = "Skip"

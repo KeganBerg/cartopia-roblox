@@ -120,7 +120,14 @@ local function snap(name, gui, W, H)
 				return d.Attachment1.Position
 			end)
 			local a, b = base * (if set then foot else roblox.Vector3.zero), base * d.Attachment0.Position
-			table.insert(beams, { from = { a.X, a.Y, a.Z }, to = { b.X, b.Y, b.Z }, width = { d.Width1, d.Width0 }, color = d.Color.Keypoints[1].Value:ToHex(), fade = { d.Transparency.Keypoints[3].Value, 1 }, glow = 1, soft = true })
+			table.insert(beams, { from = { a.X, a.Y, a.Z }, to = { b.X, b.Y, b.Z }, width = { d.Width1, d.Width0 }, color = d.Color.Keypoints[1].Value:ToHex(), fade = { d.Transparency.Keypoints[3].Value, 1 }, glow = 1, soft = true, keys = (function()
+				-- (How see-through it is along its length, from the foot up.)
+				local list = {}
+				for _, k in d.Transparency.Keypoints do
+					table.insert(list, 1, { 1 - k.Time, k.Value })
+				end
+				return list
+			end)() })
 		elseif d:IsA("PointLight") and d.Brightness > 0.01 then
 			local p = d.Parent.CFrame.Position
 			-- (Roblox's lamps are far softer than three.js's at the same number.)

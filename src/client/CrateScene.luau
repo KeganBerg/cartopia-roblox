@@ -68,7 +68,16 @@ local DRAMA = {
 -- The turntable the prize lands on: a steel plate that rises out of the lift under the open crate.
 local PLATE_R, PLATE_Y = 1.3, LIFT + 0.3
 -- A blown-off lid: how fast it's thrown up, and where it comes down (metres, behind the lift).
-local THROWN = { pop = { vy = 5.5, x = 2.15, z = -2.1 }, roll = { vy = 8, x = 2.3, z = -2.2 } }
+local THROWN = { pop = { vy = 5.5, x = 2.15, z = -2.1 }, roll = { vy = 6.4, x = 2.3, z = -2.2 } }
+-- When the turntable starts up once the crate bursts: as its sides reach the floor, not through them.
+local PLATE_UP: { [string]: number } = { pop = 0.38, roll = 0.36, chest = 0.56, shatter = 0.12 }
+-- How long after the rest a chest's back goes over, taking the lid with it.
+local BACK_LAG = 0.2
+-- How much faster the sides fall in a quick opening.
+local QUICKER = 1.8
+-- Where a lock or a latch that flies off the front lands (metres), and how fast it's thrown up. (A
+-- lock goes left, wide of the prize's name and the cone on the right.)
+local LOOSE = { vy = 3.4, x = 1.75, lockX = 2.15, z = 1.25 }
 type Look = Kit.Look
 type Node = Kit.Node
 type CrateParts = CrateModel.CrateParts
@@ -340,13 +349,13 @@ local BURSTS: { [string]: { n: number, launch: (number, number, () -> number) ->
 	-- Up and out in a loose spray, tipped toward the camera.
 	fountain = { n = 70, launch = function(i, n, r)
 		local a, sp = r() * math.pi * 2, 1.2 + r() * 2.6
-		return { vx = math.cos(a) * sp, vy = 4.5 + r() * 3.5, vz = math.sin(a) * sp * 0.7 + 0.6, delay = (i / n) * 0.5 }
+		return { vx = math.cos(a) * sp, vy = 4.5 + r() * 2.5, vz = math.sin(a) * sp * 0.7 + 0.5, delay = (i / n) * 0.3 }
 	end },
 	-- One after another round a turning arm that reaches further each time.
 	spiral = { n = 70, launch = function(i, n, r)
 		local k = i / n
 		local a, sp = k * math.pi * 3.2, 0.9 + k * 2.8
-		return { vx = math.cos(a) * sp, vy = 5.2 + r() * 0.6, vz = math.sin(a) * sp * 0.8 + 0.2, delay = k * 0.9 }
+		return { vx = math.cos(a) * sp, vy = 5.2 + r() * 0.6, vz = math.sin(a) * sp * 0.8 + 0.2, delay = k * 0.5 }
 	end },
 	-- All at once, evenly round two rings, so they land as a splash of two circles.
 	ring = { n = 72, launch = function(i, n)
@@ -356,13 +365,13 @@ local BURSTS: { [string]: { n: number, launch: (number, number, () -> number) ->
 	end },
 	-- Shot high out of sight, then raining down scattered over a second and a bit.
 	rain = { n = 70, launch = function(i, n, r)
-		local a, sp = r() * math.pi * 2, 0.4 + r() * 1.9
-		return { vx = math.cos(a) * sp, vy = 10 + r() * 1.5, vz = math.sin(a) * sp * 0.75 + 0.35, delay = (i / n) * 1.2 + r() * 0.1 }
+		local a, sp = r() * math.pi * 2, 1 + r() * 1.5
+		return { vx = math.cos(a) * sp, vy = 8 + r() * 1.5, vz = math.sin(a) * sp * 0.75 + 0.35, delay = (i / n) * 0.5 + r() * 0.1 }
 	end },
 	-- A big win: a heavy, low heave in two waves that heaps up round the crate.
 	pile = { n = 110, launch = function(i, n, r)
-		local a, sp = r() * math.pi * 2, 0.2 + r() * r() * 2.4
-		return { vx = math.cos(a) * sp, vy = 3.4 + r() * 2.4, vz = math.sin(a) * sp * 0.8 + 0.25, delay = (i % 2) * 0.35 + (i / n) * 0.35 }
+		local a, sp = r() * math.pi * 2, 0.75 + r() * r() * 1.9
+		return { vx = math.cos(a) * sp, vy = 3.6 + r() * 2.2, vz = math.sin(a) * sp * 0.85 + 0.12, delay = (i % 2) * 0.12 + (i / n) * 0.16 }
 	end },
 }
 local BURST_PATTERNS = { "fountain", "spiral", "ring", "rain" }
@@ -394,6 +403,9 @@ type Coin = {
 }
 type Shower = { parts: { BasePart }, step: (t: number, dt: number) -> () }
 
+-- The big coin of a coin prize stands on the turntable: thrown coins glance off its faces instead of
+-- going through it (half its width and half its depth, with a coin's own).
+local BIG_W, BIG_OFF = 0.66, 0.24
 -- (`car`: a car stands on the turntable, so what lands on it bounces off.)
 local function CoinBurst(folder: Instance, car: boolean, big: boolean, style: string): Shower
 	local flaps = FLAPS[style]
@@ -444,6 +456,11 @@ local function CoinBurst(folder: Instance, car: boolean, big: boolean, style: st
 				c.z += c.sz * dt
 				c.rx += c.wx * dt
 				c.rz += c.wz * dt
+				if not car and math.abs(c.x) < BIG_W and math.abs(c.z) < BIG_OFF then
+					local s = if c.z < 0 then -1 else 1
+					c.z = s * BIG_OFF
+					c.sz = s * math.max(0.7, math.abs(c.sz))
+				end
 				local rch = reach(c)
 				if c.y < floor + rch and c.sy < 0 then
 					c.y = floor + rch
@@ -551,12 +568,13 @@ local SHARDS = 72
 local function Shards(folder: Instance, glow: string): Shower
 	local r = rng(29)
 	local h = S / 2
-	local palette = { "#e1f5fe", glow, "#b3e5fc", "#ffffff", "#e1bee7" }
+	local palette = { "#8fd6ff", glow, "#b9a2ff", "#d6f3ff", "#ff9fe6" }
 	local list, parts = {}, {}
 	for i = 0, SHARDS - 1 do
 		-- Where on the crate it breaks from: one of the four sides, or the lid.
-		local side = i % 5
-		local u, v = (r() - 0.5) * S, 0.15 + r() * S
+		-- (Spread evenly over it, so no two start in a clump.)
+		local side, k = i % 5, math.floor(i / 5)
+		local u, v = ((k * 0.618 + side * 0.21) % 1 - 0.5) * S, 0.15 + ((k * 0.35 + 0.1) % 1) * S
 		local x, y, z, nx, nz
 		if side == 0 then
 			x, y, z, nx, nz = u, v, h, 0, 1
@@ -570,14 +588,14 @@ local function Shards(folder: Instance, glow: string): Shower
 			x, y, z, nx, nz = u, S + 0.15, (r() - 0.5) * S, u, 0
 		end
 		local out = 1.6 + r() * 3
-		local size = Vector3.new(0.07 + r() * 0.12, 0.025 + r() * 0.03, 0.05 + r() * 0.1) * 2
+		local size = Vector3.new(0.05 + r() * 0.1, 0.012 + r() * 0.018, 0.04 + r() * 0.08) * 2
 		list[i + 1] = {
 			x = x, y = y + LIFT, z = z,
 			vx = nx * out + (r() - 0.5) * 1.5, vy = 2 + r() * 4 + (if side == 4 then 2 else 0), vz = nz * out * 0.9 + (r() - 0.5) * 1.5 + 0.3,
 			w = { (r() - 0.5) * 16, (r() - 0.5) * 10, (r() - 0.5) * 16 },
 			rx = r() * 6, ry = r() * 6, rz = r() * 6, rest = false, bounces = 0, hy = size.Y / 2,
 		}
-		parts[i + 1] = part(folder, size, HIDE, { color = palette[i % #palette + 1], material = Enum.Material.Glass, reflect = 0.3, transparency = 0.1, shape = "Wedge" })
+		parts[i + 1] = part(folder, size, HIDE, { color = palette[i % #palette + 1], material = Enum.Material.Glass, reflect = 0.3, transparency = 0.25, shape = "Wedge" })
 	end
 	local age = 0
 	local function step(_t: number, dt: number)
@@ -842,7 +860,7 @@ local base = CFrame.new()
 -- `viewH` pixels tall; `raise` is how much further up the prize stands once it's shown, over its
 -- name and buttons.
 local raw = { pos = Vector3.new(0, 5, 8), aim = Vector3.new(0, 1.5, -0.6), cx = 0, cy = 0, viewH = 800, raise = 0 }
--- How much of that raise to use (CrateScene.raise): a ×10 run has a strip along the top instead.
+-- How much of that raise to use (CrateScene.raise): more for the ×10 results.
 local lifted = 1
 local hidden: { [GuiObject]: boolean } = {}
 local hudRoot: Instance? = nil
@@ -1165,6 +1183,9 @@ local function poseShut(s: Stage, now: number, dt: number, t: number, charge: nu
 	for _, g in c.panels do
 		g.cf = CFrame.Angles(bulge, 0, 0)
 	end
+	for _, l in c.loose do
+		l.node.cf = CFrame.Angles(bulge, 0, 0)
+	end
 	-- Light: a peep under the lid with each knock, then more and more.
 	c.core.Transparency = 1 - math.max(charge * 0.8, lid * 5 * (if s.phase == "idle" then 1 else 0))
 	c.coreLight.Brightness = math.max(charge, lid * 4)
@@ -1172,13 +1193,14 @@ end
 
 -- The crate once it has burst, `after` seconds on: each kind comes apart its own way.
 local function poseOpen(s: Stage, style: string, after: number)
+	local falling = if s.pace == "quick" then after * QUICKER else after
 	local st, c = s.st, s.crate
 	c.root.cf = CFrame.new(P(0, LIFT, 0))
 	local lid = c.lid
 	if style == "chest" then
 		-- The lid swings back on its hinge, then goes over with the back as that falls.
-		local a = Motion.chestLid(after)
-		local b = Motion.side(after - 0.32)
+		local a = Motion.chestLid(falling)
+		local b = Motion.side(falling - BACK_LAG)
 		local hinge = Vector3.new(0, 0.15 + S * math.cos(b), -S / 2 - S * math.sin(b))
 		lid.cf = CFrame.new(hinge * K) * CFrame.Angles(-a, 0, 0) * CF(0, 0, S / 2)
 	elseif style == "shatter" then
@@ -1194,22 +1216,28 @@ local function poseOpen(s: Stage, style: string, after: number)
 	end
 	for i, g in c.panels do
 		-- Each side goes a moment after the last, in a different order every time.
-		local at = after - st.vary.lag[i]
+		local at = falling - st.vary.lag[i]
 		if style == "shatter" then
 			g.visible = false
 		elseif style == "roll" then
 			-- Shutters drop into the base under the turntable.
-			local x = math.clamp((at - 0.05) / 0.36, 0, 1)
+			local x = math.clamp((at - 0.03) / 0.32, 0, 1)
+			g.visible = x < 1
 			g.scale = Vector3.new(1, 1 - 0.93 * x * x, 1)
 			g.cf = CFrame.identity
 		else
-			g.cf = CFrame.Angles(Motion.side(if style == "chest" and i == 2 then after - 0.32 else at), 0, 0)
+			g.cf = CFrame.Angles(Motion.side(if style == "chest" and i == 2 then falling - BACK_LAG else at), 0, 0)
 		end
 	end
-	for _, g in c.bands do
-		local sc = 1 - after * 7
-		g.visible = sc > 0.01
-		g.scale = Vector3.one * math.max(0.01, sc)
+	-- The lock or latches: snapped off, over and over, down flat on the floor in front.
+	for i, l in c.loose do
+		local side, far = if l.at.X > 0 then 1 else -1, if #c.loose == 1 then LOOSE.lockX else LOOSE.x
+		local from = 0.15 + LIFT + l.at.Y
+		local d = Motion.thrown(after, from, LOOSE.vy + i * 0.3, far * side - l.at.X, LOOSE.z - S / 2 - l.at.Z)
+		local flat = math.min(1, d.turn / (2 * math.pi))
+		-- (Heights here are from the front's hinge.)
+		local mid = Vector3.new(l.at.X + d.x, d.y - 0.15 - LIFT + 0.07 * flat, l.at.Z + d.z)
+		l.node.cf = CFrame.new(mid * K) * CFrame.Angles(d.turn - math.pi / 2 * flat, 0, side * 0.6 * flat) * CFrame.new(-l.at * K)
 	end
 	c.core.Transparency = 1 - math.max(0, 1 - after * 4) * 0.85
 	c.coreLight.Brightness = math.max(0.12, 1.9 * (1 - after * 1.5))
@@ -1265,7 +1293,7 @@ local function tick(dt: number)
 		-- openings look the same.
 		s.burstAt = now
 		st.vary = {
-			lag = { math.random() * 0.1, math.random() * 0.1, math.random() * 0.1, math.random() * 0.1 },
+			lag = { math.random() * 0.06, math.random() * 0.06, math.random() * 0.06, math.random() * 0.06 },
 			side = if math.random() < 0.5 then -1 else 1,
 		}
 		Sfx.crate.open(s.def.id)
@@ -1302,17 +1330,18 @@ local function tick(dt: number)
 	place(s.crate.root, CFrame.new(ORIGIN))
 	s.flash.Brightness = if after >= 0 then math.max(0, drama.flash * (1 - after * 3)) / 20 else 0
 
-	-- The shaft of light: up at once, then fading.
+	-- The shaft of light: up at once, then fading. (It stops clear of the turntable: a beam that meets
+	-- the plate draws a straight line across it.)
 	local shaft = if after >= 0 and not show then math.min(1, after * 9) * math.exp(-after * 2.6) else 0
 	s.beam.Enabled = shaft > 0.02
 	if s.beam.Enabled then
 		local w = 3.4 * K * drama.beam * (0.7 + 0.3 * math.min(1, after * 3))
 		s.beam.Width0, s.beam.Width1 = w * 1.15, w
-		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 1 - shaft * 0.45), NumberSequenceKeypoint.new(1, 1 - shaft * 0.75) })
+		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 1 - shaft * 0.45), NumberSequenceKeypoint.new(0.8, 1 - shaft * 0.75), NumberSequenceKeypoint.new(0.93, 1), NumberSequenceKeypoint.new(1, 1) })
 	end
 
 	-- The turntable comes up out of the lift as the sides fall away.
-	local up = math.clamp((after - 0.1) / 0.32, 0, 1)
+	local up = math.clamp(((if quick then after * QUICKER else after) - PLATE_UP[style]) / 0.28, 0, 1)
 	up = up * up * (3 - 2 * up)
 	-- The prize jumps out of the crate, spinning, and comes down on it.
 	local L = Motion.leap(after - Pc.rise, Pc.lift, if quick then APEX.quick else APEX.full)
