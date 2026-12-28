@@ -240,7 +240,7 @@ function Storefront.corner(out: { Piece }, l: Lot, c: { number }, floor: number,
 			return put(name, x, n, y - size / 2, size, size, size, col, mat, "fine", "Ball")
 		end
 		-- The arm's backdrop, end wall, glass, fascia and sill.
-		local back0, back1 = -pane / 2 - 0.5, (D / 2 + 0.9) - DEEP - 0.15 -- (x from the far end to the other arm's backdrop)
+		local back0, back1 = -pane / 2 - 0.5, (D / 2 + 0.9) - DEEP - 0.18 -- (x from the far end to the other arm's backdrop)
 		put("Display", (back0 + back1) / 2, DEEP + 0.1, floor, back1 - back0, TOP, 0.2, look.back, "SmoothPlastic", "near").lamp = look.glow
 		put("DisplayEnd", -pane / 2 - 0.4, DEEP / 2 + 0.05, floor, 0.4, TOP, DEEP + 0.3, wall, nil, "fine").solid = true
 		put("DisplayDeck", (back0 + D / 2 + 0.8) / 2, (DEEP + 0.15) / 2 + 0.1, floor, D / 2 + 0.8 - back0, 0.8, DEEP - 0.1, look.deck, "Fabric")
@@ -324,7 +324,7 @@ function Storefront.corner(out: { Piece }, l: Lot, c: { number }, floor: number,
 		end
 		table.insert(out, { n = "Glass", s = "Block", u = fu, y = floor + TOP / 2, v = fv, w = if alongU then pane else 0.3, h = TOP, d = if alongU then 0.3 else pane, c = GLASS, m = "Glass", t = 0.55, lod = "near", solid = true })
 		table.insert(out, { n = "Fascia", s = "Block", u = fu, y = floor + TOP + (H - TOP - 0.15) / 2, v = fv, w = if alongU then D else 0.8, h = H - TOP - 0.15, d = if alongU then 0.8 else D, c = wall, lod = "near", solid = true })
-		table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane else 0.9, h = 0.8, d = if alongU then 0.9 else pane, c = wall, lod = "fine", solid = true })
+		table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane - 0.1 else 0.9, h = 0.8, d = if alongU then 0.9 else pane - 0.1, c = wall, lod = "fine", solid = true })
 		-- In the corner where the arms meet (once): the window's centrepiece, a toy car turning on a
 		-- two-tier plinth under its own spotlight.
 		if fi == 2 then
@@ -696,7 +696,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 
 	-- Partitions between this shop and the next (inside, behind the glass line).
 	for _, sd in { -1, 1 } do
-		box("Partition", sd * (W / 2 - 0.3), 0, D / 2, 0.6, H, D - 0.4, wall, wallM, { solid = true })
+		box("Partition", sd * (W / 2 - 0.3), 0, D / 2 + 0.05, 0.6, H, D - 0.5, wall, wallM, { solid = true })
 	end
 	-- Piers at the ends, standing out from the glass by pierOut; stone gets round columns.
 	for _, sd in { -1, 1 } do
@@ -716,8 +716,8 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			box("Pier", a, 0, (0.2 - pierOut) / 2 + 0.1, pierW, H, pierOut + 0.2, wall, pierM, { solid = true })
 			if style == "brick" or style == "timber" then
 				-- A stone or carved cap where the fascia meets the pier, and a plinth.
-				-- (Kept to its own shop's side of the party wall: the next shop's cap is another colour.)
-				box("PierCap", a - sd * 0.1, TOP - 0.4, -pierOut / 2, pierW + 0.1, 1, pierOut + 0.6, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
+				-- (Its back just inside the pier's, seen from in the shop. Kept to its own shop's side of the party wall: the next shop's cap is another colour.)
+				box("PierCap", a - sd * 0.1, TOP - 0.4, -pierOut / 2 - 0.03, pierW + 0.1, 1, pierOut + 0.54, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
 				box("Plinth", a - sd * 0.1, 0, -pierOut / 2, pierW + 0.1, 0.9, pierOut + 0.5, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
 			end
 		end

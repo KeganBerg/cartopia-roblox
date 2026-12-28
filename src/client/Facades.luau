@@ -75,7 +75,8 @@ type FaceRec = {
 	glow: SurfaceGui?, -- its lit-window picture after dark, while near (none if client/Horizon draws it)
 	far: boolean?, -- client/Horizon draws this face's lit windows itself
 }
-type Entry = { part: BasePart, faces: { FaceRec }, radius: number }
+type Entry = { part: BasePart, faces: { FaceRec }, radius: number, body: any, ends: boolean? }
+-- (body: its shape for shared/Facades.ends; ends: its faces' ends are worked out, setEnds.)
 
 local entries: { [BasePart]: Entry } = {}
 -- The faces wearing a near lit-window picture (nearGlows).
@@ -232,6 +233,37 @@ local function dropFace(fr: FaceRec, key: number?, soft: boolean?)
 	end
 end
 
+-- A tower as shared/Facades.ends wants it.
+local function body(part: BasePart): any
+	local p, s, r = part.Position, part.Size, part.CFrame.RightVector
+	return { x = p.X, z = p.Z, y0 = p.Y - s.Y / 2, y1 = p.Y + s.Y / 2, w = s.X, d = s.Z, yaw = math.atan2(-r.Z, r.X) }
+end
+
+-- Works out where a tower's corners may be wrapped and which of its floors show, against the towers
+-- there are now; windows already up are built again where that moved them.
+local function setEnds(e: Entry)
+	local b = e.body
+	local mx, my, mz = b.x, (b.y0 + b.y1) / 2, b.z
+	local others = {}
+	for _, o in entries do
+		local q = o.body
+		local dx, dz = q.x - mx, q.z - mz
+		local far = dx * dx + dz * dz
+		-- (One in the very same place is this one, about to be taken away: client/Farmland swaps a
+		-- building's near and far copies.)
+		if far < (o.radius + e.radius + 2 * Shape.PROUD) ^ 2 and (far > 0.25 or math.abs((q.y0 + q.y1) / 2 - my) > 0.5) then
+			table.insert(others, q)
+		end
+	end
+	for _, fr in e.faces do
+		local at, x = fr.frame.Position, fr.frame.XVector
+		if Shape.ends(fr.f, { x = at.X, y = b.y0, z = at.Z, ax = x.X, az = x.Z }, others) then
+			table.clear(fr.hidden)
+			dropFace(fr)
+		end
+	end
+end
+
 local function add(inst: Instance)
 	if not inst:IsA("BasePart") or entries[inst] then
 		return
@@ -242,13 +274,21 @@ local function add(inst: Instance)
 	seed = if type(seed) == "number" then seed else math.floor(part.Position.X + part.Position.Z * 3)
 	wall = if type(wall) == "string" then "#" .. wall else "#" .. part.Color:ToHex()
 	local style = Shape.style(seed)
-	local e: Entry = { part = part, faces = {}, radius = part.Size.Magnitude / 2 }
+	local e: Entry = { part = part, faces = {}, radius = part.Size.Magnitude / 2, body = body(part) }
 	for k, face in SIDES do
 		local frame, across = faceFrame(part, face)
+		frame *= CFrame.new(0, -Shape.DROP[k], 0)
 		local f = Shape.face(across, part.Size.Y, wall, seed * 4 + k, style)
 		table.insert(e.faces, { part = part, face = face, frame = frame, f = f, built = {}, rich = {}, hidden = {} })
 	end
 	entries[part] = e
+	-- (The buildings beside it look at their ends again: wanted.)
+	for _, o in entries do
+		local dx, dz = o.body.x - e.body.x, o.body.z - e.body.z
+		if o ~= e and o.ends and dx * dx + dz * dz < (o.radius + e.radius + 2 * Shape.PROUD) ^ 2 then
+			o.ends = false
+		end
+	end
 end
 
 local function remove(inst: Instance)
@@ -394,6 +434,11 @@ local function wanted(eye: Vector3, from: Vector3, body: Vector3?, reach: number
 		-- (Or opened up as homes, client/HomeView: its storeys are built in its place.)
 		-- (Or hidden over a flat being furnished, client/HomeFurnish.)
 		local within = part:GetAttribute("HomesOpen") == true or part:GetAttribute("FurnishHidden") == true or inside(part, eye, 0.5) or (body ~= nil and inside(part, body, 0.5))
+		if not e.ends then
+			-- (New, or a building has come up beside it.)
+			e.ends = true
+			setEnds(e)
+		end
 		for _, fr in e.faces do
 			local f = fr.f
 			local p = fr.frame:PointToObjectSpace(from)
@@ -429,8 +474,10 @@ local function wanted(eye: Vector3, from: Vector3, body: Vector3?, reach: number
 					local hid = fr.hidden[key]
 					if hid == nil then
 						-- Inside another tower (a podium, a wing)? Then it'd never be seen.
-						local probe = fr.frame * Vector3.new((x0 + x1) / 2, (y0 + y1) / 2, 2.5)
-						hid = false
+						-- (The middle of what shows of it, over any building it stands behind.)
+						local foot = math.max(y0, (f.first or 0) * f.cv)
+						local probe = fr.frame * Vector3.new((x0 + x1) / 2, (foot + y1) / 2, 2.5)
+						hid = foot >= y1
 						for _, other in near do
 							if other ~= part and inside(other, probe, 0) then
 								hid = true
