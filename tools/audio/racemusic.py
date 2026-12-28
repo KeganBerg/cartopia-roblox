@@ -661,10 +661,11 @@ SONGS = {
 }
 
 
+# 192 kbps like every other song in the game: Roblox refused these at 256 ("Invalid file type").
 def save(x, file):
     os.makedirs(os.path.dirname(file), exist_ok=True)
     pcm = np.ascontiguousarray(x.T.astype("<f4")).tobytes()
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "256k", file], input=pcm, check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "192k", file], input=pcm, check=True)
 
 
 if __name__ == "__main__":
