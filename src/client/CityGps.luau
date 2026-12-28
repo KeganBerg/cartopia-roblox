@@ -596,6 +596,17 @@ function CityGps.remaining(): { { number } }
 	return out
 end
 
+-- The whole way and where you are on it: its world { x, y, z } points (a new table only when the way is
+-- new), the leg you're on, and your x and z along it.
+function CityGps.way(): ({ { number } }, number, number, number)
+	if #line < 2 then
+		return line, 1, 0, 0
+	end
+	-- (`leg` itself is only looked at a few times a second.)
+	local here, k = pointAt(progress)
+	return line, k, here.X, here.Z
+end
+
 -- ── Every frame ───────────────────────────────────────────────────────────────────────────────
 
 local lastCheck = 0

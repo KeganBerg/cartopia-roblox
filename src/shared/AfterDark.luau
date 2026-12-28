@@ -335,11 +335,10 @@ local function gantry(out: { Piece }, u: number, v: number, turn: number, span: 
 			y += 1.8
 		end
 		put({ n = "OwlGantryFoot", s = "Block", y = 0.2, w = 2.8, h = 0.4, d = 2.8, c = "#3a3f47", m = "Metal", solid = true }, tu, 0)
-		-- A stack of old tyres beside each tower, a neon ring glowing in the top one.
+		-- A stack of old tyres beside each tower.
 		for k = 0, 2 do
 			put({ n = "OwlTyre", s = "Cylinder", y = 0.37 + k * 0.74, w = 0.72, h = 2.3, d = 2.3, rz = HALF_PI, c = "#16171b", m = "Rubber", solid = k == 0 }, tu + sd * 3.3, 0)
 		end
-		put({ n = "OwlTyreNeon", s = "Cylinder", y = 2.23, w = 0.06, h = 1.5, d = 1.5, rz = HALF_PI, c = if sd > 0 then AfterDark.CYAN else AfterDark.PINK, m = "Neon" }, tu + sd * 3.3, 0)
 		put({ n = "OwlTyreHole", s = "Cylinder", y = 2.26, w = 0.06, h = 1.2, d = 1.2, rz = HALF_PI, c = "#08080a", m = "SmoothPlastic", lod = "fine" }, tu + sd * 3.3, 0)
 	end
 	-- The beam: a box truss across the top.
@@ -435,7 +434,7 @@ local function djBooth(out: { Piece }, u: number, v: number, turn: number)
 end
 
 -- Car of the Night's show stand (shared/CarOfTheNight, client/CarOfTheNight): a low round
--- turntable of dark plate, neon round its rim and in a ring on top, and behind it (the sub-frame's
+-- turntable of dark plate, brushed steel round its rim and a steel ring let into the top, and behind it (the sub-frame's
 -- +v) a CAR OF THE NIGHT sign on two posts with a spotlight at each top corner shining down on the
 -- turntable. Drive onto it, put your car on show, and it turns there under the lights.
 AfterDark.STAND_R = 9 -- the turntable's radius (a show car is about 13 long)
@@ -457,13 +456,13 @@ local function stand(out: { Piece }, people: { { any } }, u: number, v: number, 
 	-- (Solid: a car drives up onto it and stands on its top. Lifted, the rim is a step half way
 	-- up, so it's two kerb-high steps, not one tall one; play-test 2026-12-25: the car sank in.)
 	local rimH = 0.14 + up * 0.5
-	put({ n = "OwlStandRim", s = "Cylinder", y = rimH / 2, w = rimH, h = 2 * r + 0.8, d = 2 * r + 0.8, rz = HALF_PI, c = AfterDark.CYAN, m = "Neon", solid = true }, 0, 0)
+	put({ n = "OwlStandRim", s = "Cylinder", y = rimH / 2, w = rimH, h = 2 * r + 0.8, d = 2 * r + 0.8, rz = HALF_PI, c = "#8b939c", m = "Metal", solid = true }, 0, 0)
 	put({ n = "OwlStand", s = "Cylinder", y = (0.26 + up) / 2 + 0.005, w = 0.26 + up, h = 2 * r, d = 2 * r, rz = HALF_PI, c = "#16171d", m = "DiamondPlate", solid = true }, 0, 0)
-	-- (The turntable's spokes and its pink ring, lying flat on top.)
+	-- (The turntable's spokes and its steel ring, lying flat on top.)
 	for i = 0, 5 do
 		put({ n = "OwlStandSpoke", s = "Block", y = up + 0.27, w = 0.35, h = 0.02, d = 2 * r - 1.2, ry = i * math.pi / 6, c = "#2a2d38", m = "Metal", lod = "fine" }, 0, 0)
 	end
-	put({ n = "OwlStandRing", s = "Cylinder", y = up + 0.285, w = 0.03, h = r * 1.15, d = r * 1.15, rz = HALF_PI, c = AfterDark.PINK, m = "Neon" }, 0, 0)
+	put({ n = "OwlStandRing", s = "Cylinder", y = up + 0.285, w = 0.03, h = r * 1.15, d = r * 1.15, rz = HALF_PI, c = "#5a626b", m = "Metal" }, 0, 0)
 	put({ n = "OwlStandHub", s = "Cylinder", y = up + 0.3, w = 0.03, h = r * 1.15 - 0.9, d = r * 1.15 - 0.9, rz = HALF_PI, c = "#16171d", m = "DiamondPlate" }, 0, 0)
 	-- The sign behind it.
 	local sv = r + 2.2

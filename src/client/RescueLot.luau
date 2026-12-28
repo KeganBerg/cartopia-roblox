@@ -193,21 +193,23 @@ local function lootModel(l: any): Model?
 	return Builder.build(`rescue:loot:{l.kind}`)
 end
 
--- A glowing ring on the ground, as segments (a part can't be a ring).
-local function ring(parent: Instance, x: number, z: number, r0: number, r1: number, color: Color3, y: number?): { BasePart }
+-- The spot marked out on the ground: four painted corners round a square `r` from its middle to
+-- its sides, `t` thick (a glowing ring until 2026-12-28).
+local function corners(parent: Instance, x: number, z: number, r: number, t: number, color: Color3, y: number?): { BasePart }
 	local segs = {}
-	local n = 24
-	local r = (r0 + r1) / 2
-	for i = 0, n - 1 do
-		local a = (i + 0.5) / n * math.pi * 2
-		table.insert(segs, part({
-			Name = "Ring",
-			-- (Turned by a, a part's own z runs outwards from the centre.)
-			Size = Vector3.new(2 * math.pi * r / n * S * 1.08, 0.2, (r1 - r0) * S),
-			CFrame = CFrame.new(w(x + math.sin(a) * r, y or 0.05, z + math.cos(a) * r)) * CFrame.Angles(0, a, 0),
-			Color = color,
-			Material = Enum.Material.Neon,
-		}, parent))
+	local arm = r * 0.55
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			for _, q in { { r - arm / 2, r, arm, t }, { r, r - (arm + t) / 2, t, arm - t } } do
+				table.insert(segs, part({
+					Name = "Corner",
+					Size = Vector3.new(q[3] * S, 0.2, q[4] * S),
+					CFrame = CFrame.new(w(x + sx * (q[1] :: number), y or 0.05, z + sz * (q[2] :: number))),
+					Color = color,
+					Material = Enum.Material.Neon,
+				}, parent))
+			end
+		end
 	end
 	return segs
 end
@@ -256,7 +258,6 @@ type SpotView = {
 	itemBase: { [BasePart]: { size: Vector3, rel: CFrame } }?,
 	flash: Part?,
 	shine: Beam?,
-	shock: { BasePart }?,
 	carRing: { BasePart }?,
 }
 
@@ -353,7 +354,7 @@ function RescueLot.open(q: any, magnet: boolean, cb: Callbacks): Lot
 				view.tarp = tarp
 				view.tarpBase = baseOf(tarp)
 			end
-			view.ring = ring(folder, sp.x, sp.z, 1.0, 1.22, hex("#ffd54f"))
+			view.ring = corners(folder, sp.x, sp.z, 1.1, 0.16, hex("#ffd54f"))
 			-- The arrow over it, pointing down: a gold four-sided cone (four wedges round its
 			-- point) and its shaft.
 			local arrow = view.arrow
@@ -474,10 +475,6 @@ function RescueLot.open(q: any, magnet: boolean, cb: Callbacks): Lot
 		v.flash = part({ Name = "Flash", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, (if car then 3 else 1.8) * S, (if car then 3 else 1.8) * S), CFrame = CFrame.new(w(v.at.x, 0.06, v.at.z)) * CFrame.Angles(0, 0, math.pi / 2), Color = glow, Material = Enum.Material.Neon, Transparency = 1 }, v.folder)
 		v.shine = beam(v.anchor, 4.8, 1.2, 0.64, glow)
 		v.shine.Enabled = false
-		v.shock = ring(v.folder, v.at.x, v.at.z, 0.9, 1.15, glow, 0.08)
-		for _, p in v.shock :: { BasePart } do
-			p.Transparency = 1
-		end
 		local item = lootModel(l)
 		if item then
 			item.Parent = v.folder
@@ -924,17 +921,7 @@ function RescueLot.open(q: any, magnet: boolean, cb: Callbacks): Lot
 			if v.stage ~= "shut" then
 				local car = l.kind == "car"
 				local takenHere = table.find(self.taken, i) ~= nil or self.holding == i
-				-- A shockwave ring, the glow on the ground and a beam of light, fading.
-				if v.shock then
-					local sk = if t < 0.12 then 1 else clamp01((t - 0.12) / 0.6)
-					local grow = 1 + sk * (if tier == "rare" then 4 elseif tier == "scarce" then 3 else 2)
-					for j, seg in v.shock :: { BasePart } do
-						local a = (j - 0.5) / #(v.shock :: any) * math.pi * 2
-						local r = 1.025 * grow
-						seg.CFrame = CFrame.new(w(v.at.x + math.sin(a) * r, 0.08, v.at.z + math.cos(a) * r)) * CFrame.Angles(0, a, 0)
-						seg.Transparency = if t < 0.12 or sk >= 1 then 1 else 1 - (1 - sk) ^ 2 * (if car then 0.9 else 0.5)
-					end
-				end
+				-- The glow on the ground and a beam of light, fading.
 				if v.flash then
 					local f = if t < 0.25 or takenHere then 0 elseif car then 0.25 + 0.6 * clamp01(1 - (t - 0.25) / 1.2) else 0.35 * clamp01(1 - (t - 0.25) / 1.2)
 					v.flash.Transparency = 1 - f * 0.7
@@ -946,7 +933,7 @@ function RescueLot.open(q: any, magnet: boolean, cb: Callbacks): Lot
 					v.shine.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - op2), NumberSequenceKeypoint.new(1, 1) })
 				end
 				if car and not v.carRing and t >= 0.25 then
-					v.carRing = ring(v.folder, v.at.x, v.at.z, 1.12, 1.3, hex(RARITY_GLOW[l.rarity]), 0.07)
+					v.carRing = corners(v.folder, v.at.x, v.at.z, 1.25, 0.14, hex(RARITY_GLOW[l.rarity]), 0.07)
 				end
 				if v.carRing and takenHere then
 					for _, seg in v.carRing :: { BasePart } do

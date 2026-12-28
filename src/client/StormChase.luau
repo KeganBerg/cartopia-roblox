@@ -432,8 +432,9 @@ local function buildPod(at: Vector3, mine: boolean): Pod
 		end
 	end
 	if mine then
-		-- Yours: a soft yellow ring on the ground round it, so you can find it.
-		part(model, "Ring", Enum.PartType.Cylinder, Vector3.new(0.06, 5.6, 5.6), base * CFrame.new(0, 0.04, 0) * up, "#ffd23f", Enum.Material.Neon).Transparency = 0.55
+		-- Yours: a tall yellow pennant beside it, so you can find it in the grass.
+		part(model, "FlagPole", Enum.PartType.Cylinder, Vector3.new(7.2, 0.12, 0.12), base * CFrame.new(1.9, 3.6, 0) * up, "#dfe4e8", Enum.Material.Metal)
+		part(model, "Flag", Enum.PartType.Block, Vector3.new(2, 1.1, 0.06), base * CFrame.new(2.95, 6.55, 0), "#ffd23f", Enum.Material.Fabric)
 	end
 	model.PrimaryPart = cap
 	model.Parent = workspace
