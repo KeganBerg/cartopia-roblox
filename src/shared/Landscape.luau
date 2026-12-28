@@ -1466,7 +1466,7 @@ Landscape.PARK_TRACK_HALF = 6
 -- of the big hill in the west hills, a rounded square half studs across each way (its corners
 -- rounded to corner) at y, easing into the slopes round it over `ease`; and a winding gravel
 -- carriage drive up the hill's east face from the Country Loop to its gate, in hairpins so it
--- never climbs steeper than about 1 in 10 (cars driven as avatars climb it: server/Drive).
+-- never climbs steeper than about 1 in 8 (cars driven as avatars climb it: server/Drive).
 local MANOR = { x = -4290, z = 2420, y = 150, half = 112, corner = 34, ease = 70 }
 Landscape.MANOR = MANOR
 Landscape.DRIVE_HALF = 7 -- the drive is 14 studs across (gravel), with a 3-stud grass verge
@@ -1478,15 +1478,16 @@ do
 		sx += 1
 	end
 	local gate = MANOR.x + MANOR.half -- the pad's east edge (the gate stands just inside it)
-	-- Straight lines between hairpins (each a half circle of radius TURN round its middle).
-	local TURN = 40
+	-- Straight lines between hairpins (each a half circle round the middle of its two ends).
+	-- (The first hairpin stands 70 studs clear of the loop, which bends in below the hill: the
+	-- drive once ran down onto the loop there and came off it at a 45-stud wall.)
 	local legs: { { number } } = {
 		{ sx, 2560 },
 		{ -3975, 2560 },
 		{ -3990, 2545 },
-		{ -3990, 2200 },
+		{ -4034, 2350 },
 		"turn" :: any,
-		{ -4070, 2200 },
+		{ -4088, 2350 },
 		{ -4070, 2690 },
 		"turn" :: any,
 		{ -4150, 2690 },
@@ -1500,10 +1501,11 @@ do
 			-- A hairpin from the point before to the point after (both on the circle).
 			local a, b = legs[i - 1] :: any, legs[i + 1] :: any
 			local cx, cz = (a[1] + b[1]) / 2, a[2]
+			local turn = math.abs(a[1] - b[1]) / 2
 			local dir = if a[2] < 2400 then -1 else 1 -- round the bottom (south) or the top (north)
 			for k = 1, 11 do
 				local t = math.pi * k / 12
-				table.insert(pts, { cx + (a[1] - cx) * math.cos(t), cz + dir * TURN * math.sin(t) })
+				table.insert(pts, { cx + (a[1] - cx) * math.cos(t), cz + dir * turn * math.sin(t) })
 			end
 		else
 			table.insert(pts, { p[1], p[2] })
@@ -1518,7 +1520,7 @@ do
 	local _, top0 = Landscape.road(sx, 2560)
 	local y0 = top0 or ROAD0
 	for i, p in pts do
-		-- (Level for its first and last stretch; an even climb between, about 1 in 10.)
+		-- (Level for its first and last stretch; an even climb between, about 1 in 8.)
 		local f = math.clamp((along[i] - 25) / (len - 60), 0, 1)
 		p[3] = y0 + (MANOR.y - y0) * f
 	end
@@ -1548,10 +1550,10 @@ function Landscape.manorDrive(x: number, z: number): (number, number?)
 		return math.huge, nil
 	end
 	local pts = MANOR.drive
-	-- The nearest stretch, and the nearest one that isn't next to it along the drive (the hairpin
-	-- leg beside it); between them the tops run evenly from one's bed to the other's.
-	local d1, i1, top1 = math.huge, 0, 0
-	local near: { { number } } = {}
+	-- (Every stretch counts, by nearness and length: picking out the nearest two left cliffs across
+	-- the banks wherever the pick changed.)
+	local best = math.huge
+	local sum, weight = 0, 0
 	for i = 1, #pts - 1 do
 		local a, b = pts[i], pts[i + 1]
 		local dx, dz = b[1] - a[1], b[2] - a[2]
@@ -1559,28 +1561,16 @@ function Landscape.manorDrive(x: number, z: number): (number, number?)
 		local t = if len2 > 0 then math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / len2, 0, 1) else 0
 		local px, pz = a[1] + dx * t - x, a[2] + dz * t - z
 		local d = math.sqrt(px * px + pz * pz)
-		local top = a[3] + (b[3] - a[3]) * t
-		near[i] = { d, top, px, pz }
-		if d < d1 then
-			d1, i1, top1 = d, i, top
-		end
+		best = math.min(best, d)
+		local e = math.max(d, 1)
+		local w = math.min(math.sqrt(len2), e) / e ^ 3
+		sum += (a[3] + (b[3] - a[3]) * t) * w
+		weight += w
 	end
-	if d1 > 140 then
-		return d1, nil
+	if best > 140 then
+		return best, nil
 	end
-	local d2, top2 = math.huge, top1
-	local n1 = near[i1]
-	for i, q in near do
-		-- (Only a leg on the far side: between the two, not out past the nearer one.)
-		if math.abs(i - i1) > 3 and q[1] < d2 and q[3] * n1[3] + q[4] * n1[4] < 0 then
-			d2, top2 = q[1], q[2]
-		end
-	end
-	local e1, e2 = math.max(0, d1 - DRIVE_BED), math.max(0, d2 - DRIVE_BED)
-	if d2 > 140 or e1 + e2 <= 0 then
-		return d1, top1
-	end
-	return d1, (top1 * e2 + top2 * e1) / (e1 + e2)
+	return best, sum / weight
 end
 
 -- The dirt track that leaves the Farm Loop's south side and runs straight into the rim's cliff, and
@@ -1810,7 +1800,9 @@ function Landscape.sample(x: number, z: number): Sample
 		if md < DRIVE_BED + blend then
 			-- (Never lifting or cutting a world road's bed: by the Country Loop the drive's bank
 			-- gives way to the loop's own.)
-			local keep = if top then smooth(BED, BED + 40, d) else 1
+			local keep = if top then smooth(BED, BED + 50, d) else 1
+			-- (Nor the manor's pad, which stays level to its edge.)
+			keep *= smooth(0, 16, mp)
 			h = lerp(h, lerp(mtop, h, smooth(DRIVE_BED, DRIVE_BED + blend, md)), keep)
 		end
 	end

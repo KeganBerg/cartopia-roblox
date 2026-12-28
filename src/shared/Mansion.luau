@@ -1250,11 +1250,13 @@ local function grounds()
 	-- Dead trees round the grounds: bare black oaks, crooked, a crow or two in them.
 	local function deadTree(x: number, z: number, s: number, seed: number)
 		local h = 13 * s
-		bar("DeadTrunk", { x, -0.5, z }, { x + (hash(seed, 1, 1) - 0.5) * 2 * s, h, z + (hash(seed, 2, 1) - 0.5) * 2 * s }, 0.9 * s, C.bark, "Wood")
+		-- (On the ground where it stands: outside the fence the hill falls away under the pad's level.)
+		local g = math.min(0, Landscape.sample(M.x + x, M.z + z).h - M.y)
+		bar("DeadTrunk", { x, g - 0.5, z }, { x + (hash(seed, 1, 1) - 0.5) * 2 * s, g + h, z + (hash(seed, 2, 1) - 0.5) * 2 * s }, 0.9 * s, C.bark, "Wood")
 		-- Roots.
 		for k = 0, 3 do
 			local a = k * math.pi / 2 + hash(seed, k, 3)
-			beam("Root", { x, 0.4, z }, { x + math.cos(a) * 2.6 * s, -0.2, z + math.sin(a) * 2.6 * s }, 0.7 * s, 0.6 * s, C.bark, "Wood", { fine = true })
+			beam("Root", { x, g + 0.4, z }, { x + math.cos(a) * 2.6 * s, g - 0.2, z + math.sin(a) * 2.6 * s }, 0.7 * s, 0.6 * s, C.bark, "Wood", { fine = true })
 		end
 		local tx, tz = x + (hash(seed, 1, 1) - 0.5) * 2 * s, z + (hash(seed, 2, 1) - 0.5) * 2 * s
 		for k = 0, 5 do
@@ -1262,8 +1264,8 @@ local function grounds()
 			local y0 = h * (0.45 + k * 0.09)
 			local fx, fz = x + (tx - x) * (y0 / h), z + (tz - z) * (y0 / h)
 			local len = (6.5 - k * 0.6) * s
-			local ex, ey, ez = fx + math.cos(a) * len, y0 + len * 0.55, fz + math.sin(a) * len
-			bar("DeadBranch", { fx, y0, fz }, { ex, ey, ez }, (0.42 - k * 0.04) * s, C.bark, "Wood")
+			local ex, ey, ez = fx + math.cos(a) * len, g + y0 + len * 0.55, fz + math.sin(a) * len
+			bar("DeadBranch", { fx, g + y0, fz }, { ex, ey, ez }, (0.42 - k * 0.04) * s, C.bark, "Wood")
 			-- Twigs off each branch's end.
 			for j = 0, 1 do
 				local b = a + (j - 0.5) * 1.2

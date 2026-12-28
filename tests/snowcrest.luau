@@ -109,7 +109,8 @@ return function(test)
 			local tu, tv = fu - i, fv - j
 			return (cell(i, j) * (1 - tu) + cell(i + 1, j) * tu) * (1 - tv) + (cell(i, j + 1) * (1 - tu) + cell(i + 1, j + 1) * tu) * tv
 		end
-		local roads = { pass = pts }
+		-- (The Country Loop too, under the hill at Grimsworth Manor.)
+		local roads = { pass = pts, loop = Landscape.ROADS[1] }
 		for name, road in Landscape.SNOW_ROADS do
 			roads[name] = road
 		end
