@@ -460,6 +460,23 @@ const six = (draw) => thing((g) => {
   g.add(k)
   draw(k)
 })
+// Half his moustache: a pipe that swells beside his nose and curls up to a round tip.
+const handlebar = (q) => {
+  const curve = new T.CatmullRomCurve3([[0.4, 81, 21], [7, 79.2, 23.4], [16, 78.8, 24], [24, 80.8, 23], [29.5, 85.5, 22], [31, 91, 21.4]].map(([x, y, z]) => new T.Vector3(q * x, y, z)))
+  const n = 40, k = 18, geo = new T.TubeGeometry(curve, n, 1, k), p = geo.attributes.position, mid = new T.Vector3(), v = new T.Vector3()
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    const r = Math.max(0.02, Math.min(1, t / 0.03, (1 - t) / 0.02) ** 0.5) * (t < 0.35 ? 1.3 + 0.8 * Math.sin((t / 0.35) * HALF) : 0.45 + 1.65 * Math.cos(((t - 0.35) / 0.65) * HALF))
+    curve.getPointAt(t, mid)
+    for (let j = 0; j <= k; j++) {
+      const at = i * (k + 1) + j
+      v.fromBufferAttribute(p, at).sub(mid).multiplyScalar(r).add(mid)
+      p.setXYZ(at, v.x, v.y, v.z)
+    }
+  }
+  geo.computeVertexNormals()
+  return geo
+}
 const bigsix = six((g) => {
   box(136, 6, 34, steel(), 0, 5, 0, g)
   box(136, 8, 10, red(), 0, 12, -16, g)
@@ -472,7 +489,9 @@ const bigsix = six((g) => {
     put(rod(2.6, 11, 18), copper(), x + 11, 20, -1, g, 0, 0, HALF)
     put(new T.CylinderGeometry(1.4, 1.4, 5, 14), matte('#f4efe4'), x, 80, 0, g)
     put(new T.CylinderGeometry(1.9, 1.9, 1.6, 6), copper(), x, 78, 0, g)
-    put(tube([[x, 83, 0], [x + 2, 92, -10], [x * 0.6, 95, -20]], 0.7, 14, 7), dark(), 0, 0, 0, g)
+    // (Its lead, pushed well down over the plug.)
+    put(rod(1.1, 3, 14), dark(), x, 83, 0, g)
+    put(tube([[x, 83.5, 0], [x + 0.6, 88, -2], [x + 1.4, 92, -10], [x * 0.6, 95, -20]], 0.7, 24, 12), dark(), 0, 0, 0, g)
   }
   for (const [r, x] of [[17, -73], [13, -75.4]]) put(rod(r, 4, 44), steel(), x, 24, -1, g, 0, 0, HALF)
   for (let i = 0; i < 22; i++) {
@@ -485,7 +504,10 @@ const bigsix = six((g) => {
   for (let i = 0; i < 18; i++) put(new T.CylinderGeometry(1, 1, 1, 6), brass(), -66 + i * 7.76, 70.4, 17.4, g, HALF)
   put(round(34, 6.4, 1.6, 0.6), dark(), 0, 73, 17.6, g)
   put(round(36, 7.8, 1, 0.45), brass(), 0, 73, 17.1, g)
-  for (const q of [-1, 1]) put(tube([[q * 1.5, 80.2, 19], [q * 8, 77.8, 23], [q * 17, 78, 24], [q * 25, 81.5, 21]], 2, 20, 12), brass(), 0, 0, 0, g)
+  for (const q of [-1, 1]) {
+    put(handlebar(q), brass(), 0, 0, 0, g)
+    put(rod(1.5, 9, 18), chrome(), q * 12.5, 80, 11, g)
+  }
   for (const y of [9, 11.6]) put(rod(0.8, 136, 10), copper(), 0, y, 19, g, 0, 0, HALF)
   // His eyes, awake and asleep: a car's lamps, their lids down when he sleeps.
   const awake = group(g, 'eyes'), asleep = group(g, 'shut')

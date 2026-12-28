@@ -139,7 +139,7 @@ const list = Object.entries(MODELS).map(([name, make]) => {
   const count = {}
   const meshes = gather(make(), face, TOYS.has(name) ? 'toy' : undefined).map(({ name: group, look, tris }) => {
     count[group] = (count[group] ?? 0) + 1
-    return { group, n: count[group], look, ...tidy(tris, TOYS.has(name), TOYS.has(name) ? TOY_STRAY : name.startsWith('dummy') ? DUMMY_STRAY : ROUNDS.has(look.c) ? ROUND_STRAY : STRAY) }
+    return { group, n: count[group], look, ...tidy(tris, TOYS.has(name), TOYS.has(name) ? TOY_STRAY : name.startsWith('dummy') ? DUMMY_STRAY : ROUNDS.has(look.c) || (name === 'bigsix' && look.c === '#d9a441') ? ROUND_STRAY : STRAY) }
   })
   console.log(`${name}: ${meshes.reduce((a, m) => a + m.idx.length / 3, 0)} triangles in ${meshes.length} parts`)
   return { name, meshes }
