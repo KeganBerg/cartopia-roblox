@@ -328,7 +328,7 @@ function lookKey(look, paint, building = false) {
   // Curtain glass (export.test.tsx curtainTile): its window picture's size in studs, which Builder
   // tiles over it; club: it glows with the nightclub (Rave Mode's colours).
   const glass = look.tile && material === 'SmoothPlastic' ? look.tile.map((x) => Math.round(x * SCALE * 100) / 100) : null
-  return { color, transparency, material, text: look.text ?? null, paint: !!paint, glass, club: !!(glass && look.club) }
+  return { color, transparency, material, text: look.text ?? null, paint: !!paint, glass, club: !!(glass && look.club), ...(look.live ? { live: look.live } : {}) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1430,6 +1430,8 @@ Catalog.LOOKS = {
     if (l.paint) cat += ', paint = true'
     if (l.glass) cat += `, glass = { ${num(l.glass[0])}, ${num(l.glass[1])} }`
     if (l.club) cat += ', club = true'
+    // (A piece client/LandmarkLife moves: what it's part of, and where that stands.)
+    if (l.live) cat += `, live = ${str(l.live)}`
     if (l.text) cat += `, text = { text = ${str(l.text.text)}, fg = ${str(l.text.fg)}, bg = ${str(l.text.bg)} }`
     cat += ' },\n'
   }
