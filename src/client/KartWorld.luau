@@ -12,10 +12,12 @@
 -- puts on the road: prize crates, obstacles, dropped hazards and the effects on each kart.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SignText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignText")) :: any
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local ModelShelf = require(script.Parent.ModelShelf)
 local Detail = require(script.Parent.Detail) :: any
+local FlatPaint = require(ReplicatedStorage.Shared.FlatPaint)
 local data = require(Game.data) :: any
 local K = require(Game.kart) :: any
 local obstacles = require(Game.obstacles) :: any
@@ -87,6 +89,18 @@ local function W(x: number, y: number, z: number): Vector3
 end
 KartWorld.W = W
 
+-- What's painted on the road: how far it stands over the tarmac, and how far up close
+-- (shared/FlatPaint), the chequers over the lines and the boost pads' chevrons over the pads.
+local LINE_UP = (Y_PAINT - Y_ROAD) * S
+local PAINTED: { [string]: { number } } = {
+	Line = { LINE_UP, 0.04 },
+	GridBox = { LINE_UP + 0.05, 0.06 },
+	RacingLine = { LINE_UP + 0.05, 0.05 },
+	Checker = { (Y_MARK - Y_ROAD) * S, 0.08 },
+	BoostPad = { LINE_UP + 0.05, 0.06 },
+	Chevron = { LINE_UP + 0.1, 0.09 },
+}
+
 local function part(props: { [string]: any }, parent: Instance): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -101,6 +115,10 @@ local function part(props: { [string]: any }, parent: Instance): Part
 		(p :: any)[k] = v
 	end
 	p.Parent = parent
+	local proud = PAINTED[p.Name]
+	if proud then
+		FlatPaint.mark(p, proud[1], proud[2])
+	end
 	return p
 end
 KartWorld.part = part
@@ -206,6 +224,12 @@ local function sign(p: BasePart, text: string, fg: string, bg: string, face: Enu
 	l.Text = text
 	l.TextScaled = true
 	l.Font = Enum.Font.LuckiestGuy
+	-- (A clear margin round the words, room for the shift to the middle: shared/SignText.)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+	pad.Parent = l
+	SignText.mark(l, "LuckiestGuy")
 	l.Parent = g
 	g.Parent = p
 end
@@ -389,6 +413,12 @@ local function barrier(into: Instance, t: any, o: number, wall: Color3, cap: Col
 			l.Text = ADS[c]
 			l.TextScaled = true
 			l.Font = Enum.Font.LuckiestGuy
+			-- (A clear margin round the words, room for the shift to the middle: shared/SignText.)
+			local pad = Instance.new("UIPadding")
+			pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+			pad.Parent = l
+			SignText.mark(l, "LuckiestGuy")
 			l.Parent = g
 		end
 		g.Parent = p
@@ -1063,6 +1093,7 @@ function KartWorld.kart(look: any, parent: Instance): KartView
 	local mid = pivot:ToObjectSpace(cf).Position * k
 	local bottom = (pivot:ToObjectSpace(cf).Position.Y - size.Y / 2) * k
 	local offset = CFrame.new(-mid.X, -bottom, -mid.Z)
+	m:SetAttribute("WheelsOf", look.model) -- (whose wheels to roll: Wheels.roll)
 	m.Parent = parent
 	local fx: { [string]: BasePart } = {}
 	local function fxPart(name: string, props: { [string]: any }): BasePart

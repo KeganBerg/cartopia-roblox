@@ -11,6 +11,14 @@
 -- plain numbers so plain Luau (tests/soccer.luau) can read them; colours are made only in build.
 -- Preview: tools/emulate/hub.luau (the soccer cameras).
 
+-- (Roblox's `game`, looked up so plain Luau (the tests) can load this too.)
+local FlatPaint = (function(): any
+	local env = (getfenv(1) :: any)
+	return if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+		else (require :: any)("./FlatPaint")
+end)()
+
 local SoccerField = {}
 
 SoccerField.CX = 380
@@ -236,6 +244,10 @@ function SoccerField.build(parent: Instance): Model
 		p.Parent = m
 		return p
 	end
+	-- A painted line lying on the ground, h thick (flush with it up close: shared/FlatPaint).
+	local function painted(name: string, size: Vector3, cf: CFrame, color: Color3)
+		FlatPaint.mark(part(name, size, cf, color, { CanCollide = false, CanQuery = false }), size.Y)
+	end
 	local cx, cz, top = SoccerField.CX, SoccerField.CZ, SoccerField.TOP
 	local x0, x1, z0, z1 = SoccerField.rectXZ()
 	local L, W = SoccerField.LEN, SoccerField.WID
@@ -255,7 +267,7 @@ function SoccerField.build(parent: Instance): Model
 	local LH, LW = 0.5, 1.6
 	local function line(a: Vector3, b: Vector3)
 		local mid = (a + b) / 2
-		part("Line", Vector3.new(LW, LH, (b - a).Magnitude + LW), CFrame.lookAt(mid, b) + Vector3.new(0, top + LH / 2, 0), LINE, { CanCollide = false })
+		painted("Line", Vector3.new(LW, LH, (b - a).Magnitude + LW), CFrame.lookAt(mid, b) + Vector3.new(0, top + LH / 2, 0), LINE)
 	end
 	local function at(x: number, z: number): Vector3
 		return Vector3.new(x, 0, z)
@@ -322,7 +334,7 @@ function SoccerField.build(parent: Instance): Model
 		part("Crossbar", Vector3.new(3, 3, SoccerField.GOAL_W + 3), CFrame.new(gx, top + H, cz), colour, { Material = M.Metal })
 		part("GoalBack", Vector3.new(0.6, H, SoccerField.GOAL_W), CFrame.new(back, top + H / 2, cz), Color3.new(1, 1, 1), { Material = M.ForceField, Transparency = 0.3 })
 		part("GoalRoof", Vector3.new(SoccerField.GOAL_D, 0.6, SoccerField.GOAL_W), CFrame.new((gx + back) / 2, top + H, cz), Color3.new(1, 1, 1), { Material = M.ForceField, Transparency = 0.45, CanCollide = false })
-		part("GoalLine", Vector3.new(LW, LH, SoccerField.GOAL_W), CFrame.new(gx - s * 0.5, top + LH / 2, cz), colour, { CanCollide = false })
+		painted("GoalLine", Vector3.new(LW, LH, SoccerField.GOAL_W), CFrame.new(gx - s * 0.5, top + LH / 2, cz), colour)
 		-- Confetti for a goal (server/Soccer turns it on for a moment).
 		local confetti = part("Confetti", Vector3.new(1, 1, 1), CFrame.new((gx + back) / 2, top + H + 4, cz), colour, { Transparency = 1, CanCollide = false, CanQuery = false })
 		local e = Instance.new("ParticleEmitter")
@@ -355,6 +367,9 @@ function SoccerField.build(parent: Instance): Model
 		t.TextScaled = true
 		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = Color3.new(1, 1, 1)
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.sides(t)
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 	end
 	-- Seats are real Seats, so anyone on foot can sit and watch. Each faces `look` (along z).
@@ -487,6 +502,8 @@ function SoccerField.build(parent: Instance): Model
 		t.TextScaled = true
 		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = colour
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 		return t
 	end
@@ -494,7 +511,7 @@ function SoccerField.build(parent: Instance): Model
 	label("Blue", "0", UDim2.fromScale(0.3, 0.44), UDim2.fromScale(0.08, 0.3), BLUE)
 	label("Dash", "-", UDim2.fromScale(0.12, 0.44), UDim2.fromScale(0.44, 0.3), Color3.new(1, 1, 1))
 	label("Orange", "0", UDim2.fromScale(0.3, 0.44), UDim2.fromScale(0.62, 0.3), ORANGE)
-	label("Line", "Drive into the ball! First to 5 wins", UDim2.fromScale(0.94, 0.2), UDim2.fromScale(0.03, 0.77), Color3.new(1, 1, 1))
+	label("Line", "Drive into the ball! First to 5 wins", UDim2.fromScale(0.94, 0.2), UDim2.fromScale(0.03, 0.75), Color3.new(1, 1, 1))
 	-- Polish pass (2026-12-08): a striped canopy over the grandstand, an arch over each gate in the
 	-- +z wall, and side banners along both ends' walls.
 	local CREAM = Color3.fromHex("#fff4cc")
@@ -516,6 +533,8 @@ function SoccerField.build(parent: Instance): Model
 		st.Thickness = 3
 		st.Color = NAVY
 		st.Parent = l
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(l, "LuckiestGuy")
 		l.Parent = g
 		g.Parent = p
 	end
@@ -647,7 +666,7 @@ function SoccerField.build(parent: Instance): Model
 		bb.LightInfluence = 0
 		bb.AlwaysOnTop = false
 		bb.Parent = anchor
-		local t = Instance.new("TextLabel")
+		local t = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 		t.Name = "Text"
 		t.Size = UDim2.fromScale(1, 1)
 		t.BackgroundTransparency = 1
@@ -702,7 +721,7 @@ function SoccerField.build(parent: Instance): Model
 	rim(P.x1, P.x1 + 2, P.z0, P.z1 + 2)
 	rim(P.x0, D.x - D.half, P.z1, P.z1 + 2)
 	rim(D.x + D.half, P.x1, P.z1, P.z1 + 2)
-	-- The bays: raised white dividers between them and a yellow wheel stop at each nose, in two
+	-- The bays: white lines between them and a yellow wheel stop at each nose, in two
 	-- rows either side of the drive's line (left open so cars drive straight through).
 	local LINE_W = Color3.fromHex("#f7f7f2")
 	local STOP = Color3.fromHex("#ffc531")
@@ -715,7 +734,7 @@ function SoccerField.build(parent: Instance): Model
 			local inner = D.x + s * D.half -- the bays' end by the drive's line
 			for k = 0, count do
 				local x = inner + s * k * W
-				part("BayLine", Vector3.new(1, 0.5, len - 4), CFrame.new(x, ptop + 0.25, zm), LINE_W, { CanCollide = false })
+				painted("BayLine", Vector3.new(1, 0.5, len - 4), CFrame.new(x, ptop + 0.25, zm), LINE_W)
 				if k < count then
 					part("WheelStop", Vector3.new(W - 7, 0.8, 1.4), CFrame.new(x + s * W / 2, ptop + 0.4, nose), STOP, { Material = M.Concrete })
 				end

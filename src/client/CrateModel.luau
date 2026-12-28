@@ -18,6 +18,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 local Skins = require(Shared:WaitForChild("Models"):WaitForChild("Skins"))
 local Kit = require(script.Parent.CrateKit)
@@ -70,9 +71,10 @@ local function words(folder: Instance, n: Node, w: number, h: number, x: number,
 	t.TextScaled = true
 	t.Font = Enum.Font.LuckiestGuy
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.16, 0), UDim.new(0.08, 0)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
 	pad.Parent = t
+	SignText.mark(t, "LuckiestGuy")
 	t.Parent = g
 	g.Parent = p
 end

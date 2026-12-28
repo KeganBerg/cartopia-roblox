@@ -319,7 +319,18 @@ local function forget(e: Entry)
 	e.streakOn = false
 end
 
+-- A ghost car (a race's see-through rival, a kart hidden by its phantom shroud): solid discs would
+-- show through it.
+local function seeThrough(r: Wheels.Rig): boolean
+	local c = r.corners[1] :: any
+	local p = c and r.parts[c.index[1]]
+	return p ~= nil and (p.Material == Enum.Material.ForceField or p.Transparency >= 0.5 or p.LocalTransparencyModifier >= 0.5)
+end
+
 local function onPlaced(r: Wheels.Rig, base: CFrame)
+	if seeThrough(r) then
+		return -- (Not placed for a few frames, it's drawn without: see step.)
+	end
 	local e = entries[r]
 	if not e then
 		e = {

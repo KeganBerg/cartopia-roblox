@@ -7,6 +7,8 @@
 --   PastFilm.attach(part)   the film on a screen's front face; PastFilm.show(film, t) draws second t
 --   PastFilm.step(t)        every film that's up (client/Past calls it while they're in 1955)
 
+local SignText = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")) :: any
+
 local PastFilm = {}
 
 local W, H = 920, 440
@@ -75,6 +77,7 @@ local function words(parent: Instance, text: string, x: number, y: number, w: nu
 	l.TextScaled = true
 	l.Font = Enum.Font.LuckiestGuy
 	l.ZIndex = z or 5
+	SignText.mark(l, "LuckiestGuy")
 	l.Parent = parent
 	return l
 end
