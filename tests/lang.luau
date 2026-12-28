@@ -65,6 +65,14 @@ return function(test)
 		assert(Translate.text(c, "Not right. Try again in 20s") == "No es así. Prueba en 20s")
 	end)
 
+	test("lang: the fuel sheet's lines for bigger towns", function()
+		local Extra = require("../src/shared/I18nExtra")
+		local c = Translate.compile({ Extra.es }, Extra.pats.es)
+		assert(Translate.text(c, "More shops, now +0.35⛽/min") == "Más negocios, ahora +0.35⛽/min")
+		assert(Translate.text(c, "Build 3 more for +0.1. Up to 3 of the same shop count.") == "Construye 3 más para +0.1. Cuentan hasta 3 del mismo negocio.")
+		assert(Translate.text(c, "Refills your tank and raises the max. 2.5⛽/min at level 30.") == "Llena tu tanque y sube el máximo. 2.5⛽/min en el nivel 30.")
+	end)
+
 	test("lang: the Roblox-only lines are in Spanish and Portuguese alike", function()
 		local Extra = require("../src/shared/I18nExtra")
 		for lang, other in { es = "pt", pt = "es" } do

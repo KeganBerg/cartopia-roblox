@@ -5,7 +5,8 @@
 -- crate (CupPrizePopup), a Pro Tour leg's boss beaten (Race.tsx TourPrizePopup), a weekly event
 -- cleared (EventPrizePopup: its skin on your best car), and a Grand Prix series won (Race.tsx
 -- PrizePopup: a mystery box to open, then the car inside). They come in the snapshot's popups and
--- show once the race screen is gone. The World Tour's prize belongs to its own race page.
+-- show once the race screen is gone, before the Race menu comes back (Kit.backToMenu). The World
+-- Tour's prize belongs to its own race page.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,78 +26,36 @@ local venues = require(Game.scene_venues) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local Kit = require(script.Parent.Kit)
-local Thumb = require(script.Parent.Parent.Thumb)
+local Jackpot = require(script.Parent.Jackpot) :: any
+local Motion = require(script.Parent.Parent.Motion)
+local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
-local Juice = require(script.Parent.Parent.Juice)
 local TrophyPic = require(script.Parent.Parent.TrophyPic) :: any
 local RaceUnlocks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaceUnlocks")) :: any
 
 local Prizes = {}
 
-local W = 360
-local INK = Ui.INK
-local H2 = Color3.fromHex("#e65100")
+local PURPLE = { "#b688ff", "#6b3fd6", "#45249a" } -- a trophy tile
 
--- The card: cream, gold-edged (.prize), centred; returns the overlay and the card's face.
-local function prizeCard(ctx: any, h: number): (TextButton, any)
-	local overlay = Kit.overlay(ctx, false)
-	local card, face = Ui.shadowed({ Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = overlay }, {
-		radius = 22,
-		stroke = 4,
-		drop = 0,
-		dark = 0.25,
-		color = Kit.PANEL,
-		strokeColor = Kit.GOLD,
-		class = "TextButton",
-	})
-	face.Selectable = false
-	Kit.popIn(card)
-	return overlay, face
+-- Every one is the Jackpot card (Kegan's reward look) with its buttons inside it: the prize itself
+-- big in the middle, what came with it as tiles.
+local function prize(ctx: any, o: any, close: () -> ())
+	o.inside = true
+	o.sound = Sfx.win
+	o.banner = o.banner or Jackpot.BANNER.gold
+	Jackpot.show(ctx, o, close)
 end
 
-local function h2(card: Instance, text: string, y: number): number
-	local lines = if Ui.textWidth(text, 26) > W - 44 then 2 else 1
-	Ui.text({ Name = "Title", Text = text, TextSize = 26, TextColor3 = H2, TextWrapped = true, Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, 30 * lines), Parent = card })
-	return 30 * lines + 6
-end
-
-local function h3(card: Instance, text: string, y: number, swatch: string?): number
-	if swatch then
-		local w = Ui.textWidth(text, 22) + 34
-		local row = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 30), BackgroundTransparency = 1, Parent = card })
-		Ui.new("Frame", { Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Color3.fromHex(swatch), Parent = row }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
-		Ui.text({ Text = text, TextSize = 22, TextColor3 = INK, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -34, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
-		return 34
+-- The hero for prizes that are a mark rather than a thing (a tour rank): its picture, large.
+local function mark(icon: string): (box: Frame, w: number, h: number) -> RBXScriptConnection?
+	return function(box: Frame, _w: number, h: number): RBXScriptConnection?
+		Ui.text({ Name = "Mark", Text = icon, TextSize = math.floor(h * 0.72), Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = box })
+		return nil
 	end
-	Ui.text({ Text = text, TextSize = 22, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, 28), Parent = card })
-	return 32
 end
 
-local function big(card: Instance, icon: string, y: number): number
-	Ui.text({ Name = "Box", Text = icon, TextSize = 90, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 104), Parent = card })
-	return 110
-end
-
--- A row of prize words in the display face (.camp-prize), centred.
-local function prizeRow(card: Instance, words: { string }, y: number): number
-	if #words == 0 then
-		return 0
-	end
-	Ui.text({ Text = table.concat(words, "    "), TextSize = 20, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, 26), Parent = card })
-	return 30
-end
-
-local function car(card: Instance, model: string, color: string, own: any?, look: any?, y: number, tint: string?): number
-	local stage = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(198, 140), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = card }, { Ui.corner(14) })
-	if tint then
-		-- The rival's colour washed into the backdrop (.pr-prize .thumb3d.lg).
-		Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Color3.fromHex("#e8f1fc"):Lerp(Color3.fromHex(tint), 0.3)) }), Parent = stage })
-	else
-		stage.BackgroundTransparency = 1
-	end
-	local v = Kit.carThumb(model, UDim2.fromScale(1, 1), color, own, look)
-	v.Parent = stage
-	return 146
+local function coins(n: number?): { any }
+	return if (n or 0) > 0 then { { pic = "coin", value = n } } else {}
 end
 
 -- The car that raced: the picked race car, else the best one (as Race.tsx does).
@@ -149,9 +108,8 @@ SHOW.campaignPrize = function(ctx, prize, close)
 		table.insert(tiles, { pic = "bucks", value = prize.bucks })
 	end
 	if (prize.trophies or 0) > 0 then
-		table.insert(tiles, { pic = "trophy", emoji = "🏆", label = `+{prize.trophies}`, colors = { "#b688ff", "#6b3fd6", "#45249a" } })
+		table.insert(tiles, { pic = "trophy", emoji = "🏆", label = `+{prize.trophies}`, colors = PURPLE })
 	end
-	local Jackpot = require(script.Parent.Jackpot) :: any
 	local bannerOf = { Jackpot.BANNER.bronze, Jackpot.BANNER.silver, Jackpot.BANNER.gold }
 	Jackpot.show(ctx, {
 		head = if prize.cleared then `{bossName} beaten!` else `{ch.name}: all three stars!`,
@@ -165,34 +123,31 @@ SHOW.campaignPrize = function(ctx, prize, close)
 		},
 		tiles = tiles,
 		button = if prize.cleared and RaceUnlocks.BOSSES[ci + 1] then "Next chapter!" else "Awesome!",
+		inside = true,
 		sound = Sfx.win,
 	}, close)
 end
 
-SHOW.tourPrize = function(ctx, prize, close)
-	local rankUp = tour.tourRankOf(prize.leg + 1) > tour.tourRankOf(prize.leg)
-	local nextLeg = tour.tourLeg(prize.leg + 1)
+SHOW.tourPrize = function(ctx, p, close)
+	local rankUp = tour.tourRankOf(p.leg + 1) > tour.tourRankOf(p.leg)
+	local nextLeg = tour.tourLeg(p.leg + 1)
 	local nv = venues.venue(nextLeg.venue)
-	local nextName = if nextLeg.night then `{nv.name} at Midnight 🌙` else `{nv.name} {nextLeg.name}`
-	local h = 18 + 36 + 110 + (if rankUp then 32 else 0) + 30 + 28 + 12 + 44 + 18
-	local _, card = prizeCard(ctx, h)
-	local y = 18
-	y += h2(card, `Leg {prize.leg + 1} cleared!`, y)
-	y += big(card, if rankUp then tour.tourRank(prize.leg + 1).icon else "👑", y)
-	if rankUp then
-		y += h3(card, `{tour.tourRank(prize.leg + 1).name} rank!`, y)
-	end
-	y += prizeRow(card, { `💵 +${Ui.commas(prize.coins)}` }, y)
-	Ui.text({ Text = `Next up: {nv.icon} {nextName}`, Body = true, TextSize = 16, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, 22), Parent = card })
-	y += 28
-	y += 12
-	Kit.buttons(card, y, { { text = "Keep going!", go = close } })
+	local rank = tour.tourRank(p.leg + 1)
+	prize(ctx, {
+		head = `Leg {p.leg + 1} cleared!`,
+		-- (No new rank: the coins are the prize.)
+		hero = if rankUp then { name = `{rank.name} rank!`, draw = mark(rank.icon) } else nil,
+		coins = if rankUp then nil else p.coins,
+		tiles = if rankUp then coins(p.coins) else nil,
+		note = `Next up: {if nextLeg.night then `{nv.name} at Midnight` else `{nv.name} {nextLeg.name}`}`,
+		button = "Keep going!",
+	}, close)
 end
 
-SHOW.eventPrize = function(ctx, prize, close)
+SHOW.eventPrize = function(ctx, p, close)
 	local e = nil
 	for _, x in events.WEEKLY_EVENTS do
-		if x.id == prize.id then
+		if x.id == p.id then
 			e = x
 		end
 	end
@@ -202,24 +157,18 @@ SHOW.eventPrize = function(ctx, prize, close)
 		return
 	end
 	-- Shown on your best car (EventPrizePopup).
-	local s = store.useGame.getState()
-	local top = raceCar.bestCar(s.cars or {})
+	local top = raceCar.bestCar(store.useGame.getState().cars or {})
 	local d = if top then data.carDef(top.model) else data.CARS[1]
-	local title = `{e.name} cleared!`
-	local th = if Ui.textWidth(title, 26) > W - 44 then 66 else 36
-	local h = 18 + th + 146 + 32 + 30 + 30 + 12 + 44 + 18
-	local _, card = prizeCard(ctx, h)
-	local y = 18
-	y += h2(card, title, y)
-	local stage = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(198, 140), BackgroundTransparency = 1, Parent = card })
-	local pic = Thumb.car(d.id, UDim2.fromScale(1, 1), { color = if top then top.color else d.colors[1], finish = top and top.finish, stripe = top and top.stripe }, nil, top and top.mods, nil, nil, e.skin, nil, Thumb.centre)
-	pic.Parent = stage
-	y += 146
-	y += h3(card, if prize.skin then `🎨 {skin.name} skin unlocked` else `You already have {skin.name}`, y)
-	y += prizeRow(card, { `💵 +${Ui.commas(prize.coins)}` }, y)
-	y += prizeRow(card, { `⏭ {events.eventFor(events.nextEventWeek()).name}` }, y)
-	y += 12
-	Kit.buttons(card, y, { { text = "Awesome!", go = close } })
+	prize(ctx, {
+		head = `{e.name} cleared!`,
+		hero = {
+			name = if p.skin then `{skin.name} skin` else `You already have {skin.name}`,
+			draw = Jackpot.carHero(d.id, { color = if top then top.color else d.colors[1], finish = top and top.finish, stripe = top and top.stripe, mods = top and top.mods, skin = e.skin }),
+		},
+		tiles = coins(p.coins),
+		note = `Next week: {events.eventFor(events.nextEventWeek()).name}`,
+		button = "Awesome!",
+	}, close)
 end
 
 SHOW.paintPrize = function(ctx, id, close)
@@ -237,21 +186,22 @@ SHOW.paintPrize = function(ctx, id, close)
 			break
 		end
 	end
-	local h = 18 + 36 + 146 + 34 + 12 + 44 + 18
-	local _, card = prizeCard(ctx, h)
-	local y = 18
-	y += h2(card, `{r.icon} {r.name} beaten!`, y)
-	y += car(card, d.id, r.paint, own, nil, y, r.paint)
-	y += h3(card, `{name} unlocked`, y, r.paint)
-	y += 12
-	local list = { { text = "Nice!", kind = "garage", go = close } }
-	if own then
-		table.insert(list, { text = "🎨 Paint it", go = function()
-			close()
-			ctx.open("garage", { car = own.uid, paint = r.paint })
-		end })
-	end
-	Kit.buttons(card, y, list)
+	prize(ctx, {
+		head = `{r.name} beaten!`,
+		hero = {
+			name = `{name} unlocked`,
+			swatch = r.paint,
+			draw = Jackpot.carHero(d.id, { color = r.paint, finish = own and own.finish, stripe = own and own.stripe, mods = own and own.mods }),
+		},
+		buttons = if own
+			then {
+				{ text = "Nice!", kind = "garage" },
+				{ text = "🎨 Paint it", go = function()
+					ctx.open("garage", { car = own.uid, paint = r.paint })
+				end },
+			}
+			else { { text = "Nice!" } },
+	}, close)
 end
 
 SHOW.tunerPrize = function(ctx, id, close)
@@ -263,21 +213,21 @@ SHOW.tunerPrize = function(ctx, id, close)
 	end
 	local own = raced()
 	local d = if own then data.carDef(own.model) else data.CARS[1]
-	local h = 18 + 36 + 146 + 32 + 12 + 44 + 18
-	local _, card = prizeCard(ctx, h)
-	local y = 18
-	y += h2(card, `{t.icon} {t.name} won!`, y)
-	y += car(card, d.id, if own then own.color else t.color, own, { panels = { body = { pattern = pat.id } } }, y, t.color)
-	y += h3(card, `🖌️ {pat.name} unlocked`, y)
-	y += 12
-	local list = { { text = "Nice!", kind = "garage", go = close } }
-	if own then
-		table.insert(list, { text = "🖌️ Paint it", go = function()
-			close()
-			ctx.open("garage", { car = own.uid, tab = "custom" })
-		end })
-	end
-	Kit.buttons(card, y, list)
+	prize(ctx, {
+		head = `{t.name} won!`,
+		hero = {
+			name = `{pat.name} unlocked`,
+			draw = Jackpot.carHero(d.id, { color = if own then own.color else t.color, finish = own and own.finish, stripe = own and own.stripe, mods = own and own.mods, panels = { body = { pattern = pat.id } } }),
+		},
+		buttons = if own
+			then {
+				{ text = "Nice!", kind = "garage" },
+				{ text = "🎨 Paint it", go = function()
+					ctx.open("garage", { car = own.uid, tab = "custom" })
+				end },
+			}
+			else { { text = "Nice!" } },
+	}, close)
 end
 
 SHOW.cupPrize = function(ctx, id, close)
@@ -288,49 +238,25 @@ SHOW.cupPrize = function(ctx, id, close)
 	end
 	local cls = classes.carClass(r.cls)
 	local crate = crates.crateDef(cups.CUP_CRATE)
-	local title = `{cls.icon} {cls.name} Cup {string.rep("🏆", r.tier)} won!`
-	local th = if Ui.textWidth(title, 26) > W - 44 then 66 else 36
-	local h = 18 + th + 110 + 32 + 12 + 44 + 18
-	local _, card = prizeCard(ctx, h)
-	local y = 18
-	y += h2(card, title, y)
-	y += big(card, "📦", y)
-	y += h3(card, `🎁 Free {if crate then crate.name else "crate"}`, y)
-	y += 12
-	Kit.buttons(card, y, {
-		{ text = "Later", kind = "garage", go = close },
-		{ text = "Open it", go = function()
-			close()
-			ctx.open("crates")
-		end },
-	})
+	prize(ctx, {
+		head = `{cls.name} Cup {string.rep("🏆", r.tier)} won!`,
+		hero = {
+			name = `Free {if crate then crate.name else "crate"}`,
+			draw = function(box: Frame, _w: number, h: number): RBXScriptConnection?
+				RewardPic.draw(`crate:{cups.CUP_CRATE}`, "📦", box, h, UDim2.fromScale(0.5, 0.5), 5)
+				return nil
+			end,
+		},
+		buttons = {
+			{ text = "Later", kind = "garage" },
+			{ text = "Open it", go = function()
+				ctx.open("crates")
+			end },
+		},
+	}, close)
 end
 
--- The four steps of a car's mastery (ClassCups.tsx MasteryLadder), each lit once reached.
-local function ladder(card: Instance, model: string, y: number): number
-	local m = (store.useGame.getState().mastery or {})[model] or mastery.emptyMastery()
-	local n = #mastery.MASTERY_TIERS
-	local gap = 6
-	local w = (W - 2 * 24 - gap * (n - 1)) / n
-	for i, t in mastery.MASTERY_TIERS do
-		local got = m.tier > i - 1
-		local nxt = m.tier == i - 1
-		local need = mastery.needProgress(m, t)[1] or { 0, 0 }
-		local cell = Ui.new("Frame", {
-			Name = t.id,
-			Position = UDim2.fromOffset(24 + (i - 1) * (w + gap), y),
-			Size = UDim2.fromOffset(w, 58),
-			BackgroundColor3 = Color3.fromHex(if got then "#f2fff0" else "#ffffff"),
-			BackgroundTransparency = if got or nxt then 0 else 0.4,
-			Parent = card,
-		}, { Ui.corner(12), Ui.stroke(2.5, Color3.fromHex(if got then "#8fd694" elseif nxt then "#14213d" else "#c6d7ee")) })
-		Ui.text({ Text = t.icon, TextSize = 20, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 22), TextTransparency = if got or nxt then 0 else 0.5, Parent = cell })
-		Ui.text({ Text = t.name, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = INK, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 14), Parent = cell })
-		Ui.text({ Text = if got then "✔" elseif nxt then `{need[1]}/{need[2]}` else "🔒", Body = true, TextSize = 11, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(0, 39), Size = UDim2.new(1, 0, 0, 14), Parent = cell })
-	end
-	return 64
-end
-
+-- A step up a car's mastery, or a class's medal: the car wearing what it brought.
 SHOW.masteryPrize = function(ctx, p, close)
 	local t = if p.tier > 0 then mastery.MASTERY_TIERS[math.min(p.tier, #mastery.MASTERY_TIERS)] else nil
 	local top: any = nil
@@ -348,101 +274,95 @@ SHOW.masteryPrize = function(ctx, p, close)
 		end
 	end
 	local first = p.first or {}
-	local color = if #first > 0 then mastery.firstPaint(first[1]) elseif own then own.color else d.colors[1]
-	local finish = if p.galaxy then "galaxy" elseif top then (if top.tier >= 2 then "diamond" else "gold") else nil
-	local look = if finish then { finish = finish } elseif t and t.id == "signature" then { panels = { body = { pattern = "signature" } } } else nil
-	local title = if p.galaxy
-		then `{mastery.CLASS_TIERS[3].icon} {mastery.CLASS_TIERS[3].name}!`
-		elseif top then `{mastery.CLASS_TIERS[top.tier].icon} {classes.carClass(top.cls).name} {mastery.CLASS_TIERS[top.tier].name}!`
-		elseif t then `{t.icon} {t.name} mastery!`
-		else "🎨 New colour!"
-	local lines: { string } = {}
+	local tiles: { any } = {}
 	if t then
-		table.insert(lines, `{d.name}   💎 {t.bucks}{if (t.trophies or 0) > 0 then `   🏆 {t.trophies}` else ""}`)
+		table.insert(tiles, { pic = "bucks", value = t.bucks })
+		if (t.trophies or 0) > 0 then
+			table.insert(tiles, { pic = "trophy", emoji = "🏆", label = `+{t.trophies}`, colors = PURPLE })
+		end
 	end
 	if (p.xp or 0) > 0 then
-		table.insert(lines, `⭐ {Ui.commas(p.xp)} XP`)
+		table.insert(tiles, { pic = "xp", emoji = "⭐", label = `{Ui.commas(p.xp)} XP`, colors = { "#8fe28a", "#3d9c45", "#23692b" } })
 	end
 	for _, c in first do
-		table.insert(lines, `🎨 {classes.carClass(c).name} colour unlocked`)
+		-- A class's own colour, won with its first medal.
+		table.insert(tiles, {
+			pic = "paint",
+			label = classes.carClass(c).name,
+			colors = { "#9fb7dc", "#5672a6", "#33486f" },
+			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
+				Ui.new("Frame", { Name = "Swatch", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size - 10, size - 10), BackgroundColor3 = Color3.fromHex(mastery.firstPaint(c)), ZIndex = 5, Parent = face }, { Ui.round(), Ui.stroke(4, Ui.WHITE) })
+				return nil
+			end,
+		})
 	end
-	local h = 18 + 36 + 146 + #lines * 32 + (if t then 64 else 0) + 12 + 44 + 18
-	local _, card = prizeCard(ctx, h)
-	local y = 18
-	y += h2(card, title, y)
-	y += car(card, d.id, color, own, look, y, nil)
-	for _, l in lines do
-		y += h3(card, l, y)
-	end
-	if t then
-		y += ladder(card, p.model, y)
-	end
-	y += 12
-	Kit.buttons(card, y, { { text = "Nice!", go = close } })
+	prize(ctx, {
+		head = if p.galaxy
+			then `{mastery.CLASS_TIERS[3].name}!`
+			elseif top then `{classes.carClass(top.cls).name} {mastery.CLASS_TIERS[top.tier].name}!`
+			elseif t then `{t.name} mastery!`
+			else "New colour!",
+		hero = {
+			name = d.name,
+			draw = Jackpot.carHero(d.id, {
+				color = if #first > 0 then mastery.firstPaint(first[1]) elseif own then own.color else d.colors[1],
+				finish = if p.galaxy then "galaxy" elseif top then (if top.tier >= 2 then "diamond" else "gold") else (own and own.finish),
+				stripe = own and own.stripe,
+				mods = own and own.mods,
+				panels = if not p.galaxy and not top and t and t.id == "signature" then { body = { pattern = "signature" } } else nil,
+			}),
+		},
+		tiles = tiles,
+		button = "Nice!",
+	}, close)
 end
 
--- A Grand Prix series won (Race.tsx PrizePopup): the series' mystery box, wobbling until a tap
--- opens it, then the car that was inside with its PI and the five trophies, and a way to see it.
-SHOW.gpPrize = function(ctx, prize, close)
+-- A Grand Prix series won (Race.tsx PrizePopup): the series' mystery box, wobbling until it's
+-- opened, then the car that was inside with its PI and the five trophies, and a way to see it.
+SHOW.gpPrize = function(ctx, p, close)
 	local series = nil
 	for _, sr in data.GP_SERIES do
-		if sr.id == prize.series then
+		if sr.id == p.series then
 			series = sr
 		end
 	end
-	local def = data.carDef(prize.model)
+	local def = data.carDef(p.model)
 	if not series or not def then
 		close()
 		return
 	end
-	local title = `{series.name} champion!`
-	local th = if Ui.textWidth(title, 26) > W - 44 then 66 else 36
-	local overlay, card = prizeCard(ctx, 18 + th + 110 + 18)
-	local frame = card.Parent :: GuiObject
-	local y = 18
-	y += h2(card, title, y)
-	local box = Ui.new("TextButton", { Name = "Mystery", Text = "🎁", TextSize = 96, FontFace = Ui.DISPLAY, AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(130, 110), Parent = card })
-	local wobble = true
-	task.spawn(function()
-		-- .mystery-box's boxwiggle: a tilt one way, back, the other way, a second round.
-		local t = 0
-		while wobble and box.Parent do
-			t += task.wait()
-			local u = (t % 1) * 4
-			local k = if u < 1 then u elseif u < 3 then 2 - u else u - 4
-			box.Rotation = -8 * k
-			box.TextSize = 96 * (1 + 0.05 * math.abs(k))
-		end
+	local head = `{series.name} champion!`
+	prize(ctx, {
+		head = head,
+		hero = {
+			name = "Mystery car",
+			draw = function(box: Frame, _w: number, h: number): RBXScriptConnection?
+				local gift = Ui.text({ Name = "Mystery", Text = "🎁", TextSize = math.floor(h * 0.7), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = box })
+				-- .mystery-box's boxwiggle: a tilt one way, back, the other way, a second round.
+				Motion.loop(gift, function(at: number)
+					local u = (at % 1) * 4
+					gift.Rotation = -8 * (if u < 1 then u elseif u < 3 then 2 - u else u - 4)
+				end)
+				return nil
+			end,
+		},
+		button = "Open it!",
+	}, function()
+		prize(ctx, {
+			head = head,
+			hero = { name = def.name, draw = Jackpot.carHero(def.id, { color = p.color }) },
+			tiles = {
+				{ pic = "pi", emoji = "🏁", label = `PI {data.performance(def, { engine = 0, turbo = 0, tires = 0, weight = 0 })}`, colors = { "#ffd75a", "#f0a21a", "#b26b08" } },
+				{ pic = "trophy", emoji = "🏆", label = "+5", colors = PURPLE },
+			},
+			buttons = {
+				{ text = "Nice!", kind = "garage" },
+				{ text = "See it", go = function()
+					ctx.open("garage")
+				end },
+			},
+		}, close)
 	end)
-	box.Activated:Connect(function()
-		wobble = false
-		Sfx.win()
-		-- The box bursts: paper and sparkles from where it stood (client/Juice).
-		local at = Juice.centerOf(box)
-		if at then
-			Juice.confetti(at, { count = 40, power = 0.9 })
-			Juice.sparkles(at, { count = 8, spread = 2.5 })
-		end
-		-- Everything drawn on the card, not its corner and edge.
-		for _, d in card:GetChildren() do
-			if d:IsA("GuiObject") then
-				d:Destroy()
-			end
-		end
-		local h = 18 + th + 146 + 32 + 30 + 12 + 44 + 18
-		frame.Size = UDim2.fromOffset(W, h)
-		local y2 = 18
-		y2 += h2(card, title, y2)
-		y2 += car(card, def.id, prize.color, nil, nil, y2, prize.color)
-		y2 += h3(card, def.name, y2)
-		y2 += prizeRow(card, { `PI {data.performance(def, { engine = 0, turbo = 0, tires = 0, weight = 0 })}`, "+5 🏆" }, y2)
-		y2 += 12
-		Kit.buttons(card, y2, { { text = "Nice!", kind = "garage", go = close }, { text = "See it", go = function()
-			close()
-			ctx.open("garage")
-		end } })
-	end)
-	local _ = overlay
 end
 
 -- The store's close action for each.
@@ -474,10 +394,13 @@ function Prizes.start(ctx: any)
 						if store.useGame.getState()[key] == p then
 							store.useGame.getState()[CLOSE[key]]()
 						end
-						Kit.dismiss(ctx.gui:FindFirstChild("Popup"))
 						done()
 					end
 					SHOW[key](ctx, p, close)
+				end, function()
+					-- On its own: never over a menu or a race. After a race it comes before the Race
+					-- menu does (Kit.backToMenu).
+					return not Kit.menuOpen(ctx) and not Kit.racing()
 				end)
 			end
 		end
@@ -485,5 +408,8 @@ function Prizes.start(ctx: any)
 	Remote.changed:Connect(look)
 	look()
 end
+
+-- (For previews: tools/emulate/racecards.luau.)
+Prizes.SHOW = SHOW
 
 return Prizes

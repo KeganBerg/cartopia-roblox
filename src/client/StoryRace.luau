@@ -16,6 +16,7 @@ local SR = require(Shared:WaitForChild("StoryRace")) :: any
 local RivalDriver = require(Shared:WaitForChild("RivalDriver"))
 local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local Story = require(Shared:WaitForChild("Story")) :: any
+local Raceway = require(Shared:WaitForChild("Raceway")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -175,10 +176,13 @@ local race: { id: string, goAt: number, went: boolean, ended: number?, body: any
 local card: Frame? = nil
 
 local function trials(e: { [string]: any })
-	pcall(function()
+	local ok, err = pcall(function()
 		local T = require(script.Parent.Trials) :: any
 		T._event(e)
 	end)
+	if not ok then
+		warn("StoryRace: the race guide:", err)
+	end
 end
 
 local function closeCard()
@@ -296,10 +300,17 @@ local WHY_NO = {
 local WHY_CANCEL = {
 	["false"] = "You left the box before GO! Stop in it and race again",
 	car = "Race off: you left your car",
-	lost = "Race off: follow the rings",
+	lost = "Race off: go through the gates",
 	warp = "Race off",
 	quit = "You left the race",
 }
+
+-- (Driven through checkpoint i, as this device saw it: server/RacePasses.)
+local function pass(i: number, at: number)
+	if remote then
+		remote:FireServer("pass", i, at)
+	end
+end
 
 local function quit()
 	if remote then
@@ -336,8 +347,12 @@ local function onEvent(e: any)
 		end
 		if r.kind == "drift" then
 			openDrift(r)
+			-- (His streets are clear to slide round; the "stop" at its end lets the traffic back.)
+			pcall(function()
+				(require(script.Parent.Trials) :: any).clearRoads(Vector3.new(r.box.x, r.box.y, r.box.z), r.cps)
+			end)
 		else
-			trials({ op = "count", route = `story:{e.id}`, info = { name = r.name, color = Story.KINGS, quit = quit }, points = r.cps, goAt = e.goAt })
+			trials({ op = "count", route = `story:{e.id}`, info = { name = r.name, color = Story.KINGS, quit = quit, radius = SR.RADIUS, pass = pass, half = if r.where == "raceway" then Raceway.HALF + 6 else nil }, points = r.cps, goAt = e.goAt })
 		end
 		sfx("unlock")
 	elseif e.op == "drift" then
@@ -504,9 +519,10 @@ function StoryRace.start()
 					local x, y, z, dx, dz, slope, speed, pull = SR.at(r, flow(t, dt))
 					rc.body = rc.body or { pitch = 0, roll = 0 }
 					RivalDriver.lean(rc.body, math.atan2(dz, dx), speed, pull, dt)
-					-- (A lane to the left of the line, so he never sits in your camera: he starts
-					-- beside you where he waited and eases in over 3 s.)
-					local off = SIDE + ((r.carSide or 13) - SIDE) * math.clamp(1 - t / 3, 0, 1)
+					-- (A little left of the line, so he never sits in your camera. SR.at has him pull
+					-- out from beside you; this eases in as that eases out, so it's never both.)
+					local k = math.clamp(t / 3, 0, 1)
+					local off = SIDE * k * k * (3 - 2 * k)
 					local at = carCf(x + dz * off, y, z - dx * off, dx, dz, slope, rc.body)
 					car:PivotTo(at)
 					Wheels.roll(car, car:GetAttribute("WheelsOf") :: string?, at, dt)

@@ -1104,6 +1104,10 @@ local function makePart(p: { any }): BasePart
 	if look.glass then
 		curtain(part, look)
 	end
+	if look.live then
+		-- (A piece that moves, client/LandmarkLife: what it's part of, and where that stands.)
+		part:SetAttribute("Live", look.live)
+	end
 	if p[14] then
 		-- (Which of the model's parked cars it's a piece of, for server/TownView.)
 		part:SetAttribute("Vehicle", p[14])
