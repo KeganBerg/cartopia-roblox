@@ -467,6 +467,11 @@ local function node(g, r)
 		if g.TextScaled then
 			n.scaled = true
 			local lim = child(g, "UITextSizeConstraint")
+			-- (A shadowed label's letters share its limit: client/Ui.luau does it on ChildAdded,
+			-- which Lune never fires.)
+			if not lim and g.Name == "Face" and g.Parent and g.Parent:IsA("TextLabel") then
+				lim = child(g.Parent, "UITextSizeConstraint")
+			end
 			if lim then
 				n.textMax, n.textMin = lim.MaxTextSize, lim.MinTextSize
 			end

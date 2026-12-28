@@ -9,6 +9,7 @@
 # or crossing its card's edge or sitting off the middle of its button (tools/check/textfit.mjs),
 # card contents off the middle of their card or rows unevenly spaced (tools/check/alignfit.mjs),
 # props left as one plain placeholder box or places that lost detail (tools/check/assetdetail.mjs),
+# anything blocking or breaking a road between places (tools/check/roadblocks.mjs),
 # and the tests, with a coverage check that every game module a test can run has one
 # (tools/check/coverage.mjs).
 name: Check
@@ -72,6 +73,11 @@ jobs:
           # Every picture there is: no square corner sticking out of a round card (a crate opening's
           # moving frames and the taxi's drawn parcels aside).
           node tools/check/alignfit.mjs --corners $(ls build/*-gui.json | grep -v ' ' | grep -v -e packopen- -e taxihud- -e build/shot-)
+
+      # Every connecting road driven in the emulator: nothing standing in a lane, no ledge, no hole
+      # (tools/check/roadblocks.mjs; about two minutes).
+      - name: Roads clear (every road between towns, cities and places)
+        run: node tools/check/roadblocks.mjs
 
       # The Daily Treasure Hunt's chests, map stand and Captain Ivy held to the game's detail.
       - name: Treasure hunt models
