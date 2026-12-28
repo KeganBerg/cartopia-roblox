@@ -569,7 +569,7 @@ local function keepLead(j: any?, dt: number)
 	L.model:PivotTo(cf)
 	if L.detail then
 		local CarDetail = require(script.Parent.CarDetail) :: any
-		pcall(CarDetail.wheels, L.detail, cf, dt)
+		pcall(CarDetail.place, L.detail, cf, nil, dt)
 	end
 end
 
@@ -695,7 +695,7 @@ local function keepPaps(j: any?, dt: number)
 		local cf = CFrame.new(at) * CFrame.Angles(0, a, 0)
 		pp.model:PivotTo(cf)
 		if pp.detail then
-			pcall(CarDetail.wheels, pp.detail, cf, dt)
+			pcall(CarDetail.place, pp.detail, cf, nil, dt)
 		end
 		if gap <= Taxi.PAP_CLOSE and pp.s > 0 then
 			pp.close += dt

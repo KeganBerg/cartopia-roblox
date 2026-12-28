@@ -789,7 +789,8 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			if m then
 				m:PivotTo(cf)
 				if a.rig then
-					Wheels.follow(a.rig, m, cf, dt)
+					-- (The body leans over its wheels: they stay flat on the track.)
+					Wheels.follow(a.rig, m, flat, dt)
 				end
 			end
 		end

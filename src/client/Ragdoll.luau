@@ -141,7 +141,8 @@ function Ragdoll.knock(fig: any, bones: { CFrame }, velocity: Vector3, spin: Vec
 	for _, bit in fig.bits do
 		local bone = if bit.bone == HIPS then TORSO else bit.bone
 		local p = bit.part :: BasePart
-		p.CFrame = bones[bit.bone] * bit.off
+		-- (A bent forearm goes limp as it was bent.)
+		p.CFrame = ((bit.fore and fig.fores and fig.fores[bit.bone]) or bones[bit.bone]) * bit.off
 		p.Anchored = false
 		p.Massless = true
 		p.CanCollide = false

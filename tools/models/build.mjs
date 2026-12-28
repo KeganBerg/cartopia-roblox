@@ -24,6 +24,8 @@ import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
 import { parkCars } from './parked.mjs'
+import { cutDoors } from './doors.mjs'
+import { tuckWells } from './wells.mjs'
 import { kartScene } from './props/kartart.mjs'
 import { dressFar, dressStrip } from './props/venueart.mjs'
 import { carton, cone, gantry, grandstand, prizebox, worker, palmtree, marram } from './props/kartprops.mjs'
@@ -701,7 +703,8 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    // (Its door, and the car with the door out of it, in one of their own: "door:<car>".)
+    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
     const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') ? 0.005 : THIN
     const parts = []
@@ -712,7 +715,7 @@ export function convert(data) {
       convertPiece(piece, i)
       partsOf[i] = Array.from({ length: parts.length - from }, (_, k) => from + k + 1)
     })
-    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:') || model.id.startsWith('mod:')) piecesToParts[model.id] = partsOf
+    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:') || model.id.startsWith('mod:') || model.id.startsWith('door:') || model.id.startsWith('shell:') || model.id.startsWith('panel:')) piecesToParts[model.id] = partsOf
     // Parts left out in some seasons (the oak's canopy in winter): part index -> those seasons.
     model.pieces.forEach((piece, i) => {
       if (piece.hide) for (const k of partsOf[i]) (seasonHide[name] ??= {})[k] = piece.hide.join(' ')
@@ -1289,7 +1292,7 @@ export function convert(data) {
       meshes.set(m.key, { key: m.key, owner, pos: m.pos, nrm: m.nrm, idx: m.idx, size: m.size })
       stats.meshes++
       stats.tris += m.idx.length / 3
-    } else if (meshes.get(m.key).owner.startsWith('mod:') && !owner.startsWith('mod:')) {
+    } else if (/^(mod|door):/.test(meshes.get(m.key).owner) && !/^(mod|door):/.test(owner)) {
       // A shape a car's mod used first (another car's rims mod drawing the same rim) that a car or
       // building also uses as its own: it goes in the eager packs. Left in the mod's lazy pack, 25
       // cars' stock rims only loaded once that other car's mods were wanted, and the game drew a
@@ -1323,6 +1326,16 @@ export function convert(data) {
   for (const [car, list] of Object.entries(data.rimsOf ?? {})) rims[car] = toParts(car, list)
   const panelDrops = {}
   for (const [car, list] of Object.entries(data.panelDrops ?? {})) panelDrops[car] = toParts(car, list)
+  // Doors: where each hangs (studs), the car's parts it's cut from, and for each part of the door and
+  // of the car without it, the car's part it's a piece of (0: the lining, a colour of its own).
+  const doors = {}
+  for (const [car, d] of Object.entries(data.doorsOf ?? {})) {
+    const from = (id, list) => list.flatMap((i, k) => toParts(id, [k]).map(() => (i < 0 ? 0 : toParts(car, [i])[0] ?? 0)))
+    // (And of a car in custom paint, by panel and the part of that.)
+    const zoned = (id, list) => list.flatMap(([zone, k], n) => toParts(id, [n]).map(() => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]))
+    const panels = d.panels && { cut: d.panels.cut.map(([zone, k]) => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]), door: zoned(`door:${car}:panels`, d.panels.door), shell: zoned(`shell:${car}:panels`, d.panels.shell) }
+    doors[car] = { panels, side: d.side, hinge: d.hinge.map((x) => x * SCALE), back: d.back * SCALE, cut: toParts(car, d.cut), door: from(`door:${car}`, d.door), shell: from(`shell:${car}`, d.shell) }
+  }
   const trim = {}
   for (const [car, byKind] of Object.entries(data.trimOf ?? {}))
     for (const [kind, list] of Object.entries(byKind)) (trim[car] ??= {})[kind] = toParts(car, list)
@@ -1338,7 +1351,7 @@ export function convert(data) {
   for (const [id, c] of Object.entries(data.cabins ?? {})) {
     cabins[id] = { hip: c.hip.map((x) => x * SCALE), back: c.back, wheel: c.wheel.map((x) => x * SCALE), tilt: c.tilt, rim: c.rim * SCALE, pedals: c.pedals.map((x) => x * SCALE), roof: c.roof * SCALE }
   }
-  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
+  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
 }
 
 // The game's own prop pictures (tools/models/props: the Catacombs' stacked bone ends), as textures
@@ -1401,7 +1414,7 @@ const str = (s) => JSON.stringify(s)
 // A model always lands in the same pack (picked by a hash of its name), so changing one model
 // uploads only its own pack again.
 const PACK_AIM = 40000 // triangles a shared pack is sized for
-const ownPack = (owner) => /^(mod|horizon|race):/.test(owner)
+const ownPack = (owner) => /^(mod|door|horizon|race):/.test(owner)
 export function packs(meshes) {
   const byOwner = new Map()
   for (const m of meshes.values()) {
@@ -1533,6 +1546,9 @@ Catalog.LOOKS = {
   for (const [car, list] of Object.entries(result.panelDrops ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s trim parts (game/trim.ts): its glass (tint), headlights and door handles.\nCatalog.TRIM = {\n'
   for (const [car, byKind] of Object.entries(result.trim ?? {})) cat += `\t[${str(car)}] = { ${lists(byKind)} },\n`
+  cat += '}\n\n-- Each car\'s door on the driver\'s side (tools/models/doors.mjs, client/CarDoor): the side it\'s on, where\n-- its hinge stands and how far back it reaches (studs), the car\'s parts it\'s cut from, and the one of\n-- those that each part of "door:<car>" and "shell:<car>" is a piece of (0: the lining). `panels`: the same\n-- for a car in custom paint, its paint in panels ("door:<car>:panels"): { panel, part of it }.\nCatalog.DOORS = {\n'
+  for (const [car, d] of Object.entries(result.doors ?? {}))
+    cat += `\t[${str(car)}] = { side = ${d.side}, hinge = Vector3.new(${d.hinge.map(num).join(', ')}), back = ${num(d.back)}, cut = { ${d.cut.join(', ')} }, door = { ${d.door.join(', ')} }, shell = { ${d.shell.join(', ')} }${d.panels ? `, panels = { ${['cut', 'door', 'shell'].map((k) => `${k} = { ${d.panels[k].map(([z, i]) => `{ ${str(z)}, ${i} }`).join(', ')} }`).join(', ')} }` : ''} },\n`
   cat += '}\n\n-- Each fly-over\'s turning parts (rotors, props, FlyByModels.tsx): the point and axis they turn\n-- about from the model\'s middle, in studs, radians a second, and the parts (indices into MODELS).\nCatalog.SPINS = {\n'
   for (const [id, list] of Object.entries(result.spins ?? {}))
     cat += `\t[${str(id)}] = {\n${list.map((s) => `\t\t{ at = { ${s.at.map(num).join(', ')} }, axis = { ${s.axis.map(num).join(', ')} }, speed = ${num(s.speed)}, parts = { ${s.parts.map(num).join(', ')} } },\n`).join('')}\t},\n`
@@ -1589,7 +1605,7 @@ Meshes.MESHES = {
   for (const pk of list) {
     const asset = assets[pk.name] ?? 0
     writeFileSync(join(GLB_DIR, `${pk.name}.glb`), glb(pk.meshes))
-    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'motor' || pk.owner === 'nuggets' ? ', late = true' : ''
+    const lazy = /^(mod|door):/.test(pk.owner) ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'motor' || pk.owner === 'nuggets' ? ', late = true' : ''
     for (const m of pk.meshes) mesh += `\t[${str(m.key)}] = { asset = ${asset}, size = Vector3.new(${m.size.map((x) => num(x * SCALE)).join(', ')})${lazy} },\n`
   }
   mesh += '}\n\nreturn Meshes\n'
@@ -1636,9 +1652,11 @@ export function loadModels(file) {
   addMotor(data)
   addNuggets(data)
   addAvatars(data)
+  tuckWells(data)
   addKartCircuits(data)
   addStrips(data)
   parkCars(data, trianglesOf, mul)
+  cutDoors(data)
   return data
 }
 

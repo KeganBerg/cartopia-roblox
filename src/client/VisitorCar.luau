@@ -297,15 +297,13 @@ function VisitorCar.step(dt: number)
 			m:ScaleTo(k)
 		end
 		local at = CFrame.new((origin :: Vector3) + Vector3.new(a.x * S, 0.02 * S, a.z * S)) * CFrame.Angles(0, a.yaw, 0)
-		m:PivotTo(at)
 		-- Its wheels roll with how far it moved and the front pair steer, like the town's own cars.
 		local d = details[uid]
 		if d then
 			local cam = workspace.CurrentCamera
-			if cam then
-				CarDetail.lod(d, (at.Position - cam.CFrame.Position).Magnitude)
-			end
-			CarDetail.wheels(d, at, math.min(dt, 0.1))
+			CarDetail.place(d, at, if cam then (at.Position - cam.CFrame.Position).Magnitude else nil, math.min(dt, 0.1))
+		else
+			m:PivotTo(at)
 		end
 	end
 	updateBadge(now())

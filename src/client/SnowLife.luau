@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Folk = require(Shared:WaitForChild("SnowFolk")) :: any
 local SnowPlaces = require(Shared:WaitForChild("SnowPlaces")) :: any
 local TownLife = require(script.Parent.TownLife) :: any
+local PeopleMotion = require(script.Parent.PeopleMotion) :: any
 local Detail = require(script.Parent.Detail) :: any
 
 local SnowLife = {}
@@ -21,7 +22,6 @@ local SnowLife = {}
 local player = Players.LocalPlayer
 local HIDDEN = CFrame.new(0, -10000, 0)
 local K = TownLife._K :: number -- studs per figure unit
-local LEG = TownLife.LEG :: number
 local PEOPLE_NEAR = 260 -- people drawn this close to the camera
 local PUFF_NEAR = 750 -- smoke and steam this close
 local BLADE = 0.3 -- a skate's blade lifts its boot this far off the ice
@@ -206,8 +206,6 @@ end
 
 -- ---- Drawing -------------------------------------------------------------------------------------
 
-local LEGS_STRAIGHT = { { 0, 0 }, { 0, 0 } }
-local LEGS_SIT = { { -math.pi / 2, math.pi / 2 }, { -math.pi / 2, math.pi / 2 } }
 local LEGS_FISH = { { -1.35, 1.2 }, { -1.5, 1.45 } }
 local LEGS_SOAK = { { -1.35, 0.35 }, { -1.25, 0.2 } }
 
@@ -243,34 +241,23 @@ local function draw(f: Person, t: number, dt: number, eye: Vector3, list: { Base
 	local base = CFrame.new(at) * CFrame.Angles(0, yaw, 0)
 	local pose: any
 	if o.kind == "walk" then
-		f.stride += math.abs(o.speed) * dt / K * 14
-		local swing = math.sin(f.stride) * 0.5
-		local legs, arms = {}, {}
-		for i, sd in { -1, 1 } do
-			legs[i] = { swing * sd, math.max(0, math.cos(f.stride) * sd) * 0.55 }
-			arms[i] = CFrame.Angles(-swing * sd * 0.75, 0, 0) * CFrame.Angles(0, 0, sd * 0.1)
-		end
+		f.stride += PeopleMotion.steps(f.fig, "walk", math.abs(o.speed) * dt)
 		-- (Couples turn to each other now and then.)
 		local toward = if math.abs(o.side) > 1 and math.abs(o.side) < 2 then math.max(0, math.sin(k * 0.35)) ^ 4 * 0.7 * math.sign(o.side) else 0
-		pose = { hip = LEG + math.abs(math.cos(f.stride)) * 0.02, lean = 0.05, twist = swing * 0.1, nod = -0.03, look = toward - swing * 0.08, legs = legs, arms = arms }
+		pose = PeopleMotion.pose(f.fig, "walk", k, f.stride)
+		pose.look += toward
 	elseif o.kind == "skate" then
 		-- Long easy glides: one leg pushes out behind while the other carries, swaying over it.
 		f.stride += dt * (1.4 + math.abs(o.speed) * 0.12)
-		local s = math.sin(f.stride)
-		local legs, arms = {}, {}
-		for i, sd in { -1, 1 } do
-			local push = math.max(0, s * sd)
-			legs[i] = { -0.28 + push * 0.75, 0.45 - push * 0.1 }
-			arms[i] = if o.id % 3 == 0
-				then CFrame.Angles(0.55, 0, 0) * CFrame.Angles(0, 0, -sd * 0.22) -- (hands clasped behind)
-				else CFrame.Angles(-s * sd * 0.6, 0, 0) * CFrame.Angles(0, 0, sd * 0.32)
-		end
-		base = CFrame.new(at) * CFrame.Angles(0, yaw + s * 0.1, 0) * CFrame.new(s * 0.35, BLADE, 0) * CFrame.Angles(0, 0, -s * 0.05)
-		pose = { hip = LEG - 0.012, lean = 0.24, twist = -s * 0.12, nod = -0.2, look = 0, legs = legs, arms = arms }
+		local weight: number
+		pose, weight = PeopleMotion.skate(f.fig, f.stride, o.id % 3 == 0)
+		base = CFrame.new(at) * CFrame.Angles(0, yaw + weight * 0.1, 0) * CFrame.new(weight * 0.3, BLADE, 0) * CFrame.Angles(0, 0, -weight * 0.05)
 	elseif o.kind == "sit" then
 		base *= CFrame.new(0, 0.25 - TownLife.SIT_HIP * f.fig.k, 0)
-		local rest = CFrame.Angles(-0.5, 0, 0)
-		pose = { hip = TownLife.SIT_HIP, lean = -0.08, twist = 0, nod = 0.02, look = math.sin(k * 0.33) * 0.45, legs = LEGS_SIT, arms = { rest * CFrame.Angles(0, 0, 0.12), if o.sip then sipping(k) else rest * CFrame.Angles(0, 0, -0.12) } }
+		pose = PeopleMotion.pose(f.fig, "sit", k, nil, TownLife.SIT_HIP)
+		if o.sip then
+			pose.arms[2], pose.elbows[2] = sipping(k), 0
+		end
 	elseif o.kind == "fish" then
 		-- Bent over the hole, hands together, now and then a nod at the line.
 		base *= CFrame.new(0, 0.25 - TownLife.SIT_HIP * f.fig.k, 0)
@@ -282,9 +269,11 @@ local function draw(f: Person, t: number, dt: number, eye: Vector3, list: { Base
 		base *= CFrame.new(0, 0.3 - TownLife.SIT_HIP * f.fig.k, 0)
 		pose = { hip = TownLife.SIT_HIP + breath, lean = -0.2, twist = 0, nod = 0.02, look = math.sin(k * 0.24) * 0.35, legs = LEGS_SOAK, arms = { CFrame.Angles(0.15, 0, 0) * CFrame.Angles(0, 0, -1.15), CFrame.Angles(0.15, 0, 0) * CFrame.Angles(0, 0, 1.15) } }
 	else
-		-- Standing about, talking: a hand up now and then, weight shifting.
-		local talk = math.max(0, math.sin(k * 0.55)) ^ 4
-		pose = { hip = LEG, lean = 0.02, twist = math.sin(k * 0.3) * 0.08, nod = math.sin(k * 1.3) * 0.04 * talk, look = math.sin(k * 0.27) * 0.25, legs = LEGS_STRAIGHT, arms = { CFrame.Angles(-talk * 0.8, 0, 0) * CFrame.Angles(0, 0, -0.12), if o.sip then sipping(k) else CFrame.Angles(0, 0, 0.12) } }
+		-- Standing about, talking (a mug in hand, some of them).
+		pose = PeopleMotion.pose(f.fig, "chat", k)
+		if o.sip then
+			pose.arms[2], pose.elbows[2] = sipping(k), 0
+		end
 	end
 	local bones = TownLife.pose(f.fig, base, pose, eye, list, cfs)
 	local sole = CFrame.new(0, -(f.fig.shin + f.fig.ankle) * f.fig.k, 0.02 * f.fig.k)

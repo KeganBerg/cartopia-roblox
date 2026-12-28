@@ -191,15 +191,13 @@ local function step(t: Town, dt: number, eye: Vector3)
 				t.easing[m.Name] = nil
 			end
 		end
-		m:PivotTo(shown)
 		local d = t.details[m.Name]
 		if not d or d.model ~= m then
 			d = CarDetail.track(m)
 			t.details[m.Name] = d
 		end
 		if d then
-			CarDetail.lod(d, (at - eye).Magnitude)
-			CarDetail.wheels(d, m:GetPivot(), dt)
+			CarDetail.place(d, shown, (at - eye).Magnitude, dt)
 		end
 	end
 end

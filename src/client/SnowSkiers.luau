@@ -13,6 +13,7 @@ local Skiers = require(Shared:WaitForChild("SnowSkiers")) :: any
 local Lifts = require(Shared:WaitForChild("SnowLifts")) :: any
 local Snow = require(Shared:WaitForChild("Snowcrest")) :: any
 local TownLife = require(script.Parent.TownLife) :: any
+local PeopleMotion = require(script.Parent.PeopleMotion) :: any
 local SnowLife = require(script.Parent.SnowLife) :: any
 local SkiGear = require(script.Parent.SkiGear) :: any
 local Detail = require(script.Parent.Detail) :: any
@@ -38,7 +39,7 @@ local COLORS = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa", "#fb8c00
 local GOGGLES = "#1f2a33"
 
 type Bit = { part: BasePart, on: string, rest: CFrame }
-type Person = { one: any, fig: any, gear: { Bit }, shown: boolean, lean: number, lens: BasePart, strap: BasePart, dy: number }
+type Person = { one: any, fig: any, gear: { Bit }, shown: boolean, lean: number, lens: BasePart, strap: BasePart, dy: number, bend: number, push: number }
 
 local folk: { Person } = {}
 local folder: Folder? = nil
@@ -94,7 +95,7 @@ local function build()
 		round.Parent = lens
 		local strap = goggle("GoggleStrap", color);
 		(strap :: Part).Shape = Enum.PartType.Cylinder
-		table.insert(folk, { one = o, fig = fig, gear = gear, shown = true, lean = 0, lens = lens, strap = strap, dy = 0 })
+		table.insert(folk, { one = o, fig = fig, gear = gear, shown = true, lean = 0, bend = 0.18, push = 0, lens = lens, strap = strap, dy = 0 })
 	end
 end
 
@@ -159,28 +160,33 @@ local function draw(f: Person, now: number, dt: number, eye: Vector3, list: { Ba
 		local rest = A(-0.75, 0, 0)
 		pose = { hip = TownLife.SIT_HIP, lean = -0.05, twist = 0, nod = 0.04, look = math.sin(t * 0.31) * 0.6, legs = { { -math.pi / 2 + 0.1, math.pi / 2 - 0.2 + swing }, { -math.pi / 2 + 0.1, math.pi / 2 - 0.2 - swing } }, arms = { rest * A(0, 0, 0.12), rest * A(0, 0, -0.12) } }
 	else
-		-- Knees bent, more the faster they go; the outside leg longer in a turn.
+		-- Knees bent, more the faster they go (easing down into it as they push off).
 		local quick = math.clamp(s.speed / 34, 0, 1)
-		local bend = if s.mode == "ski" then 0.35 + quick * 0.3 else 0.18
-		local shuffle = if s.mode == "walk" and s.speed > 1 then math.sin(t * 4.2) else 0
-		local splay = if o.board then 0.3 else 0
-		local a = bend
-		local hip = LEG - (LEG - 0.03) * (1 - math.cos(a) * math.cos(splay))
-		local legs = { { -a, 2 * a, if o.board then splay else nil }, { -a, 2 * a, if o.board then splay else nil } }
-		local arms, look, lean
+		local e = 1 - math.exp(-5 * dt)
+		f.bend += ((if s.mode == "ski" then 0.4 + quick * 0.3 else 0.18) - f.bend) * e
+		f.push += ((if s.mode == "walk" and s.speed > 1 then 1 else 0) - f.push) * e
+		local glance = if s.mode == "wait" or s.mode == "carpet" then math.sin(t * 0.4) * 0.35 else 0
 		if o.board then
+			local a, splay = f.bend, 0.3
+			local hip = LEG - (LEG - 0.03) * (1 - math.cos(a) * math.cos(splay))
 			local sway = math.sin(t * 1.7) * 0.08
-			arms = { A(-0.2, 0, 0) * A(0, 0, -0.75 - sway), A(-0.2, 0, 0) * A(0, 0, 0.75 - sway) }
-			look, lean = -SIDE_ON + 0.25, 0.12 + a * 0.35
+			local lean = 0.12 + a * 0.35
+			pose = {
+				hip = hip,
+				lean = lean,
+				twist = 0,
+				nod = -lean * 0.6,
+				look = -SIDE_ON + 0.25 + glance,
+				legs = { { -a, 2 * a, splay }, { -a, 2 * a, splay } },
+				-- (Arms out for balance, further the harder they lean on an edge.)
+				arms = { A(-0.2, 0, 0) * A(0, 0, -0.65 - sway - math.abs(f.lean) * 0.5), A(-0.2, 0, 0) * A(0, 0, 0.65 - sway + math.abs(f.lean) * 0.5) },
+				elbows = { 0.4, 0.4 },
+			}
 		else
 			-- (Poles out ahead; planted turn about when they shuffle along.)
-			arms = { A(-0.7 + shuffle * 0.4, 0, 0) * A(0, 0, -0.32), A(-0.7 - shuffle * 0.4, 0, 0) * A(0, 0, 0.32) }
-			look, lean = f.lean * 0.5, 0.18 + a * 0.55
+			pose = PeopleMotion.ski(fig, f.bend, f.lean, math.sin(t * 4.2) * f.push)
+			pose.look += glance
 		end
-		if s.mode == "wait" or s.mode == "carpet" then
-			look += math.sin(t * 0.4) * 0.35
-		end
-		pose = { hip = hip, lean = lean, twist = 0, nod = -lean * 0.6, look = look, legs = legs, arms = arms }
 	end
 	pose.flat = true
 	local bones = TownLife.pose(fig, body, pose, eye, list, cfs)
@@ -215,7 +221,7 @@ local function draw(f: Person, now: number, dt: number, eye: Vector3, list: { Ba
 		else
 			at.Left, at.Right = CFrame.new(sole(SHIN_L)) * turned, CFrame.new(sole(SHIN_R)) * turned
 			for side, bone in { LeftPole = ARM_L, RightPole = ARM_R } do
-				local hand = (bones[bone] * CFrame.new(0, -0.215 * k, 0.02 * k)).Position
+				local hand = ((fig.fores and fig.fores[bone] or bones[bone]) * CFrame.new(0, -0.215 * k, 0.02 * k)).Position
 				local out = if side == "LeftPole" then 0.12 else -0.12
 				at[side] = CFrame.new(hand) * turned * A(if sat then -1.35 else -0.5 - 0.5 * math.clamp(s.speed / 34, 0, 1), 0, out)
 			end

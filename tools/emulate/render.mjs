@@ -9,7 +9,7 @@
 //
 // Uses the web repo's three.js and Playwright. CHROMIUM=<path> picks the browser.
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
@@ -233,6 +233,23 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   }
   // CLEAR=1: the screens alone, on nothing (to lay over a film: tools/emulate/cardfilm.mjs).
   if (process.env.CLEAR) await page.addStyleTag({ content: 'canvas{visibility:hidden!important}html,body{background:transparent!important}' })
+  // FILMS=<folder>: the moving pictures (client/RaceFilm) from its <id>/<frame>.jpg files
+  // (tools/emulate/racefilms.mjs). FILM=<frame> picks which, and FILM=<a>-<b> draws every one from
+  // a to b as <out>/<frame>.jpg.
+  if (process.env.FILMS) {
+    const [a, b] = (process.env.FILM ?? '0').split('-').map(Number)
+    const lists = {}
+    const put = (n) => page.evaluate(async (pics) => {
+      await Promise.all([...document.querySelectorAll('img[data-film]')].map(async (img) => { const u = pics[img.dataset.film]; if (!u) return; img.src = u; await img.decode(); img.style.visibility = 'visible' }))
+    }, Object.fromEntries(readdirSync(process.env.FILMS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => { const list = (lists[d.name] ??= readdirSync(join(process.env.FILMS, d.name)).sort()); return [d.name, 'data:image/jpeg;base64,' + readFileSync(join(process.env.FILMS, d.name, list[n % list.length])).toString('base64')] })))
+    if (b) {
+      mkdirSync(out, { recursive: true })
+      for (let n = a; n < b; n++) { await put(n); await page.screenshot({ path: join(out, String(n).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 92 }) }
+      await browser.close(); server.close()
+      return
+    }
+    await put(a)
+  }
   // A film: FRAMES=from-to (or a list) of scene.frames, each written as <out>-<n>.jpg.
   if (scene.frames) {
     const [a, b] = (process.env.FRAMES ?? `0-${scene.frames.length - 1}`).split('-').map(Number)
@@ -860,6 +877,12 @@ function draw(node, into = ui, ox = 0, oy = 0) {
     el.append(t)
     // TextScaled: sized after the fonts load (below), as Roblox picks it.
     if (node.scaled) t.dataset.scaled = JSON.stringify([Math.min(100, node.textMax ?? 100), node.textMin ?? 1])
+  }
+  if (node.film) {
+    const img = document.createElement('img')
+    img.dataset.film = node.film
+    Object.assign(img.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', visibility: 'hidden' })
+    el.append(img)
   }
   if (node.viewport && node.viewport.cam && node.viewport.parts.length && pw > 4 && ph > 4) {
     const img = document.createElement('img')

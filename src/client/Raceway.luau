@@ -475,7 +475,9 @@ local function poseOf(kind: string, t: number, k: number, headT: number?): any
 	local legs = { { 0, 0 }, { 0, 0 } }
 	local hip, lean, nod, look = LEG, 0, 0, math.sin((headT or t) * 0.4 + k) * 0.25
 	local arms = { arm(-0.08, 0.05), arm(0.08, 0.05) }
+	local elbows = { 0.12, 0.12 }
 	if kind == "cheer" then
+		elbows = { 0.3 + math.sin(ph * 7 + 1) * 0.2, 0.3 + math.sin(ph * 7 + 1) * 0.2 }
 		local pump = math.sin(ph * 7) * 0.14
 		hip = LEG + math.max(0, math.sin(ph * 7)) * 0.03
 		-- (Near straight up, each a little more or less forward: fans sit shoulder to shoulder, and
@@ -484,18 +486,21 @@ local function poseOf(kind: string, t: number, k: number, headT: number?): any
 		arms = { arm(-2.98 - pump, fwd), arm(2.98 + pump, fwd) }
 		nod = -0.25
 	elseif kind == "fist" then
+		elbows = { 0.2, 0.55 + math.sin(ph * 6 + 1) * 0.4 }
 		arms = { arm(-0.1, 0.05), arm(2.95 + math.sin(ph * 6) * 0.14, -0.5) }
 		nod = -0.15
 	elseif kind == "wave" then
 		arms = { arm(-0.1, 0.05), arm(2.9 + math.sin(ph * 4) * 0.2, -0.1) }
 		nod = -0.2
 	elseif kind == "clap" then
+		elbows = { 0.45, 0.45 }
 		local c = 0.32 + math.sin(ph * 9) * 0.14
 		arms = { arm(c, -1.15), arm(-c, -1.15) }
 	elseif kind == "sit" or kind == "sitclap" then
 		hip = SIT
 		legs = { { -math.pi / 2, math.pi / 2 }, { -math.pi / 2, math.pi / 2 } }
 		if kind == "sitclap" then
+			elbows = { 0.45, 0.45 }
 			local c = 0.32 + math.sin(ph * 9) * 0.14
 			arms = { arm(c, -1.1), arm(-c, -1.1) }
 		else
@@ -519,8 +524,9 @@ local function poseOf(kind: string, t: number, k: number, headT: number?): any
 		nod = 0.45
 		arms = { arm(0.35, -1.0), arm(-0.35, -1.0) }
 	end
-	return { hip = hip, lean = lean, twist = 0, nod = nod, look = look, legs = legs, arms = arms }
+	return { hip = hip, lean = lean, twist = 0, nod = nod, look = look, legs = legs, arms = arms, elbows = elbows }
 end
+Raceway._fan = poseOf
 
 -- Poses figure `fig` at `base` (its feet, facing base's +Z), now; returns its bones.
 local function placeFigure(fig: any, base: CFrame, pose: any): { CFrame }
