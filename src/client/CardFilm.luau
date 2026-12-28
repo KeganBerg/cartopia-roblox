@@ -168,7 +168,7 @@ export type Player = {
 }
 
 function CardFilm.has(id: string?): boolean
-	return id ~= nil and CardFilms.FILMS[id] ~= nil
+	return id ~= nil and CardFilms.has(id)
 end
 
 local function hex(c: string): Color3
@@ -297,7 +297,7 @@ end
 -- is on the screen (asked every frame: a phone turns round), `ready` is called once it can start and
 -- `failed` if it can't be shown.
 function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: Instance?, ready: () -> (), failed: () -> ()): Player
-	local def = CardFilms.FILMS[id]
+	local def = CardFilms.get(id) :: any
 	local low = Detail.low()
 	local open, playing = true, false
 	local folder = Instance.new("Folder")
@@ -335,7 +335,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 				p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
 				p.CastShadow = true
 			end
-			film = CardDrive.shoot(rig.car, def.drive, def.shots, rest)
+			film = CardDrive.film(rig.car, CardFilms.legs(def), rest)
 			local all, parked = def.set()
 			rest()
 			local w = window()

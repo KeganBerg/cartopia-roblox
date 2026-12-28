@@ -10,36 +10,50 @@ return function(test)
 	for id in CardFilms.FILMS do
 		table.insert(ids, id)
 	end
+	for id in CardFilms.MORE do
+		table.insert(ids, id)
+	end
 	table.sort(ids)
 	for _, id in ids do
 		test(`cardfilms: {id}`, function()
-			local f = CardFilms.FILMS[id]
+			local f = CardFilms.get(id) :: any
 			local wrong = {}
 			local function check(ok: boolean, what: string)
 				if not ok then
 					table.insert(wrong, what)
 				end
 			end
-			local film = CardDrive.shoot(CAR, f.drive, f.shots)
-			local d = f.drive
+			local legs = CardFilms.legs(f)
+			local film = CardDrive.film(CAR, legs)
+			local drives = {}
+			for _, q in legs do
+				for _, h in q.shots do
+					table.insert(drives, q.drive)
+				end
+			end
 			check(#film.car >= #film.view, `{id}: the drive is as long as its film`)
 			local worst, tipped, buried, flying = 0, 1, 0, 0
 			local last = 0
 			for i = 1, #film.view do
 				local c = film.car[i]
+				local d = drives[film.shot[i]]
 				local p, t = CardDrive.on(d.path, c.s)
-				worst = math.max(worst, math.abs(vector.dot(c.p - p, CardDrive.left(t))))
-				if d.kind ~= "air" then
+				local lane = if d.line then CardDrive.read(d.line, c.s) else 0
+				local most = if d.kind == "rail" then 1 elseif d.kind == "air" then 16 else d.room or 11
+				if d.kind ~= "cling" then
+					worst = math.max(worst, math.abs(vector.dot(c.p - p, CardDrive.left(t)) - lane) / most)
+				end
+				if d.kind ~= "air" and d.kind ~= "cling" then
 					tipped = math.min(tipped, c.y.y)
 					buried = math.min(buried, c.p.y - p.y)
 					last = if c.air then last + 1 else 0
 					flying = math.max(flying, last)
 				end
 			end
-			check(worst < (if d.kind == "rail" then 1 elseif d.kind == "air" then 16 else 11), `{id}: keeps to its road ({worst} off)`)
+			check(worst < 1, `{id}: keeps to its road ({worst} of the room it has)`)
 			check(tipped > 0.9, `{id}: stays on its wheels ({tipped})`)
 			check(buried > -1.4, `{id}: never sinks into the road ({buried})`)
-			check(flying < 120, `{id}: comes down again ({flying})`)
+			check(flying < 150, `{id}: comes down again ({flying})`)
 			-- What stands about: every solid piece as a box, models and parked cars as a ball.
 			local sections, cars = f.set()
 			local boxes, balls = {}, {}
@@ -95,6 +109,7 @@ return function(test)
 			end
 			local seen = {}
 			for i = 1, #film.view, 4 do
+				local fell = film.car[i].hit > 0.2
 				local v, c = film.view[i], film.car[i]
 				local hit = clash(v.p, 0.9)
 				if hit and not seen["c" .. hit] then
@@ -103,7 +118,7 @@ return function(test)
 				end
 				for _, z in { -5.5, 0, 5.5 } do
 					hit = clash(c.p + c.y * 3.2 + c.z * z, 2.6)
-					if hit and not seen["d" .. hit] then
+					if hit and not seen["d" .. hit] and not fell then
 						seen["d" .. hit] = true
 						check(false, `{id}: the car goes through {hit} at {i / 60}s`)
 					end

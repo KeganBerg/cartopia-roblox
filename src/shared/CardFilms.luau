@@ -29,6 +29,7 @@ export type Film = {
 	car: string,
 	drive: any, -- CardDrive.Drive
 	shots: { any }, -- CardDrive.Shot
+	more: { any }?, -- the drives after it (CardDrive.Leg), elsewhere in the same set
 	set: () -> ({ Section }, { Parked }?),
 	look: { [string]: any }, -- its light (client/DayNight Indoor), or `phase`, a time of the real day
 	beam: string?, -- its headlights' colour, where it's dark
@@ -47,6 +48,28 @@ local function at(path: any, s: number, tilt: number?): Section
 end
 
 CardFilms.FILMS = {} :: { [string]: Film }
+
+-- The rest are in modules of their own (each called with this one, and giving a film), loaded only
+-- when their card comes up.
+CardFilms.MORE = { stoneserpent = "CardFilmsDeep", canarydeep = "CardFilmsDeep", nightmuseum = "CardFilmsDeep", clifflab = "CardFilmsDeep", fathom = "CardFilmsDeep" } :: { [string]: string }
+function CardFilms.get(id: string): Film?
+	local f = CardFilms.FILMS[id]
+	if not f and CardFilms.MORE[id] then
+		f = shared(CardFilms.MORE[id])(CardFilms)[id]()
+		CardFilms.FILMS[id] = f
+	end
+	return f
+end
+function CardFilms.has(id: string): boolean
+	return CardFilms.FILMS[id] ~= nil or CardFilms.MORE[id] ~= nil
+end
+function CardFilms.legs(f: Film): { any }
+	local legs = { { drive = f.drive, shots = f.shots } }
+	for _, q in f.more or {} do
+		table.insert(legs, q)
+	end
+	return legs
+end
 
 -- Which of a set's pieces (and parked cars) a film ever sees bigger than `small` of its picture's
 -- height, `aspect` its width to its height: the rest needn't be built. `rest` is called often.
@@ -115,6 +138,56 @@ function CardFilms.seen(film: any, sections: { Section }, cars: { Parked }?, asp
 	end
 	return out, kept
 end
+
+-- Puts a list of the game's own pieces in a set, in a frame of their own there: only what `keep` says
+-- (all of them, without). World pieces (x, z, not u, v) go in less (ox, oy, oz).
+export type Frame = { x: number?, y: number?, z: number?, yaw: number? }
+function CardFilms.real(list: { Section }, pieces: { any }, frame: Frame?, keep: ((p: any) -> boolean)?, ox: number?, oy: number?, oz: number?): Section
+	local f: Frame = frame or {}
+	local q: Section = { x = f.x or 0, y = f.y or 0, z = f.z or 0, yaw = f.yaw or 0, tilt = 0, pieces = {} }
+	for _, p in pieces do
+		if keep and not keep(p) then
+			continue
+		end
+		if p.u == nil or ox or oy or oz or p.r then
+			local c = table.clone(p)
+			local r = p.r
+			if r then
+				-- (Turned by a matrix, row by row: the same as the turns Kit.orient gives.)
+				Kit.orient(c, { r[1], r[4], r[7] }, { r[2], r[5], r[8] }, { r[3], r[6], r[9] })
+				c.r = nil
+			end
+			c.u, c.y, c.v = (p.u or p.x) - (ox or 0), p.y - (oy or 0), (p.v or p.z) - (oz or 0)
+			p = c
+		end
+		table.insert(q.pieces, p)
+	end
+	table.insert(list, q)
+	return q
+end
+-- The same for a place's spots ({ x, y, z, yaw, make or pieces }, as client/Farmland draws them): each
+-- a section of its own, only those `near` says yes to, less (ox, oy, oz).
+function CardFilms.spots(list: { Section }, spots: { any }, ox: number, oy: number, oz: number, near: (x: number, z: number, s: any) -> boolean, keep: ((p: any) -> boolean)?)
+	for _, s in spots do
+		local x, z = s.x - ox, s.z - oz
+		if near(x, z, s) then
+			CardFilms.real(list, if s.make then s.make() else s.pieces, { x = x, y = s.y - oy, z = z, yaw = s.yaw or 0 }, keep)
+		end
+	end
+end
+-- What's worth building for a film: not the far-off stand-ins, nor crumbs and people.
+function CardFilms.worth(p: any): boolean
+	if p.who or p.tier == "faronly" or p.lod == "mid" or p.lod == "far" then
+		return false
+	end
+	if p.s == "Model" then
+		return true
+	end
+	local big = math.max(p.w, p.h, p.d)
+	return p.text ~= nil or p.light ~= nil or p.m == "Neon" and big > 0.6 or big > 1.4 and p.lod ~= "fine" or big > 3
+end
+CardFilms.at = at
+CardFilms.shared = shared
 
 -- How far along the road it reaches `x`.
 function CardFilms.where(path: any, x: number): number

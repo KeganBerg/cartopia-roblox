@@ -118,6 +118,17 @@ function CardDrive.on(w: Path, s: number): (vector, vector, number)
 	return w.p[i] * (1 - f) + w.p[i + 1] * f + t * over, t, w.k[i] * (1 - f) + w.k[i + 1] * f
 end
 local on = CardDrive.on
+-- How far along the road passes nearest (x, z).
+function CardDrive.near(w: Path, x: number, z: number): number
+	local best, s = math.huge, 0
+	for i, p in w.p do
+		local d = (p.x - x) ^ 2 + (p.z - z) ^ 2
+		if d < best then
+			best, s = d, (i - 1) * w.step
+		end
+	end
+	return s
+end
 -- The way across the road to its left, level.
 function CardDrive.left(t: vector): vector
 	return unit(vector.create(t.z, 0, -t.x))
@@ -153,6 +164,26 @@ function CardDrive.read(list: Keys, x: number): number
 end
 local read = CardDrive.read
 
+-- How fast a good driver takes a road, as a drive's speeds: up to `top`, slowing in time for each
+-- bend to what its tyres can hold there (`grip` as in Drive; `brake` how hard he brakes).
+function CardDrive.pace(w: Path, top: number, grip: number, brake: number?): Keys
+	local out: { { number } } = {}
+	local gap = 16
+	for s = 0, w.len, gap do
+		local bend = 0
+		for q = s - gap, s + gap, 4 do
+			local _, _, k = CardDrive.on(w, q)
+			bend = math.max(bend, math.abs(k))
+		end
+		table.insert(out, { s, math.min(top, math.sqrt(grip * GRAVITY * 0.8 / math.max(bend, 1e-4))) })
+	end
+	local slow = (brake or 40) * 0.6
+	for i = #out - 1, 1, -1 do
+		out[i][2] = math.min(out[i][2], math.sqrt(out[i + 1][2] ^ 2 + 2 * slow * gap))
+	end
+	return out
+end
+
 -- ---- Cars ----------------------------------------------------------------------------------------
 
 export type Car = {
@@ -165,7 +196,7 @@ export type Car = {
 }
 
 export type Drive = {
-	kind: string, -- "road" | "rail" | "air"
+	kind: string, -- "road" | "rail" | "air" | "cling"
 	path: Path,
 	speed: Keys, -- how fast to go, by how far along
 	from: number?, -- where it starts
@@ -180,6 +211,7 @@ export type Drive = {
 	joints: number?, -- the length of a rail: a knock at every joint
 	roll: Keys?, -- extra roll in the air (radians), by how far along
 	stiff: number?, -- how stiffly it's sprung (1 = a fast road car)
+	side: vector?, -- cling: which way its left points
 }
 
 export type Frame = {
@@ -477,6 +509,65 @@ local function fly(car: Car, d: Drive, out: { Frame }, rest: () -> ())
 	end
 end
 
+-- ---- Magnets -------------------------------------------------------------------------------------
+
+-- A car held to a steel road that runs up a wall and over the ceiling: `side` is the way its left
+-- points all along. Its weight pulls it back up the wall and on down it, its engine drives it, and
+-- its springs take the bends.
+local function cling(car: Car, d: Drive, out: { Frame }, rest: () -> ())
+	local w = d.path
+	local dt = 1 / (CardDrive.FPS * SUB)
+	local side = unit(d.side or vector.create(1, 0, 0))
+	local stiff = (d.stiff or 1) * 125
+	local damp = 2 * 0.36 * math.sqrt(stiff)
+	local s = d.from or 0
+	local v = read(d.speed, s)
+	local sink, sinkV, nod, nodV = 0, 0, 0, 0
+	local roll = 0
+	local before = on(w, s)
+	local frames = math.ceil(d.time * CardDrive.FPS) + 2
+	for frame = -29, frames do
+		local g, push = vector.zero, 0
+		for _ = 1, SUB do
+			local _, t = on(w, s)
+			local _, t0 = on(w, s - 3)
+			local _, t1 = on(w, s + 3)
+			local up = vector.cross(t, side)
+			local bend = vector.dot(t1 - t0, up) / 6 -- (the road curling up in front: pressed into it)
+			push = math.clamp((read(d.speed, s) - v) * 5, -(d.brake or 44), d.power or 60)
+			v += (push - GRAVITY * t.y * 0.45) * dt
+			if frame > 0 then
+				s += v * dt
+				roll += v * dt / car.r
+			end
+			local weigh = v * v * bend + GRAVITY * (up.y - 1)
+			sinkV += (weigh * 0.32 - sink * stiff - sinkV * damp) * dt
+			sink = math.clamp(sink + sinkV * dt, -0.4, 0.55)
+			nodV += (-push * 0.05 - v * v * vector.dot(t1 - 2 * t + t0, up) * 0.02 - nod * stiff * 0.8 - nodV * damp * 0.8) * dt
+			nod = math.clamp(nod + nodV * dt, -0.05, 0.05)
+			g = up
+		end
+		if frame < 1 then
+			before = on(w, s)
+			continue
+		end
+		-- (It stands on its two axles, not on the point between them.)
+		local a, b = on(w, s + car.front), on(w, s + car.back)
+		local z = spun(unit(a - b), side, nod)
+		local y = vector.cross(z, side)
+		local p = (a + b) / 2 - z * ((car.front + car.back) / 2)
+		local jig = noise(s * 0.23, 3) * (d.bumps or 0)
+		p -= y * (sink - jig)
+		local hang = { -sink, -sink, -sink, -sink }
+		for k, h in hang do
+			hang[k] = math.clamp(h, -0.4, DROOP)
+		end
+		table.insert(out, { p = p, x = side, y = y, z = z, v = (on(w, s) - before) * CardDrive.FPS, s = s, speed = v, turn = roll, steer = 0, drop = hang, slip = 0, air = false, hit = 0, push = push, g = g })
+		before = on(w, s)
+		rest()
+	end
+end
+
 -- ---- Cameras -------------------------------------------------------------------------------------
 -- Each shot is one camera, for `time` seconds:
 --   "arm"    on a car running alongside: `at` (left, up, ahead of the car, along the road) gliding to
@@ -509,7 +600,7 @@ export type View = { p: vector, a: vector, fov: number, tilt: number }
 
 export type Film = { car: { Frame }, view: { View }, shot: { number }, time: number, cuts: { number } }
 
-local function near(from: vector, to: vector, rate: number): vector
+local function ease(from: vector, to: vector, rate: number): vector
 	return from + (to - from) * (1 - math.exp(-rate / CardDrive.FPS))
 end
 
@@ -540,6 +631,7 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 			local o1, o2, o3 = at[1] + (to[1] - at[1]) * e, at[2] + (to[2] - at[2]) * e, at[3] + (to[3] - at[3]) * e
 			local tt = n / CardDrive.FPS
 			local lean = 0
+			local over: vector? = nil
 			if d.kind == "air" and q.kind == "arm" and f.g then
 				-- (Flying alongside, the camera banks into the turns too, about half as far.)
 				lean = math.atan2(vector.dot(f.g, leftOf(unit(f.v))), math.max(f.g.y, 1))
@@ -552,18 +644,25 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 				-- (Bolted on: it buzzes with the car instead of swaying.)
 				pos += vector.create(noise(tt * 41, 1), noise(tt * 47, 2), noise(tt * 37, 3)) * (0.018 * sh)
 				want = target(n + math.floor((q.lead or 0) * CardDrive.FPS))
-				aim = if fresh then want else near(aim, want, 60)
+				aim = if fresh then want else ease(aim, want, 60)
 			elseif q.kind == "stand" then
 				local p, t = on(w, (q.s or 0) + o3)
 				pos = p + leftOf(t) * o1 + UP * o2
 				want = target(n + math.floor(((q.lead or 0) - 0.05) * CardDrive.FPS))
-				aim = if fresh then want else near(aim, want, 16 * lag)
+				aim = if fresh then want else ease(aim, want, 16 * lag)
+			elseif d.kind == "cling" then
+				-- (Beside it, wherever the road takes it, half turning over with it.)
+				local spotAt = f.p + f.x * o1 + f.y * o2 + f.z * o3
+				pos = if fresh then spotAt else ease(pos + f.v / CardDrive.FPS, spotAt, 7 * lag)
+				want = target(n + math.floor((q.lead or 0) * CardDrive.FPS))
+				aim = if fresh then want else ease(aim + f.v / CardDrive.FPS, want, 9 * lag)
+				over = f.y
 			else
 				-- (The camera car keeps to the road's own line, so every slide and lean of the car
 				-- shows against it.)
 				local _, t = on(w, f.s + 6)
 				local flat = if d.kind == "air" then unit(vector.create(f.v.x, f.v.y * 0.6, f.v.z)) else t
-				dir = if fresh then flat else unit(near(dir, flat, 5 * lag))
+				dir = if fresh then flat else unit(ease(dir, flat, 5 * lag))
 				local l = leftOf(dir)
 				local c = f.p
 				local y = if d.kind == "air" then c.y else math.max(on(w, f.s).y, on(w, f.s + o3).y)
@@ -573,12 +672,23 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 					pos = spotAt
 				else
 					-- (Carried along with the car, so only what changes lags.)
-					pos = near(pos + f.v / CardDrive.FPS, spotAt, 7 * lag)
+					pos = ease(pos + f.v / CardDrive.FPS, spotAt, 7 * lag)
 				end
 				want = target(n + math.floor((q.lead or 0) * CardDrive.FPS))
-				aim = if fresh then want else near(aim + f.v / CardDrive.FPS, want, 9 * lag)
+				aim = if fresh then want else ease(aim + f.v / CardDrive.FPS, want, 9 * lag)
 			end
 			local reach = vector.magnitude(aim - pos)
+			if over then
+				local fwd = unit(aim - pos)
+				local right = unit(vector.cross(fwd, UP))
+				local full = math.atan2(-vector.dot(over, right), vector.dot(over, vector.cross(right, fwd)))
+				-- (The long way round is never taken: from one frame to the next it turns a little.)
+				if not fresh then
+					full = heel + (full - heel + math.pi) % (math.pi * 2) - math.pi
+				end
+				heel = full
+				lean = full * (q.heel or 0.5)
+			end
 			local hand = if q.kind == "mount" then 0 else sh * reach * 0.0045
 			local jolt = f.hit * 0.16 * (if q.kind == "stand" then 0.25 else 1) * math.sin(tt * 52)
 			local wob = vector.create(noise(tt * 3.1, 4), noise(tt * 3.7, 9) + 0.4 * noise(tt * 11, 6), noise(tt * 2.9, 14)) * hand + UP * jolt
@@ -599,12 +709,35 @@ function CardDrive.shoot(car: Car, d: Drive, shots: { Shot }, rest: (() -> ())?)
 	local pause = rest or function() end
 	if d.kind == "air" then
 		fly(car, d, out.car, pause)
+	elseif d.kind == "cling" then
+		cling(car, d, out.car, pause)
 	else
 		drive(car, d, out.car, pause)
 	end
 	film(d, shots, out.car, out.view, out.shot, out.cuts, pause)
 	out.time = #out.view / CardDrive.FPS
 	return out
+end
+
+-- A film of several drives, one after another, as one: `legs` are { drive, shots } each, in the same
+-- set. (A leg's cars match its views one for one, and a cut always falls between two.)
+export type Leg = { drive: Drive, shots: { Shot } }
+function CardDrive.film(car: Car, legs: { Leg }, rest: (() -> ())?): Film
+	local all: Film = { car = {}, view = {}, shot = {}, time = 0, cuts = {} }
+	for _, q in legs do
+		local one = CardDrive.shoot(car, q.drive, q.shots, rest)
+		local shots = #all.cuts
+		for i, v in one.view do
+			table.insert(all.car, one.car[math.min(i, #one.car)])
+			table.insert(all.view, v)
+			table.insert(all.shot, shots + one.shot[i])
+		end
+		for _, c in one.cuts do
+			table.insert(all.cuts, all.time + c)
+		end
+		all.time += one.time
+	end
+	return all
 end
 
 -- The film's two frames either side of `t` seconds in (it goes round), and how far between them it

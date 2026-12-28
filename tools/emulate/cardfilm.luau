@@ -103,7 +103,7 @@ local Films = emu.require(SH.CardFilms)
 local CardFilm = emu.require(client.CardFilm)
 local data = emu.require(SH.Game.data)
 for id in string.gmatch(process.env.IDS or "station13", "[^,]+") do
-	local f = Films.FILMS[id]
+	local f = Films.get(id)
 	local def
 	for _, c in data.CARS do
 		if c.id == f.car then
@@ -115,7 +115,7 @@ for id in string.gmatch(process.env.IDS or "station13", "[^,]+") do
 	m0.Parent = shelf
 	local model = Thumb.carModel(f.car, { color = def.colors[1] })
 	local rig = CardFilm.rig(model, f.car)
-	local film = Drive.shoot(rig.car, f.drive, f.shots)
+	local film = Drive.film(rig.car, Films.legs(f))
 	local parts, lights = {}, {}
 	local t0 = os.clock()
 	local sections, cars = f.set()
