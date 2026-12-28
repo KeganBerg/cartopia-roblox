@@ -221,7 +221,7 @@ return function(Films: any): { [string]: () -> any }
 				table.insert(list, section(out))
 				return list
 			end,
-			look = indoor("#7f7a8c", "#14141f", 110, 460, { exposure = -0.1 }),
+			look = indoor("#7f7a8c", "#14141f", 110, 460, { exposure = -0.1, early = 1.4 }),
 		}
 	end
 
@@ -301,7 +301,7 @@ return function(Films: any): { [string]: () -> any }
 				table.insert(list, section(out))
 				return list
 			end,
-			look = night({ sunDir = { -0.5, 0.6, -0.6 }, fogStart = 300, fogEnd = 1900, ambient = "#66719c" }),
+			look = night({ moon = 0.8, sunDir = { -0.5, 0.6, -0.6 }, fogStart = 300, fogEnd = 1900, ambient = "#66719c" }),
 		}
 	end
 
@@ -320,7 +320,7 @@ return function(Films: any): { [string]: () -> any }
 		return {
 			id = "circle",
 			car = "starseeker",
-			key = 0.6,
+			key = 3,
 			beam = "#bff6ff",
 			smoke = "#e6d49a",
 			trail = "#9ff2ff",
@@ -402,7 +402,7 @@ return function(Films: any): { [string]: () -> any }
 				end
 				return { section(out) }
 			end,
-			look = night({ moon = 2, ambient = "#6c7cab", fogStart = 400, fogEnd = 5000, sunDir = { -0.6, 0.6, 0.45 } }),
+			look = night({ moon = 2, lift = 0.7, ambient = "#6c7cab", fogStart = 400, fogEnd = 5000, sunDir = { -0.6, 0.6, 0.45 } }),
 		}
 	end
 
@@ -566,7 +566,7 @@ return function(Films: any): { [string]: () -> any }
 				table.insert(list, section(out))
 				return list
 			end,
-			look = night({ sunDir = { 0.5, 0.6, 0.62 }, fogStart = 220, fogEnd = 1200 }),
+			look = night({ lift = 0.3, sunDir = { 0.5, 0.6, 0.62 }, fogStart = 220, fogEnd = 1200 }),
 		}
 	end
 
@@ -690,7 +690,7 @@ return function(Films: any): { [string]: () -> any }
 				Films.sweep(q, PATH, 7)
 				return list
 			end,
-			look = indoor("#6f93bb", "#15304c", 80, 340, { exposure = -0.12 }),
+			look = indoor("#6f93bb", "#15304c", 80, 340, { exposure = -0.3, bloom = 0.2, early = 0, sunPower = 1.4 }),
 		}
 	end
 

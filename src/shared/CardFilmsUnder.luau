@@ -255,7 +255,7 @@ return function(Films: any): { [string]: () -> any }
 				table.insert(list, { x = 0, y = 0, z = 0, yaw = 0, tilt = 0, pieces = out })
 				return list
 			end,
-			look = indoor("#d08a6a", "#5a1d0e", 130, 560, { exposure = 0.15 }),
+			look = indoor("#d08a6a", "#5a1d0e", 130, 560, { exposure = 0.6 }),
 		}
 	end
 

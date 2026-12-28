@@ -34,7 +34,7 @@ const col = (h) => new T.Color(h.startsWith('#') ? h : '#' + h)
 const dark = !!S.beam
 scene.background = col(look.sky ?? look.fog)
 scene.fog = new T.Fog(look.fog, look.fogStart, look.fogEnd)
-renderer.toneMappingExposure = 1.15 * 2 ** (look.exposure ?? 0)
+renderer.toneMappingExposure = 1.15 * 2 ** ((look.exposure ?? 0) + (look.lift ?? 0))
 renderer.domElement.style.filter = 'saturate(' + (1.15 + (look.saturation ?? 0)) + ') contrast(' + (1 + (look.contrast ?? 0) * 0.6) + ')'
 hemi.color = col(look.ambient); hemi.groundColor = col(look.ground ?? look.ambient).multiplyScalar(0.6); hemi.intensity = look.hemi ?? 1.5
 sun.shadow.mapSize.set(2048, 2048)

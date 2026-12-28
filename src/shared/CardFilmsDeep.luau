@@ -55,7 +55,7 @@ return function(Films: any): { [string]: () -> any }
 				end)
 				return list
 			end,
-			look = indoor("#7a6f52", "#2c2616", 90, 380, { exposure = -0.05 }),
+			look = indoor("#7a6f52", "#2c2616", 90, 380, { exposure = 0.1, early = 0.6 }),
 		}
 	end
 
@@ -107,7 +107,7 @@ return function(Films: any): { [string]: () -> any }
 				end
 				return list
 			end,
-			look = indoor("#7a6455", "#1b120d", 80, 330),
+			look = indoor("#a08672", "#1b120d", 80, 330, { exposure = 0.5, early = 1 }),
 		}
 	end
 
@@ -260,7 +260,10 @@ return function(Films: any): { [string]: () -> any }
 				local list = {}
 				Films.spots(list, Town.spots(), F.X, F.Y, F.Z, function(a, b, s)
 					return s.kind == "floor" or s.kind == "ground" or a > -560 and a < 210 and b > -460 and b < 160
-				end, worth)
+				end, function(p: any): boolean
+					-- (Not the square sea rocks: down at the road they look like plain boxes.)
+					return p.n ~= "SeaRock" and worth(p)
+				end)
 				return list
 			end,
 			look = indoor("#4f8fa0", "#0f3e52", 70, 420, { exposure = 0.1 }),

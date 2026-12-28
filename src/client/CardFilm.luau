@@ -228,10 +228,12 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turn
 					e.Rate = if low then 16 else 34
 				else
 					e.Texture = SMOKE
-					e.Color = ColorSequence.new(hex(film.smoke))
+					-- (Thinner and greyer by night, or the lamps turn it into a white wall.)
+					local night = film.look.night
+					e.Color = ColorSequence.new(if night then hex(film.smoke):Lerp(Color3.new(0, 0, 0), 0.5) else hex(film.smoke))
 					e.LightInfluence = 1
 					e.Size = NumberSequence.new(2, 11)
-					e.Transparency = fade(0.55)
+					e.Transparency = fade(if night then 0.7 else 0.55)
 					e.Speed = NumberRange.new(4, 10)
 					e.SpreadAngle = Vector2.new(24, 24)
 					e.Rotation = NumberRange.new(0, 360)
@@ -522,6 +524,8 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 
 	local function light()
 		local look = def.look
+		-- (Opened up a little while its lamps are still down, so it's as bright then as after.)
+		Lighting.ExposureCompensation += look.lift + look.early * (1 - math.max(shown, 0))
 		if look.phase then
 			-- Its own hour, with the sun where the film wants it.
 			local d = look.sunDir
@@ -531,7 +535,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			-- the sky and everything under it go black: see DayNight.)
 			Lighting.ClockTime = 12 - low
 			Lighting.Brightness *= look.moon
-			if look.moon > 1 then
+			if look.night then
 				-- (And a softer glow than the town's by night, or a white car's a blur.)
 				Lighting.Ambient = Lighting.Ambient:Lerp(Color3.new(1, 1, 1), 0.12)
 				Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(Color3.new(1, 1, 1), 0.12)

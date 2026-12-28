@@ -70,17 +70,22 @@ end
 -- roof (its set throws no shadows, only the car does), by night the moon's a bit stronger than the
 -- game's own, and either is there from the first frame. The lamps only add their pools of colour.
 --   sun, sunPower, sunDir: the light that's always there; moon: how much stronger than the game's
---   lamps: how much of their own brightness the set's lamps and the crew's have
+--   lift: how far the whole picture's opened up, in stops; early: and how much more till the lamps
+--   have swelled up; lamps: how much of their own brightness the set's lamps and the crew's have
 function CardFilms.lit(look: { [string]: any })
 	if look.done then
 		return
 	end
 	look.done = true
+	look.lift = look.lift or 0
 	if look.phase then
+		look.early = look.early or 0
 		look.lamps = look.lamps or 0.55
-		look.moon = look.moon or (if look.phase > 0.35 and look.phase < 0.65 then 1.35 else 1)
+		look.night = look.phase > 0.35 and look.phase < 0.65
+		look.moon = look.moon or (if look.night then 1.35 else 1)
 		return
 	end
+	look.early = look.early or 0.4
 	look.lamps = look.lamps or 0.45
 	look.sun = look.sun or "#ffefdc"
 	look.sunPower = look.sunPower or 2
