@@ -285,6 +285,16 @@ local function vaultDoor(parent: Instance, mid: CFrame, r: number, hx: number): 
 	end
 	local dial = part(m, "Dial", "Cylinder", Vector3.new(0.3, 1.1, 1.1), mid * CFrame.new(r * 0.5, r * 0.45, 0.72) * disc, "#263238", Enum.Material.Metal)
 	part(m, "DialMark", "Block", Vector3.new(0.08, 0.4, 0.06), dial.CFrame * CFrame.Angles(0, -HALF_PI, 0) * CFrame.new(0, 0.3, -0.16), GOLD, Enum.Material.Metal)
+	-- Its inside, seen once it swings open: the gearbox in the middle and the locking bars out to
+	-- the bolts round the rim, over a dark plate.
+	part(m, "BackPlate", "Cylinder", Vector3.new(0.1, r * 2 - 0.9, r * 2 - 0.9), mid * CFrame.new(0, 0, -0.58) * disc, STEEL_D, Enum.Material.Metal)
+	for k = 0, 7 do
+		local arm = mid * CFrame.Angles(0, 0, k * math.pi / 4)
+		part(m, "LockBar", "Block", Vector3.new(0.42, r - 1.5, 0.3), arm * CFrame.new(0, (r - 1.5) / 2 + 0.7, -0.76), "#cfd8dc", Enum.Material.Metal)
+		part(m, "LockGuide", "Block", Vector3.new(0.9, 0.4, 0.42), arm * CFrame.new(0, r * 0.68, -0.8), "#90a0a8", Enum.Material.Metal)
+	end
+	part(m, "Gearbox", "Cylinder", Vector3.new(0.5, 2.6, 2.6), mid * CFrame.new(0, 0, -0.9) * disc, "#90a0a8", Enum.Material.Metal)
+	part(m, "GearCap", "Cylinder", Vector3.new(0.3, 1.2, 1.2), mid * CFrame.new(0, 0, -1.2) * disc, GOLD, Enum.Material.Metal)
 	-- The hinge: two barrels on the door's edge, on a plate.
 	for _, dy in { -2.2, 2.2 } do
 		part(m, "HingeBarrel", "Cylinder", Vector3.new(1.4, 0.7, 0.7), mid * CFrame.new(hx, dy, 0.2) * CFrame.Angles(0, 0, HALF_PI), STEEL_D, Enum.Material.Metal)
