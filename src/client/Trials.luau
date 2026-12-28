@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local TrialRoutes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrialRoutes")) :: any
 local LapCount = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LapCount"))
 local Ui = require(script.Parent.Ui)
+local Motion = require(script.Parent.Motion) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Juice = require(script.Parent.Juice)
 local RouteGuide = require(script.Parent.RouteGuide)
@@ -538,7 +539,7 @@ local function showCard(e: any)
 	}, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#2a3d6b", "#14213d").Parent = face
 	Ui.text({ Text = `{if e.race then "🏁" else "⏱"} {string.upper(r.name)}`, TextSize = 22, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 26), TextColor3 = Color3.fromHex(r.color), Stroke = 1.5, Parent = face })
-	Ui.text({ Text = TrialRoutes.format(e.ms), TextSize = 64, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 68), Stroke = 3, Shadow = 5, Parent = face })
+	local head = Ui.text({ Text = TrialRoutes.format(e.ms), TextSize = 64, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 68), Stroke = 3, Shadow = 5, Parent = face })
 	-- (The street race with nobody else in it: a time, not a place.)
 	local solo = e.race and e.of == 1 and TrialRoutes.get(e.route) ~= nil
 	local line = if e.race and not solo
@@ -564,6 +565,8 @@ local function showCard(e: any)
 	boardColumn(boards, if e.race and not e.allTime then "TODAY'S BEST" else "ALL TIME", e.all or {}, 216)
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(150, 40), Parent = face }, "OK", "green", closeCard)
 	card = shadow
+	Motion.pop(shadow)
+	;(require(script.Parent.WinScreen) :: any).reveal(face, { head = { head } })
 	local mine = shadow
 	task.delay(20, function()
 		if card == mine then
@@ -727,6 +730,7 @@ end
 -- (tools/emulate/trials.luau feeds events straight in, for previews; _step moves the guide.)
 Trials._step = RouteGuide.step
 Trials._event = onEvent
+Trials._card = showCard
 Trials._watch = watchGates
 
 function Trials.start()

@@ -73,6 +73,9 @@ end
 
 local function charWidth(ch, face)
 	local cp = utf8.codepoint(ch)
+	if cp == 0xA0 then
+		ch = " " -- (a no-break space: client/FuelPic)
+	end
 	if cp == 0xFE0F or cp == 0x200D or (cp >= 0x1F3FB and cp <= 0x1F3FF) then
 		return 0
 	end

@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Prefs = require(script.Parent.Prefs)
 local Ui = require(script.Parent.Ui)
+local FuelPic = require(script.Parent.FuelPic)
 local Translate = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Translate"))
 
 local Lang = {}
@@ -144,7 +145,8 @@ local function drawable(text: string): string
 end
 Lang.drawable = drawable
 
-local function doText(t: TextLabel | TextButton | TextBox)
+local doText: (TextLabel | TextButton | TextBox) -> ()
+function doText(t: TextLabel | TextButton | TextBox)
 	if t:IsA("TextBox") then
 		local now = t.PlaceholderText
 		if placeWrote[t] ~= now then
@@ -172,6 +174,10 @@ local function doText(t: TextLabel | TextButton | TextBox)
 	if not skipped(t) then
 		to = nodots(to)
 	end
+	-- (Last, on the words as they'll be drawn: the ⛽ becomes the game's own fuel pump.)
+	to = FuelPic.words(t, to, function()
+		doText(t)
+	end)
 	wrote[t] = to
 	if t.Text ~= to then
 		t.Text = to
@@ -193,7 +199,7 @@ local function hook(d: Instance)
 			doText(t)
 		end)
 	end
-	if dict or string.find(t.Text, "\xF0\x9F\x9B\x9E", 1, true) or string.find(t.Text, "\xC2\xB7", 1, true) or string.find(t.Text, "🪙", 1, true) or string.find(t.Text, "+$", 1, true) then
+	if dict or string.find(t.Text, "\xF0\x9F\x9B\x9E", 1, true) or string.find(t.Text, "\xC2\xB7", 1, true) or string.find(t.Text, "🪙", 1, true) or string.find(t.Text, "⛽", 1, true) or string.find(t.Text, "+$", 1, true) then
 		doText(t)
 	end
 end
@@ -227,7 +233,7 @@ end
 function Lang.sweep(root: Instance)
 	for _, d in root:GetDescendants() do
 		hook(d)
-		if hooked[d] and (dict or string.find((d :: any).Text, "\xC2\xB7", 1, true) or string.find((d :: any).Text, "🪙", 1, true) or string.find((d :: any).Text, "+$", 1, true)) then
+		if hooked[d] and (dict or string.find((d :: any).Text, "\xC2\xB7", 1, true) or string.find((d :: any).Text, "🪙", 1, true) or string.find((d :: any).Text, "⛽", 1, true) or string.find((d :: any).Text, "+$", 1, true)) then
 			doText(d :: any)
 		end
 	end
