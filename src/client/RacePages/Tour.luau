@@ -111,7 +111,7 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 		local r = TourRivals.tour(game, race)
 		local beat = open and race < won
 		local nextOne = open and race == won
-		local row = Ui.new("Frame", { Name = `Race{i + 1}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -less), BackgroundColor3 = if nextOne then Color3.fromHex("#fff8e1") elseif r.boss then Color3.fromHex("#f3e5f5") else Ui.WHITE, BackgroundTransparency = if beat or nextOne then 0 else 0.4, Parent = rows }, {
+		local row = Ui.new("Frame", { Name = `Race{i + 1}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -less), BackgroundColor3 = if nextOne then Ui.GILT elseif r.boss then Color3.fromHex("#f3e5f5") else Ui.WHITE, BackgroundTransparency = if beat or nextOne then 0 else 0.4, Parent = rows }, {
 			Ui.corner(14),
 			Ui.stroke(if nextOne then 3 else 2, if nextOne then Color3.fromHex("#ffb300") elseif r.boss then PURPLE else Ui.EDGE),
 		})

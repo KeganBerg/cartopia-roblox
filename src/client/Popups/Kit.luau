@@ -22,7 +22,7 @@ local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures
 local Kit = {}
 
 local LINE = Ui.LINE
-Kit.PANEL = Color3.fromHex("#fffaf0")
+Kit.PANEL = Ui.WHITE
 Kit.ORANGE = Color3.fromHex("#ff8a00")
 Kit.GOLD = Color3.fromHex("#ffca28")
 Kit.SUB = Color3.fromHex("#546e7a")
@@ -291,7 +291,7 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 	end
 	if rays then
 		-- One soft picture (tools/auratex "rays"): turning bars had hard, stepping edges.
-		local spin = Ui.new("ImageLabel", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(1100, 1100), BackgroundTransparency = 1, ImageColor3 = Color3.fromHex("#ffecb3"), ImageTransparency = 0.86, Parent = o })
+		local spin = Ui.new("ImageLabel", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(1100, 1100), BackgroundTransparency = 1, ImageColor3 = Color3.fromHex("#ffd54a"), ImageTransparency = 0.86, Parent = o })
 		spin:SetAttribute("Key", "auratex:rays")
 		Pictures.set(spin, "Image", AuraTextures.rays.id)
 		pcall(function()
@@ -301,7 +301,7 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 	return o
 end
 
--- The splash card (.lvl / .prize): the web's cream panel with a navy outline, a gold ring inside
+-- The splash card (.lvl / .prize): a white panel with a navy outline, a gold ring inside
 -- it and a drop shadow. Centred in the overlay; size it with the returned shadow.
 function Kit.card(overlay: Instance, w: number, h: number, yOffset: number?): (Frame, TextButton)
 	local shadow, face = Ui.shadowed({
