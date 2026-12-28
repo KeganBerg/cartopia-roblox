@@ -34,10 +34,26 @@ function TrophyReveal.open(ctx: any, arg: any?): Instance
 	local data = a.data or (require(script.Parent.Events) :: any).data or {}
 	local index = a.index or (data.reveal or {})[1] or 1
 	local tr = (data.trophies or {})[index] or { k = "inferno", g = 1, p = 0 }
-	local overlay, _, body = Ui.panel(ctx.gui, "Trophy won!", { width = 640, height = 600, onClose = ctx.close })
+	local TALL = 600
+	local overlay, sheet, body = Ui.panel(ctx.gui, "Trophy won!", { width = 640, height = TALL, onClose = ctx.close })
+	-- The trophy, its name and its gems are laid out at one size and shrunk together to the room over
+	-- the buttons: on a phone the panel's shorter, and the gems were behind SHOW IT OFF.
+	local WON_H, BUTTONS_H = 418, 64 + 8 + 6
+	local won = Ui.new("Frame", { Name = "Won", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(600, WON_H), BackgroundTransparency = 1, Parent = body })
+	local wonScale = Ui.new("UIScale", { Name = "Fit", Parent = won })
+	local function fit()
+		local screen = ctx.gui.Size.Y.Offset
+		local tall = if screen > 0 then screen + (sheet.Parent :: Frame).Size.Y.Offset else TALL
+		wonScale.Scale = math.clamp((math.min(TALL, tall) - Ui.PANEL_CHROME - BUTTONS_H) / WON_H, 0.5, 1)
+	end
+	fit()
+	local resized = ctx.gui:GetPropertyChangedSignal("Size"):Connect(fit)
+	overlay.Destroying:Connect(function()
+		resized:Disconnect()
+	end)
 	local light = TrophyPic.colors(tr.k)
 	-- Rays: soft wedges of the element's colour turning slowly behind the trophy.
-	local rays = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 150), Size = UDim2.fromOffset(330, 330), BackgroundTransparency = 1, Parent = body })
+	local rays = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 150), Size = UDim2.fromOffset(330, 330), BackgroundTransparency = 1, Parent = won })
 	for i = 1, 8 do
 		Ui.new("Frame", { Name = `Ray{i}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 44, 1, 0), Rotation = i * 22.5, BackgroundColor3 = Color3.fromHex(light), BackgroundTransparency = 0.55, Parent = rays }, {
 			Ui.round(),
@@ -47,12 +63,12 @@ function TrophyReveal.open(ctx: any, arg: any?): Instance
 	Motion.loop(rays, function(t: number)
 		rays.Rotation = t * 12
 	end)
-	local pic = TrophyPic.draw(body, tr.k, tr.g, 250, UDim2.new(0.5, 0, 0, 150), { z = 4 })
+	local pic = TrophyPic.draw(won, tr.k, tr.g, 250, UDim2.new(0.5, 0, 0, 150), { z = 4 })
 	local name, gems = about(tr)
-	Ui.text({ Name = "Trophy", Text = string.upper(Defs.trophyName(tr.k, tr.g)), TextSize = 36, TextColor3 = Color3.fromHex(light), Stroke = 3, StrokeColor = INK, Shadow = 3, Position = UDim2.fromOffset(0, 290), Size = UDim2.new(1, 0, 0, 44), ZIndex = 5, Parent = body })
-	Ui.text({ Name = "Place", Text = if (tr.p or 0) > 0 then `#{tr.p} in {name}` else name, TextSize = 24, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 336), Size = UDim2.new(1, 0, 0, 32), ZIndex = 5, Parent = body })
+	Ui.text({ Name = "Trophy", Text = string.upper(Defs.trophyName(tr.k, tr.g)), TextSize = 36, TextColor3 = Color3.fromHex(light), Stroke = 3, StrokeColor = INK, Shadow = 3, Position = UDim2.fromOffset(0, 290), Size = UDim2.new(1, 0, 0, 44), ZIndex = 5, Parent = won })
+	Ui.text({ Name = "Place", Text = if (tr.p or 0) > 0 then `#{tr.p} in {name}` else name, TextSize = 24, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 336), Size = UDim2.new(1, 0, 0, 32), ZIndex = 5, Parent = won })
 	if gems > 0 then
-		local row = Ui.new("Frame", { Name = "Gems", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 374), Size = UDim2.fromOffset(180, 40), BackgroundTransparency = 1, Parent = body })
+		local row = Ui.new("Frame", { Name = "Gems", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 374), Size = UDim2.fromOffset(180, 40), BackgroundTransparency = 1, Parent = won })
 		RewardPic.draw("bucks", "💎", row, 36, UDim2.new(0, 40, 0.5, 0), 5)
 		Ui.text({ Text = `+{Ui.commas(gems)}`, TextSize = 30, TextColor3 = Color3.fromHex("#1565c0"), Stroke = 2, StrokeColor = Ui.WHITE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(64, 0), Size = UDim2.new(1, -64, 1, 0), ZIndex = 5, Parent = row })
 	end

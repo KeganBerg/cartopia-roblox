@@ -12,6 +12,7 @@ local files = {
 	"./maphints",
 	"./foundareas",
 	"./worldroute",
+	"./routeline",
 	"./racecourse",
 	"./fathom", "./fathomend", "./past", "./pastcase", "./pastmarks", "./pastcards",
 	"./shapeswait", "./sandglass", "./joinsample", "./desertquests",
