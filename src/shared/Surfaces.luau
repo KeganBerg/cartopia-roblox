@@ -5,7 +5,7 @@
 --
 -- Places take them on one at a time (client/Farmland: a spot with `surf`), 1955's Main Street first.
 
-local SurfaceSet = require(script.Parent.SurfaceSet)
+local SurfaceSet = require("./SurfaceSet")
 
 local Surfaces = {}
 
