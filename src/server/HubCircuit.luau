@@ -75,6 +75,9 @@ function HubCircuit.start(remotes: Instance, world: Instance, place: Placer, bus
 		return out
 	end
 	local lastWarp: { [number]: number } = {}
+	-- Who pressed LEAVE RACE on free laps and is still on the track in their car.
+	local resting: { [number]: boolean } = {}
+	local laps = Raceway.laps(HC)
 	local function arrive(player: Player, spot: Spot, grid: boolean): boolean
 		local t = os.clock()
 		if lastWarp[player.UserId] and t - lastWarp[player.UserId] < 3 then
@@ -84,6 +87,8 @@ function HubCircuit.start(remotes: Instance, world: Instance, place: Placer, bus
 		local at = Vector3.new(spot.x, HC.TOP, spot.z)
 		local ok = place(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz)))
 		if ok then
+			resting[player.UserId] = nil
+			Raceway.leave(laps, player.UserId)
 			remote:FireClient(player, { op = "arrive", grid = grid })
 		end
 		return ok
@@ -103,10 +108,7 @@ function HubCircuit.start(remotes: Instance, world: Instance, place: Placer, bus
 
 	-- Free laps: the Raceway's lap timing on this layout, its own board.
 	local folder = api.folder
-	local laps = Raceway.laps(HC)
 	local record, board = Raceway.lapBoard(folder, "HubCircuitLap_v1", remote)
-	-- Who pressed LEAVE RACE on free laps and is still on the track in their car.
-	local resting: { [number]: boolean } = {}
 	remote.OnServerEvent:Connect(function(player: Player, op: any)
 		if op == "travel" then
 			api.travel(player)

@@ -40,6 +40,7 @@ export type Laps = {
 	points: { any }, -- one lap's checkpoints; the last is the line
 	min: number, -- the quickest real lap (s)
 	players: { [number]: { x: number, z: number, at: number, next: number, lapAt: number? } },
+	after: { [number]: boolean }, -- who raced here and hasn't left the track since: no lap clock
 }
 
 -- track: the lap's layout (shared/Raceway by default; the Hub Circuit's laps use shared/HubCircuit):
@@ -47,7 +48,7 @@ export type Laps = {
 -- world coordinates.
 function Raceway.laps(track: any?): Laps
 	local T = track or R
-	return { track = T, points = T.checkpoints(1), min = T.minLap(), players = {} }
+	return { track = T, points = T.checkpoints(1), min = T.minLap(), players = {}, after = {} }
 end
 
 -- One look at a player's car. busy: in a Grand Prix or a time trial (no lap timing then).
@@ -62,7 +63,14 @@ function Raceway.tick(self: Laps, userId: number, wx: number, wz: number, drivin
 	end
 	local p = self.players[userId]
 	local d = T.nearest(x, z)
-	if not driving or busy or d > Raceway.AWAY then
+	-- After a race here the car rolls on over the line: the lap clock doesn't start then, as if the
+	-- race were still on (Kegan, 2026-12-28), till they've driven off, got out or come back in.
+	if not driving or d > Raceway.AWAY then
+		self.after[userId] = nil
+	elseif busy then
+		self.after[userId] = true
+	end
+	if not driving or busy or d > Raceway.AWAY or self.after[userId] then
 		if p then
 			self.players[userId] = nil
 			if p.lapAt then
@@ -120,6 +128,7 @@ end
 
 function Raceway.leave(self: Laps, userId: number)
 	self.players[userId] = nil
+	self.after[userId] = nil
 end
 
 -- A free grid slot for a car coming to the Grand Prix: the first slot with no car within 8 studs
@@ -495,6 +504,8 @@ function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: 
 		return out
 	end
 	local lastWarp: { [number]: number } = {}
+	-- Who pressed LEAVE RACE on free laps and is still on the track in their car.
+	local resting: { [number]: boolean } = {}
 	local function arrive(player: Player, spot: any, grid: boolean): boolean
 		local t = os.clock()
 		if lastWarp[player.UserId] and t - lastWarp[player.UserId] < 3 then
@@ -504,6 +515,8 @@ function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: 
 		local at = Vector3.new(spot.x, R.FLOOR_Y, spot.z)
 		local ok = place(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz)))
 		if ok then
+			resting[player.UserId] = nil
+			Raceway.leave(laps, player.UserId)
 			remote:FireClient(player, { op = "arrive", grid = grid })
 		end
 		return ok
@@ -523,8 +536,6 @@ function Raceway.start(remotes: Instance, world: Instance, place: Placer, busy: 
 	end
 	api.folder = folder
 
-	-- Who pressed LEAVE RACE on free laps and is still on the track in their car.
-	local resting: { [number]: boolean } = {}
 	remote.OnServerEvent:Connect(function(player: Player, op: any)
 		if op == "travel" then
 			api.travel(player)
