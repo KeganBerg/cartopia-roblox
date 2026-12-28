@@ -56,6 +56,7 @@ local WRECKAGE = 9 -- level 8: burning pieces coming down
 local DOOR_W, DOOR_H = 640, 420
 local SECTIONS = 5
 local SECTION_H = DOOR_H / SECTIONS
+local ROWS = { 0, 1, 2, 1, 3 } -- its windows on top, the handle at the bottom
 local STEEL = Color3.fromHex("#93a1c4")
 local LAMP_X, LAMP_Y = 418, -112 -- the lamps' glass, from the doorway's middle
 local SIGN_Y = -256 -- the sign board over the door
@@ -115,7 +116,7 @@ end
 
 -- Fetches the show's pictures ahead of time (the Lucky Roll menu opening), so the garage is there
 -- whole on a player's first big roll instead of coming in piece by piece.
-local PICTURES = { "garagewall", "garagepanel", "garageroom", "garagedent", "garagebits", "garagecrack", "stormpuff", "glow", "spark", "bolt", "arc", "towerbeam" }
+local PICTURES = { "garagewall", "garagepanel", "garagetorn", "garageroom", "garagerails", "garagewreck", "garagespill", "garagemark", "garagedent", "garagebits", "garagecrack", "stormpuff", "glow", "spark", "bolt", "arc", "towerbeam" }
 local fetched = false
 function RollShow.preload()
 	if fetched or not Pictures.onClient then
@@ -213,20 +214,26 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 		local sky = Ui.new("Frame", { Name = "Sky", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#070914"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1, Parent = s.back }) :: Frame
 		local room = pic("garageroom", garage, 1)
 		local roomGlow = pic("glow", garage, 1)
-		-- The light behind the door: it shows wherever the door doesn't cover.
+		-- The light behind the door: it shows through the windows and wherever the door doesn't cover.
 		local light = Ui.new("Frame", { Name = "Light", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Visible = false, ZIndex = 2, Parent = garage }) :: Frame
-		local half = Vector2.new(512, 136)
-		-- The door, in halves (each section's left and right), and the same halves flying.
+		-- The door's sections (garagepanel: a row each, 1024 x 136), and the same torn in halves, flying.
 		local door: { ImageLabel } = {}
 		local flying: { ImageLabel } = {}
-		for i = 1, SECTIONS * 2 do
-			door[i] = pic("garagepanel", garage, 3, half)
-			door[i].ImageRectOffset = Vector2.new((i - 1) % 2 * 512, 0)
-			if blast then
-				flying[i] = pic("garagepanel", front, 2, half)
-				flying[i].ImageRectOffset = door[i].ImageRectOffset
+		for j = 1, SECTIONS do
+			local row = ROWS[j] * 136
+			door[j] = pic("garagepanel", garage, 3, Vector2.new(1024, 134))
+			door[j].ImageRectOffset = Vector2.new(0, row)
+			for side = 0, if blast then 1 else -1 do
+				local f = pic("garagetorn", front, 2, Vector2.new(512, 134))
+				f.ImageRectOffset = Vector2.new(side * 512, row)
+				table.insert(flying, f)
 			end
 		end
+		-- Light leaking out of the joints between them.
+		local leaks = pics("glow", SECTIONS - 1, garage, 4)
+		-- The rails it ran on and its roller; wrenched off the wall once it has burst.
+		local rails = pic("garagerails", garage, 2)
+		local wrecked = if blast then pic("garagewreck", garage, 4) else nil
 		-- A dent for each knock after the first, on the section it hit.
 		local dents = pics("garagedent", math.min(level - 1, 6), garage, 4)
 		local wall = pic("garagewall", garage, 5)
@@ -236,7 +243,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			lamps[i] = Ui.new("Frame", { Name = "Lamp", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (if i == 1 then -1 else 1) * LAMP_X, 0.5, LAMP_Y), Size = UDim2.fromOffset(24, 76), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, Parent = garage }, { Ui.new("UICorner", { CornerRadius = UDim.new(0, 6) }) }) :: Frame
 		end
 		local lampGlow = pics("glow", 2, garage, 6)
-		local spill = pic("glow", garage, 6) -- the light on the drive outside
+		local spill = pic("garagespill", garage, 6) -- the light on the drive outside
 		local beams = pics("towerbeam", BEAMS[level], garage, 6)
 		local clouds = pics("stormpuff", CLOUDS[level], garage, 7)
 		local smoke = pics("stormpuff", some(SMOKE[level]), garage, 8)
@@ -296,6 +303,8 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			local pale = tint:Lerp(WHITE, 0.3)
 			local here = smooth(seg(t, 0, 0.34))
 			local settle = out(seg(since, 0, 1.1))
+			-- (The breath before it bursts.)
+			local gasp = if blast and level < 7 and shut then smooth(seg(since, -0.13, -0.02)) else 0
 			-- How far the last knock still rings through the door: 1 as it lands, gone in 0.32 s.
 			local last = math.max(0, t - knockAt(step))
 			local jolt = if shut and t >= SHAKE_AT then (1 - clamp01(last / 0.32)) ^ 2 * (0.45 + 0.55 * step / 8) else 0
@@ -308,6 +317,11 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			sky.BackgroundTransparency = 1 - (if level >= 4 then 0.97 else 0.9) * here
 			put(wall, 0, 0, 1280, 960, 0, here, WHITE)
 			put(room, 0, 0, DOOR_W + 4, DOOR_H + 4, 0, if shut then 0 else 1, final:Lerp(WHITE, 0.42))
+			put(rails, 0, 0, DOOR_W, DOOR_H, 0, if shut or wrecked then 0 else 1, final:Lerp(WHITE, 0.6))
+			if wrecked then
+				-- (What's left of it swings on the rails a moment.)
+				put(wrecked, 0, 0, DOOR_W, DOOR_H, if shut then 0 else math.sin(since * 13) * 1.6 * (1 - seg(since, 0, 1.3)) ^ 2, if shut then 0 else 1, final:Lerp(WHITE, 0.6))
+			end
 			put(roomGlow, 0, 30, 1000, 760, 0, if shut then 0 else 0.62 - 0.17 * settle, final:Lerp(WHITE, 0.2))
 			local lit = (1 - hush) * smooth(seg(t, SHAKE_AT - 0.05, SHAKE_AT + 0.1))
 			light.Visible = shut and here > 0.5
@@ -320,7 +334,10 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				lamp.BackgroundColor3 = tint:Lerp(WHITE, 0.45)
 				put(lampGlow[i], (if i == 1 then -1 else 1) * LAMP_X, LAMP_Y + 10, 330, 380, 0, lampOn * here * (0.42 + 0.3 * jolt), tint)
 			end
-			put(spill, 0, 292, if shut then 780 else 1180, if shut then 90 else 250, 0, if shut then lit * (0.25 + 0.45 * charge) else 0.75 - 0.2 * settle, pale)
+			-- (A thin line under the door while it's shut; the whole doorway's light once it's open.)
+			local open = if shut then 0 else out(seg(since, 0, if blast then 0.16 else 0.3))
+			local reach = 46 + 40 * charge + 30 * jolt + 184 * open
+			put(spill, 0, DOOR_H / 2 + 2 + reach / 2, 1280, reach, 0, if shut then lit * (0.3 + 0.35 * charge + 0.2 * jolt) * (1 - gasp) else 0.95 - 0.25 * settle, pale)
 
 			-- ── The door: sections working loose, each knock leaving them further out of line ──
 			local up = if blast then 0 else runUp(seg(since, -0.04, 0.2))
@@ -339,29 +356,29 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				local px = slip * 0.6 + math.sin(t * 61 + j * 1.9) * buzz * 0.5
 				-- (The gaps open from the middle as the whole door bulges.)
 				local py = sectionY(j) + (j - 3) * (1.5 * charge + 3 * jolt) + slip * 0.5 + math.sin(t * 53 + j * 2.6) * buzz * 0.5 - up * (DOOR_H + 30)
-				local r = math.rad(tilt)
 				local grow = 1 + (if (knock(step)) == j then 0.03 * jolt else 0)
 				local shown = if shut or not blast then here else 0
 				if py < -DOOR_H / 2 - 60 then
 					shown = 0
 				end
-				local steel = STEEL:Lerp(tint, 0.12 + 0.2 * jolt):Lerp(Color3.new(0, 0, 0), 0.5 * hush)
-				for side = 0, 1 do
-					local dx = (side - 0.5) * DOOR_W / 2 * grow
-					put(door[j * 2 - 1 + side], px + math.cos(r) * dx, py + math.sin(r) * dx, (DOOR_W / 2 + 1) * grow, SECTION_H * grow, tilt, shown, steel)
+				-- (Just before it bursts the whole door is sucked in: a breath, then the bang.)
+				local size = grow * (1 - 0.035 * gasp)
+				put(door[j], px, py * (1 - 0.035 * gasp), DOOR_W * size, (SECTION_H + 0.5) * size, tilt, shown, STEEL:Lerp(tint, 0.1 + 0.2 * jolt):Lerp(Color3.new(0, 0, 0), 0.5 * hush + 0.25 * gasp))
+				if leaks[j] then
+					put(leaks[j], 0, py + SECTION_H / 2, DOOR_W * 1.08, 26 + 40 * jolt, tilt, if shut then lit * here * (0.16 + 0.5 * charge) * (0.45 + 0.55 * jolt) * (1 - gasp) else 0, pale)
 				end
 			end
 			for i, d in dents do
 				local section, along = knock(i + 1)
 				local k = seg(t, knockAt(i + 1), knockAt(i + 1) + 0.12)
-				local size = (120 + i * 14) * (0.6 + 0.4 * out(k))
-				put(d, along, sectionY(section) + 4, size * 1.35, size * 0.8, scatter(i, 2) * 50 - 25, if shut and k > 0 then 0.85 * k else 0, STEEL:Lerp(tint, 0.3):Lerp(Color3.new(0, 0, 0), 0.5 * hush))
+				local size = (128 + i * 12) * (0.7 + 0.3 * out(k))
+				put(d, along, sectionY(section) + 4, size * 1.25, size * 0.86, scatter(i, 2) * 360, if shut and k > 0 then k * (1 - 0.4 * hush) else 0, WHITE)
 			end
 			-- It goes: the halves come at you, turning, out past the edges of the screen.
 			for i, f in flying do
 				local k = if shut then 0 else clamp01(since / (0.62 + 0.25 * scatter(i, 3)))
 				local side = if i % 2 == 1 then -1 else 1
-				local y0 = sectionY((i + 1) // 2)
+				local y0 = sectionY((i + 1) // 2) -- (left half, right half, section by section)
 				local far = k * (0.55 + 0.45 * k)
 				local size = 1 + 1.5 * k
 				put(f, side * (DOOR_W / 4 + (R * 1.15 + 260) * far), y0 + (y0 * 2.4 + (scatter(i, 5) - 0.6) * 420) * far + 260 * k * k, DOOR_W / 2 * size, SECTION_H * size, side * (30 + 150 * scatter(i, 7)) * k, if k > 0 and k < 1 then 1 - smooth(seg(k, 0.72, 1)) else 0, STEEL:Lerp(final, 0.25))

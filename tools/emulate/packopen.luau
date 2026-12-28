@@ -108,10 +108,49 @@ CASES.one = { head = "Crate opened!", opener = "none", items = { ten[4] }, burst
 -- when they start with b: TIMES=b-0.6,b0.1,b2.
 local RollTex = emu.require(game:GetService("ReplicatedStorage").Shared.AuraTextures)
 local RollShow = emu.require(client.Popups.RollShow)
-for i, l in { { 40, "uncommon", "#3cc85a", "Scoops Truck" }, { 250, "rare", "#2f8bff", "Kitsune" }, { 2500, "epic", "#a64dff", "Gullwing" }, { 25000, "legendary", "#ffb300", "Rattler" }, { 380000, "mythic", "#ff3d7f", "Halcyon Hover" }, { 2.5e6, "celestial", "#7df9ff", "Nordvik Wraith" }, { 25e6, "divine", "#ffffff", "Eclat" }, { 1.2e9, "divine", "#d7a6ff", "Zenon Paradox" } } do
+for _, t in RollTex do
+	if t.id == 0 then
+		t.id = 1 -- (not uploaded yet: counts as there)
+	end
+end
+local Data = emu.require(game:GetService("ReplicatedStorage").Shared.Game.data)
+local Thumb = emu.require(client.Thumb)
+-- (The real cars, where build/meshes.json has their meshes: as in secretprize.luau.)
+Emu.fakeMeshPacks(emu)
+local Builder = emu.require(game:GetService("ReplicatedStorage").Shared.Models.Builder)
+pcall(Builder.loadMeshes, 1)
+pcall(Builder.useLibrary, 1)
+Builder.previewMeshes = true
+local lib = Instance.new("Folder")
+lib.Name = "ModelLibrary"
+lib:SetAttribute("Ready", true)
+local shelf = Instance.new("Folder")
+shelf.Name = "Cars"
+shelf.Parent = lib
+lib.Parent = game:GetService("ReplicatedStorage")
+for i, l in { { 70, "uncommon", "#3cc85a", "lowrider" }, { 250, "rare", "#2f8bff", "kitsune" }, { 2500, "epic", "#a64dff", "gullwing" }, { 25000, "legendary", "#ffb300", "rattler" }, { 380000, "mythic", "#ff3d7f", "hover" }, { 2.5e6, "celestial", "#7df9ff", "wraith" }, { 25e6, "divine", "#ffffff", "eclat" }, { 1.2e9, "divine", "#d7a6ff", "paradox" } } do
 	local c = Color3.fromHex(l[3])
 	assert(RollShow.level(l[1]) == i)
-	CASES["level" .. i] = { head = RollShow.head(i), opener = "orb", button = "Keep rolling", charge = RollShow.charge(i), scene = RollShow.scene(i, l[1], c), burst = { rank = RollShow.rank(i), color = c, rainbow = i >= 7 }, items = { item(l[4], l[2], l[3], { "1 in " .. emu.require(game:GetService("ReplicatedStorage").Shared.RollOdds).short(l[1]), "NEW CAR!" }) } }
+	local def = Data.carDef(l[4])
+	local built = string.find("," .. (process.env.CASES or "") .. ",", ",level" .. i .. ",", 1, true) and Builder.build(l[4], Color3.fromHex(def.colors[1]))
+	if built then
+		built.Name = l[4]
+		built.Parent = shelf
+	end
+	local it = item(def.name, l[2], l[3], { "1 in " .. emu.require(game:GetService("ReplicatedStorage").Shared.RollOdds).short(l[1]), "NEW CAR!" })
+	-- (The real car where this build has its model: see tools/models/build.mjs, RBX_ONLY=cars.)
+	local plain = it.art
+	it.art = function(box, w, h)
+		local ok, vp = pcall(Thumb.car, l[4], UDim2.fromScale(1, 1), { color = def.colors[1], finish = "gloss" })
+		if ok and vp then
+			vp.BackgroundTransparency = 1
+			vp.ZIndex = box.ZIndex
+			vp.Parent = box
+		else
+			plain(box, w, h)
+		end
+	end
+	CASES["level" .. i] = { head = RollShow.head(i), opener = "orb", button = "Keep rolling", charge = RollShow.charge(i), scene = RollShow.scene(i, l[1], c), burst = { rank = RollShow.rank(i), color = c, rainbow = i >= 7 }, items = { it } }
 end
 local TIMES = {}
 for t in string.gmatch(process.env.TIMES or "0.15,0.4,0.8,1.15,1.26,1.4,1.6,1.8,1.86,2.0,2.2,2.6,3.2,4.0", "[^,]+") do

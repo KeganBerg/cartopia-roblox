@@ -86,6 +86,7 @@ local BASE = T
 -- The pack's colours and the cards' backs (the mockup's red and gold).
 local RED = { Color3.fromHex("#ff6b4a"), Color3.fromHex("#d3262f"), Color3.fromHex("#8e1230") }
 local GOLD = Color3.fromHex("#ffd84a")
+local NIGHT = Color3.fromHex("#0b0f1f") -- the dark a show's card back falls away to
 local GOLD_DARK = Color3.fromHex("#b8680a")
 -- Each card's face: top, bottom, the edge under it, and its rays' colour and rank.
 local FACES = {
@@ -156,9 +157,9 @@ end
 -- Room round each card inside its flip window for the rims (the back's gold stroke is 6 wide).
 local RIM = 7
 
-local function redCard(parent: Instance, name: string, size: UDim2, z: number, orb: Color3?): Frame
+local function redCard(parent: Instance, name: string, size: UDim2, z: number, orb: Color3?, own: { Color3 }?): Frame
 	-- (orb: a round glowing ball in that colour instead, the Lucky Roll's.)
-	local cols = if orb then { orb:Lerp(Color3.new(1, 1, 1), 0.55), orb, orb:Lerp(Color3.new(0, 0, 0), 0.45) } else RED
+	local cols = if orb then { orb:Lerp(Color3.new(1, 1, 1), 0.55), orb, orb:Lerp(Color3.new(0, 0, 0), 0.45) } else own or RED
 	local f = Ui.new("Frame", { Name = name, Size = size, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = z, Parent = parent }, {
 		Ui.new("UICorner", { CornerRadius = if orb then UDim.new(0.5, 0) else UDim.new(0, 26) }),
 		Ui.new("UIGradient", {
@@ -350,10 +351,19 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		-- offsets round the middle, so the narrowing window cuts it rather than squashing it.
 		local flipper = Ui.new("Frame", { Name = "Flip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, RIM * 2, 1, RIM * 2), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 5, Parent = slot })
 		-- (The cards sit RIM inside the window, so the clipping never trims their rims.)
-		local back = redCard(flipper, "Back", UDim2.new(1, -RIM * 2, 1, -RIM * 2), 5)
+		-- (A show's card is its prize's colour on the back too: the light it came out of.)
+		local own = if o.scene and c.item then { c.item.color:Lerp(Color3.new(1, 1, 1), 0.25), c.item.color:Lerp(NIGHT, 0.25), c.item.color:Lerp(NIGHT, 0.62) } else nil
+		local back = redCard(flipper, "Back", UDim2.new(1, -RIM * 2, 1, -RIM * 2), 5, nil, own)
 		back.AnchorPoint = Vector2.new(0.5, 0.5)
 		back.Position = UDim2.fromScale(0.5, 0.5)
-		outlined(back, "?", 96, { Name = "Mark", TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(c.w, 120), ZIndex = 6 })
+		if o.scene then
+			-- (Its mark is a picture: the card grows as it comes, and letters would jump in steps.)
+			local mark = Ui.new("ImageLabel", { Name = "Show_garagemark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(150, 150), BackgroundTransparency = 1, ZIndex = 6, Parent = back }) :: ImageLabel
+			if Tex.garagemark and Tex.garagemark.id ~= 0 then
+				Pictures.set(mark, "Image", Tex.garagemark.id)
+			end
+		end
+		outlined(back, "?", 96, { Visible = o.scene == nil, Name = "Mark", TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(c.w, 120), ZIndex = 6 })
 		local it = c.item
 		local look = FACES[c.kind]
 		if it then
@@ -474,6 +484,38 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		})
 	end
 
+	-- A show's words arrive by gliding up into place as they fade in, always at their full size:
+	-- letters that grow are redrawn at whole sizes, and that reads as choppy.
+	local glides: { { at: number, dy: number, inst: GuiObject, home: UDim2, parts: { { any } } } } = {}
+	local function glide(inst: GuiObject, at: number, dy: number)
+		local parts: { { any } } = {}
+		local all = inst:GetDescendants()
+		table.insert(all, inst)
+		for _, d in all do
+			if d:IsA("TextLabel") then
+				table.insert(parts, { d, "TextTransparency", d.TextTransparency })
+			end
+			if d:IsA("UIStroke") then
+				table.insert(parts, { d, "Transparency", d.Transparency })
+			elseif d:IsA("GuiObject") and d.BackgroundTransparency < 1 then
+				table.insert(parts, { d, "BackgroundTransparency", d.BackgroundTransparency })
+			end
+		end
+		table.insert(glides, { at = at, dy = dy, inst = inst, home = inst.Position, parts = parts })
+	end
+	if o.scene then
+		glide(title, titleAt, 18)
+		for _, b in built do
+			local face = b.front:FindFirstChild("Face")
+			for i, name in { "Tag", "Name", "Chips" } do
+				local words = face and face:FindFirstChild(name)
+				if words then
+					glide(words :: GuiObject, T.flip + 0.2 + i * 0.09, 14)
+				end
+			end
+		end
+	end
+
 	-- ── The timeline ─────────────────────────────────────────────────────────────────────────────
 	local fired: { [string]: boolean } = {}
 	local lastOpened = -1
@@ -552,6 +594,14 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			local qe = quintOut(q)
 			b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(MID + 10, b.y, qe))
 			b.scale.Scale = lerp(0.2, 1, backOut(q, 1.7))
+			if scene then
+				-- Out of the garage: from the back of the room, up to you, slowing as it comes. (Full
+				-- size before it turns over, so nothing on its face is ever resized.)
+				local near = quintOut(seg(t, T.cards - 0.06, T.flip - 0.02))
+				b.slot.Visible = t > T.cards - 0.06
+				b.slot.Position = UDim2.fromOffset(b.x, b.y + 74 * (1 - near))
+				b.scale.Scale = lerp(0.3, 1, near)
+			end
 			-- The flip: the back narrows away (speeding up), the face opens out (slowing, a little
 			-- past, then back).
 			local at = T.flip + (i - 1) * STAGGER
@@ -594,11 +644,24 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		-- The title slams down from big; the button pops in.
 		local ti = seg(t, titleAt, titleAt + 0.35)
 		title.Visible = ti > 0
-		titleScale.Scale = lerp(2.2, 1, backOut(ti, 2.2))
+		titleScale.Scale = if scene then 1 else lerp(2.2, 1, backOut(ti, 2.2))
+		for _, g in glides do
+			local k = seg(t, g.at, g.at + 0.45)
+			local e = quintOut(k)
+			g.inst.Position = g.home + UDim2.fromOffset(0, g.dy * (1 - e))
+			for _, p in g.parts do
+				p[1][p[2]] = lerp(1, p[3], k * k * (3 - 2 * k))
+			end
+		end
 		local bt = seg(t, buttonAt, buttonAt + 0.3)
 		btn.Visible = bt > 0
 		-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
-		btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+		-- (A show's button slides up from under the screen instead, never resized.)
+		btnScale.Scale = if scene then 1 else lerp(0.3, 1, backOut(bt, 2.2))
+		if scene then
+			local rise = quintOut(seg(t, buttonAt, buttonAt + 0.6))
+			btn.Position = UDim2.fromOffset(W / 2, H - 46 + (1 - rise) * (view.Y / (hs * fit) - H + 160) / 2)
+		end
 		if againBtn and againScale then
 			againBtn.Visible = btn.Visible
 			againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
