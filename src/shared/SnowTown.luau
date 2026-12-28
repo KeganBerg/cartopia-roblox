@@ -23,7 +23,6 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 
-local RoadLook = shared("RoadLook")
 local Snow = shared("Snowcrest")
 local Landscape = shared("Landscape")
 local Kit = shared("IslandKit")
@@ -1248,15 +1247,6 @@ local function nearestOf(roads: { { { number } } }, x: number, z: number): numbe
 	end
 	return best
 end
--- Through the gorge the asphalt is parts too, a hair over the Terrain's: between its walls Roblox's
--- coarse drawing of the Terrain turns the road to snow (Studio, 2026-12-28), and a part is always
--- drawn as it is.
-local DECK_UP = 0.12
-local DECK_FROM, DECK_TO = 8200, 9150 -- in the resort's v
-local function decked(p: { number }): boolean
-	local u, v = Snow.frame(p[1], p[2])
-	return v >= DECK_FROM and v <= DECK_TO and math.abs(u) < 200
-end
 local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last: number, others: { { { number } } })
 	local i0 = first
 	while i0 < last do
@@ -1298,14 +1288,6 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					local g = groundOf(gx, gz)
 					local y = g + PAINT_UP - 0.2 - oy
 					box(list, n, "Block", lu, y, lv, w, 0.4, run + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
-				end
-				if decked(p) and decked(q) then
-					-- (Middle to middle of the stretch, as long as its outer side on a bend.)
-					local mx, mz = (p[1] + q[1]) / 2 - ox, (p[2] + q[2]) / 2 - oz
-					local ry = math.atan2(dx, dz) - yaw
-					local g0, g1 = groundOf(p[1], p[2]), groundOf(q[1], q[2])
-					local turn = math.abs(sx0 * sz1 - sz0 * sx1) * Landscape.PAVED
-					box(list, "RoadDeck", "Block", mx * cy - mz * sy, (g0 + g1) / 2 + DECK_UP - 0.5 - oy, mx * sy + mz * cy, Landscape.PAVED * 2, 1, len + turn + 0.1, RoadLook.HEX, RoadLook.MATERIAL, { lod = "both", solid = true, coat = true, ry = ry, rx = -math.atan2(g1 - g0, len) })
 				end
 				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
 				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)

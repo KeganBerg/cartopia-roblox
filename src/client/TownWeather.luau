@@ -22,7 +22,6 @@
 -- Cost: three invisible parts (the sky box, the ground plate and a fixed anchor) carry every
 -- emitter, beam and attachment; nothing is created per drop or per frame.
 
-local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -799,12 +798,6 @@ local function outsideRoads(found: (BasePart) -> ())
 			end
 		end
 	end
-	-- Asphalt parts laid over a Terrain road (shared/SnowTown's gorge, built by client/Farmland).
-	for _, d in CollectionService:GetTagged("CoatedRoad") do
-		if d:IsA("BasePart") and d:IsDescendantOf(workspace) then
-			found(d)
-		end
-	end
 end
 
 local GROUND_NAMES = { Turf = true, Lot = true, Asphalt = true }
@@ -817,11 +810,6 @@ end
 -- again, and new lots and roads arrive), coated on the next frame rather than at the next scan, so
 -- the snow never blinks off. A lawn's picture that lands after its part counts too.
 local groundNew: { BasePart } = {}
-CollectionService:GetInstanceAddedSignal("CoatedRoad"):Connect(function(d: Instance)
-	if d:IsA("BasePart") then
-		table.insert(groundNew, d)
-	end
-end)
 local watching: Instance? = nil
 local function watchTowns(towns: Instance)
 	if watching == towns then
