@@ -61,6 +61,8 @@ export const tilt = (rx, rz, M = (p) => p) => {
   }
 }
 
+// The most triangles in one mesh (Roblox takes 20,000; build.mjs merges up to 10,000).
+const MOST = 9900
 export class Scene {
   // patch: how big a patch of ground a mesh covers; across: patches lie either side of x = 0
   // (or, 0.5, with that line down the middle of one).
@@ -209,9 +211,21 @@ export class Scene {
 
   // For build.mjs: [{ look: { mat, c, o }, pos, nrm, idx }].
   pieces() {
-    return [...this.subs.values()].map((s) => {
+    return [...this.subs.values()].flatMap((s) => {
       const [mat, c, o] = s.look.split('|')
-      return { mat, c, o: 1 - Number(o ?? 0), pos: s.pos, nrm: s.nrm, idx: s.idx }
+      const look = { mat, c, o: 1 - Number(o ?? 0) }
+      if (s.idx.length / 3 <= MOST) return [{ ...look, pos: s.pos, nrm: s.nrm, idx: s.idx }]
+      // Too much for one mesh: in runs, each with its own corners.
+      const out = []
+      for (let i = 0; i < s.idx.length; i += MOST * 3) {
+        const pos = [], nrm = [], idx = [], seen = new Map()
+        for (const v of s.idx.slice(i, i + MOST * 3)) {
+          if (!seen.has(v)) { seen.set(v, pos.length / 3); pos.push(...s.pos.slice(v * 3, v * 3 + 3)); nrm.push(...s.nrm.slice(v * 3, v * 3 + 3)) }
+          idx.push(seen.get(v))
+        }
+        out.push({ ...look, pos, nrm, idx })
+      }
+      return out
     })
   }
 }
