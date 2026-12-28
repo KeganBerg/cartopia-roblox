@@ -25,10 +25,17 @@ for a, b in [
         sys.exit(f"savesbuild: init.server has changed, look for: {a}")
     s = s.replace(a, b)
 f.write_text(s, encoding="utf-8", newline="\n")
+# (The flashing lights notice comes up over a new player's town.)
+f = root / "src/client/Popups/FlashWarning.luau"
+s = f.read_text(encoding="utf-8")
+a = "local function queue(ctx: any)\n"
+if s.count(a) != 1:
+    sys.exit("savesbuild: Popups/FlashWarning has changed, look for: " + a)
+f.write_text(s.replace(a, a + "\tif true then\n\t\treturn\n\tend\n"), encoding="utf-8", newline="\n")
 shutil.copy(old, root / "tools/studio/OldSaves.luau")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
-d["name"] = "CartopiaSavesCheck"
+d["name"] = "TEST BUILD saves (Claude)"
 sss = d["tree"]["ServerScriptService"]
 sss.pop("LineZeroTour")
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"].pop("LineZeroTour")
@@ -36,5 +43,6 @@ sss["LabFakeStoreBase"] = {"$path": "tools/perf/lab/FakeStore.luau"}
 sss["LabFakeStore"] = {"$path": "tools/studio/savelabstore.luau"}
 sss["OldSaves"] = {"$path": "tools/studio/OldSaves.luau"}
 sss["SavesTest"] = {"$path": "tools/studio/savestest.server.luau"}
+d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["SavesTest"] = {"$path": "tools/studio/savestest.client.luau"}
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")
 print("savesbuild: ready")

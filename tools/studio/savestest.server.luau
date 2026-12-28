@@ -51,7 +51,7 @@ end)
 local function nextClient(what)
 	joined, left = nil, nil
 	say("NEXT: start a client:", what)
-	waitFor(function() return joined end, 600)
+	waitFor(function() return joined end, 150)
 	return joined
 end
 local function untilOpen(p, secs)
@@ -60,7 +60,7 @@ local function untilOpen(p, secs)
 end
 local function untilLeft(what)
 	say("NEXT: close the client window (" .. what .. ")")
-	waitFor(function() return left end, 600)
+	waitFor(function() return left end, 150)
 end
 local function edit(coins)
 	local r = store.copy(rec())
@@ -128,7 +128,7 @@ local a, was = old("old-server"), p.UserId
 local oldSave = a:load(was)
 check(oldSave and oldSave.coins >= 777777, "5 the old build opens a save the new build wrote")
 task.spawn(function()
-	waitFor(function() return joined end, 600)
+	waitFor(function() return joined end, 150)
 	task.wait(6)
 	oldSave.coins = 888888
 	a:write(was, oldSave, false)
