@@ -908,6 +908,11 @@ if shared("Blackgull").OPEN then
 	table.insert(Places.RUMOURS, { id = "blackgull", icon = "🔦", text = "Ironcrag's rangers hear a foghorn behind the northern cliffs, where no map shows any sea" })
 end
 
+-- (Canary Deep, the abandoned mine, shared/Mine: the boards at the Old Granite Quarry.)
+if shared("Mine").OPEN then
+	table.insert(Places.RUMOURS, { id = "canarydeep", icon = "🐤", text = "Something still sings behind the boards at the old quarry" })
+end
+
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
 -- Once a player has been inside a secret (server/Prefs.watchFound, Places.entered), the Warp menu
 -- offers a way back to its entrance, on foot (Kegan, 2026-12-14: "when they find the sewers and
@@ -941,9 +946,12 @@ end
 if shared("Blackgull").OPEN then
 	table.insert(Places.SECRETS, { id = "blackgull", name = "Blackgull Prison", sub = "The landing behind the northern cliffs", icon = "🔦" })
 end
+if shared("Mine").OPEN then
+	table.insert(Places.SECRETS, { id = "canarydeep", name = "Canary Deep", sub = "The boards at the Old Granite Quarry", icon = "🐤" })
+end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil, canarydeep = shared("Mine").OPEN or nil }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -984,6 +992,9 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		-- (Found once you set out along the low tide road, not from the landing.)
 		local Gull = shared("Blackgull")
 		return Gull.OPEN and ((z < Gull.LANDING.z - 60 and Gull.near(x, z)) or (y < -80 and Gull.onIsland(x, z)))
+	elseif id == "canarydeep" then
+		-- (Found once you're through the boards and down in the mine, not from the quarry.)
+		return shared("Mine").OPEN and shared("Mine").where(x, y, z) ~= nil
 	elseif id == "manor" then
 		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
 		return shared("MansionRooms").indoors(x, y, z)
@@ -1027,6 +1038,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 		or shared("SerpentRooms").where(x, y, z) ~= nil
 		or shared("StationRooms").where(x, y, z) ~= nil
 		or (y < -60 and shared("Blackgull").OPEN and shared("PrisonDeep").where(x, y, z) ~= nil)
+		or (shared("Mine").OPEN and shared("Mine").where(x, y, z) ~= nil)
 		or Landscape.inTunnel(x, y, z)
 end
 
@@ -1107,6 +1119,12 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- On the landing, by the tide clock, facing the island.
 		local L = shared("Blackgull").LANDING
 		return { x = L.x, y = shared("Blackgull").LAND_Y, z = L.z, lx = L.x, lz = L.z - 20 }
+	elseif id == "canarydeep" then
+		-- In the quarry, by the tipped cart, facing the boards.
+		local M = shared("Mine")
+		local x, _, z = M.camp(9, 0, 20)
+		local lx, _, lz = M.camp(M.MOUTH.u, 0, M.MOUTH.v)
+		return { x = x, y = M.CAMP.y, z = z, lx = lx, lz = lz }
 	elseif id == "manor" then
 		-- Outside the chained gates, by Old Mortimer, facing the house.
 		local g = shared("Mansion").GATE_SPOT

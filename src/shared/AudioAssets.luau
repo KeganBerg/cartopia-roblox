@@ -992,5 +992,63 @@ return {
 				},
 			},
 		},
+		mine = {
+			id = 0,
+			regions = {
+				["canary-song"] = {
+					start = 0.28,
+					length = 3.08,
+				},
+				["cart-roll-loop"] = {
+					start = 4.1,
+					length = 8,
+					loop = true,
+				},
+				["cart-roll"] = {
+					start = 12.88,
+					length = 2.68,
+				},
+				["mine-bats"] = {
+					start = 15.78,
+					length = 2.37,
+				},
+				["mine-crash"] = {
+					start = 18.37,
+					length = 2.08,
+				},
+				["mine-gems"] = {
+					start = 20.67,
+					length = 1.98,
+				},
+				["mine-hiss"] = {
+					start = 22.87,
+					length = 1.58,
+				},
+				["mine-hop"] = {
+					start = 24.67,
+					length = 0.98,
+				},
+				["mine-lantern"] = {
+					start = 25.87,
+					length = 0.98,
+				},
+				["mine-rumble"] = {
+					start = 27.07,
+					length = 3.08,
+				},
+				["mine-stamp"] = {
+					start = 30.37,
+					length = 0.98,
+				},
+				["mine-switch"] = {
+					start = 31.57,
+					length = 0.88,
+				},
+				["mine-winch"] = {
+					start = 32.67,
+					length = 1.68,
+				},
+			},
+		},
 	},
 }

@@ -27,6 +27,7 @@ local Desert = require(Shared:WaitForChild("Desert")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local LostValley = require(Shared:WaitForChild("LostValley")) :: any
 local Blackgull = require(Shared:WaitForChild("Blackgull")) :: any
+local Mine = require(Shared:WaitForChild("Mine")) :: any
 local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Temple = require(Shared:WaitForChild("IslandTemple")) :: any
@@ -201,6 +202,10 @@ function LandCatch.start()
 		-- (Nor Halloran's Lab in the south cliffs, client/CliffLab catches its falls; nor the Temple
 		-- of the Stone Serpent's rooms under the Lost Valley: client/Serpent.)
 		if CliffLab.inside(p.X, p.Y, p.Z) or SerpentRooms.where(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor Canary Deep's rooms under the west cliffs: client/Mine holds you there.)
+		if Mine.OPEN and Mine.where(p.X, p.Y, p.Z) then
 			return
 		end
 		-- (Nor the Catacombs, deep under the sewer: shared/Catacombs catches its own falls.)

@@ -419,9 +419,9 @@ local function paint(c: On, r: any?, dt: number)
 	end
 end
 
--- The wheels on the rails, round and round (tools/audio/synth.mjs cart-roll).
+-- The wheels on the rails, round and round (tools/audio/synth.mjs cart-roll-loop).
 local function rolling(): Sound?
-	local sp, part = Sfx.find("cart-roll")
+	local sp, part = Sfx.find("cart-roll-loop")
 	local s = if sp and part and sp.id ~= 0 then Mixer.sound(sp.id, Mixer.town, "CartRoll") else nil
 	if s then
 		Mixer.region(s, part.start, part.length, true)
