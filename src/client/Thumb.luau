@@ -93,17 +93,8 @@ local function outline(m: Model, cf: CFrame, corners: { Vector3 }): { Vector3 }?
 	return out
 end
 
--- Points a car picture's camera for a scene on a road (the Race menu's cards): low, from the front
--- corner, the car's wheels on the picture's bottom edge and its middle in the middle, as big as
--- fits (fill: share of the picture). yaw: degrees round from straight ahead (+ shows its right
--- side, - its left); aspect: the picture's width over its height.
--- middle: centre the car in the picture both ways (an icon), rather than stand it on the bottom edge.
-function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: number?, aspect: number?, fill: number?, middle: boolean? }): { x0: number, x1: number, y0: number, y1: number }?
-	local cam = vp:FindFirstChildOfClass("Camera") or Instance.new("Camera")
-	cam.FieldOfView = 26
-	local cf, ext = m:GetBoundingBox()
-	-- The corners of every part you can see (the model's box can hold invisible helpers that
-	-- would leave the car floating above the edge).
+-- The corners of every part of a car you can see (its box can hold invisible helpers).
+local function seen(m: Model): { Vector3 }
 	local corners = {}
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") and d.Transparency < 0.95 then
@@ -117,6 +108,54 @@ function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: numbe
 			end
 		end
 	end
+	return corners
+end
+
+-- Which way to look from there to have those points in the middle of the picture, starting from look.
+-- (Aimed from the last look each time: turning the camera moves the picture's edges a little.)
+local function aimed(from: Vector3, look: Vector3, points: { Vector3 }): Vector3
+	for _ = 1, 3 do
+		local at: Vector3 = look
+		local r = at:Cross(Vector3.yAxis).Unit
+		local u = r:Cross(at).Unit
+		local x0, x1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, c in points do
+			local v = c - from
+			local z = v:Dot(at)
+			x0, x1 = math.min(x0, v:Dot(r) / z), math.max(x1, v:Dot(r) / z)
+			b0, b1 = math.min(b0, v:Dot(u) / z), math.max(b1, v:Dot(u) / z)
+		end
+		look = (at + r * ((x0 + x1) / 2) + u * ((b0 + b1) / 2)).Unit
+	end
+	return look
+end
+
+-- Turns a car picture's own camera so the car stands in its middle, the same size and from the same
+-- side as before: the ready of Thumb.new and Thumb.car, for a car that's the prize on a card.
+function Thumb.centre(m: Model)
+	local vp = m:FindFirstAncestorOfClass("ViewportFrame")
+	local cam = vp and vp:FindFirstChildOfClass("Camera")
+	local corners = seen(m)
+	if not cam or #corners == 0 then
+		return
+	end
+	local cf = m:GetBoundingBox()
+	local from = cam.CFrame.Position
+	cam.CFrame = CFrame.lookAt(from, from + aimed(from, cam.CFrame.LookVector, outline(m, cf, corners) or corners), Vector3.yAxis)
+end
+
+-- Points a car picture's camera for a scene on a road (the Race menu's cards): low, from the front
+-- corner, the car's wheels on the picture's bottom edge and its middle in the middle, as big as
+-- fits (fill: share of the picture). yaw: degrees round from straight ahead (+ shows its right
+-- side, - its left); aspect: the picture's width over its height.
+-- middle: centre the car in the picture both ways (an icon), rather than stand it on the bottom edge.
+function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: number?, aspect: number?, fill: number?, middle: boolean? }): { x0: number, x1: number, y0: number, y1: number }?
+	local cam = vp:FindFirstChildOfClass("Camera") or Instance.new("Camera")
+	cam.FieldOfView = 26
+	local cf, ext = m:GetBoundingBox()
+	-- (What you can see of it: the model's box can hold invisible helpers that would leave the car
+	-- floating above the edge.)
+	local corners = seen(m)
 	if #corners == 0 then
 		return nil
 	end
@@ -169,20 +208,7 @@ function Thumb.pose(vp: ViewportFrame, m: Model, o: { yaw: number?, pitch: numbe
 		-- Then onto the middle of the car itself, where its real shape's known.
 		local real = outline(m, cf, corners)
 		if real then
-			-- (Aimed from the last look each time: turning the camera moves the picture's edges a little.)
-			for _ = 1, 3 do
-				local at: Vector3 = look
-				local r = at:Cross(Vector3.yAxis).Unit
-				local u = r:Cross(at).Unit
-				local x0, x1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
-				for _, c in real do
-					local v = c - from
-					local z = v:Dot(at)
-					x0, x1 = math.min(x0, v:Dot(r) / z), math.max(x1, v:Dot(r) / z)
-					b0, b1 = math.min(b0, v:Dot(u) / z), math.max(b1, v:Dot(u) / z)
-				end
-				look = (at + r * ((x0 + x1) / 2) + u * ((b0 + b1) / 2)).Unit
-			end
+			look = aimed(from, look, real)
 		end
 	else
 		local below = math.atan(-y0 * tv)

@@ -81,7 +81,7 @@ function Popup.wonOf(e: any): (any, { any })
 					Ui.gradient("#ffffff", "#f3e9f5"),
 					Ui.stroke(4, PINK),
 				})
-				local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - 24, chh - 16), Color3.fromHex(color))
+				local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - 24, chh - 16), Color3.fromHex(color), nil, Thumb.centre)
 				vp.AnchorPoint = Vector2.new(0.5, 0.5)
 				vp.Position = UDim2.fromScale(0.5, 0.5)
 				vp.ZIndex = 6
