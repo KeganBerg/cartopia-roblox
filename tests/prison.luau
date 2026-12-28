@@ -275,6 +275,56 @@ return function(test)
 		assert(s:drive(7, x, y, z, false, 20) == "left" and not s:racing(7), "on foot")
 	end)
 
+	test("prison: every piece of the island is drawn: it has a lod (client/Farmland)", function()
+		for _, s in Places.spots() do
+			for _, p in s.make() do
+				assert(p.lod, `{s.kind}: {p.n} has no lod`)
+			end
+		end
+	end)
+
+	test("prison: every jump between the walls works from 3 studs of its ledge, at a walk", function()
+		local Deep = require("../src/shared/PrisonDeep")
+		local THICK = { beam = 0.7, brick = 1.4, pipe = 0.8 }
+		for c, C in Deep.CLIMBS do
+			local L = C.ledges
+			-- (A walking jump, 16 studs a second and JumpPower 50, by someone 5.1 tall and 2 wide.)
+			local function lands(k: number, back: number): boolean
+				local a, b = L[k], L[k + 1]
+				local way = if b[1] > a[1] then 1 else -1
+				local u, y, up = a[1] + way * (a[3] / 2 - back), a[2], 50
+				while y > a[2] - 1 do
+					local nu, ny = u + way * 16 / 240, y + up / 240
+					up -= 196.2 / 240
+					for i, l in L do
+						local x0, x1, y0, y1 = l[1] - l[3] / 2 - 1, l[1] + l[3] / 2 + 1, l[2] - THICK[l[4]], l[2]
+						if nu > x0 and nu < x1 and ny + 5.1 > y0 and ny < y1 then
+							if up > 0 and y + 5.1 <= y0 + 0.001 then
+								up, ny = 0, y
+							elseif i == k + 1 and y > y1 - 1 then
+								return true
+							elseif i == k then
+								return false
+							else
+								nu = u
+							end
+						end
+					end
+					u, y = nu, ny
+				end
+				return false
+			end
+			for k = 1, #L - 1 do
+				local run, best = 0, 0
+				for back = -0.75, L[k][3], 0.25 do
+					run = if lands(k, back) then run + 0.25 else 0
+					best = math.max(best, run)
+				end
+				assert(best >= 3, `climb {c}, ledge {k}: only {best} studs to jump from`)
+			end
+		end
+	end)
+
 	test("prison: the Dark Drive's checkpoints are always dark, and every light leaves a way past", function()
 		local Run = require("../src/shared/PrisonRun")
 		for k, s in Run.CHECKS do

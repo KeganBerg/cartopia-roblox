@@ -463,7 +463,7 @@ local function deskPieces(out: Out)
 	post(out, "DeskLampStem", D.u + 5.6, y + 4.5, D.v + 1.6, 2.2, 0.2, "#b58a3c", "Metal", { lod = "fine" })
 	box(out, "DeskLampShade", "Block", D.u + 5.6, y + 6.8, D.v + 1.2, 2.6, 0.8, 1.3, "#2f7a58", "SmoothPlastic", { lod = "near", light = { colour = "#ffe2a8", range = 16, brightness = 1 } })
 	for _, s in { -1, 1 } do
-		local p = box(out, "LogPage", "Block", D.u + s * 0.95, y + 4.5, D.v, 1.9, 0.2, 2.7, "#f1ead6", "SmoothPlastic", { lod = "fine" })
+		local p = box(out, "LogPage", "Block", D.u + s * 0.95, y + 4.5, D.v, 1.9, 0.2, 2.7, "#c4b793", "SmoothPlastic", { lod = "fine" })
 		p.rz = s * 0.08
 	end
 	box(out, "LogCover", "Block", D.u, y + 4.38, D.v, 4, 0.1, 2.9, "#7a2f2c", "Fabric", { lod = "fine" })
