@@ -269,6 +269,15 @@ if shared("Past").OPEN then
 		end
 	end
 end
+-- (Blackgull Prison, once it's open: shared/Blackgull.)
+if shared("Blackgull").OPEN then
+	for i, p in ExplorerBook.PAGES do
+		if p.id == "secret:stoneserpent" then
+			table.insert(ExplorerBook.PAGES, i + 1, secret("blackgull", "Blackgull Prison", "🔦", "The rangers at Ironcrag hear a foghorn behind the northern cliffs, where no map shows any sea"))
+			break
+		end
+	end
+end
 
 -- One page per Golden Key, in the keys' own order, before the Rare Finds.
 do

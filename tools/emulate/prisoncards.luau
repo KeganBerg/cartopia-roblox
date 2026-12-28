@@ -79,7 +79,7 @@ Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
-for _, id in { "records", "found", "letters" } do
+for _, id in { "records", "found", "letters", "plates", "gates" } do
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
@@ -105,6 +105,10 @@ for _, id in { "records", "found", "letters" } do
 			Cards.records(ctx, { [1] = true }, 7)
 		elseif id == "found" then
 			Cards.records(ctx, { [1] = true, [2] = true, [3] = true }, 7)
+		elseif id == "plates" then
+			Cards.plates(ctx, 7, 1, nil, { 2, 1, 3, 4 }, true)
+		elseif id == "gates" then
+			Cards.gates(ctx, { dials = { 6.5, 13, 21.5, 28 }, times = { 6.8, 13.4, 21.7, 28.3 }, practise = function() end })
 		else
 			Cards.letters(ctx, "STORM", nil, "STO")
 		end

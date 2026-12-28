@@ -1197,7 +1197,14 @@ local function foghornPieces(out: Out)
 			end
 		end
 	end
+	-- Its door, in a porch at the foot.
+	Places.FOGDOOR = { u = u, y = y + 1, v = v + 20 }
+	box(out, "FogPorch", "Block", u, y + 5, v + 13, 9, 12, 6, "#e8ecee", "Concrete", { lod = "both", solid = true })
+	box(out, "FogPorchRoof", "Block", u, y + 11.4, v + 13.4, 10.4, 0.9, 7.6, "#36424f", "Metal", { lod = "both" })
+	box(out, "FogPorchStep", "Block", u, y + 0.7, v + 17, 8, 1.2, 3, "#6d757a", "Slate", { lod = "near", solid = true })
+	Kit.doors(face(out, u, v + 13, 4.5, 3, "s"), 0, y + 1.3, 5, 8.6, "#2e4a6b", "FogDoor")
 	local t = y + 96
+	Places.FOGDECK = { u = u, y = t + 1.6, v = v + 9.4 }
 	post(out, "FoghornDeck", u, t, v, 1.6, 25, IRON, "Metal", { lod = "both", solid = true })
 	for k = 0, 15 do
 		local a, b = k / 16 * math.pi * 2, (k + 1) / 16 * math.pi * 2

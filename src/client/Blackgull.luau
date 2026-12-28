@@ -380,6 +380,40 @@ end
 
 type Lamp = { k: number, from: Vector3, beam: Beam, a: Part, b: Part, pool: Part, pool2: Part }
 local lamps: { Lamp } = {}
+-- A searchlight from `from`, its pool r studs round: its head, the end of its beam, and the pool's two
+-- rounds. (client/PrisonDrive makes its own seven so.)
+function ClientGull.lamp(m: Instance, from: Vector3, r: number): (Part, Part, Beam, Part, Part)
+	local a = plain(m, "LampHead", Vector3.new(4.4, 4.4, 4.4), CFrame.new(from), "#fff6dc", Enum.Material.Neon)
+	a.Shape = Enum.PartType.Ball
+	local b = plain(m, "LampEnd", Vector3.new(1, 1, 1), CFrame.new(from), "#ffffff")
+	b.Transparency = 1
+	local at0, at1 = Instance.new("Attachment"), Instance.new("Attachment")
+	at0.Parent, at1.Parent = a, b
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = at0, at1
+	beam.Width0, beam.Width1 = 3.4, r * 2
+	beam.FaceCamera = true
+	beam.LightEmission = 0.85
+	beam.LightInfluence = 0
+	beam.Color = ColorSequence.new(Color3.fromHex("#fff1c8"))
+	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.6, 0.76), NumberSequenceKeypoint.new(1, 0.88) })
+	beam.Segments = 6
+	beam.Parent = a
+	local function pool(q: number, t0: number): Part
+		local p = plain(m, "LampPool", Vector3.new(0.16, q * 2, q * 2), CFrame.new(from), "#fff1c8", Enum.Material.Neon)
+		p.Shape = Enum.PartType.Cylinder
+		p.Transparency = t0
+		return p
+	end
+	local p1, p2 = pool(r, 0.8), pool(r * 0.66, 0.8)
+	local light = Instance.new("PointLight")
+	light.Range = r * 1.9
+	light.Brightness = 1.6
+	light.Color = Color3.fromHex("#fff1c8")
+	light.Shadows = false
+	light.Parent = b
+	return a, b, beam, p1, p2
+end
 local function buildLamps(Places: any, parent: Instance)
 	for k, L in Prison.LAMPS do
 		local t = Places.TOWERS[L.tower]
@@ -387,35 +421,7 @@ local function buildLamps(Places: any, parent: Instance)
 		local m = Instance.new("Model")
 		m.Name = "Searchlight"
 		m.Parent = parent
-		local a = plain(m, "LampHead", Vector3.new(4.4, 4.4, 4.4), CFrame.new(from), "#fff6dc", Enum.Material.Neon)
-		a.Shape = Enum.PartType.Ball
-		local b = plain(m, "LampEnd", Vector3.new(1, 1, 1), CFrame.new(from), "#ffffff")
-		b.Transparency = 1
-		local at0, at1 = Instance.new("Attachment"), Instance.new("Attachment")
-		at0.Parent, at1.Parent = a, b
-		local beam = Instance.new("Beam")
-		beam.Attachment0, beam.Attachment1 = at0, at1
-		beam.Width0, beam.Width1 = 3.4, L.r * 2
-		beam.FaceCamera = true
-		beam.LightEmission = 0.85
-		beam.LightInfluence = 0
-		beam.Color = ColorSequence.new(Color3.fromHex("#fff1c8"))
-		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.6, 0.76), NumberSequenceKeypoint.new(1, 0.88) })
-		beam.Segments = 6
-		beam.Parent = a
-		local function pool(r: number, t0: number): Part
-			local p = plain(m, "LampPool", Vector3.new(0.16, r * 2, r * 2), CFrame.new(from), "#fff1c8", Enum.Material.Neon)
-			p.Shape = Enum.PartType.Cylinder
-			p.Transparency = t0
-			return p
-		end
-		local p1, p2 = pool(L.r, 0.8), pool(L.r * 0.66, 0.8)
-		local light = Instance.new("PointLight")
-		light.Range = L.r * 1.9
-		light.Brightness = 1.6
-		light.Color = Color3.fromHex("#fff1c8")
-		light.Shadows = false
-		light.Parent = b
+		local a, b, beam, p1, p2 = ClientGull.lamp(m, from, L.r)
 		table.insert(lamps, { k = k, from = from, beam = beam, a = a, b = b, pool = p1, pool2 = p2 })
 	end
 end

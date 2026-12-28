@@ -3719,9 +3719,22 @@ do
 	-- Blackgull Prison out at sea (server/Prison, shared/Prison): its challenges, kept with the side
 	-- quests.
 	if (require(ReplicatedStorage.Shared.Blackgull) :: any).OPEN then
-		local okG, errG = pcall((require(script.Prison) :: any).start, remotes, { sideQuests = sideQuests })
-		if not okG then
-			warn(`Blackgull Prison: {errG}`)
+		local G = GetIn :: any
+		local okG, prison = pcall((require(script.Prison) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+		})
+		if okG and prison then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or prison:racing(player.UserId)
+			end
+		else
+			warn(`Blackgull Prison: {prison}`)
 		end
 	end
 	-- Station 13, the end of the Citywide Mystery (server/StationThirteen, shared/StationThirteen): its

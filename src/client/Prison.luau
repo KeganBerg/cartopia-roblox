@@ -2,6 +2,7 @@
 -- Blackgull Prison's challenges on this player's client (shared/Prison has the rules, server/Prison the
 -- word on what's done): what's drawn only while they're on the island, which part of it they're in, and
 -- the light inside. The Yard is client/PrisonYard's, Cell Block C and Vane's cell client/PrisonBlock's.
+-- The hidden rooms under it are client/PrisonDeep's and the way out client/PrisonDrive's.
 -- The island itself, its sea and its gate are client/Blackgull's.
 
 local Players = game:GetService("Players")
@@ -51,17 +52,22 @@ function ClientPrison.start()
 			end
 		end
 		Island.wire(ask)
-		local Yard: any, Block: any, Rooms: any = nil, nil, nil
+		local Yard: any, Block: any, Rooms: any, Insides: any, Deep: any, Drive: any = nil, nil, nil, nil, nil, nil
 		local banner: any = nil
 		pcall(function()
 			banner = require(script.Parent:FindFirstChild("PlaceBanner") :: any)
 		end)
 		local folder: Folder? = nil
-		local yard, block = false, false
+		local yard, block, doors = false, false, false
 		local api = {
 			ask = ask,
 			state = state,
-			into = function() end,
+			into = function()
+				if Deep then
+					Deep.enter("walls")
+				end
+			end,
+			begin = function() end,
 		}
 		local said: { [string]: boolean } = {}
 		-- (A challenge's name and its hint, the first time they come to it.)
@@ -78,11 +84,37 @@ function ClientPrison.start()
 				SandKit.toast(s.hint)
 			end)
 		end
+		-- (In one of the hidden rooms now: its name, or the garage's own few words.)
+		api.begin = function()
+			local id = Deep and Deep.room()
+			local k = id and Prison.INDEX[id]
+			if k and state().done == k - 1 then
+				announce(id)
+			elseif id == "garage" and not state().car and not said.garage then
+				said.garage = true
+				if banner and type(banner.show) == "function" then
+					pcall(banner.show, Prison.GARAGE.name, Prison.GARAGE.sub, "🔧", false)
+				end
+				task.delay(4, function()
+					SandKit.toast("All six parts are here. Bolt each one onto the car")
+				end)
+			end
+		end
 		if event then
 			event.OnClientEvent:Connect(function(action: string, arg: string, result: string)
 				local ok, err = pcall(function()
 					if action == "yard" and Yard then
 						Yard.opened()
+					elseif action == "drive" and Drive then
+						if result == "go" then
+							Deep.drop()
+							if banner and type(banner.show) == "function" then
+								pcall(banner.show, Prison.DRIVE.name, Prison.DRIVE.sub, "🌙", false)
+							end
+						end
+						Drive.answer(result, ask)
+					elseif Deep and (action == "walls" or action == "plate" or action == "lockdown" or action == "car") then
+						Deep.answer(action, arg, result)
 					elseif Block then
 						Block.answer(action, arg, result)
 					end
@@ -100,8 +132,9 @@ function ClientPrison.start()
 				end
 			end)
 		end
-		local indoors = false
+		local indoors: any = nil -- the light they're in
 		local acc = 1
+		local horn = false
 		RunService.Heartbeat:Connect(function(dt)
 			local _, root, humanoid = SandKit.body()
 			if not root or not humanoid then
@@ -118,6 +151,9 @@ function ClientPrison.start()
 					Rooms = require(Shared:WaitForChild("PrisonRooms")) :: any
 					Yard = require(script.Parent.PrisonYard) :: any
 					Block = require(script.Parent.PrisonBlock) :: any
+					Insides = require(Shared:WaitForChild("PrisonInsides")) :: any
+					Deep = require(script.Parent.PrisonDeep) :: any
+					Drive = require(script.Parent.PrisonDrive) :: any
 				end
 				local far = math.sqrt(u * u + v * v)
 				if on and far < YARD_NEAR and not yard then
@@ -144,15 +180,27 @@ function ClientPrison.start()
 					block = false
 					Block.clear()
 				end
-				local inside = on and Rooms ~= nil and Rooms.inBlock(u, feet + 1, v)
-				if inside ~= indoors then
-					indoors = inside
-					DayNight.setIndoor(if inside then INSIDE else nil)
-					player:SetAttribute("InPrison", if inside then true else nil)
+				if on and not doors then
+					doors = true
+					Deep.build(folder or workspace, api)
+				elseif doors and not on and not Deep.room() then
+					doors = false
+					Deep.clear()
 				end
-				if on and Gull.inPrison(u, v) > 4 and not indoors then
+				local deep = Deep and Deep.room()
+				local inside = on and Rooms ~= nil and Rooms.inBlock(u, feet + 1, v)
+				local look = if deep then Deep.LOOKS[deep] elseif inside or (on and Insides ~= nil and Insides.inside(u, feet + 1, v)) then INSIDE else nil
+				if look ~= indoors then
+					indoors = look
+					DayNight.setIndoor(look)
+					player:SetAttribute("InPrison", if look then true else nil)
+				end
+				if on and state().done == 4 and look and u > 0 and u < 120 and v < -90 then
+					announce("plates")
+				end
+				if on and state().done == 0 and Gull.inPrison(u, v) > 4 and not look then
 					announce("yard")
-				elseif indoors and state().done >= 1 then
+				elseif inside and state().done >= 1 then
 					announce("block")
 					if state().done == 2 then
 						local C = Rooms.cell(Prison.block(player.UserId).cell)
@@ -163,6 +211,15 @@ function ClientPrison.start()
 				end
 			end
 			local now = workspace:GetServerTimeNow()
+			-- The foghorn, all over the island: far off, but for between the walls, where it's what matters.
+			local deep = Deep and Deep.room()
+			local on = Prison.horn(now)
+			if on ~= horn then
+				horn = on
+				if on and Rooms and (deep or Gull.onIsland(p.X, p.Z, 60)) then
+					SandKit.play("foghorn", 1, if deep == "walls" or deep == "horn" then 1 elseif deep or indoors then 0.25 else 0.4)
+				end
+			end
 			local ok, err = pcall(function()
 				if yard then
 					Yard.step(dt, now, p, u, v, feet)
@@ -170,12 +227,21 @@ function ClientPrison.start()
 				if block then
 					Block.step(dt, now, u, feet, v)
 				end
+				if doors then
+					Deep.step(dt, now, p)
+				end
+				if Drive then
+					Drive.step(dt, now, p, u, v)
+				end
 			end)
 			if not ok then
 				warn("Prison:", err)
 			end
 		end)
 		player.CharacterAdded:Connect(function()
+			if Deep then
+				Deep.drop()
+			end
 			if block then
 				block = false
 				Block.clear()

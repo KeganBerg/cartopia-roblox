@@ -29,7 +29,7 @@ Prison.STAGES = {
 	{ id = "cell", name = "Cell 313", sub = "Challenge 3 of 6", part = "seats", partName = "Seats", hint = "Count the knocks. The first number is the row, the second is the letter in it." },
 	{ id = "walls", name = "Between the Walls", sub = "Challenge 4 of 6", part = "exhaust", partName = "Exhaust", hint = "Climb Vane's route. Only dig while the foghorn sounds." },
 	{ id = "plates", name = "The Plate Shop", sub = "Challenge 5 of 6", part = "panels", partName = "Body panels", hint = "Put the four presses in the right order to make the shape on the sketch." },
-	{ id = "lockdown", name = "Lockdown", sub = "Challenge 6 of 6", part = "engine", partName = "Engine", hint = "Practise the run, set each gate's timer to your own times, then pull the lever." },
+	{ id = "lockdown", name = "Lockdown", sub = "Challenge 6 of 6", part = "engine", partName = "Engine", hint = "Practice the run, set each gate's timer to your own times, then pull the lever." },
 } :: { Stage }
 Prison.INDEX = {} :: { [string]: number }
 for i, s in Prison.STAGES do
@@ -430,7 +430,7 @@ Prison.PRESSES = {
 	{ id = "press", name = "STAMP", colour = "#58ad64", says = "Stamps the bottom left corner" },
 }
 export type Sheet = { { number } } -- rows of cells, top first
-Prison.PANELS = { { name = "Door", w = 4, h = 3 }, { name = "Bonnet", w = 3, h = 4 }, { name = "Roof", w = 4, h = 4 } }
+Prison.PANELS = { { name = "Door", w = 4, h = 3 }, { name = "Hood", w = 3, h = 4 }, { name = "Roof", w = 4, h = 4 } }
 function Prison.sheet(panel: number): Sheet
 	local P = Prison.PANELS[panel]
 	local out = {}

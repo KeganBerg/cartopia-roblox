@@ -84,6 +84,10 @@ return function(test)
 		assert(crowd and crowd.loop and crowd.length > 10, "the hub's crowd loops")
 		local roar = Assets.sprites.storm and Assets.sprites.storm.regions["tornado-loop"]
 		assert(roar and roar.loop and roar.length > 10, "the tornado's roar loops, in a sprite of its own")
+		local prison = Assets.sprites.prison
+		for _, name in { "foghorn", "pipe-knock", "prison-spoon", "prison-gate", "prison-ratchet", "prison-start" } do
+			assert(prison and prison.regions[name], `{name} is in Blackgull's sprite`)
+		end
 		-- The old effects keep their sprite (and its uploaded id), untouched.
 		assert(Assets.sprites.sfx.regions.coin and Assets.sprites.sfx.id ~= 0, "the old sprite stays")
 	end)

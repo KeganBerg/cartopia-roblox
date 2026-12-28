@@ -899,6 +899,10 @@ Places.RUMOURS = {
 if shared("Past").OPEN then
 	table.insert(Places.RUMOURS, { id = "past55", icon = "🕰️", text = "Someone scratched the name off an empty statue base in Velora's old town" })
 end
+-- (Blackgull Prison out at sea, shared/Blackgull: the chained gate behind the north farms.)
+if shared("Blackgull").OPEN then
+	table.insert(Places.RUMOURS, { id = "blackgull", icon = "🔦", text = "The rangers at Ironcrag hear a foghorn behind the northern cliffs, where no map shows any sea" })
+end
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
 -- Once a player has been inside a secret (server/Prefs.watchFound, Places.entered), the Warp menu
@@ -926,6 +930,9 @@ Places.SECRETS = {
 }
 if shared("Past").OPEN then
 	table.insert(Places.SECRETS, { id = "past55", name = "Velora, 1955", sub = "Route 55, behind the city's back yards", icon = "🕰️" })
+end
+if shared("Blackgull").OPEN then
+	table.insert(Places.SECRETS, { id = "blackgull", name = "Blackgull Prison", sub = "The landing behind the northern cliffs", icon = "🔦" })
 end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
@@ -964,6 +971,10 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		return shared("SandglassCity").inside(x, y, z)
 	elseif id == "past55" then
 		return shared("Past").near(x, z)
+	elseif id == "blackgull" then
+		-- (Found once you're out on the landing, past the chained gate and through the cliffs.)
+		local Gull = shared("Blackgull")
+		return Gull.OPEN and ((z < Gull.LANDING.z + 20 and Gull.near(x, z)) or (y < -80 and Gull.onIsland(x, z)))
 	elseif id == "manor" then
 		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
 		return shared("MansionRooms").indoors(x, y, z)
@@ -1076,6 +1087,10 @@ function Places.secretSpot(id: string): { [string]: number }?
 		local d = math.sqrt((x2 - x) ^ 2 + (z2 - z) ^ 2)
 		local dx, dz = (x2 - x) / d, (z2 - z) / d
 		return { x = x, y = R.Y, z = z, lx = x + dx * 20, lz = z + dz * 20, drive = 1, dx = dx, dz = dz }
+	elseif id == "blackgull" then
+		-- On the landing, by the tide clock, facing the island.
+		local L = shared("Blackgull").LANDING
+		return { x = L.x, y = L.y, z = L.z, lx = L.x, lz = L.z - 40 }
 	elseif id == "manor" then
 		-- Outside the chained gates, by Old Mortimer, facing the house.
 		local g = shared("Mansion").GATE_SPOT
