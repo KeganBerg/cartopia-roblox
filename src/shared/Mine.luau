@@ -20,8 +20,8 @@ local Track = shared("MineTrack")
 
 local Mine = {}
 
--- Shut to players till all of it is finished and has been played from start to end.
-Mine.OPEN = false
+-- Open to everyone since 2026-12-28 (false shuts the boards at the quarry and takes it out of every list).
+Mine.OPEN = true
 
 Mine.QUEST = "canarydeep"
 Mine.NAME = "Canary Deep"
