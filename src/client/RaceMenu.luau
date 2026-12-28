@@ -1916,11 +1916,11 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local skill = if card.skill and data.SKILLS[card.skill] then data.SKILLS[card.skill].icon else nil
-		for i, text in { flames(def.tier), `PI {def.pi}`, skill or "", if beaten then `✔ ×{card.wins}` else `🏁 {money(card.prize)}` } do
+		for i, text in { flames(def.tier), `PI {card.pi}`, skill or "", if beaten then `✔ ×{card.wins}` else `🏁 {money(card.prize)}` } do
 			if text ~= "" then
 				local w = math.ceil(Ui.textWidth(text, 13)) + 18
 				local c = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(w, 26), BackgroundColor3 = if i == 4 and beaten then Color3.fromHex("#2e7d32") else DARK, BackgroundTransparency = 0.2, Parent = chips }, { Ui.corner(9) })
-				Ui.text({ Text = text, Body = true, TextSize = 13, Size = UDim2.fromScale(1, 1), TextColor3 = if i == 2 and def.pi > myPi then Color3.fromHex("#ff8a80") else Ui.WHITE, Parent = c })
+				Ui.text({ Text = text, Body = true, TextSize = 13, Size = UDim2.fromScale(1, 1), TextColor3 = if i == 2 and card.pi > myPi then Color3.fromHex("#ff8a80") else Ui.WHITE, Parent = c })
 			end
 		end
 
@@ -1934,7 +1934,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local sw = Ui.new("Frame", { Position = UDim2.new(0.5, 0, 0.5, 4), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = base, Parent = prize }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 		Ui.text({ Text = if beaten then "Yours to paint" else "🎨 Win it", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(1, 8, 0, 0), Size = UDim2.fromOffset(160, 22), Parent = sw })
 		raceButton(left, { Name = "Go", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 52) }, card.prize, function()
-			start("row", sel, { title = card.name, rival = { model = card.model, color = def.paint, pi = def.pi }, prize = card.prize, lines = { "Paint Rival" } })
+			start("row", sel, { title = card.name, rival = { model = card.model, color = def.paint, pi = card.pi }, prize = card.prize, lines = { "Paint Rival" } })
 		end)
 
 		-- Right: every rival as a tile in their colour, a row per tier.

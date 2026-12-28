@@ -32,6 +32,7 @@ local Track = shared("SnowTrack")
 local Kit = shared("IslandKit")
 local Town = shared("SnowTown")
 local CarFeel = shared("CarFeel")
+local RivalDriver = shared("RivalDriver")
 local Ice = shared("Ice")
 local Rally = shared("DesertRally")
 local StuntScore = shared("StuntScore")
@@ -393,8 +394,9 @@ local function bendAt(p: { { number } }, i: number, w: number): (number, number)
 end
 Races.bendAt = bendAt
 
-local profiles: { [string]: { t: { number } } } = {}
-local function profile(race: Race): { t: { number } }
+-- (order: what shared/RivalDriver needs to drive it: the course's bends and the bot's car on ice.)
+local profiles: { [string]: { t: { number }, order: any } } = {}
+local function profile(race: Race): { t: { number }, order: any }
 	local cached = profiles[race.id]
 	if cached then
 		return cached
@@ -414,6 +416,7 @@ local function profile(race: Race): { t: { number } }
 		end
 		v[i] = lim
 	end
+	local limit = table.clone(v)
 	v[1] = 0
 	for i = 2, #p do
 		-- (The pull fades toward the top speed, as CarFeel's.)
@@ -427,7 +430,11 @@ local function profile(race: Race): { t: { number } }
 	for i = 2, #p do
 		t[i] = t[i - 1] + (p[i][6] - p[i - 1][6]) / math.max((v[i] + v[i - 1]) / 2, 1)
 	end
-	local pr = { t = t }
+	local along = table.create(#p, 0)
+	for i = 1, #p do
+		along[i] = p[i][6]
+	end
+	local pr = { t = t, order = { s = along, limit = limit, top = top, pull = accel, brake = brake } }
 	profiles[race.id] = pr
 	return pr
 end
@@ -455,32 +462,36 @@ function Races.rivals(race: Race): { Rival }
 	return out
 end
 
+-- A rival's own run, over the line after exactly `finish` seconds, the way they drive.
+local runs: { [string]: any } = {}
+local function runOf(race: Race, key: any, name: string, finish: number): any
+	local id = `{race.id}:{key}`
+	local run = runs[id]
+	if not run then
+		local o = table.clone(profile(race).order)
+		o.target, o.style, o.seed = finish, RivalDriver.styleOf(name), #name * 31 + #o.s
+		run = RivalDriver.run(o)
+		runs[id] = run
+	end
+	return run
+end
+
 -- Where a rival is, secs after GO: x, y, z (the track's bed), its way (dx, dz), whether it has
 -- finished, and how far along it is (studs).
 function Races.ghostAt(race: Race, key: any, secs: number): (number, number, number, number, number, boolean, number)
-	local pr = profile(race)
 	local p = Races.path(race)
-	local total = pr.t[#pr.t]
+	local name = Races.RIVALS[key]
 	local finish, grid = (race.times :: any)[key], 0
 	if not finish then
 		local d = Races.DRIVERS[key]
+		name = d[1]
 		finish = race.times.gold + (race.times.bronze - race.times.gold) * d[3]
 		-- (Their place on the grid, lost over the first seconds.)
 		grid = d[5] * math.clamp(1 - secs / 6, 0, 1)
 	end
-	local t = math.max(secs, 0) * total / finish
-	local done = t >= total
-	local lo, hi = 1, #pr.t
-	while hi - lo > 1 do
-		local mid = (lo + hi) // 2
-		if pr.t[mid] <= t then
-			lo = mid
-		else
-			hi = mid
-		end
-	end
-	local a, b = p[lo], p[hi]
-	local f = math.clamp((t - pr.t[lo]) / math.max(pr.t[hi] - pr.t[lo], 1e-6), 0, 1)
+	local _, _, _, lo, f = RivalDriver.at(runOf(race, key, name, finish), secs)
+	local done = secs >= finish
+	local a, b = p[lo], p[math.min(lo + 1, #p)]
 	local dx, dz = a[4] + (b[4] - a[4]) * f, a[5] + (b[5] - a[5]) * f
 	local l = math.sqrt(dx * dx + dz * dz)
 	dx, dz = dx / l, dz / l
