@@ -171,6 +171,39 @@ function Translate.nodots(text: string): string
 	return out
 end
 
+-- Roblox's emoji font (Twemoji 0.5.1, read from Studio's own copy 2026-12-28) stops at Emoji 12:
+-- every newer one draws as nothing. Each the game's words use, and what's drawn instead; client/Lang
+-- swaps them on every screen. tools/check/labels.mjs fails on a new one that isn't listed. (Words out
+-- in the world, on signs and carts, aren't swapped: write one that draws.)
+Translate.EMOJI = {
+	["🪙"] = "💰",
+	["🛞"] = "⚙️",
+	["🫧"] = "🔵", -- Bubble Shield, the Bubble Pop card
+	["🪽"] = "🌬️", -- car mods: spoilers, downforce
+	["🪶"] = "🎈", -- light cars
+	["🛻"] = "🚙",
+	["🪩"] = "🕺", -- the club
+	["🪅"] = "🎉", -- the sombrero
+	["🪞"] = "🔆", -- the sunbeam's mirror
+	["🪣"] = "💧", -- the well
+	["🪧"] = "📍", -- road signs, For sale
+	["🪨"] = "⛰️", -- the sea stacks
+	["🪵"] = "💥", -- the attic floor giving way
+	["🫒"] = "🌿", -- Ollie Oakhurst's olive green
+	["🛝"] = "🎠", -- the playground
+	["🛟"] = "🏊", -- the pool
+	["🪪"] = "👤", -- your username
+	["🫡"] = "👮", -- the prison officer
+} :: { [string]: string }
+-- Finds a line that may hold one (they all start with one of these three bytes after F0 9F).
+Translate.NEW_EMOJI = "\xF0\x9F[\x9B\xAA\xAB]"
+function Translate.emoji(text: string): string
+	if not string.find(text, Translate.NEW_EMOJI) then
+		return text
+	end
+	return (string.gsub(text, "\xF0\x9F[\x80-\xBF][\x80-\xBF]", Translate.EMOJI))
+end
+
 -- Translate keeping one leading and one trailing space if the text had them.
 function Translate.text(c: Compiled, raw: string): string?
 	local text = string.gsub(string.gsub(raw, "%s+", " "), "^ ", "")

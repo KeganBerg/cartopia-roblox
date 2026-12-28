@@ -660,6 +660,47 @@ return function(test)
 		end
 	end)
 
+	test("rolls: a full Jackpot Meter gives a Divine or Ethereal car, before the other meters, and empties them all", function()
+		local f = fake({ stored = { [1] = { rolls = 5, jackpot = RollOdds.JACKPOT_PITY, gold = RollOdds.GOLD_PITY, dry = RollOdds.PITY } } })
+		f.rolls:join(1)
+		expectEq(f.rolls:info(1).jackpotPity, 5000, "Kegan's count")
+		local r = f.rolls:roll(1, "all")
+		assert(r.kind == "cars" and r.pity and r.meter == "divine" and r.x >= 25e6, `jackpot meter gave {r.tier}`)
+		local info = f.rolls:info(1)
+		expectEq(info.jackpot, 0, "jackpot emptied")
+		expectEq(info.gold, 0, "gold emptied")
+		expectEq(info.dry, 0, "lucky meter emptied")
+		-- One roll short of full is an ordinary roll, and fills it.
+		local g = fake({ stored = { [1] = { rolls = 5, jackpot = RollOdds.JACKPOT_PITY - 1 } }, rand = function()
+			return 0.999
+		end })
+		g.rolls:join(1)
+		assert(not g.rolls:roll(1, "all").pity, "one short isn't full")
+		expectEq(g.rolls:info(1).jackpot, RollOdds.JACKPOT_PITY, "the roll fills it")
+	end)
+
+	test("odds: a full meter's chances add up to 1 and match what it rolls", function()
+		for _, id in { "divine", "legendary", "epic" } do
+			for _, luck in { 1, 50, 10000 } do
+				local sum = 0
+				for _, kind in RollOdds.chancesFull(luck, id) do
+					for _, c in kind do
+						sum += c.tier
+					end
+				end
+				assert(math.abs(sum - 1) < 1e-9, `{id} at x{luck} adds up to {sum}`)
+			end
+		end
+		local n, hits = 40000, {}
+		for _ = 1, n do
+			local _, t = RollOdds.roll(3, math.random, "divine", "cars")
+			hits[t.id] = (hits[t.id] or 0) + 1
+		end
+		for id, c in RollOdds.chancesFull(3, "divine").cars do
+			assert(math.abs((hits[id] or 0) / n - c.tier) < 0.012, `{id}: {(hits[id] or 0) / n} rolled, {c.tier} shown`)
+		end
+	end)
+
 	test("rolls: a race win gives a Lucky Potion, 3 a day", function()
 		local f = fake({ stored = { [1] = { rolls = 5, day = math.floor(1760000000 / 86400) } } })
 		f.rolls:join(1)
