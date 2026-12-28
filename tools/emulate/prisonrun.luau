@@ -57,6 +57,12 @@ pcall(roblox.implementProperty, "UserInputService", "JumpRequest", function()
 	}
 end)
 pcall(roblox.implementMethod, "ParticleEmitter", "Emit", function() end)
+pcall(roblox.implementMethod, "UserInputService", "GetLastInputType", function()
+	return roblox.Enum.UserInputType.MouseMovement
+end)
+pcall(roblox.implementMethod, "UserInputService", "IsKeyDown", function()
+	return false
+end)
 local swimming = false
 pcall(roblox.implementMethod, "Humanoid", "GetState", function()
 	return if swimming then roblox.Enum.HumanoidStateType.Swimming else roblox.Enum.HumanoidStateType.Running

@@ -145,13 +145,20 @@ local function takeHold()
 	hold = h
 	Players.LocalPlayer:SetAttribute("AimingLamp", true)
 	local fingers: { [InputObject]: Vector3 } = {}
+	local mouse: Vector3? = nil
 	local function turn(dx: number, dy: number, k: number)
 		h.yaw -= dx * k
 		h.pitch = math.clamp(h.pitch - dy * k, -0.75, 0.35)
 	end
 	table.insert(h.links, UserInputService.InputChanged:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			turn(input.Delta.X, input.Delta.Y, 0.0022)
+			-- (Delta is only told while the mouse is held still in the middle; let free, it's how far it went.)
+			local d, last = input.Delta, mouse
+			mouse = input.Position
+			if d.X == 0 and d.Y == 0 and last then
+				d = input.Position - last
+			end
+			turn(d.X, d.Y, 0.0022)
 		elseif input.UserInputType == Enum.UserInputType.Touch then
 			local last = fingers[input]
 			if last then
@@ -187,7 +194,7 @@ local function stepHold(h: Hold, dt: number, now: number, caught: (string) -> ()
 		letGo()
 		return
 	end
-	if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
+	if UserInputService.MouseEnabled and UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch then
 		-- (The mouse turns the lamp; the LET GO button's key is E.)
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	end
@@ -199,6 +206,13 @@ local function stepHold(h: Hold, dt: number, now: number, caught: (string) -> ()
 			end
 		end
 	end)
+	-- (And the keys they walk with.)
+	local function held(a: Enum.KeyCode, b: Enum.KeyCode): number
+		return if UserInputService:IsKeyDown(a) or UserInputService:IsKeyDown(b) then 1 else 0
+	end
+	local K = Enum.KeyCode
+	h.yaw += (held(K.A, K.Left) - held(K.D, K.Right)) * dt * 0.5
+	h.pitch = math.clamp(h.pitch + (held(K.W, K.Up) - held(K.S, K.Down)) * dt * 0.35, -0.75, 0.35)
 	local dir = (CFrame.Angles(0, h.yaw, 0) * CFrame.Angles(h.pitch, 0, 0)).LookVector
 	-- Where the light falls: the cell block's front wall, or the ground, or a long way off.
 	local wall = world(0, 0, 28).Z

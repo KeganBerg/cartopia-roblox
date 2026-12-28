@@ -163,7 +163,8 @@ function Server.act(self: any, userId: number, action: string, arg: string, x: n
 		mark(Prison.key("lockdown"))
 		return "open"
 	elseif action == "car" then
-		if s.done < #Prison.STAGES or s.car or not by("garage", x, y, z, Deep.CAR, 34) then
+		if s.done < #Prison.STAGES or s.car or Deep.where(x, y, z) ~= "garage" then
+			-- (From anywhere in there: the last part may go on at the farthest stand.)
 			return nil
 		end
 		mark(Prison.CAR_KEY)

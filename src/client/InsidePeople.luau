@@ -80,6 +80,34 @@ local function sitOn(seat: Seat)
 	end)
 end
 
+-- A place to sit at cf (facing its LookVector), with its Sit button: E to sit, jump to get up.
+function InsidePeople.seat(parent: Instance, cf: CFrame, reach: number?): Seat
+	local seat = Instance.new("Seat")
+	seat.Name = "ChairSeat"
+	seat:SetAttribute("Chair", true)
+	seat.Size = Vector3.new(1.6, 0.2, 1.6)
+	seat.CFrame = cf
+	seat.Anchored = true
+	seat.CanCollide = false
+	seat.CanTouch = false
+	seat.CanQuery = false
+	seat.Transparency = 1
+	seat.Parent = parent
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Sit"
+	prompt.ObjectText = ""
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = reach or 5
+	prompt.RequiresLineOfSight = false
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+	prompt.Triggered:Connect(function()
+		sitOn(seat)
+	end)
+	prompt.Parent = seat
+	return seat
+end
+
 -- Puts people on some of a shop's or floor's spots (frame: its frame; seed: steady picks).
 function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed: number)
 	if not spots or #spots == 0 then
@@ -177,30 +205,8 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 	for _, sp in spots do
 		if made < 14 and sp.seat and sp.role ~= "run" and not taken[sp] and not atClue(sp) then
 			made += 1
-			local seat = Instance.new("Seat")
-			seat.Name = "ChairSeat"
-			seat:SetAttribute("Chair", true)
-			seat.Size = Vector3.new(1.6, 0.2, 1.6)
 			-- (A seat faces its LookVector: the spot's way, half a turn round from its own +z.)
-			seat.CFrame = frame * CFrame.new(sp.a, sp.seat - 0.1, sp.b) * CFrame.Angles(0, sp.turn + math.pi, 0)
-			seat.Anchored = true
-			seat.CanCollide = false
-			seat.CanTouch = false
-			seat.CanQuery = false
-			seat.Transparency = 1
-			seat.Parent = model
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = "Sit"
-			prompt.ObjectText = ""
-			prompt.KeyboardKeyCode = Enum.KeyCode.E
-			prompt.HoldDuration = 0
-			prompt.MaxActivationDistance = 5
-			prompt.RequiresLineOfSight = false
-			prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
-			prompt.Triggered:Connect(function()
-				sitOn(seat)
-			end)
-			prompt.Parent = seat
+			InsidePeople.seat(model, frame * CFrame.new(sp.a, sp.seat - 0.1, sp.b) * CFrame.Angles(0, sp.turn + math.pi, 0))
 		end
 	end
 end

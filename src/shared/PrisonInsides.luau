@@ -34,7 +34,7 @@ local WOOD, WOOD_D = "#8a6440", "#5f452e"
 Insides.GRATE = { u = -1, y = FLOOR, v = -112 } -- where you climb out from between the walls
 Insides.LINE = { u = 48, y = FLOOR, v = -127 } -- the press line's desk
 Insides.LOCK_DOOR = { u = 184, y = FLOOR, v = -152.6 } -- the door to the Lockdown corridor
-Insides.PORTRAIT = { u = 318.58, y = FLOOR + 12.6, v = 70 }
+Insides.PORTRAIT = { u = 318.58, y = FLOOR + 13.4, v = 70 }
 
 local LAMP = { colour = "#ffd79a", range = 40, brightness = 1.1 }
 
@@ -104,6 +104,21 @@ local function chair(out: Out, u: number, v: number, turn: number, c: string)
 		box(list, "ChairLeg", "Block", a * 0.95, FLOOR + 1, 0.95, 0.3, 2, 0.3, WOOD_D, "Wood")
 	end
 	Kit.place(out, list, u, v, turn)
+end
+
+-- A banker's lamp: a brass foot and stem, a long green glass shade, its light under it. `along` v or u.
+local function bankers(out: Out, u: number, y: number, v: number, along: boolean, light: any?)
+	local ry = if along then HALF_PI else 0
+	post(out, "LampFoot", u, y, v, 0.22, 1.5, "#c9a24a", "Metal", { lod = "near" })
+	post(out, "LampFootRing", u, y + 0.2, v, 0.2, 0.9, "#a8843a", "Metal", { lod = "fine" })
+	post(out, "LampStem", u, y + 0.3, v, 1.8, 0.2, "#c9a24a", "Metal", { lod = "near" })
+	box(out, "LampShade", "Cylinder", u, y + 2.35, v, 2.8, 1.15, 1.15, "#1f6b48", "SmoothPlastic", { lod = "near", ry = ry })
+	box(out, "LampShadeRim", "Block", u, y + 1.86, v, 2.84, 0.12, 1.2, "#c9a24a", "Metal", { lod = "near", ry = ry })
+	box(out, "LampTube", "Block", u, y + 1.76, v, 2.3, 0.14, 0.5, "#ffe2a8", "Neon", { lod = "near", ry = ry, light = light })
+	for _, s in { -1, 1 } do
+		box(out, "LampCap", "Cylinder", u + (if along then 0 else s * 1.44), y + 2.35, v + (if along then s * 1.44 else 0), 0.12, 1.2, 1.2, "#c9a24a", "Metal", { lod = "near", ry = ry })
+	end
+	box(out, "LampFinial", "Ball", u, y + 3, v, 0.3, 0.3, 0.3, "#c9a24a", "Metal", { lod = "fine" })
 end
 
 -- ---- The canteen ----------------------------------------------------------------------------------------------
@@ -248,9 +263,7 @@ function Insides.library(): Out
 			chair(out, u + a * 3.4, -114.6, math.pi, "#7a5636")
 			chair(out, u + a * 3.4, -125.4, 0, "#7a5636")
 		end
-		post(out, "DeskLampFoot", u, FLOOR + 3.35, -120, 0.3, 1.6, "#c9a24a", "Metal", { lod = "near" })
-		post(out, "DeskLampStem", u, FLOOR + 3.4, -120, 2, 0.24, "#c9a24a", "Metal", { lod = "near" })
-		box(out, "DeskLampShade", "Egg", u, FLOOR + 5.5, -120, 3, 1.2, 1.4, "#2f8f5f", "Neon", { lod = "near", t = 0.15 })
+		bankers(out, u, FLOOR + 3.35, -120, false)
 		for k = -1, 1, 2 do
 			box(out, "OpenBook", "Block", u + k * 3.6, FLOOR + 3.45, -121.6, 1.3, 0.16, 1.7, PAPER, "SmoothPlastic", { lod = "near", rz = 0.12 })
 			box(out, "OpenBook", "Block", u + k * 3.6 + 1.25, FLOOR + 3.45, -121.6, 1.3, 0.16, 1.7, PAPER, "SmoothPlastic", { lod = "near", rz = -0.12 })
@@ -552,6 +565,12 @@ function Insides.control(): Out
 	rod(out, "TeaHandle", { 188.5, FLOOR + 3.8, v1 - 4.4 }, { 189.25, FLOOR + 3.6, v1 - 4.4 }, 0.24, "#3f7f9f", "SmoothPlastic", { lod = "near" })
 	for k = 0, 1 do
 		post(out, "TeaCup", 186.6, FLOOR + 3.2, v1 - 5 + k * 1.6, 0.8, 0.9, PAPER, "SmoothPlastic", { lod = "near" })
+		post(out, "TeaIn", 186.6, FLOOR + 3.98, v1 - 5 + k * 1.6, 0.04, 0.72, "#7a4a2a", "SmoothPlastic", { lod = "fine" })
+		box(out, "TeaCupBand", "Cylinder", 186.6, FLOOR + 3.78, v1 - 5 + k * 1.6, 0.1, 0.94, 0.94, "#3f7f9f", "SmoothPlastic", { lod = "fine", rz = HALF_PI })
+		for _, y in { 3.42, 3.76 } do
+			box(out, "TeaCupEar", "Block", 186.02, FLOOR + y, v1 - 5 + k * 1.6, 0.36, 0.12, 0.16, PAPER, "SmoothPlastic", { lod = "near" })
+		end
+		box(out, "TeaCupEar", "Block", 185.86, FLOOR + 3.59, v1 - 5 + k * 1.6, 0.12, 0.44, 0.16, PAPER, "SmoothPlastic", { lod = "near" })
 	end
 	return out
 end
@@ -581,19 +600,18 @@ function Insides.house(): Out
 		local a = k / 5 * math.pi * 2
 		rod(out, "WardenChairLeg", { 315, FLOOR + 0.6, 70 }, { 315 + math.cos(a) * 1.8, FLOOR + 0.3, 70 + math.sin(a) * 1.8 }, 0.3, "#c9a24a", "Metal", { lod = "near" })
 	end
-	box(out, "WardenChairBack", "Block", 316.5, FLOOR + 4.7, 70, 0.8, 4.6, 3.8, "#8a2f34", "Leather")
-	box(out, "WardenChairHead", "Cylinder", 316.4, FLOOR + 7.1, 70, 3.9, 1, 1, "#7a282d", "Leather", { ry = HALF_PI })
+	box(out, "WardenChairBack", "Block", 316.5, FLOOR + 4, 70, 0.8, 3.2, 3.8, "#8a2f34", "Leather")
+	box(out, "WardenChairHead", "Cylinder", 316.4, FLOOR + 5.7, 70, 3.9, 1, 1, "#7a282d", "Leather", { ry = HALF_PI })
 	for h = 0, 2 do
 		for q = -1, 1 do
-			box(out, "WardenChairStud", "Ball", 316.06, FLOOR + 3.6 + h * 1.2, 70 + q * 1.1, 0.24, 0.24, 0.24, "#c9a24a", "Metal", { lod = "fine" })
+			box(out, "WardenChairStud", "Ball", 316.06, FLOOR + 3.3 + h * 0.85, 70 + q * 1.1, 0.24, 0.24, 0.24, "#c9a24a", "Metal", { lod = "fine" })
 		end
 	end
 	for _, s in { -1, 1 } do
 		box(out, "WardenChairArm", "Block", 315, FLOOR + 4, 70 + s * 1.95, 3, 0.4, 0.6, "#6b3f24", "Wood", { lod = "near" })
 		box(out, "WardenChairArmPost", "Block", 313.9, FLOOR + 3.2, 70 + s * 1.95, 0.4, 1.3, 0.4, "#6b3f24", "Wood", { lod = "near" })
 	end
-	post(out, "WardenLampFoot", 311, FLOOR + 3.5, 75, 1.8, 0.3, "#c9a24a", "Metal", { lod = "near" })
-	box(out, "WardenLampShade", "Egg", 311, FLOOR + 5.6, 75, 1.4, 1.2, 3, "#2f8f5f", "Neon", { t = 0.15, light = { colour = "#d8ffd0", range = 14, brightness = 0.8 } })
+	bankers(out, 311, FLOOR + 3.5, 75, true, { colour = "#ffe2a8", range = 14, brightness = 0.8 })
 	box(out, "Blotter", "Block", 310.4, FLOOR + 3.54, 70, 3, 0.08, 4.4, "#234a3c", "Fabric", { lod = "near" })
 	box(out, "WardenLetter", "Block", 310.4, FLOOR + 3.6, 69.6, 1.8, 0.06, 1.4, PAPER, "SmoothPlastic", { lod = "near", ry = 0.2 })
 	-- The fireplace, lit, with a clock on it.

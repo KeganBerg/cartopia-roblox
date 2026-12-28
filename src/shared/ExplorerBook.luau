@@ -118,6 +118,7 @@ ExplorerBook.PAGES = {
 	place("tracklab", "Track Lab", "🛠️", "A workshop by the Hub Circuit's pits"),
 	place("raceway", "Cartopia Raceway", "🏟️", "A walled stadium in downtown Velora"),
 	place("arena", "Velora Arena", "🏀", "Across the avenue from the Raceway"),
+	place("motormuseum", "Velora Motor Museum", "🚘", "Sixteen great cars on the old town's front street"),
 	place("streetrace", "Downtown Half Mile", "⏱️", "A street race down Park Street, Velora"),
 	place("taxi", "Sal's Cabs", "🚕", "A taxi rank by the Lollipop Lodge in Velora"),
 	place("parcel", "Velora Parcel Co.", "📦", "The post office's parcel depot in Velora"),

@@ -54,6 +54,30 @@ function Deep.where(x: number, y: number, z: number): string?
 	end
 	return nil
 end
+-- Whether the way from a to b (both in a box's own frame, `half` its half size) goes through it, or
+-- within `near` of it.
+function Deep.between(half: any, a: any, b: any, near: number): boolean
+	local from, to = 0, 1
+	for _, k in { "X", "Y", "Z" } do
+		local h, p, d = half[k] + near, a[k], b[k] - a[k]
+		if math.abs(d) < 1e-6 then
+			if math.abs(p) > h then
+				return false
+			end
+		else
+			local s, e = (-h - p) / d, (h - p) / d
+			if s > e then
+				s, e = e, s
+			end
+			from, to = math.max(from, s), math.min(to, e)
+			if from > to then
+				return false
+			end
+		end
+	end
+	-- (Not what they stand on or touch: it's between only if it's met before their end of it.)
+	return from < 0.8
+end
 function Deep.at(id: string, u: number, y: number, v: number): { x: number, y: number, z: number }
 	local r = Deep.ROOMS[id]
 	return { x = r.x + u, y = r.y + y, z = r.z + v }
@@ -516,7 +540,7 @@ function Deep.garagePieces(): Out
 		for _, v in { 44, 72 } do
 			rod(out, "LampChain", { u, H - 1, v }, { u, 17, v }, 0.2, IRON, "Metal")
 			post(out, "GarageShade", u, 16, v, 1.2, 5, "#2f4a40", "Metal")
-			box(out, "GarageBulb", "Ball", u, 15.9, v, 1.8, 1.8, 1.8, "#ffe2a8", "Neon", { light = { colour = "#ffd79a", range = 44, brightness = 1.6 } })
+			box(out, "GarageBulb", "Ball", u, 15.9, v, 1.8, 1.8, 1.8, "#ffe2a8", "Neon", { light = { colour = "#ffd79a", range = 44, brightness = 0.4 } })
 		end
 	end
 	-- The platform the car stands on: a low round of checker plate, hazard striped.
