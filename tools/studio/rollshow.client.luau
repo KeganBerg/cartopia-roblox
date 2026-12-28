@@ -1,8 +1,8 @@
 --!nocheck
 -- The Lucky Roll celebration's Studio check, on the player's screen (built by rollshowbuild.py):
--- by itself, plays levels 1, 5 and 8 over and over, as a PC and as a phone (client/Detail), with
+-- by itself, plays all eight levels, twice, as a PC and as a phone (client/Detail), with
 -- the plain game measured just before each, and prints a ROLLRATE line for every one. Keep the
--- window in front. Frames only count for much from five minutes after Play.
+-- window in front. The second pass counts: Studio is still settling through the first.
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -11,8 +11,9 @@ local Stats = game:GetService("Stats")
 local player = game:GetService("Players").LocalPlayer
 local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local X = { [1] = 40, [5] = 380000, [8] = 1200000000 }
-local PASSES = 6
+local X = { 40, 450, 4200, 52000, 380000, 4500000, 38000000, 1200000000 }
+local COLORS = { "#3cc85a", "#3cc85a", "#2f8bff", "#a64dff", "#ff3d7f", "#ff3d7f", "#7df9ff", "#c9a2ff" }
+local PASSES = 2
 
 local function read(name)
 	local ok, v = pcall(function()
@@ -47,6 +48,7 @@ while not root do
 end
 local PackOpen = require(Client.Popups.PackOpen)
 local RollShow = require(Client.Popups.RollShow)
+local RollWorld = require(Client.RollWorld)
 local start = os.clock()
 print("ROLLRATE ready")
 -- (Someone may be looking at this window: it says what it is. Stand-in pictures were once taken for the design.)
@@ -65,10 +67,10 @@ task.wait(45)
 for pass = 1, PASSES do
 	for _, device in { "high", "phone" } do
 		workspace:SetAttribute("DetailTest", device)
-		for _, level in { 1, 5, 8 } do
+		for level = 1, 8 do
 			local tag = string.format("pass %d  %3d s  %-5s level %d", pass, os.clock() - start, device, level)
-			print(`ROLLRATE {tag}  before: {sample(2)}`)
-			local color = Color3.fromHex(if level == 1 then "#3cc85a" elseif level == 5 then "#ff3d7f" else "#c9a2ff")
+			print(`ROLLRATE {tag}  before: {sample(1.5)}`)
+			local color = Color3.fromHex(COLORS[level])
 			local ok, gui = pcall(PackOpen.show, { gui = root, open = function() end, toast = function() end }, {
 				head = RollShow.head(level),
 				opener = "orb",
@@ -80,9 +82,10 @@ for pass = 1, PASSES do
 			}, function() end)
 			if ok then
 				local at = PackOpen.T.shake + RollShow.charge(level)
-				print(`ROLLRATE {tag}  knocks: {sample(at)}`)
-				print(`ROLLRATE {tag}  burst : {sample(2.2)}`)
-				print(`ROLLRATE {tag}  after : {sample(3)}`)
+				local ride = RollWorld.set(level).time
+				print(`ROLLRATE {tag}  knocks: {sample(at - ride)}`)
+				print(`ROLLRATE {tag}  ride  : {sample(ride)}`)
+				print(`ROLLRATE {tag}  card  : {sample(3)}`)
 				gui:Destroy()
 			else
 				print("ROLLRATE failed", tag, gui)
