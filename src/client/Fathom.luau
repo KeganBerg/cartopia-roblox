@@ -571,6 +571,8 @@ function FathomClient.start()
 			task.delay(3.4, function()
 				FathomClient.lift({ a = -44, b = 0, yaw = -math.pi / 2 }, "The Maelstrom! Take the wheel and get to the Sea Gate")
 			end)
+		elseif action == "maelstrom" and result ~= "ok" then
+			SandKit.toast("She won't start just now. Your own car can make it, straight through the Sea Gate 🚗")
 		elseif action == "escaped" and result == "ok" then
 			SandKit.sfx("win")
 		elseif action == "token" then
