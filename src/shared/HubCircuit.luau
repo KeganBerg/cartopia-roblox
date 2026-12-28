@@ -1398,11 +1398,11 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			names = names,
 			skip = { { hw - 9 - (flight - 1) * 1.6, hw } },
 		})
-		-- (Its cornice goes on over the stairs, to their opening.)
+		-- (Its cornice goes on over the stairs, to just short of their opening's edge.)
 		do
 			local a0, top = hw - 9 - (flight - 1) * 1.6, topY + 6
-			slab(detail, "Cornice", a0, hw - 8, backB + 7.4, backB + 8.35, top - 1.3, top + 0.2, NAVY, { CanCollide = false })
-			slab(detail, "CorniceLine", a0, hw - 8, backB + 7.4, backB + 8.1, top - 1.65, top - 1.3, GOLD, { CanCollide = false })
+			slab(detail, "Cornice", a0, hw - 8.3, backB + 7.4, backB + 8.35, top - 1.3, top + 0.2, NAVY, { CanCollide = false })
+			slab(detail, "CorniceLine", a0, hw - 8.3, backB + 7.4, backB + 8.1, top - 1.65, top - 1.3, GOLD, { CanCollide = false })
 		end
 		for _, e in { -1, 1 } do
 			slab(m, "SideWall", if e < 0 then -hw - 1.6 else hw, if e < 0 then -hw else hw + 1.6, front, backB + 7.6, 0, topY + 3, CONCRETE_DARK, { Material = M.Concrete })
