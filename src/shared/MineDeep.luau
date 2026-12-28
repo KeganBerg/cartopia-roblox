@@ -71,6 +71,10 @@ builders.deep = function()
 		local a = (if i % 2 == 0 then -1 else 1) * (40 + 22 * hash(i, 9))
 		Kit.boulder(out, a, 1, 34 - i * 6, 3 + 4 * hash(i, 10), ROCK[i % 4 + 1], 230 + i)
 	end
+	-- (Nothing by the tracks themselves: what lies there is a sign, Deep.fork.)
+	Kit.strew(out, { hu = 62, hv = 42, seed = 63, floor = "#5d4e48", rock = ROCK, patches = 26, stones = 34, boards = 5, free = function(u, v)
+		return Kit.clear(points, u, 5, v) - 9
+	end })
 	-- (The way in's rails: dull, so they say nothing.)
 	Kit.rails(out, D.stem, { from = -22, seed = 41, plain = true, colour = Deep.DULL })
 	return out
@@ -208,6 +212,17 @@ builders.car = function()
 			local k = 13.8 + 2.4 * hash(i, 11)
 			local x, z = Deep.CAR.u + ru * k, Deep.CAR.v + rv * k * 0.95
 			Kit.boulder(out, x, 0.4 + 2.4 * low, z, math.min(2.1 + 2.6 * low + 1.2 * hash(i, 12), Deep.carRoom(x, z) / 1.35), PINK[i % 4 + 1], 360 + i, true)
+		end
+	end
+	-- Crystal chips and stones all over its floor.
+	local function free(u: number, v: number): number
+		return math.min(Deep.carRoom(u, v) - 3, Kit.clear(points, u, 5, v) - 5, if v > 41 and u > -40 and u < -4 then 0 else 9)
+	end
+	Kit.strew(out, { hu = 50, hv = 46, seed = 64, floor = "#5c4152", rock = PINK, patches = 24, stones = 30, boards = 4, free = free })
+	for i = 0, 25 do
+		local u, v = (hash(i, 71) - 0.5) * 96, (hash(i, 72) - 0.5) * 84
+		if free(u, v) > 3 then
+			Kit.crystals(out, u, 0, v, { hash(i, 73) - 0.5, 1, hash(i, 74) - 0.5 }, 1.6 + 1.8 * hash(i, 75), if i % 2 == 0 then H.pink else H.violet, 380 + i, 3, nil, PINK[3])
 		end
 	end
 	-- Her workshop, as she left it.
