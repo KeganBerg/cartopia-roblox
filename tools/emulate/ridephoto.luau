@@ -125,9 +125,34 @@ do
 	player.Character = c
 	player.DisplayName = "Player One"
 end
-for _, id in { "photo" } do
-	for name, wh in SIZES do
-		if process.env.SIZE and process.env.SIZE ~= name then
+-- (And Gem Rush's: the board's card, a result, what it won, the writing on the board. CARD=<one>.)
+local Rush = emu.require(game:GetService("ReplicatedStorage").Shared.GemRush)
+local RushClient = emu.require(client.GemRush)
+local WEEK = 2973 + (tonumber(process.env.WEEK) or 0)
+local DRAW = {
+	photo = function(ctx)
+		Cards.photoCard(ctx)
+	end,
+	rush = function(ctx)
+		Cards.rushCard(ctx, WEEK, { medal = 1, best = 0, gold = false }, 0, function() end)
+	end,
+	result = function(ctx)
+		local l = Rush.layout(WEEK)
+		emu.require(client.Popups.IslandRace)._result(ctx, Cards.rushResult({ score = l.goals[2] + 340, medal = 2, best = l.goals[2] + 340, beat = true }, WEEK), function() end, function() end)
+	end,
+	prize = function(ctx)
+		Cards.rushPrize(ctx, { medal = 3, coins = 35000, gems = 100, first = true }, function() end)
+	end,
+	board = function(ctx)
+		RushClient.board(ctx.gui, WEEK, 5.5 * 86400, { medal = 1, best = 2140, gold = false }, 2140, { { name = "PlayerNumberOneHere", score = 6920 }, { name = "Player Two", score = 5310 }, { name = "Player Three", score = 2140 } })
+	end,
+}
+for id in DRAW do
+	if process.env.CARD and process.env.CARD ~= id then
+		continue
+	end
+	for name, wh in if id == "board" then { board = { 630, 345 } } else SIZES do
+		if process.env.SIZE and process.env.SIZE ~= name and id ~= "board" then
 			continue
 		end
 		local W, H = wh[1], wh[2]
@@ -137,7 +162,7 @@ for _, id in { "photo" } do
 		local gui = Instance.new("ScreenGui")
 		gui.Name = "RidePhoto"
 		gui.Parent = player.PlayerGui
-		local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
+		local sc = if id == "board" then 1 else math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
 		Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#2a2420"), BorderSizePixel = 0, Parent = gui })
 		local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
 		Ui.new("UIScale", { Scale = sc, Parent = root })
@@ -146,8 +171,11 @@ for _, id in { "photo" } do
 		end)
 		store.useGame.setState({ level = 12 })
 		local ctx = { gui = root, open = function() end, toast = function() end }
-		Cards.photoCard(ctx)
-		Emu.resumeWaits()
+		DRAW[id](ctx)
+		-- (A result closes itself after a while: that wait's among them.)
+		if id ~= "result" then
+			Emu.resumeWaits()
+		end
 		local nodes = Gui.dump(gui, W, H)
 		fs.writeFile(`build/ridephoto-{id}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
 		gui:Destroy()

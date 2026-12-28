@@ -8,7 +8,9 @@
 --                      ("done", "violet") out at its far end | ("deep", "") the Deep Line begun |
 --                      ("fork", "3|1") fork 3 by track 1 | ("lift", "4") beam 4 off the car |
 --                      ("climb", "") off in the car | ("out", "") through the air shaft |
---                      ("leave", "") back to the Lamp Room | ("seat", "1" or "") on or off the back seat
+--                      ("leave", "") back to the Lamp Room | ("seat", "1" or "") on or off the back seat |
+--                      ("rush", "") off on a Gem Rush from its board at the quarry (server/GemRush), its back
+--                      seat ("seat", "2") | ("gems", "mid|1101|o") a track of one behind them
 --                      server -> client: (action, what was asked, result)
 --                      and, to a friend in the back seat: ("mate", room, "go|<driver's id>" or "over")
 --   MineRide  RemoteEvent  the driver's cart, about ten times a second, passed on to their friend.
@@ -26,6 +28,9 @@ local Track = shared("MineTrack")
 local Rooms = shared("MineRooms")
 local Deep = shared("MineDeep")
 local Veins = shared("MineVeins")
+local Rush = shared("GemRush")
+local Gate = shared("MineGate")
+local GemRush = (if roblox then require(script.Parent.GemRush) else (require :: any)("./GemRush")) :: any
 local Finds = (if roblox then require(script.Parent.Finds) else (require :: any)("./Finds")) :: any
 
 local Server = {}
@@ -42,12 +47,15 @@ export type Opts = {
 	giveTitle: (userId: number, title: string) -> boolean,
 	grantSkin: (userId: number, skin: string) -> boolean,
 	seed: (() -> number)?, -- for the tests
+	backend: any?, -- server/Stunts', for Gem Rush's board
+	time: (() -> number)?, -- unix seconds
 }
 
 function Server.new(opts: Opts)
 	return setmetatable({
 		opts = opts,
 		veins = Finds.new(Veins, opts),
+		rush = GemRush.new(opts),
 		rides = {} :: { [number]: { room: string, at: number } },
 		runs = {} :: { [number]: { at: number, done: string? } }, -- a run from the camp to the air shaft, timed
 		deeps = {} :: { [number]: { n: number, seed: number, half: boolean, at: number } },
@@ -76,12 +84,18 @@ local function atEnd(room: string, g: any, name: string, x: number, y: number, z
 	local u, h, v = Track.at(e, e.len)
 	return near(room, x, y, z, u, h + 3, v, r)
 end
+-- By Gem Rush's board, at the quarry.
+local function byBoard(x: number, y: number, z: number): boolean
+	local u, v = Mine.intoCamp(x, z)
+	return (u - Gate.RUSH.u) ^ 2 + (v - Gate.RUSH.v) ^ 2 < 26 ^ 2 and math.abs(y - Mine.CAMP.y) < 16
+end
+Server.byBoard = byBoard
 local function fresh(self: any): number
 	return if self.opts.seed then self.opts.seed() else math.random(1, 1000000)
 end
 
 -- What a player asks with their middle at (x, y, z): the answer, nil to ignore it.
-function Server.act(self: any, userId: number, action: string, arg: string, x: number, y: number, z: number, now: number?): string?
+function Server.act(self: any, userId: number, action: string, arg: string, x: number, y: number, z: number, now: number?, name: string?): string?
 	local t = now or os.clock()
 	local s = self:state(userId)
 	if not s then
@@ -107,6 +121,20 @@ function Server.act(self: any, userId: number, action: string, arg: string, x: n
 	elseif action == "leave" then
 		self:stop(userId)
 		return nil
+	elseif action == "rush" then
+		if not s.out or not byBoard(x, y, z) then
+			return nil
+		end
+		local l = self.rush:begin(userId, t)
+		self.runs[userId] = nil
+		self.rides[userId] = { room = l.gallery, at = t }
+		return `go|{l.week}`
+	elseif action == "seat" and arg == "2" then
+		if not byBoard(x, y, z) then
+			return nil
+		end
+		self.waiting[userId] = true
+		return "on"
 	end
 	local where = Mine.where(x, y, z)
 	if not where then
@@ -145,6 +173,23 @@ function Server.act(self: any, userId: number, action: string, arg: string, x: n
 		self.rides[userId] = nil
 		self:passed(userId, arg)
 		return if mark(Mine.key(arg)) then "open" else "again"
+	elseif action == "gems" then
+		local ride = self.rides[userId]
+		if not ride or where ~= ride.room then
+			return nil
+		end
+		local g = Track.GALLERIES[ride.room]
+		local run = self.rush:take(userId, arg, function(edge: string): number
+			local e = g.edges[edge]
+			local u, h, v = Track.at(e, e.len)
+			local at = Mine.at(ride.room, u, h + 3, v)
+			return math.sqrt((x - at.x) ^ 2 + (y - at.y) ^ 2 + (z - at.z) ^ 2)
+		end, t)
+		if type(run) ~= "table" then
+			return if run then "ok" else "lost"
+		end
+		self.rides[userId] = nil
+		return GemRush.say(self.rush:finish(userId, name or "Driver", run))
 	elseif action == "deep" then
 		if not Mine.can(s, "deep") then
 			return nil
@@ -312,6 +357,7 @@ end
 -- They've left (or gone): whoever rode with them is told.
 function Server.stop(self: any, userId: number): number?
 	self.rides[userId], self.runs[userId], self.deeps[userId], self.climbs[userId], self.waiting[userId] = nil, nil, nil, nil, nil
+	self.rush:stop(userId)
 	return self:part(userId)
 end
 function Server.part(self: any, userId: number): number?
@@ -328,6 +374,7 @@ function Server.part(self: any, userId: number): number?
 end
 function Server.forget(self: any, userId: number): number?
 	self.piles[userId] = nil
+	self.rush:leave(userId)
 	return self:stop(userId)
 end
 
@@ -343,14 +390,30 @@ function Server.start(remotes: Instance, opts: Opts): any
 	local stream = Instance.new("RemoteEvent")
 	stream.Name = "MineRide"
 	stream.Parent = remotes
+	local board: () -> () = function() end
+	local okB, errB = pcall(function()
+		board = self.rush:start()
+	end)
+	if not okB then
+		warn(`Gem Rush board: {errB}`)
+	end
 	local last: { [number]: number } = {}
 	local shown: { [number]: string } = {}
+	local rushed: { [number]: string } = {}
 	local function show(player: Player)
 		local s = self:state(player.UserId)
 		local text = if s then Mine.encode(s) else nil
 		if text and shown[player.UserId] ~= text then
 			shown[player.UserId] = text
 			player:SetAttribute("CanaryDeep", text)
+		end
+		if s then
+			local week = Rush.week(self.rush.clock())
+			local kept = Rush.encode(self.rush:kept(player.UserId), week)
+			if rushed[player.UserId] ~= kept then
+				rushed[player.UserId] = kept
+				player:SetAttribute(Rush.ATTR, kept)
+			end
 		end
 	end
 	local function middle(player: Player): Vector3?
@@ -364,15 +427,20 @@ function Server.start(remotes: Instance, opts: Opts): any
 		end
 	end
 	event.OnServerEvent:Connect(function(player: Player, action: any, arg: any)
-		if type(action) ~= "string" or type(arg) ~= "string" or #arg > 16 then
+		if type(action) ~= "string" or type(arg) ~= "string" or #arg > (if action == "gems" then 64 else 16) then
 			return
 		end
 		local id = player.UserId
 		local now = os.clock()
-		if now - (last[id] or 0) < 0.05 then
+		-- (A track's gems right behind something else still count: server/GemRush minds how quick they are.)
+		if action ~= "gems" then
+			if now - (last[id] or 0) < 0.05 then
+				return
+			end
+			last[id] = now
+		elseif not self.rush.runs[id] then
 			return
 		end
-		last[id] = now
 		local p = middle(player)
 		if not p then
 			return
@@ -383,31 +451,41 @@ function Server.start(remotes: Instance, opts: Opts): any
 			player:SetAttribute("MineRoom", nil)
 			return
 		end
-		local ok, result = pcall(self.act, self, id, action, arg, p.X, p.Y, p.Z, now)
+		local ok, result = pcall(self.act, self, id, action, arg, p.X, p.Y, p.Z, now, player.DisplayName)
 		if not ok then
 			warn(`[Mine] {action}: {result}`)
 			return
-		elseif result == nil then
+		elseif result == nil or result == "ok" then
 			return
 		end
 		show(player)
+		if action == "gems" then
+			-- (A run's end, or one that couldn't be counted. Whoever rode behind gets off here too.)
+			player:SetAttribute("MineRoom", nil)
+			player:SetAttribute("MineMate", nil)
+			event:FireClient(player, action, "", result)
+			over(self:part(id))
+			task.spawn(board)
+			return
+		end
 		if action == "seat" then
 			player:SetAttribute("MineSeat", (if result == "on" then true else nil) :: any)
 		end
 		-- (Which room they're riding through, for the others to see their cart there, and only there.)
-		if action == "ride" or action == "deep" or action == "climb" then
-			player:SetAttribute("MineRoom", if action == "ride" then arg else action)
+		local rush = if action == "rush" then self.rides[id].room else nil
+		if action == "ride" or action == "deep" or action == "climb" or rush then
+			player:SetAttribute("MineRoom", if action == "ride" then arg else rush or action)
 		elseif action == "out" or action == "push" or (action == "fork" and (result == "open" or result == "again")) then
 			player:SetAttribute("MineRoom", nil)
 		end
 		event:FireClient(player, action, arg, result)
 		-- And their friend.
 		local mate: number? = self.mates[id]
-		if action == "ride" or action == "deep" then
+		if action == "ride" or action == "deep" or rush then
 			local here = {}
 			for _, q in Players:GetPlayers() do
 				local at = middle(q)
-				if at and Mine.where(at.X, at.Y, at.Z) == "lamp" then
+				if at and (if rush then byBoard(at.X, at.Y, at.Z) else Mine.where(at.X, at.Y, at.Z) == "lamp") then
 					table.insert(here, q.UserId)
 				end
 			end
@@ -416,11 +494,11 @@ function Server.start(remotes: Instance, opts: Opts): any
 		local friend = if mate then Players:GetPlayerByUserId(mate) else nil
 		player:SetAttribute("MineMate", (if friend then mate else nil) :: any)
 		if mate and friend then
-			if action == "ride" or action == "deep" then
+			if action == "ride" or action == "deep" or rush then
 				friend:SetAttribute("MineSeat", nil)
-				friend:SetAttribute("MineRoom", if action == "ride" then arg else "deep")
-				event:FireClient(friend, "mate", if action == "ride" then arg else "deep", `go|{id}|{result}`)
-			else
+				friend:SetAttribute("MineRoom", if action == "ride" then arg else rush or "deep")
+				event:FireClient(friend, "mate", if action == "ride" then arg elseif rush then "rush" else "deep", `go|{id}|{result}`)
+			elseif not self.rush.runs[id] then
 				local okS, told = pcall(self.share, self, mate, action, arg, result)
 				if okS and told then
 					show(friend)
@@ -456,7 +534,7 @@ function Server.start(remotes: Instance, opts: Opts): any
 			-- (Off the back seat, by walking away or leaving the mine.)
 			if player:GetAttribute("MineSeat") == true then
 				local p = middle(player)
-				if not p or Mine.where(p.X, p.Y, p.Z) ~= "lamp" then
+				if not p or (Mine.where(p.X, p.Y, p.Z) ~= "lamp" and not byBoard(p.X, p.Y, p.Z)) then
 					self.waiting[player.UserId] = nil
 					player:SetAttribute("MineSeat", nil)
 				end
@@ -464,7 +542,7 @@ function Server.start(remotes: Instance, opts: Opts): any
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		last[player.UserId], shown[player.UserId] = nil, nil
+		last[player.UserId], shown[player.UserId], rushed[player.UserId] = nil, nil, nil
 		over(self:forget(player.UserId))
 	end)
 	return self

@@ -155,6 +155,7 @@ local ITEMS: { Item } = {
 	{ id = "trophy-case", name = "Trophy Case", cat = "decor", coins = 3000, w = 4, d = 2, home = "market" },
 	{ id = "blinds", name = "Blinds", cat = "decor", coins = 500, w = 6, d = 1 },
 	{ id = "ride-photo", name = "Ride Photo", cat = "decor", w = 5, d = 1, wall = true, earn = "Ride out of Canary Deep" },
+	{ id = "gold-canary", name = "Gold Canary", cat = "decor", w = 4, d = 1, wall = true, earn = "Win Gold in Gem Rush" },
 	{ id = "neon-sign", name = "Neon Sign", cat = "decor", gems = 60, w = 5, d = 1, tint = true },
 	{ id = "aquarium", name = "Fish Tank", cat = "decor", gems = 120, w = 6, d = 2, home = "apartment" },
 	{ id = "statue", name = "Marble Statue", cat = "decor", coins = 6000, w = 3, d = 3, home = "penthouse" },

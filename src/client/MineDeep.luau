@@ -779,7 +779,12 @@ local function leap(result: string)
 		SandKit.toast("Out through the air shaft again! 💥")
 	end
 	-- The camera at the shaft caught it (after the prizes, the first time out).
-	task.delay(2.6, Cards.photo)
+	task.delay(2.6, Cards.photo, function()
+		-- (The first time out: there's more to do.)
+		if player:GetAttribute("RushBest") == nil or player:GetAttribute("RushBest") == 0 then
+			SandKit.toast("Gem Rush is open! Its board is by the rails at the quarry")
+		end
+	end)
 	-- (It stays a while, then goes: theirs is in the garage.)
 	if car then
 		task.delay(14, function()

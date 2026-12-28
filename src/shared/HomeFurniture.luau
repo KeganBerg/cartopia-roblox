@@ -550,6 +550,54 @@ DRAW["ride-photo"] = function(k, w, d, c)
 	spot.t = 1
 	k:box("PhotoPlaque", 0, y + 0.05, z - 0.36, 1.3, 0.2, 0.05, "#d9ae55", "Metal")
 end
+-- The first Gold in Gem Rush (shared/GemRush): Birdie's canary in gold on a walnut shield, over two
+-- crossed picks, its owner's best score on the plate (client/RidePhoto.score writes it on the ScoreSpot).
+DRAW["gold-canary"] = function(k, w, d, c)
+	local z, y = d / 2, 4.2
+	local GOLD, PALE, DEEP = "#f2bf3a", "#ffe08a", "#c98f1f"
+	-- The shield: a board with its corners let down, in a darker edge.
+	k:box("PlaqueEdge", 0, y, z - 0.07, 3.3, 3.9, 0.14, "#3d2a1f", "Wood")
+	k:box("PlaqueEdge", 0, y + 0.35, z - 0.08, 3.8, 3.2, 0.16, "#3d2a1f", "Wood")
+	k:box("PlaqueBoard", 0, y + 0.17, z - 0.17, 3, 3.56, 0.1, "#6d4630", "Wood")
+	k:box("PlaqueBoard", 0, y + 0.52, z - 0.18, 3.46, 2.86, 0.12, "#6d4630", "Wood")
+	-- A gold ring round a deep blue field.
+	local cy = y + 2.35
+	local ring = k:rod("PlaqueRing", 0, cy, z - 0.27, 0.1, 2.5, GOLD, "Metal")
+	ring.ry += math.pi / 2
+	local field = k:rod("PlaqueField", 0, cy, z - 0.31, 0.1, 2.16, "#2b2350", "SmoothPlastic")
+	field.ry += math.pi / 2
+	-- The picks, crossed behind her.
+	for _, a in { -1, 1 } do
+		k:box("PickHaft", 0, cy - 1.15, z - 0.4, 0.13, 2.3, 0.1, "#b98756", "Wood").rz = a * 0.72
+		local head = k:box("PickHead", -a * 0.7, cy + 0.72, z - 0.43 - (a + 1) * 0.02, 0.86, 0.15, 0.12, PALE, "Metal")
+		head.rz = a * 0.72
+	end
+	-- The bird, side on, singing.
+	local function ball(n: string, x: number, yy: number, sw: number, sh: number, sd: number, col: string, out: number): any
+		local p = k:box(n, x, cy + yy - sh / 2, z - 0.4 - out, sw, sh, sd, col, "Metal")
+		p.s = "Ball"
+		return p
+	end
+	ball("GoldBody", -0.04, -0.14, 1.06, 0.8, 0.5, GOLD, 0.14).rz = 0.42
+	ball("GoldHead", 0.4, 0.38, 0.52, 0.52, 0.46, PALE, 0.18)
+	ball("GoldWing", -0.2, -0.14, 0.76, 0.42, 0.24, DEEP, 0.36).rz = 0.3
+	ball("GoldEye", 0.5, 0.44, 0.1, 0.1, 0.1, "#1a1410", 0.4)
+	k:box("GoldTail", -0.72, cy - 0.62, z - 0.52, 0.6, 0.2, 0.14, DEEP, "Metal").rz = 0.62
+	for _, a in { -1, 1 } do
+		k:box("GoldBill", 0.72, cy + 0.4 + a * 0.045, z - 0.58, 0.24, 0.07, 0.12, "#ff9a2e", "Metal").rz = a * 0.24
+	end
+	k:rod("GoldPerch", 0, cy - 0.66, z - 0.5, 1.5, 0.12, PALE, "Metal")
+	for _, a in { -0.08, 0.14 } do
+		k:box("GoldLeg", a, cy - 0.64, z - 0.52, 0.06, 0.2, 0.06, "#ff9a2e", "Metal")
+	end
+	-- The plate, with the score.
+	k:box("PlaquePlate", 0, y + 0.3, z - 0.27, 2.4, 0.66, 0.08, GOLD, "Metal")
+	k:box("PlaquePlate", 0, y + 0.36, z - 0.3, 2.24, 0.54, 0.06, "#3a2718", "SmoothPlastic")
+	k:box("ScoreSpot", 0, y + 0.36, z - 0.345, 2.2, 0.54, 0.02, "#ffffff", "SmoothPlastic").t = 1
+	for _, a in { -1, 1 } do
+		ball("PlaqueStud", a * 1.42, -2.02, 0.16, 0.16, 0.12, PALE, -0.12)
+	end
+end
 DRAW["neon-sign"] = function(k, w, d, c)
 	k:box("SignBack", 0, 0, 0.2, w, 0.3, 0.6, BLACK, "Metal")
 	k:box("SignStand", 0, 0, 0.2, 0.3, 5.2, 0.3, BLACK, "Metal")

@@ -21,6 +21,7 @@ local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
 local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 local HomeWalls = require(Shared:WaitForChild("HomeWalls")) :: any
 local Mine = require(Shared:WaitForChild("Mine")) :: any
+local Rush = require(Shared:WaitForChild("GemRush")) :: any
 
 local HomesServer = {}
 HomesServer.__index = HomesServer
@@ -356,11 +357,15 @@ end
 
 -- ---- What the menu shows ------------------------------------------------------------------------
 
--- What they've earned to hang at home (never sold): the ride photo, once they're out of Canary Deep.
+-- What they've earned to hang at home (never sold): the ride photo, once they're out of Canary Deep,
+-- and the gold canary, once they've had a Gold in its Gem Rush.
 function HomesServer.earn(self: any, player: Player)
 	local s = self.states[player.UserId]
 	if s and not s.items["ride-photo"] and Mine.decode(player:GetAttribute("CanaryDeep") :: string?).out then
 		s.items["ride-photo"] = 1
+	end
+	if s and not s.items["gold-canary"] and Rush.decode(player:GetAttribute(Rush.ATTR), 0).gold then
+		s.items["gold-canary"] = 1
 	end
 end
 

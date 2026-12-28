@@ -273,4 +273,35 @@ function RidePhoto.on(part: BasePart, userId: number, name: string)
 	RidePhoto.put(all, Players:GetPlayerByUserId(userId), name, part.Size.X * 120)
 end
 
+-- The owner's best Gem Rush score, on the plate of their gold canary (shared/HomeFurniture).
+function RidePhoto.score(part: BasePart, userId: number)
+	if not part.Parent or part:FindFirstChild("ScoreGui") then
+		return
+	end
+	local Rush = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GemRush")) :: any
+	local owner = Players:GetPlayerByUserId(userId)
+	local best = Rush.decode(if owner then owner:GetAttribute(Rush.ATTR) else nil, 0).best
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "ScoreGui"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 120
+	gui.LightInfluence = 0.25
+	gui.MaxDistance = 60
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = part
+	local label = Ui.text({ Name = "Score", Text = if best > 0 then Ui.commas(best) else "GEM RUSH", TextSize = 50, TextColor3 = Color3.fromHex("#ffd35c"), Stroke = 0, Size = UDim2.fromScale(1, 1), Parent = gui })
+	if owner then
+		local link = owner:GetAttributeChangedSignal(Rush.ATTR):Connect(function()
+			local now = Rush.decode(owner:GetAttribute(Rush.ATTR), 0).best
+			if now > 0 then
+				Ui.setText(label, Ui.commas(now))
+			end
+		end)
+		part.Destroying:Connect(function()
+			link:Disconnect()
+		end)
+	end
+end
+
 return RidePhoto

@@ -280,6 +280,13 @@ end
 -- What the ride wants next, for the words and the button that glows: "hop", "brake", "dig" or nil.
 function Cart.next(r: any): string?
 	local e = r.g.edges[r.edge]
+	-- (Gem Rush's gems in the air: client/GemRush.)
+	for _, s in (r.glints and r.glints[r.edge]) or {} do
+		local d = s - r.s
+		if d > 0 and d < math.max(9, r.v * 0.42) then
+			return "hop"
+		end
+	end
 	for _, q in e.things do
 		local d = q.s - r.s
 		if q.k == "gap" and d > 0 and d < math.max(9, r.v * 0.5) then

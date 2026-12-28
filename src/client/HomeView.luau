@@ -289,6 +289,11 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 			if r then
 				task.defer(RidePhoto.on, part, r.userId, r.name)
 			end
+		elseif piece.n == "ScoreSpot" and piece.flat then
+			local r = residents[piece.flat]
+			if r then
+				task.defer(RidePhoto.score, part, r.userId)
+			end
 		end
 		if piece.flat and piece.item and string.match(piece.n, "^TrophySpot%d+$") then
 			table.insert(spots, { part, piece.flat, piece.item, tonumber(string.sub(piece.n, 11)) or 0 })
