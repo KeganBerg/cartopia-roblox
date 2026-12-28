@@ -158,6 +158,10 @@ step("Skyframe")
 -- shared/Museum).
 require(script.Museum).start()
 step("Museum")
+-- The Velora Motor Museum, also in the old town: sixteen great cars, free all day (client/MotorMuseum,
+-- shared/MotorMuseum, shared/MotorHalls).
+require(script.MotorMuseum).start()
+step("MotorMuseum")
 -- The Velora Reserve bank and The Hideout garage behind it, where heists are planned (client/Reserve,
 -- shared/Reserve; the heists themselves: client/Heist, Popups/Heist, server/Heists).
 require(script.Reserve).start()

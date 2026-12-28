@@ -642,9 +642,9 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
-    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') ? 0.005 : THIN
+    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('motor:') ? 0.005 : THIN
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -720,7 +720,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
+          m = cleanMesh(from.pos, from.nrm, from.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1514,7 +1514,7 @@ Meshes.MESHES = {
   for (const pk of list) {
     const asset = assets[pk.name] ?? 0
     writeFileSync(join(GLB_DIR, `${pk.name}.glb`), glb(pk.meshes))
-    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'nuggets' ? ', late = true' : ''
+    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'motor' || pk.owner === 'nuggets' ? ', late = true' : ''
     for (const m of pk.meshes) mesh += `\t[${str(m.key)}] = { asset = ${asset}, size = Vector3.new(${m.size.map((x) => num(x * SCALE)).join(', ')})${lazy} },\n`
   }
   mesh += '}\n\nreturn Meshes\n'
@@ -1549,6 +1549,7 @@ export function loadModels(file) {
   addBones(data)
   addDogs(data)
   addAnimals(data)
+  addMotor(data)
   addNuggets(data)
   addAvatars(data)
   return data
@@ -1579,6 +1580,14 @@ export function addAnimals(data) {
   const file = join(HERE, 'props/animals.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('animals:'))) return
   for (const a of JSON.parse(readFileSync(file, 'utf8'))) for (const m of a.meshes) addSculpt(data, `animals:${a.name}:${m.part}:${m.role}`, { m }, () => [1, 1, 1])
+}
+
+// The Velora Motor Museum's cars and things (tools/models/props/motor, Roblox only): each
+// "motor:<name>:<group>:<n>" one mesh about its own middle, given its colour by shared/MotorShapes.
+export function addMotor(data) {
+  const file = join(HERE, 'props/motor.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('motor:'))) return
+  for (const a of JSON.parse(readFileSync(file, 'utf8'))) for (const m of a.meshes) addSculpt(data, `motor:${a.name}:${m.group}:${m.n}`, { m }, () => [1, 1, 1])
 }
 
 // The desert's gold nuggets (tools/models/props/nuggets.mjs, Roblox only): each

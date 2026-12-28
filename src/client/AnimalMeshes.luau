@@ -24,6 +24,7 @@ local InView = require(script.Parent.InView)
 
 local AnimalMeshes = {}
 
+local MATERIALS: { [string]: Enum.Material } = { Metal = Enum.Material.Metal, Neon = Enum.Material.Neon, Glass = Enum.Material.Glass }
 local HIDDEN = CFrame.new(0, -10000, 0)
 
 export type State = {
@@ -53,7 +54,8 @@ local function sub(mesh: string): Sub?
 		Builder.sharpenPart(hit.template) -- (kept since before its full-detail mesh came)
 		return hit
 	end
-	local id = `animals:{mesh}`
+	-- (The Velora Motor Museum's cars and things, shared/MotorHalls, come the same way under their own name.)
+	local id = if string.sub(mesh, 1, 6) == "motor:" then mesh else `animals:{mesh}`
 	if not Builder.has(id) or not Builder.complete(id) then
 		return nil
 	end
@@ -91,6 +93,7 @@ function AnimalMeshes.part(p: any, came: ((BasePart, CFrame) -> ())?): (BasePart
 	if s then
 		part = s.template:Clone()
 		part.Size = sizeOf(p, s.turn)
+		part.Transparency = p.t or 0
 	else
 		part = Instance.new("MeshPart")
 		part.Size = Vector3.new(p.w, p.h, p.d)
@@ -99,7 +102,8 @@ function AnimalMeshes.part(p: any, came: ((BasePart, CFrame) -> ())?): (BasePart
 	end
 	part.Name = p.n
 	part.Color = Color3.fromHex(p.c)
-	part.Material = if p.m == "Metal" then Enum.Material.Metal else Enum.Material.SmoothPlastic
+	part.Material = if p.m then MATERIALS[p.m] or Enum.Material.SmoothPlastic else Enum.Material.SmoothPlastic
+	part.Reflectance = p.refl or 0
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanTouch = false
@@ -130,7 +134,7 @@ local function arrive()
 				w.part:ApplyMesh(s.template)
 				w.part.Size = sizeOf(w.p, s.turn)
 				w.part.CFrame *= s.turn
-				w.part.Transparency = 0
+				w.part.Transparency = w.p.t or 0
 				if w.came then
 					w.came(w.part, s.turn)
 				end

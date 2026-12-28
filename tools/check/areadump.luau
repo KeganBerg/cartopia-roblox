@@ -303,6 +303,19 @@ AREAS.museum = {
 	end,
 }
 
+-- The Velora Motor Museum on the old town's front street (shared/MotorMuseum), a day's exhibits in it.
+AREAS.motormuseum = {
+	pieces = function()
+		local Mo = emu.require(RS.Shared.MotorMuseum)
+		local Halls = emu.require(RS.Shared.MotorHalls)
+		local out = {}
+		local x0, z0 = Mo.toWorld(0, 0)
+		framed(Halls.building(), out, x0, Mo.worldY(0), z0, Mo.YAW)
+		framed(Halls.exhibits(20815), out, x0, Mo.worldY(0), z0, Mo.YAW)
+		return out
+	end,
+}
+
 -- The Velora Reserve bank and The Hideout garage behind it (shared/Reserve: heists).
 AREAS.reserve = {
 	pieces = function()

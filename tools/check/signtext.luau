@@ -123,6 +123,10 @@ walk(Reserve.pieces(), "Velora Reserve", 0)
 walk(Exchange.pieces(), "Diamond Exchange", 0)
 faceCheck(Reserve.pieces(), "Velora Reserve")
 faceCheck(Exchange.pieces(), "Diamond Exchange")
+local MotorHalls = require("../../src/shared/MotorHalls")
+walk(MotorHalls.building(), "Velora Motor Museum", 0)
+walk(MotorHalls.exhibits(20815), "Velora Motor Museum", 0)
+faceCheck(MotorHalls.building(), "Velora Motor Museum")
 
 -- Cactus Junction in the Sundown Badlands (shared/DesertTown, drawn by client/Farmland): every
 -- spot's lettering, each lettered face facing out.
