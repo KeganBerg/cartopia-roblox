@@ -392,6 +392,7 @@ local LATE = {
 	"CampusLife", -- the kids and runners at the town's schools
 	"FairCrowd", -- the town's funfair's visitors
 	"SpeedwayLife", -- the town's Speedway's racers and fans
+	"LandmarkLife", -- the Space Center's launches, the Aquarium's dolphins, the other landmarks moving
 	"LakeLife", -- the fisherman and what lives on the countryside lake
 	"Horizon", -- the far land, the skylines and what flies over them
 	"WorldLife", -- the traffic and verges on the roads between plots
