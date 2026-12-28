@@ -535,9 +535,9 @@ function LineZero.start()
 				end
 			end
 			if close then
-				-- (And its gold hoop and glowing pad, which outshone the phone.)
+				-- (And its mat and sandwich board, in the phone's way.)
 				for _, p in m:GetChildren() do
-					if p:IsA("BasePart") and (p.Name == "Hoop" or p.Name == "PadRim" or p.Name == "PadGlow") and p.LocalTransparencyModifier == 0 then
+					if p:IsA("BasePart") and (p.Name == "DoorMat" or string.sub(p.Name, 1, 5) == "Board") and p.LocalTransparencyModifier == 0 then
 						p.LocalTransparencyModifier = 1
 						table.insert(hidden, p)
 					end
