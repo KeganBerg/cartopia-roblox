@@ -116,7 +116,7 @@ local function heroCam(t: number, x: number, y: number, z: number, h: number, le
 		a, r, up = mix(0.55, 1.4, e), mix(2.9, 2.6, e), mix(0.6, 0.7, e)
 	else
 		local e = ease((k - 0.5) / 0.5)
-		a, r, up = mix(1.4, 2.6, e), mix(2.6, 2.9, e), mix(0.7, 1, e)
+		a, r, up = mix(1.4, 2.6, e), mix(2.6, 3.4, e), mix(0.7, 1.15, e)
 	end
 	local d = math.min(r * len, room)
 	local fx, fz = math.sin(h), math.cos(h)
@@ -1202,7 +1202,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		local mv = math.sqrt(mine.vx * mine.vx + mine.vz * mine.vz)
 		if hero >= 0 and not heroSkip and hero + dt < HERO_TIME then
 			hero += dt
-			local pos, at = heroCam(hero, pm.x, pm.y, pm.z, pm.h, K.KART_LEN, heroSide, K.KART_LEN * 3)
+			local pos, at = heroCam(hero, pm.x, pm.y, pm.z, pm.h, K.KART_LEN, heroSide, K.KART_LEN * 3.6)
 			camPos, camAt = W(pos.X, pos.Y, pos.Z), W(at.X, at.Y, at.Z)
 			cam.CFrame = CFrame.lookAt(camPos :: Vector3, camAt :: Vector3)
 			fovNow = if tall then 60 else 42
@@ -1217,7 +1217,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 				endT += dt
 				local a = 2.4 + 0.2 * math.cos(endT * 0.3)
 				local side = Vector3.new(math.cos(pm.h), 0, -math.sin(pm.h)) * heroSide
-				local want = W(pm.x, pm.y + K.KART_LEN, pm.z) + (fwd * math.cos(a) + side * math.sin(a)) * (K.KART_LEN * 2.9 * S)
+				local want = W(pm.x, pm.y + K.KART_LEN * 1.15, pm.z) + (fwd * math.cos(a) + side * math.sin(a)) * (K.KART_LEN * 3.4 * S)
 				local at = W(pm.x, pm.y + 0.5, pm.z)
 				if not endPos then
 					endPos = if heroSkip or Motion.reduced() then want else camPos or want
