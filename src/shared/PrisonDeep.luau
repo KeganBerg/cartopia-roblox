@@ -23,6 +23,7 @@ local Gull = shared("Blackgull")
 local Kit = shared("PrisonKit")
 local Prison = shared("Prison")
 local Rooms = shared("PrisonRooms")
+local Fit = shared("PrisonFittings")
 
 local Deep = {}
 
@@ -357,6 +358,35 @@ function Deep.lockPieces(userId: number): Out
 			box(out, "LockRib", "Block", 0, H - 0.5, v + 12, W * 2, 1, 1.4, "#454d54", "Metal")
 		end
 	end
+	-- Down both walls, all of it flat against them: shut doors with a hatch and a number, a red lamp over
+	-- each, vents between.
+	for k = 0, math.floor(long / 24) - 1 do
+		local v = z0 + 24 + k * 24
+		local s = if k % 2 == 0 then -1 else 1
+		local clear = v < z1 - 8
+		for _, g in C.gates do
+			if math.abs(v - g) < 7 then
+				clear = false
+			end
+		end
+		if clear then
+			box(out, "SideDoorFrame", "Block", s * (W - 0.2), 5.2, v, 0.4, 10.6, 7.6, "#3d5663", "Metal")
+			box(out, "SideDoor", "Block", s * (W - 0.34), 5, v, 0.4, 9.8, 6.4, "#6b7f8a", "Metal")
+			box(out, "SideDoorHatch", "Block", s * (W - 0.58), 7.4, v, 0.14, 1.2, 2.4, "#1b262e", "SmoothPlastic")
+			box(out, "SideDoorShelf", "Block", s * (W - 0.66), 6.6, v, 0.3, 0.2, 2.8, STEEL, "Metal")
+			for _, h in { 1.6, 8.8 } do
+				box(out, "SideDoorBand", "Block", s * (W - 0.58), h, v, 0.12, 0.6, 6.2, "#54666f", "Metal")
+			end
+			box(out, "SideDoorBolt", "Block", s * (W - 0.66), 4.6, v + 2.3, 0.3, 0.5, 1.6, "#d9b23a", "Metal")
+			local plate = box(out, "SideDoorNumber", "Block", s * (W - 0.12), 11.7, v, 3, 1.5, 0.2, "#39434d", "Metal", { text = `L{k + 1}`, tc = CREAM, ts = "none", pad = 0.1, noFrame = true, dressed = true })
+			plate.ry = s * HALF_PI
+			box(out, "SideDoorLamp", "Ball", s * (W - 0.3), 13.4, v, 0.9, 0.9, 0.9, "#ff5a4a", "Neon")
+			box(out, "WallVentRim", "Block", -s * (W - 0.1), 10, v, 0.24, 3, 5, "#6b7f8a", "Metal")
+			for q = 0, 3 do
+				box(out, "WallVentSlat", "Block", -s * (W - 0.24), 9.05 + q * 0.64, v, 0.12, 0.3, 4.4, IRON, "Metal")
+			end
+		end
+	end
 	-- The barriers: upturned tables, lockers and mattresses across all but one side.
 	for i, b in C.bars do
 		local w = W * 2 - 8.6
@@ -603,15 +633,70 @@ function Deep.garagePieces(): Out
 	end
 	-- Tyres, oil drums, a bed in the corner: he lived here.
 	for k = 0, 3 do
-		box(out, "SpareTyre", "Cylinder", 38, 0.8 + k * 1.5, 90, 1.4, 5, 5, "#202427", "SmoothPlastic", { rz = HALF_PI })
-		box(out, "SpareHub", "Cylinder", 38, 0.8 + k * 1.5, 90, 1.46, 2.4, 2.4, STEEL, "Metal", { rz = HALF_PI })
+		Fit.tyre(out, 38 + (hash(k, 3) - 0.5) * 0.6, 0.8 + k * 1.5, 90 + (hash(k, 4) - 0.5) * 0.6, 5, 1.45)
 	end
+	Fit.tyre(out, 41.6, 2.4, 84, 4.8, 1.4, 0.25)
 	for _, q in { { 30, 92, "#3a6c8a" }, { 33, 96, "#8a4a38" } } do
 		post(out, "GarageDrum", q[1], 0, q[2], 4, 2.8, q[3], "Metal", { solid = true })
 		for _, h in { 0.1, 1.3, 2.6, 3.8 } do
 			post(out, "DrumRib", q[1], h, q[2], 0.22, 2.98, IRON, "Metal")
 		end
 	end
+	-- His walls: shelves of tins and boxes between the piers, plates he pressed, a tool chest, and by the
+	-- bed a rug, a crate with a lamp on it and the island drawn out in chalk.
+	for _, s in { -1, 1 } do
+		for _, h in { 5, 8.6 } do
+			box(out, "WallShelf", "Block", s * (W - 1.4), h, 28, 2.6, 0.4, 11, WOOD, "Wood")
+			for _, q in { -4.4, 4.4 } do
+				box(out, "ShelfBracket", "Block", s * (W - 1), h - 0.8, 28 + q, 1.6, 1.2, 0.3, IRON, "Metal")
+			end
+			for k = 0, 5 do
+				local v = 23.6 + k * 1.75
+				if hash(k + h * 3, 21 + s) > 0.45 then
+					local tall = 1.3 + hash(k, 22 + s) * 0.7
+					post(out, "ShelfTin", s * (W - 1.4), h + 0.2, v, tall, 1.3, ({ "#c43f3a", "#d9b23a", "#3f8fd0", "#5f9a6a", "#c4b793" })[(k + math.floor(h)) % 5 + 1], "Metal")
+					post(out, "ShelfTinLid", s * (W - 1.4), h + 0.2 + tall, v, 0.14, 1.44, STEEL, "Metal")
+				else
+					box(out, "ShelfBox", "Block", s * (W - 1.4), h + 0.9, v, 1.8, 1.4, 1.5, if k % 2 == 0 then "#8a6440" else "#7a5a3a", "WoodPlanks", { ry = (hash(k, 23) - 0.5) * 0.3 })
+				end
+			end
+		end
+	end
+	for i, q in { { -1, 44, "FREE 1" }, { -1, 60, "GULL 7" }, { -1, 76, "SEA U" }, { 1, 44, "BG 313" }, { 1, 60, "GO GO GO" }, { 1, 76, "VANE 1" } } do
+		local s = q[1] :: number
+		for k = 0, 1 do
+			local dark = (i + k) % 3 == 0
+			local text = if k == 0 then q[3] :: string else ({ "HI MOM", "FOG 40", "TIDE 3", "HORN 22", "BG 1021", "WAVE 9" })[i]
+			local p = box(out, "WallPlate", "Block", s * (W - 0.14), 14.6 - k * 3.6, (q[2] :: number) + (hash(i, 30 + k) - 0.5) * 2, 6.6, 3, 0.2, if dark then "#d9b23a" else "#ddd6c2", "Metal", { text = text, tc = "#1d2530", ts = "none", pad = 0.12, noFrame = true, dressed = true })
+			p.ry = s * HALF_PI
+			p.rz = (hash(i, 32 + k) - 0.5) * 0.14
+		end
+	end
+	do
+		local list: Out = {}
+		box(list, "ToolChest", "Block", 0, 2.7, 0, 6, 4.4, 3, "#b23a34", "Metal", { solid = true })
+		box(list, "ToolChestTop", "Block", 0, 5, 0, 6.2, 0.3, 3.2, IRON, "Metal")
+		for k = 0, 3 do
+			box(list, "ChestDrawer", "Block", 0, 1.1 + k * 1.04, 1.54, 5.5, 0.9, 0.12, "#c4463f", "Metal")
+			box(list, "ChestPull", "Block", 0, 1.3 + k * 1.04, 1.66, 4.6, 0.16, 0.16, STEEL, "Metal")
+		end
+		for _, a in { -1, 1 } do
+			for _, b in { -1, 1 } do
+				box(list, "ChestCastor", "Cylinder", a * 2.4, 0.3, b * 1.1, 0.3, 0.6, 0.6, "#1f2326", "SmoothPlastic")
+			end
+		end
+		rod(list, "ChestSpanner", { -2, 5.26, 0.3 }, { 0.6, 5.26, -0.5 }, 0.2, STEEL, "Metal")
+		post(list, "ChestCan", 2, 5.15, 0, 1.4, 0.9, "#d9b23a", "Metal")
+		Kit.place(out, list, W - 2.8, 5, -HALF_PI)
+	end
+	box(out, "BedRug", "Block", -31.6, 0.06, 91, 6.4, 0.12, 9, "#6b3f3a", "Fabric")
+	box(out, "BedRugInner", "Block", -31.6, 0.09, 91, 5.4, 0.12, 8, "#c9a24a", "Fabric")
+	box(out, "BedRugInner", "Block", -31.6, 0.12, 91, 5, 0.12, 7.6, "#6b3f3a", "Fabric")
+	box(out, "BedCrate", "Block", -39.4, 1.4, 83.4, 3, 2.8, 3, WOOD, "WoodPlanks", { solid = true })
+	post(out, "BedLampFoot", -39.4, 2.8, 83.4, 0.24, 1.3, "#c9a24a", "Metal")
+	post(out, "BedLampStem", -39.4, 3, 83.4, 1.5, 0.2, "#c9a24a", "Metal")
+	post(out, "BedLampShade", -39.4, 4.3, 83.4, 1.3, 1.8, "#d9a35a", "Fabric", { light = { colour = "#ffc98a", range = 14, brightness = 0.6 } })
+	box(out, "BedBlanket", "Block", -38, 2.12, 90, 5.2, 0.24, 6.6, "#8a7a5c", "Fabric")
 	box(out, "CampBed", "Block", -38, 1.8, 92, 5, 0.5, 11, "#6d7f6a", "Fabric", { solid = true })
 	box(out, "CampBedPillow", "Egg", -38, 2.5, 96, 3.4, 1, 2, "#ddd8c6", "Fabric")
 	for _, a in { -1, 1 } do
