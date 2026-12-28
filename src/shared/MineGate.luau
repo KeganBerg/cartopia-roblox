@@ -66,7 +66,7 @@ function Gate.rush(): Out
 	local S = Gate.SHEET
 	for _, a in { -1, 1 } do
 		box(out, "RushFoot", "Block", a * 7.3, 0.5, 0, 2.2, 1.3, 2, "#7a7672", "Slate", { lod = "both", solid = true, ry = a * 0.12 })
-		box(out, "RushPost", "Block", a * 7.3, 7, 0, 1.1, 13.2, 1.1, Kit.WOOD, "Wood", { lod = "both", solid = true })
+		box(out, "RushPost", "Block", a * 7.3, 7.45, 0, 1.1, 14.1, 1.1, Kit.WOOD, "Wood", { lod = "both", solid = true })
 		box(out, "RushBand", "Block", a * 7.3, 2.2, 0, 1.3, 0.5, 1.3, Kit.IRON, "Metal", { lod = "near" })
 		box(out, "RushBand", "Block", a * 7.3, 9.4, 0, 1.3, 0.5, 1.3, Kit.IRON, "Metal", { lod = "near" })
 		box(out, "RushBrace", "Block", a * 6.2, 12.3, 0, 0.6, 3, 0.6, Kit.WOOD2, "Wood", { lod = "near", rz = -a * 0.8 })
@@ -88,7 +88,7 @@ function Gate.rush(): Out
 	-- The name, and a little roof over it all.
 	Kit.board(out, "GEM RUSH", 0, 10.85, 0.35, 10.6, 2.3, 0, "#4a2350", "#ffd35c")
 	for _, a in { -1, 1 } do
-		box(out, "RushRoof", "Block", 0, 14.1, a * 1.15, 18, 0.45, 2.9, if a > 0 then "#8a4b32" else "#7a412b", "WoodPlanks", { lod = "both", rx = a * 0.42 })
+		box(out, "RushRoof", "Block", 0, 14.1, a * 1.15, 18 + a * 0.1, 0.45, 2.9, if a > 0 then "#8a4b32" else "#7a412b", "WoodPlanks", { lod = "both", rx = a * 0.42 })
 	end
 	box(out, "RushRidge", "Block", 0, 14.75, 0, 18.4, 0.5, 0.6, Kit.WOOD2, "Wood", { lod = "near" })
 	-- A cart of loose gems on a bit of old rail beside it: the back seat.

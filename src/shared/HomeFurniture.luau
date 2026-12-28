@@ -534,7 +534,7 @@ end
 -- one, on the RideSpot): walnut with a brass lip, a cream mount, a little plaque.
 DRAW["ride-photo"] = function(k, w, d, c)
 	local z, y, h = d / 2, 4.3, 3.6
-	k:box("PhotoBack", 0, y, z - 0.06, w, h, 0.12, "#3d2a1f", "Wood")
+	k:box("PhotoBack", 0, y + 0.04, z - 0.06, w - 0.08, h - 0.08, 0.12, "#3d2a1f", "Wood")
 	for _, e in { -1, 1 } do
 		k:box("PhotoRail", 0, y + h / 2 + e * (h / 2 - 0.14) - 0.14, z - 0.17, w, 0.28, 0.34, "#5a3a28", "Wood")
 		k:box("PhotoStile", e * (w / 2 - 0.14), y + 0.28, z - 0.17, 0.28, h - 0.56, 0.32, "#5a3a28", "Wood")

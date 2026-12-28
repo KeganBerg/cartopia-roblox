@@ -144,7 +144,7 @@ local DRAW = {
 		Cards.rushPrize(ctx, { medal = 3, coins = 35000, gems = 100, first = true }, function() end)
 	end,
 	board = function(ctx)
-		RushClient.board(ctx.gui, WEEK, 5.5 * 86400, { medal = 1, best = 2140, gold = false }, 2140, { { name = "PlayerNumberOneHere", score = 6920 }, { name = "Player Two", score = 5310 }, { name = "Player Three", score = 2140 } })
+		RushClient.board(ctx.gui, WEEK, 5.5 * 86400, { medal = 1, best = 2140, gold = false }, 2140, { { name = "PlayerNumberOneHere", score = 6920 }, { name = "Player Two", score = 5310 }, { name = "Player Three", score = 2140 }, { name = "Player Four", score = 1980 }, { name = "Player Five", score = 720 } })
 	end,
 }
 for id in DRAW do

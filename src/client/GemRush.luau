@@ -288,8 +288,8 @@ function Client.board(face: Instance, week: number, left: number, kept: any, bes
 		local r = rows[i]
 		local row = Ui.new("Frame", { Name = `Row{i}`, Position = UDim2.fromOffset(half + 16, 52 + (i - 1) * 45), Size = UDim2.fromOffset(half - 34, 40), BackgroundColor3 = Color3.fromHex(if i % 2 == 1 then "#5a3f2c" else "#4b3323"), Parent = face }, { Ui.corner(10) })
 		Ui.text({ Name = "Place", Text = if i == 1 then "👑" else `{i}`, TextSize = 26, TextColor3 = GOLD, Stroke = 2, Size = UDim2.new(0, 44, 1, 0), Parent = row })
-		local first = i == 1 and #rows == 0
-		Ui.text({ Name = "Who", Text = if r then tostring(r.name) elseif first then "Be the first!" else "", TextSize = 25, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Stroke = 2, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -142, 1, 0), Parent = row })
+		local who = if r then tostring(r.name) elseif i == 1 then "Be the first!" else ""
+		Ui.text({ Name = "Who", Text = who, TextSize = Ui.fitSize(who, 25, half - 34 - 146, 11), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Stroke = 2, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -142, 1, 0), Parent = row })
 		if r then
 			Ui.text({ Name = "Score", Text = Ui.commas(r.score), TextSize = 25, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 2, Position = UDim2.new(1, -94, 0, 0), Size = UDim2.new(0, 84, 1, 0), Parent = row })
 		end
