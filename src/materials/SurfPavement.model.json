@@ -1,0 +1,10 @@
+{
+  "className": "MaterialVariant",
+  "properties": {
+    "BaseMaterial": "Pavement",
+    "StudsPerTile": 8
+  },
+  "attributes": {
+    "Ready": false
+  }
+}
