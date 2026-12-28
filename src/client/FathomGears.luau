@@ -14,7 +14,7 @@ local SandKit = require(script.Parent:WaitForChild("SandKit")) :: any
 
 local FathomGears = {}
 local player = Players.LocalPlayer
-local REACH = 10
+local REACH = 15 -- (from the middle of a long car, its nose against the stand)
 local SIZE = 1.25 -- how big one is on its stand
 
 local function state(): any

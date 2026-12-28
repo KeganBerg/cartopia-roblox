@@ -21,10 +21,11 @@ local Fathom = shared("Fathom")
 local Gate = shared("FathomGate")
 local Glass = shared("FathomGlass")
 local Street = shared("FathomStreet")
+local Pumps = shared("FathomPumps")
 local Trench = shared("FathomTrench")
 
 -- Where each brass gear's picked up (a, b in the town).
-local GEARS: { [string]: { a: number, b: number } } = { glass = Glass.GEAR, street = Street.GEAR }
+local GEARS: { [string]: { a: number, b: number } } = { glass = Glass.GEAR, street = Street.GEAR, rising = Pumps.GEAR }
 local LAMP_GAP = 8 -- seconds between two lamps at the least
 
 local Server = {}

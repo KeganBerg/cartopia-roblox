@@ -2,7 +2,7 @@
 -- The way into Fathom and back out played through on the client (client/Fathom), with the real rules
 -- and server/Fathom answering: the machine with no token, a token caught, the toll, on foot at the
 -- mouth, the drive in, out into the water, the bubbles, running out of air, the Glass Roads, Lantern
--- Street and the Trench each to their brass gear, and home up the tunnel.
+-- Street, the Trench and Rising Roads each to their brass gear, and home up the tunnel.
 -- Frames are stepped by hand and the car is only its place:
 --   lune run tools/emulate/fathomrun.luau build/place.rbxl
 local UID = 7
@@ -286,9 +286,11 @@ check("with a full tank", F.air() > Fathom.TANK - 4, F.air())
 -- ---- The three places, driven ----
 local Glass, Street, Trench = emu.require(RS.Shared.FathomGlass), emu.require(RS.Shared.FathomStreet), emu.require(RS.Shared.FathomTrench)
 CarDrive.nudge = function(dx, dz) root.CFrame += Vector3.new(dx, 0, dz) end
+local Pumps = emu.require(RS.Shared.FathomPumps)
+local risen = (Pumps.start(UID)) -- how their Rising Roads stand
 local horn = false
 CarDrive.action = function() return horn end
-for _, n in { "FathomGlass", "FathomStreet", "FathomTrench" } do
+for _, n in { "FathomGlass", "FathomStreet", "FathomTrench", "FathomPumps" } do
 	emu.require(Client[n]).start()
 end
 local function where()
@@ -305,7 +307,10 @@ local function floorAt(fa, fb)
 	if k then
 		return Glass.roadY(k, fa)
 	end
-	return 0
+	-- (Up on the high road, if that's where they are; under it the ground.)
+	local y = Pumps.roadY(fa, fb, risen)
+	local _, now = where()
+	return if y and now - 3.4 > y - 2 then y else 0
 end
 -- Towards (ta, tb) at `speed`: true there, false if they were lifted off somewhere on the way.
 local function drive(ta, tb, sp)
@@ -456,6 +461,78 @@ step(5)
 local ta2, ty2 = where()
 check("trench: home by the cave, the maze gone", F.room == nil and game.Workspace:FindFirstChild("FathomTrench") == nil and math.abs(ty2) < 5 and CarDrive.medium.steady == nil, `{ta2} {ty2}`)
 check("three gears", Fathom.gears(server:state(UID)) == 3, Fathom.nextLine(server:state(UID)))
+
+-- Rising Roads: up it as it stands and off the end; the pressure run out; then levelled, and up.
+local function pump(k)
+	local words = `Lifts {table.concat(Pumps.LIFTS[k], ", ")}`
+	for _, q in prompts do
+		if q.p.Parent and q.p.Enabled and (q.p.ObjectText == words or q.p.ActionText == words) then
+			q.fn(player)
+			return true
+		end
+	end
+	return false
+end
+local function high(i)
+	for _, d in game.Workspace.FathomPumps:GetDescendants() do
+		if d.Name == "HighRoad" and math.abs(d.CFrame.X - (Fathom.toWorld(Pumps.pieceAt(i), 0))) < 2 then
+			return d.CFrame.Y - Fathom.Y
+		end
+	end
+	return nil
+end
+local function stand(at)
+	for i, h in at do
+		if math.abs((high(i) or 99) - (Pumps.Y[h] - 0.5)) > 0.05 then
+			return false
+		end
+	end
+	return true
+end
+town(Pumps.A0 - 20, 3.4, Pumps.B)
+step(0.5)
+check("pumps: six pieces, standing as the rules say", stand(risen), table.concat(risen))
+drive(Pumps.DECK.a0 + 10, Pumps.B, 38)
+local _, py = where()
+check("pumps: not up there with the road broken", py < 6, py)
+local first = risen
+local worked = 0
+for i = 1, Pumps.PRESSURE do
+	if pump(1) then worked += 1 end
+	step(0.3)
+end
+check("pumps: eight and it's out of pressure", worked == 8 and not pump(1), says[#says])
+step(6)
+check("pumps: settled back as they were", stand(first) and pump(1))
+pump(1)
+pump(1)
+step(4)
+check("pumps: three of one pump is none at all", stand(first))
+for i = 1, 5 do pump(3) end
+step(8)
+local _, need = Pumps.start(UID)
+for k, n in need do
+	for _ = 1, n do
+		check(`pumps: pump {k}`, pump(k))
+		step(0.4)
+	end
+end
+step(4)
+risen = table.create(Pumps.PIECES, Pumps.RIGHT)
+check("pumps: the road's level", stand(risen) and not pump(1), says[#says])
+town(Pumps.A0 - 20, 3.4, Pumps.B)
+falling = Vector3.new(0, 0, 0)
+step(0.2)
+drive(Pumps.GEAR.a, Pumps.B, 38)
+_, py = where()
+check("pumps: up by the wheel", math.abs(py - Pumps.HIGH - 3.4) < 1, py)
+drive(Pumps.GEAR.a, Pumps.GEAR.b + 11, 30)
+step(1)
+check("pumps: the gear's theirs", server:state(UID).gears.rising)
+step(4)
+local ha3, hy3, hb3 = where()
+check("pumps: set down in the yard", math.abs(ha3 - Pumps.HOME.a) < 2 and math.abs(hb3 - Pumps.HOME.b) < 2 and hy3 < 6)
+check("four gears", Fathom.gears(server:state(UID)) == 4, Fathom.nextLine(server:state(UID)))
 
 -- Home.
 town(Fathom.WAY.start - 10, Fathom.WAY.high + 3.4, 0, -Fathom.HOME.yaw)

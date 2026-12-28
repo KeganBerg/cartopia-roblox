@@ -237,6 +237,33 @@ if not gate then
 			draw(p, frame, true)
 		end
 	end
+	-- Rising Roads: a player's own (LEVEL=1: levelled).
+	local Pumps = emu.require(RS.Shared.FathomPumps)
+	local at = if process.env.LEVEL then table.create(6, Pumps.RIGHT) else (Pumps.start(7))
+	for i = 1, Pumps.PIECES do
+		local frame = CFrame.new(Pumps.pieceAt(i), Pumps.Y[at[i]], Pumps.B)
+		for _, list in { Pumps.piece(i), Pumps.lamp() } do
+			for _, p in list do
+				if p.n == "LevelLamp" and at[i] == Pumps.RIGHT then
+					p.c = "#6ff2c0"
+				end
+				draw(p, frame, true)
+			end
+		end
+	end
+	for k = 1, #Pumps.LIFTS do
+		local a, b = Pumps.pumpAt(k)
+		for _, p in Pumps.handle() do
+			draw(p, CFrame.new(a, 3.2, b + 2.3), true)
+		end
+	end
+	for i = 1, Pumps.PRESSURE do
+		local u, dy = Pumps.bulb(i)
+		draw({ n = "PressureLamp", s = "Ball", u = 0, y = 0, v = 0, w = 1.7, h = 1.7, d = 1.7, c = if i < 7 then "#7ff0ff" else "#21434c", m = if i < 7 then "Neon" else "SmoothPlastic" }, CFrame.new(Pumps.BOARD.a + u, Pumps.BOARD.y + dy, Pumps.BOARD.b + 0.7), true)
+	end
+	for _, p in Places.gear(1.25) do
+		draw(p, CFrame.new(Pumps.GEAR.a, Pumps.GEAR.y, Pumps.GEAR.b) * CFrame.Angles(0, 0.5, 0), true)
+	end
 	-- (GEARS=1: all four in their seats.)
 	if process.env.GEARS then
 		local D, S = Fathom.DOME, Places.SLOTS

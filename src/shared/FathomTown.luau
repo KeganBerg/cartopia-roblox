@@ -15,6 +15,7 @@ local F = shared("FathomKit")
 local Places = shared("FathomPlaces")
 local Glass = shared("FathomGlass")
 local Street = shared("FathomStreet")
+local Pumps = shared("FathomPumps")
 local Kit = shared("IslandKit")
 
 local Town = {}
@@ -98,6 +99,8 @@ function Town.clear(a: number, b: number, reach: number): boolean
 		return false
 	elseif a > Fathom.CRACK.a0 - 80 - reach and a < Fathom.CRACK.a1 + 90 + reach and b < 0 and b > -396 - reach then
 		return false -- (the Glass Roads)
+	elseif Pumps.near(a, b, reach) then
+		return false
 	elseif Fathom.offRoad(a, b) < reach + 6 then
 		return false
 	end
@@ -637,6 +640,7 @@ function Town.spots(): { Spot }
 	end
 	Glass.spots(add)
 	Street.spots(add)
+	Pumps.spots(add)
 	for _, r in Fathom.ROADS do
 		if r.id ~= "bridge" then
 			road(list, r)
@@ -701,7 +705,7 @@ function Town.spots(): { Spot }
 			local out: Out = {}
 			F.vent(out, 0, 0, 0)
 			return out
-		end, if Glass.court(v.a, v.b) then 0.09 elseif Fathom.offRoad(v.a, v.b) < 0 then 0.04 else BED + 0.06)
+		end, if Glass.court(v.a, v.b) or v.id == "pumps" then 0.09 elseif Fathom.offRoad(v.a, v.b) < 0 then 0.04 else BED + 0.06)
 	end
 	local G = Fathom.GATE
 	spot(list, "seagate", G.a, G.b, HALF_PI, 320, Places.seaGate, 0, "fathom:gate").wide = true

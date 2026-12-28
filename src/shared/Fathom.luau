@@ -124,6 +124,7 @@ Fathom.VENTS = {
 	{ id = "glass4", a = -258, b = -255 },
 	{ id = "glass5", a = -452, b = -325 },
 	{ id = "glass6", a = -270, b = -346 },
+	{ id = "pumps", a = 300, b = 256 },
 	{ id = "kelp", a = 250, b = 330 },
 	{ id = "kelp2", a = 500, b = 350 },
 } :: { Vent }
