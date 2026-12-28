@@ -207,10 +207,10 @@ local function chapterStrip(parent: Instance, ch: any, got: number, total: numbe
 	-- Count and bar on the left.
 	Ui.text({ Text = `{got} / {total}`, TextSize = 26, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 6), Size = UDim2.fromOffset(120, 30), Parent = strip })
 	local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(16, 40), Size = UDim2.fromOffset(120, 14), BackgroundColor3 = Color3.fromHex("#c9d6e6"), ClipsDescendants = true, Parent = strip }, { Ui.round() })
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(got / math.max(1, total), if got > 0 then 0.08 else 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = bar }, {
+	Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(got / math.max(1, total), if got > 0 then 0.08 else 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = bar }, {
 		Ui.round(),
 		Ui.gradient(lighten(ch.color, 0.25), ch.color),
-	})
+	}), 14)
 	-- The prize on the right.
 	local row = chipRow(strip, { Name = "Prize", Position = UDim2.fromOffset(150, 0), Size = UDim2.new(1, -166, 1, 0), Align = Enum.HorizontalAlignment.Right }, 14)
 	-- (A chapter with no prize of its own, the Story's: just its count.)

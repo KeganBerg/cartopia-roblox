@@ -28,11 +28,13 @@
 --                    the all-time board; rows { name, ms, place, me })
 --            "cancel" { route, why }   "false" (left the box before GO), "car", "lost", "warp",
 --                                      "quit", "few" (the other driver left before GO)
---          client -> server: ("quit")
+--          client -> server: ("quit") or ("pass", i, at): drove through checkpoint i at server time
+--                            `at` (server/RacePasses)
 
 local TrialRoutes = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrialRoutes"))
 	else (require :: any)("../shared/TrialRoutes")) :: any
+local RacePasses = (if (getfenv(1) :: any).game then require((script :: any).Parent.RacePasses) else (require :: any)("./RacePasses")) :: any
 
 local Trials = {}
 Trials.__index = Trials
@@ -57,7 +59,7 @@ type Heat = {
 	of: number, -- how many started (at GO) or are counting down
 	need: number, -- how many the countdown needs (1: a driver racing the clock)
 }
-type Run = { phase: string, next: number, lastAt: number }
+type Run = { phase: string, next: number, lastAt: number, goAt: number?, x: number?, z: number? }
 type Racer = { x: number?, z: number?, at: number?, heat: Heat?, waiting: string?, have: number?, since: number?, clear: { [string]: boolean } }
 
 export type Trials = typeof(setmetatable(
@@ -66,6 +68,7 @@ export type Trials = typeof(setmetatable(
 		pitch: number,
 		gates: { [string]: any },
 		points: { [string]: { any } },
+		lists: { [string]: { any } }, -- the same, as server/RacePasses reads them
 		players: { [number]: Racer },
 		heats: { Heat },
 		best: { [string]: { [number]: { name: string, ms: number } } }, -- this server
@@ -79,7 +82,7 @@ export type Trials = typeof(setmetatable(
 
 -- backend: DataStores, or nil for memory; pitch: World.PITCH.
 function Trials.new(backend: Backend?, pitch: number): Trials
-	local self = setmetatable({ backend = backend, pitch = pitch, gates = {}, points = {}, players = {}, heats = {}, best = {}, mem = {}, names = {}, pbs = {}, cache = {} }, Trials)
+	local self = setmetatable({ backend = backend, pitch = pitch, gates = {}, points = {}, lists = {}, players = {}, heats = {}, best = {}, mem = {}, names = {}, pbs = {}, cache = {} }, Trials)
 	for _, r in TrialRoutes.LIST do
 		self.gates[r.id] = TrialRoutes.start(r, pitch)
 		self.points[r.id] = TrialRoutes.checkpoints(r, pitch)
@@ -174,6 +177,29 @@ local function inRun(points: { any }, run: Run, px: number, pz: number, pat: num
 	return nil, nil
 end
 
+-- A route's checkpoints as server/RacePasses reads them.
+function Trials._cps(self: Trials, route: string): { any }
+	local out = self.lists[route]
+	if not out then
+		out = {}
+		for _, c in self.points[route] do
+			table.insert(out, { c.x, 0, c.z })
+		end
+		self.lists[route] = out
+	end
+	return out
+end
+
+-- A checkpoint the player's device says it drove through (server/RacePasses).
+function Trials.pass(self: Trials, userId: number, i: any, at: any, now: number)
+	local p = self.players[userId]
+	local heat = p and p.heat
+	local run = heat and heat.racers[userId]
+	if heat and run and run.phase == "run" then
+		RacePasses.report(run, self:_cps(heat.route), TrialRoutes.RADIUS, i, at, now)
+	end
+end
+
 -- One look at every car in the server (Car: where it is, how fast, whether they're driving) at
 -- server time `now` (s). Returns the events to send, by player; a finish comes as { op = "finish",
 -- route, ms, place, of, rows } for Trials:finish to record and turn into "done".
@@ -194,7 +220,11 @@ function Trials.step(self: Trials, cars: { Car }, now: number): { [number]: { an
 			self:_drop(car.id, "car", out)
 			continue
 		end
-		if px and pz and pat and (car.x - px) ^ 2 + (car.z - pz) ^ 2 > Trials.JUMP ^ 2 then
+		local warped = if run.phase == "run"
+			then RacePasses.warped(run, car.x, car.z, now, Trials.JUMP)
+			else px ~= nil and pz ~= nil and (car.x - px) ^ 2 + (car.z - pz) ^ 2 > Trials.JUMP ^ 2
+		run.x, run.z = car.x, car.z
+		if warped then
 			self:_drop(car.id, "warp", out)
 			continue
 		end
@@ -207,38 +237,51 @@ function Trials.step(self: Trials, cars: { Car }, now: number): { [number]: { an
 			end
 			run.phase = "run"
 			run.lastAt = heat.goAt
+			run.goAt = heat.goAt
 			push(out, car.id, { op = "go", route = heat.route, startAt = heat.goAt, n = #self.points[heat.route] })
 		end
 		if not (px and pz and pat) then
 			continue
 		end
 		local points = self.points[heat.route]
+		local cps = self:_cps(heat.route)
+		local seen: number? = nil
 		while true do
 			local what, ms = inRun(points, run, px :: number, pz :: number, pat :: number, car.x, car.z, now, heat.goAt)
 			if not what then
 				break
 			end
 			if what == "finish" then
-				heat.racers[car.id] = nil
-				p.heat = nil
-				p.clear[heat.route] = true
-				local fastest = TrialRoutes.length(route, self.pitch) / Trials.FASTEST * 1000
-				if (ms :: number) < fastest then
-					push(out, car.id, { op = "cancel", route = heat.route, why = "warp" })
-				else
-					local place = #heat.finished + 1
-					table.insert(heat.finished, { id = car.id, name = car.name, ms = ms :: number, place = place })
-					local rows = {}
-					for _, f in heat.finished do
-						table.insert(rows, { name = f.name, ms = f.ms, place = f.place, me = f.id == car.id })
-					end
-					push(out, car.id, { op = "finish", route = heat.route, ms = ms, place = place, of = heat.of, rows = rows })
-				end
+				seen = (ms :: number) / 1000
 				break
 			end
 			push(out, car.id, { op = "cp", route = heat.route, i = run.next - 1, n = #points, ms = ms })
 		end
-		if p.heat and now - run.lastAt > Trials.LOST then
+		-- (And the ones the player's own device reported: server/RacePasses.)
+		while run.next < RacePasses.reached(run, cps) do
+			run.lastAt = now
+			run.next += 1
+			push(out, car.id, { op = "cp", route = heat.route, i = run.next - 1, n = #points, ms = math.floor((now - heat.goAt) * 1000 + 0.5) })
+		end
+		local secs = RacePasses.finish(run, cps, car.x, car.z, now, seen)
+		if secs then
+			local ms = math.floor(secs * 1000 + 0.5)
+			heat.racers[car.id] = nil
+			p.heat = nil
+			p.clear[heat.route] = true
+			local fastest = TrialRoutes.length(route, self.pitch) / Trials.FASTEST * 1000
+			if ms < fastest then
+				push(out, car.id, { op = "cancel", route = heat.route, why = "warp" })
+			else
+				local place = RacePasses.rank(heat.finished, { id = car.id, name = car.name, ms = ms, place = 0 })
+				local rows = {}
+				for _, f in heat.finished do
+					table.insert(rows, { name = f.name, ms = f.ms, place = f.place, me = f.id == car.id })
+				end
+				push(out, car.id, { op = "finish", route = heat.route, ms = ms, place = place, of = heat.of, rows = rows })
+			end
+		end
+		if p.heat and now - run.lastAt > Trials.LOST and not RacePasses.pending(run, cps, now) then
 			self:_drop(car.id, "lost", out)
 		end
 	end
@@ -626,8 +669,10 @@ function Trials.start(remotes: Instance, world: Instance, pitch: number)
 		end
 	end
 
-	remote.OnServerEvent:Connect(function(player: Player, op: any)
-		if op == "quit" then
+	remote.OnServerEvent:Connect(function(player: Player, op: any, i: any, at: any)
+		if op == "pass" then
+			self:pass(player.UserId, i, at, workspace:GetServerTimeNow())
+		elseif op == "quit" then
 			send(player, self:quit(player.UserId))
 		end
 	end)
