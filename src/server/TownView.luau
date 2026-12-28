@@ -1015,24 +1015,38 @@ end
 -- Flat layers closer than this (studs) flicker against each other from Roblox's camera (0.25
 -- still did from the neighbouring towns).
 local LAYER_GAP = 0.5
+-- A small one (a court's key, a mat) isn't seen from that far, and half a stud makes a box of it.
+local SMALL_LAYER, SMALL_GAP = 6, 0.2
 
 -- The web's models stack flat layers (a yard on a slab, a stripe on a yard) a few hundredths of a
 -- unit apart, which flicker in Roblox (Rusty's yard did). Raises the top of each thin flat block or
 -- disc lying within LAYER_GAP of a lower layer it overlaps, keeping its underside where it was.
 -- `floor` is the top of the paved lot under the model, if any.
 local function spreadLayers(model: Model, floor: number?)
-	type Layer = { top: number, x0: number, x1: number, z0: number, z1: number }
+	type Layer = { top: number, was: number, low: number, x0: number, x1: number, z0: number, z1: number }
 	local layers: { Layer } = {}
+	-- The layers raised, for what lies on them (`was`: how high its top came).
+	local raised: { any } = {}
 	local items = {}
 	for _, p in model:GetDescendants() do
 		-- (The Neon theme's glowing lines run round the walls: not layers.)
-		if not p:IsA("Part") or NeonTown.isTrim(p) then
+		if not (p:IsA("Part") or p:IsA("MeshPart")) or NeonTown.isTrim(p) then
 			continue
 		end
 		local r = p.CFrame
+		local size = p.Size
+		-- Its footprint on the ground, and how tall it stands.
+		local ex = math.abs(r.RightVector.X) * size.X + math.abs(r.UpVector.X) * size.Y + math.abs(r.LookVector.X) * size.Z
+		local ey = math.abs(r.RightVector.Y) * size.X + math.abs(r.UpVector.Y) * size.Y + math.abs(r.LookVector.Y) * size.Z
+		local ez = math.abs(r.RightVector.Z) * size.X + math.abs(r.UpVector.Z) * size.Y + math.abs(r.LookVector.Z) * size.Z
 		-- The part's own axis that stands upright, if any.
 		local axis: string? = nil
-		if p.Shape == Enum.PartType.Block then
+		if not p:IsA("Part") then
+			-- (Lettering and curved paint lying on a layer goes up with it; other meshes stay.)
+			if ey > 0.5 then
+				continue
+			end
+		elseif p.Shape == Enum.PartType.Block then
 			if math.abs(r.UpVector.Y) > 0.999 then
 				axis = "Y"
 			elseif math.abs(r.RightVector.Y) > 0.999 then
@@ -1043,53 +1057,118 @@ local function spreadLayers(model: Model, floor: number?)
 		elseif p.Shape == Enum.PartType.Cylinder and math.abs(r.RightVector.Y) > 0.999 then
 			axis = "X"
 		end
-		if not axis then
+		if not axis and p:IsA("Part") then
 			continue
 		end
-		local h = (p.Size :: any)[axis] :: number
-		-- Its footprint on the ground.
-		local ex = math.abs(r.RightVector.X) * p.Size.X + math.abs(r.UpVector.X) * p.Size.Y + math.abs(r.LookVector.X) * p.Size.Z
-		local ez = math.abs(r.RightVector.Z) * p.Size.X + math.abs(r.UpVector.Z) * p.Size.Y + math.abs(r.LookVector.Z) * p.Size.Z
 		local at = r.Position
 		table.insert(items, {
-			part = p,
+			part = p :: BasePart,
 			axis = axis,
-			h = h,
 			-- Thin and wide: a layer that may be raised.
-			flat = h <= 1 and math.min(ex, ez) - h >= 1,
-			layer = { top = at.Y + h / 2, x0 = at.X - ex / 2, x1 = at.X + ex / 2, z0 = at.Z - ez / 2, z1 = at.Z + ez / 2 },
+			flat = axis ~= nil and ey <= 1 and math.min(ex, ez) - ey >= 1,
+			layer = { top = at.Y + ey / 2, was = at.Y + ey / 2, low = at.Y - ey / 2, x0 = at.X - ex / 2, x1 = at.X + ex / 2, z0 = at.Z - ez / 2, z1 = at.Z + ez / 2 },
 		})
 	end
 	table.sort(items, function(a, b)
 		return a.layer.top < b.layer.top
 	end)
 	if floor then
-		table.insert(layers, { top = floor, x0 = -math.huge, x1 = math.huge, z0 = -math.huge, z1 = math.huge })
+		table.insert(layers, { top = floor, was = floor, low = floor - 1, x0 = -math.huge, x1 = math.huge, z0 = -math.huge, z1 = math.huge })
+	end
+	local function over(o: Layer, l: Layer): boolean
+		return o.x0 < l.x1 and l.x0 < o.x1 and o.z0 < l.z1 and l.z0 < o.z1
+	end
+	-- Most of it lies on the other layer: raising that one buries it unless it goes up too.
+	local function liesOn(l: Layer, o: Layer): boolean
+		local w = math.min(o.x1, l.x1) - math.max(o.x0, l.x0)
+		local d = math.min(o.z1, l.z1) - math.max(o.z0, l.z0)
+		return w * d > 0.5 * (l.x1 - l.x0) * (l.z1 - l.z0)
+	end
+	-- Lifts a part's top by `by`, its underside staying put.
+	local function grow(p: BasePart, axis: string, by: number)
+		local cf = p.CFrame
+		p.Size += if axis == "X" then Vector3.new(by, 0, 0) elseif axis == "Y" then Vector3.new(0, by, 0) else Vector3.new(0, 0, by)
+		p.CFrame = cf + Vector3.new(0, by / 2, 0)
 	end
 	for _, it in items do
 		local l = it.layer
 		if it.flat then
 			local top = l.top
+			local gap = if math.min(l.x1 - l.x0, l.z1 - l.z0) < SMALL_LAYER then SMALL_GAP else LAYER_GAP
 			local moved = true
 			while moved do
 				moved = false
 				for _, o in layers do
-					if math.abs(top - o.top) < LAYER_GAP - 0.001 and o.x0 < l.x1 and l.x0 < o.x1 and o.z0 < l.z1 and l.z0 < o.z1 then
-						top = o.top + LAYER_GAP
+					if over(o, l) and (math.abs(top - o.top) < gap - 0.001 or (top < o.top and liesOn(l, o))) then
+						top = o.top + gap
 						moved = true
 					end
 				end
 			end
-			local grow = top - l.top
-			if grow > 0 then
+			if top > l.top then
 				local p = it.part
-				local cf = p.CFrame
-				p.Size += if it.axis == "X" then Vector3.new(grow, 0, 0) elseif it.axis == "Y" then Vector3.new(0, grow, 0) else Vector3.new(0, 0, grow)
-				p.CFrame = cf + Vector3.new(0, grow / 2, 0)
+				grow(p, it.axis :: string, top - l.top)
 				l.top = top
+				table.insert(raised, it)
+			end
+		else
+			-- Anything else that lay on a layer now raised over it (a court's painted lines, a letter)
+			-- or that a raised layer has come level with stands as far over it as it did.
+			for _, up in raised do
+				local o = up.layer
+				if l.was > o.was and l.top < o.top + 0.06 and over(o, l) then
+					local by = o.top + math.clamp(l.was - o.was, 0.06, 0.3) - l.top
+					if it.axis then
+						grow(it.part, it.axis, by)
+					else
+						it.part.CFrame += Vector3.new(0, by, 0)
+					end
+					l.top += by
+				end
 			end
 		end
 		table.insert(layers, l)
+	end
+	-- A raised layer is taller, so its sides can now reach up beside ones they're level with: those
+	-- draw in a hair at a time until they're clear.
+	for _, it in raised do
+		local p, l = it.part :: BasePart, it.layer :: any
+		local cf = p.CFrame
+		local along: { [string]: string } = {}
+		for name, v in { X = cf.RightVector, Y = cf.UpVector, Z = cf.LookVector } do
+			if math.abs(v.X) > 0.999 then
+				along.x = name
+			elseif math.abs(v.Z) > 0.999 then
+				along.z = name
+			end
+		end
+		if not (along.x and along.z) or (p :: Part).Shape ~= Enum.PartType.Block then
+			continue
+		end
+		for _, side in { { "x0", "x", "z0", "z1", 1 }, { "x1", "x", "z0", "z1", -1 }, { "z0", "z", "x0", "x1", 1 }, { "z1", "z", "x0", "x1", -1 } } :: { any } do
+			local key, a, lo, hi, inward = side[1], side[2], side[3], side[4], side[5]
+			local at = l[key]
+			local tries, hit = 0, true
+			while hit and tries < 5 do
+				hit = false
+				for _, other in items do
+					local o = other.layer :: any
+					if o ~= l and math.abs(o[key] - at) < 0.035 and o.low < l.top - 0.05 and l.low < o.top - 0.05 and o[lo] < l[hi] - 0.05 and l[lo] < o[hi] - 0.05 and other.part.Color ~= p.Color then
+						at += inward * 0.08
+						tries += 1
+						hit = true
+						break
+					end
+				end
+			end
+			local by = math.abs(at - l[key])
+			if by > 0 then
+				local name = along[a]
+				p.Size -= if name == "X" then Vector3.new(by, 0, 0) elseif name == "Y" then Vector3.new(0, by, 0) else Vector3.new(0, 0, by)
+				p.CFrame += if a == "x" then Vector3.new(inward * by / 2, 0, 0) else Vector3.new(0, 0, inward * by / 2)
+				l[key] = at
+			end
+		end
 	end
 end
 
@@ -1208,7 +1287,9 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 		-- one under the whole of a merged block.
 		part({
 			Name = "Lot",
-			Size = Vector3.new(w * TILE - 0.1 * SCALE, 0.02 * SCALE - LAND_BASE, h * TILE - 0.1 * SCALE),
+			-- (A little inside the slabs and yards the models lay out to 0.05 of a unit from the lot's
+			-- edge: level with them, their sides flickered.)
+			Size = Vector3.new(w * TILE - 0.084 * SCALE, 0.02 * SCALE - LAND_BASE, h * TILE - 0.084 * SCALE),
 			CFrame = CFrame.new(c + Vector3.new(0, (0.02 * SCALE + LAND_BASE) / 2, 0)),
 			-- (Dark under the Neon theme: a cream lot outshone its glow.)
 			Color = if theme and theme.id == NeonTown.ID then Color3.fromHex(NeonTown.PAVING) else PAVING,

@@ -6,6 +6,8 @@
 // 1. Props standing on the ground that are sunk deep into a wall (the garage's tyre stack sat
 //    inside its side wall, so only three black slivers showed) move out to the nearest free spot.
 // 2. Big bare walls get a few windows, in the stretches no other piece covers.
+// 3. Two pieces whose faces lie in the same plane, in different colours, flicker through each other
+//    as the camera moves: the smaller one (a trim, a panel, a door) stands a hair proud.
 
 // A wall: an upright block at least this tall (studs), this wide and deep, standing on the ground.
 const WALL_HIGH = 10
@@ -223,11 +225,203 @@ function addWindows(parts, walls, frameLook, glassLook) {
   return added.length
 }
 
+// Faces closer than this (studs) count as one plane; how far proud a piece is made to stand; the
+// least overlap (square studs) worth it.
+const SAME_PLANE = 0.06
+const PROUD = 0.08
+const OVERLAP = 0.3
+
+// The world axis a part's own axis runs along (0, 1, 2), or -1 when it's slanted.
+const alongOf = (v) => v.findIndex((x) => Math.abs(x) > 0.9995)
+
+export function settleFaces(parts, looks) {
+  const seen = (p) => (p[0] === 'b' || p[0] === 'c') && looks[p[11] - 1].transparency <= 0.95
+  const kind = (p) => { const l = looks[p[11] - 1]; return `${l.color}/${l.material}` }
+  const world = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  const raised = new Set()
+  // (A part made longer one way changes what its other faces overlap: a second round catches those.)
+  for (let round = 0; round < 3; round++) {
+    const faces = new Map()
+    parts.forEach((p, i) => {
+      if (!seen(p)) return
+      const e = extent(p, world)
+      axesOf(p).forEach((v, own) => {
+        // (A cylinder's flat ends are across its own X.)
+        if (p[0] === 'c' && own !== 0) return
+        const k = alongOf(v)
+        if (k < 0) return
+        const [a, b] = [0, 1, 2].filter((x) => x !== k)
+        for (const side of [1, -1]) {
+          if (k === 1 && side < 0) continue // (undersides)
+          const key = `${k}${side}`
+          if (!faces.has(key)) faces.set(key, [])
+          faces.get(key).push({ i, own, k, side, out: side * (side > 0 ? e[k][1] : e[k][0]), box: [e[a], e[b]], area: (e[a][1] - e[a][0]) * (e[b][1] - e[b][0]) })
+        }
+      })
+    })
+    const before = raised.size
+    let moved = 0
+    for (const list of faces.values()) {
+      // From the biggest face (the wall) to the smallest (the detail), of two alike the later drawn
+      // last: each steps out until it's clear of every face already settled that it lies over.
+      list.sort((x, y) => (Math.abs(x.area - y.area) > 0.02 * x.area ? y.area - x.area : x.i - y.i))
+      const settled = []
+      for (const f of list) {
+        const near = settled.filter((g) => {
+          if (g.i === f.i || g.out < f.out - SAME_PLANE || g.out > f.out + 1 || kind(parts[f.i]) === kind(parts[g.i])) return false
+          const w = Math.min(f.box[0][1], g.box[0][1]) - Math.max(f.box[0][0], g.box[0][0])
+          const h = Math.min(f.box[1][1], g.box[1][1]) - Math.max(f.box[1][0], g.box[1][0])
+          return w >= 0.1 && h >= 0.1 && w * h >= OVERLAP
+        }).sort((x, y) => x.out - y.out)
+        let out = f.out
+        for (const g of near) if (Math.abs(g.out - out) < SAME_PLANE - 1e-6) out = g.out + PROUD
+        if (out > f.out) {
+          const p = parts[f.i], step = out - f.out
+          p[8 + f.own] += step
+          p[1 + f.k] += (f.side * step) / 2
+          // Curved paint and lettering lying on a top goes up with it, or it's buried.
+          if (f.k === 1) {
+            for (const q of parts) {
+              if (q[0] !== 'm') continue
+              const e = extent(q, world)
+              if (e[1][1] - e[1][0] > 0.1 || e[1][1] < f.out - 0.05 || e[1][1] > out + 0.04) continue
+              if (e[0][0] >= f.box[0][1] || e[0][1] <= f.box[0][0] || e[2][0] >= f.box[1][1] || e[2][1] <= f.box[1][0]) continue
+              q[2] += out + 0.05 - e[1][1]
+            }
+          }
+          f.out = out
+          raised.add(f.i)
+          moved++
+        }
+        settled.push(f)
+      }
+    }
+    if (!moved && raised.size === before) break
+  }
+  return raised.size
+}
+
+// A pool's water or a mat drawn a hair under the top of the solid slab it's set in can't be seen:
+// it comes up to lie on it.
+export function liftSheets(parts, looks) {
+  const world = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  const seen = (p) => (p[0] === 'b' || p[0] === 'c') && looks[p[11] - 1].transparency <= 0.05
+  const all = parts.filter(seen).map((p) => ({ p, e: extent(p, world) }))
+  let n = 0
+  for (const s of all) {
+    if (s.e[1][1] - s.e[1][0] > 0.1 || s.e[0][1] - s.e[0][0] < 2 || s.e[2][1] - s.e[2][0] < 2) continue
+    let top = s.e[1][1]
+    for (const o of all) {
+      const under = o.e[1][1] - s.e[1][1]
+      if (o.p[0] !== 'b' || under < 0 || under > 0.3 || o.e[1][0] >= s.e[1][0] || looks[o.p[11] - 1].color === looks[s.p[11] - 1].color) continue
+      if (![0, 2].every((k) => o.e[k][0] < s.e[k][0] - 0.05 && o.e[k][1] > s.e[k][1] + 0.05)) continue
+      top = Math.max(top, o.e[1][1] + 0.08)
+    }
+    if (top > s.e[1][1]) {
+      s.p[2] += top - s.e[1][1]
+      n++
+      if (process.env.WALK_LOG) console.log('  sheet', looks[s.p[11] - 1].color, s.p.slice(1, 4), s.p.slice(8, 11))
+    }
+  }
+  return n
+}
+
+// A merged block's long signboard whose lettering panel kept its single width: the panel fills it.
+export function widenSigns(parts, looks) {
+  for (const s of parts) {
+    if (s[0] !== 'b' || !looks[s[11] - 1].text || s[10] > 1) continue
+    const frame = axesOf(s)
+    const at = extent(s, frame)
+    const mid = (at[0][0] + at[0][1]) / 2
+    for (const p of parts) {
+      if (p === s || p[0] !== 'b' || looks[p[11] - 1].text) continue
+      const e = extent(p, frame)
+      const wide = e[0][1] - e[0][0], high = e[1][1] - e[1][0]
+      if (wide < 1.3 * s[8] || wide > 4 * s[8] || high < 0.95 * s[9] || high > 1.6 * s[9] || e[2][1] - e[2][0] > 1.5) continue
+      if (Math.abs((e[0][0] + e[0][1]) / 2 - mid) > 0.6 || e[1][0] > at[1][0] + 0.1 || e[1][1] < at[1][1] - 0.1) continue
+      if (e[2][1] > at[2][1] + 0.05 || e[2][1] < at[2][0] - 0.4) continue
+      s[8] = wide - Math.max(0.6, high - s[9])
+      break
+    }
+  }
+}
+
+// A helipad's white H (the web paints it in the pad's texture). `pads`: the pad pieces.
+export function markPads(parts, pads, white) {
+  const world = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  for (const p of pads) {
+    const e = extent(p, world)
+    const across = Math.min(e[0][1] - e[0][0], e[2][1] - e[2][0])
+    const [long, wide, bar] = [0.44, 0.34, 0.1].map((k) => k * across)
+    const x = (e[0][0] + e[0][1]) / 2, z = (e[2][0] + e[2][1]) / 2, y = e[1][1] + 0.04
+    for (const [dx, w, d] of [[-(wide - bar) / 2, bar, long], [(wide - bar) / 2, bar, long], [0, wide - 2 * bar, bar]]) parts.push(['b', x + dx, y, z, 0, 0, 0, 1, w, 0.08, d, white])
+  }
+}
+
+// Signs whose lettering something pokes through (a window on the wall behind, the posts that hold it
+// up): the sign comes forward until its face is clear, its back staying where it was. `curved`: how
+// far it may come to clear a curved piece too (the car wash's tunnel).
+const SIGN_REACH = 1
+export function clearSigns(parts, looks, curved = 0, panels = []) {
+  let n = 0
+  for (const s of parts) {
+    if (s[0] !== 'b' || !(looks[s[11] - 1].text || panels.includes(s)) || s[10] > 1) continue
+    const frame = axesOf(s)
+    const at = extent(s, frame)
+    const front = at[2][1]
+    let out = front
+    for (const p of parts) {
+      const reach = p[0] === 'm' ? curved : SIGN_REACH
+      if (p === s || !reach || looks[p[11] - 1].text || looks[p[11] - 1].transparency > 0.9) continue
+      const e = extent(p, frame)
+      const w = Math.min(e[0][1], at[0][1]) - Math.max(e[0][0], at[0][0])
+      const h = Math.min(e[1][1], at[1][1]) - Math.max(e[1][0], at[1][0])
+      if (w < 0.1 || h < 0.25 || w * h < 0.008 * s[8] * s[9]) continue
+      if (e[2][1] > front - 0.03 && e[2][1] < front + reach && e[2][0] < front) out = Math.max(out, e[2][1] + 0.08)
+    }
+    // (Unless that puts it inside something else, a hedge say.)
+    const buried = parts.some((p) => {
+      if (p === s || p[0] !== 'b') return false
+      const e = extent(p, frame)
+      const w = Math.min(e[0][1], at[0][1]) - Math.max(e[0][0], at[0][0])
+      const h = Math.min(e[1][1], at[1][1]) - Math.max(e[1][0], at[1][0])
+      return w > 0 && h > 0 && w * h > 0.3 * s[8] * s[9] && e[2][1] > out && e[2][0] < out
+    })
+    if (out > front && !buried) {
+      const step = out - front
+      s[10] += step
+      for (let c = 0; c < 3; c++) s[1 + c] += (frame[2][c] * step) / 2
+      n++
+    }
+  }
+  return n
+}
+
+// A chequered panel (the web's checkerTex, which Roblox would draw plain white): its black squares,
+// in one row on a narrow strip and two on a banner.
+export function chequer(parts, panels, black) {
+  for (const p of panels) {
+    const [, , front] = axesOf(p)
+    const [across, up] = axesOf(p)
+    const rows = p[9] >= 2 ? 2 : 1
+    const high = p[9] / rows
+    const cols = Math.round(p[8] / high)
+    const wide = p[8] / cols
+    for (let r = 0; r < rows; r++) {
+      for (let c = r % 2; c < cols; c += 2) {
+        const u = (c + 0.5) * wide - p[8] / 2, v = p[9] / 2 - (r + 0.5) * high, d = p[10] / 2 + 0.04
+        parts.push(['b', ...[0, 1, 2].map((k) => p[1 + k] + across[k] * u + up[k] * v + front[k] * d), ...p.slice(4, 8), wide, high, 0.08, black])
+      }
+    }
+  }
+}
+
 // lot: the building's footprint in studs, [width, depth], round the origin (when the export gave it).
-export function polishBuilding(parts, lot, looks, frameLook, glassLook) {
+export function polishBuilding(parts, lot, looks, frameLook, glassLook, curved, panels) {
+  liftSheets(parts, looks)
   const walls = wallsOf(parts, looks)
-  if (!walls.length) return { moved: 0, windows: 0 }
+  if (!walls.length) return { moved: 0, windows: 0, settled: settleFaces(parts, looks), signs: clearSigns(parts, looks, curved, panels) }
   const moved = moveProps(parts, walls, lot)
   const windows = addWindows(parts, walls, frameLook, glassLook)
-  return { moved, windows }
+  return { moved, windows, settled: settleFaces(parts, looks), signs: clearSigns(parts, looks, curved, panels) }
 }

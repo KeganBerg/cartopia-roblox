@@ -21,7 +21,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
-import { polishBuilding } from './walk.mjs'
+import { chequer, markPads, polishBuilding, settleFaces, widenSigns } from './walk.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -555,7 +555,7 @@ export function convert(data) {
   // Meshes by key, the model that first used each, and a cache of cleaned geometry.
   const meshes = new Map()
   const cleaned = new Map()
-  const stats = { parts: 0, meshes: 0, tris: 0, moved: 0, windows: 0 }
+  const stats = { parts: 0, meshes: 0, tris: 0, moved: 0, windows: 0, settled: 0 }
 
   const meshKey = (m) => createHash('sha1').update(new Float32Array(m.pos)).update(new Uint32Array(m.idx)).digest('hex').slice(0, 16)
 
@@ -726,10 +726,19 @@ export function convert(data) {
       }
     }
     if (model.kind === 'building') {
-      const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true))
+      // (Textures a flat colour loses: a finish banner's squares, a helipad's H.)
+      const drawnWith = (tex) => model.pieces.flatMap((piece, i) => (piece.look.tex === tex ? partsOf[i].map((k) => parts[k - 1]) : []))
+      const chequered = drawnWith('checkerTex'), pads = drawnWith('helipadTex')
+      if (model.block) widenSigns(parts, looks)
+      const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true), model.id.startsWith('carwash') ? 3 : 0, chequered)
+      if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
+      if (pads.length) markPads(parts, pads, lookId({ c: '#fafafa', o: 1 }, false, true))
       stats.moved += r.moved
       stats.windows += r.windows
-      if (process.env.WALK_LOG && (r.moved || r.windows)) console.log(`${name}: ${r.moved} moved, ${r.windows} windows`)
+      stats.settled += r.settled
+      if (process.env.WALK_LOG && (r.moved || r.windows || r.signs)) console.log(`${name}: ${r.moved} moved, ${r.windows} windows, ${r.signs} signs`)
+    } else if (model.id.startsWith('landmark:')) {
+      stats.settled += settleFaces(parts, looks)
     }
     out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id, model.bare) : parts
   }
