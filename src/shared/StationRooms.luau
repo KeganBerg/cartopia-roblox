@@ -1120,4 +1120,8 @@ function Rooms.pieces(id: string): Out
 	return MAKE[id]()
 end
 
+-- Its walls, rings, track and posters, for the prize card's own stretch of the line
+-- (shared/CardFilms).
+Rooms.parts = { on = on, face = FACE, bore = bore, ring = ring, track = track, poster = POSTER }
+
 return Rooms
