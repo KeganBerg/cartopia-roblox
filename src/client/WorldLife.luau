@@ -887,6 +887,9 @@ end
 local MAX_TRIP = 2600 -- studs (block by block) from its station a vehicle drives; further, it
 -- comes in from out of sight on the way from there instead
 local FROM_AWAY = 1300 -- (that far from the call)
+-- The police are always about, so they're at a wreck in seconds: from under a block off, on
+-- a street the camera isn't looking down (Kegan, 2026-12-28: "they should respond immediately").
+local POLICE_AWAY = 300
 local UNITS = {
 	hurt = { { model = "svc:ambulance", station = "hospital" } },
 	crash = { { model = "svc:police", station = "police" }, { model = "fireline", station = "firehouse" } },
@@ -976,6 +979,18 @@ local function dispatch(model: string, station: string, call: Emergency.Call, n:
 		local q = gq + off
 		q = Vector3.new(math.clamp(q.X, n.xs[1], n.xs[#n.xs]), 0, math.clamp(q.Z, n.zs[1], n.zs[#n.zs]))
 		sq = q
+	end
+	if station == "police" then
+		local cam = workspace.CurrentCamera
+		local view = if cam then n.frame:VectorToObjectSpace(cam.CFrame.LookVector) else Vector3.zero
+		local least = math.huge
+		for _, o in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+			local q = gq + o * POLICE_AWAY
+			if q.X > n.xs[1] and q.X < n.xs[#n.xs] and q.Z > n.zs[1] and q.Z < n.zs[#n.zs] and o:Dot(view) < least then
+				least = o:Dot(view)
+				sq = q
+			end
+		end
 	end
 	local along, line, s = roadPoint(n, sq :: Vector3)
 	-- Heading toward the call.
@@ -2320,15 +2335,41 @@ function WorldLife.cars(): { [string]: Model }
 end
 
 -- The city's patrolling police cars where they show now (client/Police: they see crimes).
-function WorldLife.patrols(): { Vector3 }
+function WorldLife.patrols(): { CFrame }
 	local out = {}
 	for _, c in cars do
 		local shown = c.shown
 		if shown and not c.taken and string.sub(c.uid, 1, 19) == "service:svc:police:" then
-			table.insert(out, (shown :: CFrame).Position)
+			table.insert(out, shown :: CFrame)
 		end
 	end
 	return out
+end
+
+-- The patrolling police car nearest `p` (within `reach`, not on its way to a wreck) gives chase:
+-- where it was, for client/Police to carry on from with its own car, while this one goes back to
+-- its rounds on some other street.
+function WorldLife.hail(p: Vector3, reach: number): CFrame?
+	local best: Car?, bestAt: CFrame?, near = nil, nil, reach
+	for _, c in cars do
+		local shown = c.shown
+		if shown and not c.taken and not c.job and string.sub(c.uid, 1, 19) == "service:svc:police:" then
+			local dist = (shown.Position - p).Magnitude
+			if dist < near then
+				best, bestAt, near = c, shown, dist
+			end
+		end
+	end
+	if best then
+		local cam = workspace.CurrentCamera
+		Crashes.drop(best.uid)
+		best.shown = nil
+		best.model:PivotTo(HIDDEN)
+		if not respawn(best, if cam then cam.CFrame.Position else p, callRng) then
+			best.idle = 1
+		end
+	end
+	return bestAt
 end
 
 -- A police car as the traffic draws one (shared/ServiceFleet's "svc:police" at the traffic's size,

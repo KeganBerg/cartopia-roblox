@@ -19,8 +19,8 @@
 local Emergency = {}
 
 Emergency.HURT_COOLDOWN = 6 -- seconds after an ambulance call ends before the next
-Emergency.CRASH_COOLDOWN = 20 -- and after a crash call
-Emergency.CRASH_HIT = 34 -- studs a second the player's car must close on a city car to call it in
+Emergency.CRASH_COOLDOWN = 90 -- and after a crash call: they don't come to every one (Kegan, 2026-12-28)
+Emergency.CRASH_HIT = 60 -- studs a second the player's car must close on a city car to call it in
 Emergency.TOO_FAR = 900 -- the camera this far from a call: it's dropped
 Emergency.GIVE_UP = 75 -- seconds: a call nobody's reached by then is dropped
 

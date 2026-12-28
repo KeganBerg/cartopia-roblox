@@ -423,9 +423,7 @@ local STILL: Crash.Body = { vx = 0, vz = 0, w = 0, m = math.huge, i = math.huge 
 -- (client/WorldLife).
 local function callOut(key: string, model: Model, pos: Vector3, closing: number)
 	-- (And a police car that saw it gives chase: client/Police.)
-	if closing >= Emergency.CRASH_HIT then
-		Wanted.report("ram", pos)
-	end
+	Wanted.report(if model:GetAttribute("Model") == "svc:police" then "cop" else "ram", pos, closing)
 	if string.find(tostring(model:GetAttribute("Build") or ""), "^bike:") then
 		return
 	end
