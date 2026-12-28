@@ -9,12 +9,15 @@
 
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 local Picking = require(script.Parent.Parent.Picking)
+local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 
 local Kit = {}
 
@@ -287,28 +290,10 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 		Motion.tween(o, Motion.Timing.overlayIn, { BackgroundTransparency = 0.3 })
 	end
 	if rays then
-		local spin = Ui.new("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, Parent = o })
-		for i = 0, 7 do
-			Ui.new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(1500, 90),
-				Rotation = i * 22.5,
-				BackgroundColor3 = Color3.fromHex("#ffecb3"),
-				BorderSizePixel = 0,
-				Parent = spin,
-			}, {
-				Ui.new("UIGradient", {
-					Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 1),
-						NumberSequenceKeypoint.new(0.3, 1),
-						NumberSequenceKeypoint.new(0.5, 0.72),
-						NumberSequenceKeypoint.new(0.7, 1),
-						NumberSequenceKeypoint.new(1, 1),
-					}),
-				}),
-			})
-		end
+		-- One soft picture (tools/auratex "rays"): turning bars had hard, stepping edges.
+		local spin = Ui.new("ImageLabel", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(1100, 1100), BackgroundTransparency = 1, ImageColor3 = Color3.fromHex("#ffecb3"), ImageTransparency = 0.86, Parent = o })
+		spin:SetAttribute("Key", "auratex:rays")
+		Pictures.set(spin, "Image", AuraTextures.rays.id)
 		pcall(function()
 			TweenService:Create(spin, TweenInfo.new(24, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
 		end)
