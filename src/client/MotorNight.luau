@@ -25,6 +25,7 @@ local ClientNight = {}
 
 local player = Players.LocalPlayer
 local SOON = 45 -- seconds before dusk Marge asks everyone to leave
+local LAMPS = 0.35 -- how bright the museum's lamps stay at night
 local NEAR = 420 -- the shut doors and the car on plinth 17 are up this near
 
 local LOOK = {
@@ -229,8 +230,33 @@ function ClientNight.start()
 			end)
 		end
 
+		-- The museum's own lamps, turned down for the night (once more a moment later: some of it may
+		-- still have been going up).
+		local lamps: { [Light]: number } = {}
+		local function dim(on: boolean)
+			if on then
+				for _, x in (MotorMuseum.root :: Model):GetDescendants() do
+					if x:IsA("PointLight") and not lamps[x] and not (eyes and x:IsDescendantOf(eyes.model)) then
+						lamps[x] = x.Brightness
+						x.Brightness *= LAMPS
+					end
+				end
+			else
+				for x, b in lamps do
+					x.Brightness = b
+				end
+				lamps = {}
+			end
+		end
+
 		local function build()
 			up = true
+			dim(true)
+			task.delay(3, function()
+				if up then
+					dim(true)
+				end
+			end)
 			greeted = false
 			local day = M.today(DateTime.now().UnixTimestampMillis / 1000)
 			eyes = MotorKit.build("NightEyes", Pieces.eyes(day))
@@ -282,6 +308,7 @@ function ClientNight.start()
 				return
 			end
 			up = false
+			dim(false)
 			for _, m in GO do
 				m.clear()
 			end

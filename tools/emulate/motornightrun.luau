@@ -335,7 +335,7 @@ local function shot(name, e, l, fov)
 	eye -= o
 	look -= o
 	local ambient = if name == "sunrise" then "d9b9b0" else "8d7fc0"
-	fs.writeFile(`build/motornight-{name}.json`, serde.encode("json", { parts = parts, lights = table.move(lights, 1, math.min(#lights, 6), 1, {}), room = { ambient = ambient, strength = 1.5 }, camera = { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = fov or 65, near = 0.5 } }))
+	fs.writeFile(`build/motornight-{name}.json`, serde.encode("json", { parts = parts, lights = table.move(lights, 1, math.min(#lights, 6), 1, {}), room = { ambient = ambient, strength = if name == "sunrise" then 1.5 else 0.95 }, camera = { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = fov or 65, near = 0.5 } }))
 	print("shot", name, #parts, "parts")
 end
 
@@ -354,6 +354,10 @@ step(2)
 dark, soon = true, 1200
 step(6)
 shot("closing", { 30, 6, 100 }, { -30, 4, 92 }, 75)
+do
+	local x, z = M.toBlock(game.Workspace:FindFirstChild("TorchLight", true).CFrame.Position.X, game.Workspace:FindFirstChild("TorchLight", true).CFrame.Position.Z)
+	shot("marge", { x + 9, 5, z - 9 }, { x, 3.4, z }, 60)
+end
 for i = 2, 3 do
 	local h = Night.HIDES[i]
 	hum.Jump = true
@@ -394,7 +398,7 @@ for round = 1, 3 do
 		return nil
 	end
 	if round == 1 then
-		shot("lights0", { -66, 9, -4 }, { -114, 11, -20 }, 75)
+		shot("lights0", { -58, 14, -14 }, { -114, 13, -16 }, 60)
 	end
 	local tries = 0
 	while tries < 60 do
@@ -412,17 +416,16 @@ for round = 1, 3 do
 		mine[i] += 1
 	end
 	step(1)
-	if round == 1 then
-		shot("lights", { -66, 9, -4 }, { -114, 11, -20 }, 75)
-	end
 	step(1)
 end
 step(1)
 check(saved[Night.key("lights")] == 1, "the car's shadow, three times")
+step(2)
+shot("lights", { -58, 14, -14 }, { -114, 13, -16 }, 60)
 
 -- 3. Engine Hall.
 check(meet("engine"), "Big Six begins a go")
-shot("engine", { -30, 26, -52 }, { 6, 30, -84 }, 75)
+shot("engine", { -30, 14, -53 }, { 0, 30, -84 }, 95)
 stand(Night.LANDING.a, Night.LANDING.y, Night.LANDING.l)
 step(9)
 shot("pistons", { -54, 36, -70 }, { 0, 29, -80 }, 70)
@@ -482,6 +485,7 @@ step(1)
 shot("chase", { -131, 9, 22 }, { -131, 4, -30 }, 75)
 local Chase = emu.require(Client.MotorChase)
 local goes = 0
+local SHOW, filmed = { [60] = "pip", [300] = "pip2" }, false
 while saved[Night.key("chase")] ~= 1 and goes < 6000 do
 	goes += 1
 	-- One shutter down, on round to the last stretch before it, and that one once Pip's in there.
@@ -509,8 +513,16 @@ while saved[Night.key("chase")] ~= 1 and goes < 6000 do
 	if goes % 1200 == 0 then
 		print("   chasing", goes * 0.05, "s", saved[Night.key("chase")], server.goes[UID] and server.goes[UID].round)
 	end
-	if goes == 200 then
-		shot("shutter", { 100, 12, 95 }, { 70, 8, 95 }, 75)
+	if pip and SHOW[goes] then
+		local a, l, da, dl = Ring.at(pip.s, 0)
+		shot(SHOW[goes], { a - da * 17 * pip.dir + dl * 7, 8, l - dl * 17 * pip.dir - da * 7 }, { a + da * 6 * pip.dir, 2, l + dl * 6 * pip.dir }, 75)
+	end
+	for k in shut or {} do
+		if not filmed and Ring.down(shut, k, clockAt) == 1 then
+			filmed = true
+			local a, l, da, dl = Ring.at(Ring.SHUTTERS[k] - 34, 0)
+			shot("shutter", { a, 9, l }, { a + da * 34, 9, l + dl * 34 }, 80)
+		end
 	end
 end
 check(saved[Night.key("chase")] == 1, `Pip's boxed in three times ({math.floor(goes * 0.05)} s)`)

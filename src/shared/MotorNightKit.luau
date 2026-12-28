@@ -52,8 +52,8 @@ local function words(out: Out, text: string, a: number, y: number, l: number, da
 end
 -- A glowing ring lying at (a, l), y its foot.
 function Kit.ring(out: Out, a: number, y: number, l: number, r: number, c: string, tag: string?)
-	for _, p in Halls.model(out, "plinthrim", a, y, l, { k = r / 11.5, shadow = false, c = c, tag = tag }) do
-		p.m, p.refl, p.n = "Neon", nil, "GlowRing"
+	for _, p in Halls.model(out, "glowring", a, y, l, { k = r / 10, shadow = false, c = c, tag = tag }) do
+		p.n = "GlowRing"
 	end
 end
 
@@ -114,32 +114,19 @@ end
 
 -- The car's shadow on the screen, in three: nose, cabin, tail, each with a middle it turns about. Out
 -- from the screen's middle (x, towards +l) and up from the road's line (y).
-Kit.SHADOW = { a = Halls.SCREEN.a + 0.42, l = (Halls.SCREEN.l0 + Halls.SCREEN.l1) / 2, y = 9.5, turn = 6.5 }
-Kit.SHADOW_AT = { -14.6, 0, 14.6 }
-type Blob = { string | number }
-local BLOBS: { { { any } } } = {
-	{ { "Block", 0.6, 6, 14, 5 }, { "Ball", -4.6, 6.4, 9.6, 5.8 }, { "Ball", 0, 7.6, 14.6, 5.4 }, { "Disc", 0.8, 3.1, 6.2 } },
-	{ { "Block", 0, 6, 15.4, 5 }, { "Ball", 0, 9.4, 20, 13.4 } },
-	{ { "Block", -0.6, 6, 14, 5 }, { "Ball", 3.8, 6.6, 11.6, 6.4 }, { "Ball", -1, 8, 14.6, 5.4 }, { "Disc", -0.8, 3.1, 6.2 } },
-}
+Kit.SHADOW = { a = Halls.SCREEN.a + 0.42, l = (Halls.SCREEN.l0 + Halls.SCREEN.l1) / 2, y = 17, turn = 6.5 }
+Kit.SHADOW_K = 0.86
+Kit.SHADOW_AT = { -14.6 * Kit.SHADOW_K, 0, 14.6 * Kit.SHADOW_K }
 -- Pieces for shadow i in its own frame: x along the screen, y up, its turning middle at the origin
 -- (client/MotorLights stands them on the screen), tagged shadow<i>.
 function Kit.shadows(): Out
 	local out: Out = {}
-	for i, list in BLOBS do
-		for _, b in list do
-			for soft = 0, 1 do
-				local grow = soft * 0.9
-				local a = -0.04 * soft - 0.012 * i
-				local o = { tag = `shadow{i}`, t = if soft == 1 then 0.62 else 0, m = "SmoothPlastic" }
-				local c = if soft == 1 then "#6b4a4a" else "#33202c"
-				if b[1] == "Disc" then
-					add(out, "Shadow", "Cylinder", a, b[3] - Kit.SHADOW.turn, b[2], 0.05, b[4] + grow, b[4] + grow, c, o)
-				elseif b[1] == "Ball" then
-					add(out, "Shadow", "Egg", a, b[3] - Kit.SHADOW.turn, b[2], 0.05, b[5] + grow, b[4] + grow, c, o)
-				else
-					add(out, "Shadow", "Block", a, b[3] - Kit.SHADOW.turn, b[2], 0.05, b[5] + grow, b[4] + grow, c, o)
-				end
+	for i = 1, 3 do
+		-- (Each a hair behind the one before, so they never flicker where they cross.)
+		for _, p in Halls.model(out, `shadow{i}`, -0.012 * i, 0, 0, { ry = HALF_PI, k = Kit.SHADOW_K, shadow = false, tag = `shadow{i}` }) do
+			p.n = "Shadow"
+			if p.c ~= "#33202c" then
+				p.t = 0.62
 			end
 		end
 	end
@@ -150,7 +137,7 @@ function Kit.lights(): Out
 	local out: Out = {}
 	local S = Halls.SCREEN
 	add(out, "ScreenGlow", "Block", S.a + 0.24, (S.y0 + S.y1) / 2, Kit.SHADOW.l, 0.06, S.y1 - S.y0 - 1.4, S.l1 - S.l0 - 1.4, "#f3d9a0", { m = "Neon", t = 0.25 })
-	add(out, "RoadLine", "Block", S.a + 0.34, Kit.SHADOW.y - Kit.SHADOW.turn - 0.4, Kit.SHADOW.l, 0.08, 0.5, 50, "#8a6048", { t = 0.35 })
+	add(out, "RoadLine", "Block", S.a + 0.34, Kit.SHADOW.y - (Kit.SHADOW.turn + 0.3) * Kit.SHADOW_K, Kit.SHADOW.l, 0.08, 0.5, 46, "#8a6048", { t = 0.35 })
 	for i = 1, 2 do
 		local s0, s1 = Halls.SCULPTURES[i], Halls.SCULPTURES[i + 1]
 		for q = 0, 5 do

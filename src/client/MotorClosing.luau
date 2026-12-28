@@ -90,8 +90,10 @@ local function light(m: Model)
 		p.Parent = m
 		return p
 	end
+	-- (The light at the end of her torch, where it lands, and the patch of floor it lights.)
 	local from, to = part("TorchLight", Vector3.new(0.5, 0.5, 0.5), 0), part("TorchEnd", Vector3.new(0.5, 0.5, 0.5), 1)
 	local pool = part("TorchPool", Vector3.new(0.08, 26, 26), 0.72)
+	from.Shape = Enum.PartType.Ball
 	pool.Shape = Enum.PartType.Cylinder
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Parent, a1.Parent = from, to
@@ -183,7 +185,8 @@ function Closing.step(dt: number, p: Vector3, night: boolean)
 		marge.base = f * CFrame.new(g.a, M.P, g.l) * CFrame.Angles(0, yaw, 0)
 		marge.stride = if g.walking then stride else nil
 		QuestFolk.update(marge, clock, nil)
-		local from = f * Vector3.new(g.a + g.da * 1.7, M.P + 3.4, g.l + g.dl * 1.7)
+		local lens = marge.held[3]
+		local from = if lens then lens.part.CFrame.Position else f * Vector3.new(g.a + g.da * 1.7, M.P + 3.4, g.l + g.dl * 1.7)
 		local far = f * Vector3.new(g.a + g.da * 34, M.P + 0.3, g.l + g.dl * 34)
 		MotorKit.putPart(torch.from, CFrame.lookAt(from, far))
 		MotorKit.putPart(torch.to, CFrame.new(far))

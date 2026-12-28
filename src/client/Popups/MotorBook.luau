@@ -62,7 +62,7 @@ local function cars(page: Instance, s: any)
 				Ui.new("Frame", { Name = "Cross", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(92, 5), Rotation = r * 36, BackgroundColor3 = RED, BackgroundTransparency = 0.1, ZIndex = 3, Parent = f }, { Ui.corner(3) })
 			end
 		end
-		Ui.text({ Name = "Number", Text = tostring(car), TextSize = 18, TextColor3 = if fits then GOLD else OLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(34, 20), ZIndex = 4, Parent = f })
+		Ui.text({ Name = "Number", Text = tostring(car), TextSize = 18, TextColor3 = if fits then GOLD else OLD, Stroke = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(34, 20), ZIndex = 4, Parent = f })
 	end
 	for i, h in Night.HALLS do
 		local fact = s.facts[i]
@@ -81,9 +81,10 @@ local function plan(page: Instance, s: any, a: number, l: number)
 		return Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(x0 + (a0 + M.A) * K, y0 + (l0 - M.L0) * K), Size = UDim2.fromOffset((a1 - a0) * K, (l1 - l0) * K), BackgroundColor3 = colour, Parent = page }, { Ui.corner(10), Ui.stroke(3, INK) })
 	end
 	local function sign(f: Frame, y: number, name: string, who: string?, done: boolean)
-		Ui.text({ Name = "Room", Text = name, TextSize = 20, TextColor3 = if done then Ui.WHITE else GOLD, Position = UDim2.new(0, 2, 0, y), Size = UDim2.new(1, -4, 0, 24), ZIndex = 4, Parent = f })
+		local deep = if string.find(name, "\n") then 44 else 24
+		Ui.text({ Name = "Room", Text = name, TextSize = 20, TextColor3 = if done then Ui.WHITE else GOLD, Position = UDim2.new(0, 2, 0, y), Size = UDim2.new(1, -4, 0, deep), ZIndex = 4, Parent = f })
 		if who then
-			Ui.text({ Name = "Who", Text = if done then "Done!" else who, Body = true, TextSize = 16, TextColor3 = Ui.WHITE, Stroke = 0, Position = UDim2.new(0, 2, 0, y + 24), Size = UDim2.new(1, -4, 0, 20), ZIndex = 4, Parent = f })
+			Ui.text({ Name = "Who", Text = if done then "Done!" else who, Body = true, TextSize = 16, TextColor3 = Ui.WHITE, Stroke = 0, Position = UDim2.new(0, 2, 0, y + deep), Size = UDim2.new(1, -4, 0, 20), ZIndex = 4, Parent = f })
 		end
 	end
 	local D = s.done
@@ -93,9 +94,9 @@ local function plan(page: Instance, s: any, a: number, l: number)
 	local ring = room("Ring", -M.A, M.A, M.L0, M.L1, colour(4))
 	sign(ring, H - 48, "Ring Gallery", "Pip", D[4])
 	sign(room("Engine", -M.IN_A, M.IN_A, M.IN_L0, -50, colour(2)), 14, "Engine Hall", "Big Six", D[2])
-	sign(room("Lights", -M.IN_A, -48, -50, M.IN_L1, colour(1)), 74, "Hall of Lights", "The Duchess", D[1])
-	sign(room("Crash", 48, M.IN_A, -50, M.IN_L1, colour(3)), 74, "Crash Lab", "The Bumps", D[3])
-	sign(room("Rotunda", -48, 48, -50, M.IN_L1, Color3.fromHex("#7a5a2e")), 60, "The Rotunda", nil, false)
+	sign(room("Lights", -M.IN_A, -48, -50, M.IN_L1, colour(1)), 16, "Hall of\nLights", "The Duchess", D[1])
+	sign(room("Crash", 48, M.IN_A, -50, M.IN_L1, colour(3)), 26, "Crash Lab", "The Bumps", D[3])
+	sign(room("Rotunda", -48, 48, -50, M.IN_L1, Color3.fromHex("#7a5a2e")), 26, "The Rotunda", nil, false)
 	local x, y = x0 + (math.clamp(a, -M.A, M.A) + M.A) * K, y0 + (math.clamp(l, M.L0, M.L1) - M.L0) * K
 	Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = PINK, ZIndex = 6, Parent = page }, { Ui.corner(9), Ui.stroke(3, Ui.WHITE) })
 end
@@ -120,7 +121,7 @@ function MotorBook.card(ctx: any, s: any, a: number, l: number, map: boolean?)
 	local function draw()
 		page:ClearAllChildren()
 		foot:ClearAllChildren()
-		title.Text = if over then "Museum map" else "Which one is the fake?"
+		Ui.setText(title, if over then "Museum map" else "Which one is the fake?")
 		if over then
 			plan(page, s, a, l)
 		else

@@ -135,6 +135,7 @@ end
 
 -- What to do now, and how it's going, in one short line; nil takes it away.
 local word: TextLabel? = nil
+local tint = ""
 function MotorKit.word(text: string?, colour: string?)
 	if not text then
 		if word then
@@ -144,7 +145,8 @@ function MotorKit.word(text: string?, colour: string?)
 		end
 		return
 	end
-	if not word or not word.Parent then
+	local fresh = not word or not word.Parent
+	if fresh then
 		local hud = SandKit.hud()
 		if not hud then
 			return
@@ -156,9 +158,10 @@ function MotorKit.word(text: string?, colour: string?)
 	if w.Text ~= text then
 		Ui.setText(w, text)
 	end
-	local c = Color3.fromHex(colour or "#ffffff")
-	if w.TextColor3 ~= c then
-		w.TextColor3 = c
+	local c = colour or "#ffffff"
+	if tint ~= c or fresh then
+		tint = c
+		Ui.setColor(w, Color3.fromHex(c))
 	end
 end
 
