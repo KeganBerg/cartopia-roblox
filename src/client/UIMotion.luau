@@ -647,6 +647,7 @@ end
 -- (It used to swell to 135%: Roblox draws words at whole sizes only, so it shrank back in steps.)
 -- Anything else hops up and back.
 local LIT, LIT_PALE = Color3.new(1, 1, 1), Color3.fromHex("#ffd54f")
+local litAt: { [any]: number } = {}
 function UIMotion.bump(gui)
 	if reducedMotion() then
 		return
@@ -661,8 +662,13 @@ function UIMotion.bump(gui)
 			words:SetAttribute("UIMotionLit", own)
 		end
 		words.TextColor3 = if math.min(own.R, own.G, own.B) > 0.8 then LIT_PALE else LIT
-		tween(words, time, Enum.EasingStyle.Sine, OUT, { TextColor3 = own }).Completed:Once(function(state)
-			if state == Enum.PlaybackState.Completed then
+		local t = os.clock()
+		litAt[words] = t
+		tween(words, time, Enum.EasingStyle.Sine, OUT, { TextColor3 = own })
+		-- (Lit again before it settled: its own colour is still the one remembered.)
+		task.delay(time + 0.05, function()
+			if litAt[words] == t then
+				litAt[words] = nil
 				words:SetAttribute("UIMotionLit", nil)
 			end
 		end)
