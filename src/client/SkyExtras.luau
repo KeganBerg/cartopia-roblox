@@ -58,6 +58,8 @@ local function image(id: number?, looked: boolean?): string?
 	return if looked then nil else `rbxassetid://{id}`
 end
 
+SkyExtras.image = image
+
 local function night(): number
 	return clock.nightAmount(clock.dayPhase(ClockShift.now()))
 end
@@ -660,6 +662,13 @@ function SkyExtras.seasonStart(origin: Vector3)
 		table.insert(emitters, e)
 	end
 	fliers = { emitters = emitters, fx = fx }
+	-- (Until the server has looked its image up, `pic` is the decal's own id, which Roblox refuses.)
+	local id = SkyImages.fliers[fx.kind]
+	workspace:GetAttributeChangedSignal(`Sky{id}`):Connect(function()
+		for _, e in emitters do
+			e.Texture = image(id) or e.Texture
+		end
+	end)
 end
 
 local breezeAt = -math.huge
