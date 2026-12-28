@@ -163,6 +163,16 @@ for id in SerpentRooms.ROOMS do
 	faceCheck(list, `Stone Serpent {id}`)
 end
 
+-- Fathom, the town on the sea floor, and its tunnel's mouth in the Seaport (shared/FathomTown,
+-- FathomGate).
+for _, list in { require("../../src/shared/FathomTown").spots(), require("../../src/shared/FathomGate").all() } do
+	for _, sp in list do
+		local made = sp.make()
+		walk(made, `Fathom {sp.kind}`, 0)
+		faceCheck(made, `Fathom {sp.kind}`)
+	end
+end
+
 -- The Old Velora Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.
 local OldRoad = require("../../src/shared/OldRoad")
