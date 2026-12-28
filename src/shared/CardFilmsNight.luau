@@ -402,7 +402,7 @@ return function(Films: any): { [string]: () -> any }
 				end
 				return { section(out) }
 			end,
-			look = night({ ambient = "#6c7cab", fogStart = 400, fogEnd = 5000, sunDir = { -0.6, 0.6, 0.45 } }),
+			look = night({ moon = 2, ambient = "#6c7cab", fogStart = 400, fogEnd = 5000, sunDir = { -0.6, 0.6, 0.45 } }),
 		}
 	end
 
@@ -634,6 +634,7 @@ return function(Films: any): { [string]: () -> any }
 			end,
 			look = {
 				phase = 0.27,
+				moon = 1.35,
 				ambient = "#a390b8",
 				ground = "#55485c",
 				hemi = 3,

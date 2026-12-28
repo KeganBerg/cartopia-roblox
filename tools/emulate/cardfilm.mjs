@@ -38,7 +38,9 @@ renderer.toneMappingExposure = 1.15 * 2 ** (look.exposure ?? 0)
 renderer.domElement.style.filter = 'saturate(' + (1.15 + (look.saturation ?? 0)) + ') contrast(' + (1 + (look.contrast ?? 0) * 0.6) + ')'
 hemi.color = col(look.ambient); hemi.groundColor = col(look.ground ?? look.ambient).multiplyScalar(0.6); hemi.intensity = look.hemi ?? 1.5
 sun.shadow.mapSize.set(2048, 2048)
-if (look.sun) { sun.color = col(look.sun); sun.intensity = look.sunPower ?? 3 } else sun.visible = false
+// (Indoors only the car throws a shadow: the light comes down through the roof.)
+if (look.open) scene.traverse((m) => { if (m.isMesh) m.castShadow = false })
+if (look.sun) { sun.color = col(look.sun); sun.intensity = (look.sunPower ?? 3) * (look.moon ?? 1) } else sun.visible = false
 Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 700 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05
 // The car: a group of its own meshes, moved by hand.
 const carRoot = new T.Group(); scene.add(carRoot)
@@ -53,7 +55,7 @@ const POOL = S.lamps?.length ? 9 : 0
 const pool = [...Array(POOL)].map(() => { const l = new T.PointLight('#fff', 0, 40, 1.3); scene.add(l); return l })
 const beam = S.beam ? new T.SpotLight(S.beam, 900, 170, 0.5, 0.7, 1.25) : null
 if (beam) { beam.castShadow = true; beam.shadow.mapSize.set(1024, 1024); beam.shadow.bias = -0.002; scene.add(beam, beam.target) }
-const key = S.key ? new T.PointLight('#fff4e6', S.key * 120, 26, 1.3) : null
+const key = S.key ? new T.PointLight('#fff4e6', S.key * (look.lamps ?? 1) * 120, 26, 1.3) : null
 if (key) scene.add(key)
 const soft = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.18, 'rgba(255,255,255,.55)'); r.addColorStop(0.5, 'rgba(255,255,255,.14)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(cv) })()
 const flare = beam ? new T.Sprite(new T.SpriteMaterial({ map: soft, color: S.beam, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false, toneMapped: false })) : null
@@ -90,7 +92,7 @@ window.frame = (n) => {
   const f = S.frames[n]
   f.cfs.forEach((t, i) => { owner[i].matrix.copy(m4(t)); owner[i].matrixWorldNeedsUpdate = true })
   const P = V(f.p), Z = V(f.z), Y = V(f.y)
-  if (S.lamps?.length) { const c = P.clone().add(V(f.cam)).multiplyScalar(0.5).addScaledVector(V(f.aim).sub(V(f.cam)).normalize(), 14); const near = S.lamps.map((l) => [(l[0] - c.x) ** 2 + (l[1] - c.y) ** 2 + (l[2] - c.z) ** 2, l]).sort((a, b) => a[0] - b[0]); pool.forEach((l, i) => { const q = near[i]?.[1]; if (!q) return; l.position.set(q[0], q[1], q[2]); l.color.set(q[3]); l.distance = q[4] * 1.5; l.intensity = q[5] * 120 * Math.max(0, 1 - near[i][0] / near[Math.min(POOL, near.length - 1)][0]) ** 0.5 }) }
+  if (S.lamps?.length) { const c = P.clone().add(V(f.cam)).multiplyScalar(0.5).addScaledVector(V(f.aim).sub(V(f.cam)).normalize(), 14); const near = S.lamps.map((l) => [(l[0] - c.x) ** 2 + (l[1] - c.y) ** 2 + (l[2] - c.z) ** 2, l]).sort((a, b) => a[0] - b[0]); pool.forEach((l, i) => { const q = near[i]?.[1]; if (!q) return; l.position.set(q[0], q[1], q[2]); l.color.set(q[3]); l.distance = q[4] * 1.5; l.intensity = q[5] * 120 * (look.lamps ?? 1) * Math.max(0, 1 - near[i][0] / near[Math.min(POOL, near.length - 1)][0]) ** 0.5 }) }
   if (key) { const L = new T.Vector3().crossVectors(Y, Z); const q = V(f.cam).sub(P).dot(L) < 0 ? -1 : 1; key.position.copy(P).addScaledVector(L, 10 * q).addScaledVector(Y, 9).addScaledVector(Z, 5) }
   if (beam) { const nose = P.clone().addScaledVector(Z, 8.9).addScaledVector(Y, 2.3); beam.position.copy(nose); beam.target.position.copy(nose).addScaledVector(Z, 40).addScaledVector(Y, -3); const to = V(f.cam).sub(nose); const face = to.clone().normalize().dot(Z); flare.position.copy(nose).addScaledVector(Z, 0.4); flare.material.opacity = Math.max(0, face) ** 1.5 * 0.95; flare.scale.setScalar(9 + 0.035 * to.length() * Math.max(0, face)) }
   if (look.sun) { const d = V(look.sunDir ?? [0.5, 0.7, 0.3]).normalize(); sun.position.copy(P).addScaledVector(d, 300); sun.target.position.copy(P); sun.target.updateMatrixWorld() }

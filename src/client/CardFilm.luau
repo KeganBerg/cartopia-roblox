@@ -161,6 +161,9 @@ local SUMMER = 200 * 86400000 -- a day in July: no snow on a film
 -- late round a camera that has just got there. The card shows its still picture until then.
 local SETTLE = 1.25
 CardFilm.SETTLE = SETTLE
+-- Round a camera that's jumped to another place they take up to three seconds, and come on all at
+-- once. So they're down till then, and swell up slowly (what lights the car is the sun or moon).
+local DARK, SWELL = 3, 1.6
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
@@ -304,7 +307,7 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turn
 		lamp = a
 		local b = Instance.new("PointLight")
 		b.Color = Color3.fromRGB(255, 244, 230)
-		b.Brightness = film.key
+		b.Brightness = film.key * film.look.lamps
 		b.Range = 26
 		b.Shadows = false
 		b.Parent = a
@@ -385,6 +388,19 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 	end
 
 	local film: any, rig: Rig, fx: Effects
+	local lamps: { { light: any, full: number } } = {}
+	local shown = -1
+	-- The set's lamps, `since` seconds after the camera got here.
+	local function swell(since: number)
+		local u = math.clamp((since - DARK) / SWELL, 0, 1)
+		local k = math.floor(u * u * (3 - 2 * u) * 40 + 0.5) / 40
+		if k ~= shown then
+			shown = k
+			for _, l in lamps do
+				l.light.Brightness = l.full * k
+			end
+		end
+	end
 	local hidden: { [GuiObject]: boolean } = {}
 	local kept: { fov: number, kind: Enum.CameraType, frozen: any, tropic: any, indoor: any, paused: boolean }? = nil
 	local step = `PrizeFilm{math.floor(os.clock() * 1000)}`
@@ -407,7 +423,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			rest()
 			local w = window()
 			local sections, cars = CardFilms.seen(film, all, parked, w.w / math.max(1, w.h), if low then 0.016 else 0.005, rest)
-			local lamps = 0
+			local count = 0
 			for _, q in sections do
 				local at = frame * CFrame.new(q.x, q.y, q.z) * CFrame.Angles(0, q.yaw, 0) * CFrame.Angles(0, 0, q.tilt)
 				for _, p in q.pieces do
@@ -418,7 +434,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 								if d:IsA("BasePart") then
 									d.Anchored = true
 									d.CanCollide, d.CanTouch, d.CanQuery = false, false, false
-									d.CastShadow = p.tree ~= nil and not low
+									d.CastShadow = p.tree ~= nil and not low and not def.look.open
 								end
 							end
 							m.Parent = folder
@@ -427,10 +443,10 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 						local part = Farmland.make(p, at) :: BasePart
 						part.CanCollide, part.CanQuery = false, false
 						-- (Only what's big enough to throw a shadow that shows.)
-						part.CastShadow = def.beam == nil and p.t == nil and not low and math.max(p.w, p.h, p.d) > 4
+						part.CastShadow = not def.look.open and def.beam == nil and p.t == nil and not low and math.max(p.w, p.h, p.d) > 4
 						if p.light then
-							lamps += 1
-							if low and lamps % 2 == 0 then
+							count += 1
+							if low and count % 2 == 0 then
 								local l = part:FindFirstChildOfClass("PointLight")
 								if l then
 									l:Destroy()
@@ -454,6 +470,13 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 						end
 					end
 					m.Parent = folder
+				end
+				rest()
+			end
+			for _, d in folder:GetDescendants() do
+				if d:IsA("Light") then
+					table.insert(lamps, { light = d, full = d.Brightness * def.look.lamps })
+					d.Brightness = 0
 				end
 				rest()
 			end
@@ -483,10 +506,15 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			-- (By night too: the game's moonlight comes from there, and once Roblox's own sun has set
 			-- the sky and everything under it go black: see DayNight.)
 			Lighting.ClockTime = 12 - low
+			Lighting.Brightness *= look.moon
 			local air = Lighting:FindFirstChildOfClass("Atmosphere")
 			if air and look.air then
 				air.Density = look.air
 			end
+		else
+			local d = look.sunDir
+			Lighting.ClockTime = 12 - math.deg(math.atan2(math.sqrt(d[1] * d[1] + d[3] * d[3]), d[2])) / 15
+			Lighting.ColorShift_Top = hex(look.sun)
 		end
 	end
 
@@ -518,7 +546,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 				fogEnd = look.fogEnd,
 			})
 		end
-		local t, shot = -SETTLE, 0
+		local t, shot, since = -SETTLE, 0, 0
 		local spot = vector.zero
 		local cfs = table.create(#rig.parts)
 		RunService:BindToRenderStep(step, Enum.RenderPriority.Camera.Value + 2, function(dt: number)
@@ -533,6 +561,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			end
 			-- (A stall holds the film rather than skipping it on.)
 			t += math.min(dt, 0.1)
+			since += dt
 			if t >= film.time then
 				t %= film.time
 			end
@@ -540,8 +569,13 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			local i, j, f = CardDrive.at(film, CardFilm.hold or math.max(t, 0))
 			if film.shot[i] ~= shot then
 				shot = film.shot[i]
-				fx.cut(vector.magnitude(film.car[i].p - spot) > 30)
+				local far = vector.magnitude(film.car[i].p - spot)
+				fx.cut(far > 30)
+				if far > 120 and spot ~= vector.zero then
+					since = 0
+				end
 			end
+			swell(since)
 			spot = film.car[i].p
 			local body = frame * CardFilm.frame(film, i, j, f)
 			for k, cf in CardFilm.pose(rig, film, i, j, f) do

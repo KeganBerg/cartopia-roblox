@@ -116,13 +116,18 @@ return function(Films: any): { [string]: () -> any }
 			set = function()
 				local list = {}
 				local q = Films.real(list, Park.pieces(), nil, function(p: any): boolean
+					-- (Nor the snack cart that would stand between the camera and the car.)
+					local x, z = (p.u or p.x) - 120, (p.v or p.z) - 4305
+					if x > -25 and x < -10 and z > 8 and z < 23 and math.max(p.w or 0, p.d or 0) < 16 then
+						return false
+					end
 					return worth(p) and p.n ~= "SnowCap" and p.n ~= "Weed" and p.n ~= "Puddle" and not string.find(p.n, "^Gate[BRT][ai][rip]") and p.n ~= "GateBlock" and not string.find(p.n, "Crate")
 				end, 120, Y, 4305)
 				Films.sweep(q, PATH, 6)
 				land(list, -0.7, 620, "#3f4a38", "Grass", "#2e3a30", { inner = 185, trees = 80, season = "summer" })
 				return list
 			end,
-			look = night({ sunDir = { -0.6, 0.55, -0.5 }, ambient = "#8f7cab", sky = "#46345f", skyTop = "#120f2e", fog = "#3a2c50" }),
+			look = night({ moon = 1.7, sunDir = { -0.6, 0.55, -0.5 }, ambient = "#8f7cab", sky = "#46345f", skyTop = "#120f2e", fog = "#3a2c50" }),
 		}
 	end
 

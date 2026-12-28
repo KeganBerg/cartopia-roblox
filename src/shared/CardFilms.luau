@@ -31,7 +31,7 @@ export type Film = {
 	shots: { any }, -- CardDrive.Shot
 	more: { any }?, -- the drives after it (CardDrive.Leg), elsewhere in the same set
 	set: () -> ({ Section }, { Parked }?),
-	look: { [string]: any }, -- its light (client/DayNight Indoor), or `phase`, a time of the real day
+	look: { [string]: any }, -- its light (client/DayNight Indoor), or `phase`, a time of the real day; see `lit`
 	beam: string?, -- its headlights' colour, where it's dark
 	key: number?, -- how bright a lamp the film crew holds off the camera's side of it, in the dark
 	sparks: boolean?, -- off the rails
@@ -60,7 +60,33 @@ function CardFilms.get(id: string): Film?
 		f = shared(CardFilms.MORE[id])(CardFilms)[id]()
 		CardFilms.FILMS[id] = f
 	end
+	if f then
+		CardFilms.lit(f.look)
+	end
 	return f
+end
+-- What a film's light has when it doesn't say. Roblox lights lamps seconds late round a camera that
+-- has just got somewhere, so no film leans on them: indoors, a soft sun comes down through the
+-- roof (its set throws no shadows, only the car does), by night the moon's a bit stronger than the
+-- game's own, and either is there from the first frame. The lamps only add their pools of colour.
+--   sun, sunPower, sunDir: the light that's always there; moon: how much stronger than the game's
+--   lamps: how much of their own brightness the set's lamps and the crew's have
+function CardFilms.lit(look: { [string]: any })
+	if look.done then
+		return
+	end
+	look.done = true
+	if look.phase then
+		look.lamps = look.lamps or 0.55
+		look.moon = look.moon or (if look.phase > 0.35 and look.phase < 0.65 then 1.35 else 1)
+		return
+	end
+	look.lamps = look.lamps or 0.45
+	look.sun = look.sun or "#ffefdc"
+	look.sunPower = look.sunPower or 2
+	look.sunDir = look.sunDir or { 0.45, 0.84, 0.3 }
+	look.brightness = look.sunPower * 0.75
+	look.open = true
 end
 function CardFilms.has(id: string): boolean
 	return CardFilms.FILMS[id] ~= nil or CardFilms.MORE[id] ~= nil

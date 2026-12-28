@@ -84,7 +84,7 @@ return function(Films: any): { [string]: () -> any }
 				{
 					drive = { kind = "road", path = PATH, from = 2566, time = 6.3, speed = CardDrive.pace(PATH, 74, 1.5), grip = 1.6, power = 60, bumps = 0.09, joints = 24 },
 					shots = {
-						{ kind = "arm", time = 3, at = { -4.6, 6, 16 }, to = { -5, 6.8, 8 }, look = { 0, 2.2, 0 }, fov = 56, shake = 1 },
+						{ kind = "arm", time = 3, at = { -4.6, 6, 17 }, to = { -5, 6.8, 12 }, look = { 0, 2.2, 0 }, fov = 56, shake = 1 },
 						{ kind = "arm", time = 3.1, at = { -3, 3, 23 }, to = { -5.5, 3.4, 15.5 }, look = { 0, 2.6, 0 }, fov = 32, shake = 0.9 },
 					},
 				},
@@ -92,8 +92,16 @@ return function(Films: any): { [string]: () -> any }
 			set = function()
 				local list = {}
 				for k = 1, Deep.CHUNKS do
-					-- (Not the marker boards at the gaps: the camera flies past them, right in its view.)
+					-- (Not the marker boards at the gaps nor the crystals that lean in over the track: the camera flies
+					-- past them, right in its view.)
 					Films.real(list, Deep.chunk(k), nil, function(p: any): boolean
+						if string.find(p.n, "^Crystal") and p.n ~= "CrystalGlow" then
+							local x, z = p.u or p.x, p.v or p.z
+							local q = CardDrive.on(PATH, CardDrive.near(PATH, x, z))
+							if (q.x - x) ^ 2 + (q.z - z) ^ 2 < 10 * 10 then
+								return false
+							end
+						end
 						return p.n ~= "GapPost" and p.n ~= "GapMarker" and worth(p)
 					end)
 				end
