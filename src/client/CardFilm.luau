@@ -276,7 +276,7 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean): Eff
 				-- (Thrown back and up, off the tread.)
 				a.CFrame = body * CFrame.new(r[1], 0.3, r[3]) * CFrame.Angles(math.rad(if film.sparks then 24 else 14), 0, 0)
 				local e = emitters[k]
-				e.Enabled = film.sparks == true or (not f.air and (f.slip > 9 or f.hit > 0.5))
+				e.Enabled = film.sparks == true or (not f.air and (f.slip > 9 or f.hit > 0.5 or film.spray == true and f.speed > 16))
 			end
 			if tail then
 				tail.CFrame = body * CFrame.new(0, 2.6, -7)
@@ -412,7 +412,9 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			-- Its own hour, with the sun where the film wants it.
 			local d = look.sunDir
 			local flat = math.sqrt(d[1] * d[1] + d[3] * d[3])
-			Lighting.ClockTime = 12 - math.deg(math.atan2(flat, d[2])) / 15
+			local low = math.deg(math.atan2(flat, d[2])) / 15
+			-- (At night it's the moon that stands there, the sun right across the world from it.)
+			Lighting.ClockTime = if look.moon then 24 - low else 12 - low
 			local air = Lighting:FindFirstChildOfClass("Atmosphere")
 			if air and look.air then
 				air.Density = look.air

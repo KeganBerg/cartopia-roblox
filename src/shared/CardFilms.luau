@@ -35,6 +35,7 @@ export type Film = {
 	beam: string?, -- its headlights' colour, where it's dark
 	sparks: boolean?, -- off the rails
 	smoke: string?, -- the colour of its tyre smoke
+	spray: boolean?, -- it throws that up all the time (water, sand, snow), not only as it slides
 	trail: string?, -- of what it leaves in the air
 }
 
@@ -51,7 +52,7 @@ CardFilms.FILMS = {} :: { [string]: Film }
 
 -- The rest are in modules of their own (each called with this one, and giving a film), loaded only
 -- when their card comes up.
-CardFilms.MORE = { stoneserpent = "CardFilmsDeep", canarydeep = "CardFilmsDeep", nightmuseum = "CardFilmsDeep", clifflab = "CardFilmsDeep", fathom = "CardFilmsDeep" } :: { [string]: string }
+CardFilms.MORE = { stoneserpent = "CardFilmsDeep", canarydeep = "CardFilmsDeep", nightmuseum = "CardFilmsDeep", clifflab = "CardFilmsDeep", fathom = "CardFilmsDeep", icecave = "CardFilmsLand", funland = "CardFilmsLand", manor = "CardFilmsLand", skyframe = "CardFilmsLand", cove = "CardFilmsLand", bunker = "CardFilmsLand", sewer = "CardFilmsUnder", gus = "CardFilmsUnder", cata4 = "CardFilmsUnder", sandglass = "CardFilmsUnder", museum = "CardFilmsNight", midnight = "CardFilmsNight", phantom = "CardFilmsNight", circle = "CardFilmsNight", lantern = "CardFilmsNight", blackgull = "CardFilmsNight", cityKey = "CardFilmsNight", cometvault = "CardFilmsNight", temple = "CardFilmsNight" } :: { [string]: string }
 function CardFilms.get(id: string): Film?
 	local f = CardFilms.FILMS[id]
 	if not f and CardFilms.MORE[id] then
@@ -188,6 +189,57 @@ function CardFilms.worth(p: any): boolean
 end
 CardFilms.at = at
 CardFilms.shared = shared
+
+-- Points round part of a circle, added to a road's: about (x, z), `r` out, from one angle to another
+-- (degrees: 0 along +X, 90 along +Z), at `y`.
+function CardFilms.arc(pts: { { number } }, x: number, z: number, r: number, from: number, to: number, y: number?)
+	local n = math.max(2, math.ceil(math.abs(to - from) / 18))
+	for k = 0, n do
+		local an = math.rad(from + (to - from) * k / n)
+		table.insert(pts, { x + math.cos(an) * r, y or 0, z + math.sin(an) * r })
+	end
+end
+-- Clears the loose things (never walls, floors or anything big) out of a drive's way: `room` to
+-- either side of its road.
+function CardFilms.sweep(q: Section, path: any, room: number?)
+	local wide = room or 6.5
+	local kept = {}
+	local cells: { [number]: { vector } } = {}
+	local function key(x: number, z: number): number
+		return math.floor(x / 32) * 4096 + math.floor(z / 32)
+	end
+	for i = 1, #path.p, 2 do
+		local a = path.p[i]
+		for dx = -32, 32, 32 do
+			for dz = -32, 32, 32 do
+				local k = key(a.x + dx, a.z + dz)
+				cells[k] = cells[k] or {}
+				table.insert(cells[k], a)
+			end
+		end
+	end
+	local c, s = math.cos(q.yaw), math.sin(q.yaw)
+	for _, p in q.pieces :: { any } do
+		local out = false
+		local big = math.max(p.w, p.h, p.d)
+		if (big < 16 or p.s == "Model") and not string.find(p.n, "Wall") and not string.find(p.n, "Floor") then
+			local x, z = q.x + p.u * c + p.v * s, q.z - p.u * s + p.v * c
+			local r = if p.s == "Model" then 5 * p.sc else math.min(big, math.max(p.w, p.d)) / 2
+			for _, a in cells[key(x, z)] or {} do
+				local y = q.y + p.y - a.y
+				local d = math.sqrt((x - a.x) ^ 2 + (z - a.z) ^ 2)
+				if d < wide + r and y + p.h / 2 > 0.45 and y - p.h / 2 < 9 then
+					out = true
+					break
+				end
+			end
+		end
+		if not out then
+			table.insert(kept, p)
+		end
+	end
+	q.pieces = kept
+end
 
 -- How far along the road it reaches `x`.
 function CardFilms.where(path: any, x: number): number

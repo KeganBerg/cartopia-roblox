@@ -165,8 +165,9 @@ end
 local read = CardDrive.read
 
 -- How fast a good driver takes a road, as a drive's speeds: up to `top`, slowing in time for each
--- bend to what its tyres can hold there (`grip` as in Drive; `brake` how hard he brakes).
-function CardDrive.pace(w: Path, top: number, grip: number, brake: number?): Keys
+-- bend to what its tyres can hold there (`grip` as in Drive; `brake` how hard he brakes), and pulling up
+-- `stop` studs along, if it does.
+function CardDrive.pace(w: Path, top: number, grip: number, brake: number?, stop: number?): Keys
 	local out: { { number } } = {}
 	local gap = 16
 	for s = 0, w.len, gap do
@@ -175,7 +176,7 @@ function CardDrive.pace(w: Path, top: number, grip: number, brake: number?): Key
 			local _, _, k = CardDrive.on(w, q)
 			bend = math.max(bend, math.abs(k))
 		end
-		table.insert(out, { s, math.min(top, math.sqrt(grip * GRAVITY * 0.8 / math.max(bend, 1e-4))) })
+		table.insert(out, { s, if stop and s >= stop then 0 else math.min(top, math.sqrt(grip * GRAVITY * 0.8 / math.max(bend, 1e-4))) })
 	end
 	local slow = (brake or 40) * 0.6
 	for i = #out - 1, 1, -1 do
@@ -665,7 +666,7 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 				dir = if fresh then flat else unit(ease(dir, flat, 5 * lag))
 				local l = leftOf(dir)
 				local c = f.p
-				local y = if d.kind == "air" then c.y else math.max(on(w, f.s).y, on(w, f.s + o3).y)
+				local y = if d.kind == "air" then c.y else math.max(on(w, f.s).y, on(w, f.s + o3).y, c.y - 2.5)
 				high = if fresh then y else high + (y - high) * (1 - math.exp(-(if d.kind == "air" then 5 else 3.5) * lag / CardDrive.FPS))
 				local spotAt = vector.create(c.x, high, c.z) + l * o1 + UP * o2 + dir * o3
 				if fresh then
