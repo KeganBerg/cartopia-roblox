@@ -39,6 +39,7 @@ export type Opts = {
 	car: (() -> Model?)?, -- the car, in place of the cart
 	bird: boolean?,
 	go: string?, -- what the HOP button says
+	still: boolean?, -- it waits to be let go: there's nothing to brake
 	sides: boolean?, -- its left and right always count, not only near a switch
 	sings: (() -> boolean?)?, -- whether the canary sings, when it isn't the ride's to say
 	event: (string, string?) -> (),
@@ -82,12 +83,12 @@ end
 -- An arrowhead drawn from two bars, for the switch buttons.
 local function arrow(b: any, side: number)
 	for _, s in { -1, 1 } do
-		Ui.new("Frame", { Name = "Arrow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, s * b.size * 0.115 - (if b.b:FindFirstChild("Key") then 6 else 0)), Size = UDim2.fromOffset(b.size * 0.4, b.size * 0.13), Rotation = s * side * 45, BackgroundColor3 = Ui.WHITE, ZIndex = 21, Parent = b.b }, { Ui.corner(5) })
+		Ui.new("Frame", { Name = "Arrow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, s * b.size * 0.115 - (if b.b:FindFirstChild("Key") then 6 else 0)), Size = UDim2.fromOffset(b.size * 0.4, b.size * 0.13), Rotation = -s * side * 45, BackgroundColor3 = Ui.WHITE, ZIndex = 21, Parent = b.b }, { Ui.corner(5) })
 	end
 end
 
 -- touch: thumb buttons in the corners; else a row of keys along the foot.
-function Cart.hud(root: Instance, touch: boolean, go: string): any
+function Cart.hud(root: Instance, touch: boolean, go: string, still: boolean?): any
 	local gui = Ui.new("Frame", { Name = "MineHud", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = root })
 	local g: any = { root = gui }
 	local s = if touch then 92 else 74
@@ -111,6 +112,14 @@ function Cart.hud(root: Instance, touch: boolean, go: string): any
 		put(g.brake, 1, UDim2.new(0.5, -5, 1, -22))
 		put(g.hop, 0, UDim2.new(0.5, 5, 1, -22))
 		put(g.right, 0, UDim2.new(0.5, 12 + 84 + 10, 1, -22))
+	end
+	if still then
+		g.brake.b.Visible = false
+		if not touch then
+			put(g.left, 1, UDim2.new(0.5, -42 - 10, 1, -22))
+			put(g.hop, 0.5, UDim2.new(0.5, 0, 1, -22))
+			put(g.right, 0, UDim2.new(0.5, 42 + 10, 1, -22))
+		end
 	end
 	g.word = Ui.text({ Name = "Word", Text = "", TextSize = if touch then 34 else 38, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 118), Size = UDim2.new(1, -240, 0, 46), Stroke = 3, ZIndex = 22, Parent = gui })
 	local leave = Ui.new("TextButton", { Name = "Leave", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.fromOffset(104, 46), BackgroundColor3 = Color3.fromHex("#e0574f"), ZIndex = 20, Parent = gui }, { Ui.corner(14), Ui.stroke(2.5, INK) })
@@ -299,7 +308,7 @@ function Cart.start(o: Opts)
 	local root = SandKit.hud()
 	if root then
 		local touch = UserInputService.TouchEnabled
-		local g = Cart.hud(root, touch, o.go or "HOP")
+		local g = Cart.hud(root, touch, o.go or "HOP", o.still)
 		c.gui = g
 		for name, b in { left = g.left, right = g.right, brake = g.brake, hop = g.hop } do
 			local held: InputObject? = nil
@@ -538,7 +547,7 @@ function Cart.step(dt: number)
 			end
 			c.yaw += ((yaw - c.yaw + math.pi) % (math.pi * 2) - math.pi) * ease(5.5, dt)
 			local base = o.frame * CFrame.new(u, y + 0.97 + h * 0.4, v) * CFrame.Angles(0, c.yaw, 0) * CFrame.Angles(climb * 0.7, 0, 0)
-			cam.CFrame = CFrame.lookAt((base * CFrame.new(0, 11, 17)).Position, (base * CFrame.new(0, 3, -22)).Position)
+			cam.CFrame = CFrame.lookAt((base * CFrame.new(0, 13.5, 19)).Position, (base * CFrame.new(0, 2.5, -24)).Position)
 			fov = 70 + (if Motion.reduced() then 0 else math.clamp((speed - 30) / 40, 0, 1) * 9)
 		end
 		c.shake = math.max(0, c.shake - dt * 1.8)

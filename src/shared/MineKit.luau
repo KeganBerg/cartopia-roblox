@@ -397,18 +397,22 @@ end
 
 -- A gem vein beside the rails, to be dug from the cart: a split geode in a knuckle of rock, its gems
 -- tagged so they can go when they've been dug. (u, y, v) at the rails' height, `out` toward it.
-function Kit.vein(out: Out, u: number, y: number, v: number, dir: { number }, hue: Hue, seed: number, rock: string, gem: string)
-	local X = { dir[2], 0, -dir[1] } -- along the rails
+function Kit.vein(out: Out, u: number, y: number, v: number, dir: { number }, hue: Hue, seed: number, rock: string, gem: string, side: number)
+	local X = { -side * dir[2], 0, side * dir[1] } -- along the rails, back toward whoever's coming
 	for k = 0, 5 do
 		local a = k / 5 * math.pi
 		local ax, up = math.cos(a) * 6, math.sin(a) * 7 - 1
+		-- (Low on the side it's seen from, so the gems show all the way along.)
+		if ax > 1 then
+			up = -2.4
+		end
 		slab(out, "VeinRock", { u + X[1] * ax + dir[1] * 1.5, y + up, v + X[3] * ax + dir[2] * 1.5 }, X, { 0, 1, 0 }, { dir[1], 0, dir[2] }, 5.4, 5, 6, shade(rock, 0.85 + 0.3 * hash(seed, k)), "Slate", seed + k, 0.8, { lod = "near" })
 	end
 	slab(out, "VeinBack", { u + dir[1] * 4, y + 2.4, v + dir[2] * 4 }, X, { 0, 1, 0 }, { dir[1], 0, dir[2] }, 13, 10, 3, shade(rock, 0.7), "Slate", seed + 9, 0.1, { lod = "near" })
 	local from = #out + 1
 	for k = 0, 3 do
-		local a = 0.5 + k * 0.72
-		Kit.crystals(out, u + X[1] * math.cos(a) * 3.3 + dir[1] * 4, y + 0.6 + math.sin(a) * 3.4, v + X[3] * math.cos(a) * 3.3 + dir[2] * 4, { -dir[1] + X[1] * math.cos(a) * 0.5, 0.3, -dir[2] + X[3] * math.cos(a) * 0.5 }, 3.6 + 1.6 * hash(seed, 50 + k), hue, seed * 7 + k, 3, if k == 1 then 24 else nil)
+		local a = 0.3 + k * 0.72
+		Kit.crystals(out, u + X[1] * (math.cos(a) * 3.3 + 1.4) + dir[1] * 3.4, y + 0.8 + math.sin(a) * 4, v + X[3] * (math.cos(a) * 3.3 + 1.4) + dir[2] * 3.4, { X[1] * 0.9 - dir[1] * 0.6, 0.55, X[3] * 0.9 - dir[2] * 0.6 }, 5 + 1.8 * hash(seed, 50 + k), hue, seed * 7 + k, 4, if k == 1 then 30 else nil)
 	end
 	for k = from, #out do
 		out[k].tag = gem

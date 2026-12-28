@@ -242,7 +242,7 @@ function Deep.line(f: Frame?)
 		l.arrow = api.add(Kit.arrow(), api.frame())
 		dress(l)
 		local back = api.riding() ~= nil
-		Cart.start({ parent = api.model(), frame = api.frame(), ride = nil, pose = pose, view = view, seat = if back then 2 else 1, go = "GO", sides = not back, sings = sings, event = function() end, leave = api.leave })
+		Cart.start({ parent = api.model(), frame = api.frame(), ride = nil, pose = pose, view = view, seat = if back then 2 else 1, go = "GO", still = true, sides = not back, sings = sings, event = function() end, leave = api.leave })
 		pagesButton()
 		if l.n > 1 then
 			Cart.say("Birdie's lantern still burns here", "#ffd35c", 2.6)
@@ -260,8 +260,8 @@ local function stepLine(dt: number)
 	local e = Track.DEEP[l.aim]
 	local u, _, v = Track.at(e, e.len)
 	l.ax += (u - l.ax) * (1 - math.exp(-12 * dt))
-	local up = 21.5 + math.sin(l.t * 4) * 0.7
-	SandKit.shift(l.arrow, api.frame() * CFrame.new(l.ax, up, v + 4) * CFrame.Angles(0, 0, math.pi / 2))
+	local up = 27 + math.sin(l.t * 4) * 0.7
+	SandKit.shift(l.arrow, api.frame() * CFrame.new(l.ax, up, v + 9) * CFrame.Angles(0, 0, math.pi / 2))
 	for _, b in l.arrow do
 		b.part.Transparency = if l.phase == "wait" then 0 else 1
 	end

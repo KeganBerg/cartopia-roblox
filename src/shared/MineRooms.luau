@@ -122,7 +122,7 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 				local s = (q.s + q.e) / 2
 				local a = side(points, e, s, 10)
 				local u, y, v, yaw = beside(e, s, a * 7, 1)
-				Kit.vein(out, u, y, v, { math.cos(yaw) * a, -math.sin(yaw) * a }, Kit.HUES[look.vein], look.seed * 50 + k + i, look.rock[1], `gem:{q.id}`)
+				Kit.vein(out, u, y, v, { math.cos(yaw) * a, -math.sin(yaw) * a }, Kit.HUES[look.vein], look.seed * 50 + k + i, look.rock[1], `gem:{q.id}`, a)
 				-- (Rock under it, down to the ground or into the dark.)
 				local bu, by, bv = beside(e, s, a * 13, 0)
 				local gy = math.max(ground(bu, bv), by - 34)
