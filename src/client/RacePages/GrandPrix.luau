@@ -31,7 +31,7 @@ local GP_CUP = { "🥉", "🏆", "🏆", "👑" }
 local GRADS = { { "#7ee05a", "#2f9e35" }, { "#5aa9ff", "#2263d6" }, { "#b48cff", "#6a3fd0" }, { "#ffcf4a", "#e07b00" } }
 
 function GrandPrix.chip(_s: any): string
-	return `🏁 ×{data.GP_ROUNDS} → 🎁`
+	return `🏁 {data.GP_ROUNDS} rounds`
 end
 
 -- The round's named rival (Race.tsx gpRival): the car nearest their PI.

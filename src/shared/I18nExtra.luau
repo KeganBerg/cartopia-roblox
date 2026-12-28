@@ -3,6 +3,8 @@
 -- are generated from the web game and don't hold them). client/Lang adds these to the web's.
 return {
 	es = {
+		["Next chapter!"] = "¡Siguiente capítulo!",
+		["Open it!"] = "¡Ábrelo!",
 		["Hold BOOST on the straights to go faster."] = "Mantén TURBO en las rectas para ir más rápido.",
 		["Hold SHIFT on the straights to go faster."] = "Mantén SHIFT en las rectas para ir más rápido.",
 		["Drag to lay road · 🪙 10 a tile"] = "Arrastra para poner calle   🪙 10 por casilla",
@@ -324,6 +326,8 @@ return {
 		["You did it! The fake has plain black tires."] = "¡Lo lograste! El falso tiene llantas negras.",
 	},
 	pt = {
+		["Next chapter!"] = "Próximo capítulo!",
+		["Open it!"] = "Abra!",
 		["Hold BOOST on the straights to go faster."] = "Segure TURBO nas retas para ir mais rápido.",
 		["Hold SHIFT on the straights to go faster."] = "Segure SHIFT nas retas para ir mais rápido.",
 		["Drag to lay road · 🪙 10 a tile"] = "Arraste para fazer rua   🪙 10 por quadrado",
@@ -646,6 +650,18 @@ return {
 	-- Lines with a number or a name in them, as shared/I18n's pats: { a word in it, pattern, translation }.
 	pats = {
 		es = {
+			-- (The prize cards after a race.)
+			{ "cup", "^([^ ]+) Cup ([^ ]+) won!$", "¡Copa {} {} ganada!" },
+			{ "beaten", "^(%a.-) beaten!$", "¡{} vencido!" },
+			{ "unlocked", "^(%a.-) unlocked$", "{} desbloqueado" },
+			{ "cleared", "^(%a.-) cleared!$", "¡{} completado!" },
+			{ "rank", "^(%a.-) rank!$", "¡Rango {}!" },
+			{ "mastery", "^(%a.-) mastery!$", "¡Maestría {}!" },
+			{ "champion", "^(%a.-) champion!$", "¡Campeón de {}!" },
+			{ "won", "^(%a.-) won!$", "¡{} ganado!" },
+			{ "free", "^Free (.- [Cc]rate)$", "{} gratis" },
+			{ "skin", "^(%a.-) skin$", "Skin {}" },
+			{ "already", "^You already have (%u.-)$", "Ya tienes {}" },
 			{ "sale", "^For sale   🪙 (.-)$", "En venta   🪙 {}" },
 			{ "", "^Booth (%u)$", "Taquilla {}" },
 			{ "", "^(%a+)'s locker$", "Casillero de {}" },
@@ -684,6 +700,18 @@ return {
 			{ "gold", "^All four gold times! 💰 ([%d,]+) and 💎 (%d+)$", "¡Los cuatro tiempos de oro! 💰 {} y 💎 {}" },
 		},
 		pt = {
+			-- (The prize cards after a race.)
+			{ "cup", "^([^ ]+) Cup ([^ ]+) won!$", "Copa {} {} conquistada!" },
+			{ "beaten", "^(%a.-) beaten!$", "{} vencido!" },
+			{ "unlocked", "^(%a.-) unlocked$", "{} desbloqueado" },
+			{ "cleared", "^(%a.-) cleared!$", "{} concluído!" },
+			{ "rank", "^(%a.-) rank!$", "Ranking {}!" },
+			{ "mastery", "^(%a.-) mastery!$", "Maestria {}!" },
+			{ "champion", "^(%a.-) champion!$", "Campeão de {}!" },
+			{ "won", "^(%a.-) won!$", "{} vencido!" },
+			{ "free", "^Free (.- [Cc]rate)$", "{} grátis" },
+			{ "skin", "^(%a.-) skin$", "Skin {}" },
+			{ "already", "^You already have (%u.-)$", "Você já tem {}" },
 			{ "sale", "^For sale   🪙 (.-)$", "À venda   🪙 {}" },
 			{ "", "^Booth (%u)$", "Guichê {}" },
 			{ "", "^(%a+)'s locker$", "Armário de {}" },

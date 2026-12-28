@@ -1241,7 +1241,11 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 		Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top:Lerp(foot, 37 / 61)), ColorSequenceKeypoint.new(1, foot) }) }),
 	})
 	Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 3), Position = UDim2.new(0, 0, 1, -3), BorderSizePixel = 0, BackgroundColor3 = Ui.LINE, ZIndex = 2, Parent = head })
-	Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -150, 0, 5), Parent = head }, { Ui.round() })
+	Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(18, 5), Size = UDim2.new(1, -36, 0, 5), Parent = head }, {
+		Ui.round(),
+		-- (The whole width, fading at both ends: it used to stop short of the X in a hard end.)
+		Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0), NumberSequenceKeypoint.new(0.88, 0), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
 	local long = #title > 14
 	-- Anchored 60% down its height, where the web's title grows from when it pops in.
 	local titleLabel = Ui.text({

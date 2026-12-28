@@ -2,7 +2,6 @@
 -- Shows each event trophy just won (Panels/TrophyReveal), one after another, once the player's
 -- town is up and nothing else is open. Then tells the server they've been seen.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = script.Parent.Parent
@@ -10,21 +9,20 @@ local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
 local Picking = require(Client.Picking)
 local Events = require(Client.Panels.Events) :: any
+local Kit = require(script.Parent.Kit)
 local store = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
 
 local TrophyReveal = {}
-
-local me = Players.LocalPlayer
 
 local function busy(ctx: any): boolean
 	if Picking.active() or Placement.active() then
 		return true
 	end
-	if ctx.gui:FindFirstChild("Panel") then
+	-- (Nor over a card, or a lap race and its result.)
+	if Kit.menuOpen(ctx) or Kit.showing() ~= nil or Kit.racing() then
 		return true
 	end
-	local race = me:FindFirstChild("PlayerGui") and (me :: any).PlayerGui:FindFirstChild("Race")
-	return race ~= nil and race:FindFirstChild("RaceScreen") ~= nil
+	return false
 end
 
 function TrophyReveal.start(ctx: any)

@@ -5748,7 +5748,7 @@ local function runRace(tag, shotAt, start, onFrame)
 		else
 			hud.openPanel("race", "quick")
 			local go = find(hud.gui, function(d)
-				return d:IsA("TextButton") and d.Visible and string.find(label(d), "🏁 %$") ~= nil
+				return d:IsA("TextButton") and d.Visible and string.find(label(d), "^RACE   🪙") ~= nil
 			end)
 			assert(go, "no race button on the Quick Race page")
 			signalFor(go, "Activated"):Fire()
@@ -5970,7 +5970,7 @@ do
 	hud.openPanel("race", "live")
 	Emu.resumeWaits()
 	local ask = find(hud.gui, function(d)
-		return d:IsA("TextButton") and string.find(label(d), "⚔️", 1, true) ~= nil and d:FindFirstAncestor("Driver2") ~= nil
+		return d:IsA("TextButton") and string.find(label(d), "^RACE   🪙") ~= nil and d:FindFirstAncestor("Driver2") ~= nil
 	end)
 	shot("race-live", nil)
 	if ask then
@@ -5999,7 +5999,7 @@ local rowStart = function()
 	assert(tile, "no Marina tile on the Paint Rivals page")
 	signalFor(tile, "Activated"):Fire()
 	local go = find(hud.gui, function(d)
-		return d:IsA("TextButton") and d.Visible and string.find(label(d), "🏁 %$") ~= nil and d:FindFirstAncestor("Picked") ~= nil
+		return d:IsA("TextButton") and d.Visible and string.find(label(d), "^RACE   🪙") ~= nil and d:FindFirstAncestor("Picked") ~= nil
 	end)
 	assert(go, "no race button for Marina")
 	signalFor(go, "Activated"):Fire()
@@ -6040,7 +6040,7 @@ if SHOTS then
 		end)
 		signalFor(tile, "Activated"):Fire()
 		local go = find(hud.gui, function(d)
-			return d:IsA("TextButton") and d.Visible and string.find(label(d), "🏁 %$") ~= nil and d:FindFirstAncestor("Picked") ~= nil
+			return d:IsA("TextButton") and d.Visible and string.find(label(d), "^RACE   🪙") ~= nil and d:FindFirstAncestor("Picked") ~= nil
 		end)
 		signalFor(go, "Activated"):Fire()
 	end
@@ -6066,7 +6066,7 @@ local rivalStart = function()
 	end)
 	assert(tileFace, "no Rival tile")
 	local go = find(tileFace, function(d)
-		return d:IsA("TextButton") and string.find(label(d), "🏁 %$") ~= nil
+		return d:IsA("TextButton") and string.find(label(d), "^RACE   🪙") ~= nil
 	end)
 	assert(go, "no race button on the Rival tile")
 	signalFor(go, "Activated"):Fire()
@@ -6186,7 +6186,7 @@ end
 towns:_with(1, function()
 	store.useGame.setState({ trophies = math.max(store.useGame.getState().trophies, 400) })
 end)
-modeRace("world", "World Tour", "🏁 %$")
+modeRace("world", "World Tour", "^RACE   🪙")
 print(`world tour beaten: {towns:snapshot(1).save.worldTour or 0}`)
 
 -- The Time Trial: the hub's tile opens the board; run against par, then your best.
@@ -6217,7 +6217,7 @@ end
 trialRun("trial")
 trialRun("trial2")
 -- The Daily Run: the day's loaner against par; the first run of the day pays.
-modeRace("daily", "Daily Run", "🏁 %$")
+modeRace("daily", "Daily Run", "^RACE   🪙")
 print(`daily run: {(towns:snapshot(1).save.daily or {}).best or "no time"}`)
 
 -- The Pro Tour and the weekly event: each hub tile opens its page; race the tour's first leg boss
@@ -6265,7 +6265,7 @@ local function pageRace(tag, tileName)
 	local f, _, res = runRace(tag, { [60] = true }, function()
 		hubPage(tag, tileName)
 		local b = find(hud.gui, function(d)
-			return d:IsA("TextButton") and d.Visible and string.find(label(d), "🏁 %$") ~= nil and (d:FindFirstAncestor("Races") ~= nil or d:FindFirstAncestor("Versus") ~= nil)
+			return d:IsA("TextButton") and d.Visible and string.find(label(d), "^RACE   🪙") ~= nil and (d:FindFirstAncestor("Races") ~= nil or d:FindFirstAncestor("Versus") ~= nil)
 		end)
 		assert(b, `no race button on the {tag} page ({table.concat(calls, ", ")})`)
 		signalFor(b, "Activated"):Fire()
@@ -6413,7 +6413,7 @@ do
 			shot("page-tuner", nil)
 		end
 		local b = find(hud.gui, function(d)
-			return d:IsA("TextButton") and d.Visible and string.find(label(d), "🏁 %$") ~= nil
+			return d:IsA("TextButton") and d.Visible and string.find(label(d), "^RACE   🪙") ~= nil
 		end)
 		assert(b, "no race button on the Tuner Trials page")
 		signalFor(b, "Activated"):Fire()
@@ -6508,7 +6508,7 @@ local flairSave = towns:snapshot(1).save
 print(`flair: trail {flairSave.trail}, seen {flairSave.flairSeen}`)
 assert(flairSave.trail == "frost", "Frost wasn't picked")
 -- Class Cups: the race car's own class opens first; race its first cup race.
-modeRace("cup", "Class Cups", "🏁 %$")
+modeRace("cup", "Class Cups", "^RACE   🪙")
 print(`class cups won: {(function()
 	local n = 0
 	for _, w in towns:snapshot(1).save.cups or {} do
@@ -6688,7 +6688,7 @@ runKart("kart-gp", { [40] = true, [700] = true }, function()
 		shot("page-gp", nil)
 	end
 	local go = find(hud.gui, function(d)
-		return d:IsA("TextButton") and d.Visible and string.find(label(d), "🏁 %$") ~= nil and d:FindFirstAncestor("rookie") ~= nil
+		return d:IsA("TextButton") and d.Visible and string.find(label(d), "^RACE   🪙") ~= nil and d:FindFirstAncestor("rookie") ~= nil
 	end)
 	assert(go, `no race button for the Rookie Cup ({table.concat(calls, ", ")})`)
 	signalFor(go, "Activated"):Fire()

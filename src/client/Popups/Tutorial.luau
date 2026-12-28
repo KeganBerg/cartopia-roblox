@@ -142,7 +142,8 @@ function Tutorial.target(s: any): { string } | string | nil
 	if st and Kit.showing() == "firstWelcome" then
 		return { "welcome-go" }
 	end
-	if not st or s.visiting or s.levelUp or popupUp() then
+	-- (A level-up waits for an open menu to close: the steps inside the menu carry on till then.)
+	if not st or s.visiting or (s.levelUp and not (ctxRef and Kit.menuOpen(ctxRef))) or popupUp() then
 		return nil
 	end
 	local step = s.tutorial

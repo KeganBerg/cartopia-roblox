@@ -180,13 +180,13 @@ function BookPage.start(ctx: any)
 			return
 		end
 		local pages = if type(note.pages) == "table" then note.pages else {}
-		if #pages > 0 and not RaceLock.active() and not Picking.active() then
+		if #pages > 0 and not Picking.active() then
 			-- (Gold bonus pages' gems come on the card too: a bonus page is rare.)
-			-- (Its turn in the main screen's one spot: client/Notices.)
+			-- (Its turn in the main screen's one spot, after any race: client/Notices.)
 			local coins = tonumber(note.coins) or 0
 			Notices.card(`book:{raw}`, function()
 				return BookPage.card(root, ctx, pages, coins)
-			end, { rank = 1 })
+			end, { rank = 1, again = true })
 		end
 		for i, key in (if type(note.prizes) == "table" then note.prizes else {}) do
 			if type(key) == "string" then
