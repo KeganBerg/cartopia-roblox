@@ -16,6 +16,7 @@ local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 local Picking = require(script.Parent.Parent.Picking)
+local Behind = require(script.Parent.Behind)
 local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
 local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 
@@ -155,7 +156,7 @@ pump = function()
 	end)
 	local hold = Kit.launchHold()
 	for i, it in items do
-		if (not hold or it.key == "flashWarning") and (it.when == nil or it.when()) then
+		if (not hold or it.key == "flashWarning") and (not Kit.chasing or it.rank < 1) and (it.when == nil or it.when()) then
 			table.remove(items, i)
 			showing = it.key
 			local finished = false
@@ -247,6 +248,10 @@ end
 -- the screen by then, and a card in that gap would be left under the new race.
 Kit.lap = false
 Kit.starting = false
+-- The police are after them (client/Popups/Chase sets it): a card that comes by itself (a level-up,
+-- a goal) waits for the chase to end instead of covering the road mid-chase. Rank 0 still shows:
+-- BUSTED and ESCAPED, a heist's prize, something just bought.
+Kit.chasing = false
 function Kit.racing(): boolean
 	if Kit.lap or Kit.starting then
 		return true
@@ -274,6 +279,8 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 	})
 	o.Selectable = false
 	o:SetAttribute("NoMotion", true)
+	-- The top-centre cards (the WANTED stars, the goal...) step aside while it's up.
+	Behind.cover(ctx.gui, o)
 	if onTap then
 		-- Not in the first moment: the second click of a double click (or a tap still on its way
 		-- from what opened it) closed the pop-up before it was seen (Ui.TAP_GUARD).

@@ -493,6 +493,44 @@ AREAS.linezero = {
 	end,
 }
 
+-- Velora's suburbs: three stretches of the street (a gate and the homes by it in winter, a corner in
+-- summer, the roadside stop's end in spring) with every yard, green and fence along them
+-- (shared/SuburbStreets, shared/SuburbYards).
+AREAS.suburbs = {
+	pieces = function()
+		local Edge = emu.require(RS.Shared.MetroEdge)
+		local Metro = emu.require(RS.Shared.Metro)
+		local Streets, Yards = emu.require(RS.Shared.SuburbStreets), emu.require(RS.Shared.SuburbYards)
+		local out = {}
+		for _, a in { { "winter", 600, 1500, 9000, 9400 }, { "summer", 3000, 3800, 9000, 10000 }, { "spring", 200, 600, 9000, 9400 } } do
+			local function inside(x, z)
+				local u, v = Metro.toCity(x, z)
+				return u > a[2] and u < a[3] and v > a[4] and v < a[5]
+			end
+			local ground = {}
+			for _, p in Streets.fixed(Edge, a[1]) do
+				if inside(p.x, p.z) then
+					p.u, p.v = p.x, p.z
+					table.insert(ground, p)
+				end
+			end
+			framed(ground, out, 0, 0, 0, 0)
+			for _, list in { Streets.paint(Edge), Yards.spots(Edge, a[1]) } do
+				for _, s in list do
+					if inside(s.x, s.z) then
+						local from = #out
+						framed(s.make(), out, s.x, s.y - 0.6, s.z, s.yaw)
+						for i = from + 1, #out do
+							out[i].floorAt = s.y
+						end
+					end
+				end
+			end
+		end
+		return out
+	end,
+}
+
 -- Station 13's five rooms (shared/StationRooms, client/StationThirteen), far under the land.
 AREAS.station13 = {
 	pieces = function()

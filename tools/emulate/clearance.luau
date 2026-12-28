@@ -34,6 +34,16 @@ local emu = Emu.load(place)
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Players = emu.game:GetService("Players")
+local roblox = require("@lune/roblox")
+pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
+	local at = cam.CFrame:PointToObjectSpace(p)
+	return roblox.Vector3.new(0, 0, -at.Z), at.Z < 0
+end)
+if not Players.LocalPlayer then
+	Players.LocalPlayer = roblox.Instance.new("Player")
+	Players.LocalPlayer.UserId = 1
+end
 local CityStreets = emu.require(RS.Shared.CityStreets)
 local Metro = emu.require(RS.Shared.Metro)
 local Builder = emu.require(RS.Shared.Models.Builder)
