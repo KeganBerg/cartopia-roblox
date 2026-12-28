@@ -572,11 +572,6 @@ function Warp.start(ctx: any)
 	-- opts.big: the big map. opts.size: its size in the HUD's units before Roblox lays it out.
 	-- opts.focus: open zoomed in at a spot. opts.region: which land's map (shared/MapRegions; where
 	-- you are by default). opts.pick: open with this quest's or clue's card up.
-	-- An emoji in the middle of its disc.
-	local function glyph(props: { [string]: any }): TextLabel
-		return Ui.emojiIcon(props, 0)
-	end
-
 	local function worldMap(list: Instance, order: number, P: any, hintOrder: number?, opts: { [string]: any }?)
 		local o: { [string]: any } = opts or {}
 		local big = o.big == true
@@ -844,7 +839,7 @@ function Warp.start(ctx: any)
 				Ui.round(),
 				Ui.stroke(3, Color3.fromHex("#5e35b1")),
 			})
-			glyph({ Name = "Icon", Text = icon, TextSize = 24, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = disc })
+			Ui.glyph(disc, icon, 24, 6)
 			-- The point under the disc, down to the spot.
 			Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(20, 40), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 4, Parent = holder })
 			-- Its name (placed by layout below, clear of the other pins and names, or hidden).
@@ -1011,7 +1006,7 @@ function Warp.start(ctx: any)
 					Ui.round(),
 					Ui.stroke(2.5, Color3.fromHex(paint)),
 				}) :: TextButton
-				glyph({ Name = "Icon", Text = m.icon, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = holder })
+				Ui.glyph(holder, m.icon, 15, 4)
 				local text = Ui.text({ Name = "Label", Text = m.name, TextSize = FARM_NAME, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0), Size = UDim2.fromOffset(160, FARM_NAME + 3), ZIndex = 4, Visible = false, Parent = farmLayer })
 				local e: FarmE = { id = m.id, holder = holder, label = text, text = m.name, sx = at.X.Scale, sy = at.Y.Scale, x = m.x, z = m.z, on = false, farm = farm }
 				table.insert(farmMarks, e)
@@ -1332,7 +1327,7 @@ function Warp.start(ctx: any)
 						-- (A clue beside quests keeps its own lilac.)
 						Ui.new("Frame", { Name = "Clue", Position = UDim2.new(0, x, 0.5, -12), Size = UDim2.fromOffset(segWidth(n), 24), BackgroundColor3 = Color3.fromHex("#ede7f6"), ZIndex = 4, Parent = holder }, { Ui.round() })
 					end
-					glyph({ Name = "Icon", Text = mark, TextSize = 16, Position = UDim2.new(0, x, 0.5, -12), Size = UDim2.fromOffset(24, 24), ZIndex = 5, Parent = holder })
+					Ui.glyph(holder, mark, 16, 5, UDim2.new(0, x + 12, 0.5, 0))
 					if n > 1 then
 						Ui.text({ Name = "Count", Text = tostring(n), TextSize = 19, TextColor3 = Color3.fromHex(if clue then "#5e35b1" else "#7a4a00"), Position = UDim2.new(0, x + 21, 0.5, -12), Size = UDim2.fromOffset(20, 24), ZIndex = 5, Parent = holder })
 					end
@@ -1742,11 +1737,11 @@ function Warp.start(ctx: any)
 			legend = key
 			local x = LEGEND_PAD
 			for _, it in LEGEND do
-				Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x, 0.5, 0), Size = UDim2.fromOffset(LEGEND_DOT, LEGEND_DOT), BackgroundColor3 = Color3.fromHex(it[3]), ZIndex = 9, Parent = key }, {
+				local dot = Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x, 0.5, 0), Size = UDim2.fromOffset(LEGEND_DOT, LEGEND_DOT), BackgroundColor3 = Color3.fromHex(it[3]), ZIndex = 9, Parent = key }, {
 					Ui.round(),
 					Ui.stroke(2, Color3.fromHex(it[4])),
-					glyph({ Name = "Icon", Text = it[1], TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 10 }),
 				})
+				Ui.glyph(dot, it[1], 15, 10)
 				x += LEGEND_DOT + 5
 				local tw = math.ceil(Ui.textWidth(it[2], LEGEND_TEXT))
 				Ui.text({ Name = "Word", Text = it[2], TextSize = LEGEND_TEXT, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, tw + 2, 1, 0), ZIndex = 9, Parent = key })
@@ -2429,7 +2424,7 @@ function Warp.start(ctx: any)
 					Ui.stroke(2.5, Ui.LINE),
 				})
 				t:SetAttribute("Tip", r.name)
-				Ui.text({ Name = "Icon", Text = r.icon, TextSize = 23, Size = UDim2.fromScale(1, 1), Parent = t })
+				Ui.glyph(t, r.icon, 23)
 				if busyIn[r.id] then
 					Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(13, 13), BackgroundColor3 = Color3.fromHex("#9575cd"), ZIndex = 3, Parent = t }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 				end
