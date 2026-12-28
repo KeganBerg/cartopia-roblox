@@ -15,6 +15,7 @@
 -- corner; what is z away is drawn 1/z as big; the ground lies 0.5 below the middle.
 
 local RunService = game:GetService("RunService")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent.Ui)
@@ -30,7 +31,15 @@ local PICTURE = 1024 -- their size in pixels
 local GROUND = 0.5
 local NEAR = 0.96 -- where things come in
 local BY = 22 -- ZIndex of the farthest thing going by
+local COMES_IN = 0.4 -- how far a piece goes while it comes in
 local FADE_IN = 0.45
+-- Roblox keeps an offset in whole pixels and draws an upright GuiObject at whole pixels too, so slow
+-- pieces stepped along instead of gliding (Kegan, 2026-12-28: "smooth at 60 FPS"). Everything that
+-- moves is placed by scale, which keeps fractions, and has a tilt too small to see.
+local TILT = 0.01
+local LONGEST = 1 / 30 -- the most a scene moves on in one frame: a hitch slows it, it never jumps
+local LOAD_WAIT = 2 -- seconds a scene waits for its pictures before it starts anyway
+local SLAT_W, SLAT_H = 0.94, 0.8 -- how much of its picture a bar fills, its soft edges left out
 local WHITE = Color3.new(1, 1, 1)
 local NIGHT = Color3.fromHex("#080b1d")
 local WARM = Color3.fromHex("#ffcf87")
@@ -263,8 +272,8 @@ function SceneBg.pictures(name: string): { string }
 		table.insert(out, m.key)
 	end
 	for _, row in s.rows do
-		if row.key then
-			table.insert(out, row.key)
+		if row.key or row.kind == "bar" then
+			table.insert(out, row.key or "slat")
 		end
 		for _, l in row.layers or {} do
 			table.insert(out, l.key)
@@ -341,11 +350,7 @@ function SceneBg.new(card: GuiObject, name: string, opts: { corner: number?, foc
 		local items = {}
 		for i = 1, row.n do
 			if row.kind == "bar" then
-				items[i] = Ui.new("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = row.color or WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 20, Parent = root }, {
-					Ui.new("UIGradient", {
-						Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.07, 0), NumberSequenceKeypoint.new(0.93, 0), NumberSequenceKeypoint.new(1, 1) }),
-					}),
-				})
+				items[i] = picture(root, "slat", 20, row.color)
 			elseif row.kind == "ring" then
 				items[i] = picture(root, row.key :: string, BY, row.color)
 			elseif row.kind == "scatter" then
@@ -383,10 +388,25 @@ function SceneBg.new(card: GuiObject, name: string, opts: { corner: number?, foc
 		end
 	end
 
-	local shownAt = 0
+	local clock = 0 -- how long the scene has run, in the frames' own time
 	local conn: RBXScriptConnection? = nil
 
-	local function step(now: number)
+	-- A moving piece, its middle at x, y and w by h (card units), as see-through as `clear`. One that
+	-- can't be seen isn't drawn at all.
+	local laid = Vector2.zero -- the card's size, in its own units
+	local function put(img: ImageLabel, x: number, y: number, w: number, h: number, clear: number, turn: number?)
+		if clear > 0.995 then
+			img.Visible = false
+			return
+		end
+		img.Visible = true
+		img.Position = UDim2.fromScale(x / laid.X, y / laid.Y)
+		img.Size = UDim2.fromScale(w / laid.X, h / laid.Y)
+		img.Rotation = if turn and math.abs(turn) > TILT then turn else TILT
+		img.ImageTransparency = clear
+	end
+
+	local function step()
 		local unit = probe.AbsoluteSize.X / 100
 		if unit <= 0 then
 			return
@@ -396,7 +416,7 @@ function SceneBg.new(card: GuiObject, name: string, opts: { corner: number?, foc
 			return
 		end
 		local still = Motion.reduced()
-		local t = if still then 1.3 else now - shownAt
+		local t = if still then 1.3 else clock
 		local a = if still then 1 else ease(t / FADE_IN)
 		local function see(v: number): number -- how solid (0-1) a layer is, as its transparency
 			return 1 - math.clamp(v, 0, 1) * a
@@ -404,24 +424,24 @@ function SceneBg.new(card: GuiObject, name: string, opts: { corner: number?, foc
 		local fx, fy = size.X * focus.X, size.Y * focus.Y
 		-- To the nearest corner, less the bit its rounding takes off.
 		local reach = math.sqrt(math.min(fx, size.X - fx) ^ 2 + math.min(fy, size.Y - fy) ^ 2) - corner * 0.45 - 2
-		-- The piece of the still pictures the card shows, its own shape and its own rounded corners.
-		local px = PICTURE / (2 * VIEW * reach)
-		local cut = Vector2.new(PICTURE / 2 - fx * px, PICTURE / 2 - fy * px)
+		if size ~= laid then
+			laid = size
+			-- The piece of the still pictures the card shows, its own shape and its own rounded corners.
+			local px = PICTURE / (2 * VIEW * reach)
+			for _, img in stills do
+				img.Position, img.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
+				img.ImageRectOffset, img.ImageRectSize = Vector2.new(PICTURE / 2 - fx * px, PICTURE / 2 - fy * px), size * px
+			end
+		end
 		for _, img in stills do
-			img.Position, img.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
-			img.ImageRectOffset, img.ImageRectSize = cut, size * px
 			img.ImageTransparency = see(1)
 		end
 
 		-- The far end: breathing, turning.
 		local breathe = if still then 0.5 else math.sin(t * 2.1) * 0.5 + 0.5
 		for i, m in scene.middle do
-			local img = middles[i]
 			local s = 2 * m.size * reach
-			img.Position = UDim2.fromOffset(fx, fy + (m.y or 0) * reach)
-			img.Size = UDim2.fromOffset(s * (m.wide or 1), s)
-			img.Rotation = if still or not m.spin then 0 else (t * (m.spin :: number)) % 360
-			img.ImageTransparency = see(m.solid + (m.pulse or 0) * breathe)
+			put(middles[i], fx, fy + (m.y or 0) * reach, s * (m.wide or 1), s, see(m.solid + (m.pulse or 0) * breathe), if still or not m.spin then nil else (t * (m.spin :: number)) % 360)
 		end
 
 		-- It pulls in fast and settles to a steady run. Each piece comes in at the card's edge and
@@ -434,7 +454,7 @@ function SceneBg.new(card: GuiObject, name: string, opts: { corner: number?, foc
 			for i, item in r.items do
 				local z = NEAR + ((i - 1) * row.gap + (row.at or 0) + gone) % (row.n * row.gap)
 				local s = reach / z
-				local on = ease((z - NEAR) / 0.24) * (1 - ease((z - far[1]) / far[2])) * (row.solid or 1)
+				local on = ease((z - NEAR) / COMES_IN) * (1 - ease((z - far[1]) / far[2])) * (row.solid or 1)
 				-- (In steps finer than any row's gap, so two of a row never share one.)
 				local over = BY + 4 * math.max(0, math.floor((12 - z) * 4))
 				if row.wash then
@@ -442,51 +462,35 @@ function SceneBg.new(card: GuiObject, name: string, opts: { corner: number?, foc
 				end
 				if row.kind == "bar" then
 					local w, long = row.w or 1, row.long or 0.1
-					item.Position = UDim2.fromOffset(fx, fy + GROUND * s)
-					item.Size = UDim2.fromOffset(math.max(1.5, s * w), math.max(1, GROUND * reach * (1 / z - 1 / (z + long))))
-					item.BackgroundTransparency = see(on)
+					local h = GROUND * reach * (1 / z - 1 / (z + long))
+					put(item, fx, fy + GROUND * s - h / 2, s * w / SLAT_W, h / SLAT_H, see(on))
 				elseif row.kind == "ring" then
 					item.ZIndex = over
-					item.Position = UDim2.fromOffset(fx, fy)
-					item.Size = UDim2.fromOffset(s * 2, s * 2)
-					item.ImageTransparency = see(on)
+					put(item, fx, fy, s * 2, s * 2, see(on))
 				elseif row.kind == "scatter" then
 					item.img.ZIndex = over
-					item.img.Position = UDim2.fromOffset(fx + item.x * s, fy + item.y * s)
-					item.img.Size = UDim2.fromOffset(item.s * s, item.s * s)
-					item.img.Rotation = if row.spin then (item.turn + (if still then 0 else t * item.spin)) % 360 else 0
-					item.img.ImageTransparency = see(on)
+					put(item.img, fx + item.x * s, fy + item.y * s, item.s * s, item.s * s, see(on), if row.spin then (item.turn + (if still then 0 else t * item.spin)) % 360 else nil)
 				else
 					for _, p in item do
 						local l: Layer = p.layer
 						local x, y = p.side * (row.x or 1), (row.y or 0) - (l.up or 0)
 						p.img.ZIndex = over + p.k
-						p.img.Position = UDim2.fromOffset(fx + x * s, fy + y * s)
-						p.img.Size = UDim2.fromOffset(l.w * s, l.h * s)
-						p.img.Rotation = if l.turn then math.deg(math.atan(y / x)) else 0
-						p.img.ImageTransparency = see(on * (l.solid or 1))
+						put(p.img, fx + x * s, fy + y * s, l.w * s, l.h * s, see(on * (l.solid or 1)), if l.turn then math.deg(math.atan(y / x)) else nil)
 					end
 				end
 			end
 		end
 
 		-- The car's own light, a touch brighter as each pair of lamps goes by.
-		pool.Position = UDim2.fromOffset(fx, fy + reach * 0.12)
-		pool.Size = UDim2.fromOffset(reach * 1.5, reach * 0.9)
-		pool.ImageTransparency = see((scene.poolSolid or 0.2) + 0.14 * math.min(1, wash))
-		under.Position = UDim2.fromOffset(fx, size.Y * 0.45)
-		under.Size = UDim2.fromOffset(reach * 1.25, reach * 0.34)
-		under.ImageTransparency = see(0.75)
+		put(pool, fx, fy + reach * 0.12, reach * 1.5, reach * 0.9, see((scene.poolSolid or 0.2) + 0.14 * math.min(1, wash)))
+		put(under, fx, size.Y * 0.45, reach * 1.25, reach * 0.34, see(0.75))
 		shade.BackgroundTransparency = 1 - a
 
 		for _, sp in sparks do
 			local tw = math.max(0, math.sin(t * sp.sp + sp.ph)) ^ 2
 			local y = (sp.y + t * sp.vy) % 1
 			local sz = sp.s * (0.55 + 0.45 * tw)
-			sp.img.Position = UDim2.fromOffset(size.X * (sp.x + (d.sway or 0) * math.sin(t * sp.sp * 0.7 + sp.ph)), corner + (size.Y - corner * 2) * y)
-			sp.img.Size = UDim2.fromOffset(sz, sz)
-			sp.img.Rotation = (t * 40 + sp.ph * 57) % 90
-			sp.img.ImageTransparency = see(tw * math.min(1, y * 8, (1 - y) * 8))
+			put(sp.img, size.X * (sp.x + (d.sway or 0) * math.sin(t * sp.sp * 0.7 + sp.ph)), corner + (size.Y - corner * 2) * y, sz, sz, see(tw * math.min(1, y * 8, (1 - y) * 8)), (t * 40 + sp.ph * 57) % 90)
 		end
 	end
 
@@ -512,18 +516,33 @@ function SceneBg.new(card: GuiObject, name: string, opts: { corner: number?, foc
 				sp.img.ImageColor3 = WHITE:Lerp(l.color, 0.25)
 			end
 		end
-		shownAt = os.clock()
+		clock = 0
 		root.Visible = true
-		step(shownAt)
-		if not conn then
-			conn = RunService.RenderStepped:Connect(function()
-				if not root.Parent then
-					stop()
-					return
-				end
-				step(os.clock())
+		step()
+		if conn then
+			return
+		end
+		-- It starts once its pictures are here: they used to come in one by one, each a hitch.
+		local waiting = Pictures.onClient
+		if waiting then
+			task.spawn(function()
+				pcall(ContentProvider.PreloadAsync, ContentProvider, root:GetDescendants())
+				waiting = false
 			end)
 		end
+		local waited = 0
+		conn = RunService.RenderStepped:Connect(function(dt: number)
+			if not root.Parent then
+				stop()
+				return
+			end
+			if waiting and waited < LOAD_WAIT then
+				waited += dt
+				return
+			end
+			clock += math.min(dt, LONGEST)
+			step()
+		end)
 	end
 
 	function self.destroy(_: any)

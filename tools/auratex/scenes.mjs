@@ -332,7 +332,19 @@ ${mirror('<path d="M75 -54 L91 -54 L92 44 L74 44 Z" fill="url(#p)"/><path d="M78
 <rect x="-66" y="46" width="132" height="8" rx="4" fill="url(#b)"/>
 <circle cx="-41" cy="8" r="17" fill="url(#b)"/><circle cx="41" cy="8" r="17" fill="url(#b)"/><circle cx="-41" cy="8" r="13" fill="url(#e)"/><circle cx="41" cy="8" r="13" fill="url(#e)"/><circle cx="-37" cy="9" r="5.5" fill="#2a1a3c"/><circle cx="37" cy="9" r="5.5" fill="#2a1a3c"/><circle cx="-35.4" cy="7" r="1.8" fill="#fff"/><circle cx="38.6" cy="7" r="1.8" fill="#fff"/></svg>`, 512)
 
+  // A plain bar across the ground (a sleeper, a line down the road), soft at its edges so it glides:
+  // white, for the scene to colour. Fills 0.94 of the width and 0.8 of the height (SceneBg's SLAT_W, _H).
+  const slat = () => {
+    const w = 256, h = 64, out = Buffer.alloc(w * h * 4, 255)
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = Math.abs((i + 0.5) / w * 2 - 1), y = Math.abs((j + 0.5) / h * 2 - 1)
+      out[(j * w + i) * 4 + 3] = Math.round(255 * (1 - smooth(0.88, 1, x)) * (1 - smooth(0.62, 0.98, y)))
+    }
+    return sharp(out, { raw: { width: w, height: h, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer()
+  }
+
   return {
+    slat,
     galleryhall: galleryHall, gallerydawn: galleryDawn, galleryarch: galleryArch, gallerycar: galleryCar,
     minedrift: mineDrift, minetimber: mineTimber, minelamp: mineLamp, minegems: mineGems,
     infernolava: infernoLava, infernogate: infernoGate, infernoeyes: infernoEyes, torchpost: torchPost,
