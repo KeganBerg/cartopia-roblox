@@ -119,8 +119,6 @@ local function makeCar(parent: Instance, ghost: boolean): Model?
 			probe:Destroy()
 		end
 		local m = Kit.car({ model = model, color = "#eef6fa" }, LEN, WID, parent)
-		local body: BasePart? = nil
-		local biggest = 0
 		for _, d in m:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
@@ -128,10 +126,6 @@ local function makeCar(parent: Instance, ghost: boolean): Model?
 				d.CanQuery = false
 				d.CanTouch = false
 				d.CastShadow = not ghost
-				local size = d.Size.X * d.Size.Y * d.Size.Z
-				if size > biggest then
-					body, biggest = d, size
-				end
 				if ghost then
 					-- A pale, see-through shimmer of a car.
 					d.Material = Enum.Material.ForceField
@@ -141,9 +135,8 @@ local function makeCar(parent: Instance, ghost: boolean): Model?
 				end
 			end
 		end
-		if body and not m.PrimaryPart then
-			m.PrimaryPart = body
-		end
+		-- (No PrimaryPart: it would move the model's pivot from under the wheels to the body's middle,
+		-- and the car drove half sunk in the road, Studio 2026-12-28.)
 		local cf, size = m:GetBoundingBox()
 		local base = Instance.new("Part")
 		base.Name = "GhostBase"

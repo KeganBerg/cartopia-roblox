@@ -31,6 +31,7 @@ end
 local Desert = shared("Desert")
 local Kit = shared("IslandKit")
 local CarFeel = shared("CarFeel")
+local RivalDriver = shared("RivalDriver")
 
 local Rally = {}
 
@@ -327,8 +328,9 @@ end
 
 -- A stage's speed all the way along (studs a second at each path point) for the bot, and the time
 -- it reaches each point (seconds from the start line).
-local profiles: { [string]: { t: { number }, v: { number } } } = {}
-local function profile(race: Race): { t: { number }, v: { number } }
+-- (order: what shared/RivalDriver needs to drive it.)
+local profiles: { [string]: { t: { number }, v: { number }, order: any } } = {}
+local function profile(race: Race): { t: { number }, v: { number }, order: any }
 	local cached = profiles[race.id]
 	if cached then
 		return cached
@@ -355,7 +357,11 @@ local function profile(race: Race): { t: { number }, v: { number } }
 		local avg = math.max((v[i] + v[i - 1]) / 2, 1)
 		t[i] = t[i - 1] + ds / avg
 	end
-	local pr = { t = t, v = v }
+	local along = table.create(#p, 0)
+	for i = 2, #p do
+		along[i] = along[i - 1] + ds
+	end
+	local pr = { t = t, v = v, order = { s = along, limit = lim, top = top, pull = accel, brake = brake } }
 	profiles[race.id] = pr
 	return pr
 end
@@ -366,33 +372,35 @@ function Rally.botTime(race: Race): number
 	return pr.t[#pr.t]
 end
 
+-- A ghost's own run, over the line after exactly `finish` seconds, the way they drive.
+local runs: { [string]: any } = {}
+local function runOf(race: Race, medal: string, finish: number): any
+	local id = `{race.id}:{medal}`
+	local run = runs[id]
+	if not run then
+		local o = table.clone(profile(race).order)
+		o.target, o.style, o.seed = finish, RivalDriver.styleOf((Rally.RIVALS :: any)[medal]), #o.s
+		run = RivalDriver.run(o)
+		runs[id] = run
+	end
+	return run
+end
+
 -- Where the ghost setting a medal's pace is, secs after GO: x, y, z (its bed), its way (dx, dz),
 -- and whether it has finished.
 function Rally.ghostAt(race: Race, medal: string, secs: number): (number, number, number, number, number, boolean)
-	local pr = profile(race)
 	local p = Rally.path(race)
-	local k = (race.times :: any)[medal] / pr.t[#pr.t]
-	local t = secs / k
-	if t >= pr.t[#pr.t] then
+	local finish = (race.times :: any)[medal]
+	if secs >= finish then
 		local q = p[#p]
 		return q[1], q[2], q[3], q[4], q[5], true
 	end
-	if t <= 0 then
+	if secs <= 0 then
 		local q = p[1]
 		return q[1], q[2], q[3], q[4], q[5], false
 	end
-	-- (Binary search for the stretch it's on.)
-	local lo, hi = 1, #pr.t
-	while hi - lo > 1 do
-		local mid = (lo + hi) // 2
-		if pr.t[mid] <= t then
-			lo = mid
-		else
-			hi = mid
-		end
-	end
-	local a, b = p[lo], p[hi]
-	local f = (t - pr.t[lo]) / math.max(pr.t[hi] - pr.t[lo], 1e-6)
+	local _, _, _, lo, f = RivalDriver.at(runOf(race, medal, finish), secs)
+	local a, b = p[lo], p[math.min(lo + 1, #p)]
 	local dx, dz = a[4] + (b[4] - a[4]) * f, a[5] + (b[5] - a[5]) * f
 	local l = math.sqrt(dx * dx + dz * dz)
 	return a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f, dx / l, dz / l, false

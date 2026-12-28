@@ -3,6 +3,8 @@
 -- are generated from the web game and don't hold them). client/Lang adds these to the web's.
 return {
 	es = {
+		["Hold BOOST on the straights to go faster."] = "Mantén TURBO en las rectas para ir más rápido.",
+		["Hold SHIFT on the straights to go faster."] = "Mantén SHIFT en las rectas para ir más rápido.",
 		["Drag to lay road · 🪙 10 a tile"] = "Arrastra para poner calle   🪙 10 por casilla",
 		-- (Shorter than the web's: its row has a slider beside it.)
 		["Town sounds"] = "Ambiente",
@@ -349,6 +351,8 @@ return {
 		["Your town is big enough for the most."] = "Tu pueblo ya es tan grande que recibe el máximo.",
 	},
 	pt = {
+		["Hold BOOST on the straights to go faster."] = "Segure TURBO nas retas para ir mais rápido.",
+		["Hold SHIFT on the straights to go faster."] = "Segure SHIFT nas retas para ir mais rápido.",
 		["Drag to lay road · 🪙 10 a tile"] = "Arraste para fazer rua   🪙 10 por quadrado",
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo o som",

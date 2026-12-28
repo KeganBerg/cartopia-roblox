@@ -84,7 +84,7 @@ function AfterDarkSound.start()
 				local p = root.Position
 				local d = (Vector3.new(spot.x, spot.y, spot.z) - p).Magnitude
 				local k, f = AfterDarkSound.level(d, spot.reach)
-				local gate = if Mixer.held() or Mixer.muted() or not Mixer.settings().town.on then 0 else 1 - Mixer.under()
+				local gate = if Mixer.racing() or Mixer.held() or Mixer.muted() or not Mixer.settings().town.on then 0 else 1 - Mixer.under()
 				n, full = k * gate, f
 			end
 			Music.duck(n, "afterdark")

@@ -5,7 +5,7 @@
 //   node tools/audio/build.mjs --ids                    only write src/shared/AudioAssets.luau
 //
 // The folder (the project's cartopia-roblox-music) holds town/ (the town music, season-time-name),
-// club/ (the nightclub's tracks, 01-deep...), rave/ (Rave Mode's build-up and looping drop),
+// race/ (the racing songs, tools/audio/racemusic.py), club/ (the nightclub's tracks, 01-deep...), rave/ (Rave Mode's build-up and looping drop),
 // ambience/ (season-time-weather loops, plus thunder), sfx/ (one file per sound effect), voice/
 // (the tutorial's lines) and features/ (tools/audio/synth.mjs's effects for the newer features).
 // Roblox caps how many sounds an account can upload a month, so the short
@@ -97,6 +97,7 @@ function build(src) {
     copyFileSync(join(src, 'town', f), join(OUT, 'music', f))
     add(`music/${f}`, { length: r3(sec(pcm)) })
   }
+  buildRace(src, list)
   // The club's tracks loop all night; the rave's drop loops after its build-up.
   for (const f of mp3s(join(src, 'club'))) {
     const pcm = decode(join(src, 'club', f))
@@ -160,6 +161,25 @@ function buildApart(src, name) {
   writeFileSync(LIST, JSON.stringify(list, null, 1) + '\n')
 }
 
+// The racing soundtrack (tools/audio/racemusic.py writes race/), as it is, one file a song.
+function buildRace(src, list) {
+  for (const f of mp3s(join(src, 'race'))) {
+    mkdirSync(join(OUT, 'race'), { recursive: true })
+    copyFileSync(join(src, 'race', f), join(OUT, 'race', f))
+    const hash = createHash('sha256').update(readFileSync(join(OUT, 'race', f))).digest('hex').slice(0, 10)
+    list.push({ file: `race/${f}`, hash, length: r3(sec(decode(join(src, 'race', f)))) })
+    console.log(`race/${f}`)
+  }
+}
+
+// Just the racing songs again, every other file (and its uploaded id) left as it is.
+function onlyRace(src) {
+  const list = JSON.parse(readFileSync(LIST, 'utf8')).filter((e) => !e.file.startsWith('race/'))
+  rmSync(join(OUT, 'race'), { recursive: true, force: true })
+  buildRace(src, list)
+  writeFileSync(LIST, JSON.stringify(list, null, 1) + '\n')
+}
+
 // The asset name a file uploads under; a changed file gets a new one.
 const assetName = (e) => `audio:${e.file.replace(/\.mp3$/, '')}:${e.hash}`
 
@@ -177,7 +197,7 @@ function lua(v, indent = '') {
 function ids() {
   const list = JSON.parse(readFileSync(LIST, 'utf8'))
   const assets = existsSync(ASSETS) ? JSON.parse(readFileSync(ASSETS, 'utf8')) : {}
-  const out = { music: {}, club: {}, rave: {}, sprites: {} }
+  const out = { music: {}, race: {}, club: {}, rave: {}, sprites: {} }
   let uploaded = 0
   for (const e of list) {
     const id = assets[assetName(e)] ?? 0
@@ -204,10 +224,11 @@ function ids() {
 
 const arg = process.argv[2]
 if (!arg) {
-  console.error('usage: node tools/audio/build.mjs <recordings folder> [--storm|--prison|--mine] | --ids')
+  console.error('usage: node tools/audio/build.mjs <recordings folder> [--storm|--prison|--mine|--race] | --ids')
   process.exit(1)
 }
 const lot = APART.find((name) => process.argv[3] === `--${name}`)
 if (lot) buildApart(resolve(arg), lot)
+else if (process.argv[3] === '--race') onlyRace(resolve(arg))
 else if (arg !== '--ids') build(resolve(arg))
 ids()
