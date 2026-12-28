@@ -31,6 +31,8 @@ local Ferry = require(Shared:WaitForChild("Ferry")) :: any
 local Sunbird = require(Shared:WaitForChild("Sunbird")) :: any
 local Far = require(Shared:WaitForChild("IslandFar")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local ClockShift = require(script.Parent.ClockShift) :: any
 local DayNight = require(script.Parent.DayNight) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -85,6 +87,7 @@ end
 IslandClient.GROUND = { Grass = Far.COLOURS.Grass, LeafyGrass = Far.COLOURS.LeafyGrass, Sand = Far.COLOURS.Sand, Ground = Far.COLOURS.Ground, Rock = Far.COLOURS.Rock, Mud = Far.COLOURS.Mud }
 IslandClient.WATER = { color = "#1ea7b8", transparency = 0.45, reflectance = 0.45 }
 IslandClient.SEA = "#188ca2" -- the sea drawn to the horizon (under the water's top near the island)
+IslandClient.NIGHT = { sea = "#0d4a5e", water = "#10586a" } -- ... and by night, when the sky over it goes dark
 
 local lookOn = false
 local kept: { [Enum.Material]: Color3 } = {}
@@ -116,6 +119,22 @@ local function buildFar()
 	-- (Shown by placeLook, tile by tile, past Far.NEAR.)
 end
 
+-- The sea's colours for the time of day (looked at twice a second; set only when they've moved).
+local seaNight = -1
+local function seaLight()
+	local n = clock.nightAmount(clock.dayPhase(ClockShift.now()))
+	if not seaFolder or math.abs(n - seaNight) < 0.01 then
+		return
+	end
+	seaNight = n
+	local N = IslandClient.NIGHT
+	local c = Color3.fromHex(IslandClient.SEA):Lerp(Color3.fromHex(N.sea), n)
+	for _, p in seaFolder:GetChildren() do
+		(p :: Part).Color = c
+	end
+	workspace.Terrain.WaterColor = Color3.fromHex(IslandClient.WATER.color):Lerp(Color3.fromHex(N.water), n)
+end
+
 local function setLook(on: boolean)
 	if on == lookOn then
 		return
@@ -138,6 +157,7 @@ local function setLook(on: boolean)
 			local w, d = math.min(sh.w, 2048), math.min(sh.d, 2048)
 			local p = plainPart(sea, if sh.far then "SeaFar" else "Sea", Vector3.new(w, 1, d), CFrame.new(sh.x, sh.top - 0.5, sh.z), IslandClient.SEA)
 			p.Reflectance = 0.05
+			p.Transparency = sh.fade or 0
 			if sh.far then
 				-- (Wider than a part can be: its mesh stretched.)
 				local mesh = Instance.new("BlockMesh")
@@ -147,6 +167,8 @@ local function setLook(on: boolean)
 		end
 		sea.Parent = workspace
 		seaFolder = sea
+		seaNight = -1
+		seaLight()
 		local far = Instance.new("Folder")
 		far.Name = "MangoKeyFar"
 		far.Parent = workspace
@@ -744,6 +766,7 @@ function IslandClient.start()
 			end
 			if lookOn then
 				placeLook(p)
+				seaLight()
 			end
 			-- The Sunbird moored at Port Sol while you're anywhere near.
 			local b = Town.berth()

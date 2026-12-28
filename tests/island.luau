@@ -73,6 +73,8 @@ return function(test)
 				local h = Island.sample(x, z).h
 				if h < Island.WATER then
 					wet += 1
+					h = math.min(h, Island.SHALLOW) -- (as server/Island.chunk)
+					assert(drawn(h) <= -3, `the sand at {x}, {z} is drawn in the water's surface`)
 					if math.abs(drawn(h) - Island.SEA_BED) < 1 then
 						close += 1
 					end
@@ -90,6 +92,9 @@ return function(test)
 				local x, z = Island.X + math.cos(th) * r, Island.Z + math.sin(th) * r
 				local tops = {}
 				for _, s in sheets do
+					if s.fade then
+						continue
+					end
 					assert(s.far or (s.w <= 2048 and s.d <= 2048), "a plain sheet is too wide for a part")
 					if math.abs(x - s.x) <= s.w / 2 and math.abs(z - s.z) <= s.d / 2 then
 						for _, t in tops do
@@ -104,6 +109,26 @@ return function(test)
 				r *= 1.07
 			end
 		end
+		-- The strips that fade it in: over the Terrain's outer water alone, clear of every beach, each
+		-- a little more solid toward the edge, and only one over any spot.
+		local last = 0
+		for _, s in sheets do
+			if s.fade then
+				assert(s.fade > 0 and s.fade < 1 and s.fade >= last, "a strip fades the wrong way")
+				last = s.fade
+				assert(s.w <= 2048 and s.d <= 2048, "a strip is too wide for a part")
+				assert(s.x - s.w / 2 >= E.x0 and s.x + s.w / 2 <= E.x1 and s.z - s.d / 2 >= E.z0 and s.z + s.d / 2 <= E.z1, "a strip runs past the Terrain")
+				for _, t in sheets do
+					assert(t == s or t.top ~= s.top or math.abs(s.x - t.x) >= (s.w + t.w) / 2 - 0.01 or math.abs(s.z - t.z) >= (s.d + t.d) / 2 - 0.01, "two strips lie together")
+				end
+				for x = s.x - s.w / 2, s.x + s.w / 2, 32 do
+					for z = s.z - s.d / 2, s.z + s.d / 2, 32 do
+						assert(Island.sample(x, z).h < -5, `a strip lies over the shallows at {x}, {z}`)
+					end
+				end
+			end
+		end
+		assert(last > 0.9, "the strips end with a line")
 	end)
 
 	test("island: the ground rises from a deep sea to beaches, lowland and Mount Ember", function()

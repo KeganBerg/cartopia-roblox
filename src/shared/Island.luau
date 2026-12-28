@@ -33,7 +33,9 @@ Island.BOX = { x0 = Island.X - 1300, x1 = Island.X + 1300, z0 = Island.Z - 1150,
 Island.CHUNK = 128 -- studs across a chunk of it, on a grid from the world's middle (server/Island)
 -- The sea's sheets (Island.seaSheets): under the Terrain's own water, and out past it.
 Island.SEA_BED = -12 -- the sheet's top under the Terrain's water
-Island.SEA_TOP = -0.35 -- the open sea's top, just under the Terrain's water where they meet
+Island.SEA_TOP = -1.2 -- the open sea's top, just over the Terrain's water (Roblox draws that about 2 studs down)
+Island.SEA_BLEND = { width = 128, steps = 8 } -- ... and it fades in over the Terrain's water this far in from its edge
+Island.SHALLOW = -3.5 -- the sea's sand is never drawn shallower than this: at -2 it lay in the water's own surface
 Island.SEA_UNDER = -4 -- the far slabs' top, under the open sea's tiles where they overlap
 Island.SEA_NEAR = 10240 -- the open sea is in plain tiles this far from the island's middle
 Island.SEA_FAR = 60000 -- and in four stretched slabs from there to the horizon
@@ -1443,9 +1445,11 @@ end
 --     sand is drawn 4 to 6 studs down, and at 6 the sheet and the sand lay in the same place and
 --     flickered through each other in patches (Kegan, 2026-12-28);
 --   - from the Terrain's edge out, right up at the water's top, to the horizon: when it stopped 4,000
---     studs off, a black gap showed between the sea and the sky.
--- far: wider than a part can be, so it's drawn stretched.
-export type Sheet = { x: number, z: number, w: number, d: number, top: number, far: boolean? }
+--     studs off, a black gap showed between the sea and the sky;
+--   - over the Terrain's outermost water, strips of the open sea fading in toward the edge, so the
+--     rippled water and the plain sea past it run into each other with no line.
+-- far: wider than a part can be, so it's drawn stretched. fade: how see-through it is.
+export type Sheet = { x: number, z: number, w: number, d: number, top: number, far: boolean?, fade: number? }
 local MAX_PART = 2048
 local function cuts(a: number, b: number): { number }
 	local n = math.ceil((b - a) / MAX_PART)
@@ -1457,14 +1461,14 @@ local function cuts(a: number, b: number): { number }
 end
 function Island.seaSheets(): { Sheet }
 	local out: { Sheet } = {}
-	local function sheet(x0: number, x1: number, z0: number, z1: number, top: number, far: boolean?)
-		table.insert(out, { x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, top = top, far = far })
+	local function sheet(x0: number, x1: number, z0: number, z1: number, top: number, far: boolean?, fade: number?)
+		table.insert(out, { x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, top = top, far = far, fade = fade })
 	end
-	local function tiles(x0: number, x1: number, z0: number, z1: number, top: number)
+	local function tiles(x0: number, x1: number, z0: number, z1: number, top: number, fade: number?)
 		local xs, zs = cuts(x0, x1), cuts(z0, z1)
 		for i = 1, #xs - 1 do
 			for j = 1, #zs - 1 do
-				sheet(xs[i], xs[i + 1], zs[j], zs[j + 1], top)
+				sheet(xs[i], xs[i + 1], zs[j], zs[j + 1], top, nil, fade)
 			end
 		end
 	end
@@ -1479,6 +1483,17 @@ function Island.seaSheets(): { Sheet }
 	local LAP = 64 -- (it runs on a little under the open sea, so no gap shows at the step)
 	tiles(E.x0 - LAP, E.x1 + LAP, E.z0 - LAP, E.z1 + LAP, Island.SEA_BED)
 	ring(tiles, E.x0, E.x1, E.z0, E.z1, Island.SEA_NEAR, Island.SEA_TOP)
+	-- (Frames inside one another, the outermost nearly solid.)
+	local B = Island.SEA_BLEND
+	local step = B.width / B.steps
+	for k = 1, B.steps do
+		local a, b = (k - 1) * step, k * step -- (in from the edge)
+		local fade = smooth(0, B.steps + 1, k)
+		tiles(E.x0 + a, E.x0 + b, E.z0 + a, E.z1 - a, Island.SEA_TOP, fade)
+		tiles(E.x1 - b, E.x1 - a, E.z0 + a, E.z1 - a, Island.SEA_TOP, fade)
+		tiles(E.x0 + b, E.x1 - b, E.z0 + a, E.z0 + b, Island.SEA_TOP, fade)
+		tiles(E.x0 + b, E.x1 - b, E.z1 - b, E.z1 - a, Island.SEA_TOP, fade)
+	end
 	local N = Island.SEA_NEAR - 512
 	ring(function(x0, x1, z0, z1, top)
 		sheet(x0, x1, z0, z1, top, true)

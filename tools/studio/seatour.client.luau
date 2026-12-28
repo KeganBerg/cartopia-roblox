@@ -3,6 +3,9 @@
 -- SERVER or the client:
 --   SeaCam    "x,y,z x,y,z" : look from the first to the second; "" gives the camera back
 --   SeaNudge  studs the camera is moved sideways, to see whether two pictures differ (flicker)
+--   SeaTop    studs: the open sea and its fading strips moved there (Island.SEA_TOP), to find the
+--             height the Terrain's water is drawn at
+--   SeaWave   the Terrain water's wave size
 -- and SEALOG prints every two seconds where they are, the sea's sheets and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -23,6 +26,23 @@ RunService:BindToRenderStep("SeaCam", 5000, function()
 		c.CFrame = cam * CFrame.new(workspace:GetAttribute("SeaNudge") or 0, 0, 0)
 		c.Focus = c.CFrame * CFrame.new(0, 0, -40) -- (lamps are drawn round the focus)
 	end
+end)
+workspace:GetAttributeChangedSignal("SeaTop"):Connect(function()
+	local f = workspace:FindFirstChild("MangoKeySea")
+	local top, now = workspace:GetAttribute("SeaTop"), nil
+	for _, p in f and f:GetChildren() or {} do
+		if p.Transparency > 0 then
+			now = p.Position.Y
+		end
+	end
+	for _, p in f and f:GetChildren() or {} do
+		if now and math.abs(p.Position.Y - now) < 0.01 then
+			p.Position = Vector3.new(p.Position.X, top - p.Size.Y / 2, p.Position.Z)
+		end
+	end
+end)
+workspace:GetAttributeChangedSignal("SeaWave"):Connect(function()
+	workspace.Terrain.WaterWaveSize = workspace:GetAttribute("SeaWave")
 end)
 local frames, since = 0, os.clock()
 RunService.RenderStepped:Connect(function()

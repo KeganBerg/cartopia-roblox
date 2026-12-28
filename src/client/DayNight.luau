@@ -161,14 +161,17 @@ DayNight.AIR = {
 	desert = { color = Color3.fromHex("#f0cf9e"), colorMix = 0.35, decay = Color3.fromHex("#cfa77c"), decayMix = 0.4, haze = 0.3, glare = 0.2, density = 1.12 },
 	-- Velora: a city's air carries a little more haze than the countryside's.
 	city = { density = 1.2 },
+	-- Mango Key by night: a band of deep blue air low over the sea. The baked night sky is black at
+	-- the horizon, and past the bright water that looked like a hole (Kegan, 2026-12-28).
+	island = { color = Color3.fromHex("#2f6f9c"), decay = Color3.fromHex("#1f4f78"), mix = 0.85, haze = 1.6, density = 1.6 },
 	density = 0.08,
 }
 
 -- How much the camera is in the desert or the city, eased over a couple of seconds so the air
 -- never switches at a line.
-local placeW = { desert = 0, city = 0, at = 0 }
+local placeW = { desert = 0, city = 0, island = 0, at = 0 }
 local CITY_PAD = 400
-type Place = { desert: number, city: number }
+type Place = { desert: number, city: number, island: number? }
 local function place(cam: Camera?): Place
 	local now = os.clock()
 	local dt = math.clamp(now - placeW.at, 0, 0.5)
@@ -182,6 +185,7 @@ local function place(cam: Camera?): Place
 	local k = 1 - math.exp(-dt / 1.2)
 	placeW.desert += ((if DayNight.desert then 1 else 0) - placeW.desert) * k
 	placeW.city += ((if inCity then 1 else 0) - placeW.city) * k
+	placeW.island += ((if game:GetService("Players").LocalPlayer:GetAttribute("OnIsland") then 1 else 0) - placeW.island) * k
 	return placeW
 end
 
@@ -216,6 +220,12 @@ function DayNight.air(phase: number, sky: Color3, ground: Color3, at: Place?): A
 		glare += E.glare * dw
 		density *= 1 + (E.density - 1) * dw
 		density *= 1 + (A.city.density - 1) * at.city * lit
+		local iw = (at.island or 0) * night
+		local I = A.island
+		color = color:Lerp(I.color, I.mix * iw)
+		decay = decay:Lerp(I.decay, I.mix * iw)
+		hz += I.haze * iw
+		density *= 1 + (I.density - 1) * iw
 	end
 	return { density = density, offset = offset, color = color, decay = decay, glare = glare, haze = hz }
 end
