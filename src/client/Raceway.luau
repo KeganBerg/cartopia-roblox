@@ -1236,11 +1236,12 @@ local function garages()
 				part(m, Vector3.new(x1 - x0 - 4.4, 0.3, 0.36), at(fx - 1.2, 2.8, wz), col2)
 			end
 			part(m, Vector3.new(x1 - x0 - 4, 0.3, G.width - 1.2), at(fx - 1, H - 0.35, gz), white)
+			-- (A touch shorter than the ceiling's end, or the two flicker where they meet.)
 			for _, lx in { cx - 8, cx + 2, cx + 12 } do
 				for _, dz in { -9, 9 } do
-					lamp(part(m, Vector3.new(6, 0.2, 3), at(lx, H - 0.55, gz + dz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
+					lamp(part(m, Vector3.new(5.8, 0.2, 3), at(lx, H - 0.55, gz + dz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
 				end
-				lamp(part(m, Vector3.new(6, 0.2, 2), at(lx, H - 0.55, gz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
+				lamp(part(m, Vector3.new(5.8, 0.2, 2), at(lx, H - 0.55, gz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
 			end
 			-- The back wall: the team's colour, its name big, a bank of timing screens.
 			part(m, Vector3.new(0.4, H - 1, G.width - 1.2), at(back - 0.1, (H - 1) / 2, gz), col:Lerp(Color3.new(1, 1, 1), 0.1))
