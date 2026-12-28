@@ -23,6 +23,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local player = game:GetService("Players").LocalPlayer
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
@@ -159,6 +160,7 @@ type Farm = {
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
 	rows: boolean?, -- a low street's shop buildings (ROW_MID, closer on phones)
+	tower: boolean?, -- a tower's street floor and mast, seen from anywhere in the city's world
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
 	close: number?, -- how near its detail is built, if nearer than NEAR (CLOSE_LOW on phones)
 	wide: boolean?, -- a wide landmark block: its fine pieces from further off (WIDE_FINE)
@@ -371,7 +373,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			label.TextScaled = true
 			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 			label.FontFace = font
-			local outline = if p.ts == "none" then 0 else SignText.outline(p.h * px, p.tw or (if p.ts then 2 else 6))
+			-- (Dark letters take no outline they didn't ask for: a dark one round them ran the
+			-- letters together, such as the desert pumps' numbers.)
+			local c = label.TextColor3
+			local dark = c.R * 0.3 + c.G * 0.59 + c.B * 0.11 <= 0.35
+			local outline = if p.ts == "none" or (dark and not p.ts) then 0 else SignText.outline(p.h * px, p.tw or (if p.ts then 2 else 6))
 			if outline > 0 then
 				local stroke = Instance.new("UIStroke")
 				stroke.Thickness = outline
@@ -757,6 +763,7 @@ function Farmland.start()
 				outMid = if s.far then math.huge elseif s.rows then ROW_OUT_MID elseif s.tall > 0 then CITY_OUT_MID else nil,
 				rows = s.rows,
 				wide = s.wide,
+				tower = s.far,
 			})
 		end
 		-- Mango Key (shared/Island): the Coast Road's asphalt and lines, Port Sol's shops, square,
@@ -778,6 +785,13 @@ function Farmland.start()
 		-- and tower (shared/SnowLake), Eagle Leap (shared/SnowLeapSite), its secret (shared/ValePlaces) and its pinewoods (shared/SnowWoods).
 		-- (And the country roads' painted lines, shared/RoadPaint.)
 		local places = { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() }
+		-- The suburbs round Velora: their streets' paint and drains (shared/SuburbStreets), and the
+		-- homes' yards with the fence round them all (shared/SuburbYards).
+		do
+			local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
+			table.insert(places, (require(Shared:WaitForChild("SuburbStreets")) :: any).paint(Edge))
+			table.insert(places, (require(Shared:WaitForChild("SuburbYards")) :: any).spots(Edge, Catalog.SEASON))
+		end
 		if LostValley.OPEN then
 			-- The Lost Valley behind the south-west cliffs: its gate, tunnel, camp and ruins
 			-- (shared/ValleyPlaces), its temple (shared/ValleyTemple) and its jungle (shared/ValleyJungle).
@@ -908,6 +922,10 @@ function Farmland.start()
 		-- Whether its simple shape shows at d (a little further to drop it than to make it).
 		local function wantsMid(f: Farm, d: number): boolean
 			local shown = f.mid ~= nil and f.mid.Parent ~= nil
+			-- (Out on Mango Key the towers aren't drawn (client/Horizon): their masts hung in the sky.)
+			if f.tower and d > CITY_OUT_MID and player:GetAttribute("OnIsland") == true then
+				return false
+			end
 			if f.rows and low then
 				return d < (if shown then ROW_OUT_MID_LOW else ROW_MID_LOW)
 			end

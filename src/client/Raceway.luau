@@ -1938,25 +1938,124 @@ local function bridge()
 		local span = (R.BARRIER_STRAIGHT + 6) * 2
 		local H = 22
 		local cf = CFrame.lookAt(Vector3.new(x, TOP, z), Vector3.new(x + rx, TOP, z + rz))
-		-- Towers either side, a deck across with railings, and a sponsor's name on both faces.
+		-- Towers either side, a deck across under a roof, and a sponsor's name on both faces.
+		local TOPY = H + 3 -- the deck's floor
+		local TOWER = TOPY - 0.1 -- (the deck's floor runs over the towers' tops)
+		local ROOF = TOPY + 7.6 -- (clear of a standing player's head)
+		local FORM = Color3.fromHex("#bcb7ad") -- the lines the concrete was cast in
+		local function bar(a: Vector3, b: Vector3, w: number, h: number, c: Color3, mat: Enum.Material?)
+			part(m, Vector3.new(w, h, (b - a).Magnitude), cf * CFrame.lookAt(a, b) * CFrame.new(0, 0, -(b - a).Magnitude / 2), c, mat or Enum.Material.Metal)
+		end
 		for _, e in { -1, 1 } do
 			local t = cf * CFrame.new(0, 0, e * span / 2)
-			part(m, Vector3.new(10.4, H + 8, 8), t * CFrame.new(0, (H + 8) / 2, 0), CONCRETE, Enum.Material.Concrete, true)
-			part(m, Vector3.new(10.6, 1.2, 8.6), t * CFrame.new(0, H + 8.6, 0), RED)
-			-- Stairs down the tower's outside.
-			for k = 0, 10 do
-				local y = H - k * 2
-				part(m, Vector3.new(4, 1, 2.2), t * CFrame.new(-7, y, e * (k * 2 - 8)), CONCRETE_DARK, Enum.Material.Concrete, true)
+			if e < 0 then
+				part(m, Vector3.new(10.4, TOWER + 0.4, 8), t * CFrame.new(0, TOWER / 2 - 0.2, 0), CONCRETE, Enum.Material.Concrete, true)
+				part(m, Vector3.new(11, 2.4, 8.6), t * CFrame.new(0, 1.2, 0), CONCRETE_DARK, Enum.Material.Concrete, true)
+			else
+				-- By the stand there's no room outside: a way in on both faces, its steps
+				-- turning up inside.
+				part(m, Vector3.new(3.6, TOWER + 0.6, 8), t * CFrame.new(0, TOWER / 2 - 0.3, 0), CONCRETE_DARK, Enum.Material.Concrete, true)
+				for _, f in { -1, 1 } do
+					for _, u in { -1, 1 } do
+						part(m, Vector3.new(3.4, TOWER + 0.4, 1.9), t * CFrame.new(f * 3.5, TOWER / 2 - 0.2, u * 3.05), CONCRETE, Enum.Material.Concrete, true)
+					end
+					part(m, Vector3.new(3.4, TOWER - 8, 4.2), t * CFrame.new(f * 3.5, 8 + (TOWER - 8) / 2, 0), CONCRETE, Enum.Material.Concrete, true)
+					part(m, Vector3.new(0.3, 0.7, 5.2), t * CFrame.new(f * 5.3, 8.3, 0), RED)
+					for k = 1, 3 do
+						part(m, Vector3.new(1.1, k + 0.3, 4.2), t * CFrame.new(f * (5 - k * 1.05), k / 2 - 0.15, 0), CONCRETE_DARK, Enum.Material.Concrete, true)
+					end
+					local glow = part(m, Vector3.new(1.6, 0.15, 1), t * CFrame.new(f * 3.4, 7.9, 0), WHITE, Enum.Material.Neon)
+					glow.Name = "StairLamp"
+				end
+			end
+			for _, y in { 9.4, 16.8 } do
+				part(m, Vector3.new(10.5, 0.14, 8.1), t * CFrame.new(0, y, 0), FORM, Enum.Material.Concrete)
+			end
+			part(m, Vector3.new(10.9, 0.9, 8.5), t * CFrame.new(0, TOPY - 0.5, 0), RED, nil, true)
+			-- The top is open: four posts under the roof, a parapet round the sides nobody
+			-- walks through.
+			for _, sx in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					part(m, Vector3.new(0.7, ROOF - TOPY, 0.7), t * CFrame.new(sx * 4.8, (ROOF + TOPY) / 2, sz * 3.6), STEEL_DARK, Enum.Material.Metal, true)
+				end
+				if e > 0 or sx > 0 then
+					part(m, Vector3.new(0.4, 3.4, 6.5), t * CFrame.new(sx * 4.9, TOPY + 1.7, 0), NAVY, nil, true)
+				end
+			end
+			part(m, Vector3.new(9, 3.4, 0.4), t * CFrame.new(0, TOPY + 1.7, e * 3.7), NAVY, nil, true)
+			part(m, Vector3.new(12, 0.9, 9.6), t * CFrame.new(0, ROOF + 0.45, 0), RED)
+		end
+		-- The stairs up the paddock's side: two flights with a landing between, on steel legs.
+		do
+			local z0 = -span / 2 -- the tower's middle; `u` studs out from it is z0 - u
+			local HALF = TOPY / 2
+			local RUN, N, OUT = 18, 12, 1.5
+			local X1, X2 = -7.4, -11.8 -- the upper and the lower flight
+			local function at(px: number, y: number, u: number): Vector3
+				return Vector3.new(px, y, z0 - u)
+			end
+			local function box(px: number, y: number, u: number, w: number, h: number, d: number, c: Color3, mat: Enum.Material?, solid: boolean?)
+				part(m, Vector3.new(w, h, d), cf * CFrame.new(at(px, y, u)), c, mat, solid)
+			end
+			-- The top landing beside the deck, and the one halfway.
+			box(X1, TOPY - 0.3, -2, 4.2, 0.6, 4.4, CONCRETE_DARK, Enum.Material.Concrete, true)
+			box((X1 + X2) / 2, HALF - 0.3, RUN + 2.1, 8.5, 0.6, 4.4, CONCRETE_DARK, Enum.Material.Concrete, true)
+			box(X2, 0.1, -1.6, 5, 0.4, 3.6, CONCRETE_DARK, Enum.Material.Concrete, true)
+			for _, px in { X1 - 1.9, X1 + 1.9 } do
+				box(px, (TOPY - 0.8) / 2, -3.85, 0.5, TOPY - 0.4, 0.5, STEEL_DARK, Enum.Material.Metal)
+			end
+			for _, px in { X2 - 1.9, X1 + 1.9 } do
+				for _, u in { RUN + 0.3, RUN + 3.9 } do
+					box(px, (HALF - 0.8) / 2, u, 0.5, HALF - 0.4, 0.5, STEEL_DARK, Enum.Material.Metal)
+				end
+			end
+			for _, fl in { { X1, TOPY, HALF }, { X2, 0, HALF } } do
+				local px, y0, y1 = fl[1], fl[2], fl[3]
+				local rise = (y1 - y0) / N
+				for k = 1, N - 1 do
+					box(px, y0 + rise * k - 0.18, (k - 0.5) * RUN / N, 3.8, 0.36, OUT + 0.25, CONCRETE_DARK, Enum.Material.Concrete, true)
+				end
+				for _, sx in { -1.95, 1.95 } do
+					bar(at(px + sx, y0 - 0.7, 0), at(px + sx, y1 - 0.7, RUN), 0.3, 1.3, STEEL_DARK)
+					bar(at(px + sx, y0 + 3.2, 0), at(px + sx, y1 + 3.2, RUN), 0.24, 0.24, STEEL)
+					for k = 0, 3 do
+						box(px + sx, y0 + (y1 - y0) * k / 3 + 1.4, RUN * k / 3, 0.2, 3.6, 0.2, STEEL)
+					end
+				end
+			end
+			-- Rails round the two landings.
+			for i, r in {
+				{ at(X1 - 1.95, 0, 0), at(X1 - 1.95, 0, -4.16), TOPY },
+				{ at(X1 - 1.95, 0, -4.16), at(X1 + 1.95, 0, -4.16), TOPY },
+				{ at(X2 - 1.95, 0, RUN), at(X2 - 1.95, 0, RUN + 4.1), HALF },
+				{ at(X2 - 1.95, 0, RUN + 4.1), at(X1 + 1.95, 0, RUN + 4.1), HALF },
+				{ at(X1 + 1.95, 0, RUN + 4.1), at(X1 + 1.95, 0, RUN), HALF },
+			} do
+				for _, h in { 1.7, 3.15 } do
+					local up = Vector3.new(0, r[3] + h, 0)
+					bar(r[1] + up, r[2] + up, 0.24 - i % 2 * 0.03, 0.24 - i % 2 * 0.03, STEEL)
+				end
+				part(m, Vector3.new(0.2, 3.2, 0.2), cf * CFrame.new(r[2] + Vector3.new(0, r[3] + 1.6, 0)), STEEL, Enum.Material.Metal)
 			end
 		end
-		local deck = part(m, Vector3.new(10, 3, span), cf * CFrame.new(0, H + 1.5, 0), Color3.fromHex("#eceff1"), Enum.Material.SmoothPlastic, true)
+		local deck = part(m, Vector3.new(10, 3, span + 7.6), cf * CFrame.new(0, H + 1.5, 0), Color3.fromHex("#eceff1"), Enum.Material.SmoothPlastic, true)
 		deck.Name = "Deck"
+		-- The sponsor's name along both sides, high enough to be the parapet; posts from it to a
+		-- roof with lamps under it.
+		local long = span - 8
 		for _, e in { -1, 1 } do
-			local face = part(m, Vector3.new(0.4, 6, span - 10), cf * CFrame.new(e * 5.2, H + 3.6, 0), NAVY)
+			local face = part(m, Vector3.new(0.4, 6, long), cf * CFrame.new(e * 5.2, H + 3.4, 0), NAVY, nil, true)
 			words(face, "🏁 ZOOMBERRY BRIDGE 🍓", Color3.fromHex("#ff4d8d"), if e < 0 then Enum.NormalId.Left else Enum.NormalId.Right, WHITE, family("Bangers"), 10, 900)
-			part(m, Vector3.new(0.3, 0.3, span), cf * CFrame.new(e * 4.6, H + 7.2, 0), STEEL, Enum.Material.Metal)
+			part(m, Vector3.new(0.6, 0.3, long), cf * CFrame.new(e * 5.2, H + 6.55, 0), STEEL, Enum.Material.Metal)
+			part(m, Vector3.new(1, 1.4, long), cf * CFrame.new(e * 3, H - 0.7, 0), STEEL_DARK, Enum.Material.Metal)
+			for k = -2, 2 do
+				part(m, Vector3.new(0.5, ROOF - H - 6.7, 0.5), cf * CFrame.new(e * 5.1, (ROOF + H + 6.7) / 2, k * long / 6), STEEL_DARK, Enum.Material.Metal)
+			end
 		end
-		part(m, Vector3.new(10.6, 0.8, span + 1), cf * CFrame.new(0, H + 7.7, 0), RED)
+		part(m, Vector3.new(11.4, 0.7, long), cf * CFrame.new(0, ROOF + 0.35, 0), RED)
+		for k = -2, 2 do
+			part(m, Vector3.new(1, 0.2, 5), cf * CFrame.new(0, ROOF - 0.1, k * long / 6 + long / 12), WHITE, Enum.Material.Neon)
+		end
 	end)
 	add("near", x, z, function(m)
 		local span = (R.BARRIER_STRAIGHT + 6) * 2

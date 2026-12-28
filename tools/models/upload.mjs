@@ -197,7 +197,14 @@ if (soundTodo.length) {
   try {
     const creator = await whoUploads()
     for (const p of soundTodo) {
-      assets[p.name] = await upload(key, creator, p.name, p.path, false, true)
+      try {
+        assets[p.name] = await upload(key, creator, p.name, p.path, false, true)
+      } catch (err) {
+        // One file Roblox won't take doesn't hold back the ones after it.
+        if (!/InvalidArgument/.test(err.message)) throw err
+        console.log(`::warning title=Sound refused::${err.message}`)
+        continue
+      }
       done++
       save()
       console.log(`${p.name} -> ${assets[p.name]}`)

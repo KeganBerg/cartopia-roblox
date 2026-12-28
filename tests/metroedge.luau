@@ -6,6 +6,7 @@
 local Landscape = require("../src/shared/Landscape")
 local Metro = require("../src/shared/Metro")
 local MetroEdge = require("../src/shared/MetroEdge")
+local SuburbYards = require("../src/shared/SuburbYards")
 local Catalog = require("../src/shared/Models/Catalog")
 
 local function footprint(m)
@@ -87,11 +88,13 @@ return function(test)
 				assert(hasMailbox(m) == (d[4] == true), `{d[1]}: own mailbox {hasMailbox(m)}, marked {d[4] == true}`)
 			end
 		end
-		-- And the lots' mailboxes (MetroEdge.props) go only to homes without one.
+		-- And the lots' mailboxes (shared/SuburbYards) go only to homes without one.
 		local mails = 0
-		for _, q in MetroEdge.props() do
-			if q.name == "prop:mail" then
-				mails += 1
+		for _, s in SuburbYards.spots(MetroEdge, "winter") do
+			for _, p in s.make() do
+				if p.n == "MailPost" then
+					mails += 1
+				end
 			end
 		end
 		local want = 0

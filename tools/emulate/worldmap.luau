@@ -109,6 +109,17 @@ do
 	end
 	player:SetAttribute("FoundPlaces", `[{table.concat(ids, ",")}]`)
 end
+do
+	-- (Some of the Explorer's Book: two pages in five, and all of the Hub's.)
+	local Areas, Book = require("../../src/shared/FoundAreas"), require("../../src/shared/ExplorerBook")
+	local pages = {}
+	for i, p in Book.PAGES do
+		if i % 5 < 2 or Areas.of(p) == "hub" then
+			pages[p.id] = 1
+		end
+	end
+	player:SetAttribute("Book", Book.encode(pages))
+end
 if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
 
 local remotes = Instance.new("Folder")
@@ -245,6 +256,17 @@ print("map open:", c ~= nil)
 if c then
 	count(c)
 	dump("map")
+	-- The count's list, open; then its LIST_PICK (velora...), tapped.
+	signalFor(c:FindFirstChild("Found"), "Activated"):Fire()
+	Emu.resumeWaits()
+	dump("found")
+	local pick = c:FindFirstChild("Area" .. (process.env.LIST_PICK or "velora"), true)
+	if pick then
+		signalFor(pick, "Activated"):Fire()
+		Emu.resumeWaits()
+		c, panel = card()
+		dump("foundpick")
+	end
 	-- The + button twice, then - back out.
 	local plus = c:FindFirstChild("ZoomIn", true)
 	signalFor(plus, "Activated"):Fire()

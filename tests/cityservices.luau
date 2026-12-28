@@ -47,7 +47,6 @@ return function(test)
 		for kind, s in MetroEdge.SCALES do
 			assert(s >= 1 and s <= 1.8, `{kind} scale {s}`)
 		end
-		assert(MetroEdge.MAIL_SCALE < 1, "mailboxes come down to waist height")
 	end)
 
 	test("cityservices: inside their blocks' lots", function()

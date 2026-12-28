@@ -256,5 +256,11 @@
     "perObject": 5.7,
     "materials": 11,
     "colours": 159
+  },
+  "suburbs": {
+    "bare": 0,
+    "perObject": 7.63,
+    "materials": 18,
+    "colours": 81
   }
 }
