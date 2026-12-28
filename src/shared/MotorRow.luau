@@ -16,6 +16,14 @@
 -- trees and lamps off it); colours are made only in build. Preview: tools/emulate/hub.luau (the
 -- motor-* cameras).
 
+-- (Roblox's `game`, looked up so plain Luau (the tests) can load this too.)
+local FlatPaint = (function(): any
+	local env = (getfenv(1) :: any)
+	return if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+		else (require :: any)("./FlatPaint")
+end)()
+
 local MotorRow = {}
 
 -- Where it stands: the forecourt's middle (x, z) and the way it is turned (YAW, as
@@ -202,6 +210,10 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		b.Parent = p
 		return b
 	end
+	-- A painted mark lying on the ground at y (flush with it up close: shared/FlatPaint).
+	local function painted(p: Instance, name: string, w: number, d: number, x: number, y: number, z: number, color: Color3, turn: CFrame?)
+		FlatPaint.mark(box(p, name, Vector3.new(w, 0.3, d), x, y + 0.15, z, color, { CanCollide = false, CanQuery = false }, turn), 0.3)
+	end
 	local UP = CFrame.Angles(0, 0, math.pi / 2)
 	local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0)
 	-- A cylinder standing on y (its bottom), d across and h tall.
@@ -384,7 +396,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		for _, sx in { -1, 1 } do
 			for k = 0, count do
 				local x = sx * (CH + k * MotorRow.BAY_W)
-				box(lot, "BayLine", Vector3.new(0.8, 0.3, L.bays - 3), x, LT + 0.15, (zBays + zWalk) / 2 - 1.5, LINE, { CanCollide = false })
+				painted(lot, "BayLine", 0.8, L.bays - 3, x, LT, (zBays + zWalk) / 2 - 1.5, LINE)
 				if k < count then
 					box(lot, "WheelStop", Vector3.new(MotorRow.BAY_W - 5, 0.8, 1.2), x + sx * MotorRow.BAY_W / 2, LT + 0.4, zWalk - 2, STOP, { Material = M.Concrete })
 				end
@@ -392,15 +404,15 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		end
 		-- Zebra stripes across the aisle at the gate, and arrows on each drive (in on the right).
 		for k = -2, 2 do
-			box(lot, "Zebra", Vector3.new(2.6, 0.3, L.aisle - 4), k * 4, LT + 0.15, (zAisle + zBays) / 2, LINE, { CanCollide = false })
+			painted(lot, "Zebra", 2.6, L.aisle - 4, k * 4, LT, (zAisle + zBays) / 2, LINE)
 		end
 		for i, x in MotorRow.DRIVES do
 			local inward = (i == 1) == (MotorRow.WALK_DIR < 0) -- traffic keeps right: the drive nearer the hub is the way in
 			local zm = (zAisle + zBays) / 2
 			local dir = if inward then 1 else -1
-			box(lot, "ArrowShaft", Vector3.new(1.6, 0.3, 9), x, LT + 0.15, zm - dir * 2, LINE, { CanCollide = false })
+			painted(lot, "ArrowShaft", 1.6, 9, x, LT, zm - dir * 2, LINE)
 			for _, sx in { -1, 1 } do
-				box(lot, "ArrowHead", Vector3.new(1.6, 0.3, 5.5), x + sx * 1.6, LT + 0.15, zm + dir * 3.4, LINE, { CanCollide = false }, CFrame.Angles(0, -sx * dir * math.rad(40), 0))
+				painted(lot, "ArrowHead", 1.6, 5.5, x + sx * 1.6, LT, zm + dir * 3.4, LINE, CFrame.Angles(0, -sx * dir * math.rad(40), 0))
 			end
 		end
 		-- Lamps along the sidewalk (clear of the drives and the crossing), and on to the hub.

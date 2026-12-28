@@ -26,6 +26,7 @@ local Builder = require(Models:WaitForChild("Builder")) :: any
 local Paint = require(Models:WaitForChild("Paint")) :: any
 local ModFit = require(Models:WaitForChild("Mods")) :: any
 
+local CarDetail = require(script.Parent:WaitForChild("CarDetail")) :: any
 local Kit = require(script.Parent:WaitForChild("Centres"):WaitForChild("Kit")) :: any
 
 local BizGarage = {}
@@ -453,6 +454,7 @@ local function fitMod(g: any, mod: string)
 		Paint.apply(fresh, Paint.jobOf({ color = car.color }))
 		ModFit.fit(fresh, car.id, { mod }, Builder.build)
 		prepare(fresh)
+		fresh:SetAttribute("Model", car.id)
 		if math.abs(fresh:GetScale() - car.k) > 1e-3 then
 			fresh:ScaleTo(car.k)
 		end
@@ -463,6 +465,8 @@ local function fitMod(g: any, mod: string)
 		m.Parent = car.model.Parent
 		car.model:Destroy()
 		car.model = m
+		car.detail = CarDetail.track(m)
+		Kit.capture(car)
 	end
 end
 
@@ -542,6 +546,7 @@ local function place(pl: any, g: any, z: number, lift: number, show: number)
 		car.model:ScaleTo(car.k * show)
 	end
 	car.model:PivotTo(cf)
+	Kit.roll(car, cf, show)
 end
 
 local function raise(pl: any, g: any, up: number)

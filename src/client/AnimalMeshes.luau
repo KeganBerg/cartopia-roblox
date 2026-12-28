@@ -112,8 +112,12 @@ function AnimalMeshes.part(p: any, came: ((BasePart, CFrame) -> ())?): (BasePart
 	return part, if s then s.turn else CFrame.identity
 end
 
--- Gives the pieces made before their meshes came their meshes, once they're in.
-local function arrive()
+-- Gives the pieces made before their meshes came their meshes, once they're in: as many as fit in
+-- ARRIVE seconds (hundreds can come due at once as the game loads, and in one go they ran past
+-- Roblox's time limit on a busy PC). False with more still to do.
+local ARRIVE = 0.004
+local function arrive(): boolean
+	local from = os.clock()
 	local notYet: { [string]: boolean } = {} -- (meshes found missing this time round: asked for once, not per piece)
 	for i = #waiting, 1, -1 do
 		local w = waiting[i]
@@ -128,6 +132,8 @@ local function arrive()
 		local s = sub(w.p.mesh)
 		if not s then
 			notYet[w.p.mesh] = true
+		elseif os.clock() - from > ARRIVE then
+			return false
 		else
 			table.remove(waiting, i)
 			pcall(function()
@@ -141,6 +147,7 @@ local function arrive()
 			end)
 		end
 	end
+	return true
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -504,9 +511,9 @@ local since, check = 0, 0
 RunService.RenderStepped:Connect(function(dt)
 	check += dt
 	if check > 0.5 then
-		check = 0
-		if #waiting > 0 then
-			arrive()
+		-- (More to do: on with it next frame, not in half a second.)
+		if #waiting == 0 or arrive() then
+			check = 0
 		end
 	end
 	since += dt
