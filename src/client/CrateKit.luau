@@ -2,6 +2,8 @@
 -- What the Crate Depot's things are built from (client/CrateScene, client/CrateModel): parts sized
 -- in the web game's metres (K studs each), and a little scene graph for the ones that move together.
 
+local SignText = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")) :: any
+
 local CrateKit = {}
 
 -- Studs per web metre, and where the depot stands: high over the town, so nothing of the town is
@@ -178,6 +180,7 @@ function CrateKit.sign(p: BasePart, text: string, fg: string, bg: string, font: 
 	t.TextColor3 = CrateKit.hex(fg)
 	t.TextScaled = true
 	t.Font = font
+	SignText.mark(t, font.Name)
 	t.Parent = g
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0.14, 0)

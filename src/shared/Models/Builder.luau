@@ -983,6 +983,8 @@ local function addText(part: BasePart, text: { text: string, fg: string, bg: str
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
 	pad.Parent = label
+	local SignText = require(script.Parent.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = part
 end

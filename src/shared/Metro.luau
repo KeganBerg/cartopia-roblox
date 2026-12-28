@@ -2705,13 +2705,23 @@ function Metro.fixed(season: string?): { Piece }
 		put({ n = "GantryLeg", s = "Block", y = gy + 12, w = 1.6, h = 24, d = 1.6, c = "#78909c", m = "Metal", solid = true }, side * (Metro.HIGHWAY_HALF + 1), gv)
 	end
 	put({ n = "Gantry", s = "Block", y = gy + 23.5, w = Metro.HIGHWAY_HALF * 2 + 4, h = 1.4, d = 1.4, c = "#78909c", m = "Metal" }, 0, gv)
-	put({ n = "CitySign", s = "Block", y = gy + 19, w = 34, h = 7, d = 0.6, c = "#1b5e20", text = Metro.NAME }, 0, gv - 1)
+	-- (Each board hangs straight under its beam on two short brackets.)
+	local function board(name: string, text: string, u: number, v: number, foot: number, w: number, h: number, beam: number, pad: number?)
+		put({ n = name, s = "Block", y = foot + h / 2, w = w, h = h, d = 0.6, c = "#1b5e20", text = text, pad = pad }, u, v)
+		for _, k in { -1, 1 } do
+			put({ n = "SignHanger", s = "Block", y = (foot + h + beam) / 2, w = 0.5, h = beam - foot - h + 0.2, d = 0.4, c = "#546e7a", m = "Metal" }, u + k * w * 0.32, v)
+		end
+	end
+	board("CitySign", Metro.NAME, 0, gv, gy + 15, 34, 7, gy + 22.8)
 	-- And one before the slip roads, a board over each side: the suburbs are off to the sides.
 	local ev = Metro.EXIT_FROM - 70
 	local ey = Metro.highwayY(ev)
 	for _, side in { -1, 1 } do
 		put({ n = "GantryLeg", s = "Block", y = ey + 12, w = 1.6, h = 24, d = 1.6, c = "#78909c", m = "Metal", solid = true }, side * (Metro.HIGHWAY_HALF - 2.2), ev)
-		put({ n = "ExitSign", s = "Block", y = ey + 19, w = 17, h = 6, d = 0.6, c = "#1b5e20", text = "SUBURBS EXIT" }, side * 10.5, ev - 1)
+		-- (The two boards fill the room between the legs: a stud clear of each leg and of each other.)
+		local room = (Metro.HIGHWAY_HALF - 2.2 - 0.8) * 2
+		local w = (room - 3) / 2
+		board("ExitSign", "SUBURBS\nEXIT", side * (w + 1) / 2, ev, ey + 16, w, 6, ey + 22.8, 0.05)
 	end
 	put({ n = "Gantry", s = "Block", y = ey + 23.5, w = Metro.HIGHWAY_HALF * 2 - 2, h = 1.4, d = 1.4, c = "#78909c", m = "Metal" }, 0, ev)
 	return out

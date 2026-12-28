@@ -86,7 +86,7 @@ return {
 	labcrate = { id = 110994304002224 },
 	smoke = { id = 123049226706786, grid = 4 },
 	smokehaze = { id = 73926119286019 },
-	tyretrack = { id = 0 },
+	tyretrack = { id = 81415892427469 },
 	hazeroad = { id = 72299788074080 },
 	hazeair = { id = 119680732779195 },
 	stormfunnel = { id = 103409655516261 },

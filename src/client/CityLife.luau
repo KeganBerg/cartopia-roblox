@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
@@ -615,6 +616,7 @@ local function makeLamps(folder: Instance, d: District, X: number, Z: number): L
 				(pad :: any)[k] = UDim.new(0, 6)
 			end
 			pad.Parent = label
+			SignText.mark(label)
 			label.Parent = gui
 			gui.Parent = p
 			local id = poleId(c[1])

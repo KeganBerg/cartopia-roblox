@@ -274,12 +274,14 @@ local function signBoard(parent: Instance, name: string, cf: CFrame, w: number, 
 	label.TextColor3 = colors[2]
 	label.TextStrokeColor3 = colors[3] or Color3.new(0, 0, 0)
 	label.TextStrokeTransparency = 0
+	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(label, (font or Enum.Font.LuckiestGuy).Name)
 	label.Parent = gui
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
-	pad.PaddingTop = UDim.new(0.12, 0)
-	pad.PaddingBottom = UDim.new(0.08, 0)
+	pad.PaddingTop = UDim.new(0.1, 0)
+	pad.PaddingBottom = UDim.new(0.1, 0)
 	pad.Parent = label
 	return board
 end

@@ -19,6 +19,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local HttpService = game:GetService("HttpService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Hunt = require(Shared:WaitForChild("TreasureHunt")) :: any
 local Stand = require(Shared:WaitForChild("TreasureStand")) :: any
 local Places = require(Shared:WaitForChild("Places")) :: any
@@ -349,6 +350,7 @@ local function drawBoard(board: BasePart)
 		l.TextStrokeColor3 = Color3.fromHex("#0b1a10")
 		l.TextXAlignment = align
 		l.TextTruncate = Enum.TextTruncate.AtEnd
+		SignText.mark(l, font.Name)
 		l.Parent = holder
 	end
 	label("TODAY'S FASTEST FINDERS", 0, 10, W, 36, 28, Color3.fromHex("#ffd54a"), Enum.TextXAlignment.Center, Enum.Font.LuckiestGuy)

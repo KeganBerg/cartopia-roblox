@@ -583,6 +583,7 @@ function FishingDeck.buildBoard(parent: Instance): Part?
 	title.Font = Enum.Font.LuckiestGuy
 	title.TextScaled = true
 	title.TextColor3 = hex("#ffd54a")
+	SignText.mark(title, "LuckiestGuy")
 	title.Parent = gui
 	local ts = Instance.new("UIStroke")
 	ts.Color = hex("#3a2200")

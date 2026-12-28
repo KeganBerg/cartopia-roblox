@@ -136,15 +136,54 @@ for _, id in (process.env.IDS and string.split(process.env.IDS, ",") or { "cata4
 		gui.Name = "SecretPrize"
 		gui.Parent = player.PlayerGui
 		local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
-		Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#2a2420"), BorderSizePixel = 0, Parent = gui })
+		-- WINDOW=1: the card as it stands over its film (render it with CLEAR=1).
+		local clear = process.env.WINDOW == "1"
+		Ui.new("Frame", { Name = "Town", Visible = not clear, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#2a2420"), BorderSizePixel = 0, Parent = gui })
 		local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
 		Ui.new("UIScale", { Scale = sc, Parent = root })
 		pcall(function()
 			root.AbsoluteSize = Vector2.new(W, H)
 		end)
+		player:SetAttribute("ReduceMotion", true) -- (the still card: the film is drawn by cardfilm.mjs)
 		store.useGame.setState({ level = 12 })
 		SecretPrize.show({ gui = root, open = function() end, toast = function() end }, id, process.env.BUNDLE == "1", 12, function() end)
 		Emu.resumeWaits()
+		if clear then
+			local parts = {}
+			for _, d in root:GetDescendants() do
+				parts[d.Name] = parts[d.Name] or d
+			end
+			local box = parts.Prize
+			local face = box:FindFirstChild("Face")
+			local still = parts.Car and parts.Car:FindFirstChildOfClass("ViewportFrame")
+			if still then
+				still:Destroy()
+			end
+			SecretPrize.openWindow(parts.Popup, parts.PrizeFit, box, face, parts.Stage, box.Size.X.Offset, box.Size.Y.Offset, Color3.fromHex("#141b3a"))
+			for _, c in parts.Stage:GetChildren() do
+				if c:IsA("GuiObject") then
+					c:Destroy()
+				end
+			end
+			-- (The aura's picture by its own file.)
+			local core = parts.Core
+			local pic = core and core:FindFirstChildOfClass("ImageLabel")
+			if pic then
+				local Auras = emu.require(client.Auras)
+				local look = Auras.LOOKS[Quests.byId[id].prize.aura]
+				pic:SetAttribute("Key", "auratex:" .. look.icon)
+				pic.ImageRectSize = Vector2.zero
+			end
+			-- (The preview draws no gradient on an outline: the ring in its middle gold.)
+			for _, d in root:GetDescendants() do
+				if d:IsA("UIStroke") and d:FindFirstChildOfClass("UIGradient") then
+					d.Color = Color3.fromHex("#fbbf3f")
+				end
+			end
+			fs.writeFile(`build/secretprize-{id}-{name}-window-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+			gui:Destroy()
+			continue
+		end
 		-- Nothing is laid out here: the background is told its size (the stage's), then stepped.
 		local bg
 		for _, d in gui:GetDescendants() do
