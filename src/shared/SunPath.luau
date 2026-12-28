@@ -27,6 +27,18 @@ function SunPath.towards(phase: number, night: number): (number, number, number)
 	return x / l, y / l, z / l
 end
 
+-- The same direction stood at least `floor` degrees up, `k` (0..1) of the way there.
+function SunPath.raised(x: number, y: number, z: number, floor: number, k: number): (number, number, number)
+	local el = math.asin(math.clamp(y, -1, 1))
+	local up = el + (math.max(el, math.rad(floor)) - el) * k
+	local flat = math.sqrt(x * x + z * z)
+	if up <= el or flat < 1e-6 then
+		return x, y, z
+	end
+	local s = math.cos(up) / flat
+	return x * s, math.sin(up), z * s
+end
+
 -- Roblox's sun goes round from +X (6 o'clock) over the top (12) to -X, and leans towards +Z by
 -- GeographicLatitude less the earth's tilt: at latitude 0 it leans 23.5 degrees the other way.
 SunPath.TILT = 23.5

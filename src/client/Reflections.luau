@@ -27,7 +27,7 @@ local Reflections = {}
 
 -- How many of each, near the camera (laptop / phone / low settings).
 Reflections.BUDGET = {
-	high = { lights = 6, streaks = 12, heads = 2 },
+	high = { lights = 6, streaks = 12, heads = 1 },
 	phone = { lights = 2, streaks = 5, heads = 1 },
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
@@ -39,8 +39,9 @@ Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Studio 2026-12-26: 2.4 washed pale paving out to white.)
 -- (Of lamps closer together than CROWD studs only one lights the ground.)
 Reflections.LAMP = { range = 32, brightness = 1.8, lift = 12, crowd = 24 }
+-- (One light, not two in the same spot: its shadows cost once. Phones and Saver graphics go without them.)
 -- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
-Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6"), shadows = false }
+Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6"), shadows = true }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
 -- lamp so high (studs of streak per stud of height, capped).
 -- (Studio 2026-12-26: at 0.55 and Brightness 1.4 they were all but invisible.)
@@ -519,8 +520,8 @@ local function headsFor(char: Model?, on: number, count: number)
 		local size = (car :: Model):GetExtentsSize()
 		local part = bare("Headlights")
 		part.Massless = true
-		-- At the car's nose, a little up, dipped slightly to light the road ahead.
-		part.CFrame = r.CFrame * CFrame.new(0, -0.5, -size.Z / 2) * CFrame.Angles(math.rad(-8), 0, 0)
+		-- Just ahead of the car's nose (its own bumper would shade the road), a little up, dipped slightly to light the road ahead.
+		part.CFrame = r.CFrame * CFrame.new(0, -0.5, -size.Z / 2 - 0.5) * CFrame.Angles(math.rad(-8), 0, 0)
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = r
 		weld.Part1 = part
@@ -530,7 +531,7 @@ local function headsFor(char: Model?, on: number, count: number)
 		for _ = 1, count do
 			local s = Instance.new("SpotLight")
 			s.Face = Enum.NormalId.Front
-			s.Shadows = Reflections.HEAD.shadows
+			s.Shadows = Reflections.HEAD.shadows and not Detail.low()
 			s.Angle = Reflections.HEAD.angle
 			s.Range = Reflections.HEAD.range
 			s.Color = Reflections.HEAD.color

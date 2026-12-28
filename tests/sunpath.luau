@@ -31,6 +31,17 @@ return function(test)
 			assert(math.abs(a - x) + math.abs(b - y) + math.abs(c - z) < 1e-6, `phase {p}`)
 		end
 	end)
+	test("a raised sun keeps its bearing, and one already high enough stays put", function()
+		for i = 0, 99 do
+			local x, y, z = SunPath.towards(i / 100, clock.nightAmount(i / 100))
+			local a, b, c = SunPath.raised(x, y, z, 45, 1)
+			assert(b >= math.sin(math.rad(45)) - 1e-6 and b >= y - 1e-9)
+			assert(math.abs(a * a + b * b + c * c - 1) < 1e-6)
+			assert(math.abs(x * c - z * a) < 1e-6 and x * a + z * c > 0, "it turned")
+			local d, e, f = SunPath.raised(x, y, z, 45, 0)
+			assert(d == x and e == y and f == z)
+		end
+	end)
 	test("the sun glides: never a jump from one second to the next", function()
 		local px, py, pz
 		for i = 0, 1200 do

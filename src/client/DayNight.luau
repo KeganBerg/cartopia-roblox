@@ -163,6 +163,9 @@ DayNight.AIR = {
 	-- Sundown Badlands: dust in the air, a warm sandy haze and a bigger glow round the sun.
 	-- (Studio check: haze +0.6 and density x1.35 washed the canyon out.)
 	desert = { color = Color3.fromHex("#f0cf9e"), colorMix = 0.35, decay = Color3.fromHex("#cfa77c"), decayMix = 0.4, haze = 0.3, glare = 0.2, density = 1.12 },
+	-- Snowcrest Peaks by day: deep mountain blue low in the sky, so the white hills stand out against it.
+	-- (Studio 2026-12-28: hills 241 of 255 on a sky of 239, one white sheet.)
+	snow = { color = Color3.fromHex("#8fb4e6"), colorMix = 0.75, decay = Color3.fromHex("#6f97cc"), decayMix = 0.8, haze = 0 },
 	-- Velora: a city's air carries a little more haze than the countryside's.
 	city = { density = 1.2 },
 	-- Mango Key by night: a band of deep blue air low over the sea. The baked night sky is black at
@@ -173,9 +176,9 @@ DayNight.AIR = {
 
 -- How much the camera is in the desert or the city, eased over a couple of seconds so the air
 -- never switches at a line.
-local placeW = { desert = 0, city = 0, island = 0, at = 0 }
+local placeW = { desert = 0, city = 0, island = 0, snow = 0, at = 0 }
 local CITY_PAD = 400
-type Place = { desert: number, city: number, island: number? }
+type Place = { desert: number, city: number, island: number?, snow: number? }
 local function place(cam: Camera?): Place
 	local now = os.clock()
 	local dt = math.clamp(now - placeW.at, 0, 0.5)
@@ -188,6 +191,7 @@ local function place(cam: Camera?): Place
 	end
 	local k = 1 - math.exp(-dt / 1.2)
 	placeW.desert += ((if DayNight.desert then 1 else 0) - placeW.desert) * k
+	placeW.snow += ((if DayNight.snowcrest then 1 else 0) - placeW.snow) * k
 	placeW.city += ((if inCity then 1 else 0) - placeW.city) * k
 	placeW.island += ((if game:GetService("Players").LocalPlayer:GetAttribute("OnIsland") then 1 else 0) - placeW.island) * k
 	return placeW
@@ -213,6 +217,11 @@ local function floodlit(cam: Camera?): number
 	flood += ((if inside then 1 else 0) - flood) * (1 - math.exp(-dt / 1.2))
 	return flood
 end
+
+-- Out on Mango Key the sun stays at least this high (degrees). Roblox stops drawing the sun's glare on
+-- parts some 600 studs off, and with the sun lower than this its glare on the open sea ran into that
+-- line: a pale block with a hard, straight edge (Studio 2026-12-28).
+DayNight.ISLAND_SUN = 45
 
 export type Air = { density: number, offset: number, color: Color3, decay: Color3, glare: number, haze: number }
 
@@ -245,6 +254,11 @@ function DayNight.air(phase: number, sky: Color3, ground: Color3, at: Place?): A
 		glare += E.glare * dw
 		density *= 1 + (E.density - 1) * dw
 		density *= 1 + (A.city.density - 1) * at.city * lit
+		local sw = (at.snow or 0) * lit * (1 - dusk)
+		local S = A.snow
+		color = color:Lerp(S.color, S.colorMix * sw)
+		decay = decay:Lerp(S.decay, S.decayMix * sw)
+		hz += S.haze * sw
 		local iw = (at.island or 0) * night
 		local I = A.island
 		color = color:Lerp(I.color, I.mix * iw)
@@ -331,7 +345,11 @@ local function light(now: number)
 	-- leans it north or south (shared/SunPath): with the latitude left at 0 the evening sun, which
 	-- goes down to the south, stood about 65 degrees up. ClockTime is therefore NOT the town's time
 	-- (it runs from about 8 to 13): ask clock.townHour or clock.nightAmount for that.
-	Lighting.ClockTime, Lighting.GeographicLatitude = SunPath.settings(SunPath.towards(phase, night))
+	local sx, sy, sz = SunPath.towards(phase, night)
+	if not DayNight.film then
+		sx, sy, sz = SunPath.raised(sx, sy, sz, DayNight.ISLAND_SUN, placeW.island)
+	end
+	Lighting.ClockTime, Lighting.GeographicLatitude = SunPath.settings(sx, sy, sz)
 	local fl = if DayNight.film then 0 else floodlit(workspace.CurrentCamera) * night
 	Lighting.Brightness = look.sunIntensity * 1.4 * (1 + (DayNight.FLOOD.sun - 1) * fl)
 	Lighting.ColorShift_Top = sun

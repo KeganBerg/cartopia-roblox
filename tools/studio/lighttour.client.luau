@@ -9,9 +9,12 @@
 --   LightTurn  degrees the camera turns to look round
 --   LightFps   any new value : old and new light turn about every 3 s, four times, and LIGHTFPS says how fast each ran
 --   LightCar   any new value : a car with its lamps lit and a headlight beam on it, in front of the camera
+--              (starting "nose": the beam at the car's own nose, where the game hangs it)
 --   LightShadow true : that beam casts shadows (false: as the game's headlights are now)
 --              ("shadow 1", "shadow 2" ..: the LightCar beam's shadows on and off instead)
 --   LightSea   a material's name : Mango Key's sea sheets made of it, to compare the sun's glare on them
+--   LightSun   the island's lowest sun, in degrees (DayNight.ISLAND_SUN)
+--   LightAir   "<air hex> <mix 0-1> <haze added>" : Snowcrest's day air (DayNight.AIR.snow)
 -- LIGHTLOG prints every 3 s: the sun's real direction against the one asked for, and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -85,6 +88,15 @@ workspace:GetAttributeChangedSignal("LightSea"):Connect(function()
 	end
 end)
 
+workspace:GetAttributeChangedSignal("LightSun"):Connect(function()
+	require(Client.DayNight).ISLAND_SUN = workspace:GetAttribute("LightSun")
+end)
+workspace:GetAttributeChangedSignal("LightAir"):Connect(function()
+	local hex, mix, haze = string.match(tostring(workspace:GetAttribute("LightAir")), "(%S+)%s+(%S+)%s+(%S+)")
+	local S = require(Client.DayNight).AIR.snow
+	S.color, S.colorMix, S.haze = Color3.fromHex(hex), tonumber(mix), tonumber(haze)
+end)
+
 local beam
 workspace:GetAttributeChangedSignal("LightCar"):Connect(function()
 	local cam = workspace.CurrentCamera.CFrame
@@ -106,6 +118,9 @@ workspace:GetAttributeChangedSignal("LightCar"):Connect(function()
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide, p.Transparency, p.Size = true, false, 1, Vector3.one
 	p.CFrame = CFrame.lookAt(ground - ahead * 25 + Vector3.new(0, 2.5, 0), ground + ahead * 10)
+	if string.find(tostring(workspace:GetAttribute("LightCar")), "^nose") then
+		p.CFrame = at * CFrame.new(0, 2, -car:GetExtentsSize().Z / 2 - 0.5) * CFrame.Angles(math.rad(-8), 0, 0)
+	end
 	beam = Instance.new("SpotLight")
 	beam.Face, beam.Angle, beam.Range, beam.Brightness, beam.Color = Enum.NormalId.Front, HEAD.angle, HEAD.range, HEAD.brightness, HEAD.color
 	beam.Shadows = workspace:GetAttribute("LightShadow") == true
