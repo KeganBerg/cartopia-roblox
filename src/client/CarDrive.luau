@@ -621,10 +621,10 @@ local function feel(at: CFrame, wheels: { Suspension.Wheel }): { number? }
 end
 
 -- The pedals' pull on the driver, smoothed (letting go of the throttle isn't a jerk of the neck).
-local pulled = 0
+local tugged = 0
 local function eased(dt: number): number
-	pulled += (state.accel - pulled) * (1 - math.exp(-7 * dt))
-	return pulled
+	tugged += (state.accel - tugged) * (1 - math.exp(-7 * dt))
+	return tugged
 end
 
 -- Each frame before drawing: the leaning body and the chase camera.

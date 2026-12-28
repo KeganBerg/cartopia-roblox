@@ -54,7 +54,17 @@ for (const line of text.split('\n')) {
 // `function M.name(` at the top of a script where M.name was already given something.
 for (const file of files) {
   const first = new Map()
-  readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+  const kept = new Map()
+  const source = readFileSync(file, 'utf8')
+  source.split('\n').forEach((line, i) => {
+    // Two `local pulled` at the top of one script, each meant for its own functions: a function under both
+    // uses the second, whichever it meant (the car stopped being drawn, Studio 2026-12-28). Only names that
+    // are given new values later: a constant said twice does no harm.
+    const own = line.match(/^local (\w+)\b/)?.[1]
+    if (own && own !== 'function') {
+      if (kept.has(own) && new RegExp(`^\\s+${own} [-+*/.]*= `, 'm').test(source)) bad.push(`${file}(${i + 1}): local ${own} is already another one on line ${kept.get(own)} (rename one)`)
+      if (!kept.has(own)) kept.set(own, i + 1)
+    }
     // (Roblox refuses this one from a game's script, and what follows it never runs: it left a room
     // empty and dropped players out of the world, Studio 2026-12-28.)
     if (/^[^-]*\.DevCameraOcclusionMode\s*=[^=]/.test(line)) bad.push(`${file}(${i + 1}): a script may not set DevCameraOcclusionMode`)
