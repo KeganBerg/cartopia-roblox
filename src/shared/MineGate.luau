@@ -62,14 +62,17 @@ end
 function Gate.pieces(door: boolean, opened: boolean): Out
 	local out: Out = {}
 	-- The mine's own name, burnt into the lintel's board.
-	Kit.board(out, "CANARY DEEP", 0, 17.3, 56, 13.4, 2.5, math.pi, Kit.WOOD2, "#ffe7b0")
+	Kit.board(out, "CANARY DEEP", 0, 17.3, 56, 11.4, 2.5, math.pi, Kit.WOOD2, "#ffe7b0")
 	for _, a in { -1, 1 } do
-		box(out, "SignStrap", "Block", a * 5.8, 16, 56.1, 0.4, 3.4, 0.3, Kit.IRON, "Metal", { lod = "near" })
+		box(out, "SignStrap", "Block", a * 4.8, 16, 56.1, 0.4, 3.4, 0.3, Kit.IRON, "Metal", { lod = "near" })
 	end
-	Kit.board(out, "DANGER\nKEEP OUT", 9.6, 5.2, 55.8, 5, 3.4, math.pi, "#d9a92e", "#2a1d12")
-	post(out, "DangerPost", 9.6, 0, 56.1, 6.8, 0.6, Kit.WOOD2, "Wood", { lod = "near" })
-	-- (A little bird in chalk, on the post by the boards.)
-	Kit.chalk(out, -9.6, 5.4, 55.6, math.pi, 1.5)
+	-- (Out in front of the rock: Roblox draws it 2 studs out of where it is.)
+	Kit.board(out, "DANGER\nKEEP OUT", 9.6, 5.2, 52.6, 5, 3.4, math.pi, "#d9a92e", "#2a1d12")
+	post(out, "DangerPost", 9.6, 0, 52.9, 6.8, 0.6, Kit.WOOD2, "Wood", { lod = "near" })
+	-- (A little bird in chalk, on an old plank by the boards.)
+	post(out, "ChalkPost", -9.6, 0, 52.9, 7, 0.6, Kit.WOOD2, "Wood", { lod = "near" })
+	box(out, "ChalkPlank", "Block", -9.6, 5.4, 52.45, 5.6, 3.4, 0.3, Kit.WOOD, "WoodPlanks", { lod = "near", rz = 0.04 })
+	Kit.chalk(out, -9.8, 5.2, 52.25, math.pi, 1.5)
 	for _, a in { -1, 1 } do
 		post(out, "RailStop", a * 2, 0, Gate.FROM - 7.4, 3, 0.9, Kit.WOOD2, "Wood", { lod = "near", solid = true })
 	end
@@ -80,13 +83,13 @@ function Gate.pieces(door: boolean, opened: boolean): Out
 			Kit.lantern(out, a * 4.6, 11.4, 58.5, true, if a > 0 then { range = 26, brightness = 1.6, colour = Kit.FLAME } else nil, 1.1)
 		end
 		for k = 0, 4 do
-			box(out, "SplitBoard", "Block", -9 + k * 4.4 + (if k > 1 then 2.4 else 0), 0.35, 51 + hash(k, 3) * 3, 4.6 + hash(k, 1) * 2, 0.4, 1.4, if k % 2 == 0 then "#a1764a" else "#8d6748", "WoodPlanks", { lod = "near", ry = hash(k, 2) * 3, rz = 0.05 })
+			box(out, "SplitBoard", "Block", -9 + k * 4.4 + (if k > 1 then 2.4 else 0), 0.35, (if k % 4 == 0 then 44.5 else 51) + hash(k, 3) * 3, 4.6 + hash(k, 1) * 2, 0.4, 1.4, if k % 2 == 0 then "#a1764a" else "#8d6748", "WoodPlanks", { lod = "near", ry = hash(k, 2) * 3, rz = 0.05 })
 		end
 	end
 	-- The air shaft: a timbered hole in the second bench's face, two rails run out of it to the edge.
 	local S = Mine.SHAFT
-	local y, v = S.y - 0.4, 77.4
-	box(out, "ShaftDark", "Block", S.u, y + 6.95, v + 1.1, 11.6, 13.9, 0.9, "#050505", "SmoothPlastic", { lod = "both" })
+	local y, v = S.y - 0.4, 73.6
+	box(out, "ShaftDark", "Block", S.u, y + 6.9, v + 0.75, 11.4, 13.7, 0.9, "#050505", "SmoothPlastic", { lod = "both" })
 	for _, a in { -1, 1 } do
 		box(out, "ShaftPost", "Block", S.u + a * 6, y + 7, v, 1.7, 14, 1.9, Kit.WOOD, "Wood", { lod = "both", solid = true })
 		box(out, "ShaftBrace", "Block", S.u + a * 4.2, y + 12, v - 0.1, 1, 5, 1, Kit.WOOD2, "Wood", { lod = "near", rz = -a * 0.78 })
@@ -95,12 +98,12 @@ function Gate.pieces(door: boolean, opened: boolean): Out
 		for k = 0, 2 do
 			box(out, "ShaftRock", "Block", S.u + a * (9.4 + hash(k, 5) * 1.4), y + 2 + k * 5.2, v + 2.6, 6, 6.2, 6, if (k + a) % 2 == 0 then "#7a7672" else "#64615f", "Slate", { lod = "both", solid = true, ry = (hash(k, 7 + a) - 0.5) * 0.3 })
 		end
-		rod(out, "ShaftRail", { S.u + a * 2, y + 0.5, v + 0.6 }, { S.u + a * 2, y + 0.5, 70 }, 0.42, Kit.RUST, "Metal", { lod = "near" })
+		rod(out, "ShaftRail", { S.u + a * 2, y + 0.5, v + 0.6 }, { S.u + a * 2, y + 0.5, 67.6 }, 0.42, Kit.RUST, "Metal", { lod = "near" })
 	end
 	box(out, "ShaftRock", "Block", S.u, y + 18.2, v + 2.8, 20, 6, 6, "#6e6b68", "Slate", { lod = "both", solid = true, rz = 0.03 })
 	box(out, "ShaftCap", "Block", S.u, y + 14.6, v, 15.4, 1.8, 2.1, Kit.shade(Kit.WOOD, 1.06), "Wood", { lod = "both", solid = true })
 	for k = 0, 2 do
-		box(out, "Sleeper", "Block", S.u, y + 0.2, 71.4 + k * 2.4, 6.6, 0.4, 1.2, Kit.WOOD2, "Wood", { lod = "near", ry = (hash(k, 11) - 0.5) * 0.12 })
+		box(out, "Sleeper", "Block", S.u, y + 0.2, 67.8 + k * 2.2, 6.6, 0.4, 1.2, Kit.WOOD2, "Wood", { lod = "near", ry = (hash(k, 11) - 0.5) * 0.12 })
 	end
 	Kit.board(out, "AIR SHAFT", S.u, y + 14.7, v - 1.2, 9, 1.5, math.pi, Kit.WOOD2, "#ffe7b0")
 	-- (Boarded, till someone drives out through it.)

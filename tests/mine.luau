@@ -293,7 +293,17 @@ return function(test)
 				assert(slot or Land.sample(x, z).h < floor + 1, `the rock stands at {u},{v} before the boards`)
 			end
 		end
-		for _, q in { { 10, 60 }, { -10, 60 }, { 0, 70 } } do
+		-- Drawn, rock stands 2 studs out of its columns: none of it in front of the tunnel's dark end
+		-- (Studio, 2026-12-28), and the rock closed again over the clear columns behind that.
+		for u = -6, 6, 4 do
+			local x, _, z = Mine.camp(u, 0, 70.5)
+			local floor, slot, roof = Land.quarryMouth(x, z)
+			assert(floor and slot and roof and roof > floor + 14.4 and roof < floor + 24, `not closed over the dark end at {u}`)
+			x, _, z = Mine.camp(u, 0, 66.5)
+			floor, slot, roof = Land.quarryMouth(x, z)
+			assert(slot and not roof, "a roof of rock over the slot, which its own stone roofs")
+		end
+		for _, q in { { 10, 60 }, { -10, 60 }, { 0, 74 } } do
 			local x, _, z = Mine.camp(q[1], 0, q[2])
 			local floor, slot = Land.quarryMouth(x, z)
 			assert(floor and not slot and Land.sample(x, z).h > floor + 14, `open rock at {q[1]},{q[2]}`)

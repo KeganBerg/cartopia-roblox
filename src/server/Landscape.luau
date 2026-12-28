@@ -372,13 +372,19 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				end
 			end
 			-- (And the quarry mine's mouth, Land.quarryMouth.)
-			local mouth, slot = nil, false
+			local mouth, slot, closed = nil, false, nil
 			if nearMouth then
-				mouth, slot = Land.quarryMouth(x, z)
+				mouth, slot, closed = Land.quarryMouth(x, z)
 				if mouth then
 					exact = sampleAt(x, z)
 					-- (The next bench's face stands forward over the slot's far end in places: not in the tunnel.)
 					h = if slot then mouth else exact.h
+					if closed then
+						local key = u * CHUNK + v + 1
+						overTop[key], overFrom[key] = exact.h, closed
+						overMat[key] = MATERIALS[materialAt(x, z, exact, 1.5, season)] or Enum.Material.Rock
+						top = math.max(top, exact.h)
+					end
 					apron = true
 				end
 			end

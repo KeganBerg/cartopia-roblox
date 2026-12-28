@@ -117,7 +117,7 @@ end
 -- Moves the player to a spot behind a fade: `ensure` builds what's there first (it may yield),
 -- `after` runs once they're down. One move at a time; false if one's already going.
 SandKit.moving = false
-function SandKit.move(to: At, opts: { colour: string?, fade: number?, words: string?, ensure: (() -> ())?, after: (() -> ())? }?): boolean
+function SandKit.move(to: At, opts: { colour: string?, fade: number?, words: string?, ensure: (() -> ())?, after: (() -> ())?, face: boolean? }?): boolean
 	if SandKit.moving then
 		return false
 	end
@@ -137,6 +137,14 @@ function SandKit.move(to: At, opts: { colour: string?, fade: number?, words: str
 		end)
 		if not ok then
 			warn("Sandglass: moving:", err)
+		end
+		if o.face then
+			-- (The camera behind you, looking where you do: it kept the last place's way, at a wall or a prop.)
+			local cam = workspace.CurrentCamera
+			if cam and cam.CameraType == Enum.CameraType.Custom then
+				local at = CFrame.new(to.x, to.y + 4.5, to.z) * CFrame.Angles(0, to.yaw or 0, 0)
+				cam.CFrame = CFrame.lookAt((at * CFrame.new(0, 3.5, 12)).Position, at.Position)
+			end
 		end
 		task.wait(0.15)
 		SandKit.unflash(f)

@@ -274,6 +274,7 @@ function Deep.line(f: Frame?)
 		l.seed, l.n = tonumber(seed) :: number, tonumber(n) :: number
 		line = l
 		l.arrow = api.add(Kit.arrow(), api.frame())
+		Cart.whole(l.arrow)
 		dress(l)
 		local back = api.riding() ~= nil
 		Cart.start({ parent = api.model(), frame = api.frame(), ride = nil, pose = pose, view = view, seat = if back then 2 else 1, go = "GO", still = true, sides = not back, sings = sings, event = function() end, leave = api.leave })
@@ -365,6 +366,7 @@ function Deep.workshop(words: string?)
 	Cart.stop()
 	api.pill(nil)
 	SandKit.move({ x = to.x, y = to.y, z = to.z, yaw = at.yaw }, {
+		face = true,
 		colour = DARK,
 		words = words,
 		ensure = function()
