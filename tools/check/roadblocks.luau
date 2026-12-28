@@ -62,6 +62,10 @@ do
 		local a, b = s[1], s[2]
 		local x, z = (N.x[a] + N.x[b]) / 2, (N.z[a] + N.z[b]) / 2
 		local m = math.max(math.abs(x), math.abs(z))
+		-- (The shack's lantern track: a narrow one, over the land as it lies between its points. Below.)
+		if Land.shackTrack(N.x[a], N.z[a]) < 0.1 and Land.shackTrack(N.x[b], N.z[b]) < 0.1 then
+			continue
+		end
 		local name, half = "country", 13
 		if m < Land.INNER then
 			name, half = "grid", 19
@@ -145,6 +149,7 @@ do
 	end
 	-- The ways into the secret places: the manor's drive, the theme park's and the lab's old tracks,
 	-- Blackgull's road and the Lost Valley's tracks.
+	road("shack track", 4, onLand(Land.SHACK_TRACK))
 	road("manor drive", 6, onLand(Land.MANOR.drive))
 	local PT = Land.PARK.track
 	road("park track", 4, onLand({ { PT[1], PT[2] }, { PT[3], PT[4] } }))
