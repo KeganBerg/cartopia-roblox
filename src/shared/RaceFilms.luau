@@ -373,12 +373,18 @@ function FILMS.career2(): Film
 					if hash(k, u + 43) > 0.5 then
 						a = HALF_PI - a
 					end
-					local up, over = (math.sin(a) + math.cos(a)) / 2, (math.cos(a) - math.sin(a)) / 2
-					local side = high / up
+					local side = high * 2 / (math.sin(a) + math.cos(a))
 					box(q.pieces, "Mountain", "Block", u, 0, v, side, side, 90, tone, "SmoothPlastic", { rz = a })
 					if cap then
-						local top = side * 0.17
-						box(q.pieces, "Snow", "Block", u + over * (side - top), high + 1.5 - up * top, v, top, top, 94, "#f4f8fc", "SmoothPlastic", { rz = a })
+						-- (Down both slopes from the top, thinner than it's long: never a loose white square.)
+						local function snow(along: number, down: number, wide: number, deep: number)
+							local x, y = side / 2 - along, side / 2 - down
+							box(q.pieces, "Snow", "Block", u + x * math.cos(a) - y * math.sin(a), 1.5 + x * math.sin(a) + y * math.cos(a), v, wide, deep, 94, "#f4f8fc", "SmoothPlastic", { rz = a, whole = high * 0.3 })
+						end
+						local long, thin = side * 0.3, side * 0.075
+						snow(long / 2, thin / 2, long, thin)
+						snow(thin / 2, long / 2, thin, long)
+						snow(side * 0.075, side * 0.075, side * 0.15, side * 0.15)
 					end
 				end
 				peak(0, 0, h, c, true)

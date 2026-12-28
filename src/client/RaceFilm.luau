@@ -375,7 +375,11 @@ function RaceFilm.build(id: string, key: string, o: Options, rest: () -> ()): Sc
 		for _, d in holder:GetDescendants() do
 			if d:IsA("BasePart") and d.Transparency < 1 then
 				local at = d.CFrame
-				table.insert(found, { n = d.Name, s = "Part", u = at.X, y = at.Y, v = at.Z, w = d.Size.X, h = d.Size.Y, d = d.Size.Z, part = d })
+				local size = d.Size
+				local long = math.max(size.X, size.Y, size.Z)
+				-- (A thin post counts for more than it's wide, or what it holds up is left in the air.)
+				local post = if long < 9 and at.Y - long / 2 < 1 then long * 0.5 else 0
+				table.insert(found, { n = d.Name, s = "Part", u = at.X, y = at.Y, v = at.Z, w = size.X, h = size.Y, d = size.Z, whole = post, part = d })
 			end
 		end
 		rest()
