@@ -4,7 +4,7 @@ DataStores and the hour on demand (as seabuild.py does), the old light beside th
 between, and tools/studio/lighttour's script.
 
   python tools/studio/lightbuild.py <copy> <old DayNight.luau>      (the copy under the temp folder)
-  rojo build <copy> -o <copy>/light.rbxl
+  rojo build <copy> -o "<copy>/TEST BUILD lighting (Claude).rbxl"
 
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
 import json, pathlib, runpy, sys
@@ -45,9 +45,12 @@ swap("TownWeather.luau", "return v - 0.1 * c", f"return v - (if {OLD} then 0.2 e
 swap("TownWeather.luau", "math.min(v, 0))", f"if {OLD} then -9 else math.min(v, 0))")
 swap("TownWeather.luau", "(1 + 0.1 * c)", f"(1 + (if {OLD} then 0.3 else 0.1) * c)")
 swap("CarLamps.luau", "local dark = night", f"local dark = not {OLD} and night")
+# (The flashing lights notice and the Daily Spin come up over the town.)
+for name, old in (("Popups/FlashWarning.luau", "local function queue(ctx: any)\n"), ("Popups/DailySpin.luau", "function DailySpin.tryOpen(ctx: any)\n")):
+    swap(name, old, old + "\tif true then\n\t\treturn\n\tend\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
-d["name"] = "CartopiaLightCheck"
+d["name"] = "TEST BUILD lighting (Claude)"
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["LightTour"] = {"$path": "tools/studio/lighttour.client.luau"}
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")
 print("lightbuild: ready")
