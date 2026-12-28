@@ -1,6 +1,6 @@
 --!strict
 -- The car picker (Kegan, 2026-12-18: "the car button acts as a selector between their cars"): the
--- car tile over RACE (or V) opens it out in the world, on foot or driving. Every car the player
+-- CARS button (or V) opens it out in the world, on foot or driving. Every car the player
 -- owns is a chunky tile with its picture in its own paint, its name and its PI; tap one and it's
 -- brought to the road beside you and you're in it (client/GetIn.spawn, shared/CarCall: 10 s
 -- between calls), as the spawn menus of the big Roblox driving games do. Driving, the new car takes
@@ -90,6 +90,11 @@ end
 
 function MyCars.open(ctx: any): Instance
 	local overlay, sheet, body, extras = Ui.panel(ctx.gui, "My Cars", { width = 4 * TILE_W + 3 * GAP + 28 + 12 + 6 + 20, height = FULL, onClose = ctx.close })
+
+	-- The garage itself (upgrades, the showroom, crates): CARS opens this picker out in the world.
+	Ui.buy({ Name = "Garage", LayoutOrder = 2, Size = UDim2.fromOffset(112, 38), Parent = extras }, "Garage", "garage", function()
+		ctx.open("cars")
+	end, 19)
 
 	-- The wait till the next car can come, in the title bar while it counts down.
 	local cool = Ui.new("Frame", { Name = "Cooldown", LayoutOrder = 1, Size = UDim2.fromOffset(96, 34), BackgroundColor3 = Ui.WHITE, Visible = false, Parent = extras }, {

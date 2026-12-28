@@ -1413,8 +1413,8 @@ function GetIn.start()
 					{ if touch then "🕹️ Stick to drive, BOOST for speed" elseif pad then "🎮 Left stick to drive" else "🚗 W A S D to drive   hold SHIFT to boost", 4 },
 					{ drift, 3.5 },
 					{ "🪧 Follow the road signs to the Hub and Velora City", 4 },
-					-- (On a phone the Warp key steps aside while you drive: Hud DRIVE_HIDE.)
-					{ if touch then "🌀 Hop out and tap Warp to jump to the Hub or the Raceway" elseif pad then "🌀 Warp jumps you to the Hub or the Raceway" else "🌀 Click Warp to jump to the Hub or the Raceway", 3.5 },
+					-- (On a phone the dock steps aside while you drive: Hud DRIVE_HIDE.)
+					{ if touch then "🗺️ Hop out and tap MAP to jump to the Hub or the Raceway" elseif pad then "🗺️ MAP jumps you to the Hub or the Raceway" else "🗺️ Press M for the map: jump to the Hub or the Raceway", 3.5 },
 				}
 			end
 			-- Said as the HUD's own toasts (client/Hud): sized to the screen, wrapped, under the
@@ -1440,7 +1440,7 @@ function GetIn.start()
 					roadHints = true
 				end
 				for i, line in lines do
-					-- (Not over an open menu: toasts sit low then, and "Hop out and tap Warp" covered
+					-- (Not over an open menu: toasts sit low then, and "Hop out and tap MAP" covered
 					-- the race card's green start button, Studio replay 2026-12-26.)
 					while driving() and MenuTouch.open() do
 						task.wait(0.5)

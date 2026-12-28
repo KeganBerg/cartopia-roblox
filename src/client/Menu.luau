@@ -29,6 +29,7 @@ local Prefs = require(script.Parent.Prefs)
 local Lang = require(script.Parent.Lang)
 local Jobs = require(script.Parent.Jobs)
 local Placement = require(script.Parent.Placement)
+local TownCamera = require(script.Parent.TownCamera) :: any
 local FlashWarning = require(script.Parent.Popups.FlashWarning)
 local wheel = require(Game.wheel) :: any
 
@@ -930,7 +931,7 @@ local TIPS = {
 	{ "🏁", "Race rivals. Shift in the green zone" },
 	{ "⭐", "Level up to unlock businesses and cars" },
 	{ "🛣️", "Hop in your car and drive round the world" },
-	{ "🌀", "Warp takes you to the Hub and beyond" },
+	{ "🗺️", "MAP takes you to the Hub and beyond" },
 	-- (Karts: client/KartRun, the ◀ ▶ buttons or the keys.)
 	{ "🏎️", if TOUCH then "Karts: ◀ ▶ to steer, the gas is automatic" else "Karts: WASD to steer, Space to drift" },
 }
@@ -990,7 +991,15 @@ end
 local TABS = { { id = "town", label = "🏠 Town" }, { id = "settings", label = "⚙️ Settings" }, { id = "account", label = "👤 Account" }, { id = "help", label = "❓ Help" } }
 
 function Menu.open(ctx: any): Instance
-	local overlay, sheet, body = Ui.panel(ctx.gui, "Menu", { width = W, keepWidth = true, onClose = ctx.close, bodyTop = 0 })
+	local overlay, sheet, body, extras = Ui.panel(ctx.gui, "Menu", { width = W, keepWidth = true, onClose = ctx.close, bodyTop = 0 })
+	-- The free camera over your town (its own HUD key till 2026-12-28).
+	if ctx.freeCam and not TownCamera.isWalking() and not TownCamera.isFree() and (store.useGame.getState().tutorial or 99) >= 99 then
+		Ui.buy({ Name = "FreeCam", Size = UDim2.fromOffset(150, 38), Parent = extras }, "Free camera", "garage", function()
+			ctx.close()
+			Placement.cancel()
+			ctx.freeCam(true)
+		end, 19)
+	end
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local list = column(body, 70)
 	local tab = lastTab

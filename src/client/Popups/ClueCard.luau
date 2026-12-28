@@ -61,6 +61,7 @@ local function textHeight(text: string, size: number, width: number): number
 	end
 	return lines * math.ceil(size * 1.22)
 end
+Card.textHeight = textHeight
 
 -- How tall a card `w` wide is for a spot.
 function Card.height(h: Info, w: number): number
