@@ -109,8 +109,8 @@ return function(Films: any): { [string]: () -> any }
 			smoke = "#d9cfe6",
 			drive = { kind = "road", path = PATH, from = 14, time = 11.8, speed = CardDrive.pace(PATH, 74, 1.4, 50), slide = { { 215, 440, 0.55 } }, grip = 1.45, power = 44, brake = 50 },
 			shots = {
-				{ kind = "stand", time = 2.5, s = 96, at = { 7, 2.6, 0 }, look = { 0, 2.4, 0 }, fov = 26, fov2 = 40, shake = 0.5 },
-				{ kind = "arm", time = 3.5, at = { -3, 5, -23 }, to = { 5, 4.5, -19 }, look = { 0, 3, 8 }, fov = 44, shake = 1 },
+				{ kind = "stand", time = 1.6, s = 166, at = { 7, 2.6, 0 }, look = { 0, 2.4, 0 }, fov = 26, fov2 = 40, shake = 0.5 },
+				{ kind = "arm", time = 4.4, at = { -3, 5, -23 }, to = { 5, 4.5, -19 }, look = { 0, 3, 8 }, fov = 44, shake = 1 },
 				{ kind = "arm", time = 2.7, at = { -13, 3.4, 12 }, to = { -14, 5, 0 }, look = { 0, 2.2, 0 }, fov = 48, shake = 0.8 },
 				{ kind = "arm", time = 3.1, at = { 12, 6, -14 }, to = { 5, 5, -20 }, look = { 0, 4, 6 }, fov = 50, shake = 0.8 },
 			},
@@ -123,7 +123,7 @@ return function(Films: any): { [string]: () -> any }
 				land(list, -0.7, 620, "#3f4a38", "Grass", "#2e3a30", { inner = 185, trees = 80, season = "summer" })
 				return list
 			end,
-			look = night({ sunDir = { -0.6, 0.55, -0.5 }, ambient = "#75648f", sky = "#46345f", skyTop = "#120f2e", fog = "#3a2c50" }),
+			look = night({ sunDir = { -0.6, 0.55, -0.5 }, ambient = "#8f7cab", sky = "#46345f", skyTop = "#120f2e", fog = "#3a2c50" }),
 		}
 	end
 
@@ -143,7 +143,7 @@ return function(Films: any): { [string]: () -> any }
 			smoke = "#cfd8ea",
 			drive = { kind = "road", path = PATH, from = 14, time = 11.8, speed = CardDrive.pace(PATH, 62, 1.35, 50, PATH.len - 16), slide = { { 150, 250, 0.5 } }, grip = 1.45, power = 40, brake = 50 },
 			shots = {
-				{ kind = "stand", time = 2.4, s = 116, at = { -2, 10.5, 0 }, look = { 0, 2.4, 0 }, fov = 26, fov2 = 42, shake = 0.5 },
+				{ kind = "stand", time = 2.4, s = 116, at = { -3, 10.5, 0 }, look = { 0, 2.4, 0 }, fov = 26, fov2 = 54, shake = 0.5 },
 				{ kind = "arm", time = 3.4, at = { -13, 3.4, 13 }, to = { -15, 5, 2 }, look = { 0, 2.2, 0 }, fov = 48, shake = 0.8 },
 				{ kind = "arm", time = 3, at = { -12, 6, -14 }, to = { -8, 5, -18 }, look = { 0, 3, 0 }, fov = 48, shake = 0.7 },
 				{ kind = "arm", time = 3, at = { -8, 3, 15 }, to = { -9, 3.4, 11 }, look = { 0, 2.6, 0 }, fov = 48, shake = 0.8 },

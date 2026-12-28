@@ -107,6 +107,24 @@ return function(test)
 				end
 				return nil
 			end
+			-- The car fills its picture: never a speck in it, never so near it's only a door, never out of it.
+			local small, off, from = 0, 0, {}
+			for i, v in film.view do
+				local mid = film.car[i].p + film.car[i].y * 2.4
+				local far = vector.magnitude(mid - v.p)
+				local tall = 2 * math.tan(math.rad(v.fov) / 2)
+				local side = math.acos(math.clamp(vector.dot(vector.normalize(v.a - v.p), (mid - v.p) / far), -1, 1))
+				if 12 / (far * tall * 3) < 0.09 then
+					small += 1
+					from.small = from.small or i
+				end
+				if math.tan(side) > tall * 1.1 then
+					off += 1
+					from.off = from.off or i
+				end
+			end
+			check(small < 40, `{id}: the car is only a speck for {small} frames from {(from.small or 0) / 60}s`)
+			check(off < 6, `{id}: the car is out of the picture for {off} frames from {(from.off or 0) / 60}s`)
 			local seen = {}
 			for i = 1, #film.view, 4 do
 				local fell = film.car[i].hit > 0.2

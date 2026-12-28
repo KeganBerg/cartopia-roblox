@@ -196,7 +196,8 @@ return function(Films: any): { [string]: () -> any }
 					drive = { kind = "road", path = LEAP, from = 20, time = 6.4, speed = { { 0, 89 } }, power = 60, grip = 1.4 },
 					shots = {
 						{ kind = "arm", time = 1.9, at = { 10, 3, 18 }, to = { 10, 3, 12 }, look = { 0, 2.3, 0 }, fov = 40, shake = 1 },
-						{ kind = "stand", time = 4.2, s = CardDrive.near(LEAP, AWAY, Rooms.RUN_LAND[1] + 60), at = { 13, 4, 0 }, look = { 0, 2, 0 }, fov = 30, fov2 = 46, shake = 0.6 },
+						{ kind = "stand", time = 2.5, s = CardDrive.near(LEAP, AWAY, Rooms.RUN_LAND[1] + 60), at = { 13, 4, 0 }, look = { 0, 2, 0 }, fov = 13, fov2 = 46, shake = 0.6 },
+						{ kind = "arm", time = 1.8, at = { -4, 6, -24 }, to = { 2, 4.6, -18 }, look = { 0, 2.6, 6 }, fov = 46, shake = 1 },
 					},
 				},
 			},

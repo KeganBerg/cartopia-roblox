@@ -433,7 +433,7 @@ do
 			bumps = 0.012,
 		},
 		shots = {
-			{ kind = "stand", time = 2.5, s = 292, at = { 8.4, 2.2, 0 }, look = { 0, 2.6, 0 }, fov = 13, fov2 = 34, shake = 0.4 },
+			{ kind = "stand", time = 2.4, s = 292, at = { 8.4, 2.2, 0 }, look = { 0, 2.6, 0 }, fov = 8, fov2 = 38, shake = 0.4 },
 			{ kind = "arm", time = 2.3, at = { 10.4, 2.6, 17 }, to = { 9.6, 3, 9 }, look = { 0, 2.3, 1 }, fov = 36, shake = 1 },
 			{ kind = "arm", time = 3.6, at = { 17, 5, 13 }, to = { 17, 5.6, -7 }, look = { 0, 2.6, 1 }, fov = 36, shake = 0.8 },
 			{ kind = "arm", time = 3, at = { -5.5, 8.5, -27 }, to = { 4, 5.4, -19 }, look = { 0, 2.6, 6 }, fov = 34, shake = 1 },
@@ -600,6 +600,12 @@ do
 				box(out, "HayBale", "Cylinder", x, 2.6, v, 4.6, 5.4, 5.4, "#d9b35a", "Grass", { lod = "near", ry = hash(k, 27) * 3 })
 			end
 		end
+		-- Woods where the road comes in from.
+		for k = 0, 27 do
+			local e = if k % 2 == 0 then 1 else -1
+			local x, v = -345 - hash(k, 81) * 130, e * (24 + hash(k, 83) * 110)
+			box(out, "Tree", "Model", x, 0, v, 1, 1, 1, "#4f8a45", nil, { tree = if k % 3 == 0 then "pine" else "oak", sc = 1.1 + 0.7 * hash(k, 85), ry = k, lod = "both", season = "summer" })
+		end
 		-- Hills all round.
 		for k = 0, 17 do
 			local an = k / 18 * math.pi * 2
@@ -630,7 +636,7 @@ do
 			{ kind = "arm", time = 2.3, at = { 10.5, 2.4, 16 }, to = { 10.5, 2.8, 10 }, look = { 0, 2.3, 0.5 }, fov = 34, shake = 1 },
 			{ kind = "arm", time = 3.6, at = { 13, 3.4, 15 }, to = { 12, 6.5, -12 }, look = { 0, 2.2, 0 }, fov = 46, shake = 0.9 },
 			{ kind = "arm", time = 3.2, at = { 3, 6, -25 }, to = { -4, 3.4, -17 }, look = { 0, 2.6, 5 }, fov = 34, shake = 1 },
-			{ kind = "stand", time = 2.8, s = 806, at = { 14, 2.4, 0 }, look = { 0, 2.4, 0 }, fov = 22, fov2 = 30, shake = 0.6 },
+			{ kind = "stand", time = 2.8, s = 806, at = { 15, 2.4, 0 }, look = { 0, 2.4, 0 }, fov = 17, fov2 = 46, shake = 0.6 },
 		},
 		set = function()
 			local list: { Section } = {}
@@ -763,7 +769,7 @@ do
 		},
 		shots = {
 			{ kind = "arm", time = 2.7, at = { 9, 8, -26 }, to = { -5, 7, -21 }, look = { 0, 1.6, 8 }, fov = 42, shake = 1 },
-			{ kind = "stand", time = 2.6, s = 880, at = { -24, 7, 0 }, look = { 0, 1.5, 0 }, fov = 24, fov2 = 34, shake = 0.6 },
+			{ kind = "stand", time = 2.6, s = 880, at = { -24, 7, 0 }, look = { 0, 1.5, 0 }, fov = 15, fov2 = 34, shake = 0.6 },
 			{ kind = "arm", time = 2.4, at = { -2, 14, -26 }, to = { -9, 18, -2 }, look = { 0, 1.5, 1 }, fov = 40, shake = 1, heel = 0.4 },
 			{ kind = "arm", time = 2.2, at = { 13, 4, -21 }, to = { 15, 4, -14 }, look = { 0, 1.6, 2 }, fov = 40, shake = 1 },
 			{ kind = "arm", time = 2.6, at = { 5, 5, -22 }, to = { 8, 5, -36 }, look = { 0, 1.8, 6 }, fov = 38, shake = 0.9 },
