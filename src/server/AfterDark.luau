@@ -480,8 +480,12 @@ function Server.start(remotes: Instance, deps: Deps)
 		last[player.UserId] = nil
 	end)
 
-	raceEvent.OnServerEvent:Connect(function(player: Player, op: any)
+	raceEvent.OnServerEvent:Connect(function(player: Player, op: any, i: any, at: any)
 		local uid = player.UserId
+		if op == "pass" then
+			self.racer:pass(uid, i, at, workspace:GetServerTimeNow()) -- (server/RacePasses)
+			return
+		end
 		local t = os.clock()
 		if t - (last[uid] or 0) < 0.4 then
 			return
