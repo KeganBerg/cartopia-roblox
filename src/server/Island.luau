@@ -125,9 +125,6 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 			local h, floor, m = tops[u][v], floors[u][v], mats[u][v]
 			local WATER = waters[u][v]
 			local wet = h < WATER
-			if wet and WATER == Island.WATER then
-				h = math.min(h, Island.SHALLOW)
-			end
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V

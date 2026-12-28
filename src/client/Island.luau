@@ -157,7 +157,6 @@ local function setLook(on: boolean)
 			local w, d = math.min(sh.w, 2048), math.min(sh.d, 2048)
 			local p = plainPart(sea, if sh.far then "SeaFar" else "Sea", Vector3.new(w, 1, d), CFrame.new(sh.x, sh.top - 0.5, sh.z), IslandClient.SEA)
 			p.Reflectance = 0.05
-			p.Transparency = sh.fade or 0
 			if sh.far then
 				-- (Wider than a part can be: its mesh stretched.)
 				local mesh = Instance.new("BlockMesh")
