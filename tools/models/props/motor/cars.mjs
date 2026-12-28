@@ -638,6 +638,7 @@ export const exhibit = (n) => {
       const g = prewar({ c: '#2f74c0', w, boat: 1, wire: 1, sp: 22, s: '#e8dcc4' })
       for (const q of [-1, 1]) {
         put(rod(1.1, 0.3, 28), matte('#f4efe2'), -0.95, 4, q * 3.42, g, Math.PI / 2)
+        number(g, '21', -0.95, 4, q * 3.59, q > 0 ? 0 : Math.PI, 1.45)
       }
       return g
     }
