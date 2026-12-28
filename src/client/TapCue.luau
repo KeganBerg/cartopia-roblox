@@ -32,6 +32,8 @@ TapCue.WAIT = 0.6
 -- comes to rest (a share of the way each second).
 local QUIET = 0.35
 local SETTLE = 14
+-- Outlines are drawn outside a button's box, and a card's own edge has one as well, in pixels.
+local OUTLINE, EDGE = 3, 4
 
 -- How far up it is, 0 to 1, `t` seconds into the cue.
 function TapCue.height(t: number): number
@@ -120,12 +122,24 @@ end
 -- it) and to anything beside it in there.
 local function room(el: GuiObject, movers: { GuiObject }): (number, number)
 	local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
-	for _, m in movers do
-		if m.Visible then
-			local p, s = m.AbsolutePosition, m.AbsoluteSize
-			x0, x1 = math.min(x0, p.X), math.max(x1, p.X + s.X)
-			y0, y1 = math.min(y0, p.Y), math.max(y1, p.Y + s.Y)
+	-- (With whatever sticks out of it: the START HERE ribbon over its card was cut by the list's edge.)
+	local function add(g: GuiObject)
+		if not g.Visible then
+			return
 		end
+		local p, s = g.AbsolutePosition, g.AbsoluteSize
+		x0, x1 = math.min(x0, p.X), math.max(x1, p.X + s.X)
+		y0, y1 = math.min(y0, p.Y), math.max(y1, p.Y + s.Y)
+		if not g.ClipsDescendants then
+			for _, c in g:GetChildren() do
+				if c:IsA("GuiObject") then
+					add(c)
+				end
+			end
+		end
+	end
+	for _, m in movers do
+		add(m)
 	end
 	local up, down = math.huge, math.huge
 	local skip: { [Instance]: boolean } = {}
@@ -147,8 +161,9 @@ local function room(el: GuiObject, movers: { GuiObject }): (number, number)
 			end
 		end
 		if p.ClipsDescendants or p.BackgroundTransparency < 0.95 then
-			up = math.min(up, y0 - p.AbsolutePosition.Y)
-			down = math.min(down, p.AbsolutePosition.Y + p.AbsoluteSize.Y - y1)
+			-- (Short of the card's own outline too.)
+			up = math.min(up, y0 - p.AbsolutePosition.Y - EDGE)
+			down = math.min(down, p.AbsolutePosition.Y + p.AbsoluteSize.Y - y1 - EDGE)
 			break
 		end
 		skip[p] = true
@@ -208,10 +223,9 @@ local function measure(b: Bounce)
 	if #b.movers == 0 then
 		return
 	end
-	-- (Outlines are drawn outside the box.)
 	local up, down = room(b.el, b.movers)
-	up, down = up - 3, down - 3
-	b.reach = if up >= want or up >= down then -math.floor(math.clamp(up, 0, want)) else math.floor(math.clamp(down, 0, want))
+	up, down = up - OUTLINE, down - OUTLINE
+	b.reach = if up >= math.min(want, OUTLINE) or up >= down then -math.floor(math.clamp(up, 0, want)) else math.floor(math.clamp(down, 0, want))
 end
 
 local function set(b: Bounce, px: number)

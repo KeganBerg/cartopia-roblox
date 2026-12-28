@@ -62,7 +62,7 @@ local STEPS: { Step } = {
 	{ icon = "👋", text = function() return "Welcome to Cartopia! Let's earn your first coins." end, voice = function() return "01-welcome" end },
 	{
 		icon = "⛽",
-		text = function() return "Tap a pulsing ⛽ bubble to send a car on a pizza job." end,
+		text = function() return "Tap the ⛽ bubble to send a car on a pizza job." end,
 		voice = function() return "02-pizza-job" end,
 		target = function() return "pizza" end,
 		done = function(s) return jobRunning(s) or stat(s, "jobs") > 0 end,
