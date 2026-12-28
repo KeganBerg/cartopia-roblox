@@ -905,7 +905,7 @@ function Warp.start(ctx: any)
 			}, {
 				Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
 				Ui.stroke(3, Color3.fromHex("#673ab7"), 0.05),
-				Ui.new("UISizeConstraint", { MinSize = Vector2.new(56, 56) }),
+				Ui.new("UISizeConstraint", { MinSize = Vector2.new(46, 46) }),
 				Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }),
 			})
 			rings[h.id] = ring

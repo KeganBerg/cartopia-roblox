@@ -186,7 +186,7 @@ function Hints.quests(progress: { [string]: number }): { Hint }
 end
 
 -- The secrets under way: a circle to search for each clue they're after.
-Hints.PART_R = 300 -- a part's circle (one that isn't the quest's own spot)
+Hints.PART_R = 180 -- a part's circle (one that isn't the quest's own spot)
 function Hints.clues(progress: { [string]: number }, get: Get): { Hint }
 	local out: { Hint } = {}
 	for _, q in Quests.LIST do
@@ -247,7 +247,7 @@ function Hints.mystery(view: any, now: number): Hint?
 	local P = Zero.places()
 	local level = Zero.hintLevel(k, now)
 	local at = if k == 2 and level >= 2 then P.carriage elseif k == 4 then P.signal else P.board
-	local r = 300
+	local r = 200
 	local x, z = Quests.around("linezero", k, at.x, at.z, r)
 	return { id = "linezero", quest = "linezero", icon = "🔍", name = Zero.CLUES[k].name, text = Zero.hint(k, now), x = x, z = z, at = { x = at.x, z = at.z }, r = r, region = Regions.at(at.x, at.z).id }
 end
