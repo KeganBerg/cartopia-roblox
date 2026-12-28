@@ -24,6 +24,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LapRace = require(Shared:WaitForChild("LapRace")) :: any
+local RivalDriver = require(Shared:WaitForChild("RivalDriver"))
 local Models = Shared:WaitForChild("Models")
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Paint = require(Models:WaitForChild("Paint")) :: any
@@ -547,7 +548,12 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			y = Mastery.prize(f, r.mastery, y)
 		end
 		local rival = res.rival
-		if not won and rival and type(rival.pi) == "number" and rival.pi > spec.myPi then
+		-- (What would have helped most: the boost, if they hardly held it.)
+		local driven = run.driven or 0
+		if not won and driven > 10 and (run.boosted or 0) < driven * 0.15 then
+			line(if touch then "Hold BOOST on the straights to go faster." else "Hold SHIFT on the straights to go faster.", y, 14, Color3.fromHex("#c62828"), { Body = true, Name = "Hint" })
+			y += 24
+		elseif not won and rival and type(rival.pi) == "number" and rival.pi > spec.myPi then
 			line(`Your PI {spec.myPi} < their PI {rival.pi}. Upgrade your car in the Garage.`, y, 14, Color3.fromHex("#c62828"), { Body = true, Name = "Hint" })
 			y += 24
 		end
@@ -719,12 +725,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			local flat = poseAt(track, at, a.lane, a.way)
 			-- Leaning out of the bends, nose down on the brakes (as client/CarDrive leans the player's).
 			local look = flat.LookVector
-			local heading = math.atan2(look.Z, look.X)
-			local turn = if a.heading and dt > 0 then ((heading - a.heading + math.pi) % (2 * math.pi) - math.pi) / dt else 0
-			a.heading = heading
-			local ease = 1 - math.exp(-7 * dt)
-			a.roll += (math.clamp(a.speed * turn * 0.0011, -0.06, 0.06) - a.roll) * ease
-			a.pitch += (math.clamp(a.pull * 0.0009, -0.045, 0.03) - a.pitch) * ease
+			RivalDriver.lean(a, math.atan2(look.Z, look.X), a.speed, a.pull, dt)
 			local cf = poseAt(track, at, a.lane, a.way, a.pitch, a.roll)
 			a.pivot = cf
 			local m = a.model
@@ -766,6 +767,10 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		if run.over then
 			return
 		end
+		run.driven = (run.driven or 0) + dt
+		if CarDrive.engine().boost then
+			run.boosted = (run.boosted or 0) + dt
+		end
 		-- The card, ten times a second.
 		if os.clock() - lastCard < 0.1 then
 			local clock = labels.Clock
@@ -778,7 +783,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		-- Places: everyone further round than me is ahead.
 		local order: { { name: string, prog: number, me: boolean?, rival: boolean?, done: boolean } } = {}
 		for _, a in ais do
-			table.insert(order, { name = a.car.name, prog = if t > a.plan.finish then math.huge - a.plan.finish else a.prog, rival = a.car.rival == true, done = t > a.plan.finish })
+			table.insert(order, { name = a.car.name, prog = if t > a.plan.finish then 1e9 - a.plan.finish else a.prog, rival = a.car.rival == true, done = t > a.plan.finish })
 		end
 		table.insert(order, { name = "You", prog = myProg or -math.huge, me = true, done = false })
 		table.sort(order, function(p: any, q: any): boolean

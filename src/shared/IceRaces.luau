@@ -486,8 +486,10 @@ function Races.ghostAt(race: Race, key: any, secs: number): (number, number, num
 		local d = Races.DRIVERS[key]
 		name = d[1]
 		finish = race.times.gold + (race.times.bronze - race.times.gold) * d[3]
-		-- (Their place on the grid, lost over the first seconds.)
-		grid = d[5] * math.clamp(1 - secs / 6, 0, 1)
+		-- (Their place on the grid, lost over the first seconds, once they're rolling: any sooner and a
+		-- car still waiting on the line slid backwards.)
+		local u = math.clamp((secs - 1) / 7, 0, 1)
+		grid = d[5] * (1 - u * u * (3 - 2 * u))
 	end
 	local _, _, _, lo, f = RivalDriver.at(runOf(race, key, name, finish), secs)
 	local done = secs >= finish

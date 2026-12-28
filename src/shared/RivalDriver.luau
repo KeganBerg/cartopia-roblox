@@ -12,6 +12,8 @@
 --     the same way twice.
 --   RivalDriver.at / when: where a run is at a time, and when it's somewhere, with the speed changing
 --     smoothly between the points.
+--   RivalDriver.lean(body, heading, speed, pull, dt): how the car's body tips in the bends and on the
+--     brakes, as the player's own does (client/CarDrive).
 --   RivalDriver.space(cars, me, dt): moves cars across the road: round each other and
 --     round the player, never through them.
 --
@@ -223,6 +225,21 @@ function RivalDriver.when(run: Run, d: number): number
 	local v2 = run.v[i] ^ 2 + 2 * a * (d - run.s[i])
 	-- (d = (v0 + v) / 2 x time, whatever the pull.)
 	return run.t[i] + math.min(2 * (d - run.s[i]) / math.max(run.v[i] + math.sqrt(math.max(v2, 0)), 1e-6), dt)
+end
+
+-- ── The body ────────────────────────────────────────────────────────────────────────────────
+
+-- How a car's body is tipped (radians): pitch, nose up; roll, to its left. heading: the last way it faced.
+export type Body = { heading: number?, pitch: number, roll: number }
+
+-- One frame: leaning out of the bends, nose up pulling away and down on the brakes. heading: which way
+-- it faces, math.atan2(dz, dx) in the world.
+function RivalDriver.lean(body: Body, heading: number, speed: number, pull: number, dt: number)
+	local turn = if body.heading and dt > 0 then ((heading - body.heading + math.pi) % (2 * math.pi) - math.pi) / dt else 0
+	body.heading = heading
+	local ease = 1 - math.exp(-7 * dt)
+	body.roll += (math.clamp(speed * turn * 0.0011, -0.06, 0.06) - body.roll) * ease
+	body.pitch += (math.clamp(pull * 0.0009, -0.045, 0.03) - body.pitch) * ease
 end
 
 -- ── Room on the road ────────────────────────────────────────────────────────────────────────
