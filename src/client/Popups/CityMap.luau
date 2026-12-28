@@ -378,7 +378,7 @@ function CityMapUi.start(ctx: any)
 				end
 			end, function()
 				chooseClue(nil)
-			end)
+			end, closeFull)
 		end
 		pcall(function()
 			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
