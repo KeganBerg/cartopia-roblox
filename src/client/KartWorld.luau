@@ -1063,6 +1063,7 @@ function KartWorld.kart(look: any, parent: Instance): KartView
 	local mid = pivot:ToObjectSpace(cf).Position * k
 	local bottom = (pivot:ToObjectSpace(cf).Position.Y - size.Y / 2) * k
 	local offset = CFrame.new(-mid.X, -bottom, -mid.Z)
+	m:SetAttribute("WheelsOf", look.model) -- (whose wheels to roll: Wheels.roll)
 	m.Parent = parent
 	local fx: { [string]: BasePart } = {}
 	local function fxPart(name: string, props: { [string]: any }): BasePart
