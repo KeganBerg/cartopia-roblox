@@ -360,7 +360,7 @@ function Prison.cards(userId: number): { { title: string, text: string } }
 	return {
 		{ title = "Floor", text = if b.floor == 2 then "Inmate 313 sleeps on the middle floor." else "Inmate 313 sleeps on the top floor." },
 		{ title = "Side", text = if b.side == 1 then "Inmate 313's window looks north, to the foghorn." else "Inmate 313's window looks south, to the yard." },
-		{ title = "Neighbours", text = `Inmate 313 sleeps between the {Prison.THINGS[row[b.k - 1]]} and the {Prison.THINGS[row[b.k + 1]]}.` },
+		{ title = "Neighbors", text = `Inmate 313 sleeps between the {Prison.THINGS[row[b.k - 1]]} and the {Prison.THINGS[row[b.k + 1]]}.` },
 	}
 end
 

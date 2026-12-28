@@ -27,6 +27,7 @@ local TOP = Gull.TOP
 local FLOOR = TOP + 0.35 -- every floor's top
 Insides.FLOOR = FLOOR
 local IRON, STEEL, CREAM = Kit.IRON, Kit.STEEL, Kit.CREAM
+local PAPER = "#c4b793" -- (cream itself glares white under these lamps, Studio 2026-12-28)
 local WOOD, WOOD_D = "#8a6440", "#5f452e"
 
 -- What the prompts are at (the island's frame, y the world's).
@@ -142,9 +143,9 @@ function Insides.canteen(): Out
 				for k = 0, 3 do
 					if hash(a * 7 + b * 3 + k, 11) > 0.35 then
 						local tu, tv = u - 10 + k * 6.6, v + (if k % 2 == 0 then 1.1 else -1.1)
-						box(out, "Tray", "Block", tu, FLOOR + 3.55, tv, 2.8, 0.18, 2, "#b9c4cb", "Metal", { lod = "near" })
-						post(out, "Bowl", tu - 0.7, FLOOR + 3.6, tv, 0.4, 1, "#e8e4d6", "SmoothPlastic", { lod = "near" })
-						post(out, "Mug", tu + 0.8, FLOOR + 3.6, tv + 0.3, 0.7, 0.6, "#d8dde0", "Metal", { lod = "near" })
+						box(out, "Tray", "Block", tu, FLOOR + 3.55, tv, 2.8, 0.18, 2, "#87929a", "Metal", { lod = "near" })
+						post(out, "Bowl", tu - 0.7, FLOOR + 3.6, tv, 0.4, 1, "#c4bda6", "SmoothPlastic", { lod = "near" })
+						post(out, "Mug", tu + 0.8, FLOOR + 3.6, tv + 0.3, 0.7, 0.6, "#a3abb0", "Metal", { lod = "near" })
 						box(out, "Spoon", "Block", tu + 0.7, FLOOR + 3.68, tv - 0.5, 1, 0.06, 0.2, STEEL, "Metal", { lod = "fine" })
 					end
 				end
@@ -251,8 +252,8 @@ function Insides.library(): Out
 		post(out, "DeskLampStem", u, FLOOR + 3.4, -120, 2, 0.24, "#c9a24a", "Metal", { lod = "near" })
 		box(out, "DeskLampShade", "Egg", u, FLOOR + 5.5, -120, 3, 1.2, 1.4, "#2f8f5f", "Neon", { lod = "near", t = 0.15 })
 		for k = -1, 1, 2 do
-			box(out, "OpenBook", "Block", u + k * 3.6, FLOOR + 3.45, -121.6, 1.3, 0.16, 1.7, CREAM, "SmoothPlastic", { lod = "near", rz = 0.12 })
-			box(out, "OpenBook", "Block", u + k * 3.6 + 1.25, FLOOR + 3.45, -121.6, 1.3, 0.16, 1.7, CREAM, "SmoothPlastic", { lod = "near", rz = -0.12 })
+			box(out, "OpenBook", "Block", u + k * 3.6, FLOOR + 3.45, -121.6, 1.3, 0.16, 1.7, PAPER, "SmoothPlastic", { lod = "near", rz = 0.12 })
+			box(out, "OpenBook", "Block", u + k * 3.6 + 1.25, FLOOR + 3.45, -121.6, 1.3, 0.16, 1.7, PAPER, "SmoothPlastic", { lod = "near", rz = -0.12 })
 		end
 	end
 	-- The visiting booths by the door: a counter, glass between, telephones.
@@ -309,10 +310,15 @@ function Insides.infirmary(): Out
 				box(out, "BedRail", "Block", u, FLOOR + 3.4, v + e * 5.6, 6, 0.25, 0.25, "#dfe6e6", "Metal", { lod = "near" })
 			end
 			box(out, "CurtainRail", "Block", u + 7, FLOOR + 11, v, 0.25, 0.25, 13, STEEL, "Metal", { lod = "near" })
+			for _, e in { -1, 1 } do
+				-- (Hung from the ceiling.)
+				rod(out, "RailHanger", { u + 7, FLOOR + H, v + e * 5.8 }, { u + 7, FLOOR + 11, v + e * 5.8 }, 0.22, STEEL, "Metal", { lod = "near" })
+				post(out, "RailRose", u + 7, FLOOR + H - 0.3, v + e * 5.8, 0.3, 0.9, STEEL, "Metal", { lod = "near" })
+			end
 			for q = 0, 5 do
 				box(out, "Curtain", "Block", u + 7 + (q % 2) * 0.35, FLOOR + 6.4, v + s * (1.4 + q * 0.95), 0.4, 9, 1, if q % 2 == 0 then "#bfe0d8" else "#aed4cb", "Fabric", { lod = "near" })
 			end
-			box(out, "BedChart", "Block", u, FLOOR + 3.6, v - s * 5.85, 2, 1.4, 0.12, CREAM, "SmoothPlastic", { lod = "near" })
+			box(out, "BedChart", "Block", u, FLOOR + 3.6, v - s * 5.85, 2, 1.4, 0.12, PAPER, "SmoothPlastic", { lod = "near" })
 		end
 	end
 	-- The medicine cabinet, a skeleton who's been waiting a while, scales, an eye chart.
@@ -326,7 +332,7 @@ function Insides.infirmary(): Out
 	box(out, "CabinetCross", "Block", u1 - 2.95, FLOOR + 12.4, -116, 0.1, 1.8, 0.6, "#c43f3a", "SmoothPlastic")
 	box(out, "CabinetCross", "Block", u1 - 2.95, FLOOR + 12.4, -116, 0.1, 0.6, 1.8, "#c43f3a", "SmoothPlastic")
 	for i, t in { "E", "G U L", "L S A T", "E M Y C H" } do
-		box(out, "EyeChart", "Block", -100, FLOOR + 14.4 - i * 1.7, v0 + 0.34, 7, 1.7, 0.1, "#f7f6f0", "SmoothPlastic", { lod = "near", ry = math.pi, text = t, tc = "#1d2530", ts = "none", pad = 0.04 + i * 0.05, noFrame = true, dressed = true })
+		box(out, "EyeChart", "Block", -100, FLOOR + 14.4 - i * 1.7, v0 + 0.34, 7, 1.7, 0.1, "#c9c7ba", "SmoothPlastic", { lod = "near", ry = math.pi, text = t, tc = "#1d2530", ts = "none", pad = 0.04 + i * 0.05, noFrame = true, dressed = true })
 	end
 	box(out, "ScaleBase", "Block", -74, FLOOR + 0.4, -96, 3, 0.7, 4, "#dfe6e6", "Metal")
 	post(out, "ScaleStem", -74, FLOOR + 0.7, -97.4, 6, 0.5, "#dfe6e6", "Metal")
@@ -524,7 +530,7 @@ function Insides.control(): Out
 		local v = -138 + k * 10
 		box(out, "Switchgear", "Block", u1 - 2, FLOOR + 5, v, 3, 10, 9, "#6d7f86", "Metal", { solid = true })
 		for q = 0, 1 do
-			box(out, "GearDial", "Cylinder", u1 - 3.6, FLOOR + 7.4, v - 2 + q * 4, 0.2, 2.4, 2.4, CREAM, "SmoothPlastic", { lod = "near" })
+			box(out, "GearDial", "Cylinder", u1 - 3.6, FLOOR + 7.4, v - 2 + q * 4, 0.2, 2.4, 2.4, PAPER, "SmoothPlastic", { lod = "near" })
 			box(out, "GearNeedle", "Block", u1 - 3.75, FLOOR + 7.7, v - 2 + q * 4, 0.08, 1, 0.16, "#c43f3a", "SmoothPlastic", { lod = "near", rx = (k + q) * 0.7 - 1 })
 			rod(out, "GearLever", { u1 - 3.5, FLOOR + 3, v - 2 + q * 4 }, { u1 - 4.6, FLOOR + 4.6, v - 2 + q * 4 }, 0.3, "#c43f3a", "Metal", { lod = "near" })
 		end
@@ -539,8 +545,13 @@ function Insides.control(): Out
 	end
 	box(out, "TeaPot", "Egg", 190, FLOOR + 4.1, v1 - 4.4, 1.9, 1.7, 1.6, "#3f7f9f", "SmoothPlastic", { lod = "near" })
 	rod(out, "TeaSpout", { 190.8, FLOOR + 4, v1 - 4.4 }, { 191.8, FLOOR + 4.8, v1 - 4.4 }, 0.35, "#3f7f9f", "SmoothPlastic", { lod = "near" })
+	box(out, "TeaLid", "Egg", 190, FLOOR + 4.95, v1 - 4.4, 1.1, 0.4, 1, "#356f8c", "SmoothPlastic", { lod = "near" })
+	box(out, "TeaLidKnob", "Ball", 190, FLOOR + 5.25, v1 - 4.4, 0.34, 0.34, 0.34, "#d9b23a", "Metal", { lod = "near" })
+	rod(out, "TeaHandle", { 189.2, FLOOR + 4.7, v1 - 4.4 }, { 188.4, FLOOR + 4.5, v1 - 4.4 }, 0.24, "#3f7f9f", "SmoothPlastic", { lod = "near" })
+	rod(out, "TeaHandle", { 188.4, FLOOR + 4.5, v1 - 4.4 }, { 188.5, FLOOR + 3.8, v1 - 4.4 }, 0.24, "#3f7f9f", "SmoothPlastic", { lod = "near" })
+	rod(out, "TeaHandle", { 188.5, FLOOR + 3.8, v1 - 4.4 }, { 189.25, FLOOR + 3.6, v1 - 4.4 }, 0.24, "#3f7f9f", "SmoothPlastic", { lod = "near" })
 	for k = 0, 1 do
-		post(out, "TeaCup", 186.6, FLOOR + 3.2, v1 - 5 + k * 1.6, 0.8, 0.9, CREAM, "SmoothPlastic", { lod = "near" })
+		post(out, "TeaCup", 186.6, FLOOR + 3.2, v1 - 5 + k * 1.6, 0.8, 0.9, PAPER, "SmoothPlastic", { lod = "near" })
 	end
 	return out
 end
@@ -566,11 +577,25 @@ function Insides.house(): Out
 	end
 	box(out, "WardenChair", "Block", 315, FLOOR + 2.2, 70, 3.4, 0.8, 3.8, "#8a2f34", "Leather", { solid = true })
 	post(out, "WardenChairFoot", 315, FLOOR, 70, 1.9, 1.2, "#c9a24a", "Metal", { lod = "near" })
-	box(out, "WardenChairBack", "Block", 316.4, FLOOR + 3.9, 70, 0.8, 3.4, 3.8, "#8a2f34", "Leather")
+	for k = 0, 4 do
+		local a = k / 5 * math.pi * 2
+		rod(out, "WardenChairLeg", { 315, FLOOR + 0.6, 70 }, { 315 + math.cos(a) * 1.8, FLOOR + 0.3, 70 + math.sin(a) * 1.8 }, 0.3, "#c9a24a", "Metal", { lod = "near" })
+	end
+	box(out, "WardenChairBack", "Block", 316.5, FLOOR + 4.7, 70, 0.8, 4.6, 3.8, "#8a2f34", "Leather")
+	box(out, "WardenChairHead", "Cylinder", 316.4, FLOOR + 7.1, 70, 3.9, 1, 1, "#7a282d", "Leather", { ry = HALF_PI })
+	for h = 0, 2 do
+		for q = -1, 1 do
+			box(out, "WardenChairStud", "Ball", 316.06, FLOOR + 3.6 + h * 1.2, 70 + q * 1.1, 0.24, 0.24, 0.24, "#c9a24a", "Metal", { lod = "fine" })
+		end
+	end
+	for _, s in { -1, 1 } do
+		box(out, "WardenChairArm", "Block", 315, FLOOR + 4, 70 + s * 1.95, 3, 0.4, 0.6, "#6b3f24", "Wood", { lod = "near" })
+		box(out, "WardenChairArmPost", "Block", 313.9, FLOOR + 3.2, 70 + s * 1.95, 0.4, 1.3, 0.4, "#6b3f24", "Wood", { lod = "near" })
+	end
 	post(out, "WardenLampFoot", 311, FLOOR + 3.5, 75, 1.8, 0.3, "#c9a24a", "Metal", { lod = "near" })
 	box(out, "WardenLampShade", "Egg", 311, FLOOR + 5.6, 75, 1.4, 1.2, 3, "#2f8f5f", "Neon", { t = 0.15, light = { colour = "#d8ffd0", range = 14, brightness = 0.8 } })
 	box(out, "Blotter", "Block", 310.4, FLOOR + 3.54, 70, 3, 0.08, 4.4, "#234a3c", "Fabric", { lod = "near" })
-	box(out, "WardenLetter", "Block", 310.4, FLOOR + 3.6, 69.6, 1.8, 0.06, 1.4, CREAM, "SmoothPlastic", { lod = "near", ry = 0.2 })
+	box(out, "WardenLetter", "Block", 310.4, FLOOR + 3.6, 69.6, 1.8, 0.06, 1.4, PAPER, "SmoothPlastic", { lod = "near", ry = 0.2 })
 	-- The fireplace, lit, with a clock on it.
 	for _, s in { -1, 1 } do
 		box(out, "FireJamb", "Block", 298 + s * 5, FLOOR + 3.6, v0 + 1.6, 2.4, 7.2, 3, "#8b7468", "Brick", { solid = true })
@@ -581,16 +606,41 @@ function Insides.house(): Out
 	for k = 0, 2 do
 		rod(out, "FireLog", { 295.6 + k * 1.4, FLOOR + 0.8, v0 + 1.4 }, { 297.4 + k * 1.4, FLOOR + 1.2, v0 + 2.6 }, 0.8, "#4f3524", "Wood", { lod = "near" })
 	end
-	box(out, "FireGlow", "Egg", 298, FLOOR + 1.3, v0 + 1.8, 4.6, 1.6, 1.6, "#ff9a3c", "Neon", { fire = true, light = { colour = "#ff9a4a", range = 26, brightness = 1.6 } })
+	for k, f in { { -1.5, 1.5, 0.9, "#e0561f" }, { -0.6, 2.4, 1.2, "#f0782a" }, { 0.5, 2.9, 1.3, "#e0561f" }, { 1.4, 1.8, 1, "#f0782a" }, { -0.2, 1.6, 0.8, "#ffc04a" }, { 0.9, 1.4, 0.7, "#ffc04a" } } do
+		-- (Tongues of flame, the brighter ones in front.)
+		box(out, "Flame", "Egg", 298 + f[1], FLOOR + 1.1 + f[2] / 2, v0 + (if k > 4 then 2.5 else 1.9), f[3], f[2], 0.6, f[4], "Neon", { lod = "near", t = 0.1, rz = -f[1] * 0.1 })
+	end
+	for k = 0, 6 do
+		rod(out, "FireGrate", { 295.3 + k * 0.9, FLOOR + 0.1, v0 + 3 }, { 295.3 + k * 0.9, FLOOR + 1.3, v0 + 3 }, 0.16, IRON, "Metal", { lod = "near" })
+	end
+	box(out, "FireGrateBar", "Block", 298, FLOOR + 1.35, v0 + 3, 6.2, 0.2, 0.24, IRON, "Metal", { lod = "near" })
+	box(out, "FireGlow", "Block", 298, FLOOR + 0.35, v0 + 1.8, 4.6, 0.4, 1.4, "#c9441c", "Neon", { fire = true, light = { colour = "#ff9a4a", range = 26, brightness = 1.6 } })
 	box(out, "MantelClock", "Block", 298, FLOOR + 9.2, v0 + 1.8, 2.8, 2.8, 1.4, "#5a3420", "Wood", { lod = "near" })
-	box(out, "MantelClockFace", "Cylinder", 298, FLOOR + 9.3, v0 + 2.55, 0.12, 2, 2, CREAM, "SmoothPlastic", { lod = "near", ry = HALF_PI })
+	box(out, "MantelClockFace", "Cylinder", 298, FLOOR + 9.3, v0 + 2.55, 0.12, 2, 2, PAPER, "SmoothPlastic", { lod = "near", ry = HALF_PI })
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2
+		box(out, "MantelClockHour", "Block", 298 + math.sin(a) * 0.82, FLOOR + 9.3 + math.cos(a) * 0.82, v0 + 2.63, 0.09, if k % 3 == 0 then 0.26 else 0.14, 0.05, "#1d2530", "SmoothPlastic", { lod = "fine", rz = -a })
+	end
+	box(out, "MantelClockHand", "Block", 298 + 0.2, FLOOR + 9.42, v0 + 2.66, 0.12, 0.5, 0.05, "#1d2530", "SmoothPlastic", { lod = "near", rz = -1.05 })
+	box(out, "MantelClockHand", "Block", 298, FLOOR + 9.65, v0 + 2.69, 0.09, 0.76, 0.05, "#1d2530", "SmoothPlastic", { lod = "near" })
+	box(out, "MantelClockTop", "Block", 298, FLOOR + 10.75, v0 + 1.8, 3.3, 0.3, 1.7, "#4a2c1a", "Wood", { lod = "near" })
+	for _, a in { -1, 1 } do
+		post(out, "MantelStick", 298 + a * 4.6, FLOOR + 7.75, v0 + 3.1, 1.4, 0.4, "#c9a24a", "Metal", { lod = "near" })
+		post(out, "MantelCandle", 298 + a * 4.6, FLOOR + 9.15, v0 + 3.1, 1, 0.34, PAPER, "SmoothPlastic", { lod = "near" })
+	end
 	-- The first warden's portrait (its eyes are client/Prison's: they follow you).
 	local P = Insides.PORTRAIT
 	box(out, "PortraitFrame", "Block", u1 - 0.7, P.y, P.v, 0.5, 9.4, 7.4, "#c9a24a", "Metal")
-	box(out, "PortraitCanvas", "Block", u1 - 1, P.y, P.v, 0.3, 8.2, 6.2, "#2f3a33", "Fabric")
-	box(out, "PortraitCoat", "Egg", u1 - 1.2, P.y - 3, P.v, 0.4, 4.6, 5.4, "#26313d", "Fabric")
+	box(out, "PortraitCanvas", "Block", u1 - 1, P.y, P.v, 0.3, 8.2, 6.2, "#8a7f5c", "Fabric")
+	-- (All of it inside the frame: a coat of round shoulders and a straight hem at the frame's foot.)
+	box(out, "PortraitCoat", "Block", u1 - 1.2, P.y - 3.1, P.v, 0.4, 1.9, 4.9, "#2c4257", "Fabric")
+	box(out, "PortraitShoulders", "Egg", u1 - 1.21, P.y - 2.15, P.v, 0.4, 2, 4.9, "#2c4257", "Fabric")
+	for _, s in { -1, 1 } do
+		box(out, "PortraitEpaulette", "Block", u1 - 1.4, P.y - 1.55, P.v + s * 1.6, 0.2, 0.3, 1.1, "#d9b23a", "Metal", { lod = "near", rx = s * 0.3 })
+		box(out, "PortraitCollar", "Block", u1 - 1.42, P.y - 1.25, P.v + s * 0.4, 0.2, 0.8, 0.3, "#c4b793", "Fabric", { lod = "near", rx = s * 0.5 })
+	end
 	for k = 0, 2 do
-		box(out, "PortraitButton", "Ball", u1 - 1.45, P.y - 1.8 - k * 0.8, P.v, 0.2, 0.36, 0.36, "#d9b23a", "Metal", { lod = "near" })
+		box(out, "PortraitButton", "Ball", u1 - 1.45, P.y - 2 - k * 0.75, P.v, 0.2, 0.36, 0.36, "#d9b23a", "Metal", { lod = "near" })
 	end
 	box(out, "PortraitHead", "Egg", u1 - 1.25, P.y + 0.9, P.v, 0.4, 3.4, 2.7, "#d8a888", "SmoothPlastic")
 	box(out, "PortraitCap", "Block", u1 - 1.35, P.y + 2.5, P.v, 0.4, 1, 2.9, "#26313d", "Fabric")
@@ -612,8 +662,29 @@ function Insides.house(): Out
 	end
 	shelves(out, 290, v1 - 0.8, 15, math.pi, 14)
 	shelves(out, 308, v1 - 0.8, 15, math.pi, 15)
-	post(out, "CoatStand", 283, FLOOR, 60, 8, 0.4, WOOD_D, "Wood")
-	box(out, "Coat", "Egg", 283.4, FLOOR + 5.6, 60, 1.6, 4.4, 2.4, "#26313d", "Fabric")
+	do
+		local cu, cv = 283, 60
+		post(out, "CoatStand", cu, FLOOR + 0.5, cv, 8.6, 0.4, WOOD_D, "Wood")
+		box(out, "CoatStandKnob", "Ball", cu, FLOOR + 9.3, cv, 0.7, 0.7, 0.7, "#c9a24a", "Metal", { lod = "near" })
+		for k = 0, 3 do
+			local a = k * HALF_PI + 0.4
+			local x, z = math.cos(a), math.sin(a)
+			rod(out, "CoatStandFoot", { cu, FLOOR + 1.3, cv }, { cu + x * 1.6, FLOOR + 0.2, cv + z * 1.6 }, 0.34, WOOD_D, "Wood", { lod = "near" })
+			rod(out, "CoatHook", { cu, FLOOR + 7.8, cv }, { cu + x * 1.1, FLOOR + 8.6, cv + z * 1.1 }, 0.22, "#c9a24a", "Metal", { lod = "near" })
+		end
+		-- His greatcoat, brass buttons and all, and his cap over it.
+		box(out, "CoatBody", "Block", cu + 1, FLOOR + 5, cv, 1, 4.6, 2.4, "#2c4257", "Fabric")
+		box(out, "CoatShoulders", "Egg", cu + 1, FLOOR + 7.2, cv, 1.1, 1.3, 2.8, "#2c4257", "Fabric")
+		for _, a in { -1, 1 } do
+			box(out, "CoatSleeve", "Block", cu + 1, FLOOR + 5.3, cv + a * 1.5, 0.8, 3.8, 0.7, "#26394b", "Fabric", { lod = "near", rx = -a * 0.08 })
+			box(out, "CoatCuff", "Block", cu + 1, FLOOR + 3.6, cv + a * 1.64, 0.9, 0.4, 0.8, "#d9b23a", "Fabric", { lod = "near", rx = -a * 0.08 })
+			box(out, "CoatLapel", "Block", cu + 1.54, FLOOR + 6.5, cv + a * 0.4, 0.1, 1.2, 0.4, "#1f3040", "Fabric", { lod = "near", rx = a * 0.35 })
+		end
+		for k = 0, 2 do
+			box(out, "CoatButton", "Ball", cu + 1.52, FLOOR + 5.6 - k * 0.9, cv, 0.2, 0.3, 0.3, "#d9b23a", "Metal", { lod = "fine" })
+		end
+		box(out, "CoatCap", "Egg", cu - 0.5, FLOOR + 9, cv - 0.9, 1.9, 0.9, 1.9, "#2c4257", "Fabric", { lod = "near" })
+	end
 	return out
 end
 
