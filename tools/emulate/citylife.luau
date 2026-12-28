@@ -46,6 +46,12 @@ local Metro = emu.require(RS.Shared.Metro)
 local Builder = emu.require(RS.Shared.Models.Builder)
 local Gui = require("./gui")
 
+-- (client/WorldLife asks the player's settings, as whether lights may flash.)
+local me = Instance.new("Player")
+me.Name = "Player1"
+me.UserId = 1
+game:GetService("Players").LocalPlayer = me
+
 local world = Instance.new("Folder")
 world.Name = "World"
 world:SetAttribute("Pitch", 1400)

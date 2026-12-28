@@ -298,9 +298,10 @@ Phantom.bendSpeed = bendSpeed
 
 -- How long a perfect driver takes round a path in a car of this PI, boosting all the way: the
 -- bends' limits, then flat out between (pulling up as CarFeel pulls, braking ahead of the bends).
--- Returns the distance and time at each point, and the total.
+-- Returns the distance and time at each point, the total, and how fast each point's bend can be taken.
 local BRAKE = 60 -- a little under CarFeel.BRAKE: a real driver's braking
-function Phantom.profile(path: { { number } }, pi: number): ({ number }, { number }, number)
+Phantom.BRAKE = BRAKE
+function Phantom.profile(path: { { number } }, pi: number): ({ number }, { number }, number, { number })
 	local tune = CarFeel.tune(pi)
 	local top, pull = tune.top * CarFeel.BOOST, tune.accel * CarFeel.BOOST_ACCEL
 	local n = #path
@@ -342,7 +343,7 @@ function Phantom.profile(path: { { number } }, pi: number): ({ number }, { numbe
 		local avg = math.max(1, (v[i] + v[i - 1]) / 2)
 		t[i] = t[i - 1] + (s[i] - s[i - 1]) / avg
 	end
-	return s, t, t[n]
+	return s, t, t[n], lim
 end
 
 local function route(id: number, name: string, blurb: string, line: { { number } }): Route

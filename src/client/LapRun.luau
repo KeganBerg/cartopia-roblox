@@ -3,8 +3,9 @@
 -- the player round the track; Kegan's pick, 2026-12-22): the player is put in their own car at
 -- the back of the grid on the Hub Circuit or the Cartopia Raceway, five AI drivers ahead of them.
 --   - The AI cars: drawn here only, each moved every frame to where its worked-out race has it
---     (LapRace.distAt), on its own line across the track, moving over to get past a car ahead,
---     wheels turning. Cars pass through each other in a race (client/Crashes, server/RaceGhost).
+--     (LapRace.move), on the racing line as its driver takes it, moving over to get past a car
+--     ahead or to leave the player room, leaning into it, nose down on the brakes, wheels
+--     turning. Cars pass through each other in a race (client/Crashes, server/RaceGhost).
 --   - Other players on the track are see-through ghosts to the racer, and nobody bumps them.
 --   - The race card (top-centre stack, client/RacewayHud): the countdown, what 1st wins, the laps
 --     and the grid spot; then the place, the lap, the clock and the gap to the named rival, whose
@@ -23,6 +24,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LapRace = require(Shared:WaitForChild("LapRace")) :: any
+local RivalDriver = require(Shared:WaitForChild("RivalDriver"))
 local Models = Shared:WaitForChild("Models")
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Paint = require(Models:WaitForChild("Paint")) :: any
@@ -47,8 +49,6 @@ local player = Players.LocalPlayer
 
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
 local FLIP = CFrame.Angles(0, math.pi, 0) -- car models face +Z, CFrame.lookAt -Z
-local LANE_SPEED = 6 -- studs a second an AI car moves across the track
-local CLOSE = 18 -- studs: a car this close ahead on its line gets passed
 local GHOST = 0.65 -- how see-through other players are to the racer
 
 local GOLD = Color3.fromHex("#ffd23f")
@@ -69,6 +69,7 @@ end
 
 -- ── The AI cars ─────────────────────────────────────────────────────────────────────────────
 
+-- (shared/LapRace's Racer: plan, prog, lane, way, speed, pull, hold, hl, hw; and what's drawn.)
 type Ai = {
 	car: any, -- the field's entry: slot, name, model, color, rival?
 	plan: any,
@@ -76,12 +77,16 @@ type Ai = {
 	rig: any,
 	hl: number,
 	hw: number,
-	home: number, -- its own line across the track (studs right of the middle)
-	lane: number,
+	lane: number, -- studs right of the middle
+	way: number, -- turned across the track
 	prog: number, -- studs on from the line (negative: still behind it, on the grid)
+	hold: number, -- studs dropped back behind a car in the way
 	speed: number,
+	pull: number, -- studs a second each second, braking negative
 	pivot: CFrame?,
-	lastLane: number?,
+	heading: number?, -- the last frame's
+	pitch: number,
+	roll: number,
 }
 
 local function carModel(car: any): (Model?, number, number)
@@ -135,18 +140,19 @@ local current: any = nil
 
 -- An AI car's pivot s studs on, `lane` studs right of the middle, turned `across` into a lane
 -- change: flat on the Hub Circuit and the Raceway, riding the ramps, jumps and loops of a
--- player's track (its pose).
-local function poseAt(track: any, s: number, lane: number, across: number): CFrame
+-- player's track (its pose). pitch and roll: the body's lean, nose up and to the left.
+local function poseAt(track: any, s: number, lane: number, across: number, pitch: number?, roll: number?): CFrame
+	local lean = CFrame.Angles(pitch or 0, 0, roll or 0)
 	if track.pose then
 		local feet, fwd, up = track.pose(s, lane)
 		local side = fwd:Cross(up)
 		local f = (fwd + side * across).Unit
-		return CFrame.lookAt(feet, feet + f, up) * FLIP
+		return CFrame.lookAt(feet, feet + f, up) * lean * FLIP
 	end
 	local x, z, dx, dz = track.at(s)
 	local at = Vector3.new(x - dz * lane, track.y, z + dx * lane)
 	local fx, fz = dx - dz * across, dz + dx * across
-	return CFrame.lookAt(at, at + Vector3.new(fx, 0, fz)) * FLIP
+	return CFrame.lookAt(at, at + Vector3.new(fx, 0, fz)) * lean * FLIP
 end
 
 -- Starts the race screen for a lap race Remote.race("start") answered (res.lap: the field, the
@@ -187,14 +193,13 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	folder.Name = "LapRaceCars"
 	folder.Parent = workspace
 	local ais: { Ai } = {}
-	local HOME = { -3, 3, -6, 6, 0 }
 	for i, c in spec.field do
 		local plan = plans[i]
 		local model, hl, hw = carModel(c)
-		local side = LapRace.side(track, c.slot)
-		local a: Ai = { car = c, plan = plan, model = model, rig = nil, hl = hl, hw = hw, home = HOME[i] or 0, lane = side, prog = -plan.back, speed = 0, pivot = nil, lastLane = nil }
+		local a: Ai = LapRace.racer(track, plan, hl, hw)
+		a.car, a.model, a.pitch, a.roll = c, model, 0, 0
 		if model then
-			model:PivotTo(poseAt(track, a.prog, side, 0))
+			model:PivotTo(poseAt(track, a.prog, a.lane, 0))
 			model.Name = `Racer{c.slot}`
 			a.rig = Wheels.rig(model, c.model, model:GetPivot())
 			if c.rival then
@@ -203,6 +208,12 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			model.Parent = folder
 		end
 		table.insert(ais, a)
+	end
+
+	-- The player's car's own half length and width, so the others leave it room.
+	local myHalf, myWide = 11, 4
+	if ais[1] then
+		myHalf, myWide = ais[1].hl, ais[1].hw
 	end
 
 	-- ── The maker's ghost on a player's track: their best clean lap, see-through, lap after lap ──
@@ -537,7 +548,12 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			y = Mastery.prize(f, r.mastery, y)
 		end
 		local rival = res.rival
-		if not won and rival and type(rival.pi) == "number" and rival.pi > spec.myPi then
+		-- (What would have helped most: the boost, if they hardly held it.)
+		local driven = run.driven or 0
+		if not won and driven > 10 and (run.boosted or 0) < driven * 0.15 then
+			line(if touch then "Hold BOOST on the straights to go faster." else "Hold SHIFT on the straights to go faster.", y, 14, Color3.fromHex("#c62828"), { Body = true, Name = "Hint" })
+			y += 24
+		elseif not won and rival and type(rival.pi) == "number" and rival.pi > spec.myPi then
 			line(`Your PI {spec.myPi} < their PI {rival.pi}. Upgrade your car in the Garage.`, y, 14, Color3.fromHex("#c62828"), { Body = true, Name = "Hint" })
 			y += 24
 		end
@@ -672,12 +688,13 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	local lastCount = -1
 	local lastGhost = -math.huge
 	local lastCard = 0
+	local flow = RivalDriver.clock()
 	local function step(dt: number)
 		if stopped then
 			return
 		end
 		local now = workspace:GetServerTimeNow()
-		local t = now - goAt
+		local t = flow(now - goAt, dt)
 		stepGhost(t)
 		-- Other players, see-through (and anyone who turns up later).
 		if os.clock() - lastGhost > 0.5 then
@@ -702,52 +719,15 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			myProg = -myBack
 		end
 		run.myProg = myProg
-		-- The AI cars: where their race has them, then over to their line.
+		-- The AI cars: where their race has them, round each other and round me (shared/LapRace.move).
+		LapRace.move(track, ais, if myProg then { prog = myProg, lane = myLane, speed = CarDrive.speed(), hl = myHalf, hw = myWide } else nil, t, math.min(dt, 0.1))
 		for _, a in ais do
-			local plan = a.plan
-			local d: number
-			if t <= plan.finish then
-				d = LapRace.distAt(plan, t)
-				a.speed = LapRace.speedAt(plan, t)
-			else
-				-- Over the line: a slow lap of honour out of the way, to the track's edge.
-				local endSpeed = math.max(LapRace.speedAt(plan, plan.finish - 0.1), 30) * 0.55
-				d = plan.dist + endSpeed * (t - plan.finish)
-				a.speed = endSpeed
-			end
-			a.prog = d - plan.back
-		end
-		local edge = track.half - 4
-		for _, a in ais do
-			local target = a.home
-			if t > a.plan.finish then
-				target = if a.home >= 0 then edge else -edge
-			elseif t > 0 then
-				-- A car close ahead on this line: pull out the side with more room.
-				local function avoid(prog: number, lane: number)
-					local ahead = prog - a.prog
-					if ahead > 0 and ahead < CLOSE and math.abs(lane - a.lane) < a.hw * 2 + 2 then
-						target = if lane > 0 then lane - a.hw * 2 - 3 else lane + a.hw * 2 + 3
-					end
-				end
-				for _, b in ais do
-					if b ~= a then
-						avoid(b.prog, b.lane)
-					end
-				end
-				if myProg then
-					avoid(myProg, myLane)
-				end
-			end
-			if t > 0 then
-				target = math.clamp(target, -edge, edge)
-				local move = math.clamp(target - a.lane, -LANE_SPEED * dt, LANE_SPEED * dt)
-				a.lane += move
-			end
-			-- (A little turn into a lane change.)
-			local across = if dt > 0 and a.speed > 5 then math.clamp((a.lane - (a.lastLane or a.lane)) / dt / a.speed, -0.3, 0.3) else 0
-			a.lastLane = a.lane
-			local cf = poseAt(track, a.prog, a.lane, across)
+			local at = a.prog - a.hold
+			local flat = poseAt(track, at, a.lane, a.way)
+			-- Leaning out of the bends, nose down on the brakes (as client/CarDrive leans the player's).
+			local look = flat.LookVector
+			RivalDriver.lean(a, math.atan2(look.Z, look.X), a.speed, a.pull, dt)
+			local cf = poseAt(track, at, a.lane, a.way, a.pitch, a.roll)
 			a.pivot = cf
 			local m = a.model
 			if m then
@@ -788,6 +768,10 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		if run.over then
 			return
 		end
+		run.driven = (run.driven or 0) + dt
+		if CarDrive.engine().boost then
+			run.boosted = (run.boosted or 0) + dt
+		end
 		-- The card, ten times a second.
 		if os.clock() - lastCard < 0.1 then
 			local clock = labels.Clock
@@ -800,7 +784,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		-- Places: everyone further round than me is ahead.
 		local order: { { name: string, prog: number, me: boolean?, rival: boolean?, done: boolean } } = {}
 		for _, a in ais do
-			table.insert(order, { name = a.car.name, prog = if t > a.plan.finish then math.huge - a.plan.finish else a.prog, rival = a.car.rival == true, done = t > a.plan.finish })
+			table.insert(order, { name = a.car.name, prog = if t > a.plan.finish then 1e9 - a.plan.finish else a.prog, rival = a.car.rival == true, done = t > a.plan.finish })
 		end
 		table.insert(order, { name = "You", prog = myProg or -math.huge, me = true, done = false })
 		table.sort(order, function(p: any, q: any): boolean

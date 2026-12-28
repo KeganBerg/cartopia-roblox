@@ -57,6 +57,16 @@ function RaceLock.active(): boolean
 	return next(on) ~= nil
 end
 
+-- Whether one is on whose key `is` says yes to (client/Sounds/Race: which of them get the racing music).
+function RaceLock.any(is: (string) -> boolean): boolean
+	for key in on do
+		if is(key) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Leaves every race that's on.
 function RaceLock.leave()
 	for _, fn in on do

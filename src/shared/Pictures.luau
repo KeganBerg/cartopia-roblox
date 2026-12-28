@@ -2,11 +2,14 @@
 -- Uploaded pictures as Roblox can show them. Open Cloud hands back a Decal's id for each picture
 -- tools/models/upload.mjs uploads, but a Texture or an ImageLabel needs the id of the image inside
 -- the decal. Ids already swapped at build time (tools/models/images.json) work as they are; for the
--- rest the server looks the image up (server/Pictures) and shares it as the Workspace attribute
--- Splash<id> = "rbxassetid://<image>".
+-- rest the image is the one in Shared.PictureIds, looked up once and kept in the game, and for a
+-- picture newer than that list the server looks it up (server/Pictures) and shares it as the
+-- Workspace attribute Splash<id> = "rbxassetid://<image>".
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local PictureIds = require(script.Parent:WaitForChild("PictureIds")) :: { [number]: number }
 
 local Pictures = {}
 
@@ -62,12 +65,12 @@ end
 
 -- Whether picture `id` is still being looked up (nothing shows for it yet).
 function Pictures.missing(id: number): boolean
-	return onClient and workspace:GetAttribute(`Splash{id}`) == nil
+	return onClient and PictureIds[id] == nil and workspace:GetAttribute(`Splash{id}`) == nil
 end
 
 -- The content string to show for an uploaded picture's id.
 function Pictures.content(id: number): string
-	return (workspace:GetAttribute(`Splash{id}`) :: string?) or `rbxassetid://{id}`
+	return (workspace:GetAttribute(`Splash{id}`) :: string?) or `rbxassetid://{PictureIds[id] or id}`
 end
 
 -- Shows picture `id` in inst[prop] (a Texture's Texture, an ImageLabel's Image), and swaps in the
@@ -75,7 +78,7 @@ end
 function Pictures.set(inst: Instance, prop: string, id: number)
 	local key = `Splash{id}`
 	;(inst :: any)[prop] = Pictures.content(id)
-	if workspace:GetAttribute(key) ~= nil then
+	if PictureIds[id] ~= nil or workspace:GetAttribute(key) ~= nil then
 		return
 	end
 	-- Not in yet: ask the server to hurry it (or try again if its lookup failed), and fill it in the

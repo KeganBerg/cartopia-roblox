@@ -175,7 +175,7 @@ function Club.start()
 		acc += dt
 		if acc >= 0.1 then
 			acc = 0
-			local gate = if rave or Mixer.held() or Mixer.muted() or not Mixer.settings().town.on then 0 else 1 - Mixer.under()
+			local gate = if rave or Mixer.racing() or Mixer.held() or Mixer.muted() or not Mixer.settings().town.on then 0 else 1 - Mixer.under()
 			local volume, presence = level()
 			n = volume * gate
 			Music.duck(presence * gate)
