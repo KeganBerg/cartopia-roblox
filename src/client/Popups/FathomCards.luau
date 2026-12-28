@@ -163,7 +163,7 @@ function Cards.gear(parent: Instance, n: number): () -> ()
 		Name = "FathomGear",
 		ZIndex = 42,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 240),
+		Position = UDim2.new(0.5, 0, 0, 246),
 		Size = UDim2.fromOffset(360, 112),
 		Parent = parent,
 	}, { radius = 18, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })

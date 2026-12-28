@@ -1584,6 +1584,11 @@ function Places.spots(): { { [string]: any } }
 		for _, r in Insides.ROOMS do
 			isle(r.kind, r.u, r.v, function(list: Out)
 				local room = r.make()
+				-- (Built close by. A piece with no lod is never drawn, client/Farmland: the canteen had
+				-- trays and no tables, Studio 2026-12-28.)
+				for _, p in room do
+					p.lod = p.lod or "near"
+				end
 				table.move(room, 1, #room, 1, list)
 			end, { close = 150 })
 		end
