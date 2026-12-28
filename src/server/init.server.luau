@@ -4765,17 +4765,37 @@ do
 	})
 	;(QuestHooks :: any).rolls = rolls
 	-- Goal chests and level ups give potions.
-	local PayStats = require(script.PayStats)
-	PayStats.start(function()
-		local levels: { [number]: number } = {}
-		for userId, state in towns.states do
-			levels[userId] = state.level
+	-- What players earn, by level (server/PayStats).
+	local PayStats = require(script.PayStats) :: any
+	local payStore: DataStore? = nil
+	if not RunService:IsStudio() then
+		local ok, ds = pcall(DataStoreService.GetDataStore, DataStoreService, PayStats.STORE)
+		payStore = if ok then ds else nil
+	end
+	local pay = PayStats.new({
+		sample = require(ReplicatedStorage.Shared:WaitForChild("PaySample")),
+		store = payStore,
+		skip = Admin.isAdmin,
+		clock = os.clock,
+		date = os.time,
+		warn = warn,
+	})
+	task.spawn(function()
+		while true do
+			task.wait(PayStats.STEP)
+			local levels: { [number]: number } = {}
+			for userId, state in towns.states do
+				levels[userId] = state.level
+			end
+			pay:count(levels)
 		end
-		return levels
-	end, Admin.isAdmin)
+	end)
+	game:BindToClose(function()
+		pay:keep()
+	end)
 	towns.onChange = function(userId: number, before: any, after: any)
 		-- (What it earned, for the pay by level: counting it must never stop the rest.)
-		pcall(PayStats.changed, userId, before, after)
+		pcall(pay.changed, pay, userId, before, after)
 		if not rolls:has(userId) then
 			return
 		end

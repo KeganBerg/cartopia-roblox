@@ -4,94 +4,83 @@
 -- (shared/PaySample), and adds them to one DataStore entry a day ("PayStats_v1", key "2026-12-28")
 -- every few minutes and as it shuts down. No names or ids are kept, it never touches a player's
 -- save, and admins aren't counted (they can give themselves coins). Read it with
--- tools/perf/paystats.luau.
-
-local DataStoreService = game:GetService("DataStoreService")
-local RunService = game:GetService("RunService")
-
-local PaySample = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PaySample")) :: any
+-- tools/perf/paystats.luau. init.server hands it its store and clock, so tests/paysample can run it.
 
 local PayStats = {}
+PayStats.__index = PayStats
 
 PayStats.STORE = "PayStats_v1"
-local EVERY = 300 -- seconds between saves
-local STEP = 10 -- seconds between counts of the time played
+PayStats.EVERY = 300 -- seconds between saves
+PayStats.STEP = 10 -- seconds between counts of the time played
 
-local rows: { [string]: { [string]: number } } = {}
-local paidAt: { [number]: number } = {}
-local skip: (userId: number) -> boolean = function()
-	return false
+export type Deps = {
+	sample: any, -- shared/PaySample
+	store: any?, -- the DataStore; none in Studio, where nothing is kept
+	skip: (userId: number) -> boolean, -- not counted (admins)
+	clock: () -> number, -- seconds, for lengths of time
+	date: () -> number, -- the time now, unix seconds
+	warn: (string) -> (),
+}
+
+function PayStats.new(deps: Deps)
+	return setmetatable({ deps = deps, rows = {}, paidAt = {}, last = deps.clock(), saved = deps.clock() }, PayStats)
 end
 
 -- One change to a player's town (Towns.onChange).
-function PayStats.changed(userId: number, before: any, after: any)
-	if before.coins == after.coins and before.stats == after.stats then
+function PayStats.changed(self: any, userId: number, before: any, after: any)
+	if (before.coins == after.coins and before.stats == after.stats) or self.deps.skip(userId) then
 		return
 	end
-	if skip(userId) then
-		return
-	end
-	if PaySample.change(rows, before, after) then
-		paidAt[userId] = os.clock()
+	if self.deps.sample.change(self.rows, before, after) then
+		self.paidAt[userId] = self.deps.clock()
 	end
 end
 
--- levels(): the level of every player whose town is open, by user id.
-function PayStats.start(levels: () -> { [number]: number }, isAdmin: (userId: number) -> boolean)
-	skip = isAdmin
-	local store: DataStore? = nil
-	if not RunService:IsStudio() then
-		local ok, s = pcall(DataStoreService.GetDataStore, DataStoreService, PayStats.STORE)
-		store = if ok then s else nil
-	end
-	local function keep()
-		local mine = rows
-		rows = {}
-		local ds = store
-		if not ds or next(mine) == nil then
-			return
+-- The time since the last count, for every player whose town is open (their level, by user id).
+-- Saves when it's time to.
+function PayStats.count(self: any, levels: { [number]: number })
+	local Sample = self.deps.sample
+	local now = self.deps.clock()
+	local dt = math.min(now - self.last, 60)
+	self.last = now
+	for userId, level in levels do
+		local key = Sample.key(level)
+		if key and not self.deps.skip(userId) then
+			Sample.put(self.rows, key, "seconds", dt)
+			local at = self.paidAt[userId]
+			if at and now - at < Sample.BUSY then
+				Sample.put(self.rows, key, "busy", dt)
+			end
 		end
-		local ok, err = pcall(function()
-			ds:UpdateAsync(PaySample.day(os.time()), function(old)
-				return PaySample.merge(old, mine)
-			end)
+	end
+	for userId in self.paidAt do
+		if levels[userId] == nil then
+			self.paidAt[userId] = nil
+		end
+	end
+	if now - self.saved >= PayStats.EVERY then
+		self.saved = now
+		self:keep()
+	end
+end
+
+-- Adds what's been counted to the day's. What couldn't be kept waits for the next time.
+function PayStats.keep(self: any)
+	local Sample, store = self.deps.sample, self.deps.store
+	local mine = self.rows
+	self.rows = {}
+	if not store or next(mine) == nil then
+		return
+	end
+	local ok, err = pcall(function()
+		store:UpdateAsync(Sample.day(self.deps.date()), function(old: any)
+			return Sample.merge(old, mine)
 		end)
-		if not ok then
-			-- (Kept for the next time.)
-			rows = PaySample.merge(rows, mine)
-			warn(`[Cartopia] what players earned wasn't kept: {err}`)
-		end
-	end
-	task.spawn(function()
-		local last, saved = os.clock(), os.clock()
-		while true do
-			task.wait(STEP)
-			local now = os.clock()
-			local dt = math.min(now - last, 60)
-			last = now
-			local open = levels()
-			for userId, level in open do
-				local key = PaySample.key(level)
-				if key and not skip(userId) then
-					PaySample.put(rows, key, "seconds", dt)
-					local at = paidAt[userId]
-					if at and now - at < PaySample.BUSY then
-						PaySample.put(rows, key, "busy", dt)
-					end
-				end
-			end
-			for userId in paidAt do
-				if open[userId] == nil then
-					paidAt[userId] = nil
-				end
-			end
-			if now - saved >= EVERY then
-				saved = now
-				keep()
-			end
-		end
 	end)
-	game:BindToClose(keep)
+	if not ok then
+		self.rows = Sample.merge(self.rows, mine)
+		self.deps.warn(`[Cartopia] what players earned wasn't kept: {err}`)
+	end
 end
 
 return PayStats

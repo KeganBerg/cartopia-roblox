@@ -33,4 +33,50 @@ return function(test)
 		assert(next(P.merge({ hello = 1, L2 = "x", Lx = {} }, {})) == nil)
 		assert(P.hourly(day.L8) == 12000 and P.hourly(day.L8, "jobs") == 10000 and P.hourly(day.L50) == nil)
 	end)
+
+	test("paystats: counts time and pay, saves every five minutes, keeps what a failed save couldn't", function()
+		local PayStats = require("../src/server/PayStats")
+		local t, down, saves, warned = 0, false, {}, 0
+		local pay = PayStats.new({
+			sample = P,
+			store = {
+				UpdateAsync = function(_, key, fn)
+					if down then
+						error("down")
+					end
+					saves[key] = fn(saves[key])
+				end,
+			},
+			skip = function(id)
+				return id == 9
+			end,
+			clock = function()
+				return t
+			end,
+			date = function()
+				return 1798460000
+			end,
+			warn = function()
+				warned += 1
+			end,
+		})
+		pay:changed(1, town(8, 0, 0, 0, 0), town(8, 600, 600, 1, 0))
+		pay:changed(9, town(8, 0, 0, 0, 0), town(8, 1e9, 0, 0, 0)) -- (an admin)
+		down = true
+		for _ = 1, 30 do
+			t += 10
+			pay:count({ [1] = 8, [2] = 8, [9] = 50 })
+		end
+		assert(warned == 1 and next(saves) == nil, "the failed save")
+		down = false
+		for _ = 1, 30 do
+			t += 10
+			pay:count({ [1] = 8 })
+		end
+		local day = saves[P.day(1798460000)]
+		assert(day.L8.jobs == 600 and day.L8.seconds == 900 and day.L50 == nil, "kept once, admins out")
+		assert(day.L8.busy > 100 and day.L8.busy < 200, `busy {day.L8.busy}`)
+		pay:keep()
+		assert(day.L8.jobs == 600)
+	end)
 end
