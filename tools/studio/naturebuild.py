@@ -28,6 +28,7 @@ def swap(file, old, new):
 swap("src/shared/Models/Catalog.luau", 'Catalog.SEASON = "winter"', f'Catalog.SEASON = "{season}"')
 head = "function ____exports.dayPhase(now)\n"
 swap("src/shared/Game/clock.luau", head, head + "    do return 0 end\n")
+swap("src/client/Popups/FlashWarning.luau", "if not Prefs.loaded or Prefs.get().flashHide then", "if true then")
 for side in ("server", "client"):
     shutil.copy(here / f"naturetour.{side}.luau", root / f"naturetour.{side}.luau")
 p = root / "default.project.json"

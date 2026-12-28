@@ -6,17 +6,17 @@
 --            ms), the scene's triangles and draw calls, and the frame's own CPU and GPU time.
 --   NatCam   "x,z,up,yaw,pitch" : look from there (up over the ground, yaw and pitch in degrees); ""
 --            gives the camera back
---   NatWalk  true : with NatCam set, your avatar walks back and forth through the plants 14 studs ahead
---            of the camera (and "car" leaves room for a car: get in one first), to see them lean
+--   NatWalk  "foot" or "car" : with NatCam set, your avatar walks (or drives) back and forth through
+--            the plants ahead of the camera, to see them lean and the tracks in the snow; "" stops
 --   NatStill true : the plants stop moving (client/PlantSway), to see what that costs
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Land = require(Shared:WaitForChild("Landscape"))
-local remote = game:GetService("ReplicatedStorage"):WaitForChild("NatGo")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared", 60)
+local Land = require(Shared:WaitForChild("Landscape", 30))
+local remote = game:GetService("ReplicatedStorage"):WaitForChild("NatGo", 60)
 
 -- (Two open stretches with trees and rocks, and the thickest of the forest.)
 local SPOTS = { { -5430, -2500, -43 }, { -3200, 3700, 149 }, { -1400, -3800, -97 } }
@@ -66,20 +66,51 @@ task.spawn(function()
 		swayN += 1
 	end
 end)
+local player = game:GetService("Players").LocalPlayer
+local Client = player:WaitForChild("PlayerScripts", 30):WaitForChild("Client", 30)
+local CarDrive = require(Client:WaitForChild("CarDrive", 30))
+local feel = require(Shared:WaitForChild("CarFeel", 30)).new()
+local side = 1
+workspace:GetAttributeChangedSignal("NatWalk"):Connect(function()
+	local walk = workspace:GetAttribute("NatWalk")
+	if view and (walk == "foot" or walk == "car") then
+		local at = view * CFrame.new(0, 0, if walk == "car" then -22 else -13)
+		remote:FireServer(at.X, at.Z, walk)
+	end
+end)
 RunService.Heartbeat:Connect(function()
 	local walk = workspace:GetAttribute("NatWalk")
-	local character = game:GetService("Players").LocalPlayer.Character
+	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not (walk and view and root) then
+	local human = character and character:FindFirstChildOfClass("Humanoid")
+	if not (view and root and human) or (walk ~= "foot" and walk ~= "car") then
 		return
 	end
-	local t = os.clock() * (if walk == "car" then 0.8 else 0.5)
-	local side = math.sin(t) * 16
-	local at = view * CFrame.new(side, 0, -14)
-	local y = Land.sample(at.X, at.Z).h + 3
-	local way = view.RightVector * math.sign(math.cos(t))
-	root.CFrame = CFrame.lookAt(Vector3.new(at.X, y, at.Z), Vector3.new(at.X, y, at.Z) + way)
+	local car = walk == "car"
+	local ahead, far = if car then -22 else -13, if car then 40 else 12
+	local here = view:PointToObjectSpace(root.Position)
+	if here.X * side > far then
+		side = -side
+	end
+	local to = view * Vector3.new(side * (far + 8), 0, ahead)
+	local flat = (to - root.Position) * Vector3.new(1, 0, 1)
+	if car then
+		feel.speed = 32
+		CarDrive.carriedAt(feel, flat.Unit)
+	else
+		human:MoveTo(root.Position + flat)
+	end
 end)
+
+-- So nobody takes this for the game.
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.DisplayOrder, gui.ResetOnSpawn = "TestBuild", 9999, false
+local label = Instance.new("TextLabel")
+label.AnchorPoint, label.Position, label.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8), UDim2.fromOffset(260, 34)
+label.BackgroundColor3, label.TextColor3 = Color3.fromHex("#b3261e"), Color3.new(1, 1, 1)
+label.Font, label.TextSize, label.Text = Enum.Font.BuilderSansExtraBold, 22, "TEST BUILD"
+label.Parent = gui
+gui.Parent = player:WaitForChild("PlayerGui", 30)
 
 local function stat(name)
 	local ok, v = pcall(function()

@@ -9,7 +9,8 @@ local Players = game:GetService("Players")
 local Server = game:GetService("ServerScriptService"):WaitForChild("Server")
 local Land = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Landscape"))
 
-local function go(x: number, z: number)
+-- how: nil stands them there, held still; "foot" lets them walk; "car" puts them in a car.
+local function go(x: number, z: number, how: string?)
 	local player = Players:GetPlayers()[1]
 	local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then
@@ -22,8 +23,22 @@ local function go(x: number, z: number)
 	pcall(function()
 		require(Server.Landscape).prepare(at)
 	end)
-	root.Anchored = true
+	local Drive, GetIn = require(Server.Drive), require(Server.GetIn)
+	if how ~= "car" and Drive.isDriving(player) then
+		pcall(GetIn.exit, player)
+		Drive.set(player, false)
+	end
+	root.Anchored = how == nil
 	player.Character:PivotTo(CFrame.new(at))
+	if how == "car" and not Drive.isDriving(player) then
+		for _, model in { "stallion", "miata", "baron" } do
+			local ok, why = GetIn.enter(player, nil, { model = model, color = "#e5654b", cf = CFrame.new(at - Vector3.new(0, 3, 0)) })
+			if ok then
+				break
+			end
+			warn("NAT car", model, why)
+		end
+	end
 	print("NAT at", at)
 end
 workspace:GetAttributeChangedSignal("NatAt"):Connect(function()
@@ -34,8 +49,8 @@ workspace:GetAttributeChangedSignal("NatAt"):Connect(function()
 end)
 local remote = Instance.new("RemoteEvent")
 remote.Name = "NatGo"
-remote.OnServerEvent:Connect(function(_, x, z)
-	go(x, z)
+remote.OnServerEvent:Connect(function(_, x, z, how)
+	go(x, z, how)
 end)
 remote.Parent = game:GetService("ReplicatedStorage")
 print("NAT server ready")
