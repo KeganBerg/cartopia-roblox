@@ -68,7 +68,8 @@ local SECTION_H = DOOR_H / SECTIONS
 local ROWS = { 0, 1, 2, 1, 3 } -- its windows on top, the handle at the bottom
 local STEEL = Color3.fromHex("#93a1c4")
 local LAMP_X, LAMP_Y = 418, -112 -- the lamps' glass, from the doorway's middle
-local SIGN_Y = -256 -- the sign board over the door
+local SIGN_Y = -262 -- the sign board over the door
+local FAN_X, FAN_Y = 544, -108 -- the fan in the wall
 local G = 1500 -- how hard loose things fall
 
 local WHITE = Color3.new(1, 1, 1)
@@ -131,7 +132,7 @@ end
 
 -- Fetches the show's pictures ahead of time (the Lucky Roll menu opening), so the garage is there
 -- whole on a player's first big roll instead of coming in piece by piece.
-local PICTURES = { "garagewall", "garagepanel", "garagetorn", "garageroom", "garagerails", "garagewreck", "garagespill", "garagemark", "garagedent", "garagebits", "garagecrack", "stormpuff", "glow", "spark", "bolt", "arc", "towerbeam" }
+local PICTURES = { "garagewall", "garageright", "garagetall", "garagebulbs", "garagefan", "garageguard", "garagecage", "garagerays", "garagepanel", "garagetorn", "garageroom", "garagerails", "garagewreck", "garagespill", "garagemark", "garagedent", "garagebits", "garagecrack", "stormpuff", "glow", "spark", "bolt", "arc", "towerbeam" }
 local fetched = false
 function RollShow.preload()
 	if fetched or not Pictures.onClient then
@@ -265,7 +266,32 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 		local wrecked = if blast then pic("garagewreck", garage, 4) else nil
 		-- A dent for each knock after the first, on the section it hit.
 		local dents = pics("garagedent", K - 1, garage, 4)
-		local wall = pic("garagewall", garage, 5)
+		-- Light through the windows, and whatever is in there going past them.
+		local shadow = pic("glow", garage, 2)
+		local rays = pic("garagerays", garage, 6)
+		-- (The front is drawn in two halves: a picture can only be 1024 across.)
+		local wall, wallRight = pic("garagewall", garage, 5), pic("garageright", garage, 5)
+		-- (More of it above and below, on a phone held upright.)
+		local tall = pics("garagetall", if upright() then 2 else 0, garage, 5, Vector2.new(1024, 512))
+		for i, p in tall do
+			p.ImageRectOffset = Vector2.new(0, (i - 1) * 512)
+		end
+		-- The dark round the edges of the screen, whatever its shape.
+		local dusk: { Frame } = {}
+		for i = 1, 4 do
+			local across = i <= 2
+			dusk[i] = Ui.new("Frame", { Name = "Dusk", BackgroundColor3 = Color3.fromHex("#070914"), BorderSizePixel = 0, ZIndex = 3, AnchorPoint = Vector2.new(if i == 4 then 1 else 0, if i == 2 then 1 else 0), Position = UDim2.fromScale(if i == 4 then 1 else 0, if i == 2 then 1 else 0), Size = if across then UDim2.fromScale(1, 0.26) else UDim2.fromScale(0.2, 1), Parent = s.back.Parent }, {
+				Ui.new("UIGradient", { Rotation = if across then 90 else 0, Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, if i == 1 then 0.4 elseif i == 3 then 0.12 else 1),
+					NumberSequenceKeypoint.new(if i % 2 == 1 then 0.4 else 0.6, if i == 1 then 0.78 else 0.66),
+					NumberSequenceKeypoint.new(1, if i % 2 == 1 then 1 else 0.12),
+				}) }),
+			}) :: Frame
+		end
+		-- The sign's bulbs, in two sets that take turns, and the fan.
+		local bulbs = pics("garagebulbs", 2, garage, 6)
+		local fan, guard = pic("garagefan", garage, 6), pic("garageguard", garage, 7)
+		local cages = pics("garagecage", 2, garage, 7)
 		local cracks = pics("garagecrack", if level >= 6 then 2 else 0, garage, 6)
 		local lamps: { Frame } = {}
 		for i = 1, 2 do
@@ -364,7 +390,17 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			end
 
 			sky.BackgroundTransparency = if away then smooth(seg(since, 0, 0.22)) else 1 - here
-			put(wall, 0, 0, 1280, 960, 0, here, WHITE)
+			-- (The whole front takes a little of each colour as it's knocked, and goes dark in the hush.)
+			local wash = WHITE:Lerp(pale, 0.16 * charge + 0.2 * jolt):Lerp(Color3.fromHex("#5a6284"), 0.75 * hush)
+			put(wall, -430, 0, 900, 900, 0, here, wash)
+			put(wallRight, 429.6, 0, 900, 900, 0, here, wash)
+			for i, p in tall do
+				put(p, 0, if i == 1 then -674.5 else 674.5, 900, 450, 0, here, wash)
+			end
+			for _, d in dusk do
+				d.BackgroundTransparency = 1 - here * (1 - gone) * (if away then 1 - seg(since, 0, 0.3) else 1)
+				d.Visible = not left
+			end
 			put(room, 0, 0, DOOR_W + 4, DOOR_H + 4, 0, if shut or away then 0 else 1, final:Lerp(WHITE, 0.42))
 			put(rails, 0, 0, DOOR_W, DOOR_H, 0, if shut or wrecked then 0 else 1, final:Lerp(WHITE, 0.6))
 			if wrecked then
@@ -376,11 +412,29 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			light.Visible = shut and here > 0.5
 			light.BackgroundColor3 = Color3.fromHex("#0b0e1c"):Lerp(tint:Lerp(WHITE, 0.45), lit)
 
+			-- Something in there: it goes to and fro behind the windows, and up to each spot it hits.
+			local _, towards = knock(math.min(step + (if t - knockAt(step) > 0.14 then 1 else 0), K))
+			local prowl = towards + 150 * math.sin(t * 3.1 + level)
+			put(shadow, prowl, sectionY(1) + 6, 300 + 60 * jolt, 190, 0, if shut then lit * 0.95 else 0, Color3.fromHex("#05070f"))
+			put(rays, 0, sectionY(1) + 8 + 205, DOOR_W * 1.5, 410, 0, if shut then lit * (0.3 + 0.32 * charge + 0.38 * jolt) * (1 - gasp) else 0, pale)
+			-- The sign's bulbs chase round it, faster as it builds, and all flare with a knock.
+			local turn = (t * 2.2 + 5 * charge * charge) % 1
+			local first = smooth(clamp01(0.5 + 1.6 * math.sin(turn * math.pi * 2)))
+			for i, b in bulbs do
+				local on = if i == 1 then first else 1 - first
+				local a = (if shut then lit else 1) * here * math.max(0.22 + 0.78 * on, jolt)
+				put(b, 0, SIGN_Y, 768, 134, if i == 1 then 0 else 180, a, pale:Lerp(Color3.fromHex("#fff3cf"), 0.45))
+			end
+			-- The fan: idling, then racing, then running down as it all goes quiet.
+			put(fan, FAN_X, FAN_Y, 98, 98, t * 150 + 900 * charge * charge * (gate - SHAKE_AT), here, WHITE:Lerp(tint, 0.15 + 0.25 * jolt))
+			put(guard, FAN_X, FAN_Y, 118, 118, 0, here, wash)
+
 			-- The lamps either side take each colour as it comes, flaring with the knock.
 			local lampOn = if shut then lit * (0.72 + 0.28 * jolt) else 1
 			for i, lamp in lamps do
 				lamp.BackgroundTransparency = 1 - lampOn * here
 				lamp.BackgroundColor3 = tint:Lerp(WHITE, 0.45)
+				put(cages[i], (if i == 1 then -1 else 1) * LAMP_X, LAMP_Y, 32, 84, 0, here, wash)
 				put(lampGlow[i], (if i == 1 then -1 else 1) * LAMP_X, LAMP_Y + 10, 330, 380, 0, lampOn * here * (0.42 + 0.3 * jolt), tint)
 			end
 			-- (A thin line under the door while it's shut; the whole doorway's light once it's open.)
@@ -519,8 +573,8 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				local side = if i % 2 == 1 then -1 else 1
 				local from = knockAt(math.min(K, 2 + (i + 1) // 2))
 				local k = out(seg(t, from, from + 0.3))
-				local size = (330 + 40 * i) * (0.75 + 0.25 * k)
-				put(c, side * (DOOR_W / 2 + 112), 90 + i * 30, size, size, i * 83, k * (if shut then (1 - hush * 0.85) * (0.6 + 0.4 * jolt) else 0.85 - 0.4 * settle), pale)
+				local size = (250 + 20 * i) * (0.75 + 0.25 * k)
+				put(c, side * (DOOR_W / 2 + 196), -236, size, size, i * 83, k * (if shut then (1 - hush * 0.85) * (0.6 + 0.4 * jolt) else 0.85 - 0.4 * settle), pale)
 			end
 			for i, c in clouds do
 				local ang = (i - 0.5) / #clouds * math.pi * 2 + math.sin(t * 0.2 + i) * 0.12
@@ -561,11 +615,13 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				if on then
 					-- (On the sign, which moves as we close in; then over the road, bigger, jolted on by each
 					-- colour. It changes size once, as the door goes, and never slides between sizes.)
-					local size = if away then 72 else 50
+					-- (It leaves the sign once that has gone by.)
+					local free = away and since > 0.2
+					local size = if free then 72 else 50
 					if odds.TextSize ~= size then
 						odds.TextSize = size
 					end
-					odds.Position = UDim2.fromOffset(cx, cy + SIGN_Y * (if not away then zoom elseif upright() then 1.55 else 1))
+					odds.Position = UDim2.fromOffset(cx, cy + SIGN_Y * (if not free then math.min(zoom, 1.25) elseif upright() then 1.55 else 1))
 					-- (On a log scale, so each colour adds as much as the last; there a moment before
 					-- the door goes, so the last number can be read. The words are set only when they
 					-- change, and at most 15 times a second: drawing new words is the dear part.)
