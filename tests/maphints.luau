@@ -84,11 +84,17 @@ return function(test)
 			local all = Hints.clues(progress, none)
 			assert(#all == #ids, `{id}: {#all} circles for {#ids} things`)
 			-- With the first two found, those two go and the rest stay.
-			local module = if id == "temple" then Temple elseif id == "sandglass" then Sand else Vale
-			local s = module.fresh()
-			s.have[ids[1]], s.have[ids[2]] = true, true
+			local text = nil
+			if id == "sandglass" then
+				text = `f={ids[1]},{ids[2]};g=0;w=1;c=0;r=0`
+			else
+				local module = if id == "temple" then Temple else Vale
+				local s = module.fresh()
+				s.have[ids[1]], s.have[ids[2]] = true, true
+				text = module.encode(s)
+			end
 			local left = Hints.clues(progress, function(name)
-				return if name == attr then module.encode(s) else nil
+				return if name == attr then text else nil
 			end)
 			assert(#left == #ids - 2, `{id}: {#left} left of {#ids} with two found`)
 			for _, h in left do
