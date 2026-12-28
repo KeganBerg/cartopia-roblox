@@ -43,6 +43,10 @@ Facades.ROOM = 2.8
 Facades.PROUD = Facades.ROOM + Facades.DEPTH
 local FRAME = 0.75
 local RIM = 0.45 -- the frame's rim showing round an opening
+-- How far down each side's windows stand (front, back, left, right, as client/Facades numbers them):
+-- where two buildings' sides meet in an inside corner their tops and sills cross, and level with
+-- each other they flickered.
+Facades.DROP = { 0, 0, 0.06, 0.06 }
 -- The opening in its cell, as the picture draws it (towerTex: 3..13 of 16 across, 1..6 of 8 up).
 Facades.LEFT, Facades.RIGHT = 3 / 16, 13 / 16
 Facades.BOTTOM, Facades.TOP = 1 / 8, 6 / 8
@@ -127,6 +131,12 @@ export type Face = {
 	wall: string, -- the tower's colour
 	style: Style,
 	seed: number,
+	-- How high up each end (x at its lowest, x at its highest) another building stands against it
+	-- (Facades.ends): the end piers wrap the corner only over that. None: they wrap all the way.
+	capL: number?,
+	capR: number?,
+	-- The first of its floors that shows: the ones below are behind a building as wide as it is.
+	first: number?,
 }
 
 -- A face w across and h up, of a tower coloured wall; seed tells its windows apart, style is its
@@ -135,6 +145,44 @@ function Facades.face(w: number, h: number, wall: string, seed: number, style: S
 	local nU, cu = Facades.fit(w)
 	local nV, cv = Facades.fit(h)
 	return { w = w, h = h, nU = nU, nV = nV, cu = cu, cv = cv, wall = wall, style = style or Facades.style(seed), seed = seed }
+end
+
+-- A building's body, for Facades.ends: its middle (x, z), its foot and top, its size along its own
+-- two sides and its turn.
+export type Body = { x: number, z: number, y0: number, y1: number, w: number, d: number, yaw: number }
+
+-- Works out where a face's end piers may wrap its corners (f.capL, f.capR). Shops' buildings stand
+-- wall to wall: a pier wrapped round a corner there ran PROUD studs into the next building's
+-- windows, two walls in one plane, and flickered. And which floor shows first (f.first): the ones
+-- under it are inside the building against it. at: the face's foot in its middle, and the way x
+-- runs across it (ax, az). others: the bodies near it. True if anything changed.
+function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number, az: number }, others: { Body }): boolean
+	local P = Facades.PROUD
+	-- (Out of the face is x across it turned a quarter: x across is up x out.)
+	local nx, nz = -at.az, at.ax
+	-- The highest building over a spot (across the face, half its skin's depth out), its windows'
+	-- skin counted (skin), over the face's foot.
+	local function cap(across: number, skin: number): number?
+		local px, pz = at.x + at.ax * across + nx * P / 2, at.z + at.az * across + nz * P / 2
+		local high = 0
+		for _, o in others do
+			if o.y0 <= at.y + 1 and o.y1 > at.y + 0.5 then
+				local c, s = math.cos(o.yaw), math.sin(o.yaw)
+				local dx, dz = px - o.x, pz - o.z
+				-- (In its own frame.)
+				if math.abs(dx * c - dz * s) < o.w / 2 + skin - 0.01 and math.abs(dx * s + dz * c) < o.d / 2 + skin - 0.01 then
+					high = math.max(high, o.y1 - at.y)
+				end
+			end
+		end
+		return if high > 0 then high else nil
+	end
+	local l, r = cap(-f.w / 2 - P / 2, P), cap(f.w / 2 + P / 2, P)
+	local behind = math.min(cap(-f.w / 2 + 0.5, 0) or 0, cap(0, 0) or 0, cap(f.w / 2 - 0.5, 0) or 0)
+	local first = math.min(f.nV, math.floor(behind / f.cv + 0.01))
+	local changed = l ~= f.capL or r ~= f.capR or first ~= (f.first or 0)
+	f.capL, f.capR, f.first = l, r, first
+	return changed
 end
 
 -- Chunks across and up a face.
@@ -213,12 +261,27 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 	local i0, j0 = ci * C, cj * C
 	local i1, j1 = math.min(i0 + C, f.nU) - 1, math.min(j0 + C, f.nV) - 1
 	local x0, x1, y0, y1 = Facades.rect(f, ci, cj)
+	-- (From the first floor that shows.)
+	local first = f.first or 0
+	if first > j0 then
+		if first > j1 then
+			return out
+		end
+		j0, y0 = first, first * f.cv
+	end
 	local wallM = if s.stone then "Concrete" else nil
 	local frameM = if s.metal then "Metal" else nil
 	local lining = LININGS[s.name] or LININGS.office
-	-- (The face's end piers wrap round its corner.)
-	local wrapL = if i0 == 0 then P else 0
-	local wrapR = if i1 == f.nU - 1 then P else 0
+	-- (The face's end piers wrap round its corner, over any building standing against it there.)
+	local endL, endR = i0 == 0, i1 == f.nU - 1
+	local wrapL = if endL and not f.capL then P else 0
+	local wrapR = if endR and not f.capR then P else 0
+	-- Only the wall comes out to the chunk's own edges. What's set in it (frames, glass, linings)
+	-- stops IN short of them, inside the wall: level with it they flickered, most of all along the
+	-- wall's underside over the shops.
+	local IN = 0.12
+	local gx0, gx1, gy0, gy1 = x0 + IN, x1 - IN, y0 + IN, y1 - IN
+	local gy, gh = (gy0 + gy1) / 2, gy1 - gy0
 	local function ox(i: number): (number, number)
 		local l = -f.w / 2 + i * cu
 		return l + Facades.LEFT * cu, l + Facades.RIGHT * cu
@@ -235,7 +298,7 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 	local SKIN = 0.12 -- how far a lining stands into its opening from the wall it covers
 
 	-- The glass over the whole chunk, between the rooms and the frames.
-	add({ n = "Glass", x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = R + 0.5, w = x1 - x0, h = y1 - y0, d = 0.1, c = s.glass, t = 0.42, r = 0.32 })
+	add({ n = "Glass", x = (gx0 + gx1) / 2, y = gy, z = R + 0.5, w = gx1 - gx0, h = gh, d = 0.1, c = s.glass, t = 0.42, r = 0.32 })
 
 	-- Piers: from the chunk's left edge to the first opening, between openings, to its right edge,
 	-- solid from the tower's face to the wall's front.
@@ -245,45 +308,55 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 		add({ n = "Pier", x = (a + b) / 2, y = (y0 + y1) / 2, z = P / 2, w = b - a, h = y1 - y0, d = P, c = f.wall, m = wallM })
 		-- The frame layer in front of the rooms, a rim wider into each opening it borders.
 		-- (Never past the face's corner: there it'd show through the wrapped pier's end.)
-		local fa = if i == i0 then x0 else a - RIM
-		local fb = if i == i1 + 1 then x1 else b + RIM
-		add({ n = "Frame", x = (fa + fb) / 2, y = (y0 + y1) / 2, z = R + FRAME / 2, w = fb - fa, h = y1 - y0, d = FRAME, c = s.frame, m = frameM })
+		local fa = if i == i0 then gx0 else a - RIM
+		local fb = if i == i1 + 1 then gx1 else b + RIM
+		add({ n = "Frame", x = (fa + fb) / 2, y = gy, z = R + FRAME / 2, w = fb - fa, h = gh, d = FRAME, c = s.frame, m = frameM })
 		-- The rooms' side walls: one lining down the pier's sides that face openings.
 		local la = if i == i0 then b - 0.3 else a - SKIN
 		local lb = if i == i1 + 1 then a + 0.3 else b + SKIN
-		add({ n = "RoomWall", x = (la + lb) / 2, y = (y0 + y1) / 2, z = LZ, w = lb - la, h = y1 - y0, d = LD, c = lining.wall })
+		add({ n = "RoomWall", x = (la + lb) / 2, y = gy, z = LZ, w = lb - la, h = gh, d = LD, c = lining.wall })
+	end
+	-- Where a lower building stands against an end, the corner's own piece from its roof up.
+	for _, e in { { endL, f.capL, x0 - P / 2 }, { endR, f.capR, x1 + P / 2 } } :: { { any } } do
+		local from = if e[1] and e[2] then math.max(y0, e[2]) else y1
+		if from < y1 - 0.05 then
+			add({ n = "Corner", x = e[3], y = (from + y1) / 2, z = P / 2, w = P, h = y1 - from, d = P, c = f.wall, m = wallM })
+		end
 	end
 	-- Spandrels: from the chunk's foot to the first floor's opening, between floors, to its top.
 	for j = j0, j1 + 1 do
 		local a = if j == j0 then y0 else select(2, oy(j - 1))
 		local b = if j == j1 + 1 then y1 else (oy(j))
 		add({ n = "Spandrel", x = (x0 - wrapL + x1 + wrapR) / 2, y = (a + b) / 2, z = P / 2, w = x1 - x0 + wrapL + wrapR, h = b - a, d = P, c = f.wall, m = wallM, shadow = true })
-		local fa = if j == j0 then a else a - RIM
-		local fb = if j == j1 + 1 then b else b + RIM
-		add({ n = "Frame", x = (x0 + x1) / 2, y = (fa + fb) / 2, z = R + FRAME / 2, w = x1 - x0, h = fb - fa, d = FRAME, c = s.frame, m = frameM })
+		local fa = if j == j0 then gy0 else a - RIM
+		local fb = if j == j1 + 1 then gy1 else b + RIM
+		add({ n = "Frame", x = (gx0 + gx1) / 2, y = (fa + fb) / 2, z = R + FRAME / 2, w = gx1 - gx0, h = fb - fa, d = FRAME, c = s.frame, m = frameM })
 	end
 	if low then
 		-- One floor along each row of rooms (its ends hidden in the piers).
 		for j = j0, j1 do
 			local lo = oy(j)
 			local fl = lining.floor[1 + math.floor(hash(f.seed * 7 + j, 31) * #lining.floor)]
-			add({ n = "RoomFloor", x = (x0 + x1) / 2, y = lo - 0.15 + SKIN / 2, z = LZ, w = x1 - x0, h = 0.3 + SKIN, d = LD, c = fl })
+			add({ n = "RoomFloor", x = (gx0 + gx1) / 2, y = lo - 0.15 + SKIN / 2, z = LZ, w = gx1 - gx0, h = 0.3 + SKIN, d = LD, c = fl })
 		end
 	end
 	-- A mullion down the middle of each column of windows (hidden in the spandrels between floors).
 	for i = i0, i1 do
 		local a, b = ox(i)
-		add({ n = "Mullion", x = (a + b) / 2, y = (y0 + y1) / 2, z = R + 0.45, w = 0.4, h = y1 - y0, d = 0.9, c = s.frame, m = frameM })
+		add({ n = "Mullion", x = (a + b) / 2, y = gy, z = R + 0.45, w = 0.4, h = gh, d = 0.9, c = s.frame, m = frameM })
 	end
 	for j = j0, j1 do
 		local a, b = oy(j)
 		if s.transom then
 			-- A transom a third of the way down: a fanlight over the two lower panes.
-			add({ n = "Transom", x = (x0 + x1) / 2, y = b - (b - a) * 0.3, z = R + 0.45, w = x1 - x0, h = 0.4, d = 0.9, c = s.frame, m = frameM })
+			add({ n = "Transom", x = (gx0 + gx1) / 2, y = b - (b - a) * 0.3, z = R + 0.45, w = gx1 - gx0, h = 0.4, d = 0.9, c = s.frame, m = frameM })
 		end
 		if s.sill then
-			-- A sill under the floor's windows, standing out past the wall.
-			add({ n = "Sill", x = (x0 - wrapL + x1 + wrapR) / 2, y = a - 0.35, z = (P + 0.7) / 2, w = x1 - x0 + wrapL + wrapR, h = 0.7, d = P + 0.7, c = s.sill :: string, m = "Concrete", shadow = true })
+			-- A sill under the floor's windows, standing out past the wall: a touch over the spandrel's
+			-- top, round the corner as far as out from the wall, or just short of a building beside it.
+			local sl = if not endL then x0 elseif f.capL and f.capL > a - 0.7 then gx0 else x0 - P - 0.7
+			local sr = if not endR then x1 elseif f.capR and f.capR > a - 0.7 then gx1 else x1 + P + 0.7
+			add({ n = "Sill", x = (sl + sr) / 2, y = a - 0.3, z = (P + 0.7) / 2, w = sr - sl, h = 0.7, d = P + 0.7, c = s.sill :: string, m = "Concrete", shadow = true })
 		end
 	end
 	-- The rooms, and what hangs in their windows.
@@ -309,6 +382,10 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 				-- Blinds part-way down.
 				local down = 0.25 + 0.75 * hash(f.seed + i * 5, j * 3 + 1)
 				local bh = oh * down
+				-- (Never ending level with the transom's edges: they'd flicker.)
+				if s.transom and (math.abs(bh - oh * 0.3 - 0.2) < 0.03 or math.abs(bh - oh * 0.3 + 0.2) < 0.03) then
+					bh += 0.08
+				end
 				add({ n = "Blind", x = (a + b) / 2, y = hi - bh / 2, z = R + 0.38, w = ow - 0.2, h = bh, d = 0.06, c = BLINDS[1 + math.floor(k * 97) % #BLINDS], lit = if lit then Facades.BLIND_LIT else nil, on = on })
 			elseif k < s.blinds + s.curtains then
 				-- Curtains drawn to the sides (now and then only one).
@@ -354,6 +431,9 @@ function Facades.furnish(f: Face, ci: number, cj: number, low: boolean?): { Piec
 		local a, b = l + Facades.LEFT * cu, l + Facades.RIGHT * cu
 		local ow = b - a
 		for j = j0, j1 do
+			if j < (f.first or 0) then
+				continue
+			end
 			local lo = j * cv + Facades.BOTTOM * cv
 			local oh = (Facades.TOP - Facades.BOTTOM) * cv
 			local lit = Facades.lit(f, i, j)

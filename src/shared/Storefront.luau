@@ -240,7 +240,7 @@ function Storefront.corner(out: { Piece }, l: Lot, c: { number }, floor: number,
 			return put(name, x, n, y - size / 2, size, size, size, col, mat, "fine", "Ball")
 		end
 		-- The arm's backdrop, end wall, glass, fascia and sill.
-		local back0, back1 = -pane / 2 - 0.5, (D / 2 + 0.9) - DEEP - 0.15 -- (x from the far end to the other arm's backdrop)
+		local back0, back1 = -pane / 2 - 0.5, (D / 2 + 0.9) - DEEP - 0.18 -- (x from the far end to the other arm's backdrop)
 		put("Display", (back0 + back1) / 2, DEEP + 0.1, floor, back1 - back0, TOP, 0.2, look.back, "SmoothPlastic", "near").lamp = look.glow
 		put("DisplayEnd", -pane / 2 - 0.4, DEEP / 2 + 0.05, floor, 0.4, TOP, DEEP + 0.3, wall, nil, "fine").solid = true
 		put("DisplayDeck", (back0 + D / 2 + 0.8) / 2, (DEEP + 0.15) / 2 + 0.1, floor, D / 2 + 0.8 - back0, 0.8, DEEP - 0.1, look.deck, "Fabric")
@@ -324,7 +324,7 @@ function Storefront.corner(out: { Piece }, l: Lot, c: { number }, floor: number,
 		end
 		table.insert(out, { n = "Glass", s = "Block", u = fu, y = floor + TOP / 2, v = fv, w = if alongU then pane else 0.3, h = TOP, d = if alongU then 0.3 else pane, c = GLASS, m = "Glass", t = 0.55, lod = "near", solid = true })
 		table.insert(out, { n = "Fascia", s = "Block", u = fu, y = floor + TOP + (H - TOP - 0.15) / 2, v = fv, w = if alongU then D else 0.8, h = H - TOP - 0.15, d = if alongU then 0.8 else D, c = wall, lod = "near", solid = true })
-		table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane else 0.9, h = 0.8, d = if alongU then 0.9 else pane, c = wall, lod = "fine", solid = true })
+		table.insert(out, { n = "Sill", s = "Block", u = fu, y = floor + 0.4, v = fv, w = if alongU then pane - 0.1 else 0.9, h = 0.8, d = if alongU then 0.9 else pane - 0.1, c = wall, lod = "fine", solid = true })
 		-- In the corner where the arms meet (once): the window's centrepiece, a toy car turning on a
 		-- two-tier plinth under its own spotlight.
 		if fi == 2 then
@@ -696,7 +696,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 
 	-- Partitions between this shop and the next (inside, behind the glass line).
 	for _, sd in { -1, 1 } do
-		box("Partition", sd * (W / 2 - 0.3), 0, D / 2, 0.6, H, D - 0.4, wall, wallM, { solid = true })
+		box("Partition", sd * (W / 2 - 0.3), 0, D / 2 + 0.05, 0.6, H, D - 0.5, wall, wallM, { solid = true })
 	end
 	-- Piers at the ends, standing out from the glass by pierOut; stone gets round columns.
 	for _, sd in { -1, 1 } do
@@ -716,8 +716,8 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			box("Pier", a, 0, (0.2 - pierOut) / 2 + 0.1, pierW, H, pierOut + 0.2, wall, pierM, { solid = true })
 			if style == "brick" or style == "timber" then
 				-- A stone or carved cap where the fascia meets the pier, and a plinth.
-				-- (Kept to its own shop's side of the party wall: the next shop's cap is another colour.)
-				box("PierCap", a - sd * 0.1, TOP - 0.4, -pierOut / 2, pierW + 0.1, 1, pierOut + 0.6, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
+				-- (Its back just inside the pier's, seen from in the shop. Kept to its own shop's side of the party wall: the next shop's cap is another colour.)
+				box("PierCap", a - sd * 0.1, TOP - 0.4, -pierOut / 2 - 0.03, pierW + 0.1, 1, pierOut + 0.54, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
 				box("Plinth", a - sd * 0.1, 0, -pierOut / 2, pierW + 0.1, 0.9, pierOut + 0.5, if style == "brick" then CREAM else frame, if style == "brick" then "Limestone" else "WoodPlanks", { lod = "fine" })
 			end
 		end
@@ -825,21 +825,41 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 	local front = if style == "stone" then -3 else -fasciaOut - 0.2
 	-- The lettering on the fascia, in the style's way (see Storefront.sign).
 	put({ n = "ShopSign", s = "Block", y = floor + TOP + 2.05, w = signW, h = (H - TOP) - 0.9, d = 0.3, c = sign.plate or fasciaC, m = sign.plateM, t = if sign.plate then nil else 1, text = name, font = sign.font, tc = sign.tc, ts = sign.ts, glow = sign.glow, pad = sign.pad, biz = seed }, 0, front)
+	-- An iron bracket on the pier at a, holding a hanging board (its middle at b, `wide` along the
+	-- arm): a plate on the pier's face, an arm out over the board, a strut from the plate's foot up to
+	-- the arm short of the board, two hangers. All of it under the cornice, which stands out over the
+	-- pier (a strut through it showed as two broken pieces), and under the wall of the storey above.
+	-- Returns the height of the board's top.
+	local function hangBracket(a: number, b: number, wide: number, c: string): number
+		local face = 0.1 - pierOut -- the pier's front
+		local arm, top = H - 1.2, H - 1.5
+		local tip = b - wide / 2 + 0.15
+		box("BracketPlate", a, arm - 1.35, face - 0.05, 0.6, 1.75, 0.2, c, "Metal", { lod = "fine" })
+		box("Bracket", a, arm, (face + tip) / 2, 0.25, 0.25, face - tip, c, "Metal")
+		put({ n = "BracketTip", s = "Ball", y = floor + arm + 0.125, w = 0.42, h = 0.42, d = 0.42, c = c, m = "Metal", lod = "fine" }, a, tip)
+		-- (Its foot in the plate, its head in the arm.)
+		local b0, y0, b1, y1 = face - 0.1, arm - 1.1, b + wide / 2 + 0.3, arm + 0.08
+		local rise, run = y1 - y0, b0 - b1
+		put({ n = "BracketStrut", s = "Block", y = floor + (y0 + y1) / 2, w = 0.18, h = 0.18, d = math.sqrt(rise * rise + run * run), rx = math.atan2(rise, run), c = c, m = "Metal", lod = "fine" }, a, (b0 + b1) / 2)
+		for _, e in { -1, 1 } do
+			box("BracketHanger", a, top - 0.05, b + e * wide * 0.32, 0.1, arm - top + 0.1, 0.1, c, "Metal", { lod = "fine" })
+		end
+		return top
+	end
 	if sign.blade then
 		-- A sign hung out over the sidewalk on an iron bracket, readable both ways along it.
 		local side = if hash(seed, 40) < 0.5 then -1 else 1
 		local a = side * (W / 2 - pierW / 2)
-		box("Bracket", a, H + 0.6, front - 1.6, 0.25, 0.25, 3.6, "#1b1b1b", "Metal")
-		box("Bracket", a, H - 0.6, front - 0.9, 0.2, 0.2, 2, "#1b1b1b", "Metal", { lod = "fine", rx = 0.6 })
-		put({ n = "BladeSign", s = "Block", y = floor + H - 1.3, w = 3.4, h = 3.4, d = 0.3, ry = math.pi / 2, c = sign.bladeC or "#f1e3c3", m = "Wood", text = sign.blade, font = sign.bladeFont or sign.font, tc = sign.bladeTc or "#1b1b1b", ts = "none", both = true, pad = 0.15 }, a, front - 3.2)
+		local top = hangBracket(a, front - 3.2, 3.4, "#1b1b1b")
+		put({ n = "BladeSign", s = "Block", y = floor + top - 1.7, w = 3.4, h = 3.4, d = 0.3, ry = math.pi / 2, c = sign.bladeC or "#f1e3c3", m = "Wood", text = sign.blade, font = sign.bladeFont or sign.font, tc = sign.bladeTc or "#1b1b1b", ts = "none", both = true, pad = 0.15 }, a, front - 3.2)
 	end
 	if sign.box then
 		-- A round-cornered lightbox on a bracket, lit (a diner's EAT).
 		local side = if hash(seed, 41) < 0.5 then -1 else 1
 		local a = side * (W / 2 - pierW / 2)
-		box("Bracket", a, H + 0.4, front - 1.4, 0.3, 0.3, 3, "#cfd8dc", "Metal")
-		put({ n = "SignBox", s = "Block", y = floor + H - 1.4, w = 4.2, h = 3, d = 0.6, ry = math.pi / 2, c = "#fff8e1", m = "SmoothPlastic", text = sign.box, font = "Bangers", tc = sign.boxTc or "#c62828", ts = "none", both = true, glow = true, pad = 0.12 }, a, front - 3)
-		put({ n = "SignBoxRim", s = "Block", y = floor + H - 1.4, w = 4.6, h = 3.4, d = 0.4, ry = math.pi / 2, c = sign.boxTc or "#c62828", m = "SmoothPlastic", lod = "fine" }, a, front - 3)
+		local top = hangBracket(a, front - 3, 4.6, "#cfd8dc")
+		put({ n = "SignBox", s = "Block", y = floor + top - 1.7, w = 4.2, h = 3, d = 0.6, ry = math.pi / 2, c = "#fff8e1", m = "SmoothPlastic", text = sign.box, font = "Bangers", tc = sign.boxTc or "#c62828", ts = "none", both = true, glow = true, pad = 0.12 }, a, front - 3)
+		put({ n = "SignBoxRim", s = "Block", y = floor + top - 1.7, w = 4.6, h = 3.4, d = 0.4, ry = math.pi / 2, c = sign.boxTc or "#c62828", m = "SmoothPlastic", lod = "fine" }, a, front - 3)
 	end
 	if sign.glass then
 		-- Lettering on the glass beside the door (gold leaf or white), a line under the name.
