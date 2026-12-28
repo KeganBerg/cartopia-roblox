@@ -56,6 +56,7 @@ return {
 	tunnelwalls = { id = 138003037214155 },
 	tunnelrails = { id = 110250550218520 },
 	tunnelrib = { id = 98197400748082 },
+	slat = { id = 0 },
 	galleryhall = { id = 91064868989928 },
 	gallerydawn = { id = 78189157901917 },
 	galleryarch = { id = 89372987268018 },
