@@ -523,9 +523,9 @@ function StoryRace.start()
 					-- out from beside you; this eases in as that eases out, so it's never both.)
 					local k = math.clamp(t / 3, 0, 1)
 					local off = SIDE * k * k * (3 - 2 * k)
-					local at = carCf(x + dz * off, y, z - dx * off, dx, dz, slope, rc.body)
-					car:PivotTo(at)
-					Wheels.roll(car, car:GetAttribute("WheelsOf") :: string?, at, dt)
+					car:PivotTo(carCf(x + dz * off, y, z - dx * off, dx, dz, slope, rc.body))
+					-- (The body leans over its wheels: they stay flat on the road.)
+					Wheels.roll(car, car:GetAttribute("WheelsOf") :: string?, carCf(x + dz * off, y, z - dx * off, dx, dz, slope), dt)
 				end
 			end
 			setPrompt(nil)

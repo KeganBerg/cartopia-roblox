@@ -49,7 +49,7 @@ local NO_UPGRADES = { engine = 0, turbo = 0, tires = 0, weight = 0 }
 
 -- One small icon per business, as ui/buildingIcons.ts, for a car's favourite jobs.
 local BUILDING_ICONS: { [string]: string } = {
-	academy = "🚦", arcade = "🕹️", bodyshop = "🎨", bowling = "🎳", burger = "🍔", carwash = "🫧", cinema = "🎬", club = "🪩",
+	academy = "🚦", arcade = "🕹️", bodyshop = "🎨", bowling = "🎳", burger = "🍔", carwash = "🧽", cinema = "🎬", club = "🕺",
 	coffee = "☕", diner = "🥞", donut = "🍩", firehouse = "🚒", glasstower = "🏙️", helipad = "🚁", highschool = "🏫", hospital = "🏥",
 	hq = "🏢", icecream = "🍦", junkyard = "🧲", lube = "🛢️", market = "🛒", motel = "🛏️", offices = "💼", parkade = "🅿️",
 	parts = "⚙️", pizza = "🍕", police = "🚓", school = "🎒", stadium = "🏟️", tacos = "🌮", tires = "🛞", tuner = "🔧", university = "🎓",

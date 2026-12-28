@@ -17,6 +17,7 @@ local Game = Shared:WaitForChild("Game")
 local data = require(Game.data) :: any
 local Builder = require(Shared.Models.Builder) :: any
 local Paint = require(Shared.Models.Paint) :: any
+local Catalog = require(Shared.Models.Catalog) :: any
 local Mods = require(Shared.Models.Mods) :: any
 local Panels = require(Shared.Models.Panels) :: any
 local Trim = require(Shared.Models.Trim) :: any
@@ -94,6 +95,8 @@ local function build(car: any, player: Player?): Model?
 	if not m then
 		return nil
 	end
+	-- (And its door's, for getting out of it.)
+	Builder.loadDoor(car.model)
 	-- Which car it is, for the driver's own view of it (client/CarDrive turns its wheels).
 	m:SetAttribute("Model", car.model)
 	-- (Which of the player's cars it is, however it was handed over: GetIn.driven.)
@@ -408,9 +411,12 @@ function GetIn.exit(player: Player): (CFrame?, string?)
 	end
 	-- The car's nose is the way the avatar faced.
 	local at = CFrame.lookAt(feet, feet - Vector3.new(look.X, 0, look.Z))
+	local drove = character:FindFirstChild("Car")
+	local id = drove and drove:GetAttribute("Model")
 	Drive.set(player, false)
-	-- Out on the driver's side.
-	local side = Vector3.new(-look.Z, 0, look.X).Unit
+	-- Out on the driver's side: by its door (Catalog.DOORS; a car faces +Z, so 1 is its left).
+	local door = if type(id) == "string" and type(Catalog.DOORS) == "table" then Catalog.DOORS[id] else nil
+	local side = Vector3.new(-look.Z, 0, look.X).Unit * (if door then -door.side else 1)
 	local spot = feet + side * 7
 	local outY = groundAt(spot.X, spot.Z, feet.Y, character, 3)
 	if outY then
@@ -437,6 +443,13 @@ function GetIn.start(towns: any)
 		elseif op == "exit" then
 			local at, uid = GetIn.exit(player)
 			return at ~= nil, at, uid
+		elseif op == "door" then
+			-- Walked up to a car: its door's shapes (client/CarDoor), ready for when they get in.
+			local id = type(spec) == "table" and spec.model
+			if type(id) == "string" and data.carDef(id) then
+				Builder.loadDoor(id)
+			end
+			return true
 		elseif op == "spawn" then
 			return GetIn.spawn(player, towns, spec)
 		end

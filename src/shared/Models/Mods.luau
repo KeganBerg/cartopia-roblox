@@ -188,6 +188,8 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 				if stands or redrawn then
 					-- The car's own part redrawn, not the mod's: a mod skin leaves it be (Skins).
 					p:SetAttribute("StandIn", true)
+					-- (Which one: a car's door is cut out of them, client/CarDoor.)
+					p:SetAttribute("For", stands)
 				end
 				if p:GetAttribute("Paint") and painted then
 					p.Color = painted.Color

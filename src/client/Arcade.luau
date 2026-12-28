@@ -34,7 +34,7 @@ Arcade.GAMES = {
 	{ id = "chase", name = "Getaway Chase", art = "🚓💨🚗", tip = "Near misses, nitro, lose the cop", colors = { "#3949ab", "#c62828" }, module = "Chase", icon = "🚓" },
 	{ id = "park", name = "Parking Pro", art = "🅿️🚙", tip = "Steer into the spot", colors = { "#00897b", "#1e5fbf" }, module = "Park", icon = "🅿️" },
 	{ id = "pit", name = "Pit Stop", art = "🔧🏎️", tip = "Brake, remember, go", colors = { "#c62828", "#37474f" }, module = "Pit", icon = "🔧" },
-	{ id = "wash", name = "Car Wash", art = "🧽🫧", tip = "Wash the whole line", colors = { "#29b6f6", "#3949ab" }, module = "Wash", icon = "🧽" },
+	{ id = "wash", name = "Car Wash", art = "🧽💧", tip = "Wash the whole line", colors = { "#29b6f6", "#3949ab" }, module = "Wash", icon = "🧽" },
 	{ id = "delivery", name = "Delivery Dash", art = "🍕🚗", tip = "Hot pizza, dodge traffic", colors = { "#fb8c00", "#c62828" }, module = "Delivery", icon = "🍕" },
 	{ id = "stunt", name = "Stunt Ramp", art = "🔥🚙", tip = "Flip, roll, hit the target", colors = { "#6a1b9a", "#ef6c00" }, module = "Stunt", icon = "🔥" },
 } :: { GameInfo }

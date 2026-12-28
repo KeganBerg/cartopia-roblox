@@ -54,8 +54,9 @@ local CELL = 64
 local cells: { [number]: { BasePart } } = {}
 local known: { [BasePart]: number } = {}
 
--- (Lights on vehicles: a row of parked cars took every lamp's place and left the lamp posts dark.)
-local CAR_NAMES = { "^headl", "^taill", "^lightbar", "^underglow" }
+-- (Lights on vehicles: a row of parked cars took every lamp's place and left the lamp posts dark. A boat's small red and green side
+-- lamps turned its whole hull and the pier beside it green.)
+local CAR_NAMES = { "^headl", "^taill", "^lightbar", "^underglow", "^portlight", "^starboardlight" }
 
 local function isLamp(d: Instance): boolean
 	if not d:IsA("BasePart") then

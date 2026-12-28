@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InView = require(script.Parent:WaitForChild("InView"))
 local Knocks = require(script.Parent:WaitForChild("Knocks"))
@@ -241,6 +242,10 @@ local LEGS_STAND = { { 0, 0 }, { 0, 0 } }
 
 local function poseOf(w: Who, t: number): any
 	local k = t + w.phase
+	if w.role ~= "work" and w.role ~= "play" and w.role ~= "dig" then
+		-- (On a treadmill, at a table, or stood about the shop: client/PeopleMotion.)
+		return PeopleMotion.pose(w.fig, if w.role == "run" then "jog" elseif w.sit then "sit" else "stand", k, k * 9, if w.sit then TownLife.SIT_HIP else nil)
+	end
 	local arms = {}
 	local legs = if w.sit then LEGS_SIT else LEGS_STAND
 	local look = math.sin(k * 0.45) * 0.4
@@ -261,26 +266,6 @@ local function poseOf(w: Who, t: number): any
 		end
 		look = 0
 		lean = 0.22 + dig * 0.18
-	elseif w.role == "run" then
-		local stride = k * 9
-		local swing = math.sin(stride) * 0.85
-		legs = {}
-		for i, s in { -1, 1 } do
-			legs[i] = { swing * s, math.max(0, math.cos(stride) * s) * 1.1 }
-			arms[i] = CFrame.Angles(-swing * s * 1.1, 0, 0) * CFrame.Angles(0, 0, s * 0.1)
-		end
-		look = 0
-		lean = 0.16
-	elseif w.sit then
-		-- Hands in the lap, now and then one up (a cup, a fork).
-		local lift = math.max(0, math.sin(k * 0.6)) ^ 6 * 0.9
-		arms[1] = CFrame.Angles(-0.45, 0, 0) * CFrame.Angles(0, 0, -0.1)
-		arms[2] = CFrame.Angles(-0.45 - lift, 0, 0) * CFrame.Angles(0, 0, 0.1)
-	else
-		-- Standing: arms down, a hand now and then to the shelf or the till.
-		local reach = math.max(0, math.sin(k * 0.5)) ^ 8 * 0.8
-		arms[1] = CFrame.Angles(0, 0, -0.1)
-		arms[2] = CFrame.Angles(-reach, 0, 0) * CFrame.Angles(0, 0, 0.1)
 	end
 	if w.out > 0 then
 		-- Jumping clear: both hands thrown up, coming down again after.

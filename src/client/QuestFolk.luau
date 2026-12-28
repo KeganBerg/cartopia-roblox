@@ -8,6 +8,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TownLife = require(script.Parent.TownLife) :: any
+local PeopleMotion = require(script.Parent.PeopleMotion) :: any
 local FishModels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FishModels")) :: any
 
 local QuestFolk = {}
@@ -537,7 +538,7 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 			left, right = arm(0.34, -0.72), arm(-0.34, -0.72)
 		end
 	end
-	local pose = {
+	local pose: any = {
 		hip = hip,
 		lean = 0,
 		twist = if f.look.pose == "sleep" or f.look.pose == "sit" then 0 else math.sin(ph * 0.5) * 0.03,
@@ -546,11 +547,23 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		legs = legs,
 		arms = { left, right },
 	}
+	-- Hands free and nothing else to do, they move as everyone does (client/PeopleMotion), their eyes
+	-- on you when you're near.
+	local free = not hold and not at and f.look.pose ~= "sleep" and f.look.pose ~= "sit"
+	if free then
+		local waves = f.look.pose == "wave" and (f :: any).waving and d < 60
+		local how = PeopleMotion.pose(f.fig, if stride then "walk" elseif waves then "wave" else "stand", ph, stride)
+		how.look = if d < 34 then how.look * 0.25 + look else how.look
+		how.nod += if d < 34 then nod else 0
+		pose = how
+	end
 	local list, cfs = {}, {}
 	local bones = TownLife.pose(f.fig, f.base, pose, nil, list, cfs)
+	local fores = f.fig.fores
 	for _, e in f.extras do
 		table.insert(list, e.part)
-		table.insert(cfs, bones[e.bone] * e.off)
+		-- (A bracelet or a cuff goes with the forearm.)
+		table.insert(cfs, (if fores and fores[e.bone] and e.off.Y < -0.1 * K then fores[e.bone] else bones[e.bone]) * e.off)
 	end
 	if #f.held > 0 then
 		local function hand(b: CFrame): Vector3
