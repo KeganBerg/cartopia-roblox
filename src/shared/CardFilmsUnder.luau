@@ -134,7 +134,7 @@ return function(Films: any): { [string]: () -> any }
 			},
 			more = {
 				{
-					drive = { kind = "road", path = WORKS, from = 10, time = 5, speed = { { 0, 24 }, { 60, 30 } }, grip = 1.5, power = 40, bumps = 0.07 },
+					drive = { kind = "road", path = WORKS, from = 10, time = 5, speed = { { 0, 19 }, { 60, 21 } }, grip = 1.5, power = 40, bumps = 0.07 },
 					shots = {
 						{ kind = "arm", time = 4.6, at = { -2.6, 3.6, 20 }, to = { -3.2, 4, 13 }, look = { 0, 3, 0 }, fov = 52, shake = 0.8 },
 					},
@@ -208,7 +208,7 @@ return function(Films: any): { [string]: () -> any }
 			car = "hellhound",
 			beam = "#ffb070",
 			smoke = "#5a4038",
-			drive = { kind = "road", path = PATH, from = 8, time = 11.8, speed = { { 0, 62 } }, grip = 1.8, power = 60 },
+			drive = { kind = "road", path = PATH, from = 122, time = 11.8, speed = { { 0, 62 } }, grip = 1.8, power = 60 },
 			shots = {
 				{ kind = "arm", time = 2.9, at = { 9, 3, 17 }, to = { 11, 4, 8 }, look = { 0, 2.3, 0 }, fov = 44, shake = 1 },
 				{ kind = "arm", time = 3.1, at = { -20, 3, 6 }, to = { -21, 5, -5 }, look = { 0, 2.6, 0 }, fov = 46, shake = 0.7 },
@@ -266,9 +266,9 @@ return function(Films: any): { [string]: () -> any }
 			table.insert(street, { 0, 0.4, v })
 		end
 		local STREET = CardDrive.path(street)
-		local WAY = CardDrive.path({ { 56, 0.1, 480 }, { 56, 0.1, 441 }, { 56, 2.2, 430 }, { 56, 4.2, 420 }, { 56, 6.2, 410 }, { 56, 8.1, 400 }, { 56, 8.1, 350 }, { 56, 8.1, 299 }, { 56, 6.2, 291 }, { 56, 4.2, 281 }, { 56, 2.1, 271 }, { 56, 0.1, 262 }, { 56, 0.5, 216 }, { 56, 0.5, 172 } })
+		local WAY = CardDrive.path({ { 56, 0.2, 480 }, { 56, 0.3, 442 }, { 56, 2.5, 430 }, { 56, 4.6, 420 }, { 56, 7.6, 410 }, { 56, 8.7, 402 }, { 56, 8.3, 385 }, { 56, 8.1, 350 }, { 56, 8.3, 312 }, { 56, 8.6, 299 }, { 56, 7.2, 291 }, { 56, 4.6, 281 }, { 56, 2.5, 271 }, { 56, 0.4, 260 }, { 56, 0.4, 216 }, { 56, 0.4, 172 } })
 		local ring: { { number } } = {}
-		Films.arc(ring, 0, 490, 20, -100, 420)
+		Films.arc(ring, 0, 491, 19, -100, 420)
 		local VAULT = CardDrive.path(ring)
 		return {
 			id = "sandglass",
@@ -289,9 +289,9 @@ return function(Films: any): { [string]: () -> any }
 					},
 				},
 				{
-					drive = { kind = "road", path = VAULT, from = 6, time = 4.5, speed = { { 0, 30 } }, slide = { { 0, 400, 0.6 } }, grip = 1.35, power = 40 },
+					drive = { kind = "road", path = VAULT, from = 6, time = 4.5, speed = { { 0, 24 } }, slide = { { 0, 400, 0.5 } }, grip = 1.35, power = 40 },
 					shots = {
-						{ kind = "arm", time = 4.4, at = { -13, 4, 9 }, to = { -13, 7, -2 }, look = { 0, 2.4, 0 }, fov = 50, shake = 0.7 },
+						{ kind = "arm", time = 4.4, at = { -8, 6, 15 }, to = { -9, 7, 9 }, look = { 0, 2.4, 0 }, fov = 50, shake = 0.7 },
 					},
 				},
 			},
@@ -300,15 +300,22 @@ return function(Films: any): { [string]: () -> any }
 				for _, id in { "street", "run", "vault" } do
 					local q = Films.real(list, City.PIECES[id](), nil, function(p: any): boolean
 						-- (The street's middle swept for it.)
-						return worth(p) and not (id == "street" and (string.find(p.n, "^Monument") or p.n == "Drift" and math.abs(p.u) < 15))
+						return worth(p) and not (id == "street" and (string.find(p.n, "^Monument") or p.n == "Drift" and math.abs(p.u) < 15)) and not (p.n == "GoldHeap" and math.abs(p.u) < 28 and math.abs(p.v - 494) < 26)
 					end)
 					for _, w in { STREET, WAY, VAULT } do
 						Films.sweep(q, w, 6)
 					end
 				end
+				-- (Oil lamps down the way out, so the car's never lost in it.)
+				local out: { any } = {}
+				for v = 190, 470, 28 do
+					local y = CardDrive.on(WAY, CardDrive.near(WAY, 56, v)).y + 11.4
+					box(out, "WayLamp", "Ball", 61, y, v, 1.1, 1.1, 1.1, "#ffd08a", "Neon", { lod = "near", light = { range = 34, brightness = 0.9, colour = "#ffb45e" } })
+				end
+				table.insert(list, { x = 0, y = 0, z = 0, yaw = 0, tilt = 0, pieces = out })
 				return list
 			end,
-			look = indoor("#8f7452", "#2e1f10", 80, 330),
+			look = indoor("#a88a64", "#2e1f10", 80, 330),
 		}
 	end
 

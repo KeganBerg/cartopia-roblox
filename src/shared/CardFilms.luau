@@ -254,7 +254,13 @@ end
 -- ---- Station 13: the Express Zero on the line itself -----------------------------------------------
 
 do
-	local PATH = CardDrive.path({ { 0, 0, -60 }, { 0, 0, 0 }, { 0, 0, 90 }, { 0, 0, 180 }, { 14, 0, 270 }, { 56, 0, 352 }, { 120, 0, 418 }, { 185, 0, 480 }, { 250, 0, 542 }, { 315, 0, 604 }, { 380, 0, 666 }, { 445, 0, 728 }, { 503, 0, 796 }, { 539, 0, 876 }, { 551, 0, 964 }, { 551, 0, 1062 }, { 551, 0, 1200 } })
+	local TOP = 0.88 -- the rails' top, where the tyres run
+	local PATH = CardDrive.path({ { 0, TOP, -60 }, { 0, TOP, 0 }, { 0, TOP, 90 }, { 0, TOP, 180 }, { 14, TOP, 270 }, { 56, TOP, 352 }, { 120, TOP, 418 }, { 185, TOP, 480 }, { 250, TOP, 542 }, { 315, TOP, 604 }, { 380, TOP, 666 }, { 445, TOP, 728 }, { 503, TOP, 796 }, { 539, TOP, 876 }, { 551, TOP, 964 }, { 551, TOP, 1062 }, { 551, TOP, 1200 } })
+	-- (Everything else stands on the bed the rails are laid on.)
+	local function at(path: any, s: number, tilt: number?): Section
+		local p, t = CardDrive.on(path, s)
+		return { x = p.x, y = p.y - TOP, z = p.z, yaw = math.atan2(t.x, t.z), tilt = tilt or 0, pieces = {} }
+	end
 	local HALL0, HALL1 = 500, 852 -- the station, between two tunnels
 	local BANK = { { 200, 0 }, { 290, 0.085 }, { 420, 0.085 }, { 490, 0 }, { 850, 0 }, { 900, -0.085 }, { 1060, -0.085 }, { 1130, 0 } }
 	local HALF, SIDE, CROWN = 14, 11, 19
@@ -263,12 +269,12 @@ do
 	local WARM, BRASS, IRON = "#ffd9a0", "#b18b45", "#3a4143"
 	local BED = "#4a463f"
 
-	local function rails(out: Out, len: number, u: number?)
+	local function rails(out: Out, len: number, u: number?, bare: boolean?)
 		local c = u or 0
 		for k = 0, math.floor(len / 4) - 1 do
 			box(out, "Sleeper", "Block", c, 0.12, -len / 2 + 2 + k * 4, 11.4, 0.5, 1.3, "#4d3b2b", "Wood", near)
 		end
-		for _, s in { -1, 1 } do
+		for _, s in if bare then {} else { -1, 1 } do
 			box(out, "Rail", "Block", c + s * 4.1, 0.62, 0, 0.42, 0.55, len + 0.1, "#a3abae", "Metal", near)
 			box(out, "RailFoot", "Block", c + s * 4.1, 0.4, 0, 0.95, 0.14, len + 0.1, "#6b4a35", "CorrodedMetal", near)
 		end
@@ -288,7 +294,17 @@ do
 			local out = q.pieces
 			box(out, "TunnelBed", "Block", 0, -2, 0, HALF * 2 + 8, 4, len + 1, BED, "Pebble", near)
 			R.bore(out, -len / 2 - 0.4, len / 2 + 0.4, HALF, SIDE, CROWN, false)
-			rails(out, len)
+			rails(out, len, 0, true)
+			-- (The rails themselves in short lengths, so they follow a bend instead of cutting it.)
+			for j = 0, 3 do
+				local v = from + (k + (j + 0.5) / 4) * len
+				local w = at(PATH, v, CardDrive.read(BANK, v))
+				for _, e in { -1, 1 } do
+					box(w.pieces, "Rail", "Block", e * 4.1, 0.62, 0, 0.42, 0.55, len / 4 + 0.16, "#a3abae", "Metal", near)
+					box(w.pieces, "RailFoot", "Block", e * 4.1, 0.4, 0, 0.95, 0.14, len / 4 + 0.16, "#6b4a35", "CorrodedMetal", near)
+				end
+				table.insert(list, w)
+			end
 			if k % 2 == 0 then
 				R.ring(out, 0, HALF, SIDE, CROWN, "#3d4a45")
 				lamp(out, if k % 4 == 0 then HALF - 1.2 else -HALF + 1.2, 10, len / 2, 30, 1)
@@ -409,7 +425,7 @@ do
 		drive = {
 			kind = "rail",
 			path = PATH,
-			from = 10,
+			from = 14,
 			time = 11.4,
 			speed = { { 0, 96 }, { 520, 98 }, { 780, 90 }, { 1080, 104 } },
 			bank = BANK,
@@ -424,9 +440,15 @@ do
 		},
 		set = function()
 			local list: { Section } = {}
-			tunnel(list, 60, HALL0)
+			tunnel(list, 4, HALL0)
 			station(list)
 			tunnel(list, HALL1, PATH.len - 6)
+			-- (Dark at both far ends, never the sky.)
+			for _, s in { 2, PATH.len - 4 } do
+				local q = at(PATH, s)
+				box(q.pieces, "FarWall", "Block", 0, 9, 0, 44, 34, 1, "#050708", "SmoothPlastic", near)
+				table.insert(list, q)
+			end
 			return list
 		end,
 		look = {
@@ -741,7 +763,7 @@ do
 		},
 		shots = {
 			{ kind = "arm", time = 2.7, at = { 9, 8, -26 }, to = { -5, 7, -21 }, look = { 0, 1.6, 8 }, fov = 42, shake = 1 },
-			{ kind = "stand", time = 2.6, s = 826, at = { -13, 3.5, 0 }, look = { 0, 1.5, 0 }, fov = 30, fov2 = 42, shake = 0.6 },
+			{ kind = "stand", time = 2.6, s = 880, at = { -24, 7, 0 }, look = { 0, 1.5, 0 }, fov = 24, fov2 = 34, shake = 0.6 },
 			{ kind = "arm", time = 2.4, at = { -2, 14, -26 }, to = { -9, 18, -2 }, look = { 0, 1.5, 1 }, fov = 40, shake = 1, heel = 0.4 },
 			{ kind = "arm", time = 2.2, at = { 13, 4, -21 }, to = { 15, 4, -14 }, look = { 0, 1.6, 2 }, fov = 40, shake = 1 },
 			{ kind = "arm", time = 2.6, at = { 5, 5, -22 }, to = { 8, 5, -36 }, look = { 0, 1.8, 6 }, fov = 38, shake = 0.9 },

@@ -71,13 +71,13 @@ return function(Films: any): { [string]: () -> any }
 		local Museum = shared("Museum")
 		local P = Museum.P + 0.35
 		local ring: { { number } } = {}
-		Films.arc(ring, 0, -6, 20, 95, 400, P)
+		Films.arc(ring, 0, -5, 14.5, 95, 480, P)
 		local HALL = CardDrive.path(ring)
 		local pts: { { number } } = {}
 		for v = -30, 80, 10 do
 			table.insert(pts, { 0, P, v })
 		end
-		for _, q in { { 0, P - 0.9, 85 }, { 0, 1.6, 91 }, { -2, 0.5, 96 }, { -8, 0.4, 106 }, { -18, 0.4, 119 }, { -26, 0.4, 134 }, { -27, 0.4, 150 }, { -21, 0.4, 168 }, { -10, 0.4, 186 }, { 6, 0.4, 202 }, { 28, 0.4, 212 }, { 60, 0.4, 216 }, { 100, 0.4, 216 }, { 150, 0.4, 216 } } do
+		for _, q in { { 0, 4, 85 }, { 0, 2.8, 91 }, { 0, 1.6, 97 }, { -2, 0.5, 103 }, { -9, 0.4, 112 }, { -18, 0.4, 122 }, { -25, 0.4, 135 }, { -27, 0.4, 150 }, { -21, 0.4, 168 }, { -10, 0.4, 186 }, { 6, 0.4, 202 }, { 28, 0.4, 212 }, { 60, 0.4, 216 }, { 100, 0.4, 216 }, { 150, 0.4, 216 } } do
 			table.insert(pts, q)
 		end
 		local AWAY = CardDrive.path(pts)
@@ -86,9 +86,9 @@ return function(Films: any): { [string]: () -> any }
 			car = "nightglass",
 			beam = "#dfeaff",
 			smoke = "#c8d0e6",
-			drive = { kind = "road", path = HALL, from = 6, time = 4.2, speed = { { 0, 27 } }, slide = { { 0, 300, 0.55 } }, grip = 1.35, power = 40 },
+			drive = { kind = "road", path = HALL, from = 6, time = 4.2, speed = { { 0, 18 } }, slide = { { 0, 300, 0.5 } }, grip = 1.35, power = 40 },
 			shots = {
-				{ kind = "arm", time = 4, at = { -12, 3, 9 }, to = { -12, 5, -4 }, look = { 0, 2.3, 0 }, fov = 50, shake = 0.8 },
+				{ kind = "arm", time = 4, at = { 13, 3.4, 9 }, to = { 14, 5, -3 }, look = { 0, 2.3, 0 }, fov = 50, shake = 0.8 },
 			},
 			more = {
 				{
@@ -103,8 +103,12 @@ return function(Films: any): { [string]: () -> any }
 			set = function()
 				local list = {}
 				local q = Films.real(list, Museum.pieces(), nil, function(p: any): boolean
+					-- (Four busts stand where it goes round.)
+					if math.abs(math.abs(p.u) - 22) < 3.5 and (math.abs(p.v - 12) < 3.5 or math.abs(p.v + 22) < 3.5) and p.y > 4.2 and p.y < 24 then
+						return false
+					end
 					local door = math.abs(p.u) < 9 and p.v > 24 and p.v < 72 and p.h > 4 and p.h < 16
-					return worth(p) and not door and not string.find(p.n, "Rope") and p.n ~= "Desk" and p.tier ~= "faronly"
+					return worth(p) and not door and not string.find(p.n, "Rope") and p.n ~= "Tape" and p.n ~= "TapePost" and p.n ~= "Desk" and p.tier ~= "faronly"
 				end)
 				Films.sweep(q, HALL, 6)
 				Films.sweep(q, AWAY, 6)
@@ -165,9 +169,9 @@ return function(Films: any): { [string]: () -> any }
 			id = "midnight",
 			car = "nightrunner",
 			beam = "#fff0cc",
-			drive = { kind = "road", path = PATH, from = 30, time = 11.6, speed = { { 0, 58 }, { 300, 62 } }, line = { { 0, 0 }, { 220, 0 }, { 280, 4 }, { 350, -4 }, { 430, 4.5 }, { 520, -3 }, { 600, 0 } }, grip = 1.5, power = 50, bumps = 0.02 },
+			drive = { kind = "road", path = PATH, from = 30, time = 11.6, speed = { { 0, 55 } }, line = { { 0, 0 }, { 220, 0 }, { 280, 4 }, { 350, -4 }, { 430, 4.5 }, { 520, -3 }, { 600, 0 } }, grip = 1.5, power = 50, bumps = 0.02 },
 			shots = {
-				{ kind = "stand", time = 2.7, s = 176, at = { -10, 2.4, 0 }, look = { 0, 2.4, 0 }, fov = 20, fov2 = 44, shake = 0.5 },
+				{ kind = "stand", time = 2.7, s = 150, at = { -8.5, 2.4, 0 }, look = { 0, 2.4, 0 }, fov = 20, fov2 = 44, shake = 0.5 },
 				{ kind = "arm", time = 2.8, at = { 3, 6, -23 }, to = { -3, 5, -18 }, look = { 0, 2.6, 8 }, fov = 46, shake = 1 },
 				{ kind = "arm", time = 3, at = { 6, 3, 17 }, to = { 7.5, 3, 8 }, look = { 0, 2.3, 0 }, fov = 48, shake = 1 },
 				{ kind = "arm", time = 2.9, at = { -7, 4, 13 }, to = { -7.5, 6, -10 }, look = { 0, 2.3, 0 }, fov = 54, shake = 0.9 },
@@ -197,19 +201,25 @@ return function(Films: any): { [string]: () -> any }
 				end
 				for k = 0, 27 do
 					local o = (k - 13.5) * 26
+					o += if math.abs(o) < 34 then 0 elseif o > 0 then 26 else -26
 					local side = math.abs(o) < 34
-					local x, z = at(40 + 30 * hash(k, 3) + (if side then 26 else 0), o)
-					box(out, "Mountain", "Block", x, if side then 78 else 34, z, 48, if side then 90 else 90 + 70 * hash(k, 5), 80, if k % 2 == 0 then "#4d525c" else "#565b66", "Rock", { lod = "near", ry = yaw + (hash(k, 7) - 0.5) * (if side then 0.2 else 0.9) })
+					local x, z = at((if side then 70 else 40) + 30 * hash(k, 3), o)
+					box(out, "Mountain", "Block", x, if side then 92 else 34, z, 48, if side then 90 else 90 + 70 * hash(k, 5), 80, if k % 2 == 0 then "#4d525c" else "#565b66", "Rock", { lod = "near", ry = yaw + (hash(k, 7) - 0.5) * (if side then 0.2 else 0.9) })
 				end
 				for k = 0, 33 do
 					local e = if k % 2 == 0 then 1 else -1
 					local x, z = at(-20 - hash(k, 13) * 210, e * (30 + hash(k, 15) * 110))
 					box(out, "Tree", "Model", x, -0.8, z, 1, 1, 1, "#3c5a3a", nil, { tree = "pine", sc = 1.3 + 0.9 * hash(k, 9), ry = k, lod = "both", season = "summer" })
 				end
+				-- (Its own sodium lamps, closer than the road's old ones, so the car's never lost.)
+				for s = 14, 566, 34 do
+					local x, z = at(s, 0)
+					box(out, "Sodium", "Block", x, 17.4, z, 2.2, 0.5, 5, "#ffc46b", "Neon", { lod = "near", ry = yaw, light = { range = 46, brightness = 1.1, colour = "#ffa53e" } })
+				end
 				table.insert(list, section(out))
 				return list
 			end,
-			look = indoor("#6b6a78", "#14141f", 90, 420, { exposure = 0.05 }),
+			look = indoor("#7f7a8c", "#14141f", 110, 460, { exposure = 0.05 }),
 		}
 	end
 
@@ -229,7 +239,7 @@ return function(Films: any): { [string]: () -> any }
 			drive = { kind = "road", path = PATH, from = 40, time = 11.8, speed = { { 0, 104 } }, line = { { 0, -7 }, { 260, -7 }, { 420, 7 }, { 700, 7 }, { 860, -7 }, { 1200, 0 } }, grip = 1.7, power = 60 },
 			shots = {
 				{ kind = "stand", time = 2.6, s = 250, at = { 12, 2.2, 0 }, look = { 0, 2.4, 0 }, fov = 16, fov2 = 40, shake = 0.5 },
-				{ kind = "arm", time = 3.2, at = { 13, 3, 15 }, to = { 14, 4.4, -4 }, look = { 0, 2.3, 0 }, fov = 44, shake = 1 },
+				{ kind = "arm", time = 3.2, at = { 11, 3, 16 }, to = { 11, 4.4, -2 }, look = { 0, 2.3, 0 }, fov = 44, shake = 1 },
 				{ kind = "arm", time = 2.9, at = { -3, 6, -24 }, to = { 3, 4.6, -19 }, look = { 0, 3.4, 8 }, fov = 46, shake = 1.1 },
 				{ kind = "arm", time = 2.9, at = { -9, 2.4, 17 }, to = { -9, 3, 9 }, look = { 0, 2.4, 0 }, fov = 44, shake = 1.1 },
 			},
@@ -300,9 +310,9 @@ return function(Films: any): { [string]: () -> any }
 		local LAP = CardDrive.path(lap)
 		local up: { { number } } = {}
 		for k = 0, 16 do
-			local an = math.rad(-60 + k * 24)
-			local r = 62 + k * 3
-			table.insert(up, { math.cos(an) * r, 7 + k * k * 0.55, math.sin(an) * r })
+			local an = math.rad(-60 + k * 11)
+			local r = 140 + k * 6
+			table.insert(up, { math.cos(an) * r, 9 + k * 2.6 + k * k * 0.3, math.sin(an) * r })
 		end
 		local FLY = CardDrive.path(up)
 		return {
@@ -318,10 +328,10 @@ return function(Films: any): { [string]: () -> any }
 			},
 			more = {
 				{
-					drive = { kind = "air", path = FLY, from = 20, time = 6.2, speed = { { 0, 62 }, { 200, 78 }, { 400, 96 } }, power = 60 },
+					drive = { kind = "air", path = FLY, from = 20, time = 6.2, speed = { { 0, 54 }, { 200, 62 }, { 400, 76 } }, power = 60 },
 					shots = {
-						{ kind = "arm", time = 2.9, at = { -16, 3, 13 }, to = { -18, 1, 0 }, look = { 0, 2, 0 }, fov = 46, shake = 0.8 },
-						{ kind = "arm", time = 3.1, at = { 6, 9, -26 }, to = { -4, 11, -22 }, look = { 0, 0, 8 }, fov = 52, shake = 0.8 },
+						{ kind = "arm", time = 2.9, at = { -15, 6, 14 }, to = { -18, 7, 0 }, look = { 0, 2, 0 }, fov = 46, shake = 0.8, heel = 0.15 },
+						{ kind = "arm", time = 3.1, at = { 5, 7, -25 }, to = { -3, 6, -22 }, look = { 0, 2.5, 8 }, fov = 52, shake = 0.8, heel = 0.3 },
 					},
 				},
 			},
@@ -329,7 +339,7 @@ return function(Films: any): { [string]: () -> any }
 				local out: { any } = {}
 				local function clear(x: number, z: number): boolean
 					local r = math.sqrt(x * x + z * z)
-					if r < 76 and r > 40 or r < 26 then
+					if r < 78 and r > 40 or r < 26 then
 						return true
 					end
 					for k = 0, 5 do
@@ -340,7 +350,7 @@ return function(Films: any): { [string]: () -> any }
 					end
 					local _, s = nil, CardDrive.near(LAP, x, z)
 					local p = CardDrive.on(LAP, s)
-					return (p.x - x) ^ 2 + (p.z - z) ^ 2 < 10 * 10
+					return (p.x - x) ^ 2 + (p.z - z) ^ 2 < 21 * 21
 				end
 				box(out, "Field", "Block", 0, -2, 0, 1400, 4, 1400, "#8a7038", "Grass", near)
 				-- The wheat, standing in its drills all round what's been pressed flat.
@@ -352,7 +362,7 @@ return function(Films: any): { [string]: () -> any }
 							from = z
 						elseif (not free or z - (from or z) >= 60) and from then
 							local n = math.floor(x + (from :: number))
-							box(out, "Wheat", "Block", x, 1.5, ((from :: number) + z) / 2, 5.2, 3.2 + 0.5 * hash(n, 3), z - (from :: number), if n % 3 == 0 then "#c9a24a" elseif n % 3 == 1 then "#d6b05a" else "#bd9540", "Grass", near)
+							box(out, "Wheat", "Block", x, 1.5, ((from :: number) + z) / 2, 6.7, 3.2 + 0.5 * hash(n, 3), z - (from :: number), if n % 3 == 0 then "#c9a24a" elseif n % 3 == 1 then "#d6b05a" else "#bd9540", "Grass", near)
 							from = if free then z else nil
 						end
 					end
@@ -374,7 +384,7 @@ return function(Films: any): { [string]: () -> any }
 				end
 				for k = 0, 7 do
 					local an = k / 8 * math.pi * 2
-					box(out, "GlowLamp", "Ball", math.cos(an) * 58, 0.6, math.sin(an) * 58, 0.6, 0.6, 0.6, "#8ff0ff", "Neon", { lod = "near", t = 1, light = { range = 40, brightness = 1.2, colour = "#7fe6ff" } })
+					box(out, "GlowLamp", "Ball", math.cos(an) * 42, 0.6, math.sin(an) * 42, 0.6, 0.6, 0.6, "#8ff0ff", "Neon", { lod = "near", t = 1, light = { range = 40, brightness = 1.2, colour = "#7fe6ff" } })
 				end
 				-- A farm's lit windows, trees and hills round the field, a big sky over it.
 				for k = 0, 44 do
@@ -528,6 +538,11 @@ return function(Films: any): { [string]: () -> any }
 				end)
 				for _, q in list do
 					Films.sweep(q, PATH, 7)
+					for i = #q.pieces, 1, -1 do
+						if q.pieces[i].n == "RoadDeck" then
+							table.remove(q.pieces, i)
+						end
+					end
 				end
 				local out: { any } = {}
 				box(out, "Yard", "Block", 0, -2.05, 0, 470, 4, 424, "#7d7f80", "Concrete", near)
@@ -555,8 +570,8 @@ return function(Films: any): { [string]: () -> any }
 	function OUT.cityKey()
 		local Land, Town = shared("Landscape"), shared("Downtown")
 		local L = Land.CITY_LINES
-		local X, Y, Z = L[2], Land.CITY_Y, L[2] -- the crossing at the square's far corner
-		local W = L[1] - L[2]
+		local X, Y, Z = L[3], Land.CITY_Y, L[4] -- two crossings in the thick of it
+		local W = L[3] - L[4]
 		local R = 24
 		local pts: { { number } } = {}
 		for x = -250, -R - 12, 22 do
@@ -594,8 +609,10 @@ return function(Films: any): { [string]: () -> any }
 				local out: { any } = {}
 				for i, s in Town.spots(Land, "summer") do
 					local x, z = s.x - X, s.z - Z
-					if x > -330 and x < 330 and z > -130 and z < 330 then
-						Films.sweep(Films.real(list, s.pieces, { x = x, y = s.y - Y, z = z, yaw = s.yaw or 0 }, worth), PATH, 5.6)
+					if x > -330 and x < 330 and z > -230 and z < 430 then
+						Films.sweep(Films.real(list, s.pieces, { x = x, y = s.y - Y, z = z, yaw = s.yaw or 0 }, function(p: any): boolean
+							return worth(p) and p.n ~= "Centre" and not string.find(p.n, "Zebra")
+						end), PATH, 5.6)
 					end
 				end
 				box(out, "Streets", "Block", 0, -2, 60, 1200, 4, 1200, "#4a4c55", "Asphalt", near)
@@ -612,7 +629,7 @@ return function(Films: any): { [string]: () -> any }
 			end,
 			look = {
 				phase = 0.27,
-				ambient = "#84749c",
+				ambient = "#a390b8",
 				ground = "#55485c",
 				hemi = 3,
 				sun = "#ff9c66",
@@ -623,7 +640,7 @@ return function(Films: any): { [string]: () -> any }
 				fog = "#a5748a",
 				fogStart = 200,
 				fogEnd = 1100,
-				exposure = 0.05,
+				exposure = 0.2,
 				saturation = 0.1,
 				contrast = 0.1,
 			},

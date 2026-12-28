@@ -60,7 +60,7 @@ return function(Films: any): { [string]: () -> any }
 		local Cave = shared("IceCave")
 		local pts: { { number } } = { { -172, 0, 17 }, { -140, 0, 13 }, { -107, 0, 9 }, { -76, 0, 9 }, { -54, 0, 15 }, { -28, 0, 25 } }
 		Films.arc(pts, 0, 0, 30, 78, -190)
-		for _, q in { { -30, 0, 26 }, { -26, 0, 46 }, { -26, 0, 66 }, { -31, 0, 84 }, { -38, 0, 104 } } do
+		for _, q in { { -30, 0, 26 }, { -26, 0, 46 }, { -26, 0, 66 }, { -31, 0, 84 }, { -38, 0, 104 }, { -46, 0, 125 }, { -53, 0, 145 } } do
 			table.insert(pts, q)
 		end
 		for i, q in pts do
@@ -82,7 +82,7 @@ return function(Films: any): { [string]: () -> any }
 			set = function()
 				local list = {}
 				local q = Films.real(list, Cave.pieces(), nil, function(p: any): boolean
-					return worth(p) and not ((p.n == "Icicle" or p.n == "Tip") and p.h > 9)
+					return worth(p) and not ((p.n == "Icicle" or p.n == "Tip") and ((p.h or 0) > 9 or (p.v or 0) > 40))
 				end, -893, -20, -4360)
 				Films.sweep(q, PATH, 8.5)
 				return list
