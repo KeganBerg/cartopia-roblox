@@ -100,6 +100,9 @@ const PACK_TRIS = 60000
 const DENSE = 400
 const KEEP = 0.4
 const ERROR = 0.004
+// The cars standing about in a building or a scene (showrooms, driveways, scrapyards) are scenery:
+// their densest meshes (over LEAN.dense triangles) are drawn with fewer.
+const LEAN = { dense: 2500, keep: 0.2, error: 0.012 }
 // Cars are looked at up close, and their lamps, badges and pillars have to stay round: each separate
 // shape in a car's mesh is simplified on its own, to within CAR.own of its own size (CAR.most web
 // units at most), and none bigger than CAR.bit keeps less than CAR.keep of its triangles.
@@ -410,10 +413,12 @@ function eachShape(tris, P) {
   return out
 }
 
+const isScenery = (model) => model.kind === 'building' || /^(landmark|rescue):/.test(model.id) && model.id !== 'rescue:truck'
+
 // Welds vertices that share a position and normal, drops unused ones, and simplifies dense
 // meshes (unless keep: the far land's terrain, cut up by colour into loose facets that
 // simplifying would punch holes in). Returns positions, normals and indices.
-function cleanMesh(pos, nrm, idx, keep = false, car = false) {
+function cleanMesh(pos, nrm, idx, keep = false, car = false, scenery = false) {
   const map = new Map()
   const P = []
   const N = []
@@ -438,7 +443,8 @@ function cleanMesh(pos, nrm, idx, keep = false, car = false) {
   let out = tris
   if (car && !keep) out = eachShape(tris, P)
   else if (tris.length / 3 > DENSE && !keep) {
-    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(tris), new Float32Array(P), 3, Math.max(DENSE * 3, Math.floor((tris.length * KEEP) / 3) * 3), ERROR, [])
+    const lean = scenery && tris.length / 3 > LEAN.dense
+    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(tris), new Float32Array(P), 3, Math.max(DENSE * 3, Math.floor((tris.length * (lean ? LEAN.keep : KEEP)) / 3) * 3), lean ? LEAN.error : ERROR, [])
     out = Array.from(simple)
   }
   // Compact to the vertices still used.
@@ -761,7 +767,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'), model.kind === 'car')
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'), model.kind === 'car', isScenery(model))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -783,7 +789,7 @@ export function convert(data) {
           for (let v = 0; v < pos.length; v += 3) for (let k = 0; k < 3; k++) pos[v + k] -= b.c[k]
           const flip = T?.mirrored
           const idx = flip ? m.idx.map((_, j, a) => a[j - (j % 3) + [0, 2, 1][j % 3]]) : m.idx
-          const baked = cleanMesh(pos, null, idx, false, model.kind === 'car')
+          const baked = cleanMesh(pos, null, idx, false, model.kind === 'car', isScenery(model))
           baked.size = b.s
           const key = keep(baked, packOwner)
           add('m', b.c, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], b.s, key)

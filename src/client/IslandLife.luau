@@ -41,6 +41,7 @@ local Farmland = require(script.Parent.Farmland) :: any
 local AnimalMeshes = require(script.Parent.AnimalMeshes)
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDetail = require(script.Parent.CarDetail) :: any
+local RealCar = require(Shared:WaitForChild("RealCar")) :: any
 local TownLife = require(script.Parent.TownLife) :: any
 local Detail = require(script.Parent.Detail) :: any
 
@@ -69,6 +70,37 @@ type Ride = {
 
 local rides: { Ride } = {}
 local folder: Folder? = nil
+
+-- The bus and the tuk-tuks' real models (tools/servicecars). Until one's shapes have arrived it's
+-- drawn from IslandTraffic's pieces.
+local REAL: { [string]: string } = { bus = "svc:islandbus", tuktuk = "svc:tuktuk" }
+
+-- Swaps a ride's pieces for its real model once that's in (all but the bus's sign).
+local function dress(r: Ride)
+	local id = REAL[r.car.kind.kind]
+	if r.model or not r.parts or not id or not RealCar.ready({ [id] = true }) then
+		return
+	end
+	-- (The tuk-tuk's three wheels are drawn on it; the four every model comes with are left off.)
+	local m = RealCar.build({ model = id, color = Color3.fromHex(r.car.color), scale = 1, cf = HIDDEN, wheels = if id == "svc:tuktuk" then false else nil })
+	if not m then
+		return
+	end
+	m.Name = `island{r.car.kind.kind}`
+	m:SetAttribute("Build", id) -- (whose wheels to roll)
+	r.model, r.detail = m, CarDetail.track(m)
+	m.Parent = folder
+	local parts, rests = {}, {}
+	for i, part in r.parts do
+		if part.Name == "BusSign" then
+			table.insert(parts, part)
+			table.insert(rests, (r.rests :: { CFrame })[i])
+		else
+			part:Destroy()
+		end
+	end
+	r.parts, r.rests, r.wheels = parts, rests, {}
+end
 
 local function quiet(part: BasePart)
 	part.Anchored = true
@@ -728,13 +760,15 @@ function IslandLife.attach(): (rawDt: number, eye: Vector3?) -> ()
 			r.shown = true
 			-- (The models face +z.)
 			local cf = CFrame.new(at) * CFrame.Angles(0, math.atan2(fx, fz), 0) * CFrame.Angles(-pitch, 0, 0)
+			dress(r)
 			if r.model then
 				r.model:PivotTo(cf)
 				if r.detail then
 					CarDetail.lod(r.detail, far)
 					CarDetail.wheels(r.detail, cf, dt)
 				end
-			elseif r.parts and r.rests then
+			end
+			if r.parts and r.rests then
 				local wheels = r.wheels or {}
 				r.roll += c.v * dt
 				for i, part in r.parts do

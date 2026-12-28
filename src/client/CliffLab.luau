@@ -754,7 +754,7 @@ local function run()
 		local beams = {}
 		for _, d in car:GetDescendants() do
 			if d:IsA("BasePart") then
-				local c = d.Color:ToHex()
+				local c = string.lower(d.Color:ToHex())
 				if c == "d39b55" or c == "8d5a3b" then
 					d.Color = Color3.fromHex(if c == "d39b55" then "#737e8d" else "#434b57") -- (its canvas and boards too)
 				elseif c == "fffde7" then

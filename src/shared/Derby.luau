@@ -1164,89 +1164,19 @@ function Derby.build(parent: Instance): Model
 	-- The crew's vehicles in the pits: the tow truck, the ambulance and the water truck.
 	local function vehicle(into: Instance, kind: string, u: number, v: number, yaw: number)
 		local base = at(u, 0, v, yaw)
-		local body = if kind == "tow" then YELLOW elseif kind == "ambulance" then WHITE else hexc("#1565c0")
-		local cab = if kind == "water" then WHITE else body
-		local L = if kind == "water" then 30 else 26
-		local half = 4.4
-		local rideY = 1.4
-		-- The chassis rails, the wheels (3 axles on the water truck).
-		part(into, "Chassis", Vector3.new(half * 1.4, 1, L - 2), base * CFrame.new(0, rideY + 0.9, 0), DARK, { Material = M.Metal })
-		local axles = if kind == "water" then { L / 2 - 5, -L / 2 + 8, -L / 2 + 4 } else { L / 2 - 5, -L / 2 + 5 }
-		for _, z in axles do
-			for _, sx in { -1, 1 } do
-				local wc = base * CFrame.new(sx * (half - 0.6), 2.1, z)
-				cyl(into, "Wheel", 1.6, 4.2, wc, TYRE, { Material = M.Rubber })
-				cyl(into, "Hub", 1.66, 2.2, wc, GALV, { Material = M.Metal, CanCollide = false })
-			end
-		end
-		-- The cab at the front (+Z): body, windscreen, side windows, grille, lamps.
-		local cz = L / 2 - 4.5
-		part(into, "Cab", Vector3.new(half * 2, 6.2, 8), base * CFrame.new(0, rideY + 4.6, cz), cab, { Material = M.Metal })
-		part(into, "CabRoof", Vector3.new(half * 2 - 0.4, 0.4, 7.4), base * CFrame.new(0, rideY + 7.9, cz - 0.2), cab:Lerp(DARK, 0.1), { Material = M.Metal })
-		part(into, "Windscreen", Vector3.new(half * 2 - 1, 2.6, 0.2), base * CFrame.new(0, rideY + 5.9, cz + 4.02), DARK, { Material = M.Glass, Transparency = 0.15, CanCollide = false })
-		for _, sx in { -1, 1 } do
-			part(into, "SideWindow", Vector3.new(0.2, 2.2, 3.4), base * CFrame.new(sx * (half + 0.02), rideY + 6, cz + 1.4), DARK, { Material = M.Glass, Transparency = 0.15, CanCollide = false })
-			part(into, "Mirror", Vector3.new(0.3, 1.4, 0.8), base * CFrame.new(sx * (half + 0.9), rideY + 5.4, cz + 3.2), DARK)
-			part(into, "MirrorArm", Vector3.new(0.95, 0.2, 0.2), base * CFrame.new(sx * (half + 0.42), rideY + 5.4, cz + 3.2), GALV, { Material = M.Metal })
-			part(into, "Headlight", Vector3.new(1.4, 1, 0.2), base * CFrame.new(sx * (half - 1.4), rideY + 2.6, cz + 4.04), hexc("#fff8e1"), { Material = M.Neon, CanCollide = false })
-			part(into, "Step", Vector3.new(0.9, 0.3, 2), base * CFrame.new(sx * (half + 0.3), rideY + 1.4, cz + 1), GALV, { Material = M.DiamondPlate })
-		end
-		part(into, "Grille", Vector3.new(half * 2 - 3.4, 1.8, 0.2), base * CFrame.new(0, rideY + 2.6, cz + 4.04), GALV, { Material = M.Metal, CanCollide = false })
-		part(into, "Bumper", Vector3.new(half * 2 + 0.4, 1, 0.8), base * CFrame.new(0, rideY + 1.2, cz + 4.3), GALV, { Material = M.Metal })
-		local back = -L / 2
-		if kind == "tow" then
-			-- The flat bed behind the cab, the red boom and its hook, the light bar.
-			part(into, "TowBed", Vector3.new(half * 2, 1.2, L - 9.5), base * CFrame.new(0, rideY + 2.4, (back + cz - 4) / 2), body:Lerp(DARK, 0.15), { Material = M.DiamondPlate })
-			local boomBase = base * CFrame.new(0, rideY + 3.4, back + 4)
-			part(into, "BoomTurret", Vector3.new(3, 2, 3), boomBase, RED, { Material = M.Metal })
-			local boom = boomBase * CFrame.new(0, 1, 0) * CFrame.Angles(math.rad(32), 0, 0)
-			part(into, "Boom", Vector3.new(1.6, 1.6, 12), boom * CFrame.new(0, 0, -5.6), RED, { Material = M.Metal })
-			part(into, "BoomTip", Vector3.new(1.2, 1.2, 1.2), boom * CFrame.new(0, 0, -11.8), DARK, { Material = M.Metal })
-			local tip = (boom * CFrame.new(0, 0, -11.8)).Position
-			local hookAt = tip - Vector3.new(0, 4.8, 0)
-			beam(into, "Cable", tip, hookAt, 0.15, DARK, { CanCollide = false })
-			part(into, "Hook", Vector3.new(0.5, 1.2, 0.9), CFrame.new(hookAt) * CFrame.new(0, -0.5, 0), GALV, { Material = M.Metal, CanCollide = false })
-			part(into, "LightBar", Vector3.new(half * 2 - 1.6, 0.5, 1), base * CFrame.new(0, rideY + 8.4, cz - 0.5), ORANGE, { Material = M.Neon, CanCollide = false })
-			local door = part(into, "DoorText", Vector3.new(0.1, 1.6, 4.4), base * CFrame.new(half + 0.06, rideY + 3.6, cz - 1), body, { CanCollide = false })
-			sign(door, Enum.NormalId.Right, "TOW", Vector2.new(220, 80), DARK)
-		elseif kind == "ambulance" then
-			-- The box behind the cab: red stripe, back doors, blue lights.
-			local bl = L - 8.5
-			local bz = back + bl / 2
-			part(into, "Box", Vector3.new(half * 2 + 0.6, 8, bl), base * CFrame.new(0, rideY + 5.4, bz), WHITE, { Material = M.SmoothPlastic })
-			for _, sx in { -1, 1 } do
-				part(into, "Stripe", Vector3.new(0.1, 1.2, bl), base * CFrame.new(sx * (half + 0.36), rideY + 4.2, bz), RED, { CanCollide = false })
-				local panel = part(into, "Cross", Vector3.new(0.1, 2.8, 2.8), base * CFrame.new(sx * (half + 0.36), rideY + 6.2, bz), WHITE, { CanCollide = false })
-				part(into, "CrossA", Vector3.new(0.06, 2.3, 0.8), panel.CFrame * CFrame.new(sx * 0.08, 0, 0), RED, { CanCollide = false })
-				part(into, "CrossB", Vector3.new(0.06, 0.8, 2.3), panel.CFrame * CFrame.new(sx * 0.085, 0, 0), RED, { CanCollide = false })
-			end
-			for _, sx in { -1, 1 } do
-				part(into, "Beacon", Vector3.new(1, 0.7, 1), base * CFrame.new(sx * (half - 0.6), rideY + 9.75, back + bl - 0.8), hexc("#2979ff"), { Material = M.Neon, CanCollide = false })
-				part(into, "Beacon", Vector3.new(1, 0.7, 1), base * CFrame.new(sx * (half - 0.6), rideY + 9.75, back + 0.8), RED, { Material = M.Neon, CanCollide = false })
-			end
-			part(into, "BackDoorLine", Vector3.new(0.12, 6.6, 0.1), base * CFrame.new(0, rideY + 5.2, back - 0.02), hexc("#9e9e9e"), { CanCollide = false })
-			part(into, "LightBar", Vector3.new(half * 2 - 1.6, 0.5, 1), base * CFrame.new(0, rideY + 8.4, cz - 0.5), hexc("#2979ff"), { Material = M.Neon, CanCollide = false })
-			local tag = part(into, "BoxSign", Vector3.new(0.1, 1.6, 9), base * CFrame.new(half + 0.37, rideY + 8.4, bz), WHITE, { CanCollide = false })
-			sign(tag, Enum.NormalId.Right, "AMBULANCE", Vector2.new(440, 72), RED)
-		else
-			-- The water tank: a long cylinder in its cradle, the spray bar at the back.
-			local tl = L - 10
-			local tz = back + 1 + tl / 2
-			cyl(into, "Tank", tl, 7.6, base * CFrame.new(0, rideY + 6, tz) * CFrame.Angles(0, math.pi / 2, 0), body, { Material = M.Metal })
-			for k = 0, 3 do
-				cyl(into, "TankBand", 0.4, 7.8, base * CFrame.new(0, rideY + 6, back + 2 + k * (tl - 2) / 3) * CFrame.Angles(0, math.pi / 2, 0), GALV, { Material = M.Metal, CanCollide = false })
-			end
-			part(into, "SprayBar", Vector3.new(half * 2 + 1, 0.5, 0.5), base * CFrame.new(0, rideY + 2.2, back - 0.6), GALV, { Material = M.Metal })
-			for _, sx in { -1, 1 } do
-				part(into, "SprayArm", Vector3.new(0.4, 0.4, 2.4), base * CFrame.new(sx * 2.4, rideY + 2.4, back + 0.4), GALV, { Material = M.Metal })
-			end
-			for k = -3, 3 do
-				part(into, "Nozzle", Vector3.new(0.3, 0.5, 0.3), base * CFrame.new(k * 1.3, rideY + 1.8, back - 0.6), DARK, { CanCollide = false })
-			end
-			part(into, "Ladder", Vector3.new(1, 6, 0.2), base * CFrame.new(half - 1.6, rideY + 5.6, back + 0.9), GALV, { Material = M.Metal })
-			local tag = part(into, "TankSign", Vector3.new(0.1, 1.6, 10), base * CFrame.new(3.85, rideY + 6, tz), body, { CanCollide = false })
-			sign(tag, Enum.NormalId.Right, "WATER", Vector2.new(400, 64), WHITE)
-		end
+		-- (The real models, tools/servicecars; plain boxes until they've arrived, then unseen, as what
+		-- they're solid with.)
+		local model = if kind == "tow" then "svc:towtruck" elseif kind == "ambulance" then "svc:ambulance" else "svc:watertruck"
+		local colour = if kind == "tow" then YELLOW elseif kind == "ambulance" then hexc("#f4f6f7") else hexc("#f2f4f5")
+		local K = 1.15
+		local L = (if kind == "tow" then 20 elseif kind == "ambulance" then 15 else 22.6) * K
+		local H = (if kind == "tow" then 5.3 elseif kind == "ambulance" then 10 else 10.4) * K
+		local cab = 6 * K
+		local keep = {
+			part(into, "Bed", Vector3.new(7.6 * K, H - 1.4, L - cab), base * CFrame.new(0, H / 2 + 0.7, -cab / 2), colour, { Material = M.Metal }),
+			part(into, "Cab", Vector3.new(7.2 * K, 7.6 * K, cab - 1.6), base * CFrame.new(0, 5.4 * K, L / 2 - cab / 2 - 0.8), colour, { Material = M.Metal }),
+		}
+		RealCar.stand(into, { model = model, color = colour, cf = base, scale = K, name = "CrewTruck" }, {}, keep)
 	end
 	for _, t in S.TRUCKS do
 		vehicle(pits, t.kind, t.u, t.v, t.yaw)
@@ -1328,32 +1258,27 @@ function Derby.build(parent: Instance): Model
 		slab(detail, "FoodPaving", F.u - 20, F.u + 26, F.v - 34, F.v + 34, -T, 0, hexc("#c9b48e"), { Material = M.Pavement })
 		local base = at(F.u, 0, F.v)
 		local BODY, TRIM = hexc("#d32f2f"), hexc("#ffeb3b")
-		part(detail, "TruckBody", Vector3.new(9, 9, 24), base * CFrame.new(0, 6, 0), BODY, { Material = M.Metal })
-		part(detail, "TruckCab", Vector3.new(9, 6.4, 6), base * CFrame.new(0, 4.6, 15), BODY, { Material = M.Metal })
-		part(detail, "TruckGlass", Vector3.new(8, 2.6, 0.2), base * CFrame.new(0, 6.4, 18.02), DARK, { Material = M.Glass, CanCollide = false })
-		part(detail, "TruckStripe", Vector3.new(9.06, 1.2, 24.06), base * CFrame.new(0, 3.2, 0), TRIM, { CanCollide = false })
-		for _, z in { -8, 8, 15 } do
-			for _, sx in { -1, 1 } do
-				cyl(detail, "TruckWheel", 1.4, 3.6, base * CFrame.new(sx * 4, 1.8, z), TYRE, { Material = M.Rubber })
-			end
+		-- (shared/FoodTruck: its cab toward -v, the hatch on its -u side.)
+		local FoodTruck = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FoodTruck")) :: any
+		local K = 1.15
+		local tcf = base * CFrame.new(0, 0, -5) * CFrame.Angles(0, math.pi, 0)
+		FoodTruck.stand(detail, tcf, K, BODY, TRIM)
+		local M_ = FoodTruck.MENU
+		local menu = part(detail, "Menu", Vector3.new(0.2, M_.h * K, M_.w * K), tcf * CFrame.new(M_.at * K), hexc("#212121"), { CanCollide = false })
+		sign(menu, Enum.NormalId.Right, "HOT\nDOGS", Vector2.new(130, 210), TRIM)
+		-- (Over the roof's hatch edge, and the hot dog behind it: both about the kitchen's middle.)
+		local roof = tcf * CFrame.new(0, FoodTruck.ROOF * K, FoodTruck.MID * K)
+		local nameBoard = part(detail, "TruckName", Vector3.new(0.4, 2.6, 14.6), roof * CFrame.new(3.7, 1.5, 0), BODY, { CanCollide = false })
+		sign(nameBoard, Enum.NormalId.Right, "PITSTOP DOGS", Vector2.new(800, 142), TRIM, true)
+		part(detail, "TruckNameTrim", Vector3.new(0.3, 3, 15), roof * CFrame.new(3.5, 1.5, 0), TRIM, { CanCollide = false })
+		for _, z in { -3.6, 3.6 } do
+			part(detail, "DogLeg", Vector3.new(0.6, 2.4, 0.6), roof * CFrame.new(0.2, 1.2, z), GALV, { Material = M.Metal, CanCollide = false })
 		end
-		-- The hatch on its -u side, the counter, the awning and the menu.
-		part(detail, "Hatch", Vector3.new(0.2, 4, 12), base * CFrame.new(-4.52, 7, 0), hexc("#263238"), { CanCollide = false })
-		part(detail, "Counter", Vector3.new(2, 0.4, 12.6), base * CFrame.new(-5.4, 5, 0), GALV, { Material = M.Metal })
-		local aw = base * CFrame.new(-7.2, 9.5, 0) * CFrame.Angles(0, 0, math.rad(-18))
-		for k = 0, 5 do
-			part(detail, "Awning", Vector3.new(6, 0.2, 2.2), aw * CFrame.new(0, 0, -5.5 + k * 2.2), if k % 2 == 0 then TRIM else WHITE, { Material = M.Fabric, CanCollide = false })
-		end
-		local menu = part(detail, "Menu", Vector3.new(0.2, 3, 4.6), base * CFrame.new(-4.56, 7.4, -8.6), hexc("#212121"), { CanCollide = false })
-		sign(menu, Enum.NormalId.Left, "HOT\nDOGS", Vector2.new(260, 170), TRIM)
-		part(detail, "MenuFrame", Vector3.new(0.2, 3.3, 4.9), base * CFrame.new(-4.48, 7.4, -8.6), TRIM, { CanCollide = false })
-		local nameBoard = part(detail, "TruckName", Vector3.new(0.2, 2.6, 20), base * CFrame.new(-4.56, 11.8, 0), BODY, { CanCollide = false })
-		sign(nameBoard, Enum.NormalId.Left, "PITSTOP DOGS", Vector2.new(800, 104), TRIM, true)
 		-- The big hot dog on the roof.
-		cyl(detail, "Bun", 11, 3.4, base * CFrame.new(0, 12.2, 0) * CFrame.Angles(0, math.pi / 2, 0), hexc("#e0a85a"), { CanCollide = false })
-		cyl(detail, "Sausage", 13, 2.2, base * CFrame.new(0, 13.6, 0) * CFrame.Angles(0, math.pi / 2, 0), hexc("#b5462b"), { CanCollide = false })
+		cyl(detail, "Bun", 11, 3.4, roof * CFrame.new(0.2, 3.6, 0) * CFrame.Angles(0, math.pi / 2, 0), hexc("#e0a85a"), { CanCollide = false })
+		cyl(detail, "Sausage", 13, 2.2, roof * CFrame.new(0.2, 5, 0) * CFrame.Angles(0, math.pi / 2, 0), hexc("#b5462b"), { CanCollide = false })
 		for k = -2, 2 do
-			part(detail, "Mustard", Vector3.new(1.2, 0.2, 0.5), base * CFrame.new(0, 14.75, k * 2.2) * CFrame.Angles(0, (k % 2) * 0.5 - 0.25, 0), YELLOW, { CanCollide = false })
+			part(detail, "Mustard", Vector3.new(1.2, 0.2, 0.5), roof * CFrame.new(0.2, 6.15, k * 2.2) * CFrame.Angles(0, (k % 2) * 0.5 - 0.25, 0), YELLOW, { CanCollide = false })
 		end
 		for _, t in S.picnic() do
 			local tc = at(t[1], 0, t[2])

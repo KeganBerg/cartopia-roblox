@@ -555,18 +555,24 @@ end
 -- A tractor unit with its trailer and a box on it, waiting at the yard (its own frame: +z ahead).
 local function boxTruck(out: { Piece }, u: number, v: number, yaw: number, cab: string, seed: number, winter: boolean)
 	local put = framed(out, u, v, yaw)
+	local from = #out + 1
 	put({ n = "TruckCab", s = "Block", y = G + 4.6, w = 6.4, h = 5, d = 5.4, c = cab, m = "SmoothPlastic", solid = true }, 0, 16)
 	put({ n = "TruckGlass", s = "Block", y = G + 5.6, w = 5.8, h = 2, d = 0.1, c = "#22343f", m = "Glass", lod = "fine" }, 0, 18.75)
 	put({ n = "TruckGrille", s = "Block", y = G + 3, w = 4.6, h = 1.6, d = 0.1, c = "#b0b6bc", m = "Metal", lod = "fine" }, 0, 18.76)
-	put({ n = "TruckChassis", s = "Block", y = G + 2.2, w = 5, h = 1, d = 40, c = "#2a2d30", m = "Metal" }, 0, -2)
+	put({ n = "TruckChassis", s = "Block", y = G + 3.3, w = 5, h = 1, d = 40, c = "#2a2d30", m = "Metal" }, 0, -2)
 	for _, sx in { -1, 1 } do
 		for _, z in { 16.5, 10, -14, -17 } do
 			put({ n = "TruckTyre", s = "Cylinder", y = G + 1.5, w = 1.2, h = 3, d = 3, c = "#1b1b1b", m = "SmoothPlastic", lod = if z == 16.5 or z == -17 then "near" else "fine" }, sx * 2.8, z)
 		end
 		put({ n = "TruckLamp", s = "Block", y = G + 2.6, w = 0.9, h = 0.6, d = 0.1, c = "#fff7e0", m = "SmoothPlastic", lamp = "#fff3d6", lod = "fine" }, sx * 2.4, 18.77)
 	end
-	local cu, cv = at(u, v, yaw, 0, -4)
-	container(out, cu, G + 2.7, cv, yaw, seed, winter)
+	for i = from, #out do
+		out[i].instead = "svc:boxrig"
+	end
+	-- (Up close: tools/servicecars' tractor and its bare trailer, the container lying on it.)
+	put({ n = "TruckRig", s = "Car", car = "svc:boxrig", sc = 0.8, y = G, w = 1, h = 1, d = 1, c = cab }, 0, -1.5)
+	local cu, cv = at(u, v, yaw, 0, -6.8)
+	container(out, cu, G + 3.86, cv, yaw, seed, winter)
 end
 
 -- A gabled roof over a w x d box whose walls top out at y (its own frame), the ridge along x: the

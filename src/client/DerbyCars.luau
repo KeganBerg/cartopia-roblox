@@ -1,6 +1,6 @@
 --!strict
 -- Scrapyard Bowl's derby cars on this screen (shared/Derby, shared/DerbyRules; server/Derby runs
--- the match): every car in the arena, the players' and the Scrap Crew's, drawn here from parts so
+-- the match): every car in the arena, the players' and the Scrap Crew's, drawn here in panels so
 -- each one can be beaten up as the match goes (Kegan, 2026-12-25: "car demolition like scratches,
 -- dents, chassis crumbling").
 --
@@ -34,6 +34,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("DerbyRules")) :: any
 local Derby = require(Shared:WaitForChild("Derby")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
+local MotorShapes = require(Shared:WaitForChild("MotorShapes")) :: any
+local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
+local AnimalMeshes = require(script.Parent:WaitForChild("AnimalMeshes")) :: any
 
 local DerbyCars = {}
 
@@ -66,18 +69,21 @@ local CAGE = hexc("#e8e8e8")
 
 DerbyCars.HL = 13.6 -- half the length
 DerbyCars.HW = 6.1 -- half the width
-local BELT = 5.0 -- the body's top (the window line)
+local BELT = 5.6 -- the body's top (the window line)
 local SILL = 1.9 -- its bottom
 local WHEEL_Z = 8.6
-local WHEEL_X = 5.25
-local WHEEL_D = 4.6
+local WHEEL_X = 4.95
+local WHEEL_D = 4.2
+local ARCH = 2.55 -- the wheel openings' radius, and a little
 
--- Per kind: where the hood meets the windscreen, the cabin's back, the roof's height, the doors.
+-- Per kind: where the hood meets the windscreen, the doors (each from its back edge to its front
+-- one), the roof's height and middle. (The panels themselves are drawn by
+-- tools/models/props/motor/derby.mjs to these same numbers.)
 local KIND = {
-	sedan = { hood = 4.5, back = -5.6, roof = 9.0, doors = { { -0.5, 5.4 }, { -5.6, -0.5 } }, rear = "trunk" },
-	wagon = { hood = 5.0, back = -12.8, roof = 9.2, doors = { { 0, 5.9 }, { -5.2, 0 } }, rear = "wagon" },
-	pickup = { hood = 5.0, back = -1.6, roof = 9.2, doors = { { -1.4, 5.9 } }, rear = "bed" },
-	hatch = { hood = 6.0, back = -10.4, roof = 8.8, doors = { { -0.6, 6.9 } }, rear = "hatch" },
+	sedan = { hood = 4.5, roof = 9.3, mid = -0.75, doors = { { -0.5, 5.4 }, { -5.6, -0.5 } } },
+	wagon = { hood = 5.0, roof = 9.5, mid = -4.75, doors = { { 0, 5.9 }, { -5.2, 0 } } },
+	pickup = { hood = 5.0, roof = 9.6, mid = 0.35, doors = { { -1.4, 5.9 } } },
+	hatch = { hood = 6.0, roof = 9.1, mid = -2.6, doors = { { -0.6, 6.9 } } },
 }
 DerbyCars.KIND = KIND
 
@@ -93,154 +99,192 @@ export type Def = {
 	side: number?, -- +1 the driver's (+x) side, -1 the other
 	normal: Vector3?, -- the way its outside faces (dents push in against it)
 	hinge: Vector3?, -- where it turns when it springs open / pops / hangs (in the car's frame)
+	mesh: string?, -- its shape (Catalog.MODELS), filling its size
 }
 
 local function add(list: { Def }, d: Def)
 	table.insert(list, d)
 end
 
+-- What each drawn panel (a group in tools/models/props/motor/derby.mjs, less its L or R) is to the
+-- damage: the colour it takes, the ends it belongs to (its own side is added), its tag, the way its
+-- outside faces ("side" out to its side).
+type What = { role: string, zones: { string }?, side: boolean?, tag: string?, normal: (Vector3 | string)?, material: Enum.Material? }
+local WHAT: { [string]: What } = {
+	Fender = { role = "paint", zones = { "front" }, side = true, tag = "fender", normal = "side" },
+	Door1 = { role = "paint", side = true, tag = "door", normal = "side" },
+	Door2 = { role = "paint", side = true, tag = "door2", normal = "side" },
+	Quarter = { role = "paint", zones = { "rear" }, side = true, tag = "quarter", normal = "side" },
+	Seams = { role = "dark" },
+	Sill = { role = "dark", side = true },
+	Handle1 = { role = "chrome", side = true, tag = "doorbit" },
+	Handle2 = { role = "chrome", side = true },
+	HoodA = { role = "paint", zones = { "front" }, tag = "hoodA", normal = Vector3.yAxis },
+	HoodB = { role = "paint", zones = { "front" }, tag = "hoodB", normal = Vector3.yAxis },
+	Trunk = { role = "paint", zones = { "rear" }, tag = "trunk", normal = Vector3.yAxis },
+	Roof = { role = "paint", zones = { "left", "right" }, tag = "roof" },
+	CabBack = { role = "paint", zones = { "rear" } },
+	Cabin = { role = "inside" },
+	Cage = { role = "cage" },
+	ScreenBars = { role = "steel" },
+	Net = { role = "dark" },
+	Core = { role = "primer", tag = "core" },
+	BedFloor = { role = "inside" },
+	BedTyre = { role = "rubber", material = M.Rubber },
+	Nose = { role = "paint", zones = { "front" }, tag = "nose", normal = Vector3.zAxis },
+	Grille = { role = "dark", zones = { "front" }, tag = "nose" },
+	GrilleBars = { role = "chrome", zones = { "front" }, tag = "nose" },
+	Headlight = { role = "lamp", zones = { "front" }, tag = "headlight", material = M.Neon },
+	HeadRing = { role = "chrome", zones = { "front" }, tag = "nose" },
+	Bumper = { role = "chrome", zones = { "front" }, tag = "nose" },
+	PushBar = { role = "steel", zones = { "front" }, tag = "pushbar", material = M.DiamondPlate },
+	Stack = { role = "steel", zones = { "front" }, tag = "stack" },
+	Mirror = { role = "trim", side = true, tag = "mirror" },
+	Tail = { role = "paint", zones = { "rear" }, tag = "tail", normal = -Vector3.zAxis },
+	TailFrame = { role = "dark", zones = { "rear" }, tag = "tail" },
+	TailLight = { role = "tail", zones = { "rear" }, tag = "tail", material = M.Neon },
+	RearBumper = { role = "chrome", zones = { "rear" }, tag = "rearbumper" },
+	Exhaust = { role = "steel", zones = { "rear" }, tag = "tail" },
+	Wells = { role = "dark" },
+	Under = { role = "dark" },
+	Suit = { role = "driver" },
+	Helmet = { role = "white" },
+	Visor = { role = "dark" },
+}
+
+-- A panel's name and side: "FenderL" is the fender on +1, the driver's side (the car's left is +x).
+local function sided(name: string): (string, number?)
+	local base, last = string.sub(name, 1, -2), string.sub(name, -1)
+	if (last == "L" or last == "R") and (WHAT[base] or base == "Rim" or base == "Cap") then
+		return base, if last == "L" then 1 else -1
+	end
+	return name, nil
+end
+
 -- The pieces of a kind of car: plain numbers, so the tests and previews can count them.
 function DerbyCars.pieces(kind: string): { Def }
-	local K = KIND[kind] or KIND.sedan
+	if not KIND[kind] then
+		kind = "sedan"
+	end
+	local K = KIND[kind]
 	local out: { Def } = {}
 	local HL, HW = DerbyCars.HL, DerbyCars.HW
-	local skin = 0.4
-	local sx = HW - skin / 2 -- a side panel's middle, across
-	local bodyH = BELT - SILL
-	local bodyY = (BELT + SILL) / 2
-	-- The core under the skin (primer: what shows where panels are pushed in or gone).
-	add(out, { name = "Core", size = Vector3.new(HW * 2 - 1.2, bodyH - 0.4, HL * 2 - 1.2), cf = CFrame.new(0, bodyY, 0), role = "primer", tag = "core" })
-	add(out, { name = "Floor", size = Vector3.new(HW * 2 - 0.8, 0.5, HL * 2 - 1.6), cf = CFrame.new(0, SILL - 0.1, 0), role = "dark" })
-	-- The sides: fender, doors, quarter (or the pickup's bed side), each side.
-	local fender0 = K.hood + 1
-	local lastDoor = K.doors[#K.doors]
-	for _, side in { 1, -1 } do
-		local hz = side -- (+1 the driver's side: "left" to the damage, as the car's left is +x)
-		local zone = if side > 0 then "left" else "right"
-		local x = side * sx
-		local n = Vector3.new(side, 0, 0)
-		local function panel(name: string, z0: number, z1: number, zones: { string }, tag: string, hinge: Vector3?)
-			add(out, { name = name, size = Vector3.new(skin, bodyH, z1 - z0), cf = CFrame.new(x, bodyY, (z0 + z1) / 2), role = "paint", zones = zones, tag = tag, side = side, normal = n, hinge = hinge })
+	-- Where the pieces drawn about a foot of their own stand.
+	local foot = {
+		Stack = Vector3.new(0, BELT + 0.05, K.hood + 1.5),
+		Suit = Vector3.new(2.2, BELT - 0.3, K.doors[1][1] + 1.9),
+		Helmet = Vector3.new(2.2, BELT - 0.3, K.doors[1][1] + 1.9),
+		Visor = Vector3.new(2.2, BELT - 0.3, K.doors[1][1] + 1.9),
+	}
+	local hoodMid = (K.hood + HL - 0.55) / 2
+	for _, model in { `derby{kind}`, "derbyparts" } do
+		for _, row in MotorShapes[model] or {} do
+			local name: string = row[1]
+			local base, side = sided(name)
+			local what = WHAT[base]
+			local mesh = `motor:{model}:{name}:{row[2]}`
+			local at, size = Vector3.new(row[3], row[4], row[5]), Vector3.new(row[6], row[7], row[8])
+			if what then
+				local zones = table.clone(what.zones or {})
+				if what.side and side then
+					table.insert(zones, if side > 0 then "left" else "right")
+				end
+				local hinge: Vector3? = nil
+				if base == "Door1" or base == "Door2" then
+					hinge = Vector3.new((side or 1) * (HW - 0.2), at.Y, K.doors[if base == "Door1" then 1 else 2][2])
+				elseif base == "HoodA" then
+					hinge = Vector3.new(0, BELT + 0.12, K.hood)
+				elseif base == "HoodB" then
+					hinge = Vector3.new(0, BELT + 0.12, hoodMid)
+				elseif base == "RearBumper" then
+					hinge = Vector3.new(HW - 0.6, at.Y, at.Z)
+				end
+				local on = if base == "Mirror" then Vector3.new((side or 1) * (HW - 0.55), BELT, K.hood - 0.6) else foot[base]
+				add(out, {
+					name = name,
+					size = size,
+					cf = CFrame.new(at + (on or Vector3.zero)),
+					role = what.role,
+					zones = if #zones > 0 then zones else nil,
+					material = what.material,
+					tag = what.tag,
+					side = side,
+					normal = if what.normal == "side" then Vector3.new(side or 1, 0, 0) else what.normal :: Vector3?,
+					hinge = hinge,
+					mesh = mesh,
+				})
+			elseif base == "Tyre" or base == "Rim" or base == "Cap" then
+				-- (A wheel at each corner, its rim's outside to its own side.)
+				for _, s in { 1, -1 } do
+					if side and side ~= s then
+						continue
+					end
+					for _, wz in { WHEEL_Z, -WHEEL_Z } do
+						local front = wz > 0
+						add(out, {
+							name = `{if base == "Cap" then "Hubcap" else base}{if front then "F" else "R"}{if s > 0 then "L" else "R"}`,
+							size = size,
+							cf = CFrame.new(at + Vector3.new(s * WHEEL_X, WHEEL_D / 2, wz)),
+							role = if base == "Tyre" then "rubber" elseif base == "Rim" then "steel" else "chrome",
+							material = if base == "Tyre" then M.Rubber else nil,
+							tag = if base == "Cap" then "hubcap" else "wheel",
+							side = s,
+							zones = { if front then "front" else "rear", if s > 0 then "left" else "right" },
+							mesh = mesh,
+						})
+					end
+				end
+			end
 		end
-		panel(if side > 0 then "FenderL" else "FenderR", fender0, HL - 0.4, { "front", zone }, "fender")
-		for i, d in K.doors do
-			panel(`Door{i}{if side > 0 then "L" else "R"}`, d[1] + 0.05, d[2] - 0.05, { zone }, if i == 1 then "door" else "door2", Vector3.new(x, bodyY, d[2]))
-			-- The door's seam and handle.
-			add(out, { name = "Seam", size = Vector3.new(skin + 0.06, bodyH - 0.3, 0.12), cf = CFrame.new(x, bodyY, d[1]), role = "dark", zones = { zone }, side = side, normal = n })
-			add(out, { name = "Handle", size = Vector3.new(0.2, 0.3, 1), cf = CFrame.new(x + side * 0.25, BELT - 0.9, d[1] + 1.3), role = "chrome", zones = { zone }, side = side, normal = n, tag = if i == 1 then "doorbit" else nil })
-		end
-		if K.rear == "bed" then
-			panel(if side > 0 then "BedL" else "BedR", -HL + 0.4, lastDoor[1] - 0.05, { "rear", zone }, "quarter")
-		else
-			panel(if side > 0 then "QuarterL" else "QuarterR", -HL + 0.4, lastDoor[1] - 0.05, { "rear", zone }, "quarter")
-		end
-		-- The sill under the doors.
-		add(out, { name = "Sill", size = Vector3.new(skin + 0.1, 0.5, HL * 2 - 6), cf = CFrame.new(x + side * 0.05, SILL + 0.1, 0), role = "dark", zones = { zone }, side = side, normal = n })
-		-- The mirror at the windscreen's foot.
-		add(out, { name = "Mirror", size = Vector3.new(0.7, 0.8, 0.9), cf = CFrame.new(side * (HW + 0.35), BELT + 0.6, K.hood - 0.5), role = "trim", zones = { zone }, tag = "mirror", side = side })
-		-- The wheels: tyre, rim, hubcap.
-		for _, wz in { WHEEL_Z, -WHEEL_Z } do
-			local front = wz > 0
-			local wx = side * WHEEL_X
-			local wzone = { if front then "front" else "rear", zone }
-			local id = `{if front then "F" else "R"}{if side > 0 then "L" else "R"}`
-			add(out, { name = `Tyre{id}`, size = Vector3.new(1.8, WHEEL_D, WHEEL_D), cf = CFrame.new(wx, WHEEL_D / 2, wz), role = "rubber", shape = "Cylinder", material = M.Rubber, tag = "wheel", side = side, zones = wzone })
-			add(out, { name = `Rim{id}`, size = Vector3.new(1.86, 2.6, 2.6), cf = CFrame.new(wx, WHEEL_D / 2, wz), role = "steel", shape = "Cylinder", tag = "wheel", side = side, zones = wzone })
-			add(out, { name = `Hubcap{id}`, size = Vector3.new(0.12, 3.0, 3.0), cf = CFrame.new(wx + side * 0.94, WHEEL_D / 2, wz), role = "chrome", shape = "Cylinder", tag = "hubcap", side = side, zones = wzone })
-			-- The arch over it (a dark band on the panel's edge).
-			add(out, { name = "Arch", size = Vector3.new(skin + 0.08, 0.7, WHEEL_D + 1.2), cf = CFrame.new(x, WHEEL_D + 0.05, wz), role = "dark", zones = wzone, side = side, normal = n })
-		end
 	end
-	-- The hood in two halves (they tent up when the front folds), the stacks through it.
-	local hoodMid = (K.hood + HL - 0.3) / 2
-	add(out, { name = "HoodA", size = Vector3.new(HW * 2 - 0.6, 0.32, hoodMid - K.hood), cf = CFrame.new(0, BELT + 0.12, (K.hood + hoodMid) / 2), role = "paint", zones = { "front" }, tag = "hoodA", normal = Vector3.yAxis, hinge = Vector3.new(0, BELT + 0.12, K.hood) })
-	add(out, { name = "HoodB", size = Vector3.new(HW * 2 - 0.6, 0.32, HL - 0.3 - hoodMid), cf = CFrame.new(0, BELT + 0.12, (hoodMid + HL - 0.3) / 2), role = "paint", zones = { "front" }, tag = "hoodB", normal = Vector3.yAxis, hinge = Vector3.new(0, BELT + 0.12, hoodMid) })
-	for _, s in { -1, 1 } do
-		add(out, { name = "Stack", size = Vector3.new(3.4, 0.7, 0.7), cf = CFrame.new(s * 3.3, BELT + 1.8, K.hood + 1.4) * CFrame.Angles(0, 0, math.pi / 2), role = "dark", shape = "Cylinder", zones = { "front" }, tag = "stack" })
-	end
-	-- The nose: its face, the grille, the headlights, the bumper and the push bar.
-	add(out, { name = "Nose", size = Vector3.new(HW * 2 - 0.2, bodyH, 0.5), cf = CFrame.new(0, bodyY, HL - 0.25), role = "paint", zones = { "front" }, tag = "nose", normal = Vector3.zAxis })
-	add(out, { name = "Grille", size = Vector3.new(5.6, 1.5, 0.12), cf = CFrame.new(0, BELT - 1.3, HL + 0.04), role = "dark", zones = { "front" }, tag = "nose" })
-	for _, s in { -1, 1 } do
-		add(out, { name = if s > 0 then "HeadlightL" else "HeadlightR", size = Vector3.new(1.7, 1.1, 0.14), cf = CFrame.new(s * 4.1, BELT - 1.3, HL + 0.05), role = "lamp", material = M.Neon, zones = { "front" }, tag = "headlight", side = s })
-		add(out, { name = "Bracket", size = Vector3.new(0.5, 0.5, 1.1), cf = CFrame.new(s * 3.4, 2.9, HL + 0.5), role = "steel", zones = { "front" }, tag = "nose" })
-	end
-	add(out, { name = "Bumper", size = Vector3.new(HW * 2 - 0.4, 0.7, 0.6), cf = CFrame.new(0, SILL + 0.15, HL + 0.15), role = "dark", zones = { "front" }, tag = "nose" })
-	add(out, { name = "PushBar", size = Vector3.new(HW * 2 - 1.2, 1.2, 0.7), cf = CFrame.new(0, 2.9, HL + 1.0), role = "steel", material = M.DiamondPlate, zones = { "front" }, tag = "pushbar" })
-	-- The cabin: the dark inside (no glass in a derby car), pillars, roof, cage, net, driver.
-	local cab0, cab1 = K.back, K.hood
-	local rf0 = cab1 - 2.4 -- the roof's front (the windscreen leans back)
-	local rf1 = if K.rear == "hatch" then cab0 + 2.2 else cab0 + 0.6
-	add(out, { name = "Inside", size = Vector3.new(HW * 2 - 1.0, K.roof - BELT, cab1 - cab0 - 0.6), cf = CFrame.new(0, (K.roof + BELT) / 2, (cab0 + cab1) / 2), role = "inside" })
-	add(out, { name = "Roof", size = Vector3.new(HW * 2 - 1.0, 0.34, rf1 - rf0 + (if rf0 > rf1 then 0 else 0)), cf = CFrame.new(0, K.roof + 0.1, (rf0 + rf1) / 2), role = "paint", zones = { "left", "right" }, tag = "roof", normal = Vector3.yAxis })
-	local roofLen = rf0 - rf1
-	local roof = out[#out]
-	roof.size = Vector3.new(HW * 2 - 1.0, 0.34, math.abs(roofLen))
-	roof.cf = CFrame.new(0, K.roof + 0.1, (rf0 + rf1) / 2)
-	-- The windscreen's frame: A pillars leaning back, the dark opening between.
-	local lean = math.atan2(cab1 - rf0, K.roof - BELT)
-	local aLen = math.sqrt((cab1 - rf0) ^ 2 + (K.roof - BELT) ^ 2)
-	for _, s in { -1, 1 } do
-		add(out, { name = "PillarA", size = Vector3.new(0.5, aLen, 0.5), cf = CFrame.new(s * (HW - 0.55), (K.roof + BELT) / 2, (cab1 + rf0) / 2) * CFrame.Angles(-lean, 0, 0), role = "paint", zones = { "front", if s > 0 then "left" else "right" } })
-		add(out, { name = "PillarB", size = Vector3.new(0.5, K.roof - BELT, 0.6), cf = CFrame.new(s * (HW - 0.55), (K.roof + BELT) / 2, K.doors[1][1]), role = "paint", zones = { if s > 0 then "left" else "right" } })
-		if K.rear ~= "hatch" then
-			add(out, { name = "PillarC", size = Vector3.new(0.5, K.roof - BELT, 0.8), cf = CFrame.new(s * (HW - 0.55), (K.roof + BELT) / 2, cab0 + 0.4), role = "paint", zones = { "rear", if s > 0 then "left" else "right" } })
-		end
-		add(out, { name = "RoofRail", size = Vector3.new(0.5, 0.45, math.abs(roofLen)), cf = CFrame.new(s * (HW - 0.55), K.roof - 0.1, (rf0 + rf1) / 2), role = "paint", zones = { if s > 0 then "left" else "right" } })
-		-- The roll cage's hoop and side bar, seen through the open windows.
-		add(out, { name = "Cage", size = Vector3.new(0.3, K.roof - BELT - 0.4, 0.3), cf = CFrame.new(s * (HW - 0.95), (K.roof + BELT) / 2, K.doors[1][1] + 0.6), role = "cage" })
-		add(out, { name = "Cage", size = Vector3.new(0.3, 0.3, cab1 - cab0 - 2.4), cf = CFrame.new(s * (HW - 0.95), BELT + 1.2, (cab0 + cab1) / 2), role = "cage" })
-	end
-	add(out, { name = "Cage", size = Vector3.new(HW * 2 - 2.2, 0.3, 0.3), cf = CFrame.new(0, K.roof - 0.5, K.doors[1][1] + 0.6), role = "cage" })
-	local scr = CFrame.new(0, (K.roof + BELT) / 2, (cab1 + rf0) / 2) * CFrame.Angles(-lean, 0, 0)
-	add(out, { name = "Screen", size = Vector3.new(HW * 2 - 1.6, aLen, 0.1), cf = scr, role = "dark" })
-	add(out, { name = "ScreenBar", size = Vector3.new(0.3, aLen, 0.32), cf = scr * CFrame.new(0, 0, 0.05), role = "cage" })
-	-- The window net on the driver's window.
-	local d0, d1 = K.doors[1][1], K.doors[1][2]
-	for k = 0, 3 do
-		add(out, { name = "Net", size = Vector3.new(0.08, K.roof - BELT - 0.6, 0.12), cf = CFrame.new(HW - 0.45, (K.roof + BELT) / 2, d0 + 0.9 + k * (d1 - d0 - 2.2) / 3), role = "dark", zones = { "left" } })
-	end
-	for k = 0, 2 do
-		add(out, { name = "Net", size = Vector3.new(0.08, 0.12, d1 - d0 - 1.6), cf = CFrame.new(HW - 0.45, BELT + 0.6 + k * (K.roof - BELT - 1.2) / 2, (d0 + d1) / 2 - 0.4), role = "dark", zones = { "left" } })
-	end
-	-- The driver: a helmet and shoulders behind the wheel.
-	local dz = d0 + 2.0
-	add(out, { name = "Shoulders", size = Vector3.new(2.6, 1.6, 1.4), cf = CFrame.new(2.2, BELT + 0.9, dz), role = "driver" })
-	add(out, { name = "Helmet", size = Vector3.new(1.8, 1.8, 1.9), cf = CFrame.new(2.2, BELT + 2.5, dz), role = "white", shape = "Ball" })
-	add(out, { name = "Visor", size = Vector3.new(1.3, 0.55, 0.3), cf = CFrame.new(2.2, BELT + 2.55, dz + 0.82), role = "dark" })
 	-- The roof's number board.
-	add(out, { name = "NumberBoard", size = Vector3.new(0.3, 3.2, 5.0), cf = CFrame.new(0, K.roof + 1.95, (rf0 + rf1) / 2), role = "white", zones = { "left", "right" }, tag = "board" })
+	add(out, { name = "NumberBoard", size = Vector3.new(0.3, 3.2, 5.0), cf = CFrame.new(0, K.roof + 2.35, K.mid), role = "white", zones = { "left", "right" }, tag = "board" })
 	for _, s in { -1, 1 } do
-		add(out, { name = "BoardPost", size = Vector3.new(0.3, 0.5, 0.3), cf = CFrame.new(0, K.roof + 0.45, (rf0 + rf1) / 2 + s * 1.8), role = "steel" })
+		add(out, { name = "BoardPost", size = Vector3.new(0.3, 0.9, 0.3), cf = CFrame.new(0, K.roof + 0.55, K.mid + s * 1.8), role = "steel" })
 	end
-	-- The back: a trunk, a wagon's tailgate, a pickup's bed, a hatch's sloping door.
-	if K.rear == "trunk" then
-		add(out, { name = "Trunk", size = Vector3.new(HW * 2 - 0.6, 0.32, cab0 - (-HL + 0.3)), cf = CFrame.new(0, BELT + 0.12, (cab0 - HL + 0.3) / 2), role = "paint", zones = { "rear" }, tag = "trunk", normal = Vector3.yAxis })
-		local rl = math.sqrt((rf1 - cab0) ^ 2 + (K.roof - BELT) ^ 2)
-		add(out, { name = "BackScreen", size = Vector3.new(HW * 2 - 1.6, rl, 0.1), cf = CFrame.new(0, (K.roof + BELT) / 2, (cab0 + rf1) / 2) * CFrame.Angles(math.atan2(rf1 - cab0, K.roof - BELT), 0, 0), role = "dark" })
-	elseif K.rear == "wagon" then
-		add(out, { name = "Tailgate", size = Vector3.new(HW * 2 - 1.0, K.roof - BELT, 0.3), cf = CFrame.new(0, (K.roof + BELT) / 2, -HL + 0.6), role = "dark", zones = { "rear" } })
-	elseif K.rear == "hatch" then
-		local hl = math.sqrt((rf1 - (-HL + 0.6)) ^ 2 + (K.roof - BELT) ^ 2)
-		add(out, { name = "Hatch", size = Vector3.new(HW * 2 - 1.0, hl, 0.34), cf = CFrame.new(0, (K.roof + BELT) / 2, (rf1 - HL + 0.6) / 2) * CFrame.Angles(math.atan2(rf1 - (-HL + 0.6), K.roof - BELT), 0, 0), role = "paint", zones = { "rear" }, tag = "trunk" })
-	else
-		add(out, { name = "BedFloor", size = Vector3.new(HW * 2 - 0.8, 0.3, cab0 + HL - 0.8), cf = CFrame.new(0, 3.3, (cab0 - HL + 0.8) / 2), role = "dark" })
-		add(out, { name = "CabBack", size = Vector3.new(HW * 2 - 0.6, K.roof - BELT, 0.3), cf = CFrame.new(0, (K.roof + BELT) / 2, cab0 + 0.15), role = "paint", zones = { "rear" } })
-		for k = 0, 2 do
-			add(out, { name = "BedTyre", size = Vector3.new(1.4, 3.6, 3.6), cf = CFrame.new(-2.2 + k * 0.4, 4.0 + k * 1.1, -6 - k * 0.2) * CFrame.Angles(0, 0, math.pi / 2), role = "rubber", shape = "Cylinder", material = M.Rubber })
-		end
-	end
-	add(out, { name = "Tail", size = Vector3.new(HW * 2 - 0.2, bodyH, 0.5), cf = CFrame.new(0, bodyY, -HL + 0.25), role = "paint", zones = { "rear" }, tag = "tail", normal = -Vector3.zAxis })
-	for _, s in { -1, 1 } do
-		add(out, { name = "TailLight", size = Vector3.new(1.6, 0.9, 0.14), cf = CFrame.new(s * 4.2, BELT - 1.1, -HL - 0.05), role = "tail", material = M.Neon, zones = { "rear" }, tag = "tail" })
-	end
-	add(out, { name = "RearBumper", size = Vector3.new(HW * 2 - 0.4, 0.8, 0.6), cf = CFrame.new(0, SILL + 0.35, -HL - 0.2), role = "steel", zones = { "rear" }, tag = "rearbumper", hinge = Vector3.new(HW - 0.6, SILL + 0.35, -HL - 0.2) })
-	add(out, { name = "Exhaust", size = Vector3.new(1.2, 0.5, 0.5), cf = CFrame.new(-3.6, SILL, -HL - 0.4) * CFrame.Angles(0, math.pi / 2, 0), role = "steel", shape = "Cylinder", zones = { "rear" }, tag = "tail" })
 	return out
+end
+
+-- How far the drawn skin is in from a panel's box at a place on it (from the panel's middle): marks
+-- lie on the metal, not in the air over its curves. The same curves as derby.mjs (inset, dome, end).
+local CREASE = 0.62
+local function inset(y: number, z: number): number
+	local t = math.clamp((y - SILL) / (BELT - SILL), 0, 1)
+	local low = if t < 0.36 then 0.5 * ((0.36 - t) / 0.36) ^ 1.7 else 0
+	local up = if t > CREASE then 0.1 * math.min(1, (t - CREASE) / 0.03) + 0.4 * ((t - CREASE) / (1 - CREASE)) ^ 2.2 else 0
+	local plan = if math.abs(z) > 9.2 then 0.35 * ((math.abs(z) - 9.2) / 4.4) ^ 2 else 0
+	return low + up + plan
+end
+local function sunk(d: Def, p: Vector3): number
+	local n = d.normal :: Vector3
+	local at = d.cf.Position + p
+	if math.abs(n.X) > 0.5 then
+		return math.max(0, math.abs(d.cf.X) + d.size.X / 2 - (DerbyCars.HW - 0.13 - inset(at.Y, at.Z)))
+	elseif math.abs(n.Z) > 0.5 then
+		local over = math.clamp(math.abs(at.X) - 4.72, 0, 0.94)
+		return 0.95 - math.sqrt(0.9025 - over * over) + 0.14 * math.min(1, at.X / 4.72) ^ 2 + inset(at.Y, 0)
+	end
+	local t = math.clamp((2.9 - math.abs(at.X)) / 0.55, 0, 1)
+	local bulge = if d.tag == "hoodB" then 0.17 * (1 - t * t * (3 - 2 * t)) else 0
+	return 0.1 * (at.X / 5.7) ^ 2 + bulge
 end
 
 -- ---------------------------------------------------------------------------------------------
 -- Building one.
+
+-- Whether every shape of a kind has arrived (they come in a pack after the game has started).
+local readyKinds: { [string]: boolean } = {}
+function DerbyCars.ready(kind: string): boolean
+	if not readyKinds[kind] then
+		for _, d in DerbyCars.pieces(kind) do
+			if d.mesh and not (Builder.has(d.mesh) and Builder.complete(d.mesh)) then
+				return false
+			end
+		end
+		readyKinds[kind] = true
+	end
+	return true
+end
 
 export type Car = {
 	id: string,
@@ -248,6 +292,9 @@ export type Car = {
 	model: Model,
 	root: BasePart,
 	parts: { BasePart },
+	turns: { CFrame }, -- how each part's shape is turned in its own box
+	at: { [BasePart]: number }, -- which piece a part is
+	rough: boolean, -- made of plain blocks: its shapes hadn't come yet
 	defs: { Def },
 	welds: { Weld },
 	base: { CFrame },
@@ -334,6 +381,17 @@ local function numberGui(board: BasePart, face: Enum.NormalId, n: number, ink: C
 	t.Parent = gui
 end
 
+-- The face of a part (its shape turned by `turn` in its box) that looks along v.
+local function faceTo(turn: CFrame, v: Vector3): Enum.NormalId
+	local l = turn:VectorToObjectSpace(v)
+	if math.abs(l.X) > 0.7 then
+		return if l.X > 0 then Enum.NormalId.Right else Enum.NormalId.Left
+	elseif math.abs(l.Y) > 0.7 then
+		return if l.Y > 0 then Enum.NormalId.Top else Enum.NormalId.Bottom
+	end
+	return if l.Z > 0 then Enum.NormalId.Back else Enum.NormalId.Front
+end
+
 -- A derby car's model: { id, kind, color (hex), number }. At cf (its ground point under the
 -- middle, nose along the look).
 function DerbyCars.build(spec: { id: string, kind: string, color: string, number: number, driver: string? }, cf: CFrame?, parent: Instance?): Car
@@ -356,23 +414,28 @@ function DerbyCars.build(spec: { id: string, kind: string, color: string, number
 	local byTag: { [string]: { number } } = {}
 	-- Ink for the numbers: black on a light car, white-edged black on the roof board always.
 	local light = (paint.R * 0.3 + paint.G * 0.59 + paint.B * 0.11) > 0.62
+	local rough = not DerbyCars.ready(kind)
+	local turns: { CFrame }, at: { [BasePart]: number } = {}, {}
 	for i, d in defs do
 		local p: BasePart
-		if d.shape == "Wedge" then
-			p = Instance.new("WedgePart")
+		local turn = CFrame.identity
+		if d.mesh and not rough then
+			p, turn = AnimalMeshes.part({ n = d.name, mesh = d.mesh, w = d.size.X, h = d.size.Y, d = d.size.Z, c = "ffffff" })
 		else
-			local pp = Instance.new("Part")
-			if d.shape == "Cylinder" then
-				pp.Shape = Enum.PartType.Cylinder
-			elseif d.shape == "Ball" then
-				pp.Shape = Enum.PartType.Ball
+			p = Instance.new("Part")
+			if d.tag == "wheel" or d.tag == "hubcap" then
+				(p :: Part).Shape = Enum.PartType.Cylinder
 			end
-			p = pp
+			p.Size = d.size
+			-- (Open work and what's inside wait for their shapes.)
+			if d.role == "cage" or d.name == "Net" or d.name == "ScreenBars" or d.name == "Wells" or d.name == "Under" then
+				p.Transparency = 1
+			end
 		end
+		turns[i], at[p] = turn, i
 		p.Name = d.name
-		p.Size = d.size
 		p.Color = colourOf(d.role, paint, driverCol)
-		p.Material = d.material or (if d.role == "paint" or d.role == "trim" then M.SmoothPlastic elseif d.role == "steel" or d.role == "chrome" then M.Metal else M.SmoothPlastic)
+		p.Material = d.material or (if d.role == "steel" or d.role == "chrome" then M.Metal else M.SmoothPlastic)
 		if d.role == "paint" then
 			p.Reflectance = 0.04
 		end
@@ -380,11 +443,11 @@ function DerbyCars.build(spec: { id: string, kind: string, color: string, number
 		p.Massless = true
 		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 		p.CastShadow = d.role == "paint" or d.role == "rubber"
-		p.CFrame = root.CFrame * d.cf
+		p.CFrame = root.CFrame * d.cf * turn
 		local w = Instance.new("Weld")
 		w.Part0 = root
 		w.Part1 = p
-		w.C0 = d.cf
+		w.C0 = d.cf * turn
 		w.Parent = p
 		p.Parent = model
 		parts[i], welds[i], base[i] = p, w, d.cf
@@ -397,7 +460,7 @@ function DerbyCars.build(spec: { id: string, kind: string, color: string, number
 			numberGui(p, Enum.NormalId.Right, spec.number, DARK, Vector2.new(160, 100))
 		elseif d.tag == "door" then
 			-- The number on each front door, in a white roundel.
-			local face = if (d.side or 1) > 0 then Enum.NormalId.Right else Enum.NormalId.Left
+			local face = faceTo(turn, Vector3.new(d.side or 1, 0, 0))
 			local gui = Instance.new("SurfaceGui")
 			gui.Name = "Number"
 			gui.Face = face
@@ -435,6 +498,9 @@ function DerbyCars.build(spec: { id: string, kind: string, color: string, number
 		model = model,
 		root = root,
 		parts = parts,
+		turns = turns,
+		at = at,
+		rough = rough,
 		defs = defs,
 		welds = welds,
 		base = base,
@@ -502,6 +568,23 @@ end
 -- A small piece stuck on a panel (a scratch, a chip, a crease, mud, a smear), welded to it so it
 -- moves with the panel.
 local function stick(car: Car, on: BasePart, size: Vector3, rel: CFrame, colour: Color3, tr: number?, material: Enum.Material?, ball: boolean?)
+	local i = car.at[on]
+	local d = i and car.defs[i]
+	if d and d.normal and not car.rough then
+		-- (Never over a wheel opening: up onto the metal round it.)
+		if d.tag == "fender" or d.tag == "quarter" then
+			local at = d.cf.Position + rel.Position
+			local off = math.abs(math.abs(at.Z) - WHEEL_Z)
+			if off < ARCH then
+				local edge = WHEEL_D / 2 + math.sqrt(ARCH * ARCH - off * off) + size.Y / 2
+				rel += Vector3.new(0, math.max(0, math.min(edge, BELT - 0.3) - at.Y), 0)
+			end
+		end
+		rel -= (d.normal :: Vector3) * sunk(d, rel.Position)
+	end
+	if i then
+		rel = car.turns[i]:Inverse() * rel
+	end
 	local p = Instance.new("Part")
 	p.Name = "Mark"
 	if ball then
@@ -660,12 +743,10 @@ local function drop(car: Car, i: number, spread: number)
 	local ang = rnd() * math.pi * 2
 	local x, z = at.X + math.cos(ang) * spread, at.Z + math.sin(ang) * spread
 	-- Lying flat on the mud.
-	local flat = if src.Shape == Enum.PartType.Cylinder then CFrame.Angles(0, 0, math.pi / 2) else CFrame.new()
-	local lie = math.min(src.Size.X, src.Size.Y, src.Size.Z) / 2
-	if src.Shape == Enum.PartType.Cylinder then
-		lie = src.Size.X / 2
-	end
-	p.CFrame = CFrame.new(x, Derby.TOP + 0.24 + lie, z) * CFrame.Angles(0, rnd() * 6.28, 0) * flat
+	local d = car.defs[i]
+	local round = d.tag == "wheel" or d.tag == "hubcap"
+	local lie = if round then d.size.X / 2 else math.min(d.size.X, d.size.Y, d.size.Z) / 2
+	p.CFrame = CFrame.new(x, Derby.TOP + 0.24 + lie, z) * CFrame.Angles(0, rnd() * 6.28, 0) * (if round then CFrame.Angles(0, 0, math.pi / 2) else CFrame.identity) * car.turns[i]
 	p.Parent = debrisFolder()
 	src.Transparency = 1
 	for _, c in src:GetChildren() do
@@ -853,6 +934,7 @@ function DerbyCars.apply(car: Car, state: { health: number, front: number, rear:
 		local roll = math.rad(2.4) * worse * (if stage >= 5 then 1.6 else 1)
 		sag = CFrame.new(0, -0.25, 0) * CFrame.Angles(-pitch, 0, roll)
 	end
+	local moved: { [string]: CFrame } = {} -- how each door's been pushed, for what's fixed to it
 	for i, d in car.defs do
 		local cf = car.base[i]
 		local tag = d.tag
@@ -895,7 +977,7 @@ function DerbyCars.apply(car: Car, state: { health: number, front: number, rear:
 		-- (The core under the skin folds with the front: shorter at its nose end.)
 		if tag == "core" then
 			local full = d.size.Z
-			car.parts[i].Size = Vector3.new(d.size.X, d.size.Y, full - 2.2 * fold)
+			car.parts[i].Size = AnimalMeshes.along(car.turns[i], Vector3.new(d.size.X, d.size.Y, full - 2.2 * fold))
 			cf = cf * CFrame.new(0, 0, -1.1 * fold)
 		end
 		-- The push bar bends with the front's damage (from step 2).
@@ -905,6 +987,12 @@ function DerbyCars.apply(car: Car, state: { health: number, front: number, rear:
 		-- The front door on the worse side springs open (step 3).
 		if tag == "door" and stage >= 3 and (d.side or 1) == worse and hurt > 0.3 then
 			cf = turned(cf, d.hinge :: Vector3, CFrame.Angles(0, (d.side or 1) * math.rad(24), 0))
+		end
+		-- (A door's handle goes with it.)
+		if tag == "door" or tag == "door2" then
+			moved[string.sub(d.name, 5)] = cf * car.base[i]:Inverse()
+		elseif string.sub(d.name, 1, 6) == "Handle" then
+			cf = (moved[string.sub(d.name, 7)] or CFrame.identity) * cf
 		end
 		-- Wrecked: the hood pops up, the rear bumper hangs.
 		if fall > 0 then
@@ -926,7 +1014,7 @@ function DerbyCars.apply(car: Car, state: { health: number, front: number, rear:
 			cf = sag * cf
 		end
 		car.base[i] = car.base[i] -- (the base never changes)
-		car.welds[i].C0 = cf
+		car.welds[i].C0 = cf * car.turns[i]
 		car.defs[i] = d
 		-- The bent pose, kept for the wheels' spin.
 		;(car :: any).pose = (car :: any).pose or {}
@@ -1068,7 +1156,7 @@ function DerbyCars.place(car: Car, cf: CFrame, speed: number, dt: number)
 	for _, tag in { "wheel", "hubcap" } do
 		for _, i in car.byTag[tag] or {} do
 			local base = if pose then pose[i] else car.base[i]
-			car.welds[i].C0 = base * CFrame.Angles(-car.spin, 0, 0)
+			car.welds[i].C0 = base * CFrame.Angles(-car.spin, 0, 0) * car.turns[i]
 		end
 	end
 end
@@ -1240,6 +1328,10 @@ local function step(dt: number)
 	for id, l in live do
 		local cf, speed = DerbyCars.where(l.spec)
 		local near = cf ~= nil and (cf.Position - eye).Magnitude < DerbyCars.REACH
+		if l.car and l.car.rough and DerbyCars.ready(l.car.kind) then
+			l.car.model:Destroy()
+			l.car = nil
+		end
 		if near and not l.car then
 			l.car = DerbyCars.build({
 				id = id,

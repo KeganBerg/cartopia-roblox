@@ -12,7 +12,11 @@ import { SIDES, band, bumper, box, endBand, grab, handle, lamp, plate, rbox, sea
 
 export const TRANSPORTER = { len: 6.818, wid: 0.74, wheel: 0.19 }
 
-export function transporterGeo(k: Kit, _fit: ExoticFit, _h: ExoticHelpers) {
+export function transporterGeo(k: Kit, _fit: ExoticFit, _h: ExoticHelpers) { rig(k, true) }
+// The same tractor with a bare trailer for a shipping container (shared/Harbour.boxTruck lays it on).
+export function boxrigGeo(k: Kit, _fit: ExoticFit, _h: ExoticHelpers) { rig(k, false) }
+
+function rig(k: Kit, full: boolean) {
   const r = TRANSPORTER.wheel, fw = TRANSPORTER.len * 0.33
   const W = 0.43, C = 0.4
   const front = 2.66, back = -2.7, box0 = 1.38
@@ -80,6 +84,30 @@ export function transporterGeo(k: Kit, _fit: ExoticFit, _h: ExoticHelpers) {
     k.add('chrome', new CylinderGeometry(0.02, 0.009, 0.16, 14), [sd * 0.14, 1.235, 1.96], [Math.PI / 2, 0, 0])
   }
 
+  if (full) boxTrailer(k, W, back, box0); else bareTrailer(k, back, box0)
+
+  // The coupling, air lines looping from cab to trailer, the tractor's frame and its wings.
+  for (const sd of SIDES) k.add('black', rbox(0.05, 0.09, 2.0, 0.01), [sd * 0.17, 0.27, 1.6])
+  k.add('black', new CylinderGeometry(0.2, 0.22, 0.05, 26), [0, 0.35, 1.08])
+  for (const [i, p] of (['tail', 'chrome', 'black'] as const).entries()) tube(k, p, [[-0.1 + i * 0.1, 0.8, 1.46], [-0.1 + i * 0.1, 0.62, 1.43], [-0.08 + i * 0.08, 0.72, 1.38]] as V3[], 0.008, 12, 6)
+
+  // ---- The other axles: twins on the drive axles and the trailer.
+  const tyre = (w: number) => { const h = w / 2; return new LatheGeometry([[0.62, 0.8], [0.78, 0.97], [0.9, 0.98], [0.975, 0.88], [1, 0.7], [1, 0.12], [0.955, 0.07], [0.955, -0.07], [1, -0.12], [1, -0.7], [0.975, -0.88], [0.9, -0.98], [0.78, -0.97], [0.62, -0.8]].map(([a, b]) => new Vector2(r * a, -h * b)), 24).rotateZ(Math.PI / 2) }
+  for (const z of [1.28, 0.88, -1.37, -1.81]) {
+    k.add('black', new CylinderGeometry(0.035, 0.035, 0.6, 12), [0, r, z], [0, 0, Math.PI / 2])
+    for (const sd of SIDES) {
+      k.add('black', tyre(0.2), [sd * 0.32, r, z])
+      const x = sd * 0.402, turn: V3 = [0, 0, Math.PI / 2]
+      k.add('chrome', new TorusGeometry(r * 0.64, 0.009, 6, 30), [x, r, z], [0, Math.PI / 2, 0])
+      k.add('chrome', new CylinderGeometry(r * 0.63, r * 0.63, 0.05, 28), [x - sd * 0.04, r, z], turn)
+      k.add('stripe', new CylinderGeometry(sd > 0 ? 0.028 : 0.036, sd > 0 ? 0.036 : 0.028, 0.05, 18), [x - sd * 0.004, r, z], turn)
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.add('black', new CylinderGeometry(0.0085, 0.0085, 0.006, 8), [x - sd * 0.013, r + Math.cos(a) * 0.078, z + Math.sin(a) * 0.078], turn) }
+    }
+  }
+  for (const sd of SIDES) k.add('black', tyre(0.13), [sd * 0.2, r, -fw])
+}
+
+function boxTrailer(k: Kit, W: number, back: number, box0: number) {
   // ---- The trailer: a tall smooth box with rounded corner posts, rails and a sweep of the second colour.
   const y0 = 0.45, y1 = 1.42, mid = (back + box0) / 2, long = box0 - back
   k.add('paint', rbox(W * 2, y1 - y0, long, 0.03), [0, (y0 + y1) / 2, mid])
@@ -117,23 +145,22 @@ export function transporterGeo(k: Kit, _fit: ExoticFit, _h: ExoticHelpers) {
   k.add('chrome', rbox(0.8, 0.05, 0.05, 0.012), [0, 0.18, back + 0.04])
   for (const sd of SIDES) k.add('black', rbox(0.04, 0.16, 0.04, 0.006), [sd * 0.24, 0.26, back + 0.05])
   plate(k, -1, 0.36, back + 0.034)
-  // The coupling, air lines looping from cab to trailer, the tractor's frame and its wings.
-  for (const sd of SIDES) k.add('black', rbox(0.05, 0.09, 2.0, 0.01), [sd * 0.17, 0.27, 1.6])
-  k.add('black', new CylinderGeometry(0.2, 0.22, 0.05, 26), [0, 0.35, 1.08])
-  for (const [i, p] of (['tail', 'chrome', 'black'] as const).entries()) tube(k, p, [[-0.1 + i * 0.1, 0.8, 1.46], [-0.1 + i * 0.1, 0.62, 1.43], [-0.08 + i * 0.08, 0.72, 1.38]] as V3[], 0.008, 12, 6)
+}
 
-  // ---- The other axles: twins on the drive axles and the trailer.
-  const tyre = (w: number) => { const h = w / 2; return new LatheGeometry([[0.62, 0.8], [0.78, 0.97], [0.9, 0.98], [0.975, 0.88], [1, 0.7], [1, 0.12], [0.955, 0.07], [0.955, -0.07], [1, -0.12], [1, -0.7], [0.975, -0.88], [0.9, -0.98], [0.78, -0.97], [0.62, -0.8]].map(([a, b]) => new Vector2(r * a, -h * b)), 24).rotateZ(Math.PI / 2) }
-  for (const z of [1.28, 0.88, -1.37, -1.81]) {
-    k.add('black', new CylinderGeometry(0.035, 0.035, 0.6, 12), [0, r, z], [0, 0, Math.PI / 2])
-    for (const sd of SIDES) {
-      k.add('black', tyre(0.2), [sd * 0.32, r, z])
-      const x = sd * 0.402, turn: V3 = [0, 0, Math.PI / 2]
-      k.add('chrome', new TorusGeometry(r * 0.64, 0.009, 6, 30), [x, r, z], [0, Math.PI / 2, 0])
-      k.add('chrome', new CylinderGeometry(r * 0.63, r * 0.63, 0.05, 28), [x - sd * 0.04, r, z], turn)
-      k.add('stripe', new CylinderGeometry(sd > 0 ? 0.028 : 0.036, sd > 0 ? 0.036 : 0.028, 0.05, 18), [x - sd * 0.004, r, z], turn)
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.add('black', new CylinderGeometry(0.0085, 0.0085, 0.006, 8), [x - sd * 0.013, r + Math.cos(a) * 0.078, z + Math.sin(a) * 0.078], turn) }
-    }
+// A skeleton trailer: two rails, cross-members, a lock at each corner, lamps and flaps at the back.
+function bareTrailer(k: Kit, back: number, box0: number) {
+  const mid = (back + box0) / 2, long = box0 - back
+  for (const sd of SIDES) {
+    k.add('dark', rbox(0.05, 0.1, long, 0.008), [sd * 0.2, 0.41, mid])
+    for (const z of [back + 0.05, back + 2.05, box0 - 0.05]) { k.add('chrome', rbox(0.07, 0.03, 0.07, 0.008), [sd * 0.38, 0.465, z]); k.add('amber', rbox(0.008, 0.02, 0.05, 0.003), [sd * 0.418, 0.42, z]) }
+    k.add('chrome', rbox(0.045, 0.36, 0.045, 0.006), [sd * 0.26, 0.24, 0.5]); k.add('black', rbox(0.1, 0.02, 0.1, 0.006), [sd * 0.26, 0.03, 0.5])
+    k.add('black', rbox(0.22, 0.24, 0.012, 0.004), [sd * 0.3, 0.2, -2.5])
+    k.add('black', rbox(0.16, 0.05, 0.02, 0.006), [sd * 0.31, 0.36, back - 0.004])
+    for (const x of [0.26, 0.31, 0.36]) k.add(x === 0.31 ? 'amber' : 'tail', new SphereGeometry(0.02, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), [sd * x, 0.36, back - 0.013], [-Math.PI / 2, 0, 0], [1, 0.4, 1])
+    k.add('chrome', rbox(0.01, 0.05, 1.3, 0.004), [sd * 0.4, 0.3, -0.42]); for (const z of [-1, -0.42, 0.16]) k.add('chrome', rbox(0.01, 0.12, 0.02, 0.003), [sd * 0.395, 0.36, z])
   }
-  for (const sd of SIDES) k.add('black', tyre(0.13), [sd * 0.2, r, -fw])
+  for (let i = 0; i < 9; i++) k.add('dark', rbox(0.82, 0.05, 0.05, 0.008), [0, 0.425, box0 - 0.05 - (i * (long - 0.1)) / 8])
+  k.add('black', rbox(0.84, 0.05, 0.04, 0.01), [0, 0.22, back + 0.03])
+  for (const sd of SIDES) k.add('black', rbox(0.04, 0.16, 0.04, 0.006), [sd * 0.24, 0.3, back + 0.05])
+  plate(k, -1, 0.36, back)
 }

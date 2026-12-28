@@ -38,6 +38,40 @@ export const SERVICE_CARS = [
     id: 'transporter', body: 'svctransporter', geo: 'transporterGeo', file: 'transporter', paint: '#c62828', stripe: '#12a0d8',
     shape: { len: 6.818, wid: 0.74, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.19, drop: 0, nose: 0.02 },
   },
+  // Nor in the traffic: the food trucks at the race places (shared/FoodTruck), in each one's colours.
+  {
+    id: 'foodtruck', body: 'svcfoodtruck', geo: 'foodtruckGeo', file: 'foodtruck', paint: '#e53935', stripe: '#ffd13b',
+    shape: { len: 2, wid: 0.76, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.165, drop: 0, nose: 0.02 },
+  },
+  // ... and the rest that stand about the world or drive its islands, never in the city's traffic.
+  {
+    id: 'boxrig', body: 'svcboxrig', geo: 'boxrigGeo', file: 'transporter', paint: '#1f5aa6', stripe: '#d9dde2',
+    shape: { len: 6.818, wid: 0.74, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.19, drop: 0, nose: 0.02 },
+  },
+  {
+    id: 'towtruck', body: 'svctowtruck', geo: 'towtruckGeo', file: 'crewtrucks', paint: '#fdd835', stripe: '#d32f2f',
+    shape: { len: 2, wid: 0.76, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
+  },
+  {
+    id: 'watertruck', body: 'svcwatertruck', geo: 'watertruckGeo', file: 'crewtrucks', paint: '#f2f4f5', stripe: '#1565c0',
+    shape: { len: 2.3, wid: 0.78, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
+  },
+  {
+    id: 'stormvan', body: 'svcstormvan', geo: 'stormvanGeo', file: 'crewtrucks', paint: '#f3f4f2', stripe: '#f57c00',
+    shape: { len: 1.7, wid: 0.74, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.15, drop: 0, nose: 0.02 },
+  },
+  {
+    id: 'prisonvan', body: 'svcprisonvan', geo: 'prisonvanGeo', file: 'crewtrucks', paint: '#5d6f7d', stripe: '#d9b23a',
+    shape: { len: 2, wid: 0.76, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
+  },
+  {
+    id: 'islandbus', body: 'svcislandbus', geo: 'islandbusGeo', file: 'islanders', paint: '#1e9bd7', stripe: '#fbf7ec',
+    shape: { len: 1.97, wid: 0.71, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.145, drop: 0, nose: 0.02 },
+  },
+  {
+    id: 'tuktuk', body: 'svctuktuk', geo: 'tuktukGeo', file: 'islanders', paint: '#e53935', stripe: '#f6f1e4',
+    shape: { len: 0.82, wid: 0.44, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.095, drop: 0, nose: 0.02 },
+  },
   // The cars of 1955 Velora (geo/fifties.ts, geo/haulers55.ts): the past's traffic, its parked cars and the
   // ones a traveller borrows. wheels: their rims and seats (carTrim.ts's CarStyle), band: whitewalls.
   {

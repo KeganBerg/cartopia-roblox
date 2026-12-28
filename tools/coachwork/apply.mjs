@@ -12,6 +12,12 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MARK = '// coachwork (Roblox only, tools/coachwork/apply.mjs)'
 
+const EVERYDAY = {
+  truck: 'trail', sedan: 'civic', luxury: 'salon', sports: 'vette', wagon: 'woodie', classic: 'cruiser', muscle: 'stallion',
+  coupe: 'gtr', van: 'camper', widebody: 'hellcat', formula: 'monoposto', prototype: 'raiden', compact: 'pip', suv: 'ridgeback',
+  hatch: 'hotshot', ev: 'current', super: 'zenith', wedge: 'lambo', roadster: 'miata', rally: 'rally', offroad: 'buggy', rearengine: 'bergmeister',
+}
+
 export function apply(web) {
   const src = join(resolve(web), 'src')
   for (const f of readdirSync(join(HERE, 'geo'))) copyFileSync(join(HERE, 'geo', f), join(src, 'scene', f))
@@ -37,7 +43,49 @@ export function apply(web) {
   swap('-(s.wheel * (1 - tyre) + 0.004', '-(wheel * (1 - tyre) + 0.004')
   swap('const rise = drop + wr - s.wheel\n', 'const rise = drop + wr - wheel\n')
   swap('at={[[-wx, wz], [wx, wz], [-wx, -wz], [wx, -wz]]}', 'at={own ? own.wz.flatMap((z, n) => [[-own.track[n], z], [own.track[n], z]]) : [[-wx, wz], [wx, wz], [-wx, -wz], [wx, -wz]]}')
+  // Cars drawn by their body alone (showrooms, driveways, Rusty's yard, the tow truck) are the
+  // everyday car of that body.
+  const open = 'export function CarModel(props: CarProps) {\n'
+  swap(open, `${MARK}\nconst EVERYDAY: Partial<Record<Body, string>> = ${JSON.stringify(EVERYDAY)}\n${open}  if (!props.model && EVERYDAY[props.body]) props = { ...props, model: EVERYDAY[props.body] }\n`)
   writeFileSync(file, s)
+  // Rusty's tow truck: its light bar and beacons down on the new cab's roof, its crane post down on
+  // the bed's floor, and its finds behind the bed's toolbox (client/RescueLot has the same places).
+  const on = (name, list) => {
+    const f = join(src, 'scene', name)
+    let t = readFileSync(f, 'utf8')
+    for (const [find, to] of list) {
+      if (typeof find === 'string' ? !t.includes(find) : !find.test(t)) throw new Error(`coachwork: can't find ${String(find)} in ${name}`)
+      t = t.replace(find, () => to)
+    }
+    writeFileSync(f, t)
+  }
+  on('TownCars.tsx', [['<mesh position={[0, 0.95, -0.15]}>', '<mesh position={[0, 0.755, 0.03]}>']])
+  on('RescueScene.tsx', [
+    ['position={[lx, 0.99, -0.15]}', 'position={[lx, 0.8, 0.03]}'],
+    ['position={[0, (PIVOT_Y + 0.5) / 2, PIVOT_Z]}', 'position={[0, (PIVOT_Y + 0.44) / 2, PIVOT_Z]}'],
+    ['args={[0.1, PIVOT_Y - 0.5, 0.1]}', 'args={[0.1, PIVOT_Y - 0.44, 0.1]}'],
+    ['<mesh position={[0, 0.62, PIVOT_Z]}>', '<mesh position={[0, 0.52, PIVOT_Z]}>'],
+    ['0.66 + Math.floor(n / 4) * 0.2, -0.28 - (Math.floor(n / 2) % 2) * 0.26]', '0.48 + Math.floor(n / 4) * 0.2, -0.41 - (Math.floor(n / 2) % 2) * 0.17]'],
+  ])
+  // The crushed cars in the scrapyards' stacks, on the crane's magnet and under the crusher.
+  const imp = `${MARK}\nimport { crushed } from './crushed'\n`
+  // (The whole of a slab's function, for one that draws the real thing.)
+  const slab = (name, len, hgt, wid) => [
+    new RegExp(`function ${name}\\(\\{ m, at, c, rot = 0 \\}[^\\n]*\\n[\\s\\S]*?\\n\\}\\n`),
+    `function ${name}({ m, at, c, rot = 0 }: { m: Mat; at: V3; c: string; rot?: number }) {\n  return (\n    <group position={at} rotation-y={rot}>\n      {Object.entries(crushed(c, ${len}, ${hgt}, ${wid}, Math.round(at[1] * 90 + at[0] * 7))).map(([k, g]) => <mesh key={k} geometry={g} castShadow receiveShadow>{m(k)}</mesh>)}\n    </group>\n  )\n}\n`,
+  ]
+  on('TrailerJunkyard.tsx', [
+    ["import { CarModel } from './CarModel'\n", `import { CarModel } from './CarModel'\n${imp}`],
+    slab('Slab', 0.66, 0.135, 0.35),
+    ['        <Box m={m} at={[0, 0.1, 0]} s={[0.66, 0.14, 0.32]} c="#8d6e63" />\n        <Box m={m} at={[-0.04, 0.22, 0]} s={[0.36, 0.12, 0.28]} c="#6d8a99" />\n        {[-0.22, 0.22].map((x) => <Cyl key={x} m={m} at={[x, 0.05, 0]} r={0.06} h={0.34} c="#263238" seg={8} rot={[Math.PI / 2, 0, 0]} />)}\n',
+      '        {Object.entries(crushed(\'#8d6e63\', 0.7, 0.26, 0.34, 3, 0.45)).map(([k, g]) => <mesh key={k} geometry={g} position-y={0.13} castShadow>{m(k)}</mesh>)}\n'],
+  ])
+  on('RustysYard.tsx', [["import { CarModel } from './CarModel'\n", `import { CarModel } from './CarModel'\n${imp}`], slab('Crushed', 0.64, 0.135, 0.33)])
+  on('RescueYard.tsx', [
+    ["import { CarModel } from './CarModel'\n", `import { CarModel } from './CarModel'\n${imp}`],
+    ['      <Box p={[0, 0, 0]} s={[1.05, 0.2, 0.5]} c={c} />\n      <Box p={[0.04, 0.01, 0.252]} s={[0.56, 0.07, 0.01]} c="#37474f" />\n      <Box p={[-0.36, -0.02, 0.252]} s={[0.16, 0.1, 0.01]} c="#8d4a24" />\n      <Box p={[0.04, 0.01, -0.252]} s={[0.56, 0.07, 0.01]} c="#37474f" />\n',
+      '      {Object.entries(crushed(c, 1.05, 0.21, 0.52, Math.round(p[1] * 60 + p[0] * 40))).map(([k, g]) => <mesh key={k} geometry={g} castShadow><meshStandardMaterial color={k} /></mesh>)}\n'],
+  ])
   // The garage's parts follow them.
   const mods = join(src, 'scene/CarMods.tsx')
   s = readFileSync(mods, 'utf8').replaceAll('withRoom(carFrame(body, model), all)', 'withRoom(seen(body, model), all)')

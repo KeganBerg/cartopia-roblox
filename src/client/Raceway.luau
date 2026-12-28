@@ -2281,6 +2281,7 @@ end
 -- lug nuts, steps, the awning's tables).
 -- The truck itself is a real model (tools/servicecars, geo/transporter.ts) once its shapes are in;
 -- until then, blocks. Which one each truck got, by its seed, so its nearer tiers match.
+local FoodTruck = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FoodTruck")) :: any
 local RIG = "svc:transporter"
 local RIG_SECOND = Color3.fromHex("#12a0d8") -- its second colour as modelled
 local realRig: { [number]: boolean } = {}
@@ -3101,42 +3102,23 @@ local function fanZone()
 		add("mid", TX, tz, function(m)
 			-- (In the truck's frame: +X along it (cab at +X), -Z the hatch side.)
 			local t = CFrame.new(TX, TOP, tz) * CFrame.Angles(0, math.pi / 2, 0)
-			part(m, Vector3.new(19, 1, 7), t * CFrame.new(1, 1.6, 0), BLACK)
-			part(m, Vector3.new(14, 7, 7.4), t * CFrame.new(-1.5, 5.6, 0), body, Enum.Material.SmoothPlastic, true)
-			part(m, Vector3.new(4.6, 5, 7.2), t * CFrame.new(8.2, 4.6, 0), body:Lerp(Color3.new(1, 1, 1), 0.15), Enum.Material.SmoothPlastic, true)
-			part(m, Vector3.new(14.2, 1.2, 7.6), t * CFrame.new(-1.5, 2.9, 0), trim)
-			local roofSign = part(m, Vector3.new(11, 2.6, 0.4), t * CFrame.new(-1.5, 10.6, 0), WHITE)
+			FoodTruck.stand(m, t * CFrame.new(1, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), 1, body, trim)
+			for _, e in { -4.4, 4.4 } do
+				post(m, 0.3, 1.2, t * CFrame.new(-2.1 + e, 11.2, 0), STEEL_DARK, Enum.Material.Metal)
+			end
+			local roofSign = part(m, Vector3.new(11, 2.6, 0.4), t * CFrame.new(-2.1, 12.9, 0), WHITE)
 			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 				words(roofSign, `{f[2]} {f[1]}`, body, face, NAVY, family("LuckiestGuy"), 14, 600)
-			end
-			for _, wx in { -6.2, 3.6, 7.6 } do
-				for _, wz in { -1, 1 } do
-					disc(m, 2.6, 1, t * CFrame.new(wx, 1.3, wz * 3.4) * CFrame.Angles(0, math.pi / 2, 0), TYRE)
-				end
 			end
 		end)
 		add("near", TX, tz, function(m)
 			local t = CFrame.new(TX, TOP, tz) * CFrame.Angles(0, math.pi / 2, 0)
-			-- The hatch: an opening, a counter, the awning flap propped up, a menu board.
-			part(m, Vector3.new(8, 3.4, 0.2), t * CFrame.new(-2, 6.4, -3.75), Color3.fromHex("#2a2f36"))
-			part(m, Vector3.new(8.6, 0.35, 1.6), t * CFrame.new(-2, 4.65, -4.3), CHROME, Enum.Material.Metal)
-			part(m, Vector3.new(8.6, 0.25, 3), t * CFrame.new(-2, 8.6, -5) * CFrame.Angles(math.rad(-25), 0, 0), trim)
-			for _, e in { -1, 1 } do
-				part(m, Vector3.new(0.2, 3.2, 0.2), t * CFrame.new(-2 + e * 4.1, 7.6, -5.9) * CFrame.Angles(math.rad(-25), 0, 0), CHROME, Enum.Material.Metal)
-			end
-			local menu = part(m, Vector3.new(3.8, 4.6, 0.25), t * CFrame.new(-8.1, 6.2, -3.6), Color3.fromHex("#1d1f24"))
+			-- The menu beside the hatch.
+			local menu = part(m, Vector3.new(FoodTruck.MENU.w, FoodTruck.MENU.h, 0.2), t * CFrame.new(1 + FoodTruck.MENU.at.Z, FoodTruck.MENU.at.Y, -FoodTruck.MENU.at.X), Color3.fromHex("#1d1f24"))
 			words(menu, `{f[2]}\nMENU`, Color3.fromHex("#ffe082"), Enum.NormalId.Front, nil, family("LuckiestGuy"), 14, 160)
-			-- The cab's glass, lights and grille.
-			local ws = part(m, Vector3.new(0.2, 2.2, 6.6), t * CFrame.new(10.55, 5.6, 0), GLASS, Enum.Material.Glass)
-			ws.Transparency = 0.3
-			for _, e in { -1, 1 } do
-				part(m, Vector3.new(0.2, 1.4, 1.6), t * CFrame.new(9.8, 5.4, e * 3.65), GLASS, Enum.Material.Glass)
-				lamp(part(m, Vector3.new(0.3, 0.8, 1.2), t * CFrame.new(10.6, 3.2, e * 2.7), Color3.fromHex("#fff6d8")))
-			end
-			part(m, Vector3.new(0.2, 1.2, 3.6), t * CFrame.new(10.6, 3.2, 0), STEEL_DARK, Enum.Material.DiamondPlate)
 			-- A string of bulbs along the awning, stools and a bin by the counter.
 			for k2 = 0, 5 do
-				lamp(part(m, Vector3.new(0.5, 0.5, 0.5), t * CFrame.new(-5.6 + k2 * 1.4, 9.4, -6.2), Color3.fromHex("#ffe9a8"), Enum.Material.SmoothPlastic, false, Enum.PartType.Ball))
+				lamp(part(m, Vector3.new(0.5, 0.5, 0.5), t * CFrame.new(-6.65 + k2 * 1.7, 8.15, -6.65), Color3.fromHex("#ffe9a8"), Enum.Material.SmoothPlastic, false, Enum.PartType.Ball))
 			end
 			for _, e in { -1, 1 } do
 				post(m, 0.2, 2.6, t * CFrame.new(-2 + e * 2.2, 1.3, -7), STEEL_DARK, Enum.Material.Metal)
@@ -3145,7 +3127,7 @@ local function fanZone()
 			post(m, 1.6, 2.6, t * CFrame.new(-9, 1.3, -6), Color3.fromHex("#2e7d32"))
 			-- The cook in the hatch.
 			local rng = Random.new(k * 31)
-			local cook = personOf(rng, t * CFrame.new(-2, 2.2, -2.6), WHITE)
+			local cook = personOf(rng, t * CFrame.new(-4.2, 3.4, -2.75), WHITE)
 			cook.cap = trim
 			cook.flag = nil
 			standing(m, cook, "near", "stand")

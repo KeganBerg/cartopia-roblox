@@ -12,6 +12,7 @@ export type Spec = {
 	color: Color3, -- its paint
 	cf: CFrame,
 	scale: number?, -- the size the game's cars are driven at when left out
+	stripe: Color3?, -- its livery's second colour (the svc: models: RealCar.STRIPES)
 	rust: Color3?, -- a wreck: its paint rusted toward this, its glass and lamps gone dull
 	wheels: boolean?, -- false: stripped of them
 	flat: number?, -- pressed down to this much of its height
@@ -19,6 +20,16 @@ export type Spec = {
 }
 
 RealCar.SCALE = 0.8 -- server/Drive.SCALE
+-- The second colour each of these is drawn in (tools/servicecars/cars.mjs), for painting it another.
+RealCar.STRIPES = {
+	["svc:bus"] = "fbc02d",
+	["svc:foodtruck"] = "ffd13b",
+	["svc:boxrig"] = "d9dde2",
+	["svc:towtruck"] = "d32f2f",
+	["svc:watertruck"] = "1565c0",
+	["svc:stormvan"] = "f57c00",
+	["svc:prisonvan"] = "d9b23a",
+} :: { [string]: string }
 local DULL = Color3.fromHex("#2b3238")
 
 local function dress(m: Model, s: Spec)
@@ -31,11 +42,15 @@ local function dress(m: Model, s: Spec)
 			end
 		end
 	end
+	local second = if s.stripe then RealCar.STRIPES[s.model] else nil
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			if wheels[d.Name] then
 				d:Destroy()
 				continue
+			end
+			if second and not d:GetAttribute("Paint") and string.lower(d.Color:ToHex()) == second then
+				d.Color = s.stripe :: Color3
 			end
 			d.Anchored = true
 			d.CanCollide = false
@@ -44,6 +59,8 @@ local function dress(m: Model, s: Spec)
 			if s.rust then
 				if d:GetAttribute("Paint") then
 					d.Material = Enum.Material.CorrodedMetal
+					-- (Its colour as given: with a clear coat on, Builder draws paint brighter to suit it.)
+					d.Color = s.color:Lerp(s.rust, 0.4)
 				elseif d.Material == Enum.Material.Glass or d.Material == Enum.Material.Neon then
 					d.Material = Enum.Material.SmoothPlastic
 					d.Color = DULL
@@ -76,6 +93,17 @@ local function press(m: Model, k: number)
 			d.CFrame = CFrame.new(p.X, p.Y * k, p.Z) * r
 		end
 	end
+end
+
+-- Whether every one of these models' shapes has arrived.
+function RealCar.ready(models: { [string]: any }): boolean
+	local Builder = require(script.Parent.Models.Builder) :: any
+	for name in models do
+		if not Builder.has(name) or not Builder.complete(name) then
+			return false
+		end
+	end
+	return true
 end
 
 -- The car itself, or nil when the game has no such model.
