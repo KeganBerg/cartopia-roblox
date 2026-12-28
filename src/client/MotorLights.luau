@@ -107,8 +107,19 @@ function Lights.clear()
 	set, shadows, prompts, beams, round = nil, nil, {}, {}, 0
 	MotorMuseum.held = false
 end
+-- The view turned level to the screen, from behind them, for them to move as they like from there.
+local function face()
+	local cam = workspace.CurrentCamera
+	local _, root = SandKit.body()
+	if cam and root and cam.CameraType == Enum.CameraType.Custom then
+		local to = MotorKit.frame():VectorToWorldSpace(Vector3.new(-1, 0, 0))
+		local at = root.Position + Vector3.new(0, 2.5, 0)
+		cam.CFrame = CFrame.lookAt(at - to * 14, at)
+	end
+end
 function Lights.begin()
 	open(1)
+	face()
 	SandKit.toast("Round 1 of 3. Make one car out of the three shadows")
 end
 function Lights.busy(): boolean

@@ -114,8 +114,8 @@ end
 
 -- The car's shadow on the screen, in three: nose, cabin, tail, each with a middle it turns about. Out
 -- from the screen's middle (x, towards +l) and up from the road's line (y).
-Kit.SHADOW = { a = Halls.SCREEN.a + 0.42, l = (Halls.SCREEN.l0 + Halls.SCREEN.l1) / 2, y = 15.5, turn = 6.5 }
-Kit.SHADOW_K = 0.86
+Kit.SHADOW = { a = Halls.SCREEN.a + 0.42, l = (Halls.SCREEN.l0 + Halls.SCREEN.l1) / 2, y = 13, turn = 6.5 }
+Kit.SHADOW_K = 0.78 -- (so its roof is in view from beside the sculptures, looking a little down)
 Kit.SHADOW_AT = { -14.6 * Kit.SHADOW_K, 0, 14.6 * Kit.SHADOW_K }
 -- Pieces for shadow i in its own frame: x along the screen, y up, its turning middle at the origin
 -- (client/MotorLights stands them on the screen), tagged shadow<i>.
