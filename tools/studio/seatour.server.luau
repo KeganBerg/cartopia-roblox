@@ -3,6 +3,7 @@
 -- Set on workspace from the SERVER:
 --   SeaAt     "x,y,z" : the player stands there (held still in the air if there's no ground)
 --   SeaFloor  studs (-6, -8, -10): the lagoon's sand that deep, written again round Port Sol
+--   SeaBed    "Concrete,Cobblestone" : the lagoon floor's middle and deep materials, written again
 --   SeaPhase  the hour: 0 noon, 0.5 midnight
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -23,10 +24,14 @@ workspace:GetAttributeChangedSignal("SeaAt"):Connect(function()
 	player.Character:PivotTo(CFrame.new(at))
 	print("SEA at", at)
 end)
-workspace:GetAttributeChangedSignal("SeaFloor"):Connect(function()
+local function again()
 	local Island = require(game:GetService("ReplicatedStorage").Shared.Island)
 	local IslandServer = require(Server.Island)
-	Island.LAGOON = workspace:GetAttribute("SeaFloor")
+	Island.LAGOON = workspace:GetAttribute("SeaFloor") or Island.LAGOON
+	local a, b = string.match(workspace:GetAttribute("SeaBed") or "", "(%a+),(%a+)")
+	if a then
+		IslandServer.BED.midMaterial, IslandServer.BED.deepMaterial = Enum.Material[a], Enum.Material[b]
+	end
 	local t0 = os.clock()
 	for k, c in IslandServer.CHUNKS do
 		if c[3] < 700 then
@@ -36,6 +41,8 @@ workspace:GetAttributeChangedSignal("SeaFloor"):Connect(function()
 			end
 		end
 	end
-	print("SEA floor", Island.LAGOON, os.clock() - t0)
-end)
+	print("SEA floor", Island.LAGOON, a, b, os.clock() - t0)
+end
+workspace:GetAttributeChangedSignal("SeaFloor"):Connect(again)
+workspace:GetAttributeChangedSignal("SeaBed"):Connect(again)
 print("SEA server ready")
