@@ -5,6 +5,7 @@ return {
 	es = {
 		["Hold BOOST on the straights to go faster."] = "Mantén TURBO en las rectas para ir más rápido.",
 		["Hold SHIFT on the straights to go faster."] = "Mantén SHIFT en las rectas para ir más rápido.",
+		["Drag to lay road · 🪙 10 a tile"] = "Arrastra para poner calle   🪙 10 por casilla",
 		-- (Shorter than the web's: its row has a slider beside it.)
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo el sonido",
@@ -325,6 +326,7 @@ return {
 	pt = {
 		["Hold BOOST on the straights to go faster."] = "Segure TURBO nas retas para ir mais rápido.",
 		["Hold SHIFT on the straights to go faster."] = "Segure SHIFT nas retas para ir mais rápido.",
+		["Drag to lay road · 🪙 10 a tile"] = "Arraste para fazer rua   🪙 10 por quadrado",
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo o som",
 		["Your look"] = "Seu estilo",
@@ -644,6 +646,7 @@ return {
 	-- Lines with a number or a name in them, as shared/I18n's pats: { a word in it, pattern, translation }.
 	pats = {
 		es = {
+			{ "sale", "^For sale   🪙 (.-)$", "En venta   🪙 {}" },
 			{ "", "^Booth (%u)$", "Taquilla {}" },
 			{ "", "^(%a+)'s locker$", "Casillero de {}" },
 			{ "", "^(%d+) studs past it%. Brake a little sooner! 🚇$", "Te pasaste {} studs. ¡Frena un poco antes! 🚇" },
@@ -681,6 +684,7 @@ return {
 			{ "gold", "^All four gold times! 💰 ([%d,]+) and 💎 (%d+)$", "¡Los cuatro tiempos de oro! 💰 {} y 💎 {}" },
 		},
 		pt = {
+			{ "sale", "^For sale   🪙 (.-)$", "À venda   🪙 {}" },
 			{ "", "^Booth (%u)$", "Guichê {}" },
 			{ "", "^(%a+)'s locker$", "Armário de {}" },
 			{ "", "^(%d+) studs past it%. Brake a little sooner! 🚇$", "Passou {} studs. Freie um pouco antes! 🚇" },
