@@ -3,7 +3,7 @@
 -- are generated from the web game and don't hold them). client/Lang adds these to the web's.
 return {
 	es = {
-		["Drag to lay road · 🪙 10 a tile"] = "Arrastra para poner calle · 🪙 10 por casilla",
+		["Drag to lay road · 🪙 10 a tile"] = "Arrastra para poner calle   🪙 10 por casilla",
 		-- (Shorter than the web's: its row has a slider beside it.)
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo el sonido",
@@ -322,7 +322,7 @@ return {
 		["You did it! The fake has plain black tires."] = "¡Lo lograste! El falso tiene llantas negras.",
 	},
 	pt = {
-		["Drag to lay road · 🪙 10 a tile"] = "Arraste para fazer rua · 🪙 10 por quadrado",
+		["Drag to lay road · 🪙 10 a tile"] = "Arraste para fazer rua   🪙 10 por quadrado",
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo o som",
 		["Your look"] = "Seu estilo",
