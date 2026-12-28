@@ -87,23 +87,16 @@ function StoryRace.makeCar(parent: Instance, model: string, color: string): Mode
 		local Kit = require(script.Parent.ArcadeKit) :: any
 		local m = Kit.car({ model = model, color = color }, LEN, WID, parent)
 		m:SetAttribute("WheelsOf", model) -- (whose wheels to roll)
-		local body: BasePart? = nil
-		local biggest = 0
 		for _, d in m:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
 				d.CanCollide = false
 				d.CanQuery = false
 				d.CanTouch = false
-				local size = d.Size.X * d.Size.Y * d.Size.Z
-				if size > biggest then
-					body, biggest = d, size
-				end
 			end
 		end
-		if body and not m.PrimaryPart then
-			m.PrimaryPart = body
-		end
+		-- (No PrimaryPart: it would move the model's pivot from under the wheels to the body's middle,
+		-- and the car drove half sunk in the road, Studio 2026-12-28.)
 		local cf, size = m:GetBoundingBox()
 		local base = Instance.new("Part")
 		base.Name = "KingsBase"
