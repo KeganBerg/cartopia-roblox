@@ -283,7 +283,7 @@ end
 if shared("Blackgull").OPEN then
 	for i, p in ExplorerBook.PAGES do
 		if p.id == "secret:stoneserpent" then
-			table.insert(ExplorerBook.PAGES, i + 1, secret("blackgull", "Blackgull Prison", "🔦", "Ironcrag's rangers hear a foghorn behind the northern cliffs, where no map shows any sea"))
+			table.insert(ExplorerBook.PAGES, i + 1, secret("blackgull", "Blackgull Prison", "🔦", "Ironcrag's rangers hear a foghorn behind their cliffs, where no map shows any sea"))
 			break
 		end
 	end

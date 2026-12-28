@@ -27,7 +27,9 @@ export type Record = {
 	miracle: number, -- rolls left on a drunk Miracle Potion
 	heavenly: number, -- rolls left on a drunk Heavenly Potion
 	day: number?, -- the last day (days since the epoch) their daily Lucky Potion was given
-	best: { model: string, x: number }?, -- their rarest pull ever
+	-- Their rarest pull ever, of any kind: a roll that beats it is the only one the machine
+	-- celebrates (`best` on the roll). kind is "cars", "skins" or "auras"; variant a car's finish.
+	best: { model: string, x: number, kind: string?, variant: string? }?,
 	tick: number, -- seconds played toward the next roll
 	dry: number, -- rolls in a row with nothing Epic or rarer (the Lucky Meter)
 	login: number, -- days in a row played (counting today)
@@ -111,8 +113,21 @@ function Rolls.clean(raw: any): Record
 		end
 	end
 	local best = nil
-	if type(t.best) == "table" and type(t.best.model) == "string" and RollOdds.tierOf(t.best.model) and type(t.best.x) == "number" then
-		best = { model = t.best.model, x = t.best.x }
+	if type(t.best) == "table" and type(t.best.model) == "string" and type(t.best.x) == "number" then
+		local kind = if type(t.best.kind) == "string" then t.best.kind else "cars"
+		if table.find(RollOdds.KINDS, kind) and RollOdds.tierOf(t.best.model, kind) then
+			best = { model = t.best.model, x = t.best.x, kind = kind, variant = if RollOdds.shiny(t.best.variant) then t.best.variant else nil }
+		end
+	end
+	-- A record from when only cars counted: the rarest aura they've rolled may beat its best.
+	-- (Event and secret auras are given, not rolled: their tiers have no odds.)
+	if type(t.best) ~= "table" or t.best.kind == nil then
+		for id in auras do
+			local tier = RollOdds.tierOf(id, "auras")
+			if tier.x > 0 and (not best or tier.x > best.x) then
+				best = { model = id, x = tier.x, kind = "auras" }
+			end
+		end
 	end
 	return {
 		rolls = count(t.rolls, RollOdds.MAX_ROLLS),
@@ -636,8 +651,8 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 		rec.potions[drop] += 1
 	end
 	local best = false
-	if cars and (not rec.best or x > rec.best.x) then
-		rec.best = { model = model, x = x }
+	if not rec.best or x > rec.best.x then
+		rec.best = { model = model, x = x, kind = pool, variant = variant }
 		best = true
 	end
 	self.dirty[userId] = true
