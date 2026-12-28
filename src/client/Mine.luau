@@ -21,7 +21,7 @@ local player = Players.LocalPlayer
 local DARK = "#0b0806"
 local NEAR, FAR = 330, 400 -- studs from the camp its own things are up within, and gone past
 
-local Kit: any, Track: any, Rooms: any, Gate: any, Cart: any, Deep: any, Cards: any = nil, nil, nil, nil, nil, nil, nil
+local Kit: any, Track: any, Rooms: any, Gate: any, Cart: any, Deep: any, Cards: any, Air: any = nil, nil, nil, nil, nil, nil, nil, nil
 local function load()
 	if not Kit then
 		Kit = require(Shared:WaitForChild("MineKit"))
@@ -30,6 +30,7 @@ local function load()
 		Gate = require(Shared:WaitForChild("MineGate"))
 		Cart = require(script.Parent.MineCart)
 		Cards = require(script.Parent:WaitForChild("Popups"):WaitForChild("MineCards"))
+		Air = require(script.Parent.MineAir)
 		Deep = require(script.Parent.MineDeep)
 		Deep.wire(Client)
 	end
@@ -115,6 +116,9 @@ function Client.drop()
 	if Deep then
 		Deep.drop()
 	end
+	if Air then
+		Air.stop()
+	end
 	if model then
 		model:Destroy()
 	end
@@ -173,6 +177,7 @@ function Client.build(id: string)
 	m.Parent = workspace
 	model = m
 	Client.add(Rooms.pieces(id), frame, 260)
+	Air.start(id, frame, tags)
 	local g = Track.GALLERIES[id]
 	if g and room == id then
 		for _, name in g.order do
