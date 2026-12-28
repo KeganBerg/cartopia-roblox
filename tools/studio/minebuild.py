@@ -27,6 +27,8 @@ if "\nMine.OPEN = true" not in (root / "src/shared/Mine.luau").read_text(encodin
     swap("src/shared/Mine.luau", "\nMine.OPEN = false", "\nMine.OPEN = true")
 # (The quest's record, for the tour.)
 swap("src/server/Mine.luau", '\tlocal event = Instance.new("RemoteEvent")\n', '\t;(_G :: any).MnServer = self\n\tlocal event = Instance.new("RemoteEvent")\n')
+# (And the homes, to hang the ride photo and the gold canary in one.)
+swap("src/server/init.server.luau", "\nhomes:start()\n", "\nhomes:start()\n;(_G :: any).HmServer = homes\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaMineCheck"

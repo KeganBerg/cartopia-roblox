@@ -3,6 +3,8 @@
 --   MnBot   true : the cart (or the car) is driven for you: it brakes, hops and throws the switches as
 --                  a player would, finds the page and digs every vein; its beams and forks too
 --   MnCam   "x,y,z x,y,z" : look from the first to the second; "" gives the camera back
+--   MnRush  true : off on a Gem Rush, standing at its board (MnCamp there first)
+--   MnGoHome true: up the lift to their home
 -- and MNLOG prints every two seconds where they are and how far they've got.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -27,6 +29,17 @@ end)
 RunService:BindToRenderStep("MnCam", 5000, function()
 	if cam then
 		workspace.CurrentCamera.CFrame = cam
+	end
+end)
+
+player:GetAttributeChangedSignal("MnRush"):Connect(function()
+	if player:GetAttribute("MnRush") then
+		Room.ask("rush")
+	end
+end)
+player:GetAttributeChangedSignal("MnGoHome"):Connect(function()
+	if player:GetAttribute("MnGoHome") then
+		print("MN home", require(Client:WaitForChild("HomeFurnish")).goHome())
 	end
 end)
 
@@ -63,6 +76,11 @@ RunService.Heartbeat:Connect(function()
 			local side = if want == "L" then "left" else "right"
 			Cart.press(side, true)
 			Cart.press(side, false)
+		end
+	end
+	for _, s in (r.glints and r.glints[r.edge]) or {} do
+		if s - r.s > -1 and s - r.s < r.v * 0.12 and r.h <= 0 then
+			Cart.press("hop", true)
 		end
 	end
 	for _, q in e.things do

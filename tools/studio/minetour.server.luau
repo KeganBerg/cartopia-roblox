@@ -4,6 +4,9 @@
 --   MnCamp  "u,y,v,yaw" : stood there, in the camp's numbers (yaw in degrees)
 --   MnDone  number      : that many done: the boards, the canary, four galleries (with their pages),
 --                         the Deep Line, the car, the way out
+--   MnGold  number      : a Gold in Gem Rush, at that score
+--   MnHome  tier        : living in one, with the ride photo and the canary hung in it (after
+--                         MnDone 8 and MnGold; MnGoHome on the player's screen takes them there)
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -39,6 +42,26 @@ local function watch(player)
 		local t = numbers(v)
 		local x, y, z = Mine.camp(t[1], t[2], t[3])
 		stand(player, x, y, z, t[4])
+	end)
+	on("MnGold", function(n)
+		local Rush = require(Shared.GemRush)
+		local quests = _G.MnServer.opts.sideQuests
+		quests:mark(player.UserId, Rush.MEDAL_KEY, Rush.week(workspace:GetServerTimeNow()) * 4 + 3)
+		quests:mark(player.UserId, Rush.BEST_KEY, n)
+		quests:mark(player.UserId, Rush.GOLD_KEY, 1)
+	end)
+	on("MnHome", function(tier)
+		local server = _G.HmServer
+		local Homes = require(Shared.Homes)
+		Homes.rent(server.states[player.UserId], tier, server.now())
+		server:show(player)
+		server:earn(player)
+		for i, id in { "ride-photo", "gold-canary" } do
+			local list = server.states[player.UserId].layouts[tier] or {}
+			local x, z, r = server:plan(player.UserId).nearest(list, Homes.item(id), (i - 1) * 6, 8)
+			print("MN hung", id, x, z, r, server:handle(player, "place", id, { x = x, z = z, r = r }))
+		end
+		server.deps.push(player)
 	end)
 	on("MnDone", function(n)
 		local keys = { { Mine.DOOR_KEY }, { Mine.BIRD_KEY } }
