@@ -29,6 +29,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
@@ -544,6 +545,10 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				PlantSway.add(m, part, p.sway, f.frame) -- (it leans off whoever comes through)
 			end
 			part.Parent = m
+			if p.proud then
+				-- Road paint: flush with the road up close.
+				FlatPaint.mark(part, p.proud, p.low)
+			end
 			giveWay()
 		end
 	end

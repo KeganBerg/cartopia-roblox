@@ -367,6 +367,9 @@ step("EventDrift")
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 step("TownWeather")
+-- Road paint up close lies flush with the road (shared/FlatPaint).
+require(script.FlatPaint).start()
+step("FlatPaint")
 -- Light fog drifting low over the land, thickest at sunrise and sunset (client/GroundFog).
 require(script.GroundFog).start()
 step("GroundFog")
