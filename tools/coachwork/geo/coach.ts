@@ -345,10 +345,133 @@ export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: nu
   return COACH[id]
 }
 
-// A mod's frame (CarMods) with the car's wheels where they really are.
-export function coached<F extends { wheel: number; wx: number; bodyW: number; nose?: number; noseY?: number; front: number }>(f: F, id: string): F {
+// The floor of the finished car's nose, bumper and all, where a kit's front lip bolts on: half its
+// width, its height and its tip. (noseOf's, of the bare body, where there's nothing low enough.)
+const NOSES: Record<string, [number, number, number]> = {}
+function floorOf(id: string, parts: Partial<Record<string, BufferGeometry>>): [number, number, number] {
+  if (NOSES[id]) return NOSES[id]
+  const tris: number[][] = []
+  let front = -Infinity
+  for (const part of ['paint', 'black', 'dark', 'stripe', 'chrome']) {
+    const g = parts[part]
+    if (!g) continue
+    const a = tri(g)
+    for (let i = 0; i < a.length; i += 9) {
+      const t = Array.from({ length: 9 }, (_, j) => a[i + j])
+      if (Math.max(t[2], t[5], t[8]) < 0.35 || Math.min(t[1], t[4], t[7]) > 0.35) continue
+      tris.push(t)
+      for (const j of [0, 3, 6]) if (Math.abs(t[j]) < 0.15 && t[j + 1] < 0.2) front = Math.max(front, t[j + 2])
+    }
+  }
+  // How high the lowest thing over (x, z) is.
+  const over = (x: number, z: number) => {
+    let y = Infinity
+    for (const t of tris) {
+      const d = (t[3] - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (t[5] - t[2])
+      if (Math.abs(d) < 1e-12) continue
+      const s = ((x - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (z - t[2])) / d
+      const r = ((t[3] - t[0]) * (z - t[2]) - (x - t[0]) * (t[5] - t[2])) / d
+      if (s >= -1e-6 && r >= -1e-6 && s + r <= 1 + 1e-6) y = Math.min(y, t[1] + s * (t[4] - t[1]) + r * (t[7] - t[1]))
+    }
+    return y
+  }
+  const col = (x: number) => Math.min(...[0.025, 0.04, 0.055].map((d) => Math.min(over(x, front - d), over(-x, front - d))))
+  const mid = Math.min(col(0.02), col(0.06), col(0.1))
+  let half = 0, top = 0
+  for (let x = 0.02; x < 0.6; x += 0.01) {
+    const y = col(x)
+    if (y > mid + 0.03) { if (x > 0.12) break; continue }
+    half = x
+    top = Math.max(top, y)
+  }
+  return (NOSES[id] = half > 0.1 && mid < 0.25 ? [half, top - 0.022, front - 0.005] : COACH[id].nose)
+}
+
+// A mod's frame (CarMods) with the car's wheels and nose where they really are.
+export function coached<F extends { wheel: number; wx: number; bodyW: number; nose?: number; noseY?: number; front: number }>(f: F, id: string, parts?: Partial<Record<string, BufferGeometry>>): F {
   const c = COACH[id]
   if (!c) return f
-  const [nose, noseY, z] = c.nose
-  return { ...f, wheel: c.r, wx: Math.max(...c.track), ...(nose > 0 && nose < f.bodyW * 0.55 && { nose, noseY, front: Math.min(f.front, z + 0.03) }) }
+  const [nose, noseY, front] = parts ? floorOf(id, parts) : c.nose
+  return { ...f, wheel: c.r, wx: Math.max(...c.track), ...(nose > 0 && { nose, noseY, front }) }
+}
+
+// How far out the finished body's flank is at (y, z), or 0 where there's none.
+const FLANKS: Record<string, (sd: number, y: number, z: number) => number> = {}
+function flankOf(id: string, parts: Partial<Record<string, BufferGeometry>>) {
+  if (FLANKS[id]) return FLANKS[id]
+  const rows = new Map<number, number[][]>()
+  const STEP = 0.05
+  const a = parts.paint ? tri(parts.paint) : []
+  for (let i = 0; i < a.length; i += 9) {
+    const t = Array.from({ length: 9 }, (_, j) => a[i + j])
+    if (Math.max(...[0, 3, 6].map((j) => Math.abs(t[j]))) < 0.12) continue
+    for (let q = Math.floor(Math.min(t[2], t[5], t[8]) / STEP); q <= Math.floor(Math.max(t[2], t[5], t[8]) / STEP); q++) rows.get(q)?.push(t) ?? rows.set(q, [t])
+  }
+  return (FLANKS[id] = (sd, y, z) => {
+    let x = 0
+    for (const t of rows.get(Math.floor(z / STEP)) ?? []) {
+      const d = (t[4] - t[1]) * (t[8] - t[2]) - (t[7] - t[1]) * (t[5] - t[2])
+      if (Math.abs(d) < 1e-12) continue
+      const s = ((y - t[1]) * (t[8] - t[2]) - (t[7] - t[1]) * (z - t[2])) / d
+      const r = ((t[4] - t[1]) * (z - t[2]) - (y - t[1]) * (t[5] - t[2])) / d
+      if (s >= -1e-6 && r >= -1e-6 && s + r <= 1 + 1e-6) x = Math.max(x, sd * (t[0] + s * (t[3] - t[0]) + r * (t[6] - t[0])))
+    }
+    return x
+  })
+}
+
+// The Widebody and Box Flares kits' arches on a body with its wheels inside it: bolted onto its
+// flank round each opening and following it, round and smooth or square and faceted. paint and
+// bolts to draw, how far out from the middle they reach, and how far from the axle; or null where
+// the wheels stand outside the body (the kits' own free-standing arches fit those).
+type Flares = { paint: BufferGeometry; bolts: [number, number, number][]; out: number; reach: number }
+const FLARES: Record<string, Flares | null> = {}
+export const flares = (id: string, parts: Partial<Record<string, BufferGeometry>>, square: boolean): Flares | null => (FLARES[id + square] === undefined ? (FLARES[id + square] = drawFlares(id, parts, square)) : FLARES[id + square])
+function drawFlares(id: string, parts: Partial<Record<string, BufferGeometry>>, square: boolean): Flares | null {
+  const c = COACH[id]
+  if (!c) return null
+  const side = flankOf(id, parts)
+  const OUT = square ? 0.04 : 0.036
+  const [IN, LIP, EDGE] = [c.open + 0.004, c.r * (square ? 1.27 : 1.2), c.r * (square ? 1.29 : 1.42)]
+  const n = square ? 7 : 22
+  const pos: number[] = [], bolts: [number, number, number][] = []
+  let out = 0
+  for (const e of [0, 1]) for (const sd of [-1, 1]) {
+    const zz = c.wz[e], tyre = c.track[e] + c.tyre / 2
+    // Down both legs to the sill.
+    let y0 = c.r * 0.45
+    while (y0 < c.r * 0.95 && !(side(sd, y0, zz + EDGE + 0.01) > tyre * 0.8 && side(sd, y0, zz - EDGE - 0.01) > tyre * 0.8)) y0 += 0.01
+    const a0 = Math.asin(Math.max(-0.6, (y0 - c.r) / EDGE))
+    const at = (ang: number, R: number) => [c.r + Math.sin(ang) * R, zz + Math.cos(ang) * R] as const
+    const row = Array.from({ length: n + 1 }, (_, i) => {
+      const ang = a0 + ((Math.PI - 2 * a0) * i) / n
+      const on = (R: number) => { const [y, z] = at(ang, R); return side(sd, y, z) }
+      return { ang, edge: on(EDGE), skin: Math.max(on(EDGE), on(LIP + 0.01)) }
+    })
+    if (row.filter((q) => q.skin < tyre * 0.72).length > 2) return null
+    // The lip runs level with its neighbours, so a crease in the flank doesn't kink it.
+    const lip = row.map((_, i) => { const near = row.slice(Math.max(0, i - 2), i + 3).map((q) => q.skin); return near.reduce((a, b) => a + b, 0) / near.length + OUT })
+    const ring = row.map((q, i) => {
+      const p = (R: number, x: number) => { const [y, z] = at(q.ang, R); return [sd * x, y, z] }
+      const x = Math.max(lip[i], q.skin + OUT * 0.6)
+      out = Math.max(out, x)
+      return [p(IN, x - 0.075), p(IN, x - 0.008), p(IN + 0.006, x), p(LIP, x), ...(square ? [p(EDGE, x - 0.012)] : [p((LIP + EDGE) / 2, x - (x - q.edge) * 0.35)]), p(EDGE, q.edge - 0.012)]
+    })
+    const tris = (a: number[], b: number[], d: number[]) => pos.push(...a, ...(sd > 0 ? [...b, ...d] : [...d, ...b]))
+    for (let i = 0; i < n; i++) for (let k = 0; k < 5; k++) {
+      const [a, b, d, g] = [ring[i][k], ring[i + 1][k], ring[i + 1][k + 1], ring[i][k + 1]]
+      tris(a, b, d); tris(a, d, g)
+    }
+    for (const [i, flip] of [[0, true], [n, false]] as const) for (let k = 1; k < 5; k++) { const r = ring[i]; if (flip) tris(r[0], r[k], r[k + 1]); else tris(r[0], r[k + 1], r[k]) }
+    for (let i = square ? 0 : 2; i < n; i += square ? 1 : 3) {
+      const u = (i + 0.5) / n, ang = a0 + (Math.PI - 2 * a0) * u
+      const [y, z] = at(ang, (IN + LIP) / 2)
+      bolts.push([sd * ((Math.max(lip[i], row[i].skin + OUT * 0.6) + Math.max(lip[i + 1], row[i + 1].skin + OUT * 0.6)) / 2), y, z])
+    }
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2))
+  g.computeVertexNormals()
+  return { paint: g, bolts, out, reach: EDGE }
 }

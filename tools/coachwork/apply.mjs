@@ -37,6 +37,9 @@ export function apply(web) {
   // (As it stands without mods first: that's where its wheels go.)
   swap("  if (body === 'formula') return formulaGeo(key, fit)\n", "  if (body === 'formula') return formulaGeo(key, fit)\n  if (!COACH[model ?? body] && Object.keys(fit).length) carGeo(body, {}, model)\n")
   swap('function carGeo(', 'export function carGeo(')
+  // Roof racks, boards and lamps come off for anything standing on the roof (and only then), the way
+  // the web's own bodies do it: the shapes are kept by whether they did (roofMod), not by which part.
+  swap('    exotic(k, fit, {', "    exotic(k, { ...fit, lights: roofMod ? 'roofbar' : undefined }, {")
   // Its wheels, where they ended up.
   swap('  const wr = s.wheel * tyre\n', `  const own = COACH[model ?? body] ${MARK}\n  const wheel = own?.r ?? s.wheel\n  const wr = wheel * tyre\n`)
   swap('const ww = (s.tyre ?? (s.track ? 0.16 : 0.14)) * tyre', 'const ww = (own?.tyre ?? s.tyre ?? (s.track ? 0.16 : 0.14)) * tyre')
@@ -89,8 +92,43 @@ export function apply(web) {
   // The garage's parts follow them.
   const mods = join(src, 'scene/CarMods.tsx')
   s = readFileSync(mods, 'utf8').replaceAll('withRoom(carFrame(body, model), all)', 'withRoom(seen(body, model), all)')
+  // Bodies with their wheels inside them get the wide-arch kits' arches bolted to their flanks.
+  for (const [find, to] of [
+    ["        const ax = Math.max(f.wx + 0.055, sillX(f) + 0.035)", null],
+    ['    else for (const sd of [-1, 1]) {\n      for (const z of [f.wz, -f.wz]) {\n        // Bolt-on arch', "    else for (const own = ownFlares(f, p, false), sides = [-1, 1]; sides.length; ) {\n      const sd = sides.shift()!\n      for (const z of own ? [] : [f.wz, -f.wz]) {\n        // Bolt-on arch"],
+    ['    for (const zz of [f.wz, -f.wz]) for (let i = 0; i < n; i++) {\n      // Facet i', '    for (const zz of own ? [] : [f.wz, -f.wz]) for (let i = 0; i < n; i++) {\n      // Facet i'],
+    ['  const inner = Math.min(ax - 0.035, f.side - 0.06)\n', '  const inner = Math.min(ax - 0.035, f.side - 0.06)\n  const own = ownFlares(f, p, true)\n'],
+    ["    const xi = x - c * 0.35\n", "    const xi = x - c * 0.35\n    const own = f.body !== 'tank' && ownFlares(f, p, true)\n"],
+    ['      for (const zz of [f.wz, -f.wz]) {\n        const L = f.wheel * 2.56\n', '      for (const zz of own ? [] : [f.wz, -f.wz]) {\n        const L = f.wheel * 2.56\n'],
+    ['all.map((id) => SKIRT[id] ?? 0)), arch, out } }', "all.map((id) => SKIRT[id] ?? 0)), arch: own ? own.reach : arch, out: own ? own.out : out } }"],
+    ['  return { ...g, room: { tips', "  const own = all.includes('boxflares') ? ownFlares(g, null, true) : all.includes('widebody') ? ownFlares(g, null, false) : null\n  return { ...g, room: { tips"],
+  ]) {
+    if (s.split(find).length !== 2) throw new Error(`coachwork: expected one ${JSON.stringify(find)} in CarMods.tsx`)
+    if (to) s = s.replace(find, () => to)
+  }
   if (!s.includes('seen(body, model)')) throw new Error("coachwork: can't find the mods' frame in CarMods.tsx")
-  s += `\n${MARK}\nimport { carGeo } from './CarModel'\nimport { coached } from './coach'\nimport { isBike } from '../game/data'\nfunction seen(body: Body, model?: string) {\n  if (!isBike(body)) carGeo(body, {}, model)\n  return coached(carFrame(body, model), model ?? body)\n}\n`
+  s += `
+${MARK}
+import { carGeo, type CarGeo } from './CarModel'
+import { coached, flares } from './coach'
+import { isBike } from '../game/data'
+type Seen = Frame & { coach?: { id: string; parts: CarGeo['parts'] } }
+function seen(body: Body, model?: string): Frame {
+  if (isBike(body)) return carFrame(body, model)
+  const id = model ?? body, parts = carGeo(body, {}, model).parts
+  return { ...coached(carFrame(body, model), id, parts), coach: { id, parts } } as Seen
+}
+// The wide arches made for this body, drawn into p, or null if it has none of its own.
+function ownFlares(f: Frame, p: Parts | null, square: boolean) {
+  const { coach } = f as Seen
+  const own = coach ? flares(coach.id, coach.parts, square) : null
+  if (own && p) {
+    p.paint.push(own.paint.clone())
+    for (const [x, y, z] of own.bolts) p.chrome.push(new CylinderGeometry(0.0065, 0.0065, 0.008, 6).rotateZ(Math.PI / 2).translate(x, y, z))
+  }
+  return own
+}
+`
   writeFileSync(mods, s)
 }
 
