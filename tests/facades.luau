@@ -23,7 +23,8 @@ return function(test)
 					-- About eight parts a window at most (a 4 x 4 chunk, rooms included), never a flood.
 					assert(#pieces <= 140, `{#pieces} parts in a chunk`)
 					for _, p in pieces do
-						local wrap = Facades.PROUD + 0.01
+						-- (A sill runs round the corner as far as it stands out.)
+						local wrap = Facades.PROUD + 0.01 + (if p.n == "Sill" then 0.7 else 0)
 						assert(p.x - p.w / 2 >= x0 - wrap and p.x + p.w / 2 <= x1 + wrap, `{p.n} sticks out sideways`)
 						assert(p.y - p.h / 2 >= y0 - 0.5 - 0.01 and p.y + p.h / 2 <= y1 + 0.5 + 0.01, `{p.n} sticks out up/down`)
 						assert(p.z - p.d / 2 >= 0 and p.z + p.d / 2 <= Facades.PROUD + 0.71, `{p.n} goes into the tower or too far out`)
@@ -160,6 +161,58 @@ return function(test)
 		end
 		for _, s in Facades.STYLES do
 			assert(seen[s.name], `style {s.name} never used`)
+		end
+	end)
+
+	-- Kegan's "z fighting" (2026-12-28): the windows over Velora's shops.
+	test("facades: nothing set in the wall comes level with a chunk's edges", function()
+		for s, style in Facades.STYLES do
+			local f = Facades.face(120, 126, "#c9b8a0", s, style)
+			local nci, ncj = Facades.chunks(f)
+			for ci = 0, nci - 1 do
+				for cj = 0, ncj - 1 do
+					local x0, x1, y0, y1 = Facades.rect(f, ci, cj)
+					for _, p in Facades.chunk(f, ci, cj) do
+						if p.n ~= "Pier" and p.n ~= "Spandrel" and p.n ~= "Sill" then
+							assert(p.y - p.h / 2 > y0 + 0.05 and p.y + p.h / 2 < y1 - 0.05, `{p.n} level with the wall's foot or top`)
+							assert(p.x - p.w / 2 > x0 + 0.05 and p.x + p.w / 2 < x1 - 0.05, `{p.n} level with the wall's end`)
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	test("facades: buildings wall to wall don't wrap into each other, a taller one wraps over the roof", function()
+		local P = Facades.PROUD
+		-- A 30 wide, 5 floors; B beside it on its right (x), 2 floors; nothing on its left.
+		local f = Facades.face(30, 70, "#c9b8a0", 4)
+		local at = { x = 0, y = 16, z = 15, ax = 1, az = 0 }
+		local b = { x = 30, z = 0, y0 = 16, y1 = 44, w = 30, d = 30, yaw = 0 }
+		assert(Facades.ends(f, at, { b }), "changed")
+		assert(not Facades.ends(f, at, { b }), "the same again")
+		assert(f.capL == nil and f.capR == 28 and f.first == 0, `ends {f.capL} {f.capR} {f.first}`)
+		local corner = false
+		for cj = 0, 1 do
+			for _, p in Facades.chunk(f, 0, cj) do
+				local right = p.x + p.w / 2
+				assert(p.y + p.h / 2 <= 28 or right <= 15 + P + 0.71, `{p.n} too far`)
+				if p.y - p.h / 2 < 27 then
+					assert(right <= 15.001, `{p.n} runs into the next building`)
+				end
+				corner = corner or (p.n == "Corner" and math.abs(p.y - p.h / 2 - 28) < 0.01)
+			end
+		end
+		assert(corner, "no corner over the lower roof")
+		-- Its own side against B: nothing below B's roof.
+		local side = Facades.face(30, 70, "#c9b8a0", 5)
+		Facades.ends(side, { x = 15, y = 16, z = 0, ax = 0, az = -1 }, { b })
+		assert(side.first == 2, `first {side.first}`)
+		for _, list in { Facades.chunk(side, 0, 0), Facades.furnish(side, 0, 0) } do
+			assert(#list > 0, "its upper floors show")
+			for _, p in list do
+				assert(p.y - p.h / 2 >= 27.9, `{p.n} inside the next building`)
+			end
 		end
 	end)
 end
