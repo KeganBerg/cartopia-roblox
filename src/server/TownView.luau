@@ -19,6 +19,7 @@ local data = require(Game.data) :: any
 local placement = require(Game.placement) :: any
 local lualib = require(Game.lualib_bundle) :: any
 local roadLayout = require(Game.scene_traffic_layout) :: any
+local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
 local streetFurniture = require(Game.streetFurniture) :: any
 local merge = require(Game.merge) :: any
 local trafficLevel = require(Game.traffic) :: any
@@ -556,12 +557,13 @@ local CORNERS = { { 1, 3, 1, 1 }, { 1, 4, 1, -1 }, { 2, 4, -1, -1 }, { 2, 3, -1,
 local HALF = data.TILE / 2 -- web units, as the pieces are measured
 local WALK = 0.4
 -- Lane paint and kerb grime sit clearly above the asphalt (half a stud), for the same reason as
--- LAND_TOP.
-local PAINT_Y = 0.02 * SCALE + 0.5
+-- LAND_TOP; client/FlatPaint sinks them flush with it round a player on the street.
+local PAINT_UP = 0.5
+local PAINT_Y = 0.02 * SCALE + PAINT_UP
 
 -- A flat strip of paint lying on the asphalt, at (x, z) web units from the tile's middle.
 local function paint(m: Model, c: Vector3, x: number, z: number, w: number, d: number, color: string)
-	part({
+	local p = part({
 		Name = "Paint",
 		Size = Vector3.new(w * SCALE, 0.1, d * SCALE),
 		CFrame = CFrame.new(c + Vector3.new(x * SCALE, PAINT_Y - 0.05, z * SCALE)),
@@ -573,6 +575,7 @@ local function paint(m: Model, c: Vector3, x: number, z: number, w: number, d: n
 		CastShadow = false,
 		Parent = m,
 	})
+	FlatPaint.mark(p, PAINT_UP)
 end
 
 -- The web's sidewalk pieces stand on y = 0 and the asphalt's top is 0.2 over it, so as they come
@@ -581,6 +584,7 @@ end
 -- 0.1 under the kerb's (flicker along the kerb's road face and top). So, before a sidewalk, corner
 -- or fillet piece is placed: everything in it starts at the asphalt's top, and the paving starts
 -- where the kerb ends, side by side with it, not inside it.
+local TACTILE = Color3.fromHex("#e8b730")
 local ROADSIDE = { walk = true, curb = true, fillet = true }
 local function settleRoadside(piece: Model)
 	local top = 0.02 * SCALE
@@ -599,6 +603,10 @@ local function settleRoadside(piece: Model)
 			p.Size = Vector3.new(p.Size.X, hi - top, p.Size.Z)
 			cf = cf + Vector3.new(0, (top + hi) / 2 - cf.Y, 0)
 			p.CFrame = pivot * cf
+		end
+		-- The yellow bumps where a crossing's ramp comes down: a thin mat, not a plank.
+		if p.Color == TACTILE and p.Size.Y < 0.5 then
+			FlatPaint.mark(p, 0.3, 0.06)
 		end
 		if p:IsA("Part") then
 			-- World-axis extents in the piece's frame (the pieces turn in quarter turns).
@@ -729,7 +737,7 @@ function TownView._roadModel(self: TownView, t: any): Model
 			return if e == "corner" then (HALF - WALK) * SCALE - 0.04 elseif e == "ramp" then (HALF - 0.62) * SCALE else HALF * SCALE
 		end
 		local a0, a1 = -reach(ends[1]), reach(ends[2])
-		part({
+		local grime = part({
 			Name = "Grime",
 			Size = Vector3.new(a1 - a0, 0.05, 0.32 * SCALE),
 			CFrame = here * rot * CFrame.new((a0 + a1) / 2, PAINT_Y, (HALF - WALK - 0.16) * SCALE),
@@ -742,6 +750,8 @@ function TownView._roadModel(self: TownView, t: any): Model
 			CastShadow = false,
 			Parent = m,
 		})
+		-- (Lower than the paint, up close.)
+		FlatPaint.mark(grime, PAINT_UP + 0.025, 0.02)
 	end
 	for i, corner in t.corners do
 		if corner then
@@ -776,11 +786,16 @@ function TownView._roadModel(self: TownView, t: any): Model
 		end
 	end
 	local function dashes(alongX: boolean)
-		for _, o in { -0.5, 0.5 } do
+		for k, o in { -0.5, 0.5 } do
+			local len = 0.45
+			-- (Only up to the stop line at a crossing, not on over the zebra.)
+			if xing[if alongX then 3 - k else 5 - k] then
+				o, len = math.sign(o) * 0.31, 0.22
+			end
 			if alongX then
-				paint(m, c, o, 0, 0.45, 0.07, "#fafafa")
+				paint(m, c, o, 0, len, 0.07, "#fafafa")
 			else
-				paint(m, c, 0, o, 0.07, 0.45, "#fafafa")
+				paint(m, c, 0, o, 0.07, len, "#fafafa")
 			end
 		end
 	end
