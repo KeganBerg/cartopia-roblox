@@ -382,8 +382,8 @@ function Panel.open(ctx: any, arg: any): Instance
 	local shelf = Ui.new("ScrollingFrame", {
 		Name = "Choices",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 14, 1, -14),
-		Size = UDim2.new(0, rowW, 0, tileH + 8),
+		Position = UDim2.new(0, 10, 1, -14),
+		Size = UDim2.new(0, rowW + 4, 0, tileH + 8),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 0,
@@ -395,7 +395,7 @@ function Panel.open(ctx: any, arg: any): Instance
 		Parent = overlay,
 	}, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, GAP), VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder }),
-		Ui.new("UIPadding", { PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2) }),
+		Ui.new("UIPadding", { PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 2) }),
 	})
 	local nameBox: TextBox? = nil
 	local second: Frame? = nil

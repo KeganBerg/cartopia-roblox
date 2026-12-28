@@ -77,9 +77,44 @@ local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
+local clock = 100
+Emu.clock = function()
+	return clock
+end
+-- The soft pictures by name, for render.mjs (one not uploaded yet counts as there).
+local Tex = emu.require(game:GetService("ReplicatedStorage").Shared.AuraTextures)
+for _, t in Tex do
+	if t.id == 0 then
+		t.id = 1
+	end
+end
+-- (Real car meshes in the pictures, where build/meshes.json has them, and the model library with the
+-- cars these cards show.)
+Emu.fakeMeshPacks(emu)
+local RS = game:GetService("ReplicatedStorage")
+local Builder = emu.require(RS.Shared.Models.Builder)
+pcall(Builder.loadMeshes, 1)
+pcall(Builder.useLibrary, 1)
+Builder.previewMeshes = true
+local lib = Instance.new("Folder")
+lib.Name = "ModelLibrary"
+lib:SetAttribute("Ready", true)
+local cars = Instance.new("Folder")
+cars.Name = "Cars"
+cars.Parent = lib
+lib.Parent = RS
+local function shelve(id)
+	local m = id and not cars:FindFirstChild(id) and Builder.build(id, Color3.fromHex("#888888"))
+	if m then
+		m.Name = id
+		m.Parent = cars
+	end
+end
+-- CAR=<id>: the car it pays.
+local CAR = process.env.CAR or "prism"
 local CASES = {
-	first = { 1, { car = "prism", bucks = 5000, crates = { diamond = 3 }, title = true, aura = "towncrown", trophy = "toptown", keep = "Top Town Champion" } },
-	second = { 2, { car = "prism", bucks = 3000, crates = { diamond = 2 } } },
+	first = { 1, { car = CAR, bucks = 5000, crates = { diamond = 3 }, title = true, aura = "towncrown", trophy = "toptown", keep = "Top Town Champion" } },
+	second = { 2, { car = CAR, bucks = 3000, crates = { diamond = 2 } } },
 	joined = { 0, { bucks = 250 } },
 }
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
@@ -87,11 +122,13 @@ for case, c in CASES do
 	if process.env.CASES and not string.find(process.env.CASES, case, 1, true) then
 		continue
 	end
+	shelve(c[2].car)
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
 		end
 		local W, H = wh[1], wh[2]
+		table.clear(Emu.frames)
 		local cam = Instance.new("Camera")
 		cam.ViewportSize = Vector2.new(W, H)
 		game.Workspace.CurrentCamera = cam
@@ -107,6 +144,27 @@ for case, c in CASES do
 		end)
 		TownPrize.show({ gui = root, open = function() end, toast = function() end }, c[1], c[2], function() end)
 		Emu.resumeWaits()
+		-- Nothing is laid out here: the rays are told their size (the stage's), then stepped.
+		for _, d in gui:GetDescendants() do
+			if d.Name == "RarityBg" then
+				local face = d.Parent.Parent
+				local card = face.Parent
+				d.AbsoluteSize = Vector2.new(card.Size.X.Offset - 20, card.Size.Y.Offset - 20)
+				d.Probe.AbsoluteSize = Vector2.new(100, 100)
+				for _, i in d:GetDescendants() do
+					if i:IsA("ImageLabel") then
+						i:SetAttribute("Key", "auratex:" .. i.Name)
+					end
+				end
+			end
+		end
+		clock = 101.3
+		for _, f in Emu.frames do
+			if f.on then
+				f.fn(1 / 60)
+			end
+		end
+		clock = 100
 		local nodes = Gui.dump(gui, W, H)
 		fs.writeFile(`build/townprize-{case}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
 		gui:Destroy()

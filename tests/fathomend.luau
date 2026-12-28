@@ -38,7 +38,7 @@ return function(test)
 		for _, q in Escape.BLOCKS do
 			wellFormed(q.kind, Escape.block(q))
 		end
-		for _, k in { "door", "surge", "wash", "mouth", "back" } do
+		for _, k in { "door", "surge", "wash", "dark", "mouth", "back" } do
 			wellFormed(`escape {k}`, Escape[k]())
 		end
 		wellFormed("frame", Escape.frame(1, false))
@@ -147,6 +147,13 @@ return function(test)
 			w = Escape.wave(w, s, 0.05)
 		end
 		assert(s - w > 105 and s - w < 140, s - w)
+		-- And after a flood door's held it, it's back on their tail before the next.
+		w -= Escape.HOLD * Escape.TOP
+		for _ = 1, 20 * 20 do
+			s += Escape.TOP * 0.05
+			w = Escape.wave(w, s, 0.05)
+		end
+		assert(s - w > 105 and s - w < 160, s - w)
 		-- Its wall never stands between the camera and the car.
 		assert(Escape.wall(80, 100, 70) == 70 - Escape.CLEAR and Escape.wall(20, 100, 70) == 20 and Escape.wall(80, 100, 130) == 80)
 	end)

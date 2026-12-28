@@ -101,7 +101,7 @@ local function show(ctx: any, id: string, level: number, done: () -> ())
 			Ui.gradient("#4a1c14", "#1c0a08"),
 		})
 		local ok, vp = pcall(function()
-			return Thumb.car(prize.car, UDim2.fromOffset(W - 60, 116), { color = (def.colors or { "#1a1a1a" })[1] })
+			return Thumb.car(prize.car, UDim2.fromOffset(W - 60, 116), { color = (def.colors or { "#1a1a1a" })[1] }, nil, nil, nil, nil, nil, nil, Thumb.centre)
 		end)
 		if ok and vp then
 			vp.AnchorPoint = Vector2.new(0.5, 0.5)

@@ -155,17 +155,23 @@ return function(test)
 		assert(#again:catchUp(7) == 0, "caught up again")
 	end)
 
-	test("secret prizes: every prize car's real outline is known, so its picture stands in the card's middle", function()
+	test("car pictures: every car's real outline is known, so it stands in the middle of a prize card", function()
 		local Shape = require("../src/shared/CarShape")
-		for _, q in Quests.LIST do
-			local car = q.prize and q.prize.car
-			if car then
-				local s = Shape[car]
-				assert(s and #s >= 3 + 3 * 8 and #s % 3 == 0, `{car}: run tools/carshape/make.mjs for it`)
-				for i = 4, #s do
-					assert(math.abs(s[i]) <= s[(i - 4) % 3 + 1] / 2 + 0.02, `{car}: a point outside its box`)
-				end
+		local data = require("../src/shared/Game/data")
+		local function check(car)
+			local s = Shape[car]
+			assert(s and #s >= 3 + 3 * 8 and #s % 3 == 0, `{car}: not measured (tools/carshape/shape.mjs, run by tools/models/build.mjs)`)
+			for i = 4, #s do
+				assert(math.abs(s[i]) <= s[(i - 4) % 3 + 1] / 2 + 0.02, `{car}: a point outside its box`)
 			end
+		end
+		for _, q in Quests.LIST do
+			if q.prize and q.prize.car then
+				check(q.prize.car)
+			end
+		end
+		for _, c in data.CARS do
+			check(c.id)
 		end
 	end)
 end

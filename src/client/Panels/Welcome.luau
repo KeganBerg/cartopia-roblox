@@ -81,6 +81,11 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	-- One bold line per thing that finished, with a big picture: no grey second lines (Kegan,
 	-- 2026-12-09: simple, bold, minimal, like other Roblox games).
 	local rows: { { thumb: string?, icon: string?, name: string, price: string? } } = {}
+	-- The welcome-back boost, said in full (as a "×2 10" pill nobody could tell what the 10 was).
+	local boosted = (s.boosts and s.boosts.welcome) or 0
+	if boosted > 0 then
+		table.insert(rows, { icon = "🏁", name = if boosted > 1 then `×2 prizes, next {boosted} races` else "×2 prizes, next race" })
+	end
 	for _, j in r.jobs do
 		local d = data.buildingDef(j.def)
 		table.insert(rows, { thumb = d.id, name = if j.n > 1 then `{d.name} ×{j.n}` else d.name, price = `$ {Ui.commas(j.coins)}` })
@@ -98,28 +103,34 @@ function Welcome.open(ctx: any, away: any?): Instance?
 		table.insert(rows, { icon = "⛽", name = "Fuel tank full!" })
 	end
 	local chips: { string } = {}
-	local welcome = (s.boosts and s.boosts.welcome) or 0
 	local coinChip = r.coins > 0
 	if r.parts > 0 then
-		table.insert(chips, `⚙ +{r.parts}`)
+		table.insert(chips, `⚙ +{Ui.commas(r.parts)}`)
 	end
 	if r.xp > 0 then
-		table.insert(chips, `⭐ +{r.xp} XP`)
-	end
-	if welcome > 0 then
-		table.insert(chips, `🏁 ×2 · {welcome}`)
+		table.insert(chips, `⭐ +{Ui.commas(r.xp)} XP`)
 	end
 	local hasChips = coinChip or #chips > 0
 
-	local ROW = 64
+	local ROW, GAP = 64, 8
 	local CHIP = 44
-	local listH = #rows * (ROW + 8)
-	local bodyH = 4 + (if hasChips then CHIP + 14 else 0) + listH + 70
-	local height = 61 + 10 + bodyH + 14
-	local overlay, _, body = Ui.panel(ctx.gui, "Welcome back!", { width = 460, height = math.min(640, height), onClose = close })
+	-- The room above the rows and under them (the Collect button), and what the list's frame adds over
+	-- and under its rows for their outlines and raised faces, which it would cut off at its own edge
+	-- (under them only the outline: any more showed a sliver of the next row).
+	local TOP = 4 + (if hasChips then CHIP + 14 else 0)
+	local UNDER, EDGE, FOOT = 74, 6, 2
+	local MOST = 640
+	-- How tall the list is with n whole rows showing, and the menu's body with it.
+	local function listFor(n: number): number
+		return EDGE + FOOT + n * ROW + (n - 1) * GAP
+	end
+	local function bodyFor(n: number): number
+		return TOP + listFor(n) + UNDER
+	end
+	local overlay, sheet, body = Ui.panel(ctx.gui, "Welcome back!", { width = 460, height = math.min(MOST, bodyFor(#rows) + Ui.PANEL_CHROME), onClose = close })
 	local y = 4
 	if hasChips then
-		-- The rewards, big and centred.
+		-- The rewards, big and centred, a size smaller at a time until the row fits the menu.
 		local items: { { text: string, coin: boolean } } = {}
 		if coinChip then
 			table.insert(items, { text = `+{Ui.commas(r.coins)}`, coin = true })
@@ -127,33 +138,66 @@ function Welcome.open(ctx: any, away: any?): Instance?
 		for _, c in chips do
 			table.insert(items, { text = c, coin = false })
 		end
-		local widths, total = {}, 0
-		for i, it in items do
-			widths[i] = Ui.textWidth(it.text, 24) + 28 + (if it.coin then 34 else 0)
-			total += widths[i] + (if i > 1 then 8 else 0)
+		local COIN, SIDE, BETWEEN = 32, 14, 8
+		-- (The coin's round side sits closer to the pill's round end than words do.)
+		local function lead(it: { text: string, coin: boolean }): number
+			return if it.coin then 10 + COIN + 6 else SIDE
+		end
+		local room = Ui.panelWidth(ctx.gui, 460) - 28 - 5
+		local size = 24
+		local widths: { number }, total = {}, 0
+		while true do
+			total = (#items - 1) * BETWEEN
+			for i, it in items do
+				widths[i] = lead(it) + math.ceil(Ui.textWidth(it.text, size)) + 2 + SIDE
+				total += widths[i]
+			end
+			if total <= room or size <= 14 then
+				break
+			end
+			size -= 1
 		end
 		local row = Ui.new("Frame", { Name = "Chips", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(total, CHIP), BackgroundTransparency = 1, Parent = body })
 		local x = 0
 		for i, it in items do
-			local chip = Ui.new("Frame", { Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(widths[i], CHIP), BackgroundColor3 = Ui.WHITE, Parent = row }, {
+			local chip = Ui.new("Frame", { Name = `Chip{i}`, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(widths[i], CHIP), BackgroundColor3 = Ui.WHITE, Parent = row }, {
 				Ui.round(),
 				Ui.stroke(2.5, Ui.LINE),
 				Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]),
 			})
-			local tx = 14
 			if it.coin then
 				local Icons = require(script.Parent.Parent.Icons) :: any
-				Icons.draw("coin", chip, 32, nil, nil, UDim2.fromOffset(6, 6))
-				tx = 42
+				Icons.draw("coin", chip, COIN, nil, nil, UDim2.fromOffset(10, 6))
 			end
-			Ui.text({ Text = it.text, TextSize = 24, Position = UDim2.fromOffset(tx, 2), Size = UDim2.new(1, -tx - 12, 1, 0), Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.5, Parent = chip })
-			x += widths[i] + 8
+			local words = Ui.text({ Text = it.text, TextSize = size, Position = UDim2.fromOffset(lead(it), 2), Size = UDim2.new(1, -lead(it) - SIDE, 1, 0), Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.5, Parent = chip })
+			words:SetAttribute("TitleFace", true)
+			x += widths[i] + BETWEEN
 		end
-		y += CHIP + 14
 	end
-	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 1, -y - 70), CanvasSize = UDim2.fromOffset(0, listH + 8), Parent = body })
+	-- The list reaches past its rows on every side (EDGE), into the body's own margin.
+	local LEFT = 8
+	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(-LEFT, TOP - 2), Size = UDim2.new(1, LEFT * 2, 0, listFor(#rows)), Parent = body })
+	list.AutomaticCanvasSize = Enum.AutomaticSize.None
+	list.CanvasSize = UDim2.fromOffset(0, listFor(#rows))
+	-- As many whole rows as the screen has room for: a row cut in two over the button looked broken.
+	local function fit()
+		local screen = ctx.gui.Size.Y.Offset
+		local tall = if screen > 0 then screen + (sheet.Parent :: Frame).Size.Y.Offset else MOST
+		local room = math.min(MOST, tall) - Ui.PANEL_CHROME
+		local n = #rows
+		while n > 1 and bodyFor(n) > room do
+			n -= 1
+		end
+		list.Size = UDim2.new(1, LEFT * 2, 0, listFor(n))
+		Ui.fitPanel(sheet, bodyFor(n), MOST)
+	end
+	fit()
+	local resized = ctx.gui:GetPropertyChangedSignal("Size"):Connect(fit)
+	overlay.Destroying:Connect(function()
+		resized:Disconnect()
+	end)
 	for i, row in rows do
-		local shadow, card = Ui.shadowed({ Name = "Row", Position = UDim2.fromOffset(2, 4 + (i - 1) * (ROW + 8)), Size = UDim2.new(1, -10, 0, ROW), Parent = list }, {
+		local shadow, card = Ui.shadowed({ Name = "Row", Position = UDim2.fromOffset(LEFT + 2, EDGE + (i - 1) * (ROW + GAP)), Size = UDim2.new(1, -LEFT * 2 - 4, 0, ROW), Parent = list }, {
 			radius = 14,
 			stroke = 2,
 			drop = 3,
@@ -170,7 +214,7 @@ function Welcome.open(ctx: any, away: any?): Instance?
 			Ui.text({ Text = row.icon or "", TextSize = 38, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(72, ROW - 2), Parent = card })
 		end
 		local priceW = if row.price then Ui.textWidth(row.price, 22) + 16 else 0
-		Ui.text({ Text = row.name, Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(82, 0), Size = UDim2.new(1, -90 - priceW, 1, -2), Parent = card })
+		Ui.text({ Text = row.name, Body = true, Weight = "heavy", TextSize = Ui.fitSize(row.name, 20, Ui.panelWidth(ctx.gui, 460) - 28 - 4 - 90 - priceW, 15), TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(82, 0), Size = UDim2.new(1, -90 - priceW, 1, -2), Parent = card })
 		if row.price then
 			Ui.text({ Text = row.price, TextSize = 22, TextColor3 = Color3.fromHex("#8d5a00"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 1), Size = UDim2.fromOffset(priceW, 26), Parent = card })
 		end
