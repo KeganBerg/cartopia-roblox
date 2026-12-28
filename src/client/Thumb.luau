@@ -56,7 +56,7 @@ local function raiseBarrel(m: Model)
 		stave.Anchored = true
 		stave.Color, stave.Material = barrel.Color, barrel.Material
 		stave.Size = Vector3.new(2 * r * math.tan(math.pi / STAVES / 2) + 0.02, 0.3, barrel.Size.Y)
-		stave.CFrame = CFrame.fromMatrix(barrel.Position + out * (r - 0.15), along, out, axis)
+		stave.CFrame = CFrame.fromMatrix(barrel.CFrame.Position + out * (r - 0.15), along, out, axis)
 		stave.Parent = m
 	end
 	barrel:Destroy()
