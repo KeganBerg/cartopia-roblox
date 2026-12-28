@@ -499,7 +499,7 @@ function SoccerField.build(parent: Instance): Model
 	label("Blue", "0", UDim2.fromScale(0.3, 0.44), UDim2.fromScale(0.08, 0.3), BLUE)
 	label("Dash", "-", UDim2.fromScale(0.12, 0.44), UDim2.fromScale(0.44, 0.3), Color3.new(1, 1, 1))
 	label("Orange", "0", UDim2.fromScale(0.3, 0.44), UDim2.fromScale(0.62, 0.3), ORANGE)
-	label("Line", "Drive into the ball! First to 5 wins", UDim2.fromScale(0.94, 0.2), UDim2.fromScale(0.03, 0.77), Color3.new(1, 1, 1))
+	label("Line", "Drive into the ball! First to 5 wins", UDim2.fromScale(0.94, 0.2), UDim2.fromScale(0.03, 0.75), Color3.new(1, 1, 1))
 	-- Polish pass (2026-12-08): a striped canopy over the grandstand, an arch over each gate in the
 	-- +z wall, and side banners along both ends' walls.
 	local CREAM = Color3.fromHex("#fff4cc")

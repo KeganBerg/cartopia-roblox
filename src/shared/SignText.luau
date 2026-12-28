@@ -163,6 +163,11 @@ local function lineCount(label: TextLabel, font: string, bounds: Vector2): numbe
 	return if ok and type(n) == "number" then n else 1
 end
 
+-- Whether a label has any letters, digits or marks of the sign font's own, not only emoji.
+function SignText.lettered(text: string): boolean
+	return string.find(text, "[%w%p]") ~= nil
+end
+
 -- Where a label was put before SignText.centre moved it (an attribute, so a copy of a label that was
 -- already moved starts from the same place).
 local BASE = "SignBase"
@@ -188,7 +193,9 @@ function SignText.centre(label: TextLabel, font: any?)
 		if not ok or typeof(bounds) ~= "Vector2" or bounds.Y <= 0 then
 			return
 		end
-		local d = math.floor(k * bounds.Y / lineCount(label, key, bounds) + 0.5)
+		-- (A lone emoji comes from the emoji font, already in the middle of its line: shifting it
+		-- for the sign font's capitals dropped the Lucky Roll's car 16% low.)
+		local d = if SignText.lettered(label.Text) then math.floor(k * bounds.Y / lineCount(label, key, bounds) + 0.5) else 0
 		if label.BackgroundTransparency < 1 then
 			local pad = label:FindFirstChildOfClass("UIPadding")
 			if not pad then

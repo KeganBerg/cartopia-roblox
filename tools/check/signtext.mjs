@@ -168,6 +168,11 @@ for (const file of BUILDERS) {
   const whole = readFileSync(join(ROOT, file), 'utf8')
   const lines = whole.split('\n')
   lines.forEach((line, i) => {
+    // Emoji newer than Roblox's emoji font draw as nothing, leaving a gap that pushes the words over
+    // (the car wash's bubbles, seen missing in Studio 2026-12-28). Menus swap theirs in client/Lang.
+    if (file.startsWith('src/shared/') && /[🫧🛞🪙]/u.test(line.replace(/--.*$/, ''))) {
+      problems.push(`${file}:${i + 1}: this sign's emoji doesn't draw on Roblox; use an older one (💧, ⚙️, 💰)`)
+    }
     if (BOARDS.has(file) && /TextXAlignment\s*=\s*Enum\.TextXAlignment\.(Left|Right)/.test(line) && !/signtext:/.test(line)) {
       problems.push(`${file}:${i + 1}: sign words pushed to one side (TextXAlignment ${line.match(/\.(Left|Right)/)[1]}); signs centre their words`)
     }

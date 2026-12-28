@@ -922,7 +922,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 	end
 	for _, x in { P.x1 - 12, P.x0 + 12 } do
 		local limit = box(paint, "PitLimit", x - 6, x + 6, P.lane0 + 2, P.fast - 2, TOP - 0.2, TOP + LP, WHITE, { CanCollide = false, Transparency = 1 }) :: BasePart
-		local g = sign(limit, Enum.NormalId.Top, "PIT 50", Vector2.new(240, 160), WHITE)
+		local g = sign(limit, Enum.NormalId.Top, "PIT 50", Vector2.new(200, 200), WHITE) -- (square, as the paint is: turned on its side, a wider canvas cut both ends off)
 		;(g:FindFirstChild("Text") :: TextLabel).Rotation = 90
 	end
 	-- The garages: one building, ten bays open onto the lane, each team's colours and name.
@@ -1069,7 +1069,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			line(rows, `Name{i}`, "", UDim2.fromScale(0, y), UDim2.fromScale(0.7, 1 / TOPN * 0.9), WHITE, Enum.TextXAlignment.Left)
 			line(rows, `Time{i}`, "", UDim2.fromScale(0.7, y), UDim2.fromScale(0.3, 1 / TOPN * 0.9), WHITE, Enum.TextXAlignment.Right)
 		end
-		line(rows, "Empty", "No laps yet: be the first!", UDim2.fromScale(0, 0.3), UDim2.fromScale(1, 0.2), hexc("#c6d7ee"))
+		line(rows, "Empty", "No laps yet: be the first!", UDim2.fromScale(0, 0.4), UDim2.fromScale(1, 0.2), hexc("#c6d7ee"))
 	end
 
 	-- ── The start gantry over the line (server/HubEvents lights it: Light1..5 face the grid) ──────
