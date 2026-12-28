@@ -9,6 +9,8 @@
 --          "tour"   a sightseer: four minutes round the blocks through the real traffic, through
 --                   red lights, bumping whatever's in the way; CKEND says if stars ever came
 --          "quick"  1 star with the patrols wherever they are, driving on: when the first car's there
+--          "crimes" three wrecks no police could see (no stars), three they do (1 star), then a
+--                   police car rammed hard (1 star at once)
 --          "stop"   ends whatever's running
 --   CkCam  true     looks at the nearest officer from the front (false: the game's own camera)
 -- It prints CKLOG twice a second (stars, bars, each police car and officer) and CKEND with how it went.
@@ -169,6 +171,31 @@ local function begin(kind)
 		Police._setStars(1)
 		task.wait()
 		tour(me, 15, 45)
+		return
+	end
+	if kind == "crimes" then
+		local r = rootNow()
+		-- (Every police car held where the test wants it, a frame at a time.)
+		local function wrecks(name, dz, times, what, speed)
+			Police._setStars(0)
+			local fx = 0
+			for _ = 1, times do
+				for _, c in Police._cops do
+					c.x, c.z = CityStreets.toWorld(d, d.xs[pi] + (if dz then 0 else d.xs[1] - d.xs[pi]), if dz then (d.zs[pj] + d.zs[pj + 1]) / 2 - dz else d.zs[1])
+					c.a = math.atan2(r.Position.X - c.x, r.Position.Z - c.z)
+				end
+				Police._crime(what, r.Position, speed)
+				task.wait(3.2)
+				fx = math.max(fx, Police.state().stars)
+			end
+			print(string.format("CKEND %s: stars %d", name, fx))
+		end
+		wrecks("3 wrecks nobody saw", nil, 3, "ram", 90)
+		wrecks("3 small knocks police saw", 90, 3, "ram", 35)
+		wrecks("3 wrecks police saw", 90, 3, "ram", 90)
+		Police._setStars(0)
+		wrecks("police car rammed hard", 90, 1, "cop", 60)
+		Police._setStars(0)
 		return
 	end
 	local c = Police._cops[1]
