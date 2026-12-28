@@ -1813,7 +1813,7 @@ local function buildDepot(st: any, sort: string?): Model
 	end
 	words(if parts then "SEAPORT" else "MARKET ST", 24, 110, 104, "#ffffff")
 	words("SUPPLY", 132, 110, 104, "#ffe27a")
-	words(if parts then "🧽 🧴 🛞 🔧" else "🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
+	words(if parts then "🧽 🧴 ⚙️ 🔧" else "🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
 	if not parts and P.top then
 		-- The TOP BUSINESS board (bragging, no prize): this week's coins taken, the top six, on a
 		-- tall framed board on two posts beside the supply board, facing the street.
