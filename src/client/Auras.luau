@@ -61,8 +61,9 @@ export type Ring = { y: number, r: number, width: number, colors: { string }, ti
 -- start: how far round (turns) the first one sets off. lamp: a picture of its own at its head, one
 -- crisp disc turned to the camera (particles smear along a moving point), `size` studs across.
 export type Orbit = { n: number, r: number, y: number, speed: number, tilt: number?, start: number?, emit: { Emit }, lamp: { tex: string, size: number, color: string }? }
--- Beams of light from the feet up into the sky.
-export type Pillar = { x: number, z: number, height: number, width: number, colors: { string } }
+-- Beams of light from the feet up into the sky. lean: a searchlight instead: its top circles this
+-- many studs out, `spin` turns a second, setting off `start` turns round and opening to `wide`.
+export type Pillar = { x: number, z: number, height: number, width: number, colors: { string }, lean: number?, spin: number?, start: number?, wide: number? }
 -- Lightning: n zigzag bolts round the body (radius r), flashing at random.
 export type Bolts = { n: number, r: number, top: number?, colors: { string } }
 -- A crown of n glowing points on the head.
@@ -95,6 +96,7 @@ local BOLT, PEBBLE = "bolt", "pebble"
 local MOON = "moon"
 local DIAL, HOUR, MINUTE = "clockdial", "clockhour", "clockminute"
 local LENS, RAILS = "lens", "rails"
+local SWEEP = "lampsweep"
 
 -- A soft disc of light on the ground under the player.
 local function disc(colors: { string }, size: number, light: number?): Emit
@@ -1538,6 +1540,39 @@ Auras.LOOKS = {
 		trail = { width = 4, life = 1.6, colors = { "#eafff2", "#23d98a", "#0b5a3c" } },
 	},
 
+	-- Blackgull Prison's (the Contraband driven home, shared/SideQuests "blackgull"): Searchlight. Two
+	-- watchtower beams standing up off you and crossing the sky, a third sweeping round the ground
+	-- through a barred window, sea fog at your feet and a gull's feathers turning down.
+	searchlight = {
+		colors = { "#fffaf0", "#ffe08a", "#3d5a73" },
+		blurb = "Searchlight: two watchtower beams crossing the sky over you, a third sweeping the ground through cell bars, and sea fog at your feet",
+		icon = SWEEP,
+		emit = {
+			-- The sweep on the ground: once round every eight seconds.
+			{ at = V(0, FEET + 0.12, 0), tex = SWEEP, rate = 0.125, life = { 8.6, 8.6 }, speed = { 0.01, 0.01 }, size = { 12, 12 }, light = 0.75, colors = { "#ffeeb8", "#ffeeb8" }, locked = true, flat = true, turn = 45, fadeKeys = { { 0, 1 }, { 0.07, 0.3 }, { 0.93, 0.3 }, { 1, 1 } } },
+			-- Fog off the sea, cool and low.
+			{ at = V(0, FEET + 0.08, 0), tex = WISP, rate = 1.8, life = { 2.2, 2.8 }, speed = { 0.01, 0.01 }, size = { 6.5, 8.5 }, light = 0.15, colors = { "#b9cedd", "#5f7d94" }, locked = true, flat = true, spin = 35 },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 1.5, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 4.6, 5.2 }, light = 0.3, colors = { "#ffe9ad" }, locked = true },
+			-- Dust hanging in the light, and feathers.
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 6, life = { 0.8, 1.3 }, speed = { 0.2, 0.8 }, spread = 180, size = { 0.38, 0.38 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe08a" } },
+			{ at = V(0, 2.6, 0), tex = FEATHER, rate = 1.1, life = { 2.6, 3.2 }, speed = { 0.3, 0.9 }, spread = 70, size = { 0.6, 0.55 }, accel = V(0, -1.9, 0), drag = 0.9, spin = 80, light = 0.2, colors = { "#ffffff", "#dfe8ee" } },
+		},
+		rings = {
+			-- An iron cuff, broken loose.
+			{ y = 0.1, r = 2.6, width = 0.2, colors = { "#8fa6b8", "#f4f8fb", "#8fa6b8" }, tilt = 24, spin = 0.35 },
+			{ y = FEET + 0.05, r = 3, width = 0.24, colors = { "#fff3c8", "#ffd873" }, spin = -0.25 },
+		},
+		orbits = {
+			{ n = 2, r = 2.6, y = 0.1, speed = 0.35, tilt = 24, emit = comet({ "#fffaf0", "#ffe08a" }, 1, 1) },
+		},
+		pillars = {
+			{ x = 0, z = 0, height = 46, width = 0.2, wide = 7, lean = 24, spin = 0.09, colors = { "#fffaf0", "#ffeeb8", "#cfe0ee" } },
+			{ x = 0, z = 0, height = 46, width = 0.2, wide = 7, lean = 24, spin = -0.075, start = 0.5, colors = { "#fffaf0", "#ffeeb8", "#cfe0ee" } },
+		},
+		trail = { width = 4.2, life = 1.5, colors = { "#fffaf0", "#ffe08a", "#3d5a73" } },
+		floor = "ring",
+	},
+
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
 	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
 	-- tilted rings of current, a column of sea light.
@@ -1920,6 +1955,7 @@ Auras.STAND_IN = {
 	bolt = OLD_SPARK,
 	pebble = OLD_SPARK,
 	confetti = OLD_SPARK,
+	lampsweep = "",
 	clockdial = OLD_GLOW,
 	clockhour = "",
 	clockminute = "",
@@ -2057,11 +2093,18 @@ function Auras.orbitAt(o: Orbit, i: number, t: number): Vector3
 	return p + Vector3.new(0, o.y, 0)
 end
 
--- What moves each frame: rings that tilt and spin, orbiting attachments, lightning.
+-- Where a searchlight's far end is at time t.
+function Auras.lampAt(pl: Pillar, t: number): Vector3
+	local a = ((pl.spin or 0) * t + (pl.start or 0)) * math.pi * 2
+	return Vector3.new(pl.x + math.cos(a) * (pl.lean or 0), FEET + pl.height, pl.z + math.sin(a) * (pl.lean or 0))
+end
+
+-- What moves each frame: searchlights, rings that tilt and spin, orbiting attachments, lightning.
 export type Anim = {
 	rings: { { ring: Ring, a0: Attachment, a1: Attachment } },
 	orbits: { { orbit: Orbit, i: number, a: Attachment } },
 	bolts: { { beams: { Beam }, nextAt: number, offAt: number } },
+	lamps: { { pillar: Pillar, a: Attachment } },
 	boltR: number,
 	boltTop: number,
 	t0: number,
@@ -2073,7 +2116,7 @@ export type Anim = {
 function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, name: string?, tierColor: string?): ({ Instance }, Anim)
 	local look = Auras.LOOKS[id]
 	local made: { Instance } = {}
-	local anim: Anim = { rings = {}, orbits = {}, bolts = {}, boltR = 2, boltTop = 4.4, t0 = os.clock() }
+	local anim: Anim = { rings = {}, orbits = {}, bolts = {}, lamps = {}, boltR = 2, boltTop = 4.4, t0 = os.clock() }
 	if not look then
 		return made, anim
 	end
@@ -2152,8 +2195,12 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		local b = Instance.new("Beam")
 		b.Name = `AuraPillar{pi}`
 		b.Attachment0, b.Attachment1 = a0, a1
-		local w = if dress(b, "pillar", 0.12, math.max(1, math.round(pl.height / 25))) then pl.width * 2 + 0.3 else pl.width
-		b.Width0, b.Width1 = w, w * 0.5
+		local w = if dress(b, if pl.lean then "towerbeam" else "pillar", if pl.lean then 0 else 0.12, math.max(1, math.round(pl.height / 25))) then pl.width * 2 + 0.3 else pl.width
+		b.Width0, b.Width1 = w, pl.wide or w * 0.5
+		if pl.lean then
+			table.insert(anim.lamps, { pillar = pl, a = a1 })
+			a1.Position = Auras.lampAt(pl, 0)
+		end
 		b.FaceCamera = true
 		b.Segments = 1
 		b.Color = seq(pl.colors)
@@ -2306,6 +2353,9 @@ function Auras.animate(anim: Anim, now: number)
 	end
 	for _, o in anim.orbits do
 		o.a.Position = Auras.orbitAt(o.orbit, o.i, t)
+	end
+	for _, l in anim.lamps do
+		l.a.Position = Auras.lampAt(l.pillar, t)
 	end
 	for _, b in anim.bolts do
 		if now >= b.nextAt then
@@ -2460,7 +2510,7 @@ local function update(p: Player, eye: Vector3?)
 				end
 			end
 			made = kept
-			anim = { rings = {}, orbits = {}, bolts = {}, boltR = 2, boltTop = 4.4, t0 = os.clock() }
+			anim = { rings = {}, orbits = {}, bolts = {}, lamps = {}, boltR = 2, boltTop = 4.4, t0 = os.clock() }
 		end
 		w = {
 			id = id,

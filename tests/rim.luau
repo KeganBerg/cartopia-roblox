@@ -123,6 +123,7 @@ return function(test)
 		local Desert = require("../src/shared/Desert")
 		local Snowcrest = require("../src/shared/Snowcrest")
 		local LostValley = require("../src/shared/LostValley")
+		local Blackgull = require("../src/shared/Blackgull")
 		local function clear(what: string, x: number, z: number)
 			-- (Out past the world's edge in the Sundown Badlands: on the desert's own drivable ground.)
 			if math.max(math.abs(x), math.abs(z)) > Landscape.REACH and Desert.near(x, z, 0) then
@@ -137,6 +138,11 @@ return function(test)
 			-- (Or in the Lost Valley behind the cliffs: inside its own wall.)
 			if LostValley.near(x, z, 0) then
 				assert(LostValley.reachable(x, z), `{what} at {x},{z} is in the Lost Valley's cliffs`)
+				return
+			end
+			-- (Or out at Blackgull Prison, on its landing, road or island.)
+			if Blackgull.OPEN and Blackgull.near(x, z, 0) then
+				assert(Blackgull.reachable(x, z), `{what} at {x},{z} is in Blackgull's cliffs`)
 				return
 			end
 			assert(not Landscape.inRock(x, z, 4), `{what} at {x},{z} is in the rim's rock`)

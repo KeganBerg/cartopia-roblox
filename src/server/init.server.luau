@@ -3563,9 +3563,13 @@ do
 			end,
 		}
 		(GetIn :: any).findPay = findOpts.pay -- (server/CliffLab pays its golds the same way)
-		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes, ["Postcards"] = script.PastCards } do
+		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes, ["Postcards"] = script.PastCards, ["Prison stashes"] = script.PrisonStashes } do
 			-- (1955's wait with the rest of it: shared/Past.)
 			if module == script.PastCards and not (require(ReplicatedStorage.Shared.Past) :: any).OPEN then
+				continue
+			end
+			-- (Blackgull's with the rest of it: shared/Blackgull.)
+			if module == script.PrisonStashes and not (require(ReplicatedStorage.Shared.Blackgull) :: any).OPEN then
 				continue
 			end
 			local okS, errS = pcall((require(module) :: any).start, remotes, findOpts)
@@ -3738,6 +3742,27 @@ do
 			end
 		else
 			warn(`Stone Serpent: {serpent}`)
+		end
+	end
+	-- Blackgull Prison out at sea (server/Prison, shared/Prison): its challenges, kept with the side
+	-- quests.
+	if (require(ReplicatedStorage.Shared.Blackgull) :: any).OPEN then
+		local G = GetIn :: any
+		local okG, prison = pcall((require(script.Prison) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+		})
+		if okG and prison then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or prison:racing(player.UserId)
+			end
+		else
+			warn(`Blackgull Prison: {prison}`)
 		end
 	end
 	-- Station 13, the end of the Citywide Mystery (server/StationThirteen, shared/StationThirteen): its

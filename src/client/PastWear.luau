@@ -63,6 +63,8 @@ local KINDS: { [string]: Kind } = {
 	officer = { body = "blocky", top = "polo", hair = { "buzz" }, shirt = { "#26364f" }, pants = { "#26364f" }, shoes = { "#17130f" }, wears = { "peaked", "tie", "badge", "sash" } },
 	-- Steele's night guards.
 	guard = { body = "blocky", top = "jacket", hair = { "buzz" }, shirt = { "#d8dde2" }, pants = { "#2b2f38" }, coat = { "#2b2f38" }, shoes = { "#17130f" }, suit = true, wears = { "peaked", "tie" } },
+	-- (Blackgull's last guard, Officer Hargreave: client/PrisonBlock.)
+	hargreave = { body = "blocky", woman = true, top = "jacket", hair = { "bun" }, shirt = { "#d8dde2" }, pants = { "#26313d" }, coat = { "#26313d" }, shoes = { "#17130f" }, suit = true, wears = { "peaked", "tie", "badge", "belt" } },
 	-- Behind a counter: the diner's waitress, the soda jerk and the grocer.
 	-- Dottie Quill: overalls, sleeves rolled, a red kerchief over her curls.
 	dottie = { body = "blocky", woman = true, top = "polo", hair = { "curly" }, shirt = { "#e9dcbf" }, pants = { "#3f5876" }, shoes = { "#5a3b22" }, wears = { "kerchief", "bib", "cuffs" } },
@@ -371,7 +373,7 @@ function PastWear.figure(who: string, seed: number, parent: Instance, size: numb
 		table.insert(fig.bits, { part = x, bone = bone, off = CFrame.new(u * K, y * K, v * K) * (turn or CFrame.identity), near = near == true })
 	end
 	local colour = {
-		hat = if who == "officer" then "#26364f" elseif who == "guard" then "#2b2f38" elseif who == "pump" then "#f7f7f2" elseif who == "matron" then coat else pick(HATS, 9),
+		hat = if who == "officer" then "#26364f" elseif who == "guard" then "#2b2f38" elseif who == "hargreave" then "#26313d" elseif who == "pump" then "#f7f7f2" elseif who == "matron" then coat else pick(HATS, 9),
 		band = "#1d1916",
 		accent = if who == "officer" then "#17130f" else pick(ACCENT, 10),
 		belt = if who == "coat" then "#8a6f45" elseif kind.skirt then "#f4efe4" else "#2a1c14",

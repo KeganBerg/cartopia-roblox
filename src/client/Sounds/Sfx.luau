@@ -39,6 +39,8 @@ local SPRITE = Assets.sprites.sfx
 local FEATURES = Assets.sprites.features or { id = 0, regions = {} }
 -- The tornado's (client/Storms).
 local STORM = Assets.sprites.storm or { id = 0, regions = {} }
+-- Blackgull Prison's (client/Prison).
+local PRISON = Assets.sprites.prison or { id = 0, regions = {} }
 local loaded = false
 
 -- Loads the sprites once, so the first click isn't silent while they download.
@@ -76,6 +78,10 @@ local function find(name: string): (any, any)
 	part = STORM.regions[name]
 	if part then
 		return STORM, part
+	end
+	part = PRISON.regions[name]
+	if part then
+		return PRISON, part
 	end
 	return nil, nil
 end

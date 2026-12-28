@@ -12,6 +12,7 @@ local MetroEdge = require("../../src/shared/MetroEdge")
 local Desert = require("../../src/shared/Desert")
 local Snowcrest = require("../../src/shared/Snowcrest")
 local Valley = require("../../src/shared/LostValley")
+local Gull = require("../../src/shared/Blackgull")
 local SnowWoods = require("../../src/shared/SnowWoods")
 local GroundBlend = require("../../src/shared/GroundBlend")
 local Metro = require("../../src/shared/Metro")
@@ -210,15 +211,12 @@ local lid = Tunnel.fit(heights, n, x0, STEP)
 -- Kept out of the Lost Valley's tunnel too: where a facet of the copy would hang inside it (from the
 -- low ground at the cliffs' foot up to their tops), that facet's corners drop under its floor. hs: a
 -- grid's heights, false where it has none.
-local function clearTunnel(hs: { any }, gx: number, gz: number, nx: number, nz: number, step: number)
-	if not Valley.OPEN then
-		return
-	end
-	local T = Valley.TUNNEL
+local function clearBore(at: any, hs: { any }, gx: number, gz: number, nx: number, nz: number, step: number)
+	local T = at.TUNNEL
 	for s = 0, T.len, 6 do
-		local x, z, tx, tz = Valley.at(T, s)
+		local x, z, tx, tz = at.at(T, s)
 		for _, side in { -20, 0, 20 } do
-			local floor, roof = Valley.bore(x, z)
+			local floor, roof = at.bore(x, z)
 			local px, pz = x - tz * side, z + tx * side
 			local i, j = math.floor((px - gx) / step), math.floor((pz - gz) / step)
 			if not floor or not roof or i < 0 or j < 0 or i >= nx or j >= nz then
@@ -241,6 +239,15 @@ local function clearTunnel(hs: { any }, gx: number, gz: number, nx: number, nz: 
 				end
 			end
 		end
+	end
+end
+-- (And out of the old prison road's, through the north cliffs: shared/Blackgull.)
+local function clearTunnel(hs: { any }, gx: number, gz: number, nx: number, nz: number, step: number)
+	if Valley.OPEN then
+		clearBore(Valley, hs, gx, gz, nx, nz, step)
+	end
+	if Gull.OPEN then
+		clearBore(Gull, hs, gx, gz, nx, nz, step)
 	end
 end
 clearTunnel(heights, x0, x0, n, n, STEP)

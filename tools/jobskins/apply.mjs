@@ -196,6 +196,29 @@ const SEAFOAM_DEFS = `  // Velora 1955's prize for all 20 vintage postcards. ${S
     swatch: 'linear-gradient(174deg, transparent 0 34%, #7f949c 35% 38%, #fff8e4 39% 60%, #7f949c 61% 64%, transparent 65%) 0 0 / 60px 34px, radial-gradient(circle at 70% 82%, #f89680 0 6%, transparent 9%) 0 0 / 34px 34px, linear-gradient(180deg, #a6e4cf, #62bba5)' },
 `
 
+// The Jailbird Stripes wrap (n 47): Blackgull Prison's prize for all 15 of Ferris Vane's stashes
+// (shared/PrisonStashes; Kegan approved the prize 2026-12-27). An inmate's shirt as paint: broad
+// black and cream bands brushed on by hand, tally marks and gulls scratched into the black, a
+// searchlight sliding over it. Its Roblox tiles are drawn by
+// tools/models/skins-roblox/jailbird.py (skin47-*.png, kept in tools/models/skins/).
+const JAILBIRD_MARK = '// stashskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const JAILBIRD_GLSL = `  } else if (id == 47) { ${JAILBIRD_MARK}
+    // Jailbird Stripes (Blackgull Prison, all 15 stashes): broad black and cream bands with edges
+    // that wander like a hand's, and a round pool of searchlight crossing the car.
+    float p47 = (uv0.y + 0.0026 * sin(6.2832 * (uv0.x + 0.2)) + 0.0016 * sin(6.2832 * (3.0 * uv0.x + 0.7))) * 9.0;
+    float ink47 = smoothstep(0.01, -0.01, abs(fract(p47) - 0.5) - 0.25);
+    col = mix(vec3(0.97, 0.94, 0.86), vec3(0.13, 0.145, 0.17), ink47);
+    float pool47 = length(vec2(fract(uv0.x - t * 0.25 + 0.5) - 0.5, fract(uv0.y) - 0.5));
+    glow += vec3(1.0, 0.94, 0.77) * smoothstep(0.26, 0.2, pool47) * (0.12 + 0.24 * ink47);
+    rough = 0.4;
+`
+
+const JAILBIRD_DEFS = `  // Blackgull Prison's prize for all 15 stashes. ${JAILBIRD_MARK}
+  { id: 'jailbird', n: 47, name: 'Jailbird Stripes', tier: 'epic', blurb: 'Secret prize: find all 15 prison stashes', unlock: { event: 'stashes' },
+    swatch: 'radial-gradient(circle at 68% 40%, rgba(255, 240, 196, .55) 0 22%, transparent 30%), repeating-linear-gradient(180deg, #f7f0dc 0 9px, #22252c 9px 18px)' },
+`
+
 function edit(file, find, put, mark = MARK) {
   let s = readFileSync(file, 'utf8')
   if (s.includes(mark)) return 0
@@ -219,10 +242,12 @@ export function apply(web) {
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', PEARL_DEFS, PEARL_MARK)
   n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', SEAFOAM_GLSL, SEAFOAM_MARK)
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', SEAFOAM_DEFS, SEAFOAM_MARK)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', JAILBIRD_GLSL, JAILBIRD_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', JAILBIRD_DEFS, JAILBIRD_MARK)
   return n
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = apply(process.argv[2] ?? '../web')
-  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl, Seafoam 1955)` : 'jobskins: already there')
+  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl, Seafoam 1955, Jailbird Stripes)` : 'jobskins: already there')
 }

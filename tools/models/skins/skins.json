@@ -441,6 +441,17 @@
     "skin46-glow3.png",
     "skin46-glow4.png"
    ]
+  },
+  {
+   "n": 47,
+   "depth": 0,
+   "base": "skin47-base.png",
+   "glows": [
+    "skin47-glow1.png",
+    "skin47-glow2.png",
+    "skin47-glow3.png",
+    "skin47-glow4.png"
+   ]
   }
  ],
  "swatches": [
@@ -639,6 +650,10 @@
   {
    "id": "seafoam55",
    "file": "swatch-seafoam55.png"
+  },
+  {
+   "id": "jailbird",
+   "file": "swatch-jailbird.png"
   }
  ]
 }

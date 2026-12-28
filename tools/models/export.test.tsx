@@ -2063,6 +2063,7 @@ it('exports every building and car', async () => {
         const desertArgs = process.env.RBX_DESERT?.split(',').map(Number)
         const snowArgs = process.env.RBX_SNOW?.split(',').map(Number)
         const lostArgs = process.env.RBX_LOST ? process.env.RBX_LOST.split(',').map(Number) : undefined
+        const gullArgs = (process.env.RBX_GULL || '').split(';').filter(Boolean).map((q) => q.split(',').map(Number))
         const SINK_EASE = 80 // web units (800 studs)
         // Past the desert the web land's outer ring rose 4,000 studs only ~4,500 out from its floor: a
         // pale wall filling the sky over its cliffs (Studio, 2026-12-25). Round the desert ("wide")
@@ -2103,6 +2104,8 @@ it('exports every building and car', async () => {
           // The Lost Valley (RBX_LOST, from shared/LostValley: its middle and how far its cliffs reach,
           // in studs; empty until it opens): the same, under its river's bed.
           if (lostArgs) zones.push({ d: Math.max(0, Math.hypot(X - lostArgs[0], Z - lostArgs[1]) - lostArgs[2]) / 10, to: -4 })
+          // Blackgull Prison's sea (RBX_GULL, from shared/Blackgull): the same, well under its bed.
+          for (const g of gullArgs) zones.push({ d: Math.max(0, Math.hypot(X - g[0], Z - g[1]) - g[2]) / 10, to: -4 })
           return zones
         }
         const sink = (x: number, z: number, y: number): number => {
