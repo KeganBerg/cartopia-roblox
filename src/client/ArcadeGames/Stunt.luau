@@ -25,6 +25,7 @@ local Mods = require(Shared.Models.Mods) :: any
 local Panels = require(Shared.Models.Panels) :: any
 local Trim = require(Shared.Models.Trim) :: any
 local Skins = require(Shared.Models.Skins) :: any
+local Wheels = require(Shared.Models.Wheels)
 local Catalog = require(Shared.Models.Catalog) :: any
 local Pictures = require(Shared.Pictures) :: any
 local Ui = require(script.Parent.Parent.Ui)
@@ -594,7 +595,13 @@ function Stunt.play(ctx: any)
 		end
 
 		-- The car: facing down the track, pitched by the flip and turned by the roll.
-		carModel:PivotTo(at(s.x, s.y, 0) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(-s.pitch, 0, 0) * CFrame.Angles(0, 0, s.roll))
+		local stand = at(s.x, s.y, 0) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(-s.pitch, 0, 0) * CFrame.Angles(0, 0, s.roll)
+		carModel:PivotTo(stand)
+		-- (By its speed along the track: in the air it's the flips that move it, not its wheels.)
+		local rig = Wheels.rollAt(carModel, ctx.car.model, stand, dt, if s.phase == "crash" then 0 else s.vx * S)
+		if rig then
+			rig.own = true -- (client/MotionBlur keeps the player's own car crisp)
+		end
 		local ground = if s.x >= LAND_X and s.x <= DECK_END + 0.5 then H elseif s.x > 0.5 and s.x < LAND_X then 0.9 elseif s.x >= -RUN and s.x <= 0 then (s.x + RUN) * math.tan(ANGLE) else 0
 		shadowPart.CFrame = at(s.x, ground, 0) * CFrame.new(0, 0.15, 0) * (if s.x >= -RUN and s.x < 0 then CFrame.Angles(0, 0, ANGLE) else CFrame.identity)
 		shadowPool.Transparency = if ground > 0.85 and ground < 0.95 then 1 else 0.35

@@ -212,16 +212,30 @@ end
 
 -- For a car moved from place to place by a mode of its own (a race's rival): rolls its wheels to
 -- where it now stands, `at`. Call it right after moving the car. Its rig is made the first time.
+-- `carId` may be nil for a model that says which car it is (attribute "WheelsOf": ArcadeKit.car,
+-- KartWorld.kart). tools/check/stillwheels.mjs fails a scene that moves a car and doesn't call it.
 local rolled: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
-function Wheels.roll(model: Model, carId: string?, at: CFrame, dt: number)
+function Wheels.roll(model: Model, carId: string?, at: CFrame, dt: number): Rig?
 	local r = rolled[model]
 	if r == nil then
-		r = Wheels.rig(model, carId, at) or false
+		r = Wheels.rig(model, carId or model:GetAttribute("WheelsOf") :: string?, at) or false
 		rolled[model] = r :: any
 	end
 	if r then
 		Wheels.follow(r :: Rig, model, at, dt)
+		return r :: Rig
 	end
+	return nil
+end
+
+-- As roll, for a car whose own movement doesn't say how fast it's going (the road slides past under
+-- it, or it's tumbling through the air): its wheels turn at `speed` studs a second.
+function Wheels.rollAt(model: Model, carId: string?, at: CFrame, dt: number, speed: number): Rig?
+	local r = rolled[model]
+	if r then
+		(r :: Rig).last = at * CFrame.new(0, 0, -speed * dt)
+	end
+	return Wheels.roll(model, carId, at, dt)
 end
 
 return Wheels
