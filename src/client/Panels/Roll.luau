@@ -385,7 +385,7 @@ function Roll.open(ctx: any): Instance
 	local _2 = autoShadow
 	-- A shine sweeps across ROLL now and then (the word stays still: it breathed on top of the
 	-- press and hover grow, and wobbled); the gold window glows in and out.
-	Ui.shine(rollFace, 3, true)
+	Ui.shine(rollFace, 3)
 	-- Every 10th roll: a gold BONUS tag on the button's corner (the word ROLL never changes size).
 	local bonusTag = Ui.new("Frame", { Name = "BonusTag", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0, 2), Size = UDim2.fromOffset(74, 22), BackgroundColor3 = GOLD, Visible = false, ZIndex = 6, Parent = rollFace }, { Ui.corner(11), Ui.stroke(2, Ui.WHITE) })
 	Ui.text({ Text = "✨ BONUS", TextSize = 13, Body = true, Weight = "heavy", TextColor3 = Color3.fromHex("#5a3a00"), Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = bonusTag })

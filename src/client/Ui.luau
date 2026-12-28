@@ -1011,25 +1011,20 @@ function Ui.caps(face: GuiObject, text: string)
 	end
 end
 
--- A light that sweeps across a button now and then, and the words breathe: something is ready to
--- take (Collect, Claim, a free roll). Off with Reduced Motion.
+-- A light that sweeps across a button now and then: something is ready to take (Collect, Claim, a
+-- free roll). The words hold still: pulsing them jumped from one whole pixel size to the next,
+-- which looked choppy (Kegan, 2026-12-28). Off with Reduced Motion.
 -- (`phase`: seconds into the cycle it starts, so a row of shines sweeps one after another.)
-function Ui.shine(face: GuiObject, every: number?, still: boolean?, phase: number?)
+function Ui.shine(face: GuiObject, every: number?, phase: number?)
 	local r = face:FindFirstChildOfClass("UICorner")
 	local shine = Ui.new("Frame", { Name = "Shine", ZIndex = 5, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Active = false, Parent = face }, {
 		Ui.new("UICorner", { CornerRadius = if r then r.CornerRadius else UDim.new(0, 12) }),
 	})
 	local grad = Ui.new("UIGradient", { Rotation = 20, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1) }), Offset = Vector2.new(-1, 0), Parent = shine })
-	local label = face:FindFirstChild("Label") :: GuiObject?
-	-- (`still`: the sweep only, the words keep their size.)
-	local ls = if label and not still then Motion.scaleOf(label) else nil
 	local period = every or 2.4
 	Motion.loop(face, function(t: number)
 		local k = ((t + (phase or 0)) % period) / 0.7
 		grad.Offset = Vector2.new(if k < 1 then -1 + 2 * k else 1, 0)
-		if ls then
-			ls.Scale = 1 + 0.05 * math.max(0, math.sin(t * 4))
-		end
 	end)
 	return shine
 end

@@ -129,7 +129,7 @@ local function alive(stageF: GuiObject, holder: GuiObject)
 			end
 		end
 	end)
-	Ui.shine(stageF, 4.2, true, nextPhase()).BackgroundTransparency = 0.5
+	Ui.shine(stageF, 4.2, nextPhase()).BackgroundTransparency = 0.5
 end
 
 -- A ribbon on a card's top edge (the web's .ribbon), in the featured gold.
@@ -147,7 +147,7 @@ local function ribbon(face: Instance, text: string, colors: { string }?)
 		Ui.gradient(c[1], c[2]),
 	})
 	Ui.text({ Text = text, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 6, Stroke = 1.5, StrokeColor = LINE, Shadow = 1.5, Parent = r })
-	Ui.shine(r, 4.2, true, nextPhase()).ZIndex = 7
+	Ui.shine(r, 4.2, nextPhase()).ZIndex = 7
 	return r
 end
 
@@ -246,7 +246,7 @@ local function buyButton(parent: Instance, props: { [string]: any }, p: any, inf
 		local mark = Icons.robux(face, 26, Ui.WHITE, UDim2.new(0.5, -tw / 2 - 4, 0.5, 0), Vector2.new(0.5, 0.5))
 		mark.ZIndex = 3
 		Ui.textStroke(2, LINE).Parent = mark
-		Ui.shine(face, 4.2, true, nextPhase())
+		Ui.shine(face, 4.2, nextPhase())
 	end
 end
 
@@ -481,7 +481,7 @@ local function gemButton(parent: Instance, props: { [string]: any }, it: any, bu
 	gem.AnchorPoint = Vector2.new(0.5, 0.5)
 	gem.Position = UDim2.new(0.5, -tw / 2 - 6, 0.5, 0)
 	gem.ZIndex = 3
-	Ui.shine(face, 4.2, true, nextPhase())
+	Ui.shine(face, 4.2, nextPhase())
 end
 
 -- The coin piles for the Coins packs: one, two, then three bags' worth of coins.
