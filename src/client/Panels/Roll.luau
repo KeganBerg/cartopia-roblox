@@ -185,6 +185,21 @@ local function chanceShort(p: number): string
 	return if x == math.huge then "—" else `1 in {RollOdds.short(x)}`
 end
 
+-- The same chance as a percentage, which Roblox's rules ask for wherever luck is sold: four
+-- figures past the first one that isn't 0 ("0.00000008333%", "2.5%").
+local function percent(p: number): string
+	local v = p * 100
+	if v <= 0 then
+		return "0%"
+	end
+	local places = math.clamp(3 - math.floor(math.log10(v)), 0, 20)
+	local s = string.format(`%.{places}f`, v)
+	if string.find(s, ".", 1, true) then
+		s = string.gsub(string.gsub(s, "0+$", ""), "%.$", "")
+	end
+	return s .. "%"
+end
+
 -- A potion's short name: "Lucky", "Super", "Mega", "Miracle".
 local function potionShort(name: string): string
 	local s = string.gsub(name, " Lucky Potion$", "")
@@ -214,6 +229,10 @@ local POTION_GET = {
 -- QUIET_SPIN and shows what it won on the stage; one that's new or Epic-rare stays up longer.
 local SMALL = { common = true, uncommon = true, rare = true }
 local BEST_SPIN = 1.7
+-- A new best doesn't just stop: the reel runs out of speed on the edge of its gold tile, hangs
+-- there, and tips over onto it. (The gold tile is in plain sight all along: no false near misses.)
+local BEST_HANG, BEST_TIP = 0.55, 0.45
+local EDGE = 0.62
 local QUIET_SPIN = 0.45
 local QUIET_HOLD, QUIET_HOLD_LONG = 0.35, 1.1
 -- A new best is being revealed: the shout-out banner waits (it gave the pull away, over the title).
@@ -679,6 +698,7 @@ function Roll.open(ctx: any): Instance
 	Ui.text({ Text = "Base", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
 	Ui.text({ Text = "🍀 You", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
 	local nowLabels: { [string]: TextLabel } = {}
+	local nowPercents: { [string]: TextLabel } = {}
 	local oddsRows: { Instance } = {}
 	-- The rows for what's being rolled, rarest first. The last tier shares what's left.
 	drawOdds = function()
@@ -687,33 +707,39 @@ function Roll.open(ctx: any): Instance
 		end
 		table.clear(oddsRows)
 		table.clear(nowLabels)
+		table.clear(nowPercents)
 		if itemsLabel then
 			Ui.setText(itemsLabel, if showItems then "✕" else "👁")
 		end
 		for i, t in RollOdds.tiersOf(kind) do
 			local tall = showItems
-			local row = Ui.new("Frame", { Name = t.id, LayoutOrder = i, Size = UDim2.new(1, 0, 0, if tall then 46 else 28), BackgroundTransparency = 1, Parent = oddsCard })
+			local row = Ui.new("Frame", { Name = t.id, LayoutOrder = i, Size = UDim2.new(1, 0, 0, if tall then 60 else 42), BackgroundTransparency = 1, Parent = oddsCard })
 			table.insert(oddsRows, row)
 			local color = Color3.fromHex(t.color)
-			local tag = Ui.new("Frame", { Name = "Tier", Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(104, 24), BackgroundColor3 = Ui.WHITE, Parent = row }, { Ui.corner(12), Ui.gradient(t.color, "#" .. color:Lerp(Ui.BLACK, 0.18):ToHex()) })
+			local tag = Ui.new("Frame", { Name = "Tier", Position = UDim2.fromOffset(0, 9), Size = UDim2.fromOffset(104, 24), BackgroundColor3 = Ui.WHITE, Parent = row }, { Ui.corner(12), Ui.gradient(t.color, "#" .. color:Lerp(Ui.BLACK, 0.18):ToHex()) })
 			Ui.text({ Text = t.name, TextSize = 14, Size = UDim2.fromScale(1, 1), Stroke = 1.4, StrokeColor = color:Lerp(Ui.BLACK, 0.55), Parent = tag })
 			if kind == "auras" and (t.luck or 1) > 1 then
 				Ui.text({ Text = `+{math.floor((t.luck - 1) * 100 + 0.5)}% luck`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 6), Size = UDim2.fromOffset(80, 16), Parent = row })
 			end
-			Ui.text({ Text = chanceShort(RollOdds.chancesAll(1)[kind][t.id].car), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
+			local base = RollOdds.chancesAll(1)[kind][t.id].car
+			Ui.text({ Text = chanceShort(base), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
 			nowLabels[t.id] = Ui.text({ Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
+			-- (Under each, the same chance as a percentage.)
+			Ui.text({ Name = "BasePercent", Text = percent(base), Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 22), Size = UDim2.fromOffset(104, 16), Parent = row })
+			nowPercents[t.id] = Ui.text({ Name = "NowPercent", Text = "", Body = true, TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 22), Size = UDim2.fromOffset(104, 16), Parent = row })
 			if tall then
 				local names = {}
 				for _, m in t.cars do
 					table.insert(names, itemName(kind, m))
 				end
-				Ui.text({ Text = table.concat(names, ", "), Body = true, TextSize = 11, TextColor3 = Ui.MUTED, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(4, 29), Size = UDim2.new(1, -4, 0, 15), Parent = row })
+				Ui.text({ Text = table.concat(names, ", "), Body = true, TextSize = 11, TextColor3 = Ui.MUTED, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(4, 42), Size = UDim2.new(1, -4, 0, 15), Parent = row })
 			end
 		end
 		if info then
 			local c = RollOdds.chancesAll(info.luck.total)[kind]
 			for id, l in nowLabels do
 				l.Text = chanceShort(c[id].car)
+			nowPercents[id].Text = percent(c[id].car)
 			end
 		end
 	end
@@ -729,6 +755,7 @@ function Roll.open(ctx: any): Instance
 		Size = UDim2.new(1, 0, 0, 30),
 		Parent = oddsCard,
 	})
+	Ui.text({ Name = "Rounded", Text = "Chances are for each item, rounded, so they may not add up to exactly 100%.", Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextWrapped = true, LayoutOrder = 100, Size = UDim2.new(1, 0, 0, 30), Parent = oddsCard })
 	-- ── This week's rarest pulls ────────────────────────────────────────────────────────────
 	Ui.text({ Text = "🏆 Top pulls this week", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 13, Size = UDim2.new(1, 0, 0, 24), Parent = list })
 	local boardCard = Ui.new("Frame", { Name = "Board", LayoutOrder = 14, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Ui.WHITE, Parent = list }, {
@@ -851,6 +878,7 @@ function Roll.open(ctx: any): Instance
 		local c = RollOdds.chancesAll(luck.total)[kind]
 		for id, l in nowLabels do
 			l.Text = chanceShort(c[id].car)
+			nowPercents[id].Text = percent(c[id].car)
 		end
 		-- (Not while the reel spins: a new best here gave the pull away.)
 		if not rolling then
@@ -1252,7 +1280,7 @@ function Roll.open(ctx: any): Instance
 		local tier = tierById(got.tier, what)
 		local shiny = RollOdds.shiny(got.variant)
 		local title = (if shiny then shiny.name .. " " else "") .. itemName(what, got.model)
-		local spin = if top then BEST_SPIN else QUIET_SPIN
+		local spin = if top then BEST_SPIN + BEST_HANG + BEST_TIP else QUIET_SPIN
 		if thumb then
 			thumb:Destroy()
 			thumb = nil
@@ -1281,15 +1309,28 @@ function Roll.open(ctx: any): Instance
 			Sfx.roll.pull()
 		end
 		if top then
-			Sfx.roll.riser(1.5)
+			Sfx.roll.riser(spin - 0.2)
 		end
 		-- It stops a little off the middle of the tile, then settles onto it.
 		local to = REEL_WIN + (math.random() - 0.5) * 0.5
 		local start = os.clock()
 		local last = -1
 		while alive and os.clock() - start < spin do
-			local t = (os.clock() - start) / spin
-			local at = from + (to - from) * (1 - (1 - t) ^ 4)
+			local now = os.clock() - start
+			local t = now / spin
+			local at
+			if top then
+				local run = spin - BEST_HANG - BEST_TIP
+				local edge = REEL_WIN - EDGE
+				local hang = math.clamp((now - run) / BEST_HANG, 0, 1)
+				local tip = math.clamp((now - run - BEST_HANG) / BEST_TIP, 0, 1)
+				at = from + (edge - from) * (1 - (1 - math.min(1, now / run)) ^ 3)
+				-- (It strains against the edge, harder and harder, then goes.)
+				at += math.sin(now * 38) * 0.018 * hang * (1 - tip) + tip * tip * (3 - 2 * tip) * EDGE
+				t = math.min(1, now / run) * 0.8 + tip * 0.2
+			else
+				at = from + (to - from) * (1 - (1 - t) ^ 4)
+			end
 			placeStrip(at)
 			local idx = math.clamp(math.floor(at + 0.5), 1, #items)
 			if idx ~= last then
