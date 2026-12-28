@@ -7,6 +7,8 @@
 --             height the Terrain's water is drawn at
 --   SeaWave   the Terrain water's wave size
 --   SeaSpeed, SeaReflect, SeaClear  the water's wave speed, reflectance and transparency
+--   SeaColor  "#water #sea" : the water's colour and the open sea's
+--   SeaLook   "live", "clear", "glass" or "lively": a whole kind of water at once (LOOKS below)
 --   SeaStyle  how the open sea meets the Terrain's water: "none", "thin" (strips with next to no
 --             side) or "gradient" (one smooth fade a side)
 -- and SEALOG prints every two seconds where they are, the sea's sheets and the frame rate.
@@ -52,6 +54,31 @@ for name, prop in { SeaSpeed = "WaterWaveSpeed", SeaReflect = "WaterReflectance"
 		workspace.Terrain[prop] = workspace:GetAttribute(name)
 	end)
 end
+local function paint(water, sea)
+	workspace.Terrain.WaterColor = Color3.fromHex(water)
+	for _, name in { "MangoKeySea", "SeaStyle" } do
+		for _, p in workspace:FindFirstChild(name) and workspace[name]:GetChildren() or {} do
+			p.Color = Color3.fromHex(sea)
+		end
+	end
+end
+workspace:GetAttributeChangedSignal("SeaColor"):Connect(function()
+	local a, b = string.match(workspace:GetAttribute("SeaColor"), "(#%x+) (#%x+)")
+	paint(a, b)
+end)
+-- (wave size, wave speed, reflectance, transparency, water, open sea)
+local LOOKS = {
+	live = { 0.08, 6, 0.45, 0.45, "#1ea7b8", "#188ca2" },
+	clear = { 0.12, 8, 0.25, 0.7, "#19b3bd", "#1494a6" },
+	glass = { 0.05, 5, 0.8, 0.6, "#1796ab", "#148399" },
+	lively = { 0.3, 10, 0.5, 0.5, "#1ea7b8", "#188ca2" },
+}
+workspace:GetAttributeChangedSignal("SeaLook"):Connect(function()
+	local l, t = LOOKS[workspace:GetAttribute("SeaLook")], workspace.Terrain
+	t.WaterWaveSize, t.WaterWaveSpeed, t.WaterReflectance, t.WaterTransparency = l[1], l[2], l[3], l[4]
+	paint(l[5], l[6])
+	print("SEA look", workspace:GetAttribute("SeaLook"))
+end)
 local Island = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Island"))
 local style = nil
 workspace:GetAttributeChangedSignal("SeaStyle"):Connect(function()
