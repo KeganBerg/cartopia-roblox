@@ -861,7 +861,8 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	table.insert(out, { n = "RowCoping", s = "Block", u = du, y = SINK + mh + 0.25, v = dv, w = mw, h = 0.5, d = md, c = cap, lod = "fine" })
 	-- On its roof, by its seed.
 	local r = hash(seed, 84)
-	local ru, rv = du + (hash(seed, 85) - 0.5) * (mw - 8), dv + (hash(seed, 86) - 0.5) * (md - 8)
+	-- (Clear of the windows a taller neighbour wears down its side, shared/Facades.PROUD.)
+	local ru, rv = du + (hash(seed, 85) - 0.5) * (mw - 14), dv + (hash(seed, 86) - 0.5) * (md - 14)
 	if r < 0.4 then
 		table.insert(out, { n = "Chimney", s = "Block", u = ru, y = SINK + mh + 0.5 + 2.2, v = rv, w = 2.4, h = 4.4, d = 2.4, c = darker(hex, 0.85), m = "Brick", lod = "fine" })
 		table.insert(out, { n = "ChimneyCap", s = "Block", u = ru, y = SINK + mh + 0.5 + 4.6, v = rv, w = 2.9, h = 0.4, d = 2.9, c = "#5d5d5d", m = "Concrete", lod = "fine" })
@@ -912,7 +913,8 @@ local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 		local lo = math.max(y0, Metro.BASE)
 		if k == 1 and mh > 160 then
 			for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
+				-- (Its foot a little over the wall's, never level with it.)
+				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + 0.1 + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
 			end
 		end
 		for _, ly in ledges(m) do
@@ -1138,7 +1140,7 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 		end
 		for n = 2, #bay.spaces do
 			local at = (bay.spaces[n - 1] + bay.spaces[n]) / 2
-			sideBox(out, sd, BRICKS + K + 0.3, half - KERB - 0.5, at - 0.2, at + 0.2, { n = "BayLine", s = "Block", y = SINK + 0.1, h = 0.2, c = paint, lod = "near" })
+			sideBox(out, sd, BRICKS + K + 0.3, half - KERB - 0.5, at - 0.2, at + 0.2, { n = "BayLine", s = "Block", y = SINK + 0.1, h = 0.2, c = paint, lod = "near", proud = 0.2 })
 		end
 	end
 	bandCut(out, "Kerb", KERBS, half - KERB, y, h, kc, km, "both", kerbCuts, ins)
@@ -2161,11 +2163,11 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 			local h = if dir[1] > 0 then hE else hW
 			local m = math.floor((h - 4.4) / 3.2) / 2
 			for k = -m, m do
-				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * (KERB + 4), y = lift, v = k * 6.4, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near" })
+				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * (KERB + 4), y = lift, v = k * 6.4, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near", proud = 0.2 })
 			end
 		else
 			for k = -1.5, 1.5 do
-				table.insert(out, { n = "Zebra", s = "Block", u = k * 6.4, y = lift, v = dir[2] * (hV + 4), w = 3.4, h = 0.2, d = 6, c = paint, lod = "near" })
+				table.insert(out, { n = "Zebra", s = "Block", u = k * 6.4, y = lift, v = dir[2] * (hV + 4), w = 3.4, h = 0.2, d = 6, c = paint, lod = "near", proud = 0.2 })
 			end
 		end
 	end
@@ -2173,7 +2175,7 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 	local yellow = if winter then "#e8d48a" else "#fbc02d"
 	if i < #U and not Metro.closedStep(i, j, 1, 0) then
 		for _, off in { -0.5, 0.5 } do
-			table.insert(out, { n = "Centre", s = "Block", u = Metro.STEP / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = yellow, lod = "near" })
+			table.insert(out, { n = "Centre", s = "Block", u = Metro.STEP / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = yellow, lod = "near", proud = 0.2 })
 		end
 		if hE > KERB then
 			-- The boulevard's lanes: a dashed white line each side of the double yellow.
@@ -2182,7 +2184,7 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 			for _, side in { -1, 1 } do
 				for k = 0, n - 1 do
 					local a = KERB + 8 + (k + 0.5) * run / n
-					table.insert(out, { n = "LaneDash", s = "Block", u = a, y = lift, v = side * lane, w = 10, h = 0.2, d = 0.45, c = paint, lod = "near" })
+					table.insert(out, { n = "LaneDash", s = "Block", u = a, y = lift, v = side * lane, w = 10, h = 0.2, d = 0.45, c = paint, lod = "near", proud = 0.2 })
 				end
 			end
 		end
@@ -2192,7 +2194,7 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 		local a0 = hV + 8
 		local a1 = Metro.STEP - math.max(legHalf(i - 1, j + 1), legHalf(i, j + 1)) - 8
 		for _, off in { -0.5, 0.5 } do
-			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = (a0 + a1) / 2, w = 0.4, h = 0.2, d = a1 - a0, c = yellow, lod = "near" })
+			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = (a0 + a1) / 2, w = 0.4, h = 0.2, d = a1 - a0, c = yellow, lod = "near", proud = 0.2 })
 		end
 	end
 	-- Manhole covers in the lanes on to the next crossings (Metro.manholes).
@@ -2703,13 +2705,23 @@ function Metro.fixed(season: string?): { Piece }
 		put({ n = "GantryLeg", s = "Block", y = gy + 12, w = 1.6, h = 24, d = 1.6, c = "#78909c", m = "Metal", solid = true }, side * (Metro.HIGHWAY_HALF + 1), gv)
 	end
 	put({ n = "Gantry", s = "Block", y = gy + 23.5, w = Metro.HIGHWAY_HALF * 2 + 4, h = 1.4, d = 1.4, c = "#78909c", m = "Metal" }, 0, gv)
-	put({ n = "CitySign", s = "Block", y = gy + 19, w = 34, h = 7, d = 0.6, c = "#1b5e20", text = Metro.NAME }, 0, gv - 1)
+	-- (Each board hangs straight under its beam on two short brackets.)
+	local function board(name: string, text: string, u: number, v: number, foot: number, w: number, h: number, beam: number, pad: number?)
+		put({ n = name, s = "Block", y = foot + h / 2, w = w, h = h, d = 0.6, c = "#1b5e20", text = text, pad = pad }, u, v)
+		for _, k in { -1, 1 } do
+			put({ n = "SignHanger", s = "Block", y = (foot + h + beam) / 2, w = 0.5, h = beam - foot - h + 0.2, d = 0.4, c = "#546e7a", m = "Metal" }, u + k * w * 0.32, v)
+		end
+	end
+	board("CitySign", Metro.NAME, 0, gv, gy + 15, 34, 7, gy + 22.8)
 	-- And one before the slip roads, a board over each side: the suburbs are off to the sides.
 	local ev = Metro.EXIT_FROM - 70
 	local ey = Metro.highwayY(ev)
 	for _, side in { -1, 1 } do
 		put({ n = "GantryLeg", s = "Block", y = ey + 12, w = 1.6, h = 24, d = 1.6, c = "#78909c", m = "Metal", solid = true }, side * (Metro.HIGHWAY_HALF - 2.2), ev)
-		put({ n = "ExitSign", s = "Block", y = ey + 19, w = 17, h = 6, d = 0.6, c = "#1b5e20", text = "SUBURBS EXIT" }, side * 10.5, ev - 1)
+		-- (The two boards fill the room between the legs: a stud clear of each leg and of each other.)
+		local room = (Metro.HIGHWAY_HALF - 2.2 - 0.8) * 2
+		local w = (room - 3) / 2
+		board("ExitSign", "SUBURBS\nEXIT", side * (w + 1) / 2, ev, ey + 16, w, 6, ey + 22.8, 0.05)
 	end
 	put({ n = "Gantry", s = "Block", y = ey + 23.5, w = Metro.HIGHWAY_HALF * 2 - 2, h = 1.4, d = 1.4, c = "#78909c", m = "Metal" }, 0, ev)
 	return out

@@ -1495,8 +1495,8 @@ Catalog.LOOKS = {
     }
     return s
   }
-  cat += '}\n\n-- Where each car\'s driver sits (tools/interiors), in studs from the car\'s middle on the ground: the\n-- seat\'s hip point, the seat back\'s lean, the steering wheel\'s middle, tilt and radius, the pedals,\n-- and the room over the hips up to the roof.\nCatalog.CABINS = {\n'
-  const v3 = (v) => `Vector3.new(${v.map(num).join(', ')})`
+  cat += '}\n\n-- Where each car\'s driver sits (tools/interiors), in studs from the car\'s middle on the ground: the\n-- seat\'s hip point, the seat back\'s lean, the steering wheel\'s middle, tilt and radius, the pedals,\n-- and the room over the hips up to the roof.\n-- (Plain Luau, which runs the tests, has no Vector3: a stand-in there, so the file still loads.)\nlocal V3: any = if Vector3 then Vector3.new else function(x: number, y: number, z: number)\n\treturn { X = x, Y = y, Z = z }\nend\nCatalog.CABINS = {\n'
+  const v3 = (v) => `V3(${v.map(num).join(', ')})`
   for (const [id, c] of Object.entries(result.cabins ?? {})) cat += `\t[${str(id)}] = { hip = ${v3(c.hip)}, back = ${num(c.back)}, wheel = ${v3(c.wheel)}, tilt = ${num(c.tilt)}, rim = ${num(c.rim)}, pedals = ${v3(c.pedals)}, roof = ${num(c.roof)} },\n`
   cat += '}\n\n-- Where each car wears a hat ("hat:<id>" models): { x, y, z, qx, qy, qz, qw, scale } from the car\'s\n-- middle on the ground, in studs.\nCatalog.HAT_SPOTS = {\n'
   for (const [id, s] of Object.entries(result.hatSpots ?? {})) cat += `\t[${str(id)}] = { ${s.map(num).join(', ')} },\n`

@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Game = Shared:WaitForChild("Game")
 local data = require(Game.data) :: any
 local crates = require(Game.crates) :: any
@@ -675,6 +676,7 @@ local function CoinPile(folder: Instance, n: Node)
 		t.TextScaled = true
 		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = hex("#c86a00")
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = g
 		g.Parent = face
 	end

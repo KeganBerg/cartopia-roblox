@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Mansion = require(Shared:WaitForChild("Mansion")) :: any
 local Rooms = require(Shared:WaitForChild("MansionRooms")) :: any
 local P = require(Shared:WaitForChild("MansionPuzzles")) :: any
@@ -252,6 +253,7 @@ local function make(p: any): BasePart
 		pad.PaddingTop = UDim.new(0.06, 0)
 		pad.PaddingBottom = UDim.new(0.06, 0)
 		pad.Parent = label
+		SignText.mark(label)
 		label.Parent = gui
 		gui.Parent = part
 	end
@@ -334,7 +336,7 @@ local function nameTag(parent: Instance, adornee: BasePart, name: string)
 	tag.LightInfluence = 0
 	tag.MaxDistance = 90
 	tag.Adornee = adornee
-	local label = Instance.new("TextLabel")
+	local label = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.FontFace = Ui.HEAVY

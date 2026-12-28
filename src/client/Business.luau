@@ -470,7 +470,7 @@ local function bubbleFor(pl: Place, items: { string })
 		st.Thickness = 2
 		st.Color = Color3.fromHex("#14213d")
 		st.Parent = card
-		local l = Instance.new("TextLabel")
+		local l = Instance.new("TextLabel") -- signtext: a picture, no letters
 		l.Name = "Items"
 		l.Text = "" -- (the order's icons, set below)
 		l.BackgroundTransparency = 1
@@ -1837,7 +1837,7 @@ local function buildDepot(st: any, sort: string?): Model
 			cg.CanvasSize = Vector2.new(240, 130)
 			cg.LightInfluence = 0.2
 			cg.MaxDistance = 220
-			local t = Instance.new("TextLabel")
+			local t = Instance.new("TextLabel") -- signtext: a picture, no letters
 			t.Name = "Trophy"
 			t.BackgroundTransparency = 1
 			t.Size = UDim2.fromScale(1, 1)
@@ -1871,13 +1871,12 @@ local function buildDepot(st: any, sort: string?): Model
 			st.Thickness = SignText.outline(h, 5)
 			st.LineJoinMode = Enum.LineJoinMode.Round
 			st.Parent = l
+			SignText.centre(l, "LuckiestGuy")
 			l.Parent = parent
 			return l
 		end
-		local head = cell(tg, "TOP BUSINESS", 16, 14, 528, 78, 72, "#ffd23f")
-		SignText.centre(head, "LuckiestGuy")
-		local sub = cell(tg, "THIS WEEK", 16, 92, 528, 40, 36, "#ffffff")
-		SignText.centre(sub, "LuckiestGuy")
+		cell(tg, "TOP BUSINESS", 16, 14, 528, 78, 72, "#ffd23f")
+		cell(tg, "THIS WEEK", 16, 92, 528, 40, 36, "#ffffff")
 		local medals = { "#ffd23f", "#d7dee6", "#e39a5a" }
 		for i = 1, Rules.BOARD_TOP do
 			local row = Instance.new("Frame")

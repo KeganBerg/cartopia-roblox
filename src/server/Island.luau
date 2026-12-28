@@ -29,6 +29,12 @@ local SAMPLE = 2 -- the ground's shape is worked out every SAMPLE voxels and fil
 local SURFACE_LIFT = V / 2 -- (as server/Landscape: Roblox draws a column's top this much over its fill)
 local BUDGET = 0.006 -- seconds of each frame the background build may take
 
+-- The lagoon's floor turns from pale sand to turquoise on its way down: Roblox tints its water about
+-- the same at any depth, so with one sand all the way the lagoon was one flat pale colour out to a hard
+-- line. Two materials that lie nowhere else in the world (a Terrain colour is the whole world's: snow,
+-- tried first, turned the mainland's peaks green); client/Island colours them while you're there.
+IslandServer.BED = { mid = -2.2, deep = -5, midMaterial = Enum.Material.Concrete, deepMaterial = Enum.Material.Cobblestone }
+
 local MATERIALS: { [string]: Enum.Material } = {
 	Sand = Enum.Material.Sand,
 	Grass = Enum.Material.Grass,
@@ -124,6 +130,17 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 		for v = 1, CHUNK do
 			local h, floor, m = tops[u][v], floors[u][v], mats[u][v]
 			local WATER = waters[u][v]
+			if h < WATER and WATER == Island.WATER and m == Enum.Material.Sand then
+				-- (In drifts, and scattered voxel by voxel where one gives way to the next.)
+				local x, z = x0 + u * V, z0 + v * V
+				local B = IslandServer.BED
+				local d = h + math.noise(x / 37, z / 37, 4.7) * 1.4 + (math.noise(x * 0.731, z * 0.677, 9.1)) * 2.2
+				if d < B.deep then
+					m = B.deepMaterial
+				elseif d < B.mid then
+					m = B.midMaterial
+				end
+			end
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V

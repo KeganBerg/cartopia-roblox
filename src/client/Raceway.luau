@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local R = require(Shared:WaitForChild("Raceway")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared:WaitForChild("Models"):WaitForChild("Paint")) :: any
@@ -236,9 +237,10 @@ local function words(p: BasePart, text: string, color: Color3, face: Enum.Normal
 		st.Parent = l
 	end
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.06, 0)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.08, 0), UDim.new(0.08, 0)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.02, 0), UDim.new(0.02, 0)
 	pad.Parent = l
+	SignText.mark(l)
 	l.Parent = g
 	g.Parent = p
 end
@@ -868,6 +870,7 @@ local function gridSlots()
 			l.TextColor3 = WHITE
 			l.FontFace = family("LuckiestGuy")
 			l.Rotation = 180
+			SignText.mark(l)
 			l.Parent = gui
 			gui.Parent = num
 		end)
@@ -3050,6 +3053,7 @@ local function fanZone()
 			st.Thickness = 5
 			st.Color = Color3.fromHex("#05070f")
 			st.Parent = l
+			SignText.mark(l)
 			l.Parent = bg
 			return l
 		end

@@ -6,6 +6,8 @@
 --   GroundMark.bay(parent, cf, colour, long?, wide?): { BasePart }
 --     cf: the bay's middle on the road, its x along the road. long, wide: its size in studs.
 
+local FlatPaint = require(game:GetService("ReplicatedStorage").Shared.FlatPaint)
+
 local GroundMark = {}
 
 function GroundMark.bay(parent: Instance, cf: CFrame, colour: Color3, long: number?, wide: number?): { BasePart }
@@ -20,12 +22,12 @@ function GroundMark.bay(parent: Instance, cf: CFrame, colour: Color3, long: numb
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
-		p.Material = Enum.Material.Neon
+		p.Material = Enum.Material.SmoothPlastic
 		p.Color = colour
-		p.Transparency = 0.12
 		p.Size = Vector3.new(w, 0.1, d)
 		p.CFrame = cf * CFrame.new(x, 0.12, z) * CFrame.Angles(0, turn or 0, 0)
 		p.Parent = parent
+		FlatPaint.mark(p, 0.17, 0.05)
 		table.insert(list, p)
 	end
 	for _, sx in { -1, 1 } do

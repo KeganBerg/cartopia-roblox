@@ -15,7 +15,15 @@
 -- and the ring road), (0, 0) the arena's middle. Plain numbers, so plain Luau (tests, server
 -- matches, preview tools) can read the layout; parts are made only in build.
 
-local RealCar = require(script.Parent:WaitForChild("RealCar")) :: any
+-- (Roblox's `game`, looked up so plain Luau (the tests) can load this too.)
+local FlatPaint = (function(): any
+	local env = (getfenv(1) :: any)
+	return if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+		else (require :: any)("./FlatPaint")
+end)()
+-- The game's own cars, standing about as scenery. (Only build uses it, so only in Roblox.)
+local RealCar: any = nil
 -- Which of the game's own cars lie about the yard and stand in the shed.
 local WRECKS = { "civic", "salon", "woodie", "cruiser", "hauler", "bandit", "sprint" }
 local PROJECT_CAR = "bandit"
@@ -378,6 +386,7 @@ end
 -- Building it (Roblox only).
 
 function Derby.build(parent: Instance): Model
+	RealCar = RealCar or require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("RealCar"))
 	local S = Derby
 	local m = Instance.new("Model")
 	m.Name = "Derby"
@@ -466,7 +475,12 @@ function Derby.build(parent: Instance): Model
 		if u1 - u0 < 0.05 or v1 - v0 < 0.05 or y1 - y0 < 0.01 then
 			return nil
 		end
-		return part(into, name, Vector3.new(u1 - u0, y1 - y0, v1 - v0), at((u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2), color, opts)
+		local made = part(into, name, Vector3.new(u1 - u0, y1 - y0, v1 - v0), at((u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2), color, opts)
+		-- (Paint: on the ground, a hair thick. Flush with it up close.)
+		if y0 == 0 and y1 <= 0.13 and opts and opts.CanCollide == false then
+			FlatPaint.mark(made, y1, y1 / 3)
+		end
+		return made
 	end
 	-- A beam from a to b (world points), w thick.
 	local function beam(into: Instance, name: string, a: Vector3, b: Vector3, w: number, color: Color3, opts: { [string]: any }?): BasePart

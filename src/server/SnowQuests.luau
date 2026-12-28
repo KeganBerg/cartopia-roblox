@@ -112,6 +112,9 @@ function Server.start(remotes: Instance, opts: Opts)
 				label.Text = p.text
 				label.TextColor3 = Color3.fromHex(p.tc or "#ffffff")
 				label.TextScaled = true
+				local SignText = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")) :: any
+				SignText.sides(label)
+				SignText.mark(label, "LuckiestGuy")
 				label.Parent = gui
 				gui.Parent = part
 			end
