@@ -5,6 +5,8 @@ return {
 	es = {
 		["Next chapter!"] = "¡Siguiente capítulo!",
 		["Open it!"] = "¡Ábrelo!",
+		["Hold BOOST on the straights to go faster."] = "Mantén TURBO en las rectas para ir más rápido.",
+		["Hold SHIFT on the straights to go faster."] = "Mantén SHIFT en las rectas para ir más rápido.",
 		["Drag to lay road · 🪙 10 a tile"] = "Arrastra para poner calle   🪙 10 por casilla",
 		-- (Shorter than the web's: its row has a slider beside it.)
 		["Town sounds"] = "Ambiente",
@@ -326,6 +328,8 @@ return {
 	pt = {
 		["Next chapter!"] = "Próximo capítulo!",
 		["Open it!"] = "Abra!",
+		["Hold BOOST on the straights to go faster."] = "Segure TURBO nas retas para ir mais rápido.",
+		["Hold SHIFT on the straights to go faster."] = "Segure SHIFT nas retas para ir mais rápido.",
 		["Drag to lay road · 🪙 10 a tile"] = "Arraste para fazer rua   🪙 10 por quadrado",
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo o som",

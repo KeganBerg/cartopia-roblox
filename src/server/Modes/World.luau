@@ -7,7 +7,7 @@
 local World = {}
 World.id = "world"
 
-function World.start(self: any, s: any, arg: any, _car: any, _myPi: number): (any?, string?)
+function World.start(self: any, s: any, arg: any, _car: any, myPi: number): (any?, string?)
 	local game = self.mods.game
 	local wt, reputation, data, fairRace = game("worldTour"), game("reputation"), self.mods.data, self.mods.fairRace
 	if type(arg) ~= "number" or arg ~= math.floor(arg) then
@@ -27,6 +27,11 @@ function World.start(self: any, s: any, arg: any, _car: any, _myPi: number): (an
 	local car = wt.worldCar(i, function()
 		return rng:NextNumber()
 	end)
+	-- Rivals match your car (shared/TourRivals): past this stop's PI they bring one a few PI under it.
+	local target = if self.mods.tourRivals then self.mods.tourRivals.scaled(r.pi, myPi) else r.pi
+	if target > r.pi then
+		car = fairRace.carNear(target)
+	end
 	local shift = wt.worldShift(i)
 	local skill = if i >= 3 then car.skill else nil
 	local track = self.mods.distance.DIST[r.dist].m
@@ -37,7 +42,7 @@ function World.start(self: any, s: any, arg: any, _car: any, _myPi: number): (an
 			carName = car.name,
 			model = car.id,
 			color = car.colors[rng:NextInteger(1, #car.colors)],
-			pi = fairRace.fairNow(r.pi, shift, skill, track),
+			pi = fairRace.fairNow(target, shift, skill, track),
 			shift = shift,
 			skill = skill,
 			boss = i == #wt.WORLD_TOUR - 1,
