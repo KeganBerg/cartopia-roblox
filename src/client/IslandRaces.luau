@@ -106,6 +106,13 @@ local function build(Races: any, cfg: Cfg): any
 		end
 	end
 
+	-- (Driven through checkpoint i, as this device saw it: server/RacePasses.)
+	local function pass(i: number, at: number)
+		if remote then
+			remote:FireServer("pass", i, at)
+		end
+	end
+
 	local function quit()
 		if remote then
 			remote:FireServer("quit")
@@ -520,7 +527,7 @@ local function build(Races: any, cfg: Cfg): any
 				table.insert(marks, { c[1], c[2], c[3], c[4], c[5] })
 			end
 			local called = Races.calls ~= nil and (Races.CALLED == nil or Races.CALLED[race.id] == true)
-			local info: { [string]: any } = { name = race.name, color = race.color, quit = quit, notes = called }
+			local info: { [string]: any } = { name = race.name, color = race.color, quit = quit, notes = called, radius = race.radius, pass = pass }
 			if race.points then
 				-- (No rings to follow: the seconds left, and the points so far where the gates are counted.)
 				info.secs = race.secs

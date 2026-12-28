@@ -244,10 +244,13 @@ local race: { k: number, goAt: number, went: boolean, ended: number? }? = nil
 local card: Frame? = nil
 
 local function trials(e: { [string]: any })
-	pcall(function()
+	local ok, err = pcall(function()
 		local T = require(script.Parent.Trials) :: any
 		T._event(e)
 	end)
+	if not ok then
+		warn("Phantom: the race guide:", err)
+	end
 end
 
 local function closeCard()
@@ -312,6 +315,13 @@ local WHY_CANCEL = {
 	quit = "👻 You left the race",
 }
 
+-- (Driven through checkpoint i, as this device saw it: server/RacePasses.)
+local function pass(i: number, at: number)
+	if remote then
+		remote:FireServer("pass", i, at)
+	end
+end
+
 local function quit()
 	if remote then
 		remote:FireServer("quit")
@@ -336,7 +346,7 @@ local function onEvent(e: any)
 		end
 		closeCard()
 		race = { k = e.k, goAt = e.goAt, went = false }
-		trials({ op = "count", route = `phantom{e.k}`, info = { name = r.name, color = Ph.COLOR, quit = quit }, points = r.cps, goAt = e.goAt })
+		trials({ op = "count", route = `phantom{e.k}`, info = { name = r.name, color = Ph.COLOR, quit = quit, radius = Ph.RADIUS, pass = pass }, points = r.cps, goAt = e.goAt })
 		sfx("unlock")
 	elseif e.op == "cp" then
 		trials({ op = "cp", i = e.i })
