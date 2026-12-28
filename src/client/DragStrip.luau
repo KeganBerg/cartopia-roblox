@@ -843,7 +843,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 					name = p.name
 				end
 			end
-			local row = Ui.new("Frame", { Name = "PaintPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(300, 34), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
+			local row = Ui.new("Frame", { Name = "PaintPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(300, 34), BackgroundColor3 = Ui.WHITE, Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
 			Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex(res.paint), Parent = row }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 			Ui.text({ Text = `{name} unlocked`, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -50, 1, 0), Parent = row })
 			y += 44

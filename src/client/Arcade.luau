@@ -513,9 +513,9 @@ function Arcade.open(ctx: any, arg: any?): Instance
 				Name = `Row{i}`,
 				Position = UDim2.fromOffset(0, y),
 				Size = UDim2.new(1, 0, 0, rh),
-				BackgroundColor3 = if mine then Color3.fromHex("#fff3e0") else Ui.WHITE,
+				BackgroundColor3 = if mine then Ui.PICK else Ui.WHITE,
 				Parent = parent,
-			}, { Ui.corner(12), Ui.stroke(2, if mine then Color3.fromHex("#ff9800") else Color3.fromHex("#e0e0e0")) })
+			}, { Ui.corner(12), Ui.stroke(2, if mine then Ui.BLUE else Color3.fromHex("#e0e0e0")) })
 			local rank = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, px(8), 0.5, 0), Size = UDim2.fromOffset(px(30), px(30)), BackgroundColor3 = if r.place == 1 then GOLD elseif r.place == 2 then Color3.fromHex("#e0e0e0") elseif r.place == 3 then Color3.fromHex("#ffab91") else Color3.fromHex("#eceff1"), Parent = row }, { Ui.round() })
 			Ui.text({ Text = tostring(r.place), TextSize = px(15), TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = rank })
 			Ui.text({ Text = (r.town or "Town") .. (if mine then " (you)" else ""), Body = true, Weight = "heavy", TextSize = px(15), TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(px(48), 0), Size = UDim2.new(1, -px(48) - px(110), 1, 0), Parent = row })
@@ -702,7 +702,7 @@ function Arcade.result(ctx: any, gui: ScreenGui, hudGui: ScreenGui, id: string, 
 		for _, t in { `🪙 +{Ui.commas(res.coins or 0)}`, `⭐ +{res.xpGain or 0} XP` } do
 			local w = Ui.textWidth(t, 18) + 28
 			payWidth += w + (if payWidth > 0 then 10 else 0)
-			local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 28), BackgroundColor3 = Color3.fromHex("#fff3c4"), ZIndex = 3, Parent = pay }, { Ui.round() })
+			local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 28), BackgroundColor3 = Ui.GILT, ZIndex = 3, Parent = pay }, { Ui.round() })
 			Ui.text({ Text = t, TextSize = 18, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = chip })
 		end
 		y += 36

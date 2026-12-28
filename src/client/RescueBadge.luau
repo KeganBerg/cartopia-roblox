@@ -69,9 +69,9 @@ end
 
 -- Each look's fill and its text colour (badge-ready, badge-rescue).
 local LOOKS = {
-	ready = { top = "#fff8e1", bottom = "#ffecb3", text = "#5d4037" },
-	working = { top = "#fff3e0", bottom = "#fff3e0", text = "#5d4037" },
-	find = { top = "#fff3e0", bottom = "#fff3e0", text = "#5d4037" },
+	ready = { top = "#ffec8a", bottom = "#ffd54a", text = "#5d4037" },
+	working = { top = "#ffffff", bottom = "#ffffff", text = "#5d4037" },
+	find = { top = "#ffffff", bottom = "#ffffff", text = "#5d4037" },
 }
 
 local function make(uid: string, model: Model, parent: Instance): Badge
@@ -95,10 +95,10 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		color = Ui.WHITE,
 		class = "TextButton",
 	})
-	local grad = Ui.gradient("#fff3e0", "#fff3e0")
+	local grad = Ui.gradient("#ffffff", "#ffffff")
 	grad.Parent = face
 	-- The tail: a turned square, half hidden behind the badge, as the job bubbles'.
-	local tail = Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Color3.fromHex("#fff3e0"), BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
+	local tail = Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
 		Ui.corner(2),
 		Ui.stroke(2.5),
 	})

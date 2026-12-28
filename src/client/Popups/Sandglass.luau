@@ -243,7 +243,7 @@ function Popup.songCard(ctx: any)
 		Ui.stroke(4, Color3.fromHex("#4d2214")),
 		Ui.gradient("#9a5234", "#6b3220"),
 	})
-	Ui.text({ Name = "Song", Text = Sand.SONG, Body = true, Weight = "heavy", TextSize = 24, TextColor3 = Color3.fromHex("#ffe9c9"), TextWrapped = true, LineHeight = 1.2, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 1, -20), Parent = slab })
+	Ui.text({ Name = "Song", Text = Sand.SONG, Body = true, Weight = "heavy", TextSize = 24, TextColor3 = Ui.WHITE, TextWrapped = true, LineHeight = 1.2, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 1, -20), Parent = slab })
 	Kit.buttons(c.face, H - 62, { { text = "Close", kind = "grey", go = c.close } })
 end
 

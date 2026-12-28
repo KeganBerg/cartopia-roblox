@@ -374,7 +374,7 @@ function Roll.open(ctx: any): Instance
 		return label, countText, fillFrame
 	end
 	local rankLabel, rankCount, rankFill = barRow(158, "Rank", "#3cc85a", "#e3f6e6", "#9fdcab", "#1d6b22")
-	local goldLabel, goldCount, goldFill = barRow(198, "GoldMeter", "#ffb300", "#fff3d6", "#f2d48a", "#a86f00")
+	local goldLabel, goldCount, goldFill = barRow(198, "GoldMeter", "#ffb300", "#e8eef6", "#c6d7ee", "#a86f00")
 
 	local doRoll: () -> ()
 	local rollShadow, rollFace = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(12, BTN_Y), Size = UDim2.new(0.62, -26, 0, 44), Parent = bar }, "green", function()
@@ -539,7 +539,7 @@ function Roll.open(ctx: any): Instance
 				local have = owned[id] or 0
 				local on = info.aura == id
 				local color = Color3.fromHex(t.color)
-				local tile = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = false, LayoutOrder = n, BackgroundColor3 = if on then Color3.fromHex("#fff7d6") else Ui.WHITE, Parent = auraCard }, {
+				local tile = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = false, LayoutOrder = n, BackgroundColor3 = if on then Ui.GILT else Ui.WHITE, Parent = auraCard }, {
 					Ui.corner(14),
 					Ui.stroke(if on then 3 else 2, if on then GOLD else color, if have > 0 then 0 else 0.5),
 				})
