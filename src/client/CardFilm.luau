@@ -463,8 +463,9 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			local d = look.sunDir
 			local flat = math.sqrt(d[1] * d[1] + d[3] * d[3])
 			local low = math.deg(math.atan2(flat, d[2])) / 15
-			-- (At night it's the moon that stands there, the sun right across the world from it.)
-			Lighting.ClockTime = if look.moon then 24 - low else 12 - low
+			-- (By night too: the game's moonlight comes from there, and once Roblox's own sun has set
+			-- the sky and everything under it go black: see DayNight.)
+			Lighting.ClockTime = 12 - low
 			local air = Lighting:FindFirstChildOfClass("Atmosphere")
 			if air and look.air then
 				air.Density = look.air

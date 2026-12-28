@@ -14,7 +14,6 @@ return function(Films: any): { [string]: () -> any }
 	local function night(more: { [string]: any }): any
 		local l: { [string]: any } = {
 			phase = 0.5,
-			moon = true,
 			ambient = "#5a628c",
 			ground = "#2f3350",
 			hemi = 3,

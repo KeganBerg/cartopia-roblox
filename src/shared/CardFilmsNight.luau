@@ -26,7 +26,6 @@ return function(Films: any): { [string]: () -> any }
 	local function night(more: { [string]: any }?): any
 		return mix({
 			phase = 0.5,
-			moon = true,
 			ambient = "#5f6892",
 			ground = "#343a58",
 			hemi = 3,
