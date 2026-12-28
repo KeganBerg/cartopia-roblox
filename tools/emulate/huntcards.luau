@@ -5,8 +5,8 @@
 -- Gold on a 7-day streak, Diamond) and the milestone cards (title, aura, car); on a laptop and a
 -- phone on its side.
 --   lune run tools/emulate/huntcards.luau build/place.rbxl
---   node tools/emulate/render.mjs <web> build/huntcards.json out.png build/huntcards-<case>-<laptop|phone>-gui.json
---   (SIZE=844x390 for the phone; CASES=map,prizes picks some)
+--   node tools/emulate/render.mjs <web> build/huntcards.json out.png build/huntcards-<case>-<laptop|mac|phone>-gui.json
+--   (SIZE=1440x740 for the window, 844x390 for the phone; CASES=map,prizes picks some)
 -- (A ViewportFrame's chest isn't drawn by render.mjs: tools/emulate/huntchest.luau pictures the
 -- same model from the same camera.)
 local fs = require("@lune/fs")
@@ -119,7 +119,7 @@ local CASES = {
 		return Login.open(ctx)
 	end,
 }
-local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
+local SIZES = { laptop = { 1280, 720 }, mac = { 1440, 740 }, phone = { 844, 390 } }
 for case, fn in CASES do
 	if process.env.CASES and not table.find(string.split(process.env.CASES, ","), case) then
 		continue

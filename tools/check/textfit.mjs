@@ -278,10 +278,10 @@ export function blank(nodes, name = '') {
 }
 
 // Pop-up cards checked with --menus, by their tools/emulate/<name>.luau preview scripts.
-export const POPUPS = ['bought', 'cataprize', 'levelup', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'desertnuggets', 'snowglobes', 'desertquests', 'sandglass', 'pastcards', 'labcards', 'fathomcards', 'serpentcards', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'linezerocards', 'workshophud', 'social', 'settings']
+export const POPUPS = ['bought', 'cataprize', 'levelup', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'desertnuggets', 'snowglobes', 'desertquests', 'sandglass', 'pastcards', 'labcards', 'fathomcards', 'serpentcards', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'linezerocards', 'workshophud', 'social', 'settings', 'huntcards', 'welcomeback']
 
-// --menus: builds the pictures itself (two emulator runs side by side, a laptop at 1280x800 and a
-// phone on its side at 844x390; needs build/place.rbxl from rojo and lune on PATH), then checks them.
+// --menus: builds the pictures itself (three emulator runs side by side: a laptop at 1280x800, a
+// 1440x740 window (a Mac's) and a phone on its side at 844x390; needs build/place.rbxl from rojo and lune on PATH), then checks them.
 async function runMenus() {
   const { spawn } = await import('node:child_process')
   const { readdirSync, rmSync, existsSync, writeFileSync } = await import('node:fs')
@@ -315,7 +315,7 @@ async function runMenus() {
       }))
     }
   }
-  const [runs] = await Promise.all([Promise.all([run('tf-l-', {}), run('tf-p-', { PHONE: '1' })]), lane(), lane()])
+  const [runs] = await Promise.all([Promise.all([run('tf-l-', {}), run('tf-p-', { PHONE: '1' }), run('tf-m-', { PHONE: '1440x740' })]), lane(), lane()])
   let bad = false
   for (const r of popRuns) {
     if (r.code !== 0) {
@@ -329,7 +329,7 @@ async function runMenus() {
     // Every menu must have been pictured: a run that stopped part-way checks nothing after it.
     if (r.code !== 0 || shots.length < MENUS.length) {
       console.log(r.log.split('\n').slice(-40).join('\n'))
-      console.log(`textfit: the ${r.tag === 'tf-l-' ? 'laptop' : 'phone'} run ${r.code !== 0 ? 'failed' : 'stopped early'} (${shots.length} screens)`)
+      console.log(`textfit: the ${r.tag === 'tf-l-' ? 'laptop' : r.tag === 'tf-m-' ? '1440x740 window' : 'phone'} run ${r.code !== 0 ? 'failed' : 'stopped early'} (${shots.length} screens)`)
       bad = true
     }
   }

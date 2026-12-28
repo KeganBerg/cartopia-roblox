@@ -117,6 +117,8 @@ roblox.implementMethod("RemoteFunction", "InvokeServer", function()
 	return nil, "emulator"
 end)
 
+-- (The loading cover is gone: the map waits for it, client/Picking.)
+game:GetService("Players").LocalPlayer:SetAttribute("CoverLifted", true)
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "Cartopia"
 hudGui.Parent = pg

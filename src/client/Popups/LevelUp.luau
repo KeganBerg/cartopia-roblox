@@ -416,9 +416,10 @@ local function show(ctx: any, lu: any, done: () -> ())
 		local gridW = W - 16
 		local grid = Ui.new("ScrollingFrame", {
 			Name = "Items",
-			Position = UDim2.fromOffset(8, y),
-			Size = UDim2.fromOffset(gridW, gridH),
-			CanvasSize = UDim2.fromOffset(0, rows * (CH + GAP) + 4),
+			-- (2 up, its cards 2 down: the first row's outline was cut off by the list's top.)
+			Position = UDim2.fromOffset(8, y - 2),
+			Size = UDim2.fromOffset(gridW, gridH + 2),
+			CanvasSize = UDim2.fromOffset(0, rows * (CH + GAP) + 6),
 			ScrollBarThickness = if scrolls then 6 else 0,
 			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 			ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -433,7 +434,7 @@ local function show(ctx: any, lu: any, done: () -> ())
 			local inRow = math.min(COLS, #shown - r * COLS)
 			local rowLeft = math.floor((innerW - (inRow * CW + (inRow - 1) * GAP)) / 2)
 			local locked = teaser ~= nil
-			local item, face = Kit.itemCard(grid, rowLeft + c * (CW + GAP), 2 + r * (CH + GAP), CW, CH, not locked)
+			local item, face = Kit.itemCard(grid, rowLeft + c * (CW + GAP), 4 + r * (CH + GAP), CW, CH, not locked)
 			popIn(item, 1.3 + (i - 1) * 0.09, 0.8, 18)
 			local art = it.art(UDim2.new(1, -16, 0, 96))
 			art.Position = UDim2.fromOffset(8, 22)
