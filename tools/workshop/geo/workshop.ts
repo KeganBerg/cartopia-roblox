@@ -457,7 +457,14 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
     }
     const across = (part: Parameters<Kit['add']>[0], za: number, zb: number, o: number, m: number) =>
       decal(part, (u, v) => { const z = za + (zb - za) * v; return [xw(z) * (1 - 2 * u), z] }, o, 18, m)
-    across('black', cf - 0.004, b1 + 0.004, 0.004, 24)
+    // (Well clear of the body where the glass leaves room: laid close, its swells came up through it.)
+    k.add('black', face(Array.from({ length: 29 }, (_, j) => {
+      const z = cf - 0.004 + (b1 + 0.008 - cf) * (j / 28), at = clamp(z, b1 + 0.006, cf - 0.006)
+      return Array.from({ length: 25 }, (_, i) => {
+        const x = xw(z) * (1 - i / 12), y = S.y(x, z)
+        return [x, y + clamp((pane!.top(x, at, 1) - y) * 0.55, 0.0035, 0.014), z] as V3
+      })
+    }), [0, 1, 0]))
     across('black', cf + 0.034, cf - 0.004, 0.0062, 3)
     let cut: number | undefined // (how far out its foot runs, where the fenders cut it off)
     // Where a long back glass runs down between the rear fenders, the line it meets them on wanders
