@@ -264,6 +264,11 @@ function HeadTitles.setMount(char: Instance, part: BasePart?)
 	end
 end
 
+-- That part, for whatever else rides along with the drawn car (client/Auras); nil when it's not set.
+function HeadTitles.mountOf(char: Instance?): BasePart?
+	return if mount and mount.char == char and mount.part.Parent then mount.part else nil
+end
+
 -- Keeps this head's titles stacked as titles come and go. Returns the connections.
 function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 	HeadTitles.stack(head)

@@ -517,7 +517,8 @@ function ClientNight.start()
 				doorway, way, out = nil, nil, nil
 			end
 			if way and out then
-				way.Enabled, out.Enabled = not inside, inside
+				-- (Nor out of a car on the Sunrise Run, driving past the door.)
+				way.Enabled, out.Enabled = not inside, inside and not Sunrise.on()
 			end
 		end
 
