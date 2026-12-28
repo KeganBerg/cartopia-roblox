@@ -365,6 +365,7 @@ type Look = {
   tex?: string // the texture's maker in scene/textures.ts (brickTex, sidingTex...)
   tile?: [number, number] // curtain glass: units one window picture covers, across and up
   club?: boolean // glows the nightclub's colour (the Vanguard penthouse, clubLeds.ts)
+  live?: string // a piece the client moves: "<kind>:x,y,z,turn,size" (liveOf, client/LandmarkLife)
 }
 
 // Curtain glass (curtainTex: the office towers' and landmarks' glass walls) keeps its windows in
@@ -702,6 +703,17 @@ function readShape(g: BufferGeometry): Read {
   return shape
 }
 
+// "<kind>:x,y,z,turn,size" for a piece of something that moves: the middle, quarter-free turn (radians
+// about y) and size of the nearest group with a userData.rbxLive kind, in the model's own units.
+function liveOf(mesh: Object3D, root: Object3D, inv: Matrix4): string | undefined {
+  let o: Object3D | null = mesh
+  while (o && o !== root && !o.userData.rbxLive) o = o.parent
+  if (!o || !o.userData.rbxLive) return undefined
+  const e = new Matrix4().multiplyMatrices(inv, o.matrixWorld).elements
+  const n = (v: number) => String(Math.round(v * 1000) / 1000)
+  return `${o.userData.rbxLive}:${[e[12], e[13], e[14], Math.atan2(e[8], e[10]), Math.hypot(e[4], e[5], e[6])].map(n).join(',')}`
+}
+
 // Per list of shapes: the same shape drawn again maps to the id it already has in that list.
 const sameShapes = new WeakMap<Geo[], Map<string, number>>()
 function walk(root: Object3D, geos: Map<BufferGeometry, number>, geoList: Geo[]) {
@@ -732,8 +744,12 @@ function walk(root: Object3D, geos: Map<BufferGeometry, number>, geoList: Geo[])
     if (g < 0) return
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     const base = new Matrix4().multiplyMatrices(inv, mesh.matrixWorld)
+    // A piece that moves in the game (userData.rbxLive on it or a group round it, client/LandmarkLife):
+    // what it's part of and where that stands, so the client can move it about its own middle.
+    const live = liveOf(mesh, root, inv)
     // Curtain glass: how big its window picture is, and whether it glows with the club.
     const glassOf = (look: Look | null, mat: Material, m: Matrix4) => {
+      if (look && live) look.live = live
       if (!look || look.tex !== 'curtainTex') return look
       const map = (mat as MeshStandardMaterial).map
       const tile = map && curtainTile(mesh.geometry, m, map.repeat)
