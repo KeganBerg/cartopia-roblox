@@ -275,7 +275,9 @@ function Login.open(ctx: any, arg: any?): Instance
 			-- The prize bobs and tilts; the card itself stays put (no fighting the press).
 			local home = pic.Position
 			Motion.loop(pic, function(t: number)
-				pic.Position = home + UDim2.fromOffset(0, -4 * math.abs(math.sin(t * 2.6)))
+				-- (By scale: offsets are rounded to whole pixels, and it hopped a pixel at a time.)
+				local tall = math.max(1, face.AbsoluteSize.Y / Ui.scaleOf(face))
+				pic.Position = home + UDim2.fromScale(0, -4 / tall * math.abs(math.sin(t * 2.6)))
 				pic.Rotation = 6 * math.sin(t * 2.6)
 			end)
 		end

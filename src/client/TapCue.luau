@@ -2,8 +2,8 @@
 -- "Press this next": the cue the tutorial puts on whatever to tap (client/Popups/Tutorial).
 --
 -- Kegan (2026-12-18) didn't like the pointing hand and picked a soft pulse, the cue most popular
--- Roblox games use: the button itself gently breathes (grows a touch, then settles) and, at the
--- top of each breath, a soft gold glow ring ripples out from it and fades away. Between ripples a
+-- Roblox games use: the button itself gently breathes (a light swells over it, then settles) and,
+-- at the top of each breath, a soft gold glow ring ripples out from it and fades away. Between ripples a
 -- calm glow ring stays round the button, so the target always reads.
 --
 -- No hard lines: every ring is the aura's soft glowing ring picture (tools/auratex "ring", a
@@ -20,14 +20,14 @@ local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local Tex = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AuraTextures")) :: any
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
+local UIMotion = require(script.Parent.UIMotion) :: any
 
 local TapCue = {}
 
--- One breath, in seconds; how much the button grows at the top of it (and at most how many pixels
--- wider, so a big card only swells a little); the ripple's reach past the calm ring, its life.
+-- One breath, in seconds; how bright the button's light is at the top of it; the ripple's reach
+-- past the calm ring, its life.
 TapCue.PERIOD = 1.6
-TapCue.GROW = 0.06
-TapCue.GROW_PX = 8
+TapCue.LIGHT = 0.26
 TapCue.REACH = 12
 TapCue.LIFE = 1.1
 -- The calm ring's gap round the button, and the biggest corner it rounds to (cards, panels).
@@ -64,6 +64,8 @@ local function ring(parent: Instance, name: string, z: number): ImageLabel
 		SliceCenter = Rect.new(HALF - 1, HALF - 1, HALF + 1, HALF + 1),
 		ImageColor3 = GOLD,
 		ImageTransparency = 1,
+		-- (A tilt too small to see: Roblox then draws the picture between pixels, not at whole ones.)
+		Rotation = 0.01,
 		Active = false,
 		ZIndex = z,
 		Parent = parent,
@@ -102,7 +104,8 @@ local function fit(img: ImageLabel, w: number, h: number, gap: number, px: numbe
 	local s = r / BAND * 0.97
 	img.SliceScale = if TapCue.SLICE_IN_PIXELS then s * px else s
 	local m = 2 * (gap + EDGE * s)
-	img.Size = UDim2.fromOffset(w + m, h + m)
+	-- (By scale, as offsets are rounded to whole pixels: the ripple spreads smoothly.)
+	img.Size = UDim2.fromScale((w + m) / math.max(1, w), (h + m) / math.max(1, h))
 end
 
 -- Draws the cue at time t round a w x h box (the box in its parent's units).
@@ -129,92 +132,49 @@ end
 
 -- ── The breathing button ───────────────────────────────────────────────────────────────────────
 
--- What scales: a raised button (Ui.shadowed's "Face" on its base) breathes with its base, as its
--- press and hover do (UIMotion.bindButton). Left still: bubbles over the town (TapPop owns their
--- size), anything a layout places or sizes (it would grow from its corner, not in place), and
--- anything with a UIScale of its own.
-local CENTRE = Vector2.new(0.5, 0.5)
-local function hostOf(el: GuiObject): GuiObject?
+-- What lights up: the button itself, or the raised face of a card that holds one. Left alone:
+-- bubbles over the town (the ring is enough), and anything UIMotion.light can't cover.
+local function faceOf(el: GuiObject): GuiObject?
 	if el:FindFirstAncestorOfClass("BillboardGui") then
 		return nil
 	end
-	local host: GuiObject = el
-	local base = el.Parent
-	if el:IsA("GuiButton") and el.Name == "Face" and base and base:IsA("GuiObject") and el.Size == UDim2.fromScale(1, 1) then
-		host = base
+	if el:IsA("GuiButton") then
+		return el
 	end
-	local holder = host.Parent
-	if not holder or holder:FindFirstChildWhichIsA("UIGridStyleLayout") then
-		return nil
-	end
-	local own = host:FindFirstChildOfClass("UIScale")
-	if own and own.Name ~= "UIMotionScale" then
-		return nil
-	end
-	return host
-end
-
--- Whether the player is pressing or hovering it now (UIMotion's own tweens own its size then).
-local function busy(button: GuiButton?): boolean
-	if not button then
-		return false
-	end
-	local ok, state = pcall(function()
-		return (button :: any).GuiState
-	end)
-	return ok and state ~= nil and state ~= Enum.GuiState.Idle and state ~= Enum.GuiState.NonInteractable
+	return el:FindFirstChildWhichIsA("GuiButton", true)
 end
 
 -- A breather keeps one button breathing: call it every frame with the target (nil for none). A
--- new target eases in from rest; the old one settles back to its size. While it's pressed or
--- hovered, and a moment after, the breath waits so the button's own press and hover play as usual.
+-- new target eases in from rest; the old one fades back. It breathes with light, not size: grown
+-- a few pixels over most of a second, the button crept a whole pixel at a time (UIMotion.bindButton).
 function TapCue.breather(): (el: GuiObject?, t: number) -> ()
-	local host: GuiObject? = nil
-	local scale: UIScale? = nil
-	local button: GuiButton? = nil
+	local from: GuiObject? = nil
+	local face: GuiObject? = nil
+	local light: Frame? = nil
 	local since = 0
-	local quietFrom = 0
-	local wrote = false
-
-	local function settle()
-		local s = scale
-		if s and wrote and s.Parent and not busy(button) then
-			TweenService:Create(s, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		end
-		host, scale, button, wrote = nil, nil, nil, false
-	end
 
 	return function(el: GuiObject?, t: number)
-		local want = if el and el.Parent then hostOf(el) else nil
-		if want ~= host then
-			settle()
-			if want then
-				local s = Motion.scaleOf(want)
-				-- (scaleOf centres it so it grows in place; if it couldn't, leave it be.)
-				if want.AnchorPoint == CENTRE then
-					host, scale, since, quietFrom = want, s, t, t
-					local e = el :: GuiObject
-					button = if e:IsA("GuiButton") then e else e:FindFirstChildWhichIsA("GuiButton", true)
-				end
+		-- (Looked up again only for a new target, or while its button isn't there.)
+		local want = face
+		if el ~= from or not (face and face.Parent) then
+			from = el
+			want = if el and el.Parent then faceOf(el) else nil
+		end
+		if want ~= face then
+			local l = light
+			if l and l.Parent then
+				TweenService:Create(l, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
 			end
+			face, since = want, t
+			light = if want then UIMotion.light(want, "BreathLight", UIMotion.glow(want)) else nil
 		end
-		local s = scale
-		if not (s and host and s.Parent) then
+		local l = light
+		if not (l and l.Parent) or Motion.reduced() then
 			return
 		end
-		if busy(button) then
-			quietFrom = t + 0.35
-			return
-		end
-		if t < quietFrom or Motion.reduced() then
-			return
-		end
-		local wide = math.max(1, (host :: GuiObject).AbsoluteSize.X / s.Scale)
-		local grow = math.min(TapCue.GROW, TapCue.GROW_PX / wide)
-		-- Eases in over its first breath, from wherever the button was, so nothing jumps.
-		local ramp = math.clamp((t - math.max(since, quietFrom)) / TapCue.PERIOD, 0, 1)
-		s.Scale = 1 + grow * TapCue.breath(t) * ramp * ramp * (3 - 2 * ramp)
-		wrote = true
+		-- Eases in over its first breath, so nothing jumps.
+		local ramp = math.clamp((t - since) / TapCue.PERIOD, 0, 1)
+		l.BackgroundTransparency = 1 - TapCue.LIGHT * TapCue.breath(t) * ramp * ramp * (3 - 2 * ramp)
 	end
 end
 
