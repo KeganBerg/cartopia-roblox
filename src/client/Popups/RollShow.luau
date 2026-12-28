@@ -364,6 +364,9 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			local tint = colorOf(step, t)
 			if not shut and through == nil then
 				through = world.ready()
+				if not through then
+					world.close() -- (too late: the still room has it, and the game's camera goes home behind it)
+				end
 			end
 			-- (Only once the garage covers the screen: the view changes behind it, unseen.)
 			if t >= 0.34 then

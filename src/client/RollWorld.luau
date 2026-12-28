@@ -13,6 +13,7 @@
 local RunService = game:GetService("RunService")
 
 local Kit = require(script.Parent.RollWorlds.Kit)
+local Away = require(script.Parent.Away)
 local DayNight = require(script.Parent.DayNight) :: any
 local Detail = require(script.Parent.Detail)
 local Motion = require(script.Parent.Motion) :: any
@@ -54,7 +55,7 @@ local SETS: { [string]: () -> any } = {
 local PLACE = { "street", "coast", "blizzard", "canyon", "volcano", "deep", "sky", "shatter" }
 
 local ORIGIN = CFrame.new(0, 4300, 0) -- over the town and the Crate Depot, under the prize films
-local BUDGET, BUDGET_LOW = 0.006, 0.004 -- seconds of each frame that go on building
+local BUDGET, BUDGET_LOW = 0.004, 0.003 -- seconds of each frame that go on building
 
 function RollWorld.set(level: number): Kit.Set
 	return SETS[PLACE[level]]()
@@ -164,6 +165,7 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 		end
 		local cam = workspace.CurrentCamera
 		kept = { fov = cam.FieldOfView, kind = cam.CameraType, indoor = DayNight.indoor, paused = TownCamera.isPaused() }
+		Away.on = true
 		TownCamera.setPaused(true, true)
 		cam.CameraType = Enum.CameraType.Scriptable
 		DayNight.setIndoor(set.look)
@@ -208,12 +210,25 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 		return (i + frame) % 2 == 0 or (preview == true and not RollWorld.sharing)
 	end
 	local shown: Color3? = nil
+	local posed = false
 
 	local function pose(t: number, tint: Color3)
-		if not built or not open then
+		if not open then
 			return
 		end
 		take()
+		if not built then
+			-- (Behind the door, still being built: it looks up and away, so nothing's drawn twice.)
+			if not preview then
+				workspace.CurrentCamera.CFrame = ORIGIN * CFrame.Angles(math.rad(80), 0, 0)
+			end
+			return
+		end
+		-- (Built and waiting behind the door: once in place it holds still until just before that goes.)
+		if t < -0.2 and posed and not preview then
+			return
+		end
+		posed = true
 		local T = set.time
 		local d, speed = ride(set, t)
 		local u = math.clamp(t / T, 0, 1)
@@ -242,8 +257,10 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 		frame += 1
 		table.clear(parts)
 		table.clear(cfs)
+		-- (In steps, so it isn't on the move every frame; it's built further out than a step takes it.)
+		local mid = Vector3.new(math.round(at.X / 24), math.round(at.Y / 24), math.round(at.Z / 24)) * 24
 		for i, p in shell do
-			move(p, SHELL[i] + at.Position)
+			move(p, SHELL[i] + mid)
 		end
 		if shown ~= tint then
 			shown = tint
@@ -283,6 +300,7 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 			open = false
 			local k = kept
 			if k then
+				Away.on = false
 				RunService:UnbindFromRenderStep(step)
 				for g in hidden do
 					g.Visible = true
