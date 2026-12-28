@@ -13,6 +13,8 @@
 
 local MotorMuseum = {}
 
+-- The night is kept shut until all of it is finished.
+MotorMuseum.NIGHT_OPEN = false
 MotorMuseum.NAME = "Velora Motor Museum"
 MotorMuseum.I, MotorMuseum.J = 15, 1
 MotorMuseum.KEY = "1900,1" -- shared/Metro.LANDMARKS' key ("<u line>,<j>")

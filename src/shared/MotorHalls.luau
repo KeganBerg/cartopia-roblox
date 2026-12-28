@@ -973,11 +973,15 @@ local function ring(out: Out)
 	end
 	-- Pip, on a low stand at the drive's edge.
 	local q = Halls.PIP
-	slab(out, "PipStand", q.a - 7, q.a + 7, P, P + 0.8, q.l - 11, q.l + 11, "#efe6d4", { solid = true, m = "Marble", tier = "inside" })
-	slab(out, "PipStandEdge", q.a - 7.2, q.a + 7.2, P, P + 0.3, q.l - 11.2, q.l + 11.2, BRASS, { m = "Metal", tier = "inside" })
+	slab(out, "PipStand", q.a - 7, q.a + 7, P, P + 0.8, q.l - 11, q.l + 11, "#efe6d4", { solid = true, m = "Marble", tier = "inside", tag = "pipstand" })
+	slab(out, "PipStandEdge", q.a - 7.2, q.a + 7.2, P, P + 0.3, q.l - 11.2, q.l + 11.2, BRASS, { m = "Metal", tier = "inside", tag = "pipstand" })
 	model(out, "pip", q.a, P + 0.8, q.l, { groups = { "body", "lamps", "wheel1", "wheel2", "wheel3", "wheel4" }, tag = "pip", shadow = true })
-	add(out, "PipBlock", "Block", q.a, P + 3.4, q.l, 8, 5, 17, INK, { solid = true, t = 1, tier = "inside" })
+	add(out, "PipBlock", "Block", q.a, P + 3.4, q.l, 8, 5, 17, INK, { solid = true, t = 1, tier = "inside", tag = "pipstand" })
+	local from = #out
 	plaque(out, q.a, q.l + 14, P, 0, 1, "7  PIP", "FASTEST IN VELORA, 1934", 7.4)
+	for i = from + 1, #out do
+		out[i].tag = "pipstand" -- (all of it away at night, when he's off it: client/MotorNight)
+	end
 end
 
 -- The lobby inside the front doors: Marge's ticket desk, the clock, old petrol pumps.
