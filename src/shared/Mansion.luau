@@ -293,13 +293,24 @@ local function spire(n: string, x: number, z: number, rad: number, y0: number, y
 		local ea = a0 + k / sides * math.pi * 2
 		bar("Hip", { x + math.cos(ea) * rad, y0 + 0.1, z + math.sin(ea) * rad }, apex, 0.28, C.lead, "Metal")
 		if snow then
-			-- A skirt of snow on the lower third.
-			local t = 0.32
-			local sb = { x + ca * inr, y0 + 0.2, z + sa * inr }
-			local sa2 = { x + ca * inr * (1 - t), y0 + (y1 - y0) * t, z + sa * inr * (1 - t) }
-			local len = math.sqrt((sa2[1] - sb[1]) ^ 2 + (sa2[2] - sb[2]) ^ 2 + (sa2[3] - sb[3]) ^ 2)
-			beam("SpireSnow", { sb[1] + ca * 0.25, sb[2] + 0.2, sb[3] + sa * 0.25 }, { sa2[1] + ca * 0.25, sa2[2] + 0.2, sa2[3] + sa * 0.25 }, hw * 1.6, 0.25, C.snow, "Snow", { tag = "winter" })
-			local _ = len
+			-- A skirt of snow on the lower third, narrowing with the face it lies on (a middle strip
+			-- and a wedge each side), just short of the hips.
+			-- (The slates are 0.6 thick, laid outside the face's plane.)
+			local t, th, o0 = 0.32, 0.25, 0.7
+			local rise, back = y1 - y0, inr
+			local len = math.sqrt(rise * rise + back * back)
+			-- (The face's slope and its outward normal.)
+			local vx, vy, vz = -ca * back / len, rise / len, -sa * back / len
+			local nx, ny, nz = ca * rise / len, back / len, sa * rise / len
+			local h = len * t
+			local w0, w1 = hw * 0.94, hw * 0.94 * (1 - t)
+			local ux, uz = -sa, ca
+			local mx, my, mz = b[1] + vx * h / 2 + nx * o0, b[2] + vy * h / 2 + ny * o0, b[3] + vz * h / 2 + nz * o0
+			part("SpireSnow", "Block", mx, my, mz, w1 * 2, h, th, C.snow, "Snow", axes({ -ux, 0, -uz }, { vx, vy, vz }, { nx, ny, nz }), { tag = "winter" })
+			for _, sgn in { 1, -1 } do
+				local o = sgn * (w0 + w1) / 2
+				part("SpireSnow", "Wedge", mx + ux * o, my, mz + uz * o, th, h, w0 - w1, C.snow, "Snow", axes({ -nx * sgn, -ny * sgn, -nz * sgn }, { vx, vy, vz }, { -ux * sgn, 0, -uz * sgn }), { tag = "winter" })
+			end
 		end
 	end
 end
@@ -798,11 +809,12 @@ local function exterior()
 			block("TowerCorbel", RT.x + math.cos(a) * (RT.r + 0.4), th - 2.6, RT.z + math.sin(a) * (RT.r + 0.4), 0.8, 1, 0.8, C.trim, "Limestone", -a, { fine = true })
 		end
 		-- Windows round it, facing out (east and north, and west over the attic).
-		for s = 0, 3 do
+		for s = 0, 2 do
+			-- (Three storeys of them: the fourth would stand in the spire, among its lucarnes.)
 			for _, a in { 0.2, 1.3, 2.6 } do
 				if not (s == 0 and a > 2) then
 					local fx, fz = math.cos(a), math.sin(a)
-					window(RT.x + fx * RT.r, FL0 + ST * s + 7, RT.z + fz * RT.r, fx, fz, 3, 6, if s == 3 and a < 1 then "ghost" elseif s == 1 and a > 1 and a < 2 then "lit" else nil)
+					window(RT.x + fx * RT.r, FL0 + ST * s + 7, RT.z + fz * RT.r, fx, fz, 3, 6, if s == 2 and a < 1 then "ghost" elseif s == 1 and a > 1 and a < 2 then "lit" else nil)
 				end
 			end
 		end
@@ -1578,7 +1590,7 @@ function Mansion.farPieces(): { Piece }
 		for _, wz in { -40, -22, 31 } do
 			block("FarWindow", X1 + 0.6, FL1 + 7, wz, 0.4, 7, 4, C.glassLit, "Neon", nil, { far = true, tag = "night" })
 		end
-		block("FarWindow", RT.x + RT.r + 0.4, FL0 + ST * 3 + 7, RT.z, 0.4, 6, 3, C.ghost, "Neon", nil, { far = true, tag = "night" })
+		block("FarWindow", RT.x + RT.r + 0.4, FL0 + ST * 2 + 7, RT.z, 0.4, 6, 3, C.ghost, "Neon", nil, { far = true, tag = "night" })
 	end)
 end
 

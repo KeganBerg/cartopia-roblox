@@ -55,7 +55,7 @@ for _, def in K.TRACKS do
 	local function dump(name)
 		local parts = {}
 		for _, d in world:GetDescendants() do
-			if d:IsA("BasePart") and (d.Transparency < 1 or d.Name == "Fans") then
+			if d:IsA("BasePart") and d.Transparency < 1 then
 				table.insert(parts, Gui.partOf(d))
 			end
 		end
@@ -85,7 +85,7 @@ for _, def in K.TRACKS do
 	behind("c", n * 3 // 4)
 	-- The grandstand's crowd and, by the first stack or shop, the trackside up close.
 	for _, d in world:GetDescendants() do
-		if d.Name == "Fans" then
+		if d.Name == "FanHead" then
 			local at = d.CFrame.Position
 			local out = d.CFrame.LookVector * -1
 			local o = KartWorld.ORIGIN

@@ -24,7 +24,7 @@ local Ferry = require(Shared:WaitForChild("Ferry")) :: any
 local IslandServer = {}
 
 local V = 4 -- a voxel's size (server/Landscape's)
-local CHUNK = 32 -- voxels across a chunk (128 studs)
+local CHUNK = Island.CHUNK // V -- voxels across a chunk (128 studs)
 local SAMPLE = 2 -- the ground's shape is worked out every SAMPLE voxels and filled in between
 local SURFACE_LIFT = V / 2 -- (as server/Landscape: Roblox draws a column's top this much over its fill)
 local BUDGET = 0.006 -- seconds of each frame the background build may take

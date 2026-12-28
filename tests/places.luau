@@ -109,6 +109,52 @@ return function(test)
 		end
 	end)
 
+	test("signposts: the blue signs lead from the highway through Velora City to the Mango Key ferry", function()
+		local Metro = require("../src/shared/Metro")
+		local Route = require("../src/shared/CityRoute")
+		local F = Signposts.FERRY
+		local signs = Signposts.ferry()
+		-- Drive it: from the highway's end the way the signs say, meeting them in order.
+		local at, way, i = { 0, Metro.V0 }, { 0, 1 }, 1
+		for k, turn in F.turns do
+			local len = (turn[1] - at[1]) * way[1] + (turn[2] - at[2]) * way[2]
+			assert(len > 0 and math.abs((turn[1] - at[1]) * way[2]) + math.abs((turn[2] - at[2]) * way[1]) < 1e-6, `turn {k} isn't straight on from the last`)
+			local last, seen = 0, nil
+			while F.at[i] do
+				local a = F.at[i]
+				local d = (a[1] - at[1]) * way[1] + (a[2] - at[2]) * way[2]
+				if a[3] ~= way[1] or a[4] ~= way[2] or d > len then
+					break
+				end
+				assert(d - last < 1300, `{d - last} studs with no sign before sign {i}`)
+				last, seen = d, a
+				i += 1
+			end
+			assert(seen and seen[5] ~= 0 and len - last > 80 and len - last < 160, `no sign says turn before turn {k}`)
+			local nextTurn = F.turns[k + 1]
+			if nextTurn then
+				local nx, nz = nextTurn[1] - turn[1], nextTurn[2] - turn[2]
+				local l = math.sqrt(nx * nx + nz * nz)
+				local w2 = { nx / l, nz / l }
+				-- (Seen from above the city's frame turns the other way to the world's: +u is the left
+				-- hand of +v.)
+				assert(seen[5] == if way[1] * w2[2] - way[2] * w2[1] > 0 then 90 else -90, `turn {k} points the wrong way`)
+				at, way = turn, w2
+			else
+				local ferry = Route.get("ferry")
+				assert(math.abs(ferry.u - turn[1]) < 1 and math.abs(ferry.v - turn[2]) < 1, "the signs don't end at the ferry")
+			end
+		end
+		assert(i == #F.at + 1 and #signs == #F.at, "a sign off the way")
+		for k, s in signs do
+			local u, v = Metro.toCity(s.x, s.z)
+			assert(math.abs(u - F.at[k][1]) < 1e-3 and math.abs(v - F.at[k][2]) < 1e-3, `sign {k} is out of place`)
+			local du, dv = Metro.toCity(s.dx, s.dz)
+			assert(math.abs(du - F.at[k][3]) < 1e-6 and math.abs(dv - F.at[k][4]) < 1e-6, `sign {k} faces the wrong way`)
+			assert(#s.rows[1].text <= 20, "too long for the panel")
+		end
+	end)
+
 	test("signposts: the crossroads signs between the towns lead every driver to the Hub", function()
 		local RoadClear = require("../src/shared/RoadClear")
 		local grid = Signposts.grid()
