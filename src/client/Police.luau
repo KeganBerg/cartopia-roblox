@@ -116,6 +116,7 @@ local unseen = 0 -- seconds out of every police car's sight
 -- police know no more than this.
 local lastX, lastZ, lastVX, lastVZ = 0, 0, 0, 0
 local slowFor = 0 -- seconds the player's been nearly stopped, or on foot
+local quickFor = 0 -- seconds they've been driving off since (a jolt in a jam isn't driving off)
 local starClock = 0 -- seconds of chase (seen) toward the next star
 local lastCrime = -math.huge
 local lastEscape = -math.huge
@@ -909,6 +910,12 @@ local function crime(p: Vector3)
 		return
 	end
 	lastCrime = now
+	-- (Whoever saw it, a patrol in the traffic too, tells the rest where: no more losing them.)
+	unseen = 0
+	lastX, lastZ, lastVX, lastVZ = root.Position.X, root.Position.Z, 0, 0
+	for _, c in cops do
+		c.look = nil
+	end
 	if state.stars == 0 then
 		setStars(1)
 	elseif state.stars < Chase.MAX and now - state.since > Chase.MIN_STAR * state.stars then
@@ -1125,7 +1132,15 @@ local function step(dt: number)
 	end
 	-- Nearly stopped in the car, or on foot: long enough and the police pull up and get out.
 	local foot = not driving
-	slowFor = if foot or speed < Chase.BUST_SPEED then slowFor + dt else 0
+	if foot or speed < Chase.BUST_SPEED then
+		slowFor += dt
+		quickFor = 0
+	else
+		quickFor += dt
+		if quickFor > 0.7 then
+			slowFor = 0
+		end
+	end
 	local stopped = state.stars > 0 and slowFor > 0.5
 	local searching = unseen > 1.5
 	local held = false

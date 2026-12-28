@@ -367,7 +367,10 @@ function PastWear.figure(who: string, seed: number, parent: Instance, size: numb
 		end
 	end
 	for _, x in m:GetDescendants() do
-		if x:IsA("Decal") and x.Name == "cool" then
+		if x:IsA("Decal") and who == "cop" and Faces.faces[x.Name] then
+			-- (No winking while they arrest someone.)
+			Pictures.set(x, "Texture", Faces.faces.chill or 0)
+		elseif x:IsA("Decal") and x.Name == "cool" then
 			Pictures.set(x, "Texture", Faces.faces.chill or 0)
 		end
 	end

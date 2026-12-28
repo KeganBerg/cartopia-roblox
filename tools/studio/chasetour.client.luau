@@ -154,9 +154,13 @@ local function begin(kind)
 			going = true
 		end
 		if kind == "hide" and t > 9 and not tucked then
+			-- (Slid in from here over a second: a jump would be a warp, which ends a chase.)
 			tucked, going, moving = true, false, nil
-			put:InvokeServer(CFrame.new(park), true)
-			CarDrive.setSpeed(0)
+			local from = player.Character:GetPivot().Position
+			for i = 1, 30 do
+				CarDrive.place(CFrame.new(from:Lerp(park, i / 30)))
+				task.wait(1 / 30)
+			end
 			print("CK in the car park")
 		end
 		if going then
@@ -168,6 +172,7 @@ local function begin(kind)
 			else
 				if kind == "sprint" then
 					GetIn.speedScale = 26 / 16
+					GetIn.applySpeed()
 				end
 				moving = { to = to, speed = 95, car = car }
 			end

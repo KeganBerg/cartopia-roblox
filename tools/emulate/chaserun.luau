@@ -181,6 +181,38 @@ local function round(speed, wait)
 		end
 	end
 end
+-- Drives off, out of sight, and tucks into the nearest of Velora's car parks.
+local Metro = emu.require(RS.Shared.Metro)
+local park, parkFrom = nil, nil
+do
+	local best = math.huge
+	for _, g in Metro.garages() do
+		local x, z = Metro.toWorld(g[1], g[2])
+		local at = Vector3.new(x, d.y + 3, z)
+		for i = 3, #d.xs - 2 do
+			for j = 3, #d.zs - 2 do
+				local dist = (corner(i, j) - at).Magnitude
+				if dist < best then
+					best, park, parkFrom = dist, at, { i, j }
+				end
+			end
+		end
+	end
+end
+local function hide()
+	local way = { corner(parkFrom[1] - 1, parkFrom[2] - 1), corner(parkFrom[1] - 1, parkFrom[2]), corner(parkFrom[1], parkFrom[2]), park }
+	local k = 1
+	return function(_, pos)
+		if not way[k] then
+			return pos, Vector3.zero
+		end
+		local p, v, there = go(pos, way[k], 90)
+		if there then
+			k += 1
+		end
+		return p, v
+	end
+end
 -- Sits until the bar's half full, then goes.
 local function late(speed)
 	return function()
@@ -213,6 +245,10 @@ for _, stars in { 1, 3, 5 } do
 	end)
 	report("sprints off at half a bar", stars, 14, mid, true, late(26), function(how, _, peak)
 		return how ~= "busted"
+	end)
+	local far = corner(parkFrom[1] - 1, parkFrom[2] - 1):Lerp(corner(parkFrom[1] - 2, parkFrom[2] - 1), 0.5)
+	report("hides in a car park", stars, 90, far, false, hide, function(how)
+		return how == "escaped"
 	end)
 	-- (At top speed, and boosting now and then.)
 	for _, v in { 74, 105 } do
