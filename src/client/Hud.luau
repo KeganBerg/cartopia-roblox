@@ -710,9 +710,7 @@ function Hud.start()
 	local right = Ui.new("Frame", { Name = "Right", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(260, 110), BackgroundTransparency = 1, Parent = root })
 	local fuelButton = Ui.new("TextButton", { Name = "Fuel", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(200, 24), Parent = right })
 	local fuelShadow, fuelBar = Ui.shadowed({ Position = UDim2.fromOffset(2.5, 2.5), Size = UDim2.fromOffset(165, 19), Parent = fuelButton }, { radius = 12, stroke = 2.5, drop = 0, color = Color3.fromHex("#1f3358") })
-	-- (The can's picture is 4 in from its box: both sit 4 further right, so the can ends flush with
-	-- the last key under it.)
-	fuelShadow.Position = UDim2.fromOffset(6.5, 5.5)
+	fuelShadow.Position = UDim2.fromOffset(2.5, 5.5)
 	fuelBar.Position = UDim2.fromOffset(0, -3)
 	fuelBar.ClipsDescendants = true
 	local fuelFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = fuelBar }, {
@@ -721,7 +719,12 @@ function Hud.start()
 		Ui.corner(10),
 	})
 	local fuelText = Ui.text({ Text = "0/0", TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 2, Shadow = 2, Parent = fuelBar })
-	Icons.draw("fuel", fuelButton, 24, nil, nil, UDim2.new(1, 4, 0, -1), Vector2.new(1, 0))
+	-- (The game's fuel pump, the same as in the menus and over the shops: client/FuelPic. Its picture
+	-- fills its box, so it ends flush with the last key under it, level with the bar's middle.)
+	local fuelPump = Icons.picture("fuel", fuelButton, 28)
+	fuelPump.Name = "Pump"
+	fuelPump.AnchorPoint = Vector2.new(1, 0.5)
+	fuelPump.Position = UDim2.new(1, 0, 0, 12)
 	Ui.onTap(fuelButton, function()
 		openPanel("need", { res = "fuel", missing = 0 })
 	end)
