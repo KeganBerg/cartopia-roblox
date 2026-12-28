@@ -954,8 +954,8 @@ local function begin()
 			order += 1
 			local spare = (view and view.spare and view.spare[it.id]) or ((view and view.items and view.items[it.id]) or 0)
 			local needs = Homes.itemNeeds(it.id, view and view.tier)
-			-- (Pieces this home can't take yet sort after the rest.)
-			local _, face = Ui.button({ Name = it.id, LayoutOrder = order + (if needs then 1000 else 0), Size = UDim2.fromOffset(150, 140), Parent = row }, "white", function()
+			-- (Pieces this home can't take yet sort after the rest; what you earned comes first.)
+			local _, face = Ui.button({ Name = it.id, LayoutOrder = order + (if needs then 1000 elseif it.earn then -1000 else 0), Size = UDim2.fromOffset(150, 140), Parent = row }, "white", function()
 				if needs then
 					toast(`🔒 {needs}`)
 					return
