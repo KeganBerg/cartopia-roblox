@@ -11,7 +11,7 @@
 //                             'floor' part (carpet), and each car's Kit is furnished before it's
 //                             merged (CABIN: where each car's driver sits, for the exporter)
 
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -58,6 +58,21 @@ export function apply(web) {
     h = `import { markCabin } from '../carInterior'\n` + h.replace(bench, `${bench}  ${MARK}\n  markCabin(k as never, [-1, 1].map((sd) => ({ x: sd * 0.13, y: 0.247, z: seatZ, w: 0.15, back: 0.11 })), { x: 0.13, y: 0.365, z: -0.03 })\n`)
     writeFileSync(hb, h)
   }
+
+  // Open prize cars (tools/rollcars). The Tidebreaker's cockpit is steered by a ship's wheel of
+  // its own; the two old-timers' bodies are far narrower than their fenders.
+  const own = (car, imports, find, add) => {
+    const f = join(src, `scene/rollCars/${car}.ts`)
+    if (!existsSync(f)) return
+    const t = readFileSync(f, 'utf8')
+    if (t.includes(MARK)) return
+    if (!t.includes(find)) throw new Error(`interiors: can't find ${JSON.stringify(find)} in ${car}.ts`)
+    writeFileSync(f, `import { ${imports} } from '../carInterior'\n` + t.replace(find, `${find}  ${MARK}\n  ${add}\n`))
+  }
+  own('tidebreaker', 'markDriver', "  k.add('seat', box(0.4, 0.004, 0.32), [0, 0.19, -0.07])\n",
+    'markDriver(k as never, { hip: [0.1, 0.23, -0.065], back: 0.18, wheel: [wx, wy, wzc], tilt: -0.3, rim: 0.05, pedals: [wx, 0.215, 0.09], roof: 0.6 })')
+  own('hayloft', 'markBody', '  h.steering(k, 0.1, 0.45, -0.02)\n', 'markBody(k as never, 0.215)')
+  own('phantasm', 'markBody', '  h.steering(k, 0.12, 0.4, 0.17)\n', 'markBody(k as never, 0.225)')
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

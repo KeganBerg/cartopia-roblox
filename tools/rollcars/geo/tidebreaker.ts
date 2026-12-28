@@ -234,7 +234,7 @@ export function tidebreakerGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   k.add('waffle', new CylinderGeometry(0.018, 0.022, 0.03, 12), [0.0, 0.325, 0.085])
   k.add('glass', new SphereGeometry(0.017, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), [0, 0.34, 0.085])
-  const wx = 0.11, wy = 0.3, wzc = 0.02
+  const wx = 0.11, wy = 0.3, wzc = 0
   k.add('wood', new TorusGeometry(0.045, 0.005, 5, 18), [wx, wy, wzc], [-0.3, 0, 0])
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2
@@ -243,7 +243,7 @@ export function tidebreakerGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   k.add('waffle', new CylinderGeometry(0.01, 0.01, 0.012, 10), [wx, wy, wzc], [Math.PI / 2 - 0.3, 0, 0])
   rod(k, 'dash', [wx, wy - 0.01, wzc + 0.004], [wx, 0.26, 0.07], 0.006)
-  for (const sd of SIDES) h.seat(k, sd * 0.1, 0.185, -0.12, 0.14, 0.13)
+  for (const sd of SIDES) h.seat(k, sd * 0.1, 0.185, -0.1, 0.14, 0.13)
   k.add('seat', box(0.4, 0.004, 0.32), [0, 0.19, -0.07])
 
   // The break of the poop: a carved rail across its front with a little arched door below.
