@@ -245,7 +245,8 @@ function Hud.start()
 	-- over the bar as it came back).
 	-- (A field, not a local: this function is at Luau's limit of locals.)
 	function Hud.placeToasts()
-		local menuOpen = root:FindFirstChild("Panel") ~= nil
+		-- (The world map's a menu too: at the top they covered its title.)
+		local menuOpen = root:FindFirstChild("Panel") ~= nil or root:FindFirstChild("WorldMap") ~= nil
 		local layout = toasts:FindFirstChildOfClass("UIListLayout")
 		local low = -18
 		local b = root:FindFirstChild("BottomBar")
@@ -261,7 +262,7 @@ function Hud.start()
 		end
 	end
 	root.ChildAdded:Connect(function(c: Instance)
-		if c.Name == "Panel" then
+		if c.Name == "Panel" or c.Name == "WorldMap" then
 			-- News already up goes as the menu opens, rather than sliding down over its foot (a
 			-- menu's own answer from the tap that opened it stays).
 			for i = #shown, 1, -1 do

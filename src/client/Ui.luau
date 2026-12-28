@@ -466,6 +466,40 @@ function Ui.emojiIcon(props: { [string]: any }, lift: number?): TextLabel
 	return l
 end
 
+-- An emoji in the middle of a disc or a tile, by what's drawn (Kegan, 2026-12-28: "Icons not centered
+-- properly"). How far above its box's middle Roblox draws one goes by how big it ends up on the screen,
+-- measured in Studio that day (and 32 on 2026-12-14): next to nothing small, where emojiIcon's one amount
+-- for every size pushed it below the middle. Moved by a share of the box, so half a pixel counts too.
+-- parent: the disc, sized in offsets and in the HUD already. at: its middle in it (the disc's own).
+local HIGH = { { 12, 0 }, { 13, 0.4 }, { 15, 1 }, { 18, 1.6 }, { 24, 1.8 }, { 32, 3.5 } }
+function Ui.glyphLift(px: number): number
+	for k = 2, #HIGH do
+		local a, b = HIGH[k - 1], HIGH[k]
+		if px <= b[1] then
+			return a[2] + (b[2] - a[2]) * math.clamp((px - a[1]) / (b[1] - a[1]), 0, 1)
+		end
+	end
+	return px * 0.11
+end
+function Ui.glyph(parent: GuiObject, text: string, size: number, z: number?, at: UDim2?): TextLabel
+	-- (The HUD's own scale, not a pop-up's as it grows in.)
+	local k = 1
+	local p = parent :: Instance?
+	while p and p.Parent do
+		if p.Parent:IsA("LayerCollector") then
+			local s = p:FindFirstChildOfClass("UIScale")
+			k = if s then s.Scale else 1
+			break
+		end
+		p = p.Parent
+	end
+	local box = math.ceil(size * 1.5)
+	local l = Ui.emojiIcon({ Name = "Icon", Text = text, TextSize = size, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(box, box), ZIndex = z or 1 }, 0)
+	l.Position = (at or UDim2.fromScale(0.5, 0.5)) + UDim2.fromScale(0, Ui.glyphLift(size * k) / k / math.max(1, parent.Size.Y.Offset))
+	l.Parent = parent
+	return l
+end
+
 -- Sets a label's text, and its letters' too when it's shadowed. Skips unchanged text so the
 -- refresh loop never touches labels that didn't change.
 function Ui.setText(l: TextLabel, text: string)

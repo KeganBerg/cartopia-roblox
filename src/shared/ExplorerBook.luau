@@ -160,7 +160,7 @@ ExplorerBook.PAGES = {
 	-- Mango Key's coast spots (shared/IslandSpots), round the Coast Road.
 	place("palmbeach", "Palm Beach", "🏖️", "Just round the Coast Road from Port Sol"),
 	place("turtlebeach", "Turtle Beach", "🐢", "Where the sea turtles nest on Mango Key"),
-	place("seastacks", "The Sea Stacks", "🪨", "Rock towers out in Mango Key's lagoon"),
+	place("seastacks", "The Sea Stacks", "⛰️", "Rock towers out in Mango Key's lagoon"),
 	place("lighthousepoint", "Lighthouse Point", "🗼", "Mango Key's old light on the rocks"),
 	place("snapperbay", "Snapper Bay", "🎣", "Fishing huts on stilts round the island's far side"),
 	place("coralsands", "Coral Sands Resort", "🏨", "A pink hotel with a pool on the Coast Road"),
