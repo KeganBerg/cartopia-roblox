@@ -530,7 +530,9 @@ local function renderStep(dt: number)
 		return
 	end
 	local character, _, root = parts()
-	if not (character and root) then
+	-- (Another screen has just taken the camera: this car only lets go at the next physics step, and
+	-- a last frame here left its fast, wide view on the Daily Spin, half the size it should be.)
+	if not (character and root) or TownCamera.isPaused() then
 		return
 	end
 	dt = math.min(dt, 0.1)

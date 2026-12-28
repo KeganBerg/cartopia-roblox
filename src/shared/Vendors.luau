@@ -67,7 +67,7 @@ local function chassis(put: (Piece, number, number) -> (), y: number, L: number,
 		for k = 0, 2 do
 			put({ n = "CartSpoke", s = "Block", y = y + 1, w = 0.1, h = 1.25, d = 0.1, rx = k * math.pi / 3, ry = HALF_PI, c = frame, m = "Metal" }, -L / 2 + 1.2, t + (if t > 0 then 0.02 else -0.02))
 		end
-		put({ n = "CartLeg", s = "Block", y = y + 0.6, w = 0.22, h = 1.2, d = 0.22, c = frame, m = "Metal" }, L / 2 - 0.6, t * 0.85)
+		put({ n = "CartLeg", s = "Block", y = y + 0.6, w = 0.22, h = 1.2, d = 0.22, c = frame, m = "Metal", lod = "near" }, L / 2 - 0.6, t * 0.85)
 		put({ n = "CartFoot", s = "Block", y = y + 0.05, w = 0.5, h = 0.1, d = 0.5, c = DARK, m = "Metal" }, L / 2 - 0.6, t * 0.85)
 	end
 	-- The axle under the body.
@@ -84,7 +84,7 @@ end
 -- round its rim and a ball on top. (a, t): where the pole stands; r: the canopy's radius.
 local function umbrella(put: (Piece, number, number) -> (), y: number, a: number, t: number, r: number, c1: string, c2: string, winter: boolean)
 	local top = y + 8.6
-	put({ n = "CartUmbrellaPole", s = "Cylinder", y = (y + 3.5 + top) / 2, w = top - y - 3.5, h = 0.2, d = 0.2, rz = HALF_PI, c = "#d9dde1", m = "Metal" }, a, t)
+	put({ n = "CartUmbrellaPole", s = "Cylinder", y = (y + 3.5 + top) / 2, w = top - y - 3.5, h = 0.2, d = 0.2, rz = HALF_PI, c = "#d9dde1", m = "Metal", lod = "near" }, a, t)
 	put({ n = "CartUmbrellaTier", s = "Cylinder", y = top, w = 0.22, h = r * 2, d = r * 2, rz = HALF_PI, c = c1, m = "Fabric", lod = "near" }, a, t)
 	put({ n = "CartUmbrellaTier", s = "Cylinder", y = top + 0.24, w = 0.26, h = r * 1.45, d = r * 1.45, rz = HALF_PI, c = c2, m = "Fabric" }, a, t)
 	put({ n = "CartUmbrellaTier", s = "Cylinder", y = top + 0.5, w = 0.26, h = r * 0.85, d = r * 0.85, rz = HALF_PI, c = c1, m = "Fabric" }, a, t)
@@ -108,14 +108,14 @@ local function canopy(put: (Piece, number, number) -> (), y: number, L: number, 
 	local top = y + 7.4
 	for _, a in { -L / 2 + 0.2, L / 2 - 0.2 } do
 		for _, t in { -D / 2 + 0.15, D / 2 - 0.15 } do
-			put({ n = "CartCanopyPost", s = "Block", y = (y + 3.5 + top) / 2, w = 0.16, h = top - y - 3.5, d = 0.16, c = post, m = "Metal" }, a, t)
+			put({ n = "CartCanopyPost", s = "Block", y = (y + 3.5 + top) / 2, w = 0.16, h = top - y - 3.5, d = 0.16, c = post, m = "Metal", lod = "near" }, a, t)
 		end
 	end
 	local stripes = 6
 	local sw = (L + 0.8) / stripes
 	for k = 0, stripes - 1 do
 		local a = -(L + 0.8) / 2 + sw * (k + 0.5)
-		put({ n = "CartCanopyCloth", s = "Block", y = top + 0.1, w = sw + 0.01, h = 0.2, d = D + 1.4, c = if k % 2 == 0 then c1 else c2, m = "Fabric", lod = if k == 0 then "near" else "fine" }, a, 0)
+		put({ n = "CartCanopyCloth", s = "Block", y = top + 0.1, w = sw + 0.01, h = 0.2, d = D + 1.4, c = if k % 2 == 0 then c1 else c2, m = "Fabric", lod = "near" }, a, 0)
 		for _, t in { -(D + 1.4) / 2, (D + 1.4) / 2 } do
 			put({ n = "CartCanopyFlap", s = "Block", y = top - 0.25, w = sw + 0.01, h = 0.5, d = 0.06, c = if k % 2 == 0 then c1 else c2, m = "Fabric" }, a, t)
 		end
@@ -134,8 +134,8 @@ local function sign(put: (Piece, number, number) -> (), y: number, L: number, D:
 	if OWN then
 		text, bg, tc, stroke = OWN.text, OWN.bg, OWN.tc, OWN.ts
 	end
-	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, ry = math.pi, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08 }, 0, -D / 2 - 0.05)
-	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08 }, 0, D / 2 + 0.05)
+	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, ry = math.pi, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08, lod = "near" }, 0, -D / 2 - 0.05)
+	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08, lod = "near" }, 0, D / 2 + 0.05)
 end
 
 -- The seller (street side, facing the shops) and two places at the counter for customers.
@@ -258,7 +258,7 @@ local function dumpling(put: (Piece, number, number) -> (), y: number, winter: b
 	end
 	put({ n = "Wok", s = "Egg", y = y + 3.65, w = 1.4, h = 0.5, d = 1.4, c = "#2b2b2b", m = "Metal" }, 1.4, 0)
 	-- A pole at the back corner with an arm and a red lantern on it.
-	put({ n = "LanternPole", s = "Cylinder", y = y + 5.6, w = 4.2, h = 0.14, d = 0.14, rz = HALF_PI, c = "#d4a53a", m = "Metal" }, -L / 2 + 0.2, D / 2 - 0.2)
+	put({ n = "LanternPole", s = "Cylinder", y = y + 5.6, w = 4.2, h = 0.14, d = 0.14, rz = HALF_PI, c = "#d4a53a", m = "Metal", lod = "near" }, -L / 2 + 0.2, D / 2 - 0.2)
 	put({ n = "LanternArm", s = "Cylinder", y = y + 7.6, w = 1.4, h = 0.12, d = 0.12, c = "#d4a53a", m = "Metal" }, -L / 2 + 0.85, D / 2 - 0.2)
 	put({ n = "CartLantern", s = "Egg", y = y + 6.7, w = 1.1, h = 1.3, d = 1.1, c = "#d32f2f", m = "SmoothPlastic", lamp = "#ff6a4a", lod = "near" }, -L / 2 + 1.4, D / 2 - 0.2)
 	put({ n = "CartLanternCap", s = "Cylinder", y = y + 7.38, w = 0.14, h = 0.55, d = 0.55, rz = HALF_PI, c = "#d4a53a", m = "Metal" }, -L / 2 + 1.4, D / 2 - 0.2)

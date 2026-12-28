@@ -36,6 +36,20 @@ return function(test)
 		assert(count == 2, `{count} nets of roads, not two`)
 	end)
 
+	test("worldroute: readied a little at a time it's the same net, and never spoils one in use", function()
+		local use = Route.net()
+		local rests = 0
+		Route.warm(function()
+			rests += 1
+		end)
+		assert(rests == 0 and Route.net() == use, "built again over the one in use")
+		local slow = Route._build(function()
+			rests += 1
+		end)
+		assert(rests > 100, `only {rests} rests`)
+		assert(#slow.x == #use.x and #slow.segs == #use.segs, "a different net")
+	end)
+
 	test("worldroute: from the hub there's a way to every warp, not much further than it need be", function()
 		for _, s in Hints.stops(Places, function() return true end) do
 			local stop, ferry = Route.stop(0, 110, s)

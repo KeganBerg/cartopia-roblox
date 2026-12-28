@@ -358,7 +358,9 @@ return function(test)
 	end)
 
 	test("workshop: refits pay only for new parts and renames", function()
-		local t = make()
+		local t = make({ filter = function(_, s)
+			return s
+		end })
 		local r = t.server:build(1, build())
 		t.now += 1
 		local spent = t.spent
@@ -366,6 +368,12 @@ return function(test)
 		expect(r2 and r2.uid == r.uid and r2.model == r.model, "the same car")
 		expectEq(t.spent - spent, 6000, "just the engine")
 		t.now += 1
+		local paid = t.spent
+		local none, early = t.server:build(1, build({ name = "Big Red" }), r.uid)
+		expect(none == nil, "not a second name yet")
+		expectEq(early, "name wait 58", "one new name a minute")
+		expectEq(t.spent, paid, "and nothing paid")
+		t.now += 60
 		local r3 = t.server:build(1, build({ name = "Big Red" }), r.uid)
 		expectEq(r3.spent, 2500, "a rename costs 2,500")
 		t.now += 1

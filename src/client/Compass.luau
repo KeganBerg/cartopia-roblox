@@ -27,7 +27,8 @@ function Compass.new(parent: Instance, R: number, props: { [string]: any }): (Fr
 	local at = R - math.ceil(north * 0.52) - 1
 	-- The needle ends short of the letters: half a capital's diagonal and a gap in from their middles.
 	local long = 2 * math.floor(at - north * 0.52 - 3)
-	local wide = math.max(8, math.floor(R * 0.2 + 0.5))
+	-- (Even, as the disc is: an odd one sat a pixel off its middle.)
+	local wide = math.max(8, 2 * math.floor(R * 0.1 + 0.5))
 	-- One piece, so its two ends match and it turns about its own middle: red to the north, white to
 	-- the south.
 	local split = ColorSequence.new({
@@ -42,22 +43,24 @@ function Compass.new(parent: Instance, R: number, props: { [string]: any }): (Fr
 		Ui.new("UIGradient", { Rotation = 90, Color = split }),
 	}) :: Frame
 	Ui.new("Frame", { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(wide, wide), BackgroundColor3 = RIM, ZIndex = z + 2, Parent = rose }, { Ui.round() })
-	local marks: { { g: GuiObject, at: number, r: number } } = {}
+	local marks: { { g: GuiObject, at: number, r: number, down: number } } = {}
 	for i, d in { "N", "E", "S", "W" } do
 		local size = if d == "N" then north else letter
 		local g = Ui.text({ Name = d, Text = d, TextSize = size, TextColor3 = Color3.fromHex(if d == "N" then RED else INK), AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(north + 2, north + 2), ZIndex = z + 2, Parent = rose })
 		g:SetAttribute("TitleFace", true) -- (the display face at any size, so all four match)
-		table.insert(marks, { g = g, at = (i - 1) * 90, r = at })
+		-- (Down: Roblox draws these capitals a touch above their middle, measured on Kegan's screen.)
+		table.insert(marks, { g = g, at = (i - 1) * 90, r = at, down = 0.8 })
 	end
 	for way = 45, 315, 90 do
-		local g = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = Color3.fromHex("#9e9e9e"), ZIndex = z + 1, Parent = rose }, { Ui.round() })
-		table.insert(marks, { g = g, at = way, r = at })
+		-- (Tilted: an upright one is snapped to whole pixels, and came out an oval.)
+		local g = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, Size = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.fromHex("#9e9e9e"), ZIndex = z + 1, Parent = rose }, { Ui.round() })
+		table.insert(marks, { g = g, at = way, r = at, down = 0 })
 	end
 	local function turn(way: number)
 		needle.Rotation = way
 		for _, m in marks do
 			local a = math.rad(m.at + way)
-			m.g.Position = UDim2.new(0.5, math.sin(a) * m.r, 0.5, -math.cos(a) * m.r)
+			m.g.Position = UDim2.new(0.5, math.sin(a) * m.r, 0.5, -math.cos(a) * m.r + m.down)
 		end
 	end
 	turn(0)

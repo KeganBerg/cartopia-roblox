@@ -270,9 +270,18 @@ return function(test)
 		t.now += 1
 		local n = t.server:name(1, "cart", "Hot Diggity", 3)
 		assert(n == "Hot Diggity" and t.spent == 10000, "the first name is free")
+		t.now += 20
+		local _, early = t.server:name(1, "cart", "Doggo", 3)
+		assert(early == "name wait 40", `one new name a minute, not {early}`)
+		assert(t.spent == 10000 and t.store.u_1.owned.cart.name == "Hot Diggity", "and nothing paid or changed")
 		t.now += 1
+		n = t.server:name(1, "cart", "Hot Diggity", 5)
+		assert(n == "Hot Diggity" and t.store.u_1.owned.cart.color == 5, "just a new colour saves any time")
+		t.spent = 10000
+		t.now += 60
 		local _, why = t.server:name(1, "cart", "bad word", 1)
 		assert(why == "filter", "the filter says no")
+		t.now += 60
 		t.now += 1
 		_, why = t.server:name(1, "cart", "x|y", 1)
 		assert(why == "name", "not a name")
