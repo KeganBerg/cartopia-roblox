@@ -746,7 +746,7 @@ function Hud.start()
 	-- keys' left end reached over the tracker's end (Kegan, 2026-12-15). The row stays
 	-- up in its place by the fuel bar and shrinks just enough to fit (Kegan: "I want them to fit
 	-- up here"); only on a screen too narrow for even KEYS_MIN does it drop under the tracker.
-	local KEYS_Y, KEYS_GAP, KEYS_MIN = 34, 12, 0.7
+	local KEYS_Y, KEYS_GAP, KEYS_MIN = 40, 12, 0.7
 	-- On a phone the keys draw bigger (about as big as the right column's buttons): at the HUD's
 	-- size they were 25 points, small to tap (Studio phone check 2026-12-25). The row's box keeps
 	-- its 360-wide footprint, so the top-centre stack keeps its room.
@@ -924,7 +924,7 @@ function Hud.start()
 	-- On a short screen (a small Android on its side) a full column reached up over the top-right
 	-- keys: the tiles that don't fit under them go in a second column just left of the first, top
 	-- edges level with its top tile, going down (Studio check, 2026-12-21).
-	local KEYS_BOTTOM = 10 + 34 + Ui.HUD_TILE + 8 -- the top-right keys row's foot (Right, Keys)
+	local KEYS_BOTTOM = 10 + 40 + Ui.HUD_TILE + 8 -- the top-right keys row's foot (Right, Keys)
 	local function restack()
 		table.sort(column, function(a, b)
 			return a.order < b.order
