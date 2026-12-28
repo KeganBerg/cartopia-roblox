@@ -1707,9 +1707,10 @@ end
 -- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
 -- verges, then blending into the land (cuttings into hills, embankments over dips).
 -- The avalanche gallery on Whitepine Pass (shared/SnowTown draws it): where along the pass it stands,
--- in the resort's v. The gorge's floor is banked up behind its uphill wall to its roof, so the snow
--- runs off the mountain and over it (Studio 2026-12-26: it stood alone, a gully behind it).
-Landscape.SNOW_GALLERY = { v0 = 8690, v1 = 8820, wall = Landscape.SHOULDER + 4.9, roof = 16.6, ease = 34 }
+-- in the resort's v. The snow banked behind it up to its roof is parts too, never Terrain: Roblox
+-- draws Terrain at a coarse level of detail at times, and a 17-stud bank 5 studs off the road
+-- was smeared right across it, over the cars on it (Kegan, 2026-12-28).
+Landscape.SNOW_GALLERY = { v0 = 8690, v1 = 8820 }
 local galleryLine: { number }? = nil
 -- The gallery's line: its two ends { x0, z0, x1, z1, y } (y its lower end's road), first to last.
 function Landscape.snowGallery(): { number }
@@ -1731,26 +1732,6 @@ function Landscape.snowGallery(): { number }
 	end
 	return g :: { number }
 end
--- The ground's height there with the snow banked behind the gallery (h: its height without).
-local function galleryBank(x: number, z: number, h: number): number
-	local G = Landscape.SNOW_GALLERY
-	local g = Landscape.snowGallery()
-	local dx, dz = g[3] - g[1], g[4] - g[2]
-	local len = math.sqrt(dx * dx + dz * dz)
-	dx, dz = dx / len, dz / len
-	local px, pz = x - g[1], z - g[2]
-	local t = px * dx + pz * dz
-	-- (Out from the road's middle on the uphill side, the gallery's own -x.)
-	local s = pz * dx - px * dz
-	local past = math.max(-t, t - len, 0)
-	if s < G.wall or s > 130 or past >= G.ease then
-		return h
-	end
-	local top = g[5] + G.roof + (s - G.wall) * 0.22
-	local k = smooth(G.wall, G.wall + 5, s) * (1 - smooth(0, G.ease, past))
-	return math.max(h, lerp(h, top, k))
-end
-
 function Landscape.sample(x: number, z: number): Sample
 	local d, top, kind = Landscape.road(x, z)
 	local h = natural(x, z, d)
@@ -1792,9 +1773,6 @@ function Landscape.sample(x: number, z: number): Sample
 		local k = 6
 		local soft = if math.abs(top - h) > 4 * k then math.max(top, h) else (top + h + math.sqrt((top - h) ^ 2 + k * k)) / 2
 		h = lerp(h, soft, smooth(0, 6, r))
-	end
-	if kind == Landscape.WHITEPINE and d > Landscape.SHOULDER and d < 130 and math.abs((x - z) * R2 - 8755) < 220 then
-		h = galleryBank(x, z, h)
 	end
 	-- The camps at the rim's foot (Landscape.CAMPS) on their level pads, easing into the scree
 	-- (never cut into the cliff behind).
