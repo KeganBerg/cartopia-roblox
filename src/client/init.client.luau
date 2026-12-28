@@ -301,6 +301,8 @@ require(script.HeatHaze).start()
 step("HeatHaze")
 require(script.DustFx).start()
 step("DustFx")
+require(script.SnowTracks).start()
+step("SnowTracks")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 step("OtherCars")

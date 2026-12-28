@@ -14,6 +14,7 @@ return function(test)
 		Nature.fern(out, "Fern", 10, 5, -20, 2.4, salt)
 		Nature.flowers(out, "Flower", 10, 5, -20, 2.5, salt, "#f06292", "#ffd54f")
 		Nature.drift(out, "Drift", 10, 5, -20, 10, 1.2, salt, salt)
+		Nature.print(out, "SnowPrint", 10, 5.2, -20, 1.25, salt, salt % 2 == 0)
 		return out
 	end
 

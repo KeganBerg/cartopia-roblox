@@ -181,6 +181,14 @@ function Nature.drift(out: { Piece }, n: string, x: number, y: number, z: number
 	table.insert(out, Nature.piece(n, pick(DRIFTS, salt, 61), "snow", x, y, z, long, tall / 0.105, turn, Nature.SNOW, "Snow", "near"))
 end
 
+-- A boot's print in the snow, `long` studs from heel to toe, the toe along +z turned by `turn`: the
+-- pressed sole, and the snow pushed up round it and left between its treads.
+function Nature.print(out: { Piece }, n: string, x: number, y: number, z: number, long: number, turn: number, left: boolean)
+	local name = if left then "printL" else "printR"
+	table.insert(out, Nature.piece(n, name, "sole", x, y, z, long, long, turn, "#b9c9da", "SmoothPlastic", "near"))
+	table.insert(out, Nature.piece(n .. "Rim", name, "rim", x, y, z, long, long, turn, Nature.SNOW, "Snow", "near"))
+end
+
 local TREES = { "A", "B", "C" }
 
 -- Which bare winter tree stands for an oak planted from `salt`: the model's name (Builder.build),

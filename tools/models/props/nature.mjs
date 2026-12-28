@@ -293,6 +293,38 @@ function weed(seed, count) {
   return subs
 }
 
+// A boot's print, 1 stud from heel to toe (+z) at size 1: the pressed sole, a ball and a heel with the
+// arch between, and the snow pushed up round it in a lip, with the treads' bars left standing in it.
+function print(side) {
+  const subs = { sole: new Build(), rim: new Build() }, U = [0, 1, 0], n = noise(90)
+  const flat = (b, pts) => { const i = pts.map((p) => b.v(p, U)); for (let k = 2; k < i.length; k++) b.tri(i[0], i[k], i[k - 1]) }
+  // Half its width at z, and how far its middle bends in toward the big toe.
+  const wide = (z) => { const t = Math.max(0, Math.min(1, (z + 0.12) / 0.3)); return 0.135 + 0.05 * t * t * (3 - 2 * t) - 0.012 * Math.exp(-(((z + 0.08) / 0.1) ** 2)) }
+  const half = (z) => wide(z) * Math.sqrt(Math.max(0, 1 - (z > 0.2 ? ((z - 0.2) / 0.3) ** 2.4 : z < -0.34 ? ((-0.34 - z) / 0.16) ** 2.4 : 0)))
+  const bend = (z) => side * (0.055 * Math.max(0, z) - 0.02 * Math.cos(z * 6))
+  const N = 13, zs = Array.from({ length: N }, (_, k) => -0.5 + (1 - Math.cos((k / (N - 1)) * Math.PI)) / 2)
+  const loop = [...zs.map((z) => [bend(z) + half(z), z]), ...zs.slice(1, -1).reverse().map((z) => [bend(z) - half(z), z])]
+  // (Wound so it faces up: seen from above, x right and z toward the toe.)
+  flat(subs.sole, loop.map(([x, z]) => [x, 0.006 + 0.03 * z * z, z])) // (a little hollow: a mesh can't be quite flat)
+  const M = loop.length, ring = (out, up, tip) => loop.map(([x, z], k) => {
+    const a = loop[(k + M - 1) % M], b = loop[(k + 1) % M], o = unit([b[1] - a[1], 0, a[0] - b[0]]), w = out * (1 + 0.35 * n(x * 9, out * 40, z * 9))
+    return subs.rim.v([x + o[0] * w, up * (1 + 0.4 * n(x * 7 + 3, 1, z * 7)), z + o[2] * w], [o[0] * tip, 1, o[2] * tip])
+  })
+  const rings = [ring(-0.006, 0.012, -1.2), ring(0.028, 0.05, 0), ring(0.085, -0.02, 1.2)]
+  for (let r = 1; r < 3; r++) for (let k = 0; k < M; k++) {
+    const j = (k + 1) % M
+    for (const t of [[rings[r - 1][k], rings[r - 1][j], rings[r][j]], [rings[r - 1][k], rings[r][j], rings[r][k]]]) {
+      const P = t.map((i) => subs.rim.pos.slice(i * 3, i * 3 + 3))
+      cross(sub(P[1], P[0]), sub(P[2], P[0]))[1] > 0 ? subs.rim.tri(...t) : subs.rim.tri(t[0], t[2], t[1])
+    }
+  }
+  for (const z of [0.36, 0.25, 0.14, 0.03, -0.24, -0.34]) {
+    const w = half(z) * 0.78, m = bend(z), h = 0.016
+    flat(subs.rim, [[m + w, 0.02, z - h], [m + w, 0.02, z + h], [m - w, 0.02, z + h], [m - w, 0.02, z - h]].map((p) => [p[0], p[1], p[2] + 0.03 * (1 - Math.abs(p[0] - m) / (w || 1))]))
+  }
+  return subs
+}
+
 // ---- Bare winter trees: 17.6 studs tall at size 1 (as the towns' oak, client/TownTrees) -------
 // Drawn: how many levels of limb are drawn, how many sides each has and how many joints. A far
 // tree is the same tree with its twigs left off and its limbs simpler, so one turns into the other
@@ -388,6 +420,7 @@ const kit = {
   fernA: fern(4), fernB: fern(13),
   flowerA: flowers(7, 9), flowerB: flowers(23, 7),
   weedA: weed(3, 9), weedB: weed(12, 7),
+  printL: print(-1), printR: print(1),
   treeA: tree(6, FULL), treeB: tree(19, { ...FULL, reach: 0.85 }), treeC: tree(35, { ...FULL, reach: 1.2 }),
   farA: tree(6, FAR), farB: tree(19, { ...FAR, reach: 0.85 }), farC: tree(35, { ...FAR, reach: 1.2 }),
 }
