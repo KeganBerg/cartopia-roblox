@@ -49,6 +49,18 @@ local PackOpen = require(Client.Popups.PackOpen)
 local RollShow = require(Client.Popups.RollShow)
 local start = os.clock()
 print("ROLLRATE ready")
+-- (Someone may be looking at this window: it says what it is. Stand-in pictures were once taken for the design.)
+do
+	local g = Instance.new("ScreenGui")
+	g.Name, g.DisplayOrder, g.IgnoreGuiInset, g.ResetOnSpawn = "SpeedTest", 1000, true, false
+	local l = Instance.new("TextLabel")
+	l.Size, l.Position, l.AnchorPoint = UDim2.new(0, 560, 0, 34), UDim2.new(0.5, 0, 1, -8), Vector2.new(0.5, 1)
+	l.BackgroundColor3, l.BackgroundTransparency, l.TextColor3 = Color3.new(0, 0, 0), 0.25, Color3.new(1, 1, 1)
+	l.Font, l.TextSize = Enum.Font.LuckiestGuy, 20
+	l.Text = "Speed test only, the garage uses stand-in art"
+	l.Parent = g
+	g.Parent = player.PlayerGui
+end
 task.wait(45)
 for pass = 1, PASSES do
 	for _, device in { "high", "phone" } do
