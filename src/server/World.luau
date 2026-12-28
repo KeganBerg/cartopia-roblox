@@ -823,6 +823,8 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		label.TextScaled = true
 		label.Font = Enum.Font.LuckiestGuy
 		label.TextColor3 = Color3.fromHex("#2e7d32")
+		SignText.sides(label)
+		SignText.mark(label, "LuckiestGuy")
 		label.Parent = surface
 		m.Parent = plots
 	end
@@ -948,6 +950,7 @@ function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?
 	label.TextScaled = true
 	label.Font = Enum.Font.LuckiestGuy
 	label.TextColor3 = Color3.new(1, 1, 1)
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = sign
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)

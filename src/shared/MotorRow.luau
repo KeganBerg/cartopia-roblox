@@ -262,6 +262,8 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		t.TextColor3 = color
 		t.TextStrokeColor3 = Color3.fromHex("#0b1430")
 		t.TextStrokeTransparency = 0.2
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 		return s
 	end
@@ -445,7 +447,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 					s.CFrame = s.CFrame * CFrame.Angles(0, math.pi, 0)
 				end
 			end
-			local rows = { { "🚗 SHOWROOM", Color3.fromHex("#e8323c") }, { "🫧 CAR WASH", TEAL }, { "🎨 PAINT SHOP", Color3.fromHex("#ff7a1a") } }
+			local rows = { { "🚗 SHOWROOM", Color3.fromHex("#e8323c") }, { "💧 CAR WASH", TEAL }, { "🎨 PAINT SHOP", Color3.fromHex("#ff7a1a") } }
 			for k, r in rows do
 				for _, back in { false, true } do
 					local s = sign(lot, "PylonRow", 18, 2.6, x, LT + 24.2 - k * 3.2, z + (if back then 0.6 else -0.6), r[2], r[1], WHITE)
@@ -662,9 +664,9 @@ function MotorRow.build(parent: Instance, season: string?): Model
 				box(s, "Flap", Vector3.new(1.8, 7, 0.2), X + i * 2.2, T + 14.2, z, ({ BLUE, PINK, AQUA })[(i + 6) % 3 + 1], { Material = M.Fabric, CanCollide = false, Transparency = 0.15 })
 			end
 		end
-		framed(s, "Name", 28, 6, X, T + 26, Z0 - 2, TEAL_DARK, "🫧 BUBBLE BAY 🫧", WHITE, PINK)
+		framed(s, "Name", 28, 6, X, T + 26, Z0 - 2, TEAL_DARK, "💧 BUBBLE BAY 💧", WHITE, PINK)
 		-- What it is, in big letters over the way in.
-		sign(s, "What", 24, 3.6, X, T + 15.4, Z0 - 3.4, NAVY_DARK, "🫧 CAR WASH 🫧", GOLD).CanCollide = false
+		sign(s, "What", 24, 3.6, X, T + 15.4, Z0 - 3.4, NAVY_DARK, "💧 CAR WASH 💧", GOLD).CanCollide = false
 		-- The brushes: three pairs standing either side of the lane, two lying across over it.
 		for i, z in { -48, -28, -8 } do
 			for _, sx in { -1, 1 } do
@@ -893,7 +895,7 @@ function MotorRow.build(parent: Instance, season: string?): Model
 			drum(d, "SignFoot", 2.4, 0.8, px, T, pz, NAVY_DARK, { Material = M.Metal })
 			box(d, "SignPost", Vector3.new(0.8, 16, 0.8), px, T + 8, pz, WHITE, { Material = M.Metal })
 			ball(d, "SignTop", 1.4, px, T + 16.4, pz, GOLD, { Material = M.Metal })
-			sign(d, "Arrow", 11, 2.2, px - 3, T + 14, pz - 0.6, NAVY, "◀ CAR WASH 🫧", WHITE)
+			sign(d, "Arrow", 11, 2.2, px - 3, T + 14, pz - 0.6, NAVY, "◀ CAR WASH 💧", WHITE)
 			sign(d, "Arrow", 11, 2.2, px, T + 11.2, pz - 0.6, Color3.fromHex("#e8323c"), "▲ SHOWROOM 🚗", WHITE)
 			sign(d, "Arrow", 11, 2.2, px + 3, T + 8.4, pz - 0.6, ORANGE, "PAINT SHOP 🎨 ▶", WHITE)
 		end

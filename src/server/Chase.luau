@@ -497,7 +497,7 @@ local function showTitle(player: Player, idx: number, cop: boolean?)
 		g.Name = "ChaseTitle"
 		-- Size, height and distance come from HeadTitles.stack below.
 		g.LightInfluence = 0
-		local label = Instance.new("TextLabel")
+		local label = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 		label.Name = "Text"
 		label.Text = ""
 		label.BackgroundTransparency = 1
@@ -614,6 +614,8 @@ function Server.buildSign(parent: Instance): BasePart?
 		top.TextColor3 = Color3.new(1, 1, 1)
 		top.TextStrokeTransparency = 0.4
 		top.Text = "🚓 POLICE WANTED"
+		local SignText = require(Shared:WaitForChild("SignText")) :: any
+		SignText.mark(top, "LuckiestGuy")
 		top.Parent = pg
 		local sub = Instance.new("TextLabel")
 		sub.Name = "Sub"
@@ -670,6 +672,8 @@ local function drawBoard(board: BasePart, rows: { { id: number, name: string, se
 		title.TextStrokeTransparency = 0
 		title.TextStrokeColor3 = Color3.fromHex("#2a1600")
 		title.Text = "MOST WANTED"
+		local SignText = require(Shared:WaitForChild("SignText")) :: any
+		SignText.mark(title, "LuckiestGuy")
 		title.Parent = g
 		local sub = Instance.new("TextLabel")
 		sub.Name = "Sub"

@@ -12,6 +12,7 @@
 -- puts on the road: prize crates, obstacles, dropped hazards and the effects on each kart.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SignText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignText")) :: any
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local ModelShelf = require(script.Parent.ModelShelf)
@@ -223,6 +224,12 @@ local function sign(p: BasePart, text: string, fg: string, bg: string, face: Enu
 	l.Text = text
 	l.TextScaled = true
 	l.Font = Enum.Font.LuckiestGuy
+	-- (A clear margin round the words, room for the shift to the middle: shared/SignText.)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+	pad.Parent = l
+	SignText.mark(l, "LuckiestGuy")
 	l.Parent = g
 	g.Parent = p
 end
@@ -406,6 +413,12 @@ local function barrier(into: Instance, t: any, o: number, wall: Color3, cap: Col
 			l.Text = ADS[c]
 			l.TextScaled = true
 			l.Font = Enum.Font.LuckiestGuy
+			-- (A clear margin round the words, room for the shift to the middle: shared/SignText.)
+			local pad = Instance.new("UIPadding")
+			pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+			pad.Parent = l
+			SignText.mark(l, "LuckiestGuy")
 			l.Parent = g
 		end
 		g.Parent = p

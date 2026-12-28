@@ -25,6 +25,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local ModelShelf = require(script.Parent.ModelShelf)
 local Cave = require(Shared:WaitForChild("IceCave")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
@@ -127,6 +128,8 @@ local function make(p: any): BasePart
 			stroke.Color = Color3.fromHex("#0d1b2a")
 			stroke.Parent = label
 		end
+		SignText.sides(label)
+		SignText.mark(label)
 		label.Parent = gui
 		gui.Parent = part
 	end
