@@ -203,8 +203,12 @@ function Escape.bay(i: number, lit: boolean): Out
 			end
 		end
 		-- (Three pools run together, so no puddle's a plain round one.)
-		local pu, pv, pr = (hash(i, 11) - 0.5) * 13, (hash(i, 12) - 0.5) * 13, 1.5 + 1.5 * hash(i, 13)
-		for k = 0, 2 do
+		local pu, pv, pr = (if hash(i, 11) < 0.5 then -1 else 1) * (2.4 + 5 * hash(i, 16)), (hash(i, 12) - 0.5) * 13, 2.1 + 1.1 * hash(i, 13)
+		local taken = false -- (none where something's come down on the road: it would lie under it)
+		for _, q in Escape.BLOCKS do
+			taken = taken or math.abs(q.s - s) < Escape.STEP
+		end
+		for k = 0, if taken then -1 else 2 do
 			local an = hash(i, 14) * 6 + k * 2.3
 			local far = if k == 0 then 0 else pr * (0.8 + 0.4 * hash(i, 15 + k))
 			local p = box(out, "RisePuddle", "Egg", pu + math.sin(an) * far, 0.055 + k * 0.012, pv + math.cos(an) * far, pr * (2 - k * 0.4), 0.1, pr * (3 - k * 0.5), "#2b434b", "SmoothPlastic", { lod = "near", t = 0.25 })
