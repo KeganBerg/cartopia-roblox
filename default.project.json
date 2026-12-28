@@ -65,7 +65,11 @@
       "SurfMetal": { "$path": "src/materials/SurfMetal.model.json" },
       "SurfFabric": { "$path": "src/materials/SurfFabric.model.json" },
       "SurfLeaves": { "$path": "src/materials/SurfLeaves.model.json" },
-      "SurfShingles": { "$path": "src/materials/SurfShingles.model.json" }
+      "SurfShingles": { "$path": "src/materials/SurfShingles.model.json" },
+      "SurfCobblestone": { "$path": "src/materials/SurfCobblestone.model.json" },
+      "SurfPavement": { "$path": "src/materials/SurfPavement.model.json" },
+      "SurfPlaster": { "$path": "src/materials/SurfPlaster.model.json" },
+      "SurfTrim": { "$path": "src/materials/SurfTrim.model.json" }
     },
     "HttpService": {
       "$className": "HttpService",
