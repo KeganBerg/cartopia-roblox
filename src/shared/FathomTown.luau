@@ -730,7 +730,16 @@ function Town.spots(): { Spot }
 				local p = box(out, "CaveRock", "Block", math.sin(an) * 22, math.cos(an) * 20 - 1, 4 + 3 * hash(i, k), 14, 13, 18, F.pick(F.ROCKS, i + 30, k), "Slate", { lod = "both", solid = true })
 				p.rz, p.ry = -an, (hash(i, k + 8) - 0.5) * 0.5
 			end
-			box(out, "CaveDark", "Block", 0, 8, 13, 40, 24, 2, "#061419", "SmoothPlastic", { lod = "both", solid = true })
+			box(out, "CaveDark", "Block", 0, 6, 13, 36, 22, 2, "#061419", "SmoothPlastic", { lod = "both", solid = true })
+			-- The hill of rock it goes into, so it's as solid from the side and the back.
+			box(out, "CaveMound", "Egg", 0, 2, 27, 58, 48, 26, F.pick(F.ROCKS, i + 30, 20), "Slate", { lod = "both", solid = true })
+			for k = 0, 10 do
+				local an = -1.7 + k * 0.34
+				local r = 21 + 3 * hash(i, k + 20)
+				local s = 13 + 6 * hash(i, k + 31)
+				local p = box(out, "CaveMound", "Egg", math.sin(an) * r, math.max(0, math.cos(an) * r - 3), 17 + 9 * hash(i, k + 42), s * 1.3, s, s * 1.5, F.pick(F.ROCKS, i + 30, k + 21), "Slate", { lod = "both" })
+				p.ry, p.rz = hash(i, k + 53) * 3, -an * 0.7
+			end
 			F.reef(out, -20, 0, -7, 1700 + i, 4, 3, 1.2)
 			F.reef(out, 20, 0, -7, 1710 + i, 4, 3, 1.2)
 			-- (Its name on two posts out in front, by the way in.)

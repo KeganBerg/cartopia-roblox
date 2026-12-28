@@ -159,7 +159,7 @@ end
 
 Escape.STEP = 24
 Escape.COUNT = math.ceil((Escape.LENGTH + 24) / Escape.STEP)
-local TILE, DADO, WALL = "#cfd8ce", "#2f6a70", "#3a474c"
+local TILE, DADO, WALL = "#8d9c97", "#2f6a70", "#3a474c"
 -- Length i (from 0) of the tunnel, in a frame at its middle, its v running back down it (nose to
 -- -v): client/FathomEscape puts them up as they're come to. lit: once it's a dry road again.
 function Escape.bay(i: number, lit: boolean): Out
@@ -176,7 +176,7 @@ function Escape.bay(i: number, lit: boolean): Out
 		box(out, "RiseWall", "Block", e * (H + 0.7 + e2), T / 2, 0, 1.4, T + 0.4, L, TILE, "CeramicTiles", { lod = "both", solid = true })
 		box(out, "RiseDado", "Block", e * (H - 0.05 + e2), 3, 0, 0.3, 4.4, L, DADO, "CeramicTiles", { lod = "both" })
 		box(out, "RiseBand", "Block", e * (H - 0.08 + e2), 5.5, 0, 0.36, 0.5, L, F.BRASS, "Metal", { lod = "both" })
-		local p = box(out, "RiseHaunch", "Block", e * (H - 1.5 + e2), T - 1.2, 0, 5.6, 0.8, L, "#aebab4", "CeramicTiles", { lod = "both" })
+		local p = box(out, "RiseHaunch", "Block", e * (H - 1.5 + e2), T - 1.2, 0, 5.6, 0.8, L, "#76847f", "CeramicTiles", { lod = "both" })
 		p.rz = -e * PI / 4
 		rod(out, "RisePipe", { e * (H - 0.7), 11.6, -L / 2 }, { e * (H - 0.7), 11.6, L / 2 }, 0.7, F.VERDIGRIS, "Metal", { lod = "both" })
 		box(out, "RiseClip", "Block", e * (H - 0.5), 11.6, 0, 1, 1.1, 0.5, F.BRASS_DARK, "Metal", { lod = "near" })
@@ -192,7 +192,7 @@ function Escape.bay(i: number, lit: boolean): Out
 	local on = lit or i % 2 == 0
 	local col = if lit then F.WARM else "#ff9a3c"
 	box(out, "RiseLampCase", "Block", 0, T - 0.1, 0, 1.8, 0.6, 7, "#5f6f72", "Metal", { lod = "both" })
-	box(out, "RiseLamp", "Block", 0, T - 0.5, 0, 1.2, 0.3, 6.2, if on then col else "#3f4a4c", if on then "Neon" else "SmoothPlastic", { lod = "both", light = if on then { range = 38, brightness = 1.5, colour = col } else nil })
+	box(out, "RiseLamp", "Block", 0, T - 0.5, 0, 1.2, 0.3, 6.2, if on then col else "#3f4a4c", if on then "Neon" else "SmoothPlastic", { lod = "both", light = if on then { range = 34, brightness = if lit then 0.8 else 1, colour = col } else nil })
 	box(out, "RiseDash", "Block", 0, 0.04, 0, 0.6, 0.1, 8, "#e6ecea", "SmoothPlastic", { lod = "both" })
 	if not lit then
 		-- Water down the walls and over the road.
@@ -202,7 +202,14 @@ function Escape.bay(i: number, lit: boolean): Out
 				box(out, "RiseSeep", "Block", e * (H - 0.3), 6, (hash(i, k + 7) - 0.5) * 18, 0.14, 12, 0.35 + 0.5 * hash(i, k + 9), "#bfeef6", "SmoothPlastic", { lod = "near", t = 0.5 })
 			end
 		end
-		F.disc(out, "RisePuddle", (hash(i, 11) - 0.5) * 14, (hash(i, 12) - 0.5) * 14, 2 + 2.6 * hash(i, 13), 0.05, 0.1, "#2b434b", "SmoothPlastic", { solid = false, lod = "near", t = 0.35 })
+		-- (Three pools run together, so no puddle's a plain round one.)
+		local pu, pv, pr = (hash(i, 11) - 0.5) * 13, (hash(i, 12) - 0.5) * 13, 1.5 + 1.5 * hash(i, 13)
+		for k = 0, 2 do
+			local an = hash(i, 14) * 6 + k * 2.3
+			local far = if k == 0 then 0 else pr * (0.8 + 0.4 * hash(i, 15 + k))
+			local p = box(out, "RisePuddle", "Egg", pu + math.sin(an) * far, 0.055 + k * 0.012, pv + math.cos(an) * far, pr * (2 - k * 0.4), 0.1, pr * (3 - k * 0.5), "#2b434b", "SmoothPlastic", { lod = "near", t = 0.25 })
+			p.ry = an * 0.5
+		end
 	end
 	return out
 end
