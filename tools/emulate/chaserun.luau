@@ -1,0 +1,248 @@
+--!nocheck
+-- Runs police chases (client/Police, client/PoliceOfficers) on Velora's streets with a pretend
+-- player, and checks how they play out: how long before someone who sits still, walks or sprints is
+-- busted, that driving off or sprinting empties the bar, and how long a drive round the blocks
+-- takes to lose them. Buildings (every block) stop the police seeing and running through them.
+--   lune run tools/emulate/chaserun.luau build/place.rbxl [seeds]
+--   ONLY=blocks runs just the chases with that in their name; TRACE=1 prints each police car's second
+--   SHOT=car|foot also writes build/chaserun.json (an officer who's got to the player) and prints
+--   its camera, for tools/emulate/render.mjs
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
+local Emu = require("./roblox")
+pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
+	local at = cam.CFrame:PointToObjectSpace(p)
+	return Vector3.new(0, 0, -at.Z), at.Z < 0
+end)
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+require("./faces")(emu)
+local SEEDS = tonumber(process.args[2] or "4")
+local game = emu.game
+local RS = game:GetService("ReplicatedStorage")
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Builder = emu.require(RS.Shared.Models.Builder)
+local Chase = emu.require(RS.Shared.Chase)
+local CityStreets = emu.require(RS.Shared.CityStreets)
+local d = CityStreets.MERIDIAN
+
+-- Whether world (x, z) is in a block's building: well off every street.
+local WALK = 16 -- sidewalk
+local function solid(x, z)
+	local lx, lz = CityStreets.toLocal(d, x, z)
+	local sx, sz = Chase.toStreet(d, lx, lz)
+	return math.abs(sx - lx) + math.abs(sz - lz) > WALK
+end
+roblox.implementMethod("Workspace", "Raycast", function(_, from, dir)
+	if dir.Y < -5 then
+		return { Position = Vector3.new(from.X, d.y, from.Z), Instance = game.Workspace }
+	end
+	local n = math.max(1, math.ceil(Vector3.new(dir.X, 0, dir.Z).Magnitude / 6))
+	for i = 1, n do
+		local q = from + dir * (i / n)
+		if solid(q.X, q.Z) then
+			return { Position = q, Instance = game.Workspace }
+		end
+	end
+	return nil
+end)
+local player = game:GetService("Players").LocalPlayer
+if not player then
+	player = Instance.new("Player")
+	game:GetService("Players").LocalPlayer = player
+end
+Emu.fakeMeshPacks(emu)
+Builder.loadMeshes(1)
+local Police = emu.require(Client.Police)
+local now = 1000
+Police._clock = function()
+	return now
+end
+-- (Just what Police reads of the player's root.)
+local root = { Position = Vector3.zero, CFrame = CFrame.new(), AssemblyLinearVelocity = Vector3.zero }
+local function put(cf)
+	root.CFrame, root.Position = cf, cf.Position
+end
+local driving = true
+Police._where = function()
+	return root, driving
+end
+local cam = game.Workspace.CurrentCamera or Instance.new("Camera")
+game.Workspace.CurrentCamera = cam
+local DT = 1 / 20
+local TOP = 80 -- (Police's own guess when there's no engine to ask)
+
+-- A block's four corners, driven round (or run round) from its first.
+local function go(pos, to, speed)
+	local v = Vector3.new(to.X - pos.X, 0, to.Z - pos.Z)
+	if v.Magnitude < 1 then
+		return pos, Vector3.zero, true
+	end
+	local dir = v.Unit
+	local step = math.min(speed * DT, v.Magnitude)
+	return pos + dir * step, dir * speed, v.Magnitude <= speed * DT
+end
+
+local function corner(i, j)
+	local x, z = CityStreets.toWorld(d, d.xs[i], d.zs[j])
+	return Vector3.new(x, d.y + 3, z)
+end
+
+-- One chase: `act(t, pos, held)` returns the next position and velocity.
+local function chase(stars, secs, begin, onFoot, act)
+	Police._setStars(0, true)
+	for _ = 1, 3 do -- (last one's cars put away: off the city)
+		driving = true
+		put(CFrame.new(0, -500, 0))
+		now += 400
+		Police._step(DT)
+	end
+	Police.state().result = nil
+	table.clear(Police._cops)
+	driving = not onFoot
+	local pos = begin
+	put(CFrame.new(pos))
+	root.AssemblyLinearVelocity = Vector3.zero
+	local vel = Vector3.zero
+	-- A patrol car 60 studs up the street sees it.
+	for _ = 1, 2 do
+		cam.CFrame = CFrame.lookAt(pos + Vector3.new(0, 15, 30), pos)
+		Police._step(DT)
+	end
+	local c = Police._cops[1]
+	assert(c, "no patrol car")
+	c.x, c.z = pos.X, pos.Z
+	local lx, lz = CityStreets.toLocal(d, pos.X, pos.Z)
+	c.x, c.z = CityStreets.toWorld(d, lx, lz - 60)
+	Police._setStars(stars, true)
+	local t0, t, peak, firstHeld = now, 0, 0, nil
+	while t < secs do
+		now += DT
+		t = now - t0
+		pos, vel = act(t, pos)
+		root.AssemblyLinearVelocity = vel
+		put(if vel.Magnitude > 0.1 then CFrame.lookAt(pos, pos + vel) else CFrame.new(pos))
+		cam.CFrame = CFrame.lookAt(pos - (if vel.Magnitude > 1 then vel.Unit else Vector3.zAxis) * 28 + Vector3.new(0, 12, 0), pos)
+		Police._step(DT)
+		local s = Police.state()
+		if process.env.TRACE and math.floor(t * 20 + 0.5) % 20 == 0 then for _, c in Police._cops do print(string.format("t%.1f dist %.0f speed %.0f seen %s officer %s bust %.2f losing %.2f", t, math.sqrt((c.x - pos.X) ^ 2 + (c.z - pos.Z) ^ 2), c.speed, tostring(c.seen), if c.officer then string.format("%.1f stuck %.1f y %.1f back %s", math.sqrt((c.officer.x - pos.X) ^ 2 + (c.officer.z - pos.Z) ^ 2), c.officer.stuck, c.officer.y - pos.Y, tostring(c.officer.back)) else "-", s.bust, s.losing)) end end
+		peak = math.max(peak, s.bust)
+		if s.bust > 0 and not firstHeld then
+			firstHeld = t
+		end
+		if s.stars == 0 then
+			return if s.result then "busted" else "escaped", t, peak, firstHeld
+		end
+	end
+	return "still chased", t, peak, firstHeld
+end
+
+local bad = 0
+local ONLY = process.env.ONLY
+local function report(name, stars, secs, begin, onFoot, make, ok)
+	if ONLY and not string.find(name, ONLY, 1, true) then
+		return
+	end
+	local line = {}
+	for seed = 1, SEEDS do
+		math.randomseed(seed * 77)
+		local how, t, peak, first = chase(stars, secs, begin, onFoot, make())
+		table.insert(line, string.format("%s %.1fs (bar %.0f%%%s)", how, t, peak * 100, if first then string.format(" from %.1fs", first) else ""))
+		if not ok(how, t, peak) then
+			bad += 1
+			line[#line] ..= " BAD"
+		end
+	end
+	print(`{name}, {stars} star{if stars > 1 then "s" else ""}: {table.concat(line, " | ")}`)
+end
+
+local mid = corner(9, 4):Lerp(corner(9, 5), 0.5)
+local function still()
+	return function(_, pos)
+		return pos, Vector3.zero
+	end
+end
+local function round(speed, wait)
+	return function()
+		local way = { { 9, 5 }, { 10, 5 }, { 10, 6 }, { 11, 6 }, { 11, 7 }, { 12, 7 }, { 12, 8 }, { 13, 8 }, { 13, 9 }, { 12, 9 }, { 12, 8 }, { 11, 8 }, { 11, 7 }, { 10, 7 }, { 10, 8 }, { 9, 8 }, { 9, 9 }, { 8, 9 }, { 8, 8 }, { 7, 8 }, { 7, 9 }, { 6, 9 }, { 6, 8 }, { 5, 8 }, { 5, 6 }, { 4, 6 }, { 4, 5 }, { 3, 5 }, { 3, 3 }, { 5, 3 }, { 5, 2 }, { 7, 2 }, { 7, 4 }, { 8, 4 }, { 8, 6 }, { 9, 6 } }
+		local k = 1
+		return function(t, pos)
+			if t < (wait or 0) or not way[k] then
+				return pos, Vector3.zero
+			end
+			local w = way[k]
+			local p, v, there = go(pos, corner(math.min(w[1], #d.xs), math.min(w[2], #d.zs)), speed)
+			if there then
+				k += 1
+			end
+			return p, v
+		end
+	end
+end
+-- Sits until the bar's half full, then goes.
+local function late(speed)
+	return function()
+		local drive = round(speed)()
+		local going = false
+		return function(t, pos)
+			going = going or Police.state().bust > 0.5
+			if not going then
+				return pos, Vector3.zero
+			end
+			return drive(t, pos)
+		end
+	end
+end
+for _, stars in { 1, 3, 5 } do
+	report("sat in the car", stars, 60, mid, false, still, function(how, t)
+		return how == "busted" and t > 8 and t < 25
+	end)
+	report("stood on foot", stars, 60, mid, true, still, function(how, t)
+		return how == "busted" and t > 7 and t < 25
+	end)
+	report("walking off", stars, 60, mid, true, round(16), function(how, t)
+		return how ~= "busted" or t > 8
+	end)
+	report("sprinting", stars, 40, mid, true, round(26), function(how, _, peak)
+		return how ~= "busted" and peak < 0.5
+	end)
+	report("drives off at half a bar", stars, 14, mid, false, late(70), function(how, _, peak)
+		return how ~= "busted" and peak < 0.75
+	end)
+	report("sprints off at half a bar", stars, 14, mid, true, late(26), function(how, _, peak)
+		return how ~= "busted"
+	end)
+	-- (At top speed, and boosting now and then.)
+	for _, v in { 74, 105 } do
+		report(`drives round the blocks at {v}`, stars, 150, mid, false, round(v), function(how, t)
+			return t > (if Chase.loseTime then Chase.loseTime(stars) else 0)
+		end)
+	end
+end
+if process.env.SHOT then
+	local Gui = require("./gui")
+	chase(1, 8.5, mid, process.env.SHOT == "foot", still())
+	local c = Police._cops[1]
+	local o = c.officer
+	assert(o, "no officer out")
+	local parts = {}
+	for _, x in game.Workspace.PoliceChase:GetDescendants() do
+		if x:IsA("BasePart") and x.Transparency < 1 and x.CFrame.Position.Y > -100 then
+			table.insert(parts, Gui.partOf(x))
+		end
+	end
+	local road = Instance.new("Part")
+	road.Size = Vector3.new(400, 1, 400)
+	road.CFrame = CFrame.new(o.x, d.y - 0.5, o.z)
+	road.Color = roblox.Color3.fromHex("#5a5f66")
+	table.insert(parts, Gui.partOf(road))
+	fs.writeFile("build/chaserun.json", serde.encode("json", { parts = parts }))
+	local fx, fz = math.sin(o.a), math.cos(o.a)
+	print("camera", serde.encode("json", { from = { o.x + fx * 13 + fz * 9, d.y + 6.5, o.z + fz * 13 - fx * 9 }, at = { o.x, d.y + 3, o.z }, fov = 50, far = 2000 }))
+end
+if bad > 0 then
+	error(`{bad} chases went wrong`, 0)
+end
+print("chases ok")

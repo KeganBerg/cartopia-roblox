@@ -4,9 +4,11 @@
 -- crime one sees (ramming a city car or a police car, knocking someone over, a red light, flying
 -- past a police car) makes the player WANTED. The police then chase them: more cars and harder
 -- tricks the more stars (PIT bumps, roadblocks, spike strips, the helicopter's spotlight). Out of
--- every police car's sight for a while, or tucked into a multi-storey car park with none close, and
--- they've ESCAPED: server/Chase pays the bounty. Caught slow beside a police car, or out of the
--- car next to one: BUSTED, the bounty's gone (nothing else).
+-- every police car's sight they only know where they last saw the player, and search the streets
+-- round there. Unseen for a while, or tucked into a multi-storey car park with none close, and
+-- they've ESCAPED: server/Chase pays the bounty. Stopped, or out of the car and running, and the
+-- police pull up and an officer gets out after them (client/PoliceOfficers): held by one until the
+-- bar fills, BUSTED, the bounty's gone (nothing else). Driving off or outrunning them empties it.
 --
 -- The police cars drive themselves here (they aren't the traffic's): along the streets the way
 -- shared/Chase.route finds, straight at the player when they can see them, kept between the kerbs
@@ -35,6 +37,7 @@ local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local RaceLock = require(script.Parent:WaitForChild("RaceLock")) :: any
 local Prefs = require(script.Parent:WaitForChild("Prefs")) :: any
 local Wanted = require(script.Parent:WaitForChild("Wanted")) :: any
+local Officers = require(script.Parent:WaitForChild("PoliceOfficers")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 
 local Police = {}
@@ -77,6 +80,8 @@ export type Cop = {
 	siren: number,
 	seen: boolean,
 	hitAt: number,
+	officer: any, -- its officer, out of the car (client/PoliceOfficers), or nil: at the wheel
+	look: { number }?, -- where it's searching (world), the player out of sight
 }
 
 type Block = { kind: "block" | "spike", parts: { Instance }, cops: { Cop }, x: number, z: number, ax: number, az: number, len: number, age: number, done: boolean }
@@ -88,6 +93,7 @@ export type State = {
 	losing: number,
 	hiding: number,
 	bust: number,
+	foot: boolean, -- the bust bar's for someone on foot
 	-- A player cop's BUSTED bar on you (server/Chase judges those; 0..1).
 	copBust: number,
 	-- A result to show (client/Popups/Chase clears it): "busted" with the bounty lost.
@@ -104,8 +110,12 @@ local blocks: { Block } = {}
 local heli: { model: Model, rotor: BasePart, tail: BasePart, beam: Beam?, ring: BasePart, x: number, z: number, y: number, spin: number }? = nil
 local district: any = nil
 
-local state: State = { stars = 0, bounty = 0, losing = 0, hiding = 0, bust = 0, copBust = 0, result = nil, since = 0, cops = 0 }
+local state: State = { stars = 0, bounty = 0, losing = 0, hiding = 0, bust = 0, foot = false, copBust = 0, result = nil, since = 0, cops = 0 }
 local unseen = 0 -- seconds out of every police car's sight
+-- Where any of the police last saw the player, and the way they were going: out of sight, the
+-- police know no more than this.
+local lastX, lastZ, lastVX, lastVZ = 0, 0, 0, 0
+local slowFor = 0 -- seconds the player's been nearly stopped, or on foot
 local starClock = 0 -- seconds of chase (seen) toward the next star
 local lastCrime = -math.huge
 local lastEscape = -math.huge
@@ -357,10 +367,17 @@ local function newCop(): Cop?
 		siren = 0,
 		seen = false,
 		hitAt = -math.huge,
+		officer = nil,
+		look = nil,
 	}
 end
 
 local function park(c: Cop)
+	if c.officer then
+		Officers.away(c.officer)
+		c.officer = nil
+	end
+	c.look = nil
 	c.model:PivotTo(HIDDEN)
 	lights(c, false, false)
 	c.route = {}
@@ -471,7 +488,7 @@ local function drive(d: any, c: Cop, gx: number, gz: number, top: number, dt: nu
 	gx, gz = carrot(d, c, gx, gz)
 	local want = math.atan2(gx - c.x, gz - c.z)
 	local diff = wrap(want - c.a)
-	local rate = 3.2 - math.clamp(c.speed / 120, 0, 1) * 1.4
+	local rate = (3.2 - math.clamp(c.speed / 120, 0, 1) * 1.4) * math.clamp(c.speed / 12, 0.2, 1)
 	c.a = wrap(c.a + math.clamp(diff, -rate * dt, rate * dt))
 	local t = top * math.clamp(1 - math.abs(diff) / math.pi * 1.4, 0.3, 1)
 	c.speed += math.clamp(t - c.speed, -90 * dt, 48 * dt)
@@ -489,6 +506,43 @@ local function drive(d: any, c: Cop, gx: number, gz: number, top: number, dt: nu
 		nx, nz = CityStreets.toWorld(d, sx, sz)
 	end
 	c.x, c.z = nx, nz
+end
+
+-- One police car's frame pulling up where it is (its officer's out, or about to be).
+local function brake(c: Cop, dt: number)
+	c.speed = math.max(0, c.speed - 90 * dt)
+	c.x += (math.sin(c.a) * c.speed + c.pushX) * dt
+	c.z += (math.cos(c.a) * c.speed + c.pushZ) * dt
+	local k = math.exp(-3 * dt)
+	c.pushX *= k
+	c.pushZ *= k
+	if district then
+		local lx, lz = CityStreets.toLocal(district, c.x, c.z)
+		c.x, c.z = CityStreets.toWorld(district, Chase.toStreet(district, lx, lz))
+	end
+end
+
+-- Where a police car looks for a player none of them can see: where they were last seen first
+-- (on a little the way they were going), then the crossings round there, further out as it goes on.
+local function searchSpot(d: any, c: Cop, first: boolean): { number }
+	local cx, cz = lastX + lastVX * 1.5, lastZ + lastVZ * 1.5
+	if first then
+		return { cx, cz }
+	end
+	local lx, lz = CityStreets.toLocal(d, cx, cz)
+	local reach = 180 + unseen * 14
+	local near: { { number } } = {}
+	for _, xi in d.xs do
+		for _, zj in d.zs do
+			if (xi - lx) ^ 2 + (zj - lz) ^ 2 < reach * reach then
+				local wx, wz = CityStreets.toWorld(d, xi, zj)
+				if (wx - c.x) ^ 2 + (wz - c.z) ^ 2 > 50 * 50 then
+					table.insert(near, { wx, wz })
+				end
+			end
+		end
+	end
+	return if #near > 0 then near[math.random(1, #near)] else { cx, cz }
 end
 
 local function draw(c: Cop, y: number, eye: Vector3, dt: number)
@@ -781,6 +835,12 @@ local function setStars(n: number, quiet: boolean?)
 	state.bounty = bountyOf(n)
 	if was == 0 and n > 0 then
 		state.since = clockNow()
+		-- (Whoever saw the crime tells the rest where.)
+		local root = where()
+		if root then
+			lastX, lastZ, lastVX, lastVZ = root.Position.X, root.Position.Z, 0, 0
+		end
+		unseen, slowFor = 0, 0
 		if not quiet then
 			send("start")
 			for i = 2, n do
@@ -815,7 +875,7 @@ local function endChase(kind: "escape" | "busted" | "stop", quiet: boolean?)
 	end
 	state.stars, state.bounty = 0, 0
 	state.losing, state.hiding, state.bust, state.copBust = 0, 0, 0, 0
-	unseen, starClock = 0, 0
+	unseen, starClock, slowFor = 0, 0, 0
 	if kind == "busted" and not wasForced then
 		state.result = { kind = "busted", stars = stars, bounty = bounty }
 		pcall(CarDrive.setSpeed, 0)
@@ -824,7 +884,10 @@ local function endChase(kind: "escape" | "busted" | "stop", quiet: boolean?)
 	-- roadblocks, strips and the helicopter go at once if out of sight, else when they are.
 	for _, c in cops do
 		c.mode = "patrol"
-		c.route, c.goal = {}, nil
+		c.route, c.goal, c.look = {}, nil, nil
+		if c.officer then
+			c.officer.back = true
+		end
 	end
 	for _, b in blocks do
 		b.done = true
@@ -1039,12 +1102,17 @@ local function step(dt: number)
 			chasing += 1
 		end
 	end
-	if #cops < wantN then
+	-- (None join while the police are searching: they'd turn up right on top of the player.)
+	if #cops < wantN and (state.stars == 0 or unseen < 1 or #cops == 0) then
 		addCop(d, p, look, if state.stars > 0 then "chase" else "patrol")
 	elseif #cops > wantN then
-		for i = #cops, 1, -1 do
+		-- (The furthest first: never the one that's just seen the crime.)
+		table.sort(cops, function(a, b)
+			return (a.x - p.X) ^ 2 + (a.z - p.Z) ^ 2 < (b.x - p.X) ^ 2 + (b.z - p.Z) ^ 2
+		end)
+		for i = #cops, wantN + 1, -1 do
 			local c = cops[i]
-			if #cops > wantN and not onScreen(Vector3.new(c.x, d.y + 3, c.z)) then
+			if not onScreen(Vector3.new(c.x, d.y + 3, c.z)) then
 				park(c)
 				table.remove(cops, i)
 			end
@@ -1055,6 +1123,12 @@ local function step(dt: number)
 			c.mode = "chase"
 		end
 	end
+	-- Nearly stopped in the car, or on foot: long enough and the police pull up and get out.
+	local foot = not driving
+	slowFor = if foot or speed < Chase.BUST_SPEED then slowFor + dt else 0
+	local stopped = state.stars > 0 and slowFor > 0.5
+	local searching = unseen > 1.5
+	local held = false
 	-- Each police car.
 	local seenNow = false
 	local nearest = math.huge
@@ -1067,7 +1141,26 @@ local function step(dt: number)
 		local dx, dz = p.X - c.x, p.Z - c.z
 		local dist = math.sqrt(dx * dx + dz * dz)
 		nearest = math.min(nearest, dist)
-		if c.mode == "patrol" then
+		-- Its officer, out of the car: after the player, or back to the wheel.
+		local o = c.officer
+		if o then
+			local gone = (o.x - p.X) ^ 2 + (o.z - p.Z) ^ 2
+			o.back = c.mode ~= "chase" or not stopped or searching or dist > Chase.LEASH or (foot and gone > 60 * 60)
+			local at, home = Officers.step(o, p, vel, foot, state.stars, c.x, c.z, sightParams(), dt)
+			if at and not o.back and o.age > 0.4 then
+				held = true
+			end
+			if (o.back and home) or (dist > 160 and not onScreen(Vector3.new(o.x, o.y + 3, o.z))) then
+				Officers.away(o)
+				c.officer = nil
+			end
+		end
+		if c.officer then
+			c.seen = c.mode == "chase" and sees(c.officer.x, c.officer.y, c.officer.z, p, Chase.SEE)
+			seenNow = seenNow or c.seen
+			brake(c, dt)
+			lights(c, c.mode == "chase", if i % 2 == 0 then phase else not phase)
+		elseif c.mode == "patrol" then
 			if dist > DROP then
 				park(c)
 				table.remove(cops, i)
@@ -1109,14 +1202,23 @@ local function step(dt: number)
 			end
 			lights(c, false, phase)
 		else
-			c.seen = sees(c.x, d.y, c.z, p, Chase.SEE)
+			c.seen = (not searching or Chase.spots(dx, dz, math.sin(c.a), math.cos(c.a))) and sees(c.x, d.y, c.z, p, Chase.SEE)
 			if c.seen then
 				seenNow = true
+				c.look = nil
 			end
+			-- Near a player who's stopped or on foot (or as near as the street gets): the officer
+			-- gets out, once the car's stopped.
+			local pull = stopped and c.seen and (dist < Chase.PULL_UP or (dist < Chase.LEASH * 0.8 and c.speed < 4))
 			local gx, gz
-			if c.seen and dist < DIRECT then
+			if pull then
+				if c.speed < 3 then
+					c.officer = Officers.out(holder(), c.x, d.y, c.z, c.a, c.hw, p.X, p.Z)
+				end
+				gx, gz = c.x, c.z
+			elseif c.seen and dist < DIRECT then
 				gx, gz = p.X, p.Z
-				if state.stars < Chase.PIT_FROM and dist < STAND_OFF * 2 then
+				if state.stars < Chase.PIT_FROM and dist < STAND_OFF * 2 and not stopped then
 					-- Hanging back behind, not ramming.
 					gx, gz = p.X - look.X * STAND_OFF, p.Z - look.Z * STAND_OFF
 				elseif dist < 40 then
@@ -1125,22 +1227,50 @@ local function step(dt: number)
 				end
 				c.route = {}
 			else
+				-- Seen by another of them: on the radio, straight there. By none: the search.
+				local tx, tz = p.X, p.Z
+				if unseen > 0 then
+					local at = c.look
+					if not at then
+						at = searchSpot(d, c, true)
+						c.look = at
+						c.routeAt = 0
+					elseif (at[1] - c.x) ^ 2 + (at[2] - c.z) ^ 2 < 40 * 40 then
+						at = searchSpot(d, c, false)
+						c.look = at
+						c.routeAt = 0
+					end
+					local a = at :: { number }
+					tx, tz = a[1], a[2]
+				else
+					c.look = nil
+				end
 				if now >= c.routeAt or #c.route == 0 then
 					c.routeAt = now + ROUTE_EVERY + math.random() * 0.4
-					c.route = routeTo(d, c, p.X, p.Z)
+					c.route = routeTo(d, c, tx, tz)
 				end
 				local wp = c.route[1]
 				while wp and #c.route > 1 and ((wp[1] - c.x) ^ 2 + (wp[2] - c.z) ^ 2) < 18 * 18 do
 					table.remove(c.route, 1)
 					wp = c.route[1]
 				end
-				gx, gz = if wp then wp[1] else p.X, if wp then wp[2] else p.Z
+				gx, gz = if wp then wp[1] else tx, if wp then wp[2] else tz
 			end
 			local cap = copTop
-			if state.stars < Chase.PIT_FROM and c.seen and dist < STAND_OFF * 2 then
+			if state.stars < Chase.PIT_FROM and c.seen and dist < STAND_OFF * 2 and not stopped then
 				cap = math.min(copTop, speed + 4)
 			end
-			drive(d, c, gx, gz, cap, dt)
+			if stopped and c.seen then
+				-- (Pulling up, not ploughing into them.)
+				cap = math.min(cap, math.max(24, (dist - 14) * 1.6))
+			elseif searching then
+				cap *= 0.75
+			end
+			if pull then
+				brake(c, dt)
+			else
+				drive(d, c, gx, gz, cap, dt)
+			end
 			lights(c, true, if i % 2 == 0 then phase else not phase)
 			if not sirenDone and dist < SIREN_RANGE and now >= c.siren then
 				-- (One siren at a time, soft, from the nearest that's due.)
@@ -1151,9 +1281,14 @@ local function step(dt: number)
 		end
 	end
 	spread()
+	local out = {}
 	for _, c in cops do
 		draw(c, d.y, eye, dt)
+		if c.officer then
+			table.insert(out, c.officer)
+		end
 	end
+	Officers.draw(out, eye)
 	state.cops = #cops
 	if state.stars == 0 then
 		if driving and root then
@@ -1268,6 +1403,7 @@ local function step(dt: number)
 	-- Seen or not: the star clock, LOSING THEM.
 	if seenNow then
 		unseen = 0
+		lastX, lastZ, lastVX, lastVZ = p.X, p.Z, vel.X, vel.Z
 		starClock += dt
 		if starClock >= Chase.STAR_EVERY and state.stars < Chase.MAX then
 			starClock = 0
@@ -1276,7 +1412,7 @@ local function step(dt: number)
 	else
 		unseen += dt
 	end
-	state.losing = math.clamp((unseen - 0.8) / (Chase.LOSE_TIME - 0.8), 0, 1)
+	state.losing = math.clamp((unseen - 0.8) / (Chase.loseTime(state.stars) - 0.8), 0, 1)
 	-- Hiding in a car park with no police car close.
 	if hiding and nearest > Chase.HIDE_CLEAR then
 		state.hiding = math.min(1, state.hiding + dt / Chase.HIDE_TIME)
@@ -1289,18 +1425,18 @@ local function step(dt: number)
 		local flat = Vector3.new(root.Position.X - from.X, 0, root.Position.Z - from.Z)
 		if flat.Magnitude < Heists.GETAWAY then
 			unseen = 0
+			lastX, lastZ, lastVX, lastVZ = p.X, p.Z, vel.X, vel.Z
 			state.losing = 0
 			state.hiding = 0
 		end
 	end
-	-- Busted: a police car beside you while you're nearly stopped, or out of the car near one.
-	if not driving and nearest < Chase.FOOT_BUST then
-		state.bust = math.min(1, state.bust + dt / 1)
-	elseif nearest < Chase.BUST_NEAR and speed < Chase.BUST_SPEED then
-		state.bust = math.min(1, state.bust + dt / Chase.BUST_TIME)
-	else
-		state.bust = math.max(0, state.bust - dt / Chase.BUST_TIME * 1.5)
+	-- Busted: an officer has hold of them (on foot) or is at their stopped car's door, until the
+	-- bar fills. Driving off or running clear empties it.
+	if now - state.since < Chase.BUST_GRACE or (driving and speed >= Chase.BUST_SPEED) then
+		held = false
 	end
+	state.foot = foot
+	state.bust = Chase.bust(state.bust, held, state.stars, foot, dt)
 	if state.bust >= 1 then
 		endChase("busted")
 	elseif state.losing >= 1 or (state.hiding >= 1 and clockNow() - state.since >= Chase.LOSE_TIME) then

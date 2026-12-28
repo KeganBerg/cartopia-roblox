@@ -326,7 +326,7 @@ function Server.watch(self: State, cops: { Car }, wanted: { Car }, dt: number): 
 				table.insert(done, { cop = bb.cop, target = w.id })
 			end
 		elseif b then
-			b.fill -= dt / Chase.BUST_TIME * 1.5
+			b.fill -= dt / Chase.BREAK_TIME
 			if b.fill <= 0 or not c then
 				self.busting[w.id] = nil
 			end
