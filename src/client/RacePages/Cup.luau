@@ -15,6 +15,8 @@ local distance = require(Game.distance) :: any
 local cups = require(Game.cups) :: any
 local classes = require(Game.classes) :: any
 local crates = require(Game.crates) :: any
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
+local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
 local CarStand = require(script.Parent.Parent.CarStand)
@@ -116,9 +118,11 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 	else
 		host = Thumb.new("Cars", hc.id, UDim2.fromOffset(150, 96), color)
 		host.AnchorPoint = Vector2.new(1, 0)
-		host.Position = UDim2.new(1, -6, 0, 6)
+		host.Position = UDim2.new(1, -26, 0, 6)
 	end
-	CarStand.put(host, banner, { aspect = 150 / 96, slot = true })
+	-- (The painted slot stays inside the banner.)
+	local half = if room >= 150 then bannerW / 2 else 75 + 26
+	CarStand.put(host, banner, { aspect = 150 / 96, slot = true, within = { 999, half - 4 } })
 	-- Words at the bottom: where, the cup's name, and its chips.
 	Ui.text({ Text = string.upper(`{v.icon} {v.name}{if r.night then "   🌙" else ""}   {distance.DIST[r.dist].label}`), Body = true, Weight = "heavy", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -84), Size = UDim2.new(1, -28, 0, 16), Parent = banner })
 	Ui.text({ Text = `{cls.icon} {cls.name} Cup`, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -46), Size = UDim2.new(1, -28, 0, 34), Stroke = 2, Shadow = 2, Parent = banner })
@@ -229,8 +233,13 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 		Ui.corner(18),
 		Ui.stroke(3, Ui.LINE),
 	})
-	local glow = Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.62, 0.8), BackgroundColor3 = Ui.WHITE, Parent = reward }, { Ui.round() })
-	Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.2), NumberSequenceKeypoint.new(1, 1) }), Parent = glow })
+	-- (A soft round light: a gradient on a round frame runs across it, and left one side a hard edge.)
+	local soft = AuraTextures.glow
+	if soft and soft.id ~= 0 then
+		local glow = Ui.new("ImageLabel", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ImageColor3 = Ui.WHITE, ImageTransparency = 0.1, Parent = reward }, { Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }) })
+		glow:SetAttribute("Key", "auratex:glow")
+		Pictures.set(glow, "Image", soft.id)
+	end
 	local inner = Ui.new("Frame", { Name = "Ring", Size = UDim2.new(1, -6, 1, -6), Position = UDim2.fromOffset(3, 3), BackgroundTransparency = 1, Parent = reward }, {
 		Ui.corner(15),
 		Ui.stroke(3, if got then GREEN else color:Lerp(Ui.WHITE, 0.45)),
