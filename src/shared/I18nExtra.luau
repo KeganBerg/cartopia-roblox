@@ -3,6 +3,12 @@
 -- are generated from the web game and don't hold them). client/Lang adds these to the web's.
 return {
 	es = {
+		["Race off: go through the gates"] = "Carrera anulada: pasa por las puertas",
+		["🏁 Race off: go through the gates"] = "🏁 Carrera anulada: pasa por las puertas",
+		["👻 Race off: go through the gates"] = "👻 Carrera anulada: pasa por las puertas",
+		["Last stretch: FINISH!"] = "Última recta: ¡META!",
+		["Follow the arrows!"] = "¡Sigue las flechas!",
+		["Go through the gates!"] = "¡Pasa por las puertas!",
 		["Next chapter!"] = "¡Siguiente capítulo!",
 		["Open it!"] = "¡Ábrelo!",
 		["Hold BOOST on the straights to go faster."] = "Mantén TURBO en las rectas para ir más rápido.",
@@ -326,6 +332,12 @@ return {
 		["You did it! The fake has plain black tires."] = "¡Lo lograste! El falso tiene llantas negras.",
 	},
 	pt = {
+		["Race off: go through the gates"] = "Corrida anulada: passe pelos portões",
+		["🏁 Race off: go through the gates"] = "🏁 Corrida anulada: passe pelos portões",
+		["👻 Race off: go through the gates"] = "👻 Corrida anulada: passe pelos portões",
+		["Last stretch: FINISH!"] = "Última reta: CHEGADA!",
+		["Follow the arrows!"] = "Siga as setas!",
+		["Go through the gates!"] = "Passe pelos portões!",
 		["Next chapter!"] = "Próximo capítulo!",
 		["Open it!"] = "Abra!",
 		["Hold BOOST on the straights to go faster."] = "Segure TURBO nas retas para ir mais rápido.",
@@ -688,6 +700,7 @@ return {
 			{ "light", "^The light moves in (%d+)$", "La luz se mueve en {}" },
 			{ "round", "^Round (%d) of (%d)$", "Ronda {} de {}" },
 			{ "checkpoint", "^Checkpoint (%d) of (%d)$", "Control {} de {}" },
+			{ "checkpoint", "^Checkpoint (%d+)/(%d+)$", "Control {}/{}" },
 			{ "catch", "^Catch (%d) of (%d)%. Shut both sides$", "Captura {} de {}. Cierra ambos lados" },
 			{ "fuse", "^Fuse (%d) of (%d)%. Take it to the board$", "Fusible {} de {}. Llévalo al tablero" },
 			{ "fuse", "^Fuse (%d) of (%d)%. Take it from the crate$", "Fusible {} de {}. Tómalo de la caja" },
@@ -738,6 +751,7 @@ return {
 			{ "light", "^The light moves in (%d+)$", "A luz se move em {}" },
 			{ "round", "^Round (%d) of (%d)$", "Rodada {} de {}" },
 			{ "checkpoint", "^Checkpoint (%d) of (%d)$", "Ponto {} de {}" },
+			{ "checkpoint", "^Checkpoint (%d+)/(%d+)$", "Ponto {}/{}" },
 			{ "catch", "^Catch (%d) of (%d)%. Shut both sides$", "Captura {} de {}. Feche os dois lados" },
 			{ "fuse", "^Fuse (%d) of (%d)%. Take it to the board$", "Fusível {} de {}. Leve ao painel" },
 			{ "fuse", "^Fuse (%d) of (%d)%. Take it from the crate$", "Fusível {} de {}. Pegue na caixa" },
