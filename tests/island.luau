@@ -27,7 +27,7 @@ return function(test)
 	local Animals = require("../src/shared/Animals")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
-	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true, Mesh = true }
+	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true, Mesh = true, Car = true }
 	-- Every piece is a real part: a shape, a size, a colour, a level of detail; a sign's words fit.
 	local function sane(where: string, pieces: { any })
 		for _, p in pieces do
@@ -35,6 +35,7 @@ return function(test)
 				continue
 			end
 			assert(SHAPES[p.s], `{where}: {p.n} is a {tostring(p.s)}`)
+			assert(p.s ~= "Car" or type(p.car) == "string", `{where}: {p.n} names no car`)
 			assert(p.s ~= "Mesh" or Animals.SHAPES[string.match(p.mesh, "^%w+")], `{where}: {p.n} is no animal of shared/Animals`)
 			assert(p.w > 0 and p.h > 0 and p.d > 0, `{where}: {p.n} has no size`)
 			assert(p.w < 2048 and p.h < 2048 and p.d < 2048, `{where}: {p.n} is too big for a part`)
