@@ -235,6 +235,8 @@ require(script.Blackgull).start()
 -- And its challenges (client/Prison).
 require(script.Prison).start()
 require(script.PrisonStashes).start()
+-- (And the toolbox on Mango Key with the way there in it.)
+require(script.PrisonClue).start()
 step("Blackgull")
 -- Canary Deep, the abandoned mine behind the Old Granite Quarry (client/Mine; nothing while its
 -- boards are shut).

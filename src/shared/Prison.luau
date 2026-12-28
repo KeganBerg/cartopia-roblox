@@ -43,6 +43,7 @@ Prison.DRIVE = { id = "drive", name = "The Dark Drive", sub = "Lights off" }
 function Prison.key(id: string): string
 	return `gull.{id}`
 end
+Prison.TIP_KEY = "gull.tip" -- they've read the map in the toolbox on Mango Key (shared/PrisonClue)
 Prison.GATE_KEY = "gull.gate" -- the chain's off the tunnel gate
 Prison.CAR_KEY = "gull.car" -- all six parts bolted on
 Prison.OUT_KEY = "gull.out" -- through the last gate
@@ -81,7 +82,7 @@ end
 
 -- ---- What's done --------------------------------------------------------------------------------------
 
-export type State = { gate: boolean, done: number, car: boolean, out: boolean }
+export type State = { tip: boolean, gate: boolean, done: number, car: boolean, out: boolean }
 
 -- From what's saved with their side quests: the challenges are done in order.
 function Prison.fromState(saved: { [string]: any }?): State
@@ -97,14 +98,14 @@ function Prison.fromState(saved: { [string]: any }?): State
 			break
 		end
 	end
-	return { gate = has(Prison.GATE_KEY), done = n, car = has(Prison.CAR_KEY), out = has(Prison.OUT_KEY) }
+	return { tip = has(Prison.TIP_KEY), gate = has(Prison.GATE_KEY), done = n, car = has(Prison.CAR_KEY), out = has(Prison.OUT_KEY) }
 end
 function Prison.encode(s: State): string
-	return `{if s.gate then 1 else 0},{s.done},{if s.car then 1 else 0},{if s.out then 1 else 0}`
+	return `{if s.gate then 1 else 0},{s.done},{if s.car then 1 else 0},{if s.out then 1 else 0},{if s.tip then 1 else 0}`
 end
 function Prison.decode(text: string?): State
 	local p = string.split(text or "", ",")
-	return { gate = p[1] == "1", done = math.clamp(tonumber(p[2]) or 0, 0, #Prison.STAGES), car = p[3] == "1", out = p[4] == "1" }
+	return { tip = p[5] == "1", gate = p[1] == "1", done = math.clamp(tonumber(p[2]) or 0, 0, #Prison.STAGES), car = p[3] == "1", out = p[4] == "1" }
 end
 
 -- ---- The foghorn --------------------------------------------------------------------------------------

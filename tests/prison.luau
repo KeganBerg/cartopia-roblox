@@ -21,6 +21,54 @@ return function(test)
 		assert(P.decode(nil).done == 0)
 	end)
 
+	test("prison: the toolbox on Mango Key marks the old tunnel on the map until its gate's open", function()
+		local Clue = require("../src/shared/PrisonClue")
+		local Hints = require("../src/shared/MapHints")
+		local Island = require("../src/shared/Island")
+		local at = Clue.where()
+		-- (On the airfield's apron, in the hangar.)
+		local u, v = Island.frameLocal(Island.AIRSTRIP_FRAME, at.x, at.z)
+		local A = Island.AIRSTRIP.apron
+		assert(math.abs(u - A.u) < 20 and math.abs(v - A.v) < A.d, `{u} {v}`)
+		local marks, saved = {}, {}
+		local self = Server.new({ sideQuests = {
+			mark = function(_, _, key, n)
+				marks[key] = n
+				saved[key] = n
+			end,
+			state = { [7] = saved },
+			loaded = { [7] = true },
+		} })
+		self.state = function()
+			return P.fromState(saved)
+		end
+		assert(self:act(7, "tip", "", at.x + 60, at.y + 3, at.z, 1) == nil, "opened from far off")
+		assert(self:act(7, "tip", "", at.x + 4, at.y + 3, at.z, 2) == "open")
+		assert(marks[P.TIP_KEY] == 1)
+		assert(self:act(7, "tip", "", at.x + 4, at.y + 3, at.z, 3) == nil, "twice")
+		local function clue()
+			local text = P.encode(P.fromState(saved))
+			for _, h in Hints.clues({}, function(name)
+				return if name == "Blackgull" then text else nil
+			end) do
+				if h.quest == P.QUEST then
+					return h
+				end
+			end
+			return nil
+		end
+		local h = clue()
+		assert(h and h.region == "main" and (h.at.x - h.x) ^ 2 + (h.at.z - h.z) ^ 2 < h.r ^ 2, "no circle")
+		saved[P.GATE_KEY] = 1
+		assert(clue() == nil, "still there once the gate's open")
+		-- Every piece is drawn whole, with a size.
+		for _, list in { Clue.stand(), Clue.box(), Clue.lid() } do
+			for _, p in list do
+				assert(p.w > 0 and p.h > 0 and p.d > 0, p.n)
+			end
+		end
+	end)
+
 	test("prison: the yard's lights leave gaps, and cover hides you", function()
 		for k = 1, 2 do
 			local u, v = P.lampAt(k, 0)

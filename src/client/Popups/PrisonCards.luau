@@ -34,6 +34,67 @@ local function shut(overlay: Instance): () -> ()
 	return close
 end
 
+-- The map in the toolbox on Mango Key (client/PrisonClue): the cliffs, the tunnel through them, the road
+-- that comes up at low tide and the prison out at sea. onMap: opens the world map (nil: only read it).
+function PrisonCards.chart(ctx: any, onMap: (() -> ())?)
+	local W, H = 600, 470
+	local overlay, face = Puzzle.card(ctx, W, H)
+	Kit.title(face, "The Toolbox Map", 14, 30)
+	local PW, PH = 544, 264
+	local SEA, LAND, INKED = Color3.fromHex("#a9cbd0"), Color3.fromHex("#9db07a"), Color3.fromHex("#4a3b2a")
+	local paper = Ui.new("Frame", { Name = "CardArt", Position = UDim2.fromOffset((W - PW) / 2, 64), Size = UDim2.fromOffset(PW, PH), BackgroundColor3 = SEA, ClipsDescendants = true, Parent = face }, { Ui.corner(4), Ui.stroke(3, LINE) })
+	local function block(name: string, x: number, y: number, w: number, h: number, c: Color3, round: number, z: number, turn: number?): Frame
+		return Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = c, BorderSizePixel = 0, Rotation = turn or 0, ZIndex = z, Parent = paper }, { Ui.corner(round) }) :: Frame
+	end
+	local function word(text: string, x: number, y: number, w: number)
+		Ui.text({ Name = "Word", Text = text, Body = true, TextSize = 19, TextColor3 = INKED, Position = UDim2.fromOffset(x - w / 2, y - 14), Size = UDim2.fromOffset(w, 28), ZIndex = 8, Parent = paper })
+	end
+	-- (Waves, in rows.)
+	for row = 0, 5 do
+		for k = 0, 6 do
+			local x, y = 196 + k * 54 + (row % 2) * 27, 24 + row * 43
+			if x < PW - 16 and not (y > 90 and y < 172) then
+				block("Wave", x, y, 18, 3, Color3.fromHex("#86b0b8"), 2, 2)
+			end
+		end
+	end
+	-- The land and its cliffs on the left, the tunnel's mouth in them.
+	block("Land", 40, PH / 2, 180, PH + 30, LAND, 30, 3)
+	block("Cliff", 128, PH / 2, 34, PH + 30, Color3.fromHex("#7d766b"), 12, 4)
+	for k, q in { { 36, 40 }, { 74, 66 }, { 28, 214 }, { 72, 232 } } do
+		block("Tree", q[1], q[2], 22, 22, Color3.fromHex(if k % 2 == 0 then "#6f8a54" else "#7d9860"), 11, 4)
+	end
+	block("Lane", 62, 132, 104, 10, Color3.fromHex("#d8c79a"), 5, 4)
+	block("Tunnel", 128, 132, 34, 34, INKED, 12, 5)
+	-- The road over the sea, in dashes.
+	for k = 0, 9 do
+		block("Dash", 162 + k * 22, 132 + math.sin(k * 0.7) * 5, 13, 7, Color3.fromHex("#c4463f"), 3, 5, math.deg(math.cos(k * 0.7) * 0.16))
+	end
+	-- The prison: its rock, walls, a tower at each end and the block between.
+	block("Rock", 450, 140, 150, 104, Color3.fromHex("#8f9a86"), 40, 3)
+	block("Keep", 450, 132, 58, 46, INKED, 4, 5)
+	block("Wall", 450, 146, 108, 26, INKED, 3, 5)
+	for _, s in { -1, 1 } do
+		block("Tower", 450 + s * 50, 132, 18, 58, INKED, 3, 6)
+		block("TowerCap", 450 + s * 50, 102, 26, 9, INKED, 3, 6)
+		block("Window", 450 + s * 14, 128, 8, 11, Color3.fromHex("#ffd37a"), 2, 7)
+	end
+	block("Gate", 450, 151, 14, 17, Color3.fromHex("#ffd37a"), 5, 7)
+	word("Old tunnel", 55, 168, 104)
+	word("Low tide only", 262, 104, 150)
+	word("The prison", 450, 210, 150)
+	Ui.text({ Name = "Line", Text = "Inmate 313 hid a car out there.", Body = true, TextSize = 22, TextColor3 = INK, Position = UDim2.fromOffset(28, 346), Size = UDim2.new(1, -56, 0, 32), Parent = face })
+	local close = shut(overlay)
+	if onMap then
+		Kit.buttons(face, H - 66, { { text = "Close", kind = "grey", go = close }, { text = "Show on map", kind = "green", go = function()
+			close()
+			onMap()
+		end } })
+	else
+		Kit.buttons(face, H - 66, { { text = "Got it", kind = "green", go = close } })
+	end
+end
+
 -- found: which of the three have been picked up. userId: for previews.
 function PrisonCards.records(ctx: any, found: { [number]: boolean }, userId: number)
 	local W, H = 580, 446
@@ -354,6 +415,11 @@ end
 function PrisonCards.cards(found: { [number]: boolean })
 	if saved and not showing then
 		PrisonCards.records(saved, found, Players.LocalPlayer.UserId)
+	end
+end
+function PrisonCards.map(onMap: (() -> ())?)
+	if saved and not showing then
+		PrisonCards.chart(saved, onMap)
 	end
 end
 -- Is one of these cards up? (Officer Hargreave doesn't catch anyone reading.)
