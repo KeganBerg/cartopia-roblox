@@ -192,8 +192,8 @@ function Friends.open(ctx: any, arg: any?): Instance
 		show(id)
 	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 60), textSize = 18, fit = true, rail = true })
 
-	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(-6, 70), Size = UDim2.new(1, 12, 1, -70), Parent = body })
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4), Parent = list })
+	local list = Ui.scroller({ Name = "List", Position = UDim2.fromOffset(-6, 68), Size = UDim2.new(1, 12, 1, -68), Parent = body })
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
 	local me = Players.LocalPlayer

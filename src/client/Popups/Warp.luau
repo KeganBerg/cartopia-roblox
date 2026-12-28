@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Parent.Ui)
+local Compass = require(script.Parent.Parent.Compass)
 local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Picking = require(script.Parent.Parent.Picking)
@@ -1341,45 +1342,12 @@ function Warp.start(ctx: any)
 		local compassTurn: (bearing: number) -> () = function() end
 		do
 			local R = 46 -- the rose's radius
-			local rose = Ui.new("Frame", { Name = "Compass", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.fromOffset(R * 2, R * 2), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, ZIndex = 8, Parent = card }, {
-				Ui.round(),
-				Ui.stroke(3, Color3.fromHex("#5e35b1")),
-			})
+			local rose, turn = Compass.new(card, R, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), ZIndex = 8 })
 			-- The notch at the top: the way you're facing.
 			Ui.new("Frame", { Name = "Ahead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 9, Parent = rose })
-			-- The needle: red to the north, white to the south, a pin in the middle.
-			local halves: { Frame } = {}
-			for _, half in { { 0, "#e53935", "NeedleN" }, { 180, "#f5f5f5", "NeedleS" } } do
-				-- (A GUI turns about its own middle: the half sits in a full-size holder that turns.)
-				local turn = Ui.new("Frame", { Name = half[3], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Rotation = half[1], BackgroundTransparency = 1, ZIndex = 9, Parent = rose }) :: Frame
-				turn:SetAttribute("Off", half[1])
-				Ui.new("Frame", { Name = "Half", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(9, R - 24), BackgroundColor3 = Color3.fromHex(half[2]), BorderSizePixel = 0, ZIndex = 9, Parent = turn }, {
-					Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
-					Ui.stroke(1.5, Color3.fromHex("#37474f")),
-				})
-				table.insert(halves, turn)
-			end
-			Ui.new("Frame", { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Color3.fromHex("#5e35b1"), ZIndex = 10, Parent = rose }, { Ui.round() })
-			-- The four letters round the edge (always upright), and a small dot between each two.
-			local marks: { { g: GuiObject, at: number, r: number } } = {}
-			for _, d in { { "N", 0 }, { "E", 90 }, { "S", 180 }, { "W", 270 } } do
-				local isN = d[1] == "N"
-				local g = Ui.text({ Name = d[1], Text = d[1], TextSize = if isN then 22 else 18, TextColor3 = Color3.fromHex(if isN then "#e53935" else "#37474f"), AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), ZIndex = 10, Parent = rose })
-				table.insert(marks, { g = g, at = d[2], r = R - 13 })
-			end
-			for at = 45, 315, 90 do
-				local g = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = Color3.fromHex("#9e9e9e"), ZIndex = 9, Parent = rose }, { Ui.round() })
-				table.insert(marks, { g = g, at = at, r = R - 12 })
-			end
+			-- (bearing: the way you face, so north sits that much back from the top.)
 			compassTurn = function(bearing: number)
-				-- Each way's bearing less the way you face: where it sits, clockwise from the top.
-				for _, h in halves do
-					h.Rotation = (h:GetAttribute("Off") :: number) - bearing
-				end
-				for _, m in marks do
-					local r = math.rad(m.at - bearing)
-					m.g.Position = UDim2.new(0.5, math.sin(r) * m.r, 0.5, -math.cos(r) * m.r)
-				end
+				turn(-bearing)
 			end
 		end
 

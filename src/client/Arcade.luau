@@ -529,7 +529,9 @@ function Arcade.open(ctx: any, arg: any?): Instance
 		if content then
 			content:Destroy()
 		end
-		local scroll = Ui.scroller({ Name = "Content", Size = UDim2.fromScale(1, 1), Parent = body })
+		-- (2 past its cards on each side, padded back in: room for their thick outlines.)
+		local scroll = Ui.scroller({ Name = "Content", Position = UDim2.fromOffset(-2, 0), Size = UDim2.new(1, 4, 1, 0), Parent = body })
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2), Parent = scroll })
 		content = scroll
 		local h = if view == "lots" then lotsView(scroll) elseif view == "boards" then boardsView(scroll) else gamesView(scroll)
 		scroll.CanvasSize = UDim2.fromOffset(0, h + 10)
