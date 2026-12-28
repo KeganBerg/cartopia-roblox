@@ -112,6 +112,7 @@ function Kit.car(car: any, len: number, wid: number?, parent: Instance): (Model,
 		l2, w2, cz = len * Kit.S, (wid or len * 0.5) * Kit.S, 0
 		Kit.part({ Name = "Body", Size = Vector3.new(w2, 0.6 * Kit.S, l2), CFrame = CFrame.new(0, 0.3 * Kit.S, 0), Color = Color3.fromHex(car.color or "#9e9e9e") }, m)
 	end
+	m:SetAttribute("WheelsOf", car.model) -- (whose wheels to roll: Wheels.roll)
 	m.Parent = parent
 	return m, { w = w2 / Kit.S, l = l2 / Kit.S, cz = cz / Kit.S }
 end

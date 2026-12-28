@@ -26,6 +26,7 @@ local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Jobs = require(Shared:WaitForChild("Jobs")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local Sewer = require(Shared:WaitForChild("Sewer")) :: any
 local Ui = require(script.Parent.Ui) :: any
 
@@ -345,7 +346,7 @@ end
 
 local trail: { { t: number, cf: CFrame } } = {}
 local chasers: { Model } = {}
-local function chase(on: boolean, root: BasePart?)
+local function chase(on: boolean, root: BasePart?, dt: number)
 	if not on or not root then
 		for _, c in chasers do
 			c:Destroy()
@@ -429,7 +430,9 @@ local function chase(on: boolean, root: BasePart?)
 			local fwd = cf.LookVector
 			local side = if k % 2 == 0 then 3 else -3
 			local right = cf.RightVector
-			m:PivotTo(CFrame.lookAt(p + right * side, p + right * side + Vector3.new(fwd.X, 0, fwd.Z)) * CFrame.Angles(0, math.pi, 0))
+			local stand = CFrame.lookAt(p + right * side, p + right * side + Vector3.new(fwd.X, 0, fwd.Z)) * CFrame.Angles(0, math.pi, 0)
+			m:PivotTo(stand)
+			Wheels.roll(m, nil, stand, dt)
 			fadeNearCamera(m)
 		else
 			m:PivotTo(CFrame.new(0, -1000, 0))
@@ -943,7 +946,7 @@ function Story.start()
 			local now = workspace:GetServerTimeNow()
 			-- The Kings on your tail while a chase step's clock runs (in your car).
 			local tail = st ~= nil and st.chase == true and legOn(q.id) and player:GetAttribute("Driving") == true
-			chase(tail, if tail then hrp else nil)
+			chase(tail, if tail then hrp else nil, dt)
 			-- Mei's van on its tow bar, following your car's path a car's length behind.
 			if van and towBar and hrp then
 				local t = os.clock()
@@ -972,7 +975,9 @@ function Story.start()
 					fwd = at.LookVector * Vector3.new(1, 0, 1)
 				end
 				local p = at.Position
-				van:PivotTo(carCf(p.X, p.Y, p.Z, fwd.Unit.X, fwd.Unit.Z))
+				local stand = carCf(p.X, p.Y, p.Z, fwd.Unit.X, fwd.Unit.Z)
+				van:PivotTo(stand)
+				Wheels.roll(van, nil, stand, dt)
 				fadeNearCamera(van)
 				local a = road.Position + Vector3.new(0, 1.2, 0) - fwd.Unit * 5
 				local b = p + Vector3.new(0, 1.2, 0) + fwd.Unit * 6
@@ -985,7 +990,9 @@ function Story.start()
 				if ends and ends > now then
 					local t = st.timed - (ends - now)
 					local x, y, z, dx, dz = StoryData.driverAt(st.driver, t)
-					truck:PivotTo(carCf(x, y, z, dx, dz))
+					local stand = carCf(x, y, z, dx, dz)
+					truck:PivotTo(stand)
+					Wheels.roll(truck, nil, stand, dt)
 				end
 			end
 			-- The fire's glow flickering; the three in the smoke waving.

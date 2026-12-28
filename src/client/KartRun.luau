@@ -31,6 +31,7 @@ local Thumb = require(script.Parent.Thumb)
 local TownCamera = require(script.Parent.TownCamera)
 local DayNight = require(script.Parent.DayNight)
 local KartWorld = require(script.Parent.KartWorld)
+local Wheels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Wheels"))
 local kartNet = require(Game.lib_kartNet) :: any
 local RaceMusic = require(script.Parent.Sounds.Race)
 local Sfx = require(script.Parent.Sounds.Sfx)
@@ -1009,7 +1010,12 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 			end
 			local base = CFrame.new(W(p.x, 0, p.z)) * CFrame.Angles(0, p.h, 0)
 			local body = base * CFrame.new(0, (p.y + bob) * S, 0) * CFrame.Angles(pitch, k.spinYaw + k.drift * 0.32, roll)
-			v.model:PivotTo(body * v.offset)
+			local stand = body * v.offset
+			v.model:PivotTo(stand)
+			local rig = Wheels.roll(v.model, nil, stand, dt)
+			if rig and i == me then
+				rig.own = true -- (client/MotionBlur keeps the player's own car crisp)
+			end
 			local fx = v.fx
 			local back = -K.KART_LEN * LOOK / 2 - 0.05
 			local sparking = k.drift ~= 0 and k.charge > K.DRIFT_BLUE * 0.6 and not k.air
