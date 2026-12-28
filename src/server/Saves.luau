@@ -8,7 +8,9 @@
 -- save was last written, which is about when the player was last here. Loading
 -- takes the lock in the same UpdateAsync that reads the save; every write checks this server still
 -- holds it, and releasing clears it. A lock that hasn't been refreshed for LOCK_TTL seconds belongs
--- to a server that crashed, so it can be taken over.
+-- to a server that crashed, so it can be taken over at once. A fresher one is waited on: a player is
+-- only ever in one server, so a server that still has their lock after TAKE_AFTER seconds, without
+-- writing once in that time, crashed too, and its lock is taken over then.
 --
 -- The DataStore, job id and clock are passed in, so the tests can run this outside Studio.
 
@@ -20,15 +22,22 @@ local warn: (...any) -> () = (warn :: any) or print
 
 Saves.LOCK_TTL = 30 * 60
 -- A save still locked by the server the player just left (its last write, which lets the lock go,
--- is often a moment behind them) is tried again every RETRY_WAIT seconds, for about 30 in all.
+-- is often a moment behind them) is tried again every RETRY_WAIT seconds, for about 50 in all.
 -- (Every 6 seconds before 2026-12-09, which added up to 6-12 s to a quick rejoin.)
-Saves.RETRIES = 15
+Saves.RETRIES = 26
 Saves.RETRY_WAIT = 2
+-- A lock seen unchanged for this long while its player waits is a crashed server's (as ProfileStore's
+-- SESSION_STEAL). Before, that player was kicked, and kept out until LOCK_TTL: up to half an hour.
+-- If that server is alive after all, its next write finds the lock gone and leaves the save alone.
+Saves.TAKE_AFTER = 40
 -- A write that the DataStore turns down (throttled, or a hiccup) is tried again a couple of times:
 -- a leaving player's last write is the one that lets their lock go, and if it's lost they can't
 -- get back in on another server until the lock goes stale (LOCK_TTL).
+-- So the last write goes on being tried, less and less often, for RELEASE_FOR seconds.
 Saves.WRITE_TRIES = 3
 Saves.WRITE_WAIT = 2
+Saves.RELEASE_FOR = 120
+Saves.RELEASE_WAIT_MAX = 16
 
 export type Record = { save: any?, lock: { job: string, at: number }?, version: number?, receipts: { string }?, seen: number?, boosts: any? }
 export type Store = {
@@ -38,7 +47,7 @@ export type Store = {
 export type Options = { store: Store, job: string, now: () -> number, wait: ((seconds: number) -> ())? }
 
 export type Saves = typeof(setmetatable(
-	{} :: { store: Store, job: string, now: () -> number, wait: (number) -> (), held: { [string]: boolean }, seen: { [string]: number }, writes: { [string]: number }, boosts: { [string]: any } },
+	{} :: { store: Store, job: string, now: () -> number, wait: (number) -> (), held: { [string]: boolean }, seen: { [string]: number }, writes: { [string]: number }, releasing: { [string]: number }, boosts: { [string]: any } },
 	Saves
 ))
 
@@ -53,6 +62,7 @@ function Saves.new(opts: Options): Saves
 		held = {},
 		seen = {},
 		writes = {},
+		releasing = {},
 		boosts = {},
 	}, Saves)
 end
@@ -94,7 +104,17 @@ end
 function Saves.load(self: Saves, userId: number): (any?, { string })
 	local key = keyOf(userId)
 	local failure: LoadError = { reason = "locked", message = "locked by another server" }
+	-- The lock being waited on, and since when it has looked like that (a write in between moves its `at`).
+	local waitJob: string?, waitAt: number?, waitSince = nil, nil, 0
 	for attempt = 1, Saves.RETRIES do
+		-- Back on the server they just left, with that visit's last write still being tried: it has to
+		-- land first, or this would open the town from before it.
+		if self.releasing[key] then
+			if attempt < Saves.RETRIES then
+				self.wait(Saves.RETRY_WAIT)
+			end
+			continue
+		end
 		local busy = false
 		local save: any? = nil
 		local seen: number? = nil
@@ -103,8 +123,15 @@ function Saves.load(self: Saves, userId: number): (any?, { string })
 		local ok, err = pcall(function()
 			self.store:UpdateAsync(key, function(old: Record?): Record?
 				if lockedByOther(self, old) then
-					busy = true
-					return nil -- leave it untouched
+					local lock = (old :: Record).lock :: { job: string, at: number }
+					if lock.job ~= waitJob or lock.at ~= waitAt then
+						waitJob, waitAt, waitSince = lock.job, lock.at, self.now()
+					end
+					-- (Never by a Studio test: the owner may well be playing the live game meanwhile.)
+					if self.job == Saves.STUDIO_JOB or self.now() - waitSince < Saves.TAKE_AFTER then
+						busy = true
+						return nil -- leave it untouched
+					end
 				end
 				busy = false
 				local record: Record = old or { version = 0 }
@@ -214,13 +241,23 @@ function Saves.write(self: Saves, userId: number, save: any, release: boolean?, 
 	if not self.held[key] then
 		return false
 	end
+	-- (A write made while the last one is still being tried takes its place, so it lets the lock go too.)
+	release = release or self.releasing[key] ~= nil
 	-- Each write's number: a retry gives way to any newer write, which carries a newer town.
 	local seq = (self.writes[key] or 0) + 1
 	self.writes[key] = seq
 	local wrote = false
 	local ok, err
-	for attempt = 1, Saves.WRITE_TRIES do
+	local started, pause, attempt = self.now(), Saves.WRITE_WAIT, 0
+	if release then
+		self.releasing[key] = seq
+	end
+	while true do
+		attempt += 1
 		if attempt > 1 and self.writes[key] ~= seq then
+			if self.releasing[key] == seq then
+				self.releasing[key] = nil
+			end
 			return false
 		end
 		ok, err = pcall(function()
@@ -245,10 +282,16 @@ function Saves.write(self: Saves, userId: number, save: any, release: boolean?, 
 				return record
 			end)
 		end)
-		if ok or attempt == Saves.WRITE_TRIES then
+		if ok or (attempt >= Saves.WRITE_TRIES and not (release and self.now() - started < Saves.RELEASE_FOR)) then
 			break
 		end
-		self.wait(Saves.WRITE_WAIT)
+		self.wait(pause)
+		if release then
+			pause = math.min(pause * 2, Saves.RELEASE_WAIT_MAX)
+		end
+	end
+	if self.releasing[key] == seq then
+		self.releasing[key] = nil
 	end
 	if not ok then
 		warn(`[Cartopia] saving {key} failed: {err}`)
