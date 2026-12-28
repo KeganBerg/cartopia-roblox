@@ -17,6 +17,7 @@
 import { ROLES as DOG_ROLES } from './props/dogs.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { pictured, writeCarShapes } from '../carshape/shape.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -1591,8 +1592,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await MeshoptSimplifier.ready
   const args = process.argv.slice(2)
   const file = args[0] === '--json' ? args[1] : render(resolve(args[0] ?? 'web'))
-  const result = convert(loadModels(file))
+  const data = loadModels(file)
+  const result = convert(data)
   const list = write(result)
+  writeCarShapes(result, pictured(data))
   const s = result.stats
   console.log(`${Object.keys(result.models).length} models, ${s.parts} parts, ${s.meshes} meshes (${s.tris} triangles) in ${list.length} packs; ${s.moved} props moved out of walls, ${s.windows} windows added`)
 }

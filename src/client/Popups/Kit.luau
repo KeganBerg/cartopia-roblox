@@ -460,7 +460,7 @@ end
 function Kit.carThumb(model: string, size: UDim2, color: string, car: any?, look: any?): GuiObject
 	local Thumb = require(script.Parent.Parent.Thumb) :: any
 	local l = look or {}
-	return Thumb.car(model, size, { color = color, finish = l.finish or (car and car.finish), stripe = car and car.stripe }, nil, car and car.mods, l.panels)
+	return Thumb.car(model, size, { color = color, finish = l.finish or (car and car.finish), stripe = car and car.stripe }, nil, car and car.mods, l.panels, nil, nil, nil, Thumb.centre)
 end
 
 return Kit
