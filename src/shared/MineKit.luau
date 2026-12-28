@@ -353,7 +353,8 @@ local function shaft(out: Out, at: { number }, X: { number }, Y: { number }, Z: 
 	end
 	for k = 0, if great then 2 else 1 do
 		local x, z = turned(k * math.pi / (if great then 3 else 2))
-		orient(add("Crystal", "Block", 0, body / 2, 0, w, body, w * (if great then 0.577 else 0.66), if k == 0 then hue.c elseif k == 1 then shade(hue.c, 1.18) else hue.edge, "Glass", 0.12, if k == 0 then lod else "near"), x, Y, z)
+		-- (Each a hair shorter than the last, or their ends flicker through each other.)
+		orient(add("Crystal", "Block", 0, body / 2, 0, w, body - k * 0.16, w * (if great then 0.577 else 0.66), if k == 0 then hue.c elseif k == 1 then shade(hue.c, 1.18) else hue.edge, "Glass", 0.12, if k == 0 then lod else "near"), x, Y, z)
 	end
 	if great then
 		orient(add("CrystalHeart", "Block", 0, h * 0.36, 0, w * 0.36, h * 0.6, w * 0.36, hue.glow, "Neon", 0.15, "near"), X, Y, Z)
@@ -679,6 +680,9 @@ function Kit.cart(colour: string?): Out
 	box(out, "CartFloor", "Block", 0, 1.5, 0, 4.4, 0.4, 7.4, Kit.WOOD2, "WoodPlanks", { lod = lod })
 	box(out, "CartFrame", "Block", 0, 1.15, 0, 2.6, 0.6, 8.6, Kit.IRON, "Metal", { lod = lod })
 	box(out, "CartBench", "Block", 0, 2.2, 0.6, 4.1, 0.4, 1.4, Kit.WOOD, "WoodPlanks", { lod = "near" })
+	for _, a in { -1, 1 } do
+		box(out, "BenchFoot", "Block", a * 1.7, 1.85, 0.6, 0.3, 0.4, 1.2, Kit.IRON, "Metal", { lod = "fine" })
+	end
 	-- Its headlamp.
 	rod(out, "HeadLamp", { 0, 3.9, -4.05 }, { 0, 3.9, -4.8 }, 1.5, Kit.BRASS, "Metal", { lod = "near" })
 	rod(out, "HeadLens", { 0, 3.9, -4.78 }, { 0, 3.9, -4.92 }, 1.25, "#fff0c0", "Neon", { lod = "near", tag = "lens" })
@@ -720,7 +724,7 @@ function Kit.crate(out: Out, u: number, y: number, v: number, k: number, turn: n
 		for _, b in { -1, 1 } do
 			box(list, "CratePost", "Block", a * k * 0.46, k / 2, b * k * 0.46, k * 0.16, k * 1.03, k * 0.16, Kit.WOOD2, "Wood", { lod = "near" })
 		end
-		box(list, "CrateRail", "Block", 0, k * 0.93, a * k * 0.5, k * 0.8, k * 0.14, 0.24, Kit.WOOD2, "Wood", { lod = "near" })
+		box(list, "CrateRail", "Block", 0, k * 0.915, a * k * 0.5, k * 0.8, k * 0.14, 0.24, Kit.WOOD2, "Wood", { lod = "near" })
 		box(list, "CrateRail", "Block", 0, k * 0.08, a * k * 0.5, k * 0.8, k * 0.14, 0.24, Kit.WOOD2, "Wood", { lod = "near" })
 	end
 	if word then

@@ -25,6 +25,7 @@ local Deep = {}
 local player = Players.LocalPlayer
 local DARK = "#0b0806"
 local api: any = nil
+local wasOut = false -- they'd already been out before this ride
 function Deep.wire(a: any)
 	api = a
 end
@@ -470,6 +471,7 @@ local function finish()
 	ended = os.clock()
 	white = SandKit.flash("#fff6d8", 0.4)
 	player:SetAttribute("Leaping", true)
+	wasOut = api.state().out == true
 	api.ask("out")
 end
 local function climbEvent(kind: string, arg: string?)
@@ -681,7 +683,7 @@ local function leap(result: string)
 	local ms = tonumber(string.match(result, "|(%d+)$"))
 	if ms then
 		SandKit.toast(`The whole mine in {Ui.clock(ms / 1000)}!{if string.sub(result, 1, 4) == "best" then " Your best run yet" else ""}`)
-	elseif api.wasOut then
+	elseif wasOut then
 		SandKit.toast("Out through the air shaft again! 💥")
 	end
 	-- (It stays a while, then goes: theirs is in the garage.)

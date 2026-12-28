@@ -104,7 +104,7 @@ local function faceCheck(list: { any }, where: string)
 			local fu, fv = -math.sin(ry), -math.cos(ry)
 			local pu, pv, py = s.u + fu * (s.d / 2 + 0.25), s.v + fv * (s.d / 2 + 0.25), s.y
 			for _, p in list do
-				if p ~= s and p.w and p.h and p.d and (p.t or 0) < 0.5 and not p.text and p.s == "Block" then
+				if p ~= s and p.w and p.h and p.d and (p.t or 0) < 0.5 and not p.text and p.s == "Block" and math.abs(p.rx or 0) < 0.3 and math.abs(p.rz or 0) < 0.3 then
 					local c, sn = math.cos(-(p.ry or 0)), math.sin(-(p.ry or 0))
 					local du, dv = pu - p.u, pv - p.v
 					local lu, lv = du * c + dv * sn, -du * sn + dv * c
@@ -195,6 +195,25 @@ for id in PrisonDeep.ROOMS do
 	local made = if id == "lockdown" then PrisonDeep.lockPieces(7) else PrisonDeep.PIECES[id]()
 	walk(made, `Prison {id}`, 0)
 	faceCheck(made, `Prison {id}`)
+end
+-- Canary Deep: its mouth, its rooms, and every fork of the Deep Line a player could be dealt.
+local Mine, MineRooms, MineDeep = require("../../src/shared/Mine"), require("../../src/shared/MineRooms"), require("../../src/shared/MineDeep")
+for id in Mine.ROOMS do
+	local made = MineRooms.pieces(id)
+	walk(made, `Mine {id}`, 0)
+	faceCheck(made, `Mine {id}`)
+end
+do
+	local made = require("../../src/shared/MineGate").pieces(true, true)
+	walk(made, "Mine mouth", 0)
+	faceCheck(made, "Mine mouth")
+end
+for n = 1, Mine.FORKS do
+	for seed = 1, 6 do
+		local made = MineDeep.fork(Mine.fork(7, seed, n))
+		walk(made, "Mine fork", 0)
+		faceCheck(made, "Mine fork")
+	end
 end
 
 -- The Old Velora Road's lettering (server/Landscape builds it: no outline, padded the same way),

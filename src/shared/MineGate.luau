@@ -86,7 +86,7 @@ function Gate.pieces(door: boolean, opened: boolean): Out
 	-- The air shaft: a timbered hole in the second bench's face, two rails run out of it to the edge.
 	local S = Mine.SHAFT
 	local y, v = S.y - 0.4, 77.4
-	box(out, "ShaftDark", "Block", S.u, y + 7, v + 1.2, 11.6, 14, 1, "#050505", "SmoothPlastic", { lod = "both" })
+	box(out, "ShaftDark", "Block", S.u, y + 6.95, v + 1.1, 11.6, 13.9, 0.9, "#050505", "SmoothPlastic", { lod = "both" })
 	for _, a in { -1, 1 } do
 		box(out, "ShaftPost", "Block", S.u + a * 6, y + 7, v, 1.7, 14, 1.9, Kit.WOOD, "Wood", { lod = "both", solid = true })
 		box(out, "ShaftBrace", "Block", S.u + a * 4.2, y + 12, v - 0.1, 1, 5, 1, Kit.WOOD2, "Wood", { lod = "near", rz = -a * 0.78 })

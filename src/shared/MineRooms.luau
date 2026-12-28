@@ -241,7 +241,7 @@ builders.lamp = function()
 	-- The tally board: a brass tag for every miner, and one hook empty.
 	box(out, "TallyBoard", "Block", 6.5, 8.6, -27.4, 25, 13, 0.7, Kit.WOOD2, "WoodPlanks", { lod = "both" })
 	for _, a in { -1, 1 } do
-		box(out, "TallyFrame", "Block", 6.5 + a * 12.7, 8.6, -27.2, 0.9, 14, 1.1, Kit.WOOD, "Wood", { lod = "near" })
+		box(out, "TallyFrame", "Block", 6.5 + a * 12.7, 8.6, -27.2, 0.9, 14, 1.24, Kit.WOOD, "Wood", { lod = "near" })
 		box(out, "TallyFrame", "Block", 6.5, 8.6 + a * 6.8, -27.2, 26.2, 0.9, 1.15, Kit.WOOD, "Wood", { lod = "near" })
 		post(out, "TallyLeg", 6.5 + a * 12.7, 0, -27.3, 2.2, 0.9, Kit.WOOD, "Wood", { lod = "near" })
 	end
@@ -416,8 +416,8 @@ local function furnace(out: Out, u: number, v: number, yaw: number, high: number
 	for _, y in { 5, 18 } do
 		box(list, "FurnaceBand", "Block", 0, y, 0, 22.8, 1.2, 18.8, Kit.IRON, "Metal", { lod = "near" })
 	end
-	box(list, "FurnaceMouth", "Block", 0, 8, 9.1, 10, 9, 0.6, "#ff9b3d", "Neon", { lod = "both", light = { range = 60, brightness = 2.2, colour = "#ff8a2a" } })
-	box(list, "FurnaceCore", "Block", 0, 6.6, 9.3, 6.4, 5, 0.6, "#ffdf9a", "Neon", { lod = "near" })
+	box(list, "FurnaceMouth", "Block", 0, 8, 9.2, 10, 9, 0.6, "#ff9b3d", "Neon", { lod = "both", light = { range = 60, brightness = 2.2, colour = "#ff8a2a" } })
+	box(list, "FurnaceCore", "Block", 0, 6.6, 9.36, 6.4, 5, 0.6, "#ffdf9a", "Neon", { lod = "near" })
 	for _, a in { -1, 1 } do
 		box(list, "FurnaceJamb", "Block", a * 6, 8, 9.6, 2, 11, 1.8, Kit.IRON, "Metal", { lod = "near" })
 	end
@@ -446,7 +446,7 @@ local function bin(out: Out, u: number, v: number, yaw: number, seed: number)
 	box(list, "OreBin", "Block", 0, 15, 0, 16, 11, 12, Kit.WOOD2, "WoodPlanks", { lod = "both" })
 	for _, a in { -1, 1 } do
 		for _, b in { -1, 1 } do
-			box(list, "BinLeg", "Block", a * 7.4, 8, b * 5.4, 1.4, 25, 1.4, Kit.WOOD, "Wood", { lod = "both" })
+			box(list, "BinLeg", "Block", a * 7.4, 8.2, b * 5.4, 1.4, 25.4, 1.4, Kit.WOOD, "Wood", { lod = "both" })
 		end
 		box(list, "BinRail", "Block", 0, 19.6, a * 6.2, 17, 1, 0.8, Kit.WOOD, "Wood", { lod = "near" })
 		span(list, "BinBrace", "Block", { -7.4, 1, a * 5.4 }, { 7.4, 9, a * 5.4 }, 0.6, 0.8, Kit.WOOD3, "Wood", { lod = "near" })

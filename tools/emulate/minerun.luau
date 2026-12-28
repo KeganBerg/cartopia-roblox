@@ -6,7 +6,7 @@
 -- screen for render.mjs:
 --   lune run tools/emulate/minerun.luau build/place.rbxl [first part, 1 (the camp) to 5 (the ride out)]
 --   node tools/emulate/render.mjs <web> build/minerun-<name>.json out.png build/minerun-<name>-gui.json
--- MATE=1: the galleries from a friend's back seat instead.
+-- MATE=1: the first gallery from a friend's back seat instead.
 local UID = 7
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -375,6 +375,69 @@ local function hold(what, on, was)
 end
 
 ClientMine.start()
+-- In the back seat: what server/Mine sends a friend, with a driver who only steers.
+if process.env.MATE == "1" then
+	mine[Mine.DOOR_KEY], mine[Mine.BIRD_KEY] = 1, 1
+	show()
+	local driver = person(9, "Player2")
+	driver.Parent = game:GetService("Players")
+	driver.Character.HumanoidRootPart.CFrame = CFrame.new(0, 0, 0)
+	driver.Character.HumanoidRootPart.Position = Vector3.zero
+	pcall(roblox.implementMethod, "Players", "GetPlayerByUserId", function(_, id)
+		return if id == 9 then driver elseif id == UID then player else nil
+	end)
+	Emu.players = { player, driver }
+	ClientMine.home()
+	step(2)
+	local function tell(action, arg, result)
+		for _, f in answers do
+			f(action, arg, result)
+		end
+	end
+	tell("mate", "violet", "go|9|on")
+	step(3)
+	check(ClientMine.room() == "violet" and Cart.active(), "along for the ride")
+	check(not table.find(log, "ride violet = on"), "without asking for a ride of their own")
+	local r, over, far, n = Track.ride(Track.GALLERIES.violet), false, 0, 0
+	while not over and n < 6000 do
+		n += 1
+		local e = r.g.edges[r.edge]
+		local pick = r.pick
+		for w, name in { L = e.L, R = e.R } do
+			if r.g.edges[name].stop then
+				pick = if w == "L" then "R" else "L"
+			end
+		end
+		for _, ev in Track.step(r, { brake = r.v > 26, side = pick }, 1 / 30) do
+			over = over or ev[1] == "done"
+			if ev[1] == "crash" then
+				Track.back(r)
+			end
+		end
+		if n % 3 == 0 then
+			for _, f in streams do
+				f(r.edge, r.s, r.v, r.h, r.t, r.pick, r.mode)
+			end
+		end
+		step(1 / 30, 1 / 30)
+		local ours = ClientMine.ride()
+		if ours and ours.edge == r.edge and n > 30 then
+			far = math.max(far, math.abs(ours.s - r.s))
+		end
+		if n == 200 then
+			shot("mate")
+			local a, b = root.CFrame.Position, driver.Character.HumanoidRootPart.CFrame.Position
+			check((a - b).Magnitude > 1.5 and (a - b).Magnitude < 6, `one behind the other, {(a - b).Magnitude} apart`)
+		end
+	end
+	check(over, `the driver got there in {n // 30} s`)
+	check(far < 6, `never more than {far} studs out of step`)
+	tell("mate", "", "over")
+	step(3)
+	check(ClientMine.room() == "lamp", "home when the driver goes")
+	print(bad, "failed,", fails, "errors")
+	return
+end
 if FROM <= 1 then
 	camp(0, 20)
 	step(2)

@@ -765,6 +765,33 @@ AREAS.prison = {
 	end,
 }
 
+-- Canary Deep's rooms (shared/MineRooms, MineDeep), each where it lies under the west cliffs, with a
+-- fork of the Deep Line standing in its cave; and what stands at its mouth in the quarry (MineGate).
+AREAS.mine = {
+	pieces = function()
+		local Mine, Rooms = emu.require(RS.Shared.Mine), emu.require(RS.Shared.MineRooms)
+		local out = {}
+		for id, r in Mine.ROOMS do
+			framed(Rooms.pieces(id), out, r.x, r.y, r.z, 0)
+		end
+		local D = Mine.ROOMS.deep
+		framed(emu.require(RS.Shared.MineDeep).fork(Mine.fork(7, 3, 2)), out, D.x, D.y, D.z, 0)
+		return out
+	end,
+}
+AREAS.minegate = {
+	pieces = function()
+		local C, Farm = emu.require(RS.Shared.Mine).CAMP, emu.require(RS.Shared.FarmProps)
+		local out = {}
+		framed(Farm.camp("quarry", "Old Granite Quarry", 1), out, C.x, C.y, C.z, -math.pi / 2)
+		framed(emu.require(RS.Shared.MineGate).pieces(true, true), out, C.x, C.y, C.z, -math.pi / 2)
+		for _, p in out do
+			p.floorAt = C.y
+		end
+		return out
+	end,
+}
+
 -- The Old Town park's own things in today's Velora (shared/OldTown), as a player who's solved the
 -- 1955 mystery sees it, and (oldtownbefore) as everyone else does, on its lawn.
 for name, marks in { oldtown = "home,neon2,oak,name", oldtownbefore = "" } do

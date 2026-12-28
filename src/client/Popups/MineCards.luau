@@ -175,6 +175,9 @@ function MineCards.mapCard(ctx: any, s: any, ride: (string) -> (), book: () -> (
 	Kit.title(face, "Where to?", 12, 30)
 	local close = shut(overlay)
 	local nextOne = Mine.nextRoom(s)
+	if nextOne == "climb" then
+		nextOne = "car" -- (the way out starts in the workshop)
+	end
 	for i, id in rooms do
 		local R = Mine.ROOMS[id]
 		local open = Mine.can(s, id)
