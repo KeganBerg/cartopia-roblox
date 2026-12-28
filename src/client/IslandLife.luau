@@ -42,6 +42,7 @@ local AnimalMeshes = require(script.Parent.AnimalMeshes)
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDetail = require(script.Parent.CarDetail) :: any
 local TownLife = require(script.Parent.TownLife) :: any
+local PeopleMotion = require(script.Parent.PeopleMotion) :: any
 local Detail = require(script.Parent.Detail) :: any
 
 local IslandLife = {}
@@ -105,7 +106,8 @@ local function sit(fig: any, seat: any, at: CFrame, eye: Vector3, list: { BasePa
 		legs[i] = { seat.thigh, seat.knee }
 		arms[i] = CFrame.Angles(seat.reach, 0, 0) * CFrame.Angles(0, 0, sd * seat.spread)
 	end
-	TownLife.pose(fig, base, { hip = HIP, lean = seat.lean, twist = 0, nod = -seat.lean * 0.7, look = 0, legs = legs, arms = arms }, eye, list, cfs)
+	local look, tilt, nod = PeopleMotion.rider(fig, at, os.clock())
+	TownLife.pose(fig, base, { hip = HIP, lean = seat.lean, twist = 0, nod = -seat.lean * 0.7 + nod, look = look, tilt = tilt, legs = legs, arms = arms }, eye, list, cfs)
 end
 
 -- ---- People and animals ---------------------------------------------------------------------------
@@ -255,15 +257,9 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 	local base: CFrame
 	local pose: any
 	if doing == "walk" then
-		f.stride += o.speed * dt / K * 14
-		local swing = math.sin(f.stride) * 0.55
-		local legs, arms = {}, {}
-		for i, sd in { -1, 1 } do
-			legs[i] = { swing * sd, math.max(0, math.cos(f.stride) * sd) * 0.55 }
-			arms[i] = CFrame.Angles(-swing * sd * 0.8, 0, 0) * CFrame.Angles(0, 0, sd * 0.1)
-		end
+		f.stride += PeopleMotion.steps(f.fig, "walk", o.speed * dt)
 		base = CFrame.new(at) * CFrame.Angles(0, heading, 0)
-		pose = { hip = LEG + math.abs(math.cos(f.stride)) * 0.025, lean = 0.05, twist = swing * 0.12, nod = -0.03, look = -swing * 0.1, legs = legs, arms = arms }
+		pose = PeopleMotion.pose(f.fig, "walk", k, f.stride)
 	elseif doing == "stand" then
 		-- Holding the rod out, now and then giving it a twitch, looking out at the bobber.
 		local twitch = math.max(0, math.sin(k * 0.7)) ^ 12 * 0.25
@@ -290,14 +286,7 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 		-- Face down along the way they're going: crawl strokes (on a board: paddling both arms).
 		local top = if doing == "paddle" then Island.WATER + 0.75 else Island.WATER - 0.35
 		base = CFrame.new(x, top, z) * CFrame.Angles(0, heading, 0) * CFrame.new(0, 0, -2.4) * CFrame.Angles(1.45, 0, 0)
-		local arms, legs = {}, {}
-		for i, sd in { -1, 1 } do
-			local stroke = if doing == "paddle" then k * 2.4 else k * 2.2 + i * math.pi
-			arms[i] = CFrame.Angles(-(stroke % (2 * math.pi)), 0, 0) * CFrame.Angles(0, 0, sd * 0.15)
-			local kick = if doing == "paddle" then 0.05 else math.sin(k * 6 + i * math.pi) * 0.3
-			legs[i] = { kick, 0.1 }
-		end
-		pose = { hip = LEG, lean = 0, twist = 0, nod = -0.9, look = 0, legs = legs, arms = arms }
+		pose = PeopleMotion.swim(k, doing == "paddle", LEG)
 	else -- ride: standing sideways on the board, knees bent, arms out
 		-- (Up on the wave's face.)
 		base = CFrame.new(x, Island.WATER + 1.02, z) * CFrame.Angles(0, heading + math.pi / 2, 0)
@@ -310,6 +299,7 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 			look = -1.0,
 			legs = { { -0.55, 1.0 }, { -0.55, 1.0 } },
 			arms = { CFrame.Angles(0, 0, -1.25 + sway), CFrame.Angles(0, 0, 1.25 + sway) },
+			elbows = { 0.35 + sway, 0.55 - sway },
 		}
 	end
 	TownLife.pose(f.fig, base, pose, eye, list, cfs)
@@ -729,10 +719,10 @@ function IslandLife.attach(): (rawDt: number, eye: Vector3?) -> ()
 			-- (The models face +z.)
 			local cf = CFrame.new(at) * CFrame.Angles(0, math.atan2(fx, fz), 0) * CFrame.Angles(-pitch, 0, 0)
 			if r.model then
-				r.model:PivotTo(cf)
-				if r.detail then
-					CarDetail.lod(r.detail, far)
-					CarDetail.wheels(r.detail, cf, dt)
+				if not r.detail then
+					r.model:PivotTo(cf)
+				else
+					CarDetail.place(r.detail, cf, far, dt)
 				end
 			elseif r.parts and r.rests then
 				local wheels = r.wheels or {}

@@ -33,6 +33,7 @@ local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons) :: any
 local Detail = require(script.Parent.Detail)
 local TownLife = require(script.Parent.TownLife) :: any
+local PeopleMotion = require(script.Parent.PeopleMotion) :: any
 local InsidePeople = require(script.Parent.InsidePeople) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local BizWash = require(script.Parent.BizWash) :: any
@@ -2184,17 +2185,7 @@ local function animate(eye: Vector3, t: number)
 				if near then
 					local a, b, turn = queueSpot(pl, k)
 					local base = (pl.frame :: CFrame) * CFrame.new(a, 0, b) * CFrame.Angles(0, turn, 0)
-					local ph = t + w.phase
-					local reach = math.max(0, math.sin(ph * 0.5)) ^ 8 * 0.6
-					TownLife.pose(w.fig, base, {
-						hip = TownLife.LEG,
-						lean = 0,
-						twist = 0,
-						nod = 0,
-						look = math.sin(ph * 0.45) * 0.35,
-						legs = { { 0, 0 }, { 0, 0 } },
-						arms = { CFrame.Angles(0, 0, -0.1), CFrame.Angles(-reach, 0, 0) * CFrame.Angles(0, 0, 0.1) },
-					}, eye, list, cfs)
+					TownLife.pose(w.fig, base, PeopleMotion.pose(w.fig, "stand", t + w.phase), eye, list, cfs)
 					w.shown = true
 				elseif w.shown then
 					TownLife.hideFigure(w.fig, list, cfs)

@@ -2081,21 +2081,26 @@ local function fanPose(kind: string, t: number, k: number): any
 	local legs = { { 0, 0 }, { 0, 0 } }
 	local hip, nod, look = LEG, 0, math.sin(t * 0.4 + k) * 0.25
 	local arms = { arm(-0.08, 0.05), arm(0.08, 0.05) }
+	local elbows = { 0.12, 0.12 }
 	if kind == "cheer" then
+		elbows = { 0.3 + math.sin(ph * 7 + 1) * 0.2, 0.3 + math.sin(ph * 7 + 1) * 0.2 }
 		local pump = math.sin(ph * 7) * 0.25
 		hip = LEG + math.max(0, math.sin(ph * 7)) * 0.03
 		arms = { arm(-2.55 - pump, -0.2), arm(2.55 + pump, -0.2) }
 		nod = -0.25
 	elseif kind == "fist" then
+		elbows = { 0.2, 0.55 + math.sin(ph * 6 + 1) * 0.4 }
 		arms = { arm(-0.1, 0.05), arm(2.35 + math.sin(ph * 6) * 0.35, -0.5) }
 		nod = -0.15
 	elseif kind == "clap" then
+		elbows = { 0.45, 0.45 }
 		local c = 0.32 + math.sin(ph * 9) * 0.14
 		arms = { arm(c, -1.15), arm(-c, -1.15) }
 	elseif kind == "sit" or kind == "sitclap" or kind == "sitwave" then
 		hip = SIT
 		legs = { { -math.pi / 2, math.pi / 2 }, { -math.pi / 2, math.pi / 2 } }
 		if kind == "sitclap" then
+			elbows = { 0.45, 0.45 }
 			local c = 0.32 + math.sin(ph * 9) * 0.14
 			arms = { arm(c, -1.1), arm(-c, -1.1) }
 		elseif kind == "sitwave" then
@@ -2104,8 +2109,9 @@ local function fanPose(kind: string, t: number, k: number): any
 			arms = { arm(0.15, -0.75), arm(-0.15, -0.75) }
 		end
 	end
-	return { hip = hip, lean = 0, twist = 0, nod = nod, look = look, legs = legs, arms = arms }
+	return { hip = hip, lean = 0, twist = 0, nod = nod, look = look, legs = legs, arms = arms, elbows = elbows }
 end
+Arena._fan = fanPose
 
 local function townsperson(f: Fan): any
 	local id = `af{f.k}`

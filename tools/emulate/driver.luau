@@ -11,7 +11,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
-local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
+local Vector3, CFrame = roblox.Vector3, roblox.CFrame
 
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
@@ -29,62 +29,14 @@ for id, c in data.cabins do
 	Catalog.CABINS[id] = { hip = v3(c.hip), back = c.back, wheel = v3(c.wheel), tilt = c.tilt, rim = c.rim * SCALE, pedals = v3(c.pedals), roof = c.roof * SCALE }
 end
 local Driver = emu.require(SSS.Server.Driver)
+local Pose = emu.require(RS.Shared.DriverPose)
 
--- Roblox's default R15 body (blocky), with hair, at a share `s` of its size.
-local BODY = {
-	LowerTorso = { size = { 2, 0.4, 1 }, att = { WaistRigAttachment = { 0, 0.2, 0 }, LeftHipRigAttachment = { -0.5, -0.2, 0 }, RightHipRigAttachment = { 0.5, -0.2, 0 } } },
-	UpperTorso = { size = { 2, 1.6, 1 }, att = { WaistRigAttachment = { 0, -0.8, 0 }, NeckRigAttachment = { 0, 0.8, 0 }, LeftShoulderRigAttachment = { -1, 0.56, 0 }, RightShoulderRigAttachment = { 1, 0.56, 0 } } },
-	Head = { size = { 1.2, 1.2, 1.2 }, att = { NeckRigAttachment = { 0, -0.6, 0 }, HairAttachment = { 0, 0.6, 0 } } },
-	LeftUpperArm = { size = { 1, 1.17, 1 }, att = { LeftShoulderRigAttachment = { 0.5, 0.4, 0 }, LeftElbowRigAttachment = { 0, -0.39, 0 } } },
-	LeftLowerArm = { size = { 1, 1.05, 1 }, att = { LeftElbowRigAttachment = { 0, 0.18, 0 }, LeftWristRigAttachment = { 0, -0.53, 0 } } },
-	LeftHand = { size = { 1, 0.3, 1 }, att = { LeftWristRigAttachment = { 0, 0.13, 0 }, LeftGripAttachment = { 0, -0.15, 0 } } },
-	LeftUpperLeg = { size = { 1, 1.22, 1 }, att = { LeftHipRigAttachment = { 0, 0.42, 0 }, LeftKneeRigAttachment = { 0, -0.41, 0 } } },
-	LeftLowerLeg = { size = { 1, 1.19, 1 }, att = { LeftKneeRigAttachment = { 0, 0.2, 0 }, LeftAnkleRigAttachment = { 0, -0.55, 0 } } },
-	LeftFoot = { size = { 1, 0.3, 1 }, att = { LeftAnkleRigAttachment = { 0, 0.1, 0 } } },
-}
-for name, p in table.clone(BODY) do
-	if name:sub(1, 4) == "Left" then
-		local att = {}
-		for a, at in p.att do
-			att[a:gsub("^Left", "Right")] = { (a:find("Shoulder") and -at[1] or at[1]), at[2], at[3] }
-		end
-		BODY[name:gsub("^Left", "Right")] = { size = p.size, att = att }
-	end
-end
-
-local function rig(s)
-	local m = Instance.new("Model")
-	for name, p in BODY do
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = Vector3.new(p.size[1] * s, p.size[2] * s, p.size[3] * s)
-		for a, at in p.att do
-			local x = Instance.new("Attachment")
-			x.Name = a
-			-- (Lune keeps an attachment's Position and CFrame apart: set both.)
-			x.Position = Vector3.new(at[1] * s, at[2] * s, at[3] * s)
-			x.CFrame = CFrame.new(x.Position)
-			x.Parent = part
-		end
-		part.Parent = m
-	end
-	local hair = Instance.new("Accessory")
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(1.3 * s, 0.5 * s, 1.3 * s)
-	local ha = Instance.new("Attachment")
-	ha.Name = "HairAttachment"
-	ha.Position = Vector3.new(0, -0.1 * s, 0)
-	ha.CFrame = CFrame.new(ha.Position)
-	ha.Parent = handle
-	handle.Parent = hair
-	hair.Parent = m
-	return m
-end
+local rig = require("./r15")
 
 local out = {}
 local worst = { head = -math.huge, hand = 0, foot = 0 }
 local bad = 0
+local turned, rise = 0, 0
 local ids = {}
 for id in Catalog.CABINS do
 	table.insert(ids, id)
@@ -113,6 +65,20 @@ for _, id in ids do
 		worst.head = math.max(worst.head, room / k)
 		worst.hand = math.max(worst.hand, hand)
 		worst.foot = math.max(worst.foot, foot)
+		-- Driving hard either way: the hands stay on the rim, and the head goes no higher.
+		local m = Pose.measure(r)
+		for _, dir in { -1, 1 } do
+			local moved = Pose.pose(m, cab, k, lean, Pose.move(dir, dir * 120, -120))
+			for i, side in { "Left", "Right" } do
+				local h = moved[side .. "Hand"] * r[side .. "Hand"][side .. "GripAttachment"].Position
+				local off = math.abs((h - cab.wheel * k).Magnitude - rim) / k
+				turned = math.max(turned, off)
+				if off > 0.25 then
+					print("     ", id, k, side, "hand is", off, "off the turned wheel")
+				end
+			end
+			rise = math.max(rise, (moved.Head.Position.Y - r.Head.CFrame.Position.Y) / k)
+		end
 		local flag = room > 0 or hand > 0.4
 		if flag then
 			bad += 1
@@ -133,6 +99,7 @@ for _, id in ids do
 	end
 end
 print(string.format("worst: head %+.2f studs over the roof, hand %.2f off the rim, foot %.2f off the pedal; %d bad", worst.head, worst.hand, worst.foot, bad))
+print(string.format("driving hard: hand %.2f off the rim, head %+.2f studs", turned, rise))
 if process.args[3] then
 	fs.writeFile(process.args[3], serde.encode("json", out))
 end

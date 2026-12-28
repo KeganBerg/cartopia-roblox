@@ -932,6 +932,19 @@ function Builder.loadFor(car: string, timeout: number?)
 	end
 end
 
+-- Loads the shapes of a car's door (client/CarDoor; server only), in the background. They reach the
+-- clients through MeshLibrary.
+function Builder.loadDoor(car: string)
+	for _, name in { `door:{car}`, `shell:{car}`, `door:{car}:panels`, `shell:{car}:panels` } do
+		for _, p in Catalog.MODELS[name] or {} do
+			local m = p[1] == "m" and not meshParts[p[13]] and Meshes.MESHES[p[13]]
+			if m and m.asset ~= 0 and not packState[m.asset] then
+				loadPacks({ m.asset }, nil, "first")
+			end
+		end
+	end
+end
+
 -- Whether a mesh has a real MeshPart (false: it's drawn as a box).
 function Builder.hasMesh(key: string): boolean
 	return (meshParts :: any)[key] ~= nil
@@ -1195,7 +1208,8 @@ local function template(name: string): Model?
 	local scenery = (merged ~= nil or mod or name:sub(1, 7) == "stripe:" or name:sub(1, 4) == "hat:") and not Builder.previewMeshes
 	-- A car's parts and its mods' are named by their place in the list, which Catalog.MOD_DROPS,
 	-- WHEELS, PANEL_DROPS, TRIM and SPINS point at.
-	local numbered = mod or MOD_DROPS[name] ~= nil or WHEELS[name] ~= nil or PANEL_DROPS[name] ~= nil or TRIM[name] ~= nil or SPINS[name] ~= nil
+	-- (And a door's, by Catalog.DOORS.)
+	local numbered = mod or name:sub(1, 5) == "door:" or name:sub(1, 6) == "shell:" or MOD_DROPS[name] ~= nil or WHEELS[name] ~= nil or PANEL_DROPS[name] ~= nil or TRIM[name] ~= nil or SPINS[name] ~= nil
 	local missing = false
 	local stood = false
 	local hide = SEASON_HIDE[name]

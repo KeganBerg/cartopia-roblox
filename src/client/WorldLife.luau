@@ -46,6 +46,7 @@ local Emergency = require(script.Parent:WaitForChild("Emergency"))
 local CityServices = require(Shared:WaitForChild("CityServices")) :: any
 local RaceCourse = require(Shared:WaitForChild("RaceCourse"))
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion")) :: any
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 
 local TownTrees = require(script.Parent:WaitForChild("TownTrees"))
@@ -677,7 +678,8 @@ local function sitRider(c: Car, at: CFrame, eye: Vector3, list: { BasePart }, cf
 		legs[i] = { seat.thigh, seat.knee }
 		arms[i] = CFrame.Angles(seat.reach, 0, 0) * CFrame.Angles(0, 0, sd * seat.spread)
 	end
-	c.riderBones = TownLife.pose(fig, base, { hip = HIP, lean = seat.lean, twist = 0, nod = -seat.lean * 0.7, look = 0, legs = legs, arms = arms }, eye, list, cfs)
+	local look, tilt, nod = PeopleMotion.rider(fig, at, os.clock())
+	c.riderBones = TownLife.pose(fig, base, { hip = HIP, lean = seat.lean, twist = 0, nod = -seat.lean * 0.7 + nod, look = look, tilt = tilt, legs = legs, arms = arms }, eye, list, cfs)
 end
 
 -- Bikes knocked over (and their riders thrown): the bike tumbles on its own (physics, on this
@@ -2998,13 +3000,11 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				c.off = c.last:ToObjectSpace(crashed)
 			end
 			c.shown = shown
-			c.model:PivotTo(shown)
+			local stand = CarDetail.place(c.detail, shown, (shown.Position - eye).Magnitude, dt)
 			if c.rider then
-				sitRider(c, shown, eye, rlist, rcfs)
+				sitRider(c, stand, eye, rlist, rcfs)
 				seated[c] = true
 			end
-			CarDetail.lod(c.detail, (shown.Position - eye).Magnitude)
-			CarDetail.wheels(c.detail, shown, dt)
 		end
 		-- Riders not on a bike drawn this frame (out of sight, or taken by the player) are hidden.
 		for _, c in cars do

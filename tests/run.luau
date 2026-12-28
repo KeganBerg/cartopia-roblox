@@ -3,6 +3,7 @@
 -- A tiny runner so the shared modules can be tested outside Studio, with plain Luau.
 
 local files = {
+	"./suspension", "./doorswing", "./driverpose", "./peoplemoves",
 	"./baked",
 	"./racemusic",
 	"./suburbs",
