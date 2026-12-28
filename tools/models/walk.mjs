@@ -445,3 +445,66 @@ export function polishBuilding(parts, lot, looks, frameLook, glassLook, curved, 
   const windows = addWindows(parts, walls, frameLook, glassLook)
   return { moved, windows, settled: settleFaces(parts, looks), signs: clearSigns(parts, looks, curved, panels) }
 }
+
+// Single flaws in the web's own models, seen up close in Studio (2026-12-28). `look(colour, text)`
+// gives a flat look's id. Pieces are found by what they are, so a model the web redraws is left alone.
+export function mendBuilding(model, parts, looks, look) {
+  const near = (a, b, by = 0.06) => Math.abs(a - b) < by
+  const sized = (p, x, y, z) => near(p[8], x) && near(p[9], y) && near(p[10], z)
+  const lookOf = (p) => looks[p[11] - 1]
+  const reads = (p, text) => lookOf(p).text?.text === text
+  const reword = (p, words, bg, fg) => { p[11] = look(bg, { ...lookOf(p).text, text: words, bg, fg }) }
+  const id = model.id.split('@')[0]
+
+  // The shopfront said MOTEL under a tower that says HOTEL.
+  if (id === 'motel' && parts.some((p) => reads(p, 'HOTEL'))) {
+    for (const p of parts) if (reads(p, 'MOTEL')) reword(p, 'HOTEL', lookOf(p).text.bg, lookOf(p).text.fg)
+  }
+  // The Speedway's big screen showed the cinema's film countdown, and its back, which the street
+  // sees, was a blank black board.
+  if (id === 'stadium') {
+    for (const p of parts.filter((q) => reads(q, '3'))) {
+      const front = axesOf(p)[2]
+      const [qx, qy, qz, qw] = p.slice(4, 8)
+      const board = parts.find((q) => q !== p && q[0] === 'b' && near(q[10], 0.8) && Math.hypot(q[1] - p[1], q[2] - p[2], q[3] - p[3]) < 1)
+      if (!board) continue
+      // (Turned half round about its own upright.)
+      const name = [...p]
+      for (let k = 0; k < 3; k++) name[1 + k] = board[1 + k] - front[k] * (board[10] / 2 + 0.03)
+      name.splice(4, 4, -qz, qw, qx, -qy)
+      name[9] = Math.min(p[9], p[8] / 4)
+      reword(name, 'SPEEDWAY', '#c62828', '#ffffff')
+      reword(p, 'LAP 3', '#102027', '#ffca28')
+      parts.push(name)
+    }
+  }
+  if (model.block) return
+  // The flagpole stood in front of the end of POLICE HQ: out past it, its flag flying back over.
+  if (id === 'police' && parts.some((p) => reads(p, 'POLICE HQ'))) {
+    for (const p of parts) {
+      if (!near(p[3], 7.5)) continue
+      if (near(p[1], 14.5)) p[1] = 18.2
+      else if (near(p[1], 16.2) && sized(p, 3.2, 2, 0.15)) p[1] = 16.5
+    }
+  }
+  // The first floors' chimney stuck out of the side of the bell tower built over it: it stands at
+  // the roof's other end instead.
+  if (id === 'villa' && parts.some((p) => sized(p, 6.6, 0.6, 6.6) && near(p[1], -14.5))) {
+    for (const p of parts) if (near(p[1], -12) && near(p[3], -15.5) && p[8] <= 3.05) p[1] = -1
+  }
+  // The parking floors' cars hung on the wall in front: a deck under their wheels, with a kerb.
+  if (id === 'market') {
+    for (const p of parts.filter((q) => sized(q, 36.2, 3.6, 0.2) && lookOf(q).color === '#424242')) {
+      parts.push(['b', 0, p[2] - 0.8, 7.55, 0, 0, 0, 1, 36.2, 0.3, 1.9, look('#9e9e9e')])
+      parts.push(['b', 0, p[2] - 0.45, 8.4, 0, 0, 0, 1, 36.2, 0.4, 0.2, look('#fafafa')])
+    }
+  }
+  if (id === 'dogpark') {
+    for (const p of parts) {
+      // Flowers grew through the entrance path.
+      if (p[0] === 's' && near(p[8], 1.8) && Math.abs(p[1]) < 5.4 && p[3] > 14) p[1] = Math.sign(p[1]) * 5.45
+      // The side hedges stopped short of the corners.
+      if (sized(p, 1.6, p[9], 38) && near(Math.abs(p[1]), 19)) p[10] = 39.6
+    }
+  }
+}

@@ -5,8 +5,9 @@
 --
 -- Kegan, 2026-12-15: the time trial moved off the world's roads (Halo Ring, Comet Dash and
 -- Switchback Run are gone) onto a widened stretch of Park Street (shared/Metro.RACE), arch, title
--- and all, and two drivers must be in the start box for the countdown to begin. The race is half a
--- mile: 2,000 studs, the game's own 4,000 studs to the mile (the "Drive # miles" goals count so).
+-- and all, and the countdown begins once two drivers are in the start box. Since 2026-12-27 a driver
+-- alone in it for `solo` seconds races the clock instead: the Daily, Weekly and event goals ask for
+-- time trials, and nobody alone in a server could finish them. The race is half a mile: 2,000 studs, the game's own 4,000 studs to the mile (the "Drive # miles" goals count so).
 --
 -- A route is a line of corners in world studs, the start gate at the first facing the second, the
 -- finish at the last. Checkpoints sit at every corner and at most STEP studs apart along the
@@ -35,6 +36,7 @@ export type Route = {
 	y: number, -- the road's top
 	race: boolean, -- drivers race each other (places by who finishes first)
 	need: number, -- drivers in the start box before the countdown begins
+	solo: number, -- seconds a driver alone in the box waits before racing the clock instead
 	most: number, -- the most drivers in one race
 	miles: number, -- its length as the signs give it
 }
@@ -59,6 +61,7 @@ TrialRoutes.LIST = {
 		y = Metro.Y,
 		race = true,
 		need = 2,
+		solo = 15,
 		most = 4,
 		miles = 0.5,
 	},

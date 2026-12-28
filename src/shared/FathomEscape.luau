@@ -86,7 +86,12 @@ end
 Escape.START = 24 -- where they come in from the gate
 Escape.DOORS = { LEG + BEND + 40, LEG * 2 + BEND * 2 + 40 } -- the flood doors; the last is the way out
 Escape.OUT = Escape.LENGTH - 60
-Escape.CALM = LEG * 2 + BEND * 2 + 60 -- where they come in once it's a dry road
+-- A spot from s on where the camera, 30 behind a car at rest, hangs just past a ceiling lamp (they're
+-- 24 apart) and not right under one, which would fill the top of the view.
+local function clear(s: number): number
+	return math.ceil(s / 24) * 24
+end
+Escape.CALM = clear(Escape.DOORS[2] + 34) -- where they come in once it's a dry road
 Escape.TOP, Escape.ACCEL = 62, 46 -- how it's driven
 Escape.LEAST = 40 -- seconds nobody could do it under (server/Fathom)
 -- Which stretch s is in: 1, 2 or 3.
@@ -99,7 +104,7 @@ function Escape.stretch(s: number): number
 end
 -- Where they start again when it's caught them: just past the last door they made it through.
 function Escape.from(n: number): number
-	return if n <= 1 then Escape.START else Escape.DOORS[n - 1] + 34
+	return if n <= 1 then Escape.START else clear(Escape.DOORS[n - 1] + 34)
 end
 
 -- ---- The wave -----------------------------------------------------------------------------------
@@ -110,7 +115,8 @@ Escape.HOLD = 2.6 -- seconds a flood door holds it
 -- Its place `dt` later: never far behind for long, and never quite as fast as a car that keeps going.
 function Escape.wave(w: number, s: number, dt: number): number
 	local gap = s - w
-	return w + (50 + math.clamp((gap - 60) / 70, 0, 1) * 13) * dt
+	-- (Well behind, as when a flood door's held it, it comes on faster till it's near again.)
+	return w + (50 + math.clamp((gap - 60) / 70, 0, 1) * 13 + math.max(0, gap - 130) / 7) * dt
 end
 
 -- Where its wall is drawn, with the camera at `cam` along the tunnel: where it is, unless that's on
@@ -390,6 +396,12 @@ end
 function Escape.mouth(): Out
 	local out: Out = {}
 	box(out, "Daylight", "Block", 0, 8, 0, 26, 18, 1, "#fff6dc", "Neon", { lod = "both", light = { range = 60, brightness = 2, colour = "#ffeec4" } })
+	return out
+end
+-- The dark where the built tunnel stops for now, both ways: client/FathomEscape keeps one at each end.
+function Escape.dark(calm: boolean): Out
+	local out: Out = {}
+	box(out, "RiseDark", "Block", 0, 8, 0, 34, 26, 1, if calm then "#26343a" else "#0d1a20", "SmoothPlastic", { lod = "both" })
 	return out
 end
 -- The near end, shut behind.

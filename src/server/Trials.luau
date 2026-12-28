@@ -1,9 +1,9 @@
 --!strict
 -- The time trial: a half-mile street race down Park Street in downtown Velora (shared/
 -- TrialRoutes, shared/Metro.RACE). Drivers stop their cars in the start box behind the start arch;
--- once two are in it (Kegan, 2026-12-15) a countdown begins (others stopping in the box before GO
--- join, up to the route's `most`), then they race through the glowing checkpoints to the finish
--- arch. Places go by who crosses the finish first; every finisher's time goes on the all-time
+-- once two are in it (Kegan, 2026-12-15), or one has waited there alone for the route's `solo`
+-- seconds, a countdown begins (others stopping in the box before GO join, up to the route's `most`),
+-- then they race through the glowing checkpoints to the finish arch. Places go by who crosses the finish first; every finisher's time goes on the all-time
 -- board. Score only: no money, gems or XP.
 --
 -- The server keeps the time, from where it sees each car (ten times a second), so a time can't be
@@ -17,7 +17,8 @@
 --
 -- Remote (in ReplicatedStorage.Cartopia; Trials.start):
 --   Trial  RemoteEvent  server -> client: (event) with event.op one of
---            "wait"  { route, have, need }        in the start box, waiting for more drivers
+--            "wait"  { route, have, need, soloAt } in the start box, waiting for more drivers (soloAt:
+--                                      server time, s, a lone driver's own countdown starts)
 --            "unwait" { route }                   left the start box
 --            "count" { route, goAt, points, of }  the countdown started (goAt: server time, s)
 --            "go"    { route, startAt, n }        the clock is running
@@ -54,9 +55,10 @@ type Heat = {
 	racers: { [number]: Run },
 	finished: { { id: number, name: string, ms: number, place: number } },
 	of: number, -- how many started (at GO) or are counting down
+	need: number, -- how many the countdown needs (1: a driver racing the clock)
 }
 type Run = { phase: string, next: number, lastAt: number }
-type Racer = { x: number?, z: number?, at: number?, heat: Heat?, waiting: string?, have: number?, clear: { [string]: boolean } }
+type Racer = { x: number?, z: number?, at: number?, heat: Heat?, waiting: string?, have: number?, since: number?, clear: { [string]: boolean } }
 
 export type Trials = typeof(setmetatable(
 	{} :: {
@@ -243,18 +245,19 @@ function Trials.step(self: Trials, cars: { Car }, now: number): { [number]: { an
 
 	-- A countdown left with too few drivers stops: the rest wait again.
 	for _, heat in self.heats do
-		local route = TrialRoutes.get(heat.route)
 		local left = count(heat.racers)
-		if now < heat.goAt and left < route.need then
+		if now < heat.goAt and left < heat.need then
 			for id, _ in heat.racers do
 				heat.racers[id] = nil
 				local p = self.players[id]
 				if p then
 					p.heat = nil
-					p.waiting = nil
+					p.waiting, p.since = nil, nil
 				end
 				push(out, id, { op = "cancel", route = heat.route, why = "few" })
 			end
+		elseif now < heat.goAt then
+			heat.of = left -- (one who left before GO wasn't in the race)
 		end
 	end
 	for k = #self.heats, 1, -1 do
@@ -278,7 +281,7 @@ function Trials.step(self: Trials, cars: { Car }, now: number): { [number]: { an
 			if inside and car.driving and car.speed <= Trials.STOP and not p.clear[route.id] then
 				table.insert(waiting, car)
 			elseif p.waiting == route.id then
-				p.waiting, p.have = nil, nil
+				p.waiting, p.have, p.since = nil, nil, nil
 				push(out, car.id, { op = "unwait", route = route.id })
 			end
 		end
@@ -292,8 +295,11 @@ function Trials.step(self: Trials, cars: { Car }, now: number): { [number]: { an
 				open = heat
 			end
 		end
-		if not open and #waiting >= route.need then
-			local fresh: Heat = { route = route.id, goAt = now + Trials.COUNT, racers = {}, finished = {}, of = 0 }
+		-- (Nobody else came: a driver alone in the box long enough races the clock.)
+		local since = if #waiting == 1 then (self.players[waiting[1].id] :: Racer).since else nil
+		local solo = since ~= nil and now - since >= route.solo
+		if not open and (#waiting >= route.need or solo) then
+			local fresh: Heat = { route = route.id, goAt = now + Trials.COUNT, racers = {}, finished = {}, of = 0, need = if solo then 1 else route.need }
 			table.insert(self.heats, fresh)
 			open = fresh
 		end
@@ -308,7 +314,7 @@ function Trials.step(self: Trials, cars: { Car }, now: number): { [number]: { an
 			if heat and count(heat.racers) < route.most then
 				heat.racers[car.id] = { phase = "count", next = 1, lastAt = now }
 				p.heat = heat
-				p.waiting, p.have = nil, nil
+				p.waiting, p.have, p.since = nil, nil, nil
 				table.insert(joined, car.id)
 			end
 		end
@@ -329,7 +335,9 @@ function Trials.step(self: Trials, cars: { Car }, now: number): { [number]: { an
 			local p = self.players[car.id] :: Racer
 			if not p.heat and (p.waiting ~= route.id or p.have ~= still) then
 				p.waiting, p.have = route.id, still
-				push(out, car.id, { op = "wait", route = route.id, have = still, need = route.need })
+				p.since = p.since or now
+				local soloAt = if still == 1 then (p.since :: number) + route.solo else nil
+				push(out, car.id, { op = "wait", route = route.id, have = still, need = route.need, soloAt = soloAt })
 			end
 		end
 	end
@@ -601,8 +609,10 @@ function Trials.start(remotes: Instance, world: Instance, pitch: number)
 				-- The DataStore calls yield; the next tick carries on meanwhile.
 				-- A finished trial counts for the world quests (shared/WorldQuests).
 				QuestHooks.count(player.UserId, "trialsDone", 1)
-				-- ...and for the player's crew, as a race.
-				QuestHooks.crewAct(player.UserId, "trial")
+				-- ...and, against other drivers, for the player's crew, as a race.
+				if e.of > 1 then
+					QuestHooks.crewAct(player.UserId, "trial")
+				end
 				task.spawn(function()
 					local done = Trials.raceDone(self:finish(player.UserId, player.DisplayName, e.route, e.ms, os.clock()), e)
 					if player.Parent then

@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Ui = require(script.Parent.Parent.Ui)
+local Compass = require(script.Parent.Parent.Compass)
 local Motion = require(script.Parent.Parent.Motion) :: any
 local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 local TreasureHunt = require(script.Parent.Parent.TreasureHunt) :: any
@@ -128,7 +129,7 @@ local function drawMap(box: Frame, st: any): () -> ()
 	local rr = st.r / view -- the circle's radius (fractions of the square)
 	-- Names never cover each other, the circle, or the compass's corner: each one's box (in
 	-- fractions of a ~400 px square) is kept clear of those already placed; the nearest first.
-	local taken: { { number } } = { { 0, 0.78, 0.22, 1 }, { 0.5 - rr, 0.5 - rr, 0.5 + rr, 0.5 + rr } }
+	local taken: { { number } } = { { 0, 0.74, 0.26, 1 }, { 0.5 - rr, 0.5 - rr, 0.5 + rr, 0.5 + rr } }
 	local function clear(b: { number }): boolean
 		for _, o in taken do
 			if b[1] < o[3] and b[3] > o[1] and b[2] < o[4] and b[4] > o[2] then
@@ -182,23 +183,10 @@ local function drawMap(box: Frame, st: any): () -> ()
 		end)
 	end
 	-- The compass (north is -z: the map is turned as the Warp map is).
-	local R = 32
-	local rose = Ui.new("Frame", { Name = "Compass", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.fromOffset(R * 2, R * 2), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, ZIndex = 8, Parent = clip }, {
-		Ui.round(),
-		Ui.stroke(3, Color3.fromHex("#5e35b1")),
-	})
+	local R = 40
+	local _, turn = Compass.new(clip, R, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), ZIndex = 8 })
 	local na, nu = Places.mapXY(0, -1)
-	local bearing = math.deg(math.atan2(na, nu)) -- north's way on the square, clockwise from up
-	for _, half in { { 0, "#e53935", "NeedleN" }, { 180, "#f5f5f5", "NeedleS" } } do
-		local turn = Ui.new("Frame", { Name = half[3], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Rotation = bearing + half[1], BackgroundTransparency = 1, ZIndex = 9, Parent = rose })
-		Ui.new("Frame", { Name = "Half", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(7, R - 16), BackgroundColor3 = Color3.fromHex(half[2]), BorderSizePixel = 0, ZIndex = 9, Parent = turn }, {
-			Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
-			Ui.stroke(1.5, Color3.fromHex("#37474f")),
-		})
-	end
-	Ui.new("Frame", { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#5e35b1"), ZIndex = 10, Parent = rose }, { Ui.round() })
-	local nr = math.rad(bearing)
-	Ui.text({ Name = "N", Text = "N", TextSize = 18, TextColor3 = RED, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(nr) * (R - 9), 0.5, -math.cos(nr) * (R - 9)), Size = UDim2.fromOffset(18, 18), ZIndex = 10, Parent = rose })
+	turn(math.deg(math.atan2(na, nu))) -- north's way on the square, clockwise from up
 
 	-- You: a dot where you are, held at the square's edge (an arrow toward you) when off it.
 	local you = Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex("#2f6fd6"), ZIndex = 6, Visible = false, Parent = clip }, {
@@ -219,8 +207,8 @@ local function drawMap(box: Frame, st: any): () -> ()
 		local px, py = at(p.X, p.Z)
 		local edge = 0.06
 		local cx, cy = math.clamp(px, edge, 1 - edge), math.clamp(py, edge + 0.04, 1 - edge)
-		if cx < 0.22 and cy > 0.74 then
-			cy = 0.74 -- (clear of the compass)
+		if cx < 0.28 and cy > 0.7 then
+			cy = 0.7 -- (clear of the compass)
 		end
 		you.Visible = true
 		you.Position = UDim2.fromScale(cx, cy)
@@ -231,7 +219,7 @@ end
 -- ---- TODAY'S MAP --------------------------------------------------------------------------------
 
 local function numberBadge(parent: Instance, n: string, color: string)
-	local b = Ui.new("Frame", { Name = "Num", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Color3.fromHex(color), ZIndex = 3, Parent = parent }, {
+	local b = Ui.new("Frame", { Name = "Num", Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Color3.fromHex(color), ZIndex = 3, Parent = parent }, {
 		Ui.round(),
 		Ui.stroke(2.5, Ui.LINE),
 	})
@@ -246,7 +234,7 @@ local function clueCard(list: Instance, order: number, n: string, color: string,
 	})
 	numberBadge(card, n, color)
 	local text = Ui.new("Frame", { Name = "Text", Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -66, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = card }, {
-		Ui.new("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 11) }),
+		Ui.new("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 11) }), -- (the heading level with its number)
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	Ui.text({ Name = "Head", LayoutOrder = 1, Text = head, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 26), Parent = text })
@@ -266,20 +254,22 @@ local function mapView(content: Frame): () -> ()
 	local stepYou = drawMap(inner, st)
 
 	-- The right column: clues, how far, the countdown, streak and chests found.
-	local col = Ui.scroller({ Name = "Side", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(1, 0, 1, 0), Parent = content })
+	local col = Ui.scroller({ Name = "Side", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -4), Size = UDim2.new(1, 0, 1, 4), Parent = content })
+	-- (It reaches 6 past its cards on each side and 4 above, padded back in: a list cuts at its frame,
+	-- and the cards' outlines are drawn outside them. Kegan, 2026-12-28: the left edges were cut off.)
 	local function fitCol()
 		local w = box.AbsoluteSize.X
 		local cw = content.AbsoluteSize.X
 		if cw > 0 and w > 0 then
-			col.Size = UDim2.new(1 - w / cw, -14, 1, 0)
+			col.Size = UDim2.new(1 - w / cw, -14 + 12, 1, 4)
 		else
-			col.Size = UDim2.new(0.52, -14, 1, 0)
+			col.Size = UDim2.new(0.52, -14 + 12, 1, 4)
 		end
 	end
 	fitCol()
 	box:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCol)
 	content:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCol)
-	Ui.new("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8), PaddingTop = UDim.new(0, 2), Parent = col })
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8), PaddingTop = UDim.new(0, 4), Parent = col })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = col })
 
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -367,8 +357,8 @@ end
 -- ---- PRIZES -------------------------------------------------------------------------------------
 
 local function prizesView(content: Frame)
-	local list = Ui.scroller({ Name = "Prizes", Size = UDim2.fromScale(1, 1), Parent = content })
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 10), PaddingTop = UDim.new(0, 2), Parent = list })
+	local list = Ui.scroller({ Name = "Prizes", Position = UDim2.fromOffset(-6, -4), Size = UDim2.new(1, 12, 1, 4), Parent = content })
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 10), PaddingTop = UDim.new(0, 4), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 	local level = 1
 	pcall(function()

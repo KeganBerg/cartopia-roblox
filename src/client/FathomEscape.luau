@@ -138,6 +138,7 @@ type Run = {
 	hold: number,
 	surge: { any },
 	wash: { any },
+	ends: { { any } }, -- the dark past the last length built, ahead and behind
 	stage: number,
 	card: any,
 	rumbled: number,
@@ -192,6 +193,17 @@ local function lay(r: Run, all: boolean?)
 			r.bays[i] = nil
 		end
 	end
+	-- (Never open sky out of the end of it: the dark stands at the last length up each way.)
+	local here = math.clamp(math.floor(r.s / Escape.STEP), 0, Escape.COUNT - 1)
+	for n, dark in r.ends do
+		local way = if n == 1 then 1 else -1
+		local i = here
+		while r.bays[i + way] do
+			i += way
+		end
+		local last = i + way < 0 or i + way >= Escape.COUNT
+		SandKit.shift(dark, if last then CFrame.new(0, -5000, 0) else frame((i + 0.5 + way * 0.5) * Escape.STEP))
+	end
 end
 
 local function home(s: number): any
@@ -205,7 +217,7 @@ local function build(calm: boolean): any
 	f.Name = "FathomEscape"
 	f.Parent = workspace
 	local s = if calm then Escape.CALM else Escape.START
-	local r: Run = { folder = f, calm = calm, s = s, u = 0, bays = {}, doors = {}, wave = s - Escape.HEAD, hold = 0, surge = {}, wash = {}, stage = 1, card = nil, rumbled = 0, jets = {}, over = false, mist = nil }
+	local r: Run = { folder = f, calm = calm, s = s, u = 0, bays = {}, doors = {}, wave = s - Escape.HEAD, hold = 0, surge = {}, wash = {}, ends = {}, stage = 1, card = nil, rumbled = 0, jets = {}, over = false, mist = nil }
 	run = r
 	for n, d in Escape.DOORS do
 		SandKit.parts(Escape.frame(n, false), frame(d), f)
@@ -216,6 +228,9 @@ local function build(calm: boolean): any
 	SandKit.parts(Escape.frame(#Escape.DOORS + 1, true), frame(Escape.OUT), f)
 	SandKit.parts(Escape.mouth(), frame(Escape.LENGTH), f)
 	SandKit.parts(Escape.back(), frame((if calm then Escape.CALM else Escape.START) - 22), f)
+	for _ = 1, 2 do
+		table.insert(r.ends, SandKit.parts(Escape.dark(calm), CFrame.new(0, -5000, 0), f))
+	end
 	if not calm then
 		r.surge = SandKit.parts(Escape.surge(), frame(r.wave), f)
 		r.wash = SandKit.parts(Escape.wash(), frame(r.wave), f)

@@ -145,7 +145,7 @@ function TrialGates.build(parent: Instance, route: any, gate: any, _pitch: numbe
 	sign.AlwaysOnTop = false
 	sign.Adornee = beam
 	label(sign, `STREET RACE {route.miles} MILES`, 30, color, UDim2.fromScale(0, 0), UDim2.new(1, 0, 0, 36))
-	label(sign, `{route.need} drivers: stop in the start box`, 18, WHITE, UDim2.fromOffset(0, 38), UDim2.new(1, 0, 0, 24))
+	label(sign, "Stop in the start box to race", 18, WHITE, UDim2.fromOffset(0, 38), UDim2.new(1, 0, 0, 24))
 	sign.Parent = beam
 
 	-- The board, standing on the beam on two struts, facing the start box behind the arch (the
@@ -160,7 +160,7 @@ function TrialGates.build(parent: Instance, route: any, gate: any, _pitch: numbe
 	local g = surface(panel, Enum.NormalId.Front, 16)
 	local bg = g
 	label(bg, string.upper(route.name), 46, color, UDim2.fromOffset(0, 8), UDim2.new(1, 0, 0, 52))
-	label(bg, `{route.need} drivers stop in the box to start`, 20, WHITE, UDim2.fromOffset(16, 58), UDim2.new(1, -32, 0, 26))
+	label(bg, "Stop in the box: race others or the clock", 20, WHITE, UDim2.fromOffset(16, 58), UDim2.new(1, -32, 0, 26))
 	label(bg, "🏆 BEST TIMES", 24, Color3.fromHex("#ffd23f"), UDim2.fromOffset(0, 96), UDim2.new(1, 0, 0, 30))
 	local rows: { { TextLabel } } = {}
 	for i = 1, ROWS do

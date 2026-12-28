@@ -3,9 +3,12 @@
 -- 2026-12-23). Break the law where a police car can see it and you're wanted: one star at first,
 -- one more for every crime the police see after that, and one more for every STAR_EVERY seconds
 -- the chase goes on, up to five. Each star sends another police car (and from three stars on,
--- roadblocks, spike strips and a helicopter). Lose them (out of every police car's sight for
--- LOSE_TIME seconds) or hide in one of Velora's multi-storey car parks and you win the bounty;
--- get boxed in and stopped and you're busted (the bounty's gone; your own coins never are).
+-- roadblocks, spike strips and a helicopter). Out of every police car's sight they only know
+-- where they last saw you and search round there: stay out of sight for loseTime seconds, or hide
+-- in one of Velora's multi-storey car parks, and you win the bounty. Stop beside them, or run for
+-- it on foot, and an officer gets out and comes for you (client/PoliceOfficers): held by one until
+-- the bar fills, you're busted (the bounty's gone; your own coins never are). Drive off or outrun
+-- them and it empties (Kegan, 2026-12-28: "got busted way too fast, make it like GTA").
 --
 --   client/Police      the chase on this player's screen (crimes, police cars, the HUD)
 --   server/Chase       checks and pays the bounty, the titles, the weekly MOST WANTED board
@@ -31,13 +34,23 @@ Chase.SEE = 300 -- studs: how far a police car sees a crime (in its line of sigh
 Chase.SPEEDING = 95 -- studs a second: flying past a police car this fast is a crime
 Chase.SPEED_NEAR = 70 -- studs: how near a police car you must pass to be caught speeding
 Chase.RED_SPEED = 25 -- studs a second: through a red light faster than this is a crime
-Chase.LOSE_TIME = 10 -- seconds out of every police car's sight to lose them
-Chase.HIDE_TIME = 4 -- seconds in a car park, no police car near, to be clear
+Chase.LOSE_TIME = 20 -- seconds out of every police car's sight to lose them at one star...
+Chase.LOSE_MORE = 5 -- ...and this much longer for each star more (they search harder)
+Chase.SEARCH_SEE = 170 -- studs: how far ahead a police car searching for you sees...
+Chase.SEARCH_BACK = 45 -- ...and how far to its sides and behind
+Chase.HIDE_TIME = 8 -- seconds in a car park, no police car near, to be clear
 Chase.HIDE_CLEAR = 60 -- studs: no police car this near for the car park to hide you
-Chase.BUST_NEAR = 22 -- studs: a police car this near...
-Chase.BUST_SPEED = 12 -- ...while you're slower than this...
-Chase.BUST_TIME = 3 -- ...this long, and you're busted
-Chase.FOOT_BUST = 80 -- studs: out of your car with a police car this near is busted too
+Chase.BUST_GRACE = 6 -- seconds: nobody's arrested in a chase younger than this
+Chase.PULL_UP = 26 -- studs: a police car this near a stopped (or running) you stops, its officer out
+Chase.LEASH = 130 -- studs from their car an officer runs after you
+Chase.DOOR = 9.5 -- studs: an officer this near your car's middle is at its door
+Chase.GRAB = 5.5 -- studs: an officer this near has hold of you, on foot
+Chase.BUST_SPEED = 10 -- studs a second: any faster in a car and nobody can hold you
+Chase.BREAK_TIME = 1 -- seconds for a full bust bar to empty once you break free
+-- A player on duty as police (server/Chase judges those): their car this near yours, you nearly
+-- stopped, this long.
+Chase.BUST_NEAR = 22
+Chase.BUST_TIME = 5
 Chase.SPIKE_TIME = 4 -- seconds a spike strip slows you
 Chase.SPIKE_SLOW = 0.55 -- to this much of your speed
 Chase.GIVE_UP = 450 -- studs past the city's outer streets: the police don't follow you further
@@ -53,7 +66,42 @@ Chase.HELI_FROM = 5 -- the helicopter and its spotlight
 -- The police cars' top speed: your car's own (without boost) times this, more with each star, so
 -- a boost on a straight gets you away and a slow corner lets them catch up.
 function Chase.copTop(yourTop: number, stars: number): number
-	return yourTop * (1.18 + 0.05 * (math.clamp(stars, 1, Chase.MAX) - 1))
+	return yourTop * (1.02 + 0.05 * (math.clamp(stars, 1, Chase.MAX) - 1))
+end
+
+-- Seconds out of sight to lose them at `stars`.
+function Chase.loseTime(stars: number): number
+	return Chase.LOSE_TIME + Chase.LOSE_MORE * (math.clamp(stars, 1, Chase.MAX) - 1)
+end
+
+-- How fast an officer runs: always slower than you sprint (26 studs a second, client/GetIn),
+-- always faster than you walk (16).
+function Chase.officerSpeed(stars: number): number
+	return 18 + (math.clamp(stars, 1, Chase.MAX) - 1)
+end
+
+-- Seconds an officer has to hold you: in your car, or (quicker) on foot.
+function Chase.holdTime(stars: number, foot: boolean): number
+	local more = math.clamp(stars, 1, Chase.MAX) - 1
+	return if foot then 4 - 0.3 * more else 6 - 0.4 * more
+end
+
+-- The bust bar (0 to 1) after dt more seconds, `held` or free of them.
+function Chase.bust(fill: number, held: boolean, stars: number, foot: boolean, dt: number): number
+	if held then
+		return math.min(1, fill + dt / Chase.holdTime(stars, foot))
+	end
+	return math.max(0, fill - dt / Chase.BREAK_TIME)
+end
+
+-- Whether a police car heading (fx, fz) that's searching for you could spot you (dx, dz) away: far
+-- ahead of it, but only close by to its sides and behind.
+function Chase.spots(dx: number, dz: number, fx: number, fz: number): boolean
+	local dist = math.sqrt(dx * dx + dz * dz)
+	if dist <= Chase.SEARCH_BACK then
+		return true
+	end
+	return dist <= Chase.SEARCH_SEE and (dx * fx + dz * fz) / dist > 0.6
 end
 
 function Chase.cops(stars: number, phone: boolean): number
@@ -108,7 +156,7 @@ Chase.COP_TITLE_AT = 10 -- busts of wanted players for TOP COP
 Chase.CRUISER = "pdcruiser"
 Chase.CRUISER_AT = 25 -- busts for the Velora PD Cruiser
 Chase.COP_PI = 100 -- the duty car's PI at least (or the cop's own best car's, if higher)
-Chase.ARREST_MIN = 3 -- seconds: a chase this young can't be busted by a player cop yet
+Chase.ARREST_MIN = 6 -- seconds: a chase this young can't be busted by a player cop yet
 Chase.PAIR_GAP = 120 -- seconds: a cop is paid for busting the same player at most this often
 Chase.ARREST_GAP = 20 -- seconds: and for any bust at most this often
 Chase.DUTY_NEAR = 14 -- studs from the station's door to go on duty

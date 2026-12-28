@@ -1092,8 +1092,68 @@ local function spreadLayers(model: Model, floor: number?)
 		p.Size += if axis == "X" then Vector3.new(by, 0, 0) elseif axis == "Y" then Vector3.new(0, by, 0) else Vector3.new(0, 0, by)
 		p.CFrame = cf + Vector3.new(0, by / 2, 0)
 	end
+	-- Pieces of one surface (a rounded field is a slab and two discs: same look, tops level) rise
+	-- together, or the surface comes apart in steps.
+	local sheetOf: { [any]: { any } } = {}
+	for i, it in items do
+		if not it.flat then
+			continue
+		end
+		sheetOf[it] = sheetOf[it] or { it }
+		for j = i + 1, #items do
+			local other = items[j]
+			if other.layer.top - it.layer.top > 0.1 then
+				break
+			end
+			local mine, theirs = sheetOf[it], sheetOf[other]
+			if other.flat and mine ~= theirs and other.part.Color == it.part.Color and other.part.Material == it.part.Material and over(it.layer, other.layer) then
+				for _, o in theirs or { other } do
+					table.insert(mine, o)
+					sheetOf[o] = mine
+				end
+			end
+		end
+	end
+	local settled: { [any]: boolean } = {}
 	for _, it in items do
 		local l = it.layer
+		if settled[it] then
+			continue
+		end
+		if it.flat and #sheetOf[it] > 1 then
+			local sheet = sheetOf[it]
+			local top, gap = l.top, SMALL_GAP
+			for _, s in sheet do
+				local o = s.layer
+				top = math.max(top, o.top)
+				if math.min(o.x1 - o.x0, o.z1 - o.z0) >= SMALL_LAYER then
+					gap = LAYER_GAP
+				end
+			end
+			local moved = true
+			while moved do
+				moved = false
+				for _, o in layers do
+					for _, s in sheet do
+						if over(o, s.layer) and (math.abs(top - o.top) < gap - 0.001 or (top < o.top and liesOn(s.layer, o))) then
+							top = o.top + gap
+							moved = true
+						end
+					end
+				end
+			end
+			for _, s in sheet do
+				local o = s.layer
+				if top > o.top + 0.001 then
+					grow(s.part, s.axis :: string, top - o.top)
+					o.top = top
+					table.insert(raised, s)
+				end
+				settled[s] = true
+				table.insert(layers, o)
+			end
+			continue
+		end
 		if it.flat then
 			local top = l.top
 			local gap = if math.min(l.x1 - l.x0, l.z1 - l.z0) < SMALL_LAYER then SMALL_GAP else LAYER_GAP
