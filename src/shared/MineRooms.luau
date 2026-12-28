@@ -235,9 +235,30 @@ builders.lamp = function()
 	for i, u in { -32, -8, 21, 39 } do
 		Kit.timber(out, u, 0, 0, HALF_PI, 27, 19)
 		for _, v in { -11, 14 } do
+			local from = #out + 1
 			Kit.lantern(out, u, 19.2, v, true, if (i + (if v > 0 then 1 else 0)) % 2 == 0 then { range = 40, brightness = 1.5, colour = Kit.FLAME } else nil, 1.15)
+			-- (They swing a little: client/MineAir.)
+			for k = from, #out do
+				out[k].tag = `sway:{u},19.2,{v}`
+			end
 		end
 	end
+	-- Its floor: a walkway of boards either side of the rails, worn patches, stones.
+	for i = 0, 15 do
+		for _, a in { -1, 1 } do
+			local q = 500 + i * 2 + a
+			if hash(q, 1) > 0.12 then
+				box(out, "WalkBoard", "Block", -37 + i * 4.9, 0.16, 4 + a * (6.6 + hash(q, 2) * 0.3), 4.7, 0.3, 2.9, if hash(q, 3) < 0.5 then Kit.WOOD2 else Kit.shade(Kit.WOOD, 0.86), "WoodPlanks", { lod = "near", ry = (hash(q, 4) - 0.5) * 0.07 })
+			end
+		end
+	end
+	Kit.strew(out, { hu = 40, hv = 19, seed = 61, floor = "#5e4c40", rock = WARM, patches = 14, stones = 16, boards = 3, free = function(u, v)
+		-- (Clear of the rails, the walls and the rubble in the corner.)
+		if u < -28 and v > 8 then
+			return 0
+		end
+		return math.min(math.abs(v - 4) - 8.4, 20 - math.abs(v))
+	end })
 	-- The tally board: a brass tag for every miner, and one hook empty.
 	box(out, "TallyBoard", "Block", 6.5, 8.6, -27.4, 25, 13, 0.7, Kit.WOOD2, "WoodPlanks", { lod = "both" })
 	for _, a in { -1, 1 } do
@@ -526,7 +547,25 @@ builders.mill = function()
 		rod(out, "Pulley", { u + 5, 44, -10 }, { u + 7.4, 44, -10 }, 11, "#5d4334", "Metal", { lod = "both" })
 		rod(out, "PulleyHub", { u + 4.6, 44, -10 }, { u + 7.8, 44, -10 }, 3, Kit.BRASS, "Metal", { lod = "near" })
 	end
-	Kit.board(out, "STAMP MILL", -120, 34, -58, 26, 5, -HALF_PI, "#5a3a28", "#ffcf8a")
+	-- Cinders and slag on the floor, clear of the troughs.
+	local troughs = { { -30, -84, -30, 12 }, { -30, 12, 40, 12 }, { 40, 12, 40, 84 }, { 112, -84, 112, 2 }, { 112, 2, 40, 12 }, { -132, -10, -132, 40 }, { -132, 40, -30, 12 } }
+	Kit.strew(out, { hu = 160, hv = 78, seed = 62, floor = "#4a382e", rock = { "#2c2523", "#3a2f2a", "#6a4b3a", "#4d3a30" }, patches = 44, stones = 60, boards = 12, free = function(u, v)
+		local best = Kit.clear(points, u, 5, v) - 4
+		for _, q in troughs do
+			local du, dv = q[3] - q[1], q[4] - q[2]
+			local t = math.clamp(((u - q[1]) * du + (v - q[2]) * dv) / (du * du + dv * dv), 0, 1)
+			best = math.min(best, math.sqrt((u - q[1] - du * t) ^ 2 + (v - q[2] - dv * t) ^ 2) - 5)
+		end
+		-- (Nor under the boulders below.)
+		for i = 0, 11 do
+			best = math.min(best, math.sqrt((u - (hash(i, 51) - 0.5) * 320) ^ 2 + (v - (hash(i, 52) - 0.5) * 160) ^ 2) - 6)
+		end
+		return best
+	end })
+	for _, k in { -1, 1 } do
+		post(out, "SignPost", -112.4, 0, -34 + k * 10, 30.4, 1.2, Kit.WOOD2, "Wood", { lod = "both" })
+	end
+	Kit.board(out, "STAMP MILL", -112, 27, -34, 22, 4.4, -HALF_PI, "#5a3a28", "#ffcf8a")
 	for i = 0, 15 do
 		grown(out, c, i / 16 + 0.02, 0.3 + 0.45 * hash(i, 31), 9 + 7 * hash(i, 32), H.amber, 760 + i, if i % 4 == 0 then 44 else nil, points)
 	end
