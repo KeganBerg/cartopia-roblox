@@ -58,6 +58,8 @@ local function image(id: number?, looked: boolean?): string?
 	return if looked then nil else `rbxassetid://{id}`
 end
 
+SkyExtras.image = image
+
 local function night(): number
 	return clock.nightAmount(clock.dayPhase(ClockShift.now()))
 end
