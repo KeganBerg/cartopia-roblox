@@ -790,10 +790,15 @@ function Rooms.keepsake(kind: number): Out
 		box(out, "CanvasSail", "Wedge", -0.8, 5.4, 0.7, 0.1, 1.5, 1.2, "#ffffff", "SmoothPlastic", { ry = HALF_PI })
 	else
 		box(out, "BowlTable", "Block", 0, 1.5, 0, 3, 3, 3, WOOD, "WoodPlanks")
-		box(out, "BowlWater", "Ball", 0, 4.6, 0, 3, 3, 3, "#6fc7e8", "SmoothPlastic", { t = 0.45 })
-		post(out, "BowlRim", 0, 5.75, 0, 0.25, 2.1, "#e8f6fb", "SmoothPlastic")
-		box(out, "FishBody", "Egg", 0, 4.6, 0, 1.5, 0.9, 0.6, "#ff8a2a", "SmoothPlastic")
-		box(out, "FishTail", "Wedge", -0.95, 4.6, 0, 0.2, 0.8, 0.7, "#ff8a2a", "SmoothPlastic", { ry = HALF_PI })
+		-- (Clear water: the fish has to read from across the hall.)
+		box(out, "BowlWater", "Ball", 0, 4.6, 0, 3.2, 3.2, 3.2, "#8fdcf4", "SmoothPlastic", { t = 0.78 })
+		post(out, "BowlRim", 0, 5.85, 0, 0.25, 2.1, "#e8f6fb", "SmoothPlastic")
+		box(out, "FishBody", "Egg", 0.15, 4.75, 0, 1.8, 1.2, 0.8, "#ff7a1a", "SmoothPlastic")
+		box(out, "FishTail", "Wedge", -0.9, 4.75, 0, 0.24, 1.1, 0.8, "#ff7a1a", "SmoothPlastic", { ry = HALF_PI })
+		box(out, "FishFin", "Block", 0.1, 5.4, 0, 0.7, 0.3, 0.16, "#ff9a4a", "SmoothPlastic", { rz = -0.2 })
+		for _, e in { -1, 1 } do
+			box(out, "FishEye", "Ball", 0.7, 4.95, e * 0.3, 0.24, 0.24, 0.24, "#1d2530", "SmoothPlastic")
+		end
 		box(out, "BowlSand", "Egg", 0, 3.6, 0, 2, 0.5, 2, "#e3c98a", "SmoothPlastic")
 	end
 	return out

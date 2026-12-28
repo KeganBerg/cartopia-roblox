@@ -18,6 +18,8 @@ end
 local Gull = shared("Blackgull")
 local Kit = shared("PrisonKit")
 local Island = shared("IslandKit")
+local Fit = shared("PrisonFittings")
+local SHELLS = shared("PrisonInsides").SHELLS
 local Landscape = shared("Landscape")
 
 local Places = {}
@@ -32,6 +34,9 @@ local SINK = 0.6
 local TOP = Gull.TOP
 local IRON, STEEL, CAP, STONE, RUST = Kit.IRON, Kit.STEEL, Kit.CAP, Kit.STONE, Kit.RUST
 local WOOD, WOOD_DARK = "#8a6440", "#5f452e"
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
 
 local function ground(x: number, z: number): number
 	if z > -Landscape.REACH then
@@ -594,10 +599,28 @@ local function roadPieces(out: Out, s0: number, s1: number, n: number)
 	end
 	local climb = s1 > Gull.ASHORE - 20
 	local step = if climb then 8 else 16
+	-- The deck, in short lengths where it turns: each runs on far enough to close the wedge between it
+	-- and the next at the outside of the bend, and they lie a hair apart so no two tops fight.
+	do
+		local function heading(s: number): number
+			local a, b = p3(math.max(s0 - 4, s - 4), 0, 0), p3(math.min(s1 + 4, s + 4), 0, 0)
+			return math.atan2(b[1] - a[1], b[3] - a[3])
+		end
+		local s, n_ = s0, 0
+		while s < s1 - 0.1 do
+			local bend = math.abs((heading(math.min(s + 8, s1)) - heading(s) + math.pi) % (math.pi * 2) - math.pi)
+			local long = if bend > 0.06 then 4 else step
+			local e = math.min(s + long, s1)
+			local over = 0.3 + 10.7 * math.tan(math.min(0.5, bend * long / 8) / 2)
+			local up = DECK - 1 - (n_ % 2) * 0.03
+			span(out, "RoadDeck", "Block", p3(s, 0, up), p3(e, 0, up), 21.4, 2, "#4c545c", "Asphalt", { lod = "both", solid = true })
+			out[#out].d += over * 2
+			s = e
+			n_ += 1
+		end
+	end
 	for s = s0, s1 - 1, step do
-		local e = math.min(s + step, s1)
 		local k = math.floor(s / step + 0.5)
-		span(out, "RoadDeck", "Block", p3(s - 0.3, 0, DECK - 1), p3(e + 0.3, 0, DECK - 1), 21.4, 2, if k % 2 == 0 then "#4e565e" else "#4a525a", "Asphalt", { lod = "both", solid = true })
 		for _, side in { -1, 1 } do
 			-- Kerb stones, a few knocked askew or gone.
 			for q = 0, (if climb then 0 else 1) do
@@ -662,37 +685,93 @@ local function vanPieces(out: Out)
 	local x, z, tx, tz = Gull.at(Gull.ROAD, Places.VAN_S)
 	local yaw = math.atan2(tx, tz) - HALF_PI + 0.5
 	local list: Out = {}
-	local BODY, DARK = "#5d6f7d", "#3f4c57"
+	local BODY, DARK, PALE = "#5d6f7d", "#3f4c57", "#6d7f8d"
 	box(list, "VanBody", "Block", -3, 5.2, 0, 13, 7, 7.4, BODY, "CorrodedMetal", { lod = "both", solid = true })
-	box(list, "VanRoof", "Block", -3, 8.9, 0, 12.6, 0.6, 6.8, "#6d7f8d", "CorrodedMetal", { lod = "both" })
+	box(list, "VanRoof", "Block", -3, 8.9, 0, 12.6, 0.6, 6.8, PALE, "CorrodedMetal", { lod = "both" })
 	box(list, "VanCab", "Block", 5.2, 4.2, 0, 4, 5, 7, BODY, "CorrodedMetal", { lod = "both", solid = true })
+	box(list, "VanCabRoof", "Block", 5, 6.86, 0, 4, 0.4, 6.7, PALE, "CorrodedMetal", { lod = "near" })
 	box(list, "VanScreen", "Block", 7.25, 5.4, 0, 0.2, 2.2, 6, "#1b262e", "SmoothPlastic", { lod = "both" })
+	box(list, "VanScreenPost", "Block", 7.3, 5.4, 0, 0.24, 2.3, 0.3, BODY, "CorrodedMetal", { lod = "near" })
+	box(list, "VanScreenRim", "Block", 7.3, 6.6, 0, 0.3, 0.26, 6.4, DARK, "CorrodedMetal", { lod = "near" })
+	for _, a in { -1.6, 1.5 } do
+		box(list, "VanWiper", "Block", 7.4, 4.9, a, 0.1, 0.12, 2.2, "#101417", "SmoothPlastic", { lod = "fine", rx = 0.5 })
+	end
 	box(list, "VanBonnet", "Block", 8.6, 2.9, 0, 3, 2.4, 6.6, BODY, "CorrodedMetal", { lod = "both" })
-	box(list, "VanBumper", "Block", 10.3, 1.9, 0, 0.6, 0.9, 7.4, STEEL, "CorrodedMetal", { lod = "near" })
+	box(list, "VanBonnetRidge", "Block", 8.6, 4.2, 0, 2.9, 0.24, 1.6, PALE, "CorrodedMetal", { lod = "near" })
+	box(list, "VanGrille", "Block", 10.12, 3, 0, 0.14, 1.5, 3, "#161c21", "SmoothPlastic", { lod = "near" })
+	for k = -3, 3 do
+		box(list, "VanGrilleBar", "Block", 10.22, 3, k * 0.42, 0.14, 1.5, 0.14, STEEL, "CorrodedMetal", { lod = "near" })
+	end
+	box(list, "VanBumper", "Block", 10.4, 1.7, 0, 0.6, 0.8, 7.6, STEEL, "CorrodedMetal", { lod = "near" })
+	box(list, "VanFrontPlate", "Block", 10.76, 1.7, 0, 2.2, 0.7, 0.1, "#c4b793", "Metal", { lod = "near", text = "BG 7", tc = "#1d2530", ts = "none", ry = -HALF_PI, pad = 0.08, noFrame = true, dressed = true })
 	box(list, "VanSill", "Block", 0, 1.8, 0, 18, 0.8, 7.6, DARK, "CorrodedMetal", { lod = "near" })
 	for _, s in { -1, 1 } do
 		for _, u in { -6, 6.4 } do
-			box(list, "VanTyre", "Cylinder", u, 1.4, s * 3.4, 1.4, 3.6, 3.6, "#1e2225", "SmoothPlastic", { lod = "both", ry = HALF_PI })
-			box(list, "VanHub", "Cylinder", u, 1.4, s * 4.15, 0.2, 1.7, 1.7, RUST, "CorrodedMetal", { lod = "near", ry = HALF_PI })
-		end
-		for q = 0, 1 do
-			box(list, "VanVent", "Block", -6 + q * 5, 7, s * 3.75, 2.8, 1.4, 0.2, "#1b262e", "SmoothPlastic", { lod = "near" })
-			for b = -1, 1 do
-				box(list, "VanBar", "Block", -6 + q * 5 + b * 0.7, 7, s * 3.9, 0.16, 1.5, 0.16, STEEL, "Metal", { lod = "fine" })
+			box(list, "VanTyre", "Cylinder", u, 1.4, s * 3.4, 1.3, 3.6, 3.6, "#1e2225", "SmoothPlastic", { lod = "both", ry = HALF_PI })
+			box(list, "VanTyreWall", "Cylinder", u, 1.4, s * 3.42, 1.4, 3.1, 3.1, "#2a2f33", "SmoothPlastic", { lod = "near", ry = HALF_PI })
+			box(list, "VanHub", "Cylinder", u, 1.4, s * 4.1, 0.2, 1.8, 1.8, RUST, "CorrodedMetal", { lod = "near", ry = HALF_PI })
+			box(list, "VanHubCap", "Cylinder", u, 1.4, s * 4.16, 0.24, 0.7, 0.7, STEEL, "CorrodedMetal", { lod = "near", ry = HALF_PI })
+			-- (An arch over each wheel, in five short lengths.)
+			for k = 0, 4 do
+				local t0, t1 = math.pi * k / 5, math.pi * (k + 1) / 5
+				span(list, "VanArch", "Block", { u + math.cos(t0) * 2.1, 1.5 + math.sin(t0) * 2.1, s * 3.85 }, { u + math.cos(t1) * 2.1, 1.5 + math.sin(t1) * 2.1, s * 3.85 }, 0.7, 0.3, DARK, "CorrodedMetal", { lod = "near" })
 			end
 		end
-		box(list, "VanStripe", "Block", -3, 4.6, s * 3.75, 13, 0.7, 0.12, "#d9b23a", "SmoothPlastic", { lod = "near" })
-		box(list, "VanLamp", "Cylinder", 10.15, 3.2, s * 2.5, 0.3, 1.2, 1.2, "#cfcab2", "SmoothPlastic", { lod = "near" })
-		box(list, "VanWeed", "Egg", -4 + s * 3, 2.2, s * 3.9, 4, 1.6, 0.6, "#35604c", "Grass", { lod = "near" })
+		for q = 0, 1 do
+			box(list, "VanVent", "Block", -6 + q * 5, 7, s * 3.72, 2.8, 1.4, 0.2, "#12181d", "SmoothPlastic", { lod = "near" })
+			for _, h in { 6.2, 7.8 } do
+				box(list, "VanVentRim", "Block", -6 + q * 5, h, s * 3.78, 3.2, 0.24, 0.26, DARK, "CorrodedMetal", { lod = "near" })
+			end
+			for b_ = -1, 1 do
+				box(list, "VanBar", "Block", -6 + q * 5 + b_ * 0.7, 7, s * 3.86, 0.2, 1.5, 0.2, STEEL, "Metal", { lod = "near" })
+			end
+		end
+		box(list, "VanStripe", "Block", -3, 5.3, s * 3.74, 13, 0.5, 0.12, "#d9b23a", "SmoothPlastic", { lod = "near" })
+		box(list, "VanName", "Block", -3.5, 4.3, s * 3.76, 9.4, 1.4, 0.1, BODY, "CorrodedMetal", { lod = "near", t = 1, text = "BLACKGULL PRISON", tc = Kit.CREAM, ts = "none", ry = if s == 1 then math.pi else 0, pad = 0.04 })
+		-- The cab's door: its window, handle, step and mirror.
+		box(list, "VanDoorWindow", "Block", 5.5, 5.5, s * 3.54, 2.4, 1.8, 0.14, "#12181d", "SmoothPlastic", { lod = "near" })
+		for _, a in { 3.6, 7 } do
+			box(list, "VanDoorSeam", "Block", a, 4.4, s * 3.53, 0.12, 4.2, 0.1, DARK, "CorrodedMetal", { lod = "near" })
+		end
+		box(list, "VanDoorHandle", "Block", 4.2, 4.1, s * 3.62, 0.7, 0.2, 0.2, STEEL, "Metal", { lod = "near" })
+		box(list, "VanStep", "Block", 2.6, 1.3, s * 3.9, 2.4, 0.24, 0.9, IRON, "DiamondPlate", { lod = "near" })
+		rod(list, "VanMirrorArm", { 7, 5, s * 3.5 }, { 7.4, 5.4, s * 4.4 }, 0.16, IRON, "Metal", { lod = "near" })
+		box(list, "VanMirror", "Block", 7.4, 5.6, s * 4.5, 0.24, 1.3, 0.8, IRON, "Metal", { lod = "near" })
+		box(list, "VanLampRim", "Cylinder", 10.1, 3, s * 2.45, 0.4, 1.5, 1.5, DARK, "CorrodedMetal", { lod = "near" })
+		box(list, "VanLamp", "Cylinder", 10.2, 3, s * 2.45, 0.4, 1.15, 1.15, "#a9a690", "SmoothPlastic", { lod = "near" })
+		-- Its back doors, one left ajar: windows, bars, hinges.
+		local open = if s == 1 then 0.35 else 0
+		local cu, cv = -9.6 - math.sin(open) * 1.7, s * (3.5 - math.cos(open) * 1.7)
+		box(list, "VanBackDoor", "Block", cu, 5.1, cv, 0.24, 6, 3.4, PALE, "CorrodedMetal", { lod = "near", ry = s * open })
+		box(list, "VanBackWindow", "Block", cu - 0.12, 6.9, cv, 0.1, 1.3, 1.8, "#12181d", "SmoothPlastic", { lod = "near", ry = s * open })
+		for k = -1, 1 do
+			box(list, "VanBackBar", "Block", cu - 0.22 + k * 0.5 * s * math.sin(open), 6.9, cv + k * 0.5 * math.cos(open), 0.12, 1.3, 0.14, STEEL, "Metal", { lod = "fine", ry = s * open })
+		end
+		box(list, "VanBackHandle", "Block", cu - 0.24 - 1.1 * math.sin(open), 4.7, cv - s * 1.1 * math.cos(open), 0.2, 1.1, 0.2, IRON, "Metal", { lod = "near", ry = s * open })
+		box(list, "VanTailLamp", "Block", -9.56, 2.5, s * 3.3, 0.2, 0.8, 0.5, "#8a2f2a", "SmoothPlastic", { lod = "near" })
+		-- What the sea's left on it: weed hung from the roof and the sill, barnacles in clumps.
+		for k = 0, 3 do
+			local a = -8 + k * 2.9 + s * 0.6
+			local hang = 1.4 + hash(k, 5 + s) * 1.2
+			box(list, "VanWeed", "Block", a, 9.1 - hang / 2, s * 3.8, 0.5 + hash(k, 3) * 0.5, hang, 0.12, if k % 2 == 0 then "#35604c" else "#43705a", "Grass", { lod = "near", rz = (hash(k, 9) - 0.5) * 0.3 })
+			box(list, "VanWeed", "Block", -3.9 + k * 1.9, 1.5, s * 3.86, 0.7, 1.4 + hash(k, 6 + s), 0.12, "#35604c", "Grass", { lod = "near", rz = (hash(k, 8) - 0.5) * 0.4 })
+		end
+		for k = 0, 8 do
+			local at = if k < 5 then -2.4 else 2.6
+			box(list, "Barnacle", "Egg", at + (hash(k, 11 + s) - 0.5) * 2, 2.3 + hash(k, 12) * 0.9, s * 3.74, 0.34 + hash(k, 13) * 0.2, 0.34 + hash(k, 14) * 0.2, 0.3, if k % 2 == 0 then "#6f756f" else "#7f8278", "Slate", { lod = "fine" })
+		end
 	end
-	box(list, "VanBeacon", "Egg", 4.6, 7.2, 0, 1.4, 1.2, 1.4, "#3f6da8", "SmoothPlastic", { lod = "near" })
-	for i = 0, 9 do
-		box(list, "Barnacle", "Egg", -8 + i * 1.9, 2.4 + hash(i, 1) * 1.4, if i % 2 == 0 then 3.8 else -3.8, 0.6, 0.6, 0.4, "#c9c6b4", "Slate", { lod = "fine" })
+	box(list, "VanBeaconBase", "Block", 4.6, 7.16, 0, 1.4, 0.24, 3.8, IRON, "Metal", { lod = "near" })
+	for _, s in { -1, 1 } do
+		box(list, "VanBeacon", "Egg", 4.6, 7.6, s * 1.1, 1, 0.9, 1.2, "#3f6da8", "SmoothPlastic", { lod = "near" })
 	end
-	-- (Nose down over the road's edge.)
-	Kit.tip(list, 1, -0.2, 0.07)
+	for _, a in { -8, -5, -2, 1 } do
+		box(list, "VanRoofRib", "Block", a, 9.24, 0, 0.4, 0.2, 6.6, DARK, "CorrodedMetal", { lod = "near" })
+	end
+	-- (Its front wheels on the road, the back ones hung up on the kerb.)
+	Kit.tip(list, 1, -0.1, 0.07)
 	for _, p in list do
-		p.y += Gull.ROAD_Y + DECK - 0.6
+		p.y += Gull.ROAD_Y + DECK + 1.05
 	end
 	place(out, list, x - tz * 11, z + tx * 11, yaw)
 end
@@ -802,6 +881,17 @@ local function gatehousePieces(out: Out)
 	-- The visitors' window with its book, and a sentry box outside.
 	local put = face(out, 27, GATE_V, 10, 13, "s")
 	put("BookShelf", "Block", -5.6, TOP + 4, 1.4, 5, 0.5, 3, WOOD, "Wood", { lod = "near", solid = true })
+	put("ShelfLip", "Block", -5.6, TOP + 4, 2.96, 5.2, 0.7, 0.2, WOOD_DARK, "Wood", { lod = "near" })
+	for _, s in { -1, 1 } do
+		local prop = put("ShelfProp", "Block", -5.6 + s * 1.9, TOP + 2.7, 1.1, 0.4, 0.4, 3.1, IRON, "Metal", { lod = "near" })
+		prop.rx = -0.85
+	end
+	put("HatchReveal", "Block", -5.4, TOP + 6.8, 0.06, 4.4, 4.6, 0.3, CAP, "Concrete", { lod = "near" })
+	put("HatchPane", "Block", -5.4, TOP + 6.8, 0.14, 3.6, 3.8, 0.3, Kit.LIT, "Neon", { lod = "near" })
+	for k = -1, 1 do
+		put("HatchBar", "Block", -5.4 + k * 0.9, TOP + 6.8, 0.4, 0.24, 3.8, 0.24, IRON, "Metal", { lod = "fine" })
+	end
+	Kit.board(put, "VISITORS", -5.2, TOP + 10.4, 0.3, 5.4, 1.4, "#234a3c", Kit.CREAM)
 	local_(out, -42, GATE_V + 24, 0.2, function(list: Out)
 		box(list, "SentryBack", "Block", 0, TOP + 5, -2.4, 6, 10, 0.6, "#2e4a6b", "WoodPlanks", { lod = "both", solid = true })
 		for _, s in { -1, 1 } do
@@ -873,7 +963,7 @@ end
 
 local function canteenPieces(out: Out)
 	local B = Places.CANTEEN
-	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = "#7f8a83", floors = 1, first = 12, step = 14, win = { 7, 9 }, lit = 0.45, seed = 2, bay = 14, doors = { { side = "s", a = -26, w = 12, h = 13 } } })
+	Kit.shell(out, SHELLS.canteen)
 	Kit.flatRoof(out, B.u, B.v, B.w, B.d, TOP + B.h, 21)
 	local put = face(out, B.u, B.v, B.w / 2, B.d / 2, "s")
 	Kit.doors(put, -26, TOP, 12, 13, "#4b5f52", "CanteenDoor", true)
@@ -892,7 +982,7 @@ end
 
 local function libraryPieces(out: Out)
 	local B = Places.LIBRARY
-	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = Kit.TAN, floors = 2, first = 9, step = 17, win = { 5, 8 }, lit = 0.3, seed = 3, bay = 13, doors = { { side = "s", a = -36, w = 11, h = 13 }, { side = "s", a = 36, w = 11, h = 13 } } })
+	Kit.shell(out, SHELLS.library)
 	Kit.flatRoof(out, B.u, B.v, B.w, B.d, TOP + B.h, 31)
 	local put = face(out, B.u, B.v, B.w / 2, B.d / 2, "s")
 	Kit.doors(put, -36, TOP, 11, 13, "#5b3a2a", "LibraryDoor", true)
@@ -908,7 +998,7 @@ end
 
 local function platesPieces(out: Out)
 	local B = Places.PLATES
-	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = Kit.GREYBRICK, floors = 1, first = 13, step = 14, win = { 8, 9 }, lit = 0.5, seed = 4, bay = 16, doors = { { side = "s", a = 0, w = 16, h = 15 } } })
+	Kit.shell(out, SHELLS.plates)
 	-- A saw-tooth roof, its glass facing west and lit from inside.
 	local n = 6
 	local w = B.w / n
@@ -949,7 +1039,7 @@ end
 
 local function controlPieces(out: Out)
 	local B = Places.CONTROL
-	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = "#88909a", floors = 1, first = 9, step = 16, win = { 5, 7 }, lit = 0.6, seed = 5, bay = 13, doors = { { side = "s", a = -14, w = 10, h = 12 } } })
+	Kit.shell(out, SHELLS.control)
 	Kit.flatRoof(out, B.u, B.v, B.w, B.d, TOP + B.h, 51)
 	-- A long lit window round its upper floor, and the mast on its roof.
 	for _, side in { "s", "e", "n", "w" } do
@@ -1256,7 +1346,7 @@ end
 Places.HOUSE = { u = 300, v = 70, w = 44, d = 36, h = 24 }
 local function housePieces(out: Out)
 	local H = Places.HOUSE
-	Kit.shell(out, { u = H.u, v = H.v, w = H.w, d = H.d, y = TOP, h = H.h, c = "#a08a76", floors = 1, first = 9, step = 14, win = { 5, 8 }, lit = 0.8, seed = 8, bay = 12, plain = true, doors = { { side = "w", a = 0, w = 7, h = 11 } } })
+	Kit.shell(out, SHELLS.house)
 	Kit.gable(out, H.u, H.v, H.w, H.d, TOP + H.h, 15, "#a08a76", 0, { 12, -12 })
 	local put = face(out, H.u, H.v, H.w / 2, H.d / 2, "w")
 	Kit.doors(put, 0, TOP, 7, 11, "#234a3c", "HouseDoor", true)
@@ -1297,8 +1387,22 @@ local function gardenPieces(out: Out)
 			local c = GREENS[(i + k) % 4 + 1]
 			local s = 2 + hash(i * 13 + k, 2)
 			box(out, "Crop", "Egg", pu, TOP + 1.9, rv, s, s * 0.8, s, c, "Grass", { lod = "both" })
-			if i % 3 == 1 then
-				box(out, "Tomato", "Ball", pu + 0.6, TOP + 2.8, rv + 0.6, 0.7, 0.7, 0.7, "#c9583c", "SmoothPlastic", { lod = "fine" })
+			if i % 3 == 0 then
+				-- (A cabbage: its outer leaves laid open round the heart.)
+				for q = 0, 4 do
+					local t = q / 5 * math.pi * 2 + k
+					box(out, "CabbageLeaf", "Egg", pu + math.cos(t) * s * 0.44, TOP + 1.75, rv + math.sin(t) * s * 0.44, s * 0.24, s * 0.62, s * 0.72, GREENS[(i + k + 1) % 4 + 1], "Grass", { lod = "fine", ry = -t, rz = -0.75 })
+				end
+			elseif i % 3 == 1 then
+				post(out, "TomatoCane", pu, TOP + 1.2, rv, 3.8, 0.2, "#b89a62", "Wood", { lod = "fine" })
+				for q = 0, 4 do
+					local t = q * 1.3 + k
+					Island.blade(out, "CropLeaf", { pu, TOP + 2.3 + (q % 3) * 0.7, rv }, { pu + math.cos(t) * 1.3, TOP + 2.1 + (q % 3) * 0.7, rv + math.sin(t) * 1.3 }, 0.7, 0.2, 0, GREENS[(i + k + q) % 4 + 1], "Grass", { lod = "fine" })
+				end
+				for q = 0, 2 do
+					local t = q * 2.1 + k
+					box(out, "Tomato", "Ball", pu + math.cos(t) * s * 0.42, TOP + 1.8 + q * 0.4, rv + math.sin(t) * s * 0.42, 0.66, 0.66, 0.66, "#d0452e", "SmoothPlastic", { lod = "fine" })
+				end
 			elseif i % 3 == 2 then
 				for q = 0, 2 do
 					Island.blade(out, "CropLeaf", { pu, TOP + 1.6, rv }, { pu + math.cos(q * 2.1) * 1.2, TOP + 3.8, rv + math.sin(q * 2.1) * 1.2 }, 0.7, 0.3, 0, c, "Grass", { lod = "fine" })
@@ -1325,7 +1429,28 @@ local function gardenPieces(out: Out)
 	for i = 0, 7 do
 		local pu, pv = g.u - 9 + (i % 4) * 6, g.v + (if i < 4 then -4 else 4)
 		post(out, "PlantPot", pu, TOP + 1.4, pv, 1.8, 1.9, "#a4583c", "Concrete", { lod = "near" })
-		box(out, "PotPlant", "Egg", pu, TOP + 4.6, pv, 2.4, 3.2, 2.4, GREENS[i % 4 + 1], "Grass", { lod = "near" })
+		post(out, "PotRim", pu, TOP + 2.9, pv, 0.4, 2.2, "#b5674a", "Concrete", { lod = "near" })
+		post(out, "PotSoil", pu, TOP + 3.22, pv, 0.1, 1.8, "#4a3a2a", "Ground", { lod = "fine" })
+		local c = GREENS[i % 4 + 1]
+		if i % 2 == 0 then
+			-- (A tomato vine up its cane.)
+			post(out, "VineCane", pu, TOP + 3.2, pv, 4.6, 0.18, "#b89a62", "Wood", { lod = "near" })
+			for q = 0, 7 do
+				local t, h = q * 2.4 + i, TOP + 4 + q * 0.44
+				Island.blade(out, "VineLeaf", { pu, h, pv }, { pu + math.cos(t) * 1.5, h - 0.35, pv + math.sin(t) * 1.5 }, 0.9, 0.2, 0, if q % 2 == 0 then c else GREENS[(i + 1) % 4 + 1], "Grass", { lod = "near" })
+				if q % 2 == 1 then
+					box(out, "VineTomato", "Ball", pu + math.cos(t + 1) * 0.6, h - 0.3, pv + math.sin(t + 1) * 0.6, 0.6, 0.6, 0.6, if q == 7 then "#e0a03a" else "#d0452e", "SmoothPlastic", { lod = "fine" })
+				end
+			end
+		else
+			-- (A fern, its fronds arching over the rim.)
+			for q = 0, 8 do
+				local t, r = q / 9 * math.pi * 2 + i, if q % 2 == 0 then 1 else 0.7
+				local mx, mz, my = pu + math.cos(t) * r, pv + math.sin(t) * r, TOP + 3.2 + 2.9 - r
+				Island.blade(out, "FernStem", { pu, TOP + 3.2, pv }, { mx, my, mz }, 0.5, 0, 0, c, "Grass", { lod = "near" })
+				Island.blade(out, "FernFrond", { mx, my, mz }, { pu + math.cos(t) * r * 2.1, my - 0.9, pv + math.sin(t) * r * 2.1 }, 0.6, 0, 0, GREENS[(i + q) % 4 + 1], "Grass", { lod = "near" })
+			end
+		end
 	end
 	-- Its scarecrow in an old guard's cap, a barrow.
 	box(out, "ScarecrowPole", "Block", u + 38, TOP + 4.6, v + 10, 0.6, 10, 0.6, WOOD_DARK, "Wood", { lod = "both" })
@@ -1342,10 +1467,21 @@ local function carParkPieces(out: Out)
 	for i = 0, 5 do
 		box(out, "BayLine", "Block", u - 30 + i * 12, TOP + 0.36, v + 6, 0.7, 0.12, 18, "#d9d5c6", "SmoothPlastic", { lod = "near" })
 	end
-	for _, s in { -1, 1 } do
-		box(out, "ParkKerb", "Block", u + s * 35.4, TOP + 0.3, v, 1, 1.4, 35, "#747d86", "Slate", { lod = "both" })
+	-- (Its kerb, stopping where the road's own takes over.)
+	for _, q in { { u - 35.4, v - 17.4, u - 35.4, v + 17.4 }, { u + 35.4, v - 17.4, u + 35.4, v + 17.4 }, { u - 35.9, v + 17.4, u + 35.9, v + 17.4 } } do
+		local n = 12
+		local from: number? = nil
+		for k = 0, n do
+			local a, c = lerp(q[1], q[3], (k + 0.5) / n), lerp(q[2], q[4], (k + 0.5) / n)
+			local clear = k < n and Gull.off(Gull.ROAD, Gull.X + a, Gull.Z + c, 40) > 16
+			if clear and not from then
+				from = k / n
+			elseif not clear and from then
+				span(out, "ParkKerb", "Block", { lerp(q[1], q[3], from), TOP + 0.3, lerp(q[2], q[4], from) }, { lerp(q[1], q[3], k / n), TOP + 0.3, lerp(q[2], q[4], k / n) }, 1, 1.4, "#747d86", "Slate", { lod = "both" })
+				from = nil
+			end
+		end
 	end
-	box(out, "ParkKerb", "Block", u, TOP + 0.3, v + 17.4, 71.8, 1.4, 1, "#747d86", "Slate", { lod = "both" })
 	local_(out, u + 31, v - 13, 0, function(list: Out)
 		for _, s in { -1, 1 } do
 			post(list, "SignPost", s * 4, TOP - 0.4, 0, 8.6, 0.6, IRON, "Metal", { lod = "both" })
@@ -1357,26 +1493,39 @@ local function carParkPieces(out: Out)
 	end)
 	-- An old car under a tarpaulin, and a stack of tyres.
 	local_(out, u - 24, v + 6, 0, function(list: Out)
-		box(list, "TarpCar", "Block", 0, TOP + 2.4, 0, 7.4, 2.8, 17, "#5b6d62", "Fabric", { lod = "both", solid = true })
-		box(list, "TarpCar", "Block", 0, TOP + 4.6, -0.8, 6.2, 2.2, 7, "#637569", "Fabric", { lod = "both", solid = true })
+		-- (Its shape under the cloth: bonnet and boot sloping off the cabin, then the skirt in soft folds
+		-- down to its tyres, two ropes over the lot.)
+		local C1, C2, C3 = "#5b6d62", "#64766b", "#52645a"
+		box(list, "TarpCar", "Block", 0, TOP + 2.7, 0, 7, 2.2, 16.6, C1, "Fabric", { lod = "both", solid = true })
+		box(list, "TarpCabin", "Block", 0, TOP + 4.8, -0.8, 5.8, 2.1, 5, C2, "Fabric", { lod = "both", solid = true })
+		box(list, "TarpRoof", "Block", 0, TOP + 5.95, -0.8, 5.2, 0.3, 4.6, C2, "Fabric", { lod = "near" })
 		for _, e in { -1, 1 } do
-			local w = box(list, "TarpCar", "Wedge", 0, TOP + 4.6, -0.8 + e * 5, 6.2, 2.2, 3, "#5f7166", "Fabric", { lod = "both" })
+			local w = box(list, "TarpScreen", "Wedge", 0, TOP + 4.8, -0.8 + e * 4, 5.8, 2.1, 3, C2, "Fabric", { lod = "both" })
 			w.ry = if e == 1 then math.pi else 0
-			for k = 0, 4 do
-				box(list, "TarpFold", "Egg", e * 3.6, TOP + 1.1, -7 + k * 3.5, 0.9, 1.9, 2.6, "#566860", "Fabric", { lod = "near" })
+			local nose = box(list, "TarpNose", "Wedge", 0, TOP + 4.05, if e == 1 then 6.1 else -6.8, 6.6, 0.5, if e == 1 then 4.2 else 3, C1, "Fabric", { lod = "near" })
+			nose.ry = if e == 1 then math.pi else 0
+			for k = 0, 9 do
+				box(list, "TarpSkirt", "Block", e * (3.62 + (k % 2) * 0.16), TOP + 2, -7.6 + k * 1.69, 0.34, 2.9 - (k % 3) * 0.2, 1.74, if k % 2 == 0 then C3 else C1, "Fabric", { lod = "near", rz = e * 0.1 })
+			end
+			for k = 0, 3 do
+				box(list, "TarpSkirt", "Block", -2.7 + k * 1.8, TOP + 2, e * (8.42 + (k % 2) * 0.16), 1.86, 2.9 - (k % 3) * 0.2, 0.34, if k % 2 == 0 then C3 else C1, "Fabric", { lod = "near", rx = -e * 0.1 })
+			end
+			for _, q in { -5, 5 } do
+				box(list, "TarpTyre", "Cylinder", e * 3, TOP + 1.2, q, 1.2, 2.4, 2.4, "#202427", "SmoothPlastic", { lod = "near" })
 			end
 		end
-		for _, s in { -1, 1 } do
-			box(list, "TarpRope", "Block", 0, TOP + 2.2, s * 6, 7.7, 3.3, 0.3, "#c8a878", "Fabric", { lod = "near" })
-			for _, q in { -5, 5 } do
-				box(list, "TarpTyre", "Cylinder", s * 3.4, TOP + 1.2, q, 1.2, 2.6, 2.6, "#202427", "SmoothPlastic", { lod = "near" })
+		for _, q in { { -6, 4.4 }, { 5.6, 4.4 } } do
+			span(list, "TarpRope", "Block", { -3.7, TOP + q[2], q[1] }, { 3.7, TOP + q[2], q[1] }, 0.24, 0.24, "#c8a878", "Fabric", { lod = "near" })
+			for _, e in { -1, 1 } do
+				span(list, "TarpRope", "Block", { e * 3.7, TOP + q[2], q[1] }, { e * 4.2, TOP + 0.7, q[1] }, 0.24, 0.24, "#c8a878", "Fabric", { lod = "near" })
 			end
 		end
 	end)
 	for k = 0, 3 do
-		post(out, "OldTyre", u + 26, TOP + 0.3 + k * 1.2, v + 10, 1.1, 4, "#202427", "SmoothPlastic", { lod = "both", solid = true })
-		post(out, "TyreHole", u + 26, TOP + 0.34 + k * 1.2, v + 10, 1.1, 2, "#101316", "SmoothPlastic", { lod = "near" })
+		Fit.tyre(out, u + 26 + (hash(k, 3) - 0.5) * 0.7, TOP + 0.9 + k * 1.24, v + 10 + (hash(k, 4) - 0.5) * 0.7, 4, 1.2, nil, "near")
 	end
+	post(out, "TyreStackSolid", u + 26, TOP + 0.3, v + 10, 4.9, 3.6, "#1f2326", "SmoothPlastic", { lod = "near", t = 1, solid = true })
+	Fit.tyre(out, u + 23, TOP + 2.2, v + 12.6, 4, 1.2, 0.5, "near")
 	Kit.lamp(out, u - 4, TOP, v + 15, math.pi)
 end
 
@@ -1466,8 +1615,10 @@ local function shorePieces(out: Out, k: number, n: number)
 		local a = (k + (i + hash(seed, 1) * 0.8) / 11) / n * math.pi * 2
 		local r = Gull.shore(a) * (0.9 + hash(seed, 2) * 0.16)
 		local u, v = math.cos(a) * r, math.sin(a) * r
-		if not ((v > 300 and math.abs(u) < 60) or (u < -300 and math.abs(v - Gull.GULLS.z) < 30)) then
-			Kit.rock(out, u, math.max(groundAt(u, v), -3), v, 4 + hash(seed, 3) * 8, seed, true, groundAt(u, v) < 12)
+		local wide = 4 + hash(seed, 3) * 8
+		-- (Clear of the way in, and of the road where it climbs round the shore.)
+		if Gull.off(Gull.ROAD, Gull.X + u, Gull.Z + v, 60) > 14 + wide * 1.3 and not ((v > 300 and math.abs(u) < 60) or (u < -300 and math.abs(v - Gull.GULLS.z) < 30)) then
+			Kit.rock(out, u, math.max(groundAt(u, v), -3), v, wide, seed, true, groundAt(u, v) < 12)
 		end
 	end
 	-- Shrubs, heather and grass on the top outside the wall.
