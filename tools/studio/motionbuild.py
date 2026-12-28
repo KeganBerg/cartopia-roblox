@@ -23,6 +23,7 @@ d["name"] = "CartopiaMotionCheck"
 d["tree"]["ServerScriptService"].pop("LineZeroTour")
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"].pop("LineZeroTour")
 d["tree"]["ServerScriptService"]["MotionTour"] = {"$path": "tools/studio/motiontour.server.luau"}
+d["tree"]["ReplicatedStorage"]["MotionSeats"] = {"$path": "tools/studio/motionseats.luau"}
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["MotionTour"] = {"$path": "tools/studio/motiontour.client.luau"}
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")
 print("motionbuild: ready")

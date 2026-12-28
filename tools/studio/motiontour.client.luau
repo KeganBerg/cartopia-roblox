@@ -5,6 +5,7 @@
 --          "car"     drives a hilly road by itself (away, slalom, brakes), filmed from the side
 --          "driver"  the same drive in an open car, filmed close on its driver
 --          "snow"    Snowcrest: two skaters on the rink, then a skier and a snowboarder (10 s each)
+--          "seats"   in the driver's seat of five kinds of car, from the front and the side (8 s each), then out
 --          "stop"    ends whatever's running
 -- MoAt says what's on screen just now. Everything it prints starts with MO.
 if not game:GetService("RunService"):IsStudio() then
@@ -21,10 +22,7 @@ local TownCamera = require(Client:WaitForChild("TownCamera"))
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Landscape = require(Shared:WaitForChild("Landscape"))
 local put = RS:WaitForChild("MoPut")
--- (As in motiontour.server.luau.)
-local Cabins = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")).CABINS
-Cabins.miata = Cabins.miata or { hip = Vector3.new(-1.32, 3.21, -0.75), back = 0.18, wheel = Vector3.new(-1.32, 3.9, -0.024), tilt = -0.9, rim = 0.55, pedals = Vector3.new(-1.32, 2.992, 0.976), roof = 6 }
-local d = CityStreets.MERIDIAN
+require(RS:WaitForChild("MotionSeats"))(require(Shared:WaitForChild("Models"):WaitForChild("Catalog")).CABINS)
 
 local view = nil -- () -> CFrame?
 RunService:BindToRenderStep("MoCam", 5000, function()
@@ -153,6 +151,34 @@ local function car(model, close)
 	print(if close then "MOEND driver" else "MOEND car")
 end
 
+local function seats()
+	local road = Landscape.ROADS[ROAD]
+	local a, b = road[FROM], road[FROM + 3]
+	local _, y = Landscape.road(a[1], a[2])
+	local at = CFrame.lookAt(Vector3.new(a[1], y + 4, a[2]), Vector3.new(b[1], y + 4, b[2]))
+	for _, id in { "civic", "miata", "lambo", "cw_van_n", "kingsway" } do
+		print("MO put", put:InvokeServer(at, true, id))
+		task.wait(5)
+		local car = player.Character:FindFirstChild("Car")
+		local driver = car and car:FindFirstChild("Driver")
+		print(string.format("MO seat %s: car %s, driver %s, %d parts", id, tostring(car and car:GetAttribute("Model")), tostring(driver ~= nil), if driver then #driver:GetDescendants() else 0))
+		local root = player.Character.HumanoidRootPart
+		for _, from in { { " front", Vector3.new(-3, 4, -11) }, { " side", Vector3.new(-9, 3.5, -1) } } do
+			player:SetAttribute("MoAt", id .. from[1])
+			view = function()
+				local cf = root.CFrame
+				return CFrame.lookAt(cf * from[2], cf.Position)
+			end
+			task.wait(4)
+		end
+	end
+	view = nil
+	put:InvokeServer(at, false)
+	task.wait(2)
+	print("MO out: a driver left behind:", workspace:FindFirstChild("Driver", true) ~= nil)
+	print("MOEND seats")
+end
+
 local function snow()
 	local Folk = require(Shared:WaitForChild("SnowFolk"))
 	local Skiers = require(Shared:WaitForChild("SnowSkiers"))
@@ -214,7 +240,7 @@ player:GetAttributeChangedSignal("MoRun"):Connect(function()
 		if v == "driver" then
 			task.spawn(car, "miata", true)
 		else
-			task.spawn(if v == "car" then car elseif v == "snow" then snow else people)
+			task.spawn(if v == "car" then car elseif v == "snow" then snow elseif v == "seats" then seats else people)
 		end
 	end
 end)
