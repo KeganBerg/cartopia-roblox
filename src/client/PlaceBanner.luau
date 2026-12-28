@@ -79,7 +79,7 @@ end
 local waitUntil = 0
 local pending: { any }? = nil
 local shown: { any }? = nil -- what's up now: its arguments
-local display: (string, string?, string?, boolean?) -> ()
+local display: (string, string?, string?, boolean?, (() -> boolean)?) -> ()
 -- Whether a toast (the checkpoint card) is still up in the HUD's top-centre list.
 local function toastUp(): boolean
 	local pg = player:FindFirstChild("PlayerGui")
@@ -168,7 +168,10 @@ local function flush()
 	if pending then
 		local a = pending :: { any }
 		pending = nil
-		display(a[1], a[2], a[3], a[4])
+		if a[5] and not a[5]() then
+			return
+		end
+		display(a[1], a[2], a[3], a[4], a[5])
 	end
 end
 -- exact: wait exactly this long from now (the checkpoint move is done), not the longer of the two.
@@ -204,14 +207,15 @@ end
 local secretSeen: { [string]: boolean } = {}
 
 -- Shows the banner now (replacing one already up), or after a yieldFor.
-function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: boolean?)
+-- still: is it still news, asked once it's waited its turn (a pop-up was up)?
+function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: boolean?, still: (() -> boolean)?)
 	if secret then
 		if secretSeen[title] then
 			return
 		end
 		secretSeen[title] = true
 	end
-	display(title, sub, icon, secret)
+	display(title, sub, icon, secret, still)
 end
 -- Where the banner's middle goes, down the screen: its usual height, or lower when the top-centre
 -- cards (RacewayHud's stack, its StackBottom) reach down to it, so its words start under them.
@@ -255,9 +259,9 @@ local function clearHead(holder: Instance)
 	end)
 end
 
-function display(title: string, sub: string?, icon: string?, secret: boolean?)
+function display(title: string, sub: string?, icon: string?, secret: boolean?, still: (() -> boolean)?)
 	if os.clock() < waitUntil or blocked() then
-		pending = { title, sub, icon, secret } :: { any }
+		pending = { title, sub, icon, secret, still } :: { any }
 		task.spawn(flush)
 		return
 	end
@@ -265,7 +269,7 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?)
 	if not secret and player:GetAttribute("ExploringStation") == true then
 		return
 	end
-	shown = { title, sub, icon, secret } :: { any }
+	shown = { title, sub, icon, secret, still } :: { any }
 	serial += 1
 	local mine = serial
 	if current then
@@ -411,7 +415,7 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?)
 					shown = nil
 				end
 				if os.clock() - t0 < PlaceBanner.REDO + 0.45 and not pending then
-					pending = { title, sub, icon, secret } :: { any }
+					pending = { title, sub, icon, secret, still } :: { any }
 					task.spawn(flush)
 				end
 				return

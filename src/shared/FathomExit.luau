@@ -64,6 +64,12 @@ function Exit.inside(x: number, z: number, more: number?): boolean
 	local m = more or 0
 	return math.abs(u) < Exit.HALF + m and v > Exit.THROUGH - m and v < Exit.LEN + m
 end
+-- Its road out over the sand, where nothing small grows either (shared/IslandCover).
+function Exit.road(x: number, z: number, margin: number?): boolean
+	local u, v = Exit.toExit(x, z)
+	local m = margin or 0
+	return math.abs(u) < Exit.HALF + 2.5 + m and v > -21 - m and v < Exit.LEN + m
+end
 -- What the island's own palms and bushes keep clear of.
 function Exit.near(x: number, z: number, margin: number?): boolean
 	local u, v = Exit.toExit(x, z)

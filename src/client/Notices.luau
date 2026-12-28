@@ -118,6 +118,15 @@ local function launching(): boolean
 	return ok and hold == true
 end
 
+-- A pop-up is up (Popups/Kit): from the moment it's asked for, before its sheet has covered the
+-- screen (a new page's card slipped in under a secret's prize card, Studio run 2026-12-28).
+local function popupUp(): boolean
+	local ok, key = pcall(function()
+		return (require(script.Parent.Popups.Kit) :: any).showing()
+	end)
+	return ok and key ~= nil
+end
+
 -- Whether nothing may come up at all just now.
 local function screenBusy(): boolean
 	if Picking.active() then
@@ -127,7 +136,7 @@ local function screenBusy(): boolean
 	if lp and lp:GetAttribute("NeedsPlot") == true then
 		return true
 	end
-	if launching() then
+	if launching() or popupUp() then
 		return true
 	end
 	local g = hudGui()

@@ -64,7 +64,7 @@ local function odessa(s: Set)
 	local to = Vector3.new(math.sin(O.face), 0, math.cos(O.face))
 	local folk = QuestFolk.build("odessa", Fathom.ODESSA_LOOK, CFrame.lookAt(at, at + to), s.folder)
 	local anchor = SandKit.anchor(s.folder, "OdessaSpot", at.X, at.Y + 3, at.Z)
-	SandKit.nameTag(s.folder, anchor, "Odessa Marlow")
+	SandKit.nameTag(s.folder, folk.head, "Odessa Marlow")
 	SandKit.prompt(anchor, "Talk", "Odessa Marlow", 14).Triggered:Connect(function()
 		s.said += 1
 		local root = SandKit.hud()
@@ -98,11 +98,25 @@ local function build(s: Set)
 		p.Name = "LightShaft"
 		p.Anchored = true
 		p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = false, false, false, false
-		p.Material = Enum.Material.Neon
-		p.Color = Color3.fromHex(Fathom.SURFACE)
-		p.Transparency = 0.94
-		p.Size = Vector3.new(q.w, 250, q.w * 0.5)
+		p.Transparency = 1
+		p.Size = Vector3.one
 		p.CFrame = CFrame.new(town(q.a, 118, q.b)) * CFrame.Angles(0, q.yaw, q.lean)
+		local top, foot = Instance.new("Attachment"), Instance.new("Attachment")
+		top.Position, foot.Position = Vector3.new(0, 125, 0), Vector3.new(0, -122, 0)
+		top.Parent, foot.Parent = p, p
+		-- (Three ribbons of light, each narrower than the last, so its sides are soft; and gone
+		-- before it reaches the ground.)
+		for k = 1, 3 do
+			local e = Instance.new("Beam")
+			e.Attachment0, e.Attachment1 = top, foot
+			e.Width0, e.Width1 = q.w * (0.35 + 0.25 * k), q.w * (0.5 + 0.35 * k)
+			e.Color = ColorSequence.new(Color3.fromHex(Fathom.SURFACE))
+			e.LightEmission, e.LightInfluence = 0.6, 0
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.93), NumberSequenceKeypoint.new(0.6, 0.96), NumberSequenceKeypoint.new(1, 1) })
+			e.FaceCamera = true
+			e.Segments = 1
+			e.Parent = p
+		end
 		p.Parent = f
 	end
 	-- Specks adrift round the camera.
