@@ -6661,6 +6661,25 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				end
 			end
 			do
+				-- (The newer secrets: anywhere underground but the Hollow Peak road, and inside any
+				-- secret this player hasn't found for themselves. shared/Places knows them all.)
+				local ok, hidden = pcall(function(): boolean
+					local P = require(Shared:WaitForChild("Places")) :: any
+					if P.underground(hp.X, hp.Y, hp.Z) and not P.inTunnel(hp.X, hp.Y, hp.Z) then
+						return true
+					end
+					for _, sec in P.SECRETS do
+						if not Prefs.hasFound(player, sec.id) and P.entered(sec.id, hp.X, hp.Y, hp.Z) then
+							return true
+						end
+					end
+					return false
+				end)
+				if ok and hidden then
+					return nil, "friend secret"
+				end
+			end
+			do
 				-- (Up the Rooftop Run or the Sky Climb: no lifts to a friend part way up.)
 				local ok, up = pcall(function()
 					local Sky = require(Shared:WaitForChild("SkyRun")) :: any
