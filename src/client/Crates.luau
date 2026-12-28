@@ -717,7 +717,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 		local c = Ui.new("Frame", { LayoutOrder = n, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.92, ZIndex = 6, Parent = list }, { Ui.corner(8) })
 		local top = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1, ZIndex = 6, Parent = c })
 		art(top)
-		Ui.text({ Text = text, TextSize = 14, TextColor3 = Color3.fromHex(tint or "#ffe0b2"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 41), Size = UDim2.new(1, -4, 0, 18), ZIndex = 6, Parent = c })
+		Ui.text({ Text = text, TextSize = 14, TextColor3 = Color3.fromHex(tint or "#ffffff"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 41), Size = UDim2.new(1, -4, 0, 18), ZIndex = 6, Parent = c })
 		if dim then
 			for _, d in c:GetDescendants() do
 				if d:IsA("TextLabel") then
@@ -886,7 +886,7 @@ end
 local RARITY = { "COMMON", "RARE", "EPIC", "LEGENDARY" }
 -- Card faces by tier (top, bottom), and the edge round them.
 local RARITY_FACE = { { "#7fd8ff", "#1e88e5" }, { "#c9a7ff", "#7c3aed" }, { "#ff9be8", "#d81b9c" }, { "#ffe680", "#ff9800" } }
-local RARITY_EDGE = { "#bfeaff", "#e6d6ff", "#ffd3f4", "#fff3c4" }
+local RARITY_EDGE = { "#bfeaff", "#e6d6ff", "#ffd3f4", "#ffe07a" }
 local INK = Color3.fromHex("#120c2a")
 -- How lively each tier's card window is (client/RarityBg looks).
 local CARD_RANK = { "uncommon", "rare", "epic", "legendary" }

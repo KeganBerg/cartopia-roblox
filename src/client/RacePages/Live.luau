@@ -31,7 +31,7 @@ local ROW = 64
 
 -- One player in a party: their car, name, PI, and whether they're in.
 local function playerRow(parent: Instance, order: number, p: any, me: number)
-	local row = Ui.new("Frame", { Name = `Player{order}`, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW), BackgroundColor3 = if p.id == me then hex("#fff3e0") else Ui.WHITE, Parent = parent }, { Ui.corner(12), Ui.stroke(2, hex("#cfd8dc")) })
+	local row = Ui.new("Frame", { Name = `Player{order}`, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW), BackgroundColor3 = if p.id == me then Ui.PICK else Ui.WHITE, Parent = parent }, { Ui.corner(12), Ui.stroke(2, hex("#cfd8dc")) })
 	if p.model then
 		local pic = Thumb.new("Cars", p.model, UDim2.fromOffset(84, 58), if p.color then Color3.fromHex(p.color) else nil)
 		pic.Position = UDim2.fromOffset(6, 3)

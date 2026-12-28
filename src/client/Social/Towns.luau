@@ -18,13 +18,12 @@ local Towns = {}
 
 local MEDALS = { "🥇", "🥈", "🥉" }
 local GOLD = Color3.fromHex("#ffb300")
-local CREAM = Color3.fromHex("#fff8e1")
 local BROWN = Color3.fromHex("#6d4c00")
 local ORANGE = Color3.fromHex("#ff8f00")
 local GREEN = Color3.fromHex("#2e7d32")
 local GEM = Color3.fromHex("#1e88e5")
 -- The prize cards' backgrounds: gold, silver, bronze.
-local PODIUM = { { "#ffe082", "#f29d00" }, { "#f4f7fb", "#97a7bd" }, { "#ffd8b0", "#b3672b" } }
+local PODIUM = { { "#ffe082", "#f29d00" }, { "#f4f7fb", "#97a7bd" }, { "#ffb677", "#b3672b" } }
 local CRATE_NAME = { gold = "Gold Crate", diamond = "Diamond Crate" }
 
 -- "6d 5h", or "5h".
@@ -79,7 +78,7 @@ end
 
 -- Your town: name, Town Points, this week's place and gain, then what the points are made of.
 local function mine(list: Instance, m: any)
-	local card = Ui.new("Frame", { Name = "Mine", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 112), BackgroundColor3 = CREAM, Parent = list }, {
+	local card = Ui.new("Frame", { Name = "Mine", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 112), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(4, GOLD),
 	})
@@ -250,7 +249,7 @@ local function townRow(list: Instance, order: number, r: any, kit: any, plus: bo
 		return
 	end
 	if r.mine then
-		rowFrame.BackgroundColor3 = CREAM
+		rowFrame.BackgroundColor3 = Ui.GILT
 		local st = rowFrame:FindFirstChildWhichIsA("UIStroke")
 		if st then
 			st.Color = GOLD

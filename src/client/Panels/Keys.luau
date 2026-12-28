@@ -34,7 +34,7 @@ function Keys.open(ctx: any): Instance
 	local master = n >= total
 
 	-- ── The count and the prize ──────────────────────────────────────────────────────────────
-	local top = Ui.new("Frame", { Name = "Progress", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 142), BackgroundColor3 = if master then Color3.fromHex("#fff8e1") else Ui.WHITE, Parent = list }, {
+	local top = Ui.new("Frame", { Name = "Progress", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 142), BackgroundColor3 = if master then Ui.GILT else Ui.WHITE, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(3, if master then GOLD else Ui.EDGE),
 	})

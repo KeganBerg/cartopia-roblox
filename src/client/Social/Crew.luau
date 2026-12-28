@@ -1322,7 +1322,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				-- Join requests, for the Leader and Co-Leaders.
 				if officer then
 					for _, r in requests do
-						local row = card(list, nextOrder(), 92, `Request{r.id}`, Color3.fromHex("#ffb300"), Color3.fromHex("#fffbe8"))
+						local row = card(list, nextOrder(), 92, `Request{r.id}`, Color3.fromHex("#ffb300"), Ui.WHITE)
 						Ui.text({ Text = "✋", TextSize = 32, Position = UDim2.fromOffset(18, 0), Size = UDim2.fromOffset(60, 92), Parent = row })
 						words(row, r.name, 24, { Position = UDim2.fromOffset(92, 7), Size = UDim2.new(1, -264, 0, 32) })
 						chips(row, 92, 42, { { nil, `LVL {r.level}` }, { "⚡", Ui.commas(r.power or 0) } }, 16)

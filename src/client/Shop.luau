@@ -248,7 +248,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			})
 			local grey = dim
 			if b.jobSeconds then
-				chip(chips, 1, `🪙{Ui.compact(b.payout or 0)}` .. (if b.partsPayout then ` +{b.partsPayout}⚙` else ""), if grey then "#eef1f4" else "#fff2c2", if grey then "#7d8894" else "#7a5200")
+				chip(chips, 1, `🪙{Ui.compact(b.payout or 0)}` .. (if b.partsPayout then ` +{b.partsPayout}⚙` else ""), if grey then "#eef1f4" else "#ffe07a", if grey then "#7d8894" else "#7a5200")
 				chip(chips, 2, `⏱{Ui.every(b.jobSeconds)}`, if grey then "#eef1f4" else "#eef3fa", if grey then "#7d8894" else "#14213d")
 				chip(chips, 3, `⛽{b.fuelCost or 0}`, if grey then "#eef1f4" else "#ffe5e3", if grey then "#7d8894" else "#b3261e")
 			end
@@ -264,7 +264,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 				})
 				local best = b.id == bestId
-				chip(row, 1, `💰{Ui.commas(pay)} per ⛽`, if grey then "#eef1f4" elseif best then "#d9f5df" else "#fff2c2", if grey then "#7d8894" elseif best then "#1d6b22" else "#7a5200")
+				chip(row, 1, `💰{Ui.commas(pay)} per ⛽`, if grey then "#eef1f4" elseif best then "#d9f5df" else "#ffe07a", if grey then "#7d8894" elseif best then "#1d6b22" else "#7a5200")
 			end
 			if highlight or feature then
 				-- Under the coins-per-fuel chip when there is one, on one line.
@@ -433,8 +433,8 @@ function Shop.open(ctx: any, focus: string?): Instance
 			local sec = section(3, #maxed, 5, 156)
 			for i, u in maxed do
 				local _, face = cell(sec, i, u)
-				face.BackgroundColor3 = Color3.fromHex("#fff8e1")
-				thumbBox(face, u.d.id, "#ffecb3", 72, NeonTown.own(cityLook.themeFor(u.b.tint, s.cityTheme, u.d.kind == "decor"), u.b.uid))
+				face.BackgroundColor3 = Ui.WHITE
+				thumbBox(face, u.d.id, "#ffd95e", 72, NeonTown.own(cityLook.themeFor(u.b.tint, s.cityTheme, u.d.kind == "decor"), u.b.uid))
 				local lv = Ui.new("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#ffc533"), ZIndex = 3, Parent = face }, { Ui.round(), Ui.stroke(2) })
 				Ui.text({ Text = "⭐", TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = lv })
 				badges(face, u, 50)
