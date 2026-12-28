@@ -10,11 +10,9 @@
 -- Cactus Junction's buildings are client/Farmland's (shared/DesertTown); the shops' insides
 -- client/Interiors'.
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Desert = require(Shared:WaitForChild("Desert")) :: any
@@ -29,12 +27,9 @@ DesertClient.SAND = "#dcae74"
 -- The warm grade: a gentle sun-baked tint, a touch more colour.
 DesertClient.TINT = Color3.new(1, 0.965, 0.915)
 DesertClient.SATURATION = 0.06
-local EASE = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 local lookOn = false
 local keptSand: Color3? = nil
-local grade: ColorCorrectionEffect? = nil
-local tween: Tween? = nil
 
 local function setLook(on: boolean)
 	if on == lookOn then
@@ -49,25 +44,7 @@ local function setLook(on: boolean)
 		terrain:SetMaterialColor(Enum.Material.Sand, keptSand)
 		keptSand = nil
 	end
-	local g = grade
-	if not g then
-		local made = Instance.new("ColorCorrectionEffect")
-		made.Name = "DesertWarmth"
-		made.TintColor = Color3.new(1, 1, 1)
-		made.Saturation = 0
-		made.Parent = Lighting
-		grade = made
-		g = made
-	end
-	if tween then
-		tween:Cancel()
-	end
-	local t = TweenService:Create(g :: ColorCorrectionEffect, EASE, {
-		TintColor = if on then DesertClient.TINT else Color3.new(1, 1, 1),
-		Saturation = if on then DesertClient.SATURATION else 0,
-	})
-	tween = t
-	t:Play()
+	DayNight.setPlace("desert", if on then { tint = DesertClient.TINT, saturation = DesertClient.SATURATION } else nil)
 	DayNight.desert = on
 	player:SetAttribute("InDesert", if on then true else nil)
 end

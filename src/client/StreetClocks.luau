@@ -3,16 +3,20 @@
 -- client/Farmland tags each clock's face card "StreetClock" (an unseen block just proud of the
 -- drum's two sides, with the district's trim colour in "ClockTrim"); this draws the round cream
 -- dial on both sides, with its rim, hour marks and hands, and turns the hands to the game's
--- time of day (Lighting.ClockTime), only for clocks near the camera.
+-- time of day (the town's own clock; Lighting.ClockTime only stands the sun), only for clocks near
+-- the camera.
 
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local clock = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("clock")) :: any
+local ClockShift = require(script.Parent:WaitForChild("ClockShift"))
 
 local StreetClocks = {}
 
 StreetClocks.REACH = 220 -- only clocks this near the camera move their hands
-local STEP = 1 -- (the minute hand barely moves: once a second is plenty)
+local STEP = 1 / 15 -- (a town day is 20 minutes, so the minute hand goes round in under one)
 
 local DIAL = Color3.fromHex("#f4ecd8")
 local INK = Color3.fromHex("#1b1d21")
@@ -129,6 +133,11 @@ local function face(part: BasePart, side: Enum.NormalId, trim: Color3)
 end
 
 -- The hands' angles (degrees, clockwise from 12) for a time of day in hours.
+-- The town's time in hours (12 at noon).
+function StreetClocks.hour(): number
+	return clock.townHour(ClockShift.now())
+end
+
 function StreetClocks.angles(hours: number): (number, number)
 	local h = hours % 12
 	return h * 30, (hours % 1) * 360
@@ -162,7 +171,7 @@ function StreetClocks.start()
 		face(p, Enum.NormalId.Front, colour)
 		face(p, Enum.NormalId.Back, colour)
 		parts[p] = true
-		local a, b = StreetClocks.angles(Lighting.ClockTime)
+		local a, b = StreetClocks.angles(StreetClocks.hour())
 		setTime(p, a, b)
 	end
 	local ok = pcall(function()
@@ -189,7 +198,7 @@ function StreetClocks.start()
 			return
 		end
 		local at = cam.CFrame.Position
-		local a, b = StreetClocks.angles(Lighting.ClockTime)
+		local a, b = StreetClocks.angles(StreetClocks.hour())
 		for part in parts do
 			if not part.Parent then
 				parts[part] = nil

@@ -226,11 +226,13 @@ local function light(w: any, night: number, fx: { banks: number, low: number, ra
 	end)
 	local grade = Lighting:FindFirstChild("Grade")
 	nudge(grade, "Saturation", function(v)
-		return v - 0.2 * c - 0.06 * heat
+		-- (Half the web's 0.2: snow is about half of winter, and the town went grey with it.)
+		return v - 0.1 * c - 0.06 * heat
 	end)
 	nudge(grade, "Contrast", function(v)
 		-- DayNight writes (contrast - 1) * 1.5.
-		return v - (0.05 * c + 0.1 * w.haze) * 1.5
+		-- Never flatter than plain: a blizzard used to wash the whole picture out.
+		return math.max(v - (0.05 * c + 0.1 * w.haze) * 1.5, math.min(v, 0))
 	end)
 	nudge(grade, "TintColor", function(v)
 		-- Cool highlights under cloud, warm ones on a scorcher or in blowing dust.
@@ -238,7 +240,10 @@ local function light(w: any, night: number, fx: { banks: number, low: number, ra
 		return Color3.new(math.clamp(v.R * (1 - 0.01 * c) * (1 + warm * 0.4), 0, 1), v.G, math.clamp(v.B * (1 + 0.012 * c) * (1 - warm), 0, 1))
 	end)
 	nudge(Lighting:FindFirstChild("Glow"), "Intensity", function(v)
-		return v * (1 + 0.3 * c) -- lamps and headlights glow in the gloom
+		return v * (1 + 0.1 * c) -- lamps and headlights glow in the gloom
+	end)
+	nudge(Lighting:FindFirstChild("Rays"), "Intensity", function(v)
+		return v * (1 - clamp01(c * 1.4)) -- no shafts of sun through cloud
 	end)
 	-- The haze: far fog thins under ground banks, which carry most of a fog's look on the web
 	-- (heightFog.ts). Roblox has one Atmosphere, so both thicken it, banks a little less when low.

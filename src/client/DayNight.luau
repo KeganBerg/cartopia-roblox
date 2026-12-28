@@ -12,8 +12,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local SunPath = require(Shared:WaitForChild("SunPath")) :: any
 local Horizon = require(script.Parent.Horizon)
 local ClockShift = require(script.Parent.ClockShift)
+local Detail = require(script.Parent.Detail)
 
 local DayNight = {}
 
@@ -50,7 +52,7 @@ type Key = {
 	contrast: number,
 	saturation: number,
 	vibrance: number,
-	highlights: Vector3,
+	tint: Color3,
 	bloom: number,
 	threshold: number,
 	spec: number,
@@ -68,23 +70,26 @@ local function key(k: { [string]: any }): Key
 		contrast = k.contrast,
 		saturation = k.saturation,
 		vibrance = k.vibrance,
-		highlights = Vector3.new(k.highlights[1], k.highlights[2], k.highlights[3]),
+		tint = Color3.fromHex(k.tint),
 		bloom = k.bloom,
 		threshold = k.threshold,
 		spec = k.spec,
 	}
 end
 
--- look.ts DAY, DUSK and NIGHT (the town's keys).
-local DAY = key({ sun = "#ffd9a2", sunIntensity = 1.8, sky = "#cfd2ea", ground = "#b09868", hemi = 0.74, env = 0.4, exposure = 0.94, contrast = 1.01, saturation = 0.96, vibrance = 0.12, highlights = { 0.05, 0.022, -0.02 }, bloom = 0.32, threshold = 0.95, spec = 0.8 })
+-- look.ts DAY, DUSK and NIGHT (the town's keys). `tint` multiplies the whole picture: the web warms
+-- only its bright tones, but here a warm tint turned white snow and white paint cream by day and
+-- muddied the blue moonlight by night, so it's all but neutral by day and a touch cool by night.
+local DAY = key({ sun = "#ffd9a2", sunIntensity = 1.8, sky = "#cfd2ea", ground = "#b09868", hemi = 0.74, env = 0.4, exposure = 0.94, contrast = 1.01, saturation = 0.96, vibrance = 0.12, tint = "#fffcf7", bloom = 0.32, threshold = 0.95, spec = 0.8 })
 -- DUSK is a notch softer than the web's for Roblox (sun #ff9a50 at 1.85, bloom 0.85): its strong
 -- orange sun and glow washed the whole view gold and turned light ground near white.
-local DUSK = key({ sun = "#ffb478", sunIntensity = 1.5, sky = "#b890c8", ground = "#74563e", hemi = 0.52, env = 0.3, exposure = 0.93, contrast = 1.07, saturation = 1.0, vibrance = 0.12, highlights = { 0.05, 0.02, -0.025 }, bloom = 0.5, threshold = 0.85, spec = 0.7 })
+local DUSK = key({ sun = "#ffb478", sunIntensity = 1.5, sky = "#b890c8", ground = "#74563e", hemi = 0.52, env = 0.3, exposure = 0.93, contrast = 1.07, saturation = 1.0, vibrance = 0.12, tint = "#fff5e7", bloom = 0.5, threshold = 0.85, spec = 0.7 })
 -- NIGHT is lifted for Roblox: at the web's own numbers (moon 0.38, saturation 0.6) Roblox's light
 -- left the town near black for the nine minutes of every twenty that are night, and a winter
--- blizzard on top blacked it out. The moon here is brighter and the colour stays, so the town
--- still reads as night (blue light, lamps glowing) but you can see it.
-local NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.95, sky = "#7478c8", ground = "#3a3450", hemi = 0.62, env = 0.25, exposure = 1.1, contrast = 1.05, saturation = 0.8, vibrance = 0.05, highlights = { 0.09, 0.04, -0.03 }, bloom = 0.9, threshold = 0.75, spec = 0.35 })
+-- blizzard on top blacked it out. The moon here is brighter and the colour stays, so you can see
+-- the town; but not so bright that snowy roofs read almost like day (Kegan, 2026-12-14): lit
+-- windows, lamps and neon are what stand out. Only they glow (the threshold is over plain white).
+local NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.65, sky = "#5f66b4", ground = "#2a2a48", hemi = 0.55, env = 0.25, exposure = 1, contrast = 1.05, saturation = 0.8, vibrance = 0.05, tint = "#f4f6ff", bloom = 0.58, threshold = 0.9, spec = 0.35 })
 
 -- look.ts SEASON_NUDGE: the season's sun colour and how strongly it shows by day.
 local NUDGE = {
@@ -109,26 +114,11 @@ local function lerp(a: Key, b: Key, t: number): Key
 		contrast = n(a.contrast, b.contrast),
 		saturation = n(a.saturation, b.saturation),
 		vibrance = n(a.vibrance, b.vibrance),
-		highlights = a.highlights:Lerp(b.highlights, t),
+		tint = a.tint:Lerp(b.tint, t),
 		bloom = n(a.bloom, b.bloom),
 		threshold = n(a.threshold, b.threshold),
 		spec = n(a.spec, b.spec),
 	}
-end
-
--- look.ts lightDir: where the town's light comes from (the sun by day, easing off the horizon in
--- the morning and evening; the moon's spot by night). Phase 0 is noon and 0.5 midnight.
-local NOON = Vector3.new(25, 40, 15).Unit
-local MOON_DIR = Vector3.new(-10, 40, 25).Unit
-local function lightDir(phase: number, night: number): Vector3
-	local d = math.abs(phase - 0.5)
-	local x = math.clamp((d - 0.2) / 0.3, 0, 1)
-	local high = x * x * (3 - 2 * x)
-	local el = math.rad(22 + 43 * high)
-	local swing = (1 - high) * 1.1 * (if phase < 0.5 then -1 else 1)
-	local az = math.atan2(NOON.X, NOON.Z) + swing
-	local sun = Vector3.new(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
-	return sun:Lerp(MOON_DIR, night).Unit
 end
 
 local function effect<T>(class: string, name: string): T
@@ -155,7 +145,7 @@ DayNight.AIR = {
 	-- (Studio check 2026-12-25: at 0.2/0.45 the sky between Velora's towers still read beige.)
 	day = { color = Color3.fromHex("#d6e4f6"), colorMix = 0.3, decay = Color3.fromHex("#7a9fd0"), decayMix = 0.6, haze = 0.8, glare = 0.12, offset = 0.2 },
 	-- Golden hour: orange round the sun, dusky violet-blue on the far side, more haze low down.
-	dusk = { color = Color3.fromHex("#ffb27c"), colorMix = 0.55, decay = Color3.fromHex("#6e5f9e"), decayMix = 0.45, haze = 1.5, glare = 0.5, offset = 0.25 },
+	dusk = { color = Color3.fromHex("#ffb27c"), colorMix = 0.55, decay = Color3.fromHex("#6e5f9e"), decayMix = 0.45, haze = 1.1, glare = 0.5, offset = 0.25 },
 	-- Sundown Badlands: dust in the air, a warm sandy haze and a bigger glow round the sun.
 	-- (Studio check: haze +0.6 and density x1.35 washed the canyon out.)
 	desert = { color = Color3.fromHex("#f0cf9e"), colorMix = 0.35, decay = Color3.fromHex("#cfa77c"), decayMix = 0.4, haze = 0.3, glare = 0.2, density = 1.12 },
@@ -230,7 +220,64 @@ function DayNight.air(phase: number, sky: Color3, ground: Color3, at: Place?): A
 	return { density = density, offset = offset, color = color, decay = decay, glare = glare, haze = hz }
 end
 
-local function apply(now: number)
+-- ---------- Sun rays ----------
+-- Soft shafts round the low sun, at sunrise and sunset only: gone before the moon takes the sun's
+-- place in the sky (client/SkyExtras), in races, indoors, and on phones and Saver graphics.
+-- client/TownWeather fades them under cloud.
+DayNight.RAYS = { intensity = 0.06, spread = 0.5 }
+local plain, plainAt = false, -math.huge
+local function rays(night: number, dusk: number)
+	local t = os.clock()
+	if t - plainAt > 1 then
+		plain, plainAt = Detail.low(), t
+	end
+	local on = if plain or DayNight.indoor or DayNight.raceFog then 0 else dusk * math.clamp((0.45 - night) / 0.2, 0, 1)
+	local sun = effect("SunRaysEffect", "Rays") :: SunRaysEffect
+	sun.Enabled = on > 0.02
+	sun.Intensity = DayNight.RAYS.intensity * on
+	sun.Spread = DayNight.RAYS.spread
+end
+
+-- ---------- A place's own grade ----------
+-- The desert's warmth, the snow resort's crisp cold and so on lie on the town's one colour grade,
+-- easing in and out as the player comes and goes. (Each had a full-screen effect of its own,
+-- which stayed on for good after the first visit.)
+export type PlaceGrade = { tint: Color3, saturation: number, brightness: number? }
+local PLACE_EASE = 2.5 -- seconds
+local places: { [string]: { look: PlaceGrade, on: boolean, at: number } } = {}
+local placesAt = os.clock()
+
+function DayNight.setPlace(name: string, look: PlaceGrade?)
+	local p = places[name]
+	if look then
+		places[name] = { look = look, on = true, at = if p then p.at else 0 }
+	elseif p then
+		p.on = false
+	end
+end
+
+local function placeGrade()
+	local t = os.clock()
+	local step = math.clamp(t - placesAt, 0, 0.5) / PLACE_EASE
+	placesAt = t
+	local grade = effect("ColorCorrectionEffect", "Grade") :: ColorCorrectionEffect
+	local bright = 0
+	for name, p in places do
+		p.at = math.clamp(p.at + (if p.on then step else -step), 0, 1)
+		if p.at <= 0 and not p.on then
+			places[name] = nil
+			continue
+		end
+		local k = 0.5 - 0.5 * math.cos(math.pi * p.at)
+		local a, b = grade.TintColor, Color3.new(1, 1, 1):Lerp(p.look.tint, k)
+		grade.TintColor = Color3.new(a.R * b.R, a.G * b.G, a.B * b.B)
+		grade.Saturation += p.look.saturation * k
+		bright += (p.look.brightness or 0) * k
+	end
+	grade.Brightness = bright
+end
+
+local function light(now: number)
 	local phase = clock.dayPhase(now)
 	local night, dusk = clock.nightAmount(phase), clock.duskAmount(phase)
 	local look = lerp(lerp(DAY, NIGHT, night), DUSK, dusk)
@@ -240,16 +287,11 @@ local function apply(now: number)
 	-- The light never sets: the web game lights the town from 22 to 65 degrees up by day and from
 	-- the moon's fixed spot by night (look.ts lightDir), and Roblox's own night would leave the town
 	-- black. So the Roblox sun stands where the web's light is, and the keys above give it the
-	-- moon's colour and strength at night. At latitude 0 the sun's height is 90 - 15 degrees an hour
-	-- from noon.
-	-- At latitude 0 Roblox's sun can only stand on the east-west arc through the top of the sky, so
-	-- it stands at the point of that arc nearest the web's light: its angle from straight up
-	-- towards +X (east, the morning side), one hour per 15 degrees. That moves smoothly whichever
-	-- way the web's light swings (picking a side by the light's own east-west sign jumped the sun
-	-- from one horizon to the other at dusk).
-	local dir = lightDir(phase, night)
-	Lighting.GeographicLatitude = 0
-	Lighting.ClockTime = 12 - math.deg(math.atan2(dir.X, math.max(dir.Y, 0.05))) / 15
+	-- moon's colour and strength at night. ClockTime turns it from east to west and the latitude
+	-- leans it north or south (shared/SunPath): with the latitude left at 0 the evening sun, which
+	-- goes down to the south, stood about 65 degrees up. ClockTime is therefore NOT the town's time
+	-- (it runs from about 8 to 13): ask clock.townHour or clock.nightAmount for that.
+	Lighting.ClockTime, Lighting.GeographicLatitude = SunPath.settings(SunPath.towards(phase, night))
 	Lighting.Brightness = look.sunIntensity * 1.4
 	Lighting.ColorShift_Top = sun
 	Lighting.OutdoorAmbient = look.sky:Lerp(look.ground, 0.35):Lerp(Color3.new(0, 0, 0), 1 - math.clamp(look.hemi + 0.35, 0, 1))
@@ -264,14 +306,13 @@ local function apply(now: number)
 	local grade = effect("ColorCorrectionEffect", "Grade") :: ColorCorrectionEffect
 	grade.Contrast = (look.contrast - 1) * 1.5
 	grade.Saturation = look.saturation - 1 + look.vibrance * 0.5 + nudge.saturation
-	-- Warm highlights: the web adds a signed tint to bright tones; a gentle multiply comes closest.
-	local h = look.highlights
-	grade.TintColor = Color3.new(1, math.clamp(1 - (h.X - h.Y) * 1.2, 0.85, 1), math.clamp(1 - (h.X - h.Z) * 1.2, 0.8, 1))
+	grade.TintColor = look.tint
 
 	local bloom = effect("BloomEffect", "Glow") :: BloomEffect
 	bloom.Intensity = look.bloom * 0.6
 	bloom.Threshold = look.threshold + 0.25
 	bloom.Size = 24
+	rays(night, dusk)
 
 	-- Indoors (the Crate Depot, closed in high over the town): its own dim light and dark haze, the
 	-- town's air stepping out as for a race.
@@ -379,6 +420,11 @@ local function apply(now: number)
 		air.Glare *= 1 - storm
 		air.Haze += (9 - air.Haze) * storm
 	end
+end
+
+local function apply(now: number)
+	light(now)
+	placeGrade()
 end
 
 function DayNight.start()

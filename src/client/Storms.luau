@@ -1061,6 +1061,10 @@ local function light()
 	air.Color = air.Color:Lerp(Color3.fromHex("#8a949c"), 0.7 * u)
 	air.Decay = air.Decay:Lerp(Color3.fromHex("#6a757d"), 0.7 * u)
 	air.Glare *= 1 - 0.9 * u
+	local rays = Lighting:FindFirstChild("Rays") :: SunRaysEffect?
+	if rays then
+		rays.Intensity *= 1 - u
+	end
 end
 
 -- ---- The Storm Center ---------------------------------------------------------------------------
