@@ -80,7 +80,7 @@ function Recap.show(ctx: any, r: any, close: () -> ())
 	Ui.text({ Name = "Title", Text = `{r.icon} {r.name}`, TextSize = 26, TextColor3 = H2, Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, 30), Parent = face })
 	y += 30 + 10
 	local grid = Ui.new("Frame", { Name = "Stats", Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, cellH * 2 + gap), BackgroundTransparency = 1, Parent = face }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -5, 0, cellH), CellPadding = UDim2.fromOffset(gap, gap), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -5, 0, cellH), CellPadding = UDim2.fromOffset(gap, gap), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, st in Recap.stats(r) do
 		local cell = Ui.new("Frame", { Name = st[2], LayoutOrder = i, BackgroundColor3 = Kit.GOLD, BackgroundTransparency = 0.86, Parent = grid }, { Ui.corner(12) })
@@ -91,11 +91,12 @@ function Recap.show(ctx: any, r: any, close: () -> ())
 	y += cellH * 2 + gap + 10
 	Ui.text({ Name = "Rep", Text = Recap.repLine(r), RichText = true, Body = true, TextSize = 13, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, 36), Parent = face })
 	y += 36 + 8
-	-- Share (the blue .alt) and the way on, side by side (.prize .row).
-	Kit.button(face, "📤 Share", -104, y, 100, 44, "garage", function()
+	-- Share (the blue .alt) and the way on, side by side (.prize .row), as wide as the stats above
+	-- with a clear gap between their outlines.
+	Kit.button(face, "📤 Share", -108, y, 100, 44, "garage", function()
 		share(ctx, r)
 	end, 17)
-	Kit.button(face, "On to the new season!", 54, y, 200, 44, "green", close, 16)
+	Kit.button(face, "On to the new season!", 58, y, 200, 44, "green", close, 16)
 	-- A moment after it lands, the reward sound (as the web's).
 	task.delay(0.25, Sfx.reward)
 	return overlay
@@ -122,6 +123,9 @@ function Recap.start(ctx: any)
 				Kit.dismiss(overlay)
 				done()
 			end)
+		end, function(): boolean
+			-- (Never over a menu: it came up on top of Daily Rewards, Kegan's picture 2026-12-28.)
+			return not Kit.menuOpen(ctx) and not Kit.racing()
 		end)
 	end
 	Remote.changed:Connect(look)

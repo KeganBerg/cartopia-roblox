@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { particles } from './particles.mjs'
+import { scenes } from './scenes.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -228,7 +229,7 @@ const glow = () => dithered(256, (x, y) => {
   return [1, 1, 1, Math.min(1, (0.75 * gauss(d, 0.38) + 0.35 * gauss(d, 0.7)) * (1 - smooth(0.62, 0.98, d)))]
 })
 
-// ── Station 13's prize card: the Line Zero tunnel (client/TunnelBg) ─────────────────────────────
+// ── Station 13's prize card: the Line Zero tunnel (client/SceneBg) ─────────────────────────────
 // Three pictures of one round tunnel seen down its middle, all to the same measure: the tunnel is 1
 // from its middle to its wall, the track bed lies 0.5 below the middle. The walls and rails run on
 // past that (out to VIEW), so the game can cut a piece that fills the whole card. The walls are blurred along the way they rush past, so only what runs the
@@ -648,6 +649,8 @@ const TEXTURES = [
   { key: 'tunnelwalls', make: tunnelWalls },
   { key: 'tunnelrails', make: tunnelRails },
   { key: 'tunnelrib', make: tunnelRib },
+  // The other secrets' moving scenes (scenes.mjs).
+  ...Object.entries(scenes({ sharp, svgPng, pixels, dithered, smooth, gauss, noise2, band, mix, BED, VIEW })).map(([key, make]) => ({ key, make })),
   { key: 'smoke', grid: 4, make: smokeBillow },
   { key: 'smokehaze', make: smokeHaze },
   { key: 'hazeroad', make: hazeRoad },

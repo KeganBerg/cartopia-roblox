@@ -282,7 +282,7 @@ function Season.open(ctx: any): Instance
 			local colors = if t.car then (if t.state == "got" then BG.got else "#311b92") else BG[t.state]
 			local slot = Ui.new("Frame", { Name = `Tier{t.n}`, Position = UDim2.fromOffset(PAD + (i - 1) * step, 0), Size = UDim2.fromOffset(TILE, ROW), BackgroundTransparency = 1, Parent = chips })
 			table.insert(slots, slot)
-			local _, face = Ui.shadowed({ Name = "Tile", Position = UDim2.fromOffset(0, PAD), Size = UDim2.fromOffset(TILE, TILE), Parent = slot }, { radius = 12, stroke = 3, drop = 3, dark = 0.3, class = "TextButton", color = Color3.fromHex(colors) })
+			local _, face = Ui.shadowed({ Name = "Tile", Position = UDim2.fromOffset(0, PAD + 1), Size = UDim2.fromOffset(TILE, TILE), Parent = slot }, { radius = 12, stroke = 3, drop = 3, dark = 0.3, class = "TextButton", color = Color3.fromHex(colors) })
 			-- Packed with thick outlines: no room to grow under the mouse.
 			face:SetAttribute("MaxGrow", 0)
 			local faded = if t.state == "locked" then 0.45 else 0

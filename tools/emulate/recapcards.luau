@@ -1,0 +1,192 @@
+--!nocheck
+-- The season recap card (client/Popups/Recap) on a laptop and a phone on its side, and the order
+-- things come up in on joining: the recap and other cards wait while Daily Rewards is open, and the
+-- Daily Spin waits for the cards. Fails if one comes up over another.
+--   lune run tools/emulate/recapcards.luau build/place.rbxl
+--   node tools/emulate/render.mjs <web> build/recapcards.json out.png build/recapcards-recap-<laptop|phone>-gui.json
+--   (SIZE=844x390 for the phone)
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Instance, Vector2, UDim2 = roblox.Instance, roblox.Vector2, roblox.UDim2
+local signals = {}
+local function signalFor(inst, name)
+	local key = tostring(inst:GetDebugId()) .. name
+	local s = signals[key]
+	if s then
+		return s
+	end
+	local fns = {}
+	s = { fns = fns }
+	function s:Connect(fn)
+		local c = { Connected = true }
+		fns[c] = fn
+		function c:Disconnect()
+			fns[c] = nil
+		end
+		return c
+	end
+	function s:Once(fn)
+		return s:Connect(fn)
+	end
+	function s:Wait() end
+	function s:Fire(...)
+		for _, fn in table.clone(fns) do
+			fn(...)
+		end
+	end
+	signals[key] = s
+	return s
+end
+for _, pair in { { "GuiButton", "Activated" }, { "GuiButton", "MouseButton1Down" }, { "GuiButton", "MouseButton1Up" }, { "GuiObject", "MouseEnter" }, { "GuiObject", "MouseLeave" } } do
+	pcall(roblox.implementProperty, pair[1], pair[2], function(inst)
+		return signalFor(inst, pair[2])
+	end)
+end
+pcall(roblox.implementMethod, "Instance", "GetDebugId", function(inst)
+	local id = inst:GetAttribute("__dbg")
+	if not id then
+		id = tostring(math.random(1, 1e9))
+		inst:SetAttribute("__dbg", id)
+	end
+	return id
+end)
+
+local Emu = require("./roblox")
+local Gui = require("./gui")
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local remotes = Instance.new("Folder")
+remotes.Name = "Cartopia"
+for _, n in { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink" } do
+	local r = Instance.new("RemoteFunction")
+	r.Name = n
+	r.Parent = remotes
+end
+for _, n in { "Town", "Kart", "LevelPicture" } do
+	local r = Instance.new("RemoteEvent")
+	r.Name = n
+	r.Parent = remotes
+end
+-- (Closing the recap tells the server.)
+pcall(roblox.implementMethod, "RemoteFunction", "InvokeServer", function()
+	return true
+end)
+remotes.Parent = game:GetService("ReplicatedStorage")
+local RS = game:GetService("ReplicatedStorage")
+local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Ui = emu.require(client.Ui)
+local player = Instance.new("Player")
+Instance.new("PlayerGui").Parent = player
+game:GetService("Players").LocalPlayer = player
+player.Parent = game:GetService("Players")
+player:SetAttribute("CoverLifted", true) -- (the loading screen gone: Picking.active)
+
+local store = emu.require(RS.Shared.Game.store)
+local Remote = emu.require(client.Remote)
+local Prefs = emu.require(client.Prefs)
+local Kit = emu.require(client.Popups.Kit)
+local Recap = emu.require(client.Popups.Recap)
+local DailySpin = emu.require(client.Popups.DailySpin)
+
+local RECAP = { n = 2, name = "Season 2", icon = "🏁", races = 10, wins = 5, trophies = 93, coins = 272919, cars = 48, stars = 9, tiers = 1, repFrom = 0, repTo = 1 }
+
+local function screen(W, H)
+	local cam = Instance.new("Camera")
+	cam.ViewportSize = Vector2.new(W, H)
+	game.Workspace.CurrentCamera = cam
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Cartopia"
+	gui.Enabled = true
+	gui.Parent = player.PlayerGui
+	local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
+	local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
+	Ui.new("UIScale", { Scale = sc, Parent = root })
+	pcall(function()
+		root.AbsoluteSize = Vector2.new(W, H)
+	end)
+	return gui, root
+end
+
+-- ── The pictures ────────────────────────────────────────────────────────────────────────────────
+for name, wh in { laptop = { 1280, 720 }, phone = { 844, 390 } } do
+	local gui, root = screen(wh[1], wh[2])
+	Recap.show({ gui = root, toast = function() end }, RECAP, function() end)
+	Emu.resumeWaits()
+	-- (The harness doesn't step tweens: pop-ins are run to the end.)
+	for _, d in gui:GetDescendants() do
+		if d:IsA("UIScale") and d.Parent ~= root then
+			d.Scale = 1
+		end
+	end
+	fs.writeFile(`build/recapcards-recap-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, wh[1], wh[2]), bubbles = {} }))
+	gui:Destroy()
+	Emu.resumeWaits()
+end
+fs.writeFile("build/recapcards.json", serde.encode("json", { parts = {} }))
+
+-- ── One at a time ───────────────────────────────────────────────────────────────────────────────
+local _, root = screen(1280, 720)
+local opened = {}
+-- (A menu as client/Hud opens one: a "Panel" on the root, its name in MenuName.)
+local function openMenu(name)
+	table.insert(opened, name)
+	root:SetAttribute("MenuName", name)
+	return Ui.new("Frame", { Name = "Panel", Parent = root })
+end
+local function closeMenu(menu)
+	root:SetAttribute("MenuName", nil)
+	menu:Destroy()
+end
+local ctx = { gui = root, open = openMenu, toast = function() end }
+local function settle()
+	for _ = 1, 6 do
+		Emu.resumeWaits()
+	end
+end
+Prefs.loaded = true
+Kit.launched()
+store.useGame.setState({ level = 5, tutorial = 99, lastDaily = "" })
+
+-- Daily Rewards open; the season recap and a card with no rule of its own both arrive under it.
+local login = openMenu("login")
+Remote.last = { save = { recap = RECAP } }
+Recap.start(ctx)
+local cardDone
+Kit.push(ctx, "someCard", 1, function(done)
+	cardDone = done
+end)
+settle()
+assert(Kit.showing() == nil, `{Kit.showing()} came up over Daily Rewards`)
+
+-- Closed: the first card, with the spin waiting behind it.
+closeMenu(login)
+Kit.pump()
+assert(Kit.showing() == "someCard", `{Kit.showing()} showing once Daily Rewards closed`)
+DailySpin.tryOpen(ctx)
+settle()
+assert(#opened == 1, `{opened[2]} opened over a card`)
+
+-- Then the recap, never over another menu.
+local race = openMenu("race")
+cardDone()
+settle()
+assert(Kit.showing() == nil, `{Kit.showing()} came up over the Race menu`)
+closeMenu(race)
+Kit.pump()
+assert(Kit.showing() == "recap", `{Kit.showing()} showing, not the recap`)
+DailySpin.tryOpen(ctx)
+settle()
+assert(#opened == 2, `{opened[3]} opened over the recap`)
+
+-- The recap closed: the spin's turn.
+local button = root:FindFirstChild("On to the new season!", true):FindFirstChildWhichIsA("TextButton", true)
+-- (Lune refuses the button's own press motion once the card is gone; Roblox doesn't.)
+pcall(function()
+	signalFor(button, "Activated"):Fire()
+end)
+assert(Kit.showing() == nil, "the recap didn't close")
+settle()
+assert(opened[3] == "daily", "the Daily Spin never came after the cards")
+print("recapcards: one at a time")

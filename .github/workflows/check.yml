@@ -63,7 +63,10 @@ jobs:
       # The same screens: each card's contents centred as a group in it, rows of buttons and tiles
       # evenly spaced (tools/check/alignfit.mjs). Known findings are listed in the baseline file.
       - name: Contents centred in their cards (every menu, laptop and phone)
-        run: node tools/check/alignfit.mjs --baseline tools/check/alignfit-baseline.json build/shot-tf-*-gui.json
+        run: |
+          node tools/check/alignfit.mjs --baseline tools/check/alignfit-baseline.json build/shot-tf-*-gui.json
+          # The Treasure Hunt and Welcome back previews (no cut-off card edges, no row past its menu).
+          node tools/check/alignfit.mjs --edges build/huntcards-*-gui.json build/welcomeback-*-gui.json build/levelup-*-gui.json build/workshophud*-gui.json build/social-*-gui.json
 
       # The Daily Treasure Hunt's chests, map stand and Captain Ivy held to the game's detail.
       - name: Treasure hunt models

@@ -176,8 +176,8 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Name = "Visits",
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, top),
-			Size = UDim2.new(1, 0, 1, -top),
+			Position = UDim2.fromOffset(-4, top - 4),
+			Size = UDim2.new(1, 4, 1, -top + 4),
 			CanvasSize = UDim2.new(),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollBarThickness = 8,
@@ -186,7 +186,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Parent = content,
 		}, {
 			Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8) }),
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) }),
 		})
 		for i, r in list do
 			local row = Ui.new("Frame", { Name = `Visit{i}`, LayoutOrder = i, BackgroundColor3 = Ui.WHITE, Size = UDim2.new(1, 0, 0, VISIT_H), Parent = rows }, {
@@ -304,8 +304,10 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Name = "Cards",
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, top),
-			Size = UDim2.new(1, 0, 1, -top),
+			-- (Out past the cards by 4 on each side, padded back in: the list cuts at its frame, and
+			-- the cards' outlines are drawn outside them.)
+			Position = UDim2.fromOffset(-4, top - 4),
+			Size = UDim2.new(1, 8, 1, -top + 4),
 			CanvasSize = UDim2.new(),
 			AutomaticCanvasSize = Enum.AutomaticSize.X,
 			ScrollBarThickness = 8,
@@ -314,7 +316,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Parent = content,
 		}, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = if #tiers <= 3 then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8) }),
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) }),
 		})
 		-- Where each tier's flat would be and its prices: the ring's tower when opened from one, else
 		-- where the server would put them (view.offers). Starter areas cost less (shared/Homes.AREAS).

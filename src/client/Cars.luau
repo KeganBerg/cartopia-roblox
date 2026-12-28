@@ -1154,7 +1154,9 @@ function Cars.open(ctx: any, tab: any): Instance
 		local y = 156
 		if garageTab == "tune" then
 			-- Upgrades: one card per part, its level as chunky bars, the price on a big button.
-			local list = Ui.scroller({ Name = "Tune", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 4, 1, -y), ZIndex = 3, Parent = pad })
+			local list = Ui.scroller({ Name = "Tune", Position = UDim2.fromOffset(-6, y - 4), Size = UDim2.new(1, 10, 1, -y + 4), ZIndex = 3, Parent = pad })
+			-- (Room inside the list for the cards' outlines, which it would cut off.)
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), Parent = list })
 			Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 			for i, u in data.UPGRADE_SLOTS do
 				local lvl = car.c.upgrades[u.id] or 0
