@@ -99,11 +99,13 @@ export type Track = {
 	length: number,
 	y: number, -- the asphalt's top in the world
 	half: number, -- half the asphalt's width
-	radius: number, -- how close a car must pass a checkpoint's middle
+	radius: number, -- how close to a checkpoint's middle counts as passing it
+	reach: number?, -- studs either side a checkpoint's line runs (shared/LapCount.REACH)
 	grid: { Spot },
 	at: (s: number) -> (number, number, number, number), -- world x, z, dx, dz s studs on from the line
 	bend: (s: number) -> number, -- the bend's radius there (huge on a straight)
-	nearest: (x: number, z: number) -> (number, number?, number), -- how far, s, side (world x, z)
+	-- How far, s, side (world x, z; y: which level, where a player's track crosses over itself).
+	nearest: (x: number, z: number, y: number?) -> (number, number?, number),
 	checkpoints: (laps: number) -> { any }, -- in the world; the last is the line
 	minLap: number, -- the quickest real lap (s)
 	-- A player's own track (shared/TrackKit, raced on a Track Lab stage): where a car `lane`
@@ -154,6 +156,7 @@ local function customTrack(id: string): Track
 		y = oy + 0.5,
 		half = TrackKit.HALF,
 		radius = TrackKit.RADIUS,
+		reach = TrackKit.RADIUS + 6, -- (its stretches can run side by side)
 		grid = grid,
 		at = function(s: number): (number, number, number, number)
 			local x, _, z, dx, dz = TrackKit.at(line, s)
@@ -163,8 +166,13 @@ local function customTrack(id: string): Track
 			local _, _, _, _, _, r = TrackKit.at(line, s)
 			return r
 		end,
-		nearest = function(x: number, z: number): (number, number?, number)
-			return TrackKit.nearest(line, x - ox, nil, z - oz)
+		nearest = function(x: number, z: number, y: number?): (number, number?, number)
+			local d, at, side = TrackKit.nearest(line, x - ox, if y then y - oy else nil, z - oz)
+			if y and not at then
+				-- (Up in the air off a jump or round a loop: whichever road's below.)
+				return TrackKit.nearest(line, x - ox, nil, z - oz)
+			end
+			return d, at, side
 		end,
 		checkpoints = function(laps: number): { any }
 			local out = {}
@@ -173,7 +181,7 @@ local function customTrack(id: string): Track
 			end
 			return out
 		end,
-		minLap = TrackKit.minLap(line),
+		minLap = line.length / R.FASTEST, -- (flat out the whole way: TrackKit.minLap is under a quick car's real lap)
 		custom = true,
 		-- (Straight up the middle of a jump, a loop or a ramp, and lined up for it in good time.)
 		room = function(s: number): number
@@ -233,7 +241,9 @@ function LapRace.track(id: string): Track
 			grid = HC.GRID,
 			at = HC.at,
 			bend = HC.radiusAt,
-			nearest = HC.nearest,
+			nearest = function(x: number, z: number): (number, number?, number)
+				return HC.nearest(x, z)
+			end,
 			checkpoints = HC.checkpoints,
 			minLap = HC.LENGTH / HC.FASTEST,
 		}

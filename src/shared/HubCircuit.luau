@@ -44,7 +44,7 @@ HubCircuit.BARRIER = 52 -- tyre walls this far out past a corner's gravel
 HubCircuit.BARRIER_STRAIGHT = 32 -- armco this far out elsewhere
 HubCircuit.LAPS = 3 -- a Grand Prix's laps
 HubCircuit.RADIUS = 34 -- a checkpoint's reach (wider than the asphalt's half)
-HubCircuit.FASTEST = 110 -- studs a second: no car laps faster (shared/Raceway's)
+HubCircuit.FASTEST = 115 * 1.5 -- studs a second: no car goes faster (shared/Raceway's; at 110 the quickest cars' real laps were thrown out)
 
 -- The cell, out to its roads' kerbs (server/World: roads at x -2100 / -700, z 700 / 2100, half 22,
 -- kerb 3).

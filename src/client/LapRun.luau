@@ -4,8 +4,8 @@
 -- the back of the grid on the Hub Circuit or the Cartopia Raceway, five AI drivers ahead of them.
 --   - The AI cars: drawn here only, each moved every frame to where its worked-out race has it
 --     (LapRace.move), on the racing line as its driver takes it, moving over to get past a car
---     ahead or to leave the player room, leaning into it, nose down on the brakes, wheels turning. A car that runs into one is bumped off it (client/Crashes), as with other
---     players' cars; the AI drivers don't feel it (their race is already decided).
+--     ahead or to leave the player room, leaning into it, nose down on the brakes, wheels
+--     turning. Cars pass through each other in a race (client/Crashes, server/RaceGhost).
 --   - Other players on the track are see-through ghosts to the racer, and nobody bumps them.
 --   - The race card (top-centre stack, client/RacewayHud): the countdown, what 1st wins, the laps
 --     and the grid spot; then the place, the lap, the clock and the gap to the named rival, whose
@@ -24,7 +24,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LapRace = require(Shared:WaitForChild("LapRace")) :: any
-local Crash = require(Shared:WaitForChild("Crash")) :: any
 local Models = Shared:WaitForChild("Models")
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Paint = require(Models:WaitForChild("Paint")) :: any
@@ -36,7 +35,6 @@ local Juice = require(script.Parent.Juice)
 local RaceLock = require(script.Parent.RaceLock)
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
-local Crashes = require(script.Parent.Crashes) :: any
 local Mastery = require(script.Parent.Mastery) :: any
 local Kit = require(script.Parent.Popups.Kit) :: any
 local TrackMoments = require(script.Parent.TrackMoments) :: any
@@ -299,27 +297,6 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			end
 		end
 	end
-	Crashes.ghosted = function(p: Player): boolean
-		return p ~= player
-	end
-	-- The AI cars, bumped like other players' cars.
-	Crashes.racers = function(): { any }
-		local out = {}
-		for _, a in ais do
-			local pv = a.pivot
-			if pv then
-				local f = pv.LookVector * -1 -- (the pivot is flipped: the car's nose is +Z)
-				local m = Crash.mass(a.hl, a.hw)
-				table.insert(out, {
-					box = Crash.box(pv.X, pv.Z, f.X, f.Z, a.hl, a.hw),
-					body = { vx = f.X * a.speed, vz = f.Z * a.speed, w = 0, m = m, i = math.huge },
-					at = pv.Position,
-					floor = track.y,
-				})
-			end
-		end
-		return out
-	end
 
 	-- ── The race card ──
 	local card: Frame? = nil
@@ -446,8 +423,6 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			pcall(skip)
 		end
 		RaceLock.set("lap", nil)
-		Crashes.racers = nil
-		Crashes.ghosted = nil
 		for p in ghosted do
 			if p.Parent then
 				p.LocalTransparencyModifier = 0
@@ -651,6 +626,15 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			-- The last lap starting.
 			if laps > 1 and before < per * (laps - 1) and e.n >= per * (laps - 1) then
 				ctx.toast("🏁 Final lap!")
+			end
+		elseif e.op == "back" and typeof(e.cf) == "CFrame" then
+			-- Cut the track: back at the last checkpoint passed (the server waits for the car there).
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if hrp and humanoid then
+				CarDrive.place(e.cf + Vector3.new(0, humanoid.HipHeight + hrp.Size.Y / 2 + 0.6, 0))
+				ctx.toast("↩️ You missed a corner! Back to where you left the track")
 			end
 		elseif e.op == "done" and type(e.result) == "table" then
 			clearCard()
