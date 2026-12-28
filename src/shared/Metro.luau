@@ -1138,7 +1138,7 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 		end
 		for n = 2, #bay.spaces do
 			local at = (bay.spaces[n - 1] + bay.spaces[n]) / 2
-			sideBox(out, sd, BRICKS + K + 0.3, half - KERB - 0.5, at - 0.2, at + 0.2, { n = "BayLine", s = "Block", y = SINK + 0.1, h = 0.2, c = paint, lod = "near" })
+			sideBox(out, sd, BRICKS + K + 0.3, half - KERB - 0.5, at - 0.2, at + 0.2, { n = "BayLine", s = "Block", y = SINK + 0.1, h = 0.2, c = paint, lod = "near", proud = 0.2 })
 		end
 	end
 	bandCut(out, "Kerb", KERBS, half - KERB, y, h, kc, km, "both", kerbCuts, ins)
@@ -2161,11 +2161,11 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 			local h = if dir[1] > 0 then hE else hW
 			local m = math.floor((h - 4.4) / 3.2) / 2
 			for k = -m, m do
-				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * (KERB + 4), y = lift, v = k * 6.4, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near" })
+				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * (KERB + 4), y = lift, v = k * 6.4, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near", proud = 0.2 })
 			end
 		else
 			for k = -1.5, 1.5 do
-				table.insert(out, { n = "Zebra", s = "Block", u = k * 6.4, y = lift, v = dir[2] * (hV + 4), w = 3.4, h = 0.2, d = 6, c = paint, lod = "near" })
+				table.insert(out, { n = "Zebra", s = "Block", u = k * 6.4, y = lift, v = dir[2] * (hV + 4), w = 3.4, h = 0.2, d = 6, c = paint, lod = "near", proud = 0.2 })
 			end
 		end
 	end
@@ -2173,7 +2173,7 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 	local yellow = if winter then "#e8d48a" else "#fbc02d"
 	if i < #U and not Metro.closedStep(i, j, 1, 0) then
 		for _, off in { -0.5, 0.5 } do
-			table.insert(out, { n = "Centre", s = "Block", u = Metro.STEP / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = yellow, lod = "near" })
+			table.insert(out, { n = "Centre", s = "Block", u = Metro.STEP / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = yellow, lod = "near", proud = 0.2 })
 		end
 		if hE > KERB then
 			-- The boulevard's lanes: a dashed white line each side of the double yellow.
@@ -2182,7 +2182,7 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 			for _, side in { -1, 1 } do
 				for k = 0, n - 1 do
 					local a = KERB + 8 + (k + 0.5) * run / n
-					table.insert(out, { n = "LaneDash", s = "Block", u = a, y = lift, v = side * lane, w = 10, h = 0.2, d = 0.45, c = paint, lod = "near" })
+					table.insert(out, { n = "LaneDash", s = "Block", u = a, y = lift, v = side * lane, w = 10, h = 0.2, d = 0.45, c = paint, lod = "near", proud = 0.2 })
 				end
 			end
 		end
@@ -2192,7 +2192,7 @@ local function crossing(i: number, j: number, winter: boolean): { Piece }
 		local a0 = hV + 8
 		local a1 = Metro.STEP - math.max(legHalf(i - 1, j + 1), legHalf(i, j + 1)) - 8
 		for _, off in { -0.5, 0.5 } do
-			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = (a0 + a1) / 2, w = 0.4, h = 0.2, d = a1 - a0, c = yellow, lod = "near" })
+			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = (a0 + a1) / 2, w = 0.4, h = 0.2, d = a1 - a0, c = yellow, lod = "near", proud = 0.2 })
 		end
 	end
 	-- Manhole covers in the lanes on to the next crossings (Metro.manholes).

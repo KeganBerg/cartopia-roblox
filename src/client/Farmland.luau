@@ -29,6 +29,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
@@ -540,6 +541,10 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				table.insert(f.blades, { part = part, base = f.frame * CFrame.new(p.u, p.y, p.v), spin = p.spin, rz = p.rz or 0, off = CFrame.new(p.su or 0, p.sy or 0, 0) } :: any)
 			end
 			part.Parent = m
+			if p.proud then
+				-- Road paint: flush with the road up close.
+				FlatPaint.mark(part, p.proud, p.low)
+			end
 			giveWay()
 		end
 	end

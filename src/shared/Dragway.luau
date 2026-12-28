@@ -15,6 +15,14 @@
 -- finish). toWorld turns them into world x, z. Plain numbers so plain Luau (tests) can read the
 -- layout; colours and parts are made only in build.
 
+-- (Roblox's `game`, looked up so plain Luau (the tests) can load this too.)
+local FlatPaint = (function(): any
+	local env = (getfenv(1) :: any)
+	return if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+		else (require :: any)("./FlatPaint")
+end)()
+
 local Dragway = {}
 
 Dragway.NAME = "Cartopia Dragway"
@@ -446,7 +454,12 @@ function Dragway.build(parent: Instance): Model
 		if u1 - u0 < 0.05 or s1 - s0 < 0.05 or y1 - y0 < 0.01 then
 			return nil
 		end
-		return part(into, name, Vector3.new(u1 - u0, y1 - y0, s1 - s0), at((u0 + u1) / 2, (y0 + y1) / 2, (s0 + s1) / 2), color, opts)
+		local made = part(into, name, Vector3.new(u1 - u0, y1 - y0, s1 - s0), at((u0 + u1) / 2, (y0 + y1) / 2, (s0 + s1) / 2), color, opts)
+		-- (Paint: on the ground, a hair thick. Flush with it up close.)
+		if y0 == 0 and y1 <= 0.13 and opts and opts.CanCollide == false then
+			FlatPaint.mark(made, y1, y1 / 3)
+		end
+		return made
 	end
 	local function sign(board: BasePart, face: Enum.NormalId, text: string, canvas: Vector2, colour: Color3?, stroke: boolean?)
 		local gui = Instance.new("SurfaceGui")
@@ -782,7 +795,7 @@ function Dragway.build(parent: Instance): Model
 		for s = 120, S.TURNOFF.s0 - 80, 160 do
 			slab(ret, "ReturnArrow", ru - 0.6, ru + 0.6, s, s + 12, 0, P, WHITE, { CanCollide = false, CanQuery = false })
 			for _, k in { -1, 1 } do
-				part(ret, "ReturnArrowHead", Vector3.new(0.9, P, 6), at(ru + k * 1.8, P / 2, s + 1.6, k * 0.65), WHITE, { CanCollide = false, CanQuery = false })
+				FlatPaint.mark(part(ret, "ReturnArrowHead", Vector3.new(0.9, P, 6), at(ru + k * 1.8, P / 2, s + 1.6, k * 0.65), WHITE, { CanCollide = false, CanQuery = false }), P, P / 3)
 			end
 		end
 		-- A low kerb between the return road and the fan zone.

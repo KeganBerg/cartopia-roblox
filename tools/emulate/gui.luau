@@ -118,9 +118,14 @@ local function padOf(g)
 	return pad.PaddingLeft.Offset, pad.PaddingRight.Offset, pad.PaddingTop.Offset, pad.PaddingBottom.Offset
 end
 
--- A part as render.mjs draws it: shape, place (CFrame components), size and look.
+-- A part as render.mjs draws it: shape, place (CFrame components), size and look. Road paint is
+-- drawn as it lies near the camera (client/FlatPaint), or as built, as from far off, with _G.emuFar.
 function Gui.partOf(d)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
+	local sink = if _G.emuFar then nil else d:GetAttribute("Sink")
+	if sink then
+		x, y, z = x - r01 * sink, y - r11 * sink, z - r21 * sink
+	end
 	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:IsA("CornerWedgePart") then "CornerWedge" elseif d:FindFirstChildOfClass("SpecialMesh") then (if d:FindFirstChildOfClass("SpecialMesh").MeshType.Name == "Head" then "head" else "ellipsoid") elseif d:IsA("TrussPart") then "Block" else enumName(d.Shape)
 	local surface = d:FindFirstChildOfClass("SurfaceGui")
 	if surface and surface.Enabled == false then
