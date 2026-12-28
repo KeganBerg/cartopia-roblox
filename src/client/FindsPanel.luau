@@ -92,7 +92,7 @@ function FindsPanel.open(def: Def, ctx: any): Instance
 	local all = n >= total
 
 	-- ── The count, and the prize for all of them ──────────────────────────────────────────────────
-	local top = Ui.new("Frame", { Name = "Progress", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 216), BackgroundColor3 = if all then Color3.fromHex("#fff8e1") else Ui.WHITE, Parent = list }, {
+	local top = Ui.new("Frame", { Name = "Progress", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 216), BackgroundColor3 = if all then Ui.GILT else Ui.WHITE, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(3, if all then GOLD else Ui.EDGE),
 	})

@@ -21,6 +21,10 @@ Ui.EDGE = Color3.fromHex("#c6d7ee")
 Ui.TAB_EDGE = Color3.fromHex("#b9cde8")
 Ui.MUTED = Color3.fromHex("#4a6283")
 Ui.BLUE = Color3.fromHex("#2f6fd6")
+-- Marked cards and rows: yours or picked (soft blue), won or ready to claim (clear gold). Never cream,
+-- ivory or beige (Kegan, 2026-12-28; tools/check/cream.mjs).
+Ui.PICK = Color3.fromHex("#d6e8ff")
+Ui.GILT = Color3.fromHex("#ffe07a")
 Ui.WHITE = Color3.new(1, 1, 1)
 Ui.BLACK = Color3.new(0, 0, 0)
 

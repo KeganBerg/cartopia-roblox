@@ -455,7 +455,7 @@ function Panel.open(ctx: any, arg: any): Instance
 			local done = bit32.band(got, m.bit) ~= 0
 			local tile = Ui.new("Frame", {
 				Name = `Goal{m.key}`,
-				BackgroundColor3 = if done then Color3.fromHex("#fff7d6") else Ui.WHITE,
+				BackgroundColor3 = if done then Ui.GILT else Ui.WHITE,
 				Position = UDim2.new(col / cols, col * gap / cols, row / rows, row * gap / rows),
 				Size = UDim2.new(1 / cols, -gap * (cols - 1) / cols, 1 / rows, -gap * (rows - 1) / rows),
 				Parent = content,
