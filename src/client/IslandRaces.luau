@@ -89,7 +89,7 @@ local function build(Races: any, cfg: Cfg): any
 	local WHY_CANCEL = {
 		["false"] = "🏁 Wait for GO!",
 		car = "🏁 Race off: you left your car",
-		lost = "🏁 Race off: follow the rings",
+		lost = "🏁 Race off: go through the gates",
 		warp = "🏁 Race off",
 		quit = "🏁 You left the race",
 	}
@@ -527,7 +527,7 @@ local function build(Races: any, cfg: Cfg): any
 				table.insert(marks, { c[1], c[2], c[3], c[4], c[5] })
 			end
 			local called = Races.calls ~= nil and (Races.CALLED == nil or Races.CALLED[race.id] == true)
-			local info: { [string]: any } = { name = race.name, color = race.color, quit = quit, notes = called, radius = race.radius, pass = pass }
+			local info: { [string]: any } = { name = race.name, color = race.color, quit = quit, notes = called, radius = race.radius, pass = pass, arched = true, half = if Races.half then Races.half(race) + 2.5 else nil }
 			if race.points then
 				-- (No rings to follow: the seconds left, and the points so far where the gates are counted.)
 				info.secs = race.secs

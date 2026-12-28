@@ -988,10 +988,9 @@ local function traffic(d: any, root: BasePart, vel: Vector3)
 	local was = lastLight.key == key and lastLight.inside
 	lastLight.key, lastLight.inside = key, inside
 	if inside and not was and CityStreets.lit(d, i, j) and speed > Chase.RED_SPEED then
-		local axis = if math.abs(vx) > math.abs(vz) then "x" else "z"
-		local wx, wz = CityStreets.toWorld(d, xi, zj)
-		local t = CityStreets.phase(wx, wz, workspace:GetServerTimeNow())
-		if CityStreets.light(axis, t) == "red" then
+		-- (The lamps' own clock goes by the streets' lines, as client/CityLife shows them.)
+		local lightX, lightZ = CityStreets.show(d, xi, zj, workspace:GetServerTimeNow())
+		if (if math.abs(vx) > math.abs(vz) then lightX else lightZ) == "red" then
 			crime(p)
 		end
 	end

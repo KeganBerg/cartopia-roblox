@@ -1782,6 +1782,18 @@ function Hud.start()
 			end
 		end
 	end
+	-- In a race on any screen: the goal ("Build Rusty's Rescue") waits till it's over.
+	local function raceHide()
+		local goal = center:FindFirstChild("GoalTracker")
+		if goal and goal:IsA("GuiObject") and not underMenu[goal] then
+			local was = goal.Visible
+			hide(goal)
+			goal:SetAttribute("DriveHidden", true)
+			if not ruled[goal] then
+				wanted[goal] = was
+			end
+		end
+	end
 	local exploring = Exploring.active
 	local function driveHide()
 		local racing = phoneRace()
@@ -1850,6 +1862,10 @@ function Hud.start()
 		if desk then
 			key ..= "|desk"
 		end
+		local racing = RaceLock.active()
+		if racing then
+			key ..= "|racing"
+		end
 		local explore = exploring()
 		if explore then
 			key ..= "|explore"
@@ -1887,6 +1903,9 @@ function Hud.start()
 		end
 		if desk then
 			deskDriveHide()
+		end
+		if racing then
+			raceHide()
 		end
 		if explore then
 			exploreHide()
