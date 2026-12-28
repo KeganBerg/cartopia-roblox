@@ -113,6 +113,7 @@ for _, t in RollTex do
 		t.id = 1 -- (not uploaded yet: counts as there)
 	end
 end
+RollShow.preview = true
 local Data = emu.require(game:GetService("ReplicatedStorage").Shared.Game.data)
 local Thumb = emu.require(client.Thumb)
 -- (The real cars, where build/meshes.json has their meshes: as in secretprize.luau.)
@@ -131,6 +132,9 @@ lib.Parent = game:GetService("ReplicatedStorage")
 for i, l in { { 70, "uncommon", "#3cc85a", "lowrider" }, { 250, "rare", "#2f8bff", "kitsune" }, { 2500, "epic", "#a64dff", "gullwing" }, { 25000, "legendary", "#ffb300", "rattler" }, { 380000, "mythic", "#ff3d7f", "hover" }, { 2.5e6, "celestial", "#7df9ff", "wraith" }, { 25e6, "divine", "#ffffff", "eclat" }, { 1.2e9, "divine", "#d7a6ff", "paradox" } } do
 	local c = Color3.fromHex(l[3])
 	assert(RollShow.level(l[1]) == i)
+	if not string.find("," .. (process.env.CASES or "level1") .. ",", ",level" .. i .. ",", 1, true) then
+		continue
+	end
 	local def = Data.carDef(l[4])
 	local built = string.find("," .. (process.env.CASES or "") .. ",", ",level" .. i .. ",", 1, true) and Builder.build(l[4], Color3.fromHex(def.colors[1]))
 	if built then
@@ -151,6 +155,65 @@ for i, l in { { 70, "uncommon", "#3cc85a", "lowrider" }, { 250, "rare", "#2f8bff
 		end
 	end
 	CASES["level" .. i] = { head = RollShow.head(i), opener = "orb", button = "Keep rolling", charge = RollShow.charge(i), scene = RollShow.scene(i, l[1], c), burst = { rank = RollShow.rank(i), color = c, rainbow = i >= 7 }, items = { it } }
+end
+local world3d: any = nil
+local function worldOf(folder)
+	local list, pics, parts, at = {}, {}, {}, {}
+	local function key(cf)
+		return table.concat({ cf:GetComponents() }, " ")
+	end
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then
+			local gui = d:FindFirstChildOfClass("BillboardGui") or d:FindFirstChildOfClass("SurfaceGui")
+			local img = gui and gui:FindFirstChildOfClass("ImageLabel")
+			if img then
+				table.insert(pics, { part = d, img = img, board = gui:IsA("BillboardGui"), key = string.sub(img.Name, 6), w = if gui:IsA("BillboardGui") then gui.Size.X.Scale else d.Size.X, h = if gui:IsA("BillboardGui") then gui.Size.Y.Scale else d.Size.Z })
+			else
+				table.insert(list, d)
+				table.insert(parts, Gui.partOf(d))
+				table.insert(at, key(d.CFrame))
+			end
+		end
+	end
+	local look = RollShow.look
+	local out = { parts = parts, frames = {}, look = { ambient = look.ambient:ToHex(), brightness = look.brightness, exposure = look.exposure, bloom = look.bloom, saturation = look.saturation, contrast = look.contrast, fog = look.fog:ToHex(), fogStart = look.fogStart, fogEnd = look.fogEnd }, pics = {} }
+	for i, q in pics do
+		out.pics[i] = { board = q.board, key = q.key, w = q.w, h = q.h }
+	end
+	print(`the place: {#parts} parts, {#pics} pictures`)
+	local color = {}
+	for i, p in parts do
+		color[i] = p.color
+	end
+	local clear = {}
+	return {
+		data = out,
+		moment = function(name, world)
+			local eye, fov = world.view()
+			local moved, tints, fades, soft = {}, {}, {}, {}
+			for i, d in list do
+				local k = key(d.CFrame)
+				if k ~= at[i] then
+					at[i] = k
+					table.insert(moved, { i - 1, d.CFrame:GetComponents() })
+				end
+				local c = d.Color:ToHex()
+				if c ~= color[i] then
+					color[i] = c
+					table.insert(tints, { i - 1, c })
+				end
+				local t = d.Transparency
+				if t ~= (clear[i] or parts[i].transparency) then
+					clear[i] = t
+					table.insert(fades, { i - 1, t })
+				end
+			end
+			for i, q in pics do
+				soft[i] = { math.round(q.img.ImageTransparency * 1000) / 1000, q.img.ImageColor3:ToHex(), q.part.CFrame:GetComponents() }
+			end
+			table.insert(out.frames, { name = name, cam = { eye:GetComponents() }, fov = fov, moved = moved, tints = tints, fades = fades, soft = soft })
+		end,
+	}
 end
 local TIMES = {}
 for t in string.gmatch(process.env.TIMES or "0.15,0.4,0.8,1.15,1.26,1.4,1.6,1.8,1.86,2.0,2.2,2.6,3.2,4.0", "[^,]+") do
@@ -173,7 +236,7 @@ for case, o in CASES do
 		gui.Name = "PackOpen"
 		gui.Parent = player.PlayerGui
 		local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
-		Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#2a2420"), BorderSizePixel = 0, Parent = gui })
+		Ui.new("Frame", { Name = "Town", Visible = o.scene == nil, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#2a2420"), BorderSizePixel = 0, Parent = gui })
 		local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
 		Ui.new("UIScale", { Scale = sc, Parent = root })
 		pcall(function()
@@ -203,8 +266,19 @@ for case, o in CASES do
 					end
 				end
 			end
+			-- The place behind it (client/RollWorld), for tools/emulate/rollfilm.mjs: everything in it
+			-- once, then what moved, the camera and the soft pictures for each moment.
+			local world = RollShow.world
+			if o.scene and world then
+				world3d = world3d or worldOf(world.folder)
+				world3d.moment(name, world)
+			end
 			local nodes = Gui.dump(gui, W, H)
 			fs.writeFile(`build/packopen-{case}-{size}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
+		end
+		if world3d then
+			fs.writeFile(`build/rollworld-{case}-{size}.json`, serde.encode("json", world3d.data))
+			world3d = nil
 		end
 		gui:Destroy()
 		Emu.resumeWaits()

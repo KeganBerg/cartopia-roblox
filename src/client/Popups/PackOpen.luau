@@ -465,7 +465,8 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 
 	-- The white flash as it tears (over everything, the whole screen); a faint one with Settings >
 	-- Reduce flashing on.
-	local flashFrom = if Motion.calmFlash() then 0.85 else 0.15
+	-- (A scene has its own light as it arrives, and a view worth seeing: only a glint of it there.)
+	local flashFrom = if Motion.calmFlash() then (if o.scene then 0.92 else 0.85) elseif o.scene then 0.72 else 0.15
 	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fffbe8"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 
 	-- The show, if it has one, behind and round all this.
@@ -674,12 +675,12 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 				Sfx.menuOpen()
 			end)
 			once("charge", T.shake, t, live, function()
-				Sfx.crate.charge(T.burst - T.shake + 0.1)
+				Sfx.crate.charge(if scene then 1 else T.burst - T.shake + 0.1)
 			end)
 		end
 		once("burst", T.burst, t, live, function()
-			if opener ~= "none" then
-				Sfx.crate.open(if scene then "garage" else "diamond")
+			if opener ~= "none" and not scene then
+				Sfx.crate.open("diamond")
 			end
 			local c = if scene then nil else Juice.centerOf(burst)
 			if c then

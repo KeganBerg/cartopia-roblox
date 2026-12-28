@@ -2,8 +2,10 @@
 -- The Lucky Roll's new-best celebration (Kegan, 2026-12-28: "the less likely the item, the crazier
 -- the animation should be"; and no rings): something big is behind a garage door and wants out. It
 -- hits the door once for every rarity colour it climbs through, harder each time; then the door
--- goes, and the prize's card comes out of the garage. Eight levels, set by the roll's "1 in X",
--- each keeping what the one below has:
+-- goes and the camera flies out through it into a real 3D place (client/RollWorld; Kegan: "a really
+-- cool environment not just static ... intense and exciting the more rare"), faster and faster while
+-- the number climbs, and the prize's card lands as it arrives. Eight levels, set by the roll's
+-- "1 in X", each door keeping what the one below has:
 --
 --   1  under 1 in 100     one knock, and the door runs up
 --   2  1 in 100           two knocks, sparks off the steel, bolts popping
@@ -16,7 +18,7 @@
 --
 -- Every piece is placed from t alone (PackOpen's timeline), so any moment can be drawn and checked:
 -- CASES=level5 lune run tools/emulate/packopen.luau. The pictures are tools/auratex/garage.mjs's.
--- Reduced Motion shows the settled card; Reduce flashing keeps the lightning slow and faint.
+-- Reduced Motion shows the settled card, with no ride; Reduce flashing keeps the lightning slow and faint.
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +27,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
 local Juice = require(script.Parent.Parent.Juice)
+local RollWorld = require(script.Parent.Parent.RollWorld) :: any
 local Detail = require(script.Parent.Parent.Detail)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
@@ -32,6 +35,12 @@ local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Tex = require(Shared:WaitForChild("AuraTextures")) :: any
 
 local RollShow = {}
+
+-- A phone held upright has room for the number higher up, over the sky rather than the road signs.
+local function upright(): boolean
+	local cam = workspace.CurrentCamera
+	return cam ~= nil and cam.ViewportSize.Y > cam.ViewportSize.X
+end
 
 local FROM = { 0, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8 }
 local HEADS = { "New best roll!", "New best roll!", "Great roll!", "Incredible roll!", "Insane roll!", "Unreal roll!", "Impossible roll!", "Beyond impossible!" }
@@ -89,8 +98,14 @@ end
 local function stepAt(i: number): number -- when knock i lands, after SHAKE_AT
 	return (i - 1) * 0.36 + (i - 1) * (i - 2) * 0.02
 end
+-- How many times it hits the door before that goes; the rest of the colours come on the ride.
+local KNOCKS = { 1, 2, 2, 3, 3, 3, 4, 4 }
+local function doorTime(level: number): number
+	return stepAt(KNOCKS[level] + 1) + (if level >= 7 then HUSH else 0) + 0.1
+end
+-- From the garage being there to the prize landing: the door, then the ride (client/RollWorld).
 function RollShow.charge(level: number): number
-	return stepAt(level + 1) + (if level >= 7 then HUSH else 0) + 0.1
+	return doorTime(level) + RollWorld.set(level).time
 end
 
 local function clamp01(x: number): number
@@ -140,6 +155,10 @@ function RollShow.preload()
 	end)
 end
 
+-- For the previews (tools/emulate/packopen.luau): the place built at once, the camera left alone.
+RollShow.preview = false
+RollShow.world, RollShow.look = nil :: any, nil :: any
+
 export type Stage = {
 	back: Frame, -- the whole screen, behind everything on the card's stage
 	holder: Frame, -- W x H, the stage itself (its Position is the scene's to shake)
@@ -147,7 +166,7 @@ export type Stage = {
 	H: number,
 	mid: number, -- the doorway's (and the card's) centre line
 	reach: number, -- from the doorway's middle to the screen's furthest corner, in the stage's units
-	burst: number, -- when the door goes
+	burst: number, -- when the ride arrives and the prize lands
 	title: number, -- when the title lands
 }
 
@@ -157,7 +176,16 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 	return function(s: Stage)
 		local cx, cy = s.W / 2, s.mid
 		local R = s.reach
-		local quietAt = s.burst - (if level >= 7 then HUSH else 0)
+		local K = KNOCKS[level]
+		local gate = SHAKE_AT + doorTime(level) -- when the door goes
+		local ride = s.burst - gate
+		local quietAt = gate - (if level >= 7 then HUSH else 0)
+		-- The place it all comes out of (Popups/RollShow.preview: drawn by hand, for the previews).
+		local world = RollWorld.open(level, s.back.Parent and s.back.Parent.Parent, s.back.Parent, RollShow.preview)
+		RollShow.world, RollShow.look = world, RollWorld.set(level).look
+		s.back.Destroying:Connect(world.close)
+		local through: boolean? = nil -- settled as the door goes: is the place there to go to?
+		local gone = 0 -- how far the garage has been left behind
 		local calm = Motion.calmFlash()
 		local cycling = level >= 7 or rainbow == true
 		local blast = level >= 3 -- (below that the door just runs up)
@@ -197,6 +225,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 		end
 		-- Places a picture: centre, size, turn, strength (0 hides it).
 		local function put(img: ImageLabel, px: number, py: number, w: number, h: number, rot: number, a: number, tint: Color3)
+			a *= 1 - gone
 			local on = a > 0.015
 			if img.Visible ~= on then
 				img.Visible = on
@@ -235,7 +264,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 		local rails = pic("garagerails", garage, 2)
 		local wrecked = if blast then pic("garagewreck", garage, 4) else nil
 		-- A dent for each knock after the first, on the section it hit.
-		local dents = pics("garagedent", math.min(level - 1, 6), garage, 4)
+		local dents = pics("garagedent", K - 1, garage, 4)
 		local wall = pic("garagewall", garage, 5)
 		local cracks = pics("garagecrack", if level >= 6 then 2 else 0, garage, 6)
 		local lamps: { Frame } = {}
@@ -272,6 +301,9 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			return if cycling then Color3.fromHSV((t * 0.16) % 1, 0.62, 1) else color
 		end
 		local function knockAt(i: number): number
+			if i > K then
+				return gate + ride * 0.86 * (i - K) / (level - K)
+			end
 			return SHAKE_AT + stepAt(i)
 		end
 		-- Where knock i lands on the door: which section, and how far along.
@@ -284,11 +316,12 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 		end
 
 		local fired, knocked = 0, 0
-		local boomed, landed, fireworks = false, false, 0
+		local went, boomed, landed, fireworks = false, false, false, 0
 		local sucked = false
 		local shownOdds = ""
 		return function(t: number, live: boolean)
-			local since = t - s.burst -- after the door goes (negative before it)
+			local since = t - gate -- after the door goes (negative before it)
+			local landing = t - s.burst -- after the prize lands
 			local shut = since < 0
 			local charge = seg(t, SHAKE_AT, quietAt)
 			local hush = if level >= 7 and shut then smooth(seg(t, quietAt, quietAt + 0.16)) else 0
@@ -299,6 +332,14 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				end
 			end
 			local tint = colorOf(step, t)
+			if not shut and through == nil then
+				through = world.ready()
+			end
+			-- (Only once the garage covers the screen: the view changes behind it, unseen.)
+			if t >= 0.34 then
+				world.pose(since, tint)
+			end
+			local away = through == true and not shut
 			local final = colorOf(level, t)
 			local pale = tint:Lerp(WHITE, 0.3)
 			local here = smooth(seg(t, 0, 0.34))
@@ -310,19 +351,27 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			local jolt = if shut and t >= SHAKE_AT then (1 - clamp01(last / 0.32)) ^ 2 * (0.45 + 0.55 * step / 8) else 0
 
 			-- ── Closing in on the door, kicked back as it goes ──
-			local zoom = if shut then 1.12 - 0.12 * out(seg(t, 0, 0.42)) + 0.07 * smooth(charge) + 0.02 * jolt else 1 + 0.12 * (1 - settle)
+			local zoom = if away then 1 + 2.6 * seg(since, 0, 0.5) ^ 1.6 elseif shut then 1.12 - 0.12 * out(seg(t, 0, 0.42)) + 0.07 * smooth(charge) + 0.02 * jolt else 1 + 0.12 * (1 - settle)
 			garageScale.Scale = zoom
 			frontScale.Scale = zoom
+			-- (Out through the doorway: the garage goes by on every side.)
+			gone = if away then smooth(seg(since, 0.16, 0.5)) else 0
+			local left = gone >= 1
+			garage.Visible = not left
+			front.Visible = not left
+			if through then
+				(s.back.Parent :: GuiObject).BackgroundTransparency = 1
+			end
 
-			sky.BackgroundTransparency = 1 - (if level >= 4 then 0.97 else 0.9) * here
+			sky.BackgroundTransparency = if away then smooth(seg(since, 0, 0.22)) else 1 - here
 			put(wall, 0, 0, 1280, 960, 0, here, WHITE)
-			put(room, 0, 0, DOOR_W + 4, DOOR_H + 4, 0, if shut then 0 else 1, final:Lerp(WHITE, 0.42))
+			put(room, 0, 0, DOOR_W + 4, DOOR_H + 4, 0, if shut or away then 0 else 1, final:Lerp(WHITE, 0.42))
 			put(rails, 0, 0, DOOR_W, DOOR_H, 0, if shut or wrecked then 0 else 1, final:Lerp(WHITE, 0.6))
 			if wrecked then
 				-- (What's left of it swings on the rails a moment.)
 				put(wrecked, 0, 0, DOOR_W, DOOR_H, if shut then 0 else math.sin(since * 13) * 1.6 * (1 - seg(since, 0, 1.3)) ^ 2, if shut then 0 else 1, final:Lerp(WHITE, 0.6))
 			end
-			put(roomGlow, 0, 30, 1000, 760, 0, if shut then 0 else 0.62 - 0.17 * settle, final:Lerp(WHITE, 0.2))
+			put(roomGlow, 0, 30, 1000, 760, 0, if shut then 0 elseif away then 0.7 * (1 - seg(since, 0, 0.25)) else 0.62 - 0.17 * settle, final:Lerp(WHITE, 0.2))
 			local lit = (1 - hush) * smooth(seg(t, SHAKE_AT - 0.05, SHAKE_AT + 0.1))
 			light.Visible = shut and here > 0.5
 			light.BackgroundColor3 = Color3.fromHex("#0b0e1c"):Lerp(tint:Lerp(WHITE, 0.45), lit)
@@ -387,12 +436,12 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			-- ── What each knock shakes loose; when the door goes, all of it at once ──
 			for set = 0, 1 do
 				-- (Odd knocks throw one set, even ones the other; the burst is the one after the last.)
-				local n = if shut then step else level + 1
+				local n = if shut then step else K + 1
 				if n % 2 ~= set then
 					n -= 1
 				end
-				local going = n == level + 1
-				local at = if going then s.burst else knockAt(math.max(1, n))
+				local going = n == K + 1
+				local at = if going then gate else knockAt(math.max(1, n))
 				local age = if n < 1 then -1 else t - at
 				local section, along = 3, 0
 				if n >= 1 and not going then
@@ -468,7 +517,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			-- ── The rarer ones ──
 			for i, c in cracks do
 				local side = if i % 2 == 1 then -1 else 1
-				local from = knockAt(math.min(level, 3 + (i + 1) // 2))
+				local from = knockAt(math.min(K, 2 + (i + 1) // 2))
 				local k = out(seg(t, from, from + 0.3))
 				local size = (330 + 40 * i) * (0.75 + 0.25 * k)
 				put(c, side * (DOOR_W / 2 + 112), 90 + i * 30, size, size, i * 83, k * (if shut then (1 - hush * 0.85) * (0.6 + 0.4 * jolt) else 0.85 - 0.4 * settle), pale)
@@ -505,16 +554,22 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 
 			-- ── The sign: the odds, climbing ──
 			if odds then
-				local on = t >= SHAKE_AT and shut
+				local on = t >= SHAKE_AT and landing < 0
 				if odds.Visible ~= on then
 					odds.Visible = on
 				end
 				if on then
-					odds.Position = UDim2.fromOffset(cx, cy + SIGN_Y * zoom) -- (the sign moves as we close in)
+					-- (On the sign, which moves as we close in; then over the road, bigger, jolted on by each
+					-- colour. It changes size once, as the door goes, and never slides between sizes.)
+					local size = if away then 72 else 50
+					if odds.TextSize ~= size then
+						odds.TextSize = size
+					end
+					odds.Position = UDim2.fromOffset(cx, cy + SIGN_Y * (if not away then zoom elseif upright() then 1.55 else 1))
 					-- (On a log scale, so each colour adds as much as the last; there a moment before
 					-- the door goes, so the last number can be read. The words are set only when they
 					-- change, and at most 15 times a second: drawing new words is the dear part.)
-					local k = math.min(1, math.floor((t - SHAKE_AT) * 15) / 15 / (quietAt - SHAKE_AT) / 0.86)
+					local k = math.min(1, math.floor((t - SHAKE_AT) * 15) / 15 / (s.burst - SHAKE_AT) / 0.92)
 					local v = math.max(2, x ^ (0.12 + 0.88 * smooth(clamp01(k))))
 					local words = `1 in {RollOdds.short(if k >= 1 then x else math.floor(v))}`
 					if words ~= shownOdds then
@@ -529,14 +584,14 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			end
 
 			-- The screen: a thud with every knock, and the big one.
-			local thud = SHAKE[level] * (if shut then jolt * 0.45 + charge ^ 2 * 0.12 * (1 - hush) else (1 - seg(since, 0, 0.35 + level * 0.08)) ^ 2)
+			local thud = SHAKE[level] * (if shut then jolt * 0.45 + charge ^ 2 * 0.12 * (1 - hush) elseif landing < 0 then (1 - seg(since, 0, 0.3)) ^ 2 + 0.3 * seg(since, 0, ride) ^ 2 else (1 - seg(landing, 0, 0.35 + level * 0.08)) ^ 2)
 			s.holder.Position = UDim2.new(0.5, math.sin(t * 47) * thud, 0.5, math.cos(t * 59) * thud)
 
 			-- Sounds and paper, once each.
 			if not live then
 				return
 			end
-			if shut and t >= SHAKE_AT and step > knocked then
+			if shut and t >= SHAKE_AT and step > knocked then -- (each knock)
 				knocked = step
 				pcall(Sfx.rescue.clunk)
 			end
@@ -549,13 +604,19 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				sucked = true
 				pcall(Sfx.roll.riser, HUSH)
 			end
-			if not shut and not boomed then
+			if not shut and not went then
+				went = true
+				pcall(Sfx.rescue.clunk)
+				pcall(Sfx.crate.open, "garage")
+				pcall(Sfx.roll.riser, ride)
+			end
+			if landing >= 0 and not boomed then
 				boomed = true
 				pcall(Sfx.roll.reveal, RANKS[level])
 				if level >= 5 then
 					pcall(Sfx.play, "firework-boom", { volume = 0.7 })
 				end
-				local c = Juice.centerOf(garage)
+				local c = Juice.centerOf(s.holder)
 				if c then
 					Juice.confetti(c, { count = 14 + level * 10, power = 0.8 + level * 0.08, spread = 4.2, quiet = level >= 5 })
 				end
