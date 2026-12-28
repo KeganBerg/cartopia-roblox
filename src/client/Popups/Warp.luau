@@ -31,6 +31,7 @@ local ClueCard = require(script.Parent.ClueCard)
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local CityGps = require(script.Parent.Parent.CityGps) :: any
 local GuideMe = require(script.Parent.Parent.GuideMe)
+local GuidePill = require(script.Parent.Parent.GuidePill)
 
 local Warp = {}
 -- Opens the "Where to?" picker (set once the HUD's button is built).
@@ -2298,6 +2299,7 @@ function Warp.start(ctx: any)
 	end)
 	Warp.open = pick
 	GuideMe.start(ctx.toast)
+	GuidePill.start()
 	Warp.go = function(to: string, name: string?): boolean
 		if busy or Picking.active() then
 			return false
