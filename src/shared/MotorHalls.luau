@@ -216,7 +216,7 @@ local function outside(out: Out)
 	for _, q in { -1, 1 } do
 		slab(out, "Floor", if q < 0 then -A else A - R, if q < 0 then R - A else A, 0, P, L0 + R, L1 - R, "#7c4a36", wood)
 		for _, l in { L0 + R, L1 - R } do
-			drum(out, "Floor", q * (A - R), l, R, 0, P - 0.02, "#7c4a36", wood)
+			drum(out, "Floor", q * (A - R), l, R - 0.5, 0, P - 0.02, "#7c4a36", wood)
 		end
 	end
 
@@ -264,9 +264,14 @@ local function outside(out: Out)
 				local th = (i - 0.5) / N * HALF_PI
 				local da, dl = q * math.sin(th), e * math.cos(th)
 				local ry = Halls.facing(da, dl)
-				local wide = 2 * R * math.tan(HALF_PI / N / 2) + 0.05
+				-- (Its seen face runs from corner to corner of the curve, so it meets the next flat and the
+				-- straight walls edge to edge. A hair wider, or further out, and the joint shows as a pale line.)
 				local function flat(n: string, r: number, thick: number, y0: number, y1: number, c: string, o: Extra)
-					local p = add(out, n, "Block", ca + da * r, (y0 + y1) / 2, cl + dl * r, wide * r / R + 0.1, y1 - y0, thick, c, o)
+					local face = if o.tier == "inside" then r - thick / 2 else r + thick / 2
+					local half = HALF_PI / N / 2
+					local wide = 2 * face * math.sin(half) + 0.01
+					r -= face * (1 - math.cos(half))
+					local p = add(out, n, "Block", ca + da * r, (y0 + y1) / 2, cl + dl * r, wide, y1 - y0, thick, c, o)
 					p.ry = ry
 				end
 				flat("OuterWall", R - 0.5, 1, 0, CEIL + 3, CREAM, { solid = true, tier = "far", shadow = true })
@@ -387,9 +392,17 @@ local function bay(out: Out)
 			r.run.gaps = gaps
 		end
 		layer(out, "BayWall", r.run, r.side * 0.5, 1, y0, BAY.top, CREAM, { tier = "far", solid = true, shadow = true })
-		layer(out, "BayLining", r.run, -r.side * 0.5, 1, CEIL, BAY.top, PAPER.engine[2], { tier = "inside" })
+		-- (The lining stops inside the corners, and the bands run past them to meet.)
+		local inner, outer = table.clone(r.run), table.clone(r.run)
+		if r.run.along == "a" then
+			inner.from, inner.to = -BAY.a, BAY.a
+			outer.from, outer.to = -BAY.a - 1.3, BAY.a + 1.3
+		else
+			outer.from, outer.to = BAY.l0 - 1, BAY.l1 + 1
+		end
+		layer(out, "BayLining", inner, -r.side * 0.5, 1, CEIL, BAY.top, PAPER.engine[2], { tier = "inside" })
 		for _, y in { 39, 70 } do
-			layer(out, "TealBand", r.run, r.side * 1.1, 0.4, y, y + 0.9, TEAL, { tier = "far" })
+			layer(out, "TealBand", outer, r.side * 1.1, 0.4, y, y + 0.9, TEAL, { tier = "far" })
 		end
 		layer(out, "Cornice", r.run, r.side * 0.8, 3, BAY.top, BAY.top + 1.4, CREAM_D, { tier = "far" })
 	end

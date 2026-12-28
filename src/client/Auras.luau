@@ -17,7 +17,8 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Prefs = require(script.Parent.Prefs)
 local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
-local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
+local HeadTitles = require(Shared:WaitForChild("HeadTitles"))
+local RoundCar = require(Shared:WaitForChild("RoundCar"))
 
 local Auras = {}
 
@@ -1589,7 +1590,7 @@ Auras.LOOKS = {
 			disc({ "#5a2aa0" }, 8.5, 0.15),
 			{ at = V(0, 0, 0), tex = GLOW, rate = 1.5, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 4.6, 5.2 }, light = 0.3, colors = { "#b98aff" }, locked = true },
 			{ at = V(0, 0.6, 0), tex = STAR, rate = 7, life = { 0.9, 1.4 }, speed = { 0.2, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe3a3" } },
-			{ at = V(0, 2.6, 0), tex = CONFETTI, rate = 1.6, life = { 2.6, 3.2 }, speed = { 0.3, 0.9 }, spread = 70, size = { 0.34, 0.3 }, accel = V(0, -1.7, 0), drag = 0.9, spin = 90, flip = 10, light = 0.5, colors = { "#ffd98a", "#c58bff" } },
+			{ at = V(0, 2.6, 0), tex = CONFETTI, rate = 1.6, life = { 2.6, 3.2 }, speed = { 0.3, 0.9 }, spread = 70, size = { 0.2, 0.17 }, accel = V(0, -1.7, 0), drag = 0.9, spin = 90, flip = 10, light = 0.5, colors = { "#ffd98a", "#c58bff" } },
 		},
 		rings = {
 			{ y = FEET + 0.05, r = 3.1, width = 0.24, colors = { "#8a4fd8", "#c58bff" }, spin = 0.2 },
@@ -1605,12 +1606,12 @@ Auras.LOOKS = {
 					{ at = V(0, 0, 0), tex = STAR, rate = 5, life = { 0.6, 1 }, speed = { 0.1, 0.5 }, spread = 180, size = { 0.3, 0 }, light = 1, colors = { "#ffffff", "#ffe9bf" }, spin = 90 },
 				},
 				toys = {
-					{ model = "toy1", color = "#8df0ae", deep = "#1f8a55" },
-					{ model = "toy2", color = "#ffd37a", deep = "#b5661a" },
-					{ model = "toy3", color = "#d2a2ff", deep = "#6a2fc4" },
-					{ model = "toy2", color = "#86e6ff", deep = "#1f78b8" },
-					{ model = "toy1", color = "#ff9ccb", deep = "#b52a72" },
-					{ model = "toy3", color = "#fff0a8", deep = "#a8842a" },
+					{ model = "toy1", color = "#3fce78", deep = "#1f8a55" },
+					{ model = "toy2", color = "#f0a52e", deep = "#b5661a" },
+					{ model = "toy3", color = "#9a55f0", deep = "#6a2fc4" },
+					{ model = "toy2", color = "#2fb4e8", deep = "#1f78b8" },
+					{ model = "toy1", color = "#f0559c", deep = "#b52a72" },
+					{ model = "toy3", color = "#e8cf4a", deep = "#a8842a" },
 				},
 			},
 		},
@@ -2167,27 +2168,72 @@ local function ringFrame(r: Ring, t: number, eye: Vector3?): CFrame
 	end
 	return f
 end
+-- At the wheel of a car, the little cars leave the ring and drive round the car instead, on the road,
+-- as if it were a block of houses: x, z are half that block (studs from its middle, seen from the root),
+-- k how far they've gone over to it (0 on foot, 1 there), out: on their way back.
+export type Round = { middle: Vector3, x: number, z: number, k: number, out: boolean }
+Auras.ROUND_SIZE = 1.6 -- bigger next to a car than next to a person
+local ROUND_TIME = 0.7 -- seconds to go over, or back
+local ROUND_TRAILS = 14 -- studs a second: any faster and their ribbons would be left lying across the car
+
+-- That block for this car, from its parts as they sit on the root.
+function Auras.roundCar(root: BasePart, car: Instance): Round?
+	local lo, hi = Vector3.new(math.huge, 0, math.huge), Vector3.new(-math.huge, 0, -math.huge)
+	for _, d in car:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local c, h = root.CFrame:ToObjectSpace(d.CFrame), d.Size / 2
+			local rx, ry, rz = c.RightVector, c.UpVector, c.LookVector
+			local x = math.abs(rx.X) * h.X + math.abs(ry.X) * h.Y + math.abs(rz.X) * h.Z
+			local z = math.abs(rx.Z) * h.X + math.abs(ry.Z) * h.Y + math.abs(rz.Z) * h.Z
+			lo = Vector3.new(math.min(lo.X, c.X - x), 0, math.min(lo.Z, c.Z - z))
+			hi = Vector3.new(math.max(hi.X, c.X + x), 0, math.max(hi.Z, c.Z + z))
+		end
+	end
+	if hi.X < lo.X then
+		return nil
+	end
+	local m = (lo + hi) / 2
+	return {
+		middle = Vector3.new(m.X, FEET + 1.1, m.Z),
+		x = (hi.X - lo.X) / 2 + RoundCar.GAP,
+		z = (hi.Z - lo.Z) / 2 + RoundCar.GAP,
+		k = 0,
+		out = false,
+	}
+end
+
+local function smooth(k: number): number
+	return k * k * (3 - 2 * k)
+end
+
 -- Where orbiter i of n is at time t.
-function Auras.orbitAt(o: Orbit, i: number, t: number): Vector3
-	local a = (o.speed * t + (o.start or 0) + (i - 1) / o.n) * math.pi * 2
-	local p = CFrame.Angles(math.rad(o.tilt or 0), 0, 0) * Vector3.new(math.cos(a) * o.r, 0, math.sin(a) * o.r)
-	return p + Vector3.new(0, o.y, 0)
+function Auras.orbitAt(o: Orbit, i: number, t: number, round: Round?): Vector3
+	local u = o.speed * t + (o.start or 0) + (i - 1) / o.n
+	local a = u * math.pi * 2
+	local p = CFrame.Angles(math.rad(o.tilt or 0), 0, 0) * Vector3.new(math.cos(a) * o.r, 0, math.sin(a) * o.r) + Vector3.new(0, o.y, 0)
+	if round then
+		local x, z = RoundCar.at(round.x, round.z, u)
+		return p:Lerp(round.middle + Vector3.new(x, 0, z), smooth(round.k))
+	end
+	return p
 end
 
 -- And how it's turned, for one that drives round: nose the way it's going, leaning into the bend.
-function Auras.driveAt(o: Orbit, i: number, t: number): CFrame
-	local at = Auras.orbitAt(o, i, t)
-	local ahead = Auras.orbitAt(o, i, t + 0.02)
+function Auras.driveAt(o: Orbit, i: number, t: number, round: Round?): CFrame
+	local at = Auras.orbitAt(o, i, t, round)
+	local ahead = Auras.orbitAt(o, i, t + 0.02, round)
 	return CFrame.lookAt(at, ahead) * CFrame.Angles(0, 0, if o.speed > 0 then -0.16 else 0.16)
 end
 
 -- One of its cars: its two meshes, welded to the body and moved by Auras.animate, and the ribbon of
 -- light behind it.
-local function toyCar(root: BasePart, a: Attachment, o: Orbit, i: number, made: { Instance }): { { weld: Weld, off: CFrame } }
+-- (grown: how much bigger than on foot it's drawn just now.)
+type ToyPiece = { weld: Weld, off: CFrame, grown: number }
+local function toyCar(root: BasePart, a: Attachment, o: Orbit, i: number, made: { Instance }): { ToyPiece }
 	local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
 	local MotorShapes = require(Shared:WaitForChild("MotorShapes")) :: any
 	local toy = (o.toys :: { Toy })[(i - 1) % #(o.toys :: { Toy }) + 1]
-	local welds: { { weld: Weld, off: CFrame } } = {}
+	local welds: { ToyPiece } = {}
 	for _, s in MotorShapes[toy.model] do
 		local piece = {
 			n = "AuraToy",
@@ -2199,10 +2245,11 @@ local function toyCar(root: BasePart, a: Attachment, o: Orbit, i: number, made: 
 			m = "Neon",
 		}
 		local w = Instance.new("Weld")
-		local own = { weld = w, off = CFrame.new(s[3], s[4] - 0.35, s[5]) }
+		local own: ToyPiece = { weld = w, off = CFrame.new(s[3], s[4] - 0.35, s[5]), grown = 1 }
 		local part, turn = AnimalMeshes.part(piece, function(_: BasePart, turn: CFrame)
 			-- (Its mesh came later.)
 			own.off = CFrame.new(own.off.Position) * turn
+			own.grown = 1
 		end)
 		own.off *= turn
 		part.Anchored = false
@@ -2218,7 +2265,7 @@ local function toyCar(root: BasePart, a: Attachment, o: Orbit, i: number, made: 
 	local tr = Instance.new("Trail")
 	tr.Name = "AuraToyTrail"
 	tr.Attachment0, tr.Attachment1 = top, foot
-	tr.Lifetime = 1.1
+	tr.Lifetime = 0.85 -- (Gone before the car behind drives into it.)
 	tr.MinLength = 0.05
 	tr.FaceCamera = true
 	tr.Color = seq({ toy.color, toy.deep })
@@ -2246,12 +2293,14 @@ end
 -- What moves each frame: searchlights, rings that tilt and spin, orbiting attachments, lightning.
 export type Anim = {
 	rings: { { ring: Ring, a0: Attachment, a1: Attachment } },
-	orbits: { { orbit: Orbit, i: number, a: Attachment, toy: { { weld: Weld, off: CFrame } }? } },
+	orbits: { { orbit: Orbit, i: number, a: Attachment, toy: { ToyPiece }? } },
 	bolts: { { beams: { Beam }, nextAt: number, offAt: number } },
 	lamps: { { pillar: Pillar, a: Attachment } },
 	boltR: number,
 	boltTop: number,
 	t0: number,
+	round: Round?, -- (at the wheel: see Auras.roundCar)
+	last: number?, -- (when it was last moved)
 }
 
 -- Builds an aura on a body's root part. `thin` (0..1] scales the particle rates (Saver graphics
@@ -2497,19 +2546,44 @@ function Auras.animate(anim: Anim, now: number)
 		r.a0.CFrame = f * CFrame.new(-r.ring.r, 0, 0) * TURN
 		r.a1.CFrame = f * CFrame.new(r.ring.r, 0, 0) * TURN
 	end
+	local dt = math.clamp(now - (anim.last or now), 0, 0.1)
+	anim.last = now
+	local round = anim.round
+	if round then
+		round.k = math.clamp(round.k + (if round.out then -dt else dt) / ROUND_TIME, 0, 1)
+		if round.out and round.k == 0 then
+			anim.round, round = nil, nil
+		end
+	end
 	for _, o in anim.orbits do
-		o.a.Position = Auras.orbitAt(o.orbit, o.i, t)
-		if o.toy then
-			local at = Auras.driveAt(o.orbit, o.i, t)
+		local way = if o.toy then round else nil
+		o.a.Position = Auras.orbitAt(o.orbit, o.i, t, way)
+		local root = o.a.Parent
+		if o.toy and root and root:IsA("BasePart") then
+			local at = Auras.driveAt(o.orbit, o.i, t, way)
+			local grown = 1 + (Auras.ROUND_SIZE - 1) * (if way then smooth(way.k) else 0)
+			-- (Your own car is drawn on its title mount, a hair off the root at speed: they go with it.)
+			local base = if way then HeadTitles.mountOf(root.Parent) or root else root
 			for _, w in o.toy do
-				w.weld.C0 = at * w.off
+				if w.weld.Part0 ~= base then
+					w.weld.Part0 = base
+				end
+				local part = w.weld.Part1
+				if part and math.abs(w.grown - grown) > 1e-3 then
+					part.Size *= grown / w.grown
+					w.grown = grown
+				end
+				w.weld.C0 = at * (w.off.Rotation + w.off.Position * grown)
 			end
-			local root = o.a.Parent
-			local tail = at.Position - at.LookVector * 0.7
+			local tail = at.Position - at.LookVector * 0.7 * grown
 			for k, name in { "_t", "_f" } do
-				local e = root and root:FindFirstChild(o.a.Name .. name)
+				local e = root:FindFirstChild(o.a.Name .. name)
 				if e and e:IsA("Attachment") then
-					e.Position = tail + at.UpVector * (if k == 1 then 0.5 else -0.5)
+					e.Position = tail + at.UpVector * (if k == 1 then 0.5 else -0.5) * grown
+					local ribbon = e:FindFirstChild("AuraToyTrail")
+					if ribbon and ribbon:IsA("Trail") then
+						ribbon.Enabled = way == nil or root.AssemblyLinearVelocity.Magnitude < ROUND_TRAILS
+					end
 				end
 			end
 		end
@@ -2684,6 +2758,22 @@ local function update(p: Player, eye: Vector3?)
 		worn[p] = w
 	end
 	assert(w)
+	-- Little cars go round the outside of the car they drive, not through it.
+	local toys = false
+	for _, o in w.anim.orbits do
+		toys = toys or o.toy ~= nil
+	end
+	if toys then
+		local car = char and char:FindFirstChild("Car")
+		local fresh = if car then Auras.roundCar(root, car) else nil
+		local was = w.anim.round
+		if fresh then
+			fresh.k = if was then was.k else 0
+			w.anim.round = fresh
+		elseif was then
+			was.out = true
+		end
+	end
 	-- The car trail: theirs on any graphics, others' only off Saver.
 	local seat = hum and hum.SeatPart
 	-- (A chair or bench is no car: no trail behind it.)

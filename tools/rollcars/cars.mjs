@@ -464,7 +464,7 @@ export const ROLL_CARS = [
   {
     id: 'masquerade', name: 'Masquerade', body: 'masquerade', geo: 'masqueradeGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
     power: 160, grip: 130, weight: 20, skill: 'nitro', likes: ['club', 'hq', 'garage'], colors: ['#3f1770', '#8f1d3f', '#14524a'],
-    shape: { len: 1.44, wid: 0.84, track: 0.392, body: 0.24, lift: 0.07, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.16, drop: 0, nose: 0.03 },
-    wheels: { rim: 'wire', rimColor: '#d39b55', seat: '#7a1f3a' },
+    shape: { len: 1.44, wid: 0.84, track: 0.38, body: 0.24, lift: 0.07, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.16, drop: 0, nose: 0.03 },
+    wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#1c1712', seat: '#7a1f3a' },
   },
 ]
