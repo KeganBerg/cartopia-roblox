@@ -51,7 +51,7 @@ export type Def = {
 }
 
 Heists.LIST = {
-	{ id = "corner", name = "Corner Bank Job", icon = "🏦", stars = 2, bags = 6, bagUnits = 0.5, xp = 80, gems = 0, crewMin = 1, crewMax = 4, ready = true },
+	{ id = "corner", name = "Corner Bank Job", icon = "🏦", stars = 2, bags = 6, bagUnits = 1, xp = 80, gems = 0, crewMin = 1, crewMax = 4, ready = true },
 	{ id = "reserve", name = "Velora Reserve", icon = "🏛", stars = 3, bags = 10, bagUnits = 1, xp = 160, gems = 5, crewMin = 1, crewMax = 4, ready = true },
 	{ id = "diamond", name = "Diamond Exchange", icon = "💎", stars = 4, bags = 14, bagUnits = 1.5, xp = 280, gems = 15, crewMin = 2, crewMax = 4, needs = { reserve = 3 }, ready = true },
 } :: { Def }

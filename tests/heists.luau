@@ -16,9 +16,9 @@ return function(test)
 		local c, r, d = Heists.BY_ID.corner, Heists.BY_ID.reserve, Heists.BY_ID.diamond
 		-- One unit: 175 at level 1, 400 at 10, 900 at 30 (the police chase's).
 		assert(Heists.unit(1) == 175 and Heists.unit(10) == 400 and Heists.unit(30) == 900, "units")
-		-- Corner Bank Job: 6 bags of half a unit, 80 XP, no gems, 2 stars, a crew of 1-4.
-		assert(c.bags == 6 and c.bagUnits == 0.5 and c.xp == 80 and c.gems == 0 and c.stars == 2 and c.crewMin == 1 and c.crewMax == 4, "corner")
-		assert(Heists.take(c, 1).coins == 525 and Heists.take(c, 10).coins == 1200 and Heists.take(c, 30).coins == 2700, "corner takes")
+		-- Corner Bank Job: 6 bags of a unit, 80 XP, no gems, 2 stars, a crew of 1-4.
+		assert(c.bags == 6 and c.bagUnits == 1 and c.xp == 80 and c.gems == 0 and c.stars == 2 and c.crewMin == 1 and c.crewMax == 4, "corner")
+		assert(Heists.take(c, 1).coins == 1050 and Heists.take(c, 10).coins == 2400 and Heists.take(c, 30).coins == 5400, "corner takes")
 		-- Velora Reserve: 10 bags of a unit, 160 XP, 5 gems, 3 stars.
 		assert(r.bags == 10 and r.bagUnits == 1 and r.xp == 160 and r.gems == 5 and r.stars == 3, "reserve")
 		assert(Heists.take(r, 10).coins == 4000, "reserve take at 10")
@@ -26,10 +26,10 @@ return function(test)
 		assert(d.bags == 14 and d.bagUnits == 1.5 and d.xp == 280 and d.gems == 15 and d.stars == 4 and d.crewMin == 2 and d.needs.reserve == 3, "diamond")
 		assert(Heists.take(d, 10).coins == 8400, "diamond take at 10")
 		-- Part of the take for part of the bags; nothing in the van, nothing at all.
-		assert(Heists.pay(c, 3, 10).coins == 600 and Heists.pay(c, 3, 10).xp == 80, "half the bags")
+		assert(Heists.pay(c, 3, 10).coins == 1200 and Heists.pay(c, 3, 10).xp == 80, "half the bags")
 		local none = Heists.pay(c, 0, 10)
 		assert(none.coins == 0 and none.xp == 0 and none.gems == 0, "no bags, no pay")
-		assert(Heists.pay(c, 99, 10).coins == 1200, "never more than every bag")
+		assert(Heists.pay(c, 99, 10).coins == 2400, "never more than every bag")
 		-- All three are offered (built in parts: the Exchange is part 3).
 		assert(c.ready and r.ready and d.ready, "the corner bank, the Reserve and the Exchange")
 	end)
@@ -198,11 +198,11 @@ return function(test)
 		assert(has(ev, "alarm") and has(ev, "wanted", 1), "alarm and wanted")
 		assert(has(ev, "wanted", 1).k == 2, "two stars")
 		local got = Server.escaped(self, 1, 10)
-		assert(got and got.coins == 1200 and got.xp == 80 and got.gems == 0 and got.bags == 6, "paid the whole take at level 10")
-		assert(#paid == 1 and paid[1].p.coins == 1200, "paid once")
+		assert(got and got.coins == 2400 and got.xp == 80 and got.gems == 0 and got.bags == 6, "paid the whole take at level 10")
+		assert(#paid == 1 and paid[1].p.coins == 2400, "paid once")
 		assert(c.phase == "done" and Server.crewOf(self, 1) == nil, "over")
 		local rec = Server.record(self, 1)
-		assert(rec.heists == 1 and rec.escaped == 1 and rec.planned == 1 and rec.best == 1200 and rec.done.corner == 1, "record")
+		assert(rec.heists == 1 and rec.escaped == 1 and rec.planned == 1 and rec.best == 2400 and rec.done.corner == 1, "record")
 		assert(Server.escaped(self, 1, 10) == nil, "not twice")
 		-- Fifteen minutes before the next one.
 		local _, why = Server.plan(self, 1, "corner")
@@ -250,7 +250,7 @@ return function(test)
 		-- 1, 2, 4 get away; 3 is busted.
 		for _, uid in { 1, 2, 4 } do
 			local got = Server.escaped(self, uid, 10)
-			assert(got and got.coins == 800 and got.crew == 4, `{uid} gets the whole take of four bags`)
+			assert(got and got.coins == 1600 and got.crew == 4, `{uid} gets the whole take of four bags`)
 		end
 		assert(Server.busted(self, 3), "busted")
 		assert(#paid == 3, "three paid")
@@ -280,7 +280,7 @@ return function(test)
 		local rec = Server.record(self, 2)
 		assert(next(rec.owed) ~= nil, "owed")
 		local list = Server.settle(self, 2, 30)
-		assert(#list == 1 and list[1].coins == 3 * 0.5 * 900 and list[1].xp == 80, "paid at level 30")
+		assert(#list == 1 and list[1].coins == 3 * 1 * 900 and list[1].xp == 80, "paid at level 30")
 		assert(#Server.settle(self, 2, 30) == 0, "only once")
 		assert(#paid == 2, "two pays in all")
 	end)
@@ -1095,13 +1095,13 @@ return function(test)
 		Server.escaped(self, 1, 10, away)
 		Server.escaped(self, 2, 10, away)
 		local rows = Server.top(self)
-		assert(#rows == 1 and rows[1].name == "Kegan" and rows[1].coins == 1200 and rows[1].crew == 2, "one row for the crew, under its planner")
+		assert(#rows == 1 and rows[1].name == "Kegan" and rows[1].coins == 2400 and rows[1].crew == 2, "one row for the crew, under its planner")
 		-- A bigger take by someone else goes above; a smaller one by the same planner doesn't replace.
 		Server.score(self, 3, "Jo", 4, 33600)
 		Server.score(self, 1, "Kegan", 1, 600)
 		self.cache = nil
 		rows = Server.top(self)
-		assert(rows[1].name == "Jo" and rows[1].coins == 33600 and rows[1].crew == 4 and rows[2].coins == 1200, "biggest first, best kept")
+		assert(rows[1].name == "Jo" and rows[1].coins == 33600 and rows[1].crew == 4 and rows[2].coins == 2400, "biggest first, best kept")
 		for k = 10, 20 do
 			Server.score(self, k, `P{k}`, 1, 100 * k)
 		end
