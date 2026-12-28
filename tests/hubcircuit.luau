@@ -45,6 +45,18 @@ return function(test)
 		end
 	end)
 
+	test("hubcircuit: no braking board stands in the gravel, inside the barriers", function()
+		for _, p in HC.PIECES do
+			if p.kind == "arc" and p.r <= 80 then
+				for i, b in HC.brakeSpots(p) do
+					local d, s = HC.nearest(b.x, b.z)
+					local wall = if HC.trap(s, b.side) then HC.BARRIER + 3.9 else HC.BARRIER_STRAIGHT
+					assert(d > wall + 1, `a board {i} at {b.x}, {b.z} is {d} off the middle, the wall {wall}`)
+				end
+			end
+		end
+	end)
+
 	test("hubcircuit: stands, pits, paddock and the way in keep off the track", function()
 		for _, st in HC.STANDS do
 			local b = HC.standBox(st)
