@@ -22,6 +22,10 @@ local HubPlaza = if roblox
 local StuntPark = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StuntPark")) :: any
 	else nil
+-- Road paint that lies flush up close (Roblox only: tags its parts).
+local FlatPaint = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+	else nil
 -- New Year's Eve: the Countdown Tower on the fountain and the fireworks racks (Roblox only).
 local Fireworks = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Fireworks")) :: any
@@ -86,6 +90,9 @@ local TownLink = if roblox
 local RoadLook = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("RoadLook")) :: any
 	else (require :: any)("../shared/RoadLook")
+local SignText = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")) :: any
+	else (require :: any)("../shared/SignText")
 
 local World = {}
 
@@ -750,6 +757,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			local z = -length / 2 + 12 + d * (length - 24) / (n - 1)
 			local dash = part(spurs, "Line", Vector3.new(0.8, 0.4, 9), f * CFrame.new(0, 0.1, z), EDGE)
 			dash.CanCollide = false
+			if FlatPaint then
+				FlatPaint.mark(dash, 0.3)
+			end
 		end
 	end
 
@@ -813,6 +823,8 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		label.TextScaled = true
 		label.Font = Enum.Font.LuckiestGuy
 		label.TextColor3 = Color3.fromHex("#2e7d32")
+		SignText.sides(label)
+		SignText.mark(label, "LuckiestGuy")
 		label.Parent = surface
 		m.Parent = plots
 	end
@@ -827,9 +839,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 end
 
 -- A warp pad: step or drive onto it (or tap it) and pick a town to warp to (client/Popups/Warp,
--- which also spins its rings and makes it sparkle). A chequered racing ring round a glowing
--- portal, three halos stacked over it, and a sign. Nothing on it collides, so cars roll straight
--- on. Its disc's top sits at +0.1, a little over the town square's paving (top -0.3); the portal
+-- which also runs its arrows' lights). A chequered rim round a dark deck with four lit chevrons
+-- pointing in, under a gate with WARP across it. (Stacked neon hoops turned over it until
+-- 2026-12-28.) Nothing on it collides, so cars roll straight on. Its disc's top sits at +0.1, a little over the town square's paving (top -0.3); the portal
 -- and chequers' tops at +0.35, clear of the disc so nothing flickers.
 World.WARP_RADIUS = 18
 function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?): Model
@@ -854,45 +866,71 @@ function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?
 		local tile = part(m, "Check", Vector3.new(4.4, 0.3, 8.2), at * CFrame.Angles(0, -a, 0) * CFrame.new(r - 2.4, if k % 2 == 0 then 0.45 else 0.5, 0), if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromHex("#111111"))
 		tile.CanCollide = false
 	end
-	-- The portal itself: a glowing disc inside the rim (beside it, not under it: and both half a
-	-- stud over the base, as flat layers any closer flicker), and a light.
-	local glow = part(m, "Portal", Vector3.new(0.3, (r - 4.7) * 2, (r - 4.7) * 2), flat * CFrame.new(0.45, 0, 0), Color3.fromHex("#40c4ff"), Enum.Material.Neon)
-	glow.Shape = Enum.PartType.Cylinder
-	glow.CanCollide = false
-	glow.Transparency = 0.15
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromHex("#80d8ff")
-	light.Range = 40
-	light.Brightness = 2
-	light.Parent = glow
-	-- Sparkles rising out of it.
-	local sparks = Instance.new("ParticleEmitter")
-	sparks.Name = "Sparks"
-	sparks.Rate = 18
-	sparks.Lifetime = NumberRange.new(1.6, 2.6)
-	sparks.Speed = NumberRange.new(6, 12)
-	sparks.SpreadAngle = Vector2.new(12, 12)
-	sparks.EmissionDirection = Enum.NormalId.Right -- up, on the turned cylinder
-	sparks.LightEmission = 1
-	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0) })
-	sparks.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
-	sparks.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#80d8ff")), ColorSequenceKeypoint.new(0.5, Color3.fromHex("#ea80fc")), ColorSequenceKeypoint.new(1, Color3.fromHex("#ffff8d")) })
-	sparks.Parent = glow
-	-- Three halos of neon blocks over the portal (the client spins them, each its own way).
-	for h, spec in { { y = 5, rad = 13, n = 8 }, { y = 11, rad = 10, n = 7 }, { y = 17, rad = 7, n = 6 } } do
-		local halo = Instance.new("Model")
-		halo.Name = `Halo{h}`
-		for k = 0, spec.n - 1 do
-			local a = k / spec.n * math.pi * 2
-			-- Long round the ring, so each halo reads as a dashed hoop.
-			local b = part(halo, "Bit", Vector3.new(1, 1, 2 * math.pi * spec.rad / spec.n * 0.62), at * CFrame.new(0, spec.y, 0) * CFrame.Angles(0, -a, 0) * CFrame.new(spec.rad, 0, 0), Color3.fromHSV(((h - 1) * 0.28 + k / spec.n * 0.15) % 1, 0.8, 1), Enum.Material.Neon)
-			b.CanCollide = false
-			b.CanQuery = false
+	-- The deck inside the rim (beside it, not under it: and both half a stud over the base, as flat
+	-- layers any closer flicker), and four lit chevrons on it pointing to the middle.
+	local deck = part(m, "Portal", Vector3.new(0.3, (r - 4.7) * 2, (r - 4.7) * 2), flat * CFrame.new(0.45, 0, 0), Color3.fromHex("#1c2a4d"))
+	deck.Shape = Enum.PartType.Cylinder
+	deck.CanCollide = false
+	for k = 0, 3 do
+		for _, sx in { -1, 1 } do
+			local arrow = part(m, `Arrow{k + 1}`, Vector3.new(1.2, 0.2, 5.4), at * CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(sx * 1.75, 0.72, 7.4) * CFrame.Angles(0, sx * math.rad(38), 0), Color3.fromHex("#5fd4ff"), Enum.Material.Neon)
+			arrow.CanCollide = false
+			arrow.CanQuery = false
 		end
-		halo.Parent = m
 	end
-	-- The sign over it.
-	local top = part(m, "Top", Vector3.new(1, 1, 1), at * CFrame.new(0, 24, 0), Color3.new(1, 1, 1))
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex("#a9e4ff")
+	light.Range = 34
+	light.Brightness = 1.2
+	light.Shadows = false
+	light.Parent = deck
+	-- The gate over it: two pylons on concrete feet with a strip of light up each, and the lit
+	-- board between them, its name on both sides.
+	local GATE = r + 1.4
+	for _, sx in { -1, 1 } do
+		for _, q in {
+			{ "GateFoot", 4.4, 1.6, 4.4, 0, 0.6, "#8d9399", Enum.Material.Concrete },
+			{ "GatePost", 2.4, 20.6, 2.4, 0, 10.6, "#1a237e", Enum.Material.Metal },
+			{ "GateStrip", 0.5, 14, 2.6, 0, 9.4, "#8fdcff", Enum.Material.Neon },
+		} do
+			local p = part(m, q[1] :: string, Vector3.new(q[2] :: number, q[3] :: number, q[4] :: number), at * CFrame.new(sx * GATE + (q[5] :: number), q[6] :: number, 0), Color3.fromHex(q[7] :: string), q[8] :: Enum.Material)
+			p.CanCollide = false
+			p.CanQuery = false
+		end
+	end
+	local BOARD_W, BOARD_H = GATE * 2 + 3.4, 5
+	local board = part(m, "GateBoard", Vector3.new(BOARD_W, BOARD_H, 1.8), at * CFrame.new(0, 19.4, 0), Color3.fromHex("#1a237e"), Enum.Material.Metal)
+	board.CanCollide = false
+	board.CanQuery = false
+	for _, y in { -1, 1 } do
+		local edge = part(m, "GateEdge", Vector3.new(BOARD_W + 0.4, 0.4, 2.2), at * CFrame.new(0, 19.4 + y * (BOARD_H / 2 + 0.1), 0), Color3.fromHex("#ffc531"), Enum.Material.Metal)
+		edge.CanCollide = false
+		edge.CanQuery = false
+	end
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "GateWords"
+		gui.Face = side
+		gui.CanvasSize = Vector2.new(BOARD_W * 20, BOARD_H * 20)
+		gui.LightInfluence = 0
+		gui.MaxDistance = 700
+		local words = Instance.new("TextLabel")
+		words.Name = "Words"
+		words.AnchorPoint = Vector2.new(0.5, 0.5)
+		words.Position = UDim2.fromScale(0.5, 0.5)
+		words.Size = UDim2.fromScale(0.84, 0.76)
+		words.BackgroundTransparency = 1
+		words.Text = "WARP TO ANY TOWN"
+		words.TextScaled = true
+		words.Font = Enum.Font.LuckiestGuy
+		words.TextColor3 = Color3.new(1, 1, 1)
+		words.Parent = gui
+		SignText.centre(words, "LuckiestGuy")
+		gui.Parent = board
+	end
+	-- The floating label over it, for finding it from afar (client/Popups/Warp hides it up close,
+	-- where the gate's own board says it).
+	local top = part(m, "Top", Vector3.new(1, 1, 1), at * CFrame.new(0, 23, 0), Color3.new(1, 1, 1))
 	top.Transparency = 1
 	top.CanCollide = false
 	top.CanQuery = false
@@ -912,6 +950,7 @@ function World.warpPad(parent: Instance, name: string, at: CFrame, plot: number?
 	label.TextScaled = true
 	label.Font = Enum.Font.LuckiestGuy
 	label.TextColor3 = Color3.new(1, 1, 1)
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = sign
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)

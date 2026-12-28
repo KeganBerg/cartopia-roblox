@@ -81,6 +81,8 @@ local function sign(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 		t.TextColor3 = l.color
 		t.TextStrokeColor3 = INK
 		t.TextStrokeTransparency = 0
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 	end
 	return board
@@ -151,7 +153,7 @@ function RollMachine.build(parent: Instance, top: number): Model
 	for i = 1, 3 do
 		local x = (i - 2) * 3.6
 		sign(m, "ReelFace", Vector3.new(3, 4.4, 0.2), base * CFrame.new(x, 11.4, -4.72), WHITE, Vector2.new(60, 88), {
-			{ text = symbols[i], y = 0.15, h = 0.7, color = symColors[i] },
+			{ text = symbols[i], y = if i == 3 then 0.15 else 0.22, h = if i == 3 then 0.7 else 0.56, color = symColors[i] },
 		})
 	end
 	-- The screen under the reels: what it is.

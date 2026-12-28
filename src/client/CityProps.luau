@@ -23,6 +23,7 @@ local PropHits = require(Shared:WaitForChild("PropHits")) :: any
 local Grand = require(Shared.Models:WaitForChild("Grand")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
+local Knocks = require(script.Parent:WaitForChild("Knocks"))
 
 local CityProps = {}
 
@@ -86,7 +87,7 @@ end
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number?, meet: string? }
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number?, meet: string?, knock: string? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -166,7 +167,7 @@ local function build(p: Prop, pool: { any }): Model?
 				-- like a sticker: the city's trees stand in their own grates instead (shared/Metro).
 				local foot = m:GetPivot()
 				for _, d in m:GetDescendants() do
-					if d:IsA("Part") and d.Shape == Enum.PartType.Cylinder and d.Size.X < 0.3 and math.abs(foot:PointToObjectSpace(d.Position).Y) < 1 then
+					if d:IsA("Part") and d.Shape == Enum.PartType.Cylinder and d.Size.X < 0.3 and math.abs(foot:PointToObjectSpace(d.CFrame.Position).Y) < 1 then
 						d:Destroy()
 					end
 				end
@@ -229,6 +230,11 @@ local function build(p: Prop, pool: { any }): Model?
 			end
 			hit.Parent = m
 		end
+	end
+	local gives = PropHits.knocks(p.name, p.scale)
+	if gives and p.knock ~= "" then
+		-- A car driven into it knocks it over (with whatever hangs on it: shared/Metro's `knock`).
+		Knocks.mark(m, p.knock or `{gives}|{math.floor(p.x * 10)},{math.floor(p.z * 10)}`, true)
 	end
 	if p.name == "car" then
 		-- Hit, it's shoved like any car and stays where it stops (client/Crashes).
@@ -451,5 +457,8 @@ function CityProps.start()
 		end)
 	end)
 end
+
+-- For the emulator.
+CityProps._build = build
 
 return CityProps

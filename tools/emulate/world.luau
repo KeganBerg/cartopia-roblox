@@ -226,7 +226,7 @@ fs.writeFile("build/world-hall-gui.json", '{"nodes":[],"bubbles":' .. serde.enco
 cam("hall", Vector3.new(70, 34, 70), Vector3.new(175, 14, 175), 60)
 print("cameras written")
 
--- The warp pad at Rosaville's front (World.warpPad; client/Popups/Warp spins its halos).
+-- The warp pad at Rosaville's front (World.warpPad; client/Popups/Warp lights its arrows).
 do
 	local pad = World.warp(0)
 	local near = {}

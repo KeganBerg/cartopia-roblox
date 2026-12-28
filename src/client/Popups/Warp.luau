@@ -11,8 +11,8 @@
 -- you're driving in on the road there. Secrets get no pin, only a rumour or two to go on.
 -- Friends in this server show on it as their headshot: tap one to warp to them (server op "friend").
 --
--- This also brings the pads to life near you: the halos spin (each its own way and speed) and
--- bob, and the portal's colour drifts round the rainbow.
+-- This also brings the pads to life near you: the light runs in along each one's four chevrons, and
+-- its floating label steps aside for the gate's own board.
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -26,8 +26,8 @@ local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Picking = require(script.Parent.Parent.Picking)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
-local Icons = require(script.Parent.Parent.Icons) :: any
 local ClueCard = require(script.Parent.ClueCard)
+local PicTile = require(script.Parent.Parent.PicTile)
 local FoundList = require(script.Parent.FoundList) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local CityGps = require(script.Parent.Parent.CityGps) :: any
@@ -35,13 +35,13 @@ local GuideMe = require(script.Parent.Parent.GuideMe)
 local GuidePill = require(script.Parent.Parent.GuidePill)
 
 local Warp = {}
--- Opens the "Where to?" picker (set once the HUD's button is built).
+-- Opens the "Where to?" picker (set by start).
 Warp.open = function() end
 Warp.map = function() end
 -- (Set once they've warped anywhere: the "warp" tip goes, client/Popups/Tips.)
 Warp.used = false
 -- Warps straight somewhere ("hub", "place:<id>", ...; see travel below) with the swirl, as a Warp
--- menu row does (set once the HUD's button is built; Goals' Go uses it). false: not ready yet.
+-- menu row does (set by start; Goals' Go uses it). false: not ready yet.
 Warp.go = function(_to: string, _name: string?): boolean
 	return false
 end
@@ -51,6 +51,7 @@ local RADIUS = 16 -- how close to a pad's middle counts as on it (its disc is 18
 -- good few steps past the rim, so walking off and back on did nothing; Kegan, 2026-12-11).
 local LEAVE = RADIUS + 3
 local ANIMATE = 700 -- pads further than this from the camera keep still
+local LABEL_FROM = 150 -- a pad's floating label shows from this far off (nearer, its gate says it)
 local ROW_H = 80
 local MAX_FRIENDS = 30
 local MAP_ASPECT = 1.25 -- the world map card's width over its height
@@ -242,10 +243,9 @@ local function mapLine(P: any, parent: Instance, x0: number, z0: number, x1: num
 	Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = f })
 end
 
-type Pad = { model: Model, at: Vector3, halos: { { model: Model, base: CFrame, speed: number, phase: number } }, portal: BasePart? }
+type Pad = { model: Model, at: Vector3, arrows: { BasePart }, sign: BillboardGui? }
 
--- The pads in the world, keeping the entries in `have` (a halo's resting pivot is read once, before
--- it starts to spin) and adding any that have arrived since.
+-- The pads in the world, keeping the entries in `have` and adding any that have arrived since.
 local function pads(have: { Pad }?): { Pad }
 	local out: { Pad } = {}
 	local known: { [Instance]: boolean } = {}
@@ -262,11 +262,11 @@ local function pads(have: { Pad }?): { Pad }
 	end
 	for _, m in folder:GetChildren() do
 		if m:IsA("Model") and m.PrimaryPart and not known[m] then
-			local pad: Pad = { model = m, at = m.PrimaryPart.Position, halos = {}, portal = m:FindFirstChild("Portal") :: BasePart? }
-			for h = 1, 3 do
-				local halo = m:FindFirstChild(`Halo{h}`)
-				if halo and halo:IsA("Model") then
-					table.insert(pad.halos, { model = halo, base = halo:GetPivot(), speed = (if h % 2 == 0 then -1 else 1) * (0.6 + h * 0.35), phase = h * 1.7 })
+			local top = m:FindFirstChild("Top")
+			local pad: Pad = { model = m, at = m.PrimaryPart.Position, arrows = {}, sign = (top and top:FindFirstChildOfClass("BillboardGui")) :: BillboardGui? }
+			for _, p in m:GetChildren() do
+				if p:IsA("BasePart") and string.sub(p.Name, 1, 5) == "Arrow" then
+					table.insert(pad.arrows, p)
 				end
 			end
 			table.insert(out, pad)
@@ -2229,8 +2229,44 @@ function Warp.start(ctx: any)
 		end
 	end
 
+	-- Your home in the city: straight up in the lift. None yet: the HOMES menu, to rent one.
+	local function hasHome(): boolean
+		local ok, HomeView = pcall(function()
+			return require(script.Parent.Parent:WaitForChild("HomeView")) :: any
+		end)
+		return ok and HomeView.mine() ~= nil
+	end
+	local function goMyHome()
+		if not hasHome() then
+			ctx.open("homes")
+			return
+		end
+		local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
+		task.spawn(function()
+			if HomeFurnish.goHome() then
+				ctx.setVisit(nil)
+			end
+		end)
+	end
+	-- The business you own, if any ("diner", "cafe" or "cart").
+	local function myBusiness(): (string?, any)
+		local ok, Biz = pcall(function()
+			return require(script.Parent.Parent:WaitForChild("Business")) :: any
+		end)
+		if ok then
+			for _, id in { "diner", "cafe", "cart" } do
+				if Biz.mine().owned[id] then
+					return id, Biz
+				end
+			end
+		end
+		return nil, nil
+	end
+
 	-- The picker: "Where to?"
-	local function pick()
+	-- friendsOnly: just the towns and friends to visit (the map's Friends button); else every place
+	-- too (a Warp pad's list).
+	local function pick(friendsOnly: boolean?)
 		if open and (not open.Parent or not (open :: any).Visible) then
 			-- Closed some other way (a menu swap): start afresh.
 			open:Destroy()
@@ -2246,7 +2282,7 @@ function Warp.start(ctx: any)
 			end
 			open = nil
 		end
-		local o, _sheet, body = Ui.panel(ctx.gui, "✨ Warp Pad", { width = 560, height = 640, onClose = close })
+		local o, _sheet, body = Ui.panel(ctx.gui, if friendsOnly then "Friends" else "✨ Warp Pad", { width = 560, height = 640, onClose = close })
 		overlay = o
 		overlay.Name = "WarpPicker"
 		open = overlay
@@ -2259,77 +2295,53 @@ function Warp.start(ctx: any)
 			order += 1
 			return order
 		end
-		Ui.text({ Name = "Ask", Text = "Where to?", TextSize = 24, TextColor3 = Color3.fromHex("#5e35b1"), LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 30), Parent = list })
-		local visiting = ctx.visiting
-		local atHome = not visiting and not TownCamera.isWalking()
-		row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" elseif not atHome then "Back to your town" else "You're home already", icon = "🏠", kind = "green", here = atHome, onGo = function()
-			go("home", "your town")
-		end })
-		row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
-			go("hub", "the hub")
-		end })
-		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps and the Grand Prix", icon = "🏁", onGo = function()
-			go("raceway", "the Cartopia Raceway")
-		end })
-		-- Your home in the city (shared/Homes): the lift takes you straight there. No home yet: the
-		-- HOMES menu, to rent one.
-		local homeOk, HomeView = pcall(function()
-			return require(script.Parent.Parent:WaitForChild("HomeView")) :: any
-		end)
-		local hasHome = homeOk and HomeView.mine() ~= nil
-		row(list, nextOrder(), { name = "My Home", line = if hasHome then "Your flat in the city" else "Rent a flat in the city", icon = "🏙️", kind = if hasHome then "green" else nil, onGo = function()
-			close()
-			if hasHome then
-				local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
-				task.spawn(function()
-					if HomeFurnish.goHome() then
-						ctx.setVisit(nil)
+		if not friendsOnly then
+			Ui.text({ Name = "Ask", Text = "Where to?", TextSize = 24, TextColor3 = Color3.fromHex("#5e35b1"), LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 30), Parent = list })
+			local visiting = ctx.visiting
+			local atHome = not visiting and not TownCamera.isWalking()
+			row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" elseif not atHome then "Back to your town" else "You're home already", icon = "🏠", kind = "green", here = atHome, onGo = function()
+				go("home", "your town")
+			end })
+			row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
+				go("hub", "the hub")
+			end })
+			row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps and the Grand Prix", icon = "🏁", onGo = function()
+				go("raceway", "the Cartopia Raceway")
+			end })
+			row(list, nextOrder(), { name = "My Home", line = if hasHome() then "Your flat in the city" else "Rent a flat in the city", icon = "🏙️", kind = if hasHome() then "green" else nil, onGo = function()
+				close()
+				goMyHome()
+			end })
+			-- Your business (client/Business): on foot to its counter. None yet: the BUSINESSES menu.
+			local bizKind, Biz = myBusiness()
+			row(list, nextOrder(), { name = if bizKind then "My Business" else "Run a Business", line = if bizKind then "Open a shift and serve customers" else "Lease a hot dog cart, a cafe or a diner", icon = if bizKind == "diner" then "🍔" elseif bizKind == "cafe" then "☕" else "🌭", kind = if bizKind then "green" else nil, onGo = function()
+				close()
+				if bizKind then
+					task.spawn(Biz.go, bizKind)
+				else
+					ctx.open("business")
+				end
+			end })
+			-- The cities, once you've found them by road (the server keeps the list: FoundPlaces).
+			local P = places()
+			if P then
+				for _, p in P.LIST do
+					if p.warp and found(p.id) then
+						row(list, nextOrder(), { name = p.name, line = p.sub, icon = p.icon, onGo = function()
+							go(`place:{p.id}`, p.name)
+						end })
 					end
-				end)
-			else
-				ctx.open("homes")
-			end
-		end })
-		-- Your business (client/Business): on foot to its counter. None yet: the BUSINESSES menu.
-		local bizOk, Biz = pcall(function()
-			return require(script.Parent.Parent:WaitForChild("Business")) :: any
-		end)
-		local bizKind: string? = nil
-		if bizOk then
-			for _, id in { "diner", "cafe", "cart" } do
-				if Biz.mine().owned[id] then
-					bizKind = id
-					break
 				end
-			end
-		end
-		row(list, nextOrder(), { name = if bizKind then "My Business" else "Run a Business", line = if bizKind then "Open a shift and serve customers" else "Lease a hot dog cart, a cafe or a diner", icon = if bizKind == "diner" then "🍔" elseif bizKind == "cafe" then "☕" else "🌭", kind = if bizKind then "green" else nil, onGo = function()
-			close()
-			if bizKind then
-				task.spawn(Biz.go, bizKind)
-			else
-				ctx.open("business")
-			end
-		end })
-		-- The cities, once you've found them by road (the server keeps the list: FoundPlaces).
-		local P = places()
-		if P then
-			for _, p in P.LIST do
-				if p.warp and found(p.id) then
-					row(list, nextOrder(), { name = p.name, line = p.sub, icon = p.icon, onGo = function()
-						go(`place:{p.id}`, p.name)
-					end })
+				-- The secrets they've been inside: back to the way in, on foot.
+				for _, sec in P.SECRETS or {} do
+					if found(sec.id) then
+						row(list, nextOrder(), { name = sec.name, line = sec.sub, icon = sec.icon, onGo = function()
+							go(`secret:{sec.id}`, sec.name)
+						end })
+					end
 				end
+				placesSection(list, nextOrder, P)
 			end
-			-- The secrets they've been inside: back to the way in, on foot.
-			for _, sec in P.SECRETS or {} do
-				if found(sec.id) then
-					row(list, nextOrder(), { name = sec.name, line = sec.sub, icon = sec.icon, onGo = function()
-						go(`secret:{sec.id}`, sec.name)
-					end })
-				end
-			end
-			placesSection(list, nextOrder, P)
 		end
 		local loading = Ui.text({ Name = "Loading", Text = "…", TextSize = 32, TextColor3 = Ui.INK, LayoutOrder = 50, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 		task.spawn(function()
@@ -2381,22 +2393,9 @@ function Warp.start(ctx: any)
 		end)
 	end
 
-	-- The HUD's 🌀 WARP button, over the free camera button in the right-hand column.
-	-- (Same tile as the rest of the column, no words under it: a held tap or hover names it.)
-	local tile = ctx.tile or 56
-	local holder = Ui.new("Frame", { Name = "Warp", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -410), Size = UDim2.fromOffset(60, tile + 5), BackgroundTransparency = 1, Parent = ctx.gui })
-	local _, face = Ui.button({ Name = "WarpButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(tile, tile), Parent = holder }, "friends", pick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
-	-- A gold map pin over a portal (client/Icons "warp", baked by tools/icons/build.mjs): the 🌀
-	-- emoji was a blue swirl lost on the purple key, and new players couldn't tell what it did
-	-- (phone play-through 2026-12-21). Until the sheet with it is uploaded, the emoji stands in.
-	local icon = Icons.picture("warp", face, 40)
-	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.5)
-	face:SetAttribute("Tip", "Warp")
-	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
-	face:SetAttribute("Tut", "warp")
-	-- The world map on its own (M anywhere outside Velora, whose own map M opens there): the
-	-- same map as the Warp menu's Places, pins and all.
+	-- The world map: the HUD's MAP button, and M anywhere outside Velora (whose own map M opens
+	-- there). The same map as the Warp pad's Places, pins and all, with a rail of big picture
+	-- buttons down its left for the trips made most (Kegan's pick, 2026-12-28: "Build all five").
 	worldMapPanel = function(focus: { [string]: any }?)
 		if open and open.Parent then
 			if open.Name == "WorldMap" then
@@ -2425,7 +2424,8 @@ function Warp.start(ctx: any)
 		overlay.Name = "WorldMap"
 		open = overlay
 		pcall(Sfx.menuOpen)
-		local list = Ui.new("Frame", { Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = body })
+		local rail = Ui.new("Frame", { Name = "Rail", BackgroundTransparency = 1, Parent = body })
+		local list = Ui.new("Frame", { Name = "List", BackgroundTransparency = 1, Parent = body })
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = list })
 		-- (Its size before Roblox lays it out, as Ui.panel sizes the sheet: for the first frame and
 		-- the previews.)
@@ -2442,6 +2442,74 @@ function Warp.start(ctx: any)
 		end
 		local _, topInset = Ui.topbarInset()
 		local size = Vector2.new(math.min(MAP_PANEL_W, hw - 200) - 28 - 8, math.min(MAP_PANEL_H, hh - 40 - topInset) - 85 - 8)
+		-- The rail: one column, or two on a phone's low screen.
+		do
+			local short = hh > 0 and hh < 700
+			type Stop = { id: string, label: string, pic: string, colors: { string }, key: string?, go: () -> () }
+			local stops: { Stop } = {
+				{ id = "town", label = "My Town", pic = "mytown", colors = { "#5cc0ff", "#1b63dc" }, go = function()
+					go("home", "your town")
+				end },
+				{ id = "home", label = "My Home", pic = "home", colors = { "#8be85a", "#1f9a3c" }, go = function()
+					close()
+					goMyHome()
+				end },
+				{ id = "hub", label = "Hub", pic = "fountain", colors = { "#ffe05a", "#ff9a1a" }, go = function()
+					go("hub", "the hub")
+				end },
+				{ id = "velora", label = "Velora", pic = "skyline", colors = { "#5fe6d6", "#0f8a8c" }, go = function()
+					if found("meridian") then
+						go("place:meridian", "Velora City")
+					else
+						ctx.toast("Drive to Velora once, then you can warp there")
+					end
+				end },
+				{ id = "friends", label = "Friends", pic = "pals", colors = { "#ff93c6", "#dc2f7c" }, go = function()
+					close()
+					pick(true)
+				end },
+				{ id = "book", label = "Book", pic = "bookmark", colors = { "#b98aff", "#6230d2" }, key = "B", go = function()
+					close()
+					ctx.open("book")
+				end },
+			}
+			local kind, Biz = myBusiness()
+			if kind then
+				table.insert(stops, 3, { id = "business", label = "My Shop", pic = "stall", colors = { "#ffb35c", "#f0541e" }, go = function()
+					close()
+					task.spawn(Biz.go, kind)
+				end })
+			end
+			local cols = if short then 2 else 1
+			local rows = math.ceil(#stops / cols)
+			local RAIL_GAP = if short then 8 else 10
+			local tw = if short then 112 else 128
+			local railW = tw * cols + RAIL_GAP * (cols - 1)
+			local th = (size.Y - RAIL_GAP * (rows - 1)) / rows - 5
+			-- (4 in from the top and bottom, as the map's card is.)
+			rail.Position = UDim2.fromOffset(0, 4)
+			rail.Size = UDim2.new(0, railW, 1, -8)
+			list.Position = UDim2.fromOffset(railW + 10, 0)
+			list.Size = UDim2.new(1, -railW - 10, 1, 0)
+			size -= Vector2.new(railW + 10, 0)
+			local text = if short then 19 else 21
+			local pic = math.floor(math.clamp(th - text - 18, 34, 76))
+			for i, st in stops do
+				local c, r = (i - 1) % cols, (i - 1) // cols
+				-- (An odd one out at the end takes the whole row.)
+				local wide = i == #stops and c == 0 and cols == 2
+				local _, face = PicTile.new({
+					Name = st.id,
+					Position = UDim2.new(0, c * (tw + RAIL_GAP), r / rows, r * RAIL_GAP / rows),
+					Size = UDim2.new(0, if wide then railW else tw, 1 / rows, -RAIL_GAP * (rows - 1) / rows - 5),
+					Parent = rail,
+				}, { pic = st.pic, label = st.label, colors = st.colors, picSize = pic, textSize = text, width = if wide then railW else tw, radius = 16 }, st.go)
+				if st.key and UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
+					local cap = Ui.new("Frame", { Name = "KeyCap", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = face }, { Ui.corner(6), Ui.stroke(2, Ui.LINE) })
+					Ui.text({ Text = st.key, TextSize = 13, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = cap })
+				end
+			end
+		end
 		local f = focus :: any
 		-- The lands past the edges have a map each (shared/MapRegions): a tab for each one you've been to
 		-- (or have a quest or a clue under way in), a dot on those with one. It opens on the one you're in.
@@ -2521,7 +2589,9 @@ function Warp.start(ctx: any)
 		end
 		worldMapPanel()
 	end)
-	Warp.open = pick
+	Warp.open = function()
+		pick()
+	end
 	GuideMe.start(ctx.toast)
 	GuidePill.start()
 	Warp.go = function(to: string, name: string?): boolean
@@ -2531,16 +2601,6 @@ function Warp.start(ctx: any)
 		task.spawn(go, to, name)
 		return true
 	end
-	if ctx.column then
-		ctx.column(holder, 4)
-	end
-	-- Shown with the HUD's Drive button (hidden while editing, in the tutorial, or picking a plot).
-	local drive = ctx.gui:FindFirstChild("Walk") :: GuiObject?
-	local function showButton()
-		holder.Visible = not Picking.active() and (drive == nil or drive.Visible)
-	end
-	showButton()
-
 	-- Taps on a pad open the picker (its ClickDetector).
 	local wired: { [Instance]: boolean } = {}
 	local function wire()
@@ -2548,7 +2608,9 @@ function Warp.start(ctx: any)
 			local click = p.model.PrimaryPart and p.model.PrimaryPart:FindFirstChildOfClass("ClickDetector")
 			if click and not wired[click] then
 				wired[click] = true
-				click.MouseClick:Connect(pick)
+				click.MouseClick:Connect(function()
+					pick()
+				end)
 			end
 		end
 	end
@@ -2561,7 +2623,6 @@ function Warp.start(ctx: any)
 			if t - last >= 0.2 then
 				last = t
 				lookAgain(t)
-				showButton()
 			end
 			return
 		end
@@ -2569,15 +2630,20 @@ function Warp.start(ctx: any)
 		local cam = workspace.CurrentCamera
 		local eye = if cam then cam.CFrame.Position else Vector3.zero
 		for _, p in all do
-			if (p.at - eye).Magnitude > ANIMATE or not p.model.Parent then
+			local away = (p.at - eye).Magnitude
+			if p.sign then
+				local far = away > LABEL_FROM
+				if p.sign.Enabled ~= far then
+					p.sign.Enabled = far
+				end
+			end
+			if away > ANIMATE or not p.model.Parent then
 				continue
 			end
-			for _, h in p.halos do
-				local bob = math.sin(t * 1.6 + h.phase) * 0.8
-				h.model:PivotTo(h.base * CFrame.new(0, bob, 0) * CFrame.Angles(0, t * h.speed, 0))
-			end
-			if p.portal then
-				p.portal.Color = Color3.fromHSV((0.55 + math.sin(t * 0.5 + p.at.X) * 0.12) % 1, 0.6, 1)
+			-- (A slow breath, one pair of chevrons after the other.)
+			for _, arrow in p.arrows do
+				local k = if string.byte(arrow.Name, 6) % 2 == 0 then math.pi else 0
+				arrow.Transparency = 0.22 + 0.2 * math.sin(t * 2.2 + k)
 			end
 		end
 		-- Five times a second: are they standing (or driving) on a pad?
@@ -2586,7 +2652,6 @@ function Warp.start(ctx: any)
 		end
 		last = t
 		lookAgain(t)
-		showButton()
 		wire()
 		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if not root then

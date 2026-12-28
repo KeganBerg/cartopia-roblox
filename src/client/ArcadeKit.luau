@@ -112,6 +112,7 @@ function Kit.car(car: any, len: number, wid: number?, parent: Instance): (Model,
 		l2, w2, cz = len * Kit.S, (wid or len * 0.5) * Kit.S, 0
 		Kit.part({ Name = "Body", Size = Vector3.new(w2, 0.6 * Kit.S, l2), CFrame = CFrame.new(0, 0.3 * Kit.S, 0), Color = Color3.fromHex(car.color or "#9e9e9e") }, m)
 	end
+	m:SetAttribute("WheelsOf", car.model) -- (whose wheels to roll: Wheels.roll)
 	m.Parent = parent
 	return m, { w = w2 / Kit.S, l = l2 / Kit.S, cz = cz / Kit.S }
 end
@@ -130,6 +131,18 @@ function Kit.shadow(len: number, wid: number, parent: Instance): Part
 	d.Transparency = 0.35
 	d.Parent = p
 	return p
+end
+
+-- The lawns of the arcade's sets, in the season the trees on them wear: snow in winter (they were
+-- summer green under snowy trees), else the colour asked for. Then what it's made of.
+function Kit.lawn(green: string): (Color3, Enum.Material)
+	local ok, catalog = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Catalog")) :: any
+	end)
+	if ok and catalog.SEASON == "winter" then
+		return Color3.fromHex("#e4eaef"), Enum.Material.Snow
+	end
+	return Color3.fromHex(green), Enum.Material.Grass
 end
 
 -- The town's tree (in its season's look, as every street in the game has it), at web units (x, z)

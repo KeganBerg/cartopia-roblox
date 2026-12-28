@@ -1387,7 +1387,7 @@ function Cars.open(ctx: any, tab: any): Instance
 				Ui.stroke(2.5, Color3.fromHex("#ff9f1a")),
 			})
 			Kit.icon("tune", box, 34, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0) })
-			Ui.text({ Text = "Build Rusty's Rescue first", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -200, 1, 0), ZIndex = 3, Parent = box })
+			Ui.text({ Text = "Build Rusty's Rescue first", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -228, 1, 0), ZIndex = 3, Parent = box })
 			local _, b = Kit.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(150, 44), Parent = box }, "green", { { text = "BUILD" }, { kind = "coin", text = Ui.commas(data.buildingDef("rescue").price) } }, function()
 				ctx.open("shop", "rescue")
 			end, 15)
@@ -1524,15 +1524,23 @@ function Cars.open(ctx: any, tab: any): Instance
 		end, 22)
 	end
 
+	-- Four tabs, and beside them the two pages of the picked one (Kegan's pick, 2026-12-28: seven
+	-- tabs were a row to read through). A page keeps its own id: ctx.open("cars", "rivals") still works.
 	local TABS = {
-		{ id = "garage", label = "🔧 My Cars" },
-		{ id = "shop", label = "🚘 For Sale" },
-		{ id = "rivals", label = "🏁 Rivals" },
-		{ id = "book", label = "📖 Collection" },
-		{ id = "cards", label = "🃏 Call Cards" },
-		{ id = "crates", label = "📦 Crates" },
-		{ id = "flair", label = "🎆 Flair" },
+		{ id = "garage", label = "🔧 My Cars", pages = { { id = "garage", label = "Garage" }, { id = "book", label = "Collection" } } },
+		{ id = "shop", label = "🚘 Dealer", pages = { { id = "shop", label = "For Sale" }, { id = "rivals", label = "Rivals" } } },
+		{ id = "cards", label = "🃏 Style", pages = { { id = "cards", label = "Call Cards" }, { id = "flair", label = "Flair" } } },
+		{ id = "crates", label = "📦 Crates", pages = { { id = "crates", label = "Crates" } } },
 	}
+	local tabOf: { [string]: any } = {}
+	for _, t in TABS do
+		for _, pg in t.pages do
+			tabOf[pg.id] = t
+		end
+	end
+	if not tabOf[current] then
+		current = "garage"
+	end
 	render = function()
 		clear()
 		-- The crate depot is a real 3D room behind the menu: the page goes see-through for it.
@@ -1603,31 +1611,36 @@ function Cars.open(ctx: any, tab: any): Instance
 			garage()
 		end
 	end
-	local READY = { garage = true, shop = true, rivals = true, book = true, cards = true, crates = true, flair = true }
-	local _tabs
-	_tabs, pickTab = Ui.tabs(page, TABS, current, function(id)
-		if READY[id] then
-			if current ~= id then
-				CrateDepot.reset()
-				CallCards.reset()
-			end
-			current = id
-			lastTab = id
-			render()
+	local SUBS_W = 330
+	local subs = Ui.new("Frame", { Name = "Pages", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 61), Size = UDim2.fromOffset(SUBS_W, 52), BackgroundColor3 = Color3.fromHex("#0f141d"), BackgroundTransparency = 0.28, BorderSizePixel = 0, Parent = page })
+	local function go(id: string)
+		if current ~= id then
+			CrateDepot.reset()
+			CallCards.reset()
 		end
-	end, { dark = true, position = UDim2.fromOffset(0, 61), size = UDim2.new(1, 0, 0, 52) })
-	tabRow = _tabs
-	clearTopbar()
-	-- The tabs the Roblox game doesn't have yet say so and stay on the page you're on.
-	for _, t in TABS do
-		if not READY[t.id] then
-			local face = (_tabs :: any)[t.id].Face :: TextButton
-			face.Activated:Connect(function()
-				ctx.toast(`{t.label:sub(((t.label:find(" ")) or 0) + 1)} is coming to Roblox soon`)
-				pickTab(current)
-			end)
+		current = id
+		lastTab = id
+		pickTab(id)
+		render()
+	end
+	local _tabs, light
+	_tabs, light = Ui.tabs(page, TABS, tabOf[current].id, function(id)
+		-- (A tap on the tab you're in keeps the page of it you're on.)
+		if tabOf[current].id ~= id then
+			go(id)
+		end
+	end, { dark = true, position = UDim2.fromOffset(0, 61), size = UDim2.new(1, -SUBS_W, 0, 52) })
+	-- Lights a page's tab, and its half of the switch beside the tabs.
+	pickTab = function(id: string)
+		light(tabOf[id].id)
+		subs:ClearAllChildren()
+		if #tabOf[id].pages > 1 then
+			Ui.seg(subs, { Name = "Seg", Position = UDim2.fromOffset(4, 6), Size = UDim2.new(1, -14, 0, 38), TextSize = 17 }, tabOf[id].pages, id, go)
 		end
 	end
+	pickTab(current)
+	tabRow = _tabs
+	clearTopbar()
 	-- Buying, upgrading or selling comes back as a new town: redraw with it.
 	local conn = Remote.changed:Connect(function()
 		if overlay.Parent then

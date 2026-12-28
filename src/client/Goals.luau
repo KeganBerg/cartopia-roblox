@@ -1,6 +1,7 @@
 --!strict
 -- Goals, as the web game's GoalsPanel (ui/Goals.tsx): tabs for the story goals (then endless
--- ones), daily and weekly tasks with their chest, and the running event's goals. Each row has its
+-- ones), daily and weekly tasks with their chest, the side quests and secrets under way, and the
+-- running event's goals. Each row has its
 -- icon, the goal, a progress bar with n/m, what it pays, and Go › (takes you there) or Collect.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +25,7 @@ local GREEN = Color3.fromHex("#43a047")
 local PURPLE = Color3.fromHex("#7e57c2")
 local ROW_H, GAP = 96, 10
 local HEAD_H = 30
+local WIDTH = 640
 local lastTab: string? = nil
 
 local function now(): number
@@ -634,6 +636,133 @@ local function tasksTab(ctx: any, list: Instance, s: any, period: string): numbe
 	return h
 end
 
+-- The side quests, story missions and secrets you've started (the maps' own list, client/Popups/Warp):
+-- what each asks for now, and GUIDE ME, the arrow along the roads to it (client/GuideMe). They
+-- were only to be found on the map. A tap on the row opens the map there.
+local function questsTab(ctx: any, list: Instance, again: () -> ()): number
+	local Warp = require(script.Parent.Popups.Warp) :: any
+	local GuideMe = require(script.Parent.GuideMe) :: any
+	local Card = require(script.Parent.Popups.ClueCard) :: any
+	local Quests = require(ReplicatedStorage.Shared.SideQuests) :: any
+	local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local px, pz = 0, 0
+	if root then
+		px, pz = root.CFrame.Position.X, root.CFrame.Position.Z
+	end
+	-- One row a quest: the nearest of the spots it has to search, with how many there are.
+	local rows: { any } = {}
+	local byQuest: { [string]: any } = {}
+	for _, h in Warp.hints() do
+		local started = h.icon == "🔍" or h.icon == "📜" or (h.icon == "⭐" and (progress[h.quest] or 0) > 0)
+		if not started then
+			continue
+		end
+		local d = math.sqrt((h.x - px) ^ 2 + (h.z - pz) ^ 2)
+		local key = h.quest or h.id
+		local r = byQuest[key]
+		if not r then
+			r = { h = h, d = d, n = 0, guided = false }
+			byQuest[key] = r
+			table.insert(rows, r)
+		end
+		r.n += 1
+		-- (The spot they're being guided to stays the row's.)
+		local on = GuideMe.id() == h.id
+		if on or (d < r.d and not r.guided) then
+			r.h, r.d, r.guided = h, d, on
+		end
+	end
+	table.sort(rows, function(a, b)
+		if a.guided ~= b.guided then
+			return a.guided
+		end
+		return a.d < b.d
+	end)
+	local width = Ui.panelWidth(ctx.gui, WIDTH)
+	if #rows == 0 then
+		local H = 250
+		local none = Ui.new("Frame", { Name = "NoQuests", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, H), BackgroundTransparency = 1, Parent = list })
+		local pic = Ui.new("Frame", { Name = "Pic", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(92, 92), BackgroundColor3 = Color3.fromHex("#ffcf3a"), Parent = none }, { Ui.corner(24), Ui.stroke(3, Ui.LINE), Ui.gradient("#ffe37a", "#ffb52e") })
+		Ui.glyph(pic, "❗", 54)
+		Ui.text({ Name = "Title", Text = "Find a ❗ on the map", TextSize = 24, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 120), Size = UDim2.new(1, 0, 0, 32), Parent = none })
+		Ui.buy({ Name = "OpenMap", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 168), Size = UDim2.fromOffset(190, 54), Parent = none }, "Open map", "green", function()
+			ctx.close()
+			Warp.map()
+		end, 24)
+		return H + GAP
+	end
+	local h = 0
+	local BTN = 118
+	for i, q in rows do
+		local hint = q.h
+		local left = 10 + 72 + 14
+		local room = width - 28 - left - BTN - 36
+		local name = if q.n > 1 and Quests.byId[hint.quest] then Quests.byId[hint.quest].name else hint.name
+		-- (Two lines at most: the map's card, a tap away, has a long clue in full.)
+		local text = Ui.translate(hint.text)
+		while Card.textHeight(text, 17, room) > 2 * 21 do
+			local shorter = string.match(text, "^(.*%S)%s+%S+$")
+			if not shorter then
+				break
+			end
+			text = string.gsub(shorter, "[%.,:;]+$", "") .. "..."
+		end
+		local textH = math.min(2 * 21, Card.textHeight(text, 17, room))
+		local tall = ROW_H + 4
+		h += tall + GAP
+		local guiding = GuideMe.id() == hint.id
+		local shadow, r = Ui.shadowed({ Name = "Quest", LayoutOrder = i, Size = UDim2.new(1, 0, 0, tall), Parent = list }, {
+			radius = 16,
+			stroke = 2,
+			drop = 0,
+			color = Ui.WHITE,
+			strokeColor = Color3.fromHex(if guiding then "#7e57c2" else "#a9bfdd"),
+		})
+		local edge = Color3.fromHex(if guiding then "#7e57c2" else "#a9bfdd")
+		shadow.BackgroundColor3 = edge
+		shadow.BackgroundTransparency = 0
+		local ss = shadow:FindFirstChildOfClass("UIStroke")
+		if ss then
+			ss.Color = edge
+			ss.Transparency = 0
+		end
+		r.Size = UDim2.new(1, 0, 1, -4)
+		local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.new(0, 10, 0.5, -36), Size = UDim2.fromOffset(72, 72), BackgroundColor3 = if hint.icon == "⭐" then Ui.GILT else Color3.fromHex(if hint.icon == "🔍" then "#e3d9fb" else "#dbe8fa"), Parent = r }, { Ui.corner(16) })
+		Ui.glyph(icon, hint.icon, 40)
+		if q.n > 1 then
+			local badge, words = Ui.badge(icon, PURPLE)
+			badge.Visible = true
+			Ui.setText(words, tostring(q.n))
+		end
+		local main = Ui.new("TextButton", { Name = "Main", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(left, 0), Size = UDim2.new(1, -left - BTN - 36, 1, 0), Parent = r })
+		main:SetAttribute("NoMotion", true)
+		local top = math.floor((tall - 4 - (26 + 4 + textH)) / 2)
+		Ui.text({ Name = "Name", Text = name, TextSize = Ui.fitSize(name, 20, room, 14), TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 26), Parent = main })
+		Ui.text({ Name = "Next", Text = text, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(0, top + 30), Size = UDim2.new(1, 0, 0, textH), Parent = main })
+		local function onMap()
+			ctx.close()
+			Warp.map({ region = hint.region, pick = hint.id })
+		end
+		main.Activated:Connect(onMap)
+		local at = { Name = "Act", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(BTN, 48), Parent = r }
+		if guiding then
+			Ui.buy(at, "Stop guide", "broke", function()
+				GuideMe.stop()
+				again()
+			end, 17)
+		elseif GuideMe.can(hint) then
+			Ui.buy(at, "Guide me", "green", function()
+				ctx.close()
+				GuideMe.go(hint)
+			end, 19)
+		else
+			Ui.buy(at, "Map", "garage", onMap, 20)
+		end
+	end
+	return h
+end
+
 local function eventTab(ctx: any, list: Instance, s: any): number
 	local t = now()
 	local e = data.activeEvent(t)
@@ -708,18 +837,18 @@ end
 -- tab: open on this tab ("daily", from Daily Rewards' TODAY row), else the first with something
 -- to collect.
 function Goals.open(ctx: any, want: string?): Instance
-	local overlay, sheet, body = Ui.panel(ctx.gui, "Goals", { width = 560, onClose = ctx.close, bodyTop = 0 })
+	local overlay, sheet, body = Ui.panel(ctx.gui, "Goals", { width = WIDTH, onClose = ctx.close, bodyTop = 0 })
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local s = store.useGame.getState()
 	local ev = data.activeEvent(now())
-	local items = { { id = "story", label = "📋 Goals" }, { id = "daily", label = "☀️ Daily" }, { id = "weekly", label = "📅 Weekly" } }
+	local items = { { id = "story", label = "📋 Goals" }, { id = "daily", label = "☀️ Daily" }, { id = "weekly", label = "📅 Weekly" }, { id = "quests", label = "📜 Quests" } }
 	if ev then
 		table.insert(items, { id = "event", label = `{ev.icon} Event` })
 	end
 	-- Opens on the first tab with something to collect, else where it was left.
 	local d = dots(s)
 	local tab = if d.story > 0 then "story" elseif d.event > 0 and ev then "event" elseif d.daily > 0 then "daily" elseif d.weekly > 0 then "weekly" else (lastTab or "story")
-	if want == "story" or want == "daily" or want == "weekly" or (want == "event" and ev) then
+	if want == "story" or want == "daily" or want == "weekly" or want == "quests" or (want == "event" and ev) then
 		tab = want :: string
 	end
 	if tab == "event" and not ev then
@@ -746,14 +875,14 @@ function Goals.open(ctx: any, want: string?): Instance
 			end
 		end
 	end
-	local function show()
+	local function show(): ()
 		for _, c in list:GetChildren() do
 			if c:IsA("GuiObject") then
 				c:Destroy()
 			end
 		end
 		local st = store.useGame.getState()
-		local h = if tab == "story" then storyTab(ctx, list, st) elseif tab == "event" then eventTab(ctx, list, st) else tasksTab(ctx, list, st, tab)
+		local h = if tab == "story" then storyTab(ctx, list, st) elseif tab == "event" then eventTab(ctx, list, st) elseif tab == "quests" then questsTab(ctx, list, show) else tasksTab(ctx, list, st, tab)
 		-- The sheet hugs its rows, as the web's panel, up to the screen's height.
 		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 70 + h + 18)
 		badges(st)
@@ -765,8 +894,15 @@ function Goals.open(ctx: any, want: string?): Instance
 	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 60), textSize = 18 })
 	show()
 	local conn = Remote.changed:Connect(show)
+	-- (The next step of a quest comes as an attribute, not with the town.)
+	local questConn = Players.LocalPlayer:GetAttributeChangedSignal("SideQuests"):Connect(function()
+		if tab == "quests" then
+			show()
+		end
+	end)
 	overlay.Destroying:Connect(function()
 		conn:Disconnect()
+		questConn:Disconnect()
 	end)
 	-- The countdowns (new tasks in, 🔒 wait, the event's end) keep moving while it's open.
 	task.spawn(function()

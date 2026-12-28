@@ -20,6 +20,7 @@ local data = require(Game.data) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
 local Kit = require(script.Parent.StarKit)
+local ArcadeKit = require(script.Parent.Parent.ArcadeKit)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
 local CALL_MISS, CALL_SHOW, GUN_SLIP, PIT_BRAKE, PIT_COAST, PIT_JUMP, PIT_SPEED, PIT_START =
@@ -104,7 +105,8 @@ local function buildScenery(into: Instance, O: Vector3, rand: () -> number)
 	end
 
 	-- Grass all round, the pit lane from the garage apron to the wall, the apron.
-	box(120, 0.1, 80, 0, -0.05, 4, "#7cb85a", Enum.Material.Grass)
+	local green, turf = ArcadeKit.lawn("#7cb85a")
+	box(120, 0.1, 80, 0, -0.05, 4, "#" .. green:ToHex(), turf)
 	box(80, 0.1, WALL + 4.7, 0, -0.035, (WALL - 4.7) / 2, "#55595f", Enum.Material.Asphalt)
 	box(80, 0.1, 1.4, 0, -0.02, -4.7, "#cfd8dc", Enum.Material.Concrete)
 	paint(0, 2.75, 80, 0.12, "#fafafa")
@@ -137,7 +139,15 @@ local function buildScenery(into: Instance, O: Vector3, rand: () -> number)
 			for _, dx in { -2.4, -1.4 } do
 				Kit.part({ Size = Vector3.new(0.8 * S, 0.5 * S, 0.1), CFrame = at(x + dx, 1.9, z0 - 4.93), Color = hex("#4fc3f7"), Material = Enum.Material.Neon }, into)
 			end
+		else
+			-- (Seen under the half shutter: the other teams' kit, never a bare room.)
+			Kit.toolChest(into, O, x + (if i % 2 == 0 then 1.9 else -1.7), z0 - 4.4, bg)
+			Kit.tyreStack(into, O, x + (if i % 2 == 0 then -1.8 else 1.7), z0 - 4.3, 3 + i % 2, if i % 3 == 0 then "#ffd54f" else "#fafafa")
+			Kit.tyreStack(into, O, x + (if i % 2 == 0 then -1.1 else 1.05), z0 - 4.1, 2, if i % 3 == 0 then "#ffd54f" else "#fafafa")
+			paint(x, z0 - 2.2, 2.6, 0.1, "#fafafa")
 		end
+		-- A strip light along the bay's ceiling.
+		Kit.part({ Size = Vector3.new((BAY - 2) * S, 0.2, 0.25 * S), CFrame = at(x, 3.3, z0 - 3), Color = hex("#fff6df"), Material = Enum.Material.Neon }, into)
 		-- The shutter: rolled up when open, else down to just above head height.
 		box(BAY - 0.5, if open then 0.4 else 1.9, 0.08, x, if open then 3.2 else 2.25, z0 - 0.05, "#d0d4d8", Enum.Material.DiamondPlate)
 		box(0.5, 3.4, 5.2, x - BAY / 2, 1.7, z0 - 2.5, "#eceff1", Enum.Material.Concrete)

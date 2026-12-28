@@ -124,6 +124,12 @@ end
 -- found once: nobody sees them until a race starts or they go searching, so a new server doesn't
 -- hold its first players up for them (Builder.loadVenues).
 local venuePacks: { [number]: boolean }? = nil
+-- The sculpted race scenery's own packs, which nothing in the game shows yet (client/DragStrip and
+-- client/KartWorld draw the plain ones): no server spends time or memory loading them.
+local heldPacks: { [number]: boolean } = {}
+local function held(name: string): boolean
+	return string.sub(name, 1, 10) == "race:kart-" or string.sub(name, 1, 11) == "race:scene-"
+end
 local function venueOnly(): { [number]: boolean }
 	if venuePacks then
 		return venuePacks
@@ -149,6 +155,17 @@ local function venueOnly(): { [number]: boolean }
 	assetsOf(Catalog.MODELS, set, true)
 	for asset in elsewhere do
 		set[asset] = nil
+	end
+	local shown: { [string]: { any } }, waiting: { [string]: { any } } = {}, {}
+	for name, parts in RaceScenery.MODELS do
+		(if held(name) then waiting else shown)[name] = parts
+	end
+	local used: { [number]: boolean } = {}
+	assetsOf(shown, used)
+	assetsOf(Catalog.MODELS, used, true)
+	assetsOf(waiting, heldPacks)
+	for asset in used do
+		heldPacks[asset] = nil
 	end
 	venuePacks = set
 	return set
@@ -273,7 +290,7 @@ end
 function Builder.loadVenues(timeout: number?)
 	local list = {}
 	for asset in venueOnly() do
-		if not packState[asset] then
+		if not packState[asset] and not heldPacks[asset] then
 			table.insert(list, asset)
 		end
 	end
@@ -609,6 +626,17 @@ local function wheelKeys(): { [string]: boolean }
 	-- along lines that Roblox's own coarser copies would pull apart into gaps.)
 	for name, parts in Catalog.MODELS do
 		if string.sub(name, 1, 5) == "dogs:" or string.sub(name, 1, 8) == "animals:" or string.sub(name, 1, 8) == "nuggets:" or string.sub(name, 1, 9) == "motor:car" then
+			for _, p in parts do
+				if p[1] == "m" then
+					set[p[13]] = true
+				end
+			end
+		end
+	end
+	-- (And the bare winter trees: a coarser copy of a thin twig is a stray splinter in the air. The far
+	-- ones have their own simple mesh, so full detail is cheap: tools/models/props/nature.mjs.)
+	for name, parts in Catalog.MODELS do
+		if string.sub(name, 1, 11) == "nature:tree" or string.sub(name, 1, 10) == "nature:far" then
 			for _, p in parts do
 				if p[1] == "m" then
 					set[p[13]] = true
@@ -959,6 +987,8 @@ local function addText(part: BasePart, text: { text: string, fg: string, bg: str
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
 	pad.Parent = label
+	local SignText = require(script.Parent.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = part
 end

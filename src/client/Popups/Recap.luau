@@ -23,15 +23,11 @@ local Recap = {}
 local W = 360
 local H2 = Color3.fromHex("#e65100")
 
--- The words under the stats: the title then and now, and the tiers won.
+-- The words under the stats: the title then and now (the tiers won go on a line of their own).
 function Recap.repLine(r: any): string
 	local from = reputation.REP_TITLES[(r.repFrom or 0) + 1] or reputation.REP_TITLES[1]
 	local to = reputation.REP_TITLES[(r.repTo or 0) + 1] or from
-	local line = if (r.repTo or 0) > (r.repFrom or 0) then `Title: {from.icon} {from.name} → <b>{to.icon} {to.name}</b>` else `Title: <b>{to.icon} {to.name}</b>`
-	if (r.tiers or 0) > 0 then
-		line ..= `   {r.tiers} season tier{if r.tiers > 1 then "s" else ""} won`
-	end
-	return line
+	return if (r.repTo or 0) > (r.repFrom or 0) then `Title: {from.icon} {from.name} → <b>{to.icon} {to.name}</b>` else `Title: <b>{to.icon} {to.name}</b>`
 end
 
 -- The six stats, as the web's grid.
@@ -49,7 +45,7 @@ end
 local function share(ctx: any, r: any)
 	local ok = pcall(function()
 		local opts = Instance.new("ExperienceInviteOptions")
-		opts.PromptMessage = `My Cartopia {r.name}: {r.races} races   {r.wins} wins   +{r.trophies} trophies   {r.stars} stars`
+		opts.PromptMessage = `My Cartopia {r.name}: {r.races} races, {r.wins} wins, +{r.trophies} trophies, {r.stars} stars`
 		SocialService:PromptGameInvite(Players.LocalPlayer, opts)
 	end)
 	if not ok then
@@ -89,7 +85,12 @@ function Recap.show(ctx: any, r: any, close: () -> ())
 		Ui.text({ Text = st[2], Body = true, Weight = "heavy", TextSize = 11, TextColor3 = Color3.fromHex("#607d8b"), Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 14), Parent = cell })
 	end
 	y += cellH * 2 + gap + 10
-	Ui.text({ Name = "Rep", Text = Recap.repLine(r), RichText = true, Body = true, TextSize = 13, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, 36), Parent = face })
+	local tiers = r.tiers or 0
+	local repH = if tiers > 0 then 18 else 36
+	Ui.text({ Name = "Rep", Text = Recap.repLine(r), RichText = true, Body = true, TextSize = 13, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, repH), Parent = face })
+	if tiers > 0 then
+		Ui.text({ Name = "Tiers", Text = `{tiers} season tier{if tiers > 1 then "s" else ""} won`, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.INK, Position = UDim2.fromOffset(22, y + 18), Size = UDim2.new(1, -44, 0, 18), Parent = face })
+	end
 	y += 36 + 8
 	-- Share (the blue .alt) and the way on, side by side (.prize .row), as wide as the stats above
 	-- with a clear gap between their outlines.

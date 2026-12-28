@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Chase = require(Shared:WaitForChild("Chase")) :: any
 local Heists = require(Shared:WaitForChild("Heists")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets")) :: any
@@ -809,6 +810,8 @@ local function buildHeli(): any
 		t.TextScaled = true
 		t.Text = "POLICE"
 		t.TextColor3 = Color3.fromHex(NAVY)
+		SignText.sides(t)
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = g
 	end
 	local rotor = part("Rotor", Vector3.new(36, 0.25, 1.4), root * CFrame.new(0, 5.4, 0.4), DARK, Enum.Material.Metal, m)

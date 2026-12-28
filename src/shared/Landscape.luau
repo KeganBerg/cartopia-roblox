@@ -945,10 +945,13 @@ local buckets: { [number]: { { number } } } = {}
 local function key(cx: number, cz: number): number
 	return (cx + 1000) * 4096 + (cz + 1000)
 end
+local mixed: { [number]: boolean } = {} -- the cells that more than one road reaches
+local roadCount = 0
 local function bucket(road: { { number } }, kind: number)
+	roadCount += 1
 	for i = 1, #road - 1 do
 		local a, b = road[i], road[i + 1]
-		local seg = { a[1], a[2], a[3], b[1], b[2], b[3], kind }
+		local seg = { a[1], a[2], a[3], b[1], b[2], b[3], kind, roadCount }
 		local reachOut = BED + 260 -- the widest a road's embankment blends out
 		local x0, x1 = math.floor((math.min(a[1], b[1]) - reachOut) / CELL), math.floor((math.max(a[1], b[1]) + reachOut) / CELL)
 		local z0, z1 = math.floor((math.min(a[2], b[2]) - reachOut) / CELL), math.floor((math.max(a[2], b[2]) + reachOut) / CELL)
@@ -959,6 +962,8 @@ local function bucket(road: { { number } }, kind: number)
 				if not list then
 					list = {}
 					buckets[k] = list
+				elseif list[1][8] ~= roadCount then
+					mixed[k] = true
 				end
 				table.insert(list, seg)
 			end
@@ -981,12 +986,21 @@ end
 -- The nearest road to (x, z): how far its middle is, its top there (or huge, nil far away), and
 -- which kind of road (Landscape.OLD for the Old Velora Road, Landscape.SUNDOWN for the Sundown
 -- Gap road, else 0).
+-- Where two roads meet, each has its own slope, so a few studs off the junction their tops differ:
+-- taking just the nearest one's left a ledge up to 1.7 studs high right across the asphalt (Kegan,
+-- 2026-12-28: "Polish cross POI roads ... for blockages or bugs"). There the top eases from the one
+-- road's to the other's over JOIN_EASE studs instead.
+local JOIN_EASE = 26
+local JOIN_NEAR = BED + 40 -- (the easing fades out from BED + 8 to here: past it there's no road bed to ease)
+local joinD: { [number]: number } = {} -- (each other road's distance and top, kept between calls)
+local joinTop: { [number]: number } = {}
 function Landscape.road(x: number, z: number): (number, number?, number)
-	local list = buckets[key(math.floor(x / CELL), math.floor(z / CELL))]
+	local cell = key(math.floor(x / CELL), math.floor(z / CELL))
+	local list = buckets[cell]
 	if not list then
 		return math.huge, nil, 0
 	end
-	local bestD, bestTop, bestKind = math.huge, nil, 0
+	local bestD, bestTop, bestKind, bestRoad = math.huge, nil :: number?, 0, 0
 	-- (Over the Hollow Peak Tunnel its road is under the mountain, not on it.)
 	local over: boolean? = nil
 	for _, s in list do
@@ -1004,8 +1018,34 @@ function Landscape.road(x: number, z: number): (number, number?, number)
 		local px, pz = s[1] + dx * t - x, s[2] + dz * t - z
 		local d = math.sqrt(px * px + pz * pz)
 		if d < bestD then
-			bestD, bestTop, bestKind = d, s[3] + (s[6] - s[3]) * t, s[7]
+			bestD, bestTop, bestKind, bestRoad = d, s[3] + (s[6] - s[3]) * t, s[7], s[8]
 		end
+	end
+	if mixed[cell] and bestTop and bestD < JOIN_NEAR then
+		table.clear(joinD)
+		local reach = bestD + JOIN_EASE
+		for _, s in list do
+			local id = s[8]
+			if id == bestRoad or (s[7] == Landscape.OLD and over) then
+				continue
+			end
+			local dx, dz = s[4] - s[1], s[5] - s[2]
+			local len2 = dx * dx + dz * dz
+			local t = if len2 > 0 then math.clamp(((x - s[1]) * dx + (z - s[2]) * dz) / len2, 0, 1) else 0
+			local px, pz = s[1] + dx * t - x, s[2] + dz * t - z
+			local d = math.sqrt(px * px + pz * pz)
+			if d < reach and d < (joinD[id] or math.huge) then
+				joinD[id], joinTop[id] = d, s[3] + (s[6] - s[3]) * t
+			end
+		end
+		local sum, weight = bestTop, 1
+		local fade = 1 - smooth(BED + 8, JOIN_NEAR, bestD)
+		for id, d in joinD do
+			local w = (1 - (d - bestD) / JOIN_EASE) ^ 2 * fade
+			sum += joinTop[id] * w
+			weight += w
+		end
+		bestTop = sum / weight
 	end
 	return bestD, bestTop, bestKind
 end
@@ -1461,6 +1501,8 @@ do
 	PARK.track[2] = z
 end
 Landscape.PARK_TRACK_HALF = 6
+local PARK_TRACK_BED = 9 -- level this far each side of its middle
+local PARK_TRACK_FROM = 20.6 -- the Country Loop's height where it leaves
 
 -- Grimsworth Manor, the haunted mansion (shared/Mansion builds it): a level pad cut into the top
 -- of the big hill in the west hills, a rounded square half studs across each way (its corners
@@ -1810,6 +1852,18 @@ function Landscape.sample(x: number, z: number): Sample
 			h = lerp(pk.y, h, smooth(0, pk.ease, pd))
 		end
 	end
+	-- Its track, an even climb from the Country Loop to the gate (the hidden valley's floor dips on
+	-- the way, and rose to the park's level in one steep bank a car had to scramble up).
+	local td = Landscape.parkTrack(x, z)
+	if td < 80 and z < pk.track[4] then
+		local t0, t1 = pk.track[2], pk.track[4]
+		local ttop = lerp(PARK_TRACK_FROM, pk.y, smooth(BED, t1 - t0 - 20, z - t0))
+		local blend = 14 + math.abs(h - ttop) * 1.6
+		if td < PARK_TRACK_BED + blend then
+			local keep = if top then smooth(BED, BED + 30, d) else 1
+			h = lerp(h, lerp(ttop, h, smooth(PARK_TRACK_BED, PARK_TRACK_BED + blend, td)), keep)
+		end
+	end
 	-- Grimsworth Manor's level pad on its hilltop, and its carriage drive up the hill (cut into the
 	-- slope, banked between the hairpins).
 	local mp = Landscape.manorPad(x, z)
@@ -1854,6 +1908,7 @@ export type Camp = { kind: string, name: string, x: number, z: number, y: number
 local CAMPS: { Camp } = {}
 Landscape.CAMPS = CAMPS
 Landscape.CAMP_W, Landscape.CAMP_D, Landscape.CAMP_BACK = 100, 110, 60
+local CAMP_YARD_GAP = 16 -- a camp's track keeps this far from a farm's yard (its fences stand on the edge)
 -- The camp whose pad is nearest (x, z): how far outside its pad (0 on it), and the camp; huge,
 -- nil far from all.
 function Landscape.camp(x: number, z: number): (number, Camp?)
@@ -1870,6 +1925,17 @@ function Landscape.camp(x: number, z: number): (number, Camp?)
 		end
 	end
 	return best, bestC
+end
+
+-- Whether a camp's track straight from (x0, z0) to (x1, z1) keeps out of every farm's yard.
+local function clearOfYards(x0: number, z0: number, x1: number, z1: number): boolean
+	local n = math.ceil(math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2) / 8)
+	for k = 0, n do
+		if Landscape.yard(x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n) < CAMP_YARD_GAP then
+			return false
+		end
+	end
+	return true
 end
 
 do
@@ -1893,12 +1959,13 @@ do
 		local x, z = ex - ox * back, ez - oz * back
 		local y = Landscape.sample(x, z).h
 		local camp: Camp = { kind = c[1], name = c[2], x = x, z = z, y = y, ax = oz, az = -ox, ox = ox, oz = oz, seed = 700 + i }
-		-- The track: from the nearest point of the Farm Loop to the pad's front.
+		-- The track: from the nearest point of the Farm Loop to the pad's front whose way there keeps
+		-- out of every farm's yard.
 		local fx, fz = x - ox * Landscape.CAMP_D / 2, z - oz * Landscape.CAMP_D / 2
 		local best, bestD = nil, math.huge
 		for _, q in ROADS[Landscape.FARM_ROAD] do
 			local d = (q[1] - fx) ^ 2 + (q[2] - fz) ^ 2
-			if d < bestD then
+			if d < bestD and clearOfYards(q[1], q[2], fx, fz) then
 				best, bestD = q, d
 			end
 		end

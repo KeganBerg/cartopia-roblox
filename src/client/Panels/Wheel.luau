@@ -739,6 +739,7 @@ function Wheel.open(ctx: any): Instance
 		local d = dock
 		reserve = if d == nil then 0 elseif wide then d.Size.X.Offset + 16 + 8 else d.Size.Y.Offset + 10 + 8
 		cam.CFrame = (shop.camera(vp, reserve))
+		shop.placeSign(cam.CFrame)
 		placePrize(false)
 	end
 	layout()
@@ -748,6 +749,8 @@ function Wheel.open(ctx: any): Instance
 	-- camera stays put (the town camera is paused, and nothing else may move it).
 	RunService:BindToRenderStep(SCENE_STEP, Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		shop.step(math.min(dt, 0.05))
+		-- (The view's width too: the fit is worked out for it, and a wider one draws the wheel small.)
+		cam.FieldOfView = WheelShop.FOV
 		cam.CFrame = (shop.camera(cam.ViewportSize, reserve))
 	end)
 

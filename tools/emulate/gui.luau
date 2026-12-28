@@ -73,6 +73,9 @@ end
 
 local function charWidth(ch, face)
 	local cp = utf8.codepoint(ch)
+	if cp == 0xA0 then
+		ch = " " -- (a no-break space: client/FuelPic)
+	end
 	if cp == 0xFE0F or cp == 0x200D or (cp >= 0x1F3FB and cp <= 0x1F3FF) then
 		return 0
 	end
@@ -118,9 +121,14 @@ local function padOf(g)
 	return pad.PaddingLeft.Offset, pad.PaddingRight.Offset, pad.PaddingTop.Offset, pad.PaddingBottom.Offset
 end
 
--- A part as render.mjs draws it: shape, place (CFrame components), size and look.
+-- A part as render.mjs draws it: shape, place (CFrame components), size and look. Road paint is
+-- drawn as it lies near the camera (client/FlatPaint), or as built, as from far off, with _G.emuFar.
 function Gui.partOf(d)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
+	local sink = if _G.emuFar then nil else d:GetAttribute("Sink")
+	if sink then
+		x, y, z = x - r01 * sink, y - r11 * sink, z - r21 * sink
+	end
 	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:IsA("CornerWedgePart") then "CornerWedge" elseif d:FindFirstChildOfClass("SpecialMesh") then (if d:FindFirstChildOfClass("SpecialMesh").MeshType.Name == "Head" then "head" else "ellipsoid") elseif d:IsA("TrussPart") then "Block" else enumName(d.Shape)
 	local surface = d:FindFirstChildOfClass("SurfaceGui")
 	if surface and surface.Enabled == false then
@@ -428,6 +436,15 @@ local function node(g, r)
 			local info = { s.Thickness, hex(s.Color), s.Transparency }
 			if enumName(s.ApplyStrokeMode) == "Border" then
 				n.stroke = info
+				-- An outline cut or faded by its own UIGradient (client/Arc's rings).
+				local g2 = child(s, "UIGradient")
+				if g2 and g2.Enabled then
+					local ts = {}
+					for i, k in g2.Transparency.Keypoints do
+						ts[i] = { k.Time, k.Value }
+					end
+					info[4] = { rot = g2.Rotation, ts = ts }
+				end
 			else
 				n.textStroke = info
 			end
@@ -453,6 +470,11 @@ local function node(g, r)
 		if g.TextScaled then
 			n.scaled = true
 			local lim = child(g, "UITextSizeConstraint")
+			-- (A shadowed label's letters share its limit: client/Ui.luau does it on ChildAdded,
+			-- which Lune never fires.)
+			if not lim and g.Name == "Face" and g.Parent and g.Parent:IsA("TextLabel") then
+				lim = child(g.Parent, "UITextSizeConstraint")
+			end
 			if lim then
 				n.textMax, n.textMin = lim.MaxTextSize, lim.MinTextSize
 			end
@@ -697,7 +719,7 @@ local function layout(g, r, barW)
 			c.textMax = c.textMax and c.textMax * s
 			c.textMin = c.textMin and c.textMin * s
 			c.corner = c.corner and c.corner * s
-			c.stroke = c.stroke and { c.stroke[1] * s, c.stroke[2], c.stroke[3] }
+			c.stroke = c.stroke and { c.stroke[1] * s, c.stroke[2], c.stroke[3], c.stroke[4] }
 			c.textStroke = c.textStroke and { c.textStroke[1] * s, c.textStroke[2], c.textStroke[3] }
 			for _, cc in c.children do
 				shrink(cc)

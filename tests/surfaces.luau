@@ -20,6 +20,7 @@ return function(test)
 		assert(Surfaces.variant("Grass", "Ball") == "SurfLeaves" and Surfaces.variant("Grass", "Egg") == "SurfLeaves")
 		assert(Surfaces.variant("Grass", "Block") == nil, "a lawn covered in leaves")
 		assert(Surfaces.variant("Glass", "Block") == nil and Surfaces.variant("Neon", "Block") == nil)
+		assert(Surfaces.variant(nil, "Block", "Ledge") == "SurfTrim" and Surfaces.variant("SmoothPlastic", "Block", "Core") == nil)
 		local part = { MaterialVariant = "" }
 		Surfaces.wear(part, nil, "Block")
 		assert(part.MaterialVariant == "")

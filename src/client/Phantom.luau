@@ -21,6 +21,7 @@ local Ph = require(Shared:WaitForChild("Phantom")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Lantern = require(Shared:WaitForChild("Lantern")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -221,11 +222,13 @@ local function hideGhost()
 	end
 end
 
-local function placeGhost(x: number, y: number, z: number, dx: number, dz: number)
+local function placeGhost(x: number, y: number, z: number, dx: number, dz: number, dt: number?)
 	local g = getGhost()
 	if g then
 		ghostSeen = true
-		g:PivotTo(carCf(x, y, z, dx, dz))
+		local at = carCf(x, y, z, dx, dz)
+		g:PivotTo(at)
+		Wheels.roll(g, nil, at, dt or 0)
 	end
 end
 
@@ -576,7 +579,7 @@ function Phantom.start()
 				hideGhost()
 			else
 				local x, y, z, dx, dz = Ph.at(rc.k, t)
-				placeGhost(x, y, z, dx, dz)
+				placeGhost(x, y, z, dx, dz, dt)
 			end
 			setPrompt(false)
 			showBox(false)
@@ -595,7 +598,7 @@ function Phantom.start()
 				local x, y, z = Ph.hw(v, f.lane)
 				local ax, az = Ph.AHEAD[1], Ph.AHEAD[2]
 				local s = if f.to > f.from then -1 else 1
-				placeGhost(x, y, z, ax * s, az * s)
+				placeGhost(x, y, z, ax * s, az * s, dt)
 			end
 			return
 		end

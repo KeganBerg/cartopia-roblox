@@ -24,6 +24,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local A = require(Shared:WaitForChild("Arena")) :: any
 local Sim = require(Shared:WaitForChild("HoopsSim")) :: any
 local League = require(Shared:WaitForChild("HoopsLeague")) :: any
@@ -171,6 +172,7 @@ local function numberPlate(fig: any, num: string, color: Color3, back: boolean)
 	l.TextScaled = true
 	l.FontFace = FONT
 	l.TextColor3 = color
+	SignText.mark(l)
 	l.Parent = g
 	g.Parent = p
 	table.insert(fig.bits, { part = p, bone = 2, off = CFrame.new(0, 0.2 * K, (if back then -1 else 1) * (TownLife.CHEST_D / 2 + 0.004) * K), near = true })
@@ -1088,6 +1090,7 @@ local function label(parent: Instance, name: string, pos: UDim2, size: UDim2, fo
 	l.FontFace = font or FONT
 	l.TextColor3 = color or WHITE
 	l.TextXAlignment = align or Enum.TextXAlignment.Center
+	SignText.mark(l)
 	l.Parent = parent
 	return l
 end

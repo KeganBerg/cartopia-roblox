@@ -126,7 +126,7 @@ local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
 	Ui.text({ Text = string.upper(race.name), TextSize = 22, Size = UDim2.fromScale(1, 1), Stroke = 2, Parent = band })
 	-- The medal (or an empty one) and the time beside it.
 	local medal = e.medal
-	IslandRace.medal(face, medal, 96, UDim2.fromOffset(40, 70), Vector2.new(0, 0))
+	local won = IslandRace.medal(face, medal, 96, UDim2.fromOffset(40, 70), Vector2.new(0, 0))
 	local headColor = if medal then Color3.fromHex(Races.MEDAL_COLOR[medal]) else Ui.WHITE
 	Ui.text({
 		Name = "Head",
@@ -227,6 +227,7 @@ local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
 		})
 	end
 	Kit.buttons(face, H - 74, buttons, 48)
+	;(require(script.Parent.Parent.WinScreen) :: any).reveal(face, { head = { won } })
 	task.delay(20, function()
 		if not Kit.closing(overlay) then
 			close()

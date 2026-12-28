@@ -15,6 +15,14 @@
 -- finish). toWorld turns them into world x, z. Plain numbers so plain Luau (tests) can read the
 -- layout; colours and parts are made only in build.
 
+-- (Roblox's `game`, looked up so plain Luau (the tests) can load this too.)
+local FlatPaint = (function(): any
+	local env = (getfenv(1) :: any)
+	return if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+		else (require :: any)("./FlatPaint")
+end)()
+
 local Dragway = {}
 
 Dragway.NAME = "Cartopia Dragway"
@@ -446,7 +454,12 @@ function Dragway.build(parent: Instance): Model
 		if u1 - u0 < 0.05 or s1 - s0 < 0.05 or y1 - y0 < 0.01 then
 			return nil
 		end
-		return part(into, name, Vector3.new(u1 - u0, y1 - y0, s1 - s0), at((u0 + u1) / 2, (y0 + y1) / 2, (s0 + s1) / 2), color, opts)
+		local made = part(into, name, Vector3.new(u1 - u0, y1 - y0, s1 - s0), at((u0 + u1) / 2, (y0 + y1) / 2, (s0 + s1) / 2), color, opts)
+		-- (Paint: on the ground, a hair thick. Flush with it up close.)
+		if y0 == 0 and y1 <= 0.13 and opts and opts.CanCollide == false then
+			FlatPaint.mark(made, y1, y1 / 3)
+		end
+		return made
 	end
 	local function sign(board: BasePart, face: Enum.NormalId, text: string, canvas: Vector2, colour: Color3?, stroke: boolean?)
 		local gui = Instance.new("SurfaceGui")
@@ -507,11 +520,17 @@ function Dragway.build(parent: Instance): Model
 	local function paint(name: string, u0: number, u1: number, s0: number, s1: number, colour: Color3)
 		slab(strip, name, u0, u1, s0, s1, 0, P, colour, { CanCollide = false, CanQuery = false })
 	end
-	-- The middle line and the lanes' outer lines, the full length.
-	paint("MiddleLine", -0.4, 0.4, S.BURNOUT.s1, S.SHUTDOWN, WHITE)
-	for _, side in { -1, 1 } do
-		paint("EdgeLine", side * S.HALF - 0.4, side * S.HALF + 0.4, S.STAGE.s0 + 4, S.SHUTDOWN, WHITE)
+	-- The middle line and the lanes' outer lines, the full length (broken where the finish and
+	-- shutdown lines cross them: two colours at one height flicker).
+	local RED0, RED1 = S.TURNOFF.s1 + 4, S.TURNOFF.s1 + 5.5
+	local function long(name: string, u: number, from: number)
+		for _, run in { { from, S.LENGTH - 2 }, { S.LENGTH + 2, RED0 }, { RED1, S.SHUTDOWN } } do
+			paint(name, u - 0.4, u + 0.4, run[1], run[2], WHITE)
+		end
 	end
+	long("MiddleLine", 0, S.BURNOUT.s1)
+	long("EdgeLine", -S.HALF, S.STAGE.s0 + 4)
+	long("EdgeLine", S.HALF, S.STAGE.s0 + 4)
 	-- The start line (white), the finish line (chequered) and the shutdown line (red).
 	paint("StartLine", -S.HALF, S.HALF, -0.6, 0.6, WHITE)
 	do
@@ -522,7 +541,7 @@ function Dragway.build(parent: Instance): Model
 			end
 		end
 	end
-	paint("ShutdownLine", -S.HALF, S.HALF, S.TURNOFF.s1 + 4, S.TURNOFF.s1 + 5.5, RED)
+	paint("ShutdownLine", -S.HALF, S.HALF, RED0, RED1, RED)
 	-- Each lane's stopping box: a yellow outline just behind the line.
 	for _, lane in { 1, -1 } do
 		local u = lane * S.LANE
@@ -782,7 +801,7 @@ function Dragway.build(parent: Instance): Model
 		for s = 120, S.TURNOFF.s0 - 80, 160 do
 			slab(ret, "ReturnArrow", ru - 0.6, ru + 0.6, s, s + 12, 0, P, WHITE, { CanCollide = false, CanQuery = false })
 			for _, k in { -1, 1 } do
-				part(ret, "ReturnArrowHead", Vector3.new(0.9, P, 6), at(ru + k * 1.8, P / 2, s + 1.6, k * 0.65), WHITE, { CanCollide = false, CanQuery = false })
+				FlatPaint.mark(part(ret, "ReturnArrowHead", Vector3.new(0.9, P, 6), at(ru + k * 1.8, P / 2, s + 1.6, k * 0.65), WHITE, { CanCollide = false, CanQuery = false }), P, P / 3)
 			end
 		end
 		-- A low kerb between the return road and the fan zone.
@@ -1165,7 +1184,7 @@ function Dragway.build(parent: Instance): Model
 				slab(pits, "PitLine", ua, ub, s - 27, s - 26.4, 0, P, WHITE, { CanCollide = false, CanQuery = false })
 				slab(pits, "PitLine", ua, ub, s + 26.4, s + 27, 0, P, WHITE, { CanCollide = false, CanQuery = false })
 				local ue = if row > 0 then ua else ub - 0.6
-				slab(pits, "PitLine", ue, ue + 0.6, s - 27, s + 27, 0, P, colour, { CanCollide = false, CanQuery = false })
+				slab(pits, "PitLine", ue, ue + 0.6, s - 26.4, s + 26.4, 0, P, colour, { CanCollide = false, CanQuery = false })
 			end
 			-- The canopy over the pit, between the transporter and the lane.
 			local cu0, cu1 = mu + row * S.CANOPY[1], mu + row * S.CANOPY[2]

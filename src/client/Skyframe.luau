@@ -25,6 +25,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Sky = require(Shared:WaitForChild("Skyframe")) :: any
 local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
 local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
@@ -150,6 +151,7 @@ local function make(p: any): BasePart
 		label.TextWrapped = true
 		label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 		label.FontFace = Font.fromEnum((FONTS :: any)[p.font or ""] or Enum.Font.LuckiestGuy)
+		SignText.mark(label)
 		label.Parent = gui
 		gui.Parent = part
 	end

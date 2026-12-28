@@ -320,9 +320,9 @@ local function crossing(lines: { number }, i: number, j: number, winter: boolean
 		for k = -1.5, 1.5 do
 			local across = k * 6.4
 			if dir[1] ~= 0 then
-				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * along, y = lift, v = across, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near" })
+				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * along, y = lift, v = across, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near", proud = 0.25 })
 			else
-				table.insert(out, { n = "Zebra", s = "Block", u = across, y = lift, v = dir[2] * along, w = 3.4, h = 0.2, d = 6, c = paint, lod = "near" })
+				table.insert(out, { n = "Zebra", s = "Block", u = across, y = lift, v = dir[2] * along, w = 3.4, h = 0.2, d = 6, c = paint, lod = "near", proud = 0.25 })
 			end
 		end
 	end
@@ -331,12 +331,12 @@ local function crossing(lines: { number }, i: number, j: number, winter: boolean
 	local run = gap - 2 * (KERB + 8)
 	if i > 1 then
 		for _, off in { -0.5, 0.5 } do
-			table.insert(out, { n = "Centre", s = "Block", u = gap / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = if winter then "#e8d48a" else "#fbc02d", lod = "near" })
+			table.insert(out, { n = "Centre", s = "Block", u = gap / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = if winter then "#e8d48a" else "#fbc02d", lod = "near", proud = 0.25 })
 		end
 	end
 	if j > 1 then
 		for _, off in { -0.5, 0.5 } do
-			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = gap / 2, w = 0.4, h = 0.2, d = run, c = if winter then "#e8d48a" else "#fbc02d", lod = "near" })
+			table.insert(out, { n = "Centre", s = "Block", u = off, y = lift, v = gap / 2, w = 0.4, h = 0.2, d = run, c = if winter then "#e8d48a" else "#fbc02d", lod = "near", proud = 0.25 })
 		end
 	end
 	-- Traffic lights on two opposite corners, inside the grid.

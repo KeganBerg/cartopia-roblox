@@ -603,6 +603,34 @@ local function rng(seed: number): () -> number
 	end
 end
 
+local SKINS = { hex("#f1c9a5"), hex("#e0ac7e"), hex("#b97f52"), hex("#8a5636"), hex("#5d3a26") }
+local HAIRS = { hex("#2a1d16"), hex("#5a3a22"), hex("#1c1c22"), hex("#c79a4b"), hex("#8b2f1f") }
+
+-- A fan in their seat (`at`: the seat's top, facing -z): lap and legs, shirt, head under hair or a
+-- cap, and arms, up in the air for one in three.
+local function fan(c: Ctx, into: Instance, at: CFrame, rand: () -> number)
+	local shirt = Color3.fromHSV(rand(), 0.6, 0.88)
+	local skin = SKINS[1 + math.floor(rand() * #SKINS * 0.999)]
+	local jeans = if rand() < 0.5 then hex("#2f4468") else hex("#33363d")
+	local lean = at * CFrame.Angles(math.rad(-4 + rand() * 8), math.rad(-14 + rand() * 28), 0)
+	part(c, into, "FanLegs", Vector3.new(1.5, 0.7, 1.9), at * CFrame.new(0, 0.35, -0.55), jeans)
+	part(c, into, "Fan", Vector3.new(1.6, 1.9, 0.9), lean * CFrame.new(0, 1.55, 0.1), shirt)
+	part(c, into, "FanHead", Vector3.new(1.05, 1.1, 1.05), lean * CFrame.new(0, 3.1, 0.1), skin, { Shape = Enum.PartType.Ball })
+	if rand() < 0.35 then
+		part(c, into, "FanCap", Vector3.new(1.1, 0.42, 1.55), lean * CFrame.new(0, 3.52, -0.12), if rand() < 0.5 then c.look.accent else c.look.kerbA)
+	else
+		part(c, into, "FanHair", Vector3.new(1.18, 0.75, 1.18), lean * CFrame.new(0, 3.4, 0.24), HAIRS[1 + math.floor(rand() * #HAIRS * 0.999)], { Shape = Enum.PartType.Ball })
+	end
+	local cheer = rand() < 0.34
+	for _, s in { -1, 1 } do
+		if cheer then
+			part(c, into, "FanArm", Vector3.new(0.45, 1.8, 0.45), lean * CFrame.new(s * 1.05, 3.1, 0) * CFrame.Angles(0, 0, s * math.rad(-14)), skin)
+		else
+			part(c, into, "FanArm", Vector3.new(0.45, 0.5, 1.5), lean * CFrame.new(s * 0.98, 1.35, -0.45), skin)
+		end
+	end
+end
+
 -- A grandstand on its square, facing the way the piece points.
 local function standDress(c: Ctx, into: Instance, p: any)
 	local look = c.look
@@ -621,9 +649,7 @@ local function standDress(c: Ctx, into: Instance, p: any)
 			local seatCol = if (row + math.floor(s / 4)) % 2 == 0 then look.accent2 else look.kerbA
 			part(c, m, "Seat", Vector3.new(W0 / seats - 0.8, 1, 2), f * CFrame.new(xx, yy + 0.5, zz + 0.8), seatCol)
 			if rand() < 0.55 then
-				local shirt = Color3.fromHSV(rand(), 0.55, 0.9)
-				part(c, m, "Fan", Vector3.new(2, 2.6, 1.6), f * CFrame.new(xx, yy + 2.2, zz + 0.6), shirt)
-				part(c, m, "FanHead", Vector3.new(1.5, 1.5, 1.5), f * CFrame.new(xx, yy + 4.2, zz + 0.6), hex("#f1c9a5"), { Shape = Enum.PartType.Ball })
+				fan(c, m, f * CFrame.new(xx, yy + 1, zz + 0.6), rand)
 			end
 		end
 	end

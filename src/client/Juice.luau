@@ -586,11 +586,10 @@ end
 -- ── In the world ───────────────────────────────────────────────────────────────────────────────
 
 local SPARKLE_TEX = "rbxasset://textures/particles/sparkles_main.dds"
-local RING_TEX = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 
 export type WorldOpts = { color: Color3?, big: boolean?, size: number? }
 
--- A burst of gold sparkles and a flat shockwave ring at a spot in the world (a building that just
+-- A burst of gold sparkles at a spot in the world (a building that just
 -- paid, the player's car). size: how wide, in studs (default 14, the town's buildings).
 function Juice.world(at: Vector3, opts: WorldOpts?)
 	local o = opts or {}
@@ -627,24 +626,10 @@ function Juice.world(at: Vector3, opts: WorldOpts?)
 	spark.RotSpeed = NumberRange.new(-180, 180)
 	spark.Rate = 0
 	spark.Parent = part
-	local ring = Instance.new("ParticleEmitter")
-	ring.Texture = RING_TEX
-	ring.Color = ColorSequence.new(color)
-	ring.LightEmission = 1
-	ring.LightInfluence = 0
-	ring.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
-	ring.EmissionDirection = Enum.NormalId.Top
-	ring.Speed = NumberRange.new(0.01)
-	ring.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.3), NumberSequenceKeypoint.new(1, size * 1.6) })
-	ring.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	ring.Lifetime = NumberRange.new(0.45)
-	ring.Rate = 0
-	ring.Parent = part
 	part.Parent = workspace
 	-- (An effect never stops the game: anything wrong here is only a missing sparkle.)
 	pcall(function()
 		spark:Emit(math.max(4, math.floor((if o.big then 34 else 18) * k)))
-		ring:Emit(1)
 	end)
 	if o.big then
 		task.delay(0.12, function()
