@@ -6,7 +6,6 @@
 --   SeaWave   the Terrain water's wave size
 --   SeaSpeed, SeaReflect, SeaClear  the water's wave speed, reflectance and transparency
 --   SeaColor  "#water #sea" : the water's colour and the open sea's
---   SeaBed    "#mid #deep" : the lagoon floor's two colours (Snow, Salt)
 -- and SEALOG prints every two seconds where they are, the sea's sheets and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -45,11 +44,6 @@ end
 workspace:GetAttributeChangedSignal("SeaColor"):Connect(function()
 	local a, b = string.match(workspace:GetAttribute("SeaColor"), "(#%x+) (#%x+)")
 	paint(a, b)
-end)
-workspace:GetAttributeChangedSignal("SeaBed"):Connect(function()
-	local a, b = string.match(workspace:GetAttribute("SeaBed"), "(#%x+) (#%x+)")
-	workspace.Terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex(a))
-	workspace.Terrain:SetMaterialColor(Enum.Material.Salt, Color3.fromHex(b))
 end)
 local frames, since = 0, os.clock()
 RunService.RenderStepped:Connect(function()

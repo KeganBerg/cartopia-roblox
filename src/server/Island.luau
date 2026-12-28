@@ -29,10 +29,6 @@ local SAMPLE = 2 -- the ground's shape is worked out every SAMPLE voxels and fil
 local SURFACE_LIFT = V / 2 -- (as server/Landscape: Roblox draws a column's top this much over its fill)
 local BUDGET = 0.006 -- seconds of each frame the background build may take
 
--- The sea floor's colours by height: Snow and Salt lie nowhere else on the island, and client/Island
--- colours them as sand under water while you're there.
-local BED = { mid = -3, deep = -6 }
-
 local MATERIALS: { [string]: Enum.Material } = {
 	Sand = Enum.Material.Sand,
 	Grass = Enum.Material.Grass,
@@ -128,18 +124,6 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 		for v = 1, CHUNK do
 			local h, floor, m = tops[u][v], floors[u][v], mats[u][v]
 			local WATER = waters[u][v]
-			local wet = h < WATER
-			if wet and WATER == Island.WATER and m == Enum.Material.Sand then
-				-- (Roblox tints its water no more in the deep than in the shallows, so the sand itself
-				-- turns from pale to turquoise on its way down, blending over a ragged edge.)
-				local x, z = x0 + u * V, z0 + v * V
-				local d = h + math.noise(x / 37, z / 37, 4.7) * 1.6 + math.noise(x / 11, z / 11, 9.1) * 0.7
-				if d < BED.deep then
-					m = Enum.Material.Salt
-				elseif d < BED.mid then
-					m = Enum.Material.Snow
-				end
-			end
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
