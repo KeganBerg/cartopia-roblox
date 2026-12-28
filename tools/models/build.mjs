@@ -21,7 +21,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
-import { polishBuilding } from './walk.mjs'
+import { chequer, polishBuilding, settleFaces } from './walk.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -716,11 +716,15 @@ export function convert(data) {
       }
     }
     if (model.kind === 'building') {
-      const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true))
+      const chequered = model.pieces.flatMap((piece, i) => (piece.look.tex === 'checkerTex' ? partsOf[i].map((k) => parts[k - 1]) : []))
+      const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true), model.id.startsWith('carwash') ? 3 : 0, chequered)
+      if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
       stats.moved += r.moved
       stats.windows += r.windows
       stats.settled += r.settled
-      if (process.env.WALK_LOG && (r.moved || r.windows)) console.log(`${name}: ${r.moved} moved, ${r.windows} windows`)
+      if (process.env.WALK_LOG && (r.moved || r.windows || r.signs)) console.log(`${name}: ${r.moved} moved, ${r.windows} windows, ${r.signs} signs`)
+    } else if (model.id.startsWith('landmark:')) {
+      stats.settled += settleFaces(parts, looks)
     }
     out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id, model.bare) : parts
   }
