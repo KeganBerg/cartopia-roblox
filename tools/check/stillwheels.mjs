@@ -1,5 +1,5 @@
 // Catches a car that slides along on still wheels (every kart race, 2026-12-28). A scene that moves
-// its own car model has to turn its wheels too: Wheels.roll, rollAt or follow, or CarDetail.wheels,
+// its own car model has to turn its wheels too: Wheels.roll, rollAt or follow, Kit.roll or CarDetail.wheels,
 // straight after the move. For every client script that draws a car,
 //
 //   thing:PivotTo(...)
@@ -17,7 +17,7 @@ const CLIENT = join(ROOT, 'src/client')
 
 // How a script gets a car to draw.
 const DRAWS = /\bKit\.car\(|KartWorld\.kart\(|\b(?:make|build|kings|traffic|player|car|place)(?:Car|Model)\(|ModelShelf\.find\("Cars"|library\("Cars"|cruiser\(/
-const TURNS = /Wheels\.(?:roll|rollAt|follow|into)\(|CarDetail\.(?:wheels|place)\b/
+const TURNS = /Wheels\.(?:roll|rollAt|follow|into)\(|\bKit\.roll\(|CarDetail\.(?:wheels|place)\b/
 const REACH = 12 // lines after the move
 
 // The moves with no wheels to turn: why, then each script and what it moves.
@@ -45,9 +45,11 @@ const STILL_FOR = {
     'ArcadeGames/Park.luau': 'm',
     'ArcadeGames/Stunt.luau': 'm',
     'BizDealer.luau': 'fresh tt.model',
+    'BizGarage.luau': 'm', // (up on the lift)
     'Bunker.luau': 'm car',
     'Catacombs.luau': 'm',
     'Cove.luau': 'm',
+    'Centres/Kit.luau': 'm', // (put away until it's called)
     'CrateScene.luau': 'm',
     'DerbyLife.luau': 'cm',
     'DragwayLife.luau': 'cm',
@@ -73,10 +75,6 @@ const STILL_FOR = {
   },
   'knocked over, tumbling': {
     'WorldLife.luau': 'old',
-  },
-  'creeping into a town shop at walking pace (not turned yet)': {
-    'BizGarage.luau': 'm car.model',
-    'Centres/Kit.luau': 'm car.model fresh',
   },
 }
 const STILL = {}

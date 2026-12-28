@@ -13,6 +13,7 @@ local Models = Shared:WaitForChild("Models")
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Paint = require(Models:WaitForChild("Paint")) :: any
+local Wheels = require(Models:WaitForChild("Wheels"))
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 local CarDetail = require(script.Parent.Parent:WaitForChild("CarDetail"))
 local TownLife = require(script.Parent.Parent:WaitForChild("TownLife")) :: any
@@ -161,6 +162,11 @@ export type Car = {
 	show: number,
 	shown: boolean,
 	at: CFrame,
+	-- Its wheels (false for one with none to turn), how far they've rolled (radians) and where it
+	-- stood when they last did.
+	rig: (Wheels.Rig | false)?,
+	angle: number,
+	rolledAt: CFrame?,
 }
 
 -- (A built model has no PrimaryPart, so its pivot stays where it was last put when BulkMoveTo moves
@@ -169,7 +175,9 @@ local function sync(car: Car)
 	car.model.WorldPivot = car.at
 end
 
-local function capture(car: Car)
+-- Notes where each of a car's pieces sits: after it's built (or built again), its wheels straight.
+function Kit.capture(car: Car)
+	car.rig = nil
 	local pivot = car.model:GetPivot()
 	table.clear(car.parts)
 	table.clear(car.offs)
@@ -218,8 +226,8 @@ function Kit.car(parent: Instance, i: number): Car?
 	end
 	m:PivotTo(Kit.HIDDEN)
 	m.Parent = parent
-	local car: Car = { model = m, detail = detail, id = c.id, color = color, k = k, parts = {}, offs = {}, top = 0, len = size[1], show = 1, shown = false, at = Kit.HIDDEN }
-	capture(car)
+	local car: Car = { model = m, detail = detail, id = c.id, color = color, k = k, parts = {}, offs = {}, top = 0, len = size[1], show = 1, shown = false, at = Kit.HIDDEN, angle = 0 }
+	Kit.capture(car)
 	return car
 end
 
@@ -228,6 +236,46 @@ function Kit.park(car: Car, cf: CFrame)
 	car.model:PivotTo(cf)
 	car.at = cf
 	car.shown = true
+end
+
+-- Its wheel pieces' places (by their place in car.parts) with the car standing at `cf`, `show` of
+-- its full size: rolled on by however far it's come since the last time, backwards if it's backing.
+local function wheelsAt(car: Car, cf: CFrame, show: number): { [number]: CFrame }
+	local out: { [number]: CFrame } = {}
+	if car.rig == nil then
+		-- (Stand-in boxes have no wheels to turn.)
+		car.rig = (not car.detail.boxed and Wheels.rig(car.model, car.id, CFrame.identity, car.parts, function(i: number): CFrame
+			return car.offs[i]
+		end)) or false
+	end
+	local rig = car.rig
+	if not rig then
+		return out
+	end
+	local last = car.rolledAt
+	car.rolledAt = cf
+	if last then
+		local step = cf.Position - last.Position
+		if step.Magnitude < 60 then
+			car.angle = (car.angle + step:Dot(cf:VectorToWorldSpace(Vector3.zAxis)) / (rig.radius * show)) % (2 * math.pi)
+		end
+	end
+	rig.angle = car.angle
+	Wheels.into(rig, cf, out)
+	if show < 1 then
+		for i, w in out do
+			local rel = cf:ToObjectSpace(w)
+			out[i] = cf * (rel - rel.Position + rel.Position * show)
+		end
+	end
+	return out
+end
+
+-- Turns the wheels of a car whose model was just moved to `cf`, at `show` of its full size.
+function Kit.roll(car: Car, cf: CFrame, show: number)
+	for i, w in wheelsAt(car, cf, show) do
+		car.parts[i].CFrame = w
+	end
 end
 
 -- Puts a car at `cf` (its middle on the ground, nose along the model's own +z there), `show` of its
@@ -254,12 +302,14 @@ function Kit.place(car: Car, cf: CFrame, show: number, list: { BasePart }, cfs: 
 			-- Back at full size: its pieces sit as they were built.
 			car.model:ScaleTo(car.k)
 		end
+		Kit.roll(car, cf, show)
 		return
 	end
 	car.at = cf
+	local wheels = wheelsAt(car, cf, 1)
 	for i, p in car.parts do
 		table.insert(list, p)
-		table.insert(cfs, cf * car.offs[i])
+		table.insert(cfs, wheels[i] or cf * car.offs[i])
 	end
 end
 
@@ -269,6 +319,7 @@ function Kit.hide(car: Car, list: { BasePart }, cfs: { CFrame })
 		return
 	end
 	car.shown = false
+	car.rolledAt = nil
 	if car.show < 1 then
 		sync(car)
 		car.show = 1
@@ -304,8 +355,11 @@ function Kit.refresh(car: Car, eye: Vector3?)
 	car.show = 1
 	fresh:ScaleTo(car.k)
 	fresh:PivotTo(CFrame.new())
-	capture(car)
+	Kit.capture(car)
 	fresh:PivotTo(car.at)
+	if car.shown then
+		Kit.roll(car, car.at, 1)
+	end
 end
 
 -- Runs `step` (time, dt, list, cfs) on for `seconds` at once and puts everything where it ends up,
