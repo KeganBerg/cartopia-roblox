@@ -1122,7 +1122,20 @@ function Ui.roundTop(head: GuiObject, radius: number, from: string, to: string)
 	local fill = Ui.new("Frame", { Name = "Square", Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = head.ZIndex - 1, Parent = head })
 	-- (The strip's gradient runs top to bottom: the filler carries its lower half.)
 	local a, b = Color3.fromHex(from), Color3.fromHex(to)
-	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(a:Lerp(b, 0.5), b), Parent = fill })
+	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a:Lerp(b, 0.5)), ColorSequenceKeypoint.new(1, b) }), Parent = fill })
+end
+
+-- The filled part of a rounded progress bar `height` tall. Never narrower than the bar is tall:
+-- a thin sliver of a fill has nearly square ends, so it stuck out of the bar's round one.
+function Ui.barFill(fill: GuiObject, height: number): any
+	local least = Ui.new("UISizeConstraint", { Parent = fill })
+	local function fit()
+		local some = fill.Size.X.Scale > 0 or fill.Size.X.Offset > 0
+		least.MinSize = Vector2.new(if some then height else 0, 0)
+	end
+	fit()
+	fill:GetPropertyChangedSignal("Size"):Connect(fit)
+	return fill
 end
 
 -- Set by client/Hud: where news toasts go that other modules drop straight into the HUD's Toasts
