@@ -262,4 +262,32 @@ function PeopleMotion.swim(now: number, paddling: boolean, hip: number): any
 	return { hip = hip, lean = if paddling then -0.16 else 0, twist = roll * 0.28, nod = -0.9, look = math.max(0, roll) ^ 3 * (if not paddling and math.floor(now * 2.2 / (2 * math.pi)) % 2 == 0 then 0.9 else 0), legs = legs, arms = arms, elbows = elbows }
 end
 
+-- Where someone riding or driving looks: into the bend they're taking, ahead over the brakes, and about
+-- them now and then when they're stood waiting. `at` is their vehicle's place this frame. Returns how
+-- far to turn, tip over and nod their head (radians, for a Pose's look, tilt and nod).
+function PeopleMotion.rider(fig: any, at: CFrame, now: number): (number, number, number)
+	local look = at.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local r = fig.ride
+	if not r or now <= r.now or now - r.now > 0.5 or (at.Position - r.at).Magnitude > 30 then
+		-- (Just come into view, or put somewhere else.)
+		r = { yaw = yaw, at = at.Position, now = now, turn = 0, speed = 0, slow = 0, still = 0 }
+		fig.ride = r
+		return 0, 0, 0
+	end
+	local dt = now - r.now
+	local turned = (yaw - r.yaw + math.pi) % TAU - math.pi
+	local speed = (at.Position - r.at).Magnitude / dt
+	local e = 1 - math.exp(-5 * dt)
+	r.turn += (math.clamp(turned / dt * 0.55, -0.6, 0.6) - r.turn) * e
+	r.slow += (math.clamp((r.speed - speed) / dt * 0.004, -0.04, 0.12) - r.slow) * e
+	r.speed += (speed - r.speed) * e
+	r.still += ((if speed < 1 then 1 else 0) - r.still) * (1 - math.exp(-2 * dt))
+	r.yaw, r.at, r.now = yaw, at.Position, now
+	-- (A look one way, back ahead, a look the other.)
+	local k = now * 0.55 + (fig.seed or 0) % 97
+	local about = math.sin(k) * math.max(0, math.sin(k * 0.37)) ^ 0.5 * 0.6 * r.still
+	return r.turn + about, -r.turn * 0.25, r.slow
+end
+
 return PeopleMotion

@@ -106,7 +106,8 @@ local function sit(fig: any, seat: any, at: CFrame, eye: Vector3, list: { BasePa
 		legs[i] = { seat.thigh, seat.knee }
 		arms[i] = CFrame.Angles(seat.reach, 0, 0) * CFrame.Angles(0, 0, sd * seat.spread)
 	end
-	TownLife.pose(fig, base, { hip = HIP, lean = seat.lean, twist = 0, nod = -seat.lean * 0.7, look = 0, legs = legs, arms = arms }, eye, list, cfs)
+	local look, tilt, nod = PeopleMotion.rider(fig, at, os.clock())
+	TownLife.pose(fig, base, { hip = HIP, lean = seat.lean, twist = 0, nod = -seat.lean * 0.7 + nod, look = look, tilt = tilt, legs = legs, arms = arms }, eye, list, cfs)
 end
 
 -- ---- People and animals ---------------------------------------------------------------------------
