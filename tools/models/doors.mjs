@@ -185,14 +185,19 @@ export function cutDoors(data, only) {
       list.push({ g: data.geos.length - 1, m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], look })
       from.push(i)
     }
-    model.pieces.forEach((piece, i) => {
-      if (skip.has(i) || !tris[i]) return
+    // Cuts one piece: what of it goes with the door, and what stays.
+    const halve = (list) => {
       const inside = [], left = []
-      for (const t of tris[i]) {
+      for (const t of list) {
         let [got, rest] = carve(t, d.lower, side, d.inLow)
         if (got) inside.push(got)
         if (d.upper) for (const r of rest) { const [more, still] = carve(r, d.upper, side, d.inHigh); if (more) inside.push(more); left.push(...still) } else left.push(...rest)
       }
+      return [inside, left]
+    }
+    model.pieces.forEach((piece, i) => {
+      if (skip.has(i) || !tris[i]) return
+      const [inside, left] = halve(tris[i])
       if (!inside.length) return
       cut.push(i)
       add(door, doorFrom, inside, piece.look, i)
@@ -220,7 +225,22 @@ export function cutDoors(data, only) {
     const floor = [[deep, sill, d.d0], [side * (d.inLow + 0.004), sill, d.d0], [side * (d.inLow + 0.004), sill, d.d1], [deep, sill, d.d1]]
     add(shell, shellFrom, both([...frame.quads, floor]), LINING, -1)
     data.models.push({ id: `door:${car}`, kind: 'piece', pieces: door }, { id: `shell:${car}`, kind: 'piece', pieces: shell })
-    data.doorsOf[car] = { side, hinge: [side * (d.view.out(d.d0 - 0.012, (d.sill + d.belt) / 2) - 0.012), d.sill, d.d0], back: d.d1, cut, door: doorFrom, shell: shellFrom }
+    // Custom paint draws the paint as panels instead (panel:<car>:<hood|doors|roof|body>): the same door
+    // cut out of those, "door:<car>:panels" and "shell:<car>:panels", each part a piece of one of them.
+    const panels = { door: [], shell: [], cut: [] }, pdoor = [], pshell = []
+    for (const zone of ['body', 'hood', 'doors', 'roof']) {
+      models.get(`panel:${car}:${zone}`)?.pieces.forEach((piece, k) => {
+        const list = trianglesOf(piece, data.geos)
+        if (!list) return
+        const [inside, left] = halve(list)
+        if (!inside.length) return
+        panels.cut.push([zone, k])
+        add(pdoor, panels.door, inside, piece.look, [zone, k])
+        add(pshell, panels.shell, left, piece.look, [zone, k])
+      })
+    }
+    if (pdoor.length) data.models.push({ id: `door:${car}:panels`, kind: 'piece', pieces: pdoor, paint: pdoor.map((_, k) => k) }, { id: `shell:${car}:panels`, kind: 'piece', pieces: pshell, paint: pshell.map((_, k) => k) })
+    data.doorsOf[car] = { panels: pdoor.length ? panels : null, side, hinge: [side * (d.view.out(d.d0 - 0.012, (d.sill + d.belt) / 2) - 0.012), d.sill, d.d0], back: d.d1, cut, door: doorFrom, shell: shellFrom }
   }
   return data
 }

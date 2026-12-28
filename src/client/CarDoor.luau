@@ -17,7 +17,7 @@ local Builder = require(Models:WaitForChild("Builder")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Swing = require(ReplicatedStorage.Shared:WaitForChild("DoorSwing")) :: any
 
-type Entry = { side: number, hinge: Vector3, back: number, cut: { number }, door: { number }, shell: { number } }
+type Entry = { side: number, hinge: Vector3, back: number, cut: { number }, door: { number }, shell: { number }, panels: any }
 type Piece = { part: BasePart, at: CFrame }
 type Open = {
 	id: string,
@@ -29,6 +29,7 @@ type Open = {
 	hidden: { Instance }, -- that car's parts it stands in for
 	ref: BasePart?, -- one of them, which the rest is placed by
 	refAt: CFrame, -- (where that one stands in the car, at the car's size)
+	size: number, -- the car's size (1: as the model build made it)
 	swing: any,
 	lost: number, -- since when it's had no car (os.clock()), or 0
 }
@@ -49,25 +50,114 @@ end
 -- Whether a car has a door to open, all its shapes in. (The server loads them as you walk up:
 -- server/GetIn "door".)
 function CarDoor.ready(id: any): boolean
-	return entryOf(id) ~= nil and Builder.complete(`door:{id}`) and Builder.complete(`shell:{id}`)
+	if not entryOf(id) then
+		return false
+	end
+	for _, name in { `door:{id}`, `shell:{id}`, `door:{id}:panels`, `shell:{id}:panels` } do
+		if not Builder.complete(name) then
+			return false
+		end
+	end
+	return true
 end
 
 function CarDoor.has(id: any): boolean
 	return entryOf(id) ~= nil
 end
 
--- The car's own parts the door's cut from, if it still has every one (a mod or custom paint panels
--- may have taken some away and drawn others: that car keeps its door shut).
-local function cutParts(car: Model, entry: Entry): { [number]: BasePart }?
-	local out: { [number]: BasePart } = {}
+-- What a door's put together from on this very car: its parts that are hidden, and each piece of the
+-- door and of the car without it, with the part it takes its paint from.
+type Bit = { spec: any, from: BasePart?, fromSpec: any }
+type Plan = { hide: { BasePart }, door: { Bit }, shell: { Bit }, ref: BasePart, refSpec: any }
+
+local function numbered(folder: Instance?, i: number): BasePart?
+	local p = folder and folder:FindFirstChild(tostring(i))
+	return if p and p:IsA("BasePart") then p else nil
+end
+
+-- nil for a car whose paint isn't its own any more (a wing or a hood that came with new bodywork):
+-- it keeps its door shut.
+local function planFor(car: Model, id: string, entry: Entry): Plan?
+	local stock = Catalog.MODELS[id]
+	if not stock then
+		return nil
+	end
+	local plan = { hide = {}, door = {}, shell = {} } :: any
+	local from: { [number]: BasePart } = {}
+	local paint: { [number]: boolean } = {}
+	local folder = car:FindFirstChild("Panels")
+	if folder then
+		for _, i in (Catalog.PANEL_DROPS or {})[id] or {} do
+			paint[i] = true
+		end
+	end
+	-- (An exhaust or a body kit redraws a car's trim without the piece it replaces: that part's
+	-- hidden in its place.)
+	local standIns: { [number]: BasePart } = {}
+	for _, d in car:GetDescendants() do
+		local i = d:GetAttribute("For")
+		if type(i) == "number" and d:IsA("BasePart") then
+			standIns[i] = d
+		end
+	end
 	for _, i in entry.cut do
-		local p = car:FindFirstChild(tostring(i))
-		if not (p and p:IsA("BasePart")) then
+		if paint[i] then
+			continue
+		end
+		local p = numbered(car, i)
+		if not p then
+			p = standIns[i]
+			if not p or p:GetAttribute("Paint") then
+				return nil
+			end
+		elseif not plan.ref then
+			plan.ref, plan.refSpec = p, stock[i]
+		end
+		from[i] = p :: BasePart
+		table.insert(plan.hide, p)
+	end
+	local function add(name: string, sources: { number }, list: { Bit })
+		for k, spec in Catalog.MODELS[name] or {} do
+			local i = sources[k]
+			if not paint[i] then
+				table.insert(list, { spec = spec, from = from[i], fromSpec = stock[i], name = name, k = k } :: any)
+			end
+		end
+	end
+	add(`door:{id}`, entry.door, plan.door)
+	add(`shell:{id}`, entry.shell, plan.shell)
+	if folder then
+		local own = entry.panels
+		if not own then
 			return nil
 		end
-		out[i] = p
+		local zones: { [string]: { [number]: BasePart } } = {}
+		for _, p in folder:GetChildren() do
+			local z, i = p:GetAttribute("Panel"), tonumber(p.Name)
+			if type(z) == "string" and i and p:IsA("BasePart") then
+				zones[z] = zones[z] or {}
+				zones[z][i] = p
+			end
+		end
+		for _, c in own.cut do
+			local p = zones[c[1]] and zones[c[1]][c[2]]
+			if not p then
+				return nil
+			end
+			table.insert(plan.hide, p)
+			if not plan.ref then
+				plan.ref, plan.refSpec = p, Catalog.MODELS[`panel:{id}:{c[1]}`][c[2]]
+			end
+		end
+		for _, list in { "door", "shell" } do
+			local name = `{list}:{id}:panels`
+			for k, spec in Catalog.MODELS[name] or {} do
+				local c = own[list][k]
+				table.insert(plan[list], { spec = spec, from = zones[c[1]][c[2]], fromSpec = Catalog.MODELS[`panel:{id}:{c[1]}`][c[2]], name = name, k = k })
+			end
+		end
 	end
-	return out
+	return if plan.ref then plan else nil
 end
 
 -- A tile laid on a part starts at the corner of the part's own box, so on a piece of it the same
@@ -137,38 +227,45 @@ end
 
 -- Puts the door on a model of the car (or moves it there from another).
 local function hang(o: Open, car: Model): boolean
-	local cut = cutParts(car, o.entry)
-	local stock = Catalog.MODELS[o.id]
-	if not cut or not stock then
-		return false
-	end
 	if o.car == car then
 		return true
 	end
+	local plan = planFor(car, o.id, o.entry)
+	if not plan then
+		return false
+	end
 	letGo(o)
-	local i = o.entry.cut[1]
-	local ref = cut[i]
-	local spec = stock[i]
-	local size = ref.Size.X / spec[9]
+	o.folder:ClearAllChildren()
+	o.door, o.shell = {}, {}
+	local size = plan.ref.Size.X / plan.refSpec[9]
 	local function at(p: any): CFrame
 		return CFrame.new(p[2] * size, p[3] * size, p[4] * size, p[5], p[6], p[7], p[8])
 	end
-	local function set(name: string, from: { number }, pieces: { Piece })
-		for k, p in Catalog.MODELS[name] do
-			local piece = pieces[k]
-			piece.part.Size = Vector3.new(p[9], p[10], p[11]) * size
-			piece.at = at(p)
-			piece.part:ClearAllChildren()
-			local source = cut[from[k]]
-			if source then
-				dress(piece.part, source, at(stock[from[k]]):ToObjectSpace(piece.at))
+	local built: { [string]: Model } = {}
+	for _, pair in { { plan.door, o.door }, { plan.shell, o.shell } } :: { any } do
+		for _, bit in pair[1] do
+			local model = built[bit.name] or Builder.build(bit.name)
+			built[bit.name] = model
+			local part = numbered(model, bit.k)
+			if not part then
+				continue
 			end
+			part.Anchored = true
+			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+			part.Size = Vector3.new(bit.spec[9], bit.spec[10], bit.spec[11]) * size
+			local piece = { part = part, at = at(bit.spec) }
+			if bit.from then
+				dress(part, bit.from, at(bit.fromSpec):ToObjectSpace(piece.at))
+			end
+			part.Parent = o.folder
+			table.insert(pair[2], piece)
 		end
 	end
-	set(`door:{o.id}`, o.entry.door, o.door)
-	set(`shell:{o.id}`, o.entry.shell, o.shell)
-	o.car, o.ref, o.refAt = car, ref, at(spec)
-	for _, p in cut do
+	for _, m in built do
+		m:Destroy()
+	end
+	o.car, o.ref, o.refAt, o.size = car, plan.ref, at(plan.refSpec), size
+	for _, p in plan.hide do
 		table.insert(o.hidden, p)
 		for _, d in p:GetChildren() do
 			if d:IsA("Decal") then
@@ -177,26 +274,6 @@ local function hang(o: Open, car: Model): boolean
 		end
 	end
 	return true
-end
-
-local function pieces(name: string, folder: Model): { Piece }?
-	local built = Builder.build(name) :: Model?
-	if not built then
-		return nil
-	end
-	local out: { Piece } = {}
-	for k in Catalog.MODELS[name] do
-		local p = built:FindFirstChild(tostring(k))
-		if not (p and p:IsA("BasePart")) then
-			built:Destroy()
-			return nil
-		end
-		p.Anchored = true
-		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
-		out[k] = { part = p, at = CFrame.identity }
-	end
-	built.Parent = folder
-	return out
 end
 
 -- Where the car is just now, whatever moved it: from one of its own parts.
@@ -213,8 +290,7 @@ local function draw(o: Open)
 		return
 	end
 	local base = (ref :: BasePart).CFrame * o.refAt:Inverse()
-	local size = (ref :: BasePart).Size.X / Catalog.MODELS[o.id][o.entry.cut[1]][9]
-	local pin = CFrame.new(o.entry.hinge * size)
+	local pin = CFrame.new(o.entry.hinge * o.size)
 	local open = base * pin * CFrame.Angles(0, Swing.angle(o.swing) * -o.entry.side, 0) * pin:Inverse()
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}
 	for _, p in o.shell do
@@ -269,17 +345,9 @@ function CarDoor.open(car: Model, id: any)
 		return
 	end
 	drop()
-	if not cutParts(car, entry) then
-		return
-	end
 	local folder = Instance.new("Model")
 	folder.Name = "CarDoor"
-	local door, shell = pieces(`door:{id}`, folder), pieces(`shell:{id}`, folder)
-	if not (door and shell) then
-		folder:Destroy()
-		return
-	end
-	local o: Open = { id = id, entry = entry, folder = folder, door = door, shell = shell, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity, swing = Swing.new(), lost = 0 }
+	local o: Open = { id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity, size = 1, swing = Swing.new(), lost = 0 }
 	if not hang(o, car) then
 		folder:Destroy()
 		return

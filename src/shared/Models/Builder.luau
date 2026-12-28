@@ -907,7 +907,7 @@ end
 -- Loads the shapes of a car's door (client/CarDoor; server only), in the background. They reach the
 -- clients through MeshLibrary.
 function Builder.loadDoor(car: string)
-	for _, name in { `door:{car}`, `shell:{car}` } do
+	for _, name in { `door:{car}`, `shell:{car}`, `door:{car}:panels`, `shell:{car}:panels` } do
 		for _, p in Catalog.MODELS[name] or {} do
 			local m = p[1] == "m" and not meshParts[p[13]] and Meshes.MESHES[p[13]]
 			if m and m.asset ~= 0 and not packState[m.asset] then

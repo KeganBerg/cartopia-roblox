@@ -127,6 +127,8 @@ function Panels.apply(model: Model, carId: string, panels: any, finish: string?,
 							part:SetAttribute("Paint", nil)
 						end
 						lay(part, Panels.patternOf(panels, z), FACES[z])
+						-- (Which panel's: its door is cut out of these, client/CarDoor.)
+						part:SetAttribute("Panel", z)
 						part.Parent = folder
 					end
 				end

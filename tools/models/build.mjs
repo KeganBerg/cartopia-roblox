@@ -656,7 +656,7 @@ export function convert(data) {
       convertPiece(piece, i)
       partsOf[i] = Array.from({ length: parts.length - from }, (_, k) => from + k + 1)
     })
-    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:') || model.id.startsWith('mod:') || model.id.startsWith('door:') || model.id.startsWith('shell:')) piecesToParts[model.id] = partsOf
+    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:') || model.id.startsWith('mod:') || model.id.startsWith('door:') || model.id.startsWith('shell:') || model.id.startsWith('panel:')) piecesToParts[model.id] = partsOf
     // Parts left out in some seasons (the oak's canopy in winter): part index -> those seasons.
     model.pieces.forEach((piece, i) => {
       if (piece.hide) for (const k of partsOf[i]) (seasonHide[name] ??= {})[k] = piece.hide.join(' ')
@@ -1270,7 +1270,10 @@ export function convert(data) {
   const doors = {}
   for (const [car, d] of Object.entries(data.doorsOf ?? {})) {
     const from = (id, list) => list.flatMap((i, k) => toParts(id, [k]).map(() => (i < 0 ? 0 : toParts(car, [i])[0] ?? 0)))
-    doors[car] = { side: d.side, hinge: d.hinge.map((x) => x * SCALE), back: d.back * SCALE, cut: toParts(car, d.cut), door: from(`door:${car}`, d.door), shell: from(`shell:${car}`, d.shell) }
+    // (And of a car in custom paint, by panel and the part of that.)
+    const zoned = (id, list) => list.flatMap(([zone, k], n) => toParts(id, [n]).map(() => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]))
+    const panels = d.panels && { cut: d.panels.cut.map(([zone, k]) => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]), door: zoned(`door:${car}:panels`, d.panels.door), shell: zoned(`shell:${car}:panels`, d.panels.shell) }
+    doors[car] = { panels, side: d.side, hinge: d.hinge.map((x) => x * SCALE), back: d.back * SCALE, cut: toParts(car, d.cut), door: from(`door:${car}`, d.door), shell: from(`shell:${car}`, d.shell) }
   }
   const trim = {}
   for (const [car, byKind] of Object.entries(data.trimOf ?? {}))
@@ -1482,9 +1485,9 @@ Catalog.LOOKS = {
   for (const [car, list] of Object.entries(result.panelDrops ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s trim parts (game/trim.ts): its glass (tint), headlights and door handles.\nCatalog.TRIM = {\n'
   for (const [car, byKind] of Object.entries(result.trim ?? {})) cat += `\t[${str(car)}] = { ${lists(byKind)} },\n`
-  cat += '}\n\n-- Each car\'s door on the driver\'s side (tools/models/doors.mjs, client/CarDoor): the side it\'s on, where\n-- its hinge stands and how far back it reaches (studs), the car\'s parts it\'s cut from, and the one of\n-- those that each part of "door:<car>" and "shell:<car>" is a piece of (0: the lining).\nCatalog.DOORS = {\n'
+  cat += '}\n\n-- Each car\'s door on the driver\'s side (tools/models/doors.mjs, client/CarDoor): the side it\'s on, where\n-- its hinge stands and how far back it reaches (studs), the car\'s parts it\'s cut from, and the one of\n-- those that each part of "door:<car>" and "shell:<car>" is a piece of (0: the lining). `panels`: the same\n-- for a car in custom paint, its paint in panels ("door:<car>:panels"): { panel, part of it }.\nCatalog.DOORS = {\n'
   for (const [car, d] of Object.entries(result.doors ?? {}))
-    cat += `\t[${str(car)}] = { side = ${d.side}, hinge = Vector3.new(${d.hinge.map(num).join(', ')}), back = ${num(d.back)}, cut = { ${d.cut.join(', ')} }, door = { ${d.door.join(', ')} }, shell = { ${d.shell.join(', ')} } },\n`
+    cat += `\t[${str(car)}] = { side = ${d.side}, hinge = Vector3.new(${d.hinge.map(num).join(', ')}), back = ${num(d.back)}, cut = { ${d.cut.join(', ')} }, door = { ${d.door.join(', ')} }, shell = { ${d.shell.join(', ')} }${d.panels ? `, panels = { ${['cut', 'door', 'shell'].map((k) => `${k} = { ${d.panels[k].map(([z, i]) => `{ ${str(z)}, ${i} }`).join(', ')} }`).join(', ')} }` : ''} },\n`
   cat += '}\n\n-- Each fly-over\'s turning parts (rotors, props, FlyByModels.tsx): the point and axis they turn\n-- about from the model\'s middle, in studs, radians a second, and the parts (indices into MODELS).\nCatalog.SPINS = {\n'
   for (const [id, list] of Object.entries(result.spins ?? {}))
     cat += `\t[${str(id)}] = {\n${list.map((s) => `\t\t{ at = { ${s.at.map(num).join(', ')} }, axis = { ${s.axis.map(num).join(', ')} }, speed = ${num(s.speed)}, parts = { ${s.parts.map(num).join(', ')} } },\n`).join('')}\t},\n`

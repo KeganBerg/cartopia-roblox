@@ -4,7 +4,7 @@
 --   lune run tools/emulate/cardoor.luau build/place.rbxl build/door.json <car,car>
 --   node tools/emulate/film.mjs <folder with three and playwright> build/door.json build/door.mp4 '{"fov":20,"from":[-40,14,24],"at":[0,2,0]}'
 --
--- FPS=60, TURN=<degrees> turns the cars. The meshes need the model build. It fails if a car's door
+-- FPS=60, TURN=<degrees> turns the cars, PANELS=1 gives them custom paint, MODS=gtwing,twintips mods. The meshes need the model build. It fails if a car's door
 -- doesn't open, or leaves anything behind or hidden once it's shut.
 
 local fs = require("@lune/fs")
@@ -42,6 +42,12 @@ folder.Parent = game.Workspace
 local cars = {}
 for i, id in ids do
 	local m = Builder.build(id, Color3.fromHex(COLOURS[(i - 1) % #COLOURS + 1]))
+	if process.env.PANELS then
+		emu.require(Shared.Models.Panels).apply(m, id, { hood = { color = "#111111" }, doors = { color = "#ffffff" }, roof = { color = "#111111" } }, "gloss", Builder.build)
+	end
+	if process.env.MODS then
+		emu.require(Shared.Models.Mods).fit(m, id, string.split(process.env.MODS, ","), Builder.build)
+	end
 	m:ScaleTo(0.8)
 	local at = CFrame.new((i - (#ids + 1) / 2) * GAP, 0, 0) * CFrame.Angles(0, TURN, 0)
 	m:PivotTo(at)
