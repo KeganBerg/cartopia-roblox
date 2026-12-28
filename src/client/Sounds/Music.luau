@@ -4,10 +4,10 @@
 -- different one that suits the season and the time of day, never one of the last three played.
 -- (On the web the songs are synthesised as they play; here they're Kegan's recordings of them.)
 --
--- It sits under the town sounds, fades out during races and arcade games (Mixer.hold), gives way
--- to the nightclub as the camera nears it (Club) and to Rave Mode's music (Rave), and follows the
--- Menu's Music switch and slider (the Music group). A song faded out for more than two seconds is
--- let go, so coming back starts a fresh one, as on the web.
+-- It sits under the town sounds, fades out during arcade games (Mixer.hold), gives way to the
+-- racing soundtrack while you race (Race), to the nightclub as the camera nears it (Club) and to
+-- Rave Mode's music (Rave), and follows the Menu's Music switch and slider (the Music group). A song
+-- faded out for more than two seconds is let go, so coming back starts a fresh one, as on the web.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
