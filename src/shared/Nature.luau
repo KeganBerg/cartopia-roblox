@@ -81,10 +81,17 @@ function Nature.rock(out: { Piece }, x: number, y: number, z: number, size: numb
 	local tall = size * (0.85 + 0.3 * hash(salt, 13))
 	local lod = o.lod or "near"
 	y -= tall * 0.06
-	table.insert(out, Nature.piece(o.n, name, "stone", x, y, z, size, tall, turn, o.stone, "Slate", lod))
-	local cap = o.cap
-	if cap then
-		table.insert(out, Nature.piece(o.capN or (o.n .. "Cap"), name, "cap", x, y, z, size, tall, turn, cap, o.capM or "Grass", lod))
+	-- (Seen near and far: a mesh of a few dozen triangles stands for each from far off.)
+	local function lay(far: string, at: string)
+		table.insert(out, Nature.piece(o.n, name, far .. "stone", x, y, z, size, tall, turn, o.stone, "Slate", at))
+		local cap = o.cap
+		if cap then
+			table.insert(out, Nature.piece(o.capN or (o.n .. "Cap"), name, far .. "cap", x, y, z, size, tall, turn, cap, o.capM or "Grass", at))
+		end
+	end
+	lay("", if lod == "both" then "near" else lod)
+	if lod == "both" then
+		lay("far", "mid")
 	end
 	if o.solid then
 		-- (Inside its skin, so nobody's stopped by thin air beside it.)
@@ -100,18 +107,24 @@ end
 
 local GREENS = { "#5b8f37", "#4f8431", "#669a3f", "#5f8f45" }
 local SHADES = { "#3f7228", "#3a6a2c", "#467a2e", "#42702f" }
+local CORES = { "#4a7f2f", "#42752e", "#548a34", "#4e7e39" }
+local WINTER_CORES = { "#4b6a45", "#466340", "#52704c", "#4e6741" }
 local WINTER_GREENS = { "#5d7d52", "#55744d", "#66855a", "#5f7a4c" }
 local WINTER_SHADES = { "#3f5c3c", "#3b5638", "#466442", "#435a36" }
 local SHRUBS = { "shrubA", "shrubB", "shrubC" }
 
--- A leafy shrub `size` studs across (an evergreen with snow on its crown in winter).
+-- A leafy shrub `size` studs across (an evergreen with snow on its crown in winter). One that's seen
+-- from afar ("near") has its leaves only up close ("fine", client/Farmland); past that its green mass
+-- and its snow keep its shape.
 function Nature.shrub(out: { Piece }, n: string, x: number, y: number, z: number, size: number, salt: number, winter: boolean, lod: string)
 	local name = pick(SHRUBS, salt, 21)
 	local turn = hash(salt, 22) * math.pi * 2
 	local tall = size * (0.85 + 0.3 * hash(salt, 23))
 	local tint = 1 + math.floor(hash(salt, 24) * #GREENS)
-	table.insert(out, Nature.piece(n, name, "leaf", x, y, z, size, tall, turn, (if winter then WINTER_GREENS else GREENS)[tint], "Grass", lod))
-	table.insert(out, Nature.piece(n, name, "shade", x, y, z, size, tall, turn, (if winter then WINTER_SHADES else SHADES)[tint], "Grass", lod))
+	local leaves = if lod == "near" then "fine" else lod
+	table.insert(out, Nature.piece(n, name, "core", x, y, z, size, tall, turn, (if winter then WINTER_CORES else CORES)[tint], "Grass", lod))
+	table.insert(out, Nature.piece(n, name, "leaf", x, y, z, size, tall, turn, (if winter then WINTER_GREENS else GREENS)[tint], "Grass", leaves))
+	table.insert(out, Nature.piece(n, name, "shade", x, y, z, size, tall, turn, (if winter then WINTER_SHADES else SHADES)[tint], "Grass", leaves))
 	if winter then
 		table.insert(out, Nature.piece(n .. "Snow", name, "cap", x, y, z, size, tall, turn, Nature.SNOW, "Snow", lod))
 	end

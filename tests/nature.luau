@@ -63,7 +63,8 @@ return function(test)
 		local summer, winter = {}, {}
 		Nature.shrub(summer, "Bush", 0, 0, 0, 5, 3, false, "near")
 		Nature.shrub(winter, "Bush", 0, 0, 0, 5, 3, true, "near")
-		assert(#summer == 2 and #winter == 3 and winter[3].m == "Snow")
+		assert(#summer == 3 and #winter == 4 and winter[4].m == "Snow")
+		assert(summer[1].lod == "near" and summer[2].lod == "fine", "its leaves only up close")
 		for salt = 1, 30 do
 			local near, far = Nature.tree(salt), Nature.tree(salt, true)
 			assert(string.gsub(near, "tree", "far") == far, `{near} turns into {far}`)

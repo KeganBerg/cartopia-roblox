@@ -74,8 +74,9 @@ local function ground(x: number, z: number, season: string?, clear: number): (nu
 	return s.h, Land.material(x, z, s, slope, season)
 end
 
--- The pieces round one cell (ix, iz): CELL studs square from ix * CELL, iz * CELL.
-function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
+-- The pieces round one cell (ix, iz): CELL studs square from ix * CELL, iz * CELL. `light` (phones
+-- and low graphics settings): as much grass, but only the middle clump of each patch is a full one, the rest light sprigs.
+function GroundCover.cell(ix: number, iz: number, season: string?, light: boolean?): { Piece }
 	local out: { Piece } = {}
 	local C = GroundCover.CELL
 	local x0, z0 = ix * C, iz * C
@@ -127,6 +128,8 @@ function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 			elseif i == 1 and hash(seed, g + 210) < 0.5 then
 				local dry = winter or season == "fall"
 				Nature.weed(out, "Weed", x, y, z, tall * 1.7, seed + k, if dry then deeps[tint] else greens[tint], if season == "summer" or season == "spring" then "#d8d0b0" else "#b08a52")
+			elseif i == 3 or (light and i > 0) then
+				Nature.sprig(out, "Grass", x, y, z, tall, seed + k * 7, greens[tint])
 			else
 				Nature.tuft(out, "Grass", x, y, z, tall, seed + k * 7, greens[tint], deeps[tint])
 			end

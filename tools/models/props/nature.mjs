@@ -108,6 +108,9 @@ function rock(seed, blocks, { tall = 0.75, snow = 0.055 } = {}) {
   return {
     stone: fielded(cut, box, 260, (t) => t.every((p) => p[1] < under + 0.02)),
     cap: fielded((x, y, z) => smax(lies(x, y, z), 0.06 - y, 0.02), box, 170, (t) => t.every((p) => f(...p) < -0.02)),
+    // From far off (450 studs and more, client/Farmland), a few dozen triangles of the same two.
+    farstone: fielded(cut, { ...box, err: 0.09 }, 64, (t) => t.every((p) => p[1] < under + 0.02)),
+    farcap: fielded((x, y, z) => smax(lies(x, y, z), 0.06 - y, 0.02), { ...box, err: 0.09 }, 60, (t) => t.every((p) => f(...p) < -0.02)),
   }
 }
 
@@ -146,7 +149,8 @@ function shrub(seed, lumps) {
   const rnd = random(seed), n = noise(seed)
   const field = (x, y, z) => lumps.reduce((d, [c, r]) => smin(d, Math.hypot(x - c[0], (y - c[1]) * 1.1, z - c[2]) - r, 0.05), 9) - 0.02 * n(x * 9, y * 9, z * 9)
   const box = { lo: [-0.7, -0.1, -0.7], hi: [0.7, 1, 0.7], step: 0.04, err: 0.03 }
-  const core = fielded((x, y, z) => field(x, y, z) + 0.05, box, 90, (t) => t.every((p) => p[1] < -0.04))
+  // The lumpy green mass inside: all there is of the shrub from far off, dark between its leaves near.
+  const core = fielded((x, y, z) => field(x, y, z) + 0.03, box, 110, (t) => t.every((p) => p[1] < -0.04))
   const leaves = { leaf: new Build(), shade: new Build() }
   // Leaves on the crown's skin, evenly spread (a spiral), each a folded diamond lying outward and a
   // little up, shaded as the crown is under it so the whole bush is lit as one soft shape.
@@ -172,12 +176,10 @@ function shrub(seed, lumps) {
       else b.tri(x, z, y)
     }
   }
-  const base = leaves.shade.pos.length / 3
-  leaves.shade.pos.push(...core.pos); leaves.shade.nrm.push(...core.nrm); leaves.shade.idx.push(...core.idx.map((v) => v + base))
   // Snow on the crown: thick on top, in lobes, stopping where the sides turn down.
   const edge = layers(noise(seed + 9), 2)
   const cap = fielded((x, y, z) => field(x, y - 0.13, z) + 0.052 + 0.05 * edge(x * 6, y * 6, z * 6), { ...box, soft: 0.04 }, 230, (t) => t.every((p) => field(...p) < 0.012))
-  return { ...leaves, cap }
+  return { core, ...leaves, cap }
 }
 
 // ---- Blades: grass, ferns --------------------------------------------------------------------
@@ -255,7 +257,7 @@ function flowers(seed, count) {
   }
   for (let k = 0; k < count; k++) {
     const a = k * 2.39996 + rnd(), r = 0.42 * Math.sqrt((k + 0.4) / count), foot = [Math.cos(a) * r * 0.75, -0.05, Math.sin(a) * r * 0.75]
-    const { spine } = blade(subs.stem, foot, a, 0.55 + rnd() * 0.4, 0.011, 0.05 + rnd() * 0.12, 0.25)
+    const { spine } = blade(subs.stem, foot, a, 0.55 + rnd() * 0.4, 0.011, 0.05 + rnd() * 0.12, 0.25, 2)
     const c = spine.at(-1), tip = unit([Math.cos(a) * 0.35 + (rnd() - 0.5) * 0.4, 1, Math.sin(a) * 0.35 + (rnd() - 0.5) * 0.4])
     const u = unit(cross(tip, [0, 0, 1])), v = cross(tip, u), size = 0.105 + rnd() * 0.035, turn = rnd() * 6
     for (let j = 0; j < 5; j++) {
@@ -300,10 +302,11 @@ function tree(seed, { drawn, sides, joints, reach = 1 }) {
   let top = 0
   // A limb: a tube through its points, thinning, closed by a point at its end.
   const limb = (pts, radii, n) => {
-    const rings = []
+    // (A twig is a bare spike: three triangles, for there are dozens to a tree.)
+    const twig = pts.length === 2 && n === 3, rings = []
     const first = unit(sub(pts[1], pts[0]))
     let u = unit(cross(first, Math.abs(first[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]))
-    pts.forEach((p, k) => {
+    ;(twig ? pts.slice(0, 1) : pts).forEach((p, k) => {
       const d = unit(sub(pts[Math.min(k + 1, pts.length - 1)], pts[Math.max(k - 1, 0)]))
       u = unit(add(u, d, -dot(u, d)))
       const v = cross(d, u)
@@ -317,7 +320,8 @@ function tree(seed, { drawn, sides, joints, reach = 1 }) {
       bark.tri(rings[k - 1][j], rings[k - 1][i], rings[k][i]); bark.tri(rings[k - 1][j], rings[k][i], rings[k][j])
     }
     const end = pts.length - 1, d = unit(sub(pts[end], pts[end - 1])), tip = bark.v(add(pts[end], d, radii[end] * 1.5), d)
-    for (let j = 0; j < n; j++) bark.tri(rings[end][j], rings[end][(j + 1) % n], tip)
+    const ring = rings.at(-1)
+    for (let j = 0; j < n; j++) bark.tri(ring[j], ring[(j + 1) % n], tip)
     // Snow lying along its top, a ridge as wide as the limb, where it isn't too steep to hold any.
     let last = null
     pts.forEach((p, k) => {
