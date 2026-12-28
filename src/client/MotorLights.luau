@@ -32,12 +32,13 @@ local shown = { 0, 0, 0 } -- how far round each is drawn, in eighths, easing to 
 local slide = 0
 local sent = 0
 local pressed = 0
+local won = false -- the last round's done: nothing more to say
 
 local function where(): { number }
 	return Night.shadowAt(api.user, math.max(round, 1), turns, if round == 3 then moved else 0)
 end
 local function open(k: number)
-	round, from, moved, sent = k, os.clock(), 0, 0
+	round, from, moved, sent, won = k, os.clock(), 0, 0, false
 	turns = { 0, 0, 0 }
 	if set then
 		MotorKit.paint(set.tags.chain, nil, if k == 2 then 0 else 1)
@@ -81,16 +82,16 @@ function Lights.build(given: any)
 			e.Parent = set.model
 			return e
 		end
-		local a, b = part(Vector3.new(D.a - 8.2, M.F + 5.5, D.l + q)), part(Vector3.new(Halls.SCREEN.a + 1, M.F + 14, D.l + q * 4))
+		local a, b = part(Vector3.new(D.a - 8.2, M.F + 5.5, D.l + q)), part(Vector3.new(Halls.SCREEN.a + 1, M.F + Pieces.SHADOW.y - 3, D.l + q * 4))
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 		a0.Parent, a1.Parent = a, b
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = a0, a1
 		beam.Width0, beam.Width1 = 1.8, 26
 		beam.FaceCamera = true
-		beam.LightEmission, beam.LightInfluence = 0.85, 0
+		beam.LightEmission, beam.LightInfluence = 0.5, 0
 		beam.Color = ColorSequence.new(Color3.fromHex("#ffe3a6"))
-		beam.Transparency = NumberSequence.new(0.6, 0.93)
+		beam.Transparency = NumberSequence.new(0.7, 0.95)
 		beam.Parent = a
 		beams[i] = { from = a, to = b }
 	end
@@ -108,7 +109,7 @@ function Lights.clear()
 end
 function Lights.begin()
 	open(1)
-	SandKit.toast("Round 1 of 3. Make one car out of the three shadows 🚗")
+	SandKit.toast("Round 1 of 3. Make one car out of the three shadows")
 end
 function Lights.busy(): boolean
 	return round > 0
@@ -132,6 +133,7 @@ function Lights.answer(result: string)
 	elseif result == "wrong" then
 		sent = 0
 	else
+		won = true
 		task.delay(1.4, Lights.stop)
 	end
 end
@@ -174,10 +176,10 @@ function Lights.step(dt: number, p: Vector3)
 		end
 		for i, b in beams do
 			local q = if i == 1 then -2.6 else 2.6
-			MotorKit.putPart(b.to, MotorKit.frame() * CFrame.new(Halls.SCREEN.a + 1, M.F + 14, Pieces.SHADOW.l + q * 4 + slide * 1.6))
+			MotorKit.putPart(b.to, MotorKit.frame() * CFrame.new(Halls.SCREEN.a + 1, M.F + Pieces.SHADOW.y - 3, Pieces.SHADOW.l + q * 4 + slide * 1.6))
 		end
 	end
-	if round == 0 then
+	if round == 0 or won then
 		return
 	end
 	if round == 3 then

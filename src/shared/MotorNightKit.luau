@@ -114,7 +114,7 @@ end
 
 -- The car's shadow on the screen, in three: nose, cabin, tail, each with a middle it turns about. Out
 -- from the screen's middle (x, towards +l) and up from the road's line (y).
-Kit.SHADOW = { a = Halls.SCREEN.a + 0.42, l = (Halls.SCREEN.l0 + Halls.SCREEN.l1) / 2, y = 17, turn = 6.5 }
+Kit.SHADOW = { a = Halls.SCREEN.a + 0.42, l = (Halls.SCREEN.l0 + Halls.SCREEN.l1) / 2, y = 15.5, turn = 6.5 }
 Kit.SHADOW_K = 0.86
 Kit.SHADOW_AT = { -14.6 * Kit.SHADOW_K, 0, 14.6 * Kit.SHADOW_K }
 -- Pieces for shadow i in its own frame: x along the screen, y up, its turning middle at the origin
@@ -136,7 +136,7 @@ end
 function Kit.lights(): Out
 	local out: Out = {}
 	local S = Halls.SCREEN
-	add(out, "ScreenGlow", "Block", S.a + 0.24, (S.y0 + S.y1) / 2, Kit.SHADOW.l, 0.06, S.y1 - S.y0 - 1.4, S.l1 - S.l0 - 1.4, "#f3d9a0", { m = "Neon", t = 0.25 })
+	add(out, "ScreenGlow", "Block", S.a + 0.24, (S.y0 + S.y1) / 2, Kit.SHADOW.l, 0.06, S.y1 - S.y0 - 1.4, S.l1 - S.l0 - 1.4, "#d9b06c", { t = 0.2 })
 	add(out, "RoadLine", "Block", S.a + 0.34, Kit.SHADOW.y - (Kit.SHADOW.turn + 0.3) * Kit.SHADOW_K, Kit.SHADOW.l, 0.08, 0.5, 46, "#8a6048", { t = 0.35 })
 	for i = 1, 2 do
 		local s0, s1 = Halls.SCULPTURES[i], Halls.SCULPTURES[i + 1]

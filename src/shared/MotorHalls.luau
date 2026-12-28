@@ -1026,8 +1026,8 @@ local function lobby(out: Out)
 		drum(out, "SofaTrim", s[1], s[2], 2.5, P + 5, P + 5.3, BRASS, { m = "Metal", tier = "inside" })
 	end
 	for _, q in { -1, 1 } do
-		model(out, "topiary", q * 13.5, P, 82, { k = 0.9 })
-		drum(out, "TubBlock", q * 13.5, 82, 2.4, P, P + 3.2, TEAL, { solid = true, t = 1, tier = "inside" })
+		model(out, "topiary", q * 13.5, P, 82, { k = 0.9, tag = "doortub" })
+		drum(out, "TubBlock", q * 13.5, 82, 2.4, P, P + 3.2, TEAL, { solid = true, t = 1, tier = "inside", tag = "doortub" })
 	end
 end
 
