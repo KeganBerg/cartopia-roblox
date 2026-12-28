@@ -321,8 +321,9 @@ end
 function Hunt.secretClear(x: number, z: number): boolean
 	local Places = shared("Places")
 	for _, sec in Places.SECRETS do
-		-- (One far underground isn't given away by a chest up top.)
-		if sec.deep then
+		-- (One far underground isn't given away by a chest up top, nor one that stands in plain sight
+		-- at a camp the maps already show.)
+		if sec.deep or sec.plain then
 			continue
 		end
 		local ok, spot = pcall(Places.secretSpot, sec.id)

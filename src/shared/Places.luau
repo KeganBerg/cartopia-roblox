@@ -947,7 +947,7 @@ if shared("Blackgull").OPEN then
 	table.insert(Places.SECRETS, { id = "blackgull", name = "Blackgull Prison", sub = "The landing behind the northern cliffs", icon = "🔦" })
 end
 if shared("Mine").OPEN then
-	table.insert(Places.SECRETS, { id = "canarydeep", name = "Canary Deep", sub = "The boards at the Old Granite Quarry", icon = "🐤" })
+	table.insert(Places.SECRETS, { id = "canarydeep", name = "Canary Deep", sub = "The boards at the Old Granite Quarry", icon = "🐤", plain = true })
 end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
@@ -1120,9 +1120,9 @@ function Places.secretSpot(id: string): { [string]: number }?
 		local L = shared("Blackgull").LANDING
 		return { x = L.x, y = shared("Blackgull").LAND_Y, z = L.z, lx = L.x, lz = L.z - 20 }
 	elseif id == "canarydeep" then
-		-- In the quarry, by the tipped cart, facing the boards.
+		-- In the quarry, beside the rails, facing the boards.
 		local M = shared("Mine")
-		local x, _, z = M.camp(9, 0, 20)
+		local x, _, z = M.camp(9, 0, 43)
 		local lx, _, lz = M.camp(M.MOUTH.u, 0, M.MOUTH.v)
 		return { x = x, y = M.CAMP.y, z = z, lx = lx, lz = lz }
 	elseif id == "manor" then

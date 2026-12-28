@@ -188,5 +188,15 @@
     "floating": 0,
     "zfight": 1,
     "hidden": 2
+  },
+  "mine": {
+    "floating": 0,
+    "zfight": 6,
+    "hidden": 275
+  },
+  "minegate": {
+    "floating": 9,
+    "zfight": 8,
+    "hidden": 0
   }
 }
