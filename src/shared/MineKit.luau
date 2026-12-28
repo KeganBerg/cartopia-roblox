@@ -302,7 +302,18 @@ function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock:
 	Kit.lantern(list, 4.9, 11.6, -16.4, true, { range = 16, brightness = 0.55, colour = Kit.FLAME }, 0.9)
 	box(list, "TunnelBend", "Block", 4.6, 6, -D + 4.6, 9.5, 17, 4, shade(rock[2], 0.5), "Slate", { lod = "both", ry = 0.55 })
 	box(list, "TunnelBend", "Block", 1.4, 3, -D + 2.2, 5, 10, 2.4, shade(rock[3], 0.42), "Slate", { lod = "near", ry = 0.8, rz = 0.1 })
-	-- The rock round it.
+	-- The rock its frame's set in: close about the posts and over the cap (flat black showed between them
+	-- and the rock further out; Studio, 2026-12-28).
+	for _, a in { -1, 1 } do
+		for k = 0, 2 do
+			local q = seed * 53 + k * 2 + a
+			box(list, "MouthRock", "Block", a * (9.85 + hash(q, 1) * 0.2), 1.4 + k * 5.6, -1.75 - hash(q, 2) * 0.35, 6.4, 6.6, 4.6, shade(rock[(k + a) % #rock + 1], 0.8 + 0.14 * hash(q, 3)), "Slate", { lod = "both", ry = a * (0.08 + 0.12 * hash(q, 4)), rz = (hash(q, 5) - 0.5) * 0.14 })
+		end
+	end
+	for k = 0, 2 do
+		local q = seed * 59 + k
+		box(list, "MouthRock", "Block", (k - 1) * 6.4, 16.5 + hash(q, 1) * 0.2, -1.8 - hash(q, 2) * 0.3, 7.4, 6, 4.6, shade(rock[k % #rock + 1], 0.8 + 0.14 * hash(q, 3)), "Slate", { lod = "both", rz = (hash(q, 4) - 0.5) * 0.12, rx = -0.08 })
+	end
 	for k = 0, 13 do
 		local a = -0.5 + k / 13 * (math.pi + 1)
 		-- (Bare mouths stand close together: only the rock over them goes further out.)

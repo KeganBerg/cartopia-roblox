@@ -64,7 +64,12 @@ ____exports.GROWTH = {
     pool = {"Aquatic Center", "Olympic Pool"},
     funfair = {"Fairground", "Amusement Park"},
     waterpark = {"Slide Park", "Mega Water Park"},
-    haunted = {"Haunted Mansion", "Haunted Castle"}
+    haunted = {"Haunted Mansion", "Haunted Castle"},
+    grandhotel = {"Goldleaf Resort", "Goldleaf Palace"},
+    aquarium = {"Blue Reef Ocean Park", "Blue Reef Sea Kingdom"},
+    planetarium = {"Starfall Observatory", "Starfall Galaxy Dome"},
+    symphony = {"Crescendo Concert Hall", "Crescendo Opera House"},
+    spacecenter = {"Launchpoint Spaceport", "Launchpoint Deep Space Base"}
 }
 ____exports.grows = function(id) return ____exports.GROWTH[id] ~= nil end
 ____exports.growthName = function(id, name, level)
