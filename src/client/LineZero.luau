@@ -235,7 +235,7 @@ local function signs(m: Model, head: BasePart): BillboardGui
 		g.LightInfluence = 0
 		g.MaxDistance = reach
 		g.Adornee = head
-		local t = Instance.new("TextLabel")
+		local t = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 		t.BackgroundTransparency = 1
 		t.Size = UDim2.fromScale(1, 1)
 		t.FontFace = font

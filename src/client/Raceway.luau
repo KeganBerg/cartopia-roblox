@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local R = require(Shared:WaitForChild("Raceway")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared:WaitForChild("Models"):WaitForChild("Paint")) :: any
@@ -236,9 +237,10 @@ local function words(p: BasePart, text: string, color: Color3, face: Enum.Normal
 		st.Parent = l
 	end
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.06, 0)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.08, 0), UDim.new(0.08, 0)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.02, 0), UDim.new(0.02, 0)
 	pad.Parent = l
+	SignText.mark(l)
 	l.Parent = g
 	g.Parent = p
 end
@@ -701,7 +703,7 @@ local function trackSurface()
 				local b = p.a0 + p.da * (k + 1) / n
 				local mx, mz = p.cx + math.cos((a + b) / 2) * p.r, p.cz + math.sin((a + b) / 2) * p.r
 				add("base", mx, mz, function(m)
-					band(m, p.cx, p.cz, a, b, p.r - HALF, p.r + HALF, ASPHALT, true, Enum.Material.Asphalt)
+					band(m, p.cx, p.cz, a, b, p.r - HALF, p.r + HALF, ASPHALT, true)
 					band(m, p.cx, p.cz, a, b, p.r - EDGE, p.r - HALF, WHITE, false)
 					band(m, p.cx, p.cz, a, b, p.r + HALF, p.r + EDGE, WHITE, false)
 				end)
@@ -716,7 +718,7 @@ local function trackSurface()
 				local b = p.a0 + p.da * (k + 1) / fn
 				local mx, mz = p.cx + math.cos((a + b) / 2) * p.r, p.cz + math.sin((a + b) / 2) * p.r
 				add("far", mx, mz, function(m)
-					band(m, p.cx, p.cz, a, b, p.r - HALF, p.r + HALF, ASPHALT, true, Enum.Material.Asphalt)
+					band(m, p.cx, p.cz, a, b, p.r - HALF, p.r + HALF, ASPHALT, true)
 					band(m, p.cx, p.cz, a, b, p.r - EDGE, p.r - HALF, WHITE, false)
 					band(m, p.cx, p.cz, a, b, p.r + HALF, p.r + EDGE, WHITE, false)
 				end)
@@ -780,7 +782,7 @@ local function trackSurface()
 								end
 							end
 						else
-							slab(m, x, z, dx, dz, s1 - s0, HALF * 2, ASPHALT, nil, Enum.Material.Asphalt)
+							slab(m, x, z, dx, dz, s1 - s0, HALF * 2, ASPHALT)
 						end
 						for _, side in { -1, 1 } do
 							local o = side * (HALF + R.LINE / 2)
@@ -796,7 +798,7 @@ local function trackSurface()
 				local sm = (s0 + s1) / 2
 				local x, z = p.ax + dx * sm, p.az + dz * sm
 				add("far", x, z, function(m)
-					slab(m, x, z, dx, dz, s1 - s0, HALF * 2, ASPHALT, nil, Enum.Material.Asphalt)
+					slab(m, x, z, dx, dz, s1 - s0, HALF * 2, ASPHALT)
 					for _, side in { -1, 1 } do
 						local o = side * (HALF + R.LINE / 2)
 						slab(m, x + rx * o, z + rz * o, dx, dz, s1 - s0, R.LINE, WHITE)
@@ -868,6 +870,7 @@ local function gridSlots()
 			l.TextColor3 = WHITE
 			l.FontFace = family("LuckiestGuy")
 			l.Rotation = 180
+			SignText.mark(l)
 			l.Parent = gui
 			gui.Parent = num
 		end)
@@ -926,7 +929,7 @@ local function pitLane()
 		local zm = (z + z1) / 2
 		local za, zb = z, z1
 		add("base", (P.laneX0 + P.x1) / 2, zm, function(m)
-			slab(m, (P.laneX0 + 1 + P.laneX1) / 2, zm, 0, 1, zb - za, P.laneX1 - P.laneX0 - 1, PIT_ASPHALT, nil, Enum.Material.Asphalt)
+			slab(m, (P.laneX0 + 1 + P.laneX1) / 2, zm, 0, 1, zb - za, P.laneX1 - P.laneX0 - 1, PIT_ASPHALT)
 			slab(m, P.laneX0 + 0.5, zm, 0, 1, zb - za, 1, WHITE)
 			-- The wall's strip: concrete under the wall, painted stripes where it's open.
 			local wx = (P.laneX1 + P.x1) / 2
@@ -2238,7 +2241,7 @@ local function stadium()
 	local gz = I.z0
 	add("base", gx, gz, function(m)
 		local laneTo = 4900 - R.EDGE
-		slab(m, gx, (gz + laneTo) / 2, 0, 1, laneTo - gz, gate.w, PIT_ASPHALT, nil, Enum.Material.Asphalt)
+		slab(m, gx, (gz + laneTo) / 2, 0, 1, laneTo - gz, gate.w, PIT_ASPHALT)
 		local span, Hh = gate.w + 10, 30
 		local cf = CFrame.new(gx, TOP, gz - WALL / 2)
 		for _, e in { -1, 1 } do
@@ -3006,6 +3009,7 @@ local function fanZone()
 			st.Thickness = 5
 			st.Color = Color3.fromHex("#05070f")
 			st.Parent = l
+			SignText.mark(l)
 			l.Parent = bg
 			return l
 		end

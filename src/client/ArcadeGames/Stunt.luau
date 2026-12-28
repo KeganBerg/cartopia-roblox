@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Game = Shared:WaitForChild("Game")
 local ModelShelf = require(script.Parent.Parent.ModelShelf)
 local M = require(Game.arcadeMore) :: any
@@ -86,6 +87,12 @@ local function sign(p: BasePart, text: string, bg: string, fg: string)
 	l.FontFace = Ui.DISPLAY
 	l.TextScaled = true
 	l.Text = text
+	-- (A clear margin round the words, room for the shift to the middle: shared/SignText.)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+	pad.Parent = l
+	SignText.mark(l)
 	l.Parent = g
 	g.Parent = p
 end

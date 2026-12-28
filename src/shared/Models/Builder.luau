@@ -451,10 +451,6 @@ local function unsharpened(models: { [string]: { any } }, only: string?): { stri
 		if only and name ~= only then
 			continue
 		end
-		-- (Dozens of palms and tufts of dune grass stand in sight at once: Roblox's own detail suits them.)
-		if name:sub(1, 14) == "race:kart-palm" or name == "race:kart-marram" then
-			continue
-		end
 		for _, p in parts do
 			local key = p[13]
 			-- (The far land's backing too: left at Roblox's own detail, its coarse copy poked through
@@ -974,6 +970,8 @@ local function addText(part: BasePart, text: { text: string, fg: string, bg: str
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
 	pad.Parent = label
+	local SignText = require(script.Parent.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = part
 end
@@ -1214,11 +1212,7 @@ local function template(name: string): Model?
 		-- Its globe and lit band, whose pictures the model build can't carry (GlobeCrown).
 		GlobeCrown.dress(model)
 	end
-	-- (A race circuit with patches missing says so: client/KartWorld draws a plain road until then.)
-	if missing and merged then
-		model:SetAttribute("Partial", true)
-	end
-	if not ((mod or merged ~= nil) and missing) then
+	if not (mod and missing) then
 		templates[name] = model
 		if stood and not Builder.previewMeshes then
 			boxed[name] = true

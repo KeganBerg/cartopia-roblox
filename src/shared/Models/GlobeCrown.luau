@@ -282,9 +282,11 @@ function GlobeCrown.dress(model: Model)
 		label.Size = UDim2.fromScale(per, 1)
 		label.Position = UDim2.fromScale(-((k - 1) % per), 0)
 		local pad = Instance.new("UIPadding")
-		pad.PaddingTop = UDim.new(0.14, 0)
-		pad.PaddingBottom = UDim.new(0.1, 0)
+		pad.PaddingTop = UDim.new(0.12, 0)
+		pad.PaddingBottom = UDim.new(0.12, 0)
 		pad.Parent = label
+		local SignText = require(script.Parent.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(label, "LuckiestGuy")
 		label.Parent = gui
 		gui.Parent = p
 		spins(p)

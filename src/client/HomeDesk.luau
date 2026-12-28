@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local HomeView = require(script.Parent.HomeView)
 
 local HomeDesk = {}
@@ -38,7 +39,7 @@ local function streetSign(parent: Instance, t: any)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 220
 	gui.Parent = anchor
-	local label = Instance.new("TextLabel")
+	local label = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.LuckiestGuy
@@ -95,6 +96,8 @@ local function desk(m: Instance)
 		l.TextScaled = true
 		l.Text = "🏠 HOMES"
 		l.TextColor3 = Color3.fromHex("#80deea")
+		SignText.sides(l)
+		SignText.mark(l, "LuckiestGuy")
 		l.Parent = g
 		g.Parent = sign
 	end

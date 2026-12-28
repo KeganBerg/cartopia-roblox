@@ -294,7 +294,7 @@ local function road(c: Ctx, into: Instance, segs: { { any } }, y0: number, rise:
 		local extra = if ch.r then (HALF + 6) * math.abs(math.rad(if o.bank then 3 else 7.5)) + 0.4 else 0.02
 		local asphalt = if inGap then GRAVEL else look.asphalt
 		local deckW = HALF * 2 + (if raised then 7 elseif bank ~= 0 then 12 else 0)
-		slab(c, into, if inGap then "Gap" else "Asphalt", A, B, deckW, thick + (if bank ~= 0 then 2 else 0), asphalt, { CanCollide = true, Material = if inGap then M.Pebble else M.Asphalt }, bank, extra)
+		slab(c, into, if inGap then "Gap" else "Asphalt", A, B, deckW, thick + (if bank ~= 0 then 2 else 0), asphalt, { CanCollide = true, Material = if inGap then M.Pebble else M.SmoothPlastic }, bank, extra)
 		if o.deckOnly then
 			continue
 		end

@@ -37,7 +37,7 @@ const STILL_FOR = {
     'DragwayLife.luau': 'm',
     'IceCave.luau': 'character',
     'IslandTemple.luau': 'mm.model',
-    'KartWorld.luau': 'b tree gantry stand art',
+    'KartWorld.luau': 'b tree',
     'Museum.luau': 'character',
     'WorldLife.luau': 'piece tree m',
   },
