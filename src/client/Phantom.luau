@@ -278,7 +278,7 @@ local function showCard(won: boolean, k: number, ms: number?, ghostMs: number)
 	}, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#1f3b52", "#0d1a2b").Parent = face
 	Ui.text({ Text = `👻 {string.upper(r.name)}`, TextSize = 20, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 24), TextColor3 = GLOW, Stroke = 1.5, Parent = face })
-	Ui.text({ Text = if won then "YOU BEAT IT!" else "THE PHANTOM WINS", TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
+	Ui.text({ Text = if won then "YOU BEAT IT!" else "THE PHANTOM WINS", TextSize = if won then 46 else 38, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
 	-- The two times side by side.
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(30, 102), Size = UDim2.new(1, -60, 0, 64), BackgroundTransparency = 1, Parent = face })
 	local function time(x: number, label: string, t: string, c: Color3)

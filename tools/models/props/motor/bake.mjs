@@ -57,6 +57,9 @@ const STRAY = 0.017
 const TOY_STRAY = 0.006
 // (The dummies are small, and all round limbs.)
 const DUMMY_STRAY = 0.006
+// (Tyres, their white walls and hubcaps: big rounds, looked at up close.)
+const ROUND_STRAY = 0.006
+const ROUNDS = new Set(['#17191e', '#f4efe2', '#b4c0ce'])
 const r3 = (x) => Math.round(x * 1000) / 1000 || 0
 const r2 = (x) => Math.round(x * 100) / 100 || 0
 
@@ -136,7 +139,7 @@ const list = Object.entries(MODELS).map(([name, make]) => {
   const count = {}
   const meshes = gather(make(), face, TOYS.has(name) ? 'toy' : undefined).map(({ name: group, look, tris }) => {
     count[group] = (count[group] ?? 0) + 1
-    return { group, n: count[group], look, ...tidy(tris, TOYS.has(name), TOYS.has(name) ? TOY_STRAY : name.startsWith('dummy') ? DUMMY_STRAY : STRAY) }
+    return { group, n: count[group], look, ...tidy(tris, TOYS.has(name), TOYS.has(name) ? TOY_STRAY : name.startsWith('dummy') ? DUMMY_STRAY : ROUNDS.has(look.c) || (name === 'bigsix' && look.c === '#d9a441') ? ROUND_STRAY : STRAY) }
   })
   console.log(`${name}: ${meshes.reduce((a, m) => a + m.idx.length / 3, 0)} triangles in ${meshes.length} parts`)
   return { name, meshes }

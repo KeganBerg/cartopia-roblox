@@ -551,10 +551,20 @@ local function partitions(out: Out)
 		return { along = along, at = at, from = from, to = to, y0 = 0, y1 = 0, gaps = gaps }
 	end
 	-- Round the halls: the gallery's side, then each hall's own.
-	lining(out, run("a", i1, -ia - 1, ia + 1, gap(W[1])), 1, 1, PAPER.ring)
-	lining(out, run("a", i0, -ia - 1, ia + 1), -1, 1, PAPER.ring)
+	lining(out, run("a", i1, -ia, ia, gap(W[1])), 1, 1, PAPER.ring)
+	lining(out, run("a", i0, -ia, ia), -1, 1, PAPER.ring)
 	lining(out, run("l", ia, i0, i1), 1, 1, PAPER.ring)
 	lining(out, run("l", -ia, i0, i1), -1, 1, PAPER.ring)
+	-- (Its corners are round, each layer as far out as `lining` has it.)
+	for _, a in { -ia, ia } do
+		for _, l in { i0, i1 } do
+			local inside = { tier = "inside" }
+			drum(out, "Wall", a, l, 1, P, CEIL, PAPER.ring[2], { solid = true, tier = "inside" })
+			drum(out, "Panelling", a, l, 1.3, P, P + PANEL, PAPER.ring[1], inside)
+			drum(out, "PanelRail", a, l, 1.5, P + PANEL, P + PANEL + 0.5, BRASS, { m = "Metal", tier = "inside" })
+			drum(out, "Skirting", a, l, 1.49, P, P + 0.93, DARK, inside)
+		end
+	end
 	lining(out, run("a", i1, -48, 48, gap(W[1])), -1, 1, PAPER.rotunda)
 	lining(out, run("a", i1, -ia, -48), -1, 1, PAPER.lights)
 	lining(out, run("a", i1, 48, ia), -1, 1, PAPER.crash)
@@ -936,6 +946,10 @@ local function ring(out: Out)
 		end
 		for _, l in { l0, l1 } do
 			slab(out, "FloorLine", straight - off, off - straight, P, P + 0.05, l - 0.2, l + 0.2, BRASS, { tier = "fine" })
+			-- (Round each corner: the outer line's bend is a big one, the inner line's small.)
+			for _, q in { -1, 1 } do
+				model(out, if off > 130 then "linebend1" else "linebend2", q * (off - straight), P + 0.05, if l < 0 then l + straight else l - straight, { ry = Halls.facing(q, if l < 0 then -1 else 1) - PI / 4, shadow = false, tier = "fine" })
+			end
 		end
 	end
 	local n = 0

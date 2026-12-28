@@ -35,7 +35,7 @@ Stashes.ATTR = "PrisonStashes"
 Stashes.REMOTE = "PrisonStash"
 
 Stashes.AREAS = { "On the Way", "In the Yard", "Indoors", "Outside the Wall" }
-Stashes.ICONS = { ["On the Way"] = "🌊", ["In the Yard"] = "🏀", ["Indoors"] = "🚪", ["Outside the Wall"] = "🪨" }
+Stashes.ICONS = { ["On the Way"] = "🌊", ["In the Yard"] = "🏀", ["Indoors"] = "🚪", ["Outside the Wall"] = "⛰️" }
 
 local UP = 2.6 -- a stash's middle over what you stand on
 local list = {} :: { any }

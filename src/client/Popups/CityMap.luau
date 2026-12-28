@@ -108,12 +108,13 @@ local function marker(parent: Instance, name: string, x: number, y: number, size
 		Ui.round(),
 		Ui.stroke(2.5, Ui.WHITE),
 	})
-	Ui.text({ Name = "Icon", Text = icon, TextSize = math.floor(size * 0.62), Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = disc })
+	Ui.glyph(disc, icon, math.floor(size * 0.62), z + 1)
 	return disc
 end
 
 -- The whole city drawn at `S` HUD units per stud, in a frame of its own (its top-left is the map's).
 -- full: the full map's names (parts of town, the square, the Raceway) and bigger markers.
+CityMapUi.FERRY_NAME = "Mango Key Ferry"
 local function drawCity(parent: Instance, S: number, full: boolean): Frame
 	local M = map()
 	local canvas = Ui.new("Frame", { Name = "Canvas", Size = UDim2.fromOffset(M.W * S, M.H * S), BackgroundColor3 = hex(LAND), BorderSizePixel = 0, ZIndex = 2, Parent = parent })
@@ -201,6 +202,19 @@ local function drawCity(parent: Instance, S: number, full: boolean): Frame
 			Ui.text({ Name = "SquareName", Text = m.name, TextSize = 18, Stroke = 2, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + (map().STREET + 190) * S + 6), Size = UDim2.fromOffset(240, 20), ZIndex = 12, Parent = canvas })
 		elseif m.kind == "district" and full then
 			Ui.text({ Name = "District", Text = m.name, TextSize = 22, Stroke = 2.5, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(220, 26), ZIndex = 12, Parent = canvas })
+		end
+	end
+	-- (The ferry's name under its pin, kept inside the map's edge: it's the way to Mango Key, and a
+	-- bare pin didn't say so till it was tapped. Kegan, 2026-12-28.)
+	if full then
+		local ferry = Route.get("ferry")
+		if ferry then
+			local px, py = M.fromWorld(ferry.x, ferry.z)
+			local w = Ui.textWidth(CityMapUi.FERRY_NAME, 20) + 8
+			local x = math.clamp(px * S, w / 2 + 6, M.W * S - w / 2 - 6)
+			local below = py * S + disc / 2 + 6
+			local y = if below + 22 > M.H * S - 6 then py * S - disc / 2 - 28 else below
+			Ui.text({ Name = "FerryName", Text = CityMapUi.FERRY_NAME, TextSize = 20, Stroke = 2, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 22), ZIndex = 12, Parent = canvas })
 		end
 	end
 	return canvas
@@ -435,7 +449,7 @@ function CityMapUi.start(ctx: any)
 					Ui.round(),
 					Ui.stroke(2.5, hex("#5e35b1")),
 				})
-				Ui.text({ Name = "Icon", Text = "🔍", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = badge })
+				Ui.glyph(badge, "🔍", 16, 11)
 				Ui.onTap(badge :: any, function()
 					pcall(Sfx.tab)
 					chooseClue(h, y * fullS)
@@ -489,6 +503,11 @@ function CityMapUi.start(ctx: any)
 			for _, p in Route.places() do
 				local x, y = M.fromWorld(p.x, p.z)
 				table.insert(boxes, { x * fullS - PIN_SIZE / 2 - 4, y * fullS - PIN_SIZE / 2 - 4, x * fullS + PIN_SIZE / 2 + 4, y * fullS + PIN_SIZE / 2 + 4 })
+			end
+			local ferryName = canvas:FindFirstChild("FerryName") :: TextLabel?
+			if ferryName then
+				local at, size = ferryName.Position, ferryName.Size
+				table.insert(boxes, { at.X.Offset - size.X.Offset / 2, at.Y.Offset, at.X.Offset + size.X.Offset / 2, at.Y.Offset + size.Y.Offset })
 			end
 			local function clear(b: { number }): boolean
 				for _, o in boxes do
