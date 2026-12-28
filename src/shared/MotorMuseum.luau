@@ -149,7 +149,15 @@ end
 
 -- Marge, who runs the ticket desk (Old Mo's sister: he guards the art museum), on the story's talk card
 -- (client/StoryTalk), and what she tells you, one after another.
-MotorMuseum.CAST = { marge = { name = "Marge", colour = "#7a4f9a", look = "marge" } }
+-- And the ones who only talk at night (model: shared/MotorShapes', its face seen from `eye` looking at
+-- `at`, in its own space).
+MotorMuseum.CAST = {
+	marge = { name = "Marge", colour = "#7a4f9a", look = "marge" },
+	duchess = { name = "The Duchess", colour = "#2f7a68", model = "duchess", groups = { "body", "eyes", "wheel1", "wheel2" }, eye = { 7, 9, -20 }, at = { 0, 6, -5 } },
+	bigsix = { name = "Big Six", colour = "#b3402c", model = "bigsix", groups = { "body", "eyes" }, eye = { 10, 56, 50 }, at = { 0, 53, 4 } },
+	bumps = { name = "The Bumps", colour = "#e0a92e", model = "dummywave", eye = { 2, 5.4, 7 }, at = { 0, 4.3, 0 } },
+	pip = { name = "Pip", colour = "#d8322b", model = "pip", groups = { "body", "eyes", "wheel1", "wheel2" }, eye = { 6, 7.4, -17 }, at = { 0, 4, -4 } },
+}
 MotorMuseum.SAY = {
 	"Welcome to the Velora Motor Museum! Tickets are free, love. Go on in!",
 	"The cars with no roof? Hop in and have a sit!",

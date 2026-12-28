@@ -61,6 +61,8 @@ end
 local GetIn = {}
 -- How much faster than normal the player walks (the admin panel's speed, for testing).
 GetIn.speedScale = 1
+-- Carrying something too heavy to sprint with (client/MotorCrash).
+GetIn.heavy = false
 
 local player = Players.LocalPlayer
 
@@ -137,7 +139,7 @@ local function applySpeed()
 		-- (A business treat's Snack: +10% sprint while it lasts, its end time in the "Snack" attribute.)
 		local snack = player:GetAttribute("Snack")
 		local fed = type(snack) == "number" and snack > workspace:GetServerTimeNow()
-		humanoid.WalkSpeed = (if boosting() then SPRINT * (if fed then SNACK else 1) else WALK) * GetIn.speedScale
+		humanoid.WalkSpeed = (if boosting() and not GetIn.heavy then SPRINT * (if fed then SNACK else 1) else WALK) * GetIn.speedScale
 	end
 end
 

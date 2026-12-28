@@ -499,6 +499,12 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		nod = -0.12 + math.sin(ph * 4) * 0.05
 	end
 	local hip, legs = LEG + breathe, { { 0, 0 }, { 0, 0 } }
+	-- Walking (stride: how far through a step they are, in radians): client/MotorClosing's Marge.
+	local stride = (f :: any).stride :: number?
+	if stride then
+		local a, b = math.sin(stride), math.sin(stride + math.pi)
+		legs = { { -a * 0.5, math.max(0, math.cos(stride)) * 0.6 }, { -b * 0.5, math.max(0, -math.cos(stride)) * 0.6 } }
+	end
 	-- Cheering (cheer: a point they cheer at, client/CarOfTheNight's car on show): turned to it,
 	-- both arms pumping overhead (a camera held up to it instead), a little bounce.
 	local at = (f :: any).cheer :: Vector3?
