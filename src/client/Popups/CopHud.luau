@@ -69,7 +69,7 @@ local function buildBar(root: Instance): (Frame, { [string]: any })
 		Ui.round(),
 		Ui.stroke(3, Color3.fromHex("#0e1730")),
 	})
-	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 22, Parent = meter }, { Ui.round() })
+	local fill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 22, Parent = meter }, { Ui.round() }), METER_H)
 	Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#ff8a8a"), Color3.fromHex("#ff2b3c")), Parent = fill })
 	local label = Ui.text({ Name = "Label", Text = "", TextSize = 17, Stroke = 2, StrokeColor = INK, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), ZIndex = 24, Parent = meter })
 	local off = Ui.button({ Name = "OffDuty", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, PILL_H + 10), Size = UDim2.fromOffset(132, BTN_H), ZIndex = 22, Parent = bar }, "red", function()

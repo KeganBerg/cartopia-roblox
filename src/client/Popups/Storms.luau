@@ -451,7 +451,7 @@ function Popup.goals(ctx: any)
 		Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12, Parent = wl })
 		-- How far: a bar with "7/10" on it, or DONE.
 		local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(ROW + 2, 44), Size = UDim2.new(1, -ROW - 170, 0, 26), BackgroundColor3 = Color3.fromHex("#06101c"), ZIndex = 47, Parent = row }, { Ui.corner(13), Ui.stroke(1.5, INK) })
-		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if got then "#ffd23f" else "#4fd08a"), ZIndex = 48, Parent = bar }, { Ui.corner(13) })
+		Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if got then "#ffd23f" else "#4fd08a"), ZIndex = 48, Parent = bar }, { Ui.corner(13) }), 26)
 		Ui.text({ Text = if got then "DONE" else `{have}/{need}`, TextSize = 18, Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 49, Parent = bar })
 		-- The prize, exactly: the Doppler itself, the aura's orb, or the title; the gems under it.
 		local prize = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(152, ROW - 12), BackgroundColor3 = Color3.fromHex("#1d3654"), ZIndex = 47, Parent = row }, { Ui.corner(12) })

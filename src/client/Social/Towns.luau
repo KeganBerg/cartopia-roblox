@@ -18,13 +18,12 @@ local Towns = {}
 
 local MEDALS = { "🥇", "🥈", "🥉" }
 local GOLD = Color3.fromHex("#ffb300")
-local CREAM = Color3.fromHex("#fff8e1")
 local BROWN = Color3.fromHex("#6d4c00")
 local ORANGE = Color3.fromHex("#ff8f00")
 local GREEN = Color3.fromHex("#2e7d32")
 local GEM = Color3.fromHex("#1e88e5")
 -- The prize cards' backgrounds: gold, silver, bronze.
-local PODIUM = { { "#ffe082", "#f29d00" }, { "#f4f7fb", "#97a7bd" }, { "#ffd8b0", "#b3672b" } }
+local PODIUM = { { "#ffe082", "#f29d00" }, { "#f4f7fb", "#97a7bd" }, { "#ffb677", "#b3672b" } }
 local CRATE_NAME = { gold = "Gold Crate", diamond = "Diamond Crate" }
 
 -- "6d 5h", or "5h".
@@ -72,14 +71,14 @@ local function gems(parent: Instance, amount: number, size: number, at: UDim2, a
 	local text = `+{Ui.commas(amount)}`
 	local w = Ui.textWidth(text, size) + size + 8
 	local f = Ui.new("Frame", { Name = "Gems", AnchorPoint = anchor, Position = at, Size = UDim2.fromOffset(w, size + 6), BackgroundTransparency = 1, ZIndex = z, Parent = parent })
-	Ui.text({ Text = text, TextSize = size, TextColor3 = GEM, Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -(size + 4), 1, 0), ZIndex = z, Parent = f })
+	Ui.text({ Text = text, TextSize = size, TextColor3 = GEM, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -(size + 4), 1, 0), ZIndex = z, Parent = f })
 	RewardPic.draw("bucks", "💎", f, size + 2, UDim2.new(1, -(size + 2) / 2, 0.5, 0), z)
 	return f
 end
 
 -- Your town: name, Town Points, this week's place and gain, then what the points are made of.
 local function mine(list: Instance, m: any)
-	local card = Ui.new("Frame", { Name = "Mine", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 112), BackgroundColor3 = CREAM, Parent = list }, {
+	local card = Ui.new("Frame", { Name = "Mine", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 112), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(4, GOLD),
 	})
@@ -184,6 +183,7 @@ local function prizes(list: Instance, order: number, list3: { any }, join: any?)
 		local top = Ui.new("Frame", { Name = "Item", Size = UDim2.new(1, 0, 0, 108), BackgroundColor3 = Ui.WHITE, Parent = c }, {
 			Ui.gradient(PODIUM[i][1], PODIUM[i][2]),
 		})
+		Ui.roundTop(top, 16, PODIUM[i][1], PODIUM[i][2])
 		Ui.text({ Name = "Medal", Text = MEDALS[i], TextSize = 30, Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(36, 36), ZIndex = 3, Parent = top })
 		if p.car then
 			carPic(top, p.car, 2)
@@ -250,7 +250,7 @@ local function townRow(list: Instance, order: number, r: any, kit: any, plus: bo
 		return
 	end
 	if r.mine then
-		rowFrame.BackgroundColor3 = CREAM
+		rowFrame.BackgroundColor3 = Ui.GILT
 		local st = rowFrame:FindFirstChildWhichIsA("UIStroke")
 		if st then
 			st.Color = GOLD

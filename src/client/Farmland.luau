@@ -66,6 +66,7 @@ local Fathom = require(Shared:WaitForChild("Fathom")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
 local Route55 = require(Shared:WaitForChild("Route55")) :: any
 local PastTown = require(Shared:WaitForChild("PastTown")) :: any
+local Surfaces = require(Shared:WaitForChild("Surfaces")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -173,6 +174,7 @@ type Farm = {
 	gone: boolean?, -- dropped while it was being built: what that build made is cleared at the end
 	version: (() -> string)?, -- its pieces are made again when this changes (shared/PastMarks)
 	made: string?, -- (what it said when they were made)
+	surf: boolean?, -- wears the game's own surfaces (shared/Surfaces)
 	tag: string?, -- "farm:<seed>" or "shed:<id>": Farmland.built hears when its pieces are built
 }
 
@@ -500,6 +502,9 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				continue
 			end
 			local part, cf = make(p, f.frame)
+			if f.surf then
+				Surfaces.wear(part, p.m, p.s)
+			end
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
 				part.CastShadow = false
@@ -823,6 +828,7 @@ function Farmland.start()
 					gull = s.gull,
 					version = s.version,
 					tag = s.tag,
+					surf = s.surf,
 				})
 			end
 		end

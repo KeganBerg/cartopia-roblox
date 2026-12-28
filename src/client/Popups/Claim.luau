@@ -170,10 +170,10 @@ function Claim.start(ctx: any)
 		edge = Color3.fromHex("#5d7a26"),
 		lawn = Color3.fromHex("#c8de72"),
 		lawnEdge = Color3.fromHex("#7f9a35"),
-		taken = Color3.fromHex("#f1dfb0"),
+		taken = Color3.fromHex("#ffd98a"),
 		road = Color3.fromHex("#6f7781"),
 		dash = Color3.fromHex("#ffd54f"),
-		plaza = Color3.fromHex("#efe6d2"),
+		plaza = Color3.fromHex("#e3e8ef"),
 		water = Color3.fromHex("#5cc3f2"),
 		pick = Color3.fromHex("#ffffff"),
 		gold = Color3.fromHex("#ffc928"),
@@ -338,7 +338,7 @@ function Claim.start(ctx: any)
 		tag.Adornee = anchor
 		tag.Parent = anchor
 		local base = Ui.new("Frame", { Name = "Base", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.new(1, -8, 1, -8), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = tag }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")) })
-		local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -4), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = base }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+		local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -4), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = base }, { Ui.corner(999), Ui.stroke(3, Color3.fromHex("#5c3d00")), Ui.gradient("#ffec8a", "#ffb800") })
 		Ui.text({ Text = if isBest then "BEST SPOT" else label, TextSize = 20, TextColor3 = Color3.fromHex("#4a2f00"), Size = UDim2.fromScale(1, 1), Parent = face })
 		return beam, tag, dashes
 	end
@@ -518,7 +518,7 @@ function Claim.start(ctx: any)
 		if isBest then
 			local w = Ui.textWidth(headline, 26)
 			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(math.floor(CARD_W / 2 - shift + w / 2 + 8), HEAD + 18), Size = UDim2.fromOffset(TAG_W, 20), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = card }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
-			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = GOLD, BorderSizePixel = 0, ZIndex = 2, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = GOLD, BorderSizePixel = 0, ZIndex = 2, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#ffec8a", "#ffb800") })
 			Ui.text({ Text = "BEST", TextSize = 14, TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = f })
 		end
 		note = head
@@ -684,7 +684,7 @@ function Claim.start(ctx: any)
 					rim.Parent = glow
 					local halo = Ui.new("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 14, 1, 14), BackgroundTransparency = 1, ZIndex = 4, Parent = glow }, { Ui.corner(math.floor(d * 0.2)), Ui.stroke(math.max(4, 10 * k * 2), C.gold, 0.6) })
 					local haloStroke = halo:FindFirstChildOfClass("UIStroke")
-					label(tostring(plotNo[l.i] or l.i + 1), pos(x, z, 4), size(46, 13), Color3.fromHex("#fff6c8"), GREEN_INK, 6)
+					label(tostring(plotNo[l.i] or l.i + 1), pos(x, z, 4), size(46, 13), Ui.WHITE, GREEN_INK, 6)
 					local pinS = size(60, 20)
 					local pin = Ui.new("Frame", { Name = "Pin", AnchorPoint = Vector2.new(0.5, 1), Position = pos(x, z, -30), Size = UDim2.fromOffset(pinS, pinS * 1.3), BackgroundTransparency = 1, ZIndex = 9, Parent = board })
 					-- (A pin: a gold ball with a white middle over a turned square for its point.)
@@ -692,7 +692,7 @@ function Claim.start(ctx: any)
 					Ui.new("Frame", { Name = "Ball", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(pinS, pinS), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 10, Parent = pin }, {
 						Ui.corner(999),
 						Ui.stroke(math.max(1.5, pinS * 0.05), Color3.fromHex("#7a5200")),
-						Ui.gradient("#fff3a6", "#ffb400"),
+						Ui.gradient("#ffec8a", "#ffb400"),
 						Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.36, 0.36), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 11 }, { Ui.corner(999) }),
 					})
 					local home = pin.Position
@@ -793,7 +793,7 @@ function Claim.start(ctx: any)
 		if isBest then
 			local w = Ui.textWidth(headline, 32)
 			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(18 + w + 10, ROW_Y + 9), Size = UDim2.fromOffset(58, 26), BackgroundColor3 = Color3.fromHex("#b07a00"), BorderSizePixel = 0, ZIndex = 3, Parent = card }, { Ui.corner(999) })
-			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -3), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 4, Parent = badge }, { Ui.corner(999), Ui.gradient("#fff09a", "#ffb800") })
+			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -3), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 4, Parent = badge }, { Ui.corner(999), Ui.gradient("#ffec8a", "#ffb800") })
 			Ui.text({ Text = "BEST", TextSize = 16, TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = f })
 		end
 		do
@@ -1198,7 +1198,7 @@ function Claim.start(ctx: any)
 					local bh = math.max(10, math.floor(px * 0.17))
 					local bw = if px >= 60 then math.floor(bh * 2.6) else bh
 					local badge = Ui.new("Frame", { Name = "Best", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(bw, bh), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, ZIndex = 10, Parent = lot }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
-					local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 11, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+					local face = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 11, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#ffec8a", "#ffb800") })
 					if px >= 60 then
 						Ui.text({ Text = "BEST", TextSize = math.floor(bh * 0.72), TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = face })
 					end
@@ -1286,7 +1286,7 @@ function Claim.start(ctx: any)
 		if isBest then
 			local w = Ui.textWidth(headline, 24)
 			local badge = Ui.new("Frame", { Name = "BestTag", Position = UDim2.fromOffset(tx + w + 8, 25), Size = UDim2.fromOffset(46, 20), BackgroundColor3 = Color3.fromHex("#c98a00"), BorderSizePixel = 0, Parent = info }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")) })
-			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 2, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#fff09a", "#ffb800") })
+			local f = Ui.new("Frame", { Name = "Face", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 2, Parent = badge }, { Ui.corner(999), Ui.stroke(1.5, Color3.fromHex("#5c3d00")), Ui.gradient("#ffec8a", "#ffb800") })
 			Ui.text({ Text = "BEST", TextSize = 14, TextColor3 = Color3.fromHex("#5c3d00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = f })
 		end
 		-- One bold line, no grey detail under it; it counts the town in while it builds.

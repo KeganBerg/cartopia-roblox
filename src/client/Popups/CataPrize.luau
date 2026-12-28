@@ -42,14 +42,26 @@ local function amount(card: Instance, kind: string, text: string, x: number, w: 
 	Ui.text({ Text = text, TextSize = 28, TextColor3 = Ui.INK, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -48, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = holder })
 end
 
+-- The burning sky (bottom to top) over a strip of black ground `ground` of the picture tall. The
+-- ground is part of the sky's own colours: a strip of its own stuck square corners out of the
+-- picture's round ones.
+function CataPrize.burning(ground: number): ColorSequence
+	local black, fire = Color3.fromHex("#1c0806"), Color3.fromHex("#ff6a1a")
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, black),
+		ColorSequenceKeypoint.new(ground, black),
+		ColorSequenceKeypoint.new(ground + 0.01, fire),
+		ColorSequenceKeypoint.new(1, Color3.fromHex("#3a0a06")),
+	})
+end
+
 -- The Inferno theme's picture: scorched shops under a burning sky (as the Town colours card).
 local function theme(parent: Instance, size: number, at: UDim2)
 	local pic = Ui.new("Frame", { Name = "Theme", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.fromHex("#2a0805"), ClipsDescendants = true, Parent = parent }, {
 		Ui.corner(math.floor(size * 0.22)),
 		Ui.stroke(2.5, Color3.fromHex("#14213d")),
 	})
-	Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#ff6a1a"), Color3.fromHex("#3a0a06")), Rotation = -90, Parent = pic })
-	Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -10), Size = UDim2.new(1, 0, 0, 10), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#1c0806"), Parent = pic })
+	Ui.new("UIGradient", { Color = CataPrize.burning(10 / size), Rotation = -90, Parent = pic })
 	local hs = { 0.46, 0.62, 0.52 }
 	for i = 1, 3 do
 		local house = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.1 + (i - 1) * 0.28, 0, 1, -7), Size = UDim2.fromScale(0.24, hs[i]), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(if i == 2 then "#3a1410" else "#4a1a12"), Parent = pic }, { Ui.corner(2) })
@@ -218,7 +230,7 @@ end
 local ITEMS = {
 	rusty = {
 		title = "🗝️ Rusty Key",
-		text = `From Old Silas. It opens an old chest in a shack hidden in the south-east woods, {Cata.SHACK_WAY}. No road goes there.`,
+		text = `From Old Silas. It opens an old chest in a shack in the south-east woods, {Cata.SHACK_WAY}. Skull lanterns lead there from the road.`,
 	},
 	bone = {
 		title = "💀 Bone Key and map",

@@ -63,10 +63,10 @@ CityMapUi.stars = nil :: (() -> { Vector3 })?
 -- The map's colours: light streets between blocks tinted by their part of town, darker buildings.
 local LAND = "#d3e1c6"
 local STREET = "#f6f7f9"
-local BLOCK = { downtown = "#b8c4d6", market = "#ecd2ad", old = "#e3c2b2", mixed = "#cfd4db" }
+local BLOCK = { downtown = "#b8c4d6", market = "#ffc98a", old = "#e3c2b2", mixed = "#cfd4db" }
 local BUILDING = { downtown = "#7489a8", market = "#dc9f5c", old = "#c4806a", mixed = "#9aa5b4" }
 local PARK = "#a7d98b"
-local PLAZA = "#f1e8d4"
+local PLAZA = "#e3e8ef"
 local ARENA = "#6e7d8b"
 local TRACK = "#3b4451"
 local INFIELD = "#93cf78"
@@ -108,7 +108,7 @@ local function marker(parent: Instance, name: string, x: number, y: number, size
 		Ui.round(),
 		Ui.stroke(2.5, Ui.WHITE),
 	})
-	Ui.text({ Name = "Icon", Text = icon, TextSize = math.floor(size * 0.62), Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = disc })
+	Ui.glyph(disc, icon, math.floor(size * 0.62), z + 1)
 	return disc
 end
 
@@ -449,7 +449,7 @@ function CityMapUi.start(ctx: any)
 					Ui.round(),
 					Ui.stroke(2.5, hex("#5e35b1")),
 				})
-				Ui.text({ Name = "Icon", Text = "🔍", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = badge })
+				Ui.glyph(badge, "🔍", 16, 11)
 				Ui.onTap(badge :: any, function()
 					pcall(Sfx.tab)
 					chooseClue(h, y * fullS)

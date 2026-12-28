@@ -21,7 +21,7 @@ local Popup = {}
 
 local GREEN = Color3.fromHex("#2e7d32")
 local RED = Color3.fromHex("#c62828")
-local PAPER = "#fbf4e0"
+local PAPER = "#ffffff"
 local INK = Color3.fromHex("#3a2c22")
 local NAVY = "#1b2a4a"
 
@@ -113,7 +113,7 @@ function Popup.talkCard(ctx: any, who: string, lines: { string }, after: (() -> 
 		end
 	end)
 	c.line.Visible = false
-	local box = Ui.new("Frame", { Position = UDim2.fromOffset(24, 66), Size = UDim2.fromOffset(W - 48, 150), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, { Ui.corner(16), Ui.gradient("#f8edd2", "#efdfba") })
+	local box = Ui.new("Frame", { Position = UDim2.fromOffset(24, 66), Size = UDim2.fromOffset(W - 48, 150), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, { Ui.corner(16), Ui.gradient("#eef5fd", "#d6e4f6") })
 	local text = words(box, "", 18, 8, W - 84, 134, 24, INK, true)
 	local page = 0
 	local row: Frame? = nil
@@ -176,7 +176,7 @@ function Popup.tireCard(ctx: any, remote: RemoteEvent?, k: number)
 		local p = Ui.new("Frame", { Position = UDim2.fromOffset(x, 90), Size = UDim2.fromOffset(246, 264), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = c.face }, {
 			Ui.corner(14),
 			Ui.stroke(3, hex(if i == 1 then "#8a6a4a" else "#5f666b")),
-			Ui.gradient(if i == 1 then "#d6d0c4" else "#c9d2d7", if i == 1 then "#b9b2a4" else "#a7b2b8"),
+			Ui.gradient(if i == 1 then "#cfd6de" else "#c9d2d7", if i == 1 then "#aab4c0" else "#a7b2b8"),
 		})
 		tread(p, q[2], 246, 264)
 	end
@@ -218,14 +218,14 @@ function Popup.slipsCard(ctx: any, userId: number)
 		local x, y = 26 + ((i - 1) % 3) * 200, 88 + math.floor((i - 1) / 3) * 162
 		local p = Ui.new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(188, 150), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, {
 			Ui.corner(8),
-			Ui.stroke(2.5, hex("#c9b48a")),
-			Ui.gradient("#fffdf4", if i % 2 == 0 then "#dff0dc" else "#f6e9c8"),
+			Ui.stroke(2.5, hex("#a9bfdd")),
+			Ui.gradient("#ffffff", if i % 2 == 0 then "#dff0dc" else "#dbe8fa"),
 		})
 		words(p, s.time, 8, 8, 172, 26, 22, hex("#a32a32"), true)
 		words(p, s.items[1], 8, 38, 172, 24, 18, INK, true)
 		words(p, s.items[2], 8, 62, 172, 24, 18, INK, true)
 		local tag = Ui.new("Frame", { Position = UDim2.fromOffset(10, 98), Size = UDim2.fromOffset(168, 40), BackgroundColor3 = hex(NAVY), Parent = p }, { Ui.corner(8) })
-		words(tag, `♪ {Case.SONGS[s.song]}`, 4, 0, 160, 40, 17, hex("#ffe2a0"), true)
+		words(tag, `♪ {Case.SONGS[s.song]}`, 4, 0, 160, 40, 17, hex("#ffd95e"), true)
 	end
 	Kit.buttons(c.face, H - 62, { { text = "Close", kind = "grey", go = c.close } })
 end
@@ -245,7 +245,7 @@ function Popup.jukeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 	end
 	for k, name in Case.SONGS do
 		local x, y = 30 + ((k - 1) % 2) * 296, 90 + math.floor((k - 1) / 2) * 58
-		local b = sheet(c.face, x, y, 284, 50, "#fffdf4", "#f3dfb4", function()
+		local b = sheet(c.face, x, y, 284, 50, "#ffffff", "#dbe6f4", function()
 			local at = table.find(picked, k)
 			if at then
 				table.remove(picked, at)
@@ -259,7 +259,7 @@ function Popup.jukeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 		shape(b, 0, 23, 284, 4, "#d9576b")
 		-- (A button either end, as on the machine; the left one lights with its number.)
 		for _, e in { 6, 250 } do
-			shape(b, e, 11, 28, 28, "#e2c48a", 14)
+			shape(b, e, 11, 28, 28, "#c3d0e1", 14)
 		end
 		local label = Ui.new("Frame", { Position = UDim2.fromOffset(38, 8), Size = UDim2.fromOffset(208, 34), BackgroundColor3 = hex(PAPER), ZIndex = above(b), Parent = b }, { Ui.corner(6) })
 		words(label, name, 2, 0, 204, 34, 19, INK, true)
@@ -388,13 +388,13 @@ function Popup.reelCard(ctx: any, remote: RemoteEvent?, userId: number, right: b
 	local strip = Ui.new("Frame", { Position = UDim2.fromOffset(16, 96), Size = UDim2.fromOffset(W - 32, 176), BackgroundColor3 = hex("#241d1a"), Parent = c.face }, { Ui.corner(8) })
 	for k = 0, 21 do
 		for _, y in { 8, 156 } do
-			shape(strip, 12 + k * 30, y, 14, 12, "#efe3c4", 3)
+			shape(strip, 12 + k * 30, y, 14, 12, "#ffffff", 3)
 		end
 	end
 	local order = if right then { 1, 2, 3, 4, 5, 6 } else Case.reel(userId)
 	local text = swapper(c, order, function(i: number)
 		return 26 + (i - 1) * 109, 126, 103, 116
-	end, "#f3e6c8", "#d8c496", function(b: Instance, id: number)
+	end, "#ffffff", "#c9d6e6", function(b: Instance, id: number)
 		local f = Case.frame(id)
 		local p = picture(b, 3, 5, 97, 106, "#e9d9b0", "#cdb68a")
 		-- (The shops behind, the road, the float with its flags, the balloon let go, and the truck.)
@@ -597,14 +597,14 @@ function Popup.printsCard(ctx: any, remote: RemoteEvent?, userId: number, preset
 		local c = newCard(ctx, remote, W, H, "In the Darkroom", "Lift each photo out while the bar is green.", done)
 		local tray = Ui.new("Frame", { Position = UDim2.fromOffset(W / 2 - 170, 92), Size = UDim2.fromOffset(340, 216), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, { Ui.corner(16), Ui.stroke(4, hex("#8a2a22")), Ui.gradient("#d8483c", "#9c2b24") })
 		local bath = Ui.new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(308, 184), BackgroundColor3 = Color3.new(1, 1, 1), Parent = tray }, { Ui.corner(10), Ui.gradient("#7c3a38", "#5a2624") })
-		local page = Ui.new("Frame", { Position = UDim2.fromOffset(64, 14), Size = UDim2.fromOffset(180, 156), BackgroundColor3 = hex("#f3efe4"), Parent = bath }, { Ui.corner(4) })
+		local page = Ui.new("Frame", { Position = UDim2.fromOffset(64, 14), Size = UDim2.fromOffset(180, 156), BackgroundColor3 = hex("#f4f6f9"), Parent = bath }, { Ui.corner(4) })
 		local over: Frame? = nil
 		-- The bar: the green stretch is when it's ready.
 		local BW = 420
 		local bar = Ui.new("Frame", { Position = UDim2.fromOffset((W - BW) / 2, 326), Size = UDim2.fromOffset(BW, 26), BackgroundColor3 = hex("#3a2a26"), Parent = c.face }, { Ui.round() })
 		local full = Case.SPOILT + 1
 		shape(bar, BW * Case.DEVELOP / full, 3, BW * (Case.SPOILT - Case.DEVELOP) / full, 20, "#5fd068", 8)
-		local mark = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(10, 38), BackgroundColor3 = hex("#fff6df"), Parent = bar }, { Ui.corner(5), Ui.stroke(2.5, hex("#3a2a26")) })
+		local mark = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(10, 38), BackgroundColor3 = Ui.WHITE, Parent = bar }, { Ui.corner(5), Ui.stroke(2.5, hex("#3a2a26")) })
 		local from = 0
 		local function fresh(): number?
 			n = 0
@@ -633,7 +633,7 @@ function Popup.printsCard(ctx: any, remote: RemoteEvent?, userId: number, preset
 				end
 			end
 			photo(page, 8, 8, 164, 140, id)
-			over = shape(page, 0, 0, 180, 156, "#f3efe4", 4)
+			over = shape(page, 0, 0, 180, 156, "#f4f6f9", 4)
 			from = os.clock()
 			Manor._say(c, `Photo {n + 1} of {#order}`)
 			return id
@@ -644,7 +644,7 @@ function Popup.printsCard(ctx: any, remote: RemoteEvent?, userId: number, preset
 			local o = over
 			if o then
 				if seconds <= Case.SPOILT then
-					o.BackgroundColor3 = hex("#f3efe4")
+					o.BackgroundColor3 = hex("#f4f6f9")
 					o.BackgroundTransparency = math.clamp(seconds / Case.DEVELOP, 0, 1) ^ 1.6
 				else
 					o.BackgroundColor3 = hex("#171312")
@@ -696,7 +696,7 @@ function Popup.printsCard(ctx: any, remote: RemoteEvent?, userId: number, preset
 	local c = newCard(ctx, remote, W, H, "The Herald's Photos", "Earliest first: read the clocks, the shadows and the sky.", done)
 	local text = swapper(c, order, function(i: number)
 		return 32 + ((i - 1) % 3) * 196, 86 + math.floor((i - 1) / 3) * 152, 184, 146
-	end, "#fffdf4", "#ece4d0", function(b: Instance, id: number)
+	end, "#ffffff", "#dfe9f6", function(b: Instance, id: number)
 		photo(b, 8, 8, 168, 130, id)
 	end)
 	Manor._say(c, "Tap two photos to swap them.")
@@ -739,9 +739,9 @@ local ASKS = { "Get me the %s, please!", "%s, and hurry!", "Operator? The %s.", 
 function Popup.boardCard(ctx: any, remote: RemoteEvent?, preset: number?)
 	local W, H = 640, 480
 	local c = newCard(ctx, remote, W, H, "Number, Please", nil, done)
-	local panel = Ui.new("Frame", { Position = UDim2.fromOffset(24, 62), Size = UDim2.fromOffset(W - 48, 84), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, { Ui.corner(14), Ui.gradient("#f8edd2", "#efdfba") })
+	local panel = Ui.new("Frame", { Position = UDim2.fromOffset(24, 62), Size = UDim2.fromOffset(W - 48, 84), BackgroundColor3 = Color3.new(1, 1, 1), Parent = c.face }, { Ui.corner(14), Ui.gradient("#eef5fd", "#d6e4f6") })
 	local ask = words(panel, "Three wrong or lost calls and you start again.", 16, 3, W - 80, 48, 25, INK, true)
-	local rail = Ui.new("Frame", { Position = UDim2.fromOffset(16, 56), Size = UDim2.fromOffset(W - 80, 12), BackgroundColor3 = hex("#d8c49a"), Parent = panel }, { Ui.round() })
+	local rail = Ui.new("Frame", { Position = UDim2.fromOffset(16, 56), Size = UDim2.fromOffset(W - 80, 12), BackgroundColor3 = hex("#c3d0e1"), Parent = panel }, { Ui.round() })
 	local wait = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("#3fae5a"), Parent = rail }, { Ui.round() })
 	local lost: { Frame } = {}
 	for k = 1, Case.LIVES do
@@ -904,7 +904,7 @@ function Popup.tapeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 	local LOOP = n + 1.5 -- (a stretch of nothing before it comes round again)
 	local pieces: { Frame } = {}
 	for k, text in Case.TAPE do
-		local p = shape(deck, 0, 42, PIECE, 44, "#fbf4e0", 6)
+		local p = shape(deck, 0, 42, PIECE, 44, "#ffffff", 6)
 		Ui.text({ Text = text, TextSize = 20, TextColor3 = INK, Stroke = 0, Size = UDim2.fromScale(1, 1), Parent = p })
 		pieces[k] = p
 	end
@@ -913,7 +913,7 @@ function Popup.tapeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 	shape(deck, IN / 2 - 11, 6, 22, 16, "#ff5a4a", 5)
 	local slots: { Frame } = {}
 	for i = 1, #Case.CUT do
-		slots[i] = shape(c.face, 24 + (i - 1) * 155, 236, 147, 54, "#d8c49a", 10)
+		slots[i] = shape(c.face, 24 + (i - 1) * 155, 236, 147, 54, "#c3d0e1", 10)
 	end
 	local kept: { number } = {}
 	local at = 0
@@ -929,7 +929,7 @@ function Popup.tapeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 			s:ClearAllChildren()
 			Ui.corner(10).Parent = s
 			local k = kept[i]
-			s.BackgroundColor3 = hex(if k then "#ffe7a3" else "#d8c49a")
+			s.BackgroundColor3 = hex(if k then "#ffe07a" else "#c3d0e1")
 			if k then
 				Ui.text({ Text = Case.TAPE[k], TextSize = 22, TextColor3 = INK, Stroke = 0, Size = UDim2.fromScale(1, 1), Parent = s })
 			end
@@ -1051,11 +1051,11 @@ function Popup.safeCard(ctx: any, remote: RemoteEvent?, userId: number, preset: 
 	-- (The mark it's read at.)
 	shape(art, R - 6, -8, 12, 26, "#ff5a4a", 5)
 	-- How loud it's ticking, up the side; the numbers found, down the other.
-	local ear = shape(c.face, 46, 108, 30, 212, "#d8c49a", 15)
+	local ear = shape(c.face, 46, 108, 30, 212, "#c3d0e1", 15)
 	local loud = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.1), BackgroundColor3 = hex("#3fae5a"), BorderSizePixel = 0, Parent = ear }, { Ui.corner(15) }) :: Frame
 	local slots: { Frame } = {}
 	for i = 1, 3 do
-		slots[i] = shape(c.face, W - 118, 108 + (i - 1) * 74, 72, 64, "#d8c49a", 12)
+		slots[i] = shape(c.face, W - 118, 108 + (i - 1) * 74, 72, 64, "#c3d0e1", 12)
 	end
 	local function number(): number
 		return math.floor(at + 0.5) % Case.DIAL
@@ -1071,7 +1071,7 @@ function Popup.safeCard(ctx: any, remote: RemoteEvent?, userId: number, preset: 
 		for i, s in slots do
 			s:ClearAllChildren()
 			Ui.corner(12).Parent = s
-			s.BackgroundColor3 = hex(if got[i] then "#ffe7a3" else "#d8c49a")
+			s.BackgroundColor3 = hex(if got[i] then "#ffe07a" else "#c3d0e1")
 			if got[i] then
 				Ui.text({ Text = tostring(got[i]), TextSize = 32, TextColor3 = INK, Stroke = 0, Size = UDim2.fromScale(1, 1), Parent = s })
 			end
@@ -1197,7 +1197,7 @@ function Popup.wakeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 		local bar = shape(c.face, BX, y, BW, BH, "#23272b", 14)
 		shape(bar, (w.at - w.half) * BW, 6, w.half * 2 * BW, BH - 12, "#3fae5a", 8)
 		local needle = shape(bar, -4, 2, 8, BH - 4, "#ff5a4a", 4)
-		local lamp = shape(c.face, BX + BW + 12, y + 10, 26, 26, "#d8c49a", 13)
+		local lamp = shape(c.face, BX + BW + 12, y + 10, 26, 26, "#c3d0e1", 13)
 		rows[i] = { needle = needle, lamp = lamp, bar = bar }
 	end
 	local function draw()
@@ -1206,7 +1206,7 @@ function Popup.wakeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 			r.needle.Position = UDim2.fromOffset(x * BW - 4, 2)
 			r.needle.Visible = i <= n + 1
 			r.bar.BackgroundTransparency = if i <= n + 1 then 0 else 0.6
-			r.lamp.BackgroundColor3 = hex(if i <= n then "#ffd23f" else "#d8c49a")
+			r.lamp.BackgroundColor3 = hex(if i <= n then "#ffd23f" else "#c3d0e1")
 		end
 	end
 	local function stop()
@@ -1317,7 +1317,7 @@ function Popup.stageCard(ctx: any, remote: RemoteEvent?, userId: number, preset:
 		local w, gap = 138, 12
 		local x0 = (W - w * 4 - gap * 3) / 2
 		for i, s in Case.SUSPECTS do
-			local b = sheet(p, x0 + (i - 1) * (w + gap), 112, w, 216, "#fffaf0", "#f0e2c4", function()
+			local b = sheet(p, x0 + (i - 1) * (w + gap), 112, w, 216, "#ffffff", "#dbe6f4", function()
 				who = i
 				proofs()
 			end)
@@ -1341,7 +1341,7 @@ function Popup.stageCard(ctx: any, remote: RemoteEvent?, userId: number, preset:
 			local function mark()
 				rim(b, if table.find(picked, id) then hex("#3fae5a") else hex("#8a6a4a"), if table.find(picked, id) then 5 else 3)
 			end
-			b = sheet(p, x0 + ((i - 1) % 2) * (w + gap), 104 + math.floor((i - 1) / 2) * (h + 10), w, h, "#fffaf0", "#f0e2c4", function()
+			b = sheet(p, x0 + ((i - 1) % 2) * (w + gap), 104 + math.floor((i - 1) / 2) * (h + 10), w, h, "#ffffff", "#dbe6f4", function()
 				local at = table.find(picked, id)
 				if at then
 					table.remove(picked, at)
@@ -1456,7 +1456,7 @@ function Popup.photoCard(ctx: any)
 	local c = newCard(ctx, nil, W, H, "June's photograph", nil, done)
 	c.line.Visible = false
 	local PW, PH = 440, 196
-	local print = shape(c.face, (W - PW) / 2, 70, PW, PH, "#f7efdc", 6, -1.5)
+	local print = shape(c.face, (W - PW) / 2, 70, PW, PH, "#ffffff", 6, -1.5)
 	local pic = shape(print, 12, 12, PW - 24, PH - 44, "#d8c39a")
 	pic.ClipsDescendants = true
 	local w = PW - 24

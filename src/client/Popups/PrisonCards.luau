@@ -17,7 +17,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local PrisonCards = {}
 
 local INK = Puzzle.INK
-local PAPER, LINE = Color3.fromHex("#fbf1d6"), Color3.fromHex("#c9b27a")
+local PAPER, LINE = Ui.WHITE, Color3.fromHex("#a9bfdd")
 local saved: any = nil
 local showing: (() -> ())? = nil -- shuts the card that's up
 
@@ -64,7 +64,7 @@ function PrisonCards.chart(ctx: any, onMap: (() -> ())?)
 	for k, q in { { 36, 40 }, { 74, 66 }, { 28, 214 }, { 72, 232 } } do
 		block("Tree", q[1], q[2], 22, 22, Color3.fromHex(if k % 2 == 0 then "#6f8a54" else "#7d9860"), 11, 4)
 	end
-	block("Lane", 62, 132, 104, 10, Color3.fromHex("#d8c79a"), 5, 4)
+	block("Lane", 62, 132, 104, 10, Color3.fromHex("#cbd7e6"), 5, 4)
 	block("Tunnel", 128, 132, 34, 34, INKED, 12, 5)
 	-- The road over the sea, in dashes.
 	for k = 0, 9 do
@@ -105,10 +105,10 @@ function PrisonCards.records(ctx: any, found: { [number]: boolean }, userId: num
 		local y = 64 + (i - 1) * 104
 		local got = found[i] == true
 		n += if got then 1 else 0
-		local p = Ui.new("Frame", { Name = `Card{i}`, Position = UDim2.fromOffset(28, y), Size = UDim2.new(1, -56, 0, 92), BackgroundColor3 = if got then PAPER else Color3.fromHex("#e4d6b2"), Parent = face }, { Ui.corner(12), Ui.stroke(2, LINE) })
-		Ui.new("Frame", { Name = "Tab", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = if got then Color3.fromHex("#c43f3a") else Color3.fromHex("#b5a47c"), Parent = p }, { Ui.corner(10), Ui.stroke(2, INK) })
+		local p = Ui.new("Frame", { Name = `Card{i}`, Position = UDim2.fromOffset(28, y), Size = UDim2.new(1, -56, 0, 92), BackgroundColor3 = if got then PAPER else Color3.fromHex("#d3deec"), Parent = face }, { Ui.corner(12), Ui.stroke(2, LINE) })
+		Ui.new("Frame", { Name = "Tab", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = if got then Color3.fromHex("#c43f3a") else Color3.fromHex("#8fa3bd"), Parent = p }, { Ui.corner(10), Ui.stroke(2, INK) })
 		Ui.text({ Text = tostring(i), TextSize = 30, Position = UDim2.new(0, 16, 0.5, -26), Size = UDim2.fromOffset(52, 52), ZIndex = 3, Parent = p })
-		Ui.text({ Text = if got then c.text else "Still to find", Body = true, TextSize = 21, TextColor3 = if got then INK else Color3.fromHex("#7d7050"), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(84, 8), Size = UDim2.new(1, -100, 1, -16), Parent = p })
+		Ui.text({ Text = if got then c.text else "Still to find", Body = true, TextSize = 21, TextColor3 = if got then INK else Color3.fromHex("#546e7a"), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(84, 8), Size = UDim2.new(1, -100, 1, -16), Parent = p })
 	end
 	local close = shut(overlay)
 	Kit.buttons(face, H - 62, { { text = if n == 3 then "Find the cell!" else "Got it", kind = "green", go = close } })
@@ -123,7 +123,7 @@ function PrisonCards.letters(ctx: any, word: string, ask: ((string, string?) -> 
 	local got = typed or ""
 	local waiting = false
 	local line: any
-	local slots = Ui.new("Frame", { Name = "Slots", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 54), Parent = face })
+	local slots = Ui.new("Frame", { Name = "Slots", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 54), Parent = face })
 	local function draw()
 		slots:ClearAllChildren()
 		-- (Over the grid's own columns.)
@@ -131,7 +131,7 @@ function PrisonCards.letters(ctx: any, word: string, ask: ((string, string?) -> 
 		local x0 = (W - (#word * size + (#word - 1) * gap)) / 2
 		for i = 1, #word do
 			local c = string.sub(got, i, i)
-			local s = Ui.new("Frame", { Name = `Slot{i}`, Position = UDim2.fromOffset(x0 + (i - 1) * (size + gap), 0), Size = UDim2.fromOffset(size, 52), BackgroundColor3 = if c ~= "" then Color3.new(1, 1, 1) else Color3.fromHex("#e4d6b2"), Parent = slots }, { Ui.corner(10), Ui.stroke(2.5, INK) })
+			local s = Ui.new("Frame", { Name = `Slot{i}`, Position = UDim2.fromOffset(x0 + (i - 1) * (size + gap), 0), Size = UDim2.fromOffset(size, 52), BackgroundColor3 = if c ~= "" then Color3.new(1, 1, 1) else Color3.fromHex("#d3deec"), Parent = slots }, { Ui.corner(10), Ui.stroke(2.5, INK) })
 			if c ~= "" then
 				Ui.text({ Text = c, TextSize = 32, TextColor3 = INK, Stroke = 0, Size = UDim2.fromScale(1, 1), Parent = s })
 			end
@@ -203,7 +203,7 @@ local function drawSheet(into: GuiObject, sheet: { { number } }, size: number)
 				Name = `Cell{i}{j}`,
 				Position = UDim2.fromOffset(x0 + (j - 1) * cell + 2, y0 + (i - 1) * cell + 2),
 				Size = UDim2.fromOffset(cell - 4, cell - 4),
-				BackgroundColor3 = if c == 0 then Color3.fromHex("#e4d6b2") elseif c == 2 then Color3.fromHex("#5f7686") else STEEL,
+				BackgroundColor3 = if c == 0 then Color3.fromHex("#d3deec") elseif c == 2 then Color3.fromHex("#5f7686") else STEEL,
 				BackgroundTransparency = if c == 0 then 0.55 else 0,
 				Parent = into,
 			}, { Ui.corner(6) })
@@ -248,7 +248,7 @@ function PrisonCards.plates(ctx: any, userId: number, made: number, ask: ((strin
 		chips:ClearAllChildren()
 		for i, p in Prison.PANELS do
 			local done, on = i <= made, i == panel and i > made
-			local c = Ui.new("Frame", { Name = p.name, Position = UDim2.fromOffset(W / 2 + (i - 2) * 132 - 60, 0), Size = UDim2.fromOffset(120, 32), BackgroundColor3 = if done then Color3.fromHex("#58ad64") elseif on then Color3.fromHex("#e0a23a") else Color3.fromHex("#b5a47c"), Parent = chips }, { Ui.corner(16), Ui.stroke(2, INK) })
+			local c = Ui.new("Frame", { Name = p.name, Position = UDim2.fromOffset(W / 2 + (i - 2) * 132 - 60, 0), Size = UDim2.fromOffset(120, 32), BackgroundColor3 = if done then Color3.fromHex("#58ad64") elseif on then Color3.fromHex("#e0a23a") else Color3.fromHex("#8fa3bd"), Parent = chips }, { Ui.corner(16), Ui.stroke(2, INK) })
 			Ui.text({ Text = p.name, TextSize = 19, Size = UDim2.fromScale(1, 1), Parent = c })
 		end
 	end

@@ -1694,6 +1694,28 @@ function Landscape.parkTrack(x: number, z: number): number
 	return math.sqrt((t[1] + dx * k - x) ^ 2 + (t[2] + dz * k - z) ^ 2)
 end
 
+-- The dirt track from the Country Loop to the Catacombs' shack in the south-east woods
+-- (shared/Catacombs lines it with skull lanterns): { x, z }, the road end first. It goes round the
+-- steep bank by the road and between the pines, over the land as it lies. (Kegan, 2026-12-28: the
+-- shack stood 500 studs from any road behind a hill, "to difficult to see from road".)
+Landscape.SHACK_TRACK = { { 3437, 3905 }, { 3468, 3942 }, { 3535, 3984 }, { 3562, 4034 }, { 3602, 4112 }, { 3645, 4200 }, { 3682, 4285 }, { 3688, 4340 }, { 3691, 4375 }, { 3696.5, 4390 } }
+Landscape.SHACK_TRACK_HALF = 4.5
+-- How far (x, z) is from the middle of the shack's track (huge far from it).
+function Landscape.shackTrack(x: number, z: number): number
+	if x < 3400 or x > 3735 or z < 3865 or z > 4425 then
+		return math.huge
+	end
+	local best = math.huge
+	local pts = Landscape.SHACK_TRACK
+	for k = 2, #pts do
+		local a, b = pts[k - 1], pts[k]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local t = math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+		best = math.min(best, (a[1] + dx * t - x) ^ 2 + (a[2] + dz * t - z) ^ 2)
+	end
+	return math.sqrt(best)
+end
+
 -- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
 -- verges, then blending into the land (cuttings into hills, embankments over dips).
 -- The avalanche gallery on Whitepine Pass (shared/SnowTown draws it): where along the pass it stands,
@@ -2235,6 +2257,10 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		-- (The theme park's old track: bare earth, grass creeping in at its edges.)
 		return "Ground"
 	end
+	if Landscape.shackTrack(x, z) < Landscape.SHACK_TRACK_HALF + 2.5 * (fbm(x / 14, z / 14, 733, 2) - 0.5) then
+		-- (The track to the shack in the woods: earth, kept clear in winter: it shows the way.)
+		return "Ground"
+	end
 	if (Landscape.manorDrive(x, z)) < Landscape.DRIVE_HALF then
 		-- (Grimsworth Manor's gravel drive, kept clear in winter: it shows the way up.)
 		return "Slate"
@@ -2461,6 +2487,10 @@ function Landscape.clearing(x: number, z: number, margin: number?): boolean
 	end
 	-- (Grimsworth Manor's pad and its drive, verges and all.)
 	if Landscape.manorPad(x, z) < 4 + (margin or 0) or (Landscape.manorDrive(x, z)) < Landscape.DRIVE_HALF + 4 + (margin or 0) then
+		return true
+	end
+	-- (The shack's track and the lantern posts beside it.)
+	if Landscape.shackTrack(x, z) < Landscape.SHACK_TRACK_HALF + 5 + (margin or 0) then
 		return true
 	end
 	if (Landscape.labTrack(x, z)) < LAB_BED + 2 + (margin or 0) then

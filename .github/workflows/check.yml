@@ -1,7 +1,8 @@
 # Checks a pull request before it's merged, with the same checks the publish runs after the merge
 # (publish.yml), so a mistake can't block every publish once it reaches main: luau-analyze on the
 # files it covers, unknown globals and syntax errors in every hand-written script
-# (tools/check/globals.mjs), labels left reading "Label" (tools/check/labels.mjs), city pieces that
+# (tools/check/globals.mjs), labels left reading "Label" (tools/check/labels.mjs), cream or beige in a
+# menu (tools/check/cream.mjs), city pieces that
 # float or stick through each other (tools/check/cityfit.mjs), sign words off the middle
 # (tools/check/signtext.mjs), furniture in shops and tower floors turned away from the people
 # using it or signs hidden behind things (tools/check/facing.mjs), menu and pop-up text touching
@@ -37,6 +38,7 @@ jobs:
           luau-analyze src/shared/RaceFloors.luau src/server/Towns.luau
           node tools/check/globals.mjs
           node tools/check/labels.mjs
+          node tools/check/cream.mjs
           node tools/check/cityfit.mjs
           node tools/check/signtext.mjs
           node tools/check/giverclear.mjs
@@ -67,6 +69,9 @@ jobs:
           node tools/check/alignfit.mjs --baseline tools/check/alignfit-baseline.json build/shot-tf-*-gui.json
           # The Treasure Hunt and Welcome back previews (no cut-off card edges, no row past its menu).
           node tools/check/alignfit.mjs --edges build/huntcards-*-gui.json build/welcomeback-*-gui.json build/levelup-*-gui.json build/workshophud*-gui.json build/social-*-gui.json
+          # Every picture there is: no square corner sticking out of a round card (a crate opening's
+          # moving frames and the taxi's drawn parcels aside).
+          node tools/check/alignfit.mjs --corners $(ls build/*-gui.json | grep -v ' ' | grep -v -e packopen- -e taxihud- -e build/shot-)
 
       # The Daily Treasure Hunt's chests, map stand and Captain Ivy held to the game's detail.
       - name: Treasure hunt models

@@ -1382,7 +1382,7 @@ function Cars.open(ctx: any, tab: any): Instance
 			end)
 		end
 		if not rusty then
-			local box = Ui.new("Frame", { Position = UDim2.fromOffset(0, 128), Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = Color3.fromHex("#fff3e0"), ZIndex = 3, Parent = pad }, {
+			local box = Ui.new("Frame", { Position = UDim2.fromOffset(0, 128), Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = pad }, {
 				Ui.corner(14),
 				Ui.stroke(2.5, Color3.fromHex("#ff9f1a")),
 			})

@@ -220,7 +220,7 @@ end
 -- The bar on top while something is being tried on: what it is in bold, Undo, and a slot (`go`,
 -- props for a button 136x46) for the buy button. Paint, Custom, Trim and Hats tabs.
 function Kit.tryBar(body: Instance, what: string, onUndo: () -> ()): (Frame, { [string]: any })
-	local bar = Ui.new("Frame", { Name = "TryBar", LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 62), BackgroundColor3 = Color3.fromHex("#fff3d6"), ZIndex = 3, Parent = body }, {
+	local bar = Ui.new("Frame", { Name = "TryBar", LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 62), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = body }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, Color3.fromHex("#ffb547")),
 	})

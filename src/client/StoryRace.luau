@@ -16,6 +16,7 @@ local SR = require(Shared:WaitForChild("StoryRace")) :: any
 local RivalDriver = require(Shared:WaitForChild("RivalDriver"))
 local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local Story = require(Shared:WaitForChild("Story")) :: any
+local Raceway = require(Shared:WaitForChild("Raceway")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -299,7 +300,7 @@ local WHY_NO = {
 local WHY_CANCEL = {
 	["false"] = "You left the box before GO! Stop in it and race again",
 	car = "Race off: you left your car",
-	lost = "Race off: follow the rings",
+	lost = "Race off: go through the gates",
 	warp = "Race off",
 	quit = "You left the race",
 }
@@ -346,8 +347,12 @@ local function onEvent(e: any)
 		end
 		if r.kind == "drift" then
 			openDrift(r)
+			-- (His streets are clear to slide round; the "stop" at its end lets the traffic back.)
+			pcall(function()
+				(require(script.Parent.Trials) :: any).clearRoads(Vector3.new(r.box.x, r.box.y, r.box.z), r.cps)
+			end)
 		else
-			trials({ op = "count", route = `story:{e.id}`, info = { name = r.name, color = Story.KINGS, quit = quit, radius = SR.RADIUS, pass = pass }, points = r.cps, goAt = e.goAt })
+			trials({ op = "count", route = `story:{e.id}`, info = { name = r.name, color = Story.KINGS, quit = quit, radius = SR.RADIUS, pass = pass, half = if r.where == "raceway" then Raceway.HALF + 6 else nil }, points = r.cps, goAt = e.goAt })
 		end
 		sfx("unlock")
 	elseif e.op == "drift" then

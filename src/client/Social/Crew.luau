@@ -162,10 +162,10 @@ local function bar(parent: Instance, name: string, pos: UDim2, size: UDim2, shar
 	b:SetAttribute("Flat", true)
 	local s = math.clamp(share, 0, 1)
 	if s > 0 then
-		local f = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(s, 1), BackgroundColor3 = Ui.WHITE, Parent = b }, {
+		local f = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(s, 1), BackgroundColor3 = Ui.WHITE, Parent = b }, {
 			Ui.round(),
 			Ui.gradient(fill[1], fill[2]),
-		})
+		}), size.Y.Offset)
 		-- A soft shine along the top of the fill.
 		Ui.new("Frame", { Name = "Gloss", Position = UDim2.new(0, 6, 0, 3), Size = UDim2.new(1, -12, 0.32, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.65, Parent = f }, { Ui.round() })
 	end
@@ -1322,7 +1322,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				-- Join requests, for the Leader and Co-Leaders.
 				if officer then
 					for _, r in requests do
-						local row = card(list, nextOrder(), 92, `Request{r.id}`, Color3.fromHex("#ffb300"), Color3.fromHex("#fffbe8"))
+						local row = card(list, nextOrder(), 92, `Request{r.id}`, Color3.fromHex("#ffb300"), Ui.WHITE)
 						Ui.text({ Text = "✋", TextSize = 32, Position = UDim2.fromOffset(18, 0), Size = UDim2.fromOffset(60, 92), Parent = row })
 						words(row, r.name, 24, { Position = UDim2.fromOffset(92, 7), Size = UDim2.new(1, -264, 0, 32) })
 						chips(row, 92, 42, { { nil, `LVL {r.level}` }, { "⚡", Ui.commas(r.power or 0) } }, 16)
