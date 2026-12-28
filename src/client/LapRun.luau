@@ -40,6 +40,7 @@ local Mastery = require(script.Parent.Mastery) :: any
 local Kit = require(script.Parent.Popups.Kit) :: any
 local TrackMoments = require(script.Parent.TrackMoments) :: any
 local WinScreen = require(script.Parent.WinScreen) :: any
+local Juice = require(script.Parent.Juice)
 local Podium = require(script.Parent.Podium) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
 local store = require(Shared:WaitForChild("Game").store) :: any
@@ -410,6 +411,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			return
 		end
 		stopped = true
+		Juice.releaseMoney()
 		if current == run then
 			current = nil
 			Kit.lap = false
@@ -463,6 +465,8 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	end
 	-- No EXIT mid-race: LEAVE RACE ends it (client/GetIn).
 	RaceLock.set("lap", leave)
+	-- (The prize's coins wait for the win screen: flying in at the top left, they gave it away.)
+	Juice.holdMoney()
 	CarDrive.held = true
 
 	-- ── The win screen (client/WinScreen) ──

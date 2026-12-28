@@ -26,10 +26,50 @@ end
 export type Run = { v0: number, length: number, time: number }
 
 -- A car over the line at v0 studs a second with `room` studs ahead of it: braking evenly to a stop.
-function FinishFilm.run(v0: number, room: number, reach: number?): Run
+-- (strip: the venue's scenery, for a stop clear of its lamps; short: as in FinishFilm.rest.)
+function FinishFilm.run(v0: number, room: number, reach: number?, strip: string?, short: boolean?): Run
 	local v = math.max(v0, 40)
 	local length = math.min(room, v * (reach or 1.3))
+	if strip then
+		length = math.min(room, FinishFilm.rest(strip, length, short))
+	end
 	return { v0 = v, length = length, time = 2 * length / v }
+end
+
+-- Where a car can stop past the line (studs) with nothing standing between it and the last shot's
+-- camera or the win screen, at each venue's strip: the street lamps, palms and flag poles there are
+-- in the drawn scenery, and one right by the lens cut the picture in half (Studio, 2026-12-28).
+-- Measured from the scenery's own shapes by tools/check/finishclear.py; run it again if they change.
+FinishFilm.CLEAR = {
+	["beach"] = { { 80, 80 }, { 125, 170 }, { 200, 260 }, { 305, 315 } },
+	["beach:half"] = { { 100, 160 }, { 205, 250 }, { 280, 315 } },
+	["desert"] = { { 80, 80 }, { 125, 170 }, { 200, 260 }, { 305, 315 } },
+	["desert:half"] = { { 105, 160 }, { 205, 250 }, { 280, 315 } },
+	["docks"] = { { 80, 80 }, { 125, 170 }, { 200, 260 }, { 305, 315 } },
+	["docks:half"] = { { 100, 160 }, { 205, 250 }, { 280, 315 } },
+	["docks:mile"] = { { 80, 140 }, { 185, 230 }, { 260, 315 } },
+	["farm"] = { { 80, 80 }, { 130, 130 }, { 145, 145 }, { 155, 170 }, { 200, 200 }, { 210, 215 }, { 225, 260 }, { 305, 310 } },
+	["farm:half"] = { { 105, 130 }, { 140, 160 }, { 205, 220 }, { 235, 250 }, { 280, 290 }, { 300, 315 } },
+	["farm:mile"] = { { 80, 95 }, { 105, 140 }, { 185, 230 }, { 265, 305 }, { 315, 315 } },
+	["main"] = { { 110, 140 }, { 200, 205 }, { 265, 295 } },
+	["main:half"] = { { 85, 115 }, { 175, 185 }, { 240, 270 } },
+	["main:mile"] = { { 95, 115 }, { 160, 200 }, { 250, 270 } },
+	["snow"] = { { 135, 150 }, { 165, 170 }, { 225, 235 }, { 250, 265 }, { 305, 305 } },
+	["snow:half"] = { { 155, 165 }, { 210, 220 }, { 285, 300 } },
+}
+
+-- The clear place to stop nearest to `want` studs past the line. short: never past it (a loser must
+-- not pull up beside the winner).
+function FinishFilm.rest(strip: string, want: number, short: boolean?): number
+	local best, off = want, 45 -- (Further off than that, the braking would look wrong.)
+	for _, r in FinishFilm.CLEAR[strip] or {} do
+		local at = math.clamp(want, r[1], r[2])
+		local d = math.abs(at - want)
+		if d < off and not (short and at > want) then
+			best, off = at, d
+		end
+	end
+	return best
 end
 
 -- How far past the line it is after t seconds, and how fast.

@@ -24,6 +24,7 @@ local boosts = require(Game.boosts) :: any
 local nearMiss = require(Game.nearMiss) :: any
 local cones = require(Game.cones) :: any
 local Remote = require(script.Parent.Remote)
+local Juice = require(script.Parent.Juice)
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local Snapshot = require(script.Parent.Snapshot)
@@ -268,6 +269,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		raceGui:Destroy()
 		folder:Destroy()
 		hudGui.Enabled = true
+		Juice.releaseMoney()
 		DayNight.endRaceFog(fog)
 		cam.FieldOfView = oldFov
 		TownCamera.setPaused(false)
@@ -804,6 +806,8 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		local k = race.karts[me]
 		finishPlace = race:place(k)
 		local time = k.done or race.t
+		-- (The coins wait for the win screen to close: flying in at the top left, they gave it away.)
+		Juice.holdMoney()
 		-- Heard as the line is crossed, as the web does (Kart.tsx finish).
 		if finishPlace == 1 then
 			Sfx.win()

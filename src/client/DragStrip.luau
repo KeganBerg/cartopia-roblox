@@ -23,6 +23,9 @@ local Panels = require(ReplicatedStorage.Shared.Models.Panels)
 local Trim = require(ReplicatedStorage.Shared.Models.Trim)
 local Skins = require(ReplicatedStorage.Shared.Models.Skins)
 local Remote = require(script.Parent.Remote)
+local Juice = require(script.Parent.Juice)
+local clockRules = require(Game:WaitForChild("clock")) :: any
+local ClockShift = require(script.Parent.ClockShift) :: any
 local Ui = require(script.Parent.Ui)
 local Arc = require(script.Parent.Arc)
 local VenueDress = require(script.Parent.VenueDress)
@@ -542,6 +545,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 			pcall(moments.stop)
 		end
 		hudGui.Enabled = true
+		Juice.releaseMoney()
 		if fog then
 			DayNight.endRaceFog(fog)
 		end
@@ -897,6 +901,22 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		return ro.z
 	end
+	local stripName = `{look.id}{if venue.dist and venue.dist ~= "quarter" and Builder.has(`race:{look.id}:{venue.dist}`) then `:{venue.dist}` else ""}`
+	-- The finish's own lamp, after dark.
+	local fill: { at: Part, lamp: PointLight, full: number }? = nil
+	do
+		local night = clockRules.nightAmount(clockRules.dayPhase(ClockShift.now()))
+		if night > 0.05 then
+			local p = Instance.new("Part")
+			p.Name, p.Size, p.Transparency = "FinishLamp", Vector3.one, 1
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			local l = Instance.new("PointLight")
+			l.Color, l.Range, l.Brightness, l.Shadows = hex("#dfe8ff"), 44, 0.02, false
+			l.Parent = p
+			p.Parent = carsFolder
+			fill = { at = p, lamp = l, full = 1.6 * night }
+		end
+	end
 	-- The finish, filmed (shared/FinishFilm; filmT above): whether I was first, how each car brakes from there, and how far the camera has moved over for the win screen.
 	local filming = Motion.live() or WinScreen.previewAt ~= nil
 	local filmWon = false
@@ -907,6 +927,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		if r.me.finished ~= nil then
 			if not filmT then
 				filmT = 0
+				-- (The coins wait too: flying in at the top left, they gave the win away.)
+				Juice.holdMoney()
 				filmWon = th.finished == nil or (not live and th.finished > r.me.finished)
 			else
 				filmT = (filmT :: number) + dt
@@ -924,7 +946,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 							-- Second home: it pulls up well short of the winner's slide.
 							room = math.max(25, brakes[1].length - 45)
 						end
-						b = FinishFilm.run(ro.v, room, if i == 1 and not filmWon then 1.1 else 1.3)
+						-- (Mine stops where no lamp or palm stands by the camera.)
+						b = FinishFilm.run(ro.v, room, if i == 1 and not filmWon then 1.1 else 1.3, if i == 1 then stripName else nil, not filmWon)
 						brakes[i] = b
 					end
 					brakeT[i] += dt
@@ -1002,6 +1025,27 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		themTrail.Enabled = th.burning == true
 		;(meSmoke.Parent :: BasePart).CFrame = meAt * CFrame.new(0, 0.6, (if sliding then -6 else -9) * CAR_SCALE)
 		;(themSmoke.Parent :: BasePart).CFrame = FRAME * CFrame.new(themX, 0.6, tz - 9 * CAR_SCALE)
+		-- The finish belongs to my car: a solo run's see-through ghost fades away.
+		if spec.ghost and filmT and themModel.Parent then
+			local gone = math.min(1, filmT / FinishFilm.START)
+			for _, d in themModel:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.LocalTransparencyModifier = gone
+				end
+			end
+			if gone >= 1 then
+				themModel.Parent = nil
+				themTrail.Enabled = false
+			end
+		end
+		-- After dark, a soft lamp off to the camera's side keeps a dark car readable at the finish.
+		-- (It rides along from the start, barely lit: Roblox takes a second to light a lamp it has
+		-- only just come near, and only lights those near the camera's focus.)
+		if fill then
+			fill.at.CFrame = FRAME * CFrame.new(FRAME:PointToObjectSpace(meAt.Position) + Vector3.new((if meX > 0 then 1 else -1) * 11, 13, 24))
+			fill.lamp.Brightness = 0.02 + fill.full * (if filmT then WinScreen.smooth(filmT / 1.2) else 0)
+			cam.Focus = meAt
+		end
 		-- On the Dragway, my real car keeps pace down my lane (everyone else's view of the race),
 		-- and the real cars stay hidden behind the race's own.
 		local root = myRoot

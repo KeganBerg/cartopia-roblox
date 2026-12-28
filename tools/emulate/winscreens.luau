@@ -4,7 +4,7 @@
 -- prize at once), a kart race on autopilot (client/KartRun), or a lap race's result with the car on a
 -- plain slab (client/LapRun).
 --
---   CASE=win|loss|rich|lap|laploss|kart|kartloss SIZE=1280x800|844x390 [FPS=60] [AT=0.8,1.6,3,6] lune run tools/emulate/winscreens.luau build/place.rbxl
+--   CASE=win|loss|ghost|rich|lap|laploss|kart|kartloss SIZE=1280x800|844x390 [VENUE=docks] [FPS=60] [AT=0.8,1.6,3,6] lune run tools/emulate/winscreens.luau build/place.rbxl
 --
 -- writes build/win-<case>-<size>.json: the street (`parts`), the cars (`actors`, each a list of
 -- parts) and a list of frames ({ t, cam, at = each actor's place, gui }), t in seconds since the
@@ -168,7 +168,7 @@ local function film(t, screenGui, step)
 		local at = {}
 		for i, m in models do
 			at[i] = { m:GetPivot():GetComponents() }
-			if (m:GetAttribute("Aside") or 0) > 0.5 then
+			if m.Parent == nil or (m:GetAttribute("Aside") or 0) > 0.5 then
 				at[i][2] -= 900 -- (faded out of the camera's way)
 			end
 		end
@@ -332,7 +332,7 @@ end
 
 local won = CASE ~= "loss"
 local rivalPi = if won then 470 else 560
-local spec = { myPi = 520, seed = 7, track = 400, rival = { pi = rivalPi, shift = 0.7 } }
+local spec = { myPi = 520, seed = 7, track = 400, ghost = if CASE == "ghost" then 5.5 else nil, rival = { pi = rivalPi, shift = 0.7 } }
 local rival = { name = "Rosa", carName = "Civic", model = "civic", color = "#1e88e5", pi = rivalPi, shift = 0.7 }
 local race
 local realNew = DragRace.new
@@ -362,7 +362,7 @@ if CASE == "rich" then
 		end,
 	}
 end
-DragStrip.run(ctx, { spec = spec, rival = rival, mode = "quick", venue = { id = "main", name = "Main Street", icon = "🏁" } }, { model = "pip", color = "#e53935" }, function() end, extras)
+DragStrip.run(ctx, { spec = spec, rival = rival, mode = "quick", venue = { id = process.env.VENUE or "main", name = "Main Street", icon = "🏁" } }, { model = "pip", color = "#e53935" }, function() end, extras)
 
 -- The street, once; the cars, as they stand on the line.
 local strip = game.Workspace:FindFirstChild("DragStrip")

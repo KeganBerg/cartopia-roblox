@@ -23,6 +23,25 @@ return function(test)
 		end
 	end)
 
+	test("the car stops clear of the street lamps, near where it would have", function()
+		for strip, ranges in FinishFilm.CLEAR do
+			for v0 = 60, 330, 5 do
+				for _, short in { false, true } do
+					local want = math.min(345, v0 * 1.2)
+					local at = FinishFilm.rest(strip, want, short)
+					assert(math.abs(at - want) <= 45, `{strip}: {at} for {want}`)
+					assert(not short or at <= want, "a loser rolled further")
+					local clear = false
+					for _, r in ranges do
+						clear = clear or (at >= r[1] and at <= r[2])
+					end
+					assert(clear or short or want < 125 or want > 315, `{strip}: by a lamp at {at}`)
+				end
+			end
+		end
+		assert(FinishFilm.rest("nowhere", 200) == 200)
+	end)
+
 	test("the slide comes round once, smoothly, and is over when the car stops", function()
 		local run = FinishFilm.run(200, 345)
 		local last = 0
