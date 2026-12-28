@@ -80,6 +80,37 @@ local function open(at: Vector3): boolean
 	return at.Y < shared("WorldRoute").ground(at.X, at.Z) + 40
 end
 
+-- Tells the roads' net about the streets of the town they're in (what server/TownView publishes for
+-- its traffic, client/AwayLife): its own, and the lane out to the world's roads.
+local HttpService = game:GetService("HttpService")
+local streets: { life: any, link: any, roads: { string } } = { life = nil, link = nil, roads = {} }
+local function town(px: number, pz: number)
+	local Route = shared("WorldRoute")
+	local ox, oz = Route.plot(px, pz)
+	local towns = workspace:FindFirstChild("Towns")
+	if not ox or not towns then
+		return
+	end
+	for _, f in towns:GetChildren() do
+		local o = f:GetAttribute("Origin")
+		local life, link = f:GetAttribute("Life"), f:GetAttribute("Link")
+		if typeof(o) == "Vector3" and math.abs(o.X - ox) < 1 and math.abs(o.Z - oz) < 1 and type(life) == "string" then
+			if streets.life ~= life or streets.link ~= link then
+				local ok, info = pcall(HttpService.JSONDecode, HttpService, life)
+				local roads: { string } = if ok and type(info) == "table" and type(info.roads) == "table" then table.clone(info.roads) else {}
+				if type(link) == "string" and link ~= "" then
+					for _, k in string.split(link, ";") do
+						table.insert(roads, k)
+					end
+				end
+				streets = { life = life, link = link, roads = roads }
+			end
+			Route.town(px, pz, streets.roads)
+			return
+		end
+	end
+end
+
 -- Where the line was last laid to, so it's only laid again when that changes (a storm drifts: once
 -- it's MOVED off).
 GuideMe.MOVED = 120
@@ -108,6 +139,7 @@ local function lay()
 		z = to.z,
 		bare = to.r ~= nil,
 		way = function(px: number, pz: number): { { number } }
+			town(px, pz)
 			local pts, short = Route.find(px, pz, to)
 			cliff = short
 			return pts
@@ -204,7 +236,7 @@ local function tick()
 	end
 	if there then
 		GuideMe.stop()
-		toast(if to.r then "🔍 You're close! Search round here." elseif g.door then "🔍 This is the way in!" else `{h.icon} Here it is!`)
+		toast(if to.r then "🔍 You're close! Search round here." elseif g.door then "🔍 This is the way in!" else "📍 Here it is!")
 	end
 end
 GuideMe._tick = tick

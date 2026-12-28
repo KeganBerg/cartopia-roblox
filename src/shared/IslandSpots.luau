@@ -40,7 +40,7 @@ export type Def = { id: string, name: string, sub: string, icon: string, f: numb
 Spots.LIST = {
 	{ id = "palmbeach", name = "Palm Beach", sub = "Umbrellas, volleyball and the Coconut Shack", icon = "🏖️", f = 0.07, half = 88, reach = 215, arch = "PALM BEACH" },
 	{ id = "turtlebeach", name = "Turtle Beach", sub = "Sea turtles nest in the dunes here", icon = "🐢", f = 0.135, half = 72, reach = 200, arch = "TURTLE BEACH" },
-	{ id = "seastacks", name = "The Sea Stacks", sub = "Rock towers out in the lagoon", icon = "🪨", f = 0.25, half = 84, reach = 300, arch = "SEA STACKS" },
+	{ id = "seastacks", name = "The Sea Stacks", sub = "Rock towers out in the lagoon", icon = "⛰️", f = 0.25, half = 84, reach = 300, arch = "SEA STACKS" },
 	{ id = "lighthousepoint", name = "Lighthouse Point", sub = "The old light on the rocks", icon = "🗼", f = 0.33, half = 60, reach = 215, arch = "LIGHTHOUSE POINT" },
 	{ id = "snapperbay", name = "Snapper Bay", sub = "Fishing huts on stilts over the water", icon = "🎣", f = 0.41, half = 80, reach = 280, arch = "SNAPPER BAY" },
 	{ id = "coralsands", name = "Coral Sands Resort", sub = "The pool, the cabanas and the beach", icon = "🏨", f = -0.085, half = 96, reach = 165, arch = "CORAL SANDS" },
