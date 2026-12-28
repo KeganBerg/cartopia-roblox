@@ -993,7 +993,7 @@ return {
 			},
 		},
 		mine = {
-			id = 0,
+			id = 79169281935234,
 			regions = {
 				["canary-song"] = {
 					start = 0.28,
