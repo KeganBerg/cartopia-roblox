@@ -371,7 +371,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			label.TextScaled = true
 			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 			label.FontFace = font
-			local outline = if p.ts == "none" then 0 else SignText.outline(p.h * px, p.tw or (if p.ts then 2 else 6))
+			-- (Dark letters take no outline they didn't ask for: a dark one round them ran the
+			-- letters together, such as the desert pumps' numbers.)
+			local c = label.TextColor3
+			local dark = c.R * 0.3 + c.G * 0.59 + c.B * 0.11 <= 0.35
+			local outline = if p.ts == "none" or (dark and not p.ts) then 0 else SignText.outline(p.h * px, p.tw or (if p.ts then 2 else 6))
 			if outline > 0 then
 				local stroke = Instance.new("UIStroke")
 				stroke.Thickness = outline

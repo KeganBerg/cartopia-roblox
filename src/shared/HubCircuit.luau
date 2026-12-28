@@ -567,6 +567,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		end
 	end
 	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	local StandBack = require(script.Parent:WaitForChild("StandBack")) :: any
 	-- Lettering faces for the signs (Kegan, 2026-12-20: "font styles etc they look so bland"): each
 	-- team and sponsor in its own face, all of them ones shared/SignText has measured.
 	local function face(name: string, weight: Enum.FontWeight?): Font
@@ -1381,6 +1382,18 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		-- The back walk, back wall, the roof on its columns, sponsor boards along its front edge.
 		slab(m, "BackWalk", -hw, hw, backB, backB + 6, 0, topY, CONCRETE, { Material = M.Concrete, CanCollide = true })
 		slab(m, "BackWall", -hw, hw, backB + 6, backB + 7.6, 0, topY + 6, CONCRETE_DARK, { Material = M.Concrete })
+		-- Its outside, toward the roads (the stairs up to the walk stand against one end).
+		local names = { { a = 0, w = 54, text = "HUB CIRCUIT" } }
+		if W > 400 then
+			names = { { a = -W / 4, w = 54, text = "HUB CIRCUIT" }, { a = W / 4, w = 54, text = "HUB CIRCUIT" } }
+		end
+		StandBack.dress(detail, at(0, 0, backB + 7.6), W, topY + 6, {
+			colour = NAVY,
+			trim = GOLD,
+			wall = CONCRETE,
+			names = names,
+			skip = { { hw - 9, hw } },
+		})
 		for _, e in { -1, 1 } do
 			slab(m, "SideWall", if e < 0 then -hw - 1.6 else hw, if e < 0 then -hw else hw + 1.6, front, backB + 7.6, 0, topY + 3, CONCRETE_DARK, { Material = M.Concrete })
 		end
