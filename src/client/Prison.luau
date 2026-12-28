@@ -52,7 +52,7 @@ function ClientPrison.start()
 			end
 		end
 		Island.wire(ask)
-		local Yard: any, Block: any, Rooms: any, Insides: any, Deep: any, Drive: any = nil, nil, nil, nil, nil, nil
+		local Yard: any, Block: any, Rooms: any, Insides: any, Deep: any, Drive: any, Life: any = nil, nil, nil, nil, nil, nil, nil
 		-- Indoors: the sea, the birds and the town's music shut out, dripping stone and a slow tune
 		-- instead; in Cell 313 no tune, so the knocks can be counted.
 		pcall(function()
@@ -170,6 +170,7 @@ function ClientPrison.start()
 					Insides = require(Shared:WaitForChild("PrisonInsides")) :: any
 					Deep = require(script.Parent.PrisonDeep) :: any
 					Drive = require(script.Parent.PrisonDrive) :: any
+					Life = require(script.Parent.PrisonLife) :: any
 				end
 				local far = math.sqrt(u * u + v * v)
 				if on and far < YARD_NEAR and not yard then
@@ -179,9 +180,11 @@ function ClientPrison.start()
 					f.Parent = workspace
 					folder = f
 					Yard.build(f, api)
+					Life.build(f)
 				elseif not on and yard then
 					yard = false
 					Yard.clear()
+					Life.clear()
 				end
 				local close = on and math.max(math.abs(u - 62) - 102, math.abs(v + 8) - 36, 0) < (if block then BLOCK_NEAR + 60 else BLOCK_NEAR)
 				if close and not block then
@@ -241,6 +244,7 @@ function ClientPrison.start()
 			local ok, err = pcall(function()
 				if yard then
 					Yard.step(dt, now, p, u, v, feet)
+					Life.step(dt, now, p)
 				end
 				if block then
 					Block.step(dt, now, u, feet, v)
@@ -267,6 +271,7 @@ function ClientPrison.start()
 			if yard then
 				yard = false
 				Yard.clear()
+				Life.clear()
 			end
 		end)
 	end)

@@ -183,10 +183,10 @@ function Login.open(ctx: any, arg: any?): Instance
 	local tiles: { [number]: GuiObject } = {}
 	local redraw: (first: boolean?) -> ()
 	local claimedNow = false
-	local breathe = TapCue.breather()
+	local bounce = TapCue.bouncer()
 	local nextTile: GuiObject? = nil
 	Motion.loop(bottom, function()
-		breathe(nextTile, os.clock())
+		bounce(nextTile, os.clock())
 	end)
 
 	-- Width units: days 1-6 take 1, Day 7 takes 1.5.
@@ -275,7 +275,9 @@ function Login.open(ctx: any, arg: any?): Instance
 			-- The prize bobs and tilts; the card itself stays put (no fighting the press).
 			local home = pic.Position
 			Motion.loop(pic, function(t: number)
-				pic.Position = home + UDim2.fromOffset(0, -4 * math.abs(math.sin(t * 2.6)))
+				-- (By scale: offsets are rounded to whole pixels, and it hopped a pixel at a time.)
+				local tall = math.max(1, face.AbsoluteSize.Y / Ui.scaleOf(face))
+				pic.Position = home + UDim2.fromScale(0, -4 / tall * math.abs(math.sin(t * 2.6)))
 				pic.Rotation = 6 * math.sin(t * 2.6)
 			end)
 		end

@@ -1,12 +1,12 @@
 --!strict
 -- One-time tips after the tutorial, as the web game's Tips (ui/Tips.tsx): the first time a feature
--- matters, one short line on the tutorial's navy card and a pulse on the thing itself (the web's
--- tut-pulse). "Show me" goes there; "Later" / "Got it" closes it. Seen tips stay seen (kept with the
+-- matters, one short line on the tutorial's navy card and a small bounce of the thing itself
+-- (client/TapCue). "Show me" goes there; "Later" / "Got it" closes it. Seen tips stay seen (kept with the
 -- account by client/Prefs). A tip only shows over the plain town: never during the tutorial, over a
 -- menu or a pop-up, in edit mode or on a visit, and tips wait 90 seconds after the last one so
 -- they never stack up.
 --
--- The buttons a tip points at carry the `Tut` attribute the tutorial's pulse uses (set in Hud):
+-- The buttons a tip points at carry the `Tut` attribute the tutorial uses (set in Hud):
 -- "gems", "goals", "cars", "shop", "fuel".
 
 local Players = game:GetService("Players")
@@ -19,6 +19,7 @@ local data = require(Game.data) :: any
 local Client = script.Parent.Parent
 local Ui = require(Client.Ui)
 local Picking = require(Client.Picking)
+local TapCue = require(Client.TapCue)
 local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
 local Prefs = require(Client.Prefs)
@@ -34,6 +35,7 @@ local CARD_W = 440
 local GAP = 90 -- seconds after one tip before the next
 -- (Read each time, so the emulator can picture one tip after another.)
 Tips.GAP = GAP
+Tips.at = nil :: GuiObject?
 -- Seconds of plain town, no menu or pop-up, before a tip.
 Tips.SETTLE = 20
 local lastBusy = 0
@@ -160,7 +162,6 @@ end
 local tip: Tip? = nil
 local lastShown = -math.huge
 local card: Frame? = nil
-local ring: Frame? = nil
 
 -- The tip up now, and what it points at (the emulator presses through these).
 function Tips.current(): Tip?
@@ -266,10 +267,7 @@ end
 function Tips.start(ctx: any)
 	ctxRef = ctx
 	local root: GuiObject = ctx.gui
-	ring = Ui.new("Frame", { Name = "TipPulse", BackgroundTransparency = 1, Visible = false, ZIndex = 14, Parent = root }, {
-		Ui.corner(16),
-		Ui.new("UIStroke", { Thickness = 4, Color = Color3.fromHex("#ffca28") }),
-	})
+	local bounce = TapCue.bouncer()
 	local function pick()
 		if tip or not Prefs.loaded then
 			return
@@ -359,7 +357,7 @@ function Tips.start(ctx: any)
 			keepClear(card)
 		end
 	end
-	-- Every frame: the card shows only while the town is calm, and the ring pulses on the target.
+	-- Every frame: the card shows only while the town is calm, and the target bounces.
 	local function frame()
 		local s = store.useGame.getState()
 		-- A tip for something they've just done on their own goes (it stayed up while they drove,
@@ -382,23 +380,9 @@ function Tips.start(ctx: any)
 		if card and card.Parent then
 			keepClear(card)
 		end
-		local r = ring :: Frame
-		local el = if show and t then targetOf(t.target) else nil
-		if not el then
-			r.Visible = false
-			return
-		end
-		local x, y, w, hh = Tutorial.rectOf(el, root)
-		-- tutPulse: a gold ring swelling out from the button and fading, 1.1 s round.
-		local f = (os.clock() % 1.1) / 1.1
-		local grow = 8 * f
-		r.Position = UDim2.fromOffset(math.round(x - 2 - grow), math.round(y - 2 - grow))
-		r.Size = UDim2.fromOffset(math.round(w + 4 + grow * 2), math.round(hh + 4 + grow * 2))
-		local st = r:FindFirstChildOfClass("UIStroke")
-		if st then
-			st.Transparency = f * 0.95
-		end
-		r.Visible = true
+		-- (Tips.at: what it points at now, for the emulator's walk.)
+		Tips.at = if show and t then targetOf(t.target) else nil
+		bounce(Tips.at, os.clock())
 	end
 	Tips.frame = frame
 	RunService:BindToRenderStep("Tips", Enum.RenderPriority.Last.Value - 1, frame)

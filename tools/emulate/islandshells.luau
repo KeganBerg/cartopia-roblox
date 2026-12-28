@@ -84,6 +84,7 @@ local SETS = {
 	shells = { file = "islandshells", set = "IslandShells", ui = "Shells", kinds = { "scallop", "conch" }, some = "castle,volley,stacks,cabana,pier,lifeguard,tower,ruins,bridge,landing,rim,tube1" },
 	nuggets = { file = "desertnuggets", set = "DesertNuggets", ui = "Nuggets", kinds = { "lump", "quartz" }, some = "pool,gasback,petes,watertower,welcome,porch,livery,cart,walk,bridge,ridge,tent" },
 	cards = { file = "postcards", set = "PastCards", ui = "Postcards", kinds = { "diner", "car", "bijou" }, some = "hats,records,quill,garden,candy,herald,alley,tower,mast,barn" },
+	stashes = { file = "prisonstashes", set = "PrisonStashes", ui = "Stashes", kinds = { "bottle", "chess", "whistle" }, some = "bottle,hubcap,book,ball,coal,radio,hollow,chess,plate,tin" },
 	globes = { file = "snowglobes", set = "SnowGlobes", ui = "Globes", kinds = { "pine", "cabin", "snowman" }, some = "cafe,tree,rink,icebox,gallery,gun,cairn,stand,hut,pool,ramp,cabin" },
 }
 local SET = SETS[process.env.SET or "shells"]
@@ -131,6 +132,10 @@ local CASES = {
 		CShells._pill(true)
 	end,
 }
+if not CShells._pill then
+	-- (A set whose counter is only made on its island.)
+	CASES.pill = nil
+end
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 } }
 for case, fn in CASES do
 	-- (Only the models, no words: drawn when asked for, not in the text check.)
@@ -165,14 +170,16 @@ for case, fn in CASES do
 		Emu.resumeWaits()
 		local nodes = Gui.dump(gui, W, H)
 		fs.writeFile(`build/{FILE}-{case}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
-		CShells._pill(false)
+		if CShells._pill then
+			CShells._pill(false)
+		end
 		gui:Destroy()
 		Emu.resumeWaits()
 	end
 end
 fs.writeFile(`build/{FILE}.json`, serde.encode("json", { parts = {} }))
 -- The set's kinds side by side, close up.
-for i, kind in SET.kinds do
+for i, kind in if CShells._build then SET.kinds else {} do
 	local m = CShells._build({ id = kind, kind = kind })
 	m:PivotTo(roblox.CFrame.new((i - (#SET.kinds + 1) / 2) * (if #SET.kinds > 2 then 2.6 else 4.4), 0, 0))
 	m.Parent = game.Workspace

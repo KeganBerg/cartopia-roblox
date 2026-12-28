@@ -230,6 +230,18 @@ function Hints.clues(progress: { [string]: number }, get: Get): { Hint }
 		end)
 		table.insert(out, { id = q.id, quest = q.id, icon = "🔍", name = q.name, text = text, x = cx, z = cz, at = { x = x, z = z }, r = r, region = Regions.at(x, z).id, timed = needs ~= nil and string.sub(needs, 1, 4) == "Leg:" })
 	end
+	-- The map in the toolbox on Mango Key (shared/PrisonClue): round the old tunnel, until its gate's open.
+	pcall(function()
+		local Prison = shared("Prison")
+		local s = Prison.decode(get("Blackgull"))
+		if s.tip and not s.gate and Quests.byId[Prison.QUEST] then
+			local Gull = shared("Blackgull")
+			local x, z = Gull.at(Gull.TUNNEL, Gull.TUNNEL_IN)
+			local G = { x = x, z = z }
+			local gx, gz = Quests.around(Prison.QUEST, 0, G.x, G.z, Hints.PART_R)
+			table.insert(out, { id = Prison.QUEST, quest = Prison.QUEST, icon = "🔍", name = "The Toolbox Map", text = "An old tunnel through these cliffs leads out to the prison.", x = gx, z = gz, at = { x = G.x, z = G.z }, r = Hints.PART_R, region = Regions.at(G.x, G.z).id })
+		end
+	end)
 	return out
 end
 

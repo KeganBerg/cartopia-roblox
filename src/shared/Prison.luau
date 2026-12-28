@@ -43,6 +43,7 @@ Prison.DRIVE = { id = "drive", name = "The Dark Drive", sub = "Lights off" }
 function Prison.key(id: string): string
 	return `gull.{id}`
 end
+Prison.TIP_KEY = "gull.tip" -- they've read the map in the toolbox on Mango Key (shared/PrisonClue)
 Prison.GATE_KEY = "gull.gate" -- the chain's off the tunnel gate
 Prison.CAR_KEY = "gull.car" -- all six parts bolted on
 Prison.OUT_KEY = "gull.out" -- through the last gate
@@ -81,7 +82,7 @@ end
 
 -- ---- What's done --------------------------------------------------------------------------------------
 
-export type State = { gate: boolean, done: number, car: boolean, out: boolean }
+export type State = { tip: boolean, gate: boolean, done: number, car: boolean, out: boolean }
 
 -- From what's saved with their side quests: the challenges are done in order.
 function Prison.fromState(saved: { [string]: any }?): State
@@ -97,14 +98,14 @@ function Prison.fromState(saved: { [string]: any }?): State
 			break
 		end
 	end
-	return { gate = has(Prison.GATE_KEY), done = n, car = has(Prison.CAR_KEY), out = has(Prison.OUT_KEY) }
+	return { tip = has(Prison.TIP_KEY), gate = has(Prison.GATE_KEY), done = n, car = has(Prison.CAR_KEY), out = has(Prison.OUT_KEY) }
 end
 function Prison.encode(s: State): string
-	return `{if s.gate then 1 else 0},{s.done},{if s.car then 1 else 0},{if s.out then 1 else 0}`
+	return `{if s.gate then 1 else 0},{s.done},{if s.car then 1 else 0},{if s.out then 1 else 0},{if s.tip then 1 else 0}`
 end
 function Prison.decode(text: string?): State
 	local p = string.split(text or "", ",")
-	return { gate = p[1] == "1", done = math.clamp(tonumber(p[2]) or 0, 0, #Prison.STAGES), car = p[3] == "1", out = p[4] == "1" }
+	return { tip = p[5] == "1", gate = p[1] == "1", done = math.clamp(tonumber(p[2]) or 0, 0, #Prison.STAGES), car = p[3] == "1", out = p[4] == "1" }
 end
 
 -- ---- The foghorn --------------------------------------------------------------------------------------
@@ -359,7 +360,7 @@ function Prison.cards(userId: number): { { title: string, text: string } }
 	local row = b.things[b.floor * 2 + b.side - 2]
 	return {
 		{ title = "Floor", text = if b.floor == 2 then "Inmate 313 sleeps on the middle floor." else "Inmate 313 sleeps on the top floor." },
-		{ title = "Side", text = if b.side == 1 then "Inmate 313's window looks north, to the foghorn." else "Inmate 313's window looks south, to the yard." },
+		{ title = "Side", text = if b.side == 1 then "313's window looks north, to the foghorn." else "313's window looks south, to the yard." },
 		{ title = "Neighbors", text = `Inmate 313 sleeps between the {Prison.THINGS[row[b.k - 1]]} and the {Prison.THINGS[row[b.k + 1]]}.` },
 	}
 end
@@ -427,7 +428,7 @@ Prison.PRESSES = {
 	{ id = "bend", name = "BEND", colour = "#e0a23a", says = "Folds the right edge over" },
 	{ id = "turn", name = "TURN", colour = "#3f8fd0", says = "Turns it a quarter right" },
 	{ id = "cut", name = "CUT", colour = "#d2504a", says = "Cuts the top right corner off" },
-	{ id = "press", name = "STAMP", colour = "#58ad64", says = "Stamps the bottom left corner" },
+	{ id = "press", name = "STAMP", colour = "#58ad64", says = "Stamps the bottom left" },
 }
 export type Sheet = { { number } } -- rows of cells, top first
 Prison.PANELS = { { name = "Door", w = 4, h = 3 }, { name = "Hood", w = 3, h = 4 }, { name = "Roof", w = 4, h = 4 } }
