@@ -114,11 +114,25 @@ local MAKE: { [string]: (Out) -> () } = {
 		box(o, "BallNote", "Block", 0.2, 0.9, 0, 1, 0.9, 0.06, CREAM, "SmoothPlastic", { rz = 0.2 })
 	end,
 	coal = function(o)
-		box(o, "FakeCoal", "Block", -0.5, -0.3, 0, 1.7, 1.6, 1.8, "#23272c", "Slate", { rz = 0.3, ry = 0.4 })
-		box(o, "FakeCoal", "Block", 0.7, 0.3, 0.1, 1.2, 1.4, 1.5, "#1a1d21", "Slate", { rz = -0.6, ry = 0.9 })
-		box(o, "CoalHollow", "Egg", 0.1, 0.4, -0.7, 1.3, 1.3, 0.8, GOLD, "Metal")
-		for k = 0, 3 do
-			box(o, "CoalKey", "Ball", 0.1 + math.cos(k * 1.57) * 0.4, 0.4 + math.sin(k * 1.57) * 0.4, -1, 0.34, 0.34, 0.34, "#ffd76a", "Metal")
+		-- A lump of coal in two halves, hollow and full of keys: facets at odd angles, the lid tipped back.
+		for _, q in {
+			{ 0, -0.75, 0, 2.7, 0.9, 2.1, 0.2, 0.06, 1 },
+			{ -0.7, -0.6, 0.1, 1.5, 1.2, 1.9, 0.8, 0.3, 2 },
+			{ 0.8, -0.62, -0.05, 1.4, 1.1, 1.8, -0.7, -0.26, 3 },
+			{ -0.15, 0.75, 0.95, 2.4, 1.5, 0.8, 0.12, 0.2, 1 },
+			{ 0.65, 0.7, 1, 1.3, 1.5, 0.9, -0.5, -0.4, 2 },
+			{ -0.85, 0.55, 0.95, 1.1, 1.3, 0.9, 0.6, 0.5, 3 },
+		} do
+			box(o, "FakeCoal", "Block", q[1], q[2], q[3], q[4], q[5], q[6], ({ "#2b3036", "#20242a", "#373d45" })[q[9]], "Slate", { ry = q[7], rz = q[8] })
+		end
+		box(o, "CoalHollow", "Egg", 0, -0.2, 0, 1.9, 0.5, 1.4, "#c9962e", "Metal")
+		box(o, "CoalHollow", "Egg", 0, 0.75, 0.56, 1.7, 1.2, 0.3, "#c9962e", "Metal")
+		for k = -1, 1 do
+			local x, z, turn = k * 0.56, -0.1 + math.abs(k) * 0.12, k * 0.3
+			box(o, "CoalKeyBow", "Cylinder", x, 0.74, z, 0.12, 0.44, 0.44, "#ffd76a", "Metal", { ry = HALF_PI + turn })
+			box(o, "CoalKeyHole", "Cylinder", x, 0.76, z, 0.15, 0.2, 0.2, "#3a2a10", "Metal", { ry = HALF_PI + turn })
+			box(o, "CoalKeyStem", "Block", x, 0.26, z, 0.12, 0.6, 0.1, "#ffd76a", "Metal", { ry = turn })
+			box(o, "CoalKeyTooth", "Block", x + 0.11 * math.cos(turn), 0.2, z - 0.11 * math.sin(turn), 0.16, 0.12, 0.08, "#ffd76a", "Metal", { ry = turn })
 		end
 	end,
 	radio = function(o)
@@ -149,11 +163,51 @@ local MAKE: { [string]: (Out) -> () } = {
 				box(o, "ChessSquare", "Block", -1.05 + a * 0.7, -0.76, -1.05 + b * 0.7, 0.7, 0.06, 0.7, if (a + b) % 2 == 0 then CREAM else "#8a6440", "Wood")
 			end
 		end
-		for k, q in { { -1.05, -1.05, 1.3 }, { 0.35, -0.35, 1 }, { 1.05, 0.35, 0.8 }, { -0.35, 1.05, 1.2 } } do
-			local c = if k % 2 == 0 then "#8fd0c4" else "#f3b8c8"
-			post(o, "SoapFoot", q[1], -0.74, q[2], 0.2, 0.56, c, "SmoothPlastic")
-			post(o, "SoapBody", q[1], -0.6, q[2], q[3], 0.34, c, "SmoothPlastic")
-			box(o, "SoapHead", "Ball", q[1], -0.5 + q[3], q[2], 0.5, 0.5, 0.5, c, "SmoothPlastic")
+		-- Its men, cut from two bars of soap: a king, a queen, castles and pawns, each wide at the foot.
+		local GREEN, PINK = "#8fd0c4", "#f3b8c8"
+		for _, q in {
+			{ "king", -1.05, -1.05, PINK },
+			{ "castle", 1.05, -1.05, GREEN },
+			{ "pawn", -0.35, -0.35, GREEN },
+			{ "pawn", 1.05, 0.35, PINK },
+			{ "queen", 0.35, 1.05, GREEN },
+			{ "castle", -1.05, 1.05, PINK },
+		} do
+			local kind, x, z, c = q[1] :: string, q[2] :: number, q[3] :: number, q[4] :: string
+			local big = kind ~= "pawn"
+			local y = -0.73
+			local function ring(h: number, w: number)
+				post(o, "SoapRing", x, y, z, h, w, c, "SmoothPlastic")
+				y += h
+			end
+			ring(0.14, 0.62)
+			ring(0.12, 0.52)
+			ring(if big then 0.2 else 0.12, 0.4)
+			if kind == "castle" then
+				ring(0.3, 0.36)
+				ring(0.16, 0.54)
+				for k = 0, 3 do
+					local a = k * HALF_PI + HALF_PI / 2
+					box(o, "SoapCrenel", "Block", x + math.cos(a) * 0.19, y + 0.07, z + math.sin(a) * 0.19, 0.14, 0.16, 0.14, c, "SmoothPlastic")
+				end
+			elseif kind == "pawn" then
+				ring(0.07, 0.44)
+				box(o, "SoapPawn", "Ball", x, y + 0.14, z, 0.38, 0.38, 0.38, c, "SmoothPlastic")
+			else
+				ring(0.36, 0.32)
+				ring(0.08, 0.5)
+				ring(0.14, 0.38)
+				ring(0.1, 0.5)
+				if kind == "king" then
+					box(o, "SoapCross", "Block", x, y + 0.2, z, 0.12, 0.42, 0.12, c, "SmoothPlastic")
+					box(o, "SoapCross", "Block", x, y + 0.24, z, 0.36, 0.12, 0.12, c, "SmoothPlastic")
+				else
+					for k = 0, 5 do
+						local a = k * math.pi / 3
+						box(o, "SoapCrown", "Block", x + math.cos(a) * 0.2, y + 0.08, z + math.sin(a) * 0.2, 0.1, 0.2, 0.1, c, "SmoothPlastic")
+					end
+				end
+			end
 		end
 	end,
 	plate = function(o)
@@ -178,7 +232,14 @@ local MAKE: { [string]: (Out) -> () } = {
 		for _, s in { -1, 1 } do
 			post(o, "EarPlug", s * 0.7, -0.9, 0, 1.2, 0.8, "#ff9a3c", "SmoothPlastic")
 			box(o, "EarPlugTip", "Egg", s * 0.7, 0.3, 0, 0.8, 0.9, 0.8, "#ffb35f", "SmoothPlastic")
-			box(o, "PlugString", "Egg", s * 0.45, -1.1, 0, 0.7, 0.14, 0.14, "#3f8fd0", "Fabric", { rz = -s * 0.3 })
+		end
+		-- (The cord that joins them, hanging in a loop.)
+		local last = { -0.7, -0.85, 0 }
+		for k = 1, 10 do
+			local a = k / 10 * math.pi
+			local q = { -0.7 * math.cos(a), -0.85 - 0.8 * math.sin(a), 0 }
+			rod(o, "PlugString", last, q, 0.14, "#3f8fd0", "Fabric")
+			last = q
 		end
 	end,
 	whistle = function(o)
@@ -186,7 +247,14 @@ local MAKE: { [string]: (Out) -> () } = {
 		box(o, "WhistleMouth", "Block", 0.8, 0.5, 0, 1.8, 0.8, 0.9, GOLD, "Metal")
 		box(o, "WhistleSlot", "Block", 0.3, 0.92, 0, 0.5, 0.1, 0.7, "#4a3a14", "SmoothPlastic")
 		box(o, "WhistlePea", "Ball", -0.4, 0, -0.5, 0.5, 0.5, 0.5, "#8a6a1c", "Metal")
-		rod(o, "WhistleCord", { -1.2, 0.3, 0 }, { -1.7, 1.6, 0 }, 0.16, "#c43f3a", "Fabric")
+		-- (Its cord, in a loop through the ring at the back.)
+		local last = { -1.25, 0.35, 0 }
+		for k = 1, 12 do
+			local a = k / 12 * math.pi * 2
+			local q = { -1.25 - 0.5 * (1 - math.cos(a)) + 0.35 * math.sin(a), 0.35 + 0.75 * (1 - math.cos(a)) + 0.25 * math.sin(a), 0 }
+			rod(o, "WhistleCord", last, q, 0.14, "#c43f3a", "Fabric")
+			last = q
+		end
 	end,
 	spoon = function(o)
 		rod(o, "SpoonStem", { 0, -0.2, 0 }, { 0, 1.7, 0 }, 0.3, STEEL, "Metal")
@@ -200,7 +268,7 @@ local MAKE: { [string]: (Out) -> () } = {
 		post(o, "PaintTop", -0.3, 0.36, 0, 0.1, 1.5, "#f4f0e4", "SmoothPlastic")
 		box(o, "PaintDrip", "Egg", -0.3, -0.2, -0.84, 0.5, 1.4, 0.14, "#f4f0e4", "SmoothPlastic")
 		rod(o, "BrushHandle", { 0.4, 0.8, 0 }, { 1.1, 2.2, 0 }, 0.3, "#c43f3a", "Wood")
-		rod(o, "BrushHair", { 0, 0, 0 }, { 0.42, 0.84, 0 }, 0.6, "#f4f0e4", "Fabric")
+		rod(o, "BrushHair", { 0, 0.1, 0 }, { 0.42, 0.84, 0 }, 0.6, "#f4f0e4", "Fabric")
 	end,
 	gulls = function(o)
 		for k = 0, 9 do

@@ -15,6 +15,7 @@ end
 local Gull = shared("Blackgull")
 local Kit = shared("PrisonKit")
 local Prison = shared("Prison")
+local Fit = shared("PrisonFittings")
 
 local Insides = {}
 
@@ -29,6 +30,15 @@ Insides.FLOOR = FLOOR
 local IRON, STEEL, CREAM = Kit.IRON, Kit.STEEL, Kit.CREAM
 local PAPER = "#c4b793" -- (cream itself glares white under these lamps, Studio 2026-12-28)
 local WOOD, WOOD_D = "#8a6440", "#5f452e"
+
+-- The buildings' shells (shared/PrisonPlaces draws them from outside; their windows show in here too).
+Insides.SHELLS = {
+	canteen = { u = -140, v = 14, w = 96, d = 82, y = TOP, h = 26, c = "#7f8a83", floors = 1, first = 12, step = 14, win = { 7, 9 }, lit = 0.45, seed = 2, bay = 14, doors = { { side = "s", a = -26, w = 12, h = 13 } } },
+	library = { u = -132, v = -116, w = 134, d = 62, y = TOP, h = 40, c = Kit.TAN, floors = 2, first = 9, step = 17, win = { 5, 8 }, lit = 0.3, seed = 3, bay = 13, doors = { { side = "s", a = -36, w = 11, h = 13 }, { side = "s", a = 36, w = 11, h = 13 } } },
+	plates = { u = 48, v = -124, w = 112, d = 62, y = TOP, h = 26, c = Kit.GREYBRICK, floors = 1, first = 13, step = 14, win = { 8, 9 }, lit = 0.5, seed = 4, bay = 16, doors = { { side = "s", a = 0, w = 16, h = 15 } } },
+	control = { u = 166, v = -124, w = 72, d = 66, y = TOP, h = 36, c = "#88909a", floors = 1, first = 9, step = 16, win = { 5, 7 }, lit = 0.6, seed = 5, bay = 13, doors = { { side = "s", a = -14, w = 10, h = 12 } } },
+	house = { u = 300, v = 70, w = 44, d = 36, y = TOP, h = 24, c = "#a08a76", floors = 1, first = 9, step = 14, win = { 5, 8 }, lit = 0.8, seed = 8, bay = 12, plain = true, doors = { { side = "w", a = 0, w = 7, h = 11 } } },
+}
 
 -- What the prompts are at (the island's frame, y the world's).
 Insides.GRATE = { u = -1, y = FLOOR, v = -112 } -- where you climb out from between the walls
@@ -200,7 +210,28 @@ function Insides.canteen(): Out
 			end
 		end
 	end
-	board(out, "NO SECONDS", u0 + 0.7, FLOOR + 11, 20, 14, 3, -HALF_PI, "#e8e4d6", "#a83a38")
+	board(out, "NO SECONDS", u0 + 0.6, FLOOR + 19.2, 14, 14, 2.6, -HALF_PI, "#c9c4b2", "#a83a38")
+	board(out, "CLEAN YOUR PLATE", u1 - 0.6, FLOOR + 19.2, 14, 20, 2.6, HALF_PI, "#2f5f50", CREAM)
+	Fit.windows(out, Insides.SHELLS.canteen, { "s", "e", "w" })
+	Fit.clock(out, -140, FLOOR + 19.4, v1 - 0.5, math.pi, 7, 5)
+	-- A stand of clean trays by the hatch, a tea urn on its table, a mop left out.
+	box(out, "TrayStand", "Block", -180, FLOOR + 1.6, -10, 5, 3.2, 4, "#46606e", "Metal", { solid = true })
+	for k = 0, 7 do
+		box(out, "TrayPile", "Block", -180 + (hash(k, 4) - 0.5) * 0.3, FLOOR + 3.32 + k * 0.24, -10, 3.2, 0.18, 2.4, if k % 2 == 0 then "#87929a" else "#737e86", "Metal", { ry = (hash(k, 5) - 0.5) * 0.12 })
+	end
+	box(out, "UrnTable", "Block", -181, FLOOR + 3, 4, 5, 0.4, 9, WOOD, "Wood", { solid = true })
+	for _, q in { -3.8, 3.8 } do
+		box(out, "UrnTableLeg", "Block", -181, FLOOR + 1.4, 4 + q, 4, 2.8, 0.4, WOOD_D, "Wood")
+	end
+	post(out, "Urn", -181.4, FLOOR + 3.2, 2, 3.2, 2.4, "#c6ced3", "Metal")
+	post(out, "UrnBand", -181.4, FLOOR + 3.6, 2, 0.3, 2.5, "#c9a24a", "Metal")
+	post(out, "UrnLid", -181.4, FLOOR + 6.4, 2, 0.4, 2.1, "#c9a24a", "Metal")
+	box(out, "UrnKnob", "Ball", -181.4, FLOOR + 7, 2, 0.5, 0.5, 0.5, IRON, "SmoothPlastic")
+	box(out, "UrnTap", "Block", -179.9, FLOOR + 4, 2, 0.8, 0.3, 0.3, "#c9a24a", "Metal")
+	for k = 0, 5 do
+		post(out, "UrnMug", -180.2 - (k % 2) * 1.2, FLOOR + 3.2, 4.4 + math.floor(k / 2) * 1.2, 0.8, 0.8, "#8f9aa0", "Metal")
+	end
+	Fit.mop(out, -100, FLOOR, 40, 0.6)
 	post(out, "SlopBin", u1 - 4, FLOOR, v1 - 5, 4.4, 3.4, "#4f7a66", "Metal", { solid = true })
 	post(out, "SlopLid", u1 - 4, FLOOR + 4.4, v1 - 5, 0.4, 3.7, STEEL, "Metal")
 	return out
@@ -282,6 +313,36 @@ function Insides.library(): Out
 			end
 		end
 	end
+	Fit.windows(out, Insides.SHELLS.library, { "s" }, function(_, u)
+		return u < u1
+	end)
+	-- A long rug under the tables, a card index, newspapers on their poles.
+	box(out, "LibraryRug", "Block", -165, FLOOR + 0.05, -120, 44, 0.1, 17, "#2f5f50", "Fabric")
+	box(out, "RugBorder", "Block", -165, FLOOR + 0.08, -120, 42, 0.1, 15, "#c9a24a", "Fabric")
+	box(out, "RugInner", "Block", -165, FLOOR + 0.11, -120, 41.2, 0.1, 14.2, "#2f5f50", "Fabric")
+	do
+		local list: Out = {}
+		box(list, "CardIndex", "Block", 0, FLOOR + 3.1, 0, 9, 3.8, 2.8, "#7a5636", "Wood", { solid = true })
+		box(list, "CardIndexTop", "Block", 0, FLOOR + 5.15, 0, 9.5, 0.4, 3.2, WOOD_D, "Wood")
+		for _, s in { -1, 1 } do
+			box(list, "CardIndexLeg", "Block", s * 4, FLOOR + 0.6, 0, 0.6, 1.2, 2.4, WOOD_D, "Wood")
+		end
+		for a = 0, 4 do
+			for b = 0, 2 do
+				box(list, "CardDrawer", "Block", -3.5 + a * 1.75, FLOOR + 1.95 + b * 1.16, 1.44, 1.6, 1, 0.14, "#8a6440", "Wood")
+				box(list, "CardPull", "Block", -3.5 + a * 1.75, FLOOR + 1.9 + b * 1.16, 1.56, 0.6, 0.26, 0.14, "#c9a24a", "Metal", { lod = "fine" })
+			end
+		end
+		Kit.place(out, list, -182, v1 - 2.2, math.pi)
+	end
+	for k = 0, 2 do
+		rod(out, "PaperPole", { -159.4, FLOOR + 4 + k * 1.7, -89.2 }, { -152.6, FLOOR + 4 + k * 1.7, -89.2 }, 0.24, WOOD_D, "Wood")
+		box(out, "Newspaper", "Block", -156, FLOOR + 3.3 + k * 1.7, -89.3 - k * 0.1, 5.4, 1.5, 0.12, if k == 1 then "#b5ac92" else PAPER, "SmoothPlastic")
+		box(out, "NewsHeadline", "Block", -156, FLOOR + 3.76 + k * 1.7, -89.4 - k * 0.1, 4.4, 0.3, 0.06, "#2a2f35", "SmoothPlastic", { lod = "fine" })
+	end
+	for _, s in { -1, 1 } do
+		box(out, "PaperRack", "Block", -156 + s * 3.6, FLOOR + 4.4, -88.8, 0.4, 8.8, 1.4, WOOD, "Wood")
+	end
 	board(out, "SHHH!", -165, FLOOR + 15.6, v0 + 0.38, 12, 3, math.pi, "#234a3c", CREAM)
 	-- A globe and a wheeled ladder.
 	post(out, "GlobeStand", -140, FLOOR, -106, 2.4, 0.5, WOOD_D, "Wood")
@@ -334,7 +395,7 @@ function Insides.infirmary(): Out
 			box(out, "BedChart", "Block", u, FLOOR + 3.6, v - s * 5.85, 2, 1.4, 0.12, PAPER, "SmoothPlastic", { lod = "near" })
 		end
 	end
-	-- The medicine cabinet, a skeleton who's been waiting a while, scales, an eye chart.
+	-- The medicine cabinet, scales, an eye chart.
 	box(out, "Cabinet", "Block", u1 - 1.6, FLOOR + 6, -116, 2.6, 11, 9, "#eef1ee", "Metal", { solid = true })
 	for h = 0, 2 do
 		box(out, "CabinetShelf", "Block", u1 - 3, FLOOR + 3 + h * 3, -116, 0.6, 0.2, 8.4, STEEL, "Metal", { lod = "near" })
@@ -349,6 +410,40 @@ function Insides.infirmary(): Out
 	end
 	box(out, "ScaleBase", "Block", -74, FLOOR + 0.4, -96, 3, 0.7, 4, "#dfe6e6", "Metal")
 	post(out, "ScaleStem", -74, FLOOR + 0.7, -97.4, 6, 0.5, "#dfe6e6", "Metal")
+	for a = 0, 7 do
+		for b = 0, 7 do
+			if (a + b) % 2 == 0 then
+				box(out, "FloorTile", "Block", u0 + 4 + a * 8, FLOOR + 0.02, v0 + 3.6 + b * 7.25, 7.9, 0.06, 7.15, "#8fa39c", "Marble")
+			end
+		end
+	end
+	Fit.windows(out, Insides.SHELLS.library, { "s", "n", "e" }, function(side, u, v)
+		if side == "e" then
+			return math.abs(v + 116) > 8
+		end
+		return u > u0 + 3 and not (side == "n" and math.abs(u + 100) < 6.5)
+	end)
+	-- The doctor's desk under a green lamp, a screen, a wheelchair, drips by the beds, a basin, and the
+	-- one patient who's never been seen.
+	Fit.desk(out, -92, FLOOR, -117, 0, 13, "#6d8f88", "#a9875f")
+	chair(out, -92, -121, 0, "#5f7a72")
+	bankers(out, -88, FLOOR + 3.5, -117, false)
+	box(out, "DoctorNotes", "Block", -92.4, FLOOR + 3.6, -117.4, 2, 0.12, 2.6, PAPER, "SmoothPlastic", { ry = 0.15 })
+	box(out, "DoctorPen", "Block", -91, FLOOR + 3.62, -117.4, 0.14, 0.12, 1.4, "#1d2530", "SmoothPlastic", { lod = "fine", ry = 0.5 })
+	post(out, "DoctorJar", -96.6, FLOOR + 3.52, -116.4, 1.7, 1.1, "#bfe0d8", "SmoothPlastic")
+	post(out, "DoctorJarLid", -96.6, FLOOR + 5.2, -116.4, 0.24, 1.2, STEEL, "Metal")
+	Fit.screen(out, -112, FLOOR, -116, 0.25)
+	Fit.wheelchair(out, -78, FLOOR, -106, -0.7)
+	Fit.skeleton(out, -127.6, FLOOR, -115, HALF_PI)
+	Fit.basin(out, u0 + 0.4, FLOOR, -106, HALF_PI)
+	for _, u in { -115.6, -95.6, -75.6 } do
+		post(out, "DripStand", u, FLOOR + 0.3, v0 + 2.6, 8.4, 0.22, "#dfe6e6", "Metal")
+		post(out, "DripFoot", u, FLOOR, v0 + 2.6, 0.3, 1.9, "#dfe6e6", "Metal")
+		box(out, "DripArm", "Block", u, FLOOR + 8.6, v0 + 2.6, 1.6, 0.2, 0.2, "#dfe6e6", "Metal")
+		box(out, "DripBag", "Block", u + 0.7, FLOOR + 7.6, v0 + 2.6, 0.9, 1.5, 0.4, "#9fd0e0", "SmoothPlastic")
+		rod(out, "DripTube", { u + 0.7, FLOOR + 6.9, v0 + 2.6 }, { u - 1.6, FLOOR + 3.6, v0 + 4 }, 0.1, "#cfe6ec", "SmoothPlastic", { lod = "fine" })
+	end
+	board(out, "WASH YOUR HANDS", u0 + 0.7, FLOOR + 12.6, -106, 9, 2, -HALF_PI, "#3f7f78", CREAM)
 	box(out, "ScaleBar", "Block", -74, FLOOR + 6.8, -97.4, 3.4, 0.4, 0.5, "#dfe6e6", "Metal")
 	return out
 end
@@ -470,6 +565,40 @@ function Insides.plateShop(): Out
 			box(out, "TrolleySheet", "Block", u - 0.4, FLOOR + 2.95 + q * 0.22, -116, 7, 0.18, 4, if q % 2 == 0 then "#c6ced3" else "#aab4ba", "Metal", { lod = "near", ry = (q % 2) * 0.05 })
 		end
 	end
+	Fit.windows(out, Insides.SHELLS.plates, { "s", "e", "w" }, function(side, u, v)
+		if side == "s" then
+			return u < 64
+		end
+		return math.abs(v + 124) > (if side == "e" then 8 else 4) and not (side == "w" and v > -116)
+	end)
+	-- The bench side: a bench with its vice, a grinder, steel cupboards, crates of blanks.
+	Fit.bench(out, 27, FLOOR, v1 - 3, math.pi, 15)
+	Fit.grinder(out, 14, FLOOR, -119, HALF_PI)
+	Fit.cupboard(out, u1 - 1.9, FLOOR, -110, -HALF_PI, "#5d7a8a")
+	Fit.cupboard(out, u1 - 1.9, FLOOR, -103.4, -HALF_PI, "#5d7a8a")
+	Kit.crate(out, 97, FLOOR, -132, 5, 0.1, "BLANKS")
+	Kit.crate(out, 97.4, FLOOR, -126.4, 4.4, -0.2, "BLANKS")
+	Kit.crate(out, 97, FLOOR + 5, -131.6, 3.8, 0.5, "BLANKS")
+	-- A crane on a rail over the line, a sheet of steel in its hook; pipes across the ceiling.
+	box(out, "CraneRail", "Block", 48, FLOOR + 22.6, -124, 104, 1, 1.2, "#d9b23a", "Metal")
+	for k = 0, 5 do
+		box(out, "CraneBracket", "Block", 3 + k * 18, FLOOR + 23.6, -124, 0.8, 1.2, 1.8, IRON, "Metal")
+	end
+	box(out, "CraneTrolley", "Block", 62, FLOOR + 21.3, -124, 4, 1.8, 2.6, "#c43f3a", "Metal")
+	for _, s in { -1, 1 } do
+		rod(out, "CraneChain", { 62 + s * 0.4, FLOOR + 20.4, -124 }, { 62 + s * 0.4, FLOOR + 14.6, -124 }, 0.18, STEEL, "Metal")
+		rod(out, "CraneSling", { 62, FLOOR + 13.4, -124 }, { 62 + s * 3, FLOOR + 10.8, -124 }, 0.16, STEEL, "Metal")
+	end
+	box(out, "CraneHook", "Block", 62, FLOOR + 14, -124, 1.4, 1.4, 0.8, IRON, "Metal")
+	box(out, "CraneSheet", "Block", 62, FLOOR + 10.6, -124, 8, 0.4, 5, "#aab4ba", "Metal", { ry = 0.12 })
+	for k, q in { { -106, "#8a4a38" }, { -103.6, STEEL } } do
+		rod(out, "CeilingPipe", { u0 + 0.4, FLOOR + 22.8 - k * 0.2, q[1] :: number }, { u1 - 0.4, FLOOR + 22.8 - k * 0.2, q[1] :: number }, 0.9, q[2] :: string, "Metal")
+	end
+	-- The working bay, marked out on the floor.
+	for _, s in { -1, 1 } do
+		box(out, "BayLine", "Block", 48, FLOOR + 0.03, -118 + s * 9, 34, 0.06, 0.5, "#d9d5c6", "SmoothPlastic")
+		box(out, "BayLine", "Block", 48 + s * 17, FLOOR + 0.03, -118, 0.5, 0.06, 18.5, "#d9d5c6", "SmoothPlastic")
+	end
 	board(out, "MIND YOUR FINGERS", 48, FLOOR + 20, v0 + 0.38, 34, 3.4, math.pi, "#d9b23a", "#1d2530")
 	return out
 end
@@ -517,6 +646,55 @@ function Insides.control(): Out
 		end
 		Kit.place(out, list, u, v, -a)
 		chair(out, 156 + math.sin(a) * 18, -118 - math.cos(a) * 18, math.pi - a, "#3d464e")
+	end
+	Fit.windows(out, Insides.SHELLS.control, { "s", "w" }, function(side, u, v)
+		if side == "w" then
+			return v < -140
+		end
+		return u < 164 or u > 178
+	end)
+	-- The watch officer's table: the island in little, its towers flagged, under the room's middle lamps.
+	do
+		local mu, mv = 172, -116
+		box(out, "PlotTable", "Block", mu, FLOOR + 2.8, mv, 16, 0.6, 12, "#46606e", "Metal", { solid = true })
+		box(out, "PlotSea", "Block", mu, FLOOR + 3.16, mv, 15, 0.16, 11, "#28586f", "SmoothPlastic")
+		for _, a in { -1, 1 } do
+			for _, b in { -1, 1 } do
+				box(out, "PlotLeg", "Block", mu + a * 7, FLOOR + 1.3, mv + b * 5, 0.7, 2.6, 0.7, IRON, "Metal")
+			end
+			box(out, "PlotRim", "Block", mu, FLOOR + 3.3, mv + a * 5.9, 16.2, 0.5, 0.4, WOOD_D, "Wood")
+			box(out, "PlotRim", "Block", mu + a * 7.9, FLOOR + 3.3, mv, 0.4, 0.5, 11.6, WOOD_D, "Wood")
+		end
+		box(out, "PlotIsle", "Egg", mu, FLOOR + 3.24, mv, 11, 0.7, 8.6, "#5d7850", "Grass")
+		box(out, "PlotYard", "Block", mu, FLOOR + 3.6, mv, 6.4, 0.14, 5, "#8d938f", "Concrete")
+		for _, q in { { 0.8, -0.2, 2.9, 1, 1, "#8b7468" }, { -1.9, 0.4, 1.4, 0.5, 1.2, "#7f8a83" }, { -1.7, -1.7, 1.9, 0.7, 0.9, Kit.TAN }, { 0.6, -1.8, 1.6, 0.5, 0.9, Kit.GREYBRICK }, { 2.3, -1.8, 1, 0.7, 0.9, "#88909a" } } do
+			box(out, "PlotBlock", "Block", mu + (q[1] :: number), FLOOR + 3.67 + (q[4] :: number) / 2, mv + (q[2] :: number), q[3] :: number, q[4] :: number, q[5] :: number, q[6] :: string, "Concrete")
+		end
+		for _, a in { -1, 1 } do
+			for _, b in { -1, 1 } do
+				box(out, "PlotTower", "Block", mu + a * 3.2, FLOOR + 4.2, mv + b * 2.5, 0.5, 1.2, 0.5, Kit.STONE, "Concrete")
+				post(out, "PlotPin", mu + a * 3.2, FLOOR + 4.8, mv + b * 2.5, 0.9, 0.08, STEEL, "Metal", { lod = "fine" })
+				box(out, "PlotFlag", "Block", mu + a * 3.2 + 0.32, FLOOR + 5.5, mv + b * 2.5, 0.6, 0.4, 0.06, "#c43f3a", "Fabric", { lod = "fine" })
+			end
+			box(out, "PlotWall", "Block", mu, FLOOR + 3.86, mv + a * 2.5, 6.4, 0.5, 0.2, Kit.STONE, "Concrete")
+			box(out, "PlotWall", "Block", mu + a * 3.2, FLOOR + 3.86, mv, 0.2, 0.5, 5, Kit.STONE, "Concrete")
+		end
+		for k = 0, 1 do
+			rod(out, "RolledChart", { mu - 6.6 + k * 0.8, FLOOR + 3.55, mv + 1.6 }, { mu - 6.4 + k * 0.9, FLOOR + 3.55, mv + 5 }, 0.6, if k == 0 then PAPER else "#b5ac92", "SmoothPlastic")
+		end
+	end
+	-- Files, a cupboard, the clock, a run of cable trunking, a mat round the screens.
+	for k = 0, 2 do
+		Fit.cabinet(out, u0 + 2.4, FLOOR, -130 + k * 3.7, HALF_PI, "#5f7480")
+	end
+	Fit.cupboard(out, u0 + 2.1, FLOOR, -97.4, HALF_PI, "#5f7480")
+	Fit.clock(out, 166, FLOOR + 16.4, v1 - 0.5, math.pi, 2, 20)
+	box(out, "FloorMat", "Block", 156, FLOOR + 0.04, -134.5, 32, 0.08, 9, "#3a444c", "Fabric")
+	for k = 0, 1 do
+		box(out, "CableTray", "Block", 166, FLOOR + 18.4 - k * 0.9, v0 + 1, 67, 0.5, 1.2, if k == 0 then "#6d7f86" else IRON, "Metal")
+	end
+	for _, u in { 138, 150, 162 } do
+		box(out, "CableDrop", "Block", u, FLOOR + 15.3, v0 + 0.7, 0.8, 5.6, 0.5, "#6d7f86", "Metal")
 	end
 	-- The map of the island on the west wall.
 	box(out, "MapBoard", "Block", u0 + 0.42, FLOOR + 11, -108, 0.3, 9, 14, "#1f3a4a", "SmoothPlastic")
@@ -664,10 +842,15 @@ function Insides.house(): Out
 	box(out, "PortraitCap", "Block", u1 - 1.35, P.y + 2.5, P.v, 0.4, 1, 2.9, "#26313d", "Fabric")
 	box(out, "PortraitPeak", "Block", u1 - 1.5, P.y + 2, P.v, 0.4, 0.24, 2.6, "#17130f", "SmoothPlastic")
 	for _, s in { -1, 1 } do
-		box(out, "PortraitEye", "Egg", u1 - 1.42, P.y + 1.2, P.v + s * 0.55, 0.16, 0.5, 0.66, "#ffffff", "SmoothPlastic")
+		box(out, "PortraitEye", "Egg", u1 - 1.42, P.y + 1.2, P.v + s * 0.55, 0.16, 0.36, 0.6, "#e6ddca", "SmoothPlastic")
+		box(out, "PortraitPupil", "Ball", u1 - 1.49, P.y + 1.2, P.v + s * 0.55 + 0.06, 0.14, 0.28, 0.28, "#2b2a2a", "SmoothPlastic", { lod = "near" })
+		box(out, "PortraitBrow", "Block", u1 - 1.45, P.y + 1.5, P.v + s * 0.57, 0.16, 0.14, 0.8, "#8f8f8f", "Fabric", { lod = "near", rx = s * 0.15 })
 		box(out, "PortraitMoustache", "Egg", u1 - 1.46, P.y + 0.1, P.v + s * 0.55, 0.2, 0.5, 1.3, "#8f8f8f", "Fabric", { rx = s * 0.25 })
 	end
 	board(out, "THE FIRST WARDEN", u1 - 0.7, P.y - 5.9, P.v, 7, 1.2, HALF_PI, "#c9a24a", "#1d2530")
+	Fit.windows(out, Insides.SHELLS.house, { "n", "e" }, function(side, u)
+		return side == "e" or math.abs(u - 300) > 6
+	end, "#8a2f34")
 	-- Armchairs by the fire, a bookcase, a coat stand, a brass telescope at the back.
 	for _, s in { -1, 1 } do
 		local list: Out = {}
