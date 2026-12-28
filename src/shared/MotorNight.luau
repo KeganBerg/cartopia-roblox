@@ -389,7 +389,20 @@ Night.CRASH_LEAST = 12
 
 -- ---- Rematches ------------------------------------------------------------------------------------
 
--- The time to beat at each of the four, in seconds, once the night's won.
+-- The time to beat at each of the four, in seconds, once the night's won: 10,000 coins the first time,
+-- and all four on top of that (Kegan's approved numbers, 2026-12-28).
 Night.GOLD = { lights = 75, engine = 60, crash = 80, chase = 100 }
+Night.GOLD_PAY = 10000
+Night.ALL_GOLD = { coins = 75000, gems = 750, title = Night.FRIEND_TITLE }
+
+-- Where each hall's exhibit is met (its go begins there), and how near counts as being at it.
+Night.MEET = {
+	lights = { a = -78, l = -30, r = 11 },
+	engine = { a = -46, l = -61, r = 13 },
+	crash = { a = Night.BOX.a, l = Night.BOX.l, r = 10 },
+	chase = { a = -131, l = -14, r = 14 },
+} :: { [string]: { a: number, l: number, r: number } }
+Night.DOOR = { a = -M.A - 4, l = Halls.SIDE_DOOR.l } -- Marge's side door, outside it
+Night.DOOR_IN = { a = -M.A + 9, l = Halls.SIDE_DOOR.l } -- and inside
 
 return Night

@@ -7,6 +7,9 @@ local M = require("../src/shared/MotorMuseum")
 local Halls = require("../src/shared/MotorHalls")
 local Night = require("../src/shared/MotorNight")
 
+local Ring = require("../src/shared/MotorRing")
+local Server = require("../src/server/MotorNight")
+
 local WALK = 14 -- a careful walk (the game's own is quicker)
 local HOP = 5.6 -- studs up a jump safely manages
 
@@ -307,5 +310,191 @@ return function(test)
 				assert((b.a - list[j].a) ^ 2 + (b.l - list[j].l) ^ 2 > 1.5, `{i} and {j} in one place`)
 			end
 		end
+	end)
+
+	-- ---- The server ----------------------------------------------------------------------------------
+
+	local NIGHT = { night = true, soon = 0, day = 20815 }
+	local function game(saved, random)
+		local sq = { state = { [7] = saved or {} }, loaded = { [7] = true } }
+		function sq.mark(self, uid, key, value)
+			if (self.state[uid][key] or -math.huge) >= value then
+				return false
+			end
+			self.state[uid][key] = value
+			return true
+		end
+		local s = Server.new({ sideQuests = sq, random = random })
+		local t = 100
+		local function at(action, arg, a, l, up, sky)
+			local x, z = M.toWorld(a, l)
+			return s:act(7, action, arg or "", x, M.worldY(M.F) + (up or 3), z, t, sky or NIGHT)
+		end
+		return s, at, function(dt)
+			t += dt
+		end, sq.state[7], function()
+			return t
+		end
+	end
+	local function lightsAnswer(round, moves)
+		local turns = { 0, 0, 0 }
+		for i = 1, 3 do
+			while Night.shadowAt(7, round, turns, moves)[i] ~= 0 do
+				turns[i] += 1
+			end
+		end
+		return `{round}|{turns[1]},{turns[2]},{turns[3]}|{moves}`
+	end
+	local function play(at, wait, hall)
+		local m = Night.MEET[hall]
+		assert(at("start", hall, m.a, m.l) == "go", hall)
+		if hall == "lights" then
+			wait(5)
+			assert(at("lights", lightsAnswer(2, 0), -80, -20) == nil, "round 2 first")
+			assert(at("lights", lightsAnswer(1, 0), -80, -20) == "next")
+			assert(at("lights", "2|0,0,0|0", -80, -20) == "wrong")
+			assert(at("lights", lightsAnswer(2, 0), -80, -20) == "next")
+			wait(Night.LIGHT_EVERY * 2 + 1)
+			assert(at("lights", lightsAnswer(3, 7), -80, -20) == nil, "a light that never moved so")
+			return at("lights", lightsAnswer(3, 2), -80, -20)
+		elseif hall == "engine" then
+			assert(at("engine", "", Night.SPARK.a, Night.SPARK.l, 50) == nil, "too soon")
+			wait(30)
+			assert(at("engine", "", Night.SPARK.a, Night.SPARK.l, 3) == nil, "from the floor")
+			return at("engine", "", Night.SPARK.a, Night.SPARK.l, 50)
+		elseif hall == "crash" then
+			local got
+			for i = 1, 3 do
+				assert(at("fuse", "", 110, -14) == nil, "too soon")
+				wait(10)
+				assert(at("fuse", "", 60, 18) == nil, "from the box")
+				got = at("fuse", "", 110, -14)
+				assert(i == 3 or got == "next")
+			end
+			return got
+		end
+		local got
+		for i = 1, #Ring.CATCHES do
+			wait(20)
+			got = at("catch", "", 131, 0)
+			assert(i == #Ring.CATCHES or got == "next")
+		end
+		return got
+	end
+
+	test("motor night server: nothing by day, nothing from outside, and hiding has to be done", function()
+		local _, at, wait, saved = game()
+		local DAY = { night = false, soon = 300, day = 20815 }
+		local last = Night.HIDES[3]
+		assert(at("hide", "", 0, 90, 3, DAY) == nil and at("hide", "", 0, 150) == nil)
+		assert(at("closing", "", last.a, last.l) == nil, "never hid")
+		assert(at("door", "", Night.DOOR.a, Night.DOOR.l) == nil, "the side door before the first night")
+		assert(at("hide", "", 40, 84, 3, { night = false, soon = 20, day = 20815 }) == "go")
+		assert(at("closing", "", last.a, last.l) == nil, "at once")
+		wait(30)
+		assert(at("closing", "", 40, 84) == nil, "from the first place")
+		assert(at("start", "lights", -78, -30) == nil, "before it's night for them")
+		assert(at("closing", "", last.a, last.l) == "open")
+		assert(saved["motor.closing"] == 1 and Night.pickOf(saved["motor.pick"]))
+		assert(at("hide", "", 40, 84) == nil)
+	end)
+
+	test("motor night server: the whole night, in any order, and a wrong car moves the disguise", function()
+		for _, order in { { "lights", "engine", "crash", "chase" }, { "chase", "crash", "engine", "lights" } } do
+			local n = 0
+			local s, at, wait, saved, now = game({ ["motor.closing"] = 1 }, function(most)
+				n += 1
+				return if n == 1 then 5 else math.min(most, 5)
+			end)
+			assert(at("start", order[1], Night.MEET[order[1]].a, Night.MEET[order[1]].l) == nil, "not in the night yet")
+			assert(at("door", "", Night.DOOR.a, Night.DOOR.l) == "open")
+			assert(Night.pickOf(saved["motor.pick"]) == 5)
+			for i, hall in order do
+				assert(at("pick", "5", 0, 8) == nil, "before the four have talked")
+				local st = s:state(7)
+				assert(st.facts[Night.INDEX[hall]] == nil)
+				assert(play(at, wait, hall) == "open", hall)
+				assert(s:state(7).facts[Night.INDEX[hall]] == Night.factsOf(5)[Night.INDEX[hall]])
+				assert(at("start", hall, Night.MEET[hall].a, Night.MEET[hall].l) == nil, "twice")
+			end
+			local function by(car)
+				local slot = M.SLOTS[table.find(M.arrangement(20815), car)]
+				return slot.a, slot.l
+			end
+			assert(at("pick", "9", by(5)) == nil, "a car they aren't at")
+			assert(at("pick", "9", by(9)) == "wrong")
+			local moved, tries = Night.pickOf(saved["motor.pick"])
+			assert(moved ~= 5 and tries == 1, "the disguise stayed put")
+			assert(at("pick", tostring(moved), by(moved)) == "frozen")
+			assert(at("sunrise", "", 0, 26) == nil)
+			wait(Night.FREEZE + 1)
+			assert(at("pick", tostring(moved), by(moved)) == "open")
+			assert(at("sunrise", "", 0, 26) == "go")
+			s:begin(7, now())
+			-- (The run: every checkpoint in turn, then out over the carpet.)
+			local function drive(a, l, wheel)
+				local x, z = M.toWorld(a, l)
+				return s:drive(7, x, z, wheel ~= false, now())
+			end
+			assert(drive(0, 96, false) == nil, "still being put at the wheel")
+			assert(drive(0, Ring.OUT.l) == nil, "straight out of the doors")
+			for i = 2, #Ring.CHECKS do
+				wait(8)
+				assert(drive(Ring.at(Ring.CHECKS[i])) == "check")
+			end
+			assert(drive(0, Ring.OUT.l) == "out")
+			assert(saved["motor.out"] == 1 and not s:driving(7) and not s.inside[7])
+		end
+	end)
+
+	test("motor night server: getting out or away ends it, and what's done stays done", function()
+		local s, at, wait, saved, now = game({ ["motor.closing"] = 1, ["motor.fake"] = 1, ["motor.pick"] = 5, ["motor.lights"] = 1 })
+		assert(at("door", "", 0, 50) == "open")
+		assert(at("sunrise", "", 0, 26) == "go")
+		s:begin(7, now())
+		wait(6)
+		local x, z = M.toWorld(0, 96)
+		assert(s:drive(7, x, z, false, now()) == "left" and not s:driving(7))
+		assert(at("leave", "", 0, 96) == "left")
+		assert(at("sunrise", "", 0, 26) == nil and saved["motor.lights"] == 1 and saved["motor.pick"] == 5)
+	end)
+
+	test("motor night server: rematches only after the night, each gold paid once, all four once", function()
+		local saved = { ["motor.closing"] = 1, ["motor.pick"] = 5, ["motor.fake"] = 1, ["motor.out"] = 1 }
+		for _, h in Night.HALLS do
+			saved[Night.key(h.id)] = 1
+		end
+		local s, at, wait = game(saved)
+		assert(at("door", "", Night.DOOR.a, Night.DOOR.l) == "open")
+		local coins, gems, titles, open = 0, 0, {}, false
+		local function paid()
+			return s:golds(7, function(c, g)
+				if not open then
+					return false
+				end
+				coins += c
+				gems += g
+				return true
+			end, function(title)
+				table.insert(titles, title)
+			end)
+		end
+		for i, h in Night.HALLS do
+			assert(play(at, wait, h.id) == "gold", h.id)
+			-- (Their town not open: kept, and paid the next time.)
+			open = false
+			assert(paid() == nil)
+			open = true
+			local got = paid()
+			assert(got.coins == 10000 and got.all == (i == 4))
+			assert(paid() == nil)
+			assert(play(at, wait, h.id) == "again")
+		end
+		assert(coins == 4 * 10000 + 75000 and gems == 750 and #titles == 1 and titles[1] == "Friend of the Exhibits")
+		-- Too slow is only too slow.
+		local m = Night.MEET.engine
+		assert(at("start", "engine", m.a, m.l) == "go")
+		wait(Night.GOLD.engine + 5)
+		assert(at("engine", "", Night.SPARK.a, Night.SPARK.l, 50) == "slow")
 	end)
 end

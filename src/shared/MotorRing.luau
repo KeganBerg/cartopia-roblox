@@ -10,16 +10,6 @@
 --
 -- Block space (shared/MotorMuseum). Plain arithmetic, for server/ and client/MotorNight and the tests.
 
-local function shared(name: string): any
-	local env = getfenv(1) :: any
-	if env.game then
-		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
-	end
-	return (require :: any)(`./{name}`)
-end
-
-local M = shared("MotorMuseum")
-
 local Ring = {}
 
 -- ---- The way round --------------------------------------------------------------------------------

@@ -30,16 +30,13 @@ return function(test)
 	test("motor ring: nothing stands on the drive but Pip's own stand", function()
 		local solid = {}
 		for _, p in Halls.building() do
-			if p.solid and p.n ~= "Floor" and not string.find(p.tag or "", "^pipstand") and p.y - p.h / 2 < M.P + 6 and p.y + p.h / 2 > M.P + 0.5 then
+			local tall = if p.s == "Cylinder" then p.w else p.h
+			if p.solid and p.n ~= "Floor" and p.tag ~= "pipstand" and p.y - tall / 2 < M.P + 6 and p.y + tall / 2 > M.P + 0.5 then
 				local w, d = p.w / 2, p.d / 2
 				if p.s == "Cylinder" then
 					w, d = p.h / 2, p.d / 2
 				end
-				if p.ry and math.abs(math.sin(p.ry)) > 0.05 then
-					w = math.max(w, d)
-					d = w
-				end
-				table.insert(solid, { n = p.n, a = p.u, l = p.v, w = w, d = d })
+				table.insert(solid, { n = p.n, a = p.u, l = p.v, w = w, d = d, c = math.cos(p.ry or 0), s = math.sin(p.ry or 0) })
 			end
 		end
 		for s = 0, Ring.LEN, 2 do
@@ -48,7 +45,8 @@ return function(test)
 			for _, off in { if front > 80 then -1.5 else -6, 0, 6 } do
 				local a, l = Ring.at(s, off)
 				for _, b in solid do
-					assert(math.abs(a - b.a) > b.w + 3 or math.abs(l - b.l) > b.d + 3, `{b.n} at {s // 1}, {off}`)
+					local x, z = a - b.a, l - b.l
+					assert(math.abs(x * b.c - z * b.s) > b.w + 3 or math.abs(x * b.s + z * b.c) > b.d + 3, `{b.n} at {s // 1}, {off}`)
 				end
 			end
 		end
