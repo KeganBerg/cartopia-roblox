@@ -4765,7 +4765,17 @@ do
 	})
 	;(QuestHooks :: any).rolls = rolls
 	-- Goal chests and level ups give potions.
+	local PayStats = require(script.PayStats)
+	PayStats.start(function()
+		local levels: { [number]: number } = {}
+		for userId, state in towns.states do
+			levels[userId] = state.level
+		end
+		return levels
+	end, Admin.isAdmin)
 	towns.onChange = function(userId: number, before: any, after: any)
+		-- (What it earned, for the pay by level: counting it must never stop the rest.)
+		pcall(PayStats.changed, userId, before, after)
 		if not rolls:has(userId) then
 			return
 		end
