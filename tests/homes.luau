@@ -226,6 +226,12 @@ return function(test)
 				local off = plan.hang(set, it, x, z, r)
 				assert(off and math.abs(off) <= HomeWalls.REACH, `{id}: {off}`)
 				assert(Homes.fits(plan, set, it, x, z, r), `{id}: doesn't fit where it hangs`)
+				-- (A second one goes beside it, never into it, however far off the wall it's asked for.)
+				local two = table.clone(set)
+				table.insert(two, { i = it.id, x = x, z = z, r = r, c = 1 })
+				for _, k in { -1, 0, 1 } do
+					assert(not Homes.fits(plan, two, it, x + (if r % 2 == 1 then k else 0), z + (if r % 2 == 1 then 0 else k), r), `{id}: two in one place`)
+				end
 				-- Not in the middle of the room, nor on top of another.
 				local nx, nz = HomeWalls.facing(r)
 				assert(not Homes.fits(plan, set, it, x + nx * 4, z + nz * 4, r), `{id}: hangs in the air`)

@@ -834,8 +834,20 @@ function Homes.fits(plan: Plan, list: { Placed }, it: Item, x: number, z: number
 		end
 		for k, p in list do
 			local other = BY_ID[p.i]
-			if k ~= skip and other and other.wall and overlap(box, Homes.rect(other, p.x, p.z, p.r)) then
-				return false, "Something's there"
+			if k ~= skip and other and other.wall then
+				local b = Homes.rect(other, p.x, p.z, p.r)
+				-- (Two on one wall slide flat onto it from up to HomeWalls.REACH off, so one half a step
+				-- further out than the other is still in its place.)
+				if p.r == r then
+					if r % 2 == 1 then
+						b.x0, b.x1 = b.x0 - 2, b.x1 + 2
+					else
+						b.z0, b.z1 = b.z0 - 2, b.z1 + 2
+					end
+				end
+				if overlap(box, b) then
+					return false, "Something's there"
+				end
 			end
 		end
 		if not rough and plan.hang and not plan.hang(list, it, x, z, r) then

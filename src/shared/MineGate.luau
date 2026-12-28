@@ -80,6 +80,7 @@ function Gate.rush(): Out
 	for k = 0, 4 do
 		box(out, "RushPlank", "Block", 0, S.y - S.h / 2 + 0.72 + k * 1.44, 0, 13.5, 1.38, 0.5, if k % 2 == 0 then "#3b2a20" else "#352519", "WoodPlanks", { lod = "both", solid = true })
 	end
+	box(out, "RushBack", "Block", 0, S.y, -0.1, 13.4, 7, 0.34, "#2c1f17", "Wood", { lod = "both" })
 	for _, a in { -1, 0, 1 } do
 		box(out, "RushBatten", "Block", a * 4.8, S.y, -0.4, 0.8, 7.2, 0.35, Kit.WOOD2, "Wood", { lod = "near" })
 	end

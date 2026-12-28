@@ -84,6 +84,16 @@ if at then
 	table.insert(lights, { d = 0, kind = "SpotLight", at = { (at * CFrame.new(0, 4, -5)).Position.X, (at * CFrame.new(0, 4, -5)).Position.Y, (at * CFrame.new(0, 4, -5)).Position.Z }, dir = { at.LookVector.X, at.LookVector.Y, at.LookVector.Z }, angle = 70, color = "ffe6b0", range = 60, brightness = 2 })
 end
 if g then
+	-- RUSH=<week>: that week's Gem Rush gems, if they lie here (client/GemRush.lay).
+	if process.env.RUSH then
+		local Rush, RushC = emu.require(S.GemRush), emu.require(emu.game:GetService("StarterPlayer").StarterPlayerScripts.Client.GemRush)
+		for name, gems in Rush.layout(tonumber(process.env.RUSH) :: number).gems do
+			for _, gem in gems do
+				local u, y, v, yaw = Track.at(g.edges[name], gem.s)
+				add(RushC.pieces(gem.k, id), CFrame.new(u, y + 0.97 + (if gem.k == "low" then Rush.LOW else Rush.HIGH), v) * CFrame.Angles(0, yaw, 0))
+			end
+		end
+	end
 	local T = tonumber(process.env.T) or 0.9
 	for name, e in g.edges do
 		for _, q in e.things do

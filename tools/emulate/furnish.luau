@@ -162,19 +162,19 @@ for k, p in lay do
 	local kit = HR.kit(list, ka, kb, flat.yaw + p.r * math.pi / 2, 1)
 	HFur.draw(kit, it, if it.tint then Homes.PAINT[p.c] else nil)
 end
--- (PHOTO: the ride photo hung on the wall nearest the middle; 2 looks at it from the room.)
+-- (PHOTO: the ride photo and the gold canary hung on the wall nearest the middle; 2 looks at them from the room.)
 local hung = nil
-if process.env.PHOTO then
+for i, id in if process.env.PHOTO then { "ride-photo", "gold-canary" } else {} do
 	local HW = emu.require(SH.HomeWalls)
-	local it = Homes.item("ride-photo")
-	local x, z, r = HW.on(HT.plan(flat, if flat.street then nil else st), flat, st).nearest(lay, it, tonumber(process.env.PX) or 0, tonumber(process.env.PZ) or flat.d / 2)
+	local it = Homes.item(id)
+	local x, z, r = HW.on(HT.plan(flat, if flat.street then nil else st), flat, st).nearest(lay, it, (tonumber(process.env.PX) or 0) + (i - 1) * 7, tonumber(process.env.PZ) or flat.d / 2)
 	local p = { i = it.id, x = x, z = z, r = r, c = 1 }
 	HV.furnish(list, flat, { p }, st)
 	table.insert(lay, p)
 	local nx, nz = HW.facing(r)
 	local ea, eb = HT.toFloor(flat, x + nx * 13 + nz * 4, z + nz * 13 + nx * 4)
 	local ta, tb = HT.toFloor(flat, x, z)
-	hung = { frame * Vector3.new(ea, 6.4, eb), frame * Vector3.new(ta, 5.4, tb) }
+	hung = hung or { frame * Vector3.new(ea, 6.4, eb), frame * Vector3.new(ta, 5.4, tb) }
 	print("hung", x, z, r)
 end
 local make = emu.require(client.Interiors).make
@@ -199,7 +199,7 @@ end
 local Panel = emu.require(client.Panels.Homes)
 Panel.ask = function(op)
 	if op == "state" then
-		return { layout = lay, spare = { sofa = 1, ["floor-lamp"] = 2, ["ride-photo"] = 1 }, items = { ["ride-photo"] = 1 }, tier = tier, look = { w = 4, f = 2 } }
+		return { layout = lay, spare = { sofa = 1, ["floor-lamp"] = 2, ["ride-photo"] = 1, ["gold-canary"] = 1 }, items = { ["ride-photo"] = 1, ["gold-canary"] = 1 }, tier = tier, look = { w = 4, f = 2 } }
 	end
 	return nil, "preview"
 end

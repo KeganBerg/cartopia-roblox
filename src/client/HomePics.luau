@@ -428,26 +428,6 @@ function HomePics.flat(parent: GuiObject, tier: string, zoom: number?): Viewport
 	return vp
 end
 
--- One piece of furniture, turned a little towards you. colour: its paint (nil: its own).
-function HomePics.item(parent: GuiObject, id: string, colour: string?): ViewportFrame?
-	local it = Homes.item(id)
-	if not it then
-		return nil
-	end
-	local vp = viewport(parent, "#e3ecf7")
-	vp.BackgroundTransparency = 1
-	local list = {}
-	local k = HomeRooms.kit(list, 0, 0, 0, 1)
-	HomeFurniture.draw(k, it, colour or (if it.tint then Homes.PAINT[11] else nil))
-	local top = 1
-	for _, p in list do
-		top = math.max(top, p.y + p.h / 2)
-	end
-	local size = math.max(it.w, it.d, top)
-	put(vp, list, Vector3.new(size * 0.9, top * 0.6 + size * 0.75, -size * 1.35), Vector3.new(0, top * 0.4, 0), 40)
-	return vp
-end
-
 -- A piece off the wall, by itself and square on, filling its box: a prize card's.
 function HomePics.hung(parent: GuiObject, id: string): ViewportFrame?
 	local it = Homes.item(id)
@@ -465,6 +445,29 @@ function HomePics.hung(parent: GuiObject, id: string): ViewportFrame?
 	local mid = (low + high) / 2
 	local far = math.max(high - low, it.w) * 1.25
 	put(vp, list, Vector3.new(far * 0.28, mid + far * 0.12, -far), Vector3.new(0, mid, 0), 40)
+	return vp
+end
+
+-- One piece of furniture, turned a little towards you. colour: its paint (nil: its own).
+function HomePics.item(parent: GuiObject, id: string, colour: string?): ViewportFrame?
+	local it = Homes.item(id)
+	if not it then
+		return nil
+	end
+	if it.wall then
+		return HomePics.hung(parent, id)
+	end
+	local vp = viewport(parent, "#e3ecf7")
+	vp.BackgroundTransparency = 1
+	local list = {}
+	local k = HomeRooms.kit(list, 0, 0, 0, 1)
+	HomeFurniture.draw(k, it, colour or (if it.tint then Homes.PAINT[11] else nil))
+	local top = 1
+	for _, p in list do
+		top = math.max(top, p.y + p.h / 2)
+	end
+	local size = math.max(it.w, it.d, top)
+	put(vp, list, Vector3.new(size * 0.9, top * 0.6 + size * 0.75, -size * 1.35), Vector3.new(0, top * 0.4, 0), 40)
 	return vp
 end
 
