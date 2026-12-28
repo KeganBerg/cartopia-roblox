@@ -87,7 +87,7 @@ local GOLD_DARK = Color3.fromHex("#b8680a")
 local FACES = {
 	car = { "#ff8a6a", "#c81e34", "#7a0f25", "#ffe27a", "legendary" },
 	bucks = { "#9fe6ff", "#2a8fe0", "#123f8a", "#bdf3ff", "epic" },
-	coin = { "#ffe27a", "#f0a21a", "#9a5a06", "#fff3b0", "epic" },
+	coin = { "#ffe27a", "#f0a21a", "#9a5a06", "#ffec8a", "epic" },
 	parts = { "#d7e0e6", "#7d8f9c", "#3e4b55", "#ffffff", "rare" },
 }
 
@@ -453,7 +453,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	-- The white flash as it tears (over everything, the whole screen); a faint one with Settings >
 	-- Reduce flashing on.
 	local flashFrom = if Motion.calmFlash() then 0.85 else 0.15
-	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fffbe8"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
+	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 
 	-- ── The timeline ─────────────────────────────────────────────────────────────────────────────
 	local fired: { [string]: boolean } = {}

@@ -101,7 +101,7 @@ function RaceUnlockUi.strip(parent: Instance, pos: UDim2, size: UDim2, ci: numbe
 	local bar = Ui.new("Frame", { Name = "WinToUnlock", Position = pos, Size = size, BackgroundColor3 = Ui.WHITE, ZIndex = 20, Parent = parent }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, INK),
-		Ui.gradient("#fff3b0", "#ffd54a"),
+		Ui.gradient("#ffe97a", "#ffd54a"),
 	})
 	bar:SetAttribute("Flat", true)
 	local labelW = if small then 74 else 96

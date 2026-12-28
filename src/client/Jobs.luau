@@ -147,10 +147,10 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#76ff03"), BorderSizePixel = 0, Parent = track }, { Ui.corner(4) })
 	local time = Ui.text({ Text = "", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(WORK_TIME_X, 0), Size = UDim2.new(1, -WORK_TIME_X - 4, 1, 0), Parent = wf })
 
-	-- Ready: a gold coin in a round cream badge.
-	local ready = shell(gui, "Ready", Color3.fromHex("#ffecb3"), 44, 44, true)
+	-- Ready: a gold coin in a round white badge.
+	local ready = shell(gui, "Ready", Ui.WHITE, 44, 44, true)
 	local rf = (ready :: any).Face
-	Ui.gradient("#fff8e1", "#ffecb3").Parent = rf
+	Ui.gradient("#ffffff", "#e3ecf7").Parent = rf
 	rf.BackgroundColor3 = Ui.WHITE
 	-- The baked coin and tick (tools/icons): a "$" typed in Luckiest Guy sat high and left of the
 	-- coin's middle (Kegan, 2026-12-11). Obstacles cleared show the tick instead.

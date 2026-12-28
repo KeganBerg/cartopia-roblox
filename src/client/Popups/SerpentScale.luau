@@ -84,7 +84,7 @@ function SerpentScale.scale(ctx: any, remote: RemoteEvent?, load: (({ [number]: 
 		pans[s] = pan :: Frame
 	end
 	-- What's been weighed.
-	local board = Ui.new("Frame", { Name = "Weighings", Position = UDim2.fromOffset(446, 96), Size = UDim2.fromOffset(170, 200), BackgroundColor3 = Color3.fromHex("#e9dcbc"), Parent = face }, { Ui.corner(14), Ui.stroke(2.5, INK) })
+	local board = Ui.new("Frame", { Name = "Weighings", Position = UDim2.fromOffset(446, 96), Size = UDim2.fromOffset(170, 200), BackgroundColor3 = Color3.fromHex("#e3ecf7"), Parent = face }, { Ui.corner(14), Ui.stroke(2.5, INK) })
 	local log = Ui.new("Frame", { Name = "Rows", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = board })
 	local tray = Ui.new("Frame", { Name = "Tray", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 316), Size = UDim2.new(1, 0, 0, 62), Parent = face })
 	local line = Ui.text({ Name = "Line", Text = "", Body = true, TextSize = 20, TextColor3 = INK, Position = UDim2.fromOffset(20, 388), Size = UDim2.new(1, -40, 0, 26), Parent = face })
@@ -155,14 +155,14 @@ function SerpentScale.scale(ctx: any, remote: RemoteEvent?, load: (({ [number]: 
 					end
 				end)
 			else
-				Ui.new("Frame", { Name = "Gone", Position = UDim2.fromOffset(x0 + (k - 1) * (STONE + gap), 4), Size = UDim2.fromOffset(STONE, STONE), BackgroundColor3 = Color3.fromHex("#d8c9a4"), Parent = tray }, { Ui.round(), Ui.stroke(2, Color3.fromHex("#b5a47c")) })
+				Ui.new("Frame", { Name = "Gone", Position = UDim2.fromOffset(x0 + (k - 1) * (STONE + gap), 4), Size = UDim2.fromOffset(STONE, STONE), BackgroundColor3 = Color3.fromHex("#d3deec"), Parent = tray }, { Ui.round(), Ui.stroke(2, Color3.fromHex("#8fa3bd")) })
 			end
 		end
 		Ui.text({ Text = "Weighed so far", Body = true, TextSize = 18, TextColor3 = INK, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 22), Parent = log })
 		for i = 1, Serpent.WEIGHINGS do
 			local q = list[i]
 			local y = 38 + (i - 1) * 53
-			local row = Ui.new("Frame", { Name = `Row{i}`, Position = UDim2.fromOffset(10, y), Size = UDim2.new(1, -20, 0, 46), BackgroundColor3 = if q then Color3.fromHex("#fff8e4") else Color3.fromHex("#dccca3"), Parent = log }, { Ui.corner(10), Ui.stroke(1.5, Color3.fromHex("#b5a47c")) })
+			local row = Ui.new("Frame", { Name = `Row{i}`, Position = UDim2.fromOffset(10, y), Size = UDim2.new(1, -20, 0, 46), BackgroundColor3 = if q then Ui.WHITE else Color3.fromHex("#cbd7e6"), Parent = log }, { Ui.corner(10), Ui.stroke(1.5, Color3.fromHex("#8fa3bd")) })
 			if q then
 				-- (The side that sank sits lower; level, they're level.)
 				for _, e in { { q.left, 0, -q.lean }, { q.right, 0.56, q.lean } } do

@@ -110,7 +110,7 @@ local function draw(page: Frame, ctx: any, api: any, info: any)
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = side })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 6), Parent = side })
 	for i, p in info.prizes do
-		local row = Ui.new("Frame", { Name = "Claim", LayoutOrder = i, Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = side }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
+		local row = Ui.new("Frame", { Name = "Claim", LayoutOrder = i, Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Ui.WHITE, Parent = side }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
 		Ui.text({ Text = place(p.place), TextSize = 24, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 40, 1, 0), Parent = row })
 		Ui.text({ Text = weekOf(p.week), TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(52, 6), Size = UDim2.fromOffset(110, 20), Parent = row })
 		Ui.text({ Text = string.format("%.3fs", p.t), Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(52, 26), Size = UDim2.fromOffset(110, 18), Parent = row })

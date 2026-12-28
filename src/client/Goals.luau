@@ -591,7 +591,7 @@ local function tasksTab(ctx: any, list: Instance, s: any, period: string): numbe
 		Name = "Chest",
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, CHEST_H),
-		BackgroundColor3 = Color3.fromHex(if ready then "#fff8e1" else "#ffffff"),
+		BackgroundColor3 = Color3.fromHex(if ready then "#ffe07a" else "#ffffff"),
 		BackgroundTransparency = if opened then 0.45 else 0,
 		Parent = list,
 	}, { Ui.corner(16), Ui.stroke(if ready then 3 else 2, Color3.fromHex(if ready then "#ffb300" else "#a9bfdd")) })

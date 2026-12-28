@@ -35,9 +35,9 @@ function SewerLog.card(ctx: any, k: number, n: number, done: (() -> ())?)
 		Position = UDim2.fromOffset(40, 64),
 		Size = UDim2.fromOffset(W - 80, 170),
 		Rotation = -1.2,
-		BackgroundColor3 = Color3.fromHex("#efe2c0"),
+		BackgroundColor3 = Ui.WHITE,
 		Parent = face,
-	}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient("#f6ecd0", "#e2d2a6") })
+	}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient("#ffffff", "#dfe9f6") })
 	local words = Ui.text({
 		Text = pages[k] or "",
 		TextSize = 24,
