@@ -49,7 +49,7 @@ function DoorSwing.step(s: Swing, dt: number): boolean
 	end
 	if s.mode == "open" then
 		s.t = math.min(1, s.t + dt / DoorSwing.OPENING)
-		local u = s.t - 1
+		local u = s.t ^ 1.3 - 1 -- (a moment to get it moving)
 		-- (Past its stop by a few hundredths, and back.)
 		s.at = s.from + (1 - s.from) * (1 + 2.1 * u ^ 3 + 1.1 * u ^ 2)
 		return false
