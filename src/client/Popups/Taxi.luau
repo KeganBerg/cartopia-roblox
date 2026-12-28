@@ -540,6 +540,12 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		end
 		local nameX = PAD + 32 + 8
 		c.name.Size = UDim2.new(1, -(nameX - edge) - 6, 0, 32)
+		-- (A long name shrinks to fit beside END SHIFT? rather than lose its end.)
+		local nameW = W - (nameX - edge) - 6
+		local function setName(text: string)
+			c.name.Text = text
+			c.name.TextSize = Ui.fitSize(text, 22, nameW - 4, 14)
+		end
 		local courier = s.kind == "courier"
 		c.band.Visible = not courier
 		c.stripes.Visible = courier
@@ -548,7 +554,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		if paid and now < paidUntil and paid.kind == "courier" then
 			local t = Courier.BY_TYPE[paid.twist]
 			c.icon.Text = "✅"
-			c.name.Text = "DELIVERED!"
+			setName("DELIVERED!")
 			c.line.Text = `{if t then t.icon else "📦"} {paid.item or ""}  +{paid.xp} XP`
 			local sayText = "Thanks for the speedy delivery!"
 			if paid.drops then
@@ -571,7 +577,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		if paid and now < paidUntil then
 			local r = Taxi.rider(paid.rider)
 			c.icon.Text = "✅"
-			c.name.Text = "PAID!"
+			setName("PAID!")
 			c.line.Text = `"{Jobs.THANKS[(paid.done or 1) % #Jobs.THANKS + 1]}"  +{paid.xp} XP` .. (if (paid.gems or 0) > 0 then `  💎 {paid.gems}` else "")
 			c.say.Text = `{r.name}: "{paid.story or ""}"`
 			c.time.Text = if (paid.tip or 0) > 0 then `Tip +{Ui.commas(paid.tip)}` else ""
@@ -588,7 +594,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		showPay(c, true)
 		if note and now < noteUntil then
 			c.icon.Text = note[1]
-			c.name.Text = note[2]
+			setName(note[2])
 			c.line.Text = note[3]
 			c.say.Text = ""
 			c.time.Text = ""
@@ -607,7 +613,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 				local nextAt = Jobs.nextAt(rank)
 				local done = s.cdone or 0
 				c.icon.Text = "📦"
-				c.name.Text = "ON SHIFT"
+				setName("ON SHIFT")
 				c.line.Text = "Finding you a delivery..."
 				local prize = Jobs.COURIER_PRIZES[rank + 1]
 				local what = ""
@@ -633,7 +639,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 			local kind = Courier.BY_TYPE[j.twist] or Courier.TYPES[1]
 			local dailyTag = if j.daily then "  2x" else ""
 			c.icon.Text = kind.icon
-			c.name.Text = string.upper(kind.name)
+			setName(string.upper(kind.name))
 			local made = #(j.done or {})
 			if j.phase == "pickup" then
 				local where = if t then t.name else "the pickup"
@@ -688,7 +694,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 			local rank = s.rank or 1
 			local nextAt = Jobs.nextAt(rank)
 			c.icon.Text = "🚕"
-			c.name.Text = "ON SHIFT"
+			setName("ON SHIFT")
 			c.line.Text = "Finding you a fare..."
 			local prize = Jobs.TAXI_PRIZES[rank + 1]
 			local what = ""
@@ -715,7 +721,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		local r = Taxi.rider(j.rider)
 		local twist = Jobs.BY_TWIST[j.twist] or Jobs.TWISTS[1]
 		c.icon.Text = twist.icon
-		c.name.Text = string.upper(r.name)
+		setName(string.upper(r.name))
 		local dailyTag = if j.daily then "  2x" else ""
 		if j.phase == "pickup" then
 			c.line.Text = `Pick up at {if t then t.name else "the kerb"}`

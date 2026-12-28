@@ -28,7 +28,8 @@ return function(test)
 			assert(m, `no model {kind}@1`)
 			local f = footprint(m)
 			for i = 1, 5 do
-				assert(math.abs(f[i] - k[i]) < 0.2, `{kind} footprint {i}: {k[i]} vs the model's {f[i]}`)
+				-- (Its top: the roof sign stands a little higher where the street couldn't read it all.)
+				assert(math.abs(f[i] - k[i]) < (if i == 5 then 0.25 else 0.2), `{kind} footprint {i}: {k[i]} vs the model's {f[i]}`)
 			end
 		end
 	end)
