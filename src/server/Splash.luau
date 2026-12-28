@@ -109,6 +109,11 @@ function Splash.start()
 		if type(art.id) == "number" and art.id ~= 0 then
 			Pictures.resolve(art.id)
 		end
+		for _, id in (if type(art.regions) == "table" then art.regions else {}) :: { [string]: any } do
+			if type(id) == "number" and id ~= 0 then
+				Pictures.resolve(id)
+			end
+		end
 	end
 	-- The plot picker's map and town pictures (Shared.PlotMapArt, client/Popups/Claim).
 	local okPlots, plots = pcall(function()
