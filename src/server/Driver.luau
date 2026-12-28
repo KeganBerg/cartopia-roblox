@@ -184,7 +184,10 @@ function Driver.seat(character: Model, car: Model, carScale: number): Model?
 	if rootPart then
 		rootPart:Destroy()
 	end
-	Driver.place(rig, cab, carScale, car:GetPivot(), lean)
+	-- (Where the car is now, worked out from the avatar it's welded to as server/Drive does: it's been
+	-- driven or has dropped onto the road while the look loaded, and its own pivot stays behind.)
+	local feet = root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0)
+	Driver.place(rig, cab, carScale, feet * CFrame.Angles(0, math.pi, 0), lean)
 	for _, d in rig:GetDescendants() do
 		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
 			d:Destroy()

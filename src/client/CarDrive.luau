@@ -258,7 +258,7 @@ local sat = false -- this time in the car, the driver has come in through its do
 local bodyTried = -math.huge -- when the copy was last built, or tried
 
 -- The copy's driver, ready to move (nil: nobody drawn at the wheel).
-local function seated(copy: Model, car: Model, root: BasePart, copies: { BasePart }, rel: { CFrame }): Seated?
+local function seated(copy: Model, car: Model, copies: { BasePart }, rel: { CFrame }, pivot: Vector3): Seated?
 	local driver = copy:FindFirstChild("Driver")
 	local cab = (Catalog.CABINS or {})[car:GetAttribute("Model")]
 	local lean = driver and driver:GetAttribute("Lean")
@@ -282,7 +282,9 @@ local function seated(copy: Model, car: Model, root: BasePart, copies: { BasePar
 			end
 		end
 	end
-	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = root.CFrame:ToObjectSpace(car:GetPivot()), parts = parts }
+	-- (Where the car stands is worked out from the root: its own pivot stays where it was made as it's
+	-- driven off, and they'd be drawn up through the roof.)
+	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, parts = parts }
 end
 
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
@@ -350,6 +352,7 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		-- Its body stays crisp (client/MotionBlur): only its spinning wheels blur.
 		rig.own = true
 	end
+	local pivot = Vector3.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0)
 	body = {
 		car = car,
 		copy = copy,
@@ -357,7 +360,7 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		rel = rel,
 		hidden = hidden,
 		switched = switched,
-		pivot = Vector3.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0),
+		pivot = pivot,
 		added = car.DescendantAdded:Connect(function(d: Instance)
 			if seen(d) or switchable(d) then
 				stale = true
@@ -365,7 +368,7 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		end),
 		wheels = rig,
 		sway = if was then was else Suspension.new(if rig then Wheels.spots(rig) else nil),
-		driver = seated(copy, car, root, copies, rel),
+		driver = seated(copy, car, copies, rel, pivot),
 	}
 	-- Got in by the door: the driver comes in through it once their copy's here, and it's shut after them.
 	CarDoor.ride(copy, car:GetAttribute("Model"))
