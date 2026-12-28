@@ -19,6 +19,7 @@ type Piece = { [string]: any }
 type Out = { Piece }
 type Extra = { [string]: any }
 
+local WindowRooms = shared("WindowRooms")
 local box, post, rod, span, hash = Props.box, Props.post, Props.rod, Props.span, Props.hash
 local HALF_PI = math.pi / 2
 
@@ -65,20 +66,68 @@ end
 function Kit.board(put: Put, text: string, a: number, y: number, o: number, w: number, h: number, c: string, tc: string)
 	put("BoardFrame", "Block", a, y, o - 0.12, w + 0.7, h + 0.7, 0.3, Kit.IRON, "Metal", { lod = "both" })
 	put("Board", "Block", a, y, o + 0.06, w, h, 0.24, c, "Metal", { lod = "both", text = text, tc = tc, ts = "none", ry = math.pi, pad = 0.12 })
-	for _, s in { -1, 1 } do
+	-- (A small board has no room for bolts beside its words.)
+	for _, s in if h < 2 then {} else { -1, 1 } do
 		for _, q in { -1, 1 } do
 			put("BoardBolt", "Ball", a + s * (w / 2 - 0.45), y + q * (h / 2 - 0.45), o + 0.2, 0.32, 0.32, 0.32, Kit.STEEL, "Metal", { lod = "fine" })
 		end
 	end
 end
 
--- A barred window: its reveal, panes (lit or dark), bars, a stone sill and lintel.
-function Kit.window(put: Put, a: number, y: number, w: number, h: number, lit: boolean, seed: number)
-	put("WindowReveal", "Block", a, y, 0.02, w + 0.9, h + 0.9, 0.3, "#5c564f", "Concrete", { lod = "near" })
-	local pane = put("WindowPane", "Block", a, y, 0.1, w, h, 0.3, if lit then Kit.LIT else Kit.GLASS, if lit then "Neon" else "Glass", { lod = "both" })
-	if not lit then
-		pane.m = "SmoothPlastic"
+-- What's behind a window. From afar it's a flat pane, lit or dark, on a solid wall; close by the wall's
+-- cut through (Kit.pierced) and it's clear glass you see the room beyond through, or a blind that's down.
+-- (Not "Glass": Roblox draws nothing see-through behind that.)
+function Kit.pane(put: Put, a: number, y: number, w: number, h: number, lit: boolean, look: string, seed: number)
+	put("WindowReveal", "Block", a, y, 0.02, w + 0.9, h + 0.9, 0.3, "#5c564f", "Concrete", { lod = "mid" })
+	put("WindowPane", "Block", a, y, 0.1, w, h, 0.3, if lit then Kit.LIT else Kit.GLASS, if lit then "Neon" else "SmoothPlastic", { lod = "mid" })
+	if look == "blind" then
+		local c = if lit then "#d9b36a" else "#a39c88"
+		put("WindowBlind", "Block", a, y, -1.2, w, h, 0.2, c, "Fabric", { lod = "near", solid = true })
+		for k = 1, math.floor(h / 0.9) - 1 do
+			put("BlindSlat", "Block", a, y - h / 2 + k * 0.9, -1.06, w, 0.12, 0.14, if lit then "#b98f4c" else "#857f6e", "Fabric", { lod = "near" })
+		end
+		put("BlindCord", "Block", a + w * 0.36, y + h * 0.1, -0.98, 0.1, h * 0.8, 0.1, Kit.CREAM, "Fabric", { lod = "near" })
+	else
+		put("WindowPane", "Block", a, y, -1, w, h, 0.16, if hash(seed, 8) < 0.5 then "#a9c0cc" else "#9db4bd", "SmoothPlastic", { lod = "near", t = 0.78, solid = true })
+		if hash(seed, 9) < 0.3 then
+			-- (A streak of old weather across it.)
+			put("PaneStreak", "Block", a - w * 0.14, y, -0.9, 0.5, h * 0.8, 0.04, "#d6e2e6", "SmoothPlastic", { lod = "near", t = 0.86 }).rz = 0.35
+		end
 	end
+end
+
+-- The solid rectangles of [a0, a1] x [y0, y1] round the holes in it ({ a0, a1, y0, y1 }; those outside
+-- it don't count).
+function Kit.cut(a0: number, a1: number, y0: number, y1: number, holes: { { number } }): { { number } }
+	local inside = {}
+	for _, h in holes do
+		-- (Turned on its side: in rows, not columns, so the brickwork's joins fall behind sills and lintels.)
+		local q = { math.max(h[3], y0), math.min(h[4], y1), math.max(h[1], a0), math.min(h[2], a1) }
+		if q[2] - q[1] > 0.01 and q[4] - q[3] > 0.01 then
+			table.insert(inside, q)
+		end
+	end
+	local out = {}
+	for _, r in if a1 > a0 then WindowRooms.around(y0, y1, a0, a1, inside) else {} do
+		table.insert(out, { r[3], r[4], r[1], r[2] })
+	end
+	return out
+end
+
+-- A wall's face with holes through it ({ a0, a1, y0, y1 }), T thick: whole from afar (`shut` holes only,
+-- its doorways), cut close by.
+function Kit.pierced(put: Put, a0: number, a1: number, y0: number, y1: number, T: number, c: string, m: string, shut: { { number } }, open: { { number } })
+	local all = table.clone(shut)
+	table.move(open, 1, #open, #all + 1, all)
+	for lod, holes in { mid = shut, near = all } do
+		for _, r in Kit.cut(a0, a1, y0, y1, holes) do
+			put("Wall", "Block", (r[1] + r[2]) / 2, (r[3] + r[4]) / 2, -T / 2, r[2] - r[1], r[4] - r[3], T, c, m, { lod = lod, solid = true })
+		end
+	end
+end
+
+-- A barred window's outside: bars, a stone sill and lintel. (Its pane is Kit.pane's.)
+function Kit.window(put: Put, a: number, y: number, w: number, h: number, seed: number)
 	local n = math.max(2, math.floor(w / 1.3))
 	for i = 1, n do
 		put("WindowBar", "Block", a - w / 2 + w * i / (n + 1), y, 0.5, 0.34, h, 0.3, Kit.IRON, "Metal", { lod = "fine" })
@@ -88,7 +137,7 @@ function Kit.window(put: Put, a: number, y: number, w: number, h: number, lit: b
 	put("WindowLintel", "Block", a, y + h / 2 + 0.55, 0.2, w + 1.9, 1, 0.8, Kit.CAP, "Concrete", { lod = "near" })
 	if hash(seed, 3) < 0.35 then
 		-- (Rust run down from the bars.)
-		put("RustRun", "Block", a + (hash(seed, 4) - 0.5) * w * 0.7, y - h / 2 - 2.6, 0.06, 0.5, 3.4, 0.12, "#6d5344", "Concrete", { lod = "fine" })
+		put("RustRun", "Block", a + (hash(seed, 4) - 0.5) * w * 0.7, y - h / 2 - 2.6, 0.06, 0.36, 2.8, 0.06, "#6d5344", "SmoothPlastic", { lod = "fine", t = 0.5 })
 	end
 end
 
@@ -102,14 +151,22 @@ function Kit.pipe(put: Put, a: number, y0: number, y1: number)
 	put("PipeShoe", "Block", a, y0 + 0.5, 1.1, 0.9, 0.8, 1.8, Kit.IRON, "Metal", { lod = "near" })
 end
 
-export type Shell = { u: number, v: number, w: number, d: number, y: number, h: number, c: string, m: string?, floors: number, first: number?, step: number, win: { number }, lit: number, seed: number, bay: number?, doors: { { side: string, a: number, w: number, h: number } }?, blank: { [string]: boolean }?, plain: boolean? }
+export type Spot = { a: number, y: number, floor: number, k: number, w: number, h: number }
+export type Shell = {
+	u: number, v: number, w: number, d: number, y: number, h: number,
+	c: string, m: string?, floors: number, first: number?, step: number, win: { number }, lit: number, seed: number, bay: number?,
+	doors: { { side: string, a: number, w: number, h: number } }?, plain: boolean?,
+	at: { [string]: { Spot } }?, -- its windows on a side, where they aren't in even bays
+	look: ((side: string, u: number, v: number, floor: number) -> string)?, -- what's behind each: "open" or "blind"
+	band: { y: number, h: number, inset: number }?, -- one long window round it
+}
 
 -- Where a shell's windows are on one of its sides, floor by floor (none over its doorways).
-function Kit.windowSpots(b: Shell, side: string): { { a: number, y: number, floor: number, k: number } }
-	local out = {}
-	if b.blank and b.blank[side] then
-		return out
+function Kit.windowSpots(b: Shell, side: string): { Spot }
+	if b.at and b.at[side] then
+		return b.at[side]
 	end
+	local out = {}
 	local wide = if side == "s" or side == "n" then b.w else b.d
 	local n = math.max(1, math.floor((wide - 8) / (b.bay or 13)))
 	for f = 0, b.floors - 1 do
@@ -123,21 +180,82 @@ function Kit.windowSpots(b: Shell, side: string): { { a: number, y: number, floo
 				end
 			end
 			if clear then
-				table.insert(out, { a = a, y = y, floor = f, k = k })
+				table.insert(out, { a = a, y = y, floor = f, k = k, w = b.win[1], h = b.win[2] })
 			end
 		end
 	end
 	return out
 end
 
--- A building's shell: four walls round an empty inside (its doorways left open for what's hung in them),
--- plinth, string courses, corner stones, windows, a cornice. Its roof is added apart.
+-- A place `a` along a side's wall, in the island's frame.
+local function spotAt(b: Shell, side: string, a: number): (number, number)
+	if side == "s" then
+		return b.u + a, b.v + b.d / 2
+	elseif side == "n" then
+		return b.u - a, b.v - b.d / 2
+	elseif side == "e" then
+		return b.u + b.w / 2, b.v - a
+	end
+	return b.u - b.w / 2, b.v + a
+end
+local function lookOf(b: Shell, side: string, q: Spot): string
+	local u, v = spotAt(b, side, q.a)
+	return if b.look then b.look(side, u, v, q.floor) else "open"
+end
+-- The holes its open windows make in the lining of a room inside, along the island's own u or v:
+-- { from, to, y0, y1 } for each side.
+function Kit.holes(b: Shell): { [string]: { { number } } }
+	local out = {}
+	for _, side in { "s", "n", "e", "w" } do
+		local list = {}
+		for _, q in Kit.windowSpots(b, side) do
+			if lookOf(b, side, q) == "open" then
+				local u, v = spotAt(b, side, q.a)
+				local at = if side == "s" or side == "n" then u else v
+				table.insert(list, { at - q.w / 2, at + q.w / 2, q.y - q.h / 2, q.y + q.h / 2 })
+			end
+		end
+		out[side] = list
+	end
+	return out
+end
+Kit.lookOf = lookOf
+
+-- A shell's four walls and what's in their windows: a spot of its own, so that they're cut through only
+-- while the rooms inside are there to be seen.
+function Kit.walls(out: Out, b: Shell)
+	local T = 2
+	for i, side in { "s", "n", "e", "w" } do
+		local put, wide = Kit.face(out, b.u, b.v, b.w / 2, b.d / 2, side)
+		local shut, open = {}, {}
+		for _, d in b.doors or {} do
+			if d.side == side then
+				table.insert(shut, { d.a - d.w / 2, d.a + d.w / 2, b.y - 3, b.y + d.h })
+			end
+		end
+		for _, q in Kit.windowSpots(b, side) do
+			local seed = b.seed * 97 + i * 31 + q.floor * 13 + q.k
+			table.insert(open, { q.a - q.w / 2, q.a + q.w / 2, q.y - q.h / 2, q.y + q.h / 2 })
+			Kit.pane(put, q.a, q.y, q.w, q.h, hash(seed, 1) < b.lit, lookOf(b, side, q), seed)
+		end
+		local band = b.band
+		if band then
+			local w = wide - band.inset
+			table.insert(open, { -w / 2, w / 2, band.y - band.h / 2, band.y + band.h / 2 })
+			put("BandPane", "Block", 0, band.y, 0.3, w, band.h, 0.6, "#a8e6d8", "Neon", { lod = "mid", t = 0.12 })
+			put("BandPane", "Block", 0, band.y, -0.6, w, band.h, 0.2, "#a8d6cc", "SmoothPlastic", { lod = "near", t = 0.8, solid = true })
+		end
+		local half = wide / 2 - (if side == "e" or side == "w" then T else 0)
+		Kit.pierced(put, -half, half, b.y - 3, b.y + b.h, T, b.c, b.m or "Brick", shut, open)
+	end
+end
+
+-- What's on a building's shell (its walls are Kit.walls'; its doorways are left open for what's hung in
+-- them): plinth, string courses, corner stones, windows, a cornice. Its roof is added apart.
 function Kit.shell(out: Out, b: Shell)
-	local T = 2 -- the walls' thickness
 	local hw, hd = b.w / 2, b.d / 2
 	for i, side in { "s", "n", "e", "w" } do
 		local put, wide = Kit.face(out, b.u, b.v, hw, hd, side)
-		-- (The wall in upright strips between its doorways, and over them.)
 		local cuts = {}
 		for _, d in b.doors or {} do
 			if d.side == side then
@@ -147,19 +265,6 @@ function Kit.shell(out: Out, b: Shell)
 		table.sort(cuts, function(p, q)
 			return p.a < q.a
 		end)
-		local from = -wide / 2 + (if side == "e" or side == "w" then T else 0)
-		local last = -from
-		local function strip(a0: number, a1: number, y0: number, y1: number)
-			if a1 - a0 > 0.05 and y1 - y0 > 0.05 then
-				put("Wall", "Block", (a0 + a1) / 2, (y0 + y1) / 2, -T / 2, a1 - a0, y1 - y0, T, b.c, b.m or "Brick", { lod = "both", solid = true })
-			end
-		end
-		for _, d in cuts do
-			strip(from, d.a - d.w / 2, b.y - 3, b.y + b.h)
-			strip(d.a - d.w / 2, d.a + d.w / 2, b.y + d.h, b.y + b.h)
-			from = d.a + d.w / 2
-		end
-		strip(from, last, b.y - 3, b.y + b.h)
 		-- Its plinth (left out at the doorways), courses and cornice.
 		local pf = -wide / 2 - 0.5
 		for k = 1, #cuts + 1 do
@@ -185,10 +290,39 @@ function Kit.shell(out: Out, b: Shell)
 		end
 		for _, q in Kit.windowSpots(b, side) do
 			local seed = b.seed * 97 + i * 31 + q.floor * 13 + q.k
-			Kit.window(put, q.a, q.y, b.win[1], b.win[2], hash(seed, 1) < b.lit, seed)
+			Kit.window(put, q.a, q.y, q.w, q.h, seed)
 		end
 		if not b.plain then
 			Kit.pipe(put, wide / 2 - 4.6, b.y, b.y + b.h - 2.6)
+		end
+	end
+end
+
+-- A solid block w by d about (u, v), y0 to y1, with rooms in it: { y0, y1, wins = { side -> spots } }, lowest
+-- first. Whole from afar; close by, walls round each room, cut through at its windows.
+function Kit.hollow(out: Out, u: number, v: number, w: number, d: number, y0: number, y1: number, c: string, rooms: { { y0: number, y1: number, wins: { [string]: { Spot } } } }, seed: number, lit: boolean, m: string?)
+	local T = 2
+	box(out, "Wall", "Block", u, (y0 + y1) / 2, v, w, y1 - y0, d, c, m or "Brick", { lod = "mid", solid = true })
+	local from = y0
+	for i = 1, #rooms + 1 do
+		local r = rooms[i]
+		local to = if r then r.y0 else y1
+		box(out, "Wall", "Block", u, (from + to) / 2, v, w, to - from, d, c, m or "Brick", { lod = "near", solid = true })
+		if not r then
+			break
+		end
+		from = r.y1
+		for k, side in { "s", "n", "e", "w" } do
+			local put, wide = Kit.face(out, u, v, w / 2, d / 2, side)
+			local open = {}
+			for _, q in r.wins[side] or {} do
+				table.insert(open, { q.a - q.w / 2, q.a + q.w / 2, q.y - q.h / 2, q.y + q.h / 2 })
+				Kit.pane(put, q.a, q.y, q.w, q.h, lit, "open", seed + k * 7 + q.k)
+			end
+			local half = wide / 2 - (if side == "e" or side == "w" then T else 0)
+			for _, h in Kit.cut(-half, half, r.y0, r.y1, open) do
+				put("Wall", "Block", (h[1] + h[2]) / 2, (h[3] + h[4]) / 2, -T / 2, h[2] - h[1], h[4] - h[3], T, c, m or "Brick", { lod = "near", solid = true })
+			end
 		end
 	end
 end
@@ -273,8 +407,8 @@ function Kit.gable(out: Out, u: number, v: number, w: number, d: number, y: numb
 		end
 		if i == 1 then
 			box(out, "Weathervane", "Block", u + a, y + rise + 12.65, v - 4, 0.25, 8.1, 0.25, Kit.IRON, "Metal", { lod = "near" })
-			box(out, "VaneArrow", "Block", u + a, y + rise + 15.6, v - 4, 5, 0.3, 0.3, Kit.IRON, "Metal", { lod = "near", ry = 0.5 })
-			box(out, "VaneGull", "Egg", u + a, y + rise + 17.3, v - 4, 3, 1.1, 0.8, Kit.IRON, "Metal", { lod = "near", ry = 0.5 })
+			box(out, "VaneArrow", "Block", u + a, y + rise + 15.6, v - 4, 5, 0.3, 0.3, Kit.IRON, "Metal", { lod = "mid", ry = 0.5 })
+			box(out, "VaneGull", "Egg", u + a, y + rise + 17.3, v - 4, 3, 1.1, 0.8, Kit.IRON, "Metal", { lod = "mid", ry = 0.5 })
 		end
 	end
 end
@@ -352,6 +486,33 @@ end
 -- A guard tower standing at (u, y, v): stone shaft, balcony, lamp room, pyramid roof, ladder on its
 -- `face` side. Its searchlight is client/Blackgull's (it turns).
 Kit.TOWER_H = 66
+-- What's in a guard tower's lamp room: a stove, a stool, a desk with the log, the telephone and a
+-- lamp left burning, a coat on its hook, field glasses.
+function Kit.lookout(out: Out, u: number, y: number, v: number, seed: number)
+	local e = { lod = "near" }
+	box(out, "LookoutFloor", "Block", u, y + 0.1, v, 12, 0.2, 12, "#6f5136", "WoodPlanks", e)
+	box(out, "LookoutCeiling", "Block", u, y + 9.6, v, 12.4, 0.3, 12.4, "#54483a", "WoodPlanks", e)
+	local s = if seed % 2 == 0 then 1 else -1
+	box(out, "LookoutDesk", "Block", u + s * 3.6, y + 3.4, v, 2.8, 0.3, 7, "#8a6440", "Wood", e)
+	for _, q in { -3, 3 } do
+		box(out, "LookoutLeg", "Block", u + s * 3.6, y + 1.7, v + q, 2.4, 3.2, 0.3, "#5f452e", "Wood", e)
+	end
+	box(out, "LookoutLog", "Block", u + s * 3.4, y + 3.62, v + 1.6, 1.5, 0.14, 2.1, "#c4b793", "SmoothPlastic", { lod = "near", ry = 0.2 })
+	box(out, "LookoutPhone", "Block", u + s * 3.8, y + 3.9, v - 1, 1, 0.7, 0.9, "#1d2530", "SmoothPlastic", e)
+	box(out, "LookoutHandset", "Block", u + s * 3.8, y + 4.4, v - 1, 0.36, 0.3, 1.7, "#1d2530", "SmoothPlastic", e)
+	rod(out, "LookoutCord", { u, y + 9.5, v }, { u, y + 7.9, v }, 0.14, Kit.IRON, "Metal", e)
+	post(out, "LookoutShade", u, y + 7.2, v, 0.7, 2.6, "#2f5f50", "Metal", e)
+	box(out, "LookoutBulb", "Ball", u, y + 7.1, v, 1, 1, 1, "#ffe2a8", "Neon", { lod = "near", light = { colour = "#ffd79a", range = 16, brightness = 0.8 } })
+	post(out, "LookoutStove", u - s * 3.8, y + 0.2, v - 3.4, 3.4, 2.1, Kit.IRON, "Metal", e)
+	post(out, "LookoutFlue", u - s * 3.8, y + 3.6, v - 3.4, 6, 0.6, Kit.IRON, "Metal", e)
+	post(out, "LookoutStool", u + s * 0.9, y + 1.9, v + 0.6, 0.3, 1.7, "#8a6440", "Wood", e)
+	post(out, "LookoutStoolLeg", u + s * 0.9, y + 0.2, v + 0.6, 1.7, 0.5, Kit.IRON, "Metal", e)
+	post(out, "LookoutStand", u - s * 5.3, y + 0.2, v + 2.6, 7.9, 0.3, "#5f452e", "Wood", e)
+	post(out, "LookoutStandFoot", u - s * 5.3, y + 0.2, v + 2.6, 0.25, 1.7, "#5f452e", "Wood", e)
+	box(out, "LookoutStandArm", "Block", u - s * 5.3, y + 7.4, v + 2.6, 0.24, 0.24, 2.2, "#5f452e", "Wood", e)
+	box(out, "LookoutCoat", "Block", u - s * 5.3, y + 5, v + 2.6, 0.8, 4.4, 2, "#2c4257", "Fabric", e)
+end
+
 function Kit.tower(out: Out, u: number, y: number, v: number, face: string, seed: number)
 	local H = Kit.TOWER_H
 	box(out, "TowerShaft", "Block", u, y + H / 2 - 2, v, 17, H + 4, 17, Kit.STONE, "Brick", { lod = "both", solid = true })
@@ -376,12 +537,14 @@ function Kit.tower(out: Out, u: number, y: number, v: number, face: string, seed
 		end
 		-- The lamp room's windows.
 		local room = Kit.face(out, u, v, 6.4, 6.4, side)
-		room("LampRoomPane", "Block", 0, y + H + 6.6, 0, 11.6, 6.2, 0.3, "#ffd890", "Neon", { lod = "both", t = 0.12 })
+		room("LampRoomPane", "Block", 0, y + H + 6.6, 0, 11.6, 6.2, 0.3, "#ffd890", "Neon", { lod = "mid", t = 0.12 })
+		room("LampRoomPane", "Block", 0, y + H + 6.6, 0, 11.6, 6.2, 0.16, "#ffe2a8", "SmoothPlastic", { lod = "near", t = 0.76 })
 		room("LampRoomSill", "Block", 0, y + H + 2.4, 0, 12.8, 2.6, 0.7, "#4b5863", "Metal", { lod = "both", solid = true })
 		for k = -1, 1 do
 			room("LampRoomBar", "Block", k * 3.4, y + H + 6.6, 0.25, 0.4, 6.2, 0.4, Kit.IRON, "Metal", { lod = "near" })
 		end
 	end
+	Kit.lookout(out, u, y + H + 1, v, seed)
 	box(out, "Balcony", "Block", u, y + H, v, 24, 2, 24, Kit.CAP, "Concrete", { lod = "both", solid = true })
 	for _, a in { -1, 1 } do
 		for _, b in { -1, 1 } do
