@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Models = Shared:WaitForChild("Models")
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Builder = require(Models:WaitForChild("Builder")) :: any
@@ -119,6 +120,7 @@ function Kit.sign(p: BasePart, text: string, fg: string, bg: string)
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
 	pad.Parent = label
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = p
 end

@@ -367,6 +367,9 @@ function SoccerField.build(parent: Instance): Model
 		t.TextScaled = true
 		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = Color3.new(1, 1, 1)
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.sides(t)
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 	end
 	-- Seats are real Seats, so anyone on foot can sit and watch. Each faces `look` (along z).
@@ -499,6 +502,8 @@ function SoccerField.build(parent: Instance): Model
 		t.TextScaled = true
 		t.Font = Enum.Font.LuckiestGuy
 		t.TextColor3 = colour
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 		return t
 	end
@@ -506,7 +511,7 @@ function SoccerField.build(parent: Instance): Model
 	label("Blue", "0", UDim2.fromScale(0.3, 0.44), UDim2.fromScale(0.08, 0.3), BLUE)
 	label("Dash", "-", UDim2.fromScale(0.12, 0.44), UDim2.fromScale(0.44, 0.3), Color3.new(1, 1, 1))
 	label("Orange", "0", UDim2.fromScale(0.3, 0.44), UDim2.fromScale(0.62, 0.3), ORANGE)
-	label("Line", "Drive into the ball! First to 5 wins", UDim2.fromScale(0.94, 0.2), UDim2.fromScale(0.03, 0.77), Color3.new(1, 1, 1))
+	label("Line", "Drive into the ball! First to 5 wins", UDim2.fromScale(0.94, 0.2), UDim2.fromScale(0.03, 0.75), Color3.new(1, 1, 1))
 	-- Polish pass (2026-12-08): a striped canopy over the grandstand, an arch over each gate in the
 	-- +z wall, and side banners along both ends' walls.
 	local CREAM = Color3.fromHex("#fff4cc")
@@ -528,6 +533,8 @@ function SoccerField.build(parent: Instance): Model
 		st.Thickness = 3
 		st.Color = NAVY
 		st.Parent = l
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(l, "LuckiestGuy")
 		l.Parent = g
 		g.Parent = p
 	end
@@ -659,7 +666,7 @@ function SoccerField.build(parent: Instance): Model
 		bb.LightInfluence = 0
 		bb.AlwaysOnTop = false
 		bb.Parent = anchor
-		local t = Instance.new("TextLabel")
+		local t = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 		t.Name = "Text"
 		t.Size = UDim2.fromScale(1, 1)
 		t.BackgroundTransparency = 1

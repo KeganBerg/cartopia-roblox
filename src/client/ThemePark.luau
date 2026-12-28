@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Park = require(Shared:WaitForChild("ThemePark")) :: any
 local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
 local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
@@ -131,6 +132,8 @@ local function make(p: any, homes: { [BasePart]: CFrame }): BasePart
 			stroke.Color = Color3.fromHex("#0d1b2a")
 			stroke.Parent = label
 		end
+		SignText.sides(label)
+		SignText.mark(label)
 		label.Parent = gui
 		gui.Parent = part
 	end

@@ -218,6 +218,8 @@ local function drawBoard(board: BasePart, rows: { Row })
 		title.TextScaled = true
 		title.TextColor3 = Color3.fromHex("#ffc531")
 		title.Text = "STUNT PARK"
+		local SignText = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")) :: any
+		SignText.mark(title, "LuckiestGuy")
 		title.Parent = g
 		local sub = Instance.new("TextLabel")
 		sub.Name = "Sub"

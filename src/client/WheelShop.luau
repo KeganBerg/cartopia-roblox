@@ -11,6 +11,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SignText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignText")) :: any
 local TextService = game:GetService("TextService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
@@ -75,6 +76,8 @@ local function label(p: BasePart, text: string, color: string, stroke: string?)
 		l.TextStrokeColor3 = hex(stroke)
 		l.TextStrokeTransparency = 0
 	end
+	SignText.sides(l)
+	SignText.mark(l, "LuckiestGuy")
 	l.Parent = gui
 	gui.Parent = p
 end
@@ -450,6 +453,12 @@ local function buildShop(world: Folder): { BasePart }
 	l.TextColor3 = hex("#ffc400")
 	l.Font = Enum.Font.LuckiestGuy
 	l.TextScaled = true
+	-- (A clear margin round the words, room for the shift to the middle: shared/SignText.)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+	pad.Parent = l
+	SignText.mark(l, "LuckiestGuy")
 	l.Parent = gui
 	gui.Parent = face
 	table.insert(sign, face)
