@@ -237,9 +237,9 @@ function Collection.draw(parent: Instance, ctx: any, onFind: (string) -> ())
 	local chipW = setsChip.Size.X.Offset
 	bar(head, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 56, 0.5, 0), Size = UDim2.new(1, -(56 + chipW + 14), 0, 32) }, total / math.max(1, #data.CARS), `{total} / {#data.CARS}`, { "#ffd54f", "#ff9800" }, 22)
 
-	local list = Ui.scroller({ Name = "Sets", Position = UDim2.fromOffset(12, 66), Size = UDim2.new(1, -24, 1, -76), ZIndex = 3, Parent = sheet })
+	local list = Ui.scroller({ Name = "Sets", Position = UDim2.fromOffset(6, 66), Size = UDim2.new(1, -18, 1, -76), ZIndex = 3, Parent = sheet })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
-	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingRight = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), Parent = list })
+	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), Parent = list })
 
 	for i, set in data.CAR_SETS do
 		local have = data.setOwned(set, s.cars)

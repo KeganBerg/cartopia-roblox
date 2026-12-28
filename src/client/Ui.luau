@@ -1134,6 +1134,13 @@ function Ui.fitPanel(sheet: Instance, bodyH: number, most: number)
 		limit.MaxSize = Vector2.new(limit.MaxSize.X, math.min(most, bodyH + Ui.PANEL_CHROME))
 	end
 end
+-- How wide a panel asked to be `w` wide comes out: on a phone (the HUD shrunk under 0.8) a narrow
+-- menu used under half the screen, with tiny words in a thin column, so it takes at least 700 of the
+-- HUD's units (about 460 px) there.
+function Ui.panelWidth(gui: Instance, w: number): number
+	local scale = gui:FindFirstChildOfClass("UIScale")
+	return if scale and scale.Scale < 0.8 then math.max(w, 700) else w
+end
 function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextButton, Frame, Frame, Frame)
 	local overlay = Ui.new("TextButton", {
 		Name = "Panel",
@@ -1174,12 +1181,10 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 	overlay:SetAttribute("NoMotion", true)
 	local w = if opts.wide then 860 else (opts.width or 460)
 	local h = if opts.wide then 900 else (opts.height or 600)
-	-- On a phone (the HUD shrunk under 0.8) a narrow menu used under half the screen, with tiny
-	-- words in a thin column: it takes at least 700 of the HUD's units (about 460 px) there.
 	-- (keepWidth: a menu laid out to its own fixed width, as the Menu's.)
 	local scale = gui:FindFirstChildOfClass("UIScale")
-	if scale and scale.Scale < 0.8 and not opts.keepWidth then
-		w = math.max(w, 700)
+	if not opts.keepWidth then
+		w = Ui.panelWidth(gui, w)
 	end
 	local shadow, sheet = Ui.shadowed({
 		AnchorPoint = Vector2.new(0.5, 0.5),
