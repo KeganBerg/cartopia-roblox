@@ -223,6 +223,47 @@ const lampSweep = () => dithered(512, (x, y) => {
 })
 // One of its beams in the sky: straight and even all the way along, a bright core in a soft cone.
 const towerBeam = () => dithered(128, (x) => [1, 1, 1, Math.min(1, (0.55 * gauss(x, 0.2) + 0.55 * gauss(x, 0.5)) * (1 - smooth(0.7, 0.98, Math.abs(x))))])
+// Cracks opening in the ground, lit from under (Gem Vein): nine run out from the middle, forking and
+// thinning, each a bright line in a soft glow; clusters of small cut stones sit at some of the ends.
+function gemCracks() {
+  let seed = 1928
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const lines = [], gems = []
+  const run = (x, y, a, len, w, depth) => {
+    let n = Math.max(2, Math.round(len / 6))
+    const pts = [[x, y]]
+    for (let i = 0; i < n; i++) {
+      a += (i % 2 ? 1 : -1) * (0.2 + rnd() * 0.45)
+      x += Math.cos(a) * len / n; y += Math.sin(a) * len / n
+      pts.push([x, y])
+      if (depth < 2 && i > 0 && rnd() < 0.5) run(x, y, a + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.5), len * (0.3 + rnd() * 0.2), w * 0.6, depth + 1)
+    }
+    // (Drawn as a spike: wide at its start, a point at its end.)
+    const left = [], right = []
+    pts.forEach(([px, py], i) => {
+      const [qx, qy] = pts[Math.min(i + 1, pts.length - 1)], [ox, oy] = pts[Math.max(i - 1, 0)]
+      const l = Math.hypot(qx - ox, qy - oy) || 1, k = (w * (1 - i / (pts.length - 1)) + 0.12) / 2
+      left.push([px - (qy - oy) / l * k, py + (qx - ox) / l * k]); right.unshift([px + (qy - oy) / l * k, py - (qx - ox) / l * k])
+    })
+    lines.push(`M${[...left, ...right].map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L')}Z`)
+    if (depth === 0 || rnd() < 0.3) gems.push([x, y, 0.7 + rnd() * 0.5, rnd() * 360])
+  }
+  for (let i = 0; i < 9; i++) run(0, 0, (i / 9) * Math.PI * 2 + (rnd() - 0.5) * 0.25, i % 2 ? 27 + rnd() * 5 : 37 + rnd() * 5, i % 2 ? 1.7 : 2.3, 0)
+  const d = lines.join('')
+  const stone = ([x, y, s, r]) => `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${r.toFixed(0)}) scale(${s.toFixed(2)})"><path d="M-3 0L-1.4 -3.2L1.6 -3L3 .2L1.2 3.2L-1.8 2.8Z" fill="#cfcfcf"/><path d="M-1.4 -3.2L1.6 -3L0 0Z" fill="#fff"/><path d="M-3 0L-1.4 -3.2L0 0Z" fill="#e6e6e6"/><path d="M3 .2L1.2 3.2L0 0Z" fill="#a8a8a8"/></g>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-50 -50 100 100"><defs><filter id="a" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".7"/></filter></defs>
+<path d="${d}" fill="#fff" stroke="#fff" stroke-width="2.4" filter="url(#a)" opacity=".5"/><path d="${d}" fill="#fff" stroke="#fff" stroke-width=".7" filter="url(#b)" opacity=".8"/><path d="${d}" fill="#fff"/>${gems.map(stone).join('')}</svg>`
+}
+// A cut stone standing on its point: table, crown and pavilion facets, each a grey of its own, so it
+// takes the aura's colours.
+function cutGem() {
+  const f = (d, c) => `<path d="${d}" fill="${c}" stroke="${c}" stroke-width=".5" stroke-linejoin="round"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100">
+${f('M-20 -32L20 -32L10 -18L-10 -18Z', '#fff')}${f('M-20 -32L-36 -12L-10 -18Z', '#dcdcdc')}${f('M20 -32L36 -12L10 -18Z', '#c2c2c2')}
+${f('M-36 -12L-10 -18L-14 -4Z', '#f4f4f4')}${f('M36 -12L10 -18L14 -4Z', '#9c9c9c')}${f('M-10 -18L10 -18L14 -4L-14 -4Z', '#ececec')}
+${f('M-36 -12L-14 -4L0 40Z', '#bdbdbd')}${f('M-14 -4L14 -4L0 40Z', '#dadada')}${f('M14 -4L36 -12L0 40Z', '#8a8a8a')}
+<path d="M-20 -32L20 -32L36 -12L0 40L-36 -12Z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" opacity=".9"/><path d="M-27 -14L-19 -25" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`
+}
 // A round glow: bright in the middle, gone well before the edge.
 const glow = () => dithered(256, (x, y) => {
   const d = Math.hypot(x, y)
@@ -641,6 +682,8 @@ const TEXTURES = [
   { key: 'lanternfishone', make: lanternfish(true) }, // (one, for its button)
   { key: 'clockhour', make: () => svgPng(clockHand(25, 2.7), 512) },
   { key: 'clockminute', make: () => svgPng(clockHand(38, 1.7), 512) },
+  { key: 'gemcracks', make: () => svgPng(gemCracks(), 1024) },
+  { key: 'cutgem', make: () => svgPng(cutGem(), 256) },
   { key: 'bolt', make: () => svgPng(bolt(), 256) },
   { key: 'pebble', make: () => svgPng(pebble(), 256) },
   { key: 'rays', make: raysOf(12, 1.6, 0) },

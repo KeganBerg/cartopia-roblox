@@ -45,6 +45,8 @@ return {
 	lanternfishone = { id = 71069075362316 },
 	clockhour = { id = 129943569346007 },
 	clockminute = { id = 98268153149746 },
+	gemcracks = { id = 0 },
+	cutgem = { id = 0 },
 	bolt = { id = 92905441083701 },
 	pebble = { id = 81155811577290 },
 	rays = { id = 79243631779220 },

@@ -97,6 +97,7 @@ local MOON = "moon"
 local DIAL, HOUR, MINUTE = "clockdial", "clockhour", "clockminute"
 local LENS, RAILS = "lens", "rails"
 local SWEEP = "lampsweep"
+local CRACKS, GEM = "gemcracks", "cutgem"
 
 -- A soft disc of light on the ground under the player.
 local function disc(colors: { string }, size: number, light: number?): Emit
@@ -1573,6 +1574,39 @@ Auras.LOOKS = {
 		floor = "ring",
 	},
 
+	-- Canary Deep (the abandoned mine under the Old Granite Quarry): Gem Vein. The ground cracks open
+	-- in glowing seams that spread out from your feet and heal again; cut gems lift out of them and
+	-- turn slowly round you, with rock dust, glints and two leaning rings of light.
+	gemvein = {
+		colors = { "#ffd9f6", "#d86bff", "#6a2bd9" },
+		blurb = "Gem Vein: glowing seams crack open under your feet, and cut gems rise out of them and circle you",
+		icon = GEM,
+		emit = {
+			-- The seams: each opens from nothing to its full reach, holds, and fades as the next one
+			-- opens turned another way. A wide soft one under them for the light they throw.
+			{ at = V(0, FEET + 0.12, 0), tex = CRACKS, rate = 0.55, life = { 3.6, 3.6 }, speed = { 0.01, 0.01 }, size = { 11, 11 }, sizeKeys = { { 0, 0.14 }, { 0.12, 0.6 }, { 0.3, 0.93 }, { 1, 1.03 } }, light = 0.55, colors = { "#ff7fe6", "#8b3dff" }, locked = true, flat = true, fadeKeys = { { 0, 0.6 }, { 0.08, 0.05 }, { 0.6, 0.12 }, { 1, 1 } } },
+			disc({ "#4a1a9e" }, 8, 0.1),
+			-- Cut gems lifting out of the ground, turning over as they go.
+			{ at = V(0, FEET + 0.2, 0), tex = GEM, rate = 5, life = { 1.9, 2.6 }, speed = { 1.8, 2.8 }, spread = 28, size = { 0.62, 0.3 }, sizeKeys = { { 0, 0.1 }, { 0.15, 1.1 }, { 0.75, 0.9 }, { 1, 0 } }, drag = 0.4, spin = 60, light = 0.45, colors = { "#ff9ceb", "#b06bff" } },
+			{ at = V(0, FEET + 0.2, 0), tex = GEM, rate = 2.2, life = { 2, 2.8 }, speed = { 1.4, 2.2 }, spread = 40, size = { 0.42, 0.2 }, sizeKeys = { { 0, 0.1 }, { 0.15, 1.1 }, { 0.75, 0.9 }, { 1, 0 } }, drag = 0.4, spin = -70, light = 0.45, colors = { "#ffffff", "#8fe3ff" } },
+			-- Crumbs of rock kicked up as the seams open, and a little dust.
+			{ at = V(0, FEET + 0.15, 0), tex = PEBBLE, rate = 5, life = { 0.6, 0.9 }, speed = { 3, 5 }, spread = 42, size = { 0.2, 0.12 }, accel = V(0, -11, 0), spin = 200, light = 0.05, colors = { "#8d7aa3", "#5a4b6e" } },
+			-- Light off the facets.
+			{ at = V(0, 0.2, 0), tex = STAR, rate = 9, life = { 0.6, 1.1 }, speed = { 0.4, 1.4 }, spread = 180, size = { 0.45, 0.45 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#f3a8ff" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 1.5, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 4.8, 5.4 }, light = 0.4, colors = { "#c678ff" }, locked = true },
+		},
+		rings = {
+			{ y = 0.1, r = 2.6, width = 0.2, colors = { "#ffd9f6", "#b45bff", "#ffd9f6" }, tilt = 22, spin = 0.4 },
+			{ y = FEET + 0.05, r = 3, width = 0.2, colors = { "#c25bff", "#6a2bd9" }, spin = -0.3 },
+		},
+		orbits = {
+			-- Six stones circling on two crossing paths, each with its own trail of glints.
+			{ n = 3, r = 2.7, y = 0.4, speed = 0.4, tilt = 20, emit = { { at = V(0, 0, 0), tex = STAR, rate = 7, life = { 0.5, 0.8 }, speed = { 0, 0.2 }, spread = 180, size = { 0.3, 0.05 }, light = 1, colors = { "#ffffff", "#e08bff" } } }, lamp = { tex = GEM, size = 0.85, color = "#ff9ceb" } },
+			{ n = 3, r = 2.2, y = -0.9, speed = -0.5, tilt = -16, emit = { { at = V(0, 0, 0), tex = STAR, rate = 5, life = { 0.4, 0.7 }, speed = { 0, 0.2 }, spread = 180, size = { 0.26, 0.05 }, light = 1, colors = { "#ffffff", "#a8c8ff" } } }, lamp = { tex = GEM, size = 0.62, color = "#a77bff" } },
+		},
+		trail = { width = 4.2, life = 1.5, colors = { "#ffd9f6", "#c25bff", "#4b1a9e" } },
+	},
+
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
 	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
 	-- tilted rings of current, a column of sea light.
@@ -1956,6 +1990,8 @@ Auras.STAND_IN = {
 	pebble = OLD_SPARK,
 	confetti = OLD_SPARK,
 	lampsweep = "",
+	gemcracks = "",
+	cutgem = OLD_SPARK,
 	clockdial = OLD_GLOW,
 	clockhour = "",
 	clockminute = "",

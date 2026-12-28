@@ -219,6 +219,30 @@ const JAILBIRD_DEFS = `  // Blackgull Prison's prize for all 15 stashes. ${JAILB
     swatch: 'radial-gradient(circle at 68% 40%, rgba(255, 240, 196, .55) 0 22%, transparent 30%), repeating-linear-gradient(180deg, #f7f0dc 0 9px, #22252c 9px 18px)' },
 `
 
+// The Geode wrap (n 48): Canary Deep's prize for all 12 gem veins (shared/MineVeins; Kegan approved
+// the prize 2026-12-28). Dark mine rock broken open on geodes: a pale rind, bands of agate, a heart
+// of cut violet and pink crystal. Its Roblox tiles are drawn by tools/models/skins-roblox/geode.py
+// (skin48-*.png, kept in tools/models/skins/).
+const GEODE_MARK = '// veinskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const GEODE_GLSL = `  } else if (id == 48) { ${GEODE_MARK}
+    // Geode (Canary Deep, all 12 gem veins): round geodes in dark rock, banded in plum and rose
+    // round a crystal heart, a glint sliding over them.
+    vec2 g48 = fract(uv0 * 2.0) - 0.5;
+    float d48 = length(g48) + 0.02 * sin(6.0 * atan(g48.y, g48.x));
+    vec3 band48 = mix(vec3(0.42, 0.18, 0.54), vec3(0.95, 0.7, 0.88), 0.5 + 0.5 * sin(d48 * 90.0));
+    vec3 heart48 = mix(vec3(0.5, 0.26, 0.92), vec3(1.0, 0.47, 0.84), step(0.5, fract(sin(dot(floor(uv0 * 40.0), vec2(12.9, 78.2))) * 43758.5)));
+    col = mix(mix(heart48, band48, step(0.22, d48)), vec3(0.18, 0.155, 0.23), smoothstep(0.4, 0.41, d48));
+    float glint48 = fract(uv0.x + uv0.y - t * 0.25) - 0.5;
+    glow += vec3(1.0, 0.88, 1.0) * exp(-glint48 * glint48 / 0.01) * step(d48, 0.4) * 0.3;
+    rough = 0.3;
+`
+
+const GEODE_DEFS = `  // Canary Deep's prize for all 12 gem veins. ${GEODE_MARK}
+  { id: 'geode', n: 48, name: 'Geode', tier: 'epic', blurb: 'Secret prize: find all 12 gem veins', unlock: { event: 'veins' },
+    swatch: 'radial-gradient(circle at 48% 48%, #b06bff 0 16%, #ff8ad8 17% 24%, #7a3aa6 25% 32%, #f3c0e2 33% 38%, #5d2a80 39% 46%, #f6e2d6 47% 50%, #2c2638 51%)' },
+`
+
 function edit(file, find, put, mark = MARK) {
   let s = readFileSync(file, 'utf8')
   if (s.includes(mark)) return 0
@@ -244,10 +268,12 @@ export function apply(web) {
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', SEAFOAM_DEFS, SEAFOAM_MARK)
   n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', JAILBIRD_GLSL, JAILBIRD_MARK)
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', JAILBIRD_DEFS, JAILBIRD_MARK)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', GEODE_GLSL, GEODE_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', GEODE_DEFS, GEODE_MARK)
   return n
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = apply(process.argv[2] ?? '../web')
-  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl, Seafoam 1955, Jailbird Stripes)` : 'jobskins: already there')
+  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl, Seafoam 1955, Jailbird Stripes, Geode)` : 'jobskins: already there')
 }
