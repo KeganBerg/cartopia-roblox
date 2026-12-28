@@ -11,6 +11,7 @@ local Mine = require(Shared:WaitForChild("Mine")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Kit = require(script.Parent.Kit)
 local Puzzle = require(script.Parent.StarCircle) :: any
+local RidePhoto = require(script.Parent.Parent.RidePhoto) :: any
 
 local MineCards = {}
 
@@ -250,6 +251,31 @@ function MineCards.prize()
 	if ctx then
 		Kit.push(ctx, "desertSet", 6, function(done)
 			MineCards.prizeCard(ctx, done)
+		end, function(): boolean
+			return not Kit.menuOpen(ctx) and not Kit.racing() and Players.LocalPlayer:GetAttribute("FullScreenUi") ~= true
+		end)
+	end
+end
+
+-- The ride photo, as they land: a print in a cream mount, and where it goes from here.
+function MineCards.photoCard(ctx: any, after: (() -> ())?)
+	local W, H = 620, 500
+	local overlay, face = Puzzle.card(ctx, W, H)
+	Kit.title(face, "Ride Photo", 14, 32)
+	local pw = 480
+	local ph = math.floor(pw / RidePhoto.ASPECT)
+	local mount = Ui.new("Frame", { Name = "Mount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(pw + 20, ph + 20), BackgroundColor3 = PAPER, Parent = face }, { Ui.corner(10), Ui.stroke(2.5, LINE) })
+	local print = Ui.new("Frame", { Name = "Print", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(pw, ph), BackgroundTransparency = 1, Parent = mount })
+	RidePhoto.put(print, Players.LocalPlayer, Players.LocalPlayer.DisplayName, pw)
+	local close = shut(overlay, after)
+	Ui.text({ Name = "Hang", Text = "Hang it at home: FURNISH, then DECOR", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, Position = UDim2.fromOffset(20, 62 + ph + 20 + 10), Size = UDim2.new(1, -40, 0, 26), Parent = face })
+	Kit.buttons(face, H - 62, { { text = "Nice!", kind = "green", go = close } })
+end
+function MineCards.photo()
+	local ctx = saved
+	if ctx then
+		Kit.push(ctx, "ridePhoto", 7, function(done)
+			MineCards.photoCard(ctx, done)
 		end, function(): boolean
 			return not Kit.menuOpen(ctx) and not Kit.racing() and Players.LocalPlayer:GetAttribute("FullScreenUi") ~= true
 		end)

@@ -530,6 +530,26 @@ DRAW["blinds"] = function(k, w, d, c)
 	end
 	k:box("Cord", w / 2 - 0.6, 3, -0.2, 0.06, 6, 0.06, "#bdbdbd")
 end
+-- The ride out of Canary Deep, framed (client/RidePhoto puts the owner's own picture over the painted
+-- one, on the RideSpot): walnut with a brass lip, a cream mount, a little plaque.
+DRAW["ride-photo"] = function(k, w, d, c)
+	local z, y, h = d / 2, 4.3, 3.6
+	k:box("PhotoBack", 0, y, z - 0.06, w, h, 0.12, "#3d2a1f", "Wood")
+	for _, e in { -1, 1 } do
+		k:box("PhotoRail", 0, y + h / 2 + e * (h / 2 - 0.14) - 0.14, z - 0.17, w, 0.28, 0.34, "#5a3a28", "Wood")
+		k:box("PhotoStile", e * (w / 2 - 0.14), y + 0.28, z - 0.17, 0.28, h - 0.56, 0.32, "#5a3a28", "Wood")
+		k:box("PhotoLip", 0, y + h / 2 + e * (h / 2 - 0.32) - 0.04, z - 0.18, w - 0.56, 0.08, 0.28, "#d9ae55", "Metal")
+		k:box("PhotoLip", e * (w / 2 - 0.32), y + 0.36, z - 0.18, 0.08, h - 0.72, 0.26, "#d9ae55", "Metal")
+	end
+	k:box("PhotoMount", 0, y + 0.36, z - 0.15, w - 0.72, h - 0.72, 0.06, "#fbf1d6", "SmoothPlastic")
+	local pw, ph, py = w - 1.1, h - 1.1, y + 0.55
+	k:box("PhotoSky", 0, py, z - 0.19, pw, ph, 0.02, "#f7b267", "SmoothPlastic")
+	k:box("PhotoCliff", 0, py, z - 0.21, pw, ph * 0.34, 0.02, "#8a6a58", "SmoothPlastic")
+	k:box("PhotoCar", 0.1, py + ph * 0.46, z - 0.23, pw * 0.42, ph * 0.18, 0.02, "#d2652a", "SmoothPlastic").rz = 0.16
+	local spot = k:box("RideSpot", 0, py, z - 0.26, pw, ph, 0.02, "#ffffff", "SmoothPlastic")
+	spot.t = 1
+	k:box("PhotoPlaque", 0, y + 0.05, z - 0.36, 1.3, 0.2, 0.05, "#d9ae55", "Metal")
+end
 DRAW["neon-sign"] = function(k, w, d, c)
 	k:box("SignBack", 0, 0, 0.2, w, 0.3, 0.6, BLACK, "Metal")
 	k:box("SignStand", 0, 0, 0.2, 0.3, 5.2, 0.3, BLACK, "Metal")

@@ -778,6 +778,8 @@ local function leap(result: string)
 	elseif wasOut then
 		SandKit.toast("Out through the air shaft again! 💥")
 	end
+	-- The camera at the shaft caught it (after the prizes, the first time out).
+	task.delay(2.6, Cards.photo)
 	-- (It stays a while, then goes: theirs is in the garage.)
 	if car then
 		task.delay(14, function()
