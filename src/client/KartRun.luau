@@ -32,6 +32,7 @@ local TownCamera = require(script.Parent.TownCamera)
 local DayNight = require(script.Parent.DayNight)
 local KartWorld = require(script.Parent.KartWorld)
 local kartNet = require(Game.lib_kartNet) :: any
+local RaceMusic = require(script.Parent.Sounds.Race)
 local Sfx = require(script.Parent.Sounds.Sfx)
 
 local KartRun = {}
@@ -237,6 +238,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local scale = Ui.new("UIScale", { Scale = if hudScale then hudScale.Scale else 1, Parent = screen })
 	hudGui.Enabled = false
 	TownCamera.setPaused(true)
+	RaceMusic.set("kart", true)
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	local oldFov = cam.FieldOfView
@@ -263,6 +265,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		DayNight.endRaceFog(fog)
 		cam.FieldOfView = oldFov
 		TownCamera.setPaused(false)
+		RaceMusic.set("kart", false)
 		onExit()
 	end
 	-- A kart party: the link to the others' games, the go, and the server's verdict.

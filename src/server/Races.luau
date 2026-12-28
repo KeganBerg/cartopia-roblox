@@ -387,20 +387,23 @@ function Races.campaign(self: Races, userId: number): { any }
 	return out
 end
 
--- A paint rival's card (Race.tsx rowRival): their own car in their colour, eased to the race car.
+-- A paint rival's card (Race.tsx rowRival): their own car in their colour, tuned up to a few PI
+-- under a race car that outclasses it (rivals match your car), eased to what the race car can beat.
 function Races._rowCard(self: Races, s: any, r: any): RivalCard
 	local data, pr, fairRace = self.mods.data, self.mods.paintRivals, self.mods.fairRace
 	local car = data.carDef(r.car)
 	local shift = pr.rowShift(r)
 	local skill = if pr.rowSkills(r) then car.skill else nil
 	local wins = (s.rivalRow or {})[r.id] or 0
+	local _, myPi = self:_car(s)
+	local target = if self.mods.tourRivals and myPi > 0 then self.mods.tourRivals.scaled(r.pi, myPi) else r.pi
 	return {
 		id = `row-{r.id}`,
 		name = `{r.icon} {r.name}`,
 		carName = car.name,
 		model = car.id,
 		color = r.paint,
-		pi = fairRace.fairNow(r.pi, shift, skill),
+		pi = fairRace.fairNow(target, shift, skill),
 		shift = shift,
 		skill = skill,
 		boss = r.tier == 5,
@@ -632,7 +635,7 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 			rival = r
 		end
 		if self.mods.lap and LAP_MODES[mode] and not ghost and not loaner then
-			spec = Races._lapSpec(self, mode, r, racePi, myPi, chapterIndex, raceNo, lapOver)
+			spec = Races._lapSpec(self, mode, r, racePi, myPi, chapterIndex, raceNo, lapOver, mode == "campaign" and data.rookieRace(chapterIndex, raceNo, s.racesWon))
 			where = { id = spec.track, name = LapRace.track(spec.track).name, lap = true }
 			return
 		end
@@ -670,12 +673,19 @@ end
 -- PI, four more AI drivers behind in cars near it, the player at the back. Seeded, so the server
 -- and the client work out the same race.
 -- over: a mode's own track ({ track, laps, custom }: Modes/Track, a player's track).
-function Races._lapSpec(self: Races, mode: string, r: RivalCard, racePi: number, myPi: number, chapter: number?, race: number?, over: any?): any
+-- first: a new player's very first race.
+function Races._lapSpec(self: Races, mode: string, r: RivalCard, racePi: number, myPi: number, chapter: number?, race: number?, over: any?, first: boolean?): any
 	local data, rng = self.mods.data, self.mods.random
 	local seed = rng:NextInteger(1, 1000000)
 	local track = if over then over.track else LapRace.trackFor(mode, chapter, seed)
 	local laps = if over then over.laps else LapRace.lapsFor(mode, race, data.CAMPAIGN_RACES)
-	local pace = LapRace.rivalPace(mode, chapter)
+	local pace = LapRace.rivalPace(mode, { chapter = chapter, race = race, races = data.CAMPAIGN_RACES, first = first, id = r.id, visit = r.visit })
+	-- Never more than the player's own car can do, driven well: a rival in a quicker car takes it easier.
+	do
+		local on = LapRace.track(track)
+		local back = LapRace.back(on, LapRace.ME)
+		pace = math.max(pace, LapRace.FAIR * LapRace.ideal(on, laps, back, myPi) / LapRace.ideal(on, laps, back, racePi))
+	end
 	local field = { { slot = 1, pi = racePi, pace = pace, name = r.name, model = r.model, color = r.color, rival = true } }
 	-- The others: cars near the race's PI (not the rival's), invented drivers.
 	local near = {}
@@ -709,12 +719,18 @@ function Races._lapSpec(self: Races, mode: string, r: RivalCard, racePi: number,
 	if twice then
 		table.remove(names, twice)
 	end
+	-- (Not in grid order: a quick one behind a slow one has some overtaking to do.)
+	local slowers = table.clone(LapRace.FIELD_SLOWER)
+	for i = #slowers, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		slowers[i], slowers[j] = slowers[j], slowers[i]
+	end
 	for i = 1, LapRace.FIELD - 2 do
 		local c = table.remove(near, rng:NextInteger(1, #near)) or data.CARS[1]
 		if #near == 0 then
 			near = { c }
 		end
-		local slower = LapRace.FIELD_SLOWER[i] or 0.2
+		local slower = slowers[i] or 0.2
 		table.insert(field, {
 			slot = i + 1,
 			pi = racePi,

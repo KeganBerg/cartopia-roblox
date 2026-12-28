@@ -18,23 +18,24 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
 local data = require(Game.data) :: any
 local crates = require(Game.crates) :: any
-local Skins = require(Shared:WaitForChild("Models"):WaitForChild("Skins"))
 local Thumb = require(script.Parent.Thumb)
+local Kit = require(script.Parent.CrateKit)
+local CrateModel = require(script.Parent.CrateModel)
 local TownCamera = require(script.Parent.TownCamera)
 local DayNight = require(script.Parent.DayNight)
 local Sfx = require(script.Parent.Sounds.Sfx)
+local Motion = require(Shared:WaitForChild("CrateMotion"))
+local Pictures = require(Shared:WaitForChild("Pictures"))
+local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: any
 
 local CrateScene = {}
 
--- Studs per web metre, and where the depot stands: high over the town, so nothing of the town is
--- in view and the town's own lights don't reach it.
-local K = 4
-local ORIGIN = Vector3.new(0, 2600, 0)
--- Where parts go while they're hidden: under the depot's floor.
-local HIDE = CFrame.new(ORIGIN - Vector3.new(0, 60, 0))
+-- Studs per web metre, where the depot stands (high over the town, out of its view and its lights)
+-- and where hidden parts go.
+local K, ORIGIN, HIDE = Kit.K, Kit.ORIGIN, Kit.HIDE
 
 -- Crate size (metres) and where its floor sits on the lift.
-local S = 1.5
+local S = CrateModel.S
 local LIFT = 0.14
 -- Opening timeline (seconds from the tap): `drop` is how long the crate takes to land, `charge` how
 -- long it strains before it bursts, `rise` when the prize starts up out of it after the burst and
@@ -57,190 +58,32 @@ CrateScene.TIER_GLOW = { "#4fc3f7", "#b388ff", "#ff4fd8", "#ffb300" }
 local OPEN_STYLE = { street = "pop", garage = "roll", gold = "chest", diamond = "shatter" }
 local ALL_FLAPS = { true, true, true, true }
 local NO_FLAPS = { false, false, false, false }
-local FLAPS = { pop = ALL_FLAPS, roll = NO_FLAPS, chest = { true, false, true, true }, shatter = NO_FLAPS }
+local FLAPS = { pop = ALL_FLAPS, roll = NO_FLAPS, chest = ALL_FLAPS, shatter = NO_FLAPS }
 local DRAMA = {
-	pop = { confetti = 0.45, flash = 35, kick = 0.05, push = 0.25, orbit = 0, beam = 0.85 },
-	roll = { confetti = 0.65, flash = 45, kick = 0.06, push = 0.3, orbit = 0, beam = 1 },
-	chest = { confetti = 1, flash = 90, kick = 0.08, push = 0.35, orbit = 0, beam = 1.3 },
-	shatter = { confetti = 1, flash = 120, kick = 0.15, push = 0.45, orbit = 0.25, beam = 1.4 },
+	pop = { confetti = 0.45, flash = 35, kick = 0.06, push = 0.25, orbit = 0, beam = 0.85 },
+	roll = { confetti = 0.65, flash = 45, kick = 0.07, push = 0.3, orbit = 0, beam = 1 },
+	chest = { confetti = 1, flash = 90, kick = 0.09, push = 0.35, orbit = 0, beam = 1.3 },
+	shatter = { confetti = 1, flash = 120, kick = 0.14, push = 0.45, orbit = 0.25, beam = 1.4 },
 }
--- Each crate's boards wear one of the car skins, livelier the rarer the crate (the web's CRATE_SKIN).
-local CRATE_SKIN: { [string]: { any } } = { street = { "hexcore", false }, garage = { "overclock", false }, gold = { "goldleaf", true }, diamond = { "prismatic", false } }
-
-local function hex(c: string): Color3
-	return Color3.fromHex(c)
-end
-local function P(x: number, y: number, z: number): Vector3
-	return Vector3.new(x, y, z) * K
-end
-local function CF(x: number, y: number, z: number): CFrame
-	return CFrame.new(x * K, y * K, z * K)
-end
--- Roblox's cylinders lie along X; the web's stand along Y.
-local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2)
-
-local function rng(seed: number): () -> number
-	local s = seed % 2147483647
-	if s == 0 then
-		s = 1
-	end
-	return function()
-		s = (s * 16807) % 2147483647
-		return s / 2147483647
-	end
-end
-
--- ── Parts ────────────────────────────────────────────────────────────────────────────────────────
-
-type Look = { color: string?, material: Enum.Material?, transparency: number?, shadow: boolean?, shape: string?, reflect: number? }
-
--- A part of size `size` (metres) at `cf` (studs), anchored and out of the way of everything else.
-local function part(parent: Instance, size: Vector3, cf: CFrame, look: Look): BasePart
-	local p: BasePart
-	if look.shape == "Wedge" then
-		p = Instance.new("WedgePart")
-	else
-		local q = Instance.new("Part")
-		if look.shape == "Cylinder" then
-			q.Shape = Enum.PartType.Cylinder
-		elseif look.shape == "Ball" then
-			q.Shape = Enum.PartType.Ball
-		end
-		p = q
-	end
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = look.shadow ~= false
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Size = Vector3.new(math.max(0.05, size.X * K), math.max(0.05, size.Y * K), math.max(0.05, size.Z * K))
-	p.CFrame = cf
-	p.Color = hex(look.color or "#ffffff")
-	p.Material = look.material or Enum.Material.SmoothPlastic
-	p.Transparency = look.transparency or 0
-	p.Reflectance = look.reflect or 0
-	p.Parent = parent
-	return p
-end
-
--- Moves many parts at once (BulkMoveTo where there is one).
-local function moveAll(parts: { BasePart }, cfs: { CFrame })
-	if #parts == 0 then
-		return
-	end
-	local ok = pcall(function()
-		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
-	end)
-	if not ok then
-		for i, p in parts do
-			p.CFrame = cfs[i]
-		end
-	end
-end
-
--- A little scene graph for the parts that move together (the crate, its panels and lid, the
--- prize): each node has a frame (studs, relative to its parent) and a scale its parts grow and
--- shrink by, as the web's three.js groups do.
-type Item = { part: BasePart, off: CFrame, size: Vector3, shown: Vector3? }
-type Node = { cf: CFrame, scale: Vector3, visible: boolean, items: { Item }, kids: { Node } }
-
-local function node(parent: Node?, cf: CFrame?): Node
-	local n: Node = { cf = cf or CFrame.identity, scale = Vector3.one, visible = true, items = {}, kids = {} }
-	if parent then
-		table.insert(parent.kids, n)
-	end
-	return n
-end
-
--- Adds a part to a node at `off` (studs, in the node's frame).
-local function put(n: Node, p: BasePart, off: CFrame): BasePart
-	table.insert(n.items, { part = p, off = off, size = p.Size })
-	return p
-end
-
--- A block on a node: size and position in metres, an optional turn about Z (the web's rotation-z).
-local function block(folder: Instance, n: Node, w: number, h: number, d: number, x: number, y: number, z: number, look: Look, rot: CFrame?): BasePart
-	local off = CF(x, y, z) * (rot or CFrame.identity)
-	return put(n, part(folder, Vector3.new(w, h, d), off, look), off)
-end
-
--- An upright cylinder (radius r, height h) on a node.
-local function cyl(folder: Instance, n: Node, r: number, h: number, x: number, y: number, z: number, look: Look, rot: CFrame?): BasePart
-	local off = CF(x, y, z) * (rot or CFrame.identity) * UPRIGHT
-	local l = table.clone(look)
-	l.shape = "Cylinder"
-	return put(n, part(folder, Vector3.new(h, r * 2, r * 2), off, l), off)
-end
-
--- Where every part of a node (and its children) goes, given the node's parent frame and scale.
-local function flush(n: Node, at: CFrame, scale: Vector3, show: boolean, parts: { BasePart }, cfs: { CFrame })
-	local here = at * CFrame.new(n.cf.Position * scale) * n.cf.Rotation
-	local sc = scale * n.scale
-	local vis = show and n.visible
-	for _, it in n.items do
-		table.insert(parts, it.part)
-		if not vis then
-			table.insert(cfs, HIDE)
-			continue
-		end
-		local off = CFrame.new(it.off.Position * sc) * it.off.Rotation
-		table.insert(cfs, here * off)
-		local want = if sc == Vector3.one then it.size else Vector3.new(math.max(0.05, it.size.X * sc.X), math.max(0.05, it.size.Y * sc.Y), math.max(0.05, it.size.Z * sc.Z))
-		if it.shown ~= want then
-			it.shown = want
-			it.part.Size = want
-		end
-	end
-	for _, k in n.kids do
-		flush(k, here, sc, vis, parts, cfs)
-	end
-end
-
-local function place(root: Node, at: CFrame)
-	local parts, cfs = {}, {}
-	flush(root, at, Vector3.one, true, parts, cfs)
-	moveAll(parts, cfs)
-end
-
-local function light(class: string, parent: BasePart, props: { [string]: any }): Light
-	local l = Instance.new(class) :: Light
-	for k, v in props do
-		(l :: any)[k] = v
-	end
-	l.Parent = parent
-	return l
-end
-
--- A sign on the side of a part that faces the camera: text in a colour on a background. The
--- camera looks down -Z, so that's the part's Back face (+Z); on Front (-Z) the words faced the
--- wall and the signs showed up blank.
-local function sign(p: BasePart, text: string, fg: string, bg: string, font: Enum.Font, face: Enum.NormalId?)
-	local g = Instance.new("SurfaceGui")
-	g.Face = face or Enum.NormalId.Back
-	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	g.PixelsPerStud = 40
-	g.LightInfluence = 0
-	g.Brightness = 1.4
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundColor3 = hex(bg)
-	t.BackgroundTransparency = 0
-	t.BorderSizePixel = 0
-	t.Text = text
-	t.TextColor3 = hex(fg)
-	t.TextScaled = true
-	t.Font = font
-	t.Parent = g
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0.14, 0)
-	pad.PaddingBottom = UDim.new(0.14, 0)
-	pad.PaddingLeft = UDim.new(0.05, 0)
-	pad.PaddingRight = UDim.new(0.05, 0)
-	pad.Parent = t
-	g.Parent = p
-end
+-- The turntable the prize lands on: a steel plate that rises out of the lift under the open crate.
+local PLATE_R, PLATE_Y = 1.3, LIFT + 0.3
+-- A blown-off lid: how fast it's thrown up, and where it comes down (metres, behind the lift).
+local THROWN = { pop = { vy = 5.5, x = 2.15, z = -2.1 }, roll = { vy = 6.4, x = 2.3, z = -2.2 } }
+-- When the turntable starts up once the crate bursts: as its sides reach the floor, not through them.
+local PLATE_UP: { [string]: number } = { pop = 0.38, roll = 0.36, chest = 0.56, shatter = 0.12 }
+-- How long after the rest a chest's back goes over, taking the lid with it.
+local BACK_LAG = 0.2
+-- How much faster the sides fall in a quick opening.
+local QUICKER = 1.8
+-- Where a lock or a latch that flies off the front lands (metres), and how fast it's thrown up. (A
+-- lock goes left, wide of the prize's name and the cone on the right.)
+local LOOSE = { vy = 3.4, x = 1.75, lockX = 2.15, z = 1.25 }
+type Look = Kit.Look
+type Node = Kit.Node
+type CrateParts = CrateModel.CrateParts
+local hex, P, CF, UPRIGHT, rng = Kit.hex, Kit.P, Kit.CF, Kit.UPRIGHT, Kit.rng
+local part, moveAll, node, put = Kit.part, Kit.moveAll, Kit.node, Kit.put
+local cyl, place, light, sign = Kit.cyl, Kit.place, Kit.light, Kit.sign
 
 -- A ring of short blocks lying on the floor (the web's ring and hazard-ring textures):
 -- `n` pieces between radii r1 and r2 at height y, alternating colours when two are given.
@@ -286,7 +129,19 @@ local function Racking(folder: Instance, x: number, flip: boolean, seed: number)
 				local wood = r() > 0.45
 				local c = if wood then ({ "#b7844f", "#a1703f", "#c79a64" })[math.floor(r() * 3) + 1] else ({ "#c9a46b", "#b8915a", "#d7b98a", "#2e7d4f" })[math.floor(r() * 4) + 1]
 				local px = x + (if flip then -1 else 1) * (0.1 + r() * 0.1)
-				box(Vector3.new(0.8 + r() * 0.2, h, w), Vector3.new(px, 0.18 + level * 1.55 + h / 2, z + w / 2), { color = c, material = if wood then Enum.Material.Wood else Enum.Material.Cardboard })
+				local d = 0.8 + r() * 0.2
+				local mid = Vector3.new(px, 0.18 + level * 1.55 + h / 2, z + w / 2)
+				box(Vector3.new(d, h, w), mid, { color = c, material = if wood then Enum.Material.Wood else Enum.Material.Cardboard })
+				if wood then
+					-- Two battens round a wooden box.
+					for _, s in { -1, 1 } do
+						box(Vector3.new(d + 0.03, h + 0.02, 0.07), mid + Vector3.new(0, 0, s * w * 0.32), { color = "#8a5c33", material = Enum.Material.Wood, shadow = false })
+					end
+				else
+					-- A strip of tape over a cardboard one, and its label on the aisle side.
+					box(Vector3.new(d + 0.01, h + 0.01, 0.09), mid, { color = "#e6d3a8", shadow = false })
+					box(Vector3.new(d + 0.02, 0.13, 0.17), mid + Vector3.new(0, h * 0.16, w * 0.26), { color = "#f5f2ea", shadow = false })
+				end
 				z += w + 0.06
 			end
 		end
@@ -337,10 +192,10 @@ local function Pallet(folder: Instance, x: number, z: number, ry: number, stack:
 	local at = CFrame.new(ORIGIN + P(x, 0, z)) * CFrame.Angles(0, ry, 0)
 	for k = 0, stack - 1 do
 		for _, dz in { -0.45, 0, 0.45 } do
-			part(folder, Vector3.new(1.2, 0.09, 0.1), at * CF(0, 0.05 + k * 0.15, dz), { color = "#a1887f", material = Enum.Material.Wood })
+			part(folder, Vector3.new(1.2, 0.09, 0.1), at * CF(0, 0.05 + k * 0.15, dz), { color = "#9c7344", material = Enum.Material.Wood })
 		end
 		for _, dx in { -0.5, -0.25, 0, 0.25, 0.5 } do
-			part(folder, Vector3.new(0.18, 0.025, 1.0), at * CF(dx, 0.12 + k * 0.15, 0), { color = "#bcaaa4", material = Enum.Material.Wood })
+			part(folder, Vector3.new(0.18, 0.025, 1.0), at * CF(dx, 0.12 + k * 0.15, 0), { color = "#c39a63", material = Enum.Material.Wood })
 		end
 	end
 end
@@ -423,12 +278,12 @@ local function Depot(folder: Instance)
 		-- CRATE DEPOT in pink neon on a dark board, framed in cyan tubes.
 		box(5.4, 1.5, 0.12, 0, 3.3, -6.84, { color = "#120a1e" })
 		local face = box(5.1, 1.25, 0.02, 0, 3.3, -6.77, { color = "#140c22", shadow = false })
-		sign(face, "CRATE DEPOT", "#ff4fd8", "#140c22", Enum.Font.GothamBlack)
+		sign(face, "CRATE DEPOT", "#ff4fd8", "#140c22", Enum.Font.LuckiestGuy)
 		for _, t in { { 0, 0.7, 5.3, 0.05 }, { 0, -0.7, 5.3, 0.05 }, { -2.65, 0, 0.05, 1.4 }, { 2.65, 0, 0.05, 1.4 } } do
 			box(t[3], t[4], 0.05, t[1], 3.3 + t[2], -6.74, { color = "#00e5ff", material = Enum.Material.Neon, shadow = false })
 		end
 		local sub = box(2.2, 0.55, 0.04, 5.9, 3.0, -6.82, { color = "#263238", shadow = false })
-		sign(sub, "LOADING BAY 3", "#ffc400", "#263238", Enum.Font.GothamBlack)
+		sign(sub, "LOADING BAY 3", "#ffc400", "#263238", Enum.Font.LuckiestGuy)
 	end
 	-- Side walls, a front wall behind the camera and the roof, so the depot is closed in.
 	for _, x in { -13, 13 } do
@@ -458,9 +313,11 @@ local function Depot(folder: Instance)
 	ToolChest(folder, -5.8, -5.9, 0.15)
 	-- A traffic cone by the lift.
 	box(0.36, 0.04, 0.36, 2.4, 0.02, 1.4, { color = "#212121" })
-	part(folder, Vector3.new(0.5, 0.26, 0.26), at * CF(2.4, 0.27, 1.4) * UPRIGHT, { color = "#ff6d00", shape = "Cylinder" })
-	part(folder, Vector3.new(0.08, 0.2, 0.2), at * CF(2.4, 0.3, 1.4) * UPRIGHT, { color = "#fafafa", shape = "Cylinder" })
-	part(folder, Vector3.new(0.12, 0.12, 0.12), at * CF(2.4, 0.53, 1.4), { color = "#ff6d00", shape = "Ball" })
+	for i = 0, 11 do
+		-- (Tapered, in thin rounds, with two white bands.)
+		local wide = 0.27 - i * 0.0185
+		part(folder, Vector3.new(0.047, wide, wide), at * CF(2.4, 0.06 + i * 0.045, 1.4) * UPRIGHT, { color = if i == 4 or i == 5 or i == 8 then "#fafafa" else "#ff6d00", shape = "Cylinder" })
+	end
 	HangingLamp(folder, -6, -3, 5.4)
 	HangingLamp(folder, 6, -3, 5.4)
 	-- No lamps light the room: Roblox (Lighting.Technology ShadowMap) builds a lamp's light into a
@@ -482,192 +339,23 @@ local function Depot(folder: Instance)
 	e.Parent = dust
 end
 
--- ── The crate ────────────────────────────────────────────────────────────────────────────────────
-
-type CrateParts = {
-	root: Node,
-	base: Node,
-	lid: Node,
-	panels: { Node },
-	bands: { Node },
-	core: BasePart,
-	coreLight: PointLight,
-	glows: { BasePart },
-}
-
-local function CrateModel(folder: Instance, def: any, glow: string): CrateParts
-	local crystal = def.id == "diamond"
-	local gold = def.id == "gold"
-	local woodLook: Look = {
-		color = def.look.wood,
-		material = if crystal then Enum.Material.Glass elseif gold then Enum.Material.Foil else Enum.Material.WoodPlanks,
-		reflect = if crystal then 0.1 elseif gold then 0.15 else 0,
-		transparency = if crystal then 0.15 else 0,
-	}
-	local wood = Color3.fromHex(def.look.wood)
-	local frameLook: Look = if crystal
-		then { color = "#7fb8e6", material = Enum.Material.SmoothPlastic, reflect = 0.1 }
-		else { color = "#" .. Color3.new(wood.R * (if gold then 0.8 else 0.72), wood.G * (if gold then 0.8 else 0.72), wood.B * (if gold then 0.8 else 0.72)):ToHex(), material = if gold then Enum.Material.Foil else Enum.Material.Wood }
-	local bandLook: Look = { color = def.look.band, material = Enum.Material.Metal, reflect = if gold or crystal then 0.3 else 0.1 }
-	local boltLook: Look = { color = if gold then "#ffe082" else "#b0bec5", material = Enum.Material.Metal, shadow = false }
-	local skin = CRATE_SKIN[def.id]
-	local skinN = if skin then (if skin[2] then data.modSkinNumber(skin[1]) else data.skinNumber(skin[1])) else 0
-	local woods: { BasePart } = {}
-	local function board(n: Node, w: number, h: number, d: number, x: number, y: number, z: number, rot: CFrame?)
-		local p = block(folder, n, w, h, d, x, y, z, woodLook, rot)
-		table.insert(woods, p)
-		return p
-	end
-
-	local root = node(nil)
-	-- Skids and the floor of the crate.
-	local base = node(root)
-	for _, x in { -0.55, 0, 0.55 } do
-		block(folder, base, 0.16, 0.12, S + 0.08, x * S, 0.06, 0, frameLook)
-	end
-	block(folder, base, S, 0.04, S, 0, 0.13, 0, frameLook)
-	-- The glow inside: a bright core that lights up through the gaps, and its light.
-	local core = block(folder, root, S * 0.86, S * 0.86, S * 0.86, 0, S / 2 + 0.1, 0, { color = glow, material = Enum.Material.Neon, transparency = 1, shadow = false })
-	local coreLight = light("PointLight", core, { Color = hex(glow), Brightness = 0, Range = 7 * K * 0.8, Shadows = false }) :: PointLight
-	local glows = { core }
-
-	-- Panels: front (+z), back, left, right; each hinged at its bottom outside edge.
-	local sides = { { 0, S / 2, 0 }, { 0, -S / 2, math.pi }, { -S / 2, 0, -math.pi / 2 }, { S / 2, 0, math.pi / 2 } }
-	local panels, bands = {}, {}
-	local boards = 4
-	local bh = (S - 0.04) / boards
-	for i, sd in sides do
-		local hinge = node(root, CFrame.new(P(sd[1], 0.15, sd[2])) * CFrame.Angles(0, sd[3], 0))
-		local panel = node(hinge)
-		panels[i] = panel
-		-- Four boards with gaps (the glow shows through them), a frame and a diagonal brace.
-		for b = 0, boards - 1 do
-			board(panel, S - 0.02, bh - 0.035, 0.06, 0, 0.02 + bh * (b + 0.5), 0)
-		end
-		for _, x in { -(S / 2 - 0.065), 0, S / 2 - 0.065 } do
-			block(folder, panel, 0.13, S, 0.05, x, S / 2, 0.05, frameLook)
-		end
-		if not crystal then
-			local len = math.sqrt((S * 0.42) ^ 2 + (S * 0.86) ^ 2)
-			block(folder, panel, 0.11, len, 0.04, -S / 4 + 0.02, S / 2, 0.09, frameLook, CFrame.Angles(0, 0, -0.46))
-			block(folder, panel, 0.11, len, 0.04, S / 4 - 0.02, S / 2, 0.09, frameLook, CFrame.Angles(0, 0, 0.46))
-		end
-		-- Steel bands and corner brackets ride on the panels.
-		local band = node(panel)
-		bands[i] = band
-		for _, y in { 0.24, S - 0.3 } do
-			block(folder, band, S + 0.02, 0.08, 0.02, 0, y, 0.105, bandLook)
-		end
-		for _, sx in { -1, 1 } do
-			for _, y in { 0.12, S - 0.12 } do
-				local bx = sx * (S / 2 - 0.05)
-				block(folder, band, 0.16, 0.16, 0.02, bx, y, 0.11, bandLook)
-				for _, bo in { -0.04, 0.04 } do
-					cyl(folder, band, 0.018, 0.02, bx + bo, y + bo, 0.126, boltLook, CFrame.Angles(math.pi / 2, 0, 0))
-				end
-			end
-		end
-		if i == 1 then
-			-- A stencilled shipping label: the crate's name over a barcode and a FRAGILE glass.
-			local label = block(folder, panel, 0.72, 0.36, 0.01, 0, S * 0.55, 0.125, { color = "#f5eedc", shadow = false })
-			local g = Instance.new("SurfaceGui")
-			-- The side facing out of the crate, toward the camera (+Z).
-			g.Face = Enum.NormalId.Back
-			g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			g.PixelsPerStud = 60
-			local ink = hex(if def.id == "garage" then "#f5f5f5" else "#3e2723")
-			local back = Instance.new("Frame")
-			back.Size = UDim2.fromScale(1, 1)
-			back.BackgroundColor3 = hex(if def.id == "garage" then "#2e3a2f" else "#f5eedc")
-			back.BorderSizePixel = 0
-			back.Parent = g
-			local edge = Instance.new("UIStroke")
-			edge.Thickness = 4
-			edge.Color = ink
-			edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			edge.Parent = back
-			local name = Instance.new("TextLabel")
-			name.BackgroundTransparency = 1
-			name.Position = UDim2.fromScale(0.05, 0.08)
-			name.Size = UDim2.fromScale(0.9, 0.36)
-			name.Text = string.upper(def.name)
-			name.TextColor3 = ink
-			name.TextScaled = true
-			name.Font = Enum.Font.GothamBlack
-			name.Parent = back
-			local r = rng(#def.name * 7 + 3)
-			for bx = 0, 40 do
-				if r() > 0.35 then
-					local bar = Instance.new("Frame")
-					bar.BorderSizePixel = 0
-					bar.BackgroundColor3 = ink
-					bar.Position = UDim2.fromScale(0.09 + bx * 0.0118, 0.52)
-					bar.Size = UDim2.fromScale(if r() > 0.5 then 0.008 else 0.004, 0.3)
-					bar.Parent = back
-				end
-			end
-			local fragile = Instance.new("TextLabel")
-			fragile.BackgroundTransparency = 1
-			fragile.Position = UDim2.fromScale(0.64, 0.52)
-			fragile.Size = UDim2.fromScale(0.3, 0.18)
-			fragile.Text = "FRAGILE"
-			fragile.TextColor3 = ink
-			fragile.TextScaled = true
-			fragile.Font = Enum.Font.GothamBold
-			fragile.Parent = back
-			g.Parent = label
-			if gold or crystal then
-				local gem = block(folder, panel, 0.14, 0.14, 0.14, 0, S * 0.86, 0.17, { color = glow, material = Enum.Material.Neon, shadow = false }, CFrame.Angles(0, 0, math.pi / 4))
-				table.insert(glows, gem)
-			end
-		end
-		-- Rope handles on the left and right sides.
-		if i >= 3 then
-			block(folder, panel, 0.3, 0.05, 0.05, 0, S * 0.62 + 0.1, 0.13, { color = "#c8a165", material = Enum.Material.Fabric })
-			block(folder, panel, 0.05, 0.12, 0.05, -0.13, S * 0.62 + 0.04, 0.13, { color = "#c8a165", material = Enum.Material.Fabric })
-			block(folder, panel, 0.05, 0.12, 0.05, 0.13, S * 0.62 + 0.04, 0.13, { color = "#c8a165", material = Enum.Material.Fabric })
-		end
-	end
-	-- The lid: boards across, two battens, a band and corner caps.
-	local lid = node(root, CFrame.new(P(0, S + 0.15, 0)))
-	for i = 0, 4 do
-		board(lid, S + 0.08, 0.06, (S + 0.08) / 5 - 0.03, 0, 0.03, -S / 2 - 0.04 + ((S + 0.08) / 5) * (i + 0.5))
-	end
-	for _, x in { -0.32, 0.32 } do
-		block(folder, lid, 0.14, 0.05, S + 0.08, x * S, 0.085, 0, frameLook)
-	end
-	block(folder, lid, 0.08, 0.012, S + 0.1, 0, 0.115, 0, bandLook)
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			block(folder, lid, 0.14, 0.09, 0.14, sx * (S / 2 - 0.02), 0.03, sz * (S / 2 - 0.02), bandLook)
-		end
-	end
-	if skinN > 0 then
-		for _, w in woods do
-			Skins.lay(w, skinN)
-		end
-	end
-	return { root = root, base = base, lid = lid, panels = panels, bands = bands, core = core, coreLight = coreLight, glows = glows }
-end
-
 -- ── Showers: coins, confetti and shards ──────────────────────────────────────────────────────────
 
--- Coins, or for a rare or legendary pull cut gems, thrown out of the crate: each one tumbles through
--- the air, bounces once or twice, then slides to a stop lying flat on the floor.
+-- Coins thrown out of the crate by a coin prize: each one tumbles through the air, bounces once or twice, then slides to a stop lying flat on the floor.
 local COINS = 110
-local SHAPES = { coin = { r = 0.11, h = 0.025 }, gem = { r = 0.1, h = 0.07 } }
+local COIN_R, COIN_H = 0.11, 0.028
 type Launch = { vx: number, vy: number, vz: number, delay: number }
 local BURSTS: { [string]: { n: number, launch: (number, number, () -> number) -> Launch } } = {
 	-- Up and out in a loose spray, tipped toward the camera.
 	fountain = { n = 70, launch = function(i, n, r)
 		local a, sp = r() * math.pi * 2, 1.2 + r() * 2.6
-		return { vx = math.cos(a) * sp, vy = 4.5 + r() * 3.5, vz = math.sin(a) * sp * 0.7 + 0.6, delay = (i / n) * 0.5 }
+		return { vx = math.cos(a) * sp, vy = 4.5 + r() * 2.5, vz = math.sin(a) * sp * 0.7 + 0.5, delay = (i / n) * 0.3 }
 	end },
 	-- One after another round a turning arm that reaches further each time.
 	spiral = { n = 70, launch = function(i, n, r)
 		local k = i / n
 		local a, sp = k * math.pi * 3.2, 0.9 + k * 2.8
-		return { vx = math.cos(a) * sp, vy = 5.2 + r() * 0.6, vz = math.sin(a) * sp * 0.8 + 0.2, delay = k * 0.9 }
+		return { vx = math.cos(a) * sp, vy = 5.2 + r() * 0.6, vz = math.sin(a) * sp * 0.8 + 0.2, delay = k * 0.5 }
 	end },
 	-- All at once, evenly round two rings, so they land as a splash of two circles.
 	ring = { n = 72, launch = function(i, n)
@@ -677,13 +365,13 @@ local BURSTS: { [string]: { n: number, launch: (number, number, () -> number) ->
 	end },
 	-- Shot high out of sight, then raining down scattered over a second and a bit.
 	rain = { n = 70, launch = function(i, n, r)
-		local a, sp = r() * math.pi * 2, 0.4 + r() * 1.9
-		return { vx = math.cos(a) * sp, vy = 10 + r() * 1.5, vz = math.sin(a) * sp * 0.75 + 0.35, delay = (i / n) * 1.2 + r() * 0.1 }
+		local a, sp = r() * math.pi * 2, 1 + r() * 1.5
+		return { vx = math.cos(a) * sp, vy = 8 + r() * 1.5, vz = math.sin(a) * sp * 0.75 + 0.35, delay = (i / n) * 0.5 + r() * 0.1 }
 	end },
 	-- A big win: a heavy, low heave in two waves that heaps up round the crate.
 	pile = { n = 110, launch = function(i, n, r)
-		local a, sp = r() * math.pi * 2, 0.2 + r() * r() * 2.4
-		return { vx = math.cos(a) * sp, vy = 3.4 + r() * 2.4, vz = math.sin(a) * sp * 0.8 + 0.25, delay = (i % 2) * 0.35 + (i / n) * 0.35 }
+		local a, sp = r() * math.pi * 2, 0.75 + r() * r() * 1.9
+		return { vx = math.cos(a) * sp, vy = 3.6 + r() * 2.2, vz = math.sin(a) * sp * 0.85 + 0.12, delay = (i % 2) * 0.12 + (i / n) * 0.16 }
 	end },
 }
 local BURST_PATTERNS = { "fountain", "spiral", "ring", "rain" }
@@ -691,19 +379,19 @@ local BURST_PATTERNS = { "fountain", "spiral", "ring", "rain" }
 local function flatOf(a: number): number
 	return math.round(a / math.pi) * math.pi
 end
--- What a thrown coin lands on at (x, z): the crate's floor, one of the four sides lying open around
--- it (hinged 0.15 up, tipped just short of flat), the lift or the depot floor.
+-- What a thrown coin lands on at (x, z): the turntable, one of the four sides lying open around it
+-- (hinged 0.15 up, tipped just past flat), the lift or the depot floor.
 local CRATE_FLOOR = LIFT + 0.15
 local function groundAt(x: number, z: number, flaps: { boolean }): number
 	local ax, az = math.abs(x), math.abs(z)
 	local h = S / 2
-	if ax < h and az < h then
-		return CRATE_FLOOR
+	if x * x + z * z < PLATE_R * PLATE_R then
+		return PLATE_Y
 	end
 	local side = if ax >= h and az < h then (if x < 0 then 3 else 4) elseif az >= h and ax < h then (if z > 0 then 1 else 2) else -1
 	local out = if side >= 3 then ax - h else az - h
 	if side >= 1 and flaps[side] and out < S then
-		return CRATE_FLOOR + 0.08 + out * 0.07
+		return CRATE_FLOOR + 0.03 - out * 0.06
 	end
 	return if math.sqrt(x * x + z * z) < 1.5 then LIFT else 0
 end
@@ -715,10 +403,13 @@ type Coin = {
 }
 type Shower = { parts: { BasePart }, step: (t: number, dt: number) -> () }
 
-local function CoinBurst(folder: Instance, gems: boolean, big: boolean, style: string): Shower
+-- The big coin of a coin prize stands on the turntable: thrown coins glance off its faces instead of
+-- going through it (half its width and half its depth, with a coin's own).
+local BIG_W, BIG_OFF = 0.66, 0.24
+-- (`car`: a car stands on the turntable, so what lands on it bounces off.)
+local function CoinBurst(folder: Instance, car: boolean, big: boolean, style: string): Shower
 	local flaps = FLAPS[style]
-	local shape = if gems then SHAPES.gem else SHAPES.coin
-	local R, H = shape.r, shape.h
+	local R, H = COIN_R, COIN_H
 	local r = rng(41)
 	local coins: { Coin } = {}
 	local parts: { BasePart } = {}
@@ -730,9 +421,7 @@ local function CoinBurst(folder: Instance, gems: boolean, big: boolean, style: s
 			x = 0, y = 0, z = 0, sx = 0, sy = 0, sz = 0, rx = r() * 6, rz = 0, wx = 0, wz = 0, bounces = 0, rest = false, fl = 0, live = false,
 			lift = 0, settled = -1,
 		}
-		parts[i] = part(folder, Vector3.new(H, R * 2, R * 2), HIDE, if gems
-			then { shape = "Cylinder", color = "#35a8ff", material = Enum.Material.Glass, reflect = 0.3 }
-			else { shape = "Cylinder", color = "#f2b400", material = Enum.Material.Metal })
+		parts[i] = part(folder, Vector3.new(H, R * 2, R * 2), HIDE, { shape = "Cylinder", color = if i % 3 == 0 then "#ffd75e" else "#ffbe1a", reflect = 0.12 })
 	end
 	-- A big win always heaps up a pile; otherwise the shower's pattern is picked at random.
 	local pattern = if big then "pile" else BURST_PATTERNS[math.random(1, #BURST_PATTERNS)]
@@ -767,11 +456,10 @@ local function CoinBurst(folder: Instance, gems: boolean, big: boolean, style: s
 				c.z += c.sz * dt
 				c.rx += c.wx * dt
 				c.rz += c.wz * dt
-				-- A chest's back stays standing: a piece thrown at it from inside bounces back off it.
-				local wall = -S / 2 + R
-				if style == "chest" and c.z < wall and c.z - c.sz * dt >= wall and c.y < S + 0.15 + LIFT then
-					c.z = wall
-					c.sz = math.abs(c.sz) * 0.35
+				if not car and math.abs(c.x) < BIG_W and math.abs(c.z) < BIG_OFF then
+					local s = if c.z < 0 then -1 else 1
+					c.z = s * BIG_OFF
+					c.sz = s * math.max(0.7, math.abs(c.sz))
 				end
 				local rch = reach(c)
 				if c.y < floor + rch and c.sy < 0 then
@@ -783,7 +471,13 @@ local function CoinBurst(folder: Instance, gems: boolean, big: boolean, style: s
 					c.sz *= 0.55
 					c.wx *= 0.4
 					c.wz *= 0.3
-					if c.bounces >= 3 or c.sy < 0.8 then
+					local far = math.sqrt(c.x * c.x + c.z * c.z)
+					if car and far < 1.2 then
+						-- Off the car's roof or bonnet and away over the turntable's edge.
+						local a = if far > 0.05 then math.atan2(c.z, c.x) else i
+						c.sx, c.sz = math.cos(a) * 1.9, math.sin(a) * 1.9
+						c.sy, c.bounces = 2.2, 1
+					elseif c.bounces >= 3 or c.sy < 0.8 then
 						c.rest, c.fl, c.settled = true, floor, t
 					end
 				end
@@ -874,12 +568,13 @@ local SHARDS = 72
 local function Shards(folder: Instance, glow: string): Shower
 	local r = rng(29)
 	local h = S / 2
-	local palette = { "#e1f5fe", glow, "#b3e5fc", "#ffffff", "#e1bee7" }
+	local palette = { "#8fd6ff", glow, "#b9a2ff", "#d6f3ff", "#ff9fe6" }
 	local list, parts = {}, {}
 	for i = 0, SHARDS - 1 do
 		-- Where on the crate it breaks from: one of the four sides, or the lid.
-		local side = i % 5
-		local u, v = (r() - 0.5) * S, 0.15 + r() * S
+		-- (Spread evenly over it, so no two start in a clump.)
+		local side, k = i % 5, math.floor(i / 5)
+		local u, v = ((k * 0.618 + side * 0.21) % 1 - 0.5) * S, 0.15 + ((k * 0.35 + 0.1) % 1) * S
 		local x, y, z, nx, nz
 		if side == 0 then
 			x, y, z, nx, nz = u, v, h, 0, 1
@@ -893,14 +588,14 @@ local function Shards(folder: Instance, glow: string): Shower
 			x, y, z, nx, nz = u, S + 0.15, (r() - 0.5) * S, u, 0
 		end
 		local out = 1.6 + r() * 3
-		local size = Vector3.new(0.07 + r() * 0.12, 0.025 + r() * 0.03, 0.05 + r() * 0.1) * 2
+		local size = Vector3.new(0.05 + r() * 0.1, 0.012 + r() * 0.018, 0.04 + r() * 0.08) * 2
 		list[i + 1] = {
 			x = x, y = y + LIFT, z = z,
 			vx = nx * out + (r() - 0.5) * 1.5, vy = 2 + r() * 4 + (if side == 4 then 2 else 0), vz = nz * out * 0.9 + (r() - 0.5) * 1.5 + 0.3,
 			w = { (r() - 0.5) * 16, (r() - 0.5) * 10, (r() - 0.5) * 16 },
 			rx = r() * 6, ry = r() * 6, rz = r() * 6, rest = false, bounces = 0, hy = size.Y / 2,
 		}
-		parts[i + 1] = part(folder, size, HIDE, { color = palette[i % #palette + 1], material = Enum.Material.Glass, reflect = 0.3, transparency = 0.1, shape = "Wedge" })
+		parts[i + 1] = part(folder, size, HIDE, { color = palette[i % #palette + 1], material = Enum.Material.Glass, reflect = 0.3, transparency = 0.25, shape = "Wedge" })
 	end
 	local age = 0
 	local function step(_t: number, dt: number)
@@ -951,7 +646,7 @@ end
 
 -- A stack of gold coins with a big coin standing on top (a coin prize).
 local function CoinPile(folder: Instance, n: Node)
-	local coin: Look = { color = "#f2b400", material = Enum.Material.Metal }
+	local coin: Look = { color = "#ffbe1a", reflect = 0.12 }
 	for k = 0, 3 do
 		for i = 0, 5 - k do
 			local a = (i / (6 - k)) * math.pi * 2 + k
@@ -960,10 +655,16 @@ local function CoinPile(folder: Instance, n: Node)
 		end
 	end
 	-- The big coin stands on top facing the camera, a $ stamped on it.
-	local face = cyl(folder, n, 0.42, 0.08, 0, 0.62, 0, { color = "#ffc107", material = Enum.Material.Metal }, CFrame.Angles(math.pi / 2, 0, 0))
-	for _, f in { Enum.NormalId.Left, Enum.NormalId.Right } do
+	-- (A raised rim round a paler face.)
+	local out = CFrame.Angles(math.pi / 2, 0, 0)
+	cyl(folder, n, 0.44, 0.1, 0, 0.62, 0, { color = "#f29a00", reflect = 0.12 }, out)
+	cyl(folder, n, 0.4, 0.13, 0, 0.62, 0, { color = "#ffc93c", reflect = 0.12 }, out)
+	cyl(folder, n, 0.33, 0.14, 0, 0.62, 0, { color = "#ffdc6b", reflect = 0.06 }, out)
+	for _, f in { 1, -1 } do
+		local off = CF(0, 0.61, f * 0.076) * CFrame.Angles(0, if f < 0 then math.pi else 0, 0)
+		local face = put(n, part(folder, Vector3.new(0.5, 0.5, 0.012), off, { transparency = 1, shadow = false }), off)
 		local g = Instance.new("SurfaceGui")
-		g.Face = f
+		g.Face = Enum.NormalId.Back
 		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		g.PixelsPerStud = 50
 		g.LightInfluence = 1
@@ -972,10 +673,24 @@ local function CoinPile(folder: Instance, n: Node)
 		t.Size = UDim2.fromScale(1, 1)
 		t.Text = "$"
 		t.TextScaled = true
-		t.Font = Enum.Font.GothamBlack
-		t.TextColor3 = hex("#b23c00")
+		t.Font = Enum.Font.LuckiestGuy
+		t.TextColor3 = hex("#c86a00")
 		t.Parent = g
 		g.Parent = face
+	end
+end
+
+-- What the prize lands on: a round steel plate on a dark skirt, with a bright bevelled rim, tread
+-- on top and studs round the edge, so it can be seen to turn. Its top is at the node's y 0.
+local function Turntable(folder: Instance, n: Node)
+	local chrome: Look = { color = "#d5dde2", reflect = 0.15 }
+	cyl(folder, n, PLATE_R - 0.06, 0.16, 0, -0.1, 0, { color = "#2b343a", material = Enum.Material.Metal })
+	cyl(folder, n, PLATE_R, 0.05, 0, -0.045, 0, chrome)
+	cyl(folder, n, PLATE_R - 0.05, 0.05, 0, -0.034, 0, { color = "#8a979f", reflect = 0.1 })
+	cyl(folder, n, PLATE_R - 0.17, 0.05, 0, -0.025, 0, { color = "#6a7880", material = Enum.Material.DiamondPlate })
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		cyl(folder, n, 0.035, 0.03, math.cos(a) * (PLATE_R - 0.11), -0.005, math.sin(a) * (PLATE_R - 0.11), chrome)
 	end
 end
 
@@ -1119,8 +834,12 @@ type Stage = {
 	prize: Model?,
 	prizeNode: Node,
 	prizeSize: number,
-	beam: BasePart,
-	floorGlow: BasePart,
+	prizeFoot: number,
+	prizeAlongX: boolean,
+	plate: Node,
+	beam: Beam,
+	dust: ParticleEmitter,
+	paint: Color3,
 	flash: PointLight,
 	key: PointLight,
 	rim: PointLight,
@@ -1138,8 +857,11 @@ local clock = 0
 local base = CFrame.new()
 -- The fitted view before it's moved over (metres from the depot's middle), and how far over to
 -- move whatever the camera looks at, in screen pixels (the web's view offset), on a screen
--- `viewH` pixels tall.
-local raw = { pos = Vector3.new(0, 5, 8), aim = Vector3.new(0, 1.5, -0.6), cx = 0, cy = 0, viewH = 800 }
+-- `viewH` pixels tall; `raise` is how much further up the prize stands once it's shown, over its
+-- name and buttons.
+local raw = { pos = Vector3.new(0, 5, 8), aim = Vector3.new(0, 1.5, -0.6), cx = 0, cy = 0, viewH = 800, raise = 0 }
+-- How much of that raise to use (CrateScene.raise): more for the ×10 results. It eases over.
+local lifted, liftTo = 1, 1
 local hidden: { [GuiObject]: boolean } = {}
 local hudRoot: Instance? = nil
 local hudKeep: Instance? = nil
@@ -1186,6 +908,7 @@ local function fit()
 		cx = (frame.x + frame.w / 2) * view.X - view.X / 2 - (if wide then 0.13 * fw else 0),
 		cy = (frame.y + frame.h / 2) * view.Y - view.Y / 2 - (if wide then 0 else 0.13 * fh),
 		viewH = view.Y,
+		raise = if wide then math.max(84, view.Y * 0.115) else 0,
 	}
 	base = CrateScene.shoot(raw.pos, raw.aim)
 end
@@ -1194,14 +917,14 @@ end
 -- it looks at lands where the fitted view puts it on screen (the web shifts its picture with a
 -- view offset; Roblox has none, and turning keeps near and far things in step where sliding the
 -- camera over wouldn't).
-function CrateScene.shoot(pos: Vector3, aim: Vector3): CFrame
+function CrateScene.shoot(pos: Vector3, aim: Vector3, raise: number?): CFrame
 	local cam = workspace.CurrentCamera
 	local look = CFrame.lookAt(pos, aim)
 	local f = (raw.viewH / 2) / math.tan(math.rad(cam.FieldOfView / 2))
 	-- Turn left/right about the world's up and tilt about the camera's own sideways axis, so the
 	-- view stays level: turning about the camera's (tilted-down) up rolled the whole depot.
 	local yaw = CFrame.Angles(0, math.atan(raw.cx / f), 0)
-	local pitch = CFrame.Angles(math.atan(raw.cy / f), 0, 0)
+	local pitch = CFrame.Angles(math.atan((raw.cy - (raise or 0)) / f), 0, 0)
 	return CFrame.new(ORIGIN + pos * K) * yaw * look.Rotation * pitch
 end
 
@@ -1236,12 +959,52 @@ function CrateScene.run(def: any, pace: Pace?)
 	folder.Name = "Stage"
 	folder.Parent = depot
 	local glow = def.look.glow
-	local crate = CrateModel(folder, def, glow)
+	local crate = CrateModel.new(folder, def, glow)
 	local prizeNode = node(nil)
-	-- A slowly turning ring of light under the prize.
-	ring(folder, prizeNode, 1.05, 1.2, 0.02, 40, { glow }, { material = Enum.Material.Neon })
-	local beam = part(folder, Vector3.new(8, 1.45, 1.45), HIDE, { shape = "Cylinder", color = glow, material = Enum.Material.Neon, transparency = 1, shadow = false })
-	local floorGlow = part(folder, Vector3.new(0.02, 3.2, 3.2), CFrame.new(ORIGIN + P(0, LIFT + 0.012, 0)) * UPRIGHT, { shape = "Cylinder", color = glow, material = Enum.Material.Neon, transparency = 0.9, shadow = false })
+	local plate = node(nil)
+	Turntable(folder, plate)
+	-- The light that shoots up out of the crate as it bursts: a soft shaft, gone in a second.
+	local beamPart = part(folder, Vector3.new(0.1, 0.1, 0.1), CFrame.new(ORIGIN + P(0, LIFT + 0.1, 0)), { transparency = 1, shadow = false })
+	local foot, top = Instance.new("Attachment"), Instance.new("Attachment")
+	top.Position = P(0, 6.5, 0)
+	foot.Parent, top.Parent = beamPart, beamPart
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = top, foot
+	beam.FaceCamera = true
+	beam.LightEmission = 0.7
+	beam.LightInfluence = 0
+	beam.Segments = 1
+	beam.TextureMode = Enum.TextureMode.Stretch
+	beam.TextureSpeed = 0
+	if AuraTextures.towerbeam and AuraTextures.towerbeam.id ~= 0 then
+		Pictures.set(beam, "Texture", AuraTextures.towerbeam.id)
+	end
+	beam.Color = ColorSequence.new(hex(glow))
+	beam.Enabled = false
+	beam.Parent = beamPart
+	-- Dust puffed out from under the prize as it lands.
+	local dustPart = part(folder, Vector3.new(PLATE_R * 1.5, 0.05, PLATE_R * 1.5), CFrame.new(ORIGIN + P(0, PLATE_Y + 0.05, 0)), { transparency = 1, shadow = false })
+	local dust = Instance.new("ParticleEmitter")
+	if AuraTextures.smokehaze and AuraTextures.smokehaze.id ~= 0 then
+		Pictures.set(dust, "Texture", AuraTextures.smokehaze.id)
+	else
+		dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	end
+	dust.Rate = 0
+	dust.Shape = Enum.ParticleEmitterShape.Cylinder
+	dust.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	dust.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	dust.Speed = NumberRange.new(3, 6)
+	dust.Drag = 3.5
+	dust.Acceleration = Vector3.new(0, 1, 0)
+	dust.Lifetime = NumberRange.new(0.6, 1.1)
+	dust.Rotation = NumberRange.new(0, 360)
+	dust.RotSpeed = NumberRange.new(-30, 30)
+	dust.Color = ColorSequence.new(hex("#cfc7ba"))
+	dust.LightInfluence = 0.6
+	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2.6) })
+	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	dust.Parent = dustPart
 	local flashPart = part(folder, Vector3.new(0.1, 0.1, 0.1), CFrame.new(ORIGIN + P(0, 2.2, 0.6)), { transparency = 1, shadow = false })
 	local lamps = part(folder, Vector3.new(0.1, 0.1, 0.1), HIDE, { transparency = 1, shadow = false })
 	local keyPart = part(folder, Vector3.new(0.1, 0.1, 0.1), HIDE, { transparency = 1, shadow = false })
@@ -1257,14 +1020,18 @@ function CrateScene.run(def: any, pace: Pace?)
 		crate = crate,
 		glow = glow,
 		st = {
-			born = -1, openAt = -1, charged = false, lid = { y = 0, vy = 0, x = 0, vx = 0, rx = 0, landed = false }, revealed = false, hops = 0,
-			vary = { dir = 0, spin = 1, lag = { 0, 0, 0, 0 }, wob = 11, side = 1 }, skip = false,
+			born = -1, openAt = -1, charged = false, revealed = false, landed = false, skip = false,
+			vary = { lag = { 0, 0, 0, 0 }, side = 1 },
 		},
 		prize = nil,
 		prizeNode = prizeNode,
 		prizeSize = 1,
+		prizeFoot = 0,
+		prizeAlongX = false,
+		plate = plate,
 		beam = beam,
-		floorGlow = floorGlow,
+		dust = dust,
+		paint = hex(glow),
 		flash = light("PointLight", flashPart, { Color = hex(glow), Brightness = 0, Range = 48 }) :: PointLight,
 		key = light("PointLight", keyPart, { Color = hex("#fff4e0"), Brightness = 0, Range = 36 }) :: PointLight,
 		rim = light("PointLight", rimPart, { Color = hex(glow), Brightness = 0, Range = 28 }) :: PointLight,
@@ -1283,21 +1050,7 @@ local function dressPrize(s: Stage)
 	if not drop then
 		return
 	end
-	local glow = CrateScene.TIER_GLOW[tierOf(drop)]
-	if glow ~= s.glow then
-		s.glow = glow
-		for _, g in s.crate.glows do
-			g.Color = hex(glow)
-		end
-		s.crate.coreLight.Color = hex(glow)
-		s.beam.Color = hex(glow)
-		s.floorGlow.Color = hex(glow)
-		s.flash.Color = hex(glow)
-		s.rim.Color = hex(glow)
-		for _, it in s.prizeNode.items do
-			it.part.Color = hex(glow)
-		end
-	end
+	s.glow = CrateScene.TIER_GLOW[tierOf(drop)]
 	local showCar = (drop.kind == "car" or drop.kind == "dupe" or drop.kind == "skin" or drop.kind == "skindupe" or drop.kind == "hat" or drop.kind == "piece" or drop.kind == "mod") and s.look ~= nil
 	if showCar and s.look and not s.prize then
 		local l = s.look
@@ -1315,12 +1068,17 @@ local function dressPrize(s: Stage)
 			-- 2.3 m long, as the web's prizeScale, but never more than 1.15 m tall: a bike with its
 			-- rider scaled up to car length stood over the depot's sign.
 			s.prizeSize = math.min(2.3 * K / math.max(size.X, size.Z, 0.1), 1.15 * K / math.max(size.Y, 0.1))
+			m:PivotTo(CFrame.new(ORIGIN))
+			local box, dims = m:GetBoundingBox()
+			-- How high its pivot is over its wheels' bottom (library pivots aren't at the middle), at full size.
+			s.prizeFoot = (m:GetPivot().Position.Y - (box.Position.Y - dims.Y / 2)) * s.prizeSize
+			s.prizeAlongX = size.X > size.Z
 			m:PivotTo(HIDE)
 			m.Parent = s.folder
 			s.prize = m
 		end
-	elseif isCoins(drop) and not showCar and #s.prizeNode.kids == 0 then
-		CoinPile(s.folder, node(s.prizeNode))
+	elseif isCoins(drop) and not showCar and #s.prizeNode.items == 0 then
+		CoinPile(s.folder, s.prizeNode)
 	end
 end
 
@@ -1340,6 +1098,25 @@ function CrateScene.update(phase: Phase, drop: any?, look: CarLook?, onReveal: (
 	s.onReveal = onReveal
 end
 
+-- How far up the prize stands once it's shown: 1 clears a name and buttons under it.
+function CrateScene.raise(k: number)
+	liftTo = k
+end
+
+-- Called at the end of every frame with the seconds since the prize landed (below 0: still to come;
+-- nil: not burst yet) and the scene's own clock, so what's written over the depot keeps step with it.
+CrateScene.onFrame = nil :: ((landed: number?, now: number) -> ())?
+local function landedFor(s: Stage?): number?
+	if not s or not s.burstAt then
+		return nil
+	end
+	local Pc = if s.pace == "quick" then PACE.quick else PACE.full
+	return clock - s.burstAt - Pc.rise - Pc.lift
+end
+function CrateScene.times(): (number?, number)
+	return landedFor(stage), clock
+end
+
 -- A tap to skip: lands the crate at once and jumps to the burst.
 function CrateScene.skip()
 	local s = stage
@@ -1350,10 +1127,134 @@ end
 
 local PIVOT = Vector3.new(0, 1, 0)
 local LOOK_AT = Vector3.new(0, 1.5, -0.6)
-local PRIZE_AT = Vector3.new(0, 1.45, 0)
+local PRIZE_AT = Vector3.new(0, 1, 0)
 
 local function rotateAbout(v: Vector3, pivot: Vector3, a: number): Vector3
 	return pivot + CFrame.Angles(0, a, 0):VectorToWorldSpace(v - pivot)
+end
+
+-- The angle an unopened crate stands at, showing its front and one side.
+local STAND = -0.3
+-- The jump the prize makes out of the crate at each pace: how long (its `lift`) and how high.
+local APEX = { full = 1.3, quick = 0.5 }
+
+-- Paints the crate's glow (its core, jewels and lights) in a colour.
+local function paintGlow(s: Stage, c: Color3)
+	if c == s.paint then
+		return
+	end
+	s.paint = c
+	for _, g in s.crate.glows do
+		g.Color = c
+	end
+	s.crate.coreLight.Color = c
+	s.flash.Color = c
+	s.rim.Color = c
+	s.beam.Color = ColorSequence.new(c)
+end
+
+-- The crate before it bursts: dropping in, standing with something knocking about inside, rattling
+-- harder and harder, and jumping as it strains.
+local function poseShut(s: Stage, now: number, dt: number, t: number, charge: number, hops: { number }, drop: number)
+	local st = s.st
+	local age = now - st.born
+	local fall = math.min(1, age / drop)
+	local y = LIFT + (1 - fall * fall) * 5
+	local k = (age - drop) / BOUNCE
+	if fall >= 1 and k < 1 then
+		y = LIFT + math.sin(k * math.pi) * 0.12 * (1 - k)
+	end
+	local rx, rz, lid = 0, 0, 0
+	if s.phase == "idle" then
+		if k > 1 then
+			local n = Motion.knock(age)
+			y += n.hop
+			rz, lid = n.rz, n.lid
+		end
+	elseif t >= 0 or s.phase == "wait" then
+		local n = Motion.rattle(now, charge)
+		rx, rz, lid = n.rx, n.rz, n.lid
+		for i, h in hops do
+			if t >= h and t < h + 0.18 then
+				local x = (t - h) / 0.18
+				y += 4 * x * (1 - x) * (0.07 + (i - 1) * 0.05)
+			end
+		end
+	end
+	-- It stands at an angle and squares up to the camera before it opens.
+	if s.phase == "idle" then
+		st.ry = STAND
+	else
+		st.ry = (st.ry or 0) * math.exp(-7 * dt)
+	end
+	-- Rocking lifts it on to an edge.
+	y += (math.abs(math.sin(rx)) + math.abs(math.sin(rz))) * S / 2
+	local c = s.crate
+	c.root.cf = CFrame.new(P(0, y, 0)) * CFrame.Angles(rx, st.ry, rz)
+	c.lid.cf = CFrame.new(P(0, S + 0.15 + lid, 0)) * CFrame.Angles(-lid * 0.7, 0, lid * 0.5)
+	-- The sides strain outward as it fills with light.
+	local bulge = charge * charge * (0.035 + 0.02 * math.sin(now * 33))
+	for _, g in c.panels do
+		g.cf = CFrame.Angles(bulge, 0, 0)
+	end
+	for _, l in c.loose do
+		l.node.cf = CFrame.Angles(bulge, 0, 0)
+	end
+	-- Light: a peep under the lid with each knock, then more and more.
+	c.core.Transparency = 1 - math.max(charge * 0.8, lid * 5 * (if s.phase == "idle" then 1 else 0))
+	c.coreLight.Brightness = math.max(charge, lid * 4)
+end
+
+-- The crate once it has burst, `after` seconds on: each kind comes apart its own way.
+local function poseOpen(s: Stage, style: string, after: number)
+	local falling = if s.pace == "quick" then after * QUICKER else after
+	local st, c = s.st, s.crate
+	c.root.cf = CFrame.new(P(0, LIFT, 0))
+	local lid = c.lid
+	if style == "chest" then
+		-- The lid swings back on its hinge, then goes over with the back as that falls.
+		local a = Motion.chestLid(falling)
+		local b = Motion.side(falling - BACK_LAG)
+		local hinge = Vector3.new(0, 0.15 + S * math.cos(b), -S / 2 - S * math.sin(b))
+		lid.cf = CFrame.new(hinge * K) * CFrame.Angles(-a, 0, 0) * CF(0, 0, S / 2)
+	elseif style == "shatter" then
+		lid.visible = false
+	else
+		-- Blown off: over and over, down on the floor behind, a bounce and still.
+		local g = THROWN[style]
+		local d = Motion.thrown(after, S + 0.15 + LIFT, g.vy, g.x * st.vary.side, g.z)
+		local lie = if d.y < 0.005 and d.turn >= 2 * math.pi then 0 else d.tip
+		-- (It turns about its own middle, heading the way it's thrown.)
+		local axis = Vector3.new(g.z, 0, -g.x * st.vary.side).Unit
+		lid.cf = CFrame.new(P(d.x, d.y - LIFT + 0.03 + math.abs(math.sin(lie)) * S / 2, d.z)) * CFrame.fromAxisAngle(axis, d.turn + lie) * CFrame.Angles(0, st.vary.side * math.min(1, after) * 0.35, 0)
+	end
+	for i, g in c.panels do
+		-- Each side goes a moment after the last, in a different order every time.
+		local at = falling - st.vary.lag[i]
+		if style == "shatter" then
+			g.visible = false
+		elseif style == "roll" then
+			-- Shutters drop into the base under the turntable.
+			local x = math.clamp((at - 0.03) / 0.32, 0, 1)
+			g.visible = x < 1
+			g.scale = Vector3.new(1, 1 - 0.93 * x * x, 1)
+			g.cf = CFrame.identity
+		else
+			g.cf = CFrame.Angles(Motion.side(if style == "chest" and i == 2 then falling - BACK_LAG else at), 0, 0)
+		end
+	end
+	-- The lock or latches: snapped off, over and over, down flat on the floor in front.
+	for i, l in c.loose do
+		local side, far = if l.at.X > 0 then 1 else -1, if #c.loose == 1 then LOOSE.lockX else LOOSE.x
+		local from = 0.15 + LIFT + l.at.Y
+		local d = Motion.thrown(after, from, LOOSE.vy + i * 0.3, far * side - l.at.X, LOOSE.z - S / 2 - l.at.Z)
+		local flat = math.min(1, d.turn / (2 * math.pi))
+		-- (Heights here are from the front's hinge.)
+		local mid = Vector3.new(l.at.X + d.x, d.y - 0.15 - LIFT + 0.07 * flat, l.at.Z + d.z)
+		l.node.cf = CFrame.new(mid * K) * CFrame.Angles(d.turn - math.pi / 2 * flat, 0, side * 0.6 * flat) * CFrame.new(-l.at * K)
+	end
+	c.core.Transparency = 1 - math.max(0, 1 - after * 4) * 0.85
+	c.coreLight.Brightness = math.max(0.12, 1.9 * (1 - after * 1.5))
 end
 
 local function tick(dt: number)
@@ -1364,31 +1265,30 @@ local function tick(dt: number)
 		return
 	end
 	clock += dt
+	lifted += (liftTo - lifted) * (1 - math.exp(-7 * dt))
 	local now = clock
 	local st = s.st
 	local show = s.pace == "show"
-	local Pc = if s.pace == "quick" then PACE.quick else PACE.full
+	local quick = s.pace == "quick"
+	local Pc = if quick then PACE.quick else PACE.full
 	local style = OPEN_STYLE[s.def.id] or "pop"
 	local drama = DRAMA[style]
 	local drop = s.drop
 	local coins = isCoins(drop)
 	local tier = if drop then tierOf(drop) else 1
-	local gems = drop ~= nil and not coins and tier >= 3
-	local big = drop ~= nil and ((drop.kind == "coins" and drop.jackpot == true) or tier >= 4)
 	if st.born < 0 then
 		st.born = now
-		-- A prize already won goes straight back on the lift: no crate.
+		-- A prize already won goes straight back on the turntable: no crate.
 		if show then
 			st.openAt = now - 10
 			s.burstAt = now - 10
-			st.revealed = true
-			st.charged = true
+			st.revealed, st.charged, st.landed = true, true, true
 		end
 	end
 	-- A quick open bursts as its landing bounce ends; a full one starts straining once it has
 	-- landed and bounced.
 	if s.phase == "open" and st.openAt < 0 then
-		st.openAt = math.max(now, st.born + Pc.drop + (if s.pace == "quick" then 0 else BOUNCE))
+		st.openAt = math.max(now, st.born + Pc.drop + (if quick then 0 else BOUNCE))
 	end
 	if st.skip then
 		st.skip = false
@@ -1397,180 +1297,112 @@ local function tick(dt: number)
 			st.openAt = math.min(st.openAt, now - Pc.settle)
 		end
 	end
-	-- Drop in from above on arrival, with a little bounce.
-	local age = now - st.born
-	local fall = math.min(1, age / Pc.drop)
-	local y = LIFT + (1 - fall * fall) * 5
-	if fall >= 1 then
-		y = LIFT + math.abs(math.sin(math.min(1, (age - Pc.drop) / BOUNCE) * math.pi)) * 0.12 * math.max(0, 1 - (age - Pc.drop) / BOUNCE)
-	end
-	local shake, charge = 0, 0
 	local t = if st.openAt > 0 then now - st.openAt else -1
-	if s.phase == "wait" then
-		shake = 0.012
+	local charge = math.clamp(t / Pc.charge, 0, 1)
+	if t >= 0 and not st.charged then
+		st.charged = true
+		Sfx.crate.charge(Pc.charge)
 	end
-	local ry = st.ry or 0
-	if s.phase == "idle" then
-		ry = math.sin(now * 0.6) * 0.18
-	end
-	if t >= 0 then
-		if not st.charged then
-			st.charged = true
-			Sfx.crate.charge(Pc.charge)
-		end
-		charge = math.min(1, t / Pc.charge)
-		shake = if t < Pc.charge then 0.01 + charge * charge * 0.06 else 0
-		-- Hops as it strains.
-		for i, h in ipairs(Pc.hops) do
-			if t >= h and t < h + 0.16 then
-				y += math.sin(((t - h) / 0.16) * math.pi) * (0.06 + (i - 1) * 0.04)
-			end
-		end
-		if t >= Pc.charge and s.burstAt == nil then
-			s.burstAt = now
-			Sfx.crate.open(s.def.id)
-			if s.def.id ~= "street" then
-				Sfx.boost()
-			end
-			if drop then
-				Sfx.crate.reveal(tier - 1, coins)
-			end
-			if coins or gems then
-				s.coinAt = now + 0.15
-			end
-		end
-	end
-	if s.burstAt and not st.burst and not show then
-		st.burst = true
-		-- Street's lid pops off and tumbles aside; Garage's floats up and away on the beam.
-		st.lid = if style == "roll" then { y = 0, vy = 1.5, x = 0, vx = 0, rx = 0, landed = false } else { y = 0, vy = 4.4 + math.random() * 1.4, x = 0, vx = 1 + math.random() * 0.5, rx = 0, landed = false }
-		-- A little chance in every opening so no two look the same.
-		local side = if math.random() < 0.5 then -1 else 1
+	if t >= Pc.charge and s.burstAt == nil then
+		-- Burst. Which side the lid goes and which side falls first change every time, so no two
+		-- openings look the same.
+		s.burstAt = now
 		st.vary = {
-			dir = -math.pi / 2 + side * (0.4 + math.random() * 0.7),
-			spin = side * (0.7 + math.random() * 0.6),
-			lag = { math.random() * 0.14, math.random() * 0.14, math.random() * 0.14, math.random() * 0.14 },
-			wob = 9 + math.random() * 5,
-			side = side,
+			lag = { math.random() * 0.06, math.random() * 0.06, math.random() * 0.06, math.random() * 0.06 },
+			side = if math.random() < 0.5 then -1 else 1,
 		}
-		table.insert(s.showers, Burst(s.folder, s.glow, drama.confetti))
+		Sfx.crate.open(s.def.id)
+		if s.def.id ~= "street" then
+			Sfx.boost()
+		end
+		if drop then
+			Sfx.crate.reveal(tier - 1, coins)
+		end
+		-- The rarer the prize, the more is thrown up with it.
+		table.insert(s.showers, Burst(s.folder, s.glow, math.min(1.3, drama.confetti * (if tier >= 4 then 1.5 elseif tier == 3 then 1.2 else 0.8))))
 		if style == "shatter" then
-			table.insert(s.showers, Shards(s.folder, s.glow))
+			table.insert(s.showers, Shards(s.folder, s.def.look.glow))
+		end
+		if coins and drop then
+			s.coinAt = now + 0.1
+			local c = CoinBurst(s.folder, s.prize ~= nil, drop.kind == "coins" and drop.jackpot == true, style)
+			;(c :: any).coin = true
+			table.insert(s.showers, c)
 		end
 	end
-	if s.coinAt and not st.coins and not show then
-		st.coins = true
-		local c = CoinBurst(s.folder, gems, big, style)
-		;(c :: any).coin = true
-		table.insert(s.showers, c)
-	end
-	if t < 0 and s.phase ~= "idle" then
-		ry *= 0.9
-	end
-	st.ry = ry
-	local root = s.crate.root
-	root.cf = CFrame.new(P((math.random() - 0.5) * shake, y, (math.random() - 0.5) * shake)) * CFrame.Angles(0, ry, 0)
-	root.visible = not show
-
-	-- The glow building inside.
 	local after = if s.burstAt then now - s.burstAt else -1
-	local core = s.crate.core
-	core.Transparency = 1 - (if after >= 0 then math.max(0, 1 - after * 1.5) else charge * 0.95) * 0.85
-	s.crate.coreLight.Brightness = (if after >= 0 then 6 * math.max(0.35, 1 - after * 0.4) + math.max(0, 30 * (1 - after * 2)) else charge * 14) / 14
+
+	-- The glow: the crate's own colour while it waits, then up through the tiers as it strains.
+	local want = if s.phase == "idle" or not drop then s.def.look.glow else CrateScene.TIER_GLOW[if after >= 0 then tier else Motion.tease(t, Pc.hops, tier)]
+	paintGlow(s, if after >= 0 then hex(want) else s.paint:Lerp(hex(want), 1 - math.exp(-14 * dt)))
+
+	s.crate.root.visible = not show
+	if after < 0 then
+		poseShut(s, now, dt, t, charge, Pc.hops, Pc.drop)
+	else
+		poseOpen(s, style, after)
+	end
+	place(s.crate.root, CFrame.new(ORIGIN))
 	s.flash.Brightness = if after >= 0 then math.max(0, drama.flash * (1 - after * 3)) / 20 else 0
 
-	-- Burst: the crate opens its own way and the bands snap away.
+	-- The shaft of light: up at once, then fading. (It stops clear of the turntable: a beam that meets
+	-- the plate draws a straight line across it.)
+	local shaft = if after >= 0 and not show then math.min(1, after * 9) * math.exp(-after * 2.6) else 0
+	s.beam.Enabled = shaft > 0.02
+	if s.beam.Enabled then
+		local w = 3.4 * K * drama.beam * (0.7 + 0.3 * math.min(1, after * 3))
+		s.beam.Width0, s.beam.Width1 = w * 1.15, w
+		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 1 - shaft * 0.45), NumberSequenceKeypoint.new(0.8, 1 - shaft * 0.75), NumberSequenceKeypoint.new(0.93, 1), NumberSequenceKeypoint.new(1, 1) })
+	end
+
+	-- The turntable comes up out of the lift as the sides fall away.
+	local up = math.clamp(((if quick then after * QUICKER else after) - PLATE_UP[style]) / 0.28, 0, 1)
+	up = up * up * (3 - 2 * up)
+	-- The prize jumps out of the crate, spinning, and comes down on it.
+	local L = Motion.leap(after - Pc.rise, Pc.lift, if quick then APEX.quick else APEX.full)
+	local own = coins and s.prize == nil
+	-- A car goes on turning slowly on the plate; a heap of coins stops facing the camera.
+	local turn = if own then (1 - L.turned) * math.pi * 2 else -1 + math.max(0, after - Pc.rise) * 0.28 - (1 - L.turned) * 2.6
+	s.plate.visible = up > 0
+	s.plate.scale = Vector3.one * (0.5 + 0.5 * up)
+	place(s.plate, CFrame.new(ORIGIN + P(0, LIFT + 0.12 + (PLATE_Y - LIFT - 0.12) * up, 0)) * CFrame.Angles(0, turn, 0))
+	local at = CFrame.new(ORIGIN + P(0, PLATE_Y + L.y, 0)) * CFrame.Angles(0, turn, 0)
+	local nose = if s.prizeAlongX then CFrame.Angles(0, 0, L.pitch) else CFrame.Angles(L.pitch, 0, 0)
+	local pn = s.prizeNode
+	pn.visible = L.size > 0
+	pn.scale = Vector3.one * math.max(0.01, L.size * 1.25)
+	place(pn, at * CF(0, math.abs(math.sin(L.pitch)) * 0.45, 0) * nose)
+	local m = s.prize
+	if m then
+		if L.size > 0 then
+			local size = s.prizeSize * L.size
+			pcall(function()
+				if math.abs(m:GetScale() - size) > 0.0005 * size then
+					m:ScaleTo(size)
+				end
+			end)
+			-- It stands on its wheels; tipping its nose lifts it on to the other axle.
+			m:PivotTo(at * CFrame.new(0, math.abs(math.sin(L.pitch)) * 0.75 * K, 0) * nose * CFrame.new(0, s.prizeFoot * L.size, 0))
+		else
+			m:PivotTo(HIDE)
+		end
+	end
+	if L.landed >= 0 and not st.landed then
+		st.landed = true
+		if L.landed < 0.3 then
+			s.dust:Emit(if own then 10 else 16)
+			if not quick then
+				Sfx.play(if own then "rescue-land" else "rescue-land-car", { volume = 0.5 })
+			end
+		end
+	end
+
 	if after >= 0 then
-		local L = st.lid
-		if style == "roll" then
-			-- Lifted straight up the beam, speeding up and turning, until it's gone.
-			L.vy += 9 * dt
-			L.y += L.vy * dt
-			L.rx += dt * 2.5 * st.vary.spin
-		elseif style == "pop" and not L.landed then
-			L.vy -= 16 * dt
-			L.y += L.vy * dt
-			L.x += L.vx * dt
-			L.rx += dt * 5 * st.vary.spin
-			local floor = -(S + 0.15) - y + 0.04
-			if L.y < floor then
-				L.y = floor
-				L.landed = true
-			end
-		end
-		local lid = s.crate.lid
-		lid.visible = style ~= "shatter" and L.y < 7
-		if style == "pop" then
-			lid.cf = CFrame.new(P(math.cos(st.vary.dir) * L.x, S + 0.15 + L.y, math.sin(st.vary.dir) * L.x)) * CFrame.Angles(if L.landed then 0 else -L.rx, L.rx * 0.3, if L.landed then 0.05 else L.rx * 0.2)
-		elseif style == "roll" then
-			lid.cf = CFrame.new(P(0, S + 0.15 + L.y, 0)) * CFrame.Angles(0, L.rx, 0)
-		elseif style == "chest" then
-			-- Swung back on its hinge along the back edge, past upright, with a heavy wobble.
-			local a = 2.35 * (1 - math.exp(-after * 6) * math.cos(after * st.vary.wob))
-			lid.cf = CFrame.new(P(0, S + 0.15 + (S / 2) * math.sin(a), -S / 2 + (S / 2) * math.cos(a))) * CFrame.Angles(-a, 0, 0)
-		end
-		for i, g in s.crate.panels do
-			-- Each side goes a moment after the last, in a different order every time.
-			local at = math.max(0, after - st.vary.lag[i])
-			local k = math.min(1, at / 0.42)
-			local open = if k < 1 then 1 - (1 - k) * (1 - k) else 1
-			local bounce = if at > 0.42 and at < 0.7 then math.sin(((at - 0.42) / 0.28) * math.pi) * 0.12 else 0
-			-- Shutters roll down into the base, a beat after the lid lifts.
-			local roll = math.min(1, math.max(0, (at - 0.08) / 0.55))
-			if style == "shatter" then
-				g.visible = false
-				s.crate.base.visible = false
-			elseif style == "roll" then
-				g.scale = Vector3.new(1, math.max(0.001, 1 - roll * roll * (3 - 2 * roll)), 1)
-			elseif not (style == "chest" and i == 2) then
-				-- A chest keeps its back standing, with the lid hinged on it.
-				g.cf = CFrame.Angles(open * 1.5 - bounce, 0, 0)
-			end
-		end
-		for i, g in s.crate.bands do
-			if not (style == "chest" and i == 2) then
-				local sc = math.max(0.001, 1 - after * 6)
-				g.scale = Vector3.new(sc, sc, sc)
-				g.visible = sc > 0.01
-			end
-		end
-		-- The beam up out of the crate: it fades once the prize is up, so it doesn't wash it out.
-		local bk = math.min(1, after * 4)
-		s.beam.Size = Vector3.new(8 * K * bk, 1.45 * K * drama.beam, 1.45 * K * drama.beam)
-		s.beam.CFrame = CFrame.new(ORIGIN + P(0, LIFT + 4 * bk, 0)) * UPRIGHT
-		s.beam.Transparency = 1 - math.max(0.04, 0.7 * math.exp(-after * 1.1)) * 0.55
-		-- The prize rises out of the box and turns slowly; a coin prize spins as it rises, then
-		-- stops facing the camera.
-		local r = math.min(1, math.max(0, (after - Pc.rise) / Pc.lift))
-		local ease = if r < 1 then 1 - (1 - r) ^ 3 + math.sin(r * math.pi) * 0.12 else 1
-		local turn = if coins and not s.prize then (1 - r) ^ 3 * math.pi * 4 else -0.6 + after * 0.55
-		local py = LIFT + 0.2 + ease * 0.5
-		local at = CFrame.new(ORIGIN + P(0, py, 0)) * CFrame.Angles(0, turn, 0)
-		local pn = s.prizeNode
-		pn.visible = r > 0
-		pn.scale = Vector3.one * math.max(0.01, ease)
-		place(pn, at)
-		local m = s.prize
-		if m then
-			if r > 0 then
-				local want = s.prizeSize * math.max(0.05, ease)
-				pcall(function()
-					if math.abs(m:GetScale() - want) > 0.001 then
-						m:ScaleTo(want)
-					end
-				end)
-				-- The car stands on the prize's floor: its wheels' bottom, wherever the model's pivot is.
-				local box, size = m:GetBoundingBox()
-				local up = m:GetPivot().Position.Y - (box.Position.Y - size.Y / 2)
-				m:PivotTo(at * CFrame.new(0, up, 0))
-			else
-				m:PivotTo(HIDE)
-			end
-		end
 		-- The prize's own lights: a soft white key from the camera's side and a rim in its tier's colour.
 		local keyPart, rimPart = (s :: any).keyPart :: BasePart, (s :: any).rimPart :: BasePart
-		keyPart.CFrame = at * CF(0.8, 2.6, 3.2)
-		rimPart.CFrame = at * CF(0, 2.4, -2.4)
+		local still = CFrame.new(at.Position)
+		keyPart.CFrame = still * CF(0.8, 2.6, 3.2)
+		rimPart.CFrame = still * CF(0, 2.4, -2.4)
 		-- Pale paint (white, pink, yellow) took the full key and rim and burned to pure white in
 		-- the live game's bloom: dim both the paler the prize.
 		local lum = 0.5
@@ -1580,49 +1412,45 @@ local function tick(dt: number)
 				lum = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
 			end
 		end
-		s.key.Brightness = ease * (0.75 - 0.45 * lum)
-		s.rim.Brightness = ease * (0.5 - 0.25 * lum)
+		s.key.Brightness = L.size * (0.75 - 0.45 * lum)
+		s.rim.Brightness = L.size * (0.5 - 0.25 * lum)
 		if not st.revealed and after > Pc.settle - Pc.charge then
 			st.revealed = true
 			if s.onReveal then
 				task.spawn(s.onReveal)
 			end
 		end
-		-- Camera kick at the burst, then a slow push in, then down and in to a showroom view of the
-		-- prize. Diamond also swings the camera part way round the crate.
-		local kick = if show then 0 else math.max(0, 1 - after * 4) * drama.kick
+		-- Camera: a knock at the burst and a smaller one as the prize lands, a slow push in, then
+		-- down and in to a showroom view of the prize. Diamond also swings part way round the crate.
+		local jar = if show then 0 else Motion.jar(after, drama.kick) - (if L.landed >= 0 and not quick then Motion.jar(L.landed, 0.05) else 0)
 		local b = raw.pos
 		local push = math.min(after, 2) * drama.push
-		local pos = Vector3.new(b.X + (math.random() - 0.5) * kick, b.Y + (math.random() - 0.5) * kick - push * 0.34, b.Z - push)
-		local hk = math.min(1, math.max(0, (after - (Pc.settle - Pc.charge) + 0.35) / 1.1))
+		local pos = Vector3.new(b.X, b.Y + jar - push * 0.34, b.Z - push)
+		local hk = math.clamp((after - (Pc.settle - Pc.charge) + 0.55) / 1.2, 0, 1)
 		local h = hk * hk * (3 - 2 * hk)
-		local hero = Vector3.new(PRIZE_AT.X + (b.X - PRIZE_AT.X) * 0.8, PRIZE_AT.Y + (b.Y - PRIZE_AT.Y) * 0.45, PRIZE_AT.Z + (b.Z - PRIZE_AT.Z) * 0.8)
+		local hero = Vector3.new(PRIZE_AT.X + (b.X - PRIZE_AT.X) * 0.8, PRIZE_AT.Y + (b.Y - PRIZE_AT.Y) * 0.45 + jar, PRIZE_AT.Z + (b.Z - PRIZE_AT.Z) * 0.8)
 		pos = pos:Lerp(hero, h)
-		local aim = LOOK_AT:Lerp(PRIZE_AT, h)
+		local aim = LOOK_AT:Lerp(PRIZE_AT, h) + Vector3.new(0, jar * 0.5, 0)
 		if drama.orbit > 0 then
 			local o = math.min(1, after / 1.8)
 			local a = drama.orbit * st.vary.side * o * o * (3 - 2 * o)
 			pos = rotateAbout(pos, PIVOT, a)
 			aim = rotateAbout(aim, PIVOT, a)
 		end
-		cam.CFrame = CrateScene.shoot(pos, aim)
+		cam.CFrame = CrateScene.shoot(pos, aim, raw.raise * lifted * h)
 	else
 		cam.CFrame = base
-		s.beam.CFrame = HIDE
-		s.prizeNode.visible = false
-		place(s.prizeNode, HIDE)
-		if s.prize then
-			s.prize:PivotTo(HIDE)
-		end
 		s.key.Brightness = 0
 		s.rim.Brightness = 0
 	end
-	place(root, CFrame.new(ORIGIN))
 	for _, sh in s.showers do
 		local t0 = if (sh :: any).coin then s.coinAt else s.burstAt
 		if t0 then
 			sh.step(now - t0, math.min(dt, 1 / 30))
 		end
+	end
+	if CrateScene.onFrame then
+		CrateScene.onFrame(landedFor(s), now)
 	end
 end
 
@@ -1728,7 +1556,7 @@ end
 export type Showpiece = { pose: (at: CFrame, scale: number, open: number) -> (), core: BasePart, light: PointLight }
 function CrateScene.showpiece(folder: Instance, def: any): Showpiece
 	local glow = def.look.glow
-	local c = CrateModel(folder, def, glow)
+	local c = CrateModel.new(folder, def, glow)
 	local rest = c.lid.cf
 	local half = S / 2 * K
 	return {
@@ -1738,7 +1566,7 @@ function CrateScene.showpiece(folder: Instance, def: any): Showpiece
 			c.core.Transparency = 1 - open * 0.75
 			c.coreLight.Brightness = open * 3
 			local parts, cfs = {}, {}
-			flush(c.root, at, Vector3.one * scale, true, parts, cfs)
+			Kit.flush(c.root, at, Vector3.one * scale, true, parts, cfs)
 			moveAll(parts, cfs)
 		end,
 		core = c.core,

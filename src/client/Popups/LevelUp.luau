@@ -67,7 +67,7 @@ local function unlocksBetween(from: number, to: number, rusty: boolean, open: (s
 				name = b.name,
 				level = b.unlockLevel,
 				tag = if b.kind == "decor" or b.kind == "house" then "Decor" else "Building",
-				price = if b.bucks and b.bucks > 0 then `💎 {b.bucks}` else `$ {Ui.commas(b.price)}`,
+				price = if b.bucks and b.bucks > 0 then `💎 {b.bucks}` else `🪙 {Ui.commas(b.price)}`,
 				art = model(b.name, function(size: UDim2): ViewportFrame
 					return Thumb.new("Buildings", b.id, size)
 				end),
@@ -84,7 +84,7 @@ local function unlocksBetween(from: number, to: number, rusty: boolean, open: (s
 				name = c.name,
 				level = c.unlockLevel,
 				tag = "Car",
-				price = if c.bucks and c.bucks > 0 then `💎 {Ui.commas(c.bucks)}` else `$ {Ui.commas(c.price)}`,
+				price = if c.bucks and c.bucks > 0 then `💎 {Ui.commas(c.bucks)}` else `🪙 {Ui.commas(c.price)}`,
 				art = model(c.name, function(size: UDim2): ViewportFrame
 					return Thumb.car(c.id, size, { color = c.colors[1] })
 				end),
@@ -101,7 +101,7 @@ local function unlocksBetween(from: number, to: number, rusty: boolean, open: (s
 				name = r.name,
 				level = r.unlockLevel,
 				tag = "Rusty's search",
-				price = `$ {Ui.commas(r.cost)}`,
+				price = `🪙 {Ui.commas(r.cost)}`,
 				art = emoji(r.icon),
 				go = function()
 					if rusty then
@@ -122,7 +122,7 @@ local function unlocksBetween(from: number, to: number, rusty: boolean, open: (s
 				name = d.name,
 				level = d.level,
 				tag = "Lucky Roll",
-				price = `$ {Ui.commas(d.price)}`,
+				price = `🪙 {Ui.commas(d.price)}`,
 				art = function(size: UDim2): GuiObject
 					local f = backdrop(size)
 					local Roll = require(script.Parent.Parent.Panels.Roll) :: any
@@ -146,7 +146,7 @@ local function unlocksBetween(from: number, to: number, rusty: boolean, open: (s
 				name = "Roll Speed",
 				level = sp.level,
 				tag = "Lucky Roll",
-				price = `$ {Ui.commas(sp.price)}`,
+				price = `🪙 {Ui.commas(sp.price)}`,
 				art = function(size: UDim2): GuiObject
 					local f = backdrop(size)
 					Ui.text({ Text = "⏱️", TextSize = 44, Position = UDim2.fromOffset(0, -8), Size = UDim2.fromScale(1, 1), Parent = f })

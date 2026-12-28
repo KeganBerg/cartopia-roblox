@@ -1091,5 +1091,35 @@
     "length": 1.68
    }
   }
+ },
+ {
+  "file": "race/chrome-canyon.mp3",
+  "hash": "d58e22cf0e",
+  "length": 119.771
+ },
+ {
+  "file": "race/last-lap-sunrise.mp3",
+  "hash": "f8326ff1bb",
+  "length": 126.277
+ },
+ {
+  "file": "race/night-apex.mp3",
+  "hash": "765a7350bf",
+  "length": 125.991
+ },
+ {
+  "file": "race/pit-lane-funk.mp3",
+  "hash": "85e281427b",
+  "length": 131.2
+ },
+ {
+  "file": "race/sunset-redline.mp3",
+  "hash": "db5dc0c32f",
+  "length": 125.234
+ },
+ {
+  "file": "race/wet-tarmac.mp3",
+  "hash": "d8800c8715",
+  "length": 126.836
  }
 ]

@@ -31,6 +31,7 @@ local Snapshot = require(script.Parent.Snapshot)
 local Mastery = require(script.Parent.Mastery)
 local TownCamera = require(script.Parent.TownCamera)
 local DayNight = require(script.Parent.DayNight)
+local RaceMusic = require(script.Parent.Sounds.Race)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local venues = require(Game.scene_venues) :: any
@@ -514,6 +515,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local scale = Ui.new("UIScale", { Scale = if hudScale then hudScale.Scale else 1, Parent = screen })
 	hudGui.Enabled = false
 	TownCamera.setPaused(true)
+	RaceMusic.set("drag", true)
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	local oldFov = cam.FieldOfView
@@ -556,6 +558,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		cam.FieldOfView = oldFov
 		TownCamera.setPaused(false)
+		RaceMusic.set("drag", false)
 		onExit()
 	end
 	-- Closes the race screen and does `go` instead of going back to the menu.
