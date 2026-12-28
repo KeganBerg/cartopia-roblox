@@ -52,6 +52,7 @@ local toolsKey = ""
 type Meter = { shadow: Frame, face: Frame, icon: TextLabel, name: TextLabel, fill: Frame, track: Frame, small: TextLabel }
 local meter: Meter? = nil
 local ghost: Model? = nil
+local ghostAt: CFrame? = nil -- where it stands on the ground
 local plate: Part? = nil
 local marks: Folder? = nil -- For Sale plots and Merge badges
 local pick: SelectionBox? = nil
@@ -690,7 +691,8 @@ local function hover(screen: Vector2)
 			if c then
 				local roads = lualib.__TS__New(lualib.Set, s.roads)
 				local turn = placementRules.turnOf({ def = placing, x = x, z = z, rot = chosen() }, roads)
-				ghost:PivotTo(CFrame.new(c) * CFrame.Angles(0, turn * math.pi / 2, 0))
+				ghostAt = CFrame.new(c) * CFrame.Angles(0, turn * math.pi / 2, 0)
+				ghost:PivotTo(ghostAt)
 			end
 		end
 	elseif mode == "move" and carry then
@@ -946,6 +948,14 @@ function Placement.tutorialLot(): Vector3?
 	return if tx and tz then Town.tileToWorld(tx, tz) else nil
 end
 
+-- Lifts the building waiting to be placed `studs` off the ground: the tutorial's bounce, as the
+-- buttons do (client/TapCue).
+function Placement.hop(studs: number)
+	if ghost and ghostAt then
+		ghost:PivotTo(ghostAt + Vector3.new(0, studs, 0))
+	end
+end
+
 -- Leaves edit mode: back to the town.
 function Placement.cancel()
 	if not mode then
@@ -1002,7 +1012,8 @@ function Placement.place(def: string, gui: GuiObject, c: any)
 		if ghost and c then
 			local roads = lualib.__TS__New(lualib.Set, state().roads)
 			local turn = placementRules.turnOf({ def = def, x = x, z = z }, roads)
-			ghost:PivotTo(CFrame.new(c) * CFrame.Angles(0, turn * math.pi / 2, 0))
+			ghostAt = CFrame.new(c) * CFrame.Angles(0, turn * math.pi / 2, 0)
+			ghost:PivotTo(ghostAt)
 		end
 	end
 end

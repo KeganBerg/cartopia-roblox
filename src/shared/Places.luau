@@ -919,7 +919,7 @@ if shared("Fathom").OPEN then
 end
 -- (Blackgull Prison out at sea, shared/Blackgull: the chained gate behind the north farms.)
 if shared("Blackgull").OPEN then
-	table.insert(Places.RUMOURS, { id = "blackgull", icon = "🔦", text = "Ironcrag's rangers hear a foghorn behind the northern cliffs, where no map shows any sea" })
+	table.insert(Places.RUMOURS, { id = "blackgull", icon = "🔦", text = "Ironcrag's rangers hear a foghorn behind their cliffs, where no map shows any sea" })
 end
 
 -- (Canary Deep, the abandoned mine, shared/Mine: the boards at the Old Granite Quarry.)
@@ -963,7 +963,7 @@ if shared("Fathom").OPEN then
 	table.insert(Places.SECRETS, { id = "fathom", name = "Fathom", sub = "The road tunnel in the Seaport's harbour", icon = "🐠" })
 end
 if shared("Blackgull").OPEN then
-	table.insert(Places.SECRETS, { id = "blackgull", name = "Blackgull Prison", sub = "The landing behind the northern cliffs", icon = "🔦" })
+	table.insert(Places.SECRETS, { id = "blackgull", name = "Blackgull Prison", sub = "The landing behind Ironcrag's cliffs", icon = "🔦" })
 end
 if shared("Mine").OPEN then
 	table.insert(Places.SECRETS, { id = "canarydeep", name = "Canary Deep", sub = "The boards at the Old Granite Quarry", icon = "🐤", plain = true })

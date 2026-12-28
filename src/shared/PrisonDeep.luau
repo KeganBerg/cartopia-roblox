@@ -36,6 +36,36 @@ local IRON, STEEL, CREAM = Kit.IRON, Kit.STEEL, Kit.CREAM
 local BRICKS = { "#7d6558", "#8b7061", "#6f5a4e", "#94786a" }
 local WOOD, WOOD_D = "#8a6440", "#5f452e"
 
+-- The plan pinned over the bench: the car from the side, its measure and its name, middle (u, y).
+local PLAN_BODY = {
+	{ -5.4, -0.9 }, { -5.5, 0.1 }, { -4.9, 0.75 }, { -3.2, 0.95 }, { -1.5, 2.15 }, { 0.9, 2.2 }, { 2.7, 1.05 },
+	{ 4.9, 0.55 }, { 5.5, -0.1 }, { 5.4, -0.9 },
+}
+local function carPlan(out: Out, u: number, y: number, v: number)
+	local function line(a: { number }, b: { number }, thick: number)
+		span(out, "PlanLine", "Block", { u + a[1], y + a[2], v }, { u + b[1], y + b[2], v }, thick, 0.05, "#dfeffc", "SmoothPlastic", { lod = "near" })
+	end
+	local lift = 0.75
+	for i = 2, #PLAN_BODY do
+		local a, b = PLAN_BODY[i - 1], PLAN_BODY[i]
+		line({ a[1], a[2] + lift }, { b[1], b[2] + lift }, 0.14)
+	end
+	-- The sills between its wheels, the side window and the door.
+	for _, q in { { -5.4, -4.5 }, { -2.3, 2.3 }, { 4.5, 5.4 } } do
+		line({ q[1], -0.9 + lift }, { q[2], -0.9 + lift }, 0.14)
+	end
+	line({ -2.6, 1 + lift }, { 2.2, 1 + lift }, 0.1)
+	line({ -0.4, 2.1 + lift }, { -0.4, -0.8 + lift }, 0.1)
+	for _, s in { -1, 1 } do
+		for k = 0, 11 do
+			local a, b = k / 12 * math.pi * 2, (k + 1) / 12 * math.pi * 2
+			line({ s * 3.4 + math.cos(a) * 0.95, -0.9 + lift + math.sin(a) * 0.95 }, { s * 3.4 + math.cos(b) * 0.95, -0.9 + lift + math.sin(b) * 0.95 }, 0.12)
+		end
+		box(out, "PlanHub", "Block", u + s * 3.4, y - 0.9 + lift, v, 0.4, 0.4, 0.05, "#dfeffc", "SmoothPlastic", { lod = "near", rz = math.pi / 4 })
+	end
+	box(out, "PlanName", "Block", u, y - 2.75, v, 9, 1.4, 0.05, "#2a5a86", "SmoothPlastic", { lod = "near", t = 1, ry = math.pi, text = "CONTRABAND", tc = "#dfeffc", ts = "none", pad = 0.04, noFrame = true, dressed = true })
+end
+
 export type Room = { x: number, y: number, z: number, half: number, z0: number, z1: number, low: number, high: number }
 Deep.ROOMS = {
 	walls = { x = Gull.X - 160, y = -320, z = Gull.Z - 60, half = 30, z0 = -14, z1 = 26, low = -10, high = 140 },
@@ -612,8 +642,9 @@ function Deep.garagePieces(): Out
 	for k = 0, 4 do
 		post(out, "PaintTin", -11 + k * 2, 3.95, -1.6 + (k % 2), 1.6, 1.4, ({ "#e8e4d6", "#1d2530", "#c43f3a", "#d9b23a", "#3f8fd0" })[k + 1], "Metal")
 	end
-	local plan = box(out, "CarPlan", "Block", -20, 10, -3.8, 14, 8, 0.2, "#2a5a86", "SmoothPlastic", { text = "CONTRABAND", tc = "#dfeffc", ts = "none", pad = 0.12, noFrame = true, dressed = true })
+	local plan = box(out, "CarPlan", "Block", -20, 10, -3.8, 14, 8, 0.2, "#2a5a86", "SmoothPlastic")
 	plan.ry = math.pi
+	carPlan(out, -20, 10, -3.68)
 	-- The six stands, a crate each with a cloth on it.
 	for i, q in Deep.STANDS do
 		box(out, "PartStand", "Block", q[1], 1.8, q[2], 8, 3.6, 8, WOOD, "WoodPlanks", { solid = true })
@@ -667,9 +698,8 @@ function Deep.garagePieces(): Out
 		for k = 0, 1 do
 			local dark = (i + k) % 3 == 0
 			local text = if k == 0 then q[3] :: string else ({ "HI MOM", "FOG 40", "TIDE 3", "HORN 22", "BG 1021", "WAVE 9" })[i]
-			local p = box(out, "WallPlate", "Block", s * (W - 0.14), 14.6 - k * 3.6, (q[2] :: number) + (hash(i, 30 + k) - 0.5) * 2, 6.6, 3, 0.2, if dark then "#d9b23a" else "#ddd6c2", "Metal", { text = text, tc = "#1d2530", ts = "none", pad = 0.12, noFrame = true, dressed = true })
+			local p = box(out, "WallPlate", "Block", s * (W - 0.14), 14.6 - k * 3.6, (q[2] :: number), 6.6, 3, 0.2, if dark then "#d9b23a" else "#ddd6c2", "Metal", { text = text, tc = "#1d2530", ts = "none", pad = 0.12, noFrame = true, dressed = true })
 			p.ry = s * HALF_PI
-			p.rz = (hash(i, 32 + k) - 0.5) * 0.14
 		end
 	end
 	do

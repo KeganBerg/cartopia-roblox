@@ -20,6 +20,10 @@ local TrialRoutes = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrialRoutes"))
 	else (require :: any)("../shared/TrialRoutes")) :: any
 
+local LapCount = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("LapCount"))
+	else (require :: any)("../shared/LapCount")) :: any
+
 local HubRace = {}
 HubRace.__index = HubRace
 
@@ -50,6 +54,7 @@ export type HubRace = typeof(setmetatable(
 		dnf: { [number]: boolean }, -- left this heat: can't join it again
 		today: { [number]: { name: string, ms: number } },
 		day: string,
+		circuit: boolean, -- on a track of its own (not the world's roads)
 		length: number,
 		radius: number,
 		run: number,
@@ -73,6 +78,7 @@ function HubRace.new(route: any, pitch: number, onGrid: (x: number, z: number) -
 		dnf = {},
 		today = {},
 		day = "",
+		circuit = route.points ~= nil,
 		length = route.length or TrialRoutes.length(route, pitch),
 		radius = route.radius or TrialRoutes.RADIUS,
 		run = route.run or HubRace.RUN,
@@ -247,7 +253,12 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 	-- Checkpoints passed since the last look (more than one only if they're close together).
 	while r.next <= #self.points do
 		local p = self.points[r.next]
-		if not TrialRoutes.passed(px, pz, x, z, p.x, p.z, self.radius) then
+		-- (On a track: over its line, right across it, and the finish only there: shared/LapCount.)
+		local hit = self.circuit and LapCount.crossed(px, pz, x, z, p, LapCount.REACH) ~= nil
+		if not hit and not (self.circuit and r.next == #self.points) then
+			hit = TrialRoutes.passed(px, pz, x, z, p.x, p.z, self.radius)
+		end
+		if not hit then
 			break
 		end
 		local ms = (now - goAt) * 1000

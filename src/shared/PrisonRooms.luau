@@ -54,11 +54,11 @@ Rooms.STAIRS = {
 	{ 151, 1, 126, 2, -13.6, 6 },
 }
 Rooms.DECKS = {
-	-- { u0, u1, v0, v1, floor }: landings joining the stairs to the walkways
+	-- { u0, u1, v0, v1, floor, posts at u... }: landings joining the stairs to the walkways
 	{ -38, -27, -18, 2, 1 },
-	{ -2, 8, -18, 2, 2 },
-	{ 151, 162, -18, -9.6, 1 },
-	{ 116, 126, -18, -9.6, 2 },
+	{ -2, 8, -18, 2, 2, -1.4, 3.2 },
+	{ 151, 162, -18, -9.6, 1, 158.2, 161.4 },
+	{ 116, 126, -18, -9.6, 2, 116.6, 121.8 },
 }
 Rooms.DESK = { u = 72, v = -8 }
 Rooms.STASH = { u = 146, v = -26 } -- the soap chess set (shared/PrisonStashes)
@@ -86,6 +86,48 @@ function Rooms.cell(n: number): { u: number, y: number, v: number, out: number }
 	local floor, side, k = Prison.cellOf(n)
 	local S = Rooms.SIDES[side]
 	return { u = Rooms.slotU(Rooms.slotOf(floor, side, k)), y = TOP + Rooms.LIP + (floor - 1) * Rooms.STEP, v = (S.back + S.front) / 2, out = S.out }
+end
+-- The block's shell (shared/PrisonPlaces draws it from outside): a window high in the back wall of every
+-- cell, so you see into each from the yard and out of it from the bunk; at the ends, windows on the hall.
+do
+	local B = { u = 62, v = -8, w = 204, d = 72 }
+	local at: { [string]: { any } } = { n = {}, s = {}, e = {}, w = {} }
+	local shut: { [string]: boolean } = {}
+	for floor = 1, 3 do
+		local y = TOP + Rooms.LIP + (floor - 1) * Rooms.STEP + 10.4
+		for side = 1, 2 do
+			local key = if side == 1 then "n" else "s"
+			local taken = {}
+			local function window(slot: number, u: number)
+				table.insert(at[key], { a = (if side == 1 then -1 else 1) * (u - B.u), y = y, floor = floor - 1, k = slot, w = 4.6, h = 5 })
+			end
+			for k = 1, Prison.ROW do
+				local n = Prison.cellNo(floor, side, k)
+				local slot = Rooms.slotOf(floor, side, k)
+				taken[slot] = true
+				window(slot, Rooms.slotU(slot) + 3.4 * (if n % 2 == 0 then -1 else 1))
+			end
+			for slot = 1, 10 do
+				-- (The laundry's, and the bricked-up ends': blinds. None over the main door.)
+				if not taken[slot] and not (floor == 1 and side == 2) then
+					window(slot, Rooms.slotU(slot))
+					shut[`{key}{floor - 1}{slot}`] = true
+				end
+			end
+		end
+		for i, a in { -8, 8 } do
+			for _, key in { "e", "w" } do
+				table.insert(at[key], { a = a, y = y, floor = floor - 1, k = i, w = 5, h = 7 })
+			end
+		end
+	end
+	Rooms.SHELL = {
+		u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = 58, c = Kit.BRICK, floors = 3, first = 9, step = 17, win = { 5, 8 }, lit = 0.5, glow = "blind", seed = 1,
+		doors = { { side = "s", a = Rooms.DOOR_U - B.u, w = 18, h = 16 } }, at = at,
+		look = function(side: string, u: number, _: number, floor: number): string
+			return if shut[`{side}{floor}{math.floor((u - Rooms.U0) / Rooms.SLOT) + 1}`] then "blind" else "open"
+		end,
+	}
 end
 -- Whether a point of the island's frame is inside the block.
 function Rooms.inBlock(u: number, y: number, v: number): boolean
@@ -202,12 +244,12 @@ local function cell(out: Out, n: number)
 	put("BasinBowl", "Block", 5.6, 3.42, 1.4, 1.9, 0.12, 1.3, "#a9b0b0", "SmoothPlastic", { lod = "fine" })
 	put("Tap", "Block", 5.6, 3.9, 0.8, 0.24, 0.8, 0.5, STEEL, "Metal", { lod = "fine" })
 	put("BasinPipe", "Block", 5.6, 1.3, 0.7, 0.36, 2.6, 0.36, STEEL, "Metal", { lod = "fine" })
-	-- The barred window high up, the night coming in.
-	put("CellWindow", "Block", 3.4, 10.4, 0.12, 4, 4, 0.2, "#6f93ac", "Neon", { lod = "near", t = 0.2 })
-	for k = -1, 1 do
-		put("CellWindowBar", "Block", 3.4 + k * 1.1, 10.4, 0.3, 0.28, 4, 0.28, IRON, "Metal", { lod = "near" })
+	-- The barred window high up: a real one, through the block's own wall (Rooms.WINDOWS).
+	for _, q in { -1, 1 } do
+		put("CellWindowJamb", "Block", 3.4 + q * 2.44, 10.4, 0.2, 0.4, 5, 0.4, SLAB, "Concrete", { lod = "near" })
 	end
-	put("CellWindowSill", "Block", 3.4, 8.2, 0.4, 5, 0.5, 0.9, SLAB, "Concrete", { lod = "fine" })
+	put("CellWindowHead", "Block", 3.4, 13.1, 0.2, 5.4, 0.4, 0.4, SLAB, "Concrete", { lod = "near" })
+	put("CellWindowSill", "Block", 3.4, 7.7, 0.4, 5, 0.5, 0.9, SLAB, "Concrete", { lod = "fine" })
 	-- Marks scratched on the wall, one a day.
 	if hash(n, 5) < 0.6 then
 		for k = 0, 2 + math.floor(hash(n, 6) * 3) do
@@ -274,6 +316,7 @@ local function hallPieces(out: Out)
 	local y0 = TOP + Rooms.LIP
 	local U0, U1, V0, V1 = Rooms.U0, Rooms.U1, Rooms.V0, Rooms.V1
 	local mid, wide = (U0 + U1) / 2, U1 - U0
+	local holes = Kit.holes(Rooms.SHELL)
 	box(out, "HallFloor", "Block", mid, y0 - 0.5, (V0 + V1) / 2, wide, 1, V1 - V0, FLOOR, "Concrete", { lod = "near", solid = true })
 	-- (Worn flagstones down the middle, two shades.)
 	for i = 0, 19 do
@@ -310,7 +353,9 @@ local function hallPieces(out: Out)
 			end
 			for _, r in runs do
 				local at, w = (r[1] + r[2]) / 2, r[2] - r[1]
-				box(out, "BackPaint", "Block", at, y + 8, S.back + S.out * 0.05, w, 16, 0.1, PAINT, "Concrete", { lod = "near" })
+				for _, h in Kit.cut(r[1], r[2], y, y + 16, holes[if side == 1 then "n" else "s"]) do
+					box(out, "BackPaint", "Block", (h[1] + h[2]) / 2, (h[3] + h[4]) / 2, S.back + S.out * 0.05, h[2] - h[1], h[4] - h[3], 0.1, PAINT, "Concrete", { lod = "near" })
+				end
 				box(out, "BackPaintLow", "Block", at, y + 2.7, S.back + S.out * 0.08, w, 5.4, 0.1, PAINT_D, "Concrete", { lod = "near" })
 			end
 			-- The next floor's slab, its edge striped.
@@ -323,7 +368,9 @@ local function hallPieces(out: Out)
 		end
 		for _, s in { -1, 1 } do
 			local u = if s < 0 then U0 + 0.05 else U1 - 0.05
-			box(out, "EndPaint", "Block", u, y + 8, -8, 0.1, 17, V1 - V0, PAINT, "Concrete", { lod = "near" })
+			for _, h in Kit.cut(V0, V1, y - 0.5, y + 16.5, holes[if s < 0 then "w" else "e"]) do
+				box(out, "EndPaint", "Block", u, (h[3] + h[4]) / 2, (h[1] + h[2]) / 2, 0.1, h[4] - h[3], h[2] - h[1], PAINT, "Concrete", { lod = "near" })
+			end
 			box(out, "EndPaintLow", "Block", u - s * 0.05, y + 2.7, -8, 0.1, 5.4, V1 - V0, PAINT_D, "Concrete", { lod = "near" })
 		end
 	end
@@ -387,7 +434,8 @@ local function hallPieces(out: Out)
 	for _, d in Rooms.DECKS do
 		local y = y0 + d[5] * Rooms.STEP
 		box(out, "Landing", "Block", (d[1] + d[2]) / 2, y - 0.5, (d[3] + d[4]) / 2, d[2] - d[1], 1, d[4] - d[3], STEEL, "DiamondPlate", { lod = "near", solid = true })
-		for _, u in { d[1] + 0.6, d[2] - 0.6 } do
+		-- (Its posts stand clear of the cells' numbers and the laundry's sign behind them.)
+		for _, u in { d[6] or d[1] + 0.6, d[7] or d[2] - 0.6 } do
 			for _, v in { d[3] + 0.8, d[4] - 0.8 } do
 				box(out, "LandingLeg", "Block", u, y0 + (y - y0) / 2 - 0.5, v, 0.7, y - y0, 0.7, RAIL, "Metal", { lod = "near" })
 			end
@@ -447,8 +495,9 @@ local function hallPieces(out: Out)
 		local l = box(out, "HeightLine", "Block", du - 9.5, y0 + 2 + k * 1.1, 17, 0.1, 0.14, if k % 2 == 0 then 5 else 3, "#c43f3a", "SmoothPlastic", { lod = "near" })
 		l.v = 17
 	end
-	box(out, "DoorArchHead", "Block", du, y0 + 14.4, 9.5, 20, 3, 1, PAINT, "Concrete", { lod = "near", solid = true })
-	local welcome = box(out, "HallSign", "Block", du, y0 + 14.2, 8.8, 17, 2.4, 0.3, "#39434d", "Metal", { lod = "near", text = "ALL GATES BY LEVER", tc = CREAM, ts = "none", pad = 0.08 })
+	-- (Its words sit in the middle of what shows under the walkway's pipe.)
+	box(out, "DoorArchHead", "Block", du, y0 + 13.9, 9.5, 20, 4, 1, PAINT, "Concrete", { lod = "near", solid = true })
+	local welcome = box(out, "HallSign", "Block", du, y0 + 13.3, 8.8, 17, 2.2, 0.3, "#39434d", "Metal", { lod = "near", text = "ALL GATES BY LEVER", tc = CREAM, ts = "none", pad = 0.08 })
 	welcome.ry = 0
 end
 
@@ -686,7 +735,7 @@ local function laundryPieces(out: Out)
 			sl.rz = s * -0.5
 		end
 	end
-	local sign = box(out, "LaundrySign", "Block", u, y + 13.6, S.front + 0.7, 10, 2.4, 0.3, "#39434d", "Metal", { lod = "near", text = "LAUNDRY", tc = CREAM, ts = "none", pad = 0.1 })
+	local sign = box(out, "LaundrySign", "Block", u, y + 13.3, S.front + 0.7, 10, 2.2, 0.3, "#39434d", "Metal", { lod = "near", text = "LAUNDRY", tc = CREAM, ts = "none", pad = 0.1 })
 	sign.ry = math.pi
 	box(out, "LaundryLintel", "Block", u, y + 13.9, S.front, 20, 3.8, 1, PAINT, "Concrete", { lod = "near", solid = true })
 end

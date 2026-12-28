@@ -1083,14 +1083,16 @@ function Hud.start()
 	raceFace:SetAttribute("Tut", "race")
 	Icons.draw("flag", raceFace, 30, Ui.WHITE, Color3.fromHex("#5cce47"), UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0))
 	Ui.text({ Text = "RACE", TextSize = 22, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 22), Shadow = 2.5, Stroke = 2, StrokeColor = Color3.fromHex("#14501a"), Parent = raceFace })
-	-- A pill on RACE's top edge (Kegan's Race rebuild, 2026-12-21) says when racing has news: the
+	-- A pill in RACE's flag's place (Kegan's Race rebuild, 2026-12-21) says when racing has news: the
 	-- Grand Prix's countdown in its last 10 minutes and LIVE while it runs (red), NEW when today's
 	-- Daily Run is waiting (gold), and the wait for enough fuel when there isn't (navy). Hidden
-	-- otherwise, so the button stays quiet most of the time.
+	-- otherwise, so the button stays quiet most of the time. (It stays inside the button: on its
+	-- top edge it covered the flag and touched the tile above. Kegan, 2026-12-28.)
 	do
 		local HubEvents = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
 		local Daily = require(script.Parent.RacePages.Daily) :: any
-		local pill = Ui.new("Frame", { Name = "RacePill", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(64, 24), BackgroundColor3 = Ui.WHITE, Visible = false, ZIndex = 8, Parent = race }, { Ui.round(), Ui.stroke(2.5, Ui.WHITE) })
+		local flag = raceFace:FindFirstChild("Icon") :: Frame
+		local pill = Ui.new("Frame", { Name = "RacePill", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 15), Size = UDim2.fromOffset(64, 20), BackgroundColor3 = Ui.WHITE, Visible = false, ZIndex = 8, Parent = raceFace }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 		local grad = Ui.gradient("#ff6b6b", "#e0262b")
 		grad.Parent = pill
 		local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, Size = UDim2.fromScale(1, 1), Stroke = 1.5, ZIndex = 8, Parent = pill })
@@ -1119,9 +1121,10 @@ function Hud.start()
 			end
 			shown = key
 			pill.Visible = text ~= ""
+			flag.Visible = text == ""
 			if text ~= "" then
 				Ui.setText(label, text)
-				pill.Size = UDim2.fromOffset(math.max(46, math.ceil(Ui.textWidth(text, 14)) + 20), 24)
+				pill.Size = UDim2.fromOffset(math.clamp(math.ceil(Ui.textWidth(text, 14)) + 16, 46, 72), 20)
 				grad.Color = Ui.seq(COLORS[look][1], COLORS[look][2])
 				label.TextColor3 = if look == "gold" then Ui.INK else Ui.WHITE
 				local stroke = label:FindFirstChildOfClass("UIStroke")
@@ -1272,6 +1275,8 @@ function Hud.start()
 	goalsFace:SetAttribute("Tut", "goals")
 	TapTip.hold(goalsFace, "Goals")
 	local goalBadge, goalBadgeText = Ui.badge(goalsFace, Color3.fromHex("#ff5252"))
+	-- (3 lower than other tiles' badges: at the usual spot its ring touched the tile above.)
+	goalBadge.Position = UDim2.new(1, 7, 0, -4)
 	-- The gift bell (web GiftBell): friends' helps, gifts and new postcards waiting (server/Mail
 	-- keeps the count in the player's "Mail" attribute). Opens the mail once a session by itself.
 	local bell = Ui.new("Frame", { Name = "GiftBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -94, 1, -194), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
@@ -1302,6 +1307,7 @@ function Hud.start()
 	local bolt = Icons.draw("bolt", collect, 30, Color3.fromHex("#7a4a00"), nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	TapTip.hold(collect, "Do it all: fix, fuel, collect, restart")
 	local readyBadge, readyText = Ui.badge(collect)
+	readyBadge.Position = goalBadge.Position
 	-- The recharge countdown: a corner badge on the tile (as Goals' count), not words under it.
 	local coolChip = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 8, 1, 6), Size = UDim2.fromOffset(32, 18), BackgroundColor3 = Color3.fromHex("#263238"), Visible = false, ZIndex = 3, Parent = collect }, { Ui.corner(9), Ui.stroke(2, Ui.WHITE) })
 	local coolText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = coolChip })
@@ -1636,10 +1642,7 @@ function Hud.start()
 	-- fly bar, and passing reward sparkles.
 	local KEEP: { [string]: boolean } = {
 		Panel = true, Popup = true, Toasts = true, Left = true, Right = true,
-		Tutorial = true, Tip = true, TipPulse = true, Fly = true,
-		-- (The tutorial's pulse and dim point at things inside menus: hidden here, a new player got
-		-- no pointer in SHOP, Rusty's or the race menu; phone play-through 2026-12-26.)
-		TutCue = true, Dim1 = true, Dim2 = true, Dim3 = true, Dim4 = true,
+		Tutorial = true, Tip = true, Fly = true,
 		Sparkle = true, Gain = true,
 	}
 	-- What a menu can cover: every piece of the top corners and every layer on Root but those.
