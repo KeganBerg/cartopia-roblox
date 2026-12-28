@@ -28,7 +28,6 @@ local Kit = shared("IslandKit")
 local Coast = shared("IslandCoast")
 local Exit = shared("FathomExit")
 local Jungle = shared("IslandJungle")
-local Nature = shared("Nature")
 
 local Cover = {}
 
@@ -127,13 +126,31 @@ end
 
 -- ---- The close-up pieces -------------------------------------------------------------------------
 
--- A clump of grass at (x, y, z), `tall` studs high in two shades (shared/Nature), or one light sprig
--- of it where it stands thick: a single mesh each, as there can be thousands round the player.
-local function clump(out: Out, x: number, y: number, z: number, seed: number, tall: number, colour: string, tip: string, sprig: boolean?)
-	if sprig then
-		Nature.sprig(out, "Blade", x, y, z, tall, seed, if hash(seed, 1) < 0.5 then colour else tip)
-	else
-		Nature.tuft(out, "Blade", x, y, z, tall, seed, tip, colour)
+-- A clump of `n` tapering blades (wedges, tips up) fanning out from (x, y, z), each leaning out its
+-- own way, two shades.
+local function clump(out: Out, x: number, y: number, z: number, seed: number, n: number, tall: number, lean0: number, colour: string, tip: string, width: number?)
+	local turn = hash(seed, 1) * math.pi * 2
+	for b = 1, n do
+		local a = turn + b * (math.pi * 2 / n) + (hash(seed, 10 + b) - 0.5) * 0.9
+		local h = tall * (0.62 + 0.38 * hash(seed, 20 + b))
+		local lean = lean0 + 0.3 * hash(seed, 30 + b)
+		local ry = a - HALF_PI
+		local up = { math.sin(-lean) * math.sin(ry), math.cos(lean), math.sin(-lean) * math.cos(ry) }
+		local foot = 0.3
+		table.insert(out, {
+			n = "Blade",
+			s = "Wedge",
+			u = x + math.cos(a) * 0.15 + up[1] * (h / 2 - foot),
+			y = y + up[2] * (h / 2 - foot),
+			v = z - math.sin(a) * 0.15 + up[3] * (h / 2 - foot),
+			w = 0.12,
+			h = h,
+			d = width or 0.5,
+			ry = ry,
+			rx = -lean,
+			c = if b % 2 == 0 then tip else colour,
+			m = "Grass",
+		})
 	end
 end
 
@@ -224,7 +241,7 @@ end
 local function stone(out: Out, g: Ground, seed: number, colours: { string }, size: number)
 	-- (On the ground as Roblox draws it, which on the volcano's steep slopes sits off Island.sample.)
 	local y = Island.drawnHeight(g.x, g.z)
-	Nature.rock(out, g.x, y, g.z, size * 1.15, seed, { n = "Stone", stone = colours[seed % #colours + 1] })
+	box(out, "Stone", "Egg", g.x, y + size * 0.08, g.z, size * 1.3, size * 0.65, size, colours[seed % #colours + 1], "Slate", { ry = hash(seed, 2) * math.pi, rz = (hash(seed, 3) - 0.5) * 0.3 })
 end
 
 local function shell(out: Out, g: Ground, seed: number)
@@ -312,16 +329,16 @@ function Cover.cell(ix: number, iz: number): Out
 			continue
 		end
 		if g.mat == "LeafyGrass" then
-			clump(out, g.x, g.y, g.z, s, (1.8 + 1.0 * hash(s, 2)) * size, LUSH[k % #LUSH + 1], "#9ad35e")
+			clump(out, g.x, g.y, g.z, s, 4 + k % 2, (1.8 + 1.0 * hash(s, 2)) * size, 0.25, LUSH[k % #LUSH + 1], "#9ad35e", 0.6)
 		elseif g.mat == "Grass" then
-			clump(out, g.x, g.y, g.z, s, (1.3 + 0.8 * hash(s, 2)) * size, GREEN[k % #GREEN + 1], "#b2dc6e")
+			clump(out, g.x, g.y, g.z, s, 3 + k % 2, (1.3 + 0.8 * hash(s, 2)) * size, 0.3, GREEN[k % #GREEN + 1], "#b2dc6e")
 		elseif g.mat == "Ground" or g.mat == "Rock" then
 			if k % 2 == 0 then
-				clump(out, g.x, g.y, g.z, s, 1.2 + 0.8 * hash(s, 2), DRY[k % #DRY + 1], "#7f9a4a")
+				clump(out, g.x, g.y, g.z, s, 4, 1.2 + 0.8 * hash(s, 2), 0.4, DRY[k % #DRY + 1], "#7f9a4a")
 			end
 		elseif g.mat == "Sand" then
 			if g.shore > Island.BEACH * 0.6 and k % 2 == 0 then
-				clump(out, g.x, g.y, g.z, s, 2.2 + 1.2 * hash(s, 2), DUNE[k % #DUNE + 1], "#c9c48a")
+				clump(out, g.x, g.y, g.z, s, 6, 2.2 + 1.2 * hash(s, 2), 0.35, DUNE[k % #DUNE + 1], "#c9c48a", 0.35)
 			end
 		end
 	end
@@ -452,13 +469,13 @@ function Cover.dense(ix: number, iz: number): Out
 			continue
 		end
 		if g.mat == "LeafyGrass" then
-			clump(out, g.x, g.y, g.z, s, (1.5 + 0.8 * hash(s, 2)) * size, LUSH[k % #LUSH + 1], "#9ad35e", true)
+			clump(out, g.x, g.y, g.z, s, 3, (1.5 + 0.8 * hash(s, 2)) * size, 0.3, LUSH[k % #LUSH + 1], "#9ad35e", 0.55)
 		elseif g.mat == "Grass" then
-			clump(out, g.x, g.y, g.z, s, (1.0 + 0.6 * hash(s, 2)) * size, GREEN[k % #GREEN + 1], "#b2dc6e", true)
+			clump(out, g.x, g.y, g.z, s, 3, (1.0 + 0.6 * hash(s, 2)) * size, 0.35, GREEN[k % #GREEN + 1], "#b2dc6e")
 		elseif g.mat == "Sand" and g.shore > Island.BEACH * 0.75 and k % 3 == 0 then
-			clump(out, g.x, g.y, g.z, s, 1.6 + 0.8 * hash(s, 2), DUNE[k % #DUNE + 1], "#c9c48a", true)
+			clump(out, g.x, g.y, g.z, s, 4, 1.6 + 0.8 * hash(s, 2), 0.4, DUNE[k % #DUNE + 1], "#c9c48a", 0.35)
 		elseif (g.mat == "Ground" or g.mat == "Rock") and k % 4 == 0 then
-			clump(out, g.x, g.y, g.z, s, 1.0 + 0.6 * hash(s, 2), DRY[k % #DRY + 1], "#7f9a4a", true)
+			clump(out, g.x, g.y, g.z, s, 3, 1.0 + 0.6 * hash(s, 2), 0.45, DRY[k % #DRY + 1], "#7f9a4a")
 		end
 	end
 	for _, p in out do
@@ -502,25 +519,37 @@ local function tallGrass(out: Out, x: number, g: number, z: number, seed: number
 	local k = 0.8 + 0.4 * hash(seed, 1)
 	local col = if dry then DRY[seed % #DRY + 1] else LUSH[seed % #LUSH + 1]
 	box(out, "Tussock", "Egg", x, g + 0.1 * k, z, 1.8 * k, 0.7 * k, 1.8 * k, col, "Grass", { lod = "both" })
-	clump(out, x, g, z, seed, 4.6 * k, col, if dry then "#c2b77a" else "#7fc04e")
-	clump(out, x, g, z, seed + 99, 3.2 * k, if dry then "#b0a666" else "#5aa83c", col)
+	local list: Out = {}
+	clump(list, x, g, z, seed, 7, 4.4 * k, 0.35, col, if dry then "#c2b77a" else "#7fc04e", 0.7)
+	clump(list, x, g, z, seed + 99, 5, 3.0 * k, 0.6, if dry then "#b0a666" else "#5aa83c", col, 0.6)
+	for _, p in list do
+		p.lod = "near"
+		table.insert(out, p)
+	end
 end
 
--- A mossy boulder (solid), stones fallen against its foot.
+-- A mossy boulder: two craggy near-cubes tipped over and half sunk, moss over the top (solid).
 local function boulder(out: Out, x: number, g: number, z: number, seed: number)
 	local size = 4 + 4 * hash(seed, 1)
 	local turn = hash(seed, 2) * math.pi
+	local tilt = (hash(seed, 3) - 0.5) * 0.3
 	local low = math.min(g, Island.drawnHeight(x, z))
 	for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		low = math.min(low, Island.drawnHeight(x + o[1] * size * 0.6, z + o[2] * size * 0.6))
 	end
-	Nature.rock(out, x, low, z, size * 1.2, seed, { n = "Boulder", stone = STONE[seed % #STONE + 1], cap = "#4f8a35", capN = "BoulderMoss", lod = "both", solid = true })
+	local col = STONE[seed % #STONE + 1]
+	box(out, "Boulder", "Block", x, low + size * 0.12, z, size, size * 0.85, size * 0.9, col, "Slate", { lod = "both", solid = true, ry = turn, rz = 0.6 + tilt, rx = 0.5 - tilt })
+	box(out, "Boulder", "Block", x + math.cos(turn) * size * 0.45, low + size * 0.02, z - math.sin(turn) * size * 0.45, size * 0.7, size * 0.65, size * 0.65, STONE[(seed + 1) % #STONE + 1], "Slate", { lod = "near", solid = true, ry = turn + 0.9, rz = -0.55, rx = 0.7 })
+	box(out, "BoulderMoss", "Egg", x, low + size * 0.5, z, size * 0.95, size * 0.3, size * 0.88, "#4f8a35", "Grass", { lod = "near", ry = turn })
+	-- A third slab split off the other side, and stones fallen against its foot.
+	local bx, bz = x - math.cos(turn) * size * 0.42, z + math.sin(turn) * size * 0.42
+	box(out, "Boulder", "Block", bx, low + size * 0.05, bz, size * 0.55, size * 0.5, size * 0.6, STONE[(seed + 2) % #STONE + 1], "Slate", { lod = "near", solid = true, ry = turn - 0.7, rz = 0.45, rx = -0.6 })
 	for i = 0, 2 do
 		local a = turn + 1.3 + i * 1.9
-		local r = size * 0.7
+		local r = size * 0.63
 		local sz = size * (0.22 + 0.08 * hash(seed, 10 + i))
 		local px, pz = x + math.cos(a) * r, z - math.sin(a) * r
-		Nature.rock(out, px, Island.sample(px, pz).h, pz, sz * 1.3, seed + i, { n = "BoulderStone", stone = STONE[(seed + i) % #STONE + 1], lod = "fine" })
+		box(out, "BoulderStone", "Egg", px, Island.sample(px, pz).h + sz * 0.15, pz, sz * 1.4, sz * 0.8, sz, STONE[(seed + i) % #STONE + 1], "Slate", { lod = "fine", ry = a })
 	end
 end
 

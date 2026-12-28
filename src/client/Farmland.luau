@@ -1162,7 +1162,7 @@ function Farmland.start()
 		end
 		local GC = GroundCover.CELL
 		local covers, updateCovers = nearCells(GC, COVER, COVER_LOW, COVER_OUT, function(ix: number, iz: number)
-			return GroundCover.cell(ix, iz, Catalog.SEASON, lowGraphics())
+			return GroundCover.cell(ix, iz, Catalog.SEASON)
 		end)
 		local function onIsland(eye: Vector3): boolean
 			return Island.inBox(eye.X, eye.Z, 150) and eye.Y < Island.sample(eye.X, eye.Z).h + 220

@@ -5,7 +5,7 @@
 -- the tests and preview tools can use it; client/Farmland draws it only right round the player
 -- (a small radius, fewer on low graphics settings): pieces in shared/FarmProps' shape, all "near",
 -- in the world's frame (u = x, v = z, y the ground's height), nothing to bump into but boulders
--- and logs. The plants, stones and drifts are shared/Nature's meshes.
+-- and logs.
 --
 -- What grows follows the ground: grass and flowers on grass, stones on rock and bare ground,
 -- reeds on the lake's sandy shore, nothing on crops, ploughed rows, roads, yards or downtown; in
@@ -21,7 +21,6 @@ end
 
 local Land = shared("Landscape")
 local RoadClear = shared("RoadClear")
-local Nature = shared("Nature")
 
 local GroundCover = {}
 
@@ -38,11 +37,7 @@ local function hash(a: number, b: number): number
 end
 
 local HALF_PI = math.pi / 2
--- Stone's greys (frosted in winter, as the countryside's rock: server/Landscape).
-local STONE = { [true] = { "#a4a9ad", "#969ca0", "#b0b4b7" }, [false] = { "#8a8580", "#9b958c", "#a39d94" } }
 local FLOWERS = { "#f06292", "#ffd54f", "#ba68c8", "#ffffff", "#ff8a65", "#64b5f6" }
--- A blade of grass' colours, and its darker ones' (dry in the fall and winter).
-local DEEP = { summer = { "#6f9a3c", "#7aa644", "#648f36" }, spring = { "#74ab40", "#80b54a", "#6aa038" }, fall = { "#8f8448", "#a08a4c", "#7f843f" }, winter = { "#a3905f", "#ac9a6a", "#968557" } }
 local GRASS = { summer = { "#8dbf4e", "#9ccc5a", "#7cae45" }, spring = { "#94cc55", "#a5d863", "#86bd4a" }, fall = { "#b0a650", "#bfa85a", "#98a048" }, winter = { "#cfc49c", "#d9cfaa", "#bfb48d" } }
 
 -- What the ground is at (x, z), for what may grow there: its height and Landscape material, or nil
@@ -74,9 +69,8 @@ local function ground(x: number, z: number, season: string?, clear: number): (nu
 	return s.h, Land.material(x, z, s, slope, season)
 end
 
--- The pieces round one cell (ix, iz): CELL studs square from ix * CELL, iz * CELL. `light` (phones
--- and low graphics settings): as much grass, but only the middle clump of each patch is a full one, the rest light sprigs.
-function GroundCover.cell(ix: number, iz: number, season: string?, light: boolean?): { Piece }
+-- The pieces round one cell (ix, iz): CELL studs square from ix * CELL, iz * CELL.
+function GroundCover.cell(ix: number, iz: number, season: string?): { Piece }
 	local out: { Piece } = {}
 	local C = GroundCover.CELL
 	local x0, z0 = ix * C, iz * C
@@ -87,7 +81,6 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 	local seed = ix * 92821 + iz * 68917 + 7
 	local winter = season == "winter"
 	local greens = GRASS[season or "summer"] or GRASS.summer
-	local deeps = DEEP[season or "summer"] or DEEP.summer
 	local function spot(k: number): (number, number)
 		return x0 + hash(seed, k) * C, z0 + hash(seed, k + 5000) * C
 	end
@@ -95,44 +88,67 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 		p.lod = "near"
 		table.insert(out, p)
 	end
+	-- Grass clumps: BLADES thin tapering blades (wedges, their tips pointed) fanning out from a point,
+	-- each leaning out a little its own way, in two shades. (Three flat slabs read as shards.)
+	local BLADES = 5
+	local function clump(x: number, y: number, z: number, k: number, colour: string, tall: number, dry: boolean)
+		local turn = hash(seed, k + 100) * math.pi * 2
+		for b = 1, BLADES do
+			local a = turn + b * (math.pi * 2 / BLADES) + (hash(seed, k * 8 + b + 150) - 0.5) * 0.9
+			local h = tall * (0.65 + 0.35 * hash(seed, k * 8 + b + 170))
+			local lean = 0.3 + 0.35 * hash(seed, k * 8 + b + 190)
+			-- (A wedge's tip is at the top of its +Z edge; tilted toward its -Z, turned so that leans
+			-- out along a, its foot at the clump's point and a hair under the ground.)
+			local ry = a - HALF_PI
+			local up = { math.sin(-lean) * math.sin(ry), math.cos(lean), math.sin(-lean) * math.cos(ry) }
+			local foot = 0.25
+			add({
+				n = "Blade",
+				s = "Wedge",
+				u = x + math.cos(a) * 0.15 + up[1] * (h / 2 - foot),
+				y = y + up[2] * (h / 2 - foot),
+				v = z - math.sin(a) * 0.15 + up[3] * (h / 2 - foot),
+				w = 0.12,
+				h = h,
+				d = 0.5,
+				ry = ry,
+				rx = -lean,
+				c = if b % 2 == 0 then colour else (if dry then "#a99b6e" else "#6f9a3c"),
+				m = "Grass",
+			})
+		end
+	end
 	-- Where this cell's boulder will lie (4. below), if it has one: the clumps keep out of it.
 	local bx, bz, br = 0, 0, -1
 	if hash(seed, 800) < 0.4 then
 		bx, bz = spot(801)
-		br = (5 + 5 * hash(seed, 802)) * 0.9
+		br = (5 + 5 * hash(seed, 802)) * 0.8
 	end
 	local function clearOfBoulder(x: number, z: number): boolean
 		return (x - bx) ^ 2 + (z - bz) ^ 2 > (br + 1) ^ 2
 	end
-	-- 1. Grass on grass (dry tufts poking up out of the snow in winter). It grows in patches, tall in
-	-- the middle and short round the edge, with a few sprigs on their own between, so the land reads
-	-- as wild meadow and not as an even scatter; each patch has its own green, some gone to seed.
-	local PATCHES, PATCH, LONE = if winter then 4 else 5, 8, 6
-	for k = 1, PATCHES * PATCH + LONE do
-		local g, i = 1 + (k - 1) // PATCH, (k - 1) % PATCH
-		local alone = g > PATCHES
+	-- 1. Grass clumps and weeds on grass (dry, frosted tufts in winter).
+	for k = 1, 14 do
 		local x, z = spot(k)
-		if not alone then
-			-- (The first in the middle, three clumps close about it, short sprigs round those.)
-			local cx, cz = spot(60 + g)
-			local a = hash(seed, 70 + g) * math.pi * 2 + i * 2.4
-			local r = if i == 0 then 0 elseif i < 4 then 1.3 + 1.2 * hash(seed, k + 400) else 2.8 + 2.2 * hash(seed, k + 400)
-			x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
-		end
 		local y, m = ground(x, z, season, 1)
 		if y and (m == "Grass" or m == "Ground" or (winter and m == "Snow")) and clearOfBoulder(x, z) then
-			local tint = 1 + math.floor(hash(seed, g + 200) * #greens)
-			local tall = (if winter then 2.3 else 2.9) * (if i == 0 then 1 else 0.62 + 0.25 * hash(seed, k + 300))
-			if alone or i > 3 then
-				Nature.sprig(out, "Grass", x, y, z, tall * 0.62, seed + k * 7, if k % 3 == 0 then deeps[tint] else greens[tint])
-			elseif i == 1 and hash(seed, g + 210) < 0.5 then
-				local dry = winter or season == "fall"
-				Nature.weed(out, "Weed", x, y, z, tall * 1.7, seed + k, if dry then deeps[tint] else greens[tint], if season == "summer" or season == "spring" then "#d8d0b0" else "#b08a52")
-			elseif i == 3 or (light and i > 0) then
-				Nature.sprig(out, "Grass", x, y, z, tall, seed + k * 7, greens[tint])
-			else
-				Nature.tuft(out, "Grass", x, y, z, tall, seed + k * 7, greens[tint], deeps[tint])
+			local colour = greens[1 + math.floor(hash(seed, k + 200) * #greens)]
+			-- (Winter's dry tufts are shorter, poking up out of the snow.)
+			clump(x, y, z, k, colour, (1.6 + 1.4 * hash(seed, k + 300)) * (if winter then 0.75 else 1), winter or season == "fall")
+		end
+	end
+	for k = 1, 3 do
+		local x, z = spot(30 + k)
+		local y, m = ground(x, z, season, 1)
+		if y and m == "Grass" and not winter then
+			-- A weed: two tall stalks with seed heads.
+			for b = 0, 1 do
+				local du = (b - 0.5) * 0.8
+				local tall = 2.2 + hash(seed, 400 + k * 2 + b) * 1.2
+				add({ n = "Stalk", s = "Block", u = x + du, y = y + tall / 2, v = z, w = 0.2, h = tall, d = 0.2, rz = (b - 0.5) * 0.25, c = greens[3], m = "Grass" })
 			end
+			add({ n = "WeedLeaves", s = "Ball", u = x, y = y + 0.5, v = z, w = 1.8, h = 1.8, d = 1.8, c = greens[3], m = "Grass" })
+			add({ n = "Seeds", s = "Ball", u = x, y = y + 3.3, v = z, w = 0.6, h = 0.6, d = 0.6, c = if season == "fall" then "#b08a52" else "#d8d0b0", m = "Fabric" })
 		end
 	end
 	-- 2. Wildflowers in little patches (spring and summer the most).
@@ -141,8 +157,12 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 		local x, z = spot(40 + k)
 		local y, m = ground(x, z, season, 2)
 		if y and m == "Grass" then
-			local colour = FLOWERS[1 + math.floor(hash(seed, 520 + k) * #FLOWERS)]
-			Nature.flowers(out, "Flower", x, y, z, 2.1 + 0.9 * hash(seed, 500 + k), seed + 40 + k, colour, if colour == "#ffd54f" then "#a86a1c" else "#ffc93a")
+			add({ n = "Leaves", s = "Ball", u = x, y = y + 0.3, v = z, w = 2.2, h = 2.2, d = 2.2, c = greens[3], m = "Grass" })
+			for f = 1, 3 do
+				local a = hash(seed, 500 + k * 4 + f) * math.pi * 2
+				local colour = FLOWERS[1 + math.floor(hash(seed, 520 + k) * #FLOWERS)]
+				add({ n = "Flower", s = "Ball", u = x + math.cos(a) * 1.1, y = y + 1.3, v = z + math.sin(a) * 1.1, w = 0.8, h = 0.8, d = 0.8, c = colour, m = "SmoothPlastic" })
+			end
 		end
 	end
 	-- 3. A patch of sunflowers now and then (summer and early autumn), facing the morning sun.
@@ -166,8 +186,9 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 		local y, m = ground(x, z, season, 1)
 		-- (In winter most lie under the snow: only the odd one on a bare bank or by the road.)
 		if y and m ~= "Sand" and not (winter and m == "Snow" and k > 1) and clearOfBoulder(x, z) then
-			local size = 1 + 1.7 * hash(seed, 720 + k)
-			Nature.rock(out, x, y, z, size, seed + 700 + k, { n = "Stone", stone = STONE[winter][1 + math.floor(hash(seed, 750 + k) * 3)] })
+			-- A rounded stone half sunk in the ground (a box read as a dropped brick).
+			local size = 0.8 + 1.4 * hash(seed, 720 + k)
+			add({ n = "Stone", s = "Egg", u = x, y = y + size * 0.1, v = z, w = size * 1.3, h = size * 0.7, d = size, ry = hash(seed, 730 + k) * math.pi, rz = (hash(seed, 740 + k) - 0.5) * 0.3, c = if hash(seed, 750 + k) < 0.5 then "#8f8a84" else "#a39d94", m = "Slate" })
 		end
 	end
 	if hash(seed, 800) < 0.4 then
@@ -175,18 +196,18 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 		local y, m = ground(x, z, season, 6)
 		if y and m ~= "Sand" then
 			local size = 5 + 5 * hash(seed, 802)
+			local turn = hash(seed, 803) * math.pi
+			local tilt = (hash(seed, 804) - 0.5) * 0.3
 			-- Bedded on the lowest ground under it, so no edge stands clear of a slope.
 			local low = y :: number
 			for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 				low = math.min(low, Land.sample(x + o[1] * size * 0.6, z + o[2] * size * 0.6).h)
 			end
-			Nature.rock(out, x, low, z, size * 1.25, seed + 800, {
-				n = "Boulder",
-				stone = STONE[winter][1 + math.floor(hash(seed, 803) * 3)],
-				cap = if winter then Nature.SNOW else Nature.MOSS,
-				capM = if winter then "Snow" else "Grass",
-				solid = true,
-			})
+			-- Craggy, as the countryside's boulders (FarmProps): two near-cubes tipped well over
+			-- and half sunk, moss (snow in winter) lying over the top that their corners poke through.
+			add({ n = "Boulder", s = "Block", u = x, y = low + size * 0.12, v = z, w = size, h = size * 0.85, d = size * 0.9, ry = turn, rz = 0.6 + tilt, rx = 0.5 - tilt, c = "#8a8580", m = "Slate", solid = true })
+			add({ n = "Boulder", s = "Block", u = x + math.cos(turn) * size * 0.45, y = low + size * 0.02, v = z - math.sin(turn) * size * 0.45, w = size * 0.7, h = size * 0.65, d = size * 0.65, ry = turn + 0.9, rz = -0.55, rx = 0.7, c = "#9b958c", m = "Slate", solid = true })
+			add({ n = "Moss", s = "Egg", u = x, y = low + size * 0.5, v = z, w = size * 0.95, h = size * 0.3, d = size * 0.88, ry = turn, c = if winter then "#eef2f5" else "#5f7f35", m = if winter then "Snow" else "Grass" })
 		end
 	end
 	-- 5. Where the land is wooded (the south's forest, glades round the countryside, the farmland's
@@ -200,7 +221,10 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 			local x, z = spot(900 + k)
 			local y, m = ground(x, z, season, 1)
 			if y and m == "Grass" then
-				Nature.fern(out, "Fern", x, y, z, 1.9 + 0.8 * hash(seed, 910 + k), seed + 900 + k)
+				for b = 0, 2 do
+					local a = hash(seed, 910 + k) * math.pi + b * (math.pi * 2 / 3)
+					add({ n = "Frond", s = "Wedge", u = x + math.cos(a) * 1.1, y = y + 0.7, v = z - math.sin(a) * 1.1, w = 0.9, h = 1.4, d = 2.6, ry = a + HALF_PI, c = "#3f7a32", m = "Grass" })
+				end
 			end
 		end
 		if hash(seed, 950) < 0.45 then
@@ -246,7 +270,7 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 				-- (Its ends on the ground on a slope: bedded at the lower of its two ends.)
 				local ex, ez = math.cos(turn) * len * 0.45, -math.sin(turn) * len * 0.45
 				local low = math.min(y :: number, Land.sample(x + ex, z + ez).h, Land.sample(x - ex, z - ez).h)
-				Nature.drift(out, "Drift", x, low, z, len, tall * 0.75, turn, seed + 1100 + k)
+				add({ n = "Drift", s = "Egg", u = x, y = low + tall * 0.2, v = z, w = len, h = tall, d = len * (0.35 + 0.15 * hash(seed, 1140 + k)), ry = turn, c = "#f4f7fa", m = "Snow" })
 			end
 		end
 		if hash(seed, 1150) < 0.22 then
@@ -263,9 +287,12 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 				end
 				if hi - lo < 0.25 then
 					add({ n = "Ice", s = "Cylinder", u = x, y = hi + 0.06, v = z, w = 0.12, h = r * 2, d = r * 2 * 0.8, rz = HALF_PI, ry = hash(seed, 1153) * math.pi, c = "#bfe2f0", m = "Ice" })
-					local t = hash(seed, 1160) * math.pi * 2
-					local u, v = x + math.cos(t) * (r * 0.85), z + math.sin(t) * (r * 0.75)
-					Nature.tuft(out, "DryReed", u, Land.sample(u, v).h, v, 2.4, seed + 1160, "#c2ad78", "#94814f", 0.6)
+					for b = 0, 2 do
+						local t = hash(seed, 1160 + b) * math.pi * 2
+						local u, v = x + math.cos(t) * (r * 0.85), z + math.sin(t) * (r * 0.75)
+						local gy = Land.sample(u, v).h
+						add({ n = "DryReed", s = "Block", u = u, y = gy + 1.1, v = v, w = 0.18, h = 2.4, d = 0.18, rz = (b - 1) * 0.2, c = "#a99b6e", m = "Grass" })
+					end
 				end
 			end
 		end
@@ -277,12 +304,13 @@ function GroundCover.cell(ix: number, iz: number, season: string?, light: boolea
 		if q > 0.92 and q < 1.12 and not winter then
 			local s = Land.sample(x, z)
 			local base = math.max(s.h, Land.WATER - 0.2)
-			Nature.tuft(out, "Reed", x, base, z, 5 + 1.5 * hash(seed, 1010 + k), seed + 1000 + k, "#86a34c", "#64803a", 0.45)
-			for b = 0, 1 do
-				local tall = 4.6 + 1.6 * hash(seed, 1020 + k * 2 + b)
-				local u = x + (b - 0.5) * 0.9
-				add({ n = "Stalk", s = "Cylinder", u = u, y = base + tall / 2, v = z, w = tall, h = 0.14, d = 0.14, rz = HALF_PI, c = "#6f8a3a", m = "Grass" })
-				add({ n = "Cattail", s = "Cylinder", u = u, y = base + tall - 0.2, v = z, w = 1.2, h = 0.42, d = 0.42, rz = HALF_PI, c = "#6b4423", m = "Fabric" })
+			for b = 0, 2 do
+				local tall = 4 + 2 * hash(seed, 1010 + k * 3 + b)
+				local u = x + (b - 1) * 0.7
+				add({ n = "Reed", s = "Block", u = u, y = base + tall / 2, v = z, w = 0.25, h = tall, d = 0.25, rz = (b - 1) * 0.15, c = "#6f8a3a", m = "Grass" })
+				if b == 1 then
+					add({ n = "Cattail", s = "Cylinder", u = u, y = base + tall - 0.3, v = z, w = 1.4, h = 0.6, d = 0.6, rz = HALF_PI, c = "#6b4423", m = "Fabric" })
+				end
 			end
 		end
 	end

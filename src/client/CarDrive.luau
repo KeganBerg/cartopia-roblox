@@ -742,11 +742,6 @@ function CarDrive.isActive(): boolean
 	return active
 end
 
--- The driven car's wheels (nil when not driving, or till they're known): client/SnowTracks.
-function CarDrive.wheels(): Wheels.Rig?
-	return if active and body then body.wheels else nil
-end
-
 -- Drifting: whether the drift is held going fast, and how far the car is sliding (radians, +:
 -- going left of the nose; 0 when not driving).
 function CarDrive.drifting(): boolean

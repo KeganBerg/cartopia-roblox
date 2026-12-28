@@ -6,10 +6,6 @@
 -- snow lying on the pine's tiers and along the oak's branches). They used to be a ball on a stick or
 -- a stack of flat discs, which read as placeholders next to the towns' and countryside's trees.
 --
--- In winter an oak is one of the bare trees modelled for it (shared/Nature.tree: limbs splitting
--- down to twigs, snow along their tops), three of them told apart by their size; the web's own was a
--- trunk with a few stumps. Far off, and on phones, it's the same tree without its twigs.
---
 -- Each tree is a handful of MeshParts sharing a few meshes (Roblox draws copies of one mesh
 -- cheaply), and a far-off copy can be "lite": only its biggest pieces.
 
@@ -19,7 +15,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Models = Shared:WaitForChild("Models")
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
-local Nature = require(Shared:WaitForChild("Nature")) :: any
 local PineTiers = require(Shared:WaitForChild("PineTiers")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 
@@ -38,25 +33,9 @@ local TRUNK = { pine = { 2, 6 }, oak = { 2.2, 8 } }
 -- Pieces a lite (far-off) tree keeps: its biggest by volume.
 local LITE = 3
 
--- Whether an oak is bare this season, and those trees' meshes are here.
-local function bare(kind: string, season: string?): boolean
-	return kind == "oak" and (season or Catalog.SEASON) == "winter" and Builder.has(Nature.tree(1))
-end
-local function bareReady(): boolean
-	if not bare("oak") then
-		return true
-	end
-	for salt = 1, 12 do
-		if not Builder.complete(Nature.tree(salt)) or not Builder.complete(Nature.tree(salt, true)) then
-			return false
-		end
-	end
-	return true
-end
-
 -- Whether both trees' meshes are here (until then build returns nil).
 function TownTrees.ready(): boolean
-	return Builder.complete("pine@1") and Builder.complete("tree@1") and bareReady()
+	return Builder.complete("pine@1") and Builder.complete("tree@1")
 end
 
 -- This season's look: the parts the season leaves out are dropped, its extras (snow) added.
@@ -101,10 +80,6 @@ export type Options = {
 function TownTrees.build(kind: Kind, scale: number, options: Options?): Model?
 	local o: Options = options or {}
 	local name = TownTrees.MODEL[kind]
-	local wild = bare(kind, o.season)
-	if wild then
-		name = Nature.tree(math.floor(scale * 9973), o.lite or Detail.low())
-	end
 	if not name or not Builder.complete(name) then
 		return nil
 	end
@@ -117,9 +92,7 @@ function TownTrees.build(kind: Kind, scale: number, options: Options?): Model?
 		tree:Destroy()
 		return nil
 	end
-	if not wild then
-		seasoned(tree, name, o.season)
-	end
+	seasoned(tree, name, o.season)
 	local foot = tree:GetPivot()
 	local parts: { BasePart } = {}
 	for _, d in tree:GetDescendants() do
