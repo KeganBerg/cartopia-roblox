@@ -161,11 +161,11 @@ local function hero(parent: Instance, ev: any, points: number, ends: number, pla
 	Ui.text({ Name = "Name", Text = string.upper(ev.name), TextSize = if #ev.name > 18 then 30 else 38, Stroke = 3, StrokeColor = INK, Shadow = 3, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(136, 14), Size = UDim2.new(1, -136 - 210, 0, 46), ZIndex = 3, Parent = h })
 	local endsText = `⏳ Ends {Events.when(ends)}`
 	local pill = Ui.new("Frame", { Name = "Ends", Position = UDim2.fromOffset(136, 70), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(endsText, 19)) + 28, 38), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.6, ZIndex = 3, Parent = h }, { Ui.round() })
-	Ui.text({ Text = endsText, Body = true, Weight = "heavy", TextSize = 19, TextColor3 = Color3.fromHex("#ffe2b8"), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = pill })
+	Ui.text({ Text = endsText, Body = true, Weight = "heavy", TextSize = 19, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = pill })
 	-- Points and rank on a soft glass card at the right.
 	local box = Ui.new("Frame", { Name = "Points", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(190, 102), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.85, ZIndex = 3, Parent = h }, { Ui.corner(16) })
 	Ui.text({ Name = "Value", Text = Ui.commas(points), TextSize = 44, Stroke = 3, StrokeColor = INK, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 50), ZIndex = 4, Parent = box })
-	Ui.text({ Name = "Rank", Text = if place then `Your rank #{place}` elseif points > 0 then "Outside top 100" else "Not ranked yet", Body = true, Weight = "heavy", TextSize = 19, TextColor3 = Color3.fromHex("#ffe2b8"), TextWrapped = true, Position = UDim2.fromOffset(6, 60), Size = UDim2.new(1, -12, 0, 30), ZIndex = 4, Parent = box })
+	Ui.text({ Name = "Rank", Text = if place then `Your rank #{place}` elseif points > 0 then "Outside top 100" else "Not ranked yet", Body = true, Weight = "heavy", TextSize = 19, TextColor3 = Ui.WHITE, TextWrapped = true, Position = UDim2.fromOffset(6, 60), Size = UDim2.new(1, -12, 0, 30), ZIndex = 4, Parent = box })
 end
 
 -- The reward track: a stop for every milestone, filled up to your points.
@@ -233,7 +233,7 @@ end
 
 -- The top-100 prizes: the trophy at each grade and its gems.
 local function prizes(parent: Instance, ev: any, order: number)
-	local row = Ui.new("Frame", { Name = "Prizes", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = Color3.fromHex("#fff6e5"), Parent = parent }, {
+	local row = Ui.new("Frame", { Name = "Prizes", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = Ui.WHITE, Parent = parent }, {
 		Ui.corner(18),
 		Ui.stroke(3, Color3.fromHex("#ffc46b")),
 	})
@@ -343,7 +343,7 @@ local function objective(parent: Instance, ev: any, obj: any, n: number, order: 
 		Ui.corner(16),
 		Ui.stroke(3, if finished then Color3.fromHex("#8ed96b") else Ui.EDGE),
 	})
-	local icon = Ui.new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = Color3.fromHex("#fff1dc"), Parent = card }, { Ui.corner(14) })
+	local icon = Ui.new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = Color3.fromHex("#dbe8fa"), Parent = card }, { Ui.corner(14) })
 	Ui.text({ Text = obj.icon, TextSize = 34, Size = UDim2.fromScale(1, 1), Parent = icon })
 	local what = Defs.text(obj, n)
 	local textW = width - 82 - RIGHT - 6

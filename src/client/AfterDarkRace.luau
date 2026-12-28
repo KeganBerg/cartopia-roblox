@@ -258,7 +258,7 @@ local WHY_NO = {
 local WHY_CANCEL = {
 	["false"] = "You left the box before GO! Stop in it and race again",
 	car = "Race off: you left your car",
-	lost = "Race off: follow the rings",
+	lost = "Race off: go through the gates",
 	warp = "Race off",
 	quit = "You left the race",
 }

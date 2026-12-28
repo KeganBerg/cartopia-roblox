@@ -273,7 +273,7 @@ function Cup.extras(ctx: any, which: any, _started: any, again: (string, any) ->
 		-- A first win's free crate (CupPrizePopup) and a whole class's cup won.
 		view = function(card: Frame, res: any, y: number): number
 			local function row(name: string, icon: string, text: string, sub: string?)
-				local f = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(330, 40), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
+				local f = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(330, 40), BackgroundColor3 = Ui.WHITE, Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
 				Ui.text({ Text = icon, TextSize = 26, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(36, 40), Parent = f })
 				Ui.text({ Text = text, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(46, if sub then 2 else 0), Size = UDim2.new(1, -52, 0, if sub then 22 else 40), Parent = f })
 				if sub then

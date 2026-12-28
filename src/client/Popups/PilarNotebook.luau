@@ -21,7 +21,7 @@ local saved: any = nil
 local showing = false
 
 local function page(parent: Instance, y: number, h: number, head: string, words: string, right: number?)
-	local p = Ui.new("Frame", { Name = "Page", Position = UDim2.fromOffset(28, y), Size = UDim2.new(1, -56, 0, h), BackgroundColor3 = Color3.fromHex("#fbf1d6"), Parent = parent }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#c9b27a")) })
+	local p = Ui.new("Frame", { Name = "Page", Position = UDim2.fromOffset(28, y), Size = UDim2.new(1, -56, 0, h), BackgroundColor3 = Ui.WHITE, Parent = parent }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#a9bfdd")) })
 	Ui.text({ Text = head, TextSize = 22, TextColor3 = Color3.fromHex("#2e7d57"), Stroke = 0, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -36, 0, 26), Parent = p })
 	Ui.text({ Text = words, Body = true, TextSize = 20, TextColor3 = INK, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(18, 40), Size = UDim2.new(1, -36 - (right or 0), 1, -48), Parent = p })
 end

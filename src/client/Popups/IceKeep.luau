@@ -61,9 +61,9 @@ function IceKeep.card(ctx: any, k: number?, got: { boolean }, done: (() -> ())?)
 			Position = UDim2.fromOffset(36, y),
 			Size = UDim2.fromOffset(W - 72, paperH),
 			Rotation = -1,
-			BackgroundColor3 = Color3.fromHex("#efe2c0"),
+			BackgroundColor3 = Ui.WHITE,
 			Parent = face,
-		}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient("#f6ecd0", "#e2d2a6") })
+		}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient("#ffffff", "#dfe9f6") })
 		local words = Ui.text({
 			Text = kp.text,
 			TextSize = 22,

@@ -1302,7 +1302,7 @@ function Hud.start()
 	local _ = collectShadow
 	local inner = Ui.new("Frame", { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = Ui.WHITE, ZIndex = 0, Parent = collect }, {
 		Ui.corner(14),
-		Ui.new("UIGradient", { Rotation = 70, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#fff3b0")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) }) }),
+		Ui.new("UIGradient", { Rotation = 70, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#ffe97a")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) }) }),
 	})
 	local bolt = Icons.draw("bolt", collect, 30, Color3.fromHex("#7a4a00"), nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	TapTip.hold(collect, "Do it all: fix, fuel, collect, restart")
@@ -1502,7 +1502,7 @@ function Hud.start()
 			if ig then
 				ig.Color = if cooling
 					then Ui.seq("#eceff1", "#b0bec5")
-					else ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#fff3b0")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) })
+					else ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#ffe97a")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("#ffc21a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#f39b00")) })
 			end
 			for _, p in bolt:GetDescendants() do
 				if p:IsA("Frame") then
@@ -1782,6 +1782,18 @@ function Hud.start()
 			end
 		end
 	end
+	-- In a race on any screen: the goal ("Build Rusty's Rescue") waits till it's over.
+	local function raceHide()
+		local goal = center:FindFirstChild("GoalTracker")
+		if goal and goal:IsA("GuiObject") and not underMenu[goal] then
+			local was = goal.Visible
+			hide(goal)
+			goal:SetAttribute("DriveHidden", true)
+			if not ruled[goal] then
+				wanted[goal] = was
+			end
+		end
+	end
 	local exploring = Exploring.active
 	local function driveHide()
 		local racing = phoneRace()
@@ -1850,6 +1862,10 @@ function Hud.start()
 		if desk then
 			key ..= "|desk"
 		end
+		local racing = RaceLock.active()
+		if racing then
+			key ..= "|racing"
+		end
 		local explore = exploring()
 		if explore then
 			key ..= "|explore"
@@ -1887,6 +1903,9 @@ function Hud.start()
 		end
 		if desk then
 			deskDriveHide()
+		end
+		if racing then
+			raceHide()
 		end
 		if explore then
 			exploreHide()

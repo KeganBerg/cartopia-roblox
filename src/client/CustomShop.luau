@@ -181,7 +181,7 @@ function CustomShop.draw(parent: Instance, ctx: any, car: any, panels: any, setP
 	})
 	for i, p in parts do
 		local on = p.id == info.id
-		local t = Ui.new("TextButton", { Name = p.id, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(40, 48), BackgroundColor3 = if on then Color3.fromHex("#fff8e1") else Color3.fromHex("#fafafa"), ZIndex = 3, Parent = tabs }, {
+		local t = Ui.new("TextButton", { Name = p.id, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(40, 48), BackgroundColor3 = if on then Ui.GILT else Color3.fromHex("#fafafa"), ZIndex = 3, Parent = tabs }, {
 			Ui.corner(10),
 			Ui.stroke(2, if on then Color3.fromHex("#ff9f1a") else Color3.fromHex("#e0e0e0")),
 		})
