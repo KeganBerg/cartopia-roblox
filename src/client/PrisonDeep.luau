@@ -537,6 +537,7 @@ local function headlamps(made: Model)
 	if not lens then
 		return
 	end
+	-- (Its front is -Z: a built car's meshes stand turned half round, Studio 2026-12-28.)
 	local size = lens.Size
 	for _, s in { -1, 1 } do
 		local p = Instance.new("Part")
@@ -546,9 +547,9 @@ local function headlamps(made: Model)
 		p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
 		p.CastShadow = false
 		p.Material = Enum.Material.Neon
-		p.Color = Color3.fromHex("#ffe6ac")
+		p.Color = Color3.fromHex("#ffc766")
 		p.Size = Vector3.new(0.05, size.X * 0.16, size.X * 0.16)
-		p.CFrame = lens.CFrame * CFrame.new(s * size.X * 0.4168, -size.Y * 0.1505, size.Z / 2 + 0.02) * CFrame.Angles(0, -math.pi / 2, 0)
+		p.CFrame = lens.CFrame * CFrame.new(s * size.X * 0.4168, -size.Y * 0.1505, -size.Z / 2 - 0.02) * CFrame.Angles(0, math.pi / 2, 0)
 		local beam = Instance.new("SpotLight")
 		beam.Face = Enum.NormalId.Right
 		beam.Color = Color3.fromHex("#ffe2a8")
@@ -569,7 +570,7 @@ local function showCar(m: Model)
 			if ok and made then
 				local up = made:GetPivot().Position.Y
 				made.Name = "Contraband"
-				-- (Its nose to the big doors, as the bare car's was: these models face +Z.)
+				-- (Its nose to the big doors, as the bare car's was: a built car's pivot faces that way.)
 				made:PivotTo(plinth() * CFrame.new(0, up, 0))
 				headlamps(made)
 				made.Parent = m
