@@ -2503,7 +2503,7 @@ function WorldLife.hail(p: Vector3, reach: number): CFrame?
 	local best: Car?, bestAt: CFrame?, near = nil, nil, reach
 	for _, c in cars do
 		local shown = c.shown
-		if shown and not c.taken and not c.job and not c.gone and string.sub(c.uid, 1, 19) == "service:svc:police:" then
+		if shown and not c.taken and not c.job and not c.gone and not Crashes.knocked(c.uid) and string.sub(c.uid, 1, 19) == "service:svc:police:" then
 			local dist = (shown.Position - p).Magnitude
 			if dist < near then
 				best, bestAt, near = c, shown, dist

@@ -50,6 +50,7 @@ local PATROL = 2 -- police cars cruising near the player when nobody's wanted (p
 local PATROL_SPEED = 46
 local SPAWN_NEAR, SPAWN_FAR = 260, 480 -- studs from the player a new police car turns up (out of sight)...
 local FIRST_NEAR, FIRST_FAR = 120, 300 -- ...and the first one after them, if there's none this near already
+local JAM = 6 -- seconds a patrol car waits in a jam before it turns round
 local ARRIVE = 8 -- seconds the first police car's told where the player is, on its way
 local RUSH = 1.4 -- how much faster than usual it drives till it's caught up
 local DROP = 900 -- a patrol car this far off is moved nearer again
@@ -84,6 +85,7 @@ export type Cop = {
 	seen: boolean,
 	hitAt: number,
 	officer: any, -- its officer, out of the car (client/PoliceOfficers), or nil: at the wheel
+	stuck: number, -- seconds a patrol car's waited behind a car that isn't moving
 	look: { number }?, -- where it's searching (world), the player out of sight
 }
 
@@ -383,6 +385,7 @@ local function newCop(): Cop?
 		seen = false,
 		hitAt = -math.huge,
 		officer = nil,
+		stuck = 0,
 		look = nil,
 	}
 end
@@ -392,7 +395,7 @@ local function park(c: Cop)
 		Officers.away(c.officer)
 		c.officer = nil
 	end
-	c.look = nil
+	c.look, c.stuck = nil, 0
 	c.model:PivotTo(HIDDEN)
 	lights(c, false, false)
 	c.route = {}
@@ -980,11 +983,10 @@ local function crime(kind: string, p: Vector3, speed: number)
 		return
 	end
 	lastCrime = now
-	if state.stars == 0 then
-		fedUp += bad
-		if fedUp < 1 then
-			return
-		end
+	-- (In a chase too: it takes as much again for each star more.)
+	fedUp += bad
+	if fedUp < 1 then
+		return
 	end
 	-- (Whoever saw it, a patrol in the traffic too, tells the rest where: no more losing them.)
 	unseen = 0
@@ -996,7 +998,7 @@ local function crime(kind: string, p: Vector3, speed: number)
 		setStars(1)
 	elseif state.stars < Chase.MAX and now - state.since > Chase.MIN_STAR * state.stars then
 		setStars(state.stars + 1)
-		starClock = 0
+		starClock, fedUp = 0, 0
 	end
 end
 
@@ -1008,14 +1010,15 @@ local function drove(x: number, z: number, closing: number): number
 	return if to.Magnitude > 0.1 then math.min(closing, lastVel:Dot(to.Unit)) else 0
 end
 
--- A police car hit by the player's car: shoved, and a crime if the player drove into it hard.
+-- A police car hit by the player's car: shoved, and a crime if the player drove into it hard. Not in
+-- a chase: they're all round you then, and bumping into them is part of it.
 local function copHit(c: Cop, closing: number, nx: number, nz: number)
 	local push = math.min(closing, 80) * 0.7
 	c.pushX += nx * push
 	c.pushZ += nz * push
 	c.speed *= 0.55
 	local now = clockNow()
-	if closing > 14 and now - c.hitAt > 2 then
+	if state.stars == 0 and closing > 14 and now - c.hitAt > 2 then
 		c.hitAt = now
 		crime("cop", Vector3.new(c.x, if district then district.y else 0, c.z), drove(c.x, c.z, closing))
 	end
@@ -1049,7 +1052,7 @@ end
 local function asDrivers(): { any }
 	local out = {}
 	local y = if district then district.y else 0
-	local function add(c: Cop)
+	local function add(c: Cop, block: boolean)
 		local fx, fz = math.sin(c.a), math.cos(c.a)
 		local m = Crash.mass(c.hl, c.hw)
 		local still = c.speed < 1
@@ -1059,7 +1062,7 @@ local function asDrivers(): { any }
 			at = Vector3.new(c.x, y, c.z),
 			floor = y,
 			hit = function(closing: number, nx: number, nz: number)
-				if not still then
+				if not block then
 					copHit(c, closing, nx, nz)
 				elseif state.stars > 0 then
 					-- (Smashing through a roadblock is one more crime.)
@@ -1069,11 +1072,11 @@ local function asDrivers(): { any }
 		})
 	end
 	for _, c in cops do
-		add(c)
+		add(c, false)
 	end
 	for _, b in blocks do
 		for _, c in b.cops do
-			add(c)
+			add(c, true)
 		end
 	end
 	return out
@@ -1140,6 +1143,7 @@ local function step(dt: number)
 	local p = (root :: BasePart).Position
 	local look = (root :: BasePart).CFrame.LookVector
 	local vel = (root :: BasePart).AssemblyLinearVelocity
+	fedUp = math.max(0, fedUp - Chase.CALM * dt)
 	lastVel = if driving then Vector3.new(vel.X, 0, vel.Z) else Vector3.zero
 	local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
 	local top = 80
@@ -1258,6 +1262,21 @@ local function step(dt: number)
 						break
 					end
 				end
+				-- (Stuck in a jam: it turns round and goes back the way it came.)
+				if cap == 0 and c.stuck <= JAM then
+					c.stuck += dt
+					if c.stuck > JAM then
+						c.goal = { c.x - fx * 150, c.z - fz * 150 }
+						c.route = { c.goal :: { number } }
+						wp = c.goal :: { number }
+					end
+				elseif c.stuck > JAM + 3 or c.stuck <= JAM then
+					c.stuck = 0
+				end
+				if c.stuck > JAM then
+					c.stuck += dt
+					cap = 14
+				end
 				drive(d, c, wp[1], wp[2], cap, dt)
 			end
 			lights(c, false, phase)
@@ -1351,7 +1370,6 @@ local function step(dt: number)
 	Officers.draw(out, eye)
 	state.cops = #cops
 	if state.stars == 0 then
-		fedUp = math.max(0, fedUp - Chase.CALM * dt)
 		for i = #blocks, 1, -1 do
 			local b = blocks[i]
 			if not onScreen(Vector3.new(b.x, d.y + 3, b.z)) then

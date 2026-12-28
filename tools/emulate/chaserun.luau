@@ -391,6 +391,42 @@ if not ONLY or string.find("response", ONLY, 1, true) then
 		bad += if t > 8 then 1 else 0
 	end
 end
+if not ONLY or string.find("jam", ONLY, 1, true) then
+	-- A patrol car behind a queue that never moves goes elsewhere.
+	fresh(mid, 1)
+	local c = Police._cops[1]
+	local WorldLife = emu.require(Client.WorldLife)
+	local was = WorldLife.cityCars
+	local x0, z0 = c.x, c.z
+	local at = Vector3.new(c.x + math.sin(c.a) * 20, d.y, c.z + math.cos(c.a) * 20)
+	WorldLife.cityCars = function()
+		return { at }
+	end
+	for _ = 1, 20 / DT do
+		now += DT
+		Police._step(DT)
+	end
+	WorldLife.cityCars = was
+	local gone = math.sqrt((c.x - x0) ^ 2 + (c.z - z0) ^ 2)
+	print(string.format("jam: 20 s later the patrol car's %.0f studs away%s", gone, if gone < 60 then " BAD" else ""))
+	bad += if gone < 60 then 1 else 0
+end
+if not ONLY or string.find("bumps", ONLY, 1, true) then
+	-- Twenty seconds of a chase, barging the police and two city cars: still one star.
+	chase(1, 20, mid, false, function(t, pos)
+		for _, q in Crashes.police() do
+			q.hit(90, 0, 1)
+		end
+		if math.abs(t - 6) < DT / 2 or math.abs(t - 16) < DT / 2 then
+			Wanted.report("ram", pos, 60)
+		end
+		local p, v = go(pos, corner(9, 9), 60)
+		return p, v
+	end)
+	local n = Police.state().stars
+	print(`bumps in a chase: {n} star{if n == 1 then "" else "s BAD"}`)
+	bad += if n == 1 then 0 else 1
+end
 if process.env.SHOT then
 	local Gui = require("./gui")
 	chase(1, 8.5, mid, process.env.SHOT == "foot", still())

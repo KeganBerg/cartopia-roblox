@@ -112,6 +112,28 @@ require(Client:WaitForChild("Wanted")).listen(function(kind, _, speed)
 		table.insert(hits.list, string.format("%s %.0f%s", kind, speed, if bad > 0 then "!" else ""))
 	end
 end)
+-- Stuck in a queue for 4 s: round it, as anyone would (slid along the way it's going).
+local lastAt, lastMoved = Vector3.zero, 0
+local function unjam()
+	local m, r = moving, rootNow()
+	if not m or not m.car or not r then
+		return
+	end
+	if (r.Position - lastAt).Magnitude > 12 then
+		lastAt, lastMoved = r.Position, os.clock()
+	elseif os.clock() - lastMoved > 4 then
+		local flat = Vector3.new(m.to.X - r.Position.X, 0, m.to.Z - r.Position.Z)
+		local from, by = player.Character:GetPivot(), flat.Unit * math.min(flat.Magnitude, 60)
+		moving = nil
+		for i = 1, 20 do
+			CarDrive.place(from + by * (i / 20))
+			task.wait(1 / 30)
+		end
+		moving = m
+		lastMoved = os.clock()
+		print("CK went round a queue")
+	end
+end
 local TOUR = { { 0, 1 }, { 1, 1 }, { 1, 2 }, { 2, 2 }, { 2, 3 }, { 3, 3 }, { 3, 2 }, { 3, 1 }, { 2, 1 }, { 2, 0 }, { 1, 0 }, { 0, 0 } }
 local function tour(me, secs, speed)
 	hits.n, hits.counted = 0, 0
@@ -125,6 +147,7 @@ local function tour(me, secs, speed)
 			k += 1
 		else
 			moving = { to = to, speed = speed, car = true }
+			unjam()
 		end
 		most = math.max(most, Police.state().stars)
 		local near = math.huge
@@ -188,7 +211,7 @@ local function begin(kind)
 				task.wait(3.2)
 				fx = math.max(fx, Police.state().stars)
 			end
-			print(string.format("CKEND %s: stars %d", name, fx))
+			print(string.format("CKEND %s: stars %d (%d police cars about)", name, fx, #Police._cops))
 		end
 		wrecks("3 wrecks nobody saw", nil, 3, "ram", 90)
 		wrecks("3 small knocks police saw", 90, 3, "ram", 35)
@@ -254,6 +277,7 @@ local function begin(kind)
 					GetIn.applySpeed()
 				end
 				moving = { to = to, speed = 95, car = car }
+				unjam()
 			end
 		end
 		task.wait(0.05)
