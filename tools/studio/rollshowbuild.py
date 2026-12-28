@@ -32,7 +32,7 @@ edit("src/client/Popups/PackOpen.luau", [("\t\t\tset(t, true)\n", "\t\t\tlocal T
 tex = root / "src/shared/AuraTextures.luau"
 s = tex.read_text(encoding="utf-8")
 ids = {l.strip().split(" = ")[0]: l.split("id = ")[1].split(",")[0].split(" ")[0] for l in s.splitlines() if "id = " in l and " = {" in l}
-for key, other in {"garagewall": "minedrift", "garageroom": "labhall", "garagepanel": "slat", "garagedent": "spark", "garagebits": "shard", "garagecrack": "nebula", "garagetorn": "slat", "garagerails": "slat", "garagewreck": "slat", "garagespill": "minedrift", "garagemark": "spark"}.items():
+for key, other in {"garagewall": "minedrift", "garageroom": "labhall", "garagepanel": "slat", "garagedent": "spark", "garagebits": "shard", "garagecrack": "nebula", "garagetorn": "slat", "garagerails": "slat", "garagewreck": "slat", "garagespill": "minedrift", "garagemark": "spark", "garageright": "minedrift", "garagetall": "minedrift", "garagebulbs": "spark", "garagefan": "spark", "garageguard": "slat", "garagecage": "slat", "garagerays": "nebula"}.items():
     if ids[key] == "0":
         print(f"stand-in: {key} -> {other}")
         s = s.replace(f"\t{key} = {{ id = 0 ", f"\t{key} = {{ id = {ids[other]} ")
