@@ -21,7 +21,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
-import { chequer, markPads, polishBuilding, settleFaces, widenSigns } from './walk.mjs'
+import { chequer, frameSign, markPads, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -732,6 +732,14 @@ export function convert(data) {
       if (model.block) widenSigns(parts, looks)
       const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true), model.id.startsWith('carwash') ? 3 : 0, chequered)
       if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
+      const worded = (text) => parts.filter((p) => p[0] === 'b' && looks[p[11] - 1].text?.text === text)
+      const pumps = worded('8.88')
+      if (pumps.length) {
+        const words = looks[pumps[0][11] - 1].text
+        const flat = (c, text) => lookId({ c, o: 1, text }, false, true)
+        pumpFaces(parts, pumps, { white: flat('#fafafa'), band: flat('#e53935'), holster: flat('#37474f'), screen: flat('#1c262b', { ...words, bg: '1C262B' }) })
+      }
+      for (const s of worded('SHOWROOM')) frameSign(parts, s, lookId({ c: '#d32f2f', o: 1 }, false, true))
       if (pads.length) markPads(parts, pads, lookId({ c: '#fafafa', o: 1 }, false, true))
       stats.moved += r.moved
       stats.windows += r.windows

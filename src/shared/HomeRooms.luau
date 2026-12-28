@@ -822,7 +822,18 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			for _, e in { -1, 1 } do
 				stage(out, st, "beanbag", uc + e * 2.5, v1 - 8, math.pi, if e < 0 then "#e53935" else "#1e88e5")
 			end
-			stage(out, st, "neon-sign", uc, v0 + 1, math.pi)
+			-- (On a taller stand than the shop's: at its usual height the machines hid its word.)
+			local first = #out + 1
+			stage(out, st, "neon-sign", uc, v0 + 0.95, math.pi)
+			for i = first, #out do
+				local p = out[i]
+				if p.n == "SignStand" then
+					p.h += 2.5
+					p.y += 1.25
+				elseif p.n ~= "SignBack" then
+					p.y += 2.5
+				end
+			end
 			stage(out, st, "lava-lamp", u1 - 2.5, v1 - 2.5, 0)
 		elseif kind == "music" then
 			r:span("StageFloor", uc - 9, uc + 9, 0.1, v0 + 1, v0 + 11, 0.9, "#3e2723", "WoodPlanks", true)
@@ -1637,7 +1648,8 @@ function hallDress(r: any, st: any, hall: number, outer: number)
 			r:box("HallBench", at(0.8), 1.2, v0, 1.6, 0.3, 4, OAKW, "Wood", true)
 			r:box("BenchCushion", at(0.8), 1.5, v0, 1.4, 0.3, 3.8, "#c8b79e", "SmoothPlastic")
 			r:box("BenchBase", at(0.8), 0, v0, 1.2, 1.2, 3.4, "#3e2723", "Wood", true)
-			local mv = v0 + (if v0 > 0 then -1 else 1) * 3.8
+			-- (On the bench's far side: towards the middle they hung over the framed art and its sconce.)
+			local mv = (if v0 > 0 then 1 else -1) * math.min(math.abs(v0) + 3.8, outer - 1.8)
 			r:box("Mailboxes", at(0.25), 3.6, mv, 0.5, 3, 3, "#3e3a36", "Metal")
 			for i = 0, 2 do
 				for j = 0, 1 do

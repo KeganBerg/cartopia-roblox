@@ -1205,7 +1205,7 @@ FIT.gym = function(kit)
 			kit:box("Bell", a, 2.6, D - 2 + e, 0.8, 0.7, 0.3, "#212121", "Rubber")
 		end
 	end
-	kit:box("Mirror", 0, 3, D - 0.5, W - 8, 8, 0.15, "#e3f2fd", "Glass").t = 0.1
+	kit:box("Mirror", 0, 3, D - 0.5, W - 8, 5.6, 0.15, "#e3f2fd", "Glass").t = 0.1
 	kit:rod("Chain", W / 2 - 4, 13.6, D - 8, 3, 0.1, "#757575").rz = HALF_PI
 	kit:pole("PunchBag", W / 2 - 4, 6, D - 8, 6, 2, "#b71c1c", "Leather", true)
 	board(kit, -W / 2 + 6, 9, 8, 2.6, "#212121", "NO PAIN NO GAIN")
@@ -1447,7 +1447,7 @@ MORE.bagels = function(kit)
 	end
 	-- Sacks of coffee beans by the wall, a sugar station, pendant lamps.
 	for i = 0, 2 do
-		kit:box("Sack", W / 2 - 2.2, 0.08, 12.5 + i * 2.6, 2, 2.6 - (i % 2) * 0.4, 2.2, "#bcaaa4", "Fabric", true).text = if i == 1 then "BEANS" else nil
+		kit:box("Sack", W / 2 - 2.2, 0.08, 12.5 + i * 2.6, 2, 2.6 - (i % 2) * 0.4, 2.2, "#bcaaa4", "Fabric", true).text = if i == 0 then "BEANS" else nil
 	end
 	kit:box("SugarStation", -W / 2 + 1.6, 0.08, 12, 2.4, 3.4, 3, "#8d6e63", "Wood", true)
 	for k = 0, 2 do
@@ -1619,7 +1619,7 @@ MORE.optics = function(kit)
 	kit:box("SofaBack", W / 2 - 1.1, 1.8, 15, 0.6, 2.2, 6, "#90caf9", "Fabric")
 	kit:box("SideTable", W / 2 - 2.4, 0.08, 19.4, 2, 2, 2, "#fafafa", "Wood", true)
 	kit:box("Magazine", W / 2 - 2.4, 2.1, 19.4, 1.2, 0.1, 1, "#ef5350")
-	poster(kit, -1, 8.5, 6, 5, 6, "#1565c0", "SEE BETTER")
+	poster(kit, -1, 10.5, 6, 5, 6, "#1565c0", "SEE BETTER")
 	plant(kit, W / 2 - 2.5, D - 3, 1.2)
 end
 
@@ -2813,7 +2813,8 @@ FIT.tackle = function(kit)
 	local door = kit:box("CoolerGlass", -2, 0.5, D - 3.65, 6.4, 5.5, 0.1, "#d6eef5", "Glass")
 	door.t = 0.6
 	counter(kit, W / 2 - 6, 10, 8, "#f2e3c6", "#2e7d32")
-	board(kit, 4, 9.2, 8, 2.4, "#2e7d32", "LIVE BAIT")
+	-- (Beside the mounted fish on the same wall, MORE.tackle, not over it.)
+	board(kit, 6.4, 9.2, 7, 2.2, "#2e7d32", "LIVE BAIT")
 end
 
 MORE.tackle = function(kit)
@@ -2825,7 +2826,19 @@ MORE.tackle = function(kit)
 	end, 2)
 	wallNet(kit, 1, 7, 5, 7)
 	local fish = kit:ball("MountedFish", 0, 12.2, D - 0.8, 1.2, "#5f8fa8", "SmoothPlastic")
-	fish.w, fish.h, fish.d = 4, 1.4, 0.6
+	fish.w, fish.h, fish.d = 3.4, 1.4, 0.6
+	-- (A pale belly, a forked tail, fins, a gill and an eye: a bare oval read as a blue bean.)
+	local belly = kit:ball("FishBelly", 0.1, 11.95, D - 0.86, 1, "#dfe8ec", "SmoothPlastic")
+	belly.w, belly.h, belly.d = 2.7, 0.9, 0.6
+	for _, e in { -1, 1 } do
+		kit:box("FishTail", -1.95, 12.05 + e * 0.38, D - 0.8, 1.1, 0.42, 0.14, "#3f6f88").rz = -e * 0.65
+	end
+	kit:box("FishFin", 0.1, 12.72, D - 0.8, 1.5, 0.5, 0.12, "#3f6f88").rz = -0.12
+	kit:box("FishFin", 0.35, 12.0, D - 1.18, 0.7, 0.26, 0.08, "#3f6f88").rz = 0.5
+	kit:box("FishGill", 0.85, 12.0, D - 1.1, 0.07, 0.6, 0.1, "#2f5567")
+	kit:ball("FishEye", 1.25, 12.32, D - 1.02, 0.2, "#111111", "SmoothPlastic")
+	local plate = kit:box("FishPlate", 0, 11.0, D - 0.73, 1.8, 0.4, 0.06, "#c9a227", "Metal")
+	plate.text, plate.tc, plate.ts, plate.font = "THE BIG ONE", "#3b2a20", "none", "LuckiestGuy"
 	kit:box("FishMount", 0, 10.8, D - 0.6, 5, 2.8, 0.2, "#5d4037", "Wood")
 	for k = 0, 1 do
 		kit:box("Waders", -W / 2 + 4 + k * 1.8, 0.08, D - 2.5, 1.4, 5.4, 0.8, "#4e6b3a", "Rubber")
@@ -3128,7 +3141,7 @@ local function martMore(kit: Kit, snow: boolean)
 	kit:pole("Jerky", W / 2 - 4.4, 3.75, 5.6, 0.9, 0.8, "#6d3b22", "SmoothPlastic")
 	kit:pole("MopBucket", -W / 2 + 2, 0.08, D - 6, 1.4, 1.6, "#fdd835", "SmoothPlastic")
 	kit:rod("Mop", -W / 2 + 2.2, 3.4, D - 6, 4.6, 0.15, "#8d6e63", "Wood").rz = 1.3
-	local wet = kit:box("WetFloor", -W / 2 + 4.2, 0.08, D - 6.2, 1.4, 2.4, 0.9, "#fdd835", "SmoothPlastic")
+	local wet = kit:box("WetFloor", -W / 2 + 7, 0.08, D - 6.2, 1.4, 2.4, 0.9, "#fdd835", "SmoothPlastic")
 	wet.text, wet.tc, wet.font = "WET", "#212121", "LuckiestGuy"
 	kit:ball("SecurityMirror", W / 2 - 1.2, 10.8, D - 1.2, 1.6, "#cfd8dc", "Glass")
 	kit:box("DoorMat", 0, 0.08, 1.8, 5, 0.05, 2.4, "#3b3f45", "Fabric")

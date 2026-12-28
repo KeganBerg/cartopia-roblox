@@ -1042,8 +1042,10 @@ local function spreadLayers(model: Model, floor: number?)
 		-- The part's own axis that stands upright, if any.
 		local axis: string? = nil
 		if not p:IsA("Part") then
-			-- (Lettering and curved paint lying on a layer goes up with it; other meshes stay.)
-			if ey > 0.5 then
+			-- (Lettering and curved paint lying on a layer goes up with it, and so does a small ball or
+			-- bush the raised layer would bury: a court's ball sank in its floor. Others stay.)
+			local round = ey <= 1.2 and math.abs(ex - ey) < 0.12 and math.abs(ez - ey) < 0.12
+			if ey > 0.5 and not round then
 				continue
 			end
 		elseif p.Shape == Enum.PartType.Block then
@@ -1116,7 +1118,15 @@ local function spreadLayers(model: Model, floor: number?)
 			-- or that a raised layer has come level with stands as far over it as it did.
 			for _, up in raised do
 				local o = up.layer
-				if l.was > o.was and l.top < o.top + 0.06 and over(o, l) then
+				local tall = l.was - l.low
+				if not it.axis and tall > 0.5 then
+					-- (A ball standing on it: up as far as the layer went.)
+					local by = (o.top - o.was) - (l.top - l.was)
+					if by > 0 and math.abs(l.low - o.was) < 0.3 and over(o, l) then
+						it.part.CFrame += Vector3.new(0, by, 0)
+						l.top += by
+					end
+				elseif l.was > o.was and l.top < o.top + 0.06 and over(o, l) then
 					local by = o.top + math.clamp(l.was - o.was, 0.06, 0.3) - l.top
 					if it.axis then
 						grow(it.part, it.axis, by)
