@@ -403,16 +403,6 @@ DRAW.coin = function(c)
 	t.Parent = face
 end
 
--- Full-colour fuel can: the web's FuelIcon, a red jerrycan with a white drop.
-DRAW.fuel = function(c)
-	part(c, 4, 3.5, 16, 19.5, 2, 0, Color3.fromHex("#9b1c1c"))
-	part(c, 4, 2.5, 16, 19.5, 2, 0, Color3.fromHex("#f04438"))
-	part(c, 8.5, 1.5, 4, 3, 0.5, 0, Color3.fromHex("#3a4148"))
-	local white = Color3.new(1, 1, 1)
-	circle(c, 12, 15.2, 3, white)
-	part(c, 9.9, 10.6, 4.2, 4.2, 0.4, 45, white)
-end
-
 -- Draws icon `name` in a size-by-size frame. color: the glyph's colour; cut: the colour behind it,
 -- for the holes (a door, a window, the checks of the flag).
 -- The real Robux mark: Roblox's own glyph U+E002, which every Roblox font draws (Kegan,
@@ -454,7 +444,7 @@ end
 -- A baked icon (IconImages.at: "coin", "bucks", "parts", "fuel", "car", "town", the garage's), size pixels square: vector
 -- art baked into one picture by tools/icons/build.mjs, so it stays smooth and centred at any size.
 -- Until that picture is uploaded, the coin is drawn with frames and the rest are emoji.
-local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆", potion_lucky = "🧪", potion_super = "⚗️", potion_mega = "🔮", potion_miracle = "🌟", warp = "🌀" }
+local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆", potion_lucky = "🧪", potion_super = "⚗️", potion_mega = "🔮", potion_miracle = "🌟", warp = "🌀", gift = "🎁", wheel = "🎡", chest = "🧰", pass = "⭐", tree = "🎄", cup = "🏆", goldkey = "🔑", tag = "🏷️", ticket = "🎟️", mytown = "🏙️", home = "🏠", fountain = "⛲", skyline = "🌆", pals = "👋", bookmark = "📖", stall = "🌭" }
 function Icons.picture(kind: string, parent: Instance, size: number): GuiObject
 	local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 	local at = IconImages.at[kind]
@@ -479,6 +469,7 @@ function Icons.picture(kind: string, parent: Instance, size: number): GuiObject
 	t.Name = "Icon"
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromOffset(size, size)
+	t.Font = Enum.Font.LuckiestGuy
 	t.Text = EMOJI[kind] or ""
 	t.TextSize = math.floor(size * 0.8)
 	t.Parent = parent

@@ -33,6 +33,7 @@ local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons) :: any
 local Detail = require(script.Parent.Detail)
 local TownLife = require(script.Parent.TownLife) :: any
+local PeopleMotion = require(script.Parent.PeopleMotion) :: any
 local InsidePeople = require(script.Parent.InsidePeople) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local BizWash = require(script.Parent.BizWash) :: any
@@ -1813,7 +1814,7 @@ local function buildDepot(st: any, sort: string?): Model
 	end
 	words(if parts then "SEAPORT" else "MARKET ST", 24, 110, 104, "#ffffff")
 	words("SUPPLY", 132, 110, 104, "#ffe27a")
-	words(if parts then "🧽 🧴 🛞 🔧" else "🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
+	words(if parts then "🧽 🧴 ⚙️ 🔧" else "🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
 	if not parts and P.top then
 		-- The TOP BUSINESS board (bragging, no prize): this week's coins taken, the top six, on a
 		-- tall framed board on two posts beside the supply board, facing the street.
@@ -2184,17 +2185,7 @@ local function animate(eye: Vector3, t: number)
 				if near then
 					local a, b, turn = queueSpot(pl, k)
 					local base = (pl.frame :: CFrame) * CFrame.new(a, 0, b) * CFrame.Angles(0, turn, 0)
-					local ph = t + w.phase
-					local reach = math.max(0, math.sin(ph * 0.5)) ^ 8 * 0.6
-					TownLife.pose(w.fig, base, {
-						hip = TownLife.LEG,
-						lean = 0,
-						twist = 0,
-						nod = 0,
-						look = math.sin(ph * 0.45) * 0.35,
-						legs = { { 0, 0 }, { 0, 0 } },
-						arms = { CFrame.Angles(0, 0, -0.1), CFrame.Angles(-reach, 0, 0) * CFrame.Angles(0, 0, 0.1) },
-					}, eye, list, cfs)
+					TownLife.pose(w.fig, base, PeopleMotion.pose(w.fig, "stand", t + w.phase), eye, list, cfs)
 					w.shown = true
 				elseif w.shown then
 					TownLife.hideFigure(w.fig, list, cfs)

@@ -92,14 +92,8 @@ local function put(c: Car?, at: CFrame, dt: number)
 	if not c then
 		return
 	end
-	c.model:PivotTo(at)
 	local cam = workspace.CurrentCamera
-	if cam then
-		CarDetail.lod(c.detail, (at.Position - cam.CFrame.Position).Magnitude)
-	end
-	if dt > 0 then
-		CarDetail.wheels(c.detail, at, dt)
-	end
+	CarDetail.place(c.detail, at, if cam then (at.Position - cam.CFrame.Position).Magnitude else nil, dt)
 end
 
 -- A word of warning over the road, one at a time.

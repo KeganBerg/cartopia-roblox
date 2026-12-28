@@ -30,6 +30,8 @@ const STILL_FOR = {
     'ArcadeGames/Stunt.luau': 'target',
     'ArcadeKit.luau': 't',
     'Bunker.luau': 'tree character',
+    // (Its set and the cars parked in it; the prize car's wheels turn in CardFilm.pose.)
+    'CardFilm.luau': 'm',
     'Catacombs.luau': 'tree character',
     'Cove.luau': 'character',
     'DerbyLife.luau': 'm',
@@ -39,6 +41,8 @@ const STILL_FOR = {
     'IslandTemple.luau': 'mm.model',
     'KartWorld.luau': 'b tree gantry stand art',
     'Museum.luau': 'character',
+    // (The strip its films are shot on; the cars' wheels turn in CardFilm.pose.)
+    'RaceFilm.luau': 'm',
     'WorldLife.luau': 'piece tree m',
   },
   'parked, or turning on a show stand': {

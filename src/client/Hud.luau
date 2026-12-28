@@ -50,7 +50,6 @@ local GetIn = require(script.Parent.GetIn) :: any
 local Picking = require(script.Parent.Picking)
 local MenuTouch = require(script.Parent.MenuTouch)
 local Notices = require(script.Parent.Notices)
-local KeyGroups = require(script.Parent.KeyGroups)
 local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 
 local Hud = {}
@@ -58,6 +57,17 @@ local Hud = {}
 Hud.open = nil :: ((name: string, arg: any?) -> ())?
 -- Closes whatever menu is open (tools/studio/MenuAudit steps through the menus with these two).
 Hud.close = nil :: (() -> ())?
+-- Whether you're inside your own home (EDIT furnishes it, client/HomeFurnish).
+function Hud.furnishing(): boolean
+	local m = script.Parent:FindFirstChild("HomeFurnish")
+	if not m then
+		return false
+	end
+	local ok, yes = pcall(function()
+		return (require(m) :: any).inside()
+	end)
+	return ok and yes == true
+end
 -- A toast from anywhere (client/HomeView, client/HomeFurnish), once the HUD is up.
 Hud.toast = nil :: ((text: string) -> ())?
 
@@ -66,6 +76,7 @@ Hud.toast = nil :: ((text: string) -> ())?
 -- module's `start(ctx)` runs once the HUD is up, to watch for what it shows.
 local PANELS: { [string]: any } = {}
 local POPUPS: { any } = {}
+local WarpUi: any = nil -- Popups/Warp (the map)
 for _, pair in { { "Panels", PANELS }, { "Popups", POPUPS } } do
 	local folder = script.Parent:FindFirstChild(pair[1])
 	if folder then
@@ -80,6 +91,9 @@ for _, pair in { { "Panels", PANELS }, { "Popups", POPUPS } } do
 					PANELS[mod.id] = mod
 				else
 					table.insert(POPUPS, mod)
+					if m.Name == "Warp" then
+						WarpUi = mod
+					end
 				end
 			end
 		end
@@ -566,43 +580,47 @@ function Hud.start()
 		bucks = { pill = (gems.Parent :: any).Parent :: GuiObject, label = gems :: GuiObject },
 		parts = { pill = (parts.Parent :: any).Parent :: GuiObject, label = parts :: GuiObject },
 	}
+	-- The parts counter is only up while it matters (Kegan's pick, 2026-12-28: fewer things on
+	-- screen): for a few seconds after some come in, and over the menus that spend them. Parts
+	-- flying in while it's away land on its place (partsSpot).
+	local partsUp = { till = 0, last = -1 }
+	local partsSpot = Ui.new("Frame", { Name = "PartsSpot", Position = UDim2.fromOffset(127, 82), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Parent = left })
 	ctx.flyTarget = function(res: string): GuiObject?
+		if res == "parts" and not juicePills.parts.pill.Visible then
+			partsUp.till = os.clock() + 5
+			juicePills.parts.pill.Visible = true
+			return partsSpot
+		end
 		return flyTo[res]
 	end
 
-	-- ── Top middle: town name, MY CARS, the goal tracker ──────────────────────────────────────
+	-- ── Top middle: town name, the goal tracker ──────────────────────────────────────
 	local center = Ui.new("Frame", { Name = "Center", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(420, 120), BackgroundTransparency = 1, Parent = root }, {
 		Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 0) }),
 	})
 	local townName = Ui.text({ Name = "TownName", Text = "My Town", TextSize = 28, Size = UDim2.fromOffset(420, 34), Stroke = 1.5, Shadow = 4, LayoutOrder = 1, Parent = center })
 	Ui.new("Frame", { Name = "TownGap", Size = UDim2.fromOffset(1, 4), BackgroundTransparency = 1, LayoutOrder = 2, Parent = center })
-	local carsShadow = Ui.pill({ Name = "MyCars", Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 3, Parent = center })
-	local carsRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, Parent = carsShadow }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }),
-	})
-	Icons.draw("car", carsRow, 18, Ui.WHITE, Color3.fromHex("#2a4370")).LayoutOrder = 1
-	local carsText = Ui.text({ Text = "MY CARS: 0", TextSize = 16, Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = carsRow })
-	Ui.onTap(carsRow, function()
-		openPanel("garage")
-	end)
-	-- 14 + car 18 + 5 + words + 14.
-	fitPill(carsShadow, carsRow, carsText, 51)
-	Ui.new("Frame", { Name = "CarsGap", Size = UDim2.fromOffset(1, 12), BackgroundTransparency = 1, LayoutOrder = 4, Parent = center })
-	local goalShadow, goalFace = Ui.shadowed({ Name = "GoalTracker", Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 5, Parent = center }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
-	local goalRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, Parent = goalShadow }, {
+	-- (The one door to Goals, so it's a proper button: big enough for a thumb on a phone.)
+	local goalShadow, goalFace = Ui.shadowed({ Name = "GoalTracker", Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 5, Parent = center }, { radius = 17, stroke = 2.5, drop = 3, colors = "navy" })
+	local goalRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, Parent = goalShadow }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 8) }),
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 12) }),
 	})
-	local gtIcon = Ui.new("Frame", { Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.85, LayoutOrder = 1, Parent = goalRow }, { Ui.round() })
-	local gtEmoji = Ui.text({ Text = "", TextSize = 13, Size = UDim2.fromScale(1, 1), Parent = gtIcon })
-	local gtText = Ui.text({ Text = "", TextSize = 13, Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 1.5, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = goalRow })
-	local gtBar = Ui.new("Frame", { Size = UDim2.fromOffset(44, 6), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.75, LayoutOrder = 3, Parent = goalRow }, { Ui.corner(3) })
-	local gtFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#76ff03"), BorderSizePixel = 0, Parent = gtBar }, { Ui.corner(3) })
+	local gtIcon = Ui.new("Frame", { Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.85, LayoutOrder = 1, Parent = goalRow }, { Ui.round() })
+	local gtEmoji = Ui.text({ Text = "", TextSize = 16, Size = UDim2.fromScale(1, 1), Parent = gtIcon })
+	local gtText = Ui.text({ Text = "", TextSize = 16, Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 1.5, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = goalRow })
+	local gtBar = Ui.new("Frame", { Size = UDim2.fromOffset(52, 8), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.75, LayoutOrder = 3, Parent = goalRow }, { Ui.corner(4) })
+	local gtFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#76ff03"), BorderSizePixel = 0, Parent = gtBar }, { Ui.corner(4) })
 	-- Pulses amber while there's something to collect (the web's chest-glow).
-	-- 2 + icon 22 + 6 + words + 6 + bar 44 + 8.
-	fitPill(goalShadow, goalRow, gtText, 88)
-	local gtGlow = Fly.glow(goalFace, 14)
+	-- 4 + icon 26 + 6 + words + 6 + bar 52 + 12.
+	fitPill(goalShadow, goalRow, gtText, 106)
+	local gtGlow = Fly.glow(goalFace, 17)
+	goalFace:SetAttribute("Tut", "goals")
+	-- How many goals are done and waiting to be claimed (it sits over the red dot, on its centre).
+	local goalBadge, goalBadgeText = Ui.badge(goalShadow, Color3.fromHex("#ff5252"))
+	goalBadge.AnchorPoint = Vector2.new(0.5, 0.5)
+	goalBadge.Position = UDim2.new(1, -4, 0, -1)
+	goalBadge.ZIndex = 7
 	-- New towns: a red dot on its corner while there's a next goal they haven't looked at (client/Guide).
 	goalDot = Guide.goalDot(goalShadow)
 	-- The column's spacing by what you see (Ui.edges): its first block's top on the HUD's top
@@ -688,13 +706,11 @@ function Hud.start()
 		openPanel("goals")
 	end)
 
-	-- ── Top right: fuel, trophies, sound ──────────────────────────────────────────────────────
+	-- ── Top right: fuel, Rewards, Lucky Roll ──────────────────────────────────────────────────────
 	local right = Ui.new("Frame", { Name = "Right", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(260, 110), BackgroundTransparency = 1, Parent = root })
 	local fuelButton = Ui.new("TextButton", { Name = "Fuel", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(200, 24), Parent = right })
 	local fuelShadow, fuelBar = Ui.shadowed({ Position = UDim2.fromOffset(2.5, 2.5), Size = UDim2.fromOffset(165, 19), Parent = fuelButton }, { radius = 12, stroke = 2.5, drop = 0, color = Color3.fromHex("#1f3358") })
-	-- (The can's picture is 4 in from its box: both sit 4 further right, so the can ends flush with
-	-- the last key under it.)
-	fuelShadow.Position = UDim2.fromOffset(6.5, 5.5)
+	fuelShadow.Position = UDim2.fromOffset(2.5, 5.5)
 	fuelBar.Position = UDim2.fromOffset(0, -3)
 	fuelBar.ClipsDescendants = true
 	local fuelFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = fuelBar }, {
@@ -703,60 +719,39 @@ function Hud.start()
 		Ui.corner(10),
 	})
 	local fuelText = Ui.text({ Text = "0/0", TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 2, Shadow = 2, Parent = fuelBar })
-	Icons.draw("fuel", fuelButton, 24, nil, nil, UDim2.new(1, 4, 0, -1), Vector2.new(1, 0))
+	-- (The game's fuel pump, the same as in the menus and over the shops: client/FuelPic. Its picture
+	-- fills its box, so it ends flush with the last key under it, level with the bar's middle.)
+	local fuelPump = Icons.picture("fuel", fuelButton, 28)
+	fuelPump.Name = "Pump"
+	fuelPump.AnchorPoint = Vector2.new(1, 0.5)
+	fuelPump.Position = UDim2.new(1, 0, 0, 12)
 	Ui.onTap(fuelButton, function()
 		openPanel("need", { res = "fuel", missing = 0 })
 	end)
 	fuelButton:SetAttribute("Tut", "fuel")
-	-- (An outline as well as the shadow: the plain bold line was hard to read over snow on a
-	-- phone, Studio check 2026-12-25.)
-	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -1.5, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Stroke = 1.5, Shadow = 2, Parent = right })
-	TapTip.mark(fuelSub, "Fuel refill rate: faster at levels 15, 30, 50 and 75")
-	local rightRow = Ui.new("Frame", { Name = "Keys", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 54), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
+	-- (Held or hovered, it says how long till the next: that line under it is gone, Kegan's pick
+	-- 2026-12-28. A tap opens how to get more.)
+	TapTip.hold(fuelButton, "Fuel")
+	local rightRow = Ui.new("Frame", { Name = "Keys", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 34), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	-- Trophies first (far left), as tall as the keys beside it and on their centre line (Ui.hudTile).
 	local tile = Ui.HUD_TILE
-	local trophySlot = Ui.new("Frame", { Name = "TrophySlot", Size = UDim2.fromOffset(60, tile + 8), BackgroundTransparency = 1, LayoutOrder = -10, Parent = rightRow })
-	local trophyShadow = Ui.pill({ Name = "Trophies", Position = UDim2.fromOffset(0, 5.5), Size = UDim2.fromOffset(0, tile), AutomaticSize = Enum.AutomaticSize.X, Parent = trophySlot }, 12)
-	local trophyRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, tile), AutomaticSize = Enum.AutomaticSize.X, Parent = trophyShadow }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }),
-	})
-	Icons.draw("trophy", trophyRow, 22, Ui.WHITE).LayoutOrder = 1
-	local trophyText = Ui.text({ Text = "0", TextSize = 22, Size = UDim2.fromOffset(0, tile), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Shadow = 2, ShadowColor = Ui.BLACK, ShadowTransparency = 0.55, Parent = trophyRow })
-	Ui.onTap(trophyRow, function()
-		openPanel("friends", "leaders")
-	end)
-	TapTip.hold(trophyRow, "Leaderboards")
-	-- 10 + trophy 22 + 6 + words + 12.
-	fitPill(trophyShadow, trophyRow, trophyText, 50)
-	local function fitSlot()
-		trophySlot.Size = UDim2.fromOffset(trophyShadow.Size.X.Offset, tile + 8)
-	end
-	trophyShadow:GetPropertyChangedSignal("Size"):Connect(fitSlot)
-	fitSlot()
-	-- (The sound key that sat here is gone: the Menu's Sound settings do the same, and the row
-	-- needed fewer keys, Kegan 2026-12-26.)
-
 	-- Menus with a button of their own in this row (client/Panels with `hudButton`, by `hudOrder`:
-	-- the Star Pass and Daily Deals). Each returns the refresh to run with the town's state.
+	-- Rewards and Lucky Roll; Trade while someone asks). Each returns the refresh to run with the town's state.
 	local panelButtons: { (any) -> () } = {}
 	for _, mod in PANELS do
 		if mod.hudButton then
 			table.insert(panelButtons, mod.hudButton(rightRow, ctx))
 		end
 	end
-	-- Alike menus' keys fold into one key each, with a drop-down card (client/KeyGroups).
-	KeyGroups.build(rightRow, ctx)
+	-- Everything that gives you something lives on one page behind the 🎁 key (Panels/Rewards).
+	PANELS.rewards.fold(rightRow)
 
 	-- The keys row keeps clear of the goal tracker: on a narrower screen (a 1280-wide laptop) the
-	-- trophy pill at its left end reached over the tracker's end (Kegan, 2026-12-15). The row stays
+	-- keys' left end reached over the tracker's end (Kegan, 2026-12-15). The row stays
 	-- up in its place by the fuel bar and shrinks just enough to fit (Kegan: "I want them to fit
 	-- up here"); only on a screen too narrow for even KEYS_MIN does it drop under the tracker.
-	-- (54 down: a tile's count badge sticks 9 out of its top with its ring, and at 48 the Lucky Roll
-	-- count sat on the fuel refill line, Kegan 2026-12-28.)
-	local KEYS_Y, KEYS_GAP, KEYS_MIN = 54, 12, 0.7
+	local KEYS_Y, KEYS_GAP, KEYS_MIN = 40, 12, 0.7
 	-- On a phone the keys draw bigger (about as big as the right column's buttons): at the HUD's
 	-- size they were 25 points, small to tap (Studio phone check 2026-12-25). The row's box keeps
 	-- its 360-wide footprint, so the top-centre stack keeps its room.
@@ -785,8 +780,8 @@ function Hud.start()
 		if rightRow.Size.X.Offset ~= wide then
 			rightRow.Size = UDim2.fromOffset(wide, tile + 8)
 		end
-		-- (3 lower on a phone: the bigger keys' badges stick out further, up to the fuel line.)
-		local fit, y = big, KEYS_Y + (if big > 1 then 3 else 0)
+		-- (6 lower on a phone: the bigger keys' badges touched the fuel bar.)
+		local fit, y = big, KEYS_Y + (if big > 1 then 6 else 0)
 		if goalShadow.Visible and center.Visible and natural > 0 then
 			local room = rowRight - (trackerRight + KEYS_GAP)
 			if room < natural * big then
@@ -818,103 +813,7 @@ function Hud.start()
 	task.defer(keysClear)
 	ctx.keysClear = keysClear -- (for previews: tools/emulate/clicks.luau)
 
-	-- On a phone the row keeps three keys up and folds the rest behind a + key (Kegan picked it
-	-- 2026-12-20): the whole row ran across most of the screen's top. Tapping + shows the others
-	-- (see foldKeys). A red dot on + says one of the folded keys has news. Laptops keep the whole
-	-- row.
-	local KEEP_UP = 3
-	local moreSlot, moreFace = Ui.hudTile(rightRow, "MoreSlot", 100)
-	-- (Drawn, not typed: the font's + is small and sat low in the tile, Kegan 2026-12-28.)
-	Icons.draw("plus", moreFace, 26, Ui.INK, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)).Name = "Plus"
-	Icons.draw("close", moreFace, 26, Ui.INK, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)).Name = "Cross"
-	moreSlot.Visible = false
-	local moreDot, moreDotText = Ui.badge(moreFace, Color3.fromHex("#ff5252"))
-	Ui.setText(moreDotText, "!")
-	local keysMore = Ui.new("Frame", { Name = "KeysMore", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, KEYS_Y + tile + 14), Size = UDim2.fromOffset(360, tile + 8), BackgroundTransparency = 1, Visible = false, Parent = right }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	local moreOpenedAt = 0
-	local function compactKeys(): boolean
-		return root.Size.Y.Offset > 0 and root.Size.Y.Offset < 700
-	end
-	local function hasNews(slot: Instance): boolean
-		for _, d in slot:GetDescendants() do
-			if d.Name == "Badge" and d:IsA("GuiObject") and d.Visible then
-				return true
-			end
-		end
-		return false
-	end
-	-- At the phone's bigger key size a second row of six keys ran off the screen's right edge and
-	-- over the right column (Studio phone check 2026-12-25), so + now turns the row's page in
-	-- place: the next three keys take the same spot, and on the last page + reads X and turns back
-	-- to the first. It turns back by itself after a while too. (KeysMore holds the keys of the
-	-- other pages, out of sight; the page is moreSlot's "Page" attribute.)
-	local function foldKeys()
-		local keys: { GuiObject } = {}
-		for _, holder in { rightRow, keysMore } do
-			for _, c in holder:GetChildren() do
-				if c:IsA("GuiObject") and c ~= moreSlot then
-					table.insert(keys, c)
-				end
-			end
-		end
-		-- (The trophy pill goes last: it's the least used.)
-		table.sort(keys, function(a, b)
-			local la = if a.Name == "TrophySlot" then 1 else 0
-			local lb = if b.Name == "TrophySlot" then 1 else 0
-			if la ~= lb then
-				return la < lb
-			end
-			return a.LayoutOrder < b.LayoutOrder
-		end)
-		local compact = compactKeys()
-		local shownKeys = 0
-		for _, k in keys do
-			if k.Visible then
-				shownKeys += 1
-			end
-		end
-		local pages = if compact then math.max(1, math.ceil(shownKeys / KEEP_UP)) else 1
-		local page = (moreSlot:GetAttribute("Page") or 0) :: number
-		if page >= pages or (page > 0 and os.clock() - moreOpenedAt > 6 and not KeyGroups.isOpen()) then
-			page = 0
-		end
-		moreSlot:SetAttribute("Page", page)
-		local i, news = 0, false
-		for _, k in keys do
-			local onPage = not compact
-			if compact and k.Visible then
-				onPage = i // KEEP_UP == page
-				i += 1
-				if not onPage then
-					news = news or hasNews(k)
-				end
-			end
-			local holder = if onPage then rightRow else keysMore
-			if k.Parent ~= holder then
-				k.Parent = holder
-			end
-		end
-		moreSlot.Visible = pages > 1
-		-- (+ turns the page; on the last one it's a cross, back to the first.)
-		for name, shown in { Plus = page < pages - 1 or pages <= 1, Cross = page == pages - 1 and pages > 1 } do
-			(moreFace:FindFirstChild(name) :: GuiObject).Visible = shown
-		end
-		moreDot.Visible = news
-		if keysMore.Visible then
-			keysMore.Visible = false
-		end
-	end
-	ctx.turnKeys = function() -- (previews press it too: tools/emulate/clicks.luau)
-		moreSlot:SetAttribute("Page", ((moreSlot:GetAttribute("Page") or 0) :: number) + 1)
-		moreOpenedAt = os.clock()
-		foldKeys()
-	end
-	Ui.onTap(moreFace, ctx.turnKeys)
-	ctx.foldKeys = foldKeys -- (for previews: tools/emulate/clicks.luau)
-
-	-- ── Bottom: SHOP, CARS, SOCIAL, CHAT, EDIT and RACE; Goals and Collect All on the right ───
+	-- ── Bottom: SHOP, EDIT, CARS, MAP, SOCIAL and STORE; Collect All, Drive and RACE on the right ──
 	-- One dock along the bottom, in the middle (Kegan picked it 2026-12-20, "Perfect the mobile UI
 	-- and HUD"): its width follows the buttons shown (fitBar), so it stays centred.
 	local bar = Ui.new("Frame", { Name = "BottomBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(6 * 66 + 5 * 8, 80), BackgroundTransparency = 1, Parent = root }, {
@@ -937,7 +836,11 @@ function Hud.start()
 		local c = Ui.colors(colors)
 		local _, face = Ui.button({ Position = UDim2.fromOffset(9, 15), Size = UDim2.fromOffset(48, 48), Parent = holder }, colors, onClick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6, shade = 0.82 })
 		local mid = Color3.fromHex(c[1]):Lerp(Color3.fromHex(c[2]), 0.5)
-		if icon == "robux" then
+		if icon == "map" then
+			local pin = Icons.picture("warp", face, 38)
+			pin.AnchorPoint = Vector2.new(0.5, 0.5)
+			pin.Position = UDim2.fromScale(0.5, 0.5)
+		elseif icon == "robux" then
 			Ui.textStroke(2, LINE).Parent = Icons.robux(face, 32, Ui.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 			Ui.shine(face, 3.2)
 		else
@@ -952,23 +855,42 @@ function Hud.start()
 	local shopButton = iconButton(1, "shop", "shop", "SHOP", function()
 		openPanel("shop")
 	end)
-	local carsButton = iconButton(2, "showroom", "car", "CARS", function()
-		openPanel("cars")
+	-- (Out in the world CARS brings one of yours to you, client/Panels/MyCars; its GARAGE button
+	-- opens the garage.)
+	local carsButton, carsFace = iconButton(3, "showroom", "car", "CARS", function()
+		openPanel(if TownCamera.isWalking() and GetIn.canPick() then "mycars" else "cars")
 	end)
+	-- The world map, one tap away (Kegan's pick, 2026-12-28): Popups/Warp draws it, with buttons
+	-- down its side for My Town, My Home, the Hub, Velora, friends and the Explorer's Book.
+	local function openMap()
+		close()
+		WarpUi.map()
+	end
+	local mapButton, mapFace = iconButton(4, "friends", "map", "MAP", openMap)
+	-- The key that does the same, on a computer: a little cap on the tile's corner.
+	local function keyCap(face: GuiObject, letter: string): GuiObject
+		local cap = Ui.new("Frame", { Name = "KeyCap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = face }, { Ui.corner(6), Ui.stroke(2, LINE) })
+		Ui.text({ Text = letter, TextSize = 13, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = cap })
+		-- (In Velora M opens the city's own map, which has its M on the minimap.)
+		if letter == "M" then
+			local function mine()
+				cap.Visible = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled and root:GetAttribute("CityMapUp") ~= true
+			end
+			root:GetAttributeChangedSignal("CityMapUp"):Connect(mine)
+			mine()
+		end
+		return cap
+	end
+	local keyboard = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled
+	local carsCap = keyCap(carsFace, "V")
+	keyCap(mapFace, "M")
 	-- Friends, visiting towns and joining friends (Panels/Friends).
 	-- (With crew invites waiting, counted on its badge, it opens on the Crew tab they're on.)
-	local socialButton, socialFace = iconButton(3, "friends", "friends", "SOCIAL", function()
+	local socialButton, socialFace = iconButton(5, "garage", "friends", "SOCIAL", function()
 		openPanel("friends", if #CrewInvites.waiting() > 0 then "clan" else nil)
 	end)
 	local inviteBadge, inviteText = Ui.badge(socialFace)
-	-- Roblox's own chat (TextChatService), only for players Roblox lets chat.
-	local chatButton = iconButton(4, "chat", "chat", "CHAT", function()
-		close()
-		pcall(function()
-			StarterGui:SetCore("ChatActive", not StarterGui:GetCore("ChatActive"))
-		end)
-	end)
-	local editButton = iconButton(5, "edit", "cone", "EDIT", function()
+	local editButton = iconButton(2, "edit", "cone", "EDIT", function()
 		close()
 		-- In your own home, EDIT furnishes it (Kegan, 2026-12-21: same button, its use goes by where
 		-- you are); everywhere else it edits your town.
@@ -1002,8 +924,8 @@ function Hud.start()
 	robuxStore.Visible = false
 	robuxFace:SetAttribute("Tip", "Store")
 	fitBar()
-	-- ── The right-hand column: Race at the foot, then Goals, Collect All, Drive, the free camera
-	-- and Warp, every tile the same size on one centre line, evenly spaced, no words under them.
+	-- ── The right-hand column: Race at the foot, then Collect All and Drive (the map over My Town in
+	-- a car on a computer; the free camera while it's on), every tile the same size on one centre line, evenly spaced, no words under them.
 	-- Hidden tiles close the gap (restack).
 	local COL_RIGHT = 10 + 42 -- the column's centre line, from the right edge (Race is 84 wide)
 	local TILE = 56
@@ -1015,7 +937,7 @@ function Hud.start()
 	-- On a short screen (a small Android on its side) a full column reached up over the top-right
 	-- keys: the tiles that don't fit under them go in a second column just left of the first, top
 	-- edges level with its top tile, going down (Studio check, 2026-12-21).
-	local KEYS_BOTTOM = 16 + 48 + Ui.HUD_TILE + 8 -- the top-right keys row's foot (Right, Keys)
+	local KEYS_BOTTOM = 10 + 40 + Ui.HUD_TILE + 8 -- the top-right keys row's foot (Right, Keys)
 	local function restack()
 		table.sort(column, function(a, b)
 			return a.order < b.order
@@ -1029,7 +951,7 @@ function Hud.start()
 		local base = 10 + 61 + 5 + COL_GAP -- above Race
 		local rh = root.Size.Y.Offset
 		-- (A phone's keys draw 1.4x, Hud keysClear: their foot is that much lower.)
-		local room = if rh > 0 then rh - KEYS_BOTTOM - (if rh < 700 then math.ceil((Ui.HUD_TILE + 8) * 0.4) + 3 else 0) - COL_GAP else math.huge
+		local room = if rh > 0 then rh - KEYS_BOTTOM - (if rh < 700 then math.ceil((Ui.HUD_TILE + 8) * 0.4) + 6 else 0) - COL_GAP else math.huge
 		local y = base
 		local fits = #shown
 		for i, it in shown do
@@ -1173,19 +1095,23 @@ function Hud.start()
 		end
 	end)
 	-- The free camera (the web's FreeCamButton): swaps the bird's-eye view for one you can zoom,
-	-- pan, turn and tilt down to street level; tapped again, back to the bird's-eye view. It sits
-	-- over Drive, which it leaves as it is. The first couple of times a toast says how to steer.
+	-- pan, turn and tilt down to street level. It's turned on from the Menu (ctx.freeCam); while it's
+	-- on, this tile over Drive takes you back to the bird's-eye view, with the photo keys over it.
+	-- The first couple of times a toast says how to steer.
 	local cam = Ui.new("Frame", { Name = "FreeCam", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H), BackgroundTransparency = 1, Parent = root })
 	joinColumn(cam, 3)
 	local camTips = 0
 	local _, camFace = Ui.button({ Name = "FreeCamButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = cam }, "navy", function()
-		local on = not TownCamera.isFree()
+		ctx.freeCam(not TownCamera.isFree())
+	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
+	camFace:SetAttribute("Tip", "Bird's-eye view")
+	ctx.freeCam = function(on: boolean)
 		TownCamera.setFree(on)
 		if on and TownCamera.isFree() and camTips < 2 then
 			camTips += 1
 			toast(if UserInputService.TouchEnabled then "Pinch to zoom, two fingers to turn and tilt" else "WASD to fly, Space up, Shift down, Ctrl for speed")
 		end
-	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
+	end
 	local NAVY_MID = Color3.fromHex("#2a426c")
 	local camIcon = Icons.draw("orbit", camFace, 32, Ui.WHITE, NAVY_MID, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	TownCamera.onFree(function(on: boolean)
@@ -1197,6 +1123,7 @@ function Hud.start()
 		end
 		local c = if on then { "#6ab4ff", "#3a86ea" } else Ui.colors("navy")
 		Ui.gradient(c[1], c[2]).Parent = camFace
+		setShown(cam, on)
 	end)
 	TownCamera.onWalking(function(on: boolean)
 		if on then
@@ -1221,30 +1148,23 @@ function Hud.start()
 	shotDock.Visible = false
 	joinColumn(shotDock, 9, TILE_H * 2 + COL_GAP)
 	TownCamera.onFree(function(on: boolean)
-		setShown(shotDock, on and wants(cam))
+		setShown(shotDock, on)
 	end)
-	-- Your cars (client/Panels/MyCars): out in the world, on foot or driving, a car tile just over
-	-- Race opens the car picker; the car tapped there comes to the road beside you (GetIn.spawn).
-	-- V does the same on a keyboard.
-	local callTile = Ui.new("Frame", { Name = "CallCar", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H), BackgroundTransparency = 1, Visible = false, Parent = root })
-	local _, callFace = Ui.button({ Name = "CallCarButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = callTile }, "showroom", function()
-		openPanel("mycars")
-	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
-	local callIcon = Icons.picture("car", callFace, 38)
-	callIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-	callIcon.Position = UDim2.fromScale(0.5, 0.5)
-	callFace:SetAttribute("Tip", if UserInputService.KeyboardEnabled then "Your cars (V)" else "Your cars")
-	joinColumn(callTile, 0.5)
+	-- Your cars (client/Panels/MyCars): out in the world, on foot or driving, CARS (or V on a
+	-- keyboard) opens the car picker; the car tapped there comes to the road beside you (GetIn.spawn).
 	local callAllowed = false
+	local function canCall(): boolean
+		return callAllowed and GetIn.canPick()
+	end
 	local function paintCall()
-		setShown(callTile, callAllowed and GetIn.canPick())
+		carsCap.Visible = keyboard and canCall()
 		-- (Into a race, or another screen took the camera: the picker closes.)
-		if current == "mycars" and not wants(callTile) then
+		if current == "mycars" and not canCall() then
 			close()
 		end
 	end
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if input.KeyCode == Enum.KeyCode.V and not processed and wants(callTile) then
+		if input.KeyCode == Enum.KeyCode.V and not processed and canCall() then
 			if current == "mycars" then
 				close()
 			elseif current == nil then
@@ -1259,18 +1179,20 @@ function Hud.start()
 	GetIn.onChange(paintCall)
 	-- (Roblox's jump button is placed left of RACE by client/GetIn placeFoot.)
 
-	-- Goals over Collect All, one block of the column.
-	local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H * 2 + COL_GAP), BackgroundTransparency = 1, Parent = root })
-	joinColumn(dock, 1, TILE_H * 2 + COL_GAP)
-	local _, goalsFace = Ui.button({ Name = "Goals", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = dock }, "garage", function()
-		openPanel("goals")
-	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
-	Icons.draw("goals", goalsFace, 34, Ui.WHITE, Color3.fromHex("#3e86ea"), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	goalsFace:SetAttribute("Tut", "goals")
-	TapTip.hold(goalsFace, "Goals")
-	local goalBadge, goalBadgeText = Ui.badge(goalsFace, Color3.fromHex("#ff5252"))
-	-- (3 lower than other tiles' badges: at the usual spot its ring touched the tile above.)
-	goalBadge.Position = UDim2.new(1, 7, 0, -4)
+	-- Collect All, at the column's foot. (Goals is the tracker at the top of the screen.)
+	local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H), BackgroundTransparency = 1, Parent = root })
+	joinColumn(dock, 1)
+	-- The map, over My Town at the wheel on a computer (the bottom dock is away then).
+	local mapTile = Ui.new("Frame", { Name = "MapTile", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H), BackgroundTransparency = 1, Visible = false, Parent = root })
+	do
+		local _, face = Ui.button({ Name = "MapTileButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = mapTile }, "friends", openMap, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
+		local pin = Icons.picture("warp", face, 42)
+		pin.AnchorPoint = Vector2.new(0.5, 0.5)
+		pin.Position = UDim2.fromScale(0.5, 0.5)
+		face:SetAttribute("Tip", "Map (M)")
+		keyCap(face, "M")
+	end
+	joinColumn(mapTile, 3)
 	-- The gift bell (web GiftBell): friends' helps, gifts and new postcards waiting (server/Mail
 	-- keeps the count in the player's "Mail" attribute). Opens the mail once a session by itself.
 	local bell = Ui.new("Frame", { Name = "GiftBell", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -94, 1, -194), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, Visible = false, Parent = root })
@@ -1292,7 +1214,7 @@ function Hud.start()
 	duelBadge.Visible = true
 	-- After the welcome-back and daily screens have had their turn.
 	local startedAt = os.clock()
-	local collectShadow, collect = Ui.shadowed({ Name = "CollectAll", Position = UDim2.fromOffset(2, TILE_H + COL_GAP), Size = UDim2.fromOffset(TILE, TILE), Parent = dock }, { radius = 16, stroke = 3, drop = 5, dark = 0.3, class = "TextButton", color = Color3.fromHex("#ffca28") })
+	local collectShadow, collect = Ui.shadowed({ Name = "CollectAll", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(TILE, TILE), Parent = dock }, { radius = 16, stroke = 3, drop = 5, dark = 0.3, class = "TextButton", color = Color3.fromHex("#ffca28") })
 	local _ = collectShadow
 	local inner = Ui.new("Frame", { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = Ui.WHITE, ZIndex = 0, Parent = collect }, {
 		Ui.corner(14),
@@ -1301,7 +1223,8 @@ function Hud.start()
 	local bolt = Icons.draw("bolt", collect, 30, Color3.fromHex("#7a4a00"), nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	TapTip.hold(collect, "Do it all: fix, fuel, collect, restart")
 	local readyBadge, readyText = Ui.badge(collect)
-	readyBadge.Position = goalBadge.Position
+	-- (3 lower than other tiles' badges: at the usual spot its ring touched the tile above.)
+	readyBadge.Position = UDim2.new(1, 7, 0, -4)
 	-- The recharge countdown: a corner badge on the tile (as Goals' count), not words under it.
 	local coolChip = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 8, 1, 6), Size = UDim2.fromOffset(32, 18), BackgroundColor3 = Color3.fromHex("#263238"), Visible = false, ZIndex = 3, Parent = collect }, { Ui.corner(9), Ui.stroke(2, Ui.WHITE) })
 	local coolText = Ui.text({ Text = "", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = coolChip })
@@ -1325,6 +1248,11 @@ function Hud.start()
 		if Ui.tapThrough ~= nil and Ui.tapThrough == open and panel == current then
 			close()
 			return
+		end
+		-- (Tapped through the map or the Warp pad's list, which aren't the HUD's own: that goes first.)
+		local through = Ui.tapThrough
+		if through and through ~= open and (through.Name == "WorldMap" or through.Name == "WarpPicker") then
+			through:Destroy()
 		end
 		-- Menus opened from the edit bar (Shop, Inventory, a building's Upgrade) keep edit mode
 		-- under them, as on the web; the rest go back to the town first.
@@ -1404,31 +1332,40 @@ function Hud.start()
 		Juice.watch(money, juicePills, ctx.visiting ~= nil or s.visiting ~= nil)
 		local visiting = ctx.visiting
 		Ui.setText(townName, if visiting then visiting.townName else s.townName)
-		carsShadow.Visible = not visiting
-		setPill(carsText, `MY CARS: {#s.cars}`)
 		local g = Goals.tracked(s)
 		tracked = g
 		-- Hidden while visiting, editing, or while the tutorial runs (web Goals.tsx GoalTracker).
 		local inTutorial = (s.tutorial or 99) < 99
-		goalShadow.Visible = g ~= nil and not Placement.active() and not s.visiting and not inTutorial
+		goalShadow.Visible = not Placement.active() and not s.visiting and not inTutorial
 		-- New players get the buttons and counters one at a time (shared/Tutorial UNLOCKS, the
 		-- web's game/unlocks.ts): coins and the level first, the rest as each is needed.
 		local function on(id: string): boolean
 			return Tutorial.unlocked(s, id)
 		end
 		;(gems.Parent :: any).Parent.Visible = on("gems")
-		;(parts.Parent :: any).Parent.Visible = on("parts")
+		if partsUp.last >= 0 and (s.parts or 0) > partsUp.last then
+			partsUp.till = os.clock() + 5
+		end
+		partsUp.last = s.parts or 0
+		juicePills.parts.pill.Visible = on("parts") and (os.clock() < partsUp.till or current == "upgrade" or current == "rescue" or current == "need")
 		fuelButton.Visible = on("fuel") and not underMenu[fuelButton]
-		fuelSub.Visible = on("fuel") and not underMenu[fuelSub]
-		carsShadow.Visible = not visiting and on("cars")
-		trophySlot.Visible = on("trophies")
-		shopButton.Visible = on("shop")
-		setShown(robuxStore, (s.tutorial or 0) >= 99)
-		fitBar()
+		-- Out in the world the dock is for getting about: CARS, MAP and SOCIAL. The town's own
+		-- (SHOP, EDIT, STORE) and the gift keys are back over your town (Kegan's pick, 2026-12-28:
+		-- a screen that changes with what you're doing). EDIT furnishes your own home, so it's there.
+		local world = TownCamera.isWalking() and not TownCamera.isPaused()
+		shopButton.Visible = on("shop") and not world
+		setShown(robuxStore, (s.tutorial or 0) >= 99 and not world)
+		mapButton.Visible = on("views")
 		carsButton.Visible = on("cars")
-		editButton.Visible = on("edit")
+		editButton.Visible = on("edit") and (not world or Hud.furnishing())
 		goalDot.show(s, if g then g.text else nil)
-		if g then
+		if not g then
+			-- (Nothing to follow: still the way into Goals.)
+			gtGlow.Visible = false
+			Ui.setText(gtEmoji, "📋")
+			setPill(gtText, "Goals")
+			gtFill.Size = UDim2.fromScale(0, 1)
+		else
 			local have = math.min(g.target, g.have)
 			local done = have >= g.target
 			gtGlow.Visible = done
@@ -1446,18 +1383,23 @@ function Hud.start()
 		fuelFill.Visible = s.fuel > 0
 		Ui.setText(fuelText, `{Ui.compact(s.fuel)}/{Ui.compact(cap)}`)
 		if s.fuel >= cap then
-			Ui.setText(fuelSub, `Fuel full, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
+			fuelButton:SetAttribute("Tip", `Fuel: full, {TownFuel.rateText(TownFuel.perMin(s))} a minute`)
 		else
 			local wait = math.max(0, TownFuel.regenSeconds(s) - math.floor((now() - s.fuelUpdatedAt) / 1000))
-			-- (A clock, not "21s": in the HUD's font the s read as a 5, "in 215", Studio check 2026-12-25.)
 			local secs = math.ceil(wait)
-			Ui.setText(fuelSub, `+1 fuel in {secs // 60}:{string.format("%02d", secs % 60)}, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
+			fuelButton:SetAttribute("Tip", `Fuel: +1 in {secs // 60}:{string.format("%02d", secs % 60)}, {TownFuel.rateText(TownFuel.perMin(s))} a minute`)
 		end
-		setPill(trophyText, Ui.compact(s.trophies or 0))
 		for _, f in panelButtons do
 			f(s)
 		end
-		KeyGroups.refreshAll()
+		if world then
+			for _, name in { "Rewards", "Roll" } do
+				local key = rightRow:FindFirstChild(name)
+				if key and key:IsA("GuiObject") then
+					key.Visible = false
+				end
+			end
+		end
 		local waiting = Players.LocalPlayer:GetAttribute("Mail")
 		waiting = if type(waiting) == "number" then waiting else 0
 		setShown(bell, waiting > 0 and not visiting and not inTutorial and not Placement.active())
@@ -1511,17 +1453,18 @@ function Hud.start()
 		setShown(walk, not editing and not picking and on("views"))
 		callAllowed = not editing and not picking and not inTutorial
 		paintCall()
+		setShown(mapTile, not UserInputService.TouchEnabled and world and Players.LocalPlayer:GetAttribute("Driving") == true and on("views") and not RaceLock.active() and Players.LocalPlayer:GetAttribute("Racing") ~= true)
 		-- Building tools need the bird's-eye view (the web's FreeCam turns off out of play mode).
 		if editing and TownCamera.isFree() then
 			TownCamera.setFree(false)
 		end
-		setShown(cam, not editing and not picking and on("views") and not TownCamera.isWalking())
+		setShown(cam, not editing and not picking and on("views") and not TownCamera.isWalking() and TownCamera.isFree())
 		-- Screenshot mode and Save picture come with the free camera, as on the web.
 		setShown(shotDock, wants(cam) and TownCamera.isFree() and not inTutorial)
 		-- (A crew invite, or being in a crew, brings SOCIAL out before level 2: a level 1 driver who
 		-- missed the invite's card had no way back to it, or to the crew they'd joined.)
 		socialButton.Visible = on("social") or (not inTutorial and (crewAsks > 0 or Players.LocalPlayer:GetAttribute("InCrew") == true))
-		chatButton.Visible = on("social") and Players.LocalPlayer:GetAttribute("CanChat") == true
+		fitBar()
 	end
 
 	-- ── Menus over the HUD ─────────────────────────────────────────────────────────────────────
@@ -1630,7 +1573,7 @@ function Hud.start()
 		return false
 	end
 	-- (Bar and fuel are shown by refresh's own rules, which keep them hidden while underMenu.)
-	local ruled: { [GuiObject]: boolean } = { [bar] = true, [fuelButton] = true, [fuelSub] = true }
+	local ruled: { [GuiObject]: boolean } = { [bar] = true, [fuelButton] = true }
 	-- Root's own layers that never step aside: menus and pop-ups themselves, the toasts (they move
 	-- to the bottom under a menu), the tutorial's card and tips (they point into menus), the admin
 	-- fly bar, and passing reward sparkles.
@@ -1698,20 +1641,21 @@ function Hud.start()
 	-- (the menu), the counters, the goal tracker and the cards other screens put up; BOOST, DRIFT
 	-- and EXIT sit under the right thumb (client/GetIn). All of it comes back on getting out.
 	local DRIVE_HIDE: { [string]: boolean } = {
-		Keys = true, Fuel = true, FuelSub = true,
-		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
-		GiftBell = true, RaceBell = true, Warp = true, ShotDock = true,
-		TownName = true, MyCars = true,
+		Keys = true, Fuel = true,
+		BottomBar = true, Race = true, Walk = true, FreeCam = true, Dock = true,
+		GiftBell = true, RaceBell = true, ShotDock = true,
+		TownName = true,
 	}
 	-- Driving on a computer: the bottom dock (SHOP, CARS, EDIT, STORE...) is for the town and
 	-- sat over the road the whole drive (laptop new-player run, 2026-12-21). It comes back on
-	-- getting out; the keys, counters and goal stay.
+	-- getting out; the fuel, counters and goal stay.
 	-- The right-hand column keeps only RACE and the Drive / My Town tile too (Kegan, 2026-12-26:
 	-- the screen is getting crowded; his pick of the tidy-up ideas): Goals and Collect, free cam,
-	-- Warp, the photo dock and Your cars come back on getting out.
+	-- the photo dock come back on getting out. The gift keys too (2026-12-28), and the map's tile
+	-- stands over My Town.
 	local DESK_DRIVE_HIDE: { [string]: boolean } = {
 		BottomBar = true,
-		Dock = true, FreeCam = true, Warp = true, ShotDock = true, CallCar = true,
+		Dock = true, FreeCam = true, ShotDock = true,
 	}
 	local function deskDrive(): boolean
 		return not UserInputService.TouchEnabled
@@ -1740,31 +1684,38 @@ function Hud.start()
 	-- goal step aside too (Kegan, 2026-12-21: a cleaner screen while exploring), leaving the menu
 	-- dial, the counters, toasts and the quest cards.
 	local EXPLORE_HIDE: { [string]: boolean } = {
-		Keys = true, Fuel = true, FuelSub = true, GoalTracker = true, CollectAll = true, RobuxStore = true,
-		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
-		GiftBell = true, RaceBell = true, ShotDock = true, TrophySlot = true, Trophies = true,
-		TownName = true, MyCars = true,
+		Keys = true, Fuel = true, GoalTracker = true, CollectAll = true, RobuxStore = true,
+		BottomBar = true, Race = true, Walk = true, FreeCam = true, Dock = true,
+		GiftBell = true, RaceBell = true, ShotDock = true,
+		TownName = true,
 		-- (The Hub's hourly event pill too: a Snowball Fight call down in the Catacombs was only
 		-- clutter, Studio phone check 2026-12-21.)
 		HubEventPill = true,
 	}
-	-- Out in the world (on foot or driving, any screen): the town's name and MY CARS are for the
+	-- Out in the world (on foot or driving, any screen): the town's name (and Collect All) is for the
 	-- view over your town. Out there they read "MY TOWN" at the Hub and in Velora and, with the
 	-- goal card, stacked four deep over the Hub's signs (new-player play-through, 2026-12-21).
+	-- On foot the fuel bar goes too (Kegan's pick, 2026-12-28: walking is down to nine buttons).
 	local WORLD_HIDE: { [string]: boolean } = {
-		TownName = true, MyCars = true,
+		TownName = true, Dock = true,
 	}
+	local function onFoot(): boolean
+		return TownCamera.isWalking() and not TownCamera.isPaused() and Players.LocalPlayer:GetAttribute("Driving") ~= true
+	end
 	local function outInWorld(): boolean
 		return TownCamera.isWalking() and not TownCamera.isPaused()
 	end
 	local function worldHide()
-		for _, c in center:GetChildren() do
-			if c:IsA("GuiObject") and WORLD_HIDE[c.Name] and not underMenu[c] then
-				local was = c.Visible
-				hide(c)
-				c:SetAttribute("DriveHidden", true)
-				if not ruled[c] then
-					wanted[c] = was
+		local foot = onFoot()
+		for _, holder in { center, root, right } do
+			for _, c in holder:GetChildren() do
+				if c:IsA("GuiObject") and (WORLD_HIDE[c.Name] or (foot and c == fuelButton)) and not underMenu[c] then
+					local was = c.Visible
+					hide(c)
+					c:SetAttribute("DriveHidden", true)
+					if not ruled[c] then
+						wanted[c] = was
+					end
 				end
 			end
 		end
@@ -1836,10 +1787,6 @@ function Hud.start()
 			end
 		end)
 		local at, size = sheetBox()
-		-- (The keys' drop-down card, client/KeyGroups, reaches over what's under it as a menu does.)
-		if not at and ctx.keyMenu then
-			at, size = ctx.keyMenu()
-		end
 		local key = if at and size then `{math.round(at.X)},{math.round(at.Y)},{math.round(size.X)},{math.round(size.Y)}` else ""
 		local drive = phoneDrive()
 		if drive then
@@ -1859,7 +1806,7 @@ function Hud.start()
 		end
 		local world = outInWorld()
 		if world then
-			key ..= "|world"
+			key ..= if onFoot() then "|foot" else "|world"
 		end
 		if key ~= coverKey then
 			coverKey = key
@@ -1908,8 +1855,6 @@ function Hud.start()
 		if not (at and size) then
 			return
 		end
-		-- (A menu folds the phone's second row of keys away.)
-		keysMore.Visible = false
 		-- (Looked at every time, not only when the menu moves: a card can turn up under an open menu.)
 		local columnHit = false
 		local inColumn: { [string]: boolean } = { [race.Name] = true }
@@ -1951,7 +1896,10 @@ function Hud.start()
 		end)
 	end
 	TownCamera.onWalking(function()
-		task.defer(coverHud)
+		task.defer(function()
+			refresh()
+			coverHud()
+		end)
 	end)
 
 	-- A crew invite arriving, or joining or leaving a crew, shows on SOCIAL at once.
@@ -1982,10 +1930,6 @@ function Hud.start()
 		while true do
 			task.wait(0.5)
 			refresh()
-			if open then
-				KeyGroups.close()
-			end
-			foldKeys()
 			-- (A menu that closed some other way, or moved for the top bar.)
 			coverHud()
 		end

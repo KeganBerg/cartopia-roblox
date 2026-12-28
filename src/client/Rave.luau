@@ -440,7 +440,7 @@ local function dancers(root: Instance): { GuiObject }
 	local pills = left and left:FindFirstChild("Pills")
 	kids(pills)
 	local center = root:FindFirstChild("Center")
-	add(center and center:FindFirstChild("MyCars"))
+	add(center and center:FindFirstChild("GoalTracker"))
 	local right = root:FindFirstChild("Right")
 	add(right and right:FindFirstChild("Fuel"))
 	kids(root:FindFirstChild("BottomBar"))

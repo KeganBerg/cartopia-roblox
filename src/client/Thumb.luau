@@ -24,8 +24,47 @@ function Thumb.has(kind: "Cars" | "Buildings", id: string): boolean
 	return ModelShelf.find(kind, id) ~= nil
 end
 
+local stand: (Model, Model, CFrame) -> CFrame
+
+-- The Crew House's round roof is a whole barrel, sunk halfway into the ground. A picture has no
+-- ground, so the buried half hung out under the lot: here the roof is just its top half.
+local STAVES = 20
+local function raiseBarrel(m: Model)
+	local barrel: BasePart?, low, lots = nil, math.huge, math.huge
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.95 then
+			local c, s = d.CFrame, d.Size
+			local bottom = c.Y - (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y + math.abs(c.LookVector.Y) * s.Z) / 2
+			if bottom < low then
+				barrel, low, lots = d, bottom, low
+			else
+				lots = math.min(lots, bottom)
+			end
+		end
+	end
+	if not barrel or lots - low < 3 then
+		return -- (nothing buried: the model has been redrawn)
+	end
+	local axis, up = barrel.CFrame.UpVector, Vector3.yAxis
+	local side = up:Cross(axis).Unit
+	local r = math.max(barrel.Size.X, barrel.Size.Z) / 2
+	for i = 1, STAVES do
+		local a = (i - 0.5) * math.pi / STAVES
+		local out = side * math.cos(a) + up * math.sin(a)
+		local along = out:Cross(axis)
+		local stave = Instance.new("Part")
+		stave.Anchored = true
+		stave.Color, stave.Material = barrel.Color, barrel.Material
+		stave.Size = Vector3.new(2 * r * math.tan(math.pi / STAVES / 2) + 0.02, 0.3, barrel.Size.Y)
+		stave.CFrame = CFrame.fromMatrix(barrel.CFrame.Position + out * (r - 0.15), along, out, axis)
+		stave.Parent = m
+	end
+	barrel:Destroy()
+end
+
 -- Puts a copy of the library's model in the picture and points its camera at it.
-local function fill(vp: ViewportFrame, src: Instance, paint: Color3?, theme: any?): Model
+-- building: its picture stands in the middle of the frame (stand).
+local function fill(vp: ViewportFrame, src: Instance, paint: Color3?, theme: any?, building: boolean?): Model
 	local m = src:Clone() :: Model
 	if paint then
 		for _, d in m:GetDescendants() do
@@ -36,6 +75,9 @@ local function fill(vp: ViewportFrame, src: Instance, paint: Color3?, theme: any
 		Paint.coatStock(m)
 	end
 	CityTint.apply(m, theme)
+	if building and src.Name == "crew" then
+		raiseBarrel(m)
+	end
 	m.Parent = vp
 	local cf, ext = m:GetBoundingBox()
 	local cam = Instance.new("Camera")
@@ -43,6 +85,9 @@ local function fill(vp: ViewportFrame, src: Instance, paint: Color3?, theme: any
 	local r = ext.Magnitude / 2
 	local dir = Vector3.new(1, 0.75, 1.15).Unit
 	cam.CFrame = CFrame.lookAt(cf.Position + dir * r * 3.6, cf.Position)
+	if building then
+		cam.CFrame = stand(src :: Model, m, cam.CFrame)
+	end
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	return m
@@ -60,7 +105,7 @@ local function fillLater(vp: ViewportFrame, kind: string, id: string, paint: Col
 		if not src or not vp.Parent or vp:FindFirstChildOfClass("Model") then
 			return
 		end
-		local m = fill(vp, src, paint, theme)
+		local m = fill(vp, src, paint, theme, kind == "Buildings")
 		if ready then
 			ready(m)
 		end
@@ -128,6 +173,39 @@ local function aimed(from: Vector3, look: Vector3, points: { Vector3 }): Vector3
 		look = (at + r * ((x0 + x1) / 2) + u * ((b0 + b1) / 2)).Unit
 	end
 	return look
+end
+
+-- A building's camera, turned so what you see of it is in the middle of its picture. (Aimed at the
+-- middle of its box, a low building with one tall or deep corner stood at the foot of its Shop card:
+-- City Hall touched the edge; Kegan, 2026-12-28.) The same side and size as before, stepping back only
+-- if it would run off the edge. Worked out once a building: a full Shop draws dozens.
+local EDGE = 0.92 -- the most of a square picture it may take
+local stood: { [Model]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+function stand(src: Model, m: Model, cam: CFrame): CFrame
+	local known = stood[src]
+	if known then
+		return known
+	end
+	local points = seen(m)
+	if #points == 0 then
+		return cam
+	end
+	local from, look = cam.Position, aimed(cam.Position, cam.LookVector, points)
+	local at = CFrame.lookAt(from, from + look, Vector3.yAxis)
+	local most = 0
+	for _, c in points do
+		local v = at:PointToObjectSpace(c)
+		most = math.max(most, math.abs(v.X / v.Z), math.abs(v.Y / v.Z))
+	end
+	local over = most / (math.tan(math.rad(15)) * EDGE)
+	if over > 1 then
+		local mid = (points[1] - from).Magnitude
+		from -= look * mid * (over - 1)
+		look = aimed(from, look, points)
+		at = CFrame.lookAt(from, from + look, Vector3.yAxis)
+	end
+	stood[src] = at
+	return at
 end
 
 -- Turns a car picture's own camera so the car stands in its middle, the same size and from the same
@@ -256,7 +334,7 @@ function Thumb.new(kind: "Cars" | "Buildings", id: string, size: UDim2, paint: C
 		fillLater(vp, kind, id, paint, theme, ready)
 		return vp
 	end
-	local m = fill(vp, src, paint, theme)
+	local m = fill(vp, src, paint, theme, kind == "Buildings")
 	if ready then
 		ready(m)
 	end

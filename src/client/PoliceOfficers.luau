@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Chase = require(Shared:WaitForChild("Chase")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion")) :: any
 local PastWear = require(script.Parent:WaitForChild("PastWear")) :: any
 
 local Officers = {}
@@ -168,7 +169,8 @@ function Officers.step(o: Officer, p: Vector3, vel: Vector3, foot: boolean, star
 	if hit then
 		o.y += (hit.Position.Y - o.y) * math.min(1, dt * 14)
 	end
-	o.stride += o.run * speed * dt * 0.62
+	-- (Flat out they take longer strides, not faster ones.)
+	o.stride += PeopleMotion.steps(o.fig, "jog", o.run * math.min(speed, 13) * dt)
 	return at, home
 end
 
@@ -184,22 +186,14 @@ function Officers.draw(list: { Officer }, eye: Vector3)
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}
 	for _, o in list do
 		local r = o.run
-		local swing = math.sin(o.stride) * 0.85 * r
-		local lift = math.cos(o.stride) * r
 		local h = o.hand
-		TownLife.pose(o.fig, CFrame.new(o.x, o.y, o.z) * CFrame.Angles(0, o.a, 0), {
-			hip = LEG + math.abs(lift) * 0.025,
-			lean = 0.16 * r,
-			twist = math.sin(o.stride) * 0.1 * r,
-			nod = -0.05 * r,
-			look = 0,
-			legs = { { -swing, math.max(0, -lift) * 1.1 }, { swing, math.max(0, lift) * 1.1 } },
-			arms = {
-				arm(-1, -swing * 0.9 + 0.3 * r, 0.12),
-				-- (The right hand comes up in front of them, palm out: stop!)
-				arm(1, (swing * 0.9 + 0.3 * r) * (1 - h) + 1.45 * h, 0.12 * (1 - h)),
-			},
-		}, eye, parts, cfs)
+		local pose = PeopleMotion.pose(o.fig, if r > 0.4 then "jog" else "stand", os.clock(), o.stride)
+		if h > 0 then
+			-- (The right hand comes up in front of them, palm out: stop!)
+			pose.arms[2] = pose.arms[2]:Lerp(arm(1, 1.45, 0), h)
+			pose.elbows[2] *= 1 - h
+		end
+		TownLife.pose(o.fig, CFrame.new(o.x, o.y, o.z) * CFrame.Angles(0, o.a, 0), pose, eye, parts, cfs)
 	end
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)

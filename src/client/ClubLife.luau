@@ -459,6 +459,30 @@ local function lightLife(L: Life, look: Look)
 	end
 end
 
+-- How the i-th dancer holds themselves: phase in beats, clap 1 on a clap and dying away, time in seconds.
+local function dance(i: number, phase: number, clap: number, time: number): any
+	local beat = phase * math.pi
+	local dip = (1 - math.sin((phase - math.floor(phase)) * math.pi)) * 0.03
+	local lift = if i % 3 == 0 then 2.6 - clap * 0.5 elseif i % 3 == 1 then 2.2 + math.sin(beat) * 0.5 else 1.1 + math.sin(beat * 2) * 0.4 + clap * 1.2
+	local wave = math.sin(beat * 0.5 + i * 1.7) * 0.25
+	local pump = if i % 3 == 2 then -0.5 - math.sin(beat * 2) * 0.3 else -0.15
+	return {
+		-- (Weight from foot to foot on the beat, the shoulders working against the hips, the head
+		-- nodding along.)
+		hip = TownLife.LEG - dip,
+		sway = math.sin(beat + i) * 0.012,
+		lean = dip * 1.2,
+		twist = math.sin(beat + i) * 0.16,
+		roll = -math.sin(beat + i) * 0.05,
+		nod = dip * 4,
+		look = math.sin(time * 0.9 + i * 2.1) * 0.35,
+		legs = bend(dip),
+		arms = { arm(-(lift - wave), pump), arm(lift + wave, pump) },
+		elbows = { 0.35 + math.sin(beat * 2 + i) * 0.2, 0.35 - math.sin(beat * 2 + i) * 0.2 },
+	}
+end
+ClubLife._dance = dance
+
 local function stepLife(L: Life, time: number, dt: number, eye: Vector3?, night: number, open: boolean, list: { BasePart }, cfs: { CFrame })
 	-- Searchlights sweep up and away from the club (out to the side and back), never across the roof.
 	for k, b in L.beams do
@@ -516,27 +540,14 @@ local function stepLife(L: Life, time: number, dt: number, eye: Vector3?, night:
 	}, eye, list, cfs)
 	-- The dancers: knees bend on the beat; some wave their arms in the air, some keep them low and
 	-- pump, and some throw their hands up on the claps.
-	local beat = phase * math.pi
 	local floorY = L.floor.y * S
 	for i, f in L.dancers do
 		local spot = L.spots[i]
 		local x = spot[1] + math.sin(time * 0.7 + i) * 0.05
 		local z = spot[2] + math.cos(time * 0.6 + i * 2) * 0.04
 		local heading = i * 1.3 + math.sin(time * 1.4 + i) * 0.9
-		local dip = (1 - math.sin((phase - math.floor(phase)) * math.pi)) * 0.03
-		local lift = if i % 3 == 0 then 2.6 - clap * 0.5 elseif i % 3 == 1 then 2.2 + math.sin(beat) * 0.5 else 1.1 + math.sin(beat * 2) * 0.4 + clap * 1.2
-		local wave = math.sin(beat * 0.5 + i * 1.7) * 0.25
-		local pump = if i % 3 == 2 then -0.5 - math.sin(beat * 2) * 0.3 else -0.15
 		local at = L.frame * CFrame.new(x * S, floorY, z * S) * CFrame.Angles(0, heading, 0)
-		TownLife.pose(f, at, {
-			hip = TownLife.LEG - dip,
-			lean = 0,
-			twist = 0,
-			nod = 0,
-			look = math.sin(time * 0.9 + i * 2.1) * 0.35,
-			legs = bend(dip),
-			arms = { arm(-(lift - wave), pump), arm(lift + wave, pump) },
-		}, eye, list, cfs)
+		TownLife.pose(f, at, dance(i, phase, clap, time), eye, list, cfs)
 	end
 end
 

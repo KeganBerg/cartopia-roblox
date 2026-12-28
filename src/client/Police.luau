@@ -585,10 +585,10 @@ end
 
 local function draw(c: Cop, y: number, eye: Vector3, dt: number)
 	local cf = CFrame.new(c.x, y, c.z) * CFrame.Angles(0, c.a, 0)
-	c.model:PivotTo(cf)
 	if c.detail then
-		CarDetail.lod(c.detail, (cf.Position - eye).Magnitude)
-		CarDetail.wheels(c.detail, cf, dt)
+		CarDetail.place(c.detail, cf, (cf.Position - eye).Magnitude, dt)
+	else
+		c.model:PivotTo(cf)
 	end
 end
 

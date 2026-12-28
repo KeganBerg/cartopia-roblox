@@ -29,6 +29,7 @@ local Detail = require(script.Parent:WaitForChild("Detail"))
 local InView = require(script.Parent:WaitForChild("InView"))
 local Knocks = require(script.Parent:WaitForChild("Knocks"))
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion")) :: any
 local WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes")) :: any
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
@@ -36,6 +37,7 @@ local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
 local Wanted = require(script.Parent:WaitForChild("Wanted"))
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+local Away = require(script.Parent.Away)
 
 type District = CityStreets.District
 
@@ -484,8 +486,7 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 			setFade(w, w.fade)
 		end
 	end
-	-- A stride is about two-fifths of a person's height; a full swing of the legs is two of them.
-	w.stride += move * 2 * math.pi / (if w.jog then 5.4 else 4.2)
+	w.stride += PeopleMotion.steps(w.fig, if w.jog then "jog" else "walk", move)
 end
 
 -- Round a walker the screen's checked for them, and how near (studs) they're drawn seen or not: a car
@@ -527,26 +528,8 @@ local function draw(w: Walker, eye: Vector3, see: (Vector3, number) -> boolean, 
 		end
 	end
 	local moving = w.state == "walk" and not w.paused
-	local jog = w.jog
-	local swing = if moving then math.sin(w.stride) * (if jog then 0.85 else 0.55) else 0
-	local bob = if moving then math.abs(math.cos(w.stride)) * (if jog then 0.05 else 0.025) else 0
-	local lean = if moving then (if jog then 0.16 else 0.05) else 0
-	local legs, arms = {}, {}
-	for k, s in { -1, 1 } do
-		legs[k] = { swing * s, if moving then math.max(0, math.cos(w.stride) * s) * (if jog then 1.1 else 0.55) else 0 }
-		arms[k] = CFrame.Angles(-swing * s * (if jog then 1.1 else 0.8), 0, 0) * CFrame.Angles(0, 0, s * 0.1)
-	end
-	local idle = if w.state == "wait" then math.sin(w.timer * 0.7 + w.stride) * 0.35 else 0
 	local base = CFrame.new(at) * CFrame.Angles(0, d.yaw + w.heading, 0)
-	w.bones = TownLife.pose(w.fig, base, {
-		hip = TownLife.LEG + bob,
-		lean = lean,
-		twist = swing * 0.12,
-		nod = -lean * 0.6,
-		look = idle - swing * 0.1,
-		legs = legs,
-		arms = arms,
-	}, eye, list, cfs)
+	w.bones = TownLife.pose(w.fig, base, PeopleMotion.pose(w.fig, if not moving then "stand" elseif w.jog then "jog" else "walk", os.clock(), w.stride), eye, list, cfs)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -706,14 +689,8 @@ local RISE = 0.9 -- seconds to get up
 local MEDIC_SPEED = 7
 
 -- A figure's standing (or walking: phase s, 0 when still) pose.
-local function standPose(s: number, moving: boolean): Pose
-	local swing = if moving then math.sin(s) * 0.55 else 0
-	local legs, arms = {}, {}
-	for k, sd in { -1, 1 } do
-		legs[k] = { swing * sd, if moving then math.max(0, math.cos(s) * sd) * 0.55 else 0 }
-		arms[k] = CFrame.Angles(-swing * sd * 0.8, 0, 0) * CFrame.Angles(0, 0, sd * 0.1)
-	end
-	return { hip = TownLife.LEG + (if moving then math.abs(math.cos(s)) * 0.025 else 0), lean = if moving then 0.05 else 0, twist = swing * 0.12, nod = 0, look = 0, legs = legs, arms = arms }
+local function standPose(fig: any, s: number, moving: boolean): Pose
+	return PeopleMotion.pose(fig, if moving then "walk" else "stand", os.clock(), s)
 end
 
 -- Down on one knee, reaching forward (the paramedic by someone lying there).
@@ -876,7 +853,7 @@ local function sceneStep(w: Walker, dt: number, now: number, rng: Random, list: 
 		local t = math.min(1, w.timer / RISE)
 		local e = t * t * (3 - 2 * t)
 		local tlist, tcfs = {}, {}
-		TownLife.pose(w.fig, base, standPose(0, false), nil, tlist, tcfs)
+		TownLife.pose(w.fig, base, standPose(w.fig, 0, false), nil, tlist, tcfs)
 		local from = w.from :: { CFrame }
 		for i, part in tlist do
 			table.insert(list, part)
@@ -891,7 +868,7 @@ local function sceneStep(w: Walker, dt: number, now: number, rng: Random, list: 
 	if w.state == "stand" then
 		-- On their feet. Alone, a moment to dust off, then off they go; led, they wait for the
 		-- paramedic to set off.
-		w.bones = TownLife.pose(w.fig, base, standPose(0, false), nil, list, cfs)
+		w.bones = TownLife.pose(w.fig, base, standPose(w.fig, 0, false), nil, list, cfs)
 		if not w.led and w.timer > 1.2 then
 			local f = base.ZVector -- (figures face their +z)
 			w.goal = base.Position + Vector3.new(f.X, 0, f.Z) * 14
@@ -911,8 +888,8 @@ local function sceneStep(w: Walker, dt: number, now: number, rng: Random, list: 
 		at = Vector3.new(at.X, groundAt(at.X, at.Z, p.Y), at.Z)
 		base = if dist > 0.3 then CFrame.new(at) * CFrame.Angles(0, face, 0) else CFrame.new(at) * base.Rotation
 		w.base = base
-		w.stride += move * 2 * math.pi / 4.2
-		w.bones = TownLife.pose(w.fig, base, standPose(w.stride, dist > 0.3), nil, list, cfs)
+		w.stride += PeopleMotion.steps(w.fig, "walk", move)
+		w.bones = TownLife.pose(w.fig, base, standPose(w.fig, w.stride, dist > 0.3), nil, list, cfs)
 		-- Fading out over the last steps (into the ambulance, or off out of the scene).
 		local fade = math.clamp(1 - (dist - 0.3) / 3, 0, 1)
 		setFade(w, fade)
@@ -956,19 +933,19 @@ local function medicStep(dt: number, list: { BasePart }, cfs: { CFrame })
 			m.at += flat.Unit * move
 			m.heading = math.atan2(-flat.X, -flat.Z)
 		end
-		m.stride += move * 2 * math.pi / 4.6
+		m.stride += PeopleMotion.steps(m.fig, "walk", move)
 		return dist - move
 	end
 	local where = if w.rag then Ragdoll.where(w.rag).Position elseif w.base then (w.base :: CFrame).Position else m.at
 	local y = groundAt(m.at.X, m.at.Z, call.pos.Y)
-	local pose: Pose = standPose(0, false)
+	local pose: Pose = standPose(m.fig, 0, false)
 	if m.state == "out" then
 		-- Out of the back doors (fading in) to the person's side.
 		m.fade = math.max(0, m.fade - dt * 2.5)
 		local side = Vector3.new(m.at.X - where.X, 0, m.at.Z - where.Z)
 		side = if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis
 		local left = walkTo(Vector3.new(where.X, 0, where.Z) + side * 2.6)
-		pose = standPose(m.stride, left > 0.05)
+		pose = standPose(m.fig, m.stride, left > 0.05)
 		if left <= 0.05 then
 			m.state = "kneel"
 			m.timer = 0
@@ -996,7 +973,7 @@ local function medicStep(dt: number, list: { BasePart }, cfs: { CFrame })
 		end
 	elseif m.state == "back" then
 		local left = walkTo(call.rear :: Vector3)
-		pose = standPose(m.stride, left > 0.05)
+		pose = standPose(m.fig, m.stride, left > 0.05)
 		m.fade = math.clamp(1 - (left - 0.3) / 3, 0, 1)
 		if left <= 0.05 and w.state == "gone" then
 			-- Both aboard: off the ambulance goes.
@@ -1209,7 +1186,7 @@ function CityLife.start()
 		local step = CityLife.attach()
 		RunService.RenderStepped:Connect(function(rawDt: number)
 			local cam = workspace.CurrentCamera
-			if cam then
+			if cam and not Away.on then
 				step(rawDt, cam.CFrame.Position, workspace:GetServerTimeNow())
 			end
 		end)

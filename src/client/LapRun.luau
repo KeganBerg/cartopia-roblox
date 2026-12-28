@@ -33,13 +33,14 @@ local Wheels = require(Models:WaitForChild("Wheels")) :: any
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
-local Juice = require(script.Parent.Juice)
 local RaceLock = require(script.Parent.RaceLock)
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local Mastery = require(script.Parent.Mastery) :: any
 local Kit = require(script.Parent.Popups.Kit) :: any
 local TrackMoments = require(script.Parent.TrackMoments) :: any
+local WinScreen = require(script.Parent.WinScreen) :: any
+local Juice = require(script.Parent.Juice)
 local Podium = require(script.Parent.Podium) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
 local store = require(Shared:WaitForChild("Game").store) :: any
@@ -413,6 +414,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			return
 		end
 		stopped = true
+		Juice.releaseMoney()
 		if current == run then
 			current = nil
 			Kit.lap = false
@@ -422,6 +424,11 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		end
 		table.clear(conns)
 		CarDrive.held = false
+		if run.staged then
+			run.staged.unfilm()
+			run.staged.gui:Destroy()
+			run.staged = nil
+		end
 		if run.podium then
 			local skip = run.podium
 			run.podium = nil
@@ -461,119 +468,135 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	end
 	-- No EXIT mid-race: LEAVE RACE ends it (client/GetIn).
 	RaceLock.set("lap", leave)
+	-- (The prize's coins wait for the win screen: flying in at the top left, they gave it away.)
+	Juice.holdMoney()
 	CarDrive.held = true
 
-	-- ── The result card ──
+	-- ── The win screen (client/WinScreen) ──
+	-- The town's screen and the driving buttons step aside, the car is held where it stopped, and the
+	-- camera cuts to a slow turn round its front corner, on whichever side has the more open view.
+	local function filmCar(): () -> ()
+		local pg = player:FindFirstChild("PlayerGui")
+		local hidden: { ScreenGui } = {}
+		for _, name in { "Cartopia", "GetIn" } do
+			local g = pg and pg:FindFirstChild(name)
+			if g and g:IsA("ScreenGui") and g.Enabled then
+				g.Enabled = false
+				table.insert(hidden, g)
+			end
+		end
+		CarDrive.held = true
+		-- (The race is over, but E and EXIT stay off until this closes.)
+		RaceLock.set("lapwin", function() end, true)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.RespectCanCollide = true
+		params.FilterDescendantsInstances = { player.Character :: any, folder }
+		local side: number? = nil
+		local clock = 0
+		local far = 18
+		local film = RunService.Heartbeat:Connect(function(dt)
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local cam = workspace.CurrentCamera
+			if not (hrp and cam) then
+				return
+			end
+			clock += if Motion.reduced() then 0 else dt
+			local settle = if Motion.reduced() then 1 else WinScreen.quint(math.min(1, clock / 3.2))
+			local angle = math.rad(58 - 22 * settle + 5 * (1 - math.cos(math.max(0, clock - 3.2) * 0.35)))
+			local at = hrp.CFrame.Position
+			local look = hrp.CFrame.LookVector
+			local ahead = Vector3.new(look.X, 0, look.Z).Unit
+			local right = Vector3.new(-ahead.Z, 0, ahead.X)
+			local function spot(s: number): Vector3
+				return ahead * math.cos(angle) * 18 + right * (s * math.sin(angle) * 18) + Vector3.new(0, 3, 0)
+			end
+			local from = at + Vector3.new(0, 2, 0)
+			local function open(s: number): number
+				local hit = workspace:Raycast(from, spot(s), params)
+				return if hit then (hit.Position - from).Magnitude - 1 else 18
+			end
+			if not side then
+				side = if open(1) >= open(-1) then 1 else -1
+			end
+			-- (In front of a wall at once, back out gently.)
+			local room = math.max(9, open(side :: number))
+			far = if room < far then room else far + (room - far) * (1 - math.exp(-2 * dt))
+			local vp = cam.ViewportSize
+			local place = WinScreen.layout(Vector2.new(ctx.gui.Size.X.Offset, ctx.gui.Size.Y.Offset))
+			CarDrive.showCam = WinScreen.frame(from + spot(side :: number) * (far / 18), at - Vector3.new(0, 1.2, 0), cam.FieldOfView, vp.X / math.max(1, vp.Y), place.carX, place.carY)
+			CarDrive.showBlend = 1
+		end)
+		return function()
+			film:Disconnect()
+			CarDrive.showCam, CarDrive.showBlend = nil, 0
+			RaceLock.set("lapwin", nil)
+			for _, g in hidden do
+				g.Enabled = true
+			end
+		end
+	end
 	local function result(r: any)
 		run.over = true
 		local won = r.won == true
-		local overlay = Kit.overlay(ctx, won)
-		local W = 420
-		local shadow, f = Ui.shadowed({ Name = "LapResult", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, 300), ZIndex = 2, Parent = overlay }, {
-			radius = 22,
-			stroke = 4,
-			drop = 0,
-			dark = 0.25,
-			color = Kit.PANEL,
-			strokeColor = if won then Kit.GOLD else Color3.fromHex("#90a4c3"),
-			class = "TextButton",
-		})
-		f.Selectable = false
-		Kit.popIn(shadow)
-		local function line(text: string, y: number, size: number, color: Color3?, props: { [string]: any }?): TextLabel
-			local p: { [string]: any } = { Text = text, TextSize = size, Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, size + 6), TextColor3 = color or Ui.INK, Parent = f }
-			for k, v in (props or {}) :: { [string]: any } do
-				p[k] = v
-			end
-			return Ui.text(p)
-		end
+		local hud: any = ctx.gui
+		local hudScale = hud:FindFirstChildOfClass("UIScale")
+		local pg = player:FindFirstChild("PlayerGui")
+		local gui = Ui.new("ScreenGui", { Name = "LapWin", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = pg })
+		local screen = Ui.new("Frame", { Name = "WinRoot", Size = hud.Size, BackgroundTransparency = 1, Parent = gui })
+		Ui.new("UIScale", { Scale = if hudScale then hudScale.Scale else 1, Parent = screen })
+		run.staged = { gui = gui, unfilm = filmCar() }
 		local place: number = r.place or LapRace.FIELD
-		local y = 16
-		local heading = (ex.heading and ex.heading(r)) or (if won then "1ST PLACE!" else `{string.upper(LapRace.ordinal(place))} PLACE`)
-		local title = line(heading, y, 40, if won then Color3.fromHex("#2e7d32") else Color3.fromHex("#c62828"), { Name = "Title" })
-		y += 48
 		local winner = r.places and r.places[1]
-		local sub = if won then `You beat {rivalName} and the field` elseif winner then `{winner.name} won it` else ""
-		line(sub, y, 17, Ui.MUTED, { Body = true, Name = "Sub" })
-		y += 28
+		local s = WinScreen.open({
+			parent = screen,
+			size = Vector2.new(hud.Size.X.Offset, hud.Size.Y.Offset),
+			name = "LapResult",
+			won = won,
+			heading = (ex.heading and ex.heading(r)) or (if won then "1ST PLACE!" else `{string.upper(LapRace.ordinal(place))} PLACE`),
+			sub = if won then `You beat {rivalName} and the field` elseif winner then `{winner.name} won it` else nil,
+			stars = if won and type(r.stars) == "number" then r.stars else nil,
+		})
+		-- Every driver over the line, in order, with their time.
+		local rows = {}
+		for i, row in r.places or {} do
+			table.insert(rows, { place = tostring(i), name = if row.me then "You" else row.name, time = LapRace.clock(row.time), me = row.me, rival = row.rival, color = row.color })
+		end
+		if #rows > 0 then
+			s:places(rows)
+		end
 		local quote = ex.quote and ex.quote(r)
 		if quote then
-			local bubble = Ui.new("Frame", { Name = "Quote", Position = UDim2.fromOffset(30, y), Size = UDim2.new(1, -60, 0, 34), BackgroundColor3 = Ui.WHITE, Parent = f }, { Ui.corner(12), Ui.stroke(2, Ui.LINE) })
-			Ui.text({ Text = quote, Body = true, TextSize = 14, TextWrapped = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = bubble })
-			y += 44
+			s:quote(quote)
 		end
-		if won and type(r.stars) == "number" then
-			line(string.rep("★", r.stars) .. string.rep("☆", 3 - r.stars), y, 30, Color3.fromHex("#ffb300"), { Name = "Stars" })
-			y += 38
-		end
-		-- Every driver over the line, in order, with their time.
-		local list = r.places or {}
-		local box = Ui.new("Frame", { Name = "Places", Position = UDim2.fromOffset(24, y), Size = UDim2.new(1, -48, 0, 8 + #list * 26), BackgroundColor3 = Ui.WHITE, Parent = f }, { Ui.corner(12), Ui.stroke(2, Ui.EDGE) })
-		for i, row in list do
-			local ry = 4 + (i - 1) * 26
-			local bg = Ui.new("Frame", { Name = `Place{i}`, Position = UDim2.fromOffset(4, ry), Size = UDim2.new(1, -8, 0, 26), BackgroundColor3 = Ui.PICK, BackgroundTransparency = if row.me then 0 else 1, Parent = box }, { Ui.corner(8) })
-			Ui.text({ Text = tostring(i), TextSize = 18, TextColor3 = if i == 1 then Color3.fromHex("#f9a825") else Ui.INK, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(26, 26), Parent = bg })
-			if row.color then
-				Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 34, 0.5, 0), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.fromHex(row.color), Parent = bg }, { Ui.round(), Ui.stroke(1.5, Ui.LINE) })
-			end
-			Ui.text({
-				Text = if row.me then "You" else row.name,
-				Body = true,
-				Weight = "heavy",
-				TextSize = 16,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = if row.rival then Color3.fromHex("#c62828") elseif row.me then Color3.fromHex("#e65100") else Ui.INK,
-				Position = UDim2.fromOffset(56, 0),
-				Size = UDim2.new(1, -150, 1, 0),
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Parent = bg,
-			})
-			Ui.text({ Text = LapRace.clock(row.time), TextSize = 17, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.fromOffset(90, 26), Parent = bg })
-		end
-		y += 8 + #list * 26 + 12
 		-- Exactly what the race paid.
-		local coins = r.coins or 0
-		local loot = if coins < 0 then `-{money(-coins)}` elseif coins > 0 then `+{money(coins)}` else ""
-		if (r.bucks or 0) > 0 then
-			loot ..= `   💎 +{r.bucks}`
-		end
-		if (r.trophies or 0) > 0 then
-			loot ..= `   🏆 +{r.trophies}`
-		end
-		if (r.xp or 0) > 0 then
-			loot ..= `   ⭐ +{r.xp} XP`
-		end
-		loot = (string.gsub(loot, "^%s+", ""))
-		if loot ~= "" then
-			line(loot, y, 22, Ui.INK, { Name = "Loot" })
-			y += 34
-		end
+		s:loot({
+			{ pic = "coin", value = r.coins or 0 },
+			{ pic = "bucks", value = r.bucks or 0 },
+			{ pic = "trophy", icon = "🏆", value = r.trophies or 0 },
+			{ pic = "xp", icon = "⭐", value = r.xp or 0, words = " XP" },
+		})
 		if r.mastery then
-			y = Mastery.prize(f, r.mastery, y)
+			s:custom("Mastery", function(f, y)
+				return Mastery.prize(f, r.mastery, y)
+			end)
 		end
 		local rival = res.rival
 		-- (What would have helped most: the boost, if they hardly held it.)
 		local driven = run.driven or 0
 		if not won and driven > 10 and (run.boosted or 0) < driven * 0.15 then
-			line(if touch then "Hold BOOST on the straights to go faster." else "Hold SHIFT on the straights to go faster.", y, 14, Color3.fromHex("#c62828"), { Body = true, Name = "Hint" })
-			y += 24
+			s:hint(if touch then "Hold BOOST on the straights to go faster." else "Hold SHIFT on the straights to go faster.")
 		elseif not won and rival and type(rival.pi) == "number" and rival.pi > spec.myPi then
-			line(`Your PI {spec.myPi} < their PI {rival.pi}. Upgrade your car in the Garage.`, y, 14, Color3.fromHex("#c62828"), { Body = true, Name = "Hint" })
-			y += 24
+			s:hint(`Your PI {spec.myPi} < their PI {rival.pi}. Upgrade your car in the Garage.`)
 		end
-		y += 10
-		local function close()
-			Kit.dismiss(overlay)
-			stop()
-		end
-		local list2 = (ex.buttons and ex.buttons(r)) or { { text = "Back" } }
 		local buttons = {}
-		for _, b in list2 do
+		for _, b in (ex.buttons and ex.buttons(r)) or { { text = "Back" } } do
 			table.insert(buttons, {
 				text = b.text,
 				kind = b.kind,
 				go = function()
-					close()
+					stop()
 					if b.go then
 						b.go()
 					else
@@ -582,17 +605,10 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 				end,
 			})
 		end
-		Kit.buttons(f, y, buttons)
-		y += 44 + 18
-		shadow.Size = UDim2.fromOffset(W, y)
+		s:buttons(buttons)
+		s:play()
 		if won then
 			Sfx.win()
-			task.delay(0.25, function()
-				local at = Juice.centerOf(title)
-				if at then
-					Juice.confetti(at, { count = 50, power = 1 })
-				end
-			end)
 		else
 			Sfx.lose()
 		end
@@ -773,7 +789,8 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			if m then
 				m:PivotTo(cf)
 				if a.rig then
-					Wheels.follow(a.rig, m, cf, dt)
+					-- (The body leans over its wheels: they stay flat on the track.)
+					Wheels.follow(a.rig, m, flat, dt)
 				end
 			end
 		end
@@ -925,6 +942,11 @@ function LapRun.homeIfNew(): boolean
 	end
 	TownCamera.setWalking(false)
 	return true
+end
+
+-- The race on now (for the previews, tools/emulate/winscreens).
+function LapRun._current(): any
+	return current
 end
 
 -- Whether a lap race is on this screen right now.

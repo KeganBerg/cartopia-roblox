@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local Pose = require(ReplicatedStorage.Shared:WaitForChild("DriverPose"))
 
 local Driver = {}
 
@@ -46,7 +47,7 @@ Driver.MAX_SCALE = 1
 -- left off in the car rather than shrinking the driver to fit them under the roof.
 Driver.TALL_HAT = 0.8
 
-export type Cabin = { hip: Vector3, back: number, wheel: Vector3, tilt: number, rim: number, pedals: Vector3, roof: number, tall: boolean? }
+export type Cabin = Pose.Cabin
 
 function Driver.cabin(id: string?): Cabin?
 	local all = Catalog.CABINS
@@ -69,36 +70,8 @@ local function part(rig: Model, name: string): BasePart?
 	return if p and p:IsA("BasePart") then p else nil
 end
 
-local BODY = {
-	"LowerTorso", "UpperTorso", "Head",
-	"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
-	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
-}
-
-function Driver.isRig(rig: Model): boolean
-	for _, n in BODY do
-		if not part(rig, n) then
-			return false
-		end
-	end
-	return true
-end
-
--- The accessory attachment a handle hangs from on the body, and the body part holding it.
-local function mount(rig: Model, handle: BasePart): (BasePart?, Attachment?, Attachment?)
-	for _, a in handle:GetChildren() do
-		if a:IsA("Attachment") then
-			for _, n in BODY do
-				local p = part(rig, n)
-				local b = p and p:FindFirstChild(a.Name)
-				if p and b and b:IsA("Attachment") then
-					return p, b, a
-				end
-			end
-		end
-	end
-	return nil
-end
+Driver.isRig = Pose.isRig
+local mount = Pose.mount
 
 -- How high the head (and what's on it) reaches over the hip joints, sitting up straight.
 local function headTop(rig: Model): number
@@ -143,84 +116,9 @@ end
 -- Pose. Every position below is in the car model's own frame (+Z forward, +Y up, the car's
 -- middle on the ground), then carried into the world by the car's pivot.
 
--- A limb of two bones from s towards t (lengths a then b), its joint pushed towards `hint`.
--- Returns the joint, and where the second bone ends (t, or as near as it reaches).
-function Driver.ik(s: Vector3, t: Vector3, a: number, b: number, hint: Vector3): (Vector3, Vector3)
-	local d = t - s
-	local len = d.Magnitude
-	local dir = if len > 1e-6 then d / len else Vector3.new(0, -1, 0)
-	local reach = math.clamp(len, math.abs(a - b) + 1e-4, a + b - 1e-4)
-	local along = (a * a - b * b + reach * reach) / (2 * reach)
-	local up = math.sqrt(math.max(a * a - along * along, 0))
-	local side = hint - dir * hint:Dot(dir)
-	side = if side.Magnitude > 1e-6 then side.Unit else Vector3.new(0, 1, 0):Cross(dir).Unit
-	local joint = s + dir * along + side * up
-	return joint, joint + (s + dir * reach - joint).Unit * b
-end
-
--- A part turned so that its own -Y runs along `dir` (top joint to bottom), its X along `across`,
--- with its attachment `top` at `at`.
-local function along(at: Vector3, dir: Vector3, across: Vector3, top: Vector3): CFrame
-	local y = -dir.Unit
-	local x = (across - y * across:Dot(y))
-	x = if x.Magnitude > 1e-6 then x.Unit else y:Cross(Vector3.new(0, 0, 1)).Unit
-	local z = x:Cross(y)
-	return CFrame.fromMatrix(at, x, y, z) * CFrame.new(-top)
-end
-
 -- Where every body part goes (car-model frame), for a rig already at its seated scale.
 function Driver.pose(rig: Model, cab: Cabin, carScale: number, lean: number?): { [string]: CFrame }
-	local k = carScale
-	local hip, wheel, pedals = cab.hip * k, cab.wheel * k, cab.pedals * k
-	local get = function(n: string): BasePart
-		return assert(part(rig, n))
-	end
-	local lower, upper, head = get("LowerTorso"), get("UpperTorso"), get("Head")
-	local out: { [string]: CFrame } = {}
-	-- The body faces the car's front (an avatar faces its own -Z), leaning back with the seat.
-	local back = lean or cab.back
-	local face = CFrame.Angles(0, math.pi, 0) * CFrame.Angles(back, 0, 0)
-	local hipsAt = (att(lower, "LeftHipRigAttachment") + att(lower, "RightHipRigAttachment")) / 2
-	local seatUp = get("LeftUpperLeg").Size.Z / 2
-	out.LowerTorso = CFrame.new(hip + Vector3.new(0, seatUp, 0)) * face * CFrame.new(-hipsAt)
-	out.UpperTorso = out.LowerTorso * CFrame.new(att(lower, "WaistRigAttachment")) * CFrame.new(-att(upper, "WaistRigAttachment"))
-	-- Head up, looking down the road (not at the roof).
-	out.Head = out.UpperTorso * CFrame.new(att(upper, "NeckRigAttachment")) * CFrame.Angles(-back * 0.85, 0, 0) * CFrame.new(-att(head, "NeckRigAttachment"))
-
-	-- The wheel's face: across it, and up it (tipped back towards the driver by its tilt).
-	local across = Vector3.new(1, 0, 0)
-	local faceUp = Vector3.new(0, math.cos(cab.tilt), math.sin(cab.tilt))
-	local rim = cab.rim * k
-	-- An avatar's left is the car's +X here (it faces the car's +Z).
-	for _, side in { "Left", "Right" } do
-		local sx = if side == "Left" then 1 else -1
-		-- Arms: hands on the rim at ten and two, elbows down and a little out.
-		local ua, la, hand = get(side .. "UpperArm"), get(side .. "LowerArm"), get(side .. "Hand")
-		local shoulder = out.UpperTorso * att(upper, side .. "ShoulderRigAttachment")
-		local grip = wheel + across * (sx * rim * 0.82) + faceUp * (rim * 0.57)
-		local a = (att(ua, side .. "ElbowRigAttachment") - att(ua, side .. "ShoulderRigAttachment")).Magnitude
-		local b1 = (att(la, side .. "WristRigAttachment") - att(la, side .. "ElbowRigAttachment")).Magnitude
-		local b2 = (att(hand, side .. "GripAttachment") - att(hand, side .. "WristRigAttachment")).Magnitude
-		local elbow, reached = Driver.ik(shoulder, grip, a, b1 + b2, Vector3.new(sx * 0.3, -1, -0.3))
-		local fore = (reached - elbow).Unit
-		out[side .. "UpperArm"] = along(shoulder, elbow - shoulder, across, att(ua, side .. "ShoulderRigAttachment"))
-		out[side .. "LowerArm"] = along(elbow, fore, across, att(la, side .. "ElbowRigAttachment"))
-		out[side .. "Hand"] = along(elbow + fore * b1, fore, across, att(hand, side .. "WristRigAttachment"))
-
-		-- Legs: right foot on the throttle, left by the clutch, knees up.
-		local ul, ll, foot = get(side .. "UpperLeg"), get(side .. "LowerLeg"), get(side .. "Foot")
-		local hipJoint = out.LowerTorso * att(lower, side .. "HipRigAttachment")
-		local ankleUp = (foot.Size.Y / 2 + att(foot, side .. "AnkleRigAttachment").Y)
-		local ankle = Vector3.new(pedals.X + sx * rim * 0.45, pedals.Y + ankleUp, pedals.Z - foot.Size.Z * 0.25)
-		local ta = (att(ul, side .. "KneeRigAttachment") - att(ul, side .. "HipRigAttachment")).Magnitude
-		local tb = (att(ll, side .. "AnkleRigAttachment") - att(ll, side .. "KneeRigAttachment")).Magnitude
-		local knee, heel = Driver.ik(hipJoint, ankle, ta, tb, Vector3.new(sx * 0.15, 1, 0.3))
-		out[side .. "UpperLeg"] = along(hipJoint, knee - hipJoint, across, att(ul, side .. "HipRigAttachment"))
-		out[side .. "LowerLeg"] = along(knee, heel - knee, across, att(ll, side .. "KneeRigAttachment"))
-		-- The foot flat on its pedal, toes forward and tipped up a little.
-		out[side .. "Foot"] = CFrame.new(heel) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(0.3, 0, 0) * CFrame.new(-att(foot, side .. "AnkleRigAttachment"))
-	end
-	return out
+	return Pose.pose(Pose.measure(rig), cab, carScale, lean)
 end
 
 -- Every part of the rig (accessories too) moved to its seated pose round `at` (the car's pivot).
@@ -324,6 +222,8 @@ function Driver.seat(character: Model, car: Model, carScale: number): Model?
 			(h :: any).EvaluateStateMachine = false
 		end)
 	end
+	-- (How they're sat, for the driver's own view to move them from: client/CarDrive.)
+	rig:SetAttribute("Lean", lean)
 	rig.Name = "Driver"
 	rig.Parent = car
 	return rig

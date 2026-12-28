@@ -197,7 +197,7 @@ local function showCard(e: any)
 	local StoryTalk = require(script.Parent.StoryTalk) :: any
 	StoryTalk.portrait(rv.id, face, 44, UDim2.fromOffset(16, 10), 52)
 	Ui.text({ Text = if ix == ADR.NOVA_IX then "NOVA'S RACE" else "NIGHT OWLS RACE", TextSize = 20, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 24), TextColor3 = CYAN, Stroke = 1.5, Parent = face })
-	Ui.text({ Text = if won then "YOU WIN!" else `{string.upper(rv.name)} WINS`, TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
+	local head = Ui.text({ Text = if won then "YOU WIN!" else `{string.upper(rv.name)} WINS`, TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(30, 104), Size = UDim2.new(1, -60, 0, 64), BackgroundTransparency = 1, Parent = face })
 	local function time(x: number, label: string, t: string, c: Color3)
 		Ui.text({ Text = label, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.new(x, 0, 0, 0), Size = UDim2.new(0.5, 0, 0, 20), TextColor3 = Color3.fromHex("#cfe0f0"), Parent = row })
@@ -238,6 +238,7 @@ local function showCard(e: any)
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 42), Parent = face }, "OK", "green", closeCard)
 	card = shadow
 	Motion.pop(shadow)
+	;(require(script.Parent.WinScreen) :: any).reveal(face, { head = { head } })
 	-- (A win's card stays until OK, as the drift battle's: its XP can level you up. A loss's goes.)
 	if not won then
 		local mine = shadow
@@ -391,9 +392,9 @@ function Race.start()
 					-- line; this eases them over beside it in the first 3 s.)
 					local k = math.clamp(t / 3, 0, 1)
 					local off = SIDE * (if (r.carSide or 1) < 0 then -1 else 1) * k * k * (3 - 2 * k)
-					local at = carCf(x + dz * off, y, z - dx * off, dx, dz, slope, rc.body)
-					car:PivotTo(at)
-					Wheels.roll(car, car:GetAttribute("WheelsOf") :: string?, at, dt)
+					car:PivotTo(carCf(x + dz * off, y, z - dx * off, dx, dz, slope, rc.body))
+					-- (The body leans over its wheels: they stay flat on the road.)
+					Wheels.roll(car, car:GetAttribute("WheelsOf") :: string?, carCf(x + dz * off, y, z - dx * off, dx, dz, slope), dt)
 				end
 			end
 			return

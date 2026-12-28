@@ -17,6 +17,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { particles } from './particles.mjs'
 import { scenes } from './scenes.mjs'
+import { garage } from './garage.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -722,6 +723,7 @@ const TEXTURES = [
   { key: 'tunnelrib', make: tunnelRib },
   // The other secrets' moving scenes (scenes.mjs).
   ...Object.entries(scenes({ sharp, svgPng, pixels, dithered, smooth, gauss, noise2, band, mix, BED, VIEW })).map(([key, make]) => ({ key, make })),
+  ...Object.entries(garage({ sharp })).map(([key, make]) => ({ key, make })),
   { key: 'smoke', grid: 4, make: smokeBillow },
   { key: 'smokehaze', make: smokeHaze },
   { key: 'tyretrack', make: tyreTrack },

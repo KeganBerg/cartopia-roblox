@@ -29,6 +29,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { NEW_EMOJI } from './labels.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
 const TOL = 0.01 // of the line's height: under a pixel on a street-name blade
@@ -170,7 +171,7 @@ for (const file of BUILDERS) {
   lines.forEach((line, i) => {
     // Emoji newer than Roblox's emoji font draw as nothing, leaving a gap that pushes the words over
     // (the car wash's bubbles, seen missing in Studio 2026-12-28). Menus swap theirs in client/Lang.
-    if (file.startsWith('src/shared/') && /[🫧🛞🪙]/u.test(line.replace(/--.*$/, ''))) {
+    if (file.startsWith('src/shared/') && line.replace(/--.*$/, '').search(NEW_EMOJI) >= 0) {
       problems.push(`${file}:${i + 1}: this sign's emoji doesn't draw on Roblox; use an older one (💧, ⚙️, 💰)`)
     }
     if (BOARDS.has(file) && /TextXAlignment\s*=\s*Enum\.TextXAlignment\.(Left|Right)/.test(line) && !/signtext:/.test(line)) {
