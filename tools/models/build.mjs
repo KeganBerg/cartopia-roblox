@@ -22,7 +22,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
-import { chequer, frameSign, markPads, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
+import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -303,8 +303,15 @@ const TEX_MATERIAL = {
 const WINDOW_FRAME = { c: '#eceff1', o: 1 }
 const WINDOW_GLASS = { c: '#5b7a90', o: 1, tex: 'windowTex' }
 
+// The season's lawn, for buildings' yards: snow in winter, like the town's own lawn round them
+// (client/SeasonLook MEADOW_SNOW), and the season's green the rest of the year. The web paints a
+// yard with its grass picture over white, which came out as a plain white slab.
+let lawn = { season: 'summer', grass: '#7cc54e' }
+const WINTER_LAWN = '#f7fbff'
+
 function lookKey(look, paint, building = false) {
-  const c = look.c
+  const yard = building && ((look.tex === 'grassTex' && look.c === '#ffffff') || (!look.tex && look.c === lawn.grass))
+  const c = yard ? (lawn.season === 'winter' ? WINTER_LAWN : lawn.grass) : look.c
   const transparency = Math.round((1 - look.o) * 100) / 100
   // Lit glow (emissive or unlit bright colours on signs and lamps) shows as Neon.
   let material = 'SmoothPlastic'
@@ -313,6 +320,7 @@ function lookKey(look, paint, building = false) {
   // (The baked vertex-colour material the web game uses for kit pieces and plants reports metalness
   // 1 with roughness 1; that's not metal.)
   else if ((look.met ?? 0) > 0.6 && (look.rough ?? 1) < 0.8) material = 'Metal'
+  else if (yard && lawn.season === 'winter') material = 'Snow'
   else if (TEXTURED[c]) material = TEXTURED[c]
   else if (building && TEX_MATERIAL[look.tex]) material = TEX_MATERIAL[look.tex]
   const color = material === 'Neon' && look.e ? look.e : c
@@ -347,6 +355,19 @@ function trianglesOf(geo, group, far = false, step = HORIZON_SHADE) {
     byColor.get(key).push(...tri)
   }
   return [...byColor].map(([color, idx]) => ({ color: color || null, idx }))
+}
+
+// An open tube or ring (the Speedway's canopy, rim and glass) the web draws from both sides: Roblox
+// draws a mesh's front faces only, so from inside it vanished and left its posts and bulbs hanging
+// in the air. Its faces again, turned the other way.
+const openTube = (geo) => (geo.type === 'CylinderGeometry' || geo.type === 'ConeGeometry') && geo.params?.openEnded === true
+function bothSides(geo, idx) {
+  const n = geo.pos.length / 3
+  return {
+    pos: [...geo.pos, ...geo.pos],
+    nrm: geo.nrm ? [...geo.nrm, ...geo.nrm.map((x) => -x)] : null,
+    idx: [...idx, ...idx.map((_, j) => idx[j - (j % 3) + [0, 2, 1][j % 3]] + n)],
+  }
 }
 
 // Welds vertices that share a position and normal, drops unused ones, and simplifies dense
@@ -542,6 +563,7 @@ function pristine(geo) {
 
 export function convert(data) {
   const { geos, models } = data
+  lawn = { season: data.season ?? lawn.season, grass: data.grass ?? lawn.grass }
   const looks = []
   const lookIds = new Map()
   const lookId = (look, paint, building) => {
@@ -692,10 +714,13 @@ export function convert(data) {
       // Anything else is a mesh. Cleaned geometry is shared by every piece that draws it.
       for (const sub of trianglesOf(geo, piece.group, model.id.startsWith('horizon:'), ownShade(model.id))) {
         const subLook = sub.color ? lookId({ ...piece.look, c: mul(piece.look.c, sub.color) }, paint.has(i), model.kind === 'building') : look
-        const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
+        const open = model.kind === 'building' && openTube(geo)
+        const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}${open ? '/both' : ''}`
         let m = cleaned.get(ck)
         if (!m) {
-          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
+          const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
+          if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
+          m = cleanMesh(from.pos, from.nrm, from.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -741,6 +766,7 @@ export function convert(data) {
         pumpFaces(parts, pumps, { white: flat('#fafafa'), band: flat('#e53935'), holster: flat('#37474f'), screen: flat('#1c262b', { ...words, bg: '1C262B' }) })
       }
       for (const s of worded('SHOWROOM')) frameSign(parts, s, lookId({ c: '#d32f2f', o: 1 }, false, true))
+      mendBuilding(model, parts, looks, (c, text) => lookId({ c, o: 1, text }, false, true))
       if (pads.length) markPads(parts, pads, lookId({ c: '#fafafa', o: 1 }, false, true))
       stats.moved += r.moved
       stats.windows += r.windows
