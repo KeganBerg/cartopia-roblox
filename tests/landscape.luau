@@ -515,4 +515,39 @@ return function(test)
 		end
 		assert(cars >= 10 and trees >= 30, `{cars} cars, {trees} trees`)
 	end)
+
+	test("landscape: roads meet level: no ledge across the asphalt where one joins or crosses another", function()
+		-- (Kegan, 2026-12-28. Until then each spot took the nearest road's height, and two roads at
+		-- different heights left a ledge between them: 1.7 studs by the south road and the Country Loop.)
+		for _, p in { { -2100, 3977 }, { -2088, 5531 }, { -5165, -5357 } } do
+			for a = -30, 30, 2 do
+				for b = -30, 30, 2 do
+					local x, z = p[1] + a, p[2] + b
+					local h = Landscape.sample(x, z).h
+					for _, q in { { x + 2, z }, { x, z + 2 } } do
+						if Landscape.road(x, z) < Landscape.ROAD_HALF and Landscape.road(q[1], q[2]) < Landscape.ROAD_HALF then
+							local step = math.abs(Landscape.sample(q[1], q[2]).h - h)
+							assert(step < 0.7, `a ledge of {step} at {x}, {z}`)
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	test("landscape: the camps' tracks keep out of the farms' yards, and the old park's climbs evenly", function()
+		for _, c in Landscape.CAMPS do
+			local t = c.track
+			assert(t, `{c.kind} has no track`)
+			for k = 0, 60 do
+				local d = Landscape.yard(t[1] + (t[3] - t[1]) * k / 60, t[2] + (t[4] - t[2]) * k / 60)
+				assert(d > 12, `{c.kind}'s track runs {d} from a farm's yard`)
+			end
+		end
+		local t = Landscape.PARK.track
+		for z = t[2], t[4] - 4, 4 do
+			local climb = (Landscape.sample(t[1], z + 4).h - Landscape.sample(t[1], z).h) / 4
+			assert(climb > -0.15 and climb < 0.2, `the park's track climbs {climb} at {z}`)
+		end
+	end)
 end

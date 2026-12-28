@@ -991,7 +991,7 @@ end
 -- 2026-12-28: "Polish cross POI roads ... for blockages or bugs"). There the top eases from the one
 -- road's to the other's over JOIN_EASE studs instead.
 local JOIN_EASE = 26
-local JOIN_NEAR = BED + 12 -- (further than this off every road there's no road bed to ease)
+local JOIN_NEAR = BED + 40 -- (the easing fades out from BED + 8 to here: past it there's no road bed to ease)
 local joinD: { [number]: number } = {} -- (each other road's distance and top, kept between calls)
 local joinTop: { [number]: number } = {}
 function Landscape.road(x: number, z: number): (number, number?, number)
@@ -1039,8 +1039,9 @@ function Landscape.road(x: number, z: number): (number, number?, number)
 			end
 		end
 		local sum, weight = bestTop, 1
+		local fade = 1 - smooth(BED + 8, JOIN_NEAR, bestD)
 		for id, d in joinD do
-			local w = (1 - (d - bestD) / JOIN_EASE) ^ 2
+			local w = (1 - (d - bestD) / JOIN_EASE) ^ 2 * fade
 			sum += joinTop[id] * w
 			weight += w
 		end
