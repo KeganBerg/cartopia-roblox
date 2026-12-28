@@ -49,6 +49,8 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 	s.Thickness = math.max(2, size / 14)
 	s.Color = INK
 	s.Parent = l
+	local SignText = require(Shared:WaitForChild("SignText")) :: any
+	SignText.mark(l)
 	l.Parent = parent
 	return l
 end

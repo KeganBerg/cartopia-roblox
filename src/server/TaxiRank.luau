@@ -70,6 +70,10 @@ local function label(parent: Instance, name: string, text: string, pos: UDim2, s
 		l.TextStrokeTransparency = 0
 		l.TextStrokeColor3 = Color3.fromHex(stroke)
 	end
+	if display then
+		local SignText = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")) :: any
+		SignText.mark(l, "LuckiestGuy")
+	end
 	l.Parent = parent
 	return l
 end

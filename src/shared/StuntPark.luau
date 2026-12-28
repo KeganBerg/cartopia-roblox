@@ -214,6 +214,8 @@ local function signText(p: BasePart, text: string, color: Color3, canvas: Vector
 	stroke.Thickness = 3
 	stroke.Color = Color3.fromHex("#10204a")
 	stroke.Parent = label
+	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = p
 end
@@ -565,6 +567,9 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromHex("#fff4cc")
 	label.Text = "MEGA RAMP"
+	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	SignText.sides(label)
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = sign
 	sign.Parent = beam
 	for k = 0, 2 do

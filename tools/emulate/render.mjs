@@ -185,7 +185,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   await new Promise((res) => server.listen(0, '127.0.0.1', res))
   const { chromium } = req('playwright')
   const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-  const page = await browser.newPage({ viewport: { width, height } })
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +(process.env.DPR ?? 1) })
   page.on('pageerror', (e) => console.error(e))
   page.on('console', (m) => m.type() === 'error' && console.error(m.text()))
   await page.goto(`http://127.0.0.1:${server.address().port}/scene.html`, { timeout: 180000 })
@@ -231,6 +231,8 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const x of bad) console.log(`TEXT EDGE ${JSON.stringify(x.text)} room ${x.room}px text ${x.text_box} in box ${x.box}`)
     if (bad.length) process.exitCode = 1
   }
+  // CLEAR=1: the screens alone, on nothing (to lay over a film: tools/emulate/cardfilm.mjs).
+  if (process.env.CLEAR) await page.addStyleTag({ content: 'canvas{visibility:hidden!important}html,body{background:transparent!important}' })
   // A film: FRAMES=from-to (or a list) of scene.frames, each written as <out>-<n>.jpg.
   if (scene.frames) {
     const [a, b] = (process.env.FRAMES ?? `0-${scene.frames.length - 1}`).split('-').map(Number)
@@ -238,7 +240,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
       await page.evaluate((n) => window.FRAME(n), i)
       await page.screenshot({ path: `${out}-${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 92, timeout: 180000 })
     }
-  } else await page.screenshot({ path: out, timeout: 180000 })
+  } else await page.screenshot({ path: out, timeout: 180000, omitBackground: !!process.env.CLEAR })
   await browser.close()
   server.close()
 }

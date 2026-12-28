@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local DerbyData = require(Shared:WaitForChild("Derby")) :: any
 local Rules = require(Shared:WaitForChild("DerbyRules")) :: any
 local Crash = require(Shared:WaitForChild("Crash")) :: any
@@ -282,6 +283,7 @@ local function boardRow(gui: SurfaceGui, i: number): any
 		t.Font = font
 		t.TextColor3 = colour
 		t.Text = ""
+		SignText.mark(t, font.Name)
 		t.Parent = row
 		return t
 	end
@@ -315,6 +317,7 @@ function Derby._fillBoard(gui: SurfaceGui, raw: string?)
 		empty.Font = Enum.Font.LuckiestGuy
 		empty.TextColor3 = BOARD_GOLD
 		empty.Text = "WRECK A CAR TO GET ON THE BOARD!"
+		SignText.mark(empty, "LuckiestGuy")
 		empty.Parent = gui
 	end
 	local n = if list then math.min(#list, 8) else 0
