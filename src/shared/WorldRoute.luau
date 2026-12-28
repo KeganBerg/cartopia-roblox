@@ -88,7 +88,8 @@ end
 type Net = { x: { number }, y: { number }, z: { number }, near: { { number } }, segs: { { number } } }
 local NET: Net? = nil
 
-local function build(): Net
+-- rest: called now and then while it's built, to let a frame go by (Route.warm).
+local function build(rest: (() -> ())?): Net
 	local X, Y, Z = {}, {}, {}
 	local near: { { number } } = {}
 	local segs: { { number } } = {} -- { a, b, which road }
@@ -118,6 +119,9 @@ local function build(): Net
 	end
 	-- (pts: { x, y, z }. loose: an end that stops short of another road is joined to it.)
 	local function line(pts: { { number } }, loose: boolean?)
+		if rest then
+			rest()
+		end
 		road += 1
 		local last: number? = nil
 		for k, p in pts do
@@ -251,6 +255,9 @@ local function build(): Net
 		cells[key] = list
 	end
 	for k = 1, #X do
+		if rest and k % 50 == 0 then
+			rest()
+		end
 		local cx, cz = X[k] // CELL, Z[k] // CELL
 		for i = -1, 1 do
 			for j = -1, 1 do
@@ -263,6 +270,9 @@ local function build(): Net
 		end
 	end
 	for _, e in ends do
+		if rest then
+			rest()
+		end
 		if #near[e] > 1 then
 			continue
 		end
@@ -298,6 +308,17 @@ local function net(): Net
 	return NET :: Net
 end
 Route.net = net
+Route._build = build
+
+-- The same, ahead of time and a little at a time (client/GuideMe), so the first GUIDE ME doesn't stop
+-- the game while every road in the world is joined up.
+function Route.warm(rest: () -> ())
+	if not NET then
+		local n = build(rest)
+		-- (Asked for meanwhile: that one's in use.)
+		NET = NET or n
+	end
+end
 
 -- One town's streets at a time, at the end of the net's lists: { its key, how many points and pieces
 -- there were before it, the net's own points it joins }.

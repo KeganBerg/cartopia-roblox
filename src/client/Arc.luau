@@ -1,18 +1,20 @@
 --!strict
--- A smooth gauge arc, for the speedometers (the HUD's level dial, the drag race tach).
+-- A gauge's curve as one solid line, for the drag race tach.
 --
--- Roblox draws rotated Frames with jagged edges and has no arc shape, so the band is many short
--- bars set round the circle, each a rotated picture of a white bar with soft edges
--- (IconImages.soft, tools/icons/build.mjs). They overlap, so they read as one continuous band
--- with smooth inner and outer edges, and each bar can take its own colour. Round caps finish
--- both ends. Before the picture is uploaded, plain Frames stand in.
+-- It is a real ring: a round frame's outline (UIStroke), which Roblox draws itself with smooth
+-- edges, as it does the white rim round the dial. No little bars set round a circle, and no picture
+-- to go missing (Kegan, 2026-12-28: "Why can't the speedometers be one solid curved line?").
+--
+-- A see-through step in an outline's UIGradient cuts the ring straight across its middle, which
+-- leaves the 180 degrees after any angle. So the rings lie over one another, in this order:
+--   the right half: each colour from where it starts, on under the next one;
+--   the left half, all in the first colour, over whatever ran on round the bottom;
+--   the gap at the bottom, in the dial's own colour (`back`), so the dial must be that one colour.
+-- Before each new colour goes a slightly wider ring in the dial's colour, so nothing of the one
+-- below shows along the edges. Every coloured ring is the same frame in the same place, so however
+-- the screen's pixels fall they line up exactly.
 --
 -- Angles are in degrees as GuiObject.Rotation counts them: 0 points right, 90 points down.
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
-local Pictures = require(ReplicatedStorage.Shared.Pictures)
 
 local Arc = {}
 
@@ -20,105 +22,151 @@ export type Opts = {
 	parent: GuiObject,
 	-- The circle's middle, in the parent.
 	center: UDim2,
+	-- To the middle of the band.
 	radius: number,
 	thickness: number,
+	-- The sweep, clockwise, with the gap at the bottom.
 	from: number,
 	to: number,
-	-- Degrees between bars (smaller for a big dial).
-	step: number?,
-	color: Color3?,
-	zIndex: number?,
+	-- The dial's colour behind the band.
+	back: Color3,
 }
+
+-- A colour from t (0 the start of the sweep, 1 its end) to where the next one starts.
+export type Zone = { t: number, color: Color3 }
 
 export type Arc = {
-	-- Colours the band: paint(t) for t from 0 (the start) to 1 (the end).
-	paint: (self: Arc, fn: (t: number) -> Color3) -> (),
-	bars: { { f: GuiObject, t: number } },
-	caps: { GuiObject },
+	-- Colours the band: the zones in order, the first from 0 to past the top.
+	paint: (self: Arc, zones: { Zone }) -> (),
 }
 
+local TOP = -90
+-- How far the dial-coloured rings reach past the band on each side.
+local COVER = 2
+-- How far (degrees) a dial-coloured ring starts inside the colour that goes on it, so no dark
+-- hairline shows where they meet.
+local TUCK = 1
+-- The cut's softness, as a share of the ring's width (about a pixel).
+local CUT = 0.005
+
+type Ring = { f: Frame, stroke: UIStroke, cut: UIGradient }
+
 function Arc.new(o: Opts): Arc
-	local step = o.step or 2
 	local span = o.to - o.from
-	local n = math.max(2, math.ceil(math.abs(span) / step) + 1)
-	local soft = IconImages.soft or 0
-	local fade = IconImages.softFade or 0.125
-	-- Only the middle of the picture's length is solid; the clear ends keep its jagged outline
-	-- (Roblox doesn't smooth a rotated picture's own edges) out of sight.
-	local core = if soft ~= 0 then IconImages.softCore or 0.5 else 1
-	local color = o.color or Color3.fromHex("#37474f")
-	local z = o.zIndex or 1
-	-- The picture's long edges fade out; the visible edge (half way up the fade) sits fade/2 in.
-	local grow = if soft ~= 0 then 1 / (1 - fade) else 1
-	-- Each bar is exactly two steps long, so every point of the band sits under two bars and
-	-- the soft edges add up the same all the way round (no notches where bars meet).
-	local len = o.radius * math.rad(math.abs(span) / (n - 1)) * 2
-	local bars = {}
-	for i = 0, n - 1 do
-		local t = i / (n - 1)
-		local a = o.from + span * t
-		-- The end bars are half length and stop at the end, so no square corner peeks out
-		-- past the round caps.
-		local isEnd = i == 0 or i == n - 1
-		if isEnd then
-			a += (if i == 0 then 1 else -1) * span / (n - 1) / 2
-		end
-		local r = math.rad(a)
-		local pos = o.center + UDim2.fromOffset(math.cos(r) * o.radius, math.sin(r) * o.radius)
-		local f: GuiObject
-		if soft ~= 0 then
-			local img = Instance.new("ImageLabel")
-			img.BackgroundTransparency = 1
-			img.ImageColor3 = color
-			Pictures.set(img, "Image", soft)
-			img:SetAttribute("Key", "icons:soft")
-			f = img
-		else
-			local fr = Instance.new("Frame")
-			fr.BackgroundColor3 = color
-			fr.BorderSizePixel = 0
-			f = fr
-		end
-		f.Name = "Arc"
+	assert(o.from > -270 and o.from < TOP and o.to > TOP and o.to < 90, "the gap must be at the bottom")
+
+	-- A ring `thick` wide, cut to the 180 degrees after `angle`.
+	local function ring(parent: GuiObject, center: UDim2, thick: number, z: number): Ring
+		local f = Instance.new("Frame")
+		f.Name = "Ring"
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
-		f.Position = pos
-		f.Size = UDim2.fromOffset((if isEnd then len / 2 else len) / core, o.thickness * grow)
-		f.Rotation = a + 90
+		f.Position = center
+		-- (The outline sits outside its frame, so the frame is the band's inner edge.)
+		f.Size = UDim2.fromOffset(o.radius * 2 - thick, o.radius * 2 - thick)
+		f.BackgroundTransparency = 1
 		f.ZIndex = z
-		f.Parent = o.parent
-		table.insert(bars, { f = f, t = t })
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = f
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Thickness = thick
+		stroke.Color = o.back
+		stroke.Parent = f
+		local cut = Instance.new("UIGradient")
+		cut.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5 - CUT / 2, 1),
+			NumberSequenceKeypoint.new(0.5 + CUT / 2, 0),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		cut.Parent = stroke
+		f.Parent = parent
+		return { f = f, stroke = stroke, cut = cut }
 	end
-	local caps = {}
-	for _, a in { o.from, o.to } do
-		local r = math.rad(a)
+	local function turn(r: Ring, angle: number)
+		r.cut.Rotation = angle + 90
+	end
+	local wide = o.thickness + COVER * 2
+
+	-- Everything sits in one box, stacked by ZIndex inside it.
+	local reach = o.radius + wide / 2 + 1
+	local box = Instance.new("Frame")
+	box.Name = "Arc"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = o.center
+	box.Size = UDim2.fromOffset(reach * 2, reach * 2)
+	box.BackgroundTransparency = 1
+	box.Parent = o.parent
+	local middle = UDim2.fromScale(0.5, 0.5)
+
+	-- The right half's colours, two rings each (made as they're needed).
+	local right: { { back: Ring, face: Ring } } = {}
+	-- The left half's.
+	local leftBack = ring(box, middle, wide, 50)
+	turn(leftBack, 90 - TUCK)
+	local left = ring(box, middle, o.thickness, 51)
+	turn(left, 90)
+	-- The gap: its two sides, each clipped to its own bottom quarter (and a little past the middle,
+	-- so they meet).
+	for _, side in { { x = -reach, w = reach + 3, turn = o.from - 180 }, { x = -3, w = reach + 3, turn = o.to } } do
+		local clip = Instance.new("Frame")
+		clip.Name = "Gap"
+		clip.BackgroundTransparency = 1
+		clip.ClipsDescendants = true
+		clip.Position = middle + UDim2.fromOffset(side.x, 0)
+		clip.Size = UDim2.fromOffset(side.w, reach)
+		clip.ZIndex = 60
+		clip.Parent = box
+		turn(ring(clip, UDim2.fromOffset(-side.x, 0), wide, 1), side.turn)
+	end
+	-- The round ends, each on an arm turned to its angle, as the needle is: a turned piece isn't
+	-- moved to a whole pixel, so it stays exactly on the band's end.
+	local caps: { Frame } = {}
+	for i, a in { o.from, o.to } do
+		local arm = Instance.new("Frame")
+		arm.Name = "ArcEnd"
+		arm.AnchorPoint = Vector2.new(0.5, 0.5)
+		arm.Position = middle
+		arm.Size = UDim2.fromOffset(o.radius * 2 + o.thickness, o.thickness)
+		arm.BackgroundTransparency = 1
+		arm.Rotation = a
+		arm.ZIndex = 70
+		arm.Parent = box
 		local cap = Instance.new("Frame")
 		cap.Name = "ArcCap"
-		cap.AnchorPoint = Vector2.new(0.5, 0.5)
-		cap.Position = o.center + UDim2.fromOffset(math.cos(r) * o.radius, math.sin(r) * o.radius)
+		cap.AnchorPoint = Vector2.new(1, 0)
+		cap.Position = UDim2.fromScale(1, 0)
 		cap.Size = UDim2.fromOffset(o.thickness, o.thickness)
-		cap.BackgroundColor3 = color
 		cap.BorderSizePixel = 0
-		cap.ZIndex = z
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0.5, 0)
 		corner.Parent = cap
-		cap.Parent = o.parent
-		table.insert(caps, cap)
+		cap.Parent = arm
+		caps[i] = cap
 	end
 
-	local self = { bars = bars, caps = caps } :: any
-	function self.paint(_: Arc, fn: (t: number) -> Color3)
-		-- Colours change sharply between bars (Kegan, 2026-12-14: preferred to a blend).
-		for _, b in bars do
-			local c = fn(b.t)
-			if b.f:IsA("ImageLabel") then
-				(b.f :: ImageLabel).ImageColor3 = c
-			else
-				b.f.BackgroundColor3 = c
+	local self = {} :: any
+	function self.paint(_: Arc, zones: { Zone })
+		for i, zone in zones do
+			-- (Only the first colour shows left of the top.)
+			local a = if i == 1 then TOP - TUCK else math.max(o.from + span * zone.t, TOP - TUCK)
+			local r = right[i]
+			if not r then
+				r = { back = ring(box, middle, wide, i * 2), face = ring(box, middle, o.thickness, i * 2 + 1) }
+				right[i] = r
 			end
+			turn(r.back, a + TUCK)
+			turn(r.face, a)
+			r.face.stroke.Color = zone.color
 		end
-		caps[1].BackgroundColor3 = fn(0)
-		caps[2].BackgroundColor3 = fn(1)
+		for i, r in right do
+			r.back.f.Visible = i > 1 and i <= #zones
+			r.face.f.Visible = i <= #zones
+		end
+		left.stroke.Color = zones[1].color
+		caps[1].BackgroundColor3 = zones[1].color
+		caps[2].BackgroundColor3 = zones[#zones].color
 	end
 	return self :: Arc
 end
