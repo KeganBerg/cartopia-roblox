@@ -227,10 +227,8 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local coneList = cones.placeCones(t)
 	local coneParts = {}
 	for i = 1, #coneList do
-		coneParts[i] = part({ Name = "Cone", Size = Vector3.new(0.4, 0.7, 0.4) * S, Color = hex("#ff6d00"), Material = Enum.Material.SmoothPlastic }, folder)
+		coneParts[i] = KartWorld.prop("cone", folder, { Name = "Cone", Size = Vector3.new(0.4, 0.7, 0.4) * S, Color = hex("#f0641e") })
 	end
-	-- A warm glow under the player, so their kart reads at a glance (PlayerRing).
-	local ring = part({ Name = "PlayerRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.02 * S, 3 * S, 3 * S), Color = hex("#ffd54f"), Material = Enum.Material.Neon, Transparency = 0.75 }, folder)
 
 	-- ── The screen: the town's HUD steps aside, the race takes the camera ─────────────────────
 	local root: Frame = ctx.gui
@@ -1075,28 +1073,19 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 				beam.CFrame = CFrame.lookAt((a + b) / 2, b)
 			end
 		end
-		do
-			local p = drawn[me]
-			ring.CFrame = CFrame.new(W(p.x, Y_PAINT + 0.02, p.z)) * CFrame.Angles(0, 0, math.pi / 2)
-		end
 
 		-- Crates bob and turn, gone for three seconds after a pick-up.
 		for i, c in t.crates do
 			local since = race.t - race.crateTaken[i]
 			local grow = if since < 3 then 0 else math.min(1, (since - 3) * 3)
-			local cr = crates[i]
-			cr.Transparency = if grow < 0.05 then 1 else 0.08
-			if grow >= 0.05 then
-				cr.Size = Vector3.new(0.62, 0.62, 0.62) * S * grow
-				cr.CFrame = CFrame.new(W(c.x, 0.75 + math.sin(clock * 2.5 + i) * 0.12, c.z)) * CFrame.Angles(0.5, clock * 1.6 + i, 0.4)
-			end
+			crates[i](CFrame.new(W(c.x, 0.75 + math.sin(clock * 2.5 + i) * 0.12, c.z)) * CFrame.Angles(0.5, clock * 1.6 + i, 0.4), if grow < 0.05 then 0 else grow)
 		end
 		KartWorld.moveGlass(race, glass)
 		-- Cones: knocked flying, back on their spot later.
 		if #coneList > 0 then
 			cones.stepCones(coneList, ks, race.t, math.min(dt, 0.05))
 			for i, c in coneList do
-				coneParts[i].CFrame = CFrame.new(W(c.x, c.y + 0.35, c.z)) * CFrame.Angles(c.rx, 0, c.rz)
+				coneParts[i](CFrame.new(W(c.x, c.y + 0.37, c.z)) * CFrame.Angles(c.rx, 0, c.rz), 1)
 			end
 		end
 

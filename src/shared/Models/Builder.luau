@@ -1210,7 +1210,11 @@ local function template(name: string): Model?
 		-- Its globe and lit band, whose pictures the model build can't carry (GlobeCrown).
 		GlobeCrown.dress(model)
 	end
-	if not (mod and missing) then
+	-- (A race circuit with patches missing says so: client/KartWorld draws a plain road until then.)
+	if missing and merged then
+		model:SetAttribute("Partial", true)
+	end
+	if not ((mod or merged ~= nil) and missing) then
 		templates[name] = model
 		if stood and not Builder.previewMeshes then
 			boxed[name] = true

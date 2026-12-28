@@ -87,6 +87,15 @@ if process.env.DRESS ~= "0" then
 	end
 end
 
+-- The towers' window pictures, by the name render.mjs draws them from.
+for _, r in { dress, far } do
+	for _, d in r:GetDescendants() do
+		if d:IsA("Texture") and d.Name == "Windows" then
+			d:SetAttribute("Pattern", d:GetAttribute("Image"))
+			d:SetAttribute("Image", nil)
+		end
+	end
+end
 local base = {}
 for _, root in { scene, dress } do
 	for _, d in root:GetDescendants() do
