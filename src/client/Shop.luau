@@ -248,7 +248,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			})
 			local grey = dim
 			if b.jobSeconds then
-				chip(chips, 1, `${Ui.compact(b.payout or 0)}` .. (if b.partsPayout then ` +{b.partsPayout}⚙` else ""), if grey then "#eef1f4" else "#fff2c2", if grey then "#7d8894" else "#7a5200")
+				chip(chips, 1, `🪙{Ui.compact(b.payout or 0)}` .. (if b.partsPayout then ` +{b.partsPayout}⚙` else ""), if grey then "#eef1f4" else "#fff2c2", if grey then "#7d8894" else "#7a5200")
 				chip(chips, 2, `⏱{Ui.every(b.jobSeconds)}`, if grey then "#eef1f4" else "#eef3fa", if grey then "#7d8894" else "#14213d")
 				chip(chips, 3, `⛽{b.fuelCost or 0}`, if grey then "#eef1f4" else "#ffe5e3", if grey then "#7d8894" else "#b3261e")
 			end
@@ -281,7 +281,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			elseif r.sale.coins == 0 then
 				label, kind = "Free", "green"
 			else
-				label, kind = `${Ui.commas(r.sale.coins)}`, if r.broke then "broke" else "green"
+				label, kind = `🪙 {Ui.commas(r.sale.coins)}`, if r.broke then "broke" else "green"
 			end
 			local function pick()
 				if r.owned then
@@ -423,7 +423,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 				Ui.text({ Text = tostring(u.lvl), TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = lv })
 				badges(face, u, 78)
 				Ui.text({ Text = u.name, TextSize = 17, TextColor3 = LINE, TextWrapped = true, Position = UDim2.fromOffset(6, 125), Size = UDim2.new(1, -12, 0, 38), Parent = face })
-				local label = `⬆ ${Ui.compact(u.cost.coins)}` .. (if u.cost.parts > 0 then ` ⚙{Ui.compact(u.cost.parts)}` else "")
+				local label = `⬆ 🪙{Ui.compact(u.cost.coins)}` .. (if u.cost.parts > 0 then ` ⚙{Ui.compact(u.cost.parts)}` else "")
 				Ui.buy({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(1, -16, 0, 32), Parent = face }, label, if afford then "green" else "broke", pick(u), 17)
 				face.Activated:Connect(pick(u))
 			end

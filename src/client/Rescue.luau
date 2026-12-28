@@ -96,7 +96,7 @@ local function lootLabel(l: any): (string, string)
 	if l.kind == "car" then
 		return "🚗", data.carDef(l.model).name
 	elseif l.kind == "coins" then
-		return "💰", `${Ui.commas(l.n)}`
+		return "💰", Ui.commas(l.n)
 	elseif l.kind == "parts" then
 		return "⚙️", `{l.n} parts`
 	elseif l.kind == "fuel" then
@@ -531,7 +531,7 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 			picked = nil
 			Remote.act("scrapCar", pick.uid)
 		end)
-		local label = if busy then "🔧 Bay busy" else `Restore · ${Ui.commas(cost)}`
+		local label = if busy then "🔧 Bay busy" else `Restore · 🪙 {Ui.commas(cost)}`
 		local _, go = Ui.buy({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.new(1, -116, 0, 52), ZIndex = z + 3, Parent = side }, label, if busy then "grey" elseif s.coins < cost then "broke" else "green", function()
 			if busy then
 				return
