@@ -692,7 +692,7 @@ local function giverSigns(m: Model, head: BasePart, name: string): TextLabel
 	sign.LightInfluence = 0
 	sign.MaxDistance = 260
 	sign.Adornee = head
-	local mark = Instance.new("TextLabel")
+	local mark = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 	mark.BackgroundTransparency = 1
 	mark.Size = UDim2.fromScale(1, 1)
 	mark.FontFace = Ui.TITLE
@@ -712,7 +712,7 @@ local function giverSigns(m: Model, head: BasePart, name: string): TextLabel
 	tag.LightInfluence = 0
 	tag.MaxDistance = 90
 	tag.Adornee = head
-	local label = Instance.new("TextLabel")
+	local label = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.FontFace = Ui.HEAVY

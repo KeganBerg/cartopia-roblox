@@ -126,6 +126,8 @@ local function stretch(pts: Points, from: number, to: number, roads: { Points },
 				c = c,
 				m = "SmoothPlastic",
 				lod = "near",
+				proud = RoadPaint.UP, -- (sunk nearly flush up close: client/Farmland, shared/FlatPaint)
+				low = 0.1, -- (Terrain isn't as flat as a part)
 				ry = math.atan2(x1 - x0, z1 - z0) - yaw,
 				rx = -math.atan2(g1 - g0, run),
 			})

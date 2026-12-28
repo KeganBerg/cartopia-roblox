@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Game = Shared:WaitForChild("Game")
 local Models = Shared:WaitForChild("Models")
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
@@ -379,6 +380,8 @@ local function learner(parent: Instance, i: number, n: number, len: number): (Le
 		label.Text = "STUDENT"
 		label.Font = Enum.Font.LuckiestGuy
 		label.TextScaled = true
+		SignText.sides(label)
+		SignText.mark(label, "LuckiestGuy")
 		label.Parent = gui
 		gui.Parent = board
 	end

@@ -15,6 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Rules = require(Shared:WaitForChild("Business")) :: any
 local BizSpots = require(Shared:WaitForChild("BizSpots")) :: any
 local Models = Shared:WaitForChild("Models")
@@ -243,6 +244,7 @@ local function forecourt(c: Ctx, name: any, seed: number)
 			st.Thickness = 3
 			st.LineJoinMode = Enum.LineJoinMode.Round
 			st.Parent = l
+			SignText.mark(l)
 			l.Parent = g
 			g.Parent = banner
 		end

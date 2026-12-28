@@ -83,6 +83,8 @@ local function sign(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 		t.TextColor3 = l.color
 		t.TextStrokeColor3 = INK
 		t.TextStrokeTransparency = 0
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 	end
 	return board
@@ -99,8 +101,8 @@ local function kiosk(m: Instance, cf: CFrame, accent: Color3, label: string)
 	local screenCf = cf * CFrame.new(0, 10, 1.2) * CFrame.Angles(math.rad(-12), 0, 0)
 	part(m, "ScreenFrame", Vector3.new(7, 4.6, 0.5), screenCf * CFrame.new(0, 0, 0.3), GOLD, { Material = M.Metal })
 	sign(m, "Screen", Vector3.new(6.4, 4, 0.3), screenCf, NIGHT, Vector2.new(160, 100), {
-		{ text = "🏎️", y = 0.04, h = 0.56, color = accent },
-		{ text = label, y = 0.62, h = 0.32, color = WHITE },
+		{ text = "🏎️", y = 0, h = 0.56, color = accent },
+		{ text = label, y = 0.58, h = 0.32, color = WHITE },
 	})
 	-- A stool in front for the trader.
 	cyl(m, "Stool", 2.4, 0.5, cf * CFrame.new(0, 2.6, -3.8) * UP, accent)
