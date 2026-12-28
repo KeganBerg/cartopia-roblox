@@ -156,7 +156,7 @@ end
 
 local TILE, TGAP = 66, 6
 local WW = 40 + 36 + Bk.WIRE.cols * TILE + (Bk.WIRE.cols - 1) * TGAP + 36 + 40
-local WH = 64 + Bk.WIRE.rows * TILE + (Bk.WIRE.rows - 1) * TGAP + 24 + 30 + 74
+local WH = 74 + Bk.WIRE.rows * TILE + (Bk.WIRE.rows - 1) * TGAP + 24 + 30 + 74
 
 local ARMS = { { 1, 0, -1 }, { 2, 1, 0 }, { 4, 0, 1 }, { 8, -1, 0 } } -- bit, x, y
 
@@ -172,7 +172,7 @@ function Bunker.wiring(ctx: any, remote: RemoteEvent?, done: (() -> ())?, preset
 	Kit.title(face, "⚡ The junction board", 16, 28)
 	Ui.text({ Text = "Tap a tile to turn it. Carry the power to the lamp.", Body = true, TextSize = 19, TextColor3 = Puzzle.INK, Position = UDim2.fromOffset(20, 50), Size = UDim2.new(1, -40, 0, 22), Parent = face })
 	local bx = 40 + 36
-	local by = 84
+	local by = 94 -- (the board's edge 10 above it, clear of the hint)
 	local board = Ui.new("Frame", {
 		Position = UDim2.fromOffset(bx - 10, by - 10),
 		Size = UDim2.fromOffset(W.cols * TILE + (W.cols - 1) * TGAP + 20, W.rows * TILE + (W.rows - 1) * TGAP + 20),

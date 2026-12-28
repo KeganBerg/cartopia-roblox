@@ -522,6 +522,7 @@ local function node(g, r)
 	end
 	if g.ClipsDescendants or g:IsA("ScrollingFrame") or g:IsA("CanvasGroup") then
 		n.clip = true
+		n.group = g:IsA("CanvasGroup") or nil -- (the one box Roblox clips to its round corners)
 		n.scroll = g:IsA("ScrollingFrame") or nil
 	end
 	return n

@@ -145,6 +145,61 @@ export function outOfMenu(nodes) {
   return out
 }
 
+// CORNER OUT (Kegan, 2026-12-28: the Duchess's picture): a square picture or strip in a rounded card,
+// flush with its edge, so its corners stick out past the card's round ones (Roblox clips a box
+// square, unless it's a CanvasGroup). Round it too (Ui.roundTop), move it in, or draw the card's
+// frame over it as a ring (client/SceneCard, client/StoryTalk.portrait).
+export function cornersOut(nodes) {
+  const out = []
+  const solid = (n) => {
+    if (n.viewport?.scene) return true
+    const g = n.grad
+    return (n.bgT ?? 1) < 0.5 && !(g && Math.max(g.t0 ?? 0, g.t1 ?? 0, ...(g.ts ?? []).map((x) => x[1])) > 0.5)
+  }
+  // How far a point is outside a rounded box (0 inside it).
+  const outside = (x, y, b, r) => {
+    const cx = Math.min(Math.max(x, b.L + r), b.R - r), cy = Math.min(Math.max(y, b.T + r), b.B - r)
+    return Math.max(0, Math.hypot(x - cx, y - cy) - r)
+  }
+  // A ring drawn over the card's edge, or over the picture's.
+  const ring = (box, need, r, a) => {
+    let found = false
+    const look = (n) => {
+      if (found || !n || n.visible === false) return
+      if (n.stroke && n.stroke[0] >= need && n.stroke[2] < 0.3 && (n.bgT ?? 1) > 0.9 && n.corner && [r, a].some((x) => Math.abs(n.abs[0] - x.L) < 2 && Math.abs(n.abs[1] - x.T) < 2)) found = true
+      kids(n).forEach(look)
+    }
+    look(box)
+    return found
+  }
+  const walk = (n, chain, cards, clip) => {
+    if (!n || n.visible === false || n.billboard || n.name === 'CardArt' || Math.abs(n.rot || 0) > 0.5) return
+    const k = n.k ?? 1, b = R(n.abs), path = [...chain, n]
+    let c = clip
+    if (n.clip) c = clip ? inter(clip, b) : b
+    if (n.group) cards = []
+    else if ((solid(n) || (n.picture && n.name === 'Picture')) && n.abs[2] > 6 * k && n.abs[3] > 6 * k && (!clip || area(inter(clip, b)) >= area(b) * 0.98)) {
+      const cr = Math.min(n.corner ?? 0, n.abs[2] / 2, n.abs[3] / 2), d = cr * (1 - Math.SQRT1_2)
+      for (const card of cards) {
+        const a = R(card.abs), ar = Math.min(card.corner, card.abs[2] / 2, card.abs[3] / 2)
+        // (A strip that squares off a rounded bar's foot on purpose: Ui.roundTop's Square, a menu's head, its rail of tabs.)
+        if (card === chain[chain.length - 1] && (card.name === 'Head' || card.name === 'Top' || card.name === 'Tabs' || n.name === 'Square' || n.name === 'HeadFoot' || (n.bg === card.bg && !n.grad && !card.grad))) continue
+        // (Something hung over the card's edge on purpose isn't in it.)
+        if (b.L < a.L - 1 || b.R > a.R + 1 || b.T < a.T - 1 || b.B > a.B + 1) continue
+        const over = Math.max(outside(b.L + d, b.T + d, a, ar), outside(b.R - d, b.T + d, a, ar), outside(b.L + d, b.B - d, a, ar), outside(b.R - d, b.B - d, a, ar))
+        if (over > 1.5 * k) {
+          if (!ring(chain[chain.indexOf(card) - 1] ?? card, over * 0.9, b, a)) out.push({ kind: 'CORNER OUT', path: pathOf(path), off: Math.round(over * 10) / 10, box: n.abs.map(Math.round) })
+          break
+        }
+      }
+    }
+    if (n.corner && !n.group && (drawn(n) || n.stroke)) cards = [n, ...cards]
+    for (const x of kids(n)) walk(x, path, cards, c)
+  }
+  for (const n of nodes) walk(n, [], [], null)
+  return out
+}
+
 // The things drawn inside a box, down to the next box: each drawn box, picture and label's letters.
 // Something in a scrolling list also carries the list's own frame (list): how far down the rows
 // reach depends on how many the player has, so up and down the frame is judged, not the rows (a
@@ -285,12 +340,13 @@ export function audit(nodes, { name = '' } = {}) {
     const words = String(x.text.n.text).replace(/[0-9][0-9,.]*/g, '#').slice(0, 24)
     found.push({ kind: 'ICON LEVEL', path: `${x.icon.n.name || '?'} beside "${words}"`, off: x.off, box: x.icon.n.abs.map(Math.round) })
   }
-  found.push(...edgeCuts(nodes), ...outOfMenu(nodes))
+  found.push(...edgeCuts(nodes), ...outOfMenu(nodes), ...cornersOut(nodes))
   return found
 }
 
 export function describe(f) {
   if (f.kind === 'OUT OF MENU') return `OUT OF MENU ${f.path} reaches ${f.off}px past its menu's side, box ${f.box}`
+  if (f.kind === 'CORNER OUT') return `CORNER OUT ${f.path}: its square corner is ${f.off}px past its card's round one, box ${f.box}`
   if (f.kind === 'EDGE CUT') return `EDGE CUT ${f.path}: its list cuts ${f.off}px off a ${f.of}px outline, box ${f.box}`
   if (f.kind === 'ROW STEP') return `ROW STEP ${f.path} middles ${f.off}px apart`
   if (f.kind === 'ICON LEVEL') return `ICON LEVEL ${f.path}: its middle ${Math.abs(f.off)}px ${f.off > 0 ? 'below' : 'above'} the capitals' middle, box ${f.box}`
@@ -324,15 +380,17 @@ if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
   const all = new Set()
   // --edges: only EDGE CUT and OUT OF MENU (the pop-up cards' pictures, not in the baseline).
   const edges = files.includes('--edges')
-  if (edges) files = files.filter((f) => f !== '--edges')
+  // --corners: only CORNER OUT (for every pop-up card's picture).
+  const corners = files.includes('--corners')
+  files = files.filter((f) => f !== '--edges' && f !== '--corners')
   let total = 0, fresh = 0, blanks = 0
   for (const f of files) {
     const nodes = JSON.parse(readFileSync(f, 'utf8')).nodes
-    if (blank(nodes, basename(f))) {
+    if (!corners && blank(nodes, basename(f))) {
       blanks++
       console.log(`${basename(f)}: BLANK, no words on it: the menu wasn't drawn, so nothing was checked`)
     }
-    const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) }).filter((x) => !edges || x.kind === 'EDGE CUT' || x.kind === 'OUT OF MENU')
+    const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) }).filter((x) => (corners ? x.kind === 'CORNER OUT' : !edges || x.kind === 'EDGE CUT' || x.kind === 'OUT OF MENU'))
     for (const x of found) {
       const key = keyOf(f, x)
       all.add(key)

@@ -24,6 +24,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LapRace = require(Shared:WaitForChild("LapRace")) :: any
+local LapCount = require(Shared:WaitForChild("LapCount")) :: any
 local RivalDriver = require(Shared:WaitForChild("RivalDriver"))
 local Models = Shared:WaitForChild("Models")
 local Builder = require(Models:WaitForChild("Builder")) :: any
@@ -634,23 +635,56 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		})
 	end
 
+	local function setPassed(n: number)
+		local before = run.passed
+		run.passed = math.max(before, n)
+		-- The last lap starting.
+		if laps > 1 and before < per * (laps - 1) and n >= per * (laps - 1) then
+			ctx.toast("🏁 Final lap!")
+		end
+	end
+
+	-- The checkpoints as this car drives over them, frame by frame, each reported to the server: it
+	-- may see the car late (server/LapPasses). Counted as shared/LapCount does.
+	local points = track.checkpoints(laps)
+	local wasX: number?, wasZ: number? = nil, nil
+	local function watch(x: number, z: number, now: number)
+		local ax, az = wasX, wasZ
+		wasX, wasZ = x, z
+		if not ax or not az or now < goAt then
+			return
+		end
+		while run.passed < #points do
+			local i = run.passed + 1
+			local c = points[i]
+			local hit = LapCount.crossed(ax, az, x, z, c, track.reach or LapCount.REACH)
+			if not hit and i % per ~= 0 then
+				hit = LapCount.near(ax, az, x, z, c, track.radius)
+			end
+			if not hit then
+				return
+			end
+			setPassed(i)
+			if ev then
+				ev:FireServer("pass", i, now)
+			end
+		end
+	end
+
 	local function onEvent(e: any)
 		if type(e) ~= "table" or stopped then
 			return
 		end
 		if e.op == "cp" and type(e.n) == "number" then
-			local before = run.passed
-			run.passed = e.n
-			-- The last lap starting.
-			if laps > 1 and before < per * (laps - 1) and e.n >= per * (laps - 1) then
-				ctx.toast("🏁 Final lap!")
-			end
+			setPassed(e.n)
 		elseif e.op == "back" and typeof(e.cf) == "CFrame" then
 			-- Cut the track or wedged off it: back at the last checkpoint passed (the server waits for the car there).
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if hrp and humanoid then
+				run.passed = if type(e.n) == "number" then e.n else run.passed
+				wasX, wasZ = nil, nil
 				CarDrive.place(e.cf + Vector3.new(0, humanoid.HipHeight + hrp.Size.Y / 2 + 0.6, 0))
 				ctx.toast(if e.why == "stuck" then "↩️ You got stuck! Back on the track" else "↩️ You missed a corner! Back to where you left the track")
 			end
@@ -713,13 +747,16 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			lastGhost = os.clock()
 			ghostAll()
 		end
-		-- Me: how far round, from where the car is and the checkpoints the server counted.
+		-- Me: how far round, from where the car is and the checkpoints passed.
 		local character = player.Character
 		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local myProg: number? = nil
 		local myLane = 0
 		if hrp then
 			local p = hrp.CFrame.Position
+			if not run.over then
+				watch(p.X, p.Z, now)
+			end
 			local d = LapRace.myDist(track, myBack, per, run.passed, p.X, p.Z)
 			if d then
 				myProg = d - myBack

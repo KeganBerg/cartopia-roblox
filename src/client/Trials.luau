@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local TrialRoutes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrialRoutes")) :: any
+local LapCount = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LapCount"))
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -455,12 +456,19 @@ local function watchGates()
 	if len2 > 100 * 100 then
 		return
 	end
-	for i = watched + 1, math.min(watched + 2, #points) do
+	-- (On a track every one counts, and the finish only over its line: shared/LapCount.)
+	local lines = route.lines
+	for i = watched + 1, math.min(watched + (if lines then 1 else 2), #points) do
 		local p = points[i]
 		local f = if len2 < 1e-9 then 0 else math.clamp(((p[1] - a.X) * dx + (p[3] - a.Z) * dz) / len2, 0, 1)
 		-- (The one after next only the way the course goes: it may come back down the same road.)
 		local onward = i == watched + 1 or dx * p[4] + dz * p[5] > 0
-		if onward and (a.X + dx * f - p[1]) ^ 2 + (a.Z + dz * f - p[3]) ^ 2 < (reach - 2) ^ 2 then
+		local through = onward and (a.X + dx * f - p[1]) ^ 2 + (a.Z + dz * f - p[3]) ^ 2 < (reach - 2) ^ 2
+		if lines then
+			local c = { x = p[1], z = p[3], dx = p[4], dz = p[5] }
+			through = LapCount.crossed(a.X, a.Z, b.X, b.Z, c, LapCount.REACH) ~= nil or through and i < #points
+		end
+		if through then
 			watched = i
 			safe(function()
 				pass(i, workspace:GetServerTimeNow())
@@ -569,7 +577,8 @@ end
 
 -- ---------- Events ----------
 
-local function onEvent(e: any)
+-- own: from this module's own remote (the street race and the Grand Prix), not another race's client.
+local function onEvent(e: any, own: boolean?)
 	if type(e) ~= "table" then
 		return
 	end
@@ -589,10 +598,21 @@ local function onEvent(e: any)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
 			-- (And the Phantom of the Highway's races, client/Phantom: its own way out.)
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes, hint = e.info.hint, secs = e.info.secs, line = e.info.line, loop = e.info.loop, outline = e.info.outline, leg = e.info.leg, radius = e.info.radius, pass = e.info.pass, half = e.info.half, arched = e.info.arched }
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes, hint = e.info.hint, secs = e.info.secs, line = e.info.line, loop = e.info.loop, outline = e.info.outline, leg = e.info.leg, radius = e.info.radius, pass = e.info.pass, lines = e.info.lines, half = e.info.half, arched = e.info.arched }
 		end
 		if not route then
 			return
+		end
+		if own then
+			-- (Their servers take reports of the checkpoints driven through: watchGates.)
+			route = setmetatable({
+				radius = route.radius or TrialRoutes.RADIUS,
+				pass = function(i: number, at: number)
+					if remote then
+						remote:FireServer("pass", i, at)
+					end
+				end,
+			}, { __index = route })
 		end
 		points = e.points or {}
 		goAt = e.goAt
@@ -723,7 +743,7 @@ function Trials.start()
 		remote = r
 		r.OnClientEvent:Connect(function(e: any)
 			safe(function()
-				onEvent(e)
+				onEvent(e, true)
 			end)
 		end)
 	end)
