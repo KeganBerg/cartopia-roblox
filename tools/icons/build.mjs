@@ -30,8 +30,10 @@ const COLS = 7
 // in the icon's own 24-unit grid.
 const shadow = (body) => `<filter id="d" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="0" flood-color="#000" flood-opacity=".25"/></filter><g filter="url(#d)">${body}</g>`
 
+// The fuel pump's hose: out of its side, down in a loop and up to the nozzle.
+const HOSE = 'M15 12.2h1.5a1.7 1.7 0 0 1 1.7 1.7v3.2a1.75 1.75 0 0 0 3.5 0V8.6L18.4 4.8'
 const teeth = [0, 45, 90, 135, 180, 225, 270, 315]
-// Copied from src/ui/Icon.tsx in the web repo; keep them the same.
+// Coin, bucks and parts are copied from src/ui/Icon.tsx in the web repo; keep them the same.
 const SVG = {
   coin: `<circle cx="12" cy="12.8" r="10.5" fill="#b86e00"/>
 <circle cx="12" cy="11.6" r="10.5" fill="#ffc533"/>
@@ -46,11 +48,18 @@ const SVG = {
 <g fill="#a9b6c2">${teeth.map((a) => `<rect x="10" y="1" width="4" height="5" rx="1" transform="rotate(${a} 12 12)"/>`).join('')}<circle cx="12" cy="12" r="7.5"/></g>
 <circle cx="12" cy="12" r="5.6" fill="#cfd8e0"/>
 <circle cx="12" cy="12" r="2.8" fill="#4a5560"/>`,
-  fuel: `<path d="M7 2.5h5l1.5 1.5H18a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z" fill="#9b1c1c" transform="translate(0 1)"/>
-<path d="M7 2.5h5l1.5 1.5H18a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z" fill="#f04438"/>
-<path d="M8.5 1.5h4v3h-4Z" fill="#3a4148"/>
-<path d="M12 9.5c1.8 2.4 3 4 3 5.6a3 3 0 0 1-6 0c0-1.6 1.2-3.2 3-5.6Z" fill="#fff"/>
-<path d="M6 9.2 8.6 6.5H17" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" fill="none" stroke-linecap="round"/>`,
+  // Fuel (Roblox's own drawing, not the web's red can; Kegan, 2026-12-28: "audit fuel icon design").
+  // The can was a red blob with a white dot at HUD size and the menus' ⛽ showed something else. A
+  // petrol pump says fuel at any size: dark outline so it holds on snow, grass and the navy menus,
+  // a yellow hose apart from the red body. Its ink fills the 24-unit box edge to edge, so it sits
+  // flush and centred wherever it's put. Used everywhere fuel shows (client/FuelPic swaps the emoji).
+  fuel: `<g stroke="#1b2233" stroke-linejoin="round" stroke-linecap="round"><path d="${HOSE}" fill="none" stroke-width="4"/><path d="M5 1.9h8a2 2 0 0 1 2 2V20H3V3.9a2 2 0 0 1 2-2Z" fill="#1b2233" stroke-width="2"/><rect x="1.4" y="19" width="15.2" height="2.6" rx="1" fill="#1b2233" stroke-width="2"/></g>
+<path d="${HOSE}" fill="none" stroke="#ffc533" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M5 1.9h8a2 2 0 0 1 2 2V20H3V3.9a2 2 0 0 1 2-2Z" fill="#f04438"/>
+<path d="M12.4 1.9h.6a2 2 0 0 1 2 2V20h-2.6Z" fill="#c22a22"/><path d="M5 1.9h1.2V20H3V3.9a2 2 0 0 1 2-2Z" fill="#ff7468"/>
+<rect x="5" y="4.2" width="8" height="5.8" rx="1" fill="#1b2233"/><rect x="5.7" y="4.9" width="6.6" height="4.4" rx=".5" fill="#d9f3ff"/>
+<path d="M9 11.4c1.6 2 2.5 3.2 2.5 4.5a2.5 2.5 0 0 1-5 0c0-1.3.9-2.5 2.5-4.5Z" fill="#fff"/>
+<rect x="1.4" y="19" width="15.2" height="2.6" rx="1" fill="#8b98a5"/><rect x="1.4" y="19" width="15.2" height="1.1" rx=".55" fill="#c3ccd4"/>`,
   // The HUD's Drive button (Roblox only, no web original): a red car side on, and the town it
   // takes you back to. Drawn here so they sit dead centre, which emoji glyphs don't (the car's
   // ink spans 2 to 22 across and 6 to 18 down, the town's 3 to 21 down: both centred).

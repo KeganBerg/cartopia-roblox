@@ -563,6 +563,7 @@ function Derby.showResult(e: any)
 	Ui.buy({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 8, 1, -16), Size = UDim2.fromOffset(150, 44), ZIndex = 52, Parent = face }, "OK", "garage", closeCard, 22)
 	card = shadow
 	Motion.pop(shadow)
+	;(require(script.Parent.WinScreen) :: any).reveal(face, { head = { head }, rows = { rows } })
 	pcall(if won then Sfx.win else Sfx.reward)
 	if won then
 		pcall(function()
