@@ -21,6 +21,7 @@ local Quests = require(ReplicatedStorage.Shared:WaitForChild("SideQuests")) :: a
 local RollOdds = require(ReplicatedStorage.Shared:WaitForChild("RollOdds")) :: any
 local Defs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
 local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 local Serpent = require(ReplicatedStorage.Shared:WaitForChild("Serpent")) :: any
 local CliffLab = require(ReplicatedStorage.Shared:WaitForChild("CliffLab")) :: any
 local Ui = require(script.Parent.Parent.Ui)
@@ -34,6 +35,8 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local CataPrize = require(script.Parent.CataPrize) :: any
 local RarityBg = require(script.Parent.Parent.RarityBg) :: any
 local SceneBg = require(script.Parent.Parent.SceneBg) :: any
+local ModelShelf = require(script.Parent.Parent.ModelShelf) :: any
+local Preload = require(script.Parent.Parent.Preload) :: any
 
 local SecretPrize = {}
 
@@ -281,7 +284,8 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 		SceneBg.new(stage, prize.scene, { corner = 24, focus = Vector2.new(0.5, 0.27) }):show({ color = accent })
 	else
 		local bg = RarityBg.new(stage, { corner = 24, focus = Vector2.new(0.5, 0.36) })
-		bg:show({ rank = "mythic", color = accent })
+		-- (Settled: at its full brightness from the first frame, not faded up out of the dark.)
+		bg:show({ rank = "mythic", color = accent }, true)
 	end
 
 	-- The heading on an orange banner across the top edge.
@@ -491,6 +495,41 @@ local SCENES: { [string]: string } = {
 	nightmuseum = "gallery",
 }
 
+-- Fetches what secret `id`'s card is painted with (its scene or its rays, and its car), and says when
+-- it's all in. The card waits for that: it used to come up first, dark navy where its picture goes,
+-- and turned bright a moment later.
+local WARM = 4 -- seconds it waits at most
+local function warm(id: string): () -> boolean
+	local q = Quests.byId[id]
+	local prize = q and q.prize or {}
+	local from = os.clock()
+	local fetched = false
+	local bin = Instance.new("Frame")
+	local scene = SCENES[id]
+	for _, key in if SceneBg.ready(scene) then SceneBg.pictures(scene) else RarityBg.PICTURES do
+		local t = AuraTextures[key]
+		if t and t.id ~= 0 then
+			local img = Instance.new("ImageLabel")
+			Pictures.set(img, "Image", t.id)
+			img.Parent = bin
+		end
+	end
+	if prize.car then
+		ModelShelf.want("Cars", prize.car)
+	end
+	task.spawn(function()
+		local car = prize.car and ModelShelf.find("Cars", prize.car)
+		Preload.run({ bin, car }, WARM)
+		fetched = true
+		bin:Destroy()
+		Kit.pump()
+	end)
+	return function(): boolean
+		return fetched or os.clock() - from > WARM
+	end
+end
+SecretPrize.warm = warm
+
 -- A secret's card: what quest `id` paid at `level`.
 local function show(ctx: any, id: string, bundleOnly: boolean, level: number, done: () -> ())
 	local q = Quests.byId[id]
@@ -534,6 +573,7 @@ function SecretPrize.start(ctx: any)
 		end
 		-- The level they were paid at (the pay went in just before this note).
 		local level = tonumber(store.useGame.getState().level) or 1
+		local ready = warm(id)
 		Kit.push(ctx, `secretPrize:{id}`, 0, function(done)
 			-- (A new book page's little card would peek out over the top of this one.)
 			pcall(function()
@@ -543,7 +583,7 @@ function SecretPrize.start(ctx: any)
 		end, function()
 			-- (The temple's leap plays first: client/SerpentDrive.)
 			-- (And Leroy's last line is read first: client/StationTraps.)
-			return player:GetAttribute("LeroyTalking") == nil and player:GetAttribute("SerpentRun") == nil and player:GetAttribute("Leaping") ~= true and os.clock() - ranAt > 0.5
+			return player:GetAttribute("LeroyTalking") == nil and player:GetAttribute("SerpentRun") == nil and player:GetAttribute("Leaping") ~= true and os.clock() - ranAt > 0.5 and ready()
 		end)
 	end)
 	-- (The drive's end and the leap's start reach us a moment apart.)

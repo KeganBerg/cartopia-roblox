@@ -11,23 +11,24 @@ local SandKit = require(script.Parent.SandKit) :: any
 
 local Air = {}
 
-local MOTE = "rbxasset://textures/particles/forcefield_glow_main.dds"
+-- (Not forcefield_glow_main.dds: Roblox draws nothing with it; Studio, 2026-12-28.)
+local MOTE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 -- For each room: { picture, colour, how many a second, size, seconds, the way it drifts (up is +), glow }
 type Look = { tex: string, c: string, rate: number, size: number, life: number, up: number, glow: number }
-local DUST: Look = { tex = MOTE, c = "#ffdca6", rate = 14, size = 0.17, life = 6, up = 0.25, glow = 0.35 }
+local DUST: Look = { tex = MOTE, c = "#ffdca6", rate = 14, size = 0.3, life = 6, up = 0.25, glow = 0.35 }
 local function drip(c: string): Look
-	return { tex = MOTE, c = c, rate = 7, size = 0.2, life = 0.9, up = -34, glow = 0.3 }
+	return { tex = MOTE, c = c, rate = 9, size = 0.32, life = 0.9, up = -34, glow = 0.3 }
 end
 Air.LOOKS = {
 	lamp = { DUST },
 	violet = { { tex = SPARK, c = "#e2b3ff", rate = 12, size = 0.5, life = 3.4, up = 0.4, glow = 0.8 } },
-	mill = { { tex = MOTE, c = "#ff9a3c", rate = 22, size = 0.24, life = 4, up = 3.4, glow = 1 }, { tex = MOTE, c = "#b89a84", rate = 6, size = 0.2, life = 6, up = 0.6, glow = 0.1 } },
-	sump = { drip("#bff5e2"), { tex = MOTE, c = "#8ff0cc", rate = 9, size = 0.16, life = 6, up = 0.3, glow = 0.5 } },
-	black = { drip("#a9c8f0"), { tex = MOTE, c = "#8fb4e8", rate = 8, size = 0.15, life = 6, up = 0.15, glow = 0.25 } },
+	mill = { { tex = MOTE, c = "#ff9a3c", rate = 22, size = 0.36, life = 4, up = 3.4, glow = 1 }, { tex = MOTE, c = "#b89a84", rate = 6, size = 0.34, life = 6, up = 0.6, glow = 0.1 } },
+	sump = { drip("#bff5e2"), { tex = MOTE, c = "#8ff0cc", rate = 9, size = 0.28, life = 6, up = 0.3, glow = 0.5 } },
+	black = { drip("#a9c8f0"), { tex = MOTE, c = "#8fb4e8", rate = 8, size = 0.28, life = 6, up = 0.15, glow = 0.25 } },
 	deep = { DUST },
 	car = { { tex = SPARK, c = "#ffb3ec", rate = 13, size = 0.5, life = 3.4, up = 0.4, glow = 0.8 } },
-	climb = { { tex = MOTE, c = "#d8bea0", rate = 18, size = 0.2, life = 3, up = -3, glow = 0.15 } },
+	climb = { { tex = MOTE, c = "#d8bea0", rate = 18, size = 0.34, life = 3, up = -3, glow = 0.15 } },
 } :: { [string]: { Look } }
 
 type Swing = { list: { any }, at: CFrame, ph: number }
@@ -53,7 +54,7 @@ local function emitter(l: Look, few: number): ParticleEmitter
 	e.LightEmission = l.glow
 	e.LightInfluence = 1 - l.glow
 	-- (In and out softly: nothing pops.)
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.3), NumberSequenceKeypoint.new(0.7, 0.4), NumberSequenceKeypoint.new(1, 1) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.12), NumberSequenceKeypoint.new(0.7, 0.2), NumberSequenceKeypoint.new(1, 1) })
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, l.size, l.size * 0.4), NumberSequenceKeypoint.new(1, l.size * 0.8, l.size * 0.3) })
 	e.Squash = NumberSequence.new(if falling then 1.6 else 0)
 	e.Lifetime = NumberRange.new(l.life * 0.7, l.life)
