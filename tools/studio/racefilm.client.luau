@@ -2,7 +2,8 @@
 -- The Race menu films' Studio check, on the player's screen (built by racefilmbuild.py). It runs by
 -- itself once the town's up, and prints RACEFILM lines, "RACEFILM done" last:
 --   how long each card's film took to come, how many parts it has, what each slow frame was, and how
---   evenly frames come with the menu shut and with six, three, one and none of the films playing.
+--   evenly frames come with the menu shut and with six, three, one and none of the films playing,
+--   for both sets of films.
 -- Then the menu stays open. Player attributes: RfHold = seconds holds every film there (nil lets
 -- them run), RfVenue = "desert" shows RACE NOW and THIS WEEK there, RfAgain = anything runs it again.
 local RunService = game:GetService("RunService")
@@ -113,13 +114,25 @@ local function run()
 	bare = true
 	open("bare")
 	bare = false
-	open("laptop")
-	task.wait(1)
-	for _, n in { 6, 0, 3, 1, 6, 0 } do
-		RaceFilm.force = n
-		task.wait(0.5)
-		measure(n .. " of 6 playing", 6)
+	-- (Each card's two films, one set then the other. Studio itself slows down as it runs, so the
+	-- shut menu is measured again right beside each of them.)
+	for _, set in { "set 1", "set 2" } do
+		pcall(Hud.close)
+		task.wait(1)
+		measure(set .. " menu shut", 4)
+		open(set)
+		task.wait(1)
+		for _, n in { 6, 0, 3, 1, 6, 0 } do
+			RaceFilm.force = n
+			task.wait(0.5)
+			measure(`{set} {n} of 6 playing`, 4)
+		end
+		RaceFilm.force = nil
+		pcall(Hud.close)
+		task.wait(0.7)
+		measure(set .. " shut again", 4)
 	end
+	open("last")
 	RaceFilm.force = nil
 	measure("left to itself", 12)
 	print(string.format("RACEFILM plays %d at once, pace %.1f ms, usual %.1f ms", (RaceFilm.pace()), select(2, RaceFilm.pace()) * 1000, select(3, RaceFilm.pace()) * 1000))
