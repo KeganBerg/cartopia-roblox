@@ -248,12 +248,13 @@ local function bed(name: string): Bed?
 	return made
 end
 
-local function drive(name: string, want: number, dt: number)
+-- tau: seconds it takes to follow (1.5 if left out).
+local function drive(name: string, want: number, dt: number, tau: number?)
 	local b = bed(name)
 	if not b then
 		return
 	end
-	b.mix += (want - b.mix) * (1 - math.exp(-dt / 1.5))
+	b.mix += (want - b.mix) * (1 - math.exp(-dt / (tau or 1.5)))
 	if b.mix < 0.003 and want < 0.003 then
 		if b.playing then
 			for _, v in b.voices do
@@ -422,8 +423,10 @@ function PlaceSounds.start()
 	RunService.Heartbeat:Connect(function(dt)
 		local on = Mixer.settings().town.on and not Mixer.muted() and not Mixer.held()
 		level += ((if on then 1 else 0) - level) * (1 - math.exp(-dt / 0.8))
-		local tunes = Mixer.settings().music.on and not Mixer.muted() and not Mixer.held()
-		tuneLevel += ((if tunes then 1 else 0) - tuneLevel) * (1 - math.exp(-dt / 0.8))
+		local tunes = Mixer.settings().music.on and not Mixer.muted() and not Mixer.racing() and not Mixer.held()
+		-- (Quicker out of the racing soundtrack's way, so the two never play over each other.)
+		local quick = Mixer.racing()
+		tuneLevel += ((if tunes then 1 else 0) - tuneLevel) * (1 - math.exp(-dt / (if quick then 0.2 else 0.8)))
 		local p = where()
 		-- The places under the world, how far they shut the outdoors out, and their own music
 		-- (in the Music group, so the Music switch rules it; the game's music gives way to it,
@@ -447,7 +450,7 @@ function PlaceSounds.start()
 			end
 		end
 		for name, want in wantTune do
-			drive(name, want, dt)
+			drive(name, want, dt, if quick then 0.25 else nil)
 		end
 		if not p or level < 0.002 then
 			for name in beds do
