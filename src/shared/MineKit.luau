@@ -293,7 +293,7 @@ function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock:
 			local q = seed * 37 + k * 2 + a
 			local z = -2.6 - k * 4.4
 			box(list, "TunnelRib", "Block", a * (7.5 + hash(q, 1) * 0.4), 3 + hash(q, 2) * 2, z, 1.6, 7 + 3 * hash(q, 3), 5.2, shade(rock[(k + a) % #rock + 1], 0.8 - k * 0.09), "Slate", { lod = "near", ry = a * (hash(q, 4) - 0.5) * 0.22, rz = a * 0.08, rx = (hash(q, 5) - 0.5) * 0.5 })
-			box(list, "TunnelRib", "Block", a * 7.5, 10.4 + hash(q, 6), z - 1.4, 1.8, 5.5, 4.6, shade(rock[(k + a + 1) % #rock + 1], 0.7 - k * 0.09), "Slate", { lod = "near", rz = -a * 0.3, rx = (hash(q, 7) - 0.5) * 0.5 })
+			box(list, "TunnelRib", "Block", a * (7.4 + k * 0.07), 10.4 + hash(q, 6), z - 1.4, 1.8, 5.5, 4.6, shade(rock[(k + a + 1) % #rock + 1], 0.7 - k * 0.09), "Slate", { lod = "near", rz = -a * 0.3, rx = (hash(q, 7) - 0.5) * 0.5 })
 		end
 	end
 	if not bare then
@@ -301,7 +301,7 @@ function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock:
 	end
 	Kit.lantern(list, 4.9, 11.6, -16.4, true, { range = 16, brightness = 0.55, colour = Kit.FLAME }, 0.9)
 	box(list, "TunnelBend", "Block", 4.6, 6, -D + 4.6, 9.5, 17, 4, shade(rock[2], 0.5), "Slate", { lod = "both", ry = 0.55 })
-	box(list, "TunnelBend", "Block", 1.4, 3, -D + 3.4, 5, 10, 3, shade(rock[3], 0.42), "Slate", { lod = "near", ry = 0.8, rz = 0.1 })
+	box(list, "TunnelBend", "Block", 1.4, 3, -D + 2.2, 5, 10, 2.4, shade(rock[3], 0.42), "Slate", { lod = "near", ry = 0.8, rz = 0.1 })
 	-- The rock round it.
 	for k = 0, 13 do
 		local a = -0.5 + k / 13 * (math.pi + 1)
@@ -399,12 +399,12 @@ function Kit.strew(out: Out, o: Strew)
 		end
 	end
 	for i = 1, o.stones do
-		local u, v = spot(i, 20, 2.4)
+		local u, v = spot(i, 20, 3)
 		if u then
 			for k = 0, 2 + i % 3 do
 				local q = o.seed * 7 + i * 11 + k
 				local s = (0.45 + 0.9 * hash(q, 1)) * (if k == 0 then 1.5 else 1)
-				box(out, "LooseStone", "Block", u + (hash(q, 2) - 0.5) * 4.4, s * 0.22, v + (hash(q, 3) - 0.5) * 4.4, s * 1.25, s * 0.8, s, shade(o.rock[q % #o.rock + 1], 0.85 + 0.3 * hash(q, 4)), "Slate", { lod = if k == 0 then "near" else "fine", ry = q, rx = (hash(q, 5) - 0.5) * 0.7, rz = (hash(q, 6) - 0.5) * 0.7 })
+				box(out, "LooseStone", "Block", u + math.cos(k * 1.4 + i) * (if k == 0 then 0 else 1.5 + hash(q, 2)), s * 0.22, v + math.sin(k * 1.4 + i) * (if k == 0 then 0 else 1.5 + hash(q, 3)), s * 1.25, s * 0.8, s, shade(o.rock[q % #o.rock + 1], 0.85 + 0.3 * hash(q, 4)), "Slate", { lod = if k == 0 then "near" else "fine", ry = q, rx = (hash(q, 5) - 0.5) * 0.7, rz = (hash(q, 6) - 0.5) * 0.7 })
 			end
 		end
 	end

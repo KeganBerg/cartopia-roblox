@@ -252,7 +252,11 @@ builders.lamp = function()
 			end
 		end
 	end
-	Kit.strew(out, { hu = 40, hv = 19, seed = 61, floor = "#5e4c40", rock = WARM, patches = 14, stones = 16, boards = 3, free = function(_, v)
+	Kit.strew(out, { hu = 40, hv = 19, seed = 61, floor = "#5e4c40", rock = WARM, patches = 14, stones = 16, boards = 3, free = function(u, v)
+		-- (Clear of the rails, the walls and the rubble in the corner.)
+		if u < -28 and v > 8 then
+			return 0
+		end
 		return math.min(math.abs(v - 4) - 8.4, 20 - math.abs(v))
 	end })
 	-- The tally board: a brass tag for every miner, and one hook empty.
@@ -551,6 +555,10 @@ builders.mill = function()
 			local du, dv = q[3] - q[1], q[4] - q[2]
 			local t = math.clamp(((u - q[1]) * du + (v - q[2]) * dv) / (du * du + dv * dv), 0, 1)
 			best = math.min(best, math.sqrt((u - q[1] - du * t) ^ 2 + (v - q[2] - dv * t) ^ 2) - 5)
+		end
+		-- (Nor under the boulders below.)
+		for i = 0, 11 do
+			best = math.min(best, math.sqrt((u - (hash(i, 51) - 0.5) * 320) ^ 2 + (v - (hash(i, 52) - 0.5) * 160) ^ 2) - 6)
 		end
 		return best
 	end })
