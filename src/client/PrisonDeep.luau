@@ -76,11 +76,18 @@ end
 -- ---- In and out -----------------------------------------------------------------------------------------------
 
 local builders: { [string]: (Model) -> () } = {}
+-- Between the walls the camera sees through what's in its way, rather than squeezing up against the
+-- player under each ceiling (Studio 2026-12-28): what it was before, to put back.
+local seeThrough: Enum.DevCameraOcclusionMode? = nil
 local function drop()
 	if model then
 		model:Destroy()
 	end
 	model, room, gone = nil, nil, 0
+	if seeThrough then
+		player.DevCameraOcclusionMode = seeThrough
+		seeThrough = nil
+	end
 	Client.stopRun()
 end
 local function build(id: string)
@@ -93,6 +100,10 @@ local function build(id: string)
 	m.Parent = workspace
 	model = m
 	builders[id](m)
+	if id == "walls" then
+		seeThrough = player.DevCameraOcclusionMode
+		player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+	end
 end
 -- Into a room, at `at` or where its way in is.
 local function enter(id: string, at: any?, words: string?)

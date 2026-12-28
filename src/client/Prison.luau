@@ -199,7 +199,9 @@ function ClientPrison.start()
 				if on and not doors then
 					doors = true
 					Deep.build(folder or workspace, api)
-				elseif doors and not on and not Deep.room() then
+				elseif doors and not on and not Deep.room() and not SandKit.moving then
+					-- (Not on the way into a hidden room: it's built a moment after they're put there, and
+					-- let go here it stood still, its lever dead, Studio 2026-12-28.)
 					doors = false
 					Deep.clear()
 				end
