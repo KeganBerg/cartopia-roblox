@@ -239,8 +239,26 @@ local function drawCard(root: GuiObject, t: Tip): Frame
 	return shadow
 end
 
--- The button the tip points at, shown on screen.
+-- The button the tip points at, shown on screen. The one found stays the one while it's still there
+-- and showing; the whole screen is only looked through a few times a second, never every frame.
+local SCAN = 0.2
+local lookFor: (name: string) -> GuiObject?
+local lastName, lastFound, lookedAt = "", nil :: GuiObject?, -math.huge
 local function targetOf(name: string): GuiObject?
+	local now = os.clock()
+	if name ~= lastName or now - lookedAt >= SCAN then
+		lastName, lookedAt = name, now
+		lastFound = lookFor(name)
+	end
+	-- (Guarded, as the preview tools throw on touching a destroyed piece.)
+	local found = lastFound
+	local ok, up = pcall(function()
+		return found ~= nil and found.Parent ~= nil
+	end)
+	return if ok and up then found else nil
+end
+
+lookFor = function(name: string): GuiObject?
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	if not pg or not ctxRef then
 		return nil
