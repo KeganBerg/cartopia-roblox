@@ -46,7 +46,7 @@ Life.AIR = {
 Life.CLOCKS = {
 	{ u = -140, y = FLOOR + 19.4, v = 52.5, turn = math.pi, k = 1 },
 	{ u = 166, y = FLOOR + 16.4, v = -93.5, turn = math.pi, k = 1 },
-	{ u = -21, y = 52.9, v = -302.7, turn = 0, k = 1 },
+	{ u = -20, y = 52.9, v = -302.7, turn = 0, k = 1 },
 	{ u = 298, y = FLOOR + 9.3, v = 56.44, turn = 0, k = 0.64 },
 } :: { { [string]: any } }
 -- A clock's hand pointing up from its middle, its face behind it: "hour", "minute" or "second".
@@ -145,7 +145,7 @@ Life.RATS = {
 	{ -170, FLOOR, 45.5, -112, 45.5 },
 	{ 12, FLOOR, -106.5, 70, -106.5 },
 	{ -224, TOP, 104, -160, 104 },
-	{ 60, TOP, 104, 128, 104 },
+	{ 68, TOP + 0.37, 104, 128, 104 },
 } :: { { number } }
 
 return Life

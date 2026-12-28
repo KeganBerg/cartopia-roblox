@@ -337,9 +337,33 @@ function Windows.hut(b: any): Out
 		end
 	end
 	box(out, "HutChairBack", "Block", u + 1, y + 3.7, v + 3.6, 2.1, 2.8, 0.3, WOOD_D, "Wood")
-	box(out, "HutChart", "Block", u - 1, y + 7, v - b.d / 2 + 2.2, 7, 4.4, 0.16, "#b9cbd2", "Fabric")
-	box(out, "HutChartLand", "Egg", u - 2, y + 7.2, v - b.d / 2 + 2.32, 2.6, 1.8, 0.1, "#a8a878", "Fabric")
-	Fit.clock(out, u - 1, y + 11.5, v - b.d / 2 + 2.3, 0)
+	-- (A sea chart in a frame: the island and its shallows, the road out to it, the light, a compass.)
+	do
+		local at = v - b.d / 2 + 2.1
+		local function mark(n: string, s: string, a: number, h: number, o: number, w: number, hh: number, c: string, rz: number?)
+			box(out, n, s, u + a, y + 6.9 + h, at + o, w, hh, 0.05, c, "SmoothPlastic", { rz = rz })
+		end
+		box(out, "HutChartFrame", "Block", u, y + 6.9, at, 6.4, 4.6, 0.2, WOOD_D, "Wood")
+		mark("HutChart", "Block", 0, 0, 0.12, 6, 4.2, PAPER)
+		mark("HutChartSea", "Block", 0, 0, 0.15, 5.5, 3.7, "#7fa6b8")
+		mark("HutChartShoal", "Egg", -0.5, 0.45, 0.18, 3.5, 2.3, "#a9c8cf")
+		mark("HutChartLand", "Egg", -0.5, 0.45, 0.21, 2.5, 1.5, "#c9b57c")
+		mark("HutChartLand", "Egg", -1.1, 0.75, 0.215, 1.2, 1.1, "#c9b57c", 0.5)
+		mark("HutChartPrison", "Block", -0.45, 0.4, 0.25, 1.1, 0.7, "#6b5844")
+		mark("HutChartYard", "Block", -0.45, 0.4, 0.27, 0.8, 0.42, "#d8c79a")
+		for k = 0, 4 do
+			mark("HutChartRoad", "Block", -0.42 + k * 0.05, -0.55 - k * 0.27, 0.24, 0.08, 0.17, "#7a2f2c")
+		end
+		mark("HutChartLight", "Block", -0.62, 1.05, 0.26, 0.2, 0.2, "#c43f3a", math.pi / 4)
+		mark("HutChartCompass", "Block", 1.95, -0.95, 0.19, 0.95, 0.09, "#2e4a6b")
+		mark("HutChartCompass", "Block", 1.95, -0.95, 0.2, 0.09, 1.25, "#2e4a6b")
+		mark("HutChartCompass", "Block", 1.95, -0.95, 0.22, 0.32, 0.32, "#f1ead8", math.pi / 4)
+		for k = -1, 1 do
+			mark("HutChartGrid", "Block", k * 1.4, 0, 0.165, 0.03, 3.7, "#5f8798")
+			mark("HutChartGrid", "Block", 0, k * 0.95, 0.165, 5.5, 0.03, "#5f8798")
+		end
+	end
+	Fit.clock(out, u, y + 11.5, v - b.d / 2 + 2.3, 0)
 	rod(out, "HutCord", { u + 1, top, v - 1 }, { u + 1, top - 2, v - 1 }, 0.14, IRON, "Metal")
 	post(out, "HutShade", u + 1, top - 2.8, v - 1, 0.8, 3, "#2f5f50", "Metal")
 	box(out, "HutBulb", "Ball", u + 1, top - 2.9, v - 1, 1.1, 1.1, 1.1, "#ffe2a8", "Neon", { light = LAMP })

@@ -11,6 +11,7 @@ local Gull = require(Shared:WaitForChild("Blackgull")) :: any
 local Plan = require(Shared:WaitForChild("PrisonLife")) :: any
 local Detail = require(script.Parent.Detail)
 local Rats = require(script.Parent.Rats) :: any
+local Beams = require(script.Parent.Blackgull) :: any -- (its searchlights' soft light)
 local SandKit = require(script.Parent.SandKit) :: any
 
 local Life = {}
@@ -159,6 +160,7 @@ function Life.build(parent: Instance)
 		b.Color = ColorSequence.new(Color3.fromHex("#ffe9bd"))
 		b.Transparency = ramp(0, 0.62, 0.35, 0.84, 1, 1)
 		b.Segments = 4
+		Beams.soften(b)
 		b.Parent = core
 	end
 	lamp = core

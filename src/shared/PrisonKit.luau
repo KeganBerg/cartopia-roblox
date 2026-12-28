@@ -158,6 +158,7 @@ export type Shell = {
 	doors: { { side: string, a: number, w: number, h: number } }?, plain: boolean?,
 	at: { [string]: { Spot } }?, -- its windows on a side, where they aren't in even bays
 	look: ((side: string, u: number, v: number, floor: number) -> string)?, -- what's behind each: "open" or "blind"
+	glow: string?, -- only windows with this behind them are ever lit
 	band: { y: number, h: number, inset: number }?, -- one long window round it
 }
 
@@ -236,7 +237,10 @@ function Kit.walls(out: Out, b: Shell)
 		for _, q in Kit.windowSpots(b, side) do
 			local seed = b.seed * 97 + i * 31 + q.floor * 13 + q.k
 			table.insert(open, { q.a - q.w / 2, q.a + q.w / 2, q.y - q.h / 2, q.y + q.h / 2 })
-			Kit.pane(put, q.a, q.y, q.w, q.h, hash(seed, 1) < b.lit, lookOf(b, side, q), seed)
+			local look = lookOf(b, side, q)
+			-- (glow = "blind": only its drawn blinds glow, so no window goes dark as you come up to it.)
+			local lit = hash(seed, 1) < b.lit and (b.glow == nil or b.glow == look)
+			Kit.pane(put, q.a, q.y, q.w, q.h, lit, look, seed)
 		end
 		local band = b.band
 		if band then

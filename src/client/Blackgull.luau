@@ -20,6 +20,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Gull = require(Shared:WaitForChild("Blackgull")) :: any
 local Prison = require(Shared:WaitForChild("Prison")) :: any
+local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Folk = require(Shared:WaitForChild("IslandFolk")) :: any
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
@@ -385,6 +387,19 @@ end
 
 type Lamp = { k: number, from: Vector3, beam: Beam, a: Part, b: Part, pool: Part, pool2: Part }
 local lamps: { Lamp } = {}
+-- A beam of light with soft edges: the Searchlight aura's picture, which fades out to either side (and
+-- so is drawn a little wider).
+function ClientGull.soften(b: Beam)
+	local pic = AuraTextures.towerbeam
+	if pic and pic.id ~= 0 then
+		Pictures.set(b, "Texture", pic.id)
+		b.TextureMode = Enum.TextureMode.Stretch
+		b.TextureLength = 1
+		b.TextureSpeed = 0
+		b.Width0 *= 1.35
+		b.Width1 *= 1.35
+	end
+end
 -- A searchlight from `from`, its pool r studs round: its head, the end of its beam, and the pool's two
 -- rounds. (client/PrisonDrive makes its own seven so.)
 function ClientGull.lamp(m: Instance, from: Vector3, r: number): (Part, Part, Beam, Part, Part)
@@ -403,6 +418,7 @@ function ClientGull.lamp(m: Instance, from: Vector3, r: number): (Part, Part, Be
 	beam.Color = ColorSequence.new(Color3.fromHex("#fff1c8"))
 	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.6, 0.76), NumberSequenceKeypoint.new(1, 0.88) })
 	beam.Segments = 6
+	ClientGull.soften(beam)
 	beam.Parent = a
 	local function pool(q: number, t0: number): Part
 		local p = plain(m, "LampPool", Vector3.new(0.16, q * 2, q * 2), CFrame.new(from), "#fff1c8", Enum.Material.Neon)

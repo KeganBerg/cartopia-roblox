@@ -122,7 +122,7 @@ do
 		end
 	end
 	Rooms.SHELL = {
-		u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = 58, c = Kit.BRICK, floors = 3, first = 9, step = 17, win = { 5, 8 }, lit = 0.14, seed = 1,
+		u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = 58, c = Kit.BRICK, floors = 3, first = 9, step = 17, win = { 5, 8 }, lit = 0.5, glow = "blind", seed = 1,
 		doors = { { side = "s", a = Rooms.DOOR_U - B.u, w = 18, h = 16 } }, at = at,
 		look = function(side: string, u: number, _: number, floor: number): string
 			return if shut[`{side}{floor}{math.floor((u - Rooms.U0) / Rooms.SLOT) + 1}`] then "blind" else "open"

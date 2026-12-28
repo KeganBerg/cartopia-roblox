@@ -812,7 +812,7 @@ function Insides.house(): Out
 	end
 	box(out, "FireBack", "Block", 298, FLOOR + 3.4, v0 + 0.6, 8, 7, 0.4, "#1d1a18", "Brick")
 	box(out, "FireBreast", "Block", 298, FLOOR + 12.6, v0 + 1.2, 11, 10.8, 2.2, "#8b7468", "Brick", { solid = true })
-	box(out, "Mantel", "Block", 298, FLOOR + 7.4, v0 + 1.9, 14, 0.7, 4, "#5a3420", "Wood", { solid = true })
+	box(out, "Mantel", "Block", 298, FLOOR + 7.4, v0 + 1.9, 12.8, 0.7, 4, "#5a3420", "Wood", { solid = true })
 	for k = 0, 2 do
 		rod(out, "FireLog", { 295.6 + k * 1.4, FLOOR + 0.8, v0 + 1.4 }, { 297.4 + k * 1.4, FLOOR + 1.2, v0 + 2.6 }, 0.8, "#4f3524", "Wood", { lod = "near" })
 	end

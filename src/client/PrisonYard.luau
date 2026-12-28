@@ -14,6 +14,7 @@ local Gull = require(Shared:WaitForChild("Blackgull")) :: any
 local Prison = require(Shared:WaitForChild("Prison")) :: any
 local Places = require(Shared:WaitForChild("PrisonPlaces")) :: any
 local Rooms = require(Shared:WaitForChild("PrisonRooms")) :: any
+local Beams = require(script.Parent.Blackgull) :: any -- (its searchlights' soft light)
 local SandKit = require(script.Parent.SandKit) :: any
 local Ui = require(script.Parent.Ui) :: any
 
@@ -114,6 +115,7 @@ local function takeHold()
 	beam.LightInfluence = 0
 	beam.Color = ColorSequence.new(Color3.fromHex("#fff1c8"))
 	beam.Transparency = NumberSequence.new(0.55, 0.82)
+	Beams.soften(beam)
 	beam.Parent = head
 	SandKit.glow(far, "#fff1c8", 22, 2)
 	-- A bar that fills while the light's on the sensor, and a way to let go.
