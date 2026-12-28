@@ -1,7 +1,7 @@
 --!strict
 -- The player's settings apart from sound (the web's lib/prefs.ts and game/flashing.ts): graphics,
--- the FPS counter, reduce motion and flashing, the flashing warning's "Don't show me this again",
--- the "Are you sure?" questions (client/Confirm) and the one-time tips already seen (Popups/Tips).
+-- the FPS counter, reduce motion and flashing, whether the flashing warning has been answered
+-- (flashHide), the "Are you sure?" questions (client/Confirm) and the one-time tips already seen (Popups/Tips).
 -- The web keeps them on the device; here they're kept with the account (server/Prefs), arriving
 -- in the player's UiPrefs attribute and sent back on the Prefs remote a moment after a change.
 --
@@ -55,7 +55,7 @@ export type Ui = {
 
 local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true, chases = true, raceAsks = true, otherAuras = true }
 -- The saved settings came in (the flashing warning waits for them, so it never flashes up for a
--- player who hid it).
+-- player who has answered it).
 Prefs.loaded = false
 
 local changed = Instance.new("BindableEvent")
