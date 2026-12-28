@@ -21,7 +21,7 @@ local SQUAT, SQUAT_MOST, DIVE, DIVE_MOST = 0.0018, 0.055, 0.0013, 0.075
 -- The body never sits lower over a wheel than this (studs: the room in the wheel arches), nor
 -- higher over it than this. It's slowed into either end over SOFT studs, not stopped dead.
 Suspension.BUMP = 0.26
-Suspension.DROOP = 0.72
+Suspension.DROOP = 0.45
 local SOFT = 0.16
 -- The steepest ground a car lies along (radians), and how far below or above its middle a wheel
 -- still looks for the ground (studs): past that it hangs.
