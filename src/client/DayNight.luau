@@ -12,6 +12,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Raceway = require(Shared:WaitForChild("Raceway")) :: any
+local Derby = require(Shared:WaitForChild("Derby")) :: any
 local SunPath = require(Shared:WaitForChild("SunPath")) :: any
 local Horizon = require(script.Parent.Horizon)
 local ClockShift = require(script.Parent.ClockShift)
@@ -191,6 +193,27 @@ local function place(cam: Camera?): Place
 	return placeW
 end
 
+-- The Raceway and the Scrapyard Bowl are under floodlights: at night the ground there is lighter than
+-- the open country's, or their dark tarmac reads black (Studio 2026-12-28: about 12 of 255). The
+-- grade's contrast, which pushes dark things darker, steps back there too.
+DayNight.FLOOD = { sun = 1.6, sky = 1.7, contrast = 1 }
+local flood, floodAt = 0, 0
+local RX, RZ = Raceway.toWorld((Raceway.INSIDE.x0 + Raceway.INSIDE.x1) / 2, (Raceway.INSIDE.z0 + Raceway.INSIDE.z1) / 2)
+local RACEWAY_R = math.max(Raceway.INSIDE.x1 - Raceway.INSIDE.x0, Raceway.INSIDE.z1 - Raceway.INSIDE.z0) / 2 + 40
+local function floodlit(cam: Camera?): number
+	local now = os.clock()
+	local dt = math.clamp(now - floodAt, 0, 0.5)
+	floodAt = now
+	local inside = false
+	if cam then
+		local p = cam.Focus.Position
+		local c = Derby.CELL
+		inside = (math.abs(p.X - RX) < RACEWAY_R and math.abs(p.Z - RZ) < RACEWAY_R and (Vector2.new(p.X - RX, p.Z - RZ)).Magnitude < RACEWAY_R) or (p.X > c.x0 and p.X < c.x1 and p.Z > c.z0 and p.Z < c.z1)
+	end
+	flood += ((if inside then 1 else 0) - flood) * (1 - math.exp(-dt / 1.2))
+	return flood
+end
+
 export type Air = { density: number, offset: number, color: Color3, decay: Color3, glare: number, haze: number }
 
 -- The air at `phase` of the day: `sky` and `ground` are the baked sky's horizon colour (the far
@@ -254,7 +277,7 @@ end
 -- The desert's warmth, the snow resort's crisp cold and so on lie on the town's one colour grade,
 -- easing in and out as the player comes and goes. (Each had a full-screen effect of its own,
 -- which stayed on for good after the first visit.)
-export type PlaceGrade = { tint: Color3, saturation: number, brightness: number? }
+export type PlaceGrade = { tint: Color3, saturation: number, brightness: number?, exposure: number? }
 local PLACE_EASE = 2.5 -- seconds
 local places: { [string]: { look: PlaceGrade, on: boolean, at: number } } = {}
 local placesAt = os.clock()
@@ -273,7 +296,7 @@ local function placeGrade()
 	local step = math.clamp(t - placesAt, 0, 0.5) / PLACE_EASE
 	placesAt = t
 	local grade = effect("ColorCorrectionEffect", "Grade") :: ColorCorrectionEffect
-	local bright = 0
+	local bright, lift = 0, 0
 	for name, p in places do
 		p.at = math.clamp(p.at + (if p.on then step else -step), 0, 1)
 		if p.at <= 0 and not p.on then
@@ -285,8 +308,13 @@ local function placeGrade()
 		grade.TintColor = Color3.new(a.R * b.R, a.G * b.G, a.B * b.B)
 		grade.Saturation += p.look.saturation * k
 		bright += (p.look.brightness or 0) * k
+		lift += (p.look.exposure or 0) * k
 	end
 	grade.Brightness = bright
+	-- (By day only: it's for ground that's too bright in the sun. Set each frame before this, so it adds up once.)
+	if lift ~= 0 then
+		Lighting.ExposureCompensation += lift * (1 - clock.nightAmount(clock.dayPhase(ClockShift.now())))
+	end
 end
 
 local function light(now: number)
@@ -304,9 +332,14 @@ local function light(now: number)
 	-- goes down to the south, stood about 65 degrees up. ClockTime is therefore NOT the town's time
 	-- (it runs from about 8 to 13): ask clock.townHour or clock.nightAmount for that.
 	Lighting.ClockTime, Lighting.GeographicLatitude = SunPath.settings(SunPath.towards(phase, night))
-	Lighting.Brightness = look.sunIntensity * 1.4
+	local fl = if DayNight.film then 0 else floodlit(workspace.CurrentCamera) * night
+	Lighting.Brightness = look.sunIntensity * 1.4 * (1 + (DayNight.FLOOD.sun - 1) * fl)
 	Lighting.ColorShift_Top = sun
 	Lighting.OutdoorAmbient = look.sky:Lerp(look.ground, 0.35):Lerp(Color3.new(0, 0, 0), 1 - math.clamp(look.hemi + 0.35, 0, 1))
+	if fl > 0 then
+		local c, k = Lighting.OutdoorAmbient, 1 + (DayNight.FLOOD.sky - 1) * fl
+		Lighting.OutdoorAmbient = Color3.new(math.min(c.R * k, 1), math.min(c.G * k, 1), math.min(c.B * k, 1))
+	end
 	Lighting.Ambient = Lighting.OutdoorAmbient:Lerp(Color3.new(0, 0, 0), 0.5 - 0.15 * night)
 	Lighting.EnvironmentDiffuseScale = look.env
 	-- Sky reflections (image based lighting): Roblox lights shiny surfaces from the skybox, so car
@@ -316,7 +349,7 @@ local function light(now: number)
 	Lighting.ExposureCompensation = math.log(look.exposure, 2)
 
 	local grade = effect("ColorCorrectionEffect", "Grade") :: ColorCorrectionEffect
-	grade.Contrast = (look.contrast - 1) * 1.5
+	grade.Contrast = (look.contrast - 1) * 1.5 * (1 - DayNight.FLOOD.contrast * fl)
 	grade.Saturation = look.saturation - 1 + look.vibrance * 0.5 + nudge.saturation
 	grade.TintColor = look.tint
 

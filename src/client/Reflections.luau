@@ -40,7 +40,7 @@ Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Of lamps closer together than CROWD studs only one lights the ground.)
 Reflections.LAMP = { range = 32, brightness = 1.8, lift = 12, crowd = 24 }
 -- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
-Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6") }
+Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6"), shadows = false }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
 -- lamp so high (studs of streak per stud of height, capped).
 -- (Studio 2026-12-26: at 0.55 and Brightness 1.4 they were all but invisible.)
@@ -54,8 +54,8 @@ local CELL = 64
 local cells: { [number]: { BasePart } } = {}
 local known: { [BasePart]: number } = {}
 
--- (Lights on vehicles: a row of parked cars took every lamp's place and left the lamp posts dark. A boat's small red and green side
--- lamps turned its whole hull and the pier beside it green.)
+-- (Lights on vehicles: a row of parked cars took every lamp's place and left the lamp posts dark, and
+-- a boat's small green side lamp turned its hull and the pier beside it green.)
 local CAR_NAMES = { "^headl", "^taill", "^lightbar", "^underglow", "^portlight", "^starboardlight" }
 
 local function isLamp(d: Instance): boolean
@@ -530,7 +530,7 @@ local function headsFor(char: Model?, on: number, count: number)
 		for _ = 1, count do
 			local s = Instance.new("SpotLight")
 			s.Face = Enum.NormalId.Front
-			s.Shadows = false
+			s.Shadows = Reflections.HEAD.shadows
 			s.Angle = Reflections.HEAD.angle
 			s.Range = Reflections.HEAD.range
 			s.Color = Reflections.HEAD.color

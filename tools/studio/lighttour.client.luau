@@ -10,6 +10,8 @@
 --   LightFps   any new value : old and new light turn about every 3 s, four times, and LIGHTFPS says how fast each ran
 --   LightCar   any new value : a car with its lamps lit and a headlight beam on it, in front of the camera
 --   LightShadow true : that beam casts shadows (false: as the game's headlights are now)
+--              ("shadow 1", "shadow 2" ..: the LightCar beam's shadows on and off instead)
+--   LightSea   a material's name : Mango Key's sea sheets made of it, to compare the sun's glare on them
 -- LIGHTLOG prints every 3 s: the sun's real direction against the one asked for, and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -62,9 +64,10 @@ workspace:GetAttributeChangedSignal("LightFps"):Connect(function()
 	local c = RunService.RenderStepped:Connect(function()
 		count += 1
 	end)
+	local which = if string.find(tostring(workspace:GetAttribute("LightFps")), "shadow") then "LightShadow" else "LightOld"
 	for i = 1, 8 do
 		local old = i % 2 == 1
-		workspace:SetAttribute("LightOld", old)
+		workspace:SetAttribute(which, old)
 		task.wait(1)
 		count = 0
 		local t = os.clock()
@@ -73,7 +76,13 @@ workspace:GetAttributeChangedSignal("LightFps"):Connect(function()
 		spent[old] += os.clock() - t
 	end
 	c:Disconnect()
-	print(string.format("LIGHTFPS %s old %.1f new %.1f", tostring(workspace:GetAttribute("LightShot")), n[true] / spent[true], n[false] / spent[false]))
+	print(string.format("LIGHTFPS %s %s true %.1f false %.1f", which, tostring(workspace:GetAttribute("LightShot")), n[true] / spent[true], n[false] / spent[false]))
+end)
+
+workspace:GetAttributeChangedSignal("LightSea"):Connect(function()
+	for _, p in workspace:WaitForChild("MangoKeySea", 5):GetChildren() do
+		p.Material = Enum.Material[workspace:GetAttribute("LightSea")]
+	end
 end)
 
 local beam
