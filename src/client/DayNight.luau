@@ -381,6 +381,12 @@ end
 
 DayNight.apply = apply
 
+-- The sky for now, seen to while an indoor scene is up (its light leaves the sky as it was when it
+-- began): called on the way back out, or the last sky from before shows till the new one's loaded.
+function DayNight.airing()
+	Horizon.sky(clock.dayPhase(ClockShift.now()))
+end
+
 -- Starts or ends a race's fog, at once rather than at the next tick.
 function DayNight.setRaceFog(fog: Fog?)
 	DayNight.raceFog = fog

@@ -310,6 +310,12 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			end
 		end
 	end
+	local nearMouth = false
+	for _, c in Land.CAMPS do
+		if c.kind == "quarry" and math.abs(c.x - (x0 + CHUNK * V / 2)) < CHUNK * V / 2 + 90 and math.abs(c.z - (z0 + CHUNK * V / 2)) < CHUNK * V / 2 + 90 then
+			nearMouth = true
+		end
+	end
 	for u = 0, CHUNK - 1 do
 		local tr, fr, mr, wr = {}, {}, {}, {}
 		local qr = {}
@@ -363,6 +369,17 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 						overMat[key] = MATERIALS[materialAt(x, z, hill, 1.5, season)] or Enum.Material.Rock
 						top = math.max(top, hill.h)
 					end
+				end
+			end
+			-- (And the quarry mine's mouth, Land.quarryMouth.)
+			local mouth, slot = nil, false
+			if nearMouth then
+				mouth, slot = Land.quarryMouth(x, z)
+				if mouth then
+					exact = sampleAt(x, z)
+					-- (The next bench's face stands forward over the slot's far end in places: not in the tunnel.)
+					h = if slot then mouth else exact.h
+					apron = true
 				end
 			end
 			local side = math.huge -- the tunnel's floor beside this column
@@ -421,6 +438,12 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			-- (The diagonal neighbours too: down a cliff running diagonally, the desert's are, the shell's
 			-- voxels only met corner to corner, which drew as rows of dark holes, Studio 2026-12-26.)
 			local low = math.min(h, l, r, dn, up, H[u + 1][v + 1], H[u + 1][v + 3], H[u + 3][v + 1], H[u + 3][v + 3], side) - 12
+			if mouth then
+				low = math.min(low, mouth - 12)
+				if slot then
+					m = Enum.Material.Ground -- (under cover: no snow in the tunnel)
+				end
+			end
 			if nearLab and Land.labSkin(x, z) then
 				-- (The hidden door is solid right down: further in, the rim is only a shell.)
 				low = math.min(low, L.floor - FLOOR_DEEP)

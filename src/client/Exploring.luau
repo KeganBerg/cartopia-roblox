@@ -22,9 +22,9 @@ local Exploring = {}
 -- InFathom: client/Fathom, in the town on the sea floor;
 -- InPrison: client/Prison, inside any of Blackgull Prison's buildings; AimingLamp:
 -- client/PrisonYard, holding its searchlight: LET GO takes the screen's foot;
--- InMine: client/Mine, in Canary Deep's rooms, riding or on foot;
--- InMotorNight: server/MotorNight, in the motor museum while it's night there for them.)
-Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift", "ExploringManor", "ExploringSandglass", "SkiRacing", "ExploringVale", "ExploringTemple", "ExploringLab", "ExploringStation", "InFathom", "InPrison", "AimingLamp", "InMine", "InMotorNight" }
+-- InMine: client/Mine, in Canary Deep's rooms, riding or on foot; MineLeap: its car in the air on
+-- the way out; InMotorNight: server/MotorNight, in the motor museum while it's night there for them.)
+Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift", "ExploringManor", "ExploringSandglass", "SkiRacing", "ExploringVale", "ExploringTemple", "ExploringLab", "ExploringStation", "InFathom", "InPrison", "AimingLamp", "InMine", "MineLeap", "InMotorNight" }
 
 function Exploring.active(): boolean
 	local player = Players.LocalPlayer

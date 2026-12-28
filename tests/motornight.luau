@@ -8,6 +8,7 @@ local Halls = require("../src/shared/MotorHalls")
 local Night = require("../src/shared/MotorNight")
 
 local Ring = require("../src/shared/MotorRing")
+local Kit = require("../src/shared/MotorNightKit")
 local Server = require("../src/server/MotorNight")
 
 local WALK = 14 -- a careful walk (the game's own is quicker)
@@ -496,5 +497,97 @@ return function(test)
 		assert(at("start", "engine", m.a, m.l) == "go")
 		wait(Night.GOLD.engine + 5)
 		assert(at("engine", "", Night.SPARK.a, Night.SPARK.l, 50) == "slow")
+	end)
+
+	-- The pieces of a list by their tags.
+	local function tagsOf(list)
+		local tags = {}
+		for _, p in list do
+			if p.tag then
+				tags[p.tag] = tags[p.tag] or {}
+				table.insert(tags[p.tag], p)
+			end
+		end
+		return tags
+	end
+
+	test("motor night: every piece the stops move or light is there, under the tag they look for", function()
+		local function has(what, list, tags)
+			local got = tagsOf(list)
+			for _, tag in tags do
+				assert(got[tag], `{what}: no {tag}`)
+			end
+			for _, p in list do
+				assert(p.w > 0 and p.h > 0 and p.d > 0 and p.tier == "inside", `{what}: {p.n}`)
+			end
+		end
+		has("closing", Kit.hides(), { "hide1", "hide2", "hide3" })
+		has("lights", Kit.lights(), { "chain", "turn1", "turn2", "turn3" })
+		has("shadows", Kit.shadows(), { "shadow1", "shadow2", "shadow3" })
+		local engine = { "spark", "check" }
+		for i = 1, 6 do
+			table.insert(engine, `pad{i}`)
+			table.insert(engine, `ring{i}`)
+		end
+		for i in Night.VALVES do
+			table.insert(engine, `valve{i}`)
+			table.insert(engine, `valvering{i}`)
+		end
+		has("engine", Kit.engine(), engine)
+		has("crash", Kit.crash(), { "spare1", "spare2", "spare3", "carried", "boardring" })
+		has("shutter", Kit.shutter(2), { "shutter2" })
+		has("housing", Kit.housing(), { "lamp" })
+		has("plate", Kit.plate(3), { "plate3" })
+		local suns = {}
+		for i in Ring.SUNS do
+			table.insert(suns, `sun{i}`)
+		end
+		has("suns", Kit.suns(), suns)
+		has("doors", Kit.doors(), {})
+	end)
+
+	test("motor night: every exhibit has eyes and lids, whatever the day's arrangement", function()
+		for day = 0, 3 do
+			local tags = tagsOf(Kit.eyes(day))
+			for slot in M.arrangement(day) do
+				assert(tags[`eyes{slot}`] and tags[`lid{slot}`], `day {day}, plinth {slot}`)
+			end
+			assert(tags.eyespip and tags.eyesduchess and tags.eyesbigsix)
+		end
+	end)
+
+	test("motor night: the rings, pads and valves are drawn where the rules say to stand", function()
+		local hides = tagsOf(Kit.hides())
+		for i, h in Night.HIDES do
+			for _, p in hides[`hide{i}`] do
+				assert(math.abs(p.u - h.a) <= h.r + 0.5 and math.abs(p.v - h.l) <= h.r + 0.5, h.name)
+			end
+		end
+		local engine = tagsOf(Kit.engine())
+		local B = Halls.BIG_SIX
+		for i = 1, 6 do
+			local pad = engine[`pad{i}`][1]
+			assert(pad.solid and math.abs(pad.u - (B.a + B.first + (i - 1) * B.step)) < 1e-6 and pad.v == B.l)
+			assert(math.abs(pad.y + pad.w / 2 - M.F) < 1e-6, "its top at nought, for the client to lift")
+		end
+		for i, v in Night.VALVES do
+			local top
+			for _, p in engine[`valve{i}`] do
+				top = if p.solid and p.t == 1 then p else top
+			end
+			assert(top and top.u == v.a and top.v == v.l and math.abs(top.y + top.w / 2 - (M.F + v.y)) < 1e-6, `valve {i}`)
+		end
+	end)
+
+	test("motor night: the shut doors fill the doorway, a shutter the drive", function()
+		local door = Kit.doors()[1]
+		assert(door.solid and door.w >= Halls.DOOR.w and door.h >= Halls.DOOR.h and door.v < M.L1)
+		local leaf = Kit.shutter(1)[1]
+		assert(leaf.w == Kit.SHUTTER.w and leaf.y - leaf.h / 2 == 0, "down to the floor")
+		for _, p in Kit.housing() do
+			if p.n == "ShutterPost" then
+				assert(math.abs(p.u) + p.w / 2 <= Kit.SHUTTER.w / 2 + 1e-6)
+			end
+		end
 	end)
 end

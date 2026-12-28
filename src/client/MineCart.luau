@@ -131,6 +131,86 @@ function Cart.hud(root: Instance, touch: boolean, go: string, still: boolean?): 
 	return g
 end
 
+-- What passes between the camera and the cart (arrows, hammers, props, beams) thins out as it goes by,
+-- so nothing covers the screen. By name: the rock round the ride stays.
+local THROUGH = { "^Arrow", "^Set%u", "^Stamp", "^Hammer", "^Cam%u", "^Signal", "^Lantern", "^Lamp[PAB]", "^SplitPost", "^SplitCap", "^Notch", "^Crack", "^Flume", "^WheelA", "^WheelB", "^WheelL", "^WheelT", "^WheelRim", "^Paddle", "^Trestle", "^Sign%u", "^LineShaft", "^Shaft", "^Pulley", "^Stalactite", "^DrownedProp", "^FallenProp", "^WarnPost", "^Gap[MP]", "^Bin", "^Crystal", "^Bent" }
+local passes: { [string]: boolean } = {}
+local function lets(name: string): boolean
+	local p = passes[name]
+	if p == nil then
+		p = false
+		for _, k in THROUGH do
+			if string.find(name, k) then
+				p = true
+				break
+			end
+		end
+		passes[name] = p
+	end
+	return p == true
+end
+Cart.lets = lets
+-- How far p is from a part's box.
+local function off(part: BasePart, p: Vector3): number
+	local q, s = part.CFrame:PointToObjectSpace(p), part.Size / 2
+	return Vector3.new(math.max(0, math.abs(q.X) - s.X), math.max(0, math.abs(q.Y) - s.Y), math.max(0, math.abs(q.Z) - s.Z)).Magnitude
+end
+-- Whether it's in the way of a camera at `eye` watching `to`.
+function Cart.blocks(part: BasePart, eye: Vector3, to: Vector3): boolean
+	if (part.CFrame.Position - eye).Magnitude > part.Size.Magnitude / 2 + (to - eye).Magnitude + 4 then
+		return false
+	end
+	if off(part, eye) < 6 then
+		return true
+	end
+	for i = 1, 7 do
+		if off(part, eye:Lerp(to, i / 8)) < 1.8 then
+			return true
+		end
+	end
+	return false
+end
+local faded: { [BasePart]: number } = {}
+local near: { BasePart } = {}
+local looked = 0
+local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
+	looked -= dt
+	if looked <= 0 then
+		looked = 0.4
+		near = {}
+		for _, d in c.o.parent:GetDescendants() do
+			if d:IsA("BasePart") and lets(d.Name) and (d.CFrame.Position - to).Magnitude < 90 then
+				table.insert(near, d)
+			end
+		end
+	end
+	for _, p in near do
+		if p.Parent then
+			local was = faded[p] or 0
+			local want = if Cart.blocks(p, eye, to) then 0.88 else 0
+			if was ~= want then
+				local now = was + (want - was) * (1 - math.exp(-16 * dt))
+				if math.abs(now - want) < 0.02 then
+					now = want
+				end
+				p.LocalTransparencyModifier = now
+				faded[p] = if now > 0 then now else nil
+			end
+		end
+	end
+	for p in faded do
+		if not p.Parent then
+			faded[p] = nil
+		end
+	end
+end
+local function unfade()
+	for p in faded do
+		p.LocalTransparencyModifier = 0
+	end
+	faded, near, looked = {}, {}, 0
+end
+
 local WORD = { text = "", colour = "", till = 0 }
 -- A few big words over the ride for `secs`.
 function Cart.say(text: string, colour: string?, secs: number?)
@@ -155,7 +235,8 @@ function Cart.next(r: any): string?
 		elseif q.k == "bend" and d < 24 and r.s < q.e and r.v > q.max then
 			return "brake"
 		elseif q.k == "vein" and not r.got[q.id] and d < 26 and r.s < q.e - 4 then
-			return "dig"
+			-- (Slow enough, but short of them: let it roll on.)
+			return if d <= 0 or r.v >= Track.DIG_SPEED then "dig" else "roll"
 		end
 	end
 	return nil
@@ -225,6 +306,13 @@ function Cart.stop()
 		return
 	end
 	on = nil
+	unfade()
+	-- (Notices keep off the ride, and don't slip in between two rooms of it: client/Notices.)
+	task.delay(2.5, function()
+		if not on then
+			player:SetAttribute("MineRide", nil)
+		end
+	end)
 	for _, l in c.links do
 		l:Disconnect()
 	end
@@ -305,6 +393,7 @@ function Cart.start(o: Opts)
 		c.car = o.car()
 	end
 	player:SetAttribute("FullScreenUi", true)
+	player:SetAttribute("MineRide", true)
 	local root = SandKit.hud()
 	if root then
 		local touch = UserInputService.TouchEnabled
@@ -412,6 +501,21 @@ local function paint(c: On, r: any?, dt: number)
 		text, colour = "BRAKE!", "#ff9a6a"
 	elseif want == "dig" and r then
 		text, colour = if r.v < Track.DIG_SPEED then "Digging..." else "BRAKE to dig the gems!", "#ffa8ec"
+	elseif want == "roll" then
+		text, colour = "Let go of the brake, the gems are just ahead", "#ffa8ec"
+	end
+	-- (Under the room's name while that's up: client/PlaceBanner.)
+	local y = 118
+	local pg = player:FindFirstChild("PlayerGui")
+	local title = pg and pg:FindFirstChild("PlaceBanner")
+	title = title and title:FindFirstChild("Arrival")
+	if title then
+		local t, scale = title :: GuiObject, g.root.Parent:FindFirstChildOfClass("UIScale")
+		y = math.max(y, math.floor((t.AbsolutePosition.Y + t.AbsoluteSize.Y - g.root.AbsolutePosition.Y) / (if scale then scale.Scale else 1)))
+	end
+	if g.wordY ~= y then
+		g.wordY = y
+		g.word.Position = UDim2.new(0.5, 0, 0, y)
 	end
 	if g.word.Text ~= text then
 		Ui.setText(g.word, text)
@@ -554,6 +658,9 @@ function Cart.step(dt: number)
 		if c.shake > 0 then
 			local k = c.shake * c.shake * 0.5
 			cam.CFrame *= CFrame.new(math.noise(c.t * 14, 1) * k * 2, math.noise(c.t * 14, 5) * k * 2, 0)
+		end
+		if o.view == nil then
+			clearView(c, cam.CFrame.Position, (at * CFrame.new(0, 3.5, 0)).Position, dt)
 		end
 		cam.FieldOfView += (fov - cam.FieldOfView) * (if c.first then 1 else ease(4, dt))
 	end

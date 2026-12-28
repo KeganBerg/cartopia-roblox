@@ -201,8 +201,10 @@ function Client.announce(id: string)
 	local R = Mine.ROOMS[id]
 	if banner and type(banner.show) == "function" and not said[id] then
 		said[id] = true
+		local asked = os.clock()
 		pcall(banner.show, R.name, R.sub, R.icon, false, function(): boolean
-			return room == id
+			-- (Not halfway down a ride, if something else had the screen first.)
+			return room == id and (Track.GALLERIES[id] == nil or os.clock() - asked < 3)
 		end)
 	end
 end
@@ -1109,7 +1111,7 @@ local function answer(action: string, arg: string, result: string)
 			end
 		end
 	elseif action == "push" then
-		SandKit.toast("The boards gave way! Something in there is still singing")
+		SandKit.sfx("win") -- (the quest's own card says what's next)
 	elseif action == "bird" then
 		putCage()
 		SandKit.play("canary-song", 1, 0.35)

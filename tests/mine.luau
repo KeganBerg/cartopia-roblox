@@ -281,4 +281,23 @@ return function(test)
 		-- And nobody else got any of it.
 		assert(next(sq.state[8]) == nil)
 	end)
+
+	test("mine: the ground's cut clear at its mouth, all the way in, and closed beside and behind it", function()
+		local Land = require("../src/shared/Landscape")
+		-- (As server/Landscape fills its columns: their own height there, the slot at the pad's level.)
+		for v = 47, 66, 2 do
+			for u = -6, 6, 2 do
+				local x, _, z = Mine.camp(u, 0, v)
+				local floor, slot = Land.quarryMouth(x, z)
+				assert(floor and math.abs(floor - Mine.CAMP.y) < 1, `not the pad's level at {u},{v}`)
+				assert(slot or Land.sample(x, z).h < floor + 1, `the rock stands at {u},{v} before the boards`)
+			end
+		end
+		for _, q in { { 10, 60 }, { -10, 60 }, { 0, 70 } } do
+			local x, _, z = Mine.camp(q[1], 0, q[2])
+			local floor, slot = Land.quarryMouth(x, z)
+			assert(floor and not slot and Land.sample(x, z).h > floor + 14, `open rock at {q[1]},{q[2]}`)
+		end
+		assert(Land.quarryMouth(0, 0) == nil)
+	end)
 end
