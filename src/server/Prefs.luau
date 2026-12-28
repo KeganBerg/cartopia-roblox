@@ -3,8 +3,8 @@
 -- - sound (client/Sounds/Mixer: the Sound switch, and Music, Effects and Town sounds on/off with a
 --   volume each);
 -- - the rest of Menu > Settings and the one-time bits (client/Prefs, the web's lib/prefs.ts and
---   game/flashing.ts): graphics, the FPS counter, reduce motion and flashing, the flashing
---   warning's "Don't show me this again", the "Are you sure?" questions, and the tips seen.
+--   game/flashing.ts): graphics, the FPS counter, reduce motion and flashing, whether the flashing
+--   warning has been answered (flashHide), the "Are you sure?" questions, and the tips seen.
 -- Loaded on join into the player's SoundPrefs and UiPrefs attributes (JSON) for their client;
 -- the client sends changes on the Prefs remote (the sound settings, or { ui = ... }), and they're
 -- written when the player leaves.
@@ -369,7 +369,7 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		end
 		current[player] = Prefs.merge(p, raw)
 		Prefs.showTitle(player, current[player].ui)
-		-- Written within seconds, not only on leaving: "Don't show me this again", tips seen, the
+		-- Written within seconds, not only on leaving: the flashing warning's Got it, tips seen, the
 		-- day's pop-ups (Daily Rewards, Daily Spin) and the rest then hold on a rejoin straight away,
 		-- on any server.
 		writeSoon(player)

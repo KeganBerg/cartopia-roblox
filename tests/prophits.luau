@@ -109,4 +109,54 @@ return function(test)
 		assert(math.abs(big.size[1] - one.size[1] * 1.5) < 1e-6 and math.abs(big.size[2] - one.size[2] * 1.5) < 1e-6, "tree trunk doesn't scale")
 		assert(PropHits.shapes("car", 1) == nil, "cars keep their own parts")
 	end)
+
+	test("prophits: the city's street furniture gives way to a car, each thing on its own", function()
+		-- Everything marked is of a known kind, and all of one thing stands within a few studs.
+		local at: { [string]: { number } } = {}
+		local kinds = {}
+		for _, s in Metro.spots("winter") do
+			local cos, sin = math.cos(s.yaw), math.sin(s.yaw)
+			for _, p in s.pieces do
+				if p.knock then
+					local kind = string.match(p.knock, "^[^|]+")
+					local k = PropHits.KNOCK[kind]
+					assert(k and k.need > 0 and k.lose >= 0 and k.lose <= 0.2, `{p.n}: "{p.knock}" isn't in PropHits.KNOCK`)
+					local x, z = s.x + p.u * cos + p.v * sin, s.z - p.u * sin + p.v * cos
+					local first = at[p.knock]
+					if first then
+						local off = math.sqrt((x - first[1]) ^ 2 + (z - first[2]) ^ 2)
+						assert(off < 16, `{p.knock}: {p.n} is {off} studs from the rest of it`)
+					else
+						at[p.knock] = { x, z }
+						kinds[kind] = (kinds[kind] or 0) + 1
+					end
+				elseif p.stall then
+					assert(p.who and p.leap, `{p.n} at a stall can't jump clear`)
+				end
+				-- (Posts by the kerb that aren't marked would stop a car dead.)
+				assert(p.knock or (p.n ~= "Bollard" and p.n ~= "LightPole"), `a {p.n} isn't marked to give way`)
+			end
+		end
+		-- (Bulbs and lanterns strung over a street come down with a lamp that's really there.)
+		local hung = 0
+		for _, s in Metro.spots("winter") do
+			for _, p in s.pieces do
+				if p.hang then
+					hung += 1
+					assert(at[p.hang[1]] and at[p.hang[2]], `{p.n} hangs from {p.hang[1]} and {p.hang[2]}, one isn't there`)
+				end
+			end
+		end
+		assert(hung > 0, "nothing's strung over a street")
+		for _, kind in { "lamp", "light", "bin", "bench", "cart", "clutter", "bollard", "cone", "barrier" } do
+			assert((kinds[kind] or 0) > 0, `no {kind} in the city can be knocked over`)
+		end
+	end)
+
+	test("prophits: small street models give way, big trees and cars don't", function()
+		for _, name in { "prop:lamp", "prop:hydrant", "prop:meter", "prop:mail", "tree@1" } do
+			assert(PropHits.knocks(name, 1) == name, `{name} stands`)
+		end
+		assert(PropHits.knocks("tree@1", 1.6) == nil and PropHits.knocks("car", 1) == nil and PropHits.knocks("playground@1", 1) == nil)
+	end)
 end

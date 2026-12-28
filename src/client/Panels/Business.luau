@@ -16,6 +16,7 @@ local Business = require(script.Parent.Parent.Business) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Business")) :: any
+local NameWait = require(Shared:WaitForChild("NameWait")) :: any
 
 local Panel = {}
 Panel.id = "business"
@@ -139,7 +140,7 @@ function Panel.open(ctx: any, arg: any): Instance
 					done(res.data)
 				end
 			else
-				local why = WHY[res.why]
+				local why = WHY[res.why] or NameWait.words(res.why)
 				if why then
 					ctx.toast(why)
 				elseif res.why ~= "coins" and res.why ~= "gems" then

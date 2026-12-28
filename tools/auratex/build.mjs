@@ -571,6 +571,23 @@ const stormRain = () => {
 // The glow round a stroke of lightning: bright down the middle, all along it.
 const stormGlow = () => downBeam(128, (x, y) => [1, 1, 1, Math.min(1, gauss(y, 0.12) + 0.45 * gauss(y, 0.42)) * (1 - smooth(0.8, 1, Math.abs(y)))])
 
+// A tyre's track in the snow (client/SnowTracks), lying along a Trail: x along it (it tiles) and y
+// across. Two shoulders of slanted lugs and a ribbed middle pressed blue-grey, and the snow pushed up
+// white on either side.
+const tyreTrack = () => {
+  const grain = tileFbm(1720, 6, 6, 4), edge = tileFbm(1790, 7, 2, 3)
+  return downBeam(256, (x, y) => {
+    const u = (x + 1) / 2, v = (y + 1) / 2, w = Math.abs(y) + 0.07 * (edge(u, v) - 0.5), g = grain(u, v) - 0.5
+    const tri = (t) => Math.abs((((t % 1) + 1) % 1) * 2 - 1) // 0 to 1 and back, once a lug
+    const lug = smooth(0.38, 0.58, tri(u * 8 + Math.abs(y) * 1.6 + (y > 0 ? 0.5 : 0))) * smooth(0.24, 0.3, w)
+    const rib = smooth(0.35, 0.6, tri(u * 16 + 0.25)) * (1 - smooth(0.17, 0.22, w)) * smooth(0.03, 0.06, w)
+    const deep = 1 - smooth(0.58, 0.66, w), press = deep * (0.42 + 0.5 * Math.max(lug, rib) + 0.25 * g)
+    const lip = smooth(0.58, 0.72, w) * (1 - smooth(0.74, 0.97, w)) * (0.7 + 0.6 * g)
+    const shade = [0.66, 0.75, 0.85], white = [0.98, 0.99, 1], k = deep
+    return [...shade.map((s, i) => white[i] + (s - white[i]) * Math.min(1, k * (0.55 + press * 0.6))), Math.max(deep * (0.55 + 0.45 * press), lip * 0.85)]
+  })
+}
+
 // ── Heat haze (client/HeatHaze) ───────────────────────────────────────────────────────────────
 // The mirage low over a hot road: long thin slivers of bright sky that run together, soft above and
 // below (x runs along the beam and tiles; y across it), so stacked bands read as one shimmering pool.
@@ -709,6 +726,7 @@ const TEXTURES = [
   ...Object.entries(garage({ sharp })).map(([key, make]) => ({ key, make })),
   { key: 'smoke', grid: 4, make: smokeBillow },
   { key: 'smokehaze', make: smokeHaze },
+  { key: 'tyretrack', make: tyreTrack },
   { key: 'hazeroad', make: hazeRoad },
   { key: 'hazeair', make: hazeAir },
   { key: 'stormfunnel', make: stormFunnel },
