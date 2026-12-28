@@ -28,6 +28,8 @@ def edit(path, pairs):
 
 # Times the show's own work each frame.
 edit("src/client/Popups/PackOpen.luau", [("\t\t\tset(t, true)\n", "\t\t\tlocal T0 = os.clock()\n\t\t\tset(t, true)\n\t\t\t_G.ShowWork = (_G.ShowWork or 0) + os.clock() - T0\n")])
+# (One of its trials holds the place still.)
+edit("src/client/RollWorld.luau", [("\t\tworkspace:BulkMoveTo(", "\t\tif not _G.RollStill then workspace:BulkMoveTo("), ("Enum.BulkMoveMode.FireCFrameChanged)", "Enum.BulkMoveMode.FireCFrameChanged) end")])
 # A picture not uploaded yet: one of the same size stands in, so it costs the same to draw.
 tex = root / "src/shared/AuraTextures.luau"
 s = tex.read_text(encoding="utf-8")
