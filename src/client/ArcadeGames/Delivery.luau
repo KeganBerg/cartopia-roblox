@@ -26,6 +26,7 @@ local Mods = require(Shared.Models.Mods) :: any
 local Panels = require(Shared.Models.Panels) :: any
 local Trim = require(Shared.Models.Trim) :: any
 local Skins = require(Shared.Models.Skins) :: any
+local Wheels = require(Shared.Models.Wheels)
 local Pictures = require(Shared.Pictures) :: any
 local Catalog = require(Shared.Models.Catalog) :: any
 local Ui = require(script.Parent.Parent.Ui)
@@ -769,7 +770,9 @@ function Delivery.play(ctx: any)
 				end
 			end
 			local x, z, h = moverAt(m)
-			trafficModels[i]:PivotTo(at(x, 0, z) * CFrame.Angles(0, h, 0))
+			local stand = at(x, 0, z) * CFrame.Angles(0, h, 0)
+			trafficModels[i]:PivotTo(stand)
+			Wheels.roll(trafficModels[i], looks[i].model, stand, dt)
 			local push = if live then collide.circlePush(mine, { x = x, z = z, r = TRAFFIC_R }) else nil
 			if push then
 				-- Shoved back out of the other car, and a few seconds lost on the clock.
@@ -813,7 +816,12 @@ function Delivery.play(ctx: any)
 		-- The car, rocking away from a knock and settling in a few wobbles.
 		local wob = s.jolt * math.exp(-s.joltT * 7) * math.cos(s.joltT * 26)
 		local carCf = at(s.pose.x, 0, s.pose.z) * CFrame.Angles(0, s.pose.h, 0)
-		carModel:PivotTo(carCf * CFrame.Angles(-s.pitch * wob * 0.16, 0, s.roll * wob * 0.12))
+		local stand = carCf * CFrame.Angles(-s.pitch * wob * 0.16, 0, s.roll * wob * 0.12)
+		carModel:PivotTo(stand)
+		local rig = Wheels.roll(carModel, ctx.car.model, stand, dt)
+		if rig then
+			rig.own = true -- (client/MotionBlur keeps the player's own car crisp)
+		end
 		shadowPart.CFrame = carCf * CFrame.new(0, 0.12, foot.cz * S)
 		local deck = foot.top + 0.06
 		boxParts[1].CFrame = carCf * CFrame.new(0, (deck + 0.05) * S, -0.1 * S)

@@ -87,7 +87,6 @@ function StoryRace.makeCar(parent: Instance, model: string, color: string): Mode
 	local ok, err = pcall(function()
 		local Kit = require(script.Parent.ArcadeKit) :: any
 		local m = Kit.car({ model = model, color = color }, LEN, WID, parent)
-		m:SetAttribute("WheelsOf", model) -- (whose wheels to roll)
 		for _, d in m:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true

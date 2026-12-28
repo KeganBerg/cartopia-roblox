@@ -222,7 +222,8 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	if spec.custom and spec.custom.g then
 		local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit")) :: any
 		local g = TrackKit.ghostRead(spec.custom.g, 0.3)
-		local model = if g then carModel({ model = (car and car.model) or spec.field[1].model, color = "#9fd8ff" }) else nil
+		local ghostCar = (car and car.model) or spec.field[1].model
+		local model = if g then carModel({ model = ghostCar, color = "#9fd8ff" }) else nil
 		if g and model then
 			for _, d in model:GetDescendants() do
 				if d:IsA("BasePart") then
@@ -233,11 +234,11 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			model.Name = "MakerGhost"
 			model.Parent = folder
 			local ox, oy, oz = TrackKit.stage(spec.custom.stage)
-			makerGhost = { g = g, model = model, o = Vector3.new(ox, oy, oz), lap = g.ms / 1000 }
+			makerGhost = { g = g, model = model, car = ghostCar, o = Vector3.new(ox, oy, oz), lap = g.ms / 1000 }
 			model:PivotTo(CFrame.new(makerGhost.o + Vector3.new(g.points[1][1], g.points[1][2] - 50, g.points[1][3])))
 		end
 	end
-	local function stepGhost(t: number)
+	local function stepGhost(t: number, dt: number)
 		local mg = makerGhost
 		if not mg then
 			return
@@ -254,7 +255,9 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		if math.abs(dir.Y) > 0.95 then
 			dir = Vector3.new(d[1], 0.95 * math.sign(d[2]), d[3]).Unit
 		end
-		mg.model:PivotTo(CFrame.lookAt(at, at + dir) * FLIP)
+		local stand = CFrame.lookAt(at, at + dir) * FLIP
+		mg.model:PivotTo(stand)
+		Wheels.roll(mg.model, mg.car, stand, dt)
 	end
 
 	-- ── The track's moments: lights, grid crews, flags, confetti (never in the race's way) ──
@@ -729,7 +732,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		end
 		local now = workspace:GetServerTimeNow()
 		local t = flow(now - goAt, dt)
-		stepGhost(t)
+		stepGhost(t, dt)
 		-- Other players, see-through (and anyone who turns up later).
 		if os.clock() - lastGhost > 0.5 then
 			lastGhost = os.clock()
