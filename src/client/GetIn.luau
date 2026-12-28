@@ -38,6 +38,7 @@ local TownCamera = require(script.Parent.TownCamera) :: any
 local TownLife = require(script.Parent.TownLife) :: any
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
+local CarDoor = require(script.Parent.CarDoor) :: any
 local ShotMode = require(script.Parent.ShotMode) :: any
 local RaceLock = require(script.Parent.RaceLock)
 local FootExit = require(script.Parent.FootExit)
@@ -301,6 +302,8 @@ function GetIn.enter(uid: string, model: Model)
 	if hit then
 		hit.CanCollide = false
 	end
+	-- (Its door swings open while the server sits you in it, and shuts after you: client/CarDrive.)
+	pcall(CarDoor.open, model, model:GetAttribute("Model"))
 	local ok, good = pcall(function()
 		return rem:InvokeServer("enter", { uid = uid, model = model:GetAttribute("Model"), color = color, cf = cf })
 	end)
@@ -312,6 +315,7 @@ function GetIn.enter(uid: string, model: Model)
 		if hit and hit.Parent then
 			hit.CanCollide = true
 		end
+		CarDoor.shut()
 		return
 	end
 	if again and left then
@@ -419,6 +423,11 @@ function GetIn.exit()
 	busy = true
 	-- The car as it is, taken before the server takes it off the avatar.
 	local copy = snapshot()
+	local id = copy and copy:GetAttribute("Model")
+	local drawn = CarDrive.drawn()
+	if drawn then
+		pcall(CarDoor.open, drawn, id)
+	end
 	local ok, good, at, uid = pcall(function()
 		return rem:InvokeServer("exit")
 	end)
@@ -428,12 +437,16 @@ function GetIn.exit()
 		if copy then
 			copy:Destroy()
 		end
+		CarDoor.shut()
 		return
 	end
 	local was = riding
 	riding = nil
 	if ok and good == true and typeof(at) == "CFrame" and type(uid) == "string" and uid == was and copy then
 		park(uid, at, copy, ridingColor)
+		-- (Out through its door, which swings shut behind you.)
+		pcall(CarDoor.ride, copy, id)
+		CarDoor.shut(0.5)
 		-- (A moment later: the server's move of the avatar has to arrive first.)
 		task.delay(0.15, function()
 			pcall(clearOut, at, copy)
@@ -680,6 +693,7 @@ local promptPart: Part
 local prompt: ProximityPrompt
 local promptUid: string? = nil
 local promptModel: Model? = nil
+local asked: { [string]: boolean } = {} -- the cars whose doors have been asked for
 
 local function makePrompt()
 	promptPart = Instance.new("Part")
@@ -740,6 +754,18 @@ local function stepPrompt()
 	local id = bestModel:GetAttribute("Model")
 	local def = if type(id) == "string" then data.carDef(id) else nil
 	prompt.ObjectText = if def then def.name else ""
+	-- (Walked up to: the shapes of its door are fetched, once a car.)
+	local rem = remote()
+	if type(id) == "string" and rem and not asked[id] and CarDoor.has(id) then
+		asked[id] = true
+		if not CarDoor.ready(id) then
+			task.spawn(function()
+				pcall(function()
+					rem:InvokeServer("door", { model = id })
+				end)
+			end)
+		end
+	end
 	promptPart.CFrame = bestModel:GetPivot() + Vector3.new(0, 3, 0)
 	prompt.Enabled = true
 end

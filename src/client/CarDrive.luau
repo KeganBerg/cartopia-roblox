@@ -29,6 +29,7 @@ local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local TownCamera = require(script.Parent.TownCamera) :: any
 local Motion = require(script.Parent.Motion)
+local CarDoor = require(script.Parent.CarDoor) :: any
 local HeadTitles = require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) :: any
 
 local CarDrive = {}
@@ -140,7 +141,7 @@ local function makeMount(character: Model, root: BasePart)
 end
 
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
-local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State }? = nil
+local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State, seat: { [number]: boolean }? }? = nil
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
 -- How hard the car is being pulled round its bend, studs a second squared, positive to the right (the
@@ -149,6 +150,9 @@ local side = 0
 local travelled = 0 -- the way it was going last step (radians)
 -- What the wheels' ground rays skip: this player and the drawn car.
 local groundRay = RaycastParams.new()
+-- Getting in: how far into the seat the driver is (0 to 1; nil once sat, or with no door to come in by).
+local sitting: number? = nil
+local SIT = 0.36 -- seconds
 groundRay.FilterType = Enum.RaycastFilterType.Exclude
 groundRay.RespectCanCollide = true
 -- Stunts (hooks set): carried round the loop, or flying off a ramp. The camera then follows the
@@ -243,10 +247,13 @@ local function dropBody()
 	body = nil
 end
 
+local sat = false -- this time in the car, the driver has come in through its door
 local bodyTried = -math.huge -- when the copy was last built, or tried
 
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 	bodyTried = os.clock()
+	-- (The same car drawn again as more of it arrives: it goes on rocking.)
+	local was = if body and body.car == car then body.sway else nil
 	dropBody()
 	local originals: { BasePart } = {}
 	for _, d in car:GetDescendants() do
@@ -322,8 +329,28 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 			end
 		end),
 		wheels = rig,
-		sway = Suspension.new(if rig then Wheels.spots(rig) else nil),
+		sway = if was then was else Suspension.new(if rig then Wheels.spots(rig) else nil),
 	}
+	-- Got in by the door: the driver comes in through it once their copy's here, and it's shut after them.
+	CarDoor.ride(copy, car:GetAttribute("Model"))
+	if CarDoor.isOpen() then
+		local driver = copy:FindFirstChild("Driver")
+		if driver then
+			local seat: { [number]: boolean } = {}
+			for i, p in copies do
+				if p:IsDescendantOf(driver) then
+					seat[i] = true
+				end
+			end
+			body.seat = seat
+			if sitting == nil and not sat then
+				sitting, sat = 0, true
+				CarDoor.shut(SIT * 0.8)
+			end
+		else
+			CarDoor.shut(1.2)
+		end
+	end
 	groundRay.FilterDescendantsInstances = { player.Character :: any, copy }
 
 	stale = false
@@ -366,6 +393,7 @@ local function begin()
 	orbit = 0
 	zoom = 1
 	fov = workspace.CurrentCamera.FieldOfView
+	sat, sitting = false, nil
 	pcall(makeBody, root, humanoid, car)
 	if body and math.abs(state.speed) < 3 then
 		Suspension.board(body.sway)
@@ -374,6 +402,11 @@ local function begin()
 	if character then
 		pcall(makeMount, character, root)
 	end
+end
+
+-- The car as it's drawn for its driver, if it is (client/GetIn opens its door before getting out).
+function CarDrive.drawn(): Model?
+	return if body then body.copy else nil
 end
 
 local function finish()
@@ -591,6 +624,21 @@ local function renderStep(dt: number)
 		for i, r in body.rel do
 			cfs[i] = base * r
 		end
+		if sitting then
+			-- In from outside the door, a little high over the sill, down onto the seat. (Driven off
+			-- already: they're in.)
+			sitting = if math.abs(state.speed) > 12 then 1 else math.min(1, sitting + dt / SIT)
+			local left = (1 - sitting) ^ 2
+			if body.seat and left > 0 then
+				local from = CFrame.new(CarDoor.side() * -2.4 * left, math.sin(math.pi * sitting) * 0.35, 0)
+				for i in body.seat do
+					cfs[i] = base * from * body.rel[i]
+				end
+			end
+			if sitting >= 1 then
+				sitting = nil
+			end
+		end
 		if body.wheels then
 			local t = math.clamp(math.abs(state.speed) / CarFeel.TOP, 0, 1)
 			local lock = CarFeel.STEER_SLOW + (CarFeel.STEER_FAST - CarFeel.STEER_SLOW) * t
@@ -792,6 +840,13 @@ function CarDrive.start(isBoosting: () -> boolean, isDrifting: (() -> boolean)?)
 		driftHeld = isDrifting
 	end
 	RunService.PreSimulation:Connect(physicsStep)
+	CarDoor.onShut = function(from: number)
+		-- (The slam rocks the car a little, away from it.)
+		if body then
+			Suspension.jolt(body.sway, 0, from * 5)
+		end
+	end
+	CarDoor.start()
 	RunService:BindToRenderStep("CarDrive", Enum.RenderPriority.Camera.Value + 1, renderStep)
 
 	-- Looking round: right-drag with a mouse, a drag on the right of a phone screen; the wheel zooms.
