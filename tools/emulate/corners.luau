@@ -23,8 +23,16 @@ _G.serverTimeNow = (function()
 	return clock
 end)
 
+pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
+	local rel = cam.CFrame:PointToObjectSpace(p)
+	return Vector3.new(0, 0, 0), rel.Z < 0
+end)
 local emu = Emu.load(place)
 local game = emu.game
+-- (client/Crashes and the player's settings ask who's playing.)
+local me = roblox.Instance.new("Player")
+me.UserId = 1
+game:GetService("Players").LocalPlayer = me
 local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local CityStreets = emu.require(RS.Shared.CityStreets)

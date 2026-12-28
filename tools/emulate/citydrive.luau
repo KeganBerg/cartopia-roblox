@@ -207,7 +207,8 @@ for run = 1, RUNS do
 		Crashes._tick()
 		local eye, me = eyeNow()
 		roads(dt, eye, me, false)
-		city(dt, eye, clock)
+		-- (Someone run over: there are no ragdolls here.)
+		pcall(city, dt, eye, clock)
 	end
 	if not EMPTY then
 		for _ = 1, 600 do

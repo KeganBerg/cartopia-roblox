@@ -43,6 +43,10 @@ end)
 
 local emu = Emu.load(place)
 local game = emu.game
+-- (client/Crashes and the player's settings ask who's playing.)
+local me = roblox.Instance.new("Player")
+me.UserId = 1
+game:GetService("Players").LocalPlayer = me
 local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local CityStreets = emu.require(RS.Shared.CityStreets)
