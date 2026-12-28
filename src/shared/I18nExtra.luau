@@ -716,6 +716,8 @@ return {
 	-- Lines with a number or a name in them, as shared/I18n's pats: { a word in it, pattern, translation }.
 	pats = {
 		es = {
+			-- (Typed names change once a minute: shared/NameWait.)
+			{ "minute", "^One change a minute%. Try again in (%d+)s%.$", "Un cambio por minuto. Intenta de nuevo en {}s." },
 			{ "shops", "^More shops, now %+([%d%.]+)⛽/min$", "Más negocios, ahora +{}⛽/min" },
 			{ "shop", "^Build (%d+) more for %+([%d%.]+)%. Up to (%d+) of the same shop count%.$", "Construye {} más para +{}. Cuentan hasta {} del mismo negocio." },
 			{ "tank", "^Refills your tank and raises the max%. ([%d%.]+)⛽/min at level (%d+)%.$", "Llena tu tanque y sube el máximo. {}⛽/min en el nivel {}." },
@@ -770,6 +772,7 @@ return {
 			{ "gold", "^All four gold times! 💰 ([%d,]+) and 💎 (%d+)$", "¡Los cuatro tiempos de oro! 💰 {} y 💎 {}" },
 		},
 		pt = {
+			{ "minute", "^One change a minute%. Try again in (%d+)s%.$", "Uma mudança por minuto. Tente de novo em {}s." },
 			{ "shops", "^More shops, now %+([%d%.]+)⛽/min$", "Mais negócios, agora +{}⛽/min" },
 			{ "shop", "^Build (%d+) more for %+([%d%.]+)%. Up to (%d+) of the same shop count%.$", "Construa mais {} para +{}. Contam até {} do mesmo negócio." },
 			{ "tank", "^Refills your tank and raises the max%. ([%d%.]+)⛽/min at level (%d+)%.$", "Enche o tanque e aumenta o máximo. {}⛽/min no nível {}." },
