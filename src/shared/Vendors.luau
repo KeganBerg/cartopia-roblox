@@ -67,7 +67,7 @@ local function chassis(put: (Piece, number, number) -> (), y: number, L: number,
 		for k = 0, 2 do
 			put({ n = "CartSpoke", s = "Block", y = y + 1, w = 0.1, h = 1.25, d = 0.1, rx = k * math.pi / 3, ry = HALF_PI, c = frame, m = "Metal" }, -L / 2 + 1.2, t + (if t > 0 then 0.02 else -0.02))
 		end
-		put({ n = "CartLeg", s = "Block", y = y + 0.6, w = 0.22, h = 1.2, d = 0.22, c = frame, m = "Metal" }, L / 2 - 0.6, t * 0.85)
+		put({ n = "CartLeg", s = "Block", y = y + 0.6, w = 0.22, h = 1.2, d = 0.22, c = frame, m = "Metal", lod = "near" }, L / 2 - 0.6, t * 0.85)
 		put({ n = "CartFoot", s = "Block", y = y + 0.05, w = 0.5, h = 0.1, d = 0.5, c = DARK, m = "Metal" }, L / 2 - 0.6, t * 0.85)
 	end
 	-- The axle under the body.
@@ -84,7 +84,7 @@ end
 -- round its rim and a ball on top. (a, t): where the pole stands; r: the canopy's radius.
 local function umbrella(put: (Piece, number, number) -> (), y: number, a: number, t: number, r: number, c1: string, c2: string, winter: boolean)
 	local top = y + 8.6
-	put({ n = "CartUmbrellaPole", s = "Cylinder", y = (y + 3.5 + top) / 2, w = top - y - 3.5, h = 0.2, d = 0.2, rz = HALF_PI, c = "#d9dde1", m = "Metal" }, a, t)
+	put({ n = "CartUmbrellaPole", s = "Cylinder", y = (y + 3.5 + top) / 2, w = top - y - 3.5, h = 0.2, d = 0.2, rz = HALF_PI, c = "#d9dde1", m = "Metal", lod = "near" }, a, t)
 	put({ n = "CartUmbrellaTier", s = "Cylinder", y = top, w = 0.22, h = r * 2, d = r * 2, rz = HALF_PI, c = c1, m = "Fabric", lod = "near" }, a, t)
 	put({ n = "CartUmbrellaTier", s = "Cylinder", y = top + 0.24, w = 0.26, h = r * 1.45, d = r * 1.45, rz = HALF_PI, c = c2, m = "Fabric" }, a, t)
 	put({ n = "CartUmbrellaTier", s = "Cylinder", y = top + 0.5, w = 0.26, h = r * 0.85, d = r * 0.85, rz = HALF_PI, c = c1, m = "Fabric" }, a, t)
@@ -258,7 +258,7 @@ local function dumpling(put: (Piece, number, number) -> (), y: number, winter: b
 	end
 	put({ n = "Wok", s = "Egg", y = y + 3.65, w = 1.4, h = 0.5, d = 1.4, c = "#2b2b2b", m = "Metal" }, 1.4, 0)
 	-- A pole at the back corner with an arm and a red lantern on it.
-	put({ n = "LanternPole", s = "Cylinder", y = y + 5.6, w = 4.2, h = 0.14, d = 0.14, rz = HALF_PI, c = "#d4a53a", m = "Metal" }, -L / 2 + 0.2, D / 2 - 0.2)
+	put({ n = "LanternPole", s = "Cylinder", y = y + 5.6, w = 4.2, h = 0.14, d = 0.14, rz = HALF_PI, c = "#d4a53a", m = "Metal", lod = "near" }, -L / 2 + 0.2, D / 2 - 0.2)
 	put({ n = "LanternArm", s = "Cylinder", y = y + 7.6, w = 1.4, h = 0.12, d = 0.12, c = "#d4a53a", m = "Metal" }, -L / 2 + 0.85, D / 2 - 0.2)
 	put({ n = "CartLantern", s = "Egg", y = y + 6.7, w = 1.1, h = 1.3, d = 1.1, c = "#d32f2f", m = "SmoothPlastic", lamp = "#ff6a4a", lod = "near" }, -L / 2 + 1.4, D / 2 - 0.2)
 	put({ n = "CartLanternCap", s = "Cylinder", y = y + 7.38, w = 0.14, h = 0.55, d = 0.55, rz = HALF_PI, c = "#d4a53a", m = "Metal" }, -L / 2 + 1.4, D / 2 - 0.2)

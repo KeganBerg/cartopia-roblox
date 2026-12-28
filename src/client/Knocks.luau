@@ -28,7 +28,7 @@ local Knocks = {}
 local GRAVITY = 90
 local BOUNCE = 0.32 -- of its falling speed kept each time it lands
 local GRIP = 4.5 -- how fast it stops sliding on the ground (a second)
-local SETTLE = 5 -- radians a second it topples on to its nearest side once it's down
+local TOPPLE = 11 -- how fast it topples over on to its side once it's down (radians a second, each second)
 local LIE = 2.2 -- seconds it lies there...
 local FADE = 0.5 -- ...and fades over
 local MOST = 24 -- knocked over at once; past it the oldest go back early
@@ -36,6 +36,9 @@ local BACK_FAR, BACK_NEAR = 320, 110 -- it's back once the camera's this far off
 local BACK_AFTER = 45 -- ...and this many seconds have gone by
 
 type Piece = { inst: Instance, parent: Instance, parts: { BasePart }, at: { CFrame }, solid: { boolean }, query: { boolean } }
+-- One part of it, from the box's middle: round things (balls, and meshes, whose corners are empty)
+-- reach as an egg does, a cylinder as one lying along its X.
+type Lump = { at: CFrame, half: Vector3, kind: "box" | "egg" | "tube" }
 type Down = {
 	id: string,
 	pieces: { Piece },
@@ -43,6 +46,10 @@ type Down = {
 	list: { BasePart }, -- every part...
 	rel: { CFrame }, -- ...from the box's middle
 	half: Vector3, -- the box
+	shape: { Lump }, -- its parts, for how it lies
+	sides: { Vector3 }, -- the ways it can come to rest: each is what's up then, in its own frame
+	lie: Vector3?, -- the one it's going over to
+	tip: number, -- how fast it's toppling
 	home: Vector3,
 	floor: number,
 	pos: Vector3,
@@ -180,6 +187,72 @@ local function rays(): RaycastParams
 	return ray :: RaycastParams
 end
 
+-- How far one part of it reaches in a direction (a unit vector in its own frame).
+local function reaches(l: Lump, way: Vector3): number
+	local x, y, z = l.at.XVector:Dot(way) * l.half.X, l.at.YVector:Dot(way) * l.half.Y, l.at.ZVector:Dot(way) * l.half.Z
+	local far = l.at.Position:Dot(way)
+	if l.kind == "egg" then
+		return far + math.sqrt(x * x + y * y + z * z)
+	elseif l.kind == "tube" then
+		return far + math.abs(x) + math.sqrt(y * y + z * z)
+	end
+	return far + math.abs(x) + math.abs(y) + math.abs(z)
+end
+
+-- What it looks like, and the ways it can come to rest: on any side but standing as it stood
+-- (knocked over, it's over) or up on end. Something wide at the top and narrow at the foot, a tree
+-- or a lamp, lies aslant: its foot on the ground and its head propping it up.
+local function shapeOf(d: Down)
+	-- (A model's fitted shape, shared/PropHits, knows its foot better than its meshes' boxes: a
+	-- tree's leaves and trunk share theirs.)
+	local fitted: { [Lump]: boolean } = {}
+	for i, q in d.list do
+		local egg = q:IsA("MeshPart") or (q:IsA("Part") and q.Shape == Enum.PartType.Ball)
+		local tube = q:IsA("Part") and q.Shape == Enum.PartType.Cylinder
+		local l: Lump = { at = d.rel[i], half = q.Size / 2, kind = if egg then "egg" elseif tube then "tube" else "box" }
+		table.insert(d.shape, l)
+		if q.Name == "Hit" then
+			fitted[l] = true
+		end
+	end
+	local h = d.half
+	local long = math.max(h.X, h.Y, h.Z)
+	local up = Vector3.yAxis
+	for _, a in { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis } do
+		if math.abs(h:Dot(a)) >= long - 1e-3 and long > math.min(h.X, h.Y, h.Z) * 1.3 then
+			continue -- on end
+		end
+		for _, s in { 1, -1 } do
+			local n = a * s
+			if a == up then
+				-- (Low, flat things only: on their feet again or upside down.)
+				if h.Y < math.min(h.X, h.Z) * 0.45 then
+					table.insert(d.sides, n)
+				end
+				continue
+			end
+			-- Lying with n up, what's underneath: the lowest of its foot's end and of its head.
+			local foot, head, footY, headY = -math.huge, -math.huge, -h.Y, h.Y
+			for _, l in d.shape do
+				local down, bottom = reaches(l, -n), -reaches(l, -up)
+				if bottom < -h.Y * 0.7 and (fitted[l] or next(fitted) == nil) and down > foot then
+					foot, footY = down, bottom
+				elseif l.at.Position.Y >= 0 and down > head then
+					head, headY = down, l.at.Position.Y
+				end
+			end
+			if foot > -math.huge and head > -math.huge then
+				local slope = math.clamp((head - foot) / math.max(headY - footY, 0.5), -0.6, 0.6)
+				n = (n + up * slope).Unit
+			end
+			table.insert(d.sides, n)
+		end
+	end
+	if #d.sides == 0 then
+		d.sides = { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
+	end
+end
+
 local function start(id: string, struck: BasePart, v: Vector3)
 	if count >= MOST then
 		local oldest: Down? = nil
@@ -199,6 +272,10 @@ local function start(id: string, struck: BasePart, v: Vector3)
 		list = {},
 		rel = {},
 		half = Vector3.one,
+		shape = {},
+		sides = {},
+		lie = nil,
+		tip = 1,
 		home = struck.CFrame.Position,
 		floor = 0,
 		pos = struck.CFrame.Position,
@@ -237,6 +314,7 @@ local function start(id: string, struck: BasePart, v: Vector3)
 	for i, q in d.list do
 		d.rel[i] = mid:ToObjectSpace(q.CFrame)
 	end
+	shapeOf(d)
 	-- Off ahead of the car, up a little and out to the side it was caught on, turning over as it
 	-- goes: a small thing spins, a lamp or a tree goes over slowly.
 	local speed = v.Magnitude
@@ -279,8 +357,12 @@ end
 
 -- How far its lowest corner is below its middle, turned as it is.
 local function reach(d: Down): number
-	local r = d.rot
-	return math.abs(r.XVector.Y) * d.half.X + math.abs(r.YVector.Y) * d.half.Y + math.abs(r.ZVector.Y) * d.half.Z
+	local down = d.rot:VectorToObjectSpace(-Vector3.yAxis)
+	local far = -math.huge
+	for _, l in d.shape do
+		far = math.max(far, reaches(l, down))
+	end
+	return far
 end
 
 local parts: { BasePart } = {}
@@ -301,21 +383,30 @@ local function move(d: Down, dt: number)
 		if d.v.Y < -8 then
 			d.v = Vector3.new(d.v.X * 0.7, -d.v.Y * BOUNCE, d.v.Z * 0.7)
 			d.w *= 0.6
+			d.lie, d.tip = nil, 1
 		else
 			-- Down: sliding to a stop, and over on to its nearest side.
 			local keep = math.exp(-GRIP * dt)
 			d.v = Vector3.new(d.v.X * keep, 0, d.v.Z * keep)
 			d.w *= math.exp(-10 * dt)
-			local best, axis = -1, Vector3.yAxis
-			for _, a in { r.XVector, r.YVector, r.ZVector } do
-				if math.abs(a.Y) > best then
-					best, axis = math.abs(a.Y), if a.Y < 0 then -a else a
+			-- (Whichever side it's leaning to: a post hit square goes over the way it was hit.)
+			local lie = d.lie
+			if not lie then
+				local best = -math.huge
+				for _, n in d.sides do
+					local y = r:VectorToWorldSpace(n).Y
+					if y > best then
+						best, lie = y, n
+					end
 				end
+				d.lie = lie
 			end
+			local axis = r:VectorToWorldSpace(lie or Vector3.yAxis)
 			local off = math.acos(math.clamp(axis.Y, -1, 1))
 			local about = axis:Cross(Vector3.yAxis)
 			if off > 0.01 and about.Magnitude > 1e-4 then
-				d.rot = CFrame.fromAxisAngle(about.Unit, math.min(off, SETTLE * dt)) * d.rot
+				d.rot = CFrame.fromAxisAngle(about.Unit, math.min(off, d.tip * dt)) * d.rot
+				d.tip += TOPPLE * dt
 				d.pos = Vector3.new(d.pos.X, floor + reach(d), d.pos.Z)
 			elseif Vector3.new(d.v.X, 0, d.v.Z).Magnitude < 1 then
 				d.state = "lying"
@@ -385,5 +476,6 @@ RunService.Heartbeat:Connect(Knocks._step)
 
 -- For the emulator.
 Knocks._downs = downs
+Knocks._reach = reach
 
 return Knocks

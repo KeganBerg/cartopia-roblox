@@ -26,12 +26,13 @@ local TOP = 60
 local function rootNow()
 	return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 end
--- A stall on a block's +v or -v side (a street running along u), its middle in the city's frame.
+-- A stall on a block's +v or -v side (a street running along u) well inside the city, its middle
+-- in the city's frame.
 local cart = nil
 for _, s in Metro.spots("winter") do
 	local su, sv = Metro.toCity(s.x, s.z)
 	for _, p in s.pieces do
-		if not cart and p.knock and string.match(p.knock, "^cart|[^,]+,[^,]+,[12],") and math.abs(p.u) < 90 then
+		if not cart and p.knock and string.match(p.knock, "^cart|13,[^,]+,[12],") then
 			cart = { u = su + p.u, v = sv + p.v, id = p.knock }
 		end
 	end
@@ -114,13 +115,13 @@ local function begin(kind)
 	-- (The street's middle is 20 studs out from the row: the near lane's 14.)
 	local side = if string.match(cart.id, "^cart|[^,]+,[^,]+,1,") then -1 else 1
 	if kind == "cart" then
-		drive(me, cart.u - 130, cart.u + 60, mid)
+		drive(me, cart.u - 110, cart.u + 60, mid)
 	elseif kind == "row" then
-		drive(me, cart.u - 300, cart.u + 300, mid)
+		drive(me, cart.u - 110, cart.u + 420, mid)
 	elseif kind == "road" then
 		drive(me, cart.u - 700, cart.u + 700, mid + side * 14)
 	elseif kind == "back" then
-		local x, z = Metro.toWorld(cart.u + 1100, mid + side * 14)
+		local x, z = Metro.toWorld(cart.u + 380, mid + side * 14)
 		put:InvokeServer(CFrame.new(x, Metro.Y + 4, z), true)
 		task.wait(4)
 		print("KN far off, still down:", count(Knocks._downs))

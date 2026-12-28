@@ -26,7 +26,7 @@ local CLUE_ROOM = 7 -- no sitting this close to one of 1955's clues
 local MOST_LOW = 2 -- ... on phones and low graphics
 
 type Who = { fig: any, base: CFrame, role: string, sit: boolean, phase: number, shown: boolean, stall: string?, clear: CFrame?, out: number }
-type Group = { model: Instance, people: { Who }, at: Vector3 }
+type Group = { model: Instance, people: { Who }, at: Vector3, reach: number }
 
 local groups: { Group } = {}
 
@@ -183,7 +183,12 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 		})
 	end
 	if #people > 0 then
-		table.insert(groups, { model = model, people = people, at = frame.Position })
+		-- (A city block's sellers and road workers stand out at its kerbs, far from its middle.)
+		local reach = 0
+		for _, w in people do
+			reach = math.max(reach, (w.base.Position - frame.Position).Magnitude)
+		end
+		table.insert(groups, { model = model, people = people, at = frame.Position, reach = reach })
 	end
 	-- The seats nobody's in are yours: E to sit, jump to get up.
 	-- (Not the stools at one of 1955's clues, whose own button must be the one that shows: shared/PastPlaces.)
@@ -329,7 +334,7 @@ function InsidePeople.start()
 				table.remove(groups, gi)
 				continue
 			end
-			local near = (g.at - eye).Magnitude < NEAR + 40
+			local near = (g.at - eye).Magnitude < NEAR + 40 + g.reach
 			local away = InsidePeople.away[g.model] == true
 			for _, w in g.people do
 				if near and not (away and not w.sit) and (w.base.Position - eye).Magnitude < NEAR then

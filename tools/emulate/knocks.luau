@@ -213,6 +213,7 @@ local function against(): string
 	return table.concat(names, "/")
 end
 local hit, order = {}, {}
+local rested = {}
 local t, lost, wrote = 0, 0, false
 local low = 0
 local function look()
@@ -223,7 +224,7 @@ local function look()
 		end
 		if k.state ~= "gone" then
 			local r = k.rot
-			local under = math.abs(r.XVector.Y) * k.half.X + math.abs(r.YVector.Y) * k.half.Y + math.abs(r.ZVector.Y) * k.half.Z
+			local under = Knocks._reach(k)
 			local sunk = k.floor - (k.pos.Y - under)
 			low = math.max(low, sunk)
 			if sunk > 0.05 then
@@ -231,6 +232,18 @@ local function look()
 			end
 			if k.state == "lying" and sunk < -0.6 then
 				problem(`{id} lies {string.format("%.2f", -sunk)} studs off the ground`)
+			end
+			if k.state == "lying" and not rested[id] then
+				rested[id] = true
+				-- (Nothing's left standing as it stood, nor up on end.)
+				local up, h = math.deg(math.asin(math.clamp(r.YVector.Y, -1, 1))), k.half
+				local flat = h.Y < math.min(h.X, h.Z) * 0.45
+				if up > 45 and not flat then
+					problem(`{id} came to rest standing up`)
+				end
+				if process.env.TRACE then
+					print(`  {id}: {string.format("%.0f x %.0f x %.0f", h.X * 2, h.Y * 2, h.Z * 2)}, its top {math.floor(up)} deg up, {math.floor((k.pos - k.home).Magnitude)} studs away, {string.format("%.1f", k.age)} s`)
+				end
 			end
 			if k.pos.X ~= k.pos.X or (k.pos - k.home).Magnitude > 150 then
 				problem(`{id} flew off {math.floor((k.pos - k.home).Magnitude)} studs`)
@@ -321,7 +334,7 @@ while (car - Vector3.new(sx, 0, sz)):Dot(dir) < (to - from) and t < 30 do
 		end
 		box(CFrame.new(car + Vector3.new(0, 2.2, 0)) * yaw, Vector3.new(6.4, 2.6, 16), "d3322c")
 		box(CFrame.new(car + Vector3.new(0, 4.2, 0) - dir) * yaw, Vector3.new(5.4, 1.8, 8), "22262c")
-		local e, a = car - dir * 30 + Vector3.new(0, 13, 0) + dir:Cross(Vector3.yAxis) * tonumber(process.env.OFF or "-9"), car + dir * 26
+		local e, a = car - dir * tonumber(process.env.BEHIND or "30") + Vector3.new(0, 13, 0) + dir:Cross(Vector3.yAxis) * tonumber(process.env.OFF or "-9"), car + dir * tonumber(process.env.AHEAD or "26")
 		fs.writeFile(OUT, serde.encode("json", { parts = parts, camera = { from = { e.X, e.Y, e.Z }, at = { a.X, a.Y, a.Z }, fov = 60, far = 6000 } }))
 		print(`wrote {#parts} parts to {OUT} at {string.format("%.1f", t)} s`)
 	end
