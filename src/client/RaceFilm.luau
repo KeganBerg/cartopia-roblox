@@ -9,8 +9,9 @@
 -- and stops with the page. A drive is worked out once and kept; a set is kept while the menu's open
 -- (RaceFilm.park before a page is cleared away).
 --
--- A phone, or a slow computer, plays one card at a time, a shot each, and holds the others still in
--- the middle of theirs. With Reduced Motion they're all stills.
+-- A phone plays one card at a time, a shot each, and holds the others still in the middle of theirs.
+-- So does a computer the films themselves slow down (three first, then one), until it has had some
+-- good seconds. With Reduced Motion they're all stills.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -505,9 +506,45 @@ function RaceFilm.show(s: Scene, t: number, o: Options): (CFrame, number)
 end
 
 local views: { View } = {}
+local busy = false -- a set's being built
 local running: RBXScriptConnection? = nil
-local turn, turnLeft = 1, 0 -- whose go it is, one at a time, and for how long
-local slow, onlyOne = 0, false
+local turn, turnLeft = 1, 0 -- whose go it is when they don't all play, and for how long
+local TURN = 2.75
+-- How many play at once, by how the frames come. A computer that's slow with no films on (a busy town
+-- behind the menu) isn't slow because of them: `usual` is its pace without, and only frames well
+-- behind that count. After WAIT good seconds it tries more again, waiting longer each time it has to
+-- go back.
+local ALL = 99
+local STEPS = { ALL, 3, 1 }
+local level = 1
+local usual, pace = 1 / 60, 1 / 60
+local slow, good, wait = 0, 0, 12
+
+local function keepUp(dt: number)
+	pace += (math.min(dt, 0.1) - pace) * math.min(1, dt / 0.7)
+	if pace > math.max(0.0235, usual * 1.35) then
+		slow += dt
+		good = 0
+		if slow > 3 and level < #STEPS then
+			level += 1
+			slow = 0
+		end
+	else
+		slow = math.max(0, slow - dt)
+		good += dt
+		if level > 1 and good > wait then
+			level -= 1
+			good = 0
+			wait = math.min(wait * 2, 120)
+		end
+	end
+end
+-- How frames come while no film's on, a light watch kept all the time.
+RunService.RenderStepped:Connect(function(dt)
+	if not running and dt < 0.2 then
+		usual += (dt - usual) * math.min(1, dt / 3)
+	end
+end)
 
 local function draw(v: View, dt: number)
 	local s = v.scene :: Scene
@@ -536,35 +573,33 @@ local function step(dt: number)
 		end
 		return
 	end
-	-- (Under 40 frames a second for three seconds of films: from then on, one at a time.)
-	slow = math.clamp(slow + (if dt > 0.025 then dt else -dt), 0, 4)
-	if slow > 3 then
-		onlyOne = true
+	-- (Not while the sets are still being built.)
+	if not busy then
+		keepUp(dt)
 	end
 	-- (A stall holds the film rather than skipping it on.)
 	local by = math.min(dt, 0.05)
-	if not onlyOne and not Detail.low() then
-		for _, v in views do
-			if shown(v) then
-				draw(v, by)
-			end
+	local most = RaceFilm.force or if Detail.low() then 1 else STEPS[level]
+	if most < #views then
+		turnLeft -= by
+		if turnLeft <= 0 then
+			turn += most
+			turnLeft = TURN
 		end
-		return
 	end
-	turnLeft -= by
-	if turnLeft <= 0 or not views[turn] or not shown(views[turn]) then
-		for _ = 1, #views do
-			turn = turn % #views + 1
-			if shown(views[turn]) then
-				break
-			end
+	local on = 0
+	for k = 0, #views - 1 do
+		local v = views[(turn + k - 1) % #views + 1]
+		if on < most and shown(v) then
+			on += 1
+			draw(v, by)
 		end
-		turnLeft = 2.75
 	end
-	local v = views[turn]
-	if v and shown(v) then
-		draw(v, by)
-	end
+end
+-- For the Studio check: how many may play at once now, and the pace it goes by; `force` sets how many.
+RaceFilm.force = nil :: number?
+function RaceFilm.pace(): (number, number, number)
+	return if Detail.low() then 1 else STEPS[level], pace, usual
 end
 
 -- Takes the sets off a page about to be cleared, so the next one needn't build them again.
@@ -587,7 +622,6 @@ function RaceFilm.drop()
 	end
 end
 
-local busy = false
 -- A film in `parent`, from its top left corner. It shows nothing (the sky neither) until it's ready.
 function RaceFilm.put(parent: GuiObject, id: string, o: Options): Frame
 	local frame = Instance.new("Frame")

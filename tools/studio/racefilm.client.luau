@@ -1,8 +1,8 @@
 --!nocheck
 -- The Race menu films' Studio check, on the player's screen (built by racefilmbuild.py). It runs by
 -- itself once the town's up, and prints RACEFILM lines, "RACEFILM done" last:
---   how long each card's film took to come, how many parts it has, and how evenly frames come with
---   the menu shut, open (all six playing) and as a phone plays it (one at a time).
+--   how long each card's film took to come, how many parts it has, what each slow frame was, and how
+--   evenly frames come with the menu shut and with six, three, one and none of the films playing.
 -- Then the menu stays open. Player attributes: RfHold = seconds holds every film there (nil lets
 -- them run), RfVenue = "desert" shows RACE NOW and THIS WEEK there, RfAgain = anything runs it again.
 local RunService = game:GetService("RunService")
@@ -26,10 +26,14 @@ local RaceFilm = require(Client:WaitForChild("RaceFilm"))
 local Hud = require(Client:WaitForChild("Hud"))
 
 local show, put = RaceFilm.show, RaceFilm.put
+local bare = false
 function RaceFilm.show(s, t, o)
 	return show(s, player:GetAttribute("RfHold") or t, o)
 end
 function RaceFilm.put(parent, id, o)
+	if bare then
+		return
+	end
 	local v = player:GetAttribute("RfVenue")
 	if v and (id == "next" or id == "week") then
 		o.venue = v
@@ -75,9 +79,15 @@ local function open(what)
 		print("RACEFILM couldn't open: " .. tostring(err))
 		return
 	end
-	local n = 0
-	while n < 6 and os.clock() - t0 < 45 do
-		worst = math.max(worst, RunService.RenderStepped:Wait())
+	local n, when = 0, 0
+	while n < 6 and os.clock() - t0 < (if bare then 4 else 45) do
+		local dt = RunService.RenderStepped:Wait()
+		if dt > worst then
+			worst, when = dt, os.clock() - t0
+		end
+		if dt > 0.09 then
+			print(string.format("RACEFILM %s: a %.0f ms frame at %.2f s", what, dt * 1000, os.clock() - t0))
+		end
 		for _, v in films() do
 			local id = v:GetAttribute("Film")
 			local w = v:FindFirstChildOfClass("WorldModel")
@@ -92,23 +102,27 @@ local function open(what)
 			end
 		end
 	end
-	print(string.format("RACEFILM %s: %d of 6 in, worst frame while building %.0f ms", what, n, worst * 1000))
+	print(string.format("RACEFILM %s: %d of 6 in, worst frame while building %.0f ms at %.2f s", what, n, worst * 1000, when))
 end
 local function run()
 	clear()
 	pcall(Hud.close)
 	task.wait(2)
-	measure("menu shut", 8)
+	measure("menu shut", 5)
+	-- (The menu with no films at all first: what of the opening hitch is its own.)
+	bare = true
+	open("bare")
+	bare = false
 	open("laptop")
-	task.wait(2)
-	measure("all six playing", 14)
-	open("again")
-	workspace:SetAttribute("DetailTest", "phone")
-	open("phone")
-	task.wait(2)
-	measure("one at a time", 10)
-	workspace:SetAttribute("DetailTest", nil)
-	open("last")
+	task.wait(1)
+	for _, n in { 6, 0, 3, 1, 6, 0 } do
+		RaceFilm.force = n
+		task.wait(0.5)
+		measure(n .. " of 6 playing", 6)
+	end
+	RaceFilm.force = nil
+	measure("left to itself", 12)
+	print(string.format("RACEFILM plays %d at once, pace %.1f ms, usual %.1f ms", (RaceFilm.pace()), select(2, RaceFilm.pace()) * 1000, select(3, RaceFilm.pace()) * 1000))
 	print("RACEFILM done")
 end
 player:GetAttributeChangedSignal("RfAgain"):Connect(run)
