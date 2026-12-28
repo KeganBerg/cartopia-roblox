@@ -42,9 +42,9 @@ local Blackgull = {}
 
 type P3 = { number }
 
--- Closed until the whole prison is finished (Kegan's rule: nothing half-baked): while false the cliffs
--- stand as they always have, and nothing of it is built, named or hinted at.
-Blackgull.OPEN = false
+-- Open since 2026-12-28. While false the cliffs stand as they always have, and nothing of it is built,
+-- named or hinted at.
+Blackgull.OPEN = true
 
 Blackgull.X, Blackgull.Z = -920, -9900 -- the island's middle
 Blackgull.TOP = 40 -- the island's flat top
