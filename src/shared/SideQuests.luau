@@ -2429,6 +2429,18 @@ end
 -- A secret that carries on from another (the Catacombs' deeper levels, the Sky Climb: its first step
 -- needs the other done) counts as under way once that one's done. Returns x, z, r or nil.
 SideQuests.SEARCH_R = 450
+-- The middle of a circle r across round (x, z), set off from it (the same way every time for a name
+-- and a number), so the spot's somewhere inside but never in the middle.
+function SideQuests.around(name: string, n: number, x: number, z: number, r: number): (number, number)
+	local h = 0
+	for i = 1, #name do
+		h = (h * 31 + string.byte(name, i)) % 100003
+	end
+	h = (h + n * 7919) % 100003
+	local a = (h % 360) / 180 * math.pi
+	local d = r * (0.2 + (h // 360) % 100 / 100 * 0.35)
+	return x + math.cos(a) * d, z + math.sin(a) * d
+end
 function SideQuests.searchArea(q: Quest, step: number, progress: { [string]: number }?): (number?, number?, number?)
 	if not q.secret or step >= SideQuests.DONE then
 		return nil
@@ -2445,14 +2457,8 @@ function SideQuests.searchArea(q: Quest, step: number, progress: { [string]: num
 	if not x or not z then
 		return nil
 	end
-	local h = 0
-	for i = 1, #q.id do
-		h = (h * 31 + string.byte(q.id, i)) % 100003
-	end
-	h = (h + step * 7919) % 100003
-	local a = (h % 360) / 180 * math.pi
-	local d = SideQuests.SEARCH_R * (0.2 + (h // 360) % 100 / 100 * 0.35)
-	return x + math.cos(a) * d, z + math.sin(a) * d, SideQuests.SEARCH_R
+	local cx, cz = SideQuests.around(q.id, step, x, z, SideQuests.SEARCH_R)
+	return cx, cz, SideQuests.SEARCH_R
 end
 
 return SideQuests

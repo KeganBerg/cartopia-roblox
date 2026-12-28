@@ -167,7 +167,11 @@ end
 -- The roads as lines of pixels: Landscape's (the loops, the roads out, Highvale's streets and the
 -- camps' tracks are drawn by the ground's own colours), each { width studs, points }.
 local roads = {}
-for _, road in Landscape.ROADS do
+-- (And the two ways out: the Sundown Gap's road and Whitepine Pass.)
+local lines = table.clone(Landscape.ROADS)
+table.insert(lines, Landscape.SUNDOWN_ROAD)
+table.insert(lines, Landscape.WHITEPINE_ROAD)
+for _, road in lines do
 	local pts = {}
 	for _, p in road do
 		local px, py = pix(p[1], p[2])
