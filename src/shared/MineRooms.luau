@@ -81,6 +81,15 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 	local opt: { [string]: any } = o or {}
 	local points = Kit.points(g, 5)
 	local mouths = {}
+	-- (Two posts under a little deck beside the rails, down into the Sump's water: it seemed to float on
+	-- it. Elsewhere they'd come down on the lines below, or it's on the ground.)
+	local function legs(list: Out, u: number, y: number, v: number, low: number)
+		if id == "sump" then
+			for _, a in { -1, 1 } do
+				post(list, "DeckLeg", u + a * 1.2, low, v + a * 0.8, y - 0.3 - low, 0.7, Kit.WOOD2, "Wood", { lod = "near" })
+			end
+		end
+	end
 	for i, name in g.order do
 		local e = g.edges[name]
 		local lay: any = { ground = ground, points = points, seed = look.seed * 100 + i, rust = e.quiet, bents = opt.bents }
@@ -118,6 +127,7 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 				Kit.lampPost(out, u, y, v, yaw + (if a > 0 then 0 else math.pi), Kit.LIGHT, 1.4)
 				local bu, by, bv = beside(e, q.s, a * 5.8, -0.7)
 				box(out, "LampDeck", "Block", bu, by, bv, 5, 0.8, 4, Kit.WOOD2, "WoodPlanks", { lod = "near", ry = yaw })
+				legs(out, bu, by, bv, ground(bu, bv))
 			elseif q.k == "vein" then
 				local s = (q.s + q.e) / 2
 				local a = side(points, e, s, 10)
@@ -137,6 +147,7 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 			local a = side(points, e, e.len - 16, 7)
 			local u, y, v, yaw = beside(e, e.len - 16, a * 5.2, 0)
 			box(out, "StandDeck", "Block", u, y - 0.7, v, 4.4, 0.8, 4, Kit.WOOD2, "WoodPlanks", { lod = "near", ry = yaw })
+			legs(out, u, y - 0.7, v, ground(u, v))
 			Kit.stand(out, u, y + 1, v, yaw)
 		elseif e.stop == "dead" then
 			-- The heading's end: a buffer of sleepers, the page by its lantern, the rock face behind.
@@ -147,16 +158,16 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 			box(list, "HeadingFloor", "Block", 0, -0.7, -5, 22, 1.4, 18, Kit.shade(look.rock[1], 0.85), "Slate", { lod = "both" })
 			for k = 0, 6 do
 				local q = look.seed * 60 + k
-				Kit.boulder(list, -12 + k * 4 + hash(q, 1) * 2, 4 + 3 * hash(q, 2) - math.abs(k - 3) * 0.6, -13 - hash(q, 3) * 2, 7 + 3 * hash(q, 4), look.rock[k % #look.rock + 1], q)
+				Kit.boulder(list, -12 + k * 4 + hash(q, 1) * 2, 4 + 3 * hash(q, 2) - math.abs(k - 3) * 0.6, -17.5 - hash(q, 3) * 2, 7 + 3 * hash(q, 4), look.rock[k % #look.rock + 1], q)
 			end
 			for _, a in { -1, 1 } do
-				Kit.boulder(list, a * 11, 2, -4, 5, look.rock[2], look.seed * 70 + a)
+				Kit.boulder(list, a * 13.6, 2, -4, 5, look.rock[2], look.seed * 70 + a)
 			end
 			Kit.timber(list, 0, 0, -6.5, 0, 6.6, 12.5)
 			for k = 0, 2 do
 				box(list, "BufferTie", "Block", 0, 0.7 + k * 1.05, -1 + (k % 2) * 0.3, 6.6, 1, 1.3, if k == 1 then Kit.WOOD else Kit.WOOD2, "Wood", { lod = "near", ry = (k - 1) * 0.06 })
 			end
-			Kit.page(list, 1.2, 0, -5.4, 0, { range = 40, brightness = 1.6, colour = Kit.FLAME })
+			Kit.page(list, 1.2, 0, -5.4, 0, { range = 30, brightness = 1.6, colour = Kit.FLAME })
 			Kit.pick(list, -4.6, 0, -4.8, 0.2)
 			Kit.place(out, list, u, y, v, yaw)
 			-- Her chalk bird, on a board by the switch that leads here.
@@ -170,6 +181,7 @@ local function lines(out: Out, id: string, ground: (number, number) -> number, o
 				Kit.chalk(mark, 0, 6, 0.76, 0, 1.35)
 				box(mark, "ChalkDeck", "Block", -a * 1.4, -0.7, 0, 5, 0.8, 3.4, Kit.WOOD2, "WoodPlanks", { lod = "near" })
 				Kit.place(out, mark, bu, by, bv, byaw)
+				legs(out, bu, by - 0.7, bv, ground(bu, bv))
 			end
 		end
 	end
