@@ -180,8 +180,9 @@ function Escape.bay(i: number, lit: boolean): Out
 		p.rz = -e * PI / 4
 		rod(out, "RisePipe", { e * (H - 0.7), 11.6, -L / 2 }, { e * (H - 0.7), 11.6, L / 2 }, 0.7, F.VERDIGRIS, "Metal", { lod = "both" })
 		box(out, "RiseClip", "Block", e * (H - 0.5), 11.6, 0, 1, 1.1, 0.5, F.BRASS_DARK, "Metal", { lod = "near" })
-		-- (Arrows along the wall: this way up.)
-		if i % 2 == 0 then
+		-- (Arrows along the wall: this way up. Round a bend only on the outside, the wall you're
+		-- looking at: the inside's would seem to point back across the road.)
+		if i % 2 == 0 and not (bent and e == (if s < LEG * 2 then 1 else -1)) then
 			for q = -1, 1, 2 do
 				local c = box(out, "RiseArrow", "Block", e * (H - 0.24), 8.4 + q * 0.62, 0, 0.12, 0.5, 2.2, if lit then "#ffe9a8" else "#ffb03a", "Neon", { lod = "both" })
 				c.rx = -q * 0.62
