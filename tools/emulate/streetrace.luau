@@ -214,6 +214,9 @@ local id = TrialRoutes.LIST[1].id
 local stem = string.gsub(out, "%.json$", "")
 CTrials._event({ op = "wait", route = id, have = 1, need = 2 })
 fs.writeFile(`{stem}-wait-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+-- Alone in the box: how long till the solo run.
+CTrials._event({ op = "wait", route = id, have = 1, need = 2, soloAt = clock + TrialRoutes.LIST[1].solo })
+fs.writeFile(`{stem}-solowait-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 local pts = {}
 for _, c in t.points[id] do
 	table.insert(pts, { c.x, c.y or 0, c.z, c.dx, c.dz })
@@ -228,6 +231,11 @@ CTrials._event(Trials.raceDone({
 	all = { { name = "Kbergy", ms = 21230, place = 1 }, { name = "Player1", ms = 22480, place = 2, me = true }, { name = "Speedy", ms = 22870, place = 3 } },
 }, { place = 1, of = 2, rows = { { name = "Player1", ms = 22480, place = 1, me = true } } }))
 fs.writeFile(`{stem}-card-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+CTrials._event(Trials.raceDone({
+	op = "done", route = id, ms = 22480, best = 22480, pb = true, first = false, place = 2,
+	all = { { name = "Kbergy", ms = 21230, place = 1 }, { name = "Player1", ms = 22480, place = 2, me = true }, { name = "Speedy", ms = 22870, place = 3 } },
+}, { place = 1, of = 1, rows = { { name = "Player1", ms = 22480, place = 1, me = true } } }))
+fs.writeFile(`{stem}-solocard-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 
 for _, p in problems do
 	print("  PROBLEM " .. p)
