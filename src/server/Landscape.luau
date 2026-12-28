@@ -530,7 +530,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 						-- foot kept a darker stone, along a zigzag line, Studio 2026-12-26.)
 						local cx, cz = x0 + (u - 1) * V + V / 2, z0 + (v - 1) * V + V / 2
 						local m2 = math.max(math.abs(cx), math.abs(cz))
-						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 and not (lost and valleyAt(cx, cz)) then
+						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 and not (lost and valleyAt(cx, cz)) and not from and not (lo < (beside[(u - 1) * CHUNK + v] or -math.huge)) then
+							-- (Not under or beside a bored tunnel: its cliff's snow lay all up the inside of
+							-- Blackgull's, Studio 2026-12-28.)
 							-- The rim's sheer faces on the land's side (the far side faces nothing):
 							-- layered, not one plain fill.
 							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]

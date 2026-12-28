@@ -4,6 +4,7 @@
 -- lamp on its platform, which you take hold of and turn until its light has rested on the red sensor
 -- over the cell block's door. The door is a shutter that stays up once that's done.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -48,6 +49,7 @@ local function letGo()
 		return
 	end
 	hold = nil
+	Players.LocalPlayer:SetAttribute("AimingLamp", nil)
 	for _, l in h.links do
 		l:Disconnect()
 	end
@@ -141,6 +143,7 @@ local function takeHold()
 		asked = 0,
 	}
 	hold = h
+	Players.LocalPlayer:SetAttribute("AimingLamp", true)
 	local fingers: { [InputObject]: Vector3 } = {}
 	local function turn(dx: number, dy: number, k: number)
 		h.yaw -= dx * k

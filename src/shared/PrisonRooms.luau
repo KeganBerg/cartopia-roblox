@@ -569,7 +569,7 @@ function Rooms.locker(): Out
 	return out
 end
 -- (Two on the ground floor, one by the first landing: { u, floor, v, yaw }.)
-Rooms.LOCKERS = { { 34, 1, 0.2, math.pi }, { 118, 1, -16.2, 0 }, { -35.6, 2, -8, HALF_PI } }
+Rooms.LOCKERS = { { 34, 1, 0.2, math.pi }, { 118, 1, -16.2, 0 }, { -35.6, 2, -14.4, HALF_PI } }
 
 -- ---- Officer Hargreave's round --------------------------------------------------------------------------------
 

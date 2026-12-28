@@ -116,7 +116,7 @@ local function knock()
 	local s = pipes[1]
 	pcall(function()
 		local Sfx = (require(script.Parent.Sounds.Sfx) :: any)
-		if not Sfx.play("pipe-knock", { volume = 0.9, at = s }) then
+		if not Sfx.play("pipe-knock", { volume = 1.8, at = s }) then
 			Sfx.play("rescue-clunk", { speed = 1.7, volume = 0.35, at = s })
 		end
 	end)
@@ -218,6 +218,8 @@ local notice = 0
 local warning: TextLabel? = nil
 local hidden: { cf: CFrame }? = nil
 local jailed = false
+local free = 0 -- seconds left to get clear, just out of the cell: she looks the other way
+local listening = false -- in Cell 313 while the pipe is still to be read
 local LEG = TownLife.LEG :: number
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
@@ -300,7 +302,10 @@ local function stepOfficer(dt: number, now: number, u: number, feet: number, v: 
 	-- Seen? (Not in a locker, nor in the cell they were put in.)
 	local seen = false
 	local character, root = SandKit.body()
-	if inside and character and root and not hidden and not jailed and not SandKit.moving and Rooms.lit(now, u, feet - Gull.TOP - Rooms.LIP, v) then
+	free = math.max(0, free - dt)
+	local pop = popup()
+	local reading = pop ~= nil and pop.up()
+	if inside and character and root and not hidden and not jailed and free == 0 and not reading and not SandKit.moving and Rooms.lit(now, u, feet - Gull.TOP - Rooms.LIP, v) then
 		local ignore: { Instance } = {}
 		for _, q in Players:GetPlayers() do
 			if q.Character then
@@ -502,7 +507,7 @@ function Block.build(parent: Instance, api: any)
 		local at = world(J.u, J.y, J.v + J.out * 4)
 		if SandKit.move({ x = at.X, y = at.Y, z = at.Z, yaw = math.pi }, { colour = "#0d0f16", fade = 0.2, words = "You slip out between the bars. Mind the lantern!" }) then
 			SandKit.sfx("unlock")
-			jailed = false
+			jailed, free = false, 8
 		end
 	end)
 end
@@ -516,7 +521,7 @@ function Block.clear()
 	model, officer, torch, wordPrompt, holePrompt = nil, nil, nil, nil, nil
 	gates, arms, doors, stand = {}, {}, {}, {}
 	table.clear(pipes)
-	jailed, notice = false, 0
+	jailed, notice, free, listening = false, 0, 0, false
 end
 
 -- The server's answer to a door or a word.
@@ -597,7 +602,8 @@ function Block.step(dt: number, now: number, u: number, feet: number, v: number)
 	if holePrompt then
 		holePrompt.Enabled = s.done >= 3
 	end
-	if s.done == 2 and there then
+	listening = s.done == 2 and there
+	if listening then
 		knockT += dt
 		while knockN < #knockList and knockList[knockN + 1].at <= knockT do
 			knockN += 1
@@ -622,6 +628,10 @@ function Block.step(dt: number, now: number, u: number, feet: number, v: number)
 	end
 end
 
+-- In Cell 313 with the knocks still to count: the music hushes (client/Prison).
+function Block.listening(): boolean
+	return listening
+end
 function Block.busy(): boolean
 	return hidden ~= nil or jailed
 end

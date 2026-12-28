@@ -565,7 +565,8 @@ local function landingPieces(out: Out)
 		end
 	end
 	for i = 0, 2 do
-		Kit.lamp(out, L.x + (if i == 1 then -19 else 19), y, L.z - 44 + i * 29, if i == 1 then HALF_PI else -HALF_PI)
+		-- (The west one stands clear of the low tide sign, seen from where the sea puts you back.)
+		Kit.lamp(out, L.x + (if i == 1 then -19 else 19), y, L.z - 44 + i * 29 + (if i == 1 then 14 else 0), if i == 1 then HALF_PI else -HALF_PI)
 	end
 	barrel(out, L.x + 34, y, L.z + 2, "#3a6c8a")
 	barrel(out, L.x + 36.6, y, L.z - 1, "#8a4a38")
@@ -1013,7 +1014,7 @@ local function platformPieces(out: Out)
 		local put = face(out, u, v, 10, 10, side)
 		-- (Open where the stairs come up, on the west side.)
 		local w = if side == "w" then 13 else 20
-		local a = if side == "w" then 3.5 else 0
+		local a = if side == "w" then -3.5 else 0
 		put("RailTop", "Block", a, TOP + H + 4, -0.3, w, 0.45, 0.45, "#d9b23a", "Metal", { lod = "both", solid = true })
 		put("RailMid", "Block", a, TOP + H + 2.3, -0.3, w, 0.3, 0.3, "#d9b23a", "Metal", { lod = "near" })
 		for k = 0, 4 do

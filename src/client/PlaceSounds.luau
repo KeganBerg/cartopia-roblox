@@ -59,6 +59,8 @@ local PRESETS = {
 	-- Blackgull (client/Blackgull): the sea all round, and its gulls; inside, dripping stone.
 	blackgull = { bed = "islandWaves", calls = { "gull" } },
 	blackgullIn = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },
+	-- (In Cell 313, no tune: the knocks on the pipe are there to be counted.)
+	blackgullCell = { bed = "catacombs", calls = {} },
 	-- Station 13 (client/StationThirteen): old tiles, a drip, the hum of the tunnels.
 	station13 = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },
 	station13Train = { bed = "trainRide", calls = {} },

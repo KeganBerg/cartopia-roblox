@@ -53,6 +53,20 @@ function ClientPrison.start()
 		end
 		Island.wire(ask)
 		local Yard: any, Block: any, Rooms: any, Insides: any, Deep: any, Drive: any = nil, nil, nil, nil, nil, nil
+		-- Indoors: the sea, the birds and the town's music shut out, dripping stone and a slow tune
+		-- instead; in Cell 313 no tune, so the knocks can be counted.
+		pcall(function()
+			local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
+			local function listening(): boolean
+				return Block ~= nil and Block.listening()
+			end
+			PlaceSounds.place("blackgullIn", function()
+				return if player:GetAttribute("InPrison") == true and not listening() then 1 else 0
+			end)
+			PlaceSounds.place("blackgullCell", function()
+				return if player:GetAttribute("InPrison") == true and listening() then 1 else 0
+			end)
+		end)
 		local banner: any = nil
 		pcall(function()
 			banner = require(script.Parent:FindFirstChild("PlaceBanner") :: any)

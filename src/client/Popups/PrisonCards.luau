@@ -355,6 +355,10 @@ function PrisonCards.cards(found: { [number]: boolean })
 		PrisonCards.records(saved, found, Players.LocalPlayer.UserId)
 	end
 end
+-- Is one of these cards up? (Officer Hargreave doesn't catch anyone reading.)
+function PrisonCards.up(): boolean
+	return showing ~= nil
+end
 function PrisonCards.word(word: string, ask: (string, string?) -> ())
 	if saved and not showing then
 		PrisonCards.letters(saved, word, ask)
