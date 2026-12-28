@@ -657,8 +657,8 @@ do
 			brake = 60,
 		},
 		shots = {
-			{ kind = "stand", time = 1.5, s = 268, at = { 13, 1.5, 0 }, to = { 13, 2.2, 6 }, look = { 0, 2.2, 0 }, fov = 24, fov2 = 40, shake = 0.8, off = 50 },
-			{ kind = "orbit", time = 2.4, from = 62, till = 12, at = { 17, 2.6, 0 }, to = { 18, 3.4, 0 }, look = { 0, 2, 0 }, fov = 46, shake = 1, whip = 50 },
+			{ kind = "stand", time = 1.3, s = 268, at = { 13, 1.5, 0 }, to = { 13, 2.2, 6 }, look = { 0, 2.2, 0 }, fov = 24, fov2 = 40, shake = 0.8, off = 50 },
+			{ kind = "orbit", time = 2.6, from = 62, till = 12, at = { 17, 2.6, 0 }, to = { 18, 3.4, 0 }, look = { 0, 2, 0 }, fov = 46, shake = 1, whip = 50 },
 			{ kind = "mount", time = 1.3, at = { 9.4, 2, 1.5 }, look = { 5, 1.7, -7 }, fov = 50, shake = 1 },
 			{ kind = "orbit", time = 2, from = 214, till = 176, at = { 21, 8, 0 }, to = { 20, 5, 0 }, look = { 0, 1, 0 }, fov = 46, shake = 0.6, off = -40 },
 			{ kind = "orbit", time = 2.4, from = -38, till = 24, at = { 19, 2.4, 0 }, to = { 17, 2.2, 0 }, look = { 0, 2.2, 0 }, fov = 44, shake = 1, whip = -40, tilt = -0.05, tilt2 = 0.05 },
