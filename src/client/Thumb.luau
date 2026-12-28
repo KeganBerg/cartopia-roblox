@@ -24,7 +24,43 @@ function Thumb.has(kind: "Cars" | "Buildings", id: string): boolean
 	return ModelShelf.find(kind, id) ~= nil
 end
 
-local stand: (Model, CFrame) -> CFrame
+local stand: (Model, Model, CFrame) -> CFrame
+
+-- The Crew House's round roof is a whole barrel, sunk halfway into the ground. A picture has no
+-- ground, so the buried half hung out under the lot: here the roof is just its top half.
+local STAVES = 20
+local function raiseBarrel(m: Model)
+	local barrel: BasePart?, low, lots = nil, math.huge, math.huge
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.95 then
+			local c, s = d.CFrame, d.Size
+			local bottom = c.Y - (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y + math.abs(c.LookVector.Y) * s.Z) / 2
+			if bottom < low then
+				barrel, low, lots = d, bottom, low
+			else
+				lots = math.min(lots, bottom)
+			end
+		end
+	end
+	if not barrel or lots - low < 3 then
+		return -- (nothing buried: the model has been redrawn)
+	end
+	local axis, up = barrel.CFrame.UpVector, Vector3.yAxis
+	local side = up:Cross(axis).Unit
+	local r = math.max(barrel.Size.X, barrel.Size.Z) / 2
+	for i = 1, STAVES do
+		local a = (i - 0.5) * math.pi / STAVES
+		local out = side * math.cos(a) + up * math.sin(a)
+		local along = out:Cross(axis)
+		local stave = Instance.new("Part")
+		stave.Anchored = true
+		stave.Color, stave.Material = barrel.Color, barrel.Material
+		stave.Size = Vector3.new(2 * r * math.tan(math.pi / STAVES / 2) + 0.02, 0.3, barrel.Size.Y)
+		stave.CFrame = CFrame.fromMatrix(barrel.Position + out * (r - 0.15), along, out, axis)
+		stave.Parent = m
+	end
+	barrel:Destroy()
+end
 
 -- Puts a copy of the library's model in the picture and points its camera at it.
 -- building: its picture stands in the middle of the frame (stand).
@@ -39,6 +75,9 @@ local function fill(vp: ViewportFrame, src: Instance, paint: Color3?, theme: any
 		Paint.coatStock(m)
 	end
 	CityTint.apply(m, theme)
+	if building and src.Name == "crew" then
+		raiseBarrel(m)
+	end
 	m.Parent = vp
 	local cf, ext = m:GetBoundingBox()
 	local cam = Instance.new("Camera")
@@ -47,7 +86,7 @@ local function fill(vp: ViewportFrame, src: Instance, paint: Color3?, theme: any
 	local dir = Vector3.new(1, 0.75, 1.15).Unit
 	cam.CFrame = CFrame.lookAt(cf.Position + dir * r * 3.6, cf.Position)
 	if building then
-		cam.CFrame = stand(src :: Model, cam.CFrame)
+		cam.CFrame = stand(src :: Model, m, cam.CFrame)
 	end
 	cam.Parent = vp
 	vp.CurrentCamera = cam
@@ -142,12 +181,12 @@ end
 -- if it would run off the edge. Worked out once a building: a full Shop draws dozens.
 local EDGE = 0.92 -- the most of a square picture it may take
 local stood: { [Model]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
-function stand(src: Model, cam: CFrame): CFrame
+function stand(src: Model, m: Model, cam: CFrame): CFrame
 	local known = stood[src]
 	if known then
 		return known
 	end
-	local points = seen(src)
+	local points = seen(m)
 	if #points == 0 then
 		return cam
 	end
