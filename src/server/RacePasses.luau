@@ -12,7 +12,7 @@
 --     course is long, and near the finish, too;
 --   - with no reports, or bad ones, only what the server sees counts, as before.
 -- Pure rules, used by server/StoryRace (After Dark's races too), Phantom, IslandRaces, Trials
--- (the street race) and HubRace (the Grand Prix).
+-- (the street race), HubRace (the Grand Prix) and LapPasses (the solo lap races).
 --
 -- `run` is the race's own state: { goAt, next, x, z, ... }; this keeps its things in run.passes.
 
@@ -50,7 +50,8 @@ local function of(run: any): Passes
 end
 
 -- A report from the player: checkpoint i at time `at`. Whether it's believed. skip: how many may go
--- unreported (RacePasses.SKIP; 0 on a track, where a missed one is a cut).
+-- unreported (RacePasses.SKIP; 0 on a track, where a missed one is a cut), besides those the server
+-- has seen for itself.
 function RacePasses.report(run: any, cps: { Point }, radius: number, i: any, at: any, now: number, skip: number?): boolean
 	if type(i) ~= "number" or type(at) ~= "number" or i ~= i or at ~= at then
 		return false
@@ -60,7 +61,7 @@ function RacePasses.report(run: any, cps: { Point }, radius: number, i: any, at:
 	end
 	local p = of(run)
 	local cp = cps[i]
-	if not cp or i <= p.i or i > p.i + 1 + (skip or RacePasses.SKIP) then
+	if not cp or i <= p.i or i > math.max(p.i + 1 + (skip or RacePasses.SKIP), run.next) then
 		return false
 	end
 	if at < p.at or at > now + RacePasses.EARLY or now - at > RacePasses.LATE then
@@ -137,6 +138,15 @@ function RacePasses.rank(finished: { any }, f: any): number
 		o.place = i
 	end
 	return at
+end
+
+-- The car was put back at the last checkpoint counted: reports go on from there. Returns how late
+-- its news has been (s).
+function RacePasses.back(run: any, now: number): number
+	local p = of(run)
+	p.i = math.min(p.i, run.next - 1)
+	p.movedAt = now
+	return p.lag
 end
 
 -- Whether they've finished by one account and the other's still awaited: not lost yet.

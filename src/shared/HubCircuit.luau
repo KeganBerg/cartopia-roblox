@@ -567,6 +567,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		end
 	end
 	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	local StandBack = require(script.Parent:WaitForChild("StandBack")) :: any
 	-- Lettering faces for the signs (Kegan, 2026-12-20: "font styles etc they look so bland"): each
 	-- team and sponsor in its own face, all of them ones shared/SignText has measured.
 	local function face(name: string, weight: Enum.FontWeight?): Font
@@ -1384,6 +1385,25 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		slab(m, "BackWall", -hw, hw - 8, backB + 6, backB + 7.6, 0, topY + 6, CONCRETE_DARK, { Material = M.Concrete })
 		slab(m, "BackWall", hw - 1, hw, backB + 6, backB + 7.6, 0, topY + 6, CONCRETE_DARK, { Material = M.Concrete })
 		slab(m, "BackWall", hw - 8, hw - 1, backB + 6, backB + 7.6, 0, topY, CONCRETE_DARK, { Material = M.Concrete, CanCollide = true })
+		local flight = math.ceil(topY / 1.1) -- the steps up to the opening
+		-- Its outside, toward the roads (the stairs up to the walk run along one end).
+		local names = { { a = 0, w = 54, text = "HUB CIRCUIT" } }
+		if W > 400 then
+			names = { { a = -W / 4, w = 54, text = "HUB CIRCUIT" }, { a = W / 4, w = 54, text = "HUB CIRCUIT" } }
+		end
+		StandBack.dress(detail, at(0, 0, backB + 7.6), W, topY + 6, {
+			colour = NAVY,
+			trim = GOLD,
+			wall = CONCRETE,
+			names = names,
+			skip = { { hw - 9 - (flight - 1) * 1.6, hw } },
+		})
+		-- (Its cornice goes on over the stairs, to their opening.)
+		do
+			local a0, top = hw - 9 - (flight - 1) * 1.6, topY + 6
+			slab(detail, "Cornice", a0, hw - 8, backB + 7.4, backB + 8.35, top - 1.3, top + 0.2, NAVY, { CanCollide = false })
+			slab(detail, "CorniceLine", a0, hw - 8, backB + 7.4, backB + 8.1, top - 1.65, top - 1.3, GOLD, { CanCollide = false })
+		end
 		for _, e in { -1, 1 } do
 			slab(m, "SideWall", if e < 0 then -hw - 1.6 else hw, if e < 0 then -hw else hw + 1.6, front, backB + 7.6, 0, topY + 3, CONCRETE_DARK, { Material = M.Concrete })
 		end
@@ -1425,7 +1445,6 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		-- The stairs up the back to the walk: along the wall to a landing at its opening, not straight
 		-- out behind (the West and North stands' came down on the world roads there).
 		slab(m, "BackStair", hw - 8, hw - 1, backB + 7.6, backB + 14.6, 0, topY, CONCRETE_DARK, { Material = M.Concrete, CanCollide = true })
-		local flight = math.ceil(topY / 1.1)
 		for k = 0, flight - 2 do
 			local a = hw - 8 - (flight - 1 - k) * 1.6
 			slab(m, "BackStair", a, a + 1.6, backB + 7.6, backB + 14.6, 0, (k + 1) * 1.1, CONCRETE_DARK, { Material = M.Concrete, CanCollide = true })
