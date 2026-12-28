@@ -153,7 +153,7 @@ function Sleeper.body(): Out
 		local s, c = math.sin(an), math.cos(an)
 		local lu, lv = s * 32.5, 25 + c * 22
 		local tall = 9 + 7 * hash(i, 3)
-		local p = box(out, "SleeperTooth", "Egg", lu, 17 + tall * 0.5, lv - 0.4, 3, tall * 1.25, 2.6, TOOTH, "SmoothPlastic", { lod = "both" })
+		local p = box(out, "SleeperTooth", "Egg", lu, 18.8 + tall * 0.54, lv - 0.4, 3, tall * 1.08, 2.6, TOOTH, "SmoothPlastic", { lod = "both" })
 		p.ry, p.rz = an, (hash(i, 5) - 0.5) * 0.24
 		if i % 2 == 1 and i < 12 then
 			local down = 7 + 5 * hash(i, 9)
@@ -181,8 +181,13 @@ function Sleeper.body(): Out
 			end
 		end
 		-- (Gills, and folds of skin along its flank.)
+		-- (On the skin: half in, half out of SleeperBody.)
+		local function skin(y: number, v: number): number
+			return 44 * math.sqrt(1 - ((y - 38) / 36) ^ 2 - ((v + 8) / 46) ^ 2)
+		end
 		for k = 0, 3 do
-			rod(out, "SleeperGill", { s * (41 - k * 0.6), 28, 10 - k * 5 }, { s * (40 - k * 0.6), 46, 6 - k * 5 }, 1.3, "#2a2638", "SmoothPlastic", { lod = "near" })
+			local v = 10 - k * 5
+			rod(out, "SleeperGill", { s * skin(28, v), 28, v }, { s * skin(46, v - 4), 46, v - 4 }, 1.6, "#2a2638", "SmoothPlastic", { lod = "near" })
 		end
 	end
 	for k = 0, 8 do

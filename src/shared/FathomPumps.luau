@@ -179,7 +179,7 @@ function Pumps.fixed(): Out
 	-- The platform, down past the wheel's middle.
 	local ma, w = (D.a0 + D.a1) / 2, D.a1 - D.a0
 	local mv, d = (D.b0 + D.b1) / 2 - Pumps.B, D.b1 - D.b0
-	box(out, "HighDeck", "Block", ma, Pumps.HIGH - 0.5, mv, w, 1, d, "#8f7556", "WoodPlanks", { lod = "both", solid = true })
+	box(out, "HighDeck", "Block", ma, Pumps.HIGH - 0.5, mv, w + 0.06, 1, d + 0.06, "#8f7556", "WoodPlanks", { lod = "both", solid = true })
 	for k = 1, math.floor(d / 3) - 1 do
 		box(out, "DeckGap", "Block", ma, Pumps.HIGH + 0.02, D.b0 - Pumps.B + k * 3, w - 1, 0.06, 0.16, "#5f4a34", "SmoothPlastic", { lod = "fine" })
 	end

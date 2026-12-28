@@ -284,7 +284,7 @@ function Escape.frame(n: number, last: boolean): Out
 		for k = 0, 3 do
 			box(out, "FloodBolt", "Ball", e * 11.4, 2.4 + k * 4, 2.6, 0.8, 0.8, 0.5, F.BRASS, "Metal", { lod = "near" })
 		end
-		for k = 0, 6 do
+		for k = 0, 5 do
 			local p = box(out, "FloodStripe", "Block", e * 11.28, 1.6 + k * 2.2, 0, 0.1, 1.1, 5, if k % 2 == 0 then "#f2b233" else "#22282b", "SmoothPlastic", { lod = "both" })
 			p.rx = 0
 		end

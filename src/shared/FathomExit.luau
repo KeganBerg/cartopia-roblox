@@ -104,7 +104,7 @@ function Exit.pieces(): Out
 	box(out, "ExitCap", "Block", 0, T + 4.5, -0.8, H * 2 + 7.2, 0.7, 3.2, STONE_DARK, "Limestone", { lod = "both" })
 	box(out, "ExitSignRim", "Block", 0, T + 2, -2.1, 19, 3.3, 0.2, F.BRASS, "Metal", { lod = "both" })
 	box(out, "ExitSign", "Block", 0, T + 2, -2.28, 18.4, 2.7, 0.2, "#174a54", "Metal", { lod = "both", text = "VELORA TUNNEL", tc = "#ffe9a8", ts = "none", noFrame = true, dressed = true, glow = true })
-	F.star(out, H + 1.4, T + 1.9, -1.4, 2101, 1)
+	F.star(out, H + 8.8, 6.95, 0.9, 2101, 1)
 	F.slab(out, "ExitRoof", -H - 1.5, H + 1.5, 0.3, L, T + 1.4, 1.4, STONE_DARK, "Concrete")
 	box(out, "ExitBack", "Block", 0, T / 2, L - 0.45, H * 2, T, 0.8, "#05090b", "SmoothPlastic", { lod = "both", solid = true })
 	box(out, "ExitDark", "Block", 0, T / 2, 24, H * 2 - 0.3, T - 0.2, 0.2, "#05090b", "SmoothPlastic", { lod = "near" })
@@ -119,6 +119,8 @@ function Exit.pieces(): Out
 		-- (Filling in between the slope and the roof.)
 		box(out, "ExitFill", "Block", e * (H + 4.4), 6.4, 4.2 + q * 6.2, 5.6, 15.6 - q * 0.02, 6.24, "#e8d7a4", "Sand", { lod = "both", solid = true })
 	end
+	-- (Sand on its roof, for the crest to sit in.)
+	F.slab(out, "ExitFill", -H - 5.6, H + 5.6, 1.4, L - 0.3, T + 3.5, 2.05, "#e8d7a4", "Sand", { solid = false, lod = "both" })
 	for k = 0, 9 do
 		local e = if k % 2 == 0 then -1 else 1
 		local q = math.floor(k / 2)
@@ -127,10 +129,17 @@ function Exit.pieces(): Out
 	box(out, "ExitDune", "Egg", 0, 1, L + 10.6, 46, 29, 22, "#e8d7a4", "Sand", { lod = "both" })
 	for k = 0, 21 do
 		local u, v = (hash(k, 81) - 0.5) * 24, 7 + 28 * hash(k, 82)
-		local y = T + 6.4 - math.abs(u) * 0.2
+		-- (Rooted in whichever dune's highest there.)
+		local y = T + 2.8
+		for _, d in out do
+			if d.n == "ExitDune" then
+				local k2 = 1 - ((u - d.u) / (d.w / 2)) ^ 2 - ((v - d.v) / (d.d / 2)) ^ 2
+				y = if k2 > 0 then math.max(y, d.y + d.h / 2 * math.sqrt(k2)) else y
+			end
+		end
 		for q = 0, 4 do
 			local an = q * 1.26 + k
-			rod(out, "DuneGrass", { u, y - 1.6, v }, { u + math.sin(an) * 1.3, y + 1.4 + hash(k, q), v + math.cos(an) * 1.3 }, 0.26, if q % 2 == 0 then "#8fae5a" else "#a9bf6a", "SmoothPlastic", { lod = "near" })
+			rod(out, "DuneGrass", { u, y - 0.6, v }, { u + math.sin(an) * 1.3, y + 1.9 + hash(k, q), v + math.cos(an) * 1.3 }, 0.26, if q % 2 == 0 then "#8fae5a" else "#a9bf6a", "SmoothPlastic", { lod = "near" })
 		end
 	end
 	return out

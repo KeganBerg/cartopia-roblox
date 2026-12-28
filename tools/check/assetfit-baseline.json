@@ -173,5 +173,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 0
+  },
+  "fathomrooms": {
+    "floating": 44,
+    "zfight": 22,
+    "hidden": 17
   }
 }

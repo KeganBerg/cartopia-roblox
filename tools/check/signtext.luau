@@ -173,6 +173,18 @@ for _, list in { require("../../src/shared/FathomTown").spots(), require("../../
 	end
 end
 
+-- (Where it comes up on Mango Key, and the old tunnel's flood doors.)
+for _, sp in require("../../src/shared/FathomExit").all() do
+	local made = sp.make()
+	walk(made, `Fathom {sp.kind}`, 0)
+	faceCheck(made, `Fathom {sp.kind}`)
+end
+for n = 1, 3 do
+	local made = require("../../src/shared/FathomEscape").frame(n, n == 3)
+	walk(made, "Fathom flood door", 0)
+	faceCheck(made, "Fathom flood door")
+end
+
 -- The Old Velora Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.
 local OldRoad = require("../../src/shared/OldRoad")
