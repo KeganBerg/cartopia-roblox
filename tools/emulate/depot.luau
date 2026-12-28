@@ -194,7 +194,7 @@ for _, case in list("CASES", "street,garage,gold,diamond") do
 			Crates.debugOdds(process.env.ODDS)
 		end
 		run(2, 1 / 60)
-		local tapped = false
+		local tapped, t0 = false, nil
 		for _, when in list("TIMES", "idle,0.4,1.0,1.4,1.8,2.6,3.6") do
 			if when == "idle" then
 				print(case, size, "idle", snap(`{case}-{size}-idle`, not process.env.NOGUI and gui, W, H))
@@ -203,14 +203,18 @@ for _, case in list("CASES", "street,garage,gold,diamond") do
 					tapped, t = true, 0
 					Crates.debugOpen(if c.ten then 10 else 1)
 				end
-				if when == "results" then
+				local late = string.match(when, "^results%+?(.*)$")
+				if late and not t0 then
 					-- (×10: on to the results, all ten prizes at once.)
 					for _ = 1, 10 do
 						run(t + 0.1, 1 / 60)
 						Crates.tenNext()
 					end
+					-- (results+0.4: that long after the prize cards are put away.)
+					Crates.debugResults()
+					t0 = t
 				end
-				run(tonumber(when) or t + 4.5, 1 / 60)
+				run(if late then t0 + (tonumber(late) or 4.5) else tonumber(when), 1 / 60)
 				print(case, size, when, snap(`{case}-{size}-{when}`, not process.env.NOGUI and gui, W, H))
 			end
 		end

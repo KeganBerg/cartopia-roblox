@@ -144,4 +144,12 @@ function CrateMotion.jar(t: number, amount: number): number
 	return if t > 0 and t < 1 then amount * math.exp(-8 * t) * math.sin(36 * t) else 0
 end
 
+-- Words arriving, `t` seconds into it and `len` long: `alpha` is how much of them shows (in over the
+-- first two thirds) and `glide` how much of the way they still have to go, slowing all the way in.
+function CrateMotion.arrive(t: number, len: number): { alpha: number, glide: number }
+	local x = math.clamp(t / len, 0, 1)
+	local a = math.min(1, x / 0.65)
+	return { alpha = a * a * (3 - 2 * a), glide = (1 - x) ^ 4 }
+end
+
 return CrateMotion
