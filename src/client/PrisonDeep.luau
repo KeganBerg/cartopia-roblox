@@ -421,6 +421,9 @@ local function stepLockdown(dt: number, v: number)
 			r.times[n] = r.t
 			r.wait = 0
 			SandKit.play("bell", 1 + n * 0.08, 0.25)
+			if r.real and n == #corridor.gates then
+				SandKit.toast("Keep running! Straight through the last door")
+			end
 		elseif r.real then
 			if r.t > dials[n] + Prison.LOCK.window + 0.4 and v < at then
 				alarm(`Gate {n} shut before you got there. Set it a little later`)
@@ -448,6 +451,8 @@ local function stepLockdown(dt: number, v: number)
 		elseif v > corridor.finish then
 			Client.stopRun()
 			ask("lockdown")
+		elseif r.t > dials[#dials] + Prison.LOCK.window + 7 then
+			alarm("You stopped before the last door and the alarm caught you. Keep running")
 		end
 	end
 end
@@ -711,7 +716,7 @@ function Client.answer(action: string, arg: string, result: string)
 			SandKit.sfx("unlock")
 			SandKit.toast("All four gates! Vane's garage is through the last door")
 		else
-			alarm("The alarm caught you at the last door. Try the run again")
+			alarm("The alarm caught you. Run it once more without stopping")
 		end
 	elseif action == "car" and result == "open" then
 		finished()
