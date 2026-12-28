@@ -130,10 +130,14 @@ local function car(model, close)
 		end
 		return CFrame.lookAt(cf * Vector3.new(-20, 3, -6), cf.Position)
 	end
-	for _, s in { { "stands", 0, 0, 2 }, { "pulls away", 0, 1, 3 }, { "bends right", 0.6, 1, 1.2 }, { "bends left", -0.6, 1, 1.2 }, { "straight", 0, 1, 2 }, { "brakes", 0, -1, 1 }, { "rolls to a stop", 0, 0, 3 } } do
+	for _, s in { { "stands", 0, 0, 2 }, { "pulls away", 0, 1, 3 }, { "bends right", 0.6, 1, 1.2 }, { "bends left", -0.6, 1, 1.2 }, { "straight", 0, 1, 2 }, { "jumps", 0, 1, 2 }, { "brakes", 0, -1, 1 }, { "rolls to a stop", 0, 0, 3 } } do
 		player:SetAttribute("MoAt", s[1])
 		want = Vector3.new(s[2], 0, -s[3])
 		local t0, up, tip = os.clock(), 0, 0
+		if s[1] == "jumps" then
+			root.AssemblyLinearVelocity += Vector3.new(0, 45, 0)
+		end
+		local wasHips, shake = nil, 0
 		while os.clock() - t0 < s[4] do
 			RunService.RenderStepped:Wait()
 			local shown = workspace:FindFirstChild("DrivenCar")
@@ -142,9 +146,16 @@ local function car(model, close)
 				local off = root.CFrame:ToObjectSpace(shown:GetPivot())
 				up = math.max(up, math.abs(off.UpVector.Z))
 				tip = math.max(tip, math.abs(off.UpVector.X))
+				-- (Their hips don't move in the seat at all.)
+				local hips = shown:FindFirstChild("LowerTorso", true)
+				if hips then
+					local at = shown:GetPivot():PointToObjectSpace(hips.Position)
+					shake = if wasHips then math.max(shake, (at - wasHips).Magnitude) else 0
+					wasHips = at
+				end
 			end
 		end
-		print(string.format("MO car %s: %.0f studs a second, body tipped up to %.1f deg nose to tail, %.1f side to side", s[1], root.AssemblyLinearVelocity.Magnitude, math.deg(up), math.deg(tip)))
+		print(string.format("MO car %s: %.0f studs a second, body tipped up to %.1f deg nose to tail, %.1f side to side, driver slid %.3f", s[1], root.AssemblyLinearVelocity.Magnitude, math.deg(up), math.deg(tip), shake))
 	end
 	controls.GetMoveVector = usual
 	view = nil
@@ -173,9 +184,35 @@ local function seats()
 		end
 	end
 	view = nil
+	-- (Out, and back in: the real avatar back whole, and just the one driver.)
+	local function drivers()
+		local n = 0
+		for _, v in workspace:GetDescendants() do
+			if v.Name == "Driver" and v:IsA("Model") then
+				n += 1
+			end
+		end
+		return n
+	end
 	put:InvokeServer(at, false)
-	task.wait(2)
-	print("MO out: a driver left behind:", workspace:FindFirstChild("Driver", true) ~= nil)
+	task.wait(3)
+	local hidden = 0
+	for _, v in player.Character:GetDescendants() do
+		if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" and (v.Transparency > 0.9 or v.LocalTransparencyModifier > 0.9) then
+			hidden += 1
+		end
+	end
+	print("MO out: drivers left", drivers(), "parts of the avatar still hidden", hidden)
+	-- (The car's own, and the driver's copy of it that's drawn: two in all.)
+	print("MO back in", put:InvokeServer(at, true, "miata"))
+	task.wait(5)
+	print("MO back in: drivers", drivers(), "(two is right: the car's and its drawn copy's)")
+	for _, id in { "tomahawk", "monoposto" } do
+		print("MO put", put:InvokeServer(at, true, id))
+		task.wait(4)
+		print("MO no seat in", id, ": drivers", drivers(), "(none is right)")
+	end
+	put:InvokeServer(at, false)
 	print("MOEND seats")
 end
 
