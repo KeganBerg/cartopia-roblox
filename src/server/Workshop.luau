@@ -15,12 +15,16 @@
 --   ("scrap", uid)                 takes a build apart (its parts stay on the shelf) -> true
 --   ("slot")                       opens the next build slot (coins, then gems) -> slots
 -- Every reply is { ok, data, why }. why: "busy", "slow down", "far", "level", "slots", "name",
--- "filter", "coins", "gems", "none", "build".
+-- "filter", "coins", "gems", "none", "build", and NameWait's "name wait <seconds>".
 
 local env = (getfenv(1) :: any)
 local W = (if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Workshop"))
 	else (require :: any)("../shared/Workshop")) :: any
+local NameWait = (if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NameWait"))
+	else (require :: any)("../shared/NameWait")) :: any
+local Guard = (if env.game then (require :: any)((script :: any).Parent.Guard) else (require :: any)("./Guard")) :: any
 
 local Server = {}
 Server.__index = Server
@@ -50,7 +54,7 @@ export type Mods = {
 }
 
 function Server.new(mods: Mods)
-	return setmetatable({ mods = mods, recs = {} :: { [number]: any }, last = {} :: { [number]: number } }, Server)
+	return setmetatable({ mods = mods, recs = {} :: { [number]: any }, last = {} :: { [number]: number }, typed = Guard.typed() }, Server)
 end
 
 local function keyOf(userId: number): string
@@ -196,6 +200,11 @@ function Server.build(self: any, userId: number, raw: any, uid: any): (any?, str
 		return nil, "name"
 	end
 	if renamed and self.mods.filter then
+		-- One new name a minute (Guard.typed).
+		local left = self.typed.take(userId, "car", name, self.mods.now())
+		if left > 0 then
+			return nil, NameWait.why(left)
+		end
 		local f = self.mods.filter(userId, name)
 		-- (Roblox blanks out what it won't allow with #: that won't do on a car's name.)
 		if not f or string.find(f, "#") then

@@ -26,6 +26,7 @@ local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InView = require(script.Parent:WaitForChild("InView"))
+local Knocks = require(script.Parent:WaitForChild("Knocks"))
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes")) :: any
@@ -565,7 +566,12 @@ local LIT = {
 
 local function makeLamps(folder: Instance, d: District, X: number, Z: number): Lamps
 	local parts, faces = {}, {}
+	-- (Velora's light poles go over when a car hits them, shared/Metro: their lamps with them.)
+	local function poleId(c: number): string?
+		return if d.name == CityStreets.MERIDIAN.name then Metro.lightId(X, Z, c) else nil
+	end
 	for _, c in { { -1, -1 }, { 1, 1 } } do
+		local id = poleId(c[1])
 		local px, pz = CityStreets.pole(d, X, Z, c[1], c[2])
 		local bx, bz = X + px, Z + pz
 		-- A face looking along ±x is seen by traffic driving along x, ±z by traffic along z.
@@ -581,8 +587,11 @@ local function makeLamps(folder: Instance, d: District, X: number, Z: number): L
 			p.CastShadow = false
 			p.Material = Enum.Material.Neon
 			p.Parent = folder
+			if id then
+				Knocks.mark(p, id, false)
+			end
 			table.insert(parts, p)
-			table.insert(faces, { bx + f[1] * (CityStreets.BOX + 0.15), bz + f[2] * (CityStreets.BOX + 0.15), if f[1] ~= 0 then "x" else "z" })
+			table.insert(faces, { bx + f[1] * (CityStreets.BOX + 0.15), bz + f[2] * (CityStreets.BOX + 0.15), if f[1] ~= 0 then "x" else "z", id })
 		end
 	end
 	-- Walk signals: old-style word lamps (WALK / DONT WALK), one on each pole for each of the two
@@ -626,6 +635,10 @@ local function makeLamps(folder: Instance, d: District, X: number, Z: number): L
 			pad.Parent = label
 			label.Parent = gui
 			gui.Parent = p
+			local id = poleId(c[1])
+			if id then
+				Knocks.mark(p, id, false)
+			end
 			-- (Facing along f, it's read by people walking the other way along that axis.)
 			table.insert(walks, { part = p, label = label, axis = if f[1] ~= 0 then "x" else "z" })
 		end
@@ -654,6 +667,11 @@ local function showLamps(L: Lamps, now: number)
 	local d = L.d
 	for k, p in L.parts do
 		local f = L.faces[k]
+		if f[4] and Knocks.down(f[4]) then
+			-- (Its pole's been knocked over: client/Knocks has it till it's back, then it's lit anew.)
+			L.shown = ""
+			continue
+		end
 		local light = if f[3] == "x" then lx else lz
 		local wx, wz = CityStreets.toWorld(d, f[1], f[2])
 		local turn = d.yaw + (if f[3] == "x" then 0 else math.pi / 2)

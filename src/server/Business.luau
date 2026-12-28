@@ -33,6 +33,8 @@ local function shared(name: string): any
 end
 local Rules = shared("Business")
 local BizSpots = shared("BizSpots")
+local NameWait = shared("NameWait")
+local Guard: any = if roblox then (require :: any)((script :: any).Parent.Guard) else (require :: any)("./Guard")
 
 local Server = {}
 Server.__index = Server
@@ -104,6 +106,7 @@ export type Server = typeof(setmetatable(
 		mods: Mods,
 		recs: { [number]: any },
 		last: { [number]: number },
+		typed: any, -- the minute between new names (Guard.typed)
 		shifts: { [number]: Shift },
 		queues: { [number]: { [string]: { credit: number, waiting: number } } },
 		spots: { [string]: { [number]: number } }, -- kind -> spot -> userId
@@ -117,7 +120,7 @@ export type Server = typeof(setmetatable(
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {}, helping = {}, news = {}, drives = {}, bragDue = {} }, Server) :: any
+	return setmetatable({ mods = mods, recs = {}, last = {}, typed = Guard.typed(), shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {}, helping = {}, news = {}, drives = {}, bragDue = {} }, Server) :: any
 end
 
 local function keyOf(userId: number): string
@@ -421,7 +424,7 @@ function Server.buy(self: Server, userId: number, kindId: any, withGems: any): (
 end
 
 -- Names a business and picks its sign's colour. Free the first time; RENAME coins after. Returns
--- the name as the sign shows it, or nil and why ("name", "filter", "coins", "busy").
+-- the name as the sign shows it, or nil and why ("name", "filter", "coins", "busy", NameWait's "name wait <seconds>").
 function Server.name(self: Server, userId: number, kindId: any, text: any, color: any): (string?, string?)
 	if tooSoon(self, userId) then
 		return nil, "slow down"
@@ -439,7 +442,13 @@ function Server.name(self: Server, userId: number, kindId: any, text: any, color
 	if not name or not c then
 		return nil, "name"
 	end
-	if self.mods.filter then
+	-- (Just a new colour: the name on the sign has been through this already.)
+	if self.mods.filter and name ~= shop.name then
+		-- One new name a minute (Guard.typed).
+		local left = self.typed.take(userId, "sign", name, self.mods.now())
+		if left > 0 then
+			return nil, NameWait.why(left)
+		end
 		local f = self.mods.filter(userId, name)
 		-- (Roblox blanks out what it won't allow with #: that won't do on a sign.)
 		if not f or string.find(f, "#") then
