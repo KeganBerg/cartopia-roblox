@@ -10,6 +10,8 @@
 const STEP = 0.004
 const Z0 = -1.2
 const COLS = 600, ROWS = 260
+// Climbed into over the side or through the roof: a rail buggy, a gun truck, a digger under a dome.
+const NO_DOOR = new Set(['dunerunner', 'tusker', 'motherlode'])
 const LINING = { c: '#2b2d31', o: 1, met: 0, rough: 0.85 }
 
 const apply = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]
@@ -66,7 +68,6 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   // The sill: the lowest paint under the driver.
   let sill = 0
   while (sill < hy && view.at(hz + 0.06, sill) < 0) sill += STEP
-  // The belt: where the side glass starts over the wheel's rim, or an open car's body stops.
   // (At the middle of the driver's own window: of the stretches of side glass between its pillars,
   // the one most of the driver's room is behind.)
   let zw = (hz + cabin.wheel[2]) / 2, pillar = null, most = 0.03
@@ -79,16 +80,23 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
       if (room > most + 0.01) { most = room; pillar = z + STEP; zw = (Math.min(to, hz + 0.26) + Math.max(z, hz)) / 2 }
     }
   }
-  let belt = hy - 0.04, open = false
-  while (belt < 1 && !isGlass.has(view.at(zw, belt))) belt += STEP
-  if (belt >= 1) {
-    open = true
-    belt = sill + 0.03
-    while (belt < 1 && view.out(zw, belt + STEP) > view.out(zw, sill + 0.05) - 0.075) belt += STEP
+  // The belt: where the side glass starts, or an open car's body stops.
+  // (The tallest stretch of glass there: a badge or a lamp of the same glass lower down isn't it.)
+  let belt = 0, top = 0
+  for (let y = hy - 0.04; y < 1; y += STEP) {
+    if (!isGlass.has(view.at(zw, y))) continue
+    const from = y
+    while (y < 1 && isGlass.has(view.at(zw, y + STEP))) y += STEP
+    if (y - from > top - belt) { belt = from; top = y }
   }
-  if (belt - sill < 0.05) return null
-  let top = belt
-  if (!open) while (top < 1 && isGlass.has(view.at(zw, top + STEP))) top += STEP
+  const open = top - belt < 0.03
+  if (open) {
+    belt = sill + 0.03
+    const out = Math.max(...[0.03, 0.06, 0.09, 0.12].map((k) => view.out(zw, sill + k)))
+    while (belt < 1 && view.out(zw, belt + STEP) > Math.max(0, out - 0.075)) belt += STEP
+    top = belt
+  }
+  if (belt - sill < 0.05 || belt > hy + 0.3) return null
   // Forward to the arch (the first upright of plain body behind it).
   const solid = (z) => {
     let good = 0, all = 0
@@ -101,10 +109,11 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   // Back to the pillar behind the driver, if there's one near.
   let d1 = Math.max(hz - 0.085, rear + 0.035)
   if (!open && pillar !== null && pillar > hz - 0.2) d1 = Math.max(pillar, rear + 0.02)
-  if (d0 - d1 < 0.13) return null
+  // (No room for a door between the wheels.)
+  if (d0 - d1 < 0.15) return null
   const lower = [[d0, sill + 0.012], [d1, sill + 0.012], [d1, belt], [d0, belt]]
   let upper = null
-  if (!open && top - belt > 0.03) {
+  if (!open) {
     const lean = (y) => { let z = zw; while (z < d0 + 0.3 && isGlass.has(view.at(z + STEP, y))) z += STEP; return z }
     // (Its front edge a pillar's width behind the glass's own, straight from the belt to the top.)
     const ya = belt + 0.014, yb = top - 0.012
@@ -164,7 +173,8 @@ export function cutDoors(data, only) {
   const models = new Map(data.models.map((m) => [m.id, m]))
   for (const [car, cabin] of Object.entries(data.cabins ?? {})) {
     const model = models.get(car)
-    if (!model || cabin.tall || (only && !only.includes(car))) continue
+    // (A town service's car is nobody's to get in.)
+    if (!model || cabin.tall || car.includes(':') || NO_DOOR.has(car) || (only && !only.includes(car))) continue
     const wheels = data.wheelsOf?.[car] ?? [], paint = model.paint ?? [], glass = data.trimOf?.[car]?.tint ?? []
     const tris = model.pieces.map((p) => trianglesOf(p, data.geos))
     const d = placeDoor(car, model.pieces, tris, cabin, wheels, paint, glass)
@@ -240,7 +250,7 @@ export function cutDoors(data, only) {
       })
     }
     if (pdoor.length) data.models.push({ id: `door:${car}:panels`, kind: 'piece', pieces: pdoor, paint: pdoor.map((_, k) => k) }, { id: `shell:${car}:panels`, kind: 'piece', pieces: pshell, paint: pshell.map((_, k) => k) })
-    data.doorsOf[car] = { panels: pdoor.length ? panels : null, side, hinge: [side * (d.view.out(d.d0 - 0.012, (d.sill + d.belt) / 2) - 0.012), d.sill, d.d0], back: d.d1, cut, door: doorFrom, shell: shellFrom }
+    data.doorsOf[car] = { open: d.open, height: (d.upper ? d.upper[2][1] : d.belt) - d.sill, panels: pdoor.length ? panels : null, side, hinge: [side * (Math.max(d.inLow + 0.03, d.view.out(d.d0 - 0.012, (d.sill + d.belt) / 2)) - 0.012), d.sill, d.d0], back: d.d1, cut, door: doorFrom, shell: shellFrom }
   }
   return data
 }
