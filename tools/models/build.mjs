@@ -25,6 +25,7 @@ import { MeshoptSimplifier } from 'meshoptimizer'
 import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
 import { parkCars } from './parked.mjs'
 import { cutDoors } from './doors.mjs'
+import { tuckWells } from './wells.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -1581,6 +1582,7 @@ export function loadModels(file) {
   addMotor(data)
   addNuggets(data)
   addAvatars(data)
+  tuckWells(data)
   parkCars(data, trianglesOf, mul)
   cutDoors(data)
   return data
