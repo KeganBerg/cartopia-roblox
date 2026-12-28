@@ -12,6 +12,8 @@ local WALLS = { "#6a5570", "#4f5b86", "#7a5a58", "#566a78", "#5c4d7c", "#73664f"
 local PAPER = { "#ffd58f", "#ffc36b", "#ffe6b8", "#a9d8ff", "#ffb0d8" }
 local SHOPS = { "DINER", "ARCADE", "TYRES", "RECORDS", "NOODLES", "CINEMA", "PIZZA", "TUNING", "BOWL", "MOTORS" }
 local BLADES = { "HOTEL", "BAR", "24H", "JAZZ", "CAFE", "PARK", "SUSHI", "LUCKY", "KARTS", "CLUB" }
+local GOODS = { "#e4574f", "#4fa3e4", "#f2b13c", "#59b87a", "#b06fd8", "#f4ead6" }
+local COATS = { "#d8514a", "#e8b23a", "#3f7fd0", "#4aa574", "#8c5cc4", "#e6e2f2" }
 local NEON = { "#ff4fa3", "#39d0ff", "#ffd23f", "#8f6bff", "#ff7a3c", "#46f0a4" }
 
 local function v(x: number, y: number, z: number): Vector3
@@ -78,10 +80,20 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 		for i = 0, bays do
 			part("Block", v(0.7, 11, 1.2), A * CFrame.new(-(w - 5) / 2 + (w - 5) * i / bays, 6.3, 0.3), dark, "metal")
 			if i < bays and hash(k, i + 20) > 0.35 then
-				-- (What's in the window, dark against the light.)
 				local x = -(w - 5) / 2 + (w - 5) * (i + 0.5) / bays
-				local tall = 2.5 + 3 * hash(k, i + 30)
-				part("Block", v(3 + 2 * hash(k, i + 40), tall, 0.5), A * CFrame.new(x, 2 + tall / 2, 0.35), "#3a2a4c", "plastic")
+				if hash(k, i + 25) > 0.4 and not b.low then
+					-- (A shelf of things for sale.)
+					part("Block", v(6.6, 0.35, 0.7), A * CFrame.new(x, 6.2, 0.35), dark, "plastic")
+					for j = -1, 1 do
+						local tall = 1.2 + 1.7 * hash(k * 3 + i, j + 44)
+						part(if (i + j) % 3 == 0 then "Cylinder" else "Block", if (i + j) % 3 == 0 then v(tall, 1.3, 1.3) else v(1.5, tall, 0.8), A * CFrame.new(x + j * 2, 6.4 + tall / 2, 0.4) * (if (i + j) % 3 == 0 then CFrame.Angles(0, 0, math.pi / 2) else CFrame.identity), GOODS[(i * 3 + j + k) % #GOODS + 1], "plastic")
+					end
+				else
+					-- (Someone in there, dark against the light.)
+					local tall = 4.4 + 0.8 * hash(k, i + 30)
+					part("Block", v(2.1, tall - 1.5, 0.5), A * CFrame.new(x, 1.8 + (tall - 1.5) / 2, 0.35), "#3a2a4c", "plastic")
+					part("Block", v(1.3, 1.3, 0.5), A * CFrame.new(x + 0.1, 1.8 + tall - 0.7, 0.35), "#3a2a4c", "plastic")
+				end
 			end
 		end
 		local stripes = math.floor((w - 4) / 5)
@@ -178,6 +190,116 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 		end
 	end
 
+	-- ── The pavement: people out in the rain, trees with lights in them, and what stands about ──
+	for i = 1, if b.low then 10 else 24 do
+		local side = if i % 2 == 0 then 1 else -1
+		local s = 8 + (i - 1) * (crest - 40) / (if b.low then 10 else 24) + 5 * hash(i, 101)
+		local at = path.flat(s) * CFrame.new(side * (29.6 + 5 * hash(i, 102)), 0.6, 0) * CFrame.Angles(0, (if hash(i, 103) > 0.5 then math.pi else 0) + 0.5 * (hash(i, 104) - 0.5), 0)
+		local coat = COATS[i % #COATS + 1]
+		if i % 4 == 0 then
+			-- (A tree in its box, wound with little lamps.)
+			part("Block", v(5, 2.2, 5), at * CFrame.new(0, 1, 0), "#4a4d68", "concrete")
+			part("Cylinder", v(9, 1, 1), at * CFrame.new(0, 6, 0) * CFrame.Angles(0, 0, math.pi / 2), "#5a4034", "plastic")
+			for j, q in { { 0, 12.4, 0, 6 }, { 2, 10.4, 1, 4.8 }, { -2, 10.8, -0.9, 4.8 }, { 0.6, 10, -2.1, 4.4 }, { -0.6, 10.2, 2.1, 4.4 }, { 0.4, 15, 0.3, 3.8 } } do
+				part("Block", v(q[4], q[4] * 0.8, q[4]), at * CFrame.new(q[1], q[2], q[3]) * CFrame.Angles(0.2 * j, j * 0.7, 0.15), ({ "#2f7a58", "#2a6b50", "#38885f" })[(j - 1) % 3 + 1], "plastic")
+			end
+			for j = 1, 12 do
+				local a = j * 2.4
+				local wide = 4.9 - 0.2 * j
+				part("Block", v(0.45, 0.45, 0.45), at * CFrame.new(math.cos(a) * wide, 8 + j * 0.75, math.sin(a) * wide), if j % 2 == 0 then "#ffe2a0" else "#ffb8dc", "neon")
+			end
+		else
+			part("Block", v(0.8, 2.2, 0.9), at * CFrame.new(-0.5, 1.1, 0.35), "#262b4d", "plastic")
+			part("Block", v(0.8, 2.2, 0.9), at * CFrame.new(0.5, 1.1, -0.35), "#262b4d", "plastic")
+			part("Block", v(2.1, 2.3, 1.2), at * CFrame.new(0, 3.3, 0), coat, "plastic")
+			part("Block", v(1.25, 1.25, 1.25), at * CFrame.new(0, 5.1, 0), ({ "#e8b48c", "#8f5a3c", "#c98a62" })[i % 3 + 1], "plastic")
+			part("Block", v(1.4, 0.5, 1.4), at * CFrame.new(0, 5.8, 0), "#2b2f45", "plastic")
+			-- (Under an umbrella, eight-sided, coming to a point.)
+			part("Block", v(0.18, 4, 0.18), at * CFrame.new(1.3, 5.6, 0), "#c9d3ef", "metal")
+			local shade = COATS[(i * 5 + 2) % #COATS + 1]
+			for e = 0, 1 do
+				for q = 0, 3 do
+					part("Corner", v(2.7, 1.9, 2.7), at * CFrame.new(0.9, 8, 0) * CFrame.Angles(0, e * math.pi / 4 + q * math.pi / 2, 0) * CFrame.new(-1.35, 0, 1.35), if e == 0 then shade else "#" .. hex(shade):Lerp(Color3.new(1, 1, 1), 0.16):ToHex(), "plastic")
+				end
+			end
+			for e = -1, 1, 2 do
+				part("Block", v(0.6, 1.9, 0.7), at * CFrame.new(e * 1.3, 3.7, 0.25) * CFrame.Angles(if e > 0 then -0.9 else 0.15, 0, 0), coat, "plastic")
+			end
+		end
+	end
+	for i = 1, if b.low then 4 else 10 do
+		local side = if i % 2 == 0 then -1 else 1
+		local at = path.flat(i * (crest - 30) / (if b.low then 4 else 10)) * CFrame.new(side * 28.2, 0.6, 0)
+		if i % 3 == 0 then
+			part("Block", v(2.6, 3.6, 2.2), at * CFrame.new(0, 1.8, 0), "#3f7fd0", "plastic")
+			part("Block", v(2, 1.3, 0.3), at * CFrame.new(0, 2.5, 1.1), "#e6e2f2", "plastic")
+		elseif i % 3 == 1 then
+			part("Cylinder", v(2.8, 1.4, 1.4), at * CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.pi / 2), "#d8514a", "plastic")
+			part("Cylinder", v(2.2, 0.7, 0.7), at * CFrame.new(0, 1.8, 0), "#e8b23a", "plastic")
+			part("Block", v(1, 0.7, 1), at * CFrame.new(0, 3, 0), "#a83a38", "plastic")
+		else
+			part("Cylinder", v(3, 2.2, 2.2), at * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, math.pi / 2), "#3b4160", "metal")
+			part("Cylinder", v(0.5, 2.5, 2.5), at * CFrame.new(0, 3.1, 0) * CFrame.Angles(0, 0, math.pi / 2), "#59618a", "metal")
+		end
+		-- (A drain in the road, its lid barred.)
+		local lid = path.road(i * 26) * CFrame.new(side * 6, 0.04, 0)
+		part("Cylinder", v(0.08, 3.8, 3.8), lid * CFrame.Angles(0, 0, math.pi / 2), "#57596c", "metal")
+		for j = -1, 1 do
+			part("Block", v(2.4 - 0.7 * math.abs(j), 0.1, 0.35), lid * CFrame.new(0, 0.01, j * 0.9), "#2a2b38", "metal")
+		end
+	end
+	-- (A crossing, and little lamps strung over the street from side to side.)
+	for x = -21, 21, 6 do
+		part("Block", v(3, 0.06, 9), path.road(94) * CFrame.new(x, 0.035, 0), "#dfe2f4", "plastic")
+	end
+	for i, s in { 34, 92, 226 } do
+		if s < crest - 30 then
+			local at = path.flat(s)
+			local was: Vector3? = nil
+			for j = 0, 12 do
+				local x = -FRONT + 1 + (FRONT * 2 - 2) * j / 12
+				local to = at * CFrame.new(x, 39 + 9 * (x / FRONT) ^ 2, 0)
+				if was then
+					local mid = (was + to.Position) / 2
+					part("Block", v(0.16, 0.16, (to.Position - was).Magnitude), CFrame.lookAt(mid, to.Position), "#20233a", "plastic")
+				end
+				was = to.Position
+				if j > 0 and j < 12 then
+					part("Block", v(1, 1.3, 1), to * CFrame.new(0, -0.9, 0), ({ "#ffe2a0", "#ff9fce", "#9fdcff" })[(i + j) % 3 + 1], "neon")
+				end
+			end
+		end
+	end
+
+	-- ── The railway over the street, and a train going across just as you get there ──
+	local RAIL = math.min(162, crest - 60)
+	local rail = path.flat(RAIL)
+	part("Block", v(FRONT * 2 + 4, 4, 15), rail * CFrame.new(0, 42, 0), "#3a4060", "metal")
+	for _, z in { -7.6, 7.6 } do
+		part("Block", v(FRONT * 2 + 4, 6.4, 0.8), rail * CFrame.new(0, 42.6, z), "#59618a", "metal")
+		for x = -36, 36, 8 do
+			part("Block", v(0.7, 6.4, 0.5), rail * CFrame.new(x, 42.6, z + 0.5 * math.sign(z)), "#30354f", "metal")
+		end
+		b.glows(part("Block", v(FRONT * 2, 0.5, 0.4), rail * CFrame.new(0, 39.7, z + 0.4 * math.sign(z)), "#ffffff", "neon"))
+	end
+	for _, x in { -28.5, 28.5 } do
+		for _, z in { -5.5, 5.5 } do
+			part("Block", v(2.2, 41, 2.2), rail * CFrame.new(x, 20, z), "#3a4060", "metal")
+		end
+		part("Block", v(2, 2, 11), rail * CFrame.new(x, 30, 0) * CFrame.Angles(0.5, 0, 0), "#30354f", "metal")
+	end
+	local train = b.group(rail, function()
+		for c = 0, 3 do
+			local at = rail * CFrame.new(c * 43, 51, 0)
+			part("Block", v(41, 11, 10), at, "#d9dcf0", "metal")
+			part("Block", v(41.2, 2, 10.3), at * CFrame.new(0, -3.6, 0), "#d8514a", "plastic")
+			part("Block", v(39, 1.6, 7), at * CFrame.new(0, 6, 0), "#59618a", "metal")
+			for x = -16, 16, 6.4 do
+				part("Block", v(4.8, 4.2, 10.4), at * CFrame.new(x, 1.3, 0), "#ffe7b0", "neon")
+			end
+		end
+	end)
+
 	-- ── Traffic: parked along the kerb, and going your way (you're going a lot faster) ──
 	local PARKED = { { 40, 1, "scatto" }, { 84, -1, "lowrider" }, { 152, 1, "vette" }, { 178, -1, "salon" }, { 236, 1, "kitsune" }, { 284, -1, "civic" } }
 	for i, c in PARKED do
@@ -185,19 +307,18 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			b.car(c[3] :: string, path.road(c[1] :: number) * CFrame.new((c[2] :: number) * 20, 0, 0))
 		end
 	end
-	local moving: { { from: number, lane: number, speed: number, car: Kit.Group } } = {}
+	local moving: { { from: number, lane: number, speed: number, car: Kit.Group, tail: Kit.Picture } } = {}
 	for _, c in { { 74, -8.5, 42, "gullwing" }, { 118, 8.5, 48, "rattler" }, { 150, -8.5, 60, "hover" } } do
 		local g = b.car(c[4] :: string, path.road(c[1] :: number))
 		if g then
-			table.insert(moving, { from = c[1] :: number, lane = c[2] :: number, speed = c[3] :: number, car = g })
-			-- (Its tail lamps, on the wet road behind it.)
+			table.insert(moving, { from = c[1] :: number, lane = c[2] :: number, speed = c[3] :: number, car = g, tail = b.pool("glow", path.road(c[1] :: number), 13, 26, hex("#ff3b3b"), 0.35) })
 		end
 	end
 
 	-- ── Over the crest: the harbour, and the city across it ──
 	local edge = path.flat(crest)
 	local water = edge * CFrame.new(0, -58, -700)
-	part("Block", v(150, 70, 20), edge * CFrame.new(0, -37, 14), "#4a4d68", "concrete")
+	part("Block", v(150, 70, 12), edge * CFrame.new(0, -38.4, 4), "#4a4d68", "concrete")
 	part("Block", v(1900, 2, 1500), water, "#26375f", "plastic").Reflectance = 0.1
 	for k = 1, 34 do
 		local a = (k - 17.5) / 17
@@ -304,6 +425,11 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			-- (Off over the hill and gone, or it would drive off the edge.)
 			local s = c.from + c.speed * math.max(-1, m.t)
 			m.carry(c.car, if s < crest - 16 and m.since < 0.2 then path.road(s) * CFrame.new(c.lane, 0, 0) else CFrame.new(0, -400, 0))
+			-- (Its tail lamps, on the wet road behind it.)
+			m.move(c.tail.part, if s < crest - 16 and s > 24 and m.since < 0.2 then path.road(s - 18) * CFrame.new(c.lane, 0.34, 0) else CFrame.new(0, -400, 0))
+		end
+		if m.t < 2 then
+			m.carry(train, rail * CFrame.new(-150 + 118 * m.t, 0, 0))
 		end
 		-- Rain falls straight; the faster you go, the more it comes at you.
 		local way = m.cam.LookVector

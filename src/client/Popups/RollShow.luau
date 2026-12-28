@@ -345,6 +345,10 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 		local went, boomed, landed, fireworks = false, false, false, 0
 		local sucked = false
 		local shownOdds = ""
+		-- How far in it can go with the sign still whole: the screen above the doorway's middle.
+		local cam = workspace.CurrentCamera
+		local shape = if cam then cam.ViewportSize else Vector2.new(1280, 720)
+		local roomy = math.max(0.8, (R * shape.Y / shape.Magnitude + s.mid - s.H / 2) / 318)
 		return function(t: number, live: boolean)
 			local since = t - gate -- after the door goes (negative before it)
 			local landing = t - s.burst -- after the prize lands
@@ -377,7 +381,9 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			local jolt = if shut and t >= SHAKE_AT then (1 - clamp01(last / 0.32)) ^ 2 * (0.45 + 0.55 * step / 8) else 0
 
 			-- ── Closing in on the door, kicked back as it goes ──
-			local zoom = if away then 1 + 2.6 * seg(since, 0, 0.5) ^ 1.6 elseif shut then 1.12 - 0.12 * out(seg(t, 0, 0.42)) + 0.07 * smooth(charge) + 0.02 * jolt else 1 + 0.12 * (1 - settle)
+			-- (A phone on its side is short: there it stays back enough to keep the whole sign in sight.)
+			local close = math.min(1.07, roomy) -- where it has got to as the door goes
+			local zoom = if away then close + 2.6 * seg(since, 0, 0.5) ^ 1.6 elseif shut then math.min(1.12 - 0.12 * out(seg(t, 0, 0.42)) + 0.07 * smooth(charge), roomy) + 0.02 * jolt else close + 0.12 * (1 - settle)
 			garageScale.Scale = zoom
 			frontScale.Scale = zoom
 			-- (Out through the doorway: the garage goes by on every side.)

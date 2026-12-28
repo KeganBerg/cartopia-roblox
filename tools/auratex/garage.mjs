@@ -13,7 +13,7 @@ export function garage({ sharp }) {
   const draw = (body, vw, vh, w, h, box = `0 0 ${vw} ${vh}`) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${box}">${body}</svg>`), { density: 72 }).resize(w, h, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer()
 
   // The front of the garage, lit for the night: 1760 x 900, the doorway from (320, 270) to (960, 690).
-  // Drawn once and cut in two (a picture can be 1024 across at most), the right half melting into the
+  // Drawn once and cut in two (a picture can be 1024 across at most), the right half lapping over the
   // left where they meet, and with more wall above it and more drive below.
   const scene = () => {
     const ink = '#0b0f1c'
@@ -117,12 +117,8 @@ ${lamp(222)}${lamp(1058)}${post(288)}${post(960, true)}${sign}
     return data
   }
   const save = (data, h) => sharp(data, { raw: { width: 1024, height: h, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer()
-  const half = (left) => async () => {
-    const data = await cut(left, 512, 1024, 1024)
-    // (The right half comes in over the left across the strip they share.)
-    if (left) for (let j = 0; j < 1024; j++) for (let i = 0; i < 40; i++) data[(j * 1024 + i) * 4 + 3] = Math.round(data[(j * 1024 + i) * 4 + 3] * (i / 40))
-    return save(data, 1024)
-  }
+  // (The two halves share a strip, the same in both, so there's no join to see.)
+  const half = (left) => async () => save(await cut(left, 512, 1024, 1024), 1024)
   // More wall above and more drive below, for a phone held upright: 900 x 450 each, one over the other.
   const tall = async () => save(Buffer.concat([await cut(489, 0, 1024, 512), await cut(489, 1536, 1024, 512)]), 1024)
   // The sign's bulbs lit, every other one: the show turns it round for the rest. White, to be coloured.

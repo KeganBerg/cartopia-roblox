@@ -49,6 +49,26 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 		local ragged = 3 * hash(i, 1)
 		table.insert(slabs, { s = s, home = at, g = b.group(at, function()
 			part("Block", v(46, 2, SLAB - 0.7), at * CFrame.new(0, -1, 0), "#454357", "plastic")
+			-- (Patched, cracked, and its iron sticking out where it broke.)
+			part("Block", v(9 + 8 * hash(i, 121), 0.06, 6 + 7 * hash(i, 122)), at * CFrame.new((hash(i, 123) - 0.5) * 26, 0.02, (hash(i, 124) - 0.5) * 7), "#3a3849", "plastic")
+			local from = v((hash(i, 125) - 0.5) * 30, 0.05, -8)
+			for j = 1, if b.low then 0 else 3 do
+				local to = from + v((hash(i, 125 + j) - 0.5) * 12, 0, 4.6)
+				part("Block", v(0.45, 0.06, (to - from).Magnitude + 0.3), at * CFrame.lookAt((from + to) / 2, to), "#1d1a2c", "plastic")
+				from = to
+			end
+			for j = 1, if b.low then 2 else 5 do
+				part("Block", v(0.35, 0.35, 5), at * CFrame.new(-18 + j * 6 + 3 * hash(i, 130 + j), -1.2, -SLAB / 2 - 0.6) * CFrame.Angles((hash(i, 136 + j) - 0.5) * 0.7, (hash(i, 142 + j) - 0.5) * 0.7, 0), "#8a6a5c", "metal")
+			end
+			if i % 5 == 2 then
+				-- (An arrow, straight on.)
+				for _, side in { -11, 11 } do
+					part("Block", v(1, 0.08, 7), at * CFrame.new(side, 0.04, 2), "#dfe2f4", "plastic")
+					for e = -1, 1, 2 do
+						part("Block", v(1, 0.08, 4.4), at * CFrame.new(side + e * 1.3, 0.05, -1.9) * CFrame.Angles(0, e * 0.7, 0), "#dfe2f4", "plastic")
+					end
+				end
+			end
 			-- (The ground it was torn out of.)
 			part("Block", v(40 - ragged, 6, SLAB - 4), at * CFrame.new(ragged / 2, -4.6, 0) * CFrame.Angles(0, 0.06, 0.03), "#4b3f63", "slate")
 			part("Block", v(24, 7, SLAB - 9), at * CFrame.new(-5 + 10 * hash(i, 2), -10, 1) * CFrame.Angles(0.1, 0.4, 0.12), "#3e3355", "slate")
@@ -95,7 +115,13 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 				for r = 1, floors - 1 do
 					for face = 0, 3 do
 						if hash(k * 5 + r, j * 4 + face) > (if b.low then 0.74 else 0.5) then
-							part("Block", v(w * 0.7, 3.4, 0.5), at * CFrame.Angles(0, face * math.pi / 2, 0) * CFrame.new(0, r * 9, w / 2 + 0.1), PAPER[math.floor(hash(k + r, j + face) * #PAPER) + 1], "neon")
+							local shade = PAPER[math.floor(hash(k + r, j + face) * #PAPER) + 1]
+							local two = hash(k * 3 + r, j * 4 + face) -- (one side of the floor, the other, or both)
+							for e = -1, 1, 2 do
+								if two * e < 0.62 * e or two < 0.3 then
+									part("Block", v(w * 0.3, 4.2, 0.5), at * CFrame.Angles(0, face * math.pi / 2, 0) * CFrame.new(e * w * 0.2, r * 9, w / 2 + 0.1), shade, "neon")
+								end
+							end
 						end
 					end
 				end
@@ -118,6 +144,15 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 		lump(100 + k, run, last * CFrame.new(side * (86 + 34 * ((k - 1) // 2)), -46 + 48 * ((k + 1) // 2 - 1) + 20 * hash(k, 31), -130 - 60 * ((k - 1) // 2)) * CFrame.Angles((hash(k, 32) - 0.5) * 0.9, hash(k, 33) * 6, (hash(k, 34) - 0.5) * 1.3), 2 + k % 2, 0.9)
 	end
 
+	-- Rubble hanging along the way: it's what goes by close that tells you how fast this is.
+	for i = 1, if b.low then 60 else 170 do
+		local s = 40 + (run - 90) * (i / (if b.low then 60 else 170))
+		local a = hash(i, 151) * math.pi * 2
+		local far = 34 + 60 * hash(i, 152) ^ 1.5
+		local size = 2 + 7 * hash(i, 153) ^ 2
+		part(if i % 3 == 0 then "Wedge" else "Block", v(size, size * (0.6 + 0.6 * hash(i, 154)), size * (0.8 + 0.6 * hash(i, 155))), path.at(s) * CFrame.new(math.cos(a) * far, math.sin(a) * far, 0) * tumble(i, i), if i % 6 == 0 then "#6a5f94" else "#54466f", "slate")
+	end
+
 	-- ── Cars, weightless ──
 	local cars: { { home: CFrame, g: Kit.Group, s: number, k: number } } = {}
 	for k, c in { { 175, -30, 20, "scatto" }, { 330, 34, 14, "vette" }, { 520, -32, 24, "kitsune" }, { 730, 30, 20, "gullwing" }, { run + 30, -46, 26, "rattler" }, { run + 46, 50, 6, "lowrider" } } do
@@ -133,7 +168,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 
 	-- ── The moon: a shell of rock round a heart of crystal ──
 	local moon = last * CFrame.new(0, 26, -560)
-	type Rock = { p: BasePart, way: Vector3, turn: CFrame, k: number }
+	type Rock = { p: BasePart, over: BasePart?, way: Vector3, turn: CFrame, k: number }
 	local rocks: { Rock } = {}
 	local many = if b.low then 84 else 130
 	for i = 1, many do
@@ -146,7 +181,9 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 		local turn = CFrame.lookAt(Vector3.zero, way, if math.abs(y) > 0.95 then Vector3.xAxis else Vector3.yAxis) * CFrame.Angles(0, 0, hash(i, 41) * 6)
 		local shade = hex("#d8d0e4"):Lerp(hex("#7c7298"), hash(i, 42))
 		local p = part(if i % 5 == 0 then "Wedge" else "Block", v(size * (0.75 + 0.6 * hash(i, 43)), size * (0.75 + 0.55 * hash(i, 44)), 40 + 50 * hash(i, 45)), moon * CFrame.new(way * MOON), "#" .. shade:ToHex(), "slate")
-		table.insert(rocks, { p = p, way = way, turn = turn, k = i })
+		-- (Another across it, corner over face: a boulder, not a box.)
+		local over = if b.low then nil else part("Block", p.Size * v(0.8, 0.8, 1.12), moon * CFrame.new(way * MOON), "#" .. shade:Lerp(hex("#5d5478"), 0.22):ToHex(), "slate")
+		table.insert(rocks, { p = p, over = over, way = way, turn = turn, k = i })
 	end
 	-- (What's inside it, till it's out.)
 	local core = b.glows(part("Ball", v(MOON * 1.7, MOON * 1.7, MOON * 1.7), moon, "#ffffff", "neon"))
@@ -194,6 +231,12 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 			part("Block", v(4.4, 4.4, 46), CFrame.identity, "#ffb45a", "neon", 0.25),
 			part("Block", v(2.4, 2.4, 110), CFrame.identity, "#ff6a5a", "neon", 0.55),
 		} }
+	end
+	-- What the moon throws at you as it goes: splinters of the crystal, past on every side.
+	local shards: { BasePart } = {}
+	for i = 1, if b.low then 26 else 64 do
+		local long = 9 + 20 * hash(i, 161)
+		shards[i] = part("Wedge", v(1.6 + 2.4 * hash(i, 162), 1.4 + 2 * hash(i, 163), long), CFrame.new(0, -900, 0), ({ "#9a78ff", "#ff8ad0", "#7fa4ff", "#ffe2a0" })[i % 4 + 1], if i % 2 == 0 then "neon" else "glass")
 	end
 	local bolts: { { BasePart } } = {}
 	for i = 1, if b.low then 3 else 5 do
@@ -243,12 +286,30 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 			local way = spin * q.way
 			-- (Those thrown your way go by on either side, clear of the prize.)
 			local push = if way.Z > 0.2 then Vector3.new(way.X * 1.1 + (if way.X >= 0 then 0.34 else -0.34), way.Y * 1.1, 0) * blown * MOON else Vector3.zero
-			m.move(q.p, moon * CFrame.new(way * r + push) * spin * q.turn * tumble(q.k, blown * 3 * hash(q.k, 63) + a * 0.12 * hash(q.k, 64)))
+			local at = moon * CFrame.new(way * r + push) * spin * q.turn * tumble(q.k, blown * 3 * hash(q.k, 63) + a * 0.12 * hash(q.k, 64))
+			m.move(q.p, at)
+			if q.over then
+				m.move(q.over, at * CFrame.Angles(0.35, 0.3, 0.785))
+			end
 		end
 		for _, q in crystals do
 			local beat = 1 + 0.05 * math.sin(t * 3 + q.k)
 			local r = MOON * (0.1 + 0.12 * blown) * beat
 			m.carry(q.g, moon * CFrame.Angles(0, t * 0.12, 0) * CFrame.new(q.way * r) * q.turn)
+		end
+		for i, p in shards do
+			local late = 0.12 * hash(i, 164)
+			local k = (since - late) / (0.7 + 0.5 * hash(i, 165))
+			if k <= 0 or k >= 1 then
+				m.move(p, AWAY)
+			else
+				local ang = i * 2.39996
+				local wide = 60 + 210 * hash(i, 166)
+				local from = moon.Position
+				local to = m.cam * CFrame.new(math.cos(ang) * wide, math.sin(ang) * wide * 0.7, 60).Position
+				local at = from:Lerp(to, 0.25 + 0.75 * k)
+				m.move(p, CFrame.lookAt(at, to) * CFrame.Angles(0, 0, t * 7 + i))
+			end
 		end
 		m.move(core, if since > 0.12 then AWAY else moon)
 		shine.img.ImageColor3 = m.tint
