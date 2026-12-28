@@ -10,6 +10,7 @@
 -- Each one prints, once it has settled:
 --   HUBTN <state> <button> x y w h ok|COVERED by <what>|OFF SCREEN     every button that shows
 --   HUHIT <state> <button> x <button>                                  two buttons that touch
+--   HUPRESS <state> <button> opened <page>                             what a press brought up
 --   HUSHOW <state> <screen size> buttons=<n> bad=<n>                   it now holds still for a picture
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -21,7 +22,7 @@ local Hud = require(Client:WaitForChild("Hud"))
 local Ui = require(Client:WaitForChild("Ui"))
 local TownCamera = require(Client:WaitForChild("TownCamera"))
 local Warp = require(Client:WaitForChild("Popups"):WaitForChild("Warp"))
-local HOLD = 7
+local HOLD = 4
 
 local tag = Instance.new("ScreenGui")
 tag.Name, tag.DisplayOrder, tag.IgnoreGuiInset, tag.ResetOnSpawn = "TestBuild", 9999, true, false
@@ -63,10 +64,8 @@ local function check(state)
 	local list, bad = {}, 0
 	for _, b in gui:GetDescendants() do
 		if b:IsA("GuiButton") and Ui.actionOf(b) and shown(b) and b.AbsoluteSize.X > 4 and b.AbsoluteSize.X < screen.X * 0.8 then
-			local inset = game:GetService("GuiService"):GetGuiInset()
-			local layer = b:FindFirstAncestorWhichIsA("ScreenGui")
-			local add = if layer and layer.IgnoreGuiInset then Vector2.zero else inset
-			local p, s = b.AbsolutePosition + add, b.AbsoluteSize
+			-- (AbsolutePosition starts under Roblox's top bar, also on a layer that goes behind it.)
+			local p, s = b.AbsolutePosition + game:GetService("GuiService"):GetGuiInset(), b.AbsoluteSize
 			local mid = b.AbsolutePosition + s / 2
 			-- (Clipped away in a scrolling list: not on the screen.)
 			local clip = b:FindFirstAncestorWhichIsA("ScrollingFrame")
@@ -110,7 +109,14 @@ local function tap(want, within)
 		for _, b in (within or gui):GetDescendants() do
 			if b:IsA("GuiButton") and Ui.actionOf(b) and shown(b) then
 				local n = string.lower(nameOf(b))
-				if (exact and (string.lower(b.Name) == want or string.lower(b.Parent.Name) == want)) or (not exact and string.find(n, want, 1, true)) then
+				local up = b
+				for _ = 1, if exact then 3 else 0 do
+					if string.lower(up.Name) == want then
+						break
+					end
+					up = up.Parent or up
+				end
+				if (exact and string.lower(up.Name) == want) or (not exact and string.find(n, want, 1, true)) then
 					print("HUTAP", nameOf(b))
 					Ui.actionOf(b)()
 					return
@@ -141,6 +147,17 @@ local function open(name)
 	task.wait(1.6)
 	check(name)
 end
+-- Presses each button of a state and says which page came up (each one was checked to be on top).
+local function press(state, names)
+	local rootGui = gui:FindFirstChild("Dock", true).Parent
+	for _, n in names do
+		shut()
+		tap(n)
+		task.wait(1.2)
+		print("HUPRESS", state, n, "opened", if mapUp() then "map" else tostring(rootGui:GetAttribute("MenuName")))
+	end
+	shut()
+end
 local put = game:GetService("ReplicatedStorage"):WaitForChild("CkPut", 30)
 local function world(car)
 	shut()
@@ -156,27 +173,39 @@ STEPS = {
 		TownCamera.setWalking(false)
 		task.wait(3)
 		check("town")
+		task.wait(HOLD)
+		press("town", { "Rewards", "SHOP", "CARS", "MAP", "SOCIAL", "Store", "GoalTracker", "Race" })
 	end,
 	walk = function()
 		world(false)
 		check("walk")
+		task.wait(HOLD)
+		press("walk", { "CARS", "MAP", "SOCIAL", "GoalTracker", "Race" })
 	end,
 	drive = function()
 		world(true)
 		check("drive")
+		task.wait(HOLD)
+		press("drive", { "MapTile", "GoalTracker", "Race" })
 	end,
 	racing = function()
 		shut()
 		Hud.open("race", "quick")
 		task.wait(5)
 		tap("race ", gui:FindFirstChild("Panel", true))
+		task.wait(2)
+		tap("go!", gui:FindFirstChild("Panel", true))
 		task.wait(12)
 		check("racing")
 	end,
 	chase = function()
+		shut()
 		player:SetAttribute("CkRun", "car")
 		task.wait(9)
 		check("chase")
+		task.wait(HOLD)
+		player:SetAttribute("CkRun", "stop")
+		task.wait(3)
 	end,
 }
 local function run(v)

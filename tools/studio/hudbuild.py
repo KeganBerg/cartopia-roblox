@@ -27,6 +27,13 @@ old = "local function queue(ctx: any)\n"
 if s.count(old) != 1:
     sys.exit("hudbuild: Popups/FlashWarning has changed, look for: " + old)
 f.write_text(s.replace(old, old + "\tif true then\n\t\treturn\n\tend\n"), encoding="utf-8", newline="\n")
+# (And the Daily Spin opens itself over the town.)
+f = root / "src/client/Popups/DailySpin.luau"
+s = f.read_text(encoding="utf-8")
+old = "function DailySpin.tryOpen(ctx: any)\n"
+if s.count(old) != 1:
+    sys.exit("hudbuild: Popups/DailySpin has changed, look for: " + old)
+f.write_text(s.replace(old, old + "\tif true then\n\t\treturn\n\tend\n"), encoding="utf-8", newline="\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaHudCheck"
