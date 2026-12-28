@@ -104,6 +104,32 @@ end
 
 export type Shell = { u: number, v: number, w: number, d: number, y: number, h: number, c: string, m: string?, floors: number, first: number?, step: number, win: { number }, lit: number, seed: number, bay: number?, doors: { { side: string, a: number, w: number, h: number } }?, blank: { [string]: boolean }?, plain: boolean? }
 
+-- Where a shell's windows are on one of its sides, floor by floor (none over its doorways).
+function Kit.windowSpots(b: Shell, side: string): { { a: number, y: number, floor: number, k: number } }
+	local out = {}
+	if b.blank and b.blank[side] then
+		return out
+	end
+	local wide = if side == "s" or side == "n" then b.w else b.d
+	local n = math.max(1, math.floor((wide - 8) / (b.bay or 13)))
+	for f = 0, b.floors - 1 do
+		for k = 1, n do
+			local a = (k - (n + 1) / 2) * (wide - 8) / n
+			local y = b.y + (b.first or 8) + f * b.step
+			local clear = true
+			for _, d in b.doors or {} do
+				if d.side == side and math.abs(a - d.a) < d.w / 2 + b.win[1] / 2 + 2.4 and y - b.win[2] / 2 < b.y + d.h + 6 then
+					clear = false
+				end
+			end
+			if clear then
+				table.insert(out, { a = a, y = y, floor = f, k = k })
+			end
+		end
+	end
+	return out
+end
+
 -- A building's shell: four walls round an empty inside (its doorways left open for what's hung in them),
 -- plinth, string courses, corner stones, windows, a cornice. Its roof is added apart.
 function Kit.shell(out: Out, b: Shell)
@@ -157,24 +183,9 @@ function Kit.shell(out: Out, b: Shell)
 				put("CornerStone", "Block", e * (wide / 2 - (if k % 2 == 0 then 1.5 else 1.05) + 0.15), b.y + 5.4 + k * 4.4, 0.1, if k % 2 == 0 then 3.2 else 2.3, 2.2, 0.36, Kit.CAP, "Concrete", { lod = "near" })
 			end
 		end
-		if not (b.blank and b.blank[side]) then
-			local n = math.max(1, math.floor((wide - 8) / (b.bay or 13)))
-			for f = 0, b.floors - 1 do
-				for k = 1, n do
-					local a = (k - (n + 1) / 2) * (wide - 8) / n
-					local y = b.y + (b.first or 8) + f * b.step
-					local clear = true
-					for _, d in cuts do
-						if math.abs(a - d.a) < d.w / 2 + b.win[1] / 2 + 2.4 and y - b.win[2] / 2 < b.y + d.h + 6 then
-							clear = false
-						end
-					end
-					if clear then
-						local seed = b.seed * 97 + i * 31 + f * 13 + k
-						Kit.window(put, a, y, b.win[1], b.win[2], hash(seed, 1) < b.lit, seed)
-					end
-				end
-			end
+		for _, q in Kit.windowSpots(b, side) do
+			local seed = b.seed * 97 + i * 31 + q.floor * 13 + q.k
+			Kit.window(put, q.a, q.y, b.win[1], b.win[2], hash(seed, 1) < b.lit, seed)
 		end
 		if not b.plain then
 			Kit.pipe(put, wide / 2 - 4.6, b.y, b.y + b.h - 2.6)
@@ -236,7 +247,7 @@ function Kit.gable(out: Out, u: number, v: number, w: number, d: number, y: numb
 	for _, e in { -1, 1 } do
 		for k = 0, steps - 1 do
 			local wide = d * (1 - (k + 0.5) / steps)
-			box(out, "Gable", "Block", u + e * (w / 2 - 1), y + rise * (k + 0.5) / steps, v, 2, rise / steps + 0.05, wide, wall, "Brick", { lod = "both" })
+			box(out, "Gable", "Block", u + e * (w / 2 - 1), y + rise * (k + 0.5) / steps + 0.03, v, 2, rise / steps + 0.05, wide, wall, "Brick", { lod = "both" })
 		end
 		for _, s in { -1, 1 } do
 			local g = box(out, "Barge", "Block", u + e * (w / 2 + 1.5), y + rise / 2 - 0.1, v + s * half / 2, 0.6, 1.5, len, Kit.CAP, "Concrete", { lod = "near" })
@@ -450,11 +461,13 @@ end
 
 -- A lump of sea rock, a smaller one against it, weed or barnacles low down.
 local ROCKS = { "#4d565f", "#5b646d", "#434c55", "#667079" }
+-- (Slabs of it grown through one another at odd angles, broken faces and all: a ball reads as a pebble.)
 function Kit.rock(out: Out, u: number, y: number, v: number, r: number, seed: number, solid: boolean?, weed: boolean?)
 	local a = seed * 1.7
-	box(out, "SeaRock", "Egg", u, y + r * 0.2, v, r * 2.3, r * 1.7, r * 1.9, ROCKS[seed % 4 + 1], "Rock", { lod = "both", ry = a, rz = (hash(seed, 3) - 0.5) * 0.7, solid = solid })
-	box(out, "SeaRock", "Egg", u + math.sin(a) * r * 0.8, y - r * 0.05, v + math.cos(a) * r * 0.7, r * 1.4, r * 1.1, r * 1.2, ROCKS[(seed + 1) % 4 + 1], "Rock", { lod = "near", ry = a + 1, rz = 0.4 })
-	box(out, "SeaRock", "Block", u - math.sin(a) * r * 0.5, y + r * 0.1, v - math.cos(a) * r * 0.4, r * 1.25, r * 1.1, r * 1.1, ROCKS[(seed + 2) % 4 + 1], "Rock", { lod = "near", ry = a * 2, rz = 0.5, rx = 0.3 })
+	local c = seed % 4
+	box(out, "SeaRock", "Block", u, y + r * 0.12, v, r * 1.75, r * 1.35, r * 1.45, ROCKS[c + 1], "Rock", { lod = "both", ry = a, rz = 0.22 + hash(seed, 3) * 0.3, rx = (hash(seed, 4) - 0.5) * 0.5, solid = solid })
+	box(out, "SeaRock", "Block", u + math.sin(a) * r * 0.2, y + r * 0.22, v + math.cos(a) * r * 0.2, r * 1.3, r * 1.25, r * 1.5, ROCKS[(c + 3) % 4 + 1], "Rock", { lod = "both", ry = a + 0.8, rz = -0.35, rx = 0.3 })
+	box(out, "SeaRock", "Block", u - math.sin(a) * r * 0.85, y - r * 0.1, v - math.cos(a) * r * 0.75, r * 1.05, r * 0.95, r * 0.9, ROCKS[(c + 2) % 4 + 1], "Rock", { lod = "near", ry = a * 2, rz = 0.5, rx = 0.3 })
 	if weed then
 		box(out, "Seaweed", "Egg", u + math.sin(a + 2) * r * 0.8, y - r * 0.1, v + math.cos(a + 2) * r * 0.8, r * 1.1, r * 0.5, r * 0.9, "#3f6f55", "Grass", { lod = "near", ry = a })
 	end

@@ -1299,11 +1299,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local bw = math.max(150, math.ceil(Ui.textWidth(label, 22)) + 44)
 			local go = K.button(rivalFace, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -PAD, 1, -PAD), Size = UDim2.fromOffset(bw, 58) }, label, onGo, kind, 22)
 			if cur and not cur.locked and (cur.away or 0) <= 0 then
-				-- The rival's in town: the race button throbs to be tapped (.rm-go.rm-alert).
-				local throb = Motion.scaleOf(go)
-				table.insert(K.steps, function(tt: number)
-					throb.Scale = 1 + (1 - math.cos(tt * math.pi * 2 / 1.6)) * 0.025
-				end)
+				-- The rival's in town: a light sweeps the race button to be tapped. (The web's throb,
+				-- .rm-go.rm-alert, made its words jump between pixel sizes here: see Ui.shine.)
+				Ui.shine(go:FindFirstChild("Face") :: GuiObject)
 			end
 			local leftX = PAD + disc + 16
 			local room = cw - 2 * INSET - leftX - bw - 2 * PAD
