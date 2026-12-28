@@ -519,4 +519,56 @@ return function(test)
 			Cata.release(level)
 		end
 	end)
+
+	test("catacombs: the lantern track runs from the road to the shack's doors, drivable and clear", function()
+		local Landscape = require("../src/shared/Landscape")
+		local pts = Landscape.SHACK_TRACK
+		assert((Landscape.road(pts[1][1], pts[1][2])) < Landscape.SHOULDER, "it starts off the road")
+		local door, last = Cata.SHACK_DOOR, pts[#pts]
+		assert((last[1] - door.x) ^ 2 + (last[2] - door.z) ^ 2 < 25, "it stops short of the doors")
+		for k = 2, #pts do
+			local a, b = pts[k - 1], pts[k]
+			local n = math.ceil(math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2) / 8)
+			for i = 1, n do
+				local function at(t)
+					return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t
+				end
+				local x0, z0 = at((i - 1) / n)
+				local x1, z1 = at(i / n)
+				local run = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
+				local rise = math.abs(Landscape.sample(x1, z1).h - Landscape.sample(x0, z0).h)
+				assert(rise / run < 0.4, `a slope of {rise / run} at {x1}, {z1}`)
+			end
+		end
+		local lamps = 0
+		for _, p in Cata.trailPieces() do
+			if p.n == "TrailPost" or p.n == "GatePost" then
+				assert(Landscape.shackTrack(p.x, p.z) > Landscape.SHACK_TRACK_HALF + 1, "a post stands in the track")
+				assert(p.y - p.w / 2 < Landscape.sample(p.x, p.z).h, "a post floats")
+			elseif p.n == "LampGlass" then
+				lamps += 1
+			end
+		end
+		assert(lamps >= 12, `{lamps} lanterns`)
+		for _, t in Landscape.trees() do
+			assert(Landscape.shackTrack(t[1], t[2]) > 10, "a tree on the track")
+		end
+		for _, t in Cata.shackTrees() do
+			assert(Landscape.shackTrack(t[1], t[2]) > 10, "a pine of the shack's on the track")
+		end
+	end)
+
+	test("catacombs: nothing stands between the shack's doors and the chest", function()
+		local s, c = Cata.SHACK, Cata.CHEST
+		local cy, sy = math.cos(s.yaw), math.sin(s.yaw)
+		for _, p in Cata.shackPieces() do
+			local dx, dz = p.x - s.x, p.z - s.z
+			local a, l = dx * cy - dz * sy, dx * sy + dz * cy
+			local low, high = p.y - s.y - p.h / 2, p.y - s.y + p.h / 2
+			if p.solid and l > -8 and l < 5 and high > 1 and low < 6 then
+				assert(math.abs(a) - math.max(p.w, p.d) / 2 > 1.5, `{p.n} stands in the way`)
+			end
+		end
+		assert(c)
+	end)
 end
