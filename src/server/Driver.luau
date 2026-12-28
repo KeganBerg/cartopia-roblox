@@ -29,6 +29,9 @@ end)
 
 -- The head's top stays this far under the roof (a share of the room over the seat).
 Driver.HEADROOM = 0.9
+-- And this much again (studs at the car's scale 1): hair tips back with the seat and the head nods
+-- while driving, and under a low, raked roof a share of the room alone left it touching.
+Driver.CLEAR = 0.12
 -- Never drawn smaller or bigger than this (a share of the avatar's own size).
 Driver.MIN_SCALE = 0.22
 -- Under a low roof the driver first leans back further (as in a racing seat), as far as this,
@@ -125,7 +128,7 @@ function Driver.scaleFor(rig: Model, cab: Cabin, carScale: number): (number, num
 	local thigh = part(rig, "LeftUpperLeg")
 	local seat = (if thigh then thigh.Size.Z / 2 else 0.5)
 	local top = headTop(rig)
-	local room = (if cab.tall then cab.roof else math.min(cab.roof, Driver.MAX_ROOF)) * carScale * Driver.HEADROOM
+	local room = ((if cab.tall then cab.roof else math.min(cab.roof, Driver.MAX_ROOF)) * Driver.HEADROOM - Driver.CLEAR) * carScale
 	local lean = cab.back
 	local s = room / math.max(seat + top * math.cos(lean), 1e-3)
 	if s < Driver.TARGET then
@@ -286,7 +289,10 @@ function Driver.seat(character: Model, car: Model, carScale: number): Model?
 	if rootPart then
 		rootPart:Destroy()
 	end
-	Driver.place(rig, cab, carScale, car:GetPivot(), lean)
+	-- (Where the car is now, worked out from the avatar it's welded to as server/Drive does: it's been
+	-- driven or has dropped onto the road while the look loaded, and its own pivot stays behind.)
+	local feet = root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0)
+	Driver.place(rig, cab, carScale, feet * CFrame.Angles(0, math.pi, 0), lean)
 	for _, d in rig:GetDescendants() do
 		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
 			d:Destroy()

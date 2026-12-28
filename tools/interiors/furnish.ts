@@ -397,7 +397,7 @@ export function furnish(k: Kit): Cabin | null {
   const half = m.half ?? Math.min(0.6, shellBox(k, ['paint'])[2] - 0.03)
   const wheel = m.wheels[0] as WheelAt | undefined
   // Rays look down from just under the wheel (or the seat backs, in a car without one).
-  const lookFrom = wheel ? wheel.y - 0.005 : Math.max(...m.seats.map((s) => s.y + s.back * 0.6))
+  let lookFrom = wheel ? wheel.y - 0.005 : Math.max(...m.seats.map((s) => s.y + s.back * 0.6))
   const frontZ = Math.max(...m.seats.map((s) => s.z))
   const front = m.seats.filter((s) => Math.abs(s.z - frontZ) < 0.03)
   const driver = wheel ? front.reduce((a, b) => (Math.abs(b.x - wheel.x) < Math.abs(a.x - wheel.x) ? b : a)) : front[0]
@@ -411,6 +411,18 @@ export function furnish(k: Kit): Cabin | null {
   // cut away and a carpeted tub set in, so the front seats sit low behind the doors as in a real
   // car, with the room over them a driver needs. On a lofted body whose top already ran over
   // the seats (only their backs showing) the tub goes down to the floor its drawing sat them on.
+  //
+  // (Some bodies run a deck of paint right across at the foot of the windows, with the drawing's own
+  // seats and wheel under it: nothing of them, or of the driver, could be seen. That deck is the
+  // lid, so it's looked for from over it: paint above the wheel with the windows' glass or posts
+  // round it, not the open air there is over a roof.)
+  if (wheel && !driver.own) {
+    const z = driver.z + 0.05
+    const up = paintHit([driver.x, lookFrom, z], [0, 1, 0], 0.4)
+    const y = lookFrom + up
+    const walled = (yy: number) => [-1, 1].every((s) => hit([driver.x, yy, z], [s, 0, 0], 1) < 1) && Number.isFinite(hit([driver.x, yy, z], [0, 1, 0], 0.6))
+    if (Number.isFinite(up) && walled(y + 0.05) && walled(y + 0.09)) { lookFrom = y + 0.03 }
+  }
   let tubFloor = NaN
   let lid = NaN
   let tubBack = NaN
@@ -465,10 +477,12 @@ export function furnish(k: Kit): Cabin | null {
         if (!hollow) cutLid(k, ['paint', 'stripe'], t[0], t[1], t[2], t[3], f - 0.02, lid + 0.03, true, false, 0.45, { y: f, part: 'dash' })
         // (And anything else of the body's own running through it low down, like a glowing spine.)
         cutLid(k, ['display', 'dark', 'black'], t[0], t[1], t[2], t[3], f - 0.02, lid - 0.015, true, true)
+        // (And a flat dark panel lying on top of it, over the seats: it hid the driver's legs.)
+        cutLid(k, ['display', 'dark', 'black'], t[0], t[1], t[2], t[3], lid - 0.015, lid + 0.02, true, false, 0.97)
         // (A glass house drawn as a closed box sunk into the body has a floor of glass, too. Only
         // that flat floor goes: a canopy's side windows lean in over the tub, and cutting them
         // left a hole in the side of the cabin you could see the sky through.)
-        if (!hollow) cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, lid + 0.01, true, false, 0.97)
+        if (!hollow) cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, lid + 0.04, true, false, 0.97)
         // (In a hollow body only its flat glass floor goes, low over the seats; a raked screen stays.)
         else cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, f + 0.1, true, false, 0.97)
         hit = caster(shellOf(k, ['paint', 'glass']))
@@ -480,6 +494,11 @@ export function furnish(k: Kit): Cabin | null {
         tubBack = t[2]
         tubRect = t
         for (const st of front) st.y = f
+      } else if (lid > driver.y + 0.035) {
+        // (No room for a tub, a tyre right under the seat: the front row sits on the body's top.)
+        const rise = lid - 0.004 - driver.y
+        wheel.y = Math.max(wheel.y, lid + 0.1)
+        for (const st of front) st.y += rise
       }
     }
   }
@@ -525,15 +544,22 @@ export function furnish(k: Kit): Cabin | null {
   // or ahead comes back towards the shoulders on a longer column.
   const wheelZ0 = wheel.z
   if (!wheel.own) {
-    const room = Math.min(roof, 0.3)
+    const room = Math.min(roof, 0.3) - 0.013 // (Driver.CLEAR)
     const reach = 0.46 * room * 0.85
-    const sy = hip[1] + 0.58 * room, sz = hip[2] - 0.02
+    const sy = hip[1] + 0.58 * room
+    // (Under a low roof the driver leans well back, and the shoulders with them.)
+    const sz = hip[2] - (roof < 0.19 ? 0.036 : 0.02)
     const dy = wheel.y - sy, dz = wheel.z - sz
     const d = Math.hypot(dy, dz)
     if (d > reach) {
       wheel.y = Math.max(hip[1] + 0.35 * room, sy + (dy / d) * reach)
       wheel.z = sz + (dz / d) * reach
     }
+  } else {
+    // (A wheel the drawing set itself stays put: the driver sits a little forward to it instead.)
+    const room = Math.min(roof, 0.3) - 0.013
+    const far = Math.hypot(wheel.y - (hip[1] + 0.58 * room), wheel.z - (hip[2] - 0.02)) - 0.46 * room * 0.85
+    if (far > 0) hip[2] += Math.min(far, 0.045)
   }
   // (Every wheel the drawing asked for is drawn at the end, after the dash is measured.)
   const wheelsLeft = () => { for (const w of m.wheels) if (!w.own) drawWheel(k, w.x, w.y, w.z, w === wheel && atWheel ? atWheel.face : undefined) }
@@ -689,7 +715,7 @@ export function furnish(k: Kit): Cabin | null {
   // Pedals: clutch, brake and throttle hanging in the driver's footwell under the dash.
   const pz = Math.min(z1 - 0.025, wheel.z + 0.1)
   const pd = hit([wheel.x, floorY + 0.06, pz], [0, -1, 0], 0.2)
-  const pFloor = Number.isFinite(pd) ? floorY + 0.06 - pd : floorY
+  const pFloor = Number.isFinite(pd) ? Math.max(floorY + 0.06 - pd, tubbed ? floorY : -Infinity) : floorY
   const pedalY = pFloor + 0.035
   for (const [dx, wide] of [[-side * 0.033, 0.018], [0, 0.022], [side * 0.032, 0.013]] as const) {
     const px = wheel.x + dx
