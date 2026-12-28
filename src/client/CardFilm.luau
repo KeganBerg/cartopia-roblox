@@ -196,7 +196,7 @@ end
 
 -- What comes off the car: smoke from sliding tyres, sparks off the rails, a trail in the air, its
 -- headlamps in the dark.
-type Effects = { step: (f: any, body: CFrame) -> (), cut: (far: boolean) -> () }
+type Effects = { step: (f: any, body: CFrame, eye: Vector3) -> (), cut: (far: boolean) -> () }
 local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turned: CFrame): Effects
 	local wheels: { Part } = {}
 	local emitters: { ParticleEmitter } = {}
@@ -296,8 +296,21 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turn
 		b.Shadows = not low
 		b.Parent = a
 	end
+	-- A film crew's lamp for the dark places: off the car's side that the camera's on, up out of the
+	-- picture, so the car reads whatever it's passing.
+	local lamp: Part? = nil
+	if film.key then
+		local a = anchor(folder, "Key")
+		lamp = a
+		local b = Instance.new("PointLight")
+		b.Color = Color3.fromRGB(255, 244, 230)
+		b.Brightness = film.key
+		b.Range = 26
+		b.Shadows = false
+		b.Parent = a
+	end
 	return {
-		step = function(f: any, body: CFrame)
+		step = function(f: any, body: CFrame, eye: Vector3)
 			for k, a in wheels do
 				local r = rig.spots[k]
 				-- (Thrown back and up, off the tread.)
@@ -325,6 +338,10 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turn
 			end
 			if tail then
 				tail.CFrame = body * CFrame.new(0, 2.6, -7)
+			end
+			if lamp then
+				local side = if body:PointToObjectSpace(eye).X < 0 then -1 else 1
+				lamp.CFrame = body * CFrame.new(side * 10, 9, 5)
 			end
 			if nose then
 				nose.CFrame = body * CFrame.new(0, 2.3, 9.2) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(-5), 0, 0)
@@ -531,7 +548,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 				cfs[k] = frame * cf
 			end
 			workspace:BulkMoveTo(rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
-			fx.step(film.car[i], body)
+			fx.step(film.car[i], body, frame * v3(film.view[i].p))
 			-- The camera, opened up so the card's window shows the film's own picture, and turned so
 			-- what it aims at is in the window's middle.
 			local a, b = film.view[i], film.view[j]

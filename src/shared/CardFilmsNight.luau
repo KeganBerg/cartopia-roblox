@@ -83,19 +83,20 @@ return function(Films: any): { [string]: () -> any }
 		return {
 			id = "museum",
 			car = "nightglass",
+			key = 0.9,
 			beam = "#dfeaff",
 			smoke = "#c8d0e6",
 			drive = { kind = "road", path = HALL, drift = CardDrive.drifts(HALL, 0.6), from = 6, time = 4.2, speed = { { 0, 18 } }, grip = 1.35, power = 40 },
 			shots = {
-				{ kind = "orbit", time = 4, from = -88, till = -64, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
+				{ kind = "orbit", time = 4, from = -106, till = -82, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 46, shake = 0.8 },
 			},
 			more = {
 				{
 					drive = { kind = "road", path = AWAY, drift = CardDrive.drifts(AWAY, 0.6), from = 10, time = 8.2, speed = CardDrive.pace(AWAY, 50, 1.3), grip = 1.45, power = 44 },
 					shots = {
-						{ kind = "orbit", time = 2, from = -130, till = -172, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
-						{ kind = "orbit", time = 3, from = -118, till = -88, at = { 19, 5.5, 0 }, to = { 18.05, 4.67, 0 }, look = { 0, 2, -1 }, fov = 40, shake = 0.6 },
-						{ kind = "orbit", time = 3, from = -28, till = -58, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+						{ kind = "orbit", time = 2, from = -130, till = -172, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 36, shake = 0.4 },
+						{ kind = "orbit", time = 3, from = -118, till = -82, at = { 19, 5.5, 0 }, to = { 18.05, 4.67, 0 }, look = { 0, 2, -1 }, fov = 34, shake = 0.6 },
+						{ kind = "orbit", time = 3, from = -28, till = -58, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 41, shake = 0.5 },
 					},
 				},
 			},
@@ -149,31 +150,33 @@ return function(Films: any): { [string]: () -> any }
 		local Road, Land = shared("OldRoad"), shared("Landscape")
 		local T = Land.TUNNEL
 		local X, Z = T.x0, T.z0
-		local Y = 0
+		local Y, FALL = 0, 0
 		do
-			-- (Its deck's top.)
+			-- (Its deck's top where the car comes in, and how it falls away from there.)
 			for _, p in Road.pieces("summer") do
 				if p.n == "Deck" then
-					Y = p.y + 1.5
+					FALL = math.abs(p.r[6] / p.r[5])
+					Y = p.y + 1.5 + FALL * T.len / 2
 					break
 				end
 			end
 		end
 		local pts: { { number } } = {}
 		for s = -170, 640, 16 do
-			table.insert(pts, { T.ax * s, 0, T.az * s })
+			table.insert(pts, { T.ax * s, -FALL * math.max(0, s), T.az * s })
 		end
 		local PATH = CardDrive.path(pts)
 		return {
 			id = "midnight",
 			car = "nightrunner",
+			key = 1.2,
 			beam = "#fff0cc",
 			drive = { kind = "road", path = PATH, from = 30, time = 11.6, speed = { { 0, 55 } }, drift = { { 200, 0 }, { 250, 0.42 }, { 315, -0.42 }, { 390, 0.45 }, { 475, -0.42 }, { 560, 0.3 }, { 620, 0 } }, line = { { 0, 0 }, { 220, 0 }, { 280, 4 }, { 350, -4 }, { 430, 4.5 }, { 520, -3 }, { 600, 0 } }, grip = 1.5, power = 50, bumps = 0.02 },
 			shots = {
-				{ kind = "orbit", time = 2.7, from = -118, till = -142, at = { 16.5, 5.5, 0 }, to = { 15.67, 4.67, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
-				{ kind = "orbit", time = 2.8, from = -154, till = -130, at = { 16.5, 12.5, 0 }, to = { 15.67, 10.62, 0 }, look = { 0, 1, -1 }, fov = 45, shake = 0.4 },
-				{ kind = "orbit", time = 3, from = -28, till = -70, at = { 13.5, 3.2, 0 }, to = { 12.82, 3.36, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 2.9, from = -22, till = -46, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+				{ kind = "orbit", time = 2.7, from = -118, till = -142, at = { 16.5, 5.5, 0 }, to = { 15.67, 4.67, 0 }, look = { 0, 2, -1 }, fov = 40, shake = 0.6 },
+				{ kind = "orbit", time = 2.8, from = -154, till = -130, at = { 16.5, 12.5, 0 }, to = { 15.67, 10.62, 0 }, look = { 0, 1, -1 }, fov = 41, shake = 0.4 },
+				{ kind = "orbit", time = 3, from = -28, till = -70, at = { 13.5, 3.2, 0 }, to = { 12.82, 3.36, 0 }, look = { 0, 2, 0 }, fov = 49, shake = 0.8 },
+				{ kind = "orbit", time = 2.9, from = -22, till = -46, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 41, shake = 0.5 },
 			},
 			set = function()
 				local list = {}
@@ -213,12 +216,12 @@ return function(Films: any): { [string]: () -> any }
 				-- (Its own sodium lamps, closer than the road's old ones, so the car's never lost.)
 				for s = 14, 566, 34 do
 					local x, z = at(s, 0)
-					box(out, "Sodium", "Block", x, 17.4, z, 2.2, 0.5, 5, "#ffc46b", "Neon", { lod = "near", ry = yaw, light = { range = 46, brightness = 1.1, colour = "#ffa53e" } })
+					box(out, "Sodium", "Block", x, 17.4, z, 2.2, 0.5, 5, "#ffc46b", "Neon", { lod = "near", ry = yaw, light = { range = 46, brightness = 0.7, colour = "#ffa53e" } })
 				end
 				table.insert(list, section(out))
 				return list
 			end,
-			look = indoor("#7f7a8c", "#14141f", 110, 460, { exposure = 0.05 }),
+			look = indoor("#7f7a8c", "#14141f", 110, 460, { exposure = -0.1 }),
 		}
 	end
 
@@ -237,10 +240,10 @@ return function(Films: any): { [string]: () -> any }
 			spray = true,
 			drive = { kind = "road", path = PATH, from = 40, time = 11.8, speed = { { 0, 104 } }, drift = { { 230, 0 }, { 340, 0.5 }, { 440, -0.35 }, { 520, 0 }, { 690, 0 }, { 780, -0.5 }, { 880, 0.35 }, { 960, 0 } }, line = { { 0, -7 }, { 260, -7 }, { 420, 7 }, { 700, 7 }, { 860, -7 }, { 1200, 0 } }, grip = 1.7, power = 60 },
 			shots = {
-				{ kind = "orbit", time = 2.6, from = -88, till = -46, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 3.2, from = -118, till = -88, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
-				{ kind = "orbit", time = 2.9, from = -148, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
-				{ kind = "orbit", time = 2.9, from = -28, till = -58, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+				{ kind = "orbit", time = 2.6, from = -88, till = -46, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 48, shake = 0.8 },
+				{ kind = "orbit", time = 3.2, from = -118, till = -88, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 40, shake = 0.6 },
+				{ kind = "orbit", time = 2.9, from = -148, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 37, shake = 0.4 },
+				{ kind = "orbit", time = 2.9, from = -28, till = -58, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 41, shake = 0.5 },
 			},
 			set = function()
 				local list = {}
@@ -317,20 +320,21 @@ return function(Films: any): { [string]: () -> any }
 		return {
 			id = "circle",
 			car = "starseeker",
+			key = 0.6,
 			beam = "#bff6ff",
 			smoke = "#e6d49a",
 			trail = "#9ff2ff",
 			drive = { kind = "road", path = LAP, drift = CardDrive.drifts(LAP, 0.8), from = 14, time = 6.2, speed = CardDrive.pace(LAP, 60, 1.3), grip = 1.4, power = 40, bumps = 0.08 },
 			shots = {
-				{ kind = "orbit", time = 2.8, from = -88, till = -46, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 3.2, from = -148, till = -124, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
+				{ kind = "orbit", time = 2.8, from = -88, till = -46, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 49, shake = 0.8 },
+				{ kind = "orbit", time = 3.2, from = -130, till = -154, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 40, shake = 0.6 },
 			},
 			more = {
 				{
 					drive = { kind = "air", path = FLY, from = 20, time = 6.2, speed = { { 0, 54 }, { 200, 62 }, { 400, 76 } }, power = 60 },
 					shots = {
 						{ kind = "orbit", time = 2.9, from = -148, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
-						{ kind = "orbit", time = 3.1, from = -28, till = -58, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+						{ kind = "orbit", time = 3.1, from = -28, till = -58, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 44, shake = 0.5 },
 					},
 				},
 			},
@@ -418,10 +422,10 @@ return function(Films: any): { [string]: () -> any }
 			spray = true,
 			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.7), from = 14, time = 11.8, speed = CardDrive.pace(PATH, 52, 1.15), grip = 1.35, power = 40, bumps = 0.12 },
 			shots = {
-				{ kind = "orbit", time = 2.8, from = -148, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
-				{ kind = "orbit", time = 3, from = -40, till = -16, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 3, from = -88, till = -118, at = { 19, 5.5, 0 }, to = { 18.05, 4.67, 0 }, look = { 0, 2, -1 }, fov = 40, shake = 0.6 },
-				{ kind = "orbit", time = 2.9, from = -40, till = -16, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+				{ kind = "orbit", time = 2.8, from = 148, till = 112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 34, shake = 0.4 },
+				{ kind = "orbit", time = 3, from = 92, till = 120, at = { 16.5, 9, 0 }, to = { 15.67, 8.1, 0 }, look = { 0, 1.6, 0 }, fov = 41, shake = 0.6 },
+				{ kind = "orbit", time = 3, from = 40, till = 16, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 46, shake = 0.8 },
+				{ kind = "orbit", time = 2.9, from = 16, till = 40, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 40, shake = 0.5 },
 			},
 			set = function()
 				local list = {}
@@ -519,14 +523,15 @@ return function(Films: any): { [string]: () -> any }
 		return {
 			id = "blackgull",
 			car = "contraband",
+			key = 0.5,
 			beam = "#fff0cc",
 			smoke = "#c9ccd6",
 			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.7), from = 10, time = 11.8, speed = CardDrive.pace(PATH, 58, 1.35), grip = 1.45, power = 44 },
 			shots = {
-				{ kind = "orbit", time = 2.9, from = -88, till = -124, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
-				{ kind = "orbit", time = 3, from = -148, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
+				{ kind = "orbit", time = 2.9, from = -94, till = -136, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
+				{ kind = "orbit", time = 3, from = -148, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 41, shake = 0.4 },
 				{ kind = "orbit", time = 3, from = -88, till = -46, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 2.7, from = -16, till = -40, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+				{ kind = "orbit", time = 2.7, from = -34, till = -10, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
 			},
 			set = function()
 				local list = {}
@@ -594,14 +599,15 @@ return function(Films: any): { [string]: () -> any }
 		return {
 			id = "cityKey",
 			car = "skeletonkey",
+			key = 0.7,
 			beam = "#ffe6b8",
 			smoke = "#dcd6d0",
 			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.75), from = 14, time = 11.8, speed = CardDrive.pace(PATH, 60, 1.45, 60), grip = 1.5, power = 50, brake = 60 },
 			shots = {
-				{ kind = "orbit", time = 2.7, from = 118, till = 88, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
-				{ kind = "orbit", time = 3.1, from = 106, till = 148, at = { 16.5, 9, 0 }, to = { 15.67, 7.65, 0 }, look = { 0, 1, -1 }, fov = 45, shake = 0.4 },
-				{ kind = "orbit", time = 3, from = 52, till = 88, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 2.9, from = 28, till = 58, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+				{ kind = "orbit", time = 2.7, from = 118, till = 88, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 38, shake = 0.6 },
+				{ kind = "orbit", time = 3.1, from = 172, till = 130, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 37, shake = 0.4 },
+				{ kind = "orbit", time = 3, from = 64, till = 106, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 49, shake = 0.8 },
+				{ kind = "orbit", time = 2.9, from = 28, till = 58, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 42, shake = 0.5 },
 			},
 			set = function()
 				local list = {}
@@ -665,15 +671,15 @@ return function(Films: any): { [string]: () -> any }
 			spray = true,
 			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.6), from = 60, time = 6, speed = CardDrive.pace(PATH, 72, 1.3), grip = 1.5, power = 50 },
 			shots = {
-				{ kind = "orbit", time = 2.8, from = -40, till = -64, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 3, from = -166, till = -142, at = { 19, 9, 0 }, to = { 18.05, 7.65, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
+				{ kind = "orbit", time = 2.8, from = -28, till = -58, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
+				{ kind = "orbit", time = 3, from = -148, till = -172, at = { 16.5, 9, 0 }, to = { 15.67, 7.65, 0 }, look = { 0, 1, -1 }, fov = 45, shake = 0.4 },
 			},
 			more = {
 				{
 					drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.6), from = half, time = 6, speed = CardDrive.pace(PATH, 72, 1.3), grip = 1.5, power = 50 },
 					shots = {
-						{ kind = "orbit", time = 3, from = -136, till = -160, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
-						{ kind = "orbit", time = 2.9, from = -10, till = -40, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+						{ kind = "orbit", time = 3, from = -130, till = -166, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
+						{ kind = "orbit", time = 2.9, from = -10, till = -52, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
 					},
 				},
 			},
@@ -683,7 +689,7 @@ return function(Films: any): { [string]: () -> any }
 				Films.sweep(q, PATH, 7)
 				return list
 			end,
-			look = indoor("#8fb2d2", "#1d3a56", 80, 340, { exposure = 0.05 }),
+			look = indoor("#6f93bb", "#15304c", 80, 340, { exposure = -0.12 }),
 		}
 	end
 
@@ -712,10 +718,10 @@ return function(Films: any): { [string]: () -> any }
 			smoke = "#d8b98a",
 			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.7), from = 16, time = 11.8, speed = { { 0, 34 } }, grip = 1.7, power = 50 },
 			shots = {
-				{ kind = "orbit", time = 3, from = -148, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
-				{ kind = "orbit", time = 3, from = -94, till = -70, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
-				{ kind = "orbit", time = 2.9, from = -118, till = -94, at = { 16.5, 5.5, 0 }, to = { 15.67, 4.67, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
-				{ kind = "orbit", time = 2.8, from = -52, till = -76, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
+				{ kind = "orbit", time = 3, from = -148, till = -118, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 36, shake = 0.4 },
+				{ kind = "orbit", time = 3, from = -88, till = -112, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
+				{ kind = "orbit", time = 2.9, from = -112, till = -136, at = { 16.5, 5.5, 0 }, to = { 15.67, 4.67, 0 }, look = { 0, 2, -1 }, fov = 41, shake = 0.6 },
+				{ kind = "orbit", time = 2.8, from = -64, till = -88, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
 			},
 			set = function()
 				local list = {}
@@ -744,7 +750,7 @@ return function(Films: any): { [string]: () -> any }
 				table.insert(list, section(out))
 				return list
 			end,
-			look = indoor("#9a7a5c", "#3a1c10", 90, 360, { exposure = 0.05 }),
+			look = indoor("#7f8296", "#241a22", 90, 360, { exposure = -0.12, saturation = 0.04 }),
 		}
 	end
 

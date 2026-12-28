@@ -33,6 +33,7 @@ export type Film = {
 	set: () -> ({ Section }, { Parked }?),
 	look: { [string]: any }, -- its light (client/DayNight Indoor), or `phase`, a time of the real day
 	beam: string?, -- its headlights' colour, where it's dark
+	key: number?, -- how bright a lamp the film crew holds off the camera's side of it, in the dark
 	sparks: boolean?, -- off the rails
 	smoke: string?, -- the colour of its tyre smoke
 	spray: boolean?, -- it throws that up all the time (water, sand, snow), not only as it slides
