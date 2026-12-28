@@ -12,6 +12,14 @@ local Story = require("../src/server/StoryRace")
 local PhantomServer = require("../src/server/Phantom")
 local IslandServer = require("../src/server/IslandRaces")
 
+local Trials = require("../src/server/Trials")
+local TrialRoutes = require("../src/shared/TrialRoutes")
+local HubRace = require("../src/server/HubRace")
+local HubEvents = require("../src/shared/HubEvents")
+local HubCircuit = require("../src/shared/HubCircuit")
+local Raceway = require("../src/shared/Raceway")
+local RacePasses = require("../src/server/RacePasses")
+
 local ME = 7
 
 -- Drives `path` ({ x, z, y } from the line to the finish) as a car of this PI would, from GO at
@@ -87,7 +95,7 @@ local function run(server, path, cps, radius, goAt, pi, net, o)
 					-- (One may be made up by the next: client/Trials counts it too.)
 					assert(e.i > cpsSeen and e.i <= cpsSeen + 2, `checkpoint {e.i} came after {cpsSeen}`)
 					cpsSeen = e.i
-				else
+				elseif e.op ~= "go" and e.op ~= "count" then
 					last = e
 				end
 			end
@@ -220,5 +228,77 @@ return function(test)
 			local e, _, truth = select(2, story(ADR.byId, id, r.pace * 1.3, NETS["held up 6 s"]))
 			assert(e and e.ms and math.abs(e.ms / 1000 - truth) < 0.35, `{id}: {e and e.op} {e and e.why}`)
 		end
+	end)
+	test("the street race and both Grand Prix tracks too", function()
+		local function line(points)
+			local path = {}
+			for _, p in points do
+				table.insert(path, { p.x, p.z, 0 })
+			end
+			return path
+		end
+		-- What run() drives, on these two servers' own calls. Their "cp"s and end come as events.
+		local function drive(name, net, points, radius, from, new)
+			local cps = {}
+			for _, p in points do
+				table.insert(cps, { p.x, 0, p.z, p.dx, p.dz })
+			end
+			local path = line(points)
+			table.insert(path, 1, { from.x, from.z, 0 })
+			local dense = Phantom.dense(path, 4)
+			local server = new(dense[1][1], dense[1][2])
+			local e, n, truth = run(server, dense, cps, radius, 100, 60, net)
+			assert(e and (e.op == "finish" or e.op == "done"), `{name}: {e and e.op} {e and e.why}`)
+			assert(math.abs(e.ms / 1000 - truth) < 0.35, `{name}: timed {e.ms}, drove {truth}`)
+			assert(n == #cps - 1, `{name}: {n} of {#cps - 1} checkpoints`)
+			assert(e.place == 1)
+		end
+		for name, net in NETS do
+			local street = TrialRoutes.LIST[1]
+			local g = TrialRoutes.start(street, 1400)
+			local from = { x = g.x - g.dx * 30, z = g.z - g.dz * 30 }
+			local t = Trials.new(nil, 1400)
+			drive(`street, {name}`, net, t.points[street.id], TrialRoutes.RADIUS, from, function(x, z)
+				local heat = { route = street.id, goAt = 100, racers = { [ME] = { phase = "count", next = 1, lastAt = 100 } }, finished = {}, of = 1, need = 1 }
+				table.insert(t.heats, heat)
+				local p = t:_player(ME)
+				p.heat, p.x, p.z, p.at = heat, x, z, 99.9
+				return {
+					pass = function(_, uid, i, at, now)
+						t:pass(uid, i, at, now)
+					end,
+					step = function(_, cars, now)
+						cars[ME].name = "Me"
+						return t:step({ cars[ME] }, now), {}
+					end,
+				}
+			end)
+			for _, route in { HubEvents.RACE, HubEvents.RACE2 } do
+				local grid = if route == HubEvents.RACE then Raceway.WORLD_GRID[1] else HubCircuit.GRID[1]
+				local race = HubRace.new(route, 1400, function()
+					return true
+				end)
+				drive(`{route.name}, {name}`, net, race.points, race.radius, grid, function(x, z)
+					race:open({ start = 0, closeAt = 600 })
+					race:tick(ME, "Me", x, z, 0, true, 100 - HubRace.COUNT, "d")
+					return {
+						pass = function(_, uid, i, at, now)
+							race:pass(uid, i, at, now)
+						end,
+						step = function(_, cars, now)
+							local c = cars[ME]
+							return { [ME] = race:tick(ME, "Me", c.x, c.z, 40, true, now, "d") }, {}
+						end,
+					}
+				end)
+			end
+		end
+	end)
+	test("a finish whose news comes late is placed by its time", function()
+		local done = {}
+		assert(RacePasses.rank(done, { id = 1, ms = 30000 }) == 1)
+		assert(RacePasses.rank(done, { id = 2, ms = 29000 }) == 1)
+		assert(RacePasses.rank(done, { id = 3, ms = 30000 }) == 3)
+		assert(done[1].id == 2 and done[2].id == 1 and done[2].place == 2 and done[3].place == 3)
 	end)
 end

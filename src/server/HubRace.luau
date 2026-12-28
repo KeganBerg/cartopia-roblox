@@ -2,12 +2,13 @@
 -- The Hub Grand Prix's races (server/HubEvents runs them; shared/HubEvents has the route and the
 -- grid). While the event's on, the raceway's grid (shared/Raceway) waits for a car: the first one to
 -- stop on it starts the countdown (Ev.COUNT s, others can join), then everyone on the grid starts
--- together and drives through the glowing checkpoints in order; places go by who crosses the
+-- together and drives through the checkpoints in order; places go by who crosses the
 -- finish first. When they're all in (or out), the grid waits again, so one player alone can race
 -- straight away. Score only: no money, gems or XP.
 --
 -- The server keeps the time from where it sees each car (tick, ten times a second), as
--- server/Trials does. Racers see it through the same Trial events and client/Trials (rings, the
+-- server/Trials does, with each player's own reports for a car it sees late (server/RacePasses).
+-- Racers see it through the same Trial events and client/Trials (rings, the
 -- timer, the result card), with route "hubgp" and the route's look in `info`:
 --   "count" { route, info, goAt, points }   joined the grid; GO at goAt (server time, s)
 --   "go"    { route, startAt, n }
@@ -23,6 +24,7 @@ local TrialRoutes = (if (getfenv(1) :: any).game
 local LapCount = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("LapCount"))
 	else (require :: any)("../shared/LapCount")) :: any
+local RacePasses = (if (getfenv(1) :: any).game then require((script :: any).Parent.RacePasses) else (require :: any)("./RacePasses")) :: any
 
 local HubRace = {}
 HubRace.__index = HubRace
@@ -40,12 +42,13 @@ HubRace.RUN = 170 -- a race is called off this long after GO (s)
 -- countdown starts after closeAt (the event's end).
 export type Heat = { start: number, goAt: number?, stop: number?, closeAt: number? }
 
-type Racer = { name: string, phase: string, next: number, lastAt: number, x: number?, z: number?, ms: number? }
+type Racer = { name: string, phase: string, next: number, lastAt: number, x: number?, z: number?, ms: number?, goAt: number? }
 
 export type HubRace = typeof(setmetatable(
 	{} :: {
 		route: any,
-		info: { name: string, color: string, laps: number?, circuit: string? },
+		info: { name: string, color: string, laps: number?, circuit: string?, radius: number, lines: boolean },
+		cps: { any }, -- the points as server/RacePasses reads them
 		points: { any },
 		onGrid: (x: number, z: number) -> boolean,
 		heat: Heat?,
@@ -65,12 +68,20 @@ export type HubRace = typeof(setmetatable(
 
 -- route: shared/HubEvents.RACE; pitch: World.PITCH; onGrid: HubEvents.onGrid.
 function HubRace.new(route: any, pitch: number, onGrid: (x: number, z: number) -> boolean): HubRace
+	local points = if route.points then table.clone(route.points) else TrialRoutes.checkpoints(route, pitch)
+	local cps = {}
+	for _, p in points do
+		table.insert(cps, { p.x, 0, p.z })
+	end
+	local radius = route.radius or TrialRoutes.RADIUS
 	return setmetatable({
 		route = route,
-		info = { name = route.name, color = route.color, laps = route.laps, circuit = route.circuit },
+		-- (radius, lines: how a checkpoint counts, for client/Trials.watchGates.)
+		info = { name = route.name, color = route.color, laps = route.laps, circuit = route.circuit, radius = radius, lines = route.points ~= nil },
+		cps = cps,
 		-- (A route on its own circuit, the raceway, brings its checkpoints, length, ring size, time
 		-- limit and top speed; one on the world's roads has them worked out from its corners.)
-		points = if route.points then table.clone(route.points) else TrialRoutes.checkpoints(route, pitch),
+		points = points,
 		onGrid = onGrid,
 		heat = nil,
 		racers = {},
@@ -80,7 +91,7 @@ function HubRace.new(route: any, pitch: number, onGrid: (x: number, z: number) -
 		day = "",
 		circuit = route.points ~= nil,
 		length = route.length or TrialRoutes.length(route, pitch),
-		radius = route.radius or TrialRoutes.RADIUS,
+		radius = radius,
 		run = route.run or HubRace.RUN,
 		fastest = route.fastest or HubRace.FASTEST,
 	}, HubRace)
@@ -220,8 +231,11 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 		return out
 	end
 	local px, pz = r.x, r.z
+	local warped = if r.phase == "run"
+		then RacePasses.warped(r, x, z, now, HubRace.JUMP)
+		else px ~= nil and pz ~= nil and (x - px) ^ 2 + (z - pz) ^ 2 > HubRace.JUMP ^ 2
 	r.x, r.z = x, z
-	if px and pz and (x - px) ^ 2 + (z - pz) ^ 2 > HubRace.JUMP ^ 2 then
+	if warped then
 		cancel(self, userId, "warp", out)
 		return out
 	end
@@ -237,13 +251,15 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 		end
 		r.phase = "run"
 		r.lastAt = goAt
+		r.goAt = goAt
 		table.insert(out, { op = "go", route = self.route.id, startAt = goAt, n = #self.points })
 	end
-	if now >= stop then
+	local pending = RacePasses.pending(r, self.cps, now)
+	if now >= stop and not pending then
 		cancel(self, userId, "time", out)
 		return out
 	end
-	if now - r.lastAt > HubRace.LOST then
+	if now - r.lastAt > HubRace.LOST and not pending then
 		cancel(self, userId, "lost", out)
 		return out
 	end
@@ -251,6 +267,7 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 		return out
 	end
 	-- Checkpoints passed since the last look (more than one only if they're close together).
+	local seen: number? = nil
 	while r.next <= #self.points do
 		local p = self.points[r.next]
 		-- (On a track: over its line, right across it, and the finish only there: shared/LapCount.)
@@ -261,40 +278,60 @@ function HubRace.tick(self: HubRace, userId: number, name: string, x: number, z:
 		if not hit then
 			break
 		end
-		local ms = (now - goAt) * 1000
 		r.lastAt = now
 		if r.next == #self.points then
-			-- The finish: a time quicker than any car could drive doesn't count.
-			if ms / 1000 < self:minSeconds() then
-				cancel(self, userId, "warp", out)
-				return out
-			end
-			self.racers[userId] = nil
-			local place = #self.finished + 1
-			table.insert(self.finished, { id = userId, name = name, ms = ms, place = place })
-			local old = self.today[userId]
-			if not old or ms < old.ms then
-				self.today[userId] = { name = name, ms = ms }
-			end
-			table.insert(out, {
-				op = "done",
-				route = self.route.id,
-				info = self.info,
-				race = true,
-				ms = ms,
-				place = place,
-				of = self:count(),
-				pb = old == nil or ms < old.ms,
-				best = if old and old.ms < ms then old.ms else ms,
-				server = self:rows(userId),
-				all = self:best(userId),
-			})
-			return out
+			seen = now - goAt
+			r.next += 1
+			break
 		end
-		table.insert(out, { op = "cp", route = self.route.id, i = r.next, n = #self.points, ms = ms })
+		table.insert(out, { op = "cp", route = self.route.id, i = r.next, n = #self.points, ms = (now - goAt) * 1000 })
 		r.next += 1
 	end
+	-- (And the ones the player's own device reported: server/RacePasses.)
+	while r.next < RacePasses.reached(r, self.cps) do
+		r.lastAt = now
+		table.insert(out, { op = "cp", route = self.route.id, i = r.next, n = #self.points, ms = (now - goAt) * 1000 })
+		r.next += 1
+	end
+	local secs = RacePasses.finish(r, self.cps, x, z, now, seen)
+	if not secs then
+		return out
+	end
+	-- The finish: a time quicker than any car could drive doesn't count.
+	if secs < self:minSeconds() then
+		cancel(self, userId, "warp", out)
+		return out
+	end
+	local ms = secs * 1000
+	self.racers[userId] = nil
+	local place = RacePasses.rank(self.finished, { id = userId, name = name, ms = ms, place = 0 })
+	local old = self.today[userId]
+	if not old or ms < old.ms then
+		self.today[userId] = { name = name, ms = ms }
+	end
+	table.insert(out, {
+		op = "done",
+		route = self.route.id,
+		info = self.info,
+		race = true,
+		ms = ms,
+		place = place,
+		of = self:count(),
+		pb = old == nil or ms < old.ms,
+		best = if old and old.ms < ms then old.ms else ms,
+		server = self:rows(userId),
+		all = self:best(userId),
+	})
 	return out
+end
+
+-- A checkpoint the player's device says it drove through. (On a track each one counts: missing one
+-- is a cut, shared/LapCount.)
+function HubRace.pass(self: HubRace, userId: number, i: any, at: any, now: number)
+	local r = self.racers[userId]
+	if r and r.phase == "run" then
+		RacePasses.report(r, self.cps, if self.circuit then LapCount.REACH else self.radius, i, at, now, if self.circuit then 0 else nil)
+	end
 end
 
 -- The quickest the route can be driven (s): its length at FASTEST.
