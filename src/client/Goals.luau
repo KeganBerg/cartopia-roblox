@@ -728,7 +728,7 @@ local function questsTab(ctx: any, list: Instance, again: () -> ()): number
 			ss.Transparency = 0
 		end
 		r.Size = UDim2.new(1, 0, 1, -4)
-		local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.new(0, 10, 0.5, -36), Size = UDim2.fromOffset(72, 72), BackgroundColor3 = Color3.fromHex(if hint.icon == "🔍" then "#e3d9fb" elseif hint.icon == "⭐" then "#ffe9a8" else "#dbe8fa"), Parent = r }, { Ui.corner(16) })
+		local icon = Ui.new("Frame", { Name = "Icon", Position = UDim2.new(0, 10, 0.5, -36), Size = UDim2.fromOffset(72, 72), BackgroundColor3 = if hint.icon == "⭐" then Ui.GILT else Color3.fromHex(if hint.icon == "🔍" then "#e3d9fb" else "#dbe8fa"), Parent = r }, { Ui.corner(16) })
 		Ui.glyph(icon, hint.icon, 40)
 		if q.n > 1 then
 			local badge, words = Ui.badge(icon, PURPLE)

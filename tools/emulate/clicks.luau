@@ -3386,6 +3386,7 @@ do
 			local hrp = char:FindFirstChild("HumanoidRootPart") or roblox.Instance.new("Part")
 			hrp.Name = "HumanoidRootPart"
 			hrp.CFrame = roblox.CFrame.new(0, 5, 0)
+			hrp.Position = roblox.Vector3.new(0, 5, 0)
 			hrp.Parent = char
 		end
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
