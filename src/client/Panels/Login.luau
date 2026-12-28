@@ -143,9 +143,7 @@ function Login.open(ctx: any, arg: any?): Instance
 		end, { radius = 12, text = "🗺️ TREASURE HUNT", textSize = 17, textColor = INK })
 		local ok, TreasureHunt = pcall(require, script.Parent.Parent.TreasureHunt)
 		if ok and not (TreasureHunt :: any).state().dug then
-			-- (The sweep only: pulsing words this small jumped from one whole pixel size to the
-			-- next, which looked choppy. Kegan, 2026-12-28.)
-			Ui.shine(huntFace, nil, true)
+			Ui.shine(huntFace)
 		end
 	end
 
