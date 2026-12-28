@@ -3312,8 +3312,8 @@ do
 			shot("m-welcome", nil, pw, ph)
 			hud.ctx.close()
 		end
-		-- JUICE_SHOTS=1: the reward effects (client/Juice) and the first minute (Popups/FirstWelcome,
-		-- client/Guide), drawn with the HUD (the effects' own layer is moved into it for the picture).
+		-- JUICE_SHOTS=1: the reward effects (client/Juice) and the first minute (Popups/FirstWelcome),
+		-- drawn with the HUD (the effects' own layer is moved into it for the picture).
 		if process.env.JUICE_SHOTS then
 			local Juice = emu.require(client.Juice)
 			local function adopt()
@@ -3378,46 +3378,6 @@ do
 			end
 			adopt()
 			shot("m-juice-welcome", nil, pw, ph)
-			-- The tutorial's beacon over a building in the town (client/Guide).
-			hud.ctx.close()
-			for _, c in hud.gui:GetChildren() do
-				if c.Name == "Popup" then
-					c:Destroy()
-				end
-			end
-			clearFx()
-			-- (No town in this run: a lawn and a stand-in building at the town's scale, 20-stud tiles,
-			-- seen from the town camera's corner and distance.)
-			local stage = Instance.new("Folder")
-			stage.Name = "BeaconStage"
-			stage.Parent = game.Workspace
-			local function block(size, at, color)
-				local p = Instance.new("Part")
-				p.Anchored = true
-				p.Size = size
-				p.CFrame = roblox.CFrame.new(at)
-				p.Color = roblox.Color3.fromHex(color)
-				p.Parent = stage
-			end
-			block(roblox.Vector3.new(400, 1, 400), roblox.Vector3.new(0, -0.5, 0), "#7cb342")
-			block(roblox.Vector3.new(36, 18, 30), roblox.Vector3.new(0, 9, 0), "#e57373")
-			block(roblox.Vector3.new(30, 12, 30), roblox.Vector3.new(60, 6, -20), "#90caf9")
-			block(roblox.Vector3.new(30, 14, 26), roblox.Vector3.new(-50, 7, 40), "#ffe082")
-			block(roblox.Vector3.new(400, 1.2, 16), roblox.Vector3.new(0, -0.3, 40), "#616161")
-			local lit = game:GetService("Lighting")
-			lit.ClockTime = 13
-			lit.Brightness = 2
-			lit.FogEnd = 100000
-			local cam = game.Workspace.CurrentCamera
-			cam.CameraType = roblox.Enum.CameraType.Scriptable
-			cam.FieldOfView = 30
-			cam.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(75, 80, 75).Unit * 330, roblox.Vector3.new(0, 10, 0))
-			emu.require(client.Guide).point(roblox.Vector3.new(0, 22, 0))
-			local g = game.Workspace:FindFirstChild("Guide")
-			if g then
-				g.Parent = stage
-			end
-			shot("m-juice-beacon", stage, pw, ph)
 			process.exit(0)
 		end
 		emu.require(client.TrophyPic).preview = true
@@ -4328,8 +4288,42 @@ do
 			Emu.resumeWaits()
 		end
 	end
-	assert(hud.gui:FindFirstChild("PackFit", true), "a Legendary pull got no full-screen card")
+	assert(hud.gui:FindFirstChild("PackFit", true), "a new best roll got no full-screen card")
+	local menuSheet = panel:FindFirstChild("List", true)
+	while menuSheet and not menuSheet:GetAttribute("MotionSheet") do
+		menuSheet = menuSheet.Parent
+	end
+	assert(menuSheet and not menuSheet.Visible, "the menu shows through behind the full-screen card")
 	closePrize()
+	assert(menuSheet.Visible, "the menu didn't come back after KEEP ROLLING")
+	-- A roll that isn't a new best stays in the menu: no card, no confetti, soon over.
+	do
+		local desk = Emu.rollsDesk
+		local best = desk.records[1].best
+		assert(best and best.x >= 25000, "the Legendary isn't the best roll")
+		desk.records[1].best = { model = best.model, x = 1e30, kind = "cars" }
+		desk.last[1] = nil
+		Emu.rollsScript = 0.0001
+		local t1 = os.clock()
+		while os.clock() - t1 < 1.4 do
+			Emu.resumeWaits()
+		end
+		signalFor(if roll:IsA("GuiButton") then roll else roll:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+		t1 = os.clock()
+		while os.clock() - t1 < 1.1 do
+			Emu.resumeWaits()
+			assert(not hud.gui:FindFirstChild("PackFit", true), "a roll under the best played the full-screen card")
+		end
+		assert(not panel:FindFirstChild("Reel", true).Visible, "a quiet roll's reel is still going")
+		assert(menuSheet.Visible, "the menu left for a quiet roll")
+		shot("panel-roll-quiet", nil)
+		t1 = os.clock()
+		while os.clock() - t1 < 1.5 do
+			Emu.resumeWaits()
+		end
+		desk.records[1].best = best
+		desk.records[1].rolls += 1
+	end
 	local list = panel:FindFirstChild("List", true)
 	if list then
 		list.CanvasPosition = roblox.Vector2.new(0, 886)
@@ -7485,8 +7479,7 @@ do
 		local l = c and c:FindFirstChild("Line", true)
 		return l and l.Text or "(no card)"
 	end
-	-- The pulse must sit on its target: its rings are drawn round the very box of the button it
-	-- names (client/TapCue), and that box is on the screen.
+	-- The button to tap next (client/TapCue bounces it) must be on the screen.
 	local function checkHand(tag)
 		relayout()
 		-- (Lune can't read Position off a mesh part it made without defaults: harness, not game.)
@@ -7497,19 +7490,16 @@ do
 		end
 		local s = store.useGame.getState()
 		local box, el = Tut.box(s, layer())
-		local cueG = layer():FindFirstChild("TutCue")
 		if not box then
 			return "resting"
 		end
 		local lw, lh = layer().Size.X.Offset, layer().Size.Y.Offset
 		local cx, cy = box.x + box.w / 2, box.y + box.h / 2
-		local p = cueG and cueG.Visible and cueG.Position
-		local okCue = p and math.abs(p.X.Offset - box.x) < 1 and math.abs(p.Y.Offset - box.y) < 1 and math.abs(cueG.Size.X.Offset - box.w) < 1 and math.abs(cueG.Size.Y.Offset - box.h) < 1
 		local okIn = cx >= 0 and cy >= 0 and cx <= lw and cy <= lh
 		local what = if el then tostring(el:GetAttribute("Tut")) else "lot"
-		if not (okCue and okIn) then
+		if not okIn then
 			bad += 1
-			print(`[tutorial {tag}] the pulse is off its target {what}: box {math.floor(box.x)},{math.floor(box.y)} {math.floor(box.w)}x{math.floor(box.h)}, screen {lw}x{lh}`)
+			print(`[tutorial {tag}] the target {what} is off the screen: box {math.floor(box.x)},{math.floor(box.y)} {math.floor(box.w)}x{math.floor(box.h)}, screen {lw}x{lh}`)
 		end
 		return `{what} at {math.floor(cx)},{math.floor(cy)}`
 	end
@@ -7759,14 +7749,8 @@ do
 	assert(goal, "no goal screen after the last step")
 	-- One frame of the pulse's own loop, so it's put away for the picture as it would be in game.
 	pcall(Tut.frame)
-	local handShown = false
-	for _, d in hud.root:GetDescendants() do
-		if d.Name == "TutCue" and d.Visible then
-			handShown = true
-		end
-	end
-	print(`tutorial step 9: the goal screen; the pulse {if Tut.box(s, hud.root) or handShown then "shows" else "rests"}`)
-	assert(not handShown, "the pulse still shows over the goal screen")
+	print(`tutorial step 9: the goal screen; the bounce {if Tut.box(s, hud.root) then "shows" else "rests"}`)
+	assert(not Tut.box(s, hud.root), "something still bounces over the goal screen")
 	picture("goal", false)
 	local go = find(goal, function(d)
 		return d:IsA("TextButton") and d.Name == "Face" and label(d) == "Let's go!"
@@ -9424,15 +9408,14 @@ do
 			(renderSteps.Tips or Tips.frame)()
 		end
 		local card = root:FindFirstChild("Tip")
-		local ring = root:FindFirstChild("TipPulse")
-		print(`tips: "{tipNow and tipNow.id or "none"}", card {if card then "up" else "none"}, pulse {if ring and ring.Visible then "on" else "off"}`)
+		print(`tips: "{tipNow and tipNow.id or "none"}", card {if card then "up" else "none"}, bounce {if Tips.at then "on" else "off"}`)
 		if not tipNow or not card then
 			local st = store.useGame.getState()
 			problem(`no tip came up over the plain town (calm {tostring(Tips.calm(st))}: level {tostring(st.level)}, tutorial {tostring(st.tutorial)}, visiting {tostring(st.visiting)})`)
 		else
 			shot("tools-tip")
 			phone("tools-tip")
-			if not (ring and ring.Visible) then
+			if not Tips.at then
 				local why = {}
 				for _, d in hud.gui:GetDescendants() do
 					if d:GetAttribute("Tut") == tipNow.target and d:IsA("GuiObject") then
@@ -9447,7 +9430,7 @@ do
 						table.insert(why, `{d:GetFullName()} size {d.AbsoluteSize.X} hidden [{table.concat(hidden, ",")}]`)
 					end
 				end
-				problem(`the tip's pulse isn't on its button ({table.concat(why, "; ")})`)
+				problem(`the tip's button isn't bouncing ({table.concat(why, "; ")})`)
 			end
 			if not press(card, if tipNow.go then "Later" else "Got it") then
 				Tips.close()

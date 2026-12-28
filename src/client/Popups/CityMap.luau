@@ -338,8 +338,10 @@ function CityMapUi.start(ctx: any)
 		-- Fit the whole city in the body, at one scale both ways (as Ui.panel sizes its sheet).
 		local _, top = Ui.topbarInset()
 		local rw, rh = root.Size.X.Offset, root.Size.Y.Offset
-		local bw = math.min(rw - 40, 1240) - 28
-		local bh = math.min(rh - 40 - top, 780) - 61 - 10 - 14
+		-- (The sheet keeps 100 clear each side for the HUD's columns: at 40 the map ran out past it on
+		-- a laptop. The top bar is in screen pixels, the rest in the HUD's scaled units.)
+		local bw = math.min(rw - 200, 1240) - 28
+		local bh = math.min(rh - 40 - (if top > 0 then top / Ui.scaleOf(root) + 4 else 0), 780) - 61 - 10 - 14
 		fullS = math.min(bw / M.W, bh / M.H)
 		local frame = Ui.new("Frame", { Name = "Map", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(M.W * fullS, M.H * fullS), BackgroundColor3 = hex(LAND), ClipsDescendants = true, Parent = body }, {
 			Ui.corner(14),
@@ -352,10 +354,35 @@ function CityMapUi.start(ctx: any)
 
 		-- The secrets under way in the city (and under it): the world map's soft purple search
 		-- circle round where the next clue is (shared/SideQuests searchArea, client/Popups/Warp), with
-		-- a 🔍 to tap for the last clue. Only once that secret's started; under the places' pins.
+		-- a 🔍 to tap for the clue's card. Only once that secret's started; under the places' pins.
+		-- (The one tapped: its card, client/Popups/ClueCard, at the end of the map away from it.)
 		local clueSpots: { Vector2 } = {}
+		local clueCard: Instance? = nil
+		local function chooseClue(h: any?, at: number?)
+			if clueCard then
+				clueCard:Destroy()
+				clueCard = nil
+			end
+			if not h then
+				return
+			end
+			local ClueCard = require(script.Parent.ClueCard)
+			local Warp = require(script.Parent.Warp) :: any
+			local mw, mh = M.W * fullS, M.H * fullS
+			local w = math.min(ClueCard.MAX_W, mw - 24)
+			local low = (at or 0) > mh / 2
+			local pos = where()
+			clueCard = ClueCard.draw(h, w, { AnchorPoint = Vector2.new(0.5, if low then 0 else 1), Position = UDim2.new(0.5, 0, if low then 0 else 1, if low then 12 else -14), ZIndex = 40, Parent = frame }, ClueCard.offer(h, Warp.found, if pos then Vector2.new(pos.X, pos.Z) else nil), function(to: string, name: string)
+				if Warp.go(to, name) then
+					closeFull()
+				end
+			end, function()
+				chooseClue(nil)
+			end, closeFull)
+		end
 		pcall(function()
 			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
+			local Hints = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapHints")) :: any
 			local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
 			local taken: { Vector2 } = {}
 			for _, p in Route.places() do
@@ -372,30 +399,23 @@ function CityMapUi.start(ctx: any)
 					table.insert(names, { lx, ly, lx + w, ly + l.Size.Y.Offset })
 				end
 			end
-			for _, q in Quests.LIST do
-				local step = progress[q.id] or 0
-				local cx, cz, r = Quests.searchArea(q, step, progress)
-				if not cx then
-					continue
-				end
-				local x, y = M.fromWorld(cx, cz)
+			for _, h in Hints.clues(progress, function(name: string): any
+				return Players.LocalPlayer:GetAttribute(name)
+			end) do
+				local r = h.r
+				local x, y = M.fromWorld(h.x, h.z)
 				if x < 0 or y < 0 or x > M.W or y > M.H then
 					continue
 				end
-				local ring = Ui.new("Frame", { Name = `Search{q.id}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x * fullS, y * fullS), Size = UDim2.fromOffset(2 * r * fullS, 2 * r * fullS), BackgroundColor3 = hex("#9575cd"), BackgroundTransparency = 0.5, ZIndex = 10, Parent = canvas }, {
+				local ring = Ui.new("Frame", { Name = `Search{h.id}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x * fullS, y * fullS), Size = UDim2.fromOffset(2 * r * fullS, 2 * r * fullS), BackgroundColor3 = hex("#9575cd"), BackgroundTransparency = 0.5, ZIndex = 10, Parent = canvas }, {
 					Ui.round(),
 					Ui.stroke(3, hex("#673ab7"), 0.05),
 				})
 				TweenService:Create(ring, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.68 }):Play()
-				local clue = Quests.hint(q, if step <= 0 then 1 else step)
-				local words = if step <= 0 then `🔍 {q.name}: the way on is somewhere in this circle.` else `🔍 {q.name}: the next clue's somewhere in this circle.`
-				if step > 0 and clue then
-					words ..= ` {clue}`
-				end
 				-- (Its 🔍 sits in the circle clear of the places' pins and the other 🔍s.)
 				local R = r * fullS
 				local bx, by = R, R
-				for _, o in { { 0, 0 }, { 0.45, 0 }, { -0.45, 0 }, { 0, 0.45 }, { 0, -0.45 }, { 0.32, 0.32 }, { -0.32, 0.32 }, { 0.32, -0.32 }, { -0.32, -0.32 }, { 0.6, 0 }, { -0.6, 0 }, { 0, 0.6 }, { 0, -0.6 } } do
+				for _, o in { { 0, 0 }, { 0.45, 0 }, { -0.45, 0 }, { 0, 0.45 }, { 0, -0.45 }, { 0.32, 0.32 }, { -0.32, 0.32 }, { 0.32, -0.32 }, { -0.32, -0.32 }, { 0.6, 0 }, { -0.6, 0 }, { 0, 0.6 }, { 0, -0.6 }, { 0.8, 0 }, { -0.8, 0 }, { 0, -0.8 }, { 0.6, -0.6 }, { -0.6, -0.6 }, { 1, 0 }, { -1, 0 }, { 0, -1 }, { 0.8, -0.8 }, { -0.8, -0.8 }, { 1.3, 0 }, { -1.3, 0 }, { 0, -1.3 }, { 1.1, -0.9 }, { -1.1, -0.9 } } do
 					local tx, ty = x * fullS + o[1] * R, y * fullS + o[2] * R
 					local ok = tx > 18 and ty > 18 and tx < M.W * fullS - 18 and ty < M.H * fullS - 18
 					for _, b in taken do
@@ -418,9 +438,7 @@ function CityMapUi.start(ctx: any)
 				Ui.text({ Name = "Icon", Text = "🔍", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = badge })
 				Ui.onTap(badge :: any, function()
 					pcall(Sfx.tab)
-					if ctx.toast then
-						ctx.toast(words)
-					end
+					chooseClue(h, y * fullS)
 				end)
 			end
 		end)

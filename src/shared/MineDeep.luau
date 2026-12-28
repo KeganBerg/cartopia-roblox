@@ -71,6 +71,16 @@ builders.deep = function()
 		local a = (if i % 2 == 0 then -1 else 1) * (40 + 22 * hash(i, 9))
 		Kit.boulder(out, a, 1, 34 - i * 6, 3 + 4 * hash(i, 10), ROCK[i % 4 + 1], 230 + i)
 	end
+	-- (Nothing by the tracks themselves: what lies there is a sign, Deep.fork.)
+	Kit.strew(out, { hu = 62, hv = 42, seed = 63, floor = "#5d4e48", rock = ROCK, patches = 26, stones = 34, boards = 5, free = function(u, v)
+		-- (Nor under the boulders along its sides, above.)
+		local best = Kit.clear(points, u, 5, v) - 9
+		for i = 0, 9 do
+			local a = (if i % 2 == 0 then -1 else 1) * (40 + 22 * hash(i, 9))
+			best = math.min(best, math.sqrt((u - a) ^ 2 + (v - 34 + i * 6) ^ 2) - 5)
+		end
+		return best
+	end })
 	-- (The way in's rails: dull, so they say nothing.)
 	Kit.rails(out, D.stem, { from = -22, seed = 41, plain = true, colour = Deep.DULL })
 	return out
@@ -187,7 +197,8 @@ builders.car = function()
 	end
 	local H = Kit.HUES
 	-- The crystal that grew through it all: great stands round the car, one hanging over it.
-	for i, q in { { 30, -34, 26 }, { -24, -36, 22 }, { 4, -44, 30 }, { 42, 22, 20 }, { 14, 40, 24 }, { -44, -14, 18 }, { -8, 44, 15 } } do
+	local stands = { { 30, -34, 26 }, { -24, -36, 22 }, { 4, -44, 30 }, { 42, 22, 20 }, { 14, 40, 24 }, { -44, -14, 18 }, { -8, 44, 15 } }
+	for i, q in stands do
 		Kit.crystals(out, q[1], 0, q[2], { -q[1] / 160, 1, -q[2] / 160 }, q[3], if i % 2 == 0 then H.violet else H.pink, 310 + i, 7, if i % 2 == 1 then 54 else 44, PINK[2])
 	end
 	Kit.crystals(out, 2, R.high - 4, -4, { 0.05, -1, 0.03 }, 18, H.pink, 330, 7, 50, PINK[2])
@@ -210,6 +221,21 @@ builders.car = function()
 			Kit.boulder(out, x, 0.4 + 2.4 * low, z, math.min(2.1 + 2.6 * low + 1.2 * hash(i, 12), Deep.carRoom(x, z) / 1.35), PINK[i % 4 + 1], 360 + i, true)
 		end
 	end
+	-- Crystal chips and stones all over its floor.
+	local function free(u: number, v: number): number
+		local best = math.min(Deep.carRoom(u, v) - 9, Kit.clear(points, u, 5, v) - 5, if v > 41 and u > -40 and u < -4 then 0 else 9)
+		for _, q in stands do
+			best = math.min(best, math.sqrt((u - q[1]) ^ 2 + (v - q[2]) ^ 2) - q[3] * 0.5)
+		end
+		return best
+	end
+	Kit.strew(out, { hu = 50, hv = 46, seed = 64, floor = "#5c4152", rock = PINK, patches = 24, stones = 30, boards = 4, free = free })
+	for i = 0, 25 do
+		local u, v = (hash(i, 71) - 0.5) * 96, (hash(i, 72) - 0.5) * 84
+		if free(u, v) > 3 then
+			Kit.crystals(out, u, 0, v, { hash(i, 73) - 0.5, 1, hash(i, 74) - 0.5 }, 1.6 + 1.8 * hash(i, 75), if i % 2 == 0 then H.pink else H.violet, 380 + i, 3)
+		end
+	end
 	-- Her workshop, as she left it.
 	box(out, "ShopBench", "Block", -20, 3.6, 46, 16, 0.8, 4.4, Kit.WOOD3, "WoodPlanks", { lod = "both", solid = true })
 	for _, a in { -1, 1 } do
@@ -221,7 +247,7 @@ builders.car = function()
 	rod(out, "SpareWheel", { -8.6, 2.4, 47.4 }, { -8.6, 2.4, 48.6 }, 4.8, "#1b1d22", "SmoothPlastic", { lod = "near" })
 	rod(out, "SpareRim", { -8.6, 2.4, 47.2 }, { -8.6, 2.4, 48.4 }, 3.3, "#b5562b", "Metal", { lod = "near" })
 	rod(out, "SpareHub", { -8.6, 2.4, 47 }, { -8.6, 2.4, 48.2 }, 1, Kit.BRASS, "Metal", { lod = "near" })
-	Kit.board(out, "NO SPITTING, NO SPEEDING\n(ONLY I GET TO SPEED)", -20, 11, 49.5, 15, 4, math.pi, nil, "#ffe7b0")
+	Kit.board(out, "NO SPITTING, NO SPEEDING\n(ONLY I GET TO SPEED)", -20, 11, 49.5, 15, 4, math.pi, "#4a2c1c", "#ffe7b0")
 	Kit.barrel(out, -31.5, 0, 46, 1.1)
 	Kit.crate(out, -35.6, 0, 45, 3.6, 0.3, "GEARS")
 	Kit.crate(out, 22, 0, 34, 4, -0.2, "RIVETS")

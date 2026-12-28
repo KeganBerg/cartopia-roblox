@@ -19,6 +19,7 @@ local Gull = shared("Blackgull")
 local Kit = shared("PrisonKit")
 local Island = shared("IslandKit")
 local Fit = shared("PrisonFittings")
+local Windows = shared("PrisonWindows")
 local SHELLS = shared("PrisonInsides").SHELLS
 local Landscape = shared("Landscape")
 
@@ -177,8 +178,11 @@ local function busPieces(out: Out)
 		rod(list, "BusMirror", { L - 0.4, 8.6, s * (W - 0.3) }, { L + 1.2, 8, s * (W + 1.8) }, 0.25, IRON, "Metal", { lod = "near" })
 		box(list, "BusMirrorGlass", "Block", L + 1.2, 7.6, s * (W + 1.8), 0.3, 2, 1.1, IRON, "Metal", { lod = "near" })
 	end
-	box(list, "BusBack", "Block", -L, 6.4, 0, 0.5, 7.2, W * 2, OLD, "CorrodedMetal", { lod = "both", solid = true })
-	box(list, "BusBackGlass", "Block", -L - 0.3, 8, 0, 0.1, 2.6, 5, "#2a3a3e", "SmoothPlastic", { lod = "near" })
+	-- (Its back, round a rear window you can see in by.)
+	for _, r in Kit.cut(-W, W, 2.8, 10, { { -2.5, 2.5, 6.7, 9.3 } }) do
+		box(list, "BusBack", "Block", -L, (r[3] + r[4]) / 2, (r[1] + r[2]) / 2, 0.5, r[4] - r[3], r[2] - r[1], OLD, "CorrodedMetal", { lod = "both", solid = true })
+	end
+	box(list, "BusBackGlass", "Block", -L, 8, 0, 0.12, 2.6, 5, "#9fb6b8", "SmoothPlastic", { lod = "both", t = 0.62 })
 	box(list, "BusFront", "Block", L, 4.4, 0, 0.5, 3.4, W * 2, OLD, "CorrodedMetal", { lod = "both", solid = true })
 	box(list, "BusScreen", "Block", L, 7.9, 0, 0.12, 3.8, W * 2 - 1, "#9fb6b8", "SmoothPlastic", { lod = "both", t = 0.6 })
 	box(list, "BusScreenPost", "Block", L, 7.9, 0, 0.4, 3.9, 0.4, OLD, "CorrodedMetal", { lod = "near" })
@@ -527,7 +531,9 @@ local function landingPieces(out: Out)
 		Kit.board(put, "ROAD ONLY AT LOW TIDE", 0, y + 7.6, 0.2, 14.6, 3, "#2e4a6b", "#f4ead0")
 	end)
 	local_(out, L.x - 33, L.z + 8, 1.35, function(list: Out)
-		box(list, "HutWall", "Block", 0, y + 4.4, 0, 12, 9.4, 9, "#7d8c84", "WoodPlanks", { lod = "both", solid = true })
+		-- (A real room behind its window: ropes, a lantern, the tide tables.)
+		Kit.hollow(list, 0, 0, 12, 9, y - 0.3, y + 9, "#7d8c84", { { y0 = y + 0.4, y1 = y + 8.6, wins = { s = { { a = 2.8, y = y + 5, floor = 0, k = 1, w = 3.2, h = 2.8 } } } } }, 91, true, "WoodPlanks")
+		Windows.shed(list, y + 0.4, y + 8.6)
 		for _, s in { -1, 1 } do
 			local r = box(list, "HutRoof", "Block", 0, y + 10.7, s * 2.7, 14, 0.7, 6.7, Kit.SLATE, "Slate", { lod = "both" })
 			r.rx = s * 0.5
@@ -539,8 +545,10 @@ local function landingPieces(out: Out)
 		local put = face(list, 0, 0, 6, 4.5, "s")
 		put("HutDoor", "Block", -2.4, y + 3.7, 0.15, 3.8, 7.2, 0.4, "#4b2f22", "WoodPlanks", { lod = "both" })
 		put("HutKnob", "Ball", -1, y + 3.6, 0.5, 0.4, 0.4, 0.4, "#c9a24a", "Metal", { lod = "fine" })
-		put("HutWindowFrame", "Block", 2.8, y + 5, 0.1, 4, 3.6, 0.3, CAP, "Wood", { lod = "near" })
-		put("HutWindow", "Block", 2.8, y + 5, 0.2, 3.2, 2.8, 0.3, Kit.LIT, "Neon", { lod = "both" })
+		for _, s in { -1, 1 } do
+			put("HutWindowFrame", "Block", 2.8 + s * 1.74, y + 5, 0.1, 0.4, 3.5, 0.3, CAP, "Wood", { lod = "near" })
+			put("HutWindowFrame", "Block", 2.8, y + 5 + s * 1.54, 0.1, 3.86, 0.4, 0.3, CAP, "Wood", { lod = "near" })
+		end
 		put("HutWindowBar", "Block", 2.8, y + 5, 0.4, 0.25, 2.8, 0.2, CAP, "Wood", { lod = "near" })
 		Kit.wallLamp(put, -2.4, y + 8.3)
 		-- (The lifebuoy on its wall.)
@@ -814,11 +822,46 @@ end
 
 local GATE_V = P.z1
 Places.GATEHOUSE = { half = 17, door = 26 }
+-- The windows of the solid parts with rooms in them: each tower's two over the gate, the covered ways'.
+local function one(a: number, y: number, w: number, h: number, k: number): any
+	return { a = a, y = y, w = w, h = h, floor = 0, k = k }
+end
+local GATE_WINDOW = { one(0, TOP + 26, 5, 8, 1) }
+local function gatehouseWalls(out: Out)
+	local rooms = { { y0 = TOP + 20.4, y1 = TOP + 32.6, wins = { s = GATE_WINDOW, n = GATE_WINDOW } } }
+	for _, q in { -1, 1 } do
+		local list = table.clone(rooms)
+		if q == 1 then
+			-- (The visitors' booth, behind its hatch.)
+			table.insert(list, 1, { y0 = TOP + 0.6, y1 = TOP + 14, wins = { s = { one(-5.4, TOP + 6.8, 3.6, 3.8, 1) } } })
+			Windows.booth(out, 27 - 4.4, GATE_V + 11, TOP + 0.6, TOP + 14, 7)
+		end
+		Kit.hollow(out, q * 27, GATE_V, 20, 26, TOP - 4, TOP + 42, "#858d95", list, 40 + q, true)
+		Windows.guardRoom(out, q * 27, GATE_V, 20, 26, TOP + 20.4, TOP + 32.6)
+	end
+end
+local LINKS = {
+	{ u = 117, v = -124, w = 26, d = 14, c = Kit.GREYBRICK, wins = { s = { one(0, TOP + 8, 7, 6, 1) } } },
+	{ u = 138, v = -67.5, w = 14, d = 47, c = "#8f7e72", wins = {
+		e = { one(-14, TOP + 8, 6, 6, 1), one(0, TOP + 8, 6, 6, 2), one(14, TOP + 8, 6, 6, 3) },
+		w = { one(-14, TOP + 8, 6, 6, 1), one(0, TOP + 8, 6, 6, 2), one(14, TOP + 8, 6, 6, 3) },
+	} },
+}
+local function linkWalls(out: Out, i: number)
+	local L = LINKS[i]
+	Kit.hollow(out, L.u, L.v, L.w, L.d, TOP - 2, TOP + 14, L.c, { { y0 = TOP + 0.4, y1 = TOP + 13, wins = L.wins } }, 70 + i, true)
+	local along = L.w > L.d
+	Windows.passage(out, L.u, L.v, math.max(L.w, L.d) - 4, math.min(L.w, L.d) - 4, TOP + 0.4, TOP + 13, along, if along then 1 else 2)
+end
+-- The foghorn keeper's hut, standing on the ground at y.
+local HUT_U, HUT_V = -20, -292
+local function hutShell(y: number): any
+	return { u = HUT_U, v = HUT_V, w = 34, d = 26, y = y, h = 14, c = "#cfcabd", m = "Concrete", floors = 1, first = 7, step = 14, win = { 4, 5 }, lit = 0.7, seed = 7, bay = 13, plain = true, doors = { { side = "s", a = 0, w = 6, h = 9 } } }
+end
 local function gatehousePieces(out: Out)
 	local H = 42
 	for _, q in { -1, 1 } do
 		local u = q * 27
-		box(out, "GateTower", "Block", u, TOP + H / 2 - 2, GATE_V, 20, H + 4, 26, "#858d95", "Brick", { lod = "both", solid = true })
 		box(out, "GateTowerFoot", "Block", u, TOP + 1.4, GATE_V, 21.4, 6, 27.4, "#6f777e", "Concrete", { lod = "both", solid = true })
 		box(out, "GateTowerHead", "Block", u, TOP + H, GATE_V, 23, 3, 29, CAP, "Concrete", { lod = "both" })
 		box(out, "GateTowerBand", "Block", u, TOP + 18, GATE_V, 20.8, 1, 26.8, CAP, "Concrete", { lod = "near" })
@@ -836,7 +879,7 @@ local function gatehousePieces(out: Out)
 				end
 			end
 			if side == "s" or side == "n" then
-				Kit.window(wall, 0, TOP + 26, 5, 8, side == "s", 40 + q)
+				Kit.window(wall, 0, TOP + 26, 5, 8, 40 + q)
 				wall("ArrowSlit", "Block", 0, TOP + 10, 0.08, 1.4, 7, 0.3, Kit.GLASS, "SmoothPlastic", { lod = "near" })
 				Kit.wallLamp(wall, 0, TOP + 16.5)
 			end
@@ -886,8 +929,10 @@ local function gatehousePieces(out: Out)
 		local prop = put("ShelfProp", "Block", -5.6 + s * 1.9, TOP + 2.7, 1.1, 0.4, 0.4, 3.1, IRON, "Metal", { lod = "near" })
 		prop.rx = -0.85
 	end
-	put("HatchReveal", "Block", -5.4, TOP + 6.8, 0.06, 4.4, 4.6, 0.3, CAP, "Concrete", { lod = "near" })
-	put("HatchPane", "Block", -5.4, TOP + 6.8, 0.14, 3.6, 3.8, 0.3, Kit.LIT, "Neon", { lod = "near" })
+	for _, s in { -1, 1 } do
+		put("HatchReveal", "Block", -5.4 + s * 1.95, TOP + 6.8, 0.06, 0.4, 4.4, 0.3, CAP, "Concrete", { lod = "near" })
+		put("HatchReveal", "Block", -5.4, TOP + 6.8 + s * 2.05, 0.06, 4.3, 0.4, 0.3, CAP, "Concrete", { lod = "near" })
+	end
 	for k = -1, 1 do
 		put("HatchBar", "Block", -5.4 + k * 0.9, TOP + 6.8, 0.4, 0.24, 3.8, 0.24, IRON, "Metal", { lod = "fine" })
 	end
@@ -915,7 +960,7 @@ Places.CONTROL = { u = 166, v = -124, w = 72, d = 66, h = 36 }
 local function blockPieces(out: Out)
 	local B = Places.BLOCKC
 	local a = B.door - B.u -- (the main door, along the +v side)
-	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = Kit.BRICK, floors = 3, first = 9, step = 17, win = { 5, 8 }, lit = 0.14, seed = 1, bay = 13, doors = { { side = "s", a = a, w = 18, h = 16 } } })
+	Kit.shell(out, shared("PrisonRooms").SHELL)
 	Kit.gable(out, B.u, B.v, B.w, B.d, TOP + B.h, 20, Kit.BRICK, 7, { -70, 48 })
 	local put = face(out, B.u, B.v, B.w / 2, B.d / 2, "s")
 	-- The porch round the main door (its leaves are client/Blackgull's: they roll open), the light
@@ -933,8 +978,8 @@ local function blockPieces(out: Out)
 	put("SensorPlate", "Block", a, TOP + 29.4, 0.4, 8, 7.4, 0.9, IRON, "Metal", { lod = "both" })
 	put("SensorRing", "Cylinder", a, TOP + 29.4, 1, 1, 6, 6, STEEL, "Metal", { lod = "both", ry = HALF_PI })
 	put("SensorCable", "Block", a + 5, TOP + 26.6, 0.5, 2.6, 0.5, 0.5, "#c43f3a", "SmoothPlastic", { lod = "near" })
-	put("NameStone", "Block", 46, TOP + 53.4, 0.5, 52, 6.4, 0.9, "#39434d", "Slate", { lod = "both" })
-	Kit.words(put, "CELL BLOCK C", 46, TOP + 53.4, 1.02, 50, 5.4)
+	put("NameStone", "Block", 0, TOP + 53.4, 0.5, 52, 6.4, 0.9, "#39434d", "Slate", { lod = "both" })
+	Kit.words(put, "CELL BLOCK C", 0, TOP + 53.4, 1.02, 50, 5.4)
 	local pier = face(out, B.u, B.v, B.w / 2, B.d / 2 + 3.1, "s")
 	Kit.wallLamp(pier, a - 13.4, TOP + 20)
 	Kit.wallLamp(pier, a + 13.4, TOP + 20)
@@ -988,7 +1033,7 @@ local function libraryPieces(out: Out)
 	Kit.doors(put, -36, TOP, 11, 13, "#5b3a2a", "LibraryDoor", true)
 	Kit.doors(put, 36, TOP, 11, 13, "#d9d5c6", "InfirmaryDoor", true)
 	Kit.board(put, "LIBRARY", -36, TOP + 18.2, 0.5, 19, 3.4, "#39434d", Kit.CREAM)
-	Kit.board(put, "INFIRMARY", 36, TOP + 18.2, 0.5, 21, 3.4, "#e8e4d6", "#a83a38")
+	Kit.board(put, "INFIRMARY", 36, TOP + 18.2, 0.5, 21, 3.4, "#a83a38", Kit.CREAM)
 	-- (A water butt between them, and a bench.)
 	post(out, "WaterButt", B.u, TOP, B.v + 34, 6, 4.4, WOOD, "WoodPlanks", { lod = "both", solid = true })
 	for _, h in { 0.8, 3, 5.2 } do
@@ -1027,14 +1072,12 @@ local function platesPieces(out: Out)
 	Kit.wallLamp(put, 11, TOP + 14)
 	-- Old number plates nailed up by its door.
 	for i, t in { "BG 1021", "HI 4 NOW", "GULL 7" } do
-		local p = put("OldPlate", "Block", 15.4, TOP + 1.6 + i * 3, 0.2, 5, 2.3, 0.2, if i % 2 == 0 then "#d9b23a" else "#e8e4d6", "Metal", { lod = "near", text = t, tc = "#1d2530", ts = "none", ry = math.pi, pad = 0.14, px = 30, noFrame = true, dressed = true })
-		p.rz = (hash(i, 6) - 0.5) * 0.12
+		put("OldPlate", "Block", 15.4, TOP + 1.6 + i * 3, 0.2, 5, 2.3, 0.2, if i % 2 == 0 then "#d9b23a" else "#e8e4d6", "Metal", { lod = "near", text = t, tc = "#1d2530", ts = "none", ry = math.pi, pad = 0.14, px = 30, noFrame = true, dressed = true })
 	end
 	-- The covered way across to the control room.
-	box(out, "LinkWall", "Block", 117, TOP + 6, -124, 26, 16, 14, Kit.GREYBRICK, "Brick", { lod = "both", solid = true })
 	box(out, "LinkRoof", "Block", 117, TOP + 14.6, -124, 26, 1.2, 16, Kit.SLATE, "Slate", { lod = "both" })
 	local link = face(out, 117, -124, 13, 7, "s")
-	Kit.window(link, 0, TOP + 8, 7, 6, true, 77)
+	Kit.window(link, 0, TOP + 8, 7, 6, 77)
 end
 
 local function controlPieces(out: Out)
@@ -1044,8 +1087,10 @@ local function controlPieces(out: Out)
 	-- A long lit window round its upper floor, and the mast on its roof.
 	for _, side in { "s", "e", "n", "w" } do
 		local put, wide = face(out, B.u, B.v, B.w / 2, B.d / 2, side)
-		put("ControlFrame", "Block", 0, TOP + 26, 0.1, wide - 8, 9.4, 0.6, IRON, "Metal", { lod = "both" })
-		put("ControlGlass", "Block", 0, TOP + 26, 0.3, wide - 9.4, 8, 0.6, "#a8e6d8", "Neon", { lod = "both", t = 0.12 })
+		for _, s in { -1, 1 } do
+			put("ControlFrame", "Block", 0, TOP + 26 + s * 4.3, 0.1, wide - 7.98, 0.7, 0.6, IRON, "Metal", { lod = "both" })
+			put("ControlFrame", "Block", s * (wide / 2 - 4.4), TOP + 26, 0.1, 0.7, 7.9, 0.6, IRON, "Metal", { lod = "both" })
+		end
 		local n = 6
 		for k = 1, n - 1 do
 			put("ControlMullion", "Block", (k / n - 0.5) * (wide - 9.4), TOP + 26, 0.55, 0.6, 8.4, 0.5, IRON, "Metal", { lod = "near" })
@@ -1070,12 +1115,11 @@ local function controlPieces(out: Out)
 	end
 	box(out, "MastLamp", "Ball", mu, my + 37, mv, 1.6, 1.6, 1.6, "#ff5a3c", "Neon", { lod = "both" })
 	-- The corridor down to the cell block.
-	box(out, "LinkWall", "Block", 138, TOP + 6, -67.5, 14, 16, 47, "#8f7e72", "Brick", { lod = "both", solid = true })
 	box(out, "LinkRoof", "Block", 138, TOP + 14.6, -67.5, 16, 1.2, 47, Kit.SLATE, "Slate", { lod = "both" })
 	for _, side in { "e", "w" } do
 		local link = face(out, 138, -67.5, 7, 23.5, side)
 		for k = -1, 1 do
-			Kit.window(link, k * 14, TOP + 8, 6, 6, k == 0, 80 + k)
+			Kit.window(link, k * 14, TOP + 8, 6, 6, 80 + k)
 		end
 	end
 end
@@ -1183,7 +1227,7 @@ local function courtPieces(out: Out)
 	bench(out, 176, 108, -HALF_PI)
 	bench(out, 176, 132, -HALF_PI)
 	for _, q in { { 40, 160, 7 }, { 48, 163, 6 }, { 176, 74, 7 }, { 44, 161, 5.4, 7 } } do
-		Kit.crate(out, q[1], TOP + (q[4] or 0), q[2], q[3], q[1] * 0.37, if q[3] == 7 then "COAL" else nil)
+		Kit.crate(out, q[1], TOP + (q[4] or 0), q[2], q[3], Kit.towards(q[1], q[2], q[1] * 0.37, 110, 122), if q[3] == 7 then "COAL" else nil)
 	end
 	for _, q in { { 55, 158 }, { 183, 80 }, { 187, 75 } } do
 		barrel(out, q[1], TOP, q[2], if q[1] == 183 then "#3a6c8a" else "#8a4a38")
@@ -1197,9 +1241,9 @@ local function yardPieces(out: Out)
 		bench(out, q[1], q[2], q[3])
 	end
 	for _, q in { { -30, 120, 7 }, { -22, 124, 6 }, { -28, 112, 5 }, { -30, 120.4, 5.2, 7 }, { -150, 160, 7 }, { -70, 92, 7 }, { 14, 84, 7 }, { 22, 88, 5 }, { -4, 156, 7 }, { 4, 158, 5 } } do
-		Kit.crate(out, q[1], TOP + (q[4] or 0), q[2], q[3], q[1] * 0.41, if q[3] == 7 then "BLACKGULL" else nil)
+		Kit.crate(out, q[1], TOP + (q[4] or 0), q[2], q[3], Kit.towards(q[1], q[2], q[1] * 0.41, -70, 140), if q[3] == 7 then "BLACKGULL" else nil)
 	end
-	for _, q in { { -18, 116 }, { -142, 163 }, { -63, 95 }, { 28, 85 } } do
+	for _, q in { { -18, 116 }, { -151, 167.4 }, { -63, 95 }, { 28, 85 } } do
 		barrel(out, q[1], TOP, q[2], if q[1] == -18 then "#3a6c8a" else "#8a4a38")
 	end
 	-- The laundry cart: somewhere to hide.
@@ -1281,6 +1325,9 @@ do
 	Places.FOGDOOR = { u = F.u, y = F.y + 1, v = F.v + 20 }
 	Places.FOGDECK = { u = F.u, y = F.y + 97.6, v = F.v + 9.4 }
 end
+local function hutGround(): number
+	return math.min(groundAt(HUT_U - 16, HUT_V), groundAt(HUT_U + 16, HUT_V), groundAt(HUT_U, HUT_V - 12), groundAt(HUT_U, HUT_V + 12))
+end
 local function foghornPieces(out: Out)
 	local F = Places.FOGHORN
 	local u, v = F.u, F.v
@@ -1295,9 +1342,10 @@ local function foghornPieces(out: Out)
 			for q = 0, 2 do
 				local a = q / 3 * math.pi * 2 + i
 				local r = 12.7 - i * 0.75
-				local w = box(out, "FoghornWindow", "Block", u + math.sin(a) * r, y + 9 + i * 13, v + math.cos(a) * r, 2.6, 4.4, 0.8, Kit.LIT, "Neon", { lod = "both" })
+				local w = box(out, "FoghornWindow", "Block", u + math.sin(a) * r, y + 9 + i * 13, v + math.cos(a) * r, 2.6, 4.4, 0.8, Kit.LIT, "Neon", { lod = "mid" })
 				w.ry = a
-				local f = box(out, "FoghornSill", "Block", u + math.sin(a) * (r + 0.2), y + 6.4 + i * 13, v + math.cos(a) * (r + 0.2), 3.6, 0.6, 1.2, CAP, "Concrete", { lod = "near" })
+				Windows.bay(out, u + math.sin(a) * r, y + 9 + i * 13, v + math.cos(a) * r, a)
+				local f = box(out, "FoghornSill", "Block", u + math.sin(a) * (r + 0.2), y + 6.4 + i * 13, v + math.cos(a) * (r + 0.2), 3.6, 0.6, 1.2, CAP, "Concrete", { lod = "mid" })
 				f.ry = a
 			end
 		end
@@ -1314,7 +1362,9 @@ local function foghornPieces(out: Out)
 		post(out, "DeckPost", u + math.sin(a) * 12, t + 1.6, v + math.cos(a) * 12, 4, 0.35, STEEL, "Metal", { lod = "near" })
 		rod(out, "DeckRail", { u + math.sin(a) * 12, t + 5.4, v + math.cos(a) * 12 }, { u + math.sin(b) * 12, t + 5.4, v + math.cos(b) * 12 }, 0.4, STEEL, "Metal", { lod = "both" })
 	end
-	post(out, "FoghornLantern", u, t + 1.6, v, 11, 12, "#ffe2a0", "Neon", { lod = "both", t = 0.1 })
+	post(out, "FoghornLantern", u, t + 1.6, v, 11, 12, "#ffe2a0", "Neon", { lod = "mid", t = 0.1 })
+	post(out, "FoghornLantern", u, t + 1.6, v, 11, 12, "#ffeec4", "SmoothPlastic", { lod = "near", t = 0.78 })
+	Windows.lens(out, u, t + 1.6, v)
 	for k = 0, 7 do
 		local a = k / 8 * math.pi * 2
 		post(out, "LanternBar", u + math.sin(a) * 6.1, t + 1.6, v + math.cos(a) * 6.1, 11, 0.5, IRON, "Metal", { lod = "near" })
@@ -1332,12 +1382,11 @@ local function foghornPieces(out: Out)
 	rod(out, "HornStay", { u - 3, t, v + 11 }, { u - 2, hy + 3, v + 21 }, 0.5, IRON, "Metal", { lod = "near" })
 	rod(out, "HornStay", { u + 3, t, v + 11 }, { u + 2, hy + 3, v + 21 }, 0.5, IRON, "Metal", { lod = "near" })
 	-- Its keeper's hut.
-	local hu, hv = -20, -292
-	local gy = math.min(groundAt(hu - 16, hv), groundAt(hu + 16, hv), groundAt(hu, hv - 12), groundAt(hu, hv + 12))
-	Places.FOGHUT = { u = hu, v = hv, y = gy + 1.4 }
+	local hu, hv = HUT_U, HUT_V
+	local gy = hutGround()
 	box(out, "HutBase", "Block", hu, gy, hv, 37, 3, 29, "#6d757a", "Slate", { lod = "both", solid = true })
 	local yy = gy + 1.4
-	Kit.shell(out, { u = hu, v = hv, w = 34, d = 26, y = yy, h = 14, c = "#cfcabd", m = "Concrete", floors = 1, first = 7, step = 14, win = { 4, 5 }, lit = 0.7, seed = 7, bay = 13, plain = true, doors = { { side = "s", a = 0, w = 6, h = 9 } } })
+	Kit.shell(out, hutShell(yy))
 	Kit.gable(out, hu, hv, 34, 26, yy + 14, 9, "#cfcabd", 0, { 10 })
 	local put = face(out, hu, hv, 17, 13, "s")
 	Kit.doors(put, 0, yy, 6, 9, "#2e4a6b", "FoghutDoor")
@@ -1410,7 +1459,7 @@ local function gardenPieces(out: Out)
 			end
 		end
 	end
-	-- The greenhouse: white iron and glass, its door open.
+	-- The greenhouse: white iron and glass.
 	local g = Places.GARDEN.greenhouse
 	box(out, "GreenhouseBase", "Block", g.u, TOP + 0.6, g.v, 25, 1.8, 15, "#8a7a6c", "Brick", { lod = "both", solid = true })
 	for k = 0, 6 do
@@ -1426,6 +1475,24 @@ local function gardenPieces(out: Out)
 		box(out, "GreenhouseEave", "Block", g.u, TOP + 9.9, g.v + s * 7, 25, 0.6, 0.7, "#e8ecee", "Metal", { lod = "both" })
 	end
 	box(out, "GreenhouseRidge", "Block", g.u, TOP + 14.2, g.v, 25, 0.7, 0.8, "#e8ecee", "Metal", { lod = "both" })
+	-- (Its two ends glazed, a doorway in each and the garden end's door standing open.)
+	for _, e in { -1, 1 } do
+		local a = g.u + e * 12
+		for _, s in { -1, 1 } do
+			box(out, "GreenhouseGlass", "Block", a, TOP + 5.6, g.v + s * 4.5, 0.2, 8.4, 5, "#bfe3e6", "SmoothPlastic", { lod = "both", t = 0.62 })
+			box(out, "GreenhouseGlass", "Wedge", a, TOP + 11.9, g.v + s * 3.5, 0.2, 4.1, 7, "#bfe3e6", "SmoothPlastic", { lod = "both", t = 0.62, ry = if s > 0 then math.pi else 0 })
+			box(out, "GreenhouseDoorPost", "Block", a, TOP + 5.6, g.v + s * 2, 0.45, 8.6, 0.45, "#e8ecee", "Metal", { lod = "both" })
+		end
+		box(out, "GreenhouseTie", "Block", a, TOP + 9.8, g.v, 0.45, 0.45, 14, "#e8ecee", "Metal", { lod = "both" })
+		box(out, "GreenhouseStep", "Block", a + e * 1.4, TOP + 0.4, g.v, 2, 0.8, 4.4, "#a9a69a", "Concrete", { lod = "near", solid = true })
+	end
+	for _, q in { -1.55, 1.55 } do
+		box(out, "GreenhouseDoor", "Block", g.u + 12.2 + 1.75 + q, TOP + 5.5, g.v - 2.1, 0.3, 7.8, 0.3, "#e8ecee", "Metal", { lod = "near" })
+	end
+	for _, y in { 1.75, 5, 9.25 } do
+		box(out, "GreenhouseDoor", "Block", g.u + 13.95, TOP + y, g.v - 2.1, 3.4, 0.3, 0.3, "#e8ecee", "Metal", { lod = "near" })
+	end
+	box(out, "GreenhouseGlass", "Block", g.u + 13.95, TOP + 5.5, g.v - 2.1, 2.9, 7.4, 0.14, "#bfe3e6", "SmoothPlastic", { lod = "near", t = 0.62 })
 	for i = 0, 7 do
 		local pu, pv = g.u - 9 + (i % 4) * 6, g.v + (if i < 4 then -4 else 4)
 		post(out, "PlantPot", pu, TOP + 1.4, pv, 1.8, 1.9, "#a4583c", "Concrete", { lod = "near" })
@@ -1743,6 +1810,37 @@ function Places.spots(): { { [string]: any } }
 				table.move(room, 1, #room, 1, list)
 			end, { close = 150 })
 		end
+		-- The walls of those that have rooms in them, each a spot of its own: whole from afar, cut through
+		-- at the windows once the room behind is there to be seen (so a little closer than the rooms).
+		local function walls(kind: string, u: number, v: number, close: number, make: (Out) -> ())
+			isle(kind, u, v, function(list: Out)
+				make(list)
+				for _, p in list do
+					p.lod = p.lod or "near"
+				end
+			end, { far = true, close = close })
+		end
+		for name, b in Insides.SHELLS do
+			walls(name .. "walls", b.u, b.v, 144, function(list: Out)
+				Kit.walls(list, b)
+			end)
+		end
+		local block = shared("PrisonRooms").SHELL
+		walls("cellblockwalls", block.u, block.v, 164, function(list: Out)
+			Kit.walls(list, block)
+		end)
+		walls("gatehousewalls", 0, GATE_V, 200, gatehouseWalls)
+		for i, L in LINKS do
+			walls("linkwalls", L.u, L.v, 150, function(list: Out)
+				linkWalls(list, i)
+			end)
+		end
+		walls("foghutwalls", HUT_U, HUT_V, 150, function(list: Out)
+			local b = hutShell(hutGround() + 1.4)
+			Kit.walls(list, b)
+			local room = Windows.hut(b)
+			table.move(room, 1, #room, #list + 1, list)
+		end)
 	end
 	isle("canteen", Places.CANTEEN.u, Places.CANTEEN.v, canteenPieces, { far = true })
 	isle("prisonlibrary", Places.LIBRARY.u, Places.LIBRARY.v, libraryPieces, { far = true })

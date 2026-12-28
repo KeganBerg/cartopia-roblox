@@ -27,6 +27,11 @@ local TownCamera = require(script.Parent.Parent.TownCamera)
 local Picking = require(script.Parent.Parent.Picking)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Icons = require(script.Parent.Parent.Icons) :: any
+local ClueCard = require(script.Parent.ClueCard)
+local RaceLock = require(script.Parent.Parent.RaceLock) :: any
+local CityGps = require(script.Parent.Parent.CityGps) :: any
+local GuideMe = require(script.Parent.Parent.GuideMe)
+local GuidePill = require(script.Parent.Parent.GuidePill)
 
 local Warp = {}
 -- Opens the "Where to?" picker (set once the HUD's button is built).
@@ -56,6 +61,7 @@ local MAP_MAJOR: { [string]: boolean } = { hub = true, meridian = true, highvale
 local MAP_NEAR = 2400
 local MAP_NAMES_ZOOM = 1.9
 local MAP_CLUSTER = 64
+local MAP_EASE = 0.28 -- seconds a zoom takes to settle
 local FARM_DISC = 24 -- the farms' discs on the world map (shared/Places.FARMS)
 local FARM_NAME = 15 -- their names' text size
 local FARM_NEAR = 900 -- studs: farms this close to you are named at any zoom
@@ -104,6 +110,76 @@ local function found(id: string): boolean
 		return game:GetService("HttpService"):JSONDecode(raw)
 	end)
 	return ok and type(list) == "table" and table.find(list, id) ~= nil
+end
+Warp.found = found
+
+-- What the maps say about their quests and clues, and the lands past the edges with a map each.
+local function hintsOf(): any
+	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapHints"))
+end
+local function regionsOf(): any
+	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapRegions"))
+end
+
+-- Every quest, story mission and clue this player has, on whichever map (shared/MapHints), and
+-- tonight's street meet and the storm while they're on.
+local function mapHints(): { any }
+	local out: { any } = {}
+	local me = Players.LocalPlayer
+	pcall(function()
+		local Hints = hintsOf()
+		local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
+		local progress = Quests.decode(me:GetAttribute("SideQuests") :: string?)
+		out = Hints.quests(progress)
+		for _, h in Hints.clues(progress, function(name: string): any
+			return me:GetAttribute(name)
+		end) do
+			table.insert(out, h)
+		end
+	end)
+	-- The Citywide Mystery (shared/LineZero), once they've read the case board.
+	pcall(function()
+		local raw = me:GetAttribute("LineZero")
+		if type(raw) == "string" then
+			local shift = workspace:GetAttribute("LineZeroShift")
+			local now = workspace:GetServerTimeNow() + (if type(shift) == "number" then shift else 0)
+			local h = hintsOf().mystery(game:GetService("HttpService"):JSONDecode(raw), now)
+			if h then
+				table.insert(out, h)
+			end
+		end
+	end)
+	-- After Dark (shared/AfterDark): a 🌙 at tonight's street meet, only while it's on.
+	pcall(function()
+		local on, spot = (require(script.Parent.Parent.AfterDark) :: any).state()
+		if on and spot then
+			table.insert(out, { id = "afterdark", icon = "🌙", name = "After Dark", text = `Tonight's street meet: {spot.name}.`, x = spot.x, z = spot.z, region = regionsOf().at(spot.x, spot.z).id })
+		end
+	end)
+	-- The storm (shared/Storms): a 🌪️ where the funnel is (or will touch down), only while it's on.
+	pcall(function()
+		local Storms = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Storms")) :: any
+		local st = Storms.at(workspace:GetServerTimeNow())
+		if st.phase ~= "calm" then
+			table.insert(out, { id = "storm", icon = "🌪️", name = `{st.storm.rating.name} tornado`, text = if st.phase == "form" then "Touching down here!" else "On the ground right here!", x = st.x, z = st.z, region = regionsOf().at(st.x, st.z).id })
+		end
+	end)
+	return out
+end
+Warp.hints = mapHints
+
+-- Which map (shared/MapRegions) you're on, "main" when there's nowhere to go by.
+local function regionHere(): string
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		local ok, r = pcall(function()
+			return regionsOf().at(root.CFrame.Position.X, root.CFrame.Position.Z)
+		end)
+		if ok and r then
+			return r.id
+		end
+	end
+	return "main"
 end
 
 -- ---- The world map ---------------------------------------------------------------------------------
@@ -477,7 +553,7 @@ function Warp.start(ctx: any)
 	end
 
 	local placesSection: (Instance, () -> number, any) -> ()
-	local worldMapPanel: (focus: { x: number, z: number, zoom: number }?) -> ()
+	local worldMapPanel: (focus: { [string]: any }?) -> ()
 	-- The world map: the land, the roads, a pin on each place out past the towns (tap one to go)
 	-- and a dot where you are, kept up to date while the map is open.
 	-- Kegan, 2026-12-18 ("expand the map to not make it as busy"): the big map (M) fills most of
@@ -486,16 +562,30 @@ function Warp.start(ctx: any)
 	-- badge per area (tap it to zoom in there). The Warp menu's small map is the same map, zoomed
 	-- out, with a button (and its badges) opening the big one.
 	-- opts.big: the big map. opts.size: its size in the HUD's units before Roblox lays it out.
-	-- opts.focus: open zoomed in at a spot.
+	-- opts.focus: open zoomed in at a spot. opts.region: which land's map (shared/MapRegions; where
+	-- you are by default). opts.pick: open with this quest's or clue's card up.
 	local function worldMap(list: Instance, order: number, P: any, hintOrder: number?, opts: { [string]: any }?)
 		local o: { [string]: any } = opts or {}
 		local big = o.big == true
 		local mapH = 380
-		local card = Ui.new("Frame", { Name = "WorldMap", LayoutOrder = order, Size = if big then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 0, mapH), BackgroundColor3 = Color3.fromHex("#e3eed6"), BorderSizePixel = 0, ClipsDescendants = true, Parent = list }, {
+		local Regions = regionsOf()
+		local region = Regions.byId[o.region or regionHere()] or Regions.byId.main
+		local main = region.id == "main"
+		-- (A point of this land's map, 0-1; the plain drawing below is the main one's.)
+		local function mapPos(_P: any, x: number, z: number): UDim2
+			local px, py = Regions.point(region, x, z)
+			return UDim2.fromScale(px, py)
+		end
+		local maxZoom: number = region.zoom
+		-- (Up close already: every place on a land's own map is named.)
+		local function allNamed(z: number): boolean
+			return not main or z >= MAP_NAMES_ZOOM
+		end
+		local card = Ui.new("Frame", { Name = "WorldMap", LayoutOrder = order, Size = if big then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 0, mapH), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ClipsDescendants = true, Parent = list }, {
 			Ui.corner(18),
 			Ui.stroke(3, Color3.fromHex("#b39ddb")),
 		})
-		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#eaf3de", "#d6e6c6"), Parent = card })
+		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq(region.card[1], region.card[2]), Parent = card })
 		local conns: { RBXScriptConnection } = {}
 		-- (Taps and drags on the card's plain edges, under the map.)
 		local catcher = Ui.new("TextButton", { Name = "Drag", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = card }) :: TextButton
@@ -528,12 +618,21 @@ function Warp.start(ctx: any)
 			return v, v.X / 2 - fx * AW, v.Y / 2 - fy * AH
 		end
 		local shade: (left: number, top: number, v: Vector2) -> () = function() end
+		-- (Everything on the map sits at a point of it, so a zoom easing in carries it all along; a
+		-- drag takes over from one still easing.)
+		local easing: Tween? = nil
 		local function place(animate: boolean?)
 			local v, left, top = frame()
 			shade(left, top, v)
 			local size, pos = UDim2.fromOffset(AW, AH), UDim2.fromOffset(left, top)
+			if easing then
+				easing:Cancel()
+				easing = nil
+			end
 			if animate then
-				TweenService:Create(area, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = size, Position = pos }):Play()
+				local t = TweenService:Create(area, TweenInfo.new(MAP_EASE, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = size, Position = pos })
+				easing = t
+				t:Play()
 			else
 				area.Size, area.Position = size, pos
 			end
@@ -545,7 +644,21 @@ function Warp.start(ctx: any)
 		-- (server/Splash, Shared.Pictures) and it shows nothing until then (2026-12-18: Kegan's map was
 		-- a bare green sheet). Once every piece of the picture has loaded, the drawing is hidden.
 		local plainMap = Ui.new("Frame", { Name = "Plain", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, Parent = area })
-		do
+		if not main then
+			-- (A land past the edges: its roads, and the island's own shape.)
+			local L = P.landscape()
+			if region.id == "island" then
+				Ui.new("Frame", { Name = "Sand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.84), BackgroundColor3 = Color3.fromHex("#f3dfa9"), Parent = plainMap }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+				Ui.new("Frame", { Name = "Green", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.7), BackgroundColor3 = Color3.fromHex("#6fb35c"), Parent = plainMap }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+			end
+			for _, road in (if region.id == "desert" then L.DESERT_ROADS elseif region.id == "snow" then L.SNOW_ROADS else {}) :: { any } do
+				for k = 2, #road do
+					local a, b = mapPos(P, road[k - 1][1], road[k - 1][2]), mapPos(P, road[k][1], road[k][2])
+					local dx, dy = b.X.Scale - a.X.Scale, (b.Y.Scale - a.Y.Scale) / MAP_ASPECT
+					Ui.new("Frame", { Name = "Road", AnchorPoint = Vector2.new(0.5, 0.5), Position = a:Lerp(b, 0.5), Size = UDim2.new(math.sqrt(dx * dx + dy * dy), 3, 0, 4), Rotation = math.deg(math.atan2(dy, dx)), BackgroundColor3 = Color3.fromHex(if region.id == "snow" then "#8b9bad" else "#fffaf0"), BorderSizePixel = 0, Parent = plainMap })
+				end
+			end
+		else
 			local L = P.landscape()
 			-- The land: the cliffs round the world's edge, the farmland inside them, the mountains'
 			-- band, then the towns' plain. (The cliffs' foot is about 400 in from the edge: the camps
@@ -615,7 +728,7 @@ function Warp.start(ctx: any)
 		if art then
 			local tiles = (art :: any).tiles
 			local cols, rows = (art :: any).cols or 2, (art :: any).rows or 2
-			local tiled = type(tiles) == "table" and #tiles == cols * rows
+			local tiled = main and type(tiles) == "table" and #tiles == cols * rows
 			if tiled then
 				for _, id in tiles do
 					if type(id) ~= "number" or id == 0 then
@@ -650,13 +763,19 @@ function Warp.start(ctx: any)
 						img.ImageRectSize = Vector2.new(tw - bleed * 2, th - bleed * 2)
 					end
 				end
-			else
+			elseif main then
 				picture("Land", "worldmap:map", (art :: any).id, UDim2.new(), UDim2.fromScale(1, 1))
+			else
+				local lands = (art :: any).regions
+				local id = if type(lands) == "table" then lands[region.id] else nil
+				if type(id) == "number" and id ~= 0 then
+					picture("Land", `worldmap:{region.id}`, id, UDim2.new(), UDim2.fromScale(1, 1))
+				end
 			end
 			-- The drawing underneath goes once every piece of the picture is in (and drawn).
 			local pieces = table.clone(land)
 			task.spawn(function()
-				while plainMap.Parent do
+				while plainMap.Parent and #pieces > 0 do
 					local all = true
 					for _, g in pieces do
 						local ok, loaded = pcall(function()
@@ -730,20 +849,26 @@ function Warp.start(ctx: any)
 			end)
 			return holder
 		end
-		pin("hub", "⛲", 0, 0, "Hub", function()
-			go("hub", "the hub")
-		end)
+		-- (What a tap on a quest, a clue or a place you can't warp to does: its card. Set below.)
+		local choose: (h: any?) -> () = function() end
+		if main then
+			pin("hub", "⛲", 0, 0, "Hub", function()
+				go("hub", "the hub")
+			end)
+		end
 		for _, p in P.LIST do
-			if p.pin then
-				pin(p.id, p.icon, p.pinX or p.x, p.pinZ or p.z, p.name, function()
+			-- (A land's own map has the pin where you'd land; the main one where the way there is.)
+			local at = if main then { x = p.pinX or p.x, z = p.pinZ or p.z } elseif p.id == region.place then P.spot(p.id) else nil
+			if p.pin and at then
+				pin(p.id, p.icon, at.x, at.z, p.name, function()
 					if p.id == "raceway" then
 						go("raceway", "the Cartopia Raceway")
 					elseif p.id == "mangokey" and not found(p.id) then
 						-- (Its pin stands at the Seaport's ferry terminal: the way there.)
-						ctx.toast(`⛴️ Take the ferry from the Seaport to {p.name}`)
+						choose({ id = p.id, icon = p.icon, name = p.name, text = "Take the ferry from the Seaport once, then you can warp there.", x = at.x, z = at.z })
 					elseif not found(p.id) then
 						-- A city warps you only once you've driven there.
-						ctx.toast(`{p.icon} Drive to {p.name} once to warp there`)
+						choose({ id = p.id, icon = p.icon, name = p.name, text = "Drive there once, then you can warp there.", x = at.x, z = at.z })
 					else
 						go(`place:{p.id}`, p.name)
 					end
@@ -754,99 +879,99 @@ function Warp.start(ctx: any)
 		-- The Side Quests (shared/SideQuests): a ❗ at each giver with a quest to give or finish, a 📜
 		-- where a quest under way wants you next. Tap one for who, what and where. (Secret ones
 		-- have no pins: they're found by their clues.) Close ones share one badge until zoomed in.
-		type QuestE = { id: string, icon: string, x: number, z: number, words: string }
+		type QuestE = { id: string, icon: string, name: string, text: string, x: number, z: number, r: number?, timed: boolean? }
 		local quests: { QuestE } = {}
-		pcall(function()
-			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
-			local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
-			for _, q in Quests.LIST do
-				if q.secret or not q.giver then
-					continue
-				end
-				local step = progress[q.id] or 0
-				if step >= Quests.DONE or (step == 0 and not Quests.offered(q, progress)) then
-					continue
-				end
-				-- (The story's missions, shared/Story: a gold star.)
-				local story = q.story ~= nil
-				if step == 0 or step > #q.steps then
-					table.insert(quests, { id = q.id, icon = if story then "⭐" else "❗", x = q.giver.x, z = q.giver.z, words = if story then `⭐ {q.giver.name}: {q.name}` elseif step == 0 then `❗ {q.giver.name} has a Side Quest: {q.name}` else `📜 {q.name}: head back to {q.giver.name}` })
-				else
-					local s = q.steps[step]
-					table.insert(quests, { id = q.id, icon = if story then "⭐" else "📜", x = s.x, z = s.z, words = `{if story then "⭐" else "📜"} {q.name}: {s.text}` })
-				end
+		for _, h in mapHints() do
+			if h.region == region.id then
+				table.insert(quests, h)
 			end
-		end)
-		-- After Dark (shared/AfterDark): a 🌙 at tonight's street meet, only while it's on.
-		pcall(function()
-			local open, spot = (require(script.Parent.Parent.AfterDark) :: any).state()
-			if open and spot then
-				table.insert(quests, { id = "afterdark", icon = "🌙", x = spot.x, z = spot.z, words = `🌙 After Dark tonight: {spot.name}` })
-			end
-		end)
-		-- The storm (shared/Storms): a 🌪️ where the funnel is (or will touch down), only while it's on.
-		pcall(function()
-			local Storms = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Storms")) :: any
-			local st = Storms.at(workspace:GetServerTimeNow())
-			if st.phase ~= "calm" then
-				local words = if st.phase == "form" then `🌪️ {st.storm.rating.name} tornado touching down` else `🌪️ {st.storm.rating.name} tornado on the ground`
-				table.insert(quests, { id = "storm", icon = "🌪️", x = st.x, z = st.z, words = words })
-			end
-		end)
+		end
 		-- The secrets under way: a soft purple circle round where the next clue is (shared/SideQuests
 		-- searchArea: set off from the spot, so it's a place to search, not a pin), only once that
-		-- secret's started. Its 🔍 badge says the last clue again. Under the pins; drawn to the world's
+		-- secret's started; one for each thing still to find where a step wants several (shared/MapHints).
+		-- Its 🔍 badge opens the clue's card. Under the pins; drawn to the world's
 		-- scale, so it grows as they zoom in (never smaller than a tap).
 		local searchLayer = Ui.new("Frame", { Name = "Search", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = area })
-		pcall(function()
-			local Quests = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SideQuests")) :: any
-			local progress = Quests.decode(Players.LocalPlayer:GetAttribute("SideQuests") :: string?)
-			for _, q in Quests.LIST do
-				local step = progress[q.id] or 0
-				local cx, cz, r = Quests.searchArea(q, step, progress)
-				if not cx then
-					continue
-				end
-				local ring = Ui.new("Frame", {
-					Name = `Search{q.id}`,
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = mapPos(P, cx, cz),
-					Size = UDim2.fromScale(2 * r / MAP_EXT_X, 2 * r / MAP_EXT_Y),
-					BackgroundColor3 = Color3.fromHex("#9575cd"),
-					BackgroundTransparency = 0.5,
-					ZIndex = 3,
-					Parent = searchLayer,
-				}, {
-					Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
-					Ui.stroke(3, Color3.fromHex("#673ab7"), 0.05),
-					Ui.new("UISizeConstraint", { MinSize = Vector2.new(56, 56) }),
-					Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }),
-				})
-				-- (A slow breath, so it reads as "somewhere round here".)
-				TweenService:Create(ring, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.68 }):Play()
-				local clue = Quests.hint(q, if step <= 0 then 1 else step)
-				local words = `🔍 {q.name}: the next clue's somewhere in this circle.`
-				if step <= 0 then
-					words = `🔍 {q.name}: the way on is somewhere in this circle.`
-				elseif clue then
-					words ..= ` {clue}`
-				end
-				-- (Its 🔍 badge goes with the quest badges below: nudged clear of the pins, grouped when close.)
-				table.insert(quests, { id = q.id, icon = "🔍", x = cx, z = cz, words = words })
+		local rings: { [string]: Frame } = {}
+		for _, h in quests do
+			if not h.r then
+				continue
 			end
-		end)
+			local ring = Ui.new("Frame", {
+				Name = `Search{h.id}`,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = mapPos(P, h.x, h.z),
+				Size = UDim2.fromScale(2 * h.r / region.ext, 2 * h.r / region.ext * MAP_ASPECT),
+				BackgroundColor3 = Color3.fromHex("#9575cd"),
+				BackgroundTransparency = 0.5,
+				ZIndex = 3,
+				Parent = searchLayer,
+			}, {
+				Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+				Ui.stroke(3, Color3.fromHex("#673ab7"), 0.05),
+				Ui.new("UISizeConstraint", { MinSize = Vector2.new(46, 46) }),
+				Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }),
+			})
+			rings[h.id] = ring
+			-- (A slow breath, so it reads as "somewhere round here".)
+			TweenService:Create(ring, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.68 }):Play()
+		end
+
+		-- GUIDE ME's way there (client/GuideMe), as Velora's map draws its own: violet with a white edge.
+		local routeLayer = Ui.new("Frame", { Name = "Route", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = area })
+		local function paintRoute()
+			routeLayer:ClearAllChildren()
+			if not GuideMe.id() then
+				return
+			end
+			-- (Only the points that show: a bend, or every so far.)
+			local pts: { Vector2 } = {}
+			local rest = CityGps.remaining()
+			for k, p in rest do
+				local px, py = Regions.point(region, p[1], p[2])
+				local v = Vector2.new(px, py / MAP_ASPECT)
+				if #pts == 0 or k == #rest or (v - pts[#pts]).Magnitude > 0.006 then
+					table.insert(pts, v)
+				end
+			end
+			for pass = 1, 2 do
+				for k = 2, #pts do
+					local a, b = pts[k - 1], pts[k]
+					local mid, d = (a + b) / 2, b - a
+					if mid.X < -0.1 or mid.X > 1.1 or mid.Y < -0.1 or mid.Y > 1 then
+						continue
+					end
+					Ui.new("Frame", {
+						Name = "Way",
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(mid.X, mid.Y * MAP_ASPECT),
+						Size = UDim2.new(d.Magnitude, 4, 0, if pass == 1 then 9 else 5),
+						Rotation = math.deg(math.atan2(d.Y, d.X)),
+						BackgroundColor3 = if pass == 1 then Ui.WHITE else CityGps.COLOR,
+						BorderSizePixel = 0,
+						ZIndex = pass,
+						Parent = routeLayer,
+					}, { Ui.round() })
+				end
+			end
+		end
+		paintRoute()
+		table.insert(conns, CityGps.changed.Event:Connect(paintRoute))
 		local questLayer = Ui.new("Frame", { Name = "Quests", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = area })
 
 		-- The farms round the Farm Loop (shared/Places.FARMS, Kegan 2026-12-18: quests name farms,
 		-- so you must be able to find one): a small disc with the farm's giant figure in its barn's
 		-- colour, its name once zoomed in (or near you, or pointed at). Tap one for its name and
 		-- how to know it from the road. Zoomed out too far for the discs to sit apart, they hide.
-		type FarmE = { id: string, holder: GuiButton, label: TextLabel, text: string, sx: number, sy: number, x: number, z: number, named: Rect?, on: boolean }
+		-- The same small discs mark the places without a pin: the secrets you've found and the city's
+		-- other warp spots (once zoomed in; tap to go), and every sight on a land's own map (tap for its
+		-- card, with the nearest warp).
+		type FarmE = { id: string, holder: GuiButton, label: TextLabel, text: string, sx: number, sy: number, x: number, z: number, named: Rect?, on: boolean, farm: boolean }
 		local farmMarks: { FarmE } = {}
-		local farmLayer = Ui.new("Frame", { Name = "Farms", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = area })
+		local farmLayer = Ui.new("Frame", { Name = "Farms", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = area })
 		local farmGap = math.huge -- studs between the two closest farms
 		do
-			local list = P.FARMS or {}
+			local list = if main then P.FARMS or {} else {}
 			for i, a in list do
 				for j = i + 1, #list do
 					local b = list[j]
@@ -857,50 +982,78 @@ function Warp.start(ctx: any)
 			pcall(function()
 				FarmProps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FarmProps"))
 			end)
-			for _, fp in list do
-				local at = mapPos(P, fp.x, fp.z)
-				local paint = if FarmProps and fp.farm then FarmProps.look(fp.farm.kind, fp.farm.seed).paint.c else "#8d6e63"
+			local function mark(m: { [string]: any }, paint: string, farm: boolean, onTap: () -> ())
+				local at = mapPos(P, m.x, m.z)
 				local holder = Ui.new("TextButton", {
-					Name = `Farm{fp.id}`,
+					Name = `Farm{m.id}`,
 					Text = "",
 					AutoButtonColor = false,
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = at,
 					Size = UDim2.fromOffset(FARM_DISC, FARM_DISC),
 					BackgroundColor3 = Ui.WHITE,
-					ZIndex = 3,
+					ZIndex = 4,
 					Parent = farmLayer,
 				}, {
 					Ui.round(),
 					Ui.stroke(2.5, Color3.fromHex(paint)),
 				}) :: TextButton
-				Ui.text({ Name = "Icon", Text = fp.icon, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = holder })
-				local text = Ui.text({ Name = "Label", Text = fp.name, TextSize = FARM_NAME, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0), Size = UDim2.fromOffset(160, FARM_NAME + 3), ZIndex = 3, Visible = false, Parent = farmLayer })
-				local e: FarmE = { id = fp.id, holder = holder, label = text, text = fp.name, sx = at.X.Scale, sy = at.Y.Scale, x = fp.x, z = fp.z, on = false }
+				Ui.text({ Name = "Icon", Text = m.icon, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = holder })
+				local text = Ui.text({ Name = "Label", Text = m.name, TextSize = FARM_NAME, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0), Size = UDim2.fromOffset(160, FARM_NAME + 3), ZIndex = 4, Visible = false, Parent = farmLayer })
+				local e: FarmE = { id = m.id, holder = holder, label = text, text = m.name, sx = at.X.Scale, sy = at.Y.Scale, x = m.x, z = m.z, on = false, farm = farm }
 				table.insert(farmMarks, e)
 				holder.Activated:Connect(function()
 					Sfx.click()
-					ctx.toast(`{fp.icon} {fp.name}: {fp.sub}`)
+					onTap()
 				end)
 				holder.MouseEnter:Connect(function()
-					hovered[fp.id] = true
+					hovered[m.id] = true
 					layout()
 				end)
 				holder.MouseLeave:Connect(function()
-					hovered[fp.id] = nil
+					hovered[m.id] = nil
 					layout()
+				end)
+			end
+			-- (First come, first shown where they're close: the secrets found, then the warp spots.)
+			for _, sec in P.SECRETS or {} do
+				local sp = if found(sec.id) then P.secretSpot(sec.id) else nil
+				if sp and not sp.deep and Regions.at(sp.x, sp.z).id == region.id then
+					mark({ id = sec.id, icon = sec.icon, name = sec.name, x = sp.x, z = sp.z }, "#5e35b1", false, function()
+						go(`secret:{sec.id}`, sec.name)
+					end)
+				end
+			end
+			for _, p in P.LIST do
+				if p.pin or p.farm or Regions.at(p.x, p.z).id ~= region.id then
+					continue
+				end
+				if p.warp and P.spot(p.id) and found(p.id) then
+					mark(p, "#5e35b1", false, function()
+						go(`place:{p.id}`, p.name)
+					end)
+				elseif not main then
+					mark(p, "#8d6e63", false, function()
+						choose({ id = p.id, icon = p.icon, name = p.name, text = p.sub, x = p.x, z = p.z })
+					end)
+				end
+			end
+			for _, fp in list do
+				local paint = if FarmProps and fp.farm then FarmProps.look(fp.farm.kind, fp.farm.seed).paint.c else "#8d6e63"
+				mark(fp, paint, true, function()
+					choose({ id = fp.id, icon = fp.icon, name = fp.name, text = fp.sub, x = fp.x, z = fp.z })
 				end)
 			end
 		end
 
-		-- Zooming: to `z` (1 to MAP_MAX_ZOOM) keeping the map point under (vx, vy) of the card
+		-- Zooming: to `z` (1 to maxZoom) keeping the map point under (vx, vy) of the card
 		-- where it is (the card's middle by default).
 		local function zoomTo(z: number, vx: number?, vy: number?, animate: boolean?)
 			local v = viewSize()
 			local px, py = vx or v.X / 2, vy or v.Y / 2
 			local _, left, top = frame()
 			local mx, my = (px - left) / AW, (py - top) / AH
-			zoom = math.clamp(z, 1, MAP_MAX_ZOOM)
+			zoom = math.clamp(z, 1, maxZoom)
 			local baseW = math.min(v.X, v.Y * MAP_ASPECT)
 			local nw, nh = baseW * zoom, baseW * zoom / MAP_ASPECT
 			fx, fy = mx + (v.X / 2 - px) / nw, my + (v.Y / 2 - py) / nh
@@ -908,10 +1061,10 @@ function Warp.start(ctx: any)
 			layout()
 		end
 		-- Zoomed in on a map point (0-1), in the middle of the card.
-		local function lookAt(sx: number, sy: number, z: number)
+		local function lookAt(sx: number, sy: number, z: number, still: boolean?)
 			fx, fy = sx, sy
-			zoom = math.clamp(z, 1, MAP_MAX_ZOOM)
-			place(true)
+			zoom = math.clamp(z, 1, maxZoom)
+			place(not still)
 			layout()
 		end
 
@@ -922,6 +1075,12 @@ function Warp.start(ctx: any)
 		-- phone play-through 2026-12-21), along the card's top-left corner. Sized here so names,
 		-- badges and pins keep clear of it as they do of the compass.
 		local LEGEND = { { "❗", "Side quest", "#ffd23f", "#7a4a00" }, { "📜", "Your quest", "#fff8e1", "#7a4a00" }, { "🔍", "Secret clue", "#ede7f6", "#5e35b1" } }
+		for _, q in quests do
+			if q.icon == "⭐" then
+				table.insert(LEGEND, 1, { "⭐", "Story", "#fff8e1", "#7a4a00" })
+				break
+			end
+		end
 		local LEGEND_TEXT, LEGEND_DOT, LEGEND_GAP, LEGEND_PAD = 16, 24, 12, 8
 		local legendW = LEGEND_PAD
 		for _, it in LEGEND do
@@ -929,10 +1088,19 @@ function Warp.start(ctx: any)
 		end
 		legendW += LEGEND_PAD - LEGEND_GAP
 		local LEGEND_H = LEGEND_DOT + 2 * 6
+		-- The card of the quest, clue or place tapped (client/Popups/ClueCard): along the bottom between the
+		-- compass and the zoom buttons, or along the top (over the legend) when what it's about is down there.
+		local chosen: any? = nil
+		local info: TextButton? = nil
+		local infoBox: Rect? = nil -- (in the card's own units)
+		local legend: Frame? = nil
+		local infoTop = false
+		local friendly = false -- whether the friends' line is up (the big map: along the top, right of the legend)
+		local FRIENDS = "👫 Tap a friend on the map to warp to them!"
 		local function cardBoxes(left: number, top: number, v: Vector2): { Rect }
 			local out = { Rect.new(-left - 10, v.Y - COMPASS - top - 10, COMPASS - left + 10, v.Y - top + 10) }
 			table.insert(out, Rect.new(v.X - 70 - left, v.Y - 130 - top, v.X - left, v.Y - top))
-			if big then
+			if big and not infoTop then
 				table.insert(out, Rect.new(-left, -top, 10 + legendW + 6 - left, 10 + LEGEND_H + 6 - top))
 			end
 			return out
@@ -964,8 +1132,14 @@ function Warp.start(ctx: any)
 				Rect.new(6, v.Y - COMPASS, COMPASS, v.Y - 6),
 				if big then Rect.new(v.X - 66, v.Y - 124, v.X - 8, v.Y - 8) else Rect.new(v.X - 66, v.Y - 66, v.X - 8, v.Y - 8),
 			}
-			if big then
+			if big and not infoTop then
 				table.insert(controls, Rect.new(6, 6, 10 + legendW + 4, 10 + LEGEND_H + 4))
+			end
+			if infoBox then
+				table.insert(controls, infoBox)
+			end
+			if big and friendly and not infoTop then
+				table.insert(controls, Rect.new(v.X - 24 - Ui.textWidth(FRIENDS, 20), 6, v.X - 6, 44))
 			end
 			local function clear(r: Rect): boolean
 				local at = Rect.new(r.Min.X + left, r.Min.Y + top, r.Max.X + left, r.Max.Y + top)
@@ -1068,7 +1242,7 @@ function Warp.start(ctx: any)
 				local e = placed[i]
 				local s = spots[i]
 				local near = here ~= nil and (Vector2.new(e.x, e.z) - (here :: Vector2)).Magnitude < MAP_NEAR
-				local wanted = hovered[e.id] or MAP_MAJOR[e.id] or near or zoom >= MAP_NAMES_ZOOM
+				local wanted = hovered[e.id] or MAP_MAJOR[e.id] or near or allNamed(zoom)
 				e.named = nil
 				if not wanted then
 					e.label.Visible = false
@@ -1128,12 +1302,12 @@ function Warp.start(ctx: any)
 
 			-- The farms' discs: shown once they sit apart at this zoom, never over a pin or a name;
 			-- their names (smaller than the places') on the first clear side, else none.
-			local farmsShow = farmGap * AW / MAP_EXT_X >= FARM_DISC + 8
+			local farmsShow = farmGap * AW / region.ext >= FARM_DISC + 8
 			for _, e in farmMarks do
 				local s = Vector2.new(e.sx * AW, e.sy * AH)
 				local r = FARM_DISC / 2
 				local disc = Rect.new(s.X - r, s.Y - r, s.X + r, s.Y + r)
-				local clear = farmsShow
+				local clear = if e.farm then farmsShow else allNamed(zoom)
 				if clear then
 					for _, b in boxes do
 						if overlap(disc, b) > 0 then
@@ -1158,7 +1332,7 @@ function Warp.start(ctx: any)
 				local s = Vector2.new(e.sx * AW, e.sy * AH)
 				local r = FARM_DISC / 2
 				local near = here ~= nil and (Vector2.new(e.x, e.z) - (here :: Vector2)).Magnitude < FARM_NEAR
-				if not (hovered[e.id] or near or zoom >= MAP_NAMES_ZOOM) then
+				if not (hovered[e.id] or near or allNamed(zoom)) then
 					continue
 				end
 				local w = math.max(nameWidth(e.text) * FARM_NAME / 18, 40)
@@ -1184,7 +1358,7 @@ function Warp.start(ctx: any)
 						e.named = nr
 						table.insert(boxes, nr)
 						e.label.Size = UDim2.fromOffset(w, hgt)
-						e.label.Position = UDim2.fromOffset(side[2], side[3])
+						e.label.Position = UDim2.fromScale(side[2] / AW, side[3] / AH)
 						e.label.TextXAlignment = if side[1] == "right" then Enum.TextXAlignment.Left elseif side[1] == "left" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
 						e.label.Visible = true
 						break
@@ -1237,11 +1411,12 @@ function Warp.start(ctx: any)
 				end
 				taken[k] = true
 				local g = { k }
-				if zoom < MAP_MAX_ZOOM - 0.01 then
+				if zoom < maxZoom - 0.01 then
 					for j = k + 1, #quests do
 						-- (A secret's 🔍 only groups with other 🔍: its clue never hides under a ❗.)
-						-- (After Dark's 🌙 never groups: it's tonight only.)
-						if not taken[j] and quests[j].icon ~= "🌙" and quests[k].icon ~= "🌙" and (quests[j].icon == "🔍") == (quests[k].icon == "🔍") and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
+						-- (After Dark's 🌙 and the storm's 🌪️ never group: they're on now only.)
+						local alone = { ["🌙"] = true, ["🌪️"] = true }
+						if not taken[j] and not alone[quests[j].icon] and not alone[quests[k].icon] and (quests[j].icon == "🔍") == (quests[k].icon == "🔍") and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
 							taken[j] = true
 							table.insert(g, j)
 						end
@@ -1249,24 +1424,32 @@ function Warp.start(ctx: any)
 				end
 				table.insert(groups, g)
 			end
-			for gi, g in groups do
+			-- (The clues' 🔍 first, so theirs sit in their own circles.)
+			local ordered: { { number } } = {}
+			for _, clue in { true, false } do
+				for _, g in groups do
+					if (quests[g[1]].icon == "🔍") == clue then
+						table.insert(ordered, g)
+					end
+				end
+			end
+			for gi, g in ordered do
 				local c = Vector2.zero
-				local anyNew = false
+				local anyNew, star = false, false
 				for _, k in g do
 					c += pts[k]
 					anyNew = anyNew or quests[k].icon == "❗"
+					star = star or quests[k].icon == "⭐"
 				end
 				c /= #g
 				local allSearch = true
 				for _, k in g do
 					allSearch = allSearch and quests[k].icon == "🔍"
 				end
-				local icon = if anyNew then "❗" elseif allSearch then "🔍" else "📜"
+				-- (One badge wears its own icon; a group the story's ⭐ first, then a new quest's ❗.)
 				local one = #g == 1
-				local moon = one and quests[g[1]].icon == "🌙"
-				if moon then
-					icon = "🌙"
-				end
+				local icon = if one then quests[g[1]].icon elseif star then "⭐" elseif anyNew then "❗" elseif allSearch then "🔍" else "📜"
+				local moon = icon == "🌙"
 				local rx = if one then R else 27
 				local cx, cy = nudge(c.X, c.Y, rx)
 				if not cx then
@@ -1280,7 +1463,7 @@ function Warp.start(ctx: any)
 					Text = "",
 					AutoButtonColor = false,
 					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromOffset(cx, cy),
+					Position = UDim2.fromScale(cx / AW, cy / AH),
 					Size = UDim2.fromOffset(if one then 28 else 50, 28),
 					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" elseif icon == "🔍" then "#ede7f6" elseif moon then "#1a2340" else "#fff8e1"),
 					ZIndex = 4,
@@ -1294,7 +1477,7 @@ function Warp.start(ctx: any)
 					Ui.text({ Name = "Icon", Text = icon, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = holder })
 					holder.Activated:Connect(function()
 						Sfx.click()
-						ctx.toast(q1.words)
+						choose(q1)
 					end)
 				else
 					Ui.text({ Name = "Icon", Text = icon, TextSize = 15, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(0, 20, 1, 0), ZIndex = 5, Parent = holder })
@@ -1306,14 +1489,71 @@ function Warp.start(ctx: any)
 						if big then
 							lookAt(sx, sy, math.max(zoom * 2, 2))
 						elseif o.onExpand then
-							o.onExpand(sx, sy, 2.2)
+							o.onExpand(sx, sy, 2.2, region.id)
 						end
 					end)
+				end
+			end
+			-- (The chosen one's badge wears a ring.)
+			for _, b in badges do
+				local st = b.gui:FindFirstChildOfClass("UIStroke")
+				if st and chosen and b.gui.Name == `Quest{chosen.id}` then
+					st.Thickness = 4
 				end
 			end
 			shade(left, top, v)
 		end
 		layout()
+
+		-- Puts up the card of a quest, a clue or a place (nil: puts it away). The small map opens the
+		-- big one there with it up.
+		choose = function(h: any?)
+			if h and not big then
+				if o.onExpand then
+					local px, py = Regions.point(region, h.x, h.z)
+					o.onExpand(px, py, 2, region.id, h)
+				end
+				return
+			end
+			if info then
+				info:Destroy()
+				info = nil
+			end
+			for id, ring in rings do
+				local st = ring:FindFirstChildOfClass("UIStroke")
+				if st then
+					st.Thickness = if h and h.id == id then 6 else 3
+				end
+			end
+			infoBox, infoTop, chosen = nil, false, h
+			if h then
+				local v = viewSize()
+				local _, _, top = frame()
+				local _, py = Regions.point(region, h.x, h.z)
+				infoTop = top + py * AH > v.Y * 0.56
+				local x0, x1 = COMPASS + 10, v.X - 78
+				local w = math.min(ClueCard.MAX_W, x1 - x0)
+				local tall = ClueCard.height(h, w)
+				-- (Along the bottom it's between the compass and the buttons; along the top, in the middle.)
+				local mid = if infoTop then v.X / 2 else math.clamp(v.X / 2, x0 + w / 2, x1 - w / 2)
+				local y0 = if infoTop then 12 else v.Y - 12 - tall
+				infoBox = Rect.new(mid - w / 2 - 4, y0 - 4, mid + w / 2 + 4, y0 + tall + 6)
+				info = ClueCard.draw(h, w, { Position = UDim2.fromOffset(math.floor(mid - w / 2), math.floor(y0)), ZIndex = 12, Parent = card }, ClueCard.offer(h, found, myXZ()), function(to: string, name: string)
+					go(to, name)
+				end, function()
+					choose(nil)
+				end, function()
+					if open then
+						open:Destroy()
+						open = nil
+					end
+				end)
+			end
+			if legend then
+				legend.Visible = not infoTop
+			end
+			layout()
+		end
 
 		-- The compass, in the card's bottom-left corner (out past the world's edge, clear of the land).
 		-- A working one (Kegan, 2026-12-18: "Compass doesn't work"): like a car's, its top is the way
@@ -1322,20 +1562,30 @@ function Warp.start(ctx: any)
 		-- cliffs), E to +x (the lake, Eagle Rock). Your dot on the map points the same way you face.
 		-- Face the way the needle points and you're heading north, wherever the map is turned.
 		if big then
-			local legend = Ui.new("Frame", { Name = "Legend", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(legendW, LEGEND_H), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, ZIndex = 8, Parent = card }, {
+			-- (Clipping is square: the picture's corners poked out past the card's round ones. A rim in the
+			-- sheet's own blue covers them, then the purple edge again.)
+			local rim = Ui.stroke(9, Color3.fromHex("#e9f0fb"))
+			local rimmed = Ui.new("Frame", { Name = "Rim", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 14, Parent = list }, { Ui.corner(18), rim })
+			local edge = Ui.new("Frame", { Name = "Edge", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 15, Parent = list }, { Ui.corner(18), Ui.stroke(3, Color3.fromHex("#b39ddb")) })
+			card.Destroying:Once(function()
+				rimmed:Destroy()
+				edge:Destroy()
+			end)
+			local key = Ui.new("Frame", { Name = "Legend", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(legendW, LEGEND_H), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, ZIndex = 8, Parent = card }, {
 				Ui.round(),
 				Ui.stroke(3, Color3.fromHex("#5e35b1")),
 			})
+			legend = key
 			local x = LEGEND_PAD
 			for _, it in LEGEND do
-				Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x, 0.5, 0), Size = UDim2.fromOffset(LEGEND_DOT, LEGEND_DOT), BackgroundColor3 = Color3.fromHex(it[3]), ZIndex = 9, Parent = legend }, {
+				Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x, 0.5, 0), Size = UDim2.fromOffset(LEGEND_DOT, LEGEND_DOT), BackgroundColor3 = Color3.fromHex(it[3]), ZIndex = 9, Parent = key }, {
 					Ui.round(),
 					Ui.stroke(2, Color3.fromHex(it[4])),
 					Ui.text({ Name = "Icon", Text = it[1], TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 10 }),
 				})
 				x += LEGEND_DOT + 5
 				local tw = math.ceil(Ui.textWidth(it[2], LEGEND_TEXT))
-				Ui.text({ Name = "Word", Text = it[2], TextSize = LEGEND_TEXT, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, tw + 2, 1, 0), ZIndex = 9, Parent = legend })
+				Ui.text({ Name = "Word", Text = it[2], TextSize = LEGEND_TEXT, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, tw + 2, 1, 0), ZIndex = 9, Parent = key })
 				x += tw + LEGEND_GAP
 			end
 		end
@@ -1380,7 +1630,7 @@ function Warp.start(ctx: any)
 				shownBearing = want
 			else
 				local d = ((want - shownBearing + 540) % 360) - 180
-				shownBearing = (shownBearing + d * 0.3) % 360
+				shownBearing = (shownBearing + d * 0.17) % 360
 			end
 			compassTurn(shownBearing :: number)
 		end
@@ -1408,6 +1658,9 @@ function Warp.start(ctx: any)
 			end)
 			return b
 		end
+		local dragging: InputObject? = nil
+		-- (Let go of a drag still moving, the map glides on a little: the map's units a second.)
+		local glide, lastMove = Vector2.zero, 0
 		if big then
 			-- + and - in the bottom-right corner (the mouse wheel and a pinch zoom too).
 			mapButton("ZoomIn", "+", UDim2.new(1, -12, 1, -70), function()
@@ -1418,8 +1671,8 @@ function Warp.start(ctx: any)
 			end)
 
 			-- Dragging moves the map (a mouse or one finger); two fingers pinch it.
-			local dragging: InputObject? = nil
 			local last = Vector3.zero
+			local moved = 0 -- how far this press has dragged it: hardly at all is a tap
 			local function cardPoint(pos: Vector3): (number, number)
 				local s = scaleNow()
 				return (pos.X - card.AbsolutePosition.X) / s, (pos.Y - card.AbsolutePosition.Y) / s
@@ -1429,13 +1682,15 @@ function Warp.start(ctx: any)
 					if not dragging then
 						dragging = input
 						last = input.Position
+						moved = 0
+						glide = Vector2.zero
 					end
 				end
 			end
 			local function wheel(input: InputObject)
 				if input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z ~= 0 then
 					local vx, vy = cardPoint(input.Position)
-					zoomTo(zoom * (if input.Position.Z > 0 then 1.25 else 1 / 1.25), vx, vy)
+					zoomTo(zoom * (if input.Position.Z > 0 then 1.25 else 1 / 1.25), vx, vy, true)
 				end
 			end
 			for _, g in { catcher :: GuiObject, table.unpack(land) } do
@@ -1452,6 +1707,11 @@ function Warp.start(ctx: any)
 					local s = scaleNow()
 					local dx, dy = (input.Position.X - last.X) / s, (input.Position.Y - last.Y) / s
 					last = input.Position
+					moved += math.abs(dx) + math.abs(dy)
+					local t = os.clock()
+					local dt = math.max(t - lastMove, 1 / 240)
+					lastMove = t
+					glide = if dt < 0.1 then glide:Lerp(Vector2.new(dx, dy) / dt, 0.4) else Vector2.zero
 					fx -= dx / AW
 					fy -= dy / AH
 					place()
@@ -1461,6 +1721,30 @@ function Warp.start(ctx: any)
 				local d = dragging
 				if d and (input == d or (d.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)) then
 					dragging = nil
+					if os.clock() - lastMove > 0.08 then
+						glide = Vector2.zero
+					end
+					-- (A tap in a clue's circle opens its card; on the open map, puts the card away.)
+					if moved < 8 then
+						local tx, ty = cardPoint(input.Position)
+						local _, left, top = frame()
+						local hit, hitD = nil :: any, math.huge
+						for _, h in quests do
+							if h.r then
+								local px, py = Regions.point(region, h.x, h.z)
+								local d = math.sqrt((left + px * AW - tx) ^ 2 + (top + py * AH - ty) ^ 2)
+								if d < math.max(28, h.r / region.ext * AW) and d < hitD then
+									hit, hitD = h, d
+								end
+							end
+						end
+						if hit then
+							Sfx.click()
+							choose(hit)
+						elseif chosen then
+							choose(nil)
+						end
+					end
 				end
 			end))
 			local pinchFrom = 1
@@ -1472,6 +1756,7 @@ function Warp.start(ctx: any)
 				if state == Enum.UserInputState.Begin then
 					pinchFrom = zoom
 					dragging = nil
+					glide = Vector2.zero
 					return
 				end
 				local vx, vy
@@ -1483,7 +1768,7 @@ function Warp.start(ctx: any)
 				local px, py = vx or v.X / 2, vy or v.Y / 2
 				local _, left, top = frame()
 				local mx, my = (px - left) / AW, (py - top) / AH
-				zoom = math.clamp(pinchFrom * scale, 1, MAP_MAX_ZOOM)
+				zoom = math.clamp(pinchFrom * scale, 1, maxZoom)
 				local baseW = math.min(v.X, v.Y * MAP_ASPECT)
 				fx, fy = mx + (v.X / 2 - px) / (baseW * zoom), my + (v.Y / 2 - py) / (baseW * zoom / MAP_ASPECT)
 				place()
@@ -1496,16 +1781,23 @@ function Warp.start(ctx: any)
 			-- A new size (a phone turned, the window resized): laid out again.
 			table.insert(conns, card:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 				place()
-				layout()
+				if chosen then
+					choose(chosen)
+				else
+					layout()
+				end
 			end))
 			if o.focus then
-				lookAt(o.focus.sx, o.focus.sy, o.focus.zoom)
+				lookAt(o.focus.sx, o.focus.sy, o.focus.zoom, true)
+			end
+			if o.pick then
+				choose(o.pick)
 			end
 		else
 			-- The small map opens the big one (the 🔍 in its corner).
 			mapButton("Bigger", "🔍", UDim2.new(1, -12, 1, -12), function()
 				if o.onExpand then
-					o.onExpand(fx, fy, 1)
+					o.onExpand(fx, fy, 1, region.id)
 				end
 			end)
 		end
@@ -1561,9 +1853,9 @@ function Warp.start(ctx: any)
 		-- top of the big one).
 		local hint
 		if big then
-			hint = Ui.text({ Name = "FriendHint", Text = "👫 Tap a friend on the map to warp to them!", TextSize = 20, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(1, -40, 0, 26), ZIndex = 8, Visible = false, Parent = card })
+			hint = Ui.text({ Name = "FriendHint", Text = FRIENDS, TextSize = 20, Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 15), Size = UDim2.new(1, -legendW - 50, 0, 26), ZIndex = 8, Visible = false, Parent = card })
 		else
-			hint = Ui.text({ Name = "FriendHint", Text = "👫 Tap a friend on the map to warp to them!", TextSize = 20, TextScaled = true, Stroke = 2, StrokeColor = Ui.LINE, LayoutOrder = hintOrder, Size = UDim2.new(1, 0, 0, 30), Visible = false, Parent = list })
+			hint = Ui.text({ Name = "FriendHint", Text = FRIENDS, TextSize = 20, TextScaled = true, Stroke = 2, StrokeColor = Ui.LINE, LayoutOrder = hintOrder, Size = UDim2.new(1, 0, 0, 30), Visible = false, Parent = list })
 			Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = hint })
 		end
 		local function pings()
@@ -1600,7 +1892,11 @@ function Warp.start(ctx: any)
 					others[p] = nil
 				end
 			end
-			hint.Visible = anyFriend
+			if friendly ~= anyFriend then
+				friendly = anyFriend
+				layout()
+			end
+			hint.Visible = anyFriend and not infoTop
 		end
 		task.spawn(function()
 			for _, p in Players:GetPlayers() do
@@ -1646,8 +1942,17 @@ function Warp.start(ctx: any)
 		task.spawn(function()
 			local t0 = os.clock()
 			local lastPing = 0
+			local before = t0
 			while card.Parent do
 				follow()
+				local dt = math.min(os.clock() - before, 0.1)
+				before = os.clock()
+				if not dragging and glide.Magnitude > 20 then
+					fx -= glide.X * dt / AW
+					fy -= glide.Y * dt / AH
+					glide *= math.exp(-6 * dt)
+					place()
+				end
 				if os.clock() - lastPing > 0.5 then
 					lastPing = os.clock()
 					pings()
@@ -1655,7 +1960,7 @@ function Warp.start(ctx: any)
 				local f = ((os.clock() - t0) % 1.6) / 1.6
 				ring.Size = UDim2.fromOffset(18 + 18 * f, 18 + 18 * f)
 				ring.BackgroundTransparency = 0.55 + 0.45 * f
-				task.wait(1 / 30)
+				task.wait()
 			end
 			for _, c in conns do
 				c:Disconnect()
@@ -1681,13 +1986,13 @@ function Warp.start(ctx: any)
 		local mapOrder = nextOrder()
 		worldMap(list, mapOrder, P, nextOrder(), {
 			-- (Its 🔍 and its ❗ badges open the big map, there.)
-			onExpand = function(sx: number, sy: number, z: number)
+			onExpand = function(sx: number, sy: number, z: number, land: string?, pick: any?)
 				local picker = list:FindFirstAncestor("WarpPicker")
 				if picker then
 					picker:Destroy()
 				end
 				open = nil
-				worldMapPanel({ sx = sx, sy = sy, zoom = z })
+				worldMapPanel({ sx = sx, sy = sy, zoom = z, region = land, pick = pick })
 			end,
 		})
 		if #P.RUMOURS > 0 then
@@ -1871,7 +2176,7 @@ function Warp.start(ctx: any)
 	face:SetAttribute("Tut", "warp")
 	-- The world map on its own (M anywhere outside Velora, whose own map M opens there): the
 	-- same map as the Warp menu's Places, pins and all.
-	worldMapPanel = function(focus: { [string]: number }?)
+	worldMapPanel = function(focus: { [string]: any }?)
 		if open and open.Parent then
 			if open.Name == "WorldMap" then
 				open:Destroy()
@@ -1894,7 +2199,7 @@ function Warp.start(ctx: any)
 			open = nil
 		end
 		-- Big: most of the screen (Kegan, 2026-12-18: "expand the map to not make it as busy").
-		local o, _sheet, body = Ui.panel(ctx.gui, "🗺️ Map", { width = MAP_PANEL_W, height = MAP_PANEL_H, onClose = close })
+		local o, _sheet, body, extras = Ui.panel(ctx.gui, "🗺️ Map", { width = MAP_PANEL_W, height = MAP_PANEL_H, onClose = close })
 		overlay = o
 		overlay.Name = "WorldMap"
 		open = overlay
@@ -1917,7 +2222,61 @@ function Warp.start(ctx: any)
 		local _, topInset = Ui.topbarInset()
 		local size = Vector2.new(math.min(MAP_PANEL_W, hw - 200) - 28 - 8, math.min(MAP_PANEL_H, hh - 40 - topInset) - 85 - 8)
 		local f = focus :: any
-		worldMap(list, 1, P, nil, { big = true, size = size, focus = if f and f.zoom and f.zoom > 1 then f else nil })
+		-- The lands past the edges have a map each (shared/MapRegions): a tab for each one you've been to
+		-- (or have a quest or a clue under way in), a dot on those with one. It opens on the one you're in.
+		local Regions = regionsOf()
+		local here = regionHere()
+		local busyIn: { [string]: boolean } = {}
+		for _, h in mapHints() do
+			-- (A quest nobody's taken yet doesn't count: its ❗ is there when you go.)
+			if h.icon == "🔍" or h.icon == "📜" then
+				busyIn[h.region] = true
+			end
+		end
+		local title = overlay:FindFirstChild("Title", true) :: TextLabel?
+		local tabs: { [string]: GuiObject } = {}
+		local function show(id: string, at: any?, pickIt: any?)
+			local old = list:FindFirstChild("WorldMap")
+			if old then
+				old:Destroy()
+			end
+			for k, t in tabs do
+				local st = t:FindFirstChildOfClass("UIStroke")
+				t.BackgroundColor3 = if k == id then Color3.fromHex("#ffd23f") else Ui.WHITE
+				if st then
+					st.Color = if k == id then Color3.fromHex("#7a4a00") else Ui.LINE
+				end
+			end
+			if title then
+				Ui.setText(title, if id == "main" then "🗺️ Map" else `{Regions.byId[id].icon} {Regions.byId[id].name}`)
+			end
+			worldMap(list, 1, P, nil, { big = true, size = size, focus = at, region = id, pick = pickIt })
+		end
+		local lands = {}
+		for _, r in Regions.LIST do
+			if r.id == "main" or r.id == here or busyIn[r.id] or found(r.place) then
+				table.insert(lands, r)
+			end
+		end
+		if #lands > 1 then
+			for i, r in lands do
+				local t = Ui.new("TextButton", { Name = `Land{r.id}`, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(44, 40), BackgroundColor3 = Ui.WHITE, Parent = extras }, {
+					Ui.corner(12),
+					Ui.stroke(2.5, Ui.LINE),
+				})
+				t:SetAttribute("Tip", r.name)
+				Ui.text({ Name = "Icon", Text = r.icon, TextSize = 23, Size = UDim2.fromScale(1, 1), Parent = t })
+				if busyIn[r.id] then
+					Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(13, 13), BackgroundColor3 = Color3.fromHex("#9575cd"), ZIndex = 3, Parent = t }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
+				end
+				tabs[r.id] = t
+				Ui.onTap(t :: any, function()
+					pcall(Sfx.tab)
+					show(r.id)
+				end)
+			end
+		end
+		show(if f and f.region then f.region else here, if f and f.zoom and f.zoom > 1 then f else nil, f and f.pick)
 	end
 	Warp.map = worldMapPanel
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
@@ -1932,9 +2291,15 @@ function Warp.start(ctx: any)
 		if open and open.Parent and open.Name ~= "WorldMap" then
 			return
 		end
+		-- (Mid-race a warp off the map would throw the race away: LEAVE RACE first, as B's book does.)
+		if not open and (RaceLock.active() or me:GetAttribute("Racing") == true) then
+			return
+		end
 		worldMapPanel()
 	end)
 	Warp.open = pick
+	GuideMe.start(ctx.toast)
+	GuidePill.start()
 	Warp.go = function(to: string, name: string?): boolean
 		if busy or Picking.active() then
 			return false
