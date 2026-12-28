@@ -422,7 +422,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				local v = 260 + 1300 * scatter(i, 3)
 				local from = 250 - 210 * scatter(i, 3) -- (the slow ones start further out, clear of the card)
 				local size = (54 + 76 * scatter(i, 4)) * (1 + 0.9 * math.max(0, age))
-				put(b, math.cos(ang) * (from + v * age), math.sin(ang) * (from * 0.7 + v * 0.62 * age) - 260 * age + G / 2 * age * age * 0.8, size, size, scatter(i, 5) * 360 + (scatter(i, 6) - 0.5) * 1000 * age, if age > 0 and age < 1.7 then 1 - smooth(seg(age, 1.2, 1.7)) else 0, STEEL:Lerp(final, 0.2 + 0.3 * scatter(i, 7)))
+				put(b, math.cos(ang) * (from + v * age), math.sin(ang) * (from * 0.7 + v * 0.62 * age) - 260 * age + G / 2 * age * age * 0.8, size, size, scatter(i, 5) * 360 + (scatter(i, 6) - 0.5) * 1000 * age, if age > 0 and age < 1.05 then 1 - smooth(seg(age, 0.6, 1.05)) else 0, STEEL:Lerp(final, 0.2 + 0.3 * scatter(i, 7)))
 			end
 
 			-- Dust off the lintel at each knock.
