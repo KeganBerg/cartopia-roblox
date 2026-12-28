@@ -212,7 +212,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 
 	-- ── The sky, going along with you: stars, and great banks of coloured cloud ──
 	local stars: { { p: BasePart, off: Vector3 } } = {}
-	for i = 1, if b.low then 90 else 190 do
+	for i = 1, if b.low then 70 else 130 do
 		local size = 1.6 + 3.4 * hash(i, 53) ^ 3
 		table.insert(stars, { off = dir(i, 51) * (820 + 120 * hash(i, 54)), p = part("Block", v(size, size, size), CFrame.identity, if i % 4 == 0 then "#bfe3ff" elseif i % 7 == 0 then "#ffd9f4" else "#ffffff", "neon") })
 	end
@@ -262,10 +262,10 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 				m.carry(q.g, q.home * CFrame.new(from) * tumble(i, off * (3 + 3 * hash(i, 13))))
 			end
 		end
-		-- The lumps turn slowly; only the ones near enough to tell are moved.
+		-- The lumps round where it ends turn slowly (those on the way go by too fast to tell).
 		for _, q in lumps do
 			local gap = q.s - d
-			if gap > -120 and gap < 420 then
+			if q.k > 100 and gap < 240 then
 				m.carry(q.g, q.home * CFrame.new(0, math.sin(t * 0.7 + q.k) * 3, 0) * tumble(q.k, t * 0.07 * (if q.k % 2 == 0 then 1 else -1)))
 			end
 		end
@@ -281,6 +281,9 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> ())
 		local blown = 1 - math.exp(-a * 2.1)
 		local spin = CFrame.Angles(0.2, t * 0.05, 0)
 		for _, q in rocks do
+			if not (since > -0.05 and since < 1.6 or m.due(q.k)) then
+				continue
+			end
 			local wide = 0.75 + 1.5 * hash(q.k, 61)
 			local r = MOON * (1 + strain * (0.5 + hash(q.k, 62)) + blown * wide * 1.35) + a * 5
 			local way = spin * q.way

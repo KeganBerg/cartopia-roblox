@@ -20,16 +20,38 @@ local TownCamera = require(script.Parent.TownCamera) :: any
 
 local RollWorld = {}
 
+-- For the previews: moments are drawn as they are in the game, sharing the small things out between
+-- frames, and not each one complete.
+RollWorld.sharing = false
+
 local SETS: { [string]: () -> any } = {
 	street = function()
 		return require(script.Parent.RollWorlds.Street)
+	end,
+	coast = function()
+		return require(script.Parent.RollWorlds.Coast)
+	end,
+	volcano = function()
+		return require(script.Parent.RollWorlds.Volcano)
+	end,
+	canyon = function()
+		return require(script.Parent.RollWorlds.Canyon)
+	end,
+	blizzard = function()
+		return require(script.Parent.RollWorlds.Blizzard)
+	end,
+	sky = function()
+		return require(script.Parent.RollWorlds.Sky)
+	end,
+	deep = function()
+		return require(script.Parent.RollWorlds.Deep)
 	end,
 	shatter = function()
 		return require(script.Parent.RollWorlds.Shatter)
 	end,
 }
 -- Which place each level of roll goes to.
-local PLACE = { "street", "street", "street", "street", "shatter", "shatter", "shatter", "shatter" }
+local PLACE = { "street", "coast", "blizzard", "canyon", "volcano", "deep", "sky", "shatter" }
 
 local ORIGIN = CFrame.new(0, 4300, 0) -- over the town and the Crate Depot, under the prize films
 local BUDGET, BUDGET_LOW = 0.006, 0.004 -- seconds of each frame that go on building
@@ -44,7 +66,8 @@ export type World = {
 	-- t: seconds since the door went; tint: the colour the roll has climbed to.
 	pose: (t: number, tint: Color3) -> (),
 	close: () -> (),
-	-- For the previews: the camera as posed, and its field of view.
+	-- For the previews: how many parts the last moment moved, the camera as posed, its field of view.
+	moved: () -> number,
 	view: () -> (CFrame, number),
 }
 
@@ -158,11 +181,21 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 	end
 
 	local parts, cfs = table.create(400), table.create(400)
+	-- (What's already where it should be is left alone: most of a place is, most of the time.)
+	local put: { [any]: CFrame } = {}
 	local function move(p: BasePart, cf: CFrame)
+		if put[p] == cf then
+			return
+		end
+		put[p] = cf
 		table.insert(parts, p)
 		table.insert(cfs, ORIGIN * cf)
 	end
 	local function carry(g: Kit.Group, cf: CFrame)
+		if put[g] == cf then
+			return
+		end
+		put[g] = cf
 		local at = ORIGIN * cf
 		for i, p in g.parts do
 			table.insert(parts, p)
@@ -170,6 +203,10 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 		end
 	end
 	local eye, lens = CFrame.identity, 70
+	local frame = 0
+	local function due(i: number): boolean
+		return (i + frame) % 2 == 0 or (preview == true and not RollWorld.sharing)
+	end
 	local shown: Color3? = nil
 
 	local function pose(t: number, tint: Color3)
@@ -202,6 +239,7 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 		local push = u ^ 1.5 + 0.12 * math.exp(-math.max(0, t) * 5) * math.clamp(t * 20, 0, 1)
 		lens = Kit.lerp(set.fov[1], set.fov[2], push) * (1 - after) + set.fov[1] * after + tall
 
+		frame += 1
 		table.clear(parts)
 		table.clear(cfs)
 		for i, p in shell do
@@ -213,7 +251,7 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 				p.Color = tint
 			end
 		end
-		poseSet({ t = t, d = d, speed = speed, u = u, since = since, cam = at, tint = tint, calm = calm, low = low, move = move, carry = carry })
+		poseSet({ t = t, d = d, speed = speed, u = u, since = since, cam = at, tint = tint, calm = calm, low = low, due = due, move = move, carry = carry })
 		if preview then
 			for i, p in parts do
 				p.CFrame = cfs[i]
@@ -232,6 +270,9 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 			return built
 		end,
 		pose = pose,
+		moved = function()
+			return #parts
+		end,
 		view = function()
 			return ORIGIN * eye, lens
 		end,

@@ -258,6 +258,107 @@ function Kit.builder(folder: Instance, origin: CFrame, low: boolean, rest: () ->
 	return b, glowing
 end
 
+-- ---- Pieces more than one place has ------------------------------------------------------------------
+
+function Kit.shade(c: string, k: number): string -- lighter (up to 1) or darker (down to -1)
+	return "#" .. Color3.fromHex(c):Lerp(if k < 0 then Color3.new(0, 0, 0) else Color3.new(1, 1, 1), math.abs(k)):ToHex()
+end
+-- A four-sided peak standing on `at`, its sides in turn from `colors`.
+function Kit.peak(b: Build, at: CFrame, w: number, h: number, colors: { string }, material: string?, t: number?)
+	for k = 0, 3 do
+		b.part("Corner", Vector3.new(w / 2, h, w / 2), at * CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(-w / 4, h / 2, w / 4), colors[k % #colors + 1], material, t)
+	end
+end
+-- A mountain: a peak and its shoulders, capped with `cap` if it's given.
+function Kit.mountain(b: Build, at: CFrame, w: number, h: number, colors: { string }, k: number, cap: { string }?)
+	Kit.peak(b, at, w, h, colors, "slate")
+	if cap then
+		Kit.peak(b, at * CFrame.new(0, h * 0.62, 0), w * 0.42, h * 0.405, cap, "plastic")
+	end
+	for i = 1, 3 do
+		local a = k + i * 2.1
+		local tall = h * (0.42 + 0.3 * Kit.hash(k * 7 + i, 3))
+		local wide = w * (0.5 + 0.25 * Kit.hash(k * 7 + i, 4))
+		local foot = at * CFrame.new(math.cos(a) * w * 0.3, 0, math.sin(a) * w * 0.3) * CFrame.Angles(0, a, 0)
+		Kit.peak(b, foot, wide, tall, colors, "slate")
+		if cap then
+			Kit.peak(b, foot * CFrame.new(0, tall * 0.68, 0), wide * 0.35, tall * 0.345, cap, "plastic")
+		end
+	end
+end
+-- A boulder: two blocks and a wedge through one another, no two alike.
+function Kit.rock(b: Build, at: CFrame, size: Vector3, color: string, k: number)
+	local h = Kit.hash
+	b.part("Block", size, at * CFrame.Angles(0.2 * (h(k, 201) - 0.5), h(k, 202) * 6, 0.24 * (h(k, 203) - 0.5)), color, "slate")
+	b.part("Block", size * Vector3.new(0.82, 0.86, 0.82), at * CFrame.Angles(0.3, h(k, 202) * 6 + 0.8, 0.2), Kit.shade(color, 0.08), "slate")
+	b.part("Wedge", size * Vector3.new(0.7, 0.6, 0.8), at * CFrame.new(0, size.Y * 0.42, 0) * CFrame.Angles(0, h(k, 204) * 6, 0), Kit.shade(color, -0.1), "slate")
+end
+-- A crag standing on `at`: rough courses of rock drawing in as they go up, broken off at the top.
+-- `cap` (grass, snow, ash) lies on its shoulders.
+function Kit.crag(b: Build, at: CFrame, w: number, h: number, color: string, k: number, cap: string?)
+	local hh = Kit.hash
+	local n = if b.low then 3 else 4
+	for i = 0, n - 1 do
+		local wide = w * (1.08 - 0.17 * i - 0.1 * hh(k, 211 + i))
+		local tall = h / n * 1.25
+		local y = h * (i + 0.5) / n
+		local turn = CFrame.Angles(0.05 * (hh(k, 214 + i) - 0.5), hh(k, 217 + i) * 6, 0.09 * (hh(k, 220 + i) - 0.5))
+		local shift = CFrame.new((hh(k, 223 + i) - 0.5) * w * 0.14, y, (hh(k, 226 + i) - 0.5) * w * 0.14)
+		b.part("Block", Vector3.new(wide, tall, wide * 0.8), at * shift * turn, Kit.shade(color, 0.05 * (i % 2)), "slate")
+		b.part("Block", Vector3.new(wide * 0.84, tall * 0.9, wide * 0.9), at * shift * turn * CFrame.Angles(0, 0.75, 0), Kit.shade(color, -0.07 + 0.03 * i), "slate")
+		if cap and i > 0 then
+			b.part("Block", Vector3.new(wide * 0.92, h * 0.02 + 1.5, wide * 0.76), at * shift * turn * CFrame.new(0, tall / 2 + 0.4, 0), cap, "plastic")
+		end
+	end
+	local top = w * 0.46
+	Kit.peak(b, at * CFrame.new(w * 0.05, h, 0) * CFrame.Angles(0, k, 0), top, h * 0.16, { color, Kit.shade(color, -0.1), Kit.shade(color, 0.08) }, "slate")
+end
+-- A fir, its boughs in tiers, with snow on them if `snow`.
+function Kit.fir(b: Build, at: CFrame, h: number, color: string, k: number, snow: boolean?)
+	b.part("Block", Vector3.new(h * 0.06, h * 0.3, h * 0.06), at * CFrame.new(0, h * 0.12, 0), "#4a3830", "plastic")
+	local tiers = if b.low then 2 else 3
+	for i = 1, tiers do
+		local w = h * (0.52 - 0.12 * i)
+		local tier = at * CFrame.new(0, h * (0.16 + 0.24 * (i - 1)), 0) * CFrame.Angles(0, k + i * 0.7, 0)
+		Kit.peak(b, tier, w, h * 0.42, { color, Kit.shade(color, 0.07), Kit.shade(color, -0.12) }, "plastic")
+		if snow and (i == tiers or not b.low) then
+			Kit.peak(b, tier * CFrame.new(0, h * 0.17, 0), w * 0.62, h * 0.262, { "#e9f2ff", "#cfdff5" }, "plastic")
+		end
+	end
+end
+-- Things in the air that rush past as you go (rain, snow, embers, bubbles): where piece `i` is now
+-- in a box of `size` that goes along with the camera, when they drift by `drift` studs a second.
+function Kit.air(i: number, eye: Vector3, t: number, drift: Vector3, size: Vector3, near: number): Vector3
+	local h = Kit.hash
+	local at = Vector3.new(
+		(h(i, 61) * size.X + drift.X * t - eye.X) % size.X - size.X / 2,
+		(h(i, 62) * size.Y + drift.Y * t - eye.Y) % size.Y - size.Y / 2,
+		(h(i, 63) * size.Z + drift.Z * t - eye.Z) % size.Z - size.Z / 2
+	)
+	-- (None right against the lens.)
+	if at.Magnitude < near then
+		at = at.Unit * near
+	end
+	return eye + at
+end
+-- The road itself: tarmac from s0 to s1 with its lines, `wide` across, a piece every `step`.
+function Kit.road(b: Build, path: Path, s0: number, s1: number, wide: number, color: string, line: string)
+	local step = 10
+	for i = math.floor(s0 / step), math.floor(s1 / step) - 1 do
+		local s = i * step + step / 2
+		local at = path.road(math.max(0, s)) * CFrame.new(0, 0, if s < 0 then -s else 0)
+		b.part("Block", Vector3.new(wide, 2, step + 1.4), at * CFrame.new(0, -1, 0), color, "plastic")
+		for side = -1, 1, 2 do
+			b.part("Block", Vector3.new(0.5, 0.06, step + 1), at * CFrame.new(side * (wide / 2 - 2.4), 0.02, 0), "#eef0fa", "plastic")
+		end
+		if i % 2 == 0 then
+			for x = -0.9, 0.9, 1.8 do
+				b.part("Block", Vector3.new(0.7, 0.06, step - 1), at * CFrame.new(x, 0.03, 0), line, "plastic")
+			end
+		end
+	end
+end
+
 -- What a moment of the ride looks like, handed to a set to pose what moves in it.
 export type Moment = {
 	t: number, -- seconds since the door went (it can be negative: still behind the door)
@@ -269,6 +370,8 @@ export type Moment = {
 	tint: Color3,
 	calm: boolean, -- Settings > Reduce flashing
 	low: boolean,
+	-- Whether number `i` of many small things gets its turn this frame: each does every other one.
+	due: (i: number) -> boolean,
 	move: (p: BasePart, cf: CFrame) -> (),
 	carry: (g: Group, cf: CFrame) -> (),
 }

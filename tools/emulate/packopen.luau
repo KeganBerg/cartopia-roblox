@@ -108,6 +108,7 @@ CASES.one = { head = "Crate opened!", opener = "none", items = { ten[4] }, burst
 -- when they start with b: TIMES=b-0.6,b0.1,b2.
 local RollTex = emu.require(game:GetService("ReplicatedStorage").Shared.AuraTextures)
 local RollShow = emu.require(client.Popups.RollShow)
+local RollWorld = emu.require(client.RollWorld)
 for _, t in RollTex do
 	if t.id == 0 then
 		t.id = 1 -- (not uploaded yet: counts as there)
@@ -248,9 +249,20 @@ for case, o in CASES do
 		Emu.resumeWaits()
 		-- LIVE=1: the whole show played through at 30 frames a second, sounds, paper and all.
 		if process.env.LIVE then
+			local most, sum, count, spent = 0, 0, 0, 0
+			RollWorld.sharing = true
 			for f = 0, 30 * 20 do
+				local from = os.clock()
 				PackOpen.debugSet(f / 30, true)
+				spent += os.clock() - from
+				if RollShow.world then
+					local n = RollShow.world.moved()
+					most, sum, count = math.max(most, n), sum + n, count + 1
+				end
 			end
+			RollWorld.sharing = false
+			-- (What a moment costs: parts moved, and time next to another place's.)
+			print(`moved each frame: {math.floor(sum / math.max(1, count))} parts, at most {most}; {math.floor(spent / 601 * 100000) / 100} ms`)
 			print(`played {case} {size}`)
 		end
 		for _, name in TIMES do

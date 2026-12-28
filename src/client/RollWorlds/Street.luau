@@ -438,6 +438,9 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 		local turn = CFrame.lookAt(Vector3.zero, along, if math.abs(along.Y) > 0.98 then Vector3.xAxis else Vector3.yAxis)
 		local eye = m.cam.Position
 		for i, p in rain do
+			if not (m.due(i)) then
+				continue
+			end
 			local x = (hash(i, 61) * 90 + 6 * m.t - eye.X) % 90 - 45
 			local y = (hash(i, 62) * 60 - 95 * m.t - eye.Y) % 60 - 24
 			local z = (hash(i, 63) * 110 - eye.Z) % 110 - 55
@@ -450,6 +453,9 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 		end
 		-- (Sunk and risen, not faded: they slip under the water and out again.)
 		for _, q in glints do
+			if not (m.due(q.k)) then
+				continue
+			end
 			m.move(q.p, q.at * CFrame.new(3 * math.sin(m.t * 0.7 + q.k), 0.55 * math.sin(m.t * (1.1 + 0.9 * hash(q.k, 93)) + q.k * 2.4), 0))
 		end
 		for i, q in steam do
@@ -461,6 +467,9 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			m.carry(q.g, q.at * CFrame.new(q.way * 7 * m.t, math.sin(m.t * 0.8) * 0.5, 0))
 		end
 		for i, q in clouds do
+			if not (m.due(i)) then
+				continue
+			end
 			m.move(q.p.part, q.at * CFrame.new(math.sin(m.t * 0.09 + i) * 30 + m.t * 2, 0, 0))
 		end
 	end
