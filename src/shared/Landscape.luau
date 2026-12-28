@@ -1950,6 +1950,24 @@ function Landscape.quarryStrata(x: number, y: number, z: number): string
 	local course = math.floor((y + 3 * fbm(x / 60, z / 60, 433, 2)) / 5)
 	return if hash(course, 0, 434) < 0.45 then "Slate" else "Rock"
 end
+-- The mine's mouth and the ground right in front of it: narrower than the samples the Terrain is
+-- filled in from (server/Landscape), the slot vanished between them and the snow stood up behind the
+-- mine's boards (Studio, 2026-12-28). Columns there take the cut's own height. Gives the pad's level,
+-- and whether it's in the slot itself.
+function Landscape.quarryMouth(x: number, z: number): (number?, boolean)
+	for _, c in CAMPS do
+		if c.kind == "quarry" then
+			local dx, dz = x - c.x, z - c.z
+			local u = math.abs(dx * c.ax + dz * c.az)
+			local v = dx * c.ox + dz * c.oz
+			if u < 14 and v > Landscape.QUARRY_FRONT - 12 and v < Landscape.QUARRY_FRONT + Landscape.QUARRY_SLOT + 4 then
+				return c.y, u < Landscape.QUARRY_MOUTH and v > Landscape.QUARRY_FRONT - 1 and v < Landscape.QUARRY_FRONT + Landscape.QUARRY_SLOT
+			end
+		end
+	end
+	return nil, false
+end
+
 function Landscape.quarryCut(camp: Camp, x: number, z: number, h: number): number
 	local dx, dz = x - camp.x, z - camp.z
 	local u = dx * camp.ax + dz * camp.az
