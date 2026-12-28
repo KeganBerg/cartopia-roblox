@@ -32,8 +32,10 @@ TapCue.WAIT = 0.6
 -- comes to rest (a share of the way each second).
 local QUIET = 0.35
 local SETTLE = 14
--- Outlines are drawn outside a button's box, and a card's own edge has one as well, in pixels.
+-- Outlines are drawn outside a button's box, and a card's own edge has one as well, in the HUD's units;
+-- and the least it hops, in pixels.
 local OUTLINE, EDGE = 3, 4
+local SMALL = 3
 
 -- How far up it is, 0 to 1, `t` seconds into the cue.
 function TapCue.height(t: number): number
@@ -118,9 +120,21 @@ local function moversOf(el: GuiObject): { GuiObject }
 	return if own then { own } else {}
 end
 
+-- Pixels per unit of the HUD here (it's shrunk on a phone).
+local function scaleOver(g: Instance): number
+	local k = 1
+	local p: Instance? = g
+	while p and p:IsA("GuiObject") do
+		local s = p:FindFirstChildOfClass("UIScale")
+		k *= if s then s.Scale else 1
+		p = p.Parent
+	end
+	return k
+end
+
 -- Pixels free over and under the button: up to the edge of the card it's on (or whatever clips
 -- it) and to anything beside it in there.
-local function room(el: GuiObject, movers: { GuiObject }): (number, number)
+local function room(movers: { GuiObject }, k: number): (number, number)
 	local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
 	-- (With whatever sticks out of it: the START HERE ribbon over its card was cut by the list's edge.)
 	local function add(g: GuiObject)
@@ -162,8 +176,8 @@ local function room(el: GuiObject, movers: { GuiObject }): (number, number)
 		end
 		if p.ClipsDescendants or p.BackgroundTransparency < 0.95 then
 			-- (Short of the card's own outline too.)
-			up = math.min(up, y0 - p.AbsolutePosition.Y - EDGE)
-			down = math.min(down, p.AbsolutePosition.Y + p.AbsoluteSize.Y - y1 - EDGE)
+			up = math.min(up, y0 - p.AbsolutePosition.Y - EDGE * k)
+			down = math.min(down, p.AbsolutePosition.Y + p.AbsoluteSize.Y - y1 - EDGE * k)
 			break
 		end
 		skip[p] = true
@@ -223,9 +237,15 @@ local function measure(b: Bounce)
 	if #b.movers == 0 then
 		return
 	end
-	local up, down = room(b.el, b.movers)
-	up, down = up - OUTLINE, down - OUTLINE
-	b.reach = if up >= math.min(want, OUTLINE) or up >= down then -math.floor(math.clamp(up, 0, want)) else math.floor(math.clamp(down, 0, want))
+	local k = scaleOver(b.el)
+	local up, down = room(b.movers, k)
+	up, down = up - OUTLINE * k, down - OUTLINE * k
+	-- (A tight spot still gets a small hop: under this nobody would see it.)
+	if up >= SMALL or up >= down then
+		b.reach = -math.floor(math.clamp(up, SMALL, want))
+	else
+		b.reach = math.floor(math.clamp(down, SMALL, want))
+	end
 end
 
 local function set(b: Bounce, px: number)
