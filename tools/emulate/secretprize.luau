@@ -160,11 +160,17 @@ for _, id in (process.env.IDS and string.split(process.env.IDS, ",") or { "cata4
 				d:SetAttribute("Key", "auratex:" .. d.Name)
 			end
 		end
+		-- (Up to time t a sixtieth at a time, as the game would.)
+		local ran = 0
 		local function at(t)
-			clock = 100 + t
-			for _, f in Emu.frames do
-				if f.on then
-					f.fn(1 / 60)
+			while ran < t - 1e-6 do
+				local dt = math.min(1 / 60, t - ran)
+				ran += dt
+				clock = 100 + ran
+				for _, f in Emu.frames do
+					if f.on then
+						f.fn(dt)
+					end
 				end
 			end
 			return serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} })
