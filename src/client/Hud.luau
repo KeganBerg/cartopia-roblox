@@ -692,7 +692,9 @@ function Hud.start()
 	local right = Ui.new("Frame", { Name = "Right", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(260, 110), BackgroundTransparency = 1, Parent = root })
 	local fuelButton = Ui.new("TextButton", { Name = "Fuel", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(200, 24), Parent = right })
 	local fuelShadow, fuelBar = Ui.shadowed({ Position = UDim2.fromOffset(2.5, 2.5), Size = UDim2.fromOffset(165, 19), Parent = fuelButton }, { radius = 12, stroke = 2.5, drop = 0, color = Color3.fromHex("#1f3358") })
-	fuelShadow.Position = UDim2.fromOffset(2.5, 5.5)
+	-- (The can's picture is 4 in from its box: both sit 4 further right, so the can ends flush with
+	-- the last key under it.)
+	fuelShadow.Position = UDim2.fromOffset(6.5, 5.5)
 	fuelBar.Position = UDim2.fromOffset(0, -3)
 	fuelBar.ClipsDescendants = true
 	local fuelFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = fuelBar }, {
@@ -701,14 +703,14 @@ function Hud.start()
 		Ui.corner(10),
 	})
 	local fuelText = Ui.text({ Text = "0/0", TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 2, Shadow = 2, Parent = fuelBar })
-	Icons.draw("fuel", fuelButton, 24, nil, nil, UDim2.new(1, 0, 0, 0), Vector2.new(1, 0))
+	Icons.draw("fuel", fuelButton, 24, nil, nil, UDim2.new(1, 4, 0, -1), Vector2.new(1, 0))
 	Ui.onTap(fuelButton, function()
 		openPanel("need", { res = "fuel", missing = 0 })
 	end)
 	fuelButton:SetAttribute("Tut", "fuel")
 	-- (An outline as well as the shadow: the plain bold line was hard to read over snow on a
 	-- phone, Studio check 2026-12-25.)
-	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Stroke = 1.5, Shadow = 2, Parent = right })
+	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -1.5, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Stroke = 1.5, Shadow = 2, Parent = right })
 	TapTip.mark(fuelSub, "Fuel refill rate: faster at levels 15, 30, 50 and 75")
 	local rightRow = Ui.new("Frame", { Name = "Keys", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 54), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -822,7 +824,9 @@ function Hud.start()
 	-- row.
 	local KEEP_UP = 3
 	local moreSlot, moreFace = Ui.hudTile(rightRow, "MoreSlot", 100)
-	Ui.text({ Name = "Plus", Text = "+", TextSize = 30, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 2), Size = UDim2.fromScale(1, 1), Parent = moreFace })
+	-- (Drawn, not typed: the font's + is small and sat low in the tile, Kegan 2026-12-28.)
+	Icons.draw("plus", moreFace, 26, Ui.INK, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)).Name = "Plus"
+	Icons.draw("close", moreFace, 26, Ui.INK, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)).Name = "Cross"
 	moreSlot.Visible = false
 	local moreDot, moreDotText = Ui.badge(moreFace, Color3.fromHex("#ff5252"))
 	Ui.setText(moreDotText, "!")
@@ -893,12 +897,9 @@ function Hud.start()
 			end
 		end
 		moreSlot.Visible = pages > 1
-		local plus = moreFace:FindFirstChild("Plus") :: TextLabel?
-		if plus then
-			local want = if page == pages - 1 and pages > 1 then "X" else "+"
-			if plus.Text ~= want then
-				Ui.setText(plus, want)
-			end
+		-- (+ turns the page; on the last one it's a cross, back to the first.)
+		for name, shown in { Plus = page < pages - 1 or pages <= 1, Cross = page == pages - 1 and pages > 1 } do
+			(moreFace:FindFirstChild(name) :: GuiObject).Visible = shown
 		end
 		moreDot.Visible = news
 		if keysMore.Visible then
