@@ -1382,7 +1382,7 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		end
 	end
 	-- Each menu, with a toast that arrives while it's open.
-	local MENUS = string.split(process.env.OVERLAP_MENUS or "advent,arcade,bank,cars,codes,crates,daily,deals,events,flat,friends,garage,goals,homes,inventory,keys,login,race,rescue,roll,season,shop,showroom,trade,welcome,menu,store", ",")
+	local MENUS = string.split(process.env.OVERLAP_MENUS or "rewards,advent,arcade,bank,cars,codes,crates,daily,deals,events,flat,friends,garage,goals,homes,inventory,keys,login,race,rescue,roll,season,shop,showroom,trade,welcome,menu,store", ",")
 	-- (HOMES dresses its picture rooms with show cars from markers Lune gives no Position: the
 	-- menu's layout is what's checked here, so the rooms go undressed.)
 	pcall(function()
