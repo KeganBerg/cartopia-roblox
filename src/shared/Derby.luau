@@ -472,6 +472,7 @@ function Derby.build(parent: Instance): Model
 		return Vector3.new(S.CX + u, Y + y, S.CZ + v)
 	end
 	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	local StandBack = require(script.Parent:WaitForChild("StandBack")) :: any
 	local function sign(board: BasePart, face: Enum.NormalId, text: string, canvas: Vector2, colour: Color3?, stroke: boolean?): SurfaceGui
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
@@ -741,6 +742,13 @@ function Derby.build(parent: Instance): Model
 		local topY = tiers * rise
 		slab(stands, "BackWalk", backU, st.u1, st.v0, st.v1, 0, topY, CONCRETE, { Material = M.Concrete })
 		slab(stands, "BackWall", st.u1 - dir * 1.4, st.u1, st.v0, st.v1, topY, topY + 4.4, CONCRETE_DARK, { Material = M.Concrete })
+		-- Its outside, toward the roads.
+		StandBack.dress(detail, at(st.u1, 0, (st.v0 + st.v1) / 2, dir * math.pi / 2), len, topY + 4.4, {
+			colour = RED,
+			trim = YELLOW,
+			wall = CONCRETE,
+			names = { { a = 0, w = 62, text = "SCRAPYARD BOWL" } },
+		})
 		-- The stand's ends: concrete cheeks.
 		for _, v in { st.v0, st.v1 } do
 			local sv = if v == st.v0 then -1 else 1

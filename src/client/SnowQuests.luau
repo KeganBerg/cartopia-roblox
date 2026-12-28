@@ -64,7 +64,7 @@ local function showCard(n: number, words: string)
 		local count = Ui.text({ Name = "Count", Text = "", TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = hex("#ffd23f"), Position = UDim2.fromOffset(56, 6), Size = UDim2.fromOffset(84, 28), Stroke = 2, ZIndex = 21, Parent = face })
 		local place = Ui.text({ Name = "Place", Text = "", TextSize = 16, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 35), Size = UDim2.new(1, -68, 0, 21), ZIndex = 21, Parent = face })
 		local track = Ui.new("Frame", { Name = "Track", Position = UDim2.fromOffset(144, 13), Size = UDim2.new(1, -158, 0, 14), BackgroundColor3 = hex("#16264d"), BorderSizePixel = 0, ZIndex = 21, Parent = face }, { Ui.corner(7) })
-		local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = hex("#8fdcff"), BorderSizePixel = 0, ZIndex = 22, Parent = track }, { Ui.corner(7) })
+		local fill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = hex("#8fdcff"), BorderSizePixel = 0, ZIndex = 22, Parent = track }, { Ui.corner(7) }), 14)
 		c = { holder = shadow, count = count, place = place, fill = fill }
 		card = c
 		pcall(Motion.pop, shadow)

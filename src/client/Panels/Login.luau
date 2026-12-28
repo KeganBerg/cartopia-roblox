@@ -163,10 +163,10 @@ function Login.open(ctx: any, arg: any?): Instance
 	local track = Ui.new("Frame", { Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 372, 0, 28), Size = UDim2.new(1, -372 - 34, 0, 14), BackgroundColor3 = Color3.fromHex("#d3dcec"), Parent = top }, {
 		Ui.round(),
 	})
-	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, Parent = track }, {
+	local fill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, Parent = track }, {
 		Ui.round(),
 		Ui.gradient("#ffc23a", "#ff5a1a"),
-	})
+	}), 14)
 	;(fill:FindFirstChildOfClass("UIGradient") :: UIGradient).Rotation = 0
 	local marks = Ui.new("Frame", { Name = "Marks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = track })
 	marks:SetAttribute("Flat", true)
@@ -197,8 +197,9 @@ function Login.open(ctx: any, arg: any?): Instance
 		local big = Shared.GIFTS[step].big == true
 		local colors = if state == "done" then "loginDone" elseif state == "today" then "loginToday" elseif state == "tomorrow" then "loginTomorrow" elseif big then "loginBig" else "loginLater"
 		local w = if big then 1.5 else 1
+		-- (The six 10px gaps come off the seven cards, 6 x 8 + 12, so the row ends level with the one below.)
 		-- Every card the same height; today's stands out by colour, its glow and its bobbing prize.
-		local holder = Ui.new("Frame", { Name = `Day{step}`, LayoutOrder = step, Size = UDim2.new(w / UNITS, -10 * 6 / UNITS, 1, -30), BackgroundTransparency = 1, Parent = row })
+		local holder = Ui.new("Frame", { Name = `Day{step}`, LayoutOrder = step, Size = UDim2.new(w / UNITS, if big then -12 else -8, 1, -30), BackgroundTransparency = 1, Parent = row })
 		holder:SetAttribute("Flat", true)
 		local today = state == "today"
 		if today then
@@ -461,8 +462,8 @@ function Login.open(ctx: any, arg: any?): Instance
 		local n = #list
 		nextTile = nil
 		for i, item in list do
-			-- Tile i's middle: LEFT in, then n equal cells across the rest (GAP between them).
-			local slot = Ui.new("Frame", { Name = `Tile_{item.id}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new((i - 0.5) / n, LEFT * (1 - (i - 0.5) / n), 0.5, -3), Size = UDim2.new(1 / n, -LEFT / n - GAP, 1, -8), BackgroundTransparency = 1, Parent = holder })
+			-- Tile i's middle: LEFT in, then n equal cells across the rest (GAP between them, the last ending with the row).
+			local slot = Ui.new("Frame", { Name = `Tile_{item.id}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new((i - 0.5) / n, LEFT - GAP / 2 - (LEFT - GAP) * (i - 0.5) / n, 0.5, -3), Size = UDim2.new(1 / n, -(LEFT - GAP) / n - GAP, 1, -8), BackgroundTransparency = 1, Parent = holder })
 			slot:SetAttribute("Flat", true)
 			local _, face = Ui.shadowed({ Name = "Face", Size = UDim2.fromScale(1, 1), Parent = slot }, { radius = 16, stroke = 3, drop = 5, colors = if item.done then "loginTodayDone" else "loginLater", class = "TextButton" })
 			local look = TODAY_LOOK[item.id]
