@@ -101,7 +101,8 @@ local function roll(tag, level, trial)
 	print(`ROLLRATE {tag}  card  : {sample(2.5)}`)
 	gui:Destroy()
 	_G.RollStill = false
-	task.wait(1)
+	task.wait(0.8)
+	print(`ROLLRATE {tag}  after : {sample(1.2)}`)
 end
 task.wait(45)
 for pass = 1, 2 do
