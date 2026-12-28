@@ -28,6 +28,7 @@ local Picking = require(script.Parent.Parent.Picking)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local ClueCard = require(script.Parent.ClueCard)
 local PicTile = require(script.Parent.Parent.PicTile)
+local FoundList = require(script.Parent.FoundList) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local CityGps = require(script.Parent.Parent.CityGps) :: any
 local GuideMe = require(script.Parent.Parent.GuideMe)
@@ -1103,13 +1104,26 @@ function Warp.start(ctx: any)
 		local infoBox: Rect? = nil -- (in the card's own units)
 		local legend: Frame? = nil
 		local infoTop = false
-		local friendly = false -- whether the friends' line is up (the big map: along the top, right of the legend)
+		local friendly = false -- whether the friends' line is up (the big map: along the top, under the count)
 		local FRIENDS = "👫 Tap a friend on the map to warp to them!"
+		-- How much of this land you've found (client/Popups/FoundList): the button across from the
+		-- legend, and the list of areas it opens under it (the zoom buttons step aside for that).
+		local counts = if big then FoundList.counts() else nil
+		local foundW = if counts then FoundList.width(FoundList.sum(counts, region.id)) else 0
+		local FOUND_TOP = 10 + LEGEND_H + 10
+		local foundButton: GuiObject? = nil
+		local foundList: GuiObject? = nil
+		local foundBox: Rect? = nil -- (the open list, in the card's own units: pins and names step aside)
+		local showFound: (on: boolean) -> () = function() end
 		local function cardBoxes(left: number, top: number, v: Vector2): { Rect }
 			local out = { Rect.new(-left - 10, v.Y - COMPASS - top - 10, COMPASS - left + 10, v.Y - top + 10) }
 			table.insert(out, Rect.new(v.X - 70 - left, v.Y - 130 - top, v.X - left, v.Y - top))
 			if big and not infoTop then
 				table.insert(out, Rect.new(-left, -top, 10 + legendW + 6 - left, 10 + LEGEND_H + 6 - top))
+				table.insert(out, Rect.new(v.X - 16 - foundW - left, -top, v.X - left, 10 + LEGEND_H + 6 - top))
+			end
+			if foundBox then
+				table.insert(out, Rect.new(foundBox.Min.X - left, foundBox.Min.Y - top, foundBox.Max.X - left, foundBox.Max.Y - top))
 			end
 			return out
 		end
@@ -1144,12 +1158,16 @@ function Warp.start(ctx: any)
 			}
 			if big and not infoTop then
 				table.insert(controls, Rect.new(6, 6, 10 + legendW + 4, 10 + LEGEND_H + 4))
+				table.insert(controls, Rect.new(v.X - 14 - foundW, 6, v.X - 6, 10 + LEGEND_H + 4))
 			end
 			if infoBox then
 				table.insert(controls, infoBox)
 			end
+			if foundBox then
+				table.insert(controls, foundBox)
+			end
 			if big and friendly and not infoTop then
-				table.insert(controls, Rect.new(v.X - 24 - Ui.textWidth(FRIENDS, 20), 6, v.X - 6, 44))
+				table.insert(controls, Rect.new(v.X - 24 - Ui.textWidth(FRIENDS, 20), FOUND_TOP - 4, v.X - 6, FOUND_TOP + 30))
 			end
 			local function clear(r: Rect): boolean
 				local at = Rect.new(r.Min.X + left, r.Min.Y + top, r.Max.X + left, r.Max.Y + top)
@@ -1674,6 +1692,9 @@ function Warp.start(ctx: any)
 				end
 				return
 			end
+			if h then
+				showFound(false)
+			end
 			if info then
 				info:Destroy()
 				info = nil
@@ -1711,6 +1732,9 @@ function Warp.start(ctx: any)
 			if legend then
 				legend.Visible = not infoTop
 			end
+			if foundButton then
+				foundButton.Visible = not infoTop
+			end
 			layout()
 		end
 
@@ -1747,6 +1771,9 @@ function Warp.start(ctx: any)
 				Ui.text({ Name = "Word", Text = it[2], TextSize = LEGEND_TEXT, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, tw + 2, 1, 0), ZIndex = 9, Parent = key })
 				x += tw + LEGEND_GAP
 			end
+			foundButton = FoundList.button(card, FoundList.sum(counts, region.id), LEGEND_H, function()
+				showFound(foundList == nil)
+			end)
 		end
 		local compassTurn: (bearing: number) -> () = function() end
 		do
@@ -1822,12 +1849,46 @@ function Warp.start(ctx: any)
 		local glide, lastMove = Vector2.zero, 0
 		if big then
 			-- + and - in the bottom-right corner (the mouse wheel and a pinch zoom too).
-			mapButton("ZoomIn", "+", UDim2.new(1, -12, 1, -70), function()
+			local plus = mapButton("ZoomIn", "+", UDim2.new(1, -12, 1, -70), function()
 				zoomTo(zoom * 1.6, nil, nil, true)
 			end)
-			mapButton("ZoomOut", "-", UDim2.new(1, -12, 1, -12), function()
+			local minus = mapButton("ZoomOut", "-", UDim2.new(1, -12, 1, -12), function()
 				zoomTo(zoom / 1.6, nil, nil, true)
 			end)
+			showFound = function(on: boolean)
+				if on == (foundList ~= nil) then
+					return
+				end
+				if foundList then
+					foundList:Destroy()
+					foundList, foundBox = nil, nil
+				end
+				if on then
+					choose(nil)
+					foundList = FoundList.open(card, FoundList.rows(o.lands or { [region.id] = true }), counts, FOUND_TOP, viewSize().Y - FOUND_TOP - 10, function(a: any)
+						local land = Regions.byId[a.region]
+						local sx, sy = 0.5, 0.5
+						if a.zoom > 1 then
+							sx, sy = Regions.point(land, a.x, a.z)
+						end
+						if land.id == region.id then
+							showFound(false)
+							lookAt(sx, sy, a.zoom)
+						elseif o.toLand then
+							o.toLand(land.id, { sx = sx, sy = sy, zoom = a.zoom })
+						end
+					end)
+				end
+				if foundList then
+					local w, s = viewSize().X, foundList.Size
+					foundBox = Rect.new(w - 10 - s.X.Offset - 5, FOUND_TOP - 5, w, FOUND_TOP + s.Y.Offset + 5)
+				end
+				plus.Visible, minus.Visible = not on, not on
+				layout()
+			end
+			table.insert(conns, catcher.Activated:Connect(function()
+				showFound(false)
+			end))
 
 			-- Dragging moves the map (a mouse or one finger); two fingers pinch it.
 			local last = Vector3.zero
@@ -2012,7 +2073,7 @@ function Warp.start(ctx: any)
 		-- top of the big one).
 		local hint
 		if big then
-			hint = Ui.text({ Name = "FriendHint", Text = FRIENDS, TextSize = 20, Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 15), Size = UDim2.new(1, -legendW - 50, 0, 26), ZIndex = 8, Visible = false, Parent = card })
+			hint = Ui.text({ Name = "FriendHint", Text = FRIENDS, TextSize = 20, Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, FOUND_TOP), Size = UDim2.new(1, -32, 0, 26), ZIndex = 8, Visible = false, Parent = card })
 		else
 			hint = Ui.text({ Name = "FriendHint", Text = FRIENDS, TextSize = 20, TextScaled = true, Stroke = 2, StrokeColor = Ui.LINE, LayoutOrder = hintOrder, Size = UDim2.new(1, 0, 0, 30), Visible = false, Parent = list })
 			Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = hint })
@@ -2055,7 +2116,7 @@ function Warp.start(ctx: any)
 				friendly = anyFriend
 				layout()
 			end
-			hint.Visible = anyFriend and not infoTop
+			hint.Visible = anyFriend and not infoTop and not foundList
 		end
 		task.spawn(function()
 			for _, p in Players:GetPlayers() do
@@ -2462,7 +2523,9 @@ function Warp.start(ctx: any)
 		end
 		local title = overlay:FindFirstChild("Title", true) :: TextLabel?
 		local tabs: { [string]: GuiObject } = {}
-		local function show(id: string, at: any?, pickIt: any?)
+		local canOpen: { [string]: boolean } = {}
+		local show: (id: string, at: any?, pickIt: any?) -> ()
+		show = function(id: string, at: any?, pickIt: any?)
 			local old = list:FindFirstChild("WorldMap")
 			if old then
 				old:Destroy()
@@ -2477,12 +2540,13 @@ function Warp.start(ctx: any)
 			if title then
 				Ui.setText(title, if id == "main" then "🗺️ Map" else `{Regions.byId[id].icon} {Regions.byId[id].name}`)
 			end
-			worldMap(list, 1, P, nil, { big = true, size = size, focus = at, region = id, pick = pickIt })
+			worldMap(list, 1, P, nil, { big = true, size = size, focus = at, region = id, pick = pickIt, lands = canOpen, toLand = show })
 		end
 		local lands = {}
 		for _, r in Regions.LIST do
 			if r.id == "main" or r.id == here or busyIn[r.id] or found(r.place) then
 				table.insert(lands, r)
+				canOpen[r.id] = true
 			end
 		end
 		if #lands > 1 then
