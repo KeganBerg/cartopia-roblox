@@ -1,6 +1,6 @@
 --!strict
 -- The badges over the player's businesses, as the web game's JobBadge (ui/Badges.tsx): a grey
--- "⛽ n" to start a job, a dark timer with a progress bar while it runs, and a round gold coin
+-- fuel pump and "n" to start a job, a dark timer with a progress bar while it runs, and a round gold coin
 -- to collect when it's done, each with a little tail pointing down at the building. Tapping one
 -- taps the building. Values come from the shared store's copy of the town, by building uid.
 --
@@ -51,12 +51,15 @@ local function fitScale(): number
 end
 -- The running timer: ⏱, a short bar and the time left, hugging its words.
 local WORK_BAR_X, WORK_BAR_W, WORK_TIME_X, WORK_MIN_W = 24, 30, 60, 92
+-- The idle badge: the pump's size, its room at the end, and the gap before the number.
+local PUMP, IDLE_PAD, PUMP_GAP = 20, 9, 4
 
 type Badge = {
 	gui: BillboardGui,
 	tap: TextButton,
 	idle: Frame,
 	idleText: TextLabel,
+	pump: GuiObject,
 	working: Frame,
 	fill: Frame,
 	time: TextLabel,
@@ -135,9 +138,14 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		Remote.act("tapBuilding", uid)
 	end)
 
-	-- Idle: "⛽ 3" on light grey.
+	-- Idle: the game's fuel pump (as on the HUD's fuel bar) and "3", on light grey.
 	local idle = shell(gui, "Idle", Color3.fromHex("#eceff1"), 60, 26, false)
 	local idleText = Ui.text({ Text = "", TextSize = 14, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = (idle :: any).Face })
+	local pump = Icons.picture("fuel", (idle :: any).Face, PUMP)
+	pump.Name = "Pump"
+	pump.AnchorPoint = Vector2.new(0, 0.5)
+	pump.Position = UDim2.new(0, IDLE_PAD, 0.5, 0)
+	pump.Visible = false
 
 	-- Working: ⏱, a progress bar and the time left, on dark slate.
 	local working = shell(gui, "Working", Color3.fromHex("#263238"), WORK_MIN_W, 26, false)
@@ -197,6 +205,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		tap = tap,
 		idle = idle,
 		idleText = idleText,
+		pump = pump,
 		working = working,
 		fill = fill,
 		time = time,
@@ -431,16 +440,25 @@ local function update(holder: Instance)
 		else
 			setLook(badge, "idle")
 			local text
+			local pump = false
 			if not data.isOpen(d, t) then
 				text = `🌙 {fmt(math.max(1, math.ceil(clock.msUntilNight(t) / 1000)))}`
 			elseif d.kind == "obstacle" then
 				text = `🚜 {Ui.commas(wildLand.clearCost(d, s.level))}`
 			else
-				text = `⛽ {(d.fuelCost or 0) * idle}`
+				text = tostring((d.fuelCost or 0) * idle)
+				pump = true
 			end
 			-- The grey badge hugs its text. (Measured: counting bytes made emoji like 🌙 and 🚜
 			-- three or four letters wide.)
-			local w = if badge.idleText.Text == text then badge.idle.Size.X.Offset else math.max(48, Ui.textWidth(text, 14) + 20)
+			if badge.pump.Visible ~= pump then
+				badge.pump.Visible = pump
+				local x = if pump then IDLE_PAD + PUMP + PUMP_GAP else 0
+				badge.idleText.Position = UDim2.fromOffset(x, 0)
+				badge.idleText.Size = UDim2.new(1, if pump then -x - IDLE_PAD else 0, 1, 0)
+				Ui.setText(badge.idleText, "") -- (so it's measured again)
+			end
+			local w = if badge.idleText.Text == text then badge.idle.Size.X.Offset else if pump then math.ceil(Ui.textWidth(text, 14)) + PUMP + PUMP_GAP + 2 * IDLE_PAD else math.max(48, Ui.textWidth(text, 14) + 20)
 			Ui.setText(badge.idleText, text)
 			if badge.idle.Size.X.Offset ~= w then
 				badge.idle.Size = UDim2.fromOffset(w, 26)
