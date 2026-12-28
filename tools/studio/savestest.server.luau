@@ -126,6 +126,7 @@ end
 -- 4. An old build's server still has them, saves twice and then lets go.
 local a, was = old("old-server"), p.UserId
 local oldSave = a:load(was)
+joined = nil
 check(oldSave and oldSave.coins >= 777777, "5 the old build opens a save the new build wrote")
 task.spawn(function()
 	waitFor(function() return joined end, 150)
