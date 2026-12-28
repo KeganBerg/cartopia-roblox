@@ -36,6 +36,7 @@ export type Record = {
 	auras: { [string]: number }, -- auras rolled (how many of each)
 	aura: string?, -- the one worn
 	gold: number, -- rolls in a row with no Legendary-or-rarer car (the Gold Meter)
+	jackpot: number, -- rolls in a row with no Divine or Ethereal car (the Jackpot Meter)
 	played: number, -- seconds played, for Rookie Luck (counted only up to ROOKIE_SECONDS)
 	raceDay: number?, -- the day of the race-win potions below
 	raceWins: number, -- Lucky Potions from race wins that day
@@ -146,6 +147,7 @@ function Rolls.clean(raw: any): Record
 		auras = auras,
 		aura = if type(t.aura) == "string" and auras[t.aura] then t.aura else nil,
 		gold = count(t.gold, RollOdds.GOLD_PITY),
+		jackpot = count(t.jackpot, RollOdds.JACKPOT_PITY),
 		-- A record from before Rookie Luck belongs to someone who has played already.
 		played = if t.played == nil and raw ~= nil then RollOdds.ROOKIE_SECONDS else count(t.played, RollOdds.ROOKIE_SECONDS),
 		raceDay = if type(t.raceDay) == "number" then t.raceDay else nil,
@@ -445,6 +447,8 @@ function Rolls.info(self: Rolls, userId: number): any
 		pity = RollOdds.PITY,
 		gold = rec.gold,
 		goldPity = RollOdds.GOLD_PITY,
+		jackpot = rec.jackpot,
+		jackpotPity = RollOdds.JACKPOT_PITY,
 		rank = RollOdds.rankOfRolls(rec.total),
 		rankTop = RollOdds.rankOfRolls(math.huge),
 		rankIn = RollOdds.RANK_STEP - (rec.total % RollOdds.RANK_STEP),
@@ -568,9 +572,10 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 	end
 	local luck = self:luckOf(userId)
 	-- The Lucky Meter and shiny versions are for cars only: a full meter rolls an Epic-or-rarer car.
-	-- The Gold Meter (a Legendary-or-rarer car) comes before the Lucky Meter (Epic or rarer).
+	-- The Jackpot Meter (Divine or Ethereal) comes before the Gold Meter (a Legendary-or-rarer
+	-- car), and that before the Lucky Meter (Epic or rarer).
 	local carRoll = all or pool == "cars"
-	local pityTier = if carRoll and rec.gold >= RollOdds.GOLD_PITY then RollOdds.GOLD_TIER elseif carRoll and rec.dry >= RollOdds.PITY then RollOdds.PITY_TIER else nil
+	local pityTier = if carRoll then RollOdds.fullMeter(rec.jackpot, rec.gold, rec.dry) else nil
 	local pity = pityTier ~= nil
 	local model, tier
 	if all and not pity then
@@ -635,9 +640,10 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 			end
 			return false
 		end
-		local rareEnough, goldEnough = atLeast(RollOdds.PITY_TIER), atLeast(RollOdds.GOLD_TIER)
+		local rareEnough, goldEnough, jackpot = atLeast(RollOdds.PITY_TIER), atLeast(RollOdds.GOLD_TIER), atLeast(RollOdds.JACKPOT_TIER)
 		rec.dry = if rareEnough then 0 else math.min(RollOdds.PITY, rec.dry + 1)
 		rec.gold = if goldEnough then 0 else math.min(RollOdds.GOLD_PITY, rec.gold + 1)
+		rec.jackpot = if jackpot then 0 else math.min(RollOdds.JACKPOT_PITY, rec.jackpot + 1)
 	end
 	-- Collector: a new car, skin or aura counts from now on.
 	local owned = self.owned[userId]
@@ -664,7 +670,7 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 		self.mods.board(userId, model, x, if cars then variant else pool)
 	end
 	self.mods.changed(userId, rec)
-	local chance = (if all and not pity then RollOdds.chancesAll(luck.total)[pool] else RollOdds.chances(luck.total, pool))[tier.id].car / (if shiny then shiny.times else 1)
+	local chance = (if pityTier then RollOdds.chancesFull(luck.total, pityTier)[pool] elseif all then RollOdds.chancesAll(luck.total)[pool] else RollOdds.chances(luck.total, pool))[tier.id].car / (if shiny then shiny.times else 1)
 	return {
 		kind = pool,
 		model = model,
