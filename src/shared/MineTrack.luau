@@ -126,7 +126,7 @@ local function gallery(id: string, first: string, cruise: number, look: number, 
 		local name, s = q[1] :: string, q[2] :: Spec
 		local line, len = Track.curve(nodes[s.a], s.via, nodes[s.b])
 		local things: { Thing } = {}
-		for _, t in s.things or {} do
+		for _, t in (s.things or {}) :: { any } do
 			-- (Places along a line are given as a share of its length.)
 			local c = table.clone(t)
 			c.s = t.s * len

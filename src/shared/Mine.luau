@@ -77,6 +77,18 @@ function Mine.where(x: number, y: number, z: number): string?
 	return nil
 end
 
+-- How the light is in each (client/DayNight.setIndoor).
+Mine.LOOKS = {
+	lamp = { ambient = "#7d6a57", fog = "#1d1510" },
+	violet = { ambient = "#7a66a8", fog = "#1c1030" },
+	mill = { ambient = "#8a6a52", fog = "#24150c" },
+	sump = { ambient = "#5f8580", fog = "#0d2224" },
+	black = { ambient = "#343c50", fog = "#07090f" },
+	deep = { ambient = "#76696c", fog = "#171015" },
+	car = { ambient = "#8a707c", fog = "#20141c" },
+	climb = { ambient = "#7a6455", fog = "#1b120d" },
+} :: { [string]: { ambient: string, fog: string } }
+
 -- The quarry camp's own frame (shared/FarmProps quarry: u along the cliff, v into it), as shared/
 -- Landscape puts it down.
 Mine.CAMP = { x = -5859.5, y = 31.6, z = -1400, ox = -1, oz = 0, ax = 0, az = 1 }
