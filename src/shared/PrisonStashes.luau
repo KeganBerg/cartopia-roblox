@@ -59,7 +59,7 @@ isle("In the Yard", "coal", "The Fake Coal", "One lump by the coal store isn't c
 isle("Indoors", "radio", "The Loaf Radio", "Behind the canteen's counter, with the bread", -147, -22, Insides.FLOOR)
 isle("Indoors", "hollow", "The Hollow Book", "In the corner of the library", -190, -93, Insides.FLOOR)
 isle("Indoors", "chess", "The Soap Chess Set", "Among Cell Block C's washing", Rooms.STASH.u, Rooms.STASH.v, Gull.TOP + Rooms.LIP)
-isle("Indoors", "plate", "The HI MUM Plate", "By the racks in the plate shop", 82.4, -101, Insides.FLOOR)
+isle("Indoors", "plate", "The HI MOM Plate", "By the racks in the plate shop", 82.4, -101, Insides.FLOOR)
 isle("Indoors", "tin", "The Biscuit Tin", "By the tea table in the control room", 180, -98, Insides.FLOOR)
 do
 	local at = Deep.at("horn", Deep.HORN_STASH.u, Deep.HORN_STASH.y, Deep.HORN_STASH.v)
@@ -157,7 +157,7 @@ local MAKE: { [string]: (Out) -> () } = {
 		end
 	end,
 	plate = function(o)
-		box(o, "MumPlate", "Block", 0, 0, 0, 4, 1.9, 0.16, "#f4f0e4", "Metal", { text = "HI MUM", tc = "#1d2530", ts = "none", noFrame = true, dressed = true, pad = 0.12 })
+		box(o, "MumPlate", "Block", 0, 0, 0, 4, 1.9, 0.16, "#f4f0e4", "Metal", { text = "HI MOM", tc = "#1d2530", ts = "none", noFrame = true, dressed = true, pad = 0.12 })
 		box(o, "MumBack", "Block", 0, 0, 0.12, 4.2, 2.1, 0.14, "#1d2530", "Metal")
 		for _, a in { -1, 1 } do
 			for _, b in { -1, 1 } do

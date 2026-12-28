@@ -490,7 +490,7 @@ local function buildMist(Places: any, parent: Instance)
 		e.Acceleration = Vector3.new(0.3, 0.03, 0.2)
 		e.Enabled = false
 		e.Parent = p
-		table.insert(mists, { at = p.Position, emitter = e, gate = i <= 2 })
+		table.insert(mists, { at = p.CFrame.Position, emitter = e, gate = i <= 2 })
 	end
 end
 

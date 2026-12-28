@@ -602,9 +602,16 @@ Deep.FITS = {
 	grille = { 0, 0.8, 8.2, 0, 0.8 },
 	seats = { 0, 1.1, -0.6, 0, 1 },
 	exhaust = { 0, 0.4, -7, HALF_PI, 0.8 },
-	panels = { 0, 1.6, 3.2, 0, 1 },
+	panels = { 0, 0, 0, 0, 1 },
 	engine = { 0, 1.2, 4.6, 0, 0.8 },
 } :: { [string]: { number } }
+-- The panels come apart on the way over: a door each side and 313 across the tail. Each one's
+-- { u, y, v, turn, tip } on the car.
+Deep.PANELS = {
+	{ 2.95, 2.9, -0.9, math.pi + HALF_PI, 0 },
+	{ -2.95, 2.9, -0.9, HALF_PI, 0 },
+	{ 0, 3.2, -4.7, 0, 1 },
+} :: { { number } }
 function Deep.chassis(): Out
 	local out: Out = {}
 	for _, s in { -1, 1 } do
@@ -665,7 +672,7 @@ function Deep.part(id: string): Out
 		end
 		rod(out, "PartSilencer", { 1.2, 1.3, 0 }, { 3.2, 1.3, 0 }, 1.9, "#c9a24a", "Metal")
 	elseif id == "panels" then
-		for k, t in { "BG 1021", "HI MUM", "313" } do
+		for k, t in { "BG 1021", "HI MOM", "313" } do
 			local p = box(out, "PartPanel", "Block", (k - 2) * 0.5, 1.8, -1.4 + k * 0.8, 5.4 - k * 0.5, 3, 0.2, if k == 2 then BLACK else WHITE, "Metal", { text = t, tc = if k == 2 then WHITE else BLACK, ts = "none", pad = 0.14, noFrame = true, dressed = true })
 			p.ry = math.pi
 			p.rx = 0.2

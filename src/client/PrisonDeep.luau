@@ -287,6 +287,10 @@ local function showDials()
 		})
 	end
 end
+-- (What the dials say, for tools/emulate/prisonrun.)
+function Client.dialsNow(): any
+	return if times then { dials = dials, times = times } else nil
+end
 -- The lever pulled: a practice run, every gate open, or the real thing.
 function Client.go(real: boolean)
 	if run or SandKit.moving or room ~= "lockdown" then
@@ -528,13 +532,15 @@ local function fit(id: string)
 	for i, b in p.list do
 		rests[i], sizes[i] = b.rest, b.part.Size
 	end
+	local goes = if id == "panels" then Deep.PANELS else nil
 	SandKit.play("step", 1.2, 0.4)
 	local v = Instance.new("NumberValue")
 	v.Changed:Connect(function(k: number)
 		-- (Over in an arc, shrinking to the size it is on the car.)
 		local s = 1 + (small - 1) * k
 		for i, b in p.list do
-			b.rest = CFrame.new(rests[i].Position * s) * rests[i].Rotation
+			local q = goes and goes[i]
+			b.rest = if q then rests[i]:Lerp(CFrame.new(q[1], q[2], q[3]) * CFrame.Angles(0, q[4], 0) * CFrame.Angles(q[5], 0, 0), k) else CFrame.new(rests[i].Position * s) * rests[i].Rotation
 			b.part.Size = sizes[i] * s
 		end
 		SandKit.shift(p.list, from:Lerp(to, k) + Vector3.new(0, math.sin(k * math.pi) * 7, 0))
@@ -677,7 +683,7 @@ function Client.build(parent: Instance, api: any)
 		e.Material = Enum.Material.SmoothPlastic
 		e.CFrame = CFrame.new(x, P.y + 1.2, z)
 		e.Parent = m
-		table.insert(eyes, { part = e, at = e.Position })
+		table.insert(eyes, { part = e, at = e.CFrame.Position })
 	end
 end
 function Client.clear()
