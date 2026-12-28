@@ -69,9 +69,90 @@ if gate then
 		draw(p, CFrame.new(0, 0, 0), true)
 	end
 end
+-- SLEEPER=<0 to 1>: the Sleeper's cavern, its eyes that far open (heights over its own floor).
+local deep = nil
+local open = tonumber(process.env.SLEEPER or "")
+if open then
+	gate = "sleeper"
+	local S = emu.require(RS.Shared.FathomSleeper)
+	local F = emu.require(RS.Shared.FathomKit)
+	deep = S.LOOK
+	local at = CFrame.new(S.AT.a, 0, S.AT.b)
+	local function all(list, frame)
+		for _, p in list do
+			if p.tag == "eye" and p.n == "SleeperEye" and open > 0.2 then
+				p.m = "Neon"
+			end
+			draw(p, frame, true)
+		end
+	end
+	all(S.cavern(), CFrame.new(0, 0, 0))
+	all(S.body(), at)
+	all(S.rod(), at)
+	all(S.lure(), CFrame.new(S.LURE.a, S.LURE.y, S.LURE.b))
+	for _, e in S.EYES do
+		for _, upper in { true, false } do
+			local dy, dz = S.lidAt(upper, open)
+			all(S.lid(upper), at * CFrame.new(e.u, e.y + dy, e.z + dz))
+		end
+	end
+	all(S.landing(), CFrame.new(S.START.a, 0, S.START.b))
+	local v2 = {}
+	F.vent(v2, 0, 0, 0)
+	all(v2, CFrame.new(S.VENTS[2].a, 0, S.VENTS[2].b))
+	all(S.switch(), CFrame.new(S.SWITCH.a, 0, S.SWITCH.b) * CFrame.Angles(0, math.pi / 2, 0))
+	all(S.lever(), CFrame.new(S.SWITCH.a, 6.8, S.SWITCH.b))
+end
+-- ESCAPE=<s>: the way out, seen from u = eye.X, y = eye.Y, back (+) or on (-) eye.Z along it; LIT=1 after.
+local along = tonumber(process.env.ESCAPE or "")
+if along then
+	gate = "escape"
+	local E = emu.require(RS.Shared.FathomEscape)
+	deep = { ambient = if process.env.LIT then "#c9c4b4" else "#8f9aa0", fog = "#0d1a20", from = 60, to = 420 }
+	local lit = process.env.LIT ~= nil
+	local a0, y0, b0, yaw0 = E.at(along)
+	local home = CFrame.new(a0, y0, b0) * CFrame.Angles(0, yaw0, 0)
+	local function frame(s)
+		local a, y, b, yaw = E.at(s)
+		return home:Inverse() * (CFrame.new(a, y, b) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(E.PITCH, 0, 0))
+	end
+	local function all(list, at)
+		for _, p in list do draw(p, at, true) end
+	end
+	for i = 0, E.COUNT - 1 do
+		local s = (i + 0.5) * E.STEP
+		if math.abs(s - along - 120) < 300 then all(E.bay(i, lit), frame(s)) end
+	end
+	for _, q in E.BLOCKS do
+		if not lit and math.abs(q.s - along - 120) < 300 then all(E.block(q), frame(q.s)) end
+	end
+	for n, d in E.DOORS do
+		if math.abs(d - along - 120) < 300 then all(E.frame(n, false), frame(d)) end
+	end
+	all(E.frame(3, true), frame(E.OUT))
+	all(E.mouth(), frame(E.LENGTH))
+	if process.env.WAVE then all(E.surge(), frame(along - tonumber(process.env.WAVE))) end
+end
+-- EXIT=1: where it comes up on Mango Key, in its own frame (EXIT=open: its shutter up).
+if process.env.EXIT then
+	gate = "exit"
+	local X = emu.require(RS.Shared.FathomExit)
+	local I = emu.require(RS.Shared.Island)
+	for _, p in X.pieces() do draw(p, CFrame.new(0, 0, 0), true) end
+	if process.env.EXIT ~= "open" then
+		for _, p in X.shutter() do draw(p, CFrame.new(0, 0, 0), true) end
+	end
+	for _, p in X.board() do draw(p, CFrame.new(X.OUTWARD - I.ROAD_HALF - 5, 3, -16), true) end
+	for u = -98, 60, 4 do
+		for v = -70, 70, 14 do
+			local x, z = X.toWorld(u, v)
+			local h = I.sample(x, z).h
+			draw({ n = "Sand", s = "Block", u = u, y = h - X.Y - 2, v = v, w = 4, h = 4, d = 14, c = if u > X.OUTWARD - 14 and u < X.OUTWARD + 14 then "#50585c" elseif h < 0.3 then "#4fb8c8" else "#e8d7a4", m = "Sand" }, CFrame.new(0, 0, 0), true)
+		end
+	end
+end
 -- TRENCH=<user id>: that player's maze (heights over its own floor), PING seconds after a horn at the eye.
 local trench = tonumber(process.env.TRENCH or "")
-local deep = nil
 if trench then
 	gate = "trench"
 	local Trench = emu.require(RS.Shared.FathomTrench)

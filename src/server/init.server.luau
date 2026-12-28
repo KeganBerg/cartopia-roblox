@@ -3700,6 +3700,14 @@ do
 			racing = function(player: Player): boolean
 				return GetIn.racing(player)
 			end,
+			lend = function(player: Player, ride: any, at: CFrame): boolean
+				return G.rentals ~= nil and G.rentals.give(player, ride, at, G.rentalOpts)
+			end,
+			giveBack = function(player: Player)
+				if G.rentals then
+					G.rentals.giveBack(player, G.rentalOpts)
+				end
+			end,
 			ready = function(player: Player, at: Vector3)
 				pcall(Landscape.prepare, at)
 				pcall(player.RequestStreamAroundAsync, player, at, 10)

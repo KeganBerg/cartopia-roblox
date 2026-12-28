@@ -11,6 +11,7 @@ local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 
 local prompts, asked, answers = {}, {}, {}
+local whereAt = function() end -- where they are as they ask (a delay runs at once in here)
 pcall(roblox.implementProperty, "ProximityPrompt", "Triggered", function(p)
 	return {
 		Connect = function(_, fn)
@@ -20,7 +21,7 @@ pcall(roblox.implementProperty, "ProximityPrompt", "Triggered", function(p)
 	}
 end)
 pcall(roblox.implementMethod, "RemoteEvent", "FireServer", function(_, action)
-	table.insert(asked, action)
+	table.insert(asked, { q = action, p = whereAt() })
 end)
 pcall(roblox.implementProperty, "RemoteEvent", "OnClientEvent", function(self)
 	return {
@@ -83,6 +84,7 @@ local hum = Instance.new("Humanoid")
 hum.Parent = character
 character.Parent = game.Workspace
 player.Character = character
+whereAt = function() return root.CFrame.Position end
 Emu.players = { player }
 local ui = Instance.new("ScreenGui")
 ui.Name = "Cartopia"
@@ -155,12 +157,12 @@ local function step(seconds, tick)
 		T += dt
 		Emu.resumeWaits()
 		while #asked > 0 do
-			local q = table.remove(asked, 1)
-			local p = root.CFrame.Position
+			local one = table.remove(asked, 1)
+			local q, p = one.q, one.p
 			local got = server:act(UID, q, p.X, p.Z, player:GetAttribute("Driving") == true)
 			tell()
-			if got == "ok" and (q == "in" or q == "out") then
-				player:SetAttribute("InFathom", if q == "in" then true else nil)
+			if got == "ok" and (q == "in" or q == "out" or q == "back" or q == "escaped" or q == "across") then
+				player:SetAttribute("InFathom", if q == "in" or q == "back" then true else nil)
 				for _, f in moved do
 					f()
 				end
@@ -288,9 +290,11 @@ local Glass, Street, Trench = emu.require(RS.Shared.FathomGlass), emu.require(RS
 CarDrive.nudge = function(dx, dz) root.CFrame += Vector3.new(dx, 0, dz) end
 local Pumps = emu.require(RS.Shared.FathomPumps)
 local risen = (Pumps.start(UID)) -- how their Rising Roads stand
+local Sleeper, Escape, Exit = emu.require(RS.Shared.FathomSleeper), emu.require(RS.Shared.FathomEscape), emu.require(RS.Shared.FathomExit)
+CarDrive.shake = function() end
 local horn = false
 CarDrive.action = function() return horn end
-for _, n in { "FathomGlass", "FathomStreet", "FathomTrench", "FathomPumps" } do
+for _, n in { "FathomGlass", "FathomStreet", "FathomTrench", "FathomPumps", "FathomSleeper", "FathomEscape" } do
 	emu.require(Client[n]).start()
 end
 local function where()
@@ -301,6 +305,13 @@ end
 -- The road under the car, if there is one.
 local function floorAt(fa, fb)
 	if F.room then
+		if game.Workspace:FindFirstChild("FathomSleeper") then
+			return Sleeper.FLOOR
+		elseif game.Workspace:FindFirstChild("FathomEscape") then
+			local s = Escape.where(fa, fb)
+			local _, y = Escape.at(s)
+			return y
+		end
 		return Trench.floor(UID)
 	end
 	local k = Glass.over(fa, fb)
@@ -533,6 +544,150 @@ step(4)
 local ha3, hy3, hb3 = where()
 check("pumps: set down in the yard", math.abs(ha3 - Pumps.HOME.a) < 2 and math.abs(hb3 - Pumps.HOME.b) < 2 and hy3 < 6)
 check("four gears", Fathom.gears(server:state(UID)) == 4, Fathom.nextLine(server:state(UID)))
+
+-- The Sleeper: too loud, the lure, then quietly from boulder to boulder.
+local function sleeperEyes()
+	local n = 0
+	for _, p in game.Workspace.FathomSleeper:GetDescendants() do
+		if p.Name == "SleeperEye" and p.Material == roblox.Enum.Material.Neon then n += 1 end
+	end
+	return n
+end
+check("sleeper: no bars left on its cave", game.Workspace:FindFirstChild("FathomBars") == nil)
+town(180, 3.4, Fathom.LAIR.b - 54)
+step(0.3)
+speed = 30
+check("sleeper: down the cave", drive(Fathom.LAIR.a + 14, Fathom.LAIR.b - 54, 30) == false and F.room ~= nil, banners[#banners])
+speed = 0
+step(4)
+check("sleeper: asleep", sleeperEyes() == 0)
+speed = 40
+check("sleeper: full speed wakes it", drive(200, -240, 40) == false, says[#says])
+speed = 0
+for _ = 1, 400 do -- (behind the first boulder till it's had a look and gone back to sleep)
+	local open = sleeperEyes() > 0
+	step(0.1)
+	if open and sleeperEyes() == 0 then break end
+end
+speed = 16
+drive(198, -273, 16)
+speed = 0
+for _ = 1, 400 do -- (and behind the next boulder till it's had a look and gone back to sleep)
+	local open = sleeperEyes() > 0
+	step(0.1)
+	if open and sleeperEyes() == 0 then break end
+end
+speed = 16
+check("sleeper: its lure's no refill", drive(Sleeper.LURE.a, Sleeper.LURE.b + 4, 16) == false and string.find(says[#says], "lure") ~= nil, says[#says])
+-- (Creeping from rock to rock, waiting behind each till it's had its look.)
+local hides = {}
+for _, q in Sleeper.ROCKS do
+	local da, db = q[1] - Sleeper.AT.a, q[2] - Sleeper.AT.b
+	local d = math.sqrt(da * da + db * db)
+	table.insert(hides, { q[1] + da / d * (q[3] + 9), q[2] + db / d * (q[3] + 9) })
+end
+local tSleep, woke = 0, 0
+local low2 = 60
+speed = 0
+step(0.5)
+for i, h in hides do
+	-- (Off just after it's shut its eyes.)
+	local seenOpen = false
+	for _ = 1, 400 do
+		local open = sleeperEyes() > 0
+		if seenOpen and not open then break end
+		seenOpen = seenOpen or open
+		step(0.1)
+	end
+	low2 = math.min(low2, F.air())
+	speed = 17
+	if not drive(h[1], h[2], 17) then
+		woke += 1
+	end
+	speed = 0
+	check(`sleeper: behind rock {i}`, not Sleeper.seen(h[1], h[2]), `air {math.floor(F.air())}`)
+	local bubbles2 = if i == 3 then Sleeper.VENTS[2] elseif i == 5 then Sleeper.VENTS[3] else nil
+	if bubbles2 then
+		speed = 17
+		drive(bubbles2.a, bubbles2.b, 17)
+		speed = 0
+		step(2)
+	end
+end
+check("sleeper: never woken going quietly", woke == 0, `least air {math.floor(low2)}`)
+speed = 16
+drive(Sleeper.SWITCH.a - 12, Sleeper.SWITCH.b, 16)
+speed = 0
+local function use(action, object)
+	for i = #prompts, 1, -1 do
+		local q = prompts[i]
+		if q.p.Parent and q.p.Enabled and q.p.ActionText == action and q.p.ObjectText == object then
+			q.fn(player)
+			return true
+		end
+	end
+	return false
+end
+check("sleeper: the switch", use("Pull", "Sea Gate"))
+step(0.2)
+check("sleeper: the gate's open", server:state(UID).open, says[#says])
+step(5)
+local qa, _, qb = where()
+check("sleeper: up in the square", F.room == nil and math.abs(qa + 44) < 2 and math.abs(qb) < 2, says[#says])
+
+-- The Maelstrom's stand, the gate, and up the tunnel with the sea behind.
+check("escape: the Maelstrom's there to be taken", use("Drive", "The Maelstrom"))
+step(0.3)
+town(Fathom.GATE.a - 100, 3.4, 0)
+step(5)
+speed = 40
+check("escape: through the gate", drive(Fathom.GATE.a + 14, 0, 30) == false and F.room ~= nil, banners[#banners])
+step(0.5)
+check("escape: dry in there", CarDrive.medium.top == Escape.TOP and math.abs(game.Workspace.Gravity - 196.2) < 0.01)
+-- (Standing about: caught.)
+speed = 0
+local n0 = #setDown
+step(8)
+check("escape: the sea catches anyone who waits", #setDown > n0, says[#says])
+local function along(from, to, sp)
+	local s = from
+	while s < to do
+		s = math.min(to, s + 12)
+		local a2, _, b2 = Escape.at(s)
+		if not drive(a2, b2, sp) then
+			return false, s
+		end
+	end
+	return true, s
+end
+local t0 = T
+local okRun, gotTo = along(Escape.START, Escape.OUT + 14, 58)
+check("escape: outrun, all the way up", not okRun and gotTo > Escape.OUT - 14, `{math.floor(gotTo)} of {math.floor(Escape.OUT)} in {math.floor(T - t0)} s; {says[#says]}`)
+step(2)
+local ex, ev = Exit.toExit(root.CFrame.X, root.CFrame.Z)
+check("escape: out on Mango Key", player:GetAttribute("InFathom") ~= true and server:state(UID).won and math.abs(ev - Exit.OUT.v) < 2, `{ex} {ev}`)
+check("escape: everything as it was", CarDrive.medium == nil and indoor == nil and game.Workspace:FindFirstChild("FathomEscape") == nil and pg:FindFirstChild("FathomAir", true) == nil)
+-- And back in the way they came, through the gate, and over to the Key by the dry road.
+step(4)
+do
+	local x, z = Exit.toWorld(0, Exit.THROUGH + 4)
+	root.CFrame = CFrame.new(x, Exit.Y + 3.4, z)
+end
+step(2)
+local ba = where()
+check("back in from the dunes", player:GetAttribute("InFathom") == true and math.abs(ba - Fathom.GATE.a + 44) < 2)
+check("and through to Mango Key again", drive(Fathom.GATE.a + 14, 0, 30) == false and F.room ~= nil)
+step(1)
+along(Escape.CALM, Escape.OUT + 14, 58)
+step(2)
+check("the dry road", player:GetAttribute("InFathom") ~= true)
+step(4)
+do
+	local x, z = Exit.toWorld(0, Exit.THROUGH + 4)
+	root.CFrame = CFrame.new(x, Exit.Y + 3.4, z)
+end
+step(2)
+speed = 0
 
 -- Home.
 town(Fathom.WAY.start - 10, Fathom.WAY.high + 3.4, 0, -Fathom.HOME.yaw)

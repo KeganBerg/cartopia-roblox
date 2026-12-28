@@ -187,7 +187,7 @@ function Fathom.odessa(s: State, said: number): string
 	if s.won then
 		return "Hear that? Dry road all the way to Mango Key, and the lamps lit. Come and see me any time, warden."
 	elseif n == #Fathom.GEARS then
-		return "All four gears! The Sea Gate's yours. Go quietly past it: something very big is asleep out there."
+		return if s.open then "It's open! Everything down here will come up that tunnel behind you, so don't stop. The Maelstrom's on the square. I'll be fine in here, dear." else "All four gears! That unlocks the cave at the top of Lantern Street, where the gate's switch is. Go quietly: something very big is asleep in there."
 	elseif n > 0 and said % 2 == 1 then
 		return if n == 3 then "Three gears in, one to go. I can almost hear the pumps." else `{if n == 1 then "One gear" else "Two gears"} back on the board, {#Fathom.GEARS - n} to find. You're good at this.`
 	end
@@ -261,10 +261,13 @@ function Fathom.gearKey(id: string): string
 	return "fathom.gear." .. id
 end
 Fathom.LAMP = "fathom.lamp." -- and 1, 2 or 3: Lantern Street's great lamps
+Fathom.SWITCH = "fathom.gate" -- the Sea Gate's switch thrown
 Fathom.WON = "fathom.won"
+-- The car on the square's stand, lent for the drive out (server/Fathom) and theirs after it.
+Fathom.CAR = { id = "fathom", model = "maelstrom", name = "THE MAELSTROM", color = "#1450a8", pi = 144 }
 Fathom.CATCHES = 3 -- the token's on the line by this catch at the Seaport
 
-export type State = { seen: boolean, token: boolean, paid: boolean, gears: { [string]: boolean }, lamps: { [number]: boolean }, won: boolean }
+export type State = { seen: boolean, token: boolean, paid: boolean, gears: { [string]: boolean }, lamps: { [number]: boolean }, open: boolean, won: boolean }
 local function has(s: any, key: string): boolean
 	return (tonumber(s and s[key]) or 0) > 0
 end
@@ -277,11 +280,11 @@ function Fathom.fromState(s: any): State
 	for k = 1, 3 do
 		lamps[k] = has(s, Fathom.LAMP .. k)
 	end
-	return { seen = has(s, Fathom.SEEN), token = has(s, Fathom.TOKEN), paid = has(s, Fathom.PAID), gears = gears, lamps = lamps, won = has(s, Fathom.WON) }
+	return { seen = has(s, Fathom.SEEN), token = has(s, Fathom.TOKEN), paid = has(s, Fathom.PAID), gears = gears, lamps = lamps, open = has(s, Fathom.SWITCH), won = has(s, Fathom.WON) }
 end
 -- As one word on the player ("sp" and the gears' first letters), and back.
 function Fathom.encode(s: State): string
-	local out = (if s.seen then "s" else "") .. (if s.token then "t" else "") .. (if s.paid then "p" else "") .. (if s.won then "w" else "")
+	local out = (if s.seen then "s" else "") .. (if s.token then "t" else "") .. (if s.paid then "p" else "") .. (if s.open then "g" else "") .. (if s.won then "w" else "")
 	for i, id in Fathom.GEARS do
 		if s.gears[id] then
 			out ..= tostring(i)
@@ -304,7 +307,7 @@ function Fathom.decode(text: any): State
 		gears[id] = on(tostring(i))
 	end
 	local lamps = { on("a"), on("b"), on("c") }
-	return { seen = on("s"), token = on("t"), paid = on("p"), gears = gears, lamps = lamps, won = on("w") }
+	return { seen = on("s"), token = on("t"), paid = on("p"), gears = gears, lamps = lamps, open = on("g"), won = on("w") }
 end
 function Fathom.gears(s: State): number
 	local n = 0
@@ -327,7 +330,7 @@ function Fathom.nextLine(s: State): string?
 		end
 	end
 	if #left == 0 then
-		return "All four gears are in. The Sea Gate is at the end of the road"
+		return if s.open then "The Sea Gate is open! Take the Maelstrom from Town Square and drive through it" else "All four gears are in. The Sea Gate's switch is in the cave past Lantern Street"
 	end
 	local last = table.remove(left) :: string
 	return `Find the brass {if #left == 0 then "gear" else "gears"}: {if #left == 0 then last else `{table.concat(left, ", ")} and {last}`}`

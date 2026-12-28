@@ -5,7 +5,9 @@
 --
 --   Fathom  RemoteEvent  client -> server: ("toll", "") at the machine | ("in", "") driven in under
 --                        the shutter | ("out", "") back up the tunnel | ("gear.<id>") picked one up |
---                        ("lamp.<k>") lit one of Lantern Street's
+--                        ("lamp.<k>") lit one of Lantern Street's | ("gate") threw its switch |
+--                        ("maelstrom") off her stand | ("run") through the gate, the sea after them |
+--                        ("escaped"), ("across") out on Mango Key | ("back") in again from there
 --                        server -> client: (action, result): toll: "need", "paid", "open"; in, out:
 --                        "ok", "car", "no"; token: "ok"
 --   Player attributes: FathomState (Fathom.encode), InFathom (true while they're down there)
@@ -26,6 +28,9 @@ local Trench = shared("FathomTrench")
 
 -- Where each brass gear's picked up (a, b in the town).
 local GEARS: { [string]: { a: number, b: number } } = { glass = Glass.GEAR, street = Street.GEAR, rising = Pumps.GEAR }
+local Sleeper = shared("FathomSleeper")
+local Escape = shared("FathomEscape")
+local Exit = shared("FathomExit")
 local LAMP_GAP = 8 -- seconds between two lamps at the least
 
 local Server = {}
@@ -43,6 +48,7 @@ function Server.new(opts: Opts)
 	return setmetatable({
 		opts = opts,
 		inside = {} :: { [number]: boolean },
+		ran = {} :: { [number]: number }, -- when they set off up the tunnel
 		lamped = {} :: { [number]: number }, -- when they last lit a lamp on Lantern Street
 		away = {} :: { [number]: number }, -- since when they've been out of the town
 	}, Server)
@@ -125,6 +131,49 @@ function Server.act(self: any, userId: number, action: string, x: number, z: num
 		self.lamped[userId] = now
 		sq:mark(userId, Fathom.LAMP .. k, 1)
 		return "ok"
+	elseif action == "gate" then
+		-- The switch in the Sleeper's cavern.
+		local a, b = Fathom.toTown(x, z)
+		local at = Sleeper.SWITCH
+		if not self.inside[userId] or s.open or Fathom.gears(s) < #Fathom.GEARS or (a - at.a) ^ 2 + (b - at.b) ^ 2 > 26 ^ 2 then
+			return "no"
+		end
+		sq:mark(userId, Fathom.SWITCH, 1)
+		return "ok"
+	elseif action == "maelstrom" then
+		-- (Off the stand, for the drive out; Server.start puts them in it.)
+		local a, b = Fathom.toTown(x, z)
+		return if self.inside[userId] and s.open and not s.won and a * a + b * b < 40 ^ 2 then "ok" else "no"
+	elseif action == "run" then
+		-- Through the gate, the sea behind them.
+		local a, b = Fathom.toTown(x, z)
+		if not self.inside[userId] or not s.open or (a - Fathom.GATE.a) ^ 2 + (b - Fathom.GATE.b) ^ 2 > 60 ^ 2 then
+			return "no"
+		end
+		self.ran[userId] = self.opts.now()
+		return "ok"
+	elseif action == "escaped" or action == "across" then
+		-- Out at the far end: the first time it's the end of the story, after that just a road.
+		local a, b = Fathom.toTown(x, z)
+		local ea, _, eb = Escape.at(Escape.OUT)
+		if not self.inside[userId] or not driving or (a - ea) ^ 2 + (b - eb) ^ 2 > 60 ^ 2 then
+			return "no"
+		elseif not s.won then
+			local ran = self.ran[userId]
+			if not s.open or not ran or self.opts.now() - ran < Escape.LEAST then
+				return "no"
+			end
+			sq:mark(userId, Fathom.WON, 1)
+		end
+		self.ran[userId], self.inside[userId], self.away[userId] = nil, nil, nil
+		return "ok"
+	elseif action == "back" then
+		-- In at the dunes on Mango Key.
+		if self.inside[userId] or not s.won or not driving or not Exit.inside(x, z, 14) then
+			return "no"
+		end
+		self.inside[userId], self.away[userId] = true, nil
+		return "ok"
 	elseif action == "out" then
 		local a = Fathom.toTown(x, z)
 		if not self.inside[userId] or not Fathom.near(x, z, 0) or a > Fathom.WAY.dark then
@@ -155,7 +204,7 @@ function Server.gone(self: any, userId: number, x: number, z: number, now: numbe
 end
 
 function Server.forget(self: any, userId: number)
-	self.lamped[userId] = nil
+	self.lamped[userId], self.ran[userId] = nil, nil
 	self.inside[userId] = nil
 	self.away[userId] = nil
 end
@@ -165,6 +214,8 @@ end
 export type LiveOpts = {
 	sideQuests: any,
 	racing: (Player) -> boolean,
+	lend: (Player, any, CFrame) -> boolean, -- into one of our cars, there (server/IslandRentals)
+	giveBack: (Player) -> (), -- their own car again
 	ready: (Player, Vector3) -> (), -- has the ground at a spot built and streamed to them (yields)
 }
 
@@ -220,6 +271,13 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 		end
 	end
 
+	-- (The Maelstrom's only lent: gone back once they're out of there.)
+	local function unlend(player: Player)
+		if player:GetAttribute("Rental") == Fathom.CAR.id then
+			pcall(opts.giveBack, player)
+		end
+	end
+
 	event.OnServerEvent:Connect(function(player: Player, action: any)
 		if type(action) ~= "string" then
 			return
@@ -238,13 +296,27 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 			return
 		end
 		show(player)
-		if result == "ok" and action == "in" then
+		if result == "ok" and (action == "in" or action == "back") then
 			player:SetAttribute("InFathom", true)
+		elseif result == "ok" and (action == "escaped" or action == "across") then
+			local x, z = Exit.toWorld(Exit.OUT.u, Exit.OUT.v)
+			task.spawn(opts.ready, player, Vector3.new(x, Exit.Y, z))
+			player:SetAttribute("InFathom", nil :: any)
+			-- (Once they're set down on the sand.)
+			task.delay(5, unlend, player)
+		elseif result == "ok" and action == "maelstrom" then
+			-- (Beside the stand, nose to the Sea Gate.)
+			local x, z = Fathom.toWorld(26, 0)
+			local at = Vector3.new(x, Fathom.Y + 0.2, z)
+			if not opts.lend(player, Fathom.CAR, CFrame.lookAt(at, at + Vector3.new(1, 0, 0))) then
+				result = "no"
+			end
 		elseif result == "ok" and action == "out" then
 			-- (The harbour's streamed out while they were down there.)
 			local x, z = Gate.toWorld(Gate.OUT.u, Gate.OUT.v)
 			task.spawn(opts.ready, player, Vector3.new(x, Gate.Y, z))
 			player:SetAttribute("InFathom", nil :: any)
+			task.delay(5, unlend, player)
 		end
 		event:FireClient(player, action, result)
 	end)
@@ -262,6 +334,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 			local root = rootOf(player)
 			if root and self:gone(player.UserId, root.Position.X, root.Position.Z, now) then
 				player:SetAttribute("InFathom", nil :: any)
+				unlend(player)
 			end
 		end
 	end)

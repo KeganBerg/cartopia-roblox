@@ -27,8 +27,8 @@ local LEVELS = {
 local EMPTY = Color3.fromHex("#0c2f42")
 local SIZE = 92
 
--- The gauge, at the top of the screen where the time trials' clock goes. set(air, filling).
-function Cards.gauge(parent: Instance): any
+-- The gauge, at the top of the screen where the time trials' clock goes. set(air, filling). name: what it's a gauge of, if it isn't air.
+function Cards.gauge(parent: Instance, name: string?): any
 	local holder = Ui.new("Frame", {
 		Name = "FathomAir",
 		ZIndex = 20,
@@ -46,7 +46,7 @@ function Cards.gauge(parent: Instance): any
 	-- (The level: the gradient's own soft step, up and down the bubble.)
 	local water = Ui.new("UIGradient", { Rotation = 90, Parent = bubble })
 	Ui.new("Frame", { Name = "Shine", Position = UDim2.fromOffset(12, 18), Size = UDim2.fromOffset(16, 8), Rotation = -48, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.35, ZIndex = 23, Parent = bubble }, { Ui.round() })
-	local word = Ui.text({ Name = "AirWord", Text = "AIR", TextSize = 16, Position = UDim2.fromOffset(0, 17), Size = UDim2.new(1, 0, 0, 18), Stroke = 1.5, ZIndex = 24, Parent = bubble })
+	local word = Ui.text({ Name = "AirWord", Text = name or "AIR", TextSize = 16, Position = UDim2.fromOffset(0, 17), Size = UDim2.new(1, 0, 0, 18), Stroke = 1.5, ZIndex = 24, Parent = bubble })
 	local number = Ui.text({ Name = "Seconds", Text = "60", TextSize = 36, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 38), Stroke = 2, Shadow = 2, ZIndex = 24, Parent = bubble })
 	local shown, level, k: number = -1, "", -1
 	stack()

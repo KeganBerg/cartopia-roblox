@@ -18,6 +18,7 @@ end
 local Island = shared("Island")
 local Kit = shared("IslandKit")
 local Spots = shared("IslandSpots")
+local Exit = shared("FathomExit")
 
 local Coast = {}
 
@@ -77,6 +78,9 @@ function Coast.palms(): { Palm }
 			end
 			if #Island.ember(x, z, Island.EMBER.half + 8) > 0 then
 				continue -- (off Mount Ember's road)
+			end
+			if Exit.near(x, z, 4) then
+				continue -- (Fathom's tunnel comes up here: shared/FathomExit)
 			end
 			if Spots.covers(x, z, 8) then
 				continue -- (the coast spots plant their own: shared/IslandSpots)

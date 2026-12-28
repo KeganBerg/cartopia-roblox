@@ -130,9 +130,6 @@ local function build(s: Set)
 	s.wheel = { rim = rim, cabins = cabins }
 	local _, turn = Places.carousel()
 	s.carousel = parts(turn)
-	-- (Still under its sheet, on the square's stand; and the Sea Gate, shut.)
-	SandKit.parts(Places.sheet(), CFrame.new(town(0, 0, 0)), f, 60)
-	SandKit.parts(Places.gateDoor(), CFrame.new(town(Fathom.GATE.a, Places.GATE_Y, Fathom.GATE.b)) * CFrame.Angles(0, PI / 2, 0), f, 60)
 	for k, q in Life.SHOALS do
 		for i = 1, if low then math.ceil(q.n / 2) else q.n do
 			if s.gone then
