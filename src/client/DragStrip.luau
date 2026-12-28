@@ -901,7 +901,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		return ro.z
 	end
-	local stripName = `{look.id}{if venue.dist and venue.dist ~= "quarter" and Builder.has(`race:{look.id}:{venue.dist}`) then `:{venue.dist}` else ""}`
+	-- (A venue with no strip of its own races on Main Street's, as buildStrip has it.)
+	local stripName = if not Builder.has(`race:{look.id}`) then "main" else `{look.id}{if venue.dist and venue.dist ~= "quarter" and Builder.has(`race:{look.id}:{venue.dist}`) then `:{venue.dist}` else ""}`
 	-- The finish's own lamp, after dark.
 	local fill: { at: Part, lamp: PointLight, full: number }? = nil
 	do

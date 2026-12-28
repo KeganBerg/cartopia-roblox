@@ -35,7 +35,7 @@ return function(test)
 					for _, r in ranges do
 						clear = clear or (at >= r[1] and at <= r[2])
 					end
-					assert(clear or short or want < 125 or want > 315, `{strip}: by a lamp at {at}`)
+					assert(clear or short, `{strip}: by a lamp at {at}`)
 				end
 			end
 		end

@@ -20,7 +20,6 @@ local K = require(Game.kart) :: any
 local L = require(Game.lualib_bundle) :: any
 local data = require(Game.data) :: any
 local store = require(Game.store) :: any
-local boosts = require(Game.boosts) :: any
 local nearMiss = require(Game.nearMiss) :: any
 local cones = require(Game.cones) :: any
 local Remote = require(script.Parent.Remote)
@@ -728,9 +727,14 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 			s:rise(f, s.at)
 			s.at += 0.2
 		else
-			-- The prize: all of it for a win, the place's share otherwise (Kart.tsx's pay line).
-			local prize = started.prize
-			s:loot({ { pic = "coin", value = if won then prize else math.floor(prize * boosts.placeShare(finishPlace, #field) + 0.5) } })
+			-- What the server paid, to the coin. (Not in yet: the card is drawn again when it is.)
+			local paid = result or {}
+			s:loot({
+				{ pic = "coin", value = paid.coins or 0 },
+				{ pic = "bucks", value = paid.bucks or 0 },
+				{ pic = "trophy", icon = "🏆", value = paid.trophies or 0 },
+				{ pic = "xp", icon = "⭐", value = paid.xp or 0, words = " XP" },
+			})
 		end
 		-- Back, and the next race.
 		local nb = nextButton()

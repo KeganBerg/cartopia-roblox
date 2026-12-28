@@ -41,21 +41,21 @@ end
 -- in the drawn scenery, and one right by the lens cut the picture in half (Studio, 2026-12-28).
 -- Measured from the scenery's own shapes by tools/check/finishclear.py; run it again if they change.
 FinishFilm.CLEAR = {
-	["beach"] = { { 80, 80 }, { 125, 170 }, { 200, 260 }, { 305, 315 } },
-	["beach:half"] = { { 100, 160 }, { 205, 250 }, { 280, 315 } },
-	["desert"] = { { 80, 80 }, { 125, 170 }, { 200, 260 }, { 305, 315 } },
-	["desert:half"] = { { 105, 160 }, { 205, 250 }, { 280, 315 } },
-	["docks"] = { { 80, 80 }, { 125, 170 }, { 200, 260 }, { 305, 315 } },
-	["docks:half"] = { { 100, 160 }, { 205, 250 }, { 280, 315 } },
-	["docks:mile"] = { { 80, 140 }, { 185, 230 }, { 260, 315 } },
-	["farm"] = { { 80, 80 }, { 130, 130 }, { 145, 145 }, { 155, 170 }, { 200, 200 }, { 210, 215 }, { 225, 260 }, { 305, 310 } },
-	["farm:half"] = { { 105, 130 }, { 140, 160 }, { 205, 220 }, { 235, 250 }, { 280, 290 }, { 300, 315 } },
-	["farm:mile"] = { { 80, 95 }, { 105, 140 }, { 185, 230 }, { 265, 305 }, { 315, 315 } },
-	["main"] = { { 110, 140 }, { 200, 205 }, { 265, 295 } },
-	["main:half"] = { { 85, 115 }, { 175, 185 }, { 240, 270 } },
-	["main:mile"] = { { 95, 115 }, { 160, 200 }, { 250, 270 } },
-	["snow"] = { { 135, 150 }, { 165, 170 }, { 225, 235 }, { 250, 265 }, { 305, 305 } },
-	["snow:half"] = { { 155, 165 }, { 210, 220 }, { 285, 300 } },
+	["beach"] = { { 40, 70 }, { 115, 250 }, { 295, 345 } },
+	["beach:half"] = { { 40, 150 }, { 195, 330 } },
+	["desert"] = { { 40, 70 }, { 115, 250 }, { 295, 345 } },
+	["desert:half"] = { { 40, 150 }, { 195, 330 } },
+	["docks"] = { { 40, 70 }, { 115, 250 }, { 295, 345 } },
+	["docks:half"] = { { 40, 150 }, { 195, 330 } },
+	["docks:mile"] = { { 40, 130 }, { 175, 310 } },
+	["farm"] = { { 40, 70 }, { 115, 250 }, { 295, 345 } },
+	["farm:half"] = { { 40, 150 }, { 195, 330 } },
+	["farm:mile"] = { { 40, 130 }, { 175, 310 } },
+	["main"] = { { 40, 55 }, { 100, 145 }, { 185, 210 }, { 255, 300 }, { 345, 345 } },
+	["main:half"] = { { 75, 120 }, { 165, 190 }, { 230, 275 }, { 320, 345 } },
+	["main:mile"] = { { 60, 105 }, { 150, 195 }, { 235, 260 }, { 305, 345 } },
+	["snow"] = { { 40, 70 }, { 115, 250 }, { 295, 345 } },
+	["snow:half"] = { { 40, 150 }, { 195, 330 } },
 }
 
 -- The clear place to stop nearest to `want` studs past the line. short: never past it (a loser must
@@ -92,9 +92,10 @@ function FinishFilm.camera(t: number, won: boolean, side: number, tucks: boolean
 		return 0, 0, 0, 0, 55
 	end
 	if won and t < FinishFilm.CUT then
-		-- Low by the front corner, the road rushing by, the car coming up on the lens.
+		-- Low by the front corner, the road rushing by, the car coming up on the lens. (Well inside
+		-- the kerb, so a lamp going by stays at the edge.)
 		local k = smooth((t - FinishFilm.START) / (FinishFilm.CUT - FinishFilm.START))
-		return 1, side * (7.6 + 0.8 * k), 3.4 + 0.6 * k, 33 - 7 * k, 46
+		return 1, side * (5.4 + 1.6 * k), 3.4 + 0.6 * k, 33 - 7 * k, 46
 	end
 	local s = t - (if won then FinishFilm.CUT else FinishFilm.START)
 	local k = out(s / SWEEP)

@@ -252,7 +252,7 @@ if string.sub(CASE, 1, 4) == "kart" then
 	field[6].pi, field[6].ai = if CASE == "kart" then 520 else 420, false
 	Remote.meshesForRacers = function() end
 	Remote.race = function()
-		return true, {}
+		return true, { coins = 2400, xp = 35, trophies = if CASE == "kart" then 1 else 0 }
 	end
 	KartRun.run(ctx, { kind = "blast", track = 0, field = field, seed = 5, rules = {}, prize = 2400, title = "Bumper Blast" }, function() end, function() end)
 	KartRun.autopilot = true
@@ -332,7 +332,7 @@ end
 
 local won = CASE ~= "loss"
 local rivalPi = if won then 470 else 560
-local spec = { myPi = 520, seed = 7, track = 400, ghost = if CASE == "ghost" then 5.5 else nil, rival = { pi = rivalPi, shift = 0.7 } }
+local spec = { myPi = tonumber(process.env.PI or "520"), seed = 7, track = 400, ghost = if CASE == "ghost" then tonumber(process.env.GHOST or "5.5") else nil, rival = { pi = rivalPi, shift = 0.7 } }
 local rival = { name = "Rosa", carName = "Civic", model = "civic", color = "#1e88e5", pi = rivalPi, shift = 0.7 }
 local race
 local realNew = DragRace.new
@@ -362,7 +362,7 @@ if CASE == "rich" then
 		end,
 	}
 end
-DragStrip.run(ctx, { spec = spec, rival = rival, mode = "quick", venue = { id = process.env.VENUE or "main", name = "Main Street", icon = "🏁" } }, { model = "pip", color = "#e53935" }, function() end, extras)
+DragStrip.run(ctx, { spec = spec, rival = rival, mode = "quick", venue = { id = process.env.VENUE or "main", name = "Main Street", icon = "🏁" } }, { model = process.env.CAR or "pip", color = "#e53935" }, function() end, extras)
 
 -- The street, once; the cars, as they stand on the line.
 local strip = game.Workspace:FindFirstChild("DragStrip")
