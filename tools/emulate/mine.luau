@@ -115,8 +115,7 @@ elseif id == "climb" then
 	end
 	for _, q in Track.CLIMB.edges.up.things do
 		if q.k == "split" then
-			local u, y, v, yaw = Track.at(Track.CLIMB.edges.up, q.s)
-			add(DeepM.split("L"), CFrame.new(u, y, v) * CFrame.Angles(0, yaw, 0))
+			add(DeepM.split(q, "L"), CFrame.identity)
 		end
 	end
 end

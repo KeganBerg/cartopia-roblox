@@ -488,7 +488,7 @@ local function chunk(k: number)
 	for i, q in C.things do
 		if q.s >= (k - 1) * Rooms.CHUNK and q.s < k * Rooms.CHUNK then
 			if q.k == "split" then
-				SandKit.parts(Rooms.split((splitting :: any)[q.id]), api.place(C, q.s, 0), m)
+				SandKit.parts(Rooms.split(q, (splitting :: any)[q.id]), api.frame(), m)
 			elseif q.k == "hammer" then
 				api.hammer(q, `up{i}`, api.place(C, q.s, 1.2))
 			end
@@ -748,7 +748,7 @@ local function leap(result: string)
 		end
 	end
 	local at = put(1, 16)
-	Cart.hide(nil, false)
+	Cart.hide(nil, false, 1.2)
 	if root.Parent then
 		-- (On the track behind her.)
 		root.CFrame = at * CFrame.new(0, 3.2, 12)

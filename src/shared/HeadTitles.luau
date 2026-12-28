@@ -29,6 +29,9 @@ HeadTitles.MAX_DISTANCE = 60
 -- trophy over their head; a name from ORDER: only that one, like equipping a title (if they no
 -- longer have it, every title shows again). Everyone sees the same, as it's an attribute.
 HeadTitles.ATTR = "HeadTitle"
+-- On a character that's hidden on this screen (inside a car it isn't really driving: client/MineCart):
+-- no titles and no aura about it.
+HeadTitles.UNSEEN = "Unseen"
 
 local RANK: { [string]: number } = {}
 for i, n in HeadTitles.ORDER do
@@ -195,7 +198,8 @@ function HeadTitles.stack(head: Instance)
 			rest += Vector3.new(0, HeadTitles.ROOF_LIFT, 0)
 		end
 	end
-	local choice = choiceOf(head)
+	local char = head.Parent
+	local choice = if char and char:GetAttribute(HeadTitles.UNSEEN) then "none" else choiceOf(head)
 	local shown = HeadTitles.shown(names, choice)
 	local showing = {}
 	for _, n in names do
@@ -297,6 +301,9 @@ function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 	if char then
 		table.insert(list, char.ChildAdded:Connect(car))
 		table.insert(list, char.ChildRemoved:Connect(car))
+		table.insert(list, char:GetAttributeChangedSignal(HeadTitles.UNSEEN):Connect(function()
+			HeadTitles.stack(head)
+		end))
 		local inCar = char:FindFirstChild("Car")
 		if inCar then
 			car(inCar)

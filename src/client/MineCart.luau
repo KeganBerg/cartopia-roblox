@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Kit = require(Shared:WaitForChild("MineKit")) :: any
 local Track = require(Shared:WaitForChild("MineTrack")) :: any
+local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
 local Motion = require(script.Parent.Motion) :: any
 local SandKit = require(script.Parent.SandKit) :: any
 local Mixer = require(script.Parent.Sounds.Mixer) :: any
@@ -133,7 +134,7 @@ end
 
 -- What passes between the camera and the cart (arrows, hammers, props, beams) thins out as it goes by,
 -- so nothing covers the screen. By name: the rock round the ride stays.
-local THROUGH = { "^Arrow", "^Set%u", "^Stamp", "^Hammer", "^Cam%u", "^Signal", "^Lantern", "^Lamp[PAB]", "^SplitPost", "^SplitCap", "^Notch", "^Crack", "^Flume", "^WheelA", "^WheelB", "^WheelL", "^WheelT", "^WheelRim", "^Paddle", "^Trestle", "^Sign%u", "^LineShaft", "^Shaft", "^Pulley", "^Stalactite", "^DrownedProp", "^FallenProp", "^WarnPost", "^Gap[MP]", "^Bin", "^Crystal", "^Bent" }
+local THROUGH = { "^Arrow", "^Set%u", "^Stamp", "^Hammer", "^Cam%u", "^Signal", "^Lantern", "^Lamp[PAB]", "^Split%u", "^Notch", "^Crack", "^Flume", "^WheelA", "^WheelB", "^WheelL", "^WheelT", "^WheelRim", "^Paddle", "^Trestle", "^Sign%u", "^LineShaft", "^Shaft", "^Pulley", "^Stalactite", "^DrownedProp", "^FallenProp", "^WarnPost", "^Gap[MP]", "^Bin", "^Crystal", "^Bent" }
 local passes: { [string]: boolean } = {}
 local function lets(name: string): boolean
 	local p = passes[name]
@@ -232,7 +233,8 @@ end
 -- Your avatar hidden while you're in the car, as in any car of the game (server/Drive): it stood through
 -- the car's floor, its legs hanging out under it in the air (Studio, 2026-12-28).
 local unseen: { [Instance]: number } = {}
-function Cart.hide(character: Model?, hidden: boolean)
+local bare: Model? = nil
+function Cart.hide(character: Model?, hidden: boolean, later: number?)
 	if hidden and character then
 		for _, d in character:GetDescendants() do
 			if (d:IsA("BasePart") or d:IsA("Decal")) and unseen[d] == nil and (d :: any).Transparency < 1 then
@@ -240,11 +242,24 @@ function Cart.hide(character: Model?, hidden: boolean)
 				(d :: any).Transparency = 1
 			end
 		end
+		-- (And its titles and its aura, which would float about the car: shared/HeadTitles, client/Auras.)
+		bare = character
+		character:SetAttribute(HeadTitles.UNSEEN, true)
 	elseif not hidden then
 		for d, was in unseen do
 			(d :: any).Transparency = was
 		end
 		table.clear(unseen)
+		local who = bare
+		bare = nil
+		if who then
+			-- (Those once the camera's back behind you, or a crystal of it fills the screen.)
+			task.delay(later or 0, function()
+				if bare ~= who then
+					who:SetAttribute(HeadTitles.UNSEEN, nil)
+				end
+			end)
+		end
 	end
 end
 local function unfade()
@@ -291,7 +306,7 @@ function Cart.switching(r: any): boolean
 		return true
 	end
 	for _, q in e.things do
-		if q.k == "split" and q.s > r.s and q.s - r.s < 260 then
+		if q.k == "split" and q.s + Track.FORK.from > r.s and q.s - r.s < 260 then
 			return true
 		end
 	end
@@ -627,7 +642,7 @@ function Cart.step(dt: number)
 			end
 		end
 		local e = r.g.edges[r.edge]
-		u, y, v, yaw, climb = Track.at(e, r.s)
+		u, y, v, yaw, climb = Track.on(e, r.s, r.pick)
 		h = r.h
 	end
 	c.side = nil
