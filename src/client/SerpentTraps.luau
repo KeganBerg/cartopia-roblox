@@ -455,7 +455,7 @@ do
 				if v > 44 and not api.busy() then
 					rolling = "falling"
 					SandKit.sfx("rescue.rumble")
-					SandKit.toast("Something's coming. RUN! 🪨")
+					SandKit.toast("Something's coming. RUN! ⛰️")
 				end
 			elseif rolling == "falling" then
 				fallen += dt
