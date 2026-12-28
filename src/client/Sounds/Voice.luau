@@ -9,7 +9,7 @@
 --
 -- Which line goes with which step (the web's ui/Tutorial.tsx STEPS, in order):
 --   1  "Welcome to Cartopia!..."                        01-welcome
---   2  "Tap a pulsing ⛽ bubble to send a car on a..."   02-pizza-job
+--   2  "Tap the ⛽ bubble to send a car on a..."   02-pizza-job
 --   3  "When the gold $ pops up, tap it to collect."     03-collect
 --   4  build a shop: 04-build-shop; once placing (mode "place"): 05-build-lot-tap on a touch
 --      screen, 06-build-lot-click with a mouse

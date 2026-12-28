@@ -16,6 +16,7 @@ local Gull = shared("Blackgull")
 local Kit = shared("PrisonKit")
 local Prison = shared("Prison")
 local Fit = shared("PrisonFittings")
+local Windows = shared("PrisonWindows")
 
 local Insides = {}
 
@@ -33,11 +34,40 @@ local WOOD, WOOD_D = "#8a6440", "#5f452e"
 
 -- The buildings' shells (shared/PrisonPlaces draws them from outside; their windows show in here too).
 Insides.SHELLS = {
-	canteen = { u = -140, v = 14, w = 96, d = 82, y = TOP, h = 26, c = "#7f8a83", floors = 1, first = 12, step = 14, win = { 7, 9 }, lit = 0.45, seed = 2, bay = 14, doors = { { side = "s", a = -26, w = 12, h = 13 } } },
-	library = { u = -132, v = -116, w = 134, d = 62, y = TOP, h = 40, c = Kit.TAN, floors = 2, first = 9, step = 17, win = { 5, 8 }, lit = 0.3, seed = 3, bay = 13, doors = { { side = "s", a = -36, w = 11, h = 13 }, { side = "s", a = 36, w = 11, h = 13 } } },
-	plates = { u = 48, v = -124, w = 112, d = 62, y = TOP, h = 26, c = Kit.GREYBRICK, floors = 1, first = 13, step = 14, win = { 8, 9 }, lit = 0.5, seed = 4, bay = 16, doors = { { side = "s", a = 0, w = 16, h = 15 } } },
-	control = { u = 166, v = -124, w = 72, d = 66, y = TOP, h = 36, c = "#88909a", floors = 1, first = 9, step = 16, win = { 5, 7 }, lit = 0.6, seed = 5, bay = 13, doors = { { side = "s", a = -14, w = 10, h = 12 } } },
-	house = { u = 300, v = 70, w = 44, d = 36, y = TOP, h = 24, c = "#a08a76", floors = 1, first = 9, step = 14, win = { 5, 8 }, lit = 0.8, seed = 8, bay = 12, plain = true, doors = { { side = "w", a = 0, w = 7, h = 11 } } },
+	canteen = { u = -140, v = 14, w = 96, d = 82, y = TOP, h = 26, c = "#7f8a83", floors = 1, first = 12, step = 14, win = { 7, 9 }, lit = 0.45, seed = 2, bay = 14, doors = { { side = "s", a = -26, w = 12, h = 13 } },
+		look = function(side: string): string
+			return if side == "n" then "blind" else "open" -- (the kitchen's hatch and shelves)
+		end },
+	library = { u = -132, v = -116, w = 134, d = 62, y = TOP, h = 40, c = Kit.TAN, floors = 2, first = 9, step = 17, win = { 5, 8 }, lit = 0.3, seed = 3, bay = 13, doors = { { side = "s", a = -36, w = 11, h = 13 }, { side = "s", a = 36, w = 11, h = 13 } },
+		look = function(side: string, u: number, v: number, floor: number): string
+			-- (Upstairs all are open: shared/PrisonWindows. Below, bookcases and cupboards stand at some.)
+			if floor > 0 or side == "s" then
+				return "open"
+			elseif side == "n" then
+				return if u > -128 and math.abs(u + 100) >= 6.5 then "open" else "blind"
+			end
+			return if side == "e" and math.abs(v + 116) > 8 then "open" else "blind"
+		end },
+	plates = { u = 48, v = -124, w = 112, d = 62, y = TOP, h = 26, c = Kit.GREYBRICK, floors = 1, first = 13, step = 14, win = { 8, 9 }, lit = 0.5, seed = 4, bay = 16, doors = { { side = "s", a = 0, w = 16, h = 15 } },
+		look = function(side: string, u: number, v: number): string
+			if side == "s" then
+				return if u < 64 then "open" else "blind"
+			elseif side == "n" then
+				return "blind"
+			end
+			return if math.abs(v + 124) > (if side == "e" then 8 else 4) and not (side == "w" and v > -116) then "open" else "blind"
+		end },
+	control = { u = 166, v = -124, w = 72, d = 66, y = TOP, h = 36, c = "#88909a", floors = 1, first = 9, step = 16, win = { 5, 7 }, lit = 0.6, seed = 5, bay = 13, doors = { { side = "s", a = -14, w = 10, h = 12 } }, band = { y = TOP + 26, h = 8, inset = 9.4 },
+		look = function(side: string, u: number, v: number): string
+			if side == "s" then
+				return if u < 164 or u > 178 then "open" else "blind"
+			end
+			return if side == "w" and v < -140 then "open" else "blind"
+		end },
+	house = { u = 300, v = 70, w = 44, d = 36, y = TOP, h = 24, c = "#a08a76", floors = 1, first = 9, step = 14, win = { 5, 8 }, lit = 0.8, seed = 8, bay = 12, plain = true, doors = { { side = "w", a = 0, w = 7, h = 11 } },
+		look = function(side: string, u: number): string
+			return if side == "e" or (side == "n" and math.abs(u - 300) > 6) then "open" else "blind"
+		end },
 }
 
 -- What the prompts are at (the island's frame, y the world's).
@@ -49,7 +79,8 @@ Insides.PORTRAIT = { u = 318.58, y = FLOOR + 13.4, v = 70 }
 local LAMP = { colour = "#ffd79a", range = 40, brightness = 1.1 }
 
 -- A room's floor, skirting, dado and ceiling inside a shell (u0..u1, v0..v1 its walls' inner faces).
-local function dress(out: Out, u0: number, u1: number, v0: number, v1: number, high: number, floor: string, m: string, wall: string, low: string, doors: { { side: string, a: number, w: number, h: number } })
+local function dress(out: Out, u0: number, u1: number, v0: number, v1: number, high: number, floor: string, m: string, wall: string, low: string, doors: { { side: string, a: number, w: number, h: number } }, shell: any)
+	local holes = Kit.holes(shell)
 	local u, v, w, d = (u0 + u1) / 2, (v0 + v1) / 2, u1 - u0, v1 - v0
 	box(out, "RoomFloor", "Block", u, FLOOR - 0.5, v, w, 1, d, floor, m, { solid = true })
 	box(out, "RoomCeiling", "Block", u, FLOOR + high + 0.3, v, w, 0.6, d, "#c9c6ba", "Concrete", { solid = true })
@@ -70,7 +101,7 @@ local function dress(out: Out, u0: number, u1: number, v0: number, v1: number, h
 			if a1 - a0 < 0.1 then
 				return
 			end
-			local a, r = (a0 + a1) / 2, thick / 2
+			local a, r = (a0 + a1) / 2, thick / 2 + (if n == "RoomRail" then 0.05 else 0)
 			if along then
 				box(out, n, "Block", a, (y0 + y1) / 2, if side == "s" then v1 - r else v0 + r, a1 - a0, y1 - y0, thick, c, "Concrete")
 			else
@@ -82,9 +113,11 @@ local function dress(out: Out, u0: number, u1: number, v0: number, v1: number, h
 		for k = 1, #cuts + 1 do
 			local q = cuts[k]
 			local to = if q then q.a - q.w / 2 else mid + long / 2
-			strip(from, to, FLOOR, FLOOR + high, wall, 0.3, "RoomWall")
+			for _, r in Kit.cut(from, to, FLOOR, FLOOR + high, holes[side]) do
+				strip(r[1], r[2], r[3], r[4], wall, 0.3, "RoomWall")
+			end
 			strip(from, to, FLOOR, FLOOR + 4.6, low, 0.5, "RoomDado")
-			strip(from, to, FLOOR + 4.6, FLOOR + 5, IRON, 0.6, "RoomRail")
+			strip(from + 0.05, to - 0.05, FLOOR + 4.6, FLOOR + 5, IRON, 0.6, "RoomRail")
 			strip(from, to, FLOOR, FLOOR + 0.8, IRON, 0.7, "RoomSkirting")
 			if q then
 				strip(q.a - q.w / 2, q.a + q.w / 2, TOP + q.h, FLOOR + high, wall, 0.3, "RoomWall")
@@ -137,7 +170,7 @@ function Insides.canteen(): Out
 	local out: Out = {}
 	local u0, u1, v0, v1 = -186, -94, -25, 53
 	local H = 22
-	dress(out, u0, u1, v0, v1, H, "#8b8f86", "Marble", "#c9cdb8", "#5f8a78", { { side = "s", a = -166, w = 12, h = 13 } })
+	dress(out, u0, u1, v0, v1, H, "#8b8f86", "Marble", "#c9cdb8", "#5f8a78", { { side = "s", a = -166, w = 12, h = 13 } }, Insides.SHELLS.canteen)
 	-- (A chequered floor.)
 	for a = 0, 11 do
 		for b = 0, 9 do
@@ -148,7 +181,7 @@ function Insides.canteen(): Out
 	end
 	for a = 0, 2 do
 		for b = 0, 1 do
-			lamp(out, -168 + a * 28, 2 + b * 30, H, 7)
+			lamp(out, -168 + a * 28, 2 + b * 30, H, 4)
 		end
 	end
 	-- Five long tables with benches, trays laid on some.
@@ -210,10 +243,10 @@ function Insides.canteen(): Out
 			end
 		end
 	end
-	board(out, "NO SECONDS", u0 + 0.6, FLOOR + 19.2, 14, 14, 2.6, -HALF_PI, "#c9c4b2", "#a83a38")
+	board(out, "NO SECONDS", u0 + 0.6, FLOOR + 19.2, 14, 14, 2.6, -HALF_PI, "#8a2f34", CREAM)
 	board(out, "CLEAN YOUR PLATE", u1 - 0.6, FLOOR + 19.2, 14, 20, 2.6, HALF_PI, "#2f5f50", CREAM)
-	Fit.windows(out, Insides.SHELLS.canteen, { "s", "e", "w" })
-	Fit.clock(out, -140, FLOOR + 19.4, v1 - 0.5, math.pi, 7, 5)
+	Fit.windows(out, Insides.SHELLS.canteen)
+	Fit.clock(out, -140, FLOOR + 19.4, v1 - 0.5, math.pi)
 	-- A stand of clean trays by the hatch, a tea urn on its table, a mop left out.
 	box(out, "TrayStand", "Block", -180, FLOOR + 1.6, -10, 5, 3.2, 4, "#46606e", "Metal", { solid = true })
 	for k = 0, 7 do
@@ -271,7 +304,7 @@ function Insides.library(): Out
 	local out: Out = {}
 	local u0, u1, v0, v1 = -197, -133, -145, -87
 	local H = 20
-	dress(out, u0, u1, v0, v1, H, "#6f4f36", "WoodPlanks", "#cdbd98", "#6b4a32", { { side = "s", a = -168, w = 11, h = 13 } })
+	dress(out, u0, u1, v0, v1, H, "#6f4f36", "WoodPlanks", "#cdbd98", "#6b4a32", { { side = "s", a = -168, w = 11, h = 13 } }, Insides.SHELLS.library)
 	for a = 0, 1 do
 		for b = 0, 1 do
 			lamp(out, -182 + a * 32, -130 + b * 26, H, 6)
@@ -313,7 +346,7 @@ function Insides.library(): Out
 			end
 		end
 	end
-	Fit.windows(out, Insides.SHELLS.library, { "s" }, function(_, u)
+	Fit.windows(out, Insides.SHELLS.library, function(u)
 		return u < u1
 	end)
 	-- A long rug under the tables, a card index, newspapers on their poles.
@@ -357,7 +390,7 @@ function Insides.infirmary(): Out
 	local u0, u1, v0, v1 = -131, -67, -145, -87
 	local H = 20
 	box(out, "PartyWall", "Block", -132, FLOOR + 10, -116, 2, 21, 58, "#b9b5a4", "Concrete", { solid = true })
-	dress(out, u0, u1, v0, v1, H, "#a9b5b0", "Marble", "#e4e6dc", "#7fb0a8", { { side = "s", a = -96, w = 11, h = 13 } })
+	dress(out, u0, u1, v0, v1, H, "#a9b5b0", "Marble", "#e4e6dc", "#7fb0a8", { { side = "s", a = -96, w = 11, h = 13 } }, Insides.SHELLS.library)
 	for a = 0, 1 do
 		for b = 0, 1 do
 			lamp(out, -115 + a * 32, -130 + b * 26, H, 6)
@@ -390,7 +423,7 @@ function Insides.infirmary(): Out
 				post(out, "RailRose", u + 7, FLOOR + H - 0.3, v + e * 5.8, 0.3, 0.9, STEEL, "Metal", { lod = "near" })
 			end
 			for q = 0, 5 do
-				box(out, "Curtain", "Block", u + 7 + (q % 2) * 0.35, FLOOR + 6.4, v + s * (1.4 + q * 0.95), 0.4, 9, 1, if q % 2 == 0 then "#bfe0d8" else "#aed4cb", "Fabric", { lod = "near" })
+				box(out, "Curtain", "Block", u + 7 + (q % 2) * 0.35, FLOOR + 6.4, v + s * (1.4 + q * 0.88), 0.4, 9, 1, if q % 2 == 0 then "#bfe0d8" else "#aed4cb", "Fabric", { lod = "near" })
 			end
 			box(out, "BedChart", "Block", u, FLOOR + 3.6, v - s * 5.85, 2, 1.4, 0.12, PAPER, "SmoothPlastic", { lod = "near" })
 		end
@@ -405,8 +438,16 @@ function Insides.infirmary(): Out
 	end
 	box(out, "CabinetCross", "Block", u1 - 2.95, FLOOR + 12.4, -116, 0.1, 1.8, 0.6, "#c43f3a", "SmoothPlastic")
 	box(out, "CabinetCross", "Block", u1 - 2.95, FLOOR + 12.4, -116, 0.1, 0.6, 1.8, "#c43f3a", "SmoothPlastic")
-	for i, t in { "E", "G U L", "L S A T", "E M Y C H" } do
-		box(out, "EyeChart", "Block", -100, FLOOR + 14.4 - i * 1.7, v0 + 0.34, 7, 1.7, 0.1, "#c9c7ba", "SmoothPlastic", { lod = "near", ry = math.pi, text = t, tc = "#1d2530", ts = "none", pad = 0.04 + i * 0.05, noFrame = true, dressed = true })
+	-- (One card, its rows getting smaller with the same gap between them.)
+	box(out, "EyeFrame", "Block", -100, FLOOR + 10.2, v0 + 0.33, 7.2, 8.2, 0.1, WOOD_D, "Wood", { lod = "near" })
+	box(out, "EyeCard", "Block", -100, FLOOR + 10.2, v0 + 0.42, 6.6, 7.6, 0.1, "#c9c7ba", "SmoothPlastic", { lod = "near" })
+	do
+		local top = FLOOR + 13.6
+		for i, t in { "E", "G U L", "L S A T", "E M Y C H" } do
+			local h = ({ 2.3, 1.6, 1.2, 0.9 })[i]
+			box(out, "EyeChart", "Block", -100, top - h / 2, v0 + 0.5, 6, h, 0.1, "#c9c7ba", "SmoothPlastic", { lod = "near", t = 1, ry = math.pi, text = t, tc = "#1d2530", ts = "none", pad = 0.02, noFrame = true, dressed = true })
+			top -= h + 0.27
+		end
 	end
 	box(out, "ScaleBase", "Block", -74, FLOOR + 0.4, -96, 3, 0.7, 4, "#dfe6e6", "Metal")
 	post(out, "ScaleStem", -74, FLOOR + 0.7, -97.4, 6, 0.5, "#dfe6e6", "Metal")
@@ -417,11 +458,8 @@ function Insides.infirmary(): Out
 			end
 		end
 	end
-	Fit.windows(out, Insides.SHELLS.library, { "s", "n", "e" }, function(side, u, v)
-		if side == "e" then
-			return math.abs(v + 116) > 8
-		end
-		return u > u0 + 3 and not (side == "n" and math.abs(u + 100) < 6.5)
+	Fit.windows(out, Insides.SHELLS.library, function(u)
+		return u > u0
 	end)
 	-- The doctor's desk under a green lamp, a screen, a wheelchair, drips by the beds, a basin, and the
 	-- one patient who's never been seen.
@@ -484,10 +522,10 @@ function Insides.plateShop(): Out
 	local out: Out = {}
 	local u0, u1, v0, v1 = -6, 102, -153, -95
 	local H = 24
-	dress(out, u0, u1, v0, v1, H, "#5d646a", "Concrete", "#b4bab4", "#566a78", { { side = "s", a = 48, w = 16, h = 15 } })
+	dress(out, u0, u1, v0, v1, H, "#5d646a", "Concrete", "#b4bab4", "#566a78", { { side = "s", a = 48, w = 16, h = 15 } }, Insides.SHELLS.plates)
 	for a = 0, 3 do
 		for b = 0, 1 do
-			lamp(out, 8 + a * 27, -134 + b * 26, H, 7, (a + b) % 2 == 0)
+			lamp(out, 8 + a * 27, -134 + b * 26, H, 4, (a + b) % 2 == 0)
 		end
 	end
 	for k, u in Insides.PRESS_AT do
@@ -529,13 +567,14 @@ function Insides.plateShop(): Out
 	-- Racks of finished plates.
 	local names = { "BG 1021", "FOG 40", "TIDE 3", "GULL 7", "SEA 88", "BG 2204", "HORN 22", "ROCK 5", "WAVE 9", "BG 313" }
 	for r = 0, 1 do
-		local u = 74 + r * 17
+		local u = 74 + r * 16
 		box(out, "RackBack", "Block", u, FLOOR + 6, v1 - 1.2, 15, 11, 0.3, "#4b5863", "Metal", { solid = true })
 		for h = 0, 3 do
 			box(out, "RackShelf", "Block", u, FLOOR + 1.2 + h * 2.9, v1 - 2, 15, 0.25, 1.86, STEEL, "Metal", { lod = "near" })
 			for k = 0, 2 do
 				local n = names[(r * 5 + h * 3 + k) % #names + 1]
-				if not (r == 0 and h == 1 and k == 1) then
+				-- (Two places are left free behind the plate on its stand: shared/PrisonStashes.)
+				if not (r == 0 and h == 1 and k == 1) and not (h == 0 and k == 2 - r * 2) then
 					local yellow = (r + h + k) % 3 == 0
 					box(out, "RackPlate", "Block", u - 4.8 + k * 4.8, FLOOR + 2.4 + h * 2.9, v1 - 1.9, 4.4, 2, 0.16, if yellow then "#d9b23a" else "#e8e4d6", "Metal", { lod = "near", rx = -0.12, text = n, tc = "#1d2530", ts = "none", pad = 0.12, noFrame = true, dressed = true })
 				end
@@ -565,32 +604,21 @@ function Insides.plateShop(): Out
 			box(out, "TrolleySheet", "Block", u - 0.4, FLOOR + 2.95 + q * 0.22, -116, 7, 0.18, 4, if q % 2 == 0 then "#c6ced3" else "#aab4ba", "Metal", { lod = "near", ry = (q % 2) * 0.05 })
 		end
 	end
-	Fit.windows(out, Insides.SHELLS.plates, { "s", "e", "w" }, function(side, u, v)
-		if side == "s" then
-			return u < 64
-		end
-		return math.abs(v + 124) > (if side == "e" then 8 else 4) and not (side == "w" and v > -116)
-	end)
+	Fit.windows(out, Insides.SHELLS.plates)
 	-- The bench side: a bench with its vice, a grinder, steel cupboards, crates of blanks.
 	Fit.bench(out, 27, FLOOR, v1 - 3, math.pi, 15)
 	Fit.grinder(out, 14, FLOOR, -119, HALF_PI)
-	Fit.cupboard(out, u1 - 1.9, FLOOR, -110, -HALF_PI, "#5d7a8a")
-	Fit.cupboard(out, u1 - 1.9, FLOOR, -103.4, -HALF_PI, "#5d7a8a")
-	Kit.crate(out, 97, FLOOR, -132, 5, 0.1, "BLANKS")
-	Kit.crate(out, 97.4, FLOOR, -126.4, 4.4, -0.2, "BLANKS")
-	Kit.crate(out, 97, FLOOR + 5, -131.6, 3.8, 0.5, "BLANKS")
+	Fit.cupboard(out, u1 - 1.9, FLOOR, -113, -HALF_PI, "#5d7a8a")
+	Fit.cupboard(out, u1 - 1.9, FLOOR, -106.4, -HALF_PI, "#5d7a8a")
+	Kit.crate(out, 97, FLOOR, -132, 5, 0.1 - HALF_PI, "BLANKS")
+	Kit.crate(out, 97.4, FLOOR, -126.4, 4.4, -0.12 - HALF_PI, "BLANKS")
+	Kit.crate(out, 97, FLOOR + 5, -131.6, 3.8, 0.24 - HALF_PI, "BLANKS")
 	-- A crane on a rail over the line, a sheet of steel in its hook; pipes across the ceiling.
 	box(out, "CraneRail", "Block", 48, FLOOR + 22.6, -124, 104, 1, 1.2, "#d9b23a", "Metal")
 	for k = 0, 5 do
 		box(out, "CraneBracket", "Block", 3 + k * 18, FLOOR + 23.6, -124, 0.8, 1.2, 1.8, IRON, "Metal")
 	end
-	box(out, "CraneTrolley", "Block", 62, FLOOR + 21.3, -124, 4, 1.8, 2.6, "#c43f3a", "Metal")
-	for _, s in { -1, 1 } do
-		rod(out, "CraneChain", { 62 + s * 0.4, FLOOR + 20.4, -124 }, { 62 + s * 0.4, FLOOR + 14.6, -124 }, 0.18, STEEL, "Metal")
-		rod(out, "CraneSling", { 62, FLOOR + 13.4, -124 }, { 62 + s * 3, FLOOR + 10.8, -124 }, 0.16, STEEL, "Metal")
-	end
-	box(out, "CraneHook", "Block", 62, FLOOR + 14, -124, 1.4, 1.4, 0.8, IRON, "Metal")
-	box(out, "CraneSheet", "Block", 62, FLOOR + 10.6, -124, 8, 0.4, 5, "#aab4ba", "Metal", { ry = 0.12 })
+	-- (Its trolley and load, which sway: shared/PrisonLife.)
 	for k, q in { { -106, "#8a4a38" }, { -103.6, STEEL } } do
 		rod(out, "CeilingPipe", { u0 + 0.4, FLOOR + 22.8 - k * 0.2, q[1] :: number }, { u1 - 0.4, FLOOR + 22.8 - k * 0.2, q[1] :: number }, 0.9, q[2] :: string, "Metal")
 	end
@@ -599,7 +627,7 @@ function Insides.plateShop(): Out
 		box(out, "BayLine", "Block", 48, FLOOR + 0.03, -118 + s * 9, 34, 0.06, 0.5, "#d9d5c6", "SmoothPlastic")
 		box(out, "BayLine", "Block", 48 + s * 17, FLOOR + 0.03, -118, 0.5, 0.06, 18.5, "#d9d5c6", "SmoothPlastic")
 	end
-	board(out, "MIND YOUR FINGERS", 48, FLOOR + 20, v0 + 0.38, 34, 3.4, math.pi, "#d9b23a", "#1d2530")
+	board(out, "MIND YOUR FINGERS", 48, FLOOR + 21.2, v0 + 0.38, 34, 3.4, math.pi, "#2b3036", "#ffcf4a")
 	return out
 end
 
@@ -609,7 +637,7 @@ function Insides.control(): Out
 	local out: Out = {}
 	local u0, u1, v0, v1 = 132, 200, -155, -93
 	local H = 20
-	dress(out, u0, u1, v0, v1, H, "#59646c", "Concrete", "#a9b8b4", "#4a6470", { { side = "s", a = 152, w = 10, h = 12 } })
+	dress(out, u0, u1, v0, v1, H, "#59646c", "Concrete", "#a9b8b4", "#4a6470", { { side = "s", a = 152, w = 10, h = 12 } }, Insides.SHELLS.control)
 	for a = 0, 1 do
 		for b = 0, 1 do
 			lamp(out, 150 + a * 32, -138 + b * 28, H, 5)
@@ -618,7 +646,7 @@ function Insides.control(): Out
 	-- A curved bank of screens showing the yard, the cells, the sea; a map of the island over it.
 	for k = -2, 2 do
 		local a = k * 0.3
-		local u, v = 156 + math.sin(a) * 26, -118 - math.cos(a) * 26
+		local u, v = 152 + math.sin(a) * 26, -118 - math.cos(a) * 26
 		local list: Out = {}
 		box(list, "Console", "Block", 0, FLOOR + 1.8, 0, 7.6, 3.6, 3.6, "#46606e", "Metal", { solid = true })
 		box(list, "ConsoleTop", "Block", 0, FLOOR + 3.8, 0.6, 7.72, 0.4, 3, "#5d7a8a", "Metal", { rx = 0.2 })
@@ -645,14 +673,9 @@ function Insides.control(): Out
 			end
 		end
 		Kit.place(out, list, u, v, -a)
-		chair(out, 156 + math.sin(a) * 18, -118 - math.cos(a) * 18, math.pi - a, "#3d464e")
+		chair(out, 152 + math.sin(a) * 18, -118 - math.cos(a) * 18, math.pi - a, "#3d464e")
 	end
-	Fit.windows(out, Insides.SHELLS.control, { "s", "w" }, function(side, u, v)
-		if side == "w" then
-			return v < -140
-		end
-		return u < 164 or u > 178
-	end)
+	Fit.windows(out, Insides.SHELLS.control)
 	-- The watch officer's table: the island in little, its towers flagged, under the room's middle lamps.
 	do
 		local mu, mv = 172, -116
@@ -688,12 +711,12 @@ function Insides.control(): Out
 		Fit.cabinet(out, u0 + 2.4, FLOOR, -130 + k * 3.7, HALF_PI, "#5f7480")
 	end
 	Fit.cupboard(out, u0 + 2.1, FLOOR, -97.4, HALF_PI, "#5f7480")
-	Fit.clock(out, 166, FLOOR + 16.4, v1 - 0.5, math.pi, 2, 20)
-	box(out, "FloorMat", "Block", 156, FLOOR + 0.04, -134.5, 32, 0.08, 9, "#3a444c", "Fabric")
+	Fit.clock(out, 166, FLOOR + 16.4, v1 - 0.5, math.pi)
+	box(out, "FloorMat", "Block", 152, FLOOR + 0.04, -134.5, 32, 0.08, 9, "#3a444c", "Fabric")
 	for k = 0, 1 do
 		box(out, "CableTray", "Block", 166, FLOOR + 18.4 - k * 0.9, v0 + 1, 67, 0.5, 1.2, if k == 0 then "#6d7f86" else IRON, "Metal")
 	end
-	for _, u in { 138, 150, 162 } do
+	for _, u in { 140, 152, 164 } do
 		box(out, "CableDrop", "Block", u, FLOOR + 15.3, v0 + 0.7, 0.8, 5.6, 0.5, "#6d7f86", "Metal")
 	end
 	-- The map of the island on the west wall.
@@ -759,7 +782,7 @@ function Insides.house(): Out
 	local out: Out = {}
 	local u0, u1, v0, v1 = 280, 320, 54, 86
 	local H = 18
-	dress(out, u0, u1, v0, v1, H, "#6b4630", "WoodPlanks", "#3f6a58", "#5a3a28", { { side = "w", a = 70, w = 7, h = 11 } })
+	dress(out, u0, u1, v0, v1, H, "#6b4630", "WoodPlanks", "#3f6a58", "#5a3a28", { { side = "w", a = 70, w = 7, h = 11 } }, Insides.SHELLS.house)
 	box(out, "Rug", "Block", 298, FLOOR + 0.06, 70, 20, 0.12, 15, "#8a2f34", "Fabric")
 	box(out, "RugInner", "Block", 298, FLOOR + 0.09, 70, 17, 0.12, 12, "#c9a24a", "Fabric", { lod = "near" })
 	box(out, "RugInner", "Block", 298, FLOOR + 0.12, 70, 16, 0.12, 11, "#8a2f34", "Fabric", { lod = "near" })
@@ -798,7 +821,7 @@ function Insides.house(): Out
 	end
 	box(out, "FireBack", "Block", 298, FLOOR + 3.4, v0 + 0.6, 8, 7, 0.4, "#1d1a18", "Brick")
 	box(out, "FireBreast", "Block", 298, FLOOR + 12.6, v0 + 1.2, 11, 10.8, 2.2, "#8b7468", "Brick", { solid = true })
-	box(out, "Mantel", "Block", 298, FLOOR + 7.4, v0 + 1.9, 14, 0.7, 4, "#5a3420", "Wood", { solid = true })
+	box(out, "Mantel", "Block", 298, FLOOR + 7.4, v0 + 1.9, 12.8, 0.7, 4, "#5a3420", "Wood", { solid = true })
 	for k = 0, 2 do
 		rod(out, "FireLog", { 295.6 + k * 1.4, FLOOR + 0.8, v0 + 1.4 }, { 297.4 + k * 1.4, FLOOR + 1.2, v0 + 2.6 }, 0.8, "#4f3524", "Wood", { lod = "near" })
 	end
@@ -817,8 +840,6 @@ function Insides.house(): Out
 		local a = k / 12 * math.pi * 2
 		box(out, "MantelClockHour", "Block", 298 + math.sin(a) * 0.82, FLOOR + 9.3 + math.cos(a) * 0.82, v0 + 2.63, 0.09, if k % 3 == 0 then 0.26 else 0.14, 0.05, "#1d2530", "SmoothPlastic", { lod = "fine", rz = -a })
 	end
-	box(out, "MantelClockHand", "Block", 298 + 0.2, FLOOR + 9.42, v0 + 2.66, 0.12, 0.5, 0.05, "#1d2530", "SmoothPlastic", { lod = "near", rz = -1.05 })
-	box(out, "MantelClockHand", "Block", 298, FLOOR + 9.65, v0 + 2.69, 0.09, 0.76, 0.05, "#1d2530", "SmoothPlastic", { lod = "near" })
 	box(out, "MantelClockTop", "Block", 298, FLOOR + 10.75, v0 + 1.8, 3.3, 0.3, 1.7, "#4a2c1a", "Wood", { lod = "near" })
 	for _, a in { -1, 1 } do
 		post(out, "MantelStick", 298 + a * 4.6, FLOOR + 7.75, v0 + 3.1, 1.4, 0.4, "#c9a24a", "Metal", { lod = "near" })
@@ -843,14 +864,12 @@ function Insides.house(): Out
 	box(out, "PortraitPeak", "Block", u1 - 1.5, P.y + 2, P.v, 0.4, 0.24, 2.6, "#17130f", "SmoothPlastic")
 	for _, s in { -1, 1 } do
 		box(out, "PortraitEye", "Egg", u1 - 1.42, P.y + 1.2, P.v + s * 0.55, 0.16, 0.36, 0.6, "#e6ddca", "SmoothPlastic")
-		box(out, "PortraitPupil", "Ball", u1 - 1.49, P.y + 1.2, P.v + s * 0.55 + 0.06, 0.14, 0.28, 0.28, "#2b2a2a", "SmoothPlastic", { lod = "near" })
+		-- (Its pupil is client/PrisonDeep's: it follows you.)
 		box(out, "PortraitBrow", "Block", u1 - 1.45, P.y + 1.5, P.v + s * 0.57, 0.16, 0.14, 0.8, "#8f8f8f", "Fabric", { lod = "near", rx = s * 0.15 })
 		box(out, "PortraitMoustache", "Egg", u1 - 1.46, P.y + 0.1, P.v + s * 0.55, 0.2, 0.5, 1.3, "#8f8f8f", "Fabric", { rx = s * 0.25 })
 	end
-	board(out, "THE FIRST WARDEN", u1 - 0.7, P.y - 5.9, P.v, 7, 1.2, HALF_PI, "#c9a24a", "#1d2530")
-	Fit.windows(out, Insides.SHELLS.house, { "n", "e" }, function(side, u)
-		return side == "e" or math.abs(u - 300) > 6
-	end, "#8a2f34")
+	board(out, "THE FIRST WARDEN", u1 - 0.7, P.y - 5.9, P.v, 7, 1.2, HALF_PI, "#3a2a1c", "#ffd98a")
+	Fit.windows(out, Insides.SHELLS.house, nil, "#8a2f34")
 	-- Armchairs by the fire, a bookcase, a coat stand, a brass telescope at the back.
 	for _, s in { -1, 1 } do
 		local list: Out = {}
@@ -889,7 +908,15 @@ function Insides.house(): Out
 	return out
 end
 
+-- Upstairs, where only the windows show it.
+local UP = FLOOR + 20.8
 Insides.ROOMS = {
+	{ kind = "libraryupstairs", u = -132, v = -116, make = function()
+		return Windows.library(Insides.SHELLS.library, UP)
+	end },
+	{ kind = "watchroom", u = 166, v = -124, make = function()
+		return Windows.watch(Insides.SHELLS.control, UP)
+	end },
 	{ kind = "canteenroom", u = -140, v = 14, make = Insides.canteen },
 	{ kind = "libraryroom", u = -165, v = -116, make = Insides.library },
 	{ kind = "infirmaryroom", u = -99, v = -116, make = Insides.infirmary },

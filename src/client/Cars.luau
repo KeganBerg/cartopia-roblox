@@ -1132,7 +1132,6 @@ function Cars.open(ctx: any, tab: any): Instance
 		for i, t in GTABS do
 			local on = garageTab == t[1]
 			local b = Ui.new("TextButton", { Name = t[1], Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromOffset(40, 58), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = if on then 0 else 1, ZIndex = 3, Parent = tabs }, { Ui.corner(11) })
-			b:SetAttribute("MaxGrow", 0)
 			if on then
 				Ui.stroke(2.5, Ui.BLUE).Parent = b
 			end

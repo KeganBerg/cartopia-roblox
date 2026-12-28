@@ -117,7 +117,6 @@ function ModShop.draw(parent: Instance, ctx: any, car: any, trying: string?, set
 			Ui.corner(11),
 			Ui.stroke(if on then 3 else 2, if on then Color3.fromHex("#ff9f1a") else Kit.CARD_EDGE),
 		})
-		t:SetAttribute("MaxGrow", 0)
 		Kit.icon(if x.id == "spoiler" then "mods" else x.id, t, 32, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 		if fit[x.id] then
 			Kit.icon("check", t, 16, { Name = "Dot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 3, 0, -3), ZIndex = 4 })

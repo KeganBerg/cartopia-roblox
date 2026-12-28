@@ -797,7 +797,14 @@ AREAS.blackgull = {
 		local out = {}
 		for _, s in emu.require(RS.Shared.PrisonPlaces).spots() do
 			local n = #out
-			framed(s.make(), out, s.x, s.y - SINK, s.z, s.yaw or 0)
+			local near = {}
+			for _, p in s.make() do
+				-- (Its far-off stand-ins, "mid", are never drawn with the near pieces; the road's are all it has.)
+				if p.lod ~= "mid" or s.kind == "tideroad" then
+					table.insert(near, p)
+				end
+			end
+			framed(near, out, s.x, s.y - SINK, s.z, s.yaw or 0)
 			for i = n + 1, #out do
 				out[i].floorAt = Gull.sample(out[i].x, out[i].z).h
 			end
