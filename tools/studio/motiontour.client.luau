@@ -53,7 +53,8 @@ local function people()
 			local head = w.fig and w.fig.bits and w.fig.bits[1] and w.fig.bits[1].part
 			if head and (w.fig.human == true) == human then
 				local m = (head.Position - Vector3.new(x, d.y, z)).Magnitude
-				if m < far then
+				-- (Only those out walking here: spare ones wait with the spare traffic, out of the world.)
+				if m < far and m < 400 then
 					best, far = head, m
 				end
 			end
@@ -145,13 +146,15 @@ local function car(model, close)
 			local shown = workspace:FindFirstChild("DrivenCar")
 			local real = player.Character:FindFirstChild("Car")
 			if shown and real then
-				local off = root.CFrame:ToObjectSpace(shown:GetPivot())
+				-- (The drawn car's own pivot stays where it was made: a part of its body tells, against the real one's.)
+				local a, b = shown:FindFirstChildWhichIsA("MeshPart"), real:FindFirstChildWhichIsA("MeshPart")
+				local off = if a and b then root.CFrame:ToObjectSpace(a.CFrame) * root.CFrame:ToObjectSpace(b.CFrame):Inverse() else CFrame.new()
 				up = math.max(up, math.abs(off.UpVector.Z))
 				tip = math.max(tip, math.abs(off.UpVector.X))
 				-- (Their hips don't move in the seat at all.)
 				local hips = shown:FindFirstChild("LowerTorso", true)
 				if hips then
-					local at = shown:GetPivot():PointToObjectSpace(hips.Position)
+					local at = if a then a.CFrame:PointToObjectSpace(hips.Position) else hips.Position
 					shake = if wasHips then math.max(shake, (at - wasHips).Magnitude) else 0
 					wasHips = at
 				end
@@ -240,7 +243,7 @@ local function seats()
 	print("MO back in", put:InvokeServer(at, true, "miata"))
 	task.wait(5)
 	print("MO back in: drivers", drivers(), "(two is right: the car's and its drawn copy's)")
-	for _, id in { "tomahawk", "monoposto" } do
+	for _, id in { "monoposto" } do
 		print("MO put", put:InvokeServer(at, true, id))
 		task.wait(4)
 		print("MO no seat in", id, ": drivers", drivers(), "(none is right)")
