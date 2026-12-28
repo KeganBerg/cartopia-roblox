@@ -91,7 +91,7 @@ local function show(ctx: any, done: () -> ())
 			Fly.from(ctx, from, { coins = coins })
 			local target = ctx.flyTarget and ctx.flyTarget("coins")
 			if target then
-				task.delay(0.95, function()
+				task.delay(1.05, function()
 					Juice.releaseMoney()
 					Juice.sparkles(target, { count = 10 })
 					UIMotion.bump(target)

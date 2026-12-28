@@ -29,15 +29,17 @@ end
 -- ── Flights ───────────────────────────────────────────────────────────────────────────────────
 
 -- How long a flight takes, popping out and all.
-Glide.FLIGHT = 0.9
+Glide.FLIGHT = 1.05
 local POP = 0.42 -- share of the flight the pop out of the source takes
-local AWAY = 0.2 -- share of it gone when the counter starts to pull
+local AWAY = 0.12 -- share of it gone when the counter starts to pull
 
 -- Where a reward is, k (0..1) of the way through: it pops out in a little fountain and is drawn away
--- to the counter faster and faster, in one unbroken curve (it used to stop dead between the two).
+-- to the counter and eases into it, in one unbroken curve. (It used to stop dead between the two, and
+-- to speed up all the way: 68 pixels between the last frames, which reads as a jump.)
 function Glide.path(from: Vector2, pop: Vector2, to: Vector2, k: number): Vector2
 	local out = 1 - (1 - math.clamp(k / POP, 0, 1)) ^ 3
-	local pull = math.clamp((k - AWAY) / (1 - AWAY), 0, 1) ^ 2.4
+	local u = math.clamp((k - AWAY) / (1 - AWAY), 0, 1)
+	local pull = u * u * (3 - 2 * u)
 	return (from + (pop - from) * out):Lerp(to, pull)
 end
 
