@@ -47,6 +47,15 @@ return function(test)
 			assert(Translate.lookup(pt, en) ~= nil, `pt lacks {en}`)
 		end
 	end)
+	test("lang: emoji Roblox can't draw are swapped, the rest left alone", function()
+		assert(Translate.emoji("+500 🪙") == "+500 💰")
+		assert(Translate.emoji("🧽🫧 🚗 🛻 Free car") == "🧽🔵 🚗 🚙 Free car", Translate.emoji("🧽🫧 🚗 🛻 Free car"))
+		assert(Translate.emoji("🚗 🏎️ 🛹 🩹") == "🚗 🏎️ 🛹 🩹", "ones that draw stay")
+		for from, to in Translate.EMOJI do
+			assert(string.find(from, Translate.NEW_EMOJI), `{from} would never be looked for`)
+			assert(Translate.emoji(to) == to, `{from}'s stand-in doesn't draw either`)
+		end
+	end)
 	test("lang: no dots between parts of a line, in any language", function()
 		assert(Translate.nodots("⚔️ Challenger · $500") == "⚔️ Challenger   $500")
 		assert(Translate.nodots("Chapter 2/5 · ⭐ 3/9") == "Chapter 2/5   ⭐ 3/9")
