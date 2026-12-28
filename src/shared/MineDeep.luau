@@ -160,7 +160,8 @@ end
 
 local PINK = { "#7a4f6c", "#6b4460", "#875a78", "#734a66" }
 Deep.CAR = { u = 4, y = 0, v = -6, yaw = HALF_PI } -- its nose toward -u, where the cart comes in
-Deep.CAR_TOP = 7 -- the lowest beam's middle
+Deep.CAR_TOP = 9.2 -- the lowest beam's middle, clear of the car's crystals
+Deep.CAR_HALF = { 9.4, 5.6 } -- the car's room on the floor, each side of its middle: no rock in it
 Deep.CART = { s = 0, u = -34, v = 24 }
 Deep.STEP_OUT = { u = -27, y = 0, v = 9, yaw = -HALF_PI + 0.45 } -- looking at the car, the cart clear of the camera behind
 Deep.LINE_IN = { id = "in", len = 40, line = { { -62, 0, 24 }, { -22, 0, 24 } }, step = 40, things = {} }
@@ -201,11 +202,12 @@ builders.car = function()
 	for i = 0, 19 do
 		local a = i / 20 * math.pi * 2
 		local ru, rv = math.cos(a), math.sin(a)
-		if not (ru > 0.86) then
+		if not (ru > 0.86) and not (-ru * 0.6 + rv * 0.8 > 0.86) then -- (nor the way in to its door)
 			-- (Low toward the way in, so the car's seen; high behind it.)
 			local low = math.clamp(0.5 - 0.6 * (-ru * 0.6 + rv * 0.8), 0, 1)
 			local k = 13.8 + 2.4 * hash(i, 11)
-			Kit.boulder(out, Deep.CAR.u + ru * k, 0.4 + 2.4 * low, Deep.CAR.v + rv * k * 0.95, 2.1 + 2.6 * low + 1.2 * hash(i, 12), PINK[i % 4 + 1], 360 + i, true)
+			local x, z = Deep.CAR.u + ru * k, Deep.CAR.v + rv * k * 0.95
+			Kit.boulder(out, x, 0.4 + 2.4 * low, z, math.min(2.1 + 2.6 * low + 1.2 * hash(i, 12), Deep.carRoom(x, z) / 1.35), PINK[i % 4 + 1], 360 + i, true)
 		end
 	end
 	-- Her workshop, as she left it.
@@ -249,17 +251,33 @@ function Deep.beamAt(i: number, level: number): (number, number, number, number)
 end
 
 -- What the lowest ones lie on: rock heaped under their ends.
+-- How far (u, v) is from the room the car stands in (0 inside it).
+function Deep.carRoom(u: number, v: number): number
+	local H = Deep.CAR_HALF
+	return math.sqrt(math.max(0, math.abs(u - Deep.CAR.u) - H[1]) ^ 2 + math.max(0, math.abs(v - Deep.CAR.v) - H[2]) ^ 2)
+end
 function Deep.rests(order: { number }, level: { number }): Out
 	local out: Out = {}
 	for _, i in order do
 		if level[i] == 0 then
 			local u, y, v, turn = Deep.beamAt(i, 0)
 			for _, a in { -1, 1 } do
-				local d = a * (Mine.BEAMS[i].len / 2 - 3)
-				local x, z = u + math.cos(turn) * d, v - math.sin(turn) * d
+				-- (Under the end wherever there's most room beside the car, and no bigger than that room.)
+				local x, z, room = 0, 0, -math.huge
+				for back = 1, 7, 0.5 do
+					local d = a * (Mine.BEAMS[i].len / 2 - back)
+					local px, pz = u + math.cos(turn) * d, v - math.sin(turn) * d
+					local free = Deep.carRoom(px, pz)
+					if free > room and (room < 5 or back <= 3) then
+						x, z, room = px, pz, free
+					end
+				end
 				local top = y - Mine.BEAM / 2
-				Kit.boulder(out, x, top * 0.32, z, 4.6, PINK[(i + a) % 4 + 1], 380 + i * 3 + a, true)
-				box(out, "RestStone", "Block", x, top * 0.72, z, 4, top * 0.56, 3.8, Kit.shade(PINK[i % 4 + 1], 1.08), "Slate", { lod = "both", ry = i + a, solid = true })
+				local size = math.clamp(room / 6.6, 0, 1)
+				if size > 0.3 then
+					Kit.boulder(out, x, top * 0.32, z, 4.6 * size, PINK[(i + a) % 4 + 1], 380 + i * 3 + a, true)
+					box(out, "RestStone", "Block", x, top * 0.55, z, 4 * size, top * 0.9, 3.8 * size, Kit.shade(PINK[i % 4 + 1], 1.08), "Slate", { lod = "both", ry = i + a, solid = true })
+				end
 			end
 		end
 	end
@@ -356,6 +374,19 @@ function Deep.chunk(k: number): Out
 	if k == Deep.CHUNKS then
 		Deep.exit(out, rock)
 	end
+	return out
+end
+-- The dark behind the whole climb's rock (Kit.backing), there from its first stretch to its last.
+function Deep.behind(): Out
+	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for s = 0, C.len, 6 do
+		local u, y, v = Track.at(C, s)
+		for i, q in { u, y, v } do
+			lo[i], hi[i] = math.min(lo[i], q - 60), math.max(hi[i], q + 60)
+		end
+	end
+	local out: Out = {}
+	Kit.backing(out, lo, hi)
 	return out
 end
 -- The top of the climb: the air shaft's boards from inside, the daylight blazing between them.

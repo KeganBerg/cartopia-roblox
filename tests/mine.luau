@@ -310,4 +310,39 @@ return function(test)
 		end
 		assert(Land.quarryMouth(0, 0) == nil)
 	end)
+
+	test("mine: nothing on the floor stands in the car, and its way in is clear", function()
+		local Deep = require("../src/shared/MineDeep")
+		local function clear(list: { any })
+			for _, p in list do
+				if (p.n == "Boulder" or p.n == "RestStone") and p.y - p.h / 2 < 8 then
+					local room = Deep.carRoom(p.u, p.v)
+					assert(room > 0.35 * math.max(p.w, p.d), `{p.n} at {p.u}, {p.v}, {room} from the car`)
+				end
+			end
+		end
+		clear(Deep.pieces("car"))
+		for id = 1, 20 do
+			local order, level = Mine.pile(id)
+			clear(Deep.rests(order, level))
+		end
+		for i = 1, #Mine.BEAMS do
+			local _, y = Deep.beamAt(i, 0)
+			assert(y - Mine.BEAM / 2 > 8.1, "a beam through the car's top")
+		end
+	end)
+
+	test("mine: dark behind every room's rock", function()
+		local Rooms = require("../src/shared/MineRooms")
+		for _, id in Mine.LINE do
+			local n = 0
+			for _, p in if id == "climb" then require("../src/shared/MineDeep").behind() else Rooms.pieces(id) do
+				if p.n == "Backing" then
+					n += 1
+				end
+			end
+			assert(id ~= "climb" or #Rooms.pieces(id) == 0)
+			assert(n == 6, `{id} has {n} of its six dark sides`)
+		end
+	end)
 end

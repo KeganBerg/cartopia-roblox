@@ -325,7 +325,7 @@ local function shot(name, eye, look)
 	look = look or (cam.CFrame * CFrame.new(0, 0, -20)).Position
 	local parts, lights = {}, {}
 	for _, p in game.Workspace:GetDescendants() do
-		if p:IsA("BasePart") and p.Transparency < 1 and (p.CFrame.Position - eye).Magnitude < 300 then
+		if p:IsA("BasePart") and p.Transparency < 1 and ((p.CFrame.Position - eye).Magnitude < 300 or p.Name == "Backing") then
 			local q = Gui.partOf(p)
 			q.transparency = 1 - (1 - (q.transparency or 0)) * (1 - thin(p))
 			table.insert(parts, q)

@@ -361,7 +361,7 @@ builders.lamp = function()
 		post(out, "MapLeg", M.u + a * 10.8, 0, M.v + 0.3, 4, 0.9, Kit.WOOD, "Wood", { lod = "near" })
 	end
 	-- { its lamp, its name's middle }, both from the board's, the way you see it.
-	local at = { { -8.6, 4.4, -3.4 }, { 2, 2.6, 6 }, { -6.6, 0.6, -3 }, { 0.6, -1.4, 5.2 }, { -7.6, -3, -2.6 }, { 1.4, -4.8, 6 } }
+	local at = { { -8.6, 4.4, -3.4 }, { 1.2, 2.6, 6.3 }, { -6.9, 0.6, -2.4 }, { 0.4, -1.4, 5.5 }, { -7.6, -3, -2.6 }, { 1.4, -4.8, 6 } }
 	local names = { "VIOLET CUT", "STAMP MILL", "THE SUMP", "BLACKDAMP", "DEEP LINE", "WORKSHOP" }
 	for i, q in at do
 		local id = Mine.LINE[i]
@@ -758,7 +758,7 @@ end
 -- (Each room's pieces are worked out as they're asked for and not kept: they're only needed once.)
 function Rooms.pieces(id: string): Out
 	local b = builders[id]
-	return if b then b() else shared("MineDeep").pieces(id)
+	return Kit.backed(if b then b() else shared("MineDeep").pieces(id))
 end
 
 return Rooms

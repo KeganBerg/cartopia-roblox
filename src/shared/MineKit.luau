@@ -306,6 +306,34 @@ function Kit.mouth(out: Out, u: number, y: number, v: number, yaw: number, rock:
 	Kit.place(out, list, u, y, v, yaw)
 end
 
+-- Dark all round a room, outside its rock: the slabs don't meet everywhere, and through the gaps round
+-- the tunnels' mouths the sky showed (Studio, 2026-12-28).
+function Kit.backed(out: Out): Out
+	if #out == 0 then
+		return out -- (the climb: drawn a stretch at a time)
+	end
+	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, p in out do
+		local r = math.sqrt(p.w ^ 2 + p.h ^ 2 + p.d ^ 2) / 2
+		for i, q in { p.u, p.y, p.v } do
+			lo[i], hi[i] = math.min(lo[i], q - r), math.max(hi[i], q + r)
+		end
+	end
+	Kit.backing(out, lo, hi)
+	return out
+end
+function Kit.backing(out: Out, lo: { number }, hi: { number })
+	local m, s = {}, {}
+	for i = 1, 3 do
+		m[i], s[i] = (lo[i] + hi[i]) / 2, hi[i] - lo[i] + 8
+	end
+	for _, a in { -1, 1 } do
+		box(out, "Backing", "Block", m[1] + a * s[1] / 2, m[2], m[3], 2, s[2] - 2, s[3] - 2, "#040304", "SmoothPlastic", { lod = "both" })
+		box(out, "Backing", "Block", m[1], m[2] + a * s[2] / 2, m[3], s[1] + 2, 2, s[3] + 2, "#040304", "SmoothPlastic", { lod = "both" })
+		box(out, "Backing", "Block", m[1], m[2], m[3] + a * s[3] / 2, s[1] - 2, s[2] - 2, 2, "#040304", "SmoothPlastic", { lod = "both" })
+	end
+end
+
 -- A timber set across a tunnel: two posts, a cap, corner braces, iron bands. hw: from the middle to a post.
 function Kit.timber(out: Out, u: number, y: number, v: number, yaw: number, hw: number, h: number, o: Extra?)
 	local e: Extra = o or {}

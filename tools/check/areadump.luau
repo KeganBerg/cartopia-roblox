@@ -823,7 +823,14 @@ AREAS.mine = {
 		local Mine, Rooms = emu.require(RS.Shared.Mine), emu.require(RS.Shared.MineRooms)
 		local out = {}
 		for id, r in Mine.ROOMS do
-			framed(Rooms.pieces(id), out, r.x, r.y, r.z, 0)
+			-- (Not the dark all round it: nothing touches that.)
+			local list = {}
+			for _, p in Rooms.pieces(id) do
+				if p.n ~= "Backing" then
+					table.insert(list, p)
+				end
+			end
+			framed(list, out, r.x, r.y, r.z, 0)
 		end
 		local D = Mine.ROOMS.deep
 		framed(emu.require(RS.Shared.MineDeep).fork(Mine.fork(7, 3, 2)), out, D.x, D.y, D.z, 0)

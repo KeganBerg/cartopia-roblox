@@ -185,7 +185,14 @@ end
 local faded: { [BasePart]: number } = {}
 local near: { BasePart } = {}
 local looked = 0
+local wasEye: Vector3? = nil
 local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
+	-- (And of where it's about to be: at full speed a post was through the camera before it had faded.)
+	local go = if wasEye and not c.first then (eye - wasEye) / math.max(dt, 1e-3) * 0.22 else Vector3.zero
+	wasEye = eye
+	if go.Magnitude > 24 then
+		go = go.Unit * 24
+	end
 	looked -= dt
 	if looked <= 0 then
 		looked = 0.4
@@ -198,7 +205,7 @@ local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
 	end
 	local hit: { [any]: boolean } = {}
 	for _, p in near do
-		if p.Parent and Cart.blocks(p, eye, to) then
+		if p.Parent and (Cart.blocks(p, eye, to) or Cart.blocks(p, eye + go, to + go)) then
 			hit[wholes[p] or p] = true
 		end
 	end
@@ -220,6 +227,24 @@ local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
 		if not p.Parent then
 			faded[p] = nil
 		end
+	end
+end
+-- Your avatar hidden while you're in the car, as in any car of the game (server/Drive): it stood through
+-- the car's floor, its legs hanging out under it in the air (Studio, 2026-12-28).
+local unseen: { [Instance]: number } = {}
+function Cart.hide(character: Model?, hidden: boolean)
+	if hidden and character then
+		for _, d in character:GetDescendants() do
+			if (d:IsA("BasePart") or d:IsA("Decal")) and unseen[d] == nil and (d :: any).Transparency < 1 then
+				unseen[d] = (d :: any).Transparency;
+				(d :: any).Transparency = 1
+			end
+		end
+	elseif not hidden then
+		for d, was in unseen do
+			(d :: any).Transparency = was
+		end
+		table.clear(unseen)
 	end
 end
 local function unfade()
@@ -347,6 +372,7 @@ function Cart.stop()
 	end
 	if c.car then
 		c.car:Destroy()
+		Cart.hide(nil, false)
 	end
 	WORD.till = 0
 	player:SetAttribute("FullScreenUi", nil)
@@ -409,6 +435,9 @@ function Cart.start(o: Opts)
 	on = c
 	if o.car then
 		c.car = o.car()
+		if c.car then
+			Cart.hide(player.Character, true)
+		end
 	end
 	player:SetAttribute("FullScreenUi", true)
 	player:SetAttribute("MineRide", true)
@@ -636,7 +665,8 @@ function Cart.step(dt: number)
 	end
 	local car = c.car
 	if car then
-		car:PivotTo(at * CFrame.new(0, -0.35, 0))
+		-- (Its model's nose is +Z, the way's -Z.)
+		car:PivotTo(at * CFrame.new(0, -0.35, 0) * CFrame.Angles(0, math.pi, 0))
 	end
 	humanoid.PlatformStand = true
 	root.CFrame = if car then at * CFrame.new(0, 1.6, 0) else Cart.stand(at, o.seat or 1, root, humanoid)

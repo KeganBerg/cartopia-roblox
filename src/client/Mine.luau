@@ -614,7 +614,10 @@ local function event(kind: string, arg: string?)
 		SandKit.play("mine-gems", 1, 0.4)
 	elseif kind == "lamp" then
 		SandKit.play("mine-lantern", 1, 0.25)
-		Cart.say("Checkpoint", "#ffd35c", 1)
+		-- (Not the one you set off from: it came up across the gallery's own name.)
+		if r.t > 4 then
+			Cart.say("Checkpoint", "#ffd35c", 1)
+		end
 	elseif kind == "hop" then
 		SandKit.play("mine-hop", 1, 0.35)
 	elseif kind == "hot" then
