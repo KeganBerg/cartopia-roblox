@@ -861,7 +861,8 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	table.insert(out, { n = "RowCoping", s = "Block", u = du, y = SINK + mh + 0.25, v = dv, w = mw, h = 0.5, d = md, c = cap, lod = "fine" })
 	-- On its roof, by its seed.
 	local r = hash(seed, 84)
-	local ru, rv = du + (hash(seed, 85) - 0.5) * (mw - 8), dv + (hash(seed, 86) - 0.5) * (md - 8)
+	-- (Clear of the windows a taller neighbour wears down its side, shared/Facades.PROUD.)
+	local ru, rv = du + (hash(seed, 85) - 0.5) * (mw - 14), dv + (hash(seed, 86) - 0.5) * (md - 14)
 	if r < 0.4 then
 		table.insert(out, { n = "Chimney", s = "Block", u = ru, y = SINK + mh + 0.5 + 2.2, v = rv, w = 2.4, h = 4.4, d = 2.4, c = darker(hex, 0.85), m = "Brick", lod = "fine" })
 		table.insert(out, { n = "ChimneyCap", s = "Block", u = ru, y = SINK + mh + 0.5 + 4.6, v = rv, w = 2.9, h = 0.4, d = 2.9, c = "#5d5d5d", m = "Concrete", lod = "fine" })
@@ -912,7 +913,8 @@ local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 		local lo = math.max(y0, Metro.BASE)
 		if k == 1 and mh > 160 then
 			for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
+				-- (Its foot a little over the wall's, never level with it.)
+				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + 0.1 + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
 			end
 		end
 		for _, ly in ledges(m) do
