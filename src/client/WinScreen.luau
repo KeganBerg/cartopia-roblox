@@ -614,9 +614,11 @@ end
 -- right and up), for this field of view and the picture's width over its height.
 function WinScreen.frame(from: Vector3, subject: Vector3, fov: number, aspect: number, x: number, y: number): CFrame
 	local tan = math.tan(math.rad(fov) / 2)
-	local turned = CFrame.lookAt(from, subject) * CFrame.Angles(0, math.atan(x * tan * aspect), 0) * CFrame.Angles(-math.atan(y * tan), 0, 0)
-	-- (Level: turning a camera that looks down tips the horizon.)
-	return CFrame.lookAt(from, from + turned.LookVector)
+	local turned = CFrame.lookAt(Vector3.zero, subject - from) * CFrame.Angles(0, math.atan(x * tan * aspect), 0) * CFrame.Angles(-math.atan(y * tan), 0, 0)
+	-- (Level: turning a camera that looks down tips the horizon. By its direction, never a point one
+	-- stud ahead: race strips stand at x = -30000 and farther, where a place is only kept to 1/512 of a
+	-- stud, and the picture of a slow camera would slide and snap three pixels every half second.)
+	return CFrame.lookAt(Vector3.zero, turned.LookVector) + from
 end
 
 return WinScreen
