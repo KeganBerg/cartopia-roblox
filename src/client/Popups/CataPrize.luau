@@ -218,7 +218,7 @@ end
 local ITEMS = {
 	rusty = {
 		title = "🗝️ Rusty Key",
-		text = `From Old Silas. It opens an old chest in a shack hidden in the south-east woods, {Cata.SHACK_WAY}. No road goes there.`,
+		text = `From Old Silas. It opens an old chest in a shack in the south-east woods, {Cata.SHACK_WAY}. Skull lanterns lead there from the road.`,
 	},
 	bone = {
 		title = "💀 Bone Key and map",
