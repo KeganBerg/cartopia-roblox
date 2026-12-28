@@ -4,6 +4,9 @@
 --   SfOn    false : every part back on Roblox's stock materials; true : the game's surfaces again
 --   SfRate  seconds : after a 3 s wait, prints the frame rate over that long (mean, slowest 1%),
 --           the memory pictures take, and how many parts wear a surface
+--   SfSee   "i,j" : stands at Velora's crossing of its i-th and j-th streets and looks along the
+--           shopfronts to the next one (add ",down" to look at the ground instead); "" gives the
+--           camera back. Leave 1955 first.
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -65,3 +68,36 @@ player:GetAttributeChangedSignal("SfRate"):Connect(function()
 	print(string.format("SURFRATE %s: %.1f fps, slowest 1%% %.1f fps, pictures %s MB, %d parts in surfaces", if on then "on" else "off", #times / sum, 1 / times[math.max(1, math.ceil(#times * 0.99))], if ok then string.format("%.0f", mem) else "?", worn))
 end)
 print("SURFTOUR ready")
+
+local Metro = require(game:GetService("ReplicatedStorage").Shared.Metro)
+local seeing: CFrame? = nil
+player:GetAttributeChangedSignal("SfSee"):Connect(function()
+	local asked = player:GetAttribute("SfSee") or ""
+	local i, j, down = string.match(asked, "^(%d+),(%d+),?(%a*)")
+	local u, v = Metro.U_LINES[tonumber(i) or 0], Metro.V_LINES[tonumber(j) or 0]
+	local v2 = Metro.V_LINES[(tonumber(j) or 0) + 1]
+	seeing = nil
+	if not (u and v and v2) then
+		return
+	end
+	local x, z = Metro.toWorld(u + 4, v + 40)
+	local tx, tz = Metro.toWorld(u + 30, v2)
+	local eye = Vector3.new(x, Metro.Y + 7, z)
+	local to = Vector3.new(tx, Metro.Y + 9, tz)
+	if down == "down" then
+		to = eye + (to - eye).Unit * 14 - Vector3.new(0, 7, 0)
+	end
+	local character = player.Character
+	if character then
+		character:PivotTo(CFrame.new(eye - (to - eye).Unit * 10))
+	end
+	seeing = CFrame.lookAt(eye, to)
+	print("SURF see", asked, eye)
+end)
+RunService:BindToRenderStep("SfSee", 5001, function()
+	local cam = workspace.CurrentCamera
+	if seeing and cam then
+		cam.CFrame = seeing
+		cam.Focus = seeing * CFrame.new(0, 0, -20)
+	end
+end)
