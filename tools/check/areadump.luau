@@ -779,6 +779,17 @@ AREAS.mine = {
 		return out
 	end,
 }
+-- Its ride out, a stretch at a time (never drawn with the rooms: it climbs through where they lie).
+AREAS.mineclimb = {
+	pieces = function()
+		local C, Deep = emu.require(RS.Shared.Mine).ROOMS.climb, emu.require(RS.Shared.MineDeep)
+		local out = {}
+		for k = 1, Deep.CHUNKS do
+			framed(Deep.chunk(k), out, C.x, C.y, C.z, 0)
+		end
+		return out
+	end,
+}
 AREAS.minegate = {
 	pieces = function()
 		local C, Farm = emu.require(RS.Shared.Mine).CAMP, emu.require(RS.Shared.FarmProps)

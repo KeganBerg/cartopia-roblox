@@ -238,5 +238,11 @@
     "perObject": 6.7,
     "materials": 8,
     "colours": 39
+  },
+  "mineclimb": {
+    "bare": 0,
+    "perObject": 22.94,
+    "materials": 6,
+    "colours": 884
   }
 }

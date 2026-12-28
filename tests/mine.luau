@@ -77,6 +77,20 @@ return function(test)
 				check(id, list)
 			end
 		end
+		-- (The ride out, a stretch at a time; and none of it up into the land's own rock, which goes 12
+		-- studs down from its lowest ground nearby: server/Landscape.)
+		local C = Mine.ROOMS.climb
+		for k = 1, Deep.CHUNKS do
+			local list = Deep.chunk(k)
+			check(`the ride out {k}`, list)
+			for _, p in list do
+				local x, z = C.x + p.u, C.z + p.v
+				local low = math.min(Landscape.sample(x - 4, z - 4).h, Landscape.sample(x + 4, z - 4).h, Landscape.sample(x - 4, z + 4).h, Landscape.sample(x + 4, z + 4).h)
+				assert(C.y + p.y + math.min(p.w, p.h, p.d) / 2 < low - 12, `the ride out {k}: {p.n} is in the land's rock at {x},{z}`)
+			end
+		end
+		check("a split", Deep.split("L"))
+		check("the fall", Deep.fall())
 		check("the boards", Gate.pieces(false, false))
 		check("the open mouth", Gate.pieces(true, true))
 	end)
