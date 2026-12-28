@@ -29,6 +29,8 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Icons = require(script.Parent.Parent.Icons) :: any
 local ClueCard = require(script.Parent.ClueCard)
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
+local CityGps = require(script.Parent.Parent.CityGps) :: any
+local GuideMe = require(script.Parent.Parent.GuideMe)
 
 local Warp = {}
 -- Opens the "Where to?" picker (set once the HUD's button is built).
@@ -163,6 +165,7 @@ local function mapHints(): { any }
 	end)
 	return out
 end
+Warp.hints = mapHints
 
 -- Which map (shared/MapRegions) you're on, "main" when there's nowhere to go by.
 local function regionHere(): string
@@ -912,6 +915,47 @@ function Warp.start(ctx: any)
 			-- (A slow breath, so it reads as "somewhere round here".)
 			TweenService:Create(ring, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.68 }):Play()
 		end
+
+		-- GUIDE ME's way there (client/GuideMe), as Velora's map draws its own: violet with a white edge.
+		local routeLayer = Ui.new("Frame", { Name = "Route", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = area })
+		local function paintRoute()
+			routeLayer:ClearAllChildren()
+			if not GuideMe.id() then
+				return
+			end
+			-- (Only the points that show: a bend, or every so far.)
+			local pts: { Vector2 } = {}
+			local rest = CityGps.remaining()
+			for k, p in rest do
+				local px, py = Regions.point(region, p[1], p[2])
+				local v = Vector2.new(px, py / MAP_ASPECT)
+				if #pts == 0 or k == #rest or (v - pts[#pts]).Magnitude > 0.006 then
+					table.insert(pts, v)
+				end
+			end
+			for pass = 1, 2 do
+				for k = 2, #pts do
+					local a, b = pts[k - 1], pts[k]
+					local mid, d = (a + b) / 2, b - a
+					if mid.X < -0.1 or mid.X > 1.1 or mid.Y < -0.1 or mid.Y > 1 then
+						continue
+					end
+					Ui.new("Frame", {
+						Name = "Way",
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(mid.X, mid.Y * MAP_ASPECT),
+						Size = UDim2.new(d.Magnitude, 4, 0, if pass == 1 then 9 else 5),
+						Rotation = math.deg(math.atan2(d.Y, d.X)),
+						BackgroundColor3 = if pass == 1 then Ui.WHITE else CityGps.COLOR,
+						BorderSizePixel = 0,
+						ZIndex = pass,
+						Parent = routeLayer,
+					}, { Ui.round() })
+				end
+			end
+		end
+		paintRoute()
+		table.insert(conns, CityGps.changed.Event:Connect(paintRoute))
 		local questLayer = Ui.new("Frame", { Name = "Quests", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = area })
 
 		-- The farms round the Farm Loop (shared/Places.FARMS, Kegan 2026-12-18: quests name farms,
@@ -1497,6 +1541,11 @@ function Warp.start(ctx: any)
 					go(to, name)
 				end, function()
 					choose(nil)
+				end, function()
+					if open then
+						open:Destroy()
+						open = nil
+					end
 				end)
 			end
 			if legend then
@@ -2248,6 +2297,7 @@ function Warp.start(ctx: any)
 		worldMapPanel()
 	end)
 	Warp.open = pick
+	GuideMe.start(ctx.toast)
 	Warp.go = function(to: string, name: string?): boolean
 		if busy or Picking.active() then
 			return false

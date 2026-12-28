@@ -39,6 +39,7 @@ export type Hint = {
 	at: { x: number, z: number }?, -- where it really is (picks the warp nearby; never drawn)
 	r: number?, -- a circle this big to search (secrets), or nil: right there
 	region: string, -- which map it's on (shared/MapRegions)
+	y: number?, -- how high it is, where that's known (GUIDE ME goes to the way in of one underground)
 	timed: boolean?, -- against the clock: no warping there
 }
 type Get = (name: string) -> any -- the player's attribute of this name
@@ -178,6 +179,7 @@ function Hints.quests(progress: { [string]: number }): { Hint }
 			text = text,
 			x = at.x,
 			z = at.z,
+			y = at.y,
 			region = Regions.at(at.x, at.z).id,
 			timed = s ~= nil and s.timed ~= nil,
 		})
@@ -210,13 +212,13 @@ function Hints.clues(progress: { [string]: number }, get: Get): { Hint }
 			end
 			continue
 		end
-		local x, _, z = Quests.target(q, n)
+		local x, y, z = Quests.target(q, n)
 		local okWay, way = pcall(function()
 			local find = WAY_IN[q.id]
 			return if find then find(n) else nil
 		end)
 		if okWay and way then
-			x, z = way.x, way.z
+			x, y, z = way.x, nil, way.z
 			cx, cz = Quests.around(q.id, n, x, z, r)
 		end
 		local text = if step <= 0 then "The way on is somewhere in this circle." else Quests.hint(q, n) or "Look round here."
@@ -228,7 +230,7 @@ function Hints.clues(progress: { [string]: number }, get: Get): { Hint }
 				text = line(get) or text
 			end
 		end)
-		table.insert(out, { id = q.id, quest = q.id, icon = "🔍", name = q.name, text = text, x = cx, z = cz, at = { x = x, z = z }, r = r, region = Regions.at(x, z).id, timed = needs ~= nil and string.sub(needs, 1, 4) == "Leg:" })
+		table.insert(out, { id = q.id, quest = q.id, icon = "🔍", name = q.name, text = text, x = cx, z = cz, at = { x = x, z = z }, r = r, y = y, region = Regions.at(x, z).id, timed = needs ~= nil and string.sub(needs, 1, 4) == "Leg:" })
 	end
 	return out
 end

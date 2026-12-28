@@ -560,7 +560,8 @@ end
 -- Route along a way of its own (client/Taxi's fares, in either city and on the highway): `t` is
 -- { id, name, icon, x, y, z (the stop, for the beam and the maps), way = function(x, z) giving world
 -- { x, y, z } points from there, near = function(at) whether to show it there (nil: anywhere),
--- ringOnly = true for just the ring on the road, no beam or tag (it has a light of its own) }.
+-- ringOnly = true for just the ring on the road, no beam or tag (it has a light of its own),
+-- bare = true for neither (client/GuideMe's clue circles: the exact spot stays the player's to find) }.
 -- It never ends by itself: its owner sets nil (or another) when the stop is reached.
 function CityGps.setWay(t: any?): boolean
 	route()
@@ -664,7 +665,9 @@ local function step(dt: number)
 	f.Parent = workspace
 	drawLine(f)
 	drawChevrons(f, now)
-	buildBeam(f)
+	if not target.bare then
+		buildBeam(f)
+	end
 	if beamLabel then
 		-- (Not behind the HUD's top pills.)
 		local tag = beamLabel.Adornee :: BasePart?
