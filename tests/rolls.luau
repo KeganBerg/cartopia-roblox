@@ -273,6 +273,40 @@ return function(test)
 		assert(f.rolls:info(1).best.x == 1.2e9 * 2400000000, "best pull kept")
 	end)
 
+	test("rolls: only a roll rarer than their best ever counts as a best, of any kind", function()
+		local f = fake({ level = 0, stored = { [1] = { rolls = 200, total = 1 } } })
+		f.rolls:join(1)
+		local top, bests, kinds = 0, 0, {}
+		for i = 1, 150 do
+			f.rolls.last[1] = nil
+			local r = f.rolls:roll(1, "all")
+			assert(r.best == (r.x > top), `roll {i}: 1 in {r.x} after a best of {top}`)
+			if r.best then
+				top = r.x
+				bests += 1
+				kinds[r.kind] = true
+				local b = f.rolls:info(1).best
+				assert(b.model == r.model and b.x == r.x and b.kind == r.kind and b.variant == r.variant, "best kept as rolled")
+			end
+		end
+		assert(bests >= 1 and bests <= 15, `{bests} bests in 150 rolls`)
+		-- Kept between visits.
+		f.rolls:leave(1)
+		f.stored[1] = f.saved[1]
+		f.rolls:join(1)
+		assert(f.rolls:info(1).best.x == top, "best kept after leaving")
+	end)
+
+	test("rolls: a best from before auras counted takes in the rarest aura they rolled", function()
+		local rec = Rolls.clean({ best = { model = "vette", x = 2500 }, auras = { halo = 1, breeze = 4, hellfire = 1 } })
+		assert(rec.best.model == "halo" and rec.best.kind == "auras" and rec.best.x == RollOdds.tierOf("halo", "auras").x)
+		rec = Rolls.clean({ best = { model = "vette", x = 1e6, variant = "gold" }, auras = { halo = 1 } })
+		assert(rec.best.model == "vette" and rec.best.kind == "cars" and rec.best.variant == "gold")
+		rec = Rolls.clean({ best = { model = "halo", x = 10000, kind = "auras" } })
+		assert(rec.best.model == "halo", "an aura best is kept")
+		assert(Rolls.clean({ best = { model = "halo", x = 5, kind = "junk" } }).best == nil)
+	end)
+
 	test("rolls: level ups and chests give potions", function()
 		assert(table.concat(RollOdds.levelPotions(9, 10), ",") == "super,miracle")
 		assert(table.concat(RollOdds.levelPotions(10, 14), ",") == "")
