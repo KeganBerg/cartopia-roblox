@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Tex = require(Shared:WaitForChild("AuraTextures")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
@@ -191,11 +192,12 @@ function Kit.builder(folder: Instance, origin: CFrame, low: boolean, rest: () ->
 			t.TextScaled = true
 			t.Font = Enum.Font.LuckiestGuy
 			local pad = Instance.new("UIPadding")
-			pad.PaddingTop, pad.PaddingBottom = UDim.new(0.14, 0), UDim.new(0.1, 0)
+			pad.PaddingTop, pad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
 			pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
 			pad.Parent = t
 			t.Parent = g
 			g.Parent = p
+			SignText.centre(t)
 		end,
 		puff = function(key: string, cf: CFrame, w: number, h: number, color: Color3, t: number): Picture
 			local p = part("Block", Vector3.one * 0.2, cf, "#000000", "plastic", 1)
