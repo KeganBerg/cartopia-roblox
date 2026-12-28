@@ -739,7 +739,7 @@ function Roll.open(ctx: any): Instance
 			local c = RollOdds.chancesAll(info.luck.total)[kind]
 			for id, l in nowLabels do
 				l.Text = chanceShort(c[id].car)
-			nowPercents[id].Text = percent(c[id].car)
+				nowPercents[id].Text = percent(c[id].car)
 			end
 		end
 	end
