@@ -99,7 +99,27 @@ window.frame = (n) => {
   const cx = WINR[0] + WINR[2] / 2 - innerWidth / 2, cy = WINR[1] + WINR[3] / 2 - innerHeight / 2
   const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan(cx / foc))
   cam.quaternion.premultiply(q); cam.rotateX(Math.atan(cy / foc)); cam.rotateZ(f.tilt)
+  if (window.AUDITING) return
   renderer.render(scene, cam)
+}
+// How the car sits in a frame: how much of the picture it fills, how much of it the edges cut off,
+// how much of it something stands in front of, where its middle is, and which way it moves.
+const AW = 192, AH = Math.round(192 * WINR[3] / WINR[2]), rt = new T.WebGLRenderTarget(AW * 2, AH * 2), px = new Uint8Array(AW * AH * 16)
+const white = new T.MeshBasicMaterial({ color: '#fff', fog: false, toneMapped: false, side: T.DoubleSide }), black = new T.MeshBasicMaterial({ color: '#000', fog: false, side: T.DoubleSide })
+window.audit = (n) => {
+  window.AUDITING = true; window.frame(n); window.AUDITING = false
+  const f = S.frames[n], bg = scene.background, fog = scene.fog
+  cam.fov = 2 * Math.atan(2 * Math.tan(f.fov * Math.PI / 360)) * 180 / Math.PI; cam.aspect = AW / AH; cam.up.set(0, 1, 0); cam.lookAt(V(f.aim)); cam.rotateZ(f.tilt); cam.updateProjectionMatrix()
+  const shown = scene.children.map((c) => c.visible)
+  const only = (car) => scene.children.forEach((c, i) => { c.visible = shown[i] && !c.isSprite && !c.isLine && c !== window.DOME && (c === carRoot) === car })
+  const read = () => { renderer.readRenderTargetPixels(rt, 0, 0, AW * 2, AH * 2, px); let all = 0, inn = 0, sx = 0, sy = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let y = 0; y < AH * 2; y++) for (let x = 0; x < AW * 2; x++) if (px[(y * AW * 2 + x) * 4] > 128) { all++; if (x >= AW / 2 && x < AW * 1.5 && y >= AH / 2 && y < AH * 1.5) { inn++; sx += x; sy += y } x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) } return { all, inn, x: sx / inn / AW - 0.5, y: sy / inn / AH - 0.5, w: (x1 - x0) / AW, h: (y1 - y0) / AH } }
+  scene.background = new T.Color('#000'); scene.fog = null; renderer.setRenderTarget(rt); renderer.shadowMap.enabled = false
+  scene.overrideMaterial = white; only(true); renderer.render(scene, cam); const whole = read()
+  scene.overrideMaterial = black; only(false); renderer.render(scene, cam); renderer.autoClear = false; scene.background = null; scene.overrideMaterial = white; only(true); renderer.render(scene, cam); const seen = read()
+  renderer.autoClear = true; scene.overrideMaterial = null; scene.background = bg; scene.fog = fog; renderer.setRenderTarget(null); renderer.shadowMap.enabled = true
+  scene.children.forEach((c, i) => { c.visible = shown[i] })
+  const a = V(f.p).project(cam), b = V(f.p).add(V(f.v).multiplyScalar(0.05)).project(cam), c = V(f.p).add(V(f.z).multiplyScalar(8)).project(cam)
+  return { n, area: whole.inn / (AW * AH), cut: 1 - whole.inn / Math.max(1, whole.all), hid: 1 - seen.inn / Math.max(1, whole.inn), x: whole.x, y: whole.y, w: whole.w, h: whole.h, go: b.x - a.x, nose: c.x - a.x, slip: f.slip, tilt: f.tilt, shot: f.shot }
 }
 window.DONE = true
 </script></body></html>`
@@ -113,6 +133,15 @@ const tab = await browser.newPage({ viewport: { width: W, height: H }, deviceSca
 tab.on('pageerror', (e) => console.error(String(e))); tab.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && console.error(m.text()))
 await tab.goto(`http://127.0.0.1:${server.address().port}/scene.html`)
 await tab.waitForFunction('window.DONE === true', null, { timeout: 300000 })
+if (process.env.AUDIT) {
+  // AUDIT=1: numbers instead of pictures, one line a frame, then a line a shot.
+  const rows = []
+  for (let n = +from; n < Math.min(S.frames.length, +to); n += +every) rows.push(await tab.evaluate((k) => window.audit(k), n))
+  writeFileSync(join(out, 'audit.json'), JSON.stringify(rows))
+  const pc = (x) => String(Math.round(x * 100)).padStart(3)
+  for (const k of new Set(rows.map((r) => r.shot))) { const q = rows.filter((r) => r.shot === k); const mean = (g) => q.reduce((a, r) => a + g(r), 0) / q.length; const mx = (g) => Math.max(...q.map(g)); console.log(`shot ${k} at ${(q[0].n / 60).toFixed(1)}s for ${(q.length * +every / 60).toFixed(1)}s | fills ${pc(mean((r) => r.area))}% (${pc(Math.min(...q.map((r) => r.area)))}-${pc(mx((r) => r.area))}) | wide ${pc(mean((r) => r.w))}% | cut off ${pc(mean((r) => r.cut))}% (most ${pc(mx((r) => r.cut))}) | hidden ${pc(mean((r) => r.hid))}% (most ${pc(mx((r) => r.hid))}) | off middle ${pc(mean((r) => r.x))} ${pc(mean((r) => r.y))} | goes ${q.map((r) => r.go > 0.004 ? '>' : r.go < -0.004 ? '<' : '.').join('')} | tilt ${mx((r) => Math.abs(r.tilt)).toFixed(2)}`) }
+  await browser.close(); server.close(); process.exit(0)
+}
 const t0 = Date.now(); let count = 0
 for (let n = +from; n < Math.min(S.frames.length, +to); n += +every) {
   await tab.evaluate((k) => window.frame(k), n)

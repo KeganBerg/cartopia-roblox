@@ -632,6 +632,7 @@ export type Shot = {
 	lead: number?,
 	fov: number,
 	fov2: number?,
+	hold: number?, -- its zoom follows the car, so the picture stays this many studs tall round it
 	shake: number?,
 	tilt: number?,
 	tilt2: number?,
@@ -763,7 +764,13 @@ local function film(d: Drive, shots: { Shot }, frames: { Frame }, views: { View 
 			if swing ~= 0 then
 				aim2 = pos + spun(aim - pos, UP, swing)
 			end
-			table.insert(views, { p = pos, a = (aim2 or aim) + wob, fov = q.fov + ((q.fov2 or q.fov) - q.fov) * e, tilt = (q.tilt or 0) + ((q.tilt2 or q.tilt or 0) - (q.tilt or 0)) * e + lean + noise(tt * 2.1, 17) * 0.006 * sh })
+			local fov = q.fov + ((q.fov2 or q.fov) - q.fov) * e
+			if q.hold then
+				-- (Never wider than `fov`, nor longer than a lens anyone could hold still.)
+				local size = q.hold / math.max(1, vector.magnitude(f.p - pos))
+				fov = math.clamp(math.deg(math.atan(size / 2)) * 2, 3.5, fov)
+			end
+			table.insert(views, { p = pos, a = (aim2 or aim) + wob, fov = fov, tilt = (q.tilt or 0) + ((q.tilt2 or q.tilt or 0) - (q.tilt or 0)) * e + lean + noise(tt * 2.1, 17) * 0.006 * sh })
 			table.insert(which, i)
 			if k % 8 == 0 then
 				rest()
