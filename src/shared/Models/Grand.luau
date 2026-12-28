@@ -20,6 +20,8 @@ local KEEP: { [string]: boolean } = {
 	academy = true, school = true, highschool = true, university = true,
 	helipad = true, minigolf = true, pool = true, waterpark = true, junkyard = true, busdepot = true,
 	parkade = true, cinema = true, racefab = true,
+	-- The late game's landmarks (tools/townbuildings): a dome or a wave of a roof, not a shop front.
+	grandhotel = true, aquarium = true, planetarium = true, symphony = true,
 }
 
 -- Decorations that merge (merge.ts MERGING_DECOR): laid out again at true size (Grand.tiles).

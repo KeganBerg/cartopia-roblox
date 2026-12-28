@@ -10,6 +10,11 @@
 --   warp       the Warp menu scrolled to its small map
 -- SIZE=844x390 lays the screens out at a phone's size. AT=x,z puts you there (default the hub).
 -- QUESTS="museum=4,cove=2" sets their Side Quest progress (secrets under way show search circles).
+-- FOUND=meridian,seaport sets the places and secrets they've found (default Velora and Highvale).
+-- PICK=cata1 taps that quest's or clue's badge (or place's disc): writes "pick", its card up; it
+-- opens on the land it's on (AT, or REGION=desert). ONLY=1 stops after that one.
+-- GUIDE=1 with it presses the card's GUIDE ME and opens the map again: the way there drawn on it, and
+-- the card's STOP GUIDE.
 -- FACE=dx,dz turns the camera that way (default north, 0,-1).
 -- Set src/shared/WorldMapArt.luau's ids to non-zero first to see the baked picture (build/worldmap).
 
@@ -97,7 +102,13 @@ if process.env.AT then
 	atX, atZ = tonumber(x), tonumber(z)
 end
 hrp.CFrame = CFrame.new(atX, 3, atZ)
-player:SetAttribute("FoundPlaces", "[\"meridian\",\"highvale\"]")
+do
+	local ids = {}
+	for id in string.gmatch(process.env.FOUND or "meridian,highvale", "[%w_]+") do
+		table.insert(ids, `"{id}"`)
+	end
+	player:SetAttribute("FoundPlaces", `[{table.concat(ids, ",")}]`)
+end
 if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
 
 local remotes = Instance.new("Folder")
@@ -129,7 +140,10 @@ do
 	pcall(function()
 		cam0.ViewportSize = roblox.Vector2.new(W, H)
 	end)
-	-- FACE=dx,dz: the way the camera looks (the compass and your dot's point follow it).
+	-- FOUND=meridian,seaport sets the places and secrets they've found (default Velora and Highvale).
+-- PICK=cata1 taps that quest's or clue's badge (or place's disc): writes "pick", its card up; it
+-- opens on the land it's on (AT, or REGION=desert). ONLY=1 stops after that one.
+-- FACE=dx,dz: the way the camera looks (the compass and your dot's point follow it).
 	local fx, fz = string.match(process.env.FACE or "0,-1", "(-?[%d.]+),(-?[%d.]+)")
 	local V3 = roblox.Vector3
 	-- (Built from its axes: Lune's CFrame.lookAt looks backwards when the target is straight along z.)
@@ -180,12 +194,52 @@ local function count(map)
 	print(`pins {pins}, names shown {labels}, quest dots {quests}, grouped badges {groups}`)
 end
 
-Warp.map()
-Emu.resumeWaits()
 local function card()
 	local panel = root:FindFirstChild("WorldMap", true)
 	return panel and panel:FindFirstChild("WorldMap", true), panel
 end
+if process.env.PICK then
+	local id = process.env.PICK
+	Warp.map({ region = process.env.REGION, zoom = 1 })
+	Emu.resumeWaits()
+	local c, panel = card()
+	local b = c:FindFirstChild("Quest" .. id, true) or c:FindFirstChild("Farm" .. id, true) or c:FindFirstChild("Pin" .. id, true)
+	if not b then
+		-- (Sharing a badge: all the way in, each has its own.)
+		local plus = c:FindFirstChild("ZoomIn", true)
+		for _ = 1, 4 do
+			signalFor(plus, "Activated"):Fire()
+		end
+		b = c:FindFirstChild("Quest" .. id, true)
+	end
+	print("tapped:", b and b.Name)
+	if b then
+		signalFor(b, "Activated"):Fire()
+	end
+	Emu.resumeWaits()
+	local guide = process.env.GUIDE and c:FindFirstChild("Guide", true)
+	guide = guide and (guide:IsA("TextButton") and guide or guide:FindFirstChildWhichIsA("TextButton", true))
+	if guide then
+		signalFor(guide, "Activated"):Fire()
+		Emu.resumeWaits()
+		Warp.map({ region = process.env.REGION, zoom = 1 })
+		Emu.resumeWaits()
+		c, panel = card()
+		b = c:FindFirstChild("Quest" .. id, true) or c:FindFirstChild("Farm" .. id, true) or c:FindFirstChild("Pin" .. id, true)
+		if b then
+			signalFor(b, "Activated"):Fire()
+			Emu.resumeWaits()
+		end
+	end
+	count(c)
+	dump("pick")
+	panel:Destroy()
+	if process.env.ONLY then
+		return
+	end
+end
+Warp.map({ region = process.env.REGION, zoom = 1 })
+Emu.resumeWaits()
 local c, panel = card()
 print("map open:", c ~= nil)
 if c then
@@ -199,7 +253,7 @@ if c then
 	count(c)
 	dump("zoomcentre")
 	-- Zoomed in on a place (ZOOM_AT, default Velora).
-	local pin = c:FindFirstChild("Pin" .. (process.env.ZOOM_AT or "meridian"), true)
+	local pin = c:FindFirstChild("Pin" .. (process.env.ZOOM_AT or "meridian"), true) or c:FindFirstChildWhichIsA("TextButton", true)
 	local sx, sy = pin.Position.X.Scale, pin.Position.Y.Scale
 	panel:Destroy()
 	Warp.map({ sx = sx, sy = sy, zoom = tonumber(process.env.ZOOM or "2.4") })

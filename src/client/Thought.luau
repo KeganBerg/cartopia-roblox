@@ -34,6 +34,8 @@ Thought.SHOP = {
 	hospital = { "🏥", "visiting a friend in hospital" }, helipad = { "🚁", "booking a helicopter tour" },
 	academy = { "🚗", "off to a driving lesson" }, school = { "🎒", "picking the kids up from school" }, highschool = { "🏈", "going to the big game" },
 	university = { "🎓", "heading to a lecture" },
+	grandhotel = { "🛎️", "checking in" }, aquarium = { "🐠", "off to see the fish" }, planetarium = { "🪐", "here for the star show" },
+	symphony = { "🎻", "off to a concert" }, spacecenter = { "🚀", "hoping to see a launch" },
 	muffler = { "💨", "getting a louder exhaust" }, brakes = { "🛑", "getting the brakes checked" }, wraps = { "🎞️", "picking a car wrap" },
 	dynolab = { "📈", "watching a dyno run" }, engines = { "🔩", "ordering an engine rebuild" }, racefab = { "🏎️", "touring the race shop" },
 	laundry = { "🧺", "doing the laundry" }, vet = { "🐾", "taking the dog to the vet" }, postoffice = { "📮", "mailing a parcel" },

@@ -72,6 +72,9 @@ jobs:
       - name: Add the taxi and courier rank 7 paint skins (Roblox only, tools/jobskins)
         run: node tools/jobskins/apply.mjs web
 
+      - name: Add the late game's landmark buildings (Roblox only, tools/townbuildings)
+        run: node tools/townbuildings/apply.mjs web
+
       - name: Convert the web game to Luau and record golden data from it
         run: |
           npm ci --prefix web

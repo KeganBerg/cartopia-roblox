@@ -80,19 +80,16 @@ local light = Ui.tabs(sheet, TABS, "shop", function() end, { position = UDim2.fr
 local UIMotion = emu.require(client.UIMotion)
 local function press(face)
 	local B = UIMotion.Button
+	local shade = UIMotion.light(face, "PressShade", Color3.new(0, 0, 0))
+	if shade then
+		shade.BackgroundTransparency = B.shade
+	end
 	if face.Name == "Face" and face.Position.Y.Offset < 0 then
 		-- A raised face presses straight down onto its base.
 		face.Position = UDim2.new(face.Position.X.Scale, face.Position.X.Offset, 0, 0)
 		return
 	end
 	face.Position += UDim2.fromOffset(0, B.pressDown)
-	local s = face:FindFirstChild("UIMotionScale") or Instance.new("UIScale")
-	s.Name = "UIMotionScale"
-	s.Scale = B.pressScale
-	s.Parent = face
-	if UIMotion.pressed then
-		UIMotion.pressed(face, true)
-	end
 end
 -- Hold one tab down in each row.
 press(dark:FindFirstChild("shop").Face)

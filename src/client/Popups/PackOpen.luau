@@ -366,8 +366,10 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			local bottom = if #chips > 0 then chipH + 18 else 14
 			local name = c.label
 			-- (Too long at a readable size: two lines, the same size on every card of the row.)
-			local size = fitSize(name, if small then 26 else 36, if small then 24 else 28, c.w - 24)
-			local two = Ui.textWidth(name, size) > c.w - 24
+			-- (The Lucky Roll's one card keeps a wider margin: GOLD LIBERTY BRAWLER ran edge to edge.)
+			local room = c.w - (if #items == 1 then 48 else 24)
+			local size = fitSize(name, if small then 26 else 36, if small then 24 elseif #items == 1 then 24 else 28, room)
+			local two = Ui.textWidth(name, size) > room
 			if two then
 				size = if small then 22 else 28
 			end
@@ -376,7 +378,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			if small then
 				size = smallName
 			end
-			outlined(face, name, size, { Name = "Name", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -bottom), Size = UDim2.fromOffset(c.w - 20, if two or small then size * 2 + 6 else size + 8), TextWrapped = two or small, TextYAlignment = if small then Enum.TextYAlignment.Bottom else nil })
+			outlined(face, name, size, { Name = "Name", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -bottom), Size = UDim2.fromOffset(if two and #items == 1 then room + 4 else c.w - 20, if two or small then size * 2 + 6 else size + 8), TextWrapped = two or small, TextYAlignment = if small then Enum.TextYAlignment.Bottom else nil })
 			if #chips > 0 then
 				local chipRow = Ui.new("Frame", { Name = "Chips", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -10), Size = UDim2.fromOffset(c.w - 12, chipH), BackgroundTransparency = 1, ZIndex = 6, Parent = face }, {
 					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) }),

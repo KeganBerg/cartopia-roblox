@@ -117,6 +117,8 @@ local fx, fz = Metro.toWorld(au - 30, av + 100)
 -- (Turned by angle: the emulator's CFrame.lookAt flips some headings.)
 hrp.CFrame = CFrame.new(x, Metro.Y + 3, z) * CFrame.Angles(0, math.atan2(-(fx - x), -(fz - z)), 0)
 player:SetAttribute("Driving", true)
+player:SetAttribute("CoverLifted", true) -- (the loading cover is gone: client/Picking)
+player:SetAttribute("FoundPlaces", "[\"meridian\",\"museum\",\"sewer\"]")
 if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
 
 local cam = game.Workspace.CurrentCamera or Instance.new("Camera")
@@ -150,6 +152,16 @@ dump("mini")
 CM.toggle()
 CM.update()
 dump("full")
+-- (A clue's card: the first 🔍 tapped, or CLUE=museum's.)
+do
+	local ring = root:FindFirstChild("Search" .. (process.env.CLUE or "museum"), true)
+	local badge = ring and ring:FindFirstChild("Clue")
+	if badge then
+		signalFor(badge, "Activated"):Fire()
+		Emu.resumeWaits()
+		dump("clue")
+	end
+end
 do
 	local lv = hrp.CFrame.LookVector
 	local M = emu.require(RS.Shared.CityMap)

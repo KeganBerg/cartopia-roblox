@@ -24,6 +24,8 @@ local RescueLot = require(script.Parent.RescueLot)
 local BarnFinds = require(script.Parent.BarnFinds) :: any
 local BarnRules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BarnFinds")) :: any
 local TownCamera = require(script.Parent.TownCamera)
+local Motion = require(script.Parent.Motion)
+local TapCue = require(script.Parent.TapCue)
 local Sfx = require(script.Parent.Sounds.Sfx)
 
 local Rescue = {}
@@ -1362,9 +1364,14 @@ local function searchScreen(ctx: any, q: any, root: Instance, rerender: () -> ()
 	if not canHome then
 		dim(homeF)
 	elseif left == 0 then
-		-- Every spot checked: Tow home bobs (the web's .rs-home.ready).
+		-- Every spot checked: Tow home bounces (the web's .rs-home.ready). In the tutorial, its own cue does it.
 		home:SetAttribute("Tut", "rs-home-ready")
-		TweenService:Create(home, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = home.Position + UDim2.fromOffset(0, 3) }):Play()
+		if (s.tutorial or 99) >= 99 then
+			local bounce = TapCue.bouncer()
+			Motion.loop(home, function()
+				bounce(home, os.clock())
+			end)
+		end
 	end
 end
 

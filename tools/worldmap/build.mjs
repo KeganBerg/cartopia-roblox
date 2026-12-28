@@ -12,11 +12,13 @@
 //   node tools/worldmap/build.mjs --preview <out.png>   (also writes a copy there)
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { REGIONS, draw } from './regions.mjs'
+import { sample } from './sample.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -49,7 +51,14 @@ const TH = Math.round(TW / ASPECT)
 const DW = TW * COLS
 const DH = TH * ROWS
 
-const dump = JSON.parse(execFileSync('luau', [join(HERE, 'dump.luau'), '-a', String(DW), String(DH), String(EXT_X), String(CX)], { cwd: ROOT, maxBuffer: 1 << 30 }).toString())
+// (Sampling is most of the work: the plot picker's map and the lands' are drawn alongside.)
+const plots = PLOTS ? null : new Promise((done, fail) => {
+  const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--plots'], { stdio: 'inherit' })
+  run.on('error', fail)
+  run.on('exit', (code) => (code === 0 ? done() : fail(new Error(`--plots: exit ${code}`))))
+})
+const lands = PLOTS ? null : Promise.all(REGIONS.map(async (id) => ({ id, png: await draw(id) })))
+const dump = JSON.parse(await sample('dump.luau', [String(DW), String(DH), String(EXT_X), String(CX)]))
 
 // ---- The ground ------------------------------------------------------------------------------
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
@@ -415,13 +424,18 @@ if (PLOTS) {
   console.log(`plot map ${W}x${H}, town ${Math.round(T * k)}px${idOf(pl[0].name) ? ', uploaded' : ', not uploaded yet'}`)
   process.exit(0)
 }
-// The plot picker's map (this same script, --plots).
-execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--plots'], { stdio: 'inherit' })
 
 const hash = hashOf(png)
 writeFileSync(join(OUT, 'map.png'), png)
 const name = `map-${hash}`
 const list = [{ key: 'map', name, file: 'map.png' }]
+// The plot picker's map (this same script, --plots), and the lands past the edges (./regions.mjs).
+await plots
+for (const { id, png: land } of await lands) {
+  writeFileSync(join(OUT, `${id}.png`), land)
+  list.push({ key: id, name: `${id}-${hashOf(land)}`, file: `${id}.png` })
+}
+
 // The tiles, left to right then top to bottom, each with its rim (copied out at the map's edges).
 const rimmed = await sharp(big).extend({ top: BLEED, bottom: BLEED, left: BLEED, right: BLEED, extendWith: 'copy' }).png().toBuffer()
 const tileNames = []
@@ -458,7 +472,8 @@ writeFileSync(
     '',
     '-- tiles: the same map in cols x rows pieces (tileW x tileH, each with a bleed-pixel rim to cut off),',
     '-- for the big map zoomed in; 0 until uploaded (the one picture stands in).',
-    `return { id = ${id}, width = ${W}, height = ${H}, tiles = { ${tiles.join(', ')} }, cols = ${COLS}, rows = ${ROWS}, tileW = ${TW + BLEED * 2}, tileH = ${TH + BLEED * 2}, bleed = ${BLEED} }`,
+    '-- regions: the lands past the edges, a picture each (shared/MapRegions, tools/worldmap/regions.mjs).',
+    `return { id = ${id}, width = ${W}, height = ${H}, tiles = { ${tiles.join(', ')} }, cols = ${COLS}, rows = ${ROWS}, tileW = ${TW + BLEED * 2}, tileH = ${TH + BLEED * 2}, bleed = ${BLEED}, regions = { ${REGIONS.map((id) => `${id} = ${idOf(list.find((l) => l.key === id).name)}`).join(', ')} } }`,
     '',
   ].join('\n'),
 )
