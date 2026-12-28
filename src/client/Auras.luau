@@ -53,8 +53,9 @@ export type Emit = {
 	behind: boolean?, -- drawn behind what is level with it (the name over the head)
 }
 -- A glowing ring (y from the root, radius) as two curved beams. tilt: degrees off flat; spin:
--- turns a second (a tilted ring spinning wobbles like a gyroscope).
-export type Ring = { y: number, r: number, width: number, colors: { string }, tilt: number?, spin: number? }
+-- turns a second (a tilted ring spinning wobbles like a gyroscope). tex: a picture of its own in place
+-- of the ribbon of light, as wide as `width`; speed: how fast it runs round (pictures a second).
+export type Ring = { y: number, r: number, width: number, colors: { string }, tilt: number?, spin: number?, tex: string?, speed: number? }
 -- Sparks circling the body: n of them, radius r at height y, `speed` turns a second, their path
 -- tilted `tilt` degrees; each throws `emit` (a comet's head and tail).
 -- start: how far round (turns) the first one sets off. lamp: a picture of its own at its head, one
@@ -1333,6 +1334,30 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 80, width = 1.1, colors = { "#fff3d0", "#ffb84d", "#2fd6c8" } } },
 		trail = { width = 4.2, life = 1.5, colors = { "#ffb84d", "#fff3d0", "#2fd6c8" } },
 	},
+	-- Fathom's (shared/Fathom): Lantern Tide. Two shoals of little lantern fish circling you through a
+	-- slow rise of bubbles, the lamps they carry warm on the deep blue; a lantern's light at your feet.
+	lanterntide = {
+		colors = { "#fff0c9", "#ffb23a", "#128a9c" },
+		blurb = "Lantern Tide: little glowing fish circling you through rising bubbles, their lanterns lit",
+		icon = "lanternfishone",
+		emit = {
+			-- Bubbles, big slow ones and strings of small.
+			{ at = V(0, FEET + 0.3, 0), tex = BUBBLE, rate = 5, life = { 2.2, 3 }, speed = { 0.8, 1.6 }, spread = 42, size = { 0.3, 0.42 }, accel = V(0, 0.9, 0), light = 0.35, colors = { "#eafffc", "#9fe9ff" } },
+			{ at = V(0, FEET + 0.3, 0), tex = BUBBLE, rate = 11, life = { 1.4, 2.2 }, speed = { 1.2, 2.4 }, spread = 28, size = { 0.13, 0.17 }, accel = V(0, 1.4, 0), light = 0.5, colors = { "#ffffff", "#9fe9ff" } },
+			-- What drifts in deep water, catching the lamps.
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 5, life = { 1.1, 1.7 }, speed = { 0.15, 0.5 }, spread = 180, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, light = 1, colors = { "#fff0c9", "#7ff5ea" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 1.5, life = { 1.8, 2.2 }, speed = { 0, 0 }, size = { 5, 5.6 }, light = 0.2, colors = { "#2fb6c6" }, locked = true },
+			disc({ "#ffb23a" }, 9, 0.45),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.9, width = 0.3, colors = { "#7ff5ea", "#128a9c" }, spin = 0.2 },
+			-- The shoals, one over the other, each the other's way round (over on its back it swims back).
+			{ y = 0.75, r = 2.8, width = 1.5, colors = { "#ffffff", "#ffffff" }, tilt = 13, spin = 0.06, tex = "lanternfish", speed = 0.24 },
+			{ y = -1.15, r = 2.45, width = 1.25, colors = { "#ffffff", "#ffffff" }, tilt = 194, spin = 0.05, tex = "lanternfish", speed = 0.3 },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.3, colors = { "#fff0c9", "#ffb23a", "#128a9c" } } },
+		trail = { width = 4.2, life = 1.5, colors = { "#fff0c9", "#ffb23a", "#128a9c" } },
+	},
 	-- Grimsworth Manor's (the secret garage under the hill): Poltergeist. Candles floating round you
 	-- on their own, their little flames bobbing; a violet haunting mist curling up off you; debris
 	-- tossed round on crossing, tilted paths; a cold ring of ghost light at your feet that flickers.
@@ -1759,6 +1784,7 @@ local FLOORS: { [string]: string } = {
 	toxic = "ringwave",
 	tidecaller = "ringwave",
 	undertow = "ringwave",
+	lanterntide = "ringwave",
 	deepglow = "ringwave",
 	thunder = "ringbolt",
 	ev_storm = "ringbolt",
@@ -2121,7 +2147,8 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 			end
 			b.CurveSize0, b.CurveSize1 = if half == 0 then k else -k, if half == 0 then -k else k
 			-- (The picture's bright thread is a tenth of its width; the rest is glow.)
-			local w = if dress(b, "ribbon", if (ring.spin or 0) < 0 then -0.35 else 0.35, 1) then ring.width * 3 + 0.5 else ring.width
+			local worn = dress(b, ring.tex or "ribbon", (ring.speed or 0.35) * (if (ring.spin or 0) < 0 then -1 else 1), 1)
+			local w = if ring.tex then (if worn then ring.width else 0.12) elseif worn then ring.width * 3 + 0.5 else ring.width
 			b.Width0, b.Width1 = w, w
 			b.Segments = 24
 			b.FaceCamera = true

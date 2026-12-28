@@ -173,6 +173,17 @@ for _, list in { require("../../src/shared/FathomTown").spots(), require("../../
 	end
 end
 
+-- (Where it comes up on Mango Key, and the old tunnel's flood doors.)
+for _, sp in require("../../src/shared/FathomExit").all() do
+	local made = sp.make()
+	walk(made, `Fathom {sp.kind}`, 0)
+	faceCheck(made, `Fathom {sp.kind}`)
+end
+for n = 1, 3 do
+	local made = require("../../src/shared/FathomEscape").frame(n, n == 3)
+	walk(made, "Fathom flood door", 0)
+	faceCheck(made, "Fathom flood door")
+end
 -- Blackgull Prison and the rooms under it (shared/PrisonPlaces, PrisonDeep).
 for _, sp in require("../../src/shared/PrisonPlaces").spots() do
 	local made = sp.make()

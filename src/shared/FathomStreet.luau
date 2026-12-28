@@ -177,7 +177,12 @@ function Street.step(run: Run, dt: number, car: Car?): (string?, number?)
 				what, which = lost, k
 			elseif car then
 				s.wide += (1 - s.wide) * math.min(1, dt * 2)
-				toward(s.at, car.a - car.fa * Street.TRAIL, REST, car.b - car.fb * Street.TRAIL, (Street.SLOW + 6) * dt)
+				local ta, tb = car.a - car.fa * Street.TRAIL, car.b - car.fb * Street.TRAIL
+				if math.abs(car.a) > 19 and car.b > TOP then
+					-- (In an alley they tuck in past the car, whichever way it's nosed in.)
+					ta, tb = car.a + (if car.a > 0 then 1 else -1) * 9, car.b
+				end
+				toward(s.at, ta, REST, tb, (Street.SLOW + 6) * dt)
 				if (s.at.a - q.a) ^ 2 + (s.at.b - q.b) ^ 2 < Street.LIGHT ^ 2 then
 					s.mode, run.led = "in", nil
 				end

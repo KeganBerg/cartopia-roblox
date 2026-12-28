@@ -269,6 +269,15 @@ if shared("Past").OPEN then
 		end
 	end
 end
+-- (And Fathom, on the sea floor, once that is: shared/Fathom.)
+if shared("Fathom").OPEN then
+	for i, p in ExplorerBook.PAGES do
+		if p.id == "secret:cometvault" then
+			table.insert(ExplorerBook.PAGES, i + 1, secret("fathom", "Fathom", "🐠", "Dockers hear dance music coming up through the Seaport's harbour floor"))
+			break
+		end
+	end
+end
 -- (Blackgull Prison, once it's open: shared/Blackgull.)
 if shared("Blackgull").OPEN then
 	for i, p in ExplorerBook.PAGES do

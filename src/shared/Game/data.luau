@@ -3604,6 +3604,22 @@ ____exports.CARS = {
         colors = {"#148a5f", "#14342b", "#e8d9a8"}
     },
     {
+        id = "maelstrom",
+        name = "Maelstrom",
+        body = "maelstrom",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 160,
+        grip = 132,
+        weight = 18,
+        skill = "nitro",
+        likes = {"glasstower", "club", "waterpark"},
+        colors = {"#1450a8", "#0c2347", "#e8d9a8"}
+    },
+    {
         id = "contraband",
         name = "Contraband",
         body = "contraband",

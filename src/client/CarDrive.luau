@@ -69,7 +69,7 @@ CarDrive.derbyScale = 1
 CarDrive.pull = 0
 -- What the car's driving through, when it isn't air (client/Fathom, under the sea): every car the
 -- same top speed and pull while it's set, boost still on top.
-CarDrive.medium = nil :: { top: number, accel: number }?
+CarDrive.medium = nil :: { top: number, accel: number, steady: boolean? }? -- (steady: no drifting)
 
 local player = Players.LocalPlayer
 
@@ -480,7 +480,7 @@ local function physicsStep(dt: number)
 		yaw = wrap(yaw + hooks.ground(dt, -move.Z, move.X, state.speed))
 	end
 	-- Drifting: the nose swings round harder and the car slides along behind it.
-	yaw, state.speed = Drift.step(drift, dt, before, yaw, state.speed, move.X, driftHeld() and humanoid.FloorMaterial ~= Enum.Material.Air, grip)
+	yaw, state.speed = Drift.step(drift, dt, before, yaw, state.speed, move.X, driftHeld() and not (CarDrive.medium and CarDrive.medium.steady) and humanoid.FloorMaterial ~= Enum.Material.Air, grip)
 	local out = Vector3.new(stepX, 0, stepZ)
 	if out.Magnitude > 3 then
 		out = out.Unit * 3

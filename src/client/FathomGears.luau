@@ -14,7 +14,7 @@ local SandKit = require(script.Parent:WaitForChild("SandKit")) :: any
 
 local FathomGears = {}
 local player = Players.LocalPlayer
-local REACH = 10
+local REACH = 15 -- (from the middle of a long car, its nose against the stand)
 local SIZE = 1.25 -- how big one is on its stand
 
 local function state(): any
@@ -79,11 +79,13 @@ function FathomGears.boards(parent: Instance): Boards
 	return out
 end
 function FathomGears.fill(boards: Boards)
-	local gears = state().gears
+	local s = state()
+	local gears = s.gears
 	for id, sets in boards do
-		for _, list in sets do
+		for i, list in sets do
 			for _, b in list do
-				b.part.Transparency = if gears[id] then b.t else 1
+				-- (The gate's own go with it when it rolls aside.)
+				b.part.Transparency = if gears[id] and not (i == 2 and s.open) then b.t else 1
 			end
 		end
 	end

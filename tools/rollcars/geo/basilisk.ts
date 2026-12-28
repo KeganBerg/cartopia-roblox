@@ -26,7 +26,7 @@ const scale = (w: number, l: number, h: number) => new ConeGeometry(0.5, 1, 4, 1
 
 // A swelling arch over a wheel: a part ring round the axle from x0 (buried in the body) out to x1,
 // its inside at radius R, its outside rising out of the body by t0 and easing over to a lip t1 thick.
-function arch(k: Kit, part: Part, sd: number, zz: number, cy: number, R: number, x0: number, x1: number, t0: number, t1: number) {
+export function arch(k: Kit, part: Part, sd: number, zz: number, cy: number, R: number, x0: number, x1: number, t0: number, t1: number) {
   const prof: Vector2[] = []
   for (let i = 0; i <= 7; i++) {
     const t = i / 7
@@ -40,14 +40,14 @@ function arch(k: Kit, part: Part, sd: number, zz: number, cy: number, R: number,
 // The body flowing out over a wheel: a swell round the axle that starts wide on the body, drawn out
 // `fore` ahead of the wheel and `aft` behind it, and closes to an edge just outside the tyre. Each point
 // by its angle (0 straight ahead, PI/2 over the top) and how far out it is (0 to 1).
-interface Swell { sd: number; zz: number; cy: number; R: number; x0: number; x1: number; fore: number; aft: number }
-function swellAt(w: Swell, a: number, t: number): V3 {
+export interface Swell { sd: number; zz: number; cy: number; R: number; x0: number; x1: number; fore: number; aft: number }
+export function swellAt(w: Swell, a: number, t: number): V3 {
   const c = Math.cos(a)
   const pull = (c > 0 ? w.fore : w.aft) * Math.pow(Math.abs(c), 1.8) * Math.pow(1 - t, 1.5)
   const rad = w.R - 0.03 + 0.044 * Math.pow(t, 0.55) + 0.014 * Math.sin(Math.PI * t) + pull
   return [w.sd * (w.x0 + (w.x1 - w.x0) * t), w.cy + Math.sin(a) * rad, w.zz + c * rad]
 }
-function swell(k: Kit, w: Swell) {
+export function swell(k: Kit, w: Swell) {
   const A = 26, T = 8
   const P: V3[][] = []
   for (let i = 0; i <= A; i++) P.push(Array.from({ length: T + 1 }, (_, j) => swellAt(w, -0.06 + (i / A) * (Math.PI + 0.12), j / T)))

@@ -102,7 +102,7 @@ local function step(dt: number)
 		for _, e in s.streams do
 			local p = e.Parent :: BasePart
 			-- (From the edge it comes from.)
-			p.CFrame = CFrame.new(Fathom.X + Glass.MID - way * (Glass.GAP / 2 + 6), p.Position.Y, p.Position.Z) * CFrame.Angles(0, if way > 0 then 0 else math.pi, 0)
+			p.CFrame = CFrame.new(Fathom.X + Glass.MID - way * (Glass.GAP / 2 + 6), p.CFrame.Y, p.CFrame.Z) * CFrame.Angles(0, if way > 0 then 0 else math.pi, 0)
 		end
 	end
 	if hard ~= s.shown then

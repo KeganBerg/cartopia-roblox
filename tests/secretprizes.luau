@@ -38,6 +38,8 @@ local WANT = {
 	clifflab = { car = "upside", aura = "freefall", coins = 650000, gems = 6500, luck = 1.9 },
 	-- Velora, 1955 (Kegan's "Build it as planned", 2026-12-27 12:56 UTC).
 	past55 = if require("../src/shared/Past").OPEN then { car = "tomorrow", aura = "timeslip", coins = 650000, gems = 6500, luck = 2 } else nil,
+	-- Fathom (Kegan's "Build it as planned", 2026-12-27 23:08 UTC).
+	fathom = if require("../src/shared/Fathom").OPEN then { car = "maelstrom", aura = "lanterntide", coins = 700000, gems = 7000, luck = 2 } else nil,
 	manor = { car = "phantasm", aura = "poltergeist", coins = 600000, gems = 6000, luck = 2 },
 	-- The Temple of the Stone Serpent (Kegan's "Build it as planned", 2026-12-27 12:55 UTC).
 	stoneserpent = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000, luck = 2 },

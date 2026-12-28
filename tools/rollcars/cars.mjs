@@ -432,6 +432,15 @@ export const ROLL_CARS = [
     shape: { len: 1.52, wid: 0.86, track: 0.404, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.08, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
   },
 
+  // Fathom's prize (Roblox only, shared/Fathom; Kegan's approved plan 2026-12-27, look shown to him
+  // before the sea gate opens): the Maelstrom, a deep blue manta ray of a supercar fitted out like a
+  // bathysphere. PI 144. Never rolled, sold or in a crate.
+  {
+    id: 'maelstrom', name: 'Maelstrom', body: 'maelstrom', geo: 'maelstromGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 160, grip: 132, weight: 18, skill: 'nitro', likes: ['glasstower', 'club', 'waterpark'], colors: ['#1450a8', '#0c2347', '#e8d9a8'],
+    shape: { len: 1.54, wid: 0.88, track: 0.406, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.14, cabinZ: -0.06, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+    wheels: { rim: 'turbine', rimColor: '#c8923f', caliper: '#8fdcff', seat: '#d8c9a4' },
+  },
   // Blackgull Prison's prize (Roblox only, Kegan's approved plan 2026-12-27; shown to him before the
   // gate opens; shared/SideQuests "blackgull"): the car inmate 313 built under the coal store, cell
   // bars, searchlights and number plates. PI 144. Never rolled, sold or in a crate.

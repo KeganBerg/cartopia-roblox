@@ -755,7 +755,7 @@ local driftButton: GuiObject? = nil
 local driftWord: TextLabel? = nil
 local driftIcon: TextLabel? = nil
 -- The cliff lab's action button (client/LabRide): its picture for each word.
-local LAB_ICONS: { [string]: string } = { GLIDE = "☁️", ["LET GO"] = "🧲", BOUNCE = "⬆️", FLIP = "🔄" }
+local LAB_ICONS: { [string]: string } = { GLIDE = "☁️", ["LET GO"] = "🧲", BOUNCE = "⬆️", FLIP = "🔄", HORN = "📯" }
 local footText = "EXIT"
 local placeExitRow: () -> () = function() end
 

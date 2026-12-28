@@ -687,6 +687,55 @@ for name, module in { fathom = "FathomTown", fathomgate = "FathomGate" } do
 	}
 end
 
+-- What client/FathomTrench, FathomSleeper and FathomEscape put up for a player on their own (one maze of
+-- the Trench, the Sleeper's cavern, the old tunnel lit and unlit with all that's fallen in it), each on
+-- flat ground of its own; and where the tunnel comes up on Mango Key (shared/FathomExit).
+AREAS.fathomrooms = {
+	pieces = function()
+		local Trench, Sleeper, Escape = emu.require(RS.Shared.FathomTrench), emu.require(RS.Shared.FathomSleeper), emu.require(RS.Shared.FathomEscape)
+		local out = {}
+		local function add(list, x, y, z, yaw, floor)
+			local n = #out
+			framed(list, out, x, y, z, yaw or 0)
+			for i = n + 1, #out do
+				out[i].floorAt = floor or 0
+			end
+		end
+		local m = Trench.maze(7)
+		for i, w in Trench.walls(m) do
+			add(Trench.wall(i), w.a, 0, w.b, if w.turned then math.pi / 2 else 0)
+		end
+		for i, e in Trench.ends(m) do
+			local a, b = Trench.at(e.cell)
+			add(Trench.end_(i), a, 0, b, math.atan2(-Trench.STEP[e.way][1], -Trench.STEP[e.way][2]))
+		end
+		local sa, sb = Trench.at(m.start)
+		add(Trench.landing(), sa, 0, sb)
+		local ga, gb = Trench.at(m.gear)
+		add(Trench.gearStand(), ga, 0, gb)
+		local S = 3000
+		add(Sleeper.cavern(), S, 0, 0)
+		add(Sleeper.body(), S + Sleeper.AT.a, 0, Sleeper.AT.b)
+		add(Sleeper.landing(), S + Sleeper.START.a, 0, Sleeper.START.b)
+		add(Sleeper.switch(), S + Sleeper.SWITCH.a, 0, Sleeper.SWITCH.b, math.pi / 2)
+		-- (Straight, one length after another: the climb itself is tests/fathomend's.)
+		for k, lit in { false, true } do
+			local x = 6000 + k * 200
+			for i = 0, #Escape.BLOCKS * 2 do
+				add(Escape.bay(i, lit), x, 0, -i * Escape.STEP)
+			end
+			add(Escape.frame(k, lit), x, 0, 12)
+		end
+		for i, q in Escape.BLOCKS do
+			add(Escape.block(q), 6200, 0, -(i * 2 - 1) * Escape.STEP)
+		end
+		local Exit = emu.require(RS.Shared.FathomExit)
+		for _, s in Exit.all() do
+			add(s.make(), s.x, s.y - 0.6, s.z, s.yaw or 0, s.y - 0.6)
+		end
+		return out
+	end,
+}
 -- Blackgull Prison's island and its road under the sea fog (shared/PrisonPlaces), and the rooms
 -- below it (shared/PrisonDeep), each where it hangs under the island.
 AREAS.blackgull = {

@@ -798,6 +798,8 @@ function Farmland.start()
 			-- floor it goes to (shared/FathomTown), far off from it all.
 			table.insert(places, (require(Shared:WaitForChild("FathomGate")) :: any).spots())
 			table.insert(places, (require(Shared:WaitForChild("FathomTown")) :: any).spots())
+			-- (And where it comes up again, in a dune on Mango Key.)
+			table.insert(places, (require(Shared:WaitForChild("FathomExit")) :: any).spots())
 		end
 		for _, list in places do
 			for _, s in list do

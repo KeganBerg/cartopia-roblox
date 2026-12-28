@@ -37,6 +37,11 @@ do
 	if Past.OPEN then
 		Prefs.FINDABLE.past55 = true
 	end
+	-- (And Fathom, on the sea floor: shared/Fathom.)
+	local Fathom = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Fathom")) else (require :: any)("../shared/Fathom")) :: any
+	if Fathom.OPEN then
+		Prefs.FINDABLE.fathom = true
+	end
 	-- (And Blackgull Prison: shared/Blackgull.)
 	local Gull = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Blackgull")) else (require :: any)("../shared/Blackgull")) :: any
 	if Gull.OPEN then
