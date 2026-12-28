@@ -37,7 +37,7 @@ scan()
 local n = 0 for _ in lives do n += 1 end
 local t0 = os.clock()
 local errs = nil
-while os.clock() - t0 < 5 do -- five seconds of it, the moment held
+while os.clock() - t0 < 5 do -- five seconds of it, the moment held (point the Studio camera at it first: nothing runs unseen)
 	local ok, e = pcall(step, 600000 + T + (os.clock() - t0) * 0.2, 1 / 60)
 	if not ok then errs = e break end
 	task.wait()

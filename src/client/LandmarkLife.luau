@@ -34,7 +34,6 @@ local NEAR = 420 -- ... the small things (fish, penguins, hands, drops of water)
 local LOT_R = 60 + InView.SHADOW
 local AWAY = CFrame.new(0, -10000, 0)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-local FIRE = "rbxasset://textures/particles/fire_main.dds"
 -- The rocket's rumble (Pro Sound Effects, in Roblox's licensed library): soft and far off.
 local ROAR = { id = 9125975455, volume = 0.22 }
 
@@ -54,7 +53,7 @@ type Life = {
 	said: string?,
 	flame: { ParticleEmitter },
 	smoke: ParticleEmitter?,
-	light: PointLight?,
+	light: SpotLight?,
 	rider: Part?,
 	roar: Sound?,
 	spray: { ParticleEmitter },
@@ -100,22 +99,30 @@ end
 -- The rocket's flame, light, trail and rumble ride on an unseen part under its engines.
 local function dressRocket(life: Life, t: Thing, holder: Instance)
 	local low = Detail.low()
-	local rider = invisible(holder, "RocketRider", t.pivot, Vector3.new(3, 1, 3))
+	local rider = invisible(holder, "RocketRider", t.pivot, Vector3.new(1, 0.6, 1))
 	life.rider = rider
 	table.insert(life.made, rider)
-	table.insert(life.flame, emitter(rider, "Flame", {
-		Texture = FIRE,
-		EmissionDirection = Enum.NormalId.Bottom,
-		Speed = NumberRange.new(26, 34),
-		Lifetime = NumberRange.new(0.35, 0.5),
-		Rate = if low then 45 else 90,
-		Size = fade({ { 0, 3.6 }, { 0.5, 2.6 }, { 1, 0.4 } }),
-		Transparency = fade({ { 0, 0.1 }, { 0.7, 0.4 }, { 1, 1 } }),
-		Color = ColorSequence.new(Color3.fromHex("#fff3c4"), Color3.fromHex("#ff8a3d")),
-		LightEmission = 0.8,
-		LockedToPart = true,
-		SpreadAngle = Vector2.new(6, 6),
-	}))
+	-- (Soft puffs lit from within, small enough to run together: a fire picture showed as speckles.)
+	for _, f in {
+		{ "Flame", 2.6, 0.42, Color3.fromHex("#ffc04d"), Color3.fromHex("#ff6a1f"), 0.25 },
+		{ "Core", 1.5, 0.24, Color3.fromHex("#fffbe6"), Color3.fromHex("#ffd873"), 0.1 },
+	} :: { { any } } do
+		table.insert(life.flame, emitter(rider, f[1], {
+			Texture = SMOKE,
+			EmissionDirection = Enum.NormalId.Bottom,
+			Speed = NumberRange.new(28, 32),
+			Lifetime = NumberRange.new(f[3] * 0.85, f[3]),
+			Rate = if low then 40 else 80,
+			Size = fade({ { 0, f[2] }, { 0.4, f[2] * 0.8 }, { 1, 0.2 } }),
+			Transparency = fade({ { 0, f[6] }, { 0.6, f[6] + 0.2 }, { 1, 1 } }),
+			Color = ColorSequence.new(f[4], f[5]),
+			LightEmission = 1,
+			LightInfluence = 0,
+			LockedToPart = true,
+			Rotation = NumberRange.new(0, 360),
+			SpreadAngle = Vector2.new(3, 3),
+		}))
+	end
 	table.insert(life.flame, emitter(rider, "Trail", {
 		Texture = SMOKE,
 		EmissionDirection = Enum.NormalId.Bottom,
@@ -129,9 +136,12 @@ local function dressRocket(life: Life, t: Thing, holder: Instance)
 		Rotation = NumberRange.new(0, 360),
 		SpreadAngle = Vector2.new(12, 12),
 	}))
-	local light = Instance.new("PointLight")
+	-- (Shining down: one all round washed the rocket itself out to white.)
+	local light = Instance.new("SpotLight")
+	light.Face = Enum.NormalId.Bottom
+	light.Angle = 130
 	light.Color = Color3.fromHex("#ffb46b")
-	light.Range = 45
+	light.Range = 40
 	light.Brightness = 0
 	light.Shadows = false
 	light.Parent = rider
@@ -170,17 +180,17 @@ local function dressFountain(life: Life, t: Thing, holder: Instance)
 	local top = invisible(holder, "Spray", t.pivot * CFrame.new(0, 0.5 * t.size, 0), Vector3.new(0.4, 0.4, 0.4))
 	table.insert(life.made, top)
 	table.insert(life.spray, emitter(top, "Water", {
-		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Texture = SMOKE,
 		EmissionDirection = Enum.NormalId.Top,
-		Speed = NumberRange.new(5.5, 6.5),
-		Lifetime = NumberRange.new(0.75, 0.9),
-		Rate = if Detail.low() then 22 else 45,
-		Size = fade({ { 0, 0.35 }, { 0.6, 0.5 }, { 1, 0.3 } }),
-		Transparency = fade({ { 0, 0.25 }, { 0.8, 0.4 }, { 1, 1 } }),
-		Color = ColorSequence.new(Color3.fromHex("#dff5ff"), Color3.fromHex("#8fd8f5")),
+		Speed = NumberRange.new(10.5, 12),
+		Lifetime = NumberRange.new(1.1, 1.3),
+		Rate = if Detail.low() then 30 else 60,
+		Size = fade({ { 0, 0.5 }, { 0.5, 0.8 }, { 1, 1 } }),
+		Transparency = fade({ { 0, 0.25 }, { 0.7, 0.45 }, { 1, 1 } }),
+		Color = ColorSequence.new(Color3.fromHex("#ffffff"), Color3.fromHex("#a9e2f7")),
 		Acceleration = Vector3.new(0, -18, 0),
-		SpreadAngle = Vector2.new(16, 16),
-		LightEmission = 0.2,
+		SpreadAngle = Vector2.new(13, 13),
+		LightEmission = 0.3,
 	}))
 end
 
@@ -189,17 +199,17 @@ local function dressDolphin(life: Life, t: Thing, holder: Instance)
 	local at = invisible(holder, "Splash", t.pivot, Vector3.new(0.6, 0.2, 0.6))
 	table.insert(life.made, at)
 	local e = emitter(at, "Drops", {
-		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Texture = SMOKE,
 		EmissionDirection = Enum.NormalId.Top,
-		Speed = NumberRange.new(4, 8),
-		Lifetime = NumberRange.new(0.4, 0.7),
-		Rate = if Detail.low() then 30 else 70,
-		Size = fade({ { 0, 0.4 }, { 0.6, 0.6 }, { 1, 0.3 } }),
-		Transparency = fade({ { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } }),
-		Color = ColorSequence.new(Color3.fromHex("#ffffff"), Color3.fromHex("#9fdcf3")),
+		Speed = NumberRange.new(7, 12),
+		Lifetime = NumberRange.new(0.6, 0.95),
+		Rate = if Detail.low() then 70 else 150,
+		Size = fade({ { 0, 0.7 }, { 0.5, 1.1 }, { 1, 1.3 } }),
+		Transparency = fade({ { 0, 0.15 }, { 0.6, 0.45 }, { 1, 1 } }),
+		Color = ColorSequence.new(Color3.fromHex("#ffffff"), Color3.fromHex("#bfe9f8")),
 		Acceleration = Vector3.new(0, -22, 0),
-		SpreadAngle = Vector2.new(35, 35),
-		LightEmission = 0.2,
+		SpreadAngle = Vector2.new(38, 38),
+		LightEmission = 0.3,
 	})
 	table.insert(life.splash, { thing = t, part = at, drops = e })
 end
@@ -395,7 +405,7 @@ local function effects(life: Life, now: number, dt: number, near: boolean)
 		e.Enabled = flame > 0.05 and h ~= nil
 	end
 	if life.light then
-		life.light.Brightness = flame * 2.5
+		life.light.Brightness = flame * 1.6
 	end
 	if life.smoke then
 		life.smoke.Enabled = smoke > 0
@@ -426,7 +436,7 @@ local function effects(life: Life, now: number, dt: number, near: boolean)
 	end
 	for _, s in life.splash do
 		local a = Show.leap(now, s.thing.n)
-		local on = near and a ~= nil and math.abs(math.abs(a) - 1.5) < 0.5
+		local on = near and a ~= nil and math.abs(math.abs(a) - 1.5) < 0.9
 		if on then
 			local r = LEAP_R * S * s.thing.size
 			s.part.CFrame = s.thing.pivot * CFrame.new(0, -r + 0.5, r * math.sign(a :: number))
