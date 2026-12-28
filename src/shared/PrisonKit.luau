@@ -269,10 +269,19 @@ function Kit.gable(out: Out, u: number, v: number, w: number, d: number, y: numb
 end
 
 -- A pair of heavy doors in a doorway on a wall: frame, leaves with iron straps and studs, a lamp over.
-function Kit.doors(put: Put, a: number, y: number, w: number, h: number, c: string, n: string?)
+-- (open: its leaves stand back against the walls inside.)
+function Kit.doors(put: Put, a: number, y: number, w: number, h: number, c: string, n: string?, open: boolean?)
 	for _, s in { -1, 1 } do
 		put("DoorPost", "Block", a + s * (w / 2 + 0.7), y + h / 2, 0.1, 1.6, h, 2.6, Kit.CAP, "Concrete", { lod = "both" })
 		local leaf = w / 2 - 0.15
+		if open then
+			put(n or "DoorLeaf", "Block", a + s * (w / 2 - 0.35), y + h / 2, -2 - leaf / 2, 0.7, h, leaf, c, "WoodPlanks", { lod = "both" })
+			for k = 0, 2 do
+				put("DoorStrap", "Block", a + s * (w / 2 - 0.78), y + 1.8 + k * (h - 3.6) / 2, -2 - leaf / 2, 0.2, 0.8, leaf - 0.4, Kit.IRON, "Metal", { lod = "near" })
+			end
+			put("DoorRing", "Cylinder", a + s * (w / 2 - 0.9), y + h * 0.42, -1.2 - leaf, 0.3, 1.5, 1.5, Kit.STEEL, "Metal", { lod = "near" })
+			continue
+		end
 		put(n or "DoorLeaf", "Block", a + s * (leaf / 2 + 0.08), y + h / 2, -0.7, leaf, h, 0.9, c, "WoodPlanks", { lod = "both", solid = true })
 		for k = 0, 2 do
 			put("DoorStrap", "Block", a + s * (leaf / 2 + 0.3), y + 1.8 + k * (h - 3.6) / 2, -0.18, leaf - 0.6, 0.8, 0.25, Kit.IRON, "Metal", { lod = "near" })

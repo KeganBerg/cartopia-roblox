@@ -60,6 +60,7 @@ Rooms.DECKS = {
 	{ 116, 126, -18, -9.6, 2 },
 }
 Rooms.DESK = { u = 72, v = -8 }
+Rooms.STASH = { u = 146, v = -26 } -- the soap chess set (shared/PrisonStashes)
 
 function Rooms.slotU(slot: number): number
 	return Rooms.U0 + (slot - 0.5) * Rooms.SLOT

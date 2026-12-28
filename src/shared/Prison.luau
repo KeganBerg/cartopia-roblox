@@ -81,9 +81,7 @@ end
 
 -- ---- What's done --------------------------------------------------------------------------------------
 
-export type State = { gate: boolean, done: number, car: boolean, out: boolean, stashes: { [number]: boolean }, found: number }
-
-Prison.STASHES = 15
+export type State = { gate: boolean, done: number, car: boolean, out: boolean }
 
 -- From what's saved with their side quests: the challenges are done in order.
 function Prison.fromState(saved: { [string]: any }?): State
@@ -99,32 +97,14 @@ function Prison.fromState(saved: { [string]: any }?): State
 			break
 		end
 	end
-	local stashes, found = {}, 0
-	for i = 1, Prison.STASHES do
-		if has(Prison.key(`stash{i}`)) then
-			stashes[i] = true
-			found += 1
-		end
-	end
-	return { gate = has(Prison.GATE_KEY), done = n, car = has(Prison.CAR_KEY), out = has(Prison.OUT_KEY), stashes = stashes, found = found }
+	return { gate = has(Prison.GATE_KEY), done = n, car = has(Prison.CAR_KEY), out = has(Prison.OUT_KEY) }
 end
 function Prison.encode(s: State): string
-	local bits = {}
-	for i = 1, Prison.STASHES do
-		bits[i] = if s.stashes[i] then "1" else "0"
-	end
-	return `{if s.gate then 1 else 0},{s.done},{if s.car then 1 else 0},{if s.out then 1 else 0},{table.concat(bits)}`
+	return `{if s.gate then 1 else 0},{s.done},{if s.car then 1 else 0},{if s.out then 1 else 0}`
 end
 function Prison.decode(text: string?): State
 	local p = string.split(text or "", ",")
-	local stashes, found = {}, 0
-	for i = 1, Prison.STASHES do
-		if string.sub(p[5] or "", i, i) == "1" then
-			stashes[i] = true
-			found += 1
-		end
-	end
-	return { gate = p[1] == "1", done = math.clamp(tonumber(p[2]) or 0, 0, #Prison.STAGES), car = p[3] == "1", out = p[4] == "1", stashes = stashes, found = found }
+	return { gate = p[1] == "1", done = math.clamp(tonumber(p[2]) or 0, 0, #Prison.STAGES), car = p[3] == "1", out = p[4] == "1" }
 end
 
 -- ---- The foghorn --------------------------------------------------------------------------------------
@@ -558,6 +538,28 @@ function Prison.lockLength(userId: number): number
 	end
 	return n * Prison.LOCK_CELL
 end
+-- What a dial's turned to, kept to its steps and limits.
+function Prison.dial(at: number): number
+	local L = Prison.LOCK
+	return math.clamp(math.floor(at / L.step + 0.5) * L.step, L.least, L.most)
+end
+-- How long you may stand waiting at a shut gate before the alarm hears you: so a dial set far too late
+-- is no use, nor one set too early.
+Prison.LOCK_WAIT = 4
+-- The dials as the server's told them ("6.5|13|21.5|28"), or nil if they aren't four rising times.
+function Prison.dials(text: string): { number }?
+	local out = {}
+	for q in string.gmatch(text, "[^|]+") do
+		local n = tonumber(q)
+		if not n or n ~= Prison.dial(n) or (out[#out] and n <= out[#out]) then
+			return nil
+		end
+		table.insert(out, n)
+	end
+	return if #out == Prison.LOCK.gates then out else nil
+end
+-- The least a run to gate i could take a player, going as fast as anyone can (studs a second).
+Prison.LOCK_FAST = 48
 -- Whether gate i, its dial at `at` seconds, stands open `t` seconds after the lever.
 function Prison.lockOpen(at: number, t: number): boolean
 	return t >= at and t < at + Prison.LOCK.window

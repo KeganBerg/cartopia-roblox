@@ -867,7 +867,7 @@ local function canteenPieces(out: Out)
 	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = "#7f8a83", floors = 1, first = 12, step = 14, win = { 7, 9 }, lit = 0.45, seed = 2, bay = 14, doors = { { side = "s", a = -26, w = 12, h = 13 } } })
 	Kit.flatRoof(out, B.u, B.v, B.w, B.d, TOP + B.h, 21)
 	local put = face(out, B.u, B.v, B.w / 2, B.d / 2, "s")
-	Kit.doors(put, -26, TOP, 12, 13, "#4b5f52", "CanteenDoor")
+	Kit.doors(put, -26, TOP, 12, 13, "#4b5f52", "CanteenDoor", true)
 	Kit.board(put, "CANTEEN", 16, TOP + 21.4, 0.5, 30, 4.4, "#39434d", Kit.CREAM)
 	Kit.wallLamp(put, -26, TOP + 18.4)
 	-- The kitchen's chimney and extractor, bins at its side.
@@ -886,8 +886,8 @@ local function libraryPieces(out: Out)
 	Kit.shell(out, { u = B.u, v = B.v, w = B.w, d = B.d, y = TOP, h = B.h, c = Kit.TAN, floors = 2, first = 9, step = 17, win = { 5, 8 }, lit = 0.3, seed = 3, bay = 13, doors = { { side = "s", a = -36, w = 11, h = 13 }, { side = "s", a = 36, w = 11, h = 13 } } })
 	Kit.flatRoof(out, B.u, B.v, B.w, B.d, TOP + B.h, 31)
 	local put = face(out, B.u, B.v, B.w / 2, B.d / 2, "s")
-	Kit.doors(put, -36, TOP, 11, 13, "#5b3a2a", "LibraryDoor")
-	Kit.doors(put, 36, TOP, 11, 13, "#d9d5c6", "InfirmaryDoor")
+	Kit.doors(put, -36, TOP, 11, 13, "#5b3a2a", "LibraryDoor", true)
+	Kit.doors(put, 36, TOP, 11, 13, "#d9d5c6", "InfirmaryDoor", true)
 	Kit.board(put, "LIBRARY", -36, TOP + 18.2, 0.5, 19, 3.4, "#39434d", Kit.CREAM)
 	Kit.board(put, "INFIRMARY", 36, TOP + 18.2, 0.5, 21, 3.4, "#e8e4d6", "#a83a38")
 	-- (A water butt between them, and a bench.)
@@ -922,7 +922,7 @@ local function platesPieces(out: Out)
 		end
 	end
 	local put = face(out, B.u, B.v, B.w / 2, B.d / 2, "s")
-	Kit.doors(put, 0, TOP, 16, 15, "#46606e", "PlateShopDoor")
+	Kit.doors(put, 0, TOP, 16, 15, "#46606e", "PlateShopDoor", true)
 	Kit.board(put, "PLATE SHOP", 0, TOP + 21.8, 0.5, 32, 4.2, "#39434d", Kit.CREAM)
 	Kit.wallLamp(put, -11, TOP + 14)
 	Kit.wallLamp(put, 11, TOP + 14)
@@ -954,7 +954,7 @@ local function controlPieces(out: Out)
 		put("ControlSill", "Block", 0, TOP + 21, 0.7, wide - 6, 1, 1.8, CAP, "Concrete", { lod = "near" })
 	end
 	local put = face(out, B.u, B.v, B.w / 2, B.d / 2, "s")
-	Kit.doors(put, -14, TOP, 10, 12, "#46606e", "ControlDoor")
+	Kit.doors(put, -14, TOP, 10, 12, "#46606e", "ControlDoor", true)
 	Kit.board(put, "CONTROL ROOM", 14, TOP + 16.6, 0.5, 26, 3.4, "#39434d", Kit.CREAM)
 	local mu, mv = B.u + 20, B.v - 14
 	local my = TOP + B.h
@@ -1239,7 +1239,7 @@ local function housePieces(out: Out)
 	Kit.shell(out, { u = H.u, v = H.v, w = H.w, d = H.d, y = TOP, h = H.h, c = "#a08a76", floors = 1, first = 9, step = 14, win = { 5, 8 }, lit = 0.8, seed = 8, bay = 12, plain = true, doors = { { side = "w", a = 0, w = 7, h = 11 } } })
 	Kit.gable(out, H.u, H.v, H.w, H.d, TOP + H.h, 15, "#a08a76", 0, { 12, -12 })
 	local put = face(out, H.u, H.v, H.w / 2, H.d / 2, "w")
-	Kit.doors(put, 0, TOP, 7, 11, "#234a3c", "HouseDoor")
+	Kit.doors(put, 0, TOP, 7, 11, "#234a3c", "HouseDoor", true)
 	-- (A porch on two white columns, steps and a lamp.)
 	for _, s in { -1, 1 } do
 		post(out, "PorchColumn", H.u - 28, TOP + 1, H.v + s * 5.6, 12, 1.4, "#e8e4d6", "Concrete", { lod = "both", solid = true })
@@ -1261,7 +1261,7 @@ local function housePieces(out: Out)
 	end
 end
 
-Places.GARDEN = { u = 292, v = -70, greenhouse = { u = 292, v = -24 } }
+Places.GARDEN = { u = 292, v = -70, greenhouse = { u = 292, v = -24 }, stash = { u = 300, v = -69.5 } }
 local function gardenPieces(out: Out)
 	local u, v = 292, -70
 	box(out, "GardenBed", "Block", u, TOP - 0.2, v, 70, 0.9, 56, "#4a3a2a", "Ground", { lod = "both" })
@@ -1556,6 +1556,16 @@ function Places.spots(): { { [string]: any } }
 					table.move(row, 1, #row, 1, list)
 				end, { close = 170 })
 			end
+		end
+	end
+	do
+		-- (The other buildings' insides, shared/PrisonInsides.)
+		local Insides = shared("PrisonInsides")
+		for _, r in Insides.ROOMS do
+			isle(r.kind, r.u, r.v, function(list: Out)
+				local room = r.make()
+				table.move(room, 1, #room, 1, list)
+			end, { close = 150 })
 		end
 	end
 	isle("canteen", Places.CANTEEN.u, Places.CANTEEN.v, canteenPieces, { far = true })
