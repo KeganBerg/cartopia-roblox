@@ -31,7 +31,7 @@ type Kit = {
 // own: drawn by the car itself (an open car's bucket seats and wheel), so only measured here.
 type SeatAt = { x: number; y: number; z: number; w: number; back: number; own?: boolean }
 type WheelAt = { x: number; y: number; z: number; tilt?: number; rim?: number; own?: boolean }
-type Marks = { seats: SeatAt[]; wheels: WheelAt[]; axles: { z: number; r: number }[] }
+type Marks = { seats: SeatAt[]; wheels: WheelAt[]; axles: { z: number; r: number }[]; cab?: Cabin; half?: number }
 
 // Where a driver sits in each car (model id), in the car's own units (the web's; Roblox's are 10
 // to one): the seat's hip point, the steering wheel's middle and how far the rim reaches, where
@@ -79,6 +79,17 @@ export function markCabin(k: Kit, seats: SeatAt[], wheel: WheelAt) {
   const m = marksOf(k)
   for (const st of seats) m.seats.push({ ...st, own: true })
   m.wheels.push({ ...wheel, own: true })
+}
+
+// A car that draws its whole cockpit itself, steering wheel and all: only its driver's place.
+export function markDriver(k: Kit, cab: Cabin) {
+  marksOf(k).cab = cab
+}
+
+// A car with a body far narrower than its fenders (the old open ones): its half width at the
+// cockpit, so nothing inside is laid out past its sides. Such a car has no room for a rear bench.
+export function markBody(k: Kit, half: number) {
+  marksOf(k).half = half
 }
 
 // Where the car's wheels are (brakes() marks them): axles at z and -z, wheels of radius r.
@@ -383,7 +394,7 @@ export function furnish(k: Kit): Cabin | null {
   let paintHit = caster(shellOf(k, ['paint']))
   // The body's own half width: no ray that runs off an open cabin's side (nothing there to hit)
   // may put the cabin's sides, carpet or door cards out past it, in the air beside the car.
-  const half = Math.min(0.6, shellBox(k, ['paint'])[2] - 0.03)
+  const half = m.half ?? Math.min(0.6, shellBox(k, ['paint'])[2] - 0.03)
   const wheel = m.wheels[0] as WheelAt | undefined
   // Rays look down from just under the wheel (or the seat backs, in a car without one).
   const lookFrom = wheel ? wheel.y - 0.005 : Math.max(...m.seats.map((s) => s.y + s.back * 0.6))
@@ -504,7 +515,7 @@ export function furnish(k: Kit): Cabin | null {
     if (Number.isFinite(room)) st.back = Math.max(0.05, Math.min(st.back, (room - 0.075 * f) / f))
     drawSeat(f < 1 ? scaled(k, [st.x, st.y, st.z], f) : k, st.x, st.y, st.z, st.w, st.back)
   }
-  if (!wheel) return null
+  if (!wheel) return m.cab ?? null
   // Where the driver sits (the cushion's top in the seat's middle) and the room over it.
   const fs = sizeOf.get(driver) ?? 1
   const hip: V3 = [driver.x, driver.y + 0.045 * fs, driver.z + 0.035 * fs]
@@ -555,7 +566,7 @@ export function furnish(k: Kit): Cabin | null {
   // A rear bench across the back of a cabin long enough for one (the drawing gave it no rear
   // seats), with room over it for a passenger's head.
   let bench = false
-  if (full && backWall && m.seats.every((st) => front.includes(st) || st.own)) {
+  if (full && backWall && m.half === undefined && m.seats.every((st) => front.includes(st) || st.own)) {
     const by = tubbed ? lid : floorY
     // From the back wall up to the front seats' backs (or the sunk tub's back edge).
     const avail = Math.min(tubbed ? tubBack : Infinity, driver.z - 0.12) - z0
