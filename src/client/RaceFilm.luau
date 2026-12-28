@@ -287,8 +287,17 @@ function RaceFilm.build(id: string, key: string, o: Options, rest: () -> ()): Sc
 	local world = Instance.new("WorldModel")
 	world.Name = "Film"
 	local from = eyes(lead)
-	local aspect = math.max(SHAPE, o.w / math.max(1, o.h)) * 1.25
+	-- What this very picture shows of the place, from end to end: only that is built.
+	local aspect = o.w / math.max(1, o.h) * 1.1
 	local small = if low then def.least or 0.05 else def.small or 0.03
+	local eye = { view = table.create(#lead.view) }
+	for i, v in lead.view do
+		local at, fov = RaceFilm.camera(lead, (i - 1) / CardDrive.FPS, o.w, o.h, o.center or { 0.5, 0.5 }, o.shape or def.shape)
+		local look = at.LookVector
+		eye.view[i] = { p = v.p, a = v.p + vector.create(look.X, look.Y, look.Z), fov = fov, tilt = v.tilt }
+	end
+	-- (A tall picture is filmed from wider: as small a thing is smaller in it.)
+	small *= math.tan(math.rad(lead.view[1].fov) / 2) / math.tan(math.rad(eye.view[1].fov) / 2)
 	local function place(p: BasePart)
 		still(p)
 		-- (A ViewportFrame draws no writing on things: a sign's words are laid on it in strokes.)
@@ -318,7 +327,7 @@ function RaceFilm.build(id: string, key: string, o: Options, rest: () -> ()): Sc
 				table.insert(list, lines)
 			end
 		end
-		for _, q in (CardFilms.seen(lead, list, nil, aspect, small, rest)) do
+		for _, q in (CardFilms.seen(eye, list, nil, aspect, small, rest)) do
 			local at = CFrame.new(q.x, q.y, q.z) * CFrame.Angles(0, q.yaw, 0) * CFrame.Angles(0, 0, q.tilt)
 			for _, p in q.pieces do
 				if p.s == "Model" then
@@ -367,7 +376,7 @@ function RaceFilm.build(id: string, key: string, o: Options, rest: () -> ()): Sc
 			end
 		end
 		rest()
-		for _, q in (CardFilms.seen(lead, { { x = 0, y = 0, z = 0, yaw = 0, tilt = 0, pieces = found } }, nil, aspect, small, rest)) do
+		for _, q in (CardFilms.seen(eye, { { x = 0, y = 0, z = 0, yaw = 0, tilt = 0, pieces = found } }, nil, aspect, small, rest)) do
 			for _, p in q.pieces do
 				place(p.part)
 				rest()
@@ -418,6 +427,11 @@ function RaceFilm.camera(film: any, t: number, w: number, h: number, center: { n
 	local a, b = film.view[i], film.view[j]
 	local p: vector, aim: vector = a.p + (b.p - a.p) * f, a.a + (b.a - a.a) * f
 	local shape = w / math.max(1, h)
+	if shape < 1 then
+		-- (A tall picture has no room for the road behind: aimed nearer the car itself.)
+		local c = film.car[i].p + (film.car[j].p - film.car[i].p) * f
+		aim += (c + vector.create(0, 2, 0) - aim) * 0.65
+	end
 	-- (Held off the middle there's less room on the near side: filmed from a little wider.)
 	local room = math.min(center[1], 1 - center[1]) * 2
 	local wide = math.max(1, (framed or SHAPE) / (shape * (0.45 + 0.55 * room)))
@@ -604,7 +618,7 @@ function RaceFilm.put(parent: GuiObject, id: string, o: Options): Frame
 	table.insert(views, v)
 
 	local venue = venueOf(o.venue)
-	local key = `{id}|{venue}|{if id == "next" or id == "garage" then signature(o.mine) else ""}|{if id == "next" then signature(o.rival) else ""}`
+	local key = `{id}|{venue}|{math.floor(o.w / math.max(1, o.h) * 10)}|{if id == "next" or id == "garage" then signature(o.mine) else ""}|{if id == "next" then signature(o.rival) else ""}`
 	local function ready(s: Scene, now: boolean)
 		v.scene = s
 		local look = s.look

@@ -64,7 +64,7 @@ const load = (u) => new Promise((ok) => { if (!u) return ok(null); const t = new
 const art = { smoke: await load(S.art.smoke), glow: await load(S.art.glow) }
 const quads = [...Array(40)].map(() => { const map = art.smoke && art.smoke.clone(); if (map) { map.repeat.set(0.25, 0.25); map.needsUpdate = true } const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, color: three(S.smoke).multiplyScalar(2.4), transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false })); m.matrixAutoUpdate = false; scene.add(m); return m })
 const blobs = [...Array(4)].map(() => { const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: art.glow, color: '#000', transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = -1; scene.add(m); return m })
-cam.near = 0.2; cam.far = 5000
+cam.near = 0.8; cam.far = 4000
 window.frame = (k) => {
   const f = S.frames[k]
   f.cfs.forEach((t, i) => { owner[i].matrix.copy(m4(t)); owner[i].matrixWorldNeedsUpdate = true })

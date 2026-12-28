@@ -1128,7 +1128,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			if d.badge then
 				K.badge(face, d.badge, d.badge == "NEW")
 			end
-			K.burst(face, { c = BURST[d.id], w = fw, h = fh, place = d.place, down = narrow, film = { id = d.id, center = if narrow then { 0.5, 0.36 } else { 0.64, 0.38 }, shape = if narrow then 1.25 else nil, venue = if d.id == "week" then f.ev.venue else nil } })
+			K.burst(face, { c = BURST[d.id], w = fw, h = fh, place = d.place, down = narrow, film = { id = d.id, center = if narrow or d.id == "week" then { 0.5, 0.36 } else { 0.64, 0.38 }, shape = if narrow then 1.25 else nil, venue = if d.id == "week" then f.ev.venue else nil } })
 		end
 		K.run(page)
 		-- A phone turned on its side (or a window resized) redraws the page for its new size.

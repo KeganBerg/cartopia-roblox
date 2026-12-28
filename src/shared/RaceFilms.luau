@@ -302,7 +302,11 @@ function FILMS.tracks(): Film
 		} },
 		set = function(film: any): { any }
 			local list, out: { any } = {}, {}
-			box(out, "Grass", "Block", 104, -0.75, -100, 2040, 1, 2040, "#6fae4e", "Grass")
+			for i = -2, 2 do
+				for j = -2, 2 do
+					box(out, "Grass", "Block", 104 + i * 408, -0.75, -100 + j * 408, 408, 1, 408, "#6fae4e", "Grass")
+				end
+			end
 			-- The mown stripes, the gravel, the asphalt with its white edges, the kerbs.
 			for k = 0, 9 do
 				box(out, "Mown", "Block", 104, -0.24, -330 + k * 36, 164, 0.06, 18, "#83c05c", "Grass")
@@ -438,7 +442,11 @@ function FILMS.free(): Film
 		set = function(film: any): { any }
 			local list, out: { any } = {}, {}
 			local a, b = LAP, LAP * 2
-			box(out, "Grass", "Block", 0, -0.75, 0, 2040, 1, 2040, "#74c365", "Grass")
+			for i = -2, 2 do
+				for j = -2, 2 do
+					box(out, "Grass", "Block", i * 408, -0.75, j * 408, 408, 1, 408, "#74c365", "Grass")
+				end
+			end
 			box(out, "Infield", "Block", 0, -0.24, 0, 46, 0.1, L * 2, "#8bd676", "Grass")
 			ribbon(out, PATH, a, b, 0, ROAD * 2, 0, "#5a5f6b", "Asphalt")
 			ribbon(out, PATH, a, b, 0, 0.8, 0.05, function(k: number): string?
