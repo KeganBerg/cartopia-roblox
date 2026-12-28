@@ -4328,8 +4328,42 @@ do
 			Emu.resumeWaits()
 		end
 	end
-	assert(hud.gui:FindFirstChild("PackFit", true), "a Legendary pull got no full-screen card")
+	assert(hud.gui:FindFirstChild("PackFit", true), "a new best roll got no full-screen card")
+	local menuSheet = panel:FindFirstChild("List", true)
+	while menuSheet and not menuSheet:GetAttribute("MotionSheet") do
+		menuSheet = menuSheet.Parent
+	end
+	assert(menuSheet and not menuSheet.Visible, "the menu shows through behind the full-screen card")
 	closePrize()
+	assert(menuSheet.Visible, "the menu didn't come back after KEEP ROLLING")
+	-- A roll that isn't a new best stays in the menu: no card, no confetti, soon over.
+	do
+		local desk = Emu.rollsDesk
+		local best = desk.records[1].best
+		assert(best and best.x >= 25000, "the Legendary isn't the best roll")
+		desk.records[1].best = { model = best.model, x = 1e30, kind = "cars" }
+		desk.last[1] = nil
+		Emu.rollsScript = 0.0001
+		local t1 = os.clock()
+		while os.clock() - t1 < 1.4 do
+			Emu.resumeWaits()
+		end
+		signalFor(if roll:IsA("GuiButton") then roll else roll:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+		t1 = os.clock()
+		while os.clock() - t1 < 1.1 do
+			Emu.resumeWaits()
+			assert(not hud.gui:FindFirstChild("PackFit", true), "a roll under the best played the full-screen card")
+		end
+		assert(not panel:FindFirstChild("Reel", true).Visible, "a quiet roll's reel is still going")
+		assert(menuSheet.Visible, "the menu left for a quiet roll")
+		shot("panel-roll-quiet", nil)
+		t1 = os.clock()
+		while os.clock() - t1 < 1.5 do
+			Emu.resumeWaits()
+		end
+		desk.records[1].best = best
+		desk.records[1].rolls += 1
+	end
 	local list = panel:FindFirstChild("List", true)
 	if list then
 		list.CanvasPosition = roblox.Vector2.new(0, 886)
