@@ -1656,7 +1656,6 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 			class = "TextButton",
 			colors = "white",
 		})
-		face:SetAttribute("MaxGrow", 0)
 		-- Tabs grow into spare room but never shrink below their label.
 		Ui.new("UIFlexItem", { FlexMode = Enum.UIFlexMode.Grow, Parent = shadow })
 		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 1), Size = UDim2.new(1, -16, 0, 2), Parent = face }, { Ui.round() })
@@ -1756,7 +1755,6 @@ function Ui.railTabs(sheet: Frame, body: Frame, items: { { id: string, label: st
 			class = "TextButton",
 			colors = "white",
 		})
-		face:SetAttribute("MaxGrow", 0)
 		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 2), Size = UDim2.new(1, -16, 0, 3), Parent = face }, { Ui.round() })
 		gloss.Visible = false
 		local label = Ui.text({ Name = "Label", Text = it.label, TextSize = textSize, TextWrapped = true, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), TextColor3 = Ui.MUTED, Parent = face })

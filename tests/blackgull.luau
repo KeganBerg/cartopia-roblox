@@ -63,7 +63,8 @@ return function(test)
 				assert(not p.text or not string.find(p.text, "·", 1, true), p.text)
 			end
 		end
-		assert(total < 20000, total)
+		-- (Rooms and their walls are only built from close by, one or two buildings at a time.)
+		assert(total < 22500, total)
 		for _, f in { P.gateLeaf(1), P.gateLeaf(-1), P.gateChain(), P.gateKey(), P.clockHand(), P.birds(), P.mist() } do
 			assert(#f > 0)
 		end
@@ -87,5 +88,54 @@ return function(test)
 		local L = P.LANDING
 		assert(G.reachable(L.x, L.z) and L.y > G.TIDE.high)
 		assert(Prison.fromState({}).gate == false)
+	end)
+
+	test("blackgull: what moves by itself is where it belongs, and no rat runs through a wall", function()
+		local L = require("../src/shared/PrisonLife")
+		local all = {}
+		for _, s in P.spots() do
+			if s.kind ~= "tideroad" then
+				for _, p in s.make() do
+					if p.lod ~= "mid" then
+						table.insert(all, { n = p.n, u = s.x + p.u - G.X, y = p.y, v = s.z + p.v - G.Z, p = p })
+					end
+				end
+			end
+		end
+		local function by(q, r, ...): boolean
+			for _, a in all do
+				if table.find({ ... }, a.n) and math.abs(a.u - q.u) < r and math.abs(a.v - q.v) < r and math.abs(a.y - q.y) < r then
+					return true
+				end
+			end
+			return false
+		end
+		for _, a in L.AIR do
+			if a.kind ~= "dust" then
+				assert(by(a, 3.4, "ChimneyPot", "FlueCap", "LookoutFlue", "UrnLid", "HutKettleSpout"), `{a.kind} {a.u} {a.v} comes out of nothing`)
+			end
+		end
+		for _, c in L.CLOCKS do
+			assert(by(c, 0.3, "ClockFace", "MantelClockFace"), `no clock at {c.u} {c.v}`)
+		end
+		for _, q in L.VANES do
+			assert(by(q, 0.1, "Weathervane"))
+		end
+		for _, q in L.SCREENS do
+			assert(by(q, 0.3, "Screen"))
+		end
+		assert(by(L.MAST, 0.1, "MastLamp") and by(L.LENS, 1.5, "LensRing"))
+		for _, r in L.RATS do
+			for _, a in all do
+				local w, d = a.p.w, a.p.d
+				local c, s = math.abs(math.cos(a.p.ry or 0)), math.abs(math.sin(a.p.ry or 0))
+				local eu, ev = (c * w + s * d) / 2 + 0.3, (s * w + c * d) / 2 + 0.3
+				if a.y + a.p.h / 2 > r[2] + 0.55 and a.y - a.p.h / 2 < r[2] + 1 and (a.p.rz or 0) == 0 and (a.p.rx or 0) == 0 then
+					assert(a.u + eu < r[1] or a.u - eu > r[4] or math.abs(a.v - r[3]) > ev, `a rat runs through {a.n} at {a.u} {a.v}`)
+				end
+			end
+		end
+		local h, m, s = L.hands(15, 30, 45)
+		assert(math.abs(h - 3.5 / 12 * math.pi * 2) < 1e-6 and math.abs(m - (30.75 / 60) * math.pi * 2) < 1e-6 and math.abs(s - math.pi * 1.5) < 1e-6)
 	end)
 end

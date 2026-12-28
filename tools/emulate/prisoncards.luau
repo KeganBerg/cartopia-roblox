@@ -79,7 +79,7 @@ Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
-for _, id in { "records", "found", "letters", "plates", "gates" } do
+for _, id in { "chart", "records", "found", "letters", "plates", "gates" } do
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
@@ -101,7 +101,9 @@ for _, id in { "records", "found", "letters", "plates", "gates" } do
 		store.useGame.setState({ level = 12 })
 		local ctx = { gui = root, open = function() end, toast = function() end }
 		-- (Player 7's own: any number will do.)
-		if id == "records" then
+		if id == "chart" then
+			Cards.chart(ctx, function() end)
+		elseif id == "records" then
 			Cards.records(ctx, { [1] = true }, 7)
 		elseif id == "found" then
 			Cards.records(ctx, { [1] = true, [2] = true, [3] = true }, 7)
