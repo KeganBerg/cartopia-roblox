@@ -85,15 +85,11 @@ end
 IslandClient.GROUND = { Grass = Far.COLOURS.Grass, LeafyGrass = Far.COLOURS.LeafyGrass, Sand = Far.COLOURS.Sand, Ground = Far.COLOURS.Ground, Rock = Far.COLOURS.Rock, Mud = Far.COLOURS.Mud }
 IslandClient.WATER = { color = "#1ea7b8", transparency = 0.45, reflectance = 0.45 }
 IslandClient.SEA = "#188ca2" -- the sea drawn to the horizon (under the water's top near the island)
-local SEA_Y = Island.WATER - 6
-local SEA_TILE = 2048
-local SEA_RING = 2 -- tiles each way round the one under you
 
 local lookOn = false
 local kept: { [Enum.Material]: Color3 } = {}
 local keptWater: { any }? = nil
 local seaFolder: Folder? = nil
-local seaParts: { BasePart } = {}
 local farFolder: Folder? = nil
 local farTiles: { { x: number, z: number, model: Model, shown: boolean } } = {}
 
@@ -138,10 +134,16 @@ local function setLook(on: boolean)
 		terrain.WaterReflectance = IslandClient.WATER.reflectance
 		local sea = Instance.new("Folder")
 		sea.Name = "MangoKeySea"
-		for _ = 1, (SEA_RING * 2 + 1) ^ 2 do
-			local p = plainPart(sea, "Sea", Vector3.new(SEA_TILE, 1, SEA_TILE), CFrame.new(0, SEA_Y - 0.5, 0), IslandClient.SEA)
+		for _, sh in Island.seaSheets() do
+			local w, d = math.min(sh.w, 2048), math.min(sh.d, 2048)
+			local p = plainPart(sea, if sh.far then "SeaFar" else "Sea", Vector3.new(w, 1, d), CFrame.new(sh.x, sh.top - 0.5, sh.z), IslandClient.SEA)
 			p.Reflectance = 0.05
-			table.insert(seaParts, p)
+			if sh.far then
+				-- (Wider than a part can be: its mesh stretched.)
+				local mesh = Instance.new("BlockMesh")
+				mesh.Scale = Vector3.new(sh.w / w, 1, sh.d / d)
+				mesh.Parent = p
+			end
 		end
 		sea.Parent = workspace
 		seaFolder = sea
@@ -164,7 +166,6 @@ local function setLook(on: boolean)
 			seaFolder:Destroy()
 			seaFolder = nil
 		end
-		seaParts = {}
 		if farFolder then
 			farFolder:Destroy()
 			farFolder = nil
@@ -179,23 +180,8 @@ local function setLook(on: boolean)
 end
 IslandClient.setLook = setLook
 
--- The sea's tiles round p, and the far copy's tiles shown past Far.NEAR from it.
+-- The far copy's tiles shown past Far.NEAR from p.
 local function placeLook(p: Vector3)
-	local cx = math.floor(p.X / SEA_TILE + 0.5) * SEA_TILE
-	local cz = math.floor(p.Z / SEA_TILE + 0.5) * SEA_TILE
-	local k = 0
-	for i = -SEA_RING, SEA_RING do
-		for j = -SEA_RING, SEA_RING do
-			k += 1
-			local part = seaParts[k]
-			if part then
-				local want = CFrame.new(cx + i * SEA_TILE, SEA_Y - 0.5, cz + j * SEA_TILE)
-				if part.CFrame ~= want then
-					part.CFrame = want
-				end
-			end
-		end
-	end
 	local folder = farFolder
 	for _, t in farTiles do
 		local show = math.max(math.abs(t.x - p.X), math.abs(t.z - p.Z)) > Far.NEAR
@@ -733,6 +719,13 @@ function IslandClient.start()
 		promptsFit()
 		local wait = 0
 		RunService.Heartbeat:Connect(function(dt)
+			-- (Warped away: the look goes at once, or the sea would lie over the place you land in.)
+			if lookOn and not riding then
+				local _, r = rootOf()
+				if r and not Island.near(r.Position.X, r.Position.Z) then
+					setLook(false)
+				end
+			end
 			wait -= dt
 			if wait > 0 then
 				return

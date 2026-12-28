@@ -58,6 +58,54 @@ return function(test)
 		return n
 	end
 
+	test("the sea's sheet never lies in the sandy sea floor, and the open sea reaches the horizon", function()
+		-- How high Roblox draws the sea floor for a sampled height (server/Island.chunk: filled 2
+		-- studs under it, a voxel less than half full left to the water, drawn 2 over the fill).
+		local function drawn(h: number): number
+			local fill = h - 2
+			local lo = math.floor(fill / 4) * 4
+			return if (fill - lo) / 4 < 0.5 then lo + 2 else fill + 2
+		end
+		local E = Island.terrainEdge()
+		local wet, close = 0, 0
+		for x = E.x0, E.x1, 16 do
+			for z = E.z0, E.z1, 16 do
+				local h = Island.sample(x, z).h
+				if h < Island.WATER then
+					wet += 1
+					if math.abs(drawn(h) - Island.SEA_BED) < 1 then
+						close += 1
+					end
+				end
+			end
+		end
+		assert(close / wet < 0.01, `{close} of {wet} columns of sea floor lie in the sheet`)
+		-- Every spot from the island out to the horizon has a sheet over it: the low one inside the
+		-- Terrain, the open sea outside; no two sheets lie together there.
+		local sheets = Island.seaSheets()
+		for k = 0, 71 do
+			local th = k / 72 * 2 * math.pi + 0.013
+			local r = 10
+			while r < Island.SEA_FAR - 10 do
+				local x, z = Island.X + math.cos(th) * r, Island.Z + math.sin(th) * r
+				local tops = {}
+				for _, s in sheets do
+					assert(s.far or (s.w <= 2048 and s.d <= 2048), "a plain sheet is too wide for a part")
+					if math.abs(x - s.x) <= s.w / 2 and math.abs(z - s.z) <= s.d / 2 then
+						for _, t in tops do
+							assert(math.abs(t - s.top) > 1, `two sheets lie together at {x}, {z}`)
+						end
+						table.insert(tops, s.top)
+					end
+				end
+				local inside = x > E.x0 and x < E.x1 and z > E.z0 and z < E.z1
+				assert(#tops > 0, `no sea at {x}, {z}`)
+				assert(math.max(table.unpack(tops)) == (if inside then Island.SEA_BED elseif r < Island.SEA_NEAR then Island.SEA_TOP else math.max(table.unpack(tops))), `the wrong sea at {x}, {z}`)
+				r *= 1.07
+			end
+		end
+	end)
+
 	test("island: the ground rises from a deep sea to beaches, lowland and Mount Ember", function()
 		local B = Island.BOX
 		for _, c in { { B.x0 + 20, B.z0 + 20 }, { B.x1 - 20, B.z0 + 20 }, { B.x0 + 20, B.z1 - 20 }, { B.x1 - 20, B.z1 - 20 } } do
