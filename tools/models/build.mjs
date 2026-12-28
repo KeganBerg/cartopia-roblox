@@ -47,7 +47,10 @@ const MERGE_CHUNK = 700
 const MERGE_TRIS = 10000
 // The drag strips, always seen looking down them, merge over bigger patches with the street down
 // the middle of one, so a strip is fewer parts (props/venueart.mjs cuts its shapes the same way).
-const STRIP = /^race:(main|beach|desert|snow|farm|docks)(:|$)/
+// Each is a model of its own beside the web's plain one ("race:beach" -> "race:scene-beach"), which
+// the game falls back on while a sculpted one's meshes aren't all in.
+const VENUE = /^race:(main|beach|desert|snow|farm|docks)(:|$)/
+const STRIP = /^race:scene-/
 const STRIP_CHUNK = 1000
 // The far land (horizon:land) reaches 15,000 studs out and is only ever seen from afar, so it
 // merges over bigger patches (a part can measure at most 2,048 studs).
@@ -694,7 +697,7 @@ export function convert(data) {
       // Small race pieces (anything but signs) go to the mesh merge whatever their shape.
       // (Main Street's lower towers stay parts of their own: client/VenueDress puts windows on them.)
       const box = geo.type === 'BoxGeometry' && T ? [P.width, P.height, P.depth].map((x, k) => x * T.s[k] * SCALE) : null
-      const tower = model.kind === 'race' && model.id.startsWith('race:main') && box !== null && box[1] > 24 && box[0] > 14 && box[2] > 14
+      const tower = model.kind === 'race' && /^race:(scene-)?main/.test(model.id) && box !== null && box[1] > 24 && box[0] > 14 && box[2] > 14
       const small = model.kind === 'race' && !piece.look.text && T && Math.max(...bounds(geo.pos).s.map((x, k) => x * T.s[k])) * SCALE < RACE_SMALL && !tower
       if (T && !T.mirrored && piece.group === undefined && pristine(geo) && !small) {
         const [X, Y, Z] = T.axes
@@ -1523,7 +1526,8 @@ return Scenery
 `
   writeFileSync(join(OUT_DIR, 'Scenery.luau'), sc)
   // The drag strip at each race venue, in studs from the start line's middle: "race:<venue>", and
-  // "race:<venue>:far", the horizon, drawn round the camera (it rides along with it).
+  // "race:<venue>:far", the horizon, drawn round the camera (it rides along with it); the sculpted
+  // ones are "race:scene-<venue>".
   const rs = header('The drag strip and its scenery at each race venue (RaceScene.tsx, RaceVenues.tsx, Skyline.tsx).') + `local RaceScenery = {}
 
 RaceScenery.MODELS = {
@@ -1662,12 +1666,16 @@ export function addKartCircuits(data) {
   for (const [name, scene] of Object.entries({ 'stand-1': grandstand('#c9322c', 42), 'stand-2': grandstand('#2360ad', 43), prize: prizebox(), cone: cone(), carton: carton(), worker: worker(), 'palm-1': palmtree(1), 'palm-2': palmtree(2), marram: marram() })) addScene(data, `race:kart-${name}`, scene)
 }
 
-// The drag strips' street and scenery (tools/models/props/venueart.mjs), in place of the web's plain
-// shapes, on every venue's strips and their horizons.
+// The drag strips' street and scenery (tools/models/props/venueart.mjs) on every venue's strips and
+// their horizons: "race:scene-<venue>[:<dist>|:far]", the web's model with its plain shapes swapped
+// for sculpted ones. (After the web's own, so those keep their packs.)
 export function addStrips(data) {
   const season = data.season ?? lawn.season
-  for (const m of data.models.filter((x) => x.kind === 'race' && STRIP.test(x.id))) {
+  for (const web of data.models.filter((x) => x.kind === 'race' && VENUE.test(x.id))) {
+    const m = { ...web, pieces: [...web.pieces] }
     const scene = m.id.endsWith(':far') ? dressFar(data, m, season) : dressStrip(data, m, season)
+    m.id = m.id.replace('race:', 'race:scene-')
+    data.models.push(m)
     if (scene) addScene(data, m.id, scene)
   }
 }

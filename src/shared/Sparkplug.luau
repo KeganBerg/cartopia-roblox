@@ -14,6 +14,14 @@
 -- the shop's middle, the world's z less CZ) so plain Luau (tests) can read it; parts are made only
 -- in build (server/World).
 
+-- (Roblox's `game`, looked up so plain Luau (the tests) can load this too.)
+local FlatPaint = (function(): any
+	local env = (getfenv(1) :: any)
+	return if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+		else (require :: any)("./FlatPaint")
+end)()
+
 local Sparkplug = {}
 
 Sparkplug.NAME = "Sparkplug Customs"
@@ -298,16 +306,16 @@ function Sparkplug.build(parent: Instance): Model
 	for i, bx in S.BAYS do
 		for _, side in { -1, 1 } do
 			for k = 0, 4 do
-				box(apron, "LaneLine", Vector3.new(0.8, 0.1, 6), bx + side * (S.BAY_W / 2 - 1), T + 0.05, S.FRONT - 8 - k * 11, LINE, { CanCollide = false })
+				FlatPaint.mark(box(apron, "LaneLine", Vector3.new(0.8, 0.1, 6), bx + side * (S.BAY_W / 2 - 1), T + 0.05, S.FRONT - 8 - k * 11, LINE, { CanCollide = false }), 0.1, 0.03)
 			end
 		end
 		-- An arrow pointing in: shaft and head.
 		-- (The head's two bars meet at its tip, toward the shop.)
-		box(apron, "Arrow", Vector3.new(2.4, 0.1, 12), bx, T + 0.05, S.FRONT - 29, LINE, { CanCollide = false })
+		FlatPaint.mark(box(apron, "Arrow", Vector3.new(2.4, 0.1, 12), bx, T + 0.05, S.FRONT - 29, LINE, { CanCollide = false }), 0.1, 0.03)
 		local tipZ, lean = S.FRONT - 19.5, math.rad(42)
 		for _, side in { -1, 1 } do
 			local half = 3.6
-			box(apron, "ArrowHead", Vector3.new(2.2, 0.1, 2 * half), bx + side * half * math.sin(lean), T + 0.05, tipZ - half * math.cos(lean), LINE, { CanCollide = false }, CFrame.Angles(0, -side * lean, 0))
+			FlatPaint.mark(box(apron, "ArrowHead", Vector3.new(2.2, 0.1, 2 * half), bx + side * half * math.sin(lean), T + 0.05, tipZ - half * math.cos(lean), LINE, { CanCollide = false }, CFrame.Angles(0, -side * lean, 0)), 0.1, 0.03)
 		end
 		-- The bay's number on the asphalt.
 		local num = box(apron, "BayNumber", Vector3.new(9, 0.1, 9), bx, T + 0.06, S.FRONT - 46, ASPHALT, { CanCollide = false, Material = M.Asphalt })
@@ -316,7 +324,7 @@ function Sparkplug.build(parent: Instance): Model
 	-- Parking bays along the apron's sides (for people walking in).
 	for _, side in { -1, 1 } do
 		for k = 0, 3 do
-			box(apron, "BayLine", Vector3.new(16, 0.1, 0.6), side * (S.APRON - 9), T + 0.05, kerbZ + 30 + k * 14, LINE, { CanCollide = false })
+			FlatPaint.mark(box(apron, "BayLine", Vector3.new(16, 0.1, 0.6), side * (S.APRON - 9), T + 0.05, kerbZ + 30 + k * 14, LINE, { CanCollide = false }), 0.1, 0.03)
 		end
 	end
 	-- Planters along the apron's edges (no hard edge where the paving meets the meadow).

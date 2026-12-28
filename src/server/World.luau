@@ -22,6 +22,10 @@ local HubPlaza = if roblox
 local StuntPark = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StuntPark")) :: any
 	else nil
+-- Road paint that lies flush up close (Roblox only: tags its parts).
+local FlatPaint = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+	else nil
 -- New Year's Eve: the Countdown Tower on the fountain and the fireworks racks (Roblox only).
 local Fireworks = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Fireworks")) :: any
@@ -753,6 +757,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			local z = -length / 2 + 12 + d * (length - 24) / (n - 1)
 			local dash = part(spurs, "Line", Vector3.new(0.8, 0.4, 9), f * CFrame.new(0, 0.1, z), EDGE)
 			dash.CanCollide = false
+			if FlatPaint then
+				FlatPaint.mark(dash, 0.3)
+			end
 		end
 	end
 

@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local ModelShelf = require(script.Parent.ModelShelf)
+local FlatPaint = require(ReplicatedStorage.Shared.FlatPaint)
 local data = require(Game.data) :: any
 local K = require(Game.kart) :: any
 local obstacles = require(Game.obstacles) :: any
@@ -67,6 +68,18 @@ local function W(x: number, y: number, z: number): Vector3
 end
 KartWorld.W = W
 
+-- What's painted on the road: how far it stands over the tarmac, and how far up close
+-- (shared/FlatPaint), the chequers over the lines and the boost pads' chevrons over the pads.
+local LINE_UP = (Y_PAINT - Y_ROAD) * S
+local PAINTED: { [string]: { number } } = {
+	Line = { LINE_UP, 0.04 },
+	GridBox = { LINE_UP + 0.05, 0.06 },
+	RacingLine = { LINE_UP + 0.05, 0.05 },
+	Checker = { (Y_MARK - Y_ROAD) * S, 0.08 },
+	BoostPad = { LINE_UP + 0.05, 0.06 },
+	Chevron = { LINE_UP + 0.1, 0.09 },
+}
+
 local function part(props: { [string]: any }, parent: Instance): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -81,6 +94,10 @@ local function part(props: { [string]: any }, parent: Instance): Part
 		(p :: any)[k] = v
 	end
 	p.Parent = parent
+	local proud = PAINTED[p.Name]
+	if proud then
+		FlatPaint.mark(p, proud[1], proud[2])
+	end
 	return p
 end
 KartWorld.part = part

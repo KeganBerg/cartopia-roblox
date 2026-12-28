@@ -1289,7 +1289,7 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					local lu, lv = wx * cy - wz * sy, wx * sy + wz * cy
 					local g = groundOf(gx, gz)
 					local y = g + PAINT_UP - 0.2 - oy
-					box(list, n, "Block", lu, y, lv, w, 0.4, run + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
+					box(list, n, "Block", lu, y, lv, w, 0.4, run + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx, proud = PAINT_UP, low = 0.1 })
 				end
 				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
 				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
