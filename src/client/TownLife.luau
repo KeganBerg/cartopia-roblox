@@ -40,6 +40,7 @@ local Faces = require(Shared:WaitForChild("AvatarFaces")) :: any
 -- (Uploaded pictures are decals: Pictures swaps in the image inside once the server finds it.)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Thought = require(script.Parent:WaitForChild("Thought"))
+local Away = require(script.Parent.Away)
 local ClockShift = require(script.Parent.ClockShift)
 
 local TownLife = {}
@@ -2101,7 +2102,7 @@ function TownLife.start()
 			update(Remote.last.save)
 		end
 		TownLife.running = true
-		RunService.RenderStepped:Connect(step)
+		RunService.RenderStepped:Connect(Away.gate(step))
 	end)
 end
 

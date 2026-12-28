@@ -49,6 +49,7 @@ local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 
 local TownTrees = require(script.Parent:WaitForChild("TownTrees"))
+local Away = require(script.Parent.Away)
 
 local WorldLife = {}
 
@@ -3161,6 +3162,9 @@ function WorldLife.start()
 		Builder.useLibrary(60)
 		local step = WorldLife.attach(world)
 		RunService.RenderStepped:Connect(function(rawDt: number)
+			if Away.on then
+				return
+			end
 			local cam = workspace.CurrentCamera
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
