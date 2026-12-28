@@ -378,6 +378,8 @@ const bend = (R, floor, ceil) => thing((g) => {
   sheet(R - 2.49, floor, floor + 0.93, matte('#2a1b34'))
   ledge(R - 2.49, R - 2.3, floor + 0.93, matte('#2a1b34'))
 })
+// The gallery floor's brass line round a corner, about the bend's middle.
+const linebend = (r) => thing((g) => put(new T.RingGeometry(r - 0.2, r + 0.2, 48, 1, 0, HALF), both(matte('#d9a441')), 0, 0, 0, g, HALF))
 // A fan of glass on a wall, about its middle.
 const sconce = thing((g) => {
   put(new T.CylinderGeometry(1.5, 0.5, 2.6, 16, 1, false, -HALF, Math.PI), { ...glow('#ffcf8a') }, 0, 0.3, 0, g)
@@ -488,7 +490,9 @@ const bigsix = six((g) => {
   // His eyes, awake and asleep: a car's lamps, their lids down when he sleeps.
   const awake = group(g, 'eyes'), asleep = group(g, 'shut')
   for (const q of [-1, 1]) {
-    const e = at(awake, q * 12.5, 90, 7, -HALF), z = at(asleep, q * 12.5, 90, 7, -HALF)
+    // (Leaning out over his moustache and looking down, so he can be seen from the floor.)
+    const e = at(awake, q * 12.5, 90, 14, -HALF), z = at(asleep, q * 12.5, 90, 14, -HALF)
+    e.rotation.x = z.rotation.x = 0.45
     lamp(e, 0, 0, 0, 9.2, glow('#ffe2a0'))
     put(ball(3.8, 30), matte('#1a100a'), 6.2, -0.9, q * 0.8, e).scale.x = 0.4
     put(new T.SphereGeometry(9.9, 40, 12, 0, Math.PI * 2, 0, 0.95), both(red()), -0.6, 0, 0, e, q * 0.24, 0, -0.6)
@@ -596,7 +600,7 @@ const cone = thing((g) => {
   put(round(2.4, 0.24, 2.4, 0.1), dark(), 0, 0.12, 0, g)
 })
 const tyres = thing((g) => {
-  for (let i = 0; i < 4; i++) flatRing(1.7, 0.75, dark(), (i % 2) * 0.24, 0.75 + i * 1.4, 0, g, 24)
+  for (let i = 0; i < 4; i++) put(new T.TorusGeometry(1.7, 0.75, 18, 44), dark(), (i % 2) * 0.24, 0.75 + i * 1.4, 0, g, HALF)
 })
 
 export const THINGS = {
@@ -627,6 +631,8 @@ export const THINGS = {
   pendant,
   stagelamp,
   bend: bend(34, 1, 35),
+  linebend1: linebend(29),
+  linebend2: linebend(4),
   sconce,
   clock,
   till,
