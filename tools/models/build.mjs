@@ -21,7 +21,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
-import { chequer, polishBuilding, settleFaces } from './walk.mjs'
+import { chequer, markPads, polishBuilding, settleFaces, widenSigns } from './walk.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -716,9 +716,13 @@ export function convert(data) {
       }
     }
     if (model.kind === 'building') {
-      const chequered = model.pieces.flatMap((piece, i) => (piece.look.tex === 'checkerTex' ? partsOf[i].map((k) => parts[k - 1]) : []))
+      // (Textures a flat colour loses: a finish banner's squares, a helipad's H.)
+      const drawnWith = (tex) => model.pieces.flatMap((piece, i) => (piece.look.tex === tex ? partsOf[i].map((k) => parts[k - 1]) : []))
+      const chequered = drawnWith('checkerTex'), pads = drawnWith('helipadTex')
+      if (model.block) widenSigns(parts, looks)
       const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true), model.id.startsWith('carwash') ? 3 : 0, chequered)
       if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
+      if (pads.length) markPads(parts, pads, lookId({ c: '#fafafa', o: 1 }, false, true))
       stats.moved += r.moved
       stats.windows += r.windows
       stats.settled += r.settled

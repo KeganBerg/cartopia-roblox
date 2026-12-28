@@ -301,6 +301,63 @@ export function settleFaces(parts, looks) {
   return raised.size
 }
 
+// A pool's water or a mat drawn a hair under the top of the solid slab it's set in can't be seen:
+// it comes up to lie on it.
+export function liftSheets(parts, looks) {
+  const world = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  const seen = (p) => (p[0] === 'b' || p[0] === 'c') && looks[p[11] - 1].transparency <= 0.05
+  const all = parts.filter(seen).map((p) => ({ p, e: extent(p, world) }))
+  let n = 0
+  for (const s of all) {
+    if (s.e[1][1] - s.e[1][0] > 0.1 || s.e[0][1] - s.e[0][0] < 2 || s.e[2][1] - s.e[2][0] < 2) continue
+    let top = s.e[1][1]
+    for (const o of all) {
+      const under = o.e[1][1] - s.e[1][1]
+      if (o.p[0] !== 'b' || under < 0 || under > 0.3 || o.e[1][0] >= s.e[1][0] || looks[o.p[11] - 1].color === looks[s.p[11] - 1].color) continue
+      if (![0, 2].every((k) => o.e[k][0] < s.e[k][0] - 0.05 && o.e[k][1] > s.e[k][1] + 0.05)) continue
+      top = Math.max(top, o.e[1][1] + 0.08)
+    }
+    if (top > s.e[1][1]) {
+      s.p[2] += top - s.e[1][1]
+      n++
+      if (process.env.WALK_LOG) console.log('  sheet', looks[s.p[11] - 1].color, s.p.slice(1, 4), s.p.slice(8, 11))
+    }
+  }
+  return n
+}
+
+// A merged block's long signboard whose lettering panel kept its single width: the panel fills it.
+export function widenSigns(parts, looks) {
+  for (const s of parts) {
+    if (s[0] !== 'b' || !looks[s[11] - 1].text || s[10] > 1) continue
+    const frame = axesOf(s)
+    const at = extent(s, frame)
+    const mid = (at[0][0] + at[0][1]) / 2
+    for (const p of parts) {
+      if (p === s || p[0] !== 'b' || looks[p[11] - 1].text) continue
+      const e = extent(p, frame)
+      const wide = e[0][1] - e[0][0], high = e[1][1] - e[1][0]
+      if (wide < 1.3 * s[8] || wide > 4 * s[8] || high < 0.95 * s[9] || high > 1.6 * s[9] || e[2][1] - e[2][0] > 1.5) continue
+      if (Math.abs((e[0][0] + e[0][1]) / 2 - mid) > 0.6 || e[1][0] > at[1][0] + 0.1 || e[1][1] < at[1][1] - 0.1) continue
+      if (e[2][1] > at[2][1] + 0.05 || e[2][1] < at[2][0] - 0.4) continue
+      s[8] = wide - Math.max(0.6, high - s[9])
+      break
+    }
+  }
+}
+
+// A helipad's white H (the web paints it in the pad's texture). `pads`: the pad pieces.
+export function markPads(parts, pads, white) {
+  const world = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  for (const p of pads) {
+    const e = extent(p, world)
+    const across = Math.min(e[0][1] - e[0][0], e[2][1] - e[2][0])
+    const [long, wide, bar] = [0.44, 0.34, 0.1].map((k) => k * across)
+    const x = (e[0][0] + e[0][1]) / 2, z = (e[2][0] + e[2][1]) / 2, y = e[1][1] + 0.04
+    for (const [dx, w, d] of [[-(wide - bar) / 2, bar, long], [(wide - bar) / 2, bar, long], [0, wide - 2 * bar, bar]]) parts.push(['b', x + dx, y, z, 0, 0, 0, 1, w, 0.08, d, white])
+  }
+}
+
 // Signs whose lettering something pokes through (a window on the wall behind, the posts that hold it
 // up): the sign comes forward until its face is clear, its back staying where it was. `curved`: how
 // far it may come to clear a curved piece too (the car wash's tunnel).
@@ -361,6 +418,7 @@ export function chequer(parts, panels, black) {
 
 // lot: the building's footprint in studs, [width, depth], round the origin (when the export gave it).
 export function polishBuilding(parts, lot, looks, frameLook, glassLook, curved, panels) {
+  liftSheets(parts, looks)
   const walls = wallsOf(parts, looks)
   if (!walls.length) return { moved: 0, windows: 0, settled: settleFaces(parts, looks), signs: clearSigns(parts, looks, curved, panels) }
   const moved = moveProps(parts, walls, lot)
