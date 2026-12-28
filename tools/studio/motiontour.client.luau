@@ -3,6 +3,8 @@
 --   MoRun  "people"  stands in a Velora street; the camera walks beside a walker of each body style
 --                    (20 s each), then says the frame time and what drawing a person costs, old and new
 --          "car"     drives a hilly road by itself (away, slalom, brakes), filmed from the side
+--          "driver"  the same drive in an open car, filmed close on its driver
+--          "snow"    Snowcrest: two skaters on the rink, then a skier and a snowboarder (10 s each)
 --          "stop"    ends whatever's running
 -- MoAt says what's on screen just now. Everything it prints starts with MO.
 if not game:GetService("RunService"):IsStudio() then
@@ -107,11 +109,11 @@ local function people()
 end
 
 local ROAD, FROM = 1, 2270 -- (the steepest bit of the ring road through the pass)
-local function car()
+local function car(model, close)
 	local road = Landscape.ROADS[ROAD]
 	local a, b = road[FROM], road[FROM + 3]
 	local _, y = Landscape.road(a[1], a[2])
-	print("MO put", put:InvokeServer(CFrame.lookAt(Vector3.new(a[1], y + 4, a[2]), Vector3.new(b[1], y + 4, b[2])), true))
+	print("MO put", put:InvokeServer(CFrame.lookAt(Vector3.new(a[1], y + 4, a[2]), Vector3.new(b[1], y + 4, b[2])), true, model))
 	task.wait(10)
 	local controls = TownCamera.controls()
 	local usual = controls.GetMoveVector
@@ -122,6 +124,9 @@ local function car()
 	local root = player.Character.HumanoidRootPart
 	view = function()
 		local cf = root.CFrame
+		if close then
+			return CFrame.lookAt(cf * Vector3.new(-3, 3.2, -9), cf * Vector3.new(0, 0.2, 0))
+		end
 		return CFrame.lookAt(cf * Vector3.new(-20, 3, -6), cf.Position)
 	end
 	for _, s in { { "stands", 0, 0, 2 }, { "pulls away", 0, 1, 3 }, { "bends right", 0.6, 1, 1.2 }, { "bends left", -0.6, 1, 1.2 }, { "straight", 0, 1, 2 }, { "brakes", 0, -1, 1 }, { "rolls to a stop", 0, 0, 3 } } do
@@ -142,7 +147,57 @@ local function car()
 	end
 	controls.GetMoveVector = usual
 	view = nil
-	print("MOEND car")
+	print(if close then "MOEND driver" else "MOEND car")
+end
+
+local function snow()
+	local Folk = require(Shared:WaitForChild("SnowFolk"))
+	local Skiers = require(Shared:WaitForChild("SnowSkiers"))
+	local seen = 0
+	for _, f in Folk.people() do
+		if f.kind == "skate" and seen == 0 then
+			local x, y, z = Folk.at(f, 0)
+			print("MO put", put:InvokeServer(CFrame.new(x, y + 5, z), false))
+			seen = 1
+		end
+	end
+	task.wait(12)
+	local function watch(name, person, off)
+		local head = person and person.fig.bits[1].part
+		if not head then
+			print("MO nobody:", name)
+			return
+		end
+		player:SetAttribute("MoAt", name)
+		local at = head.Position
+		view = function()
+			at = at:Lerp(head.Position, 0.25)
+			return CFrame.lookAt(at + off, at - Vector3.new(0, 1.5, 0))
+		end
+		local ms, worst = frames(10)
+		print(string.format("MO %s: %.1f ms a frame, worst %.1f", name, ms, worst))
+	end
+	local folk = require(Client:WaitForChild("SnowLife"))._folk()
+	local n = 0
+	for _, f in folk do
+		if f.one.kind == "skate" and n < 2 then
+			n += 1
+			watch("skater " .. n, f, Vector3.new(8, 2, 9))
+		end
+	end
+	for _, board in { false, true } do
+		for _, f in require(Client:WaitForChild("SnowSkiers"))._folk() do
+			local s = Skiers.at(f.one, workspace:GetServerTimeNow(), true)
+			if s.mode == "ski" and (f.one.board == true) == board then
+				put:InvokeServer(CFrame.new(s.x + 12, s.y + 8, s.z), false)
+				task.wait(3)
+				watch(if board then "snowboarder" else "skier", f, Vector3.new(9, 3, 10))
+				break
+			end
+		end
+	end
+	view = nil
+	print("MOEND snow")
 end
 
 player:GetAttributeChangedSignal("MoRun"):Connect(function()
@@ -153,7 +208,11 @@ player:GetAttributeChangedSignal("MoRun"):Connect(function()
 	player:SetAttribute("MoRun", nil)
 	view = nil
 	if v ~= "stop" then
-		task.spawn(if v == "car" then car else people)
+		if v == "driver" then
+			task.spawn(car, "miata", true)
+		else
+			task.spawn(if v == "car" then car elseif v == "snow" then snow else people)
+		end
 	end
 end)
 print("MO client ready")

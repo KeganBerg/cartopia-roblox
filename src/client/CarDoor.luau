@@ -36,6 +36,10 @@ type Open = {
 
 local CarDoor = {}
 
+-- Off until the doors' own shapes are up on Roblox (a publish uploads them) and have been seen moving in
+-- Studio; the cars get in and out as they did meanwhile.
+CarDoor.ON = false
+
 -- A latch letting go, and the soft thump of the door meeting its frame: quiet, under everything else.
 local function sound(speed: number, volume: number)
 	pcall(function()
@@ -57,7 +61,7 @@ end
 -- Whether a car has a door to open, all its shapes in. (The server loads them as you walk up:
 -- server/GetIn "door".)
 function CarDoor.ready(id: any): boolean
-	if not entryOf(id) then
+	if not CarDoor.has(id) then
 		return false
 	end
 	for _, name in { `door:{id}`, `shell:{id}`, `door:{id}:panels`, `shell:{id}:panels` } do
@@ -69,7 +73,7 @@ function CarDoor.ready(id: any): boolean
 end
 
 function CarDoor.has(id: any): boolean
-	return entryOf(id) ~= nil
+	return CarDoor.ON and entryOf(id) ~= nil
 end
 
 -- What a door's put together from on this very car: its parts that are hidden, and each piece of the

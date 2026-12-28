@@ -56,6 +56,7 @@ for i, id in ids do
 end
 
 local Door = emu.require(Client.CarDoor)
+Door.ON = true
 local frames, parts = {}, {}
 local order, index = {}, {}
 local function take()
