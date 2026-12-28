@@ -76,18 +76,57 @@ end
 -- ---- In and out -----------------------------------------------------------------------------------------------
 
 local builders: { [string]: (Model) -> () } = {}
--- Between the walls the camera sees through what's in its way, rather than squeezing up against the
--- player under each ceiling (Studio 2026-12-28): what it was before, to put back.
-local seeThrough: Enum.DevCameraOcclusionMode? = nil
+-- Between the walls the camera sees through the ledges, ladders and ceilings in its way, rather than
+-- squeezing up against the player under each one (Studio 2026-12-28). A script may not change the
+-- player's own camera setting (it's an error, and it left the next room empty), so what's solid there
+-- is an unseen copy, which the camera passes, and what's seen fades while it's in the way.
+type Veil = { part: BasePart, half: Vector3, k: number }
+local veils: { Veil } = {}
+local VEIL = 0.82 -- how faded it goes
+local VEILS = { GapSlab = true, HoleBeam = true, LadderSide = true, LadderRung = true, Ledge = true, LedgeStep = true, LedgePipe = true, PipeFlange = true, Joist = true, Rubble = true, GapBulb = true, BulbBase = true, BulbCable = true }
+local function veil(m: Model, list: { any })
+	for _, b in list do
+		local part = b.part :: BasePart
+		if VEILS[part.Name] and part.Transparency < 1 then
+			if part.CanCollide then
+				local solid = part:Clone()
+				solid.Name = "Solid"
+				solid.Transparency = 1
+				solid.Parent = m
+				part.CanCollide = false
+			end
+			table.insert(veils, { part = part, half = part.Size / 2, k = 0 })
+		end
+	end
+end
+local function stepVeils(dt: number)
+	local cam = workspace.CurrentCamera
+	local _, root = SandKit.body()
+	if not cam or not root then
+		return
+	end
+	local eye, head = cam.CFrame.Position, root.Position + Vector3.new(0, 1.5, 0)
+	for i = #veils, 1, -1 do
+		local v = veils[i]
+		if not v.part.Parent then
+			table.remove(veils, i)
+			continue
+		end
+		local a, b = v.part.CFrame:PointToObjectSpace(eye), v.part.CFrame:PointToObjectSpace(head)
+		local to = if Deep.between(v.half, a, b, 0.6) then VEIL else 0
+		if v.k ~= to then
+			-- (Out in a sixth of a second, and back.)
+			v.k = if to > v.k then math.min(to, v.k + dt * 5) else math.max(to, v.k - dt * 5)
+			v.part.LocalTransparencyModifier = v.k
+		end
+	end
+end
 local function drop()
 	if model then
 		model:Destroy()
 	end
 	model, room, gone = nil, nil, 0
-	if seeThrough then
-		player.DevCameraOcclusionMode = seeThrough
-		seeThrough = nil
-	end
+	veils = {}
 	Client.stopRun()
 end
 local function build(id: string)
@@ -100,10 +139,6 @@ local function build(id: string)
 	m.Parent = workspace
 	model = m
 	builders[id](m)
-	if id == "walls" then
-		seeThrough = player.DevCameraOcclusionMode
-		player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
-	end
 end
 -- Into a room, at `at` or where its way in is.
 local function enter(id: string, at: any?, words: string?)
@@ -176,11 +211,14 @@ local function drawPlug(m: Model, i: number)
 		b.part:Destroy()
 	end
 	p.list = if p.left > 0 then SandKit.parts(Deep.plug(i, p.left), plugAt(i), m) else {}
+	veil(m, p.list)
 end
 builders.walls = function(m: Model)
 	local open = state().done >= 4
 	bulbs, plugs = {}, {}
-	for _, b in SandKit.parts(Deep.wallsPieces(), frame, m, 260) do
+	local built = SandKit.parts(Deep.wallsPieces(), frame, m, 260)
+	veil(m, built)
+	for _, b in built do
 		if b.tag == "bulb" then
 			table.insert(bulbs, { part = b.part, light = b.part:FindFirstChildOfClass("PointLight"), full = 0 })
 		end
@@ -570,8 +608,13 @@ local function fit(id: string)
 			SandKit.toast(`{n} of {#Prison.STAGES} parts on 🔧`)
 		elseif not sent then
 			sent = true
-			ask("car")
-			task.delay(3, function()
+			local m = model
+			task.spawn(function()
+				-- (Asked again till it's answered: with all six on there's nothing left here to press.)
+				while model == m and room == "garage" and not state().car do
+					ask("car")
+					task.wait(3)
+				end
 				sent = false
 			end)
 		end
@@ -764,6 +807,7 @@ function Client.step(dt: number, now: number, p: Vector3)
 	local R = Deep.ROOMS[id]
 	if id == "walls" then
 		stepWalls(now)
+		stepVeils(dt)
 	elseif id == "lockdown" then
 		stepLockdown(dt, p.Z - R.z)
 	elseif id == "garage" and wheelPrompt and not sent then

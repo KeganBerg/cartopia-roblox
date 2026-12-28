@@ -247,6 +247,17 @@ return function(test)
 		end
 	end)
 
+	test("prison: what's between the camera and the player between the walls fades, not what they stand on", function()
+		local Deep = require("../src/shared/PrisonDeep")
+		local slab = { X = 9, Y = 1.5, Z = 6 }
+		local function v(x, y, z)
+			return { X = x, Y = y, Z = z }
+		end
+		assert(Deep.between(slab, v(0, 8, -4), v(0, -5, 0), 0.6), "a ceiling, seen from over it")
+		assert(not Deep.between(slab, v(0, 12, -9), v(0, 5, 0), 0.6), "the ledge they're on")
+		assert(not Deep.between(slab, v(0, 8, 14), v(20, 8, 0), 0.6), "off to the side")
+	end)
+
 	test("prison: the car needs all six parts, and the drive every checkpoint at the wheel", function()
 		local Deep = require("../src/shared/PrisonDeep")
 		local Run = require("../src/shared/PrisonRun")
@@ -254,6 +265,13 @@ return function(test)
 		assert(server(upTo(5)):act(7, "car", "", c.x, c.y, c.z) == nil, "five parts")
 		local s, saved = server(upTo(6))
 		assert(s:act(7, "drive", "", c.x, c.y, c.z) == nil, "before it's built")
+		-- (From behind every stand, and not from the corridor.)
+		for _, q in Deep.STANDS do
+			local p = Deep.at("garage", q[1] * 1.25, 3, q[2] + 9)
+			assert((server(upTo(6))):act(7, "car", "", p.x, p.y, p.z) == "open", "heard from every stand")
+		end
+		local far = Deep.at("lockdown", 0, 3, 0)
+		assert(s:act(7, "car", "", far.x, far.y, far.z) == nil, "not from the corridor")
 		assert(s:act(7, "car", "", c.x, c.y, c.z) == "open" and saved["gull.car"])
 		assert(s:act(7, "drive", "", c.x, c.y, c.z) == "go")
 		local function at(k)

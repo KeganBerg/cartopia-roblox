@@ -55,6 +55,9 @@ for (const line of text.split('\n')) {
 for (const file of files) {
   const first = new Map()
   readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+    // (Roblox refuses this one from a game's script, and what follows it never runs: it left a room
+    // empty and dropped players out of the world, Studio 2026-12-28.)
+    if (/^[^-]*\.DevCameraOcclusionMode\s*=[^=]/.test(line)) bad.push(`${file}(${i + 1}): a script may not set DevCameraOcclusionMode`)
     const fn = line.match(/^function (\w+[.:]\w+)\(/)
     const name = (fn ?? line.match(/^(\w+\.\w+) = /))?.[1].replace(':', '.')
     if (!name) return
