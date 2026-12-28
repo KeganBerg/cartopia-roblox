@@ -54,11 +54,11 @@ Rooms.STAIRS = {
 	{ 151, 1, 126, 2, -13.6, 6 },
 }
 Rooms.DECKS = {
-	-- { u0, u1, v0, v1, floor }: landings joining the stairs to the walkways
+	-- { u0, u1, v0, v1, floor, posts at u... }: landings joining the stairs to the walkways
 	{ -38, -27, -18, 2, 1 },
-	{ -2, 8, -18, 2, 2 },
-	{ 151, 162, -18, -9.6, 1 },
-	{ 116, 126, -18, -9.6, 2 },
+	{ -2, 8, -18, 2, 2, -1.4, 3.2 },
+	{ 151, 162, -18, -9.6, 1, 158.2, 161.4 },
+	{ 116, 126, -18, -9.6, 2, 116.6, 121.8 },
 }
 Rooms.DESK = { u = 72, v = -8 }
 Rooms.STASH = { u = 146, v = -26 } -- the soap chess set (shared/PrisonStashes)
@@ -434,7 +434,8 @@ local function hallPieces(out: Out)
 	for _, d in Rooms.DECKS do
 		local y = y0 + d[5] * Rooms.STEP
 		box(out, "Landing", "Block", (d[1] + d[2]) / 2, y - 0.5, (d[3] + d[4]) / 2, d[2] - d[1], 1, d[4] - d[3], STEEL, "DiamondPlate", { lod = "near", solid = true })
-		for _, u in { d[1] + 0.6, d[2] - 0.6 } do
+		-- (Its posts stand clear of the cells' numbers and the laundry's sign behind them.)
+		for _, u in { d[6] or d[1] + 0.6, d[7] or d[2] - 0.6 } do
 			for _, v in { d[3] + 0.8, d[4] - 0.8 } do
 				box(out, "LandingLeg", "Block", u, y0 + (y - y0) / 2 - 0.5, v, 0.7, y - y0, 0.7, RAIL, "Metal", { lod = "near" })
 			end
@@ -494,8 +495,9 @@ local function hallPieces(out: Out)
 		local l = box(out, "HeightLine", "Block", du - 9.5, y0 + 2 + k * 1.1, 17, 0.1, 0.14, if k % 2 == 0 then 5 else 3, "#c43f3a", "SmoothPlastic", { lod = "near" })
 		l.v = 17
 	end
-	box(out, "DoorArchHead", "Block", du, y0 + 14.4, 9.5, 20, 3, 1, PAINT, "Concrete", { lod = "near", solid = true })
-	local welcome = box(out, "HallSign", "Block", du, y0 + 14.2, 8.8, 17, 2.4, 0.3, "#39434d", "Metal", { lod = "near", text = "ALL GATES BY LEVER", tc = CREAM, ts = "none", pad = 0.08 })
+	-- (Its words sit in the middle of what shows under the walkway's pipe.)
+	box(out, "DoorArchHead", "Block", du, y0 + 13.9, 9.5, 20, 4, 1, PAINT, "Concrete", { lod = "near", solid = true })
+	local welcome = box(out, "HallSign", "Block", du, y0 + 13.3, 8.8, 17, 2.2, 0.3, "#39434d", "Metal", { lod = "near", text = "ALL GATES BY LEVER", tc = CREAM, ts = "none", pad = 0.08 })
 	welcome.ry = 0
 end
 
@@ -733,7 +735,7 @@ local function laundryPieces(out: Out)
 			sl.rz = s * -0.5
 		end
 	end
-	local sign = box(out, "LaundrySign", "Block", u, y + 13.6, S.front + 0.7, 10, 2.4, 0.3, "#39434d", "Metal", { lod = "near", text = "LAUNDRY", tc = CREAM, ts = "none", pad = 0.1 })
+	local sign = box(out, "LaundrySign", "Block", u, y + 13.3, S.front + 0.7, 10, 2.2, 0.3, "#39434d", "Metal", { lod = "near", text = "LAUNDRY", tc = CREAM, ts = "none", pad = 0.1 })
 	sign.ry = math.pi
 	box(out, "LaundryLintel", "Block", u, y + 13.9, S.front, 20, 3.8, 1, PAINT, "Concrete", { lod = "near", solid = true })
 end

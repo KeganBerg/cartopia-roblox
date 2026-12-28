@@ -978,8 +978,8 @@ local function blockPieces(out: Out)
 	put("SensorPlate", "Block", a, TOP + 29.4, 0.4, 8, 7.4, 0.9, IRON, "Metal", { lod = "both" })
 	put("SensorRing", "Cylinder", a, TOP + 29.4, 1, 1, 6, 6, STEEL, "Metal", { lod = "both", ry = HALF_PI })
 	put("SensorCable", "Block", a + 5, TOP + 26.6, 0.5, 2.6, 0.5, 0.5, "#c43f3a", "SmoothPlastic", { lod = "near" })
-	put("NameStone", "Block", 46, TOP + 53.4, 0.5, 52, 6.4, 0.9, "#39434d", "Slate", { lod = "both" })
-	Kit.words(put, "CELL BLOCK C", 46, TOP + 53.4, 1.02, 50, 5.4)
+	put("NameStone", "Block", 0, TOP + 53.4, 0.5, 52, 6.4, 0.9, "#39434d", "Slate", { lod = "both" })
+	Kit.words(put, "CELL BLOCK C", 0, TOP + 53.4, 1.02, 50, 5.4)
 	local pier = face(out, B.u, B.v, B.w / 2, B.d / 2 + 3.1, "s")
 	Kit.wallLamp(pier, a - 13.4, TOP + 20)
 	Kit.wallLamp(pier, a + 13.4, TOP + 20)
@@ -1033,7 +1033,7 @@ local function libraryPieces(out: Out)
 	Kit.doors(put, -36, TOP, 11, 13, "#5b3a2a", "LibraryDoor", true)
 	Kit.doors(put, 36, TOP, 11, 13, "#d9d5c6", "InfirmaryDoor", true)
 	Kit.board(put, "LIBRARY", -36, TOP + 18.2, 0.5, 19, 3.4, "#39434d", Kit.CREAM)
-	Kit.board(put, "INFIRMARY", 36, TOP + 18.2, 0.5, 21, 3.4, "#e8e4d6", "#a83a38")
+	Kit.board(put, "INFIRMARY", 36, TOP + 18.2, 0.5, 21, 3.4, "#a83a38", Kit.CREAM)
 	-- (A water butt between them, and a bench.)
 	post(out, "WaterButt", B.u, TOP, B.v + 34, 6, 4.4, WOOD, "WoodPlanks", { lod = "both", solid = true })
 	for _, h in { 0.8, 3, 5.2 } do
@@ -1072,8 +1072,7 @@ local function platesPieces(out: Out)
 	Kit.wallLamp(put, 11, TOP + 14)
 	-- Old number plates nailed up by its door.
 	for i, t in { "BG 1021", "HI 4 NOW", "GULL 7" } do
-		local p = put("OldPlate", "Block", 15.4, TOP + 1.6 + i * 3, 0.2, 5, 2.3, 0.2, if i % 2 == 0 then "#d9b23a" else "#e8e4d6", "Metal", { lod = "near", text = t, tc = "#1d2530", ts = "none", ry = math.pi, pad = 0.14, px = 30, noFrame = true, dressed = true })
-		p.rz = (hash(i, 6) - 0.5) * 0.12
+		put("OldPlate", "Block", 15.4, TOP + 1.6 + i * 3, 0.2, 5, 2.3, 0.2, if i % 2 == 0 then "#d9b23a" else "#e8e4d6", "Metal", { lod = "near", text = t, tc = "#1d2530", ts = "none", ry = math.pi, pad = 0.14, px = 30, noFrame = true, dressed = true })
 	end
 	-- The covered way across to the control room.
 	box(out, "LinkRoof", "Block", 117, TOP + 14.6, -124, 26, 1.2, 16, Kit.SLATE, "Slate", { lod = "both" })
@@ -1228,7 +1227,7 @@ local function courtPieces(out: Out)
 	bench(out, 176, 108, -HALF_PI)
 	bench(out, 176, 132, -HALF_PI)
 	for _, q in { { 40, 160, 7 }, { 48, 163, 6 }, { 176, 74, 7 }, { 44, 161, 5.4, 7 } } do
-		Kit.crate(out, q[1], TOP + (q[4] or 0), q[2], q[3], q[1] * 0.37, if q[3] == 7 then "COAL" else nil)
+		Kit.crate(out, q[1], TOP + (q[4] or 0), q[2], q[3], Kit.towards(q[1], q[2], q[1] * 0.37, 110, 122), if q[3] == 7 then "COAL" else nil)
 	end
 	for _, q in { { 55, 158 }, { 183, 80 }, { 187, 75 } } do
 		barrel(out, q[1], TOP, q[2], if q[1] == 183 then "#3a6c8a" else "#8a4a38")
@@ -1242,9 +1241,9 @@ local function yardPieces(out: Out)
 		bench(out, q[1], q[2], q[3])
 	end
 	for _, q in { { -30, 120, 7 }, { -22, 124, 6 }, { -28, 112, 5 }, { -30, 120.4, 5.2, 7 }, { -150, 160, 7 }, { -70, 92, 7 }, { 14, 84, 7 }, { 22, 88, 5 }, { -4, 156, 7 }, { 4, 158, 5 } } do
-		Kit.crate(out, q[1], TOP + (q[4] or 0), q[2], q[3], q[1] * 0.41, if q[3] == 7 then "BLACKGULL" else nil)
+		Kit.crate(out, q[1], TOP + (q[4] or 0), q[2], q[3], Kit.towards(q[1], q[2], q[1] * 0.41, -70, 140), if q[3] == 7 then "BLACKGULL" else nil)
 	end
-	for _, q in { { -18, 116 }, { -142, 163 }, { -63, 95 }, { 28, 85 } } do
+	for _, q in { { -18, 116 }, { -151, 167.4 }, { -63, 95 }, { 28, 85 } } do
 		barrel(out, q[1], TOP, q[2], if q[1] == -18 then "#3a6c8a" else "#8a4a38")
 	end
 	-- The laundry cart: somewhere to hide.

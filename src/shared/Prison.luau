@@ -359,7 +359,7 @@ function Prison.cards(userId: number): { { title: string, text: string } }
 	local row = b.things[b.floor * 2 + b.side - 2]
 	return {
 		{ title = "Floor", text = if b.floor == 2 then "Inmate 313 sleeps on the middle floor." else "Inmate 313 sleeps on the top floor." },
-		{ title = "Side", text = if b.side == 1 then "Inmate 313's window looks north, to the foghorn." else "Inmate 313's window looks south, to the yard." },
+		{ title = "Side", text = if b.side == 1 then "313's window looks north, to the foghorn." else "313's window looks south, to the yard." },
 		{ title = "Neighbors", text = `Inmate 313 sleeps between the {Prison.THINGS[row[b.k - 1]]} and the {Prison.THINGS[row[b.k + 1]]}.` },
 	}
 end
@@ -427,7 +427,7 @@ Prison.PRESSES = {
 	{ id = "bend", name = "BEND", colour = "#e0a23a", says = "Folds the right edge over" },
 	{ id = "turn", name = "TURN", colour = "#3f8fd0", says = "Turns it a quarter right" },
 	{ id = "cut", name = "CUT", colour = "#d2504a", says = "Cuts the top right corner off" },
-	{ id = "press", name = "STAMP", colour = "#58ad64", says = "Stamps the bottom left corner" },
+	{ id = "press", name = "STAMP", colour = "#58ad64", says = "Stamps the bottom left" },
 }
 export type Sheet = { { number } } -- rows of cells, top first
 Prison.PANELS = { { name = "Door", w = 4, h = 3 }, { name = "Hood", w = 3, h = 4 }, { name = "Roof", w = 4, h = 4 } }

@@ -56,16 +56,17 @@ end
 local reply: ((string) -> ())? = nil
 -- typed: what's been tapped already, for previews.
 function PrisonCards.letters(ctx: any, word: string, ask: ((string, string?) -> ())?, typed: string?)
-	local W, H = 560, 552
+	local W, H = 560, 568
 	local overlay, face = Puzzle.card(ctx, W, H)
 	Kit.title(face, "What are they knocking?", 14, 28)
 	local got = typed or ""
 	local waiting = false
 	local line: any
-	local slots = Ui.new("Frame", { Name = "Slots", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 54), Parent = face })
+	local slots = Ui.new("Frame", { Name = "Slots", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 54), Parent = face })
 	local function draw()
 		slots:ClearAllChildren()
-		local size, gap = 48, 8
+		-- (Over the grid's own columns.)
+		local size, gap = 48, 16
 		local x0 = (W - (#word * size + (#word - 1) * gap)) / 2
 		for i = 1, #word do
 			local c = string.sub(got, i, i)
@@ -88,7 +89,7 @@ function PrisonCards.letters(ctx: any, word: string, ask: ((string, string?) -> 
 		end
 	end
 	local KEY, GAP = 56, 8
-	local x0, y0 = (W - (KEY * 5 + GAP * 4)) / 2, 142
+	local x0, y0 = (W - (KEY * 5 + GAP * 4)) / 2, 154
 	for row, letters in Prison.GRID do
 		-- (Its number at the left, each column's over the top: the first count, then the second.)
 		Ui.text({ Text = tostring(row), TextSize = 24, TextColor3 = Color3.fromHex("#c43f3a"), Stroke = 0, Position = UDim2.fromOffset(x0 - 44, y0 + (row - 1) * (KEY + GAP)), Size = UDim2.fromOffset(34, KEY), Parent = face })
@@ -115,7 +116,7 @@ function PrisonCards.letters(ctx: any, word: string, ask: ((string, string?) -> 
 			end)
 		end
 	end
-	line = Ui.text({ Name = "Line", Text = "", Body = true, TextSize = 20, TextColor3 = INK, Position = UDim2.fromOffset(20, 458), Size = UDim2.new(1, -40, 0, 26), Parent = face })
+	line = Ui.text({ Name = "Line", Text = "", Body = true, TextSize = 20, TextColor3 = INK, Position = UDim2.fromOffset(20, 474), Size = UDim2.new(1, -40, 0, 26), Parent = face })
 	Kit.buttons(face, H - 62, { { text = "Close", kind = "grey", go = close }, { text = "Clear", kind = "red", go = function()
 		if not waiting then
 			got = ""
@@ -168,11 +169,11 @@ function PrisonCards.plates(ctx: any, userId: number, made: number, ask: ((strin
 	local picked: number? = nil
 	local busy = false
 	-- Which panel: three chips across the top.
-	local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 0, 34), Parent = face })
-	local SIDE = 188
+	local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 34), Parent = face })
+	local SIDE = 180
 	local function pane(name: string, x: number): Frame
-		Ui.text({ Name = name .. "Name", Text = name, TextSize = 22, TextColor3 = INK, Stroke = 0, Position = UDim2.fromOffset(x, 92), Size = UDim2.fromOffset(SIDE, 26), Parent = face })
-		local f = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(x, 120), Size = UDim2.fromOffset(SIDE, SIDE), BackgroundColor3 = PAPER, Parent = face }, { Ui.corner(14), Ui.stroke(2.5, INK) })
+		Ui.text({ Name = name .. "Name", Text = name, TextSize = 22, TextColor3 = INK, Stroke = 0, Position = UDim2.fromOffset(x, 100), Size = UDim2.fromOffset(SIDE, 26), Parent = face })
+		local f = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(x, 130), Size = UDim2.fromOffset(SIDE, SIDE), BackgroundColor3 = PAPER, Parent = face }, { Ui.corner(14), Ui.stroke(2.5, INK) })
 		return Ui.new("Frame", { Name = "In", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(SIDE - 24, SIDE - 24), Parent = f }) :: Frame
 	end
 	local want = pane("Vane's sketch", 96)
@@ -339,7 +340,7 @@ function PrisonCards.gates(ctx: any, d: Dials)
 			b.MouseLeave:Connect(up)
 		end
 		local mine = d.times and d.times[i]
-		Ui.text({ Name = "Yours", Text = "You got here at", Body = true, TextSize = 15, TextColor3 = INK, TextTransparency = if mine then 0 else 0.5, Position = UDim2.fromOffset(2, 172), Size = UDim2.new(1, -4, 0, 20), Parent = t })
+		Ui.text({ Name = "Yours", Text = "You got here", Body = true, TextSize = 18, TextColor3 = INK, TextTransparency = if mine then 0 else 0.5, Position = UDim2.fromOffset(2, 172), Size = UDim2.new(1, -4, 0, 20), Parent = t })
 		Ui.text({ Name = "Time", Text = if mine then string.format("%.1f", mine) else "?", TextSize = 28, TextColor3 = Color3.fromHex(if mine then "#2f7d46" else "#a08d60"), Stroke = 0, Position = UDim2.fromOffset(0, 192), Size = UDim2.new(1, 0, 0, 34), Parent = t })
 	end
 	Kit.buttons(face, H - 62, { { text = "Practice", kind = "garage", go = function()

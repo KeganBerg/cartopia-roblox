@@ -67,7 +67,7 @@ function Kit.board(put: Put, text: string, a: number, y: number, o: number, w: n
 	put("BoardFrame", "Block", a, y, o - 0.12, w + 0.7, h + 0.7, 0.3, Kit.IRON, "Metal", { lod = "both" })
 	put("Board", "Block", a, y, o + 0.06, w, h, 0.24, c, "Metal", { lod = "both", text = text, tc = tc, ts = "none", ry = math.pi, pad = 0.12 })
 	-- (A small board has no room for bolts beside its words.)
-	for _, s in if h < 2 then {} else { -1, 1 } do
+	for _, s in if h < 2.6 then {} else { -1, 1 } do
 		for _, q in { -1, 1 } do
 			put("BoardBolt", "Ball", a + s * (w / 2 - 0.45), y + q * (h / 2 - 0.45), o + 0.2, 0.32, 0.32, 0.32, Kit.STEEL, "Metal", { lod = "fine" })
 		end
@@ -575,6 +575,18 @@ function Kit.tower(out: Out, u: number, y: number, v: number, face: string, seed
 end
 
 -- A crate: boards, corner battens, a diagonal, stencilled.
+-- A crate turned `turn`, or a quarter turn or two more, so its lettered side (its south) looks at (tu, tv).
+function Kit.towards(u: number, v: number, turn: number, tu: number, tv: number): number
+	local best, most = turn, -math.huge
+	for k = 0, 3 do
+		local a = turn + k * math.pi / 2
+		local d = math.sin(a) * (tu - u) + math.cos(a) * (tv - v)
+		if d > most then
+			best, most = a, d
+		end
+	end
+	return best
+end
 function Kit.crate(out: Out, u: number, y: number, v: number, k: number, turn: number, word: string?)
 	local list: Out = {}
 	box(list, "Crate", "Block", 0, y + k / 2, 0, k, k, k, "#8a6440", "WoodPlanks", { lod = "both", solid = true })
@@ -585,7 +597,7 @@ function Kit.crate(out: Out, u: number, y: number, v: number, k: number, turn: n
 			put("CrateBatten", "Block", 0, y + k / 2 + s * (k / 2 - k * 0.07), 0.1, k * 0.76, k * 0.13, 0.28, "#6d4c2e", "Wood", { lod = "near" })
 		end
 		if word and side == "s" then
-			put("CrateStencil", "Block", 0, y + k / 2, 0.06, k * 0.7, k * 0.32, 0.1, "#1d2530", "SmoothPlastic", { lod = "near", t = 1, text = word, tc = "#2a211a", ts = "none", ry = math.pi })
+			put("CrateStencil", "Block", 0, y + k / 2, 0.06, k * 0.7, k * 0.32, 0.1, "#1d2530", "SmoothPlastic", { lod = "near", t = 1, text = word, tc = "#efe0bd", ts = "none", ry = math.pi })
 		else
 			put("CrateBrace", "Block", 0, y + k / 2, 0.08, k * 1.02, k * 0.1, 0.2, "#6d4c2e", "Wood", { lod = "near", rz = 0.76 })
 		end

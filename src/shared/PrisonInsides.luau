@@ -181,7 +181,7 @@ function Insides.canteen(): Out
 	end
 	for a = 0, 2 do
 		for b = 0, 1 do
-			lamp(out, -168 + a * 28, 2 + b * 30, H, 7)
+			lamp(out, -168 + a * 28, 2 + b * 30, H, 4)
 		end
 	end
 	-- Five long tables with benches, trays laid on some.
@@ -243,7 +243,7 @@ function Insides.canteen(): Out
 			end
 		end
 	end
-	board(out, "NO SECONDS", u0 + 0.6, FLOOR + 19.2, 14, 14, 2.6, -HALF_PI, "#c9c4b2", "#a83a38")
+	board(out, "NO SECONDS", u0 + 0.6, FLOOR + 19.2, 14, 14, 2.6, -HALF_PI, "#8a2f34", CREAM)
 	board(out, "CLEAN YOUR PLATE", u1 - 0.6, FLOOR + 19.2, 14, 20, 2.6, HALF_PI, "#2f5f50", CREAM)
 	Fit.windows(out, Insides.SHELLS.canteen)
 	Fit.clock(out, -140, FLOOR + 19.4, v1 - 0.5, math.pi)
@@ -438,8 +438,16 @@ function Insides.infirmary(): Out
 	end
 	box(out, "CabinetCross", "Block", u1 - 2.95, FLOOR + 12.4, -116, 0.1, 1.8, 0.6, "#c43f3a", "SmoothPlastic")
 	box(out, "CabinetCross", "Block", u1 - 2.95, FLOOR + 12.4, -116, 0.1, 0.6, 1.8, "#c43f3a", "SmoothPlastic")
-	for i, t in { "E", "G U L", "L S A T", "E M Y C H" } do
-		box(out, "EyeChart", "Block", -100, FLOOR + 14.4 - i * 1.7, v0 + 0.34, 7, 1.7, 0.1, "#c9c7ba", "SmoothPlastic", { lod = "near", ry = math.pi, text = t, tc = "#1d2530", ts = "none", pad = 0.04 + i * 0.05, noFrame = true, dressed = true })
+	-- (One card, its rows getting smaller with the same gap between them.)
+	box(out, "EyeFrame", "Block", -100, FLOOR + 10.2, v0 + 0.33, 7.2, 8.2, 0.1, WOOD_D, "Wood", { lod = "near" })
+	box(out, "EyeCard", "Block", -100, FLOOR + 10.2, v0 + 0.42, 6.6, 7.6, 0.1, "#c9c7ba", "SmoothPlastic", { lod = "near" })
+	do
+		local top = FLOOR + 13.6
+		for i, t in { "E", "G U L", "L S A T", "E M Y C H" } do
+			local h = ({ 2.3, 1.6, 1.2, 0.9 })[i]
+			box(out, "EyeChart", "Block", -100, top - h / 2, v0 + 0.5, 6, h, 0.1, "#c9c7ba", "SmoothPlastic", { lod = "near", t = 1, ry = math.pi, text = t, tc = "#1d2530", ts = "none", pad = 0.02, noFrame = true, dressed = true })
+			top -= h + 0.27
+		end
 	end
 	box(out, "ScaleBase", "Block", -74, FLOOR + 0.4, -96, 3, 0.7, 4, "#dfe6e6", "Metal")
 	post(out, "ScaleStem", -74, FLOOR + 0.7, -97.4, 6, 0.5, "#dfe6e6", "Metal")
@@ -517,7 +525,7 @@ function Insides.plateShop(): Out
 	dress(out, u0, u1, v0, v1, H, "#5d646a", "Concrete", "#b4bab4", "#566a78", { { side = "s", a = 48, w = 16, h = 15 } }, Insides.SHELLS.plates)
 	for a = 0, 3 do
 		for b = 0, 1 do
-			lamp(out, 8 + a * 27, -134 + b * 26, H, 7, (a + b) % 2 == 0)
+			lamp(out, 8 + a * 27, -134 + b * 26, H, 4, (a + b) % 2 == 0)
 		end
 	end
 	for k, u in Insides.PRESS_AT do
@@ -559,13 +567,14 @@ function Insides.plateShop(): Out
 	-- Racks of finished plates.
 	local names = { "BG 1021", "FOG 40", "TIDE 3", "GULL 7", "SEA 88", "BG 2204", "HORN 22", "ROCK 5", "WAVE 9", "BG 313" }
 	for r = 0, 1 do
-		local u = 74 + r * 17
+		local u = 74 + r * 16
 		box(out, "RackBack", "Block", u, FLOOR + 6, v1 - 1.2, 15, 11, 0.3, "#4b5863", "Metal", { solid = true })
 		for h = 0, 3 do
 			box(out, "RackShelf", "Block", u, FLOOR + 1.2 + h * 2.9, v1 - 2, 15, 0.25, 1.86, STEEL, "Metal", { lod = "near" })
 			for k = 0, 2 do
 				local n = names[(r * 5 + h * 3 + k) % #names + 1]
-				if not (r == 0 and h == 1 and k == 1) then
+				-- (Two places are left free behind the plate on its stand: shared/PrisonStashes.)
+				if not (r == 0 and h == 1 and k == 1) and not (h == 0 and k == 2 - r * 2) then
 					local yellow = (r + h + k) % 3 == 0
 					box(out, "RackPlate", "Block", u - 4.8 + k * 4.8, FLOOR + 2.4 + h * 2.9, v1 - 1.9, 4.4, 2, 0.16, if yellow then "#d9b23a" else "#e8e4d6", "Metal", { lod = "near", rx = -0.12, text = n, tc = "#1d2530", ts = "none", pad = 0.12, noFrame = true, dressed = true })
 				end
@@ -599,11 +608,11 @@ function Insides.plateShop(): Out
 	-- The bench side: a bench with its vice, a grinder, steel cupboards, crates of blanks.
 	Fit.bench(out, 27, FLOOR, v1 - 3, math.pi, 15)
 	Fit.grinder(out, 14, FLOOR, -119, HALF_PI)
-	Fit.cupboard(out, u1 - 1.9, FLOOR, -110, -HALF_PI, "#5d7a8a")
-	Fit.cupboard(out, u1 - 1.9, FLOOR, -103.4, -HALF_PI, "#5d7a8a")
-	Kit.crate(out, 97, FLOOR, -132, 5, 0.1, "BLANKS")
-	Kit.crate(out, 97.4, FLOOR, -126.4, 4.4, -0.2, "BLANKS")
-	Kit.crate(out, 97, FLOOR + 5, -131.6, 3.8, 0.5, "BLANKS")
+	Fit.cupboard(out, u1 - 1.9, FLOOR, -113, -HALF_PI, "#5d7a8a")
+	Fit.cupboard(out, u1 - 1.9, FLOOR, -106.4, -HALF_PI, "#5d7a8a")
+	Kit.crate(out, 97, FLOOR, -132, 5, 0.1 - HALF_PI, "BLANKS")
+	Kit.crate(out, 97.4, FLOOR, -126.4, 4.4, -0.12 - HALF_PI, "BLANKS")
+	Kit.crate(out, 97, FLOOR + 5, -131.6, 3.8, 0.24 - HALF_PI, "BLANKS")
 	-- A crane on a rail over the line, a sheet of steel in its hook; pipes across the ceiling.
 	box(out, "CraneRail", "Block", 48, FLOOR + 22.6, -124, 104, 1, 1.2, "#d9b23a", "Metal")
 	for k = 0, 5 do
@@ -618,7 +627,7 @@ function Insides.plateShop(): Out
 		box(out, "BayLine", "Block", 48, FLOOR + 0.03, -118 + s * 9, 34, 0.06, 0.5, "#d9d5c6", "SmoothPlastic")
 		box(out, "BayLine", "Block", 48 + s * 17, FLOOR + 0.03, -118, 0.5, 0.06, 18.5, "#d9d5c6", "SmoothPlastic")
 	end
-	board(out, "MIND YOUR FINGERS", 48, FLOOR + 20, v0 + 0.38, 34, 3.4, math.pi, "#d9b23a", "#1d2530")
+	board(out, "MIND YOUR FINGERS", 48, FLOOR + 21.2, v0 + 0.38, 34, 3.4, math.pi, "#2b3036", "#ffcf4a")
 	return out
 end
 
@@ -859,7 +868,7 @@ function Insides.house(): Out
 		box(out, "PortraitBrow", "Block", u1 - 1.45, P.y + 1.5, P.v + s * 0.57, 0.16, 0.14, 0.8, "#8f8f8f", "Fabric", { lod = "near", rx = s * 0.15 })
 		box(out, "PortraitMoustache", "Egg", u1 - 1.46, P.y + 0.1, P.v + s * 0.55, 0.2, 0.5, 1.3, "#8f8f8f", "Fabric", { rx = s * 0.25 })
 	end
-	board(out, "THE FIRST WARDEN", u1 - 0.7, P.y - 5.9, P.v, 7, 1.2, HALF_PI, "#c9a24a", "#1d2530")
+	board(out, "THE FIRST WARDEN", u1 - 0.7, P.y - 5.9, P.v, 7, 1.2, HALF_PI, "#3a2a1c", "#ffd98a")
 	Fit.windows(out, Insides.SHELLS.house, nil, "#8a2f34")
 	-- Armchairs by the fire, a bookcase, a coat stand, a brass telescope at the back.
 	for _, s in { -1, 1 } do
