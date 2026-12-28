@@ -1079,7 +1079,7 @@ function Warp.start(ctx: any)
 
 		-- The compass's corner, and the zoom buttons' (in the card's own units), kept clear of names
 		-- and quest badges.
-		local COMPASS = 112
+		local COMPASS = 118
 		-- What the quest badges mean (the big map only: a new player saw a dozen "!" and no key,
 		-- phone play-through 2026-12-21), along the card's top-left corner. Sized here so names,
 		-- badges and pins keep clear of it as they do of the compass.
@@ -1779,8 +1779,9 @@ function Warp.start(ctx: any)
 		do
 			local R = 46 -- the rose's radius
 			local rose, turn = Compass.new(card, R, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), ZIndex = 8 })
-			-- The notch at the top: the way you're facing.
-			Ui.new("Frame", { Name = "Ahead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 9, Parent = rose })
+			-- The notch at the top: the way you're facing. (On the rim and out: its tip stops at the disc's
+			-- edge, clear of the letter that's up there. Kegan, 2026-12-28: "Alignment".)
+			Ui.new("Frame", { Name = "Ahead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -7), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 9, Parent = rose })
 			-- (bearing: the way you face, so north sits that much back from the top.)
 			compassTurn = function(bearing: number)
 				turn(-bearing)

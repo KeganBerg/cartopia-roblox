@@ -798,7 +798,7 @@ local function knockOver(w: Walker, wx: number, wz: number, car: Vector3, vel: V
 	w.led = false
 	setFade(w, 0)
 	CarDrive.shake(math.clamp(speed / 160, 0.05, 0.3))
-	Wanted.report("walker", Vector3.new(wx, car.Y, wz))
+	Wanted.report("walker", Vector3.new(wx, car.Y, wz), speed)
 	Sfx.play("arcade-bump", { volume = math.clamp(speed / 60, 0.25, 0.6), speed = 1.1 + rng:NextNumber() * 0.2 })
 end
 

@@ -25,7 +25,7 @@ for (const [src, list, yawed] of [['Velora', city.metro, true], ['Highvale', cit
     for (const p of sp.pieces) if (!p.who) add(place(frame, p), p, `${src}.${p.n}`)
   }
 }
-for (const list of [city.metroFixed, city.edgeFixed]) {
+for (const list of [city.metroFixed, city.edgeFixed, city.streetFixed]) {
   for (const p of list) if (!p.hidden) add(place({ p: [0, 0, 0], R: I }, { u: p.x, y: p.y, v: p.z, ry: p.ry, rx: p.rx }), p, `Fixed.${p.n}`)
 }
 const inside = (q, x, y, z) => {

@@ -790,6 +790,13 @@ function Farmland.start()
 		-- and tower (shared/SnowLake), Eagle Leap (shared/SnowLeapSite), its secret (shared/ValePlaces) and its pinewoods (shared/SnowWoods).
 		-- (And the country roads' painted lines, shared/RoadPaint.)
 		local places = { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() }
+		-- The suburbs round Velora: their streets' paint and drains (shared/SuburbStreets), and the
+		-- homes' yards with the fence round them all (shared/SuburbYards).
+		do
+			local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
+			table.insert(places, (require(Shared:WaitForChild("SuburbStreets")) :: any).paint(Edge))
+			table.insert(places, (require(Shared:WaitForChild("SuburbYards")) :: any).spots(Edge, Catalog.SEASON))
+		end
 		if LostValley.OPEN then
 			-- The Lost Valley behind the south-west cliffs: its gate, tunnel, camp and ruins
 			-- (shared/ValleyPlaces), its temple (shared/ValleyTemple) and its jungle (shared/ValleyJungle).

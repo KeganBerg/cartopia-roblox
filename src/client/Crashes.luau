@@ -30,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Crash = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Crash"))
+local Chase = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Chase"))
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
@@ -441,11 +442,9 @@ local STILL: Crash.Body = { vx = 0, vz = 0, w = 0, m = math.huge, i = math.huge 
 -- The player rammed a city car (key) hard: the police and the fire engine are called out to it
 -- (client/Emergency). Not to a motorbike, whose rider is thrown off: the ambulance comes for them
 -- (client/WorldLife).
-local function callOut(key: string, model: Model, pos: Vector3, closing: number)
+local function callOut(key: string, model: Model, pos: Vector3, closing: number, d: Driver, before: Crash.Body)
 	-- (And a police car that saw it gives chase: client/Police.)
-	if closing >= Emergency.CRASH_HIT then
-		Wanted.report("ram", pos)
-	end
+	Wanted.report(if model:GetAttribute("Model") == "svc:police" then "cop" else "ram", pos, Chase.own(before.vx, before.vz, pos.X - d.at.X, pos.Z - d.at.Z, closing))
 	if string.find(tostring(model:GetAttribute("Build") or ""), "^bike:") then
 		return
 	end
@@ -479,7 +478,7 @@ local function hitKnock(d: Driver, isMe: boolean, k: Knock, key: string?)
 		takeHit(before, d.body, hit, back, nil)
 		felt(math.max(closing, slide * 0.35))
 		if key then
-			callOut(key, k.model, k.pos, closing)
+			callOut(key, k.model, k.pos, closing, d, before)
 		end
 	end
 end
@@ -864,7 +863,7 @@ function Crashes.car(key: string, model: Model, at: CFrame, home: CFrame, dt: nu
 			felt(math.max(closing, slide * 0.35))
 			knock(key, model, s, at, body, closing, hit, on)
 			unstick(knocked[key])
-			callOut(key, model, at.Position, closing)
+			callOut(key, model, at.Position, closing, mine, before)
 			return drawn(knocked[key]), false
 		end
 	end
