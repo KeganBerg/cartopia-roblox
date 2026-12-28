@@ -19,6 +19,7 @@ end
 local Interiors = shared("Interiors")
 local ShopNames = shared("ShopNames")
 local PropDetail = shared("PropDetail")
+local Facades = shared("Facades")
 
 local Storefront = {}
 
@@ -1018,11 +1019,15 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			end
 			local tallH = math.clamp(#letters * 1.5 + 1, 5, 10)
 			local y0 = H + 2.2
+			-- (Clear of the windows built up close over the shops and their sills, which stand
+			-- PROUD + 0.7 out from the wall: hung nearer, the sign was half inside them.)
+			local out0 = Facades.PROUD + 0.7 + 0.3
+			local tb = -out0 - 1.45
 			for _, by in { y0 + 0.6, y0 + tallH - 0.6 } do
-				box("TallBracket", a, by, -1.3, 0.25, 0.25, 2.6, "#1b1b1b", "Metal", { lod = "fine" })
+				box("TallBracket", a, by, -(out0 + 0.2) / 2, 0.25, 0.25, out0 + 0.2, "#1b1b1b", "Metal", { lod = "fine" })
 			end
-			put({ n = "TallSignRim", s = "Block", y = floor + y0 + tallH / 2, w = 2.9, h = tallH + 0.4, d = 0.3, ry = math.pi / 2, c = GOLD, m = "Metal", lod = "fine" }, a, -3.1)
-			put({ n = "TallSign", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tallH, d = 0.5, ry = math.pi / 2, c = sign.plate, m = "SmoothPlastic", text = table.concat(letters, "\n"), font = sign.font, tc = sign.tc, ts = sign.ts, both = true, glow = true, pad = 0.06, biz = seed, bizTall = true }, a, -3.1)
+			put({ n = "TallSignRim", s = "Block", y = floor + y0 + tallH / 2, w = 2.9, h = tallH + 0.4, d = 0.3, ry = math.pi / 2, c = GOLD, m = "Metal", lod = "fine" }, a, tb)
+			put({ n = "TallSign", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tallH, d = 0.5, ry = math.pi / 2, c = sign.plate, m = "SmoothPlastic", text = table.concat(letters, "\n"), font = sign.font, tc = sign.tc, ts = sign.ts, both = true, glow = true, pad = 0.06, biz = seed, bizTall = true }, a, tb)
 		end
 	elseif style == "boutique" then
 		slope("Awning", math.min(inner - 0.6, 14), 3.6, pick({ "#f8bbd0", "#d1c4e9", "#b2dfdb", "#fff9c4" }, seed, 10), "#ffffff", 0.7)
