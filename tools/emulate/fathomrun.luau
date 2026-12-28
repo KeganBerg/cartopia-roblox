@@ -1,7 +1,8 @@
 --!nocheck
 -- The way into Fathom and back out played through on the client (client/Fathom), with the real rules
 -- and server/Fathom answering: the machine with no token, a token caught, the toll, on foot at the
--- mouth, the drive in, out into the water, the bubbles, running out of air, and home up the tunnel.
+-- mouth, the drive in, out into the water, the bubbles, running out of air, the Glass Roads, Lantern
+-- Street and the Trench each to their brass gear, and home up the tunnel.
 -- Frames are stepped by hand and the car is only its place:
 --   lune run tools/emulate/fathomrun.luau build/place.rbxl
 local UID = 7
@@ -47,6 +48,8 @@ pcall(roblox.implementMethod, "Instance", "GetAttributeChangedSignal", function(
 		end,
 	}
 end)
+local T, falling = 1000, Vector3.new(0, 0, 0)
+roblox.implementMethod("Workspace", "GetServerTimeNow", function() return T end)
 local Emu = require("./roblox")
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
@@ -110,6 +113,7 @@ local server = emu.require(game:GetService("ServerScriptService").Server.Fathom)
 	random = function()
 		return 0.99
 	end,
+	now = function() return T end,
 })
 local function tell()
 	player:SetAttribute("FathomState", Fathom.encode(server:state(UID)))
@@ -118,6 +122,10 @@ tell()
 
 -- (The car is only where it is and how fast.)
 local boost, speed = false, 0
+pcall(function()
+	local uis = game:GetService("UserInputService")
+	uis.GamepadEnabled, uis.TouchEnabled, uis.KeyboardEnabled = false, false, true
+end)
 local CarDrive = emu.require(Client.CarDrive)
 CarDrive.speed = function() return speed end
 CarDrive.setSpeed = function(v) speed = v end
@@ -141,15 +149,17 @@ emu.require(Client.DayNight).setIndoor = function(l) indoor = l end
 
 local F = emu.require(Client.Fathom)
 local fails = 0
-local function step(seconds)
-	for _ = 1, math.ceil(seconds / 0.1) do
+local function step(seconds, tick)
+	local dt = tick or 0.1
+	for _ = 1, math.ceil(seconds / dt - 1e-6) do
+		T += dt
 		Emu.resumeWaits()
 		while #asked > 0 do
 			local q = table.remove(asked, 1)
 			local p = root.CFrame.Position
 			local got = server:act(UID, q, p.X, p.Z, player:GetAttribute("Driving") == true)
 			tell()
-			if got == "ok" then
+			if got == "ok" and (q == "in" or q == "out") then
 				player:SetAttribute("InFathom", if q == "in" then true else nil)
 				for _, f in moved do
 					f()
@@ -162,9 +172,10 @@ local function step(seconds)
 			end
 		end
 		root.Position = root.CFrame.Position -- (Lune keeps the two apart.)
+		root.AssemblyLinearVelocity = falling
 		for _, c in table.clone(Emu.frames) do
 			if c.on then
-				local ok, err = pcall(c.fn, 0.1)
+				local ok, err = pcall(c.fn, dt)
 				if not ok then
 					fails += 1
 					print("ERROR", err)
@@ -172,6 +183,7 @@ local function step(seconds)
 				end
 			end
 		end
+		falling = root.AssemblyLinearVelocity
 	end
 end
 local function check(what, ok, more)
@@ -271,6 +283,180 @@ local r = Fathom.rest(v.id)
 local a, b = Fathom.toTown(root.CFrame.X, root.CFrame.Z)
 check("out of air: back at those bubbles", math.abs(a - r.a) < 1 and math.abs(b - r.b) < 1, says[#says])
 check("with a full tank", F.air() > Fathom.TANK - 4, F.air())
+-- ---- The three places, driven ----
+local Glass, Street, Trench = emu.require(RS.Shared.FathomGlass), emu.require(RS.Shared.FathomStreet), emu.require(RS.Shared.FathomTrench)
+CarDrive.nudge = function(dx, dz) root.CFrame += Vector3.new(dx, 0, dz) end
+local horn = false
+CarDrive.action = function() return horn end
+for _, n in { "FathomGlass", "FathomStreet", "FathomTrench" } do
+	emu.require(Client[n]).start()
+end
+local function where()
+	local p = root.CFrame.Position
+	local pa, pb = Fathom.toTown(p.X, p.Z)
+	return pa, p.Y - Fathom.Y, pb
+end
+-- The road under the car, if there is one.
+local function floorAt(fa, fb)
+	if F.room then
+		return Trench.floor(UID)
+	end
+	local k = Glass.over(fa, fb)
+	if k then
+		return Glass.roadY(k, fa)
+	end
+	return 0
+end
+-- Towards (ta, tb) at `speed`: true there, false if they were lifted off somewhere on the way.
+local function drive(ta, tb, sp)
+	for _ = 1, 6000 do
+		local pa, py, pb = where()
+		local da, db = ta - pa, tb - pb
+		local d = math.sqrt(da * da + db * db)
+		if d < 1.5 then
+			falling = Vector3.new(0, 0, 0)
+			return true
+		end
+		local DT = 1 / 30
+		local go = math.min(d, sp * DT)
+		local road = floorAt(pa, pb)
+		local vy = falling.Y
+		local ny
+		if road and py - 3.4 <= road + 0.3 and py - 3.4 > road - 2 then
+			ny = road + 3.4
+			local ahead = floorAt(pa + da / d, pb + db / d)
+			vy = if ahead then (ahead - road) * sp else vy
+		else
+			vy -= game.Workspace.Gravity * DT
+			ny = py + vy * DT
+		end
+		falling = Vector3.new(da / d * sp, vy, db / d * sp)
+		local x, z = Fathom.toWorld(pa + da / d * go, pb + db / d * go)
+		root.CFrame = CFrame.lookAt(Vector3.new(x, Fathom.Y + ny, z), Vector3.new(x + da, Fathom.Y + ny, z + db))
+		step(DT, DT)
+		local na, _, nb = where()
+		if (na - pa) ^ 2 + (nb - pb) ^ 2 > 20 ^ 2 or F.busy() then
+			falling = Vector3.new(0, 0, 0)
+			step(1.2)
+			return false
+		end
+	end
+	error("never got there")
+end
+player:SetAttribute("Driving", true)
+speed = 0
+
+-- Glass Roads: against the current first, then with it, all five.
+town(Glass.LANE.a, 3.4, -30, 0)
+step(0.3)
+drive(Glass.LANE.a, -80, 40)
+local q1 = Glass.CROSS[1]
+while Glass.flow(T) > -0.9 do step(0.2) end
+check("glass: against the current, down and lifted back", drive(Glass.MID + Glass.EDGE + 12, q1.b, 40) == false, says[#says])
+local bx, _, bz = where()
+check("glass: to where that road starts", Glass.court(bx, bz) == 1, `{bx} {bz}`)
+for k, q in Glass.CROSS do
+	local s0 = Glass.MID - q.s * (Glass.EDGE + 18)
+	-- (By way of the court's bubbles, as anyone waiting would.)
+	for _, w in Fathom.VENTS do
+		if Glass.court(w.a, w.b) == k then
+			drive(w.a, w.b, 30)
+			step(2)
+		end
+	end
+	drive(s0, q.b, 30)
+	while not (Glass.flow(T) * q.s > 0.95 and Glass.flow(T + 8) * q.s > 0.95) do step(0.2) end
+	check(`glass: road {k} with the current`, drive(Glass.MID + q.s * (Glass.EDGE + 18), q.b, 40))
+end
+drive(Glass.GEAR.a - 6, Glass.GEAR.b, 30)
+step(1)
+check("glass: the gear's theirs", server:state(UID).gears.glass, asked[1])
+step(5)
+local ha, _, hb = where()
+check("glass: lifted home to the lane", math.abs(ha - Glass.HOME.a) < 2 and math.abs(hb - Glass.HOME.b) < 2)
+
+-- Lantern Street: each shoal from its alley to its lamp, behind the eel.
+local holes = Street.holes(UID)
+local shadow = Street.run(UID, {})
+for k, h in holes do
+	local hole = Street.HOLES[h]
+	local side = if hole.a > 0 then 1 else -1
+	local lamp = Street.KINDS[k]
+	local tries = 0
+	repeat
+		tries += 1
+		town(0, 3.4, -194, 0)
+		step(2)
+		town(0, 3.4, hole.b, 0)
+		falling = Vector3.new(0, 0, 0)
+		step(0.2)
+		drive(side * 24, hole.b, 16)
+		-- (In the alley till the eel's gone by, as its bright eyes say.)
+		local eye = game.Workspace.FathomStreet:FindFirstChild("EelEye")
+		for _ = 1, 300 do
+			local p = eye.CFrame.Position
+			local _, eb = Fathom.toTown(p.X, p.Z)
+			if p.Y - Fathom.Y < 14 and eb > hole.b + 28 and eb < hole.b + 60 then
+				break
+			end
+			step(0.1)
+		end
+		-- (Nose to the street, then up it at their speed.)
+		drive(side * 20, hole.b, 10)
+		drive(0, hole.b, 20)
+		drive(0, -346, 21)
+		drive(lamp.a * 0.55, -384 + (lamp.b + 384) * 0.55, 20)
+		falling = Vector3.new(0, 0, 0)
+		step(3)
+	until server:state(UID).lamps[k] or tries > 4
+	check(`street: lamp {k} lit`, server:state(UID).lamps[k], `{tries} tries; {says[#says]}`)
+	check("street: back to full speed after", CarDrive.medium.top == Fathom.SPEED)
+	step(9)
+end
+drive(Street.GEAR.a, Street.GEAR.b + 4, 20)
+step(1)
+check("street: the gear's theirs", server:state(UID).gears.street)
+step(3)
+
+-- The Trench: down, the horn, their own way through it, and home with the gear.
+town(-215, 3.4, 131, -math.pi / 4)
+step(0.3)
+check("trench: down the cave", drive(Fathom.TRENCH.a, Fathom.TRENCH.b, 30) == false and F.room ~= nil, banners[#banners])
+local maze = Trench.maze(UID)
+local ma, my, mb = where()
+check("trench: at its start, on its floor", Trench.cell(ma, mb) == maze.start and math.abs(my - Trench.floor(UID) - 3.4) < 1, my)
+local sa, sb = Trench.at(maze.start)
+step(1)
+town(sa, my, sb)
+local full = F.air()
+horn = true
+step(0.1)
+horn = false
+check("trench: the horn costs air", full - F.air() > 3.5 or full == Fathom.TANK and Fathom.TANK - F.air() < 0.5, `{full} {F.air()}`)
+step(0.6)
+local seen = 0
+for _, l in game.Workspace.FathomTrench:GetDescendants() do
+	if l.Name == "TrenchLine" and l.Transparency < 0.6 then seen += 1 end
+end
+check("trench: and lights the walls near by", seen > 6, seen)
+step(4)
+seen = 0
+for _, l in game.Workspace.FathomTrench:GetDescendants() do
+	if l.Name == "TrenchLine" and l.Transparency < 1 then seen += 1 end
+end
+check("trench: then they're dark again", seen == 0, seen)
+local low, fine = Fathom.TANK, true
+for i = 2, #maze.way do
+	local ta, tb = Trench.at(maze.way[i])
+	fine = fine and (drive(ta, tb, 34) or i == #maze.way)
+	low = math.min(low, F.air())
+end
+check("trench: through to the gear", fine and server:state(UID).gears.trench, `least air {math.floor(low)}`)
+step(5)
+local ta2, ty2 = where()
+check("trench: home by the cave, the maze gone", F.room == nil and game.Workspace:FindFirstChild("FathomTrench") == nil and math.abs(ty2) < 5 and CarDrive.medium.steady == nil, `{ta2} {ty2}`)
+check("three gears", Fathom.gears(server:state(UID)) == 3, Fathom.nextLine(server:state(UID)))
+
 -- Home.
 town(Fathom.WAY.start - 10, Fathom.WAY.high + 3.4, 0, -Fathom.HOME.yaw)
 step(3)

@@ -717,6 +717,12 @@ function Town.spots(): { Spot }
 			box(out, "CaveDark", "Block", 0, 8, 13, 40, 24, 2, "#061419", "SmoothPlastic", { lod = "both", solid = true })
 			F.reef(out, -20, 0, -7, 1700 + i, 4, 3, 1.2)
 			F.reef(out, 20, 0, -7, 1710 + i, 4, 3, 1.2)
+			-- (Its name on two posts out in front, by the way in.)
+			for e = -1, 1, 2 do
+				post(out, "CaveSignPost", -15 + e * 4.4, 0, -19, 8.4, 0.5, F.VERDIGRIS, "Metal", { lod = "both", solid = true })
+			end
+			Places.board(out, -15, 7.2, -19.4, 11.4, 2.6, if i == 1 then "KEEP QUIET" else "THE TRENCH", 0)
+			Places.board(out, -15, 4.6, -19.4, 10, 1.8, if i == 1 then "IT'S ASLEEP" else "HORNS ON", 0, "#1f5a63")
 			return out
 		end, BED)
 	end

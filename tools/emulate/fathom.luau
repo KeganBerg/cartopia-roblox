@@ -69,6 +69,63 @@ if gate then
 		draw(p, CFrame.new(0, 0, 0), true)
 	end
 end
+-- TRENCH=<user id>: that player's maze (heights over its own floor), PING seconds after a horn at the eye.
+local trench = tonumber(process.env.TRENCH or "")
+local deep = nil
+if trench then
+	gate = "trench"
+	local Trench = emu.require(RS.Shared.FathomTrench)
+	local F = emu.require(RS.Shared.FathomKit)
+	deep = emu.require(Client.FathomTrench).LOOK
+	local m = Trench.maze(trench)
+	local ping = tonumber(process.env.PING or "-1")
+	local wide = Trench.N * Trench.CELL
+	local ca, cb = Trench.A0 + wide / 2, Trench.B0 + wide / 2
+	for _, q in { { y = -2, c = "#26363b" }, { y = Trench.HIGH + 2, c = "#16242a" } } do
+		if q.y < 0 or eye.Y < Trench.HIGH then
+			draw({ n = "Slab", s = "Block", u = 0, y = q.y, v = 0, w = wide + 20, h = 4, d = wide + 20, c = q.c, m = "Slate" }, CFrame.new(ca, 0, cb), true)
+		end
+	end
+	for i, w in Trench.walls(m) do
+		local at = Vector3.new(w.a, 0, w.b)
+		for _, p in Trench.wall(i) do
+			if p.tag == "line" then
+				p.t = 1 - Trench.bright((at - Vector3.new(eye.X, 0, eye.Z)).Magnitude, ping)
+			end
+			draw(p, CFrame.new(at) * CFrame.Angles(0, if w.turned then math.pi / 2 else 0, 0), true)
+		end
+	end
+	for i, e in Trench.ends(m) do
+		local a, b = Trench.at(e.cell)
+		for _, p in Trench.end_(i) do
+			draw(p, CFrame.new(a, 0, b) * CFrame.Angles(0, math.atan2(-Trench.STEP[e.way][1], -Trench.STEP[e.way][2]), 0), true)
+		end
+		print("end", i, a, b, e.way)
+	end
+	for _, c in { m.start, m.air[1], m.air[2] } do
+		local a, b = Trench.at(c)
+		local list = if c == m.start then Trench.landing() else {}
+		if c ~= m.start then
+			F.vent(list, 0, 0, 0)
+		end
+		for _, p in list do
+			draw(p, CFrame.new(a, 0, b), true)
+		end
+	end
+	local ga, gb = Trench.at(m.gear)
+	print("start", Trench.at(m.start))
+	print("gear", ga, gb, "facing", Trench.facing(m, m.start), #m.way)
+	for _, p in Trench.gearStand() do
+		draw(p, CFrame.new(ga, 0, gb), true)
+	end
+	for _, p in emu.require(RS.Shared.FathomPlaces).gear(1.25) do
+		draw(p, CFrame.new(ga, 5.4, gb), true)
+	end
+	table.insert(lights, { d = 0, kind = "PointLight", at = { eye.X + ahead.X * 14, 5, eye.Z + ahead.Z * 14 }, color = "cfe9ff", range = 30, brightness = 0.35 })
+	if ping >= 0 then
+		table.insert(lights, { d = 0, kind = "PointLight", at = { eye.X, 6, eye.Z }, color = "5ff0dc", range = 60, brightness = 0.7 })
+	end
+end
 for _, s in if gate then {} else Town.spots() do
 	local at = Vector3.new(s.a, s.y - Fathom.Y - 0.6, s.b)
 	local d = (at - eye).Magnitude
@@ -220,8 +277,8 @@ print(#parts, "parts", #lights, "lights")
 fs.writeFile(args[4], serde.encode("json", {
 	parts = parts,
 	lights = kept,
-	room = if gate then { ambient = "b8c4cc", strength = 3 } else { ambient = string.sub(L.ambient, 2), strength = 3 },
-	fog = if gate then { color = "a9c4d6", start = 300, ["end"] = 900 } else { color = string.sub(L.fog, 2), start = L.from, ["end"] = L.to },
+	room = if deep then { ambient = string.sub(deep.ambient, 2), strength = 3 } elseif gate then { ambient = "b8c4cc", strength = 3 } else { ambient = string.sub(L.ambient, 2), strength = 3 },
+	fog = if deep then { color = string.sub(deep.fog, 2), start = deep.from, ["end"] = deep.to } elseif gate then { color = "a9c4d6", start = 300, ["end"] = 900 } else { color = string.sub(L.fog, 2), start = L.from, ["end"] = L.to },
 }))
 fs.writeFile(args[4] .. ".cam", serde.encode("json", {
 	from = { eye.X, eye.Y, eye.Z },

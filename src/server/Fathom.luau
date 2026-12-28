@@ -21,6 +21,7 @@ local Fathom = shared("Fathom")
 local Gate = shared("FathomGate")
 local Glass = shared("FathomGlass")
 local Street = shared("FathomStreet")
+local Trench = shared("FathomTrench")
 
 -- Where each brass gear's picked up (a, b in the town).
 local GEARS: { [string]: { a: number, b: number } } = { glass = Glass.GEAR, street = Street.GEAR }
@@ -100,6 +101,10 @@ function Server.act(self: any, userId: number, action: string, x: number, z: num
 	elseif string.sub(action, 1, 5) == "gear." then
 		local id = string.sub(action, 6)
 		local at = GEARS[id]
+		if id == "trench" then
+			local ga, gb = Trench.gearAt(userId)
+			at = { a = ga, b = gb }
+		end
 		local a, b = Fathom.toTown(x, z)
 		if not at or not self.inside[userId] or s.gears[id] or (a - at.a) ^ 2 + (b - at.b) ^ 2 > 22 ^ 2 then
 			return "no"

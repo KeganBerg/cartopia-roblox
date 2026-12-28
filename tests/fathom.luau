@@ -350,6 +350,37 @@ return function(test)
 		assert(got[2] == "eel" or got[3] == "eel", table.concat(got, " "))
 		assert(not Street.scares(100, 40, -246), "an alley's safe")
 	end)
+	test("fathom: the trench: everybody's own maze can be driven on the air there is", function()
+		local Trench = require("../src/shared/FathomTrench") :: any
+		local gears = {}
+		for uid = 1, 200 do
+			local m = Trench.maze(uid * 7919)
+			gears[m.gear] = true
+			assert(#m.way > Trench.LEAST and #m.way <= Trench.MOST + 1, `{uid}: {#m.way} cells`)
+			for c = 1, Trench.N ^ 2 do
+				assert(m.far[c] >= 0, "every cell can be got to")
+			end
+			assert(m.air[1] ~= m.air[2] and m.air[1] ~= m.start and m.air[2] ~= m.gear)
+			-- (Straight there at two thirds of the car's speed, and the horn every other cell.)
+			local air = Fathom.TANK
+			for i = 2, #m.way do
+				air -= Trench.CELL / (Fathom.SPEED * 0.66) + (if i % 2 == 0 then Trench.COST else 0)
+				assert(air > 5, `{uid}: out of air at {i} of {#m.way}`)
+				if table.find(m.air, m.way[i]) then
+					air = Fathom.TANK
+				end
+			end
+			local a, b = Trench.at(m.gear)
+			assert(Trench.cell(a, b) == m.gear and Fathom.near(Fathom.toWorld(a, b)))
+		end
+		local n = 0
+		for _ in gears do
+			n += 1
+		end
+		assert(n > 12, "not all in one place")
+		assert(Trench.bright(0, 0.1) > 0.9 and Trench.bright(60, 0.1) == 0 and Trench.bright(60, 0.6) > 0.5 and Trench.bright(60, 5) == 0)
+		assert(Trench.tick(1) < Trench.tick(12))
+	end)
 	test("fathom: whatever swims there keeps to the water: over the roads, under the light, out of the dome", function()
 		local D = Fathom.DOME
 		local function check(name, p)
