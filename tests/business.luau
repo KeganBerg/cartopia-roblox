@@ -91,10 +91,10 @@ return function(test)
 		local want = {
 			{ "cart", 1, 10000, 60, 8, 8000 },
 			{ "cafe", 5, 60000, 100, 12, 12000 },
-			{ "wash", 10, 150000, 500, 60, 15000 },
-			{ "diner", 15, 350000, 200, 25, 18000 },
-			{ "garage", 22, 800000, 1100, 140, 22000 },
-			{ "dealer", 30, 1500000, 4400, 550, 26000 },
+			{ "wash", 10, 150000, 650, 60, 19500 },
+			{ "diner", 15, 350000, 310, 25, 27900 },
+			{ "garage", 22, 800000, 1900, 140, 38000 },
+			{ "dealer", 30, 1500000, 8400, 550, 49600 },
 		}
 		assert(#Rules.KINDS == 6, "six businesses")
 		for i, w in want do
@@ -427,13 +427,13 @@ return function(test)
 		local o = table.clone(t.server:shift(1).order)
 		t.now += 2
 		local r = t.server:serve(1, o, false)
-		assert(r and r.right and r.share == 0 and r.coins == 200, "a burnt patty: base pay")
+		assert(r and r.right and r.share == 0 and r.coins == 310, "a burnt patty: base pay")
 		t.now += 60
 		t.server:step(1)
 		o = table.clone(t.server:shift(1).order)
 		t.now += 2.5
 		r = t.server:serve(1, o, true)
-		assert(r and r.share == 1 and r.coins == 300, "done on the green, quick: the whole tip")
+		assert(r and r.share == 1 and r.coins == 465, "done on the green, quick: the whole tip")
 	end)
 
 	test("business: stock runs out, deliveries and supply runs fill it", function()
