@@ -187,6 +187,19 @@ const raysOf = (n, sharp, twist) => () => dithered(512, (x, y) => {
   const radial = smooth(0, 0.16, d) * (1 - smooth(0.5, 0.97, d)) ** 1.3
   return [1, 1, 1, Math.min(1, ray * radial * 0.95 + 0.25 * gauss(d, 0.22))]
 })
+// The Searchlight aura's sweep: a beam of light lying on the ground from the middle outward, its far
+// end thrown through a barred window.
+const lampSweep = () => dithered(512, (x, y) => {
+  const d = Math.hypot(x, y)
+  const a = Math.atan2(x, -y) / 0.3
+  const side = 1 - smooth(0.62, 1, Math.abs(a))
+  const along = smooth(0.05, 0.16, d) * (1 - smooth(0.9, 0.98, d)) * (0.62 + 0.38 * smooth(0.45, 0.7, d))
+  const barred = smooth(0.5, 0.56, d)
+  const bar = Math.min(1, [-0.66, -0.22, 0.22, 0.66].reduce((s, b) => s + gauss(a - b, 0.075), 0) + gauss(d - 0.72, 0.017) + gauss(d - 0.53, 0.014))
+  return [1, 1, 1, Math.min(1, side * along * (1 - 0.9 * bar * barred) + 0.7 * gauss(d, 0.07))]
+})
+// One of its beams in the sky: straight and even all the way along, a bright core in a soft cone.
+const towerBeam = () => dithered(128, (x) => [1, 1, 1, Math.min(1, (0.55 * gauss(x, 0.2) + 0.55 * gauss(x, 0.5)) * (1 - smooth(0.7, 0.98, Math.abs(x))))])
 // A round glow: bright in the middle, gone well before the edge.
 const glow = () => dithered(256, (x, y) => {
   const d = Math.hypot(x, y)
@@ -532,6 +545,8 @@ const TEXTURES = [
   // Everything else the auras throw (particles.mjs).
   ...Object.entries(particles(sharp)).map(([key, t]) => ({ key, ...t })),
   { key: 'puff', grid: 4, make: puff },
+  { key: 'lampsweep', make: lampSweep },
+  { key: 'towerbeam', make: towerBeam },
   { key: 'clockdial', make: () => svgPng(clockDial(), 512) },
   { key: 'lens', make: () => svgPng(lens(), 128) },
   { key: 'rails', make: () => svgPng(rails(), 512) },

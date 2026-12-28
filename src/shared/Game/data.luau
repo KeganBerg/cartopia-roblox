@@ -3602,6 +3602,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"glasstower", "club", "library"},
         colors = {"#148a5f", "#14342b", "#e8d9a8"}
+    },
+    {
+        id = "contraband",
+        name = "Contraband",
+        body = "contraband",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 162,
+        grip = 129,
+        weight = 20,
+        skill = "nitro",
+        likes = {"police", "hq", "club"},
+        colors = {"#ece8dc", "#8f9aa4", "#d9792b"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
@@ -7172,6 +7188,15 @@ ____exports.SKINS = {
         blurb = "Secret prize: find all 20 vintage postcards",
         unlock = {event = "postcards"},
         swatch = "linear-gradient(174deg, transparent 0 34%, #7f949c 35% 38%, #fff8e4 39% 60%, #7f949c 61% 64%, transparent 65%) 0 0 / 60px 34px, radial-gradient(circle at 70% 82%, #f89680 0 6%, transparent 9%) 0 0 / 34px 34px, linear-gradient(180deg, #a6e4cf, #62bba5)"
+    },
+    {
+        id = "jailbird",
+        n = 47,
+        name = "Jailbird Stripes",
+        tier = "epic",
+        blurb = "Secret prize: find all 15 prison stashes",
+        unlock = {event = "stashes"},
+        swatch = "radial-gradient(circle at 68% 40%, rgba(255, 240, 196, .55) 0 22%, transparent 30%), repeating-linear-gradient(180deg, #f7f0dc 0 9px, #22252c 9px 18px)"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(

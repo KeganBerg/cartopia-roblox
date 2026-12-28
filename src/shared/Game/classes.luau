@@ -74,6 +74,7 @@ local CLASS_OF_BODY = {
     magnate = "sport",
     tomorrow = "super",
     basilisk = "super",
+    contraband = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

@@ -936,7 +936,7 @@ if shared("Blackgull").OPEN then
 end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean

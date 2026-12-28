@@ -36,6 +36,8 @@ return {
 	ringroad = { id = 75168320252151 },
 	ringpetal = { id = 113434266681111 },
 	puff = { id = 86320266903131, grid = 4 },
+	lampsweep = { id = 0 },
+	towerbeam = { id = 0 },
 	clockdial = { id = 84859366250804 },
 	lens = { id = 133944357311263 },
 	rails = { id = 109290695096593 },

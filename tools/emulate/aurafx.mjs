@@ -70,7 +70,7 @@ function tex(kind) {
 const texCache = {}
 const OWN = new Set(${JSON.stringify(AURATEX)}), GRID = ${JSON.stringify(GRIDS)}
 const loader = new T.TextureLoader()
-window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (['ribbon', 'pillar'].includes(k)) t.wrapS = t.wrapT = T.RepeatWrapping; texCache[k] = t } }
+window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (['ribbon', 'pillar', 'towerbeam'].includes(k)) t.wrapS = t.wrapT = T.RepeatWrapping; texCache[k] = t } }
 const lerp = (a, b, f) => a + (b - a) * f
 const colorAt = (cols, f) => { const n = cols.length - 1; if (n === 0) return new T.Color(cols[0]); const x = Math.min(n, f * n), i = Math.min(n - 1, Math.floor(x)); return new T.Color(cols[i]).lerp(new T.Color(cols[i + 1]), x - i) }
 // The fade every aura particle uses (client/Auras fade()): 1 -> .2 at 15% -> .35 at 75% -> 1.
@@ -105,10 +105,11 @@ function beam(pts, key, width, colorsAt, opAt, cam, le, times, slide) {
 const FEET = -2.9
 window.play = (look, frames, fps, warm) => {
   const scene = new T.Scene()
-  scene.background = new T.Color('#9fd0f5')
-  scene.fog = new T.Fog('#9fd0f5', 40, 90)
-  scene.add(new T.HemisphereLight('#ffffff', '#8a8070', 1.6))
-  const sun = new T.DirectionalLight('#fff4dc', 1.6); sun.position.set(8, 20, 12); scene.add(sun)
+  const night = ${!!process.env.NIGHT}, sky = night ? '#16243a' : '#9fd0f5' // (NIGHT=1: after dark)
+  scene.background = new T.Color(sky)
+  scene.fog = new T.Fog(sky, 40, 90)
+  scene.add(new T.HemisphereLight('#ffffff', '#8a8070', night ? 0.55 : 1.6))
+  const sun = new T.DirectionalLight('#fff4dc', night ? 0.35 : 1.6); sun.position.set(8, 20, 12); scene.add(sun)
   const ground = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshLambertMaterial({ color: '#c9c2b4' })); ground.rotation.x = -Math.PI / 2; scene.add(ground)
   // The hub plaza's stone underfoot. A stand-in player, root at y 3 (as a Roblox R6 rig).
   const box = (w, h, d, x, y, z, c) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: c })); m.position.set(x, y, z); scene.add(m); return m }
@@ -134,10 +135,10 @@ window.play = (look, frames, fps, warm) => {
     flows.length = 0
     const add = (m) => { scene.add(m); flows.push(m) }
     for (const pl of look.pillars || []) {
-      const pts = []; for (let i = 0; i <= 25; i++) pts.push(new T.Vector3(pl.x, ROOT.y + FEET + pl.height * i / 25, pl.z))
+      const pts = []; for (let i = 0; i <= 25; i++) { const a = ((pl.spin || 0) * t + (pl.start || 0)) * Math.PI * 2, q = (pl.lean || 0) * i / 25; pts.push(new T.Vector3(pl.x + Math.cos(a) * q, ROOT.y + FEET + pl.height * i / 25, pl.z + Math.sin(a) * q)) }
       const tr = (f) => f < 0.05 ? lerp(0.95, 0.6, f / 0.05) : f < 0.5 ? lerp(0.6, 0.8, (f - 0.05) / 0.45) : lerp(0.8, 1, (f - 0.5) / 0.5)
       const w = pl.width * 2 + 0.3
-      add(beam(pts, 'pillar', (f) => lerp(w, w / 2, f), (f) => colorAt(pl.colors, f), (f) => 1 - tr(f), cam, 0.45, Math.max(1, Math.round(pl.height / 25)), t * 0.12))
+      add(beam(pts, pl.lean ? 'towerbeam' : 'pillar', (f) => lerp(w, pl.wide || w / 2, f), (f) => colorAt(pl.colors, f), (f) => 1 - tr(f), cam, 0.45, Math.max(1, Math.round(pl.height / 25)), t * 0.12))
     }
     for (const r of look.rings || []) {
       const f = new T.Matrix4().makeTranslation(0, ROOT.y + r.y, 0).multiply(new T.Matrix4().makeRotationY((r.spin || 0) * t * Math.PI * 2)).multiply(new T.Matrix4().makeRotationX((r.tilt || 0) * Math.PI / 180))

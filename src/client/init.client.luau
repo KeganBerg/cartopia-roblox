@@ -230,6 +230,7 @@ step("LostValley")
 require(script.Blackgull).start()
 -- And its challenges (client/Prison).
 require(script.Prison).start()
+require(script.PrisonStashes).start()
 step("Blackgull")
 -- Its three timed ski runs (client/SkiRuns; the skiing itself, client/Skiing, starts with
 -- client/GetIn, whose buttons it shares).
