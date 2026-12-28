@@ -3,9 +3,9 @@
 -- the server server/Business, the menu client/Panels/Business). Started by client/Popups/Business.
 --
 --   • Every Hot Dog Cart pitch has its cart in the park: one nobody has leased says FOR LEASE on
---     its board, with a gold hoop in front (E or step in: the BUSINESSES menu on that business).
+--     its board, with a doormat and a sandwich board in front (E or step on: the BUSINESSES menu on that business).
 --     A player's cart carries their business's name in their sign's colours.
---   • Every Corner Cafe on the list nobody has leased has the hoop on the sidewalk by its door. A
+--   • Every Corner Cafe on the list nobody has leased has them on the sidewalk by its door. A
 --     player's cafe shows their name on its sign outside (client/Farmland tags those parts
 --     "BizSign") and on the board inside.
 --   • A business that's open has its queue: up to four customers, the front one with a bubble
@@ -38,6 +38,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local BizWash = require(script.Parent.BizWash) :: any
 local BizGarage = require(script.Parent.BizGarage) :: any
 local BizDealer = require(script.Parent.BizDealer) :: any
+local DoorBoard = require(script.Parent.DoorBoard) :: any
 
 local Business = {}
 
@@ -59,13 +60,9 @@ Business.LEASE_PROMPT = "BizLeasePrompt"
 Business.HELP_PROMPT = "BizHelpPrompt" -- someone else's open business: join their shift
 Business.TREAT_PROMPT = "BizTreatPrompt" -- ... or buy a treat there
 
-local R = BizSpots.RING_R
-local HOOP_Y = R + 1
-local SEGS = 28
-local NEAR, NEAR_LOW = 260, 170 -- carts, hoops and queues are built this close to the camera
+local NEAR, NEAR_LOW = 260, 170 -- carts, boards and queues are built this close to the camera
 local POSE_NEAR = 110 -- queues posed this close
 local GOLD = Color3.fromHex("#ffd54f")
-local CYAN = Color3.fromHex("#4dd0e1")
 
 -- ---- Talking to the server ---------------------------------------------------------------------
 
@@ -234,30 +231,18 @@ local function groundAt(x: number, z: number, near: number): number?
 	return if ok and hit then hit.Position.Y else nil
 end
 
--- A FOR LEASE hoop: a glowing pad, a gold hoop turning over it and a sign (as the homes' rings,
--- client/HomeRings), with E to open the menu on that business.
-local function hoop(parent: Instance, cf: CFrame, kind: any, signY: number?): { BasePart }
-	local flat = CFrame.Angles(0, 0, math.pi / 2)
-	glow(parent, "PadGlow", Vector3.new(0.06, R * 2, R * 2), cf * CFrame.new(0, 0.05, 0) * flat, CYAN, 0.55, Enum.PartType.Cylinder)
-	local seg = 2 * math.pi * R / SEGS + 0.12
-	for k = 0, SEGS - 1 do
-		local a = (k + 0.5) / SEGS * 2 * math.pi
-		glow(parent, "PadRim", Vector3.new(seg, 0.12, 0.35), cf * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.1, -R), GOLD, 0.1)
-	end
-	local list = {}
-	for k = 0, SEGS - 1 do
-		local p = glow(parent, "Hoop", Vector3.new(seg, 0.38, 0.38), cf, GOLD, 0.05)
-		p:SetAttribute("A", (k + 0.5) / SEGS * 2 * math.pi)
-		table.insert(list, p)
-	end
-	local anchor = glow(parent, "SignAnchor", Vector3.new(0.2, 0.2, 0.2), cf * CFrame.new(0, signY or (HOOP_Y + R + 2.4), 0), GOLD, 1)
+-- FOR LEASE: a doormat and a painted sandwich board (client/DoorBoard, as the homes' doors have)
+-- under a floating sign, with E to open the menu on that business.
+local function leaseBoard(parent: Instance, cf: CFrame, kind: any, signY: number?)
+	DoorBoard.stand(parent, cf, { "FOR LEASE", string.upper(kind.name), "" })
+	local anchor = glow(parent, "SignAnchor", Vector3.new(0.2, 0.2, 0.2), cf * CFrame.new(0, signY or 9.2, 0), GOLD, 1)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "ForLease"
 	gui.Size = UDim2.fromScale(10, 3.4)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 150
 	if kind.id ~= "cart" then
-		-- (A cafe's hoop stands under its shopfront's awning: drawn over it, and only near.)
+		-- (A cafe's board stands under its shopfront's awning: drawn over it, and only near.)
 		gui.AlwaysOnTop = true
 		gui.MaxDistance = 90
 	end
@@ -291,7 +276,6 @@ local function hoop(parent: Instance, cf: CFrame, kind: any, signY: number?): { 
 	prompt:SetAttribute("Kind", kind.id)
 	local pad = glow(parent, "PromptAnchor", Vector3.new(0.2, 0.2, 0.2), cf * CFrame.new(0, 3, 0), GOLD, 1)
 	prompt.Parent = pad
-	return list
 end
 
 -- ---- The spots ---------------------------------------------------------------------------------
@@ -302,8 +286,6 @@ type Place = {
 	spot: any,
 	frame: CFrame?, -- on the ground, once found (a cart's: x along it, +z its customers' side)
 	model: Model?,
-	hoop: { BasePart },
-	hoopAt: CFrame?,
 	said: string?, -- what it was built for (rebuilt when it changes)
 	people: { Fig },
 	bubble: BillboardGui?,
@@ -450,8 +432,6 @@ local function unbuild(pl: Place)
 		pl.model:Destroy()
 		pl.model = nil
 	end
-	pl.hoop = {}
-	pl.hoopAt = nil
 	pl.said = nil
 	dropPeople(pl)
 end
@@ -573,7 +553,7 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 	local s = pl.spot
 	local near = (Vector3.new(s.x, eye.Y, s.z) - eye).Magnitude < reach
 	if not near then
-		if pl.model or #pl.hoop > 0 then
+		if pl.model then
 			unbuild(pl)
 		end
 		return
@@ -622,16 +602,16 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 			pl.model = m
 		end
 		if not info and pl.model then
-			-- FOR LEASE: the hoop where the first customer would stand (a cart's) or by the door.
+			-- FOR LEASE: the mat and board where the first customer would stand (a cart's) or by the door.
 			local rx, rz = s.ring.x, s.ring.z
 			if pl.kind.id == "cart" then
 				local p = (pl.frame :: CFrame) * CFrame.new(BizSpots.CART_FRONT[1], 0, BizSpots.CART_FRONT[2] + 1.6)
 				rx, rz = p.X, p.Z
 			end
 			local y = groundAt(rx, rz, (pl.frame :: CFrame).Position.Y + 2) or (pl.frame :: CFrame).Position.Y
-			pl.hoopAt = CFrame.new(rx, y, rz) * CFrame.Angles(0, s.ring.yaw, 0)
+			local at = CFrame.new(rx, y, rz) * CFrame.Angles(0, s.ring.yaw, 0)
 			-- (A cart's sign over its umbrella.)
-			pl.hoop = hoop(pl.model :: Model, pl.hoopAt :: CFrame, pl.kind, if pl.kind.id == "cart" then 11.6 else nil)
+			leaseBoard(pl.model :: Model, at, pl.kind, if pl.kind.id == "cart" then 11.6 else nil)
 		end
 		if info and info.userId == myId() and pl.model then
 			-- Your own: OPEN SHIFT at the counter.
@@ -2199,12 +2179,6 @@ local function animate(eye: Vector3, t: number)
 		if pl.dealer and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
 			BizDealer.step(pl, t, dt)
 		end
-		if pl.hoopAt and #pl.hoop > 0 then
-			local turn = (pl.hoopAt :: CFrame) * CFrame.new(0, HOOP_Y, 0) * CFrame.Angles(0, t * 0.6 + pl.spot.i, 0)
-			for _, p in pl.hoop do
-				p.CFrame = turn * CFrame.Angles(0, 0, p:GetAttribute("A") :: number) * CFrame.new(0, R, 0)
-			end
-		end
 		if #pl.people > 0 and pl.frame then
 			local near = ((pl.frame :: CFrame).Position - eye).Magnitude < POSE_NEAR
 			for k, w in pl.people do
@@ -2239,7 +2213,7 @@ end
 function Business._scene(parent: Instance, kindId: string, i: number, frame: CFrame, eye: Vector3)
 	folder = parent :: any
 	local kind = Rules.kind(kindId)
-	local pl: Place = { kind = kind, spot = BizSpots.get(kindId, i), hoop = {}, people = {}, frame = frame }
+	local pl: Place = { kind = kind, spot = BizSpots.get(kindId, i), people = {}, frame = frame }
 	places = { pl }
 	refresh(pl, eye, 1e9)
 	animate(eye, 1.3)
@@ -2380,7 +2354,7 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 	for _, id in Business.KINDS_BUILT do
 		local kind = Rules.kind(id)
 		for _, s in BizSpots.list(id) do
-			table.insert(places, { kind = kind, spot = s, hoop = {}, people = {} })
+			table.insert(places, { kind = kind, spot = s, people = {} })
 		end
 	end
 	-- Everyone's spots, as they change.
