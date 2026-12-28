@@ -11,6 +11,7 @@ local Metro = require("../../src/shared/Metro")
 local Downtown = require("../../src/shared/Downtown")
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
+local SuburbStreets = require("../../src/shared/SuburbStreets")
 local Interiors = require("../../src/shared/Interiors")
 local Floors = require("../../src/shared/Floors")
 local FarmProps = require("../../src/shared/FarmProps")
@@ -198,6 +199,7 @@ print(enc({
 	downtown = Downtown.spots(Landscape, season),
 	metroFixed = Metro.fixed(season),
 	edgeFixed = MetroEdge.fixed(season),
+	streetFixed = SuburbStreets.fixed(MetroEdge, season),
 	metroProps = Metro.props(),
 	downtownProps = Downtown.props(Landscape),
 	towers = Metro.towers(false),

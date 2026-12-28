@@ -73,6 +73,13 @@ return function(test)
 		assert(Translate.text(c, "Refills your tank and raises the max. 2.5⛽/min at level 30.") == "Llena tu tanque y sube el máximo. 2.5⛽/min en el nivel 30.")
 	end)
 
+	test("lang: the wait between typed names", function()
+		local Extra = require("../src/shared/I18nExtra")
+		local line = require("../src/shared/NameWait").words("name wait 42")
+		assert(Translate.text(Translate.compile({ Extra.es }, Extra.pats.es), line) == "Un cambio por minuto. Intenta de nuevo en 42s.")
+		assert(Translate.text(Translate.compile({ Extra.pt }, Extra.pats.pt), line) == "Uma mudança por minuto. Tente de novo em 42s.")
+	end)
+
 	test("lang: the Roblox-only lines are in Spanish and Portuguese alike", function()
 		local Extra = require("../src/shared/I18nExtra")
 		for lang, other in { es = "pt", pt = "es" } do

@@ -191,6 +191,61 @@ assert(Kit.showing() == nil, "the recap didn't close")
 settle()
 assert(opened[3] == "daily", "the Daily Spin never came after the cards")
 
+-- ── A police chase ──────────────────────────────────────────────────────────────────────────────
+-- (A Level Up's round badge landed on the WANTED stars: Kegan, 2026-12-28.) A card that comes by
+-- itself waits for the chase to end, and no pop-up shares the top centre with the stars or the goal.
+local Behind = emu.require(client.Popups.Behind)
+local ChaseHud = emu.require(client.Popups.Chase)
+Behind.sync(root) -- (the preview fires no Destroying: the recap has gone)
+local center = Ui.new("Frame", { Name = "Center", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(420, 120), Parent = root })
+local goal = Ui.new("Frame", { Name = "GoalTracker", Size = UDim2.fromOffset(200, 25), Parent = center })
+local corner = Ui.new("Frame", { Name = "Left", Size = UDim2.fromOffset(200, 100), Parent = root })
+local chase = ChaseHud.make(root, ctx)
+local bar = root:FindFirstChild("WantedBar")
+local WANTED = { stars = 3, bounty = 1800, losing = 0, hiding = 0, bust = 0 }
+local CALM = { stars = 0, bounty = 0, losing = 0, hiding = 0, bust = 0 }
+chase(WANTED)
+settle()
+assert(bar.Visible, "no WANTED stars in a chase")
+assert(not goal.Visible, "the goal pill stayed up in a chase")
+local overlays, dones = {}, {}
+local function card(key)
+	return function(done)
+		dones[key] = done
+		overlays[key] = Kit.overlay(ctx, true)
+	end
+end
+Kit.push(ctx, "chaseLevel", 1, card("chaseLevel"))
+settle()
+Kit.pump()
+assert(overlays.chaseLevel == nil, "a card came up in the middle of a chase")
+-- (Something just bought still shows at once; the stars and the goal step aside for it.)
+Kit.push(ctx, "chaseBought", 0, card("chaseBought"))
+settle()
+assert(overlays.chaseBought, "a purchase waited for the chase to end")
+assert(not bar.Visible, "the WANTED stars stayed up behind a pop-up")
+assert(not center.Visible, "the goal stayed up behind a pop-up")
+assert(corner.Visible, "a corner piece went too")
+overlays.chaseBought:Destroy()
+Behind.sync(root)
+dones.chaseBought()
+settle()
+assert(bar.Visible and center.Visible, "the top centre didn't come back after a pop-up")
+chase(CALM)
+assert(not Kit.chasing, "the chase never ended for the pop-ups")
+assert(goal.Visible, "the goal pill never came back after the chase")
+Kit.pump()
+settle()
+assert(overlays.chaseLevel, "the waiting card never came after the chase")
+overlays.chaseLevel:Destroy()
+Behind.sync(root)
+dones.chaseLevel()
+settle()
+assert(not bar.Visible and center.Visible, "the top centre came back wrong once the chase was over")
+for _, g in { bar, center, corner } do
+	g:Destroy()
+end
+
 -- ── The Flashing lights warning and races ───────────────────────────────────────────────────────
 local FlashWarning = emu.require(client.Popups.FlashWarning)
 local RaceLock = emu.require(client.RaceLock)
@@ -220,4 +275,5 @@ assert(not look(), "the warning stayed up over a race that began")
 assert(not look(), "the warning came back during the race")
 RaceLock.set("trial", nil)
 assert(look(), "the warning never came back after the race")
+
 print("recapcards: one at a time")

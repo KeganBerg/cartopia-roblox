@@ -27,6 +27,8 @@ local Kit = require(script.Parent:WaitForChild("Centres"):WaitForChild("Kit")) :
 local K = BizGarage.kit
 local part, box, wall, drum, board, planter, prepare = K.part, K.box, K.wall, K.drum, K.board, K.planter, K.prepare
 
+local GroundMark = require(script.Parent.GroundMark) :: any
+
 local BizDealer = {}
 
 BizDealer.DRIVE_PROMPT = "BizTestDrive"
@@ -405,7 +407,7 @@ local function dropMarker()
 	marker, markerAt = nil, nil
 end
 
--- A chequered flag on a tall pole and a gold ring on the road where the drive's next leg ends.
+-- A chequered flag on a tall pole and a gold bay painted on the road where the drive's next leg ends.
 local function showMarker(x: number, z: number, flag: boolean)
 	local at = Vector3.new(x, 0, z)
 	if markerAt and (markerAt - at).Magnitude < 1 then
@@ -435,10 +437,12 @@ local function showMarker(x: number, z: number, flag: boolean)
 		return p
 	end
 	local base = CFrame.new(x, y, z)
-	-- (The ring: a soft gold disc and a glowing rim, Rules.DRIVE_REACH across.)
-	local r = Rules.DRIVE_REACH * 0.7
-	local disc = piece("Ring", Vector3.new(0.2, r * 2, r * 2), base * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.pi / 2), GOLD, Enum.Material.Neon, Enum.PartType.Cylinder)
-	disc.Transparency = 0.75
+	-- (The bay, square to the way there.)
+	local me = game:GetService("Players").LocalPlayer.Character
+	local from = if me then me:GetPivot().Position else at
+	local way = Vector3.new(x - from.X, 0, z - from.Z)
+	local turn = if way.Magnitude > 1 then math.atan2(-way.Z, way.X) else 0
+	GroundMark.bay(m, base * CFrame.Angles(0, turn, 0), Color3.fromHex(GOLD), 30, 14)
 	if flag then
 		piece("Pole", Vector3.new(0.5, 22, 0.5), base * CFrame.new(0, 11, 0), "#eceff1", Enum.Material.Metal)
 		for i = 0, 5 do
@@ -447,7 +451,7 @@ local function showMarker(x: number, z: number, flag: boolean)
 			end
 		end
 	end
-	local beam = piece("Beam", Vector3.new(r * 0.5, 60, r * 0.5), base * CFrame.new(0, 30, 0), GOLD, Enum.Material.Neon)
+	local beam = piece("Beam", Vector3.new(4, 60, 4), base * CFrame.new(0, 30, 0), GOLD, Enum.Material.Neon)
 	beam.Transparency = 0.88
 	m.Parent = workspace
 	marker, markerAt = m, at

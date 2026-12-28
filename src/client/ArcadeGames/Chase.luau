@@ -85,7 +85,7 @@ local function stretch(seed: number, pool: { string }, parent: Instance): Model
 		box("Walk", sd * (HALF + WALK / 2), 0.06, -STRETCH / 2 - cross / 2, WALK, 0.12, STRETCH - cross, Color3.fromHex("#d9d4ca"))
 		box("Kerb", sd * (HALF + 0.04), 0.065, -STRETCH / 2 - cross / 2, 0.08, 0.13, STRETCH - cross, Color3.fromHex("#cfd2d6"))
 		box("SideStreet", sd * (HALF + 6), -0.05, -cross / 2, 12, 0.1, cross, asphalt)
-		box("Grass", sd * (HALF + WALK + 16), -0.08, -STRETCH / 2 - cross / 2, 32, 0.1, STRETCH - cross, Color3.fromHex("#6fae4f"))
+		box("Grass", sd * (HALF + WALK + 16), -0.08, -STRETCH / 2 - cross / 2, 32, 0.1, STRETCH - cross, Kit.lawn("#6fae4f"))
 		box("Edge", sd * (HALF - 0.18), 0.005, -STRETCH / 2 - cross / 2, 0.1, 0.01, STRETCH - cross, Color3.fromHex("#ffd54f"))
 	end
 	-- Zebra crossing at the side street.
@@ -200,7 +200,8 @@ function Chase.play(ctx: any)
 	world.Parent = workspace
 
 	-- ── The scene ────────────────────────────────────────────────────────────────────────────
-	Kit.part({ Name = "Grass", Size = Vector3.new(160 * S, 1, 200 * S), CFrame = base * CFrame.new(0, -0.6 - 0.5, -40 * S), Color = Color3.fromHex("#6fae4f") }, world)
+	local green, turf = Kit.lawn("#6fae4f")
+	Kit.part({ Name = "Grass", Size = Vector3.new(160 * S, 1, 200 * S), CFrame = base * CFrame.new(0, -0.6 - 0.5, -40 * S), Color = green, Material = turf }, world)
 	local pool = Kit.townPool(ctx.buildings)
 	local stretches: { Model } = {}
 	for i = 1, STRETCHES do

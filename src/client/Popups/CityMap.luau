@@ -31,6 +31,7 @@ local TownCamera = require(script.Parent.Parent.TownCamera) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local CityGps = require(script.Parent.Parent.CityGps) :: any
+local RouteLine = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RouteLine")) :: any
 
 local Map: any = nil
 local Route: any = nil
@@ -225,56 +226,90 @@ CityMapUi.drawCity = drawCity
 local PIN = { station = SUBWAY, raceway = "#e53935", arena = "#ff8a00", civic = "#ef6c00", garage = "#1976d2", ferry = "#00897b", taxi = "#f9a825", parcel = "#c62828" }
 CityMapUi.PIN = PIN
 
--- The GPS's way on a map drawn at `S` (client/CityGps.remaining): a violet line with a white edge,
--- from where you are to the place, and the place's pin in violet. Redrawn whole (a few dozen
--- frames) when the way changes; `pin`: the place's pin size (0: none, the full map has its own).
-local function drawRoute(canvas: Instance, S: number, width: number, pin: number)
-	for _, k in canvas:GetChildren() do
-		if k:GetAttribute("Route") then
-			k:Destroy()
-		end
-	end
-	local target = CityGps.target()
-	if not target then
+-- The GPS's way on a map drawn at `S` (client/CityGps.way): a violet line with a white edge, from
+-- where you are to the place, and the place's pin in violet (`pin`: its size; 0: none, the full map
+-- has its own). Its pieces are made once, when the way's new, and only where it's on the map; as you
+-- go the piece you're on shortens and the ones behind you hide (shared/RouteLine).
+type Bar = { edge: Frame, fill: Frame, x: number, y: number }
+type Drawn = { line: any, target: any, pts: { { number } }, kept: { number }, bars: { [number]: Bar }, at: number }
+local drawn: { [Instance]: Drawn } = setmetatable({}, { __mode = "k" }) :: any
+
+local function layBar(b: Bar, x: number, y: number, to: { number }, width: number)
+	if b.x == x and b.y == y then
 		return
 	end
-	local M = map()
-	local pts = CityGps.remaining()
-	local function bar(a: { number }, b: { number }, w: number, color: Color3, z: number)
-		local dx, dy = (b[1] - a[1]) * S, (b[2] - a[2]) * S
-		local len = math.sqrt(dx * dx + dy * dy)
-		local f = Ui.new("Frame", {
-			Name = "RouteLine",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset((a[1] + b[1]) / 2 * S, (a[2] + b[2]) / 2 * S),
-			Size = UDim2.fromOffset(len + w, w),
-			Rotation = math.deg(math.atan2(dy, dx)),
-			BackgroundColor3 = color,
-			BorderSizePixel = 0,
-			ZIndex = z,
-			Parent = canvas,
-		}, { Ui.round() })
-		f:SetAttribute("Route", true)
+	b.x, b.y = x, y
+	local dx, dy = to[1] - x, to[2] - y
+	local len = math.sqrt(dx * dx + dy * dy)
+	for f, w in { [b.edge] = width + 4, [b.fill] = width } do
+		f.Position = UDim2.fromOffset((x + to[1]) / 2, (y + to[2]) / 2)
+		f.Size = UDim2.fromOffset(len + w, w)
+		f.Rotation = math.deg(math.atan2(dy, dx))
 	end
-	local mapPts = {}
-	for _, p in pts do
-		local x, y = M.fromWorld(p[1], p[2])
-		-- (Points closer than a pixel only add frames.)
-		local last = mapPts[#mapPts]
-		if not last or math.abs(last[1] - x) * S + math.abs(last[2] - y) * S >= 1 then
-			table.insert(mapPts, { x, y })
+end
+
+local function drawRoute(canvas: Instance, S: number, width: number, pin: number)
+	local target = CityGps.target()
+	local line, leg, hx, hz = CityGps.way()
+	local M = map()
+	local d = drawn[canvas]
+	if not d or d.line ~= line or d.target ~= target then
+		for _, k in canvas:GetChildren() do
+			if k:GetAttribute("Route") then
+				k:Destroy()
+			end
+		end
+		drawn[canvas] = nil
+		if not target then
+			return
+		end
+		local pts = {}
+		for k, p in line do
+			local x, y = M.fromWorld(p[1], p[3])
+			pts[k] = { x * S, y * S }
+		end
+		local new: Drawn = { line = line, target = target, pts = pts, kept = RouteLine.thin(pts, 0.4), bars = {}, at = 1 }
+		drawn[canvas], d = new, new
+		local function part(color: Color3, z: number): Frame
+			local f = Ui.new("Frame", { Name = "RouteLine", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = z, Parent = canvas }, { Ui.round() })
+			f:SetAttribute("Route", true)
+			return f
+		end
+		for j = 1, #new.kept - 1 do
+			local a, b = pts[new.kept[j]], pts[new.kept[j + 1]]
+			if RouteLine.on(a, b, M.W * S, M.H * S, width + 4) then
+				local e: Bar = { edge = part(Ui.WHITE, 7), fill = part(CityGps.COLOR, 8), x = math.huge, y = 0 }
+				layBar(e, a[1], a[2], b, width)
+				new.bars[j] = e
+			end
+		end
+		if pin > 0 then
+			local x, y = M.fromWorld(target.x, target.z)
+			local m = marker(canvas, "RouteDest", x * S, y * S, pin, CityGps.HEX, target.icon, 11)
+			m:SetAttribute("Route", true)
 		end
 	end
-	for k = 2, #mapPts do
-		bar(mapPts[k - 1], mapPts[k], width + 4, Ui.WHITE, 7)
+	local now = d :: Drawn
+	if #now.kept < 2 then
+		return
 	end
-	for k = 2, #mapPts do
-		bar(mapPts[k - 1], mapPts[k], width, CityGps.COLOR, 8)
+	local on = RouteLine.piece(now.kept, leg)
+	-- (Back a piece, after a wrong turn: those between are whole again.)
+	for j = math.min(on, now.at), math.max(on, now.at) do
+		local b = now.bars[j]
+		if b then
+			b.edge.Visible, b.fill.Visible = j >= on, j >= on
+			if j > on then
+				local a = now.pts[now.kept[j]]
+				layBar(b, a[1], a[2], now.pts[now.kept[j + 1]], width)
+			end
+		end
 	end
-	if pin > 0 then
-		local x, y = M.fromWorld(target.x, target.z)
-		local m = marker(canvas, "RouteDest", x * S, y * S, pin, CityGps.HEX, target.icon, 11)
-		m:SetAttribute("Route", true)
+	now.at = on
+	local first = now.bars[on]
+	if first then
+		local x, y = M.fromWorld(hx, hz)
+		layBar(first, x * S, y * S, now.pts[now.kept[on + 1]], width)
 	end
 end
 CityMapUi.drawRoute = drawRoute
@@ -605,7 +640,16 @@ function CityMapUi.start(ctx: any)
 			drawRoute(ff, fullS, 6, 0)
 		end
 	end
-	CityGps.changed.Event:Connect(redrawRoutes)
+	-- (Out of the city with no map up there's nothing to draw on: it catches up when one shows.)
+	local shown = false
+	local function mapUp(): boolean
+		return shown or (fullFrame ~= nil and (fullFrame :: Frame).Parent ~= nil)
+	end
+	CityGps.changed.Event:Connect(function()
+		if mapUp() or not CityGps.target() then
+			redrawRoutes()
+		end
+	end)
 	CityGps.onArrive = function(p: any)
 		pcall(Sfx.notify)
 		if ctx.toast then
@@ -714,7 +758,6 @@ function CityMapUi.start(ctx: any)
 		end
 	end
 
-	local shown = false
 	local nextCheck = 0
 	local function update()
 		local now = os.clock()
@@ -760,7 +803,7 @@ function CityMapUi.start(ctx: any)
 			copDots(canvas)
 		end
 		-- (The line's start follows you: redraw it every so often while a route is set.)
-		if CityGps.target() and (CityGps.version ~= lastDrawn or now - lastAt > 0.5) then
+		if mapUp() and CityGps.target() and (CityGps.version ~= lastDrawn or now - lastAt > 0.5) then
 			redrawRoutes()
 		end
 		local fy = fullYou

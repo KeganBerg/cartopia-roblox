@@ -3621,6 +3621,11 @@ do
 			if name == "daily" then
 				local spinGui = player.PlayerGui:FindFirstChild("DailySpin")
 				if spinGui then
+					-- (The shop holds its own view, whatever another camera left on it.)
+					local eye = game.Workspace.CurrentCamera
+					eye.FieldOfView = 79
+					renderSteps.DailySpinScene(1 / 60)
+					assert(math.abs(eye.FieldOfView - 40) < 0.01, `the Daily Spin is drawn at {eye.FieldOfView} degrees, not 40`)
 					_G.spinShot = spinGui
 					shot("m-daily", game.Workspace:FindFirstChild("DailySpinShop"), pw, ph)
 					_G.spinShot = nil

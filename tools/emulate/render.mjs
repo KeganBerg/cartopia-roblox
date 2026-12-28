@@ -830,7 +830,14 @@ function draw(node, into = ui, ox = 0, oy = 0) {
   if ((bg && (node.bgT ?? 0) < 0.6) || (node.stroke && node.stroke[2] < 0.6) || node.image) el.dataset.box = '1'
   if (node.corner != null) el.style.borderRadius = Math.min(node.corner, pw / 2, ph / 2) + 'px'
   // UIStroke borders sit outside the box, so a shadow ring rather than a CSS border.
-  if (node.stroke && node.stroke[2] < 1) el.style.boxShadow = '0 0 0 ' + node.stroke[0] + 'px ' + rgba(node.stroke[1], node.stroke[2])
+  // (One cut by its own see-through UIGradient is a bordered box of its own, masked by that gradient.)
+  if (node.stroke?.[3] && node.stroke[2] < 1) {
+    const [w, color, t, g] = node.stroke
+    const ring = document.createElement('div')
+    const mask = 'linear-gradient(' + (g.rot + 90) + 'deg,' + g.ts.map(([at, v]) => 'rgba(0,0,0,' + (1 - v) + ') ' + (at * 100).toFixed(3) + '%').join(',') + ')'
+    Object.assign(ring.style, { position: 'absolute', boxSizing: 'border-box', left: -w + 'px', top: -w + 'px', width: pw + 2 * w + 'px', height: ph + 2 * w + 'px', border: w + 'px solid ' + rgba(color, t), borderRadius: (node.corner != null ? Math.min(node.corner, pw / 2, ph / 2) + w : 0) + 'px', maskImage: mask, webkitMaskImage: mask })
+    el.append(ring)
+  } else if (node.stroke && node.stroke[2] < 1) el.style.boxShadow = '0 0 0 ' + node.stroke[0] + 'px ' + rgba(node.stroke[1], node.stroke[2])
   if (node.rot) el.style.transform = 'rotate(' + node.rot + 'deg)'
   if (node.text) {
     const t = document.createElement('span')

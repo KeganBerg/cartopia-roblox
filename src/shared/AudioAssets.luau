@@ -104,27 +104,27 @@ return {
 	},
 	race = {
 		["chrome-canyon"] = {
-			id = 0,
+			id = 110604133763394,
 			length = 119.771,
 		},
 		["last-lap-sunrise"] = {
-			id = 0,
+			id = 75992581370722,
 			length = 126.277,
 		},
 		["night-apex"] = {
-			id = 0,
+			id = 81387818850143,
 			length = 125.991,
 		},
 		["pit-lane-funk"] = {
-			id = 0,
+			id = 131584956276643,
 			length = 131.2,
 		},
 		["sunset-redline"] = {
-			id = 0,
+			id = 72227464105825,
 			length = 125.234,
 		},
 		["wet-tarmac"] = {
-			id = 0,
+			id = 121264863025792,
 			length = 126.836,
 		},
 	},
@@ -1077,7 +1077,7 @@ return {
 			},
 		},
 		soft = {
-			id = 0,
+			id = 111103988365760,
 			regions = {
 				buy = {
 					start = 0.28,

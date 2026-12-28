@@ -114,6 +114,7 @@ end
 -- Where the line was last laid to, so it's only laid again when that changes (a storm drifts: once
 -- it's MOVED off).
 GuideMe.MOVED = 120
+GuideMe.WARM = 20 -- seconds in that the roads are readied
 local laid: { id: string, x: number, z: number }? = nil
 local function lay()
 	local h = hint
@@ -243,6 +244,16 @@ GuideMe._tick = tick
 
 function GuideMe.start(say: (string) -> ())
 	toast = say
+	-- (The roads' net, 2 ms a frame, once the game has settled.)
+	task.delay(GuideMe.WARM, function()
+		local from = os.clock()
+		shared("WorldRoute").warm(function()
+			if os.clock() - from > 0.002 then
+				task.wait()
+				from = os.clock()
+			end
+		end)
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(0.5)

@@ -85,7 +85,7 @@ end
 -- ---- The island's look -------------------------------------------------------------------------------
 
 IslandClient.GROUND = { Grass = Far.COLOURS.Grass, LeafyGrass = Far.COLOURS.LeafyGrass, Sand = Far.COLOURS.Sand, Ground = Far.COLOURS.Ground, Rock = Far.COLOURS.Rock, Mud = Far.COLOURS.Mud }
-IslandClient.WATER = { color = "#1ea7b8", transparency = 0.45, reflectance = 0.45 }
+IslandClient.WATER = { color = "#1ea7b8", transparency = 0.4, reflectance = 0.08, size = 0.08, speed = 10 } -- (more reflectance speckles it with bits of bright sky)
 IslandClient.SEA = "#188ca2" -- the sea drawn to the horizon (under the water's top near the island)
 IslandClient.NIGHT = { sea = "#0d4a5e", water = "#10586a" } -- ... and by night, when the sky over it goes dark
 
@@ -147,16 +147,19 @@ local function setLook(on: boolean)
 			kept[m] = terrain:GetMaterialColor(m)
 			terrain:SetMaterialColor(m, Color3.fromHex(hex))
 		end
-		keptWater = { terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance }
+		keptWater = { terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed }
 		terrain.WaterColor = Color3.fromHex(IslandClient.WATER.color)
 		terrain.WaterTransparency = IslandClient.WATER.transparency
 		terrain.WaterReflectance = IslandClient.WATER.reflectance
+		terrain.WaterWaveSize, terrain.WaterWaveSpeed = IslandClient.WATER.size, IslandClient.WATER.speed
 		local sea = Instance.new("Folder")
 		sea.Name = "MangoKeySea"
 		for _, sh in Island.seaSheets() do
 			local w, d = math.min(sh.w, 2048), math.min(sh.d, 2048)
-			local p = plainPart(sea, if sh.far then "SeaFar" else "Sea", Vector3.new(w, 1, d), CFrame.new(sh.x, sh.top - 0.5, sh.z), IslandClient.SEA)
+			local thick = if sh.fade then Island.SEA_BLEND.thick else 1
+			local p = plainPart(sea, if sh.far then "SeaFar" else "Sea", Vector3.new(w, thick, d), CFrame.new(sh.x, sh.top - thick / 2, sh.z), IslandClient.SEA)
 			p.Reflectance = 0.05
+			p.Transparency = sh.fade or 0
 			if sh.far then
 				-- (Wider than a part can be: its mesh stretched.)
 				local mesh = Instance.new("BlockMesh")
@@ -181,6 +184,7 @@ local function setLook(on: boolean)
 		local w = keptWater
 		if w then
 			terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = w[1], w[2], w[3]
+			terrain.WaterWaveSize, terrain.WaterWaveSpeed = w[4], w[5]
 		end
 		keptWater = nil
 		if seaFolder then

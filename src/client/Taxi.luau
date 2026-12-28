@@ -1,7 +1,7 @@
 --!strict
 -- Taxi shifts in the world, on this player's own screen (shared/Jobs has the rules, server/Jobs
 -- runs the shift and pays; client/Popups/Taxi is the shift card and the prize card):
---   - the rider waiting at the kerb outside their shop, waving, with a soft yellow ring on the road
+--   - the rider waiting at the kerb outside their shop, waving, with a yellow bay painted on the road
 --     where to pull up; they walk to the car when you stop, and step out and walk to the door at
 --     the drop-off;
 --   - the GPS line (client/CityGps) to the pickup and then each drop-off, in either city and along
@@ -14,7 +14,7 @@
 --     reading END SHIFT while on one; your car called when a shift starts on foot.
 --
 -- Courier shifts (jobs build 2, shared/Courier) run through here too: the load waiting at the
--- pickup (parcels, a food bag, farm crates, a harbour crate) with a soft orange ring to drive
+-- pickup (parcels, a food bag, farm crates, a harbour crate) with an orange bay to drive
 -- through, the GPS line to the nearest drop still to make, and the parcel left at each door.
 --
 --   Taxi.state()   -> { shift = city?, kind, job = TaxiJob?, rank, done, crank, cdone }, for the card
@@ -28,6 +28,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Jobs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Jobs")) :: any
 local Courier = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Courier")) :: any
+local GroundMark = require(script.Parent.GroundMark) :: any
 local CityGps = require(script.Parent.CityGps) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local Ui = require(script.Parent.Ui)
@@ -426,42 +427,38 @@ local function keepWaiting(j: any?, at: Vector3?)
 end
 
 ---------------------------------------------------------------------------------------------------
--- The ring on the road where to pull up (pickup and each drop-off).
+-- The bay on the road where to pull up (pickup and each drop-off).
 
-local ring: BasePart? = nil
-local ringKey = ""
-local ringOrange = false
-local function keepRing(t: any?, key: string, now: number)
-	if not t then
-		if ring then
-			ring:Destroy()
-			ring = nil
+local bay: Model? = nil
+local bayLines: { BasePart } = {}
+local bayKey = ""
+local bayOrange = false
+local function keepBay(t: any?, key: string, now: number)
+	if not t or bayKey ~= key then
+		if bay then
+			bay:Destroy()
+			bay = nil
 		end
-		ringKey = ""
+		bayLines = {}
+		bayKey = ""
+	end
+	if not t then
 		return
 	end
-	if not ring or ringKey ~= key then
-		if ring then
-			ring:Destroy()
-		end
-		local p = Instance.new("Part")
-		p.Name = "PullUp"
-		p.Shape = Enum.PartType.Cylinder
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = Enum.Material.Neon
-		p.Color = Color3.fromHex(if ringOrange then "#ff9e57" else "#ffd23f")
-		p.Size = Vector3.new(0.08, Jobs.NEAR * 1.2, Jobs.NEAR * 1.2)
-		p.CFrame = CFrame.new(t.cx, t.cy + 0.12, t.cz) * CFrame.Angles(0, 0, math.pi / 2)
-		p.Parent = holder()
-		ring = p
-		ringKey = key
+	if not bay then
+		local m = Instance.new("Model")
+		m.Name = "PullUp"
+		-- (A stop's yaw faces the street, so the bay's length lies along the kerb.)
+		bayLines = GroundMark.bay(m, CFrame.new(t.cx, t.cy, t.cz) * CFrame.Angles(0, t.yaw or 0, 0), Color3.fromHex(if bayOrange then "#ff9e57" else "#ffd23f"))
+		m.Parent = holder()
+		bay = m
+		bayKey = key
 	end
 	-- (Breathing softly, so it reads as "here" without flashing.)
-	;(ring :: BasePart).Transparency = 0.62 + 0.16 * math.sin(now * 3)
+	local fade = 0.2 + 0.12 * math.sin(now * 3)
+	for _, p in bayLines do
+		p.Transparency = fade
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -835,8 +832,8 @@ local function step(dt: number)
 	keepCarried(j)
 	stepPeople(dt, now, at)
 	stepLeft(dt)
-	ringOrange = j ~= nil and j.kind == "courier"
-	keepRing(t, if j then `{j.id}:{j.phase}:{j.k}` else "", now)
+	bayOrange = j ~= nil and j.kind == "courier"
+	keepBay(t, if j then `{j.id}:{j.phase}:{j.k}` else "", now)
 	keepGps(j, t)
 	keepLead(j, dt)
 	keepPaps(j, dt)

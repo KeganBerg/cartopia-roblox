@@ -158,7 +158,6 @@ local function buildSign(parent: Instance, spot: any): Frame?
 		for k = 0, 2 do
 			plain(parent, "OwlTyre", Vector3.new(0.72, 2.3, 2.3), at * CFrame.new(0, 0.36 + k * 0.74, 0) * CFrame.Angles(0, k * 0.7, 0) * UP, "#16171b", Enum.Material.Rubber).Shape = Enum.PartType.Cylinder
 		end
-		plain(parent, "OwlTyreNeon", Vector3.new(0.06, 1.5, 1.5), at * CFrame.new(0, 2.23, 0) * UP, if sd > 0 then AD.CYAN else AD.PINK, Enum.Material.Neon).Shape = Enum.PartType.Cylinder
 		plain(parent, "OwlTyreHole", Vector3.new(0.06, 1.2, 1.2), at * CFrame.new(0, 2.26, 0) * UP, "#08080a", Enum.Material.SmoothPlastic).Shape = Enum.PartType.Cylinder
 	end
 	local gui = Instance.new("SurfaceGui")

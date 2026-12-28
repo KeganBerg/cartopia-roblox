@@ -83,6 +83,7 @@ local FadeIn = require(script.Parent.FadeIn)
 local InView = require(script.Parent.InView)
 local TownTrees = require(script.Parent.TownTrees)
 local InsidePeople = require(script.Parent.InsidePeople)
+local Knocks = require(script.Parent.Knocks)
 local AnimalMeshes = require(script.Parent.AnimalMeshes)
 
 local Farmland = {}
@@ -337,6 +338,14 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		e.Parent = at
 		at.Parent = part
 	end
+	if p.knock then
+		-- Part of something on the pavement a car knocks over (client/Knocks).
+		Knocks.mark(part, p.knock, p.solid == true)
+	end
+	if p.hang then
+		-- Strung between two lamps: down with either.
+		Knocks.hang(part, p.hang)
+	end
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
 		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
@@ -490,7 +499,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				-- Where someone stands (a street vendor and their customers: shared/Vendors; road
 				-- workers: shared/Roadworks), for
 				-- client/InsidePeople to draw; no part of its own.
-				table.insert(spots, { a = p.u, b = p.v, y = p.y, turn = p.ry or 0, role = p.who, dress = p.dress, keep = p.keep })
+				table.insert(spots, { a = p.u, b = p.v, y = p.y, turn = p.ry or 0, role = p.who, dress = p.dress, keep = p.keep, stall = p.stall, leap = p.leap })
 				continue
 			end
 			if p.s == "Model" then
@@ -507,7 +516,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			end
 			local part, cf = make(p, f.frame)
 			if f.surf then
-				Surfaces.wear(part, p.m, p.s)
+				Surfaces.wear(part, p.m, p.s, p.n)
 			end
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
@@ -764,6 +773,7 @@ function Farmland.start()
 				rows = s.rows,
 				wide = s.wide,
 				tower = s.far,
+				surf = true,
 			})
 		end
 		-- Mango Key (shared/Island): the Coast Road's asphalt and lines, Port Sol's shops, square,
@@ -785,6 +795,13 @@ function Farmland.start()
 		-- and tower (shared/SnowLake), Eagle Leap (shared/SnowLeapSite), its secret (shared/ValePlaces) and its pinewoods (shared/SnowWoods).
 		-- (And the country roads' painted lines, shared/RoadPaint.)
 		local places = { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() }
+		-- The suburbs round Velora: their streets' paint and drains (shared/SuburbStreets), and the
+		-- homes' yards with the fence round them all (shared/SuburbYards).
+		do
+			local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
+			table.insert(places, (require(Shared:WaitForChild("SuburbStreets")) :: any).paint(Edge))
+			table.insert(places, (require(Shared:WaitForChild("SuburbYards")) :: any).spots(Edge, Catalog.SEASON))
+		end
 		if LostValley.OPEN then
 			-- The Lost Valley behind the south-west cliffs: its gate, tunnel, camp and ruins
 			-- (shared/ValleyPlaces), its temple (shared/ValleyTemple) and its jungle (shared/ValleyJungle).

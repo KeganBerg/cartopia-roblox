@@ -113,18 +113,17 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 	local y0 = math.floor(bottom / V) * V
 	local y1 = math.ceil((top + V) / V) * V
 	local ny = (y1 - y0) // V
-	local material, occupancy = {}, {}
-	local Air, Water = Enum.Material.Air, Enum.Material.Water
+	local material, occupancy, liquid = {}, {}, {}
+	local Air = Enum.Material.Air
 	for u = 1, CHUNK do
-		local mx, ox = {}, {}
+		local mx, ox, lx = {}, {}, {}
 		for y = 1, ny do
-			mx[y], ox[y] = table.create(CHUNK, Air), table.create(CHUNK, 0)
+			mx[y], ox[y], lx[y] = table.create(CHUNK, Air), table.create(CHUNK, 0), table.create(CHUNK, 0)
 		end
-		material[u], occupancy[u] = mx, ox
+		material[u], occupancy[u], liquid[u] = mx, ox, lx
 		for v = 1, CHUNK do
 			local h, floor, m = tops[u][v], floors[u][v], mats[u][v]
 			local WATER = waters[u][v]
-			local wet = h < WATER
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
@@ -132,20 +131,19 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 				if solid > 0 then
 					local deep = h - hi > V * 1.5
 					local fill = if not deep then m elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Basalt or m == Enum.Material.CrackedLava then Enum.Material.Basalt else Enum.Material.Rock
-					if wet and solid < 0.5 then
-						material[u][y][v], occupancy[u][y][v] = Water, 1
-					else
-						material[u][y][v], occupancy[u][y][v] = fill, solid
-					end
-				elseif wet and lo < WATER and hi > floor then
-					local level = math.clamp((WATER - lo) / V, 0, 1)
-					material[u][y][v], occupancy[u][y][v] = Water, if hi >= WATER then level else 1
+					mx[y][v], ox[y][v] = fill, solid
+				end
+				-- (The water fills what the sand leaves of a voxel, in under the beach's edge as well.
+				-- Written as sand or water, a voxel with a little sand in it held no water at all, and
+				-- the sea was drawn with holes and a ragged edge over the shallows.)
+				if lo < WATER and hi > floor and solid < 1 then
+					lx[y][v] = math.clamp((WATER - lo) / V, 0, 1)
 				end
 			end
 		end
 	end
 	local region = Region3.new(Vector3.new(x0, y0, z0), Vector3.new(x0 + CHUNK * V, y1, z0 + CHUNK * V))
-	terrain:WriteVoxels(region, V, material, occupancy)
+	terrain:WriteVoxelChannels(region, V, { SolidMaterial = material, SolidOccupancy = occupancy, LiquidOccupancy = liquid } :: any)
 end
 IslandServer.chunk = chunk
 

@@ -13,6 +13,7 @@ local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
 local Prefs = require(Client.Prefs)
 local Picking = require(Client.Picking)
+local RaceLock = require(Client.RaceLock)
 local Kit = require(script.Parent.Kit)
 
 local DailySpin = {}
@@ -46,6 +47,54 @@ function DailySpin.markAuto()
 	if Prefs.get().autoDay ~= today then
 		Prefs.set({ autoDay = today })
 	end
+end
+
+-- Mid-drive, or in something the player can't look away from: a race, a chase, a job, a heist, the
+-- derby, a mine ride. Daily Rewards and the spin never open themselves over that (one came up during
+-- a drive through the city, 2026-12-28).
+local STOPPED = 3 -- studs a second: a car this slow has stopped
+local RUNNING = 40 -- faster than anyone goes on foot (skis, a cart, a fall)
+local HANDS_FULL = { "InDerby", "TaxiJob", "JobKind", "Heist", "HeistStars", "Wanted", "MineRide" }
+function DailySpin.occupied(): boolean
+	local me = Players.LocalPlayer :: Player
+	if RaceLock.active() or me:GetAttribute("Racing") == true then
+		return true
+	end
+	for _, name in HANDS_FULL do
+		if me:GetAttribute(name) ~= nil then
+			return true
+		end
+	end
+	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local v = root.AssemblyLinearVelocity
+		return Vector3.new(v.X, 0, v.Z).Magnitude > (if me:GetAttribute("Driving") == true then STOPPED else RUNNING)
+	end
+	return false
+end
+
+-- Runs `fn` now, or once the player has been free (DailySpin.occupied) for a moment: a car has to
+-- have really stopped, not just slowed for a corner. One wait per key at a time.
+local FREE_FOR = 2
+local waitingFree: { [string]: boolean } = {}
+function DailySpin.whenFree(key: string, fn: () -> ())
+	if waitingFree[key] then
+		return
+	end
+	if not DailySpin.occupied() and (Players.LocalPlayer :: Player):GetAttribute("Driving") ~= true then
+		fn()
+		return
+	end
+	waitingFree[key] = true
+	task.spawn(function()
+		local free = 0
+		while free < FREE_FOR do
+			task.wait(0.25)
+			free = if DailySpin.occupied() then 0 else free + 0.25
+		end
+		waitingFree[key] = nil
+		fn()
+	end)
 end
 
 -- Opens the spin by itself.
@@ -87,7 +136,7 @@ DailySpin.waitForLogin = nil :: (() -> boolean)?
 -- Opens the spin if it's due now (after the Daily Rewards menu closes). With a card up, it looks
 -- again until the cards are closed.
 local waiting = false
-function DailySpin.tryOpen(ctx: any)
+local function openIfDue(ctx: any)
 	if due(ctx) then
 		autoOpen(ctx)
 	elseif Kit.showing() ~= nil and not waiting then
@@ -107,6 +156,12 @@ function DailySpin.tryOpen(ctx: any)
 	end
 end
 
+function DailySpin.tryOpen(ctx: any)
+	DailySpin.whenFree("spin", function()
+		openIfDue(ctx)
+	end)
+end
+
 function DailySpin.start(ctx: any)
 	if not Remote.last then
 		Remote.changed:Wait()
@@ -116,16 +171,12 @@ function DailySpin.start(ctx: any)
 	while not Prefs.loaded and os.clock() - startedAt < PREFS_WAIT do
 		task.wait(0.25)
 	end
-	if due(ctx) then
-		autoOpen(ctx)
-	end
+	DailySpin.tryOpen(ctx)
 	-- A plot picked: their town is up, so the spin they were due opens a moment later.
 	Picking.changed(function()
 		if not Picking.active() then
 			task.delay(1.5, function()
-				if due(ctx) then
-					autoOpen(ctx)
-				end
+				DailySpin.tryOpen(ctx)
 			end)
 		end
 	end)
@@ -137,9 +188,7 @@ function DailySpin.start(ctx: any)
 		was = now
 		if ended then
 			task.delay(1.2, function()
-				if due(ctx) then
-					autoOpen(ctx)
-				end
+				DailySpin.tryOpen(ctx)
 			end)
 		end
 	end)

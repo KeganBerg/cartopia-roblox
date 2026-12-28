@@ -19,10 +19,11 @@
 local Emergency = {}
 
 Emergency.HURT_COOLDOWN = 6 -- seconds after an ambulance call ends before the next
-Emergency.CRASH_COOLDOWN = 20 -- and after a crash call
-Emergency.CRASH_HIT = 34 -- studs a second the player's car must close on a city car to call it in
+Emergency.CRASH_COOLDOWN = 90 -- and after a crash call: they don't come to every one (Kegan, 2026-12-28)
+Emergency.CRASH_HIT = 60 -- studs a second the player's car must close on a city car to call it in
 Emergency.TOO_FAR = 900 -- the camera this far from a call: it's dropped
-Emergency.GIVE_UP = 75 -- seconds: a call nobody's reached by then is dropped
+Emergency.GIVE_UP = 75 -- seconds: someone down that nobody's reached by then gets up alone...
+Emergency.CRASH_GIVE_UP = 30 -- ...and a wreck drives on sooner: it's blocking the street
 
 export type Call = {
 	id: number,
@@ -108,7 +109,7 @@ function Emergency.step(dt: number, eye: Vector3, now: number)
 	for i = #calls, 1, -1 do
 		local c = calls[i]
 		c.age += dt
-		if c.state ~= "done" and ((c.pos - eye).Magnitude > Emergency.TOO_FAR or (c.state == "waiting" and c.age > Emergency.GIVE_UP)) then
+		if c.state ~= "done" and ((c.pos - eye).Magnitude > Emergency.TOO_FAR or (c.state == "waiting" and c.age > (if c.kind == "crash" then Emergency.CRASH_GIVE_UP else Emergency.GIVE_UP))) then
 			Emergency.finish(c, now)
 		end
 		if c.state == "done" and next(c.units) == nil then

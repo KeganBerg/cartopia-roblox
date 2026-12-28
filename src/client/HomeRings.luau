@@ -1,14 +1,14 @@
 --!strict
--- Buy rings: a glowing ring on the sidewalk outside the street door of each home tower
--- (shared/HomeTowers), under a floating "FLAT ABOVE" sign with the cheapest home's price. Step into
--- it and the HOMES menu opens for the flats in THAT tower (Panels/Homes arg { tower = key }): rent or
+-- Homes to rent or buy: a doormat and a sandwich board (client/DoorBoard) on the sidewalk outside
+-- the street door of each home tower (shared/HomeTowers), under a floating "FLAT ABOVE" sign with
+-- the cheapest home's price. Step onto the mat and the HOMES menu opens for the flats in THAT tower (Panels/Homes arg { tower = key }): rent or
 -- buy there and your home is upstairs, right above the door you walked in at. Not every business has
 -- one: only the home towers' doors. Built only near the camera (phones: nearer).
 --
--- Over about one shop in six there's a flat (shared/HomeStreet): its hoop floats at the flat's
--- window over the shop, under a sign with the flat's name and price, and its pad is on the sidewalk
--- by the shop's door. Free in this server: the pad opens the menu on that very flat (arg { flat =
--- id }). Yours, or open to you: the pad takes you up into it (client/HomeStreetView). Someone
+-- Over about one shop in six there's a flat (shared/HomeStreet): a board hangs off the wall by the
+-- flat's window over the shop, under a sign with the flat's name and price, and its mat is on the
+-- sidewalk by the shop's door. Free in this server: the mat opens the menu on that very flat (arg { flat =
+-- id }). Yours, or open to you: the mat takes you up into it (client/HomeStreetView). Someone
 -- else's and shut: it says whose.
 
 local Players = game:GetService("Players")
@@ -21,21 +21,20 @@ local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
 local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 local HomeView = require(script.Parent.HomeView)
 local Detail = require(script.Parent.Detail)
+local DoorBoard = require(script.Parent.DoorBoard) :: any
 local RaceLock = require(script.Parent.RaceLock)
 
 local HomeRings = {}
 
 
 local R = HomeTowers.RING_R -- the ring's radius (where: HomeTowers.ringAt, kept clear by tools/check/cityfit)
-local HOOP_Y = R + 1 -- the hoop's middle above the sidewalk
-local SEGS = 28
+local SIGN_Y = 6.8 -- the floating sign's middle over the mat (over a hung board: 3.7 over its arm's end)
 local NEAR, NEAR_LOW = 360, 220 -- built within this of the camera
 local STREET_NEAR, STREET_NEAR_LOW = 200, 130 -- (the flats over shops: many more of them)
 local ENTER, LEAVE = R - 0.3, 6 -- step in (studs from the middle, flat) / walk this far off to arm it again
 local GOLD = Color3.fromHex("#ffd54f")
-local CYAN = Color3.fromHex("#4dd0e1")
 
-type Ring = { key: number, area: string?, at: CFrame, model: Model?, hoop: { BasePart }, armed: boolean, grounded: boolean?, street: any?, hoopAt: CFrame?, sign: { TextLabel }?, said: string? }
+type Ring = { key: number, area: string?, at: CFrame, model: Model?, boards: { any }?, armed: boolean, grounded: boolean?, street: any?, hoopAt: CFrame?, sign: { TextLabel }?, said: string? }
 local rings: { Ring } = {}
 local folder: Folder? = nil
 
@@ -127,7 +126,19 @@ local function streetSign(r: Ring): (string, string)
 	return `🏠 {Homes.TIERS[e.tier].name}`, `💰 {commas(rent)} / WEEK`
 end
 
--- The pad sits on whatever's under it (a raised plaza, the sidewalk), once the street is there.
+-- What the painted boards say.
+local function boardWords(r: Ring): { string }
+	local e = r.street
+	if e then
+		if HomeView.resident(e.id) then
+			return { "HOME", "SWEET HOME", "" }
+		end
+		return { "FOR RENT", Homes.TIERS[e.tier].name, commas(Homes.priceOf(e.tier, e.area)) .. " A WEEK" }
+	end
+	return { "FOR RENT", "FLATS ABOVE", `FROM {commas(Homes.priceOf(Homes.ORDER[1], r.area))}` }
+end
+
+-- The mat lies on whatever's under it (a raised plaza, the sidewalk), once the street is there.
 local function ground(r: Ring)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -156,24 +167,14 @@ local function build(r: Ring)
 	local m = Instance.new("Model")
 	m.Name = "HomeRing"
 	local cf = r.at
-	-- The pad: a soft glowing disc and a brighter rim, flush on the sidewalk.
-	local flat = CFrame.Angles(0, 0, math.pi / 2)
-	part(m, "PadGlow", Vector3.new(0.06, R * 2, R * 2), cf * CFrame.new(0, 0.05, 0) * flat, CYAN, 0.55, Enum.PartType.Cylinder)
-	local seg = 2 * math.pi * R / SEGS + 0.12
-	for i = 0, SEGS - 1 do
-		local a = (i + 0.5) / SEGS * 2 * math.pi
-		part(m, "PadRim", Vector3.new(seg, 0.12, 0.35), cf * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.1, -R), GOLD, 0.1)
+	-- The mat and its board (over a shop: another hung by the flat's window).
+	local words = boardWords(r)
+	r.boards = { DoorBoard.stand(m, cf, words) }
+	if r.hoopAt then
+		table.insert(r.boards :: { any }, DoorBoard.blade(m, r.hoopAt * CFrame.Angles(0, math.pi, 0), words))
 	end
-	-- The hoop over it (over a shop: at the flat's window), standing up and turning slowly.
-	local hoop = {}
-	for i = 0, SEGS - 1 do
-		local a = (i + 0.5) / SEGS * 2 * math.pi
-		table.insert(hoop, part(m, "Hoop", Vector3.new(seg, 0.38, 0.38), cf, GOLD, 0.05))
-		hoop[#hoop]:SetAttribute("A", a)
-	end
-	r.hoop = hoop
 	-- The sign over it.
-	local signAt = if r.hoopAt then r.hoopAt * CFrame.new(0, R + 2.4, 0) else cf * CFrame.new(0, HOOP_Y + R + 2.4, 0)
+	local signAt = if r.hoopAt then r.hoopAt * CFrame.new(0, 4, 0) else cf * CFrame.new(0, SIGN_Y, 0)
 	local anchor = part(m, "SignAnchor", Vector3.new(0.2, 0.2, 0.2), signAt, GOLD, 1)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "FlatAbove"
@@ -226,14 +227,6 @@ local function build(r: Ring)
 	r.model = m
 end
 
-local function spin(r: Ring, t: number)
-	local turn = (r.hoopAt or r.at * CFrame.new(0, HOOP_Y, 0)) * CFrame.Angles(0, t * 0.6 + r.key % 7, 0)
-	for _, p in r.hoop do
-		local a = p:GetAttribute("A") :: number
-		p.CFrame = turn * CFrame.Angles(0, 0, a) * CFrame.new(0, R, 0)
-	end
-end
-
 function HomeRings.start()
 	task.spawn(function()
 		while #HomeView.towers() == 0 do
@@ -245,9 +238,9 @@ function HomeRings.start()
 		folder = f
 		for _, t in HomeView.towers() do
 			local x, y, z, yaw = HomeTowers.ringAt(t)
-			table.insert(rings, { key = t.key, area = t.area, at = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0), model = nil, hoop = {}, armed = true })
+			table.insert(rings, { key = t.key, area = t.area, at = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0), model = nil, armed = true })
 		end
-		-- (The flats over shops: the pad by the shop's door, the hoop at the flat's window.)
+		-- (The flats over shops: the mat by the shop's door, the hung board at the flat's window.)
 		for i, e in HomeStreet.list() do
 			local yaw = e.f.yaw
 			table.insert(rings, {
@@ -256,7 +249,6 @@ function HomeRings.start()
 				at = CFrame.new(e.door.x, e.door.y, e.door.z) * CFrame.Angles(0, yaw, 0),
 				hoopAt = CFrame.new(e.ring.x, e.ring.y, e.ring.z) * CFrame.Angles(0, yaw, 0),
 				model = nil,
-				hoop = {},
 				armed = true,
 				street = e,
 			})
@@ -286,7 +278,7 @@ function HomeRings.start()
 					elseif d > near + 40 and r.model then
 						r.model:Destroy()
 						r.model = nil
-						r.hoop = {}
+						r.boards = nil
 					end
 				end
 				if r.model and check and r.street and r.sign then
@@ -296,10 +288,12 @@ function HomeRings.start()
 						r.said = a .. b
 						r.sign[1].Text = a
 						r.sign[2].Text = b
+						for _, board in r.boards or {} do
+							DoorBoard.write(board, boardWords(r))
+						end
 					end
 				end
 				if r.model then
-					spin(r, now)
 					if root then
 						local off = root.Position - p
 						local flat = Vector2.new(off.X, off.Z).Magnitude

@@ -385,6 +385,32 @@ function Crews._claimPlayer(self: Crews, userId: number, id: string): boolean
 	return self:_claim(`p:{userId}`, id)
 end
 
+-- Whether a name or tag key is some crew's already (as last read: create's claim is the real test).
+function Crews._taken(self: Crews, key: string): boolean
+	local id = self:_get(key)
+	return id ~= nil and id ~= false
+end
+
+-- Why a new crew's words and look can't be used, as far as can be told before Roblox's filter
+-- reads them ("name", "tag", "name taken", "tag taken", ...), or nil. create checks it all again.
+function Crews.unfit(self: Crews, spec: any): string?
+	local name, tag = Crews.cleanName(spec.name), Crews.cleanTag(spec.tag)
+	if not name then
+		return "name"
+	end
+	if not tag then
+		return "tag"
+	end
+	local bad = self:_checkLook(spec)
+	if bad then
+		return bad
+	end
+	if self:_taken(`n:{name:lower()}`) then
+		return "name taken"
+	end
+	return if self:_taken(`t:{tag}`) then "tag taken" else nil
+end
+
 -- Starts a crew, with the player as its Leader. spec: { name, tag, emblem, color, motto,
 -- minLevel, joinMode } (the name and motto already through Roblox's filter). Returns the crew's
 -- id, or nil and why not ("in a crew", "name", "tag", "name taken", "tag taken", ...).

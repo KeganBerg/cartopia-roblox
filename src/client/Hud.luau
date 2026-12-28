@@ -28,7 +28,6 @@ local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local RaceLock = require(script.Parent.RaceLock)
 local Icons = require(script.Parent.Icons)
-local Arc = require(script.Parent.Arc)
 local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 local Pictures = require(ReplicatedStorage.Shared.Pictures)
 local Shop = require(script.Parent.Shop)
@@ -445,33 +444,26 @@ function Hud.start()
 	local speedo = Ui.new("TextButton", { Name = "Speedo", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(88, 100), Parent = left })
 	Ui.new("Frame", { Name = "Dial", Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(82, 82), BackgroundColor3 = Color3.fromHex("#1b1f24"), Parent = speedo }, { Ui.round(), Ui.stroke(3) })
 	-- The arc: one smooth band, green up to the needle (Kegan, 2026-12-13: the dots were
-	-- "terrible"). client/Arc draws it from soft-edged bars so it stays smooth on Roblox.
-	-- Kegan, 2026-12-14: it must be "one solid curved green line". Once uploaded, the band is one
-	-- whole picture (IconImages.dial, tools/icons/build.mjs): a full arc tinted grey for the track
-	-- and, over it, the frame filled to the XP, tinted green. Until then the soft bars stand in.
-	local dialTrack: ImageLabel?, dialFill: ImageLabel?
-	local arc
-	if IconImages.dial and IconImages.dial ~= 0 then
-		local function band(name: string, color: Color3, z: number): ImageLabel
-			local img = Ui.new("ImageLabel", {
-				Name = name,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(4, 4),
-				Size = UDim2.fromOffset(80, 80),
-				ImageRectSize = Vector2.new(IconImages.dialSize, IconImages.dialSize),
-				ImageColor3 = color,
-				ZIndex = z,
-				Parent = speedo,
-			}) :: ImageLabel
-			img:SetAttribute("Key", "icons:dial")
-			Pictures.set(img, "Image", IconImages.dial)
-			return img
-		end
-		dialTrack = band("DialTrack", Color3.fromHex("#37474f"), 1)
-		dialFill = band("DialFill", Color3.fromHex("#76ff03"), 1)
-	else
-		arc = Arc.new({ parent = speedo, center = UDim2.fromOffset(44, 44), radius = 33, thickness = 8, from = -210, to = 30, step = 3 })
+	-- "terrible"; 2026-12-14: it must be "one solid curved green line"). The band is one whole
+	-- picture (IconImages.dial, tools/icons/build.mjs): a full arc tinted grey for the track and,
+	-- over it, the frame filled to the XP, tinted green.
+	local function band(name: string, color: Color3, z: number): ImageLabel
+		local img = Ui.new("ImageLabel", {
+			Name = name,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(4, 4),
+			Size = UDim2.fromOffset(80, 80),
+			ImageRectSize = Vector2.new(IconImages.dialSize, IconImages.dialSize),
+			ImageColor3 = color,
+			ZIndex = z,
+			Parent = speedo,
+		}) :: ImageLabel
+		img:SetAttribute("Key", "icons:dial")
+		Pictures.set(img, "Image", IconImages.dial)
+		return img
 	end
+	local dialTrack = band("DialTrack", Color3.fromHex("#37474f"), 1)
+	local dialFill = band("DialFill", Color3.fromHex("#76ff03"), 1)
 	-- Shows frame f of the dial picture in img (0 hides it).
 	local function dialFrame(img: ImageLabel, f: number)
 		img.Visible = f > 0
@@ -479,9 +471,7 @@ function Hud.start()
 		local cell, off = IconImages.dialCell, IconImages.dialOffset
 		img.ImageRectOffset = Vector2.new(off + (i % IconImages.dialCols) * cell, off + (i // IconImages.dialCols) * cell)
 	end
-	if dialTrack then
-		dialFrame(dialTrack, IconImages.dialFrames)
-	end
+	dialFrame(dialTrack, IconImages.dialFrames)
 	local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44, 44), Size = UDim2.fromOffset(56, 3), BackgroundTransparency = 1, Rotation = -210, Parent = speedo })
 	Ui.new("Frame", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromHex("#ff1744"), BorderSizePixel = 0, Parent = needle }, { Ui.round() })
 	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44, 44), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#eceff1"), BorderSizePixel = 0, Parent = speedo }, { Ui.round() })
@@ -1391,20 +1381,13 @@ function Hud.start()
 			lastXp, lastLevel = s.xp, s.level
 			local need = data.xpToNext(s.level)
 			local pct = math.min(1, s.xp / need)
-			if dialFill then
-				-- The green ends exactly under the needle: both move in the picture's steps.
-				local f = math.round(pct * IconImages.dialFrames)
-				if s.xp > 0 then
-					f = math.max(f, 1)
-				end
-				dialFrame(dialFill, f)
-				needle.Rotation = -210 + f * IconImages.dialStep
-			else
-				needle.Rotation = -210 + pct * 240
-				arc:paint(function(t)
-					return if pct > 0.01 and t <= pct + 0.001 then Color3.fromHex("#76ff03") else Color3.fromHex("#37474f")
-				end)
+			-- The green ends exactly under the needle: both move in the picture's steps.
+			local f = math.round(pct * IconImages.dialFrames)
+			if s.xp > 0 then
+				f = math.max(f, 1)
 			end
+			dialFrame(dialFill, f)
+			needle.Rotation = -210 + f * IconImages.dialStep
 			Ui.setText(levelText, tostring(s.level))
 			Ui.setText(xpText, `{if s.xp < 1e6 then Ui.commas(s.xp) else Ui.compact(s.xp)} XP`)
 			speedo:SetAttribute("Tip", `Menu: {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)

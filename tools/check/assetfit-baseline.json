@@ -203,5 +203,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 60
+  },
+  "suburbs": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

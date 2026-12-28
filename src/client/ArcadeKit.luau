@@ -132,6 +132,18 @@ function Kit.shadow(len: number, wid: number, parent: Instance): Part
 	return p
 end
 
+-- The lawns of the arcade's sets, in the season the trees on them wear: snow in winter (they were
+-- summer green under snowy trees), else the colour asked for. Then what it's made of.
+function Kit.lawn(green: string): (Color3, Enum.Material)
+	local ok, catalog = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Catalog")) :: any
+	end)
+	if ok and catalog.SEASON == "winter" then
+		return Color3.fromHex("#e4eaef"), Enum.Material.Snow
+	end
+	return Color3.fromHex(green), Enum.Material.Grass
+end
+
 -- The town's tree (in its season's look, as every street in the game has it), at web units (x, z)
 -- from `at`. Palms only where the scene is a beach (palm = true).
 function Kit.tree(at: CFrame, x: number, z: number, palm: boolean, scale: number, parent: Instance)

@@ -4,6 +4,8 @@
 -- busted, that driving off or sprinting empties the bar, and how long a drive round the blocks
 -- takes to lose them. Buildings (every block) stop the police seeing and running through them.
 --   lune run tools/emulate/chaserun.luau build/place.rbxl [seeds]
+-- Then a sightseer drives the city for minutes, fast, through red lights, with a knock every few
+-- seconds, and must never be wanted; and a real crime must bring a police car within seconds.
 --   ONLY=blocks runs just the chases with that in their name; TRACE=1 prints each police car's second
 --   SHOT=car|foot also writes build/chaserun.json (an officer who's got to the player) and prints
 --   its camera, for tools/emulate/render.mjs
@@ -256,6 +258,174 @@ for _, stars in { 1, 3, 5 } do
 			return t > (if Chase.loseTime then Chase.loseTime(stars) else 0)
 		end)
 	end
+end
+-- Empties the streets and puts the player at `begin`, the patrols about as they'd be.
+local Wanted = emu.require(Client.Wanted)
+local Crashes = emu.require(Client.Crashes)
+if Police.start then
+	pcall(Police.start) -- (the reports and Crashes' list of police cars)
+end
+local function fresh(begin, settle)
+	Police._setStars(0, true)
+	for _ = 1, 3 do
+		put(CFrame.new(0, -500, 0))
+		now += 400
+		Police._step(DT)
+	end
+	table.clear(Police._cops)
+	driving = true
+	Police.state().result = nil
+	put(CFrame.new(begin))
+	root.AssemblyLinearVelocity = Vector3.zero
+	cam.CFrame = CFrame.lookAt(begin + Vector3.new(0, 15, 30), begin)
+	for _ = 1, settle / DT do
+		now += DT
+		Police._step(DT)
+	end
+end
+local function drives(secs, speed, begin, each)
+	local turn = 0
+	local act = round(speed)()
+	local pos = begin
+	for k = 1, secs / DT do
+		now += DT
+		local p, v = act(k * DT, pos)
+		if v.Magnitude < 0.1 then
+			act = round(speed)()
+		end
+		pos = p
+		root.AssemblyLinearVelocity = v
+		put(if v.Magnitude > 0.1 then CFrame.lookAt(pos, pos + v) else CFrame.new(pos))
+		cam.CFrame = CFrame.lookAt(pos - (if v.Magnitude > 1 then v.Unit else Vector3.zAxis) * 28 + Vector3.new(0, 12, 0), pos)
+		Police._step(DT)
+		turn += DT
+		if turn >= 6 then
+			turn = 0
+			each(pos, v)
+		end
+		if Police.state().stars > 0 then
+			return k * DT
+		end
+	end
+	return nil
+end
+if not ONLY or string.find("sightseer", ONLY, 1, true) then
+	for seed = 1, SEEDS do
+		math.randomseed(seed * 31)
+		fresh(mid, 1)
+		local n = 0
+		local at = drives(300, 100, mid, function(pos, v)
+			n += 1
+			if n % 3 == 0 then
+				-- Someone clipped at walking pace, and a scrape along a police car.
+				Wanted.report("walker", pos, 20)
+			elseif n % 3 == 1 then
+				Wanted.report("ram", pos, 25 + math.random() * 24)
+			else
+				for _, q in Crashes.police() do
+					q.hit(18, 1, 0)
+				end
+			end
+		end)
+		print(`sightseer, {n} knocks: {if at then `WANTED after {math.floor(at)}s BAD` else "never wanted"}`)
+		bad += if at then 1 else 0
+	end
+end
+if not ONLY or string.find("response", ONLY, 1, true) then
+	for seed = 1, SEEDS * 3 do
+		math.randomseed(seed * 13)
+		local gi, gj = math.random(4, #d.xs - 3), math.random(4, #d.zs - 3)
+		while not Chase.onStreet(d, d.xs[gi], (d.zs[gj] + d.zs[gj + 1]) / 2) or not Chase.onStreet(d, d.xs[gi], (d.zs[gj] + d.zs[gj - 1]) / 2) do
+			gi, gj = math.random(4, #d.xs - 3), math.random(4, #d.zs - 3) -- (Not on the raceway's closed streets.)
+		end
+		local begin = corner(gi, gj)
+		fresh(begin, 12)
+		Police._setStars(1, true)
+		local function nearest()
+			local n = math.huge
+			for _, c in Police._cops do
+				n = math.min(n, math.sqrt((c.x - root.Position.X) ^ 2 + (c.z - root.Position.Z) ^ 2))
+			end
+			return n
+		end
+		local t = 0
+		Police._step(DT)
+		local first = nearest()
+		-- (Driving on, not waiting for them.)
+		local pos, goal = begin, begin
+		local function act()
+			local p, v, there = go(pos, goal, 45)
+			if there then
+				-- (On up the street, or round the corner.)
+				local ways = {}
+				for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+					local x, z = d.xs[gi + o[1]], d.zs[gj + o[2]]
+					if x and z and Chase.onStreet(d, (x + d.xs[gi]) / 2, (z + d.zs[gj]) / 2) then
+						table.insert(ways, o)
+					end
+				end
+				local o = ways[math.random(#ways)]
+				gi, gj = gi + o[1], gj + o[2]
+				goal = corner(gi, gj)
+			end
+			return p, v
+		end
+		while t < 30 and nearest() > 70 do
+			now += DT
+			t += DT
+			local p, v = act()
+			pos = p
+			root.AssemblyLinearVelocity = v
+			put(if v.Magnitude > 0.1 then CFrame.lookAt(pos, pos + v) else CFrame.new(pos))
+			if v.Magnitude > 0.1 then
+				cam.CFrame = CFrame.lookAt(pos - v.Unit * 28 + Vector3.new(0, 12, 0), pos)
+			end
+			Police._step(DT)
+			if process.env.TRACE and math.floor(t * 20 + 0.5) % 20 == 0 then
+				for _, c in Police._cops do
+					print(string.format("t%.0f dist %.0f speed %.0f seen %s at %.0f %.0f me %.0f %.0f stars %d", t, math.sqrt((c.x - pos.X) ^ 2 + (c.z - pos.Z) ^ 2), c.speed, tostring(c.seen), c.x, c.z, pos.X, pos.Z, Police.state().stars))
+				end
+			end
+		end
+		print(string.format("response: the nearest %.0f studs off, on them in %.1fs%s", first, t, if t > 8 then " BAD" else ""))
+		bad += if t > 8 then 1 else 0
+	end
+end
+if not ONLY or string.find("jam", ONLY, 1, true) then
+	-- A patrol car behind a queue that never moves goes elsewhere.
+	fresh(mid, 1)
+	local c = Police._cops[1]
+	local WorldLife = emu.require(Client.WorldLife)
+	local was = WorldLife.cityCars
+	local x0, z0 = c.x, c.z
+	local at = Vector3.new(c.x + math.sin(c.a) * 20, d.y, c.z + math.cos(c.a) * 20)
+	WorldLife.cityCars = function()
+		return { at }
+	end
+	for _ = 1, 20 / DT do
+		now += DT
+		Police._step(DT)
+	end
+	WorldLife.cityCars = was
+	local gone = math.sqrt((c.x - x0) ^ 2 + (c.z - z0) ^ 2)
+	print(string.format("jam: 20 s later the patrol car's %.0f studs away%s", gone, if gone < 60 then " BAD" else ""))
+	bad += if gone < 60 then 1 else 0
+end
+if not ONLY or string.find("bumps", ONLY, 1, true) then
+	-- Twenty seconds of a chase, barging the police and two city cars: still one star.
+	chase(1, 20, mid, false, function(t, pos)
+		for _, q in Crashes.police() do
+			q.hit(90, 0, 1)
+		end
+		if math.abs(t - 6) < DT / 2 or math.abs(t - 16) < DT / 2 then
+			Wanted.report("ram", pos, 60)
+		end
+		local p, v = go(pos, corner(9, 9), 60)
+		return p, v
+	end)
+	local n = Police.state().stars
+	print(`bumps in a chase: {n} star{if n == 1 then "" else "s BAD"}`)
+	bad += if n == 1 then 0 else 1
 end
 if process.env.SHOT then
 	local Gui = require("./gui")

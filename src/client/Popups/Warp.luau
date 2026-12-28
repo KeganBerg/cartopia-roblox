@@ -11,8 +11,8 @@
 -- you're driving in on the road there. Secrets get no pin, only a rumour or two to go on.
 -- Friends in this server show on it as their headshot: tap one to warp to them (server op "friend").
 --
--- This also brings the pads to life near you: the halos spin (each its own way and speed) and
--- bob, and the portal's colour drifts round the rainbow.
+-- This also brings the pads to life near you: the light runs in along each one's four chevrons, and
+-- its floating label steps aside for the gate's own board.
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -51,6 +51,7 @@ local RADIUS = 16 -- how close to a pad's middle counts as on it (its disc is 18
 -- good few steps past the rim, so walking off and back on did nothing; Kegan, 2026-12-11).
 local LEAVE = RADIUS + 3
 local ANIMATE = 700 -- pads further than this from the camera keep still
+local LABEL_FROM = 150 -- a pad's floating label shows from this far off (nearer, its gate says it)
 local ROW_H = 80
 local MAX_FRIENDS = 30
 local MAP_ASPECT = 1.25 -- the world map card's width over its height
@@ -242,10 +243,9 @@ local function mapLine(P: any, parent: Instance, x0: number, z0: number, x1: num
 	Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = f })
 end
 
-type Pad = { model: Model, at: Vector3, halos: { { model: Model, base: CFrame, speed: number, phase: number } }, portal: BasePart? }
+type Pad = { model: Model, at: Vector3, arrows: { BasePart }, sign: BillboardGui? }
 
--- The pads in the world, keeping the entries in `have` (a halo's resting pivot is read once, before
--- it starts to spin) and adding any that have arrived since.
+-- The pads in the world, keeping the entries in `have` and adding any that have arrived since.
 local function pads(have: { Pad }?): { Pad }
 	local out: { Pad } = {}
 	local known: { [Instance]: boolean } = {}
@@ -262,11 +262,11 @@ local function pads(have: { Pad }?): { Pad }
 	end
 	for _, m in folder:GetChildren() do
 		if m:IsA("Model") and m.PrimaryPart and not known[m] then
-			local pad: Pad = { model = m, at = m.PrimaryPart.Position, halos = {}, portal = m:FindFirstChild("Portal") :: BasePart? }
-			for h = 1, 3 do
-				local halo = m:FindFirstChild(`Halo{h}`)
-				if halo and halo:IsA("Model") then
-					table.insert(pad.halos, { model = halo, base = halo:GetPivot(), speed = (if h % 2 == 0 then -1 else 1) * (0.6 + h * 0.35), phase = h * 1.7 })
+			local top = m:FindFirstChild("Top")
+			local pad: Pad = { model = m, at = m.PrimaryPart.Position, arrows = {}, sign = (top and top:FindFirstChildOfClass("BillboardGui")) :: BillboardGui? }
+			for _, p in m:GetChildren() do
+				if p:IsA("BasePart") and string.sub(p.Name, 1, 5) == "Arrow" then
+					table.insert(pad.arrows, p)
 				end
 			end
 			table.insert(out, pad)
@@ -1079,7 +1079,7 @@ function Warp.start(ctx: any)
 
 		-- The compass's corner, and the zoom buttons' (in the card's own units), kept clear of names
 		-- and quest badges.
-		local COMPASS = 112
+		local COMPASS = 118
 		-- What the quest badges mean (the big map only: a new player saw a dozen "!" and no key,
 		-- phone play-through 2026-12-21), along the card's top-left corner. Sized here so names,
 		-- badges and pins keep clear of it as they do of the compass.
@@ -1779,8 +1779,9 @@ function Warp.start(ctx: any)
 		do
 			local R = 46 -- the rose's radius
 			local rose, turn = Compass.new(card, R, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), ZIndex = 8 })
-			-- The notch at the top: the way you're facing.
-			Ui.new("Frame", { Name = "Ahead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 9, Parent = rose })
+			-- The notch at the top: the way you're facing. (On the rim and out: its tip stops at the disc's
+			-- edge, clear of the letter that's up there. Kegan, 2026-12-28: "Alignment".)
+			Ui.new("Frame", { Name = "Ahead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -7), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 9, Parent = rose })
 			-- (bearing: the way you face, so north sits that much back from the top.)
 			compassTurn = function(bearing: number)
 				turn(-bearing)
@@ -2568,15 +2569,20 @@ function Warp.start(ctx: any)
 		local cam = workspace.CurrentCamera
 		local eye = if cam then cam.CFrame.Position else Vector3.zero
 		for _, p in all do
-			if (p.at - eye).Magnitude > ANIMATE or not p.model.Parent then
+			local away = (p.at - eye).Magnitude
+			if p.sign then
+				local far = away > LABEL_FROM
+				if p.sign.Enabled ~= far then
+					p.sign.Enabled = far
+				end
+			end
+			if away > ANIMATE or not p.model.Parent then
 				continue
 			end
-			for _, h in p.halos do
-				local bob = math.sin(t * 1.6 + h.phase) * 0.8
-				h.model:PivotTo(h.base * CFrame.new(0, bob, 0) * CFrame.Angles(0, t * h.speed, 0))
-			end
-			if p.portal then
-				p.portal.Color = Color3.fromHSV((0.55 + math.sin(t * 0.5 + p.at.X) * 0.12) % 1, 0.6, 1)
+			-- (A slow breath, one pair of chevrons after the other.)
+			for _, arrow in p.arrows do
+				local k = if string.byte(arrow.Name, 6) % 2 == 0 then math.pi else 0
+				arrow.Transparency = 0.22 + 0.2 * math.sin(t * 2.2 + k)
 			end
 		end
 		-- Five times a second: are they standing (or driving) on a pad?

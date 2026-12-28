@@ -81,7 +81,8 @@ local function scenery(lot: any, index: number, base: CFrame, parent: Instance)
 		box("Paint", x, 0.003 + (lift or 0), z, w, 0.002, l, color or PAINT, h)
 	end
 	-- Grass round everything, then the lot with its sidewalk and kerb.
-	box("Grass", 0, -0.06, 0, 70, 0.1, 70, Color3.fromHex("#6fae4f"), 0, Enum.Material.Grass)
+	local green, turf = Kit.lawn("#6fae4f")
+	box("Grass", 0, -0.06, 0, 70, 0.1, 70, green, 0, turf)
 	box("Lot", 0, -0.005, 0, W, 0.01, L, ASPHALT)
 	for _, r in { { 0, -L / 2 - WALK / 2, W + WALK * 2, WALK }, { 0, L / 2 + WALK / 2, W + WALK * 2, WALK }, { -W / 2 - WALK / 2, 0, WALK, L }, { W / 2 + WALK / 2, 0, WALK, L } } do
 		box("Walk", r[1], 0.07, r[2], r[3], 0.14, r[4], PAVER)

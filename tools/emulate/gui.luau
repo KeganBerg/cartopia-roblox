@@ -428,6 +428,15 @@ local function node(g, r)
 			local info = { s.Thickness, hex(s.Color), s.Transparency }
 			if enumName(s.ApplyStrokeMode) == "Border" then
 				n.stroke = info
+				-- An outline cut or faded by its own UIGradient (client/Arc's rings).
+				local g2 = child(s, "UIGradient")
+				if g2 and g2.Enabled then
+					local ts = {}
+					for i, k in g2.Transparency.Keypoints do
+						ts[i] = { k.Time, k.Value }
+					end
+					info[4] = { rot = g2.Rotation, ts = ts }
+				end
 			else
 				n.textStroke = info
 			end
@@ -697,7 +706,7 @@ local function layout(g, r, barW)
 			c.textMax = c.textMax and c.textMax * s
 			c.textMin = c.textMin and c.textMin * s
 			c.corner = c.corner and c.corner * s
-			c.stroke = c.stroke and { c.stroke[1] * s, c.stroke[2], c.stroke[3] }
+			c.stroke = c.stroke and { c.stroke[1] * s, c.stroke[2], c.stroke[3], c.stroke[4] }
 			c.textStroke = c.textStroke and { c.textStroke[1] * s, c.textStroke[2], c.textStroke[3] }
 			for _, cc in c.children do
 				shrink(cc)
