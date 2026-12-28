@@ -16,7 +16,9 @@ local M = require(Shared:WaitForChild("MotorMuseum")) :: any
 local Night = require(Shared:WaitForChild("MotorNight")) :: any
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local DayNight = require(script.Parent.DayNight) :: any
+local DesertHQ = require(script.Parent.DesertHQ) :: any
 local MotorMuseum = require(script.Parent.MotorMuseum) :: any
+local PlaceSounds = require(script.Parent.PlaceSounds) :: any
 local SandKit = require(script.Parent.SandKit) :: any
 local StoryTalk = require(script.Parent.StoryTalk) :: any
 local Ui = require(script.Parent.Ui) :: any
@@ -25,11 +27,11 @@ local ClientNight = {}
 
 local player = Players.LocalPlayer
 local SOON = 45 -- seconds before dusk Marge asks everyone to leave
-local LAMPS = 0.35 -- how bright the museum's lamps stay at night
+local LAMPS = 0.5 -- how bright the museum's lamps stay at night
 local NEAR = 420 -- the shut doors and the car on plinth 17 are up this near
 
 local LOOK = {
-	ambient = Color3.fromHex("#8d7fc0"),
+	ambient = Color3.fromHex("#a296d2"),
 	brightness = 0,
 	exposure = 0.05,
 	bloom = 0.45,
@@ -208,6 +210,24 @@ function ClientNight.start()
 				end
 			end
 		end)
+
+		-- The real car on plinth 17, from the moment its disguise is off (but not while it's being driven
+		-- out), for good; and its name on the plaque there.
+		do
+			local q = Pieces.PLINTH
+			local x, z = M.toWorld(q.a, q.l)
+			DesertHQ.show(Night.PRIZE.car, Vector3.new(x, M.worldY(q.y) + 0.06, z), M.YAW + math.pi + 0.6, function(): boolean
+				local on = MotorMuseum.root ~= nil and state().fake and not Sunrise.on()
+				for _, t in MotorMuseum.tagged["inside/plinth17"] or {} do
+					local label = t.part:FindFirstChildWhichIsA("TextLabel", true)
+					local text = if state().fake then "THE MASQUERADE" else t.p.text
+					if label and label.Text ~= text then
+						label.Text = text
+					end
+				end
+				return on
+			end)
+		end
 
 		-- What one of the four says when you come to them.
 		local function meet(i: number)
@@ -500,6 +520,10 @@ function ClientNight.start()
 				way.Enabled, out.Enabled = not inside, inside
 			end
 		end
+
+		PlaceSounds.place("motorNight", function(): number
+			return if up or Closing.on() then 1 else 0
+		end)
 
 		local look: any = nil
 		local acc = 1

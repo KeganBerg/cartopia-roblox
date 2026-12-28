@@ -244,5 +244,17 @@
     "perObject": 22.94,
     "materials": 6,
     "colours": 884
+  },
+  "motormuseum": {
+    "bare": 0,
+    "perObject": 6.28,
+    "materials": 11,
+    "colours": 146
+  },
+  "motornight": {
+    "bare": 0,
+    "perObject": 5.7,
+    "materials": 11,
+    "colours": 159
   }
 }

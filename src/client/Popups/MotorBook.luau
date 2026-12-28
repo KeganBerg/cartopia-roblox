@@ -48,7 +48,8 @@ local function picture(car: number, parent: Instance, faded: boolean)
 	vp.Parent = parent
 end
 
-local function cars(page: Instance, s: any)
+-- tall (a phone held upright): what they said goes under the cars, two by two, not beside them.
+local function cars(page: Instance, s: any, tall: boolean)
 	local W, H, GAP = 135, 97, 8
 	for car, e in M.EXHIBITS do
 		local fits = Night.fits(car, s.facts)
@@ -56,7 +57,7 @@ local function cars(page: Instance, s: any)
 		local f = Ui.new("Frame", { Name = `Car{car}`, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(W, H), BackgroundColor3 = if fits then PAPER else OLD, Parent = page }, { Ui.corner(12), Ui.stroke(if fits then 3.5 else 2, if fits then PINK else LINE) })
 		picture(car, f, not fits)
 		if fits then
-			Ui.text({ Name = "Says", Text = `{e.year}, {e.cylinders} cylinders`, Body = true, TextSize = 14, TextColor3 = INK, Stroke = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 18), ZIndex = 3, Parent = f })
+			Ui.text({ Name = "Says", Text = `{e.year}, {e.cylinders} cylinders`, Body = true, TextSize = 16, TextColor3 = INK, Stroke = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 19), ZIndex = 3, Parent = f })
 		else
 			for _, r in { -1, 1 } do
 				Ui.new("Frame", { Name = "Cross", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(92, 5), Rotation = r * 36, BackgroundColor3 = RED, BackgroundTransparency = 0.1, ZIndex = 3, Parent = f }, { Ui.corner(3) })
@@ -66,17 +67,22 @@ local function cars(page: Instance, s: any)
 	end
 	for i, h in Night.HALLS do
 		local fact = s.facts[i]
-		local f = Ui.new("Frame", { Name = h.id, Position = UDim2.fromOffset(4 * (W + GAP) + 6, (i - 1) * (H + GAP)), Size = UDim2.fromOffset(164, H), BackgroundColor3 = if fact ~= nil then PURPLE else TAN, Parent = page }, { Ui.corner(12), Ui.stroke(3, INK) })
-		Ui.text({ Name = "Who", Text = h.who, TextSize = 23, TextColor3 = if fact ~= nil then GOLD else Ui.WHITE, Position = UDim2.fromOffset(4, 18), Size = UDim2.new(1, -8, 0, 28), Parent = f })
-		Ui.text({ Name = "Said", Text = if fact ~= nil then SHORT[i][if fact then 1 else 2] else h.name, Body = true, TextSize = 17, TextColor3 = Ui.WHITE, Stroke = 0, Position = UDim2.fromOffset(4, 50), Size = UDim2.new(1, -8, 0, 24), Parent = f })
+		local at, size = Vector2.new(4 * (W + GAP) + 6, (i - 1) * (H + GAP)), Vector2.new(164, H)
+		if tall then
+			size = Vector2.new(2 * W + GAP, 84)
+			at = Vector2.new((i - 1) % 2 * (size.X + GAP), 4 * (H + GAP) + 6 + math.floor((i - 1) / 2) * (size.Y + GAP))
+		end
+		local f = Ui.new("Frame", { Name = h.id, Position = UDim2.fromOffset(at.X, at.Y), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = if fact ~= nil then PURPLE else TAN, Parent = page }, { Ui.corner(12), Ui.stroke(3, INK) })
+		Ui.text({ Name = "Who", Text = h.who, TextSize = if tall then 28 else 23, TextColor3 = if fact ~= nil then GOLD else Ui.WHITE, Position = UDim2.fromOffset(4, size.Y / 2 - 31), Size = UDim2.new(1, -8, 0, 28), Parent = f })
+		Ui.text({ Name = "Said", Text = if fact ~= nil then SHORT[i][if fact then 1 else 2] else h.name, Body = true, TextSize = if tall then 22 else 17, TextColor3 = Ui.WHITE, Stroke = 0, Position = UDim2.fromOffset(4, size.Y / 2 + 2), Size = UDim2.new(1, -8, 0, 24), Parent = f })
 	end
 end
 
 -- The floor plan, the street doors at the foot of it. (a, l): where you are.
-local function plan(page: Instance, s: any, a: number, l: number)
+local function plan(page: Instance, s: any, a: number, l: number, wide: number, top: number)
 	local K = 1.62
 	local W, H = 2 * M.A * K, (M.L1 - M.L0) * K
-	local x0, y0 = (742 - W) / 2, 6
+	local x0, y0 = (wide - W) / 2, top
 	local function room(name: string, a0: number, a1: number, l0: number, l1: number, colour: Color3): Frame
 		return Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(x0 + (a0 + M.A) * K, y0 + (l0 - M.L0) * K), Size = UDim2.fromOffset((a1 - a0) * K, (l1 - l0) * K), BackgroundColor3 = colour, Parent = page }, { Ui.corner(10), Ui.stroke(3, INK) })
 	end
@@ -103,10 +109,12 @@ end
 
 -- s: the night's state (shared/MotorNight.decode). (a, l): where the player is in the block.
 function MotorBook.card(ctx: any, s: any, a: number, l: number, map: boolean?)
-	local W, H = 800, 566
+	local cam = workspace.CurrentCamera
+	local tall = cam ~= nil and cam.ViewportSize.Y > cam.ViewportSize.X
+	local W, H = if tall then 622 else 800, if tall then 754 else 566
 	local overlay, face = Puzzle.card(ctx, W, H)
 	local title = Kit.title(face, "Which one is the fake?", 12, 32)
-	local page = Ui.new("Frame", { Name = "Page", BackgroundTransparency = 1, Position = UDim2.fromOffset(29, 62), Size = UDim2.new(1, -58, 0, 420), Parent = face })
+	local page = Ui.new("Frame", { Name = "Page", BackgroundTransparency = 1, Position = UDim2.fromOffset(29, 62), Size = UDim2.new(1, -58, 0, H - 146), Parent = face })
 	local closed = false
 	local function close()
 		if not closed then
@@ -123,9 +131,9 @@ function MotorBook.card(ctx: any, s: any, a: number, l: number, map: boolean?)
 		foot:ClearAllChildren()
 		Ui.setText(title, if over then "Museum map" else "Which one is the fake?")
 		if over then
-			plan(page, s, a, l)
+			plan(page, s, a, l, W - 58, if tall then 90 else 6)
 		else
-			cars(page, s)
+			cars(page, s, tall)
 		end
 		Kit.buttons(foot, 0, {
 			{ text = if over then "Cars" else "Map", kind = "garage", go = function()

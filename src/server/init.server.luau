@@ -3670,6 +3670,37 @@ do
 			warn(`Cliff lab: {lab}`)
 		end
 	end
+	-- Night at the Velora Motor Museum (server/MotorNight, shared/MotorNight), kept with the side quests
+	-- (its quest "nightmuseum" pays the prize); Kegan's rematch prizes (10,000 coins for each hall's
+	-- first gold time; all four: 75,000 coins, 750 gems and the Friend of the Exhibits title). Shut
+	-- until all of it's ready (shared/MotorMuseum.NIGHT_OPEN).
+	if (require(ReplicatedStorage.Shared.MotorMuseum) :: any).NIGHT_OPEN then
+		local G = GetIn :: any
+		local okN, night = pcall((require(script.MotorNight) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			pay = G.findPay,
+			giveTitle = raceTitle,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+			found = function(player: Player)
+				local mark = Prefs.markFound
+				if mark and not Prefs.hasFound(player, "nightmuseum") then
+					mark(player, "nightmuseum")
+				end
+			end,
+		})
+		if okN and night then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or night:driving(player.UserId)
+			end
+		else
+			warn(`Night at the museum: {night}`)
+		end
+	end
 	-- Route 55 and Velora in 1955 (server/Past, shared/PastTrip): the trip there and back, a car of
 	-- the time lent while they're there. Shut until the whole secret's ready (shared/Past.OPEN).
 	do

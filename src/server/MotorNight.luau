@@ -33,7 +33,7 @@ Server.__index = Server
 
 -- The museum's fire engine, lent for the chase; the Masquerade, only half awake, for the Sunrise Run.
 Server.ENGINE = { id = "museumengine", model = "svc:fire34", name = "OLD NUMBER ONE", color = "#c62f2f", pi = 34 }
-Server.MASQUERADE = { id = "masquerade", model = "masquerade", name = "MASQUERADE", color = "#3a1f5c", pi = 62 }
+Server.MASQUERADE = { id = "masquerade", model = "masquerade", name = "MASQUERADE", color = "#3f1770", pi = 62 }
 Server.EARLY = 45 -- seconds before dusk somebody can already be hiding
 
 export type Opts = {
@@ -299,6 +299,7 @@ export type LiveOpts = {
 	walk: (Player) -> (), -- out of the car, on foot
 	pay: (userId: number, coins: number, gems: number) -> boolean,
 	giveTitle: (userId: number, title: string) -> boolean,
+	found: (Player) -> (), -- the way back in goes on their Warp map (server/Prefs)
 }
 
 function Server.start(remotes: Instance, opts: LiveOpts): any
@@ -412,6 +413,9 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 			hand(player)
 		end
 		show(player)
+		if result == "open" and (action == "closing" or action == "door") then
+			opts.found(player)
+		end
 		if action == "pick" and result == "wrong" then
 			event:FireClient(player, action, arg, result, Night.FREEZE)
 		else

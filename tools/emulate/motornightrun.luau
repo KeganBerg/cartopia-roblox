@@ -334,8 +334,8 @@ local function shot(name, e, l, fov)
 	end
 	eye -= o
 	look -= o
-	local ambient = if name == "sunrise" then "d9b9b0" else "8d7fc0"
-	fs.writeFile(`build/motornight-{name}.json`, serde.encode("json", { parts = parts, lights = table.move(lights, 1, math.min(#lights, 6), 1, {}), room = { ambient = ambient, strength = if name == "sunrise" then 1.5 else 0.95 }, camera = { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = fov or 65, near = 0.5 } }))
+	local ambient = if name == "sunrise" then "d9b9b0" else "a296d2"
+	fs.writeFile(`build/motornight-{name}.json`, serde.encode("json", { parts = parts, lights = table.move(lights, 1, math.min(#lights, 6), 1, {}), room = { ambient = ambient, strength = if name == "sunrise" then 1.5 else 1.05 }, camera = { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = fov or 65, near = 0.5 } }))
 	print("shot", name, #parts, "parts")
 end
 
@@ -558,7 +558,13 @@ player:SetAttribute("Driving", true)
 carS = Ring.CHECKS[1]
 drive(carS, 0)
 step(2)
-shot("sunrise", { 100, 10, 97 }, { 131, 2, 60 }, 80)
+do
+	-- (From behind the wheel, coming up to the first sun on the floor.)
+	local s = Ring.SUNS[1].s - 46
+	local a, l = Ring.at(s)
+	local fa, fl = Ring.at(s + 40)
+	shot("sunrise", { a, 10, l }, { fa, 3, fl }, 80)
+end
 goes = 0
 while saved[Night.OUT_KEY] ~= 1 and goes < 3000 do
 	goes += 1

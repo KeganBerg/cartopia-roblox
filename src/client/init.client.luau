@@ -426,6 +426,7 @@ local LATE = {
 	"Serpent", -- the Lost Valley's temple: Pilar Sorrel, the vines, the rooms and their traps
 	"Vale", -- the Comet Vault under Hollowmere Lodge: its pins, puzzles, caves and the drive out
 	"CliffLab", -- Halloran's Lab in the south cliffs: the slate truck, its light signal, five experiments, the wheel
+	"MotorNight", -- the Velora Motor Museum after dark: closing time, its four halls, the fake, the Sunrise Run
 	"SnowQuests", -- the resort's quests: the lost skier's flare, the cocoa tray, the snowplough
 	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
 	"Past", -- Route 55 and the trip to Velora in 1955: the jump, its evening, the way home

@@ -218,7 +218,7 @@ function Kit.crash(): Out
 	end
 	words(out, "FUSES", b.a, F + 1.15, b.l - 1.86, 0, -1, 5, 1.4, "#ffffff")
 	for i = 1, 3 do
-		Kit.fuse(out, b.a + (i - 2) * 2.2, F + 3.2, b.l, `spare{i}`)
+		Kit.fuse(out, b.a + (i - 2) * 2.2, F + 3.5, b.l, `spare{i}`)
 	end
 	-- (The carried one: client/MotorCrash holds it by them.)
 	Kit.fuse(out, 0, -40, 0, "carried")

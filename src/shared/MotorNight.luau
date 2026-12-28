@@ -31,6 +31,7 @@ local Night = {}
 Night.QUEST = "nightmuseum"
 Night.TITLE = "Night Curator"
 Night.FRIEND_TITLE = "Friend of the Exhibits"
+Night.PRIZE = { car = "masquerade", aura = "nightparade", coins = 650000, gems = 6500 }
 
 -- ---- What's saved ---------------------------------------------------------------------------------
 
@@ -160,9 +161,9 @@ Night.FREEZE = 60 -- seconds the cars won't talk after a wrong choice
 -- behind the old pumps.
 export type Hide = { a: number, l: number, r: number, name: string }
 Night.HIDES = {
-	{ a = 46, l = 83, r = 3.6, name = "the sofa" },
-	{ a = -36, l = 80, r = 3.6, name = "the ticket desk" },
-	{ a = -67, l = 79.2, r = 3.6, name = "the pumps" },
+	{ a = 46, l = 83, r = 3.6, name = "The sofa" },
+	{ a = -36, l = 80, r = 3.6, name = "The ticket desk" },
+	{ a = -67, l = 79.2, r = 3.6, name = "The old pumps" },
 } :: { Hide }
 -- Marge's walk: up and down the gallery at l, from one end to the other, a look back over her shoulder
 -- half way (a moment's warning first), a pause at each end. Her torch swings as she goes.
