@@ -34,6 +34,8 @@ Island.CHUNK = 128 -- studs across a chunk of it, on a grid from the world's mid
 -- The sea's sheets (Island.seaSheets): under the Terrain's own water, and out past it.
 Island.SEA_BED = -12 -- the sheet's top under the Terrain's water
 Island.SEA_TOP = -1.6 -- the open sea's top: under the Terrain's water (drawn at 0, sloping down at its edge), or its side showed as a dark line
+Island.SHALLOW = -3.5 -- the sea's sand at the water's edge, drawn no shallower
+Island.LAGOON = -6 -- ... and from a few steps out
 Island.SEA_UNDER = -4 -- the far slabs' top, under the open sea's tiles where they overlap
 Island.SEA_NEAR = 10240 -- the open sea is in plain tiles this far from the island's middle
 Island.SEA_FAR = 60000 -- and in four stretched slabs from there to the horizon
@@ -180,12 +182,14 @@ function Island.natural(x: number, z: number): (number, number)
 		-- The sea floor: a gentle slope off the beach, the lagoon's shallow sand out to the reef
 		-- (rippled), then down to the deep.
 		local t = -s
-		if t < 70 then
-			h = -t * 0.055
-		elseif t < 210 then
-			h = -3.85 - (t - 70) * 0.011 + (fbm(x / 40, z / 40, 51, 2) - 0.5) * 1.2
+		-- (Roblox draws foam on its water over every column whose ground comes within a voxel of the
+		-- top: with the sand at -4 the whole lagoon was speckled with it, flickering as it moved
+		-- (Kegan, 2026-12-28). So the sand drops to 6 studs a few steps out, and the foam stays at the
+		-- water's edge.)
+		if t < 210 then
+			h = lerp(-t * 0.055, Island.LAGOON - math.max(t - 26, 0) * 0.008 - fbm(x / 40, z / 40, 51, 2) * 0.7 * smooth(26, 70, t), smooth(14, 26, t))
 		else
-			local reefEdge = -3.85 - 140 * 0.011
+			local reefEdge = Island.LAGOON - 184 * 0.008 - 0.35
 			h = lerp(reefEdge, Island.DEEP, smooth(210, 300, t))
 		end
 	elseif s < Island.BEACH then

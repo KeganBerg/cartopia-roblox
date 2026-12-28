@@ -6,6 +6,9 @@
 --   SeaTop    studs: the open sea and its fading strips moved there (Island.SEA_TOP), to find the
 --             height the Terrain's water is drawn at
 --   SeaWave   the Terrain water's wave size
+--   SeaSpeed, SeaReflect, SeaClear  the water's wave speed, reflectance and transparency
+--   SeaStyle  how the open sea meets the Terrain's water: "none", "thin" (strips with next to no
+--             side) or "gradient" (one smooth fade a side)
 -- and SEALOG prints every two seconds where they are, the sea's sheets and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -43,6 +46,95 @@ workspace:GetAttributeChangedSignal("SeaTop"):Connect(function()
 end)
 workspace:GetAttributeChangedSignal("SeaWave"):Connect(function()
 	workspace.Terrain.WaterWaveSize = workspace:GetAttribute("SeaWave")
+end)
+for name, prop in { SeaSpeed = "WaterWaveSpeed", SeaReflect = "WaterReflectance", SeaClear = "WaterTransparency" } do
+	workspace:GetAttributeChangedSignal(name):Connect(function()
+		workspace.Terrain[prop] = workspace:GetAttribute(name)
+	end)
+end
+local Island = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Island"))
+local style = nil
+workspace:GetAttributeChangedSignal("SeaStyle"):Connect(function()
+	if style then
+		style:Destroy()
+		style = nil
+	end
+	local how, sea = workspace:GetAttribute("SeaStyle"), workspace:FindFirstChild("MangoKeySea")
+	if how == "none" or not sea then
+		return
+	end
+	style = Instance.new("Folder")
+	style.Name = "SeaStyle"
+	local E = Island.terrainEdge()
+	local W = { x0 = 256, x1 = 136, z0 = 224, z1 = 176 }
+	local color = sea:FindFirstChild("Sea").Color
+	local function slab(x0, x1, z0, z1, top, clear)
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Material = Enum.Material.SmoothPlastic
+		p.Color, p.Reflectance, p.Transparency = color, 0.05, clear
+		p.Size = Vector3.new(x1 - x0, 0.05, z1 - z0)
+		p.CFrame = CFrame.new((x0 + x1) / 2, top, (z0 + z1) / 2)
+		p.Parent = style
+		return p
+	end
+	if how == "thin" then
+		local N = 16
+		local function inset(k)
+			local f = k / N
+			return E.x0 + W.x0 * f, E.x1 - W.x1 * f, E.z0 + W.z0 * f, E.z1 - W.z1 * f
+		end
+		for k = 1, N do
+			local a0, a1, b0, b1 = inset(k - 1)
+			local c0, c1, d0, d1 = inset(k)
+			local t = k / (N + 1)
+			local clear = t * t * (3 - 2 * t)
+			local mx = (a0 + a1) / 2
+			local mz = (b0 + b1) / 2
+			for _, r in { { a0, c0, b0, mz }, { a0, c0, mz, b1 }, { c1, a1, b0, mz }, { c1, a1, mz, b1 }, { c0, mx, b0, d0 }, { mx, c1, b0, d0 }, { c0, mx, d1, b1 }, { mx, c1, d1, b1 } } do
+				slab(r[1], r[2], r[3], r[4], 0.15, clear)
+			end
+		end
+	else
+		-- (Each half of a side: its fade runs across it. Both sides' fades cross in the corners.)
+		local function fade(x0, x1, z0, z1, top, rot)
+			local p = slab(x0, x1, z0, z1, top, 1)
+			local g = Instance.new("SurfaceGui")
+			g.Face = Enum.NormalId.Top
+			g.CanvasSize = Vector2.new(512, 512)
+			g.LightInfluence = 1
+			g.MaxDistance = 0
+			g.ClipsDescendants = true
+			local f = Instance.new("Frame")
+			f.Size = UDim2.fromScale(1, 1)
+			f.BorderSizePixel = 0
+			f.BackgroundColor3 = color
+			f.Parent = g
+			local u = Instance.new("UIGradient")
+			u.Rotation = rot
+			local keys = {}
+			for i = 0, 10 do
+				local t = i / 10
+				table.insert(keys, NumberSequenceKeypoint.new(t, t * t * (3 - 2 * t)))
+			end
+			u.Transparency = NumberSequence.new(keys)
+			u.Parent = f
+			g.Parent = p
+			p:SetAttribute("Side", `{x0},{z0} rot {rot}`)
+		end
+		-- (A top face's canvas: its x runs along... tried both ways in SeaTurn if a fade runs wrong.)
+		local turn = workspace:GetAttribute("SeaTurn") or 0
+		local mz, mx = (E.z0 + E.z1) / 2, (E.x0 + E.x1) / 2
+		for _, h in { { E.z0, mz }, { mz, E.z1 } } do
+			fade(E.x0, E.x0 + W.x0, h[1], h[2], 0.15, 0 + turn)
+			fade(E.x1 - W.x1, E.x1, h[1], h[2], 0.15, 180 + turn)
+		end
+		for _, h in { { E.x0, mx }, { mx, E.x1 } } do
+			fade(h[1], h[2], E.z0, E.z0 + W.z0, 0.25, 90 + turn)
+			fade(h[1], h[2], E.z1 - W.z1, E.z1, 0.25, 270 + turn)
+		end
+	end
+	style.Parent = workspace
 end)
 local frames, since = 0, os.clock()
 RunService.RenderStepped:Connect(function()
