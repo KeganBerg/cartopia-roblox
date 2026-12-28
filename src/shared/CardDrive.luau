@@ -185,6 +185,22 @@ function CardDrive.pace(w: Path, top: number, grip: number, brake: number?, stop
 	return out
 end
 
+-- How far sideways to throw it all along a road, as a drive's `drift`: up to `most` radians in its
+-- tight bends, the nose coming round before the bend does, none on the straights nor past `stop`.
+function CardDrive.drifts(w: Path, most: number, stop: number?): Keys
+	local out: { { number } } = {}
+	for s = 0, w.len, 14 do
+		local bend = 0
+		for q = s - 6, s + 38, 4 do
+			local _, _, k = CardDrive.on(w, q)
+			bend += k / 12
+		end
+		local f = math.clamp((math.abs(bend) - 0.002) / 0.012, 0, 1)
+		table.insert(out, { s, if stop and s > stop then 0 else math.sign(bend) * most * f * f * (3 - 2 * f) })
+	end
+	return out
+end
+
 -- ---- Cars ----------------------------------------------------------------------------------------
 
 export type Car = {

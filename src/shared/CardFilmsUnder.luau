@@ -33,12 +33,12 @@ return function(Films: any): { [string]: () -> any }
 			car = "sludgecat",
 			beam = "#d9ffb0",
 			smoke = "#b9c79a",
-			drive = { kind = "road", path = PATH, from = 8, time = 11.8, speed = { { 0, 34 }, { 60, 48 }, { 130, 50 } }, slide = { { 60, 470, 0.62 } }, grip = 1.35, power = 50, bumps = 0.02 },
+			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.6), from = 8, time = 11.8, speed = { { 0, 34 }, { 60, 48 }, { 130, 50 } }, grip = 1.35, power = 50, bumps = 0.02 },
 			shots = {
-				{ kind = "arm", time = 2.8, at = { -9, 3, 17 }, to = { -10, 3.4, 10 }, look = { 0, 2.3, 0 }, fov = 44, shake = 1 },
-				{ kind = "arm", time = 3.2, at = { 17, 3.4, 10 }, to = { 19, 6, -4 }, look = { 0, 2.4, 0 }, fov = 46, shake = 0.8 },
-				{ kind = "arm", time = 2.9, at = { -16, 8, -14 }, to = { -10, 6, -20 }, look = { 0, 2.6, 4 }, fov = 46, shake = 0.8 },
-				{ kind = "arm", time = 2.9, at = { -15, 2.6, 14 }, to = { -14, 3.6, 4 }, look = { 0, 2.4, 0 }, fov = 44, shake = 0.9 },
+				{ kind = "orbit", time = 2.8, from = -142, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
+				{ kind = "orbit", time = 3.2, from = -94, till = -70, at = { 13.5, 2.1, 0 }, to = { 12.82, 2.21, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
+				{ kind = "orbit", time = 2.9, from = -136, till = -112, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
+				{ kind = "orbit", time = 2.9, from = -58, till = -28, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
 			},
 			set = function()
 				-- (Joe's Cistern as client/RatJoe builds it.)
@@ -210,10 +210,10 @@ return function(Films: any): { [string]: () -> any }
 			smoke = "#5a4038",
 			drive = { kind = "road", path = PATH, from = 122, time = 11.8, speed = { { 0, 62 } }, grip = 1.8, power = 60 },
 			shots = {
-				{ kind = "arm", time = 2.9, at = { 9, 3, 17 }, to = { 11, 4, 8 }, look = { 0, 2.3, 0 }, fov = 44, shake = 1 },
-				{ kind = "arm", time = 3.1, at = { -20, 3, 6 }, to = { -21, 5, -5 }, look = { 0, 2.6, 0 }, fov = 46, shake = 0.7 },
-				{ kind = "arm", time = 2.8, at = { 3, 6, -23 }, to = { -3, 5, -18 }, look = { 0, 2.6, 6 }, fov = 46, shake = 1 },
-				{ kind = "arm", time = 3, at = { -20, 4, 12 }, to = { -23, 9, -4 }, look = { 0, 2.4, 0 }, fov = 46, shake = 0.7 },
+				{ kind = "orbit", time = 2.9, from = -118, till = -88, at = { 16.5, 3.2, 0 }, to = { 15.67, 2.72, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
+				{ kind = "orbit", time = 3.1, from = -148, till = -112, at = { 19, 12.5, 0 }, to = { 18.05, 10.62, 0 }, look = { 0, 1, -1 }, fov = 42, shake = 0.4 },
+				{ kind = "orbit", time = 2.8, from = -52, till = -22, at = { 13.5, 3.2, 0 }, to = { 12.82, 3.36, 0 }, look = { 0, 2, 0 }, fov = 54, shake = 0.8 },
+				{ kind = "orbit", time = 3, from = -16, till = -46, at = { 16.5, 3.2, 0 }, to = { 14.19, 3.52, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
 			},
 			set = function()
 				local list: { any } = {}
@@ -278,20 +278,20 @@ return function(Films: any): { [string]: () -> any }
 			spray = true,
 			drive = { kind = "road", path = STREET, from = 4, time = 2.8, speed = { { 0, 41 } }, grip = 1.4 },
 			shots = {
-				{ kind = "arm", time = 2.7, at = { 9, 2.8, 17 }, to = { 10, 4, 0 }, look = { 0, 2.3, 0 }, fov = 48, shake = 1 },
+				{ kind = "orbit", time = 2.7, from = -118, till = -88, at = { 16.5, 5.5, 0 }, to = { 15.67, 4.67, 0 }, look = { 0, 2, -1 }, fov = 45, shake = 0.6 },
 			},
 			more = {
 				{
 					drive = { kind = "road", path = WAY, from = 6, time = 5.4, speed = { { 0, 52 } }, grip = 1.4, power = 50 },
 					shots = {
-						{ kind = "arm", time = 2.6, at = { -3, 3.2, 18 }, to = { -4, 3, 12 }, look = { 0, 2.4, 0 }, fov = 44, shake = 1.1 },
+						{ kind = "arm", time = 2.6, at = { -3, 3.2, 18 }, to = { -4, 2.6, 11.5 }, look = { 0, 2.4, 0 }, fov = 44, shake = 1.1 },
 						{ kind = "arm", time = 2.7, at = { 1, 5.6, -20 }, to = { -1, 4.6, -17 }, look = { 0, 2.6, 6 }, fov = 46, shake = 1.1 },
 					},
 				},
 				{
-					drive = { kind = "road", path = VAULT, from = 6, time = 4.5, speed = { { 0, 24 } }, slide = { { 0, 400, 0.5 } }, grip = 1.35, power = 40 },
+					drive = { kind = "road", path = VAULT, drift = CardDrive.drifts(VAULT, 0.6), from = 6, time = 4.5, speed = { { 0, 24 } }, grip = 1.35, power = 40 },
 					shots = {
-						{ kind = "arm", time = 4.4, at = { -8, 6, 15 }, to = { -9, 7, 9 }, look = { 0, 2.4, 0 }, fov = 50, shake = 0.7 },
+						{ kind = "orbit", time = 4.4, from = -46, till = -70, at = { 16.5, 5.5, 0 }, to = { 14.19, 6.05, 0 }, look = { 0, 2.2, 0 }, fov = 45, shake = 0.5 },
 					},
 				},
 			},

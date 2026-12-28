@@ -1,5 +1,6 @@
 -- The prize cards' films (shared/CardFilms): every car stays on its road and the right way up, comes
 -- down from every jump, and neither it nor the camera ever goes through anything.
+local Ring = require("../src/shared/MotorRing")
 local CardDrive = require("../src/shared/CardDrive")
 local CardFilms = require("../src/shared/CardFilms")
 
@@ -96,7 +97,13 @@ return function(test)
 					if math.abs(w.y) < b[4] + r and vector.magnitude(w) < r + b[3] + b[4] + b[5] then
 						local c, s = math.cos(b[2]), math.sin(b[2])
 						local x, z = w.x * c - w.z * s, w.x * s + w.z * c
-						if b[7] == "Ball" or b[7] == "Egg" then
+						if b[6] == "MotorBend" then
+							-- (The Ring Gallery's curved wall: hollow, so by how far out from the way round.)
+							local _, out = Ring.near(at.x, at.z)
+							if math.abs(out) + r > Ring.HALF + 4.5 then
+								return b[6]
+							end
+						elseif b[7] == "Ball" or b[7] == "Egg" then
 							if (x / (b[3] + r)) ^ 2 + (w.y / (b[4] + r)) ^ 2 + (z / (b[5] + r)) ^ 2 < 1 then
 								return b[6]
 							end
