@@ -874,8 +874,9 @@ function Horizon.start()
 			-- and nothing of it can be seen from underground anyway.
 			-- Out on Mango Key (client/Island sets OnIsland) the mainland is out of sight over the sea's
 			-- horizon: its far land, the skyline and the wind farm and balloons go while you're there.
-			-- (And from Velora in 1955, shared/Past, which has hills of its own all round it, and from the sea floor, shared/Fathom.)
-			local island = me ~= nil and (me:GetAttribute("OnIsland") == true or me:GetAttribute("InPast") == true or me:GetAttribute("InFathom") == true)
+			-- (And from Velora in 1955, shared/Past, which has hills of its own all round it, and from the sea floor, shared/Fathom;
+			-- and from Blackgull out behind the north cliffs, whose far copy cut across the island, Studio 2026-12-28.)
+			local island = me ~= nil and (me:GetAttribute("OnIsland") == true or me:GetAttribute("InPast") == true or me:GetAttribute("InFathom") == true or me:GetAttribute("OnBlackgull") == true)
 			local l = land
 			if l then
 				-- (Indoors at Grimsworth Manor too: client/Mansion sets ManorIndoors; the frame cut

@@ -44,6 +44,7 @@ Rooms.SIDES = {
 	{ back = 26, front = 9.5, edge = 2, out = -1 },
 }
 Rooms.DOOR_U = 12 -- the main door's middle (the south side's third place on the ground floor)
+Rooms.DOOR_W = 18 -- and how wide it is
 Rooms.GATE_U = { 42, 102 } -- the walkway gates' places along each side
 Rooms.BRIDGE_U = 72
 Rooms.STAIRS = {
@@ -302,8 +303,16 @@ local function hallPieces(out: Out)
 				box(out, "CellWallLine", "Block", u, y + 5.5, v, 0.96, 0.24, d - 0.1, LINE, "SmoothPlastic", { lod = "fine" })
 			end
 			-- (The back wall's paint.)
-			box(out, "BackPaint", "Block", mid, y + 8, S.back + S.out * 0.05, wide, 16, 0.1, PAINT, "Concrete", { lod = "near" })
-			box(out, "BackPaintLow", "Block", mid, y + 2.7, S.back + S.out * 0.08, wide, 5.4, 0.1, PAINT_D, "Concrete", { lod = "near" })
+			-- (Not across the main door: open, it still looked shut, Studio 2026-12-28.)
+			local runs = { { U0, U1 } }
+			if floor == 1 and S.out < 0 then
+				runs = { { U0, Rooms.DOOR_U - Rooms.DOOR_W / 2 }, { Rooms.DOOR_U + Rooms.DOOR_W / 2, U1 } }
+			end
+			for _, r in runs do
+				local at, w = (r[1] + r[2]) / 2, r[2] - r[1]
+				box(out, "BackPaint", "Block", at, y + 8, S.back + S.out * 0.05, w, 16, 0.1, PAINT, "Concrete", { lod = "near" })
+				box(out, "BackPaintLow", "Block", at, y + 2.7, S.back + S.out * 0.08, w, 5.4, 0.1, PAINT_D, "Concrete", { lod = "near" })
+			end
 			-- The next floor's slab, its edge striped.
 			if floor < 3 then
 				local e = S.edge
