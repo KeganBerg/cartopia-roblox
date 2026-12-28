@@ -19,6 +19,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local data = require(Game.data) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
+local Glide = require(script.Parent.Parent.Glide)
 local Icons = require(script.Parent.Parent.Icons)
 local Thumb = require(script.Parent.Parent.Thumb) :: any
 local RewardPic = require(script.Parent.Parent.RewardPic) :: any
@@ -123,27 +124,9 @@ local function popLater(g: GuiObject, delay: number, from: number?, time: number
 	end)
 end
 
--- The number on a tile (or the gem hero) counting up from 0, easing out, with a pulse as it lands.
+-- A number counting up from 0, easing out, lit as it lands (client/Glide).
 local function countUp(label: TextLabel, value: number, delay: number)
-	label.Text = Ui.commas(value)
-	if not Motion.live() or value <= 0 then
-		return
-	end
-	label.Text = "0"
-	local landed = false
-	Motion.loop(label, function(t: number)
-		if landed then
-			return
-		end
-		local k = math.clamp((t - delay) / 0.9, 0, 1)
-		label.Text = Ui.commas(math.floor(value * (1 - (1 - k) ^ 4) + 0.5))
-		if k >= 1 then
-			landed = true
-			local s = Motion.scaleOf(label)
-			s.Scale = 1.25
-			Motion.tween(s, 0.35, { Scale = 1 }, "Back")
-		end
-	end)
+	Glide.count(label, value, delay)
 end
 
 -- ── The card ─────────────────────────────────────────────────────────────────────────────────────

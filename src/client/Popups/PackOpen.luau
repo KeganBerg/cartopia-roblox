@@ -22,6 +22,8 @@ local data = require(Game.data) :: any
 local packs = require(Shared:WaitForChild("PackNames")).apply(require(Game.bucksPacks)) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
+local UIMotion = require(script.Parent.Parent.UIMotion)
+local Glide = require(script.Parent.Parent.Glide)
 local Icons = require(script.Parent.Parent.Icons)
 local Thumb = require(script.Parent.Parent.Thumb) :: any
 local Juice = require(script.Parent.Parent.Juice)
@@ -544,14 +546,15 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 					Juice.sparkles(c, { count = 10, spread = 2, quiet = true })
 				end
 			end)
-			-- Counting up once face up, with a pop as it lands.
+			-- Counting up once face up, lit as it lands.
 			if b.count and b.c.value then
 				local k = seg(t, at + 0.3, at + 1.0)
 				b.count.Text = Ui.commas(math.floor(b.c.value * quintOut(k) + 0.5))
-				local land = seg(t, at + 1.0, at + 1.3)
-				local cs = Motion.scaleOf(b.count)
-				cs.Scale = if land > 0 and land < 1 then 1 + 0.25 * math.sin(land * math.pi) else 1
+				once("land" .. i, at + 1.0, t, live, function()
+					UIMotion.bump(b.count)
+				end)
 				once("count" .. i, at + 0.3, t, live, function()
+					Glide.hold(b.count, Ui.commas(b.c.value))
 					Sfx.coins(b.c.value)
 				end)
 			end
