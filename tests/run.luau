@@ -9,6 +9,7 @@ local files = {
 	"./onequeue",
 	"./avatars",
 	"./maphints",
+	"./foundareas",
 	"./worldroute",
 	"./racecourse",
 	"./fathom", "./fathomend", "./past", "./pastcase", "./pastmarks", "./pastcards",

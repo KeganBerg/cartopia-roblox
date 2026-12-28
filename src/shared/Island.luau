@@ -30,6 +30,13 @@ Island.DEEP = -42 -- the sea floor out past the reef
 -- The ground is written as Terrain inside this box (server/Island); out past it the sea is parts
 -- (client/Island), its open water from here to the horizon.
 Island.BOX = { x0 = Island.X - 1300, x1 = Island.X + 1300, z0 = Island.Z - 1150, z1 = Island.Z + 1150 }
+Island.CHUNK = 128 -- studs across a chunk of it, on a grid from the world's middle (server/Island)
+-- The sea's sheets (Island.seaSheets): under the Terrain's own water, and out past it.
+Island.SEA_BED = -12 -- the sheet's top under the Terrain's water
+Island.SEA_TOP = -1.6 -- the open sea's top: under the Terrain's water (drawn at 0, sloping down at its edge), or its side showed as a dark line
+Island.SEA_UNDER = -4 -- the far slabs' top, under the open sea's tiles where they overlap
+Island.SEA_NEAR = 10240 -- the open sea is in plain tiles this far from the island's middle
+Island.SEA_FAR = 60000 -- and in four stretched slabs from there to the horizon
 -- Mount Ember (its slopes, crater and lava are dressed in step 2): a cone over the land, its rim
 -- round a crater.
 Island.VOLCANO = { x = Island.X - 40, z = Island.Z - 60, r = 470, h = 300, crater = 80, deep = 55 }
@@ -1422,6 +1429,61 @@ end
 function Island.inBox(x: number, z: number, margin: number?): boolean
 	local B, m = Island.BOX, margin or 0
 	return x >= B.x0 - m and x <= B.x1 + m and z >= B.z0 - m and z <= B.z1 + m
+end
+
+-- Where the island's Terrain really ends: its box out to whole chunks.
+function Island.terrainEdge(): { x0: number, x1: number, z0: number, z1: number }
+	local B, S = Island.BOX, Island.CHUNK
+	return { x0 = math.floor(B.x0 / S) * S, x1 = math.ceil(B.x1 / S) * S, z0 = math.floor(B.z0 / S) * S, z1 = math.ceil(B.z1 / S) * S }
+end
+
+-- The sea as flat sheets (client/Island lays them while you're there), each { x, z (its middle),
+-- w, d (along x and z), top }:
+--   - under the Terrain's water, so the deep looks deep. It lies at SEA_BED: the lagoon's shallow
+--     sand is drawn 4 to 6 studs down, and at 6 the sheet and the sand lay in the same place and
+--     flickered through each other in patches (Kegan, 2026-12-28);
+--   - from the Terrain's edge out, right up at the water's top, to the horizon: when it stopped 4,000
+--     studs off, a black gap showed between the sea and the sky.
+-- far: wider than a part can be, so it's drawn stretched.
+export type Sheet = { x: number, z: number, w: number, d: number, top: number, far: boolean? }
+local MAX_PART = 2048
+local function cuts(a: number, b: number): { number }
+	local n = math.ceil((b - a) / MAX_PART)
+	local out = {}
+	for i = 0, n do
+		out[i + 1] = a + (b - a) * i / n
+	end
+	return out
+end
+function Island.seaSheets(): { Sheet }
+	local out: { Sheet } = {}
+	local function sheet(x0: number, x1: number, z0: number, z1: number, top: number, far: boolean?)
+		table.insert(out, { x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, top = top, far = far })
+	end
+	local function tiles(x0: number, x1: number, z0: number, z1: number, top: number)
+		local xs, zs = cuts(x0, x1), cuts(z0, z1)
+		for i = 1, #xs - 1 do
+			for j = 1, #zs - 1 do
+				sheet(xs[i], xs[i + 1], zs[j], zs[j + 1], top)
+			end
+		end
+	end
+	-- Four strips round a hole: (x0..x1, z0..z1) is the hole, R the outside from the island's middle.
+	local function ring(lay: (number, number, number, number, number) -> (), x0: number, x1: number, z0: number, z1: number, R: number, top: number)
+		lay(Island.X - R, x0, Island.Z - R, Island.Z + R, top)
+		lay(x1, Island.X + R, Island.Z - R, Island.Z + R, top)
+		lay(x0, x1, Island.Z - R, z0, top)
+		lay(x0, x1, z1, Island.Z + R, top)
+	end
+	local E = Island.terrainEdge()
+	local LAP = 64 -- (it runs on a little under the open sea, so no gap shows at the step)
+	tiles(E.x0 - LAP, E.x1 + LAP, E.z0 - LAP, E.z1 + LAP, Island.SEA_BED)
+	ring(tiles, E.x0, E.x1, E.z0, E.z1, Island.SEA_NEAR, Island.SEA_TOP)
+	local N = Island.SEA_NEAR - 512
+	ring(function(x0, x1, z0, z1, top)
+		sheet(x0, x1, z0, z1, top, true)
+	end, Island.X - N, Island.X + N, Island.Z - N, Island.Z + N, Island.SEA_FAR, Island.SEA_UNDER)
+	return out
 end
 
 -- ---- The road's parts ----------------------------------------------------------------------------
