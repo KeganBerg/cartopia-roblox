@@ -3,8 +3,8 @@
 --   - the WANTED bar at the top of the centre stack (client/RacewayHud.layout): five stars on a
 --     navy pill with a soft red and blue glow behind, the bounty under it (the exact coins an
 --     escape pays now), and a meter under that while it's filling: LOSING THEM (out of every police
---     car's sight), HIDING (in a car park with no police car close) or BUSTED (caught slow beside
---     one);
+--     car's sight), HIDING (in a car park with no police car close) or, an officer about to
+--     arrest them, what to do about it: DRIVE! or RUN!;
 --   - a toast when they're first WANTED saying how to get away;
 --   - the ESCAPED! card (client/Popups/Jackpot) once server/Chase has paid ("ChasePrize"
 --     attribute): the stars they got away with, the coins, XP, gems at five stars, a new title and
@@ -43,7 +43,8 @@ local GLOW = "rbxasset://textures/particles/forcefield_glow_main.dds"
 local METERS = {
 	losing = { "LOSING THEM", "#5ad1ff", "#2f6bff" },
 	hiding = { "HIDING", "#7dffb0", "#22b45a" },
-	bust = { "BUSTED", "#ff8a8a", "#ff2b3c" },
+	bust = { "DRIVE!", "#ff8a8a", "#ff2b3c" },
+	foot = { "RUN!", "#ff8a8a", "#ff2b3c" },
 }
 
 local function commas(n: number): string
@@ -291,7 +292,7 @@ function ChaseHud.make(root: Instance, ctx: any): (s: any) -> ()
 		local f = 0
 		local bust = math.max(s.bust, s.copBust or 0)
 		if bust > 0.02 then
-			which, f = "bust", bust
+			which, f = if s.foot then "foot" else "bust", bust
 		elseif s.hiding > 0.02 then
 			which, f = "hiding", s.hiding
 		elseif s.losing > 0.02 then
