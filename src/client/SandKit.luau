@@ -24,16 +24,18 @@ function SandKit.hud(): Instance?
 	return hud and hud:FindFirstChild("Root")
 end
 
-function SandKit.toast(text: string)
+-- (Returns it, for one whose moment can pass early.)
+function SandKit.toast(text: string): GuiObject?
 	local root = SandKit.hud()
 	local list = root and root:FindFirstChild("Toasts")
 	if not list then
-		return
+		return nil
 	end
 	local t = Ui.toast(list, text, math.floor(os.clock() * 10) % 100000)
 	task.delay(4.5, function()
 		Motion.out(t)
 	end)
+	return t
 end
 
 -- A sound by its Sfx name ("sparkle", "rescue.rumble").

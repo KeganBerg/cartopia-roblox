@@ -53,8 +53,13 @@ local function town(a: number, y: number, b: number): Vector3
 	return Vector3.new(x, Fathom.Y + y, z)
 end
 
+local hint: GuiObject? = nil -- how the horn works, while it is on screen
 local function leave()
 	local s = set
+	if hint then
+		hint:Destroy()
+		hint = nil
+	end
 	set = nil
 	FathomClient.room = nil
 	player:SetAttribute("LabAction", nil :: any)
@@ -107,7 +112,9 @@ local function build(): Set
 	local sa, sb = Trench.at(m.start)
 	SandKit.parts(Trench.landing(), CFrame.new(town(sa, y, sb)), f)
 	local up = town(sa, y + 4, sb)
-	SandKit.prompt(SandKit.anchor(f, "WayUp", up.X, up.Y, up.Z), "Go", "Back up", 15, 0.4).Triggered:Connect(function()
+	local way = SandKit.prompt(SandKit.anchor(f, "WayUp", up.X, up.Y, up.Z), "Go", "Back up", 15, 0.4)
+	way.UIOffset = Vector2.new(0, 110) -- (over the car, not on it)
+	way.Triggered:Connect(function()
 		FathomClient.lift(OUT)
 	end)
 	for _, c in { m.start, m.air[1], m.air[2] } do
@@ -171,7 +178,7 @@ local function down()
 			if set then
 				local touch = UserInputService.TouchEnabled
 				local pad = UserInputService.GamepadEnabled and not touch and not UserInputService.KeyboardEnabled
-				SandKit.toast(if touch then "Tap HORN to light the walls. Each one uses 4 seconds of air" elseif pad then "R1 sounds the horn and lights the walls. Each one uses 4 seconds of air" else "SPACE sounds the horn and lights the walls. Each one uses 4 seconds of air")
+				hint = SandKit.toast(if touch then "Tap HORN to light the walls. Each one uses 4 seconds of air" elseif pad then "R1 sounds the horn and lights the walls. Each one uses 4 seconds of air" else "SPACE sounds the horn and lights the walls. Each one uses 4 seconds of air")
 			end
 		end)
 	end

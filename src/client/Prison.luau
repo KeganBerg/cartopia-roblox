@@ -92,7 +92,9 @@ function ClientPrison.start()
 			end
 			said[id] = true
 			if banner and type(banner.show) == "function" then
-				pcall(banner.show, s.name, s.sub, "🔦", false)
+				pcall(banner.show, s.name, s.sub, "🔦", false, function(): boolean
+					return state().done < Prison.INDEX[id]
+				end)
 			end
 			task.delay(4, function()
 				SandKit.toast(s.hint)
@@ -197,7 +199,9 @@ function ClientPrison.start()
 				if on and not doors then
 					doors = true
 					Deep.build(folder or workspace, api)
-				elseif doors and not on and not Deep.room() then
+				elseif doors and not on and not Deep.room() and not SandKit.moving then
+					-- (Not on the way into a hidden room: it's built a moment after they're put there, and
+					-- let go here it stood still, its lever dead, Studio 2026-12-28.)
 					doors = false
 					Deep.clear()
 				end
@@ -209,7 +213,7 @@ function ClientPrison.start()
 					DayNight.setIndoor(look)
 					player:SetAttribute("InPrison", if look then true else nil)
 				end
-				if on and state().done == 4 and look and u > 0 and u < 120 and v < -90 then
+				if on and state().done == 4 and look and u > -12 and u < 120 and v < -90 then
 					announce("plates")
 				end
 				if on and state().done == 0 and Gull.inPrison(u, v) > 4 and not look then

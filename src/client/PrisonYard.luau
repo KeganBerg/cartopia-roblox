@@ -118,7 +118,7 @@ local function takeHold()
 	SandKit.glow(far, "#fff1c8", 22, 2)
 	-- A bar that fills while the light's on the sensor, and a way to let go.
 	local gui = Ui.new("Frame", { Name = "LampAim", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -28), Size = UDim2.fromOffset(340, 124), ZIndex = 20, Parent = root0 })
-	local word = Ui.text({ Name = "Word", Text = "Shine it on the red sensor", TextSize = 24, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 30), Parent = gui })
+	local word = Ui.text({ Name = "Word", Text = "Shine it on the red sensor", TextSize = 24, Stroke = 3, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 30), Parent = gui })
 	local track = Ui.new("Frame", { Name = "Track", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 36), Size = UDim2.fromOffset(280, 22), BackgroundColor3 = INK, Parent = gui }, { Ui.corner(11), Ui.stroke(2.5, INK) })
 	local bar = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = GREEN, Parent = track }, { Ui.corner(11) })
 	local off = Ui.new("TextButton", { Name = "LetGo", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(150, 50), BackgroundColor3 = Color3.fromHex("#e0574f"), Parent = gui }, { Ui.corner(14), Ui.stroke(2.5, INK) })
@@ -127,9 +127,9 @@ local function takeHold()
 	local from = LAMP
 	local toDoor = SENSOR - from
 	local h: Hold = {
-		-- (Pointing off over the yard to begin with.)
-		yaw = math.atan2(-toDoor.X, -toDoor.Z) + 0.85,
-		pitch = -0.42,
+		-- (On the wall beside the door to begin with, the sensor in view.)
+		yaw = math.atan2(-toDoor.X, -toDoor.Z) + 0.4,
+		pitch = math.asin(toDoor.Unit.Y) + 0.06,
 		t = 0,
 		sent = false,
 		gui = gui :: Frame,
