@@ -413,7 +413,8 @@ if SHOTS and require("@lune/fs").isFile("build/callcards/list.json") then
 	end
 end
 -- And the HUD's currency icons from build/icons (tools/icons/build.mjs), the same way.
-if SHOTS and require("@lune/fs").isFile("build/icons/list.json") then
+-- (Also while a new sheet waits for its upload, its id 0: laid out as in the game, not with emoji.)
+if emu.require(RS.Shared.IconImages).sheet == 0 or (SHOTS and require("@lune/fs").isFile("build/icons/list.json")) then
 	emu.require(RS.Shared.IconImages).sheet = 1
 end
 if SHOTS then
