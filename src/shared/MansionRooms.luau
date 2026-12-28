@@ -970,7 +970,8 @@ local function foyer()
 	-- Under the gallery: the grandfather clock on the west wall, a bench, the plaque.
 	grandfatherClock(F.x0, FL0, 0, 1, 0)
 	sign("ClockPlaque", F.x0 + 0.2, FL0 + 8.4, 5.4, 4.6, 2.2, 1, 0, P.CLOCK_PLAQUE, C.brass, C.ink, { m = "Metal" })
-	for _, zz in { -6, 6 } do
+	-- (Either side of the clock and its plaque: the second one used to hang on the plaque's words.)
+	for _, zz in { -6, 9.4 } do
 		sconce(F.x0 + 0.4, FL0 + 7.5, zz, 1, 0)
 	end
 	-- The portraits along the south wall, in a row (Lord Cornelius last, his face scratched out).
@@ -1712,18 +1713,18 @@ local function nursery()
 	disc("TeaPot", 8, FL1 + 2.2, -64, 0.4, 0.7, "#e8b8c8", "SmoothPlastic")
 	-- The torn photograph in its frame on the north wall (the board: client/Popups/Mansion), and
 	-- the hatch up to the attic with its ladder (tag "hatchOpen" once the photo's done).
-	block("PhotoFrame", 11, FL1 + 7, N.z0 + 0.2, 5, 4, 0.3, C.gold, "Metal")
-	block("Photo", 11, FL1 + 7, N.z0 + 0.38, 4.2, 3.2, 0.05, "#c8b89a", "SmoothPlastic")
+	block("PhotoFrame", 11.7, FL1 + 7, N.z0 + 0.2, 5, 4, 0.3, C.gold, "Metal")
+	block("Photo", 11.7, FL1 + 7, N.z0 + 0.38, 4.2, 3.2, 0.05, "#c8b89a", "SmoothPlastic")
 	-- The family in the picture (its strips muddled until the board's solved): Isadora, Edgar, Rose
 	-- and, at the end, a man whose face is torn away.
 	for k = 0, 3 do
-		local fx2 = 9.4 + k * 1.1
+		local fx2 = 10.1 + k * 1.1
 		local hgt = if k == 2 then 1.2 else 1.9
 		block("PhotoFigure", fx2, FL1 + 6.1 + hgt / 2, N.z0 + 0.42, 0.7, hgt, 0.02, "#5a4634", "SmoothPlastic")
 		ball("PhotoHead", fx2, FL1 + 6.35 + hgt, N.z0 + 0.43, 0.5, 0.55, 0.02, if k == 3 then "#c8b89a" else "#7a6450", "SmoothPlastic")
 	end
 	for k = 0, 2 do
-		part("PhotoTear", "Block", 9.6 + k * 1.4, FL1 + 7, N.z0 + 0.42, 0.04, 3.2, 0.02, "#6a5a4a", "SmoothPlastic", rz(0.1 * (k - 1)), { fine = true })
+		part("PhotoTear", "Block", 10.3 + k * 1.4, FL1 + 7, N.z0 + 0.42, 0.04, 3.2, 0.02, "#6a5a4a", "SmoothPlastic", rz(0.1 * (k - 1)), { fine = true })
 	end
 	local hx2, hz2 = 7, -58
 	block("HatchFrame", hx2, EAVE - 0.05, hz2, 3.4, 0.2, 3.4, OAK_D, "Wood")
@@ -2153,11 +2154,13 @@ local function garage()
 		end
 		block("Girder", x, y + h - 1, cz, 0.8, 1.2, Gb.z1 - Gb.z0, C.ironLight, "Metal")
 	end
-	for _, x in { 44, 57, 71, 85 } do
-		for _, z in { Gb.z0, Gb.z1 } do
-			local fz = if z == Gb.z0 then 1 else -1
-			sconce(x, y + 8, z + fz * 0.1, 0, fz)
-		end
+	-- (On the north wall between his posters, on the south wall clear of the tool board: two of
+	-- them used to hang in front of a poster and of the tools.)
+	for _, x in { 44, 57, 71, 80.5 } do
+		sconce(x, y + 8, Gb.z0 + 0.1, 0, 1)
+	end
+	for _, x in { 54, 70, 85 } do
+		sconce(x, y + 8, Gb.z1 - 0.1, 0, -1)
 	end
 	-- The turntable with the car on it (client/Mansion draws the car), its sheet drawn back once
 	-- the quest's done (tag "carSheet").
@@ -2180,7 +2183,18 @@ local function garage()
 	tableAt(86, y, -40, 8, 3, 3.4, OAK_D)
 	block("Vice", 83.5, y + 3.8, -40, 0.8, 0.8, 1.2, C.iron, "Metal")
 	for k = 0, 5 do
-		block("Tool", 84 + k * 0.8, y + 6.4, Gb.z0 + 0.3, 0.2, 1.6, 0.1, "#9aa0aa", "Metal", nil, { fine = true })
+		-- (Hammers and spanners by turns: a wooden handle under a head, or a steel shank with jaws.)
+		local tx = 83.6 + k * 0.96
+		if k % 2 == 0 then
+			block("Tool", tx, y + 6.2, Gb.z0 + 0.28, 0.16, 1.7, 0.12, "#5a3a22", "Wood", nil, { fine = true })
+			block("ToolHead", tx, y + 7.15, Gb.z0 + 0.3, 0.72, 0.3, 0.2, "#6f757d", "Metal", nil, { fine = true })
+		else
+			block("Tool", tx, y + 6.2, Gb.z0 + 0.27, 0.18, 1.7, 0.1, "#9aa0aa", "Metal", nil, { fine = true })
+			for _, e in { -1, 1 } do
+				block("ToolJaw", tx + e * 0.17, y + 7.2, Gb.z0 + 0.27, 0.14, 0.4, 0.12, "#9aa0aa", "Metal", nil, { fine = true })
+			end
+			block("ToolHead", tx, y + 6.98, Gb.z0 + 0.27, 0.48, 0.16, 0.12, "#9aa0aa", "Metal", nil, { fine = true })
+		end
 	end
 	block("Pegboard", 86, y + 6.4, Gb.z0 + 0.15, 7, 3, 0.1, "#8a6a4a", "Wood")
 	-- A fuel pump.

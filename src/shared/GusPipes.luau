@@ -680,7 +680,7 @@ local function duct(put: any)
 	put({ n = "Socket", s = "Cylinder", w = 0.3, h = 0.28, d = 0.28, rz = HALF_PI, c = "#2a2a2a", m = "Metal" }, 0, H - 1.55, 14.5)
 	put({ n = "Bulb", s = "Ball", w = 0.34, h = 0.42, d = 0.34, c = LAMP, m = "Neon", lamp = { colour = LAMP, range = 16, brightness = 0.8, flicker = true } }, 0, H - 1.9, 14.5)
 	put({ n = "Draft", s = "Block", w = W - 1, h = 3, d = L - 4, c = "#000000", t = 1, fx = "draft" }, 0, 2.5, l0)
-	put({ n = "Chalk", s = "Block", w = 0.05, h = 1.4, d = 3.6, c = "#000000", t = 1, text = "G. HOME", textFace = "Left", tc = "#d8d4c4", font = "hand" }, W / 2 - 0.03, 4.4, 4.5)
+	put({ n = "Chalk", s = "Block", w = 0.05, h = 1.4, d = 3.6, c = "#000000", t = 1, text = "G. HOME", textFace = "Left", tc = "#d8d4c4", font = "hand" }, W / 2 - 0.03, 4.4, 6.5)
 end
 
 -- The pump room (its own frame): the Water Works' old beam pump in the south-west corner (stone
