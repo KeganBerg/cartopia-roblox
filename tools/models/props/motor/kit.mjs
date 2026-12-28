@@ -101,6 +101,72 @@ export function loft(sections, l, g, { n = 30, k = 24, e = 3.2 } = {}) {
   return put(geo, l, 0, 0, 0, g)
 }
 
+// Half the width of a loft's body at x, at height y.
+const halfWidth = (sections, e, x, y) => {
+  let lo = 0, hi = 1
+  const up = sections[sections.length - 1][0] > sections[0][0]
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2
+    if (along(sections, m)[0] < x === up) lo = m
+    else hi = m
+  }
+  const [, w, y0, y1, taper] = along(sections, lo)
+  const yy = Math.max(-1, Math.min(1, (y - (y0 + y1) / 2) / ((y1 - y0) / 2)))
+  return w * (1 - Math.abs(yy) ** e) ** (1 / e) * (1 - (taper || 0) * Math.max(0, yy * 0.5 + 0.5))
+}
+// A skin lying on the top of a loft's body, all of it that stands above y, `out` clear of it: a roof in
+// another colour, its edge one level line all round.
+export const topSkin = (sections, e, y, out, l, g, n = 28, k = 20) => {
+  const at = (t) => along(sections, t)
+  const ts = Array.from({ length: 201 }, (_, i) => i / 200).filter((t) => at(t)[3] > y + 0.02)
+  const [t0, t1] = [ts[0], ts[ts.length - 1]]
+  const pos = [], idx = []
+  for (let i = 0; i <= n; i++) {
+    const [x, w, y0, y1, taper] = at(t0 + ((t1 - t0) * i) / n)
+    const cy = (y0 + y1) / 2, ry = (y1 - y0) / 2
+    const low = Math.asin(Math.min(1, (Math.max(0, y - cy) / ry) ** (e / 2)))
+    for (let j = 0; j <= k; j++) {
+      const a = low + ((Math.PI - 2 * low) * j) / k, c = Math.cos(a), s = Math.max(0, Math.sin(a))
+      const yy = s ** (2 / e), zz = Math.sign(c) * Math.abs(c) ** (2 / e)
+      pos.push(x, cy + yy * ry + out, zz * (w + out) * (1 - (taper || 0) * (yy * 0.5 + 0.5)) + Math.sign(c) * out)
+    }
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) {
+    const a = i * (k + 1) + j, b = a + k + 1
+    idx.push(a, b, a + 1, a + 1, b, b + 1)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  if (sections[sections.length - 1][0] < sections[0][0]) for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]
+  geo.setIndex(idx)
+  geo.computeVertexNormals()
+  return put(geo, l, 0, 0, 0, g)
+}
+// A slim bright strip along both sides of a loft's body, from x0 to x1, y0 to y1 high, lying on its skin.
+export const strip = (sections, e, [x0, x1], [y0, y1], r, l, g) => {
+  for (const q of [-1, 1]) {
+    const pts = []
+    for (let i = 0; i <= 14; i++) {
+      const x = x0 + ((x1 - x0) * i) / 14, y = y0 + ((y1 - y0) * i) / 14
+      pts.push([x, y, q * (halfWidth(sections, e, x, y) + r * 0.35)])
+    }
+    put(tube(pts, r, 28, 6), l, 0, 0, 0, g)
+    for (const p of [pts[0], pts[14]]) put(ball(r, 8), l, ...p, g)
+  }
+}
+
+// A door's cut down both sides of a loft's body at x, from y0 up to y1, following its skin.
+export const cut = (sections, e, x, [y0, y1], l, g) => {
+  for (const q of [-1, 1]) {
+    const pts = []
+    for (let i = 0; i <= 8; i++) {
+      const y = y0 + ((y1 - y0) * i) / 8
+      pts.push([x, y, q * halfWidth(sections, e, x, y)])
+    }
+    put(tube(pts, 0.045, 16, 5), l, 0, 0, 0, g)
+  }
+}
+
 // A wheel standing at x, out at z, R0 its radius, w its width. rolls: a group of its own, so it can turn.
 export function wheel(g, x, z, R0, w, o = {}) {
   const k = group(g, o.rolls ? `wheel${o.rolls}` : undefined)
@@ -121,9 +187,14 @@ export function wheel(g, x, z, R0, w, o = {}) {
   return k
 }
 
+// (A bowl, a round rim and a domed glass that meet at the rim: two balls let into each other meet in a
+// ragged line once they're simplified.)
 const lamp = (g, x, y, z, r, glass, rim) => {
-  put(ball(r, 20), rim || chrome(), x - r * 0.35, y, z, g).scale.x = 1.1
-  put(ball(r * 0.86, 20), glass, x + r * 0.28, y, z, g).scale.x = 0.62
+  const l = rim || chrome(), at = x + r * 0.15
+  const half = (rr) => new T.SphereGeometry(rr, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2)
+  put(half(r * 0.97), l, at, y, z, g, 0, 0, Math.PI / 2).scale.y = 1.3
+  put(half(r * 0.9), glass, at, y, z, g, 0, 0, -Math.PI / 2).scale.y = 0.68
+  put(new T.TorusGeometry(r * 0.92, r * 0.11, 10, 28), l, at, y, z, g, 0, Math.PI / 2)
 }
 // A car's headlamps, plain by day (its group "lamps") and, once it wakes, eyes ("eyes": a warm glow, a
 // dark pupil, a lid in the car's own paint) with a lid down over each to blink ("shut").
@@ -133,7 +204,7 @@ export function headlamps(g, x, y, z, r, paintColour, rim) {
     lamp(by, x, y, q * z, r, matte('#eaf1f4'), rim)
     const R = r * 1.1
     lamp(eyes, x, y, q * z, R, glow('#ffd98a'), rim)
-    put(ball(R * 0.42, 14), matte('#1a100a'), x + R * 0.74, y, q * z, eyes).scale.x = 0.4
+    put(ball(R * 0.42, 26), matte('#1a100a'), x + R * 0.74, y, q * z, eyes).scale.x = 0.4
     put(new T.SphereGeometry(R * 1.06, 20, 8, 0, Math.PI * 2, 0, 0.8), both(paint(paintColour)), x - R * 0.1, y, q * z, eyes, 0, 0, -0.55)
     put(ball(R * 0.98, 18), paint(paintColour), x + R * 0.1, y, q * z, shut)
   }

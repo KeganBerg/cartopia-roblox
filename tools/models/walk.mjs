@@ -175,10 +175,11 @@ function addWindows(parts, walls, frameLook, glassLook) {
       if (span[1] - span[0] < FACE_MIN) continue
       const plane = side > 0 ? w.box[k][1] : w.box[k][0]
       const rows = height >= 28 ? 2 : 1
-      const ys = rows === 2 ? [height * 0.3, height * 0.68] : [Math.min(height * 0.5, 8.5)]
+      let ys = rows === 2 ? [height * 0.3, height * 0.68] : [Math.min(height * 0.5, 8.5)]
       const base = Math.max(by[0], 0)
       // What lies against this face (within a stud and a half of it) or in front of it.
-      const taken = []
+      let taken = []
+      const against = []
       let covered = 0
       for (const o of others) {
         if (o === w.p) continue
@@ -189,10 +190,23 @@ function addWindows(parts, walls, frameLook, glassLook) {
         const y0 = Math.max(e[1][0], by[0]), y1 = Math.min(e[1][1], by[1])
         if (b <= a || y1 <= y0) continue
         covered += (b - a) * (y1 - y0)
-        // Anything at window height keeps the windows clear of it.
-        if (ys.some((y) => e[1][1] > base + y - WIN_H / 2 - 1 && e[1][0] < base + y + WIN_H / 2 + 1)) taken.push([a - 1, b + 1])
+        against.push({ a, b, y: e[1] })
       }
       if (covered > BARE * (span[1] - span[0]) * height) continue
+      // Anything at window height keeps the windows clear of it.
+      const inWay = (y) => against.filter((o) => o.y[1] > base + y - WIN_H / 2 - 1 && o.y[0] < base + y + WIN_H / 2 + 1).map((o) => [o.a - 1, o.b + 1])
+      taken = ys.flatMap(inWay)
+      // A band right across the wall at that height left it bare (the library's back): the windows go
+      // above and below it.
+      if (!freeSpans(span[0] + WIN_ROOM, span[1] - WIN_ROOM, taken).some(([a, b]) => b - a >= WIN_W)) {
+        const clear = []
+        for (let y = WIN_H / 2 + 2.5; y < height - WIN_H / 2 - 1.5; y += 0.5) {
+          if (clear.length && y - clear.at(-1) < WIN_H + 3) continue
+          if (freeSpans(span[0] + WIN_ROOM, span[1] - WIN_ROOM, inWay(y)).some(([a, b]) => b - a >= (span[1] - span[0]) / 2)) clear.push(y)
+        }
+        ys = clear.length > 2 ? [clear[0], clear[Math.floor(clear.length / 2)]] : clear
+        taken = ys.flatMap(inWay)
+      }
       let n = 0
       for (const [a, b] of freeSpans(span[0] + WIN_ROOM, span[1] - WIN_ROOM, taken)) {
         const fit = Math.min(WIN_MAX - n, Math.floor((b - a + WIN_ROOM) / (WIN_W + WIN_ROOM * 1.6)))
@@ -457,6 +471,135 @@ function dropBulbs(parts, looks, gone) {
   }
 }
 
+// Turned by `angle` about its own z.
+function rolled(p, angle) {
+  const [x, y, z, w] = p.slice(4, 8), s = Math.sin(angle / 2), c = Math.cos(angle / 2)
+  p.splice(4, 4, x * c + y * s, y * c - x * s, z * c + w * s, w * c - z * s)
+}
+
+// Small pieces many buildings share, found by what they are at any size (a merged block's are bigger).
+function mendSmall(parts, looks) {
+  const color = (p) => looks[p[11] - 1].color
+  const alike = (a, b, by = 0.05) => Math.abs(a - b) < by * Math.max(Math.abs(a), Math.abs(b), 0.2)
+  const shape = (p, x, y, z) => alike(p[9] / p[8], y / x) && alike(p[10] / p[8], z / x)
+  const added = []
+  for (const p of parts) {
+    if (looks[p[11] - 1].text) continue
+    const [across, up, front] = axesOf(p)
+    // A shop tower's balcony front hung over its slab, open at both ends: it reaches the slab, with a side at each end.
+    if (p[0] === 'b' && shape(p, 3.6, 1, 0.12)) {
+      const k = p[8] / 3.6
+      const slab = parts.find((q) => q[0] === 'b' && shape(q, 3.6, 0.3, 1.8) && alike(q[8], p[8]) && Math.hypot(q[1] - p[1], q[2] - p[2], q[3] - p[3]) < 1.5 * k)
+      if (!slab) continue
+      const low = slab[2] + slab[9] / 2 - 0.02
+      const top = p[2] + p[9] / 2
+      ;[p[2], p[9]] = [(low + top) / 2, top - low]
+      const deep = slab[10] - p[10]
+      for (const s of [-1, 1]) {
+        const at = [0, 1, 2].map((j) => p[1 + j] + across[j] * s * (p[8] - p[10]) / 2 - front[j] * (deep + p[10]) / 2)
+        added.push(['b', ...at, ...p.slice(4, 8), p[10], p[9], deep, p[11]])
+      }
+      continue
+    }
+    // A bench's back floated over its seat.
+    if (p[0] === 'b' && p[9] > p[10] * 3 && p[8] > p[9] * 3 && p[8] > 3 && p[8] < 10 && p[9] < 2.6 && p[2] < 9) {
+      const seat = parts.find((q) => q !== p && q[0] === 'b' && q[11] === p[11] && alike(q[8], p[8]) && q[9] < q[10] / 2 && q[2] < p[2] && Math.hypot(q[1] - p[1], q[3] - p[3]) < 0.8 * p[9] + 0.5 && p[2] - q[2] < 1.6 * p[9])
+      const gap = seat && p[2] - p[9] / 2 - (seat[2] - seat[9] / 2)
+      if (seat && up[1] > 0.99 && gap > 0) [p[2], p[9]] = [p[2] - gap / 2, p[9] + gap]
+      continue
+    }
+    // The sky bridge's struts leaned the wrong way, their feet in mid-air: from the towers up to it.
+    if (p[0] === 'b' && color(p) === '#263238' && shape(p, 0.5, 5, 0.5) && Math.abs(up[1] - Math.cos(0.7)) < 0.01) {
+      rolled(p, across[1] > 0 ? -1.4 : 1.4)
+      p[2] += 0.3 * (p[9] / 5)
+      continue
+    }
+    // A street planter's tree in winter was a bare pole: a few branches.
+    if (p[0] !== 'b' && color(p) === '#5d4037' && up[1] > 0.99 && shape(p, 0.52, 5, 0.6)) {
+      const k = p[9]
+      ;[[0.74, 0.55, 0.36], [0.86, -0.6, 0.32], [0.64, -0.5, 0.26], [0.98, 0.18, 0.24]].forEach(([at, lean, long], i) => {
+        const turn = i * 1.3
+        const dir = [Math.sin(lean) * Math.cos(turn), Math.cos(lean), Math.sin(lean) * Math.sin(turn)]
+        // (From straight up to dir: about the level axis square to it.)
+        const s = Math.sin(lean / 2)
+        const q = [Math.sin(turn) * s, 0, -Math.cos(turn) * s, Math.cos(lean / 2)]
+        const base = [p[1], p[2] - k / 2 + k * at, p[3]]
+        const twig = [...p]
+        for (let j = 0; j < 3; j++) twig[1 + j] = base[j] + dir[j] * (k * long) / 2
+        twig.splice(4, 4, ...q)
+        twig.splice(8, 3, p[8] * 0.6, k * long, p[10] * 0.6)
+        added.push(twig)
+      })
+    }
+  }
+  parts.push(...added)
+}
+
+// Where someone in the street looks up from: how far before the roof's edge, how high, and how much
+// further off a tall building is seen from.
+const LOOK_FROM = { far: 34, high: 5, tall: 1.3 }
+// The letters' share of a sign's height, and the most a sign is raised (one
+// that needs more stands behind something else).
+const LETTERS = 0.74
+const MOST_RAISED = 4.2
+// (TownView lifts a roof's thin top layer about this much off the block under it.)
+const LAYER = 0.45
+
+// A sign standing on a roof, whose words the roof's own edge cut off from the street below: raised
+// clear of it, frame, posts and all.
+function liftRoofSigns(parts, looks) {
+  const textOf = (p) => looks[p[11] - 1].text?.text
+  const level = (p) => Math.abs(p[4]) < EPS && Math.abs(p[6]) < EPS
+  const moved = new Set()
+  for (const t of parts.filter((p) => p[0] === 'b' && textOf(p) && level(p) && p[9] > 2 && p[8] > p[9] * 1.5 && p[2] > 8)) {
+    if (moved.has(t)) continue
+    const frame = axesOf(t)
+    const box = extent(t, frame)
+    const [u, v, f] = box
+    // The edge in front of it: whatever tops out near the words' foot, across a good part of them.
+    let need = 0
+    const foot = t[2] - (t[9] * LETTERS) / 2
+    for (const p of parts) {
+      if (p === t || p[0] !== 'b' || looks[p[11] - 1].transparency > 0.5) continue
+      const e = extent(p, frame)
+      const out = e[2][1] - f[1]
+      const wide = Math.min(e[0][1], u[1]) - Math.max(e[0][0], u[0])
+      if (out < 0.3 || out > 14 || wide < (u[1] - u[0]) * 0.6 || e[1][1] > t[2] || e[1][1] < v[0] - 9) continue
+      const top = e[1][1] + (e[1][1] - e[1][0] < 0.1 ? LAYER : 0)
+      need = Math.max(need, top + ((top - LOOK_FROM.high) * out) / Math.max(LOOK_FROM.far, top * LOOK_FROM.tall) - foot)
+    }
+    if (need < 0.25 || need > MOST_RAISED) continue
+    const by = need + 0.3
+    // What goes up with it: its board, frame and lamps, and the posts under it, which only grow.
+    const group = [], posts = []
+    let wall = false
+    for (const p of parts) {
+      const e = extent(p, frame)
+      const beside = e[0][0] > u[0] - 1 && e[0][1] < u[1] + 1 && e[2][1] < f[1] + 0.6 && e[2][0] > f[0] - 2.4
+      if (beside && level(p) && p[9] > 3 * Math.max(p[8], p[10]) && e[1][1] > v[0] && e[1][1] < v[1] + 1 && p[2] < t[2]) posts.push(p)
+      else if (beside && e[1][0] > v[0] - 1 && e[1][1] < v[1] + 1.2) group.push(p)
+      // (On a wall, not a roof: it stays.)
+      else if (p !== t && e[0][0] < u[0] && e[0][1] > u[1] && e[1][0] < t[2] - t[9] * 0.2 && e[1][1] > t[2] + t[9] * 0.2 && e[2][1] > f[0] - 1.6 && e[2][1] <= f[1]) wall = true
+    }
+    if (wall) continue
+    for (const p of group) {
+      p[2] += by
+      moved.add(p)
+    }
+    for (const p of posts) [p[2], p[9]] = [p[2] + by / 2, p[9] + by]
+    if (process.env.WALK_LOG) console.log(`sign ${textOf(t)} up ${by.toFixed(1)}, ${posts.length} posts`)
+    // Nothing under it: two posts of its frame's colour.
+    if (!posts.length) {
+      const board = group.find((p) => p !== t && p[8] >= t[8]) ?? t
+      const frameLook = board[11]
+      for (const s of [-0.36, 0.36]) {
+        const at = [0, 1, 2].map((k) => t[1 + k] + frame[0][k] * s * t[8] - frame[2][k] * 0.5)
+        parts.push(['b', at[0], v[0] + by / 2 - 0.2, at[2], ...t.slice(4, 8), 0.45, by + 1, 0.45, frameLook])
+      }
+    }
+  }
+}
+
 // Single flaws in the web's own models, seen up close in Studio (2026-12-28). `look(colour, text)`
 // gives a flat look's id. Pieces are found by what they are, so a model the web redraws is left alone.
 export function mendBuilding(model, parts, looks, look) {
@@ -466,6 +609,8 @@ export function mendBuilding(model, parts, looks, look) {
   const reads = (p, text) => lookOf(p).text?.text === text
   const reword = (p, words, bg, fg) => { p[11] = look(bg, { ...lookOf(p).text, text: words, bg, fg }) }
   const id = model.id.split('@')[0]
+  mendSmall(parts, looks)
+  liftRoofSigns(parts, looks)
 
   // The shopfront said MOTEL under a tower that says HOTEL.
   if (id === 'motel' && parts.some((p) => reads(p, 'HOTEL'))) {
@@ -522,6 +667,32 @@ export function mendBuilding(model, parts, looks, look) {
   // the roof's other end instead.
   if (id === 'villa' && parts.some((p) => sized(p, 6.6, 0.6, 6.6) && near(p[1], -14.5))) {
     for (const p of parts) if (near(p[1], -12) && near(p[3], -15.5) && p[8] <= 3.05) p[1] = -1
+  }
+  // Its bunting hung across the name: the string goes up over it, on taller poles.
+  if (id === 'tacos' && parts.some((p) => reads(p, 'TAQUERIA'))) {
+    const up = 4.2
+    for (const p of parts) {
+      if (near(p[3], 8.8) && p[2] > 10) p[2] += up
+      else if (near(p[3], 8.8) && near(p[9], 12)) [p[2], p[9]] = [p[2] + up / 2, p[9] + up]
+    }
+  }
+  // The back windows ran the whole height of the house in one strip: one to a floor.
+  if (id === 'townhouse') {
+    for (const p of parts.filter((q) => sized(q, 4.4, 20, q[10]) && q[10] < 0.4)) {
+      const [y, at] = [p[2], [-8.4, -2.9, 2.6, 8.1]]
+      p[2] = y + at[0]
+      p[9] = 3.4
+      for (const dy of at.slice(1)) parts.push([...p.slice(0, 2), y + dy, ...p.slice(3)])
+    }
+  }
+  // The control tower's radar hung in the air over the roof: it stands on a mast.
+  if (id === 'helipad') {
+    const bar = parts.find((p) => sized(p, 2.4, 0.5, 0.3) && lookOf(p).color === '#cfd8dc')
+    if (bar) parts.push(['b', bar[1], bar[2] - 0.5, bar[3], 0, 0, 0, 1, 0.3, 0.9, 0.3, bar[11]])
+  }
+  // The string lights' poles grew out of the bushes.
+  if (id === 'bungalow' && parts.some((p) => near(p[9], 9.7) && near(p[3], 9.22))) {
+    for (const p of parts) if (near(p[8], 1.53) && near(Math.abs(p[1]), 3) && near(p[3], 8.6)) p[1] = Math.sign(p[1]) * 4.6
   }
   if (id === 'dogpark') {
     for (const p of parts) {

@@ -779,6 +779,13 @@ export function convert(data) {
       if (process.env.WALK_LOG && (r.moved || r.windows || r.signs)) console.log(`${name}: ${r.moved} moved, ${r.windows} windows, ${r.signs} signs`)
     } else if (model.id.startsWith('landmark:')) {
       stats.settled += settleFaces(parts, looks)
+    } else if (model.kind === 'race') {
+      // The finish line and the flag waved over it are chequers too: they were a plain white strip and
+      // a grey board.
+      const chequered = model.pieces.flatMap((piece, i) => (piece.look.tex === 'checkerTex' ? partsOf[i].map((k) => parts[k - 1]) : []))
+      const white = lookId({ c: '#fafafa', o: 1 }, false, true)
+      for (const p of chequered) p.splice(0, p.length, 'b', ...p.slice(1, 11), white)
+      if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
     }
     out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id, model.bare) : parts
   }

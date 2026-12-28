@@ -64,6 +64,7 @@ function Lights.build(given: any)
 	MotorKit.paint(set.tags.chain, nil, 1)
 	for i, s in Halls.SCULPTURES do
 		local p = MotorKit.prompt(set, `Turn{i}`, s.a + 4, 3.4, s.l, "Turn", "Shadow piece", 9.5)
+		p.UIOffset = Vector2.new(0, 90) -- (over their head, not on them: it counts upward)
 		p.Enabled = false
 		p.Triggered:Connect(function()
 			turn(i)

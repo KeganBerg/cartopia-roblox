@@ -43,6 +43,9 @@ const VEHICLES = [
   { box: [0.72, 0.5, 1.2], pieces: 12, y: 0.42, z: 0, fit: [0.8, 1.35], cars: ['fireline'], keep: true },
   // (Set back a little: its nose stays where the box's was, on the lot the city keeps for it.)
   { box: [0.6, 0.42, 0.95], pieces: 6, y: 0.34, z: 0.11, fit: [0.72, 1.2], cars: ['fireline'], keep: true },
+  // The vet's and the post office's vans, and the bus depot's buses: the city's own.
+  { box: [0.38, 0.36, 0.6], pieces: 11, y: 0.26, z: -0.09, fit: [0.42, 0.86], cars: ['svc:boxtruck'], trim: { '#ef6c00': { vet: '#43a047', postoffice: '#1565c0' } } },
+  { box: [0.44, 0.24, 1.3], pieces: 12, y: 0.2, z: 0, fit: [0.5, 1.36], cars: ['svc:bus'], trim: { '#fbc02d': { busdepot: '#fafafa' } } },
 ]
 // The tuner's round tower has cars on its topmost floor, right under the roof, which they stuck
 // up through: that floor stands empty.
@@ -84,7 +87,7 @@ const UNDER = 0.8
 // the web's (nose to +z): { size, subs: [{ tone, look, geo }] }. tone: how much of the paint's
 // colour it wears (null: a colour of its own); geo: its place among the shapes.
 function parkedCar(data, id, trianglesOf, mul) {
-  const tris = id === 'fireline' || id === 'schoolbus' ? BIG_TRIS : CAR_TRIS
+  const tris = id === 'fireline' || id === 'schoolbus' || id.startsWith('svc:') ? BIG_TRIS : CAR_TRIS
   const model = data.models.find((m) => m.kind === 'car' && m.id === id)
   if (!model) throw new Error(`parked: no car ${id} in the export`)
   const groups = new Map()
@@ -250,6 +253,9 @@ function markCars(model, data, n) {
 const FITTED = {
   police: { s: 0.84, move: [0, 0, -0.03] },
   villa: { from: 7, s: 0.8, move: [0, 0, 0] },
+  // (The dyno's nose hung over the pavement; the drive-in's stood in each other.)
+  dynolab: { s: 0.86, move: [0, 0, -0.05] },
+  cinema: { s: 0.82, move: [-0.06, 0, 0] },
 }
 
 // Single pieces the web draws that didn't come over well, seen up close in Studio (2026-12-28).
@@ -309,7 +315,12 @@ export function parkCars(data, trianglesOf, mul) {
         for (let k = 0; k < 3; k++) m[12 + k] = e[12 + k] - e[4 + k] * (v.y + (spot?.down ?? 0) * tall) - e[8 + k] * (v.z - (spot?.out ?? 0) * deep - (spot?.past ?? 0))
         if (spot?.along) for (let k = 0; k < 3; k++) [m[k], m[8 + k]] = [-m[8 + k], m[k]]
         parked++
-        for (const sub of car.subs) out.push({ g: sub.geo, m, look: sub.tone && !v.keep ? { ...sub.look, c: shade(piece.look.c, sub.tone) } : sub.look, vehicle: parked })
+        const lookFor = (sub) => {
+          if (sub.tone && !v.keep) return { ...sub.look, c: shade(piece.look.c, sub.tone) }
+          const c = v.trim?.[sub.look.c]?.[model.id]
+          return c ? { ...sub.look, c } : sub.look
+        }
+        for (const sub of car.subs) out.push({ g: sub.geo, m, look: lookFor(sub), vehicle: parked })
         continue
       }
       const size = sheets && !piece.look.text && boxOf(geo)
