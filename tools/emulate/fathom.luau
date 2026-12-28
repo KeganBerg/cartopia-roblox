@@ -131,7 +131,10 @@ if along then
 	end
 	all(E.frame(3, true), frame(E.OUT))
 	all(E.mouth(), frame(E.LENGTH))
-	if process.env.WAVE then all(E.surge(), frame(along - tonumber(process.env.WAVE))) end
+	if process.env.WAVE then
+		all(E.surge(), frame(along - tonumber(process.env.WAVE)))
+		all(E.wash(), frame(along - tonumber(process.env.WASH or process.env.WAVE)))
+	end
 end
 -- EXIT=1: where it comes up on Mango Key, in its own frame (EXIT=open: its shutter up).
 if process.env.EXIT then
