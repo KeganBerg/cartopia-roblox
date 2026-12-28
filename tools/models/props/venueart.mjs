@@ -313,7 +313,7 @@ function docks(sc, c) {
   {
     const prof = [[54.4, GROUND], [54.4, 1.5], [54.8, 1.9], [58.2, 1.9], [58.6, 1.5], [58.6, -3]]
     land(sc, -1, prof.map((p) => p[0]).map((x, i) => x + i * 1e-4), z0 - 100, top, 50, (x) => prof[Math.round((-x * 1e4) % 100)]?.[1] ?? prof.reduce((a, p) => (Math.abs(p[0] + x) < Math.abs(a[0] + x) ? p : a))[1], 'Concrete|#c9cfd2', 30)
-    sc.sheet([z0 - 100, top].map((z) => [[-51.6, GROUND + 0.09, z], [-50.7, GROUND + 0.09, z]]), SP + '#e8b52a')
+    sc.sheet(Array.from({ length: Math.ceil((top - z0 + 100) / 100) + 1 }, (_, i) => Math.min(top, z0 - 100 + i * 100)).map((z) => [[-51.6, GROUND + 0.09, z], [-50.7, GROUND + 0.09, z]]), SP + '#e8b52a')
   }
   even(z0, far, 40, (z) => {
     const i = 'Metal|#2f373d'
