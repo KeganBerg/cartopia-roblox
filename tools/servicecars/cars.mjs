@@ -74,4 +74,11 @@ export const SERVICE_CARS = [
     wheels: { rim: 'steel', rimColor: '#c9b48a', seat: '#3e2723' },
     shape: { len: 1.8, wid: 0.8, body: 0.3, lift: 0.16, cabinLen: 0.4, cabinH: 0.3, cabinZ: 0.1, taper: 1, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
   },
+  // Old Number One, the Velora Motor Museum's 1934 fire engine (geo/museum.ts): lent for the Ring Gallery's
+  // chase after dark (server/MotorNight).
+  {
+    id: 'fire34', body: 'svcfire34', geo: 'fire34Geo', file: 'museum', paint: '#b3202a', stripe: '#d39b55',
+    wheels: { rim: 'wire', rimColor: '#d39b55', band: true, seat: '#4a2418' },
+    shape: { len: 1.72, wid: 0.78, body: 0.3, lift: 0.16, cabinLen: 0.4, cabinH: 0.3, cabinZ: 0.1, taper: 1, hood: 0, wheel: 0.165, drop: 0, nose: 0.02, open: true },
+  },
 ]
