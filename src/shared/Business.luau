@@ -21,7 +21,7 @@ local Business = {}
 
 Business.STORE = "Business_v1"
 
--- ---- The ladder (Kegan's table, 2026-12-25) --------------------------------------------------------
+-- ---- The ladder (Kegan's table, 2026-12-25; the last four's pay raised 2026-12-28) --------------------------------------------------------
 -- level: the player level it unlocks at. price: coins (gems: the other way to pay, the Dealership).
 -- pay / xp: per order, before upgrades and the tip. hourly: coins an hour at a steady pace with no
 -- upgrades (customers come one every 3600 * pay / hourly seconds). stock: orders a full load makes
@@ -109,9 +109,9 @@ Business.KINDS = {
 		short = "WASH",
 		level = 10,
 		price = 150000,
-		pay = 500,
+		pay = 650,
 		xp = 60,
-		hourly = 15000,
+		hourly = 19500,
 		stock = 20,
 		open = true,
 		place = "row",
@@ -131,9 +131,9 @@ Business.KINDS = {
 		short = "DINER",
 		level = 15,
 		price = 350000,
-		pay = 200,
+		pay = 310,
 		xp = 25,
-		hourly = 18000,
+		hourly = 27900,
 		stock = 40,
 		open = true,
 		place = "shop",
@@ -155,9 +155,9 @@ Business.KINDS = {
 		short = "GARAGE",
 		level = 22,
 		price = 800000,
-		pay = 1100,
+		pay = 1900,
 		xp = 140,
-		hourly = 22000,
+		hourly = 38000,
 		stock = 20,
 		open = true,
 		place = "row",
@@ -184,9 +184,9 @@ Business.KINDS = {
 		level = 30,
 		price = 1500000,
 		gems = 6000,
-		pay = 4400,
+		pay = 8400,
 		xp = 550,
-		hourly = 26000,
+		hourly = 49600,
 		stock = 20,
 		open = true,
 		place = "row",

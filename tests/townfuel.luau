@@ -64,6 +64,25 @@ return function(test)
 		assert(data.fuelPerMin(5) == 1 and data.baseFuelCap(1) == 17, "web numbers back")
 	end)
 
+	test("townfuel: a bigger town refills faster, three of a kind at most", function()
+		assert(TownFuel.shopBonus(9) == 0 and TownFuel.shopsToGo(9) == 1 and TownFuel.shopsToGo(0) == 10, "nothing before 10 shops")
+		assert(math.abs(TownFuel.shopBonus(30) - 0.5) < 1e-9 and TownFuel.shopsToGo(30) == 5, "30 shops: +0.5")
+		assert(TownFuel.shopBonus(55) == 1 and TownFuel.shopBonus(200) == 1 and TownFuel.shopsToGo(55) == nil, "+1 at most, from 55")
+		TownFuel.apply(data, store)
+		local list = {}
+		for k = 1, 60 do
+			table.insert(list, { uid = `p{k}`, def = "pizza" })
+			table.insert(list, { uid = `h{k}`, def = "house" })
+		end
+		assert(TownFuel.shops({ buildings = list }) == 3, "sixty pizza shops count as three, homes not at all")
+		for _, id in { "donut", "burger", "coffee", "tacos", "diner", "tires", "motel" } do
+			table.insert(list, { uid = id, def = id })
+		end
+		local s = { level = 20, buildings = list }
+		assert(TownFuel.shops(s) == 10 and math.abs(TownFuel.perMin(s) - 2.1) < 1e-9, `ten shops at level 20: 2.1, got {TownFuel.perMin(s)}`)
+		TownFuel._undo(saved)
+	end)
+
 	test("townfuel: a neighbour's full tank doesn't stop yours refilling", function()
 		local towns = Towns.new(store, function()
 			return now

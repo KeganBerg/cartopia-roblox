@@ -1174,6 +1174,15 @@ local function needSources(ctx: any, need: any): (string, { Source })
 			{ icon = "⏱️", title = `Wait for a refill, {TownFuel.rateText(TownFuel.perMin(s))}⛽/min`, detail = if nextIn == nil then "Your tank is full." else `Next one in {Ui.clock(nextIn)}.` },
 			{ icon = "⛽", title = "Build a Gas Station", detail = `Each one adds +10 to your max fuel, and upgrading your best one refills fuel faster. You have {owned("gas")}.`, action = build("gas") },
 		}
+		local shops = TownFuel.shops(s)
+		local toGo = TownFuel.shopsToGo(shops)
+		local extra = TownFuel.rateText(TownFuel.shopBonus(shops))
+		table.insert(sources, {
+			icon = "🏪",
+			title = `More shops, now +{extra}⛽/min`,
+			detail = if toGo then `Build {toGo} more for +{TownFuel.SHOPS_STEP}. Up to {TownFuel.SHOPS_SAME} of the same shop count.` else "Your town is big enough for the most.",
+			action = if toGo then { label = "Shop", run = function() ctx.open("shop") end } else nil,
+		})
 		if owned("house") > 0 then
 			table.insert(sources, { icon = "🏡", title = "Upgrade your homes", detail = "Every home level adds +1 to your max fuel. Find them under Upgrades in the Shop.", action = { label = "Upgrades", run = function() ctx.open("shop", "upgrades") end } })
 		end
