@@ -409,7 +409,7 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 		end
 		if not named then
 			left -= 1
-			lineOf(model, "NeonRing", Vector3.new(p.Size.X, 0.25, 0.35), p.CFrame * CFrame.new(0, p.Size.Y / 2, 0), b)
+			lineOf(model, "NeonRing", Vector3.new(p.Size.X, 0.25, p.Size.Z + 0.1), p.CFrame * CFrame.new(0, p.Size.Y / 2, 0), b)
 		end
 	end
 	-- (The biggest signs get the frames.)
