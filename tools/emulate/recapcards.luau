@@ -1,7 +1,8 @@
 --!nocheck
 -- The season recap card (client/Popups/Recap) on a laptop and a phone on its side, and the order
 -- things come up in on joining: the recap and other cards wait while Daily Rewards is open, and the
--- Daily Spin waits for the cards. Fails if one comes up over another.
+-- Daily Spin waits for the cards; and the Flashing lights warning, which stays away from a race, its
+-- countdown and its result card. Fails if one comes up over another.
 --   lune run tools/emulate/recapcards.luau build/place.rbxl
 --   node tools/emulate/render.mjs <web> build/recapcards.json out.png build/recapcards-recap-<laptop|phone>-gui.json
 --   (SIZE=844x390 for the phone)
@@ -189,4 +190,34 @@ end)
 assert(Kit.showing() == nil, "the recap didn't close")
 settle()
 assert(opened[3] == "daily", "the Daily Spin never came after the cards")
+
+-- ── The Flashing lights warning and races ───────────────────────────────────────────────────────
+local FlashWarning = emu.require(client.Popups.FlashWarning)
+local RaceLock = emu.require(client.RaceLock)
+local function warning()
+	return root:FindFirstChild("FlashWarning") ~= nil
+end
+local function look()
+	settle()
+	Kit.pump()
+	settle()
+	return warning()
+end
+closeMenu(root:FindFirstChild("Panel")) -- (the spin)
+Prefs.set({ flashHide = false })
+-- A lap race already on as the settings come in: it waits, then for the result card.
+Kit.lap = true
+FlashWarning.start(ctx)
+assert(not look(), "the warning came up over a lap race")
+Kit.lap = false
+local result = Ui.new("Frame", { Name = "TrialResult", Parent = root })
+assert(not look(), "the warning came up over a result card")
+result:Destroy()
+assert(look(), "the warning never came after the race")
+-- A street race that starts under it: it goes away, and is back after.
+RaceLock.set("trial", function() end)
+assert(not look(), "the warning stayed up over a race that began")
+assert(not look(), "the warning came back during the race")
+RaceLock.set("trial", nil)
+assert(look(), "the warning never came back after the race")
 print("recapcards: one at a time")
