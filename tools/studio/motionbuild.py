@@ -31,6 +31,11 @@ if seats:
     c = root / "src/shared/Models/Catalog.luau"
     c.write_text(block.sub(lambda _: found, c.read_text(encoding="utf-8"), count=1), encoding="utf-8")
     print("motionbuild:", found.count("hip ="), "seats")
+# (Any car may be sat in, not only what a parked town car can be.)
+g = root / "src/server/GetIn.luau"
+t = g.read_text(encoding="utf-8")
+assert "if not everyday(spec.model) then" in t
+g.write_text(t.replace("if not everyday(spec.model) then", "if false then"), encoding="utf-8")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaMotionCheck"

@@ -5,10 +5,13 @@
 
 // How far out a well reaches, of its tyre's radius (behind the rubber, past the rim).
 const REACH = 0.84
+// And its half below the axle (it goes up and down with the body, so it stops shorter).
+const BELOW = 0.72
 // And how close round the tyre a lip or a flare over it comes.
 const HUG = 1.01
 const PAINTED = 0.2 // a well's darker than this (its brightest channel, of 1)
 
+const round = (v) => Math.round(v * 1e5) / 1e5
 const apply = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]
 const bright = (c) => { const n = parseInt(String(c ?? '#ffffff').slice(1), 16); return Math.max(n >> 16, (n >> 8) & 255, n & 255) / 255 }
 
@@ -105,6 +108,7 @@ export function tuckWells(data, report) {
       const used = new Set(idx)
       const at = (i) => apply(piece.m, g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2])
       let pos = null, back = null
+      const under = [] // the wells' points, by number, with the axle they're round
       for (const list of bits(g.pos, idx)) {
         if (!used.has(list[0]) || list.length < 6) continue
         const pts = list.map(at), hit = wellAt(pts, ends)
@@ -113,14 +117,36 @@ export function tuckWells(data, report) {
         pos ??= [...g.pos]
         back ??= invert(piece.m)
         list.forEach((i, j) => {
-          const p = back(pts[j][0], y + (pts[j][1] - y) * k, z + (pts[j][2] - z) * k)
-          for (let c = 0; c < 3; c++) pos[i * 3 + c] = Math.round(p[c] * 1e5) / 1e5
+          const p = [pts[j][0], y + (pts[j][1] - y) * k, z + (pts[j][2] - z) * k]
+          back(...p).forEach((v, c) => { pos[i * 3 + c] = round(v) })
+          if (hit.well) under[i] = [p, hit.end]
         })
         if (hit.well) wells++
         else lips++
       }
+      if (!pos) return
+      // The well goes on round under the axle, so it's dark behind the spokes all the way (it was half a
+      // disc, with the paint of the sill showing through the bottom of the wheel).
+      const nrm = [...g.nrm], uv = g.uv ? [...g.uv] : null, all = [...idx], now = new Map()
+      for (let t = 0; t + 2 < idx.length; t += 3) {
+        if (!under[idx[t]]) continue
+        const tri = [idx[t], idx[t + 1], idx[t + 2]].map((i) => {
+          if (!now.has(i)) {
+            const [p, { y, z }] = under[i], k = -BELOW / REACH
+            now.set(i, pos.length / 3)
+            pos.push(...back(p[0], y + Math.max(p[1] - y, 0) * k, z - (p[2] - z) * k).map(round))
+            nrm.push(g.nrm[i * 3], g.nrm[i * 3 + 1], g.nrm[i * 3 + 2])
+            uv?.push(g.uv[i * 2], g.uv[i * 2 + 1])
+          }
+          return now.get(i)
+        })
+        all.push(tri[0], tri[2], tri[1])
+      }
       // (Shapes are shared between cars: this one gets its own.)
-      if (pos) { data.geos.push({ ...g, pos }); piece.g = data.geos.length - 1 }
+      const { groups, ...own } = g
+      data.geos.push({ ...own, pos, nrm, ...(uv ? { uv } : {}), idx: all })
+      piece.g = data.geos.length - 1
+      delete piece.group
     })
     report?.(model.id, { ends: ends.length, wells, lips })
   }

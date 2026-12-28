@@ -5,7 +5,7 @@
 --          "car"     drives a hilly road by itself (away, slalom, brakes), filmed from the side
 --          "driver"  the same drive in an open car, filmed close on its driver
 --          "snow"    Snowcrest: two skaters on the rink, then a skier and a snowboarder (10 s each)
---          "seats"   in the driver's seat of five kinds of car, from the front and the side (8 s each), then out
+--          "seats"   in the driver's seat of six kinds of car, from the front and the side (8 s each), then out
 --          "stop"    ends whatever's running
 -- MoAt says what's on screen just now. Everything it prints starts with MO.
 if not game:GetService("RunService"):IsStudio() then
@@ -21,6 +21,7 @@ local TownLife = require(Client:WaitForChild("TownLife"))
 local TownCamera = require(Client:WaitForChild("TownCamera"))
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Landscape = require(Shared:WaitForChild("Landscape"))
+local d = CityStreets.MERIDIAN
 local put = RS:WaitForChild("MoPut")
 require(RS:WaitForChild("MotionSeats"))(require(Shared:WaitForChild("Models"):WaitForChild("Catalog")).CABINS)
 
@@ -111,10 +112,11 @@ end
 
 local ROAD, FROM = 1, 2270 -- (the steepest bit of the ring road through the pass)
 local function car(model, close)
-	local road = Landscape.ROADS[ROAD]
-	local a, b = road[FROM], road[FROM + 3]
-	local _, y = Landscape.road(a[1], a[2])
-	print("MO put", put:InvokeServer(CFrame.lookAt(Vector3.new(a[1], y + 4, a[2]), Vector3.new(b[1], y + 4, b[2])), true, model))
+	-- (Velora's highway: wide, straight and flat, so it's still on the road after its bends.)
+	local near = if math.abs(d.zs[1] - d.highway) < math.abs(d.zs[#d.zs] - d.highway) then d.zs[1] else d.zs[#d.zs]
+	local ax, az = CityStreets.toWorld(d, 0, d.highway + (near - d.highway) * 0.1)
+	local bx, bz = CityStreets.toWorld(d, 0, near)
+	print("MO put", put:InvokeServer(CFrame.lookAt(Vector3.new(ax, d.y + 4, az), Vector3.new(bx, d.y + 4, bz)), true, model))
 	task.wait(10)
 	local controls = TownCamera.controls()
 	local usual = controls.GetMoveVector
@@ -162,17 +164,48 @@ local function car(model, close)
 	print(if close then "MOEND driver" else "MOEND car")
 end
 
+-- How far the drawn driver sits from their place in the car (studs), and their head's top under its roof.
+local function seated(id)
+	local cab = require(Shared.Models.Catalog).CABINS[id]
+	local Pose = require(Shared:WaitForChild("DriverPose"))
+	local shown = workspace:FindFirstChild("DrivenCar")
+	local driver = shown and shown:FindFirstChild("Driver")
+	local root = player.Character.HumanoidRootPart
+	local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+	if not (cab and driver) then
+		print("MO sits", id, "nobody drawn")
+		return
+	end
+	local real = player.Character.Car
+	local k = real:GetScale()
+	local at = root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0) * CFrame.Angles(0, math.pi, 0)
+	for name, who in { drawn = driver, server = real:FindFirstChild("Driver") } do
+		local want = Pose.pose(Pose.measure(who), cab, k, who:GetAttribute("Lean")).LowerTorso
+		local is = at:ToObjectSpace(who.LowerTorso.CFrame)
+		local top = -math.huge
+		for _, v in who:GetDescendants() do
+			if v:IsA("BasePart") then
+				local cf = at:ToObjectSpace(v.CFrame)
+				local h = (math.abs(cf.RightVector.Y) * v.Size.X + math.abs(cf.UpVector.Y) * v.Size.Y + math.abs(cf.LookVector.Y) * v.Size.Z) / 2
+				top = math.max(top, cf.Y + h)
+			end
+		end
+		print(string.format("MO sits %s (%s): %.2f studs off their seat, %.2f under the roof", id, name, (is.Position - want.Position).Magnitude, (cab.hip.Y + cab.roof) * k - top))
+	end
+end
+
 local function seats()
 	local road = Landscape.ROADS[ROAD]
 	local a, b = road[FROM], road[FROM + 3]
 	local _, y = Landscape.road(a[1], a[2])
 	local at = CFrame.lookAt(Vector3.new(a[1], y + 4, a[2]), Vector3.new(b[1], y + 4, b[2]))
-	for _, id in { "civic", "miata", "lambo", "cw_van_n", "kingsway" } do
+	for _, id in { "stallion", "civic", "miata", "lambo", "cw_van_n", "kingsway" } do
 		print("MO put", put:InvokeServer(at, true, id))
 		task.wait(5)
 		local car = player.Character:FindFirstChild("Car")
 		local driver = car and car:FindFirstChild("Driver")
 		print(string.format("MO seat %s: car %s, driver %s, %d parts", id, tostring(car and car:GetAttribute("Model")), tostring(driver ~= nil), if driver then #driver:GetDescendants() else 0))
+		seated(id)
 		local root = player.Character.HumanoidRootPart
 		for _, from in { { " front", Vector3.new(-3, 4, -11) }, { " side", Vector3.new(-9, 3.5, -1) } } do
 			player:SetAttribute("MoAt", id .. from[1])
