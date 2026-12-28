@@ -507,7 +507,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		local box = Ui.new("Frame", { Name = "Places", Position = UDim2.fromOffset(24, y), Size = UDim2.new(1, -48, 0, 8 + #list * 26), BackgroundColor3 = Ui.WHITE, Parent = f }, { Ui.corner(12), Ui.stroke(2, Ui.EDGE) })
 		for i, row in list do
 			local ry = 4 + (i - 1) * 26
-			local bg = Ui.new("Frame", { Name = `Place{i}`, Position = UDim2.fromOffset(4, ry), Size = UDim2.new(1, -8, 0, 26), BackgroundColor3 = Color3.fromHex("#fff3e0"), BackgroundTransparency = if row.me then 0 else 1, Parent = box }, { Ui.corner(8) })
+			local bg = Ui.new("Frame", { Name = `Place{i}`, Position = UDim2.fromOffset(4, ry), Size = UDim2.new(1, -8, 0, 26), BackgroundColor3 = Ui.PICK, BackgroundTransparency = if row.me then 0 else 1, Parent = box }, { Ui.corner(8) })
 			Ui.text({ Text = tostring(i), TextSize = 18, TextColor3 = if i == 1 then Color3.fromHex("#f9a825") else Ui.INK, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(26, 26), Parent = bg })
 			if row.color then
 				Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 34, 0.5, 0), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.fromHex(row.color), Parent = bg }, { Ui.round(), Ui.stroke(1.5, Ui.LINE) })

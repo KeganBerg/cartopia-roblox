@@ -179,12 +179,16 @@ export function wheel(g, x, z, R0, w, o = {}) {
   put(new T.TorusGeometry(ri, 0.13, 7, 44), l, 0, 0, w * 0.42, k)
   put(new T.CircleGeometry(ri, 44), both(dark()), 0, 0, -w * 0.1, k)
   // (A hubcap stands proud of the dark well behind the wheel.)
-  if (o.disc) put(new T.SphereGeometry(ri * 0.98, 44, 8, 0, Math.PI * 2, 0, 1.2), l, 0, 0, w * 0.3, k, Math.PI / 2).scale.y = 0.22
+  if (o.disc) {
+    const cap = look('#b4c0ce', 'Metal', 0.4)
+    put(new T.LatheGeometry([[0, 0.34], [0.2, 0.32], [0.34, 0.24], [0.42, 0.14], [0.5, 0.12], [0.62, 0.2], [0.8, 0.22], [0.94, 0.14], [0.98, 0]].map(([r, h]) => new T.Vector2(r * ri, h * ri)), 44), both(cap), 0, 0, w * 0.34, k, Math.PI / 2)
+    put(new T.TorusGeometry(ri * 0.46, ri * 0.035, 6, 44), dark(), 0, 0, w * 0.34 + ri * 0.13, k)
+  }
   else for (let i = 0, n = o.sp || 5; i < n; i++) {
     const a = (i / n) * Math.PI * 2
     put(o.wire ? new T.CylinderGeometry(0.05, 0.05, ri, 4) : new T.BoxGeometry(o.sw || 0.5, ri, 0.3), l, (Math.sin(a) * ri) / 2, (Math.cos(a) * ri) / 2, w * (o.wire ? 0.25 : 0.3), k, 0, 0, -a)
   }
-  put(new T.CylinderGeometry(R0 * 0.17, R0 * 0.2, 0.4, 24), o.cap || l, 0, 0, w * (o.disc ? 0.46 : 0.38), k, Math.PI / 2)
+  if (!o.disc) put(new T.CylinderGeometry(R0 * 0.17, R0 * 0.2, 0.4, 24), o.cap || l, 0, 0, w * 0.38, k, Math.PI / 2)
   return k
 }
 

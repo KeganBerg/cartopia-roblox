@@ -88,7 +88,7 @@ end
 local function card(grid: Instance, order: number, name: string, on: boolean, picH: number, art: (Frame) -> (), onClick: () -> ())
 	-- (The card itself is the colour under the name, and the picture's own top corners are round:
 	-- Roblox doesn't clip to round corners, so square ones stuck out of the card's.)
-	local c = Ui.new("TextButton", { Name = name, Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = if on then Color3.fromHex("#fff3d6") else Ui.WHITE, ClipsDescendants = true, Parent = grid }, {
+	local c = Ui.new("TextButton", { Name = name, Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = if on then Ui.PICK else Ui.WHITE, ClipsDescendants = true, Parent = grid }, {
 		Ui.corner(14),
 		Ui.stroke(3, Ui.LINE, 0.86),
 	})
@@ -158,7 +158,7 @@ end
 local function themeArt(color: string?): (Frame) -> ()
 	return function(pic: Frame)
 		pic.BackgroundColor3 = Color3.fromHex("#bfe3f7")
-		Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#f4f1ea"), Parent = pic })
+		Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#dfe5ec"), Parent = pic })
 		local own = { "#f4f3ee", "#d6463c", "#5aa96a" }
 		local hs = { 0.5, 0.66, 0.56 }
 		for i = 1, 3 do

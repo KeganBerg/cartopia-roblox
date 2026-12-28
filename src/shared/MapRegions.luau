@@ -43,7 +43,7 @@ local IA, IU = across(Island.X, Island.Z)
 
 Regions.LIST = {
 	{ id = "main", name = "Cartopia", icon = "🏙️", cx = 2550, cy = 0, ext = 23400, zoom = 3.2, card = { "#eaf3de", "#d6e6c6" } },
-	{ id = "desert", name = "Sundown Badlands", icon = "🌵", place = "sundown", cx = -(Desert.V_TOP + Desert.V_END) / 2, cy = 0, ext = 5600, zoom = 2.6, card = { "#fbeed3", "#f1d9ae" } },
+	{ id = "desert", name = "Sundown Badlands", icon = "🌵", place = "sundown", cx = -(Desert.V_TOP + Desert.V_END) / 2, cy = 0, ext = 5600, zoom = 2.6, card = { "#ffd08a", "#f0b063" } },
 	{ id = "snow", name = "Snowcrest Peaks", icon = "⛷️", place = "snowcrest", cx = 0, cy = -(Snowcrest.V_TOP + Snowcrest.V_END) / 2, ext = 5400, zoom = 2.6, card = { "#eef6fd", "#cfe2f3" } },
 	{ id = "island", name = "Mango Key", icon = "🏝️", place = "mangokey", cx = IA, cy = IU, ext = 3000, zoom = 2.4, card = { "#2e8ecd", "#2e8ecd" } },
 } :: { Region }

@@ -656,14 +656,14 @@ function Warp.start(ctx: any)
 			-- (A land past the edges: its roads, and the island's own shape.)
 			local L = P.landscape()
 			if region.id == "island" then
-				Ui.new("Frame", { Name = "Sand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.84), BackgroundColor3 = Color3.fromHex("#f3dfa9"), Parent = plainMap }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+				Ui.new("Frame", { Name = "Sand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.84), BackgroundColor3 = Color3.fromHex("#f5cf7d"), Parent = plainMap }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 				Ui.new("Frame", { Name = "Green", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.7), BackgroundColor3 = Color3.fromHex("#6fb35c"), Parent = plainMap }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 			end
 			for _, road in (if region.id == "desert" then L.DESERT_ROADS elseif region.id == "snow" then L.SNOW_ROADS else {}) :: { any } do
 				for k = 2, #road do
 					local a, b = mapPos(P, road[k - 1][1], road[k - 1][2]), mapPos(P, road[k][1], road[k][2])
 					local dx, dy = b.X.Scale - a.X.Scale, (b.Y.Scale - a.Y.Scale) / MAP_ASPECT
-					Ui.new("Frame", { Name = "Road", AnchorPoint = Vector2.new(0.5, 0.5), Position = a:Lerp(b, 0.5), Size = UDim2.new(math.sqrt(dx * dx + dy * dy), 3, 0, 4), Rotation = math.deg(math.atan2(dy, dx)), BackgroundColor3 = Color3.fromHex(if region.id == "snow" then "#8b9bad" else "#fffaf0"), BorderSizePixel = 0, Parent = plainMap })
+					Ui.new("Frame", { Name = "Road", AnchorPoint = Vector2.new(0.5, 0.5), Position = a:Lerp(b, 0.5), Size = UDim2.new(math.sqrt(dx * dx + dy * dy), 3, 0, 4), Rotation = math.deg(math.atan2(dy, dx)), BackgroundColor3 = Color3.fromHex(if region.id == "snow" then "#8b9bad" else "#ffffff"), BorderSizePixel = 0, Parent = plainMap })
 				end
 			end
 		else
@@ -683,13 +683,13 @@ function Warp.start(ctx: any)
 			end
 			for _, loop in { { L.BRIDGE.x, 560 }, { L.FARM_LOOP, 900 } } do
 				local f = worldRect(P, plainMap, "Loop", 0, 0, loop[1] * 2, loop[1] * 2, nil, loop[2] / (loop[1] * 2))
-				Ui.stroke(2, Color3.fromHex("#fff8e6"), 0.05).Parent = f
+				Ui.stroke(2, Color3.fromHex("#ffffff"), 0.05).Parent = f
 			end
 			-- The roads out to them (ring road -> Country Loop -> gorge -> Farm Loop).
 			for k, road in L.ROADS do
 				if (k >= 2 and k <= 5) or (k > L.FARM_ROAD and k <= L.FARM_ROAD + 4) then
 					local a, b = road[1], road[#road]
-					mapLine(P, plainMap, a[1], a[2], b[1], b[2], 2, "#fff8e6", 0.05)
+					mapLine(P, plainMap, a[1], a[2], b[1], b[2], 2, "#ffffff", 0.05)
 				end
 			end
 			-- Downtown Highvale: its square of blocks, streets between.
@@ -1082,10 +1082,10 @@ function Warp.start(ctx: any)
 		-- What the quest badges mean (the big map only: a new player saw a dozen "!" and no key,
 		-- phone play-through 2026-12-21), along the card's top-left corner. Sized here so names,
 		-- badges and pins keep clear of it as they do of the compass.
-		local LEGEND = { { "❗", "Side quest", "#ffd23f", "#7a4a00" }, { "📜", "Your quest", "#fff8e1", "#7a4a00" }, { "🔍", "Secret clue", "#ede7f6", "#5e35b1" } }
+		local LEGEND = { { "❗", "Side quest", "#ffd23f", "#7a4a00" }, { "📜", "Your quest", "#ffffff", "#7a4a00" }, { "🔍", "Secret clue", "#ede7f6", "#5e35b1" } }
 		for _, q in quests do
 			if q.icon == "⭐" then
-				table.insert(LEGEND, 1, { "⭐", "Story", "#fff8e1", "#7a4a00" })
+				table.insert(LEGEND, 1, { "⭐", "Story", "#ffffff", "#7a4a00" })
 				break
 			end
 		end

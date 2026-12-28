@@ -1,0 +1,10 @@
+{
+  "className": "MaterialVariant",
+  "properties": {
+    "BaseMaterial": "RoofShingles",
+    "StudsPerTile": 7
+  },
+  "attributes": {
+    "Ready": false
+  }
+}

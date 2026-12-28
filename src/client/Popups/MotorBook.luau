@@ -16,8 +16,8 @@ local Puzzle = require(script.Parent.StarCircle) :: any
 local MotorBook = {}
 
 local INK = Color3.fromHex("#1a1024")
-local PAPER, OLD, LINE = Color3.fromHex("#fffaf0"), Color3.fromHex("#e4d6b8"), Color3.fromHex("#c9b68c")
-local PURPLE, TAN, GOLD, PINK, RED, GREEN = Color3.fromHex("#4a2a72"), Color3.fromHex("#85745c"), Color3.fromHex("#ffd97a"), Color3.fromHex("#ff5f86"), Color3.fromHex("#c4425a"), Color3.fromHex("#4fae6a")
+local PAPER, OLD, LINE = Ui.WHITE, Color3.fromHex("#d3deec"), Color3.fromHex("#a9bfdd")
+local PURPLE, TAN, GOLD, PINK, RED, GREEN = Color3.fromHex("#4a2a72"), Color3.fromHex("#546e7a"), Color3.fromHex("#ffd97a"), Color3.fromHex("#ff5f86"), Color3.fromHex("#c4425a"), Color3.fromHex("#4fae6a")
 
 local saved: any = nil
 local showing: (() -> ())? = nil
@@ -151,7 +151,8 @@ function MotorBook.card(ctx: any, s: any, a: number, l: number, map: boolean?)
 	showing = close
 	local over = map == true
 	local foot: Frame
-	local function draw()
+	local draw: () -> ()
+	function draw()
 		page:ClearAllChildren()
 		foot:ClearAllChildren()
 		Ui.setText(title, if over then "Museum map" else "Which one is the fake?")
@@ -160,13 +161,20 @@ function MotorBook.card(ctx: any, s: any, a: number, l: number, map: boolean?)
 		else
 			cars(page, s, shape)
 		end
-		Kit.buttons(foot, 0, {
-			{ text = if over then "Cars" else "Map", kind = "garage", go = function()
-				over = not over
-				draw()
-			end },
-			{ text = "Got it", kind = "green", go = close },
-		})
+		local function turn()
+			over = not over
+			draw()
+		end
+		if wide then
+			-- (Larger, for a thumb.)
+			Kit.button(foot, if over then "Cars" else "Map", -88, 0, 164, 54, "garage", turn, 26)
+			Kit.button(foot, "Got it", 88, 0, 164, 54, "green", close, 26)
+		else
+			Kit.buttons(foot, 0, {
+				{ text = if over then "Cars" else "Map", kind = "garage", go = turn },
+				{ text = "Got it", kind = "green", go = close },
+			})
+		end
 	end
 	foot = Ui.new("Frame", { Name = "Foot", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, H - foot0), Size = UDim2.new(1, 0, 0, 60), Parent = face }) :: Frame
 	draw()

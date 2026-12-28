@@ -200,7 +200,7 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 
 	-- The prize.
 	local got = info.slain
-	local reward = Ui.new("Frame", { Name = "Reward", Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = if got then Color3.fromHex("#e8f5e9") else Color3.fromHex("#fff8e1"), Parent = right }, {
+	local reward = Ui.new("Frame", { Name = "Reward", Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = if got then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = right }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, if got then GREEN else Color3.fromHex("#ffb300")),
 	})
@@ -246,7 +246,7 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 	else
 		for i, r in bd.top do
 			local mine = r.owner == me
-			local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Color3.fromHex("#fff8e1"), BackgroundTransparency = if mine then 0 else 1, Parent = boardF }, { Ui.corner(6) })
+			local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Ui.PICK, BackgroundTransparency = if mine then 0 else 1, Parent = boardF }, { Ui.corner(6) })
 			Ui.text({ Text = `{MEDAL[r.place] or `#{r.place}`}  {r.town or "A town"}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -90, 1, 0), Parent = row })
 			Ui.text({ Text = string.format("%.3fs", r.t), TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.fromOffset(84, 24), Parent = row })
 		end
