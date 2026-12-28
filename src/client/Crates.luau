@@ -33,6 +33,8 @@ local Icons = require(script.Parent.Icons)
 local Thumb = require(script.Parent.Thumb)
 local CallCardArt = require(script.Parent.CallCardArt)
 local CrateScene = require(script.Parent.CrateScene)
+local Arrive = require(script.Parent.Arrive)
+local Motion = require(script.Parent.Motion)
 local RarityBg = require(script.Parent.RarityBg)
 local PackOpen = require(script.Parent.Popups.PackOpen) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
@@ -279,11 +281,42 @@ local function prizeArt(parent: Instance, d: any, w: number, h: number, icon: st
 	end
 end
 
--- Pops a piece in from a little lower down, as the web's prize-in.
-local function popIn(f: GuiObject, dx: number, dy: number)
-	local to = f.Position
-	f.Position = to + UDim2.fromOffset(dx, dy)
-	TweenService:Create(f, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = to }):Play()
+-- What's written over the depot arrives with the scene: each piece waits for its moment on one of
+-- three clocks (seconds since the prize landed, since the ×10 results came up, or since a prize was
+-- picked in them), glides up and fades in (client/Arrive). All of it is drawn beforehand, as the
+-- crate starts to open, so nothing has to be built in the frame the prize lands.
+type Beat = "landed" | "results" | "picked"
+local arrivals: { { item: Arrive.Item, beat: Beat, leave: number? } } = {}
+-- (`leave`: when it fades away again, for a name in a ×10 run.)
+local function arrive(gui: GuiObject, beat: Beat, opts: Arrive.Opts, leave: number?)
+	table.insert(arrivals, { item = Arrive.new(gui, opts), beat = beat, leave = leave })
+end
+-- When the results came up and when one of them was picked, on the scene's clock (nil: not yet, the
+-- prize cards are still up over the depot).
+local resultsAt: number? = nil
+local pickedAt: number? = nil
+-- The "tap to skip" words: there from the start, breathing slowly, gone as the prize lands.
+local skipLabel: TextLabel? = nil
+
+local function pose(landed: number?, now: number)
+	local still = Motion.reduced()
+	for _, a in arrivals do
+		local t = if a.beat == "landed" then landed elseif a.beat == "results" then resultsAt and now - resultsAt else pickedAt and now - pickedAt
+		local at = if t == nil then -math.huge elseif still and t >= 0 then math.huge else t
+		local keep = if a.leave and t then 1 - math.clamp((t - a.leave) / 0.13, 0, 1) else 1
+		a.item:pose(at, keep)
+	end
+	local s = skipLabel
+	if s then
+		local k = 1 - math.clamp(((landed or -10) + 0.4) / 0.3, 0, 1)
+		s.Visible = k > 0
+		local clear = 1 - k * (if still then 1 else 0.86 + 0.14 * math.cos(now * 3.2))
+		s.TextTransparency = clear
+		local edge = s:FindFirstChildOfClass("UIStroke")
+		if edge then
+			edge.Transparency = 1 - (1 - clear) * 0.8
+		end
+	end
 end
 
 -- ── The depot ────────────────────────────────────────────────────────────────────────────────────
@@ -331,20 +364,22 @@ local function lookOf(o: any): CrateScene.CarLook?
 end
 
 -- The full-screen prize cards over the depot (Popups/PackOpen): set further down.
-local bigReveal: (list: { any }) -> ()
+local bigReveal: (list: { any }, closed: () -> ()) -> Instance?
+-- How long a quick crate's prize stays up in a ×10 run, and the last one's.
+local RUN_HOLD, LAST_HOLD = 0.66, 1.6
 
 local function onReveal()
+	-- (Its name, buttons and slot in the strip are drawn already, waiting for this.)
 	state.shown = true
-	redraw()
 	local ten = state.ten
 	-- (One crate's prize is shown on the turntable, named, with its buttons under it. It used to be
 	-- covered straight away by a face-down card of the same prize to flip.)
 	if ten and state.summary == nil then
-		-- A quick crate's prize stays up a moment, then the next one drops in; the last one stays
+		-- A quick crate's prize stays up long enough to read, then the next one drops in; the last one stays
 		-- up a little longer before the summary comes up under it.
 		timer += 1
 		local my = timer
-		task.delay(if state.tenAt == #ten then 1.6 else 0.48, function()
+		task.delay(if state.tenAt == #ten then LAST_HOLD else RUN_HOLD, function()
 			if my == timer then
 				Crates.tenNext()
 			end
@@ -367,6 +402,24 @@ local function showOpen(pace: CrateScene.Pace, keep: boolean?)
 	CrateScene.update("open", o.drop, lookOf(o), onReveal)
 end
 
+-- The ×10 results: the prize cards over the depot first, and the results once they're put away.
+local function toResults(ten: { any })
+	resultsAt, pickedAt = nil, nil
+	local function up()
+		if resultsAt == nil and state.ten == ten then
+			local _, now = CrateScene.times()
+			resultsAt, pickedAt = now, now
+		end
+	end
+	local card = bigReveal(ten, up)
+	if card then
+		-- (However it goes, the results and their buttons come up.)
+		card.Destroying:Connect(up)
+	else
+		up()
+	end
+end
+
 -- ×10: the next crate, or after the last one the summary, with the rarest prize on the lift.
 function Crates.tenNext()
 	local ten = state.ten
@@ -382,7 +435,7 @@ function Crates.tenNext()
 	else
 		state.summary = #ten
 		CrateScene.raise(1.5)
-		bigReveal(ten)
+		toResults(ten)
 	end
 	redraw()
 end
@@ -397,7 +450,7 @@ local function tenSkip()
 	state.summary = #ten
 	state.tenPace = "show"
 	showOpen("show")
-	bigReveal(ten)
+	toResults(ten)
 	redraw()
 end
 
@@ -408,6 +461,8 @@ local function inspect(i: number)
 	state.summary = i
 	state.tenPace = "show"
 	showOpen("show")
+	local _, now = CrateScene.times()
+	pickedAt = now
 	redraw()
 end
 
@@ -850,9 +905,9 @@ end
 -- All the prizes at once as cards (Kegan 2026-12-21, the pack opening's look): face down, then
 -- flipping one by one in their rarity's colour, the rarest last; CONTINUE goes back to the depot,
 -- where the prize's own buttons (Equip, Again with its price, Done) are.
-bigReveal = function(list: { any })
+bigReveal = function(list: { any }, closed: () -> ()): Instance?
 	if not popCtx or #list == 0 then
-		return
+		return nil
 	end
 	local items = {}
 	local top = 1
@@ -883,15 +938,18 @@ bigReveal = function(list: { any })
 		opener = "none",
 		burst = { rank = CARD_RANK[top], color = Color3.fromHex(RARITY_FACE[top][1]) },
 		items = items,
-	}, function() end)
+	}, closed)
 	if not ok then
 		warn("Crates: prize cards failed: " .. tostring(err))
+		return nil
 	end
+	return err :: any
 end
 
 -- The name under the prize: rarity ribbon, the name in big outlined letters, and its short line.
--- Anchored by its bottom at `pos`; `big` is the name's text size.
-local function banner(root: Instance, d: any, pos: UDim2, big: number, maxW: number): Frame
+-- Anchored by its bottom at `pos`; `big` is the name's text size. The ribbon arrives first, then the
+-- name, then the line under it, on the clock `beat` (`quick`: in a ×10 run, and gone again at `leave`).
+local function banner(root: Instance, d: any, pos: UDim2, big: number, maxW: number, beat: Beat, leave: number?, quick: boolean?): Frame
 	local tier = crates.dropTier(d) + 1
 	local title, sub = prizeInfo(d, state.carsAt)
 	-- Coins (and prizes that turned to coins) show the coin itself beside the amount.
@@ -915,13 +973,14 @@ local function banner(root: Instance, d: any, pos: UDim2, big: number, maxW: num
 		Ui.gradient(face[1], face[2]),
 	})
 	Ui.text({ Text = RARITY[tier], TextSize = ribH - 6, Size = UDim2.fromScale(1, 1), Stroke = 2, StrokeColor = INK, ZIndex = 8, Parent = rib })
-	local name = Ui.text({ Name = "Title", Text = title:upper(), TextSize = size, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, ribH + 2), Size = UDim2.new(1, 0, 0, size + 4), Stroke = 3.5, StrokeColor = INK, ZIndex = 7, Parent = f })
+	local line = Ui.new("Frame", { Name = "Line", Position = UDim2.fromOffset(0, ribH + 2), Size = UDim2.new(1, 0, 0, size + 4), BackgroundTransparency = 1, ZIndex = 7, Parent = f })
+	local name = Ui.text({ Name = "Title", Text = title:upper(), TextSize = size, Size = UDim2.fromScale(1, 1), Stroke = 3.5, StrokeColor = INK, ZIndex = 7, Parent = line })
 	if tier == 4 then
 		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#ffffff", "#ffd54f"), Parent = name })
 	end
 	if coin then
 		local tw = Ui.textWidth(title:upper(), size)
-		local ic = Icons.draw("coin", f, size, nil, nil, UDim2.new(0.5, -tw / 2 - 2, 0, ribH + 2 + (size + 4) / 2), Vector2.new(1, 0.5))
+		local ic = Icons.draw("coin", line, size, nil, nil, UDim2.new(0.5, -tw / 2 - 2, 0.5, 0), Vector2.new(1, 0.5))
 		for _, x in ic:GetDescendants() do
 			if x:IsA("GuiObject") then
 				x.ZIndex = 8
@@ -929,14 +988,37 @@ local function banner(root: Instance, d: any, pos: UDim2, big: number, maxW: num
 		end
 		ic.ZIndex = 8
 	end
-	if subH > 0 then
-		Ui.text({ Text = sub:upper(), TextSize = subH, TextColor3 = Color3.fromHex(RARITY_EDGE[tier]), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, subH + 2), Stroke = 2.5, StrokeColor = INK, ZIndex = 7, Parent = f })
+	if quick then
+		arrive(rib, beat, { delay = -0.12, len = 0.3, dy = 14, span = h }, leave)
+		arrive(line, beat, { delay = -0.08, len = 0.34, dy = 20, span = h }, leave)
+	else
+		arrive(rib, beat, { delay = 0, len = 0.6, dy = 22, span = h }, leave)
+		arrive(line, beat, { delay = 0.1, len = 0.65, dy = 34, span = h }, leave)
 	end
-	-- It lands with a little punch.
-	Ui.centre(f)
-	local sc = Ui.new("UIScale", { Scale = 0.6, Parent = f })
-	TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	if subH > 0 then
+		local under = Ui.text({ Name = "Under", Text = sub:upper(), TextSize = subH, TextColor3 = Color3.fromHex(RARITY_EDGE[tier]), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, subH + 2), Stroke = 2.5, StrokeColor = INK, ZIndex = 7, Parent = f })
+		arrive(under, beat, { delay = if quick then 0 else 0.28, len = if quick then 0.3 else 0.6, dy = if quick then 12 else 20, span = h }, leave)
+	end
 	return f
+end
+
+-- A row's buttons fade in one after the other, left to right, once the name is there.
+local function rowArrives(row: Instance, beat: Beat, delay: number)
+	local buttons = {}
+	for _, b in row:GetChildren() do
+		if b:IsA("GuiObject") then
+			table.insert(buttons, b)
+		end
+	end
+	table.sort(buttons, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i, b in buttons do
+		-- (In a holder that keeps its place in the row: one still to come mustn't shift the others.)
+		local holder = Ui.new("Frame", { Name = "Place", LayoutOrder = b.LayoutOrder, Size = b.Size, BackgroundTransparency = 1, ZIndex = 6, Parent = row })
+		b.Parent = holder
+		arrive(b, beat, { delay = delay + (i - 1) * 0.08, len = 0.55, dy = 16, span = math.max(1, b.Size.Y.Offset) })
+	end
 end
 
 -- A big button row (centred at `x`): the prize's own action, Again, Done.
@@ -961,7 +1043,7 @@ end
 
 -- One prize as a big card in the ×10 results: rarity face, the prize in a dark window, its name.
 local summaryPopped: any = nil
-local function prizeCard(parent: Instance, i: number, d: any, x: number, y: number, cw: number, ch: number, sel: boolean, pop: boolean): TextButton
+local function prizeCard(parent: Instance, i: number, d: any, x: number, y: number, cw: number, ch: number, sel: boolean, pop: boolean, rise: number, span: number): TextButton
 	local tier = crates.dropTier(d) + 1
 	local face = RARITY_FACE[tier]
 	local card = Ui.new("TextButton", { Name = `Tile{i}`, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + cw / 2, y + ch / 2 - (if sel then 12 else 0)), Size = UDim2.fromOffset(cw, ch), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = parent }, {
@@ -1032,12 +1114,8 @@ local function prizeCard(parent: Instance, i: number, d: any, x: number, y: numb
 			Ui.stroke(8, Color3.fromHex(TIER_GLOW[tier]), 0.45),
 		})
 	end
-	if pop then
-		-- One by one, left to right, with a bounce.
-		Ui.centre(card)
-		local sc = Ui.new("UIScale", { Scale = 0.01, Parent = card })
-		TweenService:Create(sc, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.07), { Scale = 1 }):Play()
-	end
+	-- One by one, left to right, up from under the screen at full size.
+	arrive(card, "results", { delay = (i - 1) * 0.045, len = 0.75, dy = rise, span = span, solid = true })
 	return card
 end
 
@@ -1060,7 +1138,9 @@ function Crates.draw(parent: Instance, ctx: any)
 		CrateScene.run(crates.crateDef(state.pick) or crates.CRATES[1], "full")
 	end
 
-	local function render()
+	local function drawAll()
+		table.clear(arrivals)
+		skipLabel = nil
 		for _, c in root:GetChildren() do
 			c:Destroy()
 		end
@@ -1143,29 +1223,38 @@ function Crates.draw(parent: Instance, ctx: any)
 		end
 
 		local open = current()
-		-- A Call Card prize stands over the lift, full size, with your race car's card art.
-		if state.phase == "open" and open and open.drop.kind == "callcard" and (state.shown or state.summary ~= nil) then
-			local ch = math.min(H * (if wide then 0.52 else 0.4), if wide then 420 else 340)
-			if state.summary ~= nil and not wide then
-				ch = math.min(H * 0.32, 280)
-			end
-			local def2 = callCards.callCardDef(open.drop.card)
+		-- A Call Card prize stands over the lift, full size, with your race car's card art, its middle
+		-- `mid` down the page and `ch` tall.
+		local function liftCard(mid: number, ch: number)
+			local def2 = callCards.callCardDef((open :: any).drop.card)
 			local glow = if def2 and def2.tier == "legendary" then "#ffb300" elseif def2 and def2.tier == "epic" then "#b388ff" else "#5aa9ff"
-			local cardF = Ui.new("Frame", { Name = "CardOnLift", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(midX, if wide then 0.5 else (if state.summary ~= nil then 0.32 else 0.37)), Size = UDim2.fromOffset(ch * 5 / 6, ch), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = root }, {
+			local cardF = Ui.new("Frame", { Name = "CardOnLift", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(midX, mid), Size = UDim2.fromOffset(ch * 5 / 6, ch), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = root }, {
 				Ui.corner(20),
 				Ui.stroke(4, Color3.fromHex(glow)),
 			})
 			-- The card with your race car standing on its ground (the web's CallCardShowcase).
-			CallCardArt.showcase(cardF, open.drop.card, { aspect = 5 / 6 })
-			popIn(cardF, 0, 40)
+			CallCardArt.showcase(cardF, (open :: any).drop.card, { aspect = 5 / 6 })
+			-- (It comes up out of the crate as it bursts; nothing else stands on the lift.)
+			local quick = state.ten ~= nil and state.tenPace == "quick"
+			if state.summary ~= nil then
+				arrive(cardF, "picked", { len = 0.8, dy = 90, span = H })
+			else
+				arrive(cardF, "landed", { delay = if quick then -0.3 else -0.75, len = if quick then 0.4 else 0.8, dy = 90, span = H })
+			end
+		end
+		if state.phase == "open" and state.ten and open and open.drop.kind == "callcard" then
+			local ch = math.min(H * (if wide then 0.52 else 0.4), if wide then 420 else 340)
+			if state.summary ~= nil and not wide then
+				ch = math.min(H * 0.32, 280)
+			end
+			liftCard(if wide then 0.5 else (if state.summary ~= nil then 0.32 else 0.37), ch)
 		end
 
-		if state.phase == "open" and not state.shown and not state.ten then
-			local skip = Ui.text({ Name = "Skip", Text = "Tap to skip", TextSize = 22, TextTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(240, 30), Stroke = 2, StrokeTransparency = 0.2, ZIndex = 6, Parent = root })
-			TweenService:Create(skip, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { TextTransparency = 0.35 }):Play()
+		if state.phase == "open" and not state.ten then
+			skipLabel = Ui.text({ Name = "Skip", Text = "Tap to skip", TextSize = 22, TextTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(240, 30), Stroke = 2, StrokeTransparency = 0.2, ZIndex = 6, Parent = root })
 		end
 
-		if state.phase == "open" and state.shown and open and not state.ten then
+		if state.phase == "open" and open and not state.ten then
 			-- One prize: its name under it, big, and three big buttons.
 			local d = open.drop
 			local bh = if wide then 56 else 48
@@ -1187,17 +1276,24 @@ function Crates.draw(parent: Instance, ctx: any)
 				end)
 			end
 			sell(row, { LayoutOrder = 3, Size = UDim2.fromOffset(Ui.textWidth("Done", ts) + 40, bh), ZIndex = 6 }, "Done", nextOne, ts)
-			if open.drop.kind ~= "callcard" then
-				banner(root, d, UDim2.new(midX, 0, 1, -(18 + bh + 22)), if wide then 60 else 44, math.min(W * (if wide then 0.6 else 0.92), 760))
+			local up = 18 + bh + 22
+			local isCard = d.kind == "callcard"
+			local size = if isCard then (if wide then 44 else 36) elseif wide then 60 else 44
+			local named = banner(root, d, UDim2.new(midX, 0, 1, -up), size, math.min(W * (if wide then 0.6 else 0.92), 760), "landed")
+			if isCard then
+				-- (The card fills the space over its name.)
+				local space = H - up - named.Size.Y.Offset
+				liftCard(space / 2 / H, math.min(space - 36, if wide then 420 else 340))
 			end
-			popIn(row, 0, 30)
+			rowArrives(row, "landed", 0.45)
 			return
 		end
 
 		local ten = state.ten
 		if ten and state.summary == nil then
 			-- A ×10 run: a slot per crate along the bottom (clear of the depot's sign), lit with each prize's icon once it's out.
-			local at = if state.shown then state.tenAt else state.tenAt - 1
+			-- (The slot of the crate on the lift lights up as its prize lands.)
+			local at = state.tenAt - 1
 			local step = 42
 			local long = #ten * step + 12
 			-- (Over to the left on a narrow screen, clear of the skip button.)
@@ -1214,17 +1310,20 @@ function Crates.draw(parent: Instance, ctx: any)
 					Ui.round(),
 					Ui.stroke(3, if got then Color3.fromHex(RARITY_EDGE[tier]) else Ui.WHITE, if got or nowOn then 0 else 0.7),
 				})
-				if got then
+				if nowOn then
+					local lit = Ui.new("Frame", { Name = "Lit", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(RARITY_FACE[tier][2]), ZIndex = 6, Parent = dot }, {
+						Ui.round(),
+						Ui.stroke(3, Color3.fromHex(RARITY_EDGE[tier])),
+					})
+					Ui.text({ Text = DROP_ICON[o.drop.kind] or "🪙", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = lit })
+					arrive(lit, "landed", { delay = -0.1, len = 0.35 })
+				elseif got then
 					Ui.text({ Text = DROP_ICON[o.drop.kind] or "🪙", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = dot })
-					if i == at and state.shown then
-						dot.Size = UDim2.fromOffset(58, 58)
-						TweenService:Create(dot, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(36, 36) }):Play()
-					end
 				end
 			end
-			if state.shown and open and open.drop.kind ~= "callcard" then
+			if open and open.drop.kind ~= "callcard" then
 				-- The name of the prize just shown, for a moment, between it and the strip.
-				banner(root, open.drop, UDim2.new(midX, 0, 1, -90), if wide then 48 else 36, math.min(W * (if wide then 0.6 else 0.92), 700))
+				banner(root, open.drop, UDim2.new(midX, 0, 1, -90), if wide then 48 else 36, math.min(W * (if wide then 0.6 else 0.92), 700), "landed", if state.tenPace == "quick" then RUN_HOLD - 0.18 else LAST_HOLD - 0.12, state.tenPace == "quick")
 			end
 			local _, skipFace = Ui.button({ Name = "TenSkip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -22), Size = UDim2.fromOffset(60, 60), ZIndex = 6, Parent = root }, "navy", tenSkip, { radius = 30, stroke = 3, drop = 4, strokeColor = Ui.WHITE, text = "⏭", textSize = 28, flat = true })
 			skipFace.Name = "Skip"
@@ -1244,14 +1343,15 @@ function Crates.draw(parent: Instance, ctx: any)
 			local gridH = rows * ch + (rows - 1) * (gap + 6)
 			local grid = Ui.new("Frame", { Name = "Summary", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -(16 + bh + 22)), Size = UDim2.fromOffset(gridW, gridH), BackgroundTransparency = 1, ZIndex = 5, Parent = root })
 			-- A dark wash up from the bottom so the cards and names stand off the depot floor.
-			Ui.new("Frame", { Name = "Wash", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, gridH + bh + 160), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 4, Parent = root }, {
+			local wash = Ui.new("Frame", { Name = "Wash", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, gridH + bh + 160), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 4, Parent = root }, {
 				Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.15) }) }),
 			})
+			arrive(wash, "results", { len = 0.6 })
 			local pop = summaryPopped ~= ten
 			summaryPopped = ten
 			for i, o in ten do
 				local col, rowN = (i - 1) % perRow, math.floor((i - 1) / perRow)
-				local card = prizeCard(grid, i, o.drop, col * (cw + gap), rowN * (ch + gap + 6), cw, ch, i == state.summary, pop)
+				local card = prizeCard(grid, i, o.drop, col * (cw + gap), rowN * (ch + gap + 6), cw, ch, i == state.summary, pop, gridH + bh + 70, gridH)
 				card.Activated:Connect(function()
 					inspect(i)
 				end)
@@ -1262,7 +1362,7 @@ function Crates.draw(parent: Instance, ctx: any)
 				prizeActions(row, picked.drop, ctx, ts, bh)
 				if picked.drop.kind ~= "callcard" then
 					-- (Beside the prize on a wide screen, so it doesn't cover it.)
-					banner(root, picked.drop, UDim2.new(if wide then 0.7 else midX, 0, 1, -(16 + bh + 22 + gridH + (if wide then 50 else 26))), if wide then 56 else 36, W * (if wide then 0.46 else 0.92))
+					banner(root, picked.drop, UDim2.new(if wide then 0.7 else midX, 0, 1, -(16 + bh + 22 + gridH + (if wide then 50 else 26))), if wide then 56 else 36, W * (if wide then 0.46 else 0.92), "picked")
 				end
 			end
 			if state.freeRun and #freeHere > 0 then
@@ -1276,7 +1376,7 @@ function Crates.draw(parent: Instance, ctx: any)
 				end)
 			end
 			sell(row, { LayoutOrder = 3, Size = UDim2.fromOffset(Ui.textWidth("Done", ts) + 40, bh), ZIndex = 6 }, "Done", nextOne, ts)
-			popIn(row, 0, 30)
+			rowArrives(row, "results", 0.7)
 			return
 		end
 		if state.phase == "open" or state.chained then
@@ -1475,6 +1575,11 @@ function Crates.draw(parent: Instance, ctx: any)
 		end
 	end
 
+	local function render()
+		drawAll()
+		pose(CrateScene.times())
+	end
+	CrateScene.onFrame = pose
 	live = render
 	-- The player's rules can arrive after the depot is drawn.
 	local player = Players.LocalPlayer
@@ -1504,6 +1609,9 @@ function Crates.draw(parent: Instance, ctx: any)
 		-- Leaving the tab (or the Cars page) gives the camera back; a redraw draws a new depot first.
 		task.defer(function()
 			if drawn == me then
+				CrateScene.onFrame = nil
+				table.clear(arrivals)
+				skipLabel = nil
 				CrateScene.leave()
 			end
 		end)
@@ -1519,6 +1627,12 @@ end
 function Crates.debugOdds(kind: string)
 	state.odds = kind
 	redraw()
+end
+-- (The ×10 results come up as if the prize cards had just been put away.)
+function Crates.debugResults()
+	showOpen("show")
+	local _, now = CrateScene.times()
+	resultsAt, pickedAt = now, now
 end
 function Crates.debugOpen(count: number)
 	go(count)

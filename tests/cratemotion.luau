@@ -68,6 +68,18 @@ return function(test)
 		end
 	end)
 
+	test("crates: words fade in and glide to a stop, never backwards and never in a jump", function()
+		local last = M.arrive(-1, 0.55)
+		assert(last.alpha == 0 and last.glide == 1, "out of sight before it starts")
+		for i = 0, 40 do
+			local e = M.arrive(i / 60, 0.55)
+			assert(e.alpha >= last.alpha and e.glide <= last.glide, "backwards")
+			assert(e.alpha - last.alpha < 0.08 and last.glide - e.glide < 0.12, "jumps")
+			last = e
+		end
+		assert(last.alpha == 1 and last.glide == 0, "exactly in its place")
+	end)
+
 	test("crates: the glow only climbs as far as the prize's own tier", function()
 		local hops = { 0.35, 0.68, 0.95 }
 		for tier = 1, 4 do
