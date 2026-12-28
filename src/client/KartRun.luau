@@ -33,6 +33,7 @@ local DayNight = require(script.Parent.DayNight)
 local KartWorld = require(script.Parent.KartWorld)
 local kartNet = require(Game.lib_kartNet) :: any
 local Sfx = require(script.Parent.Sounds.Sfx)
+local Kit = require(script.Parent.Popups.Kit)
 
 local KartRun = {}
 
@@ -136,17 +137,19 @@ function KartRun.start(ctx: any, kind: string, which: any, back: string): boolea
 		return false
 	end
 	starting = true
+	Kit.starting = true
 	local ok, res = Remote.race("kartStart", { kind = kind, which = which })
 	starting = false
+	Kit.starting = false
 	if not ok then
 		return false
 	end
 	ctx.close()
 	KartRun.run(ctx, res, function()
-		ctx.open("race", back)
+		Kit.backToMenu(ctx, "race", back)
 	end, function(nk: string, nw: any)
 		if not KartRun.start(ctx, nk, nw, back) then
-			ctx.open("race", back)
+			Kit.backToMenu(ctx, "race", back)
 		end
 	end)
 	return true

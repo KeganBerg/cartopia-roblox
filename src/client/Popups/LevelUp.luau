@@ -480,8 +480,8 @@ function LevelUp.start(ctx: any)
 				end
 				show(ctx, now, done)
 			end, function()
-				-- (After a race's result card, not under it.)
-				return not Kit.racing()
+				-- (After a race's result card, not under it; and never over an open menu.)
+				return not Kit.racing() and not Kit.menuOpen(ctx)
 			end)
 		end
 	end

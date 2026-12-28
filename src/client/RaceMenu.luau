@@ -32,6 +32,7 @@ local CallCardArt = require(script.Parent.CallCardArt)
 local callCards = require(Game.callCards) :: any
 local DragStrip = require(script.Parent.DragStrip)
 local LapRun = require(script.Parent.LapRun) :: any
+local Kit = require(script.Parent.Popups.Kit)
 local LapRace = require(ReplicatedStorage.Shared.LapRace) :: any
 -- The races run as lap races against AI drivers (server/Races LAP_MODES).
 local LAP_MODES = { campaign = true, quick = true, next = true, rival = true, track = true }
@@ -123,7 +124,7 @@ local function extrasFor(ctx: any, mode: string, which: any, started: any, back:
 	local function again(m: string, w: any): () -> ()
 		return function()
 			if not race(ctx, m, w, back) then
-				ctx.open("race", back)
+				Kit.backToMenu(ctx, "race", back)
 			end
 		end
 	end
@@ -176,6 +177,11 @@ local function extrasFor(ctx: any, mode: string, which: any, started: any, back:
 					local car = myCar()
 					if car then
 						table.insert(list, { text = "🎨 Paint it", go = function()
+							-- (The prize card says the same again: they've seen it, and used it.)
+							local s = store.useGame.getState()
+							if s.paintPrize ~= nil then
+								s.closePaintPrize()
+							end
 							ctx.open("garage", { car = car.uid, paint = res.paint })
 						end })
 					end
@@ -227,8 +233,10 @@ race = function(ctx: any, mode: string, which: any, back: string): boolean
 		return false
 	end
 	starting = true
+	Kit.starting = true
 	local ok, res = Remote.race("start", { mode = mode, which = which })
 	starting = false
+	Kit.starting = false
 	if not ok then
 		return false
 	end
@@ -237,7 +245,7 @@ race = function(ctx: any, mode: string, which: any, back: string): boolean
 	if res.lap then
 		LapRun.run(ctx, res, car, function()
 			if not LapRun.homeIfNew() then
-				ctx.open("race", back)
+				Kit.backToMenu(ctx, "race", back)
 			end
 		end, extrasFor(ctx, mode, which, res, back))
 		return true
@@ -245,7 +253,7 @@ race = function(ctx: any, mode: string, which: any, back: string): boolean
 	-- A loaner (the Daily Run) races instead of the player's own car.
 	DragStrip.run(ctx, res, res.car or car, function()
 		if not LapRun.homeIfNew() then
-			ctx.open("race", back)
+			Kit.backToMenu(ctx, "race", back)
 		end
 	end, extrasFor(ctx, mode, which, res, back))
 	return true

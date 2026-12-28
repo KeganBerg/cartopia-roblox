@@ -11,6 +11,7 @@ local AskCard = require(script.Parent.AskCard)
 local Remote = require(script.Parent.Remote)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local DragStrip = require(script.Parent.DragStrip)
+local Kit = require(script.Parent.Popups.Kit)
 
 local LiveDuels = {}
 
@@ -145,7 +146,7 @@ local function go(ctx: any, payload: any, duelEvent: RemoteEvent)
 		conn:Disconnect()
 		LiveDuels.racing = false
 		if not onStrip then
-			ctx.open("race", "live")
+			Kit.backToMenu(ctx, "race", "live")
 		end
 	end, {
 		title = `Live race vs {name}`,

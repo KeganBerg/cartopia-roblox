@@ -3,6 +3,8 @@
 -- are generated from the web game and don't hold them). client/Lang adds these to the web's.
 return {
 	es = {
+		["Next chapter!"] = "¡Siguiente capítulo!",
+		["Open it!"] = "¡Ábrelo!",
 		-- (Shorter than the web's: its row has a slider beside it.)
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo el sonido",
@@ -321,6 +323,8 @@ return {
 		["You did it! The fake has plain black tires."] = "¡Lo lograste! El falso tiene llantas negras.",
 	},
 	pt = {
+		["Next chapter!"] = "Próximo capítulo!",
+		["Open it!"] = "Abra!",
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo o som",
 		["Your look"] = "Seu estilo",
@@ -640,6 +644,18 @@ return {
 	-- Lines with a number or a name in them, as shared/I18n's pats: { a word in it, pattern, translation }.
 	pats = {
 		es = {
+			-- (The prize cards after a race.)
+			{ "cup", "^([^ ]+) Cup ([^ ]+) won!$", "¡Copa {} {} ganada!" },
+			{ "beaten", "^(%a.-) beaten!$", "¡{} vencido!" },
+			{ "unlocked", "^(%a.-) unlocked$", "{} desbloqueado" },
+			{ "cleared", "^(%a.-) cleared!$", "¡{} completado!" },
+			{ "rank", "^(%a.-) rank!$", "¡Rango {}!" },
+			{ "mastery", "^(%a.-) mastery!$", "¡Maestría {}!" },
+			{ "champion", "^(%a.-) champion!$", "¡Campeón de {}!" },
+			{ "won", "^(%a.-) won!$", "¡{} ganado!" },
+			{ "free", "^Free (.- [Cc]rate)$", "{} gratis" },
+			{ "skin", "^(%a.-) skin$", "Skin {}" },
+			{ "already", "^You already have (%u.-)$", "Ya tienes {}" },
 			{ "", "^Booth (%u)$", "Taquilla {}" },
 			{ "", "^(%a+)'s locker$", "Casillero de {}" },
 			{ "", "^(%d+) studs past it%. Brake a little sooner! 🚇$", "Te pasaste {} studs. ¡Frena un poco antes! 🚇" },
@@ -677,6 +693,18 @@ return {
 			{ "gold", "^All four gold times! 💰 ([%d,]+) and 💎 (%d+)$", "¡Los cuatro tiempos de oro! 💰 {} y 💎 {}" },
 		},
 		pt = {
+			-- (The prize cards after a race.)
+			{ "cup", "^([^ ]+) Cup ([^ ]+) won!$", "Copa {} {} conquistada!" },
+			{ "beaten", "^(%a.-) beaten!$", "{} vencido!" },
+			{ "unlocked", "^(%a.-) unlocked$", "{} desbloqueado" },
+			{ "cleared", "^(%a.-) cleared!$", "{} concluído!" },
+			{ "rank", "^(%a.-) rank!$", "Ranking {}!" },
+			{ "mastery", "^(%a.-) mastery!$", "Maestria {}!" },
+			{ "champion", "^(%a.-) champion!$", "Campeão de {}!" },
+			{ "won", "^(%a.-) won!$", "{} vencido!" },
+			{ "free", "^Free (.- [Cc]rate)$", "{} grátis" },
+			{ "skin", "^(%a.-) skin$", "Skin {}" },
+			{ "already", "^You already have (%u.-)$", "Você já tem {}" },
 			{ "", "^Booth (%u)$", "Guichê {}" },
 			{ "", "^(%a+)'s locker$", "Armário de {}" },
 			{ "", "^(%d+) studs past it%. Brake a little sooner! 🚇$", "Passou {} studs. Freie um pouco antes! 🚇" },
