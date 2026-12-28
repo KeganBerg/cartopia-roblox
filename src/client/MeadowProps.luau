@@ -8,7 +8,7 @@
 -- Each thing stands on the real ground: a ray down onto the Terrain (server/MeadowGround) finds
 -- its foot, and a spot whose ground isn't that Terrain (a road, a town's lawn, ground not streamed
 -- in yet) is skipped and tried again later. When a town buys the land under one, it goes.
--- Plain parts, built round the player's size (a 5-stud avatar), but for the rocks (shared/Nature).
+-- Plain parts, built round the player's size (a 5-stud avatar): nothing needs uploading.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,8 +16,6 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MeadowLand = require(Shared:WaitForChild("MeadowLand")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
-local Nature = require(Shared:WaitForChild("Nature")) :: any
-local AnimalMeshes = require(script.Parent.AnimalMeshes)
 local FadeIn = require(script.Parent.FadeIn)
 local Detail = require(script.Parent.Detail)
 
@@ -42,6 +40,7 @@ local IRON = Color3.fromHex("#2f3a3f")
 local ROCKS = if WINTER
 	then { Color3.fromHex("#a4a9ad"), Color3.fromHex("#969ca0"), Color3.fromHex("#b0b4b7") }
 	else { Color3.fromHex("#7d878c"), Color3.fromHex("#6c757a"), Color3.fromHex("#8c9396") }
+local MOSS = Color3.fromHex("#7c8f5a")
 local COAL = Color3.fromHex("#263238")
 local CARROT = Color3.fromHex("#ff7a1a")
 local SCARVES = { "#d32f2f", "#1e88e5", "#43a047", "#8e24aa", "#fb8c00" }
@@ -176,22 +175,32 @@ local function snowman(into: Model, base: CFrame, pick: number, s: number)
 	end
 end
 
--- One weathered boulder about w across, centred on `at` (its foot): one of shared/Nature's rocks,
--- snow (or moss) lying on it, and in snow a drift round its foot.
-local function boulder(into: Model, at: CFrame, w: number, colour: Color3, salt: number)
-	local list: { any } = {}
-	Nature.rock(list, 0, 0, 0, w, math.floor(salt * 997), {
-		n = "MeadowProp",
-		stone = colour:ToHex(),
-		cap = if WINTER then Nature.SNOW else "#7c8f5a",
-		capM = if WINTER then "Snow" else "Grass",
-		capN = "MeadowProp",
-	})
-	if WINTER and onSnow then
-		Nature.drift(list, "MeadowProp", -0.1 * w, -0.05, 0.3 * w, w * 2.1, w * 0.16, salt, math.floor(salt * 97))
+-- One weathered boulder about w across and h high, centred on `at` (its foot): four blocks of
+-- slate tipped against each other, so its outline breaks into facets instead of a box, bedded a
+-- third into the ground.
+local function boulder(into: Model, at: CFrame, w: number, h: number, colour: Color3, salt: number)
+	local dark = colour:Lerp(Color3.new(0, 0, 0), 0.1)
+	local light = colour:Lerp(Color3.new(1, 1, 1), 0.06)
+	local pieces = {
+		{ 1.0, 0.75, 0.85, 0, 0.3, 0, 0.45, 0.2, -0.4, colour },
+		{ 0.8, 0.7, 0.95, 0.12, 0.38, -0.05, -0.45, 0.9, 0.3, dark },
+		{ 0.7, 0.6, 0.7, -0.15, 0.48, 0.08, 0.5, -0.6, 0.42, light },
+		{ 0.55, 0.45, 0.6, 0.05, 0.62, 0.02, -0.3, 0.3, -0.55, colour },
+	}
+	for i, q in pieces do
+		local wob = 1 + 0.12 * math.sin(salt * 7 + i * 2.3)
+		local cf = at * CFrame.new(q[4] * w, q[5] * h, q[6] * w) * CFrame.Angles(q[7] * wob, q[8] + salt, q[9] * wob)
+		part(into, Vector3.new(q[1] * w, q[2] * h, q[3] * w), cf, q[10], Enum.Material.Slate)
 	end
-	for _, p in list do
-		AnimalMeshes.make(p, at * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry, 0)).Parent = into
+	if WINTER then
+		-- Snow settled on its top, and a drift round its foot.
+		lump(into, Vector3.new(w * 0.85, h * 0.3, w * 0.75), at * CFrame.new(0.02 * w, h * 0.72, 0) * CFrame.Angles(0.08, salt, -0.06), SNOW, Enum.Material.Snow)
+		lump(into, Vector3.new(w * 0.5, h * 0.2, w * 0.42), at * CFrame.new(-0.18 * w, h * 0.62, 0.16 * w) * CFrame.Angles(-0.2, salt + 1, 0.15), SNOW_SHADE, Enum.Material.Snow)
+		if onSnow then
+			lump(into, Vector3.new(w * 1.7, h * 0.3, w * 1.5), at * CFrame.new(0, 0.02, 0), SNOW_SHADE, Enum.Material.Snow)
+		end
+	else
+		lump(into, Vector3.new(w * 0.55, h * 0.16, w * 0.45), at * CFrame.new(-0.1 * w, h * 0.84, 0.05 * w) * CFrame.Angles(0.1, salt, 0), MOSS, Enum.Material.Grass)
 	end
 end
 
@@ -202,8 +211,9 @@ local function rocks(into: Model, base: CFrame, pick: number)
 		local a = i * 2.4 + pick * 6
 		local r = if i == 1 then 0 else 2.6 + (i * 0.7 + pick) % 1.0
 		local w = (if i == 1 then 4.2 else 2.3) * (0.85 + ((pick * 7 + i * 0.37) % 0.4))
-		local at = base * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)
-		boulder(into, at, w * 1.2, ROCKS[(i + math.floor(pick * 3)) % #ROCKS + 1], pick * 5 + i)
+		local h = w * (0.62 + ((pick * 3 + i * 0.23) % 0.25))
+		local at = base * CFrame.new(math.cos(a) * r, -h * 0.12, math.sin(a) * r)
+		boulder(into, at, w, h, ROCKS[(i + math.floor(pick * 3)) % #ROCKS + 1], pick * 5 + i)
 	end
 end
 

@@ -396,7 +396,6 @@ local LATE = {
 	"LakeLife", -- the fisherman and what lives on the countryside lake
 	"Horizon", -- the far land, the skylines and what flies over them
 	"WorldLife", -- the traffic and verges on the roads between plots
-	"WildAir", -- a little blown snow, petals, pollen or leaves in the open country's air
 	"MeadowProps", -- benches, fences, snowmen, sleds and rocks on the open meadow
 	"AwayLife", -- other players' towns' cars, driving round their roads
 	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night

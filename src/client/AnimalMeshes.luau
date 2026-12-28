@@ -25,8 +25,6 @@ local InView = require(script.Parent.InView)
 local AnimalMeshes = {}
 
 local MATERIALS: { [string]: Enum.Material } = { Metal = Enum.Material.Metal, Neon = Enum.Material.Neon, Glass = Enum.Material.Glass }
--- What the land's own things are made of (shared/Nature).
-local NATURE: { [string]: Enum.Material } = { Slate = Enum.Material.Slate, Snow = Enum.Material.Snow, Grass = Enum.Material.Grass, Fabric = Enum.Material.Fabric }
 local HIDDEN = CFrame.new(0, -10000, 0)
 
 export type State = {
@@ -56,9 +54,8 @@ local function sub(mesh: string): Sub?
 		Builder.sharpenPart(hit.template) -- (kept since before its full-detail mesh came)
 		return hit
 	end
-	-- (The Velora Motor Museum's cars and things, shared/MotorHalls, come the same way under their own
-	-- name, and so do the land's rocks, shrubs and grass, shared/Nature.)
-	local id = if string.sub(mesh, 1, 6) == "motor:" or string.sub(mesh, 1, 7) == "nature:" then mesh else `animals:{mesh}`
+	-- (The Velora Motor Museum's cars and things, shared/MotorHalls, come the same way under their own name.)
+	local id = if string.sub(mesh, 1, 6) == "motor:" then mesh else `animals:{mesh}`
 	if not Builder.has(id) or not Builder.complete(id) then
 		return nil
 	end
@@ -105,7 +102,7 @@ function AnimalMeshes.part(p: any, came: ((BasePart, CFrame) -> ())?): (BasePart
 	end
 	part.Name = p.n
 	part.Color = Color3.fromHex(p.c)
-	part.Material = if p.m then MATERIALS[p.m] or (string.sub(p.mesh, 1, 7) == "nature:" and NATURE[p.m]) or Enum.Material.SmoothPlastic else Enum.Material.SmoothPlastic
+	part.Material = if p.m then MATERIALS[p.m] or Enum.Material.SmoothPlastic else Enum.Material.SmoothPlastic
 	part.Reflectance = p.refl or 0
 	part.Anchored = true
 	part.CanCollide = false
