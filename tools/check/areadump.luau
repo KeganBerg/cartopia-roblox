@@ -665,6 +665,28 @@ AREAS.past = {
 	end,
 }
 
+-- Fathom, the town on the sea floor (shared/FathomTown), and the mouth of its tunnel in the
+-- Seaport's yard with the toll machine (shared/FathomGate), each on its own ground.
+for name, module in { fathom = "FathomTown", fathomgate = "FathomGate" } do
+	AREAS[name] = {
+		pieces = function()
+			local Fathom = emu.require(RS.Shared.Fathom)
+			Fathom.OPEN = true
+			local floor = if name == "fathom" then Fathom.Y else emu.require(RS.Shared.FathomGate).Y
+			local SINK = emu.require(RS.Shared.FarmProps).SINK
+			local out = {}
+			for _, s in emu.require(RS.Shared[module]).spots() do
+				local n = #out
+				framed(if s.make then s.make() else s.pieces, out, s.x, s.y - SINK, s.z, s.yaw or 0)
+				for i = n + 1, #out do
+					out[i].floorAt = floor
+				end
+			end
+			return out
+		end,
+	}
+end
+
 -- The Old Town park's own things in today's Velora (shared/OldTown), as a player who's solved the
 -- 1955 mystery sees it, and (oldtownbefore) as everyone else does, on its lawn.
 for name, marks in { oldtown = "home,neon2,oak,name", oldtownbefore = "" } do

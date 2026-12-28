@@ -27,6 +27,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local Dogs = require(script.Parent.Dogs)
 local QuestProps = require(Shared:WaitForChild("QuestProps")) :: any
+local Fathom = require(Shared:WaitForChild("Fathom")) :: any
 local PastCase = require(Shared:WaitForChild("PastCase")) :: any
 local StoryData = require(Shared:WaitForChild("Story")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
@@ -530,6 +531,17 @@ function SideQuests.start()
 				-- (Racing the Tomorrow to the square: the time left in its title, client/PastRun.)
 				local left = player:GetAttribute("PastClock") :: string?
 				showTracker(root, if line and not menuUp then (if left then `{PastCase.NAME}  ⏱ {left}` else PastCase.NAME) else nil, line, os.clock() > openUntil, tapped)
+				return
+			end
+			-- (Down in Fathom, what's left to find there: shared/Fathom.)
+			if player:GetAttribute("InFathom") == true then
+				local line = Fathom.nextLine(Fathom.decode(player:GetAttribute("FathomState")))
+				if line and `fathom|{line}` ~= openKey then
+					openKey = `fathom|{line}`
+					openUntil = os.clock() + OPEN_SECS
+				end
+				local menuUp = root:FindFirstChild("Panel") ~= nil or (hudGui ~= nil and hudGui:FindFirstChild("Panel") ~= nil)
+				showTracker(root, if line and not menuUp then "Fathom" else nil, line, os.clock() > openUntil, tapped)
 				return
 			end
 			local q = latest and Quests.byId[latest]

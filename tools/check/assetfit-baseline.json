@@ -163,5 +163,15 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 26
+  },
+  "fathom": {
+    "floating": 3,
+    "zfight": 0,
+    "hidden": 257
+  },
+  "fathomgate": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }
