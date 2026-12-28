@@ -30,12 +30,10 @@ Builder.previewMeshes = true
 local venue = process.env.VENUE or "beach"
 local dist = process.env.DIST or "quarter"
 local len = if dist == "half" then 2000 elseif dist == "mile" then 4000 else 1000
-local id = if dist == "quarter" then `race:{venue}` else `race:{venue}:{dist}`
-local scene = Builder.build(id)
-assert(scene, "no " .. id)
+local scene, far = Builder.venue(venue, if dist == "quarter" then nil else dist)
+assert(scene, "no " .. venue)
 scene:PivotTo(CFrame.new(0, 0, 0))
 scene.Parent = game.Workspace
-local far = Builder.build(`race:{venue}:far`)
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 if process.env.PHONE then
 	local Detail = emu.require(Client.Detail)
@@ -87,6 +85,15 @@ if process.env.DRESS ~= "0" then
 	end
 end
 
+-- The towers' window pictures, by the name render.mjs draws them from.
+for _, r in { dress, far } do
+	for _, d in r:GetDescendants() do
+		if d:IsA("Texture") and d.Name == "Windows" then
+			d:SetAttribute("Pattern", d:GetAttribute("Image"))
+			d:SetAttribute("Image", nil)
+		end
+	end
+end
 local base = {}
 for _, root in { scene, dress } do
 	for _, d in root:GetDescendants() do
@@ -95,7 +102,7 @@ for _, root in { scene, dress } do
 		end
 	end
 end
-print(`{id}: {#base} parts`)
+print(`{venue}: {#base} parts`)
 
 local function shot(name, from, look, carZ)
 	local out = table.clone(base)

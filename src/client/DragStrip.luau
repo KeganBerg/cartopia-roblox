@@ -245,13 +245,13 @@ local function buildStrip(venueId: string, dist: string?, len: number): (Model, 
 	end
 	local m = Instance.new("Model")
 	m.Name = "DragStrip"
-	local scene = (if long then Builder.build(`race:{venueId}:{long}`) else Builder.build(`race:{venueId}`)) or Builder.build("race:main")
+	local scene, far = Builder.venue(venueId, long)
+	scene = scene or Builder.build("race:main")
 	if scene then
 		scene.Name = "Scene"
 		scene:PivotTo(CFrame.new(ORIGIN))
 		scene.Parent = m
 	end
-	local far = Builder.build(`race:{venueId}:far`)
 	if far then
 		far.Name = "Horizon"
 		far:PivotTo(CFrame.new(ORIGIN))
