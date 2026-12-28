@@ -42,12 +42,14 @@ Client.LOOKS = {
 	garage = { ambient = "#7a7064", fog = "#221d18" },
 } :: { [string]: any }
 for id, l in Client.LOOKS do
+	-- (Vane's car is white: under the garage's lamps it glared, its lines lost, Studio 2026-12-28.)
+	local soft = id == "garage"
 	Client.LOOKS[id] = {
 		ambient = Color3.fromHex(l.ambient),
 		brightness = 0,
-		exposure = 0.05,
-		bloom = 0.3,
-		threshold = 1.4,
+		exposure = if soft then -0.1 else 0.05,
+		bloom = if soft then 0.1 else 0.3,
+		threshold = if soft then 2.4 else 1.4,
 		saturation = 0.04,
 		contrast = 0.08,
 		fog = Color3.fromHex(l.fog),
@@ -83,7 +85,7 @@ local builders: { [string]: (Model) -> () } = {}
 type Veil = { part: BasePart, half: Vector3, k: number }
 local veils: { Veil } = {}
 local VEIL = 0.82 -- how faded it goes
-local VEILS = { GapSlab = true, HoleBeam = true, LadderSide = true, LadderRung = true, Ledge = true, LedgeStep = true, LedgePipe = true, PipeFlange = true, Joist = true, Rubble = true, GapBulb = true, BulbBase = true, BulbCable = true }
+local VEILS = { GapSlab = true, HoleBeam = true, LadderSide = true, LadderRung = true, Ledge = true, LedgeStep = true, LedgePipe = true, PipeFlange = true, Joist = true, Rubble = true, CampBlanket = true, CampPillow = true, CampCandle = true, CampFlame = true, GapBulb = true, BulbBase = true, BulbCable = true }
 local function veil(m: Model, list: { any })
 	for _, b in list do
 		local part = b.part :: BasePart

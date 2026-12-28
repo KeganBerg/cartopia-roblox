@@ -258,6 +258,19 @@ return function(test)
 		assert(not Deep.between(slab, v(0, 8, 14), v(20, 8, 0), 0.6), "off to the side")
 	end)
 
+	test("prison: nothing seen stands across the open main door", function()
+		local R = require("../src/shared/PrisonRooms")
+		local P = require("../src/shared/PrisonPlaces")
+		for _, s in P.spots() do
+			for _, p in s.make() do
+				local u, v = s.x + p.u - G.X, s.z + p.v - G.Z
+				if (p.t or 0) < 1 and (p.ry or 0) == 0 and v > 22 and v < 30 and p.y - p.h / 2 < G.TOP + 14 and p.y + p.h / 2 > G.TOP + 2 then
+					assert(math.abs(u - R.DOOR_U) >= R.DOOR_W / 2 + p.w / 2 - 0.5, `{p.n} is in the doorway`)
+				end
+			end
+		end
+	end)
+
 	test("prison: the car needs all six parts, and the drive every checkpoint at the wheel", function()
 		local Deep = require("../src/shared/PrisonDeep")
 		local Run = require("../src/shared/PrisonRun")

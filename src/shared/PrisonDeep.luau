@@ -540,7 +540,7 @@ function Deep.garagePieces(): Out
 		for _, v in { 44, 72 } do
 			rod(out, "LampChain", { u, H - 1, v }, { u, 17, v }, 0.2, IRON, "Metal")
 			post(out, "GarageShade", u, 16, v, 1.2, 5, "#2f4a40", "Metal")
-			box(out, "GarageBulb", "Ball", u, 15.9, v, 1.8, 1.8, 1.8, "#ffe2a8", "Neon", { light = { colour = "#ffd79a", range = 44, brightness = 1 } })
+			box(out, "GarageBulb", "Ball", u, 15.9, v, 1.8, 1.8, 1.8, "#ffe2a8", "Neon", { light = { colour = "#ffd79a", range = 44, brightness = 0.4 } })
 		end
 	end
 	-- The platform the car stands on: a low round of checker plate, hazard striped.
