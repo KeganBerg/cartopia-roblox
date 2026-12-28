@@ -38,7 +38,7 @@ return function(test)
 		for _, q in Escape.BLOCKS do
 			wellFormed(q.kind, Escape.block(q))
 		end
-		for _, k in { "door", "surge", "mouth", "back" } do
+		for _, k in { "door", "surge", "wash", "mouth", "back" } do
 			wellFormed(`escape {k}`, Escape[k]())
 		end
 		wellFormed("frame", Escape.frame(1, false))
@@ -55,6 +55,11 @@ return function(test)
 		for _, p in at do
 			for _, d in { { 0, 0 }, { 4, 0 }, { -4, 0 }, { 0, 4 }, { 0, -4 } } do
 				assert(not Sleeper.seen(p.a + d[1], p.b + d[2]), `{p.id or "place"} {p.a},{p.b}`)
+			end
+			-- (Wherever a car's stopped by the switch, not just square to it.)
+			for k = 0, if p == Sleeper.SWITCH then 23 else -1 do
+				local an = k * math.pi / 12
+				assert(not Sleeper.seen(p.a + math.cos(an) * 10, p.b + math.sin(an) * 10), `by the switch, {k * 15} degrees`)
 			end
 			assert(not Sleeper.crunching(p.a, p.b) and not Sleeper.lured(p.a, p.b))
 			-- (Two whole turns of its looking round, standing still.)
@@ -135,6 +140,15 @@ return function(test)
 			assert(t > 0.5 and t < 6, t)
 		end
 		assert(Escape.OUT / Escape.TOP > Escape.LEAST, "nobody could do it in less")
+		-- (Flat out it still has to be watched: the needle settles a little under full.)
+		local s, w = Escape.START, Escape.START - Escape.HEAD
+		while s < Escape.DOORS[1] do
+			s += Escape.TOP * 0.05
+			w = Escape.wave(w, s, 0.05)
+		end
+		assert(s - w > 105 and s - w < 140, s - w)
+		-- Its wall never stands between the camera and the car.
+		assert(Escape.wall(80, 100, 70) == 70 - Escape.CLEAR and Escape.wall(20, 100, 70) == 20 and Escape.wall(80, 100, 130) == 80)
 	end)
 	test("escape: there's always a way round, with time to take it", function()
 		local last

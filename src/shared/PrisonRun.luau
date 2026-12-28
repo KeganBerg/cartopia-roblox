@@ -65,13 +65,13 @@ end
 -- seconds; between two of them there's always room to wait in the dark.
 export type Beam = { s: number, r: number, reach: number, every: number, phase: number, tower: number }
 Run.BEAMS = {
-	{ s = 112, r = 13, reach = 40, every = 6.4, phase = 0, tower = 1 },
-	{ s = 226, r = 13, reach = 40, every = 5.8, phase = 2, tower = 3 },
-	{ s = 326, r = 13, reach = 42, every = 5.6, phase = 1, tower = 3 },
-	{ s = 446, r = 13, reach = 42, every = 5.4, phase = 3, tower = 1 },
-	{ s = 570, r = 14, reach = 42, every = 5.2, phase = 0.6, tower = 2 },
-	{ s = 746, r = 14, reach = 44, every = 5, phase = 2.4, tower = 4 },
-	{ s = 884, r = 14, reach = 44, every = 4.8, phase = 1.2, tower = 2 },
+	{ s = 112, r = 14, reach = 32, every = 6.4, phase = 0, tower = 1 },
+	{ s = 226, r = 14, reach = 32, every = 5.8, phase = 2, tower = 3 },
+	{ s = 326, r = 14, reach = 33, every = 5.6, phase = 1, tower = 3 },
+	{ s = 446, r = 14, reach = 33, every = 5.4, phase = 3, tower = 1 },
+	{ s = 570, r = 14.5, reach = 33, every = 5.2, phase = 0.6, tower = 2 },
+	{ s = 746, r = 14.5, reach = 34, every = 5, phase = 2.4, tower = 4 },
+	{ s = 884, r = 14.5, reach = 34, every = 4.8, phase = 1.2, tower = 2 },
 } :: { Beam }
 function Run.beamAt(i: number, t: number): (number, number)
 	local B = Run.BEAMS[i]
@@ -80,7 +80,7 @@ function Run.beamAt(i: number, t: number): (number, number)
 	local k = math.sin((t + B.phase) / B.every * math.pi * 2) * B.reach
 	return u + math.cos(yaw) * k, v - math.sin(yaw) * k
 end
-Run.LIT = 0.5 -- seconds in a light before you're seen
+Run.LIT = 0.35 -- seconds in a light before you're seen (at 0.5 nobody driving straight through ever was)
 -- Which light, if any, is on something at (u, v) at time t.
 function Run.lit(u: number, v: number, t: number): number?
 	for i, B in Run.BEAMS do

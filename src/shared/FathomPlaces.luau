@@ -722,6 +722,7 @@ function Places.stall(i: number): Out
 		box(out, "StallValance", "Block", u, 10.7, -5.8, 2.2, 1.3, 0.2, c, "Fabric", { lod = "near" })
 	end
 	board(out, 0, 13.2, -5, 12.4, 2.2, S.name, 0, shade(S.c, 0.45))
+	board(out, 0, 13.2, -4.2, 12.4, 2.2, S.name, PI, shade(S.c, 0.45))
 	-- What it gives away, or sells.
 	for k = 0, 2 do
 		box(out, "StallShelf", "Block", 0, 4 + k * 2.4, 4, 12.6, 0.24, 1.3, WOOD, "Wood", { lod = "near" })

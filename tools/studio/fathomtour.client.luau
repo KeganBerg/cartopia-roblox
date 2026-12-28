@@ -5,6 +5,8 @@
 --   FtCam   "a,y,b a,y,b" in the town's numbers : look from the first to the second; "" gives the
 --           camera back
 --   FtAir   seconds : that much left in the tank
+--   FtDrive "speed a,b a,b ..." : drives itself through those spots (the town's numbers) and stops;
+--           "escape" : up the old tunnel, round what's in the way; "" lets go of the wheel
 -- and FTLOG prints every two seconds where they are, how fast, and what's left in the tank.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -47,6 +49,65 @@ RunService:BindToRenderStep("FtCam", 5000, function()
 	if cam then
 		workspace.CurrentCamera.CFrame = cam
 	end
+end)
+-- The wheel, held for whoever's testing (fathombuild has CarDrive read FtMove).
+local Escape = require(game:GetService("ReplicatedStorage").Shared.FathomEscape)
+local job, along = nil, 0
+player:GetAttributeChangedSignal("FtDrive"):Connect(function()
+	local v = tostring(player:GetAttribute("FtDrive") or "")
+	_G.FtMove = nil
+	if v == "" then
+		job = nil
+	elseif v == "escape" then
+		job, along = { escape = true }, 0
+	else
+		local t = numbers(v)
+		job = { speed = table.remove(t, 1), t = t }
+	end
+end)
+RunService.Heartbeat:Connect(function()
+	local c = player.Character
+	if not job or not c or not _G.FtClient then
+		return
+	end
+	local cf = c:GetPivot()
+	local a, b = Fathom.toTown(cf.X, cf.Z)
+	local speed = _G.FtClient.drive.speed()
+	local ta, tb, want
+	if job.escape then
+		local s = Escape.where(a, b, if along > 0 then along else nil)
+		along = s
+		local u = 0
+		for _, q in Escape.BLOCKS do
+			if s > q.s - 75 and s < q.s + 10 then
+				u = -q.side * 6.5
+				break
+			end
+		end
+		local x, _, z = Escape.beside(math.min(s + 24 + speed * 0.25, Escape.LENGTH), u)
+		ta, tb, want = x, z, 200
+	else
+		ta, tb, want = job.t[1], job.t[2], job.speed
+		if not ta then
+			_G.FtMove = Vector3.new(0, 0, if speed > 1 then 1 else 0)
+			if speed <= 1 then
+				job, _G.FtMove = nil, nil
+				print("FT there", math.floor(a), math.floor(b))
+			end
+			return
+		end
+		if (a - ta) ^ 2 + (b - tb) ^ 2 < 36 then
+			table.remove(job.t, 1)
+			table.remove(job.t, 1)
+			return
+		end
+	end
+	local look = cf.LookVector
+	local da, db = ta - a, tb - b
+	local d = math.max(0.01, math.sqrt(da * da + db * db))
+	local cross, dot = (look.X * db - look.Z * da) / d, (look.X * da + look.Z * db) / d
+	local turn = math.atan2(cross, dot)
+	_G.FtMove = Vector3.new(math.clamp(turn * 2.4, -1, 1), 0, if speed < want * (if math.abs(turn) > 0.9 then 0.4 else 1) then -1 elseif speed > want + 2 then 0.4 else 0)
 end)
 local frames, since = 0, os.clock()
 RunService.RenderStepped:Connect(function()

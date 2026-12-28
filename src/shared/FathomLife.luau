@@ -28,13 +28,13 @@ local TAU = PI * 2
 export type Shoal = { a: number, b: number, y: number, ra: number, rb: number, lap: number, n: number, c: string, fin: string, size: number, glow: boolean? }
 Life.SHOALS = {
 	{ a = 0, b = 0, y = 17, ra = 46, rb = 40, lap = 46, n = 12, c = "#ff9f43", fin = "#fff3e0", size = 1.5 },
-	{ a = 0, b = -200, y = 21, ra = 9, rb = 120, lap = 74, n = 12, c = "#54c7ec", fin = "#f7e04b", size = 1.3 },
+	{ a = 0, b = -200, y = 16, ra = 9, rb = 120, lap = 74, n = 12, c = "#54c7ec", fin = "#f7e04b", size = 1.3 },
 	{ a = -355, b = 0, y = 26, ra = 50, rb = 60, lap = 52, n = 12, c = "#f7d154", fin = "#3f7fc0", size = 1.6 },
-	{ a = -760, b = 34, y = 38, ra = 90, rb = 14, lap = 60, n = 10, c = "#7ff0ff", fin = "#d9fbff", size = 1.4, glow = true },
+	{ a = -760, b = 34, y = 38, ra = 90, rb = 14, lap = 60, n = 10, c = "#1fb2d6", fin = "#6fdcf2", size = 1.4, glow = true },
 	{ a = 60, b = 176, y = 15, ra = 120, rb = 12, lap = 66, n = 12, c = "#ff86c2", fin = "#fff0f7", size = 1.4 },
 	{ a = 430, b = 110, y = 19, ra = 60, rb = 34, lap = 54, n = 10, c = "#9b7bff", fin = "#ffd27a", size = 1.5 },
 	{ a = 330, b = 0, y = 13, ra = 200, rb = 20, lap = 90, n = 12, c = "#3fd0c0", fin = "#e9fff8", size = 1.3 },
-	{ a = 320, b = 345, y = 14, ra = 160, rb = 46, lap = 96, n = 10, c = "#ffe066", fin = "#ffffff", size = 1.4, glow = true },
+	{ a = 320, b = 345, y = 14, ra = 160, rb = 46, lap = 96, n = 10, c = "#f0a81c", fin = "#ffd56a", size = 1.4, glow = true },
 	{ a = -590, b = 0, y = 82, ra = 74, rb = 74, lap = 58, n = 12, c = "#e9f4f6", fin = "#8fb8c8", size = 1.8 },
 } :: { Shoal }
 

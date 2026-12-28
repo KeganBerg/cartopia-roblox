@@ -726,8 +726,9 @@ AREAS.fathomrooms = {
 			end
 			add(Escape.frame(k, lit), x, 0, 12)
 		end
+		-- (On the length with no puddles: in the tunnel itself none lies under one of these.)
 		for i, q in Escape.BLOCKS do
-			add(Escape.block(q), 6200, 0, -(i * 2 - 1) * Escape.STEP)
+			add(Escape.block(q), 6400, 0, -(i * 2 - 1) * Escape.STEP)
 		end
 		local Exit = emu.require(RS.Shared.FathomExit)
 		for _, s in Exit.all() do
