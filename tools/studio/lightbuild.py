@@ -44,6 +44,7 @@ swap("DayNight.luau", "\tlight(now)\n\tplaceGrade()\n", f"""\tif {OLD} then
 swap("TownWeather.luau", "return v - 0.1 * c", f"return v - (if {OLD} then 0.2 else 0.1) * c")
 swap("TownWeather.luau", "math.min(v, 0))", f"if {OLD} then -9 else math.min(v, 0))")
 swap("TownWeather.luau", "(1 + 0.1 * c)", f"(1 + (if {OLD} then 0.3 else 0.1) * c)")
+swap("CarLamps.luau", "local dark = night", f"local dark = not {OLD} and night")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaLightCheck"
