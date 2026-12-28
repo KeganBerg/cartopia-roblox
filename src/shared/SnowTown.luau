@@ -23,6 +23,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 
+local RoadLook = shared("RoadLook")
 local Snow = shared("Snowcrest")
 local Landscape = shared("Landscape")
 local Kit = shared("IslandKit")
@@ -1160,14 +1161,21 @@ local function galleryBank(out: { Piece }, len: number, WD: number, top: number)
 		local ry = if s < 0 then 0 else math.pi
 		box(out, "GalleryWing", "Block", -WD - 1.2, -1.7, v, 2.4, 4, WING, "#b9bbbe", "Concrete", { lod = "both", solid = true })
 		box(out, "GalleryWing", "Wedge", -WD - 1.2, 0.3 + TALL / 2, v, 2.4, TALL, WING, "#b9bbbe", "Concrete", { lod = "both", solid = true, ry = ry })
-		-- Its coping, and the snow lying on it.
+		-- Its coping and the snow lying on it, down to a square pier that ends the wall.
+		local PIER = 2.4
 		local pitch = math.atan(FALL)
-		local run = WING / math.cos(pitch)
-		box(out, "GalleryCoping", "Block", -WD - 1.1, 0.5 + TALL / 2, v, 3, 0.7, run, "#d8d4cc", "Concrete", { lod = "near", rx = s * pitch })
-		box(out, "GalleryCopingSnow", "Block", -WD - 1.1, 0.95 + TALL / 2, v, 2.6, 0.5, run - 0.6, SNOW, "Snow", { lod = "near", rx = s * pitch })
+		local run = (WING - PIER) / math.cos(pitch)
+		local cv = s * (len / 2 + (WING - PIER) / 2)
+		local cy = 0.3 + (WING + PIER) / 2 * FALL
+		box(out, "GalleryCoping", "Block", -WD - 1.1, cy + 0.2, cv, 3, 0.7, run, "#d8d4cc", "Concrete", { lod = "near", rx = s * pitch })
+		box(out, "GalleryCopingSnow", "Block", -WD - 1.1, cy + 0.65, cv, 2.6, 0.5, run, SNOW, "Snow", { lod = "near", rx = s * pitch })
+		local pv = s * (len / 2 + WING - PIER / 2 + 0.3)
+		box(out, "GalleryPier", "Block", -WD - 1.1, -0.2, pv, 3.4, 6.4, PIER + 0.8, "#b9bbbe", "Concrete", { lod = "both", solid = true })
+		box(out, "GalleryPierCap", "Block", -WD - 1.1, 3.25, pv, 3.9, 0.5, PIER + 1.3, "#d8d4cc", "Concrete", { lod = "near" })
+		box(out, "GalleryPierSnow", "Block", -WD - 1.1, 3.7, pv, 3.5, 0.4, PIER + 0.9, SNOW, "Snow", { lod = "near" })
 	end
 end
-local function galleryPieces(len: number): { Piece }
+local function galleryPieces(len: number, climb: number): { Piece } -- (climb: how much its far end's road lies higher)
 	local out: { Piece } = {}
 	local WD = Landscape.SHOULDER + 2.5 -- from the road's middle to the inside of the wall / columns
 	local H = 14
@@ -1191,7 +1199,8 @@ local function galleryPieces(len: number): { Piece }
 		local z = -len / 2 + k * len / n
 		box(out, "ColumnStripe", "Block", WD + 1, 1.2, z, 1.9, 2.4, 1.9, "#f2c230", "SmoothPlastic", { lod = "fine" })
 	end
-	box(out, "GalleryKerb", "Block", -WD + 0.4, 0.4, 0, 0.8, 0.8, len, "#d8d4cc", "Concrete", { lod = "near" })
+	-- (Climbing with the road, or it sank out of sight halfway through.)
+	box(out, "GalleryKerb", "Block", -WD + 0.4, 0.4 + climb / 2, 0, 0.8, 0.8, len, "#d8d4cc", "Concrete", { lod = "near", rx = -math.atan2(climb, len) })
 	for _, s in { -1, 1 } do
 		box(out, "PortalBand", "Block", 0, H + 0.9, s * (len / 2 + 0.1), WD * 2 + 5.2, 1.9, 0.2, "#f2c230", "SmoothPlastic", { lod = "near" })
 		box(out, "PortalSign", "Block", -1, H - 1.2, s * (len / 2 + 0.2), 16, 2, 0.25, "#24452f", "Wood", { lod = "near", text = "WHITEPINE PASS", tc = "#ffe9b0", font = "LuckiestGuy", both = true, ry = if s < 0 then 0 else math.pi })
@@ -1239,6 +1248,15 @@ local function nearestOf(roads: { { { number } } }, x: number, z: number): numbe
 	end
 	return best
 end
+-- Through the gorge the asphalt is parts too, a hair over the Terrain's: between its walls Roblox's
+-- coarse drawing of the Terrain turns the road to snow (Studio, 2026-12-28), and a part is always
+-- drawn as it is.
+local DECK_UP = 0.12
+local DECK_FROM, DECK_TO = 8200, 9150 -- in the resort's v
+local function decked(p: { number }): boolean
+	local u, v = Snow.frame(p[1], p[2])
+	return v >= DECK_FROM and v <= DECK_TO and math.abs(u) < 200
+end
 local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last: number, others: { { { number } } })
 	local i0 = first
 	while i0 < last do
@@ -1280,6 +1298,14 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					local g = groundOf(gx, gz)
 					local y = g + PAINT_UP - 0.2 - oy
 					box(list, n, "Block", lu, y, lv, w, 0.4, run + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
+				end
+				if decked(p) and decked(q) then
+					-- (Middle to middle of the stretch, as long as its outer side on a bend.)
+					local mx, mz = (p[1] + q[1]) / 2 - ox, (p[2] + q[2]) / 2 - oz
+					local ry = math.atan2(dx, dz) - yaw
+					local g0, g1 = groundOf(p[1], p[2]), groundOf(q[1], q[2])
+					local turn = math.abs(sx0 * sz1 - sz0 * sx1) * Landscape.PAVED
+					box(list, "RoadDeck", "Block", mx * cy - mz * sy, (g0 + g1) / 2 + DECK_UP - 0.5 - oy, mx * sy + mz * cy, Landscape.PAVED * 2, 1, len + turn + 0.1, RoadLook.HEX, RoadLook.MATERIAL, { lod = "both", solid = true, coat = true, ry = ry, rx = -math.atan2(g1 - g0, len) })
 				end
 				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
 				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
@@ -1530,7 +1556,7 @@ function Town.spots(_season: string?): { Spot }
 		local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
 		local yaw = math.atan2(b[1] - a[1], b[2] - a[2])
 		table.insert(out, { x = (a[1] + b[1]) / 2, y = math.min(a[3], b[3]) + SINK, z = (a[2] + b[2]) / 2, yaw = yaw, kind = "gallery", make = function()
-			return galleryPieces(len)
+			return galleryPieces(len, b[3] - a[3])
 		end })
 	end
 	roadPaintSpots(out)

@@ -267,6 +267,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		part:SetAttribute("Night", p.lamp)
 		part:AddTag("Lantern")
 	end
+	if p.coat then
+		-- Asphalt laid over a Terrain road: wet and slushy along with it (client/TownWeather).
+		part:SetAttribute("Road", true)
+		part:AddTag("CoatedRoad")
+	end
 	if p.room then
 		-- A window of a building nobody can walk into, on a solid wall block: a furnished room is cut
 		-- in behind it near the camera (client/WindowRooms), lit some nights (client/WindowLights).

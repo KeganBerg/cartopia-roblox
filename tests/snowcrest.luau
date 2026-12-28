@@ -427,7 +427,7 @@ return function(test)
 	test("snowcrest: the pass and the lake road are painted, the lines on their asphalt", function()
 		local edges, centres, reach = 0, 0, 0
 		for _, q in allPieces() do
-			if q.kind == "roadpaint" then
+			if q.kind == "roadpaint" and q.p.n ~= "RoadDeck" then
 				local p = q.p
 				if p.n == "RoadEdgeLine" then
 					edges += 1
@@ -446,6 +446,64 @@ return function(test)
 		end
 		assert(edges > 200 and centres > 60, `{edges} edge and {centres} middle pieces`)
 		assert(reach > Snow.VILLAGE.v - 200, "painted on up to the village")
+	end)
+
+	test("snowcrest: through the gorge the asphalt is parts, unbroken, just over the ground and under its lines", function()
+		local decks = {}
+		for _, sp in Town.spots("winter") do
+			if sp.kind == "roadpaint" then
+				for _, p in sp.make() do
+					if p.n == "RoadDeck" then
+						-- (Its top's way along and across, in the world.)
+						local yaw = sp.yaw + p.ry
+						local cy, sy = math.cos(sp.yaw), math.sin(sp.yaw)
+						table.insert(decks, {
+							x = sp.x + p.u * cy + p.v * sy,
+							z = sp.z - p.u * sy + p.v * cy,
+							y = sp.y - SINK + p.y + p.h / 2,
+							p = p,
+							ax = math.sin(yaw),
+							az = math.cos(yaw),
+						})
+						assert(p.solid and p.coat and p.lod == "both", "driven on, weathered with the road, drawn at any distance")
+					end
+				end
+			end
+		end
+		-- The top of the deck over a spot, nil where there is none.
+		local function deckAt(x: number, z: number): number?
+			local best: number? = nil
+			for _, d in decks do
+				local dx, dz = x - d.x, z - d.z
+				local v, u = dx * d.ax + dz * d.az, dx * d.az - dz * d.ax
+				if math.abs(u) <= d.p.w / 2 and math.abs(v) <= d.p.d / 2 + 0.02 then
+					local y = d.y - math.tan(d.p.rx) * v
+					best = math.max(best or -math.huge, y)
+				end
+			end
+			return best
+		end
+		local seen, lo, hi = 0, math.huge, -math.huge
+		for i = 2, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local _, v = Snow.frame(a[1], a[2])
+			if v > 8230 and v < 9120 then
+				local dx, dz = b[1] - a[1], b[2] - a[2]
+				local len = math.sqrt(dx * dx + dz * dz)
+				for _, t in { 0, 0.25, 0.5, 0.75 } do
+					for _, off in { -16.5, -8, 0, 8, 16.5 } do
+						local x, z = a[1] + dx * t + dz / len * off, a[2] + dz * t - dx / len * off
+						local y = deckAt(x, z)
+						assert(y, `a gap in the asphalt at {x}, {z}`)
+						local over = y - ground(x, z)
+						lo, hi = math.min(lo, over), math.max(hi, over)
+						seen += 1
+					end
+				end
+			end
+		end
+		assert(seen > 1000, `{seen} spots looked at`)
+		assert(lo > 0.02 and hi < 0.22, `the asphalt lies {lo} to {hi} over the ground`)
 	end)
 
 	test("snowcrest: every village sign has its words, the arch reads both ways", function()
