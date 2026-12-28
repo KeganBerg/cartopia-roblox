@@ -112,7 +112,7 @@ export function mesa(sc, M, { w, h, seed = 1, butte = false, detail = 1, bands =
     return [Math.cos(a) * q, y * h + top, Math.sin(a) * q * deep]
   }))
   const look = (r) => (r < 2 ? `Sand|${shade(bands[0], 1.12)}` : `Sandstone|${bands[(lines[r + 1][2] ?? 0) % bands.length]}`)
-  sc.loft(rings, look, { capTop: `Sand|${shade(bands[3], 1.08)}`, crease: 50 }, M)
+  sc.loft(rings, look, { capTop: `Sand|${shade(bands[3], 1.08)}`, crease: 62 }, M)
 }
 
 // A dry bush of bare branches fallen over, silver with age.

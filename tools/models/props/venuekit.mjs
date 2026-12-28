@@ -74,7 +74,7 @@ export function awning(sc, M, x, y, w, z, out, drop, c1, c2 = '#f7f6f2') {
 const HUTS = [['#5fb8c4', '#e8625a'], ['#f0a4b4', '#3f8fb0'], ['#f2cf63', '#3b86b5'], ['#86c48c', '#ef8a3d'], ['#8fb4e0', '#f2c230'], ['#ef8f6a', '#2f8f8a']]
 // A beach hut: boarded walls on short stilts, a pitched roof, a porch with steps, its door and
 // window under a striped awning. About w wide and 14 deep.
-export function beachHut(sc, M, seed, w = 18) {
+export function beachHut(sc, M, seed, w = 18, near = true) { // near: false leaves out what's too small to see from past the finish
   const r = rand(seed + 7), [c, a] = HUTS[Math.floor(r() * HUTS.length)], d = 14, h = 9.4, y = 1.8
   const wall = SP + c, white = SP + '#f6f5f1', deck = 'WoodPlanks|#b48a5e'
   for (const x of [-w / 2 + 1, 0, w / 2 - 1]) for (const z of [-d / 2 + 1, d / 2 + 3.4]) sc.box('Wood|#7d5f43', M, 0.9, y + 1.2, 0.9, { x, y: -1.2, z })
@@ -82,8 +82,8 @@ export function beachHut(sc, M, seed, w = 18) {
   sc.box(wall, M, w, h, d, { y })
   // Boards: a raised strip every so often, front and sides.
   const strip = SP + shade(c, 0.86)
-  for (let x = -w / 2 + 1.8; x < w / 2 - 1; x += 1.8) sc.box(strip, M, 0.24, h, 0.16, { x, y, z: d / 2 })
-  for (const s of [-1, 1]) for (let z = -d / 2 + 2; z < d / 2 - 1; z += 2.4) sc.box(strip, M, 0.16, h, 0.24, { x: (s * w) / 2, y, z })
+  if (near) for (let x = -w / 2 + 1.8; x < w / 2 - 1; x += 1.8) sc.box(strip, M, 0.24, h, 0.16, { x, y, z: d / 2 })
+  if (near) for (const s of [-1, 1]) for (let z = -d / 2 + 2; z < d / 2 - 1; z += 2.4) sc.box(strip, M, 0.16, h, 0.24, { x: (s * w) / 2, y, z })
   for (const s of [-1, 1]) sc.box(white, M, 0.7, h, 0.7, { x: s * (w / 2 - 0.1), y, z: d / 2 - 0.1 })
   gable(sc, M, { w, d, y: y + h, rise: 5.2, over: 1.5, wall, roof: `RoofShingles|${pick(['#e9e4d8', '#7c8f99', '#a4574a', '#5f7f86'], r())}`, trim: white })
   // A round vent in the gable.
@@ -93,6 +93,7 @@ export function beachHut(sc, M, seed, w = 18) {
   door(sc, M, flip * w * 0.22, y, 4, 7, d / 2, { leaf: SP + a })
   window(sc, M, -flip * w * 0.2, y + 3, w * 0.24, 3.4, d / 2, { shutter: r() < 0.6 ? SP + a : null })
   if (r() < 0.6) awning(sc, M, 0, y + h - 0.2, w * 0.92, d / 2, 4, 1.7, a)
+  if (!near) return
   // Porch posts and rail, and the steps down.
   const pz = d / 2 + 4.2
   for (const x of [-w / 2 + 0.4, flip * w * 0.22 - 2.8, flip * w * 0.22 + 2.8, w / 2 - 0.4]) if (Math.abs(x) <= w / 2) sc.box(white, M, 0.5, 3.4, 0.5, { x, y, z: pz })

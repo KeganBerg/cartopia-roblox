@@ -190,11 +190,11 @@ function beach(sc, c) {
     if (z < len + 300) sc.tube('Fabric|#c9ad7c', [0, 0.25, 0.5, 0.75, 1].map((u) => [0, 3.7 - Math.sin(Math.PI * u) * 0.8, u * 15]), 0.13, 4, M, { cap: false })
   })
   // Huts, shoulder to shoulder, with bigger beach houses up on the dunes behind them.
-  even(z0 + 20, far, 27, (z, i) => { if (clear(z, 34)) { const r = rand(Math.abs(i) * 17 + 5); r(); K.beachHut(sc, at(63 + r() * 2, GROUND, z, face(1) + (r() - 0.5) * 0.06), i * 7 + 900, 17 + r() * 3.5) } })
-  along(z0, far, 125, 70, (z, r, i) => K.beachHut(sc, at(150 + r() * 26, 7, z, face(1) + (r() - 0.5) * 0.5, 2 + r() * 0.5), i * 11 + 300, 20))
+  even(z0 + 20, far, 27, (z, i) => { if (clear(z, 34)) { const r = rand(Math.abs(i) * 17 + 5); r(); K.beachHut(sc, at(63 + r() * 2, GROUND, z, face(1) + (r() - 0.5) * 0.06), i * 7 + 900, 17 + r() * 3.5, z < len + 350) } })
+  along(z0, far, 125, 70, (z, r, i) => K.beachHut(sc, at(150 + r() * 26, 7, z, face(1) + (r() - 0.5) * 0.5, 2 + r() * 0.5), i * 11 + 300, 20, z < len + 150))
   // Dune grass and flowers.
-  along(z0, far, 9, 71, (z, r) => tuft(sc, at(84 + r() * r() * 90, GROUND + 0.3 + smooth(76, 190, 84) * 3, z, r() * 6, 2 + r() * 1.8), '#b7b76a', '#94a052', r()))
-  along(z0, far, 13, 72, (z, r) => tuft(sc, at(-(27.5 + r() * 6), GROUND, z, r() * 6, 1.2 + r()), '#b7b76a', '#94a052', r()))
+  along(z0, Math.min(far, len + 500), 9, 71, (z, r) => tuft(sc, at(84 + r() * r() * 90, GROUND + 0.3 + smooth(76, 190, 84) * 3, z, r() * 6, 2 + r() * 1.8), '#b7b76a', '#94a052', r()))
+  along(z0, Math.min(far, len + 500), 13, 72, (z, r) => tuft(sc, at(-(27.5 + r() * 6), GROUND, z, r() * 6, 1.2 + r()), '#b7b76a', '#94a052', r()))
   along(z0, len + 300, 60, 73, (z, r) => { if (clear(z)) flowers(sc, at(38 + r() * 5, GROUND, z, r() * 6, 1.7), ['#f07fa0', '#f2c230', '#f6f5f1'][Math.floor(r() * 3)], r()) })
   // On the sand.
   for (const k of [0.25, 0.6, 0.9]) K.lifeguard(sc, at(-58, GROUND + 0.4, (len + DRESS) * k, -Math.PI / 2 + 0.15))
@@ -291,8 +291,8 @@ function farm(sc, c) {
   K.wires(sc, -33.5, Array.from({ length: Math.ceil((far - z0) / 80) }, (_, i) => z0 + i * 80), 33)
   // Grass along the fences and over the pasture, wild flowers in the warm months.
   const blade = winter ? ['#c2b48c', '#a2946c'] : season === 'fall' ? ['#b5a555', '#8f9443'] : ['#86c257', '#5f9a3e']
-  along(z0, far, 11, 110, (z, r) => tuft(sc, at(31 + r() * r() * 75, GROUND - 0.1, z, r() * 6, 1.4 + r() * 1.3), ...blade, r()))
-  along(z0, far, 14, 111, (z, r) => tuft(sc, at(-(30.6 + r() * 3), GROUND - 0.1, z, r() * 6, 1.4 + r()), ...blade, r()))
+  along(z0, Math.min(far, len + 500), 11, 110, (z, r) => tuft(sc, at(31 + r() * r() * 75, GROUND - 0.1, z, r() * 6, 1.4 + r() * 1.3), ...blade, r()))
+  along(z0, Math.min(far, len + 500), 14, 111, (z, r) => tuft(sc, at(-(30.6 + r() * 3), GROUND - 0.1, z, r() * 6, 1.4 + r()), ...blade, r()))
   if (season === 'spring' || season === 'summer') along(z0, far, 24, 112, (z, r) => flowers(sc, at(32 + r() * 60, GROUND, z, r() * 6, 1.6 + r() * 0.5), ['#f2c230', '#f6f5f1', '#e8627f', '#a562c0'][Math.floor(r() * 4)], r()))
   along(z0, far, 90, 113, (z, r) => rocks(sc, at(33 + r() * 70, GROUND - 0.4, z, r() * 6, 1.8 + r() * 1.8), { pick: r(), near: false, snow: winter }))
   if (clear(0)) {

@@ -451,6 +451,10 @@ local function unsharpened(models: { [string]: { any } }, only: string?): { stri
 		if only and name ~= only then
 			continue
 		end
+		-- (Dozens of palms and tufts of dune grass stand in sight at once: Roblox's own detail suits them.)
+		if name:sub(1, 14) == "race:kart-palm" or name == "race:kart-marram" then
+			continue
+		end
 		for _, p in parts do
 			local key = p[13]
 			-- (The far land's backing too: left at Roblox's own detail, its coarse copy poked through
