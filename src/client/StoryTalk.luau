@@ -66,6 +66,23 @@ function StoryTalk.portrait(who: string, parent: Instance, size: number, at: UDi
 		Ui.stroke(2.5, Ui.WHITE),
 	})
 	local ok, err = pcall(function()
+		if cast.model then
+			-- (One of the motor museum's: the front of it, on the slant.)
+			local world, cam = require(script.Parent.MotorKit).face(cast)
+			local vp = Instance.new("ViewportFrame")
+			vp.Name = "Figure"
+			vp.BackgroundTransparency = 1
+			vp.Size = UDim2.fromScale(1, 1)
+			vp.ZIndex = zi + 1
+			vp.Ambient = Color3.fromRGB(190, 190, 200)
+			vp.LightColor = Color3.fromRGB(255, 244, 230)
+			vp.LightDirection = Vector3.new(-0.6, -0.8, 1)
+			world.Parent = vp
+			cam.Parent = vp
+			vp.CurrentCamera = cam
+			vp.Parent = tile
+			return
+		end
 		local QuestFolk = require(script.Parent.QuestFolk) :: any
 		local look = Quests.LOOKS[cast.look] or Story.LOOKS[cast.look] or AfterDarkData.LOOKS[cast.look] or StormData.LOOKS[cast.look]
 		local vp = Instance.new("ViewportFrame")

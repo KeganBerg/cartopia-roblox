@@ -219,6 +219,29 @@ SceneBg.SCENES = {
 		pool = WARM,
 		drift = { key = "spark", n = 12, size = { 7, 14 }, vy = { -0.05, -0.02 }, color = hex("#ffd79a"), sway = 0.025 },
 	},
+	-- Night at the Museum: down the great hall's red carpet with the sunrise coming in at its end, the
+	-- old cars watching from their plinths, arches going over.
+	gallery = {
+		back = "galleryhall",
+		speed = 2.6,
+		middle = {
+			{ key = "glow", size = 0.95, color = hex("#ffb06a"), solid = 0.7, pulse = 0.1 },
+			{ key = "gallerydawn", size = 0.36, y = 0.02, solid = 1 },
+			{ key = "rays", size = 0.8, color = hex("#ffe2ae"), solid = 0.22, spin = 5 },
+		},
+		rows = {
+			{ kind = "ring", n = 6, gap = 1.5, key = "galleryarch", far = { 5, 4 } },
+			{
+				kind = "pair", n = 6, gap = 1.5, at = 0.75, x = 0.68, y = 0.29, far = { 5, 4 }, wash = true,
+				layers = {
+					{ key = "glow", w = 0.95, h = 0.75, color = hex("#a46bff"), solid = 0.42 },
+					{ key = "gallerycar", w = 0.54, h = 0.54 },
+				},
+			},
+		},
+		pool = hex("#ffd9b0"),
+		drift = { key = "star", n = 11, size = { 12, 24 }, vy = { -0.045, -0.015 }, accent = true },
+	},
 } :: { [string]: Scene }
 
 local function ease(t: number): number

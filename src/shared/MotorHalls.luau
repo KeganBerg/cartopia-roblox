@@ -631,7 +631,7 @@ local function plinth(out: Out, a: number, l: number, r: number, h: number, floo
 	drum(out, "Plinth", a, l, r, floor, floor + h, "#efe6d4", { solid = true, tier = "inside", m = "Marble", shadow = true })
 end
 -- A plaque on a stand, looking (da, dl): a title over a line or two.
-local function plaque(out: Out, a: number, l: number, floor: number, da: number, dl: number, title: string, line: string, w: number?)
+local function plaque(out: Out, a: number, l: number, floor: number, da: number, dl: number, title: string, line: string, w: number?, tag: string?)
 	local wide = w or 6
 	drum(out, "LecternStand", a, l, 0.2, floor, floor + 3, BRASS, { m = "Metal", tier = "inside" })
 	drum(out, "LecternFoot", a, l, 0.9, floor, floor + 0.2, BRASS, { m = "Metal", tier = "inside" })
@@ -641,13 +641,14 @@ local function plaque(out: Out, a: number, l: number, floor: number, da: number,
 		p.ry = ry
 	end
 	-- (Lying on its slope: up the board is up and back.)
-	local function line1(text: string, up: number, h: number, c: string)
+	local function line1(text: string, up: number, h: number, c: string): any
 		local out1, y = 0.27 * math.cos(0.5) - up * math.sin(0.5), floor + 3.9 + up * math.cos(0.5) + 0.27 * math.sin(0.5)
 		local p = words(out, text, a + da * out1, y, l + dl * out1, da, dl, wide - 0.4, h, c, { ts = "none", px = 40, pad = 0.04 })
 		p.rx = 0.5
+		return p
 	end
 	line1(title, 0.5, 1.2, GOLD)
-	line1(line, -0.62, 0.86, "#ffffff")
+	line1(line, -0.62, 0.86, "#ffffff").tag = tag
 end
 
 -- An exhibit on its plinth, in slot `slot`, its number and its plaque.
@@ -687,7 +688,7 @@ local function rotunda(out: Out)
 	drum(out, "Plinth17Top", p17.a, p17.l, p17.r - 1.4, F + p17.h, F + p17.h + 0.06, "#4a2a5e", { tier = "inside" })
 	model(out, "plinthrim", p17.a, F, p17.l, { k = p17.r / 11.5, shadow = false })
 	model(out, "ropes", p17.a, F, p17.l, { k = 1.24, shadow = false })
-	plaque(out, p17.a, p17.l + p17.r + 5, F, 0, 1, "PLINTH 17", "EMPTY SINCE 1974", 7.4)
+	plaque(out, p17.a, p17.l + p17.r + 5, F, 0, 1, "PLINTH 17", "EMPTY SINCE 1974", 7.4, "plinth17")
 	for _, s in M.SLOTS do
 		plinth(out, s.a, s.l, M.PLINTH_R, M.PLINTH_H, F)
 		model(out, "plinthrim", s.a, F, s.l, { shadow = false })
@@ -973,11 +974,15 @@ local function ring(out: Out)
 	end
 	-- Pip, on a low stand at the drive's edge.
 	local q = Halls.PIP
-	slab(out, "PipStand", q.a - 7, q.a + 7, P, P + 0.8, q.l - 11, q.l + 11, "#efe6d4", { solid = true, m = "Marble", tier = "inside" })
-	slab(out, "PipStandEdge", q.a - 7.2, q.a + 7.2, P, P + 0.3, q.l - 11.2, q.l + 11.2, BRASS, { m = "Metal", tier = "inside" })
+	slab(out, "PipStand", q.a - 7, q.a + 7, P, P + 0.8, q.l - 11, q.l + 11, "#efe6d4", { solid = true, m = "Marble", tier = "inside", tag = "pipstand" })
+	slab(out, "PipStandEdge", q.a - 7.2, q.a + 7.2, P, P + 0.3, q.l - 11.2, q.l + 11.2, BRASS, { m = "Metal", tier = "inside", tag = "pipstand" })
 	model(out, "pip", q.a, P + 0.8, q.l, { groups = { "body", "lamps", "wheel1", "wheel2", "wheel3", "wheel4" }, tag = "pip", shadow = true })
-	add(out, "PipBlock", "Block", q.a, P + 3.4, q.l, 8, 5, 17, INK, { solid = true, t = 1, tier = "inside" })
+	add(out, "PipBlock", "Block", q.a, P + 3.4, q.l, 8, 5, 17, INK, { solid = true, t = 1, tier = "inside", tag = "pipstand" })
+	local from = #out
 	plaque(out, q.a, q.l + 14, P, 0, 1, "7  PIP", "FASTEST IN VELORA, 1934", 7.4)
+	for i = from + 1, #out do
+		out[i].tag = "pipstand" -- (all of it away at night, when he's off it: client/MotorNight)
+	end
 end
 
 -- The lobby inside the front doors: Marge's ticket desk, the clock, old petrol pumps.

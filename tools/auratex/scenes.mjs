@@ -288,7 +288,52 @@ ${mirror('<path d="M66 -58 L81 -58 L92 50 L75 50 Z" fill="url(#p)"/><path d="M70
   const mineGems = () => svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-100 -100 200 200">${[[-36, 28, -32, 0.72], [38, 26, 30, 0.76], [0, 14, -3, 1.05], [-16, 40, -14, 0.6], [21, 42, 16, 0.56]].map(([x, y, r, k]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M-19 40 L-22 -38 L0 -78 L0 46 Z" fill="#d3aaff"/><path d="M0 -28 L22 -38 L19 40 L0 46 Z" fill="#7a4cc4"/><path d="M-22 -38 L0 -78 L22 -38 L0 -28 Z" fill="#f1e2ff"/><path d="M0 -78 L22 -38 L0 -28 Z" fill="#b98af2"/></g>`).join('')}
 <path d="M-92 96 L-86 72 L-62 58 L-40 66 L-22 54 L4 64 L26 55 L48 66 L70 60 L88 76 L94 96 Z" fill="#4a4354"/><path d="M-86 72 L-62 58 L-40 66 L-54 82 Z M-22 54 L4 64 L-8 80 L-30 74 Z M26 55 L48 66 L36 82 L14 74 Z M70 60 L88 76 L66 84 Z" fill="#7b7088"/><path d="M-40 66 L-22 54 L-30 74 Z M4 64 L26 55 L14 74 Z M48 66 L70 60 L66 84 Z" fill="#5f566c"/></svg>`, 512)
 
+  // ── Night at the Museum ──────────────────────────────────────────────────────────────────────
+  // The great hall after dark: a red carpet with brass edges down a polished floor, plum walls over
+  // dark panelling, the first sun lying along the floor.
+  const galleryHall = () => {
+    const wood = streaks(151), wall = streaks(157)
+    return still((x, y, d) => {
+      const near = smooth(0.05, 0.4, d)
+      const u = y > 0 ? Math.abs((x / y) * BED) : 9
+      const haze = rgb('#ffb27a')
+      let c
+      if (u < 0.92) {
+        c = times(rgb('#6a3f38'), 0.6 + 0.6 * wood(u * 2.4, near))
+        c = mix(c, rgb('#ffc48a'), 0.34 * gauss(u - 0.62, 0.16) * (1 - smooth(0.1, 0.9, d)))
+        if (u < 0.36) c = times(mix(rgb('#b3243f'), rgb('#7d1430'), smooth(0, 0.36, u)), 0.86 + 0.24 * wood(u * 7 + 3, near))
+        c = mix(c, rgb('#ffd98a'), 0.9 * band(0.35, 0.375, 0.006, u))
+        c = mix(c, rgb('#241026'), 0.6 * smooth(0.72, 0.92, u))
+      } else {
+        const h = -y / Math.max(1e-4, Math.abs(x))
+        c = times(mix(rgb('#6d4390'), rgb('#2f1a4c'), smooth(-0.1, 1.1, h)), 0.82 + 0.3 * wall(h * 1.3 + 2, near))
+        if (h < -0.1) c = times(rgb('#5a3140'), 0.7 + 0.5 * wall(h * 4 + 9, near))
+        c = mix(c, rgb('#ffd98a'), 0.8 * band(-0.115, -0.085, 0.008, h))
+        c = mix(c, rgb('#ffcf9a'), 0.2 * gauss(h - 0.25, 0.3))
+      }
+      return mix(haze, c, 0.1 + 0.9 * smooth(0, 0.66, d))
+    })
+  }
+  // The arch at the hall's end, the sun just up over the city outside.
+  const galleryDawn = () => svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-100 -100 200 200"><defs><linearGradient id="s" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7d6fd0"/><stop offset=".45" stop-color="#ff9fae"/><stop offset=".8" stop-color="#ffd48a"/><stop offset="1" stop-color="#fff0c0"/></linearGradient><linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#a8752f"/><stop offset=".5" stop-color="#ffe2a0"/><stop offset="1" stop-color="#a8752f"/></linearGradient><radialGradient id="g"><stop offset="0" stop-color="#fffdf0"/><stop offset=".45" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient><clipPath id="c"><path d="M-62 70 V-8 A62 62 0 0 1 62 -8 V70 Z"/></clipPath></defs>
+<g clip-path="url(#c)"><rect x="-70" y="-80" width="140" height="160" fill="url(#s)"/><circle cy="8" r="56" fill="url(#g)"/><circle cy="8" r="19" fill="#fffbe6"/><path d="M-70 80 V30 H-58 V12 H-49 V34 H-42 V20 H-33 V42 H-25 V33 H-17 V47 H-6 V41 H6 V48 H16 V30 H24 V40 H32 V14 H36 V6 H40 V14 H44 V36 H52 V24 H61 V34 H70 V80 Z" fill="#8f4a78"/></g>
+<path d="M-66 72 V-8 A66 66 0 0 1 66 -8 V72" fill="none" stroke="url(#b)" stroke-width="8"/></svg>`, 1024)
+  // An arch across the hall: two fluted columns, brass at foot and head, a coffered beam between.
+  const galleryArch = () => svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-100 -100 200 200"><defs><linearGradient id="p" x1="0" x2="1"><stop offset="0" stop-color="#6d4a7e"/><stop offset=".42" stop-color="#e6cfe0"/><stop offset="1" stop-color="#8d68a0"/></linearGradient><linearGradient id="t" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4d2f66"/><stop offset="1" stop-color="#b394c4"/></linearGradient><linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#8f5f22"/><stop offset=".42" stop-color="#ffe2a0"/><stop offset="1" stop-color="#9a6a2c"/></linearGradient></defs>
+${mirror('<path d="M75 -54 L91 -54 L92 44 L74 44 Z" fill="url(#p)"/><path d="M78.5 -48 V40 M82.5 -48 V40 M86.5 -48 V40" stroke="#6a4678" stroke-width="1.3" opacity=".6" stroke-linecap="round"/><rect x="72" y="-60" width="22" height="7" rx="2.5" fill="url(#b)"/><rect x="74" y="-53" width="18" height="3" rx="1.5" fill="url(#b)"/><rect x="72" y="41" width="22" height="4" rx="2" fill="url(#b)"/><rect x="70" y="44" width="26" height="8" rx="2" fill="url(#p)"/>')}
+<path d="M-94 -79 L94 -79 L94 -60 L73 -60 C62 -60 58 -66 40 -66 L-40 -66 C-58 -66 -62 -60 -73 -60 L-94 -60 Z" fill="url(#t)"/><path d="M-73 -60 C-62 -60 -58 -66 -40 -66 L40 -66 C58 -66 62 -60 73 -60" fill="none" stroke="#ffd98a" stroke-width="2.2"/></svg>`, 1024)
+  // One of the exhibits head on, on its plinth: an old saloon with its eyes open.
+  const galleryCar = () => svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-100 -100 200 200"><defs><linearGradient id="h" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7f9be0"/><stop offset="1" stop-color="#33407e"/></linearGradient><linearGradient id="r" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5b72ba"/><stop offset="1" stop-color="#2c3568"/></linearGradient><linearGradient id="b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe9b4"/><stop offset="1" stop-color="#a8752f"/></linearGradient><linearGradient id="p" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d9c3e2"/><stop offset="1" stop-color="#5f3f78"/></linearGradient><radialGradient id="e"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ffe9a0"/><stop offset="1" stop-color="#ffb43d"/></radialGradient></defs>
+<ellipse cy="80" rx="92" ry="13" fill="#3a2350"/><path d="M-90 62 V78 A90 12 0 0 0 90 78 V62 Z" fill="url(#p)"/><ellipse cy="62" rx="90" ry="12" fill="#cdb4d8"/><ellipse cy="62" rx="90" ry="12" fill="none" stroke="#ffd98a" stroke-width="2"/>
+<rect x="-62" y="24" width="20" height="40" rx="7" fill="#17131f"/><rect x="42" y="24" width="20" height="40" rx="7" fill="#17131f"/>
+<path d="M-38 -30 C-36 -62 -24 -68 0 -68 C24 -68 36 -62 38 -30 Z" fill="url(#r)"/><path d="M-30 -32 C-29 -54 -20 -59 0 -59 C20 -59 29 -54 30 -32 Z" fill="#ffd9a0" opacity=".85"/><path d="M0 -59 V-32" stroke="#2c3568" stroke-width="3"/>
+<path d="M-70 44 C-74 8 -60 -4 -44 2 L-38 -30 H38 L44 2 C60 -4 74 8 70 44 C60 30 46 32 40 50 H-40 C-46 32 -60 30 -70 44 Z" fill="url(#h)"/>
+<path d="M-22 48 V-6 C-22 -20 -12 -26 0 -26 C12 -26 22 -20 22 -6 V48 Z" fill="url(#b)"/><path d="M-16 44 V-5 C-16 -15 -9 -20 0 -20 C9 -20 16 -15 16 -5 V44 Z" fill="#2a2036"/><path d="M-10 43 V-12 M-5 43 V-17 M0 43 V-19 M5 43 V-17 M10 43 V-12" stroke="#ffe2a0" stroke-width="2"/>
+<rect x="-66" y="46" width="132" height="8" rx="4" fill="url(#b)"/>
+<circle cx="-41" cy="8" r="17" fill="url(#b)"/><circle cx="41" cy="8" r="17" fill="url(#b)"/><circle cx="-41" cy="8" r="13" fill="url(#e)"/><circle cx="41" cy="8" r="13" fill="url(#e)"/><circle cx="-37" cy="9" r="5.5" fill="#2a1a3c"/><circle cx="37" cy="9" r="5.5" fill="#2a1a3c"/><circle cx="-35.4" cy="7" r="1.8" fill="#fff"/><circle cx="38.6" cy="7" r="1.8" fill="#fff"/></svg>`, 512)
+
   return {
+    galleryhall: galleryHall, gallerydawn: galleryDawn, galleryarch: galleryArch, gallerycar: galleryCar,
     minedrift: mineDrift, minetimber: mineTimber, minelamp: mineLamp, minegems: mineGems,
     infernolava: infernoLava, infernogate: infernoGate, infernoeyes: infernoEyes, torchpost: torchPost,
     serpenthall: serpentHall, serpenthead: serpentHead, serpenteyes: serpentEyes, serpentcolumn: serpentColumn,

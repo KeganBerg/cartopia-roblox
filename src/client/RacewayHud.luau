@@ -338,7 +338,7 @@ function RacewayHud.layout()
 		stackBottom = math.max(stackBottom, bottomOf(g) + below)
 		return bottomOf(g) + below + EDGE
 	end
-	for _, name in { "LabTimer", "LabSignal", "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "CaseCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "SandTimer", "BoneFinder", "PloughCard", "ShellPill", "StashPill", "MinePill", "NuggetPill", "GlobePill", "PostcardPill", "SandPill", "SpeedCard", "FathomAir", "FathomGear" } do
+	for _, name in { "LabTimer", "LabSignal", "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "CaseCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "SandTimer", "BoneFinder", "PloughCard", "ShellPill", "StashPill", "MinePill", "NuggetPill", "GlobePill", "PostcardPill", "SandPill", "SpeedCard", "FathomAir", "FathomGear", "MotorBook", "MotorWord" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
 			local beside = if name == "NuggetPill" then "BoneFinder" elseif name == "GlobePill" then "PloughCard" else nil

@@ -37,7 +37,18 @@ local TALK = 46 -- Marge moves while the camera's this near her
 
 local player = Players.LocalPlayer
 
-type Tagged = { part: BasePart, rest: CFrame, p: any }
+-- A part this (or client/MotorNight) moves: its piece, and its place at rest in the block's frame. Moved
+-- to `rest * AnimalMeshes.turnOf(p)`: a mesh lies its own way round in its piece's box.
+export type Tagged = { part: BasePart, rest: CFrame, p: any }
+
+-- For client/MotorNight: the block's frame and the museum's model (nil until they're made), the parts
+-- with a tag by "<lot>/<tag>", and two switches: `night`, it's night for this player (no visitors, no
+-- Marge at her desk, whatever the hour), and `held`, something else is moving the shadow pieces.
+MotorMuseum.frame = nil :: CFrame?
+MotorMuseum.root = nil :: Model?
+MotorMuseum.tagged = {} :: { [string]: { Tagged } }
+MotorMuseum.night = false
+MotorMuseum.held = false
 
 function MotorMuseum.start()
 	task.spawn(function()
@@ -53,6 +64,7 @@ function MotorMuseum.start()
 		local root = Instance.new("Model")
 		root.Name = "VeloraMotorMuseum"
 		root.Parent = workspace
+		MotorMuseum.frame, MotorMuseum.root = frame, root
 
 		-- Its pieces by tier, only while you're in reach of it (a few thousand of them to keep otherwise).
 		local lists: { [string]: { any } }? = nil
@@ -67,7 +79,7 @@ function MotorMuseum.start()
 		end
 
 		-- The parts this moves, by their piece's tag, each with its place at rest in the block.
-		local tagged: { [string]: { Tagged } } = {}
+		local tagged = MotorMuseum.tagged
 		local models: { [string]: Model } = {}
 		local function build(name: string, list: { any })
 			local m = Instance.new("Model")
@@ -174,11 +186,11 @@ function MotorMuseum.start()
 				show("exhibits", within, function()
 					build("exhibits", Halls.exhibits(today))
 				end)
-				show("marge", within, hire)
-				if not within then
+				show("marge", within and not MotorMuseum.night, hire)
+				if not models.marge then
 					marge = nil
 				end
-				show("visitors", within and not clock.isNight(DateTime.now().UnixTimestampMillis), open)
+				show("visitors", within and not MotorMuseum.night and not clock.isNight(DateTime.now().UnixTimestampMillis), open)
 			end
 			if not models.inside then
 				return
@@ -205,7 +217,7 @@ function MotorMuseum.start()
 					end
 				end
 			end
-			if M.hallAt(here.X, here.Z) == "lights" then
+			if not MotorMuseum.held and M.hallAt(here.X, here.Z) == "lights" then
 				for i, s in Halls.SCULPTURES do
 					local spin = CFrame.new(s.a, 0, s.l) * CFrame.Angles(0, t * TURN * (if i == 2 then -1 else 1), 0) * CFrame.new(-s.a, 0, -s.l)
 					for _, x in tagged[`inside/sculpture{i}`] or {} do

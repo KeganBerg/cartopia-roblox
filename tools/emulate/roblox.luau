@@ -143,6 +143,7 @@ local function lookAt(at, target, up)
 	return CFrame.new(at.X, at.Y, at.Z, right.X, up2.X, back.X, right.Y, up2.Y, back.Y, right.Z, up2.Z, back.Z)
 end
 FixedCFrame = setmetatable({ lookAt = lookAt }, { __index = CFrame })
+Emu.lookAt = lookAt -- (a harness's own cameras)
 
 local function pivotOf(model)
 	local ok, wp = pcall(function()

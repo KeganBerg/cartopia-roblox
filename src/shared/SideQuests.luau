@@ -183,6 +183,16 @@ local Mine = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Mine"))
 		else (require :: any)("./Mine")
 ) :: any
+local Motor = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MotorMuseum"))
+		else (require :: any)("./MotorMuseum")
+) :: any
+local MotorNight = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MotorNight"))
+		else (require :: any)("./MotorNight")
+) :: any
 local Serpent = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Serpent"))
@@ -1926,6 +1936,32 @@ local function build(): { Quest }
 			title = Mine.TITLE,
 			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
 			prize = Mine.PRIZE,
+		})
+	end
+	-- Secret: the night at the Velora Motor Museum (shared/MotorMuseum, MotorNight; server/ and
+	-- client/MotorNight). Nobody gives it: it starts for whoever hides while Marge locks up. Its four
+	-- halls go in any order and have words of their own (Popups/MotorBook), so they're not steps here.
+	-- Kegan's approved prize (2026-12-28).
+	if Motor.NIGHT_OPEN then
+		local x, z = Motor.toWorld(MotorNight.DOOR.a, MotorNight.DOOR.l)
+		local y = Motor.worldY(Motor.PLAZA) + 3
+		local steps: { Step } = {}
+		for _, s in {
+			{ MotorNight.CLOSING_KEY, "Marge has gone, and the cars are waking up! One of them is a fake with a priceless car inside." },
+			{ MotorNight.FAKE_KEY, "You found the Masquerade, hidden since 1974! Get it out before the sun comes up." },
+			{ MotorNight.OUT_KEY, "You beat the sunrise! The Masquerade and the Night Parade are yours, Night Curator!" },
+		} do
+			table.insert(steps, { x = x, y = y, z = z, needs = s[1], anywhere = true, early = true, hidden = true, text = s[2] })
+		end
+		table.insert(quests, {
+			id = MotorNight.QUEST,
+			name = "Night at the Museum",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = MotorNight.TITLE,
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
+			prize = MotorNight.PRIZE,
 		})
 	end
 	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client

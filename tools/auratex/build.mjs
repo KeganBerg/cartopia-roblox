@@ -264,6 +264,16 @@ ${f('M-36 -12L-10 -18L-14 -4Z', '#f4f4f4')}${f('M36 -12L10 -18L14 -4Z', '#9c9c9c
 ${f('M-36 -12L-14 -4L0 40Z', '#bdbdbd')}${f('M-14 -4L14 -4L0 40Z', '#dadada')}${f('M14 -4L36 -12L0 40Z', '#8a8a8a')}
 <path d="M-20 -32L20 -32L36 -12L0 40L-36 -12Z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" opacity=".9"/><path d="M-27 -14L-19 -25" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`
 }
+// The Night Parade aura's little car, from the side, with the ribbon of light it leaves: greys, so it takes
+// the aura's colours.
+function toyCar() {
+  const wheel = (x) => `<circle cx="${x}" cy="13" r="9" fill="#7d7d7d"/><circle cx="${x}" cy="13" r="5" fill="#fff"/><circle cx="${x}" cy="13" r="1.8" fill="#7d7d7d"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-50 -50 100 100"><defs><linearGradient id="t"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient></defs>
+<path d="M-48 16C-40 6 -34 3 -24 3L-24 11C-34 10 -40 11 -48 16Z" fill="url(#t)"/>
+<path d="M-27 12C-30 3 -25 -3 -17 -4L-12 -5C-9 -15 -3 -19 6 -19C14 -19 18 -14 21 -6L32 -4C40 -2 43 4 42 12Z" fill="#fff"/>
+<path d="M-7 -6C-5 -12 -1 -15 4 -15L4 -6ZM7 -15C12 -14 14 -11 16 -6L7 -6Z" fill="#8c8c8c"/>
+<path d="M-26 5L41 5" stroke="#cfcfcf" stroke-width="2"/><circle cx="39" cy="1" r="3.4" fill="#fff"/>${wheel(-13)}${wheel(27)}</svg>`
+}
 // A round glow: bright in the middle, gone well before the edge.
 const glow = () => dithered(256, (x, y) => {
   const d = Math.hypot(x, y)
@@ -684,6 +694,7 @@ const TEXTURES = [
   { key: 'clockminute', make: () => svgPng(clockHand(38, 1.7), 512) },
   { key: 'gemcracks', make: () => svgPng(gemCracks(), 1024) },
   { key: 'cutgem', make: () => svgPng(cutGem(), 256) },
+  { key: 'toycar', make: () => svgPng(toyCar(), 256) },
   { key: 'bolt', make: () => svgPng(bolt(), 256) },
   { key: 'pebble', make: () => svgPng(pebble(), 256) },
   { key: 'rays', make: raysOf(12, 1.6, 0) },

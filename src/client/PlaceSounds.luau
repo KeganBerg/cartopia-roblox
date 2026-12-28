@@ -64,6 +64,8 @@ local PRESETS = {
 	-- Canary Deep under the Old Granite Quarry (client/Mine): dripping rock, and nothing else, so the
 	-- canary's song is there to be followed.
 	canarydeep = { bed = "catacombs", calls = { "drip" } },
+	-- The Velora Motor Museum after dark (client/MotorNight): slow jazz, a long way off.
+	motorNight = { music = "pastMusic", calls = {} },
 	-- Station 13 (client/StationThirteen): old tiles, a drip, the hum of the tunnels.
 	station13 = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },
 	station13Train = { bed = "trainRide", calls = {} },

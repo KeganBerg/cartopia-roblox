@@ -39,6 +39,9 @@ const GRIDS = { leaf: 4, petal: 4, flame: 4, arc: 4, coin: 4, confetti: 4, puff:
 // ZOOM=<n> zooms the camera in (2 = twice as close).
 const ZOOM = Number(process.env.ZOOM ?? 1)
 
+const MOTOR = JSON.parse(readFileSync(join(ROOT, 'tools/models/props/motor.json'), 'utf8')).filter((m) => m.name.startsWith('toy'))
+const TOYS = Object.fromEntries(MOTOR.map((m) => [m.name, m.meshes]))
+
 const page = `<!doctype html><html><body style="margin:0;background:#000">
 <canvas id="c" width="${SIZE}" height="${SIZE}"></canvas>
 <script type="module">
@@ -67,6 +70,7 @@ function tex(kind) {
   }
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t
 }
+const TOYS = ${JSON.stringify(TOYS)}
 const texCache = {}
 const OWN = new Set(${JSON.stringify(AURATEX)}), GRID = ${JSON.stringify(GRIDS)}
 const loader = new T.TextureLoader()
@@ -179,6 +183,28 @@ window.play = (look, frames, fps, warm) => {
     const sp = new T.Sprite(new T.SpriteMaterial({ map: texCache[o.lamp.tex] ??= tex(o.lamp.tex), color: o.lamp.color, transparent: true, depthWrite: false }))
     sp.scale.set(o.lamp.size, o.lamp.size, 1); sp.renderOrder = 2; scene.add(sp); lamps.push({ sp, o, i })
   }
+  // Its little cars of light (Toy), from the baked meshes, each with its ribbon.
+  const toys = []
+  for (const o of look.orbits || []) if (o.toys) for (let i = 0; i < o.n; i++) {
+    const c = o.toys[i % o.toys.length], g = new T.Group()
+    for (const m of TOYS[c.model]) {
+      const geo = new T.BufferGeometry()
+      geo.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); geo.setIndex(m.idx); geo.translate(m.at[0], m.at[1] - 0.35, m.at[2])
+      g.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color: m.look.c === '#ffffff' ? c.color : c.deep })))
+    }
+    scene.add(g); toys.push({ g, o, i, c, ribbon: null })
+  }
+  const driveAt = (g, o, i, t) => { const a = orbitAt(o, i, t), b = orbitAt(o, i, t + 0.02); g.position.copy(ROOT).add(a); g.lookAt(ROOT.clone().add(a).multiplyScalar(2).sub(ROOT).sub(b)); g.rotateZ(o.speed > 0 ? -0.16 : 0.16) }
+  const drawToys = (t) => {
+    for (const q of toys) {
+      driveAt(q.g, q.o, q.i, t)
+      if (q.ribbon) { scene.remove(q.ribbon); q.ribbon.geometry.dispose() }
+      const line = []
+      for (let k = 0; k <= 16; k++) line.push(ROOT.clone().add(orbitAt(q.o, q.i, t - 0.27 - (k / 16) * 1.1)))
+      q.ribbon = beam(line, 'beam', (f) => 1 * (1 - 0.85 * f), (f) => colorAt([q.c.color, q.c.deep], f), (f) => 0.75 * (1 - f), cam, 0.5, 1, 0)
+      scene.add(q.ribbon)
+    }
+  }
   for (const em of ems) em.map = texCache[em.e.tex] ??= tex(em.e.tex)
   const dt = 1 / fps
   let t = 0
@@ -220,7 +246,7 @@ window.play = (look, frames, fps, warm) => {
       }
     }
     for (const l of lamps) l.sp.position.copy(ROOT.clone().add(orbitAt(l.o, l.i, t)))
-    drawFlows(t); drawBolts(t)
+    drawFlows(t); drawBolts(t); drawToys(t)
   }
   for (let i = 0; i < warm * fps; i++) step()
   const out = []

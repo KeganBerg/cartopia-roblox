@@ -297,6 +297,15 @@ if shared("Mine").OPEN then
 		end
 	end
 end
+-- (And the night at the Velora Motor Museum, once it opens: shared/MotorNight.)
+if shared("MotorMuseum").NIGHT_OPEN then
+	for i, p in ExplorerBook.PAGES do
+		if p.id == "secret:stoneserpent" then
+			table.insert(ExplorerBook.PAGES, i + 1, secret("nightmuseum", "Night at the Museum", "🌙", "The cars in the Velora Motor Museum are never parked quite the same way in the morning"))
+			break
+		end
+	end
+end
 
 -- One page per Golden Key, in the keys' own order, before the Rare Finds.
 do

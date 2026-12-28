@@ -52,6 +52,11 @@ do
 	if Mine.OPEN then
 		Prefs.FINDABLE.canarydeep = true
 	end
+	-- (And the night at the Velora Motor Museum: shared/MotorNight.)
+	local Motor = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MotorMuseum")) else (require :: any)("../shared/MotorMuseum")) :: any
+	if Motor.NIGHT_OPEN then
+		Prefs.FINDABLE.nightmuseum = true
+	end
 end
 local function cleanFound(raw: any): { string }
 	local out = {}

@@ -927,6 +927,11 @@ if shared("Mine").OPEN then
 	table.insert(Places.RUMOURS, { id = "canarydeep", icon = "🐤", text = "Something still sings behind the boards at the old quarry" })
 end
 
+-- (Night at the Velora Motor Museum, shared/MotorNight: be inside when Marge locks up.)
+if MotorMuseum.NIGHT_OPEN then
+	table.insert(Places.RUMOURS, { id = "nightmuseum", icon = "🌙", text = "The cars in the Velora Motor Museum are never parked quite the same way in the morning" })
+end
+
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
 -- Once a player has been inside a secret (server/Prefs.watchFound, Places.entered), the Warp menu
 -- offers a way back to its entrance, on foot (Kegan, 2026-12-14: "when they find the sewers and
@@ -963,9 +968,13 @@ end
 if shared("Mine").OPEN then
 	table.insert(Places.SECRETS, { id = "canarydeep", name = "Canary Deep", sub = "The boards at the Old Granite Quarry", icon = "🐤", plain = true })
 end
+if MotorMuseum.NIGHT_OPEN then
+	-- (Found once the night's begun for them: server/MotorNight says so.)
+	table.insert(Places.SECRETS, { id = "nightmuseum", name = "Night at the Museum", sub = "The Motor Museum's side door, after dark", icon = "🌙" })
+end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil, canarydeep = shared("Mine").OPEN or nil }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil, canarydeep = shared("Mine").OPEN or nil, nightmuseum = MotorMuseum.NIGHT_OPEN or nil }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -1009,6 +1018,9 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	elseif id == "canarydeep" then
 		-- (Found once you're through the boards and down in the mine, not from the quarry.)
 		return shared("Mine").OPEN and shared("Mine").where(x, y, z) ~= nil
+	elseif id == "nightmuseum" then
+		-- (By day it's anyone's: server/MotorNight marks it, once they've been shut in.)
+		return false
 	elseif id == "manor" then
 		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
 		return shared("MansionRooms").indoors(x, y, z)
@@ -1139,6 +1151,12 @@ function Places.secretSpot(id: string): { [string]: number }?
 		local x, _, z = M.camp(9, 0, 43)
 		local lx, _, lz = M.camp(M.MOUTH.u, 0, M.MOUTH.v)
 		return { x = x, y = M.CAMP.y, z = z, lx = lx, lz = lz }
+	elseif id == "nightmuseum" then
+		-- On the forecourt, by Marge's side door, facing it.
+		local q = shared("MotorNight").DOOR
+		local x, z = MotorMuseum.toWorld(q.a - 8, q.l)
+		local lx, lz = MotorMuseum.toWorld(q.a + 8, q.l)
+		return { x = x, y = MotorMuseum.worldY(MotorMuseum.PLAZA), z = z, lx = lx, lz = lz }
 	elseif id == "manor" then
 		-- Outside the chained gates, by Old Mortimer, facing the house.
 		local g = shared("Mansion").GATE_SPOT

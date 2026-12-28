@@ -316,6 +316,44 @@ AREAS.motormuseum = {
 	end,
 }
 
+-- And after dark (shared/MotorNightKit): its shut doors, everyone's eyes, and what the halls get.
+AREAS.motornight = {
+	pieces = function()
+		local Mo = emu.require(RS.Shared.MotorMuseum)
+		local Halls = emu.require(RS.Shared.MotorHalls)
+		local Kit = emu.require(RS.Shared.MotorNightKit)
+		local Ring = emu.require(RS.Shared.MotorRing)
+		local out = {}
+		local x0, z0 = Mo.toWorld(0, 0)
+		local y0 = Mo.worldY(0)
+		-- (Big Six's own shut top and Pip's stand are put away at night: client/MotorNight.)
+		local day = {}
+		for _, p in Halls.building() do
+			if p.tag ~= "bigsix:shut" and p.tag ~= "pipstand" then
+				table.insert(day, p)
+			end
+		end
+		framed(day, out, x0, y0, z0, Mo.YAW)
+		framed(Halls.exhibits(20815), out, x0, y0, z0, Mo.YAW)
+		for _, list in { Kit.doors(), Kit.eyes(20815), Kit.lights(), Kit.engine(), Kit.crash() } do
+			framed(list, out, x0, y0, z0, Mo.YAW)
+		end
+		-- (The shutters' boxes and their plates, drawn as if at the origin, round the drive.)
+		local function round(list, s, off, turn)
+			local a, l, da, dl = Ring.at(s, off)
+			local x, z = Mo.toWorld(a, l)
+			framed(list, out, x, Mo.worldY(Mo.P), z, Mo.YAW + turn(da, dl))
+		end
+		for _, s in Ring.SHUTTERS do
+			round(Kit.housing(), s, 0, Halls.facing)
+		end
+		for n, q in Ring.PLATES do
+			round(Kit.plate(n), q.s, q.off, Halls.heading)
+		end
+		return out
+	end,
+}
+
 -- The Velora Reserve bank and The Hideout garage behind it (shared/Reserve: heists).
 AREAS.reserve = {
 	pieces = function()

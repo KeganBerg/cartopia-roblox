@@ -270,6 +270,38 @@ const plinthrim = thing((g) => {
   flatRing(11.5, 0.24, brass(), 0, 1.85, 0, g, 60)
   flatRing(11.75, 0.2, brass(), 0, 0.22, 0, g, 60)
 })
+// A ring of light on the floor, 10 across from its middle to its edge (at night, where to stand or drive).
+const glowring = thing((g) => {
+  const band = [[8.6, 0], [10, 0], [9.85, 0.3], [8.75, 0.3], [8.6, 0]].map((p) => new T.Vector2(...p))
+  put(new T.LatheGeometry(band, 64), glow('#ffffff'), 0, 0, 0, g)
+})
+// The shadow of a car on the light hall's screen, nose to +x, in three: nose, cabin, tail, each about the
+// middle it turns round (6.5 over the road), and a softer edge behind it.
+const TOP = [[-22, 3.4], [-22.2, 6], [-20.6, 8.4], [-15, 9.7], [-11.6, 11.2], [-7.4, 14.2], [-2.4, 15.7], [2.6, 15], [7.2, 11.4], [9.6, 10.2], [16, 9.2], [20.4, 7.4], [22, 4.8], [21.8, 3.4]]
+const shadowOf = (middle) => thing((g) => {
+  const curve = new T.CatmullRomCurve3(TOP.map(([x, y]) => new T.Vector3(x, y, 0)), false, 'centripetal').getPoints(160)
+  const top = (x) => {
+    let best = 3
+    for (let i = 1; i < curve.length; i++) {
+      const [p, q] = [curve[i - 1], curve[i]]
+      if ((p.x <= x && q.x >= x) || (q.x <= x && p.x >= x)) best = Math.max(best, p.y + ((q.y - p.y) * (x - p.x)) / (q.x - p.x || 1))
+    }
+    return best
+  }
+  const foot = (x) => {
+    let y = 2.5
+    for (const w of [-13.4, 13.6]) if (Math.abs(x - w) < 3.7) y = Math.min(y, 3.7 - Math.sqrt(3.7 ** 2 - (x - w) ** 2))
+    return y
+  }
+  for (const [soft, l] of [[0, matte('#33202c')], [0.8, matte('#6b4a4a')]]) {
+    const a = Math.max(-22.15, middle - 7.3), b = Math.min(21.95, middle + 7.3 + (middle > 0 ? 1 : 0))
+    const xs = Array.from({ length: 41 }, (_, i) => a + ((b - a) * i) / 40)
+    // (Softer only round the car's own outline, not where it's cut in three.)
+    const out = (x) => x - middle + (middle > 0 ? soft * Math.max(0, (x - middle) / 7.3) : middle < 0 ? soft * Math.min(0, (x - middle) / 7.3) : 0)
+    const s = new T.Shape([...xs.map((x) => new T.Vector2(out(x), foot(x) - 6.5 - soft * 0.6)), ...xs.reverse().map((x) => new T.Vector2(out(x), top(x) - 6.5 + soft))])
+    put(new T.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }), l, 0, 0, soft ? -0.05 : 0, g)
+  }
+})
 // A picture's gilt frame, 14 by 11, about its middle, with its lamp and its name plate.
 const frame = thing((g) => {
   for (const q of [-1, 1]) {
@@ -535,6 +567,10 @@ export const THINGS = {
   monogram,
   ropes,
   plinthrim,
+  glowring,
+  shadow1: shadowOf(14.6),
+  shadow2: shadowOf(0),
+  shadow3: shadowOf(-14.6),
   frame,
   bench,
   pendant,
