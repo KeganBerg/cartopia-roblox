@@ -2276,6 +2276,33 @@ end
 -- CFrame.lookAt). Tiers: mid (the bulk, the wheels, the name), near (lights, glass, grille,
 -- tanks, stacks, skirts, mirrors, doors, the awning and its guests), fine (handles, wipers,
 -- lug nuts, steps, the awning's tables).
+-- The truck itself is a real model (tools/servicecars, geo/transporter.ts) once its shapes are in;
+-- until then, blocks. Which one each truck got, by its seed, so its nearer tiers match.
+local RIG = "svc:transporter"
+local RIG_SECOND = Color3.fromHex("#12a0d8") -- its second colour as modelled
+local realRig: { [number]: boolean } = {}
+local function rig(m: Instance, cf: CFrame, col: Color3, col2: Color3): boolean
+	if not Builder.has(RIG) or not (Builder.previewMeshes or Builder.complete(RIG)) then
+		return false
+	end
+	local truck = Builder.build(RIG, col)
+	if not truck then
+		return false
+	end
+	truck.Name = "Transporter"
+	for _, d in truck:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, false
+			if not d:GetAttribute("Paint") and d.Color:ToHex() == RIG_SECOND:ToHex() then
+				d.Color = col2
+			end
+		end
+	end
+	-- (Its nose is +Z, ours -Z.)
+	truck:PivotTo(cf * CFrame.Angles(0, math.pi, 0))
+	truck.Parent = m
+	return true
+end
 local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string, seed: number)
 	local col, col2 = Color3.fromHex(t[2]), Color3.fromHex(t[3])
 	local W = 8.6
@@ -2290,6 +2317,19 @@ local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string,
 	local trailerWheels = { 22, 17.6, 13.2 }
 	local tractorWheels = { -9, -12.8, -23.2 }
 	if tier == "mid" then
+		realRig[seed] = rig(m, cf, col, col2)
+		if realRig[seed] then
+			-- What it's solid with, and the team's name on both sides of the box.
+			local box = part(m, Vector3.new(W, 14, TR0 - TR1), at(0, 7, (TR0 + TR1) / 2), col, nil, true)
+			box.Transparency = 1
+			local cab = part(m, Vector3.new(W - 0.6, 11, 12), at(0, 5.5, -20.6), col, nil, true)
+			cab.Transparency = 1
+			local name = part(m, Vector3.new(W + 0.3, 6.6, 28), at(0, 10.2, 1.4), col)
+			name.Transparency = 1
+			words(name, t[1], col2, Enum.NormalId.Right, NAVY, nil, 10, 600)
+			words(name, t[1], col2, Enum.NormalId.Left, NAVY, nil, 10, 600)
+			return
+		end
 		-- The trailer's box, its chassis rails under it, the skirt.
 		local box = part(m, Vector3.new(W, BOX_Y1 - BOX_Y0, TR0 - TR1), at(0, (BOX_Y0 + BOX_Y1) / 2, (TR0 + TR1) / 2), col, nil, true)
 		words(box, t[1], col2, Enum.NormalId.Right, NAVY, nil, 10, 600)
@@ -2325,81 +2365,83 @@ local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string,
 		return
 	end
 	if tier == "near" then
-		-- Rims (chrome, the team's colour at the hub).
-		for _, list in { trailerWheels, tractorWheels } do
-			for _, wz in list do
-				for _, e in { -1, 1 } do
-					local single = wz == -23.2
-					local x = e * (W / 2 - (if single then 0.6 else 1.1) + (if single then 0.62 else 0.97))
-					disc(m, 2.5, 0.1, at(x, 1.9, wz), CHROME, Enum.Material.Metal)
-					disc(m, 0.9, 0.16, at(x + e * 0.04, 1.9, wz), col2)
+		if not realRig[seed] then
+			-- Rims (chrome, the team's colour at the hub).
+			for _, list in { trailerWheels, tractorWheels } do
+				for _, wz in list do
+					for _, e in { -1, 1 } do
+						local single = wz == -23.2
+						local x = e * (W / 2 - (if single then 0.6 else 1.1) + (if single then 0.62 else 0.97))
+						disc(m, 2.5, 0.1, at(x, 1.9, wz), CHROME, Enum.Material.Metal)
+						disc(m, 0.9, 0.16, at(x + e * 0.04, 1.9, wz), col2)
+					end
+				end
+				-- The axle between.
+			end
+			-- Mud flaps behind the wheel sets, the trailer's side skirts between its axles and the tractor.
+			for _, e in { -1, 1 } do
+				for _, z in { 24.6, -6.6 } do
+					part(m, Vector3.new(1.9, 2.6, 0.2), at(e * (W / 2 - 1.1), 1.6, z), BLACK)
+				end
+				part(m, Vector3.new(0.2, 2.2, 18), at(e * (W / 2 - 0.15), BOX_Y0 - 1.2, 1.6), col2:Lerp(BLACK, 0.2))
+			end
+			-- The trailer's back: two doors with their seam, bars and handles, tail lights, a bumper.
+			part(m, Vector3.new(W - 0.4, BOX_Y1 - BOX_Y0 - 0.6, 0.2), at(0, (BOX_Y0 + BOX_Y1) / 2, TR0 + 0.05), col:Lerp(Color3.new(1, 1, 1), 0.12))
+			part(m, Vector3.new(0.15, BOX_Y1 - BOX_Y0 - 0.6, 0.25), at(0, (BOX_Y0 + BOX_Y1) / 2, TR0 + 0.1), STEEL_DARK)
+			for _, e in { -1, 1 } do
+				for _, dx in { 0.9, 2.8 } do
+					part(m, Vector3.new(0.22, BOX_Y1 - BOX_Y0 - 1.2, 0.22), at(e * dx, (BOX_Y0 + BOX_Y1) / 2, TR0 + 0.2), CHROME, Enum.Material.Metal)
+				end
+				lamp(part(m, Vector3.new(1.2, 0.8, 0.2), at(e * (W / 2 - 1), BOX_Y0 - 0.6, TR0 + 0.15), Color3.fromHex("#ff2a3a"), Enum.Material.Neon))
+				part(m, Vector3.new(0.8, 0.8, 0.2), at(e * (W / 2 - 2.2), BOX_Y0 - 0.6, TR0 + 0.15), Color3.fromHex("#ffb020"), Enum.Material.Neon)
+			end
+			part(m, Vector3.new(W - 1, 0.6, 0.6), at(0, 2, TR0 - 0.2), STEEL_DARK, Enum.Material.Metal)
+			-- The box's roof: a white cap with a rim, marker lights along its top edge.
+			part(m, Vector3.new(W + 0.2, 0.4, TR0 - TR1 + 0.2), at(0, BOX_Y1 + 0.2, (TR0 + TR1) / 2), WHITE)
+			for _, e in { -1, 1 } do
+				for k = 0, 4 do
+					part(m, Vector3.new(0.2, 0.4, 0.6), at(e * (W / 2 + 0.12), BOX_Y1 - 0.4, TR1 + 2 + k * 9.5), Color3.fromHex("#ffb020"), Enum.Material.Neon)
 				end
 			end
-			-- The axle between.
-		end
-		-- Mud flaps behind the wheel sets, the trailer's side skirts between its axles and the tractor.
-		for _, e in { -1, 1 } do
-			for _, z in { 24.6, -6.6 } do
-				part(m, Vector3.new(1.9, 2.6, 0.2), at(e * (W / 2 - 1.1), 1.6, z), BLACK)
+			-- The landing legs, and the coupling over the tractor's fifth wheel.
+			for _, e in { -1, 1 } do
+				part(m, Vector3.new(0.6, BOX_Y0 - 0.2, 0.6), at(e * 2.6, (BOX_Y0 - 0.2) / 2, -8.5), STEEL_DARK, Enum.Material.Metal)
+				part(m, Vector3.new(1.2, 0.3, 1.2), at(e * 2.6, 0.15, -8.5), STEEL_DARK, Enum.Material.Metal)
 			end
-			part(m, Vector3.new(0.2, 2.2, 18), at(e * (W / 2 - 0.15), BOX_Y0 - 1.2, 1.6), col2:Lerp(BLACK, 0.2))
-		end
-		-- The trailer's back: two doors with their seam, bars and handles, tail lights, a bumper.
-		part(m, Vector3.new(W - 0.4, BOX_Y1 - BOX_Y0 - 0.6, 0.2), at(0, (BOX_Y0 + BOX_Y1) / 2, TR0 + 0.05), col:Lerp(Color3.new(1, 1, 1), 0.12))
-		part(m, Vector3.new(0.15, BOX_Y1 - BOX_Y0 - 0.6, 0.25), at(0, (BOX_Y0 + BOX_Y1) / 2, TR0 + 0.1), STEEL_DARK)
-		for _, e in { -1, 1 } do
-			for _, dx in { 0.9, 2.8 } do
-				part(m, Vector3.new(0.22, BOX_Y1 - BOX_Y0 - 1.2, 0.22), at(e * dx, (BOX_Y0 + BOX_Y1) / 2, TR0 + 0.2), CHROME, Enum.Material.Metal)
+			part(m, Vector3.new(3.6, 0.5, 3.6), at(0, 3.3, -11), BLACK)
+			-- The cab: windscreen (split), side windows, the doors' lines, the grille, the bumper,
+			-- headlamps, the sun visor, mirrors, steps, fuel tanks, the exhaust stacks.
+			local nose = -27
+			local ws = part(m, Vector3.new(W - 1.2, 3.4, 0.2), at(0, 9, -23.55) * CFrame.Angles(math.rad(-8), 0, 0), GLASS:Lerp(NAVY, 0.45), Enum.Material.Glass)
+			ws.Transparency = 0.15
+			part(m, Vector3.new(0.3, 3.4, 0.3), at(0, 9, -23.7) * CFrame.Angles(math.rad(-8), 0, 0), BLACK)
+			for _, e in { -1, 1 } do
+				local side = part(m, Vector3.new(0.2, 2.6, 3.4), at(e * (W / 2 - 0.05), 9, -21.5), GLASS:Lerp(NAVY, 0.45), Enum.Material.Glass)
+				side.Transparency = 0.15
+				part(m, Vector3.new(0.12, 6.4, 0.15), at(e * (W / 2), 6.4, -19.6), col:Lerp(BLACK, 0.4))
+				-- Mirror on its arm.
+				part(m, Vector3.new(1.6, 0.25, 0.25), at(e * (W / 2 + 0.7), 9.6, -23.4), BLACK)
+				part(m, Vector3.new(0.4, 2.2, 1.1), at(e * (W / 2 + 1.5), 9.2, -23.4), BLACK)
+				-- Fuel tank (chrome) and the step over it.
+				disc(m, 2.2, 4.6, at(e * (W / 2 - 1.4), 2.6, -14.8) * CFrame.Angles(0, math.pi / 2, 0), CHROME, Enum.Material.Metal)
+				-- Stacks behind the cab.
+				post(m, 0.8, 9, at(e * (W / 2 - 0.9), 9.4, -14.9), CHROME, Enum.Material.Metal)
+				part(m, Vector3.new(0.5, 0.3, 0.5), at(e * (W / 2 - 0.9), 14, -14.9), BLACK)
+				-- Headlamps.
+				lamp(part(m, Vector3.new(1.6, 0.9, 0.2), at(e * 2.9, 4.6, nose - 0.02), Color3.fromHex("#fffbe6")))
 			end
-			lamp(part(m, Vector3.new(1.2, 0.8, 0.2), at(e * (W / 2 - 1), BOX_Y0 - 0.6, TR0 + 0.15), Color3.fromHex("#ff2a3a"), Enum.Material.Neon))
-			part(m, Vector3.new(0.8, 0.8, 0.2), at(e * (W / 2 - 2.2), BOX_Y0 - 0.6, TR0 + 0.15), Color3.fromHex("#ffb020"), Enum.Material.Neon)
-		end
-		part(m, Vector3.new(W - 1, 0.6, 0.6), at(0, 2, TR0 - 0.2), STEEL_DARK, Enum.Material.Metal)
-		-- The box's roof: a white cap with a rim, marker lights along its top edge.
-		part(m, Vector3.new(W + 0.2, 0.4, TR0 - TR1 + 0.2), at(0, BOX_Y1 + 0.2, (TR0 + TR1) / 2), WHITE)
-		for _, e in { -1, 1 } do
+			part(m, Vector3.new(W - 1.2, 0.5, 1.4), at(0, 11.3, -23.9), col2)
+			-- The grille: a chrome frame, bars across it.
+			part(m, Vector3.new(4, 3.6, 0.2), at(0, 4.9, nose - 0.05), CHROME, Enum.Material.Metal)
 			for k = 0, 4 do
-				part(m, Vector3.new(0.2, 0.4, 0.6), at(e * (W / 2 + 0.12), BOX_Y1 - 0.4, TR1 + 2 + k * 9.5), Color3.fromHex("#ffb020"), Enum.Material.Neon)
+				part(m, Vector3.new(3.4, 0.25, 0.15), at(0, 3.5 + k * 0.7, nose - 0.17), BLACK)
 			end
+			part(m, Vector3.new(W, 1.2, 1), at(0, 1.9, nose - 0.3), CHROME, Enum.Material.Metal)
+			-- Licence plate and the team's name over the windscreen.
+			part(m, Vector3.new(2, 0.7, 0.12), at(0, 1.9, nose - 0.86), WHITE)
+			local plate = part(m, Vector3.new(W - 1.6, 1.1, 0.2), at(0, 12.6, -24.1), NAVY)
+			words(plate, t[1], WHITE, Enum.NormalId.Front, nil, nil, 20, 200)
 		end
-		-- The landing legs, and the coupling over the tractor's fifth wheel.
-		for _, e in { -1, 1 } do
-			part(m, Vector3.new(0.6, BOX_Y0 - 0.2, 0.6), at(e * 2.6, (BOX_Y0 - 0.2) / 2, -8.5), STEEL_DARK, Enum.Material.Metal)
-			part(m, Vector3.new(1.2, 0.3, 1.2), at(e * 2.6, 0.15, -8.5), STEEL_DARK, Enum.Material.Metal)
-		end
-		part(m, Vector3.new(3.6, 0.5, 3.6), at(0, 3.3, -11), BLACK)
-		-- The cab: windscreen (split), side windows, the doors' lines, the grille, the bumper,
-		-- headlamps, the sun visor, mirrors, steps, fuel tanks, the exhaust stacks.
-		local nose = -27
-		local ws = part(m, Vector3.new(W - 1.2, 3.4, 0.2), at(0, 9, -23.55) * CFrame.Angles(math.rad(-8), 0, 0), GLASS:Lerp(NAVY, 0.45), Enum.Material.Glass)
-		ws.Transparency = 0.15
-		part(m, Vector3.new(0.3, 3.4, 0.3), at(0, 9, -23.7) * CFrame.Angles(math.rad(-8), 0, 0), BLACK)
-		for _, e in { -1, 1 } do
-			local side = part(m, Vector3.new(0.2, 2.6, 3.4), at(e * (W / 2 - 0.05), 9, -21.5), GLASS:Lerp(NAVY, 0.45), Enum.Material.Glass)
-			side.Transparency = 0.15
-			part(m, Vector3.new(0.12, 6.4, 0.15), at(e * (W / 2), 6.4, -19.6), col:Lerp(BLACK, 0.4))
-			-- Mirror on its arm.
-			part(m, Vector3.new(1.6, 0.25, 0.25), at(e * (W / 2 + 0.7), 9.6, -23.4), BLACK)
-			part(m, Vector3.new(0.4, 2.2, 1.1), at(e * (W / 2 + 1.5), 9.2, -23.4), BLACK)
-			-- Fuel tank (chrome) and the step over it.
-			disc(m, 2.2, 4.6, at(e * (W / 2 - 1.4), 2.6, -14.8) * CFrame.Angles(0, math.pi / 2, 0), CHROME, Enum.Material.Metal)
-			-- Stacks behind the cab.
-			post(m, 0.8, 9, at(e * (W / 2 - 0.9), 9.4, -14.9), CHROME, Enum.Material.Metal)
-			part(m, Vector3.new(0.5, 0.3, 0.5), at(e * (W / 2 - 0.9), 14, -14.9), BLACK)
-			-- Headlamps.
-			lamp(part(m, Vector3.new(1.6, 0.9, 0.2), at(e * 2.9, 4.6, nose - 0.02), Color3.fromHex("#fffbe6")))
-		end
-		part(m, Vector3.new(W - 1.2, 0.5, 1.4), at(0, 11.3, -23.9), col2)
-		-- The grille: a chrome frame, bars across it.
-		part(m, Vector3.new(4, 3.6, 0.2), at(0, 4.9, nose - 0.05), CHROME, Enum.Material.Metal)
-		for k = 0, 4 do
-			part(m, Vector3.new(3.4, 0.25, 0.15), at(0, 3.5 + k * 0.7, nose - 0.17), BLACK)
-		end
-		part(m, Vector3.new(W, 1.2, 1), at(0, 1.9, nose - 0.3), CHROME, Enum.Material.Metal)
-		-- Licence plate and the team's name over the windscreen.
-		part(m, Vector3.new(2, 0.7, 0.12), at(0, 1.9, nose - 0.86), WHITE)
-		local plate = part(m, Vector3.new(W - 1.6, 1.1, 0.2), at(0, 12.6, -24.1), NAVY)
-		words(plate, t[1], WHITE, Enum.NormalId.Front, nil, nil, 20, 200)
 		-- The awning out the trailer's right side, guests under it at tall tables, a flag.
 		local AW = 10
 		part(m, Vector3.new(AW, 0.3, 22), at(W / 2 + AW / 2, BOX_Y1 - 1.6, 6) * CFrame.Angles(0, 0, math.rad(-6)), col2)
@@ -2428,26 +2470,28 @@ local function transporter(m: Instance, cf: CFrame, t: { string }, tier: string,
 		return
 	end
 	-- fine
-	for _, e in { -1, 1 } do
-		-- Door handles, steps, wipers.
-		part(m, Vector3.new(0.15, 0.25, 0.9), at(e * (W / 2 + 0.05), 7.2, -20.8), CHROME, Enum.Material.Metal)
-		for k = 0, 1 do
-			part(m, Vector3.new(1.4, 0.25, 1.4), at(e * (W / 2 - 0.4), 3.2 + k * 1.3 - 0.8, -18.6), STEEL, Enum.Material.DiamondPlate)
-		end
-		part(m, Vector3.new(2.6, 0.15, 0.15), at(e * 1.6, 7.5, -23.85) * CFrame.Angles(0, 0, e * math.rad(20)), BLACK)
-		-- Lug nuts on each hub.
-		for _, list in { trailerWheels, tractorWheels } do
-			for _, wz in list do
-				local single = wz == -23.2
-				local x = e * (W / 2 - (if single then 0.6 else 1.1) + (if single then 0.62 else 0.97) + 0.08)
-				for k = 0, 5 do
-					local a = k * math.pi / 3
-					part(m, Vector3.new(0.12, 0.2, 0.2), at(x, 1.9 + math.sin(a) * 0.75, wz + math.cos(a) * 0.75), CHROME, Enum.Material.Metal)
+	if not realRig[seed] then
+		for _, e in { -1, 1 } do
+			-- Door handles, steps, wipers.
+			part(m, Vector3.new(0.15, 0.25, 0.9), at(e * (W / 2 + 0.05), 7.2, -20.8), CHROME, Enum.Material.Metal)
+			for k = 0, 1 do
+				part(m, Vector3.new(1.4, 0.25, 1.4), at(e * (W / 2 - 0.4), 3.2 + k * 1.3 - 0.8, -18.6), STEEL, Enum.Material.DiamondPlate)
+			end
+			part(m, Vector3.new(2.6, 0.15, 0.15), at(e * 1.6, 7.5, -23.85) * CFrame.Angles(0, 0, e * math.rad(20)), BLACK)
+			-- Lug nuts on each hub.
+			for _, list in { trailerWheels, tractorWheels } do
+				for _, wz in list do
+					local single = wz == -23.2
+					local x = e * (W / 2 - (if single then 0.6 else 1.1) + (if single then 0.62 else 0.97) + 0.08)
+					for k = 0, 5 do
+						local a = k * math.pi / 3
+						part(m, Vector3.new(0.12, 0.2, 0.2), at(x, 1.9 + math.sin(a) * 0.75, wz + math.cos(a) * 0.75), CHROME, Enum.Material.Metal)
+					end
 				end
 			end
+			-- The air horns on the roof.
+			post(m, 0.35, 1.6, at(e * 1.2, CAB_Y1 + 3.2, -21) * CFrame.Angles(math.pi / 2, 0, 0), CHROME, Enum.Material.Metal)
 		end
-		-- The air horns on the roof.
-		post(m, 0.35, 1.6, at(e * 1.2, CAB_Y1 + 3.2, -21) * CFrame.Angles(math.pi / 2, 0, 0), CHROME, Enum.Material.Metal)
 	end
 	-- Glasses and plates on the awning's tables.
 	for _, z in { 0, 8, 13 } do

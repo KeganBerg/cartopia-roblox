@@ -736,15 +736,47 @@ local function run()
 			tunnel, tunnelTags = nil, nil
 		end
 	end
+	-- The old canvas-topped truck the past drives, painted slate (blocks till its shapes are in). Its
+	-- headlamps' glass is what glows.
+	local function realTruck(m: Model, tags: Tags): boolean
+		local ok, car = pcall(function()
+			local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
+			local RealCar = require(ReplicatedStorage.Shared.RealCar) :: any
+			if not Builder.has("svc:truck55") or not (Builder.previewMeshes or Builder.complete("svc:truck55")) then
+				return nil
+			end
+			-- (Its nose is +Z, the props' -Z.)
+			return RealCar.build({ model = "svc:truck55", color = Color3.fromHex("#5b6573"), cf = CFrame.Angles(0, math.pi, 0), scale = Props.TRUCK_LONG / 20.6 })
+		end)
+		if not ok or not car then
+			return false
+		end
+		local beams = {}
+		for _, d in car:GetDescendants() do
+			if d:IsA("BasePart") then
+				local c = d.Color:ToHex()
+				if c == "d39b55" or c == "8d5a3b" then
+					d.Color = Color3.fromHex(if c == "d39b55" then "#737e8d" else "#434b57") -- (its canvas and boards too)
+				elseif c == "fffde7" then
+					table.insert(beams, d)
+				end
+			end
+		end
+		tags.beam = beams
+		car.Parent = m
+		return true
+	end
 	local function makeTruck(n: number): Truck
 		local m = Instance.new("Model")
 		m.Name = "SlateTruck"
 		m.WorldPivot = CFrame.identity
 		local tags: Tags = {}
-		for _, p in Props.truck() do
-			local part = piece(p, CFrame.identity, m, tags)
-			part.CanCollide = false
-			part.CanQuery = false
+		if not realTruck(m, tags) then
+			for _, p in Props.truck() do
+				local part = piece(p, CFrame.identity, m, tags)
+				part.CanCollide = false
+				part.CanQuery = false
+			end
 		end
 		local a = anchor(m, Vector3.new(0, 3.7, -11))
 		local beam = Instance.new("SpotLight")

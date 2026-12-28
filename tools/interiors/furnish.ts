@@ -237,6 +237,7 @@ function floorSheet(hit: (p: V3, d: V3, far?: number) => number, x0: number, x1:
   if (!pos.length) return null
   const g = new BufferGeometry()
   g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)) // (Merged with parts that have them.)
   g.computeVertexNormals()
   return g
 }
@@ -345,6 +346,7 @@ function cutLid(k: Kit, parts: string[], x0: number, x1: number, z0: number, z1:
   if (skirt && curtain.length) {
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute(curtain, 3))
+    g.setAttribute('uv', new Float32BufferAttribute(new Array((curtain.length / 3) * 2).fill(0), 2))
     g.computeVertexNormals()
     k.add(skirt.part, g)
   }
@@ -362,6 +364,7 @@ function tub(k: Kit, b: number[], t: number[], y0: number, y1: number) {
   const mk = (pos: number[]) => {
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)) // (Merged with parts that have them.)
     g.computeVertexNormals()
     return g
   }
@@ -386,7 +389,7 @@ export function furnish(k: Kit): Cabin | null {
   const half = Math.min(0.6, shellBox(k, ['paint'])[2] - 0.03)
   const wheel = m.wheels[0] as WheelAt | undefined
   // Rays look down from just under the wheel (or the seat backs, in a car without one).
-  const lookFrom = wheel ? wheel.y - 0.005 : Math.max(...m.seats.map((s) => s.y + s.back * 0.6))
+  let lookFrom = wheel ? wheel.y - 0.005 : Math.max(...m.seats.map((s) => s.y + s.back * 0.6))
   const frontZ = Math.max(...m.seats.map((s) => s.z))
   const front = m.seats.filter((s) => Math.abs(s.z - frontZ) < 0.03)
   const driver = wheel ? front.reduce((a, b) => (Math.abs(b.x - wheel.x) < Math.abs(a.x - wheel.x) ? b : a)) : front[0]
@@ -405,6 +408,20 @@ export function furnish(k: Kit): Cabin | null {
   let tubBack = NaN
   let tubRect: number[] | null = null
   if (wheel && !driver.own) {
+    // A body closed right across over the wheel, under its glass, hid the whole cabin (the police
+    // car's, the Sora's): paint overhead with a good space between it and the roof is that deck.
+    // Look down from over it, so it's opened up like any other body's top, and lift the seats and
+    // the wheel to where a driver sees out over the doors.
+    const at: V3 = [driver.x, lookFrom, driver.z + 0.05]
+    const up = paintHit(at, [0, 1, 0], 0.4)
+    const deck = lookFrom + up
+    const over = hit([at[0], deck + 0.012, at[2]], [0, 1, 0], 0.6)
+    if (Number.isFinite(up) && Number.isFinite(over) && over > 0.09) {
+      lookFrom = deck + 0.03
+      const rise = Math.max(0, deck - 0.17 - driver.y)
+      for (const st of front) st.y += rise
+      wheel.y = Math.max(wheel.y, driver.y + 0.12)
+    }
     const dl = paintHit([driver.x, lookFrom, driver.z + 0.05], [0, -1, 0], 0.4)
     lid = lookFrom - dl
     if (Number.isFinite(dl)) {
@@ -454,6 +471,8 @@ export function furnish(k: Kit): Cabin | null {
         if (!hollow) cutLid(k, ['paint', 'stripe'], t[0], t[1], t[2], t[3], f - 0.02, lid + 0.03, true, false, 0.45, { y: f, part: 'dash' })
         // (And anything else of the body's own running through it low down, like a glowing spine.)
         cutLid(k, ['display', 'dark', 'black'], t[0], t[1], t[2], t[3], f - 0.02, lid - 0.015, true, true)
+        // (Nor any dark shelf lying flat over the seats: the driver sits up through it.)
+        cutLid(k, ['black'], t[0], t[1], t[2], t[3], f - 0.02, lid + 0.02, true, false, 0.9)
         // (A glass house drawn as a closed box sunk into the body has a floor of glass, too. Only
         // that flat floor goes: a canopy's side windows lean in over the tub, and cutting them
         // left a hole in the side of the cabin you could see the sky through.)

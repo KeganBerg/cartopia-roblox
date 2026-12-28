@@ -69,6 +69,9 @@ jobs:
       - name: Widen the Box Flares and Widebody arches so turned and lifted tyres stay inside (Roblox only, tools/kitfit)
         run: node tools/kitfit/apply.mjs web
 
+      - name: Give every car a more realistic body with its wheels inside it (Roblox only, tools/coachwork)
+        run: node tools/coachwork/apply.mjs web
+
       - name: Add the taxi and courier rank 7 paint skins (Roblox only, tools/jobskins)
         run: node tools/jobskins/apply.mjs web
 

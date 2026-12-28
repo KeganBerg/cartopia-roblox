@@ -44,7 +44,7 @@ export function policeGeo(k: Kit, _fit: ExoticFit, h: ExoticHelpers) {
     glassRing(0.19, 0.318, 0.425, 0.292, 0.58, true),
     glassRing(0.25, 0.315, 0.425, 0.3, 0.49, true),
     glassRing(0.28, 0.31, 0.425, 0.302, 0.44, true),
-  ], 5)
+  ].reverse(), 5)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
   canopy(k, h, glass, { roof: [0.1, -0.24], pillar: [0.28, 0.12], belt: [0.27, -0.38] })
   const roofY = glass.near(-0.06).pts[4][1] + 0.009

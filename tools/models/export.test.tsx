@@ -1222,6 +1222,8 @@ it('exports every building and car', async () => {
   }
   const WORKSHOP = new Map((wsKit?.WORKSHOP_CARS ?? []).map((w) => [w.id, w]))
   const RARE_IDS = new Set(Object.keys((await import('./scene/workshopRares').catch(() => null))?.RARES ?? {}))
+  // (And the everyday cars, drawn on the same bodies.)
+  for (const id of (await import('./scene/workshopEveryday').catch(() => null))?.EVERYDAY ?? []) RARE_IDS.add(id)
   // Every car drawn: the game's own and the base cars (which aren't in CARS).
   const ALL_CARS = [...CARS, ...(wsKit?.WORKSHOP_CARS ?? []).map((w) => ({ id: w.id, body: w.body as (typeof CARS)[number]['body'], colors: w.colors }))]
   type Tri = { key: string; look: string; v: number[]; n?: number[] }
@@ -1432,11 +1434,13 @@ it('exports every building and car', async () => {
       const pieces = await render(<CarModel body={c.body as never} model={id} color={c.paint} stripe={c.stripe} />)
       models.push({ id, kind: 'car', pieces, paint })
       // Its wheels (tyre and rim, each piece centred on its hub), so they roll in the city's
-      // traffic (shared/Models/Wheels): CarModel stands them at ±len * 0.33, wid / 2 - 0.02 out.
+      // traffic (shared/Models/Wheels): CarModel stands them at ±len * 0.33, wid / 2 - 0.02 out, or
+      // where tools/coachwork put them.
       const sh = (c as { shape?: { len: number; wid: number; wheel: number } }).shape
       if (sh) {
-        const hz = sh.len * 0.33, hx = sh.wid / 2 - 0.02
-        const list = pieces.flatMap((p, i) => (Math.abs(p.m[13] - sh.wheel) < 1e-3 && Math.abs(Math.abs(p.m[14]) - hz) < 1e-3 && Math.abs(Math.abs(p.m[12]) - hx) < 0.2 ? [i] : []))
+        const own = (await import('./scene/coach')).COACH[id]
+        const hz = sh.len * 0.33, hx = own?.track[0] ?? sh.wid / 2 - 0.02, hy = own?.r ?? sh.wheel
+        const list = pieces.flatMap((p, i) => (Math.abs(p.m[13] - hy) < 1e-3 && Math.abs(Math.abs(p.m[14]) - hz) < 1e-3 && Math.abs(Math.abs(p.m[12]) - hx) < 0.2 ? [i] : []))
         if (list.length >= 4) wheelsOf[id] = list
       }
     }

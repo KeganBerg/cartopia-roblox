@@ -32,6 +32,12 @@ export const SERVICE_CARS = [
     id: 'snowplow', body: 'svcsnowplow', geo: 'snowplowGeo', file: 'snowplow', paint: '#ef6c00', stripe: '#fbc02d',
     shape: { len: 1.6, wid: 0.82, body: 0.4, lift: 0.24, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.3, taper: 1, hood: 0, wheel: 0.19, drop: 0, nose: 0.02 },
   },
+  // Not in the traffic: the race teams' transporters (client/Raceway.transporter). Its stripe is a
+  // colour nothing else on it has, so Raceway can find it.
+  {
+    id: 'transporter', body: 'svctransporter', geo: 'transporterGeo', file: 'transporter', paint: '#c62828', stripe: '#12a0d8',
+    shape: { len: 6.818, wid: 0.74, body: 0.4, lift: 0.2, cabinLen: 0.4, cabinH: 0.4, cabinZ: 0.4, taper: 1, hood: 0, wheel: 0.19, drop: 0, nose: 0.02 },
+  },
   // The cars of 1955 Velora (geo/fifties.ts, geo/haulers55.ts): the past's traffic, its parked cars and the
   // ones a traveller borrows. wheels: their rims and seats (carTrim.ts's CarStyle), band: whitewalls.
   {

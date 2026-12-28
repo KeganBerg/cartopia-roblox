@@ -1,0 +1,354 @@
+// Wheels that sit in the body (Roblox only, tools/coachwork/apply.mjs copies this file to the web
+// game's src/scene/coach.ts). Kegan, 2026-12-28: the cars should look halfway between the game's
+// and a set of realistic ones. What gave ours away as toys, whatever their body, was the wheels:
+// big, stood out past the body's side, in front of a flat black half disc painted on it.
+//
+// This runs on every car's Kit once its body is drawn, before its cabin is furnished:
+//   - its painted wells, lips and brakes come off;
+//   - its wheels get a little smaller and narrower and move in until the body covers them;
+//   - where a tyre still stood higher than the fender over it, the fender swells up to clear it
+//     (everything lying on it goes with it);
+//   - a round opening is cut through the body for each wheel, with a rolled edge, and a dark
+//     tub behind it, so there's real depth round the tyre.
+// COACH keeps where each car's wheels ended up, for CarModel's wheels and the garage's mods.
+
+import { BufferGeometry, Float32BufferAttribute, SphereGeometry } from 'three'
+
+type V3 = [number, number, number]
+type Kit = { parts: Map<string, BufferGeometry[]>; add(part: string, geo: BufferGeometry, p?: V3, r?: V3, s?: V3): void }
+export type Coach = { r: number; tyre: number; track: [number, number]; wz: [number, number]; open: number; nose: [number, number, number] }
+// A wide fender edge a car asks for as it's drawn (geo/rares.ts flares).
+export type Flare = { part: string; wide: number; bolts: boolean }
+
+export const COACH: Record<string, Coach> = {}
+
+// How round the opening is to the tyre. (Close: Kegan doesn't want dark gaps round the tyres.)
+export const OPEN = 1.075
+const SEG = 28
+
+export type Fit = {
+  r?: number // the wheel's radius (none: a little under the drawing's own)
+  tyre?: number // the tyre's width
+  track?: [number, number] // how far out each axle's wheels stand (none: just inside the body)
+  lift?: boolean // false: fenders already clear the tyres
+  lip?: string // the arch edge's part
+  keep?: boolean // the fender lips and trim it was drawn with are right as they are
+}
+
+export const tri = (g: BufferGeometry) => g.getAttribute('position').array as ArrayLike<number>
+
+// The widest the body reaches at (y, z) on one side: rays from outside, against the painted skin.
+export function skin(k: Kit, parts: string[]) {
+  const cells = new Map<number, number[][]>(), size = 0.03
+  for (const p of parts) for (const g of k.parts.get(p) ?? []) {
+    const a = tri(g)
+    for (let i = 0; i < a.length; i += 9) {
+      const t = Array.from({ length: 9 }, (_, j) => a[i + j])
+      const z0 = Math.floor(Math.min(t[2], t[5], t[8]) / size), z1 = Math.floor(Math.max(t[2], t[5], t[8]) / size)
+      for (let c = z0; c <= z1; c++) { if (!cells.has(c)) cells.set(c, []); cells.get(c)!.push(t) }
+    }
+  }
+  return (sd: number, y: number, z: number) => {
+    let best = -Infinity
+    for (const t of cells.get(Math.floor(z / size)) ?? []) {
+      const d = (t[4] - t[1]) * (t[8] - t[2]) - (t[7] - t[1]) * (t[5] - t[2])
+      if (Math.abs(d) < 1e-12) continue
+      const u = ((y - t[1]) * (t[8] - t[2]) - (t[7] - t[1]) * (z - t[2])) / d
+      const v = ((t[4] - t[1]) * (z - t[2]) - (y - t[1]) * (t[5] - t[2])) / d
+      if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue
+      best = Math.max(best, sd * (t[0] + (t[3] - t[0]) * u + (t[6] - t[0]) * v))
+    }
+    return best
+  }
+}
+
+export const box3 = (a: ArrayLike<number>) => {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < a.length; i++) { const c = i % 3; if (a[i] < lo[c]) lo[c] = a[i]; if (a[i] > hi[c]) hi[c] = a[i] }
+  return { lo, hi }
+}
+
+// Is this shape the painted well, the lip or the brake of the wheel at (r, z)?
+function ofWheel(part: string, a: ArrayLike<number>, r: number, zz: number) {
+  const { lo, hi } = box3(a)
+  if (part === 'caliper') return true
+  if (lo[0] * hi[0] <= 0 || hi[0] - lo[0] > r * 1.1) return false
+  const span = Math.max(hi[2] - lo[2], hi[1] - lo[1])
+  if (span < r * 0.45) return false
+  let far = 0, near = Infinity
+  for (let i = 0; i < a.length; i += 3) { const d = Math.hypot(a[i + 1] - r, a[i + 2] - zz); far = Math.max(far, d); near = Math.min(near, d) }
+  if (part === 'dash') return far < r && Math.max(-lo[0], hi[0]) > 0.18
+  return far < r * 1.5 && (near < r * 0.4 || near > r * 0.9) && lo[2] < zz + r * 0.5 && hi[2] > zz - r * 0.5
+}
+
+// Is it a band of the car's own round that wheel (a fender's lip, a flare, a trim line)? How far in
+// and out from the axle it lies, and across which part of x; null if it isn't one.
+function ringOf(a: ArrayLike<number>, r: number, zz: number) {
+  const { lo, hi } = box3(a)
+  if (lo[0] * hi[0] <= 0 || Math.max(-lo[0], hi[0]) < 0.2) return null
+  let far = 0, near = Infinity
+  const seen = new Set<number>()
+  for (let i = 0; i < a.length; i += 3) {
+    const y = a[i + 1] - r, z = a[i + 2] - zz, d = Math.hypot(y, z)
+    far = Math.max(far, d); near = Math.min(near, d)
+    if (y > 0) seen.add(Math.floor((Math.atan2(y, z) / Math.PI) * 8))
+  }
+  return near > r * 0.68 && far < r * 2 && seen.size >= 6 ? { near, far, x0: lo[0], x1: hi[0] } : null
+}
+
+const ease = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t) }
+
+type Cut = { zz: number; sd: number; r: number; R: number; xin: number }
+
+// Everything of a triangle list outside the wheel's opening: a half round over the axle running
+// straight down below it, from xin outward.
+function cutOut(g: BufferGeometry, cuts: Cut[]) {
+  const names = ['position', ...Object.keys(g.attributes).filter((n) => n !== 'position')]
+  const at = names.map((n) => g.getAttribute(n))
+  const count = at[0].count
+  const planes = cuts.map((c) => {
+    // n . (x, y, z) <= d is inside.
+    const list: [number, number, number, number][] = [[-c.sd, 0, 0, -c.xin]]
+    for (let i = 0; i < SEG; i++) {
+      const a = (Math.PI * (i + 0.5)) / SEG, ny = Math.sin(a), nz = Math.cos(a)
+      list.push([0, ny, nz, c.R * Math.cos(Math.PI / SEG / 2) + ny * c.r + nz * c.zz])
+    }
+    list.push([0, 0, 1, c.zz + c.R], [0, 0, -1, -(c.zz - c.R)])
+    return list
+  })
+  let polys: number[][][] = [], changed = false
+  const keep: number[][][] = []
+  for (let t = 0; t < count; t += 3) {
+    const v = [0, 1, 2].map((j) => at.flatMap((q) => Array.from({ length: q.itemSize }, (_, c) => q.array[(t + j) * q.itemSize + c] as number)))
+    polys = [v]
+    cuts.forEach((c, n) => {
+      const zs = v.map((p) => p[2]), xs = v.map((p) => p[0] * c.sd), ys = v.map((p) => p[1])
+      if (Math.max(...xs) <= c.xin || Math.min(...zs) >= c.zz + c.R || Math.max(...zs) <= c.zz - c.R || Math.min(...ys) >= c.r + c.R) return
+      const next: number[][][] = []
+      for (const poly of polys) {
+        let inside = poly
+        const out: number[][][] = []
+        for (const [a, b, d, e] of planes[n]) {
+          const f = inside.map((p) => a * p[0] + b * p[1] + d * p[2] - e)
+          if (f.every((x) => x >= -1e-7)) { out.push(inside); inside = []; break }
+          if (f.every((x) => x <= 1e-7)) continue
+          const I: number[][] = [], O: number[][] = []
+          inside.forEach((p, i) => {
+            const j = (i + 1) % inside.length, q = inside[j]
+            if (f[i] <= 0) I.push(p)
+            if (f[i] >= 0) O.push(p)
+            if ((f[i] < 0 && f[j] > 0) || (f[i] > 0 && f[j] < 0)) {
+              const s = f[i] / (f[i] - f[j]), m = p.map((x, h) => x + (q[h] - x) * s)
+              I.push(m); O.push(m)
+            }
+          })
+          if (O.length > 2) out.push(O)
+          inside = I
+          if (inside.length < 3) { inside = []; break }
+        }
+        if (inside.length) { changed = true; next.push(...out) } else next.push(poly)
+      }
+      polys = next
+    })
+    keep.push(...polys)
+  }
+  if (!changed) return g
+  const out = new BufferGeometry(), data: number[][] = names.map(() => [])
+  for (const p of keep) for (let i = 1; i + 1 < p.length; i++) for (const v of [p[0], p[i], p[i + 1]]) {
+    let off = 0
+    at.forEach((q, n) => { for (let c = 0; c < q.itemSize; c++) data[n].push(v[off + c]); off += q.itemSize })
+  }
+  names.forEach((n, i) => out.setAttribute(n, new Float32BufferAttribute(data[i], at[i].itemSize)))
+  g.dispose()
+  return out
+}
+
+// A strip between two lines of points (the same number each), its faces turned towards `to`.
+function band(a: V3[], b: V3[], to: (p: V3) => V3) {
+  const pos: number[] = []
+  const face = (p: V3, q: V3, r: V3) => {
+    const n = [(q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]), (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]), (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])]
+    const d = to(p)
+    pos.push(...p, ...(n[0] * d[0] + n[1] * d[1] + n[2] * d[2] >= 0 ? [...q, ...r] : [...r, ...q]))
+  }
+  for (let i = 0; i + 1 < a.length; i++) { face(a[i], a[i + 1], b[i + 1]); face(a[i], b[i + 1], b[i]) }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2))
+  g.computeVertexNormals()
+  return g
+}
+
+// The nose's underside, 3 cm back from its tip: half its width and its height (as CarMods.tsx's
+// BODY_SIDE has them for the bodies measured by hand), and how far forward it's still that wide, so
+// a kit's front blade fits under it.
+function noseOf(k: Kit, side: (sd: number, y: number, z: number) => number): [number, number, number] {
+  let front = -Infinity
+  for (const g of k.parts.get('paint') ?? []) { const a = tri(g); for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i]) < 0.15 && a[i + 1] < 0.4) front = Math.max(front, a[i + 2]) }
+  for (let y = 0.03; y < 0.35; y += 0.004) {
+    const w = Math.min(side(1, y, front - 0.03), side(-1, y, front - 0.03))
+    if (!(w > 0.1)) continue
+    const half = w * 0.96
+    let z = front
+    while (z > front - 0.2 && !(Math.max(side(1, y + 0.012, z), side(1, y + 0.03, z), side(1, y + 0.05, z)) > half - 0.03)) z -= 0.004
+    return [half, y, z]
+  }
+  return [0, 0, 0]
+}
+
+// Round `id`'s wheels. wz, r, tyre: the drawing's own axle, wheel radius and tyre width.
+export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: number }, fit: Fit = {}) {
+  const r0 = own.r
+  const r = fit.r ?? r0 * 0.93
+  const tyre = fit.tyre ?? Math.min(own.tyre, r * 0.86)
+  const wz = [own.wz, -own.wz]
+  const R = r * OPEN
+  for (const part of ['black', 'dark', 'chrome', 'paint', 'dash', 'caliper']) {
+    const list = k.parts.get(part)
+    if (!list) continue
+    k.parts.set(part, list.filter((g) => ![own.wz, -own.wz].some((z) => ofWheel(part, tri(g), r0, z))))
+    if (!k.parts.get(part)!.length) k.parts.delete(part)
+  }
+  // Fender lips, flares and trim lines drawn round the old wheels go too, with the bolts and drips
+  // on them. A coloured one comes back as a line round the new opening.
+  let trim: string | null = null
+  if (!fit.keep) for (const z of wz) {
+    const rings: NonNullable<ReturnType<typeof ringOf>>[] = []
+    for (const [part, list] of k.parts) k.parts.set(part, list.filter((g) => {
+      const ring = ringOf(tri(g), r0, z)
+      if (!ring) return true
+      rings.push(ring)
+      if (!['paint', 'black', 'dark'].includes(part)) trim = part
+      return false
+    }))
+    // (And the ones drawn as a row of short pieces.)
+    for (const [part, list] of k.parts) if (part !== 'paint') for (const sd of [-1, 1]) {
+      const bits = list.flatMap((g) => {
+        const a = tri(g), { lo, hi } = box3(a)
+        if (Math.max(hi[1] - lo[1], hi[2] - lo[2]) > r0 * 0.9) return []
+        let far = 0, near = Infinity
+        for (let i = 0; i < a.length; i += 3) { const d = Math.hypot(a[i + 1] - r0, a[i + 2] - z); far = Math.max(far, d); near = Math.min(near, d) }
+        const x = ((lo[0] + hi[0]) / 2) * sd, y = (lo[1] + hi[1]) / 2 - r0
+        return near > r0 * 0.85 && far < r0 * 1.7 && x > 0.2 && y > -0.02 ? [{ g, near, far, x0: lo[0], x1: hi[0], x, at: Math.floor((Math.atan2(Math.max(y, 0), (lo[2] + hi[2]) / 2 - z) / Math.PI) * 7.99) }] : []
+      }).sort((p, q) => p.x - q.x)
+      for (let i = 0; i < bits.length; i++) {
+        const row = bits.filter((b) => b.x >= bits[i].x && b.x < bits[i].x + 0.03)
+        if (row.length < 7 || new Set(row.map((b) => b.at)).size < 7) continue
+        const gone = new Set(row.map((b) => b.g))
+        k.parts.set(part, k.parts.get(part)!.filter((g) => !gone.has(g)))
+        rings.push(...row)
+        if (!['black', 'dark'].includes(part)) trim = part
+        break
+      }
+    }
+    if (rings.length) for (const [part, list] of k.parts) k.parts.set(part, list.filter((g) => {
+      const a = tri(g), { lo, hi } = box3(a)
+      // (The ring's own underside, drawn apart: all of it within the ring.)
+      const within = (q: (typeof rings)[number]) => {
+        for (let i = 0; i < a.length; i += 3) { const d = Math.hypot(a[i + 1] - r0, a[i + 2] - z); if (d < q.near - 0.012 || d > q.far + 0.004 || a[i] < q.x0 - 0.004 || a[i] > q.x1 + 0.004) return false }
+        return true
+      }
+      if (rings.some(within)) return false
+      if (hi[0] - lo[0] > 0.05 || hi[1] - lo[1] > 0.05 || hi[2] - lo[2] > 0.05) return true
+      const d = Math.hypot((lo[1] + hi[1]) / 2 - r0, (lo[2] + hi[2]) / 2 - z), x = (lo[0] + hi[0]) / 2
+      return !rings.some((q) => d > q.near - 0.01 && d < q.far + 0.01 && x > q.x0 - 0.02 && x < q.x1 + 0.02)
+    }))
+  }
+  for (const [part, list] of k.parts) if (!list.length) k.parts.delete(part)
+  // Where the wheels go: just inside the narrowest the body gets round the top of the tyre.
+  let side = skin(k, ['paint'])
+  // (A car's wheels stay where they are when a mod takes something of its body away.)
+  const track = COACH[id]?.track ?? wz.map((zz, n) => {
+    if (fit.track) return fit.track[n]
+    let x = Infinity
+    for (const [dz, y] of [[0, 1.75], [0.55, 1.5], [-0.55, 1.5], [0.8, 1.05], [-0.8, 1.05], [0.2, 1.75], [-0.2, 1.75]]) {
+      const w = Math.min(side(1, y * r, zz + dz * r), side(-1, y * r, zz + dz * r))
+      if (w > 0.12) x = Math.min(x, w)
+    }
+    return (Number.isFinite(x) ? x : own.r * 2.5) - tyre / 2 - 0.007
+  }) as [number, number]
+  // How high the paint stands at a place seen from above.
+  const over = (x: number, zz: number) => {
+    let top = -Infinity
+    for (const g of k.parts.get('paint') ?? []) {
+      const a = tri(g)
+      for (let i = 0; i < a.length; i += 9) {
+        const X = [a[i], a[i + 3], a[i + 6]], Y = [a[i + 1], a[i + 4], a[i + 7]], Z = [a[i + 2], a[i + 5], a[i + 8]]
+        const d = (X[1] - X[0]) * (Z[2] - Z[0]) - (X[2] - X[0]) * (Z[1] - Z[0])
+        if (Math.abs(d) < 1e-12) continue
+        const u = ((x - X[0]) * (Z[2] - Z[0]) - (X[2] - X[0]) * (zz - Z[0])) / d, v = ((X[1] - X[0]) * (zz - Z[0]) - (x - X[0]) * (Z[1] - Z[0])) / d
+        if (u < 0 || v < 0 || u + v > 1) continue
+        top = Math.max(top, Y[0] + (Y[1] - Y[0]) * u + (Y[2] - Y[0]) * v)
+      }
+    }
+    return top
+  }
+  // Fenders up over the tyres.
+  if (fit.lift !== false) wz.forEach((zz, n) => {
+    // (The lowest the paint gets over the whole of the tyre, inside edge to out.)
+    const top = Math.min(...[-0.52, -0.2, 0.18].map((at) => over(track[n] + tyre * at, zz)))
+    const need = r + R + 0.03 - top
+    if (!(need > 0) || !Number.isFinite(top) || need > r) return
+    for (const list of k.parts.values()) for (const g of list) {
+      const pos = g.getAttribute('position'), a = pos.array as Float32Array
+      let moved = false
+      for (let i = 0; i < a.length; i += 3) {
+        const q = (a[i + 2] - zz) / (r * 1.55), f = Math.exp(-q * q)
+        if (f < 0.01) continue
+        const w = f * ease((Math.abs(a[i]) - (track[n] - tyre * 2.1)) / (tyre * 1.4)) * ease((a[i + 1] - r) / (top - r - 0.01))
+        if (w > 0.001) { a[i + 1] += need * w; moved = true }
+      }
+      if (moved) { pos.needsUpdate = true }
+    }
+  })
+  side = skin(k, ['paint'])
+  const cuts: Cut[] = wz.flatMap((zz, n) => [-1, 1].map((sd) => ({ zz, sd, r, R, xin: track[n] - tyre / 2 - 0.012 })))
+  for (const [part, list] of k.parts) if (!['dash', 'cabin', 'caliper', 'floor', 'helm', 'seat'].includes(part)) k.parts.set(part, list.map((g) => cutOut(g, cuts)))
+  // The opening's edge, turned in, and the tub behind it.
+  for (const c of cuts) {
+    const line: { y: number; z: number; x: number }[] = []
+    for (let i = 0; i <= SEG; i++) {
+      const a = (Math.PI * i) / SEG
+      line.push({ y: c.r + Math.sin(a) * R, z: c.zz + Math.cos(a) * R, x: NaN })
+    }
+    // Down below the axle as far as the body goes.
+    const drop = (z: number) => { let y = c.r; while (y > 0.02 && side(c.sd, y - 0.01, z + Math.sign(z - c.zz) * 0.004) > c.xin) y -= 0.01; return y }
+    const f = drop(c.zz + R), b = drop(c.zz - R)
+    if (f < c.r - 0.005) line.unshift({ y: f, z: c.zz + R, x: NaN })
+    if (b < c.r - 0.005) line.push({ y: b, z: c.zz - R, x: NaN })
+    for (const p of line) {
+      const out = 0.004, dy = Math.max(0, p.y - c.r), dz = p.z - c.zz, l = Math.hypot(dy, dz) || 1
+      p.x = side(c.sd, p.y + (dy / l) * out, p.z + (dz / l) * out)
+    }
+    const ok = line.filter((p) => p.x > c.xin + 0.01)
+    if (ok.length < 4) continue
+    const inward = (p: V3): V3 => [0, c.r - p[1], c.zz - p[2]]
+    const at = (p: { y: number; z: number }, x: number, m = 1): V3 => [c.sd * x, p.y > c.r ? c.r + (p.y - c.r) * m : p.y, c.zz + (p.z - c.zz) * m]
+    k.add(fit.lip ?? 'paint', band(ok.map((p) => at(p, p.x + 0.0005, 1.004)), ok.map((p) => at(p, p.x - 0.014, 0.992)), inward))
+    // The arch's own edge, pressed out from the skin: a slim one in the body's paint (or the color of
+    // the trim that was there), or the wide one a car asks for (its `flare`).
+    const flare = (k as { flare?: Flare }).flare
+    const part = flare?.part ?? trim ?? 'paint', out = flare?.wide ?? (trim ? 0.006 : 0.0048), wide = flare ? 0.17 : trim ? 0.06 : 0.05
+    const sideOut = (p: { y: number; z: number }, m: number) => side(c.sd, p.y > c.r ? c.r + (p.y - c.r) * m : p.y, c.zz + (p.z - c.zz) * m)
+    // (A place the skin has turned in under, by the hood's top, keeps to its neighbor's.)
+    const rim = ok.map((p) => { const o = sideOut(p, 1 + wide); return { p, x: Math.max(p.x, sideOut(p, 1 + wide * 0.5) || 0), e: o > p.x - 0.03 ? o : p.x - 0.03 } })
+    const rows = ([[-0.012, 1.0, 0], [out * 0.75, 1.0, 0], [out, 1 + wide * 0.18, 0], [out * 0.92, 1 + wide * 0.62, 0], [out * 0.45, 1 + wide * 0.88, 0.5], [-0.002, 1 + wide, 1]] as const)
+      .map(([o, m, t]) => rim.map(({ p, x, e }) => at(p, x + (e - x) * t + o, m)))
+    k.add(part, band(rows[0], rows[1], inward))
+    for (let j = 1; j + 1 < rows.length; j++) k.add(part, band(rows[j], rows[j + 1], j < 3 ? () => [c.sd, 0, 0] : (p) => [c.sd * 0.6, Math.max(0, p[1] - c.r), p[2] - c.zz]))
+    if (flare?.bolts) for (const u of [0.14, 0.3, 0.44, 0.56, 0.7, 0.86]) k.add('chrome', new SphereGeometry(0.005, 8, 6), rows[3][Math.round(u * (rim.length - 1))])
+    k.add('black', band(ok.map((p) => at(p, p.x - 0.013, 0.994)), ok.map((p) => at(p, c.xin, 0.994)), inward))
+    const wall = line.map((p) => at({ y: Math.max(p.y, Math.min(f, b)), z: p.z }, c.xin, 1))
+    k.add('black', band(wall, wall.map((): V3 => [c.sd * c.xin, c.r * 0.75, c.zz]), () => [c.sd, 0, 0]))
+  }
+  if (!COACH[id]) COACH[id] = { r, tyre, track, wz: [wz[0], wz[1]], open: R, nose: noseOf(k, side) }
+  return COACH[id]
+}
+
+// A mod's frame (CarMods) with the car's wheels where they really are.
+export function coached<F extends { wheel: number; wx: number; bodyW: number; nose?: number; noseY?: number; front: number }>(f: F, id: string): F {
+  const c = COACH[id]
+  if (!c) return f
+  const [nose, noseY, z] = c.nose
+  return { ...f, wheel: c.r, wx: Math.max(...c.track), ...(nose > 0 && nose < f.bodyW * 0.55 && { nose, noseY, front: Math.min(f.front, z + 0.03) }) }
+}

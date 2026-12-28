@@ -15,6 +15,11 @@
 -- and the ring road), (0, 0) the arena's middle. Plain numbers, so plain Luau (tests, server
 -- matches, preview tools) can read the layout; parts are made only in build.
 
+local RealCar = require(script.Parent:WaitForChild("RealCar")) :: any
+-- Which of the game's own cars lie about the yard and stand in the shed.
+local WRECKS = { "civic", "salon", "woodie", "cruiser", "hauler", "bandit", "sprint" }
+local PROJECT_CAR = "bandit"
+
 local Derby = {}
 
 Derby.NAME = "Scrapyard Bowl"
@@ -1103,17 +1108,19 @@ function Derby.build(parent: Instance): Model
 		-- A derby car on stands in the shed (a project: hood up, wheel off).
 		do
 			local cc = at(cu + dir * 3, 2.6, cv, math.pi / 2)
-			part(pits, "ProjectBody", Vector3.new(7, 2.6, 15), cc, hexc("#1e88e5"), { Material = M.Metal })
-			part(pits, "ProjectCab", Vector3.new(6.2, 2.4, 6.6), cc * CFrame.new(0, 2.5, -0.6), hexc("#1e88e5"), { Material = M.Metal })
-			part(pits, "ProjectGlass", Vector3.new(6.3, 1.8, 6.4), cc * CFrame.new(0, 2.6, -0.6), DARK, { Material = M.Glass, Transparency = 0.2 })
-			part(pits, "ProjectHood", Vector3.new(6.4, 0.3, 4.8), cc * CFrame.new(0, 3.4, 5.2) * CFrame.Angles(math.rad(-55), 0, 0) * CFrame.new(0, 0, -2.2), hexc("#1565c0"), { Material = M.Metal })
-			part(pits, "ProjectNumber", Vector3.new(7.06, 1.8, 1.8), cc * CFrame.new(0, 0.2, -0.5), WHITE, { CanCollide = false })
+			local blocks = {}
+			local solid = part(pits, "ProjectBody", Vector3.new(6, 2.6, 13.4), cc, hexc("#1e88e5"), { Material = M.Metal })
+			blocks[1] = part(pits, "ProjectCab", Vector3.new(6.2, 2.4, 6.6), cc * CFrame.new(0, 2.5, -0.6), hexc("#1e88e5"), { Material = M.Metal })
+			blocks[2] = part(pits, "ProjectGlass", Vector3.new(6.3, 1.8, 6.4), cc * CFrame.new(0, 2.6, -0.6), DARK, { Material = M.Glass, Transparency = 0.2 })
+			blocks[3] = part(pits, "ProjectHood", Vector3.new(6.4, 0.3, 4.8), cc * CFrame.new(0, 3.4, 5.2) * CFrame.Angles(math.rad(-55), 0, 0) * CFrame.new(0, 0, -2.2), hexc("#1565c0"), { Material = M.Metal })
+			blocks[4] = part(pits, "ProjectNumber", Vector3.new(6.06, 1.8, 1.8), cc * CFrame.new(0, 0.2, -0.5), WHITE, { CanCollide = false })
 			for _, k in { { -1, -1 }, { 1, -1 }, { -1, 1 } } do
-				cyl(pits, "ProjectWheel", 1.6, 4, cc * CFrame.new(k[1] * 3.4, -0.9, k[2] * 4.8), TYRE, { Material = M.Rubber })
+				blocks[#blocks + 1] = cyl(pits, "ProjectWheel", 1.6, 4, cc * CFrame.new(k[1] * 3.4, -0.9, k[2] * 4.8), TYRE, { Material = M.Rubber })
 			end
 			for _, k in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-				part(pits, "JackStand", Vector3.new(1, 1.4, 1), cc * CFrame.new(k[1] * 2.6, -2.1, k[2] * 4.8), RED, { Material = M.Metal })
+				part(pits, "JackStand", Vector3.new(1, 1.9, 1), cc * CFrame.new(k[1] * 2.1, -1.65, k[2] * 2.6), RED, { Material = M.Metal })
 			end
+			RealCar.stand(detail, { model = PROJECT_CAR, color = hexc("#1e88e5"), cf = cc * CFrame.new(0, -1.9, 0), scale = 0.9, name = "ProjectCar" }, blocks, { solid })
 			flatTyre(pits, cu + dir * 9, 0.3, cv + 7, 4)
 		end
 		for k = 0, 4 do
@@ -1291,12 +1298,14 @@ function Derby.build(parent: Instance): Model
 		end
 		-- The crushed car on top (flattened, tilted).
 		local cc = at(pu, 30.4, pv) * CFrame.Angles(0, 0.2, math.rad(-6))
-		part(park, "PylonCar", Vector3.new(14, 2.6, 6.4), cc, hexc("#2e7d32"), { Material = M.Metal })
-		part(park, "PylonCarTop", Vector3.new(7, 1.2, 5.6), cc * CFrame.new(-0.5, 1.7, 0), hexc("#2e7d32"), { Material = M.Metal })
-		part(park, "PylonCarGlass", Vector3.new(7.1, 0.7, 5.7), cc * CFrame.new(-0.5, 1.8, 0), DARK, { Material = M.Glass })
+		local blocks = {}
+		blocks[1] = part(park, "PylonCar", Vector3.new(14, 2.6, 6.4), cc, hexc("#2e7d32"), { Material = M.Metal })
+		blocks[2] = part(park, "PylonCarTop", Vector3.new(7, 1.2, 5.6), cc * CFrame.new(-0.5, 1.7, 0), hexc("#2e7d32"), { Material = M.Metal })
+		blocks[3] = part(park, "PylonCarGlass", Vector3.new(7.1, 0.7, 5.7), cc * CFrame.new(-0.5, 1.8, 0), DARK, { Material = M.Glass })
 		for _, k in { -4.6, 4.6 } do
-			cyl(park, "PylonWheel", 1.2, 3, cc * CFrame.new(k, -1.2, 3) * CFrame.Angles(0, math.pi / 2, 0), TYRE, { Material = M.Rubber })
+			blocks[#blocks + 1] = cyl(park, "PylonWheel", 1.2, 3, cc * CFrame.new(k, -1.2, 3) * CFrame.Angles(0, math.pi / 2, 0), TYRE, { Material = M.Rubber })
 		end
+		RealCar.stand(detail, { model = "stallion", color = hexc("#2e7d32"), cf = cc * CFrame.new(0, -1.3, 0) * CFrame.Angles(0, math.pi / 2, 0), scale = 1.05, flat = 0.72, name = "PylonCar" }, blocks)
 	end
 
 	-- ── PITSTOP DOGS food truck and its picnic tables (dressing) ───────────────────────────────
@@ -1384,13 +1393,20 @@ function Derby.build(parent: Instance): Model
 	end
 	-- Crushed-car stacks: flattened car blocks, each a body, a darker window band and wheel stubs.
 	local carCols = { hexc("#c62828"), hexc("#1565c0"), hexc("#2e7d32"), hexc("#f9a825"), hexc("#6d4c41"), hexc("#546e7a"), hexc("#ad1457"), hexc("#00838f"), hexc("#ef6c00"), hexc("#eceff1") }
-	local function crushed(cf: CFrame, k: number)
-		local col = carCols[k % #carCols + 1]:Lerp(RUST, 0.25 + (k % 3) * 0.1)
-		part(yard, "Crushed", Vector3.new(7.2, 2.4, 15), cf, col, { Material = M.CorrodedMetal })
-		part(yard, "CrushedGlass", Vector3.new(7.26, 0.7, 6), cf * CFrame.new(0, 0.6, -0.8), hexc("#30383f"), { CanCollide = false })
-		part(yard, "CrushedRust", Vector3.new(7.28, 0.6, 3.8), cf * CFrame.new(0, -0.7, 4.4), RUST_DARK, { Material = M.CorrodedMetal, CanCollide = false })
+	-- (Each stack's top one a real car pressed flat; the ones under it are bales by now.)
+	local function crushed(cf: CFrame, k: number, top: boolean)
+		local paint = carCols[k % #carCols + 1]
+		local col = paint:Lerp(RUST, 0.25 + (k % 3) * 0.1)
+		local solid = part(yard, "Crushed", Vector3.new(7.2, 2.4, 15), cf, col, { Material = M.CorrodedMetal })
+		local blocks = {
+			part(yard, "CrushedGlass", Vector3.new(7.26, 0.7, 6), cf * CFrame.new(0, 0.6, -0.8), hexc("#30383f"), { CanCollide = false }),
+			part(yard, "CrushedRust", Vector3.new(7.28, 0.6, 3.8), cf * CFrame.new(0, -0.7, 4.4), RUST_DARK, { Material = M.CorrodedMetal, CanCollide = false }),
+		}
 		for _, z in { -5, 5 } do
-			part(yard, "CrushedWheel", Vector3.new(7.3, 1.2, 2.2), cf * CFrame.new(0, -0.75, z), TYRE, { Material = M.Rubber, CanCollide = false })
+			table.insert(blocks, part(yard, "CrushedWheel", Vector3.new(7.3, 1.2, 2.2), cf * CFrame.new(0, -0.75, z), TYRE, { Material = M.Rubber, CanCollide = false }))
+		end
+		if top then
+			RealCar.stand(detail, { model = WRECKS[k % #WRECKS + 1], color = paint, cf = cf * CFrame.new(0, -1.3, 0), scale = 1, rust = RUST, wheels = false, flat = 0.5, name = "CrushedCar" }, blocks, { solid })
 		end
 	end
 	do
@@ -1406,7 +1422,7 @@ function Derby.build(parent: Instance): Model
 			for lvl = 0, h - 1 do
 				k += 1
 				local cf = at(s[1] + (rnd() - 0.5) * 1.4, 1.25 + lvl * 2.45, s[2] + (rnd() - 0.5) * 1.6, (rnd() - 0.5) * 0.25 + (if lvl % 2 == 0 then 0 else math.pi))
-				crushed(cf, k)
+				crushed(cf, k, lvl == h - 1)
 			end
 		end
 		-- Loose wrecks lying about, uncrushed but stripped: bodies on their roofs, a few on their side.
@@ -1414,10 +1430,15 @@ function Derby.build(parent: Instance): Model
 			local u = -90 + i * 28 + (rnd() - 0.5) * 10
 			local v = -240 + (rnd() - 0.5) * 30
 			local cf = at(u, 2.2, v, rnd() * math.pi) * CFrame.Angles(0, 0, if i % 3 == 0 then math.pi / 2 else math.pi)
-			local col = carCols[(i * 3) % #carCols + 1]:Lerp(RUST, 0.35)
-			part(yard, "Wreck", Vector3.new(7, 3, 15), cf, col, { Material = M.CorrodedMetal })
-			part(yard, "WreckCab", Vector3.new(6.2, 2.4, 6.6), cf * CFrame.new(0, 2.6, -0.6), col, { Material = M.CorrodedMetal })
-			part(yard, "WreckGlass", Vector3.new(6.3, 1.6, 6.4), cf * CFrame.new(0, 2.6, -0.6), hexc("#2b3238"), { CanCollide = false })
+			local paint = carCols[(i * 3) % #carCols + 1]
+			local col = paint:Lerp(RUST, 0.35)
+			local solid = part(yard, "Wreck", Vector3.new(6, 3, 13), cf, col, { Material = M.CorrodedMetal })
+			local blocks = {}
+			blocks[1] = part(yard, "WreckCab", Vector3.new(6.2, 2.4, 6.6), cf * CFrame.new(0, 2.6, -0.6), col, { Material = M.CorrodedMetal })
+			blocks[2] = part(yard, "WreckGlass", Vector3.new(6.3, 1.6, 6.4), cf * CFrame.new(0, 2.6, -0.6), hexc("#2b3238"), { CanCollide = false })
+			-- (On its roof its wheels are in the air; on its side it lies on its doors.)
+			local lie = if i % 3 == 0 then cf * CFrame.new(-2, 0, 0) else cf * CFrame.new(0, -2.6, 0)
+			RealCar.stand(detail, { model = WRECKS[i % #WRECKS + 1], color = paint, cf = lie, scale = 0.9, rust = RUST, wheels = i % 2 == 0, name = "WreckedCar" }, blocks, { solid })
 		end
 	end
 	-- Tyre piles.
@@ -1468,12 +1489,14 @@ function Derby.build(parent: Instance): Model
 		cyl(yard, "MagnetRim", 0.4, 7.4, CFrame.new(mag - Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), YELLOW, { Material = M.Metal })
 		-- The car it's lifting.
 		local held = CFrame.new(mag - Vector3.new(0, 2.8, 0)) * CFrame.Angles(math.rad(8), 0.6, math.rad(-5))
-		part(yard, "HeldCar", Vector3.new(7, 2.6, 15), held, hexc("#00838f"):Lerp(RUST, 0.3), { Material = M.CorrodedMetal })
-		part(yard, "HeldCab", Vector3.new(6.2, 2.2, 6.4), held * CFrame.new(0, 2.3, -0.6), hexc("#00838f"):Lerp(RUST, 0.3), { Material = M.CorrodedMetal })
-		part(yard, "HeldGlass", Vector3.new(6.3, 1.5, 6.2), held * CFrame.new(0, 2.3, -0.6), hexc("#2b3238"), { CanCollide = false })
+		local blocks = {}
+		blocks[1] = part(yard, "HeldCar", Vector3.new(7, 2.6, 15), held, hexc("#00838f"):Lerp(RUST, 0.3), { Material = M.CorrodedMetal })
+		blocks[2] = part(yard, "HeldCab", Vector3.new(6.2, 2.2, 6.4), held * CFrame.new(0, 2.3, -0.6), hexc("#00838f"):Lerp(RUST, 0.3), { Material = M.CorrodedMetal })
+		blocks[3] = part(yard, "HeldGlass", Vector3.new(6.3, 1.5, 6.2), held * CFrame.new(0, 2.3, -0.6), hexc("#2b3238"), { CanCollide = false })
 		for _, k in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-			cyl(yard, "HeldWheel", 1.2, 3.2, held * CFrame.new(k[1] * 3.2, -1.4, k[2] * 4.8), TYRE, { Material = M.Rubber, CanCollide = false })
+			blocks[#blocks + 1] = cyl(yard, "HeldWheel", 1.2, 3.2, held * CFrame.new(k[1] * 3.2, -1.4, k[2] * 4.8), TYRE, { Material = M.Rubber, CanCollide = false })
 		end
+		RealCar.stand(detail, { model = "salon", color = hexc("#00838f"), cf = held * CFrame.new(0, -1.7, 0), scale = 0.9, rust = RUST, name = "HeldCar" }, blocks)
 	end
 	-- The car crusher: a heavy frame with a top plate coming down on a car.
 	do
@@ -1494,8 +1517,9 @@ function Derby.build(parent: Instance): Model
 		end
 		-- The half-crushed car under the plate.
 		local cc = base * CFrame.new(0, 3.6, 0)
-		part(yard, "CrushCar", Vector3.new(7, 2.4, 15), cc, hexc("#c62828"):Lerp(RUST, 0.2), { Material = M.CorrodedMetal })
-		part(yard, "CrushCab", Vector3.new(6.4, 1.2, 6.6), cc * CFrame.new(0, 1.8, -0.6), hexc("#c62828"):Lerp(RUST, 0.2), { Material = M.CorrodedMetal })
+		local solid = part(yard, "CrushCar", Vector3.new(7, 2.4, 15), cc, hexc("#c62828"):Lerp(RUST, 0.2), { Material = M.CorrodedMetal })
+		local cab = part(yard, "CrushCab", Vector3.new(6.4, 1.2, 6.6), cc * CFrame.new(0, 1.8, -0.6), hexc("#c62828"):Lerp(RUST, 0.2), { Material = M.CorrodedMetal })
+		RealCar.stand(detail, { model = "cruiser", color = hexc("#c62828"), cf = cc * CFrame.new(0, -1.2, 0), scale = 1, rust = RUST, flat = 0.8, name = "CrusherCar" }, { cab }, { solid })
 		part(yard, "ControlBox", Vector3.new(2.6, 4, 1.6), base * CFrame.new(9.4, 2, 6), hexc("#455a64"), { Material = M.Metal })
 		part(yard, "ControlButton", Vector3.new(0.6, 0.6, 0.2), base * CFrame.new(9.4, 3, 6.82), RED, { Material = M.Neon, CanCollide = false })
 	end
