@@ -1015,14 +1015,20 @@ end
 -- free roll). The words hold still: pulsing them jumped from one whole pixel size to the next,
 -- which looked choppy (Kegan, 2026-12-28). Off with Reduced Motion.
 -- (`phase`: seconds into the cycle it starts, so a row of shines sweeps one after another.)
+-- (One light to a button: a second call, with its own timing, takes the first one's place. Ui.buy
+-- adds one to "Collect!" by itself, and a pop-up adding its own had two sweeping out of step.)
 function Ui.shine(face: GuiObject, every: number?, phase: number?)
+	local before = face:FindFirstChild("Shine")
+	if before then
+		before:Destroy()
+	end
 	local r = face:FindFirstChildOfClass("UICorner")
 	local shine = Ui.new("Frame", { Name = "Shine", ZIndex = 5, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Active = false, Parent = face }, {
 		Ui.new("UICorner", { CornerRadius = if r then r.CornerRadius else UDim.new(0, 12) }),
 	})
 	local grad = Ui.new("UIGradient", { Rotation = 20, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1) }), Offset = Vector2.new(-1, 0), Parent = shine })
 	local period = every or 2.4
-	Motion.loop(face, function(t: number)
+	Motion.loop(shine, function(t: number)
 		local k = ((t + (phase or 0)) % period) / 0.7
 		grad.Offset = Vector2.new(if k < 1 then -1 + 2 * k else 1, 0)
 	end)
