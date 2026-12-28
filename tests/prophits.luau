@@ -137,6 +137,17 @@ return function(test)
 				assert(p.knock or (p.n ~= "Bollard" and p.n ~= "LightPole"), `a {p.n} isn't marked to give way`)
 			end
 		end
+		-- (Bulbs and lanterns strung over a street come down with a lamp that's really there.)
+		local hung = 0
+		for _, s in Metro.spots("winter") do
+			for _, p in s.pieces do
+				if p.hang then
+					hung += 1
+					assert(at[p.hang[1]] and at[p.hang[2]], `{p.n} hangs from {p.hang[1]} and {p.hang[2]}, one isn't there`)
+				end
+			end
+		end
+		assert(hung > 0, "nothing's strung over a street")
 		for _, kind in { "lamp", "light", "bin", "bench", "cart", "clutter", "bollard", "cone", "barrier" } do
 			assert((kinds[kind] or 0) > 0, `no {kind} in the city can be knocked over`)
 		end

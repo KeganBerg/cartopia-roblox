@@ -127,7 +127,7 @@ for _, s in Metro.spots("winter") do
 		for _, p in s.pieces do
 			if p.lod ~= "mid" and not p.who and p.s ~= "Model" then
 				local at = frame * CFrame.new(p.u, p.y, p.v)
-				if near(at.X, at.Z) and (OUT or p.solid or p.knock) then
+				if near(at.X, at.Z) and (OUT or p.solid or p.knock or p.hang) then
 					local part = Farmland.make(p, frame)
 					part.Parent = m
 					keep(part)

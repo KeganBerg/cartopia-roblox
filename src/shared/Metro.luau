@@ -1815,16 +1815,12 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 		end
 		return id
 	end
-	-- Whether bulbs or lanterns hang across the street from this side's lamps (below): those stand.
-	local function strung(side: number): boolean
-		local o = if side == 1 then blockAt(b.i, b.j - 1) elseif side == 2 then blockAt(b.i, b.j + 1) elseif side == 3 then blockAt(b.i - 1, b.j) else blockAt(b.i + 1, b.j)
-		if not o or o.district ~= b.district then
-			return false
+	-- Marks the bulbs or lanterns laid since out[from] as strung between this side's k-th lamp and
+	-- the one facing it (block i, j's): either lamp knocked over, and they come down (client/Knocks).
+	local function hangs(side: number, k: number, from: number, i: number, j: number)
+		for n = from + 1, #out do
+			out[n].hang = { `lamp|{b.i},{b.j},{side},{k}`, `lamp|{i},{j},{side - 1},{k}` }
 		end
-		if b.district == "market" then
-			return (side == 2 and b.j == Metro.MARKET - 1) or (side == 1 and b.j == Metro.MARKET)
-		end
-		return b.district == "chinatown"
 	end
 	for side = 1, 4 do
 		local k = 0
@@ -1871,19 +1867,18 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 			elseif k % 3 == 1 then
 				-- A street lamp, its arm out over the road, and a bin at its foot.
 				local from = #out
-				local lampId = if strung(side) then nil else `lamp|{b.i},{b.j},{side},{k}`
+				local lampId = `lamp|{b.i},{b.j},{side},{k}`
 				if look then
 					if look.kind == "model" then
-						prop("prop:lamp", u, v, curb, toStreet, { knock = lampId or "" })
+						prop("prop:lamp", u, v, curb, toStreet, { knock = lampId })
 					end
 					StreetKit.lamp(out, look, u, v, SINK + curb, toStreet, winter, seed * 16 + side * 4 + k, k % 6 == 1)
 					if season == "winter" then
 						-- A Christmas wreath on the post (shared/Seasonal).
 						Seasonal.wreath(out, u, v, SINK + curb, toStreet, if look.kind == "model" then 0.55 else 0.375, 5.6)
 					end
-					if lampId then
-						gives("lamp", side, k, from)
-					end
+					gives("lamp", side, k, from)
+					from = #out
 					if b.district == "market" and side == 2 and b.j == Metro.MARKET - 1 then
 						-- Festoons of bulbs across Market Street, to the lamp facing this one,
 						-- where both sides are on Market Street.
@@ -1891,6 +1886,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 						if across and across.district == "market" then
 							local far = Metro.STEP - v
 							StreetKit.festoon(out, u, v, u, far, SINK + curb + StreetKit.HANG, 2.2, seed + k)
+							hangs(side, k, from, b.i, b.j + 1)
 						end
 					end
 					if b.district == "chinatown" and (side == 2 or side == 4) then
@@ -1903,6 +1899,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 							else
 								StreetKit.lanterns(out, u, v, Metro.STEP - u, v, y, 2.4, seed + k)
 							end
+							hangs(side, k, from, across.i, across.j)
 						end
 					end
 				else

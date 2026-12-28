@@ -342,6 +342,10 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		-- Part of something on the pavement a car knocks over (client/Knocks).
 		Knocks.mark(part, p.knock, p.solid == true)
 	end
+	if p.hang then
+		-- Strung between two lamps: down with either.
+		Knocks.hang(part, p.hang)
+	end
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
 		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)

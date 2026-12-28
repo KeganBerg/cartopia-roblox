@@ -31,6 +31,7 @@ local GRIP = 4.5 -- how fast it stops sliding on the ground (a second)
 local TOPPLE = 11 -- how fast it topples over on to its side once it's down (radians a second, each second)
 local LIE = 2.2 -- seconds it lies there...
 local FADE = 0.5 -- ...and fades over
+local SNAP = 0.25 -- seconds bulbs strung from it take to go
 local MOST = 24 -- knocked over at once; past it the oldest go back early
 local BACK_FAR, BACK_NEAR = 320, 110 -- it's back once the camera's this far off, or this far, looking away...
 local BACK_AFTER = 45 -- ...and this many seconds have gone by
@@ -42,6 +43,7 @@ type Lump = { at: CFrame, half: Vector3, kind: "box" | "egg" | "tube" }
 type Down = {
 	id: string,
 	pieces: { Piece },
+	hung: { Piece }, -- what was strung from it
 	seen: { [Instance]: boolean },
 	list: { BasePart }, -- every part...
 	rel: { CFrame }, -- ...from the box's middle
@@ -95,6 +97,14 @@ function Knocks.mark(inst: Instance, id: string, solid: boolean)
 	end
 end
 
+-- Something strung from the things with these ids (bulbs over a street, between two lamps): it
+-- comes down when any of them is knocked over.
+function Knocks.hang(inst: Instance, ids: { string })
+	for _, id in ids do
+		inst:AddTag("hang:" .. id)
+	end
+end
+
 -- Whether that thing's been knocked over and isn't back yet.
 function Knocks.down(id: string): boolean
 	return downs[id] ~= nil
@@ -141,10 +151,41 @@ local function gather(d: Down): { Piece }
 	return new
 end
 
+-- What's strung from it comes down with it: faded out quickly, then out of the way. (The thing at
+-- its other end may be back first, and the string with it: it's taken down again.)
+local function unhang(d: Down)
+	local k = math.clamp(d.age / SNAP, 0, 1)
+	for _, inst in CollectionService:GetTagged("hang:" .. d.id) do
+		if not inst:IsDescendantOf(workspace) then
+			continue
+		end
+		if not d.seen[inst] then
+			local p = pieceOf(inst)
+			if p then
+				d.seen[inst] = true
+				table.insert(d.hung, p)
+			end
+		end
+	end
+	for _, p in d.hung do
+		if p.inst:IsDescendantOf(workspace) then
+			for _, q in p.parts do
+				q.LocalTransparencyModifier = k
+			end
+			if k >= 1 then
+				p.inst.Parent = nil
+			end
+		end
+	end
+end
+
 -- Back in its place, as it was.
 local function restore(d: Down)
 	downs[d.id] = nil
 	count -= 1
+	for _, p in d.hung do
+		table.insert(d.pieces, p)
+	end
 	for _, p in d.pieces do
 		-- (Its block may have been cleared away meanwhile: it's built afresh next time.)
 		if not p.parent.Parent then
@@ -268,6 +309,7 @@ local function start(id: string, struck: BasePart, v: Vector3)
 	local d: Down = {
 		id = id,
 		pieces = {},
+		hung = {},
 		seen = {},
 		list = {},
 		rel = {},
@@ -455,7 +497,8 @@ function Knocks._step(dt: number)
 		-- Its small pieces built since (the player's come nearer) aren't left standing without it.
 		d.look -= dt
 		if d.look <= 0 then
-			d.look = 0.2
+			d.look = if d.age < SNAP then 0 else 0.2
+			unhang(d)
 			for _, p in gather(d) do
 				p.inst.Parent = nil
 			end
