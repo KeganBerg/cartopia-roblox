@@ -103,6 +103,12 @@ local function racing(): boolean
 	return race ~= nil and race:FindFirstChild("RaceScreen") ~= nil
 end
 
+-- Down in Canary Deep (client/Mine): invites and stories wait, its own quest's steps still show.
+local function mining(): boolean
+	local lp = Players.LocalPlayer
+	return lp ~= nil and (lp:GetAttribute("InMine") == true or lp:GetAttribute("MineLeap") == true)
+end
+
 local function arrivalUp(): boolean
 	local lp = Players.LocalPlayer
 	local pg = lp and lp:FindFirstChild("PlayerGui")
@@ -164,7 +170,7 @@ local function holds(it: Item): boolean
 		if racing() or exploring() then
 			return true
 		end
-	elseif it.kind == "card" and not it.quiet and racing() then
+	elseif it.kind == "card" and not it.quiet and (racing() or (mining() and string.sub(it.key, 1, 8) ~= "c:quest:")) then
 		return true
 	end
 	-- The world's news and invites wait for the tutorial as tips do ("GRAND PRIX: LIVE!" came up over
