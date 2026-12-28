@@ -692,7 +692,9 @@ function Hud.start()
 	local right = Ui.new("Frame", { Name = "Right", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(260, 110), BackgroundTransparency = 1, Parent = root })
 	local fuelButton = Ui.new("TextButton", { Name = "Fuel", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(200, 24), Parent = right })
 	local fuelShadow, fuelBar = Ui.shadowed({ Position = UDim2.fromOffset(2.5, 2.5), Size = UDim2.fromOffset(165, 19), Parent = fuelButton }, { radius = 12, stroke = 2.5, drop = 0, color = Color3.fromHex("#1f3358") })
-	fuelShadow.Position = UDim2.fromOffset(2.5, 5.5)
+	-- (The can's picture is 4 in from its box: both sit 4 further right, so the can ends flush with
+	-- the last key under it.)
+	fuelShadow.Position = UDim2.fromOffset(6.5, 5.5)
 	fuelBar.Position = UDim2.fromOffset(0, -3)
 	fuelBar.ClipsDescendants = true
 	local fuelFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = fuelBar }, {
@@ -701,16 +703,16 @@ function Hud.start()
 		Ui.corner(10),
 	})
 	local fuelText = Ui.text({ Text = "0/0", TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 2, Shadow = 2, Parent = fuelBar })
-	Icons.draw("fuel", fuelButton, 24, nil, nil, UDim2.new(1, 0, 0, 0), Vector2.new(1, 0))
+	Icons.draw("fuel", fuelButton, 24, nil, nil, UDim2.new(1, 4, 0, -1), Vector2.new(1, 0))
 	Ui.onTap(fuelButton, function()
 		openPanel("need", { res = "fuel", missing = 0 })
 	end)
 	fuelButton:SetAttribute("Tut", "fuel")
 	-- (An outline as well as the shadow: the plain bold line was hard to read over snow on a
 	-- phone, Studio check 2026-12-25.)
-	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Stroke = 1.5, Shadow = 2, Parent = right })
+	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -1.5, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Stroke = 1.5, Shadow = 2, Parent = right })
 	TapTip.mark(fuelSub, "Fuel refill rate: faster at levels 15, 30, 50 and 75")
-	local rightRow = Ui.new("Frame", { Name = "Keys", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 48), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
+	local rightRow = Ui.new("Frame", { Name = "Keys", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 54), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	-- Trophies first (far left), as tall as the keys beside it and on their centre line (Ui.hudTile).
@@ -752,7 +754,9 @@ function Hud.start()
 	-- trophy pill at its left end reached over the tracker's end (Kegan, 2026-12-15). The row stays
 	-- up in its place by the fuel bar and shrinks just enough to fit (Kegan: "I want them to fit
 	-- up here"); only on a screen too narrow for even KEYS_MIN does it drop under the tracker.
-	local KEYS_Y, KEYS_GAP, KEYS_MIN = 48, 12, 0.7
+	-- (54 down: a tile's count badge sticks 9 out of its top with its ring, and at 48 the Lucky Roll
+	-- count sat on the fuel refill line, Kegan 2026-12-28.)
+	local KEYS_Y, KEYS_GAP, KEYS_MIN = 54, 12, 0.7
 	-- On a phone the keys draw bigger (about as big as the right column's buttons): at the HUD's
 	-- size they were 25 points, small to tap (Studio phone check 2026-12-25). The row's box keeps
 	-- its 360-wide footprint, so the top-centre stack keeps its room.
@@ -776,13 +780,13 @@ function Hud.start()
 		local natural = content.X / s / keysFit.Scale
 		local trackerRight = (goalShadow.AbsolutePosition.X + goalShadow.AbsoluteSize.X) / s
 		local trackerBottom = (goalShadow.AbsolutePosition.Y - right.AbsolutePosition.Y + goalShadow.AbsoluteSize.Y) / s
-		local big = if root.Size.Y.Offset > 0 and root.Size.Y.Offset < 700 then 1.45 else 1
+		local big = if root.Size.Y.Offset > 0 and root.Size.Y.Offset < 700 then 1.4 else 1
 		local wide = math.floor(360 / big)
 		if rightRow.Size.X.Offset ~= wide then
 			rightRow.Size = UDim2.fromOffset(wide, tile + 8)
 		end
-		-- (6 lower on a phone: the bigger keys' badges touched the fuel line, Studio check.)
-		local fit, y = big, KEYS_Y + (if big > 1 then 6 else 0)
+		-- (3 lower on a phone: the bigger keys' badges stick out further, up to the fuel line.)
+		local fit, y = big, KEYS_Y + (if big > 1 then 3 else 0)
 		if goalShadow.Visible and center.Visible and natural > 0 then
 			local room = rowRight - (trackerRight + KEYS_GAP)
 			if room < natural * big then
@@ -820,7 +824,9 @@ function Hud.start()
 	-- row.
 	local KEEP_UP = 3
 	local moreSlot, moreFace = Ui.hudTile(rightRow, "MoreSlot", 100)
-	Ui.text({ Name = "Plus", Text = "+", TextSize = 30, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 2), Size = UDim2.fromScale(1, 1), Parent = moreFace })
+	-- (Drawn, not typed: the font's + is small and sat low in the tile, Kegan 2026-12-28.)
+	Icons.draw("plus", moreFace, 26, Ui.INK, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)).Name = "Plus"
+	Icons.draw("close", moreFace, 26, Ui.INK, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)).Name = "Cross"
 	moreSlot.Visible = false
 	local moreDot, moreDotText = Ui.badge(moreFace, Color3.fromHex("#ff5252"))
 	Ui.setText(moreDotText, "!")
@@ -891,12 +897,9 @@ function Hud.start()
 			end
 		end
 		moreSlot.Visible = pages > 1
-		local plus = moreFace:FindFirstChild("Plus") :: TextLabel?
-		if plus then
-			local want = if page == pages - 1 and pages > 1 then "X" else "+"
-			if plus.Text ~= want then
-				Ui.setText(plus, want)
-			end
+		-- (+ turns the page; on the last one it's a cross, back to the first.)
+		for name, shown in { Plus = page < pages - 1 or pages <= 1, Cross = page == pages - 1 and pages > 1 } do
+			(moreFace:FindFirstChild(name) :: GuiObject).Visible = shown
 		end
 		moreDot.Visible = news
 		if keysMore.Visible then
@@ -1012,7 +1015,7 @@ function Hud.start()
 	-- On a short screen (a small Android on its side) a full column reached up over the top-right
 	-- keys: the tiles that don't fit under them go in a second column just left of the first, top
 	-- edges level with its top tile, going down (Studio check, 2026-12-21).
-	local KEYS_BOTTOM = 10 + 48 + Ui.HUD_TILE + 8 -- the top-right keys row's foot (Right, Keys)
+	local KEYS_BOTTOM = 16 + 48 + Ui.HUD_TILE + 8 -- the top-right keys row's foot (Right, Keys)
 	local function restack()
 		table.sort(column, function(a, b)
 			return a.order < b.order
@@ -1025,8 +1028,8 @@ function Hud.start()
 		end
 		local base = 10 + 61 + 5 + COL_GAP -- above Race
 		local rh = root.Size.Y.Offset
-		-- (A phone's keys draw 1.45x, Hud keysClear: their foot is that much lower.)
-		local room = if rh > 0 then rh - KEYS_BOTTOM - (if rh < 700 then math.ceil((Ui.HUD_TILE + 8) * 0.45) + 6 else 0) - COL_GAP else math.huge
+		-- (A phone's keys draw 1.4x, Hud keysClear: their foot is that much lower.)
+		local room = if rh > 0 then rh - KEYS_BOTTOM - (if rh < 700 then math.ceil((Ui.HUD_TILE + 8) * 0.4) + 3 else 0) - COL_GAP else math.huge
 		local y = base
 		local fits = #shown
 		for i, it in shown do
