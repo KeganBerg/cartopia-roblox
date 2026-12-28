@@ -767,6 +767,8 @@ do
 	step(2, 1 / 30)
 	check(ClientMine.room() == id, `off through {id}`)
 	paid.coins, paid.gems = 0, 0
+	player:SetAttribute("CoverLifted", true)
+	emu.require(Client.Popups.Kit).launched() -- (the queue's hold after joining)
 	local t = ride(id, "L")
 	step(1.5, 1 / 30)
 	shot("rush-over")
@@ -774,7 +776,10 @@ do
 	check(ClientMine.room() == nil and kept.best > 0, `back at the board in {math.floor(t)} s with {kept.best}, medal {kept.medal}, paid {paid.coins} and {paid.gems}`)
 	check((root.CFrame.Position - Vector3.new(bx, by, bz)).Magnitude < 25, "in front of it")
 	check(player:GetAttribute("InMine") == nil and player:GetAttribute("FullScreenUi") == nil, "and everything let go again")
-	step(3)
+	step(1, 1 / 30)
+	shot("rush-prize")
+	check(kept.medal == 0 or button("Awesome!"), "what it won")
+	step(0.3)
 	shot("rush-after")
 end
 for _, l in if process.env.LOG then log else {} do
