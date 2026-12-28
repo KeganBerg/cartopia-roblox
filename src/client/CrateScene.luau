@@ -860,8 +860,8 @@ local base = CFrame.new()
 -- `viewH` pixels tall; `raise` is how much further up the prize stands once it's shown, over its
 -- name and buttons.
 local raw = { pos = Vector3.new(0, 5, 8), aim = Vector3.new(0, 1.5, -0.6), cx = 0, cy = 0, viewH = 800, raise = 0 }
--- How much of that raise to use (CrateScene.raise): more for the ×10 results.
-local lifted = 1
+-- How much of that raise to use (CrateScene.raise): more for the ×10 results. It eases over.
+local lifted, liftTo = 1, 1
 local hidden: { [GuiObject]: boolean } = {}
 local hudRoot: Instance? = nil
 local hudKeep: Instance? = nil
@@ -1100,7 +1100,21 @@ end
 
 -- How far up the prize stands once it's shown: 1 clears a name and buttons under it.
 function CrateScene.raise(k: number)
-	lifted = k
+	liftTo = k
+end
+
+-- Called at the end of every frame with the seconds since the prize landed (below 0: still to come;
+-- nil: not burst yet) and the scene's own clock, so what's written over the depot keeps step with it.
+CrateScene.onFrame = nil :: ((landed: number?, now: number) -> ())?
+local function landedFor(s: Stage?): number?
+	if not s or not s.burstAt then
+		return nil
+	end
+	local Pc = if s.pace == "quick" then PACE.quick else PACE.full
+	return clock - s.burstAt - Pc.rise - Pc.lift
+end
+function CrateScene.times(): (number?, number)
+	return landedFor(stage), clock
 end
 
 -- A tap to skip: lands the crate at once and jumps to the burst.
@@ -1251,6 +1265,7 @@ local function tick(dt: number)
 		return
 	end
 	clock += dt
+	lifted += (liftTo - lifted) * (1 - math.exp(-7 * dt))
 	local now = clock
 	local st = s.st
 	local show = s.pace == "show"
@@ -1433,6 +1448,9 @@ local function tick(dt: number)
 		if t0 then
 			sh.step(now - t0, math.min(dt, 1 / 30))
 		end
+	end
+	if CrateScene.onFrame then
+		CrateScene.onFrame(landedFor(s), now)
 	end
 end
 

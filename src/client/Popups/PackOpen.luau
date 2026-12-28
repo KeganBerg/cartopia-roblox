@@ -30,6 +30,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Tex = require(Shared:WaitForChild("AuraTextures")) :: any
 local Kit = require(script.Parent.Kit)
+local Arrive = require(script.Parent.Parent.Arrive)
 
 local PackOpen = {}
 
@@ -437,6 +438,16 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		againBtn = second
 	end
 
+	-- (After a crate opening the title and button glide up and fade in at full size, as the depot's
+	-- own words do: growing, the letters stepped from size to size. Kegan 2026-12-28.)
+	local soft: { Arrive.Item }? = nil
+	if opener == "none" then
+		soft = { Arrive.new(title, { delay = titleAt, len = 0.65, dy = 30, span = H }), Arrive.new(btn, { delay = if againBtn then buttonAt + 0.08 else buttonAt, len = 0.55, dy = 24, span = H }) }
+		if againBtn then
+			table.insert(soft :: { Arrive.Item }, Arrive.new(againBtn, { delay = buttonAt, len = 0.55, dy = 24, span = H }))
+		end
+	end
+
 	-- The white flash as it tears (over everything, the whole screen); a faint one with Settings >
 	-- Reduce flashing on.
 	local flashFrom = if Motion.calmFlash() then 0.85 else 0.15
@@ -509,14 +520,20 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			bg:show(o.burst or { rank = "legendary", color = Color3.fromHex("#ffe27a") }, not live)
 		end
 		local f = seg(t, T.burst + 0.02, T.burst + 0.45)
-		flash.BackgroundTransparency = if f > 0 and f < 1 then lerp(flashFrom, 1, quintOut(f)) else 1
+		-- (Nothing tears open after a crate opening: a flash there came from nowhere.)
+		flash.BackgroundTransparency = if f > 0 and f < 1 and not soft then lerp(flashFrom, 1, quintOut(f)) else 1
 		-- The cards: fly out of the pack's middle to their places, face down, growing; then flip.
 		for i, b in built do
 			local q = seg(t, T.cards + (i - 1) * STAGGER * 0.9, T.cards + 0.55 + (i - 1) * STAGGER * 0.9)
 			b.slot.Visible = q > 0
 			local qe = quintOut(q)
 			b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(MID + 10, b.y, qe))
-			b.scale.Scale = lerp(0.2, 1, backOut(q, 1.7))
+			if soft then
+				-- (Dealt up from under the screen, at full size.)
+				b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(H + CARD_H, b.y, qe))
+			else
+				b.scale.Scale = lerp(0.2, 1, backOut(q, 1.7))
+			end
 			-- The flip: the back narrows away (speeding up), the face opens out (slowing, a little
 			-- past, then back).
 			local at = T.flip + (i - 1) * STAGGER
@@ -550,23 +567,29 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 				b.count.Text = Ui.commas(math.floor(b.c.value * quintOut(k) + 0.5))
 				local land = seg(t, at + 1.0, at + 1.3)
 				local cs = Motion.scaleOf(b.count)
-				cs.Scale = if land > 0 and land < 1 then 1 + 0.25 * math.sin(land * math.pi) else 1
+				cs.Scale = if land > 0 and land < 1 and not soft then 1 + 0.25 * math.sin(land * math.pi) else 1
 				once("count" .. i, at + 0.3, t, live, function()
 					Sfx.coins(b.c.value)
 				end)
 			end
 		end
-		-- The title slams down from big; the button pops in.
+		-- The title slams down from big and the button pops in (after a crate opening they glide in).
 		local ti = seg(t, titleAt, titleAt + 0.35)
-		title.Visible = ti > 0
-		titleScale.Scale = lerp(2.2, 1, backOut(ti, 2.2))
-		local bt = seg(t, buttonAt, buttonAt + 0.3)
-		btn.Visible = bt > 0
-		-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
-		btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
-		if againBtn and againScale then
-			againBtn.Visible = btn.Visible
-			againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+		if soft then
+			for _, item in soft do
+				item:pose(t)
+			end
+		else
+			title.Visible = ti > 0
+			titleScale.Scale = lerp(2.2, 1, backOut(ti, 2.2))
+			local bt = seg(t, buttonAt, buttonAt + 0.3)
+			btn.Visible = bt > 0
+			-- (Then it holds still, its light sweeping: a small pulse made the words jump, see Ui.shine.)
+			btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+			if againBtn and againScale then
+				againBtn.Visible = btn.Visible
+				againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+			end
 		end
 
 		-- Sounds and confetti, once each.

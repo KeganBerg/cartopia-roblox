@@ -102,6 +102,32 @@ return {
 			length = 165,
 		},
 	},
+	race = {
+		["chrome-canyon"] = {
+			id = 0,
+			length = 119.771,
+		},
+		["last-lap-sunrise"] = {
+			id = 0,
+			length = 126.277,
+		},
+		["night-apex"] = {
+			id = 0,
+			length = 125.991,
+		},
+		["pit-lane-funk"] = {
+			id = 0,
+			length = 131.2,
+		},
+		["sunset-redline"] = {
+			id = 0,
+			length = 125.234,
+		},
+		["wet-tarmac"] = {
+			id = 0,
+			length = 126.836,
+		},
+	},
 	club = {
 		["01-deep"] = {
 			id = 133679651131958,

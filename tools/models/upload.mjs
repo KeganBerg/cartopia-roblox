@@ -135,7 +135,7 @@ const packs = [
 // the tutorial's voice first, and a refusal leaves the rest for a later run.
 const AUDIO_DIR = join(ROOT, 'audio')
 const audioList = existsSync(join(AUDIO_DIR, 'list.json')) ? JSON.parse(readFileSync(join(AUDIO_DIR, 'list.json'), 'utf8')) : []
-const FIRST = ['sprites/sfx', 'sprites/voice', 'music/', 'sprites/weather', 'rave/', 'club/']
+const FIRST = ['sprites/sfx', 'sprites/voice', 'music/', 'race/', 'sprites/weather', 'rave/', 'club/']
 const rank = (file) => FIRST.findIndex((p) => file.startsWith(p))
 const sounds = audioList
   .map((e) => ({ name: `audio:${e.file.replace(/\.mp3$/, '')}:${e.hash}`, path: join(AUDIO_DIR, e.file), audio: true, rank: rank(e.file) }))
