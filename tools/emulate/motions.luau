@@ -97,7 +97,7 @@ for f = 0, SECONDS * FPS - 1 do
 		if q.d == "walk" or q.d == "jog" or q.d == "stand" or q.d == "sit" or q.d == "dog" then
 			TownLife._draw(Vector3.zero, p, now, nil, list, cfs)
 		else
-			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN, 0), PeopleMotion.pose(p.fig, q.n, q.d, now, nil, if p.sit then TownLife.SIT_HIP else nil), nil, list, cfs)
+			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN, 0), PeopleMotion.pose(p.fig, q.d, now, nil, if p.sit then TownLife.SIT_HIP else nil), nil, list, cfs)
 		end
 		for i, x in list do
 			x.CFrame = cfs[i]
