@@ -706,7 +706,7 @@ return {
 	["Tap a car to fix it up"] = "Toca un auto para arreglarlo",
 	["Tap a flashing ⛽ bubble to start a job."] = "Toca una burbuja ⛽ que parpadea para empezar un trabajo.",
 	["Tap a plot next to your town to buy it"] = "Toca un terreno junto a tu pueblo para comprarlo",
-	["Tap a pulsing ⛽ bubble to send a car on a pizza job."] = "Toca una burbuja ⛽ que late para enviar un auto a entregar pizza.",
+	["Tap the ⛽ bubble to send a car on a pizza job."] = "Toca la burbuja ⛽ para enviar un auto a entregar pizza.",
 	["Tap any badge or icon to see what it does."] = "Toca cualquier insignia o ícono para ver qué hace.",
 	["Tap at full power"] = "Toca a toda potencia",
 	["Tap coin bubbles for coins and XP"] = "Toca las burbujas por monedas y XP",

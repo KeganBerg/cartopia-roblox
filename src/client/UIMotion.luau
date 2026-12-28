@@ -40,8 +40,9 @@ UIMotion.Timing = {
 	sheetIn = 0.3, -- phones: slides up from below the screen (Quint Out, no bounce)
 	sheetOut = 0.18, -- and back down (Quad In)
 	stillWindow = 0.25, -- a menu opening within this of another closing is just there (Menus.tsx `still`)
-	press = 0.06, -- .big-btn:active: pushed 2px down while held
-	release = 0.12,
+	press = 0.07, -- .big-btn:active: pushed 2px down while held
+	release = 0.14,
+	hover = 0.15, -- a light under the mouse, in and out
 	pop = 0.3, -- unlockPop: 0 -> overshoot -> 100%
 	bump = 0.22, -- count-bump: from 135% back to 100%
 	shake = 0.3, -- pitShake: 5px left and right
@@ -52,11 +53,13 @@ UIMotion.Timing = {
 	out = 0.12, -- a toast or pop-up card leaving
 }
 UIMotion.Panel = { rise = 16, drop = 12, scaleIn = 0.92, scaleOut = 0.96 }
-UIMotion.Button = { pressDown = 2, pressScale = 0.96, hoverScale = 1.04, maxGrow = 3 }
+-- (light, shade: how see-through a hovered button's light and a held one's shade are.)
+UIMotion.Button = { pressDown = 2, light = 0.84, paleLight = 0.88, shade = 0.88, squeeze = 0.96 }
 -- Phones get the bottom sheet: narrow screens, or touch screens short enough to be a phone.
 UIMotion.SheetWidth = 700
 UIMotion.SheetHeight = 500
 
+local WHITE, PALE = Color3.new(1, 1, 1), Color3.fromHex("#1e88e5")
 local QUINT_OUT = Enum.EasingStyle.Quint
 local OUT, IN = Enum.EasingDirection.Out, Enum.EasingDirection.In
 
@@ -236,6 +239,7 @@ local function homeOf(gui)
 	end
 	return home
 end
+UIMotion.homeOf = homeOf
 
 local function overlayOf(panel)
 	local parent = panel.Parent
@@ -442,9 +446,64 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 	end
 end)
 
--- Pushed down while held, springs back on release, grows a touch under a mouse, and taps.
+-- Whether a finger or the mouse is holding this button down now (client/TapCue waits for it).
+function UIMotion.held(button: Instance): boolean
+	return pressedNow[button] == true
+end
+
+-- A soft light (or shade) over a button's own shape, for the hover and press below: a see-through frame that only ever fades, so it has no edges to step. nil where one can't
+-- go: a button with no body of its own, or whose insides a layout or padding places.
+function UIMotion.light(gui: GuiObject, name: string, color: Color3): Frame?
+	if gui.BackgroundTransparency >= 0.95 then
+		-- A see-through button round a card that fills it: light the card.
+		local card: GuiObject? = nil
+		for _, c in gui:GetChildren() do
+			if c:IsA("Frame") and c.Size == UDim2.fromScale(1, 1) and c.BackgroundTransparency < 0.5 then
+				card = c
+				break
+			end
+		end
+		return if card then UIMotion.light(card, name, color) else nil
+	end
+	local f = gui:FindFirstChild(name)
+	if f then
+		return f :: Frame
+	end
+	if gui.AutomaticSize ~= Enum.AutomaticSize.None or gui:FindFirstChildWhichIsA("UIGridStyleLayout") or gui:FindFirstChildOfClass("UIPadding") then
+		return nil
+	end
+	local l = Instance.new("Frame")
+	l.Name = name
+	l.Size = UDim2.fromScale(1, 1)
+	l.BackgroundColor3 = color
+	l.BackgroundTransparency = 1
+	l.BorderSizePixel = 0
+	l.Active = false
+	l.ZIndex = 5
+	local r = gui:FindFirstChildOfClass("UICorner")
+	if r then
+		r:Clone().Parent = l
+	end
+	l.Parent = gui
+	return l
+end
+
+-- White light on a coloured button; on a white or pale one it wouldn't show, so a soft blue.
+local function glowOf(gui: GuiObject): Color3
+	local grad = gui:FindFirstChildOfClass("UIGradient")
+	local c = if grad then grad.Color.Keypoints[1].Value else gui.BackgroundColor3
+	return if math.min(c.R, c.G, c.B) > 0.8 then PALE else WHITE
+end
+
+-- Pushed down while held, comes back up on release, lights up under a mouse, and taps.
 -- `sfxName` overrides the tap sound; a button whose own handler plays a sound within a
 -- moment of the press stays with that one (sound.ts: "no press feels dead").
+--
+-- Never by size (Kegan, 2026-12-28: "Button animations should [be] buttery smooth 60 fps").
+-- Measured in Studio: Roblox draws a button's body at whole pixels only, and rounds its words'
+-- size DOWN to a whole number, so growing 3px or shrinking to 96% moved in jumps and dropped the
+-- words a size at once. The hover is a light that fades in, the press a straight slide with a
+-- shade that fades in: body and words move together and nothing changes size.
 function UIMotion.bindButton(button, sfxName)
 	if not button:IsA("GuiButton") or button:GetAttribute("UIMotionBound") then
 		return
@@ -452,9 +511,7 @@ function UIMotion.bindButton(button, sfxName)
 	button:SetAttribute("UIMotionBound", true)
 	local B, T = UIMotion.Button, UIMotion.Timing
 	-- A raised face on its own base (Ui.shadowed: a "Face" sitting `drop` px up inside the frame
-	-- that's its shadow). It presses straight down onto the base, the chunky 3D key press, and
-	-- grows together with the base on hover, so the base never peeks out round a shrunk face or
-	-- hides under a grown one.
+	-- that's its shadow) presses straight down onto the base, the chunky 3D key press.
 	local base = button.Parent
 	local raised = button.Name == "Face"
 		and base ~= nil
@@ -462,41 +519,16 @@ function UIMotion.bindButton(button, sfxName)
 		and button.Position.Y.Scale == 0
 		and button.Position.Y.Offset < 0
 		and button.Size == UDim2.fromScale(1, 1)
-		and not (function()
-			local other = (base :: Instance):FindFirstChildOfClass("UIScale")
-			return other ~= nil and other.Name ~= "UIMotionScale"
-		end)()
-	local scale = if raised then scaleOf(base :: GuiObject) else scaleOf(button)
 	local hovering = false
-	-- The hover grow for this button's size, and whether the release may spring past it (Back
-	-- overshoots by about a tenth of the change, too much for a wide button).
-	local function grow(): number
-		local w = math.max(button.AbsoluteSize.X, button.AbsoluteSize.Y)
-		if w <= 0 then
-			return B.hoverScale
+	local pressedAt = 0
+	local squeezed = false
+	local function fade(name: string, color: Color3, time: number, to: number)
+		-- (Nothing to fade out: don't make one just for that.)
+		local l = if to >= 1 then button:FindFirstChild(name, true) else UIMotion.light(button, name, color)
+		if l then
+			l.BackgroundColor3 = color
+			tween(l, time, Enum.EasingStyle.Quad, OUT, { BackgroundTransparency = to })
 		end
-		-- A button can set its own limit (attribute MaxGrow, pixels a side): tabs sit 6px apart and
-		-- don't grow at all, so the one under the mouse never covers its neighbour.
-		local cap = button:GetAttribute("MaxGrow")
-		local limit = if type(cap) == "number" then cap else B.maxGrow
-		-- In a row or column (a UIListLayout beside it or its shadow), never more than half the gap
-		-- left between the outlines, so it can't grow over the next one.
-		local holder = button.Parent
-		for _ = 1, 2 do
-			local list = holder and holder:FindFirstChildOfClass("UIListLayout")
-			if list then
-				limit = math.min(limit, math.max(0, (list.Padding.Offset - 4) / 2))
-				break
-			end
-			holder = holder and holder.Parent
-		end
-		return math.min(B.hoverScale, 1 + 2 * limit / w)
-	end
-	local function rest()
-		return if hovering then grow() else 1
-	end
-	local function springy(): boolean
-		return grow() >= B.hoverScale
 	end
 	-- Never a page or backdrop: anything covering most of its screen stays still.
 	local function huge(): boolean
@@ -513,41 +545,58 @@ function UIMotion.bindButton(button, sfxName)
 		end
 		local home = homeOf(button)
 		pressedNow[button] = true
-		if raised then
-			tween(button, T.press, Enum.EasingStyle.Quad, OUT, { Position = UDim2.new(home.X.Scale, home.X.Offset, 0, 0) })
-			tween(scale, T.press, Enum.EasingStyle.Quad, OUT, { Scale = 1 })
-			return
+		pressedAt = os.clock()
+		fade("PressShade", Color3.new(0, 0, 0), T.press, B.shade)
+		-- Its layout keeps it where it is and there's nothing to shade: a small squeeze, so it isn't dead.
+		if not raised and base and (base :: Instance):FindFirstChildWhichIsA("UIGridStyleLayout") and not button:FindFirstChild("PressShade", true) then
+			squeezed = true
+			tween(scaleOf(button), T.press, Enum.EasingStyle.Quad, OUT, { Scale = B.squeeze })
 		end
-		tween(button, T.press, Enum.EasingStyle.Quad, OUT, { Position = home + UDim2.fromOffset(0, B.pressDown) })
-		tween(scale, T.press, Enum.EasingStyle.Quad, OUT, { Scale = B.pressScale })
+		local down = if raised then UDim2.new(home.X.Scale, home.X.Offset, 0, 0) else home + UDim2.fromOffset(0, B.pressDown)
+		tween(button, T.press, Enum.EasingStyle.Quad, OUT, { Position = down })
 	end)
 	local function release()
+		if not pressedNow[button] then
+			return
+		end
 		pressedNow[button] = nil
-		local home = homeOf(button)
-		tween(button, T.release, Enum.EasingStyle.Back, OUT, { Position = home })
-		tween(scale, T.release, if springy() then Enum.EasingStyle.Back else Enum.EasingStyle.Quad, OUT, { Scale = rest() })
+		-- A quick tap still goes all the way down before it comes back up.
+		local mine = pressedAt
+		task.delay(math.max(0, T.press - (os.clock() - mine)), function()
+			if pressedAt ~= mine or pressedNow[button] or not button.Parent then
+				return
+			end
+			tween(button, T.release, Enum.EasingStyle.Quad, OUT, { Position = homeOf(button) })
+			fade("PressShade", Color3.new(0, 0, 0), T.release, 1)
+			if squeezed then
+				squeezed = false
+				tween(scaleOf(button), T.release, Enum.EasingStyle.Quad, OUT, { Scale = 1 })
+			end
+		end)
 	end
 	button.MouseButton1Up:Connect(release)
 	-- A finger (or the mouse) let go somewhere off the button: MouseButton1Up only fires over it,
 	-- and touch screens don't always send MouseLeave, so the key stayed pushed in.
-	pressedRelease[button] = function()
-		hovering = false
+	local function leave()
+		if hovering then
+			hovering = false
+			fade("HoverLight", glowOf(button), T.hover, 1)
+		end
 		release()
 	end
+	pressedRelease[button] = leave
 	button.Destroying:Connect(function()
 		pressedRelease[button] = nil
 	end)
-	button.MouseLeave:Connect(function()
-		hovering = false
-		release()
-	end)
+	button.MouseLeave:Connect(leave)
 	button.MouseEnter:Connect(function()
 		if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
 			return
 		end
-		hovering = true
-		if not reducedMotion() and not huge() then
-			tween(scale, T.release, Enum.EasingStyle.Quad, OUT, { Scale = grow() })
+		if not hovering and not huge() then
+			hovering = true
+			local glow = glowOf(button)
+			fade("HoverLight", glow, T.hover, if glow == WHITE then B.light else B.paleLight)
 		end
 	end)
 	button.Activated:Connect(function()
