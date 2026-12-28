@@ -337,9 +337,7 @@ local function driveCars(t: number, dt: number, eye: Vector3)
 			end
 		else
 			r.shown = true
-			r.model:PivotTo(at)
-			CarDetail.lod(r.detail, far)
-			CarDetail.wheels(r.detail, at, dt)
+			CarDetail.place(r.detail, at, far, dt)
 		end
 		local lit = far < LAMPS_NEAR
 		if lit ~= r.lit then

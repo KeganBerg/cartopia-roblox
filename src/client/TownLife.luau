@@ -2013,7 +2013,6 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 					easing[m.Name] = nil
 				end
 			end
-			m:PivotTo(shown)
 			-- The player's own cars, from the server: tracked here, for their wheels.
 			local d = serverDetails[m.Name]
 			if not d or d.model ~= m then
@@ -2021,8 +2020,9 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 				serverDetails[m.Name] = d
 			end
 			if d and eyeAt then
-				CarDetail.lod(d, (at - eyeAt).Magnitude)
-				CarDetail.wheels(d, m:GetPivot(), dt)
+				CarDetail.place(d, shown, (at - eyeAt).Magnitude, dt)
+			else
+				m:PivotTo(shown)
 			end
 		end
 		-- The townspeople.

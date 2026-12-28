@@ -2852,13 +2852,11 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 				c.off = c.last:ToObjectSpace(crashed)
 			end
 			c.shown = shown
-			c.model:PivotTo(shown)
+			local stand = CarDetail.place(c.detail, shown, (shown.Position - eye).Magnitude, dt)
 			if c.rider then
-				sitRider(c, shown, eye, rlist, rcfs)
+				sitRider(c, stand, eye, rlist, rcfs)
 				seated[c] = true
 			end
-			CarDetail.lod(c.detail, (shown.Position - eye).Magnitude)
-			CarDetail.wheels(c.detail, shown, dt)
 		end
 		-- Riders not on a bike drawn this frame (out of sight, or taken by the player) are hidden.
 		for _, c in cars do

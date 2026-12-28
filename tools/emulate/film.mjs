@@ -4,7 +4,7 @@
 //   node tools/emulate/film.mjs <folder with three> <scene.json> <out.mp4 or .png> ['{"from":[0,4,16],"at":[0,2.6,0],"fov":32}']
 //
 // SIZE=1280x720. The scene: parts (tools/emulate/gui.luau partOf), frames (each part's twelve CFrame
-// numbers, in the parts' order) and fps.
+// numbers, in the parts' order), fps, and cams if the camera moves.
 
 import { copyFileSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -63,6 +63,9 @@ cam.position.set(...camera.from); cam.lookAt(...camera.at)
 const M = new T.Matrix4()
 window.draw = (f) => {
   const row = S.frames[f]
+  // A camera that moves (and the sun's shadow with it): S.cams, one { from, at } a frame.
+  const c = S.cams && S.cams[f]
+  if (c) { cam.position.set(...c.from); cam.lookAt(...c.at); sun.position.set(c.at[0] + 8, c.at[1] + 22, c.at[2] + 14); sun.target.position.set(...c.at); sun.target.updateMatrixWorld(); floor.position.set(c.at[0], 0, c.at[2]) }
   items.forEach(({ x, scale }, i) => { const c = row.slice(i * 12, i * 12 + 12); M.set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1); x.matrix.multiplyMatrices(M, scale) })
   r.render(w, cam)
 }

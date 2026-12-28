@@ -724,10 +724,10 @@ function IslandLife.attach(): (rawDt: number, eye: Vector3?) -> ()
 			-- (The models face +z.)
 			local cf = CFrame.new(at) * CFrame.Angles(0, math.atan2(fx, fz), 0) * CFrame.Angles(-pitch, 0, 0)
 			if r.model then
-				r.model:PivotTo(cf)
 				if r.detail then
-					CarDetail.lod(r.detail, far)
-					CarDetail.wheels(r.detail, cf, dt)
+					CarDetail.place(r.detail, cf, far, dt)
+				else
+					r.model:PivotTo(cf)
 				end
 			elseif r.parts and r.rests then
 				local wheels = r.wheels or {}
