@@ -6,6 +6,7 @@
 --   SeaWave   the Terrain water's wave size
 --   SeaSpeed, SeaReflect, SeaClear  the water's wave speed, reflectance and transparency
 --   SeaColor  "#water #sea" : the water's colour and the open sea's
+--   SeaTint   "Concrete #bfe3d0 Cobblestone #5fc4c0" : Terrain materials' colours
 -- and SEALOG prints every two seconds where they are, the sea's sheets and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -44,6 +45,11 @@ end
 workspace:GetAttributeChangedSignal("SeaColor"):Connect(function()
 	local a, b = string.match(workspace:GetAttribute("SeaColor"), "(#%x+) (#%x+)")
 	paint(a, b)
+end)
+workspace:GetAttributeChangedSignal("SeaTint"):Connect(function()
+	for name, hex in string.gmatch(workspace:GetAttribute("SeaTint"), "(%a+) (#%x+)") do
+		workspace.Terrain:SetMaterialColor(Enum.Material[name], Color3.fromHex(hex))
+	end
 end)
 local frames, since = 0, os.clock()
 RunService.RenderStepped:Connect(function()
