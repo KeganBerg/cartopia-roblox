@@ -96,6 +96,12 @@ for f = 0, SECONDS * FPS - 1 do
 		local list, cfs = {}, {}
 		if q.d == "walk" or q.d == "jog" or q.d == "stand" or q.d == "sit" or q.d == "dog" then
 			TownLife._draw(Vector3.zero, p, now, nil, list, cfs)
+		elseif q.d == "guard" then
+			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN, 0), PeopleMotion.guard(p.fig, true, now, 7), nil, list, cfs)
+		elseif string.sub(q.d, 1, 4) == "fan:" then
+			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN, 0), emu.require(Client.Raceway)._fan(string.sub(q.d, 5), now, q.n), nil, list, cfs)
+		elseif q.d == "dance" then
+			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN, 0), emu.require(Client.ClubLife)._dance(q.n, now * 2, math.max(0, 1 - now % 1 * 3), now), nil, list, cfs)
 		else
 			TownLife.pose(p.fig, CFrame.new(q.x, 0, 0) * CFrame.Angles(0, TURN, 0), PeopleMotion.pose(p.fig, q.d, now, nil, if p.sit then TownLife.SIT_HIP else nil), nil, list, cfs)
 		end

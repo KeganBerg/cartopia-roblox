@@ -14,6 +14,7 @@ local Past = require(Shared:WaitForChild("Past")) :: any
 local Places = require(Shared:WaitForChild("PastPlaces")) :: any
 local PastWear = require(script.Parent:WaitForChild("PastWear")) :: any
 local SandKit = require(script.Parent:WaitForChild("SandKit")) :: any
+local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 
@@ -24,7 +25,6 @@ local DRAWN = 230 -- studs from the camera they're drawn within
 local EYES = 4.4 -- how high they look from
 local LAYERS = { 1, 0.74, 0.48 } -- the pool of light, softer towards its edge
 local HIDDEN = CFrame.new(0, -10000, 0)
-local LEG = TownLife.LEG :: number
 
 type Man = { g: any, fig: any, fan: { WedgePart }, lamp: Part, light: SpotLight, shown: boolean, reach: number }
 local men: { Man } = {}
@@ -107,10 +107,6 @@ function Guards.clear()
 	say(false)
 end
 
-local function arm(side: number, up: number, out: number): CFrame
-	return CFrame.Angles(-up, 0, 0) * CFrame.Angles(0, 0, side * out)
-end
-
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
@@ -159,18 +155,7 @@ function Guards.step(dt: number, t: number)
 		local yaw = YAW + look
 		local dir = Vector3.new(math.sin(yaw), 0, math.cos(yaw))
 		local k = t % 10000 + m.g.seed
-		local swing = if walking then math.sin(k * m.g.pace * 0.85) * 0.45 else 0
-		local lift = if walking then math.cos(k * m.g.pace * 0.85) else 0
-		local pose = {
-			hip = LEG + math.abs(lift) * 0.02,
-			lean = if walking then 0.03 else 0,
-			twist = 0,
-			nod = 0.04,
-			look = math.sin(k * 0.7) * 0.12,
-			legs = { { -swing, math.max(0, -lift) * 0.5 }, { swing, math.max(0, lift) * 0.5 } },
-			arms = { arm(-1, -swing * 0.6, 0.09), arm(1, 1.25 + math.sin(k * 1.6) * 0.02, 0.04) },
-		}
-		TownLife.pose(m.fig, CFrame.new(feet) * CFrame.Angles(0, yaw, 0), pose, eye, list, cfs)
+		TownLife.pose(m.fig, CFrame.new(feet) * CFrame.Angles(0, yaw, 0), PeopleMotion.guard(m.fig, walking, k, m.g.pace), eye, list, cfs)
 		-- His light, as far as whatever it falls on.
 		local from = feet + Vector3.new(0, EYES, 0)
 		local hit = workspace:Raycast(from, dir * Manor.SIGHT, params)

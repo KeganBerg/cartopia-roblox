@@ -14,6 +14,7 @@ local Prison = require(Shared:WaitForChild("Prison")) :: any
 local Rooms = require(Shared:WaitForChild("PrisonRooms")) :: any
 local PastWear = require(script.Parent.PastWear) :: any
 local SandKit = require(script.Parent.SandKit) :: any
+local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion")) :: any
 local TownLife = require(script.Parent.TownLife) :: any
 local Ui = require(script.Parent.Ui) :: any
 
@@ -220,7 +221,6 @@ local hidden: { cf: CFrame }? = nil
 local jailed = false
 local free = 0 -- seconds left to get clear, just out of the cell: she looks the other way
 local listening = false -- in Cell 313 while the pipe is still to be read
-local LEG = TownLife.LEG :: number
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
@@ -278,21 +278,8 @@ local function stepOfficer(dt: number, now: number, u: number, feet: number, v: 
 	local a, h, b, yaw, walking = Rooms.officer(now)
 	local base = world(a, Gull.TOP + Rooms.LIP + h, b)
 	local k = now % 10000
-	local swing = if walking then math.sin(k * Rooms.PACE * 0.85) * 0.45 else 0
-	local lift = if walking then math.cos(k * Rooms.PACE * 0.85) else 0
-	local function arm(side: number, up: number, away: number): CFrame
-		return CFrame.Angles(-up, 0, 0) * CFrame.Angles(0, 0, side * away)
-	end
 	local list: { BasePart }, cfs: { CFrame } = {}, {}
-	TownLife.pose(f, CFrame.new(base) * CFrame.Angles(0, yaw, 0), {
-		hip = LEG + math.abs(lift) * 0.02,
-		lean = if walking then 0.03 else 0,
-		twist = 0,
-		nod = 0.04,
-		look = math.sin(k * 0.7) * 0.12,
-		legs = { { -swing, math.max(0, -lift) * 0.5 }, { swing, math.max(0, lift) * 0.5 } },
-		arms = { arm(-1, -swing * 0.6, 0.09), arm(1, 1.25 + math.sin(k * 1.6) * 0.02, 0.04) },
-	}, cam.CFrame.Position, list, cfs)
+	TownLife.pose(f, CFrame.new(base) * CFrame.Angles(0, yaw, 0), PeopleMotion.guard(f, walking, k, Rooms.PACE), cam.CFrame.Position, list, cfs)
 	if #list > 0 then
 		workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end

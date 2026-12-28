@@ -144,4 +144,17 @@ function PeopleMotion.pose(fig: any, what: string, now: number, stride: number?,
 	}
 end
 
+-- A guard on their round at `pace` studs a second (too quick for a stroll: a steady trot) or stood
+-- at the end of it, a flashlight held up in their right hand and their eyes where it points.
+function PeopleMotion.guard(fig: any, walking: boolean, now: number, pace: number): any
+	local pose = PeopleMotion.pose(fig, if walking then "jog" else "shift", now, if walking then PeopleMotion.steps(fig, "jog", now * pace) else nil)
+	pose.lean *= 0.5
+	pose.twist *= 0.35
+	pose.look = math.sin(now * 0.7) * 0.12
+	pose.nod = 0.04
+	pose.arms[2] = CFrame.Angles(-1.25 - math.sin(now * 1.6) * 0.02, 0, 0) * CFrame.Angles(0, 0, 0.04)
+	pose.elbows[2] = 0
+	return pose
+end
+
 return PeopleMotion
