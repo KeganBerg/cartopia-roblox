@@ -34,8 +34,9 @@ local NEAR = 420 -- ... the small things (fish, penguins, hands, drops of water)
 local LOT_R = 60 + InView.SHADOW
 local AWAY = CFrame.new(0, -10000, 0)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
--- The rocket's rumble (Pro Sound Effects, in Roblox's licensed library): soft and far off.
-local ROAR = { id = 9125975455, volume = 0.22 }
+-- The rocket's rumble (Pro Sound Effects, in Roblox's licensed library): soft and far off. (Measured
+-- in Studio 2026-12-28: its peaks are about -22 dBFS, so -31 at this volume right by the pad.)
+local ROAR = { id = 9125975455, volume = 0.35 }
 
 -- The ring's tilt round the dome (GrandBuildings.tsx).
 local RING = CFrame.Angles(0.24, 0, 0.2)
@@ -56,6 +57,7 @@ type Life = {
 	light: SpotLight?,
 	rider: Part?,
 	roar: Sound?,
+	roared: boolean,
 	spray: { ParticleEmitter },
 	splash: { { thing: Thing, part: Part, drops: ParticleEmitter } },
 	notes: { { label: TextLabel, gui: BillboardGui, n: number } },
@@ -104,8 +106,8 @@ local function dressRocket(life: Life, t: Thing, holder: Instance)
 	table.insert(life.made, rider)
 	-- (Soft puffs lit from within, small enough to run together: a fire picture showed as speckles.)
 	for _, f in {
-		{ "Flame", 2.6, 0.42, Color3.fromHex("#ffc04d"), Color3.fromHex("#ff6a1f"), 0.25 },
-		{ "Core", 1.5, 0.24, Color3.fromHex("#fffbe6"), Color3.fromHex("#ffd873"), 0.1 },
+		{ "Flame", 2.6, 0.42, Color3.fromHex("#ff9a2e"), Color3.fromHex("#f0480f"), 0.35 },
+		{ "Core", 1.3, 0.24, Color3.fromHex("#fff0b8"), Color3.fromHex("#ffb640"), 0.3 },
 	} :: { { any } } do
 		table.insert(life.flame, emitter(rider, f[1], {
 			Texture = SMOKE,
@@ -116,7 +118,7 @@ local function dressRocket(life: Life, t: Thing, holder: Instance)
 			Size = fade({ { 0, f[2] }, { 0.4, f[2] * 0.8 }, { 1, 0.2 } }),
 			Transparency = fade({ { 0, f[6] }, { 0.6, f[6] + 0.2 }, { 1, 1 } }),
 			Color = ColorSequence.new(f[4], f[5]),
-			LightEmission = 1,
+			LightEmission = 0.25, -- (more adds up to white where they overlap)
 			LightInfluence = 0,
 			LockedToPart = true,
 			Rotation = NumberRange.new(0, 360),
@@ -182,15 +184,16 @@ local function dressFountain(life: Life, t: Thing, holder: Instance)
 	table.insert(life.spray, emitter(top, "Water", {
 		Texture = SMOKE,
 		EmissionDirection = Enum.NormalId.Top,
-		Speed = NumberRange.new(10.5, 12),
-		Lifetime = NumberRange.new(1.1, 1.3),
-		Rate = if Detail.low() then 30 else 60,
-		Size = fade({ { 0, 0.5 }, { 0.5, 0.8 }, { 1, 1 } }),
-		Transparency = fade({ { 0, 0.25 }, { 0.7, 0.45 }, { 1, 1 } }),
-		Color = ColorSequence.new(Color3.fromHex("#ffffff"), Color3.fromHex("#a9e2f7")),
-		Acceleration = Vector3.new(0, -18, 0),
-		SpreadAngle = Vector2.new(13, 13),
-		LightEmission = 0.3,
+		-- (Drops that keep small and fall back past the bowl's edge: growing ones looked like steam.)
+		Speed = NumberRange.new(11, 12),
+		Lifetime = NumberRange.new(1.25, 1.45),
+		Rate = if Detail.low() then 45 else 100,
+		Size = fade({ { 0, 0.4 }, { 1, 0.34 } }),
+		Transparency = fade({ { 0, 0.15 }, { 0.85, 0.3 }, { 1, 1 } }),
+		Color = ColorSequence.new(Color3.fromHex("#c4ebfb"), Color3.fromHex("#6fc6ea")),
+		Acceleration = Vector3.new(0, -20, 0),
+		SpreadAngle = Vector2.new(11, 11),
+		LightEmission = 0.1,
 	}))
 end
 
@@ -254,7 +257,7 @@ end
 function LandmarkLife.new(holder: Instance, model: Model, frame: CFrame): Life
 	local life: Life = {
 		model = model, frame = frame, things = {}, made = {}, board = nil, said = nil,
-		flame = {}, smoke = nil, light = nil, rider = nil, roar = nil, spray = {}, splash = {}, notes = {},
+		flame = {}, smoke = nil, light = nil, rider = nil, roar = nil, roared = false, spray = {}, splash = {}, notes = {},
 	}
 	local by: { [string]: Thing } = {}
 	local count: { [string]: number } = {}
@@ -415,9 +418,13 @@ local function effects(life: Life, now: number, dt: number, near: boolean)
 	if roar then
 		-- (Eased in and out, never cut: it fades with the rocket's height.)
 		local want = if h then flame * ROAR.volume * (1 - Show.smooth(300, Show.TOP, h)) else 0
-		if want > 0 and not roar.IsPlaying then
+		-- (Once a flight up and once down: the clip is a second shorter than the landing.)
+		if want > 0 and not life.roared then
+			life.roared = true
 			roar.TimePosition = 0
 			roar:Play()
+		elseif want == 0 then
+			life.roared = false
 		end
 		roar.Volume += (want - roar.Volume) * (1 - math.exp(-dt / 0.5))
 		if want == 0 and roar.Volume < 0.002 and roar.IsPlaying then

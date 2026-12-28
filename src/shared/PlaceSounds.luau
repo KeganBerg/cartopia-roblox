@@ -253,7 +253,7 @@ PlaceSounds.BEDS = {
 		target = -34,
 		music = true,
 		clips = {
-			{ id = 1843536527, rms = -20, name = "Emperor Quartet, Poco Adagio Cantabile (APM, Haydn)" },
+			{ id = 1843536527, rms = -35, name = "Emperor Quartet, Poco Adagio Cantabile (APM, Haydn)" },
 		},
 	},
 } :: { [string]: Bed }
