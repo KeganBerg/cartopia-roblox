@@ -1063,7 +1063,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 					aside = if filming and WinScreen.previewAt == nil then math.min(1, aside + dt / 0.8) else 1
 				end
 				local vp = cam.ViewportSize
-				local place = WinScreen.layout(vp)
+				local place = WinScreen.layout(Vector2.new(screen.Size.X.Offset, screen.Size.Y.Offset))
 				local w = WinScreen.smooth(aside)
 				local car = FRAME:PointToObjectSpace(meAt.Position) + Vector3.new(0, 3, 0)
 				pos, fov = car + from, filmFov

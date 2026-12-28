@@ -1229,7 +1229,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 				endPos = (endPos :: Vector3) + (at - (endAt :: Vector3))
 				endPos = (endPos :: Vector3):Lerp(want, 1 - math.exp(-2.5 * dt))
 				endAt = at
-				local place = WinScreen.layout(size)
+				local place = WinScreen.layout(Vector2.new(screen.Size.X.Offset, screen.Size.Y.Offset))
 				local w = if Motion.live() then WinScreen.smooth(math.min(1, endT / 0.8)) else 1
 				fovNow = if tall then 60 else 46
 				cam.FieldOfView = fovNow

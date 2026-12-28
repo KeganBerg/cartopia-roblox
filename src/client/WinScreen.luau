@@ -15,6 +15,8 @@
 --   s:play()
 --
 -- WinScreen.frame aims a camera so the car stands in the free part of the picture, left of the panel.
+-- (WinScreen.layout takes the size the screen is drawn at, the same as `size` above, not the
+-- viewport's pixels: on a phone they differ.)
 --
 -- WinScreen.reveal brings a smaller result card in the same way, line by line.
 --

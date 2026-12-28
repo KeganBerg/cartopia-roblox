@@ -517,7 +517,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			local room = math.max(9, open(side :: number))
 			far = if room < far then room else far + (room - far) * (1 - math.exp(-2 * dt))
 			local vp = cam.ViewportSize
-			local place = WinScreen.layout(vp)
+			local place = WinScreen.layout(Vector2.new(ctx.gui.Size.X.Offset, ctx.gui.Size.Y.Offset))
 			CarDrive.showCam = WinScreen.frame(from + spot(side :: number) * (far / 18), at - Vector3.new(0, 1.2, 0), cam.FieldOfView, vp.X / math.max(1, vp.Y), place.carX, place.carY)
 			CarDrive.showBlend = 1
 		end)
