@@ -170,6 +170,18 @@ function Cart.blocks(part: BasePart, eye: Vector3, to: Vector3): boolean
 	end
 	return false
 end
+-- What goes as one: a big arrow or hammer fades whole when any of it is in the way, never in pieces
+-- (Studio, 2026-12-28). Each part to all of its thing's parts.
+local wholes: { [BasePart]: { BasePart } } = setmetatable({}, { __mode = "k" }) :: any
+function Cart.whole(list: { any })
+	local all: { BasePart } = {}
+	for _, b in list do
+		if lets(b.part.Name) then
+			table.insert(all, b.part)
+			wholes[b.part] = all
+		end
+	end
+end
 local faded: { [BasePart]: number } = {}
 local near: { BasePart } = {}
 local looked = 0
@@ -184,10 +196,16 @@ local function clearView(c: On, eye: Vector3, to: Vector3, dt: number)
 			end
 		end
 	end
+	local hit: { [any]: boolean } = {}
+	for _, p in near do
+		if p.Parent and Cart.blocks(p, eye, to) then
+			hit[wholes[p] or p] = true
+		end
+	end
 	for _, p in near do
 		if p.Parent then
 			local was = faded[p] or 0
-			local want = if Cart.blocks(p, eye, to) then 0.88 else 0
+			local want = if hit[wholes[p] or p] then 0.88 else 0
 			if was ~= want then
 				local now = was + (want - was) * (1 - math.exp(-16 * dt))
 				if math.abs(now - want) < 0.02 then

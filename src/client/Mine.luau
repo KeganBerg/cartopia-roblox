@@ -146,11 +146,15 @@ function Client.hammer(q: any, id: string, at: CFrame)
 			return
 		end
 	end
-	table.insert(hammers, { q = q, list = Client.add(Kit.hammer(), at), at = at, up = 0, safe = nil, id = id })
+	local list = Client.add(Kit.hammer(), at)
+	Cart.whole(list)
+	table.insert(hammers, { q = q, list = list, at = at, up = 0, safe = nil, id = id })
 end
 -- split: a fork of the ride out's, in place of a switch at a line's end.
 function Client.arrow(name: string, at: CFrame, split: any?)
-	arrows[name] = { list = Client.add(Kit.arrow(), at), at = at, turn = 0, split = split }
+	local list = Client.add(Kit.arrow(), at)
+	Cart.whole(list)
+	arrows[name] = { list = list, at = at, turn = 0, split = split }
 end
 local function place(e: any, s: number, up: number): CFrame
 	local u, y, v, yaw = Track.at(e, s)
@@ -794,6 +798,7 @@ function Client.home(words: string?, f: Frame?)
 	local at = Mine.at("lamp", L.enter.u, 0.2, L.enter.v)
 	local fromRide = Cart.active()
 	SandKit.move({ x = at.x, y = at.y, z = at.z, yaw = L.enter.yaw }, {
+		face = true,
 		colour = DARK,
 		words = words,
 		ensure = function()
@@ -818,7 +823,7 @@ end
 function Client.surface(words: string?)
 	local x, y, z = Mine.camp(0, 0.4, 46)
 	Client.ask("leave")
-	SandKit.move({ x = x, y = y, z = z, yaw = -math.pi / 2 }, { colour = DARK, words = words, after = Client.drop })
+	SandKit.move({ x = x, y = y, z = z, yaw = -math.pi / 2 }, { face = true, colour = DARK, words = words, after = Client.drop })
 end
 
 -- ---- The quarry: the boards, the cart, the stones --------------------------------------------------------------------------
@@ -954,8 +959,8 @@ local function buildCamp()
 	end)
 	local T = Gate.TIPPED
 	local stand = campSpot("StandSpot", T.u, 4, T.v, "Stand it up", "Ore Cart", 11, 0.8)
-	c.push = campSpot("PushSpot", 0, 3.5, Mine.CART.from - 5, "Push", "Ore Cart", 9, 0.4)
-	c.load = campSpot("LoadSpot", 0, 6, Mine.CART.from + 1, "Load it in", "Cut Stone", 13)
+	c.push = campSpot("PushSpot", 3, 3.5, Mine.CART.from - 5, "Push", "Ore Cart", 9, 0.4)
+	c.load = campSpot("LoadSpot", 3, 6, Mine.CART.from + 1, "Load it in", "Cut Stone", 13)
 	c.take = campSpot("StoneSpot", Gate.PILE.u, 4, Gate.PILE.v, "Pick up", "Cut Stone", 11, 0.3)
 	c.push.Enabled, c.load.Enabled, c.take.Enabled = false, false, false
 	stand.Triggered:Connect(function()

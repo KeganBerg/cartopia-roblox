@@ -2743,11 +2743,15 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 	local mend = mf + Q.slot -- the tunnel's end
 	add(out, "MineDark", "Block", 0, 7.2, mend - 0.5, Q.mouth * 2, 14.4, 1, "#050505")
 	table.insert(out, { n = "MineDark", s = "Block", u = 0, y = 7.2, v = mend - 0.5, w = Q.mouth * 2, h = 14.4, d = 1, c = "#0b0b0b", lod = "mid" })
-	-- Shadow deepening toward the end: dark panels down the walls and roof.
-	for _, side in { -1, 1 } do
-		add(out, "MineShade", "Block", side * (Q.mouth - 0.3), 7.2, mf + Q.slot * 0.6, 0.4, 14.4, Q.slot * 0.8, "#141414", { t = 0.25 })
+	-- Shadow deepening toward the end: dark panels down the walls and roof, clear of the rock, which
+	-- Roblox draws 2 studs out of its columns.
+	for k, colour in { "#2b2622", "#100e0d" } do
+		local at, deep = mf + (if k == 1 then 3.4 else 7.6), if k == 1 then 3.6 else 4.8
+		for _, side in { -1, 1 } do
+			add(out, "MineShade", "Block", side * (Q.mouth - 0.95), 6.95, at, 0.4, 13.9, deep, colour)
+		end
+		add(out, "MineShade", "Block", 0, 14.15 - k * 0.05, at, Q.mouth * 2 - 2.4, 0.4, deep, colour)
 	end
-	add(out, "MineShade", "Block", 0, 14.1, mf + Q.slot * 0.6, Q.mouth * 2, 0.4, Q.slot * 0.8, "#141414", { t = 0.25 })
 	for _, sv in { mf + 3.5, mf + 7.5 } do
 		for _, side in { -1, 1 } do
 			add(out, "MineSet", "Block", side * (Q.mouth - 1.2), 6.5, sv, 1.2, 13, 1.2, "#5d4037", { m = "Wood" })

@@ -1945,19 +1945,25 @@ end
 -- The mine's mouth and the ground right in front of it: narrower than the samples the Terrain is
 -- filled in from (server/Landscape), the slot vanished between them and the snow stood up behind the
 -- mine's boards (Studio, 2026-12-28). Columns there take the cut's own height. Gives the pad's level,
--- and whether it's in the slot itself.
-function Landscape.quarryMouth(x: number, z: number): (number?, boolean)
+-- whether it's in the slot itself, and past the tunnel's dark end the height the rock closes over it
+-- again: Roblox draws rock half a voxel out of its columns, so rock right behind the dark end stood in
+-- front of it, a pale wall in the open tunnel (Studio, 2026-12-28).
+Landscape.QUARRY_BEHIND = 4 -- how much further in than the slot it's clear
+Landscape.QUARRY_ROOF = 16
+function Landscape.quarryMouth(x: number, z: number): (number?, boolean, number?)
 	for _, c in CAMPS do
 		if c.kind == "quarry" then
 			local dx, dz = x - c.x, z - c.z
 			local u = math.abs(dx * c.ax + dz * c.az)
 			local v = dx * c.ox + dz * c.oz
-			if u < 14 and v > Landscape.QUARRY_FRONT - 12 and v < Landscape.QUARRY_FRONT + Landscape.QUARRY_SLOT + 4 then
-				return c.y, u < Landscape.QUARRY_MOUTH and v > Landscape.QUARRY_FRONT - 1 and v < Landscape.QUARRY_FRONT + Landscape.QUARRY_SLOT
+			local back = Landscape.QUARRY_FRONT + Landscape.QUARRY_SLOT
+			if u < 14 and v > Landscape.QUARRY_FRONT - 12 and v < back + Landscape.QUARRY_BEHIND + 4 then
+				local slot = u < Landscape.QUARRY_MOUTH and v > Landscape.QUARRY_FRONT - 1 and v < back + Landscape.QUARRY_BEHIND
+				return c.y, slot, if slot and v >= back then c.y + Landscape.QUARRY_ROOF else nil
 			end
 		end
 	end
-	return nil, false
+	return nil, false, nil
 end
 
 function Landscape.quarryCut(camp: Camp, x: number, z: number, h: number): number
