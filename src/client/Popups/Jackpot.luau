@@ -402,19 +402,19 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 				outlined(f, text, size, { Name = "Words", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -16, 1, -16), TextWrapped = true })
 			else
 				if t.draw then
-					local conn = t.draw(f, 62, UDim2.new(0.5, 0, 0, 40))
+					local conn = t.draw(f, 62, UDim2.new(0.5, 0, 0, 44))
 					if conn then
 						table.insert(conns, conn)
 					end
 				else
-					RewardPic.draw(t.pic, t.emoji or "🎁", f, 62, UDim2.new(0.5, 0, 0, 40), 5)
+					RewardPic.draw(t.pic, t.emoji or "🎁", f, 62, UDim2.new(0.5, 0, 0, 44), 5)
 				end
 				local text = t.label or Ui.commas(t.value or 0)
 				local size = 30
 				while size > 18 and Ui.textWidth(text, size) > tw - 28 do
 					size -= 2
 				end
-				local amount = outlined(f, text, size, { Name = "Amount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 73), Size = UDim2.new(1, -8, 0, 34) })
+				local amount = outlined(f, text, size, { Name = "Amount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 77), Size = UDim2.new(1, -8, 0, 34) })
 				if t.value and not t.label then
 					countUp(amount, t.value, tilesAt + (i - 1) * 0.14 + 0.15)
 				end

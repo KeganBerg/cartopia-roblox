@@ -38,6 +38,7 @@ local SerpentRooms = require(Shared:WaitForChild("SerpentRooms")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 local Depths = require(Shared:WaitForChild("Depths")) :: any
 local Museum = require(Shared:WaitForChild("Museum")) :: any
+local Fathom = require(Shared:WaitForChild("Fathom")) :: any
 local Bunker = require(Shared:WaitForChild("Bunker")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
 local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
@@ -208,6 +209,10 @@ function LandCatch.start()
 		end
 		-- (Nor the Endless Depths under them: client/Depths catches its own falls.)
 		if Depths.inside(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor Fathom, on the sea floor far off from everything: client/Fathom catches its falls.)
+		if Fathom.near(p.X, p.Z, 60) then
 			return
 		end
 		-- (Nor Bunker 9, deep under Gull Island.)

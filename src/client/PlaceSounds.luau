@@ -88,6 +88,8 @@ local PRESETS = {
 	snowcrest = { bed = "snowWind", calls = {} },
 	-- Velora in 1955 (client/PastLife): crickets and a radio playing slow jazz; up the radio mast,
 	-- the wind.
+	-- Fathom, the town on the sea floor (client/Fathom): water moving all round, slow glassy music.
+	fathom = { bed = "sewer", music = "iceCaveMusic", calls = {} },
 	past = { bed = "pastEvening", music = "pastMusic", calls = {} },
 	pastMast = { bed = "mastWind", calls = {} },
 }

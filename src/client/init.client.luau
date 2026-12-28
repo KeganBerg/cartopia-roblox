@@ -425,6 +425,8 @@ local LATE = {
 	"OldTown", -- the park in today's Velora it starts in, and what solving it changes there
 	"PastCards", -- 1955's 20 vintage postcards and their counter, once its mystery's solved
 	"PastLife", -- and the people and cars of 1955
+	"Fathom", -- the town on the sea floor: the toll machine in the harbour yard, the drive down, its air
+	"FathomLife", "FathomGlass", "FathomStreet", -- and its fish, bubbles, big wheel and light
 	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }
 local LATE_BUDGET = 0.01 -- seconds of them started per frame

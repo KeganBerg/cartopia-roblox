@@ -61,6 +61,7 @@ local DesertHQ = require(Shared:WaitForChild("DesertHQ")) :: any
 local DesertCover = require(Shared:WaitForChild("DesertCover")) :: any
 local DesertQuests = require(Shared:WaitForChild("DesertQuests")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
+local Fathom = require(Shared:WaitForChild("Fathom")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
 local Route55 = require(Shared:WaitForChild("Route55")) :: any
 local PastTown = require(Shared:WaitForChild("PastTown")) :: any
@@ -791,6 +792,12 @@ function Farmland.start()
 			table.insert(places, PastTown.spots())
 			-- (And the park in today's Old Town where it starts, shared/OldTown.)
 			table.insert(places, (require(Shared:WaitForChild("OldTown")) :: any).spots())
+		end
+		if Fathom.OPEN then
+			-- The old tunnel's mouth in the Seaport's yard (shared/FathomGate), and the town on the sea
+			-- floor it goes to (shared/FathomTown), far off from it all.
+			table.insert(places, (require(Shared:WaitForChild("FathomGate")) :: any).spots())
+			table.insert(places, (require(Shared:WaitForChild("FathomTown")) :: any).spots())
 		end
 		for _, list in places do
 			for _, s in list do

@@ -82,6 +82,16 @@ pcall(function()
 	emu.require(RS.Shared.Models.Builder).loadMeshes(1)
 end)
 
+-- (The empty shelf the server makes: client/ModelShelf builds the prize car onto it.)
+local shelf = Instance.new("Folder")
+shelf.Name = "ModelLibrary"
+for _, kind in { "Cars", "Buildings", "Stripes" } do
+	local f = Instance.new("Folder")
+	f.Name = kind
+	f.Parent = shelf
+end
+shelf.Parent = RS
+
 local remotes = RS:FindFirstChild("Cartopia") or Instance.new("Folder")
 remotes.Name = "Cartopia"
 remotes.Parent = RS
@@ -297,6 +307,11 @@ try(Rules.code(Rules.hall(SEED)))
 step(3)
 check(said == "open" and saved["station13.hall"] == 1, "the right one opens the gate")
 shot("gate", at("hall", 0, 9, 60), at("hall", 0, 8, 96))
+shot("hallL", at("hall", 0, 8, 40), at("hall", -40, 8, 40))
+shot("hallR", at("hall", 0, 8, 40), at("hall", 40, 8, 40))
+shot("hallB", at("hall", 0, 9, 60), at("hall", 0, 9, 0))
+shot("keys", at("hall", 16, 7, 78), at("hall", 16, 7, 100))
+shot("lockers", at("hall", -16, 7, 78), at("hall", -16, 7, 100))
 walk("hall", 0, 0, 100)
 step(4)
 check(here() == "tunnel", "through it to the tunnel")
@@ -384,6 +399,8 @@ for k = 1, 3 do
 end
 check(saved["station13.depot"] == 1, "Leroy's told his story")
 shot("wagon", at("depot", 4, 9, 40), at("depot", 24, 7, 66))
+shot("sign", at("depot", 0, 9, 70), at("depot", 0, 14, 116))
+shot("depotin", at("depot", -4, 9, 6), at("depot", 0, 8, 60))
 S.ride({ name = "Velora Square", exitX = 100, exitY = 5, exitZ = 100, exitYaw = 0 })
 step(4)
 check(here() == nil and count() < 5, "and the subway back up to the city")

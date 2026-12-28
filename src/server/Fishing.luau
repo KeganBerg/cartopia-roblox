@@ -76,6 +76,7 @@ export type Mods = {
 	top: ((week: string, n: number) -> { BoardRow }?)?,
 	-- A catch for the Daily/Weekly Goals (server/QuestHooks stats).
 	quest: ((userId: number, rarity: string) -> ())?,
+	landed: ((userId: number, spot: string) -> ())?, -- anything landed at a spot (server/Fathom's token)
 }
 
 export type BoardRow = { id: number, name: string, fish: string, kg: number }
@@ -514,6 +515,9 @@ function Server.land(self: Server, userId: number, ok: any): (any, string?)
 	if self.mods.quest then
 		pcall(self.mods.quest, userId, catch.rarity)
 	end
+	if self.mods.landed then
+		pcall(self.mods.landed, userId, s.spot)
+	end
 	tell(self, userId)
 	return {
 		fish = catch.fish,
@@ -568,6 +572,7 @@ export type RobloxMods = {
 	hasAura: ((userId: number, id: string) -> boolean?)?,
 	car: ((userId: number, id: string) -> boolean)?,
 	spend: ((userId: number, coins: number, what: string) -> boolean)?,
+	landed: ((userId: number, spot: string) -> ())?,
 }
 
 function Server.roblox(remotes: Instance, mods: RobloxMods): Server
@@ -724,6 +729,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 			boardCache = { week = week, at = os.clock(), rows = rows }
 			return rows
 		end,
+		landed = mods.landed,
 		quest = function(userId: number, rarity: string)
 			QuestHooks.count(userId, "fishCaught", 1)
 			if Shared.RARE_UP[rarity] then

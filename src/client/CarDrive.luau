@@ -67,6 +67,9 @@ CarDrive.speedScale = 1
 -- the mud wallow), and a pull on the steering from a crumpled front (radians a second, + right).
 CarDrive.derbyScale = 1
 CarDrive.pull = 0
+-- What the car's driving through, when it isn't air (client/Fathom, under the sea): every car the
+-- same top speed and pull while it's set, boost still on top.
+CarDrive.medium = nil :: { top: number, accel: number }?
 
 local player = Players.LocalPlayer
 
@@ -460,7 +463,7 @@ local function physicsStep(dt: number)
 	if want == 1 and grip > 0.985 then
 		grip = 1
 	end
-	local now = if slow then { top = tune.top * scale, accel = tune.accel } else tune
+	local now: any = CarDrive.medium or (if slow then { top = tune.top * scale, accel = tune.accel } else tune)
 	if grip < 1 then
 		now = { top = now.top, accel = now.accel * Ice.pull(grip), brake = Ice.brake(grip), turn = Ice.turn(grip) }
 	end
@@ -725,7 +728,7 @@ function CarDrive.engine(): { throttle: number, top: number, air: boolean, model
 	local boost = active and boosting()
 	return {
 		throttle = if active then throttleNow else 0,
-		top = tune.top * (if boost then CarFeel.BOOST else 1),
+		top = (if CarDrive.medium then CarDrive.medium.top else tune.top) * (if boost then CarFeel.BOOST else 1),
 		air = flying or (humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air),
 		model = car and car:GetAttribute("Model") :: string?,
 		boost = boost,

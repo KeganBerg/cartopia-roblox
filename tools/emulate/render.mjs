@@ -541,7 +541,7 @@ addParts(scene, S.parts)
 // A room (the Daily Spin's tyre shop): no sun or sky light, only its ambient and its own lamps.
 if (S.room) {
   scene.background = new T.Color('#' + (S.fog?.color ?? '120c1c'))
-  hemi.color.set('#' + S.room.ambient); hemi.groundColor.set('#' + S.room.ambient); hemi.intensity = 1.2
+  hemi.color.set('#' + S.room.ambient); hemi.groundColor.set('#' + S.room.ambient); hemi.intensity = S.room.strength ?? 1.2
   sun.visible = false
 }
 for (const l of Array.isArray(S.lights) ? S.lights : []) {
@@ -742,6 +742,14 @@ function fill(node) {
   const g = node.grad, n = g.stops.length
   // Roblox tints a UIGradient's colours by the frame's own BackgroundColor3 (white leaves them).
   const mul = (c) => { const a = parseInt(c, 16), b = parseInt(node.bg, 16); return [16, 8, 0].map((k) => Math.round(((a >> k) & 255) * ((b >> k) & 255) / 255).toString(16).padStart(2, '0')).join('') }
+  if (g.ts) {
+    // See-through by its own stops: every colour stop and every see-through stop, both read there.
+    const read = (list, t, mixed) => { let k = 0; while (k < list.length - 2 && t > list[k + 1][0]) k++; const [a, x] = list[k], [b, y] = list[k + 1]; return mixed(x, y, Math.min(1, Math.max(0, (t - a) / Math.max(1e-6, b - a)))) }
+    const num = (x, y, f) => x + (y - x) * f
+    const hex = (x, y, f) => [16, 8, 0].map((s) => Math.round(num((parseInt(x, 16) >> s) & 255, (parseInt(y, 16) >> s) & 255, f)).toString(16).padStart(2, '0')).join('')
+    const at = [...new Set([...g.stops, ...g.ts].map(([t]) => t))].sort((x, y) => x - y)
+    return 'linear-gradient(' + (g.rot + 90) + 'deg,' + at.map((t) => rgba(mul(read(g.stops, t, hex)), 1 - (1 - node.bgT) * (1 - read(g.ts, t, num))) + ' ' + ((t + g.slide) * 100).toFixed(1) + '%').join(',') + ')'
+  }
   const stops = g.stops.map(([t, c], i) => rgba(mul(c), 1 - (1 - node.bgT) * (1 - (g.t0 + (g.t1 - g.t0) * t))) + ' ' + (t * 100).toFixed(1) + '%')
   return 'linear-gradient(' + (g.rot + 90) + 'deg,' + stops.join(',') + ')'
 }

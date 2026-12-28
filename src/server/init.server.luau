@@ -3695,6 +3695,26 @@ do
 			warn(`Velora 1955: {errP}`)
 		end
 	end
+	-- Fathom, the town on the sea floor (server/Fathom, shared/Fathom): the token, the toll and who's
+	-- down there, kept with the side quests. Shut until all of it's ready (shared/Fathom.OPEN).
+	do
+		local G = GetIn :: any
+		local okF, fathom = pcall((require(script.Fathom) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			racing = function(player: Player): boolean
+				return GetIn.racing(player)
+			end,
+			ready = function(player: Player, at: Vector3)
+				pcall(Landscape.prepare, at)
+				pcall(player.RequestStreamAroundAsync, player, at, 10)
+			end,
+		})
+		if okF then
+			G.fathom = fathom
+		else
+			warn(`Fathom: {fathom}`)
+		end
+	end
 	-- The Lost Valley's Temple of the Stone Serpent (server/Serpent, shared/Serpent): the rooms done
 	-- and the drive out, kept with the side quests (its quest "stoneserpent" pays the prize).
 	if (require(ReplicatedStorage.Shared.LostValley) :: any).OPEN then
@@ -5375,6 +5395,13 @@ do
 					push(player, paid)
 				end
 				return paid
+			end,
+			-- (The brass token for Fathom's toll machine: server/Fathom.)
+			landed = function(userId: number, spot: string)
+				local fathom = (GetIn :: any).fathom
+				if fathom then
+					fathom:landed(userId, spot)
+				end
 			end,
 			boost = function(userId: number, kind: "coins" | "xp"): number
 				local ok, m = pcall(boosts.mult, boosts, userId, kind)
