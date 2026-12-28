@@ -69,7 +69,7 @@ end
 
 local function build(name: string)
 	local k = Look.KINDS[name]
-	local id = SkyExtras.image(SkyImages.fliers and SkyImages.fliers[k.picture])
+	local id = SkyExtras.image(SkyImages.fliers and SkyImages.fliers[k.picture], true) -- (the next look tries again)
 	if not id then
 		return
 	end

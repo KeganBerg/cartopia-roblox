@@ -222,7 +222,7 @@ function PlantSway.step(t: number, dt: number)
 		local foot = plant.foot
 		local tx, tz = 0, 0
 		for _, p in who do
-			local x, z = PlantLean.push(foot.X, foot.Y, foot.Z, p)
+			local x, z = PlantLean.push(foot.X, foot.Y, foot.Z, p, plant.r)
 			if x * x + z * z > tx * tx + tz * tz then
 				tx, tz = x, z
 			end

@@ -30,8 +30,9 @@ local function smooth(k: number): number
 	return k * k * (3 - 2 * k)
 end
 
--- How a plant at (x, y, z) leans off `p`, for one with a give of 1; 0, 0 out of its reach.
-function PlantLean.push(x: number, y: number, z: number, p: Pusher): (number, number)
+-- How a plant at (x, y, z) leans off `p`, for one with a give of 1; 0, 0 out of its reach. `r`: how
+-- far it stands out from its middle (a shrub's felt at its leaves, not only at its stem).
+function PlantLean.push(x: number, y: number, z: number, p: Pusher, r: number?): (number, number)
 	local dx, dz = x - p.x, z - p.z
 	local up = p.y - y
 	if up > 3.5 or up < -4 then
@@ -41,7 +42,7 @@ function PlantLean.push(x: number, y: number, z: number, p: Pusher): (number, nu
 	local long, wide = p.long, p.wide
 	if long and wide then
 		local a, b = dx * p.fx + dz * p.fz, dx * -p.fz + dz * p.fx
-		local out = math.max(math.abs(a) - long, math.abs(b) - wide)
+		local out = math.max(math.abs(a) - long, math.abs(b) - wide) - (r or 0)
 		if out >= SIDE then
 			return 0, 0
 		end
@@ -52,7 +53,8 @@ function PlantLean.push(x: number, y: number, z: number, p: Pusher): (number, nu
 		return lx * k, lz * k
 	end
 	local d = math.sqrt(dx * dx + dz * dz)
-	if d >= WALK_R then
+	local off = math.max(d - (r or 0), 0)
+	if off >= WALK_R then
 		return 0, 0
 	end
 	-- (Right underfoot it goes the way they're facing.)
@@ -60,7 +62,7 @@ function PlantLean.push(x: number, y: number, z: number, p: Pusher): (number, nu
 	local lx = if d > 1e-3 then dx / d else 0
 	local lz = if d > 1e-3 then dz / d else 0
 	lx, lz = lx * (1 - near) + p.fx * near, lz * (1 - near) + p.fz * near
-	local k = smooth((1 - d / WALK_R) * 1.5) * high * PlantLean.WALK
+	local k = smooth((1 - off / WALK_R) * 1.5) * high * PlantLean.WALK
 	return lx * k, lz * k
 end
 

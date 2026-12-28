@@ -12,6 +12,8 @@ return function(test)
 		assert(Lean.push(-1, 0, 0, walker) < 0)
 		assert(Lean.push(3, 0, 0, walker) == 0)
 		assert(Lean.push(1, 0, 0, { x = 0, y = 6, z = 0, fx = 0, fz = 1 }) == 0, "jumped over")
+		-- (A shrub 5 studs across, its middle out of arm's reach: its leaves aren't.)
+		assert(Lean.push(3, 0, 0, walker, 2) > 0.7 * Lean.WALK, "a shrub stands still beside someone")
 	end)
 
 	test("plants: they lie down under a car, out to its sides, whichever way it faces", function()

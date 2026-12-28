@@ -142,7 +142,7 @@ function Nature.shrub(out: { Piece }, n: string, x: number, y: number, z: number
 	if winter then
 		table.insert(out, Nature.piece(n .. "Snow", name, "cap", x, y, z, size, tall, turn, Nature.SNOW, "Snow", lod))
 	end
-	sways(out, first, x, y, z, 0.13, size * 0.4)
+	sways(out, first, x, y, z, 0.15, size * 0.4)
 end
 
 local TUFTS = { "tuftA", "tuftB", "tuftC" }
