@@ -3,7 +3,7 @@
 -- are the quests; the server checks where players are and pays). Built on this client only:
 --
 --   - Old Silas at the Old Granite Quarry camp (a ❗ over him: walk up to start), and the shack in
---     the south-east woods with its chest (open once you've the rusty key), both only when near;
+--     the south-east woods (skull lanterns up to it from the road) with its chest (open once you've the rusty key), both only when near;
 --   - the sealed gate at the sewer maze's far corner (shared/Sewer draws it): E opens it with the
 --     Bone Key from the shack's chest, and down you go;
 --   - the four levels, each a box of its own deep under the maze, built round the player a few
@@ -125,6 +125,28 @@ local function flame(part: BasePart, big: boolean)
 	em.LightEmission = 1
 	em.LightInfluence = 0
 	em.Parent = part
+end
+
+-- Woodsmoke from the shack's stovepipe: a slow dark column leaning off downwind, tall enough to
+-- stand over the hill between the shack and the road (about 150 studs).
+local function chimney(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Smoke"
+	e.Texture = SMOKE
+	e.Rate = if lowFx then 1.6 else 3
+	e.Lifetime = NumberRange.new(14, 17)
+	e.Speed = NumberRange.new(9, 10.5)
+	e.SpreadAngle = Vector2.new(2, 2)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Acceleration = Vector3.new(0.35, 0, 0.12)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-9, 9)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.4), NumberSequenceKeypoint.new(0.15, 6), NumberSequenceKeypoint.new(0.6, 15), NumberSequenceKeypoint.new(1, 24) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.05, 0.3), NumberSequenceKeypoint.new(0.6, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#4d4844"), Color3.fromHex("#77716c"))
+	e.LightEmission = 0
+	e.LightInfluence = 1
+	e.Parent = part
 end
 
 -- Lava pouring down a fall: glowing licks of molten rock sliding down its face from the lip, so the
@@ -518,6 +540,8 @@ local function make(p: any): BasePart
 		fall(part, p.drop or 7)
 	elseif p.fx == "nebula" then
 		nebula(part)
+	elseif p.fx == "chimney" then
+		chimney(part)
 	elseif p.fx == "steam" then
 		if not lowFx then
 			steam(part)
@@ -756,19 +780,25 @@ function Catacombs.start()
 			-- The shack's chest: shut with its padlock until you've the rusty key; open (and the
 			-- padlock off) once it's been opened.
 			local open = s >= 2
-			for _, part in tagged["chest:shack"] or {} do
-				if part.Name == "Padlock" then
-					part.Transparency = if open then 1 else 0
-				elseif part.Name == "ChestLid" then
-					local base = part:GetAttribute("Base") :: CFrame?
-					if not base then
-						part:SetAttribute("Base", part.CFrame)
-						base = part.CFrame
-					end
-					-- Tipped back on its hinge at the back edge.
-					local b = base :: CFrame
-					part.CFrame = if open then b * CFrame.new(0, 0.9, 1.2) * CFrame.Angles(-1.25, 0, 0) else b
+			-- (The light under its lid goes with the padlock: nothing left in it.)
+			for _, part in tagged["chest:shut"] or {} do
+				part.Transparency = if open then 1 else (part:GetAttribute("Shut") :: number? or 0)
+				local light = part:FindFirstChildOfClass("PointLight")
+				if light then
+					light.Enabled = not open
 				end
+			end
+			-- The lid and all that's on it, tipped back on its hinge at the back edge.
+			local h = Cata.CHEST_HINGE
+			local hinge = CFrame.new(h.x, h.y, h.z) * CFrame.Angles(0, h.yaw, 0)
+			for _, part in tagged["chest:lid"] or {} do
+				local base = part:GetAttribute("Base") :: CFrame?
+				if not base then
+					part:SetAttribute("Base", part.CFrame)
+					base = part.CFrame
+				end
+				local b = base :: CFrame
+				part.CFrame = if open then hinge * CFrame.Angles(h.open, 0, 0) * hinge:Inverse() * b else b
 			end
 		end
 
@@ -791,6 +821,9 @@ function Catacombs.start()
 						continue
 					end
 					local part = make(p)
+					if p.tag == "chest:shut" then
+						part:SetAttribute("Shut", p.t or 0)
+					end
 					remember(part)
 					part.Parent = m
 					count += 1
@@ -801,7 +834,8 @@ function Catacombs.start()
 			end
 			add(Cata.silasPieces())
 			add(Cata.shackPieces())
-			-- The pines hiding the shack: the towns' own pines.
+			add(Cata.trailPieces())
+			-- The pines round the shack: the towns' own pines.
 			pcall(function()
 				local TownTrees = require(script.Parent.TownTrees) :: any
 				for _, t in Cata.shackTrees() do
@@ -834,7 +868,7 @@ function Catacombs.start()
 				local text = if st >= Quests.DONE
 					then "You came back up... Elias would have liked you. Keep that Bone Key close."
 					elseif st >= 2 then "So the chest opened. Follow the map's X to the sewer maze's far corner, and mind the bones."
-					elseif st == 1 then `You've got my rusty key. The shack's tin roof hides in the pines of the south-east woods, {Cata.SHACK_WAY}. No road goes there.`
+					elseif st == 1 then `You've got my rusty key. The shack's in the pines of the south-east woods, {Cata.SHACK_WAY}. Follow the skull lanterns from the road, and look for its smoke.`
 					else (q and q.giver and q.giver.say or "")
 				local okSq, SideQuests = pcall(require, script.Parent.SideQuests)
 				if okSq and SideQuests.say then
@@ -1721,12 +1755,12 @@ function Catacombs.start()
 			end
 			-- Up top.
 			local s = Cata.SILAS
-			local nearTop = Cata.nearShack(p.X, p.Z, Cata.NEAR) or (p.X - s.x) ^ 2 + (p.Z - s.z) ^ 2 < Cata.NEAR * Cata.NEAR
+			local nearTop = Cata.nearShack(p.X, p.Z, Cata.SHACK_NEAR) or (p.X - s.x) ^ 2 + (p.Z - s.z) ^ 2 < Cata.NEAR * Cata.NEAR
 			if nearTop and p.Y > -60 then
 				if not top then
 					task.spawn(buildTop)
 				end
-			elseif top and not (Cata.nearShack(p.X, p.Z, Cata.NEAR + 150) or (p.X - s.x) ^ 2 + (p.Z - s.z) ^ 2 < (Cata.NEAR + 150) ^ 2) then
+			elseif top and not (Cata.nearShack(p.X, p.Z, Cata.SHACK_NEAR + 150) or (p.X - s.x) ^ 2 + (p.Z - s.z) ^ 2 < (Cata.NEAR + 150) ^ 2) then
 				clearTop()
 			end
 			-- The gate, down in the sewer.

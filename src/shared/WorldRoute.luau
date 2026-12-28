@@ -4,7 +4,7 @@
 -- Velora's streets; this joins every road there is into one net: the grid between the towns with the
 -- hub's spokes and each town's spur, the Country Loop, the gorges, the Farm Loop, Highvale, the highway,
 -- Velora's streets, the Sundown Gap and the Badlands' roads, Whitepine Pass and Snowcrest's, and Mango
--- Key's Coast Road. (Not the Old Velora Road: it's a secret.)
+-- Key's Coast Road; and the lantern track to the shack in the south-east woods. (Not the Old Velora Road: it's a secret.)
 --
 --   find(x, z, to) : world { x, y, z } points from (x, z): over the ground to the nearest good road,
 --                    along the roads in the right-hand lane, then over the ground to the spot. With
@@ -207,6 +207,13 @@ local function build(): Net
 	for _, r in Landscape.SNOW_ROADS do
 		line(land(r), true)
 	end
+
+	-- The lantern track to the shack in the south-east woods.
+	local track = {}
+	for _, p in Landscape.SHACK_TRACK do
+		table.insert(track, { p[1], Landscape.sample(p[1], p[2]).h, p[2] })
+	end
+	line(track, true)
 
 	-- Mango Key's Coast Road, right round.
 	local coast = {}
