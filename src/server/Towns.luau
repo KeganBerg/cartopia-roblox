@@ -176,7 +176,7 @@ function Towns.check(name: any, args: { any }, n: number): (boolean, string?)
 end
 
 export type Towns = typeof(setmetatable(
-	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number, number) -> ())?, onChange: ((number, any, any) -> ())?, opening: boolean?, turn: any, turnUser: number? },
+	{} :: { store: any, saveOf: (any) -> any, base: any, now: () -> number, states: { [number]: any }, turns: { [number]: any }, sound: any, sounds: { [number]: { any } }, onLevelUp: ((any, number, number, number) -> ())?, onChange: ((number, any, any) -> ())?, opening: boolean?, turn: any, turnUser: number? },
 	Towns
 ))
 
@@ -193,7 +193,20 @@ function Towns.new(store: any, now: () -> number, sound: any?): Towns
 		base = store.useGame.getState(),
 		now = now,
 		states = {},
+		turns = {},
 	}, Towns)
+end
+
+-- The store's notes about the one town it thinks it runs (when the tank was last full, whether the
+-- driver tip was shown), kept per player: shared, a neighbour's full tank reset everyone else's
+-- refill clock every second, and only the first player on a server ever saw the tip.
+function Towns._ownTurn(self: Towns, userId: number)
+	local own = self.turns[userId]
+	if own == nil then
+		own = { fullAt = 0, driverTipShown = false }
+		self.turns[userId] = own
+	end
+	self.store.turn = own
 end
 
 -- Swaps a player's state in, runs fn on it, and keeps whatever state the store ends up with.
@@ -216,6 +229,7 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 	local token = {}
 	self.turn, self.turnUser = token, userId
 	game.setState(state, true)
+	self:_ownTurn(userId)
 	local sound = self.sound
 	if sound then
 		sound.heard = function(name: string, ...: any)
@@ -316,6 +330,7 @@ function Towns.outside(self: Towns, fn: (...any) -> ...any, ...: any): ...any
 		error("town closed", 0)
 	end
 	game.setState(state, true)
+	self:_ownTurn(userId)
 	self.turn, self.turnUser = token, userId
 	js.timers.later = hook
 	if sound then
@@ -330,6 +345,7 @@ end
 -- Opens a player's town from their save, or a new starter town when save is nil.
 function Towns.open(self: Towns, userId: number, save: any?)
 	self.states[userId] = self.base
+	self.turns[userId] = nil
 	self.opening = true
 	local ok, err = pcall(self._with, self, userId, function(s)
 		if save then
@@ -376,6 +392,7 @@ end
 function Towns.close(self: Towns, userId: number)
 	self.states[userId] = nil
 	self.sounds[userId] = nil
+	self.turns[userId] = nil
 end
 
 function Towns.isOpen(self: Towns, userId: number): boolean

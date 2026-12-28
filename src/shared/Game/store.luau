@@ -1415,7 +1415,6 @@ function ____exports.starterTown()
         now
     )
 end
-local driverTipShown = false
 function ____exports.workingDriver(s, b)
     local car = if __truthy(b.car) then __TS__ArrayFind(
         s.cars,
@@ -2101,7 +2100,7 @@ function ____exports.lastCollectAll()
         end
     end
 end
-local fullAt = 0
+____exports.turn = {fullAt = 0, driverTipShown = false}
 local skips = {fuel = 0, coins = 0, at = 0}
 ____exports.collectAllSkips = function() return skips end
 local function setLastCollectAll(t, left)
@@ -2431,15 +2430,15 @@ ____exports.useGame = __ns______zustand_1.create()(__ns______zustand_middleware_
                 end
                 local cap = ____exports.fuelCap(s)
                 if s.fuel >= cap then
-                    fullAt = now
+                    ____exports.turn.fullAt = now
                     return
                 end
-                if now - fullAt < 5000 and fullAt > s.fuelUpdatedAt then
-                    set({fuelUpdatedAt = fullAt})
-                    fullAt = 0
+                if now - ____exports.turn.fullAt < 5000 and ____exports.turn.fullAt > s.fuelUpdatedAt then
+                    set({fuelUpdatedAt = ____exports.turn.fullAt})
+                    ____exports.turn.fullAt = 0
                     return
                 end
-                fullAt = 0
+                ____exports.turn.fullAt = 0
                 local from = s.fuelUpdatedAt
                 local every = __ns___data_1.fuelRegenSeconds(s.level) * 1000
                 local gained = math.floor((now - from) / every)
@@ -2926,11 +2925,11 @@ ____exports.useGame = __ns______zustand_1.create()(__ns______zustand_middleware_
                     __ns____lib_sound_1.sfx.start()
                     if __truthy(b.car) then
                         __ns___trips_1.requestVisit(b.car, buid)
-                    elseif not driverTipShown and __ns___data_1.takesDriver(d) and not __TS__ArraySome(
+                    elseif not ____exports.turn.driverTipShown and __ns___data_1.takesDriver(d) and not __TS__ArraySome(
                         s.buildings,
                         function(____, o) return __truthy(o.car) end
                     ) then
-                        driverTipShown = true
+                        ____exports.turn.driverTipShown = true
                         setTimeout(
                             function() return get().toast(("Tip: tap the busy " .. d.name) .. " to give it a driver for more coins") end,
                             900
