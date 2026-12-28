@@ -83,7 +83,6 @@ local drawn = 0
 local timer = 0
 -- The HUD's ctx (for the full-screen prize cards) and the last open that got one.
 local popCtx: any = nil
-local popped: any = nil
 
 -- This player's Roblox rules (they arrive as Player attributes from the server).
 local function rules(): any
@@ -338,12 +337,8 @@ local function onReveal()
 	state.shown = true
 	redraw()
 	local ten = state.ten
-	-- One crate: its prize flies out as a card and flips, once per open.
-	local o = current()
-	if not ten and o and o ~= popped then
-		popped = o
-		bigReveal({ o })
-	end
+	-- (One crate's prize is shown on the turntable, named, with its buttons under it. It used to be
+	-- covered straight away by a face-down card of the same prize to flip.)
 	if ten and state.summary == nil then
 		-- A quick crate's prize stays up a moment, then the next one drops in; the last one stays
 		-- up a little longer before the summary comes up under it.
@@ -367,6 +362,8 @@ local function showOpen(pace: CrateScene.Pace, keep: boolean?)
 	if not keep then
 		CrateScene.run(crates.crateDef(o.crate) or crates.crateDef(state.pick), pace)
 	end
+	-- (Over the name and buttons; the ×10 run has its strip along the top; the results have the cards too.)
+	CrateScene.raise(if state.ten == nil then 1 elseif state.summary == nil then 0.3 else 1.5)
 	CrateScene.update("open", o.drop, lookOf(o), onReveal)
 end
 
@@ -384,6 +381,7 @@ function Crates.tenNext()
 		showOpen(state.tenPace)
 	else
 		state.summary = #ten
+		CrateScene.raise(1.5)
 		bigReveal(ten)
 	end
 	redraw()
@@ -556,7 +554,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 	local shown = {}
 	for _, sl in slices do
 		local pct = (sl[3] :: any) :: number
-		if pct > 0 or sl[1] == "mod" or sl[1] == "car" then
+		if pct > 0 or sl[1] == "car" then
 			table.insert(shown, { sl = sl, label = `{sl[2]} {pct}%`, arrow = sl[1] ~= "coins" })
 		end
 	end
@@ -566,7 +564,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 	-- most kinds: one row squeezed their words to 12px). If a row still won't fit, smaller text,
 	-- and then every pill in it gives up the same share.
 	local rowsOf: { { any } } = { shown }
-	local textSize = 14
+	local textSize = 17
 	local function widths(size: number, pad: number): boolean
 		local fits = true
 		for _, row in rowsOf do
@@ -585,7 +583,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 		end
 		return fits
 	end
-	if not widths(14, 14) and #shown > 3 then
+	if not widths(17, 14) and #shown > 3 then
 		local half = math.ceil(#shown / 2)
 		local a, b = {}, {}
 		for k, x in shown do
@@ -593,16 +591,16 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 		end
 		rowsOf = { a, b }
 	end
-	if not widths(14, 14) then
-		textSize = 12
-		widths(12, 8)
+	if not widths(17, 14) then
+		textSize = 14
+		widths(14, 8)
 	end
-	local ROW = 30
+	local ROW = 36
 	local extra = (#rowsOf - 1) * ROW
 	local left = crates.pityLeft(def, (s.cratePity or {})[def.id] or 0)
 	local open = state.odds
-	local listH = if open then 132 else 0
-	local h = 10 + 26 + extra + (if left then 22 else 0) + listH
+	local listH = if open then 148 else 0
+	local h = 10 + 32 + extra + (if left then 28 else 0) + listH
 	local box = glass(dock, { Name = "Odds", LayoutOrder = order, Size = UDim2.new(1, 0, 0, h) })
 	local x, rowN, i = 7, 0, 0
 	for r, rowList in rowsOf do
@@ -611,7 +609,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 		for _, it in rowList do
 			i += 1
 			local sl = it.sl
-			local pill = Ui.new(if sl[1] == "coins" then "Frame" else "TextButton", { Name = sl[1], LayoutOrder = i, Position = UDim2.fromOffset(x, 5 + rowN * ROW), Size = UDim2.fromOffset(it.w, 26), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = box }, {
+			local pill = Ui.new(if sl[1] == "coins" then "Frame" else "TextButton", { Name = sl[1], LayoutOrder = i, Position = UDim2.fromOffset(x, 5 + rowN * ROW), Size = UDim2.fromOffset(it.w, 32), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = box }, {
 				Ui.corner(9),
 				Ui.gradient(sl[4] :: string, sl[5] :: string),
 			})
@@ -631,7 +629,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 			local row = Ui.new("Frame", { Name = "Label", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6, Parent = pill }, {
 				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
-			Ui.text({ Text = it.label, TextSize = textSize, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(it.label, textSize) + 2, 26), ZIndex = 6, Parent = row })
+			Ui.text({ Text = it.label, TextSize = textSize, LayoutOrder = 1, Size = UDim2.fromOffset(Ui.textWidth(it.label, textSize) + 2, 32), ZIndex = 6, Parent = row })
 			if it.arrow then
 				local a = Icons.draw(if open == sl[1] then "chevronUp" else "chevronDown", row, ARROW)
 				a.LayoutOrder = 2
@@ -644,10 +642,11 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 	local gem = GemCrates.is(def.id)
 	local done = gem and GemCrates.left(def.id, GemCrates.ownedOf(s)) == 0
 	if done then
-		Ui.text({ Text = "✔ All won!", TextSize = 13, Position = UDim2.fromOffset(0, 34 + extra), Size = UDim2.new(1, 0, 0, 20), ZIndex = 6, Parent = box })
+		Ui.text({ Text = "✔ All won!", TextSize = 17, Position = UDim2.fromOffset(0, 40 + extra), Size = UDim2.new(1, 0, 0, 26), ZIndex = 6, Parent = box })
 	elseif left then
-		local what = if def.pity.tier == "legendary" then "🌟" elseif def.pity.tier == "car" then "🚗" else "✨"
-		Ui.text({ Text = if left <= 1 then `{what} Next one` else `{what} ≤ {left}`, TextSize = 13, Position = UDim2.fromOffset(0, 34 + extra), Size = UDim2.new(1, 0, 0, 20), ZIndex = 6, Parent = box })
+		-- When a top prize is certain: the next crate, or within so many.
+		local what = if def.pity.tier == "legendary" then "Legendary" elseif def.pity.tier == "car" then "Car" else "Rare paint"
+		Ui.text({ Name = "Sure", Text = if left <= 1 then `{what} in the next one!` else `{what} within {left} crates`, TextSize = 17, TextColor3 = Color3.fromHex("#ffd54f"), Position = UDim2.fromOffset(0, 40 + extra), Size = UDim2.new(1, 0, 0, 26), ZIndex = 6, Parent = box })
 	end
 	if not open then
 		return h
@@ -656,14 +655,14 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 	local list = Ui.scroller({ Position = UDim2.new(0, 6, 1, -listH - 4), Size = UDim2.new(1, -12, 0, listH), ZIndex = 6, Parent = box })
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
-	Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(52, 54), CellPadding = UDim2.fromOffset(4, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+	Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(66, 62), CellPadding = UDim2.fromOffset(4, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 	local n = 0
 	local function cell(art: (Frame) -> (), text: string, dim: boolean?, tint: string?): Frame
 		n += 1
 		local c = Ui.new("Frame", { LayoutOrder = n, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.92, ZIndex = 6, Parent = list }, { Ui.corner(8) })
-		local top = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, ZIndex = 6, Parent = c })
+		local top = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1, ZIndex = 6, Parent = c })
 		art(top)
-		Ui.text({ Text = text, TextSize = 11, TextColor3 = Color3.fromHex(tint or "#ffe0b2"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 36), Size = UDim2.new(1, -4, 0, 16), ZIndex = 6, Parent = c })
+		Ui.text({ Text = text, TextSize = 14, TextColor3 = Color3.fromHex(tint or "#ffe0b2"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 41), Size = UDim2.new(1, -4, 0, 18), ZIndex = 6, Parent = c })
 		if dim then
 			for _, d in c:GetDescendants() do
 				if d:IsA("TextLabel") then
@@ -677,7 +676,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 	end
 	local function emoji(t: string): (Frame) -> ()
 		return function(f: Frame)
-			Ui.text({ Text = t, TextSize = 24, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = f })
+			Ui.text({ Text = t, TextSize = 28, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = f })
 		end
 	end
 	local function pct(p: number): string
@@ -691,7 +690,7 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 		return function(f: Frame)
 			if Thumb.has("Cars", model) then
 				local d = data.carDef(model)
-				local v = Thumb.new("Cars", model, UDim2.fromOffset(46, 34), Color3.fromHex(d.colors[1]))
+				local v = Thumb.new("Cars", model, UDim2.fromOffset(60, 40), Color3.fromHex(d.colors[1]))
 				v.AnchorPoint = Vector2.new(0.5, 0.5)
 				v.Position = UDim2.fromScale(0.5, 0.5)
 				v.ZIndex = 6
@@ -771,10 +770,12 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 			local key = (if e.part then "p:" else "b:") .. e.id
 			local tier = data.SKIN_TIERS[e.def.tier]
 			cell(function(f: Frame)
-				Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.fromHex(tier.color), ZIndex = 6, Parent = f }, {
-					if e.part then Ui.round() else Ui.corner(8),
-					Ui.stroke(2, Ui.WHITE, 0.3),
+				-- The paint itself, in a ring of its tier's colour.
+				local c = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = f }, {
+					Ui.round(),
+					Ui.stroke(3, Color3.fromHex(tier.color)),
 				})
+				;(require(script.Parent.SkinShop) :: any).swatch(c, e.id, e.def.swatch)
 			end, if gem and owned[key] then "✔" else `{pct(e.p * o.skin)}%`, owned[key], "#e1bee7")
 		end
 	elseif open == "piece" then
@@ -1257,7 +1258,8 @@ function Crates.draw(parent: Instance, ctx: any)
 			if picked then
 				prizeActions(row, picked.drop, ctx, ts, bh)
 				if picked.drop.kind ~= "callcard" then
-					banner(root, picked.drop, UDim2.new(midX, 0, 1, -(16 + bh + 22 + gridH + 26)), if wide then 52 else 36, math.min(W * (if wide then 0.6 else 0.92), 700))
+					-- (Beside the prize on a wide screen, so it doesn't cover it.)
+					banner(root, picked.drop, UDim2.new(if wide then 0.7 else midX, 0, 1, -(16 + bh + 22 + gridH + (if wide then 50 else 26))), if wide then 56 else 36, W * (if wide then 0.46 else 0.92))
 				end
 			end
 			if state.freeRun and #freeHere > 0 then
@@ -1281,7 +1283,9 @@ function Crates.draw(parent: Instance, ctx: any)
 		-- ── The dock: the crates, their odds and the buttons ─────────────────────────────────────
 		-- (Wide, it stands clear of the HUD's right-hand column of buttons, which stays on screen:
 		-- tiles 56 wide, centred 52 in from the edge.)
-		local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = if wide then Vector2.new(1, 0.5) else Vector2.new(0.5, 1), Position = if wide then UDim2.new(1, -94, 0.5, 0) else UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(dockW, 0), BackgroundTransparency = 1, ZIndex = 5, Parent = root }, {
+		-- (And below the coins and gems in the corner.)
+		local WALLET = if wide then 34 else 0
+		local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = if wide then Vector2.new(1, 0.5) else Vector2.new(0.5, 1), Position = if wide then UDim2.new(1, -94, 0.5, WALLET / 2) else UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(dockW, 0), BackgroundTransparency = 1, ZIndex = 5, Parent = root }, {
 			Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local total = 0
@@ -1294,7 +1298,7 @@ function Crates.draw(parent: Instance, ctx: any)
 		-- on a wide screen.
 		local cols = if wide then math.min(2, #shownCrates) else #shownCrates
 		local rows = math.ceil(#shownCrates / cols)
-		local tabH = if wide then 84 else 74
+		local tabH = if wide then 112 else 92
 		local pickH = rows * tabH + (rows - 1) * 6
 		local pick = Ui.new("Frame", { Name = "Pick", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, pickH), BackgroundTransparency = 1, ZIndex = 5, Parent = dock })
 		local tw = (dockW - 6 * (cols - 1)) / cols
@@ -1313,7 +1317,7 @@ function Crates.draw(parent: Instance, ctx: any)
 			end
 			-- The crate itself: the depot's own 3D model turning slowly (Kegan, 2026-12-15: the tiles
 			-- show the real crates), the flat drawing only if the model can't be made.
-			local iconH = if wide then 40 else 36
+			local iconH = if wide then 60 else 48
 			-- (Crate, name and price centred up and down in the tile: they sat 4 px high.)
 			local iconY = 6
 			local icon: GuiObject = Ui.new("Frame", { Name = "Crate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, iconY), Size = UDim2.fromOffset(math.floor(iconH * 1.25), iconH), BackgroundTransparency = 1, ZIndex = 6, Parent = tab })
@@ -1324,19 +1328,19 @@ function Crates.draw(parent: Instance, ctx: any)
 				end
 			else
 				icon:Destroy()
-				iconY = if wide then 12 else 10
+				iconY = if wide then 18 else 12
 				icon = crateIcon(tab, c, 34, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, iconY) })
 			end
 			if sel then
 				TweenService:Create(icon, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0.5, 0, 0, iconY - 2) }):Play()
 			end
-			local nameSize = if wide then 15 else 13
-			Ui.text({ Text = (c.name:gsub(" Crate", "")), TextSize = nameSize, Position = UDim2.fromOffset(0, if wide then 46 else 43), Size = UDim2.new(1, 0, 0, nameSize + 2), ZIndex = 6, Parent = tab })
-			local priceY = if wide then 65 else 59
+			local nameSize = if wide then 19 else 16
+			Ui.text({ Text = (c.name:gsub(" Crate", "")), TextSize = nameSize, Position = UDim2.fromOffset(0, if wide then 66 else 54), Size = UDim2.new(1, 0, 0, nameSize + 2), ZIndex = 6, Parent = tab })
+			local priceY, priceSize = if wide then 88 else 72, if wide then 16 else 15
 			if nFree > 0 or locked then
-				Ui.text({ Text = if nFree > 0 then `🎁 {nFree}` else `🔒 Lv {c.unlockLevel}`, TextSize = 12, TextColor3 = Color3.fromHex(if c.pay == "bucks" then "#b3e5fc" else "#ffe082"), Position = UDim2.fromOffset(0, priceY), Size = UDim2.new(1, 0, 0, 14), ZIndex = 6, Parent = tab })
+				Ui.text({ Text = if nFree > 0 then `🎁 {nFree}` else `🔒 Lv {c.unlockLevel}`, TextSize = priceSize, TextColor3 = Color3.fromHex(if c.pay == "bucks" then "#b3e5fc" else "#ffe082"), Position = UDim2.fromOffset(0, priceY), Size = UDim2.new(1, 0, 0, priceSize + 2), ZIndex = 6, Parent = tab })
 			else
-				money(tab, c, level, 1, 12, Color3.fromHex(if c.pay == "bucks" then "#b3e5fc" else "#ffe082"), { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, priceY - 1) })
+				money(tab, c, level, 1, priceSize, Color3.fromHex(if c.pay == "bucks" then "#b3e5fc" else "#ffe082"), { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, priceY - 1) })
 			end
 			if locked then
 				tab.BackgroundTransparency = 0.45
@@ -1458,10 +1462,10 @@ function Crates.draw(parent: Instance, ctx: any)
 		-- it shrinks to fit, keeping a margin above and below.
 		-- (The room the dock has, in its own units: the depot area's height on screen over the
 		-- dock's on-screen size per unit, as Star Pass measures its unit.)
-		local room = H - 24
+		local room = H - 24 - WALLET
 		local unit = if total > 0 then dock.AbsoluteSize.Y / total else 0
 		if unit > 0 and root.AbsoluteSize.Y > 0 then
-			room = root.AbsoluteSize.Y / unit - 24
+			room = root.AbsoluteSize.Y / unit - 24 - WALLET
 		end
 		if total > room then
 			Ui.new("UIScale", { Scale = room / total, Parent = dock })
@@ -1503,6 +1507,18 @@ function Crates.draw(parent: Instance, ctx: any)
 	end)
 	render()
 	return root
+end
+
+-- For tools/emulate/depot: picks a crate and opens it as a tap on Open or ×10 would.
+function Crates.debugPick(id: string)
+	state.pick = id
+end
+function Crates.debugOdds(kind: string)
+	state.odds = kind
+	redraw()
+end
+function Crates.debugOpen(count: number)
+	go(count)
 end
 
 return Crates

@@ -563,13 +563,24 @@ for (const b of S.beams || []) {
   const p0 = new T.Vector3(...b.from), p1 = new T.Vector3(...b.to)
   const mid = p0.clone().add(p1).multiplyScalar(0.5)
   const side = p1.clone().sub(p0).cross(cam.position.clone().sub(mid)).normalize()
-  const v = [p0.clone().addScaledVector(side, -b.width[0] / 2), p0.clone().addScaledVector(side, b.width[0] / 2), p1.clone().addScaledVector(side, b.width[1] / 2), p1.clone().addScaledVector(side, -b.width[1] / 2)]
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(v.flatMap((q) => [q.x, q.y, q.z]), 3))
+  // (soft: drawn with a picture that fades out to both sides, so it's strips across, bright in the middle.)
+  const n = b.soft ? 16 : 1
+  const pos = [], rgba = [], index = []
   const col = new T.Color('#' + b.color)
-  const a = [1 - b.fade[0], 1 - b.fade[0], 1 - b.fade[1], 1 - b.fade[1]]
-  g.setAttribute('color', new T.Float32BufferAttribute(a.flatMap((x) => [col.r, col.g, col.b, x]), 4))
-  g.setIndex([0, 1, 2, 0, 2, 3])
+  for (let i = 0; i <= n; i++) {
+    const x = i / n - 0.5
+    const k = b.soft ? Math.max(0, Math.exp(-x * x * 18) - Math.exp(-4.5)) : 1
+    for (const [p, end] of [[p0, 0], [p1, 1]]) {
+      const q = p.clone().addScaledVector(side, x * b.width[end])
+      pos.push(q.x, q.y, q.z)
+      rgba.push(col.r, col.g, col.b, (1 - b.fade[end]) * k)
+    }
+    if (i < n) index.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 2, 2 * i + 3, 2 * i + 1)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(rgba, 4))
+  g.setIndex(index)
   scene.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, blending: b.glow > 0.5 ? T.AdditiveBlending : T.NormalBlending, toneMapped: false })))
 }
 // Haze starts past what the camera looks at, as the game's light Atmosphere does.
