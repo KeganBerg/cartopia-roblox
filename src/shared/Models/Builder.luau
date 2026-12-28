@@ -616,6 +616,17 @@ local function wheelKeys(): { [string]: boolean }
 			end
 		end
 	end
+	-- (And the bare winter trees: a coarser copy of a thin twig is a stray splinter in the air. The far
+	-- ones have their own simple mesh, so full detail is cheap: tools/models/props/nature.mjs.)
+	for name, parts in Catalog.MODELS do
+		if string.sub(name, 1, 11) == "nature:tree" or string.sub(name, 1, 10) == "nature:far" then
+			for _, p in parts do
+				if p[1] == "m" then
+					set[p[13]] = true
+				end
+			end
+		end
+	end
 	-- (And the Sparkplug Customs cars' paint with the two-tones lying on it: a coarser copy of either
 	-- would bulge through the other.)
 	for name, parts in Catalog.MODELS do

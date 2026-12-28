@@ -646,9 +646,9 @@ export function convert(data) {
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
     // (Its door, and the car with the door out of it, in one of their own: "door:<car>".)
-    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
-    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('motor:') ? 0.005 : THIN
+    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') ? 0.005 : THIN
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -724,7 +724,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1579,6 +1579,7 @@ export function loadModels(file) {
   addBones(data)
   addDogs(data)
   addAnimals(data)
+  addNature(data)
   addMotor(data)
   addNuggets(data)
   addAvatars(data)
@@ -1613,6 +1614,20 @@ export function addAnimals(data) {
   const file = join(HERE, 'props/animals.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('animals:'))) return
   for (const a of JSON.parse(readFileSync(file, 'utf8'))) for (const m of a.meshes) addSculpt(data, `animals:${a.name}:${m.part}:${m.role}`, { m }, () => [1, 1, 1])
+}
+
+// The countryside's rocks, drifts, shrubs, grass and flowers (tools/models/props/nature.mjs, Roblox
+// only): each "nature:<name>:<role>" one mesh, placed and coloured by shared/Nature. A bare winter
+// tree is one model, "nature:<name>", its bark and the snow on it in their own colours. All in one
+// pack, not a late one: server/Landscape plants the trees as soon as it builds the land.
+const TREE_ROLES = { bark: [0x6b / 255, 0x4a / 255, 0x38 / 255], snow: [0xf4 / 255, 0xf8 / 255, 0xfb / 255] }
+export function addNature(data) {
+  const file = join(HERE, 'props/nature.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('nature:'))) return
+  for (const a of JSON.parse(readFileSync(file, 'utf8'))) {
+    if (a.meshes[0].role === 'bark') addSculpt(data, `nature:${a.name}`, Object.fromEntries(a.meshes.map((m) => [m.role, m])), (key) => TREE_ROLES[key])
+    else for (const m of a.meshes) addSculpt(data, `nature:${a.name}:${m.role}`, { m }, () => [1, 1, 1])
+  }
 }
 
 // The Velora Motor Museum's cars and things (tools/models/props/motor, Roblox only): each

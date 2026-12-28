@@ -2116,7 +2116,22 @@ end)
 
 -- Names players type that others can see (a town's name, a restored car's plate), by action and
 -- argument: Roblox's text filter runs on them before the town keeps them.
-local TYPED = { renameTown = 1, collectRestored = 1 }
+-- Each can change once a minute (Guard.typed; Kegan 2026-12-28).
+-- (One table: this script is at Luau's limit of 200 locals.)
+local TYPED = {
+	arg = { renameTown = 1, collectRestored = 1 } :: { [string]: number },
+	what = { renameTown = "town", collectRestored = "plate" } :: { [string]: string },
+	wait = Guard.typed(),
+	why = (require(ReplicatedStorage.Shared.NameWait) :: any).why,
+}
+-- Nil when this text may go to the filter now, else why not (the seconds left).
+function TYPED.early(player: Player, what: string, text: string): string?
+	if not text:match("%S") then
+		return nil
+	end
+	local left = TYPED.wait.take(player.UserId, what, text, os.clock())
+	return if left > 0 then TYPED.why(left) else nil
+end
 local function filtered(player: Player, text: string): string?
 	if not text:match("%S") then
 		return text
@@ -2148,8 +2163,12 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 			return false, "locked"
 		end
 	end
-	local typed = TYPED[name]
+	local typed = TYPED.arg[name]
 	if typed and type(args[typed]) == "string" then
+		local early = TYPED.early(player, TYPED.what[name], args[typed])
+		if early then
+			return false, early
+		end
 		local clean = filtered(player, args[typed])
 		if not clean then
 			return false, "filter"
@@ -7362,6 +7381,17 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				if type(spec[k]) ~= "string" then
 					return nil, k
 				end
+			end
+			-- (What can be told without the filter is told first, so it doesn't cost the minute.)
+			local unfit = crews:unfit(spec)
+			if unfit then
+				return nil, unfit
+			end
+			local early = TYPED.early(player, "crew", `{spec.name}\n{spec.tag}\n{spec.motto}`)
+			if early then
+				return nil, early
+			end
+			for _, k in { "name", "motto" } do
 				local clean = filtered(player, spec[k])
 				if not clean or clean ~= spec[k] then
 					return nil, if k == "name" then "name filtered" else "motto filtered"
@@ -7439,8 +7469,19 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return if ok then true else nil, no
 		elseif op == "crewSettings" and type(arg) == "table" then
 			local spec = table.clone(arg)
-			if type(spec.motto) ~= "string" or filtered(player, spec.motto) ~= spec.motto then
-				return nil, "motto filtered"
+			if type(spec.motto) ~= "string" then
+				return nil, "motto"
+			end
+			-- (Only a new motto is typed text: the colours and the rest save any time.)
+			local mine = crews:mine(player.UserId)
+			if not mine or mine.crew.motto ~= spec.motto then
+				local early = TYPED.early(player, "crew", spec.motto)
+				if early then
+					return nil, early
+				end
+				if filtered(player, spec.motto) ~= spec.motto then
+					return nil, "motto filtered"
+				end
 			end
 			local ok, no = crews:settings(player.UserId, spec)
 			return if ok then true else nil, no

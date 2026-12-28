@@ -32,8 +32,10 @@ Island.DEEP = -42 -- the sea floor out past the reef
 Island.BOX = { x0 = Island.X - 1300, x1 = Island.X + 1300, z0 = Island.Z - 1150, z1 = Island.Z + 1150 }
 Island.CHUNK = 128 -- studs across a chunk of it, on a grid from the world's middle (server/Island)
 -- The sea's sheets (Island.seaSheets): under the Terrain's own water, and out past it.
-Island.SEA_BED = -12 -- the sheet's top under the Terrain's water
+Island.SEA_BED = -14 -- the sheet's top under the Terrain's water
 Island.SEA_TOP = -1.6 -- the open sea's top: under the Terrain's water (drawn at 0, sloping down at its edge), or its side showed as a dark line
+Island.SEA_BLEND = { x0 = 256, x1 = 136, z0 = 224, z1 = 176, steps = 20, top = 0.15, thick = 0.05 } -- the open sea fading in over the Terrain's outer water: how far in from each edge, in how many strips (paper thin, or each one's side showed as a dark line)
+Island.LAGOON = -8 -- the lagoon's sand, past the slope off the beach
 Island.SEA_UNDER = -4 -- the far slabs' top, under the open sea's tiles where they overlap
 Island.SEA_NEAR = 10240 -- the open sea is in plain tiles this far from the island's middle
 Island.SEA_FAR = 60000 -- and in four stretched slabs from there to the horizon
@@ -180,12 +182,10 @@ function Island.natural(x: number, z: number): (number, number)
 		-- The sea floor: a gentle slope off the beach, the lagoon's shallow sand out to the reef
 		-- (rippled), then down to the deep.
 		local t = -s
-		if t < 70 then
-			h = -t * 0.055
-		elseif t < 210 then
-			h = -3.85 - (t - 70) * 0.011 + (fbm(x / 40, z / 40, 51, 2) - 0.5) * 1.2
+		if t < 210 then
+			h = lerp(-t * 0.055, Island.LAGOON - math.max(t - 26, 0) * 0.008 - fbm(x / 40, z / 40, 51, 2) * 1.2 * smooth(26, 80, t), smooth(14, 80, t))
 		else
-			local reefEdge = -3.85 - 140 * 0.011
+			local reefEdge = Island.LAGOON - 184 * 0.008 - 0.6
 			h = lerp(reefEdge, Island.DEEP, smooth(210, 300, t))
 		end
 	elseif s < Island.BEACH then
@@ -1439,13 +1439,15 @@ end
 
 -- The sea as flat sheets (client/Island lays them while you're there), each { x, z (its middle),
 -- w, d (along x and z), top }:
---   - under the Terrain's water, so the deep looks deep. It lies at SEA_BED: the lagoon's shallow
---     sand is drawn 4 to 6 studs down, and at 6 the sheet and the sand lay in the same place and
+--   - under the Terrain's water, so the deep looks deep. It lies at SEA_BED: well under the
+--     lagoon's sand: when it lay at 6 studs, so did the sand, and they
 --     flickered through each other in patches (Kegan, 2026-12-28);
 --   - from the Terrain's edge out, right up at the water's top, to the horizon: when it stopped 4,000
---     studs off, a black gap showed between the sea and the sky.
+--     studs off, a black gap showed between the sea and the sky;
+--   - over the Terrain's outermost water, thin strips of the open sea fading in toward the edge, so
+--     the rippled water and the plain sea past it run into each other with no line.
 -- far: wider than a part can be, so it's drawn stretched.
-export type Sheet = { x: number, z: number, w: number, d: number, top: number, far: boolean? }
+export type Sheet = { x: number, z: number, w: number, d: number, top: number, far: boolean?, fade: number? }
 local MAX_PART = 2048
 local function cuts(a: number, b: number): { number }
 	local n = math.ceil((b - a) / MAX_PART)
@@ -1457,14 +1459,14 @@ local function cuts(a: number, b: number): { number }
 end
 function Island.seaSheets(): { Sheet }
 	local out: { Sheet } = {}
-	local function sheet(x0: number, x1: number, z0: number, z1: number, top: number, far: boolean?)
-		table.insert(out, { x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, top = top, far = far })
+	local function sheet(x0: number, x1: number, z0: number, z1: number, top: number, far: boolean?, fade: number?)
+		table.insert(out, { x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, top = top, far = far, fade = fade })
 	end
-	local function tiles(x0: number, x1: number, z0: number, z1: number, top: number)
+	local function tiles(x0: number, x1: number, z0: number, z1: number, top: number, fade: number?)
 		local xs, zs = cuts(x0, x1), cuts(z0, z1)
 		for i = 1, #xs - 1 do
 			for j = 1, #zs - 1 do
-				sheet(xs[i], xs[i + 1], zs[j], zs[j + 1], top)
+				sheet(xs[i], xs[i + 1], zs[j], zs[j + 1], top, nil, fade)
 			end
 		end
 	end
@@ -1479,6 +1481,21 @@ function Island.seaSheets(): { Sheet }
 	local LAP = 64 -- (it runs on a little under the open sea, so no gap shows at the step)
 	tiles(E.x0 - LAP, E.x1 + LAP, E.z0 - LAP, E.z1 + LAP, Island.SEA_BED)
 	ring(tiles, E.x0, E.x1, E.z0, E.z1, Island.SEA_NEAR, Island.SEA_TOP)
+	-- (Frames inside one another, the outermost nearly solid.)
+	local B = Island.SEA_BLEND
+	local function inset(k: number): (number, number, number, number)
+		local f = k / B.steps
+		return E.x0 + B.x0 * f, E.x1 - B.x1 * f, E.z0 + B.z0 * f, E.z1 - B.z1 * f
+	end
+	for k = 1, B.steps do
+		local ax0, ax1, az0, az1 = inset(k - 1)
+		local bx0, bx1, bz0, bz1 = inset(k)
+		local fade = smooth(0, B.steps + 1, k)
+		tiles(ax0, bx0, az0, az1, B.top, fade)
+		tiles(bx1, ax1, az0, az1, B.top, fade)
+		tiles(bx0, bx1, az0, bz0, B.top, fade)
+		tiles(bx0, bx1, bz1, az1, B.top, fade)
+	end
 	local N = Island.SEA_NEAR - 512
 	ring(function(x0, x1, z0, z1, top)
 		sheet(x0, x1, z0, z1, top, true)
