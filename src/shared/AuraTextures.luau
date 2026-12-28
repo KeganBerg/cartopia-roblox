@@ -40,6 +40,7 @@ return {
 	lens = { id = 133944357311263 },
 	rails = { id = 109290695096593 },
 	lanternfish = { id = 0 },
+	lanternfishone = { id = 0 },
 	clockhour = { id = 129943569346007 },
 	clockminute = { id = 98268153149746 },
 	bolt = { id = 92905441083701 },

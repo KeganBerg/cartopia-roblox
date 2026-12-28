@@ -37,6 +37,11 @@ do
 	if Past.OPEN then
 		Prefs.FINDABLE.past55 = true
 	end
+	-- (And Fathom, on the sea floor: shared/Fathom.)
+	local Fathom = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Fathom")) else (require :: any)("../shared/Fathom")) :: any
+	if Fathom.OPEN then
+		Prefs.FINDABLE.fathom = true
+	end
 end
 local function cleanFound(raw: any): { string }
 	local out = {}

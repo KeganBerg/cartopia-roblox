@@ -1337,7 +1337,7 @@ Auras.LOOKS = {
 	lanterntide = {
 		colors = { "#fff0c9", "#ffb23a", "#128a9c" },
 		blurb = "Lantern Tide: little glowing fish circling you through rising bubbles, their lanterns lit",
-		icon = "lanternfish",
+		icon = "lanternfishone",
 		emit = {
 			-- Bubbles, big slow ones and strings of small.
 			{ at = V(0, FEET + 0.3, 0), tex = BUBBLE, rate = 5, life = { 2.2, 3 }, speed = { 0.8, 1.6 }, spread = 42, size = { 0.3, 0.42 }, accel = V(0, 0.9, 0), light = 0.35, colors = { "#eafffc", "#9fe9ff" } },

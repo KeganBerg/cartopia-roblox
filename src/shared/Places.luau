@@ -899,6 +899,10 @@ Places.RUMOURS = {
 if shared("Past").OPEN then
 	table.insert(Places.RUMOURS, { id = "past55", icon = "🕰️", text = "Someone scratched the name off an empty statue base in Velora's old town" })
 end
+-- (Fathom, on the sea floor, shared/Fathom: the toll machine by the Seaport's shuttered tunnel.)
+if shared("Fathom").OPEN then
+	table.insert(Places.RUMOURS, { id = "fathom", icon = "🐠", text = "Dockers hear dance music coming up through the Seaport's harbour floor" })
+end
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
 -- Once a player has been inside a secret (server/Prefs.watchFound, Places.entered), the Warp menu
@@ -927,9 +931,12 @@ Places.SECRETS = {
 if shared("Past").OPEN then
 	table.insert(Places.SECRETS, { id = "past55", name = "Velora, 1955", sub = "Route 55, behind the city's back yards", icon = "🕰️" })
 end
+if shared("Fathom").OPEN then
+	table.insert(Places.SECRETS, { id = "fathom", name = "Fathom", sub = "The road tunnel in the Seaport's harbour", icon = "🐠" })
+end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -964,6 +971,8 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		return shared("SandglassCity").inside(x, y, z)
 	elseif id == "past55" then
 		return shared("Past").near(x, z)
+	elseif id == "fathom" then
+		return shared("Fathom").near(x, z)
 	elseif id == "manor" then
 		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
 		return shared("MansionRooms").indoors(x, y, z)
@@ -1066,6 +1075,12 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- On the Dune Sea in front of the gate (it stays uncovered once you've been in), facing it.
 		local S = shared("Sandglass")
 		return { x = S.GATE_OUT.x, y = S.GATE_OUT.y, z = S.GATE_OUT.z, lx = S.GATE.x, lz = S.GATE.z }
+	elseif id == "fathom" then
+		-- In the harbour yard in front of the tunnel's shutter, facing it.
+		local G = shared("FathomGate")
+		local x, z = G.toWorld(G.OUT.u, G.OUT.v)
+		local lx, lz = G.toWorld(0, 0)
+		return { x = x, y = G.Y, z = z, lx = lx, lz = lz }
 	elseif id == "past55" then
 		-- On Route 55 just through the broken fence, in your car, the straight ahead.
 		local R = shared("Route55")

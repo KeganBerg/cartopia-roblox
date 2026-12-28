@@ -171,8 +171,9 @@ function pebble() {
 // rings round the body wear it, so its two ends join). The same either side of the middle, because a
 // ring's far half is seen the other way up. Each: a deep teal back lit along its spine, spots of
 // light down its sides, fins like a breath of glass, and an amber lantern out in front.
-function lanternfish() {
+const lanternfish = (alone) => () => {
   const shoal = [[128, 150, 1.05, 5], [82, 352, 0.72, -7], [170, 470, 0.8, 6], [118, 668, 1, -4], [176, 846, 0.66, 5], [70, 920, 0.6, -5]]
+  const all = alone ? [[108, 150, 1.12, 42]] : shoal, tall = alone ? 256 : 1024
   const one = ([x, y, s, turn]) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})">
 <g fill="#7ff5ea" opacity=".5"><path d="M-14 -10C-40 -14 -52 6 -46 22C-34 10 -22 8 -14 10Z"/><path d="M14 -10C40 -14 52 6 46 22C34 10 22 8 14 10Z"/><path d="M0 58C-6 74 -22 92 -30 104C-14 102 -4 94 0 84C4 94 14 102 30 104C22 92 6 74 0 58Z"/></g>
 <path d="M0 -62C17 -54 24 -30 20 -4C17 22 8 48 0 72C-8 48 -17 22 -20 -4C-24 -30 -17 -54 0 -62Z" fill="url(#back)" stroke="#a8fff5" stroke-width="2.5"/>
@@ -180,12 +181,12 @@ function lanternfish() {
 <g fill="#eafffc">${[-30, -14, 2, 18, 34].map((q, i) => `<circle cx="${-13 + i * 1.7}" cy="${q}" r="2.6"/><circle cx="${13 - i * 1.7}" cy="${q}" r="2.6"/>`).join('')}</g>
 <circle cx="-10" cy="-42" r="4.6" fill="#06222c"/><circle cx="10" cy="-42" r="4.6" fill="#06222c"/>
 <path d="M0 -60V-88" stroke="#ffd58a" stroke-width="3"/><circle cy="-94" r="30" fill="url(#lamp)"/><circle cy="-94" r="9.5" fill="#fff6dc"/></g>`
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="1024" viewBox="0 0 256 1024">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="${tall}" viewBox="0 0 256 ${tall}">
 <defs><linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#35c9c4"/><stop offset=".5" stop-color="#128a9c"/><stop offset="1" stop-color="#0c5a78"/></linearGradient>
 <radialGradient id="lamp"><stop offset="0" stop-color="#ffcf6b" stop-opacity=".95"/><stop offset=".4" stop-color="#ffb23a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb23a" stop-opacity="0"/></radialGradient>
 <filter id="b" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="9"/></filter></defs>
-<g opacity=".55" filter="url(#b)">${shoal.map(one).join('')}</g>${shoal.map(one).join('')}</svg>`
-  return sharp(Buffer.from(svg), { density: 72 }).resize(256, 1024).png({ compressionLevel: 9 }).toBuffer()
+<g opacity=".55" filter="url(#b)">${all.map(one).join('')}</g>${all.map(one).join('')}</svg>`
+  return sharp(Buffer.from(svg), { density: 72 }).resize(256, tall).png({ compressionLevel: 9 }).toBuffer()
 }
 
 // ── The prize cards' rarity backgrounds (client/RarityBg) ─────────────────────────────────────
@@ -620,7 +621,8 @@ const TEXTURES = [
   { key: 'clockdial', make: () => svgPng(clockDial(), 512) },
   { key: 'lens', make: () => svgPng(lens(), 128) },
   { key: 'rails', make: () => svgPng(rails(), 512) },
-  { key: 'lanternfish', make: lanternfish },
+  { key: 'lanternfish', make: lanternfish(false) },
+  { key: 'lanternfishone', make: lanternfish(true) }, // (one, for its button)
   { key: 'clockhour', make: () => svgPng(clockHand(25, 2.7), 512) },
   { key: 'clockminute', make: () => svgPng(clockHand(38, 1.7), 512) },
   { key: 'bolt', make: () => svgPng(bolt(), 256) },
