@@ -119,6 +119,38 @@ return function(test)
 		assert(Ev.RACE2.length / Ev.RACE2.fastest < LapRace.plan("hub", 3, { pi = 200, pace = 1, slot = 1 }, 1).finish * 0.85, "the Grand Prix's too")
 	end)
 
+	test("lapcount: a car wedged off the road is put back, one parked on it isn't", function()
+		for _, id in { "hub", "raceway" } do
+			local track = LapRace.track(id)
+			for _, o in { 0, 40 } do
+				local run = LapCount.new(track, 1, 0)
+				local t, s, what = 0, -14, nil
+				while s < 300 do
+					t += 0.1
+					s += 8
+					local x, z = track.at(s)
+					LapCount.step(run, x, 0, z, t)
+				end
+				local passed = run.next - 1
+				local x, z, dx, dz = track.at(s)
+				local from = t
+				while t < from + 20 and what ~= "stuck" do
+					t += 0.1
+					what = LapCount.step(run, x - dz * o, 0, z + dx * o, t)
+				end
+				if o == 0 then
+					assert(what == nil, "stopped on the road: left alone")
+				else
+					assert(what == "stuck" and t - from < LapCount.STUCK_FOR + 0.5, `{id}: {what} after {t - from}`)
+					local b = LapCount.backSpot(run, 1)
+					assert(b == run.points[passed], "back at the last checkpoint")
+					LapCount.sent(run, b.x, b.z, t)
+					assert(LapCount.step(run, b.x, 0, b.z, t + 0.3) == nil and run.next == passed + 1, "and carries on")
+				end
+			end
+		end
+	end)
+
 	test("lapcount: a Grand Prix finishes through the gravel, at the line", function()
 		for _, v in { { Ev.RACE2, Ev.onGrid2, "hub", HC.GRID[1] }, { Ev.RACE, Ev.onGrid, "raceway", R.WORLD_GRID[1] } } do
 			local track = LapRace.track(v[3])

@@ -10,7 +10,7 @@
 --
 -- A car that really cuts the track (back on the road well past a checkpoint it never crossed) is
 -- told to go back ("back"), and is put at the last checkpoint it passed, so every race can always
--- be finished.
+-- be finished. So is a car wedged against something off the road ("stuck").
 --
 -- Pure: the tests run it (tests/lapcount.luau).
 
@@ -23,6 +23,9 @@ LapCount.CUT = 30 -- studs past an uncrossed checkpoint, back on the road: a cut
 LapCount.CUT_FOR = 0.6 -- for this long (s)
 LapCount.CUT_CUSTOM, LapCount.CUT_CUSTOM_FOR = 60, 2 -- on a player's own track (up round a loop, where it is along the road is a guess)
 LapCount.BACK_WAIT = 3 -- the longest to wait for a car sent back to get there (s)
+
+LapCount.STUCK = 6 -- off the road and no further than this many studs from one spot...
+LapCount.STUCK_FOR = 6 -- ...for this long (s): wedged
 
 export type Point = { x: number, y: number?, z: number, dx: number, dz: number }
 
@@ -60,6 +63,7 @@ export type Run = {
 	lapAt: number, -- when the lap under way began (server time)
 	bestLap: number?,
 	cutAt: number?, -- when it was first seen back on the road past a checkpoint it missed
+	still: { x: number, z: number, at: number }?, -- off the road and hardly moving: since when, and where
 	back: { x: number, z: number, till: number }?, -- sent back to here, on its way
 }
 
@@ -77,6 +81,7 @@ end
 --   "cp"               a checkpoint or more passed (run.next - 1 of them so far)
 --   "finish", at       over the line for the last time, at that server time (run.bestLap is set)
 --   "cut"              it cut the track: put it at LapCount.backSpot and call LapCount.sent
+--   "stuck"            it's wedged off the road: put it back the same way
 --   "gone"             off the track altogether, or warped
 function LapCount.step(run: Run, x: number, y: number, z: number, now: number): (string?, number?)
 	if now < run.goAt then
@@ -86,6 +91,7 @@ function LapCount.step(run: Run, x: number, y: number, z: number, now: number): 
 	local back = run.back
 	if back then
 		run.x, run.z, run.at = x, z, now
+		run.still = nil
 		if (x - back.x) ^ 2 + (z - back.z) ^ 2 < 40 * 40 or now > back.till then
 			run.back = nil
 		end
@@ -126,6 +132,16 @@ function LapCount.step(run: Run, x: number, y: number, z: number, now: number): 
 			end
 		end
 		run.next += 1
+	end
+	-- Wedged off the road (against a wall, a post)?
+	local still = run.still
+	if d <= run.track.half + 4 then
+		run.still = nil
+	elseif not still or (x - still.x) ^ 2 + (z - still.z) ^ 2 > LapCount.STUCK ^ 2 then
+		run.still = { x = x, z = z, at = now }
+	elseif now - still.at >= LapCount.STUCK_FOR then
+		run.still, run.cutAt = nil, nil
+		return "stuck", nil
 	end
 	if run.next ~= before then
 		run.cutAt = nil

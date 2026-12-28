@@ -618,13 +618,13 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 				ctx.toast("🏁 Final lap!")
 			end
 		elseif e.op == "back" and typeof(e.cf) == "CFrame" then
-			-- Cut the track: back at the last checkpoint passed (the server waits for the car there).
+			-- Cut the track or wedged off it: back at the last checkpoint passed (the server waits for the car there).
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if hrp and humanoid then
 				CarDrive.place(e.cf + Vector3.new(0, humanoid.HipHeight + hrp.Size.Y / 2 + 0.6, 0))
-				ctx.toast("↩️ You missed a corner! Back to where you left the track")
+				ctx.toast(if e.why == "stuck" then "↩️ You got stuck! Back on the track" else "↩️ You missed a corner! Back to where you left the track")
 			end
 		elseif e.op == "done" and type(e.result) == "table" then
 			clearCard()

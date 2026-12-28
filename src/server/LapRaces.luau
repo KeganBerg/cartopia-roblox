@@ -9,7 +9,7 @@
 -- Remote (in ReplicatedStorage.Cartopia):
 --   LapRace  RemoteEvent  server -> client: { op = "cp", n }            checkpoints passed so far
 --                                           { op = "done", result }     the result card's race
---                                           { op = "back", cf }         cut the track: put the car here
+--                                           { op = "back", cf, why }    "cut" the track or "stuck" off it: put the car here
 --                                           { op = "cancel", why }      called off, nothing paid
 --                         client -> server: ("leave")                   LEAVE RACE
 
@@ -160,11 +160,11 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 				cancel(player, "You left the track")
 			elseif what == "cp" then
 				ev:FireClient(player, { op = "cp", n = run.count.next - 1 })
-			elseif what == "cut" then
+			elseif what == "cut" or what == "stuck" then
 				local c = LapCount.backSpot(run.count, run.spec.me)
 				LapCount.sent(run.count, c.x, c.z, now)
 				local at3 = Vector3.new(c.x, c.y or run.track.y, c.z)
-				ev:FireClient(player, { op = "back", cf = CFrame.lookAt(at3, at3 + Vector3.new(c.dx, 0, c.dz)) })
+				ev:FireClient(player, { op = "back", why = what, cf = CFrame.lookAt(at3, at3 + Vector3.new(c.dx, 0, c.dz)) })
 			end
 		end
 	end)
