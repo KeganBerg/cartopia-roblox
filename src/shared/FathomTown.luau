@@ -291,6 +291,10 @@ local function crack(list: { Spot })
 						local out_ = hash(i * 9 + k, d + e) * 7
 						local p = box(out, "CrackWall", "Block", e * (half + 5 - out_ + 0), -8 - d * 30, v, 16 + d * 5, 32, 27, F.pick(F.ROCKS, i * 5 + k, d), "Slate", { lod = "both", solid = true })
 						p.ry = (hash(i + k, d + 5) - 0.5) * 0.3
+						-- (Its foot down through the bed.)
+						if d == 2 then
+							p.h, p.y = 46, -75
+						end
 						-- (Its top level with the sand.)
 						if d == 0 then
 							p.y = BED - 16.02 - (k % 2) * 0.03
@@ -534,6 +538,13 @@ local function rims(): { { a: number, b: number, make: () -> Out } }
 				local p = box(out, "RimRock", "Block", (hash(i, k) - 0.5) * 50, 18 + k * 30, (hash(i, k + 5) - 0.5) * 24, 92 - k * 16, 54, 60 - k * 9, F.pick(F.ROCKS, i, k + 10), "Slate", { lod = "both", solid = k == 0 })
 				p.ry, p.rz, p.rx = (hash(i, k + 15) - 0.5) * 1.4, (hash(i, k + 25) - 0.5) * 0.3, (hash(i, k + 35) - 0.5) * 0.3
 			end
+			-- (Broken faces and fallen boulders round its foot.)
+			for k = 0, 8 do
+				local an = k * 0.7 + (hash(i, k + 45) - 0.5) * 0.5
+				local size = 17 + 15 * hash(i, k + 55)
+				local p = box(out, "RimCrag", "Block", math.sin(an) * 47, size * 0.2 + (if k % 3 == 1 then 22 else 0), math.cos(an) * 35, size, size * (0.8 + 0.7 * hash(i, k + 65)), size * 0.8, F.pick(F.ROCKS, i + k, k + 75), "Slate", { lod = "both" })
+				p.ry, p.rz, p.rx = an + hash(i, k + 85), (hash(i, k + 95) - 0.5) * 1.1, (hash(i, k + 105) - 0.5) * 1.1
+			end
 			return out
 		end })
 	end
@@ -580,7 +591,8 @@ local function floor(list: { Spot })
 			end
 			spot(list, if kelpy then "kelp" else "reef", a, b, yaw, if kelpy then 170 else 150, function()
 				local out: Out = {}
-				box(out, "Dune", "Egg", 0, BED, 0, 40, 2.6, 26, shade(F.SAND, 0.94 + 0.1 * hash(s0, 4)), "Sand", { lod = "both" })
+				-- (Sunk below its middle, so it runs out into the sand with no rim to see.)
+				box(out, "Dune", "Egg", 0, BED - 1.3, 0, 47, 5.2, 31, shade(F.SAND, 0.97 + 0.05 * hash(s0, 4)), "Sand", { lod = "both" })
 				if kelpy then
 					for k = 0, 6 do
 						local an, d = k * 0.9 + s0, 3 + 17 * hash(s0, 10 + k)
@@ -718,7 +730,16 @@ function Town.spots(): { Spot }
 				local p = box(out, "CaveRock", "Block", math.sin(an) * 22, math.cos(an) * 20 - 1, 4 + 3 * hash(i, k), 14, 13, 18, F.pick(F.ROCKS, i + 30, k), "Slate", { lod = "both", solid = true })
 				p.rz, p.ry = -an, (hash(i, k + 8) - 0.5) * 0.5
 			end
-			box(out, "CaveDark", "Block", 0, 8, 13, 40, 24, 2, "#061419", "SmoothPlastic", { lod = "both", solid = true })
+			box(out, "CaveDark", "Block", 0, 6, 13, 36, 22, 2, "#061419", "SmoothPlastic", { lod = "both", solid = true })
+			-- The hill of rock it goes into, so it's as solid from the side and the back.
+			box(out, "CaveMound", "Egg", 0, 2, 27, 58, 48, 26, F.pick(F.ROCKS, i + 30, 20), "Slate", { lod = "both", solid = true })
+			for k = 0, 10 do
+				local an = -1.7 + k * 0.34
+				local r = 21 + 3 * hash(i, k + 20)
+				local s = 13 + 6 * hash(i, k + 31)
+				local p = box(out, "CaveMound", "Egg", math.sin(an) * r, math.max(0, math.cos(an) * r - 3), 17 + 9 * hash(i, k + 42), s * 1.3, s, s * 1.5, F.pick(F.ROCKS, i + 30, k + 21), "Slate", { lod = "both" })
+				p.ry, p.rz = hash(i, k + 53) * 3, -an * 0.7
+			end
 			F.reef(out, -20, 0, -7, 1700 + i, 4, 3, 1.2)
 			F.reef(out, 20, 0, -7, 1710 + i, 4, 3, 1.2)
 			-- (Its name on two posts out in front, by the way in.)

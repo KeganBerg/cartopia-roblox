@@ -111,14 +111,19 @@ ClientGull.setLook = setLook
 
 -- The sky out there: midnight till they've got away, then their own time. The sun comes up over the
 -- drive home (client/Prison calls dawn).
+ClientGull.driving = false -- the Dark Drive is on: midnight, whether or not they've got away before
 function ClientGull.dawn()
+	ClientGull.driving = false
 	dawnFrom = os.clock()
 end
 local function holdClock()
 	if not lookOn then
 		return
 	end
-	if dawnFrom then
+	if ClientGull.driving then
+		dawnFrom = nil
+		ClockShift.frozen = clock.nextPhaseAt(NIGHT, SUMMER)
+	elseif dawnFrom then
 		local k = math.clamp((os.clock() - dawnFrom) / 26, 0, 1)
 		ClockShift.frozen = clock.nextPhaseAt(NIGHT + (DAWN - NIGHT) * k * k * (3 - 2 * k), SUMMER)
 	elseif state().out then

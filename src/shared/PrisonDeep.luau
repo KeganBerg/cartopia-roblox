@@ -66,10 +66,12 @@ Deep.IN = { walls = { u = -14, y = 0, v = 6 }, lockdown = { u = 0, y = 0, v = -2
 Deep.LIFT = 38 -- floor to floor of the three climbs
 Deep.HALF, Deep.DEEP = 19, 12 -- half its width; how deep the gap is
 -- The hole in each climb's ceiling (its middle, along u); the ledges up to it: { u, y, how wide, kind }.
+-- (Every jump, at a walk, has 3 studs or more of ledge to go from without a bumped head or a miss:
+-- tests/prison.)
 Deep.CLIMBS = {
-	{ hole = 13, ledges = { { -4, 5.2, 8, "beam" }, { 7, 10.4, 8, "brick" }, { -3, 15.6, 7, "pipe" }, { -13, 20.6, 8, "brick" }, { -3, 25.4, 7, "beam" }, { 10, 29, 12, "beam" } } },
-	{ hole = -13, ledges = { { 3, 5.2, 7, "pipe" }, { -8, 10.2, 8, "beam" }, { -15, 15.4, 6, "brick" }, { -4, 19.4, 7, "pipe" }, { 8, 23.6, 8, "brick" }, { -2, 27, 6, "beam" }, { -11, 29, 10, "beam" } } },
-	{ hole = 12, ledges = { { -3, 5, 6, "brick" }, { 8, 9.8, 6, "pipe" }, { 15, 15, 6, "beam" }, { 5, 19.6, 6, "brick" }, { -6, 23.8, 6, "pipe" }, { 3, 27.4, 6, "beam" }, { 11, 29, 10, "beam" } } },
+	{ hole = 13, ledges = { { -3, 5.4, 8, "beam" }, { 7, 10.3, 8, "brick" }, { -5, 15.3, 7, "pipe" }, { -13, 20.5, 8, "brick" }, { -1.5, 24.7, 7, "beam" }, { 10, 29, 12, "beam" } } },
+	{ hole = -13, ledges = { { 3, 4.5, 7, "pipe" }, { -8, 9.7, 8, "beam" }, { -14.5, 14.9, 6, "brick" }, { -3, 19.1, 7, "pipe" }, { 5.5, 23.4, 8, "brick" }, { -5.5, 27, 6, "beam" }, { -11, 29, 10, "beam" } } },
+	{ hole = 12, ledges = { { -2.5, 5.1, 6, "brick" }, { 8, 10, 6, "pipe" }, { 13.5, 14, 6, "beam" }, { 3, 18.7, 6, "brick" }, { -4.5, 23.2, 6, "pipe" }, { 5.5, 27, 6, "beam" }, { 11, 29, 10, "beam" } } },
 } :: { { hole: number, ledges: { { any } } } }
 Deep.HOLE = 7 -- how wide the holes are
 Deep.TOP = Deep.LIFT * 3
@@ -260,7 +262,7 @@ function Deep.wallsPieces(): Out
 		box(out, "SpoonHandle", "Block", -5 + k * 1.1, t + 4 - k * 0.1, D - 0.3, 0.22, 2.2 - k * 0.12, 0.14, STEEL, "Metal")
 		box(out, "SpoonBowl", "Egg", -5 + k * 1.1, t + 2.6 + k * 0.04, D - 0.35, 0.8, 1.1 - k * 0.07, 0.24, STEEL, "Metal")
 	end
-	local note = box(out, "CampWords", "Block", 0, t + 7.6, D - 0.2, 20, 2.4, 0.1, BRICKS[1], "Concrete", { t = 1, text = "NINE SPOONS. FOUR YEARS.", tc = CREAM, ts = "none", noFrame = true, dressed = true })
+	local note = box(out, "CampWords", "Block", 0, t + 7.6, D - 0.42, 20, 2.4, 0.1, BRICKS[1], "Concrete", { t = 1, text = "NINE SPOONS. FOUR YEARS.", tc = CREAM, ts = "none", noFrame = true, dressed = true })
 	note.ry = 0
 	local G = Deep.WALLS_OUT
 	box(out, "GratingGlow", "Block", G.u, t + 5, 0.1, 6, 8, 0.2, "#ffd08a", "Neon", { t = 0.2, light = { colour = "#ffd08a", range = 18, brightness = 1.4 } })

@@ -54,7 +54,7 @@ function Drive.clear()
 		word:Destroy()
 		word = nil
 	end
-	Island.lampsOff = false
+	Island.lampsOff, Island.driving = false, false
 	RaceLock.set("blackgull", nil)
 end
 
@@ -63,7 +63,7 @@ local function build()
 	m.Name = "DarkDrive"
 	m.Parent = workspace
 	model = m
-	Island.lampsOff = true
+	Island.lampsOff, Island.driving = true, true
 	for i, B in Run.BEAMS do
 		local t = Places.TOWERS[B.tower]
 		local _, b, _, p1, p2 = Island.lamp(m, world(t[1], Gull.TOP + 73, t[2]), B.r)

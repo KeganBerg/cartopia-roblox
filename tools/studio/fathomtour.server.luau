@@ -4,6 +4,7 @@
 --   FtGate  "token" : stood at the toll machine, the token in their pocket
 --           "car"   : toll paid, in a car in the yard, its nose to the tunnel (then hold W)
 --   FtCar   true    : in a car where they stand
+--   FtMark  "gears" : all four gears found; "gate" : and the Sea Gate's switch thrown
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -56,6 +57,17 @@ local function watch(player)
 			car(player)
 		else
 			stand(player, Gate.MACHINE.u, Gate.MACHINE.v - 6)
+		end
+	end)
+	on("FtMark", function(what)
+		for _, id in Fathom.GEARS do
+			mark(player, Fathom.gearKey(id))
+		end
+		for k = 1, 3 do
+			mark(player, Fathom.LAMP .. k)
+		end
+		if what == "gate" then
+			mark(player, Fathom.SWITCH)
 		end
 	end)
 	on("FtCar", function()

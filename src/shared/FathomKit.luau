@@ -171,7 +171,13 @@ function F.kelp(out: Out, u: number, y: number, v: number, seed: number, tall: n
 		for s = -1, 1, 2 do
 			local an = seed * 1.7 + i * 1.3 + (if s > 0 then 0 else PI)
 			local len = 4.6 * (1.15 - 0.5 * t)
-			blade(out, "KelpLeaf", { q[1], q[2] - 0.6, q[3] }, { q[1] + math.sin(an) * len * 0.75, q[2] + len * 0.75, q[3] + math.cos(an) * len * 0.75 }, 0.62, s * 0.35, 0, if (i + s) % 2 == 0 then c else shade(c, 1.2), "SmoothPlastic", { lod = if i % 2 == 0 then "near" else "fine" })
+			-- (Up and out from the stalk, then its tip bent over, narrower.)
+			local green, l = if (i + s) % 2 == 0 then c else shade(c, 1.2), if i % 2 == 0 then "near" else "fine"
+			local from = { q[1], q[2] - 0.6, q[3] }
+			local mid = { q[1] + math.sin(an) * len * 0.44, q[2] + len * 0.55, q[3] + math.cos(an) * len * 0.44 }
+			local tip = { q[1] + math.sin(an + s * 0.3) * len * 0.98, q[2] + len * 0.68, q[3] + math.cos(an + s * 0.3) * len * 0.98 }
+			blade(out, "KelpLeaf", from, mid, 0.72, s * 0.35, 0, green, "SmoothPlastic", { lod = l })
+			blade(out, "KelpLeaf", mid, tip, 0.44, s * 0.35, 0, green, "SmoothPlastic", { lod = l })
 		end
 		prev = q
 	end

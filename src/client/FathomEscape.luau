@@ -137,6 +137,7 @@ type Run = {
 	wave: number,
 	hold: number,
 	surge: { any },
+	wash: { any },
 	stage: number,
 	card: any,
 	rumbled: number,
@@ -204,7 +205,7 @@ local function build(calm: boolean): any
 	f.Name = "FathomEscape"
 	f.Parent = workspace
 	local s = if calm then Escape.CALM else Escape.START
-	local r: Run = { folder = f, calm = calm, s = s, u = 0, bays = {}, doors = {}, wave = s - Escape.HEAD, hold = 0, surge = {}, stage = 1, card = nil, rumbled = 0, jets = {}, over = false, mist = nil }
+	local r: Run = { folder = f, calm = calm, s = s, u = 0, bays = {}, doors = {}, wave = s - Escape.HEAD, hold = 0, surge = {}, wash = {}, stage = 1, card = nil, rumbled = 0, jets = {}, over = false, mist = nil }
 	run = r
 	for n, d in Escape.DOORS do
 		SandKit.parts(Escape.frame(n, false), frame(d), f)
@@ -217,6 +218,7 @@ local function build(calm: boolean): any
 	SandKit.parts(Escape.back(), frame((if calm then Escape.CALM else Escape.START) - 22), f)
 	if not calm then
 		r.surge = SandKit.parts(Escape.surge(), frame(r.wave), f)
+		r.wash = SandKit.parts(Escape.wash(), frame(r.wave), f)
 		-- (Spray off its front.)
 		local a = SandKit.anchor(f, "Spray", 0, -5000, 0)
 		a.Size = Vector3.new(22, 10, 1)
@@ -255,6 +257,22 @@ local function go(calm: boolean)
 	end
 end
 
+-- The wave where it is now, its wall kept off the camera.
+local function drawWave(r: Run)
+	local cam = workspace.CurrentCamera
+	local camS = r.s - 30
+	if cam then
+		local a, b = Fathom.toTown(cam.CFrame.Position.X, cam.CFrame.Position.Z)
+		camS = (Escape.where(a, b, r.s))
+	end
+	local w = frame(Escape.wall(r.wave, r.s, camS))
+	SandKit.shift(r.surge, w * CFrame.new(0, math.sin(clock * 5) * 0.35, 0))
+	SandKit.shift(r.wash, frame(r.wave))
+	if r.mist then
+		(r.mist.Parent :: BasePart).CFrame = w * CFrame.new(0, 8, -2)
+	end
+end
+
 -- Caught: put back past the last flood door they made it through, the wave held back behind it.
 local function caught(r: Run)
 	local s = Escape.from(r.stage)
@@ -267,6 +285,7 @@ local function caught(r: Run)
 			SandKit.shift(d.parts, frame(d.s) * CFrame.new(0, 16.4 * (1 - d.down), 0))
 		end
 		lay(r, true)
+		drawWave(r)
 		return home(s)
 	end)
 end
@@ -319,14 +338,7 @@ local function stepRun(r: Run, dt: number, root: BasePart)
 			end
 		end
 	end
-	if r.wave > -20 then
-		local w = frame(math.max(r.wave, 0))
-		local wob = math.sin(clock * 5) * 0.5
-		SandKit.shift(r.surge, w * CFrame.new(0, wob, 0))
-		if r.mist then
-			(r.mist.Parent :: BasePart).CFrame = w * CFrame.new(0, 8, -2)
-		end
-	end
+	drawWave(r)
 	local gap = r.s - r.wave
 	if not r.card then
 		local gui = SandKit.hud()
@@ -334,7 +346,7 @@ local function stepRun(r: Run, dt: number, root: BasePart)
 	end
 	if r.card then
 		-- (How far behind, as a tank that runs dry when it's on them.)
-		r.card.set(math.clamp(gap / 2.2, 0, Fathom.TANK), false, clock)
+		r.card.set(math.clamp(gap / 2.4, 0, Fathom.TANK), false, clock)
 	end
 	if clock - r.rumbled > 1.9 then
 		r.rumbled = clock
