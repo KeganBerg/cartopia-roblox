@@ -250,10 +250,16 @@ end
 -- Builds the job's card and its two buttons in `parent` (the shift panel): card at (x, y) w x h
 -- pixels (from the panel's middle), the buttons in a column of width bw at bx.
 function BizWash.panel(parent: Frame, x: number, y: number, w: number, h: number, bx: number, bw: number): (Frame, Frame)
-	local card = Ui.new("Frame", { Name = "WashCard", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, x, 0, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromHex("#d9f1ff"), ClipsDescendants = true, Parent = parent }, { Ui.corner(22), Ui.stroke(3, Ui.LINE) })
-	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromHex("#e9f7ff"), Color3.fromHex("#b5dcf2")), Parent = card })
-	-- (The bay's floor under the car.)
-	Ui.new("Frame", { Name = "Floor", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1, 0, 0.24, 0), BackgroundColor3 = Color3.fromHex("#9fb3c2"), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = card })
+	local card = Ui.new("Frame", { Name = "WashCard", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, x, 0, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = parent }, { Ui.corner(22), Ui.stroke(3, Ui.LINE) })
+	-- (The bay's floor under the car is part of the card's own colour: a strip of its own stuck
+	-- square corners out of the card's round ones.)
+	local floor = Color3.fromHex("#a9c2d3")
+	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex("#e9f7ff")),
+		ColorSequenceKeypoint.new(0.755, Color3.fromHex("#c1e2f5")),
+		ColorSequenceKeypoint.new(0.765, floor),
+		ColorSequenceKeypoint.new(1, floor),
+	}), Parent = card })
 	local view = Ui.new("Frame", { Name = "View", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = card })
 	-- (What's said in the card when there's no car: client/Business's waiting and restock lines.)
 	local box = Ui.new("Frame", { Name = "Order", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = card })
