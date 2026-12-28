@@ -1124,7 +1124,7 @@
  },
  {
   "file": "sprites/soft.mp3",
-  "hash": "30a5a9331b",
+  "hash": "ebe04cb58c",
   "regions": {
    "buy": {
     "start": 0.28,
@@ -1160,7 +1160,7 @@
    },
    "roll-reveal-legendary": {
     "start": 12.04,
-    "length": 3.68
+    "length": 3.18
    }
   }
  }

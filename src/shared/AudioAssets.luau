@@ -1113,7 +1113,7 @@ return {
 				},
 				["roll-reveal-legendary"] = {
 					start = 12.04,
-					length = 3.68,
+					length = 3.18,
 				},
 			},
 		},

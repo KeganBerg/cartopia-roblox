@@ -54,10 +54,11 @@ b=buf(.7); [put(b,kalimba(m,.5,.008,.13,.35),t,g) for m,t,g in((64,0,.8),(60,.13
 b=buf(1.6); [put(b,kalimba(m,1.4,.004,.36,.28),t,g,p) for m,t,g,p in((72,0,.6,-.2),(76,.08,.6,0),(79,.16,.65,.2),(84,.24,.8,0))]; [put(b,pad(m,1.4,.15,1.0),.08,.10,p) for m,p in((60,-.4),(67,.4),(64,0))]; S['reward']=(room(b,.2,.9),4600)
 b=buf(3.4); [put(b,kalimba(m,2,.005,.45,.3),t,g,p) for m,t,g,p in((60,0,.6,-.2),(64,.12,.6,.1),(67,.24,.62,-.1),(72,.36,.7,.2),(76,.54,.6,-.2),(79,.54,.6,.2),(84,.54,.7,0))]
 [put(b,pad(m,3.0,.5,1.7),.25,.15,p) for m,p in((48,0),(55,-.4),(60,.4),(64,-.2),(74,.3))]; put(b,thump(120,62,.5,.13),.54,.5); S['level-up']=(room(b,.24,1.3),4600)
-b=buf(3.6); r=T(.6); put(b,air(.6,300,1500,.85),0,.13); put(b,thump(110,52,.8,.2),.55,.8)
-[put(b,pad(m,3.0,.12,2.1),.53,.17,p) for m,p in((41,0),(48,-.3),(57,.3),(64,-.4),(67,.4))]
-[put(b,kalimba(m,2,.005,.5,.3),.55+t,g,p) for m,t,g,p in((65,0,.6,0),(69,.09,.55,-.3),(72,.18,.6,.3),(76,.27,.6,-.2),(79,.36,.65,.2),(84,.50,.7,0))]
-[put(b,kalimba(m,1,.004,.22,.1),.95+i*.13,.16*.88**i,(-1)**i*.5) for i,m in enumerate((88,91,96,93,91,88,96,91))]; S['roll-reveal-legendary']=(room(b,.26,1.5),4800)
+# (The chord starts at once: it lands on the reveal's flash.)
+b=buf(3.1); put(b,thump(110,52,.8,.2),.02,.8)
+[put(b,pad(m,3.0,.12,2.1),0,.17,p) for m,p in((41,0),(48,-.3),(57,.3),(64,-.4),(67,.4))]
+[put(b,kalimba(m,2,.005,.5,.3),.02+t,g,p) for m,t,g,p in((65,0,.6,0),(69,.09,.55,-.3),(72,.18,.6,.3),(76,.27,.6,-.2),(79,.36,.65,.2),(84,.50,.7,0))]
+[put(b,kalimba(m,1,.004,.22,.1),.42+i*.13,.16*.88**i,(-1)**i*.5) for i,m in enumerate((88,91,96,93,91,88,96,91))]; S['roll-reveal-legendary']=(room(b,.26,1.5),4800)
 LOUD={'click': -42.4, 'menu-open': -34.3, 'menu-close': -35.5, 'coin': -27.0, 'buy': -23.4, 'error': -28.5, 'reward': -26.0, 'level-up': -19.6, 'roll-reveal-legendary': -25.2}
 OUT=os.path.join(sys.argv[1],'soft'); os.makedirs(OUT,exist_ok=True)
 def loud(x):                         # loudest 0.3 s, weighted roughly like the ear
