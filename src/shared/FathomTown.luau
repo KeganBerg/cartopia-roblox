@@ -15,6 +15,7 @@ local F = shared("FathomKit")
 local Places = shared("FathomPlaces")
 local Glass = shared("FathomGlass")
 local Street = shared("FathomStreet")
+local Pumps = shared("FathomPumps")
 local Kit = shared("IslandKit")
 
 local Town = {}
@@ -98,6 +99,8 @@ function Town.clear(a: number, b: number, reach: number): boolean
 		return false
 	elseif a > Fathom.CRACK.a0 - 80 - reach and a < Fathom.CRACK.a1 + 90 + reach and b < 0 and b > -396 - reach then
 		return false -- (the Glass Roads)
+	elseif Pumps.near(a, b, reach) then
+		return false
 	elseif Fathom.offRoad(a, b) < reach + 6 then
 		return false
 	end
@@ -637,6 +640,7 @@ function Town.spots(): { Spot }
 	end
 	Glass.spots(add)
 	Street.spots(add)
+	Pumps.spots(add)
 	for _, r in Fathom.ROADS do
 		if r.id ~= "bridge" then
 			road(list, r)
@@ -701,7 +705,7 @@ function Town.spots(): { Spot }
 			local out: Out = {}
 			F.vent(out, 0, 0, 0)
 			return out
-		end, if Glass.court(v.a, v.b) then 0.09 elseif Fathom.offRoad(v.a, v.b) < 0 then 0.04 else BED + 0.06)
+		end, if Glass.court(v.a, v.b) or v.id == "pumps" then 0.09 elseif Fathom.offRoad(v.a, v.b) < 0 then 0.04 else BED + 0.06)
 	end
 	local G = Fathom.GATE
 	spot(list, "seagate", G.a, G.b, HALF_PI, 320, Places.seaGate, 0, "fathom:gate").wide = true
@@ -717,6 +721,12 @@ function Town.spots(): { Spot }
 			box(out, "CaveDark", "Block", 0, 8, 13, 40, 24, 2, "#061419", "SmoothPlastic", { lod = "both", solid = true })
 			F.reef(out, -20, 0, -7, 1700 + i, 4, 3, 1.2)
 			F.reef(out, 20, 0, -7, 1710 + i, 4, 3, 1.2)
+			-- (Its name on two posts out in front, by the way in.)
+			for e = -1, 1, 2 do
+				post(out, "CaveSignPost", -15 + e * 4.4, 0, -19, 8.4, 0.5, F.VERDIGRIS, "Metal", { lod = "both", solid = true })
+			end
+			Places.board(out, -15, 7.2, -19.4, 11.4, 2.6, if i == 1 then "KEEP QUIET" else "THE TRENCH", 0)
+			Places.board(out, -15, 4.6, -19.4, 10, 1.8, if i == 1 then "IT'S ASLEEP" else "HORNS ON", 0, "#1f5a63")
 			return out
 		end, BED)
 	end

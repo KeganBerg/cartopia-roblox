@@ -208,5 +208,11 @@
     "perObject": 10.25,
     "materials": 9,
     "colours": 32
+  },
+  "fathomrooms": {
+    "bare": 0,
+    "perObject": 4.21,
+    "materials": 12,
+    "colours": 113
   }
 }

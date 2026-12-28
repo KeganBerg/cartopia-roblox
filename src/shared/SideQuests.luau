@@ -241,6 +241,14 @@ local OldTown = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("OldTown"))
 		else (require :: any)("./OldTown")
 ) :: any
+-- (Fathom's shared modules by name.)
+local function fathomPart(name: string): any
+	if roblox then
+		return require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)("./" .. name)
+end
+local Fathom = fathomPart("Fathom")
 
 local SideQuests = {}
 
@@ -1940,6 +1948,32 @@ local function build(): { Quest }
 			finish = "Secret Side Quest found!",
 			title = "Time Traveler",
 			prize = { car = "tomorrow", aura = "timeslip", coins = 650000, gems = 6500 },
+		})
+	end
+	-- Secret: Fathom, the town on the sea floor (shared/Fathom..., server/Fathom): the toll machine at the
+	-- Seaport's shuttered road tunnel, four brass gears, the Sea Gate's switch past the Sleeper, and the
+	-- drive out ahead of the sea. The server sets every flag at its own spot. Kegan's approved prize
+	-- (2026-12-27).
+	if Fathom.OPEN then
+		local Gate, Exit = fathomPart("FathomGate"), fathomPart("FathomExit")
+		local gx, gz = Gate.toWorld(Gate.OUT.u, Gate.OUT.v)
+		local ex, ez = Exit.toWorld(Exit.OUT.u, Exit.OUT.v)
+		local function step(x: number, y: number, z: number, flag: string, text: string)
+			return { x = x, y = y, z = z, band = { y - 5, y + 12 }, reach = 30, needs = flag, anywhere = true, early = true, text = text }
+		end
+		table.insert(quests, {
+			id = Fathom.QUEST,
+			name = "Fathom",
+			secret = true,
+			steps = {
+				step(gx, Gate.Y, gz, Fathom.PAID, "The old tunnel to Mango Key is open again! Drive in and down. Your air lasts a minute: bubbles fill it up."),
+				step(gx, Gate.Y, gz, Fathom.SWITCH, "The Sea Gate is open, and something's uncovered in Town Square. Take it, and get out before the sea does!"),
+				step(ex, Exit.Y, ez, Fathom.WON, "You outran the sea! The Maelstrom and the Lantern Tide aura are yours, and the tunnel's a road again. Well driven, Sea Warden!"),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Sea Warden",
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 },
+			prize = { car = "maelstrom", aura = "lanterntide", coins = 700000, gems = 7000 },
 		})
 	end
 	return quests

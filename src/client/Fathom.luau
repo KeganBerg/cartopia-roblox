@@ -33,6 +33,7 @@ local player = Players.LocalPlayer
 local DARK, SEA = "#05090b", "#0d4d66"
 local FADE = 0.25
 local TUNNEL = { top = 58, accel = 40 } -- how the old tunnel's driven, out of the water
+local DEEP = { top = Fathom.SPEED, accel = Fathom.ACCEL, steady = true } -- (the Trench: DRIFT is the horn there)
 local WATER = { top = Fathom.SPEED, accel = Fathom.ACCEL }
 
 local event: RemoteEvent? = nil
@@ -284,13 +285,20 @@ local function follow()
 end
 
 local lit = -1
+local lamplit: any = nil
+-- Somewhere under the town with its own bubbles, light and floor (client/FathomTrench): while they're in it.
+-- dry: no water in it, driven as `medium` says (client/FathomEscape).
+export type Room = { vent: (number, number) -> any, rest: (string?) -> any, look: any, low: number, leave: () -> (), dry: boolean?, medium: any }
+FathomClient.room = nil :: Room?
 local function light()
 	local k = math.floor(dryness * 20 + 0.5) / 20
-	if k == lit then
+	-- (Somewhere of its own, the Trench: its own light.)
+	local room = FathomClient.room
+	local W, D = if room then room.look else Fathom.LOOK, if room then room.look else Fathom.DRY
+	if k == lit and lamplit == W then
 		return
 	end
-	lit = k
-	local W, D = Fathom.LOOK, Fathom.DRY
+	lit, lamplit = k, W
 	local function mix(a: number, b: number): number
 		return a + (b - a) * k
 	end
@@ -310,7 +318,8 @@ end
 
 local function intoWater(on: boolean)
 	wet = on
-	CarDrive.medium = if on then WATER else TUNNEL
+	local room = FathomClient.room
+	CarDrive.medium = if on then WATER elseif room and room.medium then room.medium else TUNNEL
 	workspace.Gravity = if on then Fathom.GRAVITY else (keptGravity or 196.2)
 	-- (Through the skin of still water at the dome's door: a soft splash.)
 	SandKit.play("arcade-splash", if on then 0.8 else 1, 0.35)
@@ -343,14 +352,32 @@ end
 
 -- Lifted to `to` (a, b, yaw; y over the roads), tank full, nothing lost. keep: the last bubbles they
 -- breathed stay the ones they'd be put back at.
-function FathomClient.lift(to: any, words: string?, keep: boolean?)
+-- into: called behind the fade for somewhere built just then; where to set them down.
+function FathomClient.lift(to: any, words: string?, keep: boolean?, into: (() -> any)?): boolean
 	if moving or not there then
-		return
+		return false
 	end
 	moving = true
 	local f = SandKit.flash(SEA, 0.5)
 	task.delay(0.55, function()
 		if there then
+			if into then
+				to = into()
+			elseif FathomClient.room and not to.room then
+				FathomClient.room.leave()
+			end
+			local room = FathomClient.room
+			CarDrive.medium = if room then room.medium or DEEP else WATER
+			if room and room.dry then
+				wet = false
+				workspace.Gravity = keptGravity or 196.2
+				if gauge then
+					gauge.gone()
+					gauge = nil
+				end
+			end
+			dryness = 0
+			light()
 			set(CFrame.new(town(to.a, (to.y or 0) + (if driving() then ride else 3.2), to.b)) * CFrame.Angles(0, to.yaw, 0))
 		end
 		air = Fathom.TANK
@@ -364,10 +391,16 @@ function FathomClient.lift(to: any, words: string?, keep: boolean?)
 			SandKit.toast(words)
 		end
 	end)
+	return true
 end
 -- Out of air, or off the edge of something: the last place they breathed.
 local function rescue(words: string?)
-	FathomClient.lift(Fathom.rest(last), words, true)
+	local room = FathomClient.room
+	FathomClient.lift(if room then room.rest(last) else Fathom.rest(last), words, true)
+end
+-- The last bubbles they breathed at.
+function FathomClient.breathed(): string?
+	return last
 end
 -- Lantern Street: slower, for the fish behind them (nil: as usual).
 function FathomClient.hold(top: number?)
@@ -408,6 +441,32 @@ local function out()
 	end)
 end
 
+-- By the other ways in and out of the town (client/FathomEscape): behind a fade, `action` asked of
+-- the server, and set down at place(how high their car rides) once they're in it, or out of it.
+function FathomClient.cross(action: string, into: boolean, place: (number) -> CFrame, after: ((boolean) -> ())?)
+	if moving then
+		return
+	end
+	moving = true
+	local f = SandKit.flash(if into then DARK else "#fff3d6", FADE)
+	task.delay(FADE + 0.05, function()
+		send(action)
+		local t0 = os.clock()
+		while (player:GetAttribute("InFathom") == true) ~= into and os.clock() - t0 < 4 do
+			task.wait()
+		end
+		local ok = (player:GetAttribute("InFathom") == true) == into
+		if ok then
+			set(place(if driving() then ride else 3.2), if into then FathomClient.makeBounds else nil)
+		end
+		SandKit.unflash(f)
+		moving = false
+		if after then
+			after(ok)
+		end
+	end)
+end
+
 local function under(dt: number, p: Vector3, look: Vector3)
 	local a, b = Fathom.toTown(p.X, p.Z)
 	local y = p.Y - Fathom.Y
@@ -415,13 +474,14 @@ local function under(dt: number, p: Vector3, look: Vector3)
 	if moving or not Fathom.near(p.X, p.Z, 60) then
 		return
 	end
-	local dry = Fathom.dry(a, y, b)
+	local room = FathomClient.room
+	local dry = if room then room.dry == true else Fathom.dry(a, y, b)
 	if dry == wet then
 		intoWater(not dry)
 	end
 	dryness += math.clamp((if dry then 1 else 0) - dryness, -dt * 0.9, dt * 0.9)
 	light()
-	local vent = if dry then nil else Fathom.vent(a, b)
+	local vent = if dry then nil elseif room then room.vent(a, b) else Fathom.vent(a, b)
 	if vent then
 		last = vent.id
 	elseif dry then
@@ -444,7 +504,7 @@ local function under(dt: number, p: Vector3, look: Vector3)
 	end
 	if air <= 0 then
 		rescue("Out of air! You're back at the last bubbles, tank full")
-	elseif y < -14 and a > Fathom.WAY.foot then
+	elseif y < (if room then room.low else -14) and a > Fathom.WAY.foot then
 		rescue(nil)
 	elseif a < Fathom.WAY.start - 8 and look.X < 0 then
 		out()
@@ -504,6 +564,15 @@ function FathomClient.start()
 					FathomClient.lift(home)
 				end
 			end)
+		elseif action == "gate" and result == "ok" then
+			-- (A moment to watch it wake, then up to the square, where something's waiting.)
+			SandKit.sfx("win")
+			SandKit.toast("The Sea Gate is opening! And the Sleeper is wide awake")
+			task.delay(3.4, function()
+				FathomClient.lift({ a = -44, b = 0, yaw = -math.pi / 2 }, "The Maelstrom! Take the wheel and get to the Sea Gate")
+			end)
+		elseif action == "escaped" and result == "ok" then
+			SandKit.sfx("win")
 		elseif action == "token" then
 			SandKit.sfx("win")
 			-- (After the catch card's had its moment.)

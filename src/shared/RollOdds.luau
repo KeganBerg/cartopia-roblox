@@ -157,6 +157,7 @@ RollOdds.AURA_NAMES = {
 	poltergeist = "Poltergeist",
 	sandveil = "Sand Veil",
 	timeslip = "Time Slip",
+	lanterntide = "Lantern Tide",
 	frosthalo = "Frost Halo",
 	nightsignal = "Night Signal",
 	freefall = "Free Fall",
@@ -349,6 +350,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "sandveil", name = "Sand Veil", x = 0, color = "#e9b96a", luck = 1.8, secret = true, cars = { "sandveil" } },
 	-- Velora 1955's (Kegan approved the plan 2026-12-27, "Build it as planned": x2).
 	{ id = "timeslip", name = "Time Slip", x = 0, color = "#ffb84d", luck = 2, secret = true, cars = { "timeslip" } },
+	-- Fathom's (Kegan approved the plan 2026-12-27, "Build it as planned": x2).
+	{ id = "lanterntide", name = "Lantern Tide", x = 0, color = "#ffb23a", luck = 2, secret = true, cars = { "lanterntide" } },
 	-- Grimsworth Manor's (Kegan approved the plan 2026-12-25, "Build it as planned": x2).
 	{ id = "poltergeist", name = "Poltergeist", x = 0, color = "#b99cff", luck = 2, secret = true, cars = { "poltergeist" } },
 	-- Snowcrest Peaks' Comet Vault (Kegan approved the plan 2026-12-26, "Build it as planned": x1.8).
