@@ -777,6 +777,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	local endT = 0 -- seconds the win screen has been up, and its camera
 	local endPos: Vector3? = nil
 	local endAt: Vector3? = nil
+	local gone: { [number]: number } = {} -- how far each kart has faded out of that camera's way
 	local finished = false
 	local podiumAt = math.huge
 	local podiumUntil = math.huge
@@ -1212,10 +1213,11 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 				hero = -2
 			end
 			if ended then
-				-- Behind the win screen: a slow swing over the kart's back corner, the kart held in the free
+				-- Behind the win screen: a slow swing close behind the kart (farther to the side, the track's
+				-- walls pass in front of it as it drives on), the kart held in the free
 				-- part of the picture. (A cut to it, if the hero shot was skipped.)
 				endT += dt
-				local a = 2.4 + 0.2 * math.cos(endT * 0.3)
+				local a = 2.85 + 0.12 * math.cos(endT * 0.3)
 				local side = Vector3.new(math.cos(pm.h), 0, -math.sin(pm.h)) * heroSide
 				local want = W(pm.x, pm.y + K.KART_LEN * 1.15, pm.z) + (fwd * math.cos(a) + side * math.sin(a)) * (K.KART_LEN * 3.4 * S)
 				local at = W(pm.x, pm.y + 0.5, pm.z)
@@ -1232,6 +1234,29 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 				fovNow = if tall then 60 else 46
 				cam.FieldOfView = fovNow
 				cam.CFrame = WinScreen.frame(endPos :: Vector3, at, fovNow, size.X / math.max(1, size.Y), place.carX * w, place.carY * w)
+				-- A kart driving between the camera and yours fades out of the way, and back once it's past.
+				local sight = at - (endPos :: Vector3)
+				local far = sight.Magnitude
+				local ray = sight.Unit
+				for i, v in views do
+					if i ~= me and drawn[i] then
+						local o = W(drawn[i].x, drawn[i].y + 0.5, drawn[i].z) - (endPos :: Vector3)
+						local along = o:Dot(ray)
+						local off = (o - ray * along).Magnitude
+						local inWay = along > -K.KART_LEN * S and along < far - K.KART_LEN * 0.3 * S and off < K.KART_LEN * 1.5 * S
+						local was = gone[i] or 0
+						local now = math.clamp(was + (if inWay then dt else -dt) * 4, 0, 1)
+						if now ~= was then
+							gone[i] = now
+							v.model:SetAttribute("Aside", now)
+							for _, p in v.model:GetDescendants() do
+								if p:IsA("BasePart") then
+									p.LocalTransparencyModifier = now
+								end
+							end
+						end
+					end
+				end
 			else
 				local backBy = (if tall then 7.4 else 6.0) + (if mine.boost > 0 then 0.6 else 0)
 				local up = if tall then 3.7 else 3.0

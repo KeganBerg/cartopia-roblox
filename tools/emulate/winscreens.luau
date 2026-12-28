@@ -168,6 +168,9 @@ local function film(t, screenGui, step)
 		local at = {}
 		for i, m in models do
 			at[i] = { m:GetPivot():GetComponents() }
+			if (m:GetAttribute("Aside") or 0) > 0.5 then
+				at[i][2] -= 900 -- (faded out of the camera's way)
+			end
 		end
 		local c = game.Workspace.CurrentCamera
 		local p, l = c.CFrame.Position, c.CFrame.Position + c.CFrame.LookVector * 40
