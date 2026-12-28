@@ -380,12 +380,18 @@ return function(test)
 					assert(lu == nil or math.sqrt((u - lu) ^ 2 + (v - lv) ^ 2) < 1.6, "a jump sideways")
 					lu, lv = u, v
 					for _, p in list do
-						-- (Its middle and both its sides, in the piece's own way of facing.)
-						for _, a in { -3, 0, 3 } do
-							local du, dv = u + math.cos(yaw) * a - p.u, v - math.sin(yaw) * a - p.v
-							local c, n = math.cos(p.ry or 0), math.sin(p.ry or 0)
-							local x, z = du * c - dv * n, du * n + dv * c
-							assert(math.abs(x) > p.w / 2 or math.abs(z) > p.d / 2, `fork {q.id} {pick}: through {p.n} {s - q.s} past it`)
+						-- (The car's middle, corners and sides, in the piece's own way of facing. The wrong
+						-- side's rubble is where it stops.)
+						if s > q.s + F.from - 9 then
+							for _, a in { -4.8, 0, 4.8 } do
+								for _, b in { -8, -4, 0, 4, 8 } do
+									local du = u + math.cos(yaw) * a + math.sin(yaw) * b - p.u
+									local dv = v - math.sin(yaw) * a + math.cos(yaw) * b - p.v
+									local c, n = math.cos(p.ry or 0), math.sin(p.ry or 0)
+									local x, z = du * c - dv * n, du * n + dv * c
+									assert(math.abs(x) > p.w / 2 or math.abs(z) > p.d / 2, `fork {q.id} {pick}: through {p.n} {s - q.s} past it, {a}, {b}`)
+								end
+							end
 						end
 					end
 				end

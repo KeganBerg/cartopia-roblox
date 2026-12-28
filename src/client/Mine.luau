@@ -547,7 +547,8 @@ local function bats()
 end
 
 -- Off the rails: black, and back at the last lantern.
-function Client.crash(why: string, words: string?)
+-- after: how long it's looked at before the dark (rocks still coming down).
+function Client.crash(why: string, words: string?, after: number?)
 	local r = ride
 	if not r then
 		return
@@ -558,8 +559,9 @@ function Client.crash(why: string, words: string?)
 	if at then
 		dust((at * CFrame.new(0, 3, -4)).Position, if why == "wheel" then "#bfeeea" else "#9c8672", 14, 7)
 	end
-	local f = SandKit.flash(DARK, 0.3)
-	task.delay(0.55, function()
+	task.delay(after or 0, function()
+		local f = SandKit.flash(DARK, 0.3)
+		task.wait(0.55)
 		if ride == r then
 			Track.back(r)
 			Cart.cut()

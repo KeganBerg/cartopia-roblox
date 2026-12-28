@@ -308,7 +308,7 @@ function Deep.chunk(k: number): Out
 	local W, T = Deep.WIDE, Deep.TALL
 	local forks = nil
 	for _, q in C.things do
-		if q.k == "split" and q.s + Track.FORK.from < s1 + 4 and q.s + Track.FORK.to > s0 - 4 then
+		if q.k == "split" and q.s + Track.FORK.from < s1 + 24 and q.s + Track.FORK.to > s0 - 24 then
 			forks = q
 		end
 	end
@@ -317,13 +317,15 @@ function Deep.chunk(k: number): Out
 		local s = s0 + (ring + 0.5) * Deep.CHUNK / 2
 		local u, y, v, yaw, climb = Track.at(C, s)
 		local list: Out = {}
-		local wide = if forks and s > forks.s + Track.FORK.from and s < forks.s + Track.FORK.to then W + 9 else W
+		-- (Wider about a fork, by steps: one ring twice as wide as the next left a hole between them.)
+		local past = if forks then math.max(forks.s + Track.FORK.from - s, s - forks.s - Track.FORK.to) else math.huge
+		local wide = W + 10 * (1 - math.clamp((past + 6) / 30, 0, 1))
 		for j = 0, 7 do
 			local a = -0.32 + j / 7 * (math.pi + 0.64)
 			local seed = k * 53 + ring * 17 + j
 			local r = 1.05 + 0.12 * hash(seed, 1)
 			local x, h = math.cos(a) * wide * r, 6 + math.sin(a) * (T - 6) * r
-			local p = box(list, "Rock", "Block", x * 1.18, h + math.sin(a) * 3, (hash(seed, 2) - 0.5) * 3, 9.5, if wide > W then 17 else 13.5, 18, Kit.shade(rock[seed % 4 + 1], 0.88 + 0.2 * hash(seed, 3)), "Slate", { lod = "both" })
+			local p = box(list, "Rock", "Block", x * 1.18, h + math.sin(a) * 3, (hash(seed, 2) - 0.5) * 3, 9.5, 13.5 + 3.5 * math.min(1, (wide - W) / 5), 18 + 7 * math.min(1, (wide - W) / 5), Kit.shade(rock[seed % 4 + 1], 0.88 + 0.2 * hash(seed, 3)), "Slate", { lod = "both" })
 			p.rz = a + (hash(seed, 4) - 0.5) * 0.35
 			p.rx = (hash(seed, 5) - 0.5) * 0.25
 			p.ry = (hash(seed, 6) - 0.5) * 0.25
@@ -376,7 +378,7 @@ function Deep.chunk(k: number): Out
 			elseif q.k == "split" then
 				-- Two mouths: the client marks which way is sound (Deep.split).
 				-- (The rock between them bends with the line.)
-				for i, r in { { 4, 6, 18, 6 }, { 10, 8, 24, 9 }, { 17, 7, 24, 8 }, { 23, 5, 20, 7 } } do
+				for i, r in { { 4, 6, 18, 6 }, { 10, 8, 24, 9 }, { 17, 7, 24, 8 }, { 22, 5, 20, 6 } } do
 					local ru, ry, rv, rw = Track.at(C, q.s + r[1])
 					box(out, "SplitRock", "Block", ru, ry + 7, rv, r[2], r[3], r[4], rock[i % 4 + 1], "Slate", { lod = "both", ry = rw + (i % 2 - 0.5) * 0.16 })
 				end
@@ -448,25 +450,25 @@ function Deep.split(q: any, good: string): Out
 		local a = if pick == "L" then -1 else 1
 		local list: Out = {}
 		for _, b in { -1, 1 } do
-			box(list, "SplitPost", "Block", b * 5.6, 7, 0, 1.7, 15, 1.7, if ok then Kit.WOOD else Kit.shade(Kit.WOOD2, 0.9), "Wood", { lod = "both", rz = if ok then nil else b * 0.1 })
+			box(list, "SplitPost", "Block", b * 7, 7, 0, 1.7, 15, 1.7, if ok then Kit.WOOD else Kit.shade(Kit.WOOD2, 0.9), "Wood", { lod = "both", rz = if ok then nil else b * 0.1 })
 			for k = 0, if ok then 1 else 3 do
 				if ok then
-					box(list, "Notch", "Block", b * 5.6, 6.4 + k * 1.7, 0.86, 1.76, 0.8, 0.16, "#ffe3a6", "Neon", { lod = "both" })
+					box(list, "Notch", "Block", b * 7, 6.4 + k * 1.7, 0.86, 1.76, 0.8, 0.16, "#ffe3a6", "Neon", { lod = "both" })
 				else
-					box(list, "Crack", "Block", b * 5.6 + (k % 2 - 0.5) * 0.4, 3.8 + k * 2, 0.92, 0.4, 2.3, 0.14, "#120a06", "SmoothPlastic", { lod = "both", rz = if k % 2 == 0 then 0.35 else -0.35 })
+					box(list, "Crack", "Block", b * 7 + (k % 2 - 0.5) * 0.4, 3.8 + k * 2, 0.92, 0.4, 2.3, 0.14, "#120a06", "SmoothPlastic", { lod = "both", rz = if k % 2 == 0 then 0.35 else -0.35 })
 				end
 			end
 		end
-		box(list, "SplitCap", "Block", 0, 15.2, 0, 14.6, 1.7, 1.8, if ok then Kit.shade(Kit.WOOD, 1.06) else Kit.WOOD2, "Wood", { lod = "both", rz = if ok then nil else a * 0.08 })
+		box(list, "SplitCap", "Block", 0, 15.2, 0, 17.4, 1.7, 1.8, if ok then Kit.shade(Kit.WOOD, 1.06) else Kit.WOOD2, "Wood", { lod = "both", rz = if ok then nil else a * 0.08, light = if ok then nil else { range = 26, brightness = 0.9, colour = "#d9b08a" } })
 		if ok then
-			Kit.lantern(list, a * 4.1, 13.4, -1.6, true, { range = 26, brightness = 1.4, colour = Kit.FLAME }, 1)
+			Kit.lantern(list, a * 5, 13.4, -1.6, true, { range = 26, brightness = 1.4, colour = Kit.FLAME }, 1)
 		else
-			box(list, "SplitGlow", "Block", 0, 8, -9.5, 10.6, 15, 0.6, "#050304", "SmoothPlastic", { lod = "both" })
+			box(list, "SplitGlow", "Block", 0, 8, -15, 12.6, 15, 0.6, "#050304", "SmoothPlastic", { lod = "both" })
 			for k = 0, 5 do
-				Kit.boulder(list, -4 + k * 1.7, 1 + (k % 3) * 1.6, -5 - k % 2 * 2, 2.8, "#6b5b52", 640 + k)
+				Kit.boulder(list, -4 + k * 1.7, 1 + (k % 3) * 1.6, -11 - k % 2 * 2, 2.8, "#6b5b52", 640 + k)
 			end
 			-- (Solid behind, for whoever's going by on the other side.)
-			box(list, "SplitFill", "Block", a * 0.6, 8, -15.4, 10.6, 24, 11, "#5d4f48", "Slate", { lod = "both", ry = a * 0.04 })
+			box(list, "SplitFill", "Block", a * 0.6, 8, -20.6, 12.4, 24, 10, "#5d4f48", "Slate", { lod = "both", ry = a * 0.04 })
 		end
 		local u, y, v = Track.on(C, q.s, pick)
 		local _, _, _, yaw = Track.at(C, q.s)
