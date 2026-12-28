@@ -637,7 +637,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 					again("gp", started.series)
 				end }
 			elseif g.round == started.round + 1 and series then
-				return { text = `▶ Race {g.round + 1}   ${Ui.commas(data.gpReward(series, g.round))}`, go = function()
+				return { text = `▶ Race {g.round + 1}   🪙 {Ui.commas(data.gpReward(series, g.round))}`, go = function()
 					again("gp", started.series)
 				end }
 			end
@@ -705,7 +705,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 			y += 42
 		elseif live then
 			-- The server's places among the players (LiveKartParty.tsx kt-verdict), once settled.
-			local text = if verdict then `{if verdict.place == 1 then "🏆 " else ""}{ord(verdict.place)} / {verdict.of}   🪙 +${Ui.commas(verdict.coins or 0)}` else "⏳ 🏁"
+			local text = if verdict then `{if verdict.place == 1 then "🏆 " else ""}{ord(verdict.place)} / {verdict.of}   🪙 +{Ui.commas(verdict.coins or 0)}` else "⏳ 🏁"
 			local w = math.ceil(Ui.textWidth(text, 18)) + 26
 			local pill = Ui.new("Frame", { Name = "Verdict", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 28), BackgroundColor3 = hex(if verdict and verdict.place == 1 then "#fff3c4" else "#e8eef4"), ZIndex = 41, Parent = card }, { Ui.round() })
 			Ui.text({ Text = text, TextSize = 18, TextColor3 = INK, Size = UDim2.fromScale(1, 1), ZIndex = 41, Parent = pill })
@@ -713,7 +713,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 		else
 			-- The prize: all of it for a win, the place's share otherwise (Kart.tsx's pay line).
 			local prize = started.prize
-			local text = if won then `🪙 +${Ui.commas(prize)}` else `🪙 +${Ui.commas(math.floor(prize * boosts.placeShare(finishPlace, #field) + 0.5))}`
+			local text = if won then `🪙 +{Ui.commas(prize)}` else `🪙 +{Ui.commas(math.floor(prize * boosts.placeShare(finishPlace, #field) + 0.5))}`
 			local w = math.ceil(Ui.textWidth(text, 18)) + 26
 			local pill = Ui.new("Frame", { Name = "Pay", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, 28), BackgroundColor3 = hex("#fff3c4"), ZIndex = 41, Parent = card }, { Ui.round() })
 			Ui.text({ Text = text, TextSize = 18, TextColor3 = INK, Size = UDim2.fromScale(1, 1), ZIndex = 41, Parent = pill })

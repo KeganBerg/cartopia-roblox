@@ -64,7 +64,7 @@ local function root(): Instance?
 end
 
 local function money(n: number): string
-	return `${Ui.commas(n)}`
+	return `🪙 {Ui.commas(n)}`
 end
 
 -- ── The AI cars ─────────────────────────────────────────────────────────────────────────────
@@ -518,7 +518,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		y += 8 + #list * 26 + 12
 		-- Exactly what the race paid.
 		local coins = r.coins or 0
-		local loot = if coins < 0 then `💸 -{money(-coins)}` elseif coins > 0 then `💵 +{money(coins)}` else ""
+		local loot = if coins < 0 then `-{money(-coins)}` elseif coins > 0 then `+{money(coins)}` else ""
 		if (r.bucks or 0) > 0 then
 			loot ..= `   💎 +{r.bucks}`
 		end
