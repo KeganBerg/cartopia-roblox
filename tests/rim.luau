@@ -164,7 +164,8 @@ return function(test)
 		end
 		for _, p in Places.LIST do
 			local s = Places.spot(p.id)
-			if s then
+			-- (Velora City stands on its own ground: the motor museum is at its front.)
+			if s and not Metro.inside(s.x, s.z) then
 				clear(`place {p.id}`, s.x, s.z)
 			end
 		end
