@@ -3376,19 +3376,6 @@ do
 				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 			end
 		end
-		-- QUESTS="museum=4,cove=2": Side Quests under way, standing at the Hub (MENU_LIST="goals:quests").
-		if process.env.QUESTS then
-			player:SetAttribute("SideQuests", process.env.QUESTS)
-			local char = player.Character or roblox.Instance.new("Model")
-			char.Name = player.Name
-			player.Character = char
-			char.Parent = game.Workspace
-			local hrp = char:FindFirstChild("HumanoidRootPart") or roblox.Instance.new("Part")
-			hrp.Name = "HumanoidRootPart"
-			hrp.CFrame = roblox.CFrame.new(0, 5, 0)
-			hrp.Position = roblox.Vector3.new(0, 5, 0)
-			hrp.Parent = char
-		end
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then
@@ -3519,6 +3506,29 @@ do
 			end
 			if name == "flat" and arg == "" then
 				arg = stuckCar("flat")
+			end
+			-- QUESTS="museum=4,cove=2": Side Quests under way, standing at the Hub, for Goals' Quests
+			-- tab (MENU_LIST="goals:quests"); gone again for the menus after it.
+			if process.env.QUESTS then
+				if _G.questChar then
+					player.Character = nil
+					_G.questChar:Destroy()
+					_G.questChar = nil
+				end
+				player:SetAttribute("SideQuests", nil)
+				if name == "goals" and arg == "quests" then
+					player:SetAttribute("SideQuests", process.env.QUESTS)
+					local char = roblox.Instance.new("Model")
+					char.Name = player.Name
+					local hrp = roblox.Instance.new("Part")
+					hrp.Name = "HumanoidRootPart"
+					hrp.CFrame = roblox.CFrame.new(0, 5, 0)
+					hrp.Position = roblox.Vector3.new(0, 5, 0)
+					hrp.Parent = char
+					char.Parent = game.Workspace
+					player.Character = char
+					_G.questChar = char
+				end
 			end
 			-- MYCARS_STATE=1: the car picker with the second car driven and the fourth left parked.
 			if name == "mycars" and process.env.MYCARS_STATE then

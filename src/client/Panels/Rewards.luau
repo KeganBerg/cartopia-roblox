@@ -197,7 +197,9 @@ function Rewards.hudButton(row: Instance, ctx: any): (any) -> ()
 			end
 		end
 		badge.Visible = n > 0
-		Ui.setText(badgeText, if n > 99 then "99+" else tostring(n))
+		local words = if n > 99 then "99+" else tostring(n)
+		Ui.setText(badgeText, words)
+		badge.Size = UDim2.fromOffset(math.max(20, math.ceil(Ui.textWidth(words, 12)) + 10), 20)
 	end
 end
 
