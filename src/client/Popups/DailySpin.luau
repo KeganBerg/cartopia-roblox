@@ -13,6 +13,7 @@ local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
 local Prefs = require(Client.Prefs)
 local Picking = require(Client.Picking)
+local Kit = require(script.Parent.Kit)
 
 local DailySpin = {}
 
@@ -20,6 +21,8 @@ local DailySpin = {}
 -- already showed); past it they pop up as before.
 local PREFS_WAIT = 8
 local startedAt = os.clock()
+-- How long the spin keeps waiting for the cards in front of it to be closed.
+local CARDS_WAIT = 120
 -- Whether this visit may pop up Daily Rewards and the Daily Spin by themselves (nil: not decided
 -- yet). Kegan, 2026-12-18: they opened on every rejoin; now once a day. Decided once per visit, so
 -- Daily Rewards then the spin (one after the other) both still open on the day's first visit.
@@ -59,6 +62,10 @@ local function busy(ctx: any): boolean
 	if ctx.gui:FindFirstChild("Panel") or Placement.active() then
 		return true
 	end
+	-- (A level-up, prize or season recap card up: the spin waits its turn instead of landing on it.)
+	if Kit.showing() ~= nil then
+		return true
+	end
 	local race = Players.LocalPlayer:FindFirstChild("PlayerGui") and (Players.LocalPlayer :: any).PlayerGui:FindFirstChild("Race")
 	return race ~= nil and race:FindFirstChild("RaceScreen") ~= nil
 end
@@ -77,10 +84,26 @@ end
 -- Set by Popups/LoginRewards: true while today's Daily Reward is (or may be) about to open.
 DailySpin.waitForLogin = nil :: (() -> boolean)?
 
--- Opens the spin if it's due now (after the Daily Rewards menu closes).
+-- Opens the spin if it's due now (after the Daily Rewards menu closes). With a card up, it looks
+-- again until the cards are closed.
+local waiting = false
 function DailySpin.tryOpen(ctx: any)
 	if due(ctx) then
 		autoOpen(ctx)
+	elseif Kit.showing() ~= nil and not waiting then
+		waiting = true
+		task.spawn(function()
+			local deadline = os.clock() + CARDS_WAIT
+			while Kit.showing() ~= nil and os.clock() < deadline do
+				task.wait(0.5)
+			end
+			waiting = false
+			-- (A moment for the last card to leave, or the next one in the queue to come up.)
+			task.wait(0.6)
+			if os.clock() < deadline then
+				DailySpin.tryOpen(ctx)
+			end
+		end)
 	end
 end
 
