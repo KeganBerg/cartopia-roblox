@@ -148,11 +148,11 @@ function Popup.card(root: Instance, ctx: any, spot: any): Frame?
 	StoryTalk.portrait("nova", face, H - 24, UDim2.fromOffset(12, 12), 21)
 	local x = H - 2
 	Ui.text({ Text = AD.NAME, TextSize = 24, TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 120, 0, 30), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
-	-- (The moon is its own label: Roblox draws an emoji's shadow in full colour, a second moon. Level with the
-	-- name's capitals, which sit 3 above their box's middle.)
-	local moon = Ui.new("Frame", { Name = "Moon", BackgroundTransparency = 1, Position = UDim2.fromOffset(x, 45), Size = UDim2.fromOffset(24, 24), ZIndex = 21, Parent = face })
-	Ui.glyph(moon, "🌙", 20, 21)
-	local nameL = Ui.text({ Text = spot.name, TextSize = 20, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x + 28, 46), Size = UDim2.new(1, -x - 148, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
+	-- (The moon is its own label: Roblox draws an emoji's shadow in full colour, a second moon. It
+	-- stands on the name's baseline, about as tall as its letters, its left edge under AFTER DARK's.)
+	local moon = Ui.new("Frame", { Name = "Moon", BackgroundTransparency = 1, Position = UDim2.fromOffset(x - 4, 43), Size = UDim2.fromOffset(24, 24), ZIndex = 21, Parent = face })
+	Ui.glyph(moon, "🌙", 16, 21)
+	local nameL = Ui.text({ Text = spot.name, TextSize = 20, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x + 23, 46), Size = UDim2.new(1, -x - 143, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = nameL })
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
 		go(ctx, spot)
