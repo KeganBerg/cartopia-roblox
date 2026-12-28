@@ -23,6 +23,7 @@ local Juice = require(script.Parent.Parent.Juice)
 local Motion = require(script.Parent.Parent.Motion)
 local RarityBg = require(script.Parent.Parent.RarityBg)
 local PackOpen = require(script.Parent.Parent.Popups.PackOpen) :: any
+local RollShow = require(script.Parent.Parent.Popups.RollShow) :: any
 local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
 local HttpService = game:GetService("HttpService")
 local Auras = require(script.Parent.Parent.Auras)
@@ -166,53 +167,6 @@ local function times(v: number): string
 	return "x" .. string.gsub(string.format("%.2f", r), "0$", "")
 end
 
--- How long the reel spins and how hard the reveal hits, by tier (rarest first in TIERS).
-local REVEAL: { [string]: any } = {
-	common = { spin = 0.9, shake = 0, flash = false, sfx = 0, wheel = "common" },
-	uncommon = { spin = 1.1, shake = 0, flash = false, sfx = 0, wheel = "uncommon" },
-	rare = { spin = 1.5, shake = 3, flash = true, sfx = 1, wheel = "rare" },
-	epic = { spin = 2.2, shake = 6, flash = true, sfx = 2, wheel = "epic" },
-	legendary = { spin = 3, shake = 10, flash = true, sfx = 3, wheel = "legendary" },
-	mythic = { spin = 3.6, shake = 14, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
-	celestial = { spin = 4.2, shake = 18, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
-	divine = { spin = 5, shake = 24, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
-	-- The new rarest auras (Kegan, 2026-12-11): longer spins, harder hits.
-	exotic = { spin = 5.5, shake = 26, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
-	cosmic = { spin = 6, shake = 28, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
-	eternal = { spin = 6.5, shake = 30, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
-	transcendent = { spin = 7, shake = 34, flash = true, sfx = 3, wheel = "legendary", rainbow = true },
-}
-
--- A quick shake of the camera (added on top of whatever the game's camera did this frame).
-local function shakeCamera(strength: number, seconds: number)
-	if strength <= 0 then
-		return
-	end
-	local name = "LuckyRollShake"
-	local start = os.clock()
-	pcall(RunService.UnbindFromRenderStep, RunService, name)
-	pcall(RunService.BindToRenderStep, RunService, name, Enum.RenderPriority.Camera.Value + 1, function()
-		local t = os.clock() - start
-		local cam = workspace.CurrentCamera
-		if t > seconds or not cam then
-			RunService:UnbindFromRenderStep(name)
-			return
-		end
-		local k = strength * 0.04 * (1 - t / seconds)
-		cam.CFrame *= CFrame.Angles(math.rad((math.random() - 0.5) * k * 4), math.rad((math.random() - 0.5) * k * 4), 0) + Vector3.new((math.random() - 0.5) * k, (math.random() - 0.5) * k, 0)
-	end :: any)
-end
-
--- A colour flash over the whole screen.
-local function flash(gui: Instance, color: Color3, strong: boolean)
-	local f = Ui.new("Frame", { Name = "RollFlash", ZIndex = 60, Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BackgroundTransparency = if strong then 0.15 else 0.45, BorderSizePixel = 0, Parent = gui })
-	local tw = TweenService:Create(f, TweenInfo.new(if strong then 0.9 else 0.5, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 })
-	tw.Completed:Connect(function()
-		f:Destroy()
-	end)
-	tw:Play()
-end
-
 -- The reel's tiles: their size, the step from one to the next, how many, and which one the pull is.
 local TILE = 100
 local STEP = TILE + 10
@@ -254,17 +208,16 @@ local POTION_GET = {
 	miracle = "Every 10 lvls",
 }
 
-local function rainbow(t: number): Color3
-	return Color3.fromHSV((t * 0.6) % 1, 0.65, 1)
-end
-
 -- Only a roll rarer than the player's best ever is celebrated (Kegan, 2026-12-28: "animations
 -- don't need to play for each roll, only when they roll something higher than their previous
--- best"): the long spin, flash, shake, confetti and the full-screen card. Every other roll spins
--- for QUIET_SPIN and shows what it won on the stage; one that's new or Epic-rare stays up longer.
+-- best"), and the rarer it is, the crazier (Popups/RollShow). Every other roll spins for
+-- QUIET_SPIN and shows what it won on the stage; one that's new or Epic-rare stays up longer.
 local SMALL = { common = true, uncommon = true, rare = true }
+local BEST_SPIN = 1.7
 local QUIET_SPIN = 0.45
 local QUIET_HOLD, QUIET_HOLD_LONG = 0.35, 1.1
+-- A new best is being revealed: the shout-out banner waits (it gave the pull away, over the title).
+local revealing = false
 
 function Roll.open(ctx: any): Instance
 	local overlay, sheet, body = Ui.panel(ctx.gui, "🎲 Lucky Roll", { width = 540, height = 700, onClose = ctx.close })
@@ -1184,12 +1137,17 @@ function Roll.open(ctx: any): Instance
 					old:Destroy()
 				end
 			end
-			local color = Color3.fromHex(it.tier.color)
+			-- (A new best stops on a gold "?": what it is comes with the celebration.)
+			local color = if it.mystery then GOLD else Color3.fromHex(it.tier.color)
 			tile.stroke.Color = color
 			tile.band.BackgroundColor3 = color
-			tile.odds.Text = tileOdds(it.kind or what, it.tier)
+			tile.odds.Text = if it.mystery then "NEW BEST" else tileOdds(it.kind or what, it.tier)
 			tile.frame.BackgroundColor3 = color
-			art(it.kind or what, it.id, it.tier, it.look).Parent = tile.frame
+			if it.mystery then
+				Ui.text({ Name = "Art", Text = "?", TextSize = 64, TextColor3 = GOLD, Stroke = 4, StrokeColor = Ui.BLACK, Size = UDim2.new(1, 0, 1, -20), ZIndex = 3, Parent = tile.frame })
+			else
+				art(it.kind or what, it.id, it.tier, it.look).Parent = tile.frame
+			end
 		end
 		reelItems = items
 		reelKind = what
@@ -1286,23 +1244,14 @@ function Roll.open(ctx: any): Instance
 	end
 
 	-- The reel slides past the window, slowing down, and stops on the pull; then the big reveal.
-	-- got.best (rarer than anything they'd rolled before) plays it all; any other roll is quiet.
+	-- got.best (rarer than anything they'd rolled before) is celebrated; any other roll is quiet.
 	local function reveal(got: any, quick: boolean)
 		local top = got.best == true
 		local what = got.kind or "cars"
 		local tier = tierById(got.tier, what)
 		local shiny = RollOdds.shiny(got.variant)
 		local title = (if shiny then shiny.name .. " " else "") .. itemName(what, got.model)
-		local fx = REVEAL[tier.id] or REVEAL[RollOdds.rankOf(tier)] or REVEAL.common
-		-- A shiny pull hits at least as hard as an Epic.
-		if shiny and (fx.shake or 0) < REVEAL.epic.shake then
-			fx = REVEAL.epic
-		end
-		-- ...and a Void or Cosmic one like the rarest auras.
-		if shiny and (shiny.id == "void" or shiny.id == "cosmic") then
-			fx = if shiny.id == "cosmic" then REVEAL.eternal else REVEAL.cosmic
-		end
-		local spin = if top then fx.spin else QUIET_SPIN
+		local spin = if top then BEST_SPIN else QUIET_SPIN
 		if thumb then
 			thumb:Destroy()
 			thumb = nil
@@ -1321,18 +1270,17 @@ function Roll.open(ctx: any): Instance
 				end
 			end
 		end
-		items[REEL_WIN] = { id = got.model, tier = tier, look = got, kind = what }
+		items[REEL_WIN] = { id = got.model, tier = tier, look = got, kind = what, mystery = top }
 		fillStrip("all", items)
 		placeStrip(from)
 		reel.Visible = true
 		window.Visible = true
-		-- The lever (not on every Auto roll), and a riser under the last stretch before a big pull.
+		-- The lever (not on every Auto roll), and a riser before a new best.
 		if not quick then
 			Sfx.roll.pull()
 		end
-		if top and (tier.x >= 2500 or shiny) then
-			local rise = math.min(spin, 1.5)
-			task.delay(spin - rise, Sfx.roll.riser, rise)
+		if top then
+			Sfx.roll.riser(1.5)
 		end
 		-- It stops a little off the middle of the tile, then settles onto it.
 		local to = REEL_WIN + (math.random() - 0.5) * 0.5
@@ -1346,9 +1294,9 @@ function Roll.open(ctx: any): Instance
 			if idx ~= last then
 				last = idx
 				local it = items[idx]
-				nameLabel.Text = itemName(it.kind or what, it.id)
+				nameLabel.Text = if it.mystery then "New best roll!" else itemName(it.kind or what, it.id)
 				nameLabel.Position = UDim2.new(0.5, 0, 0, NAME_Y)
-				tierLabel.Text = string.upper(it.tier.name)
+				tierLabel.Text = if it.mystery then "" else string.upper(it.tier.name)
 				tierLabel.TextColor3 = Color3.fromHex(it.tier.color)
 				nameLabel.TextColor3 = Ui.WHITE
 				Sfx.roll.tick(1 - t)
@@ -1373,10 +1321,65 @@ function Roll.open(ctx: any): Instance
 		if not alive then
 			return
 		end
+		local color = Color3.fromHex(tier.color)
+		-- A new best: the full-screen celebration (Popups/PackOpen's orb and card, with Popups/RollShow
+		-- round them). Rolling (Auto too) waits until KEEP ROLLING. The menu steps aside for it: its
+		-- buttons showed through behind the card (Kegan's phone, 2026-12-28). The stage then has the
+		-- pull on it when the menu comes back.
+		if top then
+			local rank = RollOdds.rankOf(tier)
+			local level = RollShow.level(got.x)
+			showSheet(false)
+			local chips = { if got.x < 2 then "Common" else `1 in {RollOdds.short(got.x)}` }
+			if not got.dupe then
+				table.insert(chips, if what == "cars" then "NEW CAR!" else "NEW!")
+			end
+			local tint = if shiny then Color3.fromHex(shiny.color) else color
+			local closed = false
+			-- (A card that fails to draw never leaves the machine stuck: rolling carries on.)
+			local shown, err = pcall(PackOpen.show, ctx, {
+				head = RollShow.head(level),
+				charge = RollShow.charge(level),
+				scene = RollShow.scene(level, got.x, tint, string.sub(tier.id, 1, 6) == "divine"),
+				opener = "orb",
+				button = "Keep rolling",
+				burst = { rank = RollShow.rank(level), color = tint, rainbow = level >= 7 or string.sub(tier.id, 1, 6) == "divine" },
+				items = {
+					{
+						name = title,
+						rank = rank,
+						color = tint,
+						tag = (if shiny then string.upper(shiny.name) .. " " else "") .. string.upper(tier.name),
+						chips = chips,
+						art = function(box: Frame, _w: number, _h: number)
+							local aok, avp = pullArt(got, what, tint)
+							if aok and avp then
+								if avp:IsA("ViewportFrame") then
+									avp.BackgroundTransparency = 1
+								end
+								avp.ZIndex = box.ZIndex
+								avp.Parent = box
+							end
+						end,
+					},
+				},
+			}, function()
+				closed = true
+			end)
+			if not shown then
+				warn("Lucky Roll: big win card failed: " .. tostring(err))
+				closed = true
+			end
+			while alive and not closed do
+				task.wait(0.1)
+			end
+			if not alive then
+				return
+			end
+		end
+		-- The pull on the stage.
 		reel.Visible = false
 		window.Visible = false
-		-- The car.
-		local color = Color3.fromHex(tier.color)
 		tierLabel.Text = (if shiny then `{shiny.icon} {string.upper(shiny.name)}  ` else "") .. string.upper(tier.name) .. (if got.meter == "legendary" then "  GOLD METER" elseif got.pity then "  LUCKY METER" elseif got.bonus then "  BONUS ROLL" else "")
 		tierLabel.TextColor3 = if shiny then Color3.fromHex(shiny.color) else color
 		nameLabel.Text = title
@@ -1443,107 +1446,16 @@ function Roll.open(ctx: any): Instance
 			rank = if shiny and RollOdds.rankOf(tier) == "common" then "rare" else RollOdds.rankOf(tier),
 			color = if shiny then Color3.fromHex(shiny.color) else color,
 			rainbow = string.sub(tier.id, 1, 6) == "divine" or (shiny ~= nil and (shiny.id == "cosmic" or shiny.id == "galaxy")),
-		}, not top)
-		if not top then
-			-- A soft chime (the big stings are kept for a new best), then on with the next roll.
-			Sfx.roll.reveal(if SMALL[RollOdds.rankOf(tier)] then RollOdds.rankOf(tier) else "rare")
-			task.wait(if got.x >= 2500 or not got.dupe then QUIET_HOLD_LONG else QUIET_HOLD)
+		}, true)
+		if top then
+			if alive then
+				showSheet(true)
+			end
 			return
 		end
-		if fx.flash then
-			flash(ctx.gui, if shiny then Color3.fromHex(shiny.color) else color, got.x >= 25000)
-		end
-		-- Paper, more the rarer it is (client/Juice).
-		if got.x >= 250 then
-			Juice.celebrate(if got.x >= 25000 then 3 elseif got.x >= 2500 then 2 else 1)
-		else
-			Juice.confetti(nil, { count = 24, power = 0.7 })
-		end
-		if fx.shake > 0 then
-			shakeCamera(fx.shake, 0.4 + fx.shake * 0.05)
-			local home = sheet.Position
-			task.spawn(function()
-				for i = 1, 10 do
-					if not alive then
-						return
-					end
-					local k = fx.shake * (1 - i / 10)
-					sheet.Position = home + UDim2.fromOffset((math.random() - 0.5) * k, (math.random() - 0.5) * k)
-					task.wait(0.03)
-				end
-				sheet.Position = home
-			end)
-		end
-		-- Each tier has its own sting, bigger the rarer (Sounds/Sfx roll-reveal-*); a shiny sparkles on top.
-		Sfx.roll.reveal(RollOdds.rankOf(tier))
-		if shiny then
-			task.delay(0.2, Sfx.roll.shiny)
-		end
-		if fx.rainbow or (shiny and shiny.id ~= "gold") then
-			task.spawn(function()
-				local t0 = os.clock()
-				while alive and nameLabel.Parent and nameLabel.Text == title and os.clock() - t0 < 6 do
-					local c = rainbow(os.clock() - t0)
-					nameLabel.TextColor3 = c
-					tierLabel.TextColor3 = c
-					task.wait()
-				end
-			end)
-		end
-		-- Then the full-screen card (Popups/PackOpen with a glowing orb): the orb cracks, the card
-		-- flips in its rarity's colour, the title slams down. Rolling (Auto too) waits until KEEP
-		-- ROLLING. The menu steps aside for it: its own copy of the name and its buttons showed
-		-- through behind the card (Kegan's phone, 2026-12-28).
-		local rank = RollOdds.rankOf(tier)
-		task.wait(0.35)
-		if not alive then
-			return
-		end
-		showSheet(false)
-		local chips = { if got.x < 2 then "Common" else `1 in {RollOdds.short(got.x)}` }
-		if not got.dupe then
-			table.insert(chips, if what == "cars" then "NEW CAR!" else "NEW!")
-		end
-		local tint = if shiny then Color3.fromHex(shiny.color) else color
-		local closed = false
-		-- (A card that fails to draw never leaves the machine stuck: rolling carries on.)
-		local shown, err = pcall(PackOpen.show, ctx, {
-			head = "New best roll!",
-			opener = "orb",
-			button = "Keep rolling",
-			burst = { rank = rank, color = tint, rainbow = string.sub(tier.id, 1, 6) == "divine" },
-			items = {
-				{
-					name = title,
-					rank = rank,
-					color = tint,
-					tag = (if shiny then string.upper(shiny.name) .. " " else "") .. string.upper(tier.name),
-					chips = chips,
-					art = function(box: Frame, _w: number, _h: number)
-						local aok, avp = pullArt(got, what, tint)
-						if aok and avp then
-							if avp:IsA("ViewportFrame") then
-								avp.BackgroundTransparency = 1
-							end
-							avp.ZIndex = box.ZIndex
-							avp.Parent = box
-						end
-					end,
-				},
-			},
-		}, function()
-			closed = true
-		end)
-		if not shown then
-			warn("Lucky Roll: big win card failed: " .. tostring(err))
-			closed = true
-		end
-		while alive and not closed do
-			task.wait(0.1)
-		end
-		if alive then
-			showSheet(true)
-		end
+		-- A soft chime, then on with the next roll.
+		Sfx.roll.reveal(if SMALL[RollOdds.rankOf(tier)] then RollOdds.rankOf(tier) else "rare")
+		task.wait(if got.x >= 2500 or not got.dupe then QUIET_HOLD_LONG else QUIET_HOLD)
 	end
 
 	doRoll = function()
@@ -1568,7 +1480,12 @@ function Roll.open(ctx: any): Instance
 				info = got.info
 				draw()
 			end
-			reveal(got, auto)
+			revealing = got.best == true
+			local fine, why = pcall(reveal, got, auto)
+			revealing = false
+			if not fine then
+				warn("Lucky Roll: reveal failed: " .. tostring(why))
+			end
 			Juice.releaseMoney()
 			-- The server takes a roll every ROLL_GAP: a quiet one can be over sooner, and asking
 			-- again too early turned Auto off ("slow").
@@ -1776,6 +1693,9 @@ function Roll.hudButton(row: Instance, ctx: any): (any) -> ()
 		local ev = remotes and remotes:WaitForChild("RollShout", 30)
 		if ev then
 			(ev :: RemoteEvent).OnClientEvent:Connect(function(s)
+				while revealing do
+					task.wait(0.2)
+				end
 				shout(ctx.gui, s)
 			end)
 		end

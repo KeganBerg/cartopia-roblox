@@ -104,17 +104,26 @@ end
 CASES.ten = { head = "10 crates opened!", opener = "none", items = ten, burst = { rank = "epic", color = Color3.fromHex("#c07bff") }, again = { label = "Open 10 more", onClick = function() end } }
 CASES.longname = { head = "New best roll!", opener = "orb", button = "Keep rolling", burst = { rank = "divine", color = Color3.fromHex("#ff4dff"), rainbow = true }, items = { item("Diamond Lakeside Lowrider", "divine", "#4dd9ff", { "1 in 960Qa", "NEW CAR!" }) } }
 CASES.one = { head = "Crate opened!", opener = "none", items = { ten[4] }, burst = { rank = "epic", color = Color3.fromHex("#c07bff") }, again = { label = "Open again", onClick = function() end } }
+-- The Lucky Roll's celebration, level1 to level8 (client/Popups/RollShow). TIMES count from its burst
+-- when they start with b: TIMES=b-0.6,b0.1,b2.
+local RollTex = emu.require(game:GetService("ReplicatedStorage").Shared.AuraTextures)
+local RollShow = emu.require(client.Popups.RollShow)
+for i, l in { { 40, "uncommon", "#3cc85a", "Scoops Truck" }, { 250, "rare", "#2f8bff", "Kitsune" }, { 2500, "epic", "#a64dff", "Gullwing" }, { 25000, "legendary", "#ffb300", "Rattler" }, { 380000, "mythic", "#ff3d7f", "Halcyon Hover" }, { 2.5e6, "celestial", "#7df9ff", "Nordvik Wraith" }, { 25e6, "divine", "#ffffff", "Eclat" }, { 1.2e9, "divine", "#d7a6ff", "Zenon Paradox" } } do
+	local c = Color3.fromHex(l[3])
+	assert(RollShow.level(l[1]) == i)
+	CASES["level" .. i] = { head = RollShow.head(i), opener = "orb", button = "Keep rolling", charge = RollShow.charge(i), scene = RollShow.scene(i, l[1], c), burst = { rank = RollShow.rank(i), color = c, rainbow = i >= 7 }, items = { item(l[4], l[2], l[3], { "1 in " .. emu.require(game:GetService("ReplicatedStorage").Shared.RollOdds).short(l[1]), "NEW CAR!" }) } }
+end
 local TIMES = {}
 for t in string.gmatch(process.env.TIMES or "0.15,0.4,0.8,1.15,1.26,1.4,1.6,1.8,1.86,2.0,2.2,2.6,3.2,4.0", "[^,]+") do
-	table.insert(TIMES, tonumber(t))
+	table.insert(TIMES, t)
 end
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
 for case, o in CASES do
 	if process.env.CASES and not string.find(process.env.CASES, case, 1, true) then
 		continue
 	end
-	for name, wh in SIZES do
-		if process.env.SIZE and process.env.SIZE ~= name then
+	for size, wh in SIZES do
+		if process.env.SIZE and process.env.SIZE ~= size then
 			continue
 		end
 		local W, H = wh[1], wh[2]
@@ -135,10 +144,28 @@ for case, o in CASES do
 		opts.head = opts.head or "Purchase successful!"
 		PackOpen.show({ gui = root, open = function() end, toast = function() end }, opts, function() end)
 		Emu.resumeWaits()
-		for _, t in TIMES do
+		-- LIVE=1: the whole show played through at 30 frames a second, sounds, paper and all.
+		if process.env.LIVE then
+			for f = 0, 30 * 20 do
+				PackOpen.debugSet(f / 30, true)
+			end
+			print(`played {case} {size}`)
+		end
+		for _, name in TIMES do
+			local fromBurst = string.match(name, "^b(.+)$")
+			local t = if fromBurst then PackOpen.T.shake + (o.charge or 0.78) + tonumber(fromBurst) else tonumber(name)
 			PackOpen.debugSet(t, false)
+			-- The soft pictures (build/auratex, from tools/auratex/build.mjs) by name.
+			for _, d in gui:GetDescendants() do
+				if d:IsA("ImageLabel") then
+					local key = string.gsub(d.Name, "^Show_", "")
+					if RollTex[string.lower(key)] then
+						d:SetAttribute("Key", "auratex:" .. string.lower(key))
+					end
+				end
+			end
 			local nodes = Gui.dump(gui, W, H)
-			fs.writeFile(`build/packopen-{case}-{name}-{t}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
+			fs.writeFile(`build/packopen-{case}-{size}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
 		end
 		gui:Destroy()
 		Emu.resumeWaits()
