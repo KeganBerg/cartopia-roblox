@@ -92,6 +92,7 @@ local function block(parent: Instance, name: string, at: UDim2, size: UDim2, top
 	})
 	return shadow, face
 end
+Jackpot.block = block
 
 -- The reward tiles' colours: top, bottom, side.
 local TILE = {

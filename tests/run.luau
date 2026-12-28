@@ -14,6 +14,7 @@ local files = {
 	"./foundareas",
 	"./worldroute",
 	"./routeline",
+	"./finishfilm",
 	"./racecourse",
 	"./fathom", "./fathomend", "./past", "./pastcase", "./pastmarks", "./pastcards",
 	"./flatpaint", "./shapeswait", "./sandglass", "./joinsample", "./desertquests",
