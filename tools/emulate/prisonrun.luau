@@ -300,24 +300,6 @@ end
 
 emu.require(Client.Blackgull).start()
 emu.require(Client.Prison).start()
-if FROM <= 1 then
-	-- The toolbox on Mango Key first: it opens, its map's card comes up, and the tunnel's on the map.
-	emu.require(Client.PrisonClue).start()
-	local C = emu.require(RS.Shared.PrisonClue)
-	local b = C.where()
-	put(b.x - math.sin(b.yaw) * 5, b.y + 3, b.z - math.cos(b.yaw) * 5)
-	settle()
-	check(game.Workspace:FindFirstChild("OldToolbox") ~= nil, "the toolbox stands in the hangar")
-	local lid = game.Workspace:FindFirstChild("ToolboxLid", true)
-	local shut = lid and lid.CFrame.Position.Y
-	check(press("Open", Vector3.new(b.x, b.y + C.MIDDLE, b.z)), "the toolbox opens")
-	settle(3)
-	check(done(Rules.TIP_KEY), "the old tunnel's marked")
-	check(lid and lid.CFrame.Position.Y > shut + 0.5, "its lid is up")
-	put(0, 50, 0)
-	settle()
-	check(game.Workspace:FindFirstChild("OldToolbox") == nil, "it's put away from afar")
-end
 stand(0, Gull.TOP, 236)
 settle(2)
 print("parts on the island", count())
@@ -542,5 +524,26 @@ do
 	check(here() == "horn", "up the foghorn")
 	shot("horn", at("horn", 9, 12, 9), at("horn", -4, 22, -4))
 	shot("horntop", at("horn", 8, Rooms.HORN_TOP + 9, 8), at("horn", -8, Rooms.HORN_TOP + 1, -2))
+end
+do
+	-- The toolbox on Mango Key: it opens, and the old tunnel's marked. (Last, as the lamps in the yard go by
+	-- the clock: anything before them moves their light.)
+	emu.require(Client.PrisonClue).start()
+	local C = emu.require(RS.Shared.PrisonClue)
+	local b = C.where()
+	put(b.x - math.sin(b.yaw) * 5, b.y + 3, b.z - math.cos(b.yaw) * 5)
+	settle()
+	check(game.Workspace:FindFirstChild("OldToolbox") ~= nil, "the toolbox stands in the hangar")
+	local lid = game.Workspace:FindFirstChild("ToolboxLid", true)
+	local shut = lid and lid.CFrame.Position.Y
+	check(press("Open", Vector3.new(b.x, b.y + C.MIDDLE, b.z)), "the toolbox opens")
+	settle(3)
+	check(done(Rules.TIP_KEY), "the old tunnel's marked")
+	check(lid and lid.CFrame.Position.Y > shut + 0.5, "its lid is up")
+	put(0, 50, 0)
+	local real = os.clock()
+	while os.clock() - real < 0.6 do end -- (it looks by the real clock)
+	settle()
+	check(game.Workspace:FindFirstChild("OldToolbox") == nil, "it's put away from afar")
 end
 print(bad, "failed,", fails, "errors")
