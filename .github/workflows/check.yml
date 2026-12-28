@@ -82,6 +82,11 @@ jobs:
       - name: Loading screen alignment
         run: lune run tools/emulate/loadingmeasure.luau build/place.rbxl
 
+      # The car lets go of the camera when another screen takes it, and the Daily Spin never opens
+      # itself over a drive, race or chase (Kegan: "Why so zoomed out?").
+      - name: Daily Spin camera and timing
+        run: lune run tools/emulate/spincamera.luau build/place.rbxl
+
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
 

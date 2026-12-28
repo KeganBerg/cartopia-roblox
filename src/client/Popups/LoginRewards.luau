@@ -60,7 +60,7 @@ DailySpin.waitForLogin = function(): boolean
 	return Login.due()
 end
 
-local function try(ctx: any)
+local function tryNow(ctx: any)
 	-- (Once a day, not on every rejoin: DailySpin.autoAllowed.)
 	if shown or not ready() or busy(ctx) or not DailySpin.autoAllowed() then
 		return
@@ -78,6 +78,13 @@ local function try(ctx: any)
 	else
 		DailySpin.tryOpen(ctx)
 	end
+end
+
+-- (Never over a drive, a race or a chase: it waits until they've stopped, DailySpin.whenFree.)
+local function try(ctx: any)
+	DailySpin.whenFree("login", function()
+		tryNow(ctx)
+	end)
 end
 
 function LoginRewards.start(ctx: any)
