@@ -238,10 +238,36 @@ const pump = thing((g) => {
   put(round(3.1, 0.5, 2.7, 0.2), chrome(), 0, 5.9, 0, g)
   put(rod(1.15, 0.5, 26), chrome(), 0, 4.5, 1.1, g, HALF)
   put(rod(0.95, 0.2, 26), matte('#fff4dc'), 0, 4.5, 1.32, g, HALF)
-  box(0.12, 0.8, 0.06, matte('#c0304e'), 0.2, 4.7, 1.45, g).rotation.z = -0.5
-  put(round(1.7, 1.5, 0.1, 0.05), matte(CREAM), 0, 2.3, 1.22, g)
+  // The dial: twelve marks round it, a hand and its brass middle.
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    const long = i % 3 === 0
+    box(0.07, long ? 0.24 : 0.14, 0.05, dark(), Math.sin(a) * 0.74, 4.5 + Math.cos(a) * 0.74, 1.43, g).rotation.z = -a
+  }
+  box(0.1, 0.72, 0.05, matte('#c0304e'), 0.17, 4.78, 1.47, g).rotation.z = -0.54
+  put(rod(0.13, 0.12, 14), brass(), 0, 4.5, 1.47, g, HALF)
+  // The price drums: three little windows in a chrome frame, over a cream plate with a stripe.
+  put(round(1.9, 1.7, 0.1, 0.05), chrome(), 0, 2.3, 1.2, g)
+  put(round(1.7, 1.5, 0.1, 0.05), matte(CREAM), 0, 2.3, 1.24, g)
+  for (const x of [-0.5, 0, 0.5]) {
+    put(round(0.42, 0.52, 0.08, 0.03), dark(), x, 2.62, 1.29, g)
+    box(0.16, 0.05, 0.04, matte(CREAM), x, 2.62, 1.34, g)
+  }
+  box(1.7, 0.2, 0.05, p, 0, 1.96, 1.29, g)
   put(new T.CylinderGeometry(0.4, 0.6, 0.6, 14), chrome(), 0, 6.4, 0, g)
   put(rod(1.35, 0.8, 30), glow('#ffe6b0'), 0, 7.9, 0, g, HALF)
+  // Its sign, on both faces: a red band and a drop of petrol on it.
+  for (const q of [-1, 1]) {
+    ring(1.0, 0.07, p, 0, 7.9, q * 0.41, g, 30)
+    const drop = new T.Shape()
+    drop.moveTo(0, 0.68)
+    drop.bezierCurveTo(0.12, 0.36, 0.46, 0.08, 0.46, -0.2)
+    drop.absarc(0, -0.2, 0.46, 0, -Math.PI, true)
+    drop.bezierCurveTo(-0.46, 0.08, -0.12, 0.36, 0, 0.68)
+    const at = new T.ExtrudeGeometry(drop, { depth: 0.07, bevelEnabled: false, curveSegments: 14 })
+    at.translate(0, 0, -0.035)
+    put(at, p, 0, 7.92, q * 0.42, g)
+  }
   ring(1.36, 0.16, chrome(), 0, 7.9, 0.4, g, 30)
   ring(1.36, 0.16, chrome(), 0, 7.9, -0.4, g, 30)
   put(tube([[1.5, 4.4, 0], [2.3, 3.4, 0.2], [2.2, 1.4, 0.3], [1.7, 1.6, 0.6], [1.6, 3.4, 0.7]], 0.16, 16, 7), dark(), 0, 0, 0, g)

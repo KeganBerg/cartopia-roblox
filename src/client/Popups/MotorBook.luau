@@ -17,7 +17,7 @@ local MotorBook = {}
 
 local INK = Color3.fromHex("#1a1024")
 local PAPER, OLD, LINE = Color3.fromHex("#fffaf0"), Color3.fromHex("#e4d6b8"), Color3.fromHex("#c9b68c")
-local PURPLE, TAN, GOLD, PINK, RED, GREEN = Color3.fromHex("#4a2a72"), Color3.fromHex("#a89880"), Color3.fromHex("#ffd97a"), Color3.fromHex("#ff5f86"), Color3.fromHex("#c4425a"), Color3.fromHex("#4fae6a")
+local PURPLE, TAN, GOLD, PINK, RED, GREEN = Color3.fromHex("#4a2a72"), Color3.fromHex("#85745c"), Color3.fromHex("#ffd97a"), Color3.fromHex("#ff5f86"), Color3.fromHex("#c4425a"), Color3.fromHex("#4fae6a")
 
 local saved: any = nil
 local showing: (() -> ())? = nil
@@ -36,7 +36,7 @@ local function picture(car: number, parent: Instance, faded: boolean)
 	local vp = Instance.new("ViewportFrame")
 	vp.Name = "Car"
 	vp.BackgroundTransparency = 1
-	vp.Position, vp.Size = UDim2.fromOffset(6, 4), UDim2.new(1, -12, 1, -24)
+	vp.Position, vp.Size = UDim2.fromOffset(6, 10), UDim2.new(1, -12, 1, -32)
 	vp.Ambient = Color3.fromRGB(200, 196, 204)
 	vp.LightColor = Color3.fromRGB(255, 246, 232)
 	vp.LightDirection = Vector3.new(-0.7, -1, 0.7)
@@ -57,7 +57,8 @@ local function cars(page: Instance, s: any, tall: boolean)
 		local f = Ui.new("Frame", { Name = `Car{car}`, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(W, H), BackgroundColor3 = if fits then PAPER else OLD, Parent = page }, { Ui.corner(12), Ui.stroke(if fits then 3.5 else 2, if fits then PINK else LINE) })
 		picture(car, f, not fits)
 		if fits then
-			Ui.text({ Name = "Says", Text = `{e.year}, {e.cylinders} cylinders`, Body = true, TextSize = 16, TextColor3 = INK, Stroke = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 19), ZIndex = 3, Parent = f })
+			Ui.text({ Name = "Year", Text = tostring(e.year), Body = true, TextSize = 20, TextColor3 = INK, Stroke = 0, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), Size = UDim2.fromOffset(56, 22), ZIndex = 4, Parent = f })
+			Ui.text({ Name = "Says", Text = `{e.cylinders} cylinders`, Body = true, TextSize = 20, TextColor3 = INK, Stroke = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 22), ZIndex = 3, Parent = f })
 		else
 			for _, r in { -1, 1 } do
 				Ui.new("Frame", { Name = "Cross", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(92, 5), Rotation = r * 36, BackgroundColor3 = RED, BackgroundTransparency = 0.1, ZIndex = 3, Parent = f }, { Ui.corner(3) })
@@ -74,7 +75,7 @@ local function cars(page: Instance, s: any, tall: boolean)
 		end
 		local f = Ui.new("Frame", { Name = h.id, Position = UDim2.fromOffset(at.X, at.Y), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = if fact ~= nil then PURPLE else TAN, Parent = page }, { Ui.corner(12), Ui.stroke(3, INK) })
 		Ui.text({ Name = "Who", Text = h.who, TextSize = if tall then 28 else 23, TextColor3 = if fact ~= nil then GOLD else Ui.WHITE, Position = UDim2.fromOffset(4, size.Y / 2 - 31), Size = UDim2.new(1, -8, 0, 28), Parent = f })
-		Ui.text({ Name = "Said", Text = if fact ~= nil then SHORT[i][if fact then 1 else 2] else h.name, Body = true, TextSize = if tall then 22 else 17, TextColor3 = Ui.WHITE, Stroke = 0, Position = UDim2.fromOffset(4, size.Y / 2 + 2), Size = UDim2.new(1, -8, 0, 24), Parent = f })
+		Ui.text({ Name = "Said", Text = if fact ~= nil then SHORT[i][if fact then 1 else 2] else h.name, Body = true, TextSize = if tall then 24 else 19, TextColor3 = Ui.WHITE, Stroke = 0, Position = UDim2.fromOffset(4, size.Y / 2 + 2), Size = UDim2.new(1, -8, 0, 24), Parent = f })
 	end
 end
 
@@ -90,7 +91,7 @@ local function plan(page: Instance, s: any, a: number, l: number, wide: number, 
 		local deep = if string.find(name, "\n") then 44 else 24
 		Ui.text({ Name = "Room", Text = name, TextSize = 20, TextColor3 = if done then Ui.WHITE else GOLD, Position = UDim2.new(0, 2, 0, y), Size = UDim2.new(1, -4, 0, deep), ZIndex = 4, Parent = f })
 		if who then
-			Ui.text({ Name = "Who", Text = if done then "Done!" else who, Body = true, TextSize = 16, TextColor3 = Ui.WHITE, Stroke = 0, Position = UDim2.new(0, 2, 0, y + deep), Size = UDim2.new(1, -4, 0, 20), ZIndex = 4, Parent = f })
+			Ui.text({ Name = "Who", Text = if done then "Done!" else who, Body = true, TextSize = 19, TextColor3 = Ui.WHITE, Stroke = 0, Position = UDim2.new(0, 2, 0, y + deep), Size = UDim2.new(1, -4, 0, 22), ZIndex = 4, Parent = f })
 		end
 	end
 	local D = s.done
@@ -98,7 +99,7 @@ local function plan(page: Instance, s: any, a: number, l: number, wide: number, 
 		return if D[i] then GREEN else PURPLE
 	end
 	local ring = room("Ring", -M.A, M.A, M.L0, M.L1, colour(4))
-	sign(ring, H - 48, "Ring Gallery", "Pip", D[4])
+	sign(ring, H - 49, "Ring Gallery", "Pip", D[4])
 	sign(room("Engine", -M.IN_A, M.IN_A, M.IN_L0, -50, colour(2)), 14, "Engine Hall", "Big Six", D[2])
 	sign(room("Lights", -M.IN_A, -48, -50, M.IN_L1, colour(1)), 16, "Hall of\nLights", "The Duchess", D[1])
 	sign(room("Crash", 48, M.IN_A, -50, M.IN_L1, colour(3)), 26, "Crash Lab", "The Bumps", D[3])

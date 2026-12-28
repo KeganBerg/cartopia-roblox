@@ -54,7 +54,7 @@ Object.assign(MODELS, THINGS)
 
 // How far a simplified surface may stray (studs).
 const STRAY = 0.03
-const TOY_STRAY = 0.011
+const TOY_STRAY = 0.006
 const r3 = (x) => Math.round(x * 1000) / 1000 || 0
 const r2 = (x) => Math.round(x * 100) / 100 || 0
 
