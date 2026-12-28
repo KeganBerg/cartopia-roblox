@@ -6,6 +6,8 @@
 --             MPT ok|BAD <id> off=<studs from where it should be> fall=<speed down> under=<the ground>
 --   MpGo      an id ("hub", "place:meridian", "secret:sewer", "friend") : one of them
 --   MpHints   true : prints every circle and badge the maps hold now and the warp each card offers
+--   MpGuide   a hint's id ("cata1") : GUIDE ME to it, as its card's button does ("" stops). MPLOG says how
+--             much of the way is left
 --   MpMap     "main" | "desert" | "snow" | "island" : opens that map ("" shuts it)
 -- and MPLOG prints every two seconds where they are, how their quests stand and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
@@ -22,6 +24,9 @@ local Client = script.Parent:WaitForChild("Client")
 local Popups = Client:WaitForChild("Popups")
 local Warp = require(Popups:WaitForChild("Warp"))
 local ClueCard = require(Popups:WaitForChild("ClueCard"))
+
+local GuideMe = require(Client:WaitForChild("GuideMe"))
+local CityGps = require(Client:WaitForChild("CityGps"))
 
 local function on(name, f)
 	player:GetAttributeChangedSignal(name):Connect(function()
@@ -130,6 +135,15 @@ on("MpHints", function()
 	end
 	print("MPH done", #list)
 end)
+on("MpGuide", function(v)
+	GuideMe.stop()
+	for _, h in Warp.hints() do
+		if h.id == v then
+			GuideMe.go(h)
+			print("MPG", v, #CityGps.remaining(), "points")
+		end
+	end
+end)
 on("MpMap", function(v)
 	local up = player.PlayerGui:FindFirstChild("WorldMap", true)
 	if up then
@@ -150,7 +164,11 @@ RunService.RenderStepped:Connect(function(dt)
 		return
 	end
 	local p = r.Position
-	print(string.format("MPLOG at %.0f,%.0f,%.0f driving=%s quests=%s map=%s fps=%.0f worst=%.0fms", p.X, p.Y, p.Z, tostring(player:GetAttribute("Driving")), tostring(player:GetAttribute("SideQuests")), tostring(player.PlayerGui:FindFirstChild("WorldMap", true) ~= nil), frames / gone, worst * 1000))
+	local rest, left = CityGps.remaining(), 0
+	for k = 2, #rest do
+		left += math.sqrt((rest[k][1] - rest[k - 1][1]) ^ 2 + (rest[k][2] - rest[k - 1][2]) ^ 2)
+	end
+	print(string.format("MPLOG guide=%s left=%.0f at %.0f,%.0f,%.0f driving=%s quests=%s map=%s fps=%.0f worst=%.0fms", tostring(GuideMe.id()), left, p.X, p.Y, p.Z, tostring(player:GetAttribute("Driving")), tostring(player:GetAttribute("SideQuests")), tostring(player.PlayerGui:FindFirstChild("WorldMap", true) ~= nil), frames / gone, worst * 1000))
 	frames, worst, since = 0, 0, os.clock()
 end)
 print("MP client ready")
