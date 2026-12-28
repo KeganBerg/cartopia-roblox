@@ -20,6 +20,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local W = require(Shared:WaitForChild("Workshop")) :: any
+local NameWait = require(Shared:WaitForChild("NameWait")) :: any
 local CustomCars = require(Shared:WaitForChild("CustomCars")) :: any
 local Sparkplug = require(Shared:WaitForChild("Sparkplug")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
@@ -802,8 +803,9 @@ function Panel.open(ctx: any, arg: any): Instance
 			return
 		end
 		if not res.ok then
-			if res.why and WHY[res.why] then
-				say(WHY[res.why] :: string)
+			local why = if res.why then WHY[res.why] or NameWait.words(res.why) else nil
+			if why then
+				say(why)
 			end
 			render()
 			return
