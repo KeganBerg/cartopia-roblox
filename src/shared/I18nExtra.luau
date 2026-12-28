@@ -5,6 +5,7 @@ return {
 	es = {
 		["Next chapter!"] = "¡Siguiente capítulo!",
 		["Open it!"] = "¡Ábrelo!",
+		["Drag to lay road · 🪙 10 a tile"] = "Arrastra para poner calle   🪙 10 por casilla",
 		-- (Shorter than the web's: its row has a slider beside it.)
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo el sonido",
@@ -325,6 +326,7 @@ return {
 	pt = {
 		["Next chapter!"] = "Próximo capítulo!",
 		["Open it!"] = "Abra!",
+		["Drag to lay road · 🪙 10 a tile"] = "Arraste para fazer rua   🪙 10 por quadrado",
 		["Town sounds"] = "Ambiente",
 		["All sound"] = "Todo o som",
 		["Your look"] = "Seu estilo",
@@ -656,6 +658,7 @@ return {
 			{ "free", "^Free (.- [Cc]rate)$", "{} gratis" },
 			{ "skin", "^(%a.-) skin$", "Skin {}" },
 			{ "already", "^You already have (%u.-)$", "Ya tienes {}" },
+			{ "sale", "^For sale   🪙 (.-)$", "En venta   🪙 {}" },
 			{ "", "^Booth (%u)$", "Taquilla {}" },
 			{ "", "^(%a+)'s locker$", "Casillero de {}" },
 			{ "", "^(%d+) studs past it%. Brake a little sooner! 🚇$", "Te pasaste {} studs. ¡Frena un poco antes! 🚇" },
@@ -705,6 +708,7 @@ return {
 			{ "free", "^Free (.- [Cc]rate)$", "{} grátis" },
 			{ "skin", "^(%a.-) skin$", "Skin {}" },
 			{ "already", "^You already have (%u.-)$", "Você já tem {}" },
+			{ "sale", "^For sale   🪙 (.-)$", "À venda   🪙 {}" },
 			{ "", "^Booth (%u)$", "Guichê {}" },
 			{ "", "^(%a+)'s locker$", "Armário de {}" },
 			{ "", "^(%d+) studs past it%. Brake a little sooner! 🚇$", "Passou {} studs. Freie um pouco antes! 🚇" },
