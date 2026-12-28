@@ -3,15 +3,16 @@
 -- server/Races starts one (the fuel, the rival, the field and the AI drivers' finishing times);
 -- this puts the player in their car on the grid's back slot, holds them there for the countdown,
 -- and times them round the track ten times a second from where their car is: every checkpoint in
--- order, lap after lap, to the line (shared/LapCount). Their time goes back to Races, which places them among the
+-- order, lap after lap, to the line (shared/LapCount; server/LapPasses for a car it sees late). Their time goes back to Races, which places them among the
 -- AI drivers and pays the race as before.
 --
 -- Remote (in ReplicatedStorage.Cartopia):
 --   LapRace  RemoteEvent  server -> client: { op = "cp", n }            checkpoints passed so far
 --                                           { op = "done", result }     the result card's race
---                                           { op = "back", cf, why }    "cut" the track or "stuck" off it: put the car here
+--                                           { op = "back", cf, why, n } "cut" the track or "stuck" off it: put the car here (n checkpoints passed)
 --                                           { op = "cancel", why }      called off, nothing paid
 --                         client -> server: ("leave")                   LEAVE RACE
+--                                           ("pass", i, at)             drove over checkpoint i at server time `at`
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -20,6 +21,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LapRace = require(Shared:WaitForChild("LapRace")) :: any
 local LapCount = require(Shared:WaitForChild("LapCount")) :: any
+local LapPasses = require(script.Parent.LapPasses) :: any
+local RacePasses = require(script.Parent.RacePasses) :: any
 
 local LapRaces = {}
 
@@ -35,7 +38,7 @@ type Run = {
 	player: Player,
 	spec: any,
 	track: any,
-	count: any, -- shared/LapCount's run
+	count: any, -- server/LapPasses' run
 	goAt: number,
 	limit: number,
 }
@@ -105,7 +108,7 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 			player = player,
 			spec = spec,
 			track = track,
-			count = LapCount.new(track, spec.laps, spec.goAt),
+			count = LapPasses.new(track, spec.laps, spec.goAt),
 			goAt = spec.goAt,
 			limit = slowest * LapRace.LIMIT,
 		}
@@ -113,8 +116,13 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 		return true
 	end
 
-	ev.OnServerEvent:Connect(function(player: Player, op: any)
-		if op == "leave" then
+	ev.OnServerEvent:Connect(function(player: Player, op: any, i: any, at: any)
+		if op == "pass" then
+			local run = runs[player.UserId]
+			if run then
+				LapPasses.pass(run.count, i, at, workspace:GetServerTimeNow())
+			end
+		elseif op == "leave" then
 			cancel(player, "Race left")
 		end
 	end)
@@ -148,12 +156,14 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 				end
 				continue
 			end
-			if now - run.goAt > run.limit then
+			-- (Over the line in time with its news still on the way: a moment more.)
+			local wait = if LapPasses.pending(run.count, now) then RacePasses.WAIT else 0
+			if now - run.goAt > run.limit + wait then
 				cancel(player, "Out of time")
 				continue
 			end
 			local p = root.Position
-			local what, at = LapCount.step(run.count, p.X, p.Y, p.Z, now)
+			local what, at = LapPasses.step(run.count, p.X, p.Y, p.Z, now)
 			if what == "finish" then
 				finish(player, run, at :: number)
 			elseif what == "gone" then
@@ -162,9 +172,9 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 				ev:FireClient(player, { op = "cp", n = run.count.next - 1 })
 			elseif what == "cut" or what == "stuck" then
 				local c = LapCount.backSpot(run.count, run.spec.me)
-				LapCount.sent(run.count, c.x, c.z, now)
+				LapPasses.sent(run.count, c.x, c.z, now)
 				local at3 = Vector3.new(c.x, c.y or run.track.y, c.z)
-				ev:FireClient(player, { op = "back", why = what, cf = CFrame.lookAt(at3, at3 + Vector3.new(c.dx, 0, c.dz)) })
+				ev:FireClient(player, { op = "back", why = what, n = run.count.next - 1, cf = CFrame.lookAt(at3, at3 + Vector3.new(c.dx, 0, c.dz)) })
 			end
 		end
 	end)
