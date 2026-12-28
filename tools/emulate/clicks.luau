@@ -413,7 +413,8 @@ if SHOTS and require("@lune/fs").isFile("build/callcards/list.json") then
 	end
 end
 -- And the HUD's currency icons from build/icons (tools/icons/build.mjs), the same way.
-if SHOTS and require("@lune/fs").isFile("build/icons/list.json") then
+-- (Also while a new sheet waits for its upload, its id 0: laid out as in the game, not with emoji.)
+if emu.require(RS.Shared.IconImages).sheet == 0 or (SHOTS and require("@lune/fs").isFile("build/icons/list.json")) then
 	emu.require(RS.Shared.IconImages).sheet = 1
 end
 if SHOTS then
@@ -1382,7 +1383,7 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		end
 	end
 	-- Each menu, with a toast that arrives while it's open.
-	local MENUS = string.split(process.env.OVERLAP_MENUS or "advent,arcade,bank,cars,codes,crates,daily,deals,events,flat,friends,garage,goals,homes,inventory,keys,login,race,rescue,roll,season,shop,showroom,trade,welcome,menu,store", ",")
+	local MENUS = string.split(process.env.OVERLAP_MENUS or "rewards,advent,arcade,bank,cars,codes,crates,daily,deals,events,flat,friends,garage,goals,homes,inventory,keys,login,race,rescue,roll,season,shop,showroom,trade,welcome,menu,store", ",")
 	-- (HOMES dresses its picture rooms with show cars from markers Lune gives no Position: the
 	-- menu's layout is what's checked here, so the rooms go undressed.)
 	pcall(function()
@@ -1428,25 +1429,6 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			if t:IsA("GuiObject") then
 				t:Destroy()
 			end
-		end
-	end
-	-- Each grouped key's drop-down card (client/KeyGroups).
-	do
-		local KG = emu.require(client.KeyGroups)
-		for _, g in KG.GROUPS do
-			for _, name in g.keys do
-				local k = hudArg.gui:FindFirstChild(name .. "Line", true)
-				if k and k:FindFirstChild(name) then
-					k:FindFirstChild(name).Visible = true
-				end
-			end
-			KG.refreshAll()
-			hudArg.gui:FindFirstChild(g.name, true).Parent = hudArg.gui:FindFirstChild("MoreSlot", true).Parent
-			KG._open[g.name]()
-			settle()
-			Ov.check("keys " .. g.name, screens(), W, H)
-			KG.close()
-			settle()
 		end
 	end
 	-- A toast from inside a menu, then the menu closes: it goes back up under the stack, never
@@ -1634,9 +1616,9 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		TC.isPaused = function()
 			return false
 		end
-		-- (Out in the world on foot: the car tile over RACE, Drive and Warp up too.)
+		-- (Out in the world on foot: My Town up too, and Collect All, for the most the column ever holds.)
 		local upWas = {}
-		for _, n in { "CallCar", "Walk", "Warp", "Dock" } do
+		for _, n in { "Walk", "Dock" } do
 			local c = root:FindFirstChild(n)
 			if c then
 				upWas[c] = c.Visible
@@ -1671,7 +1653,7 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		sizes(gi)
 		local b = gi and gi:FindFirstChild("Boost")
 		if process.env.FOOT_DEBUG then
-			for _, n in { "Race", "Dock", "Walk", "FreeCam", "Warp", "CallCar", "BottomBar" } do
+			for _, n in { "Race", "Dock", "Walk", "FreeCam", "MapTile", "BottomBar" } do
 				local c = root:FindFirstChild(n)
 				print(`[foot] {n} {c and c.Visible} {c and c.AbsolutePosition} {c and c.AbsoluteSize}`)
 			end
@@ -3111,7 +3093,7 @@ do
 		if rightKeys then
 			rightKeys.Visible = true
 			for _, d in rightKeys:GetDescendants() do
-				if d:IsA("GuiObject") and (d.Name == "Advent" or d.Name == "Trade") then
+				if d:IsA("GuiObject") and d.Name == "Advent" then
 					d.Visible = true
 				end
 				if d.Name == "Badge" and d:IsA("Frame") then
@@ -3123,8 +3105,20 @@ do
 				end
 			end
 		end
-		-- (The grouped keys' own badges add those up: client/KeyGroups. Signals don't fire here.)
-		emu.require(client.KeyGroups).refreshAll()
+		-- Over your own town (the emulator starts on foot), with a phone's touch screen on PHONE=1.
+		do
+			local TCt = emu.require(client.TownCamera)
+			TCt.isWalking = function()
+				return false
+			end
+			game:GetService("UserInputService").TouchEnabled = process.env.PHONE ~= nil
+			towns:_with(1, function()
+				store.useGame.setState({ tutorial = 99 })
+			end)
+			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			hud.ctx.coverHud()
+			hud.ctx.restack()
+		end
 		-- PHONE=1: a phone on its side (844x390; render with SIZE=844x390). PHONE=<w>x<h>: another
 		-- screen on its side (667x375 a small phone, 1180x820 a tablet; render with that SIZE).
 		local pw, ph = nil, nil
@@ -3141,10 +3135,6 @@ do
 			local s = math.clamp(math.min(pw / 1280, ph / 800), 0.66, 1.3)
 			root.Size = roblox.UDim2.fromOffset(math.floor(pw / s + 0.5), math.floor(ph / s + 0.5))
 			root:FindFirstChildOfClass("UIScale").Scale = s
-			-- (The phone's key row folds behind + now, as Hud's half-second loop does live.)
-			if hud.ctx.foldKeys then
-				hud.ctx.foldKeys()
-			end
 		elseif process.env.TALL then
 			-- A phone held upright: 390x844 is 591x1279 of the HUD's units.
 			pw, ph = 390, 844
@@ -3178,53 +3168,8 @@ do
 			end
 			list.AbsoluteContentSize = roblox.Vector2.new(w + math.max(0, n - 1) * list.Padding.Offset * hud.gui.Root.UIScale.Scale, 0)
 			hud.ctx.keysClear()
-			hud.ctx.foldKeys()
 		end)
 		shot("m-hud", nil, pw, ph)
-		-- KEYMENU=1: each grouped key's drop-down card open (client/KeyGroups), with the HUD's
-		-- cover run over it as it does live.
-		if process.env.KEYMENU then
-			local KG = emu.require(client.KeyGroups)
-			for _, g in KG.GROUPS do
-				local open = KG._open[g.name]
-				if open then
-					open()
-					pcall(function()
-						local Gui2 = require("./gui")
-						local rel = {}
-						Gui2.onNode = function(gg, n)
-							rel[gg] = n
-						end
-						Gui2.dump(hud.gui, pw or 1280, ph or 800)
-						Gui2.onNode = nil
-						for gg, n in rel do
-							gg.AbsolutePosition = roblox.Vector2.new(n.abs[1], n.abs[2])
-							gg.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
-						end
-					end)
-					hud.ctx.coverHud()
-					shot(`m-hud-keys-{string.lower(g.name)}`, nil, pw, ph)
-					KG.close()
-					hud.ctx.coverHud()
-				end
-			end
-		end
-		-- (A phone's keys row turned to its next pages with +: Hud foldKeys.)
-		local more = hud.gui:FindFirstChild("MoreSlot", true)
-		if more and more.Visible then
-			for pg = 1, 2 do
-				hud.ctx.turnKeys()
-				if process.env.KEYS_DEBUG then
-					local names = {}
-					for _, c in more.Parent:GetChildren() do
-						table.insert(names, c.Name)
-					end
-					print("[keys] page", more:GetAttribute("Page"), table.concat(names, ","))
-				end
-				shot(`m-hud-page{pg + 1}`, nil, pw, ph)
-			end
-			hud.ctx.turnKeys()
-		end
 		-- (EXPLORE=1: the HUD as it is inside a secret place, client/Hud EXPLORE_HIDE.)
 		if process.env.EXPLORE then
 			player:SetAttribute("ExploringCatacombs", true)
@@ -3233,25 +3178,37 @@ do
 			player:SetAttribute("ExploringCatacombs", nil)
 			hud.ctx.coverHud()
 		end
-		-- (DESK_DRIVE=1: driving on a computer, client/Hud DESK_DRIVE_HIDE.)
-		if process.env.DESK_DRIVE then
+		-- (DESK_DRIVE=1: driving on a computer; WALK=1: on foot out in the world. client/Hud's
+		-- DESK_DRIVE_HIDE and WORLD_HIDE.)
+		for _, way in { "DESK_DRIVE", "WALK" } do
+			if not process.env[way] then
+				continue
+			end
 			local TCd = emu.require(client.TownCamera)
-			local wasWalking, wasPaused = TCd.isWalking, TCd.isPaused
+			local GId = emu.require(client.GetIn)
+			local wasWalking, wasPaused, wasPick = TCd.isWalking, TCd.isPaused, GId.canPick
 			TCd.isWalking = function()
 				return true
 			end
 			TCd.isPaused = function()
 				return false
 			end
-			player:SetAttribute("Driving", true)
-			hud.ctx.coverHud()
+			GId.canPick = function()
+				return true
+			end
+			player:SetAttribute("Driving", if way == "DESK_DRIVE" then true else nil)
 			-- (Visible signals don't fire here: the column restacks as it does live.)
-			hud.ctx.restack()
-			shot("m-hud-deskdrive", nil, pw, ph)
+			local function settle()
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+				hud.ctx.coverHud()
+				hud.ctx.restack()
+			end
+			settle()
+			settle()
+			shot(if way == "WALK" then "m-hud-walk" else "m-hud-deskdrive", nil, pw, ph)
 			player:SetAttribute("Driving", nil)
-			TCd.isWalking, TCd.isPaused = wasWalking, wasPaused
-			hud.ctx.coverHud()
-			hud.ctx.restack()
+			TCd.isWalking, TCd.isPaused, GId.canPick = wasWalking, wasPaused, wasPick
+			settle()
 		end
 		-- (The emulator lays nothing out: give the HUD's pieces where they are on screen, so the
 		-- menus below can tell which of them they cover, as Hud's coverHud does live.)
@@ -3550,6 +3507,22 @@ do
 			end
 			if name == "flat" and arg == "" then
 				arg = stuckCar("flat")
+			end
+			-- QUESTS="museum=4,cove=2": Side Quests under way, standing at the Hub, for Goals' Quests
+			-- tab (MENU_LIST="goals:quests"; last in the list: the avatar stays, Lune can't take it away).
+			if process.env.QUESTS then
+				if name == "goals" and arg == "quests" then
+					player:SetAttribute("SideQuests", process.env.QUESTS)
+					local char = roblox.Instance.new("Model")
+					char.Name = player.Name
+					local hrp = roblox.Instance.new("Part")
+					hrp.Name = "HumanoidRootPart"
+					hrp.CFrame = roblox.CFrame.new(0, 5, 0)
+					hrp.Position = roblox.Vector3.new(0, 5, 0)
+					hrp.Parent = char
+					char.Parent = game.Workspace
+					player.Character = char
+				end
 			end
 			-- MYCARS_STATE=1: the car picker with the second car driven and the fourth left parked.
 			if name == "mycars" and process.env.MYCARS_STATE then
@@ -4622,14 +4595,10 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 	hud.openPanel("friends")
 	shot("panel-friends", nil)
 	hud.ctx.close()
-	-- The warp pad's picker (Popups/Warp), from the HUD's 🌀 WARP button: home, a surprise, the
+	-- The warp pad's picker (Popups/Warp), as a pad opens it: home, a surprise, the
 	-- towns here and friends' towns.
 	do
-		local warp = hud.gui:FindFirstChild("WarpButton", true)
-		if not warp then
-			bad += 1
-			print("WARP: no WARP button on the HUD")
-		else
+		do
 			-- (Any picker the button pass left behind goes first.)
 			for _, old in hud.gui:GetDescendants() do
 				pcall(function()
@@ -4638,7 +4607,7 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 					end
 				end)
 			end
-			signalFor(if warp:IsA("TextButton") then warp else warp:FindFirstChildWhichIsA("TextButton", true), "Activated"):Fire()
+			emu.require(client.Popups.Warp).open()
 			Emu.resumeWaits()
 			local picker = hud.gui:FindFirstChild("WarpPicker", true) or player.PlayerGui:FindFirstChild("WarpPicker", true)
 			local names = {}
@@ -4652,11 +4621,6 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 				print("WARP: the picker is missing towns")
 			else
 				print("warp: picker lists home, a surprise, Rosaville and friends")
-			end
-			-- (The HUD hides and shows the WARP button with Drive each frame; frames don't run here.)
-			local holder = hud.gui:FindFirstChild("Warp", true)
-			if holder then
-				holder.Visible = true
 			end
 			shot("panel-warp", nil)
 			if picker then
@@ -7459,9 +7423,9 @@ do
 	local function hudShows()
 		local out = {}
 		local root = hud.root
-		for _, name in { "Fuel", "MyCars", "Trophies", "SHOP", "CARS", "EDIT", "Race", "Dock", "Walk", "GoalTracker" } do
+		for _, name in { "Fuel", "SHOP", "CARS", "EDIT", "MAP", "SOCIAL", "Race", "Dock", "Walk", "GoalTracker" } do
 			local g = root:FindFirstChild(name, true)
-			-- (Shown only if it and every frame it sits in are: the trophy pill hides by its slot.)
+			-- (Shown only if it and every frame it sits in are.)
 			local shown = g ~= nil
 			local p = g
 			while shown and p and p ~= root do
@@ -8943,13 +8907,8 @@ do
 	end
 	-- A crate scene above may still hold the camera.
 	TownCamera.setPaused(false)
-	local camButton = find("FreeCamButton")
-	local face = camButton and camButton:FindFirstChild("Face")
-	if not face then
-		problem("no free camera button")
-	else
-		signalFor(face, "Activated"):Fire()
-	end
+	-- (Turned on from the Menu; its tile on the HUD turns it off.)
+	hud.ctx.freeCam(true)
 	if not TownCamera.isFree() then
 		problem("the free camera didn't come on")
 	end
@@ -9518,16 +9477,11 @@ do
 		if dock and dock.Visible then
 			problem("the screenshot buttons show without the free camera")
 		end
-		local freeB = find(root, function(d)
-			return d:IsA("GuiButton") and d.Parent and d.Parent.Name == "FreeCamButton"
-		end) or root:FindFirstChild("FreeCamButton", true)
 		local TownCameraM = emu.require(client.TownCamera)
 		-- (A crate scene above may still hold the camera.)
 		TownCameraM.setPaused(false)
-		if freeB then
-			signalFor(freeB, "Activated"):Fire()
-			Emu.resumeWaits()
-		end
+		hud.ctx.freeCam(true)
+		Emu.resumeWaits()
 		print(`shot mode: free camera {TownCameraM.isFree()}, level {towns:snapshot(1).save.level}`)
 		shot("tools-shotdock")
 		phone("tools-shotdock")
@@ -9565,10 +9519,8 @@ do
 				problem("Save said nothing or left the menus hidden")
 			end
 		end
-		if freeB then
-			signalFor(freeB, "Activated"):Fire()
-			Emu.resumeWaits()
-		end
+		hud.ctx.freeCam(true)
+		Emu.resumeWaits()
 		if dock and dock.Visible then
 			problem("the screenshot buttons stayed after the free camera went off")
 		end
