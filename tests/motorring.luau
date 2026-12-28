@@ -52,6 +52,20 @@ return function(test)
 		end
 	end)
 
+	test("motor ring: where the sun sends the car to the outer side, no bench is in its way", function()
+		for i, p in Ring.SUNS do
+			if p.from < 0 and p.to < 15 or p.from == -15 then
+				for s = p.s - p.half - 14, p.s + p.half + 14, 2 do
+					local a, l = Ring.at(s, 7)
+					for _, b in M.BENCHES do
+						local deep, wide = if b.da == 0 then b.l - l else b.a - a, if b.da == 0 then b.a - a else b.l - l
+						assert(math.abs(deep) > 1.4 + 4.5 or math.abs(wide) > 4.5 + 2, `sun {i}: a bench at {b.a}, {b.l}`)
+					end
+				end
+			end
+		end
+	end)
+
 	test("motor ring: every shutter has a plate each side, and a car can go round them all", function()
 		assert(#Ring.SHUTTERS == 4 and #Ring.PLATES == 8)
 		for _, p in Ring.PLATES do

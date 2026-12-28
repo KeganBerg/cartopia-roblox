@@ -27,15 +27,15 @@ local ClientNight = {}
 
 local player = Players.LocalPlayer
 local SOON = 45 -- seconds before dusk Marge asks everyone to leave
-local LAMPS = 0.5 -- how bright the museum's lamps stay at night
+local LAMPS = 0.4 -- how bright the museum's lamps stay at night
 local NEAR = 420 -- the shut doors and the car on plinth 17 are up this near
 
 local LOOK = {
 	ambient = Color3.fromHex("#a296d2"),
 	brightness = 0,
 	exposure = 0.05,
-	bloom = 0.45,
-	threshold = 1.2,
+	bloom = 0.25,
+	threshold = 1.6,
 	saturation = 0.08,
 	contrast = 0.1,
 	fog = Color3.fromHex("#1c1238"),
@@ -445,7 +445,7 @@ function ClientNight.start()
 					elseif result == "wrong" then
 						frozen = os.clock() + (tonumber(more) or Night.FREEZE)
 						SandKit.sfx("error")
-						SandKit.toast("Wrong car! They've all shut their eyes for a minute 😴")
+						SandKit.toast("Wrong car! They've all shut their eyes for a minute")
 						task.delay(tonumber(more) or Night.FREEZE, function()
 							if up then
 								MotorKit.say("duchess", "The fake has swapped places, darling. Your notebook has the new clues!", openBook)

@@ -171,7 +171,8 @@ MotorMuseum.MARGE = { a = -36, l = 80.6, y = 0.6 } -- (y: her step, over the flo
 MotorMuseum.CLOCK = { a = 0, y = 29.4, l = 105.2 } -- the clock over the front doors, seen from inside
 -- Where visitors stand and sit, a room at a time (client/InsidePeople's spots, a and b from the room's
 -- middle): by the plaques, at the ticket desk, on the benches.
-MotorMuseum.BENCHES = { { a = 143.2, l = -27, da = -1, dl = 0 }, { a = 143.2, l = 43, da = -1, dl = 0 }, { a = -143.2, l = 40, da = 1, dl = 0 }, { a = -42, l = -123, da = 0, dl = 1 }, { a = 42, l = -123, da = 0, dl = 1 } }
+-- (Each in a stretch where the Sunrise Run keeps to the inner side: shared/MotorRing.SUNS.)
+MotorMuseum.BENCHES = { { a = 143.2, l = -80, da = -1, dl = 0 }, { a = 143.2, l = 60, da = -1, dl = 0 }, { a = -143.2, l = 20, da = 1, dl = 0 }, { a = -28, l = -123, da = 0, dl = 1 }, { a = 28, l = -123, da = 0, dl = 1 } }
 MotorMuseum.BENCH_SEAT = 2.4 -- over the floor
 function MotorMuseum.visitors(): { { a: number, l: number, spots: { any } } }
 	local rooms = {

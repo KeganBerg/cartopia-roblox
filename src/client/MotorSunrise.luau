@@ -35,6 +35,8 @@ function Sunrise.begin(given: any)
 	api = given
 	set = MotorKit.build("SunriseRun", Pieces.suns())
 	check, sun, moving, started = 1, 0, false, os.clock()
+	-- (The tubs inside the front doors out of the way of the turn out, and of the camera behind it.)
+	MotorKit.hide("inside/doortub", true)
 	-- The checkpoints, each a green ring to drive over.
 	for i = 2, #Ring.CHECKS do
 		local out = {}
@@ -51,6 +53,7 @@ end
 function Sunrise.clear()
 	if set then
 		set.model:Destroy()
+		MotorKit.hide("inside/doortub", false)
 	end
 	set, marks = nil, {}
 	RaceLock.set("motorsunrise", nil)
@@ -113,7 +116,7 @@ function Sunrise.step(dt: number, p: Vector3)
 		end
 	else
 		sun = 0
-		MotorKit.word(if check == #Ring.CHECKS then "Out of the front doors!" elseif t < 6 then "One lap in the shade, then out of the doors" else `Checkpoint {check - 1} of {#Ring.CHECKS - 1}`, "#ffe2a8")
+		MotorKit.word(if check == #Ring.CHECKS then "Out of the front doors!" elseif t < 6 then "One lap, out of the sun" else `Checkpoint {check - 1} of {#Ring.CHECKS - 1}`, "#ffe2a8")
 	end
 end
 

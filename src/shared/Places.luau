@@ -194,7 +194,7 @@ Places.LIST = {
 	{ id = "hideout", name = "The Hideout", sub = "Plan a heist with your crew at the table", icon = "💰", x = hideX, z = hideZ, warp = true, pin = false },
 	-- The Velora Motor Museum on the old town's front street (shared/MotorMuseum): a banner as you walk
 	-- in, its own pin and a Warp row once Velora's found.
-	{ id = "motormuseum", name = MotorMuseum.NAME, sub = "Sixteen great cars. Free, open every day", icon = "🚘", x = motorX, z = motorZ, warp = true, pin = true },
+	{ id = "motormuseum", name = MotorMuseum.NAME, sub = "Sixteen great cars, and free to see", icon = "🚘", x = motorX, z = motorZ, warp = true, pin = true },
 	-- Seaport Fishing, on the harbour's west quay by the fish market (shared/Fishing): its own banner
 	-- as you walk up (ahead of the Seaport's), a Warp row once the Seaport's found, no pin.
 	{ id = "seaportfish", name = "Seaport Fishing", sub = "Cast off the quay by the fish market", icon = "🎣", x = Fishing.SEAPORT_SIGN.x, z = Fishing.SEAPORT_SIGN.z, warp = true, pin = false },

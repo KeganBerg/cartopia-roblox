@@ -92,7 +92,7 @@ local function light(m: Model)
 	end
 	-- (The light at the end of her torch, where it lands, and the patch of floor it lights.)
 	local from, to = part("TorchLight", Vector3.new(0.5, 0.5, 0.5), 0), part("TorchEnd", Vector3.new(0.5, 0.5, 0.5), 1)
-	local pool = part("TorchPool", Vector3.new(0.08, 26, 26), 0.72)
+	local pool = part("TorchPool", Vector3.new(0.08, 26, 26), 0.87)
 	from.Shape = Enum.PartType.Ball
 	pool.Shape = Enum.PartType.Cylinder
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
@@ -101,13 +101,13 @@ local function light(m: Model)
 	beam.Attachment0, beam.Attachment1 = a0, a1
 	beam.Width0, beam.Width1 = 0.6, 24
 	beam.FaceCamera = true
-	beam.LightEmission, beam.LightInfluence = 0.9, 0
+	beam.LightEmission, beam.LightInfluence = 0.5, 0
 	beam.Color = ColorSequence.new(Color3.fromHex(WARM))
-	beam.Transparency = NumberSequence.new(0.5, 0.9)
+	beam.Transparency = NumberSequence.new(0.6, 0.93)
 	beam.Parent = from
 	local spot = Instance.new("SpotLight")
 	spot.Color = Color3.fromHex(WARM)
-	spot.Range, spot.Brightness, spot.Angle = 60, 3, 46
+	spot.Range, spot.Brightness, spot.Angle = 60, 2, 46
 	spot.Face = Enum.NormalId.Front
 	spot.Parent = from
 	torch = { from = from, to = to, beam = beam, pool = pool, light = spot }
@@ -194,7 +194,7 @@ function Closing.step(dt: number, p: Vector3, night: boolean)
 	end
 	if hidden then
 		seen = 0
-		MotorKit.word(if place >= #Night.HIDES then "Listen... she's going home" elseif g.mood == "hm" then "Hm? What was that?" else "Go to the next ring when her light points away", if g.mood == "hm" then "#ff9a3d" else "#5ce39a")
+		MotorKit.word(if place >= #Night.HIDES then "Listen... she's going home" elseif g.mood == "hm" then "Hm? What was that?" else "Go when her light points away", if g.mood == "hm" then "#ff9a3d" else "#5ce39a")
 		if place >= #Night.HIDES and clock - since > 2.5 and clock - asked > 1.5 then
 			asked = clock
 			api.ask("closing")
