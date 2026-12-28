@@ -162,10 +162,10 @@ local function bar(parent: Instance, name: string, pos: UDim2, size: UDim2, shar
 	b:SetAttribute("Flat", true)
 	local s = math.clamp(share, 0, 1)
 	if s > 0 then
-		local f = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(s, 1), BackgroundColor3 = Ui.WHITE, Parent = b }, {
+		local f = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(s, 1), BackgroundColor3 = Ui.WHITE, Parent = b }, {
 			Ui.round(),
 			Ui.gradient(fill[1], fill[2]),
-		})
+		}), size.Y.Offset)
 		-- A soft shine along the top of the fill.
 		Ui.new("Frame", { Name = "Gloss", Position = UDim2.new(0, 6, 0, 3), Size = UDim2.new(1, -12, 0.32, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.65, Parent = f }, { Ui.round() })
 	end

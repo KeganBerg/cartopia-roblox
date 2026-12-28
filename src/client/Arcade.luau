@@ -219,7 +219,9 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	local boardGame = "chase"
 	local overlay, sheet, body = Ui.panel(ctx.gui, "🕹️ Arcade", { wide = true, onClose = ctx.close })
 	overlay.Name = "Arcade"
-	local _ = sheet
+	-- The sheet's own height limit: the games' page shrinks it to its cards (Ui.fitPanel).
+	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint")
+	local most = if limit then limit.MaxSize.Y else 720
 	local content: Instance? = nil
 	local draw: () -> ()
 
@@ -275,7 +277,8 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	end
 
 	-- The car row (arc-cars): the top 12 by PI, when there's more than one.
-	local function carRow(parent: Instance, y: number): number
+	-- right: how much of the row's right end the pills beside it take.
+	local function carRow(parent: Instance, y: number, right: number): number
 		local s = store.useGame.getState()
 		local cars = table.clone(s.cars or {})
 		if #cars < 2 then
@@ -289,7 +292,7 @@ function Arcade.open(ctx: any, arg: any?): Instance
 		local row = Ui.new("ScrollingFrame", {
 			Name = "Cars",
 			Position = UDim2.fromOffset(0, y),
-			Size = UDim2.new(1, 0, 0, size + 10),
+			Size = UDim2.new(1, -right, 0, size + 4),
 			CanvasSize = UDim2.fromOffset(math.min(12, #cars) * (size + 10), 0),
 			ScrollingDirection = Enum.ScrollingDirection.X,
 			ScrollBarThickness = 0,
@@ -316,7 +319,7 @@ function Arcade.open(ctx: any, arg: any?): Instance
 				draw()
 			end)
 		end
-		return y + size + 14
+		return y + size + 4
 	end
 
 	-- A game tile (arc-tile): its colours, art, name, tip, best and play button.
@@ -375,24 +378,30 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	end
 
 	local function gamesView(parent: Instance)
-		local y = carRow(parent, 0)
-		-- The weekly boards and any prizes waiting (arc-top-row).
-		local top = Ui.new("Frame", { Name = "TopRow", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, px(36)), BackgroundTransparency = 1, Parent = parent }, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		-- The weekly boards and any prizes waiting (arc-top-row), at the end of the cars' row and
+		-- level with the cars' middle. (A pill's face stands 3 above its shadow.)
+		local top = Ui.new("Frame", { Name = "TopRow", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), BackgroundTransparency = 1, Parent = parent }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
+		local right = 0
+		local function pill(...: any)
+			right += ((pillButton :: any)(top, ...).Parent :: Frame).Size.X.Offset + 8
+		end
 		if #prizes > 0 then
-			pillButton(top, `🎁 {#prizes} × Gold crate`, Color3.fromHex("#43a047"), Ui.WHITE, px(16), { Name = "Claim", LayoutOrder = 1 }, function()
+			pill(`🎁 {#prizes} × Gold crate`, Color3.fromHex("#43a047"), Ui.WHITE, px(16), { Name = "Claim", LayoutOrder = 1 }, function()
 				for _, p in prizes do
 					Arcade.call("claim", p.week, p.game)
 				end
 				ctx.open("crates")
 			end)
 		end
-		pillButton(top, "🏆 Weekly", GOLD, Color3.fromHex("#3e2723"), px(16), { Name = "Weekly", LayoutOrder = 2 }, function()
+		pill("🏆 Weekly", GOLD, Color3.fromHex("#3e2723"), px(16), { Name = "Weekly", LayoutOrder = 2 }, function()
 			view = "boards"
 			draw()
 		end)
-		y += px(46)
+		local y = math.max(px(36), carRow(parent, 0, right + 4))
+		top.Size = UDim2.fromOffset(right, y + 3)
+		y += 10
 		local W = bodyWidth()
 		local cols = if narrow then 2 else 3
 		local gap = 10
@@ -535,6 +544,7 @@ function Arcade.open(ctx: any, arg: any?): Instance
 		content = scroll
 		local h = if view == "lots" then lotsView(scroll) elseif view == "boards" then boardsView(scroll) else gamesView(scroll)
 		scroll.CanvasSize = UDim2.fromOffset(0, h + 10)
+		Ui.fitPanel(sheet, if view == "games" then h + 10 else most, most)
 	end
 
 	refreshState()

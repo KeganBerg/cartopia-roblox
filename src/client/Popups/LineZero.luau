@@ -999,7 +999,7 @@ function Cases.trackCard(ctx: any, preset: { boolean }?, still: number?)
 		Ui.new("Frame", { Name = `Lamp{i}`, Position = UDim2.fromOffset(24 + (i - 1) * 34, 22), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Color3.fromHex(if i < n then "#37d67a" elseif i == n then "#ffd36b" else "#9aa3a0"), Parent = c.face }, { Ui.round(), Ui.stroke(3, INK) })
 	end
 	local BW, BH = W - 48, 290
-	local frame = Ui.new("Frame", { Name = "Board", Position = UDim2.fromOffset(24, 68), Size = UDim2.fromOffset(BW, BH), BackgroundColor3 = Color3.fromHex("#16241c"), Parent = c.face }, { Ui.corner(8), Ui.stroke(6, Color3.fromHex("#7a5230")) })
+	local frame = Ui.new("Frame", { Name = "Board", Position = UDim2.fromOffset(24, 68), Size = UDim2.fromOffset(BW, BH), BackgroundColor3 = Color3.fromHex("#16241c"), Parent = c.face }, { Ui.corner(2), Ui.stroke(6, Color3.fromHex("#7a5230")) })
 	local art = Art.track(frame, BW, BH, t)
 
 	local pulled: { boolean } = table.clone(preset or table.create(t.levers, false))
@@ -1411,8 +1411,8 @@ function Cases.newClue(root: Instance, ctx: any, k: number): Frame
 		Art.photo(inner, k, ph + 4, ph - 10)
 	end
 	local x = ph + 40
-	Ui.text({ Text = if opening then "STATION 13" else "NEW CLUE", TextSize = 26, TextColor3 = Color3.fromHex("#ffe36b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 120, 0, 32), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
-	local name = Ui.text({ Text = if opening then "Is now open!" else LineZero.CLUES[k].name, TextSize = 21, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 48), Size = UDim2.new(1, -x - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
+	Ui.text({ Text = if opening then "STATION 13" else "NEW CLUE", TextSize = 26, TextColor3 = Color3.fromHex("#ffe36b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 126, 0, 32), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
+	local name = Ui.text({ Text = if opening then "Is now open!" else LineZero.CLUES[k].name, TextSize = 21, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 48), Size = UDim2.new(1, -x - 126, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 6, Parent = name })
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
 		closeCard()

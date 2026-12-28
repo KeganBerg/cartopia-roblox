@@ -123,7 +123,7 @@ function PrisonCards.letters(ctx: any, word: string, ask: ((string, string?) -> 
 	local got = typed or ""
 	local waiting = false
 	local line: any
-	local slots = Ui.new("Frame", { Name = "Slots", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 54), Parent = face })
+	local slots = Ui.new("Frame", { Name = "Slots", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 54), Parent = face })
 	local function draw()
 		slots:ClearAllChildren()
 		-- (Over the grid's own columns.)

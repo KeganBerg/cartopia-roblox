@@ -30,7 +30,8 @@ end
 
 function Gifts.open(ctx: any): Instance
 	local overlay, sheet, body = Ui.panel(ctx.gui, "Friends helped you!", { width = 560, height = 720, onClose = ctx.close })
-	local list = Ui.scroller({ Name = "List", Size = UDim2.new(1, 0, 1, -64), Parent = body })
+	-- (Clear space between the last card in sight and COLLECT.)
+	local list = Ui.scroller({ Name = "List", Size = UDim2.new(1, 0, 1, -72), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
 	local foot = Ui.new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1, Parent = body })
@@ -93,7 +94,7 @@ function Gifts.open(ctx: any): Instance
 			end
 		end
 		-- The card is as tall as what's in it: the list's padding, each part and the foot.
-		local tall = 12 + 64 - 8
+		local tall = 12 + 72 - 8
 		if #notes == 0 and #cards == 0 then
 			tall += 90 + 8
 		end

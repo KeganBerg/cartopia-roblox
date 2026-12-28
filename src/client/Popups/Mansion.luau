@@ -298,8 +298,8 @@ function Popup.seatingCard(ctx: any, remote: RemoteEvent?, preset: { [string]: s
 		local l = label(b)
 		l.TextWrapped = true
 		l.TextScaled = true
-		Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = l })
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = l })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 11, Parent = l })
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 13), PaddingRight = UDim.new(0, 13), Parent = l })
 		buttons[s] = b
 	end
 	c.on(function(action, _a, result)

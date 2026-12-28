@@ -117,10 +117,10 @@ local function bar(parent: Instance, props: { [string]: any }, pct: number, labe
 	for k, v in props do
 		(b :: any)[k] = v
 	end
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Visible = pct > 0, ZIndex = 3, Parent = b }, {
+	Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Visible = pct > 0, ZIndex = 3, Parent = b }, {
 		Ui.round(),
 		Ui.gradient(fill[1], fill[2]),
-	})
+	}), b.Size.Y.Offset)
 	Ui.text({ Name = "Count", Text = label, TextSize = textSize, Size = UDim2.fromScale(1, 1), ZIndex = 4, Stroke = 2, StrokeColor = Color3.fromHex("#29414f"), Parent = b })
 	return b
 end

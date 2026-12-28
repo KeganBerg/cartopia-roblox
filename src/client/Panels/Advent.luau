@@ -93,10 +93,10 @@ function Advent.open(ctx: any): Instance
 		Ui.stroke(2, Color3.fromHex("#3d040b")),
 	})
 	barBox.ClipsDescendants = true
-	local barFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 3, Parent = barBox }, {
+	local barFill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 3, Parent = barBox }, {
 		Ui.corner(10),
 		Ui.gradient("#8ef05c", "#2fae35"),
-	})
+	}), 20)
 	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 16, Shadow = 1.5, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = barBox })
 	-- The countdown pill.
 	local clockPill = Ui.new("Frame", { Name = "Next", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.new(0.42, -12, 0, 52), BackgroundColor3 = Color3.fromHex("#fff4d6"), ZIndex = 3, Parent = topFace }, {

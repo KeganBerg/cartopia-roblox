@@ -107,10 +107,10 @@ function FindsPanel.open(def: Def, ctx: any): Instance
 		Ui.stroke(3, Ui.LINE),
 	})
 	barBox.ClipsDescendants = true
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(n / total, if n > 0 then 0.04 else 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = barBox }, {
+	Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(n / total, if n > 0 then 0.04 else 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = barBox }, {
 		Ui.round(),
 		Ui.gradient(def.bar[1], def.bar[2]),
-	})
+	}), 22)
 	local row = Ui.new("Frame", { Name = "Prizes", Position = UDim2.fromOffset(12, 88), Size = UDim2.new(1, -24, 0, 116), BackgroundTransparency = 1, Parent = top }, {
 		Ui.new("UIGridLayout", {
 			CellSize = UDim2.new(if set.PRIZE.title then 0.25 else 1 / 3, -8, 1, 0),
