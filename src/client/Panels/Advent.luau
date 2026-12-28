@@ -186,14 +186,13 @@ function Advent.open(ctx: any): Instance
 
 		local canOpen = state == "open" or state == "catchup"
 		if canOpen then
-			-- Today's door: a glow behind it, a wiggle and a shine until it's opened.
+			-- Today's door: a glow behind it, a wiggle and a shine until it's opened. (No pulse in
+			-- size: its number jumped between pixel sizes, see Ui.shine.)
 			local glow = Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.new(1, 10, 1, 6), BackgroundColor3 = Color3.fromHex("#ffd23f"), BackgroundTransparency = 0.5, ZIndex = -12, Parent = cell }, { Ui.corner(20) })
 			Ui.shine(face, 2)
-			local s = Motion.scaleOf(face)
 			Motion.loop(face, function(t: number)
 				local k = t % 2.2
 				face.Rotation = if k < 0.5 then 6 * math.sin(k * 25) * (1 - k / 0.5) else 0
-				s.Scale = 1 + 0.035 * math.sin(t * 4)
 				glow.BackgroundTransparency = 0.45 + 0.25 * math.sin(t * 3)
 				pic.Rotation = 8 * math.sin(t * 3.2)
 			end)
