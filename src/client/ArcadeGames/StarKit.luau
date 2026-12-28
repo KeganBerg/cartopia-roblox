@@ -9,6 +9,7 @@
 -- the hub's ctx.origin.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SignText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignText")) :: any
 
 local ModelShelf = require(script.Parent.Parent.ModelShelf)
 local Ui = require(script.Parent.Parent.Ui)
@@ -65,6 +66,7 @@ function Kit.sign(p: BasePart, text: string, fg: string, bg: string)
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
 	pad.Parent = label
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = p
 end

@@ -705,6 +705,8 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		t.TextStrokeColor3 = NAVY
 		t.TextStrokeTransparency = 0
 		t.TextXAlignment = align or Enum.TextXAlignment.Center
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t)
 		t.Parent = into
 		return t
 	end

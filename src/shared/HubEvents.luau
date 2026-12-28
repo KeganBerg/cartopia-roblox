@@ -478,6 +478,8 @@ local function words(p: BasePart, text: string, color: string, pps: number?): Te
 	t.TextColor3 = Color3.fromHex(color)
 	t.TextStrokeColor3 = Color3.fromHex(INK)
 	t.TextStrokeTransparency = 0
+	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(t, "LuckiestGuy")
 	t.Parent = g
 	return t
 end
@@ -754,6 +756,8 @@ function HubEvents.buildGate(parent: Instance, roadTop: number): Model
 		t.TextColor3 = Color3.fromHex(color)
 		t.TextStrokeColor3 = Color3.fromHex(INK)
 		t.TextStrokeTransparency = 0
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = sign
 		return t
 	end

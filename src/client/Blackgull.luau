@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Gull = require(Shared:WaitForChild("Blackgull")) :: any
 local Prison = require(Shared:WaitForChild("Prison")) :: any
 local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: any
@@ -234,7 +235,7 @@ local function buildClocks(Places: any, parent: Instance)
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.fromScale(0.5, 0.52)
+		label.Position = UDim2.fromScale(0.5, 0.5)
 		label.Size = UDim2.fromScale(0.92, 0.8)
 		label.TextScaled = true
 		label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
@@ -244,6 +245,7 @@ local function buildClocks(Places: any, parent: Instance)
 		stroke.Thickness = 4
 		stroke.Color = Color3.fromHex("#0a1218")
 		stroke.Parent = label
+		SignText.mark(label)
 		label.Parent = gui
 		gui.Parent = board
 		table.insert(clocks, { hand = hand, at = at, label = label, stroke = stroke })

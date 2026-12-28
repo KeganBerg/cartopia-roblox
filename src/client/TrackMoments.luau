@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local HC = require(Shared:WaitForChild("HubCircuit")) :: any
 local R = require(Shared:WaitForChild("Raceway")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
@@ -481,7 +482,7 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 		l.Name = "Words"
 		l.BackgroundTransparency = 1
 		l.AnchorPoint = Vector2.new(0.5, 0.5)
-		l.Position = UDim2.fromScale(0.5, 0.54)
+		l.Position = UDim2.fromScale(0.5, 0.5)
 		l.Size = UDim2.fromScale(0.88, 0.72)
 		l.Text = "FINAL LAP"
 		l.FontFace = LUCKY
@@ -489,6 +490,7 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 		l.TextColor3 = Color3.new(1, 1, 1)
 		l.TextStrokeColor3 = Color3.fromHex("#4a0610")
 		l.TextStrokeTransparency = 0
+		SignText.mark(l)
 		l.Parent = g
 		ghostly(m)
 		FadeIn.show(m)

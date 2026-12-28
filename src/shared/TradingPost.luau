@@ -83,6 +83,8 @@ local function sign(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 		t.TextColor3 = l.color
 		t.TextStrokeColor3 = INK
 		t.TextStrokeTransparency = 0
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 	end
 	return board

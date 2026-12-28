@@ -208,6 +208,8 @@ local function label(parent: Instance, text: string, pos: UDim2, size: UDim2, co
 	l.TextStrokeColor3 = INK
 	l.TextStrokeTransparency = 0
 	l.TextXAlignment = align or Enum.TextXAlignment.Center
+	local SignText = require(Shared:WaitForChild("SignText")) :: any
+	SignText.mark(l, "LuckiestGuy")
 	l.Parent = parent
 	return l
 end

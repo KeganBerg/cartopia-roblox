@@ -11,6 +11,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
@@ -124,6 +125,7 @@ local function words(p: BasePart, face: Enum.NormalId, text: string, size: numbe
 	s.Thickness = 5
 	s.Color = INK
 	s.Parent = l
+	SignText.mark(l)
 	l.Parent = g
 	g.Parent = p
 end

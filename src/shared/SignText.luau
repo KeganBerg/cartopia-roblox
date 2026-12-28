@@ -123,10 +123,25 @@ function SignText.pad(label: TextLabel, w: number, h: number, pad: number?, stro
 	p.Parent = label
 end
 
+-- Clear room at both ends of a label that fills its face, when it has no padding of its own: a long
+-- name ran right to the board's two sides (the towns' FREE PLOT). Above and below, TextScaled's
+-- line already leaves room round the capitals once they're centred.
+function SignText.sides(label: TextLabel)
+	if label:FindFirstChildOfClass("UIPadding") then
+		return
+	end
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft, p.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+	p.Parent = label
+end
+
 -- How many lines TextScaled laid a label's words on (wrapped, or broken with "\n"), from its
 -- TextBounds: for n lines each line is TextBounds.Y / n high, which fixes the size; the words laid
 -- out at that size no wider than TextBounds.X come out TextBounds.Y high only for the right n.
 local function lineCount(label: TextLabel, font: string, bounds: Vector2): number
+	if not string.find(label.Text, "%s") then
+		return 1 -- (one word never wraps)
+	end
 	local ok, n = pcall(function()
 		local enum = (Enum.Font :: any)[font]
 		local TextService = game:GetService("TextService")
@@ -148,15 +163,24 @@ local function lineCount(label: TextLabel, font: string, bounds: Vector2): numbe
 	return if ok and type(n) == "number" then n else 1
 end
 
+-- Where a label was put before SignText.centre moved it (an attribute, so a copy of a label that was
+-- already moved starts from the same place).
+local BASE = "SignBase"
+
 -- Keeps a centred sign label's capitals in its middle: moves it by the font's shift times the
--- height of one of its lines (TextScaled's choice), again whenever that changes.
+-- height of one of its lines (TextScaled's choice), again whenever that changes. A label with a
+-- background of its own (a painted board) stays put and its words move inside it, by its padding:
+-- moving the whole label left a bare strip of the part behind it along the top. (Give such a label
+-- some padding, top and bottom alike.)
 function SignText.centre(label: TextLabel, font: any?)
 	local key = SignText.key(font or label.FontFace)
 	local k = SignText.shift(key)
 	if math.abs(k) < 0.005 then
 		return
 	end
-	local base = label.Position
+	if label:GetAttribute(BASE) == nil then
+		label:SetAttribute(BASE, label.Position)
+	end
 	local function place()
 		local ok, bounds = pcall(function()
 			return label.TextBounds
@@ -164,17 +188,44 @@ function SignText.centre(label: TextLabel, font: any?)
 		if not ok or typeof(bounds) ~= "Vector2" or bounds.Y <= 0 then
 			return
 		end
-		local line = bounds.Y / lineCount(label, key, bounds)
-		label.Position = base + UDim2.fromOffset(0, math.floor(k * line + 0.5))
+		local d = math.floor(k * bounds.Y / lineCount(label, key, bounds) + 0.5)
+		if label.BackgroundTransparency < 1 then
+			local pad = label:FindFirstChildOfClass("UIPadding")
+			if not pad then
+				pad = Instance.new("UIPadding")
+				pad.Parent = label
+			end
+			local p = pad :: UIPadding
+			local top, bottom = p:GetAttribute("Top"), p:GetAttribute("Bottom")
+			if typeof(top) ~= "UDim" or typeof(bottom) ~= "UDim" then
+				top, bottom = p.PaddingTop, p.PaddingBottom
+				p:SetAttribute("Top", top)
+				p:SetAttribute("Bottom", bottom)
+			end
+			p.PaddingTop = (top :: UDim) + UDim.new(0, d)
+			p.PaddingBottom = (bottom :: UDim) - UDim.new(0, d)
+			return
+		end
+		-- (Down the words' own way, for a label that's turned.)
+		local a = math.rad(label.Rotation)
+		label.Position = (label:GetAttribute(BASE) :: any) + UDim2.fromOffset(math.floor(-math.sin(a) * d + 0.5), math.floor(math.cos(a) * d + 0.5))
 	end
 	place()
 	pcall(function()
 		label:GetPropertyChangedSignal("TextBounds"):Connect(place)
+		label:GetAttributeChangedSignal(BASE):Connect(place)
 	end)
 end
 
--- For signs a server script builds (where no text is laid out): tags the label so every player's
--- client centres it (SignText.watch, started by client/init).
+-- Moves a centred label somewhere else (setting its Position outright would lose the shift).
+function SignText.move(label: TextLabel, to: UDim2)
+	label.Position = to
+	label:SetAttribute(BASE, to)
+end
+
+-- For signs a server script builds (where no text is laid out), or a model that's copied: tags the
+-- label so every player's client centres it (SignText.watch, started by client/init). Copies carry
+-- the tag, so each is centred too.
 SignText.TAG = "SignText"
 function SignText.mark(label: TextLabel, font: any?)
 	if font then
@@ -185,9 +236,10 @@ end
 
 function SignText.watch()
 	local CollectionService = game:GetService("CollectionService")
+	local done: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	local function centre(label: Instance)
-		if label:IsA("TextLabel") and not label:GetAttribute("SignCentred") then
-			label:SetAttribute("SignCentred", true)
+		if label:IsA("TextLabel") and not done[label] then
+			done[label] = true
 			SignText.centre(label, label:GetAttribute("SignFont") :: any)
 		end
 	end

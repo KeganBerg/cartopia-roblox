@@ -250,6 +250,8 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		t.TextColor3 = color
 		t.TextStrokeColor3 = Color3.fromHex("#0b1430")
 		t.TextStrokeTransparency = 0.2
+		local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = gui
 		return s
 	end
