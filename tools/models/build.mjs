@@ -23,6 +23,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
+import { parkCars } from './parked.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -755,8 +756,9 @@ export function convert(data) {
       // (Textures a flat colour loses: a finish banner's squares, a helipad's H.)
       const drawnWith = (tex) => model.pieces.flatMap((piece, i) => (piece.look.tex === tex ? partsOf[i].map((k) => parts[k - 1]) : []))
       const chequered = drawnWith('checkerTex'), pads = drawnWith('helipadTex')
+      const vehicles = new Set(model.pieces.flatMap((piece, i) => (piece.vehicle ? partsOf[i].map((k) => parts[k - 1]) : [])))
       if (model.block) widenSigns(parts, looks)
-      const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true), model.id.startsWith('carwash') ? 3 : 0, chequered)
+      const r = polishBuilding(parts, model.lot?.map((x) => x * SCALE), looks, lookId(WINDOW_FRAME, false, true), lookId(WINDOW_GLASS, false, true), model.id.startsWith('carwash') ? 3 : 0, chequered, vehicles)
       if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
       const worded = (text) => parts.filter((p) => p[0] === 'b' && looks[p[11] - 1].text?.text === text)
       const pumps = worded('8.88')
@@ -1552,6 +1554,7 @@ export function loadModels(file) {
   addMotor(data)
   addNuggets(data)
   addAvatars(data)
+  parkCars(data, trianglesOf, mul)
   return data
 }
 

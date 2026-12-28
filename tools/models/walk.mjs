@@ -91,7 +91,7 @@ function lotOf(parts) {
 // The union of several extents.
 const union = (list) => list[0].map((_, k) => [Math.min(...list.map((e) => e[k][0])), Math.max(...list.map((e) => e[k][1]))])
 
-function moveProps(parts, walls, size) {
+function moveProps(parts, walls, size, fixed) {
   // On its own tiles, or failing that the ground its pieces cover.
   const lot = size ? [[-size[0] / 2, size[0] / 2], [-size[1] / 2, size[1] / 2]] : lotOf(parts)
   const world = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
@@ -99,7 +99,7 @@ function moveProps(parts, walls, size) {
   // Props, with the ones stacked on the same spot (a pile of tyres) moving together.
   const stacks = new Map()
   for (const p of parts) {
-    if (isWall.has(p) || Math.max(p[8], p[9], p[10]) > PROP) continue
+    if (isWall.has(p) || fixed.has(p) || Math.max(p[8], p[9], p[10]) > PROP) continue
     const k = `${Math.round(p[1] * 10)},${Math.round(p[3] * 10)}`
     if (!stacks.has(k)) stacks.set(k, [])
     stacks.get(k).push(p)
@@ -437,11 +437,12 @@ export function frameSign(parts, s, look) {
 }
 
 // lot: the building's footprint in studs, [width, depth], round the origin (when the export gave it).
-export function polishBuilding(parts, lot, looks, frameLook, glassLook, curved, panels) {
+// (fixed: parts that stay where they are, one car in several pieces.)
+export function polishBuilding(parts, lot, looks, frameLook, glassLook, curved, panels, fixed = new Set()) {
   liftSheets(parts, looks)
   const walls = wallsOf(parts, looks)
   if (!walls.length) return { moved: 0, windows: 0, settled: settleFaces(parts, looks), signs: clearSigns(parts, looks, curved, panels) }
-  const moved = moveProps(parts, walls, lot)
+  const moved = moveProps(parts, walls, lot, fixed)
   const windows = addWindows(parts, walls, frameLook, glassLook)
   return { moved, windows, settled: settleFaces(parts, looks), signs: clearSigns(parts, looks, curved, panels) }
 }
@@ -478,6 +479,17 @@ export function mendBuilding(model, parts, looks, look) {
       parts.push(name)
     }
   }
+  // The parking floors' cars (nosing out, parked.mjs) hung on the wall in front: a deck under their
+  // wheels, with a kerb.
+  if (id === 'market') {
+    const [wide, tall, deep] = model.block ? model.block.split('x').map(Number) : [1, 1, 1]
+    const w = 36.2 * wide, front = 6.6 * deep
+    for (const p of parts.filter((q) => sized(q, w, 3.6 * tall, 0.2 * deep) && lookOf(q).color === '#424242')) {
+      const y = p[2] - 0.6 * tall - 0.2
+      parts.push(['b', 0, y, front + 2, 0, 0, 0, 1, w, 0.3, 4, look('#9e9e9e')])
+      parts.push(['b', 0, y + 0.35, front + 3.9, 0, 0, 0, 1, w, 0.4, 0.2, look('#fafafa')])
+    }
+  }
   if (model.block) return
   // The flagpole stood in front of the end of POLICE HQ: out past it, its flag flying back over.
   if (id === 'police' && parts.some((p) => reads(p, 'POLICE HQ'))) {
@@ -491,13 +503,6 @@ export function mendBuilding(model, parts, looks, look) {
   // the roof's other end instead.
   if (id === 'villa' && parts.some((p) => sized(p, 6.6, 0.6, 6.6) && near(p[1], -14.5))) {
     for (const p of parts) if (near(p[1], -12) && near(p[3], -15.5) && p[8] <= 3.05) p[1] = -1
-  }
-  // The parking floors' cars hung on the wall in front: a deck under their wheels, with a kerb.
-  if (id === 'market') {
-    for (const p of parts.filter((q) => sized(q, 36.2, 3.6, 0.2) && lookOf(q).color === '#424242')) {
-      parts.push(['b', 0, p[2] - 0.8, 7.55, 0, 0, 0, 1, 36.2, 0.3, 1.9, look('#9e9e9e')])
-      parts.push(['b', 0, p[2] - 0.45, 8.4, 0, 0, 0, 1, 36.2, 0.4, 0.2, look('#fafafa')])
-    }
   }
   if (id === 'dogpark') {
     for (const p of parts) {
