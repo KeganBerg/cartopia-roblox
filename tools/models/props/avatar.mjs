@@ -62,6 +62,12 @@ function hipsField(woman) {
 }
 // One arm, shoulder to wrist: the shoulder slopes into the chest's instead of standing up from it.
 const arm = () => inter(0.002, union(0.012, S([0, -0.013, 0], 0.0255), C([0, -0.02, 0], [0, -0.1, 0], 0.0245, 0.0212), C([0, -0.1, 0], [0, -0.187, 0.002], 0.0212, 0.0178)), above(-0.19))
+// The same arm in two pieces, for one that bends: they meet in a ball at the elbow, ELBOW under the
+// shoulder (client/TownLife's), so there's no gap on the outside of the bend. Both keep the
+// shoulder as their joint: straight, they lie exactly where the whole arm does.
+export const ELBOW = 0.1
+const upperArm = () => union(0.012, S([0, -0.013, 0], 0.0255), C([0, -0.02, 0], [0, -ELBOW, 0], 0.0245, 0.0212))
+const forearm = () => inter(0.002, C([0, -ELBOW, 0], [0, -0.187, 0.002], 0.0212, 0.0178), above(-0.19))
 function handField() {
   // A mitten hand: palm and fingers slightly curled, a thumb forward.
   const palm = E([0, -0.207, 0.002], [0.0175, 0.0175, 0.0142])
@@ -340,6 +346,8 @@ const PIECES = {
   hHips: { f: hipsField(false), lo: [-0.1, -0.04, -0.08], hi: [0.1, 0.11, 0.07], step: 0.0028, tris: 260, err: 0.0008 },
   hHipsF: { f: hipsField(true), lo: [-0.1, -0.04, -0.08], hi: [0.1, 0.11, 0.07], step: 0.0028, tris: 260, err: 0.0008 },
   hArm: { f: arm(), lo: [-0.045, -0.22, -0.045], hi: [0.045, 0.045, 0.045], step: 0.002, tris: 300, err: 0.0007 },
+  hUpperArm: { f: upperArm(), lo: [-0.045, -0.14, -0.045], hi: [0.045, 0.045, 0.045], step: 0.002, tris: 190, err: 0.0007 },
+  hForearm: { f: forearm(), lo: [-0.045, -0.22, -0.045], hi: [0.045, -0.06, 0.045], step: 0.002, tris: 170, err: 0.0007 },
   hHand: { f: handField(), lo: [-0.04, -0.26, -0.03], hi: [0.04, -0.16, 0.04], step: 0.0018, tris: 220 },
   hThigh: { f: thigh(), lo: [-0.06, -0.2, -0.06], hi: [0.06, 0.06, 0.06], step: 0.0024, tris: 260, err: 0.001 },
   hShin: { f: shin(), lo: [-0.045, -0.17, -0.05], hi: [0.045, 0.04, 0.045], step: 0.0025, tris: 170 },

@@ -42,6 +42,7 @@ local AnimalMeshes = require(script.Parent.AnimalMeshes)
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDetail = require(script.Parent.CarDetail) :: any
 local TownLife = require(script.Parent.TownLife) :: any
+local PeopleMotion = require(script.Parent.PeopleMotion) :: any
 local Detail = require(script.Parent.Detail) :: any
 
 local IslandLife = {}
@@ -255,15 +256,9 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 	local base: CFrame
 	local pose: any
 	if doing == "walk" then
-		f.stride += o.speed * dt / K * 14
-		local swing = math.sin(f.stride) * 0.55
-		local legs, arms = {}, {}
-		for i, sd in { -1, 1 } do
-			legs[i] = { swing * sd, math.max(0, math.cos(f.stride) * sd) * 0.55 }
-			arms[i] = CFrame.Angles(-swing * sd * 0.8, 0, 0) * CFrame.Angles(0, 0, sd * 0.1)
-		end
+		f.stride += PeopleMotion.steps(f.fig, "walk", o.speed * dt)
 		base = CFrame.new(at) * CFrame.Angles(0, heading, 0)
-		pose = { hip = LEG + math.abs(math.cos(f.stride)) * 0.025, lean = 0.05, twist = swing * 0.12, nod = -0.03, look = -swing * 0.1, legs = legs, arms = arms }
+		pose = PeopleMotion.pose(f.fig, "walk", k, f.stride)
 	elseif doing == "stand" then
 		-- Holding the rod out, now and then giving it a twitch, looking out at the bobber.
 		local twitch = math.max(0, math.sin(k * 0.7)) ^ 12 * 0.25

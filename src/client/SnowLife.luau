@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Folk = require(Shared:WaitForChild("SnowFolk")) :: any
 local SnowPlaces = require(Shared:WaitForChild("SnowPlaces")) :: any
 local TownLife = require(script.Parent.TownLife) :: any
+local PeopleMotion = require(script.Parent.PeopleMotion) :: any
 local Detail = require(script.Parent.Detail) :: any
 
 local SnowLife = {}
@@ -243,16 +244,11 @@ local function draw(f: Person, t: number, dt: number, eye: Vector3, list: { Base
 	local base = CFrame.new(at) * CFrame.Angles(0, yaw, 0)
 	local pose: any
 	if o.kind == "walk" then
-		f.stride += math.abs(o.speed) * dt / K * 14
-		local swing = math.sin(f.stride) * 0.5
-		local legs, arms = {}, {}
-		for i, sd in { -1, 1 } do
-			legs[i] = { swing * sd, math.max(0, math.cos(f.stride) * sd) * 0.55 }
-			arms[i] = CFrame.Angles(-swing * sd * 0.75, 0, 0) * CFrame.Angles(0, 0, sd * 0.1)
-		end
+		f.stride += PeopleMotion.steps(f.fig, "walk", math.abs(o.speed) * dt)
 		-- (Couples turn to each other now and then.)
 		local toward = if math.abs(o.side) > 1 and math.abs(o.side) < 2 then math.max(0, math.sin(k * 0.35)) ^ 4 * 0.7 * math.sign(o.side) else 0
-		pose = { hip = LEG + math.abs(math.cos(f.stride)) * 0.02, lean = 0.05, twist = swing * 0.1, nod = -0.03, look = toward - swing * 0.08, legs = legs, arms = arms }
+		pose = PeopleMotion.pose(f.fig, "walk", k, f.stride)
+		pose.look += toward
 	elseif o.kind == "skate" then
 		-- Long easy glides: one leg pushes out behind while the other carries, swaying over it.
 		f.stride += dt * (1.4 + math.abs(o.speed) * 0.12)

@@ -8,6 +8,7 @@ local files = {
 	"./pictureids",
 	"./onequeue",
 	"./avatars",
+	"./peoplemoves",
 	"./maphints",
 	"./worldroute",
 	"./racecourse",
