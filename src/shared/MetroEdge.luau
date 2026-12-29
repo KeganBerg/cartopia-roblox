@@ -59,6 +59,7 @@ MetroEdge.STREET_HALF = 11 -- its asphalt each side of the middle
 MetroEdge.WALK = 16 -- its sidewalks reach this far from the middle
 MetroEdge.GAP = 130 -- in front, no houses this far each side of the highway (its slip roads)
 MetroEdge.WALL = 245 -- the invisible wall round the suburbs, out from the city's ground
+MetroEdge.HIGHWAY_KERB = 34 -- the suburb street's outer kerb and sidewalk end this far from the highway's middle
 MetroEdge.FRONTAGE = 54 -- the roadside stop's frontage roads' middles, out from the highway's
 MetroEdge.ROADSIDE_U = 215 -- the roadside stop reaches this far each side of the highway's middle
 MetroEdge.EDGE_Y = -3 -- the ground at the world's edge (shared/Landscape's EDGE_Y)
@@ -916,7 +917,7 @@ end
 
 -- On one of the street's straight sides (not round a corner, nor past the solid front) at (u, v)?
 function MetroEdge.straight(u: number, v: number): boolean
-	return (u > U0 and u < U1 and not (v < V0 and math.abs(u) < MetroEdge.SOLID_U + 6)) or (v > V0 and v < V1)
+	return (u > U0 and u < U1 and not (v < V0 and math.abs(u) < MetroEdge.FRONTAGE + MetroEdge.WALK + 12)) or (v > V0 and v < V1)
 end
 
 -- Which back corner of a home's yard a tree stands in: -1 its left, 1 its right, 0 none.
@@ -962,7 +963,9 @@ function MetroEdge.props(): { { [string]: any } }
 				-- (Facing the street: away from the city.)
 				local wx, wz = dirWorld(-sd[6], -sd[7])
 				add("prop:lamp", u, v, math.atan2(wx, wz), si * 1000 + t, 1, 400)
-				out[#out].y += CURB
+				if MetroEdge.straight(u, v) then
+					out[#out].y += CURB
+				end
 				table.insert(lamps, { u, v })
 			end
 			t += 110
@@ -1048,10 +1051,18 @@ function MetroEdge.props(): { { [string]: any } }
 			add(if hash(i, k, 477) < 0.3 then "pine@1" else "tree@1", t[1], t[2], hash(i, k, 478) * 2 * math.pi, 9000 + i * 10 + k, 1.2 + 0.4 * hash(i, k, 479), 700)
 		end
 	end
+	-- Trees outside each bend of the street, between it and the end fence.
+	for ci, c in { { U1, V0, -math.pi / 2 }, { U1, V1, 0 }, { U0, V1, math.pi / 2 }, { U0, V0, math.pi } } do
+		for k = 1, 9 do
+			local a = c[3] + (k - 0.5 + 0.5 * (hash(ci, k, 481) - 0.5)) / 9 * math.pi / 2
+			local d = S + MetroEdge.WALK + (if k % 2 == 0 then 42 else 16) + 6 * hash(ci, k, 482)
+			add(if hash(ci, k, 483) < 0.4 then "pine@1" else "tree@1", c[1] + d * math.cos(a), c[2] + d * math.sin(a), hash(ci, k, 484) * 2 * math.pi, 9500 + ci * 10 + k, 1.2 + 0.5 * hash(ci, k, 485), 700)
+		end
+	end
 	-- The corner parks' models, benches and trees.
 	for _, park in MetroEdge.parks() do
 		for _, it in park.items do
-			table.insert(out, { name = it.name, x = it.x, y = it.y, z = it.z, yaw = it.yaw, seed = it.seed, scale = it.scale, reach = it.reach, box = it.box })
+			table.insert(out, { name = it.name, x = it.x, y = it.y, z = it.z, yaw = it.yaw, seed = it.seed, scale = it.scale, reach = it.reach, box = it.box, paint = it.paint })
 		end
 	end
 	return out
@@ -1124,6 +1135,8 @@ function MetroEdge.parks(): { Park }
 		end
 		for k, ab in { { 30, 104 }, { 104, 30 }, { 12, 50 }, { 50, 12 } } do
 			add("bush@1", ab[1], ab[2], su, sv, pi * 100 + 35 + k, 0.8 + 0.3 * hash(pi, k, 432), 360, nil)
+			-- (Its winter look makes the middle ball all white, bigger than the green ones: a giant snowball.)
+			items[#items].paint = { ["#f5f8fa"] = "#3a8a3e" }
 		end
 		for k, ab in { { 18, 18 }, { 109, 57 }, { 57, 109 }, { 116, 44 }, { 44, 116 }, { 10, 76 }, { 76, 10 }, { 34, 4 }, { 4, 34 } } do
 			local seed = pi * 100 + 40 + k
@@ -1273,7 +1286,7 @@ function MetroEdge.fixed(season: string?): { { [string]: any } }
 				local v = sd[2] + sd[4] * m + sd[7] * VERGE_HEDGE
 				local base = MetroEdge.sample(Metro.toWorld(u, v)).h
 				local turn = math.atan2(sd[3], sd[4])
-				put({ n = "Hedge", s = "Block", y = base + 1.4, w = 2.6, h = 3.4, d = b1 - b0, c = "#3b5e34", m = "LeafyGrass", solid = true }, u, v, turn)
+				put({ n = "Hedge", s = "Block", y = base + 1.4, w = 2.6, h = 3.4, d = b1 - b0, c = shared("SuburbYards").lookOf(season).hedge, m = "Grass", solid = true }, u, v, turn)
 				if winter then
 					put({ n = "HedgeSnow", s = "Block", y = base + 3.25, w = 2.8, h = 0.5, d = b1 - b0 + 0.2, c = "#f1f5f7", m = "Snow" }, u, v, turn)
 				end
@@ -1491,7 +1504,7 @@ end
 function MetroEdge.all(season: string?, meadow: string?, pause: (() -> ())?): { { [string]: any } }
 	return Baked.get(`metro:{season}:{meadow}`, function(): { { [string]: any } }
 		local pieces: { { [string]: any } } = Metro.fixed(season) :: any
-		for _, list in { MetroEdge.fixed(season), MetroEdge.ground(season, meadow, pause), shared("SuburbStreets").fixed(MetroEdge, season) } do
+		for _, list in { MetroEdge.fixed(season), MetroEdge.ground(season, meadow, pause), shared("SuburbStreets").fixed(MetroEdge, season, meadow) } do
 			for _, p in list do
 				table.insert(pieces, p)
 			end
