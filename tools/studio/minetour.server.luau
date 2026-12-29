@@ -112,10 +112,12 @@ local function all(player)
 		say(`ride-{id}`)
 	end
 	wait("the end of black", 100, function()
-		return room() == "deep"
+		return room() ~= "black"
 	end)
 	set("MnDone", 7)
 	task.wait(3)
+	run("shut") -- (every vein dug has its own card)
+	task.wait(1)
 	run("go car")
 	task.wait(5)
 	say("workshop")
