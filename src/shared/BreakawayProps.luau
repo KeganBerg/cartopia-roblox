@@ -48,7 +48,7 @@ local function ditch(add: Add, P: { Piece }, k: number, y: (d: number) -> number
 		-- Its ends slope away into the field.
 		for _, side in { -1, 1 } do
 			-- (Long low mounds of the field's own grass, mostly under it, and tufts where the earth meets it.)
-			add(P, "BankEnd", "Ball", side * (W / 2 + 0.4), y(crest) - 0.9, crest + e * 2, 13, high * 2.3, bank + inside + 2, grass, { s = "Egg", m = top })
+			add(P, "BankEnd", "Ball", side * (W / 2 + 0.4), y(crest) - 0.9, crest + e * 2, 13, high * 2.3, 23, grass, { s = "Egg", m = top })
 			for j = 1, 6 do
 				local h, h2 = hash(k * 31 + j, side * 7 + e + 20), hash(k * 11 + j, side + e * 3 + 40)
 				-- (Rooted on the mound itself.)
