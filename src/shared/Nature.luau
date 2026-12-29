@@ -121,6 +121,9 @@ local WINTER_CORES = { "#4b6a45", "#466340", "#52704c", "#4e6741" }
 local WINTER_GREENS = { "#5d7d52", "#55744d", "#66855a", "#5f7a4c" }
 local WINTER_SHADES = { "#3f5c3c", "#3b5638", "#466442", "#435a36" }
 local SHRUBS = { "shrubA", "shrubB", "shrubC" }
+-- How deep each sits, of its height: past the top of the arch its round lobes leave between them
+-- (measured on the meshes from every side: 0.085, 0.13 and 0.075).
+local BED: { [string]: number } = { shrubA = 0.1, shrubB = 0.15, shrubC = 0.09 }
 
 -- What leaves and blades are made of: plain. (Roblox's Grass is the picture of a whole lawn, and on
 -- something this small it comes out as dark blotches: Studio, 2026-12-28.)
@@ -137,7 +140,7 @@ function Nature.shrub(out: { Piece }, n: string, x: number, y: number, z: number
 	local tint = 1 + math.floor(hash(salt, 24) * #GREENS)
 	local leaves = if lod == "near" then "fine" else lod
 	local ground = y
-	y -= size * 0.09 -- (its round lobes sit in the ground: resting on it, they left an arch between them)
+	y -= tall * BED[name]
 	table.insert(out, Nature.piece(n, name, "core", x, y, z, size, tall, turn, (if winter then WINTER_CORES else CORES)[tint], PLANT, lod))
 	table.insert(out, Nature.piece(n, name, "leaf", x, y, z, size, tall, turn, (if winter then WINTER_GREENS else GREENS)[tint], PLANT, leaves))
 	table.insert(out, Nature.piece(n, name, "shade", x, y, z, size, tall, turn, (if winter then WINTER_SHADES else SHADES)[tint], PLANT, leaves))

@@ -923,6 +923,7 @@ function TownWeather.step(now: number, t: number)
 		-- A race brings its own sky, and the Crate Depot is a closed room: put the town's light
 		-- back and stop drawing. (Indoors it kept nudging the depot's light: under cloud or snow
 		-- the room went dim and grey, and snow fell inside.)
+		DayNight.cover = 0
 		if active then
 			active = false
 			release()
@@ -956,6 +957,7 @@ function TownWeather.step(now: number, t: number)
 	local fr = TownWeather.frame(cam, TownCamera.isWalking())
 	lightning(k, w, t, fr)
 	light(w, night, fx)
+	DayNight.cover = w.cloud
 	precip(k, w, night, fr, if small(cam) then SIZES.small else SIZES.big)
 	rainbow(k, fx.rainbow, cam, townOrigin())
 	ground(w, t)

@@ -28,6 +28,7 @@ local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
 local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 local HomeRooms = require(Shared:WaitForChild("HomeRooms")) :: any
 local HomeFurniture = require(Shared:WaitForChild("HomeFurniture")) :: any
+local HomeWalls = require(Shared:WaitForChild("HomeWalls")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
@@ -39,6 +40,7 @@ local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
 local Facades = require(script.Parent.Facades)
 local HomeShowCar = require(script.Parent.HomeShowCar)
+local RidePhoto = require(script.Parent.RidePhoto) :: any
 local TrophyPic = require(script.Parent.TrophyPic) :: any
 local TowerTrims = require(script.Parent.TowerTrims)
 
@@ -282,6 +284,17 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 	local spots: { { any } } = {}
 	for _, piece in list do
 		local part = make(piece, frame)
+		if piece.n == "RideSpot" and piece.flat then
+			local r = residents[piece.flat]
+			if r then
+				task.defer(RidePhoto.on, part, r.userId, r.name)
+			end
+		elseif piece.n == "ScoreSpot" and piece.flat then
+			local r = residents[piece.flat]
+			if r then
+				task.defer(RidePhoto.score, part, r.userId)
+			end
+		end
 		if piece.flat and piece.item and string.match(piece.n, "^TrophySpot%d+$") then
 			table.insert(spots, { part, piece.flat, piece.item, tonumber(string.sub(piece.n, 11)) or 0 })
 		end
@@ -407,13 +420,26 @@ local function doors(m: Model, f: any, st: any)
 end
 
 -- One flat's furniture, from a layout.
-local function furnish(list: { any }, flat: any, layout: { any })
+-- (st: its storey, for what hangs on its walls: shared/HomeWalls.)
+local function furnish(list: { any }, flat: any, layout: { any }, st: any)
+	local room: any = nil
 	for index, p in layout do
 		local it = Homes.item(p.i)
 		if not it or type(p.x) ~= "number" or type(p.z) ~= "number" then
 			continue
 		end
-		local oa, ob = HomeTowers.toFloor(flat, p.x, p.z)
+		local px, pz = p.x, p.z
+		if it.wall then
+			-- Slid flat onto its wall (another flat, without that wall there: not shown).
+			room = room or HomeWalls.on(HomeTowers.plan(flat, st), flat, st)
+			local off = room.hang({}, it, px, pz, p.r or 0)
+			if not off then
+				continue
+			end
+			local nx, nz = HomeWalls.facing(p.r or 0)
+			px, pz = px + nx * off, pz + nz * off
+		end
+		local oa, ob = HomeTowers.toFloor(flat, px, pz)
 		local k = HomeRooms.kit(list, oa, ob, flat.yaw + (p.r or 0) * math.pi / 2, 1)
 		local from = #list
 		HomeFurniture.draw(k, it, if it.tint then Homes.PAINT[p.c or 1] else nil)
@@ -444,7 +470,7 @@ local function storeyFull(o: Open, f: any): Model
 			Homes.restyle(list, r.look, from)
 		end
 		if r then
-			furnish(list, flat, r.layout)
+			furnish(list, flat, r.layout, st)
 		end
 	end
 	draw(m, list, frameOf(f))
@@ -565,7 +591,7 @@ local function flatLit(o: Open, f: any, flat: any): Model
 	local r = residents[flat.id]
 	if r then
 		Homes.restyle(list, r.look)
-		furnish(list, flat, r.layout)
+		furnish(list, flat, r.layout, st)
 	end
 	draw(m, list, frameOf(f))
 	return m

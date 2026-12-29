@@ -4,7 +4,7 @@
 -- whole-screen), so it's drawn here, on the cars themselves:
 --
 --   - Wheels: once a wheel spins fast its spokes would strobe (or seem to turn backwards), so a
---     soft disc in the rim's colour fades in over its face, with a darker hub disc in the middle,
+--     soft disc in the rim's colour fades in over its face, the wheel's own hub showing through,
 --     the way a fast wheel looks in a photo. Every car whose wheels turn gets it, the player's own
 --     too.
 --   - Fast cars: a car moving fast ACROSS THE SCREEN leaves a short soft streak off its back edge,
@@ -20,8 +20,8 @@
 --
 -- It hangs off shared/Models/Wheels: every time a car's wheels are put in place (Wheels.into, for
 -- traffic, other players, rivals and the driven car alike) Wheels.placed tells this module where
--- the car stands; the blur is drawn just before the frame is (RenderPriority.Last), once every
--- car has moved.
+-- the car stands, and the discs go with its wheels there and then. How strong they are, and the
+-- streaks, are worked out once a frame (RenderPriority.Last).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -37,10 +37,8 @@ local MotionBlur = {}
 -- strobe at 60 frames a second.
 local SPIN_FROM, SPIN_FULL = 14, 42
 local RIM_MAX = 0.55 -- the rim disc's opacity when fully blurred (the spokes still show through)
-local HUB_MAX = 0.6
 local RIM_SHARE = 0.68 -- the rim's radius, a share of the tyre's, when it can't be measured
 local RIM_FIT = 0.8 -- the disc against the rim's own size, so the tyre round it stays clear
-local HUB_SHARE = 0.42 -- the hub disc, a share of the rim's radius
 
 -- Fast cars.
 local SHUTTER = 0.035 -- seconds of motion the smear covers (a fast oncoming car: about 4 studs)
@@ -69,7 +67,7 @@ local SOFT = "rbxasset://textures/particles/explosion01_implosion_main.dds"
 local FRESH = 3 -- frames since a car was last placed that it still counts as on show
 local STALE = 2 -- seconds after which a car not placed any more is forgotten
 
-type Disc = { rim: Part, hub: Part, out: number, front: boolean, centre: Vector3, outward: number }
+type Disc = { rim: Part, out: number, front: boolean, centre: Vector3 }
 type Streak = { holder: Part, from: { Attachment }, to: { Attachment }, beams: { Beam }, low: Vector3, high: Vector3 }
 type Entry = {
 	base: CFrame,
@@ -165,7 +163,7 @@ local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
 	for _, corner in r.corners do
 		local c = corner :: any
 		local outward = if c.centre.X >= 0 then 1 else -1
-		local face = 0
+		local face, tyreFace = 0, 0
 		-- The tyre is the corner's biggest piece; the brightest of the rest is the rim.
 		local big, bigSize = 0, -1
 		for k, i in c.index do
@@ -182,8 +180,11 @@ local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
 			end
 			local rel = c.rel[k] :: CFrame
 			local out = outward * (rel.Position.X - c.centre.X) + reach(rel, p.Size, "X")
-			face = math.max(face, out)
-			if k ~= big then
+			-- (On the rim's own face, not the tyre's further out: from the side it stood off the wheel.)
+			if k == big then
+				tyreFace = out
+			else
+				face = math.max(face, out)
 				local l = luminance(p.Color)
 				if l > bright then
 					bright = l
@@ -194,16 +195,15 @@ local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
 				end
 			end
 		end
+		face = if face > 0 then math.min(face, tyreFace) else tyreFace
 		-- A wheel on the car's middle line (a motorbike's) shows a face both sides.
 		local sides: { number } = if math.abs(c.centre.X) < 0.3 then { 1, -1 } else { outward }
 		for _, side in sides do
 			table.insert(discs, {
 				rim = nil :: any,
-				hub = nil :: any,
-				out = side * (face + 0.03),
+				out = side * (face + 0.02),
 				front = c.front == true,
 				centre = c.centre,
-				outward = side,
 			})
 		end
 	end
@@ -214,10 +214,8 @@ local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
 	rimColour = rimColour:Lerp(Color3.new(0.08, 0.08, 0.09), 0.35)
 	e.rimRadius = rimR
 	e.rimColour = rimColour
-	local hubColour = rimColour:Lerp(Color3.new(0.08, 0.08, 0.09), 0.45)
 	for _, d in discs do
 		d.rim = newDisc(rimColour, rimR)
-		d.hub = newDisc(hubColour, rimR * HUB_SHARE)
 	end
 	return discs
 end
@@ -226,7 +224,6 @@ local function hideDiscs(e: Entry)
 	if e.discsOn and e.discs then
 		for _, d in e.discs do
 			d.rim.Transparency = 1
-			d.hub.Transparency = 1
 		end
 	end
 	e.discsOn = false
@@ -308,7 +305,6 @@ local function forget(e: Entry)
 	if e.discs then
 		for _, d in e.discs do
 			d.rim:Destroy()
-			d.hub:Destroy()
 		end
 	end
 	e.discs = nil
@@ -325,6 +321,24 @@ local function seeThrough(r: Wheels.Rig): boolean
 	local c = r.corners[1] :: any
 	local p = c and r.parts[c.index[1]]
 	return p ~= nil and (p.Material == Enum.Material.ForceField or p.Transparency >= 0.5 or p.LocalTransparencyModifier >= 0.5)
+end
+
+-- Puts a car's discs over its wheels. Done the moment its wheels are (onPlaced), not later in the
+-- frame: traffic moves after this module's own step, so discs placed there trailed a frame behind,
+-- beside the door and the bumper on a fast car (Studio, 2026-12-29).
+local function seat(r: Wheels.Rig, e: Entry)
+	local moved: { BasePart } = {}
+	local cfs: { CFrame } = {}
+	local swing = CFrame.Angles(0, -r.steer, 0)
+	for _, d in e.discs :: { Disc } do
+		local at = e.base * CFrame.new(d.centre)
+		if d.front then
+			at *= swing
+		end
+		table.insert(moved, d.rim)
+		table.insert(cfs, at * CFrame.new(d.out, 0, 0))
+	end
+	workspace:BulkMoveTo(moved, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function onPlaced(r: Wheels.Rig, base: CFrame)
@@ -354,35 +368,28 @@ local function onPlaced(r: Wheels.Rig, base: CFrame)
 	e.base = base
 	e.seen = os.clock()
 	e.frame = frame
+	if e.discsOn and e.discs then
+		seat(r, e)
+	end
 end
 
--- The discs over each wheel, faded in by how fast the wheels spin. Adds their parts and CFrames
--- to the lists moved in one go.
-local function wheels(r: Wheels.Rig, e: Entry, moved: { BasePart }, cfs: { CFrame })
+-- The discs over each wheel, faded in by how fast the wheels spin.
+local function wheels(r: Wheels.Rig, e: Entry)
 	local a = ease(math.abs(r.spin or 0), SPIN_FROM, SPIN_FULL)
 	if a <= 0.01 then
 		hideDiscs(e)
 		return
 	end
-	local discs = e.discs
-	if not discs then
-		discs = makeDiscs(r, e)
-		e.discs = discs
+	local discs = e.discs or makeDiscs(r, e)
+	e.discs = discs
+	if not e.discsOn then
+		-- (Hidden till now, they stayed where they were last seen.)
+		seat(r, e)
 	end
-	local swing = CFrame.Angles(0, -r.steer, 0)
-	local rimT, hubT = 1 - RIM_MAX * a, 1 - HUB_MAX * a
-	for _, d in discs :: { Disc } do
-		local at = e.base * CFrame.new(d.centre)
-		if d.front then
-			at *= swing
-		end
-		table.insert(moved, d.rim)
-		table.insert(cfs, at * CFrame.new(d.out, 0, 0))
-		table.insert(moved, d.hub)
-		table.insert(cfs, at * CFrame.new(d.out + d.outward * 0.02, 0, 0))
+	local rimT = 1 - RIM_MAX * a
+	for _, d in discs do
 		if math.abs(d.rim.Transparency - rimT) > 0.01 then
 			d.rim.Transparency = rimT
-			d.hub.Transparency = hubT
 		end
 	end
 	e.discsOn = true
@@ -474,8 +481,6 @@ local function step()
 	lastEye = eye
 	-- The view cut to somewhere else (a warp, another race camera): nothing smears across the cut.
 	local cut = eyeStep.Magnitude > 60
-	local moved: { BasePart } = {}
-	local cfs: { CFrame } = {}
 	type Cand = { r: any, e: Entry, strength: number, dist: number }
 	local cands: { Cand } = {}
 	for r, e in entries do
@@ -492,7 +497,7 @@ local function step()
 			e.lastLocal, e.lastPos = nil, nil
 			continue
 		end
-		wheels(r, e, moved, cfs)
+		wheels(r, e)
 		if (r :: Wheels.Rig).own or isLow then
 			hideStreak(e)
 			continue
@@ -521,9 +526,6 @@ local function step()
 		else
 			hideStreak(c.e)
 		end
-	end
-	if #moved > 0 then
-		workspace:BulkMoveTo(moved, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	-- What's on show, on the folder, for checking in Studio (cars, blurred wheels, smeared cars,
 	-- and whether this player's own driven car is among them).

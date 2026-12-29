@@ -113,6 +113,10 @@ end
 for _, it in Homes.ITEMS do
 	local out = {}
 	HomeFurniture.draw(HomeRooms.kit(out, 0, 0, 0, 1), it, "#e53935")
+	-- (What hangs on a wall has its wall here.)
+	if it.wall then
+		HomeRooms.kit(out, 0, 0, 0, 1):box("Wall", 0, 0, it.d / 2 + 0.25, it.w + 2, 10, 0.5, "#cfd8dc", "SmoothPlastic")
+	end
 	room(`home furniture {it.id}`, out, 0)
 end
 for _, k in FarmProps.GALLERY do

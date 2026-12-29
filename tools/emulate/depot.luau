@@ -93,6 +93,16 @@ local Crates = emu.require(client.Crates)
 local CrateScene = emu.require(client.CrateScene)
 local store = emu.require(RS.Shared.Game.store)
 store.useGame.setState({ level = tonumber(process.env.LEVEL) or 30, coins = 1250000, bucks = 1840, cars = { { uid = "a", model = "civic", color = "#e53935", mods = {} } }, selectedCar = "a" })
+-- OWN=1: every car the Diamond crate holds is won already.
+if process.env.OWN then
+	local all = { { uid = "a", model = "civic", color = "#e53935", mods = {} } }
+	for _, it in emu.require(RS.Shared.GemCrates).items("diamond") do
+		if it.kind == "car" then
+			table.insert(all, { uid = it.id, model = it.id, color = "#e53935", mods = {} })
+		end
+	end
+	store.useGame.setState({ cars = all })
+end
 
 local CASES = {
 	street = { "street", { kind = "coins", coins = 420 } },

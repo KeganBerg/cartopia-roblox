@@ -251,7 +251,9 @@ local function clearHead(holder: Instance)
 	end, NOWHERE)
 	holder.Destroying:Once(function()
 		-- (Unless another banner's taken its place: that one puts them back.)
-		if current == nil or current == holder then
+		-- (Nor while they're put aside to read something: shared/HeadTitles.)
+		local character = player.Character
+		if (current == nil or current == holder) and not (character and character:GetAttribute(HeadTitles.ASIDE)) then
 			headTitles(function(d)
 				return math.abs(d - NOWHERE) < 0.01
 			end, HeadTitles.MAX_DISTANCE)

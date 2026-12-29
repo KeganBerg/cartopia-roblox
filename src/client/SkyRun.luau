@@ -23,6 +23,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sky = require(Shared:WaitForChild("SkyRun")) :: any
+local SunCloth = require(Shared:WaitForChild("SunCloth")) :: any
 local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
 local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
@@ -94,6 +95,7 @@ local function make(p: any): BasePart
 	part.CFrame = cf
 	part.Color = Color3.fromHex(p.c)
 	part.Material = material(p.m)
+	part.MaterialVariant = SunCloth.of(p.n, p.m, p.shade) or ""
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.CanCollide = p.solid == true

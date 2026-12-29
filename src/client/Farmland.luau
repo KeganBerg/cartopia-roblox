@@ -30,6 +30,7 @@ local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
+local SunCloth = require(Shared:WaitForChild("SunCloth")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
@@ -257,6 +258,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	end
 	part.Color = Color3.fromHex(p.c)
 	part.Material = material(p.m)
+	part.MaterialVariant = SunCloth.of(p.n, p.m, p.shade) or ""
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.CanCollide = p.solid == true

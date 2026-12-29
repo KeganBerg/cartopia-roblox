@@ -22,6 +22,7 @@ local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
 local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
 local HomeRooms = require(Shared:WaitForChild("HomeRooms")) :: any
 local HomeFurniture = require(Shared:WaitForChild("HomeFurniture")) :: any
+local HomeWalls = require(Shared:WaitForChild("HomeWalls")) :: any
 local Game = Shared:WaitForChild("Game")
 local store = require(Game.store) :: any
 local Ui = require(script.Parent.Ui)
@@ -308,6 +309,34 @@ function itemParts(index: number): { BasePart }
 	return out
 end
 
+-- The flat's plan, with its walls to hang things on (worked out once a flat).
+local walls: { flat: any, plan: any }? = nil
+local function planOf(f: any, flat: any): any
+	if not walls or walls.flat ~= flat then
+		local st = if flat.street then { f = f } else HomeTowers.storey(f)
+		walls = { flat = flat, plan = HomeWalls.on(HomeTowers.plan(flat, if flat.street then nil else st), flat, st) }
+	end
+	return (walls :: any).plan
+end
+-- What stands there besides the piece being moved.
+local function others(p: any): { any }
+	local list = table.clone((view and view.layout) or {})
+	if p.index then
+		table.remove(list, p.index)
+	end
+	return list
+end
+-- A picture goes to the nearest bare stretch of wall by itself, facing into the room.
+local function snap(f: any, flat: any, p: any)
+	local it = Homes.item(p.id)
+	if it and it.wall then
+		local x, z, r = planOf(f, flat).nearest(others(p), it, p.x, p.z)
+		if x then
+			p.x, p.z, p.r = x, z, r
+		end
+	end
+end
+
 -- The piece being placed (or moved), drawn as a see-through ghost at (x, z) turned r.
 local function drawGhost(f: any, flat: any, frame: CFrame)
 	local p = placing
@@ -322,7 +351,14 @@ local function drawGhost(f: any, flat: any, frame: CFrame)
 		return
 	end
 	local list = {}
-	local oa, ob = HomeTowers.toFloor(flat, p.x, p.z)
+	local plan = planOf(f, flat)
+	local px, pz = p.x, p.z
+	if it.wall then
+		local off = plan.hang(others(p), it, px, pz, p.r) or 0
+		local nx, nz = HomeWalls.facing(p.r)
+		px, pz = px + nx * off, pz + nz * off
+	end
+	local oa, ob = HomeTowers.toFloor(flat, px, pz)
 	local k = HomeRooms.kit(list, oa, ob, flat.yaw + p.r * math.pi / 2, 1)
 	HomeFurniture.draw(k, it, if it.tint then Homes.PAINT[p.c] else nil)
 	local make = (require(script.Parent:WaitForChild("Interiors")) :: any).make
@@ -335,7 +371,6 @@ local function drawGhost(f: any, flat: any, frame: CFrame)
 		-- (Solid: a Highlight isn't drawn on see-through parts; its fill does the see-through.)
 		part.Parent = m
 	end
-	local plan = HomeTowers.plan(flat, HomeTowers.storey(f))
 	local fits = Homes.fits(plan, (view and view.layout) or {}, it, p.x, p.z, p.r, p.index)
 	local h = Instance.new("Highlight")
 	h.FillColor = Color3.fromHex(if fits then "#69f0ae" else "#ff5252")
@@ -724,6 +759,7 @@ local function begin()
 		popOnly(nil)
 		if placing then
 			placing.r = (placing.r + 1) % 4
+			snap(f, flat, placing)
 			drawGhost(f, flat, frame)
 			return
 		end
@@ -731,6 +767,11 @@ local function begin()
 		local lay = view and view.layout
 		if k and lay and lay[k] then
 			local p = lay[k]
+			local it = Homes.item(p.i)
+			if it and it.wall then
+				toast("Use MOVE to hang it on another wall")
+				return
+			end
 			apply(ask("move", k, { x = p.x, z = p.z, r = (p.r + 1) % 4 }))
 		else
 			toast("Click a piece in your home first")
@@ -762,6 +803,11 @@ local function begin()
 			return
 		end
 		local id = lay[k].i
+		local it = Homes.item(id)
+		if it and it.earn then
+			toast("That one's a keepsake: it can't be sold")
+			return
+		end
 		selected = nil
 		outline(nil)
 		if apply(ask("store", k)) then
@@ -871,6 +917,7 @@ local function begin()
 		selected = nil
 		clearGhost()
 		placing = { id = id, r = 0, x = math.floor(cx * 2) / 2, z = math.floor(cz * 2) / 2, index = nil, c = 11 }
+		snap(f, flat, placing)
 		pickedLabel.Text = `PLACING: {string.upper(it.name)}`
 		drawGhost(f, flat, frame)
 	end
@@ -900,20 +947,24 @@ local function begin()
 		end
 		local order = 0
 		for _, it in Homes.ITEMS do
-			if it.cat ~= cat then
+			-- (What's only earned shows once it's theirs.)
+			if it.cat ~= cat or (it.earn and ((view and view.items and view.items[it.id]) or 0) < 1) then
 				continue
 			end
 			order += 1
 			local spare = (view and view.spare and view.spare[it.id]) or ((view and view.items and view.items[it.id]) or 0)
 			local needs = Homes.itemNeeds(it.id, view and view.tier)
-			-- (Pieces this home can't take yet sort after the rest.)
-			local _, face = Ui.button({ Name = it.id, LayoutOrder = order + (if needs then 1000 else 0), Size = UDim2.fromOffset(150, 140), Parent = row }, "white", function()
+			-- (Pieces this home can't take yet sort after the rest; what you earned comes first.)
+			local _, face = Ui.button({ Name = it.id, LayoutOrder = order + (if needs then 1000 elseif it.earn then -1000 else 0), Size = UDim2.fromOffset(150, 140), Parent = row }, "white", function()
 				if needs then
 					toast(`🔒 {needs}`)
 					return
 				end
 				if spare > 0 then
 					startPlacing(it.id)
+					return
+				elseif it.earn then
+					toast("It's already on your wall")
 					return
 				end
 				local res2, why = ask("buyItem", it.id)
@@ -924,7 +975,7 @@ local function begin()
 			local picHolder = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 84), Parent = face })
 			HomePics.item(picHolder, it.id, nil)
 			Ui.text({ Name = "Name", Text = it.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 88), Size = UDim2.new(1, -8, 0, 20), TextScaled = false, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
-			Ui.text({ Name = "Price", Text = if needs then `🔒 {LOCK_NAME[it.home :: string] or string.upper(it.home :: string)}` elseif spare > 0 then "PLACE" elseif it.gems then `💎 {it.gems}` else `💰 {commas(it.coins or 0)}`, TextSize = if needs then 17 else 22, Stroke = 2.5, Position = UDim2.fromOffset(4, 108), Size = UDim2.new(1, -8, 0, 28), Parent = face })
+			Ui.text({ Name = "Price", Text = if needs then `🔒 {LOCK_NAME[it.home :: string] or string.upper(it.home :: string)}` elseif spare > 0 then (if it.wall then "HANG" else "PLACE") elseif it.earn then "ON SHOW" elseif it.gems then `💎 {it.gems}` else `💰 {commas(it.coins or 0)}`, TextSize = if needs then 17 else 22, Stroke = 2.5, Position = UDim2.fromOffset(4, 108), Size = UDim2.new(1, -8, 0, 28), Parent = face })
 			if needs then
 				face.BackgroundTransparency = 0.25
 			end
@@ -950,8 +1001,12 @@ local function begin()
 		end
 		local x, z = pointAt(screen, frame, flat)
 		if x and z and (x ~= p.x or z ~= p.z) then
+			local ox, oz, r = p.x, p.z, p.r
 			p.x, p.z = x, z
-			drawGhost(f, flat, frame)
+			snap(f, flat, p)
+			if p.x ~= ox or p.z ~= oz or p.r ~= r then
+				drawGhost(f, flat, frame)
+			end
 		end
 	end
 	local function click(screen: Vector2)
@@ -1064,6 +1119,7 @@ local function begin()
 			dragged = false
 		elseif input.KeyCode == Enum.KeyCode.R and placing then
 			placing.r = (placing.r + 1) % 4
+			snap(f, flat, placing)
 			drawGhost(f, flat, frame)
 		elseif input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Q then
 			if placing then

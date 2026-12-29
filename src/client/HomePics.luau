@@ -428,11 +428,34 @@ function HomePics.flat(parent: GuiObject, tier: string, zoom: number?): Viewport
 	return vp
 end
 
+-- A piece off the wall, by itself and square on, filling its box: a prize card's.
+function HomePics.hung(parent: GuiObject, id: string): ViewportFrame?
+	local it = Homes.item(id)
+	if not it then
+		return nil
+	end
+	local vp = viewport(parent, "#e3ecf7")
+	vp.BackgroundTransparency = 1
+	local list = {}
+	HomeFurniture.draw(HomeRooms.kit(list, 0, 0, 0, 1), it, nil)
+	local low, high = math.huge, -math.huge
+	for _, p in list do
+		low, high = math.min(low, p.y - p.h / 2), math.max(high, p.y + p.h / 2)
+	end
+	local mid = (low + high) / 2
+	local far = math.max(high - low, it.w) * 1.25
+	put(vp, list, Vector3.new(far * 0.28, mid + far * 0.12, -far), Vector3.new(0, mid, 0), 40)
+	return vp
+end
+
 -- One piece of furniture, turned a little towards you. colour: its paint (nil: its own).
 function HomePics.item(parent: GuiObject, id: string, colour: string?): ViewportFrame?
 	local it = Homes.item(id)
 	if not it then
 		return nil
+	end
+	if it.wall then
+		return HomePics.hung(parent, id)
 	end
 	local vp = viewport(parent, "#e3ecf7")
 	vp.BackgroundTransparency = 1
