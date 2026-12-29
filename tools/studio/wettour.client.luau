@@ -182,6 +182,15 @@ local function puddle(name, model)
 		RunService.Heartbeat:Wait()
 	end
 	still(name .. "-puddle-splash")
+	-- (And with the puddle under the spray, from the game's own camera.)
+	view = nil
+	t0 = os.clock()
+	while os.clock() - t0 < 2 and root().Position.Z > best.Z - 18 do
+		want = Vector3.new(0, 0, -1)
+		CarDrive.setSpeed(75)
+		RunService.Heartbeat:Wait()
+	end
+	still(name .. "-puddle-behind")
 	view = nil
 end
 -- Whether a beam's picture keeps its place when its pace changes, and which way one that doesn't face the

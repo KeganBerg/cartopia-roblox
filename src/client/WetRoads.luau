@@ -354,8 +354,8 @@ local BY, UP = 17, 13 -- the same out of a puddle
 
 local MIST = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 0.85),
-	NumberSequenceKeypoint.new(0.08, 0.58),
-	NumberSequenceKeypoint.new(0.45, 0.74),
+	NumberSequenceKeypoint.new(0.08, 0.7),
+	NumberSequenceKeypoint.new(0.45, 0.8),
 	NumberSequenceKeypoint.new(1, 1),
 })
 
@@ -368,7 +368,7 @@ local function misty(e: ParticleEmitter, low: boolean)
 	end
 	-- (Roblox draws a particle twice as wide as its Size.)
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1, 0.25),
+		NumberSequenceKeypoint.new(0, 1.1, 0.2),
 		NumberSequenceKeypoint.new(0.35, 2.6, 0.55),
 		NumberSequenceKeypoint.new(1, 4.1, 0.75),
 	})
@@ -578,7 +578,7 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 	if newPace then
 		car.pace = pace
 	end
-	local mist = math.round((if low then 20 else 48) * amount * (1 - 0.45 * road.slush))
+	local mist = math.round((if low then 34 else 90) * amount * (1 - 0.3 * road.slush))
 	local drops = math.round((if low then 26 else 90) * amount)
 	for i, w in car.wheels do
 		local s = at[i]
@@ -614,7 +614,7 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 		w.part.CFrame = CFrame.lookAt(from, from + trail)
 		w.jet.CFrame = w.part.CFrame:ToObjectSpace(CFrame.lookAt(from, from + v))
 		if newPace then
-			w.mist.Speed, w.drops.Speed = NumberRange.new(back * 0.8, back * 1.2), NumberRange.new(pace * 0.8, pace * 1.2)
+			w.mist.Speed, w.drops.Speed = NumberRange.new(back * 0.65, back * 1.3), NumberRange.new(pace * 0.8, pace * 1.2)
 			if w.sheet then
 				w.sheet.Speed = NumberRange.new(pace * 0.8, pace * 0.95)
 			end

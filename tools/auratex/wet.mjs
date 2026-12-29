@@ -38,10 +38,10 @@ export function wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth }) {
     return pixels(512, (x, y) => {
       const h = (FOOT - y) * TALL // up from the road
       // (It leaves along a stretch of road, not from a point, and leans out as it climbs.)
-      const q = x / (0.42 + 0.42 * Math.max(h, 0))
-      const reach = (0.35 + 0.95 * tear(q * 2.2 + 20, 3 + h * 0.5, 4)) * (1 - 0.75 * q * q)
-      const strand = 0.35 + 0.65 * smooth(0.3, 0.68, body(q * 5 + 30, h * 1.3 + 7, 5))
-      let k = 0.62 * strand * (1 - smooth(reach * 0.1, Math.max(reach, 0.02), h)) * (1 - smooth(0.45, 1, Math.abs(q))) * smooth(-0.1, 0.12, h)
+      const q = x / (0.62 + 0.3 * Math.max(h, 0))
+      const reach = (0.5 + 0.6 * tear(q * 1.6 + 20, 3 + h * 0.5, 3)) * (1 - 0.75 * q * q)
+      const strand = 0.7 + 0.3 * smooth(0.25, 0.75, body(q * 2.2 + 30, h * 1.6 + 7, 3))
+      let k = 0.34 * strand * (1 - smooth(reach * 0.1, Math.max(reach, 0.02), h)) * (1 - smooth(0.15, 1, Math.abs(q))) * smooth(-0.12, 0.35, h)
       for (const [px, py, r, o, t] of drops) {
         // (Each a little longer the way it's flying.)
         const dx = x - px, dy = y - py
