@@ -107,6 +107,12 @@ const even = (a: number, b: number, c: number, d: number, h: number[], t: number
 // Catmull-Rom between key sections`],
     [/const cr = \(a: number[^\n]*\n[^\n]*\n/, ''],
   ])
+  // The Pontone's number sits clear above its side pipes (they covered the 8's lower half).
+  on('restoCars.ts', [
+    ['roundel(S, sd, -0.04, 0.138, 0.046)', 'roundel(S, sd, -0.04, 0.151, 0.037)'],
+    [/\[x, 0\.09 \+ dy, 0\.26\], \[x, 0\.09 \+ dy, -0\.34\]/, '[x, 0.076 + dy, 0.26], [x, 0.076 + dy, -0.34]'],
+    ['[x, 0.09 + dy, -0.355]', '[x, 0.076 + dy, -0.355]'],
+  ])
   // The garage's parts follow them.
   const mods = join(src, 'scene/CarMods.tsx')
   s = readFileSync(mods, 'utf8').replaceAll('withRoom(carFrame(body, model), all)', 'withRoom(seen(body, model), all)')

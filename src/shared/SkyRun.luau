@@ -2237,8 +2237,16 @@ local function buildSky()
 			table.insert(l, { i, q } :: { any })
 		end
 	end
+	-- (Where you climb each post's ladder: nothing goes over that, however lately the post was put up.)
+	local climbs: { { any } } = {}
 	local function clear(b: { number }, ignore: number): boolean
 		ignore += stuck
+		for _, c in climbs do
+			local i, post, q = c[1], c[2], c[3]
+			if placed[i] == post and b[1] < q[2] and b[2] > q[1] and b[5] < q[6] and b[6] > q[5] and b[3] < q[4] and b[4] > q[3] then
+				return false
+			end
+		end
 		local function hits(q: { number }, i: number?): boolean
 			if b[1] < q[2] + 1.5 and b[2] > q[1] - 1.5 and b[5] < q[6] + 1.5 and b[6] > q[5] - 1.5 and b[3] < q[4] + 7.5 and b[4] > q[3] - 3 then
 				if not i or i <= #placed - ignore then
@@ -2513,9 +2521,18 @@ local function buildSky()
 					stand("PostFoot", fx, fz, prev.top + 0.07, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
 					si = climbPost(zone.id, x, z, prev.top, height, ry, count)
 					local b = { x - 5, x + 5, prev.top, prev.top + height, z - 5, z + 5 }
-					if clear(b, 3) then
+					local up = { fx - 3, fx + 3, prev.top + 0.6, prev.top + height, fz - 3, fz + 3 }
+					local open = true
+					for i = math.max(1, #placed - 6), #placed do
+						local q = placed[i]
+						if q[3] > up[3] and q[3] < up[4] and q[1] < up[2] and q[2] > up[1] and q[5] < up[6] and q[6] > up[5] then
+							open = false
+						end
+					end
+					if open and clear(b, 3) then
 						ok = true
 						table.insert(placed, b)
+						table.insert(climbs, { #placed, b, up } :: { any })
 						sinceLadder = 0
 					end
 				end

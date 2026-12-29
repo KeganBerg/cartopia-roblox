@@ -5,7 +5,10 @@
 --   "page 3 front"  that page alone, held until CarRun is set to something else
 --   "street"  a busy Velora street with sixteen players' cars parked down it: frames a second,
 --             memory, triangles and draws (20 s, three times)
+--   "traffic"  the same street, but the sixteen are the road's traffic (client/WorldLife.trafficCar,
+--             with client/CarDetail's far shapes in a build that has them)
 --   "stop"    ends it
+-- The game's menus are hidden while something runs.
 -- Phone detail is set in the place itself. Everything it prints starts with CAR and says whether the
 -- window was in front: one behind others is held to about 15 frames a second.
 if not game:GetService("RunService"):IsStudio() then
@@ -130,7 +133,7 @@ local function stat(n)
 	end)
 	return if ok and type(v) == "number" then v else 0
 end
-local function street(me)
+local function street(me, _, _, traffic)
 	local d = CityStreets.MERIDIAN
 	local x, z = CityStreets.toWorld(d, d.xs[6] + 20, (d.zs[5] + d.zs[6]) / 2)
 	local x2, z2 = CityStreets.toWorld(d, d.xs[6], d.zs[1])
@@ -145,22 +148,44 @@ local function street(me)
 	local from, to = Vector3.new(x, d.y, z), Vector3.new(x2, d.y, z2)
 	local along = CFrame.lookAt(from, to)
 	local shown = 0
-	for i, name in { "zenith", "lambo", "stretch", "gtr", "charger", "civic", "hyper", "wraith", "kitsune", "vette", "salon", "camper", "magnate", "stallion", "cruiser", "trail" } do
+	local tracked = {}
+	local WorldLife = if traffic then require(player.PlayerScripts:WaitForChild("Client", 10):WaitForChild("WorldLife", 10)) :: any else nil
+	local CarDetail = if traffic then require(player.PlayerScripts.Client.CarDetail) :: any else nil
+	local TRAFFIC = { "pip", "civic", "trail", "miata", "stallion", "rally", "camper", "hotshot", "ridgeback", "kitsune", "schoolbus", "bug", "woodie", "cruiser", "lemans", "svc:bus" }
+	for i, name in if traffic then TRAFFIC else { "zenith", "lambo", "stretch", "gtr", "charger", "civic", "hyper", "wraith", "kitsune", "vette", "salon", "camper", "magnate", "stallion", "cruiser", "trail" } do
 		pcall(Builder.loadCar, name, 5)
-		local m = Builder.complete(name) and Builder.build(name, Color3.fromHex(PAINTS[(i - 1) % #PAINTS + 1]))
-		if m then
+		local paint = PAINTS[(i - 1) % #PAINTS + 1]
+		local at = along * CFrame.new(if i % 2 == 0 then 13 else -13, 0, -20 - (i // 2) * 20)
+		local m, detail = nil, nil
+		if WorldLife then
+			m, detail = WorldLife.trafficCar(name, if string.sub(name, 1, 4) == "svc:" then nil else paint)
+		else
+			m = Builder.complete(name) and Builder.build(name, Color3.fromHex(paint))
+		end
+		if m and detail then
+			m:PivotTo(at)
+			m.Parent = folder
+			table.insert(tracked, { detail, at })
+			shown += 1
+		elseif m then
 			for _, p in m:GetDescendants() do
 				if p:IsA("BasePart") then
 					p.Anchored, p.CanCollide = true, false
 				end
 			end
 			m:ScaleTo(0.8)
-			m:PivotTo(along * CFrame.new(if i % 2 == 0 then 13 else -13, 0, -20 - (i // 2) * 20))
+			m:PivotTo(at)
 			m.Parent = folder
 			shown += 1
 		end
 	end
-	print("CAR street cars parked:", shown)
+	local placing = RunService.PreRender:Connect(function(dt)
+		local cam = workspace.CurrentCamera
+		for _, t in tracked do
+			CarDetail.place(t[1], t[2], (t[2].Position - cam.CFrame.Position).Magnitude, dt)
+		end
+	end)
+	print("CAR street cars parked:", shown, if traffic then "as traffic" else "as players' cars")
 	view = CFrame.lookAt(from + Vector3.new(0, 14, 0), to)
 	task.wait(5)
 	for round = 1, 3 do
@@ -181,6 +206,12 @@ local function street(me)
 		print(string.format("CAR street %d, window in front: %s: %.1f fps, worst %.0f ms, graphics %.2f ms, cpu %.2f ms, %d triangles, %d draws, memory %.0f MB (meshes %.0f, instances %.0f, textures %.0f)", round, front, n / (os.clock() - t0), worst * 1000, gpu / n, cpu / n, tris / n, draws / n,
 			Stats:GetTotalMemoryUsageMb(), Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsMeshParts), Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.Instances), Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsTexture)))
 	end
+	local far = 0
+	for _, t in tracked do
+		far += if t[1].shaped then 1 else 0
+	end
+	print("CAR street drawn as far shapes:", far, "of", #tracked)
+	placing:Disconnect()
 	folder:Destroy()
 	player:SetAttribute("CarAt", "done")
 	view = nil
@@ -191,12 +222,24 @@ player:GetAttributeChangedSignal("CarRun"):Connect(function()
 	running += 1
 	local me, what = running, player:GetAttribute("CarRun")
 	local page, side = string.match(tostring(what), "^page (%d+) (%a+)$")
-	local f = if what == "look" or page then look elseif what == "street" then street else nil
+	local f = if what == "look" or page then look elseif what == "street" or what == "traffic" then street else nil
 	if not page then
 		view = nil
 	end
 	if f then
-		local ok, err = pcall(f, me, tonumber(page), side)
+		-- (The game's menus and gifts out of the picture while it runs.)
+		task.spawn(function()
+			while running == me and player:GetAttribute("CarAt") ~= "done" do
+				for _, g in player.PlayerGui:GetChildren() do
+					if g:IsA("ScreenGui") and g.Name ~= "CarLookLabel" then
+						g.Enabled = false
+					end
+				end
+				task.wait(0.5)
+			end
+		end)
+		player:SetAttribute("CarAt", "starting")
+		local ok, err = pcall(f, me, tonumber(page), side, what == "traffic")
 		if not ok then
 			warn("CAR failed", err)
 		end
