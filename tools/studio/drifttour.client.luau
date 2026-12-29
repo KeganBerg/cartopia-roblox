@@ -110,6 +110,7 @@ local function root()
 	return player.Character.HumanoidRootPart
 end
 local LOOK_ONLY = false -- (driftbuild.py <copy> look: the pictures without the timing)
+local TIME_ONLY = false -- (driftbuild.py <copy> time: the timing without the pictures)
 local VIEWS = {
 	chase = false,
 	side = function()
@@ -164,6 +165,8 @@ local function stat(n)
 end
 -- Frames while drifting for `secs`, the drift's particles and lights drawn or not, `others` more cars drifting.
 local function measure(on, others, secs)
+	local shared: any = _G
+	shared.DriftOff = not on -- (driftbuild.py: no particles, marks, light or their sums)
 	place("miata")
 	task.wait(2)
 	slide(1)
@@ -186,16 +189,6 @@ local function measure(on, others, secs)
 			p.CFrame = CFrame.new(mid + Vector3.new(math.cos(a) * 45 - 40, 0, math.sin(a) * 45 + 40)) * CFrame.Angles(0, math.pi - a - 0.6, 0)
 			DriftFx.other("fake" .. i, p, 0.6)
 		end
-		local f = workspace:FindFirstChild("DriftMarks")
-		if f and not on then
-			for _, h in f:GetChildren() do
-				for _, e in h:GetChildren() do
-					if e:IsA("ParticleEmitter") or e:IsA("PointLight") then
-						e.Enabled = false
-					end
-				end
-			end
-		end
 		if t > 2.5 then
 			n += 1
 			worst = math.max(worst, dt)
@@ -210,15 +203,8 @@ local function measure(on, others, secs)
 		p:Destroy()
 	end
 	hold(false)
-	local f = workspace:FindFirstChild("DriftMarks")
-	if f and not on then
-		for _, e in f:GetDescendants() do
-			if e:IsA("ParticleEmitter") or e:IsA("PointLight") then
-				e.Enabled = true
-			end
-		end
-	end
-	task.wait(1)
+	shared.DriftOff = nil
+	task.wait(5) -- (the last marks fade)
 end
 
 task.spawn(function()
@@ -240,9 +226,10 @@ task.spawn(function()
 	end
 	print("DRIFT start", place("miata"))
 	task.wait(8)
-	for _, v in { "chase", "side", "tyre", "front", "behind" } do
+	for _, v in if TIME_ONLY then {} else { "chase", "side", "tyre", "front", "behind" } do
 		show("day", "miata", v, 1)
 	end
+	if not TIME_ONLY then
 	show("day left", "miata", "chase", -1)
 	show("day muscle", "muscle", "chase", 1)
 	workspace:SetAttribute("DrNight", true)
@@ -260,6 +247,7 @@ task.spawn(function()
 	player:SetAttribute("ReduceMotion", true)
 	show("reduce motion", "miata", "chase", 1)
 	player:SetAttribute("ReduceMotion", false)
+	end
 	print("DRIFT pictures done")
 	measure(true, 3, 6)
 	if LOOK_ONLY then
@@ -274,7 +262,7 @@ task.spawn(function()
 	for _, detail in { "high", "phone" } do
 		workspace:SetAttribute("DetailTest", detail)
 		task.wait(3)
-		for _, others in { 0, if detail == "phone" then 2 else 4 } do
+		for _, others in if TIME_ONLY then { if detail == "phone" then 2 else 4 } else { 0, if detail == "phone" then 2 else 4 } do
 			for round = 1, 3 do
 				for _, on in { false, true } do
 					at(string.format("timing, effects %s, %d other cars, %s", if on then "on" else "off", others, detail))

@@ -43,12 +43,14 @@ local DriftFx = {}
 
 local player = Players.LocalPlayer
 
-local MARK_STEP = 1.6 -- a new piece of skid mark every this many studs
+local MARK_STEP = 2.2 -- a new piece of skid mark every this many studs
 local MARK_WIDTH = 0.8 -- of the tyre's radius, at its widest
-local MARK_GROW = 7 -- pieces till a new mark reaches its full width
-local MARK_TAIL = 5 -- and this many narrow away again at its end
-local MARK_LIFE = 5 -- seconds a mark stays dark
-local MARK_FADE = 2.5 -- then fades away over this long
+local MARK_GROW = 5 -- pieces till a new mark reaches its full width
+local MARK_TAIL = 4 -- and this many narrow away again at its end
+-- (One car lays about 50 pieces a second: MAX_MARKS lasts just longer than these two together, so its oldest
+-- piece has melted away before it is picked up again, instead of the mark being cut off square.)
+local MARK_LIFE = 2.8 -- seconds a mark stays dark
+local MARK_FADE = 2 -- then fades away over this long
 local MARK_DARK = Color3.fromHex("#151618")
 local MARK_LIGHT = Color3.fromHex("#2b2d30")
 -- On Snowcrest Peaks' ice (shared/Snowcrest.grip): scratches paler than the ice, the spray and
@@ -60,7 +62,7 @@ local JOIN = 0.1 -- each solid piece runs this far under the next, so no gap sho
 local ICE_WIDTH = 0.45 -- studs dig a thin line, not a tyre's whole width
 local ICE_SMOKE = 0.45
 local HISS = 9114057104 -- (the one your skis make: client/Skiing)
-local MAX_MARKS = 180
+local MAX_MARKS = 260
 local SQUEAL_EVERY = 1.1
 local NEAR_CLEAR = 110 -- another player's drift this close to our camera gets the see-through smoke
 
