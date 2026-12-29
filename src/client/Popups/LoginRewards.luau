@@ -61,6 +61,9 @@ DailySpin.waitForLogin = function(): boolean
 end
 
 local function tryNow(ctx: any)
+	if true then
+		return
+	end
 	-- (Once a day, not on every rejoin: DailySpin.autoAllowed.)
 	if shown or not ready() or busy(ctx) or not DailySpin.autoAllowed() then
 		return
