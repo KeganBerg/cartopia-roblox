@@ -114,8 +114,8 @@ local WOODS = { "#8a6240", "#9c7449", "#6f5138", "#a98a63" }
 
 -- A run of fence from (a0, b0) to (a1, b1): "board" (a privacy fence, posts and a cap), "picket"
 -- (white, open), "hedge" (clipped box), "brick" (a low wall with a coping). far: seen from further
--- off too.
-local function fence(put: Put, kind: string, a0: number, b0: number, a1: number, b1: number, k: Look, wood: string, far: boolean?)
+-- off too. joins: it ends at another run's own post, so it has none there.
+local function fence(put: Put, kind: string, a0: number, b0: number, a1: number, b1: number, k: Look, wood: string, far: boolean?, joins: boolean?)
 	local da, db = a1 - a0, b1 - b0
 	local len = math.sqrt(da * da + db * db)
 	if len < 1 then
@@ -145,7 +145,7 @@ local function fence(put: Put, kind: string, a0: number, b0: number, a1: number,
 	else
 		local tall = if kind == "board" then 5 else 3
 		local n = math.max(1, math.round(len / 10))
-		for j = 0, n do
+		for j = 0, if joins then n - 1 else n do
 			local pa, pb = along(len * j / n)
 			local thick = if kind == "board" then 0.55 else 0.45
 			-- (In winter a board fence's posts end in the snow along its top, not out of it as loose caps.)
@@ -616,7 +616,7 @@ local function yard(Edge: any, l: any, k: Look): { Piece }
 		local bound = if side > 0 then l.hi else l.lo
 		local gate = half + math.min(4, (bound - half) * 0.6)
 		-- (The gate next to the house, the fence on from it.)
-		fence(put, kind, side * gate, from, side * (bound - (if kind == "picket" then 0.55 else 0)), from, k, tint)
+		fence(put, kind, side * gate, from, side * (bound - (if kind == "picket" then 0.55 else 0)), from, k, tint, false, kind == "board" and (side > 0 or l.open))
 		if gate - half > 2.2 then
 			local w = gate - half - 0.5
 			local ga = side * (half + 0.25 + w / 2)

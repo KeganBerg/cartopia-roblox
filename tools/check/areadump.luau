@@ -502,7 +502,8 @@ AREAS.suburbs = {
 		local Metro = emu.require(RS.Shared.Metro)
 		local Streets, Yards = emu.require(RS.Shared.SuburbStreets), emu.require(RS.Shared.SuburbYards)
 		local out = {}
-		for _, a in { { "winter", 600, 1500, 9000, 9400 }, { "summer", 3000, 3800, 9000, 10000 }, { "spring", 200, 600, 9000, 9400 } } do
+		-- (Stretches apart: side by side, one season's end fence post stood in the other's.)
+		for _, a in { { "winter", 600, 1500, 9000, 9400 }, { "summer", 3000, 3800, 9000, 10000 }, { "spring", 200, 535, 9000, 9400 } } do
 			local function inside(x, z)
 				local u, v = Metro.toCity(x, z)
 				return u > a[2] and u < a[3] and v > a[4] and v < a[5]
