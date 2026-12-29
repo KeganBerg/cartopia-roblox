@@ -9,6 +9,7 @@
 --
 -- Looks only: nobody waits for it. A car driven off has its door pulled shut on the way.
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -18,7 +19,7 @@ local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Swing = require(ReplicatedStorage.Shared:WaitForChild("DoorSwing")) :: any
 
 type Entry = { side: number, hinge: Vector3, back: number, cut: { number }, door: { number }, shell: { number }, panels: any }
-type Piece = { part: BasePart, at: CFrame }
+type Piece = { part: BasePart, at: CFrame, from: BasePart?, shade: boolean, tiles: { Texture } }
 type Open = {
 	id: string,
 	entry: Entry,
@@ -31,14 +32,28 @@ type Open = {
 	refAt: CFrame, -- (where that one stands in the car, at the car's size)
 	size: number, -- the car's size (1: as the model build made it)
 	swing: any,
+	base: CFrame?, -- where the car last stood
+	near: boolean, -- put up and unseen: nobody's opened it yet
+	up: number, -- since when its pieces have stood there (os.clock())
+	cover: number, -- seconds left of the pieces standing over the whole car, before it's hidden
+	key: string, -- which pieces they are
 	lost: number, -- since when it's had no car (os.clock()), or 0
 }
 
 local CarDoor = {}
 
+-- A new part takes Roblox up to a third of a second to draw (filmed in Studio 2026-12-29), and a car hidden
+-- before that blinks out. So the pieces are put up, unseen, as you come up to the car (`near`), and the car's
+-- hidden once they've stood there this long, and drawn over it for at least COVER.
+local DRAWN = 0.4
+local COVER = 0.1
+local UNSEEN = 0.985 -- (see-through enough not to be seen, and still drawn)
+-- The windows wait down inside the doors: exactly on the car's own, the two flicker.
+local SUNK = CFrame.new(0, -1.5, 0)
+
 -- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
--- aren't in yet). Off until the doors have been seen moving right in Studio on the new car bodies.
-CarDoor.ON = false
+-- aren't in yet).
+CarDoor.ON = true
 
 -- A latch letting go, and the soft thump of the door meeting its frame: quiet, under everything else.
 local function sound(speed: number, volume: number)
@@ -58,18 +73,41 @@ local function entryOf(id: any): Entry?
 	return if type(id) == "string" and type(all) == "table" then all[id] else nil
 end
 
--- Whether a car has a door to open, all its shapes in. (The server loads them as you walk up:
--- server/GetIn "door".)
+local warm: { [string]: boolean } = {} -- each car's door shapes: being fetched (false), fetched (true)
+
+-- Whether a car has a door to open, all its shapes in and fetched. (The server loads them as you walk
+-- up: server/GetIn "door". The first time they're all in, this sets about fetching them.)
 function CarDoor.ready(id: any): boolean
 	if not CarDoor.has(id) then
 		return false
 	end
+	if warm[id] ~= nil then
+		return warm[id]
+	end
+	local names = {}
 	for _, name in { `door:{id}`, `shell:{id}`, `door:{id}:panels`, `shell:{id}:panels` } do
 		if not Builder.complete(name) then
 			return false
 		end
+		if Catalog.MODELS[name] then
+			table.insert(names, name)
+		end
 	end
-	return true
+	warm[id] = false
+	task.spawn(function()
+		pcall(function()
+			local models = {}
+			for _, name in names do
+				table.insert(models, Builder.build(name))
+			end
+			ContentProvider:PreloadAsync(models)
+			for _, m in models do
+				m:Destroy()
+			end
+		end)
+		warm[id] = true
+	end)
+	return warm[id]
 end
 
 function CarDoor.has(id: any): boolean
@@ -219,6 +257,18 @@ local function dress(piece: BasePart, from: BasePart, offset: CFrame)
 	end
 end
 
+-- Whether a piece still looks like the part it's from (it was painted from it a while ago, maybe).
+local function alike(piece: BasePart, from: BasePart?): boolean
+	if not from then
+		return true
+	end
+	local function skin(p: BasePart): string
+		local t = p:FindFirstChildOfClass("Texture")
+		return if t then `{t.Texture} {t.Color3}` else ""
+	end
+	return piece.Color == from.Color and piece.Material == from.Material and piece.MaterialVariant == from.MaterialVariant and skin(piece) == skin(from)
+end
+
 local function letGo(o: Open)
 	for _, d in o.hidden do
 		(d :: any).LocalTransparencyModifier = 0
@@ -253,34 +303,61 @@ local function hang(o: Open, car: Model): boolean
 		return false
 	end
 	letGo(o)
-	o.folder:ClearAllChildren()
-	o.door, o.shell = {}, {}
 	local size = plan.ref.Size.X / plan.refSpec[9]
 	local function at(p: any): CFrame
 		return CFrame.new(p[2] * size, p[3] * size, p[4] * size, p[5], p[6], p[7], p[8])
 	end
-	local built: { [string]: Model } = {}
-	for _, pair in { { plan.door, o.door }, { plan.shell, o.shell } } :: { any } do
-		for _, bit in pair[1] do
-			local model = built[bit.name] or Builder.build(bit.name)
-			built[bit.name] = model
-			local part = numbered(model, bit.k)
-			if not part then
-				continue
-			end
-			part.Anchored = true
-			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
-			part.Size = Vector3.new(bit.spec[9], bit.spec[10], bit.spec[11]) * size
-			local piece = { part = part, at = turned(at(bit.spec), part) }
-			if bit.from then
-				dress(part, bit.from, turned(at(bit.fromSpec), bit.from):ToObjectSpace(piece.at))
-			end
-			part.Parent = o.folder
-			table.insert(pair[2], piece)
+	-- (The same car drawn by another model: the pieces that are up already do for it.)
+	local names = { string.format("%.4f", size) }
+	for _, list in { plan.door, plan.shell } :: { any } do
+		for _, bit in list do
+			table.insert(names, `{bit.name}/{bit.k}`)
 		end
 	end
-	for _, m in built do
-		m:Destroy()
+	local key = table.concat(names, " ")
+	local same = o.key == key and #o.door == #plan.door and #o.shell == #plan.shell
+	for _, pair in { { plan.door, o.door }, { plan.shell, o.shell } } :: { any } do
+		for i, bit in pair[1] do
+			same = same and alike(pair[2][i].part, bit.from)
+		end
+	end
+	if same then
+		for _, pair in { { plan.door, o.door }, { plan.shell, o.shell } } :: { any } do
+			for i, bit in pair[1] do
+				pair[2][i].from = bit.from
+			end
+		end
+	else
+		o.folder:ClearAllChildren()
+		o.door, o.shell, o.key, o.up = {}, {}, key, os.clock()
+		local built: { [string]: Model } = {}
+		for _, pair in { { plan.door, o.door }, { plan.shell, o.shell } } :: { any } do
+			for _, bit in pair[1] do
+				local model = built[bit.name] or Builder.build(bit.name)
+				built[bit.name] = model
+				local part = numbered(model, bit.k)
+				if not part then
+					continue
+				end
+				part.Anchored = true
+				part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+				part.Size = Vector3.new(bit.spec[9], bit.spec[10], bit.spec[11]) * size
+				local piece: Piece = { part = part, at = turned(at(bit.spec), part), from = bit.from, shade = part.CastShadow, tiles = {} }
+				if bit.from then
+					dress(part, bit.from, turned(at(bit.fromSpec), bit.from):ToObjectSpace(piece.at))
+				end
+				for _, d in part:GetChildren() do
+					if d:IsA("Texture") then
+						table.insert(piece.tiles, d)
+					end
+				end
+				part.Parent = o.folder
+				table.insert(pair[2], piece)
+			end
+		end
+		for _, m in built do
+			m:Destroy()
+		end
 	end
 	o.car, o.ref, o.refAt, o.size = car, plan.ref, turned(at(plan.refSpec), plan.ref), size
 	for _, p in plan.hide do
@@ -297,33 +374,37 @@ end
 -- Where the car is just now, whatever moved it: from one of its own parts.
 local function draw(o: Open)
 	local ref = o.ref
-	local gone = not ref or not (o.car and o.car.Parent)
-	if gone then
-		-- (Between the parked car and the driver's own copy of it, or the other way round.)
-		for _, list in { o.door, o.shell } do
-			for _, p in list do
-				p.part.LocalTransparencyModifier = 1
-			end
-		end
+	if ref and o.car and o.car.Parent then
+		o.base = ref.CFrame * o.refAt:Inverse()
+	end
+	-- (Between the parked car and the driver's own copy of it, or the other way round, it stays put.)
+	local base = o.base
+	if not base then
 		return
 	end
-	local base = (ref :: BasePart).CFrame * o.refAt:Inverse()
 	local pin = CFrame.new(o.entry.hinge * o.size)
 	local open = base * pin * CFrame.Angles(0, Swing.angle(o.swing) * -o.entry.side, 0) * pin:Inverse()
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}
-	for _, p in o.shell do
-		table.insert(parts, p.part)
-		table.insert(cfs, base * p.at)
-		p.part.LocalTransparencyModifier = 0
-	end
-	for _, p in o.door do
-		table.insert(parts, p.part)
-		table.insert(cfs, open * p.at)
-		p.part.LocalTransparencyModifier = 0
+	for i, list in { o.shell, o.door } do
+		for _, p in list do
+			local pane = p.part.Transparency > 0.05
+			local seen = not o.near and (o.cover <= 0 or not pane)
+			table.insert(parts, p.part)
+			table.insert(cfs, (if i == 1 then base else open) * (if pane and not seen then SUNK else CFrame.identity) * p.at)
+			p.part.LocalTransparencyModifier = if seen then 0 else UNSEEN
+			p.part.CastShadow = seen and p.shade
+			for _, t in p.tiles do
+				t.LocalTransparencyModifier = if seen then 0 else UNSEEN
+			end
+		end
 	end
 	workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	if o.near then
+		return
+	end
 	for _, d in o.hidden do
-		(d :: any).LocalTransparencyModifier = 1
+		local part: any = d
+		part.LocalTransparencyModifier = if o.cover > 0 then 0 else 1
 	end
 end
 
@@ -332,12 +413,28 @@ local function step(dt: number)
 	if not o then
 		return
 	end
-	local shut = Swing.step(o.swing, dt)
-	if o.car and o.car.Parent then
+	if o.near then
+		-- (Gone from beside you: nothing to see, nothing to hear.)
+		if not (o.car and o.car.Parent) then
+			drop()
+		else
+			draw(o)
+		end
+		return
+	end
+	local shut = false
+	local here = o.car ~= nil and o.car.Parent ~= nil
+	if o.cover > 0 and here then
+		o.cover -= dt
+	else
+		o.cover = 0
+		shut = Swing.step(o.swing, dt)
+	end
+	if here then
 		o.lost = 0
 	elseif o.lost == 0 then
 		o.lost = os.clock()
-	elseif os.clock() - o.lost > 2 then
+	elseif os.clock() - o.lost > 1.5 then
 		drop()
 		return
 	end
@@ -353,36 +450,93 @@ local function step(dt: number)
 	draw(o)
 end
 
--- Swings the door of `car` (a model of car `id`) open. Does nothing for a car with no door to open.
-function CarDoor.open(car: Model, id: any)
-	local entry = entryOf(id)
-	if not entry or not CarDoor.ready(id) then
-		return
-	end
-	if now and now.id == id and hang(now, car) then
-		Swing.open(now.swing)
-		return
-	end
+-- Puts the pieces up on a car, unseen.
+local function put(car: Model, id: string, entry: Entry): Open?
 	drop()
 	local folder = Instance.new("Model")
 	folder.Name = "CarDoor"
-	local o: Open = { id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity, size = 1, swing = Swing.new(), lost = 0 }
+	local o: Open = {
+		id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity,
+		size = 1, swing = Swing.new(), base = nil, near = true, up = os.clock(), cover = 0, key = "", lost = 0,
+	}
 	if not hang(o, car) then
 		folder:Destroy()
-		return
+		return nil
 	end
 	now = o
+	draw(o)
+	folder.Parent = workspace
+	return o
+end
+
+-- The car you could get in or out of just now (nil for none): its door's pieces go up, unseen, ready to be
+-- opened. Called every frame (client/GetIn).
+local cannot: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+function CarDoor.near(car: Model?, id: any)
+	local o = now
+	if o and not o.near then
+		return
+	end
+	if o and o.car == car then
+		return
+	end
+	local entry = entryOf(id)
+	if not car or not entry or cannot[car] or not CarDoor.ready(id) then
+		drop()
+		return
+	end
+	if not (o and o.id == id and hang(o, car)) and not put(car, id, entry) then
+		cannot[car] = true
+	end
+end
+
+-- Swings the door of `car` (a model of car `id`) open. Does nothing for a car with no door to open.
+-- Says how long until it starts to move.
+function CarDoor.open(car: Model, id: any): number
+	local entry = entryOf(id)
+	if not entry or not CarDoor.ready(id) then
+		return 0
+	end
+	local o = now
+	if o and o.id == id and not o.near and hang(o, car) then
+		Swing.open(o.swing)
+		return o.cover
+	end
+	-- (Put up as you came near, and not painted since: it's drawn already.)
+	local fresh = o and o.id == id and o.car == car
+	for _, list in if o and fresh then { o.door, o.shell } else {} do
+		for _, p in list do
+			fresh = fresh and alike(p.part, p.from)
+		end
+	end
+	if not fresh then
+		o = put(car, id, entry)
+	end
+	if not o then
+		return 0
+	end
+	o.near = false
+	o.cover = math.max(COVER, DRAWN - (os.clock() - o.up))
 	lastSide = entry.side
 	sound(1.8, 0.14)
 	Swing.open(o.swing)
 	draw(o)
-	folder.Parent = workspace
+	return o.cover
+end
+
+-- `car` is about to go (or be put away): if the door's on it, the car stays drawn where it stands till `ride` says
+-- which model it is next.
+function CarDoor.hold(car: Model)
+	if now and not now.near and now.car == car then
+		draw(now)
+		letGo(now)
+	end
 end
 
 -- The car's drawn by another model now.
 function CarDoor.ride(car: Model, id: any)
 	local o = now
-	if not o then
+	if not o or o.near then
 		return
 	end
 	if o.id ~= id or not hang(o, car) then
@@ -394,7 +548,7 @@ end
 
 -- Shuts it, `wait` seconds from now.
 function CarDoor.shut(wait: number?)
-	if now then
+	if now and not now.near then
 		Swing.shut(now.swing, wait or 0)
 	end
 end
@@ -405,7 +559,7 @@ function CarDoor.side(): number
 end
 
 function CarDoor.isOpen(): boolean
-	return now ~= nil
+	return now ~= nil and not now.near
 end
 
 CarDoor._step = step

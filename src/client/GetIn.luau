@@ -318,6 +318,7 @@ function GetIn.enter(uid: string, model: Model)
 		CarDoor.shut()
 		return
 	end
+	CarDoor.hold(model)
 	if again and left then
 		-- In the parked car again: its copy goes (the real one is round the avatar now).
 		local id = left.model:GetAttribute("CrashId")
@@ -426,7 +427,12 @@ function GetIn.exit()
 	local id = copy and copy:GetAttribute("Model")
 	local drawn = CarDrive.drawn()
 	if drawn then
-		pcall(CarDoor.open, drawn, id)
+		local _, wait = pcall(CarDoor.open, drawn, id)
+		-- (Standing still, the door's on its way before you're out.)
+		local root = rootPart()
+		if CarDoor.isOpen() and root and root.AssemblyLinearVelocity.Magnitude < 4 then
+			task.wait((if type(wait) == "number" then wait else 0) + 0.18)
+		end
 	end
 	local ok, good, at, uid = pcall(function()
 		return rem:InvokeServer("exit")
@@ -724,9 +730,34 @@ local function makePrompt()
 	end)
 end
 
+-- The shapes of a car's door are fetched as it's walked up to (or driven, to get out of it), once a car.
+local nextDoor = 0
+local function wantDoor(id: any)
+	if os.clock() < nextDoor then
+		return
+	end
+	nextDoor = os.clock() + 0.25
+	local rem = remote()
+	if type(id) ~= "string" or not rem or not CarDoor.has(id) then
+		return
+	end
+	-- (Asking whether they're in is what gets them ready to draw.)
+	if not CarDoor.ready(id) and not asked[id] then
+		asked[id] = true
+		task.spawn(function()
+			pcall(function()
+				rem:InvokeServer("door", { model = id })
+			end)
+		end)
+	end
+end
+
 local function stepPrompt()
 	local root = rootPart()
 	if busy or driving() or skiing() or not TownCamera.isWalking() or not root then
+		if not driving() then
+			CarDoor.near(nil)
+		end
 		prompt.Enabled = false
 		return
 	end
@@ -748,24 +779,15 @@ local function stepPrompt()
 	end
 	promptUid, promptModel = bestUid, bestModel
 	if not (bestUid and bestModel) then
+		CarDoor.near(nil)
 		prompt.Enabled = false
 		return
 	end
 	local id = bestModel:GetAttribute("Model")
 	local def = if type(id) == "string" then data.carDef(id) else nil
 	prompt.ObjectText = if def then def.name else ""
-	-- (Walked up to: the shapes of its door are fetched, once a car.)
-	local rem = remote()
-	if type(id) == "string" and rem and not asked[id] and CarDoor.has(id) then
-		asked[id] = true
-		if not CarDoor.ready(id) then
-			task.spawn(function()
-				pcall(function()
-					rem:InvokeServer("door", { model = id })
-				end)
-			end)
-		end
-	end
+	wantDoor(id)
+	CarDoor.near(bestModel, id)
 	promptPart.CFrame = bestModel:GetPivot() + Vector3.new(0, 3, 0)
 	prompt.Enabled = true
 end
@@ -1523,6 +1545,13 @@ function GetIn.start()
 	local nextOwnCheck = 0
 	RunService.RenderStepped:Connect(function()
 		stepPrompt()
+		local ridden = CarDrive.drawn()
+		if ridden then
+			-- (Nearly standing still, you may be about to get out.)
+			local id, root = ridden:GetAttribute("Model"), rootPart()
+			wantDoor(id)
+			CarDoor.near(if root and not busy and root.AssemblyLinearVelocity.Magnitude < 6 then ridden else nil, id)
+		end
 		if left then
 			if not left.model.Parent then
 				-- (Gone with the world it stood in.)
