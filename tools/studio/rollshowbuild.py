@@ -6,9 +6,14 @@ evenly the frames come.
   python tools/studio/rollshowbuild.py <copy>      (the copy must be under the temp folder)
   rojo build <copy> -o <copy>/rollshow.rbxl
 
+With --look it holds chosen moments still for pictures instead (tools/studio/rolllook).
+
 Play it only when it says FAKECHECK real=0. Never publish what it builds."""
 import json, pathlib, subprocess, sys
 
+look = "--look" in sys.argv
+if look:
+    sys.argv.remove("--look")
 if len(sys.argv) != 2:
     sys.exit(__doc__)
 root = pathlib.Path(sys.argv[1]).resolve()
@@ -28,6 +33,8 @@ def edit(path, pairs):
 
 # Times the show's own work each frame.
 edit("src/client/Popups/PackOpen.luau", [("\t\t\tset(t, true)\n", "\t\t\tlocal T0 = os.clock()\n\t\t\tset(t, true)\n\t\t\t_G.ShowWork = (_G.ShowWork or 0) + os.clock() - T0\n")])
+if look:
+    edit("src/client/Popups/PackOpen.luau", [("\t\t\tlocal t = os.clock() - t0\n", "\t\t\tlocal t = _G.RollHold or os.clock() - t0\n")])
 # (One of its trials holds the place still.)
 edit("src/client/RollWorld.luau", [("\t\tworkspace:BulkMoveTo(", "\t\tif not _G.RollStill then workspace:BulkMoveTo("), ("Enum.BulkMoveMode.FireCFrameChanged)", "Enum.BulkMoveMode.FireCFrameChanged) end")])
 # A picture not uploaded yet: one of the same size stands in, so it costs the same to draw.
@@ -45,5 +52,5 @@ d["name"] = "CartopiaRollShowCheck"
 d["tree"]["ServerScriptService"].pop("LineZeroTour")
 scripts = d["tree"]["StarterPlayer"]["StarterPlayerScripts"]
 scripts.pop("LineZeroTour")
-scripts["RollShowRate"] = {"$path": "tools/studio/rollshow.client.luau"}
+scripts["RollShowRate"] = {"$path": "tools/studio/rolllook.client.luau" if look else "tools/studio/rollshow.client.luau"}
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")

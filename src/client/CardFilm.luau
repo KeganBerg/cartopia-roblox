@@ -436,7 +436,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			local all, parked = def.set()
 			rest()
 			local w = window()
-			local sections, cars = CardFilms.seen(film, all, parked, w.w / math.max(1, w.h), if low then 0.016 else 0.005, rest)
+			local sections, cars = CardFilms.seen(film, all, parked, w.w / math.max(1, w.h), if low then 0.016 else 0.01, rest)
 			local count = 0
 			for _, q in sections do
 				local at = frame * CFrame.new(q.x, q.y, q.z) * CFrame.Angles(0, q.yaw, 0) * CFrame.Angles(0, 0, q.tilt)
@@ -533,7 +533,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			local low = math.deg(math.atan2(flat, d[2])) / 15
 			-- (By night too: the game's moonlight comes from there, and once Roblox's own sun has set
 			-- the sky and everything under it go black: see DayNight.)
-			Lighting.ClockTime = 12 - low
+			Lighting.ClockTime, Lighting.GeographicLatitude = 12 - low, 0
 			Lighting.Brightness *= look.moon
 			if look.night then
 				-- (And a softer glow than the town's by night, or a white car's a blur.)
@@ -551,6 +551,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 		else
 			local d = look.sunDir
 			Lighting.ClockTime = 12 - math.deg(math.atan2(math.sqrt(d[1] * d[1] + d[3] * d[3]), d[2])) / 15
+			Lighting.GeographicLatitude = 0
 			Lighting.ColorShift_Top = hex(look.sun)
 		end
 	end
@@ -565,6 +566,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 		TownCamera.setPaused(true, true)
 		cam.CameraType = Enum.CameraType.Scriptable
 		local look = def.look
+		DayNight.film = true
 		if look.phase then
 			ClockShift.frozen = clock.nextPhaseAt(look.phase, SUMMER)
 			DayNight.tropic = true
@@ -655,6 +657,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			cam.CameraType = k.kind
 			ClockShift.frozen = k.frozen
 			DayNight.tropic = k.tropic
+			DayNight.film = false
 			DayNight.setIndoor(k.indoor)
 			if not k.paused then
 				TownCamera.setPaused(false)

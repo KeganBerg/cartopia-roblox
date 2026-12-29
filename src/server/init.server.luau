@@ -174,12 +174,14 @@ local WorldQuests = require(ReplicatedStorage.Shared:WaitForChild("WorldQuests")
 local AUTOSAVE = 5 * 60 -- seconds; well inside Saves.LOCK_TTL
 local TICK = 1 -- seconds between town clock ticks, as on the web
 
+local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))
 local saves = Saves.new({
 	store = DataStoreService:GetDataStore("Towns_v1"),
 	job = if RunService:IsStudio() then Saves.STUDIO_JOB else game.JobId,
 	now = os.time,
+	-- What a newer server saved that this one doesn't know is kept (Saves.carry).
+	knows = { save = towns:knows(), boosts = Boosts.KNOWS },
 })
-local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))
 -- Race licences (shared/Licence): a car above the player's level can't be picked to race.
 Towns.GUARDS.setRaceCar = function(s: any, _search: any, args: { any }): (boolean, string?)
 	local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
@@ -1628,6 +1630,7 @@ homes = (require(script.Homes) :: any).new({
 		Drive.set(player, false)
 	end,
 })
+Boosts.KNOWS.home = (require(script.Homes) :: any).KNOWS
 homes:start()
 
 -- Invite rewards (server/Invites): a new player who joined from a friend's game invite counts as

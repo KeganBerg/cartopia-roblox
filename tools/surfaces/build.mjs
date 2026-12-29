@@ -1,14 +1,15 @@
 // Draws the game's own building surfaces: for each one, three tiling pictures for a Roblox
 // MaterialVariant, all made from procedural noise (no photos).
 //
-//   color      multiplied by the part's colour, averaging near white so a part keeps its colour
+//   color      multiplied by the part's colour, as dark on average as Roblox's own material is, so
+//              a place keeps its colours
 //   normal     which way each grain, joint and dent faces, worked out from the surface's height
 //   roughness  where it's worn smooth (shines) and where it's dusty (doesn't)
 //
 //   metalness  only on Metal (bare metal, a little duller where it's smudged)
 //   glow       only on Leaves and Fabric, how much light comes through (thin parts more, ribs and
 //              seams less): Roblox has no subsurface scattering, so an emissive mask stands in for it.
-//              Uploaded but not used yet: Rojo 7.4.4 can't write a variant's emissive mask.
+//              Uploaded but not used yet (Rojo 7.6.1 writes a variant's EmissiveMaskContent).
 //
 // Writes build/surfaces/<name>-<map>.png and build/surfaces/list.json for tools/models/upload.mjs
 // ("surface:<name>-<map>-<hash>"), then src/materials/Surf*.model.json (in MaterialService) and
@@ -71,29 +72,15 @@ function cells(u, v, n, seed) {
 }
 
 // Each surface: the Roblox material it's drawn over (its own name if not given),
-// `also`: more variants wearing the same pictures over other materials, studs one picture covers, how deep its relief is drawn, and `at(u, v)` giving a
-// spot's height (0 low to 1 high), its shade (times the part's colour) and its roughness.
+// `also`: more variants wearing the same pictures over other materials, studs one picture covers,
+// how deep its relief is drawn, `shade` its average shade, and `at(u, v)` giving a spot's height
+// (0 low to 1 high), its shade (times the part's colour) and its roughness.
+//
+// Brick, asphalt, cobbles and pavers are left to Roblox's own, which looked better side by side in
+// Studio (2026-12-28): their pale mortar and joints can't be had by multiplying the part's colour.
 export const SURFACES = {
-  Brick: {
-    studs: 6, depth: 5,
-    at(u, v) {
-      const rows = 12, across = 4
-      const row = Math.floor(v * rows), wob = fbm(u, v, 24, 24, 3, 2) * 0.012
-      const x = mod(u * across + (row % 2) * 0.5, across), col = Math.floor(x)
-      // Distance in from the brick's edge, in picture widths.
-      const ex = Math.min(x - col, 1 - (x - col)) / across, ey = Math.min(v * rows - row, 1 - (v * rows - row)) / rows
-      const r = 0.006, in_ = Math.min(ex, ey) + wob * 0.18
-      const face = step(r * 0.7, r * 1.9, in_)
-      const id = hash(col, row, 5), grit = fbm(u, v, 48, 48, 7, 3), pits = step(0.25, 0.1, cells(u, v, 40, 9)[0]) * (id > 0.4 ? 1 : 0.3)
-      return {
-        h: lerp(0.18 + grit * 0.1, 0.8 + (id - 0.5) * 0.16 + grit * 0.1 - pits * 0.16, face),
-        c: lerp(1.0 + grit * 0.08, 0.84 + id * 0.18 + grit * 0.12 - pits * 0.08, face),
-        r: lerp(0.97, 0.78 + grit * 0.12 + (id - 0.5) * 0.1, face),
-      }
-    },
-  },
   Concrete: {
-    studs: 12, depth: 2.2,
+    shade: 0.73, studs: 12, depth: 2.6,
     at(u, v) {
       const big = fbm(u, v, 3, 3, 11, 4), fine = fbm(u, v, 64, 64, 13, 3), [d, id] = cells(u, v, 34, 15)
       const pore = id > 0.9 ? step(0.17, 0.05, d) * 0.7 : 0
@@ -101,64 +88,30 @@ export const SURFACES = {
     },
   },
   Limestone: {
-    studs: 10, depth: 2.4,
+    shade: 0.88, studs: 10, depth: 2.6,
     at(u, v) {
       const warp = fbm(u, v, 3, 3, 21, 3) * 0.05, beds = fbm(u + warp, v + warp, 2, 14, 23, 4), fine = fbm(u, v, 56, 56, 25, 3)
-      const [d, id] = cells(u, v, 22, 27), pit = id > 0.78 ? step(0.24, 0.08, d) : 0
-      return { h: 0.6 + beds * 0.18 + fine * 0.16 - pit * 0.35, c: 0.95 + beds * 0.12 + fine * 0.05 - pit * 0.1, r: 0.74 + beds * 0.14 + fine * 0.1 }
-    },
-  },
-  Asphalt: {
-    studs: 8, depth: 4,
-    at(u, v) {
-      // Crushed stone of two sizes set in tar, polished along the parts tyres have worn.
-      const [d, id] = cells(u, v, 62, 31), [e, jd] = cells(u, v, 118, 37), worn = fbm(u, v, 3, 3, 33, 4), fine = fbm(u, v, 100, 100, 35, 2)
-      const big = id > 0.45 ? step(0.5, 0.34, d) : 0, small = step(0.5, 0.3, e) * (1 - big)
-      return {
-        h: 0.25 + big * (0.3 + id * 0.25) + small * (0.12 + jd * 0.2) + fine * 0.08,
-        c: 0.8 + big * (id - 0.6) * 0.5 + small * (jd - 0.4) * 0.3 + worn * 0.08 + fine * 0.04,
-        r: 0.95 - big * 0.12 - Math.max(0, worn) * 0.12,
-      }
+      // (Many small pits in the beds: a few big ones read as spots.)
+      const [d, id] = cells(u, v, 58, 27), pit = id > 0.62 ? step(0.3, 0.05, d) * step(-0.25, 0.3, beds) : 0
+      return { h: 0.6 + beds * 0.18 + fine * 0.16 - pit * 0.28, c: 0.95 + beds * 0.11 + fine * 0.05 - pit * 0.05, r: 0.74 + beds * 0.14 + fine * 0.1 }
     },
   },
   WoodPlanks: {
-    studs: 6, depth: 3,
+    shade: 0.77, studs: 6, depth: 3,
     at(u, v) {
       const n = 6, k = Math.floor(v * n), f = v * n - k, id = hash(k, 1, 41), gap = step(0.0, 0.045, Math.min(f, 1 - f))
       const warp = fbm(u, v, 2, 12, 43 + k, 3) * 0.9
       const grain = Math.sin((f * 5 + warp + id * 9) * Math.PI * 2) * 0.5 + 0.5, fibre = fbm(u, v, 6, 128, 45, 3)
       const end = Math.abs(mod(u - id + 0.5, 1) - 0.5), join_ = step(0.0, 0.004, end)
       const g = gap * join_
-      return { h: lerp(0.05, 0.7 + grain * 0.06 + fibre * 0.14 + (id - 0.5) * 0.14, g), c: lerp(0.5, 0.86 + (id - 0.5) * 0.18 + grain * 0.1 + fibre * 0.12, g), r: lerp(0.95, 0.62 + fibre * 0.16 - grain * 0.08, g) }
+      return { h: lerp(0.05, 0.7 + grain * 0.06 + fibre * 0.14 + (id - 0.5) * 0.14, g), c: lerp(0.45, 0.84 + (id - 0.5) * 0.24 + grain * 0.16 + fibre * 0.2, g), r: lerp(0.95, 0.62 + fibre * 0.16 - grain * 0.08, g) }
     },
   },
   Wood: {
-    studs: 5, depth: 1.3,
+    shade: 0.77, studs: 5, depth: 1.5,
     at(u, v) {
       const warp = fbm(u, v, 2, 5, 51, 3), grain = Math.sin((v * 13 + warp * 1.7) * Math.PI * 2) * 0.5 + 0.5, fibre = fbm(u, v, 5, 120, 53, 3)
-      return { h: 0.6 + grain * 0.07 + fibre * 0.16, c: 0.91 + grain * 0.045 + fibre * 0.07, r: 0.56 + fibre * 0.12 - grain * 0.05 }
-    },
-  },
-  // Hand-set stones with worn, rounded tops, in rows, no two quite alike.
-  Cobblestone: {
-    studs: 9, depth: 6,
-    at(u, v) {
-      const rows = 12, across = 12, bend = fbm(u, v, 6, 6, 101, 2) * 0.012
-      const y = mod(v + bend, 1) * rows, row = Math.floor(y), x = mod(u * across + (row % 2) * 0.5 + bend * 6, across), col = Math.floor(x)
-      const id = hash(col, row, 103), jd = hash(col, row, 105), gx = Math.min(x - col, 1 - (x - col)), gy = Math.min(y - row, 1 - (y - row))
-      // (Rounded corners: how far in from the joint, less near a corner.)
-      const m = 0.24, in_ = m - Math.hypot(Math.max(0, m - gx), Math.max(0, m - gy)), dome = step(0.03, 0.24, in_), grit = fbm(u, v, 60, 60, 107, 3)
-      return { h: 0.12 + dome * (0.55 + (id - 0.5) * 0.14) + grit * 0.09, c: lerp(0.66, 0.88 + (jd - 0.5) * 0.2, dome) + grit * 0.09, r: 0.92 - dome * 0.2 + grit * 0.08 }
-    },
-  },
-  // Brick pavers laid flat and close, their edges slightly eased.
-  Pavement: {
-    studs: 8, depth: 4,
-    at(u, v) {
-      const rows = 16, across = 8, row = Math.floor(v * rows), x = mod(u * across + (row % 2) * 0.5, across), col = Math.floor(x)
-      const id = hash(col, row, 111), e = Math.min(Math.min(x - col, 1 - (x - col)) / across, Math.min(v * rows - row, 1 - (v * rows - row)) / rows)
-      const face = step(0.0015, 0.0065, e), grit = fbm(u, v, 56, 56, 113, 3), worn = fbm(u, v, 3, 3, 115, 3)
-      return { h: lerp(0.2, 0.7 + (id - 0.5) * 0.1 + grit * 0.12, face), c: lerp(0.7, 0.9 + (id - 0.5) * 0.16 + grit * 0.09 + worn * 0.06, face), r: lerp(0.95, 0.8 + grit * 0.1 - worn * 0.12, face) }
+      return { h: 0.6 + grain * 0.07 + fibre * 0.16, c: 0.88 + grain * 0.12 + fibre * 0.16, r: 0.56 + fibre * 0.12 - grain * 0.05 }
     },
   },
   // Trowelled render: broad soft swells and a fine sand grain.
@@ -186,7 +139,7 @@ export const SURFACES = {
   },
   // Overlapping pointed leaves, each lying its own way with a rib down its middle.
   Leaves: {
-    base: 'Grass', glow: true, studs: 4, depth: 6,
+    base: 'Grass', glow: true, shade: 0.5, studs: 4, depth: 6,
     at(u, v) {
       const n = 13, x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y)
       let top = -1, out = { h: 0.08, c: 0.5, r: 0.95 }
@@ -233,8 +186,8 @@ export function draw(s) {
     const gy = (H(-1, 1) + 2 * H(0, 1) + H(1, 1) - H(-1, -1) - 2 * H(0, -1) - H(1, -1)) / 8 * s.depth
     const len = Math.hypot(gx, gy, 1)
     normal[i * 3] = byte(-gx / len * 0.5 + 0.5); normal[i * 3 + 1] = byte(gy / len * 0.5 + 0.5); normal[i * 3 + 2] = byte(1 / len * 0.5 + 0.5)
-    // The shade's average is held at 0.93, so no part turns darker or lighter by more than a touch.
-    color.fill(byte(c[i] * 0.93 / mean), i * 3, i * 3 + 3)
+    // The shade's average is held at `shade`: how dark Roblox's own material is, measured in Studio.
+    color.fill(byte(c[i] * (s.shade ?? 0.93) / mean), i * 3, i * 3 + 3)
     roughness.fill(byte(r[i]), i * 3, i * 3 + 3)
   }
   const maps = { color, normal, roughness }

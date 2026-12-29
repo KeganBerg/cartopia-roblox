@@ -499,6 +499,23 @@ function Towns.snapshot(self: Towns, userId: number): { save: any, need: any, pa
 	return { save = self.saveOf(self.states[userId]), need = need, panel = panel, upgrading = upgrading, toasts = toasts, search = state.search, popups = popups, sounds = sounds }
 end
 
+-- Every key this version's saves can hold (Saves.carry): each one saveOf reads from the town, whether
+-- or not it ends up writing it, so a part that's empty right now still counts as known.
+function Towns.knows(self: Towns): { [string]: any }
+	local known: { [string]: any } = {}
+	local base = self.base
+	local out = self.saveOf(setmetatable({}, {
+		__index = function(_, key)
+			known[key] = true
+			return base[key]
+		end,
+	}))
+	for key in out do
+		known[key] = true
+	end
+	return known
+end
+
 -- The save to write to the DataStore.
 function Towns.save(self: Towns, userId: number): any
 	local state = assert(self.states[userId], "town not open")

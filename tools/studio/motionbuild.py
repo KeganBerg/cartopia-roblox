@@ -36,9 +36,19 @@ g = root / "src/server/GetIn.luau"
 t = g.read_text(encoding="utf-8")
 assert "if not everyday(spec.model) then" in t
 g.write_text(t.replace("if not everyday(spec.model) then", "if false then"), encoding="utf-8")
+# (The car doors, before they're switched on for everyone.)
+c = root / "src/client/CarDoor.luau"
+c.write_text(c.read_text(encoding="utf-8").replace("CarDoor.ON = false", "CarDoor.ON = true"), encoding="utf-8")
+assert "CarDoor.ON = true" in c.read_text(encoding="utf-8")
+# (The flashing lights notice comes up over a new player's town.)
+f = root / "src/client/Popups/FlashWarning.luau"
+t = f.read_text(encoding="utf-8")
+old = "if not Prefs.loaded or Prefs.get().flashHide then"
+assert t.count(old) == 1, "FlashWarning has changed"
+f.write_text(t.replace(old, "if true then"), encoding="utf-8")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
-d["name"] = "CartopiaMotionCheck"
+d["name"] = "TEST BUILD cars (Claude)"
 d["tree"]["ServerScriptService"].pop("LineZeroTour")
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"].pop("LineZeroTour")
 d["tree"]["ServerScriptService"]["MotionTour"] = {"$path": "tools/studio/motiontour.server.luau"}

@@ -90,6 +90,32 @@ function HomesServer.load(self: any, userId: number, saved: any)
 	self.states[userId] = s
 end
 
+-- The parts of the saved homes this version knows (Saves.carry). A home or a piece of furniture from
+-- a newer version isn't in the loaded state, so by its id it's kept as it was saved. Whatever
+-- toSave starts writing goes in here too.
+local function isTier(id: any): boolean
+	return Homes.TIERS[id] ~= nil
+end
+HomesServer.KNOWS = {
+	tier = true,
+	rent = true,
+	door = true,
+	owned = isTier,
+	pref = isTier,
+	layouts = isTier,
+	starter = isTier,
+	looks = isTier,
+	sized = isTier,
+	items = function(id: any): boolean
+		return Homes.item(id) ~= nil
+	end,
+}
+
+local function newerRent(raw: any): any
+	local rent = type(raw) == "table" and raw.rent
+	return if type(rent) == "table" and not isTier(rent.tier) then rent else nil
+end
+
 -- What to write with the save (the loaded state, or what was loaded if nothing's open).
 function HomesServer.toSave(self: any, userId: number): any
 	local s = self.states[userId]
@@ -99,7 +125,8 @@ function HomesServer.toSave(self: any, userId: number): any
 	return {
 		tier = s.tier,
 		owned = s.owned,
-		rent = s.rent,
+		-- (Paid rent on a home only a newer version has is kept.)
+		rent = s.rent or newerRent(self.raw[userId]),
 		pref = s.pref,
 		items = s.items,
 		layouts = s.layouts,
