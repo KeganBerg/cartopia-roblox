@@ -15,6 +15,8 @@
 -- Close by, the whole car is let go of and its body rides on its springs too (shared/Suspension):
 -- it lies along the hills, rolls in the bends and dips on the brakes, as our own does.
 --
+-- Getting in and out of it, its door swings and they climb in (client/OtherBoarding).
+--
 -- Kept light for phones: only cars near enough to see get their wheels turned (the rest keep them
 -- straight, still on the car), and fewer drifting cars draw smoke and marks on low settings.
 
@@ -29,6 +31,7 @@ local DriftFx = require(script.Parent:WaitForChild("DriftFx")) :: any
 local DustFx = require(script.Parent:WaitForChild("DustFx")) :: any
 local SnowTracks = require(script.Parent:WaitForChild("SnowTracks")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
+local OtherBoarding = require(script.Parent:WaitForChild("OtherBoarding")) :: any
 
 local OtherCars = {}
 
@@ -121,6 +124,11 @@ local function free(l: Loose)
 end
 
 local function settle(c: Car)
+	-- (Got out of: it stands where the server left it, not round the avatar any more. server/LeftCars)
+	if c.model.Parent ~= c.root.Parent then
+		c.wheels.on, c.shell.on = false, false
+		return
+	end
 	hold(c.shell, c.root)
 	if c.wheels.on then
 		hold(c.wheels, c.root)
@@ -271,14 +279,25 @@ local function step(dt: number)
 		local model = character and character:FindFirstChild("Car") :: Model?
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local c = cars[player]
+		local known: Model? = nil -- (the same car, measured again)
 		if c and (c.model ~= model or c.root ~= root or not c.model.Parent or c.stale) then
+			if c.model ~= model then
+				OtherBoarding.left(player, c.model)
+			end
+			known = if c.model == model then model else nil
 			forget(player)
 			c = nil
 		end
 		if not (model and root) then
+			if root then
+				OtherBoarding.foot(player, root, dt)
+			end
 			continue
 		end
 		if not c then
+			if known ~= model then
+				OtherBoarding.arrive(player, character :: Model, root, model, (root.CFrame.Position - eye).Magnitude)
+			end
 			-- Measured once, as the server welded it (straight wheels).
 			local made = setUp(model, root)
 			cars[player] = made
@@ -326,6 +345,8 @@ local function step(dt: number)
 			end
 		end
 
+		OtherBoarding.step(player, model, root, dt, d, car.vel.Magnitude, car.shell.on)
+
 		-- Drift: the angle between the nose and the way it's going.
 		local key = tostring(player.UserId)
 		local speed = car.vel.Magnitude
@@ -351,6 +372,7 @@ local function step(dt: number)
 	end
 	for player in cars do
 		if player.Parent ~= Players then
+			OtherBoarding.forget(player)
 			forget(player)
 		end
 	end
@@ -358,10 +380,21 @@ end
 
 -- One frame (tools/emulate/othercars.luau steps it by hand).
 OtherCars.step = step
+-- (More of somebody's car has come: tools/emulate/boarding.luau, where no event fires.)
+function OtherCars._again(player: Player)
+	local c = cars[player]
+	if c then
+		c.stale = true
+	end
+end
 
 function OtherCars.start()
 	RunService.Heartbeat:Connect(step)
-	Players.PlayerRemoving:Connect(forget)
+	Players.PlayerRemoving:Connect(function(player)
+		OtherBoarding.forget(player)
+		forget(player)
+	end)
+	OtherBoarding.start()
 end
 
 return OtherCars

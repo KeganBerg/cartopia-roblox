@@ -8,6 +8,8 @@
 -- the driver's own copy once they're in it (client/CarDrive), and the parked one it leaves behind.
 --
 -- Looks only: nobody waits for it. A car driven off has its door pulled shut on the way.
+--
+-- Other players' doors too, as you see them get in and out (client/OtherCars): CarDoor.other.
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,6 +40,7 @@ type Open = {
 	cover: number, -- seconds left of the pieces standing over the whole car, before it's hidden
 	key: string, -- which pieces they are
 	lost: number, -- since when it's had no car (os.clock()), or 0
+	loud: number, -- how loud its latch is (another player's: further off)
 }
 
 local CarDoor = {}
@@ -67,6 +70,7 @@ CarDoor.onShut = nil :: ((side: number) -> ())?
 
 local now: Open? = nil
 local lastSide = 1
+local others: { Open } = {} -- other players'
 
 local function entryOf(id: any): Entry?
 	local all = Catalog.DOORS
@@ -277,10 +281,17 @@ local function letGo(o: Open)
 	o.car, o.ref = nil, nil
 end
 
-local function drop()
-	local o = now
+local function drop(which: Open?)
+	local o = which or now
 	if o then
-		now = nil
+		if o == now then
+			now = nil
+		else
+			local i = table.find(others, o)
+			if i then
+				table.remove(others, i)
+			end
+		end
 		letGo(o)
 		o.folder:Destroy()
 	end
@@ -408,15 +419,11 @@ local function draw(o: Open)
 	end
 end
 
-local function step(dt: number)
-	local o = now
-	if not o then
-		return
-	end
+local function stepOne(o: Open, dt: number)
 	if o.near then
 		-- (Gone from beside you: nothing to see, nothing to hear.)
 		if not (o.car and o.car.Parent) then
-			drop()
+			drop(o)
 		else
 			draw(o)
 		end
@@ -435,14 +442,15 @@ local function step(dt: number)
 	elseif o.lost == 0 then
 		o.lost = os.clock()
 	elseif os.clock() - o.lost > 1.5 then
-		drop()
+		drop(o)
 		return
 	end
 	if shut then
 		local side = o.entry.side
-		drop()
-		sound(0.95, 0.3)
-		if CarDoor.onShut then
+		local mine = o == now
+		drop(o)
+		sound(0.95, 0.3 * o.loud)
+		if mine and CarDoor.onShut then
 			CarDoor.onShut(side)
 		end
 		return
@@ -450,20 +458,35 @@ local function step(dt: number)
 	draw(o)
 end
 
--- Puts the pieces up on a car, unseen.
-local function put(car: Model, id: string, entry: Entry): Open?
-	drop()
+local function step(dt: number)
+	if now then
+		stepOne(now, dt)
+	end
+	for i = #others, 1, -1 do
+		stepOne(others[i], dt)
+	end
+end
+
+-- Puts the pieces up on a car, unseen: yours, or another player's (`theirs`).
+local function put(car: Model, id: string, entry: Entry, theirs: boolean?): Open?
+	if not theirs then
+		drop()
+	end
 	local folder = Instance.new("Model")
 	folder.Name = "CarDoor"
 	local o: Open = {
 		id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity,
-		size = 1, swing = Swing.new(), base = nil, near = true, up = os.clock(), cover = 0, key = "", lost = 0,
+		size = 1, swing = Swing.new(), base = nil, near = true, up = os.clock(), cover = 0, key = "", lost = 0, loud = 1,
 	}
 	if not hang(o, car) then
 		folder:Destroy()
 		return nil
 	end
-	now = o
+	if theirs then
+		table.insert(others, o)
+	else
+		now = o
+	end
 	draw(o)
 	folder.Parent = workspace
 	return o
@@ -551,6 +574,60 @@ end
 
 function CarDoor.isOpen(): boolean
 	return now ~= nil and not now.near
+end
+
+-- Another player's door, swung open on `car` (`loud`: 0 to 1). Drives itself from then on: shut it with
+-- CarDoor.shutOther, and tell it when their car's drawn by another model (CarDoor.rideOther). nil: that car
+-- has no door to open, or there are enough open already.
+-- `unseen`: only put up, ready for CarDoor.openOther.
+function CarDoor.other(car: Model, id: any, loud: number, unseen: boolean?): any
+	local entry = entryOf(id)
+	if not entry or not CarDoor.ready(id) or #others >= 3 then
+		return nil
+	end
+	local o = put(car, id, entry, true)
+	if not o then
+		return nil
+	end
+	o.loud = loud
+	if not unseen then
+		CarDoor.openOther(o)
+	end
+	return o
+end
+
+function CarDoor.openOther(o: any)
+	if not o.near or not table.find(others, o) then
+		return
+	end
+	o.near, o.cover = false, math.max(COVER, DRAWN - (os.clock() - o.up))
+	sound(1.8, 0.14 * o.loud)
+	Swing.open(o.swing)
+	draw(o)
+end
+
+function CarDoor.shutOther(o: any, wait: number?)
+	if o.near then
+		-- (Never opened.)
+		drop(o)
+		return
+	end
+	Swing.shut(o.swing, wait or 0)
+end
+
+function CarDoor.rideOther(o: any, car: Model)
+	if table.find(others, o) then
+		if hang(o, car) then
+			draw(o)
+		else
+			drop(o)
+		end
+	end
+end
+
+-- (Gone: shut, or its car's no longer there.)
+function CarDoor.isUp(o: any): boolean
+	return table.find(others, o) ~= nil
 end
 
 CarDoor._step = step
