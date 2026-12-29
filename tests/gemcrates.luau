@@ -121,6 +121,26 @@ return function(test)
 		assert(crates.pityLeft(crates.crateDef("gold"), 5) == 1, "after 5 dry, the next is the pity")
 	end)
 
+	test("gem crates: no promise of a car or a Legendary once the last one is won", function()
+		for _, id in { "gold", "diamond" } do
+			local cars, owned = {}, { skins = {}, modSkins = {}, hats = {}, callCards = {} }
+			assert(GemCrates.promises(id, cars, owned), id .. " promises at first")
+			for _, it in GemCrates.items(id) do
+				if id == "diamond" and it.kind ~= "car" or id == "gold" and not it.legendary then
+					continue
+				end
+				assert(GemCrates.promises(id, cars, owned), id .. " promises until the last")
+				if it.kind == "car" then
+					table.insert(cars, { model = it.id })
+				else
+					table.insert(if it.kind == "hat" then owned.hats elseif it.kind == "callcard" then owned.callCards elseif it.part then owned.modSkins else owned.skins, it.id)
+				end
+			end
+			assert(not GemCrates.promises(id, cars, owned), id .. " has none left")
+			assert(GemCrates.left(id, cars, owned) > 0, id .. " still has other prizes")
+		end
+	end)
+
 	test("gem crates: the server opens one for gems with a crate prize, refuses a full set", function()
 		local store = need("store")
 		local towns = Towns.new(store, function()
