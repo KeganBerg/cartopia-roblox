@@ -15,7 +15,6 @@
 -- It runs on this player's client only and never changes the game. Nothing off the screen or
 -- further than FAR moves (client/InView), and all of it goes in one BulkMoveTo a frame.
 
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -24,8 +23,15 @@ local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :
 local Show = require(Shared:WaitForChild("LandmarkShow")) :: any
 local InView = require(script.Parent:WaitForChild("InView"))
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local ClockShift = require(script.Parent:WaitForChild("ClockShift"))
 
 local LandmarkLife = {}
+
+-- The town's time in hours, for the Grand Hotel's clock (Lighting.ClockTime only stands the sun).
+local function townHour(): number
+	return clock.townHour(ClockShift.now())
+end
 
 local S = Catalog.SCALE -- studs per web unit
 local LANDMARKS = { grandhotel = true, aquarium = true, planetarium = true, symphony = true, spacecenter = true }
@@ -361,9 +367,9 @@ function LandmarkLife.pose(t: Thing, now: number): CFrame?
 	elseif k == "dish" then
 		return CFrame.Angles(0, Show.dish(now, t.n), 0)
 	elseif k == "hour" then
-		return CFrame.Angles(0, 0, -(Lighting.ClockTime % 12) / 12 * 2 * math.pi)
+		return CFrame.Angles(0, 0, -(townHour() % 12) / 12 * 2 * math.pi)
 	elseif k == "minute" then
-		return CFrame.Angles(0, 0, -(Lighting.ClockTime % 1) * 2 * math.pi)
+		return CFrame.Angles(0, 0, -(townHour() % 1) * 2 * math.pi)
 	end
 	return CFrame.identity
 end

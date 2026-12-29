@@ -10,11 +10,9 @@
 -- Alpenglow Village's buildings and the pinewoods are client/Farmland's (shared/SnowTown,
 -- shared/SnowWoods); the shops' insides client/Interiors'.
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
@@ -24,42 +22,21 @@ local SnowcrestClient = {}
 
 local player = Players.LocalPlayer
 
--- The crisp mountain grade: a whisper of blue, a little brighter, a touch less colour.
+-- The crisp mountain grade: a whisper of blue, a touch less colour, and less glare off the snow by day.
 SnowcrestClient.TINT = Color3.new(0.975, 0.99, 1)
-SnowcrestClient.BRIGHTNESS = 0.02
+SnowcrestClient.BRIGHTNESS = 0
+-- (Studio 2026-12-28: by day the snow read 244 of 255 and the far hills vanished into the sky.)
+SnowcrestClient.EXPOSURE = -0.25
 SnowcrestClient.SATURATION = -0.03
-local EASE = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 local lookOn = false
-local grade: ColorCorrectionEffect? = nil
-local tween: Tween? = nil
 
 local function setLook(on: boolean)
 	if on == lookOn then
 		return
 	end
 	lookOn = on
-	local g = grade
-	if not g then
-		local made = Instance.new("ColorCorrectionEffect")
-		made.Name = "SnowcrestCrisp"
-		made.TintColor = Color3.new(1, 1, 1)
-		made.Saturation = 0
-		made.Brightness = 0
-		made.Parent = Lighting
-		grade = made
-		g = made
-	end
-	if tween then
-		tween:Cancel()
-	end
-	local t = TweenService:Create(g :: ColorCorrectionEffect, EASE, {
-		TintColor = if on then SnowcrestClient.TINT else Color3.new(1, 1, 1),
-		Saturation = if on then SnowcrestClient.SATURATION else 0,
-		Brightness = if on then SnowcrestClient.BRIGHTNESS else 0,
-	})
-	tween = t
-	t:Play()
+	DayNight.setPlace("snowcrest", if on then { tint = SnowcrestClient.TINT, saturation = SnowcrestClient.SATURATION, brightness = SnowcrestClient.BRIGHTNESS, exposure = SnowcrestClient.EXPOSURE } else nil)
 	DayNight.snowcrest = on
 	player:SetAttribute("InSnowcrest", if on then true else nil)
 end
