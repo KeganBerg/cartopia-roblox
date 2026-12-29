@@ -89,11 +89,11 @@ export type Place = {
 	region: string?,
 }
 Breakaway.PLACES = {
-	{ id = "country", name = "Country Loop", at = "on the Country Loop", pi = 50, trick = "Watch out: it spins round and doubles back!" },
-	{ id = "farms", name = "Farms", at = "in the Farms", pi = 60, trick = "It cuts through the corn and leaps the ditches!" },
-	{ id = "velora", name = "Velora", at = "in Velora", pi = 70, trick = "It weaves through the traffic and dives round every corner!" },
-	{ id = "snowcrest", name = "Snowcrest", at = "in Snowcrest", pi = 80, trick = "It slides for miles on the frozen lake!" },
-	{ id = "badlands", name = "Sundown Badlands", at = "in the Sundown Badlands", pi = 90, trick = "It hides in its dust and jumps the canyon!" },
+	{ id = "country", name = "Country Loop", at = "on the Country Loop", pi = 50, trick = "Watch out: it doubles back!" },
+	{ id = "farms", name = "Farms", at = "in the Farms", pi = 60, trick = "It cuts the corn and leaps ditches!" },
+	{ id = "velora", name = "Velora", at = "in Velora", pi = 70, trick = "It weaves through the traffic!" },
+	{ id = "snowcrest", name = "Snowcrest", at = "in Snowcrest", pi = 80, trick = "It slides over the frozen lake!" },
+	{ id = "badlands", name = "Sundown Badlands", at = "in the Sundown Badlands", pi = 90, trick = "It hides in dust and jumps the canyon!" },
 } :: { Place }
 
 -- The day a moment (Unix ms) is in: links and catches start afresh at midnight UTC, as the game's

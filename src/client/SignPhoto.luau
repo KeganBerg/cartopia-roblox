@@ -42,11 +42,9 @@ function SignPhoto.draw(parent: Instance, photo: Photo): boolean
 	view.Ambient = Color3.fromRGB(150, 140, 150)
 	view.LightColor = Color3.fromRGB(255, 236, 214)
 	view.LightDirection = Vector3.new(-0.7, -1, -0.5)
-	-- (Its shadow on the road: a dark disc under it.)
+	-- (Its shadow on the road, out to its wheels.)
 	local dark = Instance.new("Part")
-	dark.Shape = Enum.PartType.Cylinder
-	dark.Size = Vector3.new(0.02, 7.4, 17.6)
-	dark.CFrame = CFrame.Angles(0, 0, math.pi / 2)
+	dark.Size = Vector3.new(8.6, 0.02, 17.4)
 	dark.Color = Color3.fromHex("#24242b")
 	dark.Material = Enum.Material.SmoothPlastic
 	dark.Parent = view
@@ -54,7 +52,7 @@ function SignPhoto.draw(parent: Instance, photo: Photo): boolean
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 19
 	-- (From its left, a little ahead of it and a little above: the whole car, chain and all.)
-	local mid = Vector3.new(0, 1.6, -0.6)
+	local mid = Vector3.new(0, 1.6, -0.2)
 	cam.CFrame = CFrame.lookAt(mid + Vector3.new(1, 0.2, 0.42).Unit * 25, mid)
 	cam.Parent = view
 	view.CurrentCamera = cam

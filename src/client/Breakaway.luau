@@ -136,13 +136,13 @@ local function sparksOn(parent: Attachment, low: boolean): { ParticleEmitter }
 			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		end
 		e.Rate = 0
-		e.LightEmission = 0.5 -- (more and they wash out to white on a bright road or the ice)
+		e.LightEmission = 0.25 -- (more and they wash out to white on a bright road or the ice)
 		e.LightInfluence = 0
 		e.EmissionDirection = Enum.NormalId.Back -- (its tail: the attachment's -Z is the way it's going)
 		e.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#ff9f1c")),
-			ColorSequenceKeypoint.new(0.3, Color3.fromHex("#ff6a0a")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#e83c06")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#ff7a10")),
+			ColorSequenceKeypoint.new(0.3, Color3.fromHex("#ff5206")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#d92e02")),
 		})
 		e.Transparency = seq({ { 0, 0 }, { 0.7, 0.15 }, { 1, 1 } })
 		if i == 1 then
@@ -509,6 +509,24 @@ local function lay(parts: { Part }, k: number, w: any, a: number, b: number, sa:
 	local m = spot(k, w, (a + b) / 2, (sa + sb) / 2)
 	local _, _, soft = ground(m.X, m.Y, m.Z)
 	local cuts = if soft then math.clamp(math.ceil((b - a) / 3), 1, 3) else 1
+	-- (Where the land's level enough along it, one long strip each does: a third of the parts to draw.)
+	if cuts > 1 then
+		local bump = 0
+		for _, side in { -TRACK, TRACK } do
+			local y = {}
+			for c = 0, cuts do
+				local f = c / cuts
+				local q = spot(k, w, a + (b - a) * f, sa + (sb - sa) * f + side)
+				y[c] = ground(q.X, q.Y, q.Z)
+			end
+			for c = 1, cuts - 1 do
+				bump = math.max(bump, math.abs(y[c] - (y[0] + (y[cuts] - y[0]) * c / cuts)))
+			end
+		end
+		if bump < 0.07 then
+			cuts = 1
+		end
+	end
 	for n = 1, 3 do
 		local p, pn = nil :: any, nil :: any
 		for c = 0, cuts do
@@ -526,8 +544,8 @@ local function lay(parts: { Part }, k: number, w: any, a: number, b: number, sa:
 					parts[j] = part
 				end
 				local up = (pn + qn).Unit
-				local mid = (p + q) / 2 + up * ((if n == 3 then 0.09 else 0.06) + (if soft then 0.09 else 0))
-				part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, 0.05, (q - p).Magnitude + 0.04)
+				local mid = (p + q) / 2 + up * ((if n == 3 then 0.09 else 0.06) + (if soft then 0.14 else 0))
+				part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, 0.05, (q - p).Magnitude + 0.01)
 				part.CFrame = CFrame.lookAt(mid, mid + (q - p), up)
 				part.Parent = getFolder()
 			end
@@ -541,7 +559,10 @@ end
 
 local function fade(parts: { Part }, clear: number)
 	for j, part in parts do
-		part.Transparency = if j % 3 == 0 then math.min(1, clear + 0.08) else clear
+		local want = if j % 3 == 0 then math.min(1, clear + 0.08) else clear
+		if math.abs(part.Transparency - want) > 0.008 then
+			part.Transparency = want
+		end
 	end
 end
 
@@ -581,16 +602,32 @@ function Client.tip(k: number, w: any, s: number, dir: number, side: number)
 	if dir < 0 then
 		a, b = axle, (i + 1) * PIECE
 	end
-	-- (Its line where it went by this piece's near end; and the piece before's whole now.)
-	local from, last = if dir > 0 then i else (i + 1) % count, (i - dir) % count
+	-- (Its line where it went by this piece's near end, and by any it's gone past since the last frame; the
+	-- ones behind it are whole now, laid afresh so their ends meet, and this one's laid as it goes.)
+	local from = if dir > 0 then i else (i + 1) % count
 	if tipAt ~= i then
+		local gone = if tipAt then ((i - tipAt) * dir) % count else 1
+		if gone > 8 then
+			gone = 1
+		end
+		local first = (from - dir * gone) % count
+		local was = sides[first] or side
+		for n = 1, gone do
+			sides[(first + dir * n) % count] = was + (side - was) * n / gone
+		end
+		sides[first] = was
 		tipAt = i
-		sides[from] = side
-		if trailK == k and not pieces[last] and Client.piece(k, w, last) then
-			fade(pieces[last].parts, 0.12)
+		drop(i)
+		for n = 1, gone do
+			local last = (i - dir * n) % count
+			drop(last)
+			if trailK == k and Client.piece(k, w, last) then
+				fade(pieces[last].parts, 0.12)
+			end
 		end
 	end
-	if trailK ~= k or pieces[i] or b - a < 0.3 or B.hop(w, a, 1) > 0 or B.hop(w, b, 1) > 0 then
+	-- (Past the last whole piece of the loop there's a few studs of no piece at all.)
+	if trailK ~= k or pieces[i] or b - a < 0.3 or b - a > PIECE + 0.1 or B.hop(w, a, 1) > 0 or B.hop(w, b, 1) > 0 then
 		Client.dropTip()
 		return
 	end
@@ -661,9 +698,10 @@ local function drawTrail()
 	for n = 0, span do
 		for _, i in { (mid + n) % count, (mid - n) % count } do
 			local age = want[i]
-			-- (Not the one under it: Client.tip's laying that.)
+			-- (Not the one under it: Client.tip's laying that. Nor the next ones on: the server's a moment
+			-- ahead of where it's drawn.)
 			local ahead = if near then ((i + 0.5) * PIECE - near + w.len / 2) % w.len - w.len / 2 else -math.huge
-			if age and not pieces[i] and made < 12 and math.abs(ahead) > PIECE * 1.2 then
+			if age and not pieces[i] and made < 12 and math.abs(ahead) > PIECE * 1.2 and (not c or ahead * c.dir < 0 or ahead * c.dir > 150 or sides[i]) then
 				made += 1
 				if not Client.piece(k, w, i) then
 					continue
@@ -740,16 +778,15 @@ end
 
 -- Every place whose link they still need, as words: "Velora or Snowcrest".
 local function missing(st: { [string]: number }): string
-	local names = {}
-	for k, p in B.PLACES do
+	-- (The next it comes to, going round: one name, so the message stays on one line.)
+	local here = if seen then seen.k else 0
+	for n = 1, #B.PLACES do
+		local k = (here + n - 1) % #B.PLACES + 1
 		if not st[B.linkKey(k)] then
-			table.insert(names, p.name)
+			return B.PLACES[k].name
 		end
 	end
-	if #names <= 1 then
-		return names[1] or B.PLACES[1].name
-	end
-	return `{table.concat(names, ", ", 1, #names - 1)} or {names[#names]}`
+	return B.PLACES[1].name
 end
 
 local function tryLeap()
@@ -944,18 +981,18 @@ local function onEvent(e: any)
 		end
 	elseif e.op == "dry" then
 		sfx("unlock", 0.5)
-		say("🔗 Its tank's dry! Get beside it and leap in.", "breakaway")
+		say("🔗 Tank's dry! Get beside it and leap in.", "breakaway")
 	elseif e.op == "fuel" then
-		say("🔗 It's caught its breath! Run it dry again.", "breakaway")
+		say("🔗 It got its breath back! Run it dry.", "breakaway")
 	elseif e.op == "away" then
 		stop()
-		say("🔗 It got away! Follow its tyre marks and try again.", "breakaway")
+		say("🔗 It got away! Follow its tyre marks.", "breakaway")
 	elseif e.op == "off" then
 		seat = nil
 		CarDrive.pull = 0
 		stop()
 		if e.why == "caught" then
-			say("🔗 Someone caught it! It'll break loose in a minute, and your chase carries on from here.", "breakaway")
+			say("🔗 Someone caught it! Loose in a minute.", "breakaway")
 		end
 	elseif e.op == "link" then
 		stop()
@@ -966,11 +1003,11 @@ local function onEvent(e: any)
 		end, { rank = 1 })
 	elseif e.op == "no" then
 		if e.why == "today" then
-			say("🔗 You've won today's link! Come back tomorrow for the next.", "breakaway")
+			say("🔗 Today's link won! Next one tomorrow.", "breakaway")
 		elseif e.why == "have" then
-			say(`🔗 You have this link! Try it in {missing(state())}.`, "breakaway")
+			say(`🔗 Got this link! Next: {missing(state())}.`, "breakaway")
 		elseif e.why == "again" then
-			say("🔗 You've caught it today! It'll race you again tomorrow.", "breakaway")
+			say("🔗 Caught it today! Race it again tomorrow.", "breakaway")
 		end
 	elseif e.op == "leap" then
 		sfx("boost", 0.35, 0.95)
@@ -989,7 +1026,7 @@ local function onEvent(e: any)
 		outOfSeat()
 		CarDrive.shake(0.8)
 		sfx("lose", 0.4)
-		say("🔗 It threw you! Get beside it and leap in again.", "breakaway")
+		say("🔗 It threw you! Leap in again.", "breakaway")
 	elseif e.op == "won" then
 		outOfSeat()
 		stop()

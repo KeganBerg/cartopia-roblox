@@ -114,22 +114,33 @@ local function draw(show: string, size: string)
 	elseif show == "dry" then
 		Hud.show("fuel", 0.08, 5, "GET BESIDE IT!", false)
 		Hud.leap(0.62, 0.3, function() end)
-	elseif show == "drytoast" then -- (a message up under the words: the button goes below it)
+	elseif show == "drytoast" or show == "today" then
+		-- (The game's own message, drawn by client/Ui: over the leap button, which goes below it, and the
+		-- longest there are.)
 		local t = Instance.new("Frame")
 		t.Name = "Toasts"
 		t.BackgroundTransparency = 1
-		t.Size = UDim2.fromScale(1, 1)
+		t.AnchorPoint = Vector2.new(0.5, 0)
+		t.Position = UDim2.new(0.5, 0, 0, if show == "today" then 60 else 300)
+		t.Size = UDim2.fromOffset(700, 200)
 		t.Parent = root
-		local one = Instance.new("Frame")
-		one.AnchorPoint = Vector2.new(0.5, 0)
-		one.Position = UDim2.new(0.5, 0, 0, 300)
-		one.Size = UDim2.fromOffset(620, 56)
-		one.BackgroundColor3 = roblox.Color3.fromHex("#1c2b45")
-		one.AbsoluteSize = Vector2.new(620, 56) * scale.Scale
-		one.AbsolutePosition = Vector2.new(0, 300 * scale.Scale)
-		one.Parent = t
-		Hud.show("fuel", 0.08, 5, "GET BESIDE IT!", false)
-		Hud.leap(0.5, 0.3, function() end)
+		local Ui = emu.require(client.Ui)
+		Ui.inHud = true
+		local list = if show == "today" then { "🔗 Today's link won! Next one tomorrow.", "🔗 Got this link! Next: Sundown Badlands.", "🔗 Caught it today! Race it again tomorrow.", "🔗 Someone caught it! Loose in a minute.", "🔗 It hides in dust and jumps the canyon!", "Two lines of any other message, long enough that they have to wrap round in the box they're in." } else { "🔗 Tank's dry! Get beside it and leap in." }
+		local y = 0
+		for n, text in list do
+			local one = Ui.toast(t, text, n)
+			one.AnchorPoint = Vector2.new(0.5, 0)
+			one.Position = UDim2.new(0.5, 0, 0, y)
+			one.AbsoluteSize = Vector2.new(one.Size.X.Offset, one.Size.Y.Offset) * scale.Scale
+			one.AbsolutePosition = Vector2.new(0, (t.Position.Y.Offset + y) * scale.Scale)
+			y += one.Size.Y.Offset + 14
+			print(size, text, one.Size.X.Offset, one.Size.Y.Offset)
+		end
+		if show == "drytoast" then
+			Hud.show("fuel", 0.08, 5, "GET BESIDE IT!", false)
+			Hud.leap(0.5, 0.3, function() end)
+		end
 	elseif show == "hold" then
 		Hud.show("hold", 0.45, 5, "HOLD IT ON THE ROAD!", false)
 	elseif show == "off" then
@@ -154,7 +165,7 @@ local function draw(show: string, size: string)
 	fs.writeFile(`build/breakawayhud-{show}-{size}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, w, h), bubbles = {} }))
 end
 -- (The picture last, and only when asked for: the text check has nothing to read in it.)
-for _, show in if process.env.SHOW then { process.env.SHOW } else { "fuel", "losing", "dry", "hold", "off", "link", "last" } do
+for _, show in if process.env.SHOW then { process.env.SHOW } else { "fuel", "losing", "dry", "hold", "off", "link", "last", "today" } do
 	for size in SIZES do
 		draw(show, size)
 	end

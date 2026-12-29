@@ -55,14 +55,15 @@ function Hud.paintLink(box: Frame, on: boolean)
 	end
 end
 
--- Five of them in a row, each through the next, middle at (0.5, y).
+-- Five of them in a row, each whole with room beside it, middle at (0.5, y). (Kegan, 2026-12-29: hooked
+-- through each other they read as a card overlapping itself.)
 function Hud.links(parent: Instance, h: number, y: number, have: { boolean }, z: number): { Frame }
 	local w = math.floor(h * 1.75 + 0.5)
-	local gap = -math.floor(h * 0.32 + 0.5)
+	local gap = math.floor(h * 0.3 + 0.5)
 	local row = Ui.new("Frame", { Name = "Links", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w * 5 + gap * 4, h), BackgroundTransparency = 1, ZIndex = z, Parent = parent })
 	local out = {}
 	for k = 1, #B.PLACES do
-		local l = Hud.link(row, h, have[k] == true, z + (k % 2) * 3)
+		local l = Hud.link(row, h, have[k] == true, z)
 		l.Position = UDim2.fromOffset((k - 1) * (w + gap), 0)
 		out[k] = l
 	end
@@ -262,7 +263,7 @@ function Hud.leap(x: number?, y: number?, onLeap: () -> ())
 	if toasts and whole > 0 and tall > 0 then
 		for _, t in toasts:GetChildren() do
 			if t:IsA("GuiObject") and t.Visible then
-				top = math.max(top, (t.AbsolutePosition.Y + t.AbsoluteSize.Y - (r :: any).AbsolutePosition.Y) / whole + (32 + 14) / tall)
+				top = math.max(top, (t.AbsolutePosition.Y + t.AbsoluteSize.Y - (r :: any).AbsolutePosition.Y) / whole + (32 + 20) / tall)
 			end
 		end
 	end
