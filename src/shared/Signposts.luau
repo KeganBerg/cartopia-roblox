@@ -11,7 +11,8 @@
 --   4  Downtown Highvale's streets (6): from both avenues in, the way to the highway out
 --   5  the highway (2): out to Velora City, and back to Highvale and the Hub (both before the
 --      suburbs' slip roads)
---   6  Velora City (9, blue): from the highway's end to the Seaport's ferry to Mango Key
+--   6  Snowcrest Peaks (2): to the Coast to Coast race's start arch
+--   7  Velora City (9, blue): from the highway's end to the Seaport's ferry to Mango Key
 --      (Signposts.ferry; Kegan, 2026-12-28: "how do players from velora find the mango keys?")
 -- Secrets get no signs.
 --
@@ -291,9 +292,21 @@ function Signposts.all(): { Sign }
 		table.insert(out, back)
 	end
 
+	-- 6: the Coast to Coast's start (shared/Places' coastrace): coming up Whitepine Pass, and again on
+	-- the lake road past the village's arch, straight on.
+	for _, a in Signposts.COAST do
+		table.insert(out, sign(a[1], a[2], a[3], a[4], a[5], HALF, { { icon = "🏁", text = "Coast to Coast", arrow = 0 } }))
+	end
+
 	cache = out
 	return out
 end
+
+-- { x, the road's top, z, the way the drivers go }
+Signposts.COAST = {
+	{ 6682.08, 64.7, -6859.64, 0.84112, 0.54085 },
+	{ 6986.45, 70, -7083.28, 0.77142, 0.63633 },
+}
 
 -- The way to the Mango Key ferry, from where the highway comes into Velora City to the Seaport's
 -- terminal (shared/Harbour): up Velora Ave, left on Mill St, right on Bay Ave, the terminal on the

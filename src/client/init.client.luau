@@ -436,6 +436,7 @@ local LATE = {
 	"Bunker", -- Bunker 9: the radio masts and Gull Island
 	"Story", -- "Velora Nights": its cast, the GPS to each mission, the Kings on your tail
 	"StoryRace", -- and its street races
+	"CoastRace", -- Coast to Coast, the race across the whole map: its line, its drivers, its pit stops
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
 	"SnowGlobes", -- Snowcrest Peaks' 25 snow globes and their counter
