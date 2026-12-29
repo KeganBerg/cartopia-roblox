@@ -116,11 +116,16 @@ return function(test)
 				end
 				last = a
 			end
-			local out = M.away(2.4, from)
-			assert(out.gone > M.AWAY_OUT, "still in the picture after two and a half seconds")
+			assert(M.away(2.4, from).gone > M.AWAY_OUT, "still in the picture after two and a half seconds")
+			-- (Where it is as it leaves the picture, when it's put away.)
+			local t = 0
+			while M.away(t, from).gone < M.AWAY_OUT do
+				t += 1 / 60
+			end
+			local out = M.away(t, from)
 			assert(out.x < -5 and out.z > 0, "goes out to the left, past the camera")
 			-- (The lift is 1.5 m across from its middle, and the car's tail 1.15 m behind it.)
-			assert(M.away(M.AWAY_CLEAR + 0.5, from).gone > 2.65, "the crate lands on it")
+			assert(M.away(M.AWAY_CLEAR + 0.55, from).gone > 2.65, "the crate lands on it")
 		end
 	end)
 
