@@ -249,7 +249,7 @@ if out then
 	local kinds = {}
 	for _, n in { "Mist", "Drops", "Sheet" } do
 		local p = e:FindFirstChild(n)
-		kinds[n] = { size = seq(p.Size), t = seq(p.Transparency), life = { p.Lifetime.Min, p.Lifetime.Max }, speed = { p.Speed.Min, p.Speed.Max }, spread = { p.SpreadAngle.X, p.SpreadAngle.Y }, ay = p.Acceleration.Y, drag = p.Drag, color = p.Color.Keypoints[1].Value:ToHex(), squash = if n == "Drops" then p.Squash.Keypoints[1].Value else 0, box = { e.Size.X, e.Size.Y, e.Size.Z } }
+		kinds[n] = { size = seq(p.Size), t = seq(p.Transparency), life = { p.Lifetime.Min, p.Lifetime.Max }, speed = { p.Speed.Min, p.Speed.Max }, spread = { p.SpreadAngle.X, p.SpreadAngle.Y }, ay = p.Acceleration.Y, drag = p.Drag, z = p.ZOffset, color = p.Color.Keypoints[1].Value:ToHex(), squash = if n == "Drops" then p.Squash.Keypoints[1].Value else 0, box = { e.Size.X, e.Size.Y, e.Size.Z } }
 	end
 	fs.writeFile(out, serde.encode("json", { parts = list, frames = frames, glass = glass, kinds = kinds }))
 end

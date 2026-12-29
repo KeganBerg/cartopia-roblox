@@ -118,6 +118,7 @@ return {
 	puddle = { id = 0 },
 	puddletwo = { id = 0 },
 	watersheet = { id = 0 },
+	wetmist = { id = 0 },
 	rainglass = { id = 0 },
 	gridslot = { id = 116773026126656 },
 	gridslotr = { id = 122143407106539 },

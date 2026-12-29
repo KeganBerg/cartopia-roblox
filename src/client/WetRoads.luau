@@ -357,7 +357,7 @@ local function misty(e: ParticleEmitter, low: boolean)
 	e.Acceleration = Vector3.new(0, -3, 0)
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-20, 20)
-	e.ZOffset = 0.6 -- (or the road cuts each puff in half)
+	e.ZOffset = 2.2 -- (drawn a little toward the camera, or the road cuts each puff off in a hard line)
 end
 
 local function droppy(e: ParticleEmitter)
@@ -399,7 +399,7 @@ local function sheety(e: ParticleEmitter)
 	e.Lifetime = NumberRange.new(0.34, 0.5)
 	e.SpreadAngle = Vector2.new(5, 3)
 	e.Acceleration = Vector3.new(0, -26, 0)
-	e.ZOffset = 0.8
+	e.ZOffset = 1.5
 end
 
 local function emitter(parent: Part): ParticleEmitter
