@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Turns a throwaway COPY of the repo into the Breakaway's Studio check: the police chases' build
+(in-memory saves, a way to stand the player anywhere in a car) with tools/studio/breakawaytour's two
+scripts, which play the whole hunt by themselves a minute into Play, stand-ins for other players too.
+
+  python tools/studio/breakawaybuild.py <copy>      (the copy must be under the temp folder)
+  rojo build <copy> -o <copy>/breakaway.rbxl
+
+It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
+import json, pathlib, runpy, sys
+
+here = pathlib.Path(__file__).resolve().parent
+if len(sys.argv) != 2:
+    sys.exit(__doc__)
+runpy.run_path(str(here / "chasebuild.py"), run_name="__main__")  # stops here if a store is left
+root = pathlib.Path(sys.argv[1]).resolve()
+
+
+def patch(name, swaps):
+    f = root / name
+    s = f.read_text(encoding="utf-8")
+    for old, new in swaps:
+        if s.count(old) != 1:
+            sys.exit(f"breakawaybuild: {name} has changed, look for: {old}")
+        s = s.replace(old, new)
+    f.write_text(s, encoding="utf-8", newline="\n")
+
+
+# The tour's hold on the server's one: its state, the day, and stand-ins for other players.
+patch("src/server/Breakaway.luau", [
+    ("return B.day(DateTime.now().UnixTimestampMillis)", "return B.day(DateTime.now().UnixTimestampMillis) + ((_G :: any).BkDay or 0)"),
+    ("\ttell()\n\tinfo.Parent = ReplicatedStorage\n", "\ttell()\n\tinfo.Parent = ReplicatedStorage\n\t;(_G :: any).Bk = { self = self, quests = quests, tell = tell }\n"),
+    ("\t\tlocal ok, out = pcall(self.step,", "\t\tfor uid, c in ((_G :: any).BkFakes or {}) :: any do\n\t\t\tcars[uid] = c\n\t\tend\n\t\tlocal ok, out = pcall(self.step,"),
+    ("\t\t\tlocal player = Players:GetPlayerByUserId(o[1])\n", "\t\t\tlocal player = Players:GetPlayerByUserId(o[1])\n\t\t\tif (_G :: any).BkSay then\n\t\t\t\t(_G :: any).BkSay(o[1], o[2])\n\t\t\tend\n"),
+])
+# (Nothing opens itself over the pictures: nobody clicks in the game view.)
+for name, old in {
+    "LoginRewards": "local function tryNow(ctx: any)\n",
+    "DailySpin": "function DailySpin.tryOpen(ctx: any)\n",
+    "FlashWarning": "local function queue(ctx: any)\n",
+}.items():
+    patch(f"src/client/Popups/{name}.luau", [(old, old + "\tif true then\n\t\treturn\n\tend\n")])
+p = root / "default.project.json"
+d = json.loads(p.read_text(encoding="utf-8"))
+d["name"] = "CartopiaBreakawayCheck"
+d["tree"]["ServerScriptService"]["BreakawayTour"] = {"$path": "tools/studio/breakawaytour.server.luau"}
+d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["BreakawayTour"] = {"$path": "tools/studio/breakawaytour.client.luau"}
+p.write_text(json.dumps(d, indent=2), encoding="utf-8")
+print("breakawaybuild: ready")
