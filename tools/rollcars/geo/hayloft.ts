@@ -119,7 +119,7 @@ export function hayloftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   tube(k, 'chrome', [[-0.3, 0.34, lz], [-0.2, 0.36, lz + 0.01], [0.2, 0.36, lz + 0.01], [0.3, 0.34, lz]], 0.008, 16, 6)
   for (const sd of SIDES) {
     beam(k, 'chrome', [sd * 0.28, 0.33, lz], [sd * 0.28, ly - 0.03, lz], 0.012)
-    k.add('chrome', new SphereGeometry(0.068, 18, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), [sd * 0.28, ly, lz], [-Math.PI / 2, 0, 0])
+    k.add('chrome', new SphereGeometry(0.068, 18, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), [sd * 0.28, ly, lz], [Math.PI / 2, 0, 0])
     k.add('chrome', new TorusGeometry(0.066, 0.008, 6, 22), [sd * 0.28, ly, lz + 0.002])
     lampPod(k, sd * 0.28, ly, lz + 0.004, 0.06, 1)
     k.add('chrome', new SphereGeometry(0.02, 10, 8), [sd * xc, r + R + 0.05, wz + 0.02])

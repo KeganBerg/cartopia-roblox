@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { duchess, exhibit, pip } from './cars.mjs'
 import { T } from './kit.mjs'
+import { DERBY } from './derby.mjs'
 import { THINGS } from './things.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -51,6 +52,8 @@ MODELS.toy3 = () => toy(1)
 const TOYS = new Set(['toy1', 'toy2', 'toy3'])
 const cars = new Set(Object.keys(MODELS))
 Object.assign(MODELS, THINGS)
+// (Scrapyard Bowl's derby cars come the same way: each panel a group of its own.)
+Object.assign(MODELS, DERBY)
 
 // How far a simplified surface may stray (studs).
 const STRAY = 0.017

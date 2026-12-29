@@ -70,7 +70,8 @@ export function sunskateGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     const w = Math.abs(x1 - x0) / nx, l = Math.abs(z1 - z0) / nz
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = Math.min(x0, x1) + w * (i + 0.5), z = Math.min(z0, z1) + l * (j + 0.5)
-      S.top('dash', box(w - 0.006, l - 0.006, 0.003), x, z, 0.0025)
+      S.top('black', box(w - 0.006, l - 0.006, 0.003), x, z, 0.0025)
+      for (const t of [-0.25, 0.25]) S.top('chrome', box(0.0016, l - 0.006, 0.0015), x + t * w, z, 0.005) // (its silver wires)
     }
   }
   if (!fit.hood) cells(-0.3, 0.3, 0.62, 0.36, 8, 4)

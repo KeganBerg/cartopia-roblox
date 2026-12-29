@@ -459,7 +459,7 @@ function RescueLot.open(q: any, magnet: boolean, cb: Callbacks): Lot
 
 	-- Where a finished find rides: small ones in the bed, cars towed in a line.
 	local function bedSlot(n: number): Vector3
-		return Vector3.new(if n % 2 == 1 then 0.17 else -0.17, 0.66 + (n // 4) * 0.2, -0.28 - ((n // 2) % 2) * 0.26)
+		return Vector3.new(if n % 2 == 1 then 0.17 else -0.17, 0.48 + (n // 4) * 0.2, -0.41 - ((n // 2) % 2) * 0.17)
 	end
 
 	-- The find at spot i comes into view: the tarp flies off, the find rises.
