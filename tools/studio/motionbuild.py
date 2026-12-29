@@ -8,8 +8,8 @@ the DataStores (as linezerobuild.py does) and tools/studio/motiontour's two scri
 Add --seats <Catalog.luau> to seat drivers from another Catalog's CABINS (this one's may be empty until
 a publish's model build).
 
-Add --friend for a stand-in second player who gets in and out of cars, watched from the one screen; it runs
-by itself a minute after Play.
+Add --friend for a stand-in second player who gets in and out of cars, watched from the one screen, and then
+the player's own; it runs by itself a minute after Play. --friend=keibox,tusker picks which cars.
 
 With an older TownLife.luau it also times how long a person takes to draw, old and new.
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
@@ -21,9 +21,10 @@ if "--seats" in sys.argv:
     i = sys.argv.index("--seats")
     seats = pathlib.Path(sys.argv[i + 1]).read_text(encoding="utf-8")
     del sys.argv[i : i + 2]
-friend = "--friend" in sys.argv
-if friend:
-    sys.argv.remove("--friend")
+friend, models = False, []
+for a in [a for a in sys.argv if re.fullmatch(r"--friend(=[\w,]+)?", a)]:
+    sys.argv.remove(a)
+    friend, models = True, a.split("=")[1].split(",") if "=" in a else []
 if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
 old = sys.argv.pop() if len(sys.argv) == 3 else None
@@ -52,6 +53,16 @@ t = f.read_text(encoding="utf-8")
 old = "if not Prefs.loaded or Prefs.get().flashHide then"
 assert t.count(old) == 1, "FlashWarning has changed"
 f.write_text(t.replace(old, "if true then"), encoding="utf-8")
+# (And the welcome gift, Daily Rewards and the Daily Spin.)
+for name, old in {
+    "LoginRewards": "local function tryNow(ctx: any)\n",
+    "DailySpin": "function DailySpin.tryOpen(ctx: any)\n",
+    "FirstWelcome": "function FirstWelcome.due(s: any): boolean\n",
+}.items():
+    f = root / f"src/client/Popups/{name}.luau"
+    t = f.read_text(encoding="utf-8")
+    assert t.count(old) == 1, f"{name} has changed"
+    f.write_text(t.replace(old, old + f"\tif true then\n\t\treturn{' false' if name == 'FirstWelcome' else ''}\n\tend\n"), encoding="utf-8")
 if friend:
     o = root / "src/client/OtherCars.luau"
     t = o.read_text(encoding="utf-8")
@@ -72,7 +83,17 @@ local function step(dt: number)""", 1)
     m = root / "tools/studio/motiontour.server.luau"
     t = m.read_text(encoding="utf-8")
     assert t.count("local FRIEND = false") == 1
-    m.write_text(t.replace("local FRIEND = false", "local FRIEND = true"), encoding="utf-8")
+    t = t.replace("local FRIEND = false", "local FRIEND = true")
+    if models:
+        old = 'local MODELS = { "civic", "miata" }'
+        assert t.count(old) == 1
+        t = t.replace(old, "local MODELS = { " + ", ".join(f'"{x}"' for x in models) + " }")
+    m.write_text(t, encoding="utf-8")
+    # (The player's own car is whichever model the tour says: workspace MoOwn.)
+    t = g.read_text(encoding="utf-8")
+    assert t.count("car = c\n") == 2, "server/GetIn has changed"
+    own = 'car = if workspace:GetAttribute("MoOwn") then { uid = c.uid, model = workspace:GetAttribute("MoOwn"), color = "#e5654b" } else c\n'
+    g.write_text(t.replace("car = c\n", own), encoding="utf-8")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD cars (Claude)"

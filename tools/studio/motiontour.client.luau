@@ -8,6 +8,7 @@
 --          "seats"   in the driver's seat of six kinds of car, from the front and the side (8 s each), then out
 --          "doors"   the driver's door of five cars open and shut (one in a patterned skin), then getting
 --                    out of and back into the player's own car
+--          "mine"    (after it) the player's own car of the same models, out and in;
 --          "friend"  (motiontour.server starts it) a stand-in for another player gets in and out of a car;
 --                    says every change seen of it and what was ever wrong
 --          "stop"    ends whatever's running
@@ -551,11 +552,99 @@ local function friend()
 			print(string.format("MO %.3f round %s: %s", os.clock() - t0, tostring(workspace:GetAttribute("MoRound")), now))
 		end
 	end)
-	task.wait(4 + 6 * 9.9)
+	task.wait(4 + (workspace:GetAttribute("MoRounds") or 6) * 9.9)
 	watch:Disconnect()
 	view = nil
 	print(string.format("MO friend: %d frames (%d slow), no car %d, two cars %d, nobody %d, there twice %d", frame, slow, none, two, nobody, twice))
 	print("MOEND friend watcher")
+end
+
+-- The player's own car, of each model there's a stand-in for: out of it and back in, twice, and whether
+-- there's one car and one of them to be seen in every frame of it.
+local function mine()
+	local CarDoor = require(Client:WaitForChild("CarDoor"))
+	local CarDrive = require(Client:WaitForChild("CarDrive"))
+	local GetIn = require(Client:WaitForChild("GetIn"))
+	local store = require(Shared.Game.store)
+	local road = Landscape.ROADS[ROAD]
+	local a, b = road[FROM], road[FROM + 3]
+	local _, y = Landscape.road(a[1], a[2])
+	local at = CFrame.lookAt(Vector3.new(a[1], y + 4, a[2]), Vector3.new(b[1], y + 4, b[2]))
+	local function count(m)
+		local n = 0
+		for _, d in if m then m:GetDescendants() else {} do
+			if d:IsA("BasePart") and d.Transparency < 0.9 and d.LocalTransparencyModifier < 0.5 then
+				n += 1
+			end
+		end
+		return n
+	end
+	local on, last, t0 = false, "", os.clock()
+	local frame, none, nobody, twice = 0, 0, 0, 0
+	local watch = RunService.RenderStepped:Connect(function()
+		for _, g in player.PlayerGui:GetChildren() do
+			if g:IsA("ScreenGui") and g.Enabled and g.Name ~= "TestBuild" then
+				g.Enabled = false
+			end
+		end
+		if not on then
+			return
+		end
+		local c = player.Character
+		local real, copy = c and c:FindFirstChild("Car"), CarDrive.drawn()
+		local parked = workspace:FindFirstChild("ParkedCar")
+		local wheel = count(real and real:FindFirstChild("Driver")) + (if copy ~= real then count(copy and copy:FindFirstChild("Driver")) else 0)
+		local cars = count(real) + (if copy ~= real then count(copy) else 0) - wheel + count(parked)
+		local head = c and c:FindFirstChild("Head")
+		local foot = head ~= nil and head.Transparency < 0.5 and head.LocalTransparencyModifier < 0.5
+		local figure = count(workspace:FindFirstChild("GettingIn"))
+		local people = (if wheel > 0 then 1 else 0) + (if foot then 1 else 0) + (if figure > 0 then 1 else 0)
+		frame += 1
+		none += if cars <= 3 then 1 else 0
+		nobody += if people == 0 then 1 else 0
+		twice += if people > 1 then 1 else 0
+		local now = string.format("car parts %d, door %s, at the wheel %s, on foot %s, standing copy %s", cars, tostring(CarDoor.isOpen()), tostring(wheel > 0), tostring(foot), tostring(figure > 0))
+		if now ~= last then
+			last = now
+			print(string.format("MO %.3f %s: %s", os.clock() - t0, tostring(player:GetAttribute("MoAt")), now))
+		end
+	end)
+	local own = (store.useGame.getState().cars or {})[1]
+	for _, id in string.split(workspace:GetAttribute("MoModels") or "", ",") do
+		on = false
+		view = nil
+		put:InvokeServer(at, false, id)
+		task.wait(11) -- (A car can be called once in ten seconds.)
+		print("MO mine", id, own and GetIn.spawn(own.uid))
+		task.wait(4)
+		local side = CarDoor.side()
+		for round = 1, 2 do
+			local cf = player.Character.HumanoidRootPart.CFrame
+			local still = CFrame.lookAt(cf * Vector3.new(-side * 13, 5, 9), cf.Position)
+			view = function()
+				return still
+			end
+			on = true
+			player:SetAttribute("MoAt", `{id} getting out {round}`)
+			task.wait(0.5)
+			GetIn.exit()
+			task.wait(2.5)
+			local uid = GetIn.parked()
+			local folder = workspace:FindFirstChild("ParkedCar")
+			local parked = folder and uid and folder:FindFirstChild(uid)
+			print("MO mine out", id, "parked", parked ~= nil, "door still up", CarDoor.isOpen())
+			if parked then
+				player:SetAttribute("MoAt", `{id} getting in {round}`)
+				GetIn.enter(uid, parked)
+				task.wait(3)
+				print("MO mine in", id, GetIn.riding() == uid, "door still up", CarDoor.isOpen())
+			end
+		end
+	end
+	watch:Disconnect()
+	view = nil
+	print(string.format("MO mine: %d frames, no car %d, nobody %d, there twice %d", frame, none, nobody, twice))
+	print("MOEND mine")
 end
 
 player:GetAttributeChangedSignal("MoRun"):Connect(function()
@@ -573,7 +662,7 @@ player:GetAttributeChangedSignal("MoRun"):Connect(function()
 		elseif v == "driver" then
 			task.spawn(car, "miata", true)
 		else
-			task.spawn(if v == "car" then car elseif v == "friend" then friend elseif v == "snow" then snow elseif v == "seats" then seats elseif v == "doors" then doors else people)
+			task.spawn(if v == "car" then car elseif v == "friend" then friend elseif v == "mine" then mine elseif v == "snow" then snow elseif v == "seats" then seats elseif v == "doors" then doors else people)
 		end
 	end
 end)
