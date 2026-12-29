@@ -187,7 +187,7 @@ local function kept(what)
 	check(r.save.fromNewer and r.save.fromNewer.n == 7, what .. ": a newer version's part of the town is kept")
 	check(r.boosts and r.boosts.fromNewer == 8 and h.fromNewer == 9, what .. ": and its boosts and home")
 	check(h.owned and h.owned.towerFromNewer == true, what .. ": and a home only it has")
-	check(h.tier ~= nil and h.items ~= nil, what .. ": next to what this version saved")
+	check(h.door ~= nil and h.items ~= nil and type(r.save.cars) == "table" and r.boosts.potions ~= nil, what .. ": next to what this version saved")
 end
 fromNewer()
 
