@@ -56,7 +56,8 @@ function PaceNotes.draw(parent: Instance, call: any)
 end
 
 -- For one run: step(position) every frame, stop() at its end.
-function PaceNotes.new(calls: { any }, path: { { number } })
+-- ahead: how far before its bend a call comes up (a faster road: further).
+function PaceNotes.new(calls: { any }, path: { { number } }, ahead: number?)
 	local self = {}
 	local anchor = Instance.new("Part")
 	anchor.Name = "PaceNote"
@@ -73,7 +74,8 @@ function PaceNotes.new(calls: { any }, path: { { number } })
 	gui.Size = UDim2.new(7, 84, 4.4, 53)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
-	gui.MaxDistance = AHEAD * 1.6
+	local before = ahead or AHEAD
+	gui.MaxDistance = before * 1.6
 	gui.ResetOnSpawn = false
 	gui.Adornee = anchor
 	gui.Enabled = false
@@ -95,21 +97,25 @@ function PaceNotes.new(calls: { any }, path: { { number } })
 		TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	end
 
-	function self.step(p: Vector3)
+	-- (known: how far along the car is, when whoever calls this follows it already.)
+	function self.step(p: Vector3, known: number?)
 		-- The nearest point a little either way of the last one (the track doubles back on itself).
-		local best, to = math.huge, at
-		for i = math.max(1, at - 4), math.min(#path, at + 14) do
-			local d = (path[i][1] - p.X) ^ 2 + (path[i][3] - p.Z) ^ 2
-			if d < best then
-				best, to = d, i
+		local s = known
+		if not s then
+			local best, to = math.huge, at
+			for i = math.max(1, at - 4), math.min(#path, at + 14) do
+				local d = (path[i][1] - p.X) ^ 2 + (path[i][3] - p.Z) ^ 2
+				if d < best then
+					best, to = d, i
+				end
 			end
+			at = to
+			s = path[at][6]
 		end
-		at = to
-		local s = path[at][6]
 		local nextCall = nil
 		for _, c in calls do
-			if c.s > s - PAST then
-				nextCall = if c.s < s + AHEAD then c else nil
+			if c.s > (s :: number) - PAST then
+				nextCall = if c.s < (s :: number) + before then c else nil
 				break
 			end
 		end

@@ -370,7 +370,7 @@ function RacewayHud.layout()
 		end
 	end
 	-- The lap card, and a racing licence test's card (client/LicenceRun) under it.
-	for _, name in { "RacewayLap", "LicenceTest", "LapRaceCard", "TrackTestCard" } do
+	for _, name in { "RacewayLap", "LicenceTest", "CoastTop", "LapRaceCard", "TrackTestCard" } do
 		local lap = r:FindFirstChild(name) :: GuiObject?
 		-- (Off while a race's podium is on screen, client/Podium: the car rolling on over the line
 		-- started a free lap, and its clock covered the stage: 2026-12-26.)

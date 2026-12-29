@@ -269,6 +269,54 @@ function CoastRace.checkpoints(): { Check }
 	return out
 end
 
+-- The turns worth calling out before a driver gets to them, and the pit stops (client/PaceNotes draws
+-- them): { s, x, y, z, way (1 right, -1 left), grade (1 the tightest), word }.
+local called: { any }? = nil
+function CoastRace.calls(): { any }
+	if called then
+		return called
+	end
+	local p = CoastRace.path()
+	local n = #p.s
+	local out: { any } = {}
+	local W = 6 -- points each side: a corner's 120 studs
+	local function heading(i: number): number
+		local a, b = math.max(1, i - 1), math.min(n, i + 1)
+		return math.atan2(p.z[b] - p.z[a], p.x[b] - p.x[a])
+	end
+	local best: { any }? = nil
+	for i = 1 + W, n - W do
+		local s = p.s[i]
+		if s < CoastRace.START + 60 or s > CoastRace.finish() - 60 then
+			continue
+		end
+		local d = (heading(i + W) - heading(i - W) + math.pi) % (2 * math.pi) - math.pi
+		local deg = math.deg(math.abs(d))
+		if deg >= 38 then
+			if not best or deg > best.deg then
+				best = { deg = deg, i = i, way = if d > 0 then 1 else -1 }
+			end
+		elseif best then
+			-- (Called where the turn starts, not at its middle.)
+			local k = math.max(1, best.i - 3)
+			local last = out[#out]
+			if not last or p.s[k] - last.s > 80 or last.way ~= best.way then
+				table.insert(out, { s = p.s[k], x = p.x[k], y = p.y[k], z = p.z[k], way = best.way, grade = if best.deg > 75 then 1 elseif best.deg > 52 then 2 else 3, word = if best.way > 0 then "RIGHT" else "LEFT" })
+			end
+			best = nil
+		end
+	end
+	for _, pit in CoastRace.PITS do
+		local x, y, z = CoastRace.at(pit.s - 70)
+		table.insert(out, { s = pit.s - 70, x = x, y = y, z = z, way = -1, grade = 4, word = "PIT STOP", pit = true })
+	end
+	table.sort(out, function(a, b)
+		return a.s < b.s
+	end)
+	called = out
+	return out
+end
+
 -- ---- The weather --------------------------------------------------------------------------------
 
 -- What a road under each weather is (client/TownWeather's kinds).

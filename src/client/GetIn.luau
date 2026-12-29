@@ -1466,6 +1466,13 @@ local function makeButtons()
 			row.Position = UDim2.new(1, -edge, 0, edge - barH + 48 + BTN_DROP)
 			return
 		end
+		-- Coast to Coast's own race screen (client/CoastHud) has the speed in that corner: over to the left.
+		local bare = hudRoot()
+		if bare and bare:GetAttribute("BareRace") == true then
+			row.AnchorPoint = Vector2.new(0, 1)
+			row.Position = UDim2.new(0, math.floor(16 * s + 0.5), 1, -math.floor(20 * s + 0.5))
+			return
+		end
 		-- (Clear of RACE at the HUD's scale: on a 1080p screen it grew left past 120 and touched EXIT.)
 		row.Position = UDim2.new(1, if touch then -200 else -math.max(120, math.ceil(RACE_LEFT * s)), 1, -math.floor(RACE_BOTTOM * s + 0.5))
 	end
