@@ -235,7 +235,7 @@ local function updateBadge(t: number)
 	local shown = not Placement.active() and not (ctxRef and ctxRef.visiting ~= nil)
 	if shown then
 		local at = if adornee:IsA("BasePart") then adornee.Position elseif adornee:IsA("Model") then adornee:GetPivot().Position else nil
-		shown = not (at and HudClear.behind(at + Vector3.new(0, 14, 0), b.shadow.Size.X.Offset / 2, H / 2 + 4))
+		shown = not (at and HudClear.behind(at + Vector3.new(0, 14, 0), b.shadow.Size.X.Offset / 2, H / 2 + 4, HudClear.hud()))
 	end
 	if b.gui.Enabled ~= shown then
 		b.gui.Enabled = shown
