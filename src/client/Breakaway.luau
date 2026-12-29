@@ -227,7 +227,7 @@ local function make(): Look?
 	base.Parent = m
 	-- (The car's nose is +Z: attachments here are turned to face it.)
 	local chain = Instance.new("Attachment")
-	chain.CFrame = CFrame.new(1.2, -0.75, -HL - 2) * CFrame.Angles(0, math.pi, 0)
+	chain.CFrame = CFrame.new(-0.3, -0.75, -HL - 1.4) * CFrame.Angles(0, math.pi, 0)
 	chain.Parent = base
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromHex("#ffa030")

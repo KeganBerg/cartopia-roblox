@@ -7,6 +7,7 @@ import type { Kit } from './CarModel'
 import { box, disc, honey, plane, type ExoticFit, type ExoticHelpers } from './exoticCars'
 import { SIDES, beam, rbox, sheet as face, tube, type V3 } from './rollCars/kit'
 import { draw, roundLamp, type Style } from './workshopGeo'
+import { engineOut } from './workshopParts'
 import { band, diffuser, flares, splitter, type Body } from './workshopRares'
 
 type Part = Parameters<Kit['add']>[0]
@@ -165,6 +166,25 @@ function vinyl(k: Kit, b: Body, part: Part) {
 const tee = (k: Kit, b: Body) => { const w = roofW(b) - 0.02; for (const sd of SIDES) onRoof(k, b, 'glass', sd * 0.022, sd * w, b.roofF - 0.02, b.roofR + (b.roofF - b.roofR) * 0.35, 0.0035) }
 
 const CARS: Record<string, (k: Kit, b: Body, fit: Fit) => void> = {
+  // The Breakaway (tools/rollcars/cars.mjs): an outlaw fastback, its engine out through the hood, its
+  // tow chain snapped at both ends.
+  breakaway(k, b, fit) {
+    const h = b.deck - b.low
+    const za = b.fz - b.st.round - 0.035, zb = b.cf + 0.05
+    b.decal('black', (u, v) => { const z = za + (zb - za) * v; return [(0.15 + 0.06 * v) * (1 - 2 * u), z] }, 0.0042, 16, 14)
+    if (!fit.hood) { const z = (za + zb) / 2 + 0.02; engineOut(k, b.S.y(0, z) - 0.022, z, 1.12) }
+    // A black mouth right across the nose, two slits of light glaring out of it.
+    const gy = b.ly + 0.008, w = b.nose * 0.97
+    k.add('black', rbox(w * 2, 0.074, 0.014, 0.012), [0, gy, b.fz + 0.004]); honey(k, 0, gy, b.fz + 0.0125, w * 0.96, 0.056, 0.009, 1)
+    glare(k, b, gy + 0.012, b.nose * 0.44, b.nose * 0.9, 0.016, 0.0105)
+    // The same across the tail: one long line of light.
+    k.add('black', rbox(b.tw * 1.96, 0.074, 0.012, 0.012), [0, b.ty + 0.004, b.tz - 0.004])
+    for (const sd of SIDES) for (let i = 0; i < 5; i++) k.add('tail', rbox(0.038, 0.034, 0.006, 0.004), [sd * (b.tw - 0.035 - i * 0.046), b.ty + 0.004, b.tz - 0.0115])
+    for (const [lo, hi] of [[0.14, 0.24], [0.265, 0.295]]) band(k, b, 'black', b.wz - b.R - 0.02, -b.wz + b.R + 0.02, () => b.low + h * lo, () => b.low + h * hi, 0.003)
+    louvres(k, b, 7); if (!fit.exhaust) sidePipes(k, b); fenderVents(k, b, 3)
+    if (!fit.kit) { flares(k, b, 'paint', 0.026, false); splitter(k, b, 0.026) }
+    towChain(k, b, b.nose * 0.6)
+  },
   pip(k, b, fit) {
     if (roofFree(fit)) { const y = rack(k, b); k.add('black', rbox(roofW(b) * 1.35, 0.075, 0.27, 0.03), [0, y + 0.04, mid(b) - 0.01]) }
   },
@@ -377,6 +397,33 @@ const CARS: Record<string, (k: Kit, b: Body, fit: Fit) => void> = {
   },
   zenith(k, b, fit) { sharkFin(k, b); wing(k, b, fit, { up: 0.13, swan: true, part: 'black', chord: 0.12 }); if (!fit.kit) { splitter(k, b, 0.036); diffuser(k, b, 7, b.tw * 0.86) } },
   raiden(k, b, fit) { sharkFin(k, b); if (roofFree(fit)) roofScoop(k, b); roundel(k, b, fit); wing(k, b, fit, { up: 0.15, swan: true, chord: 0.13 }); if (!fit.kit) { splitter(k, b, 0.04); diffuser(k, b, 7, b.tw * 0.86) } },
+}
+
+// ---- The Breakaway's own ----
+// A snapped tow chain through points, each link turned a quarter from the last.
+function chain(k: Kit, pts: V3[], r: number) {
+  pts.forEach(([x, y, z], i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]
+    const pitch = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])), yaw = Math.atan2(b[0] - a[0], b[2] - a[2])
+    const g = new TorusGeometry(r, r * 0.32, 7, 16)
+    g.scale(1.45, 1, 1).rotateX(i % 2 ? Math.PI / 2 : 0).rotateY(-Math.PI / 2).rotateX(-pitch).rotateY(yaw)
+    k.add('chrome', g, [x, y, z])
+  })
+}
+function towChain(k: Kit, b: Body, x: number) {
+  const z = b.fz + 0.02, y = b.low + 0.04, t = b.tz - 0.02
+  k.add('tail', new TorusGeometry(0.021, 0.0065, 8, 20), [x, y, z + 0.006], [0, Math.PI / 2, 0])
+  chain(k, [0, 1, 2].map((i) => [x + i * 0.002, y - 0.024 - i * 0.021, z + 0.014 + i * 0.002] as V3).filter((p) => p[1] > 0.012), 0.0125)
+  k.add('tail', new TorusGeometry(0.023, 0.007, 8, 20), [0, b.low + 0.012, t - 0.012], [0, Math.PI / 2, 0])
+  chain(k, [[0, 0.046, t - 0.032], [0.003, 0.028, t - 0.052], [0.008, 0.017, t - 0.077], [0.013, 0.013, t - 0.104], [0.012, 0.012, t - 0.131], [0.004, 0.012, t - 0.157], [-0.008, 0.012, t - 0.182], [-0.022, 0.012, t - 0.206]], 0.0165)
+}
+// Two slits of light, slanting in and down.
+function glare(k: Kit, b: Body, y: number, x0: number, x1: number, drop: number, h: number) {
+  const z = b.fz + 0.012
+  for (const sd of SIDES) {
+    const at = (o: number, zz: number): V3[][] => [0, 1].map((v) => steps(6).map((u) => { const x = x0 - o + (x1 - x0 + 2 * o) * u, yy = y - drop * (1 - u) + (v ? -1 : 1) * (h * (0.55 + 0.45 * u) + o); return [sd * x, yy, zz] as V3 }))
+    k.add('black', face(at(0.006, z), [0, 0, 1])); k.add('lamp', face(at(0, z + 0.002), [0, 0, 1]))
+  }
 }
 
 export function everydayGeo(id: string, key: string, base: string, style: Partial<Style>) {

@@ -46,8 +46,8 @@ export type Style = {
   // how wide the roof is (share of the width), how long the painted rear pillar is, and whether
   // the shoulder is a crisp edge.
   fall: number; round: number; roof: number; pillar: number; crisp?: boolean; panel?: boolean
-  lamps: 'oval' | 'round' | 'swept' | 'faired' | 'twin' | 'square' | 'blade' | 'pods'
-  tails: 'block' | 'round' | 'strip' | 'wide' | 'tall'
+  lamps: 'oval' | 'round' | 'swept' | 'faired' | 'twin' | 'square' | 'blade' | 'pods' | 'none'
+  tails: 'block' | 'round' | 'strip' | 'wide' | 'tall' | 'none'
   chrome: boolean; hoodVents?: boolean; intakes?: boolean; skirts?: boolean
   // A boxy cabin of painted panels (the van and the off-roader).
   boxy?: boolean
@@ -1097,7 +1097,7 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
         k.add('black', rbox(0.05, th + 0.01, 0.008, 0.008), [sd * (tw - 0.03), ty, tzF + 0.001])
         k.add('tail', rbox(0.04, th * 0.62, 0.006, 0.006), [sd * (tw - 0.03), ty + th * 0.16, tzF - 0.002])
         k.add('amber', rbox(0.04, th * 0.2, 0.006, 0.004), [sd * (tw - 0.03), ty - th * 0.3, tzF - 0.002])
-      } else {
+      } else if (st.tails !== 'none') {
         k.add('black', rbox(0.1, 0.05, 0.008, 0.008), [sd * (tw - 0.06), ty, tzF + 0.001])
         k.add('tail', rbox(0.088, 0.024, 0.006, 0.006), [sd * (tw - 0.06), ty + 0.008, tzF - 0.002])
         k.add('lamp', rbox(0.04, 0.012, 0.004, 0.004), [sd * (tw - 0.08), ty - 0.012, tzF - 0.002])
