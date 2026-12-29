@@ -624,6 +624,48 @@ const tyreTrack = () => {
   })
 }
 
+// ── Exhaust flame (client/Exhaust) ────────────────────────────────────────────────────────────
+// A tongue of fire shot out of a pipe, lying down a beam: the pipe at the top, the tip at the bottom.
+// Tight at the mouth, swelling, then torn into licks that thin away. White where it's hottest (down
+// the middle, by the pipe), greyer towards its edges, so a tint reads as hot inside and deep outside.
+const backfire = () => pixels(512, (x, y) => {
+  const h = (y + 0.94) / 1.86 // 0 at the pipe, 1 at the tip
+  if (h <= 0 || h >= 1) return [1, 1, 1, 0]
+  const sway = 0.2 * h * Math.sin(h * 7.3 + 0.6) * h
+  const wide = 0.13 + 0.4 * smooth(0, 0.3, h) * (1 - 0.86 * smooth(0.3, 1, h))
+  const q = Math.abs(x - sway) / wide
+  // Licks drawn out along the way it's going: tight across, long down.
+  const torn = (fireNoise(x * 4.2 + 7, h * 1.7) - 0.5) * 1.7 + (fireNoise(x * 9.5 + 31, h * 3.4 + 9) - 0.5) * 0.9
+  const heat = 1 - q + torn * smooth(0.04, 0.6, h) * 1.05 - 0.5 * smooth(0.55, 1, h)
+  const a = smooth(0, 0.42, heat) * smooth(0, 0.035, h) * (1 - smooth(0.86, 1, h)) * (1 - smooth(0.8, 0.97, Math.abs(x)))
+  const g = 0.5 + 0.5 * smooth(0.18, 0.8, heat - 0.35 * h)
+  return [g, g, g, a]
+})
+// The same fire looking down the pipe: a hot heart, licks thrown out raggedly all round it and torn away.
+const backflare = () => pixels(256, (x, y) => {
+  const d = Math.hypot(x, y), t = Math.atan2(y, x)
+  // (Noise read round a circle, so it joins up.)
+  const lick = fireNoise(Math.cos(t) * 1.5 + 11 + x * 0.9, Math.sin(t) * 1.5 + 5 + y * 0.9) * 0.55 + fireNoise(Math.cos(t) * 3.4 + 31 - d, Math.sin(t) * 3.4 + 17 + d) * 0.45
+  const reach = 0.62 + 0.42 * smooth(0.3, 0.72, lick)
+  const heat = 1 - d / reach
+  const inside = heat + 0.5 * (fireNoise(x * 3.3 + 40, y * 3.3 + 8) - 0.5)
+  const a = smooth(0, 0.5, heat) * (1 - smooth(0.8, 0.98, d))
+  const g = 0.5 + 0.5 * smooth(0.3, 0.75, inside)
+  return [g, g, g, a]
+})
+// Smooth noise, a few layers deep (0..1).
+function fireNoise(x, y) {
+  const at = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v) }
+  let v = 0, amp = 0.55, sum = 0
+  for (let o = 0; o < 4; o++) {
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, w = y - j
+    const s = u * u * (3 - 2 * u), t = w * w * (3 - 2 * w)
+    v += amp * ((at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t)
+    sum += amp; amp *= 0.5; x = x * 2 + 17.3; y = y * 2 + 5.1
+  }
+  return v / sum
+}
+
 // ── Heat haze (client/HeatHaze) ───────────────────────────────────────────────────────────────
 // The mirage low over a hot road: long thin slivers of bright sky that run together, soft above and
 // below (x runs along the beam and tiles; y across it), so stacked bands read as one shimmering pool.
@@ -765,6 +807,8 @@ const TEXTURES = [
   { key: 'tyretrack', make: tyreTrack },
   { key: 'hazeroad', make: hazeRoad },
   { key: 'hazeair', make: hazeAir },
+  { key: 'backfire', make: backfire },
+  { key: 'backflare', make: backflare },
   { key: 'stormfunnel', make: stormFunnel },
   { key: 'stormswirl', make: stormSwirl },
   { key: 'stormcloud', make: stormCloud },

@@ -1163,5 +1163,43 @@
   "file": "race/wet-tarmac.mp3",
   "hash": "958b4586bf",
   "length": 126.836
+ },
+ {
+  "file": "sprites/exhaust.mp3",
+  "hash": "7b411cc94b",
+  "regions": {
+   "exhaust-pop-1": {
+    "start": 0.28,
+    "length": 0.5
+   },
+   "exhaust-pop-2": {
+    "start": 1,
+    "length": 0.5
+   },
+   "exhaust-pop-3": {
+    "start": 1.72,
+    "length": 0.5
+   },
+   "exhaust-pop-4": {
+    "start": 2.44,
+    "length": 0.5
+   },
+   "exhaust-pop-5": {
+    "start": 3.16,
+    "length": 0.5
+   },
+   "exhaust-pop-6": {
+    "start": 3.88,
+    "length": 0.5
+   },
+   "exhaust-shift-1": {
+    "start": 4.6,
+    "length": 0.63
+   },
+   "exhaust-shift-2": {
+    "start": 5.45,
+    "length": 0.63
+   }
+  }
  }
 ]

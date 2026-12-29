@@ -14,6 +14,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+pcall(roblox.implementMethod, "ParticleEmitter", "Emit", function() end)
 local Instance, Vector2, UDim2 = roblox.Instance, roblox.Vector2, roblox.UDim2
 local Emu = require("./roblox")
 local Gui = require("./gui")
