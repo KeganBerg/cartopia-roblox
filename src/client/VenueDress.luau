@@ -15,6 +15,7 @@ local Farmland = require(script.Parent:WaitForChild("Farmland")) :: any
 local TownTrees = require(script.Parent:WaitForChild("TownTrees")) :: any
 local FarmProps = require(ReplicatedStorage.Shared:WaitForChild("FarmProps")) :: any
 local DesertTown = require(ReplicatedStorage.Shared:WaitForChild("DesertTown")) :: any
+local Builder = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local IslandSpots = require(ReplicatedStorage.Shared:WaitForChild("IslandSpots")) :: any
 local DesertSites = require(ReplicatedStorage.Shared:WaitForChild("DesertSites")) :: any
@@ -25,7 +26,12 @@ local Facades = require(script.Parent:WaitForChild("Facades")) :: any
 local ClockShift = require(script.Parent:WaitForChild("ClockShift")) :: any
 local Players = game:GetService("Players")
 
+local SignText = require(ReplicatedStorage.Shared:WaitForChild("SignText")) :: any
+
 local VenueDress = {}
+
+local SHED_SIGNS: { [string]: boolean } = { ["PIER 7"] = true, ["COLD STORE"] = true, ["DOCK 3"] = true, ["FREIGHT"] = true, ["PIER 9"] = true }
+local FLAG = Vector3.new(0.08, 1.3, 2.1) -- a fan's flag (client/Raceway FLAG_CLOTH)
 
 -- What moves on the strip built last (VenueDress.step runs it each frame of a race): the fans, who
 -- jump and cheer as the cars come past, and each venue's movers (boats across the bay, a tractor
@@ -154,8 +160,29 @@ end
 
 local GRASS = { "#9cae5a", "#b3b56a", "#8aa04e", "#c2b979" }
 
+-- A sculpted model for the venues (tools/models/props/kartprops.mjs), or nil until its meshes are in.
+local function sculpted(name: string): Model?
+	local m = Builder.build(`race:kart-{name}`)
+	if not m or m:GetAttribute("Partial") then
+		return nil
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
+		end
+	end
+	return m
+end
+
 -- A tuft of dune grass at `at` (its foot): a few thin blades fanning out.
 local function tuft(into: Instance, at: CFrame, seed: number, k: number)
+	local grass = sculpted("marram")
+	if grass then
+		grass:ScaleTo(k)
+		grass:PivotTo(at * CFrame.Angles(0, seed, 0))
+		grass.Parent = into
+		return
+	end
 	local n = 5 + seed % 3
 	for b = 0, n - 1 do
 		local a = b / n * math.pi * 2 + seed
@@ -169,11 +196,11 @@ end
 
 -- Sunset Boardwalk: striped umbrellas with loungers on the sand, coconut palms along the boardwalk,
 -- low dunes with grass between the street and the umbrellas, the sand sloping up to the wet sand
--- and the sea (the web's sea sits a couple of studs above its beach: a hard step before), and a
--- headland with a lighthouse out across the bay, riding with the far horizon.
+-- and the sea (the web's sea sits a couple of studs above its beach: a hard step before). The land
+-- and the lighthouse across the bay are the far horizon's own (tools/models/props/venueart.mjs).
 local SAND = -0.5 -- the beach's top
 local SAND_COL = { "#e6cf98", "#dcc28a", "#ead6a4" }
-local function beach(into: Instance, frame: CFrame, len: number, phone: boolean, far: Model?)
+local function beach(into: Instance, frame: CFrame, len: number, phone: boolean, _far: Model?)
 	local spots = Spots.beach(len)
 	local m = Instance.new("Model")
 	m.Name = "Beach"
@@ -188,7 +215,16 @@ local function beach(into: Instance, frame: CFrame, len: number, phone: boolean,
 	end
 	for i, t in spots.palms do
 		local lean = math.abs(t.lean) * 0.4 + 0.06
-		Kit.palm(out, t.x, SAND, t.z, 300 + i, if t.lean >= 0 then math.pi / 2 else -math.pi / 2, t.h / 29, lean)
+		local palm = sculpted(`palm-{i % 2 + 1}`)
+		if palm then
+			-- (Sculpted 24 studs tall, leaning toward +X.)
+			local turn = (if t.lean >= 0 then 0 else math.pi) + ((i * 53) % 21 - 10) * 0.07
+			palm:ScaleTo(t.h / 24)
+			palm:PivotTo(frame * CFrame.new(t.x, SAND - 0.2, t.z) * CFrame.Angles(0, turn, 0))
+			palm.Parent = m
+		else
+			Kit.palm(out, t.x, SAND, t.z, 300 + i, if t.lean >= 0 then math.pi / 2 else -math.pi / 2, t.h / 29, lean)
+		end
 	end
 	place(out, frame, m, phone)
 
@@ -224,37 +260,6 @@ local function beach(into: Instance, frame: CFrame, len: number, phone: boolean,
 		z += step + rng:NextNumber(-15, 25)
 	end
 
-	-- Across the bay: a green headland on its rocks, and a striped lighthouse at its point. It rides
-	-- with the far horizon (client/DragStrip moves that with the camera), so it stays out there.
-	if far then
-		local hz = Instance.new("Model")
-		hz.Name = "Headland"
-		local base = far:GetPivot()
-		local function at(x: number, y: number, zz: number): CFrame
-			return base * CFrame.new(x, y, zz)
-		end
-		local HX, HZ = -1050, 950
-		for _, h in { { 0, 0, 520, 120, 360, "#5f7d3a" }, { -190, 40, 380, 170, 300, "#55733a" }, { 210, -70, 300, 90, 260, "#6b8a43" }, { -60, 150, 260, 210, 240, "#4f6b36" } } do
-			block(hz, "Hill", Vector3.new(h[3], h[4], h[5]), at(HX + h[1], -h[4] * 0.18, HZ + h[2]), h[6], Enum.Material.Grass, "Egg").CastShadow = false
-		end
-		for r = 0, 6 do
-			local a = r / 7 * math.pi * 2
-			local s = 50 + (r * 37) % 40
-			block(hz, "Rock", Vector3.new(s * 1.4, s * 0.6, s), at(HX + 240 + math.cos(a) * 60, 6, HZ - 120 + math.sin(a) * 70) * CFrame.Angles(0, a, 0.2), "#7d7a74", Enum.Material.Slate, "Egg").CastShadow = false
-		end
-		-- The lighthouse: white tower with red bands, a gallery and a glowing lamp room.
-		local LX, LZ, LY = HX + 250, HZ - 130, 18
-		for band = 0, 5 do
-			local col = if band % 2 == 0 then "#f4f1ea" else "#d84a3a"
-			local dia = 22 - band * 1.4
-			block(hz, "Tower", Vector3.new(12, dia, dia), at(LX, LY + 6 + band * 12, LZ) * CFrame.Angles(0, 0, math.pi / 2), col, Enum.Material.SmoothPlastic, "Cylinder").CastShadow = false
-		end
-		block(hz, "Gallery", Vector3.new(2, 20, 20), at(LX, LY + 79, LZ) * CFrame.Angles(0, 0, math.pi / 2), "#3a3f44", Enum.Material.Metal, "Cylinder").CastShadow = false
-		local lamp = block(hz, "Lamp", Vector3.new(9, 11, 11), at(LX, LY + 85, LZ) * CFrame.Angles(0, 0, math.pi / 2), "#fff2b0", Enum.Material.Neon, "Cylinder")
-		lamp.CastShadow = false
-		block(hz, "Cap", Vector3.new(7, 13, 13), at(LX, LY + 92.5, LZ) * CFrame.Angles(0, 0, math.pi / 2), "#d84a3a", Enum.Material.SmoothPlastic, "Cylinder").CastShadow = false
-		hz.Parent = far
-	end
 	m.Parent = into
 end
 
@@ -724,6 +729,56 @@ end
 
 local DRESS: { [string]: (Instance, CFrame, number, boolean, Model?) -> () } = { docks = docks, beach = beach, farm = farm, desert = desert }
 
+-- The web's own signs on the strip, made to read from a racing car: the sheds' names bigger, and the
+-- finish banner a deeper red, which the haze doesn't wash to the colour of its letters.
+local function signs(into: Instance)
+	for _, l in into:GetDescendants() do
+		if not l:IsA("TextLabel") then
+			continue
+		end
+		local board = l:FindFirstAncestorWhichIsA("BasePart")
+		if l.Text == "FINISH" then
+			l.BackgroundColor3 = Color3.fromHex("#8f0f16")
+		elseif board and SHED_SIGNS[l.Text] then
+			board.Size = Vector3.new(board.Size.X * 1.3, 8, board.Size.Z)
+		end
+	end
+end
+
+-- "GO!" on both faces of the little flag a waving fan holds.
+local function lettered(fan: Instance)
+	for _, d in fan:GetDescendants() do
+		if d:IsA("BasePart") and d.Size:FuzzyEq(FLAG, 0.01) then
+			local c = d.Color
+			-- (Held up over their head, it's upside down: turned over, its words stand upright.)
+			d.CFrame *= CFrame.Angles(math.pi, 0, 0)
+			local dark = c.R * 0.3 + c.G * 0.59 + c.B * 0.11 > 0.6
+			for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+				local g = Instance.new("SurfaceGui")
+				g.Face = face
+				g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+				g.PixelsPerStud = 40
+				g.LightInfluence = 0.5
+				g.MaxDistance = 250
+				local l = Instance.new("TextLabel")
+				l.Size = UDim2.fromScale(1, 1)
+				l.BackgroundTransparency = 1
+				l.Text = "GO!"
+				l.TextScaled = true
+				l.TextColor3 = Color3.fromHex(if dark then "#1a2b4a" else "#ffffff")
+				l.Font = Enum.Font.LuckiestGuy
+				local pad = Instance.new("UIPadding")
+				pad.PaddingTop, pad.PaddingBottom = UDim.new(0.14, 0), UDim.new(0.14, 0)
+				pad.PaddingLeft, pad.PaddingRight = UDim.new(0.08, 0), UDim.new(0.08, 0)
+				pad.Parent = l
+				SignText.mark(l, "LuckiestGuy")
+				l.Parent = g
+				g.Parent = d
+			end
+		end
+	end
+end
+
 -- Scales everything in `m` by k about `pivot` (each part's size and its place from the pivot).
 local function grow(m: Instance, pivot: CFrame, k: number)
 	for _, d in m:GetDescendants() do
@@ -750,6 +805,7 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 	if not okR or type(Raceway) ~= "table" or not Raceway.folk then
 		return
 	end
+	pcall(signs, into)
 	local folk = Raceway.folk
 	local phone = Detail.phone() or Detail.low()
 	local crowd = Instance.new("Model")
@@ -775,6 +831,7 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 			warn(`[Cartopia] Venue crowd not built: {err}`)
 			break
 		end
+		lettered(fan)
 		-- The venues are drawn 1.4 times the town's size (as the race cars are): so are their fans.
 		grow(fan, cf, Spots.FAN_SCALE)
 		fan.Parent = crowd

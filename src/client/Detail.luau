@@ -43,6 +43,19 @@ function Detail.phone(): boolean
 	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
 
+-- A venue's scenery (big merged shapes) throws no shadows on a phone or at low settings: they were
+-- ten times the shadow triangles of everything else on a strip (Studio, 2026-12-29).
+function Detail.lightScenery(m: Instance)
+	if not Detail.low() then
+		return
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CastShadow = false
+		end
+	end
+end
+
 function Detail.low(): boolean
 	local f = forced()
 	if f then
