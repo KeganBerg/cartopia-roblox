@@ -166,11 +166,17 @@ local function chimney(part: BasePart)
 		e.RotSpeed = NumberRange.new(-9, 9)
 		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size(age)), NumberSequenceKeypoint.new(0.4, size(age + life * 0.4)), NumberSequenceKeypoint.new(1, size(age + life)) })
 		-- (Each fades in over the one below's last second, and the top one thins away.)
-		local thick = 0.08 + k * 0.05
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, if k == 0 then 0.5 else 1), NumberSequenceKeypoint.new(if k == 0 then 0.08 else 0.25, thick), NumberSequenceKeypoint.new(if k == LEVELS - 1 then 0.4 else 0.75, thick + 0.05), NumberSequenceKeypoint.new(1, 1) })
-		-- (Dark: pale grey was lost against the snowy hills and the clouds, second Studio check.)
+		local thick = 0.14 + k * 0.05
+		local top = k == LEVELS - 1
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, if k == 0 then 0.5 else 1),
+			NumberSequenceKeypoint.new(if k == 0 then 0.08 else 0.25, thick),
+			NumberSequenceKeypoint.new(if top then 0.6 else 0.75, if top then 0.72 else thick + 0.05),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		-- (Dark: pale grey was lost against the snowy hills and the clouds; near-black looked like a house on fire up close. Studio checks, 2026-12-29.)
 		local function shade(t: number): Color3
-			return Color3.fromHex("#242427"):Lerp(Color3.fromHex("#47484e"), math.clamp(t / last, 0, 1))
+			return Color3.fromHex("#34353a"):Lerp(Color3.fromHex("#5a5b62"), math.clamp(t / last, 0, 1))
 		end
 		e.Color = ColorSequence.new(shade(age), shade(age + life))
 		e.LightEmission = 0
