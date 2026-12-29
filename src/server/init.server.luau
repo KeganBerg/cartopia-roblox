@@ -3537,6 +3537,7 @@ do
 		else
 			warn(`Ice races: {ice}`)
 		end
+		(GetIn :: any).giveRaceCar = raceOpts.giveCar -- (Coast to Coast's, below)
 	end
 	-- Snowcrest Peaks' skis and three timed runs (server/SkiRuns, shared/SkiRaces): medals and best
 	-- times kept the same way; Kegan's prizes (5,000 coins for each run's first Gold; Gold on all
@@ -3608,6 +3609,62 @@ do
 				return ok
 			end,
 		}
+		-- Coast to Coast, the race across the whole map (server/CoastRace, shared/CoastRace): medals and
+		-- best times kept with the side quests; Kegan's prizes for each stage, place and medal, and for
+		-- the week's best three.
+		do
+			local coastOpts: any = table.clone(findOpts) :: any
+			coastOpts.place = function(player: Player, cf: CFrame): boolean
+				return placeInCar(player, cf)
+			end
+			coastOpts.giveCar = (GetIn :: any).giveRaceCar
+			coastOpts.busy = function(player: Player): boolean
+				return GetIn.racing(player)
+			end
+			coastOpts.backend = {
+				ordered = function(name: string): any
+					return DataStoreService:GetOrderedDataStore(name)
+				end,
+				plain = function(name: string): any
+					return DataStoreService:GetDataStore(name)
+				end,
+			}
+			-- (The computer drivers' cars: the stock ones nearest the players' in speed.)
+			coastOpts.pool = function(pi: number, seed: number): { any }
+				local data = require(Game.data) :: any
+				local list = {}
+				for _, c in data.CARS do
+					if not c.event then
+						table.insert(list, { pi = data.performance(c, { engine = 0, turbo = 0, tires = 0, weight = 0 }), car = c })
+					end
+				end
+				table.sort(list, function(a, b)
+					local da, db = math.abs(a.pi - pi), math.abs(b.pi - pi)
+					return if da == db then a.car.id < b.car.id else da < db
+				end)
+				local rng = Random.new(seed)
+				local out = {}
+				for _ = 1, 8 do
+					local i = rng:NextInteger(1, math.min(#list, 14 - #out))
+					local c = table.remove(list, i).car
+					local colors = c.colors or { "#ff7a1a" }
+					table.insert(out, { model = c.id, color = colors[rng:NextInteger(1, #colors)] })
+				end
+				return out
+			end
+			local okC, coast = pcall((require(script.CoastRace) :: any).start, remotes, coastOpts)
+			if okC and coast then
+				local racing = GetIn.racing
+				GetIn.racing = function(player: Player): boolean
+					return racing(player) or coast:racing(player.UserId)
+				end
+				(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+					return coast:racing(player.UserId)
+				end)
+			else
+				warn(`Coast to Coast: {coast}`)
+			end
+		end
 		(GetIn :: any).findPay = findOpts.pay -- (server/CliffLab pays its golds the same way)
 		-- Canary Deep, the abandoned mine behind the Old Granite Quarry (server/Mine, shared/Mine): its
 		-- rides and gem veins, kept with the side quests.

@@ -916,8 +916,12 @@ local function drawFoot(k: Kit, st: any, sh: Shape?, clock: number, foot: Vector
 	workspace:BulkMoveTo(moves, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+-- Coast to Coast's own tornado (client/CoastSky), on this player's screen only while they race: a state as
+-- shared/Storms.at's, drawn instead of the real storm's.
+Storms.race = nil :: any
+
 local function step(k: Kit, t: number, clock: number)
-	local st = Rules.at(t)
+	local st = Storms.race or Rules.at(t)
 	local cam = workspace.CurrentCamera
 	local eye = if cam then cam.CFrame.Position else Vector3.zero
 	if st.phase == "calm" then
