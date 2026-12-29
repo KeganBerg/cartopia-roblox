@@ -143,6 +143,21 @@ local function cardOf(userId: number): any
 	return nil
 end
 
+-- ---------- The phone speed check (Admin/SpeedTour) ----------
+-- One tap: it tours the game by itself and sends how smoothly this phone ran each place. The card
+-- comes up by itself once a round on a phone; the Me page's tile starts it any time.
+local SpeedTour = require(holder:WaitForChild("SpeedTour")) :: any
+local speedDeps = {
+	Ui = Ui,
+	Icons = Icons,
+	TownCamera = TownCamera,
+	CarDrive = require(Client:WaitForChild("CarDrive")),
+	call = function(...: any): (boolean, any)
+		local sent, ok, result = pcall(remote.InvokeServer, remote, ...)
+		return sent and ok == true, result
+	end,
+}
+
 -- ---------- Fly, noclip and speed (this player's own avatar) ----------
 -- Flying is client/Flight (Minecraft-creative style), the same one players the admin lets fly get;
 -- the server gives admins the CanFly attribute (Admin.start).
@@ -356,6 +371,13 @@ local function amount(text: string): number?
 end
 
 local shut: () -> () -- closes the panel (set below), to see what a button did
+
+local function askSpeed()
+	sure("⏱️", "Phone speed check", "The game drives itself around for about 6 minutes. Keep it open and don't touch the screen.", "START", function()
+		shut()
+		task.spawn(SpeedTour.run, speedDeps)
+	end)
+end
 
 -- ---------- Events: for every player in every server (server/LiveEvents) ----------
 local SKIES = {
@@ -973,7 +995,7 @@ local function pageMe(list: Instance, redraw: (boolean?) -> ())
 	end)
 	if meTab == "avatar" then
 		local flying = Flight.flying()
-		tiles(list, 3, 92, {
+		tiles(list, 2, 92, {
 			{ icon = "🕊️", label = if flying then "Flying" else "Fly", on = flying, go = function()
 				if Flight.flying() then
 					Flight.stop()
@@ -1006,6 +1028,7 @@ local function pageMe(list: Instance, redraw: (boolean?) -> ())
 				debugLabel.Visible = debugOn
 				redraw()
 			end },
+			{ icon = "⏱️", label = "Speed check", go = askSpeed },
 		})
 		sizeRow(list, player.UserId, redraw)
 		heading(list, "Walking speed")
@@ -1405,3 +1428,12 @@ toastLabel = Ui.text({
 	Parent = root,
 })
 Ui.corner(10).Parent = toastLabel :: any
+
+task.spawn(function()
+	SpeedTour.offer(speedDeps, function(): boolean
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		local hud = pg and pg:FindFirstChild("Cartopia")
+		local hudRoot = hud and hud:FindFirstChild("Root")
+		return hudRoot ~= nil and hudRoot:IsA("GuiObject") and not open and not Flight.menuOpen(hudRoot)
+	end, askSpeed)
+end)
