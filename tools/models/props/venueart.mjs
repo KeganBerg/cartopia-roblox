@@ -187,7 +187,7 @@ function beach(sc, c) {
     sc.lathe([[0.62, 0, white], [0.62, 0.8, white], [0.36, 1.1, white], [0.36, 4.7, white], [0.62, 4.9, white], [0.62, 5.3, white], [0.3, 5.45, white], [0.55, 5.9, white], [0.3, 6.4, white]], 7, M, { cap: white, crease: 45 })
     if (!clear(z + 15, 16)) return
     sc.box(white, M, 0.5, 0.5, 14.8, { y: 4.1, z: 7.5, under: true }); sc.box(white, M, 0.36, 0.36, 14.8, { y: 1.5, z: 7.5, under: true })
-    if (z < len + 300) sc.tube('Fabric|#c9ad7c', [0, 0.25, 0.5, 0.75, 1].map((u) => [0, 3.7 - Math.sin(Math.PI * u) * 0.8, u * 15]), 0.13, 4, M, { cap: false })
+    if (z < len + 300) sc.tube('SmoothPlastic|#c9ad7c', [0, 0.25, 0.5, 0.75, 1].map((u) => [0, 3.7 - Math.sin(Math.PI * u) * 0.8, u * 15]), 0.13, 4, M, { cap: false })
   })
   // Huts, shoulder to shoulder, with bigger beach houses up on the dunes behind them.
   even(z0 + 20, far, 27, (z, i) => { if (clear(z, 34)) { const r = rand(Math.abs(i) * 17 + 5); r(); K.beachHut(sc, at(63 + r() * 2, GROUND, z, face(1) + (r() - 0.5) * 0.06), i * 7 + 900, 17 + r() * 3.5, z < len + 350) } })
@@ -397,9 +397,16 @@ export function dressStrip(data, model, season) {
 export function farScene(id, season) {
   const sc = new Scene(CUT), winter = season === 'winter'
   const gap = (w) => (a) => { const d = Math.abs(Math.atan2(Math.cos(a), Math.sin(a))); return smooth(w, w + 0.42, d) }
-  const inland = (a) => smooth(-0.5, 0.1, Math.cos(a)) * gap(0.07)(a) // nothing on the sea's side
+  // Nothing on the sea's side: the hills run down to the shore behind the start as they do ahead.
+  const inland = (a) => smooth(-0.5, 0.1, Math.cos(a)) * gap(0.07)(a) * (1 - smooth(2.2, 3, Math.atan2(Math.cos(a), Math.sin(a))))
   const bay = (a) => { const d = Math.atan2(Math.cos(a), Math.sin(a)); return d < -0.02 ? smooth(-0.75, -0.3, d) * smooth(-0.02, -0.12, d) * 0.55 : inland(a) }
   const green = winter ? ['#d9e3e8', '#e3ebef', '#edf2f5'] : ['#7fae5a', '#72a34f', '#679846']
+  // Low ground (and sea, on its side) from past the street's own out to the hills, so no sky shows
+  // between where that ends and their foot.
+  const soil = winter && !['beach', 'desert', 'docks'].includes(id) ? SNOW : { desert: 'Sand|#d9a469', beach: 'Sand|#e9d3a0', snow: SNOW, docks: 'Grass|#86a873' }[id] ?? `Grass|${season === 'fall' ? '#a5a552' : green[0]}`
+  const sea = { beach: 'SmoothPlastic|#2f93b4', docks: 'SmoothPlastic|#357d9b' }[id]
+  const round = Array.from({ length: 49 }, (_, i) => (i / 48) * Math.PI * 2)
+  sc.sheet(round.map((a) => [150, 420, 760, 1240].map((r) => [Math.cos(a) * r, -5, Math.sin(a) * r])), (i) => (sea && Math.cos(round[i] + 0.06) < 0 ? sea : soil), 30)
   if (id === 'desert') {
     ridge(sc, { r: 820, deep: 200, lo: 60, hi: 190, seed: 17, foot: '#c98a5c', bands: ROCK, flat: true, haze: 0.05, tall: gap(0.09) })
     ridge(sc, { r: 1060, deep: 200, lo: 190, hi: 380, seed: 19, foot: '#bf8f78', bands: ['#b27c66', '#a87468', '#ba8a74'], flat: true, haze: 0.2, tall: gap(0.05) })

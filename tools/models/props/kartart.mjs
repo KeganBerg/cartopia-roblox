@@ -298,7 +298,8 @@ function desert(sc, tr, L, clear, near) {
     else shrub(sc, at(x, y - 0.2, z, r() * 6, 3 + r() * 3), '#9a9e60', r())
   }
   ridge(sc, { r: 1650, deep: 420, lo: 70, hi: 230, seed: 17, foot: '#c98a5c', bands: ['#b5663f', '#c67a4b', '#a9583a', '#cd8857'], flat: true })
-  ridge(sc, { r: 2150, deep: 420, lo: 220, hi: 480, seed: 19, foot: '#bf8f78', bands: ['#b27c66', '#a87468', '#ba8a74'], flat: true, haze: 0.35 })
+  // (Low, and no paler than the haze makes it: a tall pale one read as a see-through cut-out in the sky.)
+  ridge(sc, { r: 2150, deep: 420, lo: 130, hi: 300, seed: 19, foot: '#bf8f78', bands: ['#a96f55', '#a0674f', '#b17a5f'], flat: true, haze: 0.12 })
 }
 
 // A level platform (a quay, a pavement) wherever inside(x, z) < 0: its edge follows the line where
@@ -507,7 +508,8 @@ function town(sc, tr, L, clear, near, winter) {
       sc.lathe([[0.1, 26.8, 'Metal|#e0b040'], [0.5, 27.4, 'Metal|#e0b040'], [0.1, 28, 'Metal|#e0b040']], 8, M)
       const c = ['#d8322c', '#1f63b5', '#f2b61c', '#2f9a57'][(k / 3 | 0) % 4], rows = []
       for (let i = 0; i <= 7; i++) { const u = i / 7; rows.push([[0.3 + u * 9.5, 26.2 - u * 1.4, 1.1 * u * Math.sin(u * 7 + k)], [0.3 + u * 9.5, 20.6 - u * 1.2, 1.1 * u * Math.sin(u * 7 + k + 0.5)]].map(M)) }
-      sc.sheet(rows, `Fabric|${c}`, 60); sc.sheet(rows.map((q) => [...q].reverse()), `Fabric|${c}`, 60)
+      // (Not Fabric: Roblox draws it far darker, and a flag came out like a plank.)
+      sc.sheet(rows, `SmoothPlastic|${c}`, 60); sc.sheet(rows.map((q) => [...q].reverse()), `SmoothPlastic|${c}`, 60)
     }
   }
   // The city beyond: towers with their windows set in between piers, stepped tops and roof plant.
