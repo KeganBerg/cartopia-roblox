@@ -110,7 +110,9 @@ function window_(glass, rest, box, way) {
   if (!c || !s || c.long < LEAST) return null
   const y = (s.p[1] + s.q[1]) / 2, x = (s.p[0] + s.q[0]) / 2, dx = (w0 + w1) / 2 / 4
   const zi = at(x - dx, y), zo = at(x + dx, y)
-  const falls = zi != null && zo != null ? (zo - zi) / (2 * dx) : 0
+  // (No steeper than the glass really turns between the middle and there: a pillar's edge isn't its slope.)
+  const most = 0.3 + 1.5 * Math.abs((s.p[2] + s.q[2] - c.p[2] - c.q[2]) / 2 / x)
+  const falls = zi != null && zo != null ? Math.max(-most, Math.min(most, (zo - zi) / (2 * dx))) : 0
   return [w0, w1, c.p[1], c.p[2], c.q[1], c.q[2], ...c.bow, ...s.p, ...s.q, ...s.bow, falls]
 }
 
