@@ -54,6 +54,7 @@ end
 local SKIP: { [string]: boolean } = { Panel = true, Popup = true, Toasts = true, Tutorial = true, Fly = true, Sparkle = true, Gain = true }
 
 -- Every drawn piece under `g` (a see-through holder counts by what's in it).
+local GAP = 6 -- clear pixels round each, so two outlines never merge
 local function pieces(g: GuiObject, bar: Vector2, wide: number, out: { { number } }, depth: number)
 	local z = g.AbsoluteSize
 	if not g.Visible or z.X > wide then
@@ -63,7 +64,8 @@ local function pieces(g: GuiObject, bar: Vector2, wide: number, out: { { number 
 	local words = (g:IsA("TextLabel") or g:IsA("TextButton")) and g.Text ~= "" and g.TextTransparency < 0.95
 	if g.BackgroundTransparency < 0.95 or picture or words then
 		if z.X > 2 and z.Y > 2 then
-			table.insert(out, rect(g, bar))
+			local r = rect(g, bar)
+			table.insert(out, { r[1] - GAP, r[2] - GAP, r[3] + GAP, r[4] + GAP })
 		end
 	elseif depth > 0 then
 		for _, c in g:GetChildren() do
@@ -96,9 +98,13 @@ function HudClear.hud(): { { number } }
 			end
 		end
 	end
+	if cam then
+		-- (A bubble half off the bottom would poke up between the tiles' labels.)
+		table.insert(out, { -1e6, cam.ViewportSize.Y, 1e6, 1e6 })
+	end
 	local left, height = Ui.topbarInset()
 	if left > 0 and height > 0 then
-		table.insert(out, { 0, 0, left, height })
+		table.insert(out, { 0, 0, left + GAP, height + GAP })
 	end
 	kept = out
 	return out
@@ -112,8 +118,11 @@ function HudClear.behind(at: Vector3, halfW: number, halfH: number, pieces: { { 
 	if not cam or #list == 0 then
 		return false
 	end
-	local ok, p, onScreen = pcall(cam.WorldToViewportPoint, cam, at)
-	if not ok or not onScreen then
+	-- (Its point can be off the screen with the bubble still poking in.)
+	local ok, p = pcall(function()
+		return cam:WorldToViewportPoint(at)
+	end)
+	if not ok or p.Z <= 0 then
 		return false
 	end
 	for _, r in list do
