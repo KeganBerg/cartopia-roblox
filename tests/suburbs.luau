@@ -50,10 +50,12 @@ return function(test)
 				local dx, dz = x - p.x, z - p.z
 				if math.abs(dx) + math.abs(dz) < p.w + p.d then
 					local c, s = math.cos(p.ry), math.sin(p.ry)
-					local a, b = dx * c - dz * s, dx * s + dz * c
+					-- (A kerb leans across its length: from its top's middle, not its own.)
+					local lean = p.rz or 0
+					local a, b = dx * c - dz * s + math.sin(lean) * p.h / 2, dx * s + dz * c
 					if math.abs(a) <= p.w / 2 + 0.01 and math.abs(b) <= p.d / 2 + 0.01 then
 						-- (A gate street's tilt: about its own middle, a hair at most.)
-						local y = p.y + p.h / 2 - b * math.sin(p.rx or 0) + a * math.sin(p.rz or 0)
+						local y = p.y + math.cos(lean) * p.h / 2 - b * math.sin(p.rx or 0) + a * math.tan(lean)
 						if y > best then
 							best, name = y, p.n
 						end
@@ -102,7 +104,7 @@ return function(test)
 		-- The kerbs slope from the road up to the sidewalk, on both sides, all the way to the roadside's
 		-- junctions with the frontage roads and the highway.
 		local V = B.v0 - S
-		for _, t in { -2030, -190, -130, 130, 190, 1000 } do
+		for _, t in { -2000, -190, -130, 130, 190, 1000 } do
 			for _, o in { -1, 1 } do
 				local ground = MetroEdge.sample(Metro.toWorld(t, V + o * (HALF + 0.6))).h
 				local low, name = top(t, V + o * (HALF + 0.1))

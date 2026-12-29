@@ -33,7 +33,7 @@ type Piece = { [string]: any }
 SuburbStreets.CURB = 0.4 -- the sidewalk's top over the asphalt (the city's: shared/Metro)
 SuburbStreets.KERB = 1.2 -- the kerb stone's width
 local CURB, KERB = SuburbStreets.CURB, SuburbStreets.KERB
-local THICK = 2
+local THICK, KERB_THICK = 2, 1
 local ARC = 24 -- pieces round each corner
 local RAMP = 8 -- the sidewalks come down to the ground over this much where the parts end
 local LONGEST = 1024
@@ -90,7 +90,8 @@ function SuburbStreets.fixed(Edge: any, season: string?): { Piece }
 		local rx = -math.atan2(yb - ya, flat)
 		local rz = if rise then rise * math.atan2(CURB, wide) else 0
 		-- (The top's middle stays over the run's: the block's own middle is off to the side of it.)
-		local off = math.sin(rz) * THICK / 2
+		local thick = if rise then KERB_THICK else THICK
+		local off = math.sin(rz) * thick / 2
 		ua, va, ub, vb = ua + dv / flat * off, va - du / flat * off, ub + dv / flat * off, vb - du / flat * off
 		for k = 0, count - 1 do
 			local f = (k + 0.5) / count
@@ -99,11 +100,12 @@ function SuburbStreets.fixed(Edge: any, season: string?): { Piece }
 				n = n,
 				s = "Block",
 				x = x,
-				y = ya + (yb - ya) * f - (if rise then CURB / 2 else 0) - math.cos(rz) * THICK / 2,
+				y = ya + (yb - ya) * f - (if rise then CURB / 2 else 0) - math.cos(rz) * thick / 2,
 				z = z,
 				w = wide / math.cos(rz),
-				h = THICK,
-				d = flat / count / math.cos(rx),
+				h = thick,
+				-- (A kerb reaches a hair on, or its end shares a plane with the sidewalk's it leans under.)
+				d = flat / count / math.cos(rx) + (if not rise then 0 elseif ya == yb then 0.04 else 0.16),
 				ry = math.atan2(du, dv) + Metro.YAW,
 				rx = rx,
 				rz = if rise then rz else nil,
