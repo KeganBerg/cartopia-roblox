@@ -357,6 +357,9 @@ step("PlaceSounds")
 -- Your car's engine, gears, tyres and drift while you drive (client/EngineSound).
 require(script.EngineSound).start()
 step("EngineSound")
+-- Flames and crackles out of the exhaust as you lift off or shift near the redline (client/Exhaust).
+require(script.Exhaust).start()
+step("Exhaust")
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 step("GoldenKeys")

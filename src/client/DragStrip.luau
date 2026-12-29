@@ -30,6 +30,8 @@ local ClockShift = require(script.Parent.ClockShift) :: any
 local Ui = require(script.Parent.Ui)
 local Arc = require(script.Parent.Arc)
 local VenueDress = require(script.Parent.VenueDress)
+local Exhaust = require(script.Parent.Exhaust) :: any
+local ExhaustPops = require(ReplicatedStorage.Shared.ExhaustPops) :: any
 local Detail = require(script.Parent.Detail) :: any
 local Snapshot = require(script.Parent.Snapshot)
 local Mastery = require(script.Parent.Mastery)
@@ -444,6 +446,14 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	-- Both cars' wheels roll down the strip (and blur at speed, client/MotionBlur).
 	local meRig = Wheels.rig(meModel, car.model, meModel:GetPivot())
 	local themRig = Wheels.rig(themModel, rival.model, themModel:GetPivot())
+	-- Fire from the pipes on each change up, and a crackle as you lift off over the line (client/Exhaust).
+	-- (Not a solo run's see-through ghost.)
+	local fires = {}
+	for i, c in { { meModel, car.model }, { themModel, rival.model } } :: { any } do
+		if i == 1 or not spec.ghost then
+			fires[i] = { rig = (Exhaust.fit(c[1], c[2], i == 1)), state = ExhaustPops.new(), gear = 0 }
+		end
+	end
 	if meRig then
 		meRig.own = true
 	end
@@ -1028,6 +1038,16 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		end
 		if themRig then
 			Wheels.follow(themRig, themModel, themAt, dt)
+		end
+		for i, fire in fires do
+			local racer = if i == 1 then me else th
+			if fire.rig then
+				local pop = ExhaustPops.step(fire.state, dt, fire.rig.level, 0.92, if racer.launched and racer.finished == nil then 1 else 0, (racer.gear or 0) > fire.gear, if racer.launched then 60 else 0, math.random)
+				if pop then
+					Exhaust.pop(fire.rig, pop, 0.8)
+				end
+			end
+			fire.gear = racer.gear or 0
 		end
 		-- The venue's movers, and its fans on their feet as the cars come past (client/VenueDress).
 		if not drag then
