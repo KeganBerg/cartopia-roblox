@@ -9,6 +9,7 @@
 --
 -- Looks only: nobody waits for it. A car driven off has its door pulled shut on the way.
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -31,10 +32,16 @@ type Open = {
 	refAt: CFrame, -- (where that one stands in the car, at the car's size)
 	size: number, -- the car's size (1: as the model build made it)
 	swing: any,
+	base: CFrame?, -- where the car last stood
+	cover: number, -- seconds left of the pieces standing over the whole car, before it's hidden
 	lost: number, -- since when it's had no car (os.clock()), or 0
 }
 
 local CarDoor = {}
+
+-- Roblox only fetches a shape the first time it's drawn, a moment later than asked: the pieces stand over the
+-- whole car this long before it's hidden, or its body blinks out.
+local COVER = 0.12
 
 -- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
 -- aren't in yet). Off until the doors have been seen moving right in Studio on the new car bodies.
@@ -58,18 +65,41 @@ local function entryOf(id: any): Entry?
 	return if type(id) == "string" and type(all) == "table" then all[id] else nil
 end
 
--- Whether a car has a door to open, all its shapes in. (The server loads them as you walk up:
--- server/GetIn "door".)
+local warm: { [string]: boolean } = {} -- each car's door shapes: being fetched (false), fetched (true)
+
+-- Whether a car has a door to open, all its shapes in and fetched. (The server loads them as you walk
+-- up: server/GetIn "door". The first time they're all in, this sets about fetching them.)
 function CarDoor.ready(id: any): boolean
 	if not CarDoor.has(id) then
 		return false
 	end
+	if warm[id] ~= nil then
+		return warm[id]
+	end
+	local names = {}
 	for _, name in { `door:{id}`, `shell:{id}`, `door:{id}:panels`, `shell:{id}:panels` } do
 		if not Builder.complete(name) then
 			return false
 		end
+		if Catalog.MODELS[name] then
+			table.insert(names, name)
+		end
 	end
-	return true
+	warm[id] = false
+	task.spawn(function()
+		pcall(function()
+			local models = {}
+			for _, name in names do
+				table.insert(models, Builder.build(name))
+			end
+			ContentProvider:PreloadAsync(models)
+			for _, m in models do
+				m:Destroy()
+			end
+		end)
+		warm[id] = true
+	end)
+	return warm[id]
 end
 
 function CarDoor.has(id: any): boolean
@@ -297,33 +327,31 @@ end
 -- Where the car is just now, whatever moved it: from one of its own parts.
 local function draw(o: Open)
 	local ref = o.ref
-	local gone = not ref or not (o.car and o.car.Parent)
-	if gone then
-		-- (Between the parked car and the driver's own copy of it, or the other way round.)
-		for _, list in { o.door, o.shell } do
-			for _, p in list do
-				p.part.LocalTransparencyModifier = 1
-			end
-		end
+	if ref and o.car and o.car.Parent then
+		o.base = ref.CFrame * o.refAt:Inverse()
+	end
+	-- (Between the parked car and the driver's own copy of it, or the other way round, it stays put.)
+	local base = o.base
+	if not base then
 		return
 	end
-	local base = (ref :: BasePart).CFrame * o.refAt:Inverse()
+	local covering = o.cover > 0
 	local pin = CFrame.new(o.entry.hinge * o.size)
 	local open = base * pin * CFrame.Angles(0, Swing.angle(o.swing) * -o.entry.side, 0) * pin:Inverse()
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}
 	for _, p in o.shell do
 		table.insert(parts, p.part)
 		table.insert(cfs, base * p.at)
-		p.part.LocalTransparencyModifier = 0
+		p.part.LocalTransparencyModifier = if covering and p.part.Transparency > 0.05 then 0.97 else 0
 	end
 	for _, p in o.door do
 		table.insert(parts, p.part)
 		table.insert(cfs, open * p.at)
-		p.part.LocalTransparencyModifier = 0
+		p.part.LocalTransparencyModifier = if covering and p.part.Transparency > 0.05 then 0.97 else 0
 	end
 	workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	for _, d in o.hidden do
-		(d :: any).LocalTransparencyModifier = 1
+		(d :: any).LocalTransparencyModifier = if covering then 0 else 1
 	end
 end
 
@@ -332,12 +360,19 @@ local function step(dt: number)
 	if not o then
 		return
 	end
-	local shut = Swing.step(o.swing, dt)
-	if o.car and o.car.Parent then
+	local shut = false
+	local here = o.car ~= nil and o.car.Parent ~= nil
+	if o.cover > 0 and here then
+		o.cover -= dt
+	else
+		o.cover = 0
+		shut = Swing.step(o.swing, dt)
+	end
+	if here then
 		o.lost = 0
 	elseif o.lost == 0 then
 		o.lost = os.clock()
-	elseif os.clock() - o.lost > 2 then
+	elseif os.clock() - o.lost > 1.5 then
 		drop()
 		return
 	end
@@ -366,7 +401,7 @@ function CarDoor.open(car: Model, id: any)
 	drop()
 	local folder = Instance.new("Model")
 	folder.Name = "CarDoor"
-	local o: Open = { id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity, size = 1, swing = Swing.new(), lost = 0 }
+	local o: Open = { id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity, size = 1, swing = Swing.new(), base = nil, cover = COVER, lost = 0 }
 	if not hang(o, car) then
 		folder:Destroy()
 		return
@@ -377,6 +412,15 @@ function CarDoor.open(car: Model, id: any)
 	Swing.open(o.swing)
 	draw(o)
 	folder.Parent = workspace
+end
+
+-- `car` is about to go (or be put away): if the door's on it, the car stays drawn where it stands till `ride` says
+-- which model it is next.
+function CarDoor.hold(car: Model)
+	if now and now.car == car then
+		draw(now)
+		letGo(now)
+	end
 end
 
 -- The car's drawn by another model now.
