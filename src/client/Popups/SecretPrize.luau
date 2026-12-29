@@ -540,7 +540,9 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 			-- on; then it melts into the film, which starts to roll as it does.
 			local back = open(overlay, holder, box, face, stage, W, h, Color3.fromHex("#141b3a"):Lerp(accent, 0.22))
 			film.start()
-			task.wait(CardFilm.SETTLE - 0.1)
+			while not film.rolling() and not Kit.closing(overlay) do
+				task.wait()
+			end
 			if Kit.closing(overlay) then
 				return
 			end
