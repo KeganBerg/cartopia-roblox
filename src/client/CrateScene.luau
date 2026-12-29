@@ -1051,7 +1051,7 @@ function CrateScene.run(def: any, pace: Pace?)
 end
 
 -- Whether the shapes of every part the car wears have reached this player.
-local function partsHere(look: CarLook): boolean
+function CrateScene.partsHere(look: CarLook): boolean
 	for _, id in look.mods or {} do
 		local name = `mod:{look.model}:{id}`
 		if Builder.has(name) and not Builder.complete(name) then
@@ -1064,16 +1064,16 @@ end
 -- Asks for the shapes of a look's car parts and waits for them (at once if they're here): they only
 -- load when something asks, so a part or a part's paint was won on a car without a single part.
 function CrateScene.fetchParts(look: CarLook?): boolean
-	if not look or partsHere(look) then
+	if not look or CrateScene.partsHere(look) then
 		return true
 	end
 	Remote.meshesFor(look.model)
 	-- (They reach this player one by one after the server has them.)
 	local start = os.clock()
-	while not partsHere(look) and os.clock() - start < 6 do
+	while not CrateScene.partsHere(look) and os.clock() - start < 6 do
 		task.wait(0.1)
 	end
-	return partsHere(look)
+	return CrateScene.partsHere(look)
 end
 
 -- The prize to show (once the roll is back) in the crate's glow: its car (or coin pile).
@@ -1110,7 +1110,7 @@ local function dressPrize(s: Stage)
 			s.prize = m
 			-- Drawn again with its parts on once they're in.
 			local look = s.look
-			if not partsHere(look) then
+			if not CrateScene.partsHere(look) then
 				task.spawn(function()
 					if CrateScene.fetchParts(look) and stage == s and s.prize == m then
 						s.prize = nil

@@ -368,9 +368,9 @@ local function current(): any?
 end
 
 -- The car a new paint, part or hat is shown on: your selected car, or else the one you race with.
-local function paintCar(): string?
+local function paintCar(owned: { any }?): string?
 	local s = store.useGame.getState()
-	local cars = state.carsAt
+	local cars = owned or state.carsAt
 	for _, c in cars do
 		if c.uid == s.selectedCar then
 			return c.uid
@@ -382,6 +382,33 @@ end
 
 local function lookOf(o: any): CrateScene.CarLook?
 	return o and CrateScene.prizeLook(o.drop, state.carsAt, paintCar())
+end
+
+-- Asks for the parts of the car new parts and paints are shown on, so they're in before a crate opens.
+local function fetchPaintCar()
+	local cars = store.useGame.getState().cars
+	local uid = paintCar(cars)
+	for _, c in cars do
+		if c.uid == uid then
+			task.spawn(Remote.meshesFor, c.model)
+			return
+		end
+	end
+end
+
+-- Keeps the crate shaking (HOLD seconds at most) until the prize's car parts are in: without them
+-- the car rose out of the crate bare and its new part popped on after.
+local HOLD = 3
+local function awaitParts(o: any)
+	local look = lookOf(o)
+	if not look or CrateScene.partsHere(look) then
+		return
+	end
+	task.spawn(CrateScene.fetchParts, look)
+	local start = os.clock()
+	while not CrateScene.partsHere(look) and os.clock() - start < HOLD do
+		task.wait(0.05)
+	end
 end
 
 -- Has the parts of every car these prizes are shown on sent over while the first crate opens.
@@ -550,15 +577,18 @@ local function go(count: number, free: string?, chain: boolean?)
 		if count > 1 and #got > 1 then
 			-- The ten were rolled in order; they're shown rarest last, on the cars as they are now.
 			state.carsAt = store.useGame.getState().cars
-			state.ten = crates.revealOrder(got)
+			local order = crates.revealOrder(got)
+			fetchParts(order)
+			awaitParts(order[1])
+			state.ten = order
 			state.tenAt = 1
 			state.summary = nil
 			state.tenPace = "quick"
 			state.phase = "open"
-			fetchParts(got)
 			showOpen("quick")
 		else
 			state.carsAt = before
+			awaitParts(got[1])
 			state.queue = got
 			state.phase = "open"
 			showOpen("full", true)
@@ -1165,6 +1195,7 @@ function Crates.draw(parent: Instance, ctx: any)
 	local panel = parent:FindFirstAncestor("Panel") or parent
 	local fresh = not CrateScene.active()
 	CrateScene.enter(area(), hud, panel)
+	fetchPaintCar()
 	if fresh then
 		Crates.reset()
 		CrateScene.run(crates.crateDef(state.pick) or crates.CRATES[1], "full")
