@@ -28,6 +28,8 @@ local function make(model: Model, parent: Instance, open: () -> ()): Badge
 		Name = "Arcade",
 		Adornee = model.PrimaryPart or model,
 		AlwaysOnTop = true,
+		-- (Else the joystick, in front of nothing but its own white, is drawn behind it.)
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Active = true,
 		LightInfluence = 0,
 		Size = UDim2.fromOffset(46, 44),

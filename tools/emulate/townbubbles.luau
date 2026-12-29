@@ -205,6 +205,12 @@ for _, g in playerGui:GetDescendants() do
 	if g:IsA("BillboardGui") then
 		count += 1
 		for _, d in g:GetDescendants() do
+			-- Without ZIndexBehavior = Sibling, Roblox draws what's in a bubble behind its white when its
+			-- ZIndex is lower (the joystick went missing in Studio, 2026-12-29; previews can't show it).
+			if d:IsA("GuiObject") and d.Parent:IsA("GuiObject") and not string.find(tostring(g.ZIndexBehavior), "Sibling") and d.Name ~= "Tail" and (d.ZIndex or 1) < (d.Parent.ZIndex or 1) then
+				bad += 1
+				print(`PROBLEM: {g.Name} {d.Parent.Name}.{d.Name} is drawn behind the bubble`)
+			end
 			if d:IsA("GuiObject") and ((d.Name == "Face" or d.Name == "Joystick") and not d:IsA("TextLabel") or d.Name == "Tail") then
 				local grad = d:FindFirstChildOfClass("UIGradient")
 				local plain = grad == nil
@@ -235,7 +241,7 @@ for _, d in list:GetDescendants() do
 end
 fs.writeFile("build/townbubbles.json", serde.encode("json", { parts = parts, camera = { from = { 0, 230, 290 }, at = { 0, 0, 0 }, fov = 40 } }))
 fs.writeFile("build/townbubbles-gui.json", serde.encode("json", { nodes = Gui.dump(screen, W, H), bubbles = {} }))
-print(`{count} bubbles, {bad} not white`)
+print(`{count} bubbles, {bad} problems`)
 if bad > 0 or count < 17 then
 	process.exit(1)
 end
