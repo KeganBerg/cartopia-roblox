@@ -447,7 +447,7 @@ type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, nea
 -- in Blender (client/PeopleMotion): hips to one side, the body's and head's tip that way, how far
 -- each elbow bends, how each shoe is tilted (toe down), and exact, that the legs are this body
 -- style's own.
-export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame }, flat: boolean?, sway: number?, roll: number?, tilt: number?, elbows: { number }?, feet: { number }?, exact: boolean? }
+export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame }, flat: boolean?, sway: number?, roll: number?, tilt: number?, elbows: { number }?, feet: { number }?, yaw: { number }?, exact: boolean? }
 type Person = {
 	id: string,
 	type: string,
@@ -463,6 +463,8 @@ type Person = {
 	heading: number,
 	face: number?,
 	speed: number,
+	v: number?, -- how fast they're going now, studs a second (nil: standing)
+	left: number?, -- how much they've still to turn, stood still (radians)
 	stride: number,
 	state: string,
 	sit: boolean,
@@ -609,9 +611,11 @@ local function nodeAt(g: any, key: string): number?
 end
 
 local function turnTo(p: Person, target: number, dt: number)
-	local diff = target - p.heading
-	diff = math.atan2(math.sin(diff), math.cos(diff))
-	p.heading += diff * math.min(1, dt * 10)
+	local was, v = p.heading, p.v or 0
+	p.heading, p.left = PeopleMotion.turn(p.fig or {}, was, target, dt, v)
+	if v == 0 and p.fig and not p.sit then
+		p.stride += PeopleMotion.shuffle(p.fig, p.heading - was)
+	end
 end
 
 local function leaveCrossing(p: Person)
@@ -848,8 +852,10 @@ inLine = function(p: Person, dt: number)
 	local dx, dz = spot[1] - p.pos[1], spot[2] - p.pos[2]
 	local len = math.sqrt(dx * dx + dz * dz)
 	local move = p.speed * 0.8 * FIT * dt
+	p.v = 0
 	if len > 0.02 then
 		p.face = nil
+		p.v = p.speed * 0.8 * FIT * S
 		local k = math.min(1, move / len)
 		p.pos[1] += dx * k
 		p.pos[2] += dz * k
@@ -927,6 +933,7 @@ end
 
 local function arrive(g: any, p: Person, night: boolean)
 	leaveCrossing(p)
+	p.v, p.left = 0, 0
 	local d = p.dest
 	p.steps = {}
 	p.si = 1
@@ -1019,6 +1026,7 @@ local function updatePerson(g: any, places: Places, p: Person, dt: number, night
 		local hold = if signal == "wait" then p.waited < 30 else carNear(cross.mid, if signal == "walk" then 1.1 else 1.7) and p.waited < 8
 		if hold then
 			p.waited += dt
+			p.v = 0
 			turnTo(p, math.atan2(step.p[1] - p.pos[1], step.p[2] - p.pos[2]), dt)
 			walkDog(p, dt)
 			return
@@ -1032,7 +1040,18 @@ local function updatePerson(g: any, places: Places, p: Person, dt: number, night
 	local len = math.sqrt(dx * dx + dz * dz)
 	-- The web's speeds suit its figures, which are 1/FIT times the size of ours: scaled the same, a
 	-- walk is an easy stroll for a 5.3-stud person (about 4.5 studs a second) and a jog a jog.
-	local move = p.speed * FIT * dt
+	-- (Up to their pace and down again: slower round a corner, and to a stop at their seat or a red light.)
+	local top = p.speed * FIT * S
+	local room = math.huge
+	local after = p.steps[p.si + 1]
+	if not after then
+		room = len * S
+	elseif after.cross and crossingSignal(after.cross.tile, after.cross.dir) == "wait" then
+		room = len * S
+	end
+	local v = PeopleMotion.pace(p.v or 0, top * math.clamp(math.cos(math.atan2(dx, dz) - p.heading), 0.4, 1), room, dt)
+	p.v = v
+	local move = v / S * dt
 	if len <= move then
 		p.pos[1], p.pos[2] = step.p[1], step.p[2]
 		if cross then
@@ -1045,7 +1064,7 @@ local function updatePerson(g: any, places: Places, p: Person, dt: number, night
 		turnTo(p, math.atan2(dx, dz), dt)
 	end
 	-- Legs keep pace with the ground (about one stride a step's length), so feet don't skate.
-	p.stride += move * S / K * (if p.type == "jogger" then 10 else 14)
+	p.stride += move * S / K * (if p.type == "jogger" then 10 else 14) / PeopleMotion.effort(v, top)
 	walkDog(p, dt)
 end
 
@@ -1491,7 +1510,9 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 	local bones = { hips, torso, head }
 	for i, s in { -1, 1 } do
 		-- (legs[i][3] spreads a leg out to its side, for a snowboarder's stance.)
-		local thigh = hips * CFrame.new(s * fig.hx * K, 0, 0) * CFrame.Angles(0, 0, s * (legs[i][3] or 0)) * CFrame.Angles(legs[i][1], 0, 0)
+		-- (p.yaw turns it under the hips: a foot that stays put while they turn over it.)
+		local under = if p.yaw and p.yaw[i] ~= 0 then hips * CFrame.Angles(0, p.yaw[i], 0) else hips
+		local thigh = under * CFrame.new(s * fig.hx * K, 0, 0) * CFrame.Angles(0, 0, s * (legs[i][3] or 0)) * CFrame.Angles(legs[i][1], 0, 0)
 		bones[3 + i] = thigh
 		bones[5 + i] = thigh * CFrame.new(0, -fig.thigh * K, 0) * CFrame.Angles(legs[i][2], 0, 0)
 		bones[7 + i] = torso * CFrame.new(s * fig.sx * K, fig.sy * K, 0) * p.arms[i]
@@ -1512,7 +1533,8 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 		-- (Each shoe tilted about its ankle: heel down first, then rolling off the toes.)
 		for i, bone in { SHIN_L, SHIN_R } do
 			local ankle = (bones[bone] * CFrame.new(0, -fig.shin * K, 0)).Position
-			feet[bone] = CFrame.new(ankle) * hips.Rotation * CFrame.Angles(p.feet[i] * (if fig.skirt and not sitting then 0.6 else 1), 0, 0) * CFrame.new(0, fig.shin * K, 0)
+			local turned = if p.yaw and p.yaw[i] ~= 0 then hips.Rotation * CFrame.Angles(0, p.yaw[i], 0) else hips.Rotation
+			feet[bone] = CFrame.new(ankle) * turned * CFrame.Angles(p.feet[i] * (if fig.skirt and not sitting then 0.6 else 1), 0, 0) * CFrame.new(0, fig.shin * K, 0)
 		end
 	end
 	-- Forearms, hinged at the elbow. (Pieces an owner hangs on an arm itself stay with the upper arm.)
@@ -1607,7 +1629,10 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 	local seat = if p.dest and p.dest.def == "picnic" then PICNIC_HIP else SIT_HIP
 	local base = CFrame.new(origin + Vector3.new(p.pos[1], 0, p.pos[2]) * S) * CFrame.Angles(0, p.heading, 0)
 	-- (Moves made in Blender: client/PeopleMotion.)
-	local how: Pose = PeopleMotion.pose(fig, if p.sit then "sit" elseif not moving then "stand" elseif jog then "jog" else "walk", wag, p.stride, if p.sit then seat else nil)
+	-- (Turning where they stand, they step round.)
+	local round = not moving and not p.sit and math.abs(p.left or 0) > 0.12
+	local effort = if p.state == "walk" and p.v then PeopleMotion.effort(p.v, p.speed * FIT * S) else nil
+	local how: Pose = PeopleMotion.pose(fig, if p.sit then "sit" elseif round then "round" elseif not moving then "stand" elseif jog then "jog" else "walk", wag, p.stride, if p.sit then seat else nil, effort)
 	if p.type == "dog" and not p.sit then
 		-- A dog walker's right arm holds the leash out.
 		how.arms[2] = CFrame.Angles(0, 0, 0.12) * CFrame.Angles(-0.12 + (if moving then math.sin(p.stride) * 0.08 else 0), 0, 0);

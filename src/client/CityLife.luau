@@ -85,6 +85,8 @@ type Walker = {
 	fade: number, -- 0 seen .. 1 gone (going in or out of a door, or just come onto the street)
 	edge: number?, -- how far faded by being near the edge of DRAWN
 	paused: boolean, -- stopped on the road for a car
+	v: number?, -- how fast it's going now (nil: standing)
+	left: number?, -- how much it's still to turn, stood waiting (radians)
 	shown: boolean,
 	bones: { CFrame }?, -- its bones as last drawn
 	-- Knocked over: its ragdoll, the ambulance's call for it, and in world space where it stands
@@ -428,7 +430,9 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 		local nextPoint = w.path[2]
 		if nextPoint then
 			local want = math.atan2(nextPoint[1] - w.x, nextPoint[2] - w.z)
-			w.heading += ((want - w.heading + math.pi) % (2 * math.pi) - math.pi) * math.min(1, dt * 6)
+			local was = w.heading
+			w.heading, w.left = PeopleMotion.turn(w.fig, was, want, dt, 0)
+			w.stride += PeopleMotion.shuffle(w.fig, w.heading - was)
 		end
 		w.timer += dt
 		local since = CityStreets.walking(w.axis, CityStreets.phase(cross[1], cross[2], now))
@@ -442,13 +446,18 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 	end
 	local dx, dz = goal[1] - w.x, goal[2] - w.z
 	local dist = math.sqrt(dx * dx + dz * dz)
-	local move = w.speed * dt
+	-- (Up to their pace and down again, slower round a corner, and to a stop at a kerb.)
+	local bend = math.clamp(math.cos(math.atan2(dx, dz) - w.heading), 0.4, 1)
+	local v = PeopleMotion.pace(w.v or 0, w.speed * bend, if goal[3] == 3 then dist else math.huge, dt)
+	w.v = v
+	local move = v * dt
 	if dist <= move then
 		w.x, w.z = goal[1], goal[2]
 		if goal[3] == 3 then
 			-- At the kerb by the zebra: wait for the lights.
 			w.state = "wait"
 			w.timer = 0
+			w.v = 0
 			return
 		end
 		table.remove(w.path, 1)
@@ -472,6 +481,7 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 			for _, p in carsNow do
 				if (p.X - wx) ^ 2 + (p.Z - wz) ^ 2 < CAR_CLEAR * CAR_CLEAR then
 					w.paused = true
+					w.v = 0
 					return
 				end
 			end
@@ -479,14 +489,14 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 		w.paused = false
 		w.x, w.z = nx, nz
 		local want = math.atan2(dx, dz)
-		w.heading += ((want - w.heading + math.pi) % (2 * math.pi) - math.pi) * math.min(1, dt * 8)
+		w.heading = PeopleMotion.turn(w.fig, w.heading, want, dt, v)
 		-- Fading out over the last few studs into a shop.
 		if goal[3] == 1 then
 			w.fade = math.clamp(1 - (dist - 0.5) / 4, 0, 1)
 			setFade(w, w.fade)
 		end
 	end
-	w.stride += PeopleMotion.steps(w.fig, if w.jog then "jog" else "walk", move)
+	w.stride += PeopleMotion.steps(w.fig, if w.jog then "jog" else "walk", move, PeopleMotion.effort(v, w.speed))
 end
 
 -- Round a walker the screen's checked for them, and how near (studs) they're drawn seen or not: a car
@@ -529,7 +539,11 @@ local function draw(w: Walker, eye: Vector3, see: (Vector3, number) -> boolean, 
 	end
 	local moving = w.state == "walk" and not w.paused
 	local base = CFrame.new(at) * CFrame.Angles(0, d.yaw + w.heading, 0)
-	w.bones = TownLife.pose(w.fig, base, PeopleMotion.pose(w.fig, if not moving then "stand" elseif w.jog then "jog" else "walk", os.clock(), w.stride), eye, list, cfs)
+	-- (Turning round to the street, they step round.)
+	local round = w.state == "wait" and math.abs(w.left or 0) > 0.12
+	local how = if round then "round" elseif not moving then "stand" elseif w.jog then "jog" else "walk"
+	local effort = PeopleMotion.effort(w.v or 0, w.speed)
+	w.bones = TownLife.pose(w.fig, base, PeopleMotion.pose(w.fig, how, os.clock(), w.stride, nil, effort), eye, list, cfs)
 end
 
 ---------------------------------------------------------------------------------------------------

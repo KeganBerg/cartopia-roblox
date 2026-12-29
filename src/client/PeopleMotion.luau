@@ -5,13 +5,18 @@
 -- their arms, checking the time, leaning on their knees), each person in an order of their own; and
 -- going from one to another eases over rather than snapping.
 --
---   PeopleMotion.pose(fig, what, now, stride?, seat?)  a Pose for TownLife.pose
+--   PeopleMotion.pose(fig, what, now, stride?, seat?, effort?)  a Pose for TownLife.pose
 --     what    "walk" or "jog" (stride: how far through their steps, in radians, as TownLife counts
 --             it), "stand", "sit" (seat: how high the hips are), "chat" (standing, talking), or one
 --             clip by name ("wave", "folded"...), looped
+--             "round": stepping round where they stand (stride: from PeopleMotion.shuffle)
 --     now     seconds, on any clock that runs on
---   PeopleMotion.steps(fig, what, studs)  how far through their steps walking that far takes someone
---             their size, so a foot on the ground stays there
+--             effort: how much of a stride they take (nil: a full one), from PeopleMotion.effort
+--   PeopleMotion.steps(fig, what, studs, effort?)  how far through their steps walking that far takes
+--             someone their size, so a foot on the ground stays there
+--   PeopleMotion.pace(v, top, room, dt)  their speed a moment on: nobody's off at full pace in one
+--             step, nor stops dead (room: how many studs till they've to stand still)
+--   PeopleMotion.turn(fig, heading, want, dt, v)  the way they face a moment on, and how much is left to turn
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -24,8 +29,14 @@ local SWAY, HIP, LEAN, TWIST, ROLL, NOD, LOOK, TILT = 1, 2, 3, 4, 5, 6, 7, 8
 local LEG = { 9, 13 } -- (each: swing, knee, spread, foot)
 local ARM = { 17, 21 } -- (each: pitch, out, turn, elbow)
 local COUNT = 24
+local YAW = 25 -- (after the clips' own: how far each leg's turned under the hips, left and right)
+local ALL = 26
 
 local EASE = 0.35 -- seconds from one kind of move into another
+local SEAT = 0.75 -- and down onto a seat, or up off it
+local GO, SLOW = 9, 7 -- studs a second squared: picking up their pace, and easing off it
+local LEAST = 0.35 -- the shortest step anyone takes, of a full stride
+local ROUND = 0.7 -- radians each step takes them round, turning where they stand
 local SLOT = 9.5 -- seconds each standing or sitting clip gets (one that's done early rests)
 local TAU = 2 * math.pi
 -- Radians of stride to the figure unit (tools/anim/people.py's gaits: a loop is TAU over this).
@@ -38,10 +49,46 @@ local LISTS: { [string]: { string } } = {
 	chat = { "talk", "shift", "talk", "folded", "talk", "hips" },
 }
 
-type State = { what: string, since: number, out: { number }, from: { number }? }
+type State = { what: string, since: number, out: { number }, from: { number }?, ease: number? }
 
-function PeopleMotion.steps(fig: any, what: string, studs: number): number
-	return studs / fig.k * STEPS[what]
+local still: { [any]: { number } } = {} -- (each style, stood still)
+
+
+function PeopleMotion.steps(fig: any, what: string, studs: number, effort: number?): number
+	return studs / fig.k * STEPS[what] / (effort or 1)
+end
+
+function PeopleMotion.effort(v: number, top: number): number
+	return math.clamp(v / math.max(top, 0.1), LEAST, 1)
+end
+
+function PeopleMotion.pace(v: number, top: number, room: number, dt: number): number
+	-- (Never so slow that they don't get there.)
+	local want = math.min(top, math.max(0.9, math.sqrt(2 * SLOW * math.max(room, 0))))
+	return v + math.clamp(want - v, -2 * SLOW * dt, GO * dt)
+end
+
+function PeopleMotion.turn(fig: any, heading: number, want: number, dt: number, v: number): (number, number)
+	local left = (want - heading + math.pi) % TAU - math.pi
+	-- (On the spot they step round, a foot off the ground before they're turning fast; walking, they
+	-- swing into it.)
+	local quick = 6
+	if v <= 0.5 then
+		quick = if math.abs(left) < 0.05 then 0 else math.min(3.6, (fig.spin or 0) + 9 * dt)
+		fig.spin = quick
+		quick = math.max(quick, 0.3)
+	end
+	local most = quick * dt
+	local by = math.clamp(left * math.min(1, dt * 9), -most, most)
+	return heading + by, left - by
+end
+
+-- Stepping round on the spot by `by` radians: how far through their steps that takes them.
+function PeopleMotion.shuffle(fig: any, by: number): number
+	if by ~= 0 then
+		fig.side = math.sign(by)
+	end
+	return math.abs(by) / ROUND * math.pi
 end
 
 local function smooth(x: number): number
@@ -67,21 +114,33 @@ local function read(clip: any, u: number, out: { number })
 	end
 end
 
-function PeopleMotion.pose(fig: any, what: string, now: number, stride: number?, seat: number?): any
+local function stood(style: any): { number }
+	local rest = still[style]
+	if not rest then
+		rest = table.create(COUNT, 0)
+		read(style.shift, 0, rest)
+		still[style] = rest
+	end
+	return rest
+end
+
+function PeopleMotion.pose(fig: any, what: string, now: number, stride: number?, seat: number?, effort: number?): any
 	local seed: number = fig.seed or 0 -- (their own: from their name)
 	local style = if fig.human then Moves.human else Moves.blocky
 	local st: State? = fig.motion
 	if not st then
-		st = { what = what, since = now - 1, out = table.create(COUNT, 0) }
+		st = { what = what, since = now - 1, out = table.create(ALL, 0) }
 		fig.motion = st
 	end
 	local s = st :: State
 	if s.what ~= what then
 		s.from = table.clone(s.out)
+		s.ease = if what == "sit" or s.what == "sit" then SEAT else EASE
 		s.what = what
 		s.since = now
 	end
 	local out = s.out
+	out[YAW], out[YAW + 1] = 0, 0
 	local list = LISTS[what]
 	local gait = what == "walk" or what == "jog"
 	if gait then
@@ -97,6 +156,30 @@ function PeopleMotion.pose(fig: any, what: string, now: number, stride: number?,
 			out[c] *= k
 			out[c + 3] *= 0.75 + (seed % 71) / 71 * 0.6
 		end
+		if effort and effort < 1 then
+			-- (Short steps: part way between standing and a full stride.)
+			local rest = stood(style)
+			for c = 1, COUNT do
+				out[c] = rest[c] + (out[c] - rest[c]) * effort
+			end
+		end
+	elseif what == "round" then
+		-- One foot stays where it is while they turn over it, and the other's lifted round ahead.
+		local rest, side = stood(style), fig.side or 1
+		for c = 1, COUNT do
+			out[c] = rest[c]
+		end
+		for i, c in LEG do
+			local u = ((stride or 0) / math.pi + i - 1) % 2
+			if u < 1 then
+				out[YAW + i - 1] = side * ROUND * (0.5 - u)
+			else
+				local up = math.sin((u - 1) * math.pi)
+				out[YAW + i - 1] = side * ROUND * (smooth(u - 1) - 0.5)
+				out[c] -= 0.3 * up
+				out[c + 1] += 0.62 * up
+			end
+		end
 	elseif list then
 		local t = now + seed % 1009 * 1.37
 		local slot = math.floor(t / SLOT)
@@ -111,12 +194,12 @@ function PeopleMotion.pose(fig: any, what: string, now: number, stride: number?,
 	end
 	local from = s.from
 	if from then
-		local w = (now - s.since) / EASE
+		local w = (now - s.since) / (s.ease or EASE)
 		if w >= 1 or w < 0 then
 			s.from = nil
 		else
 			w = smooth(w)
-			for c = 1, COUNT do
+			for c = 1, ALL do
 				out[c] = from[c] + (out[c] - from[c]) * w
 			end
 		end
@@ -139,6 +222,7 @@ function PeopleMotion.pose(fig: any, what: string, now: number, stride: number?,
 		tilt = out[TILT],
 		legs = legs,
 		feet = { out[LEG[1] + 3], out[LEG[2] + 3] },
+		yaw = { out[YAW], out[YAW + 1] },
 		arms = arms,
 		elbows = { out[ARM[1] + 3], out[ARM[2] + 3] },
 	}
