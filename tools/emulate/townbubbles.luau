@@ -1,7 +1,7 @@
 --!nocheck
 -- Every bubble the town view draws over buildings and cars, in one picture: the business ones
 -- (client/Jobs: fuel, night, clearing, timer, coin, tick), Rusty's three (client/RescueBadge), the
--- four visitors' (client/VisitorCar), the broken-down cars' (client/Popups/FlatBadge) and the helping
+-- four visitors' (client/VisitorCar), the arcade's (client/Popups/ArcadeBadge), the broken-down cars' (client/Popups/FlatBadge) and the helping
 -- hand over a business in a friend's town (client/Popups/Visit). Fails if
 -- any isn't plain white (Kegan, 2026-12-29: "make them all white backgrounds").
 --
@@ -96,7 +96,7 @@ local function stand(uid)
 	p.Name = "Hit"
 	p.Size = Vector3.new(12, 8, 12)
 	p.Color = Color3.fromHex("#a05a4a")
-	p.CFrame = CFrame.new((slot % 6 - 2.5) * 62, 4, (slot // 6 - 1) * 70)
+	p.CFrame = CFrame.new((slot % 6 - 2.5) * 54, 4, (slot // 6 - 1.75) * 84)
 	p.Position = p.CFrame.Position -- (Lune keeps the two apart)
 	p.Parent = m
 	m.PrimaryPart = p
@@ -132,10 +132,18 @@ if obstacle then
 	business("clear", obstacle, nil)
 	business("cleared", obstacle, NOW - 1)
 end
+-- The arcade's joystick, standing on each of its job bubbles.
+business("arcade", "arcade", nil)
+business("arcade-busy", "arcade", NOW + 90000)
+business("arcade-ready", "arcade", NOW - 1)
 print("night", night, "obstacle", obstacle)
 store.useGame.setState({ tutorial = 99, buildings = buildings, cars = {} })
 Jobs.start(screen)
 Jobs.refresh()
+local ArcadeBadge = emu.require(client.Popups.ArcadeBadge)
+coroutine.resume(coroutine.create(function()
+	ArcadeBadge.start(ctx)
+end))
 
 -- The one-at-a-time bubbles: each made by the game, then kept as a copy on its own stand.
 local kept = Instance.new("Folder")
@@ -198,7 +206,13 @@ for _, g in playerGui:GetDescendants() do
 	if g:IsA("BillboardGui") then
 		count += 1
 		for _, d in g:GetDescendants() do
-			if d:IsA("GuiObject") and (d.Name == "Face" and not d:IsA("TextLabel") or d.Name == "Tail") then
+			-- Without ZIndexBehavior = Sibling, Roblox draws what's in a bubble behind its white when its
+			-- ZIndex is lower (the joystick went missing in Studio, 2026-12-29; previews can't show it).
+			if d:IsA("GuiObject") and d.Parent:IsA("GuiObject") and not string.find(tostring(g.ZIndexBehavior), "Sibling") and d.Name ~= "Tail" and (d.ZIndex or 1) < (d.Parent.ZIndex or 1) then
+				bad += 1
+				print(`PROBLEM: {g.Name} {d.Parent.Name}.{d.Name} is drawn behind the bubble`)
+			end
+			if d:IsA("GuiObject") and ((d.Name == "Face" or d.Name == "Joystick") and not d:IsA("TextLabel") or d.Name == "Tail") then
 				local grad = d:FindFirstChildOfClass("UIGradient")
 				local plain = grad == nil
 				if grad then
@@ -228,7 +242,7 @@ for _, d in list:GetDescendants() do
 end
 fs.writeFile("build/townbubbles.json", serde.encode("json", { parts = parts, camera = { from = { 0, 230, 290 }, at = { 0, 0, 0 }, fov = 40 } }))
 fs.writeFile("build/townbubbles-gui.json", serde.encode("json", { nodes = Gui.dump(screen, W, H), bubbles = {} }))
-print(`{count} bubbles, {bad} not white`)
-if bad > 0 or count < 16 then
+print(`{count} bubbles, {bad} problems`)
+if bad > 0 or count < 23 then
 	process.exit(1)
 end
