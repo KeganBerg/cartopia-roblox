@@ -13,6 +13,14 @@ local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local CardFilm = require(Client.CardFilm)
 local CardFilms = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").CardFilms)
 
+-- (The film now on, to know when its still picture goes.)
+local on: any = nil
+local load = CardFilm.load
+CardFilm.load = function(...)
+	on = load(...)
+	return on
+end
+
 local up = {}
 local function down()
 	for _, d in up do
@@ -82,7 +90,12 @@ player:GetAttributeChangedSignal("CfGo"):Connect(function()
 			worst = math.max(worst, RunService.RenderStepped:Wait())
 		end
 		local built = os.clock() - t0
-		task.wait(1.5)
+		local rolled = os.clock()
+		local under = 0 -- the worst frame behind the still picture, where a stall doesn't show
+		while on and not on.rolling() and os.clock() - rolled < 10 do
+			under = math.max(under, RunService.RenderStepped:Wait())
+		end
+		rolled = os.clock() - rolled
 		local parts = 0
 		for _, d in folder() and folder():GetDescendants() or {} do
 			parts += if d:IsA("BasePart") then 1 else 0
@@ -103,7 +116,7 @@ player:GetAttributeChangedSignal("CfGo"):Connect(function()
 		down()
 		task.wait(1)
 		local after = plain()
-		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  no film %.1f before, %.1f after  %s", id, built, worst * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts, before, after, (if inFront then "in front" else "NOT IN FRONT") .. "  hitches " .. table.concat(hitches, " ")))
+		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  rolls after %.1f s more (worst %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  no film %.1f before, %.1f after  %s", id, built, worst * 1000, rolled, under * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts, before, after, (if inFront then "in front" else "NOT IN FRONT") .. "  hitches " .. table.concat(hitches, " ")))
 	end
 	print("CARDFILM done")
 end)
