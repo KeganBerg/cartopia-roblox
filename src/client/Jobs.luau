@@ -395,7 +395,7 @@ local function update(holder: Instance)
 		-- Not while it's behind the HUD's top-centre pills (client/HudClear): its bubble showed
 		-- round them like a card stuck behind. (Where it sits over its own roof: one nudged under
 		-- the pills is spread's to hide, so it doesn't blink on and off.)
-		badge.clear = shown and (not alone or b.uid == only) and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), 70 * k, 26 * k, column)
+		badge.clear = shown and (not alone or b.uid == only) and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), 70 * k, 26 * k, column, badge.carries)
 		local vis = badge.clear and not badge.crowded
 		if badge.gui.Enabled ~= vis then
 			badge.gui.Enabled = vis
@@ -579,7 +579,7 @@ function Jobs.spread(dt: number, snap: boolean?)
 			else
 				local off = right * (m[1] / it.perSide) + Vector3.new(0, -m[2] / it.perUp, 0)
 				-- (Nudged up under the HUD's pills: no room for it either.)
-				b.crowded = off.Magnitude > 0 and HudClear.behind(it.at + off, 70 * b.k, 26 * b.k, column)
+				b.crowded = off.Magnitude > 0 and HudClear.behind(it.at + off, 70 * b.k, 26 * b.k, column, b.carries)
 				b.target = if b.crowded then Vector3.zero else off
 			end
 		end
