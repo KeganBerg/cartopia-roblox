@@ -1,6 +1,6 @@
 --!nocheck
 -- Suburbs Studio check. workspace attribute "SbGo" (client): street, gate, yard, back, front, corner, park, row. "SbMeasure"=true: fps at 3 spots,
--- with and without the suburbs' polish in turn (it also starts by itself 7 minutes in).
+-- with and without the suburbs' polish in turn.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
 local Players = game:GetService("Players")
@@ -109,7 +109,4 @@ l.BackgroundColor3, l.TextColor3 = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 l.Text, l.TextSize, l.FontFace = "TEST BUILD: suburbs", 22, Font.fromEnum(Enum.Font.BuilderSansBold)
 l.Parent = g
 g.Parent = player:WaitForChild("PlayerGui")
--- (By itself once Studio's frame rate has settled, 7 minutes into Play, so a dropped link can't stop
--- it: the readings are in Studio's log.)
-task.delay(420, measure)
 print("SBTOUR client ready")

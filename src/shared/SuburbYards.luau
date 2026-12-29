@@ -400,7 +400,7 @@ local function lookOf(season: string?): Look
 		season = season or "summer",
 		hedge = if winter then "#6f9a62" elseif season == "fall" then "#7f9a4a" else "#64a350",
 		stone = if winter then "#cfcac0" else "#c6b99f",
-		stoneM = "Concrete", -- (Pavement's sides look like dark brick)
+		stoneM = "Pavement",
 		drive = if winter then "#c9c7c2" else "#c2bcb0",
 		snow = SNOW,
 	}

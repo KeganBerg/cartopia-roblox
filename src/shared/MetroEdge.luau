@@ -759,9 +759,8 @@ function MetroEdge.bed(x: number, z: number, road: number): number
 	if road >= MetroEdge.WALK or MetroEdge.solid(x, z) then
 		return 0
 	end
-	-- (All of it under the asphalt, none under the back of the sidewalk: a voxel being 4 studs
-	-- across, the Terrain Roblox draws would sag past the sidewalk's edge too, and bare its side.)
-	return MetroEdge.BED * smooth(MetroEdge.WALK - 2, MetroEdge.STREET_HALF + 0.5, road)
+	-- (All of it under the asphalt, none by the sidewalk's far edge, which stands proud of the ground.)
+	return MetroEdge.BED * smooth(MetroEdge.WALK - 1.5, MetroEdge.STREET_HALF - 0.5, road)
 end
 
 -- What the ground's top at (x, z) is made of (shared/Landscape.material's names).
@@ -916,10 +915,6 @@ local function vergeOpen(si: number, u: number, v: number): boolean
 	return true
 end
 
--- Set this far into the ground, or the tips of a tree's roots and a bush's round underside show clear of
--- the Terrain, which Roblox draws a little lower between its voxels.
-MetroEdge.ROOTED = { ["tree@1"] = 0.35, ["pine@1"] = 0.35, ["bush@1"] = 0.6 }
-
 -- On one of the street's straight sides (not round a corner, nor past the solid front) at (u, v)?
 function MetroEdge.straight(u: number, v: number): boolean
 	return (u > U0 and u < U1 and not (v < V0 and math.abs(u) < MetroEdge.FRONTAGE + MetroEdge.WALK + 12)) or (v > V0 and v < V1)
@@ -934,7 +929,7 @@ function MetroEdge.props(): { { [string]: any } }
 	local out = {}
 	local function add(name: string, u: number, v: number, yaw: number, seed: number, scale: number, reach: number)
 		local x, z = Metro.toWorld(u, v)
-		table.insert(out, { name = name, x = x, y = MetroEdge.sample(x, z).h - (MetroEdge.ROOTED[name] or 0), z = z, yaw = yaw, seed = seed, scale = scale, reach = reach })
+		table.insert(out, { name = name, x = x, y = MetroEdge.sample(x, z).h, z = z, yaw = yaw, seed = seed, scale = scale, reach = reach })
 	end
 	-- Street lamps along the street's inner sidewalk (raised: shared/SuburbStreets).
 	local CURB = shared("SuburbStreets").CURB
@@ -1112,7 +1107,7 @@ function MetroEdge.parks(): { Park }
 			local u, v = cu + su * a, cv + sv * b
 			local x, z = Metro.toWorld(u, v)
 			local wx, wz = dirWorld(fu, fv)
-			table.insert(items, { name = name, u = u, v = v, x = x, z = z, y = MetroEdge.sample(x, z).h - (MetroEdge.ROOTED[name] or 0), yaw = math.atan2(wx, wz), seed = seed, scale = scale, reach = reach, box = box })
+			table.insert(items, { name = name, u = u, v = v, x = x, z = z, y = MetroEdge.sample(x, z).h, yaw = math.atan2(wx, wz), seed = seed, scale = scale, reach = reach, box = box })
 		end
 		for k, it in p.items do
 			local fu, fv = if it.t == "v" then 0 else su, if it.t == "u" then 0 else sv

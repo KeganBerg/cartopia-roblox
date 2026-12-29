@@ -368,7 +368,7 @@ return function(test)
 						assert(here.road > MetroEdge.WALK + 1, `{park.name} {it.name} on the street`)
 						local u, v = Metro.toCity(x, z)
 						assert(MetroEdge.boxDist(u, v) > 0, `{park.name} {it.name} in the city`)
-						assert(math.abs(here.h - it.y - (MetroEdge.ROOTED[it.name] or 0)) < 0.3, `{park.name} {it.name} on a slope`)
+						assert(math.abs(here.h - it.y) < 0.3, `{park.name} {it.name} on a slope`)
 					end
 				end
 				for _, l in lots do
