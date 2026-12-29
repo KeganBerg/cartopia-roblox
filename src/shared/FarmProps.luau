@@ -1406,6 +1406,10 @@ function FarmProps.poles(Land: any): { any }
 				if ok and Land.stormLot then
 					ok = Land.stormLot(px, pz) > 4
 				end
+				-- (Nor on a pit stop's ground.)
+				if ok and Land.coastPit then
+					ok = (Land.coastPit(px, pz)) > 1
+				end
 				h = sm.h
 			end
 			table.insert(out, { x = px, y = h, z = pz, yaw = math.atan2(-tz, tx), ok = ok })

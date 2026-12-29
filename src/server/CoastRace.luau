@@ -535,6 +535,22 @@ function Server.start(remotes: Instance, opts: any): any
 		label = "Coast to Coast",
 	})
 
+	-- The arches, the pit stops and the two boards of the week's best (server/CoastSites).
+	local Sites = require(script.Parent.CoastSites) :: any
+	local boards = Sites.build(workspace)
+	local function best()
+		local ok, list = pcall(function()
+			return HttpService:JSONDecode(board.Value)
+		end)
+		local rows = {}
+		for _, r in if ok and type(list) == "table" then list else {} do
+			table.insert(rows, { name = tostring(r.name), ms = Server.CAP - (tonumber(r.score) or 0) })
+		end
+		Sites.show(boards, rows)
+	end
+	board:GetPropertyChangedSignal("Value"):Connect(best)
+	best()
+
 	local function show(player: Player)
 		local st = sq.state[player.UserId] or {}
 		local m, b = {}, {}

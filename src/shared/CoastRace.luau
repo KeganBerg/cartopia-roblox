@@ -432,14 +432,17 @@ end
 
 CoastRace.TANK = 4 * CoastRace.MILE -- studs of boost in a full tank
 
-export type Pit = { id: string, name: string, s: number }
+-- side: the box's middle, studs right of the way (so: off the road's left). Each is a clear, level spot
+-- (tools/check/roadblocks.luau looks at them); the two in the country have the land levelled for them
+-- (Landscape.PITS).
+export type Pit = { id: string, name: string, s: number, side: number }
 CoastRace.PITS = {
-	{ id = "farm", name = "Farm Loop", s = 10800 },
-	{ id = "velora", name = "Velora Roadside", s = 29110 },
-	{ id = "hub", name = "The Hub", s = 41995 },
-	{ id = "storm", name = "Storm Center", s = 49580 },
+	{ id = "farm", name = "Farm Loop", s = 10970, side = -34 },
+	{ id = "velora", name = "Velora Roadside", s = 29110, side = -44 },
+	{ id = "hub", name = "The Hub", s = 42200, side = -42 },
+	{ id = "storm", name = "Storm Center", s = 49480, side = -34 },
 } :: { Pit }
-CoastRace.PIT_SIDE = -26 -- the box's middle, studs right of the way (so: off the road's left)
+CoastRace.PAD = { w = 24, l = 92, top = 0.3 } -- a pit's concrete: how big, how far its top is over the road's
 CoastRace.PIT_LONG = 15 -- half the box's length,
 CoastRace.PIT_WIDE = 8 -- and width: stopped within these is in it
 CoastRace.PIT_STOP = 10 -- studs a second: slower than this is stopped
@@ -471,7 +474,7 @@ end
 function CoastRace.pitAt(x: number, z: number, s: number): number?
 	for k, pit in CoastRace.PITS do
 		if math.abs(s - pit.s) < 200 then
-			local bx, _, bz, dx, dz = CoastRace.at(pit.s, CoastRace.PIT_SIDE)
+			local bx, _, bz, dx, dz = CoastRace.at(pit.s, pit.side)
 			local ox, oz = x - bx, z - bz
 			if math.abs(ox * dx + oz * dz) <= CoastRace.PIT_LONG and math.abs(oz * dx - ox * dz) <= CoastRace.PIT_WIDE then
 				return k
@@ -706,7 +709,7 @@ function CoastRace.lineOf(bot: Bot, s: number): number
 		if pits[k] and math.abs(s - pit.s) < 110 then
 			local f = math.clamp((110 - math.abs(s - pit.s)) / 75, 0, 1)
 			f = f * f * (3 - 2 * f)
-			out += (CoastRace.PIT_SIDE - out) * f
+			out += (pit.side - out) * f
 		end
 	end
 	return out

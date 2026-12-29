@@ -105,7 +105,7 @@ local DRIVERS = { { "Rosa", "#ff4d4d" }, { "Dex", "#2ecc71" }, { "YOU", "#2a6cf0
 local function field(me, ms)
 	local all = {}
 	for i, d in DRIVERS do
-		table.insert(all, { place = i, name = d[1], color = Color3.fromHex(d[2]), gap = if i == 1 then "" else `+{string.format("%.1f", (i - 1) * 2.3)}`, me = d[1] == "YOU", s = 50000 - i * 900, ms = if ms and i <= 5 then 561230 + i * 2310 else nil })
+		table.insert(all, { place = i, name = d[1], color = Color3.fromHex(d[2]), gap = `+{string.format("%.1f", (i - 1) * 2.3)}`, me = d[1] == "YOU", s = 50000 - i * 900, ms = if ms and i <= 5 then 561230 + i * 2310 else nil })
 	end
 	return all, me
 end

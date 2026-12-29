@@ -574,7 +574,7 @@ local function begin(e: any)
 				me = i
 			end
 			local gap = if o.ms then (o.ms - lead.ms) / 1000 elseif lead.ms then t - lead.ms / 1000 + (fin - o.s) / pace else (lead.s - o.s) / pace
-			o.gap = if i == 1 then "" elseif gap >= 99.95 then `+{C.short(gap)}` else string.format("+%.1f", math.max(gap, 0))
+			o.gap = if gap >= 99.95 then `+{C.short(gap)}` else string.format("+%.1f", math.max(gap, 0))
 		end
 		return all, me
 	end

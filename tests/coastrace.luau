@@ -44,7 +44,7 @@ for i = 2, #cps do
 end
 -- Pit boxes: inside a checkpoint's reach never matters, but they mustn't lie past a stage end.
 for k, pit in C.PITS do
-	local x, _, z = C.at(pit.s, C.PIT_SIDE)
+	local x, _, z = C.at(pit.s, pit.side)
 	check(C.pitAt(x, z, pit.s) == k, `in pit {k}'s box`)
 	local rx, _, rz = C.at(pit.s, 0)
 	check(C.pitAt(rx, rz, pit.s) == nil, `on the road by pit {k}`)
@@ -186,12 +186,12 @@ do
 		local right = -4
 		local x, _, z = C.at(s, right)
 		if math.abs(s - C.PITS[1].s) < 8 and now >= hold and not events.pit then
-			x, _, z = C.at(s, C.PIT_SIDE)
+			x, _, z = C.at(s, C.PITS[1].side)
 			v = 0
 			hold = now + 0.3
 		end
 		if events.pit and not events.pitdone then
-			x, _, z = C.at(C.PITS[1].s, C.PIT_SIDE)
+			x, _, z = C.at(C.PITS[1].s, C.PITS[1].side)
 			local at = events.pit.at + C.SWEEP / 2
 			if now >= at then
 				local r = self:tap(1, at, now)
