@@ -46,6 +46,8 @@
         "Brightness": 2,
         "GlobalShadows": true,
         "Technology": "ShadowMap",
+        "LightingStyle": "Soft",
+        "PrioritizeLightingQuality": false,
         "EnvironmentDiffuseScale": 0.4,
         "EnvironmentSpecularScale": 0.4
       }
