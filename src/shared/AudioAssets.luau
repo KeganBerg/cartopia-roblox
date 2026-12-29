@@ -1118,7 +1118,7 @@ return {
 			},
 		},
 		exhaust = {
-			id = 0,
+			id = 79278216567979,
 			regions = {
 				["exhaust-pop-1"] = {
 					start = 0.28,

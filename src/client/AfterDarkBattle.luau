@@ -610,10 +610,10 @@ function Battle.start()
 					local k = math.clamp(t / 2, 0, 1)
 					local at = cur:Lerp(target, 0.15 + 0.85 * k)
 					sc.car:PivotTo(at)
-					Wheels.roll(sc.car, sc.car:GetAttribute("WheelsOf") :: string?, at, dt)
+					local rig = Wheels.roll(sc.car, sc.car:GetAttribute("WheelsOf") :: string?, at, dt)
 					local was = bt.trail[1][3] :: CFrame?
 					if was and k >= 1 then
-						DriftFx.at("owl", was, bt.trail[1][4] :: number, true)
+						DriftFx.at("owl", was, bt.trail[1][4] :: number, true, rig)
 						smoked = true
 					end
 				end

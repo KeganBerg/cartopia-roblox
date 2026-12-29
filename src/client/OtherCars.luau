@@ -358,16 +358,20 @@ local function step(dt: number)
 			local n = nose.Unit
 			local dir = car.vel / speed
 			if n:Dot(dir) > 0 then
-				slip = math.acos(math.clamp(n:Dot(dir), -1, 1))
+				-- (+: going left of its nose, as shared/Drift has it.)
+				slip = math.acos(math.clamp(n:Dot(dir), -1, 1)) * (if n:Cross(dir).Y < 0 then -1 else 1)
 			end
 		end
 		local limit = if car.sliding then SLIP_OFF else SLIP_ON
-		car.sliding = slip > math.rad(limit)
+		car.sliding = math.abs(slip) > math.rad(limit)
+		if car.rig then
+			car.rig.slip = if car.sliding then slip else 0
+		end
 		if car.sliding and d < driftNear and drifting < driftMax then
 			drifting += 1
-			DriftFx.other(key, root, slip)
+			DriftFx.other(key, root, slip, car.rig)
 		else
-			DriftFx.other(key, root, 0)
+			DriftFx.other(key, root, 0, car.rig)
 		end
 		DustFx.other(key, root.CFrame, speed, d, car.rig)
 		SpeedWake.other(key, root.CFrame, car.vel, d, dt, root.Parent)
