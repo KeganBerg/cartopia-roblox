@@ -68,7 +68,7 @@ local function show()
 end
 workspace:GetAttributeChangedSignal("RollLook"):Connect(show)
 -- "RollTune" recolours the volcano while it's held: "lake's fire,crust's clearness,falls' middle",
--- such as "#c02c06,0.5,#ec3c0c", to pick a colour from pictures. Prints "ROLLLOOK tuned ...".
+-- such as "#ff5e10,0.2,#ff4a10", to pick a colour from pictures. Prints "ROLLLOOK tuned ...".
 workspace:GetAttributeChangedSignal("RollTune"):Connect(function()
 	local want = tostring(workspace:GetAttribute("RollTune"))
 	local fire, clear, fall = string.match(want, "^(#%x+),([%d%.]+),(#%x+)$")

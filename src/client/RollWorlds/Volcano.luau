@@ -66,7 +66,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 	-- one over the other, would show as a darker stripe.)
 	local function lake(size: Vector3, at: CFrame)
 		part("Block", size, at * CFrame.new(0, -0.25, 0), "#ff5e10", "neon").Name = "LakeFire"
-		part("Block", size, at, "#ff5a1a", "lava", 0.3).Name = "LakeCrust"
+		part("Block", size, at, "#ff5a1a", "lava", 0.2).Name = "LakeCrust"
 	end
 	for i = -1, math.floor((run + 200) / 90) do
 		lake(v(1500, 2, 150), path.flat(math.max(0, i * 90)) * CFrame.new(0, LAKE - path.flat(math.max(0, i * 90)).Position.Y - (i % 3) * 0.3, 0))
@@ -197,7 +197,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 	local bombs: { { p: BasePart, tail: BasePart, k: number } } = {}
 	for i = 1, if low then 46 else 120 do
 		local size = 9 + 20 * hash(i, 61) ^ 2
-		bombs[i] = { k = i, p = part("Block", v(size, size, size), AWAY, LAVA[i % 4 + 1], "neon"), tail = part("Block", v(size * 0.55, size * 0.55, size * 5), AWAY, "#ff6a2a", "neon", 0.5) }
+		bombs[i] = { k = i, p = part("Block", v(size, size, size), AWAY, LAVA[i % 4 + 1], "neon"), tail = part("Block", v(size * 0.55, size * 0.55, size * 5), AWAY, "#ff5214", "neon", 0.5) }
 	end
 	-- (And some come down close by: great smoking boulders, past you on either side.)
 	local close: { { g: Kit.Group, k: number, q: Kit.Picture } } = {}
@@ -206,7 +206,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 		close[i] = { k = i, q = b.puff("stormpuff", AWAY, 60, 60, hex("#5a3c44"), 0.35), g = b.group(CFrame.identity, function()
 			Kit.rock(b, CFrame.identity, v(size, size, size), BASALT[i % 4 + 1], i + 60)
 			for j = 1, 4 do
-				part("Block", v(size * 1.02, 1, size * 1.02), CFrame.Angles(j * 0.8, j * 1.7, 0.4), "#ff8a2a", "neon")
+				part("Block", v(size * 1.02, 1, size * 1.02), CFrame.Angles(j * 0.8, j * 1.7, 0.4), "#ff5412", "neon")
 			end
 		end) }
 	end
