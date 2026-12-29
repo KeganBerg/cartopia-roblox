@@ -155,6 +155,8 @@ for _, s in order do
 		view *= CFrame.Angles(0, math.rad(90), 0)
 		task.wait(5)
 		shoot(s[1] .. " sunset, across")
+		stand(s[2], s[3], 12)
+		shoot(s[1] .. " sunset, along the road")
 		if s[1] == "velora-street" or s[1] == "stuntpark" then
 			hour("noon")
 			task.wait(7)

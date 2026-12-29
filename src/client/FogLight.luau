@@ -26,7 +26,7 @@ local FogLight = {}
 
 -- peak: how solid one billow is; live: how many hang under each lamp; low, high: a lamp's height over the ground, for it to have any
 -- (a floor lamp or a tower's has none); count: lamps lit at once.
-FogLight.LAMP = { peak = 0.62, reach = 230, low = 8, high = 60, count = 9, countLow = 3, live = 14, liveLow = 6 }
+FogLight.LAMP = { peak = 0.45, reach = 230, low = 8, high = 60, count = 9, countLow = 3, live = 14, liveLow = 6 }
 local LIFE = 9 -- seconds a billow lasts, about
 
 type Glow = { part: Part, air: ParticleEmitter, level: number, shown: number }
@@ -63,7 +63,7 @@ local function make(): Glow
 	})
 	e.ZOffset = 0
 	e.LightInfluence = 0
-	e.LightEmission = 0.35
+	e.LightEmission = 0.2
 	e.LocalTransparencyModifier = 1
 	e.Enabled = false
 	e.Parent = p

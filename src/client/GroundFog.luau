@@ -53,7 +53,7 @@ GroundFog.SPREAD = 2.3 -- a bank's box, in puffs
 -- the ground it lies on can't be seen.
 local DAY = Color3.fromHex("#cfdcec")
 local NIGHT = Color3.fromHex("#93a6e0")
-local DUSK = Color3.fromHex("#ecd6d4")
+local DUSK = Color3.fromHex("#d3dcee") -- (cool: pink fog over pink snow was one flat film, Studio 2026-12-29)
 -- Towards the low sun it takes the sun's own light; towards the moon, a little of the moon's.
 local SUNLIT = Color3.fromHex("#ffd2a0")
 local MOONLIT = Color3.fromHex("#ccd8ff")
@@ -162,7 +162,11 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 	-- hollows, the water and the road between the hills and leaves the slopes clear.
 	local best: Vector3? = nil
 	local bestScore, bestOpen, bestR = math.huge, false, 0
-	for _ = 1, 5 do
+	for try = 1, 14 do
+		if try > 5 and best then
+			break
+		end
+		-- (Facing a row of buildings most places looked at are roofs: keep looking a little longer.)
 		-- Mostly the way you're looking; from above, all round the middle of the view.
 		local a = if high or math.random() < 0.15 then math.random() * 2 * math.pi else ahead + (math.random() - 0.5) * 1.7
 		local r = if high then range * math.sqrt(math.random()) else GroundFog.NEAR_FULL + (range - GroundFog.NEAR_FULL) * math.random() ^ 1.6 -- (more of them near, where the depth shows)
@@ -184,13 +188,13 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 	local g = best
 	local x, z = g.X, g.Z
 	if bestOpen and not high then
-		size += bestR * 0.14 -- (banks far off are broader, so they still read at that distance)
+		size += bestR * 0.08 -- (banks far off are broader, so they still read at that distance)
 	end
 	local tall = w.tall and not high
 	if tall then
 		size *= GroundFog.TALL.size
 	end
-	local gap = size * 1.5
+	local gap = size * (if bestOpen and not high then 2.4 else 1.5) -- (clear air between them in the open, or they run into one film)
 	for _, o in wisps do
 		local q = o.part.CFrame.Position
 		-- (A tall roll may stand over a low wisp: that's the depth.)
@@ -279,10 +283,10 @@ function GroundFog.step(now: number, t: number, dt: number)
 	local show = if roofed or away or under == nil then 0 else fog
 	local pool = if Detail.low() then GroundFog.POOL_LOW else GroundFog.POOL
 	local use = math.ceil(pool * (0.35 + 0.65 * show))
-	local plain = DAY:Lerp(NIGHT, night):Lerp(DUSK, 0.75 * dusk) -- (lavender against the peach of the lit ground)
+	local plain = DAY:Lerp(NIGHT, night):Lerp(DUSK, 0.9 * dusk) -- (cool against the peach of the lit ground)
 	local lit = SUNLIT:Lerp(MOONLIT, night)
 	-- (Most at sunrise and sunset; at noon fog is evenly white, and by moonlight only a breath.)
-	local glow = math.max(0.8 * dusk, 0.35 * night)
+	local glow = math.max(0.45 * dusk, 0.35 * night)
 	local live = 0
 	local spare: Wisp? = nil
 	for i, o in wisps do
@@ -319,7 +323,7 @@ function GroundFog.step(now: number, t: number, dt: number)
 						o.tint = key
 						o.air.Color = ColorSequence.new(c)
 						-- (By night and at dusk it holds some light of its own, or it's as dark as the street it lies on.)
-						o.air.LightInfluence = 1 - GroundFog.MOONGLOW * night - 0.5 * dusk
+						o.air.LightInfluence = 1 - GroundFog.MOONGLOW * night - 0.65 * dusk
 					end
 				end
 			end
