@@ -127,26 +127,55 @@ local function flame(part: BasePart, big: boolean)
 	em.Parent = part
 end
 
--- Woodsmoke from the shack's stovepipe: a slow dark column leaning off downwind, tall enough to
--- stand over the hill between the shack and the road (about 150 studs).
+-- Woodsmoke from the shack's stovepipe: a tall grey column leaning off downwind, standing over the hill
+-- between the shack and the road (about 150 studs). Four emitters, each starting where the one below
+-- has got to: Roblox only runs an emitter while it's on screen, so one alone was still a smudge at the
+-- roof when you first looked that way (Studio check, 2026-12-29); this way it's all there in seconds.
 local function chimney(part: BasePart)
-	local e = Instance.new("ParticleEmitter")
-	e.Name = "Smoke"
-	e.Texture = SMOKE
-	e.Rate = if lowFx then 1.6 else 3
-	e.Lifetime = NumberRange.new(14, 17)
-	e.Speed = NumberRange.new(9, 10.5)
-	e.SpreadAngle = Vector2.new(2, 2)
-	e.EmissionDirection = Enum.NormalId.Top
-	e.Acceleration = Vector3.new(0.35, 0, 0.12)
-	e.Rotation = NumberRange.new(0, 360)
-	e.RotSpeed = NumberRange.new(-9, 9)
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.4), NumberSequenceKeypoint.new(0.15, 6), NumberSequenceKeypoint.new(0.6, 15), NumberSequenceKeypoint.new(1, 24) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.05, 0.3), NumberSequenceKeypoint.new(0.6, 0.5), NumberSequenceKeypoint.new(1, 1) })
-	e.Color = ColorSequence.new(Color3.fromHex("#4d4844"), Color3.fromHex("#77716c"))
-	e.LightEmission = 0
-	e.LightInfluence = 1
-	e.Parent = part
+	local RISE, DRIFT = 10, Vector3.new(0.35, 0, 0.12) -- studs a second up; the wind's push
+	local STEP, LEVELS = 3.8, 4 -- seconds of rise between two emitters
+	local last = STEP * LEVELS + 1.4
+	local function size(age: number): number
+		return if age < 2 then 1.6 + age * 2.4 else 6.4 + (age - 2) * 1.6
+	end
+	for k = 0, LEVELS - 1 do
+		local age = k * STEP
+		local from = part
+		local going = Vector3.new(0, RISE, 0) + DRIFT * age
+		if k > 0 then
+			from = Instance.new("Part")
+			from.Name = "SmokeUp"
+			from.Anchored = true
+			from.CanCollide, from.CanQuery, from.CanTouch, from.CastShadow = false, false, false, false
+			from.Transparency = 1
+			from.Size = Vector3.new(size(age) * 0.4, 0.2, size(age) * 0.4)
+			from.CFrame = CFrame.new(part.CFrame.Position + Vector3.new(0, RISE * age, 0) + DRIFT * (age * age / 2)) * CFrame.Angles(going.Z / RISE, 0, -going.X / RISE)
+			from.Parent = part
+		end
+		local life = if k == LEVELS - 1 then last - age else STEP + 1.4
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Smoke"
+		e.Texture = SMOKE
+		e.Rate = if lowFx then 1.4 else 2.4
+		e.Lifetime = NumberRange.new(life * 0.94, life)
+		e.Speed = NumberRange.new(going.Magnitude * 0.95, going.Magnitude * 1.05)
+		e.SpreadAngle = Vector2.new(2, 2)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Acceleration = DRIFT
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-9, 9)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size(age)), NumberSequenceKeypoint.new(0.4, size(age + life * 0.4)), NumberSequenceKeypoint.new(1, size(age + life)) })
+		-- (Each fades in over the one below's last second, and the top one thins away.)
+		local thick = 0.22 + k * 0.07
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, if k == 0 then 0.5 else 1), NumberSequenceKeypoint.new(if k == 0 then 0.08 else 0.25, thick), NumberSequenceKeypoint.new(if k == LEVELS - 1 then 0.4 else 0.75, thick + 0.05), NumberSequenceKeypoint.new(1, 1) })
+		local function shade(t: number): Color3
+			return Color3.fromHex("#4c4d52"):Lerp(Color3.fromHex("#7d7f86"), math.clamp(t / last, 0, 1))
+		end
+		e.Color = ColorSequence.new(shade(age), shade(age + life))
+		e.LightEmission = 0
+		e.LightInfluence = 1
+		e.Parent = from
+	end
 end
 
 -- Lava pouring down a fall: glowing licks of molten rock sliding down its face from the lip, so the
@@ -886,7 +915,8 @@ function Catacombs.start()
 			end)
 			-- The chest: E when you're there without the key says so (with it, the quest opens it).
 			local c = Cata.CHEST
-			local chestAt = anchor(m, "Chest", c.x, c.y + 2, c.z)
+			-- (Low on its front, so the button sits under the padlock, not over it.)
+			local chestAt = anchor(m, "Chest", c.x, c.y + 0.4, c.z)
 			local p = prompt(chestAt, "Open", "Old chest", 8)
 			p.Triggered:Connect(function()
 				local st = progress("cata1")

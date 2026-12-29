@@ -12,8 +12,10 @@ remote.OnServerEvent:Connect(function(player, x, y, z, open)
 	if open then
 		print("CHEST open", pcall(function()
 			local quests = _G.MpServer.opts.sideQuests
-			quests:mark(player.UserId, "cata1", 1)
-			quests:mark(player.UserId, "cata1", 2)
+			-- (What the chest listens to is the player's own record, shown on them as SideQuests.)
+			local mine = quests.progress[player.UserId]
+			mine.cata1 = 2
+			player:SetAttribute("SideQuests", quests:text(player.UserId))
 		end))
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
