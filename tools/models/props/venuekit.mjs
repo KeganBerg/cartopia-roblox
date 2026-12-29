@@ -226,6 +226,12 @@ export function lamp(sc, M, color, y, reach, wood = false) {
   sc.tube(iron, [[0, y - 1.6, 0], [s * a * 0.16, y + 0.6, 0], [s * a * 0.5, y + 1.7, 0], [s * a, y + 1.5, 0]], [0.26, 0.24, 0.22, 0.2], 6, M)
   sc.lathe([[1.0, y + 0.15, iron], [1.5, y + 0.1, iron], [1.45, y + 0.45, iron], [0.7, y + 1.15, iron], [0.3, y + 1.7, iron]], 10, within(M, at(s * a, 0, 0)), { cap: iron, crease: 50 })
 }
+// A manhole cover let into the road: a worn iron rim round a darker lid with raised bars.
+export function manhole(sc, M) {
+  const rim = 'Metal|#5d6468', lid = 'Metal|#3f464a', bar = 'Metal|#6a7175'
+  sc.lathe([[1.8, 0.02, rim], [1.74, 0.14, rim], [1.42, 0.14, rim], [1.38, 0.1, lid]], 16, M, { cap: lid, crease: 30 })
+  for (const [z, w] of [[-0.8, 1.5], [-0.4, 2.2], [0, 2.4], [0.4, 2.2], [0.8, 1.5]]) sc.box(bar, M, w, 0.05, 0.16, { y: 0.1, z })
+}
 // Flags on a string between two poles, x from -w to w; sag: how far its middle hangs.
 export function bunting(sc, M, w, y, sag) {
   const c = ['#e0453a', '#f2c230', '#2f7fc4', '#48a457', '#f4f4f1'], n = 21
