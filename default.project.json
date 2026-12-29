@@ -45,7 +45,7 @@
         "ClockTime": 14,
         "Brightness": 2,
         "GlobalShadows": true,
-        "Technology": "ShadowMap",
+        "Technology": "Voxel",
         "LightingStyle": "Soft",
         "PrioritizeLightingQuality": false,
         "EnvironmentDiffuseScale": 0.4,
