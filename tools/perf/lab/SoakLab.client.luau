@@ -167,15 +167,17 @@ local function run()
 	local Remote = require(Client:WaitForChild("Remote")) :: any
 	local CityGps = require(Client:WaitForChild("CityGps")) :: any
 	local Rules = require(Shared:WaitForChild("Tutorial")) :: any
-	watch("town, new player", 300)
 	for _ = 1, 3 do
 		pcall(Remote.act, "skipTutorial", Rules.PICK_STEP)
 		task.wait(1)
 	end
 	pcall(Remote.act, "setTutorial", 99)
-	watch("town, tutorial skipped", 300)
-	say({ name = "TEN MINUTES DONE" })
-
+	task.wait(20)
+	-- (Each stop: SHOT when it's ready for a picture, half a minute there.)
+	local function shot(name: string)
+		metro("SHOT " .. name)
+		watch(name, 30)
+	end
 	local keep: RBXScriptConnection? = nil
 	local function stand(at: Vector3, look: Vector3)
 		if keep then
@@ -195,40 +197,19 @@ local function run()
 		task.wait(20)
 	end
 	stand(Vector3.new(0, 6, 134), Vector3.new(0, 6, 0))
-	watch("Hub", 120)
+	task.wait(20)
+	shot("Hub")
 	if keep then
 		keep:Disconnect()
 	end
-	TownCamera.setWalking(false)
-	task.wait(10)
-	watch("town again", 60)
-	-- A real warp, as the map's own button does it: what's in front of the camera, twice a second.
-	TownCamera.setWalking(true, true)
-	task.wait(4)
-	metro("before the warp")
-	local asked = os.clock()
-	local okWarp, res = Remote.social("place", "meridian")
-	say({ name = "warp", ok = okWarp, res = tostring(res), took = math.floor((os.clock() - asked) * 10) / 10 })
-	for i = 1, 40 do
-		if i <= 20 or i % 4 == 0 then
-			metro("after the warp")
-		end
-		task.wait(0.5)
+	for _, id in { "meridian", "highvale", "snowcrest" } do
+		local ok, res = Remote.social("place", id)
+		say({ name = "warp", to = id, ok = ok, res = tostring(res) })
+		task.wait(3)
+		metro("SHOT early " .. id)
+		task.wait(15)
+		shot("in the car, " .. id)
 	end
-	watch("Velora, warped in", 45)
-	stand(Vector3.new(-7397, 28, -7920), Vector3.new(-7471, 28, -8014))
-	watch("Velora street", 60)
-	local on = false
-	for _, p in (require(Shared:WaitForChild("CityRoute")) :: any).places() do
-		on = CityGps.set(p.id)
-		if on then
-			break
-		end
-	end
-	say({ name = "guide line", on = on, seen = CityGps.visible() })
-	watch("Velora street, guide line", 60)
-	CityGps.set(nil)
-	watch("Velora street, line off again", 45)
 end
 
 task.spawn(function()
