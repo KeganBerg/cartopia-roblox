@@ -17,7 +17,7 @@ export function wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth }) {
       const low = 1.75 * (lay(x * 1.9 + 9, y * 1.9 + 9, 4) - 0.5) + 0.62 - d * d * 0.95
       const water = smooth(0.2, 0.3, low) * (0.62 + 0.38 * smooth(0.25, 0.7, 1.75 * (lay(x * 1.9 + 9, y * 1.9 + 9, 2) - 0.5) + 0.62 - d * d * 0.95)), damp = smooth(-0.12, 0.26, low)
       const away = 1 - smooth(0.82, 0.98, Math.max(Math.abs(x), Math.abs(y)))
-      const sky = 0.74 + 0.5 * (tone(x * 1.1 + 4, y * 2.6 + 4, 3) - 0.5) 
+      const sky = 0.74 + 0.42 * (tone(x * 0.8 + 4, y * 1.9 + 4, 1) - 0.5) 
       const alpha = Math.max(water * 0.8, damp * 0.34) * away
       const c = 0.13 + (sky - 0.13) * water
       return [c, c, c, alpha]
@@ -55,6 +55,18 @@ export function wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth }) {
     })
   }
 
+  // A breath of the spray itself: fine water torn along the way it's blown, thick in the middle and gone long
+  // before the picture's edge, so a run of them is one feathery plume with no puff to be seen in it.
+  const wetmist = () => {
+    const torn = fbmOf(noise2(2260)), fine = noise2(2290)
+    return pixels(256, (x, y) => {
+      const d = Math.hypot(x + 0.25 * (torn(x * 1.5 + 8, y * 1.5 + 8, 3) - 0.5), y + 0.35 * (torn(x * 1.5 + 30, y * 1.5 + 3, 3) - 0.5))
+      const body = Math.exp(-((d / 0.46) ** 2)) * (1 - smooth(0.72, 0.97, Math.max(Math.abs(x), Math.abs(y))))
+      const wisp = 0.4 + 0.75 * smooth(0.28, 0.72, torn(x * 1.8 + 12, y * 5 + 12, 5)), speck = smooth(0.74, 0.95, fine(x * 26 + 40, y * 26 + 40))
+      return [1, 1, 1, Math.min(1, body * (0.8 * wisp + 0.45 * speck))]
+    })
+  }
+
   // Drops running over glass: x is the way they run (it tiles), y across. Each is a bead with a thread of
   // water thinning out behind it that wanders a little; small ones sit between, hardly moving the light.
   const rainglass = () => {
@@ -89,5 +101,5 @@ export function wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth }) {
       return [lit, lit, lit, a * (1 - smooth(0.86, 0.98, Math.abs(y)))]
     })
   }
-  return { puddle: puddle(2100), puddletwo: puddle(2150), watersheet, rainglass }
+  return { puddle: puddle(2100), puddletwo: puddle(2150), watersheet, wetmist, rainglass }
 }

@@ -39,9 +39,9 @@ local LIFT = 0.07 -- over the road, so it never flickers into it
 local LEVEL = 0.16 -- how far from flat the road under one may be
 
 local WATER = Color3.fromHex("#dde6ee")
-local SLUSHY = Color3.fromHex("#b9bfc6")
+local SLUSHY = Color3.fromHex("#eceff3")
 -- What lies in a puddle: the sky, a grey one while it's raining.
-local POND, MELT = Color3.fromHex("#b4c4d4"), Color3.fromHex("#aeb7c1")
+local POND, MELT = Color3.fromHex("#b4c4d4"), Color3.fromHex("#8f9baa")
 
 local lowAt, lowWas = -math.huge, false
 local function isLow(): boolean
@@ -319,38 +319,43 @@ local function puddles(at: Vector3, road: WetLook.Road, now: number)
 	end
 end
 
+-- The air a car drags along carries its spray with it: this much of its speed, so it trails out behind as one
+-- plume, not a puff here and there where the tires were.
+local CARRY = 0.62
+local OUT, RISE = 4, 5 -- studs a second out to the wheel's own side, and up
+local BY, UP = 17, 13 -- the same out of a puddle
+
 -- ---- Spray ---------------------------------------------------------------------------------------
 
 type Wheel = { part: Part, mist: ParticleEmitter, drops: ParticleEmitter, sheet: ParticleEmitter?, on: boolean, y: number, inPuddle: boolean }
-type Car = { wheels: { Wheel }, at: number, low: boolean, slush: number, mist: number, drops: number, seen: number }
+type Car = { wheels: { Wheel }, at: number, low: boolean, slush: number, mist: number, drops: number, seen: number, pace: number }
 local cars: { [string]: Car } = {}
 
 local MIST = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.15, 0.68),
-	NumberSequenceKeypoint.new(0.5, 0.82),
+	NumberSequenceKeypoint.new(0.1, 0.5),
+	NumberSequenceKeypoint.new(0.45, 0.74),
 	NumberSequenceKeypoint.new(1, 1),
 })
 
 local function misty(e: ParticleEmitter, low: boolean)
 	e.Name = "Mist"
-	if has("smokehaze") then
-		Pictures.set(e, "Texture", AuraTextures.smokehaze.id)
+	if has("wetmist") then
+		Pictures.set(e, "Texture", AuraTextures.wetmist.id)
 	else
 		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	end
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.5, 0.15),
-		NumberSequenceKeypoint.new(0.35, 1.5, 0.35),
-		NumberSequenceKeypoint.new(1, 2.7, 0.6),
+		NumberSequenceKeypoint.new(0, 0.7, 0.2),
+		NumberSequenceKeypoint.new(0.35, 2.1, 0.5),
+		NumberSequenceKeypoint.new(1, 3.4, 0.7),
 	})
 	e.Transparency = MIST
 	e.Lifetime = if low then NumberRange.new(0.35, 0.55) else NumberRange.new(0.5, 0.85)
-	e.Speed = NumberRange.new(7, 13)
-	e.SpreadAngle = Vector2.new(20, 12)
-	e.Drag = 2.5
+	e.SpreadAngle = Vector2.new(6, 4)
+	e.Drag = 1
 	e.Acceleration = Vector3.new(0, -3, 0)
-	e.Rotation = NumberRange.new(-25, 25)
+	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-20, 20)
 	e.ZOffset = 0.6 -- (or the road cuts each puff in half)
 end
@@ -361,7 +366,7 @@ local function droppy(e: ParticleEmitter)
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
 	e.Squash = NumberSequence.new(1.1) -- (drawn long, the way it flies)
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.13, 0.05),
+		NumberSequenceKeypoint.new(0, 0.11, 0.05),
 		NumberSequenceKeypoint.new(1, 0.08, 0.03),
 	})
 	e.Transparency = NumberSequence.new({
@@ -370,9 +375,8 @@ local function droppy(e: ParticleEmitter)
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Lifetime = NumberRange.new(0.3, 0.5)
-	e.Speed = NumberRange.new(12, 24)
-	e.SpreadAngle = Vector2.new(24, 16)
-	e.Acceleration = Vector3.new(0, -62, 0)
+	e.SpreadAngle = Vector2.new(9, 7)
+	e.Acceleration = Vector3.new(0, -42, 0)
 	e.ZOffset = 0.6
 end
 
@@ -393,8 +397,7 @@ local function sheety(e: ParticleEmitter)
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Lifetime = NumberRange.new(0.34, 0.5)
-	e.Speed = NumberRange.new(9, 15)
-	e.SpreadAngle = Vector2.new(10, 8)
+	e.SpreadAngle = Vector2.new(5, 3)
 	e.Acceleration = Vector3.new(0, -26, 0)
 	e.ZOffset = 0.8
 end
@@ -433,7 +436,7 @@ local function colours(c: Car, slush: number)
 		w.drops.Color = colour
 		-- (Lumps of slush, not beads of water.)
 		w.drops.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.13 + 0.09 * slush, 0.05 + 0.05 * slush),
+			NumberSequenceKeypoint.new(0, 0.11 + 0.08 * slush, 0.05 + 0.05 * slush),
 			NumberSequenceKeypoint.new(1, 0.08 + 0.06 * slush, 0.03),
 		})
 		if w.sheet then
@@ -523,7 +526,7 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 				return
 			end
 		end
-		local made: Car = { wheels = {}, at = 0, low = low, slush = -1, mist = 0, drops = 0, seen = now }
+		local made: Car = { wheels = {}, at = 0, low = low, slush = -1, mist = 0, drops = 0, seen = now, pace = -1 }
 		for i = 1, #at do
 			made.wheels[i] = wheel(low)
 		end
@@ -540,11 +543,16 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 		car.at = now
 		leaveOutPeople(now)
 	end
-	-- Thrown off the back of the tire: backwards, a little up, and out to its own side.
+	-- Thrown up off the tire and out to its own side, carried along behind the car.
 	local backs = math.min(2, #at - (if #at > 2 then #at - 2 else 0))
 	local amount = k * road.wet
-	local mist = math.round((if low then 14 else 34) * amount * (1 - 0.45 * road.slush))
-	local drops = math.round((if low then 14 else 46) * amount)
+	local pace = math.max(speed, 0) * CARRY + 6
+	local newPace = math.abs(pace - car.pace) > 4
+	if newPace then
+		car.pace = pace
+	end
+	local mist = math.round((if low then 20 else 48) * amount * (1 - 0.35 * road.slush))
+	local drops = math.round((if low then 26 else 90) * amount)
 	for i, w in car.wheels do
 		local s = at[i]
 		local spot = cf * Vector3.new(s.x, 0, s.z)
@@ -572,11 +580,17 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 				end
 			end
 		end
-		-- (Out of a puddle it goes sideways; off the road, more behind.)
-		local out = if through then 1.5 else 0.55
+		local fling = if through then BY else OUT
+		local v = cf.LookVector * pace * (if through then 0.75 else 1) + cf.RightVector * side * fling * (0.5 + 0.5 * k) + Vector3.new(0, (if through then UP else RISE * (1 - 0.35 * road.slush)) * (0.5 + 0.5 * k), 0)
 		local from = Vector3.new(spot.X, w.y + 0.35, spot.Z) + cf.RightVector * side * 0.35 - cf.LookVector * 0.5
-		local dir = cf.RightVector * side * out - cf.LookVector * (if through then 0.5 else 1) + Vector3.new(0, if through then 0.95 else 0.42 - 0.12 * road.slush, 0)
-		w.part.CFrame = CFrame.lookAt(from, from + dir)
+		w.part.CFrame = CFrame.lookAt(from, from + v)
+		if newPace then
+			local range = NumberRange.new(pace * 0.88, pace * 1.12)
+			w.mist.Speed, w.drops.Speed = range, NumberRange.new(pace * 0.8, pace * 1.2)
+			if w.sheet then
+				w.sheet.Speed = NumberRange.new(pace * 0.8, pace * 0.95)
+			end
+		end
 		if through and not w.inPuddle then
 			splash(car, w, k)
 		end
@@ -609,7 +623,7 @@ function WetRoads.step()
 	local now = os.clock()
 	if has("puddle") and has("puddletwo") and TownCamera.isWalking() then
 		leaveOutPeople(now)
-		puddles(root.Position, road, now)
+		puddles(root.CFrame.Position, road, now)
 	else
 		clearPuddles()
 	end
