@@ -44,16 +44,20 @@ export type Store = {
 	UpdateAsync: (self: any, key: string, fn: (old: Record?) -> Record?) -> any,
 	GetAsync: ((self: any, key: string) -> any)?,
 }
-export type Options = { store: Store, job: string, now: () -> number, wait: ((seconds: number) -> ())? }
+-- What this version's saves are made of (Saves.carry): each key it writes, with true, or for a table
+-- the same again for what's inside it, or a function saying whether it knows an id in there.
+export type Knows = { [string]: any }
+export type Options = { store: Store, job: string, now: () -> number, wait: ((seconds: number) -> ())?, knows: { save: Knows?, boosts: Knows? }? }
 
 export type Saves = typeof(setmetatable(
-	{} :: { store: Store, job: string, now: () -> number, wait: (number) -> (), held: { [string]: boolean }, seen: { [string]: number }, writes: { [string]: number }, releasing: { [string]: number }, boosts: { [string]: any } },
+	{} :: { knows: { save: Knows?, boosts: Knows? }, store: Store, job: string, now: () -> number, wait: (number) -> (), held: { [string]: boolean }, seen: { [string]: number }, writes: { [string]: number }, releasing: { [string]: number }, boosts: { [string]: any } },
 	Saves
 ))
 
 function Saves.new(opts: Options): Saves
 	return setmetatable({
 		store = opts.store,
+		knows = opts.knows or {},
 		job = opts.job,
 		now = opts.now,
 		wait = opts.wait or function(s: number)
@@ -69,6 +73,36 @@ end
 
 local function keyOf(userId: number): string
 	return `town_{userId}`
+end
+
+-- Servers keep running the version they started with, so a player can hop from a newer one to an
+-- older one. What the newer one saved that this one has never heard of isn't in the town it writes
+-- back: this returns new with those parts of old put back in. Something this version does know, and
+-- left out, stays out: it was cleared.
+function Saves.carry(new: any, old: any, knows: Knows?): any
+	if not knows or type(new) ~= "table" or type(old) ~= "table" then
+		return new
+	end
+	local out = table.clone(new)
+	for key, was in old do
+		local known = knows[key]
+		if known == nil then
+			if out[key] == nil then
+				out[key] = was
+			end
+		elseif type(known) == "table" then
+			out[key] = if out[key] == nil then was else Saves.carry(out[key], was, known)
+		elseif type(known) == "function" and type(was) == "table" and type(out[key]) == "table" then
+			local inside = table.clone(out[key])
+			for id, v in was do
+				if inside[id] == nil and not known(id) then
+					inside[id] = v
+				end
+			end
+			out[key] = inside
+		end
+	end
+	return out
 end
 
 -- The job a Studio play test holds locks as (server/init). A Studio test is often stopped or
@@ -269,14 +303,14 @@ function Saves.write(self: Saves, userId: number, save: any, release: boolean?, 
 				end
 				wrote = true
 				local record = old :: Record
-				record.save = save
+				record.save = Saves.carry(save, record.save, self.knows.save)
 				record.version = (record.version or 0) + 1
 				record.seen = self.now()
 				if receipts then
 					record.receipts = receipts
 				end
 				if boosts then
-					record.boosts = boosts
+					record.boosts = Saves.carry(boosts, record.boosts, self.knows.boosts)
 				end
 				record.lock = if release then nil else { job = self.job, at = self.now() }
 				return record
