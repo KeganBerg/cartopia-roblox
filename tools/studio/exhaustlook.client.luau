@@ -3,7 +3,7 @@
 -- clicks: cars of every level stand on a slab in the sky, seen from behind by night, then by day.
 --   STILL   each car's bang held at its brightest and then half out, 7 seconds each: take the picture
 --           while the player's ExAt says "night 3 lambo bright" and the like
---   RATE    all of them popping at full speed, then none, 15 seconds each: frames a second
+--   RATE    all of them popping at full speed, then none, 15 seconds each, from 7 minutes in: frames a second
 -- Everything it prints starts with EXH; EXHEND when it's over.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -28,6 +28,7 @@ RunService:BindToRenderStep("ExhaustLook", 5000, function()
 	end
 end)
 
+local began = os.clock()
 task.wait(60)
 print(`EXH pictures {pics.backfire.id} {pics.backflare.id}`)
 for _, g in player.PlayerGui:GetChildren() do
@@ -104,6 +105,9 @@ end
 _G.ExClock = nil
 view = CFrame.lookAt(Vector3.new(0, 1520, -70), Vector3.new(0, 1500, 0))
 dark = true
+-- (Studio itself needs about 7 minutes of Play before its frame rate counts.)
+player:SetAttribute("ExAt", "waiting to measure")
+task.wait(math.max(0, 440 - (os.clock() - began)))
 for _, popping in { true, false, true, false } do
 	player:SetAttribute("ExAt", if popping then "popping" else "quiet")
 	local n, sum, worst, last = 0, 0, 0, os.clock()
