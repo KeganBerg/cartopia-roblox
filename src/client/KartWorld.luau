@@ -16,6 +16,7 @@ local SignText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local ModelShelf = require(script.Parent.ModelShelf)
+local Detail = require(script.Parent.Detail) :: any
 local FlatPaint = require(ReplicatedStorage.Shared.FlatPaint)
 local data = require(Game.data) :: any
 local K = require(Game.kart) :: any
@@ -673,6 +674,7 @@ function KartWorld.circuit(t: any, pool: { string }?): (Model, { BasePart })
 	if art then
 		art.Name = "Scenery"
 		art:PivotTo(CFrame.new(ORIGIN))
+		Detail.lightScenery(art)
 		art.Parent = m
 		boards(m, t, t.wall)
 		boards(m, t, -t.wall)

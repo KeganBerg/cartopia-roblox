@@ -257,6 +257,7 @@ local function buildStrip(venueId: string, dist: string?, len: number): (Model, 
 	if scene then
 		scene.Name = "Scene"
 		scene:PivotTo(CFrame.new(ORIGIN))
+		Detail.lightScenery(scene)
 		scene.Parent = m
 	end
 	if far then

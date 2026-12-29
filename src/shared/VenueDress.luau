@@ -95,7 +95,8 @@ function VenueDress.signZ(z: number, side: number): number
 		local a, a2 = past(at, 12, 22)
 		local b, b2 = past(at, if side > 0 then 3 else -6, 18)
 		if math.min(a2, b2) >= 10 then
-			local r = math.min(a, b, 140) - math.abs(by) * 0.15
+			-- (A lamp's shade hangs right across a sign; the bunting's pole is only thin.)
+			local r = math.min(a * 1.5, b, 160) - math.abs(by) * 0.05
 			if r > score then
 				best, score = at, r
 			end
