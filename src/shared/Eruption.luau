@@ -311,7 +311,7 @@ do
 		local bx, by, bz = Eruption.at(d1)
 		local m = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
 		local ex, ez = (bx - ax) / m, (bz - az) / m
-		local e = Eruption.HALF - 2.5 -- (its ends reach in over the road's edges)
+		local e = Eruption.HALF -- (its ends lie on the road's edges)
 		table.insert(Eruption.CHUTES, { d = d0, to = d1, a = { ax + ex * e, ay, az + ez * e }, b = { bx - ex * e, by, bz - ez * e }, from = d0 / 47 + 1, till = d0 / 38 + 3.5, leg = bend })
 	end
 end

@@ -29,6 +29,7 @@ const MEANT = [
   [/^grid$/, /^world$/, /^RacewayGate\.Portal$/, "the Raceway's glowing gate: you drive through it"],
   [/^blackgull road$/, /^PrisonPlaces:drownedvan$/, /./, 'the drowned prison van, on one side of the tide road: there is room past it'],
   [/^track /, /^camppost /, /^PostSign$/, "a camp's name board, hung over its track"],
+  [/^ember$/, /^EruptionKit:embertongue$/, /^Lava(Tongue|Lobe|Roll)$/, "the old lava's ends, level with the road at its edge: the Lava Run's ways past a bend"],
   [/^spur$/, /^scatter WorldWilds$/, /./, "meadow meshes measured as whole boxes; the game clears them off the towns' roads (TownLink.clearWilds)"],
 ]
 

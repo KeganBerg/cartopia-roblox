@@ -187,7 +187,7 @@ function EK.light(c: any): (number, number, number)
 	local f = EK.chuteFrame(c)
 	local x, y, z = Eruption.chuteAt(c, 0)
 	local s, co = math.sin(f.yaw), math.cos(f.yaw)
-	local v = s * (x - f.x) + co * (z - f.z) + 4.6
+	local v = s * (x - f.x) + co * (z - f.z) + 5
 	-- (Beside it, on the side the run comes from last: past the way in.)
 	local _, _, _, dx, dz = Eruption.at(c.d)
 	local side = if co * dx - s * dz > 0 then 1 else -1
@@ -215,6 +215,16 @@ local function tongue(c: any): Out
 		local last = i == 1 or i == EK.TONGUE
 		-- What a car drives on; all that shows of it is between the lobes.
 		put("LavaTongue", i, 0, 0, W * 2 - 1, 2.2, ROCK[2], "Basalt", { lod = "both", solid = true })
+		-- (Deep enough to stand on the bank wherever that falls away under it.)
+		if not last then
+			put("LavaCore", i, 0, -0.7, W * 2 - 2.5, 6.5, ROCK[2], "Basalt", { lod = "both" })
+			for _, side in { -1, 1 } do
+				for k = 0, 1 do
+					local low = put("LavaRoll", i, side * (W - 0.6 + k * 0.5), -1.1 - k * 1.9, 3.4, 3.6, ROCK[(i + k * 2 + side) % 4 + 1], "Basalt", { lod = "near", s = "Egg" })
+					low.d *= 1.6
+				end
+			end
+		end
 		-- Lobes of set lava down it, long and smooth, each run out over the last.
 		for k = 0, 5 do
 			local h = hash(i * 7 + k, c.d // 1)
@@ -231,7 +241,7 @@ local function tongue(c: any): Out
 				roll.d *= 1.4 + 0.3 * h
 				roll.ry = (hash(q, 9) - 0.5) * 0.5
 			end
-			if not last then
+			if i > 2 and i < EK.TONGUE - 1 then
 				local stone = put("LavaStone", i, side * (W + 2.6 + hash(i, 13)), 0.2, 1, 1, ROCK[1], "Basalt", { lod = "fine" })
 				local y, v = stone.y, stone.v
 				table.remove(out)
