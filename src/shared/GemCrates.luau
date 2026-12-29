@@ -171,6 +171,17 @@ local function pityFits(id: string, it: any): boolean
 	return it.legendary
 end
 
+-- Whether the crate still holds a prize its "within N crates" promise can hand over: once the last
+-- one is won, a promised crate gives any other prize, so the menu stops promising.
+function GemCrates.promises(id: string, cars: { any }, owned: any): boolean
+	for _, it in GemCrates.items(id) do
+		if pityFits(id, it) and not has(it, cars, owned) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Whether a drop counts for the crate's pity (resets the counter).
 function GemCrates.pityHit(id: string, d: any): boolean
 	if not d then

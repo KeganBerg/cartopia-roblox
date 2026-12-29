@@ -491,7 +491,7 @@ local function crevasse(): Out
 			end
 			lantern(out, u, y + 2, v, 1.1, false, { range = 22, brightness = 1.5, colour = "#ffc27a" })
 			post(out, "FlagPole", u + 1.8, y - 0.3, v + 0.8, 7, 0.25, WOOD_DARK, "Wood", { lod = "near" })
-			box(out, "CheckFlag", "Wedge", u + 1.8, y + 5.6, v - 0.7, 0.12, 1.8, 2.8, "#c8372d", "Fabric", { lod = "near" })
+			box(out, "CheckFlag", "Wedge", u + 1.8, y + 5.6, v - 0.7, 0.12, 1.8, 2.8, "#c8372d", "Fabric", { lod = "near", shade = true })
 		end
 	end
 	-- The cage lift you came down in, at the start.
@@ -712,7 +712,7 @@ local function vault(): Out
 	for _, e in { -1, 1 } do
 		post(out, "BannerPole", -26 - e * 2.85, 0, -18 + e * 4.1, 12, 0.4, WOOD_DARK, "Wood", { lod = "near" })
 	end
-	box(out, "Banner", "Block", -26, 9.2, -18, 9.6, 4.6, 0.2, "#1f3a4d", "Fabric", { lod = "near", ry = math.pi + 0.963, text = "THE SILVER COMET", tc = "#ffe9b0", font = "LuckiestGuy" })
+	box(out, "Banner", "Block", -26, 9.2, -18, 9.6, 4.6, 0.2, "#1f3a4d", "Fabric", { lod = "near", shade = true, ry = math.pi + 0.963, text = "THE SILVER COMET", tc = "#ffe9b0", font = "LuckiestGuy" })
 	-- Holt's sled, found and dragged this far.
 	sled(out, Caves.SLED.x - Caves.ROOMS.vault.x, 0, Caves.SLED.z - Caves.ROOMS.vault.z, 0.7)
 	-- Lanterns round the deck.

@@ -527,7 +527,7 @@ local function banner(out: { Piece }, a: number, l: number, text: string, c: str
 		add(out, "BannerBracket", "Block", a + e, P + 27.5, l, 0.25, 1.0, 0.25, BRONZE, { m = "Metal" })
 		add(out, "BannerPlate", "Block", a + e, P + 27.94, l, 0.7, 0.12, 0.7, BRONZE, { m = "Metal" })
 	end
-	add(out, "Banner", "Block", a, P + 19, l, 6.5, 16, 0.2, c, { m = "Fabric", text = text, tc = "#fff7e0", font = "LuckiestGuy", both = true, pad = 0.12 })
+	add(out, "Banner", "Block", a, P + 19, l, 6.5, 16, 0.2, c, { m = "Fabric", shade = true, text = text, tc = "#fff7e0", font = "LuckiestGuy", both = true, pad = 0.12 })
 end
 
 -- The Spinning Floor's drop goes down through the podium and the plaza under it: (a0, a1, l0, l1)

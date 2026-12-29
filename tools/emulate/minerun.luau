@@ -4,7 +4,7 @@
 -- by a bot (its veins dug, its page found), the Deep Line solved, the beams lifted, the ride out and
 -- the leap. Frames are stepped by hand. Any error in them is printed; `shot`s write the parts and the
 -- screen for render.mjs:
---   lune run tools/emulate/minerun.luau build/place.rbxl [first part, 1 (the camp) to 5 (the ride out)]
+--   lune run tools/emulate/minerun.luau build/place.rbxl [first part, 1 (the camp) to 5 (the ride out), 6 (Gem Rush; WEEK=1 to 3 for the other galleries)]
 --   node tools/emulate/render.mjs <web> build/minerun-<name>.json out.png build/minerun-<name>-gui.json
 -- MATE=1: the first gallery from a friend's back seat instead.
 local UID = 7
@@ -18,7 +18,7 @@ if process.env.SIZE == "phone" then
 	W, H = 844, 390
 end
 
-local clockAt = 1000
+local clockAt = 1000 + 604800 * (3000 + (tonumber(process.env.WEEK) or 0))
 _G.serverTimeNow = function()
 	return clockAt
 end
@@ -206,6 +206,9 @@ local server = emu.require(game:GetService("ServerScriptService").Server.Mine).n
 			return true
 		end,
 	},
+	time = function()
+		return clockAt
+	end,
 	pay = function(_, coins, gems)
 		paid.coins += coins
 		paid.gems += gems
@@ -236,8 +239,15 @@ end
 if FROM > 4 then
 	mine[Mine.key("car")] = 1
 end
+if FROM > 5 then
+	mine[Mine.key("climb")], mine[Mine.OUT_KEY] = 1, 1
+end
+local Rush = emu.require(RS.Shared.GemRush)
 local function show()
 	player:SetAttribute("CanaryDeep", Mine.encode(server:state(UID)))
+	if server.rush then
+		player:SetAttribute(emu.require(RS.Shared.GemRush).ATTR, emu.require(RS.Shared.GemRush).encode(server.rush:kept(UID), emu.require(RS.Shared.GemRush).week(clockAt)))
+	end
 end
 show()
 local log, fails, bad, said = {}, 0, 0, {}
@@ -283,7 +293,7 @@ local function step(seconds, dt, each)
 			local got = server:act(UID, q[1], q[2] or "", p.X, p.Y, p.Z, clockAt)
 			log[#log + 1] = `{q[1]} {q[2]} = {got}`
 			show()
-			if got ~= nil then
+			if got ~= nil and got ~= "ok" then
 				for _, f in answers do
 					f(q[1], q[2], got)
 				end
@@ -554,6 +564,15 @@ local function ride(id, side)
 					shot(`{id}-fork`)
 				end
 			end
+			for _, s in (r.glints and r.glints[r.edge]) or {} do
+				if s - r.s > -1 and s - r.s < r.v * 0.12 and r.h <= 0 then
+					Cart.press("hop", true)
+				end
+			end
+			if r.glints and n % 150 == 90 and not shots[n // 150] and n < 700 then
+				shots[n // 150] = true
+				shot(`rush-{id}-{n // 150}`)
+			end
 			for _, q in e.things do
 				local d = q.s - r.s
 				if q.k == "gap" and d > -1 and d < r.v * 0.12 and r.h <= 0 then
@@ -730,6 +749,38 @@ if FROM <= 5 then
 	check((root.CFrame.Position - Vector3.new(Mine.LANDING.x, Mine.LANDING.y, Mine.LANDING.z)).Magnitude < 40, "down on the track")
 	check(player:GetAttribute("InMine") == nil and player:GetAttribute("FullScreenUi") == nil and player:GetAttribute("Leaping") == nil, "and everything let go")
 	shot("landed")
+end
+do
+	local Gate = emu.require(RS.Shared.MineGate)
+	local week = Rush.week(clockAt)
+	local id = Rush.gallery(week)
+	local s, c = math.sin(Gate.RUSH.yaw), math.cos(Gate.RUSH.yaw)
+	camp(Gate.RUSH.u + s * 12, Gate.RUSH.v + c * 12)
+	step(3)
+	local x, y, z = Mine.camp(Gate.RUSH.u + s * 17, 6.5, Gate.RUSH.v + c * 17)
+	local bx, by, bz = Mine.camp(Gate.RUSH.u, 6, Gate.RUSH.v)
+	shot("rush-board", Vector3.new(x, y, z), Vector3.new(bx, by, bz))
+	check(press("Look"), "the Gem Rush board")
+	step(1)
+	shot("rush-card")
+	check(button("Ride"), "RIDE")
+	step(2, 1 / 30)
+	check(ClientMine.room() == id, `off through {id}`)
+	paid.coins, paid.gems = 0, 0
+	player:SetAttribute("CoverLifted", true)
+	emu.require(Client.Popups.Kit).launched() -- (the queue's hold after joining)
+	local t = ride(id, "L")
+	step(1.5, 1 / 30)
+	shot("rush-over")
+	local kept = server.rush:kept(UID)
+	check(ClientMine.room() == nil and kept.best > 0, `back at the board in {math.floor(t)} s with {kept.best}, medal {kept.medal}, paid {paid.coins} and {paid.gems}`)
+	check((root.CFrame.Position - Vector3.new(bx, by, bz)).Magnitude < 25, "in front of it")
+	check(player:GetAttribute("InMine") == nil and player:GetAttribute("FullScreenUi") == nil, "and everything let go again")
+	step(1, 1 / 30)
+	shot("rush-prize")
+	check(kept.medal == 0 or button("Awesome!"), "what it won")
+	step(0.3)
+	shot("rush-after")
 end
 for _, l in if process.env.LOG then log else {} do
 	print(l)

@@ -56,6 +56,62 @@ function Gate.stoneAt(i: number): (number, number, number)
 	return if i % 2 == 0 then 0.95 else -0.95, 2.75 + math.floor((i - 1) / 2) * 1.5, if i <= 2 then -1.1 else 1.2
 end
 
+-- Gem Rush's board (shared/GemRush), for whoever's been out: off the rails' right, turned to the track in.
+-- Its own frame: +v is its front. The week's gallery and its riders are written over SHEET (client/GemRush).
+Gate.RUSH = { u = 17.5, v = 17, yaw = -2.5 }
+Gate.SHEET = { w = 12.6, h = 6.9, y = 5.55, v = 0.36 }
+Gate.RUSH_SEAT = { u = -11.4, v = 2.6 } -- the cart by it, where a friend waits
+function Gate.rush(): Out
+	local out: Out = {}
+	local S = Gate.SHEET
+	for _, a in { -1, 1 } do
+		box(out, "RushFoot", "Block", a * 7.3, 0.5, 0, 2.2, 1.3, 2, "#7a7672", "Slate", { lod = "both", solid = true, ry = a * 0.12 })
+		box(out, "RushPost", "Block", a * 7.3, 7.45, 0, 1.1, 14.1, 1.1, Kit.WOOD, "Wood", { lod = "both", solid = true })
+		box(out, "RushBand", "Block", a * 7.3, 2.2, 0, 1.3, 0.5, 1.3, Kit.IRON, "Metal", { lod = "near" })
+		box(out, "RushBand", "Block", a * 7.3, 9.4, 0, 1.3, 0.5, 1.3, Kit.IRON, "Metal", { lod = "near" })
+		box(out, "RushBrace", "Block", a * 6.2, 12.3, 0, 0.6, 3, 0.6, Kit.WOOD2, "Wood", { lod = "near", rz = -a * 0.8 })
+		-- A lantern on an arm out from each post.
+		box(out, "RushArm", "Block", a * 8.7, 10.6, 0.1, 2.4, 0.4, 0.4, Kit.WOOD2, "Wood", { lod = "near" })
+		Kit.lantern(out, a * 9.5, 10.45, 0.1, true, { range = 20, brightness = 1.1, colour = Kit.FLAME }, 0.8)
+		-- Crystals at its feet.
+		Kit.crystals(out, a * 8.6, 0.2, 1.1, { a * 0.3, 1, 0.25 }, 3.4, if a > 0 then Kit.HUES.pink else Kit.HUES.violet, 60 + a, 5, nil, "#64615f")
+	end
+	-- The boards behind the writing, battened at the back.
+	for k = 0, 4 do
+		box(out, "RushPlank", "Block", 0, S.y - S.h / 2 + 0.72 + k * 1.44, 0, 13.5, 1.38, 0.5, if k % 2 == 0 then "#3b2a20" else "#352519", "WoodPlanks", { lod = "both", solid = true })
+	end
+	box(out, "RushBack", "Block", 0, S.y, -0.1, 13.4, 7, 0.34, "#2c1f17", "Wood", { lod = "both" })
+	for _, a in { -1, 0, 1 } do
+		box(out, "RushBatten", "Block", a * 4.8, S.y, -0.4, 0.8, 7.2, 0.35, Kit.WOOD2, "Wood", { lod = "near" })
+	end
+	box(out, "RushSill", "Block", 0, S.y - S.h / 2 - 0.35, 0.05, 13.5, 0.6, 1, Kit.WOOD3, "Wood", { lod = "near" })
+	-- The name, and a little roof over it all.
+	Kit.board(out, "GEM RUSH", 0, 10.85, 0.35, 10.6, 2.3, 0, "#4a2350", "#ffd35c")
+	for _, a in { -1, 1 } do
+		box(out, "RushRoof", "Block", 0, 14.1, a * 1.15, 18 + a * 0.1, 0.45, 2.9, if a > 0 then "#8a4b32" else "#7a412b", "WoodPlanks", { lod = "both", rx = a * 0.42 })
+	end
+	box(out, "RushRidge", "Block", 0, 14.75, 0, 18.4, 0.5, 0.6, Kit.WOOD2, "Wood", { lod = "near" })
+	-- A cart of loose gems on a bit of old rail beside it: the back seat.
+	local C = Gate.RUSH_SEAT
+	local cart: Out = {}
+	for _, p in Kit.cart("#7d4aa8") do
+		p.y += 0.62
+		table.insert(cart, p)
+	end
+	for _, a in { -1, 1 } do
+		box(cart, "RushRail", "Block", a * 2, 0.42, 0, 0.35, 0.4, 13, "#78909c", "Metal", { lod = "near" })
+	end
+	for k = -2, 2 do
+		box(cart, "RushSleeper", "Block", 0, 0.12, k * 2.8, 6, 0.4, 1.1, Kit.WOOD2, "Wood", { lod = "near", ry = hash(k + 5, 3) * 0.1 })
+	end
+	local heap = { Kit.HUES.pink, Kit.HUES.amber, Kit.HUES.green, Kit.HUES.blue, Kit.HUES.violet }
+	for k = 0, 4 do
+		Kit.crystals(cart, (hash(k, 21) - 0.5) * 2.6, 4.1, -2.6 + k * 0.42, { hash(k, 22) - 0.5, 1, hash(k, 23) - 0.5 }, 1.9 + hash(k, 24) * 0.7, heap[k + 1], 80 + k, 2, nil, nil)
+	end
+	Kit.place(out, cart, C.u, 0, C.v, 0.35)
+	return out
+end
+
 -- What stands there whatever's been done: the name over the mouth, Birdie's chalk mark, buffers at the
 -- end of the rails, and the air shaft.
 -- door: the way in's clear; opened: the air shaft too.
@@ -111,6 +167,8 @@ function Gate.pieces(door: boolean, opened: boolean): Out
 		for k = 0, 3 do
 			box(out, "ShaftBoard", "Block", S.u + (k % 2 - 0.5) * 0.6, y + 2.2 + k * 3, v - 1, 12.4, 1.6, 0.4, if k % 2 == 0 then "#8d6748" else "#a1764a", "WoodPlanks", { lod = "both", rz = (hash(k, 13) - 0.5) * 0.16 })
 		end
+	else
+		Kit.place(out, Gate.rush(), Gate.RUSH.u, 0, Gate.RUSH.v, Gate.RUSH.yaw)
 	end
 	return out
 end

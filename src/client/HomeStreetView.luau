@@ -182,7 +182,7 @@ end
 local function rooms(m: Model, e: any, layout: { any }, look: any)
 	local list = HomeRooms.flat({ f = e.f }, e.flat, true)
 	Homes.restyle(list, look)
-	HomeView.furnish(list, e.flat, layout)
+	HomeView.furnish(list, e.flat, layout, { f = e.f })
 	HomeView.draw(m, list, frameOf(e))
 	-- The door down to the street: E to go out.
 	local door = m:FindFirstChild("StreetDoor")

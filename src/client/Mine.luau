@@ -21,7 +21,7 @@ local player = Players.LocalPlayer
 local DARK = "#0b0806"
 local NEAR, FAR = 330, 400 -- studs from the camp its own things are up within, and gone past
 
-local Kit: any, Track: any, Rooms: any, Gate: any, Cart: any, Deep: any, Cards: any, Air: any = nil, nil, nil, nil, nil, nil, nil, nil
+local Kit: any, Track: any, Rooms: any, Gate: any, Cart: any, Deep: any, Cards: any, Air: any, Rush: any = nil, nil, nil, nil, nil, nil, nil, nil, nil
 local function load()
 	if not Kit then
 		Kit = require(Shared:WaitForChild("MineKit"))
@@ -33,6 +33,8 @@ local function load()
 		Air = require(script.Parent.MineAir)
 		Deep = require(script.Parent.MineDeep)
 		Deep.wire(Client)
+		Rush = require(script.Parent.GemRush)
+		Rush.wire(Client)
 	end
 end
 
@@ -118,6 +120,9 @@ function Client.drop()
 	end
 	if Air then
 		Air.stop()
+	end
+	if ride and Rush then
+		Rush.stop()
 	end
 	if model then
 		model:Destroy()
@@ -601,6 +606,10 @@ local function leave()
 	end
 	Client.ask("leave")
 	runAt = nil
+	if Rush.active() then
+		Client.toBoard()
+		return
+	end
 	Client.home()
 end
 Client.leave = leave
@@ -633,6 +642,17 @@ local function event(kind: string, arg: string?)
 		bats()
 	elseif kind == "crash" then
 		Client.crash(arg or "")
+	elseif kind == "page" and Rush.active() then
+		-- (A Gem Rush: straight back out for the rest.)
+		task.delay(0.35, function()
+			if ride == r and r.mode == "stop" then
+				Track.winch(r)
+				SandKit.play("mine-winch", 1, 0.3)
+			end
+		end)
+	elseif kind == "done" and Rush.active() then
+		-- (Its last track's gems go off next frame, and the answer's the whole run's: "gems".)
+		waiting = { what = "rush", at = os.clock(), tries = 1, fade = SandKit.flash(DARK, 0.4) }
 	elseif kind == "page" then
 		Client.ask("page", id)
 		SandKit.sfx("sparkle")
@@ -661,6 +681,9 @@ local function gallery(id: string, f: Frame?)
 	Client.into(id, function()
 		local r = Track.ride(Track.GALLERIES[id])
 		ride = r
+		if Rush.active() then
+			Rush.lay(r, place)
+		end
 		local s = Client.state()
 		for _, q in Mine.VEINS do
 			if q.gallery == id and s.veins[q.id] then
@@ -799,6 +822,10 @@ end
 -- Into the Lamp Room (from outside, or back from a ride).
 function Client.home(words: string?, f: Frame?)
 	load()
+	if Rush.active() then
+		Client.toBoard(words, f)
+		return
+	end
 	waiting, mate = nil, nil
 	if SandKit.moving then
 		SandKit.unflash(f)
@@ -828,6 +855,31 @@ function Client.home(words: string?, f: Frame?)
 			end
 		end,
 	})
+end
+-- Off on this week's Gem Rush, from its board.
+local function rush(week: number)
+	load()
+	waiting = nil
+	runAt = nil
+	Rush.begin(week, mate ~= nil)
+	gallery(Rush.gallery(), nil)
+end
+-- And back to the board after it.
+function Client.toBoard(words: string?, f: Frame?, after: (() -> ())?)
+	waiting, mate = nil, nil
+	local going = SandKit.move(Rush.stand(), { face = true, colour = DARK, words = words, ensure = function()
+		-- (Off the cart first, or it takes you back with it.)
+		Client.drop()
+		Rush.stop()
+	end, after = function()
+		SandKit.unflash(f)
+		if after then
+			after()
+		end
+	end })
+	if not going then
+		SandKit.unflash(f)
+	end
 end
 -- And back up, in front of the mouth.
 function Client.surface(words: string?)
@@ -950,6 +1002,9 @@ local function buildCamp()
 	local c: any = { model = m, open = s.door, out = s.out, boards = {}, stones = {}, cart = {}, up = 0, v = Mine.CART.from, n = 0, held = nil, rolling = false }
 	camp = c
 	SandKit.parts(Gate.pieces(s.door, s.out), CAMP, m)
+	if s.out then
+		Rush.camp(m, CAMP)
+	end
 	if s.door then
 		campSpot("InSpot", 0, 5, 58, "Go in", "Canary Deep", 13).Triggered:Connect(function()
 			if SandKit.afoot() then
@@ -1098,7 +1153,11 @@ local function stepRoom(dt: number)
 		end
 		lens.Brightness = if dark > 0.5 then 0 elseif dark > 0 then lampFull * (if math.random() < 0.5 then 0.2 else 1) else lampFull
 	end
-	if Track.GALLERIES[room or ""] then
+	if Rush.active() then
+		Rush.step(r)
+		Rush.shine(dt)
+		Client.pill(Rush.pill())
+	elseif Track.GALLERIES[room or ""] then
 		local g, page = gems(room :: string)
 		Client.pill({ name = Mine.ROOMS[room :: string].name, gems = g, hue = Cards.HUE[room :: string], page = page, right = Client.clock() })
 	end
@@ -1113,7 +1172,7 @@ local function answer(action: string, arg: string, result: string)
 			local was = mate ~= nil
 			mate = nil
 			if was and room and room ~= "lamp" then
-				Client.home("Your friend's ride is over. Set off yourself, or ride along again")
+				Client.home(if Rush.active() then "End of the ride! Take the front seat for a score of your own" else "Your friend's ride is over. Set off yourself, or ride along again")
 			end
 		else
 			load()
@@ -1121,12 +1180,38 @@ local function answer(action: string, arg: string, result: string)
 			if id then
 				Cards.close()
 				mate = { driver = id, net = nil, age = 0 }
+				if arg == "rush" then
+					rush(tonumber(string.match(result, "|(%d+)$")) or Rush.week())
+					return
+				end
 				Client.go(arg)
 				if arg == "deep" then
 					Deep.answer("deep", "", (string.gsub(result, "^go|%d+|", "")))
 				end
 			end
 		end
+	elseif action == "rush" then
+		local week = tonumber(string.match(result, "^go|(%d+)$"))
+		if week and not ride then
+			rush(week)
+		end
+	elseif action == "gems" then
+		load()
+		if not Rush.active() then
+			return
+		end
+		local fade = if waiting then waiting.fade else nil
+		local r = Rush.read(result)
+		Client.toBoard(if r then nil else "That ride couldn't be counted. Have another go", fade, function()
+			if r then
+				Cards.rushed(r, function()
+					Client.ask("rush")
+				end)
+				if r.beat and r.place == 1 then
+					SandKit.toast(`Top of the board! You're this week's {Rush.TITLE}`)
+				end
+			end
+		end)
 	elseif action == "push" then
 		SandKit.sfx("win") -- (the quest's own card says what's next)
 	elseif action == "bird" then
@@ -1248,7 +1333,10 @@ function Client.start()
 				if w and os.clock() - w.at > 2.5 then
 					w.at = os.clock()
 					w.tries += 1
-					if w.tries > 3 then
+					if w.what == "rush" and w.tries < 5 then
+						-- (Its answer's on the way.)
+						return
+					elseif w.tries > 3 then
 						waiting = nil
 						Client.home("The cart jammed. Try that ride again", w.fade)
 					else

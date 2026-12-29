@@ -6,7 +6,8 @@
 //   roughness  where it's worn smooth (shines) and where it's dusty (doesn't)
 //
 //   glow       how much light comes through (the raised threads more): Roblox has no subsurface scattering, so an emissive mask stands in for it.
-//              Uploaded but not used yet (Rojo 7.6.1 writes a variant's EmissiveMaskContent).
+//              Used by the surface's twin, src/materials/SurfSunCloth.model.json: the same maps and the
+//              mask, for the parts shared/SunCloth names (client/DayNight sets its strength).
 //
 // Writes build/surfaces/<name>-<map>.png and build/surfaces/list.json for tools/models/upload.mjs
 // ("surface:<name>-<map>-<hash>"), then src/materials/Surf*.model.json. default.project.json
@@ -65,7 +66,7 @@ function fbm(u, v, nx, ny, seed, octaves = 4, fade = 0.5) {
 // Roblox's own in Studio (2026-12-28 and 29) and taken out again: Roblox's looked as good or better.
 export const SURFACES = {
   Fabric: {
-    glow: true, studs: 2, depth: 1.6,
+    glow: 'SurfSunCloth', studs: 2, depth: 1.6,
     at(u, v) {
       const n = 56, a = Math.abs(Math.sin(u * n * Math.PI)), b = Math.abs(Math.sin(v * n * Math.PI)), over = (Math.floor(u * n) + Math.floor(v * n)) % 2
       const th = over ? a * (0.6 + 0.4 * b) : b * (0.6 + 0.4 * a), fold = fbm(u, v, 3, 3, 71, 3)
@@ -133,7 +134,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const [name, s] of Object.entries(SURFACES)) {
     const properties = { BaseMaterial: s.base ?? name, StudsPerTile: s.studs }
     if (ready) for (const [map, m] of Object.entries(drawn[name])) if (PROP[map]) properties[PROP[map]] = `rbxassetid://${m.image}`
-    writeFileSync(join(MATERIALS, `Surf${name}.model.json`), JSON.stringify({ className: 'MaterialVariant', properties, attributes: { Ready: ready } }, null, 2) + '\n')
+    const write = (file, more = {}) => writeFileSync(join(MATERIALS, `${file}.model.json`), JSON.stringify({ className: 'MaterialVariant', properties: { ...properties, ...more }, attributes: { Ready: ready } }, null, 2) + '\n')
+    write(`Surf${name}`)
+    // (Dark until client/DayNight says how much sun there is.)
+    if (s.glow) write(s.glow, ready && drawn[name].glow.image ? { EmissiveMaskContent: `rbxassetid://${drawn[name].glow.image}`, EmissiveStrength: 0 } : {})
   }
   // For Studio's command bar (a local copy, edit mode, never saved): looks up the image ids, prints
   // the JSON for tools/surfaces/images.json and puts the pictures on the variants to look at.

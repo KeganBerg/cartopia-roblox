@@ -728,7 +728,7 @@ local function rotunda(out: Out)
 		end
 	end
 	for _, q in { -1, 1 } do
-		slab(out, "Banner", q * 25 - 3.4, q * 25 + 3.4, 15, 30, 74.4, 74.7, if q < 0 then "#7a1f34" else TEAL, { m = "Fabric", tier = "inside" })
+		slab(out, "Banner", q * 25 - 3.4, q * 25 + 3.4, 15, 30, 74.4, 74.7, if q < 0 then "#7a1f34" else TEAL, { m = "Fabric", shade = true, tier = "inside" })
 		slab(out, "BannerRod", q * 25 - 4, q * 25 + 4, 29.8, 30.5, 74, 74.6, BRASS, { m = "Metal", tier = "inside" })
 		words(out, "17", q * 25, 23, 74.3, 0, -1, 6, 6, GOLD, { ts = "none" })
 	end

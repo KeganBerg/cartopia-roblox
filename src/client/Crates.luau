@@ -777,10 +777,17 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 	end
 	local ROW = 36
 	local extra = (#rowsOf - 1) * ROW
+	-- A gem crate with every prize won (shared/GemCrates): nothing left to buy. And one with every
+	-- car (or Legendary) won has no more to promise.
+	local gem = GemCrates.is(def.id)
+	local done = gem and GemCrates.left(def.id, GemCrates.ownedOf(s)) == 0
 	local left = crates.pityLeft(def, (s.cratePity or {})[def.id] or 0)
+	if gem and not GemCrates.promises(def.id, GemCrates.ownedOf(s)) then
+		left = nil
+	end
 	local open = state.odds
 	local listH = if open then 148 else 0
-	local h = 10 + 32 + extra + (if left then 28 else 0) + listH
+	local h = 10 + 32 + extra + (if left or done then 28 else 0) + listH
 	local box = glass(dock, { Name = "Odds", LayoutOrder = order, Size = UDim2.new(1, 0, 0, h) })
 	local x, rowN, i = 7, 0, 0
 	for r, rowList in rowsOf do
@@ -818,9 +825,6 @@ local function odds(dock: Instance, order: number, def: any, s: any, width: numb
 			x += it.w + gap
 		end
 	end
-	-- A gem crate with every prize won (shared/GemCrates): nothing left to buy.
-	local gem = GemCrates.is(def.id)
-	local done = gem and GemCrates.left(def.id, GemCrates.ownedOf(s)) == 0
 	if done then
 		Ui.text({ Text = "✔ All won!", TextSize = 17, Position = UDim2.fromOffset(0, 40 + extra), Size = UDim2.new(1, 0, 0, 26), ZIndex = 6, Parent = box })
 	elseif left then

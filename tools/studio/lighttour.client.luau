@@ -15,6 +15,12 @@
 --   LightSea   a material's name : Mango Key's sea sheets made of it, to compare the sun's glare on them
 --   LightSun   the island's lowest sun, in degrees (DayNight.ISLAND_SUN)
 --   LightAir   "<air hex> <mix 0-1> <haze added>" : Snowcrest's day air (DayNight.AIR.snow)
+--   LightCloth "<high> <low>" : how strongly sunlit cloth glows with the sun high and low (shared/SunCloth); "0 0" is off
+--   LightFind  "<part name> <n>" : looks at the nth nearest piece of that sunlit cloth ("any 1": of any), from its
+--              open side, and prints how many there are and of what
+-- Left alone for 25 s after Play it runs the cloth's own look by itself: places with awnings, tents and flags, at
+-- noon and sunset with the glow off, on and double, and at night. Each view holds still for 4 s after it prints
+-- CLOTHSHOT <name> (the label on screen says it too), and CLOTHDONE ends it.
 -- LIGHTLOG prints every 3 s: the sun's real direction against the one asked for, and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -95,6 +101,58 @@ workspace:GetAttributeChangedSignal("LightAir"):Connect(function()
 	local hex, mix, haze = string.match(tostring(workspace:GetAttribute("LightAir")), "(%S+)%s+(%S+)%s+(%S+)")
 	local S = require(Client.DayNight).AIR.snow
 	S.color, S.colorMix, S.haze = Color3.fromHex(hex), tonumber(mix), tonumber(haze)
+end)
+
+workspace:GetAttributeChangedSignal("LightCloth"):Connect(function()
+	local S = require(Shared:WaitForChild("SunCloth"))
+	local high, low = string.match(tostring(workspace:GetAttribute("LightCloth")), "(%S+)%s+(%S+)")
+	S.HIGH, S.LOW = tonumber(high), tonumber(low)
+	task.wait(0.5)
+	local v = game:GetService("MaterialService"):FindFirstChild(S.VARIANT)
+	print("LIGHT cloth", S.HIGH, S.LOW, "now", v and v.EmissiveStrength, v and v.EmissiveTint)
+end)
+workspace:GetAttributeChangedSignal("LightFind"):Connect(function()
+	local name, nth = string.match(tostring(workspace:GetAttribute("LightFind")), "(%S+)%s+(%d+)")
+	local from = workspace.CurrentCamera.CFrame.Position
+	local found, kinds = {}, {}
+	for _, p in workspace:GetDescendants() do
+		if p:IsA("BasePart") and p.MaterialVariant == "SurfSunCloth" and p.Transparency < 1 then
+			kinds[p.Name] = (kinds[p.Name] or 0) + 1
+			if name == "any" or p.Name == name then
+				table.insert(found, p)
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return (a.Position - from).Magnitude < (b.Position - from).Magnitude
+	end)
+	local list = {}
+	for k, n in kinds do
+		table.insert(list, k .. " " .. n)
+	end
+	print("LIGHT cloth found", #found, table.concat(list, ", "))
+	local p = found[tonumber(nth) or 1]
+	if not p then
+		return
+	end
+	-- (The most open of eight ways to stand and look at it.)
+	local best, look = -1, nil
+	local rules = RaycastParams.new()
+	rules.FilterDescendantsInstances = { p }
+	local far = math.clamp(p.Size.Magnitude * 1.4, 12, 40)
+	for k = 0, 7 do
+		local a = k * math.pi / 4
+		local way = Vector3.new(math.cos(a), -0.1, math.sin(a)).Unit
+		local hit = workspace:Raycast(p.Position, way * far, rules)
+		local open = if hit then hit.Distance else far
+		if open > best then
+			best, look = open, way
+		end
+	end
+	local at = p.Position + look * math.max(best - 1, 6)
+	local to = (p.Position - at).Unit
+	view = { at = at, yaw = math.atan2(-to.X, -to.Z), pitch = math.asin(to.Y) }
+	print("LIGHT looking at", p:GetFullName(), p.Position, p.Color:ToHex())
 end)
 
 local beam
@@ -189,3 +247,70 @@ RunService.RenderStepped:Connect(function()
 	frames, since = 0, os.clock()
 end)
 print("LIGHT tour ready")
+
+task.spawn(function()
+	local from = os.clock()
+	while not (player.Character and player.Character.PrimaryPart) and os.clock() - from < 60 do
+		task.wait(1)
+	end
+	task.wait(25)
+	if workspace:GetAttribute("LightShot") then
+		return
+	end
+	local S = require(Shared:WaitForChild("SunCloth"))
+	local high, low = S.HIGH, S.LOW
+	local function shoot(name)
+		for _, g in player.PlayerGui:GetChildren() do
+			if g:IsA("ScreenGui") and g ~= tag then
+				g.Enabled = false
+			end
+		end
+		words.Text = "TEST BUILD  " .. name
+		local v = game:GetService("MaterialService"):FindFirstChild(S.VARIANT)
+		print("CLOTHSHOT", name, "strength", v and v.EmissiveStrength)
+		task.wait(4)
+	end
+	for _, where in { "meridian", "chinatown", "mangokey", "sundown" } do
+		workspace:SetAttribute("LightShot", where .. " noon clear")
+		task.wait(12)
+		-- (The biggest piece about, seen from its most open side.)
+		local near, best, size = workspace.CurrentCamera.CFrame.Position, nil, 0
+		for _, p in workspace:GetDescendants() do
+			if p:IsA("BasePart") and p.MaterialVariant == S.VARIANT and p.Transparency < 1 and (p.Position - near).Magnitude < 260 then
+				local d = p.Size
+				local area = math.max(d.X * d.Y, d.Y * d.Z, d.X * d.Z)
+				if area > size and area < 400 then
+					best, size = p, area
+				end
+			end
+		end
+		if not best then
+			print("CLOTH none at", where)
+			continue
+		end
+		best.Name ..= "_look"
+		workspace:SetAttribute("LightFind", best.Name .. " 1")
+		task.wait(3)
+		for _, hour in { "noon", "sunset", "night" } do
+			workspace:SetAttribute("SeaPhase", HOURS[hour])
+			for name, k in if hour == "night" then { on = 1 } else { off = 0, on = 1, double = 2 } do
+				S.HIGH, S.LOW = high * k, low * k
+				task.wait(1.5)
+				shoot(`{where}-{hour}-{name}`)
+			end
+		end
+	end
+	S.HIGH, S.LOW = high, low
+	workspace:SetAttribute("SeaPhase", HOURS.sunset)
+	for i = 1, 6 do
+		S.LOW = if i % 2 == 0 then low else 0
+		task.wait(1)
+		local n, t = 0, os.clock()
+		while os.clock() - t < 4 do
+			RunService.RenderStepped:Wait()
+			n += 1
+		end
+		print(string.format("CLOTHRATE %s %.1f fps", if i % 2 == 0 then "on" else "off", n / (os.clock() - t)))
+	end
+	print("CLOTHDONE")
+end)

@@ -1,0 +1,15 @@
+{
+  "className": "MaterialVariant",
+  "properties": {
+    "BaseMaterial": "Fabric",
+    "StudsPerTile": 2,
+    "ColorMap": "rbxassetid://123037896888622",
+    "NormalMap": "rbxassetid://109348857830286",
+    "RoughnessMap": "rbxassetid://88978516698660",
+    "EmissiveMaskContent": "rbxassetid://74643233014666",
+    "EmissiveStrength": 0
+  },
+  "attributes": {
+    "Ready": true
+  }
+}
