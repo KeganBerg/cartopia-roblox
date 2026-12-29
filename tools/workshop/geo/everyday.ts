@@ -49,8 +49,9 @@ function surfboard(k: Kit, b: Body, y: number, len = 0.5) {
 // A white racing disc with a black number one, on both doors (on the roof with a body kit on).
 function roundel(k: Kit, b: Body, fit: Fit, z = (b.cf + b.cr) / 2 + 0.06) {
   if (fit.kit) {
+    if (!b.pane) return
     const zr = mid(b), y = roofAt(b, 0, zr) + 0.003
-    if (b.pane) { k.add('lamp', disc(0.062, 24), [0, y, zr], [-Math.PI / 2, 0, 0]); k.add('black', plane(0.014, 0.066), [0, y + 0.002, zr], [-Math.PI / 2, 0, 0]) }
+    { k.add('lamp', disc(0.062, 24), [0, y, zr], [-Math.PI / 2, 0, 0]); k.add('black', plane(0.014, 0.066), [0, y + 0.002, zr], [-Math.PI / 2, 0, 0]) }
     return
   }
   const y = b.low + (b.deck - b.low) * 0.52, r = Math.min(0.064, (b.deck - b.low) * 0.3)

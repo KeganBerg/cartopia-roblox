@@ -1249,7 +1249,7 @@ function Derby.build(parent: Instance): Model
 		for _, k in { -4.6, 4.6 } do
 			blocks[#blocks + 1] = cyl(park, "PylonWheel", 1.2, 3, cc * CFrame.new(k, -1.2, 3) * CFrame.Angles(0, math.pi / 2, 0), TYRE, { Material = M.Rubber })
 		end
-		RealCar.stand(detail, { model = "stallion", color = hexc("#2e7d32"), cf = cc * CFrame.new(0, -1.3, 0) * CFrame.Angles(0, math.pi / 2, 0), scale = 1.05, flat = 0.72, name = "PylonCar" }, blocks)
+		RealCar.stand(detail, { model = "stallion", color = hexc("#2e7d32"), cf = cc * CFrame.new(0, -2.1, 0) * CFrame.Angles(0, math.pi / 2, 0), scale = 1.05, flat = 0.72, name = "PylonCar" }, blocks)
 	end
 
 	-- ── PITSTOP DOGS food truck and its picnic tables (dressing) ───────────────────────────────

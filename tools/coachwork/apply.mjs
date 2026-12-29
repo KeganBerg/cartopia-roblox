@@ -89,6 +89,24 @@ export function apply(web) {
     ['      <Box p={[0, 0, 0]} s={[1.05, 0.2, 0.5]} c={c} />\n      <Box p={[0.04, 0.01, 0.252]} s={[0.56, 0.07, 0.01]} c="#37474f" />\n      <Box p={[-0.36, -0.02, 0.252]} s={[0.16, 0.1, 0.01]} c="#8d4a24" />\n      <Box p={[0.04, 0.01, -0.252]} s={[0.56, 0.07, 0.01]} c="#37474f" />\n',
       '      {Object.entries(crushed(c, 1.05, 0.21, 0.52, Math.round(p[1] * 60 + p[0] * 40))).map(([k, g]) => <mesh key={k} geometry={g} castShadow><meshStandardMaterial color={k} /></mesh>)}\n'],
   ])
+  // Lofted bodies run straight between their sections: the web's curve swung past them wherever two
+  // stood close together, which put waves in long roofs and window lines (Kegan, 2026-12-29).
+  on('loft.ts', [
+    ['    const pts = b.pts.map((p, j): Pt => [cr(a.pts[j][0], p[0], c.pts[j][0], d.pts[j][0], f), cr(a.pts[j][1], p[1], c.pts[j][1], d.pts[j][1], f), p[2]])\n',
+      '    const h = [Math.abs(b.z - a.z), Math.abs(c.z - b.z), Math.abs(d.z - c.z)]\n    const pts = b.pts.map((p, j): Pt => [even(a.pts[j][0], p[0], c.pts[j][0], d.pts[j][0], h, f), even(a.pts[j][1], p[1], c.pts[j][1], d.pts[j][1], h, f), p[2]])\n'],
+    ['// Catmull-Rom between key sections', `${MARK}: a curve that never goes past the sections it runs through.
+const even = (a: number, b: number, c: number, d: number, h: number[], t: number) => {
+  if (h[1] < 1e-6) return b + (c - b) * t
+  const s1 = (c - b) / h[1], s0 = h[0] < 1e-6 ? s1 : (b - a) / h[0], s2 = h[2] < 1e-6 ? s1 : (d - c) / h[2]
+  const lean = (p: number, q: number, hp: number, hq: number) => (p * q <= 0 ? 0 : (3 * (hp + hq)) / ((2 * hq + hp) / p + (hq + 2 * hp) / q))
+  const m0 = lean(s0, s1, h[0] || h[1], h[1]) * h[1], m1 = lean(s1, s2, h[1], h[2] || h[1]) * h[1]
+  const t2 = t * t, t3 = t2 * t
+  return b * (2 * t3 - 3 * t2 + 1) + m0 * (t3 - 2 * t2 + t) + c * (3 * t2 - 2 * t3) + m1 * (t3 - t2)
+}
+
+// Catmull-Rom between key sections`],
+    [/const cr = \(a: number[^\n]*\n[^\n]*\n/, ''],
+  ])
   // The garage's parts follow them.
   const mods = join(src, 'scene/CarMods.tsx')
   s = readFileSync(mods, 'utf8').replaceAll('withRoom(carFrame(body, model), all)', 'withRoom(seen(body, model), all)')

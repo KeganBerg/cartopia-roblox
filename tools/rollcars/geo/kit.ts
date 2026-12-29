@@ -223,6 +223,66 @@ export function canopy(k: Kit, h: ExoticHelpers, glass: Loft, o: { roof: [number
   }
 }
 
+// A cabin's back pillar in the body's paint: the side of the glass house between za and zb, belt to roof.
+export function quarter(k: Kit, glass: Loft, za: number, zb: number, part: Part = 'paint') {
+  const rows = Array.from({ length: 13 }, (_, i) => {
+    const z = za + ((zb - za) * i) / 12, p = glass.near(z).pts
+    return [0, 0.5, 1].map((t): V3 => [p[1][0] + (p[2][0] - p[1][0]) * t + 0.005, p[1][1] - 0.004 + (p[2][1] + 0.012 - p[1][1]) * t, z])
+  })
+  for (const sd of SIDES) {
+    const idx: number[] = []
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) {
+      const a = i * 3 + j, b = a + 3, c = b + 1, d = a + 1
+      idx.push(...(sd > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]))
+    }
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(rows.flat().flatMap((v) => [v[0] * sd, v[1], v[2]]), 3))
+    g.setAttribute('uv', new Float32BufferAttribute(new Array(rows.length * 6).fill(0), 2))
+    g.setIndex(idx)
+    g.computeVertexNormals()
+    k.add(part, g.toNonIndexed())
+  }
+}
+
+// A badge lying on a quarter() panel at (y, z), leaning in with it, `out` proud of the glass line.
+export function onQuarter(k: Kit, glass: Loft, part: Part, g: BufferGeometry, sd: number, z: number, y: number, out: number) {
+  const p = glass.near(z).pts, dx = p[2][0] - p[1][0], dy = p[2][1] - p[1][1]
+  g.rotateX(Math.atan2(dx, dy)).rotateY((sd * Math.PI) / 2).translate(sd * (p[1][0] + (dx * (y - p[1][1])) / dy + 0.005 + out), y, z)
+  k.add(part, g)
+}
+
+// How far out a body's side stands at height y.
+export function flankX(body: Loft, z: number, y: number) {
+  const p = body.near(z).pts
+  let x = 0
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [a, b] = [p[i], p[i + 1]]
+    if ((a[1] - y) * (b[1] - y) > 0 || a[1] === b[1]) continue
+    x = Math.max(x, a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]))
+  }
+  return x
+}
+
+// A plate laid on a body's side, following its curve, `out` proud of it.
+export function sidePlate(k: Kit, body: Loft, part: Part, sd: number, z0: number, z1: number, y0: number, y1: number, out: number) {
+  const nz = 10, ny = 4, pos: number[] = [], idx: number[] = []
+  for (let i = 0; i <= nz; i++) for (let j = 0; j <= ny; j++) {
+    const z = z0 + ((z1 - z0) * i) / nz, y = y0 + ((y1 - y0) * j) / ny
+    const edge = i === 0 || i === nz || j === 0 || j === ny
+    pos.push(sd * (flankX(body, z, y) + (edge ? -0.002 : out)), y, z)
+  }
+  for (let i = 0; i < nz; i++) for (let j = 0; j < ny; j++) {
+    const a = i * (ny + 1) + j, b = a + ny + 1, c = b + 1, d = a + 1
+    idx.push(...(sd > 0 === z1 < z0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]))
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  k.add(part, g.toNonIndexed())
+}
+
 // The black well behind a tyre stands just clear of the widest point of the side round it.
 export function wellX(S: Surface, zz: number, R: number) {
   let x = 0
