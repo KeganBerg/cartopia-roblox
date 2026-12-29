@@ -1623,7 +1623,10 @@ function putIds() {
 // Only for the publish and the checks (CI): it leaves out build/meshes.json, which previews need.
 const MADE = join(ROOT, 'build/made')
 const SHAPES = join(ROOT, 'src/shared/CarShape.luau')
-const KEPT = [[OUT_DIR, 'Models'], [LEVELS_DIR, 'Levels'], [GLB_DIR, 'meshes'], [TEX_DIR, 'textures'], [SHAPES, 'CarShape.luau']]
+// (Of Models only what write() makes: the folder holds hand-written code too, and an older copy of
+// that put back took a merged change out of the game, 2026-12-29.)
+const WRITTEN = ['Catalog', 'Meshes', 'Scenery', 'RaceScenery'].map((n) => `${n}.luau`)
+const KEPT = [...WRITTEN.map((f) => [join(OUT_DIR, f), `Models/${f}`]), [LEVELS_DIR, 'Levels'], [GLB_DIR, 'meshes'], [TEX_DIR, 'textures'], [SHAPES, 'CarShape.luau']]
 function madeKey(web) {
   const h = createHash('sha256').update(setKey(web, exportEnv()))
   const add = (f) => h.update(relative(ROOT, f)).update('\0').update(readFileSync(f)).update('\0')
