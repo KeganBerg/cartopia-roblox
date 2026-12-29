@@ -4,7 +4,8 @@
 --   CrGo    "street gold ..." : opens those and prints how evenly the frames come ("all" for each)
 --   CrShow  "gold 0.2" : opens one and stops it 0.2 seconds after its prize lands (after the burst
 --           it can be below 0); "ten 0.2" stops a ×10 run's first; "results" is the ×10 results;
---           "" takes it down
+--           "idle-gold" is a crate waiting with its prizes behind it, "away-gold 0.9" a won car
+--           0.9 seconds after Done; "" takes it down
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -61,7 +62,7 @@ local function down()
 	end
 	table.clear(hidden)
 end
-local function open(name)
+local function open(name, still)
 	Crates = Crates or require(Client.Crates)
 	CrateScene = CrateScene or require(Client.CrateScene)
 	Ui = Ui or require(Client.Ui)
@@ -104,6 +105,9 @@ local function open(name)
 	Crates.debugPick(c[1])
 	Crates.draw(page, { gui = root, close = function() end, open = function() end, toast = function() end })
 	task.wait(2)
+	if still then
+		return
+	end
 	Crates.debugOpen(if c[3] then 10 else 1)
 end
 
@@ -111,7 +115,13 @@ local function measure(name)
 	open(name)
 	local dts, t = {}, 0
 	local worst, worstAt = 0, 0
-	while t < (if name == "ten" then 14 else 5) do
+	local gone = false
+	while t < (if name == "ten" then 14 else 8) do
+		-- (Done five seconds in: a won car drives off and the next crate drops.)
+		if t > 5 and name ~= "ten" and not gone then
+			gone = true
+			Crates.debugDone()
+		end
 		local dt = RunService.RenderStepped:Wait()
 		t += dt
 		table.insert(dts, dt)
@@ -130,6 +140,25 @@ local function measure(name)
 end
 
 local function show(name, stopAt)
+	local kind, case = string.match(name, "^(%a+)-(%a+)$")
+	if kind == "idle" then
+		open(case, true)
+		print("CRATELOOK idle", case, CrateScene.debugShown())
+		return
+	elseif kind == "away" then
+		open(case)
+		task.wait(5.5)
+		Crates.debugDone()
+		local _, from = CrateScene.times()
+		local now = from
+		while now - from < stopAt do
+			RunService.RenderStepped:Wait()
+			_, now = CrateScene.times()
+		end
+		workspace:SetAttribute("CrRate", 0)
+		print(string.format("CRATELOOK %s stopped %.3f s after Done", name, now - from))
+		return
+	end
 	open(name)
 	if name == "results" then
 		task.wait(1)

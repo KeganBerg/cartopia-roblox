@@ -22,6 +22,7 @@ local crates = require(Game.crates) :: any
 local Thumb = require(script.Parent.Thumb)
 local Kit = require(script.Parent.CrateKit)
 local CrateModel = require(script.Parent.CrateModel)
+local CrateShow = require(script.Parent.CrateShow)
 local TownCamera = require(script.Parent.TownCamera)
 local DayNight = require(script.Parent.DayNight)
 local Sfx = require(script.Parent.Sounds.Sfx)
@@ -857,6 +858,10 @@ type Stage = {
 
 local depot: Folder? = nil
 local stage: Stage? = nil
+-- A won car on its way out: the stage it was won on, how it's going (client/CrateShow) and since when.
+local leaving: { s: Stage, car: CrateShow.Leaving, at: number, cam: CFrame, turn: number }? = nil
+-- The cars on show behind the crate, and what they were picked for.
+local shown: { key: string, show: CrateShow.Shown }? = nil
 local active = false
 local clock = 0
 -- The camera's resting place (fitted to the screen), and what it looked at.
@@ -947,6 +952,14 @@ function CrateScene.wide(): boolean
 	return w >= 900 and w > h * 1.25
 end
 
+local function endLeaving()
+	local l = leaving
+	if l then
+		leaving = nil
+		l.s.folder:Destroy()
+	end
+end
+
 local function clearStage()
 	local s = stage
 	if s then
@@ -958,6 +971,9 @@ end
 -- One crate on the lift, from dropping in to its prize: made fresh for every crate.
 function CrateScene.run(def: any, pace: Pace?)
 	clearStage()
+	if pace == "show" then
+		endLeaving()
+	end
 	if not depot then
 		return
 	end
@@ -1026,7 +1042,7 @@ function CrateScene.run(def: any, pace: Pace?)
 		crate = crate,
 		glow = glow,
 		st = {
-			born = -1, openAt = -1, charged = false, revealed = false, landed = false, skip = false,
+			born = if leaving then math.max(clock, leaving.at + Motion.AWAY_CLEAR) else -1, openAt = -1, charged = false, revealed = false, landed = false, skip = false,
 			vary = { lag = { 0, 0, 0, 0 }, side = 1 },
 		},
 		prize = nil,
@@ -1139,6 +1155,76 @@ function CrateScene.update(phase: Phase, drop: any?, look: CarLook?, onReveal: (
 		dressPrize(s)
 	end
 	s.onReveal = onReveal
+end
+
+-- A car you've won and are done with drives away, before the next crate (CrateScene.run) drops in.
+function CrateScene.sendOff()
+	local s = stage
+	local drop = s and s.drop
+	local m = s and s.prize
+	if not s or not m or not drop or Settings.reduced() or not (drop.kind == "car" or (drop.kind == "piece" and drop.uid)) then
+		return
+	end
+	if s.prizeAlongX or not s.st.landed or not s.st.turn then
+		return
+	end
+	endLeaving()
+	-- (Finish any rocking first: it's measured standing level on its wheels.)
+	local turn = s.st.turn
+	m:PivotTo(CFrame.new(ORIGIN + P(0, PLATE_Y, 0)) * CFrame.Angles(0, turn, 0) * CFrame.new(0, s.prizeFoot, 0))
+	s.beam.Enabled = false
+	s.flash.Brightness = 0
+	local function floor(t: number, r: number): number
+		local plate = PLATE_Y + (LIFT + 0.02 - PLATE_Y) * Motion.away(t, turn).sink
+		-- (Off the lift's edge over a tyre's length, not a step.)
+		local k = math.clamp((r - 1.42) / 0.34, 0, 1)
+		return plate * (1 - k * k * (3 - 2 * k))
+	end
+	leaving = { s = s, car = CrateShow.leave(m, (s.look :: CarLook).model, turn, s.prizeFoot, floor, s.dust, s.folder), at = clock, cam = workspace.CurrentCamera.CFrame, turn = turn }
+	stage = nil
+	Sfx.play("arcade-rev", { length = 1.7, volume = 0.45 })
+end
+
+-- One frame of a won car leaving: the sides and lid go down through the floor, the turntable sinks
+-- back into the lift, and the car's away. (The camera is back at rest as the next crate lands.)
+local function stepLeaving(dt: number)
+	local l = leaving
+	if not l then
+		return
+	end
+	local s, t = l.s, clock - l.at
+	local a = Motion.away(t, l.turn)
+	s.crate.root.visible = s.crate.root.visible and t < 0.5
+	local down = math.min(1, t / 0.45)
+	place(s.crate.root, CFrame.new(ORIGIN + P(0, -1.6 * down * down, 0)))
+	s.plate.visible = t < Motion.AWAY_CLEAR + 0.3
+	place(s.plate, CFrame.new(ORIGIN + P(0, PLATE_Y + (LIFT - 0.03 - PLATE_Y) * a.sink, 0)) * CFrame.Angles(0, if a.gone > 0 then Motion.away(0.59, l.turn).heading else a.heading, 0))
+	local dim = math.max(0, 1 - t / 1.2)
+	s.key.Brightness = math.min(s.key.Brightness, dim)
+	s.rim.Brightness = math.min(s.rim.Brightness, dim)
+	for _, sh in s.showers do
+		if s.burstAt then
+			sh.step(clock - s.burstAt, math.min(dt, 1 / 30))
+		end
+	end
+	if l.car.step(t) then
+		endLeaving()
+	end
+end
+
+-- The best cars the picked crate holds, on show behind it (best first).
+function CrateScene.showPrizes(cars: { CrateShow.Car })
+	local key = tostring(CrateScene.wide())
+	for _, c in cars do
+		key ..= `,{c.model}/{c.skin or ""}`
+	end
+	if not depot or (shown and shown.key == key) then
+		return
+	end
+	if shown then
+		shown.show.folder:Destroy()
+	end
+	shown = { key = key, show = CrateShow.prizes(depot, cars, CrateScene.wide(), clock, Settings.reduced()) }
 end
 
 -- How far up the prize stands once it's shown: 1 clears a name and buttons under it.
@@ -1303,11 +1389,15 @@ end
 local function tick(dt: number)
 	local s = stage
 	local cam = workspace.CurrentCamera
+	clock += dt
+	if shown then
+		shown.show.step(clock, dt, s ~= nil and s.phase ~= "idle" and not CrateScene.wide())
+	end
+	stepLeaving(dt)
 	if not s then
 		cam.CFrame = base
 		return
 	end
-	clock += dt
 	lifted += (liftTo - lifted) * (1 - math.exp(-7 * dt))
 	local now = clock
 	local st = s.st
@@ -1379,7 +1469,7 @@ local function tick(dt: number)
 	local want = if s.phase == "idle" or not drop then s.def.look.glow else CrateScene.TIER_GLOW[if after >= 0 then tier else Motion.tease(t, Pc.hops, tier)]
 	paintGlow(s, if after >= 0 then hex(want) else s.paint:Lerp(hex(want), 1 - math.exp(-14 * dt)))
 
-	s.crate.root.visible = not show
+	s.crate.root.visible = not show and now >= st.born
 	if after < 0 then
 		poseShut(s, now, dt, t, charge, Pc.hops, Pc.drop)
 	else
@@ -1408,6 +1498,7 @@ local function tick(dt: number)
 	local own = coins and s.prize == nil
 	-- A car goes on turning slowly on the plate; a heap of coins stops facing the camera.
 	local turn = if own then (1 - L.turned) * math.pi * 2 else -1 + math.max(0, after - Pc.rise) * 0.28 - (1 - L.turned) * 2.6
+	st.turn = turn
 	s.plate.visible = up > 0
 	s.plate.scale = Vector3.one * (0.5 + 0.5 * up)
 	place(s.plate, CFrame.new(ORIGIN + P(0, LIFT + 0.12 + (PLATE_Y - LIFT - 0.12) * up, 0)) * CFrame.Angles(0, turn, 0))
@@ -1484,7 +1575,14 @@ local function tick(dt: number)
 		end
 		cam.CFrame = CrateScene.shoot(pos, aim, raw.raise * lifted * h)
 	else
-		cam.CFrame = base
+		local l = leaving
+		if l then
+			-- (Back from the prize to the crate's view as the car goes.)
+			local x = math.clamp((now - l.at) / 1.25, 0, 1)
+			cam.CFrame = l.cam:Lerp(base, x * x * (3 - 2 * x))
+		else
+			cam.CFrame = base
+		end
 		s.key.Brightness = 0
 		s.rim.Brightness = 0
 	end
@@ -1581,6 +1679,11 @@ function CrateScene.leave()
 	active = false
 	RunService:UnbindFromRenderStep("CrateDepot")
 	clearStage()
+	endLeaving()
+	if shown then
+		shown.show.folder:Destroy()
+		shown = nil
+	end
 	if depot then
 		depot.Parent = nil
 	end
@@ -1622,6 +1725,11 @@ end
 
 -- Moves the scene on by `dt` seconds (the previews step it by hand).
 CrateScene.step = tick
+
+-- What stands behind the crate (tools/emulate/depot, SHOWN=1).
+function CrateScene.debugShown(): string
+	return if shown then shown.key else ""
+end
 
 function CrateScene.active(): boolean
 	return active

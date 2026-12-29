@@ -139,6 +139,52 @@ function CrateMotion.tease(t: number, hops: { number }, tier: number): number
 	return math.min(level, tier)
 end
 
+-- A car on show set down on its plinth `t` seconds after it lets go: how far over its place it still
+-- is (metres), and whether it has come to rest.
+function CrateMotion.setDown(t: number): (number, boolean)
+	local len = 0.42
+	if t < len then
+		local x = math.max(0, t) / len
+		return 2.6 * (1 - x * x), false
+	end
+	local d = t - len
+	return hop(d, 0.07, 0.24) + hop(d - 0.24, 0.018, 0.13), d > 0.4
+end
+
+-- A won car driving away, `t` seconds after it's sent off from the lift facing `from` (radians, 0
+-- towards the camera). The turntable sinks and swings it round to face the way out on the left; its
+-- lamps come on, it squats on its back wheels and pulls away, bending further left. Where it is and
+-- how far it has gone in metres; `spin` is how much further its wheels have turned than it has gone.
+export type Away = { x: number, z: number, heading: number, gone: number, spin: number, steer: number, squat: number, sink: number, lamps: boolean }
+CrateMotion.AWAY_TURN = 0.6
+-- When the next crate may start to drop: the car's tail is off the lift before it lands.
+CrateMotion.AWAY_CLEAR = 1.3
+-- How far it goes before it's out of any screen's picture.
+CrateMotion.AWAY_OUT = 11
+local OUT_FROM, OUT_BEND, OUT_PULL = -0.95, -0.075, 7.5
+function CrateMotion.away(t: number, from: number): Away
+	local x = math.clamp(t / CrateMotion.AWAY_TURN, 0, 1)
+	local k = x * x * (3 - 2 * x)
+	local turn = (OUT_FROM - from + math.pi) % (2 * math.pi) - math.pi
+	local d = math.max(0, t - CrateMotion.AWAY_TURN + 0.05)
+	-- (It eases on to the throttle, so it never starts with a jerk.)
+	local ease = math.min(1, d / 0.25)
+	local gone = OUT_PULL / 2 * d * d * (0.35 + 0.65 * ease)
+	-- An arc: the heading bends by OUT_BEND a metre.
+	local h0, h1 = OUT_FROM, OUT_FROM + OUT_BEND * gone
+	return {
+		x = (math.cos(h0) - math.cos(h1)) / OUT_BEND,
+		z = (math.sin(h1) - math.sin(h0)) / OUT_BEND,
+		heading = if gone > 0 then h1 else from + turn * k,
+		gone = gone,
+		spin = 0.5 * (1 - math.exp(-6 * d)),
+		steer = -0.12 * math.min(1, d / 0.3),
+		squat = 0.05 * math.min(1, d / 0.18) * math.exp(-2.2 * math.max(0, d - 0.18)),
+		sink = k,
+		lamps = t >= CrateMotion.AWAY_TURN * 0.6,
+	}
+end
+
 -- The camera's knock at a burst or a landing: a quick shudder that dies away.
 function CrateMotion.jar(t: number, amount: number): number
 	return if t > 0 and t < 1 then amount * math.exp(-8 * t) * math.sin(36 * t) else 0
