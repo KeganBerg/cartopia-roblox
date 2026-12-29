@@ -857,28 +857,19 @@ function CardDrive.at(m: Film, t: number): (number, number, number)
 	return i, j, x - (i - 1)
 end
 
--- The moments of a film to draw once before it rolls: each shot's start and middle, and the first
--- time the car slides and is off the ground (its smoke, its trail).
+-- The frames of a film to draw once before it rolls: each shot's first, and one every quarter second
+-- (fewer of a long film), so all it comes to see, and the smoke and marks of its slides, has been
+-- drawn by then.
 function CardDrive.looks(film: Film): { number }
 	local out: { number } = {}
-	local slid, flew = false, false
-	local first = 1
+	local every = math.max(15, #film.view // 48)
+	local since = 0
 	for i in film.view do
-		local f = film.car[i]
-		local last = film.shot[i + 1] ~= film.shot[i]
-		if last then
-			table.insert(out, first)
-			table.insert(out, (first + i) // 2)
-			first = i + 1
-		end
-		if not slid and not f.air and f.slip > 9 then
-			slid = true
+		if i == 1 or since >= every or film.shot[i] ~= film.shot[i - 1] then
 			table.insert(out, i)
+			since = 0
 		end
-		if not flew and f.air then
-			flew = true
-			table.insert(out, i)
-		end
+		since += 1
 	end
 	return out
 end
