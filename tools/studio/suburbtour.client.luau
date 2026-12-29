@@ -1,5 +1,6 @@
 --!nocheck
--- Suburbs Studio check. workspace attribute "SbGo" (client): street, gate, yard, back, front, corner, park, row. "SbMeasure"=true: fps at 3 spots.
+-- Suburbs Studio check. workspace attribute "SbGo" (client): street, gate, yard, back, front, corner, park, row. "SbMeasure"=true: fps at 3 spots,
+-- with and without the suburbs' polish in turn.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
 local Players = game:GetService("Players")
@@ -10,7 +11,7 @@ local function at(u, v, h) local x, z = Metro.toWorld(u, v) return Vector3.new(x
 local VIEW = {
 	street = { at(1000, 9235, 8), at(1085, 9226, 3) },
 	gate = { at(740, 9262, 10), at(775, 9225, 2) },
-	yard = { at(1215, 9172, 14), at(1170, 9190, 1) },
+	yard = { at(1085, 9150, 14), at(1130, 9176, 1) },
 	back = { at(1100, 9168, 9), at(1160, 9143, 3) },
 	front = { at(260, 9232, 8), at(180, 9230, 2) },
 	corner = { at(3440, 9240, 14), at(3560, 9290, 1) },
@@ -33,26 +34,64 @@ RunService:BindToRenderStep("SbTour", 5000, function()
 	cam.CFrame = CFrame.lookAt(v[1], v[2])
 	cam.Focus = CFrame.new(v[2])
 end)
+-- What the suburbs' polish put in: the streets' parts (Metro's folder) and the yards and paint
+-- (client/Farmland's models over the suburbs' ground).
+local Edge = require(Shared:WaitForChild("MetroEdge"))
+local function added(): { Instance }
+	local out = {}
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("BasePart") and string.sub(d.Name, 1, 6) == "Suburb" then
+			table.insert(out, d)
+		elseif d:IsA("Model") and (d.Name == "Near" or d.Name == "Fine" or d.Name == "Mid") then
+			local p = d:FindFirstChildWhichIsA("BasePart", true)
+			if p then
+				local u, v = Metro.toCity(p.Position.X, p.Position.Z)
+				local B = Edge.BOX
+				local far = math.max(B.u0 - u, u - B.u1, B.v0 - v, v - B.v1)
+				if far > 60 and far < 245 then
+					table.insert(out, d)
+				end
+			end
+		end
+	end
+	return out
+end
+local UIS = game:GetService("UserInputService")
+local front = true
+UIS.WindowFocused:Connect(function()
+	front = true
+end)
+UIS.WindowFocusReleased:Connect(function()
+	front = false
+end)
+local function read(name: string, which: string)
+	task.wait(1)
+	local times, t0 = {}, os.clock()
+	local was = front
+	while os.clock() - t0 < 5 do
+		table.insert(times, RunService.RenderStepped:Wait())
+	end
+	table.sort(times)
+	print(string.format("SBMEASURE %s %s fps=%.1f slowest1pc=%dms front=%s", name, which, #times / (os.clock() - t0), times[math.ceil(#times * 0.99)] * 1000, tostring(was and front)))
+end
+-- With and without what was added, in turn, seconds apart at one spot.
 local function measure()
-	for _, name in { "street", "gate", "corner" } do
+	for _, name in { "corner", "street", "gate" } do
 		workspace:SetAttribute("SbGo", name)
 		task.wait(12)
-		local n, worst, last, t0 = 0, 0, os.clock(), os.clock()
-		local c = RunService.RenderStepped:Connect(function()
-			local t = os.clock()
-			worst = math.max(worst, t - last)
-			last = t
-			n += 1
-		end)
-		task.wait(8)
-		c:Disconnect()
-		local fps = n / (os.clock() - t0)
-		local parts = 0
-		for _, d in workspace:GetDescendants() do
-			if d:IsA("BasePart") then parts += 1 end
+		for turn = 1, 2 do
+			read(name, `with {turn}`)
+			local list, home, parts = added(), {}, 0
+			for i, d in list do
+				home[i] = d.Parent
+				parts += if d:IsA("BasePart") then 1 else #d:GetDescendants()
+				d.Parent = nil
+			end
+			read(name, `without {turn} ({parts} fewer)`)
+			for i, d in list do
+				d.Parent = home[i]
+			end
 		end
-		local S = game:GetService("Stats")
-		print(string.format("SBMEASURE %s fps=%.1f worstMs=%d cpuMs=%s gpuMs=%s memMb=%d parts=%d detail=%s", name, fps, worst * 1000, tostring(S.RenderCPUFrameTime), tostring(S.RenderGPUFrameTime), S:GetTotalMemoryUsageMb(), parts, tostring(workspace:GetAttribute("DetailTest"))))
 	end
 	print("SBMEASURE done")
 end

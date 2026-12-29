@@ -20,7 +20,9 @@ head = "function FlashWarning.start(ctx: any)\n"
 if s.count(head) != 1:
     sys.exit("suburbbuild: FlashWarning has changed")
 f.write_text(s.replace(head, head + "\tif true then\n\t\treturn\n\tend\n"), encoding="utf-8", newline="\n")
-shutil.copy(here / "suburbtour.client.luau", root / "tools/studio/suburbtour.client.luau")
+mine, copy = here / "suburbtour.client.luau", root / "tools/studio/suburbtour.client.luau"
+if mine != copy:
+    shutil.copy(mine, copy)
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaSuburbCheck"
