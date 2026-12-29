@@ -10,6 +10,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local merge = require(Game.merge) :: any
 local Town = require(script.Parent.Parent.Town)
+local BubbleRow = require(script.Parent.Parent.BubbleRow)
 local Ui = require(script.Parent.Parent.Ui)
 local TapPop = require(script.Parent.Parent.TapPop)
 local Placement = require(script.Parent.Parent.Placement)
@@ -35,14 +36,17 @@ local function make(model: Model, parent: Instance, open: () -> ()): Badge
 		ResetOnSpawn = false,
 		Parent = parent,
 	})
-	-- .badge-arcade: a purple-to-pink pill with a white border and a little tail.
+	-- .badge-arcade: a white pill with the dark outline and a little tail, as every bubble over the
+	-- town (Kegan, 2026-12-29; the web's is purple).
 	local face = Ui.new("TextButton", { Name = "Joystick", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(40, 32), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = gui }, {
 		Ui.corner(16),
-		Ui.stroke(3, Ui.WHITE),
-		Ui.new("UIGradient", { Rotation = 70, Color = Ui.seq("#7e57c2", "#ec407a") }),
+		Ui.stroke(3),
 	})
-	Ui.text({ Text = "🕹️", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = face })
-	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 36), Size = UDim2.fromOffset(9, 9), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 1, Parent = gui })
+	BubbleRow.new(face, { h = 32, size = 14, icon = 20 }).set("🕹️")
+	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 36), Size = UDim2.fromOffset(9, 9), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 1, Parent = gui }, {
+		Ui.corner(2),
+		Ui.stroke(3),
+	})
 	face.Activated:Connect(open)
 	TapPop.wrap(gui, { face })
 	return { gui = gui, face = face :: any }

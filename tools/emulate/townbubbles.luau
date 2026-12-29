@@ -1,7 +1,7 @@
 --!nocheck
 -- Every bubble the town view draws over buildings and cars, in one picture: the business ones
 -- (client/Jobs: fuel, night, clearing, timer, coin, tick), Rusty's three (client/RescueBadge), the
--- four visitors' (client/VisitorCar), the broken-down cars' (client/Popups/FlatBadge) and the helping
+-- four visitors' (client/VisitorCar), the arcade's (client/Popups/ArcadeBadge), the broken-down cars' (client/Popups/FlatBadge) and the helping
 -- hand over a business in a friend's town (client/Popups/Visit). Fails if
 -- any isn't plain white (Kegan, 2026-12-29: "make them all white backgrounds").
 --
@@ -192,13 +192,20 @@ for _, g in root:GetChildren() do
 	g:Destroy() -- (the visit's own banner and stars: only bubbles in this picture)
 end
 
+-- The arcade's joystick.
+stand("arcade")
+store.useGame.setState({ buildings = { { uid = "arcade", def = "arcade", x = 0, z = 0, rot = 0, level = 1 } } })
+coroutine.resume(coroutine.create(function()
+	emu.require(client.Popups.ArcadeBadge).start(ctx)
+end))
+
 -- Every bubble's face and tail: plain white, no gradient.
 local count, bad = 0, 0
 for _, g in playerGui:GetDescendants() do
 	if g:IsA("BillboardGui") then
 		count += 1
 		for _, d in g:GetDescendants() do
-			if d:IsA("GuiObject") and (d.Name == "Face" and not d:IsA("TextLabel") or d.Name == "Tail") then
+			if d:IsA("GuiObject") and ((d.Name == "Face" or d.Name == "Joystick") and not d:IsA("TextLabel") or d.Name == "Tail") then
 				local grad = d:FindFirstChildOfClass("UIGradient")
 				local plain = grad == nil
 				if grad then
@@ -229,6 +236,6 @@ end
 fs.writeFile("build/townbubbles.json", serde.encode("json", { parts = parts, camera = { from = { 0, 230, 290 }, at = { 0, 0, 0 }, fov = 40 } }))
 fs.writeFile("build/townbubbles-gui.json", serde.encode("json", { nodes = Gui.dump(screen, W, H), bubbles = {} }))
 print(`{count} bubbles, {bad} not white`)
-if bad > 0 or count < 16 then
+if bad > 0 or count < 17 then
 	process.exit(1)
 end

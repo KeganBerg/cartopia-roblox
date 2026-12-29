@@ -14,6 +14,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
+local BubbleRow = require(script.Parent.BubbleRow)
 local Ui = require(script.Parent.Ui)
 local TapPop = require(script.Parent.TapPop)
 local Placement = require(script.Parent.Placement)
@@ -27,7 +28,7 @@ type Badge = {
 	gui: BillboardGui,
 	shadow: Frame,
 	face: Frame,
-	label: TextLabel,
+	row: BubbleRow.Row,
 }
 local badges: { [string]: Badge } = {}
 
@@ -94,20 +95,19 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		Ui.corner(2),
 		Ui.stroke(2.5),
 	})
-	local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = face })
+	local row = BubbleRow.new(face, { h = H, size = 14 })
 	-- What the tutorial's pulse looks for (client/Popups/Tutorial).
 	face:SetAttribute("Tut", "rescue")
 	;(face :: TextButton).Activated:Connect(function()
 		Remote.act("tapBuilding", uid)
 	end)
 	TapPop.wrap(gui, { face :: any })
-	return { gui = gui, shadow = shadow, face = face, label = label }
+	return { gui = gui, shadow = shadow, face = face, row = row }
 end
 
 local function setText(b: Badge, text: string)
-	Ui.setText(b.label, text)
 	-- The pill hugs its text.
-	local w = math.max(56, math.ceil(Ui.textWidth(text, 14)) + 22)
+	local w = b.row.set(text)
 	if b.shadow.Size.X.Offset ~= w then
 		b.shadow.Size = UDim2.fromOffset(w, H)
 	end
