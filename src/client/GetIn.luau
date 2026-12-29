@@ -261,6 +261,10 @@ local function park(uid: string, at: CFrame, copy: Model, color: string?)
 	end
 	copy.Name = uid
 	copy:PivotTo(at)
+	-- (Along the hill it's on, as it was driven.)
+	pcall(function()
+		copy:PivotTo(CarDrive.lie(copy, at))
+	end)
 	-- Driven into, it's shoved and stays where it stops, as the city's parked cars (client/Crashes).
 	copy:SetAttribute("Parked", true)
 	copy:SetAttribute("ParkedUid", uid)
@@ -396,7 +400,7 @@ function GetIn.enter(uid: string, model: Model)
 		else
 			model:PivotTo(HIDDEN)
 		end
-	end)
+	end, model)
 	local ok, good = pcall(function()
 		return rem:InvokeServer("enter", { uid = uid, model = model:GetAttribute("Model"), color = color, cf = cf })
 	end)
@@ -526,6 +530,9 @@ function GetIn.exit()
 		-- (Standing still, the door's on its way before you're out.)
 		local root = rootPart()
 		if copy and root and root.AssemblyLinearVelocity.Magnitude < 4 then
+			pcall(function()
+				copy:PivotTo(CarDrive.lie(copy, copy:GetPivot()))
+			end)
 			local show = ready(copy)
 			local shown = false
 			local function appear()

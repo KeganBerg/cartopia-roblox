@@ -41,10 +41,10 @@ Emu.task.spawn = function(fn, ...)
 	return co
 end
 
--- The ground: a hand's breadth under where the car thinks it stands.
-local LOW = -0.15
+-- The ground: a hand's breadth under where the car thinks it stands, on a hillside.
+local LOW, ACROSS, ALONG = -0.15, 0.09, 0.06
 pcall(roblox.implementMethod, "Workspace", "Raycast", function(_, from, way)
-	return if way.X == 0 and way.Z == 0 then { Position = Vector3.new(from.X, LOW, from.Z), Normal = Vector3.yAxis } else nil
+	return if way.X == 0 and way.Z == 0 then { Position = Vector3.new(from.X, LOW + from.X * ACROSS + from.Z * ALONG, from.Z), Normal = Vector3.new(-ACROSS, 1, -ALONG).Unit } else nil
 end)
 pcall(roblox.implementMethod, "Workspace", "BulkMoveTo", function(_, parts, cfs)
 	for i, p in parts do
@@ -324,13 +324,10 @@ for _, id in ids do
 			if string.find(phase, " in") and player:GetAttribute("Driving") and driver then
 				local someone = game.Workspace:FindFirstChild("GettingIn")
 				local copy = CarDrive.drawn()
-				-- (Its wheels stand on the ground from the first, not after a moment.)
+				-- (Its wheels stand where the parked car's did, from the first.)
 				local w = copy and copy:FindFirstChild(tostring(WHEELS[id][1]))
-				if w then
-					wheel = wheel or w.CFrame.Position.Y
-					rose = math.max(rose, math.abs(w.CFrame.Position.Y - wheel))
-				else
-					wheel = nil
+				if w and wheel then
+					rose = math.max(rose, (w.CFrame.Position - wheel).Magnitude)
 				end
 				if copy then
 					copies[copy:GetDebugId()] = true
@@ -399,11 +396,15 @@ for _, id in ids do
 			stand(CFrame.new(6, 3, 0))
 			beside = parked
 			run(1, "standing by it")
+			wheel = parked:FindFirstChild(tostring(WHEELS[id][1])).CFrame.Position
+			local under = LOW + parked:GetPivot().Position.X * ACROSS + parked:GetPivot().Position.Z * ALONG
+			assert(math.abs(parked:GetPivot().Position.Y - under) < 0.03 and parked:GetPivot().UpVector:Dot(Vector3.new(-ACROSS, 1, -ALONG).Unit) > 0.9995, `{how}: parked, it doesn't lie along the hill`)
 			run(4, `getting back in {turn}`, function()
 				beside = nil
 				GetIn.enter("own", parked)
 			end)
 			assert(CarDrive.drawn(), `{how}: the car isn't being driven again`)
+			wheel = nil
 			assert(#game.Workspace.ParkedCar:GetChildren() == 0, `{how}: the old car's still standing`)
 		end
 		-- (A driver who's there before the car is drawn is in it from the first.)
@@ -411,7 +412,7 @@ for _, id in ids do
 			fault(`nobody in or by the car, {empty} frames`)
 		end
 		if rose > 0.12 then
-			fault(string.format("wheels moved %.2f studs after it was shown", rose))
+			fault(string.format("wheels moved %.2f studs from the parked car's", rose))
 		end
 		local n = 0
 		for _ in copies do

@@ -120,6 +120,29 @@ function Suspension.new(wheels: { Wheel }?): State
 	}
 end
 
+-- Stands it on the ground its wheels have now (s.high), as if it always had.
+function Suspension.rest(s: State)
+	local n, mx, mz, mean = #s.wheels, 0, 0, 0
+	for i, w in s.wheels do
+		mx += w.x / n
+		mz += w.z / n
+		mean += s.high[i] / n
+	end
+	local xx, zz, xh, zh = 0, 0, 0, 0
+	for i, w in s.wheels do
+		local x, z, h = w.x - mx, w.z - mz, s.high[i] - mean
+		xx += x * x
+		zz += z * z
+		xh += x * h
+		zh += z * h
+	end
+	local across = if xx > 0.5 and not s.bike then xh / xx else 0
+	local along = if zz > 0.5 then zh / zz else 0
+	s.pitch = math.clamp(math.atan(-along), -Suspension.STEEP, Suspension.STEEP)
+	s.roll = math.clamp(math.atan(across), -Suspension.STEEP, Suspension.STEEP)
+	s.y = mean - across * mx - along * mz
+end
+
 -- A knock (a crash, a bump): how hard, in studs a second, along the car and across it.
 function Suspension.jolt(s: State, ahead: number, side: number)
 	s.pv += math.clamp(ahead * 0.014, -0.6, 0.6)

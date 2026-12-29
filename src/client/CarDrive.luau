@@ -159,6 +159,7 @@ local UNSEEN = 0.985
 -- The car just got in, still standing where it was (client/GetIn): the only one to be seen till the driver's own
 -- copy is drawn, when it goes (`over`) in the same frame.
 local over: (() -> ())? = nil
+local instead: Model? = nil -- and the car itself
 local begun = 0 -- when this drive began
 local boarded = false -- the car has rocked as they sat down in it
 -- When the driver's pieces last came, if they came after the car's own (server/Driver seats them once their look
@@ -287,12 +288,14 @@ function CarDrive.show(copy: Model, on: boolean)
 	end
 end
 
-function CarDrive.over(gone: () -> ()): () -> ()
+-- (`model`: the car that stands there till then.)
+function CarDrive.over(gone: () -> (), model: Model?): () -> ()
+	instead = model
 	local function go()
 		if over ~= go then
 			return
 		end
-		over = nil
+		over, instead = nil, nil
 		gone()
 		-- (No copy of the real one was to be had: it's shown itself.)
 		local character = player.Character
@@ -356,12 +359,42 @@ end
 -- The ground under each wheel (below), and a car's springs come to rest on it before it's first seen: they start out
 -- on the flat, and it stood too high over its wheels for a moment.
 local feel: (at: CFrame, wheels: { Suspension.Wheel }) -> { number? }
-local function settle(made: Body, root: BasePart)
-	local at = root.CFrame * CFrame.new(made.pivot)
-	local ground = if at.UpVector.Y > 0.99 then feel(at, made.sway.wheels) else nil
-	for _ = 1, 90 do
-		Suspension.step(made.sway, 1 / 60, { ahead = 0, side = 0, y = at.Y, speed = 0 }, ground)
+-- (`shown`: the car it's taking over from, as it stands: it starts out lying just as that does.)
+local function settle(sway: Suspension.State, at: CFrame, shown: CFrame?)
+	local ground: { number? }? = nil
+	if shown and shown.UpVector.Y > 0.7 then
+		local own = {}
+		for i, w in sway.wheels do
+			local p, up = at * Vector3.new(w.x, 0, w.z), shown.UpVector
+			own[i] = shown.Y - ((p.X - shown.X) * up.X + (p.Z - shown.Z) * up.Z) / up.Y - at.Y
+		end
+		ground = own
+	elseif at.UpVector.Y > 0.99 then
+		ground = feel(at, sway.wheels)
 	end
+	-- (On it already, or a wheel over a dip would hang there.)
+	for i in sway.wheels do
+		sway.high[i] = (ground and ground[i]) or 0
+	end
+	Suspension.rest(sway)
+	for _ = 1, 90 do
+		Suspension.step(sway, 1 / 60, { ahead = 0, side = 0, y = at.Y, speed = 0 }, ground)
+	end
+end
+
+-- How a car left standing at `cf` (upright, its nose along +Z) lies on the ground there, as it would with
+-- somebody at the wheel. (Parked bolt upright on a hillside, it tipped over as they got in: Studio, 2026-12-29.)
+function CarDrive.lie(model: Model, cf: CFrame): CFrame
+	local rig = Wheels.rig(model, model:GetAttribute("Model") :: string?)
+	if not rig or cf.UpVector.Y < 0.99 then
+		return cf
+	end
+	local sway = Suspension.new(Wheels.spots(rig))
+	local was = groundRay.FilterDescendantsInstances
+	groundRay.FilterDescendantsInstances = { player.Character :: any, model, if body then body.copy else model }
+	settle(sway, cf * FLIP)
+	groundRay.FilterDescendantsInstances = was
+	return cf * FLIP * Suspension.ground(sway) * FLIP
 end
 
 -- Got in by the door: the driver comes in through it once they're here, and it's shut after them.
@@ -410,7 +443,7 @@ local function install(made: Body)
 	takeSeat(made)
 	local root = select(3, parts())
 	if first and root and not carried then
-		settle(made, root)
+		settle(made.sway, root.CFrame * CFrame.new(made.pivot), if over and instead and instead.Parent then instead:GetPivot() else nil)
 	end
 	if not boarded and math.abs(state.speed) < 3 then
 		boarded = true
