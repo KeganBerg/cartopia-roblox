@@ -5,6 +5,7 @@
 local files = {
 	"./suspension", "./doorswing", "./driverpose", "./peoplemoves",
 	"./baked",
+	"./nature", "./wildair", "./plantlean",
 	"./racemusic",
 	"./suburbs",
 	"./pictureids",

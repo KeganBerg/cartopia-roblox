@@ -17,6 +17,10 @@ local roblox: any = (getfenv(1) :: any).game
 local Animals: any = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Animals"))
 	else (require :: any)("./Animals")
+-- (Its rocks and shrubs: shared/Nature.)
+local Nature: any = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Nature"))
+	else (require :: any)("./Nature")
 
 export type Piece = {
 	n: string, -- name
@@ -1354,33 +1358,16 @@ FarmProps.CELL = 400
 
 export type Animal = { kind: string, x: number, y: number, z: number, r: number, speed: number, phase: number }
 
--- A shrub at (u, v), its foot y (the ground's lowest point under it, so no side floats over a slope):
--- three leafy lumps of greens, or in winter a dark evergreen with a cap of snow on top (one white
--- ball on the snow read as a stray snowball). Land: shared/Landscape, to bed it on its slope.
+-- Boulders' greys (frosted in winter, as the countryside's rock: server/Landscape).
+local ROCK = { [true] = { "#a4a9ad", "#969ca0", "#b0b4b7" }, [false] = { "#8a8580", "#9b958c", "#a39d94" } }
+
+-- A leafy shrub at (u, v), its foot y (the ground's lowest point under it, so no side floats over a
+-- slope), in winter a dark evergreen with snow on its crown (shared/Nature). Land: shared/Landscape, to bed it on its slope.
 local function shrub(out: { Piece }, Land: any, u: number, y: number, v: number, size: number, salt: number, winter: boolean, lod: string)
 	for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		y = math.min(y, Land.sample(u + o[1] * size * 0.5, v + o[2] * size * 0.5).h)
 	end
-	local turn = hash(salt, 21) * math.pi * 2
-	local greens = if winter then { "#4d6a45", "#56744c", "#45603f" } else { "#4a7f2e", "#5b8f37", "#3f7228" }
-	-- The main lump, and two smaller ones leaning out of it either side.
-	table.insert(out, { n = "Bush", s = "Egg", u = u, y = y + size * 0.32, v = v, w = size, h = size * 0.78, d = size * 0.9, ry = turn, c = greens[1], m = "Grass", lod = lod })
-	for k = 0, 1 do
-		local a = turn + (k - 0.5) * 2.4
-		local r = size * 0.32
-		local sz = size * (0.6 + 0.12 * hash(salt, 22 + k))
-		table.insert(out, { n = "Bush", s = "Egg", u = u + math.cos(a) * r, y = y + sz * 0.3, v = v - math.sin(a) * r, w = sz, h = sz * 0.8, d = sz, ry = a, c = greens[2 + k], m = "Grass", lod = lod })
-	end
-	if winter then
-		-- Snow lying on its top, a little smaller than the lump and flattened, and a dab on each
-		-- side lump.
-		for k = 0, 1 do
-			local a = turn + (k - 0.5) * 2.4
-			local sz = size * (0.6 + 0.12 * hash(salt, 22 + k))
-			table.insert(out, { n = "BushSnow", s = "Egg", u = u + math.cos(a) * size * 0.36, y = y + sz * 0.62, v = v - math.sin(a) * size * 0.36, w = sz * 0.62, h = sz * 0.26, d = sz * 0.58, ry = a, c = SNOW, m = "Snow", lod = lod })
-		end
-		table.insert(out, { n = "BushSnow", s = "Egg", u = u, y = y + size * 0.62, v = v, w = size * 0.76, h = size * 0.32, d = size * 0.68, ry = turn, c = SNOW, m = "Snow", lod = lod })
-	end
+	Nature.shrub(out, "Bush", u, y, v, size * 1.15, salt, winter, lod)
 end
 
 -- Telephone poles along the Farm Loop's inner side (away from most farms), one every POLE_EVERY
@@ -1511,25 +1498,14 @@ function FarmProps.cell(Land: any, ix: number, iz: number, season: string?): ({ 
 		for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 			y = math.min(y, Land.sample(x + o[1] * size * 0.7, z + o[2] * size * 0.7).h)
 		end
-		-- A craggy boulder: two near-cubes tipped well over (35 to 50 degrees two ways) and half
-		-- sunk, so edges and corners break the top and no flat box face shows; a third, smaller one
-		-- at their foot. (Upright slabs read as dropped paving.)
-		local grey = if hash(salt, 1) < 0.5 then "#8a8580" else "#9b958c"
-		local other = if grey == "#8a8580" then "#9b958c" else "#8a8580"
-		local turn = hash(salt, 2) * math.pi
-		local rz1 = 0.6 + 0.25 * hash(salt, 3)
-		local rx1 = 0.45 + 0.3 * hash(salt, 7)
-		table.insert(out, { n = "Rock", s = "Block", u = x, y = y + size * 0.12, v = z, w = size, h = size * 0.85, d = size * 0.9, ry = turn, rz = rz1, rx = rx1, c = grey, m = "Slate", lod = "both", solid = true })
-		local sa = turn + 2.1
-		local ou, ov = math.cos(sa) * size * 0.45, -math.sin(sa) * size * 0.45
-		table.insert(out, { n = "Rock", s = "Block", u = x + ou, y = y + size * 0.02, v = z + ov, w = size * 0.75, h = size * 0.7, d = size * 0.7, ry = turn + 0.9, rz = -0.55, rx = 0.7, c = other, m = "Slate", lod = "both", solid = true })
-		local fa = turn - 1.7
-		table.insert(out, { n = "Rock", s = "Block", u = x + math.cos(fa) * size * 0.72, y = y - size * 0.05, v = z - math.sin(fa) * size * 0.72, w = size * 0.42, h = size * 0.4, d = size * 0.42, ry = fa, rz = 0.7, rx = 0.5, c = grey, m = "Slate", lod = "both", solid = true })
-		if winter then
-			-- Snow lying over its top (a bare grey rock on the white land looked out of place): a
-			-- low mound the rock's upper corners poke through.
-			table.insert(out, { n = "Snowcap", s = "Egg", u = x, y = y + size * 0.5, v = z, w = size * 0.95, h = size * 0.32, d = size * 0.9, ry = turn, c = SNOW, m = "Snow", lod = "both" })
-		end
+		Nature.rock(out, x, y, z, size * 1.4, salt, {
+			n = "Rock",
+			stone = ROCK[winter][1 + math.floor(hash(salt, 1) * 3)],
+			cap = if winter then SNOW else Nature.MOSS,
+			capM = if winter then "Snow" else "Grass",
+			lod = "both",
+			solid = true,
+		})
 	end
 	local function wildTree(x: number, z: number, size: number, salt: number)
 		local y = wild(x, z, size * 0.6, 0.55)

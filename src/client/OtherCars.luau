@@ -27,6 +27,7 @@ local Wheels = require(Models:WaitForChild("Wheels"))
 local Suspension = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Suspension"))
 local DriftFx = require(script.Parent:WaitForChild("DriftFx")) :: any
 local DustFx = require(script.Parent:WaitForChild("DustFx")) :: any
+local SnowTracks = require(script.Parent:WaitForChild("SnowTracks")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 
 local OtherCars = {}
@@ -208,6 +209,7 @@ local function forget(player: Player)
 	end
 	DriftFx.drop(tostring(player.UserId))
 	DustFx.drop(tostring(player.UserId))
+	SnowTracks.drop(tostring(player.UserId))
 end
 
 local function flat(v: Vector3): Vector3
@@ -345,6 +347,7 @@ local function step(dt: number)
 			DriftFx.other(key, root, 0)
 		end
 		DustFx.other(key, root.CFrame, speed, d)
+		SnowTracks.car(key, car.rig, root.CFrame, d)
 	end
 	for player in cars do
 		if player.Parent ~= Players then

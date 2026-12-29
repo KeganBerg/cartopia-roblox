@@ -86,6 +86,7 @@ local TownTrees = require(script.Parent.TownTrees)
 local InsidePeople = require(script.Parent.InsidePeople)
 local Knocks = require(script.Parent.Knocks)
 local AnimalMeshes = require(script.Parent.AnimalMeshes)
+local PlantSway = require(script.Parent.PlantSway)
 
 local Farmland = {}
 
@@ -539,6 +540,9 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			if p.spin then
 				-- Turn about the hub: the blade's own frame, spun about its v axis.
 				table.insert(f.blades, { part = part, base = f.frame * CFrame.new(p.u, p.y, p.v), spin = p.spin, rz = p.rz or 0, off = CFrame.new(p.su or 0, p.sy or 0, 0) } :: any)
+			end
+			if p.sway and lod ~= "mid" then
+				PlantSway.add(m, part, p.sway, f.frame) -- (it leans off whoever comes through)
 			end
 			part.Parent = m
 			if p.proud then
@@ -1167,7 +1171,7 @@ function Farmland.start()
 		end
 		local GC = GroundCover.CELL
 		local covers, updateCovers = nearCells(GC, COVER, COVER_LOW, COVER_OUT, function(ix: number, iz: number)
-			return GroundCover.cell(ix, iz, Catalog.SEASON)
+			return GroundCover.cell(ix, iz, Catalog.SEASON, lowGraphics())
 		end)
 		local function onIsland(eye: Vector3): boolean
 			return Island.inBox(eye.X, eye.Z, 150) and eye.Y < Island.sample(eye.X, eye.Z).h + 220
