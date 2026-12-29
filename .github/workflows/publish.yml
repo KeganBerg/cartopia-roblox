@@ -226,7 +226,16 @@ jobs:
               # (And the lists of sounds and pictures merged while this ran. Never stops the publish.)
               node tools/publish/relist.mjs "$OURS~1" HEAD~1 || echo "::warning::The sound and picture lists weren't made again (tools/publish/relist.mjs)"
               git diff --cached --quiet || git commit -q --amend --no-edit
-              git push && exit 0
+              if git push; then
+                # What goes live is what this run began with, converted, uploaded and tested: not
+                # whatever was merged since. That code's own pictures, sounds and shapes were never
+                # made here, so it went live without them (2026-12-28: the new main screen's icons,
+                # then the Lucky Roll's stage). Nothing merged is lost: it's on main, its own push
+                # has a run waiting behind this one, and the watchdog starts one if it hasn't
+                # ("published" then lacks main's newest commit).
+                git checkout -q -f --detach "$OURS"
+                exit 0
+              fi
             fi
             sleep $((i * 5))
           done
@@ -279,7 +288,12 @@ jobs:
           # Roblox's answer goes in an annotation, so it shows on the run page without opening logs.
           if [ "$code" != 200 ]; then echo "::error title=Roblox refused the publish::HTTP $code $(head -c 500 response.txt)"; exit 1; fi
           echo "::notice title=Published to Roblox::attempt $attempt: $(cat response.txt)"
-          git tag -f published && git push -qf origin published
+          # (The commit that was built. Where main moved on meanwhile it isn't on main itself, but it
+          # holds everything main had when the run began: "is my merge live" is still
+          # `git merge-base --is-ancestor <merge> published`.)
+          # (If GitHub won't take that commit, the one it began from: the watchdog then runs again.)
+          git tag -f published
+          git push -qf origin published || { git tag -f published HEAD~1 && git push -qf origin published; }
 
       # One server holds at most as many players as the world has plots (20, server/World).
       - name: Keep the server size at 20 players

@@ -1,7 +1,8 @@
 # Makes sure every commit on main reaches the live game.
 #
-# publish.yml tags the commit it put live as "published". This checks that main's newest commit is
-# in that tag, and if it isn't (a publish that gave up on Roblox's "server is busy", one that was
+# publish.yml tags the commit it put live as "published" (main as it was when that run began, plus
+# what the run made: a merge during a run waits for the next one). This checks that main's newest
+# commit is in that tag, and if it isn't (a publish that gave up on Roblox's "server is busy", one that was
 # cancelled or superseded, or one that never started), it starts publish.yml again on main.
 #
 # It runs right after every publish run ends, and every 15 minutes as a back-up. (GitHub skips
