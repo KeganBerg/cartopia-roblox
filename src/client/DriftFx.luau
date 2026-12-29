@@ -50,10 +50,12 @@ local MARK_TAIL = 4 -- and this many narrow away again at its end
 -- This player's own marks and everyone else's are laid from two separate sets of pieces, so friends drifting
 -- nearby never use up yours. (Your car lays about 50 pieces a second: `max` lasts just longer than `life` and
 -- `fade` together, so the oldest piece has melted away before it is picked up again, instead of the mark being
--- cut off square. The others' are longer pieces that go sooner: four cars at once must cost no frames.)
-type Pool = { list: { Mark }, next: number, max: number, step: number, life: number, fade: number }
-local OWN: Pool = { list = {}, next = 1, max = 260, step = MARK_STEP, life = 2.8, fade = 2 }
-local OTHERS: Pool = { list = {}, next = 1, max = 240, step = 4.4, life = 1.3, fade = 1.1 }
+-- cut off square. The others' are longer pieces that go sooner: four cars at once must cost no frames.
+-- And they thin away to nothing instead of turning see-through: Roblox draws see-through pieces on top of the
+-- smoke still hanging over them, so a piece jumped darker the moment it began to fade. Studio, 2026-12-29.)
+type Pool = { list: { Mark }, next: number, max: number, step: number, life: number, fade: number, thin: boolean }
+local OWN: Pool = { list = {}, next = 1, max = 260, step = MARK_STEP, life = 2.8, fade = 2, thin = false }
+local OTHERS: Pool = { list = {}, next = 1, max = 240, step = 4.4, life = 1.3, fade = 1.1, thin = true }
 local FADE_STEPS = 16 -- a fading piece is redrawn this many times, not every frame
 local MARK_DARK = Color3.fromHex("#151618")
 local MARK_LIGHT = Color3.fromHex("#2b2d30")
@@ -70,7 +72,7 @@ local SQUEAL_EVERY = 1.1
 local NEAR_CLEAR = 110 -- another player's drift this close to our camera gets the see-through smoke
 
 local folder: Folder? = nil
-type Mark = { part: Part, born: number, join: boolean, shown: number }
+type Mark = { part: Part, born: number, join: boolean, shown: number, width: number }
 -- Per car ("me" for this player's, a user id for another player's), per back wheel.
 type Line = { at: Vector3, n: number, tail: { Mark }, way: Vector3? } -- where a mark has got to, its pieces, the last few
 local last: { [string]: Line? } = {}
@@ -395,7 +397,7 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 		p.CanTouch = false
 		p.CastShadow = false
 		p.Parent = getFolder()
-		m = { part = p, born = 0, join = false, shown = 0 }
+		m = { part = p, born = 0, join = false, shown = 0, width = width }
 		pool.list[pool.next] = m :: Mark
 	end
 	local mark = m :: Mark
@@ -414,6 +416,7 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 	mark.part.Material = if ice then Enum.Material.SmoothPlastic else Enum.Material.Asphalt
 	mark.part.Transparency = 0
 	mark.shown = 0
+	mark.width = width
 	mark.born = os.clock()
 	mark.join = true
 	pool.next = pool.next % pool.max + 1
@@ -427,7 +430,9 @@ local function finish(k: string)
 	if line then
 		for i, m in line.tail do
 			local size = m.part.Size
-			m.part.Size = Vector3.new(size.X * (1 - i / (#line.tail + 1)), size.Y, size.Z)
+			local f = 1 - i / (#line.tail + 1)
+			m.width *= f
+			m.part.Size = Vector3.new(size.X * f, size.Y, size.Z)
 		end
 	end
 end
@@ -681,7 +686,7 @@ local function fade(pool: Pool, now: number)
 		local age = now - m.born
 		if age > pool.life and m.shown < FADE_STEPS then
 			-- (See-through pieces show a dark line wherever two overlap: they only touch from here on.)
-			if m.join then
+			if m.join and not pool.thin then
 				m.join = false
 				local size = m.part.Size
 				m.part.Size = Vector3.new(size.X, size.Y, size.Z - JOIN)
@@ -691,7 +696,14 @@ local function fade(pool: Pool, now: number)
 				m.shown = n
 				-- Eased out, so it melts away rather than stepping.
 				local t = n / FADE_STEPS
-				m.part.Transparency = t * t * (3 - 2 * t)
+				if not pool.thin then
+					m.part.Transparency = t * t * (3 - 2 * t)
+				elseif n < FADE_STEPS then
+					local size = m.part.Size
+					m.part.Size = Vector3.new(m.width * (1 - t), size.Y, size.Z)
+				else
+					m.part.Transparency = 1
+				end
 			end
 		end
 	end
