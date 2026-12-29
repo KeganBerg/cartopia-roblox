@@ -356,25 +356,18 @@ function Client.camp(model: Model, camp: CFrame)
 	end)
 	task.spawn(function()
 		local was = ""
-		local bare: Instance? = nil
+		local bare: Model? = nil
 		-- (Their own titles would hang in front of the writing while they stand and read it.)
-		local function titles(head: Instance?, far: number)
-			for _, g in if head then head:GetChildren() else {} do
-				if g:IsA("BillboardGui") and (table.find(HeadTitles.ORDER, g.Name) or g.Name == HeadTitles.TOP) then
-					g.MaxDistance = far
-				end
-			end
-		end
 		while part.Parent do
-			local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
-			local reading = head ~= nil and (head.Position - part.Position).Magnitude < 24
-			if bare and (not reading or bare ~= head) then
-				titles(bare, HeadTitles.MAX_DISTANCE)
+			local character = player.Character
+			local reading = character ~= nil and (character:GetPivot().Position - part.Position).Magnitude < 24
+			if bare and (not reading or bare ~= character) then
+				bare:SetAttribute(HeadTitles.ASIDE, nil)
 				bare = nil
 			end
-			if reading then
-				bare = head
-				titles(head, 0.1)
+			if reading and character and not bare then
+				bare = character
+				character:SetAttribute(HeadTitles.ASIDE, true)
 			end
 			local now = workspace:GetServerTimeNow()
 			local value = ReplicatedStorage:FindFirstChild("GemRushBoard") :: StringValue?
@@ -393,7 +386,9 @@ function Client.camp(model: Model, camp: CFrame)
 			seat.ActionText = if player:GetAttribute("MineSeat") == true then "Get out" else "Ride along"
 			task.wait(1)
 		end
-		titles(bare, HeadTitles.MAX_DISTANCE)
+		if bare then
+			bare:SetAttribute(HeadTitles.ASIDE, nil)
+		end
 	end)
 end
 -- The board's card: what there is to win, and the way in.

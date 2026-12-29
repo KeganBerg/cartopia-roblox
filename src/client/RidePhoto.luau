@@ -21,15 +21,17 @@ RidePhoto.SEAT = { up = 0.31, back = 0.19 }
 
 -- Sitting down with both arms up: how each joint turns (an R15 body's, then a blocky R6 one's).
 local POSE: { [string]: CFrame } = {
-	RightShoulder = CFrame.Angles(math.rad(158), 0, math.rad(40)),
-	LeftShoulder = CFrame.Angles(math.rad(166), 0, math.rad(-44)),
+	-- (Round to the camera from the waist, arms wide: from the side one arm hid the face.)
+	Waist = CFrame.Angles(0, math.rad(-46), 0),
+	RightShoulder = CFrame.Angles(math.rad(172), 0, math.rad(38)),
+	LeftShoulder = CFrame.Angles(math.rad(172), 0, math.rad(-38)),
 	RightElbow = CFrame.Angles(math.rad(14), 0, 0),
-	LeftElbow = CFrame.Angles(math.rad(22), 0, 0),
+	LeftElbow = CFrame.Angles(math.rad(6), 0, 0),
 	RightHip = CFrame.Angles(math.rad(52), 0, math.rad(58)),
 	LeftHip = CFrame.Angles(math.rad(52), 0, math.rad(-58)),
 	RightKnee = CFrame.Angles(math.rad(-58), 0, 0),
 	LeftKnee = CFrame.Angles(math.rad(-74), 0, 0),
-	Neck = CFrame.Angles(math.rad(8), math.rad(-42), 0),
+	Neck = CFrame.Angles(math.rad(8), math.rad(-10), 0),
 	["Right Shoulder"] = CFrame.Angles(0, 0, math.rad(158)),
 	["Left Shoulder"] = CFrame.Angles(0, 0, math.rad(-166)),
 	["Right Hip"] = CFrame.Angles(0, 0, math.rad(82)),
@@ -103,6 +105,22 @@ local function rider(player: Player?): Model?
 			end
 		end
 		k += 1
+	end
+	-- (Hats and hair however they're fixed on: by the attachment they share with the body.)
+	for _, worn in copy:GetChildren() do
+		local handle = if worn:IsA("Accessory") then worn:FindFirstChildWhichIsA("BasePart") else nil
+		if handle and not table.find(set, handle) then
+			for _, mine in handle:GetChildren() do
+				local spot = if mine:IsA("Attachment") then mine else nil
+				for _, body in if spot then set else {} do
+					local theirs = body:FindFirstChild((spot :: Attachment).Name)
+					if theirs and theirs:IsA("Attachment") and body.Parent == copy then
+						handle.CFrame = body.CFrame * theirs.CFrame * (spot :: Attachment).CFrame:Inverse()
+						break
+					end
+				end
+			end
+		end
 	end
 	first.Transparency = 1
 	copy.Name = "Rider"
@@ -194,7 +212,11 @@ local function canary(m: Instance, at: CFrame)
 	block(m, "BirdBeak", at * CFrame.new(0, 0.38, -0.76), Vector3.new(0.14, 0.14, 0.26), "#f0862c")
 	block(m, "BirdTail", at * CFrame.new(0, 0.05, 0.6) * CFrame.Angles(0.35, 0, 0), Vector3.new(0.34, 0.1, 0.7), "#e8ad25")
 	for _, e in { -1, 1 } do
-		block(m, "BirdWing", at * CFrame.new(e * 0.72, 0.42, 0.08) * CFrame.Angles(0, 0, e * 0.75), Vector3.new(1.05, 0.1, 0.55), "#f3b92c")
+		-- (Three feathers to a wing, each longer than the one behind it.)
+		for k = 0, 2 do
+			local l = 1.15 - k * 0.26
+			block(m, "BirdWing", at * CFrame.new(e * 0.28, 0.12, -0.08 + k * 0.2) * CFrame.Angles(0, -e * k * 0.24, e * (0.8 - k * 0.1)) * CFrame.new(e * l / 2, 0, 0), Vector3.new(l, 0.09, 0.24), if k == 1 then "#e8ad25" else "#f3b92c")
+		end
 		block(m, "BirdEye", at * CFrame.new(e * 0.22, 0.5, -0.62), Vector3.new(0.12, 0.12, 0.12), "#2a1d12", nil, Enum.PartType.Ball)
 	end
 end
@@ -220,7 +242,7 @@ function RidePhoto.put(parent: GuiObject, player: Player?, name: string, w: numb
 	quarry(world)
 	-- The car, nose up and to the right, on its way over the camp.
 	local at = CFrame.new(0.4, -1.4, 0) * CFrame.Angles(0, math.rad(-62), 0) * CFrame.Angles(math.rad(17), 0, math.rad(-7))
-	canary(world, CFrame.new(-6.2, 4.7, 1) * CFrame.Angles(0.2, math.rad(-70), 0.15))
+	canary(world, CFrame.new(-8, 5.4, 0.5) * CFrame.Angles(0.2, math.rad(-70), 0.15))
 	world.Parent = vp
 	local long = 13
 	task.spawn(function()

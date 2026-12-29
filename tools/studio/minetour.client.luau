@@ -83,7 +83,7 @@ local DO = {
 			f()
 			return "prize"
 		end
-		return button("OK", "Nice!", "Close")
+		return button("OK", "Nice!", "Close", "Continue")
 	end,
 	-- In front of a piece hung on the wall at home.
 	wall = function(name)
