@@ -56,6 +56,10 @@ local function button(...)
 	return false
 end
 local DO = {
+	-- (On foot, not over the town: the mine's drawn almost black from up there.)
+	walk = function()
+		require(Client:WaitForChild("TownCamera")).setWalking(true, true)
+	end,
 	home = function()
 		Room.home()
 	end,
@@ -120,6 +124,7 @@ player:GetAttributeChangedSignal("MnGoHome"):Connect(function()
 end)
 
 local braking = false
+local cardAt = nil
 local function brake(on)
 	if braking ~= on then
 		braking = on
@@ -133,6 +138,12 @@ RunService.Heartbeat:Connect(function()
 		return
 	elseif Cards.showing() then
 		brake(false)
+		-- (A page found: read for a moment, then put away.)
+		cardAt = cardAt or os.clock()
+		if os.clock() - cardAt > 3 then
+			cardAt = nil
+			button("Keep it")
+		end
 		return
 	end
 	local e = r.g.edges[r.edge]
