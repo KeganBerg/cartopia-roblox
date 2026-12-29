@@ -44,7 +44,7 @@ local function stands(wide: boolean): { Stand }
 end
 
 -- A car on show: a new one, or yours in a paint the crate holds.
-export type Car = { model: string, color: string, finish: string?, stripe: any?, mods: { string }?, skin: string? }
+export type Car = { model: string, color: string, finish: string?, stripe: any?, mods: { string }?, skin: string?, modSkin: string?, hat: any? }
 export type Shown = { folder: Folder, step: (now: number, dt: number, stowed: boolean) -> () }
 
 -- Puts the first three of `cars` (best first: { model, color }) on their plinths in `parent`. They drop on to them one
@@ -54,16 +54,25 @@ function CrateShow.prizes(parent: Instance, cars: { Car }, wide: boolean, at: nu
 	folder.Name = "Prizes"
 	local list: { { model: Model, rest: CFrame, from: number, done: boolean } } = {}
 	local next = 1
-	for i, s in stands(wide) do
+	local places = stands(wide)
+	if #cars == 2 then
+		table.remove(places, 1) -- (Two stand one either side.)
+	end
+	-- (One a frame: three cars at once held the picture up.)
+	local built = 0
+	local function build()
+		built += 1
+		local i, s = built, places[built]
 		-- (A car whose shapes aren't here gives its place to the next: never an empty plinth.)
 		local m: Model? = nil
 		while cars[next] and not m do
 			local car = cars[next]
-			m = Thumb.carModel(car.model, { color = car.color, finish = car.finish, stripe = car.stripe }, nil, car.mods, car.skin, nil)
+			m = Thumb.carModel(car.model, { color = car.color, finish = car.finish, stripe = car.stripe }, car.hat, car.mods, car.skin, car.modSkin)
 			next += 1
 		end
 		if not m then
-			break
+			built = #places
+			return
 		end
 		local base = CFrame.new(ORIGIN + P(s.x, 0, s.z))
 		part(folder, Vector3.new(s.w, s.h - 0.06, s.d), base * CF(0, (s.h - 0.06) / 2, 0), { color = "#2b343a", material = Enum.Material.Metal })
@@ -88,6 +97,7 @@ function CrateShow.prizes(parent: Instance, cars: { Car }, wide: boolean, at: nu
 		table.insert(list, { model = m, rest = rest, from = at + 0.12 + (i - 1) * 0.1, done = calm })
 	end
 	folder.Parent = parent
+	build()
 	local parts: { BasePart }, rests: { CFrame } = {}, {}
 	local down = 0
 	return {
@@ -95,6 +105,10 @@ function CrateShow.prizes(parent: Instance, cars: { Car }, wide: boolean, at: nu
 		-- `stowed`: they go down through the floor, out of the way of a prize (a tall screen has them
 		-- right behind it), and come back up after.
 		step = function(now: number, dt: number, stowed: boolean)
+			if built < #places then
+				build()
+				return
+			end
 			local was = down
 			down = math.clamp(down + (if stowed then dt else -dt) / 0.55, 0, 1)
 			if down ~= was then

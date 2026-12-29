@@ -131,12 +131,16 @@ local function measure(name)
 			worst, worstAt = dt, t
 		end
 	end
-	local late = 0
+	local late, lateDone, at = 0, 0, 0
 	for _, dt in dts do
-		late += if dt > 0.0205 then 1 else 0
+		at += dt
+		if dt > 0.0205 then
+			late += 1
+			lateDone += if at > 5 then 1 else 0
+		end
 	end
 	table.sort(dts)
-	print(string.format("CRATELOOK %-8s fps %.1f  p99 %.1f ms  worst %.1f ms at %.2f s  late %d of %d  window %s", name, #dts / t, dts[math.ceil(#dts * 0.99)] * 1000, worst * 1000, worstAt, late, #dts, front))
+	print(string.format("CRATELOOK %-8s fps %.1f  p99 %.1f ms  worst %.1f ms at %.2f s  late %d of %d (%d after Done)  window %s", name, #dts / t, dts[math.ceil(#dts * 0.99)] * 1000, worst * 1000, worstAt, late, #dts, lateDone, front))
 	down()
 	task.wait(0.5)
 end
@@ -229,7 +233,7 @@ task.spawn(function()
 	while os.clock() - play < 430 do
 		task.wait(1)
 	end
-	for name in string.gmatch("garage gold diamond ten", "%S+") do
+	for name in string.gmatch("garage gold diamond ten garage garage", "%S+") do
 		local ok, err = pcall(measure, name)
 		if not ok then
 			print("CRATELOOK failed", name, err)

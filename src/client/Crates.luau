@@ -469,6 +469,19 @@ local function bestCars(def: any, level: number): { any }
 				table.insert(out, look)
 			end
 		end
+		-- (Then its hats, on your car: a new town's Street Crate holds two or three cars and no paint.)
+		local worn = {}
+		for _, id in s.hats or {} do
+			worn[id] = true
+		end
+		for _, h in hats.crateHats(def.id) do
+			if #out < 3 and not worn[h.id] then
+				local look = CrateScene.prizeLook({ kind = "hat", hat = h.id }, s.cars, paintCar(s.cars))
+				if look then
+					table.insert(out, look)
+				end
+			end
+		end
 	end
 	return out
 end

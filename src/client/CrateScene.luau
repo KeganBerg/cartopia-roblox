@@ -960,7 +960,13 @@ local function endLeaving()
 	end
 end
 
+-- The next crate, kept back a moment while a won car pulls away: rigging the car, building a crate
+-- and drawing the menu all in one frame held the picture up.
+local coming: { def: any, pace: Pace?, phase: Phase?, from: number }? = nil
+local COMING_AFTER = 0.2
+
 local function clearStage()
+	coming = nil
 	local s = stage
 	if s then
 		stage = nil
@@ -969,12 +975,16 @@ local function clearStage()
 end
 
 -- One crate on the lift, from dropping in to its prize: made fresh for every crate.
-function CrateScene.run(def: any, pace: Pace?)
+function CrateScene.run(def: any, pace: Pace?, now: boolean?)
 	clearStage()
 	if pace == "show" then
 		endLeaving()
 	end
 	if not depot then
+		return
+	end
+	if leaving and leaving.at == clock and not now then
+		coming = { def = def, pace = pace, phase = nil, from = clock + COMING_AFTER }
 		return
 	end
 	local folder = Instance.new("Folder")
@@ -1066,6 +1076,18 @@ function CrateScene.run(def: any, pace: Pace?)
 	stage = s
 end
 
+-- Builds the crate that was kept back.
+local function bringIn()
+	local c = coming
+	if c then
+		coming = nil
+		CrateScene.run(c.def, c.pace, true)
+		if stage and c.phase then
+			stage.phase = c.phase
+		end
+	end
+end
+
 -- Whether the shapes of every part the car wears have reached this player.
 function CrateScene.partsHere(look: CarLook): boolean
 	for _, id in look.mods or {} do
@@ -1144,6 +1166,13 @@ end
 -- What the crate on the lift is doing: idle, waiting on the roll (it shakes) or opening, with the
 -- prize it holds (and the car to show it on), and what to do once it's shown.
 function CrateScene.update(phase: Phase, drop: any?, look: CarLook?, onReveal: (() -> ())?)
+	if coming then
+		if not drop then
+			coming.phase = phase
+			return
+		end
+		bringIn()
+	end
 	local s = stage
 	if not s then
 		return
@@ -1216,7 +1245,7 @@ end
 function CrateScene.showPrizes(cars: { CrateShow.Car })
 	local key = tostring(CrateScene.wide())
 	for _, c in cars do
-		key ..= `,{c.model}/{c.skin or ""}`
+		key ..= `,{c.model}/{if c.hat then c.hat.id else c.skin or ""}`
 	end
 	if not depot or (shown and shown.key == key) then
 		return
@@ -1386,16 +1415,34 @@ local function poseOpen(s: Stage, style: string, after: number)
 	c.coreLight.Brightness = math.max(0.12, 1.9 * (1 - after * 1.5))
 end
 
+-- The camera at the crate's view, or on its way back there from the prize as a won car goes.
+local function aimBack(cam: Camera)
+	local l = leaving
+	if l then
+		local x = math.clamp((clock - l.at) / 1.25, 0, 1)
+		cam.CFrame = l.cam:Lerp(base, x * x * (3 - 2 * x))
+	else
+		cam.CFrame = base
+	end
+end
+
 local function tick(dt: number)
 	local s = stage
 	local cam = workspace.CurrentCamera
 	clock += dt
 	if shown then
-		shown.show.step(clock, dt, s ~= nil and s.phase ~= "idle" and not CrateScene.wide())
+		shown.show.step(clock, dt, ((s and s.phase) or (coming and coming.phase) or "idle") ~= "idle" and not CrateScene.wide())
 	end
 	stepLeaving(dt)
+	if coming and clock >= coming.from then
+		bringIn()
+		s = stage
+	end
 	if not s then
-		cam.CFrame = base
+		aimBack(cam)
+		if leaving and CrateScene.onFrame then
+			CrateScene.onFrame(nil, clock)
+		end
 		return
 	end
 	lifted += (liftTo - lifted) * (1 - math.exp(-7 * dt))
@@ -1575,14 +1622,7 @@ local function tick(dt: number)
 		end
 		cam.CFrame = CrateScene.shoot(pos, aim, raw.raise * lifted * h)
 	else
-		local l = leaving
-		if l then
-			-- (Back from the prize to the crate's view as the car goes.)
-			local x = math.clamp((now - l.at) / 1.25, 0, 1)
-			cam.CFrame = l.cam:Lerp(base, x * x * (3 - 2 * x))
-		else
-			cam.CFrame = base
-		end
+		aimBack(cam)
 		s.key.Brightness = 0
 		s.rim.Brightness = 0
 	end
