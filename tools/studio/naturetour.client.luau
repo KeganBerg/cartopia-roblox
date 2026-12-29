@@ -14,6 +14,9 @@
 --            swaps every few seconds between ALL (as the game is), STILL (no swaying, tracks or specks
 --            in the air) and BARE (the nature kit's pieces taken away too), and prints NATAB for each.
 --            About 6 minutes. Keep the window in front, and only trust it once Play has run 7 minutes.
+-- By itself, with nothing set: NatShrub at 100, 220 and 320 seconds into Play, then NatAB at 7 minutes.
+-- Every line also goes to Studio's own log file (%LOCALAPPDATA%\Roblox\logs), and NATAUTO says where
+-- it's got to. NatAuto false (from the client, before it's due) leaves the rest out.
 --   NatStill true : the plants stop moving (client/PlantSway), to see what that costs
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -233,6 +236,7 @@ workspace:GetAttributeChangedSignal("NatShrub"):Connect(function()
 		RunService.Heartbeat:Wait()
 		most = math.max(most, math.acos(math.clamp(rest.UpVector:Dot(best.part.CFrame.UpVector), -1, 1)))
 	end
+	workspace:SetAttribute("NatWalk", "")
 	print(string.format("NATSHRUB r=%.1f tipped %.1f degrees", best.r, math.deg(most)))
 end)
 
@@ -326,5 +330,24 @@ workspace:GetAttributeChangedSignal("NatAB"):Connect(function()
 	workspace:SetAttribute("DetailTest", nil)
 	busy = false
 	print("NATAB done")
+end)
+
+task.spawn(function()
+	local function due(at)
+		while workspace.DistributedGameTime < at or not (player.Character and player.Character:FindFirstChild("HumanoidRootPart")) do
+			task.wait(1)
+		end
+		return workspace:GetAttribute("NatAuto") ~= false
+	end
+	for _, step in { { 100, "NatShrub" }, { 220, "NatShrub" }, { 320, "NatShrub" }, { 420, "NatAB" } } do
+		if not due(step[1]) then
+			return
+		end
+		print(string.format("NATAUTO %s at %.0f s", step[2], workspace.DistributedGameTime))
+		workspace:SetAttribute("NatWalk", "")
+		workspace:SetAttribute(step[2], nil)
+		task.wait(0.5)
+		workspace:SetAttribute(step[2], true)
+	end
 end)
 print("NAT client ready")
