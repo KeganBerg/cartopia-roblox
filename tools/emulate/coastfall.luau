@@ -72,9 +72,9 @@ for _, kind in { "rain", "storm", "drizzle", "snow", "blizzard", "fog", "clear" 
 		n += if e.Enabled then e.Rate * e.Lifetime.Max else 0
 	end
 	print(kind, `in the air {math.floor(n)}`, `splashes {kit.splash.Enabled and kit.splash.Rate or 0}`, `clouds {kit.clouds.Enabled} {kit.clouds.Cover} {kit.clouds.Density}`)
-	check((n > 200) == (w.rain > 0 or w.snow > 0), `{kind}: {n} in the air`)
-	check(kit.clouds.Enabled == (w.cloud > 0), `{kind}: its cloud`)
-	check(n < 2400, `{kind}: too many`)
+	check((n > 60) == (w.rain > 0 or w.snow > 0), `{kind}: {n} in the air`)
+	check(kit.clouds.Enabled == (w.cloud > 0 or kind == "fog"), `{kind}: its cloud`)
+	check(n < 400, `{kind}: too many`)
 end
 Fall.stop()
 check(Fall.kit() == nil and terrain:FindFirstChildOfClass("Clouds") == nil and game.Workspace:FindFirstChild("CoastFall") == nil, "something left behind")

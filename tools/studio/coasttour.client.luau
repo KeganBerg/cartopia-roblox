@@ -393,7 +393,85 @@ local function phone()
 	end
 end
 
-for name, half in { whole, phone } do
+-- coastbuild.py <copy> weather: only what falls, about five minutes. Each of the wet stages and the fog, at
+-- speed and stood still, the rain's pictures turned both ways; what it costs, stood still; the Race page
+-- and the first Gold's card.
+local function weather()
+	pcall(Hud.close)
+	Hud.open("race", "coast")
+	print("COAST view page coast")
+	task.wait(8)
+	pcall(Hud.close)
+	RS.CoastTourSecond:FireServer(false)
+	C.forecastOf = function()
+		return C.FORECASTS[1], 1
+	end
+	task.wait(1)
+	local run = join()
+	if not run then
+		return
+	end
+	started(run)
+	pitting = false
+	local mids = middles()
+	for _, i in { 1, 2, 3, 5 } do
+		hop(mids[i])
+		CarDrive.auto = drive
+		task.wait(5)
+		print(string.format("COAST view stage %d at %.0f studs/s", i, CarDrive.speed()))
+		sky("at speed")
+		task.wait(3)
+		if i == 3 or i == 5 then
+			Fall.FACING = true
+			Fall.stop()
+			Fall.start()
+			task.wait(2)
+			print(string.format("COAST view stage %d FACING at %.0f studs/s", i, CarDrive.speed()))
+			task.wait(3)
+			halt()
+			task.wait(1)
+			print(string.format("COAST view stage %d FACING stopped", i))
+			task.wait(4)
+			Fall.FACING = false
+			Fall.stop()
+			Fall.start()
+		end
+		halt()
+		task.wait(1.5)
+		print(string.format("COAST view stage %d stopped", i))
+		task.wait(4)
+	end
+	for _, detail in { "full", "phone" } do
+		if detail == "phone" then
+			workspace:SetAttribute("DetailTest", "phone")
+			task.wait(6)
+			print("COAST view phone storm")
+		end
+		-- (There and back twice, so what's still loading in evens out.)
+		for k = 1, 2 do
+			local with = measure()
+			task.wait(6)
+			say("%s, storm, stood still, with: %s", detail, with())
+			Fall.stop()
+			task.wait(1)
+			local without = measure()
+			task.wait(6)
+			say("%s, storm, stood still, without: %s", detail, without())
+			Fall.start()
+			task.wait(1.5)
+		end
+	end
+	CarDrive.auto = nil
+	RS.Cartopia.CoastRace:FireServer("quit")
+	pcall(run.stop)
+	task.wait(3)
+	require(Client.Popups.Coast)._firstGold(Hud.ctx, function() end)
+	print("COAST view first Gold card")
+	task.wait(9)
+end
+
+local ONLY = nil
+for name, half in if ONLY == "weather" then { weather } else { whole, phone } do
 	local ok, err = pcall(half)
 	if not ok then
 		say("FAIL %s", tostring(err))

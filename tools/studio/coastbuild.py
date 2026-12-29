@@ -6,14 +6,16 @@ saves and tools/studio/coasttour's two scripts, which do it all by themselves af
       about 12 minutes: the Race page, one race hopped along (every stage at speed and stood still, two
       pit stops, the finish, the win screen, the first Gold's card), the pits and the start arch, then
       the wet stages at a phone's detail with the race's rain and without
+  python tools/studio/coastbuild.py <copy> weather     only the rain, snow and storm: about 5 minutes
   rojo build <copy> -o "<copy>/TEST BUILD coast (Claude).rbxl"
 
 Read the COAST lines. Play it only when it says FAKECHECK real=0. Never publish what it builds."""
 import json, pathlib, runpy, sys
 
 here = pathlib.Path(__file__).resolve().parent
-if len(sys.argv) != 2:
+if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
+only = sys.argv.pop() if len(sys.argv) == 3 else None
 runpy.run_path(str(here / "linezerobuild.py"), run_name="__main__")  # stops here if a store is left
 root = pathlib.Path(sys.argv[1]).resolve()
 
@@ -51,6 +53,8 @@ old = "local self: any = Server.new(opts.pool)\n"
 swap("src/server/CoastRace.luau", old, old + "\t;(_G :: any).CtCoast = self\n")
 old = "\toverlay = Kit.overlay(ctx, false, close)\n"
 swap("src/client/Popups/Jackpot.luau", old, old + "\t;(_G :: any).CtCard = close\n")
+if only:
+    swap("tools/studio/coasttour.client.luau", "local ONLY = nil\n", f"local ONLY = {json.dumps(only)}\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD coast (Claude)"

@@ -2,10 +2,12 @@
 -- What falls on Coast to Coast's racers (client/CoastSky): rain and snow close round the car, splashes on
 -- the road ahead, and a sky of cloud over it all. The town's own weather (client/TownWeather) spreads its
 -- drops over half a mile, fine from above but all but nothing from a driver's seat (Studio, 2026-12-29:
--- the storm looked dry, under stars). Here the same number fall in the 200 studs ahead of the camera,
--- and the faster the car goes the more they come at it.
+-- the storm looked dry, under stars). Here they fall in the 200 studs ahead of the camera, and the
+-- faster the car goes the more they come at it. Single drops were too thin to see from there as well
+-- (the second look): each particle is a picture of a dozen or so (tools/auratex: coastrain, coastsnow), so
+-- a couple of hundred make a downpour.
 --
--- Cost: two invisible parts, eight emitters and one Clouds, made when a race starts and gone when it ends.
+-- Cost: two invisible parts, six emitters and one Clouds, made when a race starts and gone when it ends.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,17 +18,19 @@ local clock = require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild
 local ClockShift = require(script.Parent.ClockShift)
 local TownWeather = require(script.Parent.TownWeather) :: any
 local Detail = require(script.Parent.Detail)
+local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
+local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
 
 local CoastFall = {}
 
-local GLOW = "rbxasset://textures/particles/forcefield_glow_main.dds" -- (as TownWeather's)
-local RING = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
-local RAINS, SNOWS = 5, 2 -- emitters: Roblox holds each to 400 a second
-CoastFall.NEAR = 14 -- studs from the lens nothing comes within
+local RAINS, SNOWS = 3, 2 -- emitters: Roblox holds each to 400 a second, 100 on a phone
+CoastFall.NEAR = 18 -- studs from the lens nothing comes within
+-- Rain's pictures turned the way they fall, or square on to the camera and tilted with the wind.
+CoastFall.FACING = false
 local WIDE, TALL, DEEP = 230, 130, 200 -- the room it falls in, ahead of the camera
-local RAIN_DAY, RAIN_NIGHT = Color3.fromHex("#dbe6f1"), Color3.fromHex("#a9b8d6")
+local RAIN_DAY, RAIN_NIGHT = Color3.fromHex("#e6eef6"), Color3.fromHex("#c0cce4")
 local SNOW_DAY, SNOW_NIGHT = Color3.new(1, 1, 1), Color3.fromHex("#c3cde0")
-local CLOUD_DAY, CLOUD_NIGHT = Color3.fromHex("#a7afbb"), Color3.fromHex("#4b5264")
+local CLOUD_DAY, CLOUD_NIGHT = Color3.fromHex("#a7afbb"), Color3.fromHex("#596175")
 local FLASH = Color3.fromHex("#dfe6ff")
 
 export type Fall = { cframe: CFrame, size: Vector3, speed: number, life: number }
@@ -65,10 +69,13 @@ local function holder(name: string, parent: Instance): Part
 	p.Parent = parent
 	return p
 end
-local function emitter(name: string, parent: Instance, texture: string, dir: Enum.NormalId): ParticleEmitter
+local function emitter(name: string, parent: Instance, key: string, dir: Enum.NormalId): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Name = name
-	e.Texture = texture
+	local pic = AuraTextures[key]
+	if pic and pic.id ~= 0 then
+		Pictures.set(e, "Texture", pic.id)
+	end
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	e.EmissionDirection = dir
@@ -84,23 +91,24 @@ local function build(): Kit
 	local sky, road = holder("FallSky", folder), holder("FallRoad", folder)
 	local rain, snow = {}, {}
 	for i = 1, RAINS do
-		local e = emitter(`Rain{i}`, sky, GLOW, Enum.NormalId.Bottom)
+		local e = emitter(`Rain{i}`, sky, "coastrain", Enum.NormalId.Bottom)
 		e.LockedToPart = true -- (they ride along with the camera: none ever whips through the lens)
-		e.Orientation = Enum.ParticleOrientation.VelocityParallel
-		e.Squash = NumberSequence.new(3)
+		e.Orientation = if CoastFall.FACING then Enum.ParticleOrientation.FacingCamera else Enum.ParticleOrientation.VelocityParallel
 		table.insert(rain, e)
 	end
 	for i = 1, SNOWS do
-		local e = emitter(`Snow{i}`, sky, GLOW, Enum.NormalId.Bottom)
+		local e = emitter(`Snow{i}`, sky, "coastsnow", Enum.NormalId.Bottom)
 		e.LockedToPart = true
 		e.SpreadAngle = Vector2.new(5, 5)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-14, 14)
 		table.insert(snow, e)
 	end
-	local splash = emitter("Splash", road, RING, Enum.NormalId.Top)
-	splash.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	local splash = emitter("Splash", road, "coastsplash", Enum.NormalId.Top)
+	splash.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
 	splash.Speed = NumberRange.new(0.01)
-	splash.Lifetime = NumberRange.new(0.3, 0.5)
-	splash.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 2.6) })
+	splash.Lifetime = NumberRange.new(0.16, 0.26)
+	splash.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1.9) })
 	folder.Parent = workspace
 	-- (Roblox's own clouds: over the stars and the moon, behind every hill.)
 	local clouds: Instance? = nil
@@ -148,24 +156,27 @@ function CoastFall.step(w: any, night: number, s: number, dt: number)
 	for _, e in k.rain do
 		e.Enabled = wet and rain > 0.02
 		if e.Enabled then
-			e.Rate = if low then 100 else 110 + 270 * rain
+			-- (So many in the air: a drizzle's 90, a storm's 260; about half on a phone.)
+			e.Rate = (if low then 50 + 80 * rain else 60 + 200 * rain) / f.life / RAINS
 			e.Lifetime = NumberRange.new(f.life * 0.9, f.life)
 			e.Speed = NumberRange.new(f.speed)
-			-- (Squash 3: a quarter as wide as this and four times as long.)
-			e.Size = NumberSequence.new((if low then 2.3 else 1.5) + 0.7 * rain)
+			e.Size = NumberSequence.new(if low then 30 else 26)
 			e.Color = ColorSequence.new(RAIN_DAY:Lerp(RAIN_NIGHT, night))
-			e.Transparency = fade(0.42 + 0.25 * rain + 0.3 * flash)
+			e.Transparency = fade(0.5 + 0.25 * rain + 0.2 * flash)
+			if CoastFall.FACING then
+				e.Rotation = NumberRange.new(-math.deg(math.atan2(w.wind * 45, 160)))
+			end
 		end
 	end
 	for _, e in k.snow do
 		e.Enabled = not wet and snow > 0.02
 		if e.Enabled then
-			e.Rate = math.min((if low then 350 else 1100) * (0.35 + 0.65 * snow) / f.life / SNOWS, 400)
+			e.Rate = (if low then 60 + 70 * snow else 70 + 190 * snow) / f.life / SNOWS
 			e.Lifetime = NumberRange.new(f.life * 0.9, f.life)
 			e.Speed = NumberRange.new(f.speed * 0.9, f.speed * 1.1)
-			e.Size = NumberSequence.new(if low then 1.3 else 0.95)
+			e.Size = NumberSequence.new(if low then 26 else 22)
 			e.Color = ColorSequence.new(SNOW_DAY:Lerp(SNOW_NIGHT, night))
-			e.Transparency = fade(0.9)
+			e.Transparency = fade(0.92)
 		end
 	end
 
@@ -176,16 +187,17 @@ function CoastFall.step(w: any, night: number, s: number, dt: number)
 		local x0, y0, z0 = C.at(s + 8, -C.LANE)
 		local x1, y1, z1 = C.at(s + 150, -C.LANE)
 		local a, b = Vector3.new(x0, y0, z0), Vector3.new(x1, y1, z1)
-		k.road.CFrame = CFrame.lookAt((a + b) / 2, b) + Vector3.new(0, 0.25, 0)
+		k.road.CFrame = CFrame.lookAt((a + b) / 2, b) + Vector3.new(0, 0.6, 0)
 		k.road.Size = Vector3.new(44, 0.1, (b - a).Magnitude)
-		e.Rate = if low then 100 else 400 * math.min(1, rain * 1.2)
+		e.Rate = if low then 100 else 400 * math.min(1, rain * 1.1)
 		e.Color = ColorSequence.new(RAIN_DAY:Lerp(RAIN_NIGHT, night * 0.6))
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.5, 0.35), NumberSequenceKeypoint.new(1, 1) })
 	end
 
 	local clouds = k.clouds :: any
 	if clouds then
-		local cover = math.clamp(w.cloud * 1.7, 0, 1)
+		-- (Fog hides the stars too; a little short of full, so the cloud keeps its shapes.)
+		local cover = math.clamp(math.max(w.cloud * 1.7, (w.mix and w.mix.fog or 0) * 0.9), 0, 0.93)
 		clouds.Enabled = cover > 0.03
 		clouds.Cover = cover
 		clouds.Density = 0.35 + 0.6 * w.cloud
