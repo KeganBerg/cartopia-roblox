@@ -160,7 +160,12 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   // In as far as the lining: the skin's own line, a door's thickness in, clear of the seat.
   const skin = (y0, y1) => { let least = 9; for (let z = d1 + 0.01; z < d0 - 0.01; z += 0.012) for (let y = y0; y < y1; y += 0.012) { const x = view.out(z, y); if (x > 0) least = Math.min(least, x) } return least }
   const inLow = Math.max(Math.abs(cabin.hip[0]) + 0.075, skin(sill + 0.03, belt - 0.02) - 0.055)
-  const inHigh = upper ? skin(belt + 0.01, top - 0.01) - 0.012 : 0
+  // (Above the belt, what's seen through an open window, the wheel or the far side, isn't the door's.)
+  let glassIn = 9
+  if (upper) for (let z = d1 + 0.01; z < d0 - 0.01; z += 0.012) for (let y = belt + 0.01; y < top - 0.01; y += 0.012) { const k = view.at(z, y), x = view.out(z, y); if ((isGlass.has(k) || isPaint.has(k)) && x > Math.abs(cabin.hip[0]) + 0.012) glassIn = Math.min(glassIn, x) }
+  const inHigh = upper ? (glassIn < 9 ? glassIn : inLow) - 0.012 : 0
+  // (Glass leaning in this far is a dome over the driver, not a window that swings out with a door.)
+  if (upper && skin(sill + 0.03, belt - 0.02) - inHigh > 0.12) return null
   return { side, view, lower, upper, inLow, inHigh, d0, d1, sill, belt, open }
 }
 

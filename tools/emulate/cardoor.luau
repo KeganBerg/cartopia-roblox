@@ -5,6 +5,7 @@
 --   node tools/emulate/film.mjs <folder with three and playwright> build/door.json build/door.mp4 '{"fov":20,"from":[-40,14,24],"at":[0,2,0]}'
 --
 -- FPS=60, TURN=<degrees> turns the cars, PANELS=1 gives them custom paint, MODS=gtwing,twintips mods, SKIN=hexcore a skin,
+-- "all" for every car with a door. FPS=0 only checks, without the film (three cars' film takes 10 GB).
 -- PRETEND=1 takes every shape as uploaded. The meshes need the model build. It fails if a car's door
 -- doesn't open, or leaves anything behind or hidden once it's shut.
 
@@ -39,6 +40,13 @@ if process.env.PRETEND then
 end
 local Builder = emu.require(Shared.Models.Builder)
 local Catalog = emu.require(Shared.Models.Catalog)
+if ids[1] == "all" then
+	ids = {}
+	for id in Catalog.DOORS do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+end
 Builder.loadMeshes(1)
 -- (A door is only uploaded by a publish: until then its shapes come from the model build.)
 Builder.previewMeshes = true
@@ -129,7 +137,7 @@ for _, c in cars do
 			Door.shut(0)
 		end
 		Door._step(1 / 60)
-		if f % (60 / FPS) == 0 then
+		if FPS > 0 and f % (60 / FPS) == 0 then
 			take()
 		end
 	end
