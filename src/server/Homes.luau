@@ -19,6 +19,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Homes = require(Shared:WaitForChild("Homes")) :: any
 local HomeTowers = require(Shared:WaitForChild("HomeTowers")) :: any
 local HomeStreet = require(Shared:WaitForChild("HomeStreet")) :: any
+local HomeWalls = require(Shared:WaitForChild("HomeWalls")) :: any
+local Mine = require(Shared:WaitForChild("Mine")) :: any
+local Rush = require(Shared:WaitForChild("GemRush")) :: any
 
 local HomesServer = {}
 HomesServer.__index = HomesServer
@@ -381,6 +384,18 @@ end
 
 -- ---- What the menu shows ------------------------------------------------------------------------
 
+-- What they've earned to hang at home (never sold): the ride photo, once they're out of Canary Deep,
+-- and the gold canary, once they've had a Gold in its Gem Rush.
+function HomesServer.earn(self: any, player: Player)
+	local s = self.states[player.UserId]
+	if s and not s.items["ride-photo"] and Mine.decode(player:GetAttribute("CanaryDeep") :: string?).out then
+		s.items["ride-photo"] = 1
+	end
+	if s and not s.items["gold-canary"] and Rush.decode(player:GetAttribute(Rush.ATTR), 0).gold then
+		s.items["gold-canary"] = 1
+	end
+end
+
 function HomesServer.view(self: any, userId: number): any
 	local s = self.states[userId]
 	if not s then
@@ -444,13 +459,14 @@ function HomesServer.plan(self: any, userId: number): any
 	end
 	local e = HomeStreet.find(id)
 	if e then
-		return HomeTowers.plan(e.flat, nil)
+		return HomeWalls.on(HomeTowers.plan(e.flat, nil), e.flat, { f = e.f })
 	end
 	local _, f, flat = HomeTowers.find(self:list(), id)
 	if not flat then
 		return nil
 	end
-	return HomeTowers.plan(flat, HomeTowers.storey(f))
+	local st = HomeTowers.storey(f)
+	return HomeWalls.on(HomeTowers.plan(flat, st), flat, st)
 end
 
 function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any): (any, string?)
@@ -459,6 +475,7 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 	if not s or not self.deps.towns:isOpen(userId) then
 		return nil, "Still loading"
 	end
+	self:earn(player)
 	local now = self.now()
 	local changed = false
 	local result: any = true
@@ -564,6 +581,9 @@ function HomesServer.handle(self: any, player: Player, op: any, a: any, b: any):
 		local it = Homes.item(a)
 		if not it or (s.items[a] or 0) < 1 then
 			return nil, "You don't have one"
+		end
+		if it.earn then
+			return nil, "That one's a keepsake: it can't be sold"
 		end
 		local tier = Homes.live(s, now)
 		if Homes.spare(s, a, tier) < 1 then

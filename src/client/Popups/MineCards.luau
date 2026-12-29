@@ -11,6 +11,7 @@ local Mine = require(Shared:WaitForChild("Mine")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Kit = require(script.Parent.Kit)
 local Puzzle = require(script.Parent.StarCircle) :: any
+local RidePhoto = require(script.Parent.Parent.RidePhoto) :: any
 
 local MineCards = {}
 
@@ -254,6 +255,156 @@ function MineCards.prize()
 			return not Kit.menuOpen(ctx) and not Kit.racing() and Players.LocalPlayer:GetAttribute("FullScreenUi") ~= true
 		end)
 	end
+end
+
+-- The ride photo, as they land: a print in a cream mount, and where it goes from here.
+function MineCards.photoCard(ctx: any, after: (() -> ())?)
+	local W, H = 620, 500
+	local overlay, face = Puzzle.card(ctx, W, H)
+	Kit.title(face, "Ride Photo", 14, 32)
+	local pw = 480
+	local ph = math.floor(pw / RidePhoto.ASPECT)
+	local mount = Ui.new("Frame", { Name = "Mount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(pw + 20, ph + 20), BackgroundColor3 = PAPER, Parent = face }, { Ui.corner(10), Ui.stroke(2.5, LINE) })
+	local print = Ui.new("Frame", { Name = "Print", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(pw, ph), BackgroundTransparency = 1, Parent = mount })
+	RidePhoto.put(print, Players.LocalPlayer, Players.LocalPlayer.DisplayName, pw)
+	local close = shut(overlay, after)
+	Ui.text({ Name = "Hang", Text = "Hang it at home: FURNISH, then DECOR", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, Position = UDim2.fromOffset(20, 62 + ph + 20 + 10), Size = UDim2.new(1, -40, 0, 26), Parent = face })
+	Kit.buttons(face, H - 62, { { text = "Nice!", kind = "green", go = close } })
+end
+function MineCards.photo(after: (() -> ())?)
+	local ctx = saved
+	if ctx then
+		Kit.push(ctx, "ridePhoto", 7, function(done)
+			MineCards.photoCard(ctx, function()
+				done()
+				if after then
+					after()
+				end
+			end)
+		end, function(): boolean
+			return not Kit.menuOpen(ctx) and not Kit.racing() and Players.LocalPlayer:GetAttribute("FullScreenUi") ~= true
+		end)
+	end
+end
+
+-- ---- Gem Rush (shared/GemRush) ---------------------------------------------------------------------------------------
+
+local Rush = require(Shared:WaitForChild("GemRush")) :: any
+-- The board's card: the week's gallery, what each medal takes and pays, and the way in.
+function MineCards.rushCard(ctx: any, week: number, kept: any, best: number, go: () -> (), after: (() -> ())?)
+	local W, H = 640, 462
+	local overlay, face = Puzzle.card(ctx, W, H)
+	local l = Rush.layout(week)
+	local R = Mine.ROOMS[l.gallery]
+	Kit.title(face, Rush.NAME, 12, 36)
+	local chip = Ui.new("Frame", { Name = "Where", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(Ui.textWidth(`This week: {R.name}`, 22) + 44, 36), BackgroundColor3 = Color3.fromHex("#4a2350"), Parent = face }, { Ui.round(), Ui.stroke(2.5, INK) })
+	Ui.text({ Name = "Gallery", Text = `This week: {R.name}`, TextSize = 22, Size = UDim2.fromScale(1, 1), Parent = chip })
+	local medal = (require(script.Parent.IslandRace) :: any).medal
+	local RewardPic = require(script.Parent.Parent.RewardPic) :: any
+	local cw = 188
+	for i = 1, 3 do
+		local won = kept.medal >= i
+		local c = Ui.new("Frame", { Name = Rush.MEDALS[i], Position = UDim2.fromOffset(24 + (i - 1) * (cw + 14), 110), Size = UDim2.fromOffset(cw, 212), BackgroundColor3 = if won then Color3.fromHex("#dff3d8") else PAPER, Parent = face }, { Ui.corner(16), Ui.stroke(2.5, if won then GOOD else LINE) })
+		medal(c, string.lower(Rush.MEDALS[i]), 62, UDim2.new(0.5, 0, 0, 58))
+		Ui.text({ Name = "Goal", Text = Ui.commas(l.goals[i]), TextSize = 32, TextColor3 = INK, Stroke = 0, Position = UDim2.fromOffset(0, 90), Size = UDim2.new(1, 0, 0, 36), Parent = c })
+		if won then
+			Ui.text({ Name = "Won", Text = "WON", TextSize = 32, TextColor3 = GOOD, Stroke = 0, Position = UDim2.fromOffset(0, 144), Size = UDim2.new(1, 0, 0, 40), Parent = c })
+		else
+			local P = Rush.PAY[i]
+			local function pay(pic: string, emoji: string, n: number, y: number)
+				local text = Ui.commas(n)
+				local w = Ui.textWidth(text, 24)
+				RewardPic.draw(pic, emoji, c, 30, UDim2.new(0.5, -w / 2 - 4, 0, y + 17), 5)
+				Ui.text({ Name = "Pay", Text = text, TextSize = 24, TextColor3 = INK, Stroke = 0, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.5, -w / 2 + 16, 0, y), Size = UDim2.fromOffset(w + 10, 34), Parent = c })
+			end
+			pay("coin", "💰", P.coins, if P.gems > 0 then 130 else 148)
+			if P.gems > 0 then
+				pay("bucks", "💎", P.gems, 168)
+			end
+		end
+	end
+	Ui.text({ Name = "How", Text = "Gems in a row are worth up to 5 times as much. HOP for the high ones!", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(30, 334), Size = UDim2.new(1, -60, 0, 50), Parent = face })
+	local close = shut(overlay, after)
+	Kit.buttons(face, H - 66, { { text = "Close", kind = "grey", go = close }, { text = "Ride", kind = "green", go = function()
+		close()
+		go()
+	end } }, 48)
+	return best
+end
+function MineCards.rush(week: number, kept: any, best: number, go: () -> ())
+	if saved and not up then
+		MineCards.rushCard(saved, week, kept, best, go)
+	end
+end
+
+-- A run's result, on the races' own card (Popups/IslandRace), then exactly what it won.
+local RESULT: any = {
+	MEDAL_COLOR = { bronze = Rush.HUES[1], silver = Rush.HUES[2], gold = Rush.HUES[3] },
+	MEDAL_NAME = { bronze = "BRONZE", silver = "SILVER", gold = "GOLD" },
+	RANK = { bronze = 1, silver = 2, gold = 3 },
+	words = function(_: any, v: number): string
+		return Ui.commas(v)
+	end,
+	goal = function(race: any, m: string): string
+		return Ui.commas(race.goals[({ bronze = 1, silver = 2, gold = 3 })[m]])
+	end,
+}
+function MineCards.rushResult(r: any, week: number): any
+	local l = Rush.layout(week)
+	local races = table.clone(RESULT)
+	races.get = function(): any
+		return { id = "rush", name = `{Rush.NAME}: {Mine.ROOMS[l.gallery].name}`, color = "#8a3fa0", goals = l.goals, points = true }
+	end
+	return { id = "rush", races = races, medal = ({ "bronze", "silver", "gold" })[r.medal], ms = r.score, best = r.best, pb = r.beat }
+end
+function MineCards.rushPrize(ctx: any, r: any, done: () -> ())
+	local Jackpot = require(script.Parent.Jackpot) :: any
+	local tiles: { any } = {}
+	if r.gems > 0 then
+		table.insert(tiles, { pic = "bucks", value = r.gems })
+	end
+	-- (The first gold ever: the plaque itself, large, and the coins with the gems under it.)
+	local hero: any = nil
+	if r.first then
+		table.insert(tiles, 1, { pic = "coin", value = r.coins })
+		hero = {
+			name = "Gold Canary plaque",
+			draw = function(box: Frame, _: number, h: number): RBXScriptConnection?
+				local at = Ui.new("Frame", { Name = "Plaque", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(h * 1.3, h), ZIndex = 5, Parent = box })
+				;(require(script.Parent.Parent.HomePics) :: any).hung(at, "gold-canary")
+				return nil
+			end,
+		}
+	end
+	Jackpot.show(ctx, {
+		head = `{Rush.MEDALS[r.medal]} medal!`,
+		banner = Jackpot.BANNER and Jackpot.BANNER.gold,
+		coins = if hero then nil else r.coins,
+		hero = hero,
+		tiles = if #tiles > 0 then tiles else nil,
+		button = "Awesome!",
+		sound = (require(script.Parent.Parent.Sounds.Sfx) :: any).win,
+	}, done)
+end
+function MineCards.rushed(r: any, again: () -> ())
+	local ctx = saved
+	if not ctx then
+		return
+	end
+	local week = Rush.week(workspace:GetServerTimeNow())
+	local n = math.floor(os.clock() * 1000)
+	local function when(): boolean
+		return not Kit.menuOpen(ctx) and not Kit.racing() and Players.LocalPlayer:GetAttribute("FullScreenUi") ~= true
+	end
+	-- (What it won first: AGAIN on the result goes straight off on the next.)
+	if r.coins > 0 then
+		Kit.push(ctx, `rushPrize{n}`, 6, function(done)
+			MineCards.rushPrize(ctx, r, done)
+		end, when)
+	end
+	Kit.push(ctx, `rushResult{n}`, 6, function(done)
+		(require(script.Parent.IslandRace) :: any)._result(ctx, MineCards.rushResult(r, week), again, done)
+	end, when)
 end
 
 function MineCards.start(ctx: any)

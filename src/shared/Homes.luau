@@ -79,6 +79,8 @@ export type Item = {
 	rug: boolean?, -- lies flat: other things may stand on it
 	tint: boolean?, -- takes a paint colour
 	home: string?, -- the cheapest home tier it can go in (nil: every home)
+	wall: boolean?, -- hangs on a wall (shared/HomeWalls), over whatever low things stand there
+	earn: string?, -- never sold: what earns it (server/Homes.earn gives it)
 }
 
 Homes.CATS = {
@@ -152,6 +154,8 @@ local ITEMS: { Item } = {
 	{ id = "painting", name = "Painting Easel", cat = "decor", coins = 800, w = 3, d = 2 },
 	{ id = "trophy-case", name = "Trophy Case", cat = "decor", coins = 3000, w = 4, d = 2, home = "market" },
 	{ id = "blinds", name = "Blinds", cat = "decor", coins = 500, w = 6, d = 1 },
+	{ id = "ride-photo", name = "Ride Photo", cat = "decor", w = 5, d = 1, wall = true, earn = "Ride out of Canary Deep" },
+	{ id = "gold-canary", name = "Gold Canary", cat = "decor", w = 4, d = 1, wall = true, earn = "Win Gold in Gem Rush" },
 	{ id = "neon-sign", name = "Neon Sign", cat = "decor", gems = 60, w = 5, d = 1, tint = true },
 	{ id = "aquarium", name = "Fish Tank", cat = "decor", gems = 120, w = 6, d = 2, home = "apartment" },
 	{ id = "statue", name = "Marble Statue", cat = "decor", coins = 6000, w = 3, d = 3, home = "penthouse" },
@@ -767,6 +771,9 @@ function Homes.buyItemCost(id: string, purse: Purse): (Paid?, string?)
 	if not it then
 		return nil, "unknown"
 	end
+	if it.earn then
+		return nil, it.earn
+	end
 	if it.gems then
 		if purse.gems < it.gems then
 			return nil, "Not enough gems"
@@ -800,7 +807,8 @@ end
 export type Rect = { x0: number, x1: number, z0: number, z1: number }
 -- A flat's plan for placing furniture: its room (x across -w/2..w/2, z in from the glass 0..d)
 -- and the rectangles nothing may stand on (inner walls, the bathroom, door ways, the lift core).
-export type Plan = { w: number, d: number, blocked: { Rect } }
+-- hang: whether a wall item lies flat on a wall there (shared/HomeWalls.on; nil: not asked).
+export type Plan = { w: number, d: number, blocked: { Rect }, hang: ((list: { any }, it: any, x: number, z: number, r: number) -> number?)? }
 
 local function overlap(a: Rect, b: Rect): boolean
 	return a.x0 < b.x1 - 1e-6 and b.x0 < a.x1 - 1e-6 and a.z0 < b.z1 - 1e-6 and b.z0 < a.z1 - 1e-6
@@ -813,11 +821,40 @@ end
 
 -- Whether an item fits at (x, z) turned r in a plan beside the others already there (skip: the
 -- index in list of the one being moved). Positions snap to half studs.
-function Homes.fits(plan: Plan, list: { Placed }, it: Item, x: number, z: number, r: number, skip: number?): (boolean, string?)
+function Homes.fits(plan: Plan, list: { Placed }, it: Item, x: number, z: number, r: number, skip: number?, rough: boolean?): (boolean, string?)
 	if x * 2 ~= math.floor(x * 2) or z * 2 ~= math.floor(z * 2) then
 		return false, "off grid"
 	end
 	local box = Homes.rect(it, x, z, r)
+	if it.wall then
+		-- (On the wall: the walls, doors and furniture say where, shared/HomeWalls; rough leaves
+		-- that to the asker. Only other hung things are in its way here.)
+		if math.abs(x) > plan.w / 2 + 2 or z < -2 or z > plan.d + 2 then
+			return false, "Doesn't fit here"
+		end
+		for k, p in list do
+			local other = BY_ID[p.i]
+			if k ~= skip and other and other.wall then
+				local b = Homes.rect(other, p.x, p.z, p.r)
+				-- (Two on one wall slide flat onto it from up to HomeWalls.REACH off, so one half a step
+				-- further out than the other is still in its place.)
+				if p.r == r then
+					if r % 2 == 1 then
+						b.x0, b.x1 = b.x0 - 2, b.x1 + 2
+					else
+						b.z0, b.z1 = b.z0 - 2, b.z1 + 2
+					end
+				end
+				if overlap(box, b) then
+					return false, "Something's there"
+				end
+			end
+		end
+		if not rough and plan.hang and not plan.hang(list, it, x, z, r) then
+			return false, "Hang it on a bare wall"
+		end
+		return true, nil
+	end
 	if box.x0 < -plan.w / 2 + 0.5 or box.x1 > plan.w / 2 - 0.5 or box.z0 < 0.5 or box.z1 > plan.d - 0.5 then
 		return false, "Doesn't fit here"
 	end
@@ -831,7 +868,7 @@ function Homes.fits(plan: Plan, list: { Placed }, it: Item, x: number, z: number
 	end
 	for k, p in list do
 		local other = BY_ID[p.i]
-		if k ~= skip and other and not other.rug and overlap(box, Homes.rect(other, p.x, p.z, p.r)) then
+		if k ~= skip and other and not other.rug and not other.wall and overlap(box, Homes.rect(other, p.x, p.z, p.r)) then
 			return false, "Something's there"
 		end
 	end

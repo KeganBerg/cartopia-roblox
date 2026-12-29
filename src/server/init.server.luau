@@ -3612,7 +3612,17 @@ do
 		-- Canary Deep, the abandoned mine behind the Old Granite Quarry (server/Mine, shared/Mine): its
 		-- rides and gem veins, kept with the side quests.
 		if (require(ReplicatedStorage.Shared.Mine) :: any).OPEN then
-			local okM, errM = pcall((require(script.Mine) :: any).start, remotes, findOpts)
+			local mineOpts: any = table.clone(findOpts) :: any
+			-- (Gem Rush's board: server/GemRush.)
+			mineOpts.backend = {
+				ordered = function(name: string): any
+					return DataStoreService:GetOrderedDataStore(name)
+				end,
+				plain = function(name: string): any
+					return DataStoreService:GetDataStore(name)
+				end,
+			}
+			local okM, errM = pcall((require(script.Mine) :: any).start, remotes, mineOpts)
 			if not okM then
 				warn(`Canary Deep: {errM}`)
 			end

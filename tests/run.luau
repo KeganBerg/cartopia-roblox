@@ -4,6 +4,7 @@
 -- A tiny runner so the shared modules can be tested outside Studio, with plain Luau.
 
 local files = {
+	"./gemrush",
 	"./suspension", "./doorswing", "./driverpose", "./peoplemoves",
 	"./baked",
 	"./nature", "./wildair", "./plantlean",
