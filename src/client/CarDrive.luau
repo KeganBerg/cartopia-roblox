@@ -148,7 +148,24 @@ end
 type Seated = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, from: CFrame, parts: { [number]: { on: string, off: CFrame? } } }
 
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
-local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State, seat: { [number]: boolean }?, driver: Seated? }? = nil
+type Body = { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State, seat: { [number]: boolean }?, driver: Seated? }
+local body: Body? = nil
+-- The next copy, put up unseen over the one that's showing (or the car itself) till it's drawn: Roblox takes up
+-- to a third of a second over new parts, and the car would blink out for that long (filmed in Studio 2026-12-29).
+local coming: { body: Body, since: number }? = nil
+local DRAWN = 0.4
+CarDrive.DRAWN = DRAWN
+local UNSEEN = 0.985
+-- The car just got in, still standing where it was (client/GetIn): the only one to be seen till the driver's own
+-- copy is drawn, when it goes (`over`) in the same frame.
+local over: (() -> ())? = nil
+local instead: Model? = nil -- and the car itself
+local begun = 0 -- when this drive began
+local boarded = false -- the car has rocked as they sat down in it
+-- When the driver's pieces last came, if they came after the car's own (server/Driver seats them once their look
+-- has loaded), and since when they've been waiting unseen in the copy.
+local late: number? = nil
+local seating: number? = nil
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
 -- How hard the car is being pulled round its bend, studs a second squared, positive to the right (the
@@ -254,6 +271,58 @@ local function dropBody()
 	body = nil
 end
 
+-- Shows a copy, or puts it out of sight but still drawn. (Its windows go down inside the doors for that:
+-- exactly on the ones showing, the two flicker.)
+function CarDrive.show(copy: Model, on: boolean)
+	for _, d in copy:GetDescendants() do
+		if seen(d) then
+			(d :: any).LocalTransparencyModifier = if on then 0 else UNSEEN
+		elseif switchable(d) then
+			if not on and (d :: any).Enabled then
+				d:SetAttribute("Coming", true);
+				(d :: any).Enabled = false
+			elseif on and d:GetAttribute("Coming") then
+				(d :: any).Enabled = true
+			end
+		end
+	end
+end
+
+-- (`model`: the car that stands there till then.)
+function CarDrive.over(gone: () -> (), model: Model?): () -> ()
+	instead = model
+	local function go()
+		if over ~= go then
+			return
+		end
+		over, instead = nil, nil
+		gone()
+		-- (No copy of the real one was to be had: it's shown itself.)
+		local character = player.Character
+		local real = character and character:FindFirstChild("Car")
+		for _, d in if real and not body then real:GetDescendants() else {} do
+			if seen(d) then
+				(d :: any).LocalTransparencyModifier = 0
+			end
+		end
+	end
+	over = go
+	return go
+end
+
+-- (It isn't got in after all.)
+function CarDrive.stay()
+	over = nil
+end
+
+local function dropComing()
+	if coming then
+		coming.body.added:Disconnect()
+		coming.body.copy:Destroy()
+		coming = nil
+	end
+end
+
 local sat = false -- this time in the car, the driver has come in through its door
 local bodyTried = -math.huge -- when the copy was last built, or tried
 
@@ -287,11 +356,149 @@ local function seated(copy: Model, car: Model, copies: { BasePart }, rel: { CFra
 	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, parts = parts }
 end
 
+-- The ground under each wheel (below), and a car's springs come to rest on it before it's first seen: they start out
+-- on the flat, and it stood too high over its wheels for a moment.
+local feel: (at: CFrame, wheels: { Suspension.Wheel }) -> { number? }
+-- (`shown`: the car it's taking over from, as it stands: it starts out lying just as that does.)
+local function settle(sway: Suspension.State, at: CFrame, shown: CFrame?)
+	local ground: { number? }? = nil
+	if shown and shown.UpVector.Y > 0.7 then
+		local own = {}
+		for i, w in sway.wheels do
+			local p, up = at * Vector3.new(w.x, 0, w.z), shown.UpVector
+			own[i] = shown.Y - ((p.X - shown.X) * up.X + (p.Z - shown.Z) * up.Z) / up.Y - at.Y
+		end
+		ground = own
+	elseif at.UpVector.Y > 0.99 then
+		ground = feel(at, sway.wheels)
+	end
+	-- (On it already, or a wheel over a dip would hang there.)
+	for i in sway.wheels do
+		sway.high[i] = (ground and ground[i]) or 0
+	end
+	Suspension.rest(sway)
+	for _ = 1, 90 do
+		Suspension.step(sway, 1 / 60, { ahead = 0, side = 0, y = at.Y, speed = 0 }, ground)
+	end
+end
+
+-- How a car left standing at `cf` (upright, its nose along +Z) lies on the ground there, as it would with
+-- somebody at the wheel. (Parked bolt upright on a hillside, it tipped over as they got in: Studio, 2026-12-29.)
+function CarDrive.lie(model: Model, cf: CFrame): CFrame
+	local rig = Wheels.rig(model, model:GetAttribute("Model") :: string?)
+	if not rig or cf.UpVector.Y < 0.99 then
+		return cf
+	end
+	local sway = Suspension.new(Wheels.spots(rig))
+	local was = groundRay.FilterDescendantsInstances
+	groundRay.FilterDescendantsInstances = { player.Character :: any, model, if body then body.copy else model }
+	settle(sway, cf * FLIP)
+	groundRay.FilterDescendantsInstances = was
+	return cf * FLIP * Suspension.ground(sway) * FLIP
+end
+
+-- Got in by the door: the driver comes in through it once they're here, and it's shut after them.
+local function takeSeat(made: Body)
+	if not CarDoor.isOpen() then
+		return
+	end
+	local driver = made.copy:FindFirstChild("Driver")
+	if not driver then
+		-- (Their driver's not here yet: driven off already, it doesn't hang open down the road.)
+		sat = true
+		CarDoor.shut(if math.abs(state.speed) > 2 then 0 else 1.2)
+		return
+	end
+	local seat: { [number]: boolean } = {}
+	for i, p in made.parts do
+		if p:IsDescendantOf(driver) then
+			seat[i] = true
+		end
+	end
+	made.seat = seat
+	if sitting == nil and not sat then
+		sitting, sat = 0, true
+		CarDoor.shut(SIT * 0.8)
+	end
+end
+
+-- Shows a copy in place of the one before it, or of the car itself.
+local function install(made: Body)
+	local copy = made.copy
+	CarDrive.show(copy, true)
+	local first = body == nil
+	dropBody()
+	for _, d in made.car:GetDescendants() do
+		if seen(d) then
+			(d :: any).LocalTransparencyModifier = 1
+			table.insert(made.hidden, d)
+		elseif switchable(d) and (d :: any).Enabled then
+			(d :: any).Enabled = false
+			table.insert(made.switched, d)
+		end
+	end
+	body = made
+	seating = nil
+	CarDoor.ride(copy, made.car:GetAttribute("Model"))
+	takeSeat(made)
+	local root = select(3, parts())
+	if first and root and not carried then
+		settle(made.sway, root.CFrame * CFrame.new(made.pivot), if over and instead and instead.Parent then instead:GetPivot() else nil)
+	end
+	if not boarded and math.abs(state.speed) < 3 then
+		boarded = true
+		Suspension.board(made.sway)
+	end
+	groundRay.FilterDescendantsInstances = { player.Character :: any, copy }
+	if over then
+		over()
+	end
+end
+
+-- Puts just the driver in the copy that's showing, unseen till they're drawn. (The whole car made again for them,
+-- its wheels broke up for a moment: Studio, 2026-12-29.)
+local function addDriver(root: BasePart, made: Body)
+	local real = made.car:FindFirstChild("Driver")
+	if not real then
+		return
+	end
+	local originals: { BasePart } = {}
+	for _, d in real:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(originals, d)
+			d:SetAttribute("CarDriveI", #originals)
+		end
+	end
+	local copy = real:Clone()
+	for _, d in copy:GetDescendants() do
+		if d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("Sound") or d:IsA("Light") or d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			local i = d:GetAttribute("CarDriveI")
+			local orig = if type(i) == "number" then originals[i] else nil
+			if orig then
+				d.Anchored = true
+				d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+				table.insert(made.parts, d)
+				table.insert(made.rel, root.CFrame:ToObjectSpace(orig.CFrame))
+			end
+		end
+	end
+	-- (The real one's there to be seen till this one's drawn.)
+	CarDrive.show(copy :: Model, false)
+	copy.Parent = made.copy
+	made.driver = seated(made.copy, made.car, made.parts, made.rel, made.pivot)
+	seating = os.clock()
+end
+
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 	bodyTried = os.clock()
 	-- (The same car drawn again as more of it arrives: it goes on rocking.)
 	local was = if body and body.car == car then body.sway else nil
-	dropBody()
+	if body and body.car ~= car then
+		dropBody()
+	end
+	dropComing()
 	local originals: { BasePart } = {}
 	for _, d in car:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -305,9 +512,17 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 	for i, p in originals do
 		p:SetAttribute("CarDriveI", i)
 	end
+	-- (Its smoke and lights are off while a copy stands in for it: the next copy is made with them on.)
+	local off = if body then body.switched else {}
+	for _, d in off do
+		(d :: any).Enabled = true
+	end
 	local ok, copy = pcall(function()
 		return car:Clone()
 	end)
+	for _, d in off do
+		(d :: any).Enabled = false
+	end
 	if not ok or not copy then
 		return
 	end
@@ -335,17 +550,6 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 	end
 	copy.Name = "DrivenCar"
 	copy.Parent = workspace
-	local hidden: { Instance } = {}
-	local switched: { Instance } = {}
-	for _, d in car:GetDescendants() do
-		if seen(d) then
-			(d :: any).LocalTransparencyModifier = 1
-			table.insert(hidden, d)
-		elseif switchable(d) and (d :: any).Enabled then
-			(d :: any).Enabled = false
-			table.insert(switched, d)
-		end
-	end
 	-- The copy's wheels, measured from the root turned round (the car faces the avatar's -Z).
 	local rig = Wheels.rig(copy, car:GetAttribute("Model") :: string?, root.CFrame * FLIP, copies)
 	if rig then
@@ -353,16 +557,19 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		rig.own = true
 	end
 	local pivot = Vector3.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0)
-	body = {
+	local made: Body = {
 		car = car,
 		copy = copy,
 		parts = copies,
 		rel = rel,
-		hidden = hidden,
-		switched = switched,
+		hidden = {},
+		switched = {},
 		pivot = pivot,
 		added = car.DescendantAdded:Connect(function(d: Instance)
-			if seen(d) or switchable(d) then
+			local driver = car:FindFirstChild("Driver")
+			if driver and (d == driver or d:IsDescendantOf(driver)) then
+				late = os.clock()
+			elseif seen(d) or switchable(d) then
 				stale = true
 			end
 		end),
@@ -370,29 +577,14 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		sway = if was then was else Suspension.new(if rig then Wheels.spots(rig) else nil),
 		driver = seated(copy, car, copies, rel, pivot),
 	}
-	-- Got in by the door: the driver comes in through it once their copy's here, and it's shut after them.
-	CarDoor.ride(copy, car:GetAttribute("Model"))
-	if CarDoor.isOpen() then
-		local driver = copy:FindFirstChild("Driver")
-		if driver then
-			local seat: { [number]: boolean } = {}
-			for i, p in copies do
-				if p:IsDescendantOf(driver) then
-					seat[i] = true
-				end
-			end
-			body.seat = seat
-			if sitting == nil and not sat then
-				sitting, sat = 0, true
-				CarDoor.shut(SIT * 0.8)
-			end
-		else
-			CarDoor.shut(1.2)
-		end
+	stale, late = false, nil
+	if CarDoor.isOpen() and not over and not body then
+		-- (Nothing else is there of it but its door's pieces, open, and the real one would show it shut.)
+		install(made)
+	else
+		CarDrive.show(copy, false)
+		coming = { body = made, since = os.clock() }
 	end
-	groundRay.FilterDescendantsInstances = { player.Character :: any, copy }
-
-	stale = false
 end
 
 -- Roblox's controls still read the keys and the phone stick (CarDrive reads them back with
@@ -426,17 +618,15 @@ local function begin()
 	tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 	drift = Drift.new()
 	side, travelled = 0, yaw
-	state.speed = flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
+	-- (Got in standing, it stands: how fast you'd walked up to it isn't the car's.)
+	state.speed = if over then 0 else flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
 	camYaw = yaw
 	camY = nil
 	orbit = 0
 	zoom = 1
 	fov = workspace.CurrentCamera.FieldOfView
-	sat, sitting = false, nil
+	sat, sitting, boarded, begun = false, nil, false, os.clock()
 	pcall(makeBody, root, humanoid, car)
-	if body and math.abs(state.speed) < 3 then
-		Suspension.board(body.sway)
-	end
 	local character = player.Character
 	if character then
 		pcall(makeMount, character, root)
@@ -453,7 +643,11 @@ local function finish()
 	hitX, hitZ, kickX, kickZ, stepX, stepZ, shaking = 0, 0, 0, 0, 0, 0, 0
 	carried, flying = false, false
 	quietControls(nil)
+	dropComing()
 	dropBody()
+	if over then
+		over()
+	end
 	dropMount()
 	orbitTouch = nil
 	orbitHeld = false
@@ -487,10 +681,54 @@ local function physicsStep(dt: number)
 	if not (humanoid and root) then
 		return
 	end
+	-- (Its driver comes a moment after the car itself, server/Driver: the copy still waiting is made again with them in
+	-- it. Made again once it's shown, the seat was empty for that long and the wheels broke up: Studio, 2026-12-29.)
+	if coming and (stale or late) and car and coming.body.car == car and os.clock() - begun < 1 then
+		pcall(makeBody, root, humanoid, car)
+	end
+	local wait = if over then math.abs(state.speed) < 2 else body ~= nil or not CarDoor.isOpen()
+	local drawn = coming ~= nil and os.clock() - coming.since > DRAWN
+	if over and coming and drawn and not coming.body.copy:FindFirstChild("Driver") and (Catalog.CABINS or {})[coming.body.car:GetAttribute("Model")] then
+		-- (Their driver's still to come: you're still standing by the car till then.)
+		drawn = os.clock() - begun > 1
+	end
+	if coming and (coming.body.car ~= car or drawn or not wait) then
+		local next = coming.body
+		if next.car ~= car then
+			dropComing()
+		else
+			coming = nil
+			install(next)
+		end
+	end
+	if body and body.car == car and not coming and not stale then
+		if late and os.clock() - late > 0.05 then
+			late = nil
+			if body.copy:FindFirstChild("Driver") then
+				stale = true -- (Someone new at the wheel.)
+			else
+				pcall(addDriver, root, body)
+			end
+		elseif seating and os.clock() - seating > DRAWN then
+			seating = nil
+			local driver = body.copy:FindFirstChild("Driver")
+			if driver then
+				local real = body.car:FindFirstChild("Driver")
+				for _, d in if real then real:GetDescendants() else {} do
+					if seen(d) then
+						(d :: any).LocalTransparencyModifier = 1
+						table.insert(body.hidden, d)
+					end
+				end
+				CarDrive.show(driver :: Model, true)
+			end
+		end
+	end
 	-- (No copy yet: the car's pieces hadn't reached this player when they got in, so it's tried
 	-- again until they have. Without it the car drives with no lean and its wheels don't turn.)
-	local retry = body == nil and os.clock() - bodyTried > 2
-	if car and ((body and body.car ~= car) or stale or retry) then
+	-- (At once to begin with: its door hangs open waiting for it, and gives up after 1.5 s.)
+	local retry = body == nil and (os.clock() - begun < 3 or os.clock() - bodyTried > 2)
+	if car and not coming and ((body and body.car ~= car) or stale or retry) then
 		stale = false
 		tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 		pcall(makeBody, root, humanoid, car)
@@ -613,7 +851,7 @@ end
 -- The ground under each of the car's wheels, over the spot under its middle (nil: none in reach, or
 -- too steep to stand on).
 local under: { number? } = {}
-local function feel(at: CFrame, wheels: { Suspension.Wheel }): { number? }
+function feel(at: CFrame, wheels: { Suspension.Wheel }): { number? }
 	local reach = Suspension.REACH
 	for i, w in wheels do
 		local from = at * Vector3.new(w.x, reach, w.z)
@@ -650,6 +888,22 @@ local function renderStep(dt: number)
 		titleMount.CFrame = here
 	end
 
+	-- (Two of the car at once would show: the one standing is it for now.)
+	local _, _, _, real = parts()
+	if over and real and not body then
+		for _, d in real:GetDescendants() do
+			if seen(d) then
+				(d :: any).LocalTransparencyModifier = 1
+			end
+		end
+	end
+	if coming then
+		local cfs = {}
+		for i, r in coming.body.rel do
+			cfs[i] = here * (if coming.body.parts[i].Transparency > 0.05 then CFrame.new(0, -1.5, 0) else CFrame.identity) * r
+		end
+		workspace:BulkMoveTo(coming.body.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 	if body then
 		keepHidden()
 		-- Carried round a loop or thrown through the air by something else, there's no ground to feel.
@@ -952,6 +1206,7 @@ function CarDrive.start(isBoosting: () -> boolean, isDrifting: (() -> boolean)?)
 	player.CharacterAdded:Connect(function()
 		if active then
 			active = false
+			dropComing()
 			dropBody()
 		end
 		dropMount()

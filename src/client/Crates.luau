@@ -302,7 +302,8 @@ end
 -- three clocks (seconds since the prize landed, since the ×10 results came up, or since a prize was
 -- picked in them), glides up and fades in (client/Arrive). All of it is drawn beforehand, as the
 -- crate starts to open, so nothing has to be built in the frame the prize lands.
-type Beat = "landed" | "results" | "picked"
+-- And a fourth, "next": since the next crate started to fall, for the menu that comes up with it.
+type Beat = "landed" | "results" | "picked" | "next"
 local arrivals: { { item: Arrive.Item, beat: Beat, leave: number? } } = {}
 -- (`leave`: when it fades away again, for a name in a ×10 run.)
 local function arrive(gui: GuiObject, beat: Beat, opts: Arrive.Opts, leave: number?)
@@ -312,13 +313,39 @@ end
 -- prize cards are still up over the depot).
 local resultsAt: number? = nil
 local pickedAt: number? = nil
+local nextAt: number? = nil
+-- What was written over a prize, fading out as the prize leaves, and since when.
+local going: { frame: Frame, items: { { item: Arrive.Item, at: number } }, since: number? }? = nil
 -- The "tap to skip" words: there from the start, breathing slowly, gone as the prize lands.
 local skipLabel: TextLabel? = nil
 
+-- (How long ago the prize on the lift landed, kept for when it leaves.)
+local lastLanded: number? = nil
+
 local function pose(landed: number?, now: number)
+	lastLanded = landed or lastLanded
 	local still = Motion.reduced()
+	local g = going
+	if g then
+		local since = g.since or now
+		g.since = since
+		local keep, back = 1 - math.clamp((now - since) / 0.2, 0, 1), 1 - math.clamp((now - since) / 0.34, 0, 1)
+		for _, a in g.items do
+			local it = a.item
+			if it.solid then
+				-- (A big card goes back the way it came.)
+				it:pose(math.min(a.at, it.delay + it.len * back), 1)
+			else
+				it:pose(a.at, keep)
+			end
+		end
+		if back <= 0 then
+			g.frame:Destroy()
+			going = nil
+		end
+	end
 	for _, a in arrivals do
-		local t = if a.beat == "landed" then landed elseif a.beat == "results" then resultsAt and now - resultsAt else pickedAt and now - pickedAt
+		local t = if a.beat == "landed" then landed elseif a.beat == "results" then resultsAt and now - resultsAt elseif a.beat == "next" then nextAt and now - nextAt else pickedAt and now - pickedAt
 		local at = if t == nil then -math.huge elseif still and t >= 0 then math.huge else t
 		local keep = if a.leave and t then 1 - math.clamp((t - a.leave) / 0.13, 0, 1) else 1
 		a.item:pose(at, keep)
@@ -326,6 +353,10 @@ local function pose(landed: number?, now: number)
 	local s = skipLabel
 	if s then
 		local k = 1 - math.clamp(((landed or -10) + 0.4) / 0.3, 0, 1)
+		-- (After Again: once the last prize's buttons have faded, not over them.)
+		if nextAt then
+			k *= math.clamp((now - nextAt) / 0.3, 0, 1)
+		end
 		s.Visible = k > 0
 		local clear = 1 - k * (if still then 1 else 0.86 + 0.14 * math.cos(now * 3.2))
 		s.TextTransparency = clear
@@ -587,8 +618,10 @@ end
 
 -- Done with what's shown: the next prize handed over late, or back to the crates.
 local function nextOne()
+	if state.phase ~= "open" then
+		return
+	end
 	timer += 1
-	CrateScene.sendOff()
 	state.shown = false
 	if #state.queue > 1 then
 		table.remove(state.queue, 1)
@@ -620,7 +653,6 @@ local function go(count: number, free: string?, chain: boolean?)
 		state.queue = {}
 		state.ten = nil
 		state.summary = nil
-		CrateScene.sendOff()
 		CrateScene.run(def, "full")
 	end
 	state.phase = "wait"
@@ -1219,10 +1251,41 @@ function Crates.draw(parent: Instance, ctx: any)
 	end
 
 	local function drawAll()
+		local starts = CrateScene.nextAt()
+		if starts and starts ~= nextAt then
+			-- A prize is leaving: its name, cards and buttons fade out with it.
+			if going then
+				going.frame:Destroy()
+			end
+			local over = Ui.new("Frame", { Name = "Going", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6, Parent = root })
+			local items = {}
+			local landed, now = lastLanded, select(2, CrateScene.times()) :: number
+			for _, a in arrivals do
+				local top: Instance = a.item.gui
+				while top.Parent and top.Parent ~= root and top.Parent ~= over do
+					top = top.Parent
+				end
+				if top.Parent and a.item.gui.Visible and not a.leave then
+					top.Parent = over
+					local t = if a.beat == "landed" then landed elseif a.beat == "results" then resultsAt and now - resultsAt else pickedAt and now - pickedAt
+					table.insert(items, { item = a.item, at = t or math.huge })
+				end
+			end
+			for _, d in over:GetDescendants() do
+				if d:IsA("GuiButton") then
+					d.Active = false
+					d.Interactable = false
+				end
+			end
+			going = { frame = over, items = items, since = nil }
+		end
+		nextAt = starts
 		table.clear(arrivals)
 		skipLabel = nil
 		for _, c in root:GetChildren() do
-			c:Destroy()
+			if not (going and c == going.frame) then
+				c:Destroy()
+			end
 		end
 		local s = store.useGame.getState()
 		local level = s.level
@@ -1656,6 +1719,10 @@ function Crates.draw(parent: Instance, ctx: any)
 		if total > room then
 			Ui.new("UIScale", { Scale = room / total, Parent = dock })
 		end
+		-- It comes up as the next crate falls in, not over the prize that's leaving.
+		if nextAt then
+			arrive(dock, "next", { delay = 0.1, len = 0.5, dy = 28, span = H })
+		end
 	end
 
 	local function render()
@@ -1719,6 +1786,10 @@ function Crates.debugResults()
 end
 function Crates.debugDone()
 	nextOne()
+end
+-- (Again: straight on into the next one.)
+function Crates.debugAgain()
+	go(1, nil, true)
 end
 function Crates.debugOpen(count: number)
 	go(count)

@@ -261,6 +261,10 @@ local function park(uid: string, at: CFrame, copy: Model, color: string?)
 	end
 	copy.Name = uid
 	copy:PivotTo(at)
+	-- (Along the hill it's on, as it was driven.)
+	pcall(function()
+		copy:PivotTo(CarDrive.lie(copy, at))
+	end)
 	-- Driven into, it's shoved and stays where it stops, as the city's parked cars (client/Crashes).
 	copy:SetAttribute("Parked", true)
 	copy:SetAttribute("ParkedUid", uid)
@@ -268,6 +272,28 @@ local function park(uid: string, at: CFrame, copy: Model, color: string?)
 	copy.Parent = parkedFolder
 	left = { uid = uid, model = copy, color = color }
 	changed()
+end
+
+-- The car to leave parked, put up unseen over the one still being driven while its door opens, so it's
+-- drawn by the time it takes over (Roblox takes up to a third of a second over new parts: its wheels
+-- and trim were missing for a moment, filmed in Studio 2026-12-29). Its windows wait down inside its
+-- doors: exactly on the ones showing, the two flicker. What's returned shows it, as it was.
+local function ready(copy: Model): () -> ()
+	local sunk: { BasePart } = {}
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency > 0.05 then
+			table.insert(sunk, d)
+			d.CFrame += Vector3.new(0, -1.5, 0)
+		end
+	end
+	CarDrive.show(copy, false)
+	copy.Parent = workspace
+	return function()
+		for _, d in sunk do
+			d.CFrame += Vector3.new(0, 1.5, 0)
+		end
+		CarDrive.show(copy, true)
+	end
 end
 
 local function groundUnder(p: Vector3, skip: { Instance }): number?
@@ -282,6 +308,66 @@ local function groundUnder(p: Vector3, skip: { Instance }): number?
 		hit = workspace:Raycast(p + Vector3.new(0, CarCall.STEP + 2, 0), Vector3.new(0, -(2 * CarCall.STEP + 4), 0), params)
 	end
 	return hit and hit.Position.Y
+end
+
+-- The player as they stand, to be seen by the car's open door from when the server sits them in it till
+-- the car's drawn with its driver (or they'd be nowhere for most of a second). What's returned takes it away.
+local function figure(model: Model): () -> ()
+	local character = player.Character
+	local root = rootPart()
+	if not character or not root then
+		return function() end
+	end
+	local was = character.Archivable
+	character.Archivable = true
+	local ok, copy = pcall(function()
+		return character:Clone()
+	end)
+	character.Archivable = was
+	if not ok or not copy then
+		return function() end
+	end
+	-- (It waits unseen over the car's roof, in a group that touches nobody: a figure with a Humanoid is solid whatever
+	-- its parts say, and it shoved the player where they stood, or the car as they were sat in it.)
+	local parts: { BasePart }, stood: { CFrame } = {}, {}
+	local up = model:GetPivot().Position + Vector3.new(0, 11, 0) - root.Position
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+			table.insert(stood, d.CFrame)
+			d.CFrame += up
+			pcall(function()
+				d.CollisionGroup = "Rider"
+			end)
+			d.Anchored = true
+			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+		elseif d:IsA("Humanoid") then
+			-- (Kept: Roblox only draws clothes on a figure with one.)
+			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			d.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			d.BreakJointsOnDeath = false
+			d.RequiresNeck = false
+			d.EvaluateStateMachine = false
+		elseif d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("LayerCollector") or d:IsA("Highlight") or d:IsA("ForceField") then
+			d:Destroy()
+		end
+	end
+	copy.Name = "GettingIn"
+	CarDrive.show(copy, false)
+	copy.Parent = workspace
+	local from = root.Position
+	local watch: RBXScriptConnection
+	watch = RunService.RenderStepped:Connect(function()
+		if driving() or (root.Position - from).Magnitude > 3 then
+			watch:Disconnect()
+			workspace:BulkMoveTo(parts, stood, Enum.BulkMoveMode.FireCFrameChanged)
+			CarDrive.show(copy, true)
+		end
+	end)
+	return function()
+		watch:Disconnect()
+		copy:Destroy()
+	end
 end
 
 function GetIn.enter(uid: string, model: Model)
@@ -304,11 +390,24 @@ function GetIn.enter(uid: string, model: Model)
 	end
 	-- (Its door swings open while the server sits you in it, and shuts after you: client/CarDrive.)
 	pcall(CarDoor.open, model, model:GetAttribute("Model"))
+	-- (It stays standing here, the only one to be seen, till the real one round the avatar is drawn. Then a
+	-- parked copy goes for good, and a town's own hides while the player drives the real one.)
+	local _, away = pcall(figure, model)
+	local gone = CarDrive.over(function()
+		pcall(away)
+		if again then
+			model:Destroy()
+		else
+			model:PivotTo(HIDDEN)
+		end
+	end, model)
 	local ok, good = pcall(function()
 		return rem:InvokeServer("enter", { uid = uid, model = model:GetAttribute("Model"), color = color, cf = cf })
 	end)
 	busy = false
 	if not (ok and good == true) then
+		CarDrive.stay()
+		pcall(away)
 		if not again then
 			source(uid).give(uid)
 		end
@@ -318,21 +417,19 @@ function GetIn.enter(uid: string, model: Model)
 		CarDoor.shut()
 		return
 	end
-	CarDoor.hold(model)
 	if again and left then
-		-- In the parked car again: its copy goes (the real one is round the avatar now).
+		-- In the parked car again: its copy goes as the real one takes over (`gone`).
 		local id = left.model:GetAttribute("CrashId")
 		if type(id) == "number" then
 			Crashes.drop(`parked:{id}`)
 		end
-		left.model:Destroy()
 		left = nil
 	else
-		-- In another car: the one parked before goes back (one car out at a time), and the
-		-- town's copy of this one hides while the player drives the real one.
+		-- In another car: the one parked before goes back (one car out at a time).
 		giveBack()
-		model:PivotTo(HIDDEN)
 	end
+	-- (Whatever happens to the real one, it doesn't stand there for long.)
+	task.delay(2.5, gone)
 	riding = uid
 	ridingColor = if type(color) == "string" then color else nil
 	if not string.find(uid, "^visitor:") then
@@ -424,12 +521,38 @@ function GetIn.exit()
 	busy = true
 	-- The car as it is, taken before the server takes it off the avatar.
 	local copy = snapshot()
+	local reveal: (() -> ())? = nil
+	local watch: RBXScriptConnection? = nil
 	local id = copy and copy:GetAttribute("Model")
 	local drawn = CarDrive.drawn()
 	if drawn then
 		local _, wait = pcall(CarDoor.open, drawn, id)
 		-- (Standing still, the door's on its way before you're out.)
 		local root = rootPart()
+		if copy and root and root.AssemblyLinearVelocity.Magnitude < 4 then
+			pcall(function()
+				copy:PivotTo(CarDrive.lie(copy, copy:GetPivot()))
+			end)
+			local show = ready(copy)
+			local shown = false
+			local function appear()
+				if not shown then
+					shown = true
+					if watch then
+						watch:Disconnect()
+					end
+					show()
+					pcall(CarDoor.ride, copy, id)
+				end
+			end
+			reveal = appear
+			-- (Shown the frame the driven one goes, a little before the server's answer is here or after.)
+			watch = RunService.RenderStepped:Connect(function()
+				if not CarDrive.drawn() then
+					appear()
+				end
+			end)
+		end
 		if CarDoor.isOpen() and root and root.AssemblyLinearVelocity.Magnitude < 4 then
 			task.wait((if type(wait) == "number" then wait else 0) + 0.18)
 		end
@@ -440,6 +563,9 @@ function GetIn.exit()
 	busy = false
 	if not (ok and good == true) and driving() then
 		-- Still in it (the server said no: a race had just started): the car stays as it is.
+		if watch then
+			watch:Disconnect()
+		end
 		if copy then
 			copy:Destroy()
 		end
@@ -451,13 +577,20 @@ function GetIn.exit()
 	if ok and good == true and typeof(at) == "CFrame" and type(uid) == "string" and uid == was and copy then
 		park(uid, at, copy, ridingColor)
 		-- (Out through its door, which swings shut behind you.)
-		pcall(CarDoor.ride, copy, id)
+		if reveal then
+			task.delay(1, reveal)
+		else
+			pcall(CarDoor.ride, copy, id)
+		end
 		CarDoor.shut(0.5)
 		-- (A moment later: the server's move of the avatar has to arrive first.)
 		task.delay(0.15, function()
 			pcall(clearOut, at, copy)
 		end)
 	else
+		if watch then
+			watch:Disconnect()
+		end
 		if copy then
 			copy:Destroy()
 		end

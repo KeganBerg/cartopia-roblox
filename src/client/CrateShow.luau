@@ -49,7 +49,7 @@ export type Shown = { folder: Folder, step: (now: number, dt: number, stowed: bo
 
 -- Puts the first three of `cars` (best first: { model, color }) on their plinths in `parent`. They drop on to them one
 -- after the other from `at` (the scene's clock) on.
-function CrateShow.prizes(parent: Instance, cars: { Car }, wide: boolean, at: number, calm: boolean): Shown
+function CrateShow.prizes(parent: Instance, cars: { Car }, wide: boolean, at: number, calm: boolean, under: boolean?): Shown
 	local folder = Instance.new("Folder")
 	folder.Name = "Prizes"
 	local list: { { model: Model, rest: CFrame, from: number, done: boolean } } = {}
@@ -93,44 +93,58 @@ function CrateShow.prizes(parent: Instance, cars: { Car }, wide: boolean, at: nu
 		local foot = ORIGIN.Y - (box.Position.Y - dims.Y / 2)
 		local yaw = if size.X > size.Z then s.yaw - math.pi / 2 else s.yaw
 		local rest = base * CFrame.new(0, s.h * K + foot, 0) * CFrame.Angles(0, yaw, 0)
-		m:PivotTo(if calm then rest else Kit.HIDE)
+		m:PivotTo(if calm or under then rest else Kit.HIDE)
 		m.Parent = folder
-		table.insert(list, { model = m, rest = rest, from = at + 0.12 + (i - 1) * 0.1, done = calm })
+		table.insert(list, { model = m, rest = rest, from = at + 0.12 + (i - 1) * 0.1, done = calm or under == true })
 	end
-	folder.Parent = parent
-	build()
 	local parts: { BasePart }, rests: { CFrame } = {}, {}
-	local down = 0
+	local down = if under then 1 else 0
+	if not under then
+		folder.Parent = parent
+		build()
+	end
+	-- Everything that moves, and where it stands.
+	local function gather()
+		for _, c in list do
+			c.done = true
+			c.model:PivotTo(c.rest)
+		end
+		for _, d in folder:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(parts, d)
+				table.insert(rests, d.CFrame)
+			end
+		end
+	end
+	local function sink()
+		local off = Vector3.new(0, -2.8 * K * down * down * (3 - 2 * down), 0)
+		local cfs = table.create(#rests)
+		for i, r in rests do
+			cfs[i] = r + off
+		end
+		Kit.moveAll(parts, cfs)
+	end
 	return {
 		folder = folder,
-		-- `stowed`: they go down through the floor, out of the way of a prize (a tall screen has them
-		-- right behind it), and come back up after.
+		-- `stowed`: they go down through the floor, out of the way of a prize, and come back up as the
+		-- next crate falls in. (`under`: put together down there, so none of it shows till then.)
 		step = function(now: number, dt: number, stowed: boolean)
 			if built < #places then
 				build()
+				if under and built >= #places then
+					folder.Parent = parent
+					gather()
+					sink()
+				end
 				return
 			end
 			local was = down
 			down = math.clamp(down + (if stowed then dt else -dt) / 0.55, 0, 1)
 			if down ~= was then
 				if #parts == 0 then
-					for _, c in list do
-						c.done = true
-						c.model:PivotTo(c.rest)
-					end
-					for _, d in folder:GetDescendants() do
-						if d:IsA("BasePart") then
-							table.insert(parts, d)
-							table.insert(rests, d.CFrame)
-						end
-					end
+					gather()
 				end
-				local off = Vector3.new(0, -2.8 * K * down * down * (3 - 2 * down), 0)
-				local cfs = table.create(#rests)
-				for i, r in rests do
-					cfs[i] = r + off
-				end
-				Kit.moveAll(parts, cfs)
+				sink()
 			end
 			for _, c in list do
 				if not c.done and now >= c.from then

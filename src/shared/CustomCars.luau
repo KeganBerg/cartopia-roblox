@@ -140,7 +140,7 @@ local function draw(model: string, b: any)
 		table.insert(parts, q)
 	end
 	Catalog.MODELS[model] = parts
-	for _, key in { "MOD_DROPS", "MOD_REDRAWS", "WHEELS", "RIMS", "STANCE", "PANEL_DROPS", "CABINS", "HAT_SPOTS", "TOWN_SIZE", "SPINS" } do
+	for _, key in { "MOD_DROPS", "MOD_REDRAWS", "WHEELS", "BRAKES", "RIMS", "STANCE", "PANEL_DROPS", "CABINS", "HAT_SPOTS", "TOWN_SIZE", "SPINS" } do
 		local t = Catalog[key]
 		if t then
 			t[model] = t[base]

@@ -608,9 +608,10 @@ local function Shards(folder: Instance, glow: string): Shower
 		age += dt
 		local cfs = {}
 		-- They lie there glinting for a moment, then go.
-		local gone = age > 4.2
 		for i, c in list do
-			if gone then
+			-- (One after another, down through the floor: all at once, they blinked out.)
+			local going = math.max(0, age - 3.2 - i / SHARDS * 1.2)
+			if going > 0.35 then
 				cfs[i] = HIDE
 				continue
 			end
@@ -643,7 +644,7 @@ local function Shards(folder: Instance, glow: string): Shower
 				c.rz += (flatOf(c.rz) - c.rz) * k
 				c.y = groundAt(c.x, c.z, NO_FLAPS) + c.hy
 			end
-			cfs[i] = CFrame.new(ORIGIN + P(c.x, c.y, c.z)) * CFrame.Angles(c.rx, c.ry, c.rz)
+			cfs[i] = CFrame.new(ORIGIN + P(c.x, c.y - 2 * going * going, c.z)) * CFrame.Angles(c.rx, c.ry, c.rz)
 		end
 		moveAll(parts, cfs)
 	end
@@ -860,7 +861,9 @@ type Stage = {
 local depot: Folder? = nil
 local stage: Stage? = nil
 -- A won car on its way out: the stage it was won on, how it's going (client/CrateShow) and since when.
-local leaving: { s: Stage, car: CrateShow.Leaving, at: number, cam: CFrame, turn: number }? = nil
+-- (`clear`: when the next crate starts to fall, in seconds; `fold`: how long the opened one takes to
+-- fold away; `car`: the car driving off, or nil when the prize goes down with the turntable.)
+local leaving: { s: Stage, car: CrateShow.Leaving?, at: number, cam: CFrame, turn: number, clear: number, fold: number, len: number, coins: { CFrame }? }? = nil
 -- The cars on show behind the crate, and what they were picked for.
 local shown: { key: string, show: CrateShow.Shown }? = nil
 local active = false
@@ -975,8 +978,16 @@ local function clearStage()
 	end
 end
 
--- One crate on the lift, from dropping in to its prize: made fresh for every crate.
+local poseOpen: (s: Stage, style: string, after: number, fold: number?) -> ()
+local handOver: (s: Stage, quick: boolean) -> () -- (below, with the leaving itself)
+
+-- One crate on the lift, from dropping in to its prize: made fresh for every crate. An opened one
+-- hands over to it: what was won leaves as the new one falls in.
 function CrateScene.run(def: any, pace: Pace?, now: boolean?)
+	local before = stage
+	if before and before.st.landed and pace ~= "show" then
+		handOver(before, pace == "quick")
+	end
 	clearStage()
 	if pace == "show" then
 		endLeaving()
@@ -1053,7 +1064,7 @@ function CrateScene.run(def: any, pace: Pace?, now: boolean?)
 		crate = crate,
 		glow = glow,
 		st = {
-			born = if leaving then math.max(clock, leaving.at + Motion.AWAY_CLEAR) else -1, openAt = -1, charged = false, revealed = false, landed = false, skip = false,
+			born = if leaving then math.max(clock, leaving.at + leaving.clear) else -1, openAt = -1, charged = false, revealed = false, landed = false, skip = false,
 			vary = { lag = { 0, 0, 0, 0 }, side = 1 },
 		},
 		prize = nil,
@@ -1188,59 +1199,117 @@ function CrateScene.update(phase: Phase, drop: any?, look: CarLook?, onReveal: (
 	s.onReveal = onReveal
 end
 
--- A car you've won and are done with drives away, before the next crate (CrateScene.run) drops in.
-function CrateScene.sendOff()
-	local s = stage
-	local drop = s and s.drop
-	local m = s and s.prize
-	if not s or not m or not drop or Settings.reduced() or not (drop.kind == "car" or (drop.kind == "piece" and drop.uid)) then
-		return
-	end
-	if s.prizeAlongX or not s.st.landed or not s.st.turn then
+-- How long after a prize that doesn't drive off starts to go down the next crate falls in.
+local SINK_CLEAR = 0.2
+
+-- Done with an opened crate: it folds away into the lift and what it held leaves. A car drives off
+-- (your own in its new paint, hat or part too); coins and the rest go down with the turntable.
+function handOver(s: Stage, quick: boolean)
+	local drop, m = s.drop, s.prize
+	if Settings.reduced() or not drop then
 		return
 	end
 	endLeaving()
-	-- (Finish any rocking first: it's measured standing level on its wheels.)
-	local turn = s.st.turn
-	m:PivotTo(CFrame.new(ORIGIN + P(0, PLATE_Y, 0)) * CFrame.Angles(0, turn, 0) * CFrame.new(0, s.prizeFoot, 0))
+	local turn = s.st.turn or 0
+	local drives = m ~= nil and not quick and not s.prizeAlongX and not (drop.kind == "piece" and not drop.uid)
 	s.beam.Enabled = false
 	s.flash.Brightness = 0
-	local function floor(t: number, r: number): number
-		local plate = PLATE_Y + (LIFT + 0.02 - PLATE_Y) * Motion.away(t, turn).sink
-		-- (Off the lift's edge over a tyre's length, not a step.)
-		local k = math.clamp((r - 1.42) / 0.34, 0, 1)
-		return plate * (1 - k * k * (3 - 2 * k))
+	local car: CrateShow.Leaving? = nil
+	if m and drives then
+		-- (Finish any rocking first: it's measured standing level on its wheels.)
+		m:PivotTo(CFrame.new(ORIGIN + P(0, PLATE_Y, 0)) * CFrame.Angles(0, turn, 0) * CFrame.new(0, s.prizeFoot, 0))
+		local function floor(t: number, r: number): number
+			local plate = PLATE_Y + (LIFT + 0.02 - PLATE_Y) * Motion.away(t, turn).sink
+			-- (Off the lift's edge over a tyre's length, not a step.)
+			local k = math.clamp((r - 1.42) / 0.34, 0, 1)
+			return plate * (1 - k * k * (3 - 2 * k))
+		end
+		car = CrateShow.leave(m, (s.look :: CarLook).model, turn, s.prizeFoot, floor, s.dust, s.folder)
+		Sfx.play("arcade-rev", { length = 1.7, volume = 0.45 })
 	end
-	leaving = { s = s, car = CrateShow.leave(m, (s.look :: CarLook).model, turn, s.prizeFoot, floor, s.dust, s.folder), at = clock, cam = workspace.CurrentCamera.CFrame, turn = turn }
+	local clear = if drives then Motion.AWAY_CLEAR elseif quick then 0.05 else SINK_CLEAR
+	leaving = {
+		s = s, car = car, at = clock, cam = workspace.CurrentCamera.CFrame, turn = turn, clear = clear,
+		fold = if quick then 0.26 else 0.62,
+		len = clear + (if quick then PACE.quick.drop else PACE.full.drop), -- (the camera's back as it lands)
+	}
 	stage = nil
-	Sfx.play("arcade-rev", { length = 1.7, volume = 0.45 })
 end
 
--- One frame of a won car leaving: the sides and lid go down through the floor, the turntable sinks
--- back into the lift, and the car's away. (The camera is back at rest as the next crate lands.)
+-- When the next crate starts to fall, on the scene's clock, while one's being handed over to.
+function CrateScene.nextAt(): number?
+	return if leaving then leaving.at + leaving.clear else nil
+end
+
+-- One frame of an opened crate leaving: its sides draw in to the lift and its lid and lock shrink
+-- away, and the turntable sinks back into the lift as the car pulls off it (or takes the prize down).
 local function stepLeaving(dt: number)
 	local l = leaving
 	if not l then
 		return
 	end
 	local s, t = l.s, clock - l.at
-	local a = Motion.away(t, l.turn)
-	s.crate.root.visible = s.crate.root.visible and t < 0.5
-	local down = math.min(1, t / 0.45)
-	place(s.crate.root, CFrame.new(ORIGIN + P(0, -1.6 * down * down, 0)))
-	s.plate.visible = t < Motion.AWAY_CLEAR + 0.3
-	place(s.plate, CFrame.new(ORIGIN + P(0, PLATE_Y + (LIFT - 0.03 - PLATE_Y) * a.sink, 0)) * CFrame.Angles(0, if a.gone > 0 then Motion.away(0.59, l.turn).heading else a.heading, 0))
-	local dim = math.max(0, 1 - t / 1.2)
+	local x = math.clamp(t / l.fold, 0, 1)
+	local fold = x * x * (3 - 2 * x)
+	if s.burstAt then
+		poseOpen(s, OPEN_STYLE[s.def.id] or "pop", clock - s.burstAt, fold)
+	end
+	s.crate.root.visible = x < 1 and s.pace ~= "show"
+	place(s.crate.root, CFrame.new(ORIGIN))
+	if l.car then
+		local a = Motion.away(t, l.turn)
+		s.plate.visible = t < l.len - 0.05
+		place(s.plate, CFrame.new(ORIGIN + P(0, PLATE_Y + (LIFT - 0.03 - PLATE_Y) * a.sink, 0)) * CFrame.Angles(0, if a.gone > 0 then Motion.away(Motion.AWAY_TURN, l.turn).heading else a.heading, 0))
+	else
+		local at = CFrame.new(ORIGIN + P(0, PLATE_Y - 1.75 * fold, 0)) * CFrame.Angles(0, l.turn, 0)
+		s.plate.visible = x < 1
+		place(s.plate, at)
+		s.prizeNode.visible = s.prizeNode.visible and x < 1
+		place(s.prizeNode, at)
+		if s.prize then
+			s.prize:PivotTo(if x < 1 then at * CFrame.new(0, s.prizeFoot, 0) else HIDE)
+		end
+	end
+	local dim = math.max(0, 1 - t / l.len)
 	s.key.Brightness = math.min(s.key.Brightness, dim)
 	s.rim.Brightness = math.min(s.rim.Brightness, dim)
 	for _, sh in s.showers do
-		if s.burstAt then
+		if (sh :: any).coin then
+			-- (Coins on the floor go down through it, one after another.)
+			local lie = l.coins
+			if not lie then
+				lie = {}
+				for i, p in sh.parts do
+					lie[i] = p.CFrame
+				end
+				l.coins = lie
+			end
+			local cfs = {}
+			for i, at in lie do
+				local k = math.clamp((t / l.fold - (i % 9) / 9 * 0.6) / 0.4, 0, 1)
+				cfs[i] = if k < 1 then at - Vector3.new(0, (at.Y - ORIGIN.Y + 0.4 * K) * k * k, 0) else HIDE
+			end
+			moveAll(sh.parts, cfs)
+		elseif s.burstAt then
 			sh.step(clock - s.burstAt, math.min(dt, 1 / 30))
 		end
 	end
-	if l.car.step(t) then
+	-- (What still flutters down does so round the next crate.)
+	local settled = s.burstAt == nil or clock - s.burstAt > 4.8
+	if l.car then
+		if l.car.step(t) and settled then
+			endLeaving()
+		end
+	elseif t > l.len and (settled or t > 3) then
 		endLeaving()
 	end
+end
+
+-- The prizes on show stand under the floor while a crate opens and its prize leaves, and come up as
+-- the next one falls in.
+local function tucked(): boolean
+	local l = leaving
+	return ((stage and stage.phase) or (coming and coming.phase) or "idle") ~= "idle" or (l ~= nil and clock < l.at + l.clear)
 end
 
 -- The best cars the picked crate holds, on show behind it (best first).
@@ -1255,7 +1324,7 @@ function CrateScene.showPrizes(cars: { CrateShow.Car })
 	if shown then
 		shown.show.folder:Destroy()
 	end
-	shown = { key = key, show = CrateShow.prizes(depot, cars, CrateScene.wide(), clock, Settings.reduced()) }
+	shown = { key = key, show = CrateShow.prizes(depot, cars, CrateScene.wide(), clock, Settings.reduced(), tucked()) }
 end
 
 -- How far up the prize stands once it's shown: 1 clears a name and buttons under it.
@@ -1366,17 +1435,21 @@ local function poseShut(s: Stage, now: number, dt: number, t: number, charge: nu
 end
 
 -- The crate once it has burst, `after` seconds on: each kind comes apart its own way.
-local function poseOpen(s: Stage, style: string, after: number)
+-- (`fold`: 0 to 1 as it's put away again: the sides draw in to the lift like shutters, and what was
+-- thrown off shrinks away where it lies.)
+function poseOpen(s: Stage, style: string, after: number, fold: number?)
+	local out = 1 - (fold or 0)
 	local falling = if s.pace == "quick" then after * QUICKER else after
 	local st, c = s.st, s.crate
-	c.root.cf = CFrame.new(P(0, LIFT, 0))
+	c.root.cf = CFrame.new(P(0, LIFT - 0.3 * (1 - out), 0))
 	local lid = c.lid
+	lid.scale = Vector3.one * math.max(0.01, out)
 	if style == "chest" then
 		-- The lid swings back on its hinge, then goes over with the back as that falls.
 		local a = Motion.chestLid(falling)
 		local b = Motion.side(falling - BACK_LAG)
-		local hinge = Vector3.new(0, 0.15 + S * math.cos(b), -S / 2 - S * math.sin(b))
-		lid.cf = CFrame.new(hinge * K) * CFrame.Angles(-a, 0, 0) * CF(0, 0, S / 2)
+		local hinge = Vector3.new(0, 0.15 + S * out * math.cos(b), -S / 2 - S * out * math.sin(b))
+		lid.cf = CFrame.new(hinge * K) * CFrame.Angles(-a, 0, 0) * CF(0, 0, S / 2 * out)
 	elseif style == "shatter" then
 		lid.visible = false
 	else
@@ -1401,6 +1474,7 @@ local function poseOpen(s: Stage, style: string, after: number)
 			g.cf = CFrame.identity
 		else
 			g.cf = CFrame.Angles(Motion.side(if style == "chest" and i == 2 then falling - BACK_LAG else at), 0, 0)
+			g.scale = Vector3.new(1, math.max(0.01, out), 1)
 		end
 	end
 	-- The lock or latches: snapped off, over and over, down flat on the floor in front.
@@ -1411,7 +1485,8 @@ local function poseOpen(s: Stage, style: string, after: number)
 		local flat = math.min(1, d.turn / (2 * math.pi))
 		-- (Heights here are from the front's hinge.)
 		local mid = Vector3.new(l.at.X + d.x, d.y - 0.15 - LIFT + 0.07 * flat, l.at.Z + d.z)
-		l.node.cf = CFrame.new(mid * K) * CFrame.Angles(d.turn - math.pi / 2 * flat, 0, side * 0.6 * flat) * CFrame.new(-l.at * K)
+		l.node.scale = Vector3.one * math.max(0.01, out)
+		l.node.cf = CFrame.new(mid * K) * CFrame.Angles(d.turn - math.pi / 2 * flat, 0, side * 0.6 * flat) * CFrame.new(-l.at * K * out)
 	end
 	c.core.Transparency = 1 - math.max(0, 1 - after * 4) * 0.85
 	c.coreLight.Brightness = math.max(0.12, 1.9 * (1 - after * 1.5))
@@ -1421,7 +1496,7 @@ end
 local function aimBack(cam: Camera)
 	local l = leaving
 	if l then
-		local x = math.clamp((clock - l.at) / 1.25, 0, 1)
+		local x = math.clamp((clock - l.at) / l.len, 0, 1)
 		cam.CFrame = l.cam:Lerp(base, x * x * (3 - 2 * x))
 	else
 		cam.CFrame = base
@@ -1433,7 +1508,7 @@ local function tick(dt: number)
 	local cam = workspace.CurrentCamera
 	clock += dt
 	if shown then
-		shown.show.step(clock, dt, ((s and s.phase) or (coming and coming.phase) or "idle") ~= "idle" and not CrateScene.wide())
+		shown.show.step(clock, dt, tucked())
 	end
 	stepLeaving(dt)
 	if coming and clock >= coming.from then

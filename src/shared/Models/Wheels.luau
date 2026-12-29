@@ -17,6 +17,7 @@ local Catalog = require("./Catalog")
 local Wheels = {}
 
 local WHEELS: { [string]: { number } } = (Catalog :: any).WHEELS or {}
+local BRAKES: { [string]: { number } } = (Catalog :: any).BRAKES or {}
 -- The furthest the front wheels are ever drawn turned, either way. The cars' arches are drawn
 -- snug round their tyres, so a wider turn swings the tyre's edges through the fender and the
 -- body beside it (Kegan, 2026-12-14: the Grandview Stretch's tyres poking up through its
@@ -36,6 +37,9 @@ type Corner = {
 export type Rig = {
 	parts: { BasePart },
 	corners: { Corner },
+	-- The brakes behind the spokes: they stand where the wheels do. (Up and down with the body on its
+	-- springs, they came out through the wheels as dark rings: Studio, 2026-12-29.)
+	still: { { index: number, rel: CFrame } },
 	radius: number, -- studs, at the car's size when rigged
 	base: number, -- wheelbase, studs
 	scale: number, -- the model's scale when rigged
@@ -121,6 +125,14 @@ function Wheels.rig(model: Model, carId: string?, frame: CFrame?, list: { BasePa
 			end
 		end
 	end
+	local still = {}
+	for _, n in (carId and BRAKES[carId]) or {} do
+		local b = model:FindFirstChild(tostring(n))
+		local i = b and b:IsA("BasePart") and table.find(parts, b)
+		if i and not taken[i] then
+			table.insert(still, { index = i, rel = f:ToObjectSpace(cfOf(i)) })
+		end
+	end
 	local front, back = 0, 0
 	for _, c in corners do
 		if c.front then
@@ -132,6 +144,7 @@ function Wheels.rig(model: Model, carId: string?, frame: CFrame?, list: { BasePa
 	return {
 		parts = parts,
 		corners = corners :: any,
+		still = still,
 		radius = math.max(radius, 0.5),
 		base = math.max(front - back, 1),
 		scale = model:GetScale(),
@@ -163,6 +176,9 @@ function Wheels.into(r: Rig, base: CFrame, cfs: { CFrame }, lift: { number }?)
 		for k, i in c.index do
 			cfs[i] = base * spin * c.rel[k]
 		end
+	end
+	for _, b in r.still do
+		cfs[b.index] = base * b.rel
 	end
 	local hook = Wheels.placed
 	if hook then

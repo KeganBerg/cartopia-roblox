@@ -186,6 +186,9 @@ if skyx then
 	local SkyImages = emu.require(RS.Shared.Models.SkyImages)
 	SkyImages.fliers = { leaf = 1, petal = 2, flake = 3 }
 	SkyImages.aurora = 4
+	for id = 1, 4 do
+		game.Workspace:SetAttribute(`Sky{id}`, `rbxassetid://{id}`) -- (as server/Sky does once it's looked up)
+	end
 	local SX = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.SkyExtras)
 	SX.seasonStart(Vector3.new(0, 0, 0))
 	local seen = {}
