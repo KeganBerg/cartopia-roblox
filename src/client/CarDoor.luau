@@ -579,7 +579,8 @@ end
 -- Another player's door, swung open on `car` (`loud`: 0 to 1). Drives itself from then on: shut it with
 -- CarDoor.shutOther, and tell it when their car's drawn by another model (CarDoor.rideOther). nil: that car
 -- has no door to open, or there are enough open already.
-function CarDoor.other(car: Model, id: any, loud: number): any
+-- `unseen`: only put up, ready for CarDoor.openOther.
+function CarDoor.other(car: Model, id: any, loud: number, unseen: boolean?): any
 	local entry = entryOf(id)
 	if not entry or not CarDoor.ready(id) or #others >= 3 then
 		return nil
@@ -588,14 +589,29 @@ function CarDoor.other(car: Model, id: any, loud: number): any
 	if not o then
 		return nil
 	end
-	o.near, o.cover, o.loud = false, DRAWN, loud
-	sound(1.8, 0.14 * loud)
-	Swing.open(o.swing)
-	draw(o)
+	o.loud = loud
+	if not unseen then
+		CarDoor.openOther(o)
+	end
 	return o
 end
 
+function CarDoor.openOther(o: any)
+	if not o.near or not table.find(others, o) then
+		return
+	end
+	o.near, o.cover = false, math.max(COVER, DRAWN - (os.clock() - o.up))
+	sound(1.8, 0.14 * o.loud)
+	Swing.open(o.swing)
+	draw(o)
+end
+
 function CarDoor.shutOther(o: any, wait: number?)
+	if o.near then
+		-- (Never opened.)
+		drop(o)
+		return
+	end
 	Swing.shut(o.swing, wait or 0)
 end
 

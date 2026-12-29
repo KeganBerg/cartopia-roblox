@@ -115,7 +115,8 @@ local function friend(player)
 		end
 		task.wait(4)
 		body.Car:SetAttribute("Door", "out")
-		task.wait(0.25)
+		-- (As long as client/GetIn waits for its own door.)
+		task.wait(0.55)
 		local left = GetIn.exit(fake, {})
 		print("MO stand-in out", round, left ~= nil)
 		at = left or at

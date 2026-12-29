@@ -242,7 +242,7 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		rel = nil
 		torso.CFrame = root.CFrame
 		check(left() == car, `{what}: the car didn't stay`)
-		local opened = 0
+		local opened, slid = 0, 0
 		for f = 1, 110 do
 			frame()
 			if f == 1 then
@@ -251,10 +251,17 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 			local n = seen(car)
 			local up = game.Workspace:FindFirstChild("CarDoor")
 			check(n + (if up then seen(up) else 0) > 3, `{what}: no car at frame {f}`)
+			local ghost = game.Workspace:FindFirstChild("GettingOut")
+			local a, b = ghost ~= nil and seen(ghost) > 0, torso.Transparency < 0.5 and dim(torso) < 0.5
+			check(a or b, `{what}: nobody at frame {f}`)
+			check(not (a and b), `{what}: they're there twice at frame {f}`)
+			slid += if a then 1 else 0
 			check((middle(car) - before).Magnitude < 0.35, string.format("%s: it moved %.2f studs at frame %d", what, (middle(car) - before).Magnitude, f))
 			opened += if up then 1 else 0
 		end
 		check(not hasDoor or opened > 20, `{what}: the door never shut behind them`)
+		check(slid > 10 and slid < 30, `{what}: slid out for {slid} frames`)
+		check(game.Workspace:FindFirstChild("GettingOut") == nil, `{what}: their copy's left behind`)
 		check(game.Workspace:FindFirstChild("CarDoor") == nil, `{what}: the door's still up`)
 		check(car.Hit.CanCollide, `{what}: you'd walk through it`)
 		print(string.format("  %s: door seen %.2f s more, car %.2f studs from where it was", what, opened * DT, (middle(car) - before).Magnitude))

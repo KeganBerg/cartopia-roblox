@@ -290,7 +290,7 @@ local function step(dt: number)
 		end
 		if not (model and root) then
 			if root then
-				OtherBoarding.foot(player, root)
+				OtherBoarding.foot(player, root, dt)
 			end
 			continue
 		end

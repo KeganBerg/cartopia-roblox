@@ -510,7 +510,7 @@ local function friend()
 		end
 		return n
 	end
-	local last, t0, none, two, nobody, place = "", os.clock(), 0, 0, 0, nil
+	local last, t0, none, two, nobody, twice, place = "", os.clock(), 0, 0, 0, 0, nil
 	local seenCar, frame, slow = false, 0, 0
 	local watch = RunService.RenderStepped:Connect(function(dt)
 		local c = other.Character
@@ -521,7 +521,10 @@ local function friend()
 		local a, b, k = count(car), count(left), count(door)
 		local driver = car and car:FindFirstChild("Driver")
 		local head = c and c:FindFirstChild("Head")
-		local there = figure ~= nil or count(driver) > 0 or (head ~= nil and head.Transparency < 0.5)
+		local sliding = workspace:FindFirstChild("GettingOut")
+		local foot = head ~= nil and head.Transparency < 0.5 and head.LocalTransparencyModifier < 0.5
+		local there = figure ~= nil or count(driver) > 0 or count(sliding) > 0 or foot
+		twice += if (if figure then 1 else 0) + (if count(driver) > 0 then 1 else 0) + (if count(sliding) > 0 then 1 else 0) + (if foot then 1 else 0) > 1 then 1 else 0
 		seenCar = seenCar or a > 3
 		if seenCar then
 			frame += 1
@@ -535,17 +538,17 @@ local function friend()
 		elseif not left then
 			place = nil
 		end
-		local now = string.format("driven %d, left %d, door %d, standing copy %s, at the wheel %s, on foot %s", if a > 3 then 1 else 0, if b > 3 then 1 else 0,
-			if k > 0 then 1 else 0, tostring(figure ~= nil), tostring(count(driver) > 0), tostring(head ~= nil and head.Transparency < 0.5))
+		local now = string.format("driven %d, left %d, door %d, standing copy %s, at the wheel %s, sliding out %s, on foot %s", if a > 3 then 1 else 0, if b > 3 then 1 else 0,
+			if k > 0 then 1 else 0, tostring(figure ~= nil), tostring(count(driver) > 0), tostring(count(sliding) > 0), tostring(foot))
 		if now ~= last then
 			last = now
 			print(string.format("MO %.3f round %s: %s", os.clock() - t0, tostring(workspace:GetAttribute("MoRound")), now))
 		end
 	end)
-	task.wait(4 + 6 * 9.6)
+	task.wait(4 + 6 * 9.9)
 	watch:Disconnect()
 	view = nil
-	print(string.format("MO friend: %d frames (%d slow), no car %d, two cars %d, nobody %d", frame, slow, none, two, nobody))
+	print(string.format("MO friend: %d frames (%d slow), no car %d, two cars %d, nobody %d, there twice %d", frame, slow, none, two, nobody, twice))
 	print("MOEND friend watcher")
 end
 
