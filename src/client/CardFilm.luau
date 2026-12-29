@@ -168,6 +168,9 @@ local WARM, CALM, LATEST = 3, 8, 2.5
 -- Round a camera that's jumped to another place they take up to three seconds, and come on all at
 -- once. So they're down till then, and swell up slowly (what lights the car is the sun or moon).
 local DARK, SWELL = 3, 1.6
+-- (Down, not out: a lamp's first light is one more thing Roblox stops for, so they're lit too faintly
+-- to see from the start, behind the still picture.)
+local FAINT = 0.02
 -- (Roblox's lamps burn far whiter than the previews', most of all on a pale car.)
 local LAMP = 0.45
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -418,7 +421,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 	-- The set's lamps, `since` seconds after the camera got here.
 	local function swell(since: number)
 		local u = math.clamp((since - DARK) / SWELL, 0, 1)
-		local k = math.floor(u * u * (3 - 2 * u) * 40 + 0.5) / 40
+		local k = math.max(FAINT, math.floor(u * u * (3 - 2 * u) * 40 + 0.5) / 40)
 		if k ~= shown then
 			shown = k
 			for _, l in lamps do
@@ -501,7 +504,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			for _, d in folder:GetDescendants() do
 				if d:IsA("Light") then
 					table.insert(lamps, { light = d, full = d.Brightness * def.look.lamps * LAMP })
-					d.Brightness = 0
+					d.Brightness *= def.look.lamps * LAMP * FAINT
 				end
 				rest()
 			end
