@@ -346,7 +346,7 @@ export function cabin(sc, M, snow = true) {
   // The porch: its deck, posts and lean-to roof.
   sc.box('WoodPlanks|#86603f', M, w - 2, 0.8, 7, { y: -0.3, z: d / 2 + 3.6 })
   for (const x of [-11, -3.4, 4.6, 11]) sc.tube('Wood|#6d4a33', [[x, 0, d / 2 + 6.4], [x, 8.6, d / 2 + 6.4]], 0.42, 6, M)
-  extrude(sc, G, [[-d / 2 - 7.6, 8.4], [-d / 2 - 0.4, 10.6], [-d / 2 - 0.4, 11.9], [-d / 2 - 7.6, 9.4]].map(([a, b]) => [-a, b]).reverse(), -w / 2, w / 2, snow ? [SNOW, SNOW, 'Wood|#5f4130', SNOW] : 'RoofShingles|#5a4a40')
+  extrude(sc, G, [[-d / 2 - 7.6, 8.4], [-d / 2 - 0.4, 10.6], [-d / 2 - 0.4, 11.9], [-d / 2 - 7.6, 9.4]], -w / 2, w / 2, snow ? ['Wood|#5f4130', SNOW, SNOW, SNOW] : 'RoofShingles|#5a4a40', snow ? SNOW : 'RoofShingles|#5a4a40')
   for (let i = 0; i < 13; i++) { const q = 0.7 + ((i * 7) % 5) * 0.32; if (snow) sc.lathe([[0.02, -q, 'Glass|#d8eef8'], [0.2, 0, 'Glass|#d8eef8']], 5, within(M, at(-w / 2 + 1 + i * 2, 8.5, d / 2 + 7.6))) }
   // Chimney.
   const c = [w / 2 - 5, -3], N = noise(4)
@@ -491,7 +491,7 @@ export function crate(sc, M, c, k = 4.4) {
 export function pallet(sc, M, c, load) {
   const l = `Wood|${c}`
   for (const x of [-2.6, 0, 2.6]) sc.box(l, M, 0.6, 0.5, 6, { x }); for (let i = 0; i < 6; i++) sc.box(l, M, 6, 0.26, 0.8, { y: 0.5, z: -2.6 + i * 1.04 })
-  if (load === 1) for (let i = 0; i < 9; i++) sc.box('Fabric|#c9b58e', within(M, at(((i % 3) - 1) * 1.9, 0.76 + Math.floor(i / 3) * 1.1, (Math.floor(i / 3) % 2 ? 0.4 : 0), 0)), 1.8, 1.1, 4.2, { bevel: 0.3 })
+  if (load === 1) for (let i = 0; i < 9; i++) sc.box('SmoothPlastic|#c9b58e', within(M, at(((i % 3) - 1) * 1.9, 0.76 + Math.floor(i / 3) * 1.1, (Math.floor(i / 3) % 2 ? 0.4 : 0), 0)), 1.8, 1.1, 4.2, { bevel: 0.3 })
   if (load === 2) for (const x of [-1.5, 1.5]) for (const z of [-1.5, 1.5]) sc.box('Cardboard|#c49a68', M, 2.9, 2.6, 2.9, { x, z, y: 0.76, bevel: 0.08 })
 }
 export function forklift(sc, M) {

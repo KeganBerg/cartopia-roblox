@@ -22,7 +22,7 @@ for a, b in [
     ("job = if RunService:IsStudio() then Saves.STUDIO_JOB else game.JobId,", 'job = "new-server",'),
     # (In Studio a failed load opens a town that is never saved. Here it kicks, as in the live game.)
     ('if RunService:IsStudio() and failure.reason ~= "locked" then', "if false then"),
-    ("local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))\n", "local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))\n;(_G :: any).SaveLab = { saves = saves, towns = towns, Saves = Saves }\n"),
+    ("	knows = { save = towns:knows(), boosts = Boosts.KNOWS },\n})\n", "	knows = { save = towns:knows(), boosts = Boosts.KNOWS },\n})\n;(_G :: any).SaveLab = { saves = saves, towns = towns, Saves = Saves }\n"),
 ]:
     if s.count(a) != 1:
         sys.exit(f"savesbuild: init.server has changed, look for: {a}")

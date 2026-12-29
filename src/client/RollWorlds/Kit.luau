@@ -119,6 +119,7 @@ local MATERIAL: { [string]: Enum.Material } = {
 	slate = Enum.Material.Slate,
 	rock = Enum.Material.Rock,
 	glass = Enum.Material.Glass,
+	lava = Enum.Material.CrackedLava,
 }
 
 -- Builds into `folder` at `origin`; `rest` is called between pieces (it may wait for the next frame).

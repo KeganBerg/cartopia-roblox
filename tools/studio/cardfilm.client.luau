@@ -53,8 +53,29 @@ player:GetAttributeChangedSignal("CfShow"):Connect(function()
 		down()
 	end
 end)
+-- (Studio holds a window that isn't in front to about 15 frames a second, and slows down by itself
+-- after a while: so each film's numbers come with whether it was in front, and with the plain
+-- game's just before and just after.)
+local front = true
+local Input = game:GetService("UserInputService")
+Input.WindowFocused:Connect(function()
+	front = true
+end)
+Input.WindowFocusReleased:Connect(function()
+	front = false
+end)
+local function plain(): number
+	local n, sum = 0, 0
+	while sum < 2 do
+		sum += RunService.RenderStepped:Wait()
+		n += 1
+	end
+	return n / sum
+end
 player:GetAttributeChangedSignal("CfGo"):Connect(function()
 	for id in string.gmatch(player:GetAttribute("CfGo") or "", "%S+") do
+		local before = plain()
+		local inFront = front
 		local t0, worst = os.clock(), 0
 		show(id)
 		while not folder() and os.clock() - t0 < 30 do
@@ -71,12 +92,14 @@ player:GetAttributeChangedSignal("CfGo"):Connect(function()
 			local dt = RunService.RenderStepped:Wait()
 			table.insert(dts, dt)
 			sum += dt
+			inFront = inFront and front
 			late += if dt > 0.0205 then 1 else 0
 		end
 		table.sort(dts)
-		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d", id, built, worst * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts))
 		down()
 		task.wait(1)
+		local after = plain()
+		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  no film %.1f before, %.1f after  %s", id, built, worst * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts, before, after, if inFront then "in front" else "NOT IN FRONT"))
 	end
 	print("CARDFILM done")
 end)

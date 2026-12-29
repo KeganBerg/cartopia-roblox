@@ -338,10 +338,11 @@ if what == 'front':
     box(0, -0.34, 2.62, 7.36, 0.44, 1.14, FRAME, 0.08)
     box(0, -0.56, 2.62, 7.16, 0.07, 0.96, DARK, 0.04)
     box(0, -0.60, 2.62, 6.62, 0.05, 0.52, BOARD, 0.04)
-    BULBS = [(310 + i * 38.8, 182.2) for i in range(18)] + [(310 + i * 38.8, 254) for i in range(18)] + [(296.5, 218), (983.5, 218)]
-    P = (16 - 0.62) / 16  # (nearer than the wall: drawn in, so it's seen where the show lights it)
+    # (Their places in the show, round the middle of the board; garage.mjs lights them there.)
+    BULBS = [(310 + i * 38.8 - 640, s * 35.9) for s in (-1, 1) for i in range(18)] + [(-343.5, 0), (343.5, 0)]
+    P = (16 - 0.635) / 16  # (nearer than the wall: drawn in, so it's seen where the show lights it)
     for bx, by in BULBS:
-        X, Z = (bx - 640) / 100 * P, (480 - by) / 100 * P
+        X, Z = bx / 100 * P, 2.62 - by / 100 * P
         cyl(X, -0.60, Z, 0.062, 0.05, CHROME, 'y', 0.01, 24)
         bpy.ops.mesh.primitive_uv_sphere_add(radius=0.05, location=(X, -0.635, Z), segments=20, ring_count=12); finish(bpy.context.object, BULB)
     for x in (-2.3, 0, 2.3):
@@ -379,9 +380,9 @@ if what == 'front':
     JOINT = mat('joint', '#07080b', 0, 0.9)
     for y in (-3.4, -7.0, -10.6): box(0, y, -2.099, 40, 0.035, 0.004, JOINT, 0)
     for x in (-7.2, -3.6, 0, 3.6, 7.2): box(x, -8, -2.099, 0.03, 16, 0.004, JOINT, 0)
-    box(0, -0.42, -2.06, 7.1, 0.5, 0.08, BLACKP, 0.03)
-    x = -3.42
-    while x < 3.4:
+    box(0, -0.42, -2.06, 6.34, 0.5, 0.08, BLACKP, 0.03)  # (between the posts' feet)
+    x = -3.05
+    while x < 2.8:
         mesh([(x, -0.66, -2.017), (x + 0.17, -0.66, -2.017), (x + 0.34, -0.2, -2.017), (x + 0.17, -0.2, -2.017)], [(0, 1, 2, 3)], YELLOW); x += 0.36
     # What stands about: wheels and a cone on the left, the tool chest, cans and drums on the right.
     for i, a in enumerate((0.2, 1.1, 2.0)): wheel(-4.75 + (0, 0.05, -0.04)[i], -1.15, -1.9 + i * 0.39, 0.66, 0.38, 'z', spin=a)
@@ -407,11 +408,11 @@ if what == 'panel':
         # The section: a frame round four sunk panels, a lip along its top.
         def bar(x, z, w, hh, y=0.0, m=PALE, bv=0.02): return box(x, y, Z + z, w, 0.12, hh, m, bv)
         bar(0, h / 2 - 0.075, 6.4, 0.15); bar(0, -h / 2 + 0.085, 6.4, 0.15)
-        for x in (-3.13, -1.6, 0, 1.6, 3.13): bar(x, 0, 0.17 if abs(x) < 3 else 0.14, h - 0.24, 0.004, PALE, 0.02)
+        for x in (-3.13, -1.6, 0, 1.6, 3.13): bar(x, 0, 0.14 if abs(x) > 3 else 0.17 if row else 0.25, h - 0.24, 0.004, PALE, 0.02)
         box(0, 0.05, Z - h / 2 + 0.008, 6.4, 0.10, 0.02, SEAL, 0)
         for x in xs:
             if row == 0:
-                for q in ((0, 0.245, 1.36, 0.05), (0, -0.23, 1.36, 0.05), (0.66, 0, 0.05, 0.5), (-0.66, 0, 0.05, 0.5)): box(x + q[0], -0.05, Z + q[1], q[2], 0.08, q[3], IRON, 0.02)
+                for q in ((0, 0.25, 1.39, 0.07), (0, -0.24, 1.39, 0.07), (0.66, 0.005, 0.07, 0.56), (-0.66, 0.005, 0.07, 0.56)): box(x + q[0], -0.05, Z + q[1], q[2], 0.08, q[3], IRON, 0.02)
                 box(x, -0.02, Z, 0.045, 0.05, 0.46, IRON, 0.01)
             else:
                 box(x, 0.075, Z - 0.0, 1.5, 0.06, h - 0.2, PALER, 0)
