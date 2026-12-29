@@ -41,8 +41,10 @@ Emu.task.spawn = function(fn, ...)
 	return co
 end
 
-pcall(roblox.implementMethod, "Workspace", "Raycast", function()
-	return nil
+-- The ground: a hand's breadth under where the car thinks it stands.
+local LOW = -0.15
+pcall(roblox.implementMethod, "Workspace", "Raycast", function(_, from, way)
+	return if way.X == 0 and way.Z == 0 then { Position = Vector3.new(from.X, LOW, from.Z), Normal = Vector3.yAxis } else nil
 end)
 pcall(roblox.implementMethod, "Workspace", "BulkMoveTo", function(_, parts, cfs)
 	for i, p in parts do
@@ -133,9 +135,13 @@ end
 TownCamera.isPaused = function()
 	return false
 end
+local pedal = nil -- (held forward: they drive straight off)
 TownCamera.controls = function()
-	return nil
+	return pedal
 end
+local FORWARD = { GetMoveVector = function()
+	return Vector3.new(0, 0, -1)
+end }
 TownCamera.follow = function() end
 local TownLife = emu.require(Client.TownLife)
 TownLife.take = function()
@@ -213,6 +219,7 @@ local function frame(look)
 	physics[1](DT)
 end
 
+local WHEELS = emu.require(RS.Shared.Models.Catalog).WHEELS
 local ids = string.split(process.args[2] or "civic,stallion", ",")
 for _, id in ids do
 	Builder.loadDoor(id)
@@ -262,6 +269,7 @@ for _, id in ids do
 					local rider = Instance.new("Model")
 					rider.Name = "Driver"
 					local head = Instance.new("Part")
+					head.Name = "Head"
 					head.CFrame = root.CFrame
 					head.Parent = rider
 					rider.Parent = car
@@ -286,6 +294,7 @@ for _, id in ids do
 		local bad, worst = {}, {}
 		local phase = "standing"
 		local empty, copies = 0, {}
+		local wheel, rose = nil, 0
 		local function fault(what)
 			local k = `{phase}: {what}`
 			if not bad[k] then
@@ -315,6 +324,14 @@ for _, id in ids do
 			if string.find(phase, " in") and player:GetAttribute("Driving") and driver then
 				local someone = game.Workspace:FindFirstChild("GettingIn")
 				local copy = CarDrive.drawn()
+				-- (Its wheels stand on the ground from the first, not after a moment.)
+				local w = copy and copy:FindFirstChild(tostring(WHEELS[id][1]))
+				if w then
+					wheel = wheel or w.CFrame.Position.Y
+					rose = math.max(rose, math.abs(w.CFrame.Position.Y - wheel))
+				else
+					wheel = nil
+				end
 				if copy then
 					copies[copy:GetDebugId()] = true
 				end
@@ -393,6 +410,9 @@ for _, id in ids do
 		if driver and driver < 1 and empty > 0 then
 			fault(`nobody in or by the car, {empty} frames`)
 		end
+		if rose > 0.12 then
+			fault(string.format("wheels moved %.2f studs after it was shown", rose))
+		end
 		local n = 0
 		for _ in copies do
 			n += 1
@@ -408,6 +428,39 @@ for _, id in ids do
 		end
 		if #worst > 0 then
 			_G.failed = true
+		end
+		-- (And driven straight off, before the car's ready: once their driver's to be seen they stay so, and the
+		-- door doesn't hang open down the road.)
+		if driver and driver > 0.5 then
+			run(3, "getting out to drive off", function()
+				GetIn.exit()
+			end)
+			local parked = game.Workspace.ParkedCar:FindFirstChild("own")
+			stand(CFrame.new(6, 3, 0))
+			beside = nil
+			phase = "driving off"
+			Emu.task.spawn(function()
+				GetIn.enter("own", parked)
+			end)
+			local met, gone, open = false, 0, 0
+			for _ = 1, 180 do
+				pedal = if player:GetAttribute("Driving") then FORWARD else nil
+				frame(function()
+					local there = false
+					for _, d in game.Workspace:GetDescendants() do
+						if d.Name == "Head" and d:FindFirstAncestor("Driver") and shows(d) then
+							there = true
+						end
+					end
+					met = met or there
+					gone += if met and not there then 1 else 0
+					open += if CarDrive.drawn() and CarDoor.isOpen() then 1 else 0
+				end)
+			end
+			pedal = nil
+			assert(met, `{how}: driving off, nobody's ever at the wheel`)
+			assert(gone == 0, `{how}: driving off, its driver went again for {gone} frames`)
+			assert(open < 30, `{how}: driving off, its door hung open for {open} frames`)
 		end
 		-- (Out again, and the car put away, for the next.)
 		run(3, "end", function()

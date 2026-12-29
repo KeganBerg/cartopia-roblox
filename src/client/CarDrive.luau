@@ -353,6 +353,17 @@ local function seated(copy: Model, car: Model, copies: { BasePart }, rel: { CFra
 	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, parts = parts }
 end
 
+-- The ground under each wheel (below), and a car's springs come to rest on it before it's first seen: they start out
+-- on the flat, and it stood too high over its wheels for a moment.
+local feel: (at: CFrame, wheels: { Suspension.Wheel }) -> { number? }
+local function settle(made: Body, root: BasePart)
+	local at = root.CFrame * CFrame.new(made.pivot)
+	local ground = if at.UpVector.Y > 0.99 then feel(at, made.sway.wheels) else nil
+	for _ = 1, 90 do
+		Suspension.step(made.sway, 1 / 60, { ahead = 0, side = 0, y = at.Y, speed = 0 }, ground)
+	end
+end
+
 -- Got in by the door: the driver comes in through it once they're here, and it's shut after them.
 local function takeSeat(made: Body)
 	if not CarDoor.isOpen() then
@@ -360,7 +371,9 @@ local function takeSeat(made: Body)
 	end
 	local driver = made.copy:FindFirstChild("Driver")
 	if not driver then
-		CarDoor.shut(1.2)
+		-- (Their driver's not here yet: driven off already, it doesn't hang open down the road.)
+		sat = true
+		CarDoor.shut(if math.abs(state.speed) > 2 then 0 else 1.2)
 		return
 	end
 	local seat: { [number]: boolean } = {}
@@ -380,6 +393,7 @@ end
 local function install(made: Body)
 	local copy = made.copy
 	CarDrive.show(copy, true)
+	local first = body == nil
 	dropBody()
 	for _, d in made.car:GetDescendants() do
 		if seen(d) then
@@ -394,6 +408,10 @@ local function install(made: Body)
 	seating = nil
 	CarDoor.ride(copy, made.car:GetAttribute("Model"))
 	takeSeat(made)
+	local root = select(3, parts())
+	if first and root and not carried then
+		settle(made, root)
+	end
 	if not boarded and math.abs(state.speed) < 3 then
 		boarded = true
 		Suspension.board(made.sway)
@@ -433,12 +451,7 @@ local function addDriver(root: BasePart, made: Body)
 			end
 		end
 	end
-	for _, d in real:GetDescendants() do
-		if seen(d) then
-			(d :: any).LocalTransparencyModifier = 1
-			table.insert(made.hidden, d)
-		end
-	end
+	-- (The real one's there to be seen till this one's drawn.)
 	CarDrive.show(copy :: Model, false)
 	copy.Parent = made.copy
 	made.driver = seated(made.copy, made.car, made.parts, made.rel, made.pivot)
@@ -572,7 +585,8 @@ local function begin()
 	tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 	drift = Drift.new()
 	side, travelled = 0, yaw
-	state.speed = flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
+	-- (Got in standing, it stands: how fast you'd walked up to it isn't the car's.)
+	state.speed = if over then 0 else flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
 	camYaw = yaw
 	camY = nil
 	orbit = 0
@@ -666,8 +680,14 @@ local function physicsStep(dt: number)
 			seating = nil
 			local driver = body.copy:FindFirstChild("Driver")
 			if driver then
+				local real = body.car:FindFirstChild("Driver")
+				for _, d in if real then real:GetDescendants() else {} do
+					if seen(d) then
+						(d :: any).LocalTransparencyModifier = 1
+						table.insert(body.hidden, d)
+					end
+				end
 				CarDrive.show(driver :: Model, true)
-				takeSeat(body)
 			end
 		end
 	end
@@ -798,7 +818,7 @@ end
 -- The ground under each of the car's wheels, over the spot under its middle (nil: none in reach, or
 -- too steep to stand on).
 local under: { number? } = {}
-local function feel(at: CFrame, wheels: { Suspension.Wheel }): { number? }
+function feel(at: CFrame, wheels: { Suspension.Wheel }): { number? }
 	local reach = Suspension.REACH
 	for i, w in wheels do
 		local from = at * Vector3.new(w.x, reach, w.z)

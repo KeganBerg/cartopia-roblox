@@ -323,14 +323,18 @@ local function figure(model: Model): () -> ()
 	if not ok or not copy then
 		return function() end
 	end
-	-- (It waits unseen inside the car: put up right where the player stands, it gave them a shove.)
+	-- (It waits unseen over the car's roof, in a group that touches nobody: a figure with a Humanoid is solid whatever
+	-- its parts say, and it shoved the player where they stood, or the car as they were sat in it.)
 	local parts: { BasePart }, stood: { CFrame } = {}, {}
-	local inside = model:GetPivot().Position + Vector3.new(0, 3, 0) - root.Position
+	local up = model:GetPivot().Position + Vector3.new(0, 11, 0) - root.Position
 	for _, d in copy:GetDescendants() do
 		if d:IsA("BasePart") then
 			table.insert(parts, d)
 			table.insert(stood, d.CFrame)
-			d.CFrame += inside
+			d.CFrame += up
+			pcall(function()
+				d.CollisionGroup = "Rider"
+			end)
 			d.Anchored = true
 			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
 		elseif d:IsA("Humanoid") then
