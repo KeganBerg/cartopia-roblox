@@ -27,6 +27,7 @@ local cityLook = require(Game.cityLook) :: any
 local Builder = require(Shared.Models.Builder)
 local Pictures = require(Shared.Pictures)
 local CityTint = require(Shared.CityTint)
+local TownFinish = require(Shared.TownFinish)
 local NeonTown = require(Shared.NeonTown) :: any
 local Catalog = require(Shared.Models.Catalog)
 local Paint = require(Shared.Models.Paint)
@@ -1402,6 +1403,10 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 	local model = blockModel(b, g, turn, level)
 	if not model then
 		return nil
+	end
+	-- (Doors of wood, trim of stone and so on: told by the colours it has before its theme.)
+	if def.kind ~= "decor" and def.kind ~= "obstacle" then
+		TownFinish.apply(model)
 	end
 	-- In its colour theme, or the city's (CityTint.tsx); the paved lot keeps its own
 	-- (but for Neon's).
