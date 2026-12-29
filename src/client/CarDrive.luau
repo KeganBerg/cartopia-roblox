@@ -993,7 +993,7 @@ local function renderStep(dt: number)
 		if body.wheels then
 			local t = math.clamp(math.abs(state.speed) / CarFeel.TOP, 0, 1)
 			local lock = CarFeel.STEER_SLOW + (CarFeel.STEER_FAST - CarFeel.STEER_SLOW) * t
-			Wheels.turn(body.wheels, dt, state.speed, state.steer * lock)
+			Wheels.turn(body.wheels, dt, state.speed, Wheels.counter(state.steer * lock, drift.slip))
 			Wheels.into(body.wheels, ground * FLIP, cfs, sway.lift)
 		end
 		workspace:BulkMoveTo(body.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
