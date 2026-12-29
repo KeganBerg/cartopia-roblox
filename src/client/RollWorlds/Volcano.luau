@@ -7,9 +7,9 @@ local Kit = require(script.Parent.Kit)
 local hex, hash, seg, smooth = Kit.hex, Kit.hash, Kit.seg, Kit.smooth
 
 local BASALT = { "#4a3a48", "#3e3240", "#564452", "#352a38" }
--- (Deep oranges: Roblox burns a bright neon out to flat yellow, seen in Studio 2026-12-29. The lake is
--- cracked lava, as in the Depths, not neon, for the same reason.)
-local LAVA = { "#e0400c", "#f04c14", "#ff5a1e", "#cc3408" }
+-- (Deep, nearly red: Roblox's neon lifts the green, so #ff6420 came out flat yellow, seen in Studio
+-- 2026-12-29. Cracked lava on its own is nearly black without lamps: it goes over neon, half clear.)
+local LAVA = { "#dc2e08", "#e83c0c", "#f04410", "#c82406" }
 local SLAB = 20
 
 local function v(x: number, y: number, z: number): Vector3
@@ -62,8 +62,12 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 
 	-- ── The lake of fire, with a crust on it in rafts ──
 	local LAKE = -34
+	local function lake(size: Vector3, at: CFrame)
+		part("Block", size, at * CFrame.new(0, -1.5, 0), "#c02c06", "neon").Name = "LakeFire"
+		part("Block", size, at, "#ff5a1a", "lava", 0.5).Name = "LakeCrust"
+	end
 	for i = -1, math.floor((run + 200) / 90) do
-		part("Block", v(1500, 2, 150), path.flat(math.max(0, i * 90)) * CFrame.new(0, LAKE - path.flat(math.max(0, i * 90)).Position.Y - math.abs(i % 3) * 0.05, 0), "#ff5a1a", "lava")
+		lake(v(1500, 2, 150), path.flat(math.max(0, i * 90)) * CFrame.new(0, LAKE - path.flat(math.max(0, i * 90)).Position.Y - math.abs(i % 3) * 0.05, 0))
 	end
 	local rafts: { { p: BasePart, at: CFrame, k: number } } = {}
 	for i = 1, if low then 90 else 230 do
@@ -97,7 +101,8 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 				local lip = ground * CFrame.new(-side * 6.6, 0, 0)
 				for j = -2, 2 do
 					local drop = h * (1 - 0.34 * hash(i * 5 + j, 40) * math.abs(j) / 2)
-					part("Block", v(3 + 0.5 * (2 - math.abs(j)), drop, 2.6), lip * CFrame.new(-side * 0.6 * (2 - math.abs(j)), h - drop / 2, j * 2.2), if j == 0 then "#ff6420" else LAVA[(j + 2) % 3 + 1], if j == 0 then "neon" else "lava")
+					-- (Molten down the middle, crusted over at both edges.)
+					part("Block", v(3 + 0.5 * (2 - math.abs(j)), drop, 2.6), lip * CFrame.new(-side * 0.6 * (2 - math.abs(j)), h - drop / 2, j * 2.2), if j == 0 then "#ec3c0c" else LAVA[(j + 2) % 3 + 1], if math.abs(j) < 2 then "neon" else "lava").Name = "Fall" .. j
 				end
 				b.pool("glow", lip * CFrame.new(0, 2.4, 0), 60, 60, hex("#ffe08a"), 0.2)
 			end
@@ -135,7 +140,16 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 	local far = CFrame.new(edge.X, LAKE, edge.Z) * edge.Rotation * CFrame.new(0, 0, -960)
 	local HIGH = 370
 	local WIDE = 980
-	part("Block", v(2000, 2, 1900), far * CFrame.new(0, -0.4, 60), "#ff5a1a", "lava")
+	lake(v(2000, 2, 1900), far * CFrame.new(0, -0.4, 60))
+	-- (Its crust, broken into plates that thin out towards the mountain.)
+	for i = 1, if low then 30 else 80 do
+		local z = 860 - 640 * hash(i, 61)
+		local wide = 16 + 34 * hash(i, 62)
+		local at = far * CFrame.new((hash(i, 63) - 0.5) * 1100, 0.5, z) * CFrame.Angles(0, hash(i, 64) * 6.28, 0)
+		for k = 0, 1 do
+			part("Block", v(wide * (1 - 0.25 * k), 1.6 + 0.3 * k, wide * (0.5 + 0.3 * k)), at * CFrame.new(wide * 0.12 * k, 0, 0) * CFrame.Angles(0, 0.7 * k, 0), BASALT[i % 4 + 1], "slate")
+		end
+	end
 	-- Built in rings of slabs, open at the top.
 	local rings = 7
 	for r = 0, rings - 1 do
