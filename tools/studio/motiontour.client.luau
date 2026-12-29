@@ -369,7 +369,7 @@ local function doors(warming, swapping)
 		print("MOEND warm")
 		return
 	end
-	-- (MoRun = "swap": cars first turning up, the limo's side with its door open, then in and out three times.)
+	-- (MoRun = "swap": cars first turning up, the limo's side with its door open, then in and out twelve times: what goes wrong may only do so one time in three.)
 	if swapping then
 		for _, id in { "charger", "cw_van_n", "stretch" } do
 			from(1, 6, 2.5, 12)
@@ -451,8 +451,8 @@ local function doors(warming, swapping)
 	local own = (store.useGame.getState().cars or {})[1]
 	print("MO own car", own and own.uid, own and GetIn.spawn(own.uid))
 	task.wait(4)
-	for round = 1, if swapping then 4 else 1 do
-		player:SetAttribute("MoAt", "getting out")
+	for round = 1, if swapping then 12 else 1 do
+		player:SetAttribute("MoAt", `getting out {round}`)
 		from(CarDoor.side(), 9, 4, 12)
 		task.wait(1)
 		local still = workspace.CurrentCamera.CFrame
@@ -466,11 +466,11 @@ local function doors(warming, swapping)
 		local parked = folder and uid and folder:FindFirstChild(uid)
 		print("MO out: parked", parked ~= nil, "door still up", CarDoor.isOpen(), "(false is right)")
 		if parked then
-			player:SetAttribute("MoAt", "getting in")
+			player:SetAttribute("MoAt", `getting in {round}`)
 			GetIn.enter(uid, parked)
-			if round == 4 then
-				-- (The last time straight off down the road, before the car's had time to be drawn.)
-				player:SetAttribute("MoAt", "getting in and off")
+			if round % 4 == 0 then
+				-- (Every fourth time straight off down the road, before the car's had time to be drawn.)
+				player:SetAttribute("MoAt", `getting in and off {round}`)
 				local t1 = os.clock()
 				while os.clock() - t1 < 1.2 do
 					CarDrive.setSpeed(math.min(25, (os.clock() - t1) * 40))
