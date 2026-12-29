@@ -22,6 +22,21 @@ put.OnServerInvoke = function(player, cf, car, first)
 		Drive.set(player, false)
 	end
 	local character = player.Character
+	-- (The low Lambo's driver has their hair up in a tall bun: what hair does under a low roof.)
+	if first == "lambo" then
+		local human = character:FindFirstChildOfClass("Humanoid")
+		local ok, why = pcall(function()
+			local look = human:GetAppliedDescription()
+			look.HairAccessory = "62724852"
+			human:ApplyDescription(look)
+		end)
+		for _, a in character:GetChildren() do
+			local h = a:IsA("Accessory") and a:FindFirstChild("Handle")
+			if h then
+				print("MO hair up", ok, why, a.Name, a.AccessoryType.Name, "handle", h.Size)
+			end
+		end
+	end
 	character.PrimaryPart.AssemblyLinearVelocity = Vector3.zero
 	character:PivotTo(cf)
 	if car and not Drive.isDriving(player) then
