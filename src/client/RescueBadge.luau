@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
+local HudClear = require(script.Parent.HudClear)
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
 local BubbleRow = require(script.Parent.BubbleRow)
@@ -152,10 +153,12 @@ local function update(holder: Instance)
 			badge = make(b.uid, m, holder)
 			badges[b.uid] = badge
 		end
-		if badge.gui.Enabled ~= shown then
-			badge.gui.Enabled = shown
-		end
 		setText(badge, text)
+		-- (Nor behind the HUD's top-centre pills, as the job bubbles.)
+		local vis = shown and not HudClear.hides(badge.gui, badge.shadow.Size.X.Offset / 2)
+		if badge.gui.Enabled ~= vis then
+			badge.gui.Enabled = vis
+		end
 	end
 	for uid, badge in badges do
 		if not seen[uid] then
