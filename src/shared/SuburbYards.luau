@@ -3,8 +3,8 @@
 -- small plot of its own; past that there used to be bare ground, so the houses stood in an open
 -- field, their paths and driveways stopping short of the street. Here:
 --
---   the front   the home's own driveway and front path carried on to the sidewalk (with an apron
---               down to the road), a low hedge, picket fence or brick wall along it for the homes
+--   the front   the home's own driveway and front path carried on to the sidewalk,
+--               a low hedge, picket fence or brick wall along it for the homes
 --               that don't have one, beds and shrubs, snow shovelled aside in winter
 --   the sides   a fence or hedge between neighbours, and a gate beside the house to the back
 --   the back    what people keep there: a shed, swings, a trampoline, a grill and table, a wood
@@ -35,7 +35,7 @@ local Streets = shared("SuburbStreets")
 local SuburbYards = {}
 
 type Piece = { [string]: any }
-export type Spot = { x: number, y: number, z: number, yaw: number, city: boolean, make: () -> { Piece } }
+export type Spot = { x: number, y: number, z: number, yaw: number, city: boolean, close: number?, make: () -> { Piece } }
 type Put = (Piece, number, number) -> ()
 
 local hash = Landscape.hash
@@ -100,6 +100,7 @@ function SuburbYards.inWay(l: any, u: number, v: number, by: number): boolean
 	return false
 end
 
+SuburbYards.CLOSE = 260 -- a yard's posts, swings and shrubs show from this near (its fences and drive from further)
 SuburbYards.END = 238 -- the end fence's line, out from the city's ground (the hidden wall's face is 240)
 
 -- Winter and the rest: what's green, what's paved.
@@ -131,10 +132,10 @@ local function fence(put: Put, kind: string, a0: number, b0: number, a1: number,
 		end
 	end
 	if kind == "hedge" then
-		put({ n = "YardHedge", s = "Block", y = 1.45, w = len, h = 3.1, d = 2, ry = ry, c = k.hedge, m = "LeafyGrass", solid = true, lod = lod }, ma, mb)
+		put({ n = "YardHedge", s = "Block", y = 1.45, w = len, h = 3.1, d = 2, ry = ry, c = k.hedge, m = "Grass", solid = true, lod = lod }, ma, mb)
 		cap(3, 2.1)
 	elseif kind == "low" then
-		put({ n = "YardHedge", s = "Block", y = 0.85, w = len, h = 1.9, d = 1.5, ry = ry, c = k.hedge, m = "LeafyGrass", solid = true, lod = lod }, ma, mb)
+		put({ n = "YardHedge", s = "Block", y = 0.85, w = len, h = 1.9, d = 1.5, ry = ry, c = k.hedge, m = "Grass", solid = true, lod = lod }, ma, mb)
 		cap(1.8, 1.6)
 	elseif kind == "brick" then
 		put({ n = "YardWall", s = "Block", y = 0.75, w = len, h = 1.7, d = 0.9, ry = ry, c = "#9c5a45", m = "Brick", solid = true, lod = lod }, ma, mb)
@@ -168,8 +169,8 @@ end
 
 -- A shrub: a few leafy balls, snow on its top in winter.
 local function shrub(put: Put, a: number, b: number, size: number, k: Look, bloom: string?)
-	put({ n = "Shrub", s = "Egg", y = size * 0.42, w = size * 1.25, h = size, d = size * 1.15, c = k.hedge, m = "LeafyGrass" }, a, b)
-	put({ n = "Shrub", s = "Egg", y = size * 0.32, w = size * 0.85, h = size * 0.75, d = size * 0.9, c = k.hedge, m = "LeafyGrass", lod = "fine" }, a + size * 0.55, b + size * 0.18)
+	put({ n = "Shrub", s = "Egg", y = size * 0.42, w = size * 1.25, h = size, d = size * 1.15, c = k.hedge, m = "Grass" }, a, b)
+	put({ n = "Shrub", s = "Egg", y = size * 0.32, w = size * 0.85, h = size * 0.75, d = size * 0.9, c = k.hedge, m = "Grass", lod = "fine" }, a + size * 0.55, b + size * 0.18)
 	if k.winter then
 		put({ n = "ShrubSnow", s = "Egg", y = size * 0.72, w = size, h = size * 0.5, d = size * 0.92, c = k.snow, m = "Snow", lod = "fine" }, a, b)
 	elseif bloom then
@@ -394,7 +395,7 @@ local function lookOf(season: string?): Look
 	return {
 		winter = winter,
 		season = season or "summer",
-		hedge = if winter then "#3b5e34" elseif season == "fall" then "#5d7a35" else "#4c8a3c",
+		hedge = if winter then "#6f9a62" elseif season == "fall" then "#7f9a4a" else "#64a350",
 		stone = if winter then "#cfcac0" else "#c6b99f",
 		stoneM = "Pavement",
 		drive = if winter then "#c9c7c2" else "#c2bcb0",
@@ -427,11 +428,10 @@ local function yard(Edge: any, l: any, k: Look): { Piece }
 	for _, w in f.drives do
 		local a, wide = w[1] * s, w[2] * s
 		put({ n = "Driveway", s = "Block", y = top - 0.5, w = wide, h = 1, d = walk - plot + 0.6, c = k.drive, m = "Concrete", solid = true, lod = "both" }, a, (plot + walk) / 2 - 0.2)
-		-- Its joints, and the apron from the sidewalk down to the road.
+		-- Its joints.
 		for j = 1, math.floor((walk - plot) / 5) do
 			put({ n = "DriveJoint", s = "Block", y = top - 0.02, w = wide, h = 0.06, d = 0.12, c = "#8f8b84", m = "Concrete", lod = "fine" }, a, plot + j * 5)
 		end
-		put({ n = "DriveApron", s = "Wedge", y = Streets.CURB / 2, w = wide + 1.4, h = Streets.CURB, d = 1.6, ry = math.pi, c = k.drive, m = "Concrete", solid = true }, a, walk + 5 + 0.8)
 		table.insert(gaps, { a - wide / 2 - 0.5, a + wide / 2 + 0.5 })
 		if k.winter then
 			-- The snow shovelled off it, banked along both edges.
@@ -797,8 +797,6 @@ function SuburbYards.paving(Edge: any, k: Look): { Spot }
 		local a, b = lots[1], lots[#lots]
 		local front = mv + a.deep
 		slab(a.u - a.along - 6, b.u + b.along + 6, front, Edge.BOX.v0 - Edge.STREET - Edge.WALK + 0.2)
-		-- (And a dropped kerb the length of it, for the cars that call.)
-		put({ n = "RowApron", s = "Wedge", y = Streets.CURB / 2, w = b.u - a.u + a.along + b.along, h = Streets.CURB, d = 1.6, ry = math.pi, c = k.drive, m = "Concrete" }, (a.u + b.u) / 2, Edge.BOX.v0 - Edge.STREET - Edge.STREET_HALF + 0.8)
 		slab(a.u - a.along - 6, a.u - a.along, mv - a.deep, front)
 		slab(b.u + b.along, b.u + b.along + 6, mv - b.deep, front)
 		for i = 1, #lots - 1 do
@@ -865,6 +863,7 @@ function SuburbYards.spots(Edge: any, season: string?): { Spot }
 				z = l.z,
 				yaw = l.yaw,
 				city = true,
+				close = SuburbYards.CLOSE,
 				make = function()
 					return yard(Edge, l, k)
 				end,

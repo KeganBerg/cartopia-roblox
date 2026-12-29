@@ -41,7 +41,7 @@ end
 return function(test)
 	test("suburbs: the street, its kerbs and sidewalks run whole round the city", function()
 		local parts = Streets.fixed(MetroEdge, "winter")
-		assert(#parts < 750, `{#parts} always-on parts`)
+		assert(#parts < 1000, `{#parts} always-on parts`)
 		-- The top over a point: { height, name }.
 		local function top(u, v)
 			local x, z = Metro.toWorld(u, v)
@@ -99,6 +99,21 @@ return function(test)
 			end
 		end
 		assert(n > 200)
+		-- The kerbs slope from the road up to the sidewalk, on both sides, all the way to the roadside's
+		-- junctions with the frontage roads and the highway.
+		local V = B.v0 - S
+		for _, t in { -2030, -190, -130, 130, 190, 1000 } do
+			for _, o in { -1, 1 } do
+				local ground = MetroEdge.sample(Metro.toWorld(t, V + o * (HALF + 0.6))).h
+				local low, name = top(t, V + o * (HALF + 0.1))
+				local high = top(t, V + o * (HALF + Streets.KERB - 0.1))
+				assert(name == "SuburbKerb", `no kerb at {t}: {name}`)
+				assert(low - ground < 0.25 and high - ground > 0.3 and high - low > 0.1, `kerb at {t} side {o}: {low - ground} to {high - ground}`)
+			end
+		end
+		for _, o in { -1, 1 } do
+			assert(select(2, top(o * 54, V + HALF + 3)) == nil, "a sidewalk across a frontage road's mouth")
+		end
 	end)
 
 	test("suburbs: the Terrain stays under the streets' parts and level with the yards", function()
@@ -154,7 +169,7 @@ return function(test)
 				for _, p in y.pieces do
 					assert(p.w > 0.04 and p.h > 0.04 and p.d > 0.04, `{p.n} too thin: {p.w} {p.h} {p.d}`)
 					local u0, u1, v0, v1 = plan(p)
-					local far = if p.n == "DriveApron" then 7 elseif p.n == "Driveway" or p.n == "FrontPath" then 0.6 else 0.3
+					local far = if p.n == "Driveway" or p.n == "FrontPath" then 0.6 else 0.3
 					assert(v1 <= walk + far, `{l.name}: {p.n} over the sidewalk ({v1} past {walk})`)
 					assert(v0 >= l.back - 0.6, `{l.name}: {p.n} behind its back fence`)
 					assert(u0 >= -l.lo - 1.1 and u1 <= l.hi + 1.1, `{l.name}: {p.n} over its side ({u0}..{u1} in {-l.lo}..{l.hi})`)
@@ -203,7 +218,7 @@ return function(test)
 						end
 					end
 					for _, o in y.pieces do
-						if o.solid and o ~= p and o.n ~= "Driveway" and o.n ~= "FrontPath" and o.n ~= "DriveApron" then
+						if o.solid and o ~= p and o.n ~= "Driveway" and o.n ~= "FrontPath" then
 							local a0, a1, b0, b1 = plan(o)
 							local _, _, _, v1 = plan(p)
 							assert(a1 < u0 + 0.05 or a0 > u1 - 0.05 or b1 < v0 or b0 > v1, `{l.name}: {o.n} across its {p.n}`)

@@ -1,6 +1,8 @@
 --!strict
 -- The suburb street round Velora and the gate streets out to it (shared/MetroEdge), laid as parts:
--- asphalt, a kerb, and a sidewalk each side, all the way round the city with rounded corners.
+-- asphalt, a kerb, and a sidewalk each side, all the way round the city with rounded corners. The
+-- kerbs are the sloped kind suburbs have, up from the road to the sidewalk over their width, so a
+-- driveway needs no cut in them and no ramp out in the road.
 --
 -- They used to be painted on the Terrain, whose voxels are 4 studs across and lie square to the
 -- world while the city stands at 45 degrees to it: every edge of every road and sidewalk came out as
@@ -32,7 +34,7 @@ SuburbStreets.CURB = 0.4 -- the sidewalk's top over the asphalt (the city's: sha
 SuburbStreets.KERB = 1.2 -- the kerb stone's width
 local CURB, KERB = SuburbStreets.CURB, SuburbStreets.KERB
 local THICK = 2
-local ARC = 12 -- pieces round each corner
+local ARC = 24 -- pieces round each corner
 local RAMP = 8 -- the sidewalks come down to the ground over this much where the parts end
 local LONGEST = 1024
 
@@ -76,7 +78,9 @@ function SuburbStreets.fixed(Edge: any, season: string?): { Piece }
 	local stone, stoneM = look(STONE)
 	local slab, slabM = look(SLAB)
 	-- A block from (ua, va) to (ub, vb), `wide` across, its top at ya at the start and yb at the end.
-	local function run(n: string, ua: number, va: number, ub: number, vb: number, wide: number, ya: number, yb: number, c: string, m: string, road: boolean?)
+	-- rise (a kerb): 1 if its right-hand edge is the sidewalk's, -1 if its left is; the other edge is
+	-- CURB lower, the road's.
+	local function run(n: string, ua: number, va: number, ub: number, vb: number, wide: number, ya: number, yb: number, c: string, m: string, road: boolean?, rise: number?)
 		local du, dv = ub - ua, vb - va
 		local flat = math.sqrt(du * du + dv * dv)
 		if flat < 0.05 then
@@ -84,6 +88,10 @@ function SuburbStreets.fixed(Edge: any, season: string?): { Piece }
 		end
 		local count = math.ceil(flat / LONGEST)
 		local rx = -math.atan2(yb - ya, flat)
+		local rz = if rise then rise * math.atan2(CURB, wide) else 0
+		-- (The top's middle stays over the run's: the block's own middle is off to the side of it.)
+		local off = math.sin(rz) * THICK / 2
+		ua, va, ub, vb = ua + dv / flat * off, va - du / flat * off, ub + dv / flat * off, vb - du / flat * off
 		for k = 0, count - 1 do
 			local f = (k + 0.5) / count
 			local x, z = Metro.toWorld(ua + du * f, va + dv * f)
@@ -91,13 +99,14 @@ function SuburbStreets.fixed(Edge: any, season: string?): { Piece }
 				n = n,
 				s = "Block",
 				x = x,
-				y = ya + (yb - ya) * f - THICK / 2,
+				y = ya + (yb - ya) * f - (if rise then CURB / 2 else 0) - math.cos(rz) * THICK / 2,
 				z = z,
-				w = wide,
+				w = wide / math.cos(rz),
 				h = THICK,
 				d = flat / count / math.cos(rx),
 				ry = math.atan2(du, dv) + Metro.YAW,
 				rx = rx,
+				rz = if rise then rz else nil,
 				c = c,
 				m = m,
 				solid = true,
@@ -109,65 +118,96 @@ function SuburbStreets.fixed(Edge: any, season: string?): { Piece }
 		local alongU, line, o, from, to = sd[1], sd[2], sd[3], sd[4], sd[5]
 		-- a along the side, r out from the city's ground.
 		local base = line - o * S
-		local function band(n: string, a0: number, a1: number, r0: number, r1: number, ya: number, yb: number, c: string, m: string, road: boolean?)
+		local function band(n: string, a0: number, a1: number, r0: number, r1: number, ya: number, yb: number, c: string, m: string, road: boolean?, up: number?)
 			local mid = base + o * (r0 + r1) / 2
 			if alongU then
-				run(n, a0, mid, a1, mid, r1 - r0, ya, yb, c, m, road)
+				-- (Its right, facing on along u, is back along v; facing on along v, on along u.)
+				run(n, a0, mid, a1, mid, r1 - r0, ya, yb, c, m, road, up and -o * up)
 			else
-				run(n, mid, a0, mid, a1, r1 - r0, ya, yb, c, m, road)
+				run(n, mid, a0, mid, a1, r1 - r0, ya, yb, c, m, road, up and o * up)
 			end
 		end
-		-- In front it's broken for the roadside stop, whose ground is its own parts (MetroEdge.ground).
+		-- In front it's broken for the roadside stop, whose ground is its own parts (MetroEdge.ground),
+		-- road and all: only the kerbs and sidewalks go on over it, up to the frontage roads' mouths on
+		-- the inner side and to the highway on the outer.
+		local front = alongU and o < 0
 		local stretches = { { from, to, false, false } }
-		if alongU and o < 0 then
+		if front then
 			stretches = { { from, -Edge.SOLID_U, false, true }, { Edge.SOLID_U, to, true, false } }
 		end
 		local gates = gatesOn(Edge, sd)
-		-- A raised band (kerb or sidewalk) from a0 to a1, ramped down at the open ends, cut `half` each
-		-- side of every gate street.
-		local function raised(n: string, st: { any }, r0: number, r1: number, c: string, m: string, half: number?)
-			local at = st[1]
+		-- A raised band (kerb or sidewalk) along a stretch, cut `half` each side of every gate street.
+		-- In front it's carried on over the roadside's ground to `stop` from the highway's middle, down
+		-- with it, and ramped down flush at its end.
+		local function raised(n: string, st: { any }, r0: number, r1: number, c: string, m: string, half: number?, up: number?)
+			local at, last = st[1], st[2]
 			local top = Y + CURB
-			if st[3] then
-				band(n, at, at + RAMP, r0, r1, Y, top, c, m)
-				at += RAMP
-			end
-			local last = if st[4] then st[2] - RAMP else st[2]
 			if half then
 				for _, g in gates do
 					if g > at and g < last then
-						band(n, at, g - half, r0, r1, top, top, c, m)
+						band(n, at, g - half, r0, r1, top, top, c, m, nil, up)
 						at = g + half
 					end
 				end
 			end
-			band(n, at, last, r0, r1, top, top, c, m)
-			if st[4] then
-				band(n, last, last + RAMP, r0, r1, top, Y, c, m)
+			band(n, at, last, r0, r1, top, top, c, m, nil, up)
+			if front then
+				local s = if st[3] then 1 else -1
+				local stop = if r1 <= S then Edge.FRONTAGE + WALK + 3 else Edge.HIGHWAY_KERB
+				if n == "SuburbKerb" then
+					-- (Over the edge of the sidewalk that ground has painted on it, in steps of its grid.)
+					if r1 <= S then
+						r1 += 0.8
+					else
+						r0 -= 0.8
+					end
+				end
+				local mid = base + o * (r0 + r1) / 2
+				local function ground(a: number): number
+					return Edge.sample(Metro.toWorld(s * a, mid)).h
+				end
+				local a = Edge.SOLID_U
+				while a > stop + 0.01 do
+					-- (One piece while it's level, short ones down the slope, the last its ramp.)
+					local b = stop
+					if a > stop + RAMP + 0.01 then
+						b = math.max(stop + RAMP, a - 12)
+						while b > stop + RAMP and math.abs(ground(b) - ground(Edge.SOLID_U)) < 0.005 do
+							b = math.max(stop + RAMP, b - 4)
+						end
+					end
+					local ya, yb = ground(a) + CURB, ground(b) + (if b == stop then 0 else CURB)
+					if s > 0 then
+						band(n, b, a, r0, r1, yb, ya, c, m, nil, up)
+					else
+						band(n, -a, -b, r0, r1, ya, yb, c, m, nil, up)
+					end
+					a = b
+				end
 			end
 		end
 		for _, st in stretches do
 			band("SuburbStreet", st[1], st[2], S - HALF, S + HALF, Y, Y, RoadLook.HEX, RoadLook.MATERIAL, true)
-			raised("SuburbKerb", st, S - HALF - KERB, S - HALF, stone, stoneM, HALF)
+			raised("SuburbKerb", st, S - HALF - KERB, S - HALF, stone, stoneM, HALF, -1)
 			raised("SuburbWalk", st, S - WALK, S - HALF - KERB, slab, slabM, HALF + KERB)
-			raised("SuburbKerb", st, S + HALF, S + HALF + KERB, stone, stoneM)
+			raised("SuburbKerb", st, S + HALF, S + HALF + KERB, stone, stoneM, nil, 1)
 			raised("SuburbWalk", st, S + HALF + KERB, S + WALK, slab, slabM)
 		end
 		-- The gate streets: from the city's ground (Metro.Y) down to the suburb street's.
 		for _, g in gates do
-			local function out_(n: string, a0: number, a1: number, r1: number, lift: number, c: string, m: string, road: boolean?)
+			local function out_(n: string, a0: number, a1: number, r1: number, lift: number, c: string, m: string, road: boolean?, up: number?)
 				local a = (a0 + a1) / 2
 				local yb = Y + (Metro.Y - Y) * (1 - r1 / (S - HALF))
 				if alongU then
-					run(n, a, base, a, base + o * r1, a1 - a0, Metro.Y + lift, yb + lift, c, m, road)
+					run(n, a, base, a, base + o * r1, a1 - a0, Metro.Y + lift, yb + lift, c, m, road, up and o * up)
 				else
-					run(n, base, a, base + o * r1, a, a1 - a0, Metro.Y + lift, yb + lift, c, m, road)
+					run(n, base, a, base + o * r1, a, a1 - a0, Metro.Y + lift, yb + lift, c, m, road, up and -o * up)
 				end
 			end
 			out_("SuburbStreet", g - HALF, g + HALF, S - HALF, 0, RoadLook.HEX, RoadLook.MATERIAL, true)
 			for _, s in { -1, 1 } do
 				local k0, k1 = g + s * HALF, g + s * (HALF + KERB)
-				out_("SuburbKerb", math.min(k0, k1), math.max(k0, k1), S - HALF - KERB, CURB, stone, stoneM)
+				out_("SuburbKerb", math.min(k0, k1), math.max(k0, k1), S - HALF - KERB, CURB, stone, stoneM, nil, s)
 				local w1 = g + s * WALK
 				out_("SuburbWalk", math.min(k1, w1), math.max(k1, w1), S - WALK, CURB, slab, slabM)
 			end
@@ -179,9 +219,9 @@ function SuburbStreets.fixed(Edge: any, season: string?): { Piece }
 	for _, c in { { B.u1, B.v0, -math.pi / 2 }, { B.u1, B.v1, 0 }, { B.u0, B.v1, math.pi / 2 }, { B.u0, B.v0, math.pi } } do
 		for _, b in {
 			{ "SuburbStreet", S - HALF, S + HALF, 0, RoadLook.HEX, RoadLook.MATERIAL, true },
-			{ "SuburbKerb", S - HALF - KERB, S - HALF, CURB, stone, stoneM },
+			{ "SuburbKerb", S - HALF - KERB, S - HALF, CURB, stone, stoneM, nil, -1 },
 			{ "SuburbWalk", S - WALK, S - HALF - KERB, CURB, slab, slabM },
-			{ "SuburbKerb", S + HALF, S + HALF + KERB, CURB, stone, stoneM },
+			{ "SuburbKerb", S + HALF, S + HALF + KERB, CURB, stone, stoneM, nil, 1 },
 			{ "SuburbWalk", S + HALF + KERB, S + WALK, CURB, slab, slabM },
 		} :: { { any } } do
 			local r = (b[2] + b[3]) / 2
@@ -192,7 +232,7 @@ function SuburbStreets.fixed(Edge: any, season: string?): { Piece }
 				local cu, cv = c[1] + r * math.cos(a), c[2] + r * math.sin(a)
 				local tu, tv = -math.sin(a), math.cos(a)
 				local y = Y + b[4] - (if k % 2 == 1 then 0.03 else 0)
-				run(b[1], cu - tu * reach, cv - tv * reach, cu + tu * reach, cv + tv * reach, b[3] - b[2], y, y, b[5], b[6], b[7])
+				run(b[1], cu - tu * reach, cv - tv * reach, cu + tu * reach, cv + tv * reach, b[3] - b[2], y, y, b[5], b[6], b[7], b[8])
 			end
 		end
 	end
@@ -255,7 +295,14 @@ function SuburbStreets.paint(Edge: any): { Spot }
 						put({ n = "Dash", w = 0.6, d = 8 }, 0, b)
 					end
 					for _, s in { -1, 1 } do
-						put({ n = "Drain", w = 1, d = 2.4, y = -0.02, c = "#3b4045", m = "DiamondPlate", lod = "fine" }, s * (HALF - 0.55), s * len * 0.22)
+						-- (Moved along out of a gate street's mouth.)
+						local b = s * len * 0.22
+						for _, g in gates do
+							if math.abs(mid + b - g) < HALF + KERB + 3 then
+								b = g - mid + (if mid + b < g then -1 else 1) * (HALF + KERB + 6)
+							end
+						end
+						put({ n = "Drain", w = 1, d = 2.4, y = -0.02, c = "#3b4045", m = "DiamondPlate", lod = "fine" }, s * (HALF - 0.55), b)
 					end
 				end
 				if alongU then
@@ -263,6 +310,24 @@ function SuburbStreets.paint(Edge: any): { Spot }
 				else
 					spot(line, mid, 0, 1, make)
 				end
+			end
+		end
+		if alongU and o < 0 then
+			-- And on over the roadside's ground to the frontage roads, down with it.
+			local a0, a1 = Edge.FRONTAGE + Edge.WALK + 3, Edge.SOLID_U
+			local mid = (a0 + a1) / 2
+			for _, s in { -1, 1 } do
+				spot(s * mid, line, 1, 0, function(put: (Piece, number, number) -> ())
+					local function ground(b: number): number
+						return Edge.sample(Metro.toWorld(s * mid + b, line)).h - Y
+					end
+					local n = math.round((a1 - a0) / 21)
+					for j = 0, n - 1 do
+						local b = -(a1 - a0) / 2 + (j + 0.5) * (a1 - a0) / n
+						local fall = ground(b + 4) - ground(b - 4)
+						put({ n = "Dash", w = 0.6, d = 8, rx = -math.atan2(fall, 8), y = (ground(b + 4) + ground(b - 4)) / 2 }, 0, b)
+					end
+				end)
 			end
 		end
 		for _, g in gates do

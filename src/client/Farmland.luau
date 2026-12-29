@@ -922,7 +922,7 @@ function Farmland.start()
 		-- Phones and low graphics settings (looked at every update): city blocks' detail closer in.
 		local low = false
 		local function wantsNear(f: Farm, d: number): boolean
-			if f.city and low then
+			if f.city and low and not f.close then
 				return if f.near then d < CITY_OUT_NEAR_LOW else d < CITY_NEAR_LOW
 			end
 			if f.close then
