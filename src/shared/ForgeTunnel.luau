@@ -156,11 +156,15 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 				lay(out, "TubeKerb", "Block", v, e * 10.2, 0.2, 0.7, 0.5, d + 0.6, IRON_D, "Metal", { lod = "fine" })
 			end
 			if k % 2 == 0 then
-				-- (Bare rock behind the stones: no daylight between them.)
+				-- (Bare rock behind the stones: no daylight between them. Never out into the hall, over its sign,
+				-- nor out of the tunnel's mouth.)
+				local from = math.max(v - STEP / 2 - 4.5, T.HALL + 0.5)
+				local till = math.min(v + STEP * 1.5 + 4.5, T.LONG + 2)
+				local mid, long = (from + till) / 2, (till - from) / math.cos(yaw)
 				for _, e in { -1, 1 } do
-					lay(out, "RockShell", "Block", v + STEP / 2, e * (T.HALF + 7), 11, 3, 40, STEP * 2 / math.cos(yaw) + 9, "#1a1514", "Basalt", {})
+					lay(out, "RockShell", "Block", mid, e * (T.HALF + 7), 11, 3, 40, long, "#1a1514", "Basalt", {})
 				end
-				lay(out, "RockShell", "Block", v + STEP / 2, 0, T.HIGH + 3, T.HALF * 2 + 16, 3, STEP * 2 / math.cos(yaw) + 9, "#1a1514", "Basalt", {})
+				lay(out, "RockShell", "Block", mid, 0, T.HIGH + 3, T.HALF * 2 + 16, 3, long, "#1a1514", "Basalt", {})
 			end
 			lay(out, "TubeRoof", "Block", v, 0, T.HIGH - 1.6, T.HALF * 2 - 4, 5, d + 3.4, pick(ROCK, k, 5), "Basalt", {})
 			if k % 3 == 1 then
@@ -215,7 +219,7 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 		end
 		-- The end: thin rock with daylight in its cracks.
 		local eu, ey = Rooms.tube(T.LONG)
-		box(out, "TubeEnd", "Block", eu, ey + 10, T.LONG + 2, 44, 34, 4, ROCK[2], "Basalt", { lod = "near", solid = true })
+		box(out, "TubeEnd", "Block", eu, ey + 10, T.LONG + 2, 56, 34, 4, ROCK[2], "Basalt", { lod = "near", solid = true })
 		for k = 0, 8 do
 			local z = hash(k, 420)
 			box(out, "Daylight", "Block", eu + (k - 4) * 3.2 + z, ey + 5 + z * 13, T.LONG - 0.1, 0.5 + z * 0.4, 7 + z * 8, 0.3, "#dff4ff", "Neon", { lod = "near", rz = (z - 0.5) * 1.5, light = if k == 4 then { range = 60, brightness = 2.4, colour = "#dff4ff" } else nil })
