@@ -232,7 +232,6 @@ end
 local function tyre(put: Put, x: number, y: number, z: number, look: Look)
 	local lying = look.rz ~= nil
 	look.shape = Enum.PartType.Cylinder
-	look.solid = true
 	put("Tyre", 0.96, 3.2, 3.2, x, y, z, BLACK, nil, look)
 	local rim: Look = { shape = Enum.PartType.Cylinder, rz = look.rz, ry = look.ry, shadow = false }
 	put("Rim", 1.04, 1.7, 1.7, x, y, z, STEEL, M.Metal, rim)
@@ -256,6 +255,15 @@ local function pitStop(m: Model, frame: CFrame)
 	put("Pad", PAD.w, 1.2, PAD.l, 0, T - 0.6, 0, CONCRETE, M.Concrete, { solid = true, shadow = false })
 	for _, q in { -1, 1 } do
 		put("PadEnd", PAD.w, 1.18, 0.8, 0, T - 0.6, q * (PAD.l / 2 + 0.4), GOLD, nil, { solid = true, shadow = false })
+	end
+	-- Aprons sloping off it into the ground all round, so no edge of it is a step for a car.
+	local fall, run = 1.7, 7
+	local tilt = math.atan(fall / run)
+	local slab = math.sqrt(fall * fall + run * run)
+	local down = T - fall / 2 - math.cos(tilt) / 2
+	for _, q in { -1, 1 } do
+		put("Apron", PAD.w, 1, slab, 0, down, q * (PAD.l / 2 + 0.8 + run / 2 - math.sin(tilt) / 2), CONCRETE, M.Concrete, { rx = q * tilt, solid = true, shadow = false })
+		put("Apron", slab, 1, PAD.l + 1.6, q * (PAD.w / 2 + run / 2 - math.sin(tilt) / 2), down, 0, CONCRETE, M.Concrete, { rz = -q * tilt, solid = true, shadow = false })
 	end
 	-- The box, and PIT on the way into it.
 	local w, l = 15, 28
@@ -307,7 +315,9 @@ local function pitStop(m: Model, frame: CFrame)
 	for i = 0, 2 do
 		tyre(put, -9.4, T + 0.5 + i * 0.98, -11.8, { rz = UP })
 	end
-	tyre(put, -8.4, T + 1.6, -4.6, {})
+	tyre(put, -8.4, T + 1.6, -4.6, { solid = true })
+	-- (One solid piece for both stacks: tyre by tyre they'd be steps.)
+	put("Stacks", 3.2, 4, 7, -9.4, T + 2, -9.9, BLACK, nil, { solid = true, shadow = false }).Transparency = 1
 	-- The toolbox.
 	put("Tools", 2, 3.2, 4, -9.4, T + 1.6, 0, RED, nil, { solid = true })
 	put("ToolsTop", 2.2, 0.3, 4.2, -9.4, T + 3.3, 0, BLACK)

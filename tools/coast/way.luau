@@ -12,6 +12,8 @@ Way.CORNER = 16
 -- farms, up the highway, round Velora and back, over the plain past the Hub, and down through the
 -- Sundown Gap to the end of Hoodoo Road.
 function Way.points(): { { number } }
+	-- (No player's town streets in the net: one left loaded would be a short cut.)
+	R.town(R.plot(702 * 2, 0) or 0, 0, {})
 	local sx, sz = S.toWorld(330, 9943)
 	local hd = L.DESERT_ROADS.hoodoo
 	local e = hd[#hd - 2]

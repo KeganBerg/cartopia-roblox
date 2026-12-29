@@ -438,11 +438,11 @@ CoastRace.TANK = 4 * CoastRace.MILE -- studs of boost in a full tank
 export type Pit = { id: string, name: string, s: number, side: number }
 CoastRace.PITS = {
 	{ id = "farm", name = "Farm Loop", s = 10970, side = -34 },
-	{ id = "velora", name = "Velora Roadside", s = 29110, side = -44 },
+	{ id = "velora", name = "Velora Roadside", s = 29215, side = -36 },
 	{ id = "hub", name = "The Hub", s = 42200, side = -42 },
 	{ id = "storm", name = "Storm Center", s = 49480, side = -34 },
 } :: { Pit }
-CoastRace.PAD = { w = 24, l = 92, top = 0.3 } -- a pit's concrete: how big, how far its top is over the road's
+CoastRace.PAD = { w = 24, l = 92, top = 0.42 } -- a pit's concrete: how big, how far its top is over the road's
 CoastRace.PIT_LONG = 15 -- half the box's length,
 CoastRace.PIT_WIDE = 8 -- and width: stopped within these is in it
 CoastRace.PIT_STOP = 10 -- studs a second: slower than this is stopped

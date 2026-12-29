@@ -253,7 +253,7 @@ if process.env.DRIVE then
 		local right = 0
 		for k, p in C.PITS do
 			if math.abs(s - p.s) < 12 and not pitted[k] then
-				right = C.PIT_SIDE
+				right = p.side
 				if Drive.held and not run.pit then
 					pitted[k] = true
 					Race._event({ op = "pit", k = k, at = now })
