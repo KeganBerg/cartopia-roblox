@@ -79,6 +79,8 @@ local STRIP_LEN = 1005
 local SIGNS_TO = 1100
 -- The longest the picture waits for its shapes to download before it shows, in seconds.
 local WAIT = 3
+-- Then this long more: a shape that has downloaded takes a few frames to be drawn.
+local SETTLE = 0.45
 
 -- The venue's scenery, built once per venue (and again once full-detail meshes are in). `dressed`:
 -- with what the race adds to it: the crowd and the venue's own trees, stalls and animals
@@ -211,15 +213,27 @@ local function drawScene(face: GuiObject, run: any)
 		scene.Parent = world
 	end
 	-- The place shows once its shapes are in, all together: drawn as they came, the car and crowd
-	-- hung in a plain sky for a moment before their road did (Studio, 2026-12-29).
-	vp.ImageTransparency = 1
+	-- hung in a plain sky for a moment before their road did (Studio, 2026-12-29). It's drawn from the
+	-- start behind a cover of the same sky, as a picture that isn't drawn gets nothing ready.
+	local cover = sky:Clone()
+	cover.Name = "Cover"
+	cover.ZIndex = 2
+	cover.Parent = face
 	local function show(m: Instance?)
+		if not vp.Parent then
+			return
+		end
+		if m then
+			m.Parent = world
+		end
 		Preload.start({ m, world:FindFirstChild("Loaner") })(WAIT)
-		if vp.Parent then
-			if m then
-				m.Parent = world
-			end
-			TweenService:Create(vp, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageTransparency = 0 }):Play()
+		task.wait(SETTLE)
+		if cover.Parent then
+			local fade = TweenService:Create(cover, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 })
+			fade.Completed:Once(function()
+				cover:Destroy()
+			end)
+			fade:Play()
 		end
 	end
 	-- The first time, the dressing follows once the page has opened, so the tap never stalls on it.
