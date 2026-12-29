@@ -24,9 +24,7 @@ local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: a
 local CoastFall = {}
 
 local RAINS, SNOWS = 3, 2 -- emitters: Roblox holds each to 400 a second, 100 on a phone
-CoastFall.NEAR = 18 -- studs from the lens nothing comes within
--- Rain's pictures turned the way they fall, or square on to the camera and tilted with the wind.
-CoastFall.FACING = false
+CoastFall.NEAR = 24 -- studs from the lens nothing comes within
 local WIDE, TALL, DEEP = 230, 130, 200 -- the room it falls in, ahead of the camera
 local RAIN_DAY, RAIN_NIGHT = Color3.fromHex("#e6eef6"), Color3.fromHex("#c0cce4")
 local SNOW_DAY, SNOW_NIGHT = Color3.new(1, 1, 1), Color3.fromHex("#c3cde0")
@@ -93,7 +91,9 @@ local function build(): Kit
 	for i = 1, RAINS do
 		local e = emitter(`Rain{i}`, sky, "coastrain", Enum.NormalId.Bottom)
 		e.LockedToPart = true -- (they ride along with the camera: none ever whips through the lens)
-		e.Orientation = if CoastFall.FACING then Enum.ParticleOrientation.FacingCamera else Enum.ParticleOrientation.VelocityParallel
+		-- (Square on to the camera and tilted with the wind, below: VelocityParallel lays the pictures on
+		-- their side, Studio 2026-12-29.)
+		e.Orientation = Enum.ParticleOrientation.FacingCamera
 		table.insert(rain, e)
 	end
 	for i = 1, SNOWS do
@@ -150,7 +150,7 @@ function CoastFall.step(w: any, night: number, s: number, dt: number)
 	-- Rain leans back by a third or so of the car's speed; the light snow streams at it.
 	local f = if wet
 		then CoastFall.plate(cam.CFrame.Position, ahead, 160, w.wind * 45, math.min(rushing * 0.55, 130))
-		else CoastFall.plate(cam.CFrame.Position, ahead, 24, w.wind * 26, math.min(rushing * 0.7, 140))
+		else CoastFall.plate(cam.CFrame.Position, ahead, 24, w.wind * 26, math.min(rushing * 0.5, 110))
 	k.sky.CFrame, k.sky.Size = f.cframe, f.size
 
 	for _, e in k.rain do
@@ -162,19 +162,18 @@ function CoastFall.step(w: any, night: number, s: number, dt: number)
 			e.Speed = NumberRange.new(f.speed)
 			e.Size = NumberSequence.new(if low then 30 else 26)
 			e.Color = ColorSequence.new(RAIN_DAY:Lerp(RAIN_NIGHT, night))
-			e.Transparency = fade(0.5 + 0.25 * rain + 0.2 * flash)
-			if CoastFall.FACING then
-				e.Rotation = NumberRange.new(-math.deg(math.atan2(w.wind * 45, 160)))
-			end
+			e.Transparency = fade(0.6 + 0.2 * rain + 0.2 * flash)
+			-- (The foot of each streak leads, to the right: the way the wind carries it.)
+			e.Rotation = NumberRange.new(math.deg(math.atan2(w.wind * 45, 160)))
 		end
 	end
 	for _, e in k.snow do
 		e.Enabled = not wet and snow > 0.02
 		if e.Enabled then
-			e.Rate = (if low then 60 + 70 * snow else 70 + 190 * snow) / f.life / SNOWS
+			e.Rate = (if low then 60 + 70 * snow else 80 + 210 * snow) / f.life / SNOWS
 			e.Lifetime = NumberRange.new(f.life * 0.9, f.life)
 			e.Speed = NumberRange.new(f.speed * 0.9, f.speed * 1.1)
-			e.Size = NumberSequence.new(if low then 26 else 22)
+			e.Size = NumberSequence.new(if low then 22 else 18)
 			e.Color = ColorSequence.new(SNOW_DAY:Lerp(SNOW_NIGHT, night))
 			e.Transparency = fade(0.92)
 		end

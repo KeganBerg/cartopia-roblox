@@ -394,7 +394,7 @@ local function phone()
 end
 
 -- coastbuild.py <copy> weather: only what falls, about five minutes. Each of the wet stages and the fog, at
--- speed and stood still, the rain's pictures turned both ways; what it costs, stood still; the Race page
+-- speed and stood still; what it costs, stood still; the Race page
 -- and the first Gold's card.
 local function weather()
 	pcall(Hud.close)
@@ -421,21 +421,6 @@ local function weather()
 		print(string.format("COAST view stage %d at %.0f studs/s", i, CarDrive.speed()))
 		sky("at speed")
 		task.wait(3)
-		if i == 3 or i == 5 then
-			Fall.FACING = true
-			Fall.stop()
-			Fall.start()
-			task.wait(2)
-			print(string.format("COAST view stage %d FACING at %.0f studs/s", i, CarDrive.speed()))
-			task.wait(3)
-			halt()
-			task.wait(1)
-			print(string.format("COAST view stage %d FACING stopped", i))
-			task.wait(4)
-			Fall.FACING = false
-			Fall.stop()
-			Fall.start()
-		end
 		halt()
 		task.wait(1.5)
 		print(string.format("COAST view stage %d stopped", i))

@@ -701,6 +701,21 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 							pic:GetPropertyChangedSignal("Image"):Connect(function()
 								task.delay(0.5, check)
 							end)
+							-- (Nor does IsLoaded always say when it changes: looked at again. Still not in after
+							-- three seconds, it's let show itself the moment it is; it had stayed hidden behind
+							-- the sunburst for good, Studio 2026-12-29.)
+							task.spawn(function()
+								for i = 1, 60 do
+									task.wait(0.25)
+									if shown or not pic.Parent then
+										return
+									end
+									check()
+									if i == 12 and not shown then
+										pic.ImageTransparency = 0
+									end
+								end
+							end)
 						end
 					end
 				end
