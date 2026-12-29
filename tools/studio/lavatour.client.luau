@@ -232,4 +232,5 @@ view("top board now", by(EK.boards[2], 0, 8.2, -17), by(EK.boards[2], 0, 8.2, 0)
 held = nil
 say(errors == 0, `{errors} script errors`)
 print("LAVA done")
-board.Text ..= "\nDONE"
+board.Text ..= "\nLAVA DONE"
+player:SetAttribute("LavaDone", true) -- (forgetour goes on from here)

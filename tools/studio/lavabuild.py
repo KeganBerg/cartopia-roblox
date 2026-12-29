@@ -31,6 +31,12 @@ old = "local towns = Towns.new(require(Game.store), now, require(Game.lib_sound)
 swap("src/server/init.server.luau", old, old + "\n;(_G :: any).LvTowns = towns")
 swap("src/server/init.server.luau", "local okL, lava = pcall((require(script.Eruption) :: any).start, remotes, lavaOpts)", "local okL, lava = pcall((require(script.Eruption) :: any).start, remotes, lavaOpts)\n\t\t\t;(_G :: any).LvServer = lava\n\t\t\t;(_G :: any).LvPlace = lavaOpts.place")
 swap("src/client/CarDrive.luau", "local move: Vector3 = if controls then controls:GetMoveVector() else Vector3.zero", "local move: Vector3 = (_G :: any).LvMove or (if controls then controls:GetMoveVector() else Vector3.zero)")
+# The hidden forge, played after the run (tools/studio/forgetour): its pour's button held by the script.
+if "Forge.OPEN = true" in (root / "src/shared/Forge.luau").read_text(encoding="utf-8"):
+    old = "\tWorks._panel = panel"
+    swap("src/client/ForgeWorks.luau", old, "\t;(_G :: any).FgPress = press\n" + old)
+    old = "\t\tif okE and forge then\n"
+    swap("src/server/init.server.luau", old, old + "\t\t\t;(_G :: any).FgServer = forge\n\t\t\t;(_G :: any).FgWalk = function(player: Player)\n\t\t\t\tDrive.set(player, false)\n\t\t\tend\n")
 # (Daily Rewards, the Daily Spin and the flashing lights notice would come up over it all.)
 for name, old in {
     "LoginRewards": "local function tryNow(ctx: any)\n",
@@ -45,5 +51,7 @@ d["tree"]["ServerScriptService"].pop("LineZeroTour")
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"].pop("LineZeroTour")
 d["tree"]["ServerScriptService"]["LavaTour"] = {"$path": "tools/studio/lavatour.server.luau"}
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["LavaTour"] = {"$path": "tools/studio/lavatour.client.luau"}
+d["tree"]["ServerScriptService"]["ForgeTour"] = {"$path": "tools/studio/forgetour.server.luau"}
+d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["ForgeTour"] = {"$path": "tools/studio/forgetour.client.luau"}
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")
 print("lavabuild: ready")

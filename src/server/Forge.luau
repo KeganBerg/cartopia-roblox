@@ -330,9 +330,8 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 		end
 		acc = 0
 		for _, player in Players:GetPlayers() do
-			if not shown[player.UserId] then
-				show(player)
-			end
+			-- (Each time: outrunning the lava, server/Eruption's to mark, is what opens the door.)
+			show(player)
 			local root = rootOf(player)
 			if root then
 				local p = root.Position
