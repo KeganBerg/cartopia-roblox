@@ -11,7 +11,8 @@ const STEP = 0.004
 const Z0 = -1.2
 const COLS = 600, ROWS = 260
 // Climbed into over the side or through the roof: a rail buggy, a gun truck, a digger under a dome.
-const NO_DOOR = new Set(['dunerunner', 'tusker', 'motherlode'])
+// Or under a bubble of glass that a door would take a slice out of.
+const NO_DOOR = new Set(['dunerunner', 'tusker', 'motherlode', 'tomorrow', 'stratos', 'masquerade'])
 const CARD = { c: '#3d4047', o: 1, met: 0, rough: 0.7 }, PULL = { c: '#c9ced6', o: 1, met: 0.6, rough: 0.35 }
 const LINING = { c: '#2b2d31', o: 1, met: 0, rough: 0.85 }
 
@@ -90,6 +91,8 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   // (The paint's own side, without what stands out from it.)
   const skinView = sideView(tris.map((t, i) => (paint.includes(i) ? t : null)), side)
   view.skin = skinView.out
+  // (Paint and glass: what's well inside it is the car's inside.)
+  view.cover = sideView(tris.map((t, i) => (paint.includes(i) || glass.includes(i) ? t : null)), side).out
   const wheelSet = new Set(wheels), isPaint = new Set(paint), isGlass = new Set(glass)
   let front = 9, rear = -9
   for (const w of wheels) for (const t of tris[w] ?? []) for (const p of t) {
@@ -164,8 +167,6 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   let glassIn = 9
   if (upper) for (let z = d1 + 0.01; z < d0 - 0.01; z += 0.012) for (let y = belt + 0.01; y < top - 0.01; y += 0.012) { const k = view.at(z, y), x = view.out(z, y); if ((isGlass.has(k) || isPaint.has(k)) && x > Math.abs(cabin.hip[0]) + 0.012) glassIn = Math.min(glassIn, x) }
   const inHigh = upper ? (glassIn < 9 ? glassIn : inLow) - 0.012 : 0
-  // (Glass leaning in this far is a dome over the driver, not a window that swings out with a door.)
-  if (upper && skin(sill + 0.03, belt - 0.02) - inHigh > 0.12) return null
   return { side, view, lower, upper, inLow, inHigh, d0, d1, sill, belt, open }
 }
 
@@ -268,7 +269,12 @@ export function cutDoors(data, only) {
         let [got, rest] = carve(t, d.lower, side, d.inLow)
         if (d.open && trim) rest = rest.flatMap((r) => { const [more, still] = carve(r, rail, side, d.inLow - 0.05); if (more) inside.push(more); return still })
         if (got) inside.push(got)
-        if (d.upper) for (const r of rest) { const [more, still] = carve(r, d.upper, side, d.inHigh); if (more) inside.push(more); left.push(...still) } else left.push(...rest)
+        if (d.upper) for (const r of rest) {
+          // (The wheel, the dash and the seat behind a window that leans in aren't the door's.)
+          const [x, y, z] = [0, 1, 2].map((n) => r.reduce((sum, p) => sum + p[n], 0) / r.length)
+          if (trim && d.view.cover(z, y) - x * side > 0.022) { left.push(r); continue }
+          const [more, still] = carve(r, d.upper, side, d.inHigh); if (more) inside.push(more); left.push(...still)
+        } else left.push(...rest)
       }
       return [inside, left]
     }
