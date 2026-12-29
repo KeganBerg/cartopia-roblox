@@ -54,8 +54,8 @@ end)
 
 -- def, how far off, camera's height, round from its front (degrees), height looked at
 local VIEWS = {
-	{ "townhouse", 34, 9, 25, 9 }, { "cabin", 26, 8, 25, 6 }, { "cottage", 26, 8, -25, 6 }, { "library", 40, 9, 25, 9 }, { "condos", 40, 10, -25, 10 },
-	{ "market", 42, 9, 25, 9 }, { "villa", 55, 14, 25, 9 }, { "cinema", 48, 10, 40, 10 }, { "garage", 50, 12, 25, 9 }, { "condos", 95, 55, 30, 0, "street" },
+	{ "cinema", 48, 10, 40, 10 }, { "library", 40, 9, 25, 9 }, { "cottage", 26, 8, -25, 6 }, { "cabin", 26, 8, 25, 6 }, { "townhouse", 34, 9, 25, 9 },
+	{ "villa", 55, 14, 25, 9 }, { "market", 24, 10, 15, 8 }, { "condos", 95, 55, 30, 0, "street" },
 }
 task.spawn(function()
 	while not player:GetAttribute("FinishReady") do
