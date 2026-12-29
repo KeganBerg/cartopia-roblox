@@ -12,7 +12,7 @@ const HUG = 1.01
 const PAINTED = 0.2 // a well's darker than this (its brightest channel, of 1)
 
 const round = (v) => Math.round(v * 1e5) / 1e5
-const apply = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]
+export const apply = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]
 const bright = (c) => { const n = parseInt(String(c ?? '#ffffff').slice(1), 16); return Math.max(n >> 16, (n >> 8) & 255, n & 255) / 255 }
 
 function invert(m) {
@@ -24,7 +24,7 @@ function invert(m) {
   }
 }
 
-// The axle ends: { side, y, z, r } of each tyre, from the car's wheel pieces.
+// The axle ends: { side, y, z, r, wide: how far in and out it reaches } of each tyre, from the car's wheel pieces.
 export function axles(model, wheels, geos) {
   const at = []
   for (const w of wheels) {
@@ -35,7 +35,7 @@ export function axles(model, wheels, geos) {
     const r = (hi[1] - lo[1]) / 2, x = (lo[0] + hi[0]) / 2
     // (A tyre: round seen from the side, off to one side of the car.)
     if (r < 0.03 || Math.abs((hi[2] - lo[2]) / 2 - r) > r * 0.12 || Math.abs(x) < r * 0.3) continue
-    const c = { side: Math.sign(x), y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r }
+    const c = { side: Math.sign(x), y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r, wide: { lo: lo[0], hi: hi[0] } }
     const same = at.find((o) => o.side === c.side && Math.hypot(o.y - c.y, o.z - c.z) < c.r)
     if (!same) at.push(c)
     else if (c.r > same.r) Object.assign(same, c)
@@ -44,7 +44,7 @@ export function axles(model, wheels, geos) {
 }
 
 // The separate bits of a mesh: lists of its points, joined where triangles share them.
-function bits(pos, idx) {
+export function bits(pos, idx) {
   const first = new Map(), root = new Int32Array(pos.length / 3)
   for (let i = 0; i < root.length; i++) {
     const key = `${Math.round(pos[i * 3] * 1e4)},${Math.round(pos[i * 3 + 1] * 1e4)},${Math.round(pos[i * 3 + 2] * 1e4)}`
