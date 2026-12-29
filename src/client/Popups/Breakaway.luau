@@ -133,14 +133,26 @@ function Hud.show(mode: string, share: number, n: number, word: string, alarm: b
 	c.word.TextColor3 = if alarm then RED else Ui.WHITE
 end
 
-function Hud.hide()
+-- A card going: what's under it only moves up once it's gone, never over it as it shrinks.
+local function leave(card: GuiObject)
+	card.Destroying:Once(function()
+		task.defer(RacewayHud.layout)
+	end)
+	Motion.out(card)
+end
+
+-- (now: something else takes its place at once.)
+function Hud.hide(now: boolean?)
 	local b = bar
 	if b then
 		bar = nil
-		b.card.Name = "BreakawayBarOut"
 		b.word:Destroy()
-		Motion.out(b.card)
-		RacewayHud.layout()
+		if now then
+			b.card:Destroy()
+			RacewayHud.layout()
+		else
+			leave(b.card)
+		end
 	end
 end
 
@@ -152,6 +164,7 @@ function Hud.won(n: number): Frame?
 	if not r then
 		return nil
 	end
+	Hud.hide(true)
 	local old = r:FindFirstChild("BreakawayLink")
 	if old then
 		old:Destroy()
@@ -186,9 +199,7 @@ function Hud.won(n: number): Frame?
 	end)
 	task.delay(6, function()
 		if shadow.Parent and shadow.Name == "BreakawayLink" then
-			shadow.Name = "BreakawayLinkOut"
-			Motion.out(shadow)
-			RacewayHud.layout()
+			leave(shadow)
 		end
 	end)
 	return shadow
@@ -199,8 +210,7 @@ function Hud.dropWon()
 	local r = root()
 	local card = r and r:FindFirstChild("BreakawayLink")
 	if card then
-		card.Name = "BreakawayLinkOut"
-		Motion.out(card)
+		card:Destroy()
 		RacewayHud.layout()
 	end
 end

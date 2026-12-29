@@ -136,13 +136,13 @@ local function sparksOn(parent: Attachment, low: boolean): { ParticleEmitter }
 			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		end
 		e.Rate = 0
-		e.LightEmission = 0.75
+		e.LightEmission = 0.4 -- (more and they wash out to white on a bright road or the ice)
 		e.LightInfluence = 0
 		e.EmissionDirection = Enum.NormalId.Back -- (its tail: the attachment's -Z is the way it's going)
 		e.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#ffcf5c")),
-			ColorSequenceKeypoint.new(0.3, Color3.fromHex("#ff9a26")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#ff4a0a")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#ffb52e")),
+			ColorSequenceKeypoint.new(0.3, Color3.fromHex("#ff7d12")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#e83c06")),
 		})
 		e.Transparency = seq({ { 0, 0 }, { 0.7, 0.15 }, { 1, 1 } })
 		if i == 1 then
@@ -150,13 +150,14 @@ local function sparksOn(parent: Attachment, low: boolean): { ParticleEmitter }
 			e.Lifetime = NumberRange.new(0.3, 0.7)
 			e.Speed = NumberRange.new(14, 34)
 			e.SpreadAngle = Vector2.new(26, 34)
-			e.Size = seq({ { 0, 0.55 }, { 1, 0.1 } })
+			e.Size = seq({ { 0, 1 }, { 1, 0.25 } })
+			e.Squash = NumberSequence.new(-1.6) -- (drawn out along its flight, as client/CardFilm's are)
 			e.Acceleration = Vector3.new(0, -40, 0)
 		else
 			e.Lifetime = NumberRange.new(0.7, 1.3)
 			e.Speed = NumberRange.new(4, 12)
 			e.SpreadAngle = Vector2.new(50, 50)
-			e.Size = seq({ { 0, 0.3 }, { 1, 0.06 } })
+			e.Size = seq({ { 0, 0.45 }, { 1, 0.1 } })
 			e.Acceleration = Vector3.new(0, -9, 0)
 			e.Drag = 2
 		end
@@ -294,6 +295,9 @@ end
 
 local function hideCar()
 	at = nil
+	if Client.dropTip then
+		Client.dropTip()
+	end
 	local l = look
 	if l and l.model:GetAttribute("Out") ~= true then
 		l.model:SetAttribute("Out", true)
@@ -403,6 +407,11 @@ local function drawCar(dt: number)
 	if far < 420 then
 		Wheels.roll(l.model, B.CAR, cf, dt)
 	end
+	if up <= 0.2 and far < 260 and p.mode ~= "travel" then
+		Client.tip(c.k, w, c.s, c.dir, c.side)
+	else
+		Client.dropTip()
+	end
 	-- Its chain, its smoke, its dust, its lamps, its engine.
 	local low = Detail.low()
 	local down = up <= 0.2
@@ -442,6 +451,10 @@ local spare: { { Part } } = {}
 local trailK = 0
 local trailS: number? = nil
 local looked = 0
+-- How far over it was as its back wheels went by the start of each piece (pulled over for a car).
+local sides: { [number]: number } = {}
+local tip: { Part }? = nil -- the piece it's laying just now, up to its back wheels
+local tipAt: number? = nil
 
 local function strip(color: Color3): Part
 	local p = Instance.new("Part")
@@ -485,27 +498,86 @@ local function wobble(s: number): number
 	return math.sin(s * 0.06) * 0.9 + math.sin(s * 0.13) * 0.35
 end
 
+-- Lays the three strips from a to b along its way, each end over by its own side.
+local function lay(parts: { Part }, k: number, w: any, a: number, b: number, sa: number, sb: number)
+	for n, part in parts do
+		local oa = sa + (if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(a))
+		local ob = sb + (if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(b))
+		local p, q = spot(k, w, a, oa), spot(k, w, b, ob)
+		local m = (p + q) / 2
+		local py, pn, soft = ground(p.X, p.Y, p.Z)
+		local qy = ground(q.X, q.Y, q.Z)
+		local my = ground(m.X, m.Y, m.Z)
+		p, q = Vector3.new(p.X, py, p.Z), Vector3.new(q.X, qy, q.Z)
+		-- (Over a rise in the middle of it; and Terrain's drawn lumpier than a ray finds it, so there they're
+		-- thicker, their tops clear of the lumps and their undersides still in it.)
+		local thick = if soft then 0.4 else 0.05
+		local top = (if n == 3 then 0.115 else 0.085) + (if soft then 0.23 else 0) + math.clamp(my - (py + qy) / 2, 0, 0.5)
+		local mid = (p + q) / 2 + pn * (top - thick / 2)
+		part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, thick, (q - p).Magnitude + 0.04)
+		part.CFrame = CFrame.lookAt(mid, mid + (q - p), pn)
+		part.Parent = getFolder()
+	end
+end
+
+local function blank(): { Part }
+	return table.remove(spare) or { strip(BLACK), strip(BLACK), strip(BRIGHT) }
+end
+
 function Client.piece(k: number, w: any, i: number): boolean
 	local a, b = i * PIECE, (i + 1) * PIECE
 	if B.hop(w, a, 1) > 0 or B.hop(w, b, 1) > 0 then
 		return false -- (it was in the air, or on the old bridge)
 	end
-	local parts = table.remove(spare) or { strip(BLACK), strip(BLACK), strip(BRIGHT) }
-	for n, part in parts do
-		local oa = if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(a)
-		local ob = if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(b)
-		local p, q = spot(k, w, a, oa), spot(k, w, b, ob)
-		local py, pn, soft = ground(p.X, p.Y, p.Z)
-		local qy = ground(q.X, q.Y, q.Z)
-		p, q = Vector3.new(p.X, py, p.Z), Vector3.new(q.X, qy, q.Z)
-		local lift = (if n == 3 then 0.09 else 0.06) + (if soft then 0.16 else 0)
-		local mid = (p + q) / 2 + pn * lift
-		part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, 0.05, (q - p).Magnitude + 0.04)
-		part.CFrame = CFrame.lookAt(mid, mid + (q - p), pn)
-		part.Parent = getFolder()
-	end
+	local parts = blank()
+	lay(parts, k, w, a, b, sides[i] or 0, sides[(i + 1) % math.floor(w.len / PIECE)] or 0)
 	pieces[i] = { parts = parts, i = i, s = a }
 	return true
+end
+
+function Client.dropTip()
+	local t = tip
+	if t then
+		tip = nil
+		for _, part in t do
+			part.Parent = nil
+		end
+		table.insert(spare, t)
+	end
+end
+
+-- The piece under its back wheels, every frame while it's near: from where the last whole one ends to
+-- the wheels themselves. s: its middle along its way; side: how far over it is.
+function Client.tip(k: number, w: any, s: number, dir: number, side: number)
+	local count = math.floor(w.len / PIECE)
+	local axle = (s - dir * AXLE) % w.len
+	local i = math.floor(axle / PIECE) % count
+	local a, b = i * PIECE, axle
+	if dir < 0 then
+		a, b = axle, (i + 1) * PIECE
+	end
+	-- (Its line where it went by this piece's near end; and the piece before's whole now.)
+	local from, last = if dir > 0 then i else (i + 1) % count, (i - dir) % count
+	if tipAt ~= i then
+		tipAt = i
+		sides[from] = side
+		if trailK == k and not pieces[last] and Client.piece(k, w, last) then
+			for j, part in pieces[last].parts do
+				part.Transparency = if j == 3 then 0.2 else 0.12
+			end
+		end
+	end
+	if trailK ~= k or pieces[i] or b - a < 0.3 or B.hop(w, a, 1) > 0 or B.hop(w, b, 1) > 0 then
+		Client.dropTip()
+		return
+	end
+	local parts = tip or blank()
+	tip = parts
+	for j, part in parts do
+		part.Transparency = if j == 3 then 0.2 else 0.12
+	end
+	local at0 = sides[from] or side
+	lay(parts, k, w, a, b, if dir > 0 then at0 else side, if dir > 0 then side else at0)
 end
 
 local function drawTrail()
@@ -523,6 +595,7 @@ local function drawTrail()
 	end
 	if k ~= trailK then
 		Client.clearTrail()
+		table.clear(sides)
 		trailK, trailS = k, nil
 	end
 	local w = B.way(k)
@@ -563,10 +636,13 @@ local function drawTrail()
 		end
 	end
 	local made = 0
+	local near = if fresh and c and c.k == k and tip then c.s % w.len else nil
 	for n = 0, span do
 		for _, i in { (mid + n) % count, (mid - n) % count } do
 			local age = want[i]
-			if age and not pieces[i] and made < 12 then
+			-- (Not the one under it: Client.tip's laying that.)
+			local ahead = if near then ((i + 0.5) * PIECE - near + w.len / 2) % w.len - w.len / 2 else -math.huge
+			if age and not pieces[i] and made < 12 and math.abs(ahead) > PIECE * 1.2 then
 				made += 1
 				if not Client.piece(k, w, i) then
 					continue

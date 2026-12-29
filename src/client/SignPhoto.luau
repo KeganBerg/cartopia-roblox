@@ -80,22 +80,25 @@ function SignPhoto.put(part: BasePart, photo: Photo)
 		gui:Destroy()
 	end)
 	task.spawn(function()
+		-- (The board's put in the world a moment after its picture's asked for.)
+		local t = 0
+		while not part:IsDescendantOf(workspace) and t < 20 do
+			t += task.wait(0.2)
+		end
 		for _ = 1, 60 do
+			if not part:IsDescendantOf(workspace) then
+				gui:Destroy()
+				return
+			end
 			if RealCar.ready({ [photo.car] = true }) then
 				local ok, err = pcall(SignPhoto.draw, gui, photo)
 				if not ok then
 					warn("SignPhoto:", err)
 				end
-				if part:IsDescendantOf(workspace) then
-					gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-				end
+				gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 				return
 			end
 			task.wait(1)
-			if not part:IsDescendantOf(workspace) then
-				gui:Destroy()
-				return
-			end
 		end
 	end)
 end
