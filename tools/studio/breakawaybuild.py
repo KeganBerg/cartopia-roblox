@@ -38,8 +38,12 @@ for name, old in {
     "LoginRewards": "local function tryNow(ctx: any)\n",
     "DailySpin": "function DailySpin.tryOpen(ctx: any)\n",
     "FlashWarning": "local function queue(ctx: any)\n",
+    "FirstWelcome": "function FirstWelcome.start(ctx: any)\n",
 }.items():
     patch(f"src/client/Popups/{name}.luau", [(old, old + "\tif true then\n\t\treturn\n\tend\n")])
+# (A town past the tutorial, so its cards don't come up over the chase.)
+old = "\t\tself.store.useGame.getState().tick(self.now())\n\tend)\n\tself.opening = false\n"
+patch("src/server/Towns.luau", [(old, "\t\tself.store.useGame.setState({ tutorial = Tutorial.DONE, level = 12 })\n" + old)])
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaBreakawayCheck"
