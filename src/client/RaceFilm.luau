@@ -245,6 +245,8 @@ function RaceFilm.words(root: Instance, eye: Vector3, far: number)
 		local size = Vector3.new(if side then p.Size.Z else p.Size.X, p.Size.Y, if side then p.Size.X else p.Size.Z)
 		local at = p.CFrame * SIDES[gui.Face.Name] * CFrame.new(0, 0, size.Z / 2)
 		local off = eye - at.Position
+		-- (Further off, the words stand further out: too close to their board they flicker into it.)
+		at *= CFrame.new(0, 0, off.Magnitude * 0.0008)
 		if off.Magnitude < far and off:Dot(-at.LookVector) > off.Magnitude * 0.12 then
 			-- (A name with a number in it has no letters here: its board cheers without it.)
 			local text = label.Text
@@ -252,6 +254,7 @@ function RaceFilm.words(root: Instance, eye: Vector3, far: number)
 				if label.BackgroundTransparency < 1 then
 					p.Color = label.BackgroundColor3
 				end
+				p:SetAttribute("Lettered", true)
 				gui:Destroy()
 			end
 		end

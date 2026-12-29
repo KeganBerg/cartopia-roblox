@@ -100,7 +100,9 @@ local function hazed(m: Model, look: any)
 	for _, d in m:GetDescendants() do
 		-- (Not the road and ground, which run from the camera to the horizon in one piece.)
 		if d:IsA("BasePart") and math.max(d.Size.X, d.Size.Y, d.Size.Z) < 600 then
-			local f = math.clamp((d.CFrame.Position.Z - near) / (far - near), 0, 0.85)
+			-- (A sign and its words stay clear enough to read: the FINISH banner stands far up the strip.)
+			local most = if d.Name == "Letter" or d:GetAttribute("Lettered") then 0.3 else 0.85
+			local f = math.clamp((d.CFrame.Position.Z - near) / (far - near), 0, most)
 			if f > 0 then
 				d.Color = d.Color:Lerp(color, f)
 				-- (A tower's windows fade with it.)
@@ -230,7 +232,7 @@ local function drawScene(face: GuiObject, run: any)
 		task.wait(SETTLE)
 		if cover.Parent then
 			local fade = TweenService:Create(cover, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 })
-			fade.Completed:Once(function()
+			fade.Completed:Connect(function()
 				cover:Destroy()
 			end)
 			fade:Play()
