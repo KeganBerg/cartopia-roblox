@@ -50,4 +50,88 @@ put.OnServerInvoke = function(player, cf, car, first)
 	end
 	return true
 end
+-- A stand-in for a second player (motiontour.client "friend"): a copy of the avatar the server gets in and
+-- out of a car, through the game's own server/GetIn. motionbuild.py --friend has client/OtherCars take it for
+-- a player, and sets this going by itself.
+local FRIEND = false
+local ROUNDS = 6
+local function friend(player)
+	local GetIn = require(Server.GetIn)
+	local Landscape = require(RS.Shared.Landscape)
+	-- (A level bit of the ring road.)
+	local road = Landscape.ROADS[1]
+	local ground, least = nil, math.huge
+	for i = 1, #road - 3, 40 do
+		local a, b = road[i], road[i + 3]
+		local _, y = Landscape.road(a[1], a[2])
+		local _, y2 = Landscape.road(b[1], b[2])
+		if y and y2 and math.abs(y2 - y) < least then
+			least = math.abs(y2 - y)
+			ground = CFrame.lookAt(Vector3.new(a[1], y, a[2]), Vector3.new(b[1], y, b[2])) * CFrame.Angles(0, math.pi, 0)
+		end
+	end
+	print("MO level road, rise", least, ground.Position)
+	player:RequestStreamAroundAsync(ground.Position, 6)
+	pcall(require(Server.Landscape).prepare, ground.Position)
+	local character = player.Character
+	character.Archivable = true
+	local body = character:Clone()
+	body.Name = "StandIn"
+	for _, d in body:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		end
+	end
+	character:PivotTo(ground * CFrame.new(16, 5, 10))
+	body:PivotTo(ground * CFrame.new(7, 4, 0))
+	body.Parent = workspace
+	body.PrimaryPart:SetNetworkOwner(nil)
+	local attributes = {}
+	local fake = { Character = body, UserId = -99, Name = "StandIn", Parent = game:GetService("Players") }
+	function fake:SetAttribute(k, v)
+		attributes[k] = v
+	end
+	function fake:GetAttribute(k)
+		return attributes[k]
+	end
+	task.wait(6)
+	player:SetAttribute("MoRun", "friend")
+	task.wait(4)
+	local at = ground
+	for round = 1, ROUNDS do
+		workspace:SetAttribute("MoRound", round)
+		local model = if round <= 3 then "civic" else "miata"
+		pcall(require(RS.Shared.Models.Builder).loadDoor, model)
+		task.wait(1)
+		local ok, why = GetIn.enter(fake, nil, { uid = "visitor:standin", model = model, color = "#1e88e5", cf = at })
+		print("MO stand-in in", round, model, ok, why)
+		if round % 3 == 0 then
+			-- (Straight off down the road.)
+			local root = body.PrimaryPart
+			local t0 = os.clock()
+			while os.clock() - t0 < 1.2 do
+				root.CFrame *= CFrame.new(0, 0, -14 * task.wait())
+			end
+		end
+		task.wait(4)
+		body.Car:SetAttribute("Door", "out")
+		-- (As long as client/GetIn waits for its own door.)
+		task.wait(0.55)
+		local left = GetIn.exit(fake, {})
+		print("MO stand-in out", round, left ~= nil)
+		at = left or at
+		task.wait(3.5)
+	end
+	print("MOEND friend server")
+end
+if FRIEND then
+	task.spawn(function()
+		local Players = game:GetService("Players")
+		while not (Players:GetPlayers()[1] and Players:GetPlayers()[1].Character) do
+			task.wait(1)
+		end
+		task.wait(60) -- (Loaded, their town built.)
+		friend(Players:GetPlayers()[1])
+	end)
+end
 print("MO server ready")
