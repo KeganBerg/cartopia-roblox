@@ -156,7 +156,7 @@ export function tomorrowGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // Two clear bubbles in chrome rims, on a cream deck, with a spine running back between them.
   const bz = -0.12
-  const BX = 0.135, BR = 0.108
+  const BX = 0.135, BR = 0.12
   // The deck's half on one side: from the middle, round its two soft corners and back.
   const half = (sd: number): [number, number][] => {
     const X = 0.262, z0 = 0.2, z1 = -0.47, c = 0.035
@@ -196,7 +196,7 @@ export function tomorrowGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const sd of SIDES) {
     const x = sd * 0.135
     const y = S.y(x, bz) + 0.003
-    const rx = 0.108, rz = 0.2
+    const rx = 0.12, rz = 0.2
     // (A windscreen's rake in front, a long tail behind: a teardrop, not half a ball.)
     const bubble: V3[][] = []
     for (let i = 0; i <= 12; i++) {
@@ -204,7 +204,7 @@ export function tomorrowGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       bubble.push(Array.from({ length: 29 }, (_, j): V3 => {
         const a = (j / 28) * Math.PI * 2
         const c = Math.cos(a)
-        return [x + Math.sin(a) * rx * Math.cos(v), y + Math.sin(v) * 0.148, bz + 0.03 * Math.sin(v) + c * (c > 0 ? rz * 0.86 : rz * 1.18) * Math.cos(v)]
+        return [x + Math.sin(a) * rx * Math.cos(v), y + Math.sin(v) * 0.17, bz + 0.03 * Math.sin(v) + c * (c > 0 ? rz * 0.86 : rz * 1.18) * Math.cos(v)]
       }))
     }
     k.add('glass', glassShell(bubble, [x, y, bz]))
@@ -213,7 +213,7 @@ export function tomorrowGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     // Down the middle of each, the hoop it opens on.
     tube(k, 'chrome', Array.from({ length: 15 }, (_, i): V3 => {
       const v = (i / 14) * Math.PI
-      return [x + Math.cos(v) * rx * 1.005, y + Math.sin(v) * 0.15, bz - 0.055]
+      return [x + Math.cos(v) * rx * 1.005, y + Math.sin(v) * 0.172, bz - 0.055]
     }), 0.0042, 28, 6)
   }
   // Under each bubble a seat and a little cowl; the driver's has the wheel and the dials.

@@ -78,6 +78,7 @@ local SignalBox = require(Shared:WaitForChild("SignalBox")) :: any
 local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Storms = require(Shared:WaitForChild("Storms")) :: any
 local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
+local RealCar = require(Shared:WaitForChild("RealCar")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -172,6 +173,7 @@ type Farm = {
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
 	-- meshes were on their way: built again once they're here.
 	redo: boolean?,
+	recar: { [string]: boolean }?, -- vehicles drawn in blocks while their shapes load
 	midGoing: boolean?, -- its simple shape is fading away (client/FadeIn.hide)
 	cover: boolean?, -- a ground cover or crop cell (only its near pieces, built through the queue)
 	gone: boolean?, -- dropped while it was being built: what that build made is cleared at the end
@@ -495,6 +497,21 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
 	local spots: { any } = {}
+	-- Vehicles (s = "Car": shared/RealCar): up close the real model in place of the blocks marked
+	-- with its name (instead), once its shapes are in; the solid ones stay, unseen.
+	local real: { [string]: boolean } = {}
+	if lod ~= "mid" then
+		for _, p in piecesOf(f) do
+			if p.s == "Car" then
+				if RealCar.ready({ [p.car] = true }) then
+					real[p.car] = true
+				else
+					f.recar = f.recar or {};
+					(f.recar :: any)[p.car] = true
+				end
+			end
+		end
+	end
 	for _, p in piecesOf(f) do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
 			if p.who then
@@ -502,6 +519,20 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				-- workers: shared/Roadworks), for
 				-- client/InsidePeople to draw; no part of its own.
 				table.insert(spots, { a = p.u, b = p.v, y = p.y, turn = p.ry or 0, role = p.who, dress = p.dress, keep = p.keep, stall = p.stall, leap = p.leap })
+				continue
+			end
+			if p.s == "Car" then
+				if real[p.car] then
+					local car = RealCar.build({ model = p.car, color = Color3.fromHex(p.c), stripe = if p.c2 then Color3.fromHex(p.c2) else nil, rust = if p.rust then Color3.fromHex(p.rust) else nil, scale = p.sc, cf = f.frame * rest(p), name = p.n })
+					if car then
+						car.Parent = m
+					end
+					giveWay()
+				end
+				continue
+			end
+			local hidden = p.instead ~= nil and real[p.instead] == true
+			if hidden and not p.solid then
 				continue
 			end
 			if p.s == "Model" then
@@ -517,7 +548,11 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				continue
 			end
 			local part, cf = make(p, f.frame)
-			if f.surf then
+			if hidden then
+				part.Transparency = 1
+				part.CastShadow = false
+			end
+			if f.surf and not hidden then
 				Surfaces.wear(part, p.m)
 			end
 			if lod == "mid" then
@@ -961,6 +996,19 @@ function Farmland.start()
 						FadeIn.stop(had)
 						had:Destroy()
 						;(f :: any)[key] = nil
+					end
+				end
+			end
+			if f.recar and RealCar.ready(f.recar) then
+				-- (Its vehicles' shapes are in.)
+				f.recar = nil
+				for _, key in { "near", "fine" } do
+					local had = (f :: any)[key] :: Model?
+					if had then
+						dropBlades(f, had)
+						FadeIn.stop(had)
+						had:Destroy();
+						(f :: any)[key] = nil
 					end
 				end
 			end

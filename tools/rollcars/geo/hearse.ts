@@ -2,7 +2,7 @@ import { CircleGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGe
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
 import { Surface, bodyRing, box, disc, flatWell, frame, glassRing, plane, poly, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, rbox, band, beam, canopy, lampPod, tube, wellX, type V3 } from './kit'
+import { SIDES, rbox, band, beam, canopy, quarter, lampPod, tube, wellX, type V3 } from './kit'
 
 // Bonecrusher: a long, black funeral coach (the Catacombs' level-2 prize, Roblox only). A tall
 // coachwork back with curtained side windows and blind landau quarters carrying chrome S-bars, a
@@ -20,16 +20,16 @@ export function hearseGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // A long level body, square-shouldered, its sides falling straight.
   const body = new Loft([
-    bodyRing(fz, 0.3, 0.1, 0.2, 0.222, 0.24, 0.232, true),
-    bodyRing(0.84, 0.335, 0.09, 0.214, 0.236, 0.26, 0.244, true),
-    bodyRing(0.79, 0.355, 0.085, 0.222, 0.246, 0.27, 0.254, true),
-    bodyRing(0.6, 0.362, 0.085, 0.228, 0.252, 0.28, 0.264, true),
-    bodyRing(0.3, 0.364, 0.085, 0.232, 0.256, 0.29, 0.27, true),
-    bodyRing(-0.3, 0.364, 0.085, 0.232, 0.256, 0.29, 0.27, true),
-    bodyRing(-0.7, 0.362, 0.087, 0.236, 0.262, 0.29, 0.27, true),
-    bodyRing(-0.8, 0.354, 0.095, 0.236, 0.262, 0.28, 0.268, true),
-    bodyRing(-0.84, 0.34, 0.102, 0.232, 0.256, 0.27, 0.264, true),
-    bodyRing(tz, 0.32, 0.11, 0.228, 0.25, 0.25, 0.26, true),
+    bodyRing(fz, 0.3, 0.1, 0.212, 0.234, 0.24, 0.244, true),
+    bodyRing(0.84, 0.335, 0.09, 0.232, 0.254, 0.26, 0.262, true),
+    bodyRing(0.79, 0.355, 0.085, 0.246, 0.27, 0.27, 0.278, true),
+    bodyRing(0.6, 0.362, 0.085, 0.26, 0.284, 0.28, 0.296, true),
+    bodyRing(0.3, 0.364, 0.085, 0.264, 0.288, 0.29, 0.302, true),
+    bodyRing(-0.3, 0.364, 0.085, 0.264, 0.288, 0.29, 0.302, true),
+    bodyRing(-0.7, 0.362, 0.087, 0.268, 0.294, 0.29, 0.302, true),
+    bodyRing(-0.8, 0.354, 0.095, 0.268, 0.294, 0.28, 0.3, true),
+    bodyRing(-0.84, 0.34, 0.102, 0.26, 0.284, 0.27, 0.292, true),
+    bodyRing(tz, 0.32, 0.11, 0.254, 0.276, 0.25, 0.286, true),
   ], 5)
   k.add('paint', body.geometry({ capFront: true, capBack: true }))
   const S = new Surface(k, body, 5, 3)
@@ -37,63 +37,58 @@ export function hearseGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // The glass house: a raked windscreen over the cab, then the coach back standing tall and
   // level all the way to the tail, its back window upright.
   const glass = new Loft([
-    glassRing(0.36, 0.33, 0.262, 0.3, 0.272, true),
-    glassRing(0.28, 0.335, 0.266, 0.296, 0.38, true),
-    glassRing(0.2, 0.338, 0.27, 0.3, 0.436, true),
-    glassRing(0.06, 0.34, 0.27, 0.31, 0.456, true),
-    glassRing(-0.3, 0.34, 0.27, 0.31, 0.46, true),
-    glassRing(-0.7, 0.34, 0.27, 0.31, 0.46, true),
-    glassRing(-0.82, 0.336, 0.27, 0.308, 0.456, true),
-    glassRing(-0.835, 0.33, 0.27, 0.3, 0.44, true),
+    glassRing(0.38, 0.33, 0.293, 0.3, 0.303, true),
+    glassRing(0.28, 0.336, 0.298, 0.3, 0.4, true),
+    glassRing(0.2, 0.34, 0.302, 0.302, 0.444, true),
+    glassRing(0.1, 0.341, 0.303, 0.306, 0.464, true),
+    glassRing(0, 0.341, 0.303, 0.308, 0.468, true),
+    glassRing(-0.5, 0.341, 0.303, 0.308, 0.468, true),
+    glassRing(-0.78, 0.341, 0.303, 0.308, 0.468, true),
+    glassRing(-0.825, 0.337, 0.302, 0.306, 0.462, true),
+    glassRing(-0.84, 0.332, 0.3, 0.302, 0.444, true),
   ], 4)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
-  canopy(k, h, glass, { roof: [0.2, -0.835], pillar: [0.36, 0.2], belt: [0.36, -0.83] })
+  canopy(k, h, glass, { roof: [0.2, -0.835], pillar: [0.38, 0.2], belt: [0.37, -0.83] })
   const roofY = (z: number) => glass.near(z).pts[4][1] + 0.009
   const sideX = (z: number) => glass.near(z).pts[2][0]
 
   // The coach's sides: a black pillar behind the cab door, the curtained windows (deep
   // drapes gathered in folds behind the glass, a gold tie-back on each), and the blind landau
   // quarter at the back in paint, with its chrome S-bar.
+  quarter(k, glass, -0.48, -0.838)
   for (const sd of SIDES) {
-    h.bar(k, 'black', [sd * 0.342, 0.275, 0.04], [sd * 0.31, roofY(0.04) - 0.01, 0.04], 0.03)
+    h.bar(k, 'black', [sd * 0.342, 0.303, 0.04], [sd * 0.31, roofY(0.04) - 0.01, 0.04], 0.03)
     for (let i = 0; i < 9; i++) {
       const z = -0.01 - i * 0.05
-      k.add('seat', box(0.01, 0.15, 0.03), [sd * (sideX(z) - 0.012 + (i % 2) * 0.004), 0.36, z])
+      k.add('seat', box(0.01, 0.14, 0.03), [sd * (sideX(z) - 0.012 + (i % 2) * 0.004), 0.375, z])
     }
-    k.add('seat', box(0.01, 0.026, 0.46), [sd * (sideX(-0.22) - 0.008), 0.444, -0.22])
+    k.add('seat', box(0.01, 0.026, 0.46), [sd * (sideX(-0.22) - 0.008), 0.45, -0.22])
     for (const z of [-0.05, -0.39]) k.add('amber', new TorusGeometry(0.012, 0.004, 5, 10), [sd * (sideX(z) - 0.002), 0.33, z], [0, Math.PI / 2, 0])
-    h.bar(k, 'black', [sd * 0.342, 0.275, -0.47], [sd * 0.31, roofY(-0.47) - 0.01, -0.47], 0.03)
+    h.bar(k, 'black', [sd * 0.342, 0.303, -0.47], [sd * 0.31, roofY(-0.47) - 0.01, -0.47], 0.03)
     // The landau quarter, from the last window back.
-    const quarter: [number, number][] = []
-    for (let i = 0; i <= 8; i++) {
-      const z = -0.48 - (0.35 * i) / 8
-      quarter.push([z, 0.268])
+    const on = (y: number, z: number, o: number): V3 => {
+      const p = glass.near(z).pts, t = (y - p[1][1]) / (p[2][1] - p[1][1])
+      return [sd * (p[1][0] + (p[2][0] - p[1][0]) * t + o), y, z]
     }
-    for (let i = 8; i >= 0; i--) {
-      const z = -0.48 - (0.35 * i) / 8
-      quarter.push([z, roofY(z) - 0.01])
-    }
-    k.add('paint', slab(quarter.map(([z, y]) => [-sd * z, y]), 0.012), [sd * (sideX(-0.66) + 0.008), 0, 0], [0, (sd * Math.PI) / 2, 0])
     // The chrome S-bar on it, and its hinge buttons.
-    const x = sd * (sideX(-0.66) + 0.016)
-    tube(k, 'chrome', [[x, 0.42, -0.52], [x, 0.4, -0.6], [x, 0.36, -0.66], [x, 0.33, -0.72], [x, 0.31, -0.8]], 0.006, 24, 6)
-    for (const [y, z] of [[0.42, -0.52], [0.31, -0.8]] as [number, number][]) k.add('chrome', new SphereGeometry(0.012, 10, 8), [x, y, z])
+    tube(k, 'chrome', [on(0.438, -0.53, 0.012), on(0.42, -0.6, 0.013), on(0.385, -0.66, 0.013), on(0.355, -0.72, 0.013), on(0.335, -0.8, 0.012)], 0.006, 24, 6)
+    for (const [y, z] of [[0.438, -0.53], [0.335, -0.8]] as [number, number][]) k.add('chrome', new SphereGeometry(0.012, 10, 8), on(y, z, 0.01))
     // Carriage lamp on the quarter: a little lantern on a bracket.
-    k.add('black', rbox(0.026, 0.05, 0.026, 0.004), [sd * (sideX(-0.53) + 0.03), 0.4, -0.53])
-    k.add('amber', box(0.016, 0.032, 0.016), [sd * (sideX(-0.53) + 0.03), 0.4, -0.53])
-    k.add('black', new ConeGeometry(0.02, 0.022, 4), [sd * (sideX(-0.53) + 0.03), 0.435, -0.53], [0, Math.PI / 4, 0])
+    k.add('black', rbox(0.026, 0.05, 0.026, 0.004), [sd * (sideX(-0.51) + 0.03), 0.4, -0.51])
+    k.add('amber', box(0.016, 0.032, 0.016), [sd * (sideX(-0.51) + 0.03), 0.4, -0.51])
+    k.add('black', new ConeGeometry(0.02, 0.022, 4), [sd * (sideX(-0.51) + 0.03), 0.435, -0.51], [0, Math.PI / 4, 0])
     // Mirror on the cab door.
-    h.bar(k, 'chrome', [sd * 0.33, 0.28, 0.27], [sd * 0.37, 0.3, 0.26], 0.006)
-    k.add('chrome', rbox(0.03, 0.035, 0.05, 0.01), [sd * 0.38, 0.305, 0.26])
+    h.bar(k, 'chrome', [sd * 0.33, 0.31, 0.27], [sd * 0.37, 0.33, 0.26], 0.006)
+    k.add('chrome', rbox(0.03, 0.035, 0.05, 0.01), [sd * 0.38, 0.335, 0.26])
     // A chrome belt line, and the rocker.
-    h.bar(k, 'chrome', [sd * 0.343, 0.272, 0.34], [sd * 0.343, 0.272, -0.83], 0.005)
+    h.bar(k, 'chrome', [sd * 0.35, 0.313, 0.35], [sd * 0.35, 0.313, -0.83], 0.005)
   }
 
   // Inside: the driver's seats, a partition, then the casket on brass rollers, a wreath of
   // white lilies laid on its lid.
   for (const sd of SIDES) h.seat(k, sd * 0.13, 0.17, 0.12, 0.15, 0.14)
-  k.add('dash', rbox(0.6, 0.05, 0.08, 0.02), [0, 0.27, 0.3])
-  h.steering(k, 0.13, 0.29, 0.23)
+  k.add('dash', rbox(0.6, 0.05, 0.08, 0.02), [0, 0.293, 0.3])
+  h.steering(k, 0.13, 0.31, 0.23)
   k.add('black', box(0.64, 0.2, 0.016), [0, 0.34, 0.0])
   k.add('dash', box(0.5, 0.012, 0.78), [0, 0.165, -0.42])
   for (const sd of SIDES) for (let i = 0; i < 6; i++) k.add('amber', new CylinderGeometry(0.008, 0.008, 0.05, 8), [sd * 0.1, 0.178, -0.1 - i * 0.13], [0, 0, Math.PI / 2])

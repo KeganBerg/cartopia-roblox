@@ -2,7 +2,7 @@ import { CircleGeometry, CylinderGeometry, SphereGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
 import { Surface, bodyRing, box, disc, flatWell, frame, glassRing, plane, poly, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, rbox, band, canopy, tube, wellX, type V3 } from './kit'
+import { SIDES, rbox, band, canopy, onQuarter, quarter, tube, wellX, type V3 } from './kit'
 
 // Magnate: the businesses' top prize (Roblox only, shared/Business MILESTONES, Kegan's "Build it
 // as planned" 2026-12-25; model shown to him before it goes in), kept after 2,500,000 coins taken.
@@ -26,54 +26,57 @@ export function magnateGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // A high, level body: upright sides, a soft shoulder and a long flat hood (higher than the
   // Grandview's), easing in only at the very ends.
   const body = new Loft([
-    bodyRing(fz, 0.33, 0.11, 0.24, 0.27, 0.27, 0.28, true),
-    bodyRing(1.04, 0.355, 0.1, 0.25, 0.278, 0.28, 0.288, true),
-    bodyRing(1.0, 0.372, 0.092, 0.258, 0.286, 0.29, 0.296, true),
-    bodyRing(0.85, 0.378, 0.09, 0.262, 0.29, 0.29, 0.3, true),
-    bodyRing(0.5, 0.38, 0.09, 0.264, 0.292, 0.3, 0.304, true),
-    bodyRing(0.3, 0.38, 0.09, 0.266, 0.294, 0.31, 0.306, true),
-    bodyRing(-0.4, 0.38, 0.09, 0.266, 0.294, 0.31, 0.306, true),
-    bodyRing(-0.7, 0.38, 0.09, 0.266, 0.294, 0.31, 0.306, true),
-    bodyRing(-0.88, 0.378, 0.092, 0.266, 0.294, 0.31, 0.304, true),
-    bodyRing(-1.0, 0.37, 0.1, 0.262, 0.29, 0.3, 0.3, true),
-    bodyRing(-1.04, 0.355, 0.108, 0.256, 0.284, 0.29, 0.294, true),
-    bodyRing(tz, 0.33, 0.116, 0.248, 0.276, 0.27, 0.286, true),
+    bodyRing(fz, 0.33, 0.11, 0.244, 0.274, 0.27, 0.284, true),
+    bodyRing(1.04, 0.355, 0.1, 0.258, 0.286, 0.28, 0.296, true),
+    bodyRing(1.0, 0.372, 0.092, 0.27, 0.298, 0.29, 0.308, true),
+    bodyRing(0.85, 0.378, 0.09, 0.282, 0.31, 0.29, 0.32, true),
+    bodyRing(0.5, 0.38, 0.09, 0.284, 0.312, 0.3, 0.324, true),
+    bodyRing(0.3, 0.38, 0.09, 0.286, 0.314, 0.31, 0.326, true),
+    bodyRing(-0.4, 0.38, 0.09, 0.286, 0.314, 0.31, 0.326, true),
+    bodyRing(-0.7, 0.38, 0.09, 0.286, 0.314, 0.31, 0.326, true),
+    bodyRing(-0.88, 0.378, 0.092, 0.286, 0.314, 0.31, 0.324, true),
+    bodyRing(-1.0, 0.37, 0.1, 0.278, 0.306, 0.3, 0.316, true),
+    bodyRing(-1.04, 0.355, 0.108, 0.27, 0.298, 0.29, 0.308, true),
+    bodyRing(tz, 0.33, 0.116, 0.26, 0.288, 0.27, 0.298, true),
   ], 5)
   k.add('paint', body.geometry({ capFront: true, capBack: true }))
   const S = new Surface(k, body, 5, 3)
 
-  // A long glass house: an upright windscreen, the driver's roof, then a step up to the lounge
-  // roof, and an upright back window.
+  // A long glass house: an upright windscreen, the driver's roof, then on level over the lounge
+  // , and an upright back window.
   const glass = new Loft([
-    glassRing(0.44, 0.352, 0.304, 0.318, 0.31, true),
-    glassRing(0.36, 0.356, 0.304, 0.316, 0.42, true),
-    glassRing(0.28, 0.356, 0.304, 0.31, 0.455, true),
-    glassRing(0.06, 0.356, 0.304, 0.31, 0.458, true),
-    glassRing(-0.04, 0.356, 0.304, 0.31, 0.482, true),
-    glassRing(-0.66, 0.356, 0.304, 0.31, 0.482, true),
-    glassRing(-0.74, 0.354, 0.304, 0.312, 0.462, true),
-    glassRing(-0.8, 0.346, 0.304, 0.314, 0.4, true),
-    glassRing(-0.85, 0.33, 0.304, 0.3, 0.31, true),
+    glassRing(0.46, 0.352, 0.32, 0.318, 0.33, true),
+    glassRing(0.36, 0.356, 0.322, 0.316, 0.43, true),
+    glassRing(0.28, 0.356, 0.324, 0.314, 0.472, true),
+    glassRing(0.18, 0.356, 0.324, 0.312, 0.486, true),
+    glassRing(0.0, 0.356, 0.324, 0.312, 0.49, true),
+    glassRing(-0.4, 0.356, 0.324, 0.312, 0.49, true),
+    glassRing(-0.64, 0.356, 0.324, 0.312, 0.488, true),
+    glassRing(-0.73, 0.354, 0.324, 0.312, 0.474, true),
+    glassRing(-0.8, 0.346, 0.322, 0.314, 0.42, true),
+    glassRing(-0.87, 0.33, 0.32, 0.31, 0.335, true),
   ], 4)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
-  canopy(k, h, glass, { roof: [0.28, -0.74], pillar: [0.44, 0.28], belt: [0.43, -0.84] })
+  canopy(k, h, glass, { roof: [0.28, -0.73], pillar: [0.46, 0.28], belt: [0.45, -0.86] })
+  // The back pillar: solid and painted, down to the belt.
+  quarter(k, glass, -0.63, -0.865)
   const roofY = (z: number) => glass.near(z).pts[4][1] + 0.009
 
   // Pillars between the windows (five a side), gold frames round the glass, a gold line along
   // the belt and door mirrors.
   for (const sd of SIDES) {
-    for (const z of [0.08, -0.16, -0.4, -0.62]) h.bar(k, 'black', [sd * 0.357, 0.308, z], [sd * 0.31, roofY(z) - 0.01, z], 0.032)
+    for (const z of [0.08, -0.16, -0.4, -0.62]) h.bar(k, 'black', [sd * 0.357, 0.326, z], [sd * 0.315, roofY(z) - 0.026, z], 0.032)
     const top: V3[] = []
     for (let i = 0; i <= 18; i++) {
-      const z = 0.32 - (1.1 * i) / 18
+      const z = 0.3 - (0.92 * i) / 18
       const p = glass.near(z).pts
       top.push([sd * (p[2][0] + 0.003), p[2][1] - 0.004, z])
     }
     tube(k, 'amber', top, 0.004, 36, 5)
-    h.bar(k, 'amber', [sd * 0.36, 0.305, 0.42], [sd * 0.36, 0.305, -0.83], 0.005)
-    h.bar(k, 'chrome', [sd * 0.35, 0.31, 0.34], [sd * 0.395, 0.33, 0.33], 0.006)
-    k.add('black', rbox(0.032, 0.04, 0.055, 0.012), [sd * 0.405, 0.336, 0.33])
-    k.add('amber', box(0.004, 0.006, 0.05), [sd * 0.422, 0.336, 0.33])
+    h.bar(k, 'amber', [sd * 0.365, 0.333, 0.43], [sd * 0.365, 0.333, -0.84], 0.005)
+    h.bar(k, 'chrome', [sd * 0.35, 0.33, 0.34], [sd * 0.395, 0.35, 0.33], 0.006)
+    k.add('black', rbox(0.032, 0.04, 0.055, 0.012), [sd * 0.405, 0.356, 0.33])
+    k.add('amber', box(0.004, 0.006, 0.05), [sd * 0.422, 0.356, 0.33])
   }
 
   // Inside: the driver's seats and dash, a partition with a small screen, then the lounge: two
@@ -165,9 +168,9 @@ export function magnateGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       k.add('black', rbox(0.016, 0.03, wz * 2 - R * 2.3, 0.008), [sd * (S.side(0) + 0.002), 0.11, 0])
       k.add('amber', rbox(0.006, 0.008, wz * 2 - R * 2.3, 0.003), [sd * (S.side(0) + 0.011), 0.12, 0])
     }
-    S.wall('amber', new CircleGeometry(0.02, 16), sd, -0.72, 0.36, 0.002)
-    S.wall('black', new CircleGeometry(0.014, 16), sd, -0.72, 0.36, 0.003)
-    S.wall('amber', poly([[-0.008, -0.008], [-0.008, 0.008], [0, 0.002], [0.008, 0.008], [0.008, -0.008]]), sd, -0.72, 0.36, 0.004)
+    onQuarter(k, glass, 'amber', new CircleGeometry(0.02, 16), sd, -0.73, 0.39, 0.002)
+    onQuarter(k, glass, 'black', new CircleGeometry(0.014, 16), sd, -0.73, 0.39, 0.003)
+    onQuarter(k, glass, 'amber', poly([[-0.008, -0.008], [-0.008, 0.008], [0, 0.002], [0.008, 0.008], [0.008, -0.008]]), sd, -0.73, 0.39, 0.004)
     for (const [z0, z1] of [[0.98, 0.46], [0.42, -0.84], [-0.88, -0.98]]) S.wall('amber', plane(z0 - z1, 0.006), sd, (z0 + z1) / 2, 0.27, 0.002)
     S.wall('lamp', plane(0.04, 0.012), sd, 0.98, 0.21, 0.003)
     S.wall('tail', plane(0.04, 0.012), sd, -0.98, 0.23, 0.003)

@@ -13,6 +13,8 @@
 //                             each base car with its own (by model) instead of the box body
 //   src/scene/workshopRares.ts (new) the showroom's rare cars redrawn on those bodies (rares.mjs,
 //                             geo/rares.ts): their old MODEL_SHAPE rows make way for new ones
+//   src/scene/workshopEveryday.ts (new) every car that had the plain box body, drawn the same way
+//                             (everyday.mjs, geo/everyday.ts)
 //   src/scene/workshopSeat.ts (new) and CarMods.tsx: hood mods lie on those bodies' falling hoods
 // (after tools/rollcars/apply.mjs: the bodies use its drawing helpers, src/scene/rollCars/kit.ts)
 
@@ -21,6 +23,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BACKS, FRONTS, HOODS, TONES, WORKSHOP_CARS } from './cars.mjs'
 import { RARE_CARS } from './rares.mjs'
+import { EVERYDAY_CARS } from './everyday.mjs'
 
 const MARK = '// workshop (Roblox only, tools/workshop/apply.mjs)'
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -52,24 +55,24 @@ export function apply(web) {
     const open = 'export const MODEL_SHAPE: Record<string, Own> = {\n'
     if (!looks.includes(open)) throw new Error("workshop: can't find MODEL_SHAPE in carLooks.ts")
     // (A rare car's own row, if it has one, goes: its new proportions stand in its place.)
-    for (const c of RARE_CARS) looks = looks.replace(new RegExp(`^  ${c.id}: \\{ body: '\\w+', shape: \\{.*\\n`, 'm'), '')
-    const rows = [...WORKSHOP_CARS, ...RARE_CARS].map((c) => `  ${c.id}: { body: '${c.body}', shape: ${lit(c.shape)} },`)
+    for (const c of [...RARE_CARS, ...EVERYDAY_CARS]) looks = looks.replace(new RegExp(`^  ${c.id}: \\{ body: '\\w+', shape: \\{.*\\n`, 'm'), '')
+    const rows = [...WORKSHOP_CARS, ...RARE_CARS, ...EVERYDAY_CARS].map((c) => `  ${c.id}: { body: '${c.body}', shape: ${lit(c.shape)} },`)
     looks = looks.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
     write('scene/carLooks.ts', looks)
   }
 
-  for (const [from, to] of [['workshop', 'workshopGeo'], ['workshopParts', 'workshopParts'], ['workshopHotrod', 'workshopHotrod'], ['rares', 'workshopRares'], ['workshopSeat', 'workshopSeat']]) copyFileSync(join(HERE, 'geo', `${from}.ts`), join(src, `scene/${to}.ts`))
+  for (const [from, to] of [['workshop', 'workshopGeo'], ['workshopParts', 'workshopParts'], ['workshopHotrod', 'workshopHotrod'], ['rares', 'workshopRares'], ['everyday', 'workshopEveryday'], ['workshopSeat', 'workshopSeat']]) copyFileSync(join(HERE, 'geo', `${from}.ts`), join(src, `scene/${to}.ts`))
   let model = read('scene/CarModel.tsx')
   if (!model.includes(MARK)) {
     const find = 'const exotic = EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]'
     if (!model.includes(find)) throw new Error("workshop: can't find the exotic lookup in CarModel.tsx")
     model = model.replace(find, `${MARK}\n  const exotic = (model ? WORKSHOP_GEO[model] : undefined) ?? EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]`)
-    const rows = [...WORKSHOP_CARS.map((c) => `  ${c.id}: workshopGeo('${c.id}', '${c.key}'),`), ...RARE_CARS.map((c) => `  ${c.id}: rareGeo('${c.id}'),`)]
+    const rows = [...WORKSHOP_CARS.map((c) => `  ${c.id}: workshopGeo('${c.id}', '${c.key}'),`), ...RARE_CARS.map((c) => `  ${c.id}: rareGeo('${c.id}'),`), ...EVERYDAY_CARS.map((c) => `  ${c.id}: everydayGeo('${c.id}', '${c.key}', '${c.base}', ${JSON.stringify(c.style ?? {})}),`)]
     // A garage wing stands on the tail, where these cars always wore it, however far back the glass runs.
     const roof = 'const spoilerOnRoof = (s: Shape) => !s.open &&'
     if (!model.includes(roof)) throw new Error("workshop: can't find spoilerOnRoof in CarModel.tsx")
     model = model.replace(roof, 'const spoilerOnRoof = (s: Shape) => !(s as { tailWing?: boolean }).tailWing && !s.open &&')
-    model += `\n${MARK}\nimport { workshopGeo } from './workshopGeo'\nimport { rareGeo } from './workshopRares'\nconst WORKSHOP_GEO: Record<string, ReturnType<typeof workshopGeo>> = {\n${rows.join('\n')}\n}\n`
+    model += `\n${MARK}\nimport { workshopGeo } from './workshopGeo'\nimport { rareGeo } from './workshopRares'\nimport { everydayGeo } from './workshopEveryday'\nconst WORKSHOP_GEO: Record<string, ReturnType<typeof workshopGeo>> = {\n${rows.join('\n')}\n}\n`
     write('scene/CarModel.tsx', model)
   }
 
