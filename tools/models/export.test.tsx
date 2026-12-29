@@ -12,7 +12,7 @@ import { deflateSync } from 'zlib'
 import { it, vi } from 'vitest'
 import ReactThreeTestRenderer from '@react-three/test-renderer'
 import {
-  BufferAttribute, BufferGeometry as BufferGeom, BoxGeometry as BoxGeom, Color, CylinderGeometry as CylinderGeom, Euler, Group, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
+  BufferAttribute, BufferGeometry as BufferGeom, BoxGeometry as BoxGeom, Color, CylinderGeometry as CylinderGeom, DoubleSide, Euler, Group, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
   type BoxGeometry, type BufferGeometry, type Material, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PlaneGeometry,
 } from 'three'
 import { BUILDINGS, CARS } from './game/data'
@@ -365,6 +365,7 @@ type Look = {
   tex?: string // the texture's maker in scene/textures.ts (brickTex, sidingTex...)
   tile?: [number, number] // curtain glass: units one window picture covers, across and up
   club?: boolean // glows the nightclub's colour (the Vanguard penthouse, clubLeds.ts)
+  live?: string // a piece the client moves: "<kind>:x,y,z,turn,size" (liveOf, client/LandmarkLife)
 }
 
 // Curtain glass (curtainTex: the office towers' and landmarks' glass walls) keeps its windows in
@@ -702,6 +703,17 @@ function readShape(g: BufferGeometry): Read {
   return shape
 }
 
+// "<kind>:x,y,z,turn,size" for a piece of something that moves: the middle, quarter-free turn (radians
+// about y) and size of the nearest group with a userData.rbxLive kind, in the model's own units.
+function liveOf(mesh: Object3D, root: Object3D, inv: Matrix4): string | undefined {
+  let o: Object3D | null = mesh
+  while (o && o !== root && !o.userData.rbxLive) o = o.parent
+  if (!o || !o.userData.rbxLive) return undefined
+  const e = new Matrix4().multiplyMatrices(inv, o.matrixWorld).elements
+  const n = (v: number) => String(Math.round(v * 1000) / 1000)
+  return `${o.userData.rbxLive}:${[e[12], e[13], e[14], Math.atan2(e[8], e[10]), Math.hypot(e[4], e[5], e[6])].map(n).join(',')}`
+}
+
 // Per list of shapes: the same shape drawn again maps to the id it already has in that list.
 const sameShapes = new WeakMap<Geo[], Map<string, number>>()
 function walk(root: Object3D, geos: Map<BufferGeometry, number>, geoList: Geo[]) {
@@ -732,8 +744,12 @@ function walk(root: Object3D, geos: Map<BufferGeometry, number>, geoList: Geo[])
     if (g < 0) return
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     const base = new Matrix4().multiplyMatrices(inv, mesh.matrixWorld)
+    // A piece that moves in the game (userData.rbxLive on it or a group round it, client/LandmarkLife):
+    // what it's part of and where that stands, so the client can move it about its own middle.
+    const live = liveOf(mesh, root, inv)
     // Curtain glass: how big its window picture is, and whether it glows with the club.
     const glassOf = (look: Look | null, mat: Material, m: Matrix4) => {
+      if (look && live) look.live = live
       if (!look || look.tex !== 'curtainTex') return look
       const map = (mat as MeshStandardMaterial).map
       const tile = map && curtainTile(mesh.geometry, m, map.repeat)
@@ -886,11 +902,19 @@ it('exports every building and car', async () => {
   const models: { id: string; kind: string; level?: number; block?: string; lot?: number[]; pieces: Piece[]; paint?: number[] }[] = []
   // The far land's wind turbines, for the rotors client/Horizon spins: [x, y, z, yaw, tint].
   const turbines: number[][] = []
+  // (Something was left out, so parts.mjs doesn't keep this part.)
+  let incomplete = false
   // The far city's towers, which client/Horizon builds itself (windows by day, lit at night):
   // [x, y, z (the middle of each box), width, height, depth, yaw, colour].
   const city: (number | string)[][] = []
   const { BuildingModel } = await import('./scene/BuildingModel')
   const { CarModel } = await import('./scene/CarModel')
+  // Where each car's driver sits (tools/interiors, which furnishes every car's cabin): CABIN fills
+  // in as the cars are drawn. Taken from the module the cars are drawn with, here at the start:
+  // seasonPieces loads the scene's modules afresh, and a CarModel imported after it is a new one
+  // whose CABIN is empty (no car in the live game had a driver's seat until 2026-12-28).
+  // (undefined in a checkout tools/interiors/apply.mjs hasn't patched.)
+  const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN
   const render = async (el: React.ReactElement) => {
     const r = await ReactThreeTestRenderer.create(el)
     const pieces = walk(r.scene.instance as Object3D, geos, geoList)
@@ -982,13 +1006,23 @@ it('exports every building and car', async () => {
   // RBX_ONLY=outskirts skips the buildings, cars and street pieces (a quicker run while working on
   // the countryside); RBX_ONLY=buildings draws only the buildings.
   const only = process.env.RBX_ONLY
+  // RBX_PART: which part of the export this run draws (tools/models/parts.mjs draws them side by side,
+  // keeps each one until something it's made from changes, and puts them together): 'buildings',
+  // 'cars' (every n-th from the i-th: RBX_SHARD=i/n), 'land' or 'scenes' (the rest).
+  const part = process.env.RBX_PART
+  const [shard, shards] = (process.env.RBX_SHARD ?? '0/1').split('/').map(Number)
+  const mine = (i: number) => !part || i % shards === shard
+  const on = (name: string, ...onlys: string[]) => (part ? part === name : !only || onlys.includes(only))
+  // Where each stretch of the models begins, with its place in the whole export (parts.mjs puts them
+  // back in that order), and how many entries each table held by then.
+  const marks: { at: number; order: number[]; had: Record<string, number> }[] = [{ at: 0, order: [0], had: {} }]
   const { MergeScale, KeepShapes } = await import('./scene/mergeScale')
   const { limitFor } = await import('./scene/keepShape')
   const { mergeable } = await import('./game/merge')
   const BLOCKS: [number, number, number][] = [[1, 1, 1], [2, 1, 1], [1, 1, 2], [2, 2, 2]]
   // RBX_BUILDINGS=a,b: only those buildings (with RBX_ONLY=buildings, a quick look at a few).
   const buildingsOnly = process.env.RBX_BUILDINGS?.split(',')
-  if (!only || only === 'buildings') for (const d of BUILDINGS.filter((d) => !buildingsOnly || buildingsOnly.includes(d.id))) {
+  if (on('buildings', 'buildings')) for (const d of BUILDINGS.filter((d) => !buildingsOnly || buildingsOnly.includes(d.id))) {
     const last = new Map<string, string>()
     for (const level of LEVELS) {
       for (const scale of BLOCKS) {
@@ -1075,6 +1109,7 @@ it('exports every building and car', async () => {
   // that are the car redrawn (a plate moved up over a body kit), not the mod.
   const modRedraws: Record<string, Record<string, number[]>> = {}
   const wheelsOf: Record<string, number[]> = {}
+  const hatSpotOf: Record<string, number[]> = {}
   // Each fly-over's turning parts (rotors, props): where it turns about, the axis, how fast, and its pieces.
   const spinsOf: Record<string, { at: number[]; axis: number[]; speed: number; pieces: number[] }[]> = {}
   const rimsOf: Record<string, number[]> = {}
@@ -1187,6 +1222,10 @@ it('exports every building and car', async () => {
     panelDrops[car] = paint
   }
   const stanceOf: Record<string, Record<string, number>> = {}
+  const mark = (...order: number[]) => {
+    const tables = { cabins: cabins ?? {}, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf }
+    marks.push({ at: models.length, order, had: Object.fromEntries(Object.entries(tables).map(([k, t]) => [k, Object.keys(t).length])) })
+  }
   // Sparkplug Customs (tools/workshop, Roblox only): a build is a base car with a front, a back and
   // a hood of its own, any with any. Each base car is drawn once with every front, every back and
   // every hood, and compared triangle by triangle with the stock car: the triangles some front (or
@@ -1206,6 +1245,8 @@ it('exports every building and car', async () => {
   }
   const WORKSHOP = new Map((wsKit?.WORKSHOP_CARS ?? []).map((w) => [w.id, w]))
   const RARE_IDS = new Set(Object.keys((await import('./scene/workshopRares').catch(() => null))?.RARES ?? {}))
+  // (And the everyday cars, drawn on the same bodies.)
+  for (const id of (await import('./scene/workshopEveryday').catch(() => null))?.EVERYDAY ?? []) RARE_IDS.add(id)
   // Every car drawn: the game's own and the base cars (which aren't in CARS).
   const ALL_CARS = [...CARS, ...(wsKit?.WORKSHOP_CARS ?? []).map((w) => ({ id: w.id, body: w.body as (typeof CARS)[number]['body'], colors: w.colors }))]
   type Tri = { key: string; look: string; v: number[]; n?: number[] }
@@ -1405,36 +1446,40 @@ it('exports every building and car', async () => {
   // The city's service vehicles (tools/servicecars, Roblox only: not in CARS), each as "svc:<id>"
   // in its livery (paint, and stripe for the livery's second colour). None in a checkout that
   // tools/servicecars/apply.mjs hasn't patched.
-  if (!only || only === 'cars') {
+  if (on('cars', 'cars')) {
     const svc = await import('./scene/serviceCars/index').catch(() => null)
-    for (const c of svc?.SERVICE_LIST ?? []) {
+    for (const [i, c] of (svc?.SERVICE_LIST ?? []).entries()) {
       const id = `svc:${c.id}`
-      if (carsOnly && !carsOnly.includes(id)) continue
+      if ((carsOnly && !carsOnly.includes(id)) || !mine(i)) continue
+      mark(1, i)
       const a = await render(<CarModel body={c.body as never} model={id} color="#ff00ff" stripe={c.stripe} />)
       const b = await render(<CarModel body={c.body as never} model={id} color="#00ff00" stripe={c.stripe} />)
       const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
       const pieces = await render(<CarModel body={c.body as never} model={id} color={c.paint} stripe={c.stripe} />)
       models.push({ id, kind: 'car', pieces, paint })
       // Its wheels (tyre and rim, each piece centred on its hub), so they roll in the city's
-      // traffic (shared/Models/Wheels): CarModel stands them at ±len * 0.33, wid / 2 - 0.02 out.
+      // traffic (shared/Models/Wheels): CarModel stands them at ±len * 0.33, wid / 2 - 0.02 out, or
+      // where tools/coachwork put them.
       const sh = (c as { shape?: { len: number; wid: number; wheel: number } }).shape
       if (sh) {
-        const hz = sh.len * 0.33, hx = sh.wid / 2 - 0.02
-        const list = pieces.flatMap((p, i) => (Math.abs(p.m[13] - sh.wheel) < 1e-3 && Math.abs(Math.abs(p.m[14]) - hz) < 1e-3 && Math.abs(Math.abs(p.m[12]) - hx) < 0.2 ? [i] : []))
+        const own = (await import('./scene/coach')).COACH[id]
+        const hz = sh.len * 0.33, hx = own?.track[0] ?? sh.wid / 2 - 0.02, hy = own?.r ?? sh.wheel
+        const list = pieces.flatMap((p, i) => (Math.abs(p.m[13] - hy) < 1e-3 && Math.abs(Math.abs(p.m[14]) - hz) < 1e-3 && Math.abs(Math.abs(p.m[12]) - hx) < 0.2 ? [i] : []))
         if (list.length >= 4) wheelsOf[id] = list
       }
     }
   }
   // The everyday motorbikes without their riders (tools/servicecars/apply.mjs's RIDERLESS): the
   // city's motorcyclists ride them as separate figures, who can be knocked off (client/WorldLife).
-  if (!only || only === 'cars') {
+  if (on('cars', 'cars')) {
     const cm = (await import('./scene/CarModel')) as { RIDERLESS?: { on: boolean } }
     const flag = cm.RIDERLESS
     if (flag) {
       const BIKES = new Set(['scooter', 'chopper', 'sportbike'])
-      for (const c of CARS.filter((c) => BIKES.has(c.body) && !c.bucks && (c.price ?? 0) > 0 && c.price <= 22000)) {
+      for (const [i, c] of CARS.filter((c) => BIKES.has(c.body) && !c.bucks && (c.price ?? 0) > 0 && c.price <= 22000).entries()) {
         const id = `bike:${c.id}`
-        if (carsOnly && !carsOnly.includes(id)) continue
+        if ((carsOnly && !carsOnly.includes(id)) || !mine(i)) continue
+        mark(2, i)
         flag.on = true
         try {
           const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
@@ -1447,7 +1492,9 @@ it('exports every building and car', async () => {
       }
     }
   }
-  if (!only || only === 'cars') for (const c of ALL_CARS.filter((c) => !carsOnly || carsOnly.includes(c.id))) {
+  if (on('cars', 'cars')) for (const [i, c] of ALL_CARS.filter((c) => !carsOnly || carsOnly.includes(c.id)).entries()) {
+    if (!mine(i)) continue
+    mark(3, i)
     const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
     const b = await render(<CarModel body={c.body} model={c.id} color="#00ff00" />)
     const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
@@ -1510,7 +1557,8 @@ it('exports every building and car', async () => {
     }
   }
   // The city's riderless motorbikes are drawn piece for piece as their own bike, so their wheels
-  // are the same pieces (they roll in the traffic too).
+  // are the same pieces (they roll in the traffic too). (parts.mjs does this again: a bike and its
+  // riderless copy may be drawn in different parts.)
   for (const m of models) {
     const base = m.id.startsWith('bike:') ? wheelsOf[m.id.slice(5)] : undefined
     if (base) wheelsOf[m.id] = base
@@ -1520,8 +1568,8 @@ it('exports every building and car', async () => {
   // looks add up.
   const { HATS, hatChoices, hatPaint } = await import('./game/hats')
   const { HatModel } = await import('./scene/CarHat')
-  const hatSpotOf: Record<string, number[]> = {}
-  if (!only) {
+  mark(4)
+  if (on('scenes')) {
     for (const h of HATS) {
       const choices = hatChoices(h)
       const fits: { id: string; colors?: string[] }[] = [{ id: h.id }]
@@ -1550,7 +1598,9 @@ it('exports every building and car', async () => {
   // Street pieces the town is assembled from (TownView draws each road tile from these, the way
   // World.tsx's RoadTile does): sidewalks for every side and pair of ends, the rounded corners,
   // manholes, and sidewalk furniture standing at its spot's origin, facing south.
-  const piece = async (id: string, el: React.ReactElement) => models.push({ id, kind: 'piece', pieces: await render(<group>{el}</group>) })
+  const piece = async (id: string, el: React.ReactElement) => {
+    if (!part || part === 'scenes') models.push({ id, kind: 'piece', pieces: await render(<group>{el}</group>) })
+  }
   const { Sidewalk, CornerCurb, CornerFillet, StreetProp, Hydrant, StreetLamp } = await import('./scene/Roadside')
   const { Manhole } = await import('./scene/BuildingDetail')
   const { PROPS } = await import('./game/streetFurniture')
@@ -1620,7 +1670,8 @@ it('exports every building and car', async () => {
     }
     await r.unmount()
   }
-  if (!only || only === 'outskirts') {
+  mark(5)
+  if (on('land', 'outskirts')) {
     await outskirts('outskirts:forest', plots, true)
     for (const key of plots) await outskirts(`wilds:${key}`, plots.filter((k) => k !== key), false)
   }
@@ -1628,20 +1679,55 @@ it('exports every building and car', async () => {
   // horizon with its mountains and wind farm, the lake, farms and railway, the highway and the far
   // city, and balloons. One still frame of it at noon in fair weather; the sky is baked into
   // skybox pictures separately (tools/sky/build.mjs).
-  if (!only || only === 'outskirts' || only === 'horizon') await horizon()
+  if (on('land', 'outskirts', 'horizon')) await horizon()
   // What flies over the town now and then (SkyExtras.tsx FlyBys, models in FlyByModels.tsx and
   // Balloon.tsx), each at the size the town sees it: an airliner in each livery, the news
   // helicopter, the banner plane with each banner, the blimp, the town's balloon in each of its
   // colourings and the cartoon rocket. client/SkyExtras flies them. Contrails (a shader) stay behind.
-  if (!only || only === 'flyby') await flyBys()
+  mark(6)
+  if (on('scenes', 'flyby')) await flyBys()
   async function flyBys() {
+    type V3 = [number, number, number]
     const { Airliner, BannerPlane, Blimp, NewsHeli, LIVERIES, BANNERS, airlinerGeo, rocketGeo, flyMat } = await import('./scene/FlyByModels')
-    const { BalloonModel } = await import('./scene/Balloon')
+    // The web's balloon (Balloon.tsx) seen close, as it is on the Sky Run: the envelope's gores run on
+    // down to its mouth, a skirt under it, a burner, ropes, and a wicker basket with a padded rim. As
+    // tall and wide as the web's, so what's stood on or steered round stays where it was.
+    const Balloon = ({ c }: { c: readonly string[] }) => {
+      const box = (k: string, p: V3, s: V3, col: string, ry = 0) => (
+        <mesh key={k} position={p} scale={s} rotation-y={ry}><boxGeometry /><meshStandardMaterial color={col} /></mesh>
+      )
+      const rod = (k: string, a: V3, b: V3, r: number, col: string) => {
+        const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+        const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize())
+        return <mesh key={k} position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} quaternion={q} scale={[r, d.length(), r]}><cylinderGeometry args={[1, 1, 1, 6]} /><meshStandardMaterial color={col} /></mesh>
+      }
+      const [W, H, Y] = [1.1, 0.72, -5.49] // the basket: across, tall, its middle
+      const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
+      const posts = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const
+      return (
+        <>
+          {Array.from({ length: 8 }, (_, k) => (
+            <group key={k} rotation-y={(k / 8) * Math.PI * 2}>
+              <mesh><sphereGeometry args={[3.2, 6, 12, 0, Math.PI / 4, 0, Math.PI * 0.75]} /><meshStandardMaterial color={c[k % 2]} side={DoubleSide} /></mesh>
+              <mesh position={[0, -3.09, 0]}><cylinderGeometry args={[2.263, 0.86, 1.66, 6, 1, true, -Math.PI / 2, Math.PI / 4]} /><meshStandardMaterial color={c[k % 2]} side={DoubleSide} /></mesh>
+            </group>
+          ))}
+          <mesh position={[0, -4.06, 0]}><cylinderGeometry args={[0.86, 0.72, 0.28, 16, 1, true]} /><meshStandardMaterial color={c[1]} side={DoubleSide} /></mesh>
+          <mesh position={[0, -3.92, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[0.87, 0.045, 6, 20]} /><meshStandardMaterial color="#4e342e" /></mesh>
+          {posts.map(([x, z], i) => rod(`rope${i}`, [x * 0.52, -4.18, z * 0.52], [x * (W / 2 - 0.04), Y + H / 2, z * (W / 2 - 0.04)], 0.028, '#d7ccc8'))}
+          {box('burnerbar', [0, -4.72, 0], [1.02, 0.05, 0.05], '#78909c')}
+          {box('burner', [0, -4.62, 0], [0.24, 0.22, 0.24], '#b0bec5')}
+          {sides.map(([x, z], i) => box(`side${i}`, [x * (W / 2 - 0.04), Y, z * (W / 2 - 0.04)], [x ? 0.08 : W, H, x ? W - 0.16 : 0.08], '#a1743f'))}
+          {box('floor', [0, Y - H / 2 + 0.04, 0], [W - 0.1, 0.08, W - 0.1], '#6d4c2b')}
+          {[0, 1, 2].flatMap((r) => sides.map(([x, z], i) => box(`weave${r}${i}`, [x * (W / 2 + 0.005), Y - 0.24 + r * 0.2, z * (W / 2 + 0.005)], [x ? 0.03 : W + 0.04, 0.06, x ? W + 0.04 : 0.03], r % 2 ? '#bb8a50' : '#7d5629')))}
+          {sides.map(([x, z], i) => box(`rim${i}`, [x * (W / 2 - 0.03), Y + H / 2 + 0.03, z * (W / 2 - 0.03)], [x ? 0.14 : W + 0.08, 0.1, x ? W + 0.08 - 0.28 : 0.14], '#5d3a1a'))}
+        </>
+      )
+    }
     const { signTexture } = await import('./scene/signTexture')
     const { heliParts } = await import('./scene/ServiceVehicles')
     // spin picks out the parts that turn (useFrame in FlyByModels.tsx): the axis they turn about,
     // in their own frame, and how fast (radians a second).
-    type V3 = [number, number, number]
     type Spin = (o: Mesh) => [V3, number] | null
     const one = async (id: string, el: React.ReactElement, prep?: (root: Object3D) => void, spin?: Spin) => {
       const r = await ReactThreeTestRenderer.create(el)
@@ -1688,7 +1774,7 @@ it('exports every building and car', async () => {
     }, bannerSpin)
     await one('fly:blimp', <group scale={1.4}><Blimp /></group>, undefined, blimpSpin)
     const COLOURS = [['#e53935', '#fdd835'], ['#1e88e5', '#ffffff'], ['#43a047', '#ff7043'], ['#8e24aa', '#ffca28']]
-    for (let i = 0; i < COLOURS.length; i++) await one(`fly:balloon:${i + 1}`, <group scale={0.27}><BalloonModel c={COLOURS[i]} /></group>)
+    for (let i = 0; i < COLOURS.length; i++) await one(`fly:balloon:${i + 1}`, <group scale={0.27}><Balloon c={COLOURS[i]} /></group>)
     await one('fly:rocket', (
       <group>
         <mesh geometry={rocketGeo} material={flyMat} />
@@ -1711,6 +1797,7 @@ it('exports every building and car', async () => {
       const { execFileSync } = await import('child_process')
       raw = execFileSync('luau', ['--codegen', join(root, 'tools/landfar/dump.luau'), '-a', SEASON, PAL.ground], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     } catch (e) {
+      incomplete = true
       console.warn(`landfar: couldn't run luau (${(e as Error).message}); the far land has no countryside copy`)
       return null
     }
@@ -1730,7 +1817,7 @@ it('exports every building and car', async () => {
       }
     }
     // (Mixes only of what meets on the land: a short list keeps the far copy to few parts.)
-    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground'], ['Sand', 'Sandstone'], ['Sandstone', 'Limestone'], ['Sand', 'Limestone'], ['Sandstone', 'Rock'], ['Sandstone', 'Grass'], ['Sand', 'Asphalt']]
+    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground'], ['Sand', 'Sandstone'], ['Sandstone', 'Limestone'], ['Sand', 'Limestone'], ['Sandstone', 'Rock'], ['Sandstone', 'Grass'], ['Sand', 'Asphalt'], ['Snow', 'Asphalt']]
     for (const c of Object.values(d.pure)) addTone(rgb(c))
     for (const [a, b] of MIXES) {
       if (d.pure[a] !== undefined && d.pure[b] !== undefined) addTone(rgb(d.pure[a]).map((x, i) => (x + rgb(d.pure[b])[i]) / 2))
@@ -2241,7 +2328,7 @@ it('exports every building and car', async () => {
   // At noon on a fixed day, as the countryside is: the scene lights its lamps and towers by the clock,
   // so Main Street's skyline came out black, or glowing white, by the hour the conversion ran.
   let boxes: BufferGeometry | null = null // (container)
-  if (!only || only === 'race') {
+  if (on('scenes', 'race')) {
     const { DAY_MS } = await import('./game/clock')
     const realNow = Date.now
     Date.now = () => Math.ceil(Date.UTC(2026, 0, 1) / DAY_MS) * DAY_MS
@@ -2551,7 +2638,7 @@ it('exports every building and car', async () => {
   // (client/RescueLot): each spot's tarp ("rescue:tarp:<spot>:<k>", one per tarp shape, in the
   // spot's colours), the tow truck with its crane post ("rescue:truck") and the small finds
   // ("rescue:loot:<kind>").
-  if (!only || only === 'rescue') await rescues()
+  if (on('scenes', 'rescue')) await rescues()
   async function rescues() {
     const { RescueScene } = await import('./scene/RescueScene')
     const { RESCUE_SPOTS, TRUCK } = await import('./game/data')
@@ -2649,16 +2736,15 @@ it('exports every building and car', async () => {
   // doesn't (the oak's canopy in winter, its fallen leaves outside the fall) is listed on its
   // pieces (hide: the seasons it's left out in), for SeasonLook to hide then. Last, as it reloads
   // the scene's modules.
-  if (!only) await seasonPieces(models, geos, geoList)
+  mark(7)
+  if (on('buildings')) await seasonPieces(models, geos, geoList)
   // The shapes go in a file of their own, one per line: all of them in one string is more than
   // JavaScript can hold (build.mjs loadModels reads them back).
   const fd = openSync(`${OUT}.geos`, 'w')
   for (const g of geoList) writeSync(fd, JSON.stringify(g) + '\n')
   closeSync(fd)
-  // Where each car's driver sits (tools/interiors, which furnishes every car's cabin): CABIN fills
-  // in as the cars are drawn. None in a checkout tools/interiors/apply.mjs hasn't patched.
-  const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN ?? {}
-  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
+  if (cabins && !Object.keys(cabins).length && on('cars', 'cars')) throw new Error("no car has a driver's seat: CABIN is empty")
+  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins: cabins ?? {}, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures, ...(part ? { marks, incomplete } : {}) }))
   // (Two hours at most: it took 48 to 52 minutes in the publishes of 2026-12-27, a little more with
   // every new car.)
 }, 7_200_000)

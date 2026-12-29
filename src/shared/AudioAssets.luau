@@ -104,27 +104,27 @@ return {
 	},
 	race = {
 		["chrome-canyon"] = {
-			id = 0,
+			id = 110604133763394,
 			length = 119.771,
 		},
 		["last-lap-sunrise"] = {
-			id = 0,
+			id = 75992581370722,
 			length = 126.277,
 		},
 		["night-apex"] = {
-			id = 0,
+			id = 81387818850143,
 			length = 125.991,
 		},
 		["pit-lane-funk"] = {
-			id = 0,
+			id = 131584956276643,
 			length = 131.2,
 		},
 		["sunset-redline"] = {
-			id = 0,
+			id = 72227464105825,
 			length = 125.234,
 		},
 		["wet-tarmac"] = {
-			id = 0,
+			id = 121264863025792,
 			length = 126.836,
 		},
 	},
@@ -1073,6 +1073,47 @@ return {
 				["mine-winch"] = {
 					start = 32.67,
 					length = 1.68,
+				},
+			},
+		},
+		soft = {
+			id = 111103988365760,
+			regions = {
+				buy = {
+					start = 0.28,
+					length = 1.28,
+				},
+				click = {
+					start = 1.78,
+					length = 0.24,
+				},
+				coin = {
+					start = 2.24,
+					length = 1.18,
+				},
+				error = {
+					start = 3.64,
+					length = 0.78,
+				},
+				["level-up"] = {
+					start = 4.64,
+					length = 3.48,
+				},
+				["menu-close"] = {
+					start = 8.34,
+					length = 0.68,
+				},
+				["menu-open"] = {
+					start = 9.24,
+					length = 0.68,
+				},
+				reward = {
+					start = 10.14,
+					length = 1.68,
+				},
+				["roll-reveal-legendary"] = {
+					start = 12.04,
+					length = 3.18,
 				},
 			},
 		},

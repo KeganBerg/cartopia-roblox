@@ -711,7 +711,7 @@ local function showCheer(who: string?, mine: boolean)
 	local title = Ui.text({ Name = "Title", Text = "HAPPY NEW YEAR!", TextSize = 72, Stroke = 5, Shadow = 5, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 84), Parent = box })
 	local face = title:FindFirstChild("Face")
 	if face then
-		Ui.gradient("#fff3b0", "#ffb020").Parent = face
+		Ui.gradient("#ffe97a", "#ffb020").Parent = face
 	end
 	local year = Ui.text({ Name = "Year", Text = tostring(Fw.YEAR), TextSize = 128, Stroke = 6, Shadow = 6, Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 140), Parent = box })
 	local yf = year:FindFirstChild("Face")

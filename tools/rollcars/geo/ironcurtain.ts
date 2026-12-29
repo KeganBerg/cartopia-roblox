@@ -2,7 +2,7 @@ import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
 import { Surface, bodyRing, box, disc, flatWell, frame, glassRing, plane, poly, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, rbox, band, beam, canopy, lampPod, tube, wellX } from './kit'
+import { SIDES, rbox, band, beam, canopy, flankX, lampPod, quarter, sidePlate, tube, wellX } from './kit'
 
 // Iron Curtain: Bunker 9's prize (Roblox only), left in the missile silo where a missile stood. A
 // long armoured staff car of the old Cold War: a tall square-shouldered body in gunmetal, riveted
@@ -21,64 +21,67 @@ export function ironcurtainGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // A long, level body: a tall square nose, flat flanks falling straight, a square tail.
   const body = new Loft([
-    bodyRing(fz, 0.31, 0.1, 0.21, 0.23, 0.25, 0.24, true),
-    bodyRing(0.8, 0.345, 0.092, 0.222, 0.244, 0.268, 0.254, true),
-    bodyRing(0.75, 0.362, 0.088, 0.23, 0.254, 0.28, 0.264, true),
-    bodyRing(0.56, 0.37, 0.086, 0.236, 0.26, 0.29, 0.272, true),
-    bodyRing(0.28, 0.372, 0.086, 0.24, 0.264, 0.298, 0.278, true),
-    bodyRing(-0.28, 0.372, 0.086, 0.24, 0.264, 0.298, 0.278, true),
-    bodyRing(-0.62, 0.37, 0.088, 0.24, 0.266, 0.296, 0.276, true),
-    bodyRing(-0.76, 0.36, 0.094, 0.236, 0.262, 0.286, 0.272, true),
-    bodyRing(-0.8, 0.346, 0.1, 0.232, 0.256, 0.274, 0.266, true),
-    bodyRing(tz, 0.33, 0.108, 0.226, 0.25, 0.256, 0.26, true),
+    bodyRing(fz, 0.31, 0.1, 0.222, 0.242, 0.25, 0.252, true),
+    bodyRing(0.8, 0.345, 0.092, 0.24, 0.262, 0.268, 0.272, true),
+    bodyRing(0.75, 0.362, 0.088, 0.252, 0.276, 0.28, 0.286, true),
+    bodyRing(0.56, 0.37, 0.086, 0.266, 0.29, 0.29, 0.302, true),
+    bodyRing(0.28, 0.372, 0.086, 0.27, 0.294, 0.298, 0.308, true),
+    bodyRing(-0.28, 0.372, 0.086, 0.27, 0.294, 0.298, 0.308, true),
+    bodyRing(-0.62, 0.37, 0.088, 0.27, 0.296, 0.296, 0.306, true),
+    bodyRing(-0.76, 0.36, 0.094, 0.266, 0.292, 0.286, 0.302, true),
+    bodyRing(-0.8, 0.346, 0.1, 0.258, 0.282, 0.274, 0.292, true),
+    bodyRing(tz, 0.33, 0.108, 0.25, 0.274, 0.256, 0.284, true),
   ], 5)
   k.add('paint', body.geometry({ capFront: true, capBack: true }))
   const S = new Surface(k, body, 5, 3)
 
   // A tall six-light glasshouse: an upright windscreen, a long level roof, an upright back window.
   const glass = new Loft([
-    glassRing(0.34, 0.34, 0.268, 0.3, 0.282, true),
-    glassRing(0.26, 0.344, 0.272, 0.302, 0.4, true),
-    glassRing(0.18, 0.346, 0.274, 0.306, 0.448, true),
-    glassRing(0.0, 0.348, 0.276, 0.31, 0.462, true),
-    glassRing(-0.3, 0.348, 0.276, 0.31, 0.462, true),
-    glassRing(-0.46, 0.346, 0.274, 0.306, 0.452, true),
-    glassRing(-0.54, 0.342, 0.272, 0.3, 0.41, true),
-    glassRing(-0.58, 0.338, 0.27, 0.296, 0.3, true),
+    glassRing(0.38, 0.34, 0.303, 0.302, 0.313, true),
+    glassRing(0.28, 0.345, 0.306, 0.304, 0.41, true),
+    glassRing(0.2, 0.348, 0.308, 0.306, 0.455, true),
+    glassRing(0.1, 0.349, 0.308, 0.31, 0.474, true),
+    glassRing(0, 0.349, 0.308, 0.31, 0.478, true),
+    glassRing(-0.35, 0.349, 0.308, 0.31, 0.478, true),
+    glassRing(-0.5, 0.349, 0.308, 0.31, 0.474, true),
+    glassRing(-0.58, 0.347, 0.307, 0.308, 0.458, true),
+    glassRing(-0.64, 0.342, 0.306, 0.304, 0.4, true),
+    glassRing(-0.69, 0.334, 0.304, 0.3, 0.315, true),
   ], 4)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
-  canopy(k, h, glass, { roof: [0.18, -0.54], pillar: [0.34, 0.18], belt: [0.34, -0.58] })
+  canopy(k, h, glass, { roof: [0.2, -0.58], pillar: [0.38, 0.2], belt: [0.37, -0.68] })
+  // Blind back quarters in armour plate.
+  quarter(k, glass, -0.44, -0.685)
   const roofY = (z: number) => glass.near(z).pts[4][1] + 0.009
   const sideX = (z: number) => glass.near(z).pts[2][0]
   // Thick armoured pillars between the six side windows.
-  for (const sd of SIDES) for (const z of [0.06, -0.22]) h.bar(k, 'black', [sd * 0.346, 0.28, z], [sd * (sideX(z) - 0.002), roofY(z) - 0.012, z], 0.034)
+  for (const sd of SIDES) for (const z of [0.06, -0.22]) h.bar(k, 'black', [sd * 0.349, 0.31, z], [sd * (sideX(z) - 0.002), roofY(z) - 0.012, z], 0.034)
 
   // Inside: the driver's seat and a bench, the partition with its little window, a map table.
-  for (const sd of SIDES) h.seat(k, sd * 0.13, 0.17, 0.16, 0.15, 0.14)
-  k.add('dash', rbox(0.6, 0.05, 0.08, 0.02), [0, 0.27, 0.3])
-  h.steering(k, 0.13, 0.29, 0.25)
-  k.add('black', box(0.62, 0.18, 0.016), [0, 0.33, 0.0])
-  k.add('glass', box(0.22, 0.06, 0.004), [0, 0.38, -0.006])
+  for (const sd of SIDES) h.seat(k, sd * 0.13, 0.17, 0.1, 0.15, 0.14)
+  k.add('dash', rbox(0.6, 0.05, 0.08, 0.02), [0, 0.295, 0.3])
+  h.steering(k, 0.13, 0.315, 0.21)
+  k.add('black', box(0.62, 0.18, 0.016), [0, 0.345, -0.03])
+  k.add('glass', box(0.22, 0.06, 0.004), [0, 0.39, -0.042])
   k.add('seat', rbox(0.56, 0.08, 0.16, 0.02), [0, 0.2, -0.42])
   k.add('seat', rbox(0.56, 0.16, 0.05, 0.02), [0, 0.28, -0.5])
   k.add('wood', box(0.3, 0.01, 0.14), [0, 0.25, -0.18])
   k.add('cream', box(0.22, 0.002, 0.1), [0, 0.256, -0.18])
 
-  // Riveted armour plates down each flank: a raised panel, a row of rivets top and bottom.
+  // Riveted armour plates down each flank: a raised panel on each door, a row of rivets top and bottom.
   for (const sd of SIDES) {
-    for (const [z0, z1] of [[0.62, 0.36], [0.3, -0.1], [-0.16, -0.7]] as [number, number][]) {
-      const zc = (z0 + z1) / 2
-      S.wall('paint', plane(z0 - z1 - 0.02, 0.1), sd, zc, 0.2, 0.006)
-      for (let z = z0 - 0.02; z > z1 + 0.01; z -= 0.05) {
-        for (const y of [0.15, 0.25]) k.add('dark', new SphereGeometry(0.006, 6, 4), [sd * (S.side(z) + 0.008), y, z])
+    for (const [z0, z1] of [[0.3, 0.03], [0.01, -0.24]] as [number, number][]) {
+      sidePlate(k, body, 'paint', sd, z0 - 0.01, z1 + 0.01, 0.135, 0.268, 0.008)
+      for (let z = z0 - 0.03; z > z1 + 0.02; z -= 0.05) for (const y of [0.15, 0.253]) {
+        k.add('chrome', new SphereGeometry(0.005, 6, 4), [sd * (flankX(body, z, y) + 0.005), y, z])
       }
     }
-    // The red pinstripe along the shoulder, door cuts with chrome handles, a mirror.
-    S.wall('stripe', plane(1.5, 0.007), sd, 0, 0.29, 0.003)
+    // A chrome line along the belt, door cuts with chrome handles, a mirror.
+    h.bar(k, 'chrome', [sd * 0.357, 0.318, 0.36], [sd * 0.357, 0.318, -0.67], 0.005)
     for (const z of [0.34, 0.02, -0.26]) S.wall('dark', plane(0.004, 0.18), sd, z, 0.18, 0.003)
     for (const z of [0.08, -0.2]) S.wall('chrome', rbox(0.05, 0.01, 0.008, 0.004), sd, z, 0.25, 0.003)
-    h.bar(k, 'chrome', [sd * 0.33, 0.29, 0.3], [sd * 0.38, 0.31, 0.29], 0.006)
-    k.add('chrome', rbox(0.03, 0.035, 0.05, 0.01), [sd * 0.39, 0.315, 0.29])
+    h.bar(k, 'chrome', [sd * 0.335, 0.32, 0.3], [sd * 0.38, 0.34, 0.29], 0.006)
+    k.add('chrome', rbox(0.03, 0.035, 0.05, 0.01), [sd * 0.39, 0.345, 0.29])
     if (!fit.kit) k.add('chrome', rbox(0.012, 0.022, wz * 2 - 0.4, 0.006), [sd * (S.side(0) + 0.002), 0.105, 0])
   }
 

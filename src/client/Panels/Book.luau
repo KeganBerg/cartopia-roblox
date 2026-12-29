@@ -200,17 +200,17 @@ end
 -- A chapter's prize strip over its pages: what filling it gives, ✔ once it's paid.
 local function chapterStrip(parent: Instance, ch: any, got: number, total: number, order: number)
 	local done = got >= total
-	local strip = Ui.new("Frame", { Name = "ChapterPrize", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = if done then Color3.fromHex("#fff8e1") else Ui.WHITE, Parent = parent }, {
+	local strip = Ui.new("Frame", { Name = "ChapterPrize", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = if done then Ui.GILT else Ui.WHITE, Parent = parent }, {
 		Ui.corner(16),
 		Ui.stroke(3, if done then GOLD else Ui.EDGE),
 	})
 	-- Count and bar on the left.
 	Ui.text({ Text = `{got} / {total}`, TextSize = 26, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 6), Size = UDim2.fromOffset(120, 30), Parent = strip })
 	local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(16, 40), Size = UDim2.fromOffset(120, 14), BackgroundColor3 = Color3.fromHex("#c9d6e6"), ClipsDescendants = true, Parent = strip }, { Ui.round() })
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(got / math.max(1, total), if got > 0 then 0.08 else 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = bar }, {
+	Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(got / math.max(1, total), if got > 0 then 0.08 else 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = bar }, {
 		Ui.round(),
 		Ui.gradient(lighten(ch.color, 0.25), ch.color),
-	})
+	}), 14)
 	-- The prize on the right.
 	local row = chipRow(strip, { Name = "Prize", Position = UDim2.fromOffset(150, 0), Size = UDim2.new(1, -166, 1, 0), Align = Enum.HorizontalAlignment.Right }, 14)
 	-- (A chapter with no prize of its own, the Story's: just its count.)
@@ -237,10 +237,10 @@ local function prizesTab(list: Instance, pages: { [string]: number })
 	local doneAll = got >= total
 	-- The whole book first: the Wayfinder car, its aura, the title, coins and gems.
 	local b = BookData.BOOK
-	local big = Ui.new("Frame", { Name = "BookPrize", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = list }, {
+	local big = Ui.new("Frame", { Name = "BookPrize", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 236), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(18),
 		Ui.stroke(4, GOLD),
-		Ui.gradient("#fffaf0", "#ffe9b0"),
+		Ui.gradient("#ffffff", "#d6e8ff"),
 	})
 	Ui.text({ Text = if doneAll then "📖 Book complete!" else "📖 Fill every page", TextSize = 26, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(0.5, -18, 0, 32), Parent = big })
 	Ui.text({ Text = `{got} / {total}`, TextSize = 26, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 10), Size = UDim2.new(0.5, -18, 0, 32), Parent = big })
@@ -281,7 +281,7 @@ local function prizesTab(list: Instance, pages: { [string]: number })
 		if ch.prize then
 			local g, tt = BookData.count(ch.id, pages)
 			local done = g >= tt
-			local card = Ui.new("Frame", { Name = ch.id, LayoutOrder = 1 + i, Size = UDim2.new(1, 0, 0, 92), BackgroundColor3 = if done then Color3.fromHex("#fff8e1") else Ui.WHITE, Parent = list }, {
+			local card = Ui.new("Frame", { Name = ch.id, LayoutOrder = 1 + i, Size = UDim2.new(1, 0, 0, 92), BackgroundColor3 = if done then Ui.GILT else Ui.WHITE, Parent = list }, {
 				Ui.corner(16),
 				Ui.stroke(3, if done then GOLD else Ui.EDGE),
 			})

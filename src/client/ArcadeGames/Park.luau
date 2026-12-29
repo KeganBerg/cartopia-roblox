@@ -16,6 +16,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local arcade = require(Game.arcade) :: any
 local collide = require(Game.collide) :: any
 local data = require(Game.data) :: any
+local Wheels = require(ReplicatedStorage.Shared.Models.Wheels)
 local Kit = require(script.Parent.Parent.ArcadeKit)
 local Ui = require(script.Parent.Parent.Ui)
 local TownCamera = require(script.Parent.Parent.TownCamera)
@@ -81,7 +82,8 @@ local function scenery(lot: any, index: number, base: CFrame, parent: Instance)
 		box("Paint", x, 0.003 + (lift or 0), z, w, 0.002, l, color or PAINT, h)
 	end
 	-- Grass round everything, then the lot with its sidewalk and kerb.
-	box("Grass", 0, -0.06, 0, 70, 0.1, 70, Color3.fromHex("#6fae4f"), 0, Enum.Material.Grass)
+	local green, turf = Kit.lawn("#6fae4f")
+	box("Grass", 0, -0.06, 0, 70, 0.1, 70, green, 0, turf)
 	box("Lot", 0, -0.005, 0, W, 0.01, L, ASPHALT)
 	for _, r in { { 0, -L / 2 - WALK / 2, W + WALK * 2, WALK }, { 0, L / 2 + WALK / 2, W + WALK * 2, WALK }, { -W / 2 - WALK / 2, 0, WALK, L }, { W / 2 + WALK / 2, 0, WALK, L } } do
 		box("Walk", r[1], 0.07, r[2], r[3], 0.14, r[4], PAVER)
@@ -401,7 +403,9 @@ function Park.play(ctx: any)
 		frameCam(st.pose.x, st.pose.z, math.min(1, dt * 2.5))
 		-- Rock away from a knock and settle.
 		local wob = st.jolt * math.exp(-st.joltT * 7) * math.cos(st.joltT * 26)
-		player:PivotTo(at(st.pose.x, st.pose.z, st.pose.h) * CFrame.Angles(-st.pitch * wob * 0.14, 0, st.roll * wob * 0.1))
+		local stand = at(st.pose.x, st.pose.z, st.pose.h) * CFrame.Angles(-st.pitch * wob * 0.14, 0, st.roll * wob * 0.1)
+		player:PivotTo(stand)
+		Wheels.roll(player, nil, stand, dt)
 		-- "Hold still" (and the green spot) only once the car is in and slowing down.
 		local settling = st.inSpot and math.abs(st.v) < 1.2
 		fill.Color = if settling then Color3.fromHex("#00e676") else Color3.fromHex("#ffd54f")

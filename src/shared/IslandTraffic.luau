@@ -55,7 +55,7 @@ IslandTraffic.FLEET = {
 -- A driver's seat (studs from the vehicle's pivot on the road; client/WorldLife's Seat shape) for
 -- the vehicles built here.
 IslandTraffic.SEATS = {
-	tuktuk = { x = 0, y = 3.05, z = 0.95, lean = 0.12, thigh = -1.4, knee = 1.5, reach = -1.25, spread = 0.38 },
+	tuktuk = { x = 0, y = 3.05, z = 0.2, lean = 0.12, thigh = -1.4, knee = 1.5, reach = -1.1, spread = -0.2 },
 	bus = { x = -1.6, y = 4.8, z = 7.55, lean = 0.05, thigh = -1.5, knee = 1.5, reach = -1.15, spread = 0.25 },
 }
 

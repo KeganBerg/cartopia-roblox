@@ -150,14 +150,16 @@ function Wheels.turn(r: Rig, dt: number, speed: number, steer: number)
 end
 
 -- Each wheel part's CFrame for the car standing at `base`, written into `cfs` at the part's place
--- in the rig's list.
-function Wheels.into(r: Rig, base: CFrame, cfs: { CFrame })
+-- in the rig's list. `lift`, if given, is how far each corner rides over the base's own plane
+-- (shared/Suspension).
+function Wheels.into(r: Rig, base: CFrame, cfs: { CFrame }, lift: { number }?)
 	-- Rolling forward (+Z) turns the top of the wheel forward: round +X. Steering right turns the
 	-- nose towards -X: round -Y.
 	local roll = CFrame.Angles(r.angle, 0, 0)
 	local swing = CFrame.Angles(0, -r.steer, 0)
-	for _, c in r.corners do
-		local spin = CFrame.new(c.centre) * (if c.front then swing * roll else roll) * CFrame.new(-c.centre)
+	for q, c in r.corners do
+		local up = if lift then Vector3.new(0, lift[q] or 0, 0) else Vector3.zero
+		local spin = CFrame.new(c.centre + up) * (if c.front then swing * roll else roll) * CFrame.new(-c.centre)
 		for k, i in c.index do
 			cfs[i] = base * spin * c.rel[k]
 		end
@@ -168,13 +170,23 @@ function Wheels.into(r: Rig, base: CFrame, cfs: { CFrame })
 	end
 end
 
+-- Where a rig's wheels touch the ground (and how high their hubs are), for shared/Suspension: one spot
+-- a corner, in the avatar's way round (the nose towards -Z).
+function Wheels.spots(r: Rig): { { x: number, y: number, z: number } }
+	local list = {}
+	for _, c in r.corners do
+		table.insert(list, { x = -c.centre.X, y = c.centre.Y, z = -c.centre.Z })
+	end
+	return list
+end
+
 local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
 end
 
 -- For a car its own sim moves: from where it is now (`pivot`) and where it was last frame, its
 -- speed and steering, then the wheels put in place. Call it after the car is moved each frame.
-function Wheels.follow(r: Rig, model: Model, pivot: CFrame, dt: number)
+function Wheels.follow(r: Rig, model: Model, pivot: CFrame, dt: number, lift: { number }?)
 	local last = r.last
 	r.last = pivot
 	if not last or dt <= 0 then
@@ -199,7 +211,7 @@ function Wheels.follow(r: Rig, model: Model, pivot: CFrame, dt: number)
 	local cfs = table.create(#r.parts)
 	local moved: { BasePart } = {}
 	local list: { CFrame } = {}
-	Wheels.into(r, pivot, cfs)
+	Wheels.into(r, pivot, cfs, lift)
 	for i, cf in cfs do
 		local p = r.parts[i]
 		if p.Parent then
@@ -212,16 +224,30 @@ end
 
 -- For a car moved from place to place by a mode of its own (a race's rival): rolls its wheels to
 -- where it now stands, `at`. Call it right after moving the car. Its rig is made the first time.
+-- `carId` may be nil for a model that says which car it is (attribute "WheelsOf": ArcadeKit.car,
+-- KartWorld.kart). tools/check/stillwheels.mjs fails a scene that moves a car and doesn't call it.
 local rolled: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
-function Wheels.roll(model: Model, carId: string?, at: CFrame, dt: number)
+function Wheels.roll(model: Model, carId: string?, at: CFrame, dt: number): Rig?
 	local r = rolled[model]
 	if r == nil then
-		r = Wheels.rig(model, carId, at) or false
+		r = Wheels.rig(model, carId or model:GetAttribute("WheelsOf") :: string?, at) or false
 		rolled[model] = r :: any
 	end
 	if r then
 		Wheels.follow(r :: Rig, model, at, dt)
+		return r :: Rig
 	end
+	return nil
+end
+
+-- As roll, for a car whose own movement doesn't say how fast it's going (the road slides past under
+-- it, or it's tumbling through the air): its wheels turn at `speed` studs a second.
+function Wheels.rollAt(model: Model, carId: string?, at: CFrame, dt: number, speed: number): Rig?
+	local r = rolled[model]
+	if r then
+		(r :: Rig).last = at * CFrame.new(0, 0, -speed * dt)
+	end
+	return Wheels.roll(model, carId, at, dt)
 end
 
 return Wheels

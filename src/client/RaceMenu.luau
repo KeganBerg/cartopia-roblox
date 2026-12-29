@@ -26,12 +26,15 @@ local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local Thumb = require(script.Parent.Thumb)
 local CarStand = require(script.Parent.CarStand)
+local RaceFilm = require(script.Parent.RaceFilm) :: any
+local RaceFilms = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaceFilms")) :: any
 local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 local AuraTextures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AuraTextures")) :: any
 local CallCardArt = require(script.Parent.CallCardArt)
 local callCards = require(Game.callCards) :: any
 local DragStrip = require(script.Parent.DragStrip)
 local LapRun = require(script.Parent.LapRun) :: any
+local Kit = require(script.Parent.Popups.Kit)
 local LapRace = require(ReplicatedStorage.Shared.LapRace) :: any
 -- The races run as lap races against AI drivers (server/Races LAP_MODES).
 local LAP_MODES = { campaign = true, quick = true, next = true, rival = true, track = true }
@@ -90,7 +93,7 @@ local function now(): number
 end
 
 local function money(n: number): string
-	return if n >= 10000 then `${math.round(n / 1000)}k` else `${Ui.commas(n)}`
+	return if n >= 10000 then `🪙 {math.round(n / 1000)}k` else `🪙 {Ui.commas(n)}`
 end
 
 local function stars(n: number): string
@@ -123,7 +126,7 @@ local function extrasFor(ctx: any, mode: string, which: any, started: any, back:
 	local function again(m: string, w: any): () -> ()
 		return function()
 			if not race(ctx, m, w, back) then
-				ctx.open("race", back)
+				Kit.backToMenu(ctx, "race", back)
 			end
 		end
 	end
@@ -176,12 +179,17 @@ local function extrasFor(ctx: any, mode: string, which: any, started: any, back:
 					local car = myCar()
 					if car then
 						table.insert(list, { text = "🎨 Paint it", go = function()
+							-- (The prize card says the same again: they've seen it, and used it.)
+							local s = store.useGame.getState()
+							if s.paintPrize ~= nil then
+								s.closePaintPrize()
+							end
 							ctx.open("garage", { car = car.uid, paint = res.paint })
 						end })
 					end
 				end
 				local beaten = res.won or (rv.wins or 0) > 0
-				table.insert(list, { text = if beaten then `↻ Rematch {`${Ui.commas(paintRivals.rowPrize(def, false))}`}` else "↻ Retry", kind = "garage", go = again("row", which) })
+				table.insert(list, { text = if beaten then `↻ Rematch {`🪙 {Ui.commas(paintRivals.rowPrize(def, false))}`}` else "↻ Retry", kind = "garage", go = again("row", which) })
 				table.insert(list, { text = "Back" })
 				return list
 			end,
@@ -227,8 +235,10 @@ race = function(ctx: any, mode: string, which: any, back: string): boolean
 		return false
 	end
 	starting = true
+	Kit.starting = true
 	local ok, res = Remote.race("start", { mode = mode, which = which })
 	starting = false
+	Kit.starting = false
 	if not ok then
 		return false
 	end
@@ -237,7 +247,7 @@ race = function(ctx: any, mode: string, which: any, back: string): boolean
 	if res.lap then
 		LapRun.run(ctx, res, car, function()
 			if not LapRun.homeIfNew() then
-				ctx.open("race", back)
+				Kit.backToMenu(ctx, "race", back)
 			end
 		end, extrasFor(ctx, mode, which, res, back))
 		return true
@@ -245,7 +255,7 @@ race = function(ctx: any, mode: string, which: any, back: string): boolean
 	-- A loaner (the Daily Run) races instead of the player's own car.
 	DragStrip.run(ctx, res, res.car or car, function()
 		if not LapRun.homeIfNew() then
-			ctx.open("race", back)
+			Kit.backToMenu(ctx, "race", back)
 		end
 	end, extrasFor(ctx, mode, which, res, back))
 	return true
@@ -271,10 +281,10 @@ local function tag(parent: Instance, text: string, y: number?)
 	Ui.text({ Text = text, TextSize = 13, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = f })
 end
 
--- The green race button: the prize and the fuel it costs.
+-- The green race button: RACE, the prize and the fuel it costs.
 local function raceButton(parent: Instance, props: { [string]: any }, prize: number, onClick: () -> (), kind: string?)
 	props.Parent = parent
-	return Ui.buy(props, `🏁 {money(prize)}  ⛽{data.RACE_FUEL}`, kind or "green", onClick, 16)
+	return Ui.buy(props, `RACE   {money(prize)}   ⛽ {data.RACE_FUEL}`, kind or "green", onClick, 16)
 end
 
 function RaceMenu.open(ctx: any, startTab: string?): Instance
@@ -330,7 +340,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		local def = data.carDef(car.model)
 		local _, face = Ui.shadowed({ Size = UDim2.new(1, 0, 1, -4), Position = UDim2.fromOffset(0, 4), Parent = barHolder }, { radius = 16, stroke = 2.5, drop = 3, colors = "navy", class = "TextButton" })
-		local well = Ui.new("Frame", { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(0, 76, 1, -16), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, Parent = face }, { Ui.corner(10), Ui.stroke(2, Ui.LINE) })
+		local well = Ui.new("Frame", { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(0, 76, 1, -16), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, ClipsDescendants = true, Parent = face }, { Ui.corner(10), Ui.stroke(2, Ui.LINE) })
 		local pic = Thumb.new("Cars", car.model, UDim2.fromScale(1, 1), Color3.fromHex(car.color))
 		CarStand.put(pic, well, { aspect = 1.4 })
 		Ui.text({ Text = "🏁 RACING WITH", Body = true, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(100, 8), Size = UDim2.fromOffset(300, 16), TextColor3 = Color3.fromHex("#ffd54f"), Parent = face })
@@ -471,6 +481,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		locked = { "#9aa6c4", "#5d6890" },
 		mine = { "#3a6ad0", "#14275e" },
 	}
+	-- The place picture for a race venue (tools/auratex/art): the six places the weekly event, the
+	-- time trial and the Daily Run go round. Any other venue keeps the plain colour.
+	local function venuePlace(id: string?): string?
+		local key = `venue_{id or "main"}`
+		return if AuraTextures[`place_{key}`] then key else nil
+	end
 	local function makeKit(canvas: GuiObject)
 		local K: any = { steps = {} :: { (number, number) -> () } }
 		-- A card: one rounded white frame with a thin navy edge and a soft shadow under it, the
@@ -581,6 +597,20 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				Parent = floor,
 			})
 		end
+		-- A soft dark shade `h` tall up from a picture's foot (or down from its top), deepest at the
+		-- edge (deep: how clear it is there).
+		function K.shade(art: GuiObject, h: number, deep: number, top: boolean?): Frame
+			local shade = Ui.new("Frame", { Name = "Shade", AnchorPoint = Vector2.new(0, if top then 0 else 1), Position = UDim2.fromScale(0, if top then 0 else 1), Size = UDim2.new(1, 0, 0, h), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#07112b"), ZIndex = 3, Parent = art })
+			shade:SetAttribute("Flat", true)
+			local keys = {}
+			for i = 0, 6 do
+				local u = i / 6
+				local k = if top then 1 - u else u
+				table.insert(keys, NumberSequenceKeypoint.new(u, 1 - (1 - deep) * k * k * (3 - 2 * k)))
+			end
+			Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(keys), Parent = shade })
+			return shade
+		end
 		-- The picture. o.c: the mode's two colours; o.w, o.h: the picture's size.
 		-- o.place: a picture of the real place (tools/auratex/art, "place_<name>"), melting into the
 		-- mode's colour where the words are: on the left, or with o.down along the foot.
@@ -683,6 +713,17 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			if o.car then
 				K.floor(art, cy - carH * 0.36, o.h, c2)
 			end
+			-- o.film = { id, center, venue?, mine?, rival? }: the card's moving picture
+			-- (client/RaceFilm), over all of the above once it's ready, with a soft shade behind the
+			-- words at its foot and its top.
+			if o.film then
+				local film = table.clone(o.film)
+				film.w, film.h = o.w, o.h
+				RaceFilm.put(art, film.id, film)
+				K.shade(art, o.h * 0.58, 0.28)
+				K.shade(art, math.min(70, o.h * 0.4), 0.62, true)
+				return
+			end
 			-- A deeper shade along the foot, where the words sit.
 			local shade = Ui.new("Frame", { Name = "Shade", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.55), BorderSizePixel = 0, BackgroundColor3 = c2:Lerp(Ui.BLACK, 0.55), ZIndex = 3, Parent = art })
 			Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.55) }), Parent = shade })
@@ -728,6 +769,33 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			end)
 		end
 		return K
+	end
+	-- A page's banner card, as the front pages' cards: the real place, a tag, a name and rows of chips
+	-- along the foot (o.rows, top row first), with o.note's line of words between the name and them.
+	-- o = { venue, colors = { a, b }, tag, title?, rows?, note? }. Returns its face.
+	function api.banner(parent: Instance, name: string, w: number, h: number, o: { [string]: any }): GuiObject
+		local K = makeKit(parent :: GuiObject)
+		local face = K.tile({ pos = UDim2.new(), size = UDim2.fromOffset(w, h) }, name, nil, parent)
+		local fw, fh = w - 2 * INSET, h - 2 * INSET
+		K.burst(face, { c = o.colors, w = fw, h = fh, place = venuePlace(o.venue), down = true })
+		if o.tag then
+			K.tag(face, o.tag, o.colors[1])
+		end
+		local up = PAD
+		local rows = o.rows or {}
+		for i = #rows, 1, -1 do
+			K.chips(face, rows[i], fw - 2 * PAD, false, up)
+			up += CHIP_H + 6
+		end
+		if o.note then
+			local lines = math.max(1, math.ceil(Ui.textWidth(o.note, 14) * 1.08 / (fw - 2 * PAD)))
+			Ui.text({ Name = "Note", Text = o.note, Body = true, Weight = "heavy", TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -up - 2), Size = UDim2.new(1, -2 * PAD, 0, lines * 18), Stroke = 1.5, ZIndex = 20, Parent = face })
+			up += lines * 18 + 6
+		end
+		if o.title then
+			K.title(face, o.title, 28, fw - 2 * PAD, up)
+		end
+		return face
 	end
 	-- (The cards' kit and colours, for client/RacePages drawn in the same look: the Daily Run.)
 	api.kit = makeKit
@@ -790,12 +858,6 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		f.dailyDue = Daily ~= nil and Daily.due ~= nil and Daily.due(s) == true
 		return f
 	end
-	-- The place picture for a race venue (tools/auratex/art): the six places the weekly event, the
-	-- time trial and the Daily Run go round. Any other venue keeps the plain colour.
-	local function venuePlace(id: string?): string?
-		local key = `venue_{id or "main"}`
-		return if AuraTextures[`place_{key}`] then key else nil
-	end
 	-- The next race (hubModes.nextRace): the next campaign race, else this week's event, else the
 	-- next Pro Tour leg, else a quick race. { mode, vs, title, chips, prize, car or place, open, info }
 	local function nextUp(f: any): any
@@ -806,14 +868,14 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local rv = f.rv
 			local which = { chapter = f.ci - 1, race = f.nextRace - 1 }
 			local info = { title = rv.name, rival = { model = rv.model, color = rv.color, pi = rv.pi }, prize = rv.prize, lines = { ch.name, `Race {f.nextRace} of {#ch.races}` } }
-			return { mode = "campaign", vs = true, title = `{rv.name}{if rv.boss then " 👑" else ""}`, chips = info.lines, prize = rv.prize, car = { model = rv.model, color = rv.color }, open = "campaign", which = which, info = info, tut = true }
+			return { mode = "campaign", vs = true, title = `{rv.name}{if rv.boss then " 👑" else ""}`, chips = info.lines, prize = rv.prize, venue = ch.venue, place = venuePlace(RaceFilm.venueOf(ch.venue)), rival = { model = rv.model, color = rv.color }, open = "campaign", which = which, info = info, tut = true }
 		elseif pick == "event" then
 			local lines = { "Weekly Event", `Race {f.evWon + 1} of {events.EVENT_RACES}` }
-			return { mode = "event", title = f.ev.name, chips = { lines[1], lines[2], `⏳ {trial.shortLeft(data.msToNextWeek())}` }, prize = events.eventPrize(f.evBase, f.evWon), place = venuePlace(f.ev.venue), open = "event", info = { title = f.ev.name, prize = events.eventPrize(f.evBase, f.evWon), lines = lines } }
+			return { mode = "event", title = f.ev.name, chips = { lines[1], lines[2], `⏳ {trial.shortLeft(data.msToNextWeek())}` }, prize = events.eventPrize(f.evBase, f.evWon), venue = f.ev.venue, place = venuePlace(f.ev.venue), open = "event", info = { title = f.ev.name, prize = events.eventPrize(f.evBase, f.evWon), lines = lines } }
 		elseif pick == "tour" then
 			local name = tour.tourRivalName(f.won)
 			local where = if f.leg.night then `{f.tv.name} at Midnight` else `{f.tv.name} {f.leg.name}`
-			return { mode = "tour", vs = true, title = name, chips = { "Pro Tour", where }, prize = fairRace.tourPayNow(f.won), place = venuePlace(f.leg.venue), open = "tour", info = { title = name, prize = fairRace.tourPayNow(f.won), lines = { "Pro Tour", where } } }
+			return { mode = "tour", vs = true, title = name, chips = { "Pro Tour", where }, prize = fairRace.tourPayNow(f.won), venue = f.leg.venue, place = venuePlace(f.leg.venue), open = "tour", info = { title = name, prize = fairRace.tourPayNow(f.won), lines = { "Pro Tour", where } } }
 		end
 		return { mode = "quick", title = if pick == "loading" then "Loading..." else "Pick a rival", chips = if pick == "loading" then nil else { "Quick Race" }, place = "quick", open = "quick", loading = pick == "loading" }
 	end
@@ -885,27 +947,36 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		local def = data.carDef(car.model)
 		local BTN = if small then 44 else 50
-		-- The car, big, standing on the panel's floor in a grid slot.
-		local picTop = 44
-		local nameH = if small then 22 else 28
-		local below = nameH + 8 + 26 + (if small then 0 else 4 * 22 + 10) + BTN + PAD + 20
-		local picH = math.max(80, fh - picTop - below)
-		local pw = math.min(fw - 2 * PAD, picH * 1.5)
-		K.floor(face, picTop + picH / 2 - pw / 1.5 * 0.36, fh, Color3.fromHex(BURST.mine[1]))
+		-- From the foot up: the buttons, its numbers (laptop and bigger), its PI and skill, its name;
+		-- and its film, in its garage bay, over all the rest.
+		local statsH = if small then 0 else 52
+		local nameH = if small then 24 else 32
+		local foot = PAD + BTN + 12 + (if small then 0 else statsH + 10) + 24 + 6 + nameH
+		local filmH = fh - foot + (if small then 14 else 34)
+		local art = Ui.new("Frame", { Name = "Scene", Size = UDim2.fromOffset(fw, filmH), BackgroundTransparency = 1, ZIndex = 1, Parent = face })
+		-- (Until the film's in, the car on a painted floor.)
+		local pw = math.min(fw - 2 * PAD, (filmH - 60) * 1.5)
+		local before = Ui.new("Frame", { Name = "Before", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, Parent = art })
+		K.floor(before, filmH / 2 - pw / 1.5 * 0.2, filmH, Color3.fromHex(BURST.mine[1]))
 		local pic = Thumb.new("Cars", car.model, UDim2.fromOffset(pw, pw / 1.5), Color3.fromHex(car.color))
 		pic.AnchorPoint = Vector2.new(0.5, 0.5)
-		pic.Position = UDim2.fromOffset(fw / 2, picTop + picH / 2)
+		pic.Position = UDim2.fromOffset(fw / 2, filmH / 2 + 8)
 		pic.ZIndex = 6
-		CarStand.put(pic, face, { aspect = 1.5, fill = 0.94, slot = true, within = { fw / 2 - 4, fw / 2 - 4 } })
-		local yy = picTop + picH + 6
+		CarStand.put(pic, before, { aspect = 1.5, fill = 0.94, slot = true, within = { fw / 2 - 4, fw / 2 - 4 } })
+		RaceFilm.put(art, "garage", { w = fw, h = filmH, center = { 0.5, 0.54 }, mine = car, under = { before } })
+		-- (Melting into the panel below it.)
+		local melt = K.shade(art, filmH * 0.42, 0)
+		melt.BackgroundColor3 = Color3.fromHex(BURST.mine[1]):Lerp(Color3.fromHex(BURST.mine[2]), filmH / fh)
+		K.shade(art, math.min(70, filmH * 0.4), 0.62, true)
+		local yy = fh - foot
 		local medal = Mastery.medal(car.model)
 		local name = if medal ~= "" then `{def.name} {medal}` else def.name
-		local ns = if small then 20 else 26
+		local ns = if small then 20 else 28
 		while ns > 14 and Ui.textWidth(name, ns) > fw - 2 * PAD do
 			ns -= 1
 		end
 		Ui.text({ Name = "CarName", Text = name, TextSize = ns, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(PAD, yy), Size = UDim2.new(1, -2 * PAD, 0, nameH), Stroke = 3, Shadow = 2, ZIndex = 20, Parent = face })
-		yy += nameH + 8
+		yy += nameH + 6
 		-- Its PI (yellow) and its skill.
 		local row = Ui.new("Frame", { Name = "Chips", Position = UDim2.fromOffset(0, yy), Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, ZIndex = 20, Parent = face }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -919,20 +990,18 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local c = Ui.new("Frame", { LayoutOrder = 2, Size = UDim2.fromOffset(math.ceil(Ui.textWidth(t, 13)) + 22, 24), BackgroundColor3 = DARK_PILL, BackgroundTransparency = 0.45, ZIndex = 20, Parent = row }, { Ui.round() })
 			Ui.text({ Text = t, Body = true, Weight = "heavy", TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = c })
 		end
-		yy += 26 + 8
-		-- Its upgrades as soft bars (laptop and bigger).
+		yy += 24 + 10
+		-- Its numbers as they are with its upgrades and parts on: they were four upgrade bars, all
+		-- empty on a new car.
 		if not small then
-			local up = car.upgrades or ZERO
-			for i, u in { { "Engine", up.engine or 0 }, { "Turbo", up.turbo or 0 }, { "Tires", up.tires or 0 }, { "Weight", up.weight or 0 } } do
-				local ry = yy + (i - 1) * 22
-				Ui.text({ Text = u[1], Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Color3.fromHex("#cfe0ff"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(PAD + 4, ry), Size = UDim2.fromOffset(64, 18), ZIndex = 20, Parent = face })
-				local track = Ui.new("Frame", { Name = `Bar{u[1]}`, Position = UDim2.fromOffset(PAD + 74, ry + 3), Size = UDim2.new(1, -(2 * PAD + 78), 0, 12), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.82, ZIndex = 20, Parent = face }, { Ui.round() })
-				track:SetAttribute("Flat", true)
-				local k = math.clamp(u[2] / data.MAX_UPGRADE, 0, 1)
-				if k > 0 then
-					local fill = Ui.new("Frame", { Size = UDim2.fromScale(math.max(k, 0.08), 1), BackgroundColor3 = Ui.WHITE, ZIndex = 20, Parent = track }, { Ui.round() })
-					Ui.new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#6cf08a")), ColorSequenceKeypoint.new(1, Color3.fromHex("#ffd54f")) }), Parent = fill })
-				end
+			local st = data.carStats(def, car.upgrades or ZERO, car.mods)
+			local gap = 8
+			local tw = (fw - 2 * PAD - 2 * gap) / 3
+			for i, q in { { "Power", st.power }, { "Grip", st.grip }, { "Weight", st.weight } } do
+				local tile = Ui.new("Frame", { Name = `Stat{q[1]}`, Position = UDim2.fromOffset(PAD + (i - 1) * (tw + gap), yy), Size = UDim2.fromOffset(tw, statsH), BorderSizePixel = 0, BackgroundColor3 = DARK_PILL, BackgroundTransparency = 0.45, ZIndex = 20, Parent = face }, { Ui.corner(12) })
+				tile:SetAttribute("Flat", true)
+				Ui.text({ Text = `{math.round(q[2])}`, TextSize = 24, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 24), ZIndex = 20, Parent = tile })
+				Ui.text({ Text = q[1], Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Color3.fromHex("#cfe0ff"), Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 16), ZIndex = 20, Parent = tile })
 			end
 		end
 		-- ◀ MY CARS ▶ along the foot: the arrows step through your cars, MY CARS shows them all.
@@ -977,23 +1046,14 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local lw2, lh = rw - 2 * INSET, heroH - 2 * INSET
 		local BTN_H = if small then 50 else 62
 		local bw = if small then 120 else 160
-		local tagW = K.tag(lead, "RACE NOW", BURST[hero.mode][1], if small then 14 else 16)
+		K.tag(lead, "RACE NOW", BURST[hero.mode][1], if small then 14 else 16)
 		local foot = PAD
-		local chipsW = 0
 		if hero.chips then
-			for _, c in K.chips(lead, hero.chips, lw2 - bw - 3 * PAD, false, foot) do
-				chipsW = math.max(chipsW, c.Position.X.Offset + c.Size.X.Offset - PAD)
-			end
+			K.chips(lead, hero.chips, lw2 - bw - 3 * PAD, false, foot)
 		end
 		local titleBottom = foot + (if hero.chips then CHIP_H + 6 else 0)
 		local big = if small then 28 else 36
-		-- The car goes in the free room: above the name (left of RACE, under the tag and the prize)
-		-- when that's tall enough, else beside the name.
-		local topY = PAD + 34
-		local aboveH = lh - titleBottom - (big + 6) - 6 - topY
-		local above = aboveH >= 90
-		local carW = if above then 0 else math.min(lw2 * 0.34, (lh - 26) * 1.5)
-		local room = lw2 - bw - carW - 3 * PAD
+		local room = lw2 - bw - 3 * PAD
 		local vsW = if hero.vs then math.ceil(Ui.textWidth("VS", big * 0.55)) + 8 else 0
 		while big > 18 and Ui.textWidth(hero.title, big) > room - vsW do
 			big -= 1
@@ -1002,15 +1062,23 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			Ui.text({ Text = "VS", TextSize = math.round(big * 0.55), TextColor3 = Color3.fromHex("#ffd84a"), TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + 2, 1, -(titleBottom + big * 0.3)), Size = UDim2.fromOffset(vsW, math.round(big * 0.55) + 6), Stroke = 2.5, Shadow = 2, ZIndex = 20, Parent = lead })
 		end
 		Ui.text({ Name = "Who", Text = hero.title, TextSize = big, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + 2 + vsW, 1, -titleBottom), Size = UDim2.fromOffset(room - vsW + 10, big + 6), Stroke = 3, Shadow = 3, ZIndex = 20, Parent = lead })
-		local whoW = vsW + 2 + math.min(math.ceil(Ui.textWidth(hero.title, big)), room - vsW)
-		local heroArea = if above
-			then { PAD, topY, lw2 - PAD - bw - PAD, lh - titleBottom - (big + 6) - 6 }
-			else { PAD + math.max(whoW, chipsW, tagW) + 12, PAD, lw2 - PAD - bw - 10, lh - PAD }
-		K.burst(lead, { c = BURST[hero.mode] or BURST.quick, w = lw2, h = lh, car = hero.car, place = hero.place, area = heroArea })
+		-- Its film: your car against theirs, away from the line where they race. (Not until the next
+		-- race is known; no car yet, just the place.)
+		local mine = myCar()
+		local film = nil
+		if mine and not hero.loading then
+			local pick = RaceFilms.WEEK[RaceFilm.venueOf(hero.venue)] or RaceFilms.WEEK.main
+			film = { id = "next", center = { if small then 0.52 else 0.5, if small then 0.42 else 0.4 }, venue = hero.venue, mine = mine, rival = hero.rival or { model = pick.car, color = pick.color } }
+		end
+		K.burst(lead, { c = BURST[hero.mode] or BURST.quick, w = lw2, h = lh, place = hero.place or venuePlace("main"), film = film })
 		if not hero.loading then
 			-- The prize and the fuel it takes, top right.
 			if hero.prize ~= nil then
-				Ui.text({ Name = "Prize", Text = `{money(hero.prize)}   ⛽ {data.RACE_FUEL}`, TextSize = if small then 20 else 24, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -PAD - 2, 0, PAD - 2), Size = UDim2.fromOffset(200, 30), Stroke = 3, Shadow = 2, ZIndex = 20, Parent = lead })
+				-- (On a dark pill: the picture behind has signs of its own.)
+				local words, size = `{money(hero.prize)}   ⛽ {data.RACE_FUEL}`, if small then 18 else 22
+				local pill = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(PAD - 2), 0, PAD - 2), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(words, size) * 1.04) + 26, size + 13), BorderSizePixel = 0, BackgroundColor3 = DARK_PILL, BackgroundTransparency = 0.3, ZIndex = 20, Parent = lead }, { Ui.round() })
+				pill:SetAttribute("Flat", true)
+				Ui.text({ Text = words, TextSize = size, Stroke = 2.5, Shadow = 1.5, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = pill })
 			end
 			local function go()
 				if hero.info then
@@ -1038,7 +1106,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local gpIn = Ev.nextStart("race", t) - t
 		local list = f.list
 		local doors = {
-			{ id = "career", title = "Career", chip = if list then `Chapter {f.ci} of {#list}` else "Loading...", place = "podium" },
+			{ id = "career", title = "Career", chip = if list then `Chapter {f.ci} of {#list}` else "Loading...", short = if list then `Chapter {f.ci}` else nil, place = "podium" },
 			{ id = "tracks", title = "Tracks", chip = if gpLive then "Grand Prix LIVE" else `Grand Prix {Ev.clock(gpIn)}`, short = if gpLive then nil else `🏁 {Ev.clock(gpIn)}`, badge = if gpLive or gpIn <= Ev.SOON then "LIVE" else nil, place = "raceway" },
 			{ id = "week", title = "This Week", chip = `⏳ {trial.shortLeft(data.msToNextWeek())}`, badge = if f.dailyDue then "NEW" else nil, place = venuePlace(f.ev.venue) },
 			{ id = "free", title = "Free Play", chip = "Karts and friends", short = "Karts", place = "kart_main" },
@@ -1064,7 +1132,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			if d.badge then
 				K.badge(face, d.badge, d.badge == "NEW")
 			end
-			K.burst(face, { c = BURST[d.id], w = fw, h = fh, place = d.place, down = narrow })
+			K.burst(face, { c = BURST[d.id], w = fw, h = fh, place = d.place, down = narrow, film = { id = d.id, center = if narrow or d.id == "week" then { 0.5, 0.36 } else { 0.66, 0.36 }, shape = if narrow then 1.25 else 1.75, venue = if d.id == "week" then f.ev.venue else nil } })
 		end
 		K.run(page)
 		-- A phone turned on its side (or a window resized) redraws the page for its new size.
@@ -1335,7 +1403,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				local skill = if near and (idx - 1 >= 2 or cur.visit == rivals.RIVAL_VISITS - 1) then near.skill else nil
 				local pi = fairRace.fairNow(ladder, rivals.rivalShift(cur.def, cur.visit), skill)
 				prize = rivals.rivalPrize(pi)
-				label = `🏁 {money(prize :: number)}  ⛽{data.RACE_FUEL}`
+				label = `RACE   {money(prize :: number)}   ⛽ {data.RACE_FUEL}`
 				onGo = function()
 					start("rival", nil, { title = cur.def.name, prize = prize, lines = { "Rival in town", `Round {cur.visit + 1} of {rivals.RIVAL_VISITS}` }, rival = if near then { model = near.id, color = cur.def.color, pi = pi } else nil })
 				end
@@ -1842,12 +1910,18 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local ch = list[sel]
 		local v = venues.venue(ch.venue)
 		local left = Ui.new("Frame", { Position = UDim2.fromOffset(0, 76), Size = UDim2.new(0.38, -6, 1, -76), BackgroundTransparency = 1, Parent = page })
-		local _, banner = tile(left, { Size = UDim2.fromScale(1, 1) }, "#ff8a3d", "#c2410c", true)
-		Ui.text({ Text = `Chapter {sel}   {v.name}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
-		Ui.text({ Text = ch.name, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 39), Size = UDim2.new(1, -28, 0, 72), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
-		Ui.text({ Text = v.icon or "🏁", TextSize = 90, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 110), Parent = banner })
-		Ui.text({ Text = `{if ch.cleared then "✔" else "🏁"} {money(ch.coins)}  💎{ch.bucks}  🏆{ch.trophies}`, Body = true, TextSize = 15, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -40), Size = UDim2.new(1, -28, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, Parent = banner })
-		Ui.text({ Text = `★★★ every race: 💎{ch.starBucks}`, Body = true, TextSize = 15, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -14), Size = UDim2.new(1, -28, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, Parent = banner })
+		local bw, bh = measure(page)
+		api.banner(left, "Banner", math.floor(bw * 0.38 - 6), math.floor(bh - 76 - 5), {
+			venue = ch.venue,
+			colors = { "#ff8a3d", "#c2410c" },
+			tag = `CHAPTER {sel}`,
+			title = ch.name,
+			rows = {
+				{ v.name },
+				{ `{if ch.cleared then "✔ " else ""}{money(ch.coins)}`, `💎 {ch.bucks}`, `🏆 {ch.trophies}` },
+				{ `★★★ every race   💎 {ch.starBucks}` },
+			},
+		})
 
 		local rows = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 76), Size = UDim2.new(0.62, -6, 1, -76), BackgroundTransparency = 1, Parent = page }, {
 			-- (14: the gap Ui.lift gives raised cards. The five rows and their gaps fill the column.)
@@ -1885,7 +1959,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		for i, r in ch.races do
 			local rv = r.rival
 			local nextOne = r.open and r.stars == 0
-			local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -12), BackgroundColor3 = if nextOne then Color3.fromHex("#fff8e1") else Ui.WHITE, BackgroundTransparency = if r.open then 0 else 0.4, Parent = rows }, { Ui.corner(14), Ui.stroke(2, if nextOne then Color3.fromHex("#ffb300") else Ui.EDGE) })
+			local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -12), BackgroundColor3 = if nextOne then Ui.GILT else Ui.WHITE, BackgroundTransparency = if r.open then 0 else 0.4, Parent = rows }, { Ui.corner(14), Ui.stroke(2, if nextOne then Color3.fromHex("#ffb300") else Ui.EDGE) })
 			Ui.text({ Text = if rv.boss then "👑" else tostring(i), TextSize = 22, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(0, 34, 1, 0), TextColor3 = DARK, Parent = row })
 			local pic = Thumb.new("Cars", rv.model, UDim2.new(0, 70, 1, -6), Color3.fromHex(rv.color))
 			pic.Position = UDim2.fromOffset(40, 3)
@@ -1898,7 +1972,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 					start("campaign", { chapter = sel - 1, race = i - 1 }, { title = rv.name, rival = { model = rv.model, color = rv.color, pi = rv.pi }, prize = rv.prize, lines = { ch.name, `Race {i} of {#ch.races}` } })
 				end, if r.stars > 0 then "garage" else "green")
 			else
-				Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(190, btnH), Parent = row }, "🔒", "grey")
+				Ui.text({ Name = "Lock", Text = "🔒", TextSize = 22, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0.5, 0), Size = UDim2.fromOffset(40, 40), Parent = row })
 			end
 		end
 	end
@@ -1964,7 +2038,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local skill = if card.skill and data.SKILLS[card.skill] then data.SKILLS[card.skill].icon else nil
-		for i, text in { flames(def.tier), `PI {card.pi}`, skill or "", if beaten then `✔ ×{card.wins}` else `🏁 {money(card.prize)}` } do
+		for i, text in { flames(def.tier), `PI {card.pi}`, skill or "", if beaten then `✔ ×{card.wins}` else money(card.prize) } do
 			if text ~= "" then
 				local w = math.ceil(Ui.textWidth(text, 13)) + 18
 				local c = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(w, 26), BackgroundColor3 = if i == 4 and beaten then Color3.fromHex("#2e7d32") else DARK, BackgroundTransparency = 0.2, Parent = chips }, { Ui.corner(9) })
@@ -1973,9 +2047,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 
 		-- The prize: their colour on your car.
-		local prize = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -66), Size = UDim2.new(1, 0, 0.38, -72), BackgroundColor3 = if beaten then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = left }, { Ui.corner(16), Ui.stroke(2.5, if beaten then Color3.fromHex("#43a047") else Ui.EDGE) })
+		local prize = Ui.new("Frame", { Name = "Prize", ClipsDescendants = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -66), Size = UDim2.new(1, 0, 0.38, -72), BackgroundColor3 = if beaten then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = left }, { Ui.corner(16), Ui.stroke(2.5, if beaten then Color3.fromHex("#43a047") else Ui.EDGE) })
 		local mine = if car then Thumb.car(car.model, UDim2.new(0.45, 0, 1, -8), { color = def.paint, finish = car.finish, stripe = car.stripe }, nil, car.mods) else Thumb.new("Cars", card.model, UDim2.new(0.45, 0, 1, -8), base)
-		mine.Position = UDim2.fromOffset(6, 4)
+		mine.Position = UDim2.fromOffset(14, 4)
 		CarStand.put(mine, prize, { aspect = bw * 0.45 / math.max(20, pageH * 0.38 - 80) })
 		Ui.text({ Text = if beaten then "✔" else "🔒", TextSize = 18, Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(24, 24), Parent = prize })
 		Ui.text({ Text = paintName, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.5, 0, 0.5, -30), Size = UDim2.new(0.5, -10, 0, 28), Parent = prize })
@@ -2003,7 +2077,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				end
 			end
 			local rowF = Ui.new("Frame", { Name = `Tier{tier}`, LayoutOrder = tier, Size = UDim2.new(1, 0, 0.2, -5), BackgroundTransparency = 1, Parent = right })
-			local head = Ui.new("Frame", { Size = UDim2.new(0, 92, 1, 0), BackgroundColor3 = if won == #inTier then Color3.fromHex("#fff3c4") else Color3.fromHex("#eef3f8"), Parent = rowF }, { Ui.corner(12), Ui.stroke(2, Ui.EDGE) })
+			local head = Ui.new("Frame", { Size = UDim2.new(0, 92, 1, 0), BackgroundColor3 = if won == #inTier then Ui.GILT else Color3.fromHex("#eef3f8"), Parent = rowF }, { Ui.corner(12), Ui.stroke(2, Ui.EDGE) })
 			Ui.text({ Text = flames(tier), TextSize = 12, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 16), Parent = head })
 			Ui.text({ Text = paintRivals.TIERS[tier + 1], TextSize = 17, TextColor3 = Ui.INK, Position = UDim2.new(0, 0, 0.5, -10), Size = UDim2.new(1, 0, 0, 20), Parent = head })
 			Ui.text({ Text = if won == #inTier then "👑" else `{won}/{#inTier}`, Body = true, TextSize = 13, TextColor3 = Ui.MUTED, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, 0, 0, 16), Parent = head })
@@ -2014,7 +2088,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				local c = byId[r.id]
 				local isSel = r.id == sel
 				local done = (c.wins or 0) > 0
-				local b = Ui.new("TextButton", { Name = r.id, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.new(0.25, -5, 1, 0), BackgroundColor3 = Color3.fromHex(r.paint):Lerp(Ui.WHITE, 0.55), Parent = tiles }, {
+				local b = Ui.new("TextButton", { Name = r.id, Text = "", AutoButtonColor = false, ClipsDescendants = true, LayoutOrder = i, Size = UDim2.new(0.25, -5, 1, 0), BackgroundColor3 = Color3.fromHex(r.paint):Lerp(Ui.WHITE, 0.55), Parent = tiles }, {
 					Ui.corner(12),
 					Ui.stroke(if isSel then 3.5 else 2, if isSel then Color3.fromHex("#1e88e5") elseif r.id == nextUp then Color3.fromHex("#ffb300") else Ui.LINE),
 				})
@@ -2026,7 +2100,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 					local tick = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#43a047"), Parent = b }, { Ui.round(), Ui.stroke(1.5, Ui.WHITE) })
 					Ui.text({ Text = "✔", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = tick })
 				end
-				Ui.text({ Text = `PI {r.pi}`, TextSize = 14, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 16), Parent = b })
+				Ui.text({ Text = `PI {c.pi or r.pi}`, TextSize = 14, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 16), Parent = b })
 				b.Activated:Connect(function()
 					lastRow = r.id
 					show("rivals")
@@ -2083,6 +2157,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local pc = Ui.new("Frame", { Name = "PageChip", LayoutOrder = 1, Size = UDim2.fromOffset(w, 26), BackgroundColor3 = Color3.fromHex("#0a1e46"), BackgroundTransparency = 0.65, Parent = headExtras }, { Ui.round(), Ui.stroke(2, Ui.LINE, 0.45) })
 			Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 13, Position = UDim2.fromOffset(0, 1), Size = UDim2.fromScale(1, 1), Shadow = 1, ShadowTransparency = 0.6, ShadowColor = Ui.BLACK, Parent = pc })
 		end
+		RaceFilm.park()
 		content:ClearAllChildren()
 		-- The car bar along the foot: not on the front page (its own Your car panel), the Ready card,
 		-- My Cars or Tracks, nor on a page with its own (the Daily Run's loaner).
@@ -2188,6 +2263,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 	end)
 	overlay.Destroying:Connect(function()
 		conn:Disconnect()
+		RaceFilm.drop()
 	end)
 	return overlay
 end

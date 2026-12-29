@@ -114,9 +114,12 @@ const mapList = existsSync(join(MAP_DIR, 'list.json')) ? JSON.parse(readFileSync
 // Gloss car paint's clear coat and flake pictures (tools/paintflake/build.mjs).
 const FLAKE_DIR = join(ROOT, 'build/paintflake')
 const flakeList = existsSync(join(FLAKE_DIR, 'list.json')) ? JSON.parse(readFileSync(join(FLAKE_DIR, 'list.json'), 'utf8')) : []
+// The game's own building surfaces (tools/surfaces/build.mjs).
+const SURFACE_DIR = join(ROOT, 'build/surfaces')
+const surfaceList = existsSync(join(SURFACE_DIR, 'list.json')) ? JSON.parse(readFileSync(join(SURFACE_DIR, 'list.json'), 'utf8')) : []
 // Textures and pictures share assets.json with the packs, as "texture:<name>", "splash:<name>",
 // "sky:<name>", "callcard:<name>", "icons:<name>", "auratex:<name>", "avatarface:<name>", "trophy:<name>", "worldmap:<name>"
-// and "paintflake:<name>".
+// "paintflake:<name>" and "surface:<name>".
 const packs = [
   ...JSON.parse(readFileSync(join(GLB_DIR, 'packs.json'), 'utf8')).map((p) => ({ ...p, path: join(GLB_DIR, p.file) })),
   ...texList.map((t) => ({ name: `texture:${t.name}`, path: join(TEX_DIR, t.file), image: true })),
@@ -128,6 +131,7 @@ const packs = [
   ...faceList.map((t) => ({ name: `avatarface:${t.name}`, path: join(FACE_DIR, t.file), image: true })),
   ...trophyList.map((t) => ({ name: `trophy:${t.name}`, path: join(TROPHY_DIR, t.file), image: true })),
   ...mapList.map((t) => ({ name: `worldmap:${t.name}`, path: join(MAP_DIR, t.file), image: true })),
+  ...surfaceList.map((t) => ({ name: `surface:${t.name}`, path: join(SURFACE_DIR, t.file), image: true })),
   ...flakeList.map((t) => ({ name: `paintflake:${t.name}`, path: join(FLAKE_DIR, t.file), image: true })),
 ]
 // The game's music and sounds (tools/audio/build.mjs), as "audio:<file>:<hash>". Roblox caps
@@ -143,7 +147,8 @@ const sounds = audioList
 const assets = existsSync(ASSETS) ? JSON.parse(readFileSync(ASSETS, 'utf8')) : {}
 const save = () => writeFileSync(ASSETS, JSON.stringify(Object.fromEntries(Object.entries(assets).sort()), null, 1) + '\n')
 const todo = packs.filter((p) => !assets[p.name])
-const soundTodo = sounds.filter((p) => !assets[p.name])
+// (SKIP_AUDIO: a pull request's early upload leaves the sounds, of which Roblox takes only so many a month.)
+const soundTodo = process.env.SKIP_AUDIO === 'true' ? [] : sounds.filter((p) => !assets[p.name])
 console.log(`${packs.length} packs, ${todo.length} to upload; ${sounds.length} sound files, ${soundTodo.length} to upload`)
 let creator = null
 const whoUploads = async () => (creator ??= creatorFromEnv() ?? (await creatorOf(universe)))
@@ -193,7 +198,14 @@ if (soundTodo.length) {
   try {
     const creator = await whoUploads()
     for (const p of soundTodo) {
-      assets[p.name] = await upload(key, creator, p.name, p.path, false, true)
+      try {
+        assets[p.name] = await upload(key, creator, p.name, p.path, false, true)
+      } catch (err) {
+        // One file Roblox won't take doesn't hold back the ones after it.
+        if (!/InvalidArgument/.test(err.message)) throw err
+        console.log(`::warning title=Sound refused::${err.message}`)
+        continue
+      }
       done++
       save()
       console.log(`${p.name} -> ${assets[p.name]}`)

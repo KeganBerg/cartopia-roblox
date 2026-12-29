@@ -202,7 +202,7 @@ function StarCircle.radio(ctx: any, kind: string, remote: RemoteEvent?, done: ((
 
 	-- The dial's band: ticks every megahertz, numbers every four, the red needle.
 	local TX, TY, TW = 36, 182, RW - 72
-	local band = Ui.new("TextButton", { Name = "Band", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(TX - 10, TY - 6), Size = UDim2.fromOffset(TW + 20, 58), BackgroundColor3 = Color3.fromHex("#f3e2b8"), Parent = face }, { Ui.corner(12), Ui.stroke(2.5, INK) }) :: TextButton
+	local band = Ui.new("TextButton", { Name = "Band", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(TX - 10, TY - 6), Size = UDim2.fromOffset(TW + 20, 58), BackgroundColor3 = Ui.WHITE, Parent = face }, { Ui.corner(12), Ui.stroke(2.5, INK) }) :: TextButton
 	local span = Star.FM_HI - Star.FM_LO
 	local function xOf(f: number): number
 		return 10 + (f - Star.FM_LO) / span * TW

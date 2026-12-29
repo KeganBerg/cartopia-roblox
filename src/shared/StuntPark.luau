@@ -24,6 +24,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local PropDetail = shared("PropDetail")
+local FlatPaint = shared("FlatPaint")
 
 -- The pad: its middle (x, z), half its width, and its top (1 stud over the meadow, -0.9).
 StuntPark.CX = -380
@@ -213,6 +214,8 @@ local function signText(p: BasePart, text: string, color: Color3, canvas: Vector
 	stroke.Thickness = 3
 	stroke.Color = Color3.fromHex("#10204a")
 	stroke.Parent = label
+	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = p
 end
@@ -378,17 +381,18 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 	end
 end
 
--- Glowing arrows on the pad pointing the way into a feature: count of them from `from`, spacing
+-- Arrows painted on the pad pointing the way into a feature: count of them from `from`, spacing
 -- apart along dir. Drive-through, and not ground (CanQuery off), so they never bump the car.
 local function arrows(m: Instance, from: Vector3, dir: Vector3, count: number, spacing: number, color: Color3)
 	local side = Vector3.new(-dir.Z, 0, dir.X)
 	local a = math.rad(40)
 	for k = 0, count - 1 do
-		local tip = from + dir * (k * spacing) + Vector3.new(0, 0.4, 0)
+		local tip = from + dir * (k * spacing) + Vector3.new(0, 0.15, 0)
 		for _, s in { -1, 1 } do
 			local bar = (-dir * math.cos(a) + side * (s * math.sin(a))).Unit
 			local c = tip + bar * 4.5
-			part(m, "Arrow", Vector3.new(1.6, 0.8, 9.5), CFrame.lookAt(c, c + bar), color, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false })
+			local p = part(m, "Arrow", Vector3.new(1.6, 0.3, 9.5), CFrame.lookAt(c, c + bar), color, { CanCollide = false, CanQuery = false })
+			FlatPaint.mark(p, 0.3)
 		end
 	end
 end
@@ -414,6 +418,8 @@ local function paint(m: Instance, name: string, x0: number, z0: number, x1: numb
 	local p = part(m, name, Vector3.new(w, 0.3, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), color, opts)
 	p.CanCollide = false
 	p.CanQuery = false
+	-- (Flush up close, the tyre marks still under the lines.)
+	FlatPaint.mark(p, h, h / 5)
 end
 
 function StuntPark.build(parent: Instance, season: string?): Model
@@ -504,32 +510,15 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	local west = Vector3.new(-1, 0, 0)
 	local kick = ramp(m, "Kicker", Vector3.new(-300, T, 240), west, 36, 8, 30, YELLOW, ORANGE, StuntPark.KICK)
 	kick.CastShadow = true
-	for i, x in { -362, -377, -392 } do
-		local at = Vector3.new(x, T + 3.6, 240)
-		part(m, "Bus", Vector3.new(11, 7.2, 28), CFrame.new(at), if i == 2 then YELLOW else LIME, { CastShadow = true })
-		-- Windows down both sides and a white roof.
-		for _, s in { -1, 1 } do
-			part(m, "BusWindows", Vector3.new(0.4, 2.4, 22), CFrame.new(at + Vector3.new(s * 5.7, 1.2, 0)), GLASS)
-		end
-		part(m, "BusRoof", Vector3.new(11.6, 0.6, 28.6), CFrame.new(at + Vector3.new(0, 3.9, 0)), if winter then SNOW else WHITE)
-		for _, s in { -1, 1 } do
-			for _, w in { -9, 9 } do
-				part(m, "BusWheel", Vector3.new(1.2, 4, 4), CFrame.new(at + Vector3.new(s * 5.8, -1.6, w)), TYRE, { Shape = Enum.PartType.Cylinder })
-				part(m, "BusHub", Vector3.new(0.3, 1.8, 1.8), CFrame.new(at + Vector3.new(s * 6.5, -1.6, w)), WHITE, { Shape = Enum.PartType.Cylinder })
-			end
-			-- A stripe under the windows, and the posts between them.
-			part(m, "BusStripe", Vector3.new(0.3, 0.7, 27), CFrame.new(at + Vector3.new(s * 5.6, -0.4, 0)), if i == 2 then RED else BLUE_DARK)
-			for _, w in { -5.5, 0, 5.5 } do
-				part(m, "BusPillar", Vector3.new(0.3, 2.6, 0.7), CFrame.new(at + Vector3.new(s * 5.9, 1.2, w)), if i == 2 then YELLOW else LIME)
-			end
-		end
-		-- Its front and back: a windscreen, a bumper, and the lamps (white before, red behind).
+	-- (Two end to end in each of four rows: the city's own bus, tools/servicecars, over the box it's
+	-- solid with.)
+	local RealCar = shared("RealCar") :: any
+	for i, x in { -360, -371, -382, -393 } do
+		local colour = if i % 2 == 0 then YELLOW else LIME
 		for _, e in { -1, 1 } do
-			part(m, "BusScreen", Vector3.new(9.4, if e < 0 then 3 else 2.2, 0.4), CFrame.new(at + Vector3.new(0, 1.1, e * 14)), GLASS)
-			part(m, "BusBumper", Vector3.new(11.2, 0.9, 0.9), CFrame.new(at + Vector3.new(0, -2.7, e * 14.2)), TYRE)
-			for _, s in { -1, 1 } do
-				part(m, "BusLamp", Vector3.new(1.5, 1, 0.4), CFrame.new(at + Vector3.new(s * 4.2, -1.4, e * 14)), if e < 0 then Color3.fromHex("#fff1c4") else RED, { Material = Enum.Material.Neon })
-			end
+			local at = Vector3.new(x, T, 240 + e * 9.1)
+			local box = part(m, "Bus", Vector3.new(6.8, 7.8, 17.8), CFrame.new(at + Vector3.new(0, 4.1, 0)), colour, { CastShadow = true })
+			RealCar.stand(m, { model = "svc:bus", color = colour, stripe = if i % 2 == 0 then RED else BLUE_DARK, cf = CFrame.new(at) * CFrame.Angles(0, if e > 0 then 0 else math.pi, 0), scale = 0.8, name = "Bus" }, {}, { box })
 		end
 	end
 	landing(m, Vector3.new(-410, T, 240), west, 36, 8, 30, 6, YELLOW, ORANGE)
@@ -561,6 +550,9 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromHex("#fff4cc")
 	label.Text = "MEGA RAMP"
+	local SignText = require(script.Parent:WaitForChild("SignText")) :: any
+	SignText.sides(label)
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = sign
 	sign.Parent = beam
 	for k = 0, 2 do
@@ -661,12 +653,17 @@ function StuntPark.build(parent: Instance, season: string?): Model
 		for k = 0, n - 1 do
 			if not (dash and k % 2 == 1) then
 				local a, b = from + (to - from) * k / n, from + (to - from) * (k + 1) / n
+				if not dash then
+					-- (A little longer, so the pieces meet along the ring's outer edge too.)
+					local more = math.atan((r + w / 2) / r * math.tan((b - a) / 2)) - (b - a) / 2
+					a, b = a - more, b + more
+				end
 				paint(m, name, D.x + math.cos(a) * r, D.z + math.sin(a) * r, D.x + math.cos(b) * r, D.z + math.sin(b) * r, w, h, color)
 			end
 		end
 	end
 	arc("RingLine", D.outer - 5, 0, 2 * math.pi, 48, 1.4, 0.3, LINE, true)
-	arc("RingLine", D.inner + 5, 0, 2 * math.pi, 28, 1.2, 0.3, YELLOW)
+	arc("RingLine", D.inner + 5, 0, 2 * math.pi, 48, 1.2, 0.3, YELLOW)
 	for i, t in { { 34, 0.2, 2.1 }, { 41, 1.6, 3.9 }, { 48, 3.3, 5.2 }, { 38, 4.4, 6.3 }, { 56, 5.4, 7.2 }, { 53, 2.2, 3.3 } } do
 		for _, s in { -1.7, 1.7 } do
 			arc("TyreMark", t[1] + s, t[2], t[3], 12, 0.9, 0.1 + i * 0.012, MARK)

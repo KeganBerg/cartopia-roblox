@@ -34,7 +34,7 @@ Arcade.GAMES = {
 	{ id = "chase", name = "Getaway Chase", art = "🚓💨🚗", tip = "Near misses, nitro, lose the cop", colors = { "#3949ab", "#c62828" }, module = "Chase", icon = "🚓" },
 	{ id = "park", name = "Parking Pro", art = "🅿️🚙", tip = "Steer into the spot", colors = { "#00897b", "#1e5fbf" }, module = "Park", icon = "🅿️" },
 	{ id = "pit", name = "Pit Stop", art = "🔧🏎️", tip = "Brake, remember, go", colors = { "#c62828", "#37474f" }, module = "Pit", icon = "🔧" },
-	{ id = "wash", name = "Car Wash", art = "🧽🫧", tip = "Wash the whole line", colors = { "#29b6f6", "#3949ab" }, module = "Wash", icon = "🧽" },
+	{ id = "wash", name = "Car Wash", art = "🧽💧", tip = "Wash the whole line", colors = { "#29b6f6", "#3949ab" }, module = "Wash", icon = "🧽" },
 	{ id = "delivery", name = "Delivery Dash", art = "🍕🚗", tip = "Hot pizza, dodge traffic", colors = { "#fb8c00", "#c62828" }, module = "Delivery", icon = "🍕" },
 	{ id = "stunt", name = "Stunt Ramp", art = "🔥🚙", tip = "Flip, roll, hit the target", colors = { "#6a1b9a", "#ef6c00" }, module = "Stunt", icon = "🔥" },
 } :: { GameInfo }
@@ -219,7 +219,9 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	local boardGame = "chase"
 	local overlay, sheet, body = Ui.panel(ctx.gui, "🕹️ Arcade", { wide = true, onClose = ctx.close })
 	overlay.Name = "Arcade"
-	local _ = sheet
+	-- The sheet's own height limit: the games' page shrinks it to its cards (Ui.fitPanel).
+	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint")
+	local most = if limit then limit.MaxSize.Y else 720
 	local content: Instance? = nil
 	local draw: () -> ()
 
@@ -275,7 +277,8 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	end
 
 	-- The car row (arc-cars): the top 12 by PI, when there's more than one.
-	local function carRow(parent: Instance, y: number): number
+	-- right: how much of the row's right end the pills beside it take.
+	local function carRow(parent: Instance, y: number, right: number): number
 		local s = store.useGame.getState()
 		local cars = table.clone(s.cars or {})
 		if #cars < 2 then
@@ -289,7 +292,7 @@ function Arcade.open(ctx: any, arg: any?): Instance
 		local row = Ui.new("ScrollingFrame", {
 			Name = "Cars",
 			Position = UDim2.fromOffset(0, y),
-			Size = UDim2.new(1, 0, 0, size + 10),
+			Size = UDim2.new(1, -right, 0, size + 4),
 			CanvasSize = UDim2.fromOffset(math.min(12, #cars) * (size + 10), 0),
 			ScrollingDirection = Enum.ScrollingDirection.X,
 			ScrollBarThickness = 0,
@@ -316,7 +319,7 @@ function Arcade.open(ctx: any, arg: any?): Instance
 				draw()
 			end)
 		end
-		return y + size + 14
+		return y + size + 4
 	end
 
 	-- A game tile (arc-tile): its colours, art, name, tip, best and play button.
@@ -375,24 +378,30 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	end
 
 	local function gamesView(parent: Instance)
-		local y = carRow(parent, 0)
-		-- The weekly boards and any prizes waiting (arc-top-row).
-		local top = Ui.new("Frame", { Name = "TopRow", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, px(36)), BackgroundTransparency = 1, Parent = parent }, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		-- The weekly boards and any prizes waiting (arc-top-row), at the end of the cars' row and
+		-- level with the cars' middle. (A pill's face stands 3 above its shadow.)
+		local top = Ui.new("Frame", { Name = "TopRow", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), BackgroundTransparency = 1, Parent = parent }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
+		local right = 0
+		local function pill(...: any)
+			right += ((pillButton :: any)(top, ...).Parent :: Frame).Size.X.Offset + 8
+		end
 		if #prizes > 0 then
-			pillButton(top, `🎁 {#prizes} × Gold crate`, Color3.fromHex("#43a047"), Ui.WHITE, px(16), { Name = "Claim", LayoutOrder = 1 }, function()
+			pill(`🎁 {#prizes} × Gold crate`, Color3.fromHex("#43a047"), Ui.WHITE, px(16), { Name = "Claim", LayoutOrder = 1 }, function()
 				for _, p in prizes do
 					Arcade.call("claim", p.week, p.game)
 				end
 				ctx.open("crates")
 			end)
 		end
-		pillButton(top, "🏆 Weekly", GOLD, Color3.fromHex("#3e2723"), px(16), { Name = "Weekly", LayoutOrder = 2 }, function()
+		pill("🏆 Weekly", GOLD, Color3.fromHex("#3e2723"), px(16), { Name = "Weekly", LayoutOrder = 2 }, function()
 			view = "boards"
 			draw()
 		end)
-		y += px(46)
+		local y = math.max(px(36), carRow(parent, 0, right + 4))
+		top.Size = UDim2.fromOffset(right, y + 3)
+		y += 10
 		local W = bodyWidth()
 		local cols = if narrow then 2 else 3
 		local gap = 10
@@ -513,9 +522,9 @@ function Arcade.open(ctx: any, arg: any?): Instance
 				Name = `Row{i}`,
 				Position = UDim2.fromOffset(0, y),
 				Size = UDim2.new(1, 0, 0, rh),
-				BackgroundColor3 = if mine then Color3.fromHex("#fff3e0") else Ui.WHITE,
+				BackgroundColor3 = if mine then Ui.PICK else Ui.WHITE,
 				Parent = parent,
-			}, { Ui.corner(12), Ui.stroke(2, if mine then Color3.fromHex("#ff9800") else Color3.fromHex("#e0e0e0")) })
+			}, { Ui.corner(12), Ui.stroke(2, if mine then Ui.BLUE else Color3.fromHex("#e0e0e0")) })
 			local rank = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, px(8), 0.5, 0), Size = UDim2.fromOffset(px(30), px(30)), BackgroundColor3 = if r.place == 1 then GOLD elseif r.place == 2 then Color3.fromHex("#e0e0e0") elseif r.place == 3 then Color3.fromHex("#ffab91") else Color3.fromHex("#eceff1"), Parent = row }, { Ui.round() })
 			Ui.text({ Text = tostring(r.place), TextSize = px(15), TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = rank })
 			Ui.text({ Text = (r.town or "Town") .. (if mine then " (you)" else ""), Body = true, Weight = "heavy", TextSize = px(15), TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(px(48), 0), Size = UDim2.new(1, -px(48) - px(110), 1, 0), Parent = row })
@@ -535,6 +544,7 @@ function Arcade.open(ctx: any, arg: any?): Instance
 		content = scroll
 		local h = if view == "lots" then lotsView(scroll) elseif view == "boards" then boardsView(scroll) else gamesView(scroll)
 		scroll.CanvasSize = UDim2.fromOffset(0, h + 10)
+		Ui.fitPanel(sheet, if view == "games" then h + 10 else most, most)
 	end
 
 	refreshState()
@@ -702,7 +712,7 @@ function Arcade.result(ctx: any, gui: ScreenGui, hudGui: ScreenGui, id: string, 
 		for _, t in { `🪙 +{Ui.commas(res.coins or 0)}`, `⭐ +{res.xpGain or 0} XP` } do
 			local w = Ui.textWidth(t, 18) + 28
 			payWidth += w + (if payWidth > 0 then 10 else 0)
-			local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 28), BackgroundColor3 = Color3.fromHex("#fff3c4"), ZIndex = 3, Parent = pay }, { Ui.round() })
+			local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 28), BackgroundColor3 = Ui.GILT, ZIndex = 3, Parent = pay }, { Ui.round() })
 			Ui.text({ Text = t, TextSize = 18, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = chip })
 		end
 		y += 36

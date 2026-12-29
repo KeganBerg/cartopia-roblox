@@ -93,6 +93,13 @@ return function(test)
 			assert(mine and mine.regions[name], `{name} is in Canary Deep's sprite`)
 		end
 		assert(mine.regions["cart-roll-loop"].loop, "the cart's wheels loop")
+		-- The softer remakes go by the names of the sounds they replace.
+		local soft = Assets.sprites.soft
+		for _, name in { "click", "menu-open", "menu-close", "coin", "buy", "error", "reward", "level-up", "roll-reveal-legendary" } do
+			local r = soft and soft.regions[name]
+			assert(r and r.length > 0.05 and r.length < 6, `{name} has a softer remake`)
+			assert(Assets.sprites.sfx.regions[name] or f.regions[name], `{name} replaces an older sound`)
+		end
 		-- The old effects keep their sprite (and its uploaded id), untouched.
 		assert(Assets.sprites.sfx.regions.coin and Assets.sprites.sfx.id ~= 0, "the old sprite stays")
 	end)

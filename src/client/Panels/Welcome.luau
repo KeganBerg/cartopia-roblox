@@ -59,7 +59,15 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	local s = store.useGame.getState()
 	local t = now()
 	local r = store.readyRewards(s, t)
-	local restored = if s.restoring and t >= s.restoring.endsAt then data.carDef(s.restoring.model) else nil
+	-- The cars Rusty finished (he has two bays).
+	local done: { any } = {}
+	for _, bay in { s.restoring or false, s.restoring2 or false } :: { any } do
+		local def = bay and t >= bay.endsAt and data.carDef(bay.model)
+		if def then
+			table.insert(done, def)
+		end
+	end
+	local restored = #done > 0
 	local some = r.collected + r.cleared + r.filled > 0
 	-- Closing hands over to the daily bonus if it hasn't been claimed yet.
 	-- Not while the plot picker is up (Popups/Claim): the spin's dark tyre shop over the picker's
@@ -80,7 +88,7 @@ function Welcome.open(ctx: any, away: any?): Instance?
 
 	-- One bold line per thing that finished, with a big picture: no grey second lines (Kegan,
 	-- 2026-12-09: simple, bold, minimal, like other Roblox games).
-	local rows: { { thumb: string?, icon: string?, name: string, price: string? } } = {}
+	local rows: { { thumb: string?, car: any?, icon: string?, name: string, price: string? } } = {}
 	-- The welcome-back boost, said in full (as a "×2 10" pill nobody could tell what the 10 was).
 	local boosted = (s.boosts and s.boosts.welcome) or 0
 	if boosted > 0 then
@@ -96,8 +104,8 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	if r.filled > 0 then
 		table.insert(rows, { icon = "⛽", name = `{r.filled} car{if r.filled > 1 then "s" else ""} refuelled` })
 	end
-	if restored then
-		table.insert(rows, { icon = "🔧", name = `{restored.name} restored!` })
+	for _, def in done do
+		table.insert(rows, { car = def, name = `{def.name} restored!` })
 	end
 	if s.fuel >= store.fuelCap(s) then
 		table.insert(rows, { icon = "⛽", name = "Fuel tank full!" })
@@ -208,6 +216,11 @@ function Welcome.open(ctx: any, away: any?): Instance?
 		shadow.BackgroundColor3 = Ui.EDGE
 		if row.thumb then
 			local v = Thumb.new("Buildings", row.thumb, UDim2.fromOffset(72, ROW - 6))
+			v.Position = UDim2.fromOffset(4, 1)
+			v.Parent = card
+		elseif row.car then
+			-- The car itself.
+			local v = Thumb.car(row.car.id, UDim2.fromOffset(72, ROW - 6), { color = (row.car.colors or { "#1a1a1a" })[1] }, nil, nil, nil, nil, nil, nil, Thumb.centre)
 			v.Position = UDim2.fromOffset(4, 1)
 			v.Parent = card
 		else

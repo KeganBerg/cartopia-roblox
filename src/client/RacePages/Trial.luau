@@ -29,7 +29,7 @@ local function place(n: number): string
 	return MEDAL[n] or `#{n}`
 end
 local function money(n: number): string
-	return if n >= 1000 then `${n / 1000}k` else `${n}`
+	return if n >= 1000 then `🪙 {n / 1000}k` else `🪙 {n}`
 end
 local function weekOf(week: string): string
 	local m, d = string.match(week, "%d+-(%d+)-(%d+)")
@@ -56,18 +56,15 @@ local function draw(page: Frame, ctx: any, api: any, info: any)
 	local b = info.board
 
 	-- Left: the stage (venue, podium, prizes).
-	local _, stage = api.tile(page, { Name = "Stage", Size = UDim2.new(0.5, -6, 1, -60) }, v.sky or "#8ec9ff", "#14213d", true)
-	stage.ClipsDescendants = true
-	local ground = Ui.new("Frame", { BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.38), BackgroundColor3 = Ui.WHITE, Parent = stage }, { Ui.corner(18) })
-	Ui.gradient("#7d8691", "#4d5560").Parent = ground
-	Ui.text({ Text = v.icon or "🏁", TextSize = 70, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(100, 80), TextTransparency = 0.5, Parent = stage })
+	local pageW, pageH = api.measure(page)
+	local stage = api.banner(page, "Stage", math.floor(pageW / 2 - 6), math.floor(pageH - 66), { venue = info.venue, colors = { v.sky or "#8ec9ff", "#14213d" } })
 	local function chip(text: string, props: { [string]: any })
 		local w = math.ceil(Ui.textWidth(text, 14)) + 22
-		local f = Ui.new("Frame", { Size = UDim2.fromOffset(w, 28), BackgroundColor3 = Color3.fromHex("#14213d"), BackgroundTransparency = 0.2, ZIndex = 3, Parent = stage }, { Ui.corner(10) })
+		local f = Ui.new("Frame", { Size = UDim2.fromOffset(w, 28), BackgroundColor3 = Color3.fromHex("#14213d"), BackgroundTransparency = 0.2, ZIndex = 21, Parent = stage }, { Ui.corner(10) })
 		for k, val in props do
 			(f :: any)[k] = val
 		end
-		Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = f })
+		Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 22, Parent = f })
 	end
 	chip(`{v.icon} {v.name}`, { Position = UDim2.fromOffset(10, 10) })
 	chip(`⏳ {trial.shortLeft(info.leftMs)}`, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10) })
@@ -75,31 +72,31 @@ local function draw(page: Frame, ctx: any, api: any, info: any)
 	for i, at in { 2, 1, 3 } do
 		local r = b.top[at]
 		local x = (i - 0.5) / 3
-		local step = Ui.new("Frame", { Name = `Step{at}`, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(x, 0, 1, -44), Size = UDim2.new(0.28, 0, PODIUM_H[at], 0), BackgroundColor3 = if at == 1 then Color3.fromHex("#ffd54f") elseif at == 2 then Color3.fromHex("#cfd8dc") else Color3.fromHex("#ffab91"), ZIndex = 2, Parent = stage }, {
+		local step = Ui.new("Frame", { Name = `Step{at}`, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(x, 0, 1, -44), Size = UDim2.new(0.28, 0, PODIUM_H[at], 0), BackgroundColor3 = if at == 1 then Color3.fromHex("#ffd54f") elseif at == 2 then Color3.fromHex("#cfd8dc") else Color3.fromHex("#ffab91"), ZIndex = 20, Parent = stage }, {
 			Ui.corner(8),
 			Ui.stroke(2.5, Ui.LINE),
 		})
-		Ui.text({ Text = MEDAL[at], TextSize = 22, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 26), ZIndex = 2, Parent = step })
+		Ui.text({ Text = MEDAL[at], TextSize = 22, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 26), ZIndex = 21, Parent = step })
 		if r then
 			local pic = rowCar(r.look, UDim2.new(1.3, 0, 0, 70))
 			if pic then
 				pic.AnchorPoint = Vector2.new(0.5, 1)
 				pic.Position = UDim2.new(0.5, 0, 0, 4)
-				pic.ZIndex = 3
+				pic.ZIndex = 21
 				CarStand.put(pic, step, { aspect = 1.8, foot = true })
 			end
-			Ui.text({ Text = string.format("%.3f", r.t), TextSize = 14, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = step })
+			Ui.text({ Text = string.format("%.3f", r.t), TextSize = 14, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 16), ZIndex = 21, Parent = step })
 		end
 	end
 	-- The week's prizes: 1st, 2nd, 3rd and top ten.
-	local prizes = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -20, 0, 30), BackgroundTransparency = 1, ZIndex = 3, Parent = stage }, {
+	local prizes = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -20, 0, 30), BackgroundTransparency = 1, ZIndex = 21, Parent = stage }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i = 1, 4 do
 		local p = trial.TRIAL_PRIZES[i]
 		local text = `{if i <= 3 then MEDAL[i] else "🔟"} 💎{p.bucks}`
-		local f = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(math.ceil(Ui.textWidth(text, 14)) + 18, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = prizes }, { Ui.corner(10), Ui.stroke(2, Ui.LINE) })
-		Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = f })
+		local f = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(math.ceil(Ui.textWidth(text, 14)) + 18, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 21, Parent = prizes }, { Ui.corner(10), Ui.stroke(2, Ui.LINE) })
+		Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 22, Parent = f })
 	end
 
 	-- The Run button, under the stage: your best to chase, or par.
@@ -113,7 +110,7 @@ local function draw(page: Frame, ctx: any, api: any, info: any)
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = side })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 6), Parent = side })
 	for i, p in info.prizes do
-		local row = Ui.new("Frame", { Name = "Claim", LayoutOrder = i, Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = side }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
+		local row = Ui.new("Frame", { Name = "Claim", LayoutOrder = i, Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Ui.WHITE, Parent = side }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
 		Ui.text({ Text = place(p.place), TextSize = 24, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 40, 1, 0), Parent = row })
 		Ui.text({ Text = weekOf(p.week), TextSize = 16, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(52, 6), Size = UDim2.fromOffset(110, 20), Parent = row })
 		Ui.text({ Text = string.format("%.3fs", p.t), Body = true, TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(52, 26), Size = UDim2.fromOffset(110, 18), Parent = row })
@@ -152,7 +149,11 @@ local function draw(page: Frame, ctx: any, api: any, info: any)
 		boardRow(100 + i, r, mine)
 	end
 	if #b.top == 0 then
-		Ui.text({ Text = "🏁 No times yet this week. Be 1st!", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.MUTED, LayoutOrder = 100, Size = UDim2.new(1, 0, 0, 60), Parent = side })
+		-- The empty board says so in the middle of its own card, not in one corner of a blank page.
+		local empty = Ui.new("Frame", { Name = "Empty", LayoutOrder = 100, Size = UDim2.new(1, 0, 0, math.max(120, pageH - 12 - #info.prizes * 58)), BackgroundColor3 = Ui.WHITE, Parent = side }, { Ui.corner(16), Ui.stroke(2, Ui.EDGE) })
+		Ui.text({ Text = "🏁", TextSize = 54, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(80, 66), Parent = empty })
+		Ui.text({ Text = "No times yet this week", TextSize = 22, TextColor3 = Ui.INK, Position = UDim2.new(0, 10, 0.5, 6), Size = UDim2.new(1, -20, 0, 28), Parent = empty })
+		Ui.text({ Text = "Be the first!", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.MUTED, Position = UDim2.new(0, 10, 0.5, 36), Size = UDim2.new(1, -20, 0, 22), Parent = empty })
 	end
 	if b.me and not shownMe then
 		local s = require(Game.store).useGame.getState()

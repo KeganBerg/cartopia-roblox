@@ -321,7 +321,7 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 	-- Top left the city's power meter while it's filling, and otherwise the newspaper.
 	local p = state.power
 	local power = if p and p.target > 0 and not LineZero.opened(now) then p else nil
-	local news = paper(42, 30, 330, 250, if power then -2 else -3, if power then "#f6f3ea" else "#efe6cf")
+	local news = paper(42, 30, 330, 250, if power then -2 else -3, if power then "#ffffff" else "#efe6cf")
 	if power then
 		local k = math.clamp(power.n / power.target, 0, 1)
 		words(news, "CITY POWER", 14, 10, 302, 44, 38, OSWALD, INK)
@@ -369,7 +369,7 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 	end)
 
 	-- Station 13, top middle: the photo it all leads to, and when it opens.
-	local top = paper(402, 22, 316, 288, 0, "#f6f3ea")
+	local top = paper(402, 22, 316, 288, 0, "#ffffff")
 	local tp = box(top, 14, 14, 288, 176, "#2c3036")
 	archPicture(tp, 288, 176)
 	words(top, "STATION 13", 10, 192, 296, 40, 34, MARKER, INK)
@@ -406,7 +406,7 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 		local turn = ({ -2.5, 1.5, -1.5, 2.5 })[k]
 		local open = k <= view.live
 		local solved = view.solved[k] == true
-		local card = paper(x, y, PW, PH, turn, "#f6f3ea")
+		local card = paper(x, y, PW, PH, turn, "#ffffff")
 		local pw, ph = PW - 28, 196
 		local frame = box(card, 14, 14, pw, ph, "#2c3036")
 		if open then
@@ -488,7 +488,7 @@ export type MapState = {
 -- Returns a function that flickers the 13th dot: call it with the time.
 function Art.map(parent: Instance, state: MapState): (t: number) -> ()
 	local W, H = Art.MAP.w, Art.MAP.h
-	local card = box(parent, 0, 0, W, H, "#fbfaf4")
+	local card = box(parent, 0, 0, W, H, "#ffffff")
 	box(card, 0, 0, W, 92, "#16294a")
 	-- (The line's badge.)
 	disc(card, 58, 46, 60, "#ffffff")

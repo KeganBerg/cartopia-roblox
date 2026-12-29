@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
+local Glide = require(script.Parent.Glide)
 
 local Fly = {}
 
@@ -27,6 +28,7 @@ function Fly.from(ctx: any, source: GuiObject, amounts: { [string]: any })
 	if not ok then
 		return
 	end
+	local size = (layer :: any).AbsoluteSize :: Vector2
 	local delay = 0
 	for _, res in ORDER do
 		local n = amounts[res]
@@ -49,32 +51,13 @@ function Fly.from(ctx: any, source: GuiObject, amounts: { [string]: any })
 				bit = Ui.text({ Name = "Fly", Text = FACE[res], TextSize = 20, TextColor3 = Color3.fromHex("#ffd54f"), Size = UDim2.fromOffset(22, 22) })
 			end
 			bit.AnchorPoint = Vector2.new(0.5, 0.5)
-			bit.Position = UDim2.fromOffset(from.X, from.Y)
 			bit.ZIndex = 60
 			bit.Parent = layer
-			-- Pop out in a little fountain, hang a beat, then whoosh to the counter.
+			-- Out in a little fountain, then away to the counter (client/Glide).
 			local a = math.pi * (1.15 + 0.7 * math.random())
 			local spread = 30 + math.random() * 34
-			local pop = UDim2.fromOffset(from.X + math.cos(a) * spread, from.Y + math.sin(a) * spread * 0.9)
-			local start = delay + (i - 1) * 0.045
-			task.delay(start, function()
-				if not bit.Parent then
-					return
-				end
-				TweenService:Create(bit, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = pop }):Play()
-				task.wait(0.4)
-				if not bit.Parent then
-					return
-				end
-				local whoosh = TweenService:Create(bit, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(to.X, to.Y) })
-				whoosh:Play()
-				whoosh.Completed:Wait()
-				bit.Visible = false
-			end)
-			-- Gone once it has landed (or in any case, should a tween never finish).
-			task.delay(start + 1.5, function()
-				bit:Destroy()
-			end)
+			local pop = from + Vector2.new(math.cos(a) * spread, math.sin(a) * spread * 0.9)
+			Glide.fly(bit, size, from, pop, to, delay + (i - 1) * 0.045)
 		end
 		delay += 0.12
 	end

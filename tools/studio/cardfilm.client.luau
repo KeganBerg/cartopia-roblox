@@ -1,0 +1,106 @@
+--!nocheck
+-- The prize films' Studio check, on the player's screen (built by cardfilmbuild.py). Set on the player:
+--   CfShow  "id"        : puts that secret's card up with its film ("" takes it down as CLAIM would)
+--   CfHold  seconds     : holds the film at that moment (nil lets it run)
+--   CfLook  "id lamps=0.3 moon=2 brightness=1.5" : changes a film's light for the next CfShow
+--   CfGo    "id id ..." : plays each film once through and prints how evenly its frames come
+if not game:GetService("RunService"):IsStudio() then
+	return
+end
+local RunService = game:GetService("RunService")
+local player = game:GetService("Players").LocalPlayer
+local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
+local CardFilm = require(Client.CardFilm)
+local CardFilms = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").CardFilms)
+
+local up = {}
+local function down()
+	for _, d in up do
+		d:Destroy()
+	end
+	table.clear(up)
+end
+local function show(id)
+	down()
+	local root = player.PlayerGui:FindFirstChild("Root", true)
+	local conn = root.ChildAdded:Connect(function(d)
+		table.insert(up, d)
+	end)
+	require(Client.Popups.SecretPrize).show({ gui = root, open = function() end, toast = function() end }, id, false, 12, function() end)
+	conn:Disconnect()
+end
+local function folder()
+	return workspace:FindFirstChild("PrizeFilm")
+end
+
+player:GetAttributeChangedSignal("CfHold"):Connect(function()
+	CardFilm.hold = player:GetAttribute("CfHold")
+end)
+player:GetAttributeChangedSignal("CfLook"):Connect(function()
+	local text = player:GetAttribute("CfLook") or ""
+	local f = CardFilms.get(string.match(text, "^%S+") or "")
+	for k, v in string.gmatch(text, "(%a+)=([%d%.%-]+)") do
+		if f then
+			f.look[k] = tonumber(v)
+		end
+	end
+end)
+player:GetAttributeChangedSignal("CfShow"):Connect(function()
+	local id = player:GetAttribute("CfShow")
+	if id and id ~= "" then
+		show(id)
+	else
+		down()
+	end
+end)
+-- (Studio holds a window that isn't in front to about 15 frames a second, and slows down by itself
+-- after a while: so each film's numbers come with whether it was in front, and with the plain
+-- game's just before and just after.)
+local front = true
+local Input = game:GetService("UserInputService")
+Input.WindowFocused:Connect(function()
+	front = true
+end)
+Input.WindowFocusReleased:Connect(function()
+	front = false
+end)
+local function plain(): number
+	local n, sum = 0, 0
+	while sum < 2 do
+		sum += RunService.RenderStepped:Wait()
+		n += 1
+	end
+	return n / sum
+end
+player:GetAttributeChangedSignal("CfGo"):Connect(function()
+	for id in string.gmatch(player:GetAttribute("CfGo") or "", "%S+") do
+		local before = plain()
+		local inFront = front
+		local t0, worst = os.clock(), 0
+		show(id)
+		while not folder() and os.clock() - t0 < 30 do
+			worst = math.max(worst, RunService.RenderStepped:Wait())
+		end
+		local built = os.clock() - t0
+		task.wait(1.5)
+		local parts = 0
+		for _, d in folder() and folder():GetDescendants() or {} do
+			parts += if d:IsA("BasePart") then 1 else 0
+		end
+		local dts, sum, late = {}, 0, 0
+		while sum < 12 do
+			local dt = RunService.RenderStepped:Wait()
+			table.insert(dts, dt)
+			sum += dt
+			inFront = inFront and front
+			late += if dt > 0.0205 then 1 else 0
+		end
+		table.sort(dts)
+		down()
+		task.wait(1)
+		local after = plain()
+		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  no film %.1f before, %.1f after  %s", id, built, worst * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts, before, after, if inFront then "in front" else "NOT IN FRONT"))
+	end
+	print("CARDFILM done")
+end)
+print("CARDFILM ready")

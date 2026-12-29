@@ -38,6 +38,8 @@ local function sharedModule(name: string): any
 		else (require :: any)(`../shared/{name}`)) :: any
 end
 
+local RacePasses = (if env.game then require(env.script.Parent.RacePasses) else (require :: any)("./RacePasses")) :: any
+
 export type Cfg = { event: string, boards: string, attr: string, store: string, label: string }
 export type Car = { x: number, z: number, driving: boolean }
 type Run = { id: string, goAt: number, next: number, x: number?, z: number?, sx: number, sz: number, lastAt: number, lastSeen: number?, seen: number?, claim: number?, legs: Legs? }
@@ -129,7 +131,7 @@ local function build(Races: any, cfg: Cfg): any
 				continue
 			end
 			local px, pz = run.x or car.x, run.z or car.z
-			if (car.x - px) ^ 2 + (car.z - pz) ^ 2 > Races.JUMP * Races.JUMP then
+			if RacePasses.warped(run, car.x, car.z, now, Races.JUMP) then
 				self.runs[uid] = nil
 				send(uid, { op = "cancel", why = "warp" })
 				continue
@@ -168,7 +170,14 @@ local function build(Races: any, cfg: Cfg): any
 				send(uid, { op = "cp", i = run.next })
 				run.next += 1
 			end
+			-- (And the ones the player's own device reported.)
+			while run.next < RacePasses.reached(run, cps) do
+				run.lastAt = now
+				send(uid, { op = "cp", i = run.next })
+				run.next += 1
+			end
 			run.x, run.z, run.lastSeen = car.x, car.z, now
+			finished = RacePasses.finish(run, cps, car.x, car.z, now, finished)
 			if finished then
 				self.runs[uid] = nil
 				if finished < Races.length(race) / Server.FASTEST then
@@ -178,12 +187,21 @@ local function build(Races: any, cfg: Cfg): any
 				end
 				continue
 			end
-			if now - run.lastAt > Races.LOST then
+			if now - run.lastAt > Races.LOST and not RacePasses.pending(run, cps, now) then
 				self.runs[uid] = nil
 				send(uid, { op = "cancel", why = "lost" })
 			end
 		end
 		return out, done
+	end
+
+	-- A checkpoint the player's device says it drove through (server/RacePasses).
+	function Server.pass(self: any, uid: number, i: any, at: any, now: number)
+		local run = self.runs[uid]
+		local race = run and Races.get(run.id)
+		if race and not race.points and not (run.legs and run.legs.at) then
+			RacePasses.report(run, Races.checkpoints(race), race.radius, i, at, now)
+		end
 	end
 
 	-- A scored run's points, as its player's screen counted them.
@@ -424,8 +442,12 @@ local function build(Races: any, cfg: Cfg): any
 		end
 
 		local last: { [number]: number } = {}
-		event.OnServerEvent:Connect(function(player: Player, op: any, id: any)
+		event.OnServerEvent:Connect(function(player: Player, op: any, id: any, at: any)
 			local uid = player.UserId
+			if op == "pass" then
+				self:pass(uid, id, at, workspace:GetServerTimeNow())
+				return
+			end
 			if op == "score" then
 				self:score(uid, id)
 				return

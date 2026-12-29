@@ -91,7 +91,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		gui.Name = "HubTitle"
 		-- Size, height and distance come from HeadTitles.stack below.
 		gui.LightInfluence = 0
-		local label = Instance.new("TextLabel")
+		local label = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(1, 1)
 		label.Font = Enum.Font.LuckiestGuy
@@ -169,7 +169,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				gui.MaxDistance = 220
 				gui.LightInfluence = 0
 				gui.Enabled = false
-				local label = Instance.new("TextLabel")
+				local label = Instance.new("TextLabel") -- signtext: floats (no board to sit in)
 				label.BackgroundTransparency = 1
 				label.Text = "" -- filled in when a car parks here (never Roblox's "Label")
 				label.Size = UDim2.fromScale(1, 1)
@@ -530,8 +530,12 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		end
 	end
 	if trial then
-		trial.OnServerEvent:Connect(function(player: Player, op: any)
-			if op == "quit" then
+		trial.OnServerEvent:Connect(function(player: Player, op: any, i: any, at: any)
+			if op == "pass" then
+				for _, v in venues do
+					v.race:pass(player.UserId, i, at, now()) -- (server/RacePasses; nothing if they're not in it)
+				end
+			elseif op == "quit" then
 				for _, v in venues do
 					if v.race:running(player.UserId) then
 						sendRace(player, v.race:quit(player.UserId))

@@ -77,7 +77,7 @@ local function button(parent: Instance, name: string, text: string, size: number
 	local fill = Ui.new("Frame", { Name = "Heat", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.fromHex("#ff6a3a"), ZIndex = 20, Parent = b }, { Ui.corner(math.floor(size * 0.26)) })
 	local label = Ui.text({ Name = "Word", Text = text, TextSize = if #text <= 3 then math.floor(size * 0.36) else math.floor(size * 0.27), Position = UDim2.fromOffset(0, if key then -8 else 0), Size = UDim2.fromScale(1, 1), ZIndex = 21, Parent = b })
 	if key then
-		Ui.text({ Name = "Key", Text = key, Body = true, TextSize = 14, TextColor3 = Color3.fromHex("#ffe2a8"), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -7), Size = UDim2.new(1, 0, 0, 16), ZIndex = 21, Parent = b })
+		Ui.text({ Name = "Key", Text = key, Body = true, TextSize = 14, TextColor3 = Color3.fromHex("#ffffff"), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -7), Size = UDim2.new(1, 0, 0, 16), ZIndex = 21, Parent = b })
 	end
 	return { b = b, fill = fill, label = label, size = size, scale = Ui.new("UIScale", { Parent = b }) }
 end

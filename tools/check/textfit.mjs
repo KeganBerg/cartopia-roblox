@@ -259,14 +259,15 @@ export function describe(f) {
 // Every menu, tab and pop-up the check opens with --menus (MENU_LIST names for
 // tools/emulate/clicks.luau: name, name:page, name@Tab).
 export const MENUS = [
-  'advent', 'arcade', 'bank', 'bank@Gem Shop', 'bank@Boosts', 'bank@Luck', 'bank@Gems', 'bank@Cars',
-  'cars', 'cars@For Sale', 'cars@Rivals', 'cars@Collection', 'cars@Call Cards', 'cars@Crates', 'cars@Flair',
+  'rewards', 'advent', 'arcade', 'bank', 'bank@Gem Shop', 'bank@Boosts', 'bank@Luck', 'bank@Gems', 'bank@Cars',
+  'cars', 'cars:shop', 'cars:rivals', 'cars:book', 'cars:cards', 'cars:crates', 'cars:flair',
   'codes', 'crates', 'events', 'events@This Month', 'events@My Trophies', 'flat',
   'friends', 'friends@Crew', 'friends@Meet', 'friends@Top Towns', 'friends@Leaderboards',
   'garage', 'goals', 'goals@Daily', 'goals@Weekly', 'inventory', 'keys', 'login', 'race', 'race:hub', 'race:daily', 'rescue',
   'roll', 'roll@Skins', 'roll@Auras', 'season', 'shop', 'showroom', 'trade', 'welcome',
   'menu', 'menu@Settings', 'menu@Account', 'menu@Help', 'store', 'deals', 'upgrade:pizza', 'mycars',
   'invites', 'gifts', 'carpacks', 'homes', 'homes@VISIT', 'daily', 'business',
+  'goals:quests',
 ]
 
 // A screen with no words showing: something hid the whole menu (on 2026-12-26 the HUD waited for a
@@ -278,7 +279,7 @@ export function blank(nodes, name = '') {
 }
 
 // Pop-up cards checked with --menus, by their tools/emulate/<name>.luau preview scripts.
-export const POPUPS = ['bought', 'cataprize', 'levelup', 'recapcards', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'desertnuggets', 'snowglobes', 'desertquests', 'sandglass', 'pastcards', 'labcards', 'fathomcards', 'serpentcards', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'linezerocards', 'prisoncards', 'prisonstashes', 'ridephoto', 'workshophud', 'social', 'settings', 'huntcards', 'welcomeback', 'taxihud', 'chasehud', 'fishhud', 'valecards', 'stormhud', 'derbyhud']
+export const POPUPS = ['portraits', 'bought', 'cataprize', 'levelup', 'recapcards', 'racecards', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'desertnuggets', 'snowglobes', 'desertquests', 'sandglass', 'pastcards', 'labcards', 'fathomcards', 'serpentcards', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'linezerocards', 'prisoncards', 'prisonstashes', 'ridephoto', 'workshophud', 'social', 'settings', 'huntcards', 'welcomeback', 'taxihud', 'chasehud', 'fishhud', 'valecards', 'stormhud', 'derbyhud']
 
 // --menus: builds the pictures itself (three emulator runs side by side: a laptop at 1280x800, a
 // 1440x740 window (a Mac's) and a phone on its side at 844x390; needs build/place.rbxl from rojo and lune on PATH), then checks them.
@@ -290,7 +291,7 @@ async function runMenus() {
   if (!existsSync(join(root, 'build/meshes.json'))) writeFileSync(join(root, 'build/meshes.json'), '{}')
   const run = (tag, env) => new Promise((done) => {
     // (Any PHONE at all, even empty, means a phone to the emulator: the laptop run has none.)
-    const e = { ...process.env, ...env, SHOT_TAG: tag, SHOTS_ONLY: 'm-', MENU_SHOTS: '1', MENU_LIST: MENUS.join(',') }
+    const e = { ...process.env, ...env, SHOT_TAG: tag, SHOTS_ONLY: 'm-', MENU_SHOTS: '1', MENU_LIST: MENUS.join(','), WALK: '1', DESK_DRIVE: '1', QUESTS: 'museum=4,cove=2,temple=1,cows=1' }
     if (!env.PHONE) delete e.PHONE
     const p = spawn('lune', ['run', 'tools/emulate/clicks.luau', 'build/place.rbxl'], { cwd: root, env: e })
     let log = ''

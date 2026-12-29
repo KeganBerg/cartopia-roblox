@@ -12,11 +12,9 @@
 --
 -- Nothing at all while the valley's closed (Valley.OPEN).
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Valley = require(Shared:WaitForChild("LostValley")) :: any
@@ -36,13 +34,10 @@ local HIDDEN = CFrame.new(0, -10000, 0)
 
 LostValleyClient.TINT = Color3.new(1, 0.985, 0.94)
 LostValleyClient.SATURATION = 0.07
-local EASE = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 local lookOn = false
 local kept: { [Enum.Material]: Color3 } = {}
 local keptWater: { any }? = nil
-local grade: ColorCorrectionEffect? = nil
-local tween: Tween? = nil
 
 local function setLook(on: boolean)
 	if on == lookOn then
@@ -71,25 +66,7 @@ local function setLook(on: boolean)
 		end
 		keptWater = nil
 	end
-	local g = grade
-	if not g then
-		local made = Instance.new("ColorCorrectionEffect")
-		made.Name = "LostValleyWarmth"
-		made.TintColor = Color3.new(1, 1, 1)
-		made.Saturation = 0
-		made.Parent = Lighting
-		grade = made
-		g = made
-	end
-	if tween then
-		tween:Cancel()
-	end
-	local t = TweenService:Create(g :: ColorCorrectionEffect, EASE, {
-		TintColor = if on then LostValleyClient.TINT else Color3.new(1, 1, 1),
-		Saturation = if on then LostValleyClient.SATURATION else 0,
-	})
-	tween = t
-	t:Play()
+	DayNight.setPlace("lostvalley", if on then { tint = LostValleyClient.TINT, saturation = LostValleyClient.SATURATION } else nil)
 	DayNight.tropic = on
 	player:SetAttribute("InLostValley", if on then true else nil)
 end

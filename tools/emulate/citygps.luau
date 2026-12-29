@@ -176,6 +176,42 @@ end
 root.Visible = true -- (the loading screen holds it)
 emu.require(Client.GuidePill).update()
 dump("mini")
+-- Driving on, the minimap's line is moved, not made again (it stuttered: Studio, 2026-12-28).
+do
+	local function bars()
+		local seen, n, shown = 0, 0, 0
+		for _, f in hud.gui:GetDescendants() do
+			if f.Name == "RouteLine" and f:IsA("Frame") then
+				seen += if f:GetAttribute("Seen") then 1 else 0
+				f:SetAttribute("Seen", true)
+				n += 1
+				shown += if f.Visible then 1 else 0
+			end
+		end
+		return seen, n, shown
+	end
+	local home = hrp.CFrame
+	local _, n, shown = bars()
+	local line = Gps.way()
+	local far = math.max(2, math.floor(#line * 0.6))
+	for k = 1, far do
+		hrp.CFrame = CFrame.new(line[k][1], home.Position.Y, line[k][3]) * home.Rotation
+		for _ = 1, 3 do
+			Gps._step(1 / 30)
+		end
+		CM.redraw()
+	end
+	local seen, n2, shown2 = bars()
+	local new = n2 - seen
+	print(`the way has {#line} points; line frames {n} ({shown} showing), {n2} ({shown2} showing) after driving to point {far}, {new} of them new`)
+	assert(Gps.way() ~= line or new == 0, "the line was made again")
+	if process.env.PART == "1" then
+		dump("part")
+	end
+	hrp.CFrame = home
+	Gps.set(id)
+	CM.redraw()
+end
 CM.toggle()
 CM.update()
 CM.redraw()

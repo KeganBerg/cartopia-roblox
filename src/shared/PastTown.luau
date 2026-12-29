@@ -27,7 +27,7 @@ local Town = {}
 
 type Piece = { [string]: any }
 type Out = { Piece }
-export type Spot = { x: number, y: number, z: number, yaw: number, make: () -> Out, close: number?, wide: boolean?, kind: string }
+export type Spot = { x: number, y: number, z: number, yaw: number, make: () -> Out, close: number?, wide: boolean?, kind: string, surf: boolean? }
 
 local HALF_PI = math.pi / 2
 local box = Props.box
@@ -282,7 +282,7 @@ end
 local spots: { Spot }? = nil
 
 local function spot(list: { Spot }, kind: string, a: number, b: number, yaw: number, close: number?, make: () -> Out, y: number?): Spot
-	local s: Spot = { x = Past.X + a, y = Past.Y + SINK + (y or 0), z = Past.Z + b, yaw = yaw, make = make, close = close, kind = kind }
+	local s: Spot = { x = Past.X + a, y = Past.Y + SINK + (y or 0), z = Past.Z + b, yaw = yaw, make = make, close = close, kind = kind, surf = true }
 	table.insert(list, s)
 	return s
 end

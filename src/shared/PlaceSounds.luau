@@ -248,6 +248,14 @@ PlaceSounds.BEDS = {
 			{ id = 9043828544, rms = -18.5, name = "Maui Beach (APM)" },
 		},
 	},
+	-- By a Symphony Hall's doors (client/LandmarkLife): a string quartet rehearsing inside.
+	symphonyMusic = {
+		target = -34,
+		music = true,
+		clips = {
+			{ id = 1843536527, rms = -35, name = "Emperor Quartet, Poco Adagio Cantabile (APM, Haydn)" },
+		},
+	},
 } :: { [string]: Bed }
 
 PlaceSounds.CALLS = {

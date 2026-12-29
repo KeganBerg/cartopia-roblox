@@ -14,6 +14,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
+local BubbleRow = require(script.Parent.BubbleRow)
 local Ui = require(script.Parent.Ui)
 local TapPop = require(script.Parent.TapPop)
 local Placement = require(script.Parent.Placement)
@@ -27,9 +28,7 @@ type Badge = {
 	gui: BillboardGui,
 	shadow: Frame,
 	face: Frame,
-	tail: Frame,
-	label: TextLabel,
-	look: string,
+	row: BubbleRow.Row,
 }
 local badges: { [string]: Badge } = {}
 
@@ -67,13 +66,6 @@ function RescueBadge.look(s: any, t: number): (string, string)
 	return "find", "🔍 Find cars"
 end
 
--- Each look's fill and its text colour (badge-ready, badge-rescue).
-local LOOKS = {
-	ready = { top = "#fff8e1", bottom = "#ffecb3", text = "#5d4037" },
-	working = { top = "#fff3e0", bottom = "#fff3e0", text = "#5d4037" },
-	find = { top = "#fff3e0", bottom = "#fff3e0", text = "#5d4037" },
-}
-
 local function make(uid: string, model: Model, parent: Instance): Badge
 	local gui = Ui.new("BillboardGui", {
 		Name = "Rescue",
@@ -90,46 +82,35 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	local shadow, face = Ui.shadowed({ Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(110, H), Parent = gui }, {
 		radius = 16,
 		stroke = 2.5,
-		drop = 3,
+		-- (The lip under it is the outline's own navy and tucks under it: a paler one drew a
+		-- thin light line along the bottom and across the pointer.)
+		drop = 2,
+		baseColor = Ui.LINE,
 		dark = 0.3,
 		color = Ui.WHITE,
 		class = "TextButton",
 	})
-	local grad = Ui.gradient("#fff3e0", "#fff3e0")
-	grad.Parent = face
 	-- The tail: a turned square, half hidden behind the badge, as the job bubbles'.
-	local tail = Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Color3.fromHex("#fff3e0"), BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
+	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
 		Ui.corner(2),
 		Ui.stroke(2.5),
 	})
-	local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, TextColor3 = Color3.fromHex("#5d4037"), Size = UDim2.fromScale(1, 1), Parent = face })
+	local row = BubbleRow.new(face, { h = H, size = 14 })
 	-- What the tutorial's pulse looks for (client/Popups/Tutorial).
 	face:SetAttribute("Tut", "rescue")
 	;(face :: TextButton).Activated:Connect(function()
 		Remote.act("tapBuilding", uid)
 	end)
 	TapPop.wrap(gui, { face :: any })
-	return { gui = gui, shadow = shadow, face = face, tail = tail, label = label, look = "" }
+	return { gui = gui, shadow = shadow, face = face, row = row }
 end
 
-local function setLook(b: Badge, look: string, text: string)
-	Ui.setText(b.label, text)
+local function setText(b: Badge, text: string)
 	-- The pill hugs its text.
-	local w = math.max(56, math.ceil(Ui.textWidth(text, 14)) + 22)
+	local w = b.row.set(text)
 	if b.shadow.Size.X.Offset ~= w then
 		b.shadow.Size = UDim2.fromOffset(w, H)
 	end
-	if b.look == look then
-		return
-	end
-	b.look = look
-	local c = LOOKS[look]
-	local g = b.face:FindFirstChildOfClass("UIGradient")
-	if g then
-		g.Color = Ui.seq(c.top, c.bottom)
-	end
-	b.tail.BackgroundColor3 = Color3.fromHex(c.bottom)
-	b.label.TextColor3 = Color3.fromHex(c.text)
 end
 
 local function modelsByUid(): { [string]: Model }
@@ -156,7 +137,7 @@ local function update(holder: Instance)
 	local seen: { [string]: boolean } = {}
 	-- Edit mode clears the town of badges, as on the web.
 	local shown = not Placement.active()
-	local look, text = RescueBadge.look(s, now())
+	local _, text = RescueBadge.look(s, now())
 	for _, b in s.buildings do
 		if b.def ~= "rescue" then
 			continue
@@ -174,7 +155,7 @@ local function update(holder: Instance)
 		if badge.gui.Enabled ~= shown then
 			badge.gui.Enabled = shown
 		end
-		setLook(badge, look, text)
+		setText(badge, text)
 	end
 	for uid, badge in badges do
 		if not seen[uid] then

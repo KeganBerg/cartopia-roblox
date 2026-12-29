@@ -66,8 +66,8 @@ local function showCard(k: number, signal: number)
 		local place = Ui.text({ Name = "Place", Text = "", TextSize = 16, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 35), Size = UDim2.new(1, -68, 0, 21), ZIndex = 21, Parent = face })
 		local bars = {}
 		for i = 1, BARS do
-			local h = 8 + i * 4
-			table.insert(bars, Ui.new("Frame", { Name = `Bar{i}`, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(1, -14 - (BARS - i + 1) * 15, 0, 34), Size = UDim2.fromOffset(11, h), BackgroundColor3 = COLD, BorderSizePixel = 0, ZIndex = 21, Parent = face }, { Ui.corner(4) }))
+			local h = 6 + i * 4
+			table.insert(bars, Ui.new("Frame", { Name = `Bar{i}`, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(1, -14 - (BARS - i + 1) * 15, 0, 31), Size = UDim2.fromOffset(11, h), BackgroundColor3 = COLD, BorderSizePixel = 0, ZIndex = 21, Parent = face }, { Ui.corner(4) }))
 		end
 		c = { holder = shadow, count = count, place = place, bars = bars }
 		card = c

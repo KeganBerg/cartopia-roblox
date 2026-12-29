@@ -340,7 +340,7 @@ function Tuner.draw(page: Frame, ctx: any, api: any)
 	local prizeRow = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -8), Size = UDim2.new(1, 0, 0, prizeH - 6), BackgroundTransparency = 1, Parent = vs }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	chip(prizeRow, `🏆 {api.money(prize)}`, 1, 24, if beaten then Color3.fromHex("#fff3c4") else Color3.fromHex("#ffd84a"))
+	chip(prizeRow, api.money(prize), 1, 24, if beaten then Color3.fromHex("#e3ecf7") else Color3.fromHex("#ffd84a"))
 	if pat then
 		chip(prizeRow, `{if beaten then "✔" else "🎨"} {pat.name}`, 2, 15, Ui.WHITE, { Body = true, Weight = "heavy" })
 	end
@@ -357,7 +357,7 @@ function Tuner.extras(ctx: any, which: any, _started: any, again: (string, any) 
 			if not pat then
 				return y
 			end
-			local row = Ui.new("Frame", { Name = "PatternPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(340, 64), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = card }, {
+			local row = Ui.new("Frame", { Name = "PatternPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(340, 64), BackgroundColor3 = Ui.WHITE, Parent = card }, {
 				Ui.corner(12),
 				Ui.stroke(2, Color3.fromHex("#ffb300")),
 			})
@@ -384,7 +384,7 @@ function Tuner.extras(ctx: any, which: any, _started: any, again: (string, any) 
 				end
 			end
 			local beaten = res.won or (res.wins or 0) > 0
-			table.insert(list, { text = if beaten then `↻ Rematch   {`${Ui.commas(tuner.tunerPrize(t, false))}`}` else "↻ Retry", kind = "garage", go = again("tuner", which) })
+			table.insert(list, { text = if beaten then `↻ Rematch   {`🪙 {Ui.commas(tuner.tunerPrize(t, false))}`}` else "↻ Retry", kind = "garage", go = again("tuner", which) })
 			table.insert(list, { text = "Back" })
 			return list
 		end,

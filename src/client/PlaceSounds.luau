@@ -33,10 +33,11 @@ local Mixer = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Mixer")
 
 local PlaceSounds = {}
 
-type Place = { name: string, at: (Vector3) -> number, bed: string?, music: string?, calls: { string } }
+type Place = { name: string, at: (Vector3) -> number, bed: string?, music: string?, open: boolean?, calls: { string } }
 local places: { [string]: Place } = {}
 local shares: { [string]: number } = {} -- each registered place's share of you, last frame
 local cover = 0
+local hushed = 0 -- how far the game's own music gives way (an open place leaves the outdoors be)
 local level = 0
 local tuneLevel = 0
 local rng = Random.new()
@@ -70,6 +71,9 @@ local PRESETS = {
 	station13 = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },
 	station13Train = { bed = "trainRide", calls = {} },
 	station13Depot = { bed = "catacombs", music = "depotGuitar", calls = {} },
+	-- Outside a Symphony Hall (client/LandmarkLife): its quartet in place of the game's music; the
+	-- town's own birds and streets go on round it (open).
+	symphony = { music = "symphonyMusic", calls = {}, open = true },
 	-- The Lost Valley round it (client/LostValley): birds by day, and the river.
 	valley = { calls = {} },
 	valleyBirds = { bed = "valleyBirds", calls = {} },
@@ -107,6 +111,7 @@ function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, 
 		at = at,
 		bed = bed or (preset and preset.bed),
 		music = preset and preset.music,
+		open = preset and preset.open,
 		calls = calls or (preset and preset.calls) or {},
 	}
 end
@@ -431,7 +436,7 @@ function PlaceSounds.start()
 		-- The places under the world, how far they shut the outdoors out, and their own music
 		-- (in the Music group, so the Music switch rules it; the game's music gives way to it,
 		-- Mixer.under).
-		local under = 0
+		local under, hush = 0, 0
 		for name, place in places do
 			local share = 0
 			if p then
@@ -439,10 +444,14 @@ function PlaceSounds.start()
 				share = if ok and type(s) == "number" then math.clamp(s, 0, 1) else 0
 			end
 			shares[name] = share
-			under = math.max(under, share)
+			hush = math.max(hush, share)
+			if not place.open then
+				under = math.max(under, share)
+			end
 		end
 		cover += (under - cover) * (1 - math.exp(-dt / 0.6))
-		Mixer.setUnder(cover)
+		hushed += (hush - hushed) * (1 - math.exp(-dt / 0.6))
+		Mixer.setUnder(hushed)
 		local wantTune: { [string]: number } = {}
 		for name, place in places do
 			if place.music then

@@ -16,7 +16,7 @@ local RidePhoto = require(script.Parent.Parent.RidePhoto) :: any
 local MineCards = {}
 
 local INK = Color3.fromHex("#4a2f1b")
-local PAPER, LINE = Color3.fromHex("#fbf1d6"), Color3.fromHex("#c9a86a")
+local PAPER, LINE = Ui.WHITE, Color3.fromHex("#a9bfdd")
 local GOOD, BAD = Color3.fromHex("#3f9b4f"), Color3.fromHex("#c43f3a")
 local saved: any = nil
 local up: (() -> ())? = nil -- shuts the card that's up
@@ -133,7 +133,7 @@ function MineCards.bookCard(ctx: any, pages: { [string]: boolean }, userId: numb
 		local got = pages[g] == true
 		local S = Mine.SIGNS[Mine.SIGN_OF[g]]
 		local x, y = 24 + ((i - 1) % 2) * 340, 58 + math.floor((i - 1) / 2) * 196
-		local p = Ui.new("Frame", { Name = `Page{i}`, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(332, 186), BackgroundColor3 = if got then PAPER else Color3.fromHex("#dfcfa8"), Parent = face }, { Ui.corner(14), Ui.stroke(2.5, LINE) })
+		local p = Ui.new("Frame", { Name = `Page{i}`, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(332, 186), BackgroundColor3 = if got then PAPER else Color3.fromHex("#d3deec"), Parent = face }, { Ui.corner(14), Ui.stroke(2.5, LINE) })
 		if got then
 			Ui.text({ Name = "Name", Text = S.name, TextSize = 22, TextColor3 = INK, Stroke = 0, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 26), Parent = p })
 			MineCards.sign(p, Mine.SIGN_OF[g], true, UDim2.fromOffset(40, 40), 116, 72)
@@ -157,9 +157,9 @@ function MineCards.gem(parent: Instance, x: number, y: number, size: number, col
 	end
 	return g
 end
--- A page's little sheet: cream once it's found.
+-- A page's little sheet: white once it's found.
 function MineCards.leaf(parent: Instance, x: number, y: number, h: number, got: boolean): Frame
-	local f = Ui.new("Frame", { Name = "Leaf", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(h * 0.78, h), BackgroundColor3 = if got then Color3.fromHex("#fbf1d6") else Color3.fromHex("#3a3230"), Parent = parent }, { Ui.corner(4), Ui.stroke(2, Color3.fromHex("#1d1512")) })
+	local f = Ui.new("Frame", { Name = "Leaf", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(h * 0.78, h), BackgroundColor3 = if got then Ui.WHITE else Color3.fromHex("#3a3230"), Parent = parent }, { Ui.corner(4), Ui.stroke(2, Color3.fromHex("#1d1512")) })
 	for k = 0, 2 do
 		Ui.new("Frame", { Name = "Line", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.28 + k * 0.22), Size = UDim2.new(0.64, 0, 0, 2), BackgroundColor3 = if got then Color3.fromHex("#8a6a48") else Color3.fromHex("#5a4f49"), BorderSizePixel = 0, Parent = f })
 	end
@@ -182,7 +182,7 @@ function MineCards.mapCard(ctx: any, s: any, ride: (string) -> (), book: () -> (
 	for i, id in rooms do
 		local R = Mine.ROOMS[id]
 		local open = Mine.can(s, id)
-		local row = Ui.new("Frame", { Name = id, Position = UDim2.fromOffset(24, 58 + (i - 1) * ROW), Size = UDim2.new(1, -48, 0, ROW - 8), BackgroundColor3 = if open then PAPER else Color3.fromHex("#d8c8a2"), Parent = face }, { Ui.corner(12), Ui.stroke(2.5, if id == nextOne and open then Color3.fromHex("#e8902c") else LINE) })
+		local row = Ui.new("Frame", { Name = id, Position = UDim2.fromOffset(24, 58 + (i - 1) * ROW), Size = UDim2.new(1, -48, 0, ROW - 8), BackgroundColor3 = if open then PAPER else Color3.fromHex("#cbd7e6"), Parent = face }, { Ui.corner(12), Ui.stroke(2.5, if id == nextOne and open then Color3.fromHex("#e8902c") else LINE) })
 		Ui.emojiIcon({ Name = "Icon", Text = if open then R.icon else "🔒", TextSize = 26, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 42, 1, 0), Parent = row })
 		Ui.text({ Name = "Name", Text = R.name, TextSize = 24, TextColor3 = if open then INK else Color3.fromHex("#8d7747"), Stroke = 0, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(0, 230, 1, 0), Parent = row })
 		if HUE[id] then

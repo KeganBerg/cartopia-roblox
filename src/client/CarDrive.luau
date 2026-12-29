@@ -9,8 +9,9 @@
 --   - a chase camera sits behind the car and swings round after it smoothly, widening a little
 --     with speed; right-drag (or a drag on the right of a phone screen) looks round, the wheel
 --     zooms;
---   - the body leans a touch on corners and dips under braking, and the wheels roll with the
---     speed and the front ones steer (shared/Models/Wheels) (this player's view only).
+--   - the body rides on its springs (shared/Suspension): it lies along the hills, rolls on corners,
+--     squats pulling away, dips under braking and sinks when it lands, while the wheels stay on the
+--     ground, roll with the speed and steer (shared/Models/Wheels) (this player's view only).
 -- Shift / BOOST (client/GetIn) raises the top speed; Space / DRIFT, held going fast, drifts
 -- (shared/Drift: the tail steps out and the car slides through the corner; client/DriftFx draws the
 -- smoke and skid marks).
@@ -24,9 +25,13 @@ local CarFeel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 local Drift = require(ReplicatedStorage.Shared:WaitForChild("Drift")) :: any
 local Ice = require(ReplicatedStorage.Shared:WaitForChild("Ice")) :: any
 local Snowcrest = require(ReplicatedStorage.Shared:WaitForChild("Snowcrest")) :: any
+local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
+local DriverPose = require(ReplicatedStorage.Shared:WaitForChild("DriverPose"))
+local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local TownCamera = require(script.Parent.TownCamera) :: any
 local Motion = require(script.Parent.Motion)
+local CarDoor = require(script.Parent.CarDoor) :: any
 local HeadTitles = require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) :: any
 
 local CarDrive = {}
@@ -137,11 +142,26 @@ local function makeMount(character: Model, root: BasePart)
 	HeadTitles.setMount(character, m)
 end
 
+-- The driver at the wheel (server/Driver seats them; shared/DriverPose): what they're moved from as they
+-- drive, the car's middle from the root, and each of their drawn parts: the body part it is or hangs
+-- from, and where it hangs.
+type Seated = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, from: CFrame, parts: { [number]: { on: string, off: CFrame? } } }
+
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
-local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig? }? = nil
+local body: { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State, seat: { [number]: boolean }?, driver: Seated? }? = nil
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
-local roll, rollV, pitch, pitchV = 0, 0, 0, 0
+-- How hard the car is being pulled round its bend, studs a second squared, positive to the right (the
+-- way it's going, not its nose: a slide pulls too).
+local side = 0
+local travelled = 0 -- the way it was going last step (radians)
+-- What the wheels' ground rays skip: this player and the drawn car.
+local groundRay = RaycastParams.new()
+-- Getting in: how far into the seat the driver is (0 to 1; nil once sat, or with no door to come in by).
+local sitting: number? = nil
+local SIT = 0.36 -- seconds
+groundRay.FilterType = Enum.RaycastFilterType.Exclude
+groundRay.RespectCanCollide = true
 -- Stunts (hooks set): carried round the loop, or flying off a ramp. The camera then follows the
 -- way the car flies, not its spinning nose, and doesn't pull in on the loop's own legs and beam.
 local carried, flying = false, false
@@ -234,10 +254,43 @@ local function dropBody()
 	body = nil
 end
 
+local sat = false -- this time in the car, the driver has come in through its door
 local bodyTried = -math.huge -- when the copy was last built, or tried
+
+-- The copy's driver, ready to move (nil: nobody drawn at the wheel).
+local function seated(copy: Model, car: Model, copies: { BasePart }, rel: { CFrame }, pivot: Vector3): Seated?
+	local driver = copy:FindFirstChild("Driver")
+	local cab = (Catalog.CABINS or {})[car:GetAttribute("Model")]
+	local lean = driver and driver:GetAttribute("Lean")
+	if not (driver and driver:IsA("Model") and cab and type(lean) == "number" and DriverPose.isRig(driver)) then
+		return nil
+	end
+	local parts = {}
+	local at: { [Instance]: number } = {}
+	for i, p in copies do
+		at[p] = i
+	end
+	for i, p in copies do
+		if p.Parent == driver then
+			parts[i] = { on = p.Name }
+		elseif p:IsDescendantOf(driver) then
+			-- A hat, hair, a bag: carried by what it's on (or left where it is).
+			local on = DriverPose.mount(driver, p)
+			local n = on and at[on]
+			if on and n then
+				parts[i] = { on = on.Name, off = rel[n]:ToObjectSpace(rel[i]) }
+			end
+		end
+	end
+	-- (Where the car stands is worked out from the root: its own pivot stays where it was made as it's
+	-- driven off, and they'd be drawn up through the roof.)
+	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, parts = parts }
+end
 
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 	bodyTried = os.clock()
+	-- (The same car drawn again as more of it arrives: it goes on rocking.)
+	local was = if body and body.car == car then body.sway else nil
 	dropBody()
 	local originals: { BasePart } = {}
 	for _, d in car:GetDescendants() do
@@ -299,6 +352,7 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		-- Its body stays crisp (client/MotionBlur): only its spinning wheels blur.
 		rig.own = true
 	end
+	local pivot = Vector3.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0)
 	body = {
 		car = car,
 		copy = copy,
@@ -306,17 +360,39 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		rel = rel,
 		hidden = hidden,
 		switched = switched,
-		pivot = Vector3.new(0, -(root.Size.Y / 2 + humanoid.HipHeight), 0),
+		pivot = pivot,
 		added = car.DescendantAdded:Connect(function(d: Instance)
 			if seen(d) or switchable(d) then
 				stale = true
 			end
 		end),
 		wheels = rig,
+		sway = if was then was else Suspension.new(if rig then Wheels.spots(rig) else nil),
+		driver = seated(copy, car, copies, rel, pivot),
 	}
+	-- Got in by the door: the driver comes in through it once their copy's here, and it's shut after them.
+	CarDoor.ride(copy, car:GetAttribute("Model"))
+	if CarDoor.isOpen() then
+		local driver = copy:FindFirstChild("Driver")
+		if driver then
+			local seat: { [number]: boolean } = {}
+			for i, p in copies do
+				if p:IsDescendantOf(driver) then
+					seat[i] = true
+				end
+			end
+			body.seat = seat
+			if sitting == nil and not sat then
+				sitting, sat = 0, true
+				CarDoor.shut(SIT * 0.8)
+			end
+		else
+			CarDoor.shut(1.2)
+		end
+	end
+	groundRay.FilterDescendantsInstances = { player.Character :: any, copy }
 
 	stale = false
-	roll, rollV, pitch, pitchV = 0, 0, 0, 0
 end
 
 -- Roblox's controls still read the keys and the phone stick (CarDrive reads them back with
@@ -349,17 +425,27 @@ local function begin()
 	state = CarFeel.new()
 	tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 	drift = Drift.new()
+	side, travelled = 0, yaw
 	state.speed = flat(root.AssemblyLinearVelocity):Dot(forwardOf(yaw))
 	camYaw = yaw
 	camY = nil
 	orbit = 0
 	zoom = 1
 	fov = workspace.CurrentCamera.FieldOfView
+	sat, sitting = false, nil
 	pcall(makeBody, root, humanoid, car)
+	if body and math.abs(state.speed) < 3 then
+		Suspension.board(body.sway)
+	end
 	local character = player.Character
 	if character then
 		pcall(makeMount, character, root)
 	end
+end
+
+-- The car as it's drawn for its driver, if it is (client/GetIn opens its door before getting out).
+function CarDrive.drawn(): Model?
+	return if body then body.copy else nil
 end
 
 local function finish()
@@ -481,6 +567,9 @@ local function physicsStep(dt: number)
 	end
 	-- Drifting: the nose swings round harder and the car slides along behind it.
 	yaw, state.speed = Drift.step(drift, dt, before, yaw, state.speed, move.X, driftHeld() and not (CarDrive.medium and CarDrive.medium.steady) and humanoid.FloorMaterial ~= Enum.Material.Air, grip)
+	local pull = -state.speed * wrap(Drift.travel(drift, yaw) - travelled) / dt
+	travelled = Drift.travel(drift, yaw)
+	side += (math.clamp(pull, -120, 120) - side) * (1 - math.exp(-12 * dt))
 	local out = Vector3.new(stepX, 0, stepZ)
 	if out.Magnitude > 3 then
 		out = out.Unit * 3
@@ -500,6 +589,9 @@ local function physicsStep(dt: number)
 		state.speed += along
 		kickX += hitX - going.X * along
 		kickZ += hitZ - going.Z * along
+		if body then
+			Suspension.jolt(body.sway, along, hitZ * going.X - hitX * going.Z)
+		end
 		hitX, hitZ = 0, 0
 	end
 	local fade = math.exp(-4 * dt)
@@ -518,10 +610,24 @@ local function physicsStep(dt: number)
 	root.AssemblyLinearVelocity = going * state.speed + Vector3.new(kickX, v.Y, kickZ)
 end
 
-local function spring(x: number, v: number, target: number, dt: number): (number, number)
-	v += (target - x) * 140 * dt
-	v *= math.exp(-13 * dt)
-	return x + v * dt, v
+-- The ground under each of the car's wheels, over the spot under its middle (nil: none in reach, or
+-- too steep to stand on).
+local under: { number? } = {}
+local function feel(at: CFrame, wheels: { Suspension.Wheel }): { number? }
+	local reach = Suspension.REACH
+	for i, w in wheels do
+		local from = at * Vector3.new(w.x, reach, w.z)
+		local hit = workspace:Raycast(from, Vector3.new(0, -2 * reach, 0), groundRay)
+		under[i] = if hit and hit.Normal.Y > 0.6 then hit.Position.Y - at.Y else nil
+	end
+	return under
+end
+
+-- The pedals' pull on the driver, smoothed (letting go of the throttle isn't a jerk of the neck).
+local tugged = 0
+local function eased(dt: number): number
+	tugged += (state.accel - tugged) * (1 - math.exp(-7 * dt))
+	return tugged
 end
 
 -- Each frame before drawing: the leaning body and the chase camera.
@@ -530,7 +636,9 @@ local function renderStep(dt: number)
 		return
 	end
 	local character, _, root = parts()
-	if not (character and root) then
+	-- (Another screen has just taken the camera: this car only lets go at the next physics step, and
+	-- a last frame here left its fast, wide view on the Daily Spin, half the size it should be.)
+	if not (character and root) or TownCamera.isPaused() then
 		return
 	end
 	dt = math.min(dt, 0.1)
@@ -544,27 +652,56 @@ local function renderStep(dt: number)
 
 	if body then
 		keepHidden()
-		-- Lean out of corners, nose up pulling away, nose down braking.
-		local lateral = state.speed * state.turn
-		roll, rollV = spring(roll, rollV, math.clamp(lateral * 0.0011, -0.06, 0.06), dt)
-		pitch, pitchV = spring(pitch, pitchV, math.clamp(state.accel * 0.0009, -0.045, 0.03), dt)
+		-- Carried round a loop or thrown through the air by something else, there's no ground to feel.
 		local p = body.pivot
-		local base = here * CFrame.new(p) * CFrame.Angles(pitch, 0, roll) * CFrame.new(-p)
+		local at = here * CFrame.new(p)
+		local sway = body.sway
+		local upright = not carried and at.UpVector.Y > 0.99
+		Suspension.step(sway, dt, { ahead = state.accel, side = side, y = at.Y, speed = state.speed }, if upright then feel(at, sway.wheels) else nil)
+		local plane = at * Suspension.ground(sway)
+		local base = plane * Suspension.body(sway) * CFrame.new(-p)
+		local ground = plane * CFrame.new(-p)
 		local extra = if CarDrive.hooks then CarDrive.hooks.pose() else nil
 		if extra then
 			-- Flips and slides turn the body round its middle, about 3 studs over the wheels.
 			local c = CFrame.new(p + Vector3.new(0, 3, 0))
 			base = base * c * extra * c:Inverse()
+			ground = ground * c * extra * c:Inverse()
 		end
 		local cfs = table.create(#body.parts)
 		for i, r in body.rel do
 			cfs[i] = base * r
 		end
+		-- Their hands go round with the wheel, they look into the corner, and the car throws them about.
+		local driver = body.driver
+		if driver then
+			local pose = DriverPose.pose(driver.rig, driver.cab, driver.scale, driver.lean, DriverPose.move(state.steer, side, eased(dt)))
+			local seat = base * driver.from
+			for i, d in driver.parts do
+				local on = pose[d.on]
+				cfs[i] = if d.off then seat * on * d.off else seat * on
+			end
+		end
+		if sitting then
+			-- In from outside the door, a little high over the sill, down onto the seat. (Driven off
+			-- already: they're in.)
+			sitting = if math.abs(state.speed) > 12 then 1 else math.min(1, sitting + dt / SIT)
+			local left = (1 - sitting) ^ 2
+			if body.seat and left > 0 then
+				local from = CFrame.new(CarDoor.side() * -2.4 * left, math.sin(math.pi * sitting) * 0.35, 0)
+				for i in body.seat do
+					cfs[i] = base * from * base:ToObjectSpace(cfs[i])
+				end
+			end
+			if sitting >= 1 then
+				sitting = nil
+			end
+		end
 		if body.wheels then
 			local t = math.clamp(math.abs(state.speed) / CarFeel.TOP, 0, 1)
 			local lock = CarFeel.STEER_SLOW + (CarFeel.STEER_FAST - CarFeel.STEER_SLOW) * t
 			Wheels.turn(body.wheels, dt, state.speed, state.steer * lock)
-			Wheels.into(body.wheels, base * FLIP, cfs)
+			Wheels.into(body.wheels, ground * FLIP, cfs, sway.lift)
 		end
 		workspace:BulkMoveTo(body.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
@@ -740,6 +877,11 @@ function CarDrive.isActive(): boolean
 	return active
 end
 
+-- The driven car's wheels (nil when not driving, or till they're known): client/SnowTracks.
+function CarDrive.wheels(): Wheels.Rig?
+	return if active and body then body.wheels else nil
+end
+
 -- Drifting: whether the drift is held going fast, and how far the car is sliding (radians, +:
 -- going left of the nose; 0 when not driving).
 function CarDrive.drifting(): boolean
@@ -761,6 +903,13 @@ function CarDrive.start(isBoosting: () -> boolean, isDrifting: (() -> boolean)?)
 		driftHeld = isDrifting
 	end
 	RunService.PreSimulation:Connect(physicsStep)
+	CarDoor.onShut = function(from: number)
+		-- (The slam rocks the car a little, away from it.)
+		if body then
+			Suspension.jolt(body.sway, 0, from * 5)
+		end
+	end
+	CarDoor.start()
 	RunService:BindToRenderStep("CarDrive", Enum.RenderPriority.Camera.Value + 1, renderStep)
 
 	-- Looking round: right-drag with a mouse, a drag on the right of a phone screen; the wheel zooms.

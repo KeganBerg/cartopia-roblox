@@ -26,7 +26,7 @@ function RepChip.draw(parent: Instance): Frame
 		Ui.stroke(2, Ui.LINE, 0.45),
 	})
 	Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(11, 1), Size = UDim2.new(0, tw, 1, 0), Shadow = 1, ShadowTransparency = 0.6, ShadowColor = Ui.BLACK, Parent = chip })
-	local bar = Ui.new("Frame", { Name = "RepBar", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11 + tw + 6, 0.5, 0), Size = UDim2.fromOffset(44, 6), BackgroundColor3 = Ui.LINE, BackgroundTransparency = 0.82, ClipsDescendants = true, Parent = chip }, { Ui.corner(3) })
+	local bar = Ui.new("Frame", { Name = "RepBar", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11 + tw + 6, 0.5, 0), Size = UDim2.fromOffset(44, 6), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.65, ClipsDescendants = true, Parent = chip }, { Ui.corner(3) })
 	Ui.new("Frame", { Size = UDim2.fromScale(math.clamp(r.frac, 0, 1), 1), BackgroundColor3 = Color3.fromHex("#ffb300"), BorderSizePixel = 0, Parent = bar }, { Ui.corner(3) })
 	return chip
 end

@@ -282,7 +282,9 @@ local function show(ctx: any, lu: any, done: () -> ())
 	-- show, they scroll, with at least one whole row showing.
 	local gridH = if #shown > 0 then math.min(rows * (CH + GAP) - GAP + 8, math.max(CH + 8, room)) else 0
 	local h = fixed + gridH
-	local shadow, card = Kit.card(overlay, W, h, 28)
+	-- (Down a little, so the badge over the card and the gap under it sit evenly on the screen: on a
+	-- short one the badge touched the top edge, 2026-12-28.)
+	local shadow, card = Kit.card(overlay, W, h, 38)
 
 	-- The web splash's motion (index.css lvl-*): the card springs up, the badge spins in and rolls
 	-- over to the new level with a burst of sparks, then the words and the cards pop in in turn.
@@ -480,8 +482,8 @@ function LevelUp.start(ctx: any)
 				end
 				show(ctx, now, done)
 			end, function()
-				-- (After a race's result card, not under it.)
-				return not Kit.racing()
+				-- (After a race's result card, not under it; and never over an open menu.)
+				return not Kit.racing() and not Kit.menuOpen(ctx)
 			end)
 		end
 	end

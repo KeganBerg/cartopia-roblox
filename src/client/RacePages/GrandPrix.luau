@@ -31,7 +31,7 @@ local GP_CUP = { "🥉", "🏆", "🏆", "👑" }
 local GRADS = { { "#7ee05a", "#2f9e35" }, { "#5aa9ff", "#2263d6" }, { "#b48cff", "#6a3fd0" }, { "#ffcf4a", "#e07b00" } }
 
 function GrandPrix.chip(_s: any): string
-	return `🏁 ×{data.GP_ROUNDS} → 🎁`
+	return `🏁 {data.GP_ROUNDS} rounds`
 end
 
 -- The round's named rival (Race.tsx gpRival): the car nearest their PI.
@@ -101,7 +101,8 @@ function GrandPrix.draw(page: Frame, ctx: any, api: any)
 		local trackChip = Ui.new("Frame", { Name = "Track", Size = UDim2.fromOffset(tw, 20), BackgroundColor3 = hex("#43a047"), Parent = body }, { Ui.corner(8) })
 		Ui.text({ Text = trackText, TextSize = 13, Size = UDim2.fromScale(1, 1), Parent = trackChip })
 		Ui.text({ Name = "Next", Text = `Race {round + 1}: <font color="#1b2a4a">{rival.name}</font>   PI {rival.pi}`, RichText = true, Body = true, Weight = "heavy", TextSize = 14, TextWrapped = true, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 36), Parent = body })
-		local box = Ui.new("Frame", { Name = "Box", Position = UDim2.fromOffset(0, 64), Size = UDim2.new(1, 0, 1, -64 - 50), BackgroundColor3 = hex("#f2f6fc"), Parent = body }, { Ui.corner(12) })
+		-- (No panel of its own: the car stands straight on the white card. Kegan, 2026-12-28.)
+		local box = Ui.new("Frame", { Name = "Box", Position = UDim2.fromOffset(0, 64), Size = UDim2.new(1, 0, 1, -64 - 50), BackgroundTransparency = 1, Parent = body })
 		local boxName = Ui.text({ Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextWrapped = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -18), Size = UDim2.new(1, -8, 0, 34), TextYAlignment = Enum.TextYAlignment.Bottom, Parent = box })
 		local dotRow = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(#series.box * 12, 8), BackgroundTransparency = 1, Parent = box })
 		local dots = {}

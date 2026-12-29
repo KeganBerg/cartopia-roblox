@@ -492,7 +492,7 @@ function Trade.open(ctx: any): Instance
 				Text = "",
 				AutoButtonColor = false,
 				LayoutOrder = i,
-				BackgroundColor3 = if on then Color3.fromHex("#fff4cc") elseif lock then Color3.fromHex("#eef1f5") else Ui.WHITE,
+				BackgroundColor3 = if on then Ui.GILT elseif lock then Color3.fromHex("#eef1f5") else Ui.WHITE,
 				Parent = garage,
 			}, { Ui.corner(10), Ui.stroke(if on then 3 else 2, if on then GOLD elseif lock then Ui.EDGE else tagColor) })
 			local dot = Ui.new("Frame", { Name = "Paint", Position = UDim2.fromOffset(8, 10 + drop), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromHex(c.color or "#e53935"), Parent = cell }, { Ui.round(), Ui.stroke(1.5, Ui.WHITE) })

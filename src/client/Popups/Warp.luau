@@ -11,8 +11,8 @@
 -- you're driving in on the road there. Secrets get no pin, only a rumour or two to go on.
 -- Friends in this server show on it as their headshot: tap one to warp to them (server op "friend").
 --
--- This also brings the pads to life near you: the halos spin (each its own way and speed) and
--- bob, and the portal's colour drifts round the rainbow.
+-- This also brings the pads to life near you: the light runs in along each one's four chevrons, and
+-- its floating label steps aside for the gate's own board.
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -26,21 +26,22 @@ local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Picking = require(script.Parent.Parent.Picking)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
-local Icons = require(script.Parent.Parent.Icons) :: any
 local ClueCard = require(script.Parent.ClueCard)
+local PicTile = require(script.Parent.Parent.PicTile)
+local FoundList = require(script.Parent.FoundList) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local CityGps = require(script.Parent.Parent.CityGps) :: any
 local GuideMe = require(script.Parent.Parent.GuideMe)
 local GuidePill = require(script.Parent.Parent.GuidePill)
 
 local Warp = {}
--- Opens the "Where to?" picker (set once the HUD's button is built).
+-- Opens the "Where to?" picker (set by start).
 Warp.open = function() end
 Warp.map = function() end
 -- (Set once they've warped anywhere: the "warp" tip goes, client/Popups/Tips.)
 Warp.used = false
 -- Warps straight somewhere ("hub", "place:<id>", ...; see travel below) with the swirl, as a Warp
--- menu row does (set once the HUD's button is built; Goals' Go uses it). false: not ready yet.
+-- menu row does (set by start; Goals' Go uses it). false: not ready yet.
 Warp.go = function(_to: string, _name: string?): boolean
 	return false
 end
@@ -50,6 +51,7 @@ local RADIUS = 16 -- how close to a pad's middle counts as on it (its disc is 18
 -- good few steps past the rim, so walking off and back on did nothing; Kegan, 2026-12-11).
 local LEAVE = RADIUS + 3
 local ANIMATE = 700 -- pads further than this from the camera keep still
+local LABEL_FROM = 150 -- a pad's floating label shows from this far off (nearer, its gate says it)
 local ROW_H = 80
 local MAX_FRIENDS = 30
 local MAP_ASPECT = 1.25 -- the world map card's width over its height
@@ -60,7 +62,15 @@ local MAP_MAX_ZOOM = 3.2
 local MAP_MAJOR: { [string]: boolean } = { hub = true, meridian = true, highvale = true }
 local MAP_NEAR = 2400
 local MAP_NAMES_ZOOM = 1.9
-local MAP_CLUSTER = 64
+local MAP_CLUSTER = 80
+-- Zoomed out the map keeps to one clear marker an area (Kegan, 2026-12-28: "To busy.."): a pin this
+-- close to a bigger one waits until you zoom in (MAP_NAMES_ZOOM), a quest or clue this close to a pin
+-- rides on it as one small tag (tap it: zoomed in until they part), a clue's circle too small on
+-- screen to search in is just its 🔍, and a sight's small disc only shows with this much room round it.
+local MAP_PIN_GAP = 74
+local MAP_FOLD = 54
+local MAP_RING_MIN = 60
+local MAP_ROOM = 12
 local MAP_EASE = 0.28 -- seconds a zoom takes to settle
 local FARM_DISC = 24 -- the farms' discs on the world map (shared/Places.FARMS)
 local FARM_NAME = 15 -- their names' text size
@@ -233,10 +243,9 @@ local function mapLine(P: any, parent: Instance, x0: number, z0: number, x1: num
 	Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = f })
 end
 
-type Pad = { model: Model, at: Vector3, halos: { { model: Model, base: CFrame, speed: number, phase: number } }, portal: BasePart? }
+type Pad = { model: Model, at: Vector3, arrows: { BasePart }, sign: BillboardGui? }
 
--- The pads in the world, keeping the entries in `have` (a halo's resting pivot is read once, before
--- it starts to spin) and adding any that have arrived since.
+-- The pads in the world, keeping the entries in `have` and adding any that have arrived since.
 local function pads(have: { Pad }?): { Pad }
 	local out: { Pad } = {}
 	local known: { [Instance]: boolean } = {}
@@ -253,11 +262,11 @@ local function pads(have: { Pad }?): { Pad }
 	end
 	for _, m in folder:GetChildren() do
 		if m:IsA("Model") and m.PrimaryPart and not known[m] then
-			local pad: Pad = { model = m, at = m.PrimaryPart.Position, halos = {}, portal = m:FindFirstChild("Portal") :: BasePart? }
-			for h = 1, 3 do
-				local halo = m:FindFirstChild(`Halo{h}`)
-				if halo and halo:IsA("Model") then
-					table.insert(pad.halos, { model = halo, base = halo:GetPivot(), speed = (if h % 2 == 0 then -1 else 1) * (0.6 + h * 0.35), phase = h * 1.7 })
+			local top = m:FindFirstChild("Top")
+			local pad: Pad = { model = m, at = m.PrimaryPart.Position, arrows = {}, sign = (top and top:FindFirstChildOfClass("BillboardGui")) :: BillboardGui? }
+			for _, p in m:GetChildren() do
+				if p:IsA("BasePart") and string.sub(p.Name, 1, 5) == "Arrow" then
+					table.insert(pad.arrows, p)
 				end
 			end
 			table.insert(out, pad)
@@ -648,14 +657,14 @@ function Warp.start(ctx: any)
 			-- (A land past the edges: its roads, and the island's own shape.)
 			local L = P.landscape()
 			if region.id == "island" then
-				Ui.new("Frame", { Name = "Sand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.84), BackgroundColor3 = Color3.fromHex("#f3dfa9"), Parent = plainMap }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+				Ui.new("Frame", { Name = "Sand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.84), BackgroundColor3 = Color3.fromHex("#f5cf7d"), Parent = plainMap }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 				Ui.new("Frame", { Name = "Green", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.7), BackgroundColor3 = Color3.fromHex("#6fb35c"), Parent = plainMap }, { Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 			end
 			for _, road in (if region.id == "desert" then L.DESERT_ROADS elseif region.id == "snow" then L.SNOW_ROADS else {}) :: { any } do
 				for k = 2, #road do
 					local a, b = mapPos(P, road[k - 1][1], road[k - 1][2]), mapPos(P, road[k][1], road[k][2])
 					local dx, dy = b.X.Scale - a.X.Scale, (b.Y.Scale - a.Y.Scale) / MAP_ASPECT
-					Ui.new("Frame", { Name = "Road", AnchorPoint = Vector2.new(0.5, 0.5), Position = a:Lerp(b, 0.5), Size = UDim2.new(math.sqrt(dx * dx + dy * dy), 3, 0, 4), Rotation = math.deg(math.atan2(dy, dx)), BackgroundColor3 = Color3.fromHex(if region.id == "snow" then "#8b9bad" else "#fffaf0"), BorderSizePixel = 0, Parent = plainMap })
+					Ui.new("Frame", { Name = "Road", AnchorPoint = Vector2.new(0.5, 0.5), Position = a:Lerp(b, 0.5), Size = UDim2.new(math.sqrt(dx * dx + dy * dy), 3, 0, 4), Rotation = math.deg(math.atan2(dy, dx)), BackgroundColor3 = Color3.fromHex(if region.id == "snow" then "#8b9bad" else "#ffffff"), BorderSizePixel = 0, Parent = plainMap })
 				end
 			end
 		else
@@ -675,13 +684,13 @@ function Warp.start(ctx: any)
 			end
 			for _, loop in { { L.BRIDGE.x, 560 }, { L.FARM_LOOP, 900 } } do
 				local f = worldRect(P, plainMap, "Loop", 0, 0, loop[1] * 2, loop[1] * 2, nil, loop[2] / (loop[1] * 2))
-				Ui.stroke(2, Color3.fromHex("#fff8e6"), 0.05).Parent = f
+				Ui.stroke(2, Color3.fromHex("#ffffff"), 0.05).Parent = f
 			end
 			-- The roads out to them (ring road -> Country Loop -> gorge -> Farm Loop).
 			for k, road in L.ROADS do
 				if (k >= 2 and k <= 5) or (k > L.FARM_ROAD and k <= L.FARM_ROAD + 4) then
 					local a, b = road[1], road[#road]
-					mapLine(P, plainMap, a[1], a[2], b[1], b[2], 2, "#fff8e6", 0.05)
+					mapLine(P, plainMap, a[1], a[2], b[1], b[2], 2, "#ffffff", 0.05)
 				end
 			end
 			-- Downtown Highvale: its square of blocks, streets between.
@@ -831,7 +840,7 @@ function Warp.start(ctx: any)
 				Ui.round(),
 				Ui.stroke(3, Color3.fromHex("#5e35b1")),
 			})
-			Ui.text({ Name = "Icon", Text = icon, TextSize = 24, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = disc })
+			Ui.glyph(disc, icon, 24, 6)
 			-- The point under the disc, down to the spot.
 			Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(20, 40), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 4, Parent = holder })
 			-- Its name (placed by layout below, clear of the other pins and names, or hidden).
@@ -890,7 +899,7 @@ function Warp.start(ctx: any)
 		-- searchArea: set off from the spot, so it's a place to search, not a pin), only once that
 		-- secret's started; one for each thing still to find where a step wants several (shared/MapHints).
 		-- Its 🔍 badge opens the clue's card. Under the pins; drawn to the world's
-		-- scale, so it grows as they zoom in (never smaller than a tap).
+		-- scale, so it grows as they zoom in (zoomed out, layout hides it while it's under MAP_RING_MIN).
 		local searchLayer = Ui.new("Frame", { Name = "Search", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = area })
 		local rings: { [string]: Frame } = {}
 		for _, h in quests do
@@ -998,7 +1007,7 @@ function Warp.start(ctx: any)
 					Ui.round(),
 					Ui.stroke(2.5, Color3.fromHex(paint)),
 				}) :: TextButton
-				Ui.text({ Name = "Icon", Text = m.icon, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = holder })
+				Ui.glyph(holder, m.icon, 15, 4)
 				local text = Ui.text({ Name = "Label", Text = m.name, TextSize = FARM_NAME, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0), Size = UDim2.fromOffset(160, FARM_NAME + 3), ZIndex = 4, Visible = false, Parent = farmLayer })
 				local e: FarmE = { id = m.id, holder = holder, label = text, text = m.name, sx = at.X.Scale, sy = at.Y.Scale, x = m.x, z = m.z, on = false, farm = farm }
 				table.insert(farmMarks, e)
@@ -1070,14 +1079,14 @@ function Warp.start(ctx: any)
 
 		-- The compass's corner, and the zoom buttons' (in the card's own units), kept clear of names
 		-- and quest badges.
-		local COMPASS = 112
+		local COMPASS = 118
 		-- What the quest badges mean (the big map only: a new player saw a dozen "!" and no key,
 		-- phone play-through 2026-12-21), along the card's top-left corner. Sized here so names,
 		-- badges and pins keep clear of it as they do of the compass.
-		local LEGEND = { { "❗", "Side quest", "#ffd23f", "#7a4a00" }, { "📜", "Your quest", "#fff8e1", "#7a4a00" }, { "🔍", "Secret clue", "#ede7f6", "#5e35b1" } }
+		local LEGEND = { { "❗", "Side quest", "#ffd23f", "#7a4a00" }, { "📜", "Your quest", "#ffffff", "#7a4a00" }, { "🔍", "Secret clue", "#ede7f6", "#5e35b1" } }
 		for _, q in quests do
 			if q.icon == "⭐" then
-				table.insert(LEGEND, 1, { "⭐", "Story", "#fff8e1", "#7a4a00" })
+				table.insert(LEGEND, 1, { "⭐", "Story", "#ffffff", "#7a4a00" })
 				break
 			end
 		end
@@ -1095,13 +1104,26 @@ function Warp.start(ctx: any)
 		local infoBox: Rect? = nil -- (in the card's own units)
 		local legend: Frame? = nil
 		local infoTop = false
-		local friendly = false -- whether the friends' line is up (the big map: along the top, right of the legend)
+		local friendly = false -- whether the friends' line is up (the big map: along the top, under the count)
 		local FRIENDS = "👫 Tap a friend on the map to warp to them!"
+		-- How much of this land you've found (client/Popups/FoundList): the button across from the
+		-- legend, and the list of areas it opens under it (the zoom buttons step aside for that).
+		local counts = if big then FoundList.counts() else nil
+		local foundW = if counts then FoundList.width(FoundList.sum(counts, region.id)) else 0
+		local FOUND_TOP = 10 + LEGEND_H + 10
+		local foundButton: GuiObject? = nil
+		local foundList: GuiObject? = nil
+		local foundBox: Rect? = nil -- (the open list, in the card's own units: pins and names step aside)
+		local showFound: (on: boolean) -> () = function() end
 		local function cardBoxes(left: number, top: number, v: Vector2): { Rect }
 			local out = { Rect.new(-left - 10, v.Y - COMPASS - top - 10, COMPASS - left + 10, v.Y - top + 10) }
 			table.insert(out, Rect.new(v.X - 70 - left, v.Y - 130 - top, v.X - left, v.Y - top))
 			if big and not infoTop then
 				table.insert(out, Rect.new(-left, -top, 10 + legendW + 6 - left, 10 + LEGEND_H + 6 - top))
+				table.insert(out, Rect.new(v.X - 16 - foundW - left, -top, v.X - left, 10 + LEGEND_H + 6 - top))
+			end
+			if foundBox then
+				table.insert(out, Rect.new(foundBox.Min.X - left, foundBox.Min.Y - top, foundBox.Max.X - left, foundBox.Max.Y - top))
 			end
 			return out
 		end
@@ -1124,7 +1146,9 @@ function Warp.start(ctx: any)
 			return w :: number
 		end
 
-		local badges: { { gui: GuiObject, box: Rect } } = {}
+		local badges: { { gui: GuiObject, box: Rect, on: PinE? } } = {}
+		-- (The quests' and clues' tags on the pins they stand by: over the pins.)
+		local tagLayer = Ui.new("Frame", { Name = "Tags", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = area })
 		-- Pins and badges that slide under the compass or the buttons in the corners hide there
 		-- (no overlaps, ever), and come back as the map moves on.
 		shade = function(left: number, top: number, v: Vector2)
@@ -1134,12 +1158,16 @@ function Warp.start(ctx: any)
 			}
 			if big and not infoTop then
 				table.insert(controls, Rect.new(6, 6, 10 + legendW + 4, 10 + LEGEND_H + 4))
+				table.insert(controls, Rect.new(v.X - 14 - foundW, 6, v.X - 6, 10 + LEGEND_H + 4))
 			end
 			if infoBox then
 				table.insert(controls, infoBox)
 			end
+			if foundBox then
+				table.insert(controls, foundBox)
+			end
 			if big and friendly and not infoTop then
-				table.insert(controls, Rect.new(v.X - 24 - Ui.textWidth(FRIENDS, 20), 6, v.X - 6, 44))
+				table.insert(controls, Rect.new(v.X - 24 - Ui.textWidth(FRIENDS, 20), FOUND_TOP - 4, v.X - 6, FOUND_TOP + 30))
 			end
 			local function clear(r: Rect): boolean
 				local at = Rect.new(r.Min.X + left, r.Min.Y + top, r.Max.X + left, r.Max.Y + top)
@@ -1158,7 +1186,7 @@ function Warp.start(ctx: any)
 				end
 			end
 			for _, b in badges do
-				b.gui.Visible = clear(b.box)
+				b.gui.Visible = clear(b.box) and (b.on == nil or b.on.holder.Visible)
 			end
 			for _, e in farmMarks do
 				if e.on then
@@ -1181,13 +1209,31 @@ function Warp.start(ctx: any)
 			for i, e in placed do
 				spots[i] = Vector2.new(e.sx * AW, e.sy * AH)
 			end
+			-- (Zoomed out: the main places first, then the rest where there's room.)
+			local up: { boolean } = {}
+			for _, major in { true, false } do
+				for i, e in placed do
+					if (MAP_MAJOR[e.id] == true) ~= major then
+						continue
+					end
+					up[i] = true
+					if not allNamed(zoom) then
+						for j = 1, #placed do
+							if j ~= i and up[j] and (spots[j] - spots[i]).Magnitude < MAP_PIN_GAP then
+								up[i] = false
+								break
+							end
+						end
+					end
+				end
+			end
 			local GAP = 46
 			for _ = 1, 30 do
 				local moved = false
 				for i = 1, #spots do
 					for j = i + 1, #spots do
 						local d = spots[j] - spots[i]
-						if d.Magnitude < GAP then
+						if up[i] and up[j] and d.Magnitude < GAP then
 							local push = (if d.Magnitude > 0.01 then d.Unit else Vector2.new(1, 0)) * (GAP - d.Magnitude) / 2
 							spots[i] -= push
 							spots[j] += push
@@ -1203,8 +1249,11 @@ function Warp.start(ctx: any)
 			for i, e in placed do
 				local s = spots[i]
 				e.holder.Position = UDim2.new(e.sx, s.X - e.sx * AW, e.sy, s.Y - e.sy * AH)
-				e.spot = s
-				boxes[i] = Rect.new(s.X - 20, s.Y - 46, s.X + 20, s.Y - 6)
+				e.spot = if up[i] then s else nil
+				e.named = nil
+				e.holder.Visible = up[i]
+				-- (An empty box for one that's waiting: the others keep their places in the list.)
+				boxes[i] = if up[i] then Rect.new(s.X - 20, s.Y - 46, s.X + 20, s.Y - 6) else Rect.new(0, 0, 0, 0)
 			end
 			local hard = #boxes -- (boxes up to here are pins: a name over one is worse)
 			for _, b in cardBoxes(left, top, v) do
@@ -1215,6 +1264,170 @@ function Warp.start(ctx: any)
 				local at = mapPos(P, here.X, here.Y)
 				local yx, yy = at.X.Scale * AW, at.Y.Scale * AH
 				table.insert(boxes, Rect.new(yx - 10, yy - 10, yx + 10, yy + 10))
+			end
+			-- The quest badges. Ones by a pin share a tag on its shoulder; others closer than CLUSTER (on the
+			-- card, at this zoom) share one badge with how many; zoomed all the way in each has its own,
+			-- nudged clear of the pins.
+			questLayer:ClearAllChildren()
+			tagLayer:ClearAllChildren()
+			table.clear(badges)
+			local R = 17
+			local deep = zoom >= maxZoom - 0.01
+			local pts: { Vector2 } = {}
+			for k, q in quests do
+				local at = mapPos(P, q.x, q.z)
+				pts[k] = Vector2.new(at.X.Scale * AW, at.Y.Scale * AH)
+				local ring = rings[q.id]
+				if ring then
+					ring.Visible = zoom >= MAP_NAMES_ZOOM or 2 * (q.r or 0) / region.ext * AW >= MAP_RING_MIN or (chosen ~= nil and chosen.id == q.id)
+				end
+			end
+			-- (After Dark's 🌙 and the storm's 🌪️ never share: they're on now only. Nor the one whose card is
+			-- up, nor a clue whose circle shows: its 🔍 sits in it.)
+			local function shares(q: QuestE): boolean
+				local ring = rings[q.id]
+				return not deep and not (ring ~= nil and ring.Visible) and q.icon ~= "🌙" and q.icon ~= "🌪️" and not (chosen ~= nil and chosen.id == q.id)
+			end
+			-- Draws the badge for these quests, its middle at (cx, cy). Clues are counted apart from quests, so
+			-- one never hides behind a ❗.
+			local function split(g: { number }): ({ number }, { number })
+				local asks, clues = {}, {}
+				for _, k in g do
+					table.insert(if quests[k].icon == "🔍" then clues else asks, k)
+				end
+				return asks, clues
+			end
+			local function segWidth(n: number): number
+				return if n == 0 then 0 elseif n == 1 then 24 else 44
+			end
+			local function widthOf(g: { number }): number
+				local asks, clues = split(g)
+				return math.max(28, segWidth(#asks) + segWidth(#clues) + 4)
+			end
+			local function badge(name: string, g: { number }, cx: number, cy: number, parent: Instance, on: PinE?)
+				local asks, clues = split(g)
+				local w = widthOf(g)
+				local icon = "🔍"
+				if #asks > 0 then
+					-- (One wears its own icon; several the story's ⭐ first, then a new quest's ❗.)
+					icon = quests[asks[1]].icon
+					for _, k in asks do
+						local i = quests[k].icon
+						if i == "⭐" or (i == "❗" and icon ~= "⭐") then
+							icon = i
+						end
+					end
+				end
+				local moon = icon == "🌙"
+				local holder = Ui.new("TextButton", {
+					Name = name,
+					Text = "",
+					AutoButtonColor = false,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(cx / AW, cy / AH),
+					Size = UDim2.fromOffset(w, 28),
+					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" elseif icon == "🔍" then "#ede7f6" elseif moon then "#1a2340" else "#ffffff"),
+					ZIndex = 4,
+					Parent = parent,
+				}, {
+					Ui.round(),
+					Ui.stroke(2.5, Color3.fromHex(if icon == "🔍" then "#5e35b1" elseif moon then "#29d8ff" else "#7a4a00")),
+				})
+				table.insert(badges, { gui = holder, box = Rect.new(cx - w / 2 - 3, cy - R, cx + w / 2 + 3, cy + R), on = on })
+				local x = (w - segWidth(#asks) - segWidth(#clues)) / 2
+				for _, seg in { { icon, #asks }, { "🔍", #clues } } do
+					local mark, n = seg[1] :: string, seg[2] :: number
+					if n == 0 then
+						continue
+					end
+					local clue = mark == "🔍"
+					if clue and #asks > 0 then
+						-- (A clue beside quests keeps its own lilac.)
+						Ui.new("Frame", { Name = "Clue", Position = UDim2.new(0, x, 0.5, -12), Size = UDim2.fromOffset(segWidth(n), 24), BackgroundColor3 = Color3.fromHex("#ede7f6"), ZIndex = 4, Parent = holder }, { Ui.round() })
+					end
+					Ui.glyph(holder, mark, 16, 5, UDim2.new(0, x + 12, 0.5, 0))
+					if n > 1 then
+						Ui.text({ Name = "Count", Text = tostring(n), TextSize = 19, TextColor3 = Color3.fromHex(if clue then "#5e35b1" else "#7a4a00"), Position = UDim2.new(0, x + 21, 0.5, -12), Size = UDim2.fromOffset(20, 24), ZIndex = 5, Parent = holder })
+					end
+					x += segWidth(n)
+				end
+				-- Tap: the one's card, or zoom in there until they part (the small map opens the big one).
+				holder.Activated:Connect(function()
+					Sfx.click()
+					if #g == 1 then
+						choose(quests[g[1]])
+						return
+					end
+					local c = Vector2.zero
+					for _, k in g do
+						c += pts[k]
+					end
+					c /= #g
+					-- (Far enough in to part them; two at the very same spot, all the way.)
+					local want = zoom * 2
+					for n, k in g do
+						local near = if on and on.spot then (pts[k] - on.spot).Magnitude else math.huge
+						for m = n + 1, #g do
+							near = math.min(near, (pts[g[m]] - pts[k]).Magnitude)
+						end
+						want = math.max(want, zoom * (MAP_CLUSTER + 6) / math.max(near, 1))
+					end
+					if big then
+						lookAt(c.X / AW, c.Y / AH, math.max(want, 2))
+					elseif o.onExpand then
+						o.onExpand(c.X / AW, c.Y / AH, 2.2, region.id)
+					end
+				end)
+			end
+			local taken: { [number]: boolean } = {}
+			-- By a pin: on it.
+			local tags: { [number]: { number } } = {}
+			for k, q in quests do
+				if not shares(q) then
+					continue
+				end
+				local best, bestD = nil, MAP_FOLD
+				for i, e in placed do
+					if e.spot then
+						local d = math.min((pts[k] - spots[i]).Magnitude, (pts[k] - spots[i] + Vector2.new(0, 26)).Magnitude)
+						if d < bestD then
+							best, bestD = i, d
+						end
+					end
+				end
+				if best then
+					taken[k] = true
+					local t = tags[best] or {}
+					table.insert(t, k)
+					tags[best] = t
+				end
+			end
+			for i, e in placed do
+				local g = tags[i]
+				if not g then
+					continue
+				end
+				-- (Its right shoulder, or its left when another pin or the map's edge is there.)
+				local w = widthOf(g)
+				local s = spots[i]
+				local cy = s.Y - 46
+				local cx = s.X + 11 + w / 2
+				for _, side in { 1, -1 } do
+					local x = s.X + side * (11 + w / 2)
+					local r = Rect.new(x - w / 2 - 3, cy - R, x + w / 2 + 3, cy + R)
+					local ok = r.Min.X > 0 and r.Max.X < AW
+					for j, b in boxes do
+						if j ~= i and overlap(r, b) > 0 then
+							ok = false
+						end
+					end
+					if ok then
+						cx = x
+						break
+					end
+				end
+				table.insert(boxes, Rect.new(cx - w / 2 - 4, cy - R - 1, cx + w / 2 + 4, cy + R + 1))
+				badge(if #g == 1 then `Quest{quests[g[1]].id}` else `Group{e.id}`, g, cx, cy, tagLayer, e)
 			end
 			-- The most crowded pins name themselves first, while there's room round them; the main
 			-- places before the rest.
@@ -1238,67 +1451,147 @@ function Warp.start(ctx: any)
 				end
 				return a < b
 			end)
-			for _, i in order do
-				local e = placed[i]
-				local s = spots[i]
-				local near = here ~= nil and (Vector2.new(e.x, e.z) - (here :: Vector2)).Magnitude < MAP_NEAR
-				local wanted = hovered[e.id] or MAP_MAJOR[e.id] or near or allNamed(zoom)
-				e.named = nil
-				if not wanted then
-					e.label.Visible = false
-					continue
-				end
-				local w = nameWidth(e.text)
-				-- (left, top) of the name for each side, in the map's units.
-				local sides = {
-					{ "over", s.X - w / 2, s.Y - 69 },
-					{ "under", s.X - w / 2, s.Y + 3 },
-					{ "right", s.X + 22, s.Y - 37 },
-					{ "left", s.X - 22 - w, s.Y - 37 },
-					{ "right", s.X + 18, s.Y - 62 },
-					{ "left", s.X - 18 - w, s.Y - 62 },
-					{ "right", s.X + 18, s.Y - 12 },
-					{ "left", s.X - 18 - w, s.Y - 12 },
-				}
-				-- (A name over or under its pin slides along to stay on the map.)
-				for _, side in sides do
-					if side[1] == "over" or side[1] == "under" then
-						side[2] = math.clamp(side[2], 0, math.max(0, AW - w))
+			-- (The main places' names, and a pointed-at one's, before the loose badges; the others' after.)
+			local function nameThem(first: boolean)
+				for _, i in order do
+					local e = placed[i]
+					local s = spots[i]
+					if (hovered[e.id] == true or MAP_MAJOR[e.id] == true) ~= first then
+						continue
 					end
-				end
-				local best, bestScore, bestHit = sides[1], math.huge, math.huge
-				for k, side in sides do
-					local r = Rect.new(side[2], side[3], side[2] + w, side[3] + 21)
-					local hit = 0
-					for j, b in boxes do
-						if j ~= i then
-							hit += overlap(r, b) * (if j <= hard then 3 else 1)
+					if not e.spot then
+						e.label.Visible = false
+						continue
+					end
+					local near = here ~= nil and (Vector2.new(e.x, e.z) - (here :: Vector2)).Magnitude < MAP_NEAR
+					local wanted = hovered[e.id] or MAP_MAJOR[e.id] or near or allNamed(zoom)
+					e.named = nil
+					if not wanted then
+						e.label.Visible = false
+						continue
+					end
+					local w = nameWidth(e.text)
+					-- (left, top) of the name for each side, in the map's units.
+					local sides = {
+						{ "over", s.X - w / 2, s.Y - 69 },
+						{ "under", s.X - w / 2, s.Y + 3 },
+						{ "right", s.X + 22, s.Y - 37 },
+						{ "left", s.X - 22 - w, s.Y - 37 },
+						{ "right", s.X + 18, s.Y - 62 },
+						{ "left", s.X - 18 - w, s.Y - 62 },
+						{ "right", s.X + 18, s.Y - 12 },
+						{ "left", s.X - 18 - w, s.Y - 12 },
+					}
+					-- (A name over or under its pin slides along to stay on the map.)
+					for _, side in sides do
+						if side[1] == "over" or side[1] == "under" then
+							side[2] = math.clamp(side[2], 0, math.max(0, AW - w))
 						end
 					end
-					local outX = math.max(0, -r.Min.X) + math.max(0, r.Max.X - AW)
-					local outY = math.max(0, -r.Min.Y) + math.max(0, r.Max.Y - AH)
-					hit += (outX + outY) * 40
-					local score = hit + k * 0.01
-					if score < bestScore then
-						best, bestScore, bestHit = side, score, hit
+					local best, bestScore, bestHit = sides[1], math.huge, math.huge
+					for k, side in sides do
+						local r = Rect.new(side[2], side[3], side[2] + w, side[3] + 21)
+						local hit = 0
+						for j, b in boxes do
+							if j ~= i then
+								hit += overlap(r, b) * (if j <= hard then 3 else 1)
+							end
+						end
+						local outX = math.max(0, -r.Min.X) + math.max(0, r.Max.X - AW)
+						local outY = math.max(0, -r.Min.Y) + math.max(0, r.Max.Y - AH)
+						hit += (outX + outY) * 40
+						local score = hit + k * 0.01
+						if score < bestScore then
+							best, bestScore, bestHit = side, score, hit
+						end
+					end
+					-- Nowhere clear: no name (unless you're pointing at it).
+					if bestHit > 0 and not hovered[e.id] then
+						e.label.Visible = false
+						continue
+					end
+					e.named = Rect.new(best[2], best[3], best[2] + w, best[3] + 21)
+					-- (A little room round it: badges and other names touched it edge to edge, and its
+					-- outline made them read as one, zoomed in on a phone.)
+					table.insert(boxes, Rect.new(best[2] - 4, best[3] - 3, best[2] + w + 4, best[3] + 24))
+					-- (The holder's top-left is the disc's: (s.X - 20, s.Y - 46).)
+					e.label.Visible = true
+					e.label.AnchorPoint = Vector2.new(0, 0)
+					e.label.Size = UDim2.fromOffset(w, 21)
+					e.label.Position = UDim2.fromOffset(best[2] - (s.X - 20), best[3] - (s.Y - 46))
+					e.label.TextXAlignment = if best[1] == "right" then Enum.TextXAlignment.Left elseif best[1] == "left" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
+				end
+			end
+			nameThem(true)
+
+			-- The rest: on their own, or sharing.
+			local function free(cx: number, cy: number, rx: number): boolean
+				if cx < rx or cy < R or cx > AW - rx or cy > AH - R then
+					return false
+				end
+				local box = Rect.new(cx - rx, cy - R, cx + rx, cy + R)
+				for _, b in boxes do
+					if overlap(box, b) > 0 then
+						return false
 					end
 				end
-				-- Nowhere clear: no name (unless you're pointing at it).
-				if bestHit > 0 and not hovered[e.id] then
-					e.label.Visible = false
+				return true
+			end
+			local function nudge(cx: number, cy: number, rx: number): (number?, number?)
+				if free(cx, cy, rx) then
+					return cx, cy
+				end
+				for r = 8, 120, 6 do
+					for k = 0, 15 do
+						local a = k / 16 * math.pi * 2
+						local nx, ny = cx + math.cos(a) * r, cy + math.sin(a) * r
+						if free(nx, ny, rx) then
+							return nx, ny
+						end
+					end
+				end
+				return nil
+			end
+			local groups: { { number } } = {}
+			for k = 1, #quests do
+				if taken[k] then
 					continue
 				end
-				e.named = Rect.new(best[2], best[3], best[2] + w, best[3] + 21)
-				-- (A little room round it: badges and other names touched it edge to edge, and its
-				-- outline made them read as one, zoomed in on a phone.)
-				table.insert(boxes, Rect.new(best[2] - 4, best[3] - 3, best[2] + w + 4, best[3] + 24))
-				-- (The holder's top-left is the disc's: (s.X - 20, s.Y - 46).)
-				e.label.Visible = true
-				e.label.AnchorPoint = Vector2.new(0, 0)
-				e.label.Size = UDim2.fromOffset(w, 21)
-				e.label.Position = UDim2.fromOffset(best[2] - (s.X - 20), best[3] - (s.Y - 46))
-				e.label.TextXAlignment = if best[1] == "right" then Enum.TextXAlignment.Left elseif best[1] == "left" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
+				taken[k] = true
+				local g = { k }
+				if shares(quests[k]) then
+					for j = k + 1, #quests do
+						if not taken[j] and shares(quests[j]) and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
+							taken[j] = true
+							table.insert(g, j)
+						end
+					end
+				end
+				table.insert(groups, g)
 			end
+			-- (The clues first, so theirs sit in the middle of their own circles.)
+			table.sort(groups, function(a, b)
+				local ca, cb = quests[a[1]].icon == "🔍", quests[b[1]].icon == "🔍"
+				if ca ~= cb then
+					return ca
+				end
+				return a[1] < b[1]
+			end)
+			for _, g in groups do
+				local c = Vector2.zero
+				for _, k in g do
+					c += pts[k]
+				end
+				c /= #g
+				local rx = widthOf(g) / 2 + 4
+				local cx, cy = nudge(c.X, c.Y, rx)
+				if not cx or not cy then
+					continue
+				end
+				table.insert(boxes, Rect.new(cx - rx, cy - R - 1, cx + rx, cy + R + 1))
+				badge(if #g == 1 then `Quest{quests[g[1]].id}` else `Group{g[1]}`, g, cx, cy, questLayer, nil)
+			end
+			nameThem(false)
 
 			-- The farms' discs: shown once they sit apart at this zoom, never over a pin or a name;
 			-- their names (smaller than the places') on the first clear side, else none.
@@ -1308,9 +1601,21 @@ function Warp.start(ctx: any)
 				local r = FARM_DISC / 2
 				local disc = Rect.new(s.X - r, s.Y - r, s.X + r, s.Y + r)
 				local clear = if e.farm then farmsShow else allNamed(zoom)
+				-- (Round it: more room while the map's zoomed out, and none inside a clue's circle there.)
+				local far = zoom < MAP_NAMES_ZOOM
+				local m = if far then MAP_ROOM else 2
+				local room = Rect.new(disc.Min.X - m, disc.Min.Y - m, disc.Max.X + m, disc.Max.Y + m)
+				if far and clear then
+					for k, q in quests do
+						if q.r and (pts[k] - s).Magnitude < q.r / region.ext * AW + r then
+							clear = false
+							break
+						end
+					end
+				end
 				if clear then
 					for _, b in boxes do
-						if overlap(disc, b) > 0 then
+						if overlap(room, b) > 0 then
 							clear = false
 							break
 						end
@@ -1366,134 +1671,6 @@ function Warp.start(ctx: any)
 				end
 			end
 
-			-- The quest badges: ones closer than CLUSTER (on the card, at this zoom) share one badge
-			-- with how many; zoomed all the way in each has its own, nudged clear of the pins.
-			questLayer:ClearAllChildren()
-			table.clear(badges)
-			local R = 17
-			local function free(cx: number, cy: number, rx: number): boolean
-				if cx < rx or cy < R or cx > AW - rx or cy > AH - R then
-					return false
-				end
-				local box = Rect.new(cx - rx, cy - R, cx + rx, cy + R)
-				for _, b in boxes do
-					if overlap(box, b) > 0 then
-						return false
-					end
-				end
-				return true
-			end
-			local function nudge(cx: number, cy: number, rx: number): (number?, number?)
-				if free(cx, cy, rx) then
-					return cx, cy
-				end
-				for r = 8, 120, 6 do
-					for k = 0, 15 do
-						local a = k / 16 * math.pi * 2
-						local nx, ny = cx + math.cos(a) * r, cy + math.sin(a) * r
-						if free(nx, ny, rx) then
-							return nx, ny
-						end
-					end
-				end
-				return nil
-			end
-			local pts: { Vector2 } = {}
-			for k, q in quests do
-				local at = mapPos(P, q.x, q.z)
-				pts[k] = Vector2.new(at.X.Scale * AW, at.Y.Scale * AH)
-			end
-			local taken: { [number]: boolean } = {}
-			local groups: { { number } } = {}
-			for k = 1, #quests do
-				if taken[k] then
-					continue
-				end
-				taken[k] = true
-				local g = { k }
-				if zoom < maxZoom - 0.01 then
-					for j = k + 1, #quests do
-						-- (A secret's 🔍 only groups with other 🔍: its clue never hides under a ❗.)
-						-- (After Dark's 🌙 and the storm's 🌪️ never group: they're on now only.)
-						local alone = { ["🌙"] = true, ["🌪️"] = true }
-						if not taken[j] and not alone[quests[j].icon] and not alone[quests[k].icon] and (quests[j].icon == "🔍") == (quests[k].icon == "🔍") and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
-							taken[j] = true
-							table.insert(g, j)
-						end
-					end
-				end
-				table.insert(groups, g)
-			end
-			-- (The clues' 🔍 first, so theirs sit in their own circles.)
-			local ordered: { { number } } = {}
-			for _, clue in { true, false } do
-				for _, g in groups do
-					if (quests[g[1]].icon == "🔍") == clue then
-						table.insert(ordered, g)
-					end
-				end
-			end
-			for gi, g in ordered do
-				local c = Vector2.zero
-				local anyNew, star = false, false
-				for _, k in g do
-					c += pts[k]
-					anyNew = anyNew or quests[k].icon == "❗"
-					star = star or quests[k].icon == "⭐"
-				end
-				c /= #g
-				local allSearch = true
-				for _, k in g do
-					allSearch = allSearch and quests[k].icon == "🔍"
-				end
-				-- (One badge wears its own icon; a group the story's ⭐ first, then a new quest's ❗.)
-				local one = #g == 1
-				local icon = if one then quests[g[1]].icon elseif star then "⭐" elseif anyNew then "❗" elseif allSearch then "🔍" else "📜"
-				local moon = icon == "🌙"
-				local rx = if one then R else 27
-				local cx, cy = nudge(c.X, c.Y, rx)
-				if not cx then
-					continue
-				end
-				table.insert(boxes, Rect.new(cx - rx, cy - R, cx + rx, cy + R))
-				local q1 = quests[g[1]]
-				local badgeBox = Rect.new(cx - rx, cy - R, cx + rx, cy + R)
-				local holder = Ui.new("TextButton", {
-					Name = if one then `Quest{q1.id}` else `Group{gi}`,
-					Text = "",
-					AutoButtonColor = false,
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(cx / AW, cy / AH),
-					Size = UDim2.fromOffset(if one then 28 else 50, 28),
-					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" elseif icon == "🔍" then "#ede7f6" elseif moon then "#1a2340" else "#fff8e1"),
-					ZIndex = 4,
-					Parent = questLayer,
-				}, {
-					Ui.round(),
-					Ui.stroke(2.5, Color3.fromHex(if icon == "🔍" then "#5e35b1" elseif moon then "#29d8ff" else "#7a4a00")),
-				})
-				table.insert(badges, { gui = holder, box = badgeBox })
-				if one then
-					Ui.text({ Name = "Icon", Text = icon, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = holder })
-					holder.Activated:Connect(function()
-						Sfx.click()
-						choose(q1)
-					end)
-				else
-					Ui.text({ Name = "Icon", Text = icon, TextSize = 15, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(0, 20, 1, 0), ZIndex = 5, Parent = holder })
-					Ui.text({ Name = "Count", Text = tostring(#g), TextSize = 19, TextColor3 = Color3.fromHex(if icon == "🔍" then "#5e35b1" else "#7a4a00"), Position = UDim2.fromOffset(23, 1), Size = UDim2.new(0, 22, 1, 0), ZIndex = 5, Parent = holder })
-					-- Tap: zoom in there until they part (the small map opens the big one there).
-					local sx, sy = c.X / AW, c.Y / AH
-					holder.Activated:Connect(function()
-						Sfx.click()
-						if big then
-							lookAt(sx, sy, math.max(zoom * 2, 2))
-						elseif o.onExpand then
-							o.onExpand(sx, sy, 2.2, region.id)
-						end
-					end)
-				end
-			end
 			-- (The chosen one's badge wears a ring.)
 			for _, b in badges do
 				local st = b.gui:FindFirstChildOfClass("UIStroke")
@@ -1514,6 +1691,9 @@ function Warp.start(ctx: any)
 					o.onExpand(px, py, 2, region.id, h)
 				end
 				return
+			end
+			if h then
+				showFound(false)
 			end
 			if info then
 				info:Destroy()
@@ -1552,6 +1732,9 @@ function Warp.start(ctx: any)
 			if legend then
 				legend.Visible = not infoTop
 			end
+			if foundButton then
+				foundButton.Visible = not infoTop
+			end
 			layout()
 		end
 
@@ -1578,23 +1761,27 @@ function Warp.start(ctx: any)
 			legend = key
 			local x = LEGEND_PAD
 			for _, it in LEGEND do
-				Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x, 0.5, 0), Size = UDim2.fromOffset(LEGEND_DOT, LEGEND_DOT), BackgroundColor3 = Color3.fromHex(it[3]), ZIndex = 9, Parent = key }, {
+				local dot = Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x, 0.5, 0), Size = UDim2.fromOffset(LEGEND_DOT, LEGEND_DOT), BackgroundColor3 = Color3.fromHex(it[3]), ZIndex = 9, Parent = key }, {
 					Ui.round(),
 					Ui.stroke(2, Color3.fromHex(it[4])),
-					Ui.text({ Name = "Icon", Text = it[1], TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 10 }),
 				})
+				Ui.glyph(dot, it[1], 15, 10)
 				x += LEGEND_DOT + 5
 				local tw = math.ceil(Ui.textWidth(it[2], LEGEND_TEXT))
 				Ui.text({ Name = "Word", Text = it[2], TextSize = LEGEND_TEXT, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, tw + 2, 1, 0), ZIndex = 9, Parent = key })
 				x += tw + LEGEND_GAP
 			end
+			foundButton = FoundList.button(card, FoundList.sum(counts, region.id), LEGEND_H, function()
+				showFound(foundList == nil)
+			end)
 		end
 		local compassTurn: (bearing: number) -> () = function() end
 		do
 			local R = 46 -- the rose's radius
 			local rose, turn = Compass.new(card, R, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), ZIndex = 8 })
-			-- The notch at the top: the way you're facing.
-			Ui.new("Frame", { Name = "Ahead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 9, Parent = rose })
+			-- The notch at the top: the way you're facing. (On the rim and out: its tip stops at the disc's
+			-- edge, clear of the letter that's up there. Kegan, 2026-12-28: "Alignment".)
+			Ui.new("Frame", { Name = "Ahead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -7), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Color3.fromHex("#5e35b1"), BorderSizePixel = 0, ZIndex = 9, Parent = rose })
 			-- (bearing: the way you face, so north sits that much back from the top.)
 			compassTurn = function(bearing: number)
 				turn(-bearing)
@@ -1663,12 +1850,46 @@ function Warp.start(ctx: any)
 		local glide, lastMove = Vector2.zero, 0
 		if big then
 			-- + and - in the bottom-right corner (the mouse wheel and a pinch zoom too).
-			mapButton("ZoomIn", "+", UDim2.new(1, -12, 1, -70), function()
+			local plus = mapButton("ZoomIn", "+", UDim2.new(1, -12, 1, -70), function()
 				zoomTo(zoom * 1.6, nil, nil, true)
 			end)
-			mapButton("ZoomOut", "-", UDim2.new(1, -12, 1, -12), function()
+			local minus = mapButton("ZoomOut", "-", UDim2.new(1, -12, 1, -12), function()
 				zoomTo(zoom / 1.6, nil, nil, true)
 			end)
+			showFound = function(on: boolean)
+				if on == (foundList ~= nil) then
+					return
+				end
+				if foundList then
+					foundList:Destroy()
+					foundList, foundBox = nil, nil
+				end
+				if on then
+					choose(nil)
+					foundList = FoundList.open(card, FoundList.rows(o.lands or { [region.id] = true }), counts, FOUND_TOP, viewSize().Y - FOUND_TOP - 10, function(a: any)
+						local land = Regions.byId[a.region]
+						local sx, sy = 0.5, 0.5
+						if a.zoom > 1 then
+							sx, sy = Regions.point(land, a.x, a.z)
+						end
+						if land.id == region.id then
+							showFound(false)
+							lookAt(sx, sy, a.zoom)
+						elseif o.toLand then
+							o.toLand(land.id, { sx = sx, sy = sy, zoom = a.zoom })
+						end
+					end)
+				end
+				if foundList then
+					local w, s = viewSize().X, foundList.Size
+					foundBox = Rect.new(w - 10 - s.X.Offset - 5, FOUND_TOP - 5, w, FOUND_TOP + s.Y.Offset + 5)
+				end
+				plus.Visible, minus.Visible = not on, not on
+				layout()
+			end
+			table.insert(conns, catcher.Activated:Connect(function()
+				showFound(false)
+			end))
 
 			-- Dragging moves the map (a mouse or one finger); two fingers pinch it.
 			local last = Vector3.zero
@@ -1853,7 +2074,7 @@ function Warp.start(ctx: any)
 		-- top of the big one).
 		local hint
 		if big then
-			hint = Ui.text({ Name = "FriendHint", Text = FRIENDS, TextSize = 20, Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 15), Size = UDim2.new(1, -legendW - 50, 0, 26), ZIndex = 8, Visible = false, Parent = card })
+			hint = Ui.text({ Name = "FriendHint", Text = FRIENDS, TextSize = 20, Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, FOUND_TOP), Size = UDim2.new(1, -32, 0, 26), ZIndex = 8, Visible = false, Parent = card })
 		else
 			hint = Ui.text({ Name = "FriendHint", Text = FRIENDS, TextSize = 20, TextScaled = true, Stroke = 2, StrokeColor = Ui.LINE, LayoutOrder = hintOrder, Size = UDim2.new(1, 0, 0, 30), Visible = false, Parent = list })
 			Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = hint })
@@ -1896,7 +2117,7 @@ function Warp.start(ctx: any)
 				friendly = anyFriend
 				layout()
 			end
-			hint.Visible = anyFriend and not infoTop
+			hint.Visible = anyFriend and not infoTop and not foundList
 		end
 		task.spawn(function()
 			for _, p in Players:GetPlayers() do
@@ -2008,8 +2229,44 @@ function Warp.start(ctx: any)
 		end
 	end
 
+	-- Your home in the city: straight up in the lift. None yet: the HOMES menu, to rent one.
+	local function hasHome(): boolean
+		local ok, HomeView = pcall(function()
+			return require(script.Parent.Parent:WaitForChild("HomeView")) :: any
+		end)
+		return ok and HomeView.mine() ~= nil
+	end
+	local function goMyHome()
+		if not hasHome() then
+			ctx.open("homes")
+			return
+		end
+		local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
+		task.spawn(function()
+			if HomeFurnish.goHome() then
+				ctx.setVisit(nil)
+			end
+		end)
+	end
+	-- The business you own, if any ("diner", "cafe" or "cart").
+	local function myBusiness(): (string?, any)
+		local ok, Biz = pcall(function()
+			return require(script.Parent.Parent:WaitForChild("Business")) :: any
+		end)
+		if ok then
+			for _, id in { "diner", "cafe", "cart" } do
+				if Biz.mine().owned[id] then
+					return id, Biz
+				end
+			end
+		end
+		return nil, nil
+	end
+
 	-- The picker: "Where to?"
-	local function pick()
+	-- friendsOnly: just the towns and friends to visit (the map's Friends button); else every place
+	-- too (a Warp pad's list).
+	local function pick(friendsOnly: boolean?)
 		if open and (not open.Parent or not (open :: any).Visible) then
 			-- Closed some other way (a menu swap): start afresh.
 			open:Destroy()
@@ -2025,7 +2282,7 @@ function Warp.start(ctx: any)
 			end
 			open = nil
 		end
-		local o, _sheet, body = Ui.panel(ctx.gui, "✨ Warp Pad", { width = 560, height = 640, onClose = close })
+		local o, _sheet, body = Ui.panel(ctx.gui, if friendsOnly then "Friends" else "✨ Warp Pad", { width = 560, height = 640, onClose = close })
 		overlay = o
 		overlay.Name = "WarpPicker"
 		open = overlay
@@ -2038,77 +2295,53 @@ function Warp.start(ctx: any)
 			order += 1
 			return order
 		end
-		Ui.text({ Name = "Ask", Text = "Where to?", TextSize = 24, TextColor3 = Color3.fromHex("#5e35b1"), LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 30), Parent = list })
-		local visiting = ctx.visiting
-		local atHome = not visiting and not TownCamera.isWalking()
-		row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" elseif not atHome then "Back to your town" else "You're home already", icon = "🏠", kind = "green", here = atHome, onGo = function()
-			go("home", "your town")
-		end })
-		row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
-			go("hub", "the hub")
-		end })
-		row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps and the Grand Prix", icon = "🏁", onGo = function()
-			go("raceway", "the Cartopia Raceway")
-		end })
-		-- Your home in the city (shared/Homes): the lift takes you straight there. No home yet: the
-		-- HOMES menu, to rent one.
-		local homeOk, HomeView = pcall(function()
-			return require(script.Parent.Parent:WaitForChild("HomeView")) :: any
-		end)
-		local hasHome = homeOk and HomeView.mine() ~= nil
-		row(list, nextOrder(), { name = "My Home", line = if hasHome then "Your flat in the city" else "Rent a flat in the city", icon = "🏙️", kind = if hasHome then "green" else nil, onGo = function()
-			close()
-			if hasHome then
-				local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
-				task.spawn(function()
-					if HomeFurnish.goHome() then
-						ctx.setVisit(nil)
+		if not friendsOnly then
+			Ui.text({ Name = "Ask", Text = "Where to?", TextSize = 24, TextColor3 = Color3.fromHex("#5e35b1"), LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 30), Parent = list })
+			local visiting = ctx.visiting
+			local atHome = not visiting and not TownCamera.isWalking()
+			row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" elseif not atHome then "Back to your town" else "You're home already", icon = "🏠", kind = "green", here = atHome, onGo = function()
+				go("home", "your town")
+			end })
+			row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()
+				go("hub", "the hub")
+			end })
+			row(list, nextOrder(), { name = "Cartopia Raceway", line = "Free laps and the Grand Prix", icon = "🏁", onGo = function()
+				go("raceway", "the Cartopia Raceway")
+			end })
+			row(list, nextOrder(), { name = "My Home", line = if hasHome() then "Your flat in the city" else "Rent a flat in the city", icon = "🏙️", kind = if hasHome() then "green" else nil, onGo = function()
+				close()
+				goMyHome()
+			end })
+			-- Your business (client/Business): on foot to its counter. None yet: the BUSINESSES menu.
+			local bizKind, Biz = myBusiness()
+			row(list, nextOrder(), { name = if bizKind then "My Business" else "Run a Business", line = if bizKind then "Open a shift and serve customers" else "Lease a hot dog cart, a cafe or a diner", icon = if bizKind == "diner" then "🍔" elseif bizKind == "cafe" then "☕" else "🌭", kind = if bizKind then "green" else nil, onGo = function()
+				close()
+				if bizKind then
+					task.spawn(Biz.go, bizKind)
+				else
+					ctx.open("business")
+				end
+			end })
+			-- The cities, once you've found them by road (the server keeps the list: FoundPlaces).
+			local P = places()
+			if P then
+				for _, p in P.LIST do
+					if p.warp and found(p.id) then
+						row(list, nextOrder(), { name = p.name, line = p.sub, icon = p.icon, onGo = function()
+							go(`place:{p.id}`, p.name)
+						end })
 					end
-				end)
-			else
-				ctx.open("homes")
-			end
-		end })
-		-- Your business (client/Business): on foot to its counter. None yet: the BUSINESSES menu.
-		local bizOk, Biz = pcall(function()
-			return require(script.Parent.Parent:WaitForChild("Business")) :: any
-		end)
-		local bizKind: string? = nil
-		if bizOk then
-			for _, id in { "diner", "cafe", "cart" } do
-				if Biz.mine().owned[id] then
-					bizKind = id
-					break
 				end
-			end
-		end
-		row(list, nextOrder(), { name = if bizKind then "My Business" else "Run a Business", line = if bizKind then "Open a shift and serve customers" else "Lease a hot dog cart, a cafe or a diner", icon = if bizKind == "diner" then "🍔" elseif bizKind == "cafe" then "☕" else "🌭", kind = if bizKind then "green" else nil, onGo = function()
-			close()
-			if bizKind then
-				task.spawn(Biz.go, bizKind)
-			else
-				ctx.open("business")
-			end
-		end })
-		-- The cities, once you've found them by road (the server keeps the list: FoundPlaces).
-		local P = places()
-		if P then
-			for _, p in P.LIST do
-				if p.warp and found(p.id) then
-					row(list, nextOrder(), { name = p.name, line = p.sub, icon = p.icon, onGo = function()
-						go(`place:{p.id}`, p.name)
-					end })
+				-- The secrets they've been inside: back to the way in, on foot.
+				for _, sec in P.SECRETS or {} do
+					if found(sec.id) then
+						row(list, nextOrder(), { name = sec.name, line = sec.sub, icon = sec.icon, onGo = function()
+							go(`secret:{sec.id}`, sec.name)
+						end })
+					end
 				end
+				placesSection(list, nextOrder, P)
 			end
-			-- The secrets they've been inside: back to the way in, on foot.
-			for _, sec in P.SECRETS or {} do
-				if found(sec.id) then
-					row(list, nextOrder(), { name = sec.name, line = sec.sub, icon = sec.icon, onGo = function()
-						go(`secret:{sec.id}`, sec.name)
-					end })
-				end
-			end
-			placesSection(list, nextOrder, P)
 		end
 		local loading = Ui.text({ Name = "Loading", Text = "…", TextSize = 32, TextColor3 = Ui.INK, LayoutOrder = 50, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 		task.spawn(function()
@@ -2160,22 +2393,9 @@ function Warp.start(ctx: any)
 		end)
 	end
 
-	-- The HUD's 🌀 WARP button, over the free camera button in the right-hand column.
-	-- (Same tile as the rest of the column, no words under it: a held tap or hover names it.)
-	local tile = ctx.tile or 56
-	local holder = Ui.new("Frame", { Name = "Warp", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -410), Size = UDim2.fromOffset(60, tile + 5), BackgroundTransparency = 1, Parent = ctx.gui })
-	local _, face = Ui.button({ Name = "WarpButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(tile, tile), Parent = holder }, "friends", pick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
-	-- A gold map pin over a portal (client/Icons "warp", baked by tools/icons/build.mjs): the 🌀
-	-- emoji was a blue swirl lost on the purple key, and new players couldn't tell what it did
-	-- (phone play-through 2026-12-21). Until the sheet with it is uploaded, the emoji stands in.
-	local icon = Icons.picture("warp", face, 40)
-	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.5)
-	face:SetAttribute("Tip", "Warp")
-	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
-	face:SetAttribute("Tut", "warp")
-	-- The world map on its own (M anywhere outside Velora, whose own map M opens there): the
-	-- same map as the Warp menu's Places, pins and all.
+	-- The world map: the HUD's MAP button, and M anywhere outside Velora (whose own map M opens
+	-- there). The same map as the Warp pad's Places, pins and all, with a rail of big picture
+	-- buttons down its left for the trips made most (Kegan's pick, 2026-12-28: "Build all five").
 	worldMapPanel = function(focus: { [string]: any }?)
 		if open and open.Parent then
 			if open.Name == "WorldMap" then
@@ -2204,7 +2424,8 @@ function Warp.start(ctx: any)
 		overlay.Name = "WorldMap"
 		open = overlay
 		pcall(Sfx.menuOpen)
-		local list = Ui.new("Frame", { Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = body })
+		local rail = Ui.new("Frame", { Name = "Rail", BackgroundTransparency = 1, Parent = body })
+		local list = Ui.new("Frame", { Name = "List", BackgroundTransparency = 1, Parent = body })
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = list })
 		-- (Its size before Roblox lays it out, as Ui.panel sizes the sheet: for the first frame and
 		-- the previews.)
@@ -2221,6 +2442,74 @@ function Warp.start(ctx: any)
 		end
 		local _, topInset = Ui.topbarInset()
 		local size = Vector2.new(math.min(MAP_PANEL_W, hw - 200) - 28 - 8, math.min(MAP_PANEL_H, hh - 40 - topInset) - 85 - 8)
+		-- The rail: one column, or two on a phone's low screen.
+		do
+			local short = hh > 0 and hh < 700
+			type Stop = { id: string, label: string, pic: string, colors: { string }, key: string?, go: () -> () }
+			local stops: { Stop } = {
+				{ id = "town", label = "My Town", pic = "mytown", colors = { "#5cc0ff", "#1b63dc" }, go = function()
+					go("home", "your town")
+				end },
+				{ id = "home", label = "My Home", pic = "home", colors = { "#8be85a", "#1f9a3c" }, go = function()
+					close()
+					goMyHome()
+				end },
+				{ id = "hub", label = "Hub", pic = "fountain", colors = { "#ffe05a", "#ff9a1a" }, go = function()
+					go("hub", "the hub")
+				end },
+				{ id = "velora", label = "Velora", pic = "skyline", colors = { "#5fe6d6", "#0f8a8c" }, go = function()
+					if found("meridian") then
+						go("place:meridian", "Velora City")
+					else
+						ctx.toast("Drive to Velora once, then you can warp there")
+					end
+				end },
+				{ id = "friends", label = "Friends", pic = "pals", colors = { "#ff93c6", "#dc2f7c" }, go = function()
+					close()
+					pick(true)
+				end },
+				{ id = "book", label = "Book", pic = "bookmark", colors = { "#b98aff", "#6230d2" }, key = "B", go = function()
+					close()
+					ctx.open("book")
+				end },
+			}
+			local kind, Biz = myBusiness()
+			if kind then
+				table.insert(stops, 3, { id = "business", label = "My Shop", pic = "stall", colors = { "#ffb35c", "#f0541e" }, go = function()
+					close()
+					task.spawn(Biz.go, kind)
+				end })
+			end
+			local cols = if short then 2 else 1
+			local rows = math.ceil(#stops / cols)
+			local RAIL_GAP = if short then 8 else 10
+			local tw = if short then 112 else 128
+			local railW = tw * cols + RAIL_GAP * (cols - 1)
+			local th = (size.Y - RAIL_GAP * (rows - 1)) / rows - 5
+			-- (4 in from the top and bottom, as the map's card is.)
+			rail.Position = UDim2.fromOffset(0, 4)
+			rail.Size = UDim2.new(0, railW, 1, -8)
+			list.Position = UDim2.fromOffset(railW + 10, 0)
+			list.Size = UDim2.new(1, -railW - 10, 1, 0)
+			size -= Vector2.new(railW + 10, 0)
+			local text = if short then 19 else 21
+			local pic = math.floor(math.clamp(th - text - 18, 34, 76))
+			for i, st in stops do
+				local c, r = (i - 1) % cols, (i - 1) // cols
+				-- (An odd one out at the end takes the whole row.)
+				local wide = i == #stops and c == 0 and cols == 2
+				local _, face = PicTile.new({
+					Name = st.id,
+					Position = UDim2.new(0, c * (tw + RAIL_GAP), r / rows, r * RAIL_GAP / rows),
+					Size = UDim2.new(0, if wide then railW else tw, 1 / rows, -RAIL_GAP * (rows - 1) / rows - 5),
+					Parent = rail,
+				}, { pic = st.pic, label = st.label, colors = st.colors, picSize = pic, textSize = text, width = if wide then railW else tw, radius = 16 }, st.go)
+				if st.key and UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
+					local cap = Ui.new("Frame", { Name = "KeyCap", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = face }, { Ui.corner(6), Ui.stroke(2, Ui.LINE) })
+					Ui.text({ Text = st.key, TextSize = 13, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = cap })
+				end
+			end
+		end
 		local f = focus :: any
 		-- The lands past the edges have a map each (shared/MapRegions): a tab for each one you've been to
 		-- (or have a quest or a clue under way in), a dot on those with one. It opens on the one you're in.
@@ -2235,7 +2524,9 @@ function Warp.start(ctx: any)
 		end
 		local title = overlay:FindFirstChild("Title", true) :: TextLabel?
 		local tabs: { [string]: GuiObject } = {}
-		local function show(id: string, at: any?, pickIt: any?)
+		local canOpen: { [string]: boolean } = {}
+		local show: (id: string, at: any?, pickIt: any?) -> ()
+		show = function(id: string, at: any?, pickIt: any?)
 			local old = list:FindFirstChild("WorldMap")
 			if old then
 				old:Destroy()
@@ -2250,12 +2541,13 @@ function Warp.start(ctx: any)
 			if title then
 				Ui.setText(title, if id == "main" then "🗺️ Map" else `{Regions.byId[id].icon} {Regions.byId[id].name}`)
 			end
-			worldMap(list, 1, P, nil, { big = true, size = size, focus = at, region = id, pick = pickIt })
+			worldMap(list, 1, P, nil, { big = true, size = size, focus = at, region = id, pick = pickIt, lands = canOpen, toLand = show })
 		end
 		local lands = {}
 		for _, r in Regions.LIST do
 			if r.id == "main" or r.id == here or busyIn[r.id] or found(r.place) then
 				table.insert(lands, r)
+				canOpen[r.id] = true
 			end
 		end
 		if #lands > 1 then
@@ -2265,7 +2557,7 @@ function Warp.start(ctx: any)
 					Ui.stroke(2.5, Ui.LINE),
 				})
 				t:SetAttribute("Tip", r.name)
-				Ui.text({ Name = "Icon", Text = r.icon, TextSize = 23, Size = UDim2.fromScale(1, 1), Parent = t })
+				Ui.glyph(t, r.icon, 23)
 				if busyIn[r.id] then
 					Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(13, 13), BackgroundColor3 = Color3.fromHex("#9575cd"), ZIndex = 3, Parent = t }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 				end
@@ -2297,7 +2589,9 @@ function Warp.start(ctx: any)
 		end
 		worldMapPanel()
 	end)
-	Warp.open = pick
+	Warp.open = function()
+		pick()
+	end
 	GuideMe.start(ctx.toast)
 	GuidePill.start()
 	Warp.go = function(to: string, name: string?): boolean
@@ -2307,16 +2601,6 @@ function Warp.start(ctx: any)
 		task.spawn(go, to, name)
 		return true
 	end
-	if ctx.column then
-		ctx.column(holder, 4)
-	end
-	-- Shown with the HUD's Drive button (hidden while editing, in the tutorial, or picking a plot).
-	local drive = ctx.gui:FindFirstChild("Walk") :: GuiObject?
-	local function showButton()
-		holder.Visible = not Picking.active() and (drive == nil or drive.Visible)
-	end
-	showButton()
-
 	-- Taps on a pad open the picker (its ClickDetector).
 	local wired: { [Instance]: boolean } = {}
 	local function wire()
@@ -2324,7 +2608,9 @@ function Warp.start(ctx: any)
 			local click = p.model.PrimaryPart and p.model.PrimaryPart:FindFirstChildOfClass("ClickDetector")
 			if click and not wired[click] then
 				wired[click] = true
-				click.MouseClick:Connect(pick)
+				click.MouseClick:Connect(function()
+					pick()
+				end)
 			end
 		end
 	end
@@ -2337,7 +2623,6 @@ function Warp.start(ctx: any)
 			if t - last >= 0.2 then
 				last = t
 				lookAgain(t)
-				showButton()
 			end
 			return
 		end
@@ -2345,15 +2630,20 @@ function Warp.start(ctx: any)
 		local cam = workspace.CurrentCamera
 		local eye = if cam then cam.CFrame.Position else Vector3.zero
 		for _, p in all do
-			if (p.at - eye).Magnitude > ANIMATE or not p.model.Parent then
+			local away = (p.at - eye).Magnitude
+			if p.sign then
+				local far = away > LABEL_FROM
+				if p.sign.Enabled ~= far then
+					p.sign.Enabled = far
+				end
+			end
+			if away > ANIMATE or not p.model.Parent then
 				continue
 			end
-			for _, h in p.halos do
-				local bob = math.sin(t * 1.6 + h.phase) * 0.8
-				h.model:PivotTo(h.base * CFrame.new(0, bob, 0) * CFrame.Angles(0, t * h.speed, 0))
-			end
-			if p.portal then
-				p.portal.Color = Color3.fromHSV((0.55 + math.sin(t * 0.5 + p.at.X) * 0.12) % 1, 0.6, 1)
+			-- (A slow breath, one pair of chevrons after the other.)
+			for _, arrow in p.arrows do
+				local k = if string.byte(arrow.Name, 6) % 2 == 0 then math.pi else 0
+				arrow.Transparency = 0.22 + 0.2 * math.sin(t * 2.2 + k)
 			end
 		end
 		-- Five times a second: are they standing (or driving) on a pad?
@@ -2362,7 +2652,6 @@ function Warp.start(ctx: any)
 		end
 		last = t
 		lookAgain(t)
-		showButton()
 		wire()
 		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if not root then

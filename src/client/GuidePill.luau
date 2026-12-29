@@ -54,8 +54,8 @@ local function build(r: Instance, t: any): Frame
 	-- icon (8 + 32), the name with 10 either side, the X (36) and 6 after it
 	local W = 40 + 10 + wide + 10 + 36 + 6
 	local shadow, face = Ui.pill({ Name = "GuidePill", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(W, H), ZIndex = 20, Parent = r }, 16)
-	local disc = Ui.new("Frame", { Name = "Disc", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = CityGps.COLOR, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
-	Ui.text({ Name = "Icon", Text = t.icon, TextSize = 19, Size = UDim2.fromScale(1, 1), Parent = disc })
+	local disc = Ui.new("Frame", { Name = "Disc", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = if t.icon == "❗" then Color3.fromHex("#ffd23f") elseif t.icon == "🔍" then Color3.fromHex("#ede7f6") else CityGps.COLOR, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
+	Ui.glyph(disc, t.icon, 19)
 	local label = Ui.text({ Name = "Name", Text = name, TextSize = size, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 50, 0.5, 0), Size = UDim2.fromOffset(wide, 30), Parent = face })
 	label:SetAttribute("NoI18n", true)
 	local _, x = Ui.button({ Name = "StopGuide", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, -1), Size = UDim2.fromOffset(36, 34), Parent = face }, "red", GuidePill.cancel, { radius = 11, stroke = 2, drop = 2, dark = 0.35 })

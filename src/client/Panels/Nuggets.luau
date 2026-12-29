@@ -17,9 +17,9 @@ function Panel.open(ctx: any): Instance
 		title = "Gold Nuggets",
 		icon = "⛏️",
 		picture = Nuggets.picture,
-		tile = "#fdf1dc",
+		tile = "#ffffff",
 		edge = "#e3bd85",
-		chip = "#fbe3bd",
+		chip = "#dbe8fa",
 		chipInk = "#9a5a1a",
 		bar = { "#ffd968", "#e0912a" },
 	}, ctx)

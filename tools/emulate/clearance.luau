@@ -30,10 +30,29 @@ pcall(roblox.implementMethod, "Workspace", "GetPartBoundsInBox", function()
 	return {}
 end)
 
+pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
+	local rel = cam.CFrame:PointToObjectSpace(p)
+	return Vector3.new(0, 0, 0), rel.Z < 0
+end)
+
 local emu = Emu.load(place)
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
+-- (client/WorldLife asks the player's settings, as whether lights may flash.)
+local player = roblox.Instance.new("Player")
+player.UserId = 1
+game:GetService("Players").LocalPlayer = player
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Players = emu.game:GetService("Players")
+local roblox = require("@lune/roblox")
+pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
+	local at = cam.CFrame:PointToObjectSpace(p)
+	return roblox.Vector3.new(0, 0, -at.Z), at.Z < 0
+end)
+if not Players.LocalPlayer then
+	Players.LocalPlayer = roblox.Instance.new("Player")
+	Players.LocalPlayer.UserId = 1
+end
 local CityStreets = emu.require(RS.Shared.CityStreets)
 local Metro = emu.require(RS.Shared.Metro)
 local Builder = emu.require(RS.Shared.Models.Builder)
@@ -166,10 +185,11 @@ for k = 1, math.floor(SECONDS / dt) do
 		if c.taken or c.idle > 0 or not c.shown or not c.net.district or Crashes.knocked(c.uid) then
 			continue
 		end
-		local cf = c.model:GetPivot()
+		-- (Where it is, not its model: out of view, the model waits where it was last drawn.)
+		local cf = c.shown
 		local id = c.model:GetAttribute("Build") or c.model:GetAttribute("Model")
 		local hl, hw = sizeOf(id)
-		local look = cf.LookVector
+		local look = cf.ZVector
 		local b = Crash.box(cf.Position.X, cf.Position.Z, look.X, look.Z, hl, hw)
 		table.insert(boxes, { c = c, box = b, id = id })
 		if (c.yield or 0) > 0.3 then

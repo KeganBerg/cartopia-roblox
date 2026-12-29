@@ -714,7 +714,10 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	put("Transom", "Block", 0, 11.2, -0.1, 6, 2, 0.3, "#a9d7e6", "Glass", { lod = "near", t = 0.5 })
 	put("DoorHead", "Block", 0, 12.35, -0.3, 6.9, 0.5, 0.6, trim, "Wood", { lod = "near" })
 	-- The false front: boards up past the roof, stepped at the top, a cornice, the shop's name.
-	put("FalseFront", "Block", 0, (12.6 + FALSE_TOP) / 2, -0.3, W + 1.8, FALSE_TOP - 12.6, 0.9, wall, "WoodPlanks", { lod = "both", solid = true })
+	-- (In two halves, each with its attic window: client/WindowRooms cuts one hole a board.)
+	for _, sx in { -1, 1 } do
+		put("FalseFront", "Block", sx * (W + 1.8) / 4, (12.6 + FALSE_TOP) / 2, -0.3, (W + 1.8) / 2, FALSE_TOP - 12.6, 0.9, wall, "WoodPlanks", { lod = "both", solid = true })
+	end
 	put("FalseStep", "Block", 0, FALSE_TOP + 1.6, -0.3, W * 0.5, 3.2, 0.9, wall, "WoodPlanks", { lod = "both" })
 	put("Cornice", "Block", 0, FALSE_TOP + 0.2, -0.62, W + 2.4, 0.6, 1.4, trim, "Wood", { lod = "near" })
 	put("Cornice", "Block", 0, FALSE_TOP + 3.4, -0.62, W * 0.5 + 0.6, 0.5, 1.4, trim, "Wood", { lod = "near" })
@@ -724,11 +727,13 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	end
 	local sw = math.min(W - 3, 4 + #shop.name * 1.35)
 	put("ShopSign", "Block", 0, 21.6, -0.95, sw, 4, 0.3, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
-	-- Two upper windows in the false front (painted on: the false front is all there is).
+	-- Two upper windows in the false front, a corner of the attic behind each (over the shop's ceiling).
 	for _, sx in { -1, 1 } do
 		local a = sx * (W / 2 - 4.6)
-		put("UpperGlass", "Block", a, 17.4, -0.8, 3.6, 4, 0.1, "#4f6d7a", "Glass", { lod = "near", t = 0.1 })
-		put("WinFrame", "Block", a, 17.4, -0.78, 4.2, 4.6, 0.08, trim, "Wood", { lod = "near" })
+		put("Attic", "Block", a, 18, 2.2, 6, 4.6, 4, wall, "WoodPlanks", { lod = "near" })
+		put("UpperGlass", "Block", a, 17.65, -0.8, 3.6, 3.6, 0.1, "#4f6d7a", "Glass", { lod = "near", t = 0.1, room = "home" })
+		put("WinFrame", "Block", a, 17.65, -0.78, 4.2, 4.2, 0.08, trim, "Wood", { lod = "near" })
+		put("WinBar", "Block", a, 17.65, -0.88, 0.2, 3.6, 0.06, trim, "Wood", { lod = "fine" })
 	end
 	-- The porch roof over the boardwalk, on posts, its edge trimmed.
 	local PD = 8 -- the boardwalk's depth in front of the glass
@@ -983,11 +988,11 @@ local function roomRow(out: { Piece }, len: number, first: number, office: boole
 		local a = -len / 2 + (k + 0.5) * len / n
 		local isOffice = office and k == 0
 		-- The front wall either side of the door and window.
-		box(out, "MotelFront", "Block", a, H / 2, 0.5, len / n, H, 1, wall, "Plaster", { lod = "both", solid = true })
+		-- (Thick enough for client/WindowRooms to cut a furnished room in behind the window.)
+		box(out, "MotelFront", "Block", a, H / 2, 3.75, len / n - 0.02, H, 7.5, wall, "Plaster", { lod = "both", solid = true })
 		box(out, "RoomDoor", "Block", a - 3.6, 3.6, -0.06, 3.4, 7.2, 0.2, if isOffice then "#f6c445" else door, "Wood", { lod = "near" })
 		box(out, "DoorKnob", "Ball", a - 2.3, 3.6, -0.22, 0.3, 0.3, 0.3, "#c9a227", "Metal", { lod = "fine" })
-		box(out, "RoomGlass", "Block", a + 2.6, 5.4, -0.04, 5.4, 4.2, 0.12, "#4f6d7a", "Glass", { lod = "near", t = 0.15 })
-		box(out, "Curtain", "Block", a + 1.2, 5.4, 0.04, 2.4, 4, 0.1, ({ "#e8b04a", "#d9534f", "#6aa9a0" })[(first + k) % 3 + 1], "Fabric", { lod = "fine" })
+		box(out, "RoomGlass", "Block", a + 2.6, 5.4, -0.04, 5.4, 4.2, 0.12, "#4f6d7a", "Glass", { lod = "near", t = 0.15, room = if isOffice then "office" else "hotel" })
 		box(out, "RoomFrame", "Block", a + 2.6, 5.4, -0.02, 6, 4.8, 0.08, trim, "SmoothPlastic", { lod = "fine" })
 		if isOffice then
 			box(out, "SodaMachine", "Block", a + 6.3, 3.4, -1.5, 3, 6.8, 2.4, "#c62828", "SmoothPlastic", { lod = "near", solid = true })
@@ -1445,7 +1450,7 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					end
 					local y = g + PAINT_UP - 0.2 - oy
 					-- (A touch longer than its stretch, so the joins close where the road bends.)
-					box(list, n, "Block", lu, y, lv, w, 0.4, len + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
+					box(list, n, "Block", lu, y, lv, w, 0.4, len + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx, proud = PAINT_UP, low = 0.05 }) -- (low: as RoadPaint.LOW)
 				end
 				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
 				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)

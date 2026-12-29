@@ -147,9 +147,20 @@ function Popup.card(root: Instance, ctx: any, spot: any): Frame?
 	local StoryTalk = require(script.Parent.Parent.StoryTalk) :: any
 	StoryTalk.portrait("nova", face, H - 24, UDim2.fromOffset(12, 12), 21)
 	local x = H - 2
-	Ui.text({ Text = AD.NAME, TextSize = 24, TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 120, 0, 30), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
-	local nameL = Ui.text({ Text = `🌙 {spot.name}`, TextSize = 20, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 46), Size = UDim2.new(1, -x - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
-	Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = nameL })
+	-- (The two lines stand as one group in the middle of the card, level with the portrait and GO.)
+	Ui.text({ Text = AD.NAME, TextSize = 24, TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 15), Size = UDim2.new(1, -x - 120, 0, 30), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
+	-- (The moon is its own label: Roblox draws an emoji's shadow in full colour, a second moon. It's
+	-- as tall as the name's capitals and level with their middle, its left edge under AFTER DARK's:
+	-- in Roblox the crescent is 0.81 of its text size, smaller than in the previews. The name has a
+	-- set size, never TextScaled: that limit is in screen pixels, so on a big screen the name stayed
+	-- small and out of line while the card and the moon grew. Kegan, 2026-12-29: "Alignment".)
+	local mid = 63 -- the line's middle
+	local moon = Ui.new("Frame", { Name = "Moon", BackgroundTransparency = 1, Position = UDim2.fromOffset(x - 4, mid - 12), Size = UDim2.fromOffset(24, 24), ZIndex = 21, Parent = face })
+	Ui.glyph(moon, "🌙", 18, 21)
+	local nameX = x + 21
+	local nameSize = Ui.fitSize(string.upper(spot.name), 20, W - nameX - 120, 14, Ui.TITLE_ENUM)
+	local nameL = Ui.text({ Text = spot.name, TextSize = nameSize, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(nameX, mid - 14), Size = UDim2.new(1, -nameX - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
+	nameL:SetAttribute("TitleFace", true)
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
 		go(ctx, spot)
 	end, 22)

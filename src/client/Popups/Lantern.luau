@@ -22,7 +22,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 
 local LanternUi = {}
 
-local PAPER = Color3.fromHex("#efe2bf")
+local PAPER = Ui.WHITE
 local WISP = Color3.fromHex("#cfe8ff")
 
 local function stepNow(): number
@@ -66,9 +66,9 @@ function LanternUi.diary(ctx: any, done: (() -> ())?, found: number?)
 			Position = UDim2.fromOffset(x, y),
 			Size = UDim2.fromOffset(PW, PH),
 			Rotation = tilt,
-			BackgroundColor3 = if got then PAPER else Color3.fromHex("#d9d4c8"),
+			BackgroundColor3 = if got then PAPER else Color3.fromHex("#cbd7e6"),
 			Parent = face,
-		}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient(if got then "#f6ecd0" else "#e2ddd2", if got then "#e2d2a6" else "#cfc9bc") })
+		}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient(if got then "#ffffff" else "#d5dfec", if got then "#dfe9f6" else "#c3d0e1") })
 		if got then
 			Ui.text({ Text = `Page {page}`, TextSize = 24, TextColor3 = Color3.fromHex("#6b3f1f"), Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 28), Parent = sheet })
 			local words = Ui.text({
@@ -84,7 +84,7 @@ function LanternUi.diary(ctx: any, done: (() -> ())?, found: number?)
 			})
 			Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = words })
 		else
-			Ui.text({ Text = "?", TextSize = 46, TextColor3 = Color3.fromHex("#9a9486"), Size = UDim2.fromScale(1, 1), Parent = sheet })
+			Ui.text({ Text = "?", TextSize = 46, TextColor3 = Color3.fromHex("#ffffff"), Size = UDim2.fromScale(1, 1), Parent = sheet })
 		end
 	end
 	Kit.buttons(face, H - 60, { { text = "Close", go = close } })

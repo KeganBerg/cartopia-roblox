@@ -149,14 +149,15 @@ end
 
 -- Marge, who runs the ticket desk (Old Mo's sister: he guards the art museum), on the story's talk card
 -- (client/StoryTalk), and what she tells you, one after another.
--- And the ones who only talk at night (model: shared/MotorShapes', its face seen from `eye` looking at
--- `at`, in its own space).
+-- And the ones who only talk at night (model: shared/MotorShapes', groups: the parts of it in the
+-- picture, seen from yaw degrees round and pitch degrees up; box: only that much of it, client/MotorKit.face).
+local CAR = { "body", "eyes", "wheel1", "wheel2", "wheel3", "wheel4" }
 MotorMuseum.CAST = {
 	marge = { name = "Marge", colour = "#7a4f9a", look = "marge" },
-	duchess = { name = "The Duchess", colour = "#2f7a68", model = "duchess", groups = { "body", "eyes", "wheel1", "wheel2" }, eye = { 7, 9, -20 }, at = { 0, 6, -5 } },
-	bigsix = { name = "Big Six", colour = "#b3402c", model = "bigsix", groups = { "body", "eyes" }, eye = { 10, 56, 50 }, at = { 0, 53, 4 } },
-	bumps = { name = "The Bumps", colour = "#e0a92e", model = "dummywave", eye = { 2, 5.4, 7 }, at = { 0, 4.3, 0 } },
-	pip = { name = "Pip", colour = "#d8322b", model = "pip", groups = { "body", "eyes", "wheel1", "wheel2" }, eye = { 6, 7.4, -17 }, at = { 0, 4, -4 } },
+	duchess = { name = "The Duchess", colour = "#2f7a68", model = "duchess", groups = CAR, yaw = 164, pitch = 9 },
+	bigsix = { name = "Big Six", colour = "#b3402c", model = "bigsix", groups = { "body", "eyes" }, yaw = 12, pitch = 4, box = { 0, 52.5, 4, 31, 24, 8 } },
+	bumps = { name = "The Bumps", colour = "#e0a92e", model = "dummywave", yaw = 16, pitch = 6, box = { 0.16, 4.7, 0, 4.4, 4.2, 1.5 } },
+	pip = { name = "Pip", colour = "#d8322b", model = "pip", groups = CAR, yaw = 160, pitch = 12 },
 }
 MotorMuseum.SAY = {
 	"Welcome to the Velora Motor Museum! Tickets are free, love. Go on in!",

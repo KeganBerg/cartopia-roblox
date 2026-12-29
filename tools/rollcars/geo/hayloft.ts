@@ -119,7 +119,7 @@ export function hayloftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   tube(k, 'chrome', [[-0.3, 0.34, lz], [-0.2, 0.36, lz + 0.01], [0.2, 0.36, lz + 0.01], [0.3, 0.34, lz]], 0.008, 16, 6)
   for (const sd of SIDES) {
     beam(k, 'chrome', [sd * 0.28, 0.33, lz], [sd * 0.28, ly - 0.03, lz], 0.012)
-    k.add('chrome', new SphereGeometry(0.068, 18, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), [sd * 0.28, ly, lz], [-Math.PI / 2, 0, 0])
+    k.add('chrome', new SphereGeometry(0.068, 18, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), [sd * 0.28, ly, lz], [Math.PI / 2, 0, 0])
     k.add('chrome', new TorusGeometry(0.066, 0.008, 6, 22), [sd * 0.28, ly, lz + 0.002])
     lampPod(k, sd * 0.28, ly, lz + 0.004, 0.06, 1)
     k.add('chrome', new SphereGeometry(0.02, 10, 8), [sd * xc, r + R + 0.05, wz + 0.02])
@@ -191,21 +191,17 @@ export function hayloftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // gauges, a thin big steering wheel, a gear lever, a chrome rail round the opening.
   const cz0 = 0.13, cz1 = -0.3, cw = 0.225
   const cy = 0.4
-  k.add('cabin', box(cw * 2, 0.004, cz0 - cz1), [0, cy + 0.006, (cz0 + cz1) / 2])
-  k.add('cabin', box(cw * 2, 0.16, cz0 - cz1 - 0.02), [0, cy - 0.074, (cz0 + cz1) / 2])
   const rail: V3[] = [[-cw, cy + 0.012, cz0], [-cw, cy + 0.016, cz1 + 0.04], [-cw + 0.04, cy + 0.016, cz1], [cw - 0.04, cy + 0.016, cz1], [cw, cy + 0.016, cz1 + 0.04], [cw, cy + 0.012, cz0]]
   tube(k, 'chrome', rail, 0.006, 30, 5)
-  k.add('seat', rbox(0.42, 0.05, 0.14, 0.02), [0, 0.3, -0.2])
-  for (const sd of SIDES) {
-    k.add('seat', rbox(0.19, 0.16, 0.04, 0.03), [sd * 0.1, 0.39, -0.27], [-0.18, 0, 0])
-    for (const y of [0.36, 0.41]) k.add('dark', disc(0.006, 8), [sd * 0.1, y, -0.25], [-0.18, 0, 0])
-  }
+  // (Two seats, which tools/interiors sinks into a carpeted well cut in the body: the bench drawn
+  // here before was buried under the paint, and there was nowhere for a driver to sit.)
+  for (const sd of SIDES) h.seat(k, sd * 0.1, 0.29, -0.2, 0.17, 0.14)
   k.add('wood', rbox(0.44, 0.07, 0.03, 0.012), [0, 0.4, 0.11])
   for (const x of [-0.12, -0.04, 0.04]) {
     k.add('chrome', new TorusGeometry(0.016, 0.003, 4, 14), [x, 0.405, 0.094])
     k.add('display', disc(0.014, 14), [x, 0.405, 0.095], [0, Math.PI, 0])
   }
-  h.steering(k, 0.1, 0.41, 0.04)
+  h.steering(k, 0.1, 0.45, -0.02)
   beam(k, 'black', [0.0, 0.26, -0.02], [0.0, 0.34, -0.06], 0.008)
   k.add('black', new SphereGeometry(0.014, 8, 6), [0, 0.345, -0.062])
 

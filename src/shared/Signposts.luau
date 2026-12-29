@@ -11,6 +11,8 @@
 --   4  Downtown Highvale's streets (6): from both avenues in, the way to the highway out
 --   5  the highway (2): out to Velora City, and back to Highvale and the Hub (both before the
 --      suburbs' slip roads)
+--   6  Velora City (9, blue): from the highway's end to the Seaport's ferry to Mango Key
+--      (Signposts.ferry; Kegan, 2026-12-28: "how do players from velora find the mango keys?")
 -- Secrets get no signs.
 --
 -- Plain arithmetic (shared/Landscape's roads), so the tests and preview tools can use it;
@@ -35,7 +37,7 @@ local Places = shared("Places")
 local Signposts = {}
 
 export type Row = { icon: string, text: string, arrow: number }
-export type Sign = { x: number, y: number, z: number, dx: number, dz: number, half: number, rows: { Row }, deck: boolean?, small: boolean? }
+export type Sign = { x: number, y: number, z: number, dx: number, dz: number, half: number, rows: { Row }, deck: boolean?, small: boolean?, blue: boolean?, post: number? }
 
 Signposts.CLEAR = 17 -- the panel's underside over the road's top (room for the tallest trucks)
 Signposts.POST = 5 -- the post stands this far past the road's edge
@@ -293,6 +295,40 @@ function Signposts.all(): { Sign }
 	return out
 end
 
+-- The way to the Mango Key ferry, from where the highway comes into Velora City to the Seaport's
+-- terminal (shared/Harbour): up Velora Ave, left on Mill St, right on Bay Ave, the terminal on the
+-- right near its end. Blue, one row, a sign before each turn and one every few blocks between, each
+-- where the street has room for it (no tree, lamp, awning or parked car in its way:
+-- tools/check/cityfit.mjs), its post on the sidewalk behind the kerb.
+Signposts.FERRY = {
+	turns = { { 0, 9800 }, { 3420, 9800 }, { 3420, 12732 } }, -- (city frame u, v: Mill St, Bay Ave, the terminal)
+	-- { u, v, the way the drivers go (u, v), arrow }
+	at = {
+		{ 0, 9692, 0, 1, -90 },
+		{ 220, 9800, 1, 0, 0 },
+		{ 1188, 9800, 1, 0, 0 },
+		{ 2360, 9800, 1, 0, 0 },
+		{ 3314, 9800, 1, 0, 90 },
+		{ 3420, 9989, 0, 1, 0 },
+		{ 3420, 11045, 0, 1, 0 },
+		{ 3420, 11888, 0, 1, 0 },
+		{ 3420, 12608, 0, 1, 45 },
+	},
+	post = 23, -- the post, from the street's middle
+}
+function Signposts.ferry(): { Sign }
+	local out: { Sign } = {}
+	local x0, z0 = Metro.toWorld(0, 0)
+	for _, a in Signposts.FERRY.at do
+		local x, z = Metro.toWorld(a[1], a[2])
+		local x1, z1 = Metro.toWorld(a[3], a[4])
+		local s = sign(x, Metro.Y, z, x1 - x0, z1 - z0, Metro.KERB, { { icon = "🏝️", text = "Mango Key Ferry", arrow = a[5] } })
+		s.blue, s.post = true, Signposts.FERRY.post
+		table.insert(out, s)
+	end
+	return out
+end
+
 -- The small signs at the crossroads between the towns (server/World's road grid): on every road
 -- into a crossroads, a sign on a post at the right-hand corner just before it, "Cartopia Hub" with
 -- the way to turn for the shortest drive there (2026-12-15 launch polish: a new player driving out
@@ -458,7 +494,7 @@ end
 -- Where a sign's post stands (on the right of the road) and the panel's middle: world x, z.
 function Signposts.frame(s: Sign): (number, number, number, number)
 	local rx, rz = -s.dz, s.dx -- the drivers' right
-	local post = s.half + Signposts.POST
+	local post = s.post or (s.half + Signposts.POST)
 	-- The panel hangs over the right-hand lane(s), its outer edge in line with the road's edge.
 	local mid = s.half - Signposts.WIDTH / 2 + 1
 	return s.x + rx * post, s.z + rz * post, s.x + rx * mid, s.z + rz * mid

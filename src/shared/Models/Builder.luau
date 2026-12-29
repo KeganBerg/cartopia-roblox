@@ -27,6 +27,7 @@ local WHEELS: { [string]: any } = (Catalog :: any).WHEELS or {}
 local SPINS: { [string]: any } = (Catalog :: any).SPINS or {}
 local PANEL_DROPS: { [string]: any } = (Catalog :: any).PANEL_DROPS or {}
 local TRIM: { [string]: any } = (Catalog :: any).TRIM or {}
+local TAIL = "#ff1744" -- a tail lamp's red
 -- Parts left out in some seasons (part index -> seasons): marked "Hide" for client/SeasonLook.
 local SEASON_HIDE: { [string]: { [number]: string } } = (Catalog :: any).SEASON_HIDE or {}
 
@@ -451,6 +452,14 @@ local function unsharpened(models: { [string]: { any } }, only: string?): { stri
 		if only and name ~= only then
 			continue
 		end
+		-- (The web's plain strips only stand in till the sculpted ones are here, Builder.venue.)
+		if models["race:scene-" .. name:sub(6)] then
+			continue
+		end
+		-- (Dozens of palms and tufts of dune grass stand in sight at once: Roblox's own detail suits them.)
+		if name:sub(1, 14) == "race:kart-palm" or name == "race:kart-marram" then
+			continue
+		end
 		for _, p in parts do
 			local key = p[13]
 			-- (The far land's backing too: left at Roblox's own detail, its coarse copy poked through
@@ -605,10 +614,21 @@ local function wheelKeys(): { [string]: boolean }
 			end
 		end
 	end
-	-- (And the townspeople's dogs, the animals, the gold nuggets and the motor museum's exhibits, client/Dogs and client/AnimalMeshes: small meshes seen close up, their coats' colours cut
+	-- (And the townspeople's dogs, the animals, the gold nuggets, the star over cars on show and the motor museum's exhibits, client/Dogs and client/AnimalMeshes: small meshes seen close up, their coats' colours cut
 	-- along lines that Roblox's own coarser copies would pull apart into gaps.)
 	for name, parts in Catalog.MODELS do
-		if string.sub(name, 1, 5) == "dogs:" or string.sub(name, 1, 8) == "animals:" or string.sub(name, 1, 8) == "nuggets:" or string.sub(name, 1, 9) == "motor:car" then
+		if string.sub(name, 1, 5) == "dogs:" or string.sub(name, 1, 8) == "animals:" or string.sub(name, 1, 8) == "nuggets:" or string.sub(name, 1, 8) == "markers:" or string.sub(name, 1, 9) == "motor:car" then
+			for _, p in parts do
+				if p[1] == "m" then
+					set[p[13]] = true
+				end
+			end
+		end
+	end
+	-- (And the bare winter trees: a coarser copy of a thin twig is a stray splinter in the air. The far
+	-- ones have their own simple mesh, so full detail is cheap: tools/models/props/nature.mjs.)
+	for name, parts in Catalog.MODELS do
+		if string.sub(name, 1, 11) == "nature:tree" or string.sub(name, 1, 10) == "nature:far" then
 			for _, p in parts do
 				if p[1] == "m" then
 					set[p[13]] = true
@@ -904,6 +924,19 @@ function Builder.loadFor(car: string, timeout: number?)
 	end
 end
 
+-- Loads the shapes of a car's door (client/CarDoor; server only), in the background. They reach the
+-- clients through MeshLibrary.
+function Builder.loadDoor(car: string)
+	for _, name in { `door:{car}`, `shell:{car}`, `door:{car}:panels`, `shell:{car}:panels` } do
+		for _, p in Catalog.MODELS[name] or {} do
+			local m = p[1] == "m" and not meshParts[p[13]] and Meshes.MESHES[p[13]]
+			if m and m.asset ~= 0 and not packState[m.asset] then
+				loadPacks({ m.asset }, nil, "first")
+			end
+		end
+	end
+end
+
 -- Whether a mesh has a real MeshPart (false: it's drawn as a box).
 function Builder.hasMesh(key: string): boolean
 	return (meshParts :: any)[key] ~= nil
@@ -959,6 +992,8 @@ local function addText(part: BasePart, text: { text: string, fg: string, bg: str
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
 	pad.Parent = label
+	local SignText = require(script.Parent.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = part
 end
@@ -1104,6 +1139,10 @@ local function makePart(p: { any }): BasePart
 	if look.glass then
 		curtain(part, look)
 	end
+	if look.live then
+		-- (A piece that moves, client/LandmarkLife: what it's part of, and where that stands.)
+		part:SetAttribute("Live", look.live)
+	end
 	if p[14] then
 		-- (Which of the model's parked cars it's a piece of, for server/TownView.)
 		part:SetAttribute("Vehicle", p[14])
@@ -1161,7 +1200,12 @@ local function template(name: string): Model?
 	local scenery = (merged ~= nil or mod or name:sub(1, 7) == "stripe:" or name:sub(1, 4) == "hat:") and not Builder.previewMeshes
 	-- A car's parts and its mods' are named by their place in the list, which Catalog.MOD_DROPS,
 	-- WHEELS, PANEL_DROPS, TRIM and SPINS point at.
-	local numbered = mod or MOD_DROPS[name] ~= nil or WHEELS[name] ~= nil or PANEL_DROPS[name] ~= nil or TRIM[name] ~= nil or SPINS[name] ~= nil
+	-- (And a door's, by Catalog.DOORS.)
+	local numbered = mod or name:sub(1, 5) == "door:" or name:sub(1, 6) == "shell:" or MOD_DROPS[name] ~= nil or WHEELS[name] ~= nil or PANEL_DROPS[name] ~= nil or TRIM[name] ~= nil or SPINS[name] ~= nil
+	-- A car's headlight glass, and its tail lamps (every car's are the one red): client/CarLamps lights
+	-- them at night.
+	local heads = TRIM[name] and TRIM[name].lights
+	local car = TRIM[name] ~= nil or WHEELS[name] ~= nil
 	local missing = false
 	local stood = false
 	local hide = SEASON_HIDE[name]
@@ -1184,6 +1228,10 @@ local function template(name: string): Model?
 			if numbered then
 				part.Name = tostring(i)
 			end
+			local look = car and Catalog.LOOKS[p[12]]
+			if look and ((heads and table.find(heads, i)) or look.color == TAIL and not look.paint) then
+				part:AddTag("CarLamp")
+			end
 			if hide and hide[i] then
 				part:SetAttribute("Hide", hide[i])
 			end
@@ -1195,13 +1243,32 @@ local function template(name: string): Model?
 		-- Its globe and lit band, whose pictures the model build can't carry (GlobeCrown).
 		GlobeCrown.dress(model)
 	end
-	if not (mod and missing) then
+	-- (A race circuit with patches missing says so: client/KartWorld draws a plain road until then.)
+	if missing and merged then
+		model:SetAttribute("Partial", true)
+	end
+	if not ((mod or merged ~= nil) and missing) then
 		templates[name] = model
 		if stood and not Builder.previewMeshes then
 			boxed[name] = true
 		end
 	end
 	return model
+end
+
+-- A drag strip's street and its far horizon: the sculpted ones ("race:scene-<venue>",
+-- tools/models/props/venueart.mjs), or the web's plain ones while any of those meshes isn't in, so a
+-- strip never shows with pieces missing. dist: "half" or "mile" (nil when the build has no such strip).
+function Builder.venue(id: string, dist: string?): (Model?, Model?)
+	for _, prefix in { "race:scene-", "race:" } do
+		local plain = prefix == "race:"
+		local scene = Builder.build(if dist then `{prefix}{id}:{dist}` else `{prefix}{id}`)
+		local far = scene and (plain or not scene:GetAttribute("Partial")) and Builder.build(`{prefix}{id}:far`) or nil
+		if plain or (scene and far and not scene:GetAttribute("Partial") and not far:GetAttribute("Partial")) then
+			return scene, far
+		end
+	end
+	return nil, nil
 end
 
 -- Drops a model's kept template, so its next build reads its parts again (a Sparkplug Customs

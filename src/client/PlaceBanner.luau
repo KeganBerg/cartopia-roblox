@@ -358,7 +358,7 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?, s
 		Parent = list,
 	})
 	if gold then
-		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#fff3c4", "#ffb300"), Parent = titleLabel })
+		Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#ffe97a", "#ffb300"), Parent = titleLabel })
 	end
 	table.insert(faded, titleLabel)
 	if sub and sub ~= "" then

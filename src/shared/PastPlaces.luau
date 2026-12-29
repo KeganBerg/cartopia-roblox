@@ -499,6 +499,57 @@ local function diner(out: Out)
 		end
 	end
 	post(out, "ArrowFoot", eu, 28.3, -1.7, 1, 0.4, CH, "Metal", NEAR())
+	-- The back and sides: the front's red bands carried round, seams between the chrome sheets, and
+	-- the kitchen's frosted windows, high up.
+	do
+		local w = W + 2 * R
+		for r = 0, 2 do
+			for _, q in { { -(w / 2 + 12.6) / 2, w / 2 - 12.6 }, { (w / 2 - 7.4) / 2, w / 2 + 7.4 } } do
+				put("BackBand", q[1], 1.4 + r, D + 1.1, q[2], 0.42, 0.2, RED, "Metal", BOTH())
+			end
+			for _, s in { -1, 1 } do
+				put("BackBand", s * (W / 2 + R + 0.1), 1.4 + r, (R + D) / 2 + 0.5, 0.2, 0.42, D - R + 1.2, RED, "Metal", BOTH())
+			end
+		end
+		for k = 1, 8 do
+			put("BackSeam", -w / 2 + k * w / 9, H / 2, D + 1.03, 0.22, H, 0.1, "#9aa7ae", "Metal", NEAR())
+		end
+		for _, s in { -1, 1 } do
+			for k = 1, 3 do
+				put("BackSeam", s * (W / 2 + R + 0.03), H / 2, R + k * (D - R) / 4, 0.1, H, 0.22, "#9aa7ae", "Metal", NEAR())
+			end
+		end
+		put("BackEave", 0, H - 0.55, D + 1.2, w + 0.12, 1.2, 0.6, RED, "Metal", BOTH())
+		for _, u in { -22.5, 3.3, 9.8, 22.9 } do
+			put("KitchenWindowFrame", u, 9.6, D + 1.08, 5.4, 3.4, 0.2, "#8d979d", "Metal", NEAR())
+			put("KitchenWindow", u, 9.6, D + 1.16, 4.8, 2.8, 0.2, "#c3d6d8", "Glass", NEAR({ lamp = "#ffe3b0", t = 0.05 }))
+			put("KitchenWindowBar", u, 9.6, D + 1.24, 0.2, 2.8, 0.14, "#8d979d", "Metal", FINE())
+			put("KitchenWindowBar", u, 9.6, D + 1.24, 4.8, 0.2, 0.14, "#8d979d", "Metal", FINE())
+			put("KitchenWindowSill", u, 7.75, D + 1.3, 5.8, 0.3, 0.6, "#8d979d", "Metal", NEAR())
+		end
+		-- The grill's extractor and its flue up to the roof, the meter and its conduit, a hose.
+		put("GrillHood", 16.4, 9.4, D + 1.7, 3.4, 2.6, 1.4, "#aeb7bc", "Metal", NEAR())
+		for k = 0, 3 do
+			put("GrillLouvre", 16.4, 8.6 + k * 0.55, D + 2.44, 2.8, 0.2, 0.1, "#79848a", "Metal", FINE())
+		end
+		post(out, "GrillFlue", 16.4, 10.7, D + 1.9, H - 8.6, 1, "#8d979d", "Metal", NEAR())
+		post(out, "FlueCap", 16.4, H + 2.1, D + 1.9, 0.4, 1.7, "#79848a", "Metal", NEAR())
+		put("MeterBox", -16, 6, D + 1.35, 1.7, 2.4, 0.7, "#8d979d", "Metal", NEAR())
+		put("MeterDial", -16, 6.4, D + 1.74, 0.9, 0.9, 0.08, "#f3efe4", "SmoothPlastic", FINE())
+		post(out, "MeterPipe", -16, 7.2, D + 1.3, H - 8, 0.26, "#79848a", "Metal", FINE())
+		put("BackLampArm", -10, 10.6, D + 1.6, 0.24, 0.24, 1.2, "#8d979d", "Metal", FINE())
+		put("BackLamp", -10, 10.3, D + 2.2, 1.5, 0.5, 1.5, RED, "Metal", NEAR())
+		put("BackLampBulb", -10, 9.95, D + 2.2, 0.8, 0.35, 0.8, "#ffe3b0", "Neon", NEAR({ lamp = "#ffd890" }))
+		put("KitchenDoorPlate", -10, 1, D + 1.28, 3.9, 1.4, 0.06, CH, "Metal", FINE())
+		put("KitchenDoorPane", -10, 6.8, D + 1.24, 1.9, 1.9, 0.14, "#c3d6d8", "Glass", NEAR({ lamp = "#ffe3b0", t = 0.05 }))
+		put("KitchenDoorPull", -8.4, 4.4, D + 1.4, 0.24, 1.2, 0.3, CH, "Metal", FINE())
+		for k, q in { { 0, 0 }, { 0, 1.35 }, { 2.4, 0 } } do
+			put("MilkCrate", 22 + q[1], 0.65 + q[2], D + 2.4, 2, 1.2, 1.6, if k == 2 then "#c98a3a" else "#4f7f9a", "Wood", NEAR())
+			for b = -1, 1 do
+				post(out, "MilkBottle", 22 + q[1] + b * 0.6, 0.9 + q[2], D + 2.4, 0.75, 0.42, "#f3f7f7", "SmoothPlastic", FINE())
+			end
+		end
+	end
 	-- The kitchen's vent, bins and door round the back.
 	put("KitchenVent", 14, H + 2.6, 22, 3, 4, 3, "#aeb7bc", "Metal", NEAR())
 	post(out, "VentCowl", 14, H + 4.6, 22, 1.4, 2.4, "#8d979d", "Metal", NEAR())
@@ -1152,7 +1203,14 @@ local function radio(out: Out)
 		post(out, "RadioEndCap", s * 25, Y + 16, 8, 0.7, 25, TL, "SmoothPlastic", BOTH())
 		for k = -1, 1 do
 			local u = s * (14 + k * 5.4)
-			put("RadioWindow", u, Y + 7.6, -4.1, 4, 6, 0.3, "#ffe3b0", "Glass", BOTH({ lamp = "#ffd890", t = 0.1 }))
+			-- (Office windows with their blinds half down, warm at night.)
+			put("RadioWindowFrame", u, Y + 7.6, -4.05, 4.6, 6.6, 0.2, TL, "Metal", NEAR())
+			put("RadioWindow", u, Y + 7.6, -4.1, 4, 6, 0.3, "#6f9aa3", "Glass", BOTH({ lamp = "#ffd890", t = 0.05 }))
+			local down = 1.6 + ((k + s) % 3) * 0.9
+			put("RadioBlind", u, Y + 10.6 - down / 2, -4.27, 3.9, down, 0.06, "#efe6d2", "Fabric", NEAR())
+			for r = 1, math.floor(down / 0.4) do
+				put("RadioBlindSlat", u, Y + 10.6 - r * 0.4, -4.42, 3.9, 0.05, 0.05, "#c9bda2", "SmoothPlastic", FINE())
+			end
 			for r = 0, 2 do
 				put("RadioBar", u, Y + 5.8 + r * 1.8, -4.3, 4.3, 0.22, 0.2, TL, "Metal", NEAR())
 			end
@@ -1180,6 +1238,35 @@ local function radio(out: Out)
 	end
 	put("RadioDoorTrim", 0, Y + 10.2, -6.6, 6.8, 0.5, 0.4, TL, "Wood", BOTH())
 	Clues.studio(out)
+	-- Round the back: high windows for the record library, the engineers' door under a hood, the
+	-- transmitter's louvred cabinet with its pipes up to the mast's feed, a bench for the night shift.
+	do
+		local V = 20
+		put("BackSkirt", 0, Y + 0.9, V + 0.1, 50, 1.8, 0.3, TL, "SmoothPlastic", BOTH())
+		for _, u in { -20, -13.5, 13.5, 20 } do
+			put("RadioWindowFrame", u, Y + 8.6, V + 0.08, 5, 3.6, 0.2, TL, "Metal", NEAR())
+			put("RadioWindow", u, Y + 8.6, V + 0.16, 4.4, 3, 0.2, "#6f9aa3", "Glass", NEAR({ lamp = "#ffd890", t = 0.05 }))
+			put("RadioBar", u, Y + 8.6, V + 0.28, 0.2, 3, 0.1, TL, "Metal", FINE())
+			put("RadioSill", u, Y + 6.7, V + 0.4, 5.4, 0.4, 0.9, TL, "SmoothPlastic", NEAR())
+		end
+		put("EngineerDoorFrame", -5, Y + 4.7, V + 0.1, 5.4, 9.4, 0.3, RE, "SmoothPlastic", NEAR())
+		put("EngineerDoor", -5, Y + 4.5, V + 0.24, 4.4, 8.6, 0.24, TL, "Wood", NEAR())
+		put("EngineerDoorPane", -5, Y + 6.8, V + 0.34, 2, 2, 0.14, "#6f9aa3", "Glass", NEAR({ lamp = "#ffd890", t = 0.05 }))
+		put("EngineerDoorKnob", -3.4, Y + 4.4, V + 0.5, 0.35, 0.35, 0.35, "#c9a24a", "Metal", FINE())
+		put("EngineerStep", -5, Y + 0.2, V + 1.5, 7, 0.5, 2.8, STONE, "Limestone", SOLID())
+		put("EngineerHood", -5, Y + 10.2, V + 1.4, 7.4, 0.5, 3, RE, "Metal", BOTH())
+		put("EngineerLamp", -5, Y + 9.8, V + 1.2, 1.4, 0.3, 0.9, "#ffe3b0", "Neon", NEAR({ lamp = "#ffd890" }))
+		put("StaffSign", 1.6, Y + 7.6, V + 0.2, 5, 1.7, 0.2, TL, "Metal", words({ text = "ENGINEERS", tc = "#fff1c9", lod = "near" })).ry = math.pi
+		put("Transmitter", 5.4, Y + 2.7, V + 1.4, 4.6, 5.4, 2.2, "#8d979d", "Metal", SOLID())
+		put("TransmitterTop", 5.4, Y + 5.5, V + 1.4, 5, 0.3, 2.6, "#79848a", "Metal", NEAR())
+		for r = 0, 5 do
+			put("TransmitterLouvre", 5.4, Y + 1.4 + r * 0.55, V + 2.54, 3.6, 0.22, 0.12, "#5f6a70", "Metal", FINE())
+		end
+		put("TransmitterLight", 6.9, Y + 4.8, V + 2.54, 0.35, 0.35, 0.12, "#ff4a3a", "Neon", FINE({ lamp = "#ff4a3a" }))
+		for _, u in { 4.4, 6.4 } do
+			post(out, "FeedPipe", u, Y + 5.5, V + 0.9, 10.6, 0.34, "#79848a", "Metal", NEAR())
+		end
+	end
 	put("RadioCanopy", 0, Y + 11, -9, 14.2, 0.7, 6, RE, "Metal", BOTH())
 	put("RadioStep", 0, Y + 0.2, -8.4, 12, 0.5, 4, STONE, "Limestone", SOLID())
 	-- The mast.

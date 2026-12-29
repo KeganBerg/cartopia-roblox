@@ -44,98 +44,9 @@ jobs:
         with:
           ref: main
 
-      - name: Check out the web game
-        uses: actions/checkout@v5
-        with:
-          repository: KeganBerg/Cartopia
-          path: web
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-
-      - name: Add the Lucky Roll's own cars to the web game (Roblox only, tools/rollcars)
-        run: node tools/rollcars/apply.mjs web
-
-      - name: Add Sparkplug Customs' base cars, fronts and backs to the web game (Roblox only, tools/workshop)
-        run: node tools/workshop/apply.mjs web
-
-      - name: Add the city's service vehicles to the web game (Roblox only, tools/servicecars)
-        run: node tools/servicecars/apply.mjs web
-
-      - name: Furnish every car's interior and measure its driver's seat (Roblox only, tools/interiors)
-        run: node tools/interiors/apply.mjs web
-
-      - name: Widen the Box Flares and Widebody arches so turned and lifted tyres stay inside (Roblox only, tools/kitfit)
-        run: node tools/kitfit/apply.mjs web
-
-      - name: Add the taxi and courier rank 7 paint skins (Roblox only, tools/jobskins)
-        run: node tools/jobskins/apply.mjs web
-
-      - name: Add the late game's landmark buildings (Roblox only, tools/townbuildings)
-        run: node tools/townbuildings/apply.mjs web
-
-      - name: Convert the web game to Luau and record golden data from it
-        run: |
-          npm ci --prefix web
-          npm ci --prefix tools/transpile
-          node tools/transpile/transpile.mjs web
-          node tools/gen-golden.mjs web
-          node tools/gen-store-golden.mjs web
-          node tools/gen-speedway-golden.mjs web
-
-      - name: Install Luau 0.700 (newer releases flag type errors in the port)
-        run: |
-          curl -sSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.700/luau-ubuntu.zip
-          unzip -q luau.zip -d "$HOME/luau" && rm luau.zip
-          echo "$HOME/luau" >> "$GITHUB_PATH"
-
-      - name: Keep the browser's fonts (see the playwright install below)
-        uses: actions/cache@v4
-        with:
-          path: ~/browser-fonts
-          key: browser-fonts-ubuntu-24.04-v1
-
-      - name: Convert the web game's 3D models (buildings, cars, street pieces)
-        run: |
-          npm ci --prefix tools/models
-          node --max-old-space-size=11000 tools/models/build.mjs web
-          # The loading screen's pictures, from the web game's own splash art.
-          node tools/splash/build.mjs web
-          # The sky past the town, baked from the web game's sky shader in a headless browser.
-          # The fonts Chromium draws with come from the cache below when they can, not from apt:
-          # the runner's apt mirror crawled at 25 kB/s on 2026-12-24 (15 minutes for these 22 MB,
-          # publish run 51560172255). They're the packages `playwright install --with-deps` added
-          # to the ubuntu-24.04 image; its other changes (dbus, pango, cups, alsa updates) don't
-          # touch what the page draws.
-          FONTS="fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei xfonts-cyrillic xfonts-encodings xfonts-scalable xfonts-utils"
-          # (If the download fails, the old way: playwright installs them itself.)
-          if ! ls ~/browser-fonts/*.deb >/dev/null 2>&1; then
-            mkdir -p ~/browser-fonts
-            sudo apt-get update -q
-            (cd ~/browser-fonts && apt-get download $FONTS) || rm -rf ~/browser-fonts
-          fi
-          if ls ~/browser-fonts/*.deb >/dev/null 2>&1; then
-            sudo dpkg -i ~/browser-fonts/*.deb
-            (cd web && npx playwright install chromium)
-          else
-            (cd web && npx playwright install --with-deps chromium)
-          fi
-          node tools/sky/build.mjs web
-          # The Call Cards, baked from the web game's own CSS scenes in the same browser.
-          node tools/callcards/build.mjs web
-          # The HUD's coin, gem and parts icons, from the web game's own vector art.
-          node tools/icons/build.mjs
-          # The auras' particle pictures (leaves, petals, snowflakes, bubbles...).
-          node tools/auratex/build.mjs
-          # The townspeople's faces and tee prints.
-          node tools/avatarfaces/build.mjs
-          # The event trophies' animated pictures (baked in tools/trophies/art).
-          node tools/trophies/build.mjs
-          # The Warp menu's world map picture, sampled from the world's own shared modules.
-          node tools/worldmap/build.mjs
-          # Gloss car paint's clear coat and metal flakes (MaterialVariant pictures).
-          node tools/paintflake/build.mjs
+      # The web game's code, 3D models and pictures, converted (the same steps a pull request's
+      # "Ready to go live" check runs, ready.yml).
+      - uses: ./.github/actions/convert
 
       - name: Upload new 3D shapes to Roblox
         if: env.CAN_PUBLISH == 'true'
@@ -145,27 +56,19 @@ jobs:
         run: |
           # Uploads only shapes not in tools/models/assets.json yet, then bakes their ids into Meshes.luau.
           # A key without Assets permission leaves a warning and the game draws boxes in their place.
+          # (Ids a pull request's own check already uploaded are used, not uploaded again.)
+          node tools/publish/early-ids.mjs take || echo "::warning::The early ids weren't read (tools/publish/early-ids.mjs)"
           node tools/models/upload.mjs
           # The image inside each uploaded picture, where the key can run Luau in the place
           # (otherwise the game's server looks them up itself, see server/Pictures).
           PLACE="${{ vars.ROBLOX_PLACE_ID || '82604390904451' }}" node tools/models/resolve-images.mjs
-          node --max-old-space-size=11000 tools/models/build.mjs --json build/models.json
-          node tools/splash/build.mjs web
-          node tools/sky/build.mjs --ids
-          node tools/callcards/build.mjs --ids
-          node tools/icons/build.mjs
-          node tools/auratex/build.mjs
-          node tools/avatarfaces/build.mjs
-          node tools/trophies/build.mjs
-          node tools/worldmap/build.mjs
-          node tools/paintflake/build.mjs
-          # The music and sounds (audio/, built by tools/audio/build.mjs) with their uploaded ids.
-          node tools/audio/build.mjs --ids
+          # Every model, picture and sound's id, into the game's files.
+          node tools/publish/ids.mjs
 
       - name: See whether the web game changed
         id: diff
         run: |
-          git add src/shared/Game src/shared/CarShape.luau src/shared/CallCardLooks.luau src/shared/IconImages.luau src/shared/AuraTextures.luau src/shared/AvatarFaces.luau src/shared/TrophyArt.luau src/shared/WorldMapArt.luau src/shared/PlotMapArt.luau src/shared/RaceFloors.luau src/shared/I18n src/shared/Models src/server/Levels src/first/SplashImages.luau src/shared/AudioAssets.luau src/materials tests/Golden.luau tests/StoreGolden.luau tests/SpeedwayGolden.luau
+          git add src/shared/Game src/shared/CarShape.luau src/shared/CallCardLooks.luau src/shared/IconImages.luau src/shared/AuraTextures.luau src/shared/AvatarFaces.luau src/shared/TrophyArt.luau src/shared/WorldMapArt.luau src/shared/PlotMapArt.luau src/shared/SurfaceSet.luau src/shared/RaceFloors.luau src/shared/I18n src/shared/Models src/server/Levels src/first/SplashImages.luau src/shared/AudioAssets.luau src/materials tests/Golden.luau tests/StoreGolden.luau tests/SpeedwayGolden.luau
           if [ -f tools/models/assets.json ]; then git add tools/models/assets.json; fi
           if [ -f tools/models/images.json ]; then git add tools/models/images.json; fi
           if git diff --cached --quiet; then echo changed=false >> "$GITHUB_OUTPUT"; else echo changed=true >> "$GITHUB_OUTPUT"; fi
@@ -183,7 +86,7 @@ jobs:
           luau-analyze src/shared/RaceFloors.luau src/server/Towns.luau
           node tools/check/globals.mjs
           node tools/check/labels.mjs
-          luau tests/run.luau
+          node tests/run.mjs
 
       - name: Commit regenerated files
         if: steps.diff.outputs.changed == 'true'
@@ -219,8 +122,19 @@ jobs:
               # (And the outline of a car merged while this ran: this run never measured it.)
               node tools/carshape/keep.mjs /tmp/carshape-main.luau
               git add tools/models/assets.json tools/models/images.json src/first/SplashImages.luau src/shared/CarShape.luau
+              # (And the lists of sounds and pictures merged while this ran. Never stops the publish.)
+              node tools/publish/relist.mjs "$OURS~1" HEAD~1 || echo "::warning::The sound and picture lists weren't made again (tools/publish/relist.mjs)"
               git diff --cached --quiet || git commit -q --amend --no-edit
-              git push && exit 0
+              if git push; then
+                # What goes live is what this run began with, converted, uploaded and tested: not
+                # whatever was merged since. That code's own pictures, sounds and shapes were never
+                # made here, so it went live without them (2026-12-28: the new main screen's icons,
+                # then the Lucky Roll's stage). Nothing merged is lost: it's on main, its own push
+                # has a run waiting behind this one, and the watchdog starts one if it hasn't
+                # ("published" then lacks main's newest commit).
+                git checkout -q -f --detach "$OURS"
+                exit 0
+              fi
             fi
             sleep $((i * 5))
           done
@@ -273,7 +187,12 @@ jobs:
           # Roblox's answer goes in an annotation, so it shows on the run page without opening logs.
           if [ "$code" != 200 ]; then echo "::error title=Roblox refused the publish::HTTP $code $(head -c 500 response.txt)"; exit 1; fi
           echo "::notice title=Published to Roblox::attempt $attempt: $(cat response.txt)"
-          git tag -f published && git push -qf origin published
+          # (The commit that was built. Where main moved on meanwhile it isn't on main itself, but it
+          # holds everything main had when the run began: "is my merge live" is still
+          # `git merge-base --is-ancestor <merge> published`.)
+          # (If GitHub won't take that commit, the one it began from: the watchdog then runs again.)
+          git tag -f published
+          git push -qf origin published || { git tag -f published HEAD~1 && git push -qf origin published; }
 
       # One server holds at most as many players as the world has plots (20, server/World).
       - name: Keep the server size at 20 players

@@ -145,7 +145,7 @@ function Codes.open(ctx: any): Instance
 			Ui.text({ Text = "New goals are coming soon.", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 0, 30), Parent = rows })
 		end
 		for i, g in goals do
-			local r = Ui.new("Frame", { Name = `Goal{g.likes}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 72), BackgroundColor3 = if g.reached and not g.claimed then Color3.fromHex("#fff8e1") else Color3.fromHex("#f3f7fc"), Parent = rows }, {
+			local r = Ui.new("Frame", { Name = `Goal{g.likes}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 72), BackgroundColor3 = if g.reached and not g.claimed then Ui.GILT else Color3.fromHex("#f3f7fc"), Parent = rows }, {
 				Ui.corner(14),
 				Ui.stroke(3, if g.reached and not g.claimed then Color3.fromHex("#ffb300") else Ui.EDGE),
 			})

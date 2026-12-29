@@ -597,14 +597,45 @@ job("base", "plaza", function(m: Model)
 		post(m, -w / 2 - 2.5, zc - 5, cy, cy + 4, 0.3, STEEL_DARK)
 		post(m, -w / 2 - 2.5, zc + 5, cy, cy + 4, 0.3, STEEL_DARK)
 	end
-	-- The box office: a kiosk by the doors with its windows lit.
+	-- The box office: a kiosk by the doors, a lit room behind its two windows (the clerks in it:
+	-- the detail pass below).
 	local kx, kz = FX + 8, -46
-	box(m, kx, kz, cy, cy + 9, 7, 12, 0, NAVY, Enum.Material.Metal, true)
-	box(m, kx, kz, cy + 9, cy + 10, 8, 13, 0, ORANGE, Enum.Material.Metal)
-	for _, z in { kz - 3, kz + 3 } do
-		local w = box(m, kx + 3.55, z, cy + 3.5, cy + 6.5, 0.1, 4, 0, C("#ffe9b3"), Enum.Material.Neon)
-		lamp(w)
+	do
+		local front = kx + 3.5
+		local function wall(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: Color3, mat: Enum.Material?, solid: boolean?): Part
+			return box(m, (x0 + x1) / 2, (z0 + z1) / 2, cy + y0, cy + y1, x1 - x0, z1 - z0, 0, color, mat or Enum.Material.Metal, solid)
+		end
+		wall(kx - 3.5, kx - 2.6, 0, 9, kz - 6, kz + 6, NAVY, nil, true)
+		for _, e in { -1, 1 } do
+			local z = kz + e * 5.7
+			wall(kx - 2.6, front, 0, 9, z - 0.3, z + 0.3, NAVY, nil, true)
+			wall(front - 0.5, front, 3.4, 6.6, kz + e * 5.2 - 0.2, kz + e * 5.2 + 0.2, NAVY)
+		end
+		wall(front - 0.5, front, 0, 3.4, kz - 5.4, kz + 5.4, NAVY, nil, true)
+		wall(front - 0.5, front, 6.6, 9, kz - 5.4, kz + 5.4, NAVY, nil, true)
+		wall(front - 0.5, front, 3.4, 6.6, kz - 1, kz + 1, NAVY, nil, true)
+		-- Inside: a warm back wall with the seating plan's coloured blocks, a floor, a lit ceiling,
+		-- the counter with a screen and a stack of tickets at each window.
+		wall(kx - 2.6, kx - 2.4, 0, 9, kz - 5.4, kz + 5.4, C("#e9d9b4"), Enum.Material.SmoothPlastic)
+		wall(kx - 2.4, front - 0.5, 0, 0.2, kz - 5.4, kz + 5.4, C("#4b4f58"), Enum.Material.SmoothPlastic)
+		wall(kx - 2.4, front - 0.5, 8.4, 8.6, kz - 5.4, kz + 5.4, C("#cfd6dc"), Enum.Material.SmoothPlastic)
+		lamp(wall(kx - 1.2, kx + 1.2, 8.25, 8.4, kz - 4, kz + 4, C("#fff2cc"), Enum.Material.Neon))
+		wall(front - 2, front - 0.5, 3, 3.3, kz - 5.4, kz + 5.4, C("#8a5a32"), Enum.Material.Wood)
+		for _, e in { -1, 1 } do
+			local z = kz + e * 3
+			local pane = wall(front - 0.3, front - 0.2, 3.4, 6.6, z - 2, z + 2, GLASS, Enum.Material.Glass, true)
+			pane.Transparency = 0.75
+			wall(front - 0.55, front + 0.5, 3.25, 3.45, z - 2.1, z + 2.1, C("#cfd6dc")) -- (the sill you pay over)
+			wall(front - 1.5, front - 1.3, 3.3, 4.4, z + 0.9, z + 1.9, C("#22262d"), Enum.Material.SmoothPlastic)
+			wall(front - 1.2, front - 0.8, 3.3, 3.55, z - 1.7, z - 0.9, ORANGE, Enum.Material.SmoothPlastic)
+			wall(kx - 2.4, kx - 2.3, 4, 7.4, z - 1.9, z + 1.9, C("#15171c"), Enum.Material.SmoothPlastic)
+			for q, col in { "#ff8a00", "#4aa3ff", "#8bd450" } do
+				local y = 4.2 + (q - 1) * 1.05
+				wall(kx - 2.3, kx - 2.25, y, y + 0.8, z - 0.5 - q * 0.4, z + 0.5 + q * 0.4, C(col), Enum.Material.SmoothPlastic)
+			end
+		end
 	end
+	box(m, kx, kz, cy + 9, cy + 10, 8, 13, 0, ORANGE, Enum.Material.Metal)
 	SignKit.cabinet(m, SignKit.facing(Vector3.new(kx + 3.5 + 0.4, cy + 7.8, kz), Vector3.new(1, 0, 0)), 10.4, 1.7, {
 		text = "BOX OFFICE", font = F.lucky, tc = WHITE, ts = NAVY, face = ORANGE, can = NAVY,
 		icon = "ticket", depth = 0.4, glow = C("#fff2cc"),
@@ -1529,6 +1560,24 @@ job("base", "plazadetail", function(m: Model)
 	end
 	-- The box office's queue: posts with navy belts between them, a lane up to each window.
 	local kx, kz = FX + 8, -46
+	-- Its two clerks, standing at their windows.
+	for i, wz in { kz - 3, kz + 3 } do
+		local p = TownLife.person(`arenaClerk{i}`, "", { 0, 0 })
+		p.type = "walker"
+		p.look.top = "tee"
+		p.look.shorts = false
+		p.colors.shirt = "#ff8a00"
+		local fig = TownLife.figure(p, m)
+		local list, cfs = {}, {}
+		TownLife.pose(fig, CFrame.new(kx + 0.5, cy + 0.2, wz) * CFrame.Angles(0, HALF_PI, 0), {
+			hip = LEG, lean = 0, twist = 0, nod = 0.1, look = 0,
+			legs = { { 0, 0 }, { 0, 0 } },
+			arms = { arm(0.12, -0.9), arm(-0.12, -0.9) },
+		}, nil, list, cfs)
+		for q, bp in list do
+			bp.CFrame = cfs[q]
+		end
+	end
 	for _, wz in { kz - 3, kz + 3 } do
 		for _, e in { -1.4, 1.4 } do
 			local z = wz + e
@@ -2032,21 +2081,26 @@ local function fanPose(kind: string, t: number, k: number): any
 	local legs = { { 0, 0 }, { 0, 0 } }
 	local hip, nod, look = LEG, 0, math.sin(t * 0.4 + k) * 0.25
 	local arms = { arm(-0.08, 0.05), arm(0.08, 0.05) }
+	local elbows = { 0.12, 0.12 }
 	if kind == "cheer" then
+		elbows = { 0.3 + math.sin(ph * 7 + 1) * 0.2, 0.3 + math.sin(ph * 7 + 1) * 0.2 }
 		local pump = math.sin(ph * 7) * 0.25
 		hip = LEG + math.max(0, math.sin(ph * 7)) * 0.03
 		arms = { arm(-2.55 - pump, -0.2), arm(2.55 + pump, -0.2) }
 		nod = -0.25
 	elseif kind == "fist" then
+		elbows = { 0.2, 0.55 + math.sin(ph * 6 + 1) * 0.4 }
 		arms = { arm(-0.1, 0.05), arm(2.35 + math.sin(ph * 6) * 0.35, -0.5) }
 		nod = -0.15
 	elseif kind == "clap" then
+		elbows = { 0.45, 0.45 }
 		local c = 0.32 + math.sin(ph * 9) * 0.14
 		arms = { arm(c, -1.15), arm(-c, -1.15) }
 	elseif kind == "sit" or kind == "sitclap" or kind == "sitwave" then
 		hip = SIT
 		legs = { { -math.pi / 2, math.pi / 2 }, { -math.pi / 2, math.pi / 2 } }
 		if kind == "sitclap" then
+			elbows = { 0.45, 0.45 }
 			local c = 0.32 + math.sin(ph * 9) * 0.14
 			arms = { arm(c, -1.1), arm(-c, -1.1) }
 		elseif kind == "sitwave" then
@@ -2055,8 +2109,9 @@ local function fanPose(kind: string, t: number, k: number): any
 			arms = { arm(0.15, -0.75), arm(-0.15, -0.75) }
 		end
 	end
-	return { hip = hip, lean = 0, twist = 0, nod = nod, look = look, legs = legs, arms = arms }
+	return { hip = hip, lean = 0, twist = 0, nod = nod, look = look, legs = legs, arms = arms, elbows = elbows }
 end
+Arena._fan = fanPose
 
 local function townsperson(f: Fan): any
 	local id = `af{f.k}`

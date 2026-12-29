@@ -17,6 +17,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local arcade = require(Game.arcade) :: any
 local collide = require(Game.collide) :: any
 local data = require(Game.data) :: any
+local Wheels = require(ReplicatedStorage.Shared.Models.Wheels)
 local Kit = require(script.Parent.Parent.ArcadeKit)
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
@@ -85,7 +86,7 @@ local function stretch(seed: number, pool: { string }, parent: Instance): Model
 		box("Walk", sd * (HALF + WALK / 2), 0.06, -STRETCH / 2 - cross / 2, WALK, 0.12, STRETCH - cross, Color3.fromHex("#d9d4ca"))
 		box("Kerb", sd * (HALF + 0.04), 0.065, -STRETCH / 2 - cross / 2, 0.08, 0.13, STRETCH - cross, Color3.fromHex("#cfd2d6"))
 		box("SideStreet", sd * (HALF + 6), -0.05, -cross / 2, 12, 0.1, cross, asphalt)
-		box("Grass", sd * (HALF + WALK + 16), -0.08, -STRETCH / 2 - cross / 2, 32, 0.1, STRETCH - cross, Color3.fromHex("#6fae4f"))
+		box("Grass", sd * (HALF + WALK + 16), -0.08, -STRETCH / 2 - cross / 2, 32, 0.1, STRETCH - cross, Kit.lawn("#6fae4f"))
 		box("Edge", sd * (HALF - 0.18), 0.005, -STRETCH / 2 - cross / 2, 0.1, 0.01, STRETCH - cross, Color3.fromHex("#ffd54f"))
 	end
 	-- Zebra crossing at the side street.
@@ -200,7 +201,8 @@ function Chase.play(ctx: any)
 	world.Parent = workspace
 
 	-- ── The scene ────────────────────────────────────────────────────────────────────────────
-	Kit.part({ Name = "Grass", Size = Vector3.new(160 * S, 1, 200 * S), CFrame = base * CFrame.new(0, -0.6 - 0.5, -40 * S), Color = Color3.fromHex("#6fae4f") }, world)
+	local green, turf = Kit.lawn("#6fae4f")
+	Kit.part({ Name = "Grass", Size = Vector3.new(160 * S, 1, 200 * S), CFrame = base * CFrame.new(0, -0.6 - 0.5, -40 * S), Color = green, Material = turf }, world)
 	local pool = Kit.townPool(ctx.buildings)
 	local stretches: { Model } = {}
 	for i = 1, STRETCHES do
@@ -522,7 +524,10 @@ function Chase.play(ctx: any)
 			end
 			if c.on then
 				if c.hit == 0 then
-					g:PivotTo(at(laneX, 0, c.z) * BACK)
+					local stand = at(laneX, 0, c.z) * BACK
+					g:PivotTo(stand)
+					-- (The road slides past under every car here, so each one's own speed is given.)
+					Wheels.rollAt(g, nil, stand, dt, (move - close) * S / math.max(dt, 1e-3))
 				else
 					g:PivotTo(at(c.x, c.y, c.z) * BACK * CFrame.Angles(0, c.spin, 0) * CFrame.Angles(0, 0, c.roll))
 				end
@@ -618,7 +623,13 @@ function Chase.play(ctx: any)
 		-- You: lean into lane changes, blink while you're safe after a crash.
 		st.safe = math.max(0, st.safe - dt)
 		local blink = st.safe <= 0 or math.floor(st.safe * 10) % 2 == 0
-		player:PivotTo((if blink then at(st.x, 0, 0) else at(st.x, -100, 0)) * CFrame.Angles(0, math.pi - lean * 0.03, 0) * CFrame.Angles(0, 0, -lean * 0.012))
+		local stand = (if blink then at(st.x, 0, 0) else at(st.x, -100, 0)) * CFrame.Angles(0, math.pi - lean * 0.03, 0) * CFrame.Angles(0, 0, -lean * 0.012)
+		player:PivotTo(stand)
+		local rolling = move * S / math.max(dt, 1e-3)
+		local rig = Wheels.rollAt(player, nil, stand, dt, rolling)
+		if rig then
+			rig.own = true -- (client/MotionBlur keeps the player's own car crisp)
+		end
 
 		-- The cop sits further back with every heart you have left and pulls alongside when you're
 		-- caught; now and then it lines up behind your lane, flashes and lunges.
@@ -669,7 +680,9 @@ function Chase.play(ctx: any)
 			st.copZ += (copTarget - st.copZ) * math.min(1, dt * 2)
 		end
 		st.copX = if st.over then st.x + (if st.lane == 2 then -1.5 else 1.5) else copX
-		cop:PivotTo(at(st.copX, 0, st.copZ) * BACK)
+		local copStand = at(st.copX, 0, st.copZ) * BACK
+		cop:PivotTo(copStand)
+		Wheels.rollAt(cop, nil, copStand, dt, rolling)
 		local flash = math.floor(t * (if cp.phase == "warn" then 14 else 6)) % 2 == 0
 		red.Transparency = if flash then 0 else 0.75
 		blue.Transparency = if flash then 0.75 else 0

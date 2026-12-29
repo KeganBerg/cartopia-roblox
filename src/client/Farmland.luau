@@ -23,11 +23,13 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local player = game:GetService("Players").LocalPlayer
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
@@ -65,6 +67,7 @@ local Fathom = require(Shared:WaitForChild("Fathom")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
 local Route55 = require(Shared:WaitForChild("Route55")) :: any
 local PastTown = require(Shared:WaitForChild("PastTown")) :: any
+local Surfaces = require(Shared:WaitForChild("Surfaces")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -75,13 +78,16 @@ local SignalBox = require(Shared:WaitForChild("SignalBox")) :: any
 local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Storms = require(Shared:WaitForChild("Storms")) :: any
 local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
+local RealCar = require(Shared:WaitForChild("RealCar")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
 local InView = require(script.Parent.InView)
 local TownTrees = require(script.Parent.TownTrees)
 local InsidePeople = require(script.Parent.InsidePeople)
+local Knocks = require(script.Parent.Knocks)
 local AnimalMeshes = require(script.Parent.AnimalMeshes)
+local PlantSway = require(script.Parent.PlantSway)
 
 local Farmland = {}
 
@@ -158,6 +164,7 @@ type Farm = {
 	midAt: number?, -- how far its simple shape shows (MID if nil)
 	outMid: number?,
 	rows: boolean?, -- a low street's shop buildings (ROW_MID, closer on phones)
+	tower: boolean?, -- a tower's street floor and mast, seen from anywhere in the city's world
 	footing: boolean?, -- its simple shape's walls reach FOOTING studs under the ground
 	close: number?, -- how near its detail is built, if nearer than NEAR (CLOSE_LOW on phones)
 	wide: boolean?, -- a wide landmark block: its fine pieces from further off (WIDE_FINE)
@@ -166,11 +173,13 @@ type Farm = {
 	-- A tree (FarmProps "Model" piece) was left out of its near or mid shape while the trees'
 	-- meshes were on their way: built again once they're here.
 	redo: boolean?,
+	recar: { [string]: boolean }?, -- vehicles drawn in blocks while their shapes load
 	midGoing: boolean?, -- its simple shape is fading away (client/FadeIn.hide)
 	cover: boolean?, -- a ground cover or crop cell (only its near pieces, built through the queue)
 	gone: boolean?, -- dropped while it was being built: what that build made is cleared at the end
 	version: (() -> string)?, -- its pieces are made again when this changes (shared/PastMarks)
 	made: string?, -- (what it said when they were made)
+	surf: boolean?, -- wears the game's own surfaces (shared/Surfaces)
 	tag: string?, -- "farm:<seed>" or "shed:<id>": Farmland.built hears when its pieces are built
 }
 
@@ -333,6 +342,14 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		e.Parent = at
 		at.Parent = part
 	end
+	if p.knock then
+		-- Part of something on the pavement a car knocks over (client/Knocks).
+		Knocks.mark(part, p.knock, p.solid == true)
+	end
+	if p.hang then
+		-- Strung between two lamps: down with either.
+		Knocks.hang(part, p.hang)
+	end
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
 		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
@@ -369,7 +386,11 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			label.TextScaled = true
 			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 			label.FontFace = font
-			local outline = if p.ts == "none" then 0 else SignText.outline(p.h * px, p.tw or (if p.ts then 2 else 6))
+			-- (Dark letters take no outline they didn't ask for: a dark one round them ran the
+			-- letters together, such as the desert pumps' numbers.)
+			local c = label.TextColor3
+			local dark = c.R * 0.3 + c.G * 0.59 + c.B * 0.11 <= 0.35
+			local outline = if p.ts == "none" or (dark and not p.ts) then 0 else SignText.outline(p.h * px, p.tw or (if p.ts then 2 else 6))
 			if outline > 0 then
 				local stroke = Instance.new("UIStroke")
 				stroke.Thickness = outline
@@ -476,13 +497,42 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = if lod == "near" then "Near" elseif lod == "fine" then "Fine" else "Mid"
 	local spots: { any } = {}
+	-- Vehicles (s = "Car": shared/RealCar): up close the real model in place of the blocks marked
+	-- with its name (instead), once its shapes are in; the solid ones stay, unseen.
+	local real: { [string]: boolean } = {}
+	if lod ~= "mid" then
+		for _, p in piecesOf(f) do
+			if p.s == "Car" then
+				if RealCar.ready({ [p.car] = true }) then
+					real[p.car] = true
+				else
+					f.recar = f.recar or {};
+					(f.recar :: any)[p.car] = true
+				end
+			end
+		end
+	end
 	for _, p in piecesOf(f) do
 		if p.lod == lod or (p.lod == "both" and lod ~= "fine") then
 			if p.who then
 				-- Where someone stands (a street vendor and their customers: shared/Vendors; road
 				-- workers: shared/Roadworks), for
 				-- client/InsidePeople to draw; no part of its own.
-				table.insert(spots, { a = p.u, b = p.v, y = p.y, turn = p.ry or 0, role = p.who, dress = p.dress, keep = p.keep })
+				table.insert(spots, { a = p.u, b = p.v, y = p.y, turn = p.ry or 0, role = p.who, dress = p.dress, keep = p.keep, stall = p.stall, leap = p.leap })
+				continue
+			end
+			if p.s == "Car" then
+				if real[p.car] then
+					local car = RealCar.build({ model = p.car, color = Color3.fromHex(p.c), stripe = if p.c2 then Color3.fromHex(p.c2) else nil, rust = if p.rust then Color3.fromHex(p.rust) else nil, scale = p.sc, cf = f.frame * rest(p), name = p.n })
+					if car then
+						car.Parent = m
+					end
+					giveWay()
+				end
+				continue
+			end
+			local hidden = p.instead ~= nil and real[p.instead] == true
+			if hidden and not p.solid then
 				continue
 			end
 			if p.s == "Model" then
@@ -498,6 +548,13 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				continue
 			end
 			local part, cf = make(p, f.frame)
+			if hidden then
+				part.Transparency = 1
+				part.CastShadow = false
+			end
+			if f.surf and not hidden then
+				Surfaces.wear(part, p.m, p.s, p.n)
+			end
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
 				part.CastShadow = false
@@ -519,7 +576,14 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				-- Turn about the hub: the blade's own frame, spun about its v axis.
 				table.insert(f.blades, { part = part, base = f.frame * CFrame.new(p.u, p.y, p.v), spin = p.spin, rz = p.rz or 0, off = CFrame.new(p.su or 0, p.sy or 0, 0) } :: any)
 			end
+			if p.sway and lod ~= "mid" then
+				PlantSway.add(m, part, p.sway, f.frame) -- (it leans off whoever comes through)
+			end
 			part.Parent = m
+			if p.proud then
+				-- Road paint: flush with the road up close.
+				FlatPaint.mark(part, p.proud, p.low)
+			end
 			giveWay()
 		end
 	end
@@ -752,6 +816,8 @@ function Farmland.start()
 				outMid = if s.far then math.huge elseif s.rows then ROW_OUT_MID elseif s.tall > 0 then CITY_OUT_MID else nil,
 				rows = s.rows,
 				wide = s.wide,
+				tower = s.far,
+				surf = true,
 			})
 		end
 		-- Mango Key (shared/Island): the Coast Road's asphalt and lines, Port Sol's shops, square,
@@ -773,6 +839,13 @@ function Farmland.start()
 		-- and tower (shared/SnowLake), Eagle Leap (shared/SnowLeapSite), its secret (shared/ValePlaces) and its pinewoods (shared/SnowWoods).
 		-- (And the country roads' painted lines, shared/RoadPaint.)
 		local places = { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() }
+		-- The suburbs round Velora: their streets' paint and drains (shared/SuburbStreets), and the
+		-- homes' yards with the fence round them all (shared/SuburbYards).
+		do
+			local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
+			table.insert(places, (require(Shared:WaitForChild("SuburbStreets")) :: any).paint(Edge))
+			table.insert(places, (require(Shared:WaitForChild("SuburbYards")) :: any).spots(Edge, Catalog.SEASON))
+		end
 		if LostValley.OPEN then
 			-- The Lost Valley behind the south-west cliffs: its gate, tunnel, camp and ruins
 			-- (shared/ValleyPlaces), its temple (shared/ValleyTemple) and its jungle (shared/ValleyJungle).
@@ -814,12 +887,13 @@ function Farmland.start()
 					city = s.city,
 					wide = s.wide,
 					close = s.close,
-					midAt = if s.far then math.huge elseif s.hill then HILL_MID else nil,
-					outMid = if s.far then math.huge elseif s.hill then HILL_OUT_MID else nil,
+					midAt = if s.far then math.huge elseif s.hill then HILL_MID else s.reach,
+					outMid = if s.far then math.huge elseif s.hill then HILL_OUT_MID elseif s.reach then s.reach + CLOSE_OUT else nil,
 					valley = s.valley,
 					gull = s.gull,
 					version = s.version,
 					tag = s.tag,
+					surf = s.surf,
 				})
 			end
 		end
@@ -883,7 +957,7 @@ function Farmland.start()
 		-- Phones and low graphics settings (looked at every update): city blocks' detail closer in.
 		local low = false
 		local function wantsNear(f: Farm, d: number): boolean
-			if f.city and low then
+			if f.city and low and not f.close then
 				return if f.near then d < CITY_OUT_NEAR_LOW else d < CITY_NEAR_LOW
 			end
 			if f.close then
@@ -902,6 +976,10 @@ function Farmland.start()
 		-- Whether its simple shape shows at d (a little further to drop it than to make it).
 		local function wantsMid(f: Farm, d: number): boolean
 			local shown = f.mid ~= nil and f.mid.Parent ~= nil
+			-- (Out on Mango Key the towers aren't drawn (client/Horizon): their masts hung in the sky.)
+			if f.tower and d > CITY_OUT_MID and player:GetAttribute("OnIsland") == true then
+				return false
+			end
 			if f.rows and low then
 				return d < (if shown then ROW_OUT_MID_LOW else ROW_MID_LOW)
 			end
@@ -918,6 +996,19 @@ function Farmland.start()
 						FadeIn.stop(had)
 						had:Destroy()
 						;(f :: any)[key] = nil
+					end
+				end
+			end
+			if f.recar and RealCar.ready(f.recar) then
+				-- (Its vehicles' shapes are in.)
+				f.recar = nil
+				for _, key in { "near", "fine" } do
+					local had = (f :: any)[key] :: Model?
+					if had then
+						dropBlades(f, had)
+						FadeIn.stop(had)
+						had:Destroy();
+						(f :: any)[key] = nil
 					end
 				end
 			end
@@ -1128,7 +1219,7 @@ function Farmland.start()
 		end
 		local GC = GroundCover.CELL
 		local covers, updateCovers = nearCells(GC, COVER, COVER_LOW, COVER_OUT, function(ix: number, iz: number)
-			return GroundCover.cell(ix, iz, Catalog.SEASON)
+			return GroundCover.cell(ix, iz, Catalog.SEASON, lowGraphics())
 		end)
 		local function onIsland(eye: Vector3): boolean
 			return Island.inBox(eye.X, eye.Z, 150) and eye.Y < Island.sample(eye.X, eye.Z).h + 220

@@ -252,6 +252,24 @@ return function(test)
 		assert(paid[10].p.car == "vandal" and paid[11].p.car == nil, "paid with the tenth only")
 	end)
 
+	test("chase: a police car driving into the player isn't their crime", function()
+		assert(Chase.own(0, 0, 10, 0, 90) == 0, "parked, and hit")
+		assert(Chase.own(-60, 0, 10, 0, 40) == 0, "hit from behind, driving away from it")
+		assert(Chase.crime("cop", Chase.own(18, 0, 10, 0, 100)) == 0, "a head-on that was nearly all theirs")
+		assert(Chase.crime("cop", Chase.own(75, 0, 10, 0, 119)) == 1, "driving flat out into one is")
+		assert(Chase.own(75, 0, 10, 0, 30) == 30, "never more than the bump was")
+	end)
+
+	test("chase: the police let knocks go and only come for real crimes", function()
+		assert(Chase.crime("ram", 45) == 0 and Chase.crime("walker", 20) == 0 and Chase.crime("cop", 15) == 0, "knocks are nothing")
+		for _, kind in { "ram", "walker" } do
+			assert(Chase.crime(kind, 200) < 1, `one {kind} is never enough`)
+			assert(Chase.crime(kind, 100) * 3 - Chase.CALM * 10 >= 1, `three {kind}s in ten seconds are`)
+		end
+		assert(Chase.crime("cop", 30) == 0.5 and Chase.crime("cop", 60) == 1, "ramming a police car hard is")
+		assert(Chase.crime("redlight", 100) == 0, "anything else isn't one")
+	end)
+
 	-- A wanted player's car and a cop's, `gap` studs apart.
 	local function cars(gap: number, speed: number)
 		return { { id = 1, x = mx + gap, z = mz, speed = 30 } }, { { id = 2, x = mx, z = mz, speed = speed } }

@@ -15,7 +15,7 @@ local CallCardArt = require(script.Parent.CallCardArt)
 local CallCards = {}
 
 local LINE = Ui.LINE
-local CHIP = { rare = "#e1f5fe", epic = "#ede7f6", legendary = "#fff8e1" }
+local CHIP = { rare = "#e1f5fe", epic = "#ede7f6", legendary = "#ffe07a" }
 
 -- The card you're looking at stays picked while the page redraws; opening the tab starts on
 -- the one you wear.

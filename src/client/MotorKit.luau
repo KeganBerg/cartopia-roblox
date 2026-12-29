@@ -117,18 +117,25 @@ function MotorKit.say(who: string, line: string, done: (() -> ())?)
 	StoryTalk.play({ { who = who, line = line } }, done)
 end
 
--- One of them for the talk card: its parts in a WorldModel, and a camera on its face.
-function MotorKit.face(cast: any): (WorldModel, Camera)
+-- One of them for the talk card (client/StoryTalk.portrait), its parts in a WorldModel, and for
+-- a big one a block the size of the part to show (cast.box: x, y, z, w, h, d), not in the picture.
+function MotorKit.face(cast: any): (WorldModel, Model?)
 	local world = Instance.new("WorldModel")
 	local list: { any } = {}
 	Halls.model(list, cast.model, 0, 0, 0, { groups = cast.groups, shadow = false })
 	for _, p in list do
 		(Farmland.make(p, CFrame.identity) :: BasePart).Parent = world
 	end
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = 30
-	cam.CFrame = CFrame.lookAt(Vector3.new(cast.eye[1], cast.eye[2], cast.eye[3]), Vector3.new(cast.at[1], cast.at[2], cast.at[3]))
-	return world, cam
+	local b = cast.box
+	if b then
+		local m = Instance.new("Model")
+		local part = Instance.new("Part")
+		part.Size = Vector3.new(b[4], b[5], b[6])
+		part.CFrame = CFrame.new(b[1], b[2], b[3])
+		part.Parent = m
+		return world, m
+	end
+	return world, nil
 end
 
 -- ---- A line over the screen's foot --------------------------------------------------------------------

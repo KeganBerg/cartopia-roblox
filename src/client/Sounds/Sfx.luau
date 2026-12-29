@@ -43,6 +43,9 @@ local STORM = Assets.sprites.storm or { id = 0, regions = {} }
 local PRISON = Assets.sprites.prison or { id = 0, regions = {} }
 -- Canary Deep's (client/Mine).
 local MINE = Assets.sprites.mine or { id = 0, regions = {} }
+-- Softer remakes of everyday sounds (tools/audio/softfx.py; Kegan picked them, 2026-12-28), under the
+-- names of the ones they replace. The old ones stay as the fallback until this sprite is uploaded.
+local SOFTER = Assets.sprites.soft or { id = 0, regions = {} }
 local loaded = false
 
 -- Loads the sprites once, so the first click isn't silent while they download.
@@ -52,7 +55,7 @@ function Sfx.preload()
 	end
 	loaded = true
 	local list = {}
-	for _, sp in { SPRITE, FEATURES } do
+	for _, sp in { SOFTER, SPRITE, FEATURES } do
 		local s = if sp.id ~= 0 then Mixer.sound(sp.id, Mixer.effects, "SfxSprite") else nil
 		if s then
 			table.insert(list, s)
@@ -69,7 +72,11 @@ local againAt: { [string]: number } = {}
 
 -- Which sprite holds a sound, and where in it.
 local function find(name: string): (any, any)
-	local part = SPRITE.regions[name]
+	local part = if SOFTER.id ~= 0 then SOFTER.regions[name] else nil
+	if part then
+		return SOFTER, part
+	end
+	part = SPRITE.regions[name]
 	if part then
 		return SPRITE, part
 	end
@@ -122,7 +129,7 @@ function Sfx.play(name: string, opts: { volume: number?, speed: number?, length:
 	Mixer.region(s, part.start, length)
 	local speed = o.speed or 1
 	s.PlaybackSpeed = speed
-	local volume = (o.volume or 1) * (if sp == FEATURES then Sfx.SOFT else 1)
+	local volume = (o.volume or 1) * (if sp == FEATURES or (sp == SOFTER and FEATURES.regions[name]) then Sfx.SOFT else 1)
 	s.Volume = volume
 	s:Play()
 	-- Cut short: fade its last moment out rather than stop it mid-wave.

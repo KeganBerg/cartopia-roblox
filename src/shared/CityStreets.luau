@@ -230,6 +230,27 @@ function CityStreets.left(axis: "x" | "z", t: number): number
 	return 0
 end
 
+-- The crossings on the race this player's in (client/WorldLife.clearCourse), by district and by
+-- "<x>,<z>": the ways the racer comes into each. Set on this device alone: everyone else's lights
+-- carry on as ever.
+CityStreets.course = {} :: { [string]: { [string]: { x: boolean, z: boolean } } }
+
+function CityStreets.held(d: District, x: number, z: number): { x: boolean, z: boolean }?
+	local c = CityStreets.course[d.name]
+	return c and c[`{x},{z}`]
+end
+
+-- The lights at the crossing on (x, z) (its street lines, the district's own) now: for traffic along
+-- x and along z. On a race's course: green the way the racer comes, red across, till it's over.
+function CityStreets.show(d: District, x: number, z: number, now: number): (Light, Light)
+	local h = CityStreets.held(d, x, z)
+	if h then
+		return if h.x then "green" else "red", if h.z then "green" else "red"
+	end
+	local t = CityStreets.phase(x, z, now)
+	return CityStreets.light("x", t), CityStreets.light("z", t)
+end
+
 -- Seconds since the green began for walking along `axis` (with the traffic going the same way:
 -- the people crossing the streets across it), or nil while that traffic has amber or red.
 function CityStreets.walking(axis: "x" | "z", t: number): number?

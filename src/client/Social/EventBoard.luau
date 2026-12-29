@@ -36,8 +36,8 @@ local function banner(list: Instance, period: string, theme: any, ends: number, 
 	b:SetAttribute("Flat", true)
 	local w = math.ceil(Ui.textWidth(string.upper(name), 24)) + 4
 	Ui.text({ Name = "Name", Text = string.upper(name), TextSize = 24, Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0, w, 1, 0), Parent = b })
-	Ui.text({ Name = "Win", Text = "Top 100 win a trophy", Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Color3.fromHex("#ffe2b8"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(w + 28, 0), Size = UDim2.new(1, -w - 28 - 250, 1, 0), Parent = b })
-	Ui.text({ Name = "Ends", Text = `⏳ Ends {when(ends)}`, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Color3.fromHex("#ffe2b8"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0, 240, 1, 0), Parent = b })
+	Ui.text({ Name = "Win", Text = "Top 100 win a trophy", Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.WHITE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(w + 28, 0), Size = UDim2.new(1, -w - 28 - 250, 1, 0), Parent = b })
+	Ui.text({ Name = "Ends", Text = `⏳ Ends {when(ends)}`, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.WHITE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0, 240, 1, 0), Parent = b })
 end
 
 -- Draws the board under the Leaderboards switches. kit: the Friends panel's row/note/visit/card.

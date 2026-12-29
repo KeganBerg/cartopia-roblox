@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
@@ -52,7 +53,8 @@ function MetroClient.start()
 		folder.Parent = workspace
 		for _, p in pieces do
 			rest()
-			local part = Instance.new("Part")
+			-- (CornerWedge: a kerb's corner at a gate street, shared/SuburbStreets.)
+			local part: BasePart = if p.s == "CornerWedge" then Instance.new("CornerWedgePart") :: any else Instance.new("Part")
 			part.Name = p.n
 			part.Anchored = true
 			part.Size = Vector3.new(p.w, p.h, p.d)
@@ -84,11 +86,17 @@ function MetroClient.start()
 				label.TextScaled = true
 				label.TextColor3 = Color3.new(1, 1, 1)
 				label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+				-- (Outlined, with a clear margin round the words and the capitals in the board's middle,
+				-- as client/Farmland letters every other sign: shared/SignText.)
+				local w, h = p.w * gui.PixelsPerStud, p.h * gui.PixelsPerStud
+				local outline = SignText.outline(h, 6)
 				local stroke = Instance.new("UIStroke")
-				stroke.Thickness = 6
+				stroke.Thickness = outline
 				stroke.Color = Color3.fromHex("#0d1b2a")
 				stroke.Parent = label
+				SignText.pad(label, w, h, p.pad, outline)
 				label.Parent = gui
+				SignText.centre(label, "LuckiestGuy")
 				gui.Parent = part
 			end
 			part.Parent = folder

@@ -14,11 +14,11 @@ local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
 local Kit = require(script.Parent.Kit)
 local Juice = require(script.Parent.Parent.Juice)
+local Glide = require(script.Parent.Parent.Glide)
 local Town = require(script.Parent.Parent.Town)
 
 local Fly = {}
 
-local FLIGHT = 0.9
 local FALLBACK = { coins = Vector2.new(140, 26), bucks = Vector2.new(140, 59), parts = Vector2.new(140, 92), xp = Vector2.new(54, 54) }
 local FACE = { coins = "$", parts = "⚙", xp = "★", bucks = "💎" }
 
@@ -126,35 +126,23 @@ local function piece(layer: Instance, res: string): GuiObject
 	return Ui.text({ Text = FACE[res], TextSize = 22, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(26, 26), ZIndex = 46, TextColor3 = Color3.fromHex("#ffd54f"), Stroke = 1.5, Parent = layer })
 end
 
-local function launch(layer: Instance, from: Vector2, to: Vector2, res: string, n: number, delay: number)
+local function launch(layer: GuiObject, from: Vector2, to: Vector2, res: string, n: number, delay: number)
+	local _, unit = measure(layer)
+	local size = layerSize(layer, if unit > 0 then unit else 1)
 	for i = 1, n do
-		task.delay(delay + (i - 1) * 0.045, function()
-			if layer.Parent == nil then
-				return
-			end
-			local el = piece(layer, res)
-			el.Position = UDim2.fromOffset(from.X, from.Y)
-			local a = math.pi * (0.15 + 0.7 * math.random()) + math.pi
-			local spread = 30 + math.random() * 34
-			local b = from + Vector2.new(math.cos(a) * spread, math.sin(a) * spread * 0.9)
-			-- Pop out in a little fountain, then whoosh to the counter.
-			TweenService:Create(el, TweenInfo.new(FLIGHT * 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(b.X, b.Y) }):Play()
-			task.delay(FLIGHT * 0.45, function()
-				if el.Parent then
-					TweenService:Create(el, TweenInfo.new(FLIGHT * 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(to.X, to.Y) }):Play()
-				end
-			end)
-			task.delay(FLIGHT, function()
-				el:Destroy()
-			end)
-		end)
+		local a = math.pi * (0.15 + 0.7 * math.random()) + math.pi
+		local spread = 30 + math.random() * 34
+		local pop = from + Vector2.new(math.cos(a) * spread, math.sin(a) * spread * 0.9)
+		-- Out in a little fountain, then away to the counter (client/Glide).
+		Glide.fly(piece(layer, res), size, from, pop, to, delay + (i - 1) * 0.045)
 	end
 end
 
 -- "+120" floating up from the building.
 local function label(layer: Instance, from: Vector2, text: string)
 	local l = Ui.text({ Name = "FlyLabel", Text = text, TextSize = 22, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(from.X, from.Y), Size = UDim2.fromOffset(Ui.textWidth(text, 22) + 10, 26), ZIndex = 47, Stroke = 2, Shadow = 3, Parent = layer })
-	TweenService:Create(l, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(from.X, from.Y - 60) }):Play()
+	-- (Up briskly, then still: words move by whole pixels, so a slow drift showed each one.)
+	TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(from.X, from.Y - 60) }):Play()
 	task.delay(1.3, function()
 		l:Destroy()
 	end)

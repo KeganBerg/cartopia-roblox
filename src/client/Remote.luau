@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
+local NameWait = require(ReplicatedStorage.Shared:WaitForChild("NameWait")) :: any
 
 local remotes = ReplicatedStorage:WaitForChild("Cartopia")
 local actRemote = remotes:WaitForChild("Act") :: RemoteFunction
@@ -144,7 +145,7 @@ function Remote.act(name: string, ...: any): (boolean, any)
 	end
 	if not ok then
 		warn(`[Cartopia] {name} refused: {result}`)
-		failed:Fire(WHY[result] or "That didn't work. Try again.")
+		failed:Fire(WHY[result] or NameWait.words(result) or "That didn't work. Try again.")
 	end
 	return ok, result
 end
@@ -233,7 +234,7 @@ function Remote.social(op: string, arg: any?, quiet: boolean?): (boolean, any)
 		return false, "no answer"
 	end
 	if not ok and not quiet then
-		failed:Fire(WHY[result] or "That didn't work. Try again.")
+		failed:Fire(WHY[result] or NameWait.words(result) or "That didn't work. Try again.")
 	end
 	return ok, result
 end

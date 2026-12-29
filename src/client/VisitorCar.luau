@@ -22,6 +22,7 @@ local store = require(Game.store) :: any
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
+local BubbleRow = require(script.Parent.BubbleRow)
 local Icons = require(script.Parent.Icons)
 local Placement = require(script.Parent.Placement)
 local Visitors = require(script.Parent.Visitors)
@@ -39,14 +40,6 @@ local TOUR_COLORS = { "#80deea", "#f8bbd0", "#c5e1a5", "#ffe082" }
 -- How fast each kind drives (TownCars.tsx).
 local CRUISE = { racer = 2.6, mystery = 2.2 }
 
--- The badge's look by kind (.badge-visitor-*): fill top and bottom, text colour.
-local LOOKS = {
-	racer = { "#ff7043", "#d84315", "#ffffff" },
-	tourist = { "#fff8e1", "#ffecb3", "#1b2a4a" },
-	mystery = { "#5e35b1", "#311b92", "#ffffff" },
-	barn = { "#ffb74d", "#ef6c00", "#ffffff" },
-}
-
 local traffic = TownLife._traffic
 local models: { [string]: Model } = {}
 -- Each car's pieces, for rolling its wheels as it drives (client/CarDetail).
@@ -55,7 +48,7 @@ local sizes: { [string]: { number } } = {}
 local shownId: string? = nil
 local folder: Folder? = nil
 
-type Badge = { gui: BillboardGui, shadow: Frame, face: GuiButton, label: TextLabel, coin: GuiObject?, kind: string, id: string }
+type Badge = { gui: BillboardGui, shadow: Frame, face: GuiButton, row: BubbleRow.Row, kind: string, id: string }
 local badge: Badge? = nil
 
 local function now(): number
@@ -150,33 +143,34 @@ local function makeBadge(parent: Instance, v: any, adornee: Instance): Badge
 		ResetOnSpawn = false,
 		Parent = parent,
 	})
-	local look = LOOKS[v.kind] or LOOKS.racer
+	-- Plain white whoever it is, like every bubble over the town (Kegan, 2026-12-29).
 	local shadow, face = Ui.shadowed({ Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(110, H + 4), Parent = gui }, {
 		radius = 16,
 		stroke = 3,
-		drop = 3,
+		-- (The lip under it is the outline's own navy and tucks under it: a paler one drew a
+		-- thin light line along the bottom and across the pointer.)
+		drop = 2.5,
+		baseColor = Ui.LINE,
 		dark = 0.35,
 		color = Ui.WHITE,
 		class = "TextButton",
 	})
-	Ui.gradient(look[1], look[2]).Parent = face
-	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow })
-	local label = Ui.text({ Name = "Label", Text = "", TextSize = 15, TextColor3 = Color3.fromHex(look[3]), Size = UDim2.fromScale(1, 1), Shadow = if look[3] == "#ffffff" then 1 else nil, Parent = face })
+	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
+		Ui.corner(2),
+		Ui.stroke(3),
+	})
 	local coin: GuiObject? = nil
 	if v.kind == "tourist" then
-		-- 📸 and the gold coin (.coin).
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		-- The baked coin (tools/icons), centred; a typed "$" sat off the coin's middle.
+		-- 📸 and the gold coin (.coin): the baked one (tools/icons); a typed "$" sat off its middle.
 		local c = Icons.picture("coin", face, 22)
 		c.Name = "Coin"
-		c.AnchorPoint = Vector2.new(1, 0.5)
-		c.Position = UDim2.new(1, -6, 0.5, 0)
 		coin = c
 	end
+	local row = BubbleRow.new(face, { h = H + 4, size = 15, icon = if coin then 19 else nil, after = coin })
 	;(face :: GuiButton).Activated:Connect(function()
 		Visitors.tap()
 	end)
-	return { gui = gui, shadow = shadow, face = face, label = label, coin = coin, kind = v.kind, id = v.id }
+	return { gui = gui, shadow = shadow, face = face, row = row, kind = v.kind, id = v.id }
 end
 
 -- The badge's text (VisitorBadges).
@@ -247,13 +241,9 @@ local function updateBadge(t: number)
 		b.gui.Enabled = shown
 	end
 	local text = VisitorCar.label(v, t)
-	if b.label.Text ~= text then
-		Ui.setText(b.label, text)
-		local w = math.max(56, math.ceil(Ui.textWidth(text, 15)) + 24 + (if b.coin then 26 else 0))
+	local w = b.row.set(text)
+	if b.shadow.Size.X.Offset ~= w then
 		b.shadow.Size = UDim2.fromOffset(w, H + 4)
-		if b.coin then
-			b.label.Position = UDim2.fromOffset(10, 0)
-		end
 	end
 	b.face.Active = not Visitors.busy
 	-- bob: 6px up and back every 0.9 s; the mystery car's badge pulses instead (badgepulse).
@@ -297,15 +287,13 @@ function VisitorCar.step(dt: number)
 			m:ScaleTo(k)
 		end
 		local at = CFrame.new((origin :: Vector3) + Vector3.new(a.x * S, 0.02 * S, a.z * S)) * CFrame.Angles(0, a.yaw, 0)
-		m:PivotTo(at)
 		-- Its wheels roll with how far it moved and the front pair steer, like the town's own cars.
 		local d = details[uid]
 		if d then
 			local cam = workspace.CurrentCamera
-			if cam then
-				CarDetail.lod(d, (at.Position - cam.CFrame.Position).Magnitude)
-			end
-			CarDetail.wheels(d, at, math.min(dt, 0.1))
+			CarDetail.place(d, at, if cam then (at.Position - cam.CFrame.Position).Magnitude else nil, math.min(dt, 0.1))
+		else
+			m:PivotTo(at)
 		end
 	end
 	updateBadge(now())
@@ -325,5 +313,6 @@ end
 
 VisitorCar._traffic = traffic
 VisitorCar._models = models
+VisitorCar._updateBadge = updateBadge
 
 return VisitorCar

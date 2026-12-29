@@ -11,6 +11,7 @@ local Metro = require("../../src/shared/Metro")
 local Downtown = require("../../src/shared/Downtown")
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
+local SuburbStreets = require("../../src/shared/SuburbStreets")
 local Interiors = require("../../src/shared/Interiors")
 local Floors = require("../../src/shared/Floors")
 local FarmProps = require("../../src/shared/FarmProps")
@@ -183,14 +184,128 @@ for _, s in BizSpots.list("cart") do
 	table.insert(rings, { key = `cart {s.key}`, x = s.x, y = y, z = s.z, yaw = s.yaw, r = 3.2, tries = {} })
 end
 
+-- The blue signs to the Mango Key ferry (shared/Signposts.ferry): the post's foot and the panel.
+local ferrySigns = {}
+do
+	local Signposts = require("../../src/shared/Signposts")
+	for i, s in Signposts.ferry() do
+		local px, pz, mx, mz = Signposts.frame(s)
+		table.insert(ferrySigns, { i = i, y = s.y, px = px, pz = pz, mx = mx, mz = mz, yaw = math.atan2(s.dx, s.dz), low = Signposts.CLEAR, w = Signposts.WIDTH, h = Signposts.ROW + 2.4 })
+	end
+end
+
+-- The windows client/Facades builds up close, on a spread of whole buildings: every row building over
+-- a low street's shops (they stand wall to wall, so their windows meet) and Highvale's towers, each
+-- with its spot's other pieces round it: { name, pieces, ground }.
+local Facades = require("../../src/shared/Facades")
+local PLAN = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } -- (client/Facades' SIDES: front, back, left, right)
+local GLAZED_TO = 130 -- (a tower's windows this far up: they repeat from there)
+local function glazed(name: string, pieces: { any }): any
+	local out, boxes = table.clone(pieces), {}
+	for _, p in pieces do
+		if p.win then
+			table.insert(boxes, { p = p, x = p.u, z = p.v, y0 = p.y - p.h / 2, y1 = p.y + p.h / 2, w = p.w, d = p.d, yaw = 0 })
+		end
+	end
+	for _, b in boxes do
+		local others = {}
+		for _, o in boxes do
+			if o ~= b then
+				table.insert(others, o)
+			end
+		end
+		local style = Facades.style(b.p.seed)
+		for k, n in PLAN do
+			local side = n[1] ~= 0
+			local across, half = if side then b.d else b.w, if side then b.w / 2 else b.d / 2
+			-- (x across the face is up x out, as in the client's frame.)
+			local ax, az = n[2], -n[1]
+			local fx, fz = b.x + n[1] * half, b.z + n[2] * half
+			local f = Facades.face(across, b.p.h, b.p.c, b.p.seed * 4 + k, style)
+			Facades.ends(f, { x = fx, y = b.y0, z = fz, ax = ax, az = az }, others)
+			local nci, ncj = Facades.chunks(f)
+			for ci = 0, nci - 1 do
+				for cj = 0, ncj - 1 do
+					-- (A chunk inside another building isn't built, as in the client.)
+					local x0, x1, y0, y1 = Facades.rect(f, ci, cj)
+					if y0 > GLAZED_TO then
+						continue
+					end
+					local m, y = (x0 + x1) / 2, b.y0 + (math.max(y0, (f.first or 0) * f.cv) + y1) / 2
+					local px, pz = fx + ax * m + n[1] * 2.5, fz + az * m + n[2] * 2.5
+					local hid = false
+					for _, o in others do
+						hid = hid or (math.abs(px - o.x) < o.w / 2 and math.abs(pz - o.z) < o.d / 2 and y > o.y0 and y < o.y1)
+					end
+					if hid then
+						continue
+					end
+					for _, q in Facades.chunk(f, ci, cj) do
+						table.insert(out, { n = "Win" .. q.n, s = "Block", u = fx + ax * q.x + n[1] * q.z, y = b.y0 + q.y - Facades.DROP[k], v = fz + az * q.x + n[2] * q.z, w = if side then q.d else q.w, h = q.h, d = if side then q.w else q.d, c = q.c, m = q.m, t = q.t, lod = "near" })
+					end
+				end
+			end
+		end
+	end
+	return { name = name, pieces = out, ground = 0 }
+end
+local glazing = {}
+local function glaze(town: string, spots: { any }, step: number, towers: { any }?)
+	local byPlace, order = {}, {}
+	for _, sp in spots do
+		local key = `{math.floor(sp.x)},{math.floor(sp.z)}`
+		local g = byPlace[key]
+		if not g then
+			g = { pieces = {}, win = false, at = sp }
+			byPlace[key] = g
+			table.insert(order, g)
+		end
+		for _, p in sp.pieces or {} do
+			table.insert(g.pieces, p)
+			g.win = g.win or p.win == true
+		end
+	end
+	-- (And client/Horizon's towers, each with the lot it stands on.)
+	for _, r in towers or {} do
+		local best, near = nil, math.huge
+		for _, g in order do
+			local far = (g.at.x - r[1]) ^ 2 + (g.at.z - r[3]) ^ 2
+			if far < near then
+				best, near = g, far
+			end
+		end
+		if best and r[4] >= 12 and r[6] >= 12 then
+			local c, s = math.cos(r[7]), math.sin(r[7])
+			local dx, dz = r[1] - best.at.x, r[3] - best.at.z
+			table.insert(best.pieces, { n = "Tower", s = "Block", u = dx * c - dz * s, y = r[2] - best.at.y + 0.6, v = dx * s + dz * c, w = r[4], h = r[5], d = r[6], c = r[8], lod = "both", win = true, seed = r[9] })
+			best.win = true
+		end
+	end
+	local k = 0
+	for _, g in order do
+		if g.win then
+			k += 1
+			if k % step == 1 then
+				table.insert(glazing, glazed(`{town} windows {k}`, g.pieces))
+			end
+		end
+	end
+end
+local metroSpots, downtownSpots = Metro.spots(season), Downtown.spots(Landscape, season)
+glaze("Velora", metroSpots, 14, Metro.towers(true))
+glaze("Highvale", downtownSpots, 8)
+
 print(enc({
 	rooms = rooms,
+	glazing = glazing,
+	ferrySigns = ferrySigns,
 	homeRings = rings,
 	season = season,
-	metro = Metro.spots(season),
-	downtown = Downtown.spots(Landscape, season),
+	metro = metroSpots,
+	downtown = downtownSpots,
 	metroFixed = Metro.fixed(season),
 	edgeFixed = MetroEdge.fixed(season),
+	streetFixed = SuburbStreets.fixed(MetroEdge, season),
 	metroProps = Metro.props(),
 	downtownProps = Downtown.props(Landscape),
 	towers = Metro.towers(false),

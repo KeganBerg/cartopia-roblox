@@ -6,6 +6,7 @@
 local Landscape = require("../src/shared/Landscape")
 local Metro = require("../src/shared/Metro")
 local MetroEdge = require("../src/shared/MetroEdge")
+local SuburbYards = require("../src/shared/SuburbYards")
 local Catalog = require("../src/shared/Models/Catalog")
 
 local function footprint(m)
@@ -87,11 +88,13 @@ return function(test)
 				assert(hasMailbox(m) == (d[4] == true), `{d[1]}: own mailbox {hasMailbox(m)}, marked {d[4] == true}`)
 			end
 		end
-		-- And the lots' mailboxes (MetroEdge.props) go only to homes without one.
+		-- And the lots' mailboxes (shared/SuburbYards) go only to homes without one.
 		local mails = 0
-		for _, q in MetroEdge.props() do
-			if q.name == "prop:mail" then
-				mails += 1
+		for _, s in SuburbYards.spots(MetroEdge, "winter") do
+			for _, p in s.make() do
+				if p.n == "MailPost" then
+					mails += 1
+				end
 			end
 		end
 		local want = 0
@@ -517,5 +520,41 @@ return function(test)
 		assert(not MetroEdge.solid(Metro.toWorld(0, MetroEdge.SOLID_FROM - 5)), "before the exits")
 		assert(not MetroEdge.solid(Metro.toWorld(MetroEdge.SOLID_U + 5, 9100)), "the cliffs")
 		assert(not MetroEdge.solid(Metro.toWorld(0, V1 + 5)), "the city")
+	end)
+
+	test("metroedge: the highway's sign boards hang inside their gantry's legs, evenly", function()
+		local legs, boards = {}, {}
+		for _, p in Metro.fixed("winter") do
+			local u, v = Metro.toCity(p.x, p.z)
+			if p.n == "GantryLeg" then
+				table.insert(legs, { u = u, v = v, w = p.w })
+			elseif p.n == "ExitSign" or p.n == "CitySign" then
+				table.insert(boards, { u = u, v = v, w = p.w, n = p.n })
+			end
+		end
+		assert(#boards == 3 and #legs == 4, `{#boards} boards, {#legs} legs`)
+		for _, name in { "ExitSign", "CitySign" } do
+			local edges, v = {}, nil
+			for _, b in boards do
+				if b.n == name then
+					v = b.v
+					table.insert(edges, { b.u - b.w / 2, b.u + b.w / 2 })
+				end
+			end
+			for _, l in legs do
+				if math.abs(l.v - v) < 0.1 then
+					table.insert(edges, { l.u - l.w / 2, l.u + l.w / 2 })
+				end
+			end
+			table.sort(edges, function(a, b)
+				return a[1] < b[1]
+			end)
+			assert(#edges >= 3, `{name}: its legs aren't in line with it`)
+			local gap = edges[2][1] - edges[1][2]
+			assert(gap > 0.5, `{name}: {gap} from the leg`)
+			for i = 2, #edges do
+				assert(math.abs(edges[i][1] - edges[i - 1][2] - gap) < 0.01, `{name}: uneven gaps`)
+			end
+		end
 	end)
 end

@@ -99,6 +99,10 @@ local VIEWS = {
 	pip = { { -122, 7, -4 }, { -132, 6, -34 }, 68, true },
 	ringeast = { { 131, 9, 60 }, { 131, 10, -60 }, 75, true },
 	ringnorth = { { -110, 9, -110 }, { 0, 12, -112 }, 75, true },
+	ringinner = { { 134, 9, 98 }, { 116, 5, 76 }, 75, true },
+	ringouter = { { 122, 10, 78 }, { 142, 3, 98 }, 80, true },
+	bigsix = { { 14, 57, -58 }, { 2, 53, -82 }, 85, true },
+	bigsixup = { { 24, 9, -54 }, { 0, 46, -82 }, 80, true },
 	plaque = { { -21, 7, -12 }, { -30, 5, -31 }, 60, true },
 }
 for name, v in VIEWS do

@@ -1,5 +1,5 @@
 --!strict
--- Counts a car's laps in a race on a track (server/LapRaces, server/HubRace): each checkpoint in
+-- Counts a car's laps in a race on a track (server/LapRaces through server/LapPasses, server/HubRace): each checkpoint in
 -- order, the last one the finish line.
 --
 -- A checkpoint is a line right across the track, gravel and all, not a ring round its middle: a car
@@ -65,10 +65,15 @@ export type Run = {
 	cutAt: number?, -- when it was first seen back on the road past a checkpoint it missed
 	still: { x: number, z: number, at: number }?, -- off the road and hardly moving: since when, and where
 	back: { x: number, z: number, till: number }?, -- sent back to here, on its way
+	seen: { [number]: number }, -- when it was seen over each line (by checkpoint)
+	-- For a car the server sees late (server/LapPasses sets them before each look):
+	jump: number?, -- instead of JUMP
+	cutFor: number?, -- the least time a cut takes to be called
+	upTo: number?, -- checkpoints that count unseen, up to this one (never the finish)
 }
 
 function LapCount.new(track: any, laps: number, goAt: number): Run
-	return { track = track, points = track.checkpoints(laps), per = #track.checkpoints(1), next = 1, goAt = goAt, lapAt = goAt }
+	return { track = track, points = track.checkpoints(laps), per = #track.checkpoints(1), next = 1, goAt = goAt, lapAt = goAt, seen = {} }
 end
 
 -- Where a car sent back goes: the last checkpoint it passed, or its grid slot before the first.
@@ -104,8 +109,11 @@ function LapCount.step(run: Run, x: number, y: number, z: number, now: number): 
 	local px, pz = run.x or x, run.z or z
 	local pt = math.max(run.goAt, run.at or now)
 	run.x, run.z, run.at = x, z, now
-	if (x - px) ^ 2 + (z - pz) ^ 2 > LapCount.JUMP ^ 2 then
+	if (x - px) ^ 2 + (z - pz) ^ 2 > (run.jump or LapCount.JUMP) ^ 2 then
 		return "gone", nil
+	end
+	if run.next > #run.points then
+		return nil, nil -- (finished)
 	end
 	local reach = run.track.reach or LapCount.REACH
 	local before = run.next
@@ -126,6 +134,7 @@ function LapCount.step(run: Run, x: number, y: number, z: number, now: number): 
 			local lap = t - run.lapAt
 			run.bestLap = if run.bestLap then math.min(run.bestLap, lap) else lap
 			run.lapAt = t
+			run.seen[run.next] = t
 			if run.next == #run.points then
 				run.next += 1
 				return "finish", t
@@ -133,6 +142,7 @@ function LapCount.step(run: Run, x: number, y: number, z: number, now: number): 
 		end
 		run.next += 1
 	end
+	run.next = math.max(run.next, math.min((run.upTo or 0) + 1, #run.points))
 	-- Wedged off the road (against a wall, a post)?
 	local still = run.still
 	if d <= run.track.half + 4 then
@@ -156,7 +166,7 @@ function LapCount.step(run: Run, x: number, y: number, z: number, now: number): 
 		local own = run.track.custom == true
 		if past > (if own then LapCount.CUT_CUSTOM else LapCount.CUT) and past < L / 2 then
 			run.cutAt = run.cutAt or now
-			if now - (run.cutAt :: number) >= (if own then LapCount.CUT_CUSTOM_FOR else LapCount.CUT_FOR) then
+			if now - (run.cutAt :: number) >= math.max(run.cutFor or 0, if own then LapCount.CUT_CUSTOM_FOR else LapCount.CUT_FOR) then
 				run.cutAt = nil
 				return "cut", nil
 			end

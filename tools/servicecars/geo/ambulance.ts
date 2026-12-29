@@ -1,7 +1,7 @@
 import type { Kit } from '../CarModel'
 import type { ExoticFit, ExoticHelpers } from '../exoticCars'
 import { body, cabin, rr } from '../rollCars/kit'
-import { SIDES, band, beacon, box, bumper, endBand, grab, grille, handle, lamp, lightBar, plate, rbox, seam, shell, sideWindow, truckMirror } from './svckit'
+import { SIDES, band, beacon, box, bumper, endBand, grab, grille, handle, lamp, lightBar, plate, rbox, seam, shell, sideWindow, truckMirror, wipers } from './svckit'
 
 // Velora Rescue ambulance: a van-fronted box ambulance. A short bonnet with a chrome grille and
 // square lamps, a cab with a raked windscreen and a red-and-white light bar, then a tall white
@@ -30,6 +30,7 @@ export function ambulanceGeo(k: Kit, _fit: ExoticFit, h: ExoticHelpers) {
   const rake = Math.atan2(0.58 - 0.4, 0.94 - 0.6)
   k.add('black', rbox(C * 2 - 0.05, 0.33, 0.012, 0.01), [0, 0.775, 0.492], [-rake, 0, 0])
   k.add('glass', box(C * 2 - 0.08, 0.3, 0.006), [0, 0.775, 0.498], [-rake, 0, 0])
+  wipers(k, 0.49, 0.775, C * 2 - 0.08, 0.3, rake)
   for (const sd of SIDES) {
     sideWindow(k, sd, C, 0.28, 0.72, 0.25, 0.2)
     seam(k, sd, C, 0.42, 0.2, 0.42, 0.6)

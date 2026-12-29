@@ -27,6 +27,7 @@ local Kit = shared("IslandKit")
 local Interiors = shared("Interiors")
 local Town = shared("SnowTown")
 local Landscape = shared("Landscape")
+local Rooms = shared("WindowRooms")
 
 local Places = {}
 
@@ -215,7 +216,7 @@ local function eastWing(): { Piece }
 		if string.find(n, "^Lantern") or string.find(n, "^Box") or string.find(n, "^BackLog") or n == "DoorMat" or n == "WindowBox" then
 			continue
 		end
-		p.lamp = nil
+		p.lamp, p.room = nil, nil
 		if n == "ShopGlass" or n == "Fanlight" or n == "UpperGlass" or n == "SideGlass" or n == "DormerGlass" or n == "BackGlass" or n == "BackDoorPane" then
 			p.c, p.t, p.m = "#1a2024", nil, "SmoothPlastic"
 			p.solid = n == "ShopGlass"
@@ -299,7 +300,7 @@ local function tower(): { Piece }
 			local tall = if st == storeys - 1 then 6.6 else 4.8
 			for _, a in { -4, 4 } do
 				face("TowerFrame", "Block", a, y, 0.06, 4.2, tall + 0.8, 0.12, L[3], "Wood", { lod = "near" })
-				face("TowerGlass", "Block", a, y, 0.16, 3.4, tall, 0.12, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
+				face("TowerGlass", "Block", a, y, 0.16, 3.4, tall, 0.12, "#33505e", "Glass", { lod = "near", t = 0.15, room = "hotel" })
 				face("TowerBar", "Block", a, y, 0.26, 0.24, tall, 0.1, L[3], "Wood", { lod = "fine" })
 				face("TowerBar", "Block", a, y, 0.26, 3.4, 0.24, 0.1, L[3], "Wood", { lod = "fine" })
 				face("TowerSill", "Block", a, y - tall / 2 - 0.5, 0.35, 4.8, 0.35, 0.8, L[3], "Wood", { lod = "near" })
@@ -723,6 +724,36 @@ function Places.fishingFrame(i: number): Frame
 	local turn = f[3] :: number
 	return frameAt(f[1] :: number, f[2] :: number, math.sin(turn), math.cos(turn), Snow.LAKE.y)
 end
+-- A wall with real window openings: at `at` across its thickness, from a0 to a1 along it (along x, or
+-- along z if `side`), floor to top y0 to y1. holes: { a, y, w, h }, each given a trimmed frame round it
+-- and see-through glass in the wall's middle.
+local function pierced(out: Out, n: string, side: boolean, at: number, a0: number, a1: number, y0: number, y1: number, thick: number, holes: { { number } }, c: string, trim: string, pane: string, extra: { [string]: any })
+	local function put(name: string, u0: number, u1: number, v0: number, v1: number, d: number, col: string, m: string, e: { [string]: any })
+		local a, y, w, h = (u0 + u1) / 2, (v0 + v1) / 2, u1 - u0, v1 - v0
+		if side then
+			box(out, name, "Block", at, y, a, d, h, w, col, m, e)
+		else
+			box(out, name, "Block", a, y, at, w, h, d, col, m, e)
+		end
+	end
+	local cuts = {}
+	for _, q in holes do
+		table.insert(cuts, { q[1] - q[3] / 2, q[1] + q[3] / 2, q[2] - q[4] / 2, q[2] + q[4] / 2 })
+	end
+	for _, r in Rooms.around(a0, a1, y0, y1, cuts) do
+		put(n, r[1], r[2], r[3], r[4], thick, c, "WoodPlanks", table.clone(extra))
+	end
+	for _, q in cuts do
+		local t = 0.4
+		-- (Its inner edge a hair inside the hole's, so the two never lie level.)
+		local I = 0.04
+		for _, r in Rooms.around(q[1] - t, q[2] + t, q[3] - t, q[4] + t, { { q[1] + I, q[2] - I, q[3] + I, q[4] - I } }) do
+			put(pane .. "Frame", r[1], r[2], r[3], r[4], thick + 0.24, trim, "Wood", { lod = "near" })
+		end
+		put(pane, q[1], q[2], q[3], q[4], 0.14, "#a9d7e6", "Glass", { lod = "near", t = 0.6 })
+	end
+end
+
 local function fishingHut(c: string, seed: number, words: string?): { Piece }
 	local out: Out = {}
 	-- On skids, so it can be towed off before the thaw.
@@ -734,13 +765,11 @@ local function fishingHut(c: string, seed: number, words: string?): { Piece }
 	box(out, "HutFloor", "Block", 0, 0.9, 0, W, 0.4, D, "#7d5839", "WoodPlanks", { lod = "near", solid = true })
 	box(out, "HutBack", "Block", 0, 1.1 + H / 2, D / 2 - 0.2, W, H, 0.4, c, "WoodPlanks", { lod = "both", solid = true })
 	for _, e in { -1, 1 } do
-		box(out, "HutSide", "Block", e * (W / 2 - 0.2), 1.1 + H / 2, 0, 0.4, H, D, c, "WoodPlanks", { lod = "both", solid = true })
+		pierced(out, "HutSide", true, e * (W / 2 - 0.2), -D / 2, D / 2, 1.1, 1.1 + H, 0.4, { { 0.4, 5.8, 2.3, 2.3 } }, c, "#f4efe4", "HutWindow", { lod = "both", solid = true })
 		box(out, "HutFront", "Block", e * (W / 2 - 1.2), 1.1 + H / 2, -D / 2 + 0.2, 2.4, H, 0.4, c, "WoodPlanks", { lod = "both", solid = true })
 		box(out, "HutCorner", "Block", e * (W / 2), 1.1 + H / 2, -D / 2, 0.6, H, 0.6, "#f4efe4", "Wood", { lod = "near" })
 		box(out, "HutCorner", "Block", e * (W / 2), 1.1 + H / 2, D / 2, 0.6, H, 0.6, "#f4efe4", "Wood", { lod = "near" })
-		box(out, "HutWinFrame", "Block", e * (W / 2 + 0.06), 5.8, 0.4, 0.14, 3, 3, "#f4efe4", "Wood", { lod = "near" })
-		box(out, "HutWindow", "Block", e * (W / 2 + 0.12), 5.8, 0.4, 0.14, 2.3, 2.3, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
-		box(out, "HutWinBar", "Block", e * (W / 2 + 0.2), 5.8, 0.4, 0.1, 2.3, 0.2, "#f4efe4", "Wood", { lod = "fine" })
+		box(out, "HutWinBar", "Block", e * (W / 2 - 0.2), 5.8, 0.4, 0.3, 2.3, 0.2, "#f4efe4", "Wood", { lod = "fine" })
 		-- The roof, snow on it.
 		local half, rise = W / 2 + 1, 2.8
 		local len, ang = math.sqrt(half * half + rise * rise), math.atan2(rise, half)
@@ -908,7 +937,13 @@ local function depot(): { Piece }
 		span(out, "DepotDrive", "Block", { 0, Snow.sample(x1, z1).h - DEPOT.y + 0.15, -56 }, { 0, Snow.sample(x2, z2).h - DEPOT.y - 0.38, -edge - 0.5 }, 26, 0.9, "#8b8f94", "Concrete", { lod = "both", solid = true })
 	end
 	-- (The walls cast shadows: the low sun shone straight through them onto the workshop floor.)
-	box(out, "DepotBack", "Block", 0, H / 2, D, W, H, 0.8, WALL, "WoodPlanks", { lod = "both", solid = true, shadow = true })
+	do
+		local holes = {}
+		for k = 0, 5 do
+			table.insert(holes, { -W / 2 + 0.6 + (k + 0.5) * (W - 1.2) / 6, 10.6, 6.6, 3.4 })
+		end
+		pierced(out, "DepotBack", false, D, -W / 2, W / 2, 0, H, 0.8, holes, WALL, TRIM, "DepotWindow", { lod = "both", solid = true, shadow = true })
+	end
 	-- Its back, which the slopes look down on: posts, a row of high windows, a door under a lamp, tyres.
 	local bf = D + 0.4
 	box(out, "DepotPlinth", "Block", 0, 1.2, bf + 0.1, W + 1.4, 2.4, 0.8, STONE, "Cobblestone", { lod = "near" })
@@ -917,10 +952,8 @@ local function depot(): { Piece }
 	end
 	for k = 0, 5 do
 		local a = -W / 2 + 0.6 + (k + 0.5) * (W - 1.2) / 6
-		box(out, "DepotWinFrame", "Block", a, 10.6, bf + 0.05, 7.6, 4.2, 0.14, TRIM, "Wood", { lod = "near" })
-		box(out, "DepotWindow", "Block", a, 10.6, bf + 0.12, 6.8, 3.4, 0.14, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
 		for _, e in { -1.15, 1.15 } do
-			box(out, "DepotWinBar", "Block", a + e, 10.6, bf + 0.2, 0.25, 3.4, 0.1, TRIM, "Wood", { lod = "fine" })
+			box(out, "DepotWinBar", "Block", a + e, 10.6, D, 0.25, 3.4, 0.4, TRIM, "Wood", { lod = "fine" })
 		end
 		box(out, "DepotSillSnow", "Block", a, 8.4, bf + 0.35, 7.8, 0.25, 0.6, SNOW, "Snow", { lod = "fine" })
 	end
@@ -938,13 +971,11 @@ local function depot(): { Piece }
 		end
 	end
 	for _, e in { -1, 1 } do
-		box(out, "DepotSide", "Block", e * W / 2, H / 2, D / 2, 0.8, H, D, WALL, "WoodPlanks", { lod = "both", solid = true, shadow = true })
+		pierced(out, "DepotSide", true, e * W / 2, 0, D, 0, H, 0.8, { { 10, 9, 6.2, 4.2 }, { 24, 9, 6.2, 4.2 } }, WALL, TRIM, "DepotWindow", { lod = "both", solid = true, shadow = true })
 		box(out, "DepotPlinth", "Block", e * (W / 2 + 0.2), 1.2, D / 2, 1, 2.4, D + 0.6, STONE, "Cobblestone", { lod = "near" })
 		for k = 0, 1 do
 			local z = 10 + k * 14
-			box(out, "DepotWinFrame", "Block", e * (W / 2 + 0.45), 9, z, 0.14, 5, 7, TRIM, "Wood", { lod = "near" })
-			box(out, "DepotWindow", "Block", e * (W / 2 + 0.52), 9, z, 0.14, 4.2, 6.2, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
-			box(out, "DepotWinBar", "Block", e * (W / 2 + 0.6), 9, z, 0.1, 4.2, 0.25, TRIM, "Wood", { lod = "fine" })
+			box(out, "DepotWinBar", "Block", e * W / 2, 9, z, 0.4, 4.2, 0.25, TRIM, "Wood", { lod = "fine" })
 		end
 	end
 	for k = 0, 3 do

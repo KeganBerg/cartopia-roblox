@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Chase = require(Shared:WaitForChild("Chase")) :: any
 local Heists = require(Shared:WaitForChild("Heists")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets")) :: any
@@ -48,7 +49,11 @@ Police._clock = nil :: (() -> number)?
 local HIDDEN = CFrame.new(0, -10000, 0)
 local PATROL = 2 -- police cars cruising near the player when nobody's wanted (phones: 1)
 local PATROL_SPEED = 46
-local SPAWN_NEAR, SPAWN_FAR = 260, 480 -- studs from the player a new police car turns up (out of sight)
+local SPAWN_NEAR, SPAWN_FAR = 260, 480 -- studs from the player a new police car turns up (out of sight)...
+local FIRST_NEAR, FIRST_FAR = 120, 300 -- ...and the first one after them, if there's none this near already
+local JAM = 6 -- seconds a patrol car waits in a jam before it turns round
+local ARRIVE = 8 -- seconds the first police car's told where the player is, on its way
+local RUSH = 1.4 -- how much faster than usual it drives till it's caught up
 local DROP = 900 -- a patrol car this far off is moved nearer again
 local DIRECT = 170 -- studs: this near and in sight, a police car drives straight at the player
 local STAND_OFF = 22 -- below PIT_FROM stars they keep this far behind, not ramming
@@ -81,6 +86,7 @@ export type Cop = {
 	seen: boolean,
 	hitAt: number,
 	officer: any, -- its officer, out of the car (client/PoliceOfficers), or nil: at the wheel
+	stuck: number, -- seconds a patrol car's waited behind a car that isn't moving
 	look: { number }?, -- where it's searching (world), the player out of sight
 }
 
@@ -127,7 +133,9 @@ local heistOver = false -- (its escape or bust sent: no new chase till the serve
 local nextBlock, nextSpike = 0, 0
 local lastPos: Vector3? = nil
 local garages: { { number } }? = nil
-local lastLight: { [string]: any } = {}
+local lastVel = Vector3.zero -- the player's car's, as of the last frame
+local arrived = false -- a police car's caught up with the player this chase
+local fedUp = 0 -- 0..1: how close the police are to coming after someone not wanted (Chase.crime)
 
 -- Seconds, for the chase's timers (previews run their own clock).
 local function clockNow(): number
@@ -263,16 +271,25 @@ local function sees(ax: number, ay: number, az: number, p: Vector3, range: numbe
 	return hit == nil
 end
 
--- The police who'd see something at p: patrols in the traffic and these police cars.
-local function witnessed(p: Vector3, range: number): boolean
+-- Whether the player could see something there: on screen, and no building in the way.
+local function inView(p: Vector3): boolean
+	local cam = workspace.CurrentCamera
+	return cam ~= nil and onScreen(p) and workspace:Raycast(cam.CFrame.Position, p - cam.CFrame.Position, sightParams()) == nil
+end
+
+-- Whether any police see something at p: patrols in the traffic and these police cars. After
+-- someone (`alert`) they see all round; else only what's up the street ahead of them, or close by.
+local function witnessed(p: Vector3, alert: boolean): boolean
 	local y = if district then district.y else p.Y
 	for _, c in cops do
-		if sees(c.x, y, c.z, p, range) then
+		if (alert or Chase.spots(p.X - c.x, p.Z - c.z, math.sin(c.a), math.cos(c.a))) and sees(c.x, y, c.z, p, Chase.SEE) then
 			return true
 		end
 	end
 	for _, at in WorldLife.patrols() do
-		if sees(at.X, at.Y, at.Z, p, range) then
+		-- (Car models face +Z.)
+		local face = at.ZVector
+		if (alert or Chase.spots(p.X - at.X, p.Z - at.Z, face.X, face.Z)) and sees(at.X, at.Y, at.Z, p, Chase.SEE) then
 			return true
 		end
 	end
@@ -369,6 +386,7 @@ local function newCop(): Cop?
 		seen = false,
 		hitAt = -math.huge,
 		officer = nil,
+		stuck = 0,
 		look = nil,
 	}
 end
@@ -378,7 +396,7 @@ local function park(c: Cop)
 		Officers.away(c.officer)
 		c.officer = nil
 	end
-	c.look = nil
+	c.look, c.stuck = nil, 0
 	c.model:PivotTo(HIDDEN)
 	lights(c, false, false)
 	c.route = {}
@@ -386,22 +404,35 @@ local function park(c: Cop)
 	table.insert(spare, c)
 end
 
--- A spot on the streets SPAWN_NEAR..SPAWN_FAR from the player and out of their sight (behind them
+-- A spot on the streets `from`..`to` studs from the player and out of their sight (behind them
 -- if it can be), facing toward them along the street. World x, z and heading.
-local function spawnSpot(d: any, p: Vector3, look: Vector3): (number?, number?, number?)
+local function spawnSpot(d: any, p: Vector3, look: Vector3, from: number, to: number): (number?, number?, number?)
 	local best: { { number } } = {}
 	local lx0, lz0 = CityStreets.toLocal(d, p.X, p.Z)
-	for _, xi in d.xs do
-		for _, zj in d.zs do
-			local dx, dz = xi - lx0, zj - lz0
-			local dist = math.sqrt(dx * dx + dz * dz)
-			if dist >= SPAWN_NEAR and dist <= SPAWN_FAR then
-				local wx, wz = CityStreets.toWorld(d, xi, zj)
-				local at = Vector3.new(wx, d.y + 3, wz)
-				if not onScreen(at) and Chase.onStreet(d, xi, zj) then
-					local behind = -((wx - p.X) * look.X + (wz - p.Z) * look.Z) / dist
-					table.insert(best, { wx, wz, behind + math.random() * 0.6 })
-				end
+	-- (At a crossing, or for the first one after them halfway along a street too.)
+	local first = from == FIRST_NEAR
+	local spots: { { number } } = {}
+	for i, xi in d.xs do
+		for j, zj in d.zs do
+			table.insert(spots, { xi, zj })
+			if first and d.xs[i + 1] then
+				table.insert(spots, { (xi + d.xs[i + 1]) / 2, zj })
+			end
+			if first and d.zs[j + 1] then
+				table.insert(spots, { xi, (zj + d.zs[j + 1]) / 2 })
+			end
+		end
+	end
+	for _, q in spots do
+		local xi, zj = q[1], q[2]
+		local dx, dz = xi - lx0, zj - lz0
+		local dist = math.sqrt(dx * dx + dz * dz)
+		if dist >= from and dist <= to then
+			local wx, wz = CityStreets.toWorld(d, xi, zj)
+			local at = Vector3.new(wx, d.y + 3, wz)
+			if not (if first then inView(at) else onScreen(at)) and Chase.onStreet(d, xi, zj) then
+				local behind = -((wx - p.X) * look.X + (wz - p.Z) * look.Z) / dist
+				table.insert(best, { wx, wz, behind + math.random() * 0.6 })
 			end
 		end
 	end
@@ -415,8 +446,14 @@ local function spawnSpot(d: any, p: Vector3, look: Vector3): (number?, number?, 
 	return pick[1], pick[2], math.atan2(p.X - pick[1], p.Z - pick[2])
 end
 
-local function addCop(d: any, p: Vector3, look: Vector3, mode: "patrol" | "chase"): Cop?
-	local x, z, a = spawnSpot(d, p, look)
+local function addCop(d: any, p: Vector3, look: Vector3, mode: "patrol" | "chase", top: number): Cop?
+	local x, z, a = nil :: number?, nil :: number?, nil :: number?
+	if mode == "chase" and #cops == 0 then
+		x, z, a = spawnSpot(d, p, look, FIRST_NEAR, FIRST_FAR)
+	end
+	if not x then
+		x, z, a = spawnSpot(d, p, look, SPAWN_NEAR, SPAWN_FAR)
+	end
 	if not x or not z or not a then
 		return nil
 	end
@@ -425,7 +462,7 @@ local function addCop(d: any, p: Vector3, look: Vector3, mode: "patrol" | "chase
 		return nil
 	end
 	c.x, c.z, c.a = x, z, a
-	c.speed = if mode == "chase" then 40 else PATROL_SPEED * 0.6
+	c.speed = if mode == "chase" then math.max(40, top * 0.8) else PATROL_SPEED * 0.6
 	c.mode = mode
 	c.route, c.routeAt, c.goal = {}, 0, nil
 	c.pushX, c.pushZ = 0, 0
@@ -548,10 +585,10 @@ end
 
 local function draw(c: Cop, y: number, eye: Vector3, dt: number)
 	local cf = CFrame.new(c.x, y, c.z) * CFrame.Angles(0, c.a, 0)
-	c.model:PivotTo(cf)
 	if c.detail then
-		CarDetail.lod(c.detail, (cf.Position - eye).Magnitude)
-		CarDetail.wheels(c.detail, cf, dt)
+		CarDetail.place(c.detail, cf, (cf.Position - eye).Magnitude, dt)
+	else
+		c.model:PivotTo(cf)
 	end
 end
 
@@ -773,6 +810,8 @@ local function buildHeli(): any
 		t.TextScaled = true
 		t.Text = "POLICE"
 		t.TextColor3 = Color3.fromHex(NAVY)
+		SignText.sides(t)
+		SignText.mark(t, "LuckiestGuy")
 		t.Parent = g
 	end
 	local rotor = part("Rotor", Vector3.new(36, 0.25, 1.4), root * CFrame.new(0, 5.4, 0.4), DARK, Enum.Material.Metal, m)
@@ -825,6 +864,33 @@ local function bountyOf(stars: number): number
 	return if stars > 0 then Chase.pay(stars, level()).coins else 0
 end
 
+-- Whoever's nearest comes at once: a patrol car in the traffic by the player gives chase from where
+-- it is; those too far off to be any use are put away, for one to turn up round the corner (step).
+local function respond(p: Vector3)
+	local d = district
+	local near = math.huge
+	for i = #cops, 1, -1 do
+		local c = cops[i]
+		local dist = math.sqrt((c.x - p.X) ^ 2 + (c.z - p.Z) ^ 2)
+		if dist > FIRST_FAR and not inView(Vector3.new(c.x, p.Y + 2, c.z)) then
+			park(c)
+			table.remove(cops, i)
+		else
+			near = math.min(near, dist)
+		end
+	end
+	local at = if d then WorldLife.hail(p, math.min(near, FIRST_FAR)) else nil
+	local c = if at then newCop() else nil
+	if at and c then
+		local face = at.ZVector
+		c.x, c.z, c.a = at.X, at.Z, math.atan2(face.X, face.Z)
+		c.speed, c.mode = PATROL_SPEED, "chase"
+		c.route, c.routeAt, c.goal = {}, 0, nil
+		c.pushX, c.pushZ = 0, 0
+		table.insert(cops, c)
+	end
+end
+
 -- (quiet: the server already knows, a heist's alarm forced this chase on.)
 local function setStars(n: number, quiet: boolean?)
 	n = math.clamp(n, 0, Chase.MAX)
@@ -841,7 +907,11 @@ local function setStars(n: number, quiet: boolean?)
 		if root then
 			lastX, lastZ, lastVX, lastVZ = root.Position.X, root.Position.Z, 0, 0
 		end
-		unseen, slowFor = 0, 0
+		unseen, slowFor, fedUp = 0, 0, 0
+		arrived = false
+		if root then
+			respond(root.Position)
+		end
 		if not quiet then
 			send("start")
 			for i = 2, n do
@@ -895,8 +965,13 @@ local function endChase(kind: "escape" | "busted" | "stop", quiet: boolean?)
 	end
 end
 
--- A crime at p: wanted if a police car saw it (or one more star, if already wanted).
-local function crime(p: Vector3)
+-- Something the player did at p (shared/Chase.crime: `kind`, how hard): if the police see it and
+-- it's enough they're wanted, or get one more star if they are already.
+local function crime(kind: string, p: Vector3, speed: number)
+	local bad = Chase.crime(kind, speed)
+	if bad <= 0 then
+		return
+	end
 	local root = where()
 	if not root or not allowed(root) or not district or onDuty() then
 		return
@@ -906,10 +981,16 @@ local function crime(p: Vector3)
 	if now - lastCrime < Chase.CRIME_GAP or (state.stars == 0 and now - lastEscape < Chase.ESCAPE_GAP) then
 		return
 	end
-	if not witnessed(p, Chase.SEE) then
+	-- (The police car that was hit needs no witness.)
+	if kind ~= "cop" and not witnessed(p, state.stars > 0) then
 		return
 	end
 	lastCrime = now
+	-- (In a chase too: it takes as much again for each star more.)
+	fedUp += bad
+	if fedUp < 1 then
+		return
+	end
 	-- (Whoever saw it, a patrol in the traffic too, tells the rest where: no more losing them.)
 	unseen = 0
 	lastX, lastZ, lastVX, lastVZ = root.Position.X, root.Position.Z, 0, 0
@@ -920,20 +1001,28 @@ local function crime(p: Vector3)
 		setStars(1)
 	elseif state.stars < Chase.MAX and now - state.since > Chase.MIN_STAR * state.stars then
 		setStars(state.stars + 1)
-		starClock = 0
+		starClock, fedUp = 0, 0
 	end
 end
 
--- A police car hit by the player's car: shoved, and a crime if they're not wanted yet.
+-- How hard the player drove into a police car at (x, z): only their own part of the bump, so one
+-- driving into them is never their crime.
+local function drove(x: number, z: number, closing: number): number
+	local root = where()
+	return if root then Chase.own(lastVel.X, lastVel.Z, x - root.Position.X, z - root.Position.Z, closing) else 0
+end
+
+-- A police car hit by the player's car: shoved, and a crime if the player drove into it hard. Not in
+-- a chase: they're all round you then, and bumping into them is part of it.
 local function copHit(c: Cop, closing: number, nx: number, nz: number)
 	local push = math.min(closing, 80) * 0.7
 	c.pushX += nx * push
 	c.pushZ += nz * push
 	c.speed *= 0.55
 	local now = clockNow()
-	if closing > 14 and now - c.hitAt > 2 then
+	if state.stars == 0 and closing > 14 and now - c.hitAt > 2 then
 		c.hitAt = now
-		crime(Vector3.new(c.x, if district then district.y else 0, c.z))
+		crime("cop", Vector3.new(c.x, if district then district.y else 0, c.z), drove(c.x, c.z, closing))
 	end
 end
 
@@ -957,46 +1046,6 @@ local function inGarage(p: Vector3): boolean
 	return false
 end
 
--- Red lights and speeding past police, checked each frame while driving and not yet wanted.
-local function traffic(d: any, root: BasePart, vel: Vector3)
-	local p = root.Position
-	local lx, lz = CityStreets.toLocal(d, p.X, p.Z)
-	local vx, vz = CityStreets.toLocal(d, vel.X, vel.Z)
-	local speed = math.sqrt(vel.X * vel.X + vel.Z * vel.Z)
-	-- Flying past a police car.
-	if speed > Chase.SPEEDING then
-		for _, c in cops do
-			local dx, dz = c.x - p.X, c.z - p.Z
-			if dx * dx + dz * dz < Chase.SPEED_NEAR * Chase.SPEED_NEAR then
-				crime(p)
-				return
-			end
-		end
-		for _, at in WorldLife.patrols() do
-			local dx, dz = at.X - p.X, at.Z - p.Z
-			if dx * dx + dz * dz < Chase.SPEED_NEAR * Chase.SPEED_NEAR then
-				crime(p)
-				return
-			end
-		end
-	end
-	-- Into a lit crossing on red.
-	local i, j = Chase.crossing(d, lx, lz)
-	local xi, zj = d.xs[i], d.zs[j]
-	local inside = math.abs(lx - xi) < d.kerb and math.abs(lz - zj) < d.kerb
-	local key = `{i},{j}`
-	local was = lastLight.key == key and lastLight.inside
-	lastLight.key, lastLight.inside = key, inside
-	if inside and not was and CityStreets.lit(d, i, j) and speed > Chase.RED_SPEED then
-		local axis = if math.abs(vx) > math.abs(vz) then "x" else "z"
-		local wx, wz = CityStreets.toWorld(d, xi, zj)
-		local t = CityStreets.phase(wx, wz, workspace:GetServerTimeNow())
-		if CityStreets.light(axis, t) == "red" then
-			crime(p)
-		end
-	end
-end
-
 local function copsWanted(): number
 	return if state.stars > 0 then Chase.cops(state.stars, phone()) else (if phone() then 1 else PATROL)
 end
@@ -1005,7 +1054,7 @@ end
 local function asDrivers(): { any }
 	local out = {}
 	local y = if district then district.y else 0
-	local function add(c: Cop)
+	local function add(c: Cop, block: boolean)
 		local fx, fz = math.sin(c.a), math.cos(c.a)
 		local m = Crash.mass(c.hl, c.hw)
 		local still = c.speed < 1
@@ -1015,21 +1064,21 @@ local function asDrivers(): { any }
 			at = Vector3.new(c.x, y, c.z),
 			floor = y,
 			hit = function(closing: number, nx: number, nz: number)
-				if not still then
+				if not block then
 					copHit(c, closing, nx, nz)
-				elseif state.stars > 0 and closing > 14 then
+				elseif state.stars > 0 then
 					-- (Smashing through a roadblock is one more crime.)
-					crime(Vector3.new(c.x, y, c.z))
+					crime("cop", Vector3.new(c.x, y, c.z), drove(c.x, c.z, closing))
 				end
 			end,
 		})
 	end
 	for _, c in cops do
-		add(c)
+		add(c, false)
 	end
 	for _, b in blocks do
 		for _, c in b.cops do
-			add(c)
+			add(c, true)
 		end
 	end
 	return out
@@ -1096,6 +1145,8 @@ local function step(dt: number)
 	local p = (root :: BasePart).Position
 	local look = (root :: BasePart).CFrame.LookVector
 	local vel = (root :: BasePart).AssemblyLinearVelocity
+	fedUp = math.max(0, fedUp - Chase.CALM * dt)
+	lastVel = if driving then Vector3.new(vel.X, 0, vel.Z) else Vector3.zero
 	local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
 	local top = 80
 	pcall(function()
@@ -1111,7 +1162,7 @@ local function step(dt: number)
 	end
 	-- (None join while the police are searching: they'd turn up right on top of the player.)
 	if #cops < wantN and (state.stars == 0 or unseen < 1 or #cops == 0) then
-		addCop(d, p, look, if state.stars > 0 then "chase" else "patrol")
+		addCop(d, p, look, if state.stars > 0 then "chase" else "patrol", top)
 	elseif #cops > wantN then
 		-- (The furthest first: never the one that's just seen the crime.)
 		table.sort(cops, function(a, b)
@@ -1213,6 +1264,21 @@ local function step(dt: number)
 						break
 					end
 				end
+				-- (Stuck in a jam: it turns round and goes back the way it came.)
+				if cap == 0 and c.stuck <= JAM then
+					c.stuck += dt
+					if c.stuck > JAM then
+						c.goal = { c.x - fx * 150, c.z - fz * 150 }
+						c.route = { c.goal :: { number } }
+						wp = c.goal :: { number }
+					end
+				elseif c.stuck > JAM + 3 or c.stuck <= JAM then
+					c.stuck = 0
+				end
+				if c.stuck > JAM then
+					c.stuck += dt
+					cap = 14
+				end
 				drive(d, c, wp[1], wp[2], cap, dt)
 			end
 			lights(c, false, phase)
@@ -1271,7 +1337,7 @@ local function step(dt: number)
 				end
 				gx, gz = if wp then wp[1] else tx, if wp then wp[2] else tz
 			end
-			local cap = copTop
+			local cap = copTop * (if arrived then 1 else RUSH)
 			if state.stars < Chase.PIT_FROM and c.seen and dist < STAND_OFF * 2 and not stopped then
 				cap = math.min(copTop, speed + 4)
 			end
@@ -1306,9 +1372,6 @@ local function step(dt: number)
 	Officers.draw(out, eye)
 	state.cops = #cops
 	if state.stars == 0 then
-		if driving and root then
-			traffic(d, root, vel)
-		end
 		for i = #blocks, 1, -1 do
 			local b = blocks[i]
 			if not onScreen(Vector3.new(b.x, d.y + 3, b.z)) then
@@ -1416,7 +1479,12 @@ local function step(dt: number)
 		heli.ring.CFrame = HIDDEN
 	end
 	-- Seen or not: the star clock, LOSING THEM.
-	if seenNow then
+	-- (Whoever saw the crime tells the first of them the way, till they're on the player's tail.)
+	arrived = arrived or (seenNow and nearest < 80)
+	if not arrived and now - state.since < ARRIVE then
+		unseen = 0
+		lastX, lastZ, lastVX, lastVZ = p.X, p.Z, vel.X, vel.Z
+	elseif seenNow then
 		unseen = 0
 		lastX, lastZ, lastVX, lastVZ = p.X, p.Z, vel.X, vel.Z
 		starClock += dt
@@ -1542,8 +1610,8 @@ function Police.seen()
 end
 
 function Police.start()
-	Wanted.listen(function(_kind: string, at: Vector3)
-		crime(at)
+	Wanted.listen(function(kind: string, at: Vector3, speed: number)
+		crime(kind, at, speed)
 	end)
 	Crashes.police = function(): { any }
 		if #cops == 0 and #blocks == 0 then

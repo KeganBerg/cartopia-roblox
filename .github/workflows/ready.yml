@@ -1,0 +1,75 @@
+# Checks a pull request as it would go live. The publish makes the game's code and 3D models afresh
+# before its tests, so a mistake that only shows against the fresh ones (a door table the tests
+# couldn't load, a car whose new size no longer fits a stand: both 2026-12-28) used to pass the
+# checks before the merge and stop every publish after it. This makes them the same way (the convert
+# action, which redraws only what changed) and runs the publish's own tests.
+#
+# It also uploads the pull request's new 3D models and pictures to Roblox straight away, and leaves the
+# whole repo as it would be published, ids and all, on the branch "ready/<pull request's branch>": a
+# Studio check can build the place from that (rojo build) before the merge, without waiting for a
+# publish. The publish after the merge uses the same ids (tools/publish/early-ids.mjs). Sounds aren't
+# uploaded early: Roblox allows only so many a month.
+name: Ready to go live
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+
+# A newer push to the same pull request replaces the check of the older one.
+concurrency:
+  group: ready-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  ready:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      # (Only this repo's own branches: a fork's pull request gets no key.)
+      CAN_UPLOAD: ${{ secrets.ROBLOX_API_KEY != '' && github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/convert
+
+      - name: Test (the publish's own tests, against what it would publish)
+        run: |
+          luau-analyze src/shared/RaceFloors.luau src/server/Towns.luau
+          node tools/check/globals.mjs
+          node tools/check/labels.mjs
+          node tests/run.mjs
+
+      - name: Upload new 3D models and pictures
+        if: env.CAN_UPLOAD == 'true'
+        env:
+          API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          UNIVERSE: ${{ vars.ROBLOX_UNIVERSE_ID || '10771588518' }}
+          SKIP_AUDIO: 'true'
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node tools/publish/early-ids.mjs take
+          node tools/models/upload.mjs
+          node tools/publish/early-ids.mjs give
+          node tools/publish/ids.mjs
+          # As the publish commits it, on a branch of its own.
+          git add -A src tests tools/models
+          git commit -q --allow-empty -m "As it would go live: $BRANCH"
+          git push -qf origin "HEAD:refs/heads/ready/$BRANCH"
+          echo "::notice title=Ready to look at in Studio::branch ready/$BRANCH"
+
+  # The branch goes with its pull request.
+  tidy:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/ready/$BRANCH" || true

@@ -108,7 +108,7 @@ function Postcards.pick(parent: Instance, to: number, name: string, onSent: () -
 		end
 		for i, m in Postcards.MESSAGES do
 			local on = i - 1 == msg
-			local b = Ui.new("TextButton", { Name = `Msg{i}`, Text = m, FontFace = Ui.HEAVY, TextSize = 18, TextColor3 = Ui.INK, TextWrapped = true, LayoutOrder = i, BackgroundColor3 = if on then Color3.fromHex("#fff3c4") else Ui.WHITE, Parent = msgs }, {
+			local b = Ui.new("TextButton", { Name = `Msg{i}`, Text = m, FontFace = Ui.HEAVY, TextSize = 18, TextColor3 = Ui.INK, TextWrapped = true, LayoutOrder = i, BackgroundColor3 = if on then Ui.GILT else Ui.WHITE, Parent = msgs }, {
 				Ui.corner(14),
 				Ui.stroke(3, if on then Color3.fromHex("#f5b400") else Ui.EDGE),
 			})

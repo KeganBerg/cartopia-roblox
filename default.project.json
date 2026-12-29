@@ -55,7 +55,17 @@
       "CarPaint": { "$path": "src/materials/CarPaint.model.json" },
       "CarPaintLight": { "$path": "src/materials/CarPaintLight.model.json" },
       "CarPaintDark": { "$path": "src/materials/CarPaintDark.model.json" },
-      "CarPaintBlack": { "$path": "src/materials/CarPaintBlack.model.json" }
+      "CarPaintBlack": { "$path": "src/materials/CarPaintBlack.model.json" },
+      "SurfConcrete": { "$path": "src/materials/SurfConcrete.model.json" },
+      "SurfLimestone": { "$path": "src/materials/SurfLimestone.model.json" },
+      "SurfWoodPlanks": { "$path": "src/materials/SurfWoodPlanks.model.json" },
+      "SurfWood": { "$path": "src/materials/SurfWood.model.json" },
+      "SurfMetal": { "$path": "src/materials/SurfMetal.model.json" },
+      "SurfFabric": { "$path": "src/materials/SurfFabric.model.json" },
+      "SurfLeaves": { "$path": "src/materials/SurfLeaves.model.json" },
+      "SurfShingles": { "$path": "src/materials/SurfShingles.model.json" },
+      "SurfPlaster": { "$path": "src/materials/SurfPlaster.model.json" },
+      "SurfTrim": { "$path": "src/materials/SurfTrim.model.json" }
     },
     "HttpService": {
       "$className": "HttpService",

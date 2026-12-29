@@ -110,7 +110,7 @@ function Subway.start(ctx: any)
 		end
 		for k, st in rows do
 			local zero = k == 0
-			local r = Ui.new("Frame", { Name = st.name, LayoutOrder = if k == here then 1 else k + 2, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = if zero then Color3.fromHex("#fff3c9") else Ui.WHITE, Parent = scroll }, {
+			local r = Ui.new("Frame", { Name = st.name, LayoutOrder = if k == here then 1 else k + 2, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = if zero then Ui.GILT else Ui.WHITE, Parent = scroll }, {
 				Ui.corner(16),
 				Ui.stroke(3, Color3.fromHex(if zero then "#e0b13c" elseif k == here then "#81c784" else "#a5d6a7")),
 			})

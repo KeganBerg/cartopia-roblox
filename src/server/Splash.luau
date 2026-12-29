@@ -50,16 +50,10 @@ function Splash.start()
 	if not (IconImages.baked or {}).sheet then
 		resolve(IconImages.sheet)
 	end
-	-- The soft bar the speedometer arcs are drawn from (client/Arc). Left as the decal's id it
-	-- showed nothing: the level dial had only its two end caps and no fill (2026-12-14).
-	-- (Baked in at build time since 2026-12-26: the lookup failed on a live server and every race's
-	-- tach showed only its end caps. A baked id is the image itself and has nothing to look up.)
-	local baked = IconImages.baked or {}
-	if not baked.soft then
-		resolve(IconImages.soft)
-	end
-	-- The level dial's band, drawn whole (client/Hud).
-	if not baked.dial then
+	-- The level dial's band, drawn whole (client/Hud). (Baked in at build time since 2026-12-26: a
+	-- lookup failed on a live server and left a gauge with only its end caps. A baked id is the image
+	-- itself and has nothing to look up.)
+	if not (IconImages.baked or {}).dial then
 		resolve(IconImages.dial)
 	end
 	-- Then every texture: the ground's first, as each town is drawn on it.

@@ -21,6 +21,7 @@ local Ph = require(Shared:WaitForChild("Phantom")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Lantern = require(Shared:WaitForChild("Lantern")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -221,11 +222,13 @@ local function hideGhost()
 	end
 end
 
-local function placeGhost(x: number, y: number, z: number, dx: number, dz: number)
+local function placeGhost(x: number, y: number, z: number, dx: number, dz: number, dt: number?)
 	local g = getGhost()
 	if g then
 		ghostSeen = true
-		g:PivotTo(carCf(x, y, z, dx, dz))
+		local at = carCf(x, y, z, dx, dz)
+		g:PivotTo(at)
+		Wheels.roll(g, nil, at, dt or 0)
 	end
 end
 
@@ -244,10 +247,13 @@ local race: { k: number, goAt: number, went: boolean, ended: number? }? = nil
 local card: Frame? = nil
 
 local function trials(e: { [string]: any })
-	pcall(function()
+	local ok, err = pcall(function()
 		local T = require(script.Parent.Trials) :: any
 		T._event(e)
 	end)
+	if not ok then
+		warn("Phantom: the race guide:", err)
+	end
 end
 
 local function closeCard()
@@ -275,7 +281,7 @@ local function showCard(won: boolean, k: number, ms: number?, ghostMs: number)
 	}, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#1f3b52", "#0d1a2b").Parent = face
 	Ui.text({ Text = `👻 {string.upper(r.name)}`, TextSize = 20, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 24), TextColor3 = GLOW, Stroke = 1.5, Parent = face })
-	Ui.text({ Text = if won then "YOU BEAT IT!" else "THE PHANTOM WINS", TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
+	Ui.text({ Text = if won then "YOU BEAT IT!" else "THE PHANTOM WINS", TextSize = if won then 46 else 38, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
 	-- The two times side by side.
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(30, 102), Size = UDim2.new(1, -60, 0, 64), BackgroundTransparency = 1, Parent = face })
 	local function time(x: number, label: string, t: string, c: Color3)
@@ -307,10 +313,17 @@ local WHY_NO = {
 local WHY_CANCEL = {
 	["false"] = "👻 You left the box before GO! Stop in it and flash again",
 	car = "👻 Race off: you left your car",
-	lost = "👻 Race off: follow the glowing rings",
+	lost = "👻 Race off: go through the gates",
 	warp = "👻 Race off",
 	quit = "👻 You left the race",
 }
+
+-- (Driven through checkpoint i, as this device saw it: server/RacePasses.)
+local function pass(i: number, at: number)
+	if remote then
+		remote:FireServer("pass", i, at)
+	end
+end
 
 local function quit()
 	if remote then
@@ -336,7 +349,7 @@ local function onEvent(e: any)
 		end
 		closeCard()
 		race = { k = e.k, goAt = e.goAt, went = false }
-		trials({ op = "count", route = `phantom{e.k}`, info = { name = r.name, color = Ph.COLOR, quit = quit }, points = r.cps, goAt = e.goAt })
+		trials({ op = "count", route = `phantom{e.k}`, info = { name = r.name, color = Ph.COLOR, quit = quit, radius = Ph.RADIUS, pass = pass }, points = r.cps, goAt = e.goAt })
 		sfx("unlock")
 	elseif e.op == "cp" then
 		trials({ op = "cp", i = e.i })
@@ -566,7 +579,7 @@ function Phantom.start()
 				hideGhost()
 			else
 				local x, y, z, dx, dz = Ph.at(rc.k, t)
-				placeGhost(x, y, z, dx, dz)
+				placeGhost(x, y, z, dx, dz, dt)
 			end
 			setPrompt(false)
 			showBox(false)
@@ -585,7 +598,7 @@ function Phantom.start()
 				local x, y, z = Ph.hw(v, f.lane)
 				local ax, az = Ph.AHEAD[1], Ph.AHEAD[2]
 				local s = if f.to > f.from then -1 else 1
-				placeGhost(x, y, z, ax * s, az * s)
+				placeGhost(x, y, z, ax * s, az * s, dt)
 			end
 			return
 		end

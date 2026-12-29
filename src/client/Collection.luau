@@ -78,9 +78,9 @@ local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, 
 		-- Only ever pulled from the Lucky Roll.
 		return { { kind = "star", text = "ROLL" } }, "#f3e5f5", "#4a148c"
 	elseif def.pack then
-		return { { kind = "star", text = "PACK" } }, "#fff8e1", "#7a4a00"
+		return { { kind = "star", text = "PACK" } }, "#ffe07a", "#7a4a00"
 	elseif def.rescueOnly then
-		return { { kind = "tune", text = "RUSTY'S" } }, "#fff3e0", "#8d4b00"
+		return { { kind = "tune", text = "RUSTY'S" } }, "#ffc07a", "#8d4b00"
 	elseif def.bucks then
 		return { { kind = "bucks", text = Ui.commas(def.bucks) } }, "#ede7f6", "#4a148c"
 	end
@@ -117,10 +117,10 @@ local function bar(parent: Instance, props: { [string]: any }, pct: number, labe
 	for k, v in props do
 		(b :: any)[k] = v
 	end
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Visible = pct > 0, ZIndex = 3, Parent = b }, {
+	Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Visible = pct > 0, ZIndex = 3, Parent = b }, {
 		Ui.round(),
 		Ui.gradient(fill[1], fill[2]),
-	})
+	}), b.Size.Y.Offset)
 	Ui.text({ Name = "Count", Text = label, TextSize = textSize, Size = UDim2.fromScale(1, 1), ZIndex = 4, Stroke = 2, StrokeColor = Color3.fromHex("#29414f"), Parent = b })
 	return b
 end
@@ -253,7 +253,7 @@ function Collection.draw(parent: Instance, ctx: any, onFind: (string) -> ())
 			Name = set.id,
 			LayoutOrder = i,
 			Size = UDim2.new(1, 0, 0, 10 + HEAD_H + 10 + rows * TILE_H + (rows - 1) * 10 + 14),
-			BackgroundColor3 = if ready then Color3.fromHex("#fff8e1") elseif done then Color3.fromHex("#f1f8e9") else Ui.WHITE,
+			BackgroundColor3 = if ready then Ui.GILT elseif done then Color3.fromHex("#f1f8e9") else Ui.WHITE,
 			ZIndex = 3,
 			Parent = list,
 		}, {

@@ -19,6 +19,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local data = require(Game.data) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
+local Glide = require(script.Parent.Parent.Glide)
 local Icons = require(script.Parent.Parent.Icons)
 local Thumb = require(script.Parent.Parent.Thumb) :: any
 local RewardPic = require(script.Parent.Parent.RewardPic) :: any
@@ -49,9 +50,17 @@ export type Opts = {
 	coins: number?, -- or coins as the hero, when they're the whole prize
 	-- or a hero of its own (a campaign chapter's trophy): drawn into the hero's box (w x h), its
 	-- name under it; a returned connection is cut when the card closes.
-	hero: { draw: (box: Frame, w: number, h: number) -> RBXScriptConnection?, name: string }?,
+	-- (swatch: a paint's colour, as a dot beside the name.)
+	hero: { draw: (box: Frame, w: number, h: number) -> RBXScriptConnection?, name: string, swatch: string? }?,
 	tiles: { Tile }?,
 	button: string?,
+	-- or two buttons side by side; `go` runs once the card has closed (a tap beside the card only
+	-- closes it).
+	buttons: { { text: string, kind: string?, go: (() -> ())? } }?,
+	-- The buttons stand inside the card instead of over its bottom edge (the race prizes: Kegan,
+	-- 2026-12-28), with an optional quiet line above them.
+	inside: boolean?,
+	note: string?,
 	sound: (() -> ())?,
 }
 
@@ -83,6 +92,7 @@ local function block(parent: Instance, name: string, at: UDim2, size: UDim2, top
 	})
 	return shadow, face
 end
+Jackpot.block = block
 
 -- The reward tiles' colours: top, bottom, side.
 local TILE = {
@@ -123,27 +133,24 @@ local function popLater(g: GuiObject, delay: number, from: number?, time: number
 	end)
 end
 
--- The number on a tile (or the gem hero) counting up from 0, easing out, with a pulse as it lands.
+-- A number counting up from 0, easing out, lit as it lands (client/Glide).
 local function countUp(label: TextLabel, value: number, delay: number)
-	label.Text = Ui.commas(value)
-	if not Motion.live() or value <= 0 then
-		return
+	Glide.count(label, value, delay)
+end
+
+-- A hero that is a car as it's owned or won: look = { color, finish, stripe, mods, panels, skin }.
+function Jackpot.carHero(model: string, look: any): (box: Frame, w: number, h: number) -> RBXScriptConnection?
+	return function(box: Frame, w: number, h: number): RBXScriptConnection?
+		local v = Thumb.car(model, UDim2.fromScale(1, 1), { color = look.color, finish = look.finish, stripe = look.stripe }, nil, look.mods, look.panels, nil, look.skin, nil, function(m: Model)
+			local vp = m:FindFirstAncestorOfClass("ViewportFrame")
+			if vp then
+				Thumb.pose(vp, m, { yaw = 30, pitch = 14, aspect = w / h, fill = 0.96, middle = true })
+			end
+		end)
+		v.ZIndex = 4
+		v.Parent = box
+		return nil
 	end
-	label.Text = "0"
-	local landed = false
-	Motion.loop(label, function(t: number)
-		if landed then
-			return
-		end
-		local k = math.clamp((t - delay) / 0.9, 0, 1)
-		label.Text = Ui.commas(math.floor(value * (1 - (1 - k) ^ 4) + 0.5))
-		if k >= 1 then
-			landed = true
-			local s = Motion.scaleOf(label)
-			s.Scale = 1.25
-			Motion.tween(s, 0.35, { Scale = 1 }, "Back")
-		end
-	end)
 end
 
 -- ── The card ─────────────────────────────────────────────────────────────────────────────────────
@@ -202,9 +209,14 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 	local HERO_Y, HERO_H = 62, 226
 	local NAME_Y = HERO_Y + HERO_H
 	local TILE_Y, TILE_H = NAME_Y + 72, 128
-	local h = if #tiles > 0 then TILE_Y + TILE_H + 62 else NAME_Y + 112
 	local BTN_H = 66
-	local BTN_OVER = 26 -- how far the button stands below the card
+	local BTN_OVER = if o.inside then 0 else 26 -- how far the button stands below the card
+	local h = if #tiles > 0 then TILE_Y + TILE_H + 62 else NAME_Y + 112
+	local NOTE_H = if o.note then 40 else 0
+	local BTN_FOOT = 32 -- (inside: from the button to the card's edge)
+	if o.inside then
+		h = (if #tiles > 0 then TILE_Y + TILE_H + 18 else NAME_Y + 66) + NOTE_H + BTN_H + BTN_FOOT
+	end
 
 	-- Shrunk to fit the screen (a phone), never grown.
 	local hud = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale") :: UIScale?
@@ -228,7 +240,7 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		local s = Motion.scaleOf(card)
 		s.Scale = 0.35
 		Motion.tween(s, 0.5, { Scale = 1 }, "Back")
-		local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fff6d8"), BackgroundTransparency = if Motion.calmFlash() then 0.88 else 0.5, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
+		local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = if Motion.calmFlash() then 0.88 else 0.5, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 		Motion.tween(flash, 0.45, { BackgroundTransparency = 1 }, "Quad")
 		task.delay(0.5, function()
 			flash:Destroy()
@@ -318,7 +330,12 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		while size > 26 and Ui.textWidth(o.hero.name, size) > W - 100 do
 			size -= 2
 		end
-		local nameLabel = outlined(face, o.hero.name, size, { Name = "HeroName", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, nameY), Size = UDim2.new(1, -40, 0, 48) })
+		local dot = if o.hero.swatch then 56 else 0
+		local nameLabel = outlined(face, o.hero.name, size, { Name = "HeroName", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, dot / 2, 0, nameY), Size = UDim2.new(1, -40 - dot, 0, 48) })
+		if o.hero.swatch then
+			local sw = Ui.new("Frame", { Name = "Swatch", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -Ui.textWidth(o.hero.name, size) / 2 - 7, 0, nameY + 24), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = Color3.fromHex(o.hero.swatch), ZIndex = 5, Parent = face }, { Ui.round(), Ui.stroke(4, Ui.WHITE) })
+			popLater(sw, landAt + 0.4, 0.5, 0.4)
+		end
 		popLater(nameLabel, landAt + 0.4, 0.5, 0.4)
 	elseif #cars == 1 then
 		local box = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(440, HERO_H - 24), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
@@ -430,14 +447,43 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		countUp(heroLabel, gems, landAt + 0.45)
 	end
 
-	-- The button, last, standing over the card's bottom edge.
-	local btn = Ui.buy({ Name = "Done", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, BTN_OVER - BTN_H), Size = UDim2.fromOffset(math.max(260, Ui.textWidth(o.button or "Continue", 34) + 70), BTN_H), ZIndex = 8, Parent = face }, o.button or "Continue", "green", close, 34)
-	btn.ZIndex = 8
-	local btnFace = btn:FindFirstChild("Face") :: GuiObject?
-	if btnFace then
-		Ui.shine(btnFace, 2.2)
+	-- The button (or two), last, standing over the card's bottom edge or inside it.
+	local btnAt = tilesAt + #tiles * 0.14 + 0.15
+	local list = o.buttons or { { text = o.button or "Continue" } }
+	local least = if #list == 1 then 260 else 200
+	local widths, rowW = {}, (#list - 1) * 18
+	for i, b in list do
+		widths[i] = math.max(least, Ui.textWidth(b.text, 34) + 70)
+		rowW += widths[i]
 	end
-	popLater(btn, tilesAt + #tiles * 0.14 + 0.15, 0.3, 0.4)
+	local btnY = if o.inside then -BTN_FOOT - BTN_H else BTN_OVER - BTN_H
+	local bx = -rowW / 2
+	for i, b in list do
+		local btn = Ui.buy({ Name = if i == #list then "Done" else `Button{i}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, bx + widths[i] / 2, 1, btnY), Size = UDim2.fromOffset(widths[i], BTN_H), ZIndex = 8, Parent = face }, b.text, b.kind or "green", function()
+			if Kit.closing(overlay) then
+				return
+			end
+			close()
+			if b.go then
+				b.go()
+			end
+		end, 34)
+		btn.ZIndex = 8
+		bx += widths[i] + 18
+		local btnFace = btn:FindFirstChild("Face") :: GuiObject?
+		if btnFace and i == #list then
+			Ui.shine(btnFace, 2.2)
+		end
+		popLater(btn, btnAt, 0.3, 0.4)
+	end
+	if o.note then
+		local size = 22
+		while size > 15 and Ui.textWidth(o.note, size) > W - 60 do
+			size -= 1
+		end
+		local note = outlined(face, o.note, size, { Name = "Note", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, btnY - NOTE_H), Size = UDim2.new(1, -40, 0, 26) })
+		popLater(note, btnAt, 0.5, 0.4)
+	end
 
 	-- The car breathes up and down a little once it's landed.
 	if Motion.live() then

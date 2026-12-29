@@ -25,6 +25,8 @@ local K = emu.require(RS.Shared.Game.kart)
 local Gui = require("./gui")
 local S = KartWorld.S
 
+-- (Meshes not uploaded yet are drawn from the build's own shapes.)
+emu.require(RS.Shared.Models.Builder).previewMeshes = true
 -- The server's model library (server/init), which the town circuit's shops and trees come from.
 do
 	local library = roblox.Instance.new("Folder")
@@ -55,7 +57,7 @@ for _, def in K.TRACKS do
 	local function dump(name)
 		local parts = {}
 		for _, d in world:GetDescendants() do
-			if d:IsA("BasePart") and (d.Transparency < 1 or d.Name == "Fans") then
+			if d:IsA("BasePart") and d.Transparency < 1 then
 				table.insert(parts, Gui.partOf(d))
 			end
 		end
@@ -85,13 +87,12 @@ for _, def in K.TRACKS do
 	behind("c", n * 3 // 4)
 	-- The grandstand's crowd and, by the first stack or shop, the trackside up close.
 	for _, d in world:GetDescendants() do
-		if d.Name == "Fans" then
-			local at = d.CFrame.Position
-			local out = d.CFrame.LookVector * -1
+		if d.Name == "Stand" and d:IsA("Model") then
+			local cf = d:GetPivot()
 			local o = KartWorld.ORIGIN
-			local from = (at + out * 45 + roblox.Vector3.new(0, 12, 0) - o) / S
-			local to = (at - o) / S
-			cam("stand", { from.X, from.Y, from.Z }, { to.X, to.Y + 0.4, to.Z }, 55)
+			local from = (cf * roblox.CFrame.new(24, 26, 62)).Position - o
+			local to = (cf * roblox.CFrame.new(0, 14, -10)).Position - o
+			cam("stand", { from.X / S, from.Y / S, from.Z / S }, { to.X / S, to.Y / S, to.Z / S }, 55)
 			break
 		end
 	end

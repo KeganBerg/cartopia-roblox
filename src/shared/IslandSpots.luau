@@ -726,9 +726,10 @@ local function seaStacks(F: Frame): Out
 		Kit.bench(out, e * 9, top, 106, 0)
 	end
 	-- The stacks out in the lagoon: towers of rock, grass and a palm or two on top, gulls.
-	local STACKS = { { -52, 215, 34, 22 }, { -14, 252, 50, 28 }, { 30, 226, 28, 18 }, { 66, 268, 40, 22 }, { 6, 290, 22, 16 } }
+	-- { u, v, its rock's top (world y), base }
+	local STACKS = { { -52, 215, 32.8, 22 }, { -14, 252, 47.6, 28 }, { 30, 226, 26.2, 18 }, { 66, 268, 37.8, 22 }, { 6, 290, 19.6, 16 } }
 	for i, s in STACKS do
-		local topY = rocks(out, F, s[1], s[2], s[3] + 2, s[4], 500 + i * 17, true)
+		local topY = rocks(out, F, s[1], s[2], s[3] - ground(F, s[1], s[2]), s[4], 500 + i * 17, true)
 		local w = s[4] * 0.55
 		Kit.box(out, "StackGrass", "Block", s[1], topY + 0.6, s[2], w, 1.2, w * 0.9, "#5f9e3a", "Grass", { lod = "both", ry = hash(i, 900) * math.pi })
 		Kit.palm(out, s[1] + 1, topY + 1, s[2] - 1, 9300 + i, hash(i, 2) * 6, 0.7)
@@ -745,7 +746,7 @@ local function seaStacks(F: Frame): Out
 			local a = b / 5 * math.pi * 2 + hash(i, b + 20)
 			local r = s[4] * 0.62
 			local bu, bv = s[1] + math.sin(a) * r, s[2] + math.cos(a) * r
-			local p = Kit.box(out, "RockBoulder", "Block", bu, ground(F, bu, bv) + 1.5, bv, 5 + 3 * hash(i, b), 4 + 5 * hash(i, b + 30), 4 + 3 * hash(i, b + 40), ROCK[(i + b) % #ROCK + 1], "Slate", { lod = "near" })
+			local p = Kit.box(out, "RockBoulder", "Block", bu, ground(F, bu, bv) + 2.8, bv, 5 + 3 * hash(i, b), 6.6 + 5 * hash(i, b + 30), 4 + 3 * hash(i, b + 40), ROCK[(i + b) % #ROCK + 1], "Slate", { lod = "near" })
 			p.ry = a
 			p.rz = (hash(i, b + 50) - 0.5) * 0.5
 		end
@@ -803,7 +804,7 @@ local function lighthousePoint(F: Frame): Out
 		local r = HEAD_R + 4 + 6 * hash(i, 41)
 		local bu, bv = cu + math.sin(a) * r, cv + math.cos(a) * r
 		local bg = ground(F, bu, bv) - 1.5
-		local h = 4 + 7 * hash(i, 42)
+		local h = 4 + 7 * hash(i, 42) + math.max(-2.6 - bg, 0) -- (from the lagoon's floor, their tops well out of it)
 		local p = Kit.box(out, "HeadlandBoulder", "Block", bu, bg + h / 2, bv, 6 + 6 * hash(i, 43), h, 5 + 5 * hash(i, 44), ROCK[(i + 2) % #ROCK + 1], "Slate", { lod = "both" })
 		p.ry = a + hash(i, 45)
 		p.rz = (hash(i, 46) - 0.5) * 0.4
@@ -1112,12 +1113,34 @@ local function coralSands(F: Frame): Out
 	-- The hotel: three storeys, a balcony to each room on the sea side, windows on the land side.
 	local H = STOREY * FLOORS
 	local cv = HOTEL_V0 + HOTEL_D / 2
-	Kit.box(out, "Hotel", "Block", 0, floor + H / 2, cv, HOTEL_L, H, HOTEL_D, CORAL, "Concrete", { lod = "both", solid = true })
-	Kit.box(out, "HotelParapet", "Block", 0, floor + H + 1, cv, HOTEL_L + 1, 2, HOTEL_D + 1, TRIM, "Concrete", { lod = "both" })
-	Kit.box(out, "HotelRoof", "Block", 0, floor + H + 0.6, cv, HOTEL_L - 1, 1, HOTEL_D - 1, "#c9c2b6", "Concrete", { lod = "near" })
-	Kit.box(out, "HotelBase", "Block", 0, floor + 1.2, cv, HOTEL_L + 0.6, 2.4, HOTEL_D + 0.6, CORAL_DARK, "Concrete", { lod = "near" })
 	local BAYS = 13
 	local bw = HOTEL_L / BAYS
+	-- (In five blocks, the lobby's bays the middle one: client/WindowRooms cuts the rooms in behind
+	-- the windows a block at a time, as you come near it.) A pilaster covers each joint.
+	for _, q in { { 0, 3 }, { 3, 5 }, { 5, 8 }, { 8, 10 }, { 10, 13 } } do
+		-- (The lobby a block of its own: it has its own furniture.)
+		local foot = if q[1] == 5 then STOREY else 0
+		if foot > 0 then
+			Kit.box(out, "Hotel", "Block", 0, floor + foot / 2, cv, bw * 3, foot, HOTEL_D, CORAL, "Concrete", { lod = "both", solid = true })
+		end
+		Kit.box(out, "Hotel", "Block", -HOTEL_L / 2 + bw * (q[1] + q[2]) / 2, floor + (H + foot) / 2, cv, bw * (q[2] - q[1]), H - foot, HOTEL_D, CORAL, "Concrete", { lod = "both", solid = true })
+		if q[1] > 0 then
+			Kit.box(out, "HotelPilaster", "Block", -HOTEL_L / 2 + bw * q[1], floor + H / 2 + 0.05, HOTEL_V0 - 0.14, 1.2, H - 0.1, 0.5, TRIM, "Concrete", { lod = "near" })
+		end
+	end
+	Kit.box(out, "HotelParapet", "Block", 0, floor + H + 1, cv, HOTEL_L + 1, 2, HOTEL_D + 1, TRIM, "Concrete", { lod = "both" })
+	Kit.box(out, "HotelRoof", "Block", 0, floor + H + 0.6, cv, HOTEL_L - 1, 1, HOTEL_D - 1, "#c9c2b6", "Concrete", { lod = "near" })
+	-- A darker foot round it, stopping at the lobby's glass and the garden rooms' doors.
+	for _, e in { -1, 1 } do
+		Kit.box(out, "HotelBase", "Block", e * (HOTEL_L / 2 + 0.15), floor + 1.2, cv, 0.3, 2.4, HOTEL_D + 0.6, CORAL_DARK, "Concrete", { lod = "near" })
+		Kit.box(out, "HotelBase", "Block", e * (HOTEL_L / 2 + bw * 1.5) / 2, floor + 1.2, HOTEL_V0 - 0.15, HOTEL_L / 2 - bw * 1.5, 2.4, 0.3, CORAL_DARK, "Concrete", { lod = "near" })
+	end
+	for b = 0, BAYS do
+		if b ~= 6 and b ~= 7 then
+			local half = if b == 0 or b == BAYS then 0.5 else 1
+			Kit.box(out, "HotelBase", "Block", -HOTEL_L / 2 + bw * b + (if b == 0 then 0.6 elseif b == BAYS then -0.6 else 0), floor + 1.2, vF + 0.15, 2.4 * half, 2.4, 0.3, CORAL_DARK, "Concrete", { lod = "near" })
+		end
+	end
 	for f = 0, FLOORS - 1 do
 		local y0 = floor + f * STOREY
 		-- A band between the storeys.
@@ -1129,7 +1152,9 @@ local function coralSands(F: Frame): Out
 			local lobby = f == 0 and (b == 6 or b == 5 or b == 7)
 			-- Sea side: a sliding door onto a balcony with a glass rail, two chairs, a divider.
 			if f > 0 or not lobby then
-				Kit.box(out, "RoomDoor", "Block", u, y0 + 4.6, vF + 0.05, bw - 3, 7.6, 0.2, "#3f6f86", "Glass", { lod = "near", t = 0.15, lamp = "#ffe7b8" })
+				Kit.box(out, "RoomDoor", "Block", u, y0 + 4.6, vF + 0.05, bw - 3, 7.6, 0.2, "#3f6f86", "Glass", { lod = "near", t = 0.15, room = "hotel" })
+				-- (Proud of the glass, or client/WindowRooms would take it for a frame plate and cut it away.)
+				Kit.box(out, "RoomDoorBar", "Block", u, y0 + 4.6, vF + 0.2, 0.3, 7.6, 0.1, TRIM, "Metal", { lod = "fine" })
 				Kit.box(out, "RoomDoorFrame", "Block", u, y0 + 4.6, vF + 0.02, bw - 2.4, 8.2, 0.2, TRIM, "Concrete", { lod = "fine" })
 			end
 			if f > 0 then
@@ -1138,18 +1163,22 @@ local function coralSands(F: Frame): Out
 				Kit.box(out, "BalconyRail", "Block", u, y0 + 3.7, vF + 4.3, bw - 0.4, 0.3, 0.35, TRIM, "Metal", { lod = "near" })
 				Kit.box(out, "BalconyWall", "Block", u - bw / 2 + 0.2, y0 + 2.2, vF + 2.2, 0.3, 4, 4.4, CORAL_DARK, "Concrete", { lod = "fine" })
 				for _, e in { -1, 1 } do
-					Kit.box(out, "BalconyChair", "Block", u + e * 2, y0 + 1, vF + 2.6, 1.4, 1.4, 1.4, if (b + f) % 2 == 0 then "#29b6f6" else "#ffca28", "Fabric", { lod = "fine" })
+					local c = if (b + f) % 2 == 0 then "#29b6f6" else "#ffca28"
+					Kit.box(out, "BalconyChair", "Block", u + e * 2, y0 + 1.15, vF + 2.7, 1.5, 0.3, 1.6, c, "Fabric", { lod = "fine" })
+					Kit.box(out, "BalconyChair", "Block", u + e * 2, y0 + 2.05, vF + 1.8, 1.5, 1.8, 0.25, c, "Fabric", { lod = "fine", rx = -0.25 })
+					Kit.box(out, "BalconyChairFrame", "Block", u + e * 2, y0 + 0.7, vF + 2.6, 1.2, 0.6, 1.2, WHITE, "Metal", { lod = "fine" })
 				end
 			end
 			-- Land side: a window each room (the lobby's glass front in the middle, ground floor).
 			if not lobby then
-				Kit.box(out, "RoomWindow", "Block", u, y0 + 6, HOTEL_V0 - 0.05, bw - 4, 4.4, 0.2, "#3f6f86", "Glass", { lod = "near", t = 0.15, lamp = "#ffe7b8" })
+				Kit.box(out, "RoomWindow", "Block", u, y0 + 6, HOTEL_V0 - 0.05, bw - 4, 4.4, 0.2, "#3f6f86", "Glass", { lod = "near", t = 0.15, room = "hotel" })
+				Kit.box(out, "RoomWindowBar", "Block", u, y0 + 6, HOTEL_V0 - 0.2, 0.25, 4.4, 0.1, TRIM, "Metal", { lod = "fine" })
 				Kit.box(out, "WindowSill", "Block", u, y0 + 3.6, HOTEL_V0 - 0.3, bw - 3.4, 0.4, 0.6, TRIM, "Concrete", { lod = "fine" })
 			end
 		end
 		-- The ends: a window each storey.
 		for _, e in { -1, 1 } do
-			Kit.box(out, "EndWindow", "Block", e * (HOTEL_L / 2 + 0.05), y0 + 6, cv, 0.2, 4.4, 8, "#3f6f86", "Glass", { lod = "near", t = 0.15 })
+			Kit.box(out, "EndWindow", "Block", e * (HOTEL_L / 2 + 0.05), y0 + 6, cv, 0.2, 4.4, 8, "#3f6f86", "Glass", { lod = "near", t = 0.15, room = "hotel" })
 		end
 	end
 	-- The lobby: glass fronts on both sides of the middle bays, a porte-cochère toward the road.
@@ -1157,9 +1186,11 @@ local function coralSands(F: Frame): Out
 		local lw = bw * 3
 		for _, side in { -1, 1 } do
 			local v = if side < 0 then HOTEL_V0 - 0.05 else vF + 0.05
-			Kit.box(out, "LobbyGlass", "Block", 0, floor + 5, v, lw - 1, 9, 0.2, "#3f6f86", "Glass", { lod = "near", t = 0.15, lamp = "#ffe7b8" })
+			for k = -1, 1 do
+				Kit.box(out, "LobbyGlass", "Block", k * (lw - 1) / 3, floor + 5, v, (lw - 1) / 3 - 0.4, 9, 0.2, "#3f6f86", "Glass", { lod = "near", t = 0.15, room = "lobby" })
+			end
 			for k = 0, 6 do
-				Kit.box(out, "LobbyMullion", "Block", -lw / 2 + 0.5 + k * (lw - 1) / 6, floor + 6, v + side * 0.1, 0.4, 7, 0.3, TRIM, "Metal", { lod = "fine" })
+				Kit.box(out, "LobbyMullion", "Block", -lw / 2 + 0.5 + k * (lw - 1) / 6, floor + 5, v + side * 0.2, if k % 2 == 0 then 0.5 else 0.3, 9, 0.2, TRIM, "Metal", { lod = "fine" })
 			end
 		end
 		Kit.box(out, "PorteCochere", "Block", 0, floor + 10.4, HOTEL_V0 - 7, 26, 1, 14, TRIM, "Concrete", { lod = "both" })

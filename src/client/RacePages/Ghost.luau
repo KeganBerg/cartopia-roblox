@@ -58,7 +58,7 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 	local seen = {}
 	for i, t in info.inbox do
 		table.insert(seen, t.id)
-		local row = Ui.new("Frame", { Name = "Taunt", LayoutOrder = 10 + i, Size = UDim2.new(1, 0, 0, 66), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = list }, { Ui.corner(14), Ui.stroke(2, Color3.fromHex("#ffb300")) })
+		local row = Ui.new("Frame", { Name = "Taunt", LayoutOrder = 10 + i, Size = UDim2.new(1, 0, 0, 66), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(2, Color3.fromHex("#ffb300")) })
 		Ui.text({ Text = if t.won then "😤" else "😎", TextSize = 28, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 40, 1, 0), Parent = row })
 		Ui.text({ Text = t.town, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(54, 6), Size = UDim2.new(1, -190, 0, 18), Parent = row })
 		Ui.text({ Text = tauntLine(t), Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(54, 24), Size = UDim2.new(1, -190, 0, 16), Parent = row })

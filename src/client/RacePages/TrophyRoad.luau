@@ -81,7 +81,7 @@ function TrophyRoad.draw(page: Frame, ctx: any, api: any)
 		Ui.text({ Text = nextText, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -38, 1, 0), Parent = nextPill })
 	end
 	local bar = Ui.new("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, cw + 10, 0.5, 0), Size = UDim2.new(1, -(cw + 10) - nw - 10 - claimW - (if claimW > 0 then 10 else 0), 0, 26), BackgroundColor3 = Color3.fromHex("#dfe7f2"), ClipsDescendants = true, Parent = head }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
-	Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale((trophies % tr.ROAD_STEP) / tr.ROAD_STEP, 1), BackgroundColor3 = Color3.fromHex("#ffb300"), BorderSizePixel = 0, Parent = bar }, { Ui.round() })
+	Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale((trophies % tr.ROAD_STEP) / tr.ROAD_STEP, 1), BackgroundColor3 = Color3.fromHex("#ffb300"), BorderSizePixel = 0, Parent = bar }, { Ui.round() }), 26)
 	Ui.text({ Text = `{toNext} to go`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = bar })
 	if due > 0 then
 		Ui.buy({ Name = "Claim", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(claimW, 36), Parent = head }, `🎁 Claim {due}`, "green", function()

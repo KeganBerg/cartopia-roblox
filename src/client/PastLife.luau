@@ -24,6 +24,7 @@ local Crashes = require(script.Parent:WaitForChild("Crashes")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local PastWear = require(script.Parent:WaitForChild("PastWear")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion")) :: any
 local WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
 
 local PastLife = {}
@@ -336,9 +337,7 @@ local function driveCars(t: number, dt: number, eye: Vector3)
 			end
 		else
 			r.shown = true
-			r.model:PivotTo(at)
-			CarDetail.lod(r.detail, far)
-			CarDetail.wheels(r.detail, at, dt)
+			CarDetail.place(r.detail, at, far, dt)
 		end
 		local lit = far < LAMPS_NEAR
 		if lit ~= r.lit then
@@ -368,6 +367,9 @@ local SIT = { { -math.pi / 2, math.pi / 2 }, { -math.pi / 2, math.pi / 2 } }
 local function arm(side: number, up: number, out: number): CFrame
 	return CFrame.Angles(-up, 0, 0) * CFrame.Angles(0, 0, side * out)
 end
+
+-- What some of them do that everyone does (client/PeopleMotion), when their hands are free.
+local LIKE: { [string]: string } = { talk = "chat", wave = "wave", wait = "stand", sit = "sit" }
 
 -- How someone standing about holds themselves at moment k.
 local function manner(does: string, holds: string?, k: number): any
@@ -466,14 +468,8 @@ local function drawSoul(o: Soul, t: number, dt: number, eye: Vector3, reach: num
 			return
 		end
 		o.base = home * CFrame.Angles(0, Life.windowSide(o.w) * (1 - go) * (1 - go) * 1.35, 0)
-		local swing = math.sin(gone / o.fig.k * 14) * 0.5 * go
-		local lift = math.cos(gone / o.fig.k * 14) * go
-		local legs, arms = {}, {}
-		for i, sd in { -1, 1 } do
-			legs[i] = { swing * sd, math.max(0, lift * sd) * 0.5 }
-			arms[i] = arm(sd, swing * sd * 0.7, 0.09)
-		end
-		pose = { hip = LEG + math.abs(lift) * 0.02, lean = 0.03 * go, twist = swing * 0.12, nod = (1 - go) * 0.12, look = math.sin(k * 0.4) * 0.22, legs = legs, arms = arms }
+		pose = PeopleMotion.pose(o.fig, if go > 0.5 then "walk" else "stand", k, PeopleMotion.steps(o.fig, "walk", gone))
+		pose.elbows = nil -- (what they're carrying is held in a straight arm)
 	else
 		local s = o.s
 		local here = Life.present(s, Past.hour(t))
@@ -503,7 +499,12 @@ local function drawSoul(o: Soul, t: number, dt: number, eye: Vector3, reach: num
 				end
 			end
 		end
-		pose = manner(s.does, s.holds, k)
+		local like = LIKE[s.does]
+		if like and not s.holds then
+			pose = PeopleMotion.pose(o.fig, like, k, nil, if like == "sit" then SIT_HIP else nil)
+		else
+			pose = manner(s.does, s.holds, k)
+		end
 	end
 	o.shown = true
 	TownLife.pose(o.fig, o.base, pose, eye, list, cfs)

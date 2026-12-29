@@ -40,7 +40,6 @@ Panel.VIEW_SMALL = 900
 
 local RED = Color3.fromHex("#e53935")
 local GOLD = Color3.fromHex("#ffb300")
-local PAPER = Color3.fromHex("#fff8e7")
 
 local me = Players.LocalPlayer
 
@@ -276,7 +275,7 @@ local function mapView(content: Frame): () -> ()
 	local status: TextLabel
 	local clock: TextLabel
 	if st.dug then
-		local done = Ui.new("Frame", { Name = "Found", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 104), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = col }, {
+		local done = Ui.new("Frame", { Name = "Found", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 104), BackgroundColor3 = Ui.GILT, Parent = col }, {
 			Ui.corner(14),
 			Ui.stroke(3, GOLD),
 		})
@@ -393,7 +392,7 @@ local function prizesView(content: Frame)
 		end
 	end
 	-- The streak rule.
-	local streak = Ui.new("Frame", { Name = "Streak", LayoutOrder = 10, Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = Color3.fromHex("#fff3e0"), Parent = list }, {
+	local streak = Ui.new("Frame", { Name = "Streak", LayoutOrder = 10, Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, Color3.fromHex("#ff7043")),
 	})
@@ -403,7 +402,7 @@ local function prizesView(content: Frame)
 	local miles = Ui.new("Frame", { Name = "Milestones", LayoutOrder = 11, Size = UDim2.new(1, 0, 0, 150), BackgroundTransparency = 1, Parent = list })
 	for i, m in Hunt.MILESTONES do
 		local got = rec.total >= m.at
-		local card = Ui.new("Frame", { Name = `Mile{m.at}`, Position = UDim2.new((i - 1) / 3, if i == 1 then 0 else 4, 0, 0), Size = UDim2.new(1 / 3, -6, 1, 0), BackgroundColor3 = if got then Color3.fromHex("#fff8e1") else Ui.WHITE, Parent = miles }, {
+		local card = Ui.new("Frame", { Name = `Mile{m.at}`, Position = UDim2.new((i - 1) / 3, if i == 1 then 0 else 4, 0, 0), Size = UDim2.new(1 / 3, -6, 1, 0), BackgroundColor3 = if got then Ui.GILT else Ui.WHITE, Parent = miles }, {
 			Ui.corner(14),
 			Ui.stroke(3, if got then GOLD else Ui.EDGE),
 		})

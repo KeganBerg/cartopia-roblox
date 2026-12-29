@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Sewer = require(Shared:WaitForChild("Sewer")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 
@@ -35,9 +36,9 @@ function SewerLog.card(ctx: any, k: number, n: number, done: (() -> ())?)
 		Position = UDim2.fromOffset(40, 64),
 		Size = UDim2.fromOffset(W - 80, 170),
 		Rotation = -1.2,
-		BackgroundColor3 = Color3.fromHex("#efe2c0"),
+		BackgroundColor3 = Ui.WHITE,
 		Parent = face,
-	}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient("#f6ecd0", "#e2d2a6") })
+	}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient("#ffffff", "#dfe9f6") })
 	local words = Ui.text({
 		Text = pages[k] or "",
 		TextSize = 24,
@@ -109,6 +110,7 @@ function SewerLog.start(ctx: any)
 		label.TextWrapped = true
 		label.TextColor3 = Color3.fromHex("#2a1d10")
 		label.FontFace = Font.fromEnum(Enum.Font.PermanentMarker)
+		SignText.mark(label)
 		label.Parent = gui
 		gui.Parent = paper
 		-- (A faint warm glow, so a page catches the eye down a dark tunnel.)

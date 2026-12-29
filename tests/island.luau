@@ -25,9 +25,10 @@ return function(test)
 	local Folk = require("../src/shared/IslandFolk")
 	local Sea = require("../src/shared/IslandSea")
 	local Animals = require("../src/shared/Animals")
+	local NatureShapes = require("../src/shared/NatureShapes")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
-	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true, Mesh = true }
+	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true, Mesh = true, Car = true }
 	-- Every piece is a real part: a shape, a size, a colour, a level of detail; a sign's words fit.
 	local function sane(where: string, pieces: { any })
 		for _, p in pieces do
@@ -35,7 +36,9 @@ return function(test)
 				continue
 			end
 			assert(SHAPES[p.s], `{where}: {p.n} is a {tostring(p.s)}`)
-			assert(p.s ~= "Mesh" or Animals.SHAPES[string.match(p.mesh, "^%w+")], `{where}: {p.n} is no animal of shared/Animals`)
+			assert(p.s ~= "Car" or type(p.car) == "string", `{where}: {p.n} names no car`)
+			local kit, role = string.match(p.mesh or "", "^nature:(%w+):(%w+)$")
+			assert(p.s ~= "Mesh" or (kit and NatureShapes[kit] and NatureShapes[kit][role]) or Animals.SHAPES[string.match(p.mesh, "^%w+")], `{where}: {p.n} is no animal of shared/Animals, nor one of shared/Nature's shapes`)
 			assert(p.w > 0 and p.h > 0 and p.d > 0, `{where}: {p.n} has no size`)
 			assert(p.w < 2048 and p.h < 2048 and p.d < 2048, `{where}: {p.n} is too big for a part`)
 			assert(type(p.c) == "string" and string.match(p.c, "^#%x%x%x%x%x%x$"), `{where}: {p.n} colour {tostring(p.c)}`)
@@ -57,6 +60,70 @@ return function(test)
 		end
 		return n
 	end
+
+	test("the sea's sheet never lies in the sandy sea floor, and the open sea reaches the horizon", function()
+		local E = Island.terrainEdge()
+		local wet, close = 0, 0
+		for x = E.x0, E.x1, 16 do
+			for z = E.z0, E.z1, 16 do
+				local h = Island.sample(x, z).h
+				if h < Island.WATER then
+					wet += 1
+					if math.abs(h - Island.SEA_BED) < 1 then
+						close += 1
+					end
+				end
+			end
+		end
+		assert(close / wet < 0.01, `{close} of {wet} columns of sea floor lie in the sheet`)
+		-- Every spot from the island out to the horizon has a sheet over it: the low one inside the
+		-- Terrain, the open sea outside; no two sheets lie together there.
+		local sheets = Island.seaSheets()
+		for k = 0, 71 do
+			local th = k / 72 * 2 * math.pi + 0.013
+			local r = 10
+			while r < Island.SEA_FAR - 10 do
+				local x, z = Island.X + math.cos(th) * r, Island.Z + math.sin(th) * r
+				local tops = {}
+				for _, s in sheets do
+					if s.fade then
+						continue
+					end
+					assert(s.far or (s.w <= 2048 and s.d <= 2048), "a plain sheet is too wide for a part")
+					if math.abs(x - s.x) <= s.w / 2 and math.abs(z - s.z) <= s.d / 2 then
+						for _, t in tops do
+							assert(math.abs(t - s.top) > 1, `two sheets lie together at {x}, {z}`)
+						end
+						table.insert(tops, s.top)
+					end
+				end
+				local inside = x > E.x0 and x < E.x1 and z > E.z0 and z < E.z1
+				assert(#tops > 0, `no sea at {x}, {z}`)
+				assert(math.max(table.unpack(tops)) == (if inside then Island.SEA_BED elseif r < Island.SEA_NEAR then Island.SEA_TOP else math.max(table.unpack(tops))), `the wrong sea at {x}, {z}`)
+				r *= 1.07
+			end
+		end
+		-- The strips that fade it in: over the Terrain's outer water alone, clear of every beach, each
+		-- a little more solid toward the edge, and only one over any spot.
+		local last = 0
+		for _, s in sheets do
+			if s.fade then
+				assert(s.fade > 0 and s.fade < 1 and s.fade >= last, "a strip fades the wrong way")
+				last = s.fade
+				assert(s.w <= 2048 and s.d <= 2048, "a strip is too wide for a part")
+				assert(s.x - s.w / 2 >= E.x0 and s.x + s.w / 2 <= E.x1 and s.z - s.d / 2 >= E.z0 and s.z + s.d / 2 <= E.z1, "a strip runs past the Terrain")
+				for _, t in sheets do
+					assert(t == s or t.top ~= s.top or math.abs(s.x - t.x) >= (s.w + t.w) / 2 - 0.01 or math.abs(s.z - t.z) >= (s.d + t.d) / 2 - 0.01, "two strips lie together")
+				end
+				for x = s.x - s.w / 2, s.x + s.w / 2, 32 do
+					for z = s.z - s.d / 2, s.z + s.d / 2, 32 do
+						assert(Island.sample(x, z).h < -5, `a strip lies over the shallows at {x}, {z}`)
+					end
+				end
+			end
+		end
+		assert(last > 0.9, "the strips end with a line")
+	end)
 
 	test("island: the ground rises from a deep sea to beaches, lowland and Mount Ember", function()
 		local B = Island.BOX

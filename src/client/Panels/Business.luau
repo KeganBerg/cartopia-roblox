@@ -16,6 +16,7 @@ local Business = require(script.Parent.Parent.Business) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Business")) :: any
+local NameWait = require(Shared:WaitForChild("NameWait")) :: any
 
 local Panel = {}
 Panel.id = "business"
@@ -57,7 +58,6 @@ local PANEL_W = 940
 -- with its name; the gems under it.
 local function prizePic(m: any, box: Frame)
 	local top = Ui.new("Frame", { Name = "What", Size = UDim2.new(1, 0, 1, -30), BackgroundTransparency = 1, Parent = box })
-	local picW = 0
 	local Popups = script.Parent.Parent.Popups
 	local okReal, BizPop = pcall(require, Popups.Business)
 	local def = if okReal and m.car then (BizPop :: any).realCar(m.car) else nil
@@ -74,22 +74,24 @@ local function prizePic(m: any, box: Frame)
 			Ui.text({ Name = "Gems", Text = `💎 {m.gems}`, TextSize = 18, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, 0, 0, 24), Parent = box })
 		end
 		return
-	elseif m.aura then
-		local SecretPrize = require(Popups.SecretPrize) :: any
-		SecretPrize.orb(top, m.aura, 40, UDim2.new(0, 26, 0.5, 2))
-		picW = 50
-	elseif (m.coins or 0) > 0 then
-		local c = Icons.picture("coin", top, 34)
-		c.AnchorPoint = Vector2.new(0, 0.5)
-		c.Position = UDim2.new(0, 8, 0.5, 2)
-		picW = 46
 	end
 	local name = if m.car then "Magnate limo" elseif m.aura then (RollOdds.AURA_NAMES[m.aura] or m.aura) elseif (m.coins or 0) > 0 then Ui.compact(m.coins) else (m.title or "")
-	if m.title and not m.car and not m.aura and (m.coins or 0) == 0 then
-		name = m.title
-	end
 	local words = string.upper(name)
-	Ui.text({ Name = "Name", Text = words, TextSize = Ui.fitSize(words, 20, 148 - picW - 24, 11), TextColor3 = Color3.fromHex("#ffb020"), Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = if picW > 0 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, Position = UDim2.fromOffset(if picW > 0 then picW + 8 else 4, 2), Size = UDim2.new(1, if picW > 0 then -picW - 14 else -8, 1, -2), Parent = top })
+	-- (The orb or coin and its words side by side, centred in the box as one group.)
+	local picW = if m.aura then 40 elseif not m.car and (m.coins or 0) > 0 then 34 else 0
+	local gap = if picW > 0 then 8 else 0
+	local size = Ui.fitSize(words, 20, 140 - picW - gap, 11)
+	local wordsW = math.ceil(Ui.textWidth(words, size)) + 6
+	local left = -(picW + gap + wordsW) / 2
+	if m.aura then
+		local SecretPrize = require(Popups.SecretPrize) :: any
+		SecretPrize.orb(top, m.aura, picW, UDim2.new(0.5, left + picW / 2, 0.5, 2))
+	elseif picW > 0 then
+		local c = Icons.picture("coin", top, picW)
+		c.AnchorPoint = Vector2.new(0, 0.5)
+		c.Position = UDim2.new(0.5, left, 0.5, 2)
+	end
+	Ui.text({ Name = "Name", Text = words, TextSize = size, TextColor3 = Color3.fromHex("#ffb020"), Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, left + picW + gap, 0.5, 2), Size = UDim2.fromOffset(wordsW, 30), Parent = top })
 	if (m.gems or 0) <= 0 then
 		top.Size = UDim2.fromScale(1, 1)
 		return
@@ -138,7 +140,7 @@ function Panel.open(ctx: any, arg: any): Instance
 					done(res.data)
 				end
 			else
-				local why = WHY[res.why]
+				local why = WHY[res.why] or NameWait.words(res.why)
 				if why then
 					ctx.toast(why)
 				elseif res.why ~= "coins" and res.why ~= "gems" then
@@ -455,7 +457,7 @@ function Panel.open(ctx: any, arg: any): Instance
 			local done = bit32.band(got, m.bit) ~= 0
 			local tile = Ui.new("Frame", {
 				Name = `Goal{m.key}`,
-				BackgroundColor3 = if done then Color3.fromHex("#fff7d6") else Ui.WHITE,
+				BackgroundColor3 = if done then Ui.GILT else Ui.WHITE,
 				Position = UDim2.new(col / cols, col * gap / cols, row / rows, row * gap / rows),
 				Size = UDim2.new(1 / cols, -gap * (cols - 1) / cols, 1 / rows, -gap * (rows - 1) / rows),
 				Parent = content,
@@ -488,7 +490,7 @@ function Panel.open(ctx: any, arg: any): Instance
 				have = need
 			end
 			local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.new(0, 84, 0.5, 2), Size = UDim2.new(1, -84 - 170, 0, 26), BackgroundColor3 = Color3.fromHex("#dfe6ef"), Parent = tile }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
-			Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if done then "#ffc94a" else "#5fd35a"), Parent = bar }, { Ui.round() })
+			Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if done then "#ffc94a" else "#5fd35a"), Parent = bar }, { Ui.round() }), 26)
 			local count = if done then "DONE" elseif need >= 1000 then `{Ui.compact(have)} / {Ui.compact(need)}` else `{have} / {need}`
 			Ui.text({ Name = "Count", Text = count, TextSize = 16, Stroke = 2, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = bar })
 			-- The prize, exactly: the car, the aura's orb, coins or the title, the gems under it.

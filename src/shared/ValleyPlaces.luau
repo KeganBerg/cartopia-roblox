@@ -421,7 +421,26 @@ local function truck(out: Out, x: number, z: number, yaw: number, cx: number, cz
 	b("ScreenFrame", 0, 7.3, 1.14, 6.5, 0.3, 0.3, D)
 	b("ScreenGlass", 0, 6, 1.38, 6, 2.6, 0.1, "#cfe8ec", "Glass", { t = 0.6, rx = 0.18 })
 	b("RollBar", 0, 8.1, -4, 6.75, 0.35, 0.35, "#2d2f2c", "Metal")
-	b("SteeringWheel", -1.7, 5.7, 0.2, 0.25, 1.9, 1.9, "#20211d", nil, { s = "Cylinder", ry = HALF_PI, rz = 0.5 })
+	-- (A rim, three spokes and a boss, leaning on the column.)
+	do
+		local tilt = 0.5
+		local x, h, z = -1.7, y + 5.7, 0.2
+		-- A point on the wheel at angle a, r out, and how a piece along the rim there is turned.
+		local function on(a: number, r: number): (number, number, number)
+			return x + math.cos(a) * r, h + math.sin(a) * r * math.cos(tilt), z + math.sin(a) * r * math.sin(tilt)
+		end
+		for k = 0, 11 do
+			local a0, a1 = k / 12 * math.pi * 2, (k + 1) / 12 * math.pi * 2
+			local x0, y0, z0 = on(a0, 0.88)
+			local x1, y1, z1 = on(a1, 0.88)
+			rod(list, "SteeringWheel", { x0, y0, z0 }, { x1, y1, z1 }, 0.2, "#20211d", "SmoothPlastic", { lod = "near" })
+		end
+		for _, a in { math.pi / 2, math.pi * 7 / 6, math.pi * 11 / 6 } do
+			local x1, y1, z1 = on(a, 0.85)
+			rod(list, "WheelSpoke", { x, h, z }, { x1, y1, z1 }, 0.16, "#3a3d38", "Metal", { lod = "fine" })
+		end
+		rod(list, "SteeringColumn", { x, h, z }, { x, h - 1.5 * math.sin(tilt), z + 1.5 * math.cos(tilt) }, 0.3, "#3a3d38", "Metal", { lod = "near" })
+	end
 	b("CanvasRoll", 0, 5, -6.6, 6.8, 1.5, 1.5, "#cdbb8f", "Fabric", { s = "Cylinder" })
 	for _, u in { -2, 2 } do
 		b("RollStrap", u, 5, -6.6, 0.35, 1.62, 1.62, "#6b4a2a", "Leather", { s = "Cylinder", lod = "fine" })
@@ -431,6 +450,20 @@ local function truck(out: Out, x: number, z: number, yaw: number, cx: number, cz
 	b("Jerrycan", 3.95, 4.1, -1.6, 0.7, 1.8, 1.4, "#a5402f", "Metal")
 	b("Jerrycan", 3.95, 4.1, -3.3, 0.7, 1.8, 1.4, "#4f6b43", "Metal")
 	b("TruckCrate", 1.6, 5, -5, 2.6, 1.7, 2.2, WOOD, "WoodPlanks")
+	-- (Up close it's the real old pickup, tools/servicecars, its canvas rolled in the bed.)
+	for _, p in list do
+		if p.n == "CanvasRoll" or p.n == "RollStrap" then
+			p.y, p.v = y + 4.6, -6
+			if p.n == "CanvasRoll" then
+				p.w = 5
+			else
+				p.u *= 0.8
+			end
+		else
+			p.instead = "svc:pickup55"
+		end
+	end
+	b("Truck", 0, 0, 0, 1, 1, 1, "#41553a", nil, { s = "Car", car = "svc:pickup55", sc = 1.12 })
 	place(out, list, x, z, yaw, cx, cz)
 end
 

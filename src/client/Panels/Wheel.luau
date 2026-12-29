@@ -246,10 +246,10 @@ local function prizeLine(parent: Instance, spin: any): Frame
 end
 
 -- The prize on your own car (prizeLook): the part fitted, or the paint on it. Nil for the rest.
--- icon: aspect (width over height) of a slice's card: the car centred in it, as big as the
--- slices' coins and gems (a wheel slice; the prize card leaves it out).
+-- icon: aspect (width over height) of the box it's shown in: the car stands in the middle of it.
+-- fill: how much of that box the car takes (a wheel slice's 0.75 matches its coins and gems).
 -- shown: runs once the car is in its picture (a slice's stand-in comes off then).
-local function prizeCar(parent: Instance, d: any, carsAt: { any }, paintUid: string?, size: UDim2?, icon: number?, shown: (() -> ())?): GuiObject?
+local function prizeCar(parent: Instance, d: any, carsAt: { any }, paintUid: string?, size: UDim2?, icon: number?, shown: (() -> ())?, fill: number?): GuiObject?
 	local car: any = nil
 	local mods: { string }? = nil
 	local skin: string? = nil
@@ -281,7 +281,7 @@ local function prizeCar(parent: Instance, d: any, carsAt: { any }, paintUid: str
 			then function(m: Model)
 				-- (Runs before Thumb.car returns when the car is in already: its picture is m's parent.)
 				local vp = m.Parent :: ViewportFrame
-				Thumb.pose(vp, m, { yaw = 32, pitch = 20, aspect = icon, fill = 0.75, middle = true })
+				Thumb.pose(vp, m, { yaw = 32, pitch = 20, aspect = icon, fill = fill or 0.75, middle = true })
 				if not shown then
 					return
 				end
@@ -516,9 +516,12 @@ function Wheel.open(ctx: any): Instance
 		return list
 	end
 	local DARK = Color3.fromHex("#140e22")
+	-- The room every tile keeps clear inside its edge, all round (its outline takes 2 to 3 of it).
+	local INSET = 7
 	local tweens: { Tween } = {}
 	-- The prize itself, big, centred in its box.
-	local function prizeArt(box: Frame, s: any, size: number)
+	-- (Returns the part or paint when it's shown on your car.)
+	local function prizeArt(box: Frame, s: any, size: number): any?
 		local function centre(g: GuiObject)
 			g.AnchorPoint = Vector2.new(0.5, 0.5)
 			g.Position = UDim2.fromScale(0.5, 0.5)
@@ -529,7 +532,7 @@ function Wheel.open(ctx: any): Instance
 			local boxW = box.Size.X.Offset
 			local icon = math.floor(math.min(size * (if n == 1 then 0.92 else 0.82), boxW * 0.92 / (1 + (n - 1) * 0.32)))
 			centre(stack(box, n, s.kind == "gems", icon, 12))
-			return
+			return nil
 		elseif s.kind == "jackpot" then
 			local icon = math.floor(math.min(size * 0.56, box.Size.X.Offset * 0.92 / 1.64))
 			local st = stack(box, 3, true, icon, 12)
@@ -543,21 +546,15 @@ function Wheel.open(ctx: any): Instance
 			crown.Position = UDim2.fromScale(0.5, 0)
 			crown.ZIndex = 16
 			centre(f)
-			return
+			return nil
 		end
-		-- Today's part or paint, on your own car, with the part's icon or the paint's swatch in
-		-- the corner; with no car to show it on, the icon or swatch alone.
+		-- Today's part or paint, on your own car, in the middle of the tile (its icon or swatch sits
+		-- in the tile's top-left corner, opposite the chance: see prizeCardFor); with no car to show
+		-- it on, the icon or swatch alone.
 		local d = if s.kind == "part" then todayPicks.part else todayPicks.skin
 		local def = if d and d.kind ~= "mod" then crates.skinOf(d.skin, d.part) else nil
-		local car = d and prizeCar(box, d, s0.cars, paintCar(), UDim2.fromScale(1, 1))
-		if car then
-			-- (The car may be drawn again once a part's meshes load; the badge sits over it by ZIndex.)
-			local bs = math.floor(size * 0.34)
-			local badge = if d.kind == "mod" then Icons.picture(modIcon(d.mod), box, bs) else swatch(box, def and def.swatch, bs)
-			badge.AnchorPoint = Vector2.new(0, 1)
-			badge.Position = UDim2.fromScale(0.02, 1)
-			badge.ZIndex = 14
-			return
+		if d and prizeCar(box, d, s0.cars, paintCar(), UDim2.fromScale(1, 1), box.Size.X.Offset / size, nil, 0.98) then
+			return d
 		end
 		if s.kind == "part" then
 			local g = Icons.picture(modIcon(d and d.mod), box, math.floor(size * 0.8))
@@ -566,6 +563,7 @@ function Wheel.open(ctx: any): Instance
 		else
 			centre(swatch(box, if def then def.swatch else SKIN_SWATCH, math.floor(size * 0.7), { ZIndex = 12 }))
 		end
+		return nil
 	end
 	local function prizeCardFor(parent: Instance, s: any, i: number, x: number, y: number, cw: number, ch: number)
 		local c = tierColor(s.tier)
@@ -596,37 +594,50 @@ function Wheel.open(ctx: any): Instance
 		local p = pct(wheel.wheelPct(s))
 		local pts = if ch < 110 then 16 else 18
 		local pillH = pts + 8
-		local pill = Ui.new("Frame", { Name = "Odds", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(Ui.textWidth(p, pts) + 16, pillH), BackgroundColor3 = Color3.fromHex("#0a0614"), BackgroundTransparency = 0.45, ZIndex = 15, Parent = card }, { Ui.corner(10) })
+		local pillW = Ui.textWidth(p, pts) + 14
+		local pill = Ui.new("Frame", { Name = "Odds", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -INSET, 0, INSET), Size = UDim2.fromOffset(pillW, pillH), BackgroundColor3 = Color3.fromHex("#0a0614"), BackgroundTransparency = 0.45, ZIndex = 15, Parent = card }, { Ui.corner(10) })
 		Ui.text({ Text = p, TextSize = pts, TextColor3 = Color3.fromHex("#ffe066"), Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 16, Parent = pill })
 		-- The amount or the name, big: on one line if it fits, else wrapped between words.
 		local text = sliceText(s)
 		local big = math.clamp(math.floor(ch * 0.17), 16, 22)
 		-- (Always the cards' title face, Luckiest Guy, even under its usual 16 minimum, so a long
 		-- name matches its neighbours instead of switching to Builder Sans.)
-		local ts = fitSize(text, cw - 12, big + 4, big, 16, Ui.TITLE_ENUM)
+		-- (Its outline is 2 a side, inside the tile's inset. One line down to 12, so every name sits on
+		-- the same line; only two long words wrap.)
+		local nameW = cw - INSET * 2
+		local ts = fitSize(text, nameW - 4, big + 4, big, 12, Ui.TITLE_ENUM)
 		local nameH = big + 4
 		local squeeze = false
 		if not ts then
 			nameH = math.floor(ch * 0.3)
-			ts = fitSize(text, cw - 12, nameH, big, 10, Ui.TITLE_ENUM)
+			ts = fitSize(text, nameW - 4, nameH, big, 10, Ui.TITLE_ENUM)
 			-- A long word on a small phone card: one line, shrunk to fit, never cut mid-word.
 			squeeze = ts == nil
 		end
-		local name = Ui.text({ Name = "Name", Text = text, FontFace = Ui.TITLE, TextSize = ts or 10, TextWrapped = not squeeze, TextScaled = squeeze, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.new(1, -8, 0, nameH), Stroke = 2, ZIndex = 15, Parent = card })
+		local name = Ui.text({ Name = "Name", Text = text, FontFace = Ui.TITLE, TextSize = ts or 10, TextWrapped = not squeeze, TextScaled = squeeze, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -INSET), Size = UDim2.fromOffset(nameW, nameH), Stroke = 2, ZIndex = 15, Parent = card })
 		if squeeze then
 			Ui.new("UITextSizeConstraint", { MaxTextSize = big, MinTextSize = 6, Parent = name })
 		end
 		-- The prize between the pill and the name, never under either.
-		local picTop = 5 + pillH + 2
-		local picH = math.max(24, ch - picTop - nameH - 5 - 3)
+		local picTop = INSET + pillH + 2
+		local picH = math.max(24, ch - picTop - nameH - INSET - 3)
 		-- A soft light behind the prize (the auras' glow picture: fades out well inside its square).
 		local tex = Tex.glow
 		if tex and tex.id ~= 0 then
 			local glow = Ui.new("ImageLabel", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, picTop + picH / 2), Size = UDim2.fromOffset(cw * 1.05, cw * 1.05), BackgroundTransparency = 1, ImageColor3 = Ui.WHITE, ImageTransparency = 0.55, ScaleType = Enum.ScaleType.Stretch, ZIndex = 11, Parent = card })
 			Pictures.set(glow, "Image", tex.id)
 		end
-		local box = Ui.new("Frame", { Name = "Art", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, picTop), Size = UDim2.fromOffset(cw - 8, picH), BackgroundTransparency = 1, ZIndex = 12, Parent = card })
-		prizeArt(box, s, picH)
+		local box = Ui.new("Frame", { Name = "Art", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, picTop), Size = UDim2.fromOffset(cw - INSET * 2, picH), BackgroundTransparency = 1, ZIndex = 12, Parent = card })
+		local worn = prizeArt(box, s, picH)
+		if worn then
+			-- Which part or paint the car is wearing: level with the chance, in the other corner.
+			local bs = math.min(pillH - 2, cw - INSET * 2 - pillW - 4)
+			local def = if worn.kind ~= "mod" then crates.skinOf(worn.skin, worn.part) else nil
+			local badge = if worn.kind == "mod" then Icons.picture(modIcon(worn.mod), card, bs) else swatch(card, def and def.swatch, bs)
+			badge.AnchorPoint = Vector2.new(0, 0.5)
+			badge.Position = UDim2.fromOffset(INSET, INSET + pillH / 2)
+			badge.ZIndex = 15
+		end
 		if legendary then
 			-- A soft band of light sweeping across now and then (still with Reduced Motion).
 			local sheen = Ui.new("Frame", { Name = "Sheen", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0, ZIndex = 13, Parent = card })
@@ -728,6 +739,7 @@ function Wheel.open(ctx: any): Instance
 		local d = dock
 		reserve = if d == nil then 0 elseif wide then d.Size.X.Offset + 16 + 8 else d.Size.Y.Offset + 10 + 8
 		cam.CFrame = (shop.camera(vp, reserve))
+		shop.placeSign(cam.CFrame)
 		placePrize(false)
 	end
 	layout()
@@ -737,6 +749,8 @@ function Wheel.open(ctx: any): Instance
 	-- camera stays put (the town camera is paused, and nothing else may move it).
 	RunService:BindToRenderStep(SCENE_STEP, Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		shop.step(math.min(dt, 0.05))
+		-- (The view's width too: the fit is worked out for it, and a wider one draws the wheel small.)
+		cam.FieldOfView = WheelShop.FOV
 		cam.CFrame = (shop.camera(cam.ViewportSize, reserve))
 	end)
 
@@ -785,7 +799,7 @@ function Wheel.open(ctx: any): Instance
 			Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local h = 24
-		local pic = prizeCar(card, spin.open.drop, carsAt, paintUid)
+		local pic = prizeCar(card, spin.open.drop, carsAt, paintUid, nil, 200 / 130, nil, 0.95)
 		if pic then
 			h += 130 + 8
 		elseif slice then

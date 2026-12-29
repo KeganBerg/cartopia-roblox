@@ -1,0 +1,23 @@
+# Sources of roblox-studio-ai-tools
+
+- Studio MCP built-in skills rbx-permissions and rbx-open-cloud-usage, and the open_cloud_invoke tool description (Studio build of 2026-11-05)
+- https://devforum.roblox.com/t/4975849 (Studio MCP Server Updates: Open Cloud access and asset import, posted 2026-11-04, read 2026-11-05)
+- https://devforum.roblox.com/t/team-test-output-and-remote-logs/4989734 (staff post 2026-11-13, read 2026-11-15)
+- https://github.com/Roblox/roblox-studio-agent-plugin (README, read 2026-11-03)
+- Studio MCP list_roblox_skills and get_best_practices output, and the tool schemas of the plugin, place, video and subagent tools (read 2026-12-22)
+- https://devforum.roblox.com/t/5038555 (headless Studio Early Access, staff post 2026-12-18) and https://devforum.roblox.com/t/5035671 (Studio updates and new MCP capabilities, 2026-12-16, edited 2026-12-17), read 2026-12-22
+- Studio MCP tool list and tool schemas for list_roblox_skills, get_roblox_skill, video_capture, save_place, submit_feedback and generate_animation (read 2026-11-20)
+- https://devforum.roblox.com/t/4977709 (Prompt to Animation beta, staff post 2026-11-05) and https://devforum.roblox.com/t/4960927 (plugin window screenshots, staff post 2026-10-27), read 2026-11-20
+- https://create.roblox.com/docs/release-notes/release-notes-740 (Pending entry, read 2026-11-20); release-notes-746 and release-notes-748 (Pending entries, read 2026-11-20); engine reference LogService.GetLogHistoryAsync (read 2026-11-20)
+- Studio MCP tool schemas for user_keyboard_input, user_mouse_input, screen_capture and start_stop_play (read 2026-11-03)
+- https://create.roblox.com/docs/studio/mcp (page of 2026-12-18, read 2026-12-22)
+- https://create.roblox.com/docs/scripting/sync
+- https://create.roblox.com/docs/studio/device-simulator (read 2026-11-03)
+- https://create.roblox.com/docs/assistant/guide
+- https://create.roblox.com/docs/assistant/mcp
+- https://create.roblox.com/docs/assistant/skills
+- https://create.roblox.com/docs/studio/cli
+- https://create.roblox.com/docs/generative-AI
+- https://create.roblox.com/docs/cloud/reference/features/luau-execution
+- https://github.com/Roblox/studio-rust-mcp-server (archived)
+- original field notes (2026-10 to 2026-11; local place file and localhost tests on Studio 0.751, 2026-12-25)

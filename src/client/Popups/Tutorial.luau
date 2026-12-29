@@ -142,7 +142,8 @@ function Tutorial.target(s: any): { string } | string | nil
 	if st and Kit.showing() == "firstWelcome" then
 		return { "welcome-go" }
 	end
-	if not st or s.visiting or s.levelUp or popupUp() then
+	-- (A level-up waits for an open menu to close: the steps inside the menu carry on till then.)
+	if not st or s.visiting or (s.levelUp and not (ctxRef and Kit.menuOpen(ctxRef))) or popupUp() then
 		return nil
 	end
 	local step = s.tutorial
@@ -196,9 +197,41 @@ function Tutorial.target(s: any): { string } | string | nil
 	return if st.done then nil else { "tut-next" }
 end
 
+-- Everything marked as something the tutorial can point at. The whole screen is looked through a few
+-- times a second, not every frame: that was the dearest thing a new player's game did, for the whole
+-- tutorial. (Whatever was marked once stays on the list while it's there, so a mark that comes and
+-- goes, like the race's SHIFT light, counts the moment it's back.)
+local SCAN = 0.2
+-- (Still on the screen: guarded, as the preview tools throw on touching a destroyed piece.)
+local function here(d: Instance, pg: Instance): boolean
+	local ok, yes = pcall(d.IsDescendantOf, d, pg)
+	return ok and yes
+end
+local marked: { Instance } = {}
+local scannedAt = -math.huge
+local function markedNow(pg: Instance, fresh: boolean): { Instance }
+	local now = os.clock()
+	if fresh or now - scannedAt >= SCAN then
+		scannedAt = now
+		local list = {}
+		for _, d in pg:GetDescendants() do
+			if d:GetAttribute("Tut") ~= nil then
+				table.insert(list, d)
+			end
+		end
+		for _, d in marked do
+			if here(d, pg) and not table.find(list, d) then
+				table.insert(list, d)
+			end
+		end
+		marked = list
+	end
+	return marked
+end
+
 -- The button for a name: the one on screen nearest the middle (pizza bubbles), as the web's find.
 -- Also says where in the world the nearest bubble is when none is on screen, so the view can go there.
-local function find(names: { string }, layer: GuiObject): (GuiObject?, Vector3?)
+local function find(names: { string }, layer: GuiObject, fresh: boolean): (GuiObject?, Vector3?)
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	if not pg then
 		return nil, nil
@@ -206,11 +239,12 @@ local function find(names: { string }, layer: GuiObject): (GuiObject?, Vector3?)
 	-- The layer is sized in its own units (the HUD's fit sets it), so its size is its offsets.
 	local lw, lh = layer.Size.X.Offset, layer.Size.Y.Offset
 	local offAt: Vector3? = nil
+	local list = markedNow(pg, fresh)
 	for _, name in names do
 		local best: GuiObject? = nil
 		local bestD = math.huge
-		for _, d in pg:GetDescendants() do
-			if d:GetAttribute("Tut") ~= name or not d:IsA("GuiObject") or not shown(d) then
+		for _, d in list do
+			if not here(d, pg) or d:GetAttribute("Tut") ~= name or not d:IsA("GuiObject") or not shown(d) then
 				continue
 			end
 			local x, y, w, h = Tutorial.rectOf(d, layer)
@@ -241,7 +275,8 @@ local function find(names: { string }, layer: GuiObject): (GuiObject?, Vector3?)
 end
 
 -- The target's box in the layer, or nil (with a world spot to bring into view, if off screen).
-function Tutorial.box(s: any, layer: GuiObject): ({ x: number, y: number, w: number, h: number }?, GuiObject?, Vector3?)
+-- each: asked every frame, so a list up to SCAN old will do.
+function Tutorial.box(s: any, layer: GuiObject, each: boolean?): ({ x: number, y: number, w: number, h: number }?, GuiObject?, Vector3?)
 	local t = Tutorial.target(s)
 	if t == nil then
 		return nil, nil, nil
@@ -258,7 +293,7 @@ function Tutorial.box(s: any, layer: GuiObject): ({ x: number, y: number, w: num
 		local sc = scaleOf(layer)
 		return { x = v.X / sc - 36, y = v.Y / sc - 28, w = 72, h = 56 }, nil, p
 	end
-	local el, off = find(t :: { string }, layer)
+	local el, off = find(t :: { string }, layer, not each)
 	if not el then
 		return nil, nil, off
 	end
@@ -532,7 +567,7 @@ function Tutorial.start(ctx: any)
 		end
 		local t = Tutorial.target(s)
 		local k = if t == nil then "" elseif type(t) == "string" then t else table.concat(t :: { string }, "|")
-		local _, el, off = Tutorial.box(s, layer)
+		local _, el, off = Tutorial.box(s, layer, true)
 		-- Each step that points into the town brings its spot on screen (scene/TutorialCamera.tsx).
 		local glideKey = `{s.tutorial}:{k}`
 		if off and glided ~= glideKey and not ctx.panel() then

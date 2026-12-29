@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
 local InView = require(script.Parent:WaitForChild("InView"))
@@ -34,12 +35,14 @@ local sim = require(Game:WaitForChild("scene_traffic_sim")) :: any
 local layout = require(Game:WaitForChild("scene_traffic_layout")) :: any
 local grid = require(Game:WaitForChild("scene_grid")) :: any
 local walk = require(Game:WaitForChild("walkGraph")) :: any
+local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion"))
 local AvatarMeshes = require(script.Parent:WaitForChild("AvatarMeshes")) :: any
 local AvatarShapes = require(Shared:WaitForChild("AvatarShapes")) :: any
 local Faces = require(Shared:WaitForChild("AvatarFaces")) :: any
 -- (Uploaded pictures are decals: Pictures swaps in the image inside once the server finds it.)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Thought = require(script.Parent:WaitForChild("Thought"))
+local Away = require(script.Parent.Away)
 local ClockShift = require(script.Parent.ClockShift)
 
 local TownLife = {}
@@ -100,9 +103,12 @@ local taken: { [string]: boolean } = {}
 local guests: { any } = {}
 
 -- The cars on show at the Car Meet (game/meet.ts showcaseOf: the picks, else the three best):
--- always out on the road, ahead of the rest, with a spinning gold gem over each (TownCars.tsx
+-- always out on the road, ahead of the rest, with a turning gold star over each (TownCars.tsx
 -- ShowcaseStars).
 local stars: { string } = {}
+local STAR_GAP = 5.4 -- studs from the roof to the star's middle
+local STAR_GROW = 0.6 -- how much bigger it's drawn from 520 studs off than from 200 and nearer
+local STAR_LEAN = math.rad(40) -- the most it leans back towards a camera above it
 
 -- The town's roads for its traffic: in the shared world with the lane out to the world's roads
 -- (shared/TownLink) too, so the town's cars use it and give way where it joins.
@@ -160,7 +166,7 @@ local function updateTraffic(save: any)
 	stars = {}
 	local ordered = {}
 	for _, c in meet.showcaseOf(cars, save.showcase) do
-		-- (No gem in the tutorial: over a new player's one car it read as a loose yellow dot.)
+		-- (No star in the tutorial: a new player's one car isn't picked to show off yet.)
 		if (save.tutorial or 99) >= 99 then
 			table.insert(stars, c.uid)
 		end
@@ -433,12 +439,15 @@ end
 
 type Pt = { number }
 type Dest = { kind: string, key: string, def: string }
-type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean, foot: boolean? }
+type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean, foot: boolean?, fore: boolean? }
 -- (sx ... front: the body style's joints, see Frame; own: how many of its bits figure() made.)
-type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, human: boolean, skirt: boolean, at: CFrame?, how: any, own: number, sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number, still: boolean?, last: { CFrame }? }
+type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, human: boolean, skirt: boolean, at: CFrame?, how: any, own: number, sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number, still: boolean?, last: { CFrame }?, elbows: boolean?, fores: { [number]: CFrame }?, motion: any, seed: number? }
 -- How a figure stands (see pose()): hips and head (figure units and radians), each leg's swing
--- and knee bend, and each arm's turn at the shoulder (left, then right).
-export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame }, flat: boolean? }
+-- and knee bend, and each arm's turn at the shoulder (left, then right). The rest are for moves made
+-- in Blender (client/PeopleMotion): hips to one side, the body's and head's tip that way, how far
+-- each elbow bends, how each shoe is tilted (toe down), and exact, that the legs are this body
+-- style's own.
+export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame }, flat: boolean?, sway: number?, roll: number?, tilt: number?, elbows: { number }?, feet: { number }?, exact: boolean? }
 type Person = {
 	id: string,
 	type: string,
@@ -1093,6 +1102,7 @@ local THIGH, SHIN = 0.115, 0.1 -- the blocky leg, hip to knee to ankle (LEG less
 -- The blocky body (figure units): legs LIMB square, arms ARM square, the chest CHEST_W wide and
 -- CHEST_D deep up to NECK_Y; the head HEAD_D across, its middle at the head joint.
 local LIMB, ARM, CHEST_W, CHEST_D, NECK_Y, HEAD_D = 0.1, 0.085, 0.2, 0.13, 0.28, 0.155
+local ELBOW = 0.1 -- shoulder to elbow (tools/models/props/avatar.mjs cuts the human arm there)
 local HAND = 0.205 -- shoulder to the middle of the hand, either style
 -- Where a seated person's hips go: the web seats its figures at 0.26 of its (1/FIT bigger) scale,
 -- which is where the bench's seat is.
@@ -1117,8 +1127,9 @@ type Dresser = {
 	model: Model,
 	add: (x: BasePart, bone: number, off: CFrame, near: boolean?) -> (),
 	at: (x: number, y: number, z: number) -> CFrame,
+	bends: boolean?, -- (its arms have elbows)
 	-- (drop: how far under the bone its own joint is; fit: its size against the mesh's, about that joint)
-	mesh: (name: string, bone: number, color: string, near: boolean?, drop: number?, fit: Vector3?) -> (),
+	mesh: (name: string, bone: number, color: string, near: boolean?, drop: number?, fit: Vector3?) -> boolean,
 }
 
 -- The motorcyclist's helmet (client/WorldLife): a shell in the bike's colour, a dark visor across
@@ -1175,7 +1186,14 @@ local function humanBody(d: Dresser, p: Person, hair: string)
 		d.mesh("hCollar", TORSO, shade(c.shirt, 0.2), true)
 	end
 	for _, bone in { ARM_L, ARM_R } do
-		d.mesh("hArm", bone, if covered then sleeve else c.skin, false, nil, if covered then nil else ARM_FIT)
+		-- (One arm that can't bend till its two halves have been uploaded.)
+		local color, fit = if covered then sleeve else c.skin, if covered then nil else ARM_FIT
+		if d.mesh("hUpperArm", bone, color, false, nil, fit) then
+			d.mesh("hForearm", bone, color, false, nil, fit)
+			d.bends = true
+		else
+			d.mesh("hArm", bone, color, false, nil, fit)
+		end
 		if not covered then
 			d.mesh("hSleeve", bone, sleeve, false, nil, SLEEVE_FIT)
 		end
@@ -1240,7 +1258,7 @@ local function blockyBody(d: Dresser, p: Person, hair: string, meshes: boolean)
 		box(bone, Vector3.new(LIMB * 0.99, THIGH + 0.02, LIMB), at(0, -THIGH / 2 + 0.01, 0), if look.skirt then legs else c.pants)
 	end
 	for _, bone in { SHIN_L, SHIN_R } do
-		box(bone, Vector3.new(LIMB * 0.97, SHIN + 0.004, LIMB * 0.97), at(0, -SHIN / 2, 0), if look.shorts or look.skirt then legs else c.pants)
+		box(bone, Vector3.new(LIMB * 0.97, SHIN + 0.03, LIMB * 0.97), at(0, -SHIN / 2 + 0.013, 0), if look.shorts or look.skirt then legs else c.pants)
 		box(bone, Vector3.new(LIMB * 0.99, 0.034, LIMB * 1.28), at(0, -SHIN - 0.002, 0.013), look.shoes)
 		box(bone, Vector3.new(LIMB, 0.01, LIMB * 1.32), at(0, -SHIN - 0.02, 0.014), if lightness(look.shoes) > 0.8 then "#c9ccd1" else "#f2f2f2", true)
 	end
@@ -1255,7 +1273,8 @@ local function blockyBody(d: Dresser, p: Person, hair: string, meshes: boolean)
 	local chest = box(TORSO, Vector3.new(CHEST_W, chestH, CHEST_D), at(0, NECK_Y - chestH / 2, 0) * BACK, if top == "jacket" and meshes then c.shirt else body)
 	for _, bone in { ARM_L, ARM_R } do
 		box(bone, Vector3.new(ARM, 0.125, ARM), at(0, -0.0375, 0), body)
-		box(bone, Vector3.new(ARM * 0.97, 0.077, ARM * 0.97), at(0, -0.1385, 0), if covered then body else c.skin)
+		-- (Reaching up inside the sleeve, so a bent elbow has no gap.)
+		box(bone, Vector3.new(ARM * 0.97, 0.107, ARM * 0.97), at(0, -0.1235, 0), if covered then body else c.skin)
 		box(bone, Vector3.new(ARM * 0.95, 0.052, ARM * 0.95), at(0, -0.203, 0), c.skin)
 	end
 	if top == "stripe" then
@@ -1315,7 +1334,7 @@ local function buildBody(fig: any, p: Person)
 	function d.at(x: number, y: number, z: number): CFrame
 		return CFrame.new(x * K, y * K, z * K)
 	end
-	function d.mesh(name: string, bone: number, color: string, near: boolean?, drop: number?, fit: Vector3?)
+	function d.mesh(name: string, bone: number, color: string, near: boolean?, drop: number?, fit: Vector3?): boolean
 		local x, off = AvatarMeshes.make(name, K)
 		if x then
 			if fit then
@@ -1326,6 +1345,7 @@ local function buildBody(fig: any, p: Person)
 			x.Parent = m
 			d.add(x, bone, if drop then CFrame.new(0, -drop * K, 0) * off else off, near)
 		end
+		return x ~= nil
 	end
 	-- (Hair isn't the colour of a winter hat someone took off.)
 	local hair = p.colors.hair
@@ -1350,6 +1370,14 @@ local function buildBody(fig: any, p: Person)
 			b.foot = true
 		end
 	end
+	-- (And which are below the elbow. A whole human arm, its halves not here yet, doesn't bend.)
+	local bends = not human or d.bends == true
+	for _, b in bits do
+		if (b.bone == ARM_L or b.bone == ARM_R) and b.off.Position.Y < -ELBOW * K then
+			b.fore = bends
+		end
+	end
+	fig.elbows = bends
 	fig.bits = bits
 	fig.own = #bits
 	fig.last = nil
@@ -1404,7 +1432,7 @@ local function figure(p: Person, parent: Instance, scale: number?): Figure
 	local m = Instance.new("Model")
 	m.Name = p.id
 	local c = p.colors
-	local fig: any = { model = m, k = K, shown = true, near = true }
+	local fig: any = { model = m, k = K, shown = true, near = true, seed = hash(p.id) % 1000003 }
 	if not buildBody(fig, p) and not p.look.keep then
 		whenReady(fig, p)
 	end
@@ -1443,16 +1471,23 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 	local hip = p.hip
 	local legs = p.legs
 	local sitting = math.cos(legs[1][1]) <= 0.25
-	if not sitting and (fig.human or fig.skirt) then
+	if p.exact then
+		if fig.skirt and not sitting then
+			-- (A skirt's short steps: the clip's, less of them, the hips where the legs then reach.)
+			local full = footDrop(fig, legs)
+			legs = { { legs[1][1] * 0.6, legs[1][2] * 0.6, legs[1][3] }, { legs[2][1] * 0.6, legs[2][2] * 0.6, legs[2][3] } }
+			hip += footDrop(fig, legs) - full
+		end
+	elseif not sitting and (fig.human or fig.skirt) then
 		-- Longer legs swing less for the same step, and steps are short in a skirt.
 		local k = if fig.skirt then 0.5 else 0.85
 		legs = { { legs[1][1] * k, legs[1][2] * k, legs[1][3] }, { legs[2][1] * k, legs[2][2] * k, legs[2][3] } }
 		hip += footDrop(fig, legs) - footDrop(BLOCKY, p.legs)
 	end
 	fig.at, fig.how = base, p
-	local hips = base * CFrame.new(0, hip * K, 0)
-	local torso = hips * CFrame.Angles(p.lean, p.twist, 0)
-	local head = torso * CFrame.new(0, fig.neck * K, 0) * CFrame.Angles(p.nod, p.look, 0)
+	local hips = base * CFrame.new((p.sway or 0) * K, hip * K, 0)
+	local torso = hips * CFrame.Angles(p.lean, p.twist, p.roll or 0)
+	local head = torso * CFrame.new(0, fig.neck * K, 0) * CFrame.Angles(p.nod, p.look, p.tilt or 0)
 	local bones = { hips, torso, head }
 	for i, s in { -1, 1 } do
 		-- (legs[i][3] spreads a leg out to its side, for a snowboarder's stance.)
@@ -1473,12 +1508,29 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 			local ankle = (bones[bone] * CFrame.new(0, -fig.shin * K, 0)).Position
 			feet[bone] = CFrame.new(ankle) * hips.Rotation * CFrame.new(0, fig.shin * K, 0)
 		end
+	elseif p.feet and near then
+		-- (Each shoe tilted about its ankle: heel down first, then rolling off the toes.)
+		for i, bone in { SHIN_L, SHIN_R } do
+			local ankle = (bones[bone] * CFrame.new(0, -fig.shin * K, 0)).Position
+			feet[bone] = CFrame.new(ankle) * hips.Rotation * CFrame.Angles(p.feet[i] * (if fig.skirt and not sitting then 0.6 else 1), 0, 0) * CFrame.new(0, fig.shin * K, 0)
+		end
+	end
+	-- Forearms, hinged at the elbow. (Pieces an owner hangs on an arm itself stay with the upper arm.)
+	local fores: { [number]: CFrame } = {}
+	if p.elbows and fig.elbows then
+		for i, bone in { ARM_L, ARM_R } do
+			fores[bone] = bones[bone] * CFrame.new(0, -ELBOW * K, 0) * CFrame.Angles(-p.elbows[i], 0, 0) * CFrame.new(0, ELBOW * K, 0)
+		end
+	end
+	fig.fores = fores
+	local function placeOf(b: Bit): CFrame
+		return ((b.foot and feet[b.bone]) or (b.fore and fores[b.bone]) or bones[b.bone]) * b.off
 	end
 	-- (A figure marked `still` by its owner, e.g. the Raceway's stand fans, only sends the pieces
 	-- whose bone moved since its last pose: a seated fan clapping moves its arms and head, not its
 	-- whole body. Moving fewer parts is the crowd's biggest cost.)
 	local last = fig.last
-	if fig.still and last and fig.shown and fig.near == near then
+	if fig.still and not p.elbows and last and fig.shown and fig.near == near then
 		local moved = table.create(#bones, false)
 		local any = false
 		for i, b in bones do
@@ -1498,13 +1550,13 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 	elseif near then
 		for _, b in fig.bits do
 			table.insert(list, b.part)
-			table.insert(cfs, (b.foot and feet[b.bone] or bones[b.bone]) * b.off)
+			table.insert(cfs, placeOf(b))
 		end
 	else
 		for _, b in fig.bits do
 			if not b.near then
 				table.insert(list, b.part)
-				table.insert(cfs, (b.foot and feet[b.bone] or bones[b.bone]) * b.off)
+				table.insert(cfs, placeOf(b))
 			elseif fig.near then
 				table.insert(list, b.part)
 				table.insert(cfs, HIDDEN)
@@ -1521,7 +1573,8 @@ end
 
 -- Where a figure's right palm is, from pose()'s bones (a dog walker's leash runs from it).
 local function leashHand(fig: Figure, bones: { CFrame }): Vector3
-	return (bones[ARM_R] * CFrame.new(0, -HAND * fig.k, 0.004 * fig.k)).Position
+	local arm = if fig.fores and fig.fores[ARM_R] then fig.fores[ARM_R] else bones[ARM_R]
+	return (arm * CFrame.new(0, -HAND * fig.k, 0.004 * fig.k)).Position
 end
 
 -- Hides a figure (and its dog), once.
@@ -1551,38 +1604,16 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 	end
 	local moving = (p.state == "walk" and p.waited == 0) or (p.state == "queue" and p.face == nil)
 	local jog = p.type == "jogger"
-	local swing = if moving then math.sin(p.stride) * (if jog then 0.85 else 0.55) else 0
-	local bob = if moving then math.abs(math.cos(p.stride)) * (if jog then 0.05 else 0.025) else 0
 	local seat = if p.dest and p.dest.def == "picnic" then PICNIC_HIP else SIT_HIP
-	local hip = (if p.sit then seat else LEG) + bob
 	local base = CFrame.new(origin + Vector3.new(p.pos[1], 0, p.pos[2]) * S) * CFrame.Angles(0, p.heading, 0)
-	-- The torso leans into a jog and turns a little against the legs; legs swing from the hips and
-	-- bend at the knee as they come through (sitting, thighs forward and shins down); arms swing
-	-- against the legs (a dog walker's right one holds the leash out).
-	local lean = if moving then (if jog then 0.16 else 0.05) else 0
-	local legs, arms = {}, {}
-	for i, s in { -1, 1 } do
-		if p.sit then
-			legs[i] = { -math.pi / 2, math.pi / 2 }
-		else
-			legs[i] = { swing * s, if moving then math.max(0, math.cos(p.stride) * s) * (if jog then 1.1 else 0.55) else 0 }
-		end
-		local a = if p.sit then -0.45 else -swing * s * (if jog then 1.1 else 0.8)
-		if p.type == "dog" and s == 1 and not p.sit then
-			a = -0.4 + a * 0.3
-		end
-		arms[i] = CFrame.Angles(a, 0, 0) * CFrame.Angles(0, 0, s * (if p.look.skirt then 0.12 else 0.05))
+	-- (Moves made in Blender: client/PeopleMotion.)
+	local how: Pose = PeopleMotion.pose(fig, if p.sit then "sit" elseif not moving then "stand" elseif jog then "jog" else "walk", wag, p.stride, if p.sit then seat else nil)
+	if p.type == "dog" and not p.sit then
+		-- A dog walker's right arm holds the leash out.
+		how.arms[2] = CFrame.Angles(0, 0, 0.12) * CFrame.Angles(-0.12 + (if moving then math.sin(p.stride) * 0.08 else 0), 0, 0);
+		(how.elbows :: { number })[2] = 0.75
 	end
-	local idle = if p.state == "linger" and not p.sit then math.sin(wag * 0.6 + #p.id) * 0.45 else 0
-	local bones = pose(fig, base, {
-		hip = hip,
-		lean = lean,
-		twist = swing * 0.12,
-		nod = -lean * 0.6,
-		look = idle - swing * 0.1,
-		legs = legs,
-		arms = arms,
-	}, eye, list, cfs)
+	local bones = pose(fig, base, how, eye, list, cfs)
 	local dog = fig.dog
 	if dog then
 		-- (Its leash runs from the walker's right hand.)
@@ -1719,36 +1750,100 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 	local peopleFolder = Instance.new("Folder")
 	peopleFolder.Name = "Townspeople"
 	peopleFolder.Parent = workspace
-	-- The gold gems over the cars on show: one part each, at most three.
-	local gems: { BasePart } = {}
-	local gemTime = 0
-	local function stepGems(dt: number)
-		gemTime += dt
-		for i = 1, math.max(#stars, #gems) do
-			local a = stars[i] and not taken[stars[i]] and traffic.agents:get(stars[i])
-			local gem = gems[i]
-			if not a or a.show < 0.5 then
-				if gem then
-					gem.Transparency = 1
+	-- The gold star over each car on show (at most three): the SHOW button's star, modelled
+	-- (tools/models/props/markers.mjs), turning just above the roof. Plain metal, not lit up, so the
+	-- town's own light shades it.
+	type Star = { parts: { BasePart }, sizes: { Vector3 }, offs: { CFrame }, k: number }
+	local medals: { Star } = {}
+	local starTime = 0
+	local function newStar(): Star?
+		-- (Nothing until its meshes are in: a stand-in box over a car would read as a glitch.)
+		if not Builder.has("markers:show") or not Builder.complete("markers:show") then
+			return nil
+		end
+		local model = Builder.build("markers:show")
+		if not model then
+			return nil
+		end
+		model.Name = "ShowcaseStar"
+		local star: Star = { parts = {}, sizes = {}, offs = {}, k = 1 }
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+				d.Material = Enum.Material.SmoothPlastic
+				d.Reflectance = 0.06
+				table.insert(star.parts, d)
+				table.insert(star.sizes, d.Size)
+				table.insert(star.offs, d.CFrame)
+			end
+		end
+		model.Parent = peopleFolder
+		return star
+	end
+	local function stepStars(dt: number, eye: Vector3?)
+		-- (Once a second: its full-detail meshes, when they've come since it was built.)
+		if math.floor(starTime + dt) > math.floor(starTime) then
+			for _, star in medals do
+				for _, p in star.parts do
+					Builder.sharpenPart(p)
 				end
+			end
+		end
+		starTime += dt
+		local parts: { BasePart } = {}
+		local cfs: { CFrame } = {}
+		for i = 1, math.max(#stars, #medals) do
+			local uid = stars[i]
+			local a = uid and not taken[uid] and traffic.agents:get(uid)
+			local car = if a and a.show > 0.05 then carsFolder:FindFirstChild(uid) :: Model? else nil
+			local star = medals[i]
+			if car and not star then
+				star = newStar() :: Star
+				if not star then
+					return
+				end
+				medals[i] = star
+			end
+			if not star then
 				continue
 			end
-			if not gem then
-				gem = Instance.new("Part")
-				gem.Name = "ShowcaseStar"
-				gem.Anchored, gem.CanCollide, gem.CanQuery, gem.CanTouch, gem.CastShadow = true, false, false, false, false
-				gem.Material = Enum.Material.Neon
-				gem.Color = Color3.fromHex("#ffca28")
-				gem.Parent = peopleFolder
-				gems[i] = gem
+			-- It grows and shrinks with its car as the car comes and goes, and is bigger from far off
+			-- (the whole-town view), where its rim and facets would blur into specks.
+			local far = if car and eye then (eye - car:GetPivot().Position).Magnitude else 0
+			local big = 1 + STAR_GROW * math.clamp((far - 200) / 320, 0, 1)
+			local k = if car then a.show * big else 0
+			if math.abs(star.k - k) > 0.01 or (k == 0) ~= (star.k == 0) then
+				star.k = k
+				for n, p in star.parts do
+					p.Transparency = if k > 0 then 0 else 1
+					p.Size = star.sizes[n] * math.max(k, 0.01)
+				end
 			end
-			-- The web's gem is an octahedron 0.26 across; here a cube tipped onto its corner.
-			local side = 0.26 * math.sqrt(2) * S * a.show
-			gem.Size = Vector3.new(side, side, side)
-			gem.Transparency = 0
-			gem.CFrame = CFrame.new(origin + Vector3.new(a.x * S, (1.6 + math.sin(gemTime * 3 + i) * 0.08) * S, a.z * S))
-				* CFrame.Angles(0, gemTime * 2 + i, 0)
-				* CFrame.Angles(math.pi / 4, 0, math.pi / 4)
+			if not car then
+				continue
+			end
+			-- Over the roof (where the car wears a hat, clear of one), wherever the car really is.
+			local spot = (Catalog.HAT_SPOTS or {})[car:GetAttribute("Model")]
+			local roof = math.max(5.5, if spot then spot[2] else 0) * car:GetScale()
+			local t = starTime * 1.1 + i * 1.3
+			local at = car:GetPivot().Position + Vector3.new(0, roof + STAR_GAP + (big - 1) * 2.7 + math.sin(t * 1.4) * 0.35, 0)
+			-- Leaned back towards the camera, so it's a star from the town view and from the street,
+			-- and turning slower while a face is towards you.
+			local face = CFrame.new(at)
+			local to = if eye then eye - at else Vector3.zAxis
+			local flat = Vector3.new(to.X, 0, to.Z).Magnitude
+			if to.Magnitude > 0.1 then
+				face *= CFrame.Angles(0, math.atan2(to.X, to.Z), 0) * CFrame.Angles(-math.min(math.atan2(math.max(to.Y, 0), flat), STAR_LEAN), 0, 0)
+			end
+			face *= CFrame.Angles(0, t - 0.42 * math.sin(2 * t), 0)
+			for n, p in star.parts do
+				local off = star.offs[n]
+				table.insert(parts, p)
+				table.insert(cfs, face * CFrame.new(off.Position * star.k) * off.Rotation)
+			end
+		end
+		if #parts > 0 then
+			workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end
 	local maxPeople = if smallScreen() then 20 else 44
@@ -1933,7 +2028,6 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 		local see = InView.now()
 		traffic:step(dt)
 		stepSignals()
-		stepGems(dt)
 		-- The cars: each server model goes where the sim has it, at its town size.
 		-- A car the player has taken stays wherever they left it.
 		for _, m in carsFolder:GetChildren() do
@@ -1987,7 +2081,6 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 					easing[m.Name] = nil
 				end
 			end
-			m:PivotTo(shown)
 			-- The player's own cars, from the server: tracked here, for their wheels.
 			local d = serverDetails[m.Name]
 			if not d or d.model ~= m then
@@ -1995,10 +2088,12 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 				serverDetails[m.Name] = d
 			end
 			if d and eyeAt then
-				CarDetail.lod(d, (at - eyeAt).Magnitude)
-				CarDetail.wheels(d, m:GetPivot(), dt)
+				CarDetail.place(d, shown, (at - eyeAt).Magnitude, dt)
+			else
+				m:PivotTo(shown)
 			end
 		end
+		stepStars(dt, eyeAt)
 		-- The townspeople.
 		if graph and places then
 			local night = clock.nightAmount(clock.dayPhase(ClockShift.now())) > 0.5
@@ -2101,7 +2196,7 @@ function TownLife.start()
 			update(Remote.last.save)
 		end
 		TownLife.running = true
-		RunService.RenderStepped:Connect(step)
+		RunService.RenderStepped:Connect(Away.gate(step))
 	end)
 end
 

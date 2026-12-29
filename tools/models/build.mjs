@@ -2,6 +2,9 @@
 //
 //   node tools/models/build.mjs <web repo>            render the web game's models, then convert
 //   node tools/models/build.mjs --json <export.json>  convert an earlier render
+//   node tools/models/build.mjs --ids                 only put newly uploaded ids into what's converted
+//   node tools/models/build.mjs --key <web repo>      the name of every model as drawn now (parts.mjs)
+//   node tools/models/build.mjs --made-key <web repo> and as converted now
 //
 // 1. export.test.tsx renders every building and car with the web game's own code and lists each
 //    mesh it drew: shape, place, size and look.
@@ -18,12 +21,19 @@ import { ROLES as DOG_ROLES } from './props/dogs.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { pictured, writeCarShapes } from '../carshape/shape.mjs'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { draw, drawParts, setKey } from './parts.mjs'
 import { MeshoptSimplifier } from 'meshoptimizer'
+import { farCar } from './far.mjs'
 import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
 import { parkCars } from './parked.mjs'
+import { cutDoors } from './doors.mjs'
+import { tuckWells } from './wells.mjs'
+import { kartScene } from './props/kartart.mjs'
+import { dressFar, dressStrip } from './props/venueart.mjs'
+import { carton, cone, gantry, grandstand, prizebox, worker, palmtree, marram } from './props/kartprops.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -42,6 +52,13 @@ const PAD = 0.3
 // (Roblox takes up to 20,000 a mesh).
 const MERGE_CHUNK = 700
 const MERGE_TRIS = 10000
+// The drag strips, always seen looking down them, merge over bigger patches with the street down
+// the middle of one, so a strip is fewer parts (props/venueart.mjs cuts its shapes the same way).
+// Each is a model of its own beside the web's plain one ("race:beach" -> "race:scene-beach"), which
+// the game falls back on while a sculpted one's meshes aren't all in.
+const VENUE = /^race:(main|beach|desert|snow|farm|docks)(:|$)/
+const STRIP = /^race:scene-/
+const STRIP_CHUNK = 1000
 // The far land (horizon:land) reaches 15,000 studs out and is only ever seen from afar, so it
 // merges over bigger patches (a part can measure at most 2,048 studs).
 const HORIZON_CHUNK = 2000
@@ -100,6 +117,13 @@ const PACK_TRIS = 60000
 const DENSE = 400
 const KEEP = 0.4
 const ERROR = 0.004
+// The cars standing about in a building or a scene (showrooms, driveways, scrapyards) are scenery:
+// their densest meshes (over LEAN.dense triangles) are drawn with fewer.
+const LEAN = { dense: 2500, keep: 0.2, error: 0.012 }
+// Cars are looked at up close, and their lamps, badges and pillars have to stay round: each separate
+// shape in a car's mesh is simplified on its own, to within CAR.own of its own size (CAR.most web
+// units at most), and none bigger than CAR.bit keeps less than CAR.keep of its triangles.
+const CAR = { own: 0.022, most: 0.002, keep: 0.34, small: 24, bit: 0.3 }
 
 // ---------------------------------------------------------------------------------------------
 // Rendering
@@ -184,6 +208,11 @@ function gullBox() {
   return `${mid[1]},-6400,700;${mid[1]},${Number(mid[2]) + 500},2600`
 }
 
+// What the export is told about this world.
+export const exportEnv = () => ({ RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_LOST: lostBox(), RBX_GULL: gullBox(), RBX_ROOT: ROOT })
+// Settings for a quick look at a few models (export.test.tsx): drawn afresh in one go, never kept.
+const QUICK = ['RBX_ONLY', 'RBX_CARS', 'RBX_BUILDINGS', 'RBX_LEVELS', 'RBX_MODS']
+
 function render(web) {
   const test = join(web, 'src/__rbx_export__.test.tsx')
   const out = join(ROOT, 'build/models.json')
@@ -194,7 +223,7 @@ function render(web) {
       cwd: web,
       stdio: 'inherit',
       // (Every model's shapes are in memory at once, past Node's own 4 GB limit; the runner has 16.)
-      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_LOST: lostBox(), RBX_GULL: gullBox(), RBX_ROOT: ROOT },
+      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, ...exportEnv() },
     })
   } finally {
     rmSync(test, { force: true })
@@ -324,11 +353,13 @@ function lookKey(look, paint, building = false) {
   else if (yard && lawn.season === 'winter') material = 'Snow'
   else if (TEXTURED[c]) material = TEXTURED[c]
   else if (building && TEX_MATERIAL[look.tex]) material = TEX_MATERIAL[look.tex]
+  // (Sculpted race scenery says its own material.)
+  if (look.mat) material = look.mat
   const color = material === 'Neon' && look.e ? look.e : c
   // Curtain glass (export.test.tsx curtainTile): its window picture's size in studs, which Builder
   // tiles over it; club: it glows with the nightclub (Rave Mode's colours).
   const glass = look.tile && material === 'SmoothPlastic' ? look.tile.map((x) => Math.round(x * SCALE * 100) / 100) : null
-  return { color, transparency, material, text: look.text ?? null, paint: !!paint, glass, club: !!(glass && look.club) }
+  return { color, transparency, material, text: look.text ?? null, paint: !!paint, glass, club: !!(glass && look.club), ...(look.live ? { live: look.live } : {}) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -371,10 +402,52 @@ function bothSides(geo, idx) {
   }
 }
 
+// A car's mesh with each of its separate shapes simplified on its own (CAR).
+// (Open edges stay put: shapes that meet edge to edge, a side and its arch, never part.)
+function eachShape(tris, P) {
+  const at = new Map(), own = new Int32Array(P.length / 3)
+  for (let v = 0; v < own.length; v++) {
+    const k = `${Math.round(P[v * 3] * 1e4)},${Math.round(P[v * 3 + 1] * 1e4)},${Math.round(P[v * 3 + 2] * 1e4)}`
+    own[v] = at.get(k) ?? (at.set(k, at.size), at.size - 1)
+  }
+  const up = Int32Array.from({ length: at.size }, (_, i) => i)
+  const root = (x) => { while (up[x] !== x) x = up[x] = up[up[x]]; return x }
+  for (let i = 0; i < tris.length; i += 3) for (const j of [1, 2]) up[root(own[tris[i]])] = root(own[tris[i + j]])
+  const shapes = new Map()
+  for (let i = 0; i < tris.length; i += 3) {
+    const r = root(own[tris[i]]), l = shapes.get(r)
+    if (l) l.push(tris[i], tris[i + 1], tris[i + 2])
+    else shapes.set(r, [tris[i], tris[i + 1], tris[i + 2]])
+  }
+  const out = []
+  for (const list of shapes.values()) {
+    if (list.length / 3 <= CAR.small) { for (const v of list) out.push(v); continue }
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], to = new Map(), pos = []
+    const idx = list.map((v) => {
+      if (!to.has(v)) {
+        to.set(v, to.size)
+        for (let a = 0; a < 3; a++) { const x = P[v * 3 + a]; pos.push(x); lo[a] = Math.min(lo[a], x); hi[a] = Math.max(hi[a], x) }
+      }
+      return to.get(v)
+    })
+    const back = [...to.keys()], size = Math.max(...hi.map((h, a) => h - lo[a]))
+    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(idx), new Float32Array(pos), 3, Math.max(36, Math.floor((idx.length * (size < CAR.bit ? 0.1 : CAR.keep)) / 3) * 3), Math.min(CAR.most, size * CAR.own), ['ErrorAbsolute', 'LockBorder'])
+    for (const v of simple) out.push(back[v])
+  }
+  return out
+}
+
+// The cars the traffic drives (client/WorldLife's pool, shared/ServiceFleet, shared/IslandTraffic): each
+// also as it looks from far off, "far:<car>" (far.mjs).
+const FAR = new Set('pip civic trail miata stallion rally camper hotshot ridgeback kitsune schoolbus shaggy scoops courier crusher bug woodie hauler cruiser buggy bandit lemans speedster keibox lowrider paddle stretch fireline tusker'.split(' '))
+const isFar = (model) => model.kind === 'car' && (FAR.has(model.id) || model.id.startsWith('svc:'))
+
+const isScenery = (model) => model.kind === 'building' || /^(landmark|rescue):/.test(model.id) && model.id !== 'rescue:truck'
+
 // Welds vertices that share a position and normal, drops unused ones, and simplifies dense
 // meshes (unless keep: the far land's terrain, cut up by colour into loose facets that
 // simplifying would punch holes in). Returns positions, normals and indices.
-function cleanMesh(pos, nrm, idx, keep = false) {
+function cleanMesh(pos, nrm, idx, keep = false, car = false, scenery = false) {
   const map = new Map()
   const P = []
   const N = []
@@ -397,8 +470,10 @@ function cleanMesh(pos, nrm, idx, keep = false) {
   const tris = []
   for (let i = 0; i < I.length; i += 3) if (I[i] !== I[i + 1] && I[i + 1] !== I[i + 2] && I[i] !== I[i + 2]) tris.push(I[i], I[i + 1], I[i + 2])
   let out = tris
-  if (tris.length / 3 > DENSE && !keep) {
-    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(tris), new Float32Array(P), 3, Math.max(DENSE * 3, Math.floor((tris.length * KEEP) / 3) * 3), ERROR, [])
+  if (car && !keep) out = eachShape(tris, P)
+  else if (tris.length / 3 > DENSE && !keep) {
+    const lean = scenery && tris.length / 3 > LEAN.dense
+    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(tris), new Float32Array(P), 3, Math.max(DENSE * 3, Math.floor((tris.length * (lean ? LEAN.keep : KEEP)) / 3) * 3), lean ? LEAN.error : ERROR, [])
     out = Array.from(simple)
   }
   // Compact to the vertices still used.
@@ -643,9 +718,10 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    // (Its door, and the car with the door out of it, in one of their own: "door:<car>".)
+    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('markers:') ? 'markers' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
-    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('motor:') ? 0.005 : THIN
+    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') ? 0.005 : THIN
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -654,7 +730,7 @@ export function convert(data) {
       convertPiece(piece, i)
       partsOf[i] = Array.from({ length: parts.length - from }, (_, k) => from + k + 1)
     })
-    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:') || model.id.startsWith('mod:')) piecesToParts[model.id] = partsOf
+    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:') || model.id.startsWith('mod:') || model.id.startsWith('door:') || model.id.startsWith('shell:') || model.id.startsWith('panel:')) piecesToParts[model.id] = partsOf
     // Parts left out in some seasons (the oak's canopy in winter): part index -> those seasons.
     model.pieces.forEach((piece, i) => {
       if (piece.hide) for (const k of partsOf[i]) (seasonHide[name] ??= {})[k] = piece.hide.join(' ')
@@ -685,7 +761,7 @@ export function convert(data) {
       // Small race pieces (anything but signs) go to the mesh merge whatever their shape.
       // (Main Street's lower towers stay parts of their own: client/VenueDress puts windows on them.)
       const box = geo.type === 'BoxGeometry' && T ? [P.width, P.height, P.depth].map((x, k) => x * T.s[k] * SCALE) : null
-      const tower = model.kind === 'race' && model.id.startsWith('race:main') && box !== null && box[1] > 24 && box[0] > 14 && box[2] > 14
+      const tower = model.kind === 'race' && /^race:(scene-)?main/.test(model.id) && box !== null && box[1] > 24 && box[0] > 14 && box[2] > 14
       const small = model.kind === 'race' && !piece.look.text && T && Math.max(...bounds(geo.pos).s.map((x, k) => x * T.s[k])) * SCALE < RACE_SMALL && !tower
       if (T && !T.mirrored && piece.group === undefined && pristine(geo) && !small) {
         const [X, Y, Z] = T.axes
@@ -721,7 +797,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), model.kind === 'car', isScenery(model))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -743,7 +819,7 @@ export function convert(data) {
           for (let v = 0; v < pos.length; v += 3) for (let k = 0; k < 3; k++) pos[v + k] -= b.c[k]
           const flip = T?.mirrored
           const idx = flip ? m.idx.map((_, j, a) => a[j - (j % 3) + [0, 2, 1][j % 3]]) : m.idx
-          const baked = cleanMesh(pos, null, idx)
+          const baked = cleanMesh(pos, null, idx, false, model.kind === 'car', isScenery(model))
           baked.size = b.s
           const key = keep(baked, packOwner)
           add('m', b.c, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], b.s, key)
@@ -786,6 +862,14 @@ export function convert(data) {
       const white = lookId({ c: '#fafafa', o: 1 }, false, true)
       for (const p of chequered) p.splice(0, p.length, 'b', ...p.slice(1, 11), white)
       if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
+    }
+    if (isFar(model)) {
+      out[`far:${name}`] = farCar(parts, meshes, looks).map((g) => {
+        const m = cleanMesh(g.pos, null, g.idx, true), b = bounds(m.pos)
+        m.pos = m.pos.map((x, i) => (x - b.c[i % 3]) / SCALE)
+        m.size = b.s.map((x) => x / SCALE)
+        return ['m', ...b.c, 0, 0, 0, 1, ...b.s.map((x) => Math.max(THIN, x)), lookId({ c: g.color, o: 1, mat: g.material }, g.paint, false), remember(m, `far:${name}`)]
+      })
     }
     out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id, model.bare) : parts
   }
@@ -864,12 +948,14 @@ export function convert(data) {
       }
       // Close shades (a tree's tint varies a few percent) share a look, so they merge too.
       const l = looks[p[11] - 1]
-      const shade = owner.startsWith('horizon:') ? ownShade(owner) : MERGE_SHADE
+      // (Sculpted race scenery's few colours are kept exactly: the road's wear is in small steps.)
+      const shade = owner.startsWith('horizon:') ? ownShade(owner) : owner.startsWith('race:kart-') || STRIP.test(owner) ? 1 : MERGE_SHADE
       const q = '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(l.color.slice(i, i + 2), 16) / shade) * shade).toString(16).padStart(2, '0')).join('')
       const look = lookIds.get(JSON.stringify({ ...l, color: q })) ?? (looks.push({ ...l, color: q }), lookIds.set(JSON.stringify({ ...l, color: q }), looks.length), looks.length)
       p[11] = near?.get(look) ?? look
       const chunk = owner === LANDTREES ? TREE_CHUNK : owner.startsWith('horizon:') ? HORIZON_CHUNK : MERGE_CHUNK
-      const k = `${Math.floor(p[1] / chunk)},${Math.floor(p[3] / chunk)}/${look}`
+      const strip = STRIP.test(owner)
+      const k = strip ? `${Math.floor(p[1] / STRIP_CHUNK + 0.5)},${Math.floor(p[3] / STRIP_CHUNK)}/${look}` : `${Math.floor(p[1] / chunk)},${Math.floor(p[3] / chunk)}/${look}`
       if (!groups.has(k)) groups.set(k, [])
       groups.get(k).push(p)
     }
@@ -1229,7 +1315,7 @@ export function convert(data) {
       meshes.set(m.key, { key: m.key, owner, pos: m.pos, nrm: m.nrm, idx: m.idx, size: m.size })
       stats.meshes++
       stats.tris += m.idx.length / 3
-    } else if (meshes.get(m.key).owner.startsWith('mod:') && !owner.startsWith('mod:')) {
+    } else if (/^(mod|door):/.test(meshes.get(m.key).owner) && !/^(mod|door):/.test(owner)) {
       // A shape a car's mod used first (another car's rims mod drawing the same rim) that a car or
       // building also uses as its own: it goes in the eager packs. Left in the mod's lazy pack, 25
       // cars' stock rims only loaded once that other car's mods were wanted, and the game drew a
@@ -1263,6 +1349,16 @@ export function convert(data) {
   for (const [car, list] of Object.entries(data.rimsOf ?? {})) rims[car] = toParts(car, list)
   const panelDrops = {}
   for (const [car, list] of Object.entries(data.panelDrops ?? {})) panelDrops[car] = toParts(car, list)
+  // Doors: where each hangs (studs), the car's parts it's cut from, and for each part of the door and
+  // of the car without it, the car's part it's a piece of (0: the lining, a colour of its own).
+  const doors = {}
+  for (const [car, d] of Object.entries(data.doorsOf ?? {})) {
+    const from = (id, list) => list.flatMap((i, k) => toParts(id, [k]).map(() => (i < 0 ? 0 : toParts(car, [i])[0] ?? 0)))
+    // (And of a car in custom paint, by panel and the part of that.)
+    const zoned = (id, list) => list.flatMap(([zone, k], n) => toParts(id, [n]).map(() => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]))
+    const panels = d.panels && { cut: d.panels.cut.map(([zone, k]) => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]), door: zoned(`door:${car}:panels`, d.panels.door), shell: zoned(`shell:${car}:panels`, d.panels.shell) }
+    doors[car] = { panels, side: d.side, hinge: d.hinge.map((x) => x * SCALE), back: d.back * SCALE, cut: toParts(car, d.cut), door: from(`door:${car}`, d.door), shell: from(`shell:${car}`, d.shell) }
+  }
   const trim = {}
   for (const [car, byKind] of Object.entries(data.trimOf ?? {}))
     for (const [kind, list] of Object.entries(byKind)) (trim[car] ??= {})[kind] = toParts(car, list)
@@ -1278,7 +1374,7 @@ export function convert(data) {
   for (const [id, c] of Object.entries(data.cabins ?? {})) {
     cabins[id] = { hip: c.hip.map((x) => x * SCALE), back: c.back, wheel: c.wheel.map((x) => x * SCALE), tilt: c.tilt, rim: c.rim * SCALE, pedals: c.pedals.map((x) => x * SCALE), roof: c.roof * SCALE }
   }
-  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, rims, panelDrops, trim, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
+  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
 }
 
 // The game's own prop pictures (tools/models/props: the Catacombs' stacked bone ends), as textures
@@ -1341,7 +1437,7 @@ const str = (s) => JSON.stringify(s)
 // A model always lands in the same pack (picked by a hash of its name), so changing one model
 // uploads only its own pack again.
 const PACK_AIM = 40000 // triangles a shared pack is sized for
-const ownPack = (owner) => /^(mod|horizon|race):/.test(owner)
+const ownPack = (owner) => /^(mod|door|horizon|race):/.test(owner)
 export function packs(meshes) {
   const byOwner = new Map()
   for (const m of meshes.values()) {
@@ -1430,6 +1526,8 @@ Catalog.LOOKS = {
     if (l.paint) cat += ', paint = true'
     if (l.glass) cat += `, glass = { ${num(l.glass[0])}, ${num(l.glass[1])} }`
     if (l.club) cat += ', club = true'
+    // (A piece client/LandmarkLife moves: what it's part of, and where that stands.)
+    if (l.live) cat += `, live = ${str(l.live)}`
     if (l.text) cat += `, text = { text = ${str(l.text.text)}, fg = ${str(l.text.fg)}, bg = ${str(l.text.bg)} }`
     cat += ' },\n'
   }
@@ -1453,8 +1551,8 @@ Catalog.LOOKS = {
     }
     return s
   }
-  cat += '}\n\n-- Where each car\'s driver sits (tools/interiors), in studs from the car\'s middle on the ground: the\n-- seat\'s hip point, the seat back\'s lean, the steering wheel\'s middle, tilt and radius, the pedals,\n-- and the room over the hips up to the roof.\nCatalog.CABINS = {\n'
-  const v3 = (v) => `Vector3.new(${v.map(num).join(', ')})`
+  cat += '}\n\n-- Where each car\'s driver sits (tools/interiors), in studs from the car\'s middle on the ground: the\n-- seat\'s hip point, the seat back\'s lean, the steering wheel\'s middle, tilt and radius, the pedals,\n-- and the room over the hips up to the roof.\n-- (Plain Luau, which runs the tests, has no Vector3: a stand-in there, so the file still loads.)\nlocal V3: any = if Vector3 then Vector3.new else function(x: number, y: number, z: number)\n\treturn { X = x, Y = y, Z = z }\nend\nCatalog.CABINS = {\n'
+  const v3 = (v) => `V3(${v.map(num).join(', ')})`
   for (const [id, c] of Object.entries(result.cabins ?? {})) cat += `\t[${str(id)}] = { hip = ${v3(c.hip)}, back = ${num(c.back)}, wheel = ${v3(c.wheel)}, tilt = ${num(c.tilt)}, rim = ${num(c.rim)}, pedals = ${v3(c.pedals)}, roof = ${num(c.roof)} },\n`
   cat += '}\n\n-- Where each car wears a hat ("hat:<id>" models): { x, y, z, qx, qy, qz, qw, scale } from the car\'s\n-- middle on the ground, in studs.\nCatalog.HAT_SPOTS = {\n'
   for (const [id, s] of Object.entries(result.hatSpots ?? {})) cat += `\t[${str(id)}] = { ${s.map(num).join(', ')} },\n`
@@ -1471,6 +1569,9 @@ Catalog.LOOKS = {
   for (const [car, list] of Object.entries(result.panelDrops ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s trim parts (game/trim.ts): its glass (tint), headlights and door handles.\nCatalog.TRIM = {\n'
   for (const [car, byKind] of Object.entries(result.trim ?? {})) cat += `\t[${str(car)}] = { ${lists(byKind)} },\n`
+  cat += '}\n\n-- Each car\'s door on the driver\'s side (tools/models/doors.mjs, client/CarDoor): the side it\'s on, where\n-- its hinge stands and how far back it reaches (studs), the car\'s parts it\'s cut from, and the one of\n-- those that each part of "door:<car>" and "shell:<car>" is a piece of (0: the lining). `panels`: the same\n-- for a car in custom paint, its paint in panels ("door:<car>:panels"): { panel, part of it }.\nCatalog.DOORS = {\n'
+  for (const [car, d] of Object.entries(result.doors ?? {}))
+    cat += `\t[${str(car)}] = { side = ${d.side}, hinge = V3(${d.hinge.map(num).join(', ')}), back = ${num(d.back)}, cut = { ${d.cut.join(', ')} }, door = { ${d.door.join(', ')} }, shell = { ${d.shell.join(', ')} }${d.panels ? `, panels = { ${['cut', 'door', 'shell'].map((k) => `${k} = { ${d.panels[k].map(([z, i]) => `{ ${str(z)}, ${i} }`).join(', ')} }`).join(', ')} }` : ''} },\n`
   cat += '}\n\n-- Each fly-over\'s turning parts (rotors, props, FlyByModels.tsx): the point and axis they turn\n-- about from the model\'s middle, in studs, radians a second, and the parts (indices into MODELS).\nCatalog.SPINS = {\n'
   for (const [id, list] of Object.entries(result.spins ?? {}))
     cat += `\t[${str(id)}] = {\n${list.map((s) => `\t\t{ at = { ${s.at.map(num).join(', ')} }, axis = { ${s.axis.map(num).join(', ')} }, speed = ${num(s.speed)}, parts = { ${s.parts.map(num).join(', ')} } },\n`).join('')}\t},\n`
@@ -1510,7 +1611,8 @@ return Scenery
 `
   writeFileSync(join(OUT_DIR, 'Scenery.luau'), sc)
   // The drag strip at each race venue, in studs from the start line's middle: "race:<venue>", and
-  // "race:<venue>:far", the horizon, drawn round the camera (it rides along with it).
+  // "race:<venue>:far", the horizon, drawn round the camera (it rides along with it); the sculpted
+  // ones are "race:scene-<venue>".
   const rs = header('The drag strip and its scenery at each race venue (RaceScene.tsx, RaceVenues.tsx, Skyline.tsx).') + `local RaceScenery = {}
 
 RaceScenery.MODELS = {
@@ -1526,20 +1628,95 @@ Meshes.MESHES = {
   for (const pk of list) {
     const asset = assets[pk.name] ?? 0
     writeFileSync(join(GLB_DIR, `${pk.name}.glb`), glb(pk.meshes))
-    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'motor' || pk.owner === 'nuggets' ? ', late = true' : ''
+    const lazy = /^(mod|door):/.test(pk.owner) ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'motor' || pk.owner === 'nuggets' ? ', late = true' : ''
     for (const m of pk.meshes) mesh += `\t[${str(m.key)}] = { asset = ${asset}, size = Vector3.new(${m.size.map((x) => num(x * SCALE)).join(', ')})${lazy} },\n`
   }
   mesh += '}\n\nreturn Meshes\n'
   writeFileSync(join(OUT_DIR, 'Meshes.luau'), mesh)
-  // Every mesh's geometry, for the preview tools (tools/emulate/render.mjs).
-  const all = {}
-  for (const m of meshes.values()) all[m.key] = { pos: m.pos.map((x) => Math.round(x * 1e4) / 1e4), idx: m.idx, size: m.size }
-  writeFileSync(join(ROOT, 'build/meshes.json'), JSON.stringify(all))
+  // Every mesh's geometry, for the preview tools (tools/emulate/render.mjs), but the web's plain drag
+  // strips' own: previews draw the sculpted ones, and one string holds 512 MB at most. (Only previews
+  // read it, so the workflows go without, and a build too big for it warns instead of stopping the publish.)
+  if (!process.env.CI) {
+    const seen = new Set()
+    for (const [name, parts] of Object.entries(models)) if (!VENUE.test(name)) for (const p of parts) if (p[12]) seen.add(p[12])
+    const all = {}
+    for (const m of meshes.values()) if (seen.has(m.key) || !VENUE.test(m.owner)) all[m.key] = { pos: m.pos.map((x) => Math.round(x * 1e4) / 1e4), idx: m.idx, size: m.size }
+    try {
+      writeFileSync(join(ROOT, 'build/meshes.json'), JSON.stringify(all))
+    } catch (e) {
+      console.warn(`build/meshes.json (previews only) not written: ${e.message}`)
+    }
+  }
   // The textures for upload.mjs to upload.
   mkdirSync(TEX_DIR, { recursive: true })
   writeFileSync(join(TEX_DIR, 'list.json'), JSON.stringify((result.textures ?? []).map((t) => ({ name: t.name, file: t.file })), null, 1))
-  writeFileSync(join(GLB_DIR, 'packs.json'), JSON.stringify(list.map((p) => ({ name: p.name, file: `${p.name}.glb`, meshes: p.meshes.length })), null, 1))
+  writeFileSync(join(GLB_DIR, 'packs.json'), JSON.stringify(list.map((p) => ({ name: p.name, file: `${p.name}.glb`, meshes: p.meshes.length, keys: p.meshes.map((m) => m.key) })), null, 1))
   return list
+}
+
+// Puts the ids in assets.json (and images.json) into the converted files as they stand: what write()
+// would write now, without converting every model again after an upload.
+function putIds() {
+  const read = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {})
+  const assets = read(ASSETS), images = read(join(HERE, 'images.json'))
+  const idOf = new Map(JSON.parse(readFileSync(join(GLB_DIR, 'packs.json'), 'utf8')).flatMap((p) => p.keys.map((k) => [k, assets[p.name] ?? 0])))
+  const patch = (file, line, id) => writeFileSync(file, readFileSync(file, 'utf8').replace(line, (whole, a, key, b, old, c) => a + key + b + id(key) + c))
+  let missing = 0
+  patch(join(OUT_DIR, 'Meshes.luau'), /^(\t\[")([^"]+)("\] = \{ asset = )(\d+)(,)/gm, (key) => {
+    if (!idOf.has(key)) throw new Error(`Meshes.luau's ${key} is in no pack (build/meshes/packs.json)`)
+    if (!idOf.get(key)) missing++
+    return idOf.get(key)
+  })
+  let cat = readFileSync(join(OUT_DIR, 'Catalog.luau'), 'utf8')
+  const from = cat.indexOf('Catalog.TEXTURES = {\n'), to = cat.indexOf('\n}\n', from)
+  const block = cat.slice(from, to).replace(/(\{ image = )\d+(,.*? name = "([^"]+)")/g, (whole, a, b, name) => {
+    const decal = assets[`texture:${name}`]
+    return a + (decal ? images[decal] ?? decal : 0) + b
+  })
+  cat = cat.slice(0, from) + block + cat.slice(to)
+  writeFileSync(join(OUT_DIR, 'Catalog.luau'), cat)
+  console.log(`ids put in${missing ? `; ${missing} meshes not uploaded yet` : ''}`)
+}
+
+// The converted files, kept in build/made/<key>/ while nothing they're made from changes: the drawn
+// models (parts.mjs) and everything in tools/models but the ids, which putIds puts in afterwards.
+// Only for the publish and the checks (CI): it leaves out build/meshes.json, which previews need.
+const MADE = join(ROOT, 'build/made')
+const SHAPES = join(ROOT, 'src/shared/CarShape.luau')
+// (Of Models only what write() makes: the folder holds hand-written code too, and an older copy of
+// that put back took a merged change out of the game, 2026-12-29.)
+const WRITTEN = ['Catalog', 'Meshes', 'Scenery', 'RaceScenery'].map((n) => `${n}.luau`)
+const KEPT = [...WRITTEN.map((f) => [join(OUT_DIR, f), `Models/${f}`]), [LEVELS_DIR, 'Levels'], [GLB_DIR, 'meshes'], [TEX_DIR, 'textures'], [SHAPES, 'CarShape.luau']]
+function madeKey(web) {
+  const h = createHash('sha256').update(setKey(web, exportEnv()))
+  const add = (f) => h.update(relative(ROOT, f)).update('\0').update(readFileSync(f)).update('\0')
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (['node_modules', 'assets.json', 'images.json'].includes(e.name)) continue
+      if (e.isDirectory()) walk(join(dir, e.name))
+      else add(join(dir, e.name))
+    }
+  }
+  walk(HERE)
+  add(join(ROOT, 'tools/carshape/shape.mjs'))
+  return h.digest('hex').slice(0, 20)
+}
+function keepMade(dir) {
+  rmSync(MADE, { recursive: true, force: true })
+  mkdirSync(`${dir}.tmp`, { recursive: true })
+  for (const [from, name] of KEPT) cpSync(from, join(`${dir}.tmp`, name), { recursive: true })
+  renameSync(`${dir}.tmp`, dir)
+}
+function useMade(dir) {
+  // (Cars whose outline is only in the repo's own file stay in it, as when it's written afresh.)
+  const theirs = join(MADE, 'CarShape-before.luau')
+  copyFileSync(SHAPES, theirs)
+  for (const [to, name] of KEPT) {
+    rmSync(to, { recursive: true, force: true })
+    cpSync(join(dir, name), to, { recursive: true })
+  }
+  execFileSync(process.execPath, [join(ROOT, 'tools/carshape/keep.mjs'), theirs], { stdio: 'inherit' })
+  putIds()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1547,7 +1724,7 @@ Meshes.MESHES = {
 // Reads the export: the models, and their shapes from the file beside it, one per line (too many
 // for one JSON string). Older exports carry the shapes inline.
 export function loadModels(file) {
-  const data = JSON.parse(readFileSync(file, 'utf8'))
+  const data = typeof file === 'string' ? JSON.parse(readFileSync(file, 'utf8')) : file
   if (!data.geos && data.geosFile) {
     const buf = readFileSync(join(dirname(file), data.geosFile))
     data.geos = []
@@ -1561,10 +1738,16 @@ export function loadModels(file) {
   addBones(data)
   addDogs(data)
   addAnimals(data)
+  addNature(data)
   addMotor(data)
   addNuggets(data)
+  addMarkers(data)
   addAvatars(data)
+  tuckWells(data)
+  addKartCircuits(data)
+  addStrips(data)
   parkCars(data, trianglesOf, mul)
+  cutDoors(data)
   return data
 }
 
@@ -1595,6 +1778,20 @@ export function addAnimals(data) {
   for (const a of JSON.parse(readFileSync(file, 'utf8'))) for (const m of a.meshes) addSculpt(data, `animals:${a.name}:${m.part}:${m.role}`, { m }, () => [1, 1, 1])
 }
 
+// The countryside's rocks, drifts, shrubs, grass and flowers (tools/models/props/nature.mjs, Roblox
+// only): each "nature:<name>:<role>" one mesh, placed and coloured by shared/Nature. A bare winter
+// tree is one model, "nature:<name>", its bark and the snow on it in their own colours. All in one
+// pack, not a late one: server/Landscape plants the trees as soon as it builds the land.
+const TREE_ROLES = { bark: [0x6b / 255, 0x4a / 255, 0x38 / 255], snow: [0xf4 / 255, 0xf8 / 255, 0xfb / 255] }
+export function addNature(data) {
+  const file = join(HERE, 'props/nature.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('nature:'))) return
+  for (const a of JSON.parse(readFileSync(file, 'utf8'))) {
+    if (a.meshes[0].role === 'bark') addSculpt(data, `nature:${a.name}`, Object.fromEntries(a.meshes.map((m) => [m.role, m])), (key) => TREE_ROLES[key])
+    else for (const m of a.meshes) addSculpt(data, `nature:${a.name}:${m.role}`, { m }, () => [1, 1, 1])
+  }
+}
+
 // The Velora Motor Museum's cars and things (tools/models/props/motor, Roblox only): each
 // "motor:<name>:<group>:<n>" one mesh about its own middle, given its colour by shared/MotorShapes.
 export function addMotor(data) {
@@ -1611,6 +1808,14 @@ export function addNuggets(data) {
   for (const n of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `nuggets:${n.name}`, n.subs, (key) => [1, 3, 5].map((i) => parseInt(key.slice(i, i + 2), 16) / 255))
 }
 
+// The gold star over a player's cars on show (tools/models/props/markers.mjs, Roblox only): each
+// "markers:<name>" a mesh per tone in the tone's own colour.
+export function addMarkers(data) {
+  const file = join(HERE, 'props/markers.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('markers:'))) return
+  for (const n of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `markers:${n.name}`, n.subs, (key) => [1, 3, 5].map((i) => parseInt(key.slice(i, i + 2), 16) / 255))
+}
+
 // The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs, Roblox only): each
 // "avatar:<name>" one white mesh, which client/TownLife colours.
 export function addAvatars(data) {
@@ -1620,6 +1825,44 @@ export function addAvatars(data) {
 }
 
 // A model made of sculpted meshes in studs, each in its own colour.
+// The kart circuits' ground and scenery (tools/models/props/kartart.mjs, Roblox only): each
+// "race:kart-<circuit>" one model, merged and loaded with the race venues'.
+export function addKartCircuits(data) {
+  const file = join(HERE, 'props/karttracks.json')
+  if (!existsSync(file)) return
+  for (const tr of JSON.parse(readFileSync(file, 'utf8'))) {
+    addScene(data, `race:kart-${tr.id}`, kartScene(tr, data.season ?? lawn.season))
+    addScene(data, `race:kart-gantry-${tr.id}`, gantry(tr.wall * SCALE))
+  }
+  for (const [name, scene] of Object.entries({ 'stand-1': grandstand('#c9322c', 42), 'stand-2': grandstand('#2360ad', 43), prize: prizebox(), cone: cone(), carton: carton(), worker: worker(), 'palm-1': palmtree(1), 'palm-2': palmtree(2), marram: marram() })) addScene(data, `race:kart-${name}`, scene)
+}
+
+// The drag strips' street and scenery (tools/models/props/venueart.mjs) on every venue's strips and
+// their horizons: "race:scene-<venue>[:<dist>|:far]", the web's model with its plain shapes swapped
+// for sculpted ones. (After the web's own, so those keep their packs.)
+export function addStrips(data) {
+  const season = data.season ?? lawn.season
+  for (const web of data.models.filter((x) => x.kind === 'race' && VENUE.test(x.id))) {
+    const m = { ...web, pieces: [...web.pieces] }
+    const scene = m.id.endsWith(':far') ? dressFar(data, m, season) : dressStrip(data, m, season)
+    m.id = m.id.replace('race:', 'race:scene-')
+    data.models.push(m)
+    if (scene) addScene(data, m.id, scene)
+  }
+}
+
+// Sculpted race scenery (props/sculpt.mjs Scene, in studs) as a race model, exactly as modelled.
+export function addScene(data, id, scene) {
+  const m = [1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1 / SCALE, 0, 0, 0, 0, 1]
+  const pieces = scene.pieces().map((p) => {
+    data.geos.push({ type: 'BufferGeometry', params: {}, pos: p.pos, nrm: p.nrm, idx: p.idx, simple: true })
+    return { g: data.geos.length - 1, m, look: { c: p.c, o: p.o, mat: p.mat } }
+  })
+  const have = data.models.find((x) => x.id === id && x.kind === 'race')
+  if (have) have.pieces.push(...pieces)
+  else data.models.push({ id, kind: 'race', pieces })
+}
+
 function addSculpt(data, id, subs, colorOf) {
   const pos = [], nrm = [], col = [], idx = []
   for (const [key, sub] of Object.entries(subs)) {
@@ -1636,14 +1879,30 @@ function addSculpt(data, id, subs, colorOf) {
   data.models.push({ id, kind: 'piece', pieces: [{ g: data.geos.length - 1, m, look: { c: '#ffffff', o: 1 } }] })
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await MeshoptSimplifier.ready
+if (process.argv[1] !== fileURLToPath(import.meta.url)) {
+  // (Imported.)
+} else if (process.argv[2] === '--key') console.log(setKey(resolve(process.argv[3] ?? 'web'), exportEnv()))
+else if (process.argv[2] === '--made-key') console.log(madeKey(resolve(process.argv[3] ?? 'web')))
+else if (process.argv[2] === '--draw') await draw(resolve(process.argv[3] ?? 'web'), exportEnv())
+else if (process.argv[2] === '--ids') putIds()
+else {
   const args = process.argv.slice(2)
-  const file = args[0] === '--json' ? args[1] : render(resolve(args[0] ?? 'web'))
-  const data = loadModels(file)
-  const result = convert(data)
-  const list = write(result)
-  writeCarShapes(result, pictured(data))
-  const s = result.stats
-  console.log(`${Object.keys(result.models).length} models, ${s.parts} parts, ${s.meshes} meshes (${s.tris} triangles) in ${list.length} packs; ${s.moved} props moved out of walls, ${s.windows} windows added`)
+  const web = resolve(args[0] ?? 'web')
+  const quick = args[0] === '--json' || QUICK.some((k) => process.env[k] !== undefined)
+  const made = process.env.CI && !quick ? join(MADE, madeKey(web)) : null
+  if (made && existsSync(made)) {
+    useMade(made)
+    console.log('::notice title=3D models::none changed, so the converted ones were used again')
+  } else {
+    await MeshoptSimplifier.ready
+    const data = loadModels(args[0] === '--json' ? args[1] : quick ? render(web) : await drawParts(web, exportEnv()))
+    // (tools/emulate/driver.luau reads the cabins.)
+    if (!quick) writeFileSync(join(ROOT, 'build/models.json'), JSON.stringify({ cabins: data.cabins }))
+    const result = convert(data)
+    const list = write(result)
+    writeCarShapes(result, pictured(data))
+    if (made && !data.incomplete) keepMade(made)
+    const s = result.stats
+    console.log(`${Object.keys(result.models).length} models, ${s.parts} parts, ${s.meshes} meshes (${s.tris} triangles) in ${list.length} packs; ${s.moved} props moved out of walls, ${s.windows} windows added`)
+  }
 }

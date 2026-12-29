@@ -8,6 +8,11 @@
 -- (lights, mirrors, badges, hubcaps, handles) would be only a couple of pixels on screen, they're
 -- hidden and the car stops casting shadows. Close up, everything shows. It goes by size on screen,
 -- not distance, so the town's camera (standing well back, zoomed in) still sees the whole car.
+-- The road's traffic goes one further (CarDetail.far): a car only a few dozen pixels long is drawn as
+-- its far shape (tools/models/far.mjs), a few hundred triangles in a handful of pieces.
+--
+-- The body rides on its springs (shared/Suspension): it dips as the car brakes for a light, squats
+-- pulling away and rolls round a corner, over wheels that stay on the road; a motorbike leans in.
 --
 -- The wheels roll with the car's speed and the front ones steer (shared/Models/Wheels), but only
 -- on cars near enough to show their detail.
@@ -22,6 +27,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Models = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models")
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Wheels = require(Models:WaitForChild("Wheels"))
+local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
+local Paint = require(Models:WaitForChild("Paint")) :: any
+local Screen = require(script.Parent:WaitForChild("Detail")) :: any
 
 local CarDetail = {}
 
@@ -30,6 +38,10 @@ local SMALL = 1.6
 -- Pixels a small piece spans on screen below which the car drops its detail, and above which it
 -- gets it back (a gap, so it doesn't flicker at the edge).
 local DROP, KEEP = 2.5, 3.2
+-- The same for its far shape: below FAR it's drawn, above NEAR the real car is.
+local FAR, NEAR = 4.5, 5.2
+
+type Sway = { state: Suspension.State, last: CFrame, speed: number, ahead: number, side: number }
 
 export type Detail = {
 	model: Model,
@@ -42,7 +54,11 @@ export type Detail = {
 	rest: { CFrame },
 	restScale: number,
 	anchor: number, -- the biggest piece (the body), checked each frame
+	sway: Sway?, -- its springs, while it's near enough to see them
 	next: number, -- the next few pieces checked (a few each frame, round the car)
+	whole: { BasePart }?, -- (with a far shape) the real car's pieces, and its far shape's
+	shape: { BasePart }?,
+	shaped: boolean, -- drawn as its far shape now
 }
 
 -- Sorts a freshly built car's pieces for CarDetail.lod. Call it before the car is scaled.
@@ -79,16 +95,98 @@ function CarDetail.track(model: Model): Detail
 		restScale = model:GetScale(),
 		anchor = anchor,
 		next = 1,
+		whole = nil,
+		shape = nil,
+		shaped = false,
 	}
+end
+
+-- Gives a car just tracked its far shape, if its meshes are here ("far:<car>"), in the car's own paint.
+-- Call it before the car is scaled. The shape's pieces go last, so the car's own keep their places.
+function CarDetail.far(d: Detail, id: string)
+	local name = `far:{id}`
+	if d.boxed or d.shape or not Builder.has(name) or not Builder.complete(name) then
+		return
+	end
+	local m = Builder.build(name)
+	if not m then
+		return
+	end
+	local coat: BasePart? = nil
+	for _, p in d.parts do
+		if p:GetAttribute("Paint") then
+			coat = p
+			break
+		end
+	end
+	local whole, shape = table.clone(d.parts), {}
+	local pivot = d.model:GetPivot()
+	for _, p in m:GetChildren() do
+		if p:IsA("BasePart") then
+			local rest = p.CFrame
+			if coat and p:GetAttribute("Paint") then
+				Paint.copyFinish(p, coat)
+			end
+			p.Name = "Far"
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.CastShadow = false
+			p.LocalTransparencyModifier = 1
+			p.CFrame = pivot * rest
+			p.Parent = d.model
+			table.insert(shape, p)
+			table.insert(d.parts, p)
+			table.insert(d.rest, rest)
+		end
+	end
+	m:Destroy()
+	d.whole, d.shape = whole, shape
 end
 
 local function setFar(d: Detail, far: boolean)
 	d.far = far
 	for _, p in d.small do
-		p.LocalTransparencyModifier = if far then 1 else 0
+		p.LocalTransparencyModifier = if far or d.shaped then 1 else 0
 	end
 	for _, p in d.shadows do
-		p.CastShadow = not far
+		p.CastShadow = not far and not d.shaped
+	end
+	if d.shape and d.shaped then
+		for _, p in d.shape do
+			p.CastShadow = not far
+		end
+	end
+end
+
+-- Draws a car as its far shape, or as itself again.
+local function setShaped(d: Detail, shaped: boolean)
+	d.shaped = shaped
+	for _, p in d.shape :: { BasePart } do
+		p.LocalTransparencyModifier = if shaped then 0 else 1
+		p.CastShadow = shaped and not d.far
+	end
+	for _, p in d.whole :: { BasePart } do
+		p.LocalTransparencyModifier = if shaped then 1 else 0
+	end
+	setFar(d, d.far)
+end
+
+-- The pieces of a car that are hidden for how far off it is.
+function CarDetail.hidden(d: Detail): { BasePart }
+	local out = {}
+	for _, list in { if d.shaped then d.whole :: { BasePart } elseif d.far then d.small else {}, if d.shaped then {} else d.shape or {} } do
+		for _, p in list do
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+-- Shows and hides its pieces afresh, after something else (a fade) has had them.
+function CarDetail.redraw(d: Detail)
+	if d.shape then
+		setShaped(d, d.shaped)
+	else
+		setFar(d, d.far)
 	end
 end
 
@@ -99,12 +197,19 @@ function CarDetail.lod(d: Detail, distance: number)
 		return
 	end
 	-- Pixels a stud spans at that distance.
-	local perStud = cam.ViewportSize.Y / (2 * math.max(distance, 1) * math.tan(math.rad(cam.FieldOfView) / 2))
+	local perStud = Screen.height() / (2 * math.max(distance, 1) * math.tan(math.rad(cam.FieldOfView) / 2))
 	local px = SMALL * d.model:GetScale() * perStud
 	if d.far and px > KEEP then
 		setFar(d, false)
 	elseif not d.far and px < DROP then
 		setFar(d, true)
+	end
+	if d.shape then
+		if d.shaped and px > NEAR then
+			setShaped(d, false)
+		elseif not d.shaped and px < FAR then
+			setShaped(d, true)
+		end
 	end
 end
 
@@ -156,12 +261,70 @@ local function settle(d: Detail, pivot: CFrame)
 	end
 end
 
--- Rolls and steers a car's wheels for where it is now (call after moving it each frame). Cars too far
--- off to show their detail are left be; a car the player has taken isn't moving, so isn't called.
--- First it makes sure the car is in one piece.
-function CarDetail.wheels(d: Detail, pivot: CFrame, dt: number)
-	settle(d, pivot)
-	if d.far or d.boxed then
+local FLIP = CFrame.Angles(0, math.pi, 0) -- car models face +Z, Suspension's cars -Z
+-- Traffic speeds up and brakes gently: its springs show it more than the player's own car's do.
+local SOFT = 1.2
+
+-- Where a car's wheels stand and where its body is, for a car on the road at `pivot`: worked out from
+-- how it moved since last time.
+local function ride(d: Detail, pivot: CFrame, dt: number): (CFrame, CFrame)
+	if d.far or d.shaped or d.boxed or dt <= 0 then
+		d.sway = nil
+		return pivot, pivot
+	end
+	local w = d.sway
+	if not w then
+		if not d.wheels then
+			-- (Its wheels are found the first time they turn, a frame from now.)
+			return pivot, pivot
+		end
+		local fresh: Sway = { state = Suspension.new(Wheels.spots(d.wheels)), last = pivot, speed = 0, ahead = 0, side = 0 }
+		d.sway = fresh
+		return pivot, pivot
+	end
+	local step = pivot.Position - w.last.Position
+	local now, was = pivot.LookVector, w.last.LookVector
+	w.last = pivot
+	if step.Magnitude > 20 or now:Dot(was) < 0.8 then
+		-- (Put somewhere else, or knocked spinning.)
+		w.speed, w.ahead, w.side = 0, 0, 0
+		w.state = Suspension.new(w.state.wheels)
+		return pivot, pivot
+	end
+	-- (Its nose is +Z: against its LookVector.)
+	local speed = -step:Dot(now) / dt
+	local turn = (now.Z * was.X - now.X * was.Z) / dt -- to the right
+	local ease = 1 - math.exp(-9 * dt)
+	w.ahead += (math.clamp((speed - w.speed) / dt, -80, 80) - w.ahead) * ease
+	w.side += (math.clamp(speed * turn, -80, 80) - w.side) * ease
+	w.speed = speed
+	Suspension.step(w.state, dt, { ahead = w.ahead * SOFT, side = w.side * (if w.state.bike then 1 else SOFT), y = 0, speed = speed })
+	local stand = pivot * FLIP * Suspension.ground(w.state) * FLIP
+	return stand, stand * FLIP * Suspension.body(w.state) * FLIP
+end
+
+-- Puts a car on the road at `pivot`, `distance` studs from the camera (call it each frame instead of
+-- PivotTo): its detail, its body on its springs and its wheels rolling. Returns where it stands (a
+-- motorbike's leaning into its bend), for whoever rides it.
+function CarDetail.place(d: Detail, pivot: CFrame, distance: number?, dt: number): CFrame
+	if distance then
+		CarDetail.lod(d, distance)
+	end
+	local stand, body = ride(d, pivot, dt)
+	d.model:PivotTo(body)
+	if dt > 0 then
+		CarDetail.wheels(d, stand, dt, body)
+	end
+	return stand
+end
+
+-- Rolls and steers a car's wheels for where it is now (call after moving it each frame, unless
+-- CarDetail.place did). Cars too far off to show their detail are left be; a car the player has taken
+-- isn't moving, so isn't called. First it makes sure the car is in one piece (`body` is where its body
+-- stands, if that's not where its wheels do).
+function CarDetail.wheels(d: Detail, pivot: CFrame, dt: number, body: CFrame?)
+	settle(d, body or pivot)
+	if d.far or d.shaped or d.boxed then
 		if d.wheels then
 			d.wheels.last = nil
 		end
@@ -206,6 +369,9 @@ function CarDetail.swap(d: Detail, fresh: Model, nd: Detail): Detail
 	old:Destroy()
 	if d.far then
 		setFar(nd, true)
+	end
+	if d.shaped and nd.shape then
+		setShaped(nd, true)
 	end
 	return nd
 end

@@ -308,7 +308,7 @@ function gemCard(g: Instance, i: number, pileSize: number, p: any, s: any, shop:
 		for j, it in { { "coin", if grant.coins > 0 then `+{Ui.compact(grant.coins)}` else "" }, { "parts", if grant.parts > 0 then `+{Ui.commas(grant.parts)}` else "" } } do
 			if it[2] ~= "" then
 				local w = Ui.textWidth(it[2], 18) + 50
-				local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 30), BackgroundColor3 = Color3.fromHex("#fff3e0"), LayoutOrder = j, Parent = extras }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#ffb74d")) })
+				local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 30), BackgroundColor3 = Ui.WHITE, LayoutOrder = j, Parent = extras }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#ffb74d")) })
 				amount(chip, it[1], it[2], 18, { Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromHex("#6d4c41") })
 			end
 		end

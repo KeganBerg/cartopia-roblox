@@ -256,7 +256,7 @@ local function showCard(n: number, par: number)
 	subLabel = Ui.text({ Name = "Do", Text = "", Body = true, Weight = "heavy", TextSize = 16, Position = UDim2.fromOffset(10, 72), Size = UDim2.new(1, -20, 0, 20), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
 	if drift then
 		meter = Ui.new("Frame", { Name = "Drift", Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 14), BackgroundColor3 = Color3.fromHex("#0b1428"), Parent = face }, { Ui.corner(7), Ui.stroke(1.5, Color3.fromHex("#3a4f7a")) })
-		meterFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#ffb300"), Parent = meter }, { Ui.corner(7) })
+		meterFill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#ffb300"), Parent = meter }, { Ui.corner(7) }), 14)
 	end
 	card = shadow
 	Motion.pop(shadow)
@@ -318,7 +318,7 @@ local function result(e: any)
 			end },
 		})
 		Sfx.win()
-		task.delay(0.25, function()
+		task.delay(0.5, function() -- (as the badge lands)
 			local at = Juice.centerOf(badge)
 			if at then
 				Juice.confetti(at, { count = 50, power = 1 })
@@ -335,6 +335,7 @@ local function result(e: any)
 		})
 		Sfx.lose()
 	end
+	;(require(script.Parent.WinScreen) :: any).reveal(face, { head = { badge } })
 end
 
 -- ── The run ─────────────────────────────────────────────────────────────────────────────────
@@ -429,5 +430,6 @@ function LicenceRun.start()
 end
 
 LicenceRun._onEvent = onEvent
+LicenceRun._result = result
 
 return LicenceRun

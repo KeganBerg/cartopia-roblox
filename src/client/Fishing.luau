@@ -437,7 +437,7 @@ end
 local function buildUi(ctx: any)
 	local root = ctx.gui
 	local W = 560
-	local frame = Ui.new("Frame", { Name = "FishPanel", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(W, 200), BackgroundTransparency = 1, Parent = root })
+	local frame = Ui.new("Frame", { Name = "FishPanel", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(W, 210), BackgroundTransparency = 1, Parent = root })
 	local statusL = Ui.text({ Name = "Status", Text = "", TextSize = 34, Stroke = 3, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 40), Parent = frame })
 	-- The power bar: a rounded bar with the Perfect band and a marker running up and back.
 	local power = Ui.new("Frame", { Name = "Power", Position = UDim2.fromOffset(40, 66), Size = UDim2.new(1, -80, 0, 30), BackgroundColor3 = Color3.fromHex("#1b2a4a"), Visible = false, Parent = frame }, { Ui.round(), Ui.stroke(3, Ui.WHITE) })

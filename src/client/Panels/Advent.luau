@@ -93,13 +93,13 @@ function Advent.open(ctx: any): Instance
 		Ui.stroke(2, Color3.fromHex("#3d040b")),
 	})
 	barBox.ClipsDescendants = true
-	local barFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 3, Parent = barBox }, {
+	local barFill = Ui.barFill(Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 3, Parent = barBox }, {
 		Ui.corner(10),
 		Ui.gradient("#8ef05c", "#2fae35"),
-	})
+	}), 20)
 	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 16, Shadow = 1.5, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = barBox })
 	-- The countdown pill.
-	local clockPill = Ui.new("Frame", { Name = "Next", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.new(0.42, -12, 0, 52), BackgroundColor3 = Color3.fromHex("#fff4d6"), ZIndex = 3, Parent = topFace }, {
+	local clockPill = Ui.new("Frame", { Name = "Next", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.new(0.42, -12, 0, 52), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = topFace }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, Color3.fromHex("#ffd23f")),
 	})
@@ -365,7 +365,7 @@ function Advent.open(ctx: any): Instance
 		big.Name = "Icon"
 		local rows = {}
 		for i, it in items do
-			local row = Ui.new("Frame", { Name = `Item{i}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, TOP + (i - 1) * (rowH + GAP) + rowH / 2), Size = UDim2.new(1, -40, 0, rowH), BackgroundColor3 = Color3.fromHex("#fff8e1"), ZIndex = 43, Parent = cardFace }, {
+			local row = Ui.new("Frame", { Name = `Item{i}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, TOP + (i - 1) * (rowH + GAP) + rowH / 2), Size = UDim2.new(1, -40, 0, rowH), BackgroundColor3 = Ui.WHITE, ZIndex = 43, Parent = cardFace }, {
 				Ui.corner(12),
 				Ui.stroke(2, Color3.fromHex("#ffd23f")),
 			})

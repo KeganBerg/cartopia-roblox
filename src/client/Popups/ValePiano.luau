@@ -46,7 +46,7 @@ function ValePiano.piano(ctx: any, remote: RemoteEvent?, state: any?, done: (() 
 	local x0 = (W - (SL * #SONG + SG * (#SONG - 1))) / 2
 	local slots: { { box: Frame, label: TextLabel } } = {}
 	for k = 1, #SONG do
-		local f = Ui.new("Frame", { Name = "Note", Position = UDim2.fromOffset(x0 + (k - 1) * (SL + SG), 90), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = Color3.fromHex("#efe6d2"), Parent = face }, { Ui.corner(12), Ui.stroke(2.5, INK) }) :: Frame
+		local f = Ui.new("Frame", { Name = "Note", Position = UDim2.fromOffset(x0 + (k - 1) * (SL + SG), 90), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = Color3.fromHex("#d3deec"), Parent = face }, { Ui.corner(12), Ui.stroke(2.5, INK) }) :: Frame
 		slots[k] = { box = f, label = Ui.text({ Text = "", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = f }) }
 	end
 	local line = Ui.text({ Text = "", Body = true, TextSize = 19, TextColor3 = INK, Position = UDim2.fromOffset(20, 148), Size = UDim2.new(1, -40, 0, 24), Parent = face })
@@ -55,7 +55,7 @@ function ValePiano.piano(ctx: any, remote: RemoteEvent?, state: any?, done: (() 
 		for k, q in slots do
 			local on = k <= n
 			q.label.Text = if on then SONG[k] else ""
-			q.box.BackgroundColor3 = Color3.fromHex(if on then "#ffc62e" else "#efe6d2")
+			q.box.BackgroundColor3 = Color3.fromHex(if on then "#ffc62e" else "#d3deec")
 		end
 	end
 	local closed = false
@@ -87,9 +87,9 @@ function ValePiano.piano(ctx: any, remote: RemoteEvent?, state: any?, done: (() 
 			AutoButtonColor = true,
 			Position = UDim2.fromOffset(12 + (i - 1) * KW + 2, 8),
 			Size = UDim2.fromOffset(KW - 4, KH),
-			BackgroundColor3 = Color3.fromHex("#f6efdc"),
+			BackgroundColor3 = Ui.WHITE,
 			Parent = bed,
-		}, { Ui.corner(8), Ui.gradient("#ffffff", "#d8cdb0") }) :: TextButton
+		}, { Ui.corner(8), Ui.gradient("#ffffff", "#ccd6e3") }) :: TextButton
 		Ui.text({ Text = k.name, TextSize = 28, TextColor3 = Color3.fromHex("#3a2a1a"), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(KW - 8, 34), Stroke = 0, Parent = key })
 		key.Activated:Connect(function()
 			if closed then

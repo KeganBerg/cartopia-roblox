@@ -29,6 +29,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { NEW_EMOJI } from './labels.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
 const TOL = 0.01 // of the line's height: under a pixel on a street-name blade
@@ -145,17 +146,41 @@ for (const p of dump.pieces) {
 }
 
 // ---- builders: sign labels centred across, and shifted when their font needs it ----------------
-const BUILDERS = ['src/client/Farmland.luau', 'src/shared/HubPlaza.luau', 'src/server/Signposts.luau', 'src/client/SignKit.luau', 'src/client/Arena.luau', 'src/server/Landscape.luau', 'src/server/HeistProps.luau']
+// Every script that letters a face in the world: a SurfaceGui and a TextLabel in one file. (It was a
+// hand-kept list, and client/Metro, which draws Velora's highway signs, was never on it: SUBURBS
+// EXIT rode up over its board's top edge. Kegan, 2026-12-28.)
+const BUILDERS = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { cwd: ROOT, maxBuffer: 1 << 28 })
+  .toString().split('\n').filter((f) => f.endsWith('.luau') && !f.startsWith('src/shared/Game/'))
+  .filter((f) => { const t = readFileSync(join(ROOT, f), 'utf8'); return t.includes('SurfaceGui') && t.includes('"TextLabel"') })
+// The ones whose signs are all a word or a name on a board: those never push words to one side
+// (the others also draw score tables, whose names and numbers line up in columns).
+const BOARDS = new Set(['src/client/Metro.luau', 'src/client/Farmland.luau', 'src/shared/HubPlaza.luau', 'src/server/Signposts.luau', 'src/client/SignKit.luau', 'src/client/Arena.luau', 'src/server/Landscape.luau', 'src/server/HeistProps.luau'])
+const UI = readFileSync(join(ROOT, 'src/client/Ui.luau'), 'utf8')
+// The font a name stands for: `local BOLD = Font.new(...)` in the file, or `Ui.TITLE = ...` in client/Ui.
+const namedFont = (text, name) => {
+  const [src, id] = name.startsWith('Ui.') ? [UI, name] : [text, `local ${name}`]
+  const def = src.split('\n').find((l) => l.trim().replace(/:\s*\w+\s*=/, ' =').startsWith(`${id} =`))
+  if (!def) return null
+  if (/\bBUILDER\b/.test(def)) return 'BuilderSans'
+  return (def.match(/Enum\.Font\.(\w+)/) || def.match(/families\/(\w+)\.json/) || [])[1] ?? null
+}
 const indent = (line) => line.match(/^\s*/)[0].replace(/ {4}/g, '\t').length
 for (const file of BUILDERS) {
-  const lines = readFileSync(join(ROOT, file), 'utf8').split('\n')
+  const whole = readFileSync(join(ROOT, file), 'utf8')
+  const lines = whole.split('\n')
   lines.forEach((line, i) => {
-    if (/TextXAlignment\s*=\s*Enum\.TextXAlignment\.(Left|Right)/.test(line) && !/signtext:/.test(line)) {
+    // Emoji newer than Roblox's emoji font draw as nothing, leaving a gap that pushes the words over
+    // (the car wash's bubbles, seen missing in Studio 2026-12-28). Menus swap theirs in client/Lang.
+    if (file.startsWith('src/shared/') && line.replace(/--.*$/, '').search(NEW_EMOJI) >= 0) {
+      problems.push(`${file}:${i + 1}: this sign's emoji doesn't draw on Roblox; use an older one (💧, ⚙️, 💰)`)
+    }
+    if (BOARDS.has(file) && /TextXAlignment\s*=\s*Enum\.TextXAlignment\.(Left|Right)/.test(line) && !/signtext:/.test(line)) {
       problems.push(`${file}:${i + 1}: sign words pushed to one side (TextXAlignment ${line.match(/\.(Left|Right)/)[1]}); signs centre their words`)
     }
     // A label: `local x = Instance.new("TextLabel")` or `local x = ui("TextLabel", {...})`.
     const m = line.match(/^\s*local\s+(\w+)\s*(?::[^=]+)?=\s*(?:Instance\.new|ui)\(\s*"TextLabel"/)
-    if (!m) return
+    // (`signtext:` on that line says why it isn't a word on a board: a name floating over a head, a picture.)
+    if (!m || /signtext:/.test(line)) return
     const name = m[1]
     const depth = indent(line)
     let font = null
@@ -163,10 +188,15 @@ for (const file of BUILDERS) {
     for (let j = i; j < lines.length; j++) {
       const l = lines[j]
       if (j > i && l.trim() !== '' && !l.trim().startsWith('--') && indent(l) < depth) break
-      const f = l.match(/Enum\.Font\.(\w+)/) || l.match(/fonts\/families\/(\w+)\.json/)
+      let f = l.match(/Enum\.Font\.(\w+)/) || l.match(/fonts\/families\/(\w+)\.json/)
+      if (!f && font === null) {
+        const id = l.match(/\.FontFace\s*=\s*((?:Ui\.)?\w+)\s*$/)
+        const known = id && namedFont(whole, id[1])
+        if (known) f = [id[0], known]
+      }
       if (f && font === null) font = f[1]
       if (f && DEFAULT_LOOK.test(f[1])) problems.push(`${file}:${j + 1}: sign label "${name}" in ${f[1]}, one of Roblox's default-looking fonts`)
-      if (new RegExp(`SignText\\.(centre|mark)\\(\\s*${name}\\b`).test(l)) centred = true
+      if (new RegExp(`SignText\\.(centre|mark)(\\(|,)\\s*${name}\\b`).test(l)) centred = true
     }
     if (font === null) {
       // client/Farmland's lettering takes the piece's font (p.font) or Luckiest Guy.

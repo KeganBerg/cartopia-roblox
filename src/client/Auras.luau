@@ -2637,6 +2637,20 @@ end
 
 -- (The studio test place tries others.)
 Auras.TRAIL_PIC = "beam"
+-- Its colours along it: the first only where it leaves the car, the next soon after, so it's the aura's
+-- own colour you see behind the car, not the pale start (which was lost on a pale road).
+function Auras.trailColors(colors: { string }): ColorSequence
+	local n = #colors
+	if n == 1 then
+		return seq(colors)
+	end
+	local keys = { ColorSequenceKeypoint.new(0, Color3.fromHex(colors[1])) }
+	for i = 2, n do
+		table.insert(keys, ColorSequenceKeypoint.new(0.16 + 0.44 * (i - 2) / math.max(1, n - 2), Color3.fromHex(colors[i])))
+	end
+	table.insert(keys, ColorSequenceKeypoint.new(1, Color3.fromHex(colors[n])))
+	return ColorSequence.new(keys)
+end
 -- No longer than this behind the car, however fast it's going (studs).
 local TRAIL_LONG = 110
 -- Moved further than this in a frame, they didn't drive there (a warp, a respawn).
@@ -2670,15 +2684,15 @@ function Auras.trail(id: string, ride: BasePart, at: Vector3?): { Instance }
 		t.Lifetime = tr.life
 		t.MinLength = 0.5
 		t.MaxLength = TRAIL_LONG
-		t.Color = seq(tr.colors)
-		t.LightEmission = if drawn then 0.4 else 0.6
+		t.Color = Auras.trailColors(tr.colors)
+		t.LightEmission = 0.1
 		t.LightInfluence = 0
 		if drawn then
 			Pictures.set(t, "Texture", soft.id)
 			t.TextureMode = Enum.TextureMode.Stretch
 		end
 		local seen = if drawn then 0.15 else 0.62
-		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, seen), NumberSequenceKeypoint.new(0.5, 1 - (1 - seen) * 0.55), NumberSequenceKeypoint.new(1, 1) })
+		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, seen), NumberSequenceKeypoint.new(0.55, 1 - (1 - seen) * 0.7), NumberSequenceKeypoint.new(1, 1) })
 		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
 		t.FaceCamera = false
 		t.Parent = a0

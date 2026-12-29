@@ -4,6 +4,14 @@
 -- the life round the far side of the lot: a burger truck, the pit crew's tent, a stand to watch
 -- from, flags, planters and tyre stacks. Everything here is still, one model on the server.
 
+-- (Roblox's `game`, looked up so plain Luau (the tests) can load this too.)
+local FlatPaint = (function(): any
+	local env = (getfenv(1) :: any)
+	return if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FlatPaint")) :: any
+		else (require :: any)("./FlatPaint")
+end)()
+
 local MeetLot = {}
 
 local M = Enum.Material
@@ -60,8 +68,8 @@ function MeetLot.bay(k: Kit, m: Instance, i: number, face: CFrame, long: number,
 	k.part(m, "BayPad", Vector3.new(w, 0.3, l), mid, "#626a7a", soft({ Material = M.Concrete }))
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
-			k.part(m, "BayMark", Vector3.new(4, 0.3, 0.6), mid * CFrame.new(sx * (w / 2 - 2.6), 0.14, sz * (l / 2 - 0.9)), "#ffffff", soft())
-			k.part(m, "BayMark", Vector3.new(0.6, 0.3, 4), mid * CFrame.new(sx * (w / 2 - 0.9), 0.14, sz * (l / 2 - 3.2)), "#ffffff", soft())
+			FlatPaint.mark(k.part(m, "BayMark", Vector3.new(4, 0.3, 0.6), mid * CFrame.new(sx * (w / 2 - 2.6), 0.14, sz * (l / 2 - 0.9)), "#ffffff", soft()), 0.14)
+			FlatPaint.mark(k.part(m, "BayMark", Vector3.new(0.6, 0.3, 4), mid * CFrame.new(sx * (w / 2 - 0.9), 0.14, sz * (l / 2 - 3.2)), "#ffffff", soft()), 0.14)
 		end
 	end
 	for s = 0, 5 do
@@ -203,62 +211,17 @@ local function truck(k: Kit, m: Instance, cf: CFrame)
 	local metal = { Material = M.Metal }
 	k.part(m, "TruckPad", Vector3.new(26, 0.5, 18), cf * CFrame.new(0, 0, -3), "#8b929b", { Material = M.Concrete })
 	local at = cf * CFrame.new(0, 0.25, 0)
-	k.part(m, "TruckChassis", Vector3.new(20, 1, 7), at * CFrame.new(0, 1.7, 0), DARK, metal)
-	-- The box: a sill, the wall under the hatch, the ends, the back and the roof, open at the hatch.
-	k.part(m, "TruckBody", Vector3.new(15, 3.4, 7.6), at * CFrame.new(-2.2, 3.9, 0), RED, { CastShadow = true })
-	k.part(m, "TruckBody", Vector3.new(15, 4.2, 0.5), at * CFrame.new(-2.2, 7.7, 3.55), RED)
-	for _, x in { -9.1, 4.7 } do
-		k.part(m, "TruckBody", Vector3.new(1.2, 4.2, 7.6), at * CFrame.new(x, 7.7, 0), RED)
-	end
-	k.part(m, "TruckRoof", Vector3.new(15.6, 0.7, 8.2), at * CFrame.new(-2.2, 10.1, 0), CREAM, { CastShadow = true })
-	k.part(m, "TruckStripe", Vector3.new(15.1, 0.7, 7.75), at * CFrame.new(-2.2, 3.1, 0), GOLD, soft())
-	-- Inside: a lit back wall, the grill with its hood, a shelf of buns and sauces.
-	k.part(m, "TruckInside", Vector3.new(12.4, 4, 0.3), at * CFrame.new(-2.2, 7.6, 3.1), "#ffe3b0", soft())
-	k.part(m, "Grill", Vector3.new(4.4, 0.8, 2.6), at * CFrame.new(-5, 6, 1.4), STEEL, soft(metal))
-	k.part(m, "GrillHood", Vector3.new(4.8, 1, 2.4), at * CFrame.new(-5, 9, 1.8), STEEL, soft(metal))
-	for b = 0, 3 do
-		drum(k, m, "Patty", 0.8, 0.25, at * CFrame.new(-6.4 + b * 0.95, 6.5, 1), "#6b3d22", soft())
-	end
-	k.part(m, "Shelf", Vector3.new(6, 0.2, 1.2), at * CFrame.new(0.4, 7.6, 2.4), "#c9d1d8", soft(metal))
-	for b = 0, 4 do
-		if b % 2 == 0 then
-			ball(k, m, "Bun", 0.95, at * CFrame.new(-1.8 + b * 1.1, 8.1, 2.4), "#d9963f")
-		else
-			drum(k, m, "Sauce", 0.5, 1.1, at * CFrame.new(-1.8 + b * 1.1, 8.25, 2.4), if b == 1 then "#d32f2f" else "#fbc02d", soft())
-		end
-	end
-	k.part(m, "TruckLight", Vector3.new(11, 0.25, 0.5), at * CFrame.new(-2.2, 9.65, -2.6), "#fff0c9", soft({ Material = M.Neon }))
-	-- The counter, and the awning over it in stripes.
-	k.part(m, "Counter", Vector3.new(13, 0.35, 1.9), at * CFrame.new(-2.2, 5.7, -4.4), "#e8edf1", metal)
-	for s = 0, 7 do
-		k.part(m, "Awning", Vector3.new(1.64, 0.25, 4.6), at * CFrame.new(-7.9 + s * 1.63, 9.7, -5.7) * CFrame.Angles(math.rad(-14), 0, 0), if s % 2 == 0 then RED else "#ffffff", soft({ Material = M.Fabric }))
-	end
-	for _, x in { -8.4, 4 } do
-		bar(k, m, "AwningArm", (at * CFrame.new(x, 7.4, -3.8)).Position, (at * CFrame.new(x, 9.1, -7.6)).Position, 0.2, STEEL, metal)
-	end
-	-- The cab: its nose, screen, lamps and bumper.
-	k.part(m, "Cab", Vector3.new(4.6, 3.2, 7.4), at * CFrame.new(7.6, 3.8, 0), CREAM, { CastShadow = true })
-	k.part(m, "Cab", Vector3.new(3, 3.4, 7), at * CFrame.new(6.8, 7, 0), CREAM)
-	k.part(m, "CabGlass", Vector3.new(0.3, 2.5, 6.2), at * CFrame.new(8.35, 7, 0), "#2f4a5e", soft({ Material = M.Glass }))
-	for _, z in { -1, 1 } do
-		k.part(m, "CabGlass", Vector3.new(2, 2.2, 0.3), at * CFrame.new(6.8, 7, z * 3.45), "#2f4a5e", soft({ Material = M.Glass }))
-		drum(k, m, "Headlamp", 1.1, 0.4, at * CFrame.new(9.95, 3.8, z * 2.6) * CFrame.Angles(0, 0, math.pi / 2), "#fff6d8", soft({ Material = M.Neon }))
-		for _, x in { -6.6, 7 } do
-			local wheel = at * CFrame.new(x, 1.55, z * 3.4) * CFrame.Angles(math.pi / 2, 0, 0)
-			drum(k, m, "Wheel", 3.2, 1.2, wheel, "#23262b", { Material = M.Rubber })
-			drum(k, m, "Hub", 1.7, 1.3, wheel, "#c9d1d8", soft(metal))
-		end
-	end
-	k.part(m, "Bumper", Vector3.new(0.8, 0.9, 7.8), at * CFrame.new(10.1, 2, 0), STEEL, metal)
-	k.part(m, "CabGrille", Vector3.new(0.3, 1.1, 3.4), at * CFrame.new(9.95, 3.8, 0), DARK, soft(metal))
+	-- (shared/FoodTruck: its cab toward +X.)
+	local FoodTruck = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FoodTruck")) :: any
+	FoodTruck.stand(m, at * CFrame.Angles(0, math.pi / 2, 0), 1, Color3.fromHex(RED), Color3.fromHex(GOLD))
 	-- The sign on the roof, a giant burger beside it, and the menu board by the counter.
-	local sign = k.part(m, "TruckSign", Vector3.new(10.5, 2.6, 0.6), at * CFrame.new(-3.6, 11.9, -3.2) * CFrame.Angles(0, math.pi, 0), INK)
+	local sign = k.part(m, "TruckSign", Vector3.new(10.5, 2.6, 0.6), at * CFrame.new(-4, 12.6, -3.2) * CFrame.Angles(0, math.pi, 0), INK)
 	k.words(sign, "BURNOUT BURGERS", "#ffd23f", 24)
-	k.part(m, "SignTrim", Vector3.new(11.1, 3.2, 0.4), at * CFrame.new(-3.6, 11.9, -3), GOLD, soft(metal))
+	k.part(m, "SignTrim", Vector3.new(11.1, 3.2, 0.4), at * CFrame.new(-4, 12.6, -3), GOLD, soft(metal))
 	for _, l in { { 3.6, 0.8, "#d9963f", 10.9 }, { 3.9, 0.35, "#6fbf4a", 11.5 }, { 3.6, 0.6, "#6b3d22", 11.95 }, { 3.8, 0.25, "#fbc02d", 12.4 }, { 3.7, 0.3, "#d84a3a", 12.65 } } do
-		drum(k, m, "BigBurger", l[1], l[2], at * CFrame.new(3.4, l[4], -1), l[3], soft())
+		drum(k, m, "BigBurger", l[1], l[2], at * CFrame.new(1.6, l[4] + 0.6, -0.6), l[3], soft())
 	end
-	local bun = k.part(m, "BigBurger", Vector3.new(3.8, 2.6, 3.8), at * CFrame.new(3.4, 12.8, -1), "#d9963f", soft())
+	local bun = k.part(m, "BigBurger", Vector3.new(3.8, 2.6, 3.8), at * CFrame.new(1.6, 13.4, -0.6), "#d9963f", soft())
 	local dome = Instance.new("SpecialMesh")
 	dome.MeshType = Enum.MeshType.Sphere
 	dome.Parent = bun

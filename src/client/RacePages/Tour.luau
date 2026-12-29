@@ -54,7 +54,6 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 	local open = opened(s)
 	local cur = tour.tourLegOf(won)
 	local leg = tour.tourLeg(cur)
-	local v = venues.venue(leg.venue)
 	local first = cur * tour.TOUR_RACES
 	-- The next race's sky, rolled from its number so it matches the race itself.
 	local sky = weather.raceWeather(leg.venue, `tour-{won}`).kind
@@ -68,12 +67,15 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 		local k = from + i
 		local l = tour.tourLeg(k)
 		local done, here = k < cur, k == cur
-		local node = Ui.new("Frame", { Name = `Leg{k + 1}`, LayoutOrder = i, Size = UDim2.new(0, 50, 1, -4), BackgroundColor3 = if here then Color3.fromHex("#ffd54f") elseif l.night then Color3.fromHex("#283593") else Ui.WHITE, BackgroundTransparency = if done or here then 0 else 0.35, Parent = nodes }, {
+		local node = Ui.new("Frame", { Name = `Leg{k + 1}`, LayoutOrder = i, Size = UDim2.new(0, 50, 1, -4), BackgroundColor3 = if here then Color3.fromHex("#ffd54f") else Ui.WHITE, BackgroundTransparency = if done or here then 0 else 0.35, Parent = nodes }, {
 			Ui.corner(14),
 			Ui.stroke(if here then 3 else 2, if here then Color3.fromHex("#ff8f00") else Ui.LINE),
 		})
 		Ui.text({ Text = if done then "✔" else venues.venue(l.venue).icon, TextSize = 22, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 28), TextColor3 = Color3.fromHex("#2e7d32"), Parent = node })
-		Ui.text({ Text = `Leg {k + 1}`, Body = true, Weight = "heavy", TextSize = 12, Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 18), TextColor3 = if l.night and not here then Ui.WHITE else Ui.INK, Parent = node })
+		Ui.text({ Text = `Leg {k + 1}`, Body = true, Weight = "heavy", TextSize = 12, Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Ui.INK, Parent = node })
+		if l.night then
+			Ui.text({ Name = "Night", Text = "🌙", TextSize = 14, Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(18, 18), Parent = node })
+		end
 		if k % tour.TOUR_RANK_LEGS == tour.TOUR_RANK_LEGS - 1 and tour.tourRankOf(k + 1) > tour.tourRankOf(k) then
 			Ui.text({ Text = tour.tourRank(k + 1).icon, TextSize = 18, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(22, 22), Parent = node })
 		end
@@ -81,26 +83,19 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 
 	-- The leg's banner (.rm-banner).
 	local left = Ui.new("Frame", { Position = UDim2.fromOffset(0, 70), Size = UDim2.new(0.38, -6, 1, -70), BackgroundTransparency = 1, Parent = page })
-	local _, banner = api.tile(left, { Size = UDim2.fromScale(1, 1) }, if leg.night then "#3949ab" else "#9575cd", if leg.night then "#1a1446" else "#5e35b1", true)
-	Ui.text({ Text = `Leg {cur + 1}   {if leg.night then "🌙 Under the lights" else "Daytime"}   {SKY_ICON[sky] or ""}`, Body = true, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 36), TextYAlignment = Enum.TextYAlignment.Top, Parent = banner })
-	Ui.text({ Text = legName(leg), TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 50), Size = UDim2.new(1, -28, 0, 70), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
-	Ui.text({ Text = v.icon or "🏁", TextSize = 80, Position = UDim2.fromOffset(0, 116), Size = UDim2.new(1, 0, 0, 96), Parent = banner })
-	local chips = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 92), BackgroundTransparency = 1, Parent = banner }, {
-		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom }),
-	})
+	local pageW, tall = api.measure(page)
 	local toRank = tour.tourLegsToRank(cur)
 	local rank = tour.tourRank(cur)
-	for i, text in {
-		`👑 Boss bonus {api.money(tour.tourLegBonus(cur))}`,
-		`{won - first} of {tour.TOUR_RACES} won`,
-		if toRank > 0 then `{rank.icon} {rank.name}   {tour.tourRank(cur + toRank).icon} {toRank}` else `{rank.icon} {rank.name}`,
-	} do
-		local c = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(0, 0, 0, 24), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.55, Parent = chips }, {
-			Ui.corner(12),
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
-		})
-		Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 13, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = c })
-	end
+	api.banner(left, "Banner", math.floor(pageW * 0.38 - 6), math.floor(tall - 70 - 5), {
+		venue = leg.venue,
+		colors = if leg.night then { "#5c6bc0", "#1a1446" } else { "#9575cd", "#5e35b1" },
+		tag = `LEG {cur + 1}   {if leg.night then "NIGHT 🌙" else "DAYTIME"}{if SKY_ICON[sky] then ` {SKY_ICON[sky]}` else ""}`,
+		title = legName(leg),
+		rows = {
+			{ `👑 Boss bonus {api.money(tour.tourLegBonus(cur))}` },
+			{ `{won - first} of {tour.TOUR_RACES} won`, if toRank > 0 then `{rank.icon} {rank.name}   {tour.tourRank(cur + toRank).icon} {toRank}` else `{rank.icon} {rank.name}` },
+		},
+	})
 
 	-- The leg's five races (.rm-rows).
 	local rows = Ui.new("Frame", { Name = "Races", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 70), Size = UDim2.new(0.62, -6, 1, -70), BackgroundTransparency = 1, Parent = page }, {
@@ -116,7 +111,7 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 		local r = TourRivals.tour(game, race)
 		local beat = open and race < won
 		local nextOne = open and race == won
-		local row = Ui.new("Frame", { Name = `Race{i + 1}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -less), BackgroundColor3 = if nextOne then Color3.fromHex("#fff8e1") elseif r.boss then Color3.fromHex("#f3e5f5") else Ui.WHITE, BackgroundTransparency = if beat or nextOne then 0 else 0.4, Parent = rows }, {
+		local row = Ui.new("Frame", { Name = `Race{i + 1}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -less), BackgroundColor3 = if nextOne then Ui.GILT elseif r.boss then Color3.fromHex("#f3e5f5") else Ui.WHITE, BackgroundTransparency = if beat or nextOne then 0 else 0.4, Parent = rows }, {
 			Ui.corner(14),
 			Ui.stroke(if nextOne then 3 else 2, if nextOne then Color3.fromHex("#ffb300") elseif r.boss then PURPLE else Ui.EDGE),
 		})
@@ -135,8 +130,8 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 				api.start("tour", nil)
 			end)
 		else
-			at.Parent = row
-			Ui.buy(at, "🔒", "grey")
+			-- (One quiet lock, not a grey button on every row.)
+			Ui.text({ Name = "Lock", Text = "🔒", TextSize = 22, AnchorPoint = at.AnchorPoint, Position = UDim2.new(1, -20, 0.5, 0), Size = UDim2.fromOffset(40, 40), Parent = row })
 		end
 	end
 	if not open then
@@ -161,7 +156,7 @@ function Tour.extras(_ctx: any, _which: any, started: any, again: (string, any) 
 			return if res.legBonus then "LEG CLEARED!" else nil
 		end,
 		buttons = function(res: any): { DragStrip.Button }?
-			local label = if res.won then `▶ Next   ${Ui.commas(TourRivals.tour(rules, res.tour or race + 1).prize)}` else "↻ Retry"
+			local label = if res.won then `▶ Next   🪙 {Ui.commas(TourRivals.tour(rules, res.tour or race + 1).prize)}` else "↻ Retry"
 			return { { text = "Back", kind = "garage" }, { text = label, go = again("tour", nil) } }
 		end,
 	}

@@ -100,7 +100,7 @@ return function(test)
 	end)
 
 	test("windowrooms: every room has its linings, a light and things suited to the building", function()
-		local KINDS = { "home", "grand", "office", "shop", "food", "clinic", "school", "garage", "lounge", "cabin", "ruin:saloon", "ruin:bank", "ruin:store", "ruin:church" }
+		local KINDS = { "home", "grand", "office", "shop", "food", "clinic", "school", "garage", "lounge", "cabin", "hotel", "lobby", "ruin:saloon", "ruin:bank", "ruin:store", "ruin:church" }
 		for _, c in cases do
 			local D = WR.depths(c.size, c.panes)
 			local use = WR.usable(c.size, c.panes)

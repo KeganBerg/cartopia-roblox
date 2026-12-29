@@ -408,8 +408,9 @@ for i, r in StoryRace.LIST do
 			if not table.find(LINE, k) then
 				return nil
 			end
-			setmetatable(t, nil)
+			-- (Worked out first: let go of only once it's there, so one failed go isn't for good.)
 			local full = SPECS[i]() :: any
+			setmetatable(t, nil)
 			for _, name in LINE do
 				t[name] = full[name]
 			end

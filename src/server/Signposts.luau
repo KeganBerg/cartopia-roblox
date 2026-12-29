@@ -16,6 +16,7 @@ local Signposts = {}
 
 local PPS = 20 -- the panel's SurfaceGui pixels per stud
 local GREEN_TOP, GREEN_BOTTOM = Color3.fromHex("#13894c"), Color3.fromHex("#0b6a39")
+local BLUE_TOP, BLUE_BOTTOM = Color3.fromHex("#1f74c9"), Color3.fromHex("#114c90") -- (the Mango Key ferry's)
 local STEEL = Color3.fromHex("#a3abb3")
 local STEEL_DARK = Color3.fromHex("#7d868f")
 local CONCRETE = Color3.fromHex("#b9b4aa")
@@ -76,7 +77,7 @@ local function arrow(parent: Instance, size: number, deg: number, x: number, y: 
 end
 
 -- The panel's face: rows of { picture, name, arrow }.
-function Signposts.face(panel: BasePart, rows: { any }, w: number, h: number): SurfaceGui
+function Signposts.face(panel: BasePart, rows: { any }, w: number, h: number, blue: boolean?): SurfaceGui
 	local gui = ui("SurfaceGui", {
 		Name = "Face",
 		Face = Enum.NormalId.Front,
@@ -91,7 +92,7 @@ function Signposts.face(panel: BasePart, rows: { any }, w: number, h: number): S
 	local inset = 6
 	local board = ui("Frame", { Name = "Board", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Position = UDim2.fromOffset(inset, inset), Size = UDim2.fromOffset(W - inset * 2, H - inset * 2) }, gui)
 	ui("UICorner", { CornerRadius = UDim.new(0, 30) }, board)
-	ui("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, GREEN_TOP), ColorSequenceKeypoint.new(1, GREEN_BOTTOM) }) }, board)
+	ui("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, if blue then BLUE_TOP else GREEN_TOP), ColorSequenceKeypoint.new(1, if blue then BLUE_BOTTOM else GREEN_BOTTOM) }) }, board)
 	-- The white border, just inside the edge.
 	local rim = ui("Frame", { Name = "Rim", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24) }, board)
 	ui("UICorner", { CornerRadius = UDim.new(0, 20) }, rim)
@@ -165,7 +166,8 @@ function Signposts.build(parent: Instance, s: any, i: number): Model
 	m.Name = `Signpost{i}`
 	local px, pz, mx, mz = S.frame(s)
 	local W = S.WIDTH
-	local H = math.max(2, #s.rows) * S.ROW + 2.4
+	-- (The ferry's blue ones are one row high.)
+	local H = math.max(if s.blue then 1 else 2, #s.rows) * S.ROW + 2.4
 	local y0 = s.y
 	local bottom = y0 + S.CLEAR
 	local topY = bottom + H
@@ -209,10 +211,10 @@ function Signposts.build(parent: Instance, s: any, i: number): Model
 	-- The panel: a galvanised back (inside the face's rounded corners, so none pokes out) and the
 	-- face in front.
 	part(m, "Back", Vector3.new(W - 3, H - 3, 0.3), panelCf * CFrame.new(0, 0, 0.25), STEEL_DARK, Enum.Material.Metal)
-	local panel = part(m, "Panel", Vector3.new(W, H, 0.2), panelCf, GREEN_BOTTOM)
+	local panel = part(m, "Panel", Vector3.new(W, H, 0.2), panelCf, if s.blue then BLUE_BOTTOM else GREEN_BOTTOM)
 	panel.Transparency = 1
 	panel.CastShadow = false
-	Signposts.face(panel, s.rows, W, H)
+	Signposts.face(panel, s.rows, W, H, s.blue)
 	m.PrimaryPart = post
 	m.Parent = parent
 	return m
@@ -254,6 +256,15 @@ function Signposts.start(world: Instance): Folder
 		local ok, err = pcall(Signposts.build, folder, s, i)
 		if not ok then
 			warn(`[Cartopia] signpost {i}: {err}`)
+		end
+	end
+	-- The blue ones through Velora City to the Mango Key ferry.
+	for i, s in S.ferry() do
+		local ok, err = pcall(function()
+			Signposts.build(folder, s, i).Name = `FerrySign{i}`
+		end)
+		if not ok then
+			warn(`[Cartopia] ferry sign {i}: {err}`)
 		end
 	end
 	-- The crossroads signs between the towns, on the grid's road top.

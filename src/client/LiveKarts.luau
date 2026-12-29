@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local KartRun = require(script.Parent.KartRun)
+local Kit = require(script.Parent.Popups.Kit)
 
 local LiveKarts = {}
 
@@ -39,7 +40,7 @@ function LiveKarts.start(ctx: any)
 			ctx.close()
 			KartRun.run(ctx, payload, function()
 				LiveKarts.racing = false
-				ctx.open("race", "live")
+				Kit.backToMenu(ctx, "race", "live")
 			end, function() end)
 		end
 	end)

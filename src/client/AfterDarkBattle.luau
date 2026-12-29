@@ -158,7 +158,6 @@ local function buildSign(parent: Instance, spot: any): Frame?
 		for k = 0, 2 do
 			plain(parent, "OwlTyre", Vector3.new(0.72, 2.3, 2.3), at * CFrame.new(0, 0.36 + k * 0.74, 0) * CFrame.Angles(0, k * 0.7, 0) * UP, "#16171b", Enum.Material.Rubber).Shape = Enum.PartType.Cylinder
 		end
-		plain(parent, "OwlTyreNeon", Vector3.new(0.06, 1.5, 1.5), at * CFrame.new(0, 2.23, 0) * UP, if sd > 0 then AD.CYAN else AD.PINK, Enum.Material.Neon).Shape = Enum.PartType.Cylinder
 		plain(parent, "OwlTyreHole", Vector3.new(0.06, 1.2, 1.2), at * CFrame.new(0, 2.26, 0) * UP, "#08080a", Enum.Material.SmoothPlastic).Shape = Enum.PartType.Cylinder
 	end
 	local gui = Instance.new("SurfaceGui")
@@ -401,7 +400,7 @@ local function showCard(e: any)
 	local shadow, face = Ui.shadowed({ Name = "AfterDarkResult", ZIndex = 50, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(440, H), Parent = parent }, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#1a2a4a", "#0b0f1c").Parent = face
 	Ui.text({ Text = "DRIFT BATTLE", TextSize = 20, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 24), TextColor3 = CYAN, Stroke = 1.5, Parent = face })
-	Ui.text({ Text = if won then "YOU WIN!" else `{string.upper(owl.name)} WINS`, TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
+	local head = Ui.text({ Text = if won then "YOU WIN!" else `{string.upper(owl.name)} WINS`, TextSize = 46, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 52), TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, Parent = face })
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(30, 104), Size = UDim2.new(1, -60, 0, 64), BackgroundTransparency = 1, Parent = face })
 	local function score(x: number, label: string, v: number, c: Color3)
 		Ui.text({ Text = label, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.new(x, 0, 0, 0), Size = UDim2.new(0.5, 0, 0, 20), TextColor3 = Color3.fromHex("#cfe0f0"), Parent = row })
@@ -424,6 +423,7 @@ local function showCard(e: any)
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 42), Parent = face }, "OK", "green", closeCard)
 	card = shadow
 	Motion.pop(shadow)
+	;(require(script.Parent.WinScreen) :: any).reveal(face, { head = { head } })
 	-- (A win's card stays until OK: its XP can level you up, and the Level Up card opens over it;
 	-- play-test 2026-12-24. A loss's goes by itself.)
 	if not won then

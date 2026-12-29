@@ -54,7 +54,7 @@ function SkySafe.dials(ctx: any, remote: RemoteEvent?, done: (() -> ())?, preset
 			Ui.stroke(3, Puzzle.INK),
 			Ui.gradient("#e8c65a", "#9c7a17"),
 		})
-		local digit = Ui.text({ Text = "0", TextSize = 46, TextColor3 = Color3.fromHex("#fff6dc"), Size = UDim2.fromScale(1, 1), Parent = wheel })
+		local digit = Ui.text({ Text = "0", TextSize = 46, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = wheel })
 		Ui.new("UIStroke", { Thickness = 3, Color = Color3.fromHex("#3a2a10"), Parent = digit })
 		table.insert(shown, digit)
 		Puzzle.holdButton(face, "▼", x + 18, 228, DW - 36, 36, function()

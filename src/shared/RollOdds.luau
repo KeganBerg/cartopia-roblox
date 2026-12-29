@@ -284,6 +284,10 @@ RollOdds.COLLECT_MAX = 1.5
 -- The Gold Meter: this many rolls in a row with no Legendary-or-rarer car, and the next one is.
 RollOdds.GOLD_PITY = 2000
 RollOdds.GOLD_TIER = "legendary"
+-- The Jackpot Meter (Kegan's pick, 2026-12-28): this many rolls in a row with no Divine or Ethereal
+-- car, and the next one is, each as likely against the others as ever. The machine shows the count.
+RollOdds.JACKPOT_PITY = 5000
+RollOdds.JACKPOT_TIER = "divine"
 -- A race won gives a Lucky Potion, this many a day.
 RollOdds.RACE_POTIONS = 3
 
@@ -587,6 +591,43 @@ function RollOdds.short(n: number): string
 		end
 	end
 	return RollOdds.commas(n)
+end
+
+-- The exact chances of the roll a full meter gives (RollOdds.roll with atLeast): a car of that tier
+-- or rarer for sure, in the same proportions as a normal roll. Same shape as chancesAll.
+function RollOdds.chancesFull(luck: number, atLeast: string): { [string]: { [string]: { tier: number, car: number } } }
+	local out: { [string]: { [string]: { tier: number, car: number } } } = { cars = {}, skins = {}, auras = {} }
+	for _, kind in RollOdds.KINDS do
+		for _, t in tiersOf(kind) do
+			out[kind][t.id] = { tier = 0, car = 0 }
+		end
+	end
+	local c = RollOdds.chances(luck, "cars")
+	local total, last = 0, 0
+	for i, t in RollOdds.TIERS do
+		total += c[t.id].tier
+		if t.id == atLeast then
+			last = i
+			break
+		end
+	end
+	for i = 1, last do
+		local id = RollOdds.TIERS[i].id
+		out.cars[id] = { tier = c[id].tier / total, car = c[id].car / total }
+	end
+	return out
+end
+
+-- Which full meter the next roll of the machine uses, if any: the tier it gives (or rarer).
+function RollOdds.fullMeter(jackpot: number, gold: number, dry: number): string?
+	if jackpot >= RollOdds.JACKPOT_PITY then
+		return RollOdds.JACKPOT_TIER
+	elseif gold >= RollOdds.GOLD_PITY then
+		return RollOdds.GOLD_TIER
+	elseif dry >= RollOdds.PITY then
+		return RollOdds.PITY_TIER
+	end
+	return nil
 end
 
 -- One roll at this luck. rand() returns [0, 1). Returns the car and its tier.

@@ -341,11 +341,13 @@ local function sign(parent: Instance, size: Vector3, cf: CFrame, text: string, b
 	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0.14, 0)
-	pad.PaddingBottom = UDim.new(0.1, 0)
+	pad.PaddingTop = UDim.new(0.12, 0)
+	pad.PaddingBottom = UDim.new(0.12, 0)
 	pad.PaddingLeft = UDim.new(0.05, 0)
 	pad.PaddingRight = UDim.new(0.05, 0)
 	pad.Parent = label
+	local SignText = require(script.Parent.Parent:WaitForChild("SignText")) :: any
+	SignText.mark(label, "LuckiestGuy")
 	label.Parent = gui
 	gui.Parent = board
 end

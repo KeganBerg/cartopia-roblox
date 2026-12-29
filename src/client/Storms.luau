@@ -1061,6 +1061,10 @@ local function light()
 	air.Color = air.Color:Lerp(Color3.fromHex("#8a949c"), 0.7 * u)
 	air.Decay = air.Decay:Lerp(Color3.fromHex("#6a757d"), 0.7 * u)
 	air.Glare *= 1 - 0.9 * u
+	local rays = Lighting:FindFirstChild("Rays") :: SunRaysEffect?
+	if rays then
+		rays.Intensity *= 1 - u
+	end
 end
 
 -- ---- The Storm Center ---------------------------------------------------------------------------
@@ -1091,6 +1095,7 @@ local function label(parent: Instance, y0: number, h: number, size: number): Tex
 	pad.PaddingTop = UDim.new(0.04, 0)
 	pad.PaddingBottom = UDim.new(0.04, 0)
 	pad.Parent = l
+	SignText.mark(l)
 	l.Parent = parent
 	return l
 end
@@ -1149,6 +1154,7 @@ local function dressBoard(model: Model)
 				st.Thickness = SignText.outline(tall * 0.8, 4)
 				st.Color = Color3.fromHex("#0d1b2a")
 				st.Parent = l
+				SignText.mark(l)
 				l.Parent = f
 				return l
 			end

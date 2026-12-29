@@ -25,6 +25,8 @@ local InView = require(script.Parent.InView)
 local AnimalMeshes = {}
 
 local MATERIALS: { [string]: Enum.Material } = { Metal = Enum.Material.Metal, Neon = Enum.Material.Neon, Glass = Enum.Material.Glass }
+-- What the land's own things are made of (shared/Nature).
+local NATURE: { [string]: Enum.Material } = { Slate = Enum.Material.Slate, Snow = Enum.Material.Snow, Grass = Enum.Material.Grass, Fabric = Enum.Material.Fabric }
 local HIDDEN = CFrame.new(0, -10000, 0)
 
 export type State = {
@@ -54,8 +56,9 @@ local function sub(mesh: string): Sub?
 		Builder.sharpenPart(hit.template) -- (kept since before its full-detail mesh came)
 		return hit
 	end
-	-- (The Velora Motor Museum's cars and things, shared/MotorHalls, come the same way under their own name.)
-	local id = if string.sub(mesh, 1, 6) == "motor:" then mesh else `animals:{mesh}`
+	-- (The Velora Motor Museum's cars and things, shared/MotorHalls, come the same way under their own
+	-- name, and so do the land's rocks, shrubs and grass, shared/Nature.)
+	local id = if string.sub(mesh, 1, 6) == "motor:" or string.sub(mesh, 1, 7) == "nature:" then mesh else `animals:{mesh}`
 	if not Builder.has(id) or not Builder.complete(id) then
 		return nil
 	end
@@ -75,6 +78,11 @@ local function sizeOf(p: any, turn: CFrame): Vector3
 		return math.abs(v.X) * p.w + math.abs(v.Y) * p.h + math.abs(v.Z) * p.d
 	end
 	return Vector3.new(along(turn.RightVector), along(turn.UpVector), along(turn.LookVector))
+end
+
+-- A size in a piece's own box, along the axes of its part turned in it.
+function AnimalMeshes.along(turn: CFrame, size: Vector3): Vector3
+	return sizeOf({ w = size.X, h = size.Y, d = size.Z }, turn)
 end
 
 -- How a piece's part is turned in the piece's own box.
@@ -102,7 +110,7 @@ function AnimalMeshes.part(p: any, came: ((BasePart, CFrame) -> ())?): (BasePart
 	end
 	part.Name = p.n
 	part.Color = Color3.fromHex(p.c)
-	part.Material = if p.m then MATERIALS[p.m] or Enum.Material.SmoothPlastic else Enum.Material.SmoothPlastic
+	part.Material = if p.m then MATERIALS[p.m] or (string.sub(p.mesh, 1, 7) == "nature:" and NATURE[p.m]) or Enum.Material.SmoothPlastic else Enum.Material.SmoothPlastic
 	part.Reflectance = p.refl or 0
 	part.Anchored = true
 	part.CanCollide = false
@@ -112,8 +120,12 @@ function AnimalMeshes.part(p: any, came: ((BasePart, CFrame) -> ())?): (BasePart
 	return part, if s then s.turn else CFrame.identity
 end
 
--- Gives the pieces made before their meshes came their meshes, once they're in.
-local function arrive()
+-- Gives the pieces made before their meshes came their meshes, once they're in: as many as fit in
+-- ARRIVE seconds (hundreds can come due at once as the game loads, and in one go they ran past
+-- Roblox's time limit on a busy PC). False with more still to do.
+local ARRIVE = 0.004
+local function arrive(): boolean
+	local from = os.clock()
 	local notYet: { [string]: boolean } = {} -- (meshes found missing this time round: asked for once, not per piece)
 	for i = #waiting, 1, -1 do
 		local w = waiting[i]
@@ -128,6 +140,8 @@ local function arrive()
 		local s = sub(w.p.mesh)
 		if not s then
 			notYet[w.p.mesh] = true
+		elseif os.clock() - from > ARRIVE then
+			return false
 		else
 			table.remove(waiting, i)
 			pcall(function()
@@ -141,6 +155,7 @@ local function arrive()
 			end)
 		end
 	end
+	return true
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -504,9 +519,9 @@ local since, check = 0, 0
 RunService.RenderStepped:Connect(function(dt)
 	check += dt
 	if check > 0.5 then
-		check = 0
-		if #waiting > 0 then
-			arrive()
+		-- (More to do: on with it next frame, not in half a second.)
+		if #waiting == 0 or arrive() then
+			check = 0
 		end
 	end
 	since += dt

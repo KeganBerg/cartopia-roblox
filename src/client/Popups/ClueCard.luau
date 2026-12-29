@@ -61,6 +61,7 @@ local function textHeight(text: string, size: number, width: number): number
 	end
 	return lines * math.ceil(size * 1.22)
 end
+Card.textHeight = textHeight
 
 -- How tall a card `w` wide is for a spot.
 function Card.height(h: Info, w: number): number
@@ -87,7 +88,7 @@ function Card.draw(h: Info, w: number, props: { [string]: any }, offer: Offer, o
 		Ui.round(),
 		Ui.stroke(2.5, Color3.fromHex("#b39ddb")),
 	})
-	Ui.text({ Name = "Icon", Text = h.icon, TextSize = 25, Size = UDim2.fromScale(1, 1), ZIndex = z + 2, Parent = pic })
+	Ui.glyph(pic, h.icon, 25, z + 2)
 	local left = PAD * 2 + DISC
 	local room = w - left - PAD - 44
 	Ui.text({ Name = "Title", Text = h.name, TextSize = Ui.fitSize(h.name, TITLE, room, 14), TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(left, PAD), Size = UDim2.fromOffset(room, 28), ZIndex = z + 1, Parent = card })

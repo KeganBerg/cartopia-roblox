@@ -1,7 +1,8 @@
 --!strict
 -- Police chases in Velora City and Downtown Highvale (Kegan's pick and approved prizes,
--- 2026-12-23). Break the law where a police car can see it and you're wanted: one star at first,
--- one more for every crime the police see after that, and one more for every STAR_EVERY seconds
+-- 2026-12-23). Break the law where a police car can see it and you're wanted (as in GTA the police
+-- let small stuff go: Chase.crime, Kegan 2026-12-28: "it's too easy to tip them off"): one star at
+-- first, one more for every crime the police see after that, and one more for every STAR_EVERY seconds
 -- the chase goes on, up to five. Each star sends another police car (and from three stars on,
 -- roadblocks, spike strips and a helicopter). Out of every police car's sight they only know
 -- where they last saw you and search round there: stay out of sight for loseTime seconds, or hide
@@ -31,9 +32,15 @@ Chase.MAX = 5
 Chase.STAR_EVERY = 45 -- seconds of chase for each star past the crimes'
 Chase.CRIME_GAP = 3 -- seconds: crimes closer together than this count once
 Chase.SEE = 300 -- studs: how far a police car sees a crime (in its line of sight)
-Chase.SPEEDING = 95 -- studs a second: flying past a police car this fast is a crime
-Chase.SPEED_NEAR = 70 -- studs: how near a police car you must pass to be caught speeding
-Chase.RED_SPEED = 25 -- studs a second: through a red light faster than this is a crime
+-- What it takes to be wanted in the first place. Knocks, scrapes, speeding and red lights are
+-- nothing to them. Each thing that isn't adds to how fed up they are (0 to 1, Chase.crime), and
+-- that wears off: at 1 you're wanted.
+Chase.CALM = 0.02 -- a second: how fast it wears off
+Chase.RAM = 50 -- studs a second: a city car hit slower than this is a knock...
+Chase.RAM_HARD = 80 -- ...and at this, a wreck
+Chase.RUN_OVER = 30 -- someone on foot hit slower than this was only bumped into
+Chase.COP_BUMP = 20 -- a police car hit slower than this is let go...
+Chase.COP_RAM = 45 -- ...and this hard, they're after you there and then
 Chase.LOSE_TIME = 20 -- seconds out of every police car's sight to lose them at one star...
 Chase.LOSE_MORE = 5 -- ...and this much longer for each star more (they search harder)
 Chase.SEARCH_SEE = 170 -- studs: how far ahead a police car searching for you sees...
@@ -83,7 +90,7 @@ end
 -- Seconds an officer has to hold you: in your car, or (quicker) on foot.
 function Chase.holdTime(stars: number, foot: boolean): number
 	local more = math.clamp(stars, 1, Chase.MAX) - 1
-	return if foot then 4 - 0.3 * more else 6 - 0.4 * more
+	return if foot then 4 - 0.25 * more else 6 - 0.4 * more
 end
 
 -- The bust bar (0 to 1) after dt more seconds, `held` or free of them.
@@ -94,7 +101,28 @@ function Chase.bust(fill: number, held: boolean, stars: number, foot: boolean, d
 	return math.max(0, fill - dt / Chase.BREAK_TIME)
 end
 
--- Whether a police car heading (fx, fz) that's searching for you could spot you (dx, dz) away: far
+-- The player's own part of a bump `closing` studs a second hard: how fast they (going vx, vz) were
+-- driving at what's (dx, dz) away. Someone driving into them is never their crime.
+function Chase.own(vx: number, vz: number, dx: number, dz: number, closing: number): number
+	local dist = math.sqrt(dx * dx + dz * dz)
+	return if dist > 0.1 then math.clamp((vx * dx + vz * dz) / dist, 0, math.max(0, closing)) else 0
+end
+
+-- How much a crime adds to how fed up the police who see it are (1: wanted at once, 0: let go).
+-- "ram" a city car, "walker" someone on foot, "cop" a police car, hit at `speed` studs a second.
+function Chase.crime(kind: string, speed: number): number
+	if kind == "cop" then
+		return if speed >= Chase.COP_RAM then 1 elseif speed >= Chase.COP_BUMP then 0.5 else 0
+	elseif kind == "walker" then
+		return if speed >= Chase.RUN_OVER then 0.6 else 0
+	elseif kind == "ram" then
+		return if speed >= Chase.RAM_HARD then 0.55 elseif speed >= Chase.RAM then 0.4 else 0
+	end
+	return 0
+end
+
+-- Whether a police car heading (fx, fz) that's searching for you (or only passing by, not after
+-- anyone) could spot you, or what you did, (dx, dz) away: far
 -- ahead of it, but only close by to its sides and behind.
 function Chase.spots(dx: number, dz: number, fx: number, fz: number): boolean
 	local dist = math.sqrt(dx * dx + dz * dz)
@@ -415,7 +443,7 @@ function Chase.route(d: any, x0: number, z0: number, x1: number, z1: number): { 
 	-- (The first crossing is where it starts from: skipped when it's already there, or already on
 	-- the street from it to the next one, past it. From a street across that one, it's kept: the
 	-- way turns there.)
-	if #out > 2 then
+	if #out > 1 then
 		local f, s = out[1], out[2]
 		local ax, az = s[1] - f[1], s[2] - f[2]
 		local bx, bz = x0 - f[1], z0 - f[2]

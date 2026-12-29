@@ -80,13 +80,13 @@ end
 
 -- The web's TIPS, in order: the first unseen one whose moment has come shows. The Roblox world's
 -- own two come first, for new towns only (level 4 or under): driving out of the town view, and
--- Warp to the Hub and the Raceway (Velora City joins Warp once it's found by road).
+-- the map to the Hub and the Raceway (Velora City joins it once it's found by road).
 Tips.TIPS = {
 	{ id = "drive", icon = "🚗", text = "Hop in your car and drive round the world!", target = "drive", when = function(s) return (s.level or 1) <= 4 and not TownCamera.isWalking() end, go = function() TownCamera.setWalking(true) end, done = function() return TownCamera.isWalking() end },
-	{ id = "warp", icon = "🌀", text = "Warp takes you to the Hub and the Raceway.", target = "warp", when = function(s) return (s.level or 1) <= 4 and stat(s, "races") >= 1 end, go = function() Warp.open() end, done = function() return Warp.used == true end },
+	{ id = "warp", icon = "🗺️", text = "Open the map to jump to the Hub and the Raceway.", target = "map", when = function(s) return (s.level or 1) <= 4 and stat(s, "races") >= 1 end, go = function() Warp.map() end, done = function() return Warp.used == true end },
 	-- Run your own business (client/Business): the first time they're in Velora City.
 	-- (Gone once they have one.)
-	{ id = "business", icon = "🌭", text = "Run your own business! Look for FOR LEASE signs round the city.", target = "warp", when = function()
+	{ id = "business", icon = "🌭", text = "Run your own business! Look for FOR LEASE signs round the city.", target = "map", when = function()
 		local c = Players.LocalPlayer.Character
 		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if not root then
@@ -100,7 +100,7 @@ Tips.TIPS = {
 	end, go = function(ctx) ctx.open("business") end, done = function() return ownsBiz() end },
 	-- Sparkplug Customs (shared/Sparkplug, client/Workshop): from the level its cheapest body
 	-- unlocks; Show me warps there. (Gone once they've built a car.)
-	{ id = "workshop", icon = "🔧", text = "Build your own car at Sparkplug Customs!", target = "warp", when = function(s)
+	{ id = "workshop", icon = "🔧", text = "Build your own car at Sparkplug Customs!", target = "map", when = function(s)
 		return (s.level or 1) >= 5 and not builtCar(s)
 	end, go = function()
 		Warp.go("place:sparkplug", "Sparkplug Customs")
@@ -239,8 +239,26 @@ local function drawCard(root: GuiObject, t: Tip): Frame
 	return shadow
 end
 
--- The button the tip points at, shown on screen.
+-- The button the tip points at, shown on screen. The one found stays the one while it's still there
+-- and showing; the whole screen is only looked through a few times a second, never every frame.
+local SCAN = 0.2
+local lookFor: (name: string) -> GuiObject?
+local lastName, lastFound, lookedAt = "", nil :: GuiObject?, -math.huge
 local function targetOf(name: string): GuiObject?
+	local now = os.clock()
+	if name ~= lastName or now - lookedAt >= SCAN then
+		lastName, lookedAt = name, now
+		lastFound = lookFor(name)
+	end
+	-- (Guarded, as the preview tools throw on touching a destroyed piece.)
+	local found = lastFound
+	local ok, up = pcall(function()
+		return found ~= nil and found.Parent ~= nil
+	end)
+	return if ok and up then found else nil
+end
+
+lookFor = function(name: string): GuiObject?
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	if not pg or not ctxRef then
 		return nil

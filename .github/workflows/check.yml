@@ -1,13 +1,15 @@
 # Checks a pull request before it's merged, with the same checks the publish runs after the merge
 # (publish.yml), so a mistake can't block every publish once it reaches main: luau-analyze on the
 # files it covers, unknown globals and syntax errors in every hand-written script
-# (tools/check/globals.mjs), labels left reading "Label" (tools/check/labels.mjs), city pieces that
+# (tools/check/globals.mjs), labels left reading "Label" (tools/check/labels.mjs), cream or beige in a
+# menu (tools/check/cream.mjs), city pieces that
 # float or stick through each other (tools/check/cityfit.mjs), sign words off the middle
 # (tools/check/signtext.mjs), furniture in shops and tower floors turned away from the people
 # using it or signs hidden behind things (tools/check/facing.mjs), menu and pop-up text touching
 # or crossing its card's edge or sitting off the middle of its button (tools/check/textfit.mjs),
 # card contents off the middle of their card or rows unevenly spaced (tools/check/alignfit.mjs),
 # props left as one plain placeholder box or places that lost detail (tools/check/assetdetail.mjs),
+# anything blocking or breaking a road between places (tools/check/roadblocks.mjs),
 # and the tests, with a coverage check that every game module a test can run has one
 # (tools/check/coverage.mjs).
 name: Check
@@ -37,6 +39,8 @@ jobs:
           luau-analyze src/shared/RaceFloors.luau src/server/Towns.luau
           node tools/check/globals.mjs
           node tools/check/labels.mjs
+          node tools/check/stillwheels.mjs
+          node tools/check/cream.mjs
           node tools/check/cityfit.mjs
           node tools/check/signtext.mjs
           node tools/check/giverclear.mjs
@@ -67,6 +71,14 @@ jobs:
           node tools/check/alignfit.mjs --baseline tools/check/alignfit-baseline.json build/shot-tf-*-gui.json
           # The Treasure Hunt and Welcome back previews (no cut-off card edges, no row past its menu).
           node tools/check/alignfit.mjs --edges build/huntcards-*-gui.json build/welcomeback-*-gui.json build/levelup-*-gui.json build/workshophud*-gui.json build/social-*-gui.json
+          # Every picture there is: no square corner sticking out of a round card (a crate opening's
+          # moving frames and the taxi's drawn parcels aside).
+          node tools/check/alignfit.mjs --corners $(ls build/*-gui.json | grep -v ' ' | grep -v -e packopen- -e taxihud- -e build/shot-)
+
+      # Every connecting road driven in the emulator: nothing standing in a lane, no ledge, no hole
+      # (tools/check/roadblocks.mjs; about two minutes).
+      - name: Roads clear (every road between towns, cities and places)
+        run: node tools/check/roadblocks.mjs
 
       # The Daily Treasure Hunt's chests, map stand and Captain Ivy held to the game's detail.
       - name: Treasure hunt models
@@ -76,6 +88,14 @@ jobs:
       # the same margin all round, at phone to ultrawide sizes (Kegan: "Alignment is key").
       - name: Loading screen alignment
         run: lune run tools/emulate/loadingmeasure.luau build/place.rbxl
+
+      # The car lets go of the camera when another screen takes it, and the Daily Spin never opens
+      # itself over a drive, race or chase (Kegan: "Why so zoomed out?").
+      - name: Race cars' wheels turn
+        run: lune run tools/emulate/racewheels.luau build/place.rbxl
+
+      - name: Daily Spin camera and timing
+        run: lune run tools/emulate/spincamera.luau build/place.rbxl
 
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs

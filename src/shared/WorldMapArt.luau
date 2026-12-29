@@ -5,4 +5,4 @@
 -- tiles: the same map in cols x rows pieces (tileW x tileH, each with a bleed-pixel rim to cut off),
 -- for the big map zoomed in; 0 until uploaded (the one picture stands in).
 -- regions: the lands past the edges, a picture each (shared/MapRegions, tools/worldmap/regions.mjs).
-return { id = 95177225854249, width = 1024, height = 819, tiles = { 71254471846089, 95936572309480, 94672021244868, 114229554242948 }, cols = 2, rows = 2, tileW = 1024, tileH = 820, bleed = 2, regions = { desert = 108120661630496, snow = 92589338999554, island = 85023582643320 } }
+return { id = 117552150861117, width = 1024, height = 819, tiles = { 120998340320477, 95651641420883, 136443519863253, 92576977390846 }, cols = 2, rows = 2, tileW = 1024, tileH = 820, bleed = 2, regions = { desert = 136422403303870, snow = 137355423300466, island = 92465307720497 } }

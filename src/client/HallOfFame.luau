@@ -11,6 +11,7 @@
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SignText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignText")) :: any
 local RunService = game:GetService("RunService")
 
 local Thumb = require(script.Parent:WaitForChild("Thumb"))
@@ -76,6 +77,7 @@ local function label(parent: Instance, props: { [string]: any }): TextLabel
 	for k, v in props do
 		(t :: any)[k] = v
 	end
+	SignText.mark(t, "LuckiestGuy")
 	t.Parent = parent
 	return t
 end
@@ -276,8 +278,8 @@ function HallOfFame.attach(top: number): Model
 				spot.pic.Image = ""
 				-- No face yet: the words take the whole card rather than sit by an empty circle.
 				spot.pic.Visible = false
-				spot.title.Position = UDim2.fromScale(0.05, 0.08)
-				spot.line.Position = UDim2.fromScale(0.05, 0.56)
+				SignText.move(spot.title, UDim2.fromScale(0.05, 0.08))
+				SignText.move(spot.line, UDim2.fromScale(0.05, 0.56))
 				spot.title.Size = UDim2.fromScale(0.9, 0.46)
 				spot.line.Size = UDim2.fromScale(0.9, 0.34)
 				spot.title.TextXAlignment = Enum.TextXAlignment.Center
@@ -289,8 +291,8 @@ function HallOfFame.attach(top: number): Model
 			spot.line.Text = `{t.name}   {commas(math.floor(tonumber(t.points) or 0))} pts`
 			spot.pic.Image = `rbxthumb://type=AvatarHeadShot&id={t.id}&w=150&h=150`
 			spot.pic.Visible = true
-			spot.title.Position = UDim2.fromScale(0.32, 0.08)
-			spot.line.Position = UDim2.fromScale(0.32, 0.56)
+			SignText.move(spot.title, UDim2.fromScale(0.32, 0.08))
+			SignText.move(spot.line, UDim2.fromScale(0.32, 0.56))
 			spot.title.Size = UDim2.fromScale(0.66, 0.46)
 			spot.line.Size = UDim2.fromScale(0.66, 0.34)
 			spot.title.TextXAlignment = Enum.TextXAlignment.Left

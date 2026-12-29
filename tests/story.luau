@@ -323,6 +323,31 @@ return function(test)
 		assert(out[2] and out[2][1].op == "cancel" and out[2][1].why == "false", "false start")
 	end)
 
+	test("story: a checkpoint missed on a wide corner is made up by the next one, but no more than one", function()
+		-- (A straight course, 200 studs between checkpoints; round the ones in skip.)
+		local cps = {}
+		for i = 1, 8 do
+			cps[i] = { i * 200, 0, 0, 1, 0 }
+		end
+		local r = { id = "line", time = 100, box = { x = 0, y = 0, z = 0, dx = 1, dz = 0 }, cps = cps }
+		local function run(skip)
+			local srv = Races.new({ line = r })
+			srv:race(1, r.id, 0, true, { id = 1, x = 0, z = 0, speed = 0, driving = true })
+			local last = 0
+			for i = 1, 6 do
+				local away = if table.find(skip, i) then 120 else 0
+				local out = srv:step({ [1] = { id = 1, x = i * 200, z = away, speed = 60, driving = true } }, SR.COUNT + i)
+				for _, ev in out[1] or {} do
+					last = if ev.op == "cp" then ev.i else last
+				end
+			end
+			return last
+		end
+		assert(run({}) == 6, "every checkpoint counts")
+		assert(run({ 3 }) == 6, `one missed: made up by the next ({run({ 3 })})`)
+		assert(run({ 3, 4 }) == 2, `two missed: go back for them ({run({ 3, 4 })})`)
+	end)
+
 	test("story: the chapters played through on the server's rules, each prize paid once", function()
 		local paid = {}
 		local sq = Server.new(memoryStore(), function(_, quest)

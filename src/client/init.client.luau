@@ -301,6 +301,8 @@ require(script.HeatHaze).start()
 step("HeatHaze")
 require(script.DustFx).start()
 step("DustFx")
+require(script.SnowTracks).start()
+step("SnowTracks")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 step("OtherCars")
@@ -365,6 +367,9 @@ step("EventDrift")
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 step("TownWeather")
+-- Road paint up close lies flush with the road (shared/FlatPaint).
+require(script.FlatPaint).start()
+step("FlatPaint")
 -- Light fog drifting low over the land, thickest at sunrise and sunset (client/GroundFog).
 require(script.GroundFog).start()
 step("GroundFog")
@@ -392,12 +397,15 @@ local LATE = {
 	"CampusLife", -- the kids and runners at the town's schools
 	"FairCrowd", -- the town's funfair's visitors
 	"SpeedwayLife", -- the town's Speedway's racers and fans
+	"LandmarkLife", -- the Space Center's launches, the Aquarium's dolphins, the other landmarks moving
 	"LakeLife", -- the fisherman and what lives on the countryside lake
 	"Horizon", -- the far land, the skylines and what flies over them
 	"WorldLife", -- the traffic and verges on the roads between plots
+	"WildAir", -- a little blown snow, petals, pollen or leaves in the open country's air
 	"MeadowProps", -- benches, fences, snowmen, sleds and rocks on the open meadow
 	"AwayLife", -- other players' towns' cars, driving round their roads
 	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night
+	"CarLamps", -- head and tail lamps lit on every car that's driving at night
 	"HubTrees", -- the Hub square's and Motor Row's trees
 	"HubCrowds", -- the fans at the stunt park and Car Soccer, and the trees behind them
 	"Fireworks", -- New Year's Eve over the Hub
@@ -407,6 +415,7 @@ local LATE = {
 	"InsidePeople", -- the people in them and on the towers' floors
 	"CityLife", -- the people on the cities' sidewalks, their traffic lights
 	"Farmland", -- the farmsteads past the mountains, drawn by distance
+	"PlantSway", -- the grass and shrubs leaning off whoever comes through, and in the breeze
 	"SnowLife", -- Snowcrest Peaks' people, chimney smoke, pool steam and soft wind
 	"SnowLifts", -- its chairlift, gondola and telescopes
 	"SnowSkiers", -- its skiers and snowboarders, up the lifts and down the runs

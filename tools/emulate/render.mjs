@@ -3,12 +3,13 @@
 // part), plus the screens (ScreenGui) laid over it as HTML when given.
 //
 //   node tools/emulate/render.mjs <web repo> <scene.json> <out.png> [gui.json]
+//   FRAMES=0-59 node tools/emulate/render.mjs <web repo> <film.json> <out>   (a scene with `frames`)
 //
 // SIZE=390x844 draws at another screen size (1280x800 by default).
 //
 // Uses the web repo's three.js and Playwright. CHROMIUM=<path> picks the browser.
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
@@ -29,7 +30,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   for (const f of ['three.module.js', 'three.core.js']) copyFileSync(join(threeDir, f), join(dir, f))
   const meshes = JSON.parse(readFileSync(join(ROOT, 'build/meshes.json'), 'utf8'))
   const used = {}
-  for (const p of scene.parts) if (p.mesh && meshes[p.mesh]) used[p.mesh] = meshes[p.mesh]
+  for (const p of [...scene.parts, ...(scene.actors ?? []).flat()]) if (p.mesh && meshes[p.mesh]) used[p.mesh] = meshes[p.mesh]
   // Meshes the screens' 3D pictures (ViewportFrames) show.
   const visit = (n) => {
     if (!n || typeof n !== 'object') return
@@ -37,6 +38,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const v of Object.values(n)) if (v && typeof v === 'object') visit(v)
   }
   visit(gui)
+  visit(scene.frames)
   // The ground textures parts carry (images build.mjs's export painted).
   const textures = { ...(scene.textures ?? {}) } // (pictures a script passes in: data: URLs, by name)
   const wantTexture = (name) => {
@@ -53,6 +55,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   }
   patterns(scene.parts)
   patterns(gui)
+  patterns(scene.frames)
   // The townspeople's faces and tee prints, by their stand-in ids (tools/emulate/faces.luau).
   const decals = { ...(scene.decals ?? {}) }
   try {
@@ -143,6 +146,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const v of Object.values(n)) if (v && typeof v === 'object') findIcons(v)
   }
   findIcons(gui)
+  findIcons(scene.frames)
   // The sky's faces (tools/sky/build.mjs) for the step the scene asks for.
   const sky = {}
   if (scene.sky) {
@@ -181,7 +185,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   await new Promise((res) => server.listen(0, '127.0.0.1', res))
   const { chromium } = req('playwright')
   const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-  const page = await browser.newPage({ viewport: { width, height } })
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +(process.env.DPR ?? 1) })
   page.on('pageerror', (e) => console.error(e))
   page.on('console', (m) => m.type() === 'error' && console.error(m.text()))
   await page.goto(`http://127.0.0.1:${server.address().port}/scene.html`, { timeout: 180000 })
@@ -227,7 +231,33 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
     for (const x of bad) console.log(`TEXT EDGE ${JSON.stringify(x.text)} room ${x.room}px text ${x.text_box} in box ${x.box}`)
     if (bad.length) process.exitCode = 1
   }
-  await page.screenshot({ path: out, timeout: 180000 })
+  // CLEAR=1: the screens alone, on nothing (to lay over a film: tools/emulate/cardfilm.mjs).
+  if (process.env.CLEAR) await page.addStyleTag({ content: 'canvas{visibility:hidden!important}html,body{background:transparent!important}' })
+  // FILMS=<folder>: the moving pictures (client/RaceFilm) from its <id>/<frame>.jpg files
+  // (tools/emulate/racefilms.mjs). FILM=<frame> picks which, and FILM=<a>-<b> draws every one from
+  // a to b as <out>/<frame>.jpg.
+  if (process.env.FILMS) {
+    const [a, b] = (process.env.FILM ?? '0').split('-').map(Number)
+    const lists = {}
+    const put = (n) => page.evaluate(async (pics) => {
+      await Promise.all([...document.querySelectorAll('img[data-film]')].map(async (img) => { const u = pics[img.dataset.film]; if (!u) return; img.src = u; await img.decode(); img.style.visibility = 'visible' }))
+    }, Object.fromEntries(readdirSync(process.env.FILMS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => { const list = (lists[d.name] ??= readdirSync(join(process.env.FILMS, d.name)).sort()); return [d.name, 'data:image/jpeg;base64,' + readFileSync(join(process.env.FILMS, d.name, list[n % list.length])).toString('base64')] })))
+    if (b) {
+      mkdirSync(out, { recursive: true })
+      for (let n = a; n < b; n++) { await put(n); await page.screenshot({ path: join(out, String(n).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 92 }) }
+      await browser.close(); server.close()
+      return
+    }
+    await put(a)
+  }
+  // A film: FRAMES=from-to (or a list) of scene.frames, each written as <out>-<n>.jpg.
+  if (scene.frames) {
+    const [a, b] = (process.env.FRAMES ?? `0-${scene.frames.length - 1}`).split('-').map(Number)
+    for (let i = a; i <= Math.min(b, scene.frames.length - 1); i++) {
+      await page.evaluate((n) => window.FRAME(n), i)
+      await page.screenshot({ path: `${out}-${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 92, timeout: 180000 })
+    }
+  } else await page.screenshot({ path: out, timeout: 180000, omitBackground: !!process.env.CLEAR })
   await browser.close()
   server.close()
 }
@@ -538,6 +568,15 @@ for (const p of parts) {
 }
 }
 addParts(scene, S.parts)
+// Things that move from frame to frame (scene.actors: lists of parts about their own middle), stood
+// where the frame says by window.FRAME below.
+const actors = (S.actors || []).map((parts) => {
+  const g = new T.Group()
+  g.matrixAutoUpdate = false
+  addParts(g, parts)
+  scene.add(g)
+  return g
+})
 // A room (the Daily Spin's tyre shop): no sun or sky light, only its ambient and its own lamps.
 if (S.room) {
   scene.background = new T.Color('#' + (S.fog?.color ?? '120c1c'))
@@ -810,7 +849,14 @@ function draw(node, into = ui, ox = 0, oy = 0) {
   if ((bg && (node.bgT ?? 0) < 0.6) || (node.stroke && node.stroke[2] < 0.6) || node.image) el.dataset.box = '1'
   if (node.corner != null) el.style.borderRadius = Math.min(node.corner, pw / 2, ph / 2) + 'px'
   // UIStroke borders sit outside the box, so a shadow ring rather than a CSS border.
-  if (node.stroke && node.stroke[2] < 1) el.style.boxShadow = '0 0 0 ' + node.stroke[0] + 'px ' + rgba(node.stroke[1], node.stroke[2])
+  // (One cut by its own see-through UIGradient is a bordered box of its own, masked by that gradient.)
+  if (node.stroke?.[3] && node.stroke[2] < 1) {
+    const [w, color, t, g] = node.stroke
+    const ring = document.createElement('div')
+    const mask = 'linear-gradient(' + (g.rot + 90) + 'deg,' + g.ts.map(([at, v]) => 'rgba(0,0,0,' + (1 - v) + ') ' + (at * 100).toFixed(3) + '%').join(',') + ')'
+    Object.assign(ring.style, { position: 'absolute', boxSizing: 'border-box', left: -w + 'px', top: -w + 'px', width: pw + 2 * w + 'px', height: ph + 2 * w + 'px', border: w + 'px solid ' + rgba(color, t), borderRadius: (node.corner != null ? Math.min(node.corner, pw / 2, ph / 2) + w : 0) + 'px', maskImage: mask, webkitMaskImage: mask })
+    el.append(ring)
+  } else if (node.stroke && node.stroke[2] < 1) el.style.boxShadow = '0 0 0 ' + node.stroke[0] + 'px ' + rgba(node.stroke[1], node.stroke[2])
   if (node.rot) el.style.transform = 'rotate(' + node.rot + 'deg)'
   if (node.text) {
     const t = document.createElement('span')
@@ -831,6 +877,12 @@ function draw(node, into = ui, ox = 0, oy = 0) {
     el.append(t)
     // TextScaled: sized after the fonts load (below), as Roblox picks it.
     if (node.scaled) t.dataset.scaled = JSON.stringify([Math.min(100, node.textMax ?? 100), node.textMin ?? 1])
+  }
+  if (node.film) {
+    const img = document.createElement('img')
+    img.dataset.film = node.film
+    Object.assign(img.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', visibility: 'hidden' })
+    el.append(img)
   }
   if (node.viewport && node.viewport.cam && node.viewport.parts.length && pw > 4 && ph > 4) {
     const img = document.createElement('img')
@@ -944,6 +996,62 @@ for (const t of document.querySelectorAll('span[data-scaled]')) {
   }
 }
 await new Promise((r) => setTimeout(r, 300))
+// An emoji on its own stands where Roblox draws it: its picture's middle this many pixels above its
+// box's, by its size on the screen (measured in Studio; the same numbers as client/Ui.HIGH). Chrome's
+// own offset differs, so a centred icon looked off in a preview and a wrong one could look right.
+const HIGH = [[12, 0], [13, 0.4], [15, 1], [18, 1.6], [24, 1.8], [32, 3.5]]
+const high = (px) => {
+  for (let k = 1; k < HIGH.length; k++) {
+    const [a, u] = HIGH[k - 1], [b, v] = HIGH[k]
+    if (px <= b) return u + (v - u) * Math.min(1, Math.max(0, (px - a) / (b - a)))
+  }
+  return px * 0.11
+}
+// (The words' font has to be in first: it sets where the line's baseline is.)
+ui.getBoundingClientRect()
+await document.fonts.ready
+// How far some pictures' middles are under their square's, in 36ths of it (as client/BubbleRow.SEAT):
+// a car fills only the bottom half in Roblox's emoji font, whatever Chrome's own looks like.
+const SEAT = { '🚗': 6.5, '🚙': 5, '🚜': 2, '🏁': 0.5, '📸': -2, '🕹️': 1, '🧽': 1, '🛏️': 6, '🚌': 4.5 }
+const inks = {}
+// How far a picture's middle is above its baseline, as a share of its size.
+const ink = (text, font) => {
+  if (inks[text] !== undefined) return inks[text]
+  const c = document.createElement('canvas'); c.width = 400; c.height = 200
+  const g = c.getContext('2d'); g.font = '100px ' + font; g.fillText(text, 20, 140)
+  const d = g.getImageData(0, 0, 400, 200).data
+  let top = -1, end = -1
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 400; x++) if (d[(y * 400 + x) * 4 + 3] > 60) { if (top < 0) top = y; end = y; break }
+  return (inks[text] = top < 0 ? null : (140 - (top + end + 1) / 2) / 100)
+}
+const seatEmoji = () => { for (const t of document.querySelectorAll('span[data-label]')) {
+  if (!/^\\p{Extended_Pictographic}[\\p{Extended_Pictographic}\\u{fe0f}\\u{200d}\\u{1f3fb}-\\u{1f3ff}]*$/u.test(t.textContent) || t.parentElement.style.alignItems !== 'center' || t.offsetParent === null) continue
+  const px = parseFloat(t.style.fontSize), up = ink(t.textContent, t.style.fontFamily)
+  if (up === null) continue
+  const mark = document.createElement('i')
+  Object.assign(mark.style, { display: 'inline-block', width: 0, height: 0 })
+  t.append(mark)
+  const was = t.getBoundingClientRect(), base = mark.getBoundingClientRect().bottom, box = t.parentElement.getBoundingClientRect()
+  mark.remove()
+  const pad = parseFloat(t.style.top) || 0
+  const at = base - up * px - pad, want = box.top + box.height / 2 - high(px) + ((SEAT[t.textContent] ?? 0) * px * 14) / 15 / 36
+  if (was.height) Object.assign(t.style, { position: 'relative', top: pad + want - at + 'px' })
+} }
+seatEmoji()
+// A film (scene.frames: { cam, at: each actor's place, gui }): FRAME(i) draws one moment of it.
+const vps = document.getElementById('ui')
+window.FRAME = (i) => {
+  const f = S.frames[i]
+  cam.position.set(...f.cam.from); cam.lookAt(new T.Vector3(...f.cam.at)); cam.fov = f.cam.fov; cam.updateProjectionMatrix()
+  const places = f.at ?? []
+  places.forEach(([x, y, z, a, b, c, d, e, g, h, k, l], n) => { actors[n].matrix.set(a, b, c, x, d, e, g, y, h, k, l, z, 0, 0, 0, 1); actors[n].matrixWorldNeedsUpdate = true })
+  sun.position.sub(sun.target.position); sun.target.position.set(...f.cam.at); sun.position.add(sun.target.position); sun.target.updateMatrixWorld()
+  renderer.render(scene, cam)
+  vps.textContent = ''
+  const list = [].concat(f.gui.nodes)
+  for (const [n] of list.map((n, i) => [n, i]).sort((a, b) => (a[0].z ?? 1) - (b[0].z ?? 1) || a[1] - b[1])) draw(n)
+  seatEmoji()
+}
 window.DONE = true
 </script></body></html>`
 

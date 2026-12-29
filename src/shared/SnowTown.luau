@@ -254,7 +254,9 @@ end
 local function backWindow(out: { Piece }, shop: Shop, a: number, y: number, face: number, w: number, h: number)
 	local trim = shop.trim
 	box(out, "BackFrame", "Block", a, y, face + 0.04, w + 0.8, h + 0.8, 0.16, trim, "Wood", { lod = "near" })
-	box(out, "BackGlass", "Block", a, y, face + 0.13, w, h, 0.16, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
+	-- (Upstairs the storey is one solid block: client/WindowRooms cuts a room in behind the glass.)
+	local up = y > H1
+	box(out, "BackGlass", "Block", a, y, face + 0.13, w, h, 0.16, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = if up then nil else "#ffcf8a", room = if up then "home" else nil })
 	box(out, "BackCross", "Block", a, y, face + 0.24, 0.25, h, 0.12, trim, "Wood", { lod = "fine" })
 	box(out, "BackCross", "Block", a, y + h * 0.12, face + 0.25, w, 0.25, 0.12, trim, "Wood", { lod = "fine" })
 	box(out, "BackSill", "Block", a, y - h / 2 - 0.5, face + 0.35, w + 1.4, 0.3, 0.8, trim, "Wood", { lod = "near" })
@@ -432,7 +434,7 @@ function Town.upperStoreys(out: { Piece }, shop: Shop)
 		for k = 0, wins - 1 do
 			local wa = -W / 2 + (k + 0.5) * W / wins
 			local wy = y0 + 5.6
-			put("UpperGlass", "Block", wa, wy, -1.7, 3.6, 4.6, 0.2, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
+			put("UpperGlass", "Block", wa, wy, -1.7, 3.6, 4.6, 0.2, "#33505e", "Glass", { lod = "near", t = 0.15, room = "home" })
 			put("WinFrame", "Block", wa, wy, -1.62, 4.4, 5.4, 0.12, trim, "Wood", { lod = "near" })
 			put("WinCross", "Block", wa, wy, -1.82, 0.25, 4.6, 0.12, trim, "Wood", { lod = "fine" })
 			put("WinCross", "Block", wa, wy, -1.82, 3.6, 0.25, 0.12, trim, "Wood", { lod = "fine" })
@@ -450,7 +452,7 @@ function Town.upperStoreys(out: { Piece }, shop: Shop)
 		for _, sx in { -1, 1 } do
 			for k = 0, if bare(shop, sx, "windows") then -1 else 1 do
 				local wb = D * (0.3 + k * 0.4)
-				put("SideGlass", "Block", sx * (W / 2 + 1.42), y0 + 5.6, wb, 0.2, 4.6, 3.6, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
+				put("SideGlass", "Block", sx * (W / 2 + 1.42), y0 + 5.6, wb, 0.2, 4.6, 3.6, "#33505e", "Glass", { lod = "near", t = 0.15, room = "home" })
 				put("SideFrame", "Block", sx * (W / 2 + 1.36), y0 + 5.6, wb, 0.12, 5.4, 4.4, trim, "Wood", { lod = "near" })
 				for _, e in { -1, 1 } do
 					put("Shutter", "Block", sx * (W / 2 + 1.55), y0 + 5.6, wb + e * 3.15, 0.25, 5.2, 1.9, shutter, "WoodPlanks", { lod = "near" })
@@ -1287,7 +1289,7 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					local lu, lv = wx * cy - wz * sy, wx * sy + wz * cy
 					local g = groundOf(gx, gz)
 					local y = g + PAINT_UP - 0.2 - oy
-					box(list, n, "Block", lu, y, lv, w, 0.4, run + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
+					box(list, n, "Block", lu, y, lv, w, 0.4, run + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx, proud = PAINT_UP, low = 0.05 }) -- (low: as RoadPaint.LOW)
 				end
 				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
 				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)

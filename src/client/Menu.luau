@@ -29,6 +29,7 @@ local Prefs = require(script.Parent.Prefs)
 local Lang = require(script.Parent.Lang)
 local Jobs = require(script.Parent.Jobs)
 local Placement = require(script.Parent.Placement)
+local TownCamera = require(script.Parent.TownCamera) :: any
 local FlashWarning = require(script.Parent.Popups.FlashWarning)
 local wheel = require(Game.wheel) :: any
 
@@ -87,7 +88,7 @@ end
 local function card(grid: Instance, order: number, name: string, on: boolean, picH: number, art: (Frame) -> (), onClick: () -> ())
 	-- (The card itself is the colour under the name, and the picture's own top corners are round:
 	-- Roblox doesn't clip to round corners, so square ones stuck out of the card's.)
-	local c = Ui.new("TextButton", { Name = name, Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = if on then Color3.fromHex("#fff3d6") else Ui.WHITE, ClipsDescendants = true, Parent = grid }, {
+	local c = Ui.new("TextButton", { Name = name, Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = if on then Ui.PICK else Ui.WHITE, ClipsDescendants = true, Parent = grid }, {
 		Ui.corner(14),
 		Ui.stroke(3, Ui.LINE, 0.86),
 	})
@@ -157,7 +158,7 @@ end
 local function themeArt(color: string?): (Frame) -> ()
 	return function(pic: Frame)
 		pic.BackgroundColor3 = Color3.fromHex("#bfe3f7")
-		Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#f4f1ea"), Parent = pic })
+		Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#dfe5ec"), Parent = pic })
 		local own = { "#f4f3ee", "#d6463c", "#5aa96a" }
 		local hs = { 0.5, 0.66, 0.56 }
 		for i = 1, 3 do
@@ -930,7 +931,7 @@ local TIPS = {
 	{ "🏁", "Race rivals. Shift in the green zone" },
 	{ "⭐", "Level up to unlock businesses and cars" },
 	{ "🛣️", "Hop in your car and drive round the world" },
-	{ "🌀", "Warp takes you to the Hub and beyond" },
+	{ "🗺️", "MAP takes you to the Hub and beyond" },
 	-- (Karts: client/KartRun, the ◀ ▶ buttons or the keys.)
 	{ "🏎️", if TOUCH then "Karts: ◀ ▶ to steer, the gas is automatic" else "Karts: WASD to steer, Space to drift" },
 }
@@ -990,7 +991,15 @@ end
 local TABS = { { id = "town", label = "🏠 Town" }, { id = "settings", label = "⚙️ Settings" }, { id = "account", label = "👤 Account" }, { id = "help", label = "❓ Help" } }
 
 function Menu.open(ctx: any): Instance
-	local overlay, sheet, body = Ui.panel(ctx.gui, "Menu", { width = W, keepWidth = true, onClose = ctx.close, bodyTop = 0 })
+	local overlay, sheet, body, extras = Ui.panel(ctx.gui, "Menu", { width = W, keepWidth = true, onClose = ctx.close, bodyTop = 0 })
+	-- The free camera over your town (its own HUD key till 2026-12-28).
+	if ctx.freeCam and not TownCamera.isWalking() and not TownCamera.isFree() and (store.useGame.getState().tutorial or 99) >= 99 then
+		Ui.buy({ Name = "FreeCam", Size = UDim2.fromOffset(150, 38), Parent = extras }, "Free camera", "garage", function()
+			ctx.close()
+			Placement.cancel()
+			ctx.freeCam(true)
+		end, 19)
+	end
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local list = column(body, 70)
 	local tab = lastTab

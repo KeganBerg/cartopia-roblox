@@ -162,6 +162,108 @@ return function(test)
 		expectEq(err.reason, "failed", "why")
 	end)
 
+	-- A server whose waits move the clock, so a wait on a lock takes the time it would.
+	local function waiting(store, job, onWait)
+		return Saves.new({ store = store, job = job, now = function() return clock end, wait = function(s)
+			clock += s
+			if onWait then
+				onWait()
+			end
+		end })
+	end
+
+	test("saves: a crashed server's lock is taken over within a minute, not after half an hour", function()
+		local store = fakeStore()
+		local a, b = saves(store, "A"), waiting(store, "B")
+		a:load(1)
+		a:write(1, { coins = 3 })
+		local from = clock
+		expectEq(b:load(1).coins, 3, "B takes over")
+		expectEq(clock - from >= Saves.TAKE_AFTER and clock - from < 60, true, `after {clock - from}s`)
+		expectEq(a:write(1, { coins = 99 }), false, "A, alive after all, can't write")
+		expectEq(a:holds(1), false, "A knows")
+		expectEq(store.data.town_1.save.coins, 3, "B's copy stays")
+	end)
+
+	test("saves: a lock its server is still writing under isn't taken", function()
+		local store = fakeStore()
+		local a, n = saves(store, "A"), 0
+		local b = waiting(store, "B", function()
+			n += 1
+			if n % 10 == 0 then
+				a:write(1, { coins = n })
+			end
+		end)
+		a:load(1)
+		local ok, err = pcall(b.load, b, 1)
+		expectEq(ok, false, "B loads")
+		expectEq(err.reason, "locked", "why")
+		expectEq(a:holds(1), true, "A keeps it")
+	end)
+
+	test("saves: a Studio test never takes the live game's lock", function()
+		local store = fakeStore()
+		local live, studio = saves(store, "A"), waiting(store, Saves.STUDIO_JOB)
+		live:load(1)
+		expectEq(pcall(studio.load, studio, 1), false, "Studio loads")
+		expectEq(live:write(1, { coins = 5 }), true, "the live game still saves")
+	end)
+
+	test("saves: the last write is tried through an outage", function()
+		local store = fakeStore()
+		local a = waiting(store, "A")
+		a:load(1)
+		store.failNext(7)
+		expectEq(a:write(1, { coins = 8 }, true), true, "last write")
+		expectEq(store.data.town_1.save.coins, 8, "saved")
+		expectEq(store.data.town_1.lock, nil, "lock let go")
+		-- But not for ever.
+		a:load(1)
+		store.failNext(1000)
+		local from = clock
+		expectEq(a:write(1, { coins = 9 }, true), false, "a store that never answers")
+		expectEq(clock - from < Saves.RELEASE_FOR + Saves.RELEASE_WAIT_MAX + 1, true, `gave up after {clock - from}s`)
+	end)
+
+	test("saves: back on the same server, the last visit's write lands before the town opens", function()
+		local store = fakeStore()
+		local a, back
+		a = waiting(store, "A", function()
+			if not back then
+				-- They rejoin while the last write waits to be tried again.
+				back = coroutine.create(function()
+					return a:load(1)
+				end)
+				a.wait = function()
+					coroutine.yield()
+				end
+				local _, save = coroutine.resume(back)
+				expectEq(save, nil, "not open yet")
+				a.wait = function() end
+			end
+		end)
+		a:load(1)
+		store.failNext(1)
+		expectEq(a:write(1, { coins = 12 }, true), true, "last write")
+		local _, save = coroutine.resume(back)
+		expectEq(save.coins, 12, "opens with the last visit's town")
+		expectEq(a:holds(1), true, "and holds it")
+	end)
+
+	test("saves: a write made during the last one still lets the lock go", function()
+		local store = fakeStore()
+		local a
+		a = Saves.new({ store = store, job = "A", now = function() return clock end, wait = function()
+			a.wait = function() end
+			expectEq(a:write(1, { coins = 50 }), true, "newer write")
+		end })
+		a:load(1)
+		store.failNext(1)
+		a:write(1, { coins = 10 }, true)
+		expectEq(store.data.town_1.save.coins, 50, "the newer town")
+		expectEq(store.data.town_1.lock, nil, "lock let go")
+	end)
+
 	test("saves: Studio without API access gives up at once", function()
 		local store = fakeStore()
 		store.message = "StudioAccessToApisNotAllowed: You must publish this place to the web to access DataStore. 403"
@@ -178,6 +280,35 @@ return function(test)
 		local store = fakeStore()
 		saves(store, "studio"):load(1) -- an earlier Play that stopped without saving
 		expectEq(saves(store, "studio"):load(1), nil, "next Play loads")
+	end)
+
+	test("saves: what a newer version saved is kept, what this one cleared stays cleared", function()
+		local store = fakeStore()
+		local a = Saves.new({ store = store, job = "A", now = function() return clock end, wait = function() end, knows = {
+			save = { coins = true, recap = true },
+			boosts = { coins = true, home = { tier = true, items = function(id) return id == "sofa" end } },
+		} })
+		store.data.town_1 = {
+			save = { coins = 5, recap = { n = 1 }, submarine = { depth = 9 } },
+			boosts = { coins = 3, luck = 4, home = { tier = "loft", pool = 1, items = { sofa = 2, robot = 1 } } },
+			version = 1,
+		}
+		a:load(1)
+		local town, boosts = { coins = 6 }, { coins = 2, home = { tier = "flat", items = {} } }
+		expectEq(a:write(1, town, false, nil, boosts), true, "write")
+		expectEq(a:write(1, town, false), true, "a write with no boosts")
+		expectEq(a:write(1, town, true, nil, boosts), true, "last write")
+		local r = store.data.town_1
+		expectEq(r.save.coins, 6, "coins")
+		expectEq(r.save.submarine.depth, 9, "a part this version doesn't know")
+		expectEq(r.save.recap, nil, "a part it knows and cleared")
+		expectEq(r.boosts.coins, 2, "boost seconds")
+		expectEq(r.boosts.luck, 4, "a boost it doesn't know")
+		expectEq(r.boosts.home.tier, "flat", "home")
+		expectEq(r.boosts.home.pool, 1, "a part of the home it doesn't know")
+		expectEq(r.boosts.home.items.robot, 1, "furniture it doesn't know")
+		expectEq(r.boosts.home.items.sofa, nil, "furniture that was sold")
+		expectEq(town.submarine, nil, "the open town is left alone")
 	end)
 
 	local now = Js.JsDate.UTC(2026, 9, 17, 12)
@@ -215,6 +346,34 @@ return function(test)
 		towns:open(1, saved)
 		expectEq(#towns:save(1).cars, #saved.cars, "cars after reload")
 		expectEq(towns:save(1).coins, saved.coins, "coins after reload")
+	end)
+
+	test("towns: knows every part of its own saves, and a newer version's part outlives a visit", function()
+		local knows = towns:knows()
+		towns:open(3, nil)
+		for key in towns:save(3) do
+			expectEq(knows[key], true, `knows {key}`)
+		end
+		-- Parts that are often empty.
+		for _, key in { "recap", "restoring2", "callCard", "showcase", "endless", "presets" } do
+			expectEq(knows[key], true, `knows {key}`)
+		end
+		expectEq(knows.submarine, nil, "a part no version has")
+		expectEq(knows.toasts, nil, "a part that isn't saved")
+		local saved = copy(towns:save(3))
+		towns:close(3)
+		saved.submarine = { depth = 9 }
+		saved.recap = { n = 1 }
+		local fake = fakeStore()
+		fake.data.town_3 = { save = saved, version = 1 }
+		local a = Saves.new({ store = fake, job = "A", now = function() return clock end, wait = function() end, knows = { save = knows } })
+		towns:open(3, (a:load(3)))
+		towns:run(3, "closeRecap")
+		a:write(3, towns:save(3), true)
+		expectEq(fake.data.town_3.save.submarine.depth, 9, "kept")
+		expectEq(fake.data.town_3.save.recap, nil, "closed for good")
+		expectEq(fake.data.town_3.save.coins, saved.coins, "coins")
+		towns:close(3)
 	end)
 
 	test("towns: the Flair and Trophy Road pages' actions", function()

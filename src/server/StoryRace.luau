@@ -8,7 +8,8 @@
 -- rival's time and the race is won: its key is marked in the quest state (server/SideQuests mark),
 -- which is the flag the step needs, so the mission finishes. A lost race can be raced again at once.
 --
---   StoryRace  RemoteEvent  client -> server: ("race", id) or ("quit")
+--   StoryRace  RemoteEvent  client -> server: ("race", id), ("quit") or ("pass", i, at): drove
+--                           through checkpoint i at server time `at` (server/RacePasses)
 --                           server -> client: { op = "count", id, goAt } the countdown started
 --                                             { op = "cp", i }            checkpoint i passed
 --                                             { op = "won", id, ms, rival } beat them (ms: your time)
@@ -23,9 +24,15 @@ local env = (getfenv(1) :: any)
 local StoryRace = (if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StoryRace"))
 	else (require :: any)("../shared/StoryRace")) :: any
+local RacePasses = (if env.game then require((script :: any).Parent.RacePasses) else (require :: any)("./RacePasses")) :: any
 
 local Server = {}
 Server.__index = Server
+
+-- How many checkpoints on a racer may be caught up from: a wide corner or a hitch in what the
+-- server sees misses one, and the next one passed counts it too. (A checkpoint is at most 280
+-- studs on, so nothing's won by it: skipping two is off the course.)
+Server.CATCH_UP = 1
 
 -- (fx, fz: the way the car's nose points, flat; vx, vz: the way it's going.)
 export type Car = { id: number, x: number, z: number, speed: number, driving: boolean, fx: number?, fz: number?, vx: number?, vz: number? }
@@ -87,6 +94,15 @@ function Server.racing(self: any, uid: number): boolean
 	return self.races[uid] ~= nil
 end
 
+-- A checkpoint the player's device says it drove through (server/RacePasses).
+function Server.pass(self: any, uid: number, i: any, at: any, now: number)
+	local run = self.races[uid]
+	local r = run and self.byId[run.id]
+	if r and r.kind ~= "drift" then
+		RacePasses.report(run, r.cps, StoryRace.RADIUS, i, at, now)
+	end
+end
+
 -- Where along the look a -> b the car passed nearest point p (0..1), and how near.
 local function pass(ax: number, az: number, bx: number, bz: number, px: number, pz: number): (number, number)
 	local dx, dz = bx - ax, bz - az
@@ -140,7 +156,7 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 			continue
 		end
 		local px, pz = run.x or car.x, run.z or car.z
-		if (car.x - px) ^ 2 + (car.z - pz) ^ 2 > StoryRace.JUMP * StoryRace.JUMP then
+		if RacePasses.warped(run, car.x, car.z, now, StoryRace.JUMP) then
 			self.races[uid] = nil
 			send(uid, { op = "cancel", why = "warp" })
 			continue
@@ -170,11 +186,22 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 		local prevAt = run.lastSeen or run.goAt
 		local finished: number? = nil
 		while run.next <= #r.cps do
-			local cp = r.cps[run.next]
-			local f, d = pass(px, pz, car.x, car.z, cp[1], cp[3])
-			if d > StoryRace.RADIUS then
+			local f, i = 0, nil :: number?
+			for k = run.next, math.min(run.next + Server.CATCH_UP, #r.cps) do
+				local cp = r.cps[k]
+				local along, d = pass(px, pz, car.x, car.z, cp[1], cp[3])
+				-- (Made up only by one driven through the way the course goes: where it comes back down
+				-- the same road, the one across from you isn't the next.)
+				local onward = k == run.next or (car.x - px) * cp[4] + (car.z - pz) * cp[5] > 0
+				if d <= StoryRace.RADIUS and onward then
+					f, i = along, k
+					break
+				end
+			end
+			if not i then
 				break
 			end
+			run.next = i
 			run.lastAt = now
 			if run.next == #r.cps then
 				finished = prevAt + (now - prevAt) * f - run.goAt
@@ -184,7 +211,14 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 			send(uid, { op = "cp", i = run.next })
 			run.next += 1
 		end
+		-- (And the ones the player's own device reported.)
+		while run.next < RacePasses.reached(run, r.cps) do
+			run.lastAt = now
+			send(uid, { op = "cp", i = run.next })
+			run.next += 1
+		end
 		run.x, run.z, run.lastSeen = car.x, car.z, now
+		finished = RacePasses.finish(run, r.cps, car.x, car.z, now, finished)
 		if finished then
 			self.races[uid] = nil
 			local ms = math.floor(finished * 1000 + 0.5)
@@ -197,7 +231,10 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 			continue
 		end
 		-- The rival's across the line first (a moment's grace for the look's gap): lost.
-		if now - run.goAt > r.time + 0.25 then
+		if RacePasses.pending(run, r.cps, now) then
+			continue
+		end
+		if now - run.goAt > r.time + RacePasses.grace(run, now) then
 			self.races[uid] = nil
 			send(uid, { op = "lost", id = run.id, rival = rival })
 			continue
@@ -233,8 +270,12 @@ function Server.start(remotes: Instance, sideQuests: any)
 		return { id = player.UserId, x = p.X, z = p.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude, driving = player:GetAttribute("Driving") == true, fx = look.X, fz = look.Z, vx = v.X, vz = v.Z }
 	end
 
-	event.OnServerEvent:Connect(function(player: Player, op: any, id: any)
+	event.OnServerEvent:Connect(function(player: Player, op: any, id: any, at: any)
 		local uid = player.UserId
+		if op == "pass" then
+			self:pass(uid, id, at, workspace:GetServerTimeNow())
+			return
+		end
 		local t = os.clock()
 		if t - (last[uid] or 0) < 0.5 then
 			return

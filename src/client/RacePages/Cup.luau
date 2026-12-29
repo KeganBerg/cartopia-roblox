@@ -18,6 +18,7 @@ local crates = require(Game.crates) :: any
 local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
 local Ui = require(script.Parent.Parent.Ui)
+local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 local Thumb = require(script.Parent.Parent.Thumb)
 local CarStand = require(script.Parent.Parent.CarStand)
 local Mastery = require(script.Parent.Parent.Mastery)
@@ -132,7 +133,7 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 	local chipList = {
 		{ string.rep("🏆", r.tier) },
 		{ `PI {r.pi}` },
-		{ if got then `✔ ×{wins(s, r.id)}` else `🏁 {api.money(prizeOf(r, s))}`, if got then "got" else nil },
+		{ if got then `✔ ×{wins(s, r.id)}` else api.money(prizeOf(r, s)), if got then "got" else nil },
 	}
 	if car and not fits then
 		table.insert(chipList, { `{cls.icon} only`, "need" })
@@ -245,13 +246,18 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 		Ui.stroke(3, if got then GREEN else color:Lerp(Ui.WHITE, 0.45)),
 	})
 	local _ = inner
-	local box = Ui.new("Frame", { Name = "Crate", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -26), Size = UDim2.fromOffset(110, 80), BackgroundTransparency = 1, Parent = reward })
-	Ui.text({ Text = "📦", TextSize = 64, Size = UDim2.fromScale(1, 1), Parent = box })
-	local state = Ui.new("Frame", { Name = "State", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, -14, 0, -6), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = if got then GREEN else Color3.fromHex("#ffd84a"), Parent = box }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
-	Ui.text({ Text = if got then "✔" else "🎁", TextSize = 19, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = state })
-	Ui.text({ Text = crate.name, TextSize = 28, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 20), Size = UDim2.new(1, -20, 0, 30), Parent = reward })
+	-- As big as its card leaves room for over the name and tag.
+	local _, pageH = api.measure(page)
+	local pic = math.floor(math.clamp(pageH - top - 86, 70, 190))
+	local y0 = -(pic + 62) // 2
+	local box = Ui.new("Frame", { Name = "Crate", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, y0 + pic / 2), Size = UDim2.fromOffset(pic + 20, pic), BackgroundTransparency = 1, Parent = reward })
+	-- (The Depot's own Garage Crate, turning: the exact thing a first win gives.)
+	RewardPic.draw(`crate:{cups.CUP_CRATE}`, "📦", box, pic, UDim2.fromScale(0.5, 0.5), 2)
+	local state = Ui.new("Frame", { Name = "State", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(40, 40), ZIndex = 4, BackgroundColor3 = if got then GREEN else Color3.fromHex("#ffd84a"), Parent = box }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
+	Ui.text({ Text = if got then "✔" else "🎁", TextSize = 19, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = state })
+	Ui.text({ Text = crate.name, TextSize = 28, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, y0 + pic + 2), Size = UDim2.new(1, -20, 0, 30), Parent = reward })
 	local em = "🎁 First win"
-	local tag = Ui.new("Frame", { Name = "When", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 54), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(em, 15)) + 20, 24), BackgroundTransparency = 1, Parent = reward }, {
+	local tag = Ui.new("Frame", { Name = "When", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, y0 + pic + 36), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(em, 15)) + 20, 24), BackgroundTransparency = 1, Parent = reward }, {
 		Ui.corner(7),
 		Ui.stroke(1.5, Ui.LINE),
 	})
@@ -267,7 +273,7 @@ function Cup.extras(ctx: any, which: any, _started: any, again: (string, any) ->
 		-- A first win's free crate (CupPrizePopup) and a whole class's cup won.
 		view = function(card: Frame, res: any, y: number): number
 			local function row(name: string, icon: string, text: string, sub: string?)
-				local f = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(330, 40), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
+				local f = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(330, 40), BackgroundColor3 = Ui.WHITE, Parent = card }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#ffb300")) })
 				Ui.text({ Text = icon, TextSize = 26, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(36, 40), Parent = f })
 				Ui.text({ Text = text, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(46, if sub then 2 else 0), Size = UDim2.new(1, -52, 0, if sub then 22 else 40), Parent = f })
 				if sub then
@@ -293,7 +299,7 @@ function Cup.extras(ctx: any, which: any, _started: any, again: (string, any) ->
 					ctx.open("crates")
 				end })
 			end
-			table.insert(list, { text = if beaten then `↻ Rematch ${Ui.commas(cups.cupPrize(r, false))}` else "↻ Retry", go = again("cup", r.id) })
+			table.insert(list, { text = if beaten then `↻ Rematch 🪙 {Ui.commas(cups.cupPrize(r, false))}` else "↻ Retry", go = again("cup", r.id) })
 			return list
 		end,
 	}

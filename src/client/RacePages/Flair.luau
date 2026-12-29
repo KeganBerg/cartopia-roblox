@@ -64,7 +64,7 @@ function Flair.draw(page: Frame, ctx: any, api: any)
 		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / COLS, -math.ceil(GAP * (COLS - 1) / COLS) - 1, 0, h), CellPadding = UDim2.fromOffset(GAP, GAP), SortOrder = Enum.SortOrder.LayoutOrder, Parent = g })
 		return g
 	end
-	-- A tile (.fl-tile): picked (.sel) has a navy edge on cream; locked is faded.
+	-- A tile (.fl-tile): picked (.sel) has a navy edge on soft blue; locked is faded.
 	local function tile(parent: Instance, i: number, def: any, kind: string, picked: boolean): (TextButton, boolean)
 		local open = flair.flairOpen(def.challenge, save)
 		local b = Ui.new("TextButton", {
@@ -72,7 +72,7 @@ function Flair.draw(page: Frame, ctx: any, api: any)
 			Text = "",
 			AutoButtonColor = false,
 			LayoutOrder = i,
-			BackgroundColor3 = if picked then Color3.fromHex("#fff8e1") else Ui.WHITE,
+			BackgroundColor3 = if picked then Ui.PICK else Ui.WHITE,
 			BackgroundTransparency = if open then 0 else 0.45,
 			Parent = parent,
 		}, { Ui.corner(14), Ui.stroke(2.5, if picked then Ui.LINE else EDGE, if open then 0 else 0.45) })

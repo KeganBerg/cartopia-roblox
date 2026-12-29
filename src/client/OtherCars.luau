@@ -12,6 +12,9 @@
 -- driving the root always faces the car's nose (client/CarDrive), and in a drift the car travels
 -- along the slide, so the angle between the two is the slip.
 --
+-- Close by, the whole car is let go of and its body rides on its springs too (shared/Suspension):
+-- it lies along the hills, rolls in the bends and dips on the brakes, as our own does.
+--
 -- Kept light for phones: only cars near enough to see get their wheels turned (the rest keep them
 -- straight, still on the car), and fewer drifting cars draw smoke and marks on low settings.
 
@@ -21,8 +24,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Models = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models")
 local Wheels = require(Models:WaitForChild("Wheels"))
+local Suspension = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Suspension"))
 local DriftFx = require(script.Parent:WaitForChild("DriftFx")) :: any
 local DustFx = require(script.Parent:WaitForChild("DustFx")) :: any
+local SnowTracks = require(script.Parent:WaitForChild("SnowTracks")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 
 local OtherCars = {}
@@ -33,6 +38,10 @@ local FLIP = CFrame.Angles(0, math.pi, 0) -- car models face +Z, avatars -Z
 -- a gap before they stop so they don't flick at the edge.
 local NEAR, NEAR_LOW = 380, 180
 local FAR_EXTRA = 40
+-- Its body on its springs: this near (with a gap of the same share), and at most this many at once.
+local BODY_NEAR, BODY_NEAR_LOW = 170, 80
+local BODY_MAX, BODY_MAX_LOW = 5, 2
+local MAX_PARTS = 600
 -- Drift smoke and marks: this near, and at most this many other cars at once.
 local DRIFT_NEAR, DRIFT_NEAR_LOW = 340, 140
 local DRIFT_MAX, DRIFT_MAX_LOW = 4, 2
@@ -45,61 +54,79 @@ type Car = {
 	model: Model,
 	root: BasePart,
 	rig: Wheels.Rig?,
-	welds: { WeldConstraint },
-	loose: { BasePart }, -- the wheel pieces we let go of
-	rest: { CFrame }, -- each loose piece relative to the root, wheels straight (to weld back)
-	on: boolean, -- wheels turning (loose) right now
+	wheels: Loose, -- the wheel pieces, let go of while they turn
 	vel: Vector3, -- smoothed flat velocity, studs/s
 	lastPos: Vector3?,
 	sliding: boolean,
+	-- Its body, let go of the same way while it's close by, and its springs.
+	shell: Loose,
+	sway: Suspension.State,
+	ray: RaycastParams,
+	under: { number? },
+	speed: number, -- along its nose last frame, and the pull ahead and to the side, smoothed
+	ahead: number,
+	side: number,
+	look: Vector3?,
+	stale: boolean, -- more of the car has arrived (its driver) since it was measured
+	added: RBXScriptConnection,
 }
+
+-- Pieces welded to the avatar that can be let go of and put back.
+type Loose = { parts: { BasePart }, rest: { CFrame }, welds: { WeldConstraint }, on: boolean }
 
 local cars: { [Player]: Car } = {}
 
--- Welds the wheel pieces back where they belong, straight, so the car looks as the server built it.
-local function settle(c: Car)
-	if not c.on then
+-- Welds pieces back where they belong, wheels straight, so the car looks as the server built it.
+local function hold(l: Loose, root: BasePart)
+	if not l.on then
 		return
 	end
-	c.on = false
-	if c.root.Parent then
+	l.on = false
+	if root.Parent then
 		local list: { BasePart } = {}
 		local cfs: { CFrame } = {}
-		for i, rel in c.rest do
-			if c.loose[i].Parent then
-				table.insert(list, c.loose[i])
-				table.insert(cfs, c.root.CFrame * rel)
+		for i, rel in l.rest do
+			if l.parts[i].Parent then
+				table.insert(list, l.parts[i])
+				table.insert(cfs, root.CFrame * rel)
 			end
 		end
 		workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	-- (A car that's gone needs nothing put back.)
-	for _, p in c.loose do
+	for _, p in l.parts do
 		if p.Parent then
 			p.Anchored = false
 		end
 	end
-	for _, w in c.welds do
+	for _, w in l.welds do
 		if w.Parent then
 			w.Enabled = true
 		end
 	end
-	if c.rig then
-		c.rig.last = nil
+end
+
+-- Lets pieces go so they can be moved.
+local function free(l: Loose)
+	if l.on then
+		return
+	end
+	l.on = true
+	for _, w in l.welds do
+		w.Enabled = false
+	end
+	for _, p in l.parts do
+		p.Anchored = true
 	end
 end
 
--- Lets the wheel pieces go so they can turn.
-local function loosen(c: Car)
-	if c.on or not c.rig then
-		return
-	end
-	c.on = true
-	for _, w in c.welds do
-		w.Enabled = false
-	end
-	for _, p in c.loose do
-		p.Anchored = true
+local function settle(c: Car)
+	hold(c.shell, c.root)
+	if c.wheels.on then
+		hold(c.wheels, c.root)
+		if c.rig then
+			c.rig.last = nil
+		end
 	end
 end
 
@@ -107,36 +134,69 @@ local function setUp(model: Model, root: BasePart): Car
 	local id = model:GetAttribute("Model")
 	local frame = root.CFrame * FLIP
 	local rig = if type(id) == "string" then Wheels.rig(model, id, frame) else nil
-	local c: Car = {
+	local all: { BasePart } = {}
+	if rig then
+		all = rig.parts
+	else
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(all, d)
+			end
+		end
+	end
+	-- The pieces the rig turns (the wheels and whatever sits inside them), and all the rest.
+	local turns: { [number]: boolean } = {}
+	if rig then
+		for _, corner in rig.corners do
+			for _, i in (corner :: any).index do
+				turns[i] = true
+			end
+		end
+	end
+	local wheels: Loose = { parts = {}, rest = {}, welds = {}, on = false }
+	local shell: Loose = { parts = {}, rest = {}, welds = {}, on = false }
+	for i, p in all do
+		local l = if turns[i] then wheels else shell
+		local welded = false
+		for _, w in p:GetChildren() do
+			if w:IsA("WeldConstraint") then
+				table.insert(l.welds, w)
+				welded = true
+			end
+		end
+		-- (Something that moves on its own, not welded on, is left alone.)
+		if welded or l == wheels then
+			table.insert(l.parts, p)
+			table.insert(l.rest, root.CFrame:ToObjectSpace(p.CFrame))
+		end
+	end
+	local ray = RaycastParams.new()
+	ray.FilterType = Enum.RaycastFilterType.Exclude
+	ray.RespectCanCollide = true
+	ray.FilterDescendantsInstances = { model.Parent :: any }
+	local c: Car
+	c = {
 		model = model,
 		root = root,
-		rig = rig,
-		welds = {},
-		loose = {},
-		rest = {},
-		on = false,
+		rig = if #wheels.parts > 0 then rig else nil,
+		wheels = wheels,
 		vel = Vector3.zero,
 		lastPos = nil,
 		sliding = false,
-	}
-	if rig then
-		-- Only the pieces the rig turns: the wheels and whatever sits inside them.
-		for _, corner in rig.corners do
-			for _, i in (corner :: any).index do
-				local p = rig.parts[i]
-				table.insert(c.loose, p)
-				table.insert(c.rest, root.CFrame:ToObjectSpace(p.CFrame))
-				for _, w in p:GetChildren() do
-					if w:IsA("WeldConstraint") then
-						table.insert(c.welds, w)
-					end
-				end
+		shell = shell,
+		sway = Suspension.new(if rig then Wheels.spots(rig) else nil),
+		ray = ray,
+		under = {},
+		speed = 0,
+		ahead = 0,
+		side = 0,
+		stale = false,
+		added = model.DescendantAdded:Connect(function(d: Instance)
+			if d:IsA("WeldConstraint") or d:IsA("BasePart") then
+				c.stale = true
 			end
-		end
-		if #c.loose == 0 then
-			c.rig = nil
-		end
-	end
+		end),
+	}
 	return c
 end
 
@@ -144,14 +204,49 @@ local function forget(player: Player)
 	local c = cars[player]
 	if c then
 		settle(c)
+		c.added:Disconnect()
 		cars[player] = nil
 	end
 	DriftFx.drop(tostring(player.UserId))
 	DustFx.drop(tostring(player.UserId))
+	SnowTracks.drop(tostring(player.UserId))
 end
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- Puts a car's body on its springs for this frame. Returns where its wheels' ground is, from the
+-- root's place.
+local function ride(c: Car, root: BasePart, dt: number): CFrame
+	local humanoid = (c.model.Parent :: Instance):FindFirstChildOfClass("Humanoid")
+	local here = root.CFrame
+	local foot = CFrame.new(0, -(root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2)), 0)
+	local at = here * foot
+	-- How hard it's pulling, ahead and round the bend, from how it's moving.
+	local speed = c.vel:Dot(flat(here.LookVector))
+	local ease = 1 - math.exp(-9 * dt)
+	c.ahead += (math.clamp((speed - c.speed) / dt, -90, 90) - c.ahead) * ease
+	c.speed = speed
+	local was = c.look
+	local now = here.LookVector
+	c.look = now
+	local turn = if was then (now.X * was.Z - now.Z * was.X) / dt else 0
+	c.side += (math.clamp(-speed * turn, -120, 120) - c.side) * ease
+	local reach = Suspension.REACH
+	for i, w in c.sway.wheels do
+		local hit = workspace:Raycast(at * Vector3.new(w.x, reach, w.z), Vector3.new(0, -2 * reach, 0), c.ray)
+		c.under[i] = if hit and hit.Normal.Y > 0.6 then hit.Position.Y - at.Y else nil
+	end
+	Suspension.step(c.sway, dt, { ahead = c.ahead, side = c.side, y = at.Y, speed = speed }, c.under)
+	local plane = at * Suspension.ground(c.sway)
+	local base = plane * Suspension.body(c.sway) * foot:Inverse()
+	local cfs = table.create(#c.shell.rest)
+	for i, r in c.shell.rest do
+		cfs[i] = base * r
+	end
+	workspace:BulkMoveTo(c.shell.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	return plane * foot:Inverse()
 end
 
 local function step(dt: number)
@@ -166,6 +261,7 @@ local function step(dt: number)
 	local driftNear = if low then DRIFT_NEAR_LOW else DRIFT_NEAR
 	local driftMax = if low then DRIFT_MAX_LOW else DRIFT_MAX
 	local drifting = 0
+	local bodies = 0
 	local me = Players.LocalPlayer
 	for _, player in Players:GetPlayers() do
 		if player == me then
@@ -175,7 +271,7 @@ local function step(dt: number)
 		local model = character and character:FindFirstChild("Car") :: Model?
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local c = cars[player]
-		if c and (c.model ~= model or c.root ~= root or not c.model.Parent) then
+		if c and (c.model ~= model or c.root ~= root or not c.model.Parent or c.stale) then
 			forget(player)
 			c = nil
 		end
@@ -202,15 +298,31 @@ local function step(dt: number)
 			car.vel = Vector3.zero
 		end
 
+		-- Its body on its springs, close by.
+		local bodyNear = if low then BODY_NEAR_LOW else BODY_NEAR
+		local sprung = bodies < (if low then BODY_MAX_LOW else BODY_MAX) and d < (if car.shell.on then bodyNear * 1.2 else bodyNear) and #car.shell.parts <= MAX_PARTS
+		local stand = root.CFrame
+		if sprung then
+			bodies += 1
+			free(car.shell)
+			stand = ride(car, root, dt)
+		elseif car.shell.on then
+			hold(car.shell, root)
+			car.speed, car.ahead, car.side = 0, 0, 0
+			car.sway = Suspension.new(car.sway.wheels)
+		end
+
 		-- Wheels.
 		if car.rig then
 			if d < near then
-				loosen(car)
-				Wheels.follow(car.rig, car.model, root.CFrame * FLIP, dt)
+				free(car.wheels)
+				Wheels.follow(car.rig, car.model, stand * FLIP, dt, if sprung then car.sway.lift else nil)
 			elseif d > near + FAR_EXTRA then
-				settle(car)
-			elseif car.on then
-				Wheels.follow(car.rig, car.model, root.CFrame * FLIP, dt)
+				if car.wheels.on then
+					settle(car)
+				end
+			elseif car.wheels.on then
+				Wheels.follow(car.rig, car.model, stand * FLIP, dt, if sprung then car.sway.lift else nil)
 			end
 		end
 
@@ -235,6 +347,7 @@ local function step(dt: number)
 			DriftFx.other(key, root, 0)
 		end
 		DustFx.other(key, root.CFrame, speed, d)
+		SnowTracks.car(key, car.rig, root.CFrame, d)
 	end
 	for player in cars do
 		if player.Parent ~= Players then

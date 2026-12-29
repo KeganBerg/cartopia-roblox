@@ -112,7 +112,7 @@ function Panel.open(ctx: any, arg: any): Instance
 		return overlay
 	end
 	local mine = medals[race.id] or { rank = 0 }
-	local area = Ui.new("Frame", { Name = "Area", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -70), Parent = body })
+	local area = Ui.new("Frame", { Name = "Area", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -72), Parent = body })
 	local times = Panel.times(area, Races, race, mine)
 	Panel.first(area, Races, mine)
 	-- Right: Gold on all three, with the Golds you have.
@@ -187,7 +187,7 @@ function Panel.open(ctx: any, arg: any): Instance
 		local bar = Ui.new("Frame", {
 			Name = "Locked",
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -4),
+			Position = UDim2.new(0.5, 0, 1, -1),
 			Size = UDim2.fromOffset(460, 56),
 			BackgroundColor3 = DARK,
 			Parent = body,
@@ -206,7 +206,7 @@ function Panel.open(ctx: any, arg: any): Instance
 	Ui.buy({
 		Name = "Go",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -4),
+		Position = UDim2.new(0.5, 0, 1, -1),
 		Size = UDim2.fromOffset(240, 56),
 		Parent = body,
 	}, "RACE!", "green", function()

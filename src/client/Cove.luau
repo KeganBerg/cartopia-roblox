@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local DayNight = require(script.Parent.DayNight) :: any
@@ -114,6 +115,8 @@ local function make(p: any): BasePart
 		label.TextWrapped = true
 		label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 		label.FontFace = Font.fromEnum(if p.font == "hand" then Enum.Font.PermanentMarker else Enum.Font.LuckiestGuy)
+		SignText.sides(label)
+		SignText.mark(label)
 		label.Parent = gui
 		gui.Parent = part
 	end

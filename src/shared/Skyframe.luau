@@ -1004,10 +1004,21 @@ local function clutter(out: { Piece }, k: number, keep: { { number } }, n: numbe
 		tries += 1
 		local a = -44 + 88 * hash(k, tries, 1)
 		local l = -44 + 88 * hash(k, tries, 2)
-		local kind = math.floor(hash(k, tries, 3) * 6)
+		local kind = math.floor(hash(k, tries, 3) * 12)
 		if kind == 0 and clear(a, l, 3) then
 			box(out, "Pallet", a - 2.4, a + 2.4, y, y + 0.6, l - 2.4, l + 2.4, "#a37c4c", "WoodPlanks", { solid = true })
-			box(out, "Blocks", a - 2.2, a + 2.2, y + 0.6, y + 2.8, l - 2.2, l + 2.2, "#c7c1b6", "Concrete", { solid = true })
+			box(out, "Blocks", a - 2.2, a + 2.2, y + 0.6, y + 2, l - 2.2, l + 2.2, "#c7c1b6", "Concrete", { solid = true })
+			-- (Some of the top course gone already; the joints between the blocks.)
+			for q = 0, 3 do
+				if hash(k * 7 + tries, q, 5) < 0.7 then
+					local qa, ql = a - 1.1 + (q % 2) * 2.2, l - 1.1 + math.floor(q / 2) * 2.2
+					box(out, "Blocks", qa - 1.06, qa + 1.06, y + 2, y + 2.7, ql - 1.06, ql + 1.06, "#d0cabf", "Concrete", { solid = true })
+				end
+			end
+			for q = 0, 1 do
+				box(out, "BlockJoint", a - 2.22, a + 2.22, y + 1.28, y + 1.33, l - 2.22, l + 2.22, "#8f897e", "SmoothPlastic", { tier = "fine" })
+				box(out, "BlockJoint", a - 0.75 + q * 1.5, a - 0.7 + q * 1.5, y + 0.6, y + 1.96, l - 2.22, l + 2.22, "#8f897e", "SmoothPlastic", { tier = "fine" })
+			end
 			made += 1
 		elseif kind == 1 and clear(a, l, 4) then
 			for b = 0, 2 do
@@ -1015,8 +1026,14 @@ local function clutter(out: { Piece }, k: number, keep: { { number } }, n: numbe
 			end
 			made += 1
 		elseif kind == 2 and clear(a, l, 2) then
-			put(out, "CableDrum", "Cylinder", a, y + 2, l, 1.6, 4, 4, "#8a5a32", "Wood", { solid = true, ry = hash(k, tries, 4) * math.pi })
-			put(out, "Cable", "Cylinder", a, y + 2, l, 1.3, 3.4, 3.4, BLACK, "Rubber", { ry = hash(k, tries, 4) * math.pi, tier = "fine" })
+			-- (Two wooden flanges with the cable wound between them, a hub each side.)
+			local turn = hash(k, tries, 4) * math.pi
+			local ax, az = math.cos(turn), -math.sin(turn)
+			for _, sd in { -1, 1 } do
+				put(out, "CableDrum", "Cylinder", a + ax * sd * 0.95, y + 2, l + az * sd * 0.95, 0.3, 4, 4, "#8a5a32", "Wood", { solid = true, ry = turn })
+				put(out, "DrumHub", "Cylinder", a + ax * sd * 1.12, y + 2, l + az * sd * 1.12, 0.12, 1.1, 1.1, "#5f3d22", "Wood", { ry = turn, tier = "fine" })
+			end
+			put(out, "Cable", "Cylinder", a, y + 2, l, 1.6, 3.1, 3.1, if tries % 2 == 0 then BLACK else "#c2562b", "Rubber", { ry = turn })
 			made += 1
 		elseif kind == 3 and clear(a, l, 3) then
 			-- A rebar cage laid flat.
@@ -1043,6 +1060,84 @@ local function clutter(out: { Piece }, k: number, keep: { { number } }, n: numbe
 				box(out, "BarrowLeg", a + sd * 0.7 - 0.08, a + sd * 0.7 + 0.08, y, y + 1.05, l - 1.6, l - 1.44, "#3b3d41", "Metal")
 			end
 			put(out, "Bucket", "Cylinder", a + 2.4, y + 0.6, l - 1, 1.2, 1.1, 1.1, "#1f1f22", "Plastic", { rz = HALF_PI, tier = "fine" })
+			made += 1
+		elseif kind == 6 and clear(a, l, 2) then
+			-- A tool chest on castors, its drawers, a hammer left on top.
+			box(out, "ToolChest", a - 1.7, a + 1.7, y + 0.5, y + 3.3, l - 0.9, l + 0.9, "#b8352b", "Metal", { solid = true })
+			box(out, "ChestTop", a - 1.8, a + 1.8, y + 3.3, y + 3.45, l - 1, l + 1, "#2b2d31", "Rubber")
+			for q = 0, 3 do
+				box(out, "ChestDrawer", a - 1.5, a + 1.5, y + 0.75 + q * 0.63, y + 1.27 + q * 0.63, l - 0.98, l - 0.9, "#d0473b", "Metal", { tier = "fine" })
+				box(out, "ChestPull", a - 0.7, a + 0.7, y + 1.05 + q * 0.63, y + 1.15 + q * 0.63, l - 1.06, l - 0.98, "#d5d9dc", "Metal", { tier = "fine" })
+			end
+			for _, ca in { -1.4, 1.4 } do
+				for _, cl in { -0.7, 0.7 } do
+					put(out, "Castor", "Cylinder", a + ca, y + 0.25, l + cl, 0.3, 0.5, 0.5, BLACK, "Rubber", { tier = "fine" })
+				end
+			end
+			rod(out, "HammerHandle", a - 0.9, y + 3.53, l - 0.2, a + 0.5, y + 3.53, l + 0.3, 0.14, "#c08a4a", "Wood", { tier = "fine" }, true)
+			box(out, "HammerHead", a + 0.4, a + 0.75, y + 3.45, y + 3.75, l - 0.1, l + 0.7, "#5a5e63", "Metal", { tier = "fine" })
+			made += 1
+		elseif kind == 7 and clear(a, l, 3) then
+			-- Bricks on a pallet under a blue tarp, strapped down, the front corner bare.
+			box(out, "Pallet", a - 2.4, a + 2.4, y, y + 0.6, l - 1.9, l + 1.9, "#a37c4c", "WoodPlanks", { solid = true })
+			box(out, "BrickStack", a - 2.1, a + 2.1, y + 0.6, y + 3.4, l - 1.6, l + 1.6, "#9a4f3a", "Brick", { solid = true })
+			box(out, "Tarp", a - 1.2, a + 2.22, y + 1.7, y + 3.52, l - 1.72, l + 1.72, "#2f6fb0", "Fabric")
+			box(out, "TarpHem", a - 1.3, a + 2.3, y + 1.55, y + 1.72, l - 1.8, l + 1.8, "#255a90", "Fabric", { tier = "fine" })
+			for _, q in { 0, 1.4 } do
+				box(out, "TarpStrap", a + q - 0.12, a + q + 0.12, y + 0.6, y + 3.56, l - 1.8, l + 1.8, "#e0b13a", "Fabric", { tier = "fine" })
+			end
+			made += 1
+		elseif kind == 8 and clear(a, l, 3) then
+			-- Bags of cement, laid crosswise, one split; a shovel leaning on them.
+			for r = 0, 2 do
+				for q = 0, if r == 2 then 1 else 2 do
+					local along = r % 2 == 0
+					local off = (q - (if r == 2 then 0.5 else 1)) * 1.35
+					box(out, "CementBag", a - (if along then 0.62 else 1.95) + (if along then off else 0), a + (if along then 0.62 else 1.95) + (if along then off else 0), y + r * 0.55, y + r * 0.55 + 0.52, l - (if along then 1.95 else 0.62) + (if along then 0 else off), l + (if along then 1.95 else 0.62) + (if along then 0 else off), if (q + r) % 2 == 0 then "#cfc4ab" else "#c3b799", "Fabric", { solid = true })
+				end
+			end
+			put(out, "CementSpill", "Cylinder", a + 2.5, y + 0.03, l + 0.4, 0.06, 1.8, 1.8, "#b5b2aa", "Sand", { rz = HALF_PI, tier = "fine" })
+			rod(out, "ShovelHandle", a - 2.9, y + 0.8, l, a - 1.9, y + 4.2, l, 0.18, "#c08a4a", "Wood", nil, true)
+			box(out, "ShovelBlade", a - 3.3, a - 2.7, y + 0.02, y + 0.95, l - 0.42, l + 0.42, "#5a5e63", "Metal")
+			made += 1
+		elseif kind == 9 and clear(a, l, 2) then
+			-- A step ladder, open, a paint tin on its top.
+			for _, sd in { -1, 1 } do
+				rod(out, "StepRail", a - 1.5, y, l + sd * 1, a, y + 6, l + sd * 0.7, 0.24, "#e0a52e", "Metal", { solid = true })
+				rod(out, "StepBack", a + 1.5, y, l + sd * 1, a, y + 6, l + sd * 0.7, 0.18, "#c8cdd2", "Metal")
+			end
+			for q = 1, 5 do
+				local f = q / 6
+				box(out, "StepTread", a - 1.5 + 1.5 * f - 0.35, a - 1.5 + 1.5 * f + 0.35, y + 6 * f - 0.06, y + 6 * f + 0.06, l - 1 + 0.3 * f, l + 1 - 0.3 * f, "#c8cdd2", "Metal")
+			end
+			box(out, "StepTop", a - 0.6, a + 0.6, y + 6, y + 6.15, l - 0.8, l + 0.8, "#e0a52e", "Metal")
+			put(out, "PaintTin", "Cylinder", a, y + 6.5, l, 0.7, 0.7, 0.7, "#d5d9dc", "Metal", { rz = HALF_PI, tier = "fine" })
+			made += 1
+		elseif kind == 10 and clear(a, l, 3) then
+			-- A saw bench: trestles, a plank half cut, the blade, sawdust under it.
+			box(out, "SawTable", a - 2.2, a + 2.2, y + 2.7, y + 3, l - 1.2, l + 1.2, "#b9bec3", "Metal", { solid = true })
+			for _, ca in { -2, 2 } do
+				for _, cl in { -1, 1 } do
+					rod(out, "SawLeg", a + ca * 1.05, y, l + cl * 1.1, a + ca * 0.9, y + 2.7, l + cl * 0.9, 0.2, "#3b3d41", "Metal")
+				end
+			end
+			put(out, "SawBlade", "Cylinder", a + 0.3, y + 3, l, 0.06, 1.5, 1.5, "#e3e6e8", "Metal", { ry = HALF_PI })
+			box(out, "SawGuard", a - 0.5, a + 1.1, y + 3.55, y + 3.95, l - 0.14, l + 0.14, "#e0a52e", "Plastic", { tier = "fine" })
+			box(out, "SawPlank", a - 3.4, a + 0.2, y + 3, y + 3.16, l - 0.7, l + 0.7, "#c9a468", "WoodPlanks")
+			put(out, "Sawdust", "Cylinder", a + 0.4, y + 0.04, l, 0.08, 3, 3, "#d9bd84", "Sand", { rz = HALF_PI, tier = "fine" })
+			made += 1
+		elseif kind == 11 and clear(a, l, 2) then
+			-- Two cones and a coil of rope.
+			for q = 0, 1 do
+				local ca, cl = a - 1 + q * 1.7, l - 0.5 + q * 1.2
+				box(out, "ConeFoot", ca - 0.6, ca + 0.6, y, y + 0.12, cl - 0.6, cl + 0.6, "#1f1f22", "Rubber")
+				for r = 0, 3 do
+					put(out, "Cone", "Cylinder", ca, y + 0.35 + r * 0.42, cl, 0.44, 0.9 - r * 0.2, 0.9 - r * 0.2, if r == 2 then "#f3f3f0" else "#ee6a24", "Plastic", { rz = HALF_PI })
+				end
+			end
+			for r = 0, 2 do
+				put(out, "RopeCoil", "Cylinder", a + 0.9, y + 0.14 + r * 0.22, l - 1.1, 0.24, 1.5 - r * 0.1, 1.5 - r * 0.1, if r % 2 == 0 then "#c8a878" else "#b8966a", "Fabric", { rz = HALF_PI, tier = "fine" })
+			end
 			made += 1
 		end
 	end
@@ -1404,7 +1499,7 @@ local function build(): ({ Piece }, { Piece })
 	}
 	for k = 1, Skyframe.SLABS do
 		if k >= 4 then
-			clutter(out, k, KEEP[k] or {}, if k <= 12 or k == 24 then 9 else 4)
+			clutter(out, k, KEEP[k] or {}, if k <= 12 or k == 24 then 14 else 6)
 		end
 	end
 	-- Work lights strung along the slab edges, every few floors (warm bulbs at night).

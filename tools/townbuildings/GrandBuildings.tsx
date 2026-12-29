@@ -20,6 +20,9 @@ import { doorTag } from './doors'
 
 export const GRAND_MODELS = new Set(['grandhotel', 'aquarium', 'planetarium', 'symphony', 'spacecenter'])
 
+// A group the game moves (client/LandmarkLife), about its own middle: what kind of thing it is.
+const moves = (kind: string) => ({ rbxLive: kind })
+
 type Props = { def: BuildingDef; ghost?: boolean; m: Mat; win: ReactNode; bulb: ReactNode; level?: number }
 
 const STONE = '#efe6d5'
@@ -284,7 +287,7 @@ function GrandHotel({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bulb
             <Cyl m={m} at={[0, 0.42, 0]} r={0.17} r2={0.07} h={0.06} c={TRIM} seg={18} />
             <Cyl m={m} at={[0, 0.456, 0]} r={0.145} h={0.02} c="#3fb3e6" seg={18} />
             <Cyl m={m} at={[0, 0.54, 0]} r={0.02} r2={0.035} h={0.16} c={BRASS} seg={8} />
-            <Ball m={m} at={[0, 0.64, 0]} r={0.05} c={BRASS} />
+            <group position={[0, 0.64, 0]} userData={moves('fountain')}><Ball m={m} at={[0, 0, 0]} r={0.05} c={BRASS} /></group>
           </Upright>
           {[-0.45, 0.45].map((z) => <Box key={z} m={m} at={[0, 0.13, z]} s={[0.84, 0.14, 0.1]} c={PAL.bush[0]} />)}
           {live && ([[-0.33, 0.3, '#e84a5f'], [-0.33, -0.3, '#ffd166'], [0.33, 0.3, '#ffd166'], [0.33, -0.3, '#e84a5f']] as const).map(([x, z, c]) => (
@@ -317,8 +320,8 @@ function GrandHotel({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bulb
         <Upright>
           <mesh position={[0, top + 0.02, 0.155]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.17, 0.17, 0.03, 24]} />{m(BRASS)}</mesh>
           <mesh position={[0, top + 0.02, 0.174]}><circleGeometry args={[0.14, 24]} />{bulb}</mesh>
-          <Box m={m} at={[0, top + 0.065, 0.18]} s={[0.016, 0.09, 0.006]} c="#263238" shadow={false} />
-          <Box m={m} at={[0.035, top + 0.02, 0.18]} s={[0.07, 0.016, 0.006]} c="#263238" shadow={false} />
+          <group position={[0, top + 0.02, 0.18]} userData={moves('hour')}><Box m={m} at={[0, 0.03, 0]} s={[0.02, 0.07, 0.006]} c="#263238" shadow={false} /></group>
+          <group position={[0, top + 0.02, 0.184]} userData={moves('minute')}><Box m={m} at={[0, 0.045, 0]} s={[0.014, 0.11, 0.006]} c="#263238" shadow={false} /></group>
           {/* Lantern: columns round a lit core under a dome, gold once it's a palace. */}
           <group position={[0, top + 0.37, -0.1]}>
             <Cyl m={m} at={[0, 0.03, 0]} r={0.3} h={0.06} c={TRIM} seg={20} />
@@ -394,7 +397,7 @@ function Fish({ m, at, c, c2 = TRIM, s = 1, flip }: { m: Mat; at: V3; c: string;
 const DOLPHIN: [number, number, number, number][] = [[-0.44, -0.2, 0.006, 0.006], [-0.36, -0.1, 0.024, 0.03], [-0.22, 0.02, 0.055, 0.065], [-0.04, 0.085, 0.085, 0.095], [0.12, 0.07, 0.085, 0.09], [0.25, -0.005, 0.066, 0.066], [0.31, -0.055, 0.03, 0.03], [0.38, -0.105, 0.02, 0.018], [0.395, -0.115, 0.004, 0.004]]
 function Dolphin({ m, at, ry = 0, s = 1, c = '#5f8fb0' }: { m: Mat; at: V3; ry?: number; s?: number; c?: string }) {
   return (
-    <group position={at} rotation-y={ry} scale={s}>
+    <group position={at} rotation-y={ry} scale={s} userData={moves('dolphin')}>
       <Shaped m={m} geo={loft('dolphin', DOLPHIN, 14)} c={c} />
       <Shaped m={m} geo={loft('dolphinbelly', DOLPHIN.slice(2, 6).map(([z, y, a, b]) => [z, y - 0.018, a * 0.86, b * 0.86]), 14)} c="#dfeaf0" shadow={false} />
       <Shaped m={m} geo={slab('fluke', [[0, 0.03], [0.15, -0.08], [0.05, -0.05], [0, -0.03], [-0.05, -0.05], [-0.15, -0.08]], 0.016)} at={[0, -0.165, -0.42]} rot={[-0.9 - Math.PI / 2 + Math.PI, 0, 0]} c={c} />
@@ -424,7 +427,7 @@ function Whale({ m, at, s = 1, tilt = -0.5 }: { m: Mat; at: V3; s?: number; tilt
 
 function Penguin({ m, at, ry = 0 }: { m: Mat; at: V3; ry?: number }) {
   return (
-    <group position={at} rotation-y={ry} userData={PEOPLE_SIZED}>
+    <group position={at} rotation-y={ry} userData={{ ...PEOPLE_SIZED, ...moves('penguin') }}>
       <Shaped m={m} geo={lathe('penguin', [[0, 0], [0.05, 0.005], [0.066, 0.06], [0.058, 0.12], [0.036, 0.165], [0.04, 0.195], [0.028, 0.225], [0, 0.235]], 12)} c="#263238" />
       <mesh position={[0, 0.078, 0.021]} scale={[0.05, 0.068, 0.05]}><sphereGeometry args={[1, 10, 8]} />{m('#fafafa')}</mesh>
       <mesh position={[0, 0.195, 0.045]} rotation-x={Math.PI / 2}><coneGeometry args={[0.011, 0.035, 6]} />{m('#ffa726')}</mesh>
@@ -478,8 +481,10 @@ function TankTower({ m, at, r, h, lvl }: { m: Mat; at: V3; r: number; h: number;
         {Array.from({ length: n }, (_, i) => {
           const a = i * 2.4
           return (
-            <group key={i} position={[Math.sin(a) * (r - 0.1), 0.42 + ((h - 0.35) * i) / n, Math.cos(a) * (r - 0.1)]} rotation-y={a}>
-              <Fish m={m} at={[0, 0, 0]} c={cols[i % 6]} c2={i % 2 ? TRIM : '#263238'} s={0.85 + (i % 3) * 0.2} flip={i % 4 === 1} />
+            <group key={i} userData={moves(`${i % 4 === 1 ? 'fishback' : 'fish'}${i}`)}>
+              <group position={[Math.sin(a) * (r - 0.1), 0.42 + ((h - 0.35) * i) / n, Math.cos(a) * (r - 0.1)]} rotation-y={a}>
+                <Fish m={m} at={[0, 0, 0]} c={cols[i % 6]} c2={i % 2 ? TRIM : '#263238'} s={0.85 + (i % 3) * 0.2} flip={i % 4 === 1} />
+              </group>
             </group>
           )
         })}
@@ -579,10 +584,10 @@ function Aquarium({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bulb: 
       <group position={[-1.75, 0, 1.12]}>
       <Upright>
         <Basin m={m} at={[0, 0.06, 0]} r={0.62} h={0.14} />
-        <Shaped m={m} geo={lathe('spout', [[0.12, 0], [0.09, 0.05], [0.05, 0.12], [0.035, 0.3], [0.05, 0.36], [0, 0.37]], 12)} at={[0, 0.18, 0]} c="#8fd8f0" />
+        <group userData={moves('stand')}><Shaped m={m} geo={lathe('spout', [[0.12, 0], [0.09, 0.05], [0.05, 0.12], [0.035, 0.3], [0.05, 0.36], [0, 0.37]], 12)} at={[0, 0.18, 0]} c="#8fd8f0" /></group>
         <Dolphin m={m} at={[0, 0.5, 0]} ry={Math.PI / 2} s={1.15} />
-        {lvl >= 2 && <Dolphin m={m} at={[-0.23, 0.36, 0.2]} ry={Math.PI / 2 + 0.5} s={0.8} c="#7aa7c4" />}
-        {lvl >= 2 && <Cyl m={m} at={[-0.23, 0.28, 0.2]} r={0.02} r2={0.035} h={0.24} c="#8fd8f0" seg={8} />}
+        {lvl >= 2 && <Dolphin m={m} at={[-0.06, 0.36, 0.17]} ry={Math.PI / 2 + 0.5} s={0.8} c="#7aa7c4" />}
+        {lvl >= 2 && <group userData={moves('stand')}><Cyl m={m} at={[-0.06, 0.28, 0.17]} r={0.02} r2={0.035} h={0.24} c="#8fd8f0" seg={8} /></group>}
       </Upright>
       </group>
       {/* The penguins' cove: a cold pool, ice shelves and a colony that grows. */}
@@ -693,7 +698,7 @@ function Planetarium({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
           <group position={[0, cy, 0]} rotation={[0.24, 0, 0.2]}>
             <Shaped m={m} geo={ring(R - 0.06, 1.38, 0.045)} c={BRASS} />
             {st >= 2 && <Shaped m={m} geo={ring(1.36, 1.41, 0.07)} c={GOLD} />}
-            {st === 3 && ([[0.8, 0.13, '#e0633a'], [2.9, 0.1, '#4fa3e0'], [4.7, 0.15, '#e6c088']] as const).map(([a, r, c]) => <Ball key={c} m={m} at={[Math.sin(a) * 1.3, 0.04, Math.cos(a) * 1.3]} r={r} c={c} />)}
+            {st === 3 && <group userData={moves('moons')}>{([[0.8, 0.13, '#e0633a'], [2.9, 0.1, '#4fa3e0'], [4.7, 0.15, '#e6c088']] as const).map(([a, r, c]) => <Ball key={c} m={m} at={[Math.sin(a) * 1.3, 0.04, Math.cos(a) * 1.3]} r={r} c={c} />)}</group>}
           </group>
           {/* A crescent moon on the crown. */}
           <Cyl m={m} at={[0, cy + R + 0.06, 0]} r={0.02} r2={0.05} h={0.2} c={BRASS} seg={8} />
@@ -732,21 +737,23 @@ function Planetarium({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
           {[0.8, 1.4, 2.0, 2.6, 3.2].filter((y) => y < 1.1 + lift).map((y) => <mesh key={y} position={[0, y, 0.325]}><planeGeometry args={[0.13, 0.26]} />{win}</mesh>)}
           <Cyl m={m} at={[0, 1.27 + lift, 0]} r={0.4} h={0.08} c={BRASS} seg={22} />
           <mesh position={[0, 1.3 + lift, 0]} castShadow><sphereGeometry args={[0.35, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />{m(snowy('#dfe5ea'))}</mesh>
-          <Box m={m} at={[0, 1.52 + lift, 0.17]} rot={[-0.72, 0, 0]} s={[0.17, 0.36, 0.1]} c="#1b2140" shadow={false} />
-          <group position={[0, 1.52 + lift, 0.18]} rotation-x={0.85}>
-            <Cyl m={m} at={[0, 0.12, 0]} r={0.06} r2={0.05} h={0.36} c={TRIM} seg={14} />
-            <Cyl m={m} at={[0, 0.31, 0]} r={0.075} h={0.05} c={BRASS} seg={14} />
+          <group userData={moves('scope')}>
+            <Box m={m} at={[0, 1.52 + lift, 0.17]} rot={[-0.72, 0, 0]} s={[0.17, 0.36, 0.1]} c="#1b2140" shadow={false} />
+            <group position={[0, 1.52 + lift, 0.18]} rotation-x={0.85}>
+              <Cyl m={m} at={[0, 0.12, 0]} r={0.06} r2={0.05} h={0.36} c={TRIM} seg={14} />
+              <Cyl m={m} at={[0, 0.31, 0]} r={0.075} h={0.05} c={BRASS} seg={14} />
+            </group>
           </group>
         </Upright>
       </group>
-      {/* An orrery out front: a sun and its planets on brass rings. */}
-      <group position={[-1.2, 0.07, 1.22]}>
+      {/* An orrery out front: a sun and its planets on brass rings. (They go round: nothing else may stand within 0.65 of its middle.) */}
+      <group position={[-1.2, 0.07, 1.24]} scale={0.88}>
         <Upright>
           <Cyl m={m} at={[0, 0.06, 0]} r={0.26} r2={0.3} h={0.12} c="#d9d2c4" seg={20} />
           <Cyl m={m} at={[0, 0.32, 0]} r={0.03} r2={0.06} h={0.42} c={BRASS} seg={10} />
           <mesh position={[0, 0.62, 0]}><sphereGeometry args={[0.13, 18, 12]} />{bulb}</mesh>
           {PLANETS.slice(0, st + 1).map(([d, r, c, a], i) => (
-            <group key={c} position={[0, 0.5 + i * 0.012, 0]}>
+            <group key={c} position={[0, 0.5 + i * 0.012, 0]} userData={moves(`orbit${i + 1}`)}>
               <Shaped m={m} geo={ring(d - 0.012, d + 0.012, 0.018)} c={BRASS} />
               <Box m={m} at={[Math.sin(a) * d / 2, 0, Math.cos(a) * d / 2]} rot={[0, a, 0]} s={[0.016, 0.014, d]} c={BRASS} shadow={false} />
               <Ball m={m} at={[Math.sin(a) * d, r * 0.8, Math.cos(a) * d]} r={r} c={c} />
@@ -763,11 +770,11 @@ function Planetarium({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
           <Cyl m={m} at={[0, -0.16, 0]} r={0.022} h={0.07} c="#263238" seg={10} />
         </group>
       </group>
-      {live && [[-1.65, 0.2, 0.62], [1.6, 0.35, 0.68], [-1.62, -1.6, 0.7]].map(([x, z, s]) => <Tree key={`${x}${z}`} m={m} at={[x, 0.06, z]} s={s} />)}
+      {live && [[-1.65, 0.2, 0.62], [1.6, 0.15, 0.68], [-1.62, -1.6, 0.7]].map(([x, z, s]) => <Tree key={`${x}${z}`} m={m} at={[x, 0.06, z]} s={s} />)}
       {live && [-1, 1].map((sd) => <Lamp key={sd} m={m} bulb={bulb} at={[sd * 0.72, 0.07, 1.8]} />)}
       {live && lvl >= 2 && <Bench m={m} at={[1.45, 0.07, 1.68]} ry={Math.PI} />}
-      {live && lvl >= 3 && [-0.82, 0.82].map((x) => <Planter key={x} m={m} at={[x, 0.07, 0.95]} />)}
-      {live && lvl >= 8 && [-1, 1].map((sd) => <Flag key={sd} at={[sd * 1.62, 0.07, 0.86]} color={NAVY} tall={1.3} star={lvl >= 10} />)}
+      {live && lvl >= 3 && [-0.82, 0.82].map((x) => <Planter key={x} m={m} at={[x, 0.07, 0.62]} />)}
+      {live && lvl >= 8 && [-1, 1].map((sd) => <Flag key={sd} at={[sd * 1.72, 0.07, 0.62]} color={NAVY} tall={1.3} star={lvl >= 10} />)}
       {live && <Pool r={0.8} z={1.3} />}
     </group>
   )
@@ -900,7 +907,7 @@ function SymphonyHall({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bu
           <Cyl m={m} at={[0, 0.07, 0]} r={0.36} h={0.14} c="#23232a" seg={28} />
           <Cyl m={m} at={[0, 0.15, 0]} r={0.31} h={0.03} c={BRASS} seg={28} />
           <Shaped m={m} geo={once('clef', () => new TubeGeometry(new CatmullRomCurve3(CLEF.map(([x, y]) => new Vector3(x, y, 0))), 90, 0.034, 8))} at={[0, 0.17, 0]} k={0.98} c={GOLD} />
-          <Ball m={m} at={[-0.068, 0.245, 0]} r={0.055} c={GOLD} />
+          <group userData={moves('clef')}><Ball m={m} at={[-0.068, 0.245, 0]} r={0.055} c={GOLD} /></group>
         </Upright>
       </group>
       {/* A grand piano under the stars. */}
@@ -972,10 +979,12 @@ function Dish({ m, at, r, ry = 0, tilt = 0.8 }: { m: Mat; at: V3; r: number; ry?
   return (
     <group position={at} rotation-y={ry}>
       <Cyl m={m} at={[0, r * 0.45, 0]} r={r * 0.14} r2={r * 0.24} h={r * 0.9} c="#b0bec5" seg={10} />
+      <group userData={moves('dish')}>
       <group position={[0, r * 0.95, 0]} rotation-x={tilt}>
         <Shaped m={m} geo={lathe(`dish|${r}`, [[0, 0], [r * 0.5, r * 0.08], [r * 0.85, r * 0.26], [r, r * 0.42], [r * 0.95, r * 0.42], [r * 0.8, r * 0.31], [r * 0.48, r * 0.14], [0, r * 0.06]], 24)} c={WHITE} />
         <Shaped m={m} geo={rods(`feed|${r}`, () => [0, 1, 2].map((i): Rod => [[Math.sin(i * 2.094) * r * 0.7, r * 0.24, Math.cos(i * 2.094) * r * 0.7], [0, r * 0.72, 0], r * 0.05]))} c="#78909c" />
         <Ball m={m} at={[0, r * 0.72, 0]} r={r * 0.1} c={ORANGE} />
+      </group>
       </group>
     </group>
   )
@@ -1047,12 +1056,13 @@ function SpaceCenter({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
         {[-0.225, 0.225].map((x) => <Box key={x} m={m} at={[x, 0.285, 0.52]} s={[0.05, 0.09, 0.92]} c="#ffca28" shadow={false} />)}
         <Box m={m} at={[0, 0.335, 0]} s={[0.82, 0.05, 0.82]} c="#7d878c" />
         {[0, 1, 2, 3].map((i) => <group key={i} rotation-y={(i * Math.PI) / 2 + Math.PI / 4}><Box m={m} at={[0, 0.42, rr + 0.06]} rot={[-0.35, 0, 0]} s={[0.06, 0.2, 0.05]} c={ORANGE} shadow={false} /></group>)}
-        <Rocket m={m} at={[0, py, 0]} h={rh} r={rr} />
+        <group position={[0, py, 0]} userData={moves('rocket')}>
+        <Rocket m={m} at={[0, 0, 0]} h={rh} r={rr} />
         {/* Strap-on boosters once it's a spaceport, four of them for deep space. */}
         {st >= 2 && (st === 3 ? [0.785, 2.356, 3.927, 5.498] : [0, Math.PI]).map((a) => {
           const br = rr * 0.52, bh = rh * 0.52, k = rr + br - 0.01
           return (
-            <group key={a} position={[Math.sin(a) * k, py, Math.cos(a) * k]}>
+            <group key={a} position={[Math.sin(a) * k, 0, Math.cos(a) * k]}>
               <Cyl m={m} at={[0, 0.06, 0]} r={br * 0.5} r2={br * 0.85} h={0.13} c="#546069" seg={12} />
               <Cyl m={m} at={[0, 0.1 + bh / 2, 0]} r={br} h={bh} c={ORANGE} seg={16} />
               <mesh position={[0, 0.1 + bh + br * 1.1, 0]} castShadow><coneGeometry args={[br, br * 2.2, 16]} />{m(WHITE)}</mesh>
@@ -1060,11 +1070,13 @@ function SpaceCenter({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
             </group>
           )
         })}
+        </group>
         {/* The gantry: a red lattice mast with a lift core, swing arms and a crane on top. */}
         <group position={[-0.72, 0.31, 0]}>
           <Shaped m={m} geo={mast(0.34, gh)} c="#d1362b" />
           <Box m={m} at={[0, gh / 2, 0]} s={[0.13, gh, 0.13]} c="#8b979d" />
           {Array.from({ length: bays }, (_, i) => <Box key={i} m={m} at={[0, 0.7 * (i + 1) - 0.037, 0]} s={[0.42, 0.03, 0.42]} c="#b0bec5" shadow={false} />)}
+          <group userData={moves('arm')}>
           {[0.36, 0.66].map((k) => (
             <group key={k} position={[0, gh * k, 0]}>
               <Box m={m} at={[0.17 + (0.72 - 0.17 - rr) / 2, 0, 0]} s={[0.72 - 0.17 - rr + 0.03, 0.05, 0.1]} c="#d1362b" />
@@ -1074,8 +1086,9 @@ function SpaceCenter({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
           {/* The white room at the crew's hatch. */}
           <Box m={m} at={[0.72 - rr * 0.72 - 0.1, gh * 0.865, 0]} s={[0.2, 0.17, 0.2]} c={WHITE} />
           <Box m={m} at={[0.27, gh * 0.835, 0]} s={[0.34, 0.05, 0.11]} c="#d1362b" />
+          </group>
           <Box m={m} at={[0, gh + 0.05, 0]} s={[0.4, 0.1, 0.4]} c="#d1362b" />
-          <Box m={m} at={[0.18, gh + 0.15, 0]} s={[0.8, 0.06, 0.07]} c="#ffca28" />
+          <group userData={moves('arm')}><Box m={m} at={[0.18, gh + 0.15, 0]} s={[0.8, 0.06, 0.07]} c="#ffca28" /></group>
           <Cyl m={m} at={[0, gh + 0.36, 0]} r={0.012} r2={0.022} h={0.54} c="#eceff1" seg={6} />
           <mesh position={[0, gh + 0.64, 0]}><sphereGeometry args={[0.035, 8, 6]} />{m('#ff1744')}</mesh>
         </group>
@@ -1134,7 +1147,7 @@ function SpaceCenter({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
         <group position={[2.35, 0.06, 1.42]} rotation-y={-0.35}>
           {[-0.24, 0.24].map((x) => <Box key={x} m={m} at={[x, 0.24, 0]} s={[0.04, 0.48, 0.04]} c="#455a64" shadow={false} />)}
           <Box m={m} at={[0, 0.58, 0]} s={[0.72, 0.24, 0.08]} c="#1c2226" />
-          <LitSign m={m} text="T-00:10:00" w={0.64} at={[0, 0.58, 0.046]} bg="#101417" fg="#ffb300" />
+          <group userData={moves('board')}><LitSign m={m} text="T-00:10:00" w={0.64} at={[0, 0.58, 0.046]} bg="#101417" fg="#ffb300" /></group>
         </group>
       )}
       {live && [[-2.65, 2.45], [2.65, 2.45], [-2.62, 1.5], [2.62, -2.62]].map(([x, z]) => <Tree key={`${x}${z}`} m={m} at={[x, 0.06, z]} s={0.62} />)}

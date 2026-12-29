@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
 local Ui = require(script.Parent.Parent.Ui)
+local BubbleRow = require(script.Parent.Parent.BubbleRow)
 local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Town = require(script.Parent.Parent.Town)
@@ -164,7 +165,7 @@ function Visit.start(ctx: any)
 		-- Clear of the banner below: its face is lifted 5 over its side and both cards' 3-px
 		-- outlines draw outside them, so this leaves a real ~12 px gap (10 left them touching).
 		local RATE_GAP = 5 + 3 + 3 + 12
-		local shadow, face = Ui.shadowed({ Name = "RateTown", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14 - 64 - RATE_GAP), Size = UDim2.fromOffset(w, 48), Parent = ctx.gui }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Color3.fromHex("#fff8e1") })
+		local shadow, face = Ui.shadowed({ Name = "RateTown", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14 - 64 - RATE_GAP), Size = UDim2.fromOffset(w, 48), Parent = ctx.gui }, { radius = 16, stroke = 3, drop = 4, dark = 0.3, color = Ui.WHITE })
 		rater = shadow
 		-- One centred row (label, stars, score) so the card has even margins whatever the label says
 		-- and whether or not the town has a score yet.
@@ -287,9 +288,10 @@ function Visit.start(ctx: any)
 				})
 				local helpShadow, helpFace = Ui.button({ Name = "Ask", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), Parent = gui }, "white", function()
 					help(uid)
-				end, { radius = 17, stroke = 3, drop = 3, flat = true, strokeColor = Ui.WHITE })
-				Ui.gradient("#f1fff4", "#b9f6ca").Parent = helpFace
-				Ui.text({ Text = actIcon(tostring(m:GetAttribute("Def") or "")), TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = helpFace })
+				end, { radius = 17, stroke = 3, drop = 3, flat = true })
+				-- Plain white with the dark outline, as every bubble over a town is (Kegan, 2026-12-29).
+				;(helpFace:FindFirstChildOfClass("UIGradient") :: UIGradient).Color = ColorSequence.new(Ui.WHITE)
+				BubbleRow.new(helpFace, { h = 34, size = 14, icon = 18 }).set(actIcon(tostring(m:GetAttribute("Def") or "")))
 				local tick = Ui.new("Frame", { Name = "Done", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex("#2e7d32"), BackgroundTransparency = 0.15, Parent = gui }, {
 					Ui.round(),
 					Ui.stroke(2, Ui.WHITE),

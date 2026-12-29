@@ -297,6 +297,20 @@ function RacewayHud.setUnderground(on: boolean)
 end
 
 local watchingDrive: Instance? = nil
+-- Pieces under each other inside one card's see-through frame (the WANTED stars, bounty and meter):
+-- EDGE between what you see of each (outline and drop counted), as between the stack's own cards.
+-- Returns the frame's height, from the first one's visible top to the last one's visible bottom.
+function RacewayHud.column(pieces: { GuiObject }): number
+	local y = 0
+	for i, g in pieces do
+		local above, below = Ui.edges(g)
+		local top = y + (if i > 1 then EDGE else 0) + above
+		setTop(g, top)
+		y = top + g.Size.Y.Offset + below
+	end
+	return y
+end
+
 function RacewayHud.layout()
 	local r = root()
 	if not r then
@@ -338,7 +352,7 @@ function RacewayHud.layout()
 		stackBottom = math.max(stackBottom, bottomOf(g) + below)
 		return bottomOf(g) + below + EDGE
 	end
-	for _, name in { "LabTimer", "LabSignal", "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "CaseCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "SandTimer", "BoneFinder", "PloughCard", "ShellPill", "StashPill", "MinePill", "NuggetPill", "GlobePill", "PostcardPill", "SandPill", "SpeedCard", "FathomAir", "FathomGear", "MotorBook", "MotorWord", "GuidePill" } do
+	for _, name in { "TrialTimer", "TrialWait", "LabTimer", "LabSignal", "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "CaseCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "SandTimer", "BoneFinder", "PloughCard", "ShellPill", "StashPill", "MinePill", "NuggetPill", "GlobePill", "PostcardPill", "SandPill", "SpeedCard", "FathomAir", "FathomGear", "MotorBook", "MotorWord", "GuidePill" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
 			local beside = if name == "NuggetPill" then "BoneFinder" elseif name == "GlobePill" then "PloughCard" else nil

@@ -71,10 +71,16 @@ local Emu = require("./roblox")
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
+-- (The drawn icons, once tools/icons/build.mjs has run.)
+if fs.isFile("build/icons/list.json") then
+	emu.require(RS.Shared.IconImages).sheet = 1
+end
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 
 local W, H = 1280, 800
 if process.env.SIZE then
+	-- (A phone has a touch screen: no key letters.)
+	game:GetService("UserInputService").TouchEnabled = (tonumber(string.match(process.env.SIZE, "x(%d+)")) or 800) < 500
 	local w, h = string.match(process.env.SIZE, "(%d+)x(%d+)")
 	W, H = tonumber(w), tonumber(h)
 end
@@ -108,6 +114,17 @@ do
 		table.insert(ids, `"{id}"`)
 	end
 	player:SetAttribute("FoundPlaces", `[{table.concat(ids, ",")}]`)
+end
+do
+	-- (Some of the Explorer's Book: two pages in five, and all of the Hub's.)
+	local Areas, Book = require("../../src/shared/FoundAreas"), require("../../src/shared/ExplorerBook")
+	local pages = {}
+	for i, p in Book.PAGES do
+		if i % 5 < 2 or Areas.of(p) == "hub" then
+			pages[p.id] = 1
+		end
+	end
+	player:SetAttribute("Book", Book.encode(pages))
 end
 if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
 
@@ -245,6 +262,17 @@ print("map open:", c ~= nil)
 if c then
 	count(c)
 	dump("map")
+	-- The count's list, open; then its LIST_PICK (velora...), tapped.
+	signalFor(c:FindFirstChild("Found"), "Activated"):Fire()
+	Emu.resumeWaits()
+	dump("found")
+	local pick = c:FindFirstChild("Area" .. (process.env.LIST_PICK or "velora"), true)
+	if pick then
+		signalFor(pick, "Activated"):Fire()
+		Emu.resumeWaits()
+		c, panel = card()
+		dump("foundpick")
+	end
 	-- The + button twice, then - back out.
 	local plus = c:FindFirstChild("ZoomIn", true)
 	signalFor(plus, "Activated"):Fire()
@@ -282,9 +310,7 @@ if c then
 	panel:Destroy()
 end
 -- The Warp menu's small map.
-local button = root:FindFirstChild("WarpButton", true)
-local tap = if button:IsA("TextButton") then button else button:FindFirstChildWhichIsA("TextButton", true)
-signalFor(tap, "Activated"):Fire()
+Warp.open()
 Emu.resumeWaits()
 local picker = root:FindFirstChild("WarpPicker", true)
 if picker then

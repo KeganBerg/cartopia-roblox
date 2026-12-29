@@ -242,9 +242,7 @@ do
 end
 local Warp = emu.require(Client.Popups.Warp)
 Warp.start({ gui = root, toast = function() end, setVisit = function() end, tile = 56 })
-local button = root:FindFirstChild("WarpButton", true)
-local tap = if button:IsA("TextButton") then button else button:FindFirstChildWhichIsA("TextButton", true)
-signalFor(tap, "Activated"):Fire()
+Warp.open()
 Emu.resumeWaits()
 local picker = root:FindFirstChild("WarpPicker", true)
 print("picker:", picker ~= nil)

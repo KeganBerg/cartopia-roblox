@@ -22,11 +22,11 @@ import { pathToFileURL } from 'node:url'
 import { place, Ry, I } from './cityfit.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
-const AREAS = ['world', 'town', 'merged', 'raceway', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms', 'bunker', 'museum', 'motormuseum', 'motornight', 'phantom', 'country', 'guspipes', 'depths', 'island', 'desert', 'reserve', 'exchange', 'stormcenter', 'manor', 'snow', 'valley', 'serpent', 'clifflab', 'past', 'fathom', 'fathomgate', 'fathomrooms', 'blackgull', 'prison', 'mine', 'minegate', 'mineclimb', 'oldtown', 'oldtownbefore', 'linezero', 'station13']
-// Velora, Highvale and the furnished rooms come from tools/check/citydump.luau's pieces (placed
+const AREAS = ['world', 'town', 'merged', 'raceway', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms', 'windows', 'bunker', 'museum', 'motormuseum', 'motornight', 'phantom', 'country', 'guspipes', 'depths', 'island', 'desert', 'reserve', 'exchange', 'stormcenter', 'manor', 'snow', 'valley', 'serpent', 'clifflab', 'past', 'fathom', 'fathomgate', 'fathomrooms', 'blackgull', 'prison', 'mine', 'minegate', 'mineclimb', 'oldtown', 'oldtownbefore', 'linezero', 'station13', 'suburbs']
+// Velora, Highvale, the furnished rooms and the windows built up close come from tools/check/citydump.luau's pieces (placed
 // as client/Farmland places them); tools/check/cityfit.mjs already holds them to "nothing
 // floating", so only flickering faces are counted for them here (cityfit's overlap rule covers the rest).
-const FROM_CITY = new Set(['city', 'rooms'])
+const FROM_CITY = new Set(['city', 'rooms', 'windows'])
 let cityJson = null
 function cityParts(which) {
   if (!cityJson) cityJson = JSON.parse(execFileSync('luau', [join(ROOT, 'tools/check/citydump.luau'), '-a', 'summer'], { cwd: ROOT, maxBuffer: 1 << 30 }).toString())
@@ -48,9 +48,14 @@ function cityParts(which) {
         for (const p of sp.pieces) if (!p.who) add(place(frame, p), p, `${src}.${si}.${p.n}`, sp.y - 0.6)
       })
     }
-    for (const list of [cityJson.metroFixed, cityJson.edgeFixed]) {
+    for (const list of [cityJson.metroFixed, cityJson.edgeFixed, cityJson.streetFixed]) {
       for (const p of list) if (!p.hidden) add(place({ p: [0, 0, 0], R: I }, { u: p.x, y: p.y, v: p.z, ry: p.ry, rx: p.rx }), p, `Fixed.${p.n}`, null)
     }
+  } else if (which === 'windows') {
+    // Whole buildings with the windows client/Facades builds up close, spread out along x.
+    cityJson.glazing.forEach((b, k) => {
+      for (const p of b.pieces) if (p.lod !== 'mid') add(place({ p: [k * 1000, 0, 0], R: I }, p), p, `${b.name}.${p.n}`, b.ground)
+    })
   } else {
     // Each room on its own, spread out along x so rooms don't meet.
     cityJson.rooms.forEach((room, k) => {

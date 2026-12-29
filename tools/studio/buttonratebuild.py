@@ -14,6 +14,13 @@ root, here = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(__file__).resolve
 if subprocess.run([sys.executable, str(here / "linezerobuild.py"), str(root)]).returncode:
     sys.exit(1)
 shutil.copy(here / "buttonrate.client.luau", root / "buttonrate.client.luau")
+# The check opens the starter gift itself, so it needs the HUD's context.
+p = root / "src/client/Popups/FirstWelcome.luau"
+a = "function FirstWelcome.start(ctx: any)\n"
+text = p.read_text(encoding="utf-8")
+if text.count(a) != 1:
+    sys.exit("buttonratebuild: FirstWelcome.start has changed")
+p.write_text(text.replace(a, a + "\t(_G :: any).BrCtx = ctx\n"), encoding="utf-8", newline="\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaButtonRate"

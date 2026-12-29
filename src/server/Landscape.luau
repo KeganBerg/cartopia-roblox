@@ -51,7 +51,10 @@ local function sampleAt(x: number, z: number): any
 	end
 	if math.max(math.abs(x), math.abs(z)) > Land.REACH then
 		if Edge.near(x, z, 40) then
-			return Edge.sample(x, z)
+			-- (Pressed down under the suburbs' streets, which are parts: shared/SuburbStreets.)
+			local e = Edge.sample(x, z)
+			e.h -= Edge.bed(x, z, e.road)
+			return e
 		elseif Desert.near(x, z, 40) then
 			return Desert.sample(x, z)
 		elseif Snowcrest.near(x, z, 40) then
@@ -781,7 +784,7 @@ local function oldRoad(parent: Instance, season: string?)
 end
 
 -- The trees: the towns' own pine and oak (Shared.Models), scaled up, in streamed groups of
--- 600 studs square. Parts the season leaves out (Catalog.SEASON_HIDE, "Hide") are dropped, and in
+-- 600 studs square (winter's oaks are bare trees of their own, shared/Nature). Parts the season leaves out (Catalog.SEASON_HIDE, "Hide") are dropped, and in
 -- winter the pines wear their snow.
 local function trees(parent: Instance, season: string?)
 	local Models = Shared:WaitForChild("Models")
@@ -792,6 +795,8 @@ local function trees(parent: Instance, season: string?)
 	local groups: { [string]: Model } = {}
 	local GROUP = 600
 	local names = { pine = "pine@1", oak = "tree@1" }
+	-- (Winter's oaks are the bare trees modelled for it, as client/TownTrees'.)
+	local Nature = require(Shared:WaitForChild("Nature")) :: any
 	local made = 0
 	local all = table.clone(Land.trees(season))
 	for _, t in Edge.trees(season) do
@@ -799,7 +804,12 @@ local function trees(parent: Instance, season: string?)
 	end
 	for _, t in all do
 		local x, z, y, kind, scale, turn = t[1], t[2], t[3], t[4], t[5], t[6]
-		local tree = Builder.build(names[kind])
+		local bare: Model? = if kind == "oak" and season == "winter" then Builder.build(Nature.tree(math.floor(x * 3 + z * 7))) else nil
+		if bare and Builder.boxed(bare) then
+			bare:Destroy()
+			bare = nil
+		end
+		local tree = bare or Builder.build(names[kind])
 		if not tree then
 			continue
 		end
@@ -808,7 +818,7 @@ local function trees(parent: Instance, season: string?)
 			tree:Destroy()
 			continue
 		end
-		if season then
+		if season and not bare then
 			for _, d in tree:GetDescendants() do
 				local hide = d:GetAttribute("Hide")
 				if typeof(hide) == "string" and string.find(hide, season, 1, true) then

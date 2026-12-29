@@ -208,6 +208,8 @@ local function label(parent: Instance, text: string, pos: UDim2, size: UDim2, co
 	l.TextStrokeColor3 = INK
 	l.TextStrokeTransparency = 0
 	l.TextXAlignment = align or Enum.TextXAlignment.Center
+	local SignText = require(Shared:WaitForChild("SignText")) :: any
+	SignText.mark(l, "LuckiestGuy")
 	l.Parent = parent
 	return l
 end
@@ -296,7 +298,7 @@ function Raceway.build(world: Instance): Instance
 		label(rows, "", UDim2.fromScale(0, y), UDim2.fromScale(0.7, 1 / Raceway.TOP * 0.9), WHITE, Enum.TextXAlignment.Left, `Name{i}`)
 		label(rows, "", UDim2.fromScale(0.7, y), UDim2.fromScale(0.3, 1 / Raceway.TOP * 0.9), WHITE, Enum.TextXAlignment.Right, `Time{i}`)
 	end
-	label(rows, "No laps yet: be the first!", UDim2.fromScale(0, 0.3), UDim2.fromScale(1, 0.2), Color3.fromHex("#c6d7ee"), nil, "Empty")
+	label(rows, "No laps yet: be the first!", UDim2.fromScale(0, 0.4), UDim2.fromScale(1, 0.2), Color3.fromHex("#c6d7ee"), nil, "Empty")
 
 	-- The podium's names (client/Raceway draws the podium: facing +x, 2 / 1 / 3 along z), over
 	-- the heads of whoever stands on each step, so a name never covers its driver.
