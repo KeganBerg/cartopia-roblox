@@ -22,7 +22,7 @@ const LISTS = [
   { from: ['tools/avatarfaces'], run: ['tools/avatarfaces/build.mjs'], out: ['src/shared/AvatarFaces.luau'] },
   { from: ['tools/trophies'], run: ['tools/trophies/build.mjs'], out: ['src/shared/TrophyArt.luau'] },
   { from: ['tools/paintflake'], run: ['tools/paintflake/build.mjs'], out: ['src/shared/Models/PaintCoat.luau', 'src/materials'] },
-  { from: ['tools/surfaces'], run: ['tools/surfaces/build.mjs'], out: ['src/shared/SurfaceSet.luau', 'src/materials'] },
+  { from: ['tools/surfaces'], run: ['tools/surfaces/build.mjs'], out: ['src/materials'] },
 ]
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' })
