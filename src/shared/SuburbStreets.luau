@@ -34,7 +34,7 @@ SuburbStreets.CURB = 0.4 -- the sidewalk's top over the asphalt (the city's: sha
 SuburbStreets.KERB = 1.2 -- the kerb stone's width
 local CURB, KERB = SuburbStreets.CURB, SuburbStreets.KERB
 local THICK, KERB_THICK = 2, 1
-local VERGE = 2.6 -- the ground banked up to the sidewalks' back edges reaches this far from them
+local VERGE = 4 -- the ground banked up to the sidewalks' back edges reaches this far from them
 local VERGE_FALL = 0.5 -- and goes down this much, into the ground
 local ARC = 24 -- pieces round each corner
 local RAMP = 8 -- the sidewalks come down to the ground over this much where the parts end
@@ -217,7 +217,7 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 					local stop = if e < 0 then Edge.FRONTAGE + WALK + 3 else Edge.HIGHWAY_KERB
 					local r0, r1 = if e < 0 then S - HALF else S + HALF - 1.6, if e < 0 then S - HALF + 1.6 else S + HALF
 					local function ground(a: number): number
-						return Edge.sample(Metro.toWorld(s * a, base + o * (r0 + r1) / 2)).h + 0.05
+						return Edge.sample(Metro.toWorld(s * a, base + o * (r0 + r1) / 2)).h + 0.015
 					end
 					local a = Edge.SOLID_U
 					while a > stop + 0.01 do
@@ -273,6 +273,39 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 			end
 		end
 	end
+	-- Where the roadside's solid ground meets the Terrain, which sags along its own edge: a strip over
+	-- the seam, from that ground down into the Terrain.
+	do
+		local line = Edge.BOX.v0 - S
+		local LONG, INNER, OUTER = 24, 2, 6
+		for _, s in { -1, 1 } do
+			local v = Edge.SOLID_FROM + 4
+			while v < Edge.BOX.v0 - 4 do
+				local to = math.min(v + LONG, Edge.BOX.v0 - 4)
+				-- (Round the street, whose own parts cross it.)
+				local lo, hi = line - WALK - VERGE, line + WALK + VERGE
+				if v < lo and to > lo then
+					to = lo
+				elseif v >= lo - 0.01 and v < hi then
+					v = hi
+					continue
+				end
+				local u0, u1 = s * (Edge.SOLID_U - INNER), s * (Edge.SOLID_U + OUTER)
+				local mx, mz = Metro.toWorld(s * (Edge.SOLID_U + 1), (v + to) / 2)
+				local made = Edge.material(mx, mz, Edge.sample(mx, mz), 0, season)
+				if made == "Snow" or made == "Grass" then
+					local function h(u: number, b: number): number
+						return Edge.sample(Metro.toWorld(u, b)).h
+					end
+					local a0, a1 = h(u0, v) + 0.03, h(u0, to) + 0.03
+					local fall = (a0 + a1) / 2 - (h(u1, v) + h(u1, to)) / 2 + 0.35
+					-- (Its right, facing on along v, is out along u.)
+					run("SuburbVerge", (u0 + u1) / 2, v, (u0 + u1) / 2, to, INNER + OUTER, a0, a1, green, greenM, nil, -s, fall)
+				end
+				v = to
+			end
+		end
+	end
 	-- The corners: each band as short blocks round the corner of the city's ground. (Neighbours
 	-- overlap on the inside of the bend: every other one sits a hair lower, so they never flicker.)
 	local B = Edge.BOX
@@ -297,7 +330,7 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 				end
 				local cu, cv = c[1] + r * math.cos(a), c[2] + r * math.sin(a)
 				local tu, tv = -math.sin(a), math.cos(a)
-				local y = Y + b[4] - (if k % 2 == 1 then 0.03 else 0)
+				local y = Y + b[4] - (if k % 2 == 1 then 0.008 else 0)
 				run(b[1], cu - tu * reach, cv - tv * reach, cu + tu * reach, cv + tv * reach, b[3] - b[2], y, y, b[5], b[6], b[7], b[8], b[9])
 			end
 		end
