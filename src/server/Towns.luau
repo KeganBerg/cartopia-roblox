@@ -355,6 +355,13 @@ function Towns.open(self: Towns, userId: number, save: any?)
 				self.store.useGame.setState({ tutorial = Tutorial.DONE })
 			end
 		end
+		self.store.useGame.setState({ tutorial = Tutorial.DONE, level = 12 })
+		for _, b in self.store.useGame.getState().buildings do
+			if b.def == "pizza" then
+				b.def = "arcade"
+				break
+			end
+		end
 		self.store.useGame.getState().tick(self.now())
 	end)
 	self.opening = false

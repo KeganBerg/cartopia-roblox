@@ -596,7 +596,7 @@ end
 -- ReplicatedStorage.Cartopia; world: Workspace.World (server/World), for the ground's height.
 function Trials.start(remotes: Instance, world: Instance, pitch: number)
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("LabFakeStore")) :: any)
 	local RunService = game:GetService("RunService")
 	local Gates = require(script.Parent.TrialGates) :: any
 	local QuestHooks = require(script.Parent.QuestHooks) :: any

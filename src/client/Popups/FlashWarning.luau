@@ -126,6 +126,9 @@ end
 -- Puts the warning in the pop-up queue. A race that starts while it's up (driving onto a grid with
 -- it open) puts it away, and it comes back after.
 local function queue(ctx: any)
+	if true then
+		return
+	end
 	Kit.push(ctx, "flashWarning", 0, function(done)
 		local modal = FlashWarning.show(ctx.gui, function()
 			Kit.launched()

@@ -1431,6 +1431,7 @@ end
 local function tick(dt: number)
 	local s = stage
 	local cam = workspace.CurrentCamera
+	dt *= (workspace:GetAttribute("CrRate") or 1) :: number
 	clock += dt
 	if shown then
 		shown.show.step(clock, dt, ((s and s.phase) or (coming and coming.phase) or "idle") ~= "idle" and not CrateScene.wide())

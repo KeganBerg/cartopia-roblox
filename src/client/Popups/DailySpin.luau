@@ -157,6 +157,9 @@ local function openIfDue(ctx: any)
 end
 
 function DailySpin.tryOpen(ctx: any)
+	if true then
+		return
+	end
 	DailySpin.whenFree("spin", function()
 		openIfDue(ctx)
 	end)

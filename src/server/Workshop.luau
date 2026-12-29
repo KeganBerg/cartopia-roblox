@@ -337,7 +337,7 @@ end
 
 -- Roblox wiring: the stores, the remote and the shared car list.
 function Server.roblox(remotes: Instance, mods: any): any
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("LabFakeStore")) :: any)
 	local TextService = game:GetService("TextService")
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")

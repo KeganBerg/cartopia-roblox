@@ -586,7 +586,7 @@ export type RobloxMods = {
 
 function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("LabFakeStore")) :: any)
 	local store: any = nil
 	pcall(function()
 		store = DataStoreService:GetDataStore(Server.STORE)

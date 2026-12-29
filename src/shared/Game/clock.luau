@@ -58,6 +58,7 @@ function ____exports.forceNight(f)
     force = f
 end
 function ____exports.dayPhase(now)
+    do return 0 end
     if now == nil then
         now = Date:now()
     end
