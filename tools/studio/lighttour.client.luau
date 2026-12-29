@@ -15,6 +15,9 @@
 --   LightSea   a material's name : Mango Key's sea sheets made of it, to compare the sun's glare on them
 --   LightSun   the island's lowest sun, in degrees (DayNight.ISLAND_SUN)
 --   LightAir   "<air hex> <mix 0-1> <haze added>" : Snowcrest's day air (DayNight.AIR.snow)
+--   LightCloth "<high> <low>" : how strongly sunlit cloth glows with the sun high and low (shared/SunCloth); "0 0" is off
+--   LightFind  "<part name> <n>" : looks at the nth nearest piece of that sunlit cloth ("any 1": of any), from its
+--              open side, and prints how many there are and of what
 -- LIGHTLOG prints every 3 s: the sun's real direction against the one asked for, and the frame rate.
 if not game:GetService("RunService"):IsStudio() then
 	return
@@ -95,6 +98,58 @@ workspace:GetAttributeChangedSignal("LightAir"):Connect(function()
 	local hex, mix, haze = string.match(tostring(workspace:GetAttribute("LightAir")), "(%S+)%s+(%S+)%s+(%S+)")
 	local S = require(Client.DayNight).AIR.snow
 	S.color, S.colorMix, S.haze = Color3.fromHex(hex), tonumber(mix), tonumber(haze)
+end)
+
+workspace:GetAttributeChangedSignal("LightCloth"):Connect(function()
+	local S = require(Shared:WaitForChild("SunCloth"))
+	local high, low = string.match(tostring(workspace:GetAttribute("LightCloth")), "(%S+)%s+(%S+)")
+	S.HIGH, S.LOW = tonumber(high), tonumber(low)
+	task.wait(0.5)
+	local v = game:GetService("MaterialService"):FindFirstChild(S.VARIANT)
+	print("LIGHT cloth", S.HIGH, S.LOW, "now", v and v.EmissiveStrength, v and v.EmissiveTint)
+end)
+workspace:GetAttributeChangedSignal("LightFind"):Connect(function()
+	local name, nth = string.match(tostring(workspace:GetAttribute("LightFind")), "(%S+)%s+(%d+)")
+	local from = workspace.CurrentCamera.CFrame.Position
+	local found, kinds = {}, {}
+	for _, p in workspace:GetDescendants() do
+		if p:IsA("BasePart") and p.MaterialVariant == "SurfSunCloth" and p.Transparency < 1 then
+			kinds[p.Name] = (kinds[p.Name] or 0) + 1
+			if name == "any" or p.Name == name then
+				table.insert(found, p)
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return (a.Position - from).Magnitude < (b.Position - from).Magnitude
+	end)
+	local list = {}
+	for k, n in kinds do
+		table.insert(list, k .. " " .. n)
+	end
+	print("LIGHT cloth found", #found, table.concat(list, ", "))
+	local p = found[tonumber(nth) or 1]
+	if not p then
+		return
+	end
+	-- (The most open of eight ways to stand and look at it.)
+	local best, look = -1, nil
+	local rules = RaycastParams.new()
+	rules.FilterDescendantsInstances = { p }
+	local far = math.clamp(p.Size.Magnitude * 1.4, 12, 40)
+	for k = 0, 7 do
+		local a = k * math.pi / 4
+		local way = Vector3.new(math.cos(a), -0.1, math.sin(a)).Unit
+		local hit = workspace:Raycast(p.Position, way * far, rules)
+		local open = if hit then hit.Distance else far
+		if open > best then
+			best, look = open, way
+		end
+	end
+	local at = p.Position + look * math.max(best - 1, 6)
+	local to = (p.Position - at).Unit
+	view = { at = at, yaw = math.atan2(-to.X, -to.Z), pitch = math.asin(to.Y) }
+	print("LIGHT looking at", p:GetFullName(), p.Position, p.Color:ToHex())
 end)
 
 local beam
