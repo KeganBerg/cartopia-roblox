@@ -67,4 +67,24 @@ local function show()
 	print("ROLLLOOK shown", want)
 end
 workspace:GetAttributeChangedSignal("RollLook"):Connect(show)
+-- "RollTune" recolours the volcano while it's held: "lake's fire,crust's clearness,falls' middle",
+-- such as "#ff5e10,0.2,#ff4a10", to pick a colour from pictures. Prints "ROLLLOOK tuned ...".
+workspace:GetAttributeChangedSignal("RollTune"):Connect(function()
+	local want = tostring(workspace:GetAttribute("RollTune"))
+	local fire, clear, fall = string.match(want, "^(#%x+),([%d%.]+),(#%x+)$")
+	if not fire then
+		return
+	end
+	for _, d in workspace:GetDescendants() do
+		if d.Name == "LakeFire" then
+			d.Color = Color3.fromHex(fire)
+		elseif d.Name == "LakeCrust" then
+			d.Transparency = tonumber(clear)
+		elseif d.Name == "Fall0" then
+			d.Color = Color3.fromHex(fall)
+		end
+	end
+	task.wait(0.4)
+	print("ROLLLOOK tuned", want)
+end)
 print("ROLLLOOK ready")

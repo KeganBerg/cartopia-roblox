@@ -20,8 +20,9 @@ def keep(name, img, q=90):
 # The front: two halves that share a strip, and more of it above and below for an upright phone.
 front = load('front', (2002, 2048))
 px = np.asarray(front).astype(np.float32); px[..., :3] = 255 * (px[..., :3] / 255) ** 0.86 # (the show darkens it round the edges)
-# (A lamp glints down the one end of the sign's board and not the other: taken out, round its bulb.)
-for y in [*range(676, 707), *range(721, 752)]: px[y, 1384:1403, :3] = np.linspace(px[y, 1383, :3], px[y, 1403, :3], 21)[1:-1]
+# (The ends of the sign's board catch the lamps differently, a glint on one and a shadow on the other: taken out, round their bulbs.)
+for x0, x1, rows in ((603, 616, [*range(684, 707), *range(721, 746)]), (1384, 1403, [*range(676, 707), *range(721, 752)])):
+    for y in rows: px[y, x0:x1, :3] = np.linspace(px[y, x0 - 1, :3], px[y, x1, :3], x1 - x0 + 2)[1:-1]
 front = Image.fromarray(px.astype(np.uint8))
 keep('wall', front.crop((0, 512, 1024, 1536))); keep('right', front.crop((978, 512, 2002, 1536)))
 tall = Image.new('RGBA', (1024, 1024)); tall.paste(front.crop((489, 0, 1513, 512)), (0, 0)); tall.paste(front.crop((489, 1536, 1513, 2048)), (0, 512))

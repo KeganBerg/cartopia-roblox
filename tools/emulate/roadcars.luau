@@ -25,6 +25,11 @@ world:SetAttribute("Pitch", 1400)
 world:SetAttribute("Rings", 2)
 world.Parent = game.Workspace
 
+local me = Instance.new("Player")
+me.UserId = 1
+me.Parent = game:GetService("Players")
+game:GetService("Players").LocalPlayer = me
+
 local WorldLife = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.WorldLife)
 local step = WorldLife.attach(world)
 local eye = Vector3.new(700, 40, 700)
@@ -77,6 +82,41 @@ for _, m in WorldLife.cars() do
 end
 print(`{near} cars within 150 studs`)
 
+-- Far shapes: the furthest cars are drawn as theirs and nothing else, the nearest as themselves.
+local function drawn(m: any): (number, number)
+	local own, far = 0, 0
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			local ok, ltm = pcall(function()
+				return d.LocalTransparencyModifier
+			end)
+			if not (ok and ltm == 1) then
+				if d.Name == "Far" then
+					far += 1
+				else
+					own += 1
+				end
+			end
+		end
+	end
+	return own, far
+end
+local asFar, asOwn, mixed = 0, 0, 0
+for _, m in WorldLife.cars() do
+	local own, far = drawn(m)
+	if far > 0 and own > 0 then
+		mixed += 1
+		print(`  {m:GetAttribute("Model")}: {own} of its own and {far} far pieces at once`)
+	elseif far > 0 then
+		asFar += 1
+	else
+		asOwn += 1
+	end
+end
+print(`{asFar} cars drawn as their far shape, {asOwn} as themselves`)
+assert(mixed == 0, "cars drawn twice")
+assert(asFar > 0, "no far shapes drawn")
+
 -- The wheels: on a car near the camera they roll (turning round the axle, staying in place).
 local Catalog = emu.require(RS.Shared.Models.Catalog)
 local car, cd = nil, math.huge
@@ -86,6 +126,16 @@ for _, m in WorldLife.cars() do
 		car, cd = m, d
 	end
 end
+assert(car, "no car with wheels in sight")
+-- (From right behind it, where it's drawn as itself.)
+eye = (car:GetPivot() * CFrame.new(0, 14, -30)).Position
+cam.CFrame = CFrame.lookAt(eye, car:GetPivot().Position)
+for _ = 1, 5 do
+	step(1 / 30, eye, nil)
+end
+local own, far = drawn(car)
+print(`up close: {own} of its own pieces, {far} far ones`)
+assert(own > 10 and far == 0, "still its far shape up close")
 assert(car, "no car with wheels in sight")
 local wheel = car:FindFirstChild(tostring(Catalog.WHEELS[car:GetAttribute("Model")][1]))
 local function relOf()

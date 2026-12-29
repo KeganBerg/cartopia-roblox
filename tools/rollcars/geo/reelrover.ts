@@ -215,7 +215,7 @@ export function reelroverGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // Strapped beside it: a green tackle box on the right, a bait bucket, the landing net on the left.
   k.add('mint', rbox(0.1, 0.06, 0.16, 0.01), [0.245, by + 0.036, -0.33])
-  k.add('dark', box(0.1, 0.006, 0.16), [0.245, by + 0.05, -0.33])
+  k.add('dark', box(0.104, 0.006, 0.164), [0.245, by + 0.05, -0.33])
   k.add('black', box(0.05, 0.008, 0.01), [0.245, by + 0.072, -0.33])
   k.add('dark', new CylinderGeometry(0.04, 0.034, 0.08, 14), [0.25, by + 0.046, -0.6])
   k.add('chrome', new TorusGeometry(0.04, 0.003, 5, 16), [0.25, by + 0.086, -0.6], [Math.PI / 2, 0, 0])

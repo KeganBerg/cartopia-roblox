@@ -746,8 +746,8 @@ function Planetarium({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
           </group>
         </Upright>
       </group>
-      {/* An orrery out front: a sun and its planets on brass rings. */}
-      <group position={[-1.2, 0.07, 1.22]}>
+      {/* An orrery out front: a sun and its planets on brass rings. (They go round: nothing else may stand within 0.65 of its middle.) */}
+      <group position={[-1.2, 0.07, 1.24]} scale={0.88}>
         <Upright>
           <Cyl m={m} at={[0, 0.06, 0]} r={0.26} r2={0.3} h={0.12} c="#d9d2c4" seg={20} />
           <Cyl m={m} at={[0, 0.32, 0]} r={0.03} r2={0.06} h={0.42} c={BRASS} seg={10} />
@@ -770,11 +770,11 @@ function Planetarium({ m, win, bulb, ghost, lvl }: { m: Mat; win: ReactNode; bul
           <Cyl m={m} at={[0, -0.16, 0]} r={0.022} h={0.07} c="#263238" seg={10} />
         </group>
       </group>
-      {live && [[-1.65, 0.2, 0.62], [1.6, 0.35, 0.68], [-1.62, -1.6, 0.7]].map(([x, z, s]) => <Tree key={`${x}${z}`} m={m} at={[x, 0.06, z]} s={s} />)}
+      {live && [[-1.65, 0.2, 0.62], [1.6, 0.15, 0.68], [-1.62, -1.6, 0.7]].map(([x, z, s]) => <Tree key={`${x}${z}`} m={m} at={[x, 0.06, z]} s={s} />)}
       {live && [-1, 1].map((sd) => <Lamp key={sd} m={m} bulb={bulb} at={[sd * 0.72, 0.07, 1.8]} />)}
       {live && lvl >= 2 && <Bench m={m} at={[1.45, 0.07, 1.68]} ry={Math.PI} />}
-      {live && lvl >= 3 && [-0.82, 0.82].map((x) => <Planter key={x} m={m} at={[x, 0.07, 0.95]} />)}
-      {live && lvl >= 8 && [-1, 1].map((sd) => <Flag key={sd} at={[sd * 1.62, 0.07, 0.86]} color={NAVY} tall={1.3} star={lvl >= 10} />)}
+      {live && lvl >= 3 && [-0.82, 0.82].map((x) => <Planter key={x} m={m} at={[x, 0.07, 0.62]} />)}
+      {live && lvl >= 8 && [-1, 1].map((sd) => <Flag key={sd} at={[sd * 1.72, 0.07, 0.62]} color={NAVY} tall={1.3} star={lvl >= 10} />)}
       {live && <Pool r={0.8} z={1.3} />}
     </group>
   )
