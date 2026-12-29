@@ -4,7 +4,7 @@
 -- Each icon is size pixels square, at the given offset in the sheet.
 
 return {
-	sheet = 0,
+	sheet = 84757338412782,
 	size = 128,
 	-- The level dial's band, whole: frame f (1 to dialFrames) fills f * dialStep degrees, at
 	-- dialOffset + ((f - 1) % dialCols, (f - 1) // dialCols) * dialCell, dialSize pixels square
