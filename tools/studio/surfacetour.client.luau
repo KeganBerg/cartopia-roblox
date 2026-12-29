@@ -133,10 +133,9 @@ player:GetAttributeChangedSignal("SfSee"):Connect(function()
 	if down == "down" then
 		to = eye + (to - eye).Unit * 14 - Vector3.new(0, 7, 0)
 	end
-	local character = player.Character
-	if character then
-		character:PivotTo(CFrame.new(eye - (to - eye).Unit * 10))
-	end
+	-- (Behind the camera, on the ground.)
+	local back = Vector3.new(eye.X - to.X, 0, eye.Z - to.Z).Unit * 10
+	game:GetService("ReplicatedStorage"):WaitForChild("SfAsk"):FireServer("SfPut", CFrame.new(eye.X + back.X, Metro.Y + 4, eye.Z + back.Z))
 	seeing = CFrame.lookAt(eye, to)
 	print("SURF see", asked, eye)
 end)
