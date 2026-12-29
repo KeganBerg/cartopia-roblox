@@ -359,15 +359,18 @@ function RaceFilm.build(id: string, key: string, o: Options, rest: () -> ()): Sc
 		-- The race's own strip and scenery (client/DragStrip), only what the cameras ever see of it.
 		local found: { any } = {}
 		local holder = Instance.new("Model")
-		for _, name in { `race:{venue}`, `race:{venue}:far` } do
-			local m = Builder.build(name)
-			if m then
-				-- (In a race the horizon rides along with the camera.)
-				m:PivotTo(CFrame.new(0, 0, if name == `race:{venue}` then 0 else 270))
-				m.Parent = holder
-			end
-			rest()
+		local scene, far = Builder.venue(venue)
+		if scene then
+			scene:PivotTo(CFrame.new())
+			scene.Parent = holder
 		end
+		rest()
+		if far then
+			-- (In a race the horizon rides along with the camera.)
+			far:PivotTo(CFrame.new(0, 0, 270))
+			far.Parent = holder
+		end
+		rest()
 		if venue == "main" then
 			DragStrip.mainStreet(holder, 70, Vector3.zero)
 			rest()

@@ -39,10 +39,10 @@ const STILL_FOR = {
     'DragwayLife.luau': 'm',
     'IceCave.luau': 'character',
     'IslandTemple.luau': 'mm.model',
-    'KartWorld.luau': 'b tree',
+    'KartWorld.luau': 'b tree gantry stand art',
     'Museum.luau': 'character',
     // (The strip its films are shot on; the cars' wheels turn in CardFilm.pose.)
-    'RaceFilm.luau': 'm',
+    'RaceFilm.luau': 'far',
     'WorldLife.luau': 'piece tree m',
   },
   'parked, or turning on a show stand': {
