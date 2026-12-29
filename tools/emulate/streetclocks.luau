@@ -17,8 +17,10 @@ local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
 local hours = tonumber(process.args[2]) or 10.15
-game:GetService("Lighting").ClockTime = hours
 local Clocks = emu.require(game.StarterPlayer.StarterPlayerScripts.Client.StreetClocks)
+Clocks.hour = function()
+	return hours
+end
 
 -- The face card as client/Farmland builds it: 2.7 x 2.7 x 0.96, unseen, tagged, gilt trim.
 local part = Instance.new("Part")

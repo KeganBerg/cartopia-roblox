@@ -22,7 +22,6 @@
 -- never stacked (no z-fighting). The start lights, the Best Lap board and the podium's names are
 -- the server's (server/Raceway): it lights them and writes them.
 
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -40,6 +39,8 @@ local HubEv = require(Shared:WaitForChild("HubEvents")) :: any
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local ClockShift = require(script.Parent:WaitForChild("ClockShift"))
 
 local Raceway = {}
 
@@ -1244,11 +1245,12 @@ local function garages()
 				part(m, Vector3.new(x1 - x0 - 4.4, 0.3, 0.36), at(fx - 1.2, 2.8, wz), col2)
 			end
 			part(m, Vector3.new(x1 - x0 - 4, 0.3, G.width - 1.2), at(fx - 1, H - 0.35, gz), white)
+			-- (A touch shorter than the ceiling's end, or the two flicker where they meet.)
 			for _, lx in { cx - 8, cx + 2, cx + 12 } do
 				for _, dz in { -9, 9 } do
-					lamp(part(m, Vector3.new(6, 0.2, 3), at(lx, H - 0.55, gz + dz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
+					lamp(part(m, Vector3.new(5.8, 0.2, 3), at(lx, H - 0.55, gz + dz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
 				end
-				lamp(part(m, Vector3.new(6, 0.2, 2), at(lx, H - 0.55, gz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
+				lamp(part(m, Vector3.new(5.8, 0.2, 2), at(lx, H - 0.55, gz), Color3.fromHex("#fffdf2"), Enum.Material.Neon))
 			end
 			-- The back wall: the team's colour, its name big, a bank of timing screens.
 			part(m, Vector3.new(0.4, H - 1, G.width - 1.2), at(back - 0.1, (H - 1) / 2, gz), col:Lerp(Color3.new(1, 1, 1), 0.1))
@@ -3512,8 +3514,8 @@ Raceway.cells = cells
 
 -- The night: lamps glow from dusk to dawn.
 local function night(): boolean
-	local t = Lighting.ClockTime
-	return t < 6.6 or t > 17.8
+	-- (Not Lighting.ClockTime: client/DayNight only uses it to stand the sun, and it never gets late.)
+	return clock.nightAmount(clock.dayPhase(ClockShift.now())) > 0.35
 end
 
 local function needsMet(list: { string }?): boolean

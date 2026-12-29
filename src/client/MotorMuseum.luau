@@ -9,7 +9,6 @@
 --   - Marge on the ticket desk (Talk), visitors by day, the clock over the doors keeping the city's time,
 --     the Hall of Lights' shadow pieces turning on their tables.
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -206,7 +205,7 @@ function MotorMuseum.start()
 			end
 			local parts: { BasePart }, cfs: { CFrame } = {}, {}
 			if here.Z > 60 and math.abs(here.X) < 60 then
-				local h, m = StreetClocks.angles(Lighting.ClockTime)
+				local h, m = StreetClocks.angles(StreetClocks.hour())
 				local middle = CFrame.new(M.CLOCK.a, M.CLOCK.y, M.CLOCK.l)
 				for tag, angle in { hourhand = h, minutehand = m } do
 					for _, x in tagged["inside/" .. tag] or {} do
