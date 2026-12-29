@@ -1,12 +1,9 @@
 --!nocheck
--- The fog with its depth and light (client/GroundFog, client/FogLight) run frame by frame: lamps,
--- headlights and sun shafts show in it when and where they should and never otherwise, nothing
--- pops from frame to frame, and it all stands down for a race. The scene is written out for
--- foglight.mjs to picture.
+-- The fog's banks and the lit fog under street lamps (client/GroundFog, client/FogLight) run frame by
+-- frame: it shows when and where it should and never otherwise, nothing pops from frame to frame, and
+-- it all stands down for a race. (How it looks: tools/emulate/fogstreet.mjs.)
 --
---   lune run tools/emulate/foglight.luau build/place.rbxl build/foglight.json      LOW=1: a phone
-local fs = require("@lune/fs")
-local serde = require("@lune/serde")
+--   lune run tools/emulate/foglight.luau build/place.rbxl      LOW=1: a phone
 local process = require("@lune/process")
 local R = require("@lune/roblox")
 local Emu = require("./roblox")
@@ -74,7 +71,7 @@ local clock = emu.require(SH.Game.clock)
 local phase = 0
 clock.dayPhase = function() return phase end
 local tex = emu.require(SH.AuraTextures)
-tex.foglight.id = if tex.foglight.id == 0 then 901 else tex.foglight.id
+tex.fogbank.id = if tex.fogbank.id == 0 then 901 else tex.fogbank.id
 local DayNight = emu.require(client.DayNight)
 local TownWeather = emu.require(client.TownWeather)
 TownWeather.now = function() return { wind = 0, rain = 0, snow = 0 } end
@@ -106,18 +103,6 @@ local function check(ok, msg)
 	if not ok then bad += 1 end
 end
 
-local function head(on)
-	local h = char:FindFirstChild("Headlights")
-	if on and not h then
-		h = Instance.new("Part")
-		h.Name = "Headlights"
-		h.CFrame = CF.new(-7, 2, -14) * CF.Angles(math.rad(-8), 0, 0)
-		h.Parent = char
-	elseif h and not on then
-		h:Destroy()
-	end
-end
-
 -- Runs `secs` of frames at 30 a second; returns the biggest change of any light in one frame.
 local t = 0
 local function run(secs, move)
@@ -127,42 +112,15 @@ local function run(secs, move)
 		if move then cam.CFrame = cam.CFrame + V(0, 0, -move / 30) end
 		nightNow = clock.nightAmount(phase)
 		Fog.step(0, t, 1 / 30)
-		Light.step(0, t, 1 / 30)
-		local f = ws:FindFirstChild("FogLight")
-		for i, p in f:GetChildren() do
-			local b = p:FindFirstChildOfClass("Beam")
-			local a = if b.Enabled then 1 - b.Transparency.Keypoints[2].Value else 0
+		Light.step(t, 1 / 30)
+		for i, p in ws.FogLight:GetChildren() do
+			local e = p:FindFirstChildOfClass("ParticleEmitter")
+			local a = if e.Enabled then 1 - e.LocalTransparencyModifier else 0
 			if was[i] then jump = math.max(jump, math.abs(a - was[i])) end
 			was[i] = a
 		end
 	end
 	return jump
-end
-
-local out = {}
-local function rgb(c) return { c.R, c.G, c.B } end
-local function v3(v) return { v.X, v.Y, v.Z } end
-local function dump(name)
-	local s = { beams = {}, puffs = {}, cam = { v3(cam.CFrame.Position), v3(cam.CFrame.LookVector) }, mist = DayNight.mist }
-	for _, p in ws.FogLight:GetChildren() do
-		local b = p:FindFirstChildOfClass("Beam")
-		if b.Enabled then
-			local keys = {}
-			for _, k in b.Transparency.Keypoints do table.insert(keys, { k.Time, 1 - k.Value }) end
-			table.insert(s.beams, { name = p.Name, p0 = v3((p.CFrame * CF.new(b.Attachment0.Position)).Position), p1 = v3((p.CFrame * CF.new(b.Attachment1.Position)).Position), w0 = b.Width0, w1 = b.Width1, a = keys, color = rgb(b.Color.Keypoints[1].Value) })
-		end
-	end
-	for _, w in Fog.state().list do
-		if w.on then
-			local e = w.air
-			table.insert(s.puffs, { at = v3(w.part.CFrame.Position), box = w.part.Size.X, size = e.Size.Keypoints[1].Value, peak = 1 - e.Transparency.Keypoints[2].Value, show = 1 - e.LocalTransparencyModifier, squash = e.Squash.Keypoints[1].Value, z = e.ZOffset, li = e.LightInfluence, color = rgb(e.Color.Keypoints[1].Value), tall = w.tall })
-		end
-	end
-	s.sun = { emu.require(SH.SunPath).towards(phase, clock.nightAmount(phase)) }
-	s.night, s.dusk, s.blocks = clock.nightAmount(phase), clock.duskAmount(phase), blocks
-	s.lamps = {}
-	for _, p in lamps do table.insert(s.lamps, v3(p.CFrame.Position)) end
-	out[name] = s
 end
 
 -- (Lune's CFrame.lookAt faces backwards.)
@@ -174,55 +132,35 @@ local function look(from, dir)
 end
 local STREET = look(V(0, 9, 14), V(0, 0, -1))
 phase, cam.CFrame = 0.5, STREET
-head(true)
 local j = run(24)
-local n = Light.state()
-print("  night street", n.lamps, n.heads, n.shafts, "mist", DayNight.mist)
-check(n.lamps >= (if low then 2 else 4) and n.lamps <= (if low then 3 else 8) and n.heads == 2 and n.shafts == 0, "lamps and headlights stand in the night fog, no sun shafts")
+local n, banks = Light.state().lamps, Fog.state().wisps
+print("  night street", n, banks, "mist", DayNight.mist)
+check(n >= (if low then 2 else 4) and n <= (if low then 3 else 9), "the fog under the lamps is lit at night")
+check(banks >= (if low then 3 else 8), "banks lie along the street")
+for _, o in Light.state().list do
+	check(o.part.CFrame.Position.Y < 4, "it lies on the ground, under the lamp")
+	break
+end
 check(j < 0.05, `nothing jumps, standing ({j})`)
-dump("night")
 j = run(8, 40)
 check(j < 0.05, `nothing jumps, driving past the lamps ({j})`)
 cam.CFrame = STREET
 DayNight.raceFog = { color = Color3.new(), near = 0, far = 100 }
 run(3)
-n = Light.state()
-check(n.lamps + n.heads + n.shafts == 0, "a race clears it")
+check(Light.state().lamps == 0, "a race clears it")
 DayNight.raceFog = nil
-head(false)
-
--- The hour the low sun is most golden, looking towards it across the street.
-local best = 0
-for p = 0.15, 0.45, 0.005 do
-	local k = clock.duskAmount(p) * math.clamp((0.45 - clock.nightAmount(p)) / 0.2, 0, 1)
-	if k > best then best, phase = k, p end
-end
-local sx, sy, sz = emu.require(SH.SunPath).towards(phase, clock.nightAmount(phase))
-print("  sunset phase", phase, "sun", sx, sy, sz)
-local toward = V(sx, 0, sz).Unit
-cam.CFrame = look(V(0, 9, -330), toward + V(0, 0.08, 0))
-j = run(30)
-n = Light.state()
-print("  sunset", n.lamps, n.heads, n.shafts)
-check((n.shafts > 2) == not low, "sun shafts at sunset, none on a phone")
-check(j < 0.05, `shafts come and go softly ({j})`)
-dump("sunset")
-phase = 0
-run(8)
-n = Light.state()
-check(n.lamps + n.heads + n.shafts == 0, "no lights standing in it at noon")
-cam.CFrame = STREET
 run(16)
-dump("noon")
--- Lanterns hang on posts and arches: no cone of their own (Snowcrest's gate).
-local names = {}
-for _, p in lamps do
-	names[p] = p.Name
-	p.Name = "ArchLantern"
-end
-phase, cam.CFrame = 0.5, STREET
+check(Light.state().lamps > 0, "and it comes back after")
+phase = 0
 run(12)
-check(Light.state().lamps == 0, "no cones under lanterns")
-for p, name in names do p.Name = name end
-if process.args[2] then fs.writeFile(process.args[2], serde.encode("json", out)) end
+check(Light.state().lamps == 0, "no lit fog at noon")
+-- Small lanterns hang on posts and arches: none under those (Snowcrest's gate). The old town's street
+-- lamps are called LanternGlass, and have it.
+for _, p in lamps do p.Name = "ArchLantern" end
+phase = 0.5
+run(12)
+check(Light.state().lamps == 0, "none under small lanterns")
+for _, p in lamps do p.Name = "LanternGlass" end
+run(12)
+check(Light.state().lamps > 0, "the old town's street lamps have it")
 if bad > 0 then process.exit(1) end

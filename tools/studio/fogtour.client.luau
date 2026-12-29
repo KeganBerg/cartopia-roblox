@@ -1,8 +1,8 @@
 --!nocheck
 -- The fog's Studio check, on the player's screen (tools/studio/fogbuild.py). Runs by itself once the town
--- is up, about 13 minutes; nothing to click. BEFORE is the fog as it was, AFTER the new one. Each stop prints FOGSHOT <name> (the red label says it too)
--- and holds still for 5 s: picture the window then. FOGRATE lines are the frame rate with the light in
--- the fog on and off. FOGDONE ends it.
+-- is up; nothing to click. Each stop prints FOGSHOT <name> (the red label says it too) and holds still
+-- for 5 s: picture the window then. FOGRATE lines are the frame rate with the fog as it is and with
+-- half the banks and none under the lamps (about what was live before). FOGDONE ends it.
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -20,7 +20,7 @@ local GroundFog, FogLight = require(Client:WaitForChild("GroundFog")), require(C
 local put = RS:WaitForChild("FogPut", 60)
 local HOURS = { noon = 0, sunset = 0.265, night = 0.5, sunrise = 0.74 }
 
-local QUICK = true -- only what was retuned after the first look, each also at 1.5 times the light (STRONG), and no frame rates; false: everything
+local QUICK = true -- three places and no frame rates, about 5 minutes; false: everything
 local view, slide = nil, 0
 RunService:BindToRenderStep("FogTourCam", Enum.RenderPriority.Camera.Value, function(dt)
 	if view then
@@ -53,7 +53,7 @@ local function shoot(name)
 	hide()
 	words.Text = "TEST BUILD (Claude)  " .. name
 	local s, g = FogLight.state(), GroundFog.state()
-	print(string.format("FOGSHOT %s: fog %.2f, wisps %d, lamps %d, heads %d, shafts %d", name, g.fog, g.wisps, s.lamps, s.heads, s.shafts))
+	print(string.format("FOGSHOT %s: fog %.2f, wisps %d, lamps %d", name, g.fog, g.wisps, s.lamps))
 	task.wait(5)
 end
 local function hour(name)
@@ -70,51 +70,18 @@ local function stand(at, dir, settle)
 	view = CFrame.lookAt(at + Vector3.new(0, 5, 0), at + Vector3.new(0, 5, 0) + dir)
 	task.wait(settle or 9)
 end
--- The fog as it was (true) or as it is now.
-local DayNight, FogLook = require(Client:WaitForChild("DayNight")), require(Shared:WaitForChild("FogLook"))
-local NEW = { lamp = FogLight.LAMP.strength, head = FogLight.HEAD.strength, sun = FogLight.SUN.strength, pool = GroundFog.POOL, low = GroundFog.POOL_LOW, peak = GroundFog.PEAK, gone = GroundFog.NEAR_GONE, full = GroundFog.NEAR_FULL, solid = GroundFog.TALL.solid, night = FogLook.NIGHT, glow = GroundFog.MOONGLOW }
+-- Half the banks and none under the lamps (true), or the fog as it is.
+local DayNight = require(Client:WaitForChild("DayNight"))
+local NEW = { lamps = FogLight.LAMP.count, pool = GroundFog.POOL }
 local function before(on, settle)
-	FogLight.LAMP.strength = if on then 0 else NEW.lamp
-	FogLight.HEAD.strength = if on then 0 else NEW.head
-	FogLight.SUN.strength = if on then 0 else NEW.sun
+	FogLight.LAMP.count = if on then 0 else NEW.lamps
 	GroundFog.POOL = if on then 16 else NEW.pool
-	GroundFog.PEAK = if on then 0.5 else NEW.peak
-	GroundFog.NEAR_GONE = if on then 26 else NEW.gone
-	GroundFog.NEAR_FULL = if on then 80 else NEW.full
-	GroundFog.TALL.solid = if on then 0 else NEW.solid
-	GroundFog.MOONGLOW = if on then 0 else NEW.glow
-	FogLook.NIGHT = if on then 0.6 else NEW.night
 	-- (Every bank is laid afresh: a race's fog for an instant clears them all.)
 	DayNight.raceFog = { color = Color3.new(0.5, 0.5, 0.6), near = 5000, far = 9000 }
 	RunService.RenderStepped:Wait()
 	RunService.RenderStepped:Wait()
 	DayNight.raceFog = nil
 	task.wait(settle or 10)
-end
--- (A cone takes its brightness when it's hung: the ones already up are given it here.)
-local function hung(bright)
-	FogLight.LAMP.bright = bright
-	for _, p in workspace:WaitForChild("FogLight"):GetChildren() do
-		if p.Name == "LampCone" then
-			p:FindFirstChildOfClass("Beam").Brightness = bright
-		end
-	end
-end
-local function both(name)
-	before(true)
-	shoot(name .. " BEFORE")
-	before(false)
-	shoot(name .. " AFTER")
-	if QUICK then
-		local L, S = FogLight.LAMP, FogLight.SUN
-		hung(L.bright * 1.5)
-		before(false)
-		S.strength = NEW.sun * 1.5
-		task.wait(8)
-		shoot(name .. " STRONG")
-		hung(L.bright / 1.5)
-		S.strength = NEW.sun
-	end
 end
 -- Before and after by turns; each turn is counted for 4 s.
 local function rate(name)
@@ -163,27 +130,16 @@ for _, s in order do
 	local ok, why = pcall(function()
 		hour("night")
 		stand(s[2], s[3], 8)
-		both(s[1] .. " night")
+		task.wait(12)
+		shoot(s[1] .. " night")
 		if s[1] == "velora-street" then
-			-- (What a driver's headlights would hang on, at the nose of a car.)
-			local h = Instance.new("Part")
-			h.Name, h.Anchored, h.CanCollide, h.Transparency, h.Size = "Headlights", true, false, 1, Vector3.one * 0.2
-			local ground = s[2] - Vector3.new(0, 4, 0)
+			-- (A car standing in it: does it stay easy to see?)
 			local car = require(Shared.Models.Builder).build("gtr")
-			local nose = CFrame.lookAt(ground + s[3] * 22, ground + s[3] * 60)
 			if car then
-				car:PivotTo(nose * CFrame.Angles(0, math.pi, 0))
+				car:PivotTo(CFrame.lookAt(s[2] - Vector3.new(0, 4, 0) + s[3] * 45, s[2] - Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.pi, 0))
 				car.Parent = workspace
-			end
-			h.CFrame = nose * CFrame.new(0, 2.2, -8) * CFrame.Angles(math.rad(-8), 0, 0)
-			h.Parent = player.Character
-			task.wait(3)
-			shoot("velora-street headlights")
-			view = view * CFrame.new(22, 0, -20) * CFrame.Angles(0, math.rad(50), 0)
-			task.wait(3)
-			shoot("velora-street headlights from the side")
-			h:Destroy()
-			if car then
+				task.wait(3)
+				shoot("velora-street car in the fog")
 				car:Destroy()
 			end
 			stand(s[2], s[3], 4)
@@ -194,7 +150,8 @@ for _, s in order do
 		end
 		hour("sunset")
 		stand(s[2], sunward("sunset"), 3)
-		both(s[1] .. " sunset, to the sun")
+		task.wait(12)
+		shoot(s[1] .. " sunset, to the sun")
 		view *= CFrame.Angles(0, math.rad(90), 0)
 		task.wait(5)
 		shoot(s[1] .. " sunset, across")

@@ -718,7 +718,7 @@ function Reflections.start()
 end
 
 -- The lit lamps near the camera, nearest first, none indoors, and how far into the night's lights it is
--- (0..1): client/FogLight stands a cone of light under them in fog.
+-- (0..1): client/FogLight lays lit fog under them.
 function Reflections.lamps(): ({ BasePart }, number)
 	return lamps, fade
 end

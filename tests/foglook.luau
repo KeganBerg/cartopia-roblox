@@ -55,8 +55,8 @@ return function(test)
 		end
 	end)
 
-	test("foglook: shafts and cones come and go without a step", function()
-		assert(FogLook.breath(0, 12) == 0 and FogLook.breath(12, 12) == 0 and FogLook.breath(6, 12) == 1)
+	test("foglook: the lit fog under a lamp comes and goes without a step", function()
+		assert(FogLook.lampLit(0) == 0 and FogLook.lampLit(0.6) == 1 and FogLook.lampLit(0.3) == 0.5)
 		assert(FogLook.coneSeen(5, 0, 160) == 0, "none in your face")
 		assert(FogLook.coneSeen(80, 0, 160) == 1)
 		assert(FogLook.coneSeen(170, 0, 160) == 0)

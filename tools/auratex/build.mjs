@@ -613,15 +613,21 @@ const hazeAir = () => {
   })
 }
 
-// Light standing in fog (client/FogLight: under street lamps, ahead of headlights, the low sun's
-// shafts): a soft bell across with no edge to it, and slow billows drifting down its length (it tiles).
-const fogLight = () => {
-  const roll = tileFbm(2100, 2, 3, 4), slow = tileFbm(2160, 1, 1, 2)
-  return downBeam(256, (x, y) => {
-    const u = (x + 1) / 2, v = (y + 1) / 2
-    const n = smooth(0.25, 0.75, 0.6 * roll(u, v) + 0.4 * slow(u, v))
-    const bell = Math.exp(-((y / 0.42) ** 2)) * (1 - smooth(0.6, 0.98, Math.abs(y)))
-    return [1, 1, 1, bell * (0.6 + 0.4 * n)]
+// Ground fog (client/GroundFog, client/FogLight): four billows on one sheet, each its own shape. Torn
+// wisps and gaps with real light and dark in them, so banks of it read as fog and not as a film.
+const fogBank = () => {
+  const cells = [0, 1, 2, 3].map((k) => ({ warp: fbmOf(noise2(2100 + k * 40)), body: fbmOf(noise2(2110 + k * 40)), wisp: fbmOf(noise2(2120 + k * 40)) }))
+  return dithered(1024, (X, Y) => {
+    const cx = X < 0 ? 0 : 1, cy = Y < 0 ? 0 : 1, { warp, body, wisp } = cells[cy * 2 + cx]
+    const x = X * 2 + 1 - 2 * cx, y = Y * 2 + 1 - 2 * cy, d = Math.hypot(x, y)
+    const wx = x + 0.7 * (warp(x * 1.6 + 9, y * 1.6 + 4, 4) - 0.5), wy = y + 0.7 * (warp(x * 1.6 + 40, y * 1.6 + 21, 4) - 0.5)
+    const b = body(wx * 1.7 + 20, wy * 1.9 + 13, 5), w = wisp(wx * 3.6 + 7, wy * 4.2 + 30, 5)
+    const dens = smooth(0.3, 0.72, 0.62 * b + 0.38 * w + 0.34 * (1 - Math.hypot(wx, wy) * 1.25))
+    const a = dens * (1 - smooth(0.35, 0.95, d + 0.35 * (b - 0.5)))
+    // (Lit from above: its upper side paler, its hollows darker.)
+    const up = body(wx * 1.7 + 20, (wy - 0.16) * 1.9 + 13, 5)
+    const g = 0.8 + 1.1 * (b - up) + 0.16 * (w - 0.5) - 0.06 * y
+    return [g, g, g, a * (1 - smooth(0.82, 0.97, Math.max(Math.abs(x), Math.abs(y))))]
   })
 }
 
@@ -741,7 +747,7 @@ const TEXTURES = [
   { key: 'tyretrack', make: tyreTrack },
   { key: 'hazeroad', make: hazeRoad },
   { key: 'hazeair', make: hazeAir },
-  { key: 'foglight', make: fogLight },
+  { key: 'fogbank', make: fogBank },
   { key: 'stormfunnel', make: stormFunnel },
   { key: 'stormswirl', make: stormSwirl },
   { key: 'stormcloud', make: stormCloud },

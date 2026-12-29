@@ -8,7 +8,7 @@
 
 local FogLook = {}
 
-FogLook.NOON, FogLook.NIGHT, FogLook.DUSK = 0.28, 0.75, 1
+FogLook.NOON, FogLook.NIGHT, FogLook.DUSK = 0.28, 0.75, 0.85
 
 local function lerp(a: number, b: number, t: number): number
 	return a + (b - a) * t
@@ -73,18 +73,17 @@ function FogLook.scatter(cos: number): number
 	return math.clamp((hg(math.clamp(cos, -1, 1)) - low) / (high - low), 0, 1)
 end
 
--- A shaft of sunlight's strength `age` seconds into its `life`: in and out over a third of it each,
--- never a step.
-function FogLook.breath(age: number, life: number): number
-	return smooth(0, life * 0.35, age) * (1 - smooth(life * 0.65, life, age))
+-- How strongly a lamp lights the fog under it, 0..1, for how much fog there is.
+function FogLook.lampLit(k: number): number
+	return smooth(0, 0.6, k)
 end
 
--- A lamp's cone seen from `flat` studs off along the ground and `up` studs above the lamp: gone
--- before you walk into it (nothing ever fills the screen), full from 60 studs, gone again by `reach`;
--- and gone from overhead, where a cone of light has no side to see.
+-- The lit fog under a lamp, seen from `flat` studs off along the ground and `up` studs above the lamp: gone
+-- before you walk into it (nothing ever fills the screen), full from 48 studs, gone again by `reach`;
+-- and gone from overhead, where the lamp itself is over it.
 function FogLook.coneSeen(flat: number, up: number, reach: number): number
 	local d = math.sqrt(flat * flat + up * up)
-	return smooth(14, 60, d) * (1 - smooth(reach * 0.75, reach, d)) * (1 - smooth(0.45, 0.85, math.max(up, 0) / math.max(d, 1)))
+	return smooth(9, 48, d) * (1 - smooth(reach * 0.75, reach, d)) * (1 - smooth(0.45, 0.85, math.max(up, 0) / math.max(d, 1)))
 end
 
 return FogLook

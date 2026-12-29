@@ -8,8 +8,8 @@
 --     each melts away before the camera reaches it, so nothing ever fills the screen.
 --   - Depth: over the low wisps stand a few taller, thinner rolls that move faster, so the fog has a
 --     near and a far side as you go through it. Each bank is lit for where it stands: glowing towards
---     a low sun, cool in the shade of a hill or a building (FogLook.scatter). Light standing in the
---     fog (lamps, headlights, sun shafts) is client/FogLight's.
+--     a low sun, cool in the shade of a hill or a building (FogLook.scatter). The warm fog under
+--     the street lamps is client/FogLight's.
 --   - From the town's top-down view the wisps lie on the open land round the town, bigger and fewer;
 --     never over the town itself, whose buildings you're reading.
 --   - Stands down in races, indoors and underground (their own light), and in blowing weather.
@@ -33,22 +33,24 @@ local TownWeather = require(script.Parent:WaitForChild("TownWeather")) :: any
 
 local GroundFog = {}
 
-GroundFog.POOL, GroundFog.POOL_LOW = 28, 10
+GroundFog.POOL, GroundFog.POOL_LOW = 34, 12
 -- Every so many-th one is a tall roll (none on phones): this much bigger, this solid against a wisp.
-GroundFog.TALL = { every = 4, size = 1.35, solid = 0.5, speed = 2.2 }
-GroundFog.NEAR_GONE, GroundFog.NEAR_FULL = 20, 64 -- studs from the camera: melted away, and full
+GroundFog.TALL = { every = 5, size = 1.5, solid = 0.5, speed = 1.8 }
+GroundFog.NEAR_GONE, GroundFog.NEAR_FULL = 14, 52 -- studs from the camera: melted away, and full
 GroundFog.RANGE = 460 -- how far out wisps lie, on the ground
-GroundFog.PEAK, GroundFog.PEAK_HIGH = 0.56, 0.8 -- how solid one puff is at full fog (0.2 couldn't be seen over snow, Studio 2026-12-26); and from above
+GroundFog.PEAK, GroundFog.PEAK_HIGH = 0.6, 0.8 -- how solid one puff is at full fog (0.2 couldn't be seen over snow, Studio 2026-12-26); and from above
 GroundFog.MOONGLOW = 0.4 -- how much of its colour it keeps in the dark
 GroundFog.HIGH = 70 -- the camera this far over the ground is looking down on the land
 local LIFE = 13 -- seconds a puff lasts, about
-local LIVE = 4 -- puffs in the air over each box
+local LIVE = 7 -- puffs in the air over each box
+GroundFog.SIZE = 23 -- studs a puff is, near the ground
+GroundFog.SPREAD = 2.3 -- a bank's box, in puffs
 
 -- Cooler than sunlit snow by day and at sunset, paler than the streets by night: fog the colour of
 -- the ground it lies on can't be seen.
 local DAY = Color3.fromHex("#cfdcec")
-local NIGHT = Color3.fromHex("#a9b8e4")
-local DUSK = Color3.fromHex("#cdbfe0")
+local NIGHT = Color3.fromHex("#93a6e0")
+local DUSK = Color3.fromHex("#ecd6d4")
 -- Towards the low sun it takes the sun's own light; towards the moon, a little of the moon's.
 local SUNLIT = Color3.fromHex("#ffd2a0")
 local MOONLIT = Color3.fromHex("#ccd8ff")
@@ -73,6 +75,21 @@ local function ease(a: number, b: number, dt: number, seconds: number): number
 	return a + (b - a) * (1 - math.exp(-dt / seconds))
 end
 
+-- The fog's picture on an emitter: one of four billows each (AuraTextures.fogbank, two by two).
+function GroundFog.picture(e: ParticleEmitter)
+	local own = AuraTextures.fogbank
+	if own and own.id ~= 0 then
+		Pictures.set(e, "Texture", own.id)
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+		e.FlipbookMode = Enum.ParticleFlipbookMode.Loop
+		e.FlipbookFramerate = NumberRange.new(0)
+		e.FlipbookStartRandom = true
+	else
+		-- (stormpuff is soft all round; smokehaze's lit rim reads as bubbles this big.)
+		Pictures.set(e, "Texture", (AuraTextures.stormpuff or AuraTextures.smokehaze).id)
+	end
+end
+
 local function make(tall: boolean): Wisp
 	local p = Instance.new("Part")
 	p.Name = "Wisp"
@@ -81,8 +98,7 @@ local function make(tall: boolean): Wisp
 	p.Size = Vector3.new(70, 1, 70)
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Fog"
-	-- (stormpuff is soft all round; smokehaze's lit rim reads as bubbles this big.)
-	Pictures.set(e, "Texture", (AuraTextures.stormpuff or AuraTextures.smokehaze).id)
+	GroundFog.picture(e)
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	e.EmissionDirection = Enum.NormalId.Front
@@ -93,7 +109,7 @@ local function make(tall: boolean): Wisp
 	e.Rate = LIVE / LIFE
 	e.Rotation = NumberRange.new(-8, 8)
 	e.RotSpeed = NumberRange.new(-1, 1)
-	e.Squash = NumberSequence.new(if tall then -0.35 else -0.75) -- wide and low
+	e.Squash = NumberSequence.new(if tall then -0.9 else -1.3) -- wide and low: it hugs the ground, about to a car's windows
 	e.LightInfluence = 1
 	e.LightEmission = 0
 	e.LocalTransparencyModifier = 1
@@ -171,7 +187,7 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 	if tall then
 		size *= GroundFog.TALL.size
 	end
-	local gap = size * 1.1
+	local gap = size * 1.5
 	for _, o in wisps do
 		local q = o.part.CFrame.Position
 		-- (A tall roll may stand over a low wisp: that's the depth.)
@@ -179,14 +195,14 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 			return
 		end
 	end
-	local box = size * 1.8
+	local box = size * GroundFog.SPREAD
 	w.part.Size = Vector3.new(box, 1, box)
 	-- (The puffs leave its front, along the drift FogLook.lies moves with.)
 	local at = g + Vector3.new(0, size * (if tall then 0.24 else 0.14), 0)
 	w.part.CFrame = CFrame.lookAt(at, at + Vector3.new(2, 0, 0.9))
 	w.air.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.75, size * 0.12), NumberSequenceKeypoint.new(1, size * 1.15, size * 0.12) })
 	-- (Drawn a little toward the camera, or the ground cuts each puff in half.)
-	w.air.ZOffset = size * 0.35
+	w.air.ZOffset = size * 0.1
 	w.air.Transparency = solid(if high then GroundFog.PEAK_HIGH else GroundFog.PEAK * (if tall then GroundFog.TALL.solid else 1))
 	w.on, w.leaving, w.high, w.amount = true, false, high, 0
 	-- (In the sun, or in the shade of a hill or a building? Asked once: it stays where it's laid.)
@@ -248,7 +264,7 @@ function GroundFog.step(now: number, t: number, dt: number)
 	local up = if under then pos.Y - under else 0
 	local high = up > GroundFog.HIGH
 	-- From above: round the ground in the middle of the view, as wide and as big as it shows.
-	local cx, cz, range, size = pos.X, pos.Z, GroundFog.RANGE, 42
+	local cx, cz, range, size = pos.X, pos.Z, GroundFog.RANGE, GroundFog.SIZE
 	if high and under then
 		local d = math.min(up / math.max(-look.Y, 0.25), 1600)
 		cx, cz = pos.X + look.X * d, pos.Z + look.Z * d
@@ -282,7 +298,7 @@ function GroundFog.step(now: number, t: number, dt: number)
 				else
 					live += 1
 					-- (Bigger banks melt from further off: they reach that much nearer.)
-					local wide = o.part.Size.X / 1.8 / 42
+					local wide = o.part.Size.X / GroundFog.SPREAD / GroundFog.SIZE
 					local gone, full = GroundFog.NEAR_GONE * wide, GroundFog.NEAR_FULL * wide
 					local near = math.clamp((to.Magnitude - gone) / (full - gone), 0, 1)
 					local m = 1 - show * o.amount * near
@@ -293,12 +309,12 @@ function GroundFog.step(now: number, t: number, dt: number)
 					local shine = glow * o.sun * FogLook.scatter(to.Unit:Dot(sunward))
 					local c = plain:Lerp(lit, shine)
 					-- (Written only when it's moved enough to see.)
-					local key = math.round(night * 50) * 1e9 + math.round(c.R * 200) * 1e6 + math.round(c.G * 200) * 1e3 + math.round(c.B * 200)
+					local key = (math.round(night * 50) * 100 + math.round(dusk * 50)) * 1e9 + math.round(c.R * 200) * 1e6 + math.round(c.G * 200) * 1e3 + math.round(c.B * 200)
 					if key ~= o.tint then
 						o.tint = key
 						o.air.Color = ColorSequence.new(c)
-						-- (By night it holds some light of its own, or it's as dark as the street it lies on.)
-						o.air.LightInfluence = 1 - GroundFog.MOONGLOW * night
+						-- (By night and at dusk it holds some light of its own, or it's as dark as the street it lies on.)
+						o.air.LightInfluence = 1 - GroundFog.MOONGLOW * night - 0.5 * dusk
 					end
 				end
 			end
