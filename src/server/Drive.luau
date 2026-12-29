@@ -8,6 +8,7 @@
 -- Car models face +Z (the web's yaw convention); an avatar faces -Z, so the car is turned round.
 
 local Driver = require(script.Parent.Driver)
+local LeftCars = require(script.Parent.LeftCars)
 
 local Drive = {}
 
@@ -101,6 +102,8 @@ function Drive.set(player: Player, model: Model | false | nil)
 	end
 	car.Parent = character
 	hide(character, true)
+	-- (In a car again: the one they'd left goes.)
+	LeftCars.drop(player, car:GetPivot())
 	-- A copy of the avatar takes the driver's seat once its look has loaded (server/Driver).
 	task.spawn(function()
 		local ok, err = pcall(Driver.seat, character, car, Drive.SCALE)
