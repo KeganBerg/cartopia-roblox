@@ -282,6 +282,35 @@ return function(test)
 		expectEq(saves(store, "studio"):load(1), nil, "next Play loads")
 	end)
 
+	test("saves: what a newer version saved is kept, what this one cleared stays cleared", function()
+		local store = fakeStore()
+		local a = Saves.new({ store = store, job = "A", now = function() return clock end, wait = function() end, knows = {
+			save = { coins = true, recap = true },
+			boosts = { coins = true, home = { tier = true, items = function(id) return id == "sofa" end } },
+		} })
+		store.data.town_1 = {
+			save = { coins = 5, recap = { n = 1 }, submarine = { depth = 9 } },
+			boosts = { coins = 3, luck = 4, home = { tier = "loft", pool = 1, items = { sofa = 2, robot = 1 } } },
+			version = 1,
+		}
+		a:load(1)
+		local town, boosts = { coins = 6 }, { coins = 2, home = { tier = "flat", items = {} } }
+		expectEq(a:write(1, town, false, nil, boosts), true, "write")
+		expectEq(a:write(1, town, false), true, "a write with no boosts")
+		expectEq(a:write(1, town, true, nil, boosts), true, "last write")
+		local r = store.data.town_1
+		expectEq(r.save.coins, 6, "coins")
+		expectEq(r.save.submarine.depth, 9, "a part this version doesn't know")
+		expectEq(r.save.recap, nil, "a part it knows and cleared")
+		expectEq(r.boosts.coins, 2, "boost seconds")
+		expectEq(r.boosts.luck, 4, "a boost it doesn't know")
+		expectEq(r.boosts.home.tier, "flat", "home")
+		expectEq(r.boosts.home.pool, 1, "a part of the home it doesn't know")
+		expectEq(r.boosts.home.items.robot, 1, "furniture it doesn't know")
+		expectEq(r.boosts.home.items.sofa, nil, "furniture that was sold")
+		expectEq(town.submarine, nil, "the open town is left alone")
+	end)
+
 	local now = Js.JsDate.UTC(2026, 9, 17, 12)
 	Js.setClock(function()
 		return now
@@ -317,6 +346,34 @@ return function(test)
 		towns:open(1, saved)
 		expectEq(#towns:save(1).cars, #saved.cars, "cars after reload")
 		expectEq(towns:save(1).coins, saved.coins, "coins after reload")
+	end)
+
+	test("towns: knows every part of its own saves, and a newer version's part outlives a visit", function()
+		local knows = towns:knows()
+		towns:open(3, nil)
+		for key in towns:save(3) do
+			expectEq(knows[key], true, `knows {key}`)
+		end
+		-- Parts that are often empty.
+		for _, key in { "recap", "restoring2", "callCard", "showcase", "endless", "presets" } do
+			expectEq(knows[key], true, `knows {key}`)
+		end
+		expectEq(knows.submarine, nil, "a part no version has")
+		expectEq(knows.toasts, nil, "a part that isn't saved")
+		local saved = copy(towns:save(3))
+		towns:close(3)
+		saved.submarine = { depth = 9 }
+		saved.recap = { n = 1 }
+		local fake = fakeStore()
+		fake.data.town_3 = { save = saved, version = 1 }
+		local a = Saves.new({ store = fake, job = "A", now = function() return clock end, wait = function() end, knows = { save = knows } })
+		towns:open(3, (a:load(3)))
+		towns:run(3, "closeRecap")
+		a:write(3, towns:save(3), true)
+		expectEq(fake.data.town_3.save.submarine.depth, 9, "kept")
+		expectEq(fake.data.town_3.save.recap, nil, "closed for good")
+		expectEq(fake.data.town_3.save.coins, saved.coins, "coins")
+		towns:close(3)
 	end)
 
 	test("towns: the Flair and Trophy Road pages' actions", function()
