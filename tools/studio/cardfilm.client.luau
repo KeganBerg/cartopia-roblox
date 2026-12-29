@@ -13,6 +13,14 @@ local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local CardFilm = require(Client.CardFilm)
 local CardFilms = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").CardFilms)
 
+-- (The film now on, to know when its still picture goes.)
+local on: any = nil
+local load = CardFilm.load
+CardFilm.load = function(...)
+	on = load(...)
+	return on
+end
+
 local up = {}
 local function down()
 	for _, d in up do
@@ -73,6 +81,18 @@ local function plain(): number
 	return n / sum
 end
 player:GetAttributeChangedSignal("CfGo"):Connect(function()
+	-- (The game by itself for as long as a film: what stalls without one isn't a film's.)
+	do
+		local sum, list = 0, {}
+		while sum < 24 do
+			local dt = RunService.RenderStepped:Wait()
+			sum += dt
+			if dt > 0.045 then
+				table.insert(list, string.format("%.1fs:%.0f", sum, dt * 1000))
+			end
+		end
+		print("CARDFILM no film for 24 s  hitches " .. table.concat(list, " "))
+	end
 	for id in string.gmatch(player:GetAttribute("CfGo") or "", "%S+") do
 		local before = plain()
 		local inFront = front
@@ -82,24 +102,41 @@ player:GetAttributeChangedSignal("CfGo"):Connect(function()
 			worst = math.max(worst, RunService.RenderStepped:Wait())
 		end
 		local built = os.clock() - t0
-		task.wait(1.5)
+		local rolled = os.clock()
+		local under = 0 -- the worst frame behind the still picture, where a stall doesn't show
+		while on and not on.rolling() and os.clock() - rolled < 10 do
+			under = math.max(under, RunService.RenderStepped:Wait())
+		end
+		rolled = os.clock() - rolled
 		local parts = 0
 		for _, d in folder() and folder():GetDescendants() or {} do
 			parts += if d:IsA("BasePart") then 1 else 0
 		end
 		local dts, sum, late = {}, 0, 0
+		-- (When its lamps swell up, to hold against the hitches.)
+		local lamp = folder() and folder():FindFirstChildWhichIsA("Light", true) :: Light?
+		local up0, up1 = nil :: number?, nil :: number?
+		local bright = lamp and lamp.Brightness or 0
+		local hitches = {} -- when in the film, and how long
 		while sum < 12 do
 			local dt = RunService.RenderStepped:Wait()
 			table.insert(dts, dt)
 			sum += dt
+			if lamp and lamp.Brightness ~= bright then
+				bright = lamp.Brightness
+				up0, up1 = up0 or sum, sum
+			end
 			inFront = inFront and front
 			late += if dt > 0.0205 then 1 else 0
+			if dt > 0.045 then
+				table.insert(hitches, string.format("%.1fs:%.0f", sum, dt * 1000))
+			end
 		end
 		table.sort(dts)
 		down()
 		task.wait(1)
 		local after = plain()
-		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  no film %.1f before, %.1f after  %s", id, built, worst * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts, before, after, if inFront then "in front" else "NOT IN FRONT"))
+		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  rolls after %.1f s more (worst %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  no film %.1f before, %.1f after  %s", id, built, worst * 1000, rolled, under * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts, before, after, (if inFront then "in front" else "NOT IN FRONT") .. (if up0 then string.format("  lamps %.1f to %.1f s", up0, up1 :: number) else "  lamps steady") .. "  hitches " .. table.concat(hitches, " ")))
 	end
 	print("CARDFILM done")
 end)

@@ -350,7 +350,7 @@ local function step(dt: number)
 		else
 			DriftFx.other(key, root, 0)
 		end
-		DustFx.other(key, root.CFrame, speed, d)
+		DustFx.other(key, root.CFrame, speed, d, car.rig)
 		SnowTracks.car(key, car.rig, root.CFrame, d)
 		WetRoads.car(key, car.rig, root.CFrame, speed, d)
 		RainGlass.car(key, car.model, speed, d)
