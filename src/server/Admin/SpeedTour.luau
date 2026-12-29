@@ -334,6 +334,7 @@ function SpeedTour.cover(d: Deps, parent: Instance): Cover
 				up = false
 				slide(-1)
 				task.delay(0.4, function()
+					player:SetAttribute("SpeedTour", nil)
 					gui:Destroy()
 				end)
 			end, 26)
@@ -414,6 +415,13 @@ end
 
 local function visit(d: Deps, stop: any, cover: Cover, looks: number): (any, boolean)
 	local row: any = { stop = stop.id, how = stop.how }
+	if stop.how == "drive" and player:GetAttribute("RaceGhost") == nil then
+		-- Through the traffic, as in a race (client/Crashes): in Studio it drove into a car.
+		player:SetAttribute("RaceGhost", true)
+		undoable(function()
+			player:SetAttribute("RaceGhost", nil)
+		end)
+	end
 	if not travel(d, stop) then
 		row.missed = true
 		return row, false
@@ -476,6 +484,7 @@ function SpeedTour.run(d: Deps)
 		return
 	end
 	SpeedTour.running, stopped = true, false
+	player:SetAttribute("SpeedTour", true) -- (nothing pops up meanwhile: client/Picking)
 	local cover = SpeedTour.cover(d, player:WaitForChild("PlayerGui"))
 	RunService:BindToRenderStep("SpeedTour", Enum.RenderPriority.Last.Value + 8, function()
 		for i, props in hold do
@@ -552,6 +561,7 @@ function SpeedTour.run(d: Deps)
 	else
 		cover.hide()
 		cover.destroy()
+		player:SetAttribute("SpeedTour", nil)
 	end
 	SpeedTour.running = false
 end
