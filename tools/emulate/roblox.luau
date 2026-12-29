@@ -250,6 +250,8 @@ roblox.implementMethod("Instance", "WaitForChild", function(inst, name, timeout)
 	error(`emulator: {inst:GetFullName()} has no {name}`)
 end)
 
+-- (Nothing to download here: every mesh and picture is in at once.)
+roblox.implementMethod("ContentProvider", "PreloadAsync", function() end)
 roblox.implementMethod("TweenService", "Create", function(_, inst, _info, goal)
 	local tween, over = {}, {}
 	function tween:Play()

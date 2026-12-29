@@ -2,13 +2,14 @@
 """Turns a throwaway COPY of the repo into a check that runs real races by itself: racefilmbuild's
 in-memory saves and skipped flashing lights warning, and tools/studio/racerun's script.
 
-  python tools/studio/racerunbuild.py <copy>      (the copy must be under the temp folder)
+  python tools/studio/racerunbuild.py <copy> [main]      (the copy must be under the temp folder;
+                                                   main: only the Daily Run page and Main Street)
   rojo build <copy> -o <copy>/racerun.rbxl
 
 Play it only when it says FAKECHECK real=0. Never publish what it builds."""
 import json, pathlib, subprocess, sys
 
-if len(sys.argv) != 2:
+if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
 root = pathlib.Path(sys.argv[1]).resolve()
 if subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name("racefilmbuild.py")), str(root)]).returncode:
@@ -40,6 +41,8 @@ swap("src/server/init.server.luau", old, old + "\n;(_G :: any).RrTowns = towns")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "CartopiaRaceRun"
+if sys.argv[2:] == ["main"]:
+    d["tree"]["ReplicatedStorage"].setdefault("$attributes", {})["RaceRunOnly"] = "main"
 scripts = d["tree"]["StarterPlayer"]["StarterPlayerScripts"]
 scripts.pop("RaceFilmCheck")
 for tree in (scripts, d["tree"]["ServerScriptService"]):

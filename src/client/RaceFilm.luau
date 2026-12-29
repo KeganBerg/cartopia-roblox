@@ -178,6 +178,7 @@ local STROKES: { [string]: { { number } } } = {
 	N = { { 0, 0, 0, 2 }, { 0, 2, 2, 0 }, { 2, 0, 2, 2 } },
 	O = { { 0, 0, 0, 2 }, { 0, 2, 2, 2 }, { 0, 0, 2, 0 }, { 2, 0, 2, 2 } },
 	P = { { 0, 0, 0, 2 }, { 0, 2, 2, 2 }, { 0, 0.9, 2, 0.9 }, { 2, 0.9, 2, 2 } },
+	Q = { { 0, 0, 0, 2 }, { 0, 2, 2, 2 }, { 0, 0, 2, 0 }, { 2, 0, 2, 2 }, { 1.2, 0.8, 2.2, -0.2 } },
 	R = { { 0, 0, 0, 2 }, { 0, 2, 2, 2 }, { 0, 0.9, 2, 0.9 }, { 2, 0.9, 2, 2 }, { 0.8, 0.9, 2, 0 } },
 	S = { { 0, 2, 2, 2 }, { 0, 1, 0, 2 }, { 0, 1, 2, 1 }, { 2, 0, 2, 1 }, { 0, 0, 2, 0 } },
 	T = { { 1, 0, 1, 2 }, { 0, 2, 2, 2 } },
@@ -187,16 +188,19 @@ local STROKES: { [string]: { { number } } } = {
 	X = { { 0, 0, 2, 2 }, { 0, 2, 2, 0 } },
 	Y = { { 0, 2, 1, 1 }, { 2, 2, 1, 1 }, { 1, 0, 1, 1 } },
 	Z = { { 0, 2, 2, 2 }, { 0, 0, 2, 2 }, { 0, 0, 2, 0 } },
+	["!"] = { { 1, 0.75, 1, 2 }, { 1, 0, 1, 0.02 } },
 }
--- Writes `text` on a board's back face (its +z). False if it holds something there's no letter for.
-local function letter(board: BasePart, text: string, ink: Color3, into: Instance): boolean
+-- Writes `text` on a board's back face (its +z), or on a face of `size` whose middle and way out (+z)
+-- are `at`. False if it holds something there's no letter for.
+local function letter(board: BasePart, text: string, ink: Color3, into: Instance, at: CFrame?, face: Vector3?): boolean
 	local words = string.upper(text)
 	for c in string.gmatch(words, ".") do
 		if c ~= " " and not STROKES[c] then
 			return false
 		end
 	end
-	local size = board.Size
+	local size = face or Vector3.new(board.Size.X, board.Size.Y, 0)
+	local front = at or board.CFrame * CFrame.new(0, 0, board.Size.Z / 2)
 	local tall = math.min(size.Y * 0.56, size.X * 0.86 / (#words * 0.86))
 	local wide, thick = tall * 0.56, tall * 0.21
 	local x = -(#words * tall * 0.86 - tall * 0.3) / 2
@@ -209,13 +213,49 @@ local function letter(board: BasePart, text: string, ink: Color3, into: Instance
 			p.Color = ink
 			p.Material = Enum.Material.SmoothPlastic
 			-- (Each stroke a hair further out than the last, so crossing ones don't flicker.)
-			p.CFrame = board.CFrame * CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, size.Z / 2 + k * 0.012) * CFrame.Angles(0, 0, math.atan2(y1 - y0, x1 - x0))
+			p.CFrame = front * CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, k * 0.012) * CFrame.Angles(0, 0, math.atan2(y1 - y0, x1 - x0))
 			still(p)
 			p.Parent = into
 		end
 		x += tall * 0.86
 	end
 	return true
+end
+
+-- Which way each side of a part faces: turns a frame's +z out of it, the words the right way up.
+local SIDES: { [string]: CFrame } = {
+	Back = CFrame.new(),
+	Front = CFrame.Angles(0, math.pi, 0),
+	Right = CFrame.Angles(0, math.pi / 2, 0),
+	Left = CFrame.Angles(0, -math.pi / 2, 0),
+}
+-- Lays the words on every sign in `root` that can be read from `eye`, up to `far` studs off, for a
+-- picture in a ViewportFrame (which draws no writing on things).
+function RaceFilm.words(root: Instance, eye: Vector3, far: number)
+	for _, gui in root:GetDescendants() do
+		local p = gui.Parent
+		if not gui:IsA("SurfaceGui") or not p or not p:IsA("BasePart") or not SIDES[gui.Face.Name] then
+			continue
+		end
+		local label = gui:FindFirstChildWhichIsA("TextLabel", true)
+		if not label or label.Text == "" then
+			continue
+		end
+		local side = gui.Face == Enum.NormalId.Left or gui.Face == Enum.NormalId.Right
+		local size = Vector3.new(if side then p.Size.Z else p.Size.X, p.Size.Y, if side then p.Size.X else p.Size.Z)
+		local at = p.CFrame * SIDES[gui.Face.Name] * CFrame.new(0, 0, size.Z / 2)
+		local off = eye - at.Position
+		if off.Magnitude < far and off:Dot(-at.LookVector) > off.Magnitude * 0.12 then
+			-- (A name with a number in it has no letters here: its board cheers without it.)
+			local text = label.Text
+			if letter(p, text, label.TextColor3, root, at, size) or (string.sub(text, 1, 3) == "GO " and letter(p, "GO!", label.TextColor3, root, at, size)) then
+				if label.BackgroundTransparency < 1 then
+					p.Color = label.BackgroundColor3
+				end
+				gui:Destroy()
+			end
+		end
+	end
 end
 
 -- The car a racer drives, dressed.

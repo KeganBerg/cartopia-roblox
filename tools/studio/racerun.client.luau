@@ -99,6 +99,27 @@ local function daily()
 	say(errors == at and n > 20, `Daily Run page: {errors - at} errors, biggest scene {n} pieces`)
 end
 
+-- What stands over the lanes right now, the cars aside: each kind once, with its full name, size and
+-- place up the strip, so a thing seen floating in a picture can be traced to what made it.
+local FROM = Vector3.new(-30000, 0, 0) -- DragStrip's ORIGIN
+local seen = {}
+local function overLanes()
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local at = d.Position - FROM
+			if math.abs(at.X) < 15 and at.Y > 0.4 and at.Y < 13 and at.Z > -60 and at.Z < 1100 and d.Size.Magnitude < 25 then
+				local name = d:GetFullName()
+				-- (A racer's own part only when it has come away from the car.)
+				local car = name:find("RaceCars", 1, true) and d:FindFirstAncestorOfClass("Model")
+				if not seen[name] and not (car and (d.Position - car:GetPivot().Position).Magnitude < 18) then
+					seen[name] = true
+					print(string.format("RACERUN over the road: %s %s size %.1f %.1f %.1f at %.0f %.1f %.0f #%s", d.ClassName, name, d.Size.X, d.Size.Y, d.Size.Z, at.X, at.Y, at.Z, d.Color:ToHex()))
+				end
+			end
+		end
+	end
+end
+
 local function drag(mode, which)
 	local Remote, DragStrip, Builder = require(Client.Remote), require(Client.DragStrip), require(RS.Shared.Models.Builder)
 	local store = require(RS.Shared.Game.store)
@@ -130,7 +151,13 @@ local function drag(mode, which)
 	local same = new and shown and #shown:GetChildren() == #scene:GetChildren()
 	-- The driver's hands: hold for the launch, then a tap a second and the boost.
 	local hands, held, tap = DragStrip.hands, false, 0
+	table.clear(seen)
+	local looked = 0
 	local result = till(60, function()
+		if hands.gone() and os.clock() - looked > 1.5 then
+			looked = os.clock()
+			overLanes()
+		end
 		if not hands.gone() then
 			hands.down()
 			held = true
@@ -204,14 +231,21 @@ say(left == 0, string.format("track shapes: %d missing after %.0f s", left, wait
 local first
 local first
 -- (The kart race comes last: its win screen is left with a tap.)
-for _, step in { films, daily, function()
+-- (ReplicatedStorage's RaceRunOnly = "main": just the Daily Run page and Main Street's strip.)
+local steps = { films, daily, function()
 	first = drag("daily", nil)
 end, function()
 	-- A paint rival somewhere else than today's Daily Run.
 	drag("row", if first == "main" then "penny" else "sunny")
 end, function()
 	kart(2)
-end } do
+end }
+if RS:GetAttribute("RaceRunOnly") == "main" then
+	steps = { daily, function()
+		drag("row", "sunny")
+	end }
+end
+for _, step in steps do
 	-- (Daily Rewards opens by itself on a new save.)
 	pcall(require(Client.Hud).close)
 	clear()
