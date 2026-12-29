@@ -88,7 +88,11 @@ local function part(m, n, cf, size, hex)
 	p.Parent = m
 	return p
 end
-emu.require(client.DesertHQ).build = function(at)
+-- (REAL=1: the car's own meshes, when build/meshes.json holds them.)
+if process.env.REAL then
+	emu.require(game:GetService("ReplicatedStorage").Shared.Models.Builder).previewMeshes = true
+else
+	emu.require(client.DesertHQ).build = function(at)
 	local m = Instance.new("Model")
 	part(m, "Body", at * CFrame.new(0, 1.9, 0), Vector3.new(2.8, 2, 11), "#cf6a2c")
 	part(m, "Cowl", at * CFrame.new(0, 3, 0.2), Vector3.new(2.6, 0.8, 3), "#d9ae55")
@@ -99,6 +103,7 @@ emu.require(client.DesertHQ).build = function(at)
 		end
 	end
 	return m
+end
 end
 do
 	local c = Instance.new("Model")

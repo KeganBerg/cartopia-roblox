@@ -13,6 +13,7 @@ local Rush = require(Shared:WaitForChild("GemRush")) :: any
 local Mine = require(Shared:WaitForChild("Mine")) :: any
 local Kit = require(Shared:WaitForChild("MineKit")) :: any
 local Gate = require(Shared:WaitForChild("MineGate")) :: any
+local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
 local Motion = require(script.Parent.Motion) :: any
 local SandKit = require(script.Parent.SandKit) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -355,7 +356,26 @@ function Client.camp(model: Model, camp: CFrame)
 	end)
 	task.spawn(function()
 		local was = ""
+		local bare: Instance? = nil
+		-- (Their own titles would hang in front of the writing while they stand and read it.)
+		local function titles(head: Instance?, far: number)
+			for _, g in if head then head:GetChildren() else {} do
+				if g:IsA("BillboardGui") and (table.find(HeadTitles.ORDER, g.Name) or g.Name == HeadTitles.TOP) then
+					g.MaxDistance = far
+				end
+			end
+		end
 		while part.Parent do
+			local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
+			local reading = head ~= nil and (head.Position - part.Position).Magnitude < 24
+			if bare and (not reading or bare ~= head) then
+				titles(bare, HeadTitles.MAX_DISTANCE)
+				bare = nil
+			end
+			if reading then
+				bare = head
+				titles(head, 0.1)
+			end
 			local now = workspace:GetServerTimeNow()
 			local value = ReplicatedStorage:FindFirstChild("GemRushBoard") :: StringValue?
 			local key = `{Rush.week(now)}|{math.ceil(Rush.left(now) / 86400)}|{player:GetAttribute(Rush.ATTR)}|{Client.best()}|{if value then value.Value else ""}`
@@ -373,6 +393,7 @@ function Client.camp(model: Model, camp: CFrame)
 			seat.ActionText = if player:GetAttribute("MineSeat") == true then "Get out" else "Ride along"
 			task.wait(1)
 		end
+		titles(bare, HeadTitles.MAX_DISTANCE)
 	end)
 end
 -- The board's card: what there is to win, and the way in.

@@ -9,7 +9,7 @@ It prints FAKECHECK: play the place only when it says real=0. Never publish what
 import json, pathlib, runpy, sys
 
 here = pathlib.Path(__file__).resolve().parent
-if len(sys.argv) != 2:
+if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
 runpy.run_path(str(here / "linezerobuild.py"), run_name="__main__")  # stops here if a store is left
 root = pathlib.Path(sys.argv[1]).resolve()
@@ -41,6 +41,8 @@ for name, old in {
 swap("src/client/Popups/Kit.luau", "function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: string?, go: () -> () } }, h: number?)\n", "function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: string?, go: () -> () } }, h: number?)\n\trawset(_G :: any, 'MnButtons', list)\n")
 swap("src/client/Popups/Jackpot.luau", "\toverlay = Kit.overlay(ctx, false, close)\n", "\toverlay = Kit.overlay(ctx, false, close)\n\t;(_G :: any).MnShut = close\n")
 swap("src/client/Popups/SecretPrize.luau", "\tlocal claim = Ui.buy(", "\t;(_G :: any).MnShut = close\n\tlocal claim = Ui.buy(")
+if "quick" in sys.argv:
+    swap("tools/studio/minetour.server.luau", "local QUICK = false", "local QUICK = true")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD mine (Claude)"

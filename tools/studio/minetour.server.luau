@@ -33,6 +33,7 @@ end
 -- the ride out with its prize and photo, the Gem Rush board and a rush, both pieces hung at home, then
 -- another rush for the frame rate (by then the PC has settled). MN SHOT lines give each view's time,
 -- to find it among ownwindow.ps1's pictures.
+local QUICK = false -- (minebuild.py quick: only the ride out, the photo, the board and home)
 local ready = {}
 local tell = Instance.new("RemoteEvent")
 tell.Name = "MnTell"
@@ -86,7 +87,9 @@ local function all(player)
 	set("MnCamp", "0,2,50,180")
 	task.wait(9) -- (its ground has to come first)
 	run("home")
-	if not wait("the Lamp Room", 10, function()
+	if QUICK then
+		task.wait(4)
+	elseif not wait("the Lamp Room", 10, function()
 		local p = player.Character:GetPivot().Position
 		return Mine.where(p.X, p.Y, p.Z) == "lamp"
 	end) then
@@ -96,6 +99,7 @@ local function all(player)
 		run("home")
 	end
 	task.wait(3)
+	-- (The mouth and its dust, then the room's.)
 	local a, b = Mine.at("lamp", 28, 8, 4), Mine.at("lamp", 45, 7, 4)
 	set("MnCam", `{a.x},{a.y},{a.z} {b.x},{b.y},{b.z}`)
 	say("lamp-mouth")
@@ -106,17 +110,19 @@ local function all(player)
 	task.wait(6)
 	set("MnCam", "")
 	set("MnBot", true)
-	run("go violet")
-	for _, id in { "violet", "mill", "sump", "black" } do
+	if not QUICK then
+		run("go violet")
+	end
+	for _, id in if QUICK then {} else { "violet", "mill", "sump", "black" } do
 		wait(id, 100, function()
 			return room() == id
 		end)
 		say(`ride-{id}`)
 	end
-	wait("the end of black", 100, function()
+	wait("the end of black", if QUICK then 0 else 100, function()
 		return room() ~= "black"
 	end)
-	set("MnDone", 7)
+	set("MnDone", 8) -- (with 7 the ride out was refused)
 	task.wait(3)
 	run("shut") -- (every vein dug has its own card)
 	task.wait(1)
@@ -129,7 +135,8 @@ local function all(player)
 		return room() == "climb"
 	end)
 	say("climb")
-	wait("out", 150, function()
+	-- (Over a minute's ride.)
+	wait("out", 200, function()
 		return room() == nil
 	end)
 	say("leap")
@@ -179,13 +186,15 @@ local function all(player)
 		run("shut")
 		task.wait(2)
 	end
-	rush("rush")
+	if not QUICK then
+		rush("rush")
+	end
 	set("MnCam", `{x},{y},{z} {bx},{by},{bz}`)
 	say("rush-board-after")
 	task.wait(5)
 	set("MnCam", "")
 	set("MnGold", 5210)
-	task.wait(1)
+	task.wait(4)
 	set("MnHome", "apartment")
 	task.wait(4)
 	set("MnGoHome", true)
@@ -196,7 +205,12 @@ local function all(player)
 		say(`home-{piece}`)
 		task.wait(6)
 	end
-	set("MnCam", "")
+	set("MnCam", "off")
+	if QUICK then
+		say("done")
+		print("MN ALL done")
+		return
+	end
 	-- (The frame rate's only fair once the PC has settled: seven minutes in.)
 	while os.clock() - t0 < 430 do
 		task.wait(1)

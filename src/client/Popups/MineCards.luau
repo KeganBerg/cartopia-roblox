@@ -323,7 +323,7 @@ function MineCards.rushCard(ctx: any, week: number, kept: any, best: number, go:
 			end
 		end
 	end
-	Ui.text({ Name = "How", Text = "Gems in a row are worth up to 5 times as much. HOP for the ones in the air!", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(30, 334), Size = UDim2.new(1, -60, 0, 50), Parent = face })
+	Ui.text({ Name = "How", Text = "Gems in a row are worth up to 5 times as much. HOP for the high ones!", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(30, 334), Size = UDim2.new(1, -60, 0, 50), Parent = face })
 	local close = shut(overlay, after)
 	Kit.buttons(face, H - 66, { { text = "Close", kind = "grey", go = close }, { text = "Ride", kind = "green", go = function()
 		close()

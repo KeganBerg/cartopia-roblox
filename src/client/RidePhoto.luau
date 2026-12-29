@@ -15,27 +15,27 @@ local RidePhoto = {}
 
 RidePhoto.ASPECT = 3.9 / 2.5 -- the frame's opening (shared/HomeFurniture)
 -- Where the rider sits on the car's tail: up from its wheels, back from its middle, in car lengths.
-RidePhoto.SEAT = { up = 0.29, back = 0.13 }
+RidePhoto.SEAT = { up = 0.31, back = 0.19 }
 
 -- ---- The rider ------------------------------------------------------------------------------------
 
 -- Sitting down with both arms up: how each joint turns (an R15 body's, then a blocky R6 one's).
 local POSE: { [string]: CFrame } = {
-	RightShoulder = CFrame.Angles(math.rad(158), 0, math.rad(20)),
-	LeftShoulder = CFrame.Angles(math.rad(166), 0, math.rad(-24)),
+	RightShoulder = CFrame.Angles(math.rad(158), 0, math.rad(40)),
+	LeftShoulder = CFrame.Angles(math.rad(166), 0, math.rad(-44)),
 	RightElbow = CFrame.Angles(math.rad(14), 0, 0),
 	LeftElbow = CFrame.Angles(math.rad(22), 0, 0),
-	RightHip = CFrame.Angles(math.rad(82), 0, math.rad(8)),
-	LeftHip = CFrame.Angles(math.rad(82), 0, math.rad(-8)),
+	RightHip = CFrame.Angles(math.rad(52), 0, math.rad(58)),
+	LeftHip = CFrame.Angles(math.rad(52), 0, math.rad(-58)),
 	RightKnee = CFrame.Angles(math.rad(-58), 0, 0),
 	LeftKnee = CFrame.Angles(math.rad(-74), 0, 0),
-	Neck = CFrame.Angles(math.rad(8), 0, 0),
+	Neck = CFrame.Angles(math.rad(8), math.rad(-42), 0),
 	["Right Shoulder"] = CFrame.Angles(0, 0, math.rad(158)),
 	["Left Shoulder"] = CFrame.Angles(0, 0, math.rad(-166)),
 	["Right Hip"] = CFrame.Angles(0, 0, math.rad(82)),
 	["Left Hip"] = CFrame.Angles(0, 0, math.rad(-82)),
 }
-local KEEP = { "BasePart", "JointInstance", "SpecialMesh", "Decal", "Humanoid", "Clothing", "ShirtGraphic", "BodyColors", "CharacterMesh", "Accessory", "SurfaceAppearance", "Attachment", "WrapLayer", "WrapTarget", "Bone" }
+local KEEP = { "BasePart", "JointInstance", "AnimationConstraint", "SpecialMesh", "Decal", "Humanoid", "Clothing", "ShirtGraphic", "BodyColors", "CharacterMesh", "Accessory", "SurfaceAppearance", "Attachment", "WrapLayer", "WrapTarget", "Bone" }
 
 -- A copy of someone's body, posed, its hips at the origin and facing -Z (nil: no body to copy).
 local function rider(player: Player?): Model?
@@ -65,6 +65,12 @@ local function rider(player: Player?): Model?
 		if d:IsA("JointInstance") and d.Part0 and d.Part1 then
 			local a, b = d.Part0 :: BasePart, d.Part1 :: BasePart
 			table.insert(links, { a = a, b = b, to = d.C0 * (POSE[d.Name] or CFrame.identity) * d.C1:Inverse() })
+		elseif d:IsA("AnimationConstraint") and d.Attachment0 and d.Attachment1 then
+			-- (Roblox's newer bodies: a joint between two attachments.)
+			local a, b = d.Attachment0 :: Attachment, d.Attachment1 :: Attachment
+			if a.Parent and b.Parent and a.Parent:IsA("BasePart") and b.Parent:IsA("BasePart") then
+				table.insert(links, { a = a.Parent, b = b.Parent, to = a.CFrame * (POSE[d.Name] or CFrame.identity) * b.CFrame:Inverse() })
+			end
 		elseif d:IsA("BasePart") then
 			d.Anchored = true
 			d.LocalTransparencyModifier = 0
@@ -223,8 +229,14 @@ function RidePhoto.put(parent: GuiObject, player: Player?, name: string, w: numb
 			if not f.Parent then
 				return
 			end
-			local car = hq.build(at, Mine.CAR) :: Model?
+			local car = hq.build(CFrame.identity, Mine.CAR) :: Model?
 			if car then
+				-- (Built standing on the origin, at the length of a plinth's car, its nose along +Z.)
+				local _, size = car:GetBoundingBox()
+				local k = long / math.max(size.X, size.Z)
+				local pivot = car:GetPivot()
+				car:ScaleTo(car:GetScale() * k)
+				car:PivotTo(at * CFrame.Angles(0, math.pi, 0) * CFrame.new(pivot.Position * k) * pivot.Rotation)
 				car.Parent = vp
 				break
 			end
@@ -240,7 +252,7 @@ function RidePhoto.put(parent: GuiObject, player: Player?, name: string, w: numb
 			if who then
 				local scale = who:GetScale()
 				-- (Turned a little to the camera.)
-				who:PivotTo(at * CFrame.new(0, long * RidePhoto.SEAT.up + 0.5 * scale, long * RidePhoto.SEAT.back) * CFrame.Angles(0, math.rad(-48), 0))
+				who:PivotTo(at * CFrame.new(0, long * RidePhoto.SEAT.up + 0.5 * scale, long * RidePhoto.SEAT.back) * CFrame.Angles(0, math.rad(-24), 0))
 				who.Parent = vp
 				break
 			end
@@ -255,8 +267,11 @@ function RidePhoto.put(parent: GuiObject, player: Player?, name: string, w: numb
 end
 
 -- On a frame's glass at home (its RideSpot): the photo of whoever lives there.
+-- (Kept in PlayerGui and shown on the glass: a ViewportFrame draws nothing on a SurfaceGui that's in
+-- the world itself. Seen in Studio, 2026-12-29.)
+local hung: { [BasePart]: SurfaceGui } = {}
 function RidePhoto.on(part: BasePart, userId: number, name: string)
-	if not part.Parent or part:FindFirstChild("RideGui") then
+	if not part.Parent or hung[part] then
 		return
 	end
 	local gui = Instance.new("SurfaceGui")
@@ -268,7 +283,15 @@ function RidePhoto.on(part: BasePart, userId: number, name: string)
 	gui.MaxDistance = 70
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.ClipsDescendants = true
-	gui.Parent = part
+	gui.ResetOnSpawn = false
+	gui.Active = false
+	gui.Adornee = part
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	hung[part] = gui
+	part.Destroying:Connect(function()
+		hung[part] = nil
+		gui:Destroy()
+	end)
 	local all = Ui.new("Frame", { Name = "All", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
 	RidePhoto.put(all, Players:GetPlayerByUserId(userId), name, part.Size.X * 120)
 end

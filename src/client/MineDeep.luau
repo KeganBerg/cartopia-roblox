@@ -696,6 +696,8 @@ local function leap(result: string)
 	task.wait(math.max(0, 0.5 - (os.clock() - whiteAt)))
 	flying = true
 	player:SetAttribute("MineLeap", true)
+	-- (The quarry's own title waits until they're down: it came up across the car.)
+	;(require(script.Parent.PlaceBanner) :: any).yieldFor(0.7 + Mine.LEAP.time + 1.5)
 	Cart.stop()
 	player:SetAttribute("FullScreenUi", true)
 	api.drop()
