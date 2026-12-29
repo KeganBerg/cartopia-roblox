@@ -106,6 +106,10 @@ jobs:
         env:
           FPS: 0
 
+      # Lamps, headlights and sun shafts stand in the fog when they should, softly, and never in a race.
+      - name: Light in the fog
+        run: lune run tools/emulate/foglight.luau build/place.rbxl
+
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
 

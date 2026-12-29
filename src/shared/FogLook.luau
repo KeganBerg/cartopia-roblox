@@ -8,7 +8,7 @@
 
 local FogLook = {}
 
-FogLook.NOON, FogLook.NIGHT, FogLook.DUSK = 0.28, 0.6, 1
+FogLook.NOON, FogLook.NIGHT, FogLook.DUSK = 0.28, 0.75, 1
 
 local function lerp(a: number, b: number, t: number): number
 	return a + (b - a) * t
@@ -51,6 +51,40 @@ end
 -- the air. More of the ground is covered the more fog there is.
 function FogLook.lies(x: number, z: number, t: number, k: number): boolean
 	return noise((x - t * 2) / 210, (z - t * 0.9) / 210) > 0.68 - 0.4 * smooth(0, 1, k)
+end
+
+-- How thick the fog is at (x, z), 0..1: the same drifting patches as `lies`, but with soft edges, so
+-- a lamp's light swells as a bank rolls through it and thins as the bank goes by.
+function FogLook.thickness(x: number, z: number, t: number, k: number): number
+	local edge = 0.68 - 0.4 * smooth(0, 1, k)
+	return smooth(edge - 0.22, edge + 0.22, noise((x - t * 2) / 210, (z - t * 0.9) / 210))
+end
+
+-- How brightly fog shines towards you, 0..1, for `cos` the cosine between where you look and where
+-- the light is: water drops throw light onwards, so fog glows round a low sun and is plain with the
+-- sun at your back (the Henyey-Greenstein curve film and game fog use, stood between 0 and 1).
+FogLook.FORWARD = 0.55
+function FogLook.scatter(cos: number): number
+	local g = FogLook.FORWARD
+	local function hg(c: number): number
+		return (1 - g * g) / (1 + g * g - 2 * g * c) ^ 1.5
+	end
+	local low, high = hg(-1), hg(1)
+	return math.clamp((hg(math.clamp(cos, -1, 1)) - low) / (high - low), 0, 1)
+end
+
+-- A shaft of sunlight's strength `age` seconds into its `life`: in and out over a third of it each,
+-- never a step.
+function FogLook.breath(age: number, life: number): number
+	return smooth(0, life * 0.35, age) * (1 - smooth(life * 0.65, life, age))
+end
+
+-- A lamp's cone seen from `flat` studs off along the ground and `up` studs above the lamp: gone
+-- before you walk into it (nothing ever fills the screen), full from 60 studs, gone again by `reach`;
+-- and gone from overhead, where a cone of light has no side to see.
+function FogLook.coneSeen(flat: number, up: number, reach: number): number
+	local d = math.sqrt(flat * flat + up * up)
+	return smooth(14, 60, d) * (1 - smooth(reach * 0.65, reach, d)) * (1 - smooth(0.45, 0.85, math.max(up, 0) / math.max(d, 1)))
 end
 
 return FogLook

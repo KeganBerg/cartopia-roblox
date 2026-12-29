@@ -613,6 +613,18 @@ const hazeAir = () => {
   })
 }
 
+// Light standing in fog (client/FogLight: under street lamps, ahead of headlights, the low sun's
+// shafts): a soft bell across with no edge to it, and slow billows drifting down its length (it tiles).
+const fogLight = () => {
+  const roll = tileFbm(2100, 2, 3, 4), slow = tileFbm(2160, 1, 1, 2)
+  return downBeam(256, (x, y) => {
+    const u = (x + 1) / 2, v = (y + 1) / 2
+    const n = smooth(0.25, 0.75, 0.6 * roll(u, v) + 0.4 * slow(u, v))
+    const bell = Math.exp(-((y / 0.42) ** 2)) * (1 - smooth(0.6, 0.98, Math.abs(y)))
+    return [1, 1, 1, bell * (0.6 + 0.4 * n)]
+  })
+}
+
 // A puff of storm cloud for particles: lumpy and thin, thickest in the middle, its edge melting right
 // away (smokehaze has a lit rim, which reads as bubbles when they're this big).
 const stormPuff = () => {
@@ -729,6 +741,7 @@ const TEXTURES = [
   { key: 'tyretrack', make: tyreTrack },
   { key: 'hazeroad', make: hazeRoad },
   { key: 'hazeair', make: hazeAir },
+  { key: 'foglight', make: fogLight },
   { key: 'stormfunnel', make: stormFunnel },
   { key: 'stormswirl', make: stormSwirl },
   { key: 'stormcloud', make: stormCloud },

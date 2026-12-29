@@ -405,6 +405,7 @@ local LATE = {
 	"MeadowProps", -- benches, fences, snowmen, sleds and rocks on the open meadow
 	"AwayLife", -- other players' towns' cars, driving round their roads
 	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night
+	"FogLight", -- lamp light, headlights and the low sun's shafts standing in the fog
 	"CarLamps", -- head and tail lamps lit on every car that's driving at night
 	"HubTrees", -- the Hub square's and Motor Row's trees
 	"HubCrowds", -- the fans at the stunt park and Car Soccer, and the trees behind them
