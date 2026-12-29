@@ -7775,6 +7775,8 @@ local admin = Admin.new({
 			end
 		elseif id == "raceway" then
 			return if raceway.travel(player) then "drive" else nil, "nowhere"
+		elseif string.sub(id, 1, 6) == "speed:" then
+			spot = (require(script.Admin.SpeedCheck) :: any).spot(id, P.metro())
 		else
 			spot = P.spot(id)
 		end
@@ -7853,6 +7855,14 @@ local admin = Admin.new({
 	end,
 	live = live,
 	codes = codes,
+	speed = (require(script.Admin.SpeedReports) :: any).new({
+		store = if RunService:IsStudio() then nil else DataStoreService:GetDataStore("SpeedCheck_v1"),
+		http = HttpService,
+		uid = function(): string
+			return HttpService:GenerateGUID(false)
+		end,
+		version = game.PlaceVersion,
+	}),
 	stats = function(): { [string]: any }
 		local Stats = game:GetService("Stats")
 		return {

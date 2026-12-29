@@ -80,6 +80,31 @@ local function plain(): number
 	end
 	return n / sum
 end
+-- What Roblox holds of each kind, in MB, and what it's still fetching: what grew at a hitch is what
+-- it had stopped for.
+local Stats = game:GetService("Stats")
+local KINDS = { tex = "GraphicsTexture", mesh = "GraphicsMeshParts", solid = "GraphicsSolidModels", part = "GraphicsParts", smoke = "GraphicsParticles", hash = "GraphicsSpatialHash", inst = "Instances", lua = "LuaHeap" }
+local function held(): { [string]: number }
+	local out = { asks = game:GetService("ContentProvider").RequestQueueSize }
+	for name, tag in KINDS do
+		-- (A kind this Roblox doesn't have mustn't stop the check.)
+		local ok, mb = pcall(function()
+			return Stats:GetMemoryUsageMbForTag((Enum.DeveloperMemoryTag :: any)[tag])
+		end)
+		out[name] = if ok then mb else 0
+	end
+	return out
+end
+local function grew(a: { [string]: number }, b: { [string]: number }): string
+	local out = {}
+	for name, n in b do
+		if math.abs(n - a[name]) >= 0.05 then
+			table.insert(out, string.format("%s%+.1f", name, n - a[name]))
+		end
+	end
+	table.sort(out)
+	return if #out > 0 then "(" .. table.concat(out, ",") .. ")" else ""
+end
 player:GetAttributeChangedSignal("CfGo"):Connect(function()
 	-- (The game by itself for as long as a film: what stalls without one isn't a film's.)
 	do
@@ -118,8 +143,11 @@ player:GetAttributeChangedSignal("CfGo"):Connect(function()
 		local up0, up1 = nil :: number?, nil :: number?
 		local bright = lamp and lamp.Brightness or 0
 		local hitches = {} -- when in the film, and how long
+		local was = held()
+		local begun = was
 		while sum < 12 do
 			local dt = RunService.RenderStepped:Wait()
+			local now = held()
 			table.insert(dts, dt)
 			sum += dt
 			if lamp and lamp.Brightness ~= bright then
@@ -129,14 +157,16 @@ player:GetAttributeChangedSignal("CfGo"):Connect(function()
 			inFront = inFront and front
 			late += if dt > 0.0205 then 1 else 0
 			if dt > 0.045 then
-				table.insert(hitches, string.format("%.1fs:%.0f", sum, dt * 1000))
+				table.insert(hitches, string.format("%.1fs:%.0f%s", sum, dt * 1000, grew(was, now)))
 			end
+			was = now
 		end
+		local all = grew(begun, was)
 		table.sort(dts)
 		down()
 		task.wait(1)
 		local after = plain()
-		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  rolls after %.1f s more (worst %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  no film %.1f before, %.1f after  %s", id, built, worst * 1000, rolled, under * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts, before, after, (if inFront then "in front" else "NOT IN FRONT") .. (if up0 then string.format("  lamps %.1f to %.1f s", up0, up1 :: number) else "  lamps steady") .. "  hitches " .. table.concat(hitches, " ")))
+		print(string.format("CARDFILM %-10s ready in %.1f s (worst frame %.0f ms)  rolls after %.1f s more (worst %.0f ms)  %d parts  fps %.1f  p99 %.1f ms  worst %.1f ms  late %d of %d  no film %.1f before, %.1f after  %s", id, built, worst * 1000, rolled, under * 1000, parts, #dts / sum, dts[math.floor(#dts * 0.99)] * 1000, dts[#dts] * 1000, late, #dts, before, after, (if inFront then "in front" else "NOT IN FRONT") .. (if up0 then string.format("  lamps %.1f to %.1f s", up0, up1 :: number) else "  lamps steady") .. "  loaded " .. all .. "  hitches " .. table.concat(hitches, " ")))
 	end
 	print("CARDFILM done")
 end)
