@@ -35,7 +35,8 @@ local FogLight = {}
 FogLight.LAMP = { strength = 1, bright = 1.7, reach = 160, low = 10, high = 60, count = 8, countLow = 3 }
 -- (Studio: 17 wide at the far end, from behind the car they stood up over its roof like two puffs.)
 FogLight.HEAD = { strength = 0.6, length = 80, from = 1.8, to = 9 }
-FogLight.SUN = { strength = 1, count = 12, near = 40, far = 220, long = 210, wide = 26, open = 0.75 }
+-- (Studio: hard to make out at 1; at 1.5 one was a pale smudge across a building.)
+FogLight.SUN = { strength = 1.2, count = 12, near = 40, far = 220, long = 210, wide = 26, open = 0.75 }
 local WARM = Color3.fromHex("#ffcf98")
 
 type Ray = { part: Part, a0: Attachment, a1: Attachment, beam: Beam, alpha: number }
@@ -106,7 +107,8 @@ local function stepLamps(eye: Vector3, fog: number, t: number, dt: number)
 			if n >= most then
 				break
 			end
-			local g = Reflections.ground(p)
+			-- (Not a lantern hung on a post or an arch: at Snowcrest's gate its cone lit up the woodwork, Studio 2026-12-29.)
+			local g = if string.find(string.lower(p.Name), "lantern", 1, true) then nil else Reflections.ground(p)
 			local h = if g then p.Position.Y - g else 0
 			if h > L.low and h < L.high then
 				n += 1

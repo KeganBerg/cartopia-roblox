@@ -211,6 +211,16 @@ phase = 0
 run(8)
 n = Light.state()
 check(n.lamps + n.heads + n.shafts == 0, "no lights standing in it at noon")
+-- Lanterns hang on posts and arches: no cone of their own (Snowcrest's gate).
+local names = {}
+for _, p in lamps do
+	names[p] = p.Name
+	p.Name = "ArchLantern"
+end
+phase, cam.CFrame = 0.5, STREET
+run(12)
+check(Light.state().lamps == 0, "no cones under lanterns")
+for p, name in names do p.Name = name end
 cam.CFrame = STREET
 run(16)
 dump("noon")
