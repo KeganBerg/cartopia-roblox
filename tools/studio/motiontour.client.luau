@@ -306,7 +306,7 @@ end
 
 -- The driver's door, close up: open and held, then shut. Says what's drawn in its place and that all
 -- of it is gone again after.
-local function doors(warming)
+local function doors(warming, swapping)
 	local CarDoor = require(Client:WaitForChild("CarDoor"))
 	local CarDrive = require(Client:WaitForChild("CarDrive"))
 	local GetIn = require(Client:WaitForChild("GetIn"))
@@ -369,7 +369,29 @@ local function doors(warming)
 		print("MOEND warm")
 		return
 	end
-	for _, c in { { "stallion" }, { "civic" }, { "civic", true }, { "lambo" }, { "cw_van_n" } } do
+	-- (MoRun = "swap": cars first turning up, the limo's side with its door open, then in and out three times.)
+	if swapping then
+		for _, id in { "charger", "cw_van_n", "stretch" } do
+			from(1, 6, 2.5, 12)
+			player:SetAttribute("MoAt", `turns up {id}`)
+			put:InvokeServer(at, true, id)
+			task.wait(2.5)
+		end
+		pcall(function()
+			remote:InvokeServer("door", { model = "stretch" })
+		end)
+		task.wait(3)
+		local limo = CarDrive.drawn()
+		from(1, 9, 2.5, 9)
+		if limo then
+			player:SetAttribute("MoAt", "stretch open")
+			print("MO stretch", CarDoor.ready("stretch"), CarDoor.open(limo, "stretch"))
+			task.wait(3)
+			CarDoor.shut()
+			task.wait(1.2)
+		end
+	end
+	for _, c in if swapping then {} else { { "stallion" }, { "civic" }, { "civic", true }, { "lambo" }, { "cw_van_n" } } do
 		local id, skin = c[1], c[2]
 		print("MO put", put:InvokeServer(at, true, id))
 		pcall(function()
@@ -414,28 +436,30 @@ local function doors(warming)
 	local own = (store.useGame.getState().cars or {})[1]
 	print("MO own car", own and own.uid, own and GetIn.spawn(own.uid))
 	task.wait(4)
-	player:SetAttribute("MoAt", "getting out")
-	from(CarDoor.side(), 9, 4, 12)
-	task.wait(1)
-	local still = workspace.CurrentCamera.CFrame
-	view = function()
-		return still
-	end
-	GetIn.exit()
-	task.wait(2.5)
-	local uid = GetIn.parked()
-	local folder = workspace:FindFirstChild("ParkedCar")
-	local parked = folder and uid and folder:FindFirstChild(uid)
-	print("MO out: parked", parked ~= nil, "door still up", CarDoor.isOpen(), "(false is right)")
-	if parked then
-		player:SetAttribute("MoAt", "getting in")
-		GetIn.enter(uid, parked)
+	for _ = 1, if swapping then 3 else 1 do
+		player:SetAttribute("MoAt", "getting out")
+		from(CarDoor.side(), 9, 4, 12)
+		task.wait(1)
+		local still = workspace.CurrentCamera.CFrame
+		view = function()
+			return still
+		end
+		GetIn.exit()
 		task.wait(2.5)
-		local n, off = drawn()
-		print("MO back in:", GetIn.riding() == uid, "door still up", CarDoor.isOpen(), "pieces", n, "hidden", off)
+		local uid = GetIn.parked()
+		local folder = workspace:FindFirstChild("ParkedCar")
+		local parked = folder and uid and folder:FindFirstChild(uid)
+		print("MO out: parked", parked ~= nil, "door still up", CarDoor.isOpen(), "(false is right)")
+		if parked then
+			player:SetAttribute("MoAt", "getting in")
+			GetIn.enter(uid, parked)
+			task.wait(2.5)
+			local n, off = drawn()
+			print("MO back in:", GetIn.riding() == uid, "door still up", CarDoor.isOpen(), "pieces", n, "hidden", off)
+		end
 	end
 	view = nil
-	print("MOEND doors")
+	print(if swapping then "MOEND swap" else "MOEND doors")
 end
 
 player:GetAttributeChangedSignal("MoRun"):Connect(function()
@@ -448,6 +472,8 @@ player:GetAttributeChangedSignal("MoRun"):Connect(function()
 	if v ~= "stop" then
 		if v == "warm" then
 			task.spawn(doors, true)
+		elseif v == "swap" then
+			task.spawn(doors, false, true)
 		elseif v == "driver" then
 			task.spawn(car, "miata", true)
 		else
