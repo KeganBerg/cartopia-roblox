@@ -515,7 +515,7 @@ local function friend()
 	local watch = RunService.RenderStepped:Connect(function(dt)
 		-- (Nothing over the picture.)
 		for _, g in player.PlayerGui:GetChildren() do
-			if g:IsA("ScreenGui") and g.Enabled and g.Name ~= "TestLabel" then
+			if g:IsA("ScreenGui") and g.Enabled and g.Name ~= "TestBuild" then
 				g.Enabled = false
 			end
 		end
@@ -579,7 +579,6 @@ player:GetAttributeChangedSignal("MoRun"):Connect(function()
 end)
 -- So nobody takes this for the game.
 local gui = Instance.new("ScreenGui")
-gui.Name = "TestLabel"
 gui.Name, gui.DisplayOrder, gui.ResetOnSpawn = "TestBuild", 9999, false
 local label = Instance.new("TextLabel")
 label.AnchorPoint, label.Position, label.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8), UDim2.fromOffset(420, 34)
