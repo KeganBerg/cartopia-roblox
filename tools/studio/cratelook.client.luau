@@ -1,6 +1,8 @@
 --!nocheck
 -- The crate openings' Studio check, on the player's screen (built by cratebuild.py). It answers the
 -- crate remote itself, so nothing is bought. Set on the player, on the client:
+--   CrAuto  all of it runs on its own half a minute after Play (stills, then frame rates): true
+--           starts it at once, false stops it from starting
 --   CrGo    "street gold ..." : opens those and prints how evenly the frames come ("all" for each)
 --   CrShow  "gold 0.2" : opens one and stops it 0.2 seconds after its prize lands (after the burst
 --           it can be below 0); "ten 0.2" stops a ×10 run's first; "results" is the ×10 results;
@@ -203,5 +205,37 @@ player:GetAttributeChangedSignal("CrShow"):Connect(function()
 	if not ok then
 		print("CRATELOOK failed", name, err)
 	end
+end)
+-- On its own from Play, for when nothing can reach Studio while it runs: every still for 6 seconds,
+-- then (Studio's frame rate settles about 7 minutes in) how evenly each opening runs.
+local STILLS = "idle-street idle-garage idle-gold idle-diamond away-gold:0.3 away-gold:0.75 away-diamond:1.1 away-diamond:1.4 away-garage:1.7 results"
+task.spawn(function()
+	local play = os.clock()
+	-- (Half a minute for the town to come in, unless it's told sooner, or false: not at all.)
+	while player:GetAttribute("CrAuto") == nil and os.clock() - play < 30 do
+		task.wait(0.5)
+	end
+	if player:GetAttribute("CrAuto") == false then
+		return
+	end
+	for item in string.gmatch(STILLS, "%S+") do
+		local name, at = string.match(item, "^([^:]+):?(.*)$")
+		local ok, err = pcall(show, name, tonumber(at) or 2)
+		print(string.format("CRATELOOK STILL %s %s at %.0f s", item, if ok then "up" else "failed " .. tostring(err), os.clock() - play))
+		task.wait(6)
+		pcall(down)
+	end
+	print("CRATELOOK stills done")
+	while os.clock() - play < 430 do
+		task.wait(1)
+	end
+	for name in string.gmatch("garage gold diamond ten", "%S+") do
+		local ok, err = pcall(measure, name)
+		if not ok then
+			print("CRATELOOK failed", name, err)
+			pcall(down)
+		end
+	end
+	print("CRATELOOK auto done")
 end)
 print("CRATELOOK ready")
