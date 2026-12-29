@@ -1,10 +1,13 @@
 --!nocheck
 -- The crate openings' Studio check, on the player's screen (built by cratebuild.py). It answers the
 -- crate remote itself, so nothing is bought. Set on the player, on the client:
+--   CrAuto  all of it runs on its own half a minute after Play (stills, then frame rates): true
+--           starts it at once, false stops it from starting
 --   CrGo    "street gold ..." : opens those and prints how evenly the frames come ("all" for each)
 --   CrShow  "gold 0.2" : opens one and stops it 0.2 seconds after its prize lands (after the burst
 --           it can be below 0); "ten 0.2" stops a ×10 run's first; "results" is the ×10 results;
---           "" takes it down
+--           "idle-gold" is a crate waiting with its prizes behind it, "away-gold 0.9" a won car
+--           0.9 seconds after Done; "" takes it down
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -61,7 +64,7 @@ local function down()
 	end
 	table.clear(hidden)
 end
-local function open(name)
+local function open(name, still)
 	Crates = Crates or require(Client.Crates)
 	CrateScene = CrateScene or require(Client.CrateScene)
 	Ui = Ui or require(Client.Ui)
@@ -104,6 +107,9 @@ local function open(name)
 	Crates.debugPick(c[1])
 	Crates.draw(page, { gui = root, close = function() end, open = function() end, toast = function() end })
 	task.wait(2)
+	if still then
+		return
+	end
 	Crates.debugOpen(if c[3] then 10 else 1)
 end
 
@@ -111,7 +117,13 @@ local function measure(name)
 	open(name)
 	local dts, t = {}, 0
 	local worst, worstAt = 0, 0
-	while t < (if name == "ten" then 14 else 5) do
+	local gone = false
+	while t < (if name == "ten" then 14 else 8) do
+		-- (Done five seconds in: a won car drives off and the next crate drops.)
+		if t > 5 and name ~= "ten" and not gone then
+			gone = true
+			Crates.debugDone()
+		end
 		local dt = RunService.RenderStepped:Wait()
 		t += dt
 		table.insert(dts, dt)
@@ -119,17 +131,40 @@ local function measure(name)
 			worst, worstAt = dt, t
 		end
 	end
-	local late = 0
+	local late, lateDone, at = 0, 0, 0
 	for _, dt in dts do
-		late += if dt > 0.0205 then 1 else 0
+		at += dt
+		if dt > 0.0205 then
+			late += 1
+			lateDone += if at > 5 then 1 else 0
+		end
 	end
 	table.sort(dts)
-	print(string.format("CRATELOOK %-8s fps %.1f  p99 %.1f ms  worst %.1f ms at %.2f s  late %d of %d  window %s", name, #dts / t, dts[math.ceil(#dts * 0.99)] * 1000, worst * 1000, worstAt, late, #dts, front))
+	print(string.format("CRATELOOK %-8s fps %.1f  p99 %.1f ms  worst %.1f ms at %.2f s  late %d of %d (%d after Done)  window %s", name, #dts / t, dts[math.ceil(#dts * 0.99)] * 1000, worst * 1000, worstAt, late, #dts, lateDone, front))
 	down()
 	task.wait(0.5)
 end
 
 local function show(name, stopAt)
+	local kind, case = string.match(name, "^(%a+)-(%a+)$")
+	if kind == "idle" then
+		open(case, true)
+		print("CRATELOOK idle", case, CrateScene.debugShown())
+		return
+	elseif kind == "away" then
+		open(case)
+		task.wait(5.5)
+		Crates.debugDone()
+		local _, from = CrateScene.times()
+		local now = from
+		while now - from < stopAt do
+			RunService.RenderStepped:Wait()
+			_, now = CrateScene.times()
+		end
+		workspace:SetAttribute("CrRate", 0)
+		print(string.format("CRATELOOK %s stopped %.3f s after Done", name, now - from))
+		return
+	end
 	open(name)
 	if name == "results" then
 		task.wait(1)
@@ -174,5 +209,37 @@ player:GetAttributeChangedSignal("CrShow"):Connect(function()
 	if not ok then
 		print("CRATELOOK failed", name, err)
 	end
+end)
+-- On its own from Play, for when nothing can reach Studio while it runs: every still for 6 seconds,
+-- then (Studio's frame rate settles about 7 minutes in) how evenly each opening runs.
+local STILLS = "idle-street idle-garage idle-gold idle-diamond away-gold:0.3 away-gold:0.75 away-diamond:1.1 away-diamond:1.4 away-garage:1.7 results"
+task.spawn(function()
+	local play = os.clock()
+	-- (Half a minute for the town to come in, unless it's told sooner, or false: not at all.)
+	while player:GetAttribute("CrAuto") == nil and os.clock() - play < 30 do
+		task.wait(0.5)
+	end
+	if player:GetAttribute("CrAuto") == false then
+		return
+	end
+	for item in string.gmatch(STILLS, "%S+") do
+		local name, at = string.match(item, "^([^:]+):?(.*)$")
+		local ok, err = pcall(show, name, tonumber(at) or 2)
+		print(string.format("CRATELOOK STILL %s %s at %.0f s", item, if ok then "up" else "failed " .. tostring(err), os.clock() - play))
+		task.wait(6)
+		pcall(down)
+	end
+	print("CRATELOOK stills done")
+	while os.clock() - play < 430 do
+		task.wait(1)
+	end
+	for name in string.gmatch("garage gold diamond ten garage garage", "%S+") do
+		local ok, err = pcall(measure, name)
+		if not ok then
+			print("CRATELOOK failed", name, err)
+			pcall(down)
+		end
+	end
+	print("CRATELOOK auto done")
 end)
 print("CRATELOOK ready")

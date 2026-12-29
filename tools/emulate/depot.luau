@@ -6,7 +6,7 @@
 --   CASES=gold,diamond SIZES=laptop,phone TIMES=0.5,1.3,1.6,2.6 lune run tools/emulate/depot.luau build/place.rbxl
 --   node tools/emulate/render.mjs <web> build/depot-<case>-<size>-<t>.json out.png build/depot-<case>-<size>-<t>-gui.json
 --
--- TIMES may name "idle" (before the tap) and, for ten, "results". NOGUI=1 leaves the menu off, ODDS=car opens a kind's list.
+-- TIMES may name "idle" (before the tap) and, for ten, "results". "done+N" is N seconds after Done, LEVEL the player's, CARS which cars are loaded. NOGUI=1 leaves the menu off, ODDS=car opens a kind's list.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -19,6 +19,9 @@ local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 
 pcall(roblox.implementMethod, "ParticleEmitter", "Emit", function() end)
+pcall(roblox.implementMethod, "RemoteFunction", "InvokeServer", function()
+	return true
+end)
 local step = nil
 Emu.onBind = function(_, name, _, fn)
 	if name == "CrateDepot" then
@@ -71,7 +74,8 @@ for _, kind in { "Buildings", "Cars", "Stripes" } do
 end
 lib.Parent = RS
 local data = emu.require(RS.Shared.Game.data)
-for _, id in { "civic", "vette", "lambo", "fulmine", "salon", "scooter" } do
+local wanted = string.split("civic,vette,lambo,fulmine,salon,scooter,sovereign," .. (process.env.CARS or "kreis,charger,stomper,gtr,rattler,tusker,monoposto,ringmeister,orafo,eclat,ridgeback,hotshot,shaggy,woodie,bug"), ",")
+for _, id in wanted do
 	local m = Builder.build(id, Color3.fromHex(data.carDef(id).colors[1]))
 	if m then
 		m.Name = id
@@ -88,7 +92,7 @@ local Remote = emu.require(client.Remote)
 local Crates = emu.require(client.Crates)
 local CrateScene = emu.require(client.CrateScene)
 local store = emu.require(RS.Shared.Game.store)
-store.useGame.setState({ level = 30, coins = 1250000, bucks = 1840, cars = { { uid = "a", model = "civic", color = "#e53935", mods = {} } }, selectedCar = "a" })
+store.useGame.setState({ level = tonumber(process.env.LEVEL) or 30, coins = 1250000, bucks = 1840, cars = { { uid = "a", model = "civic", color = "#e53935", mods = {} } }, selectedCar = "a" })
 
 local CASES = {
 	street = { "street", { kind = "coins", coins = 420 } },
@@ -170,7 +174,7 @@ for _, case in list("CASES", "street,garage,gold,diamond") do
 		if c.ten then
 			got = {}
 			for i = 1, 9 do
-				got[i] = { crate = id, drop = if i % 3 == 0 then { kind = "mod", mod = "spoiler", car = "a" } elseif i % 3 == 1 then { kind = "coins", coins = 300 + i * 70 } else { kind = "dupe", model = "civic", coins = 900 } }
+				got[i] = { crate = id, drop = if i % 3 == 0 then { kind = "mod", mod = "skydeck", car = "a" } elseif i % 3 == 1 then { kind = "coins", coins = 300 + i * 70 } else { kind = "dupe", model = "civic", coins = 900 } }
 			end
 			got[10] = { crate = id, drop = c[2] }
 		end
@@ -197,6 +201,7 @@ for _, case in list("CASES", "street,garage,gold,diamond") do
 		local tapped, t0 = false, nil
 		for _, when in list("TIMES", "idle,0.4,1.0,1.4,1.8,2.6,3.6") do
 			if when == "idle" then
+				if process.env.SHOWN then print(CrateScene.debugShown()) end
 				print(case, size, "idle", snap(`{case}-{size}-idle`, not process.env.NOGUI and gui, W, H))
 			else
 				if not tapped then
@@ -218,7 +223,14 @@ for _, case in list("CASES", "street,garage,gold,diamond") do
 					end
 					t0 = t
 				end
-				run(if late or cards then t0 + (tonumber(late or cards) or 4.5) else tonumber(when), 1 / 60)
+				-- (done+0.8: that long after Done is pressed, five seconds into the opening.)
+				local done = string.match(when, "^done%+(.*)$")
+				if done and not t0 then
+					run(5, 1 / 60)
+					Crates.debugDone()
+					t0 = t
+				end
+				run(if done then t0 + tonumber(done) elseif late or cards then t0 + (tonumber(late or cards) or 4.5) else tonumber(when), 1 / 60)
 				print(case, size, when, snap(`{case}-{size}-{when}`, not process.env.NOGUI and gui, W, H))
 			end
 		end

@@ -1,6 +1,6 @@
 --!nocheck
 -- Suburbs Studio check. workspace attribute "SbGo" (client): street, gate, yard, back, front, corner, park, row. "SbMeasure"=true: fps at 3 spots,
--- with and without the suburbs' polish in turn.
+-- with and without the suburbs' polish in turn (it also starts by itself 7 minutes in).
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
 local Players = game:GetService("Players")
@@ -19,6 +19,7 @@ local VIEW = {
 	row = { at(384, 9235, 16), at(384, 9200, 2) },
 }
 local go
+local move = game:GetService("ReplicatedStorage"):WaitForChild("SuburbTourMove") :: RemoteEvent
 RunService:BindToRenderStep("SbTour", 5000, function()
 	local v = VIEW[workspace:GetAttribute("SbGo")]
 	if not v then return end
@@ -26,8 +27,24 @@ RunService:BindToRenderStep("SbTour", 5000, function()
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if root and go ~= v then
 		go = v
-		root.Anchored = true
-		root.CFrame = CFrame.new(v[1] + (v[1] - v[2]).Unit * 6)
+		-- (The server moves the player: moved here only, the server still has them in town and sends no
+		-- Terrain, and everything stands over the land's far copy, 6 studs down: Studio 2026-12-29.)
+		move:FireServer(v[1] + (v[1] - v[2]).Unit * 6)
+		task.spawn(function()
+			for _ = 1, 40 do
+				task.wait(0.5)
+				local only = RaycastParams.new()
+				only.FilterType = Enum.RaycastFilterType.Include
+				only.FilterDescendantsInstances = { workspace.Terrain }
+				local hit = workspace:Raycast(v[2] + Vector3.new(0, 30, 0), Vector3.new(0, -60, 0), only)
+				if go ~= v then return end
+				if hit then
+					print(string.format("SBGROUND %s real ground at %.1f", tostring(workspace:GetAttribute("SbGo")), hit.Position.Y))
+					return
+				end
+			end
+			print(`SBGROUND {workspace:GetAttribute("SbGo")} NO REAL GROUND: don't judge this spot`)
+		end)
 	end
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
@@ -109,4 +126,7 @@ l.BackgroundColor3, l.TextColor3 = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 l.Text, l.TextSize, l.FontFace = "TEST BUILD: suburbs", 22, Font.fromEnum(Enum.Font.BuilderSansBold)
 l.Parent = g
 g.Parent = player:WaitForChild("PlayerGui")
+-- (By itself once Studio's frame rate has settled, 7 minutes into Play, so a dropped link can't stop
+-- it: the readings are in Studio's log.)
+task.delay(420, measure)
 print("SBTOUR client ready")

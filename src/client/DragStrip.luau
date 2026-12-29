@@ -57,6 +57,7 @@ local WALK = 1.0 * S -- the sidewalk or shoulder (RaceVenues WALK)
 local RUN_OUT = 150 * STUDS_PER_M -- past the line, where the cars slow to a stop
 local DRESS = 150 * S -- how far past the finish the street is lined (RaceScene DRESS)
 local CAR_SCALE = 1.4
+local WINTER = (require(ReplicatedStorage.Shared.Models.Catalog) :: any).SEASON == "winter"
 local ORIGIN = Vector3.new(-30000, 0, 0) -- far from every town and its countryside
 
 -- Main Street is lined with shops (RaceScene useStreet's FALLBACK row), a tree or palm after each.
@@ -202,7 +203,8 @@ local function mainStreet(into: Model, len: number, origin: Vector3?)
 			b:PivotTo(at)
 			b.Parent = slot
 		end
-		local tree = library("Buildings", if (i - 1) % 3 ~= 0 then "tree" else "palm")
+		-- (No green palms among winter's bare, snowy trees.)
+		local tree = library("Buildings", if (i - 1) % 3 ~= 0 or WINTER then "tree" else "palm")
 		if tree then
 			tree:PivotTo(CFrame.new(o + Vector3.new(sl.side * (1.6 + 1.0 + 0.9), 0, sl.z + d.w + 0.7) * S))
 			tree.Parent = slot

@@ -6,7 +6,8 @@ tools/studio/surfacetour's script to compare them with the stock materials.
   python tools/studio/surfacebuild.py <copy>      (the copy must be under the temp folder)
   rojo build <copy> -o "<copy>/TEST BUILD surfaces (Claude).rbxl"
 
-Open it, run build/surfaces/lookup.luau in edit mode (it puts the pictures on), then Play.
+Open it, run build/surfaces/lookup.luau in edit mode (it puts the pictures on), then Play: it goes
+round by itself (about 9 minutes), printing SURFSHOT <name> as each view stands still for a picture.
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
 import json, pathlib, runpy, sys
 
@@ -33,6 +34,7 @@ for name, old in {
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD surfaces (Claude)"
+d["tree"]["ServerScriptService"]["SurfaceTour"] = {"$path": "tools/studio/surfacetour.server.luau"}
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["SurfaceTour"] = {"$path": "tools/studio/surfacetour.client.luau"}
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")
 print("surfacebuild: ready")

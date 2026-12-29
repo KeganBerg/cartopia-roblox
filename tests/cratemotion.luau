@@ -101,4 +101,34 @@ return function(test)
 		assert(hard > soft * 5 and hard < 0.06, "harder")
 		assert(M.jar(0, 1) == 0 and M.jar(1, 1) == 0 and M.jar(0.04, 0.1) > 0, "a knock that dies away")
 	end)
+
+	test("crates: a won car leaves without a jump, off the lift before the next crate lands", function()
+		for _, from in { -3, -0.95, 0, 1.4, 3.1 } do
+			local last = M.away(0, from)
+			assert(last.gone == 0 and math.abs(last.heading - from) < 1e-9, "starts where it stands")
+			for i = 1, 180 do
+				local a = M.away(i / 60, from)
+				local step = math.sqrt((a.x - last.x) ^ 2 + (a.z - last.z) ^ 2)
+				assert(math.abs(step - (a.gone - last.gone)) < 0.01, "wheels and road disagree")
+				assert(a.gone >= last.gone, "rolls back")
+				if last.gone > 0 then
+					assert(math.abs(a.heading - last.heading) < 0.03, "snaps round")
+				end
+				last = a
+			end
+			local out = M.away(2.4, from)
+			assert(out.gone > M.AWAY_OUT, "still in the picture after two and a half seconds")
+			assert(out.x < -5 and out.z > 0, "goes out to the left, past the camera")
+			-- (The lift is 1.5 m across from its middle, and the car's tail 1.15 m behind it.)
+			assert(M.away(M.AWAY_CLEAR + 0.5, from).gone > 2.65, "the crate lands on it")
+		end
+	end)
+
+	test("crates: a car on show drops on to its plinth and rests there", function()
+		local y, rest = M.setDown(1)
+		assert(y == 0 and rest, "at rest")
+		for i = 0, 60 do
+			assert(M.setDown(i / 60) >= 0, "through the plinth")
+		end
+	end)
 end
