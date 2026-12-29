@@ -10,12 +10,12 @@ local SpeedFeel = {}
 
 -- The camera, in studs and radians.
 SpeedFeel.FAST = 105 -- studs a second: as far back as speed alone takes it
-SpeedFeel.BACK = 12 -- how much further back it sits by then
+SpeedFeel.BACK = 10 -- how much further back it sits by then
 SpeedFeel.SURGE = 4 -- and how far it's left behind under a hard pull
 SpeedFeel.PULL = 40 -- what counts as one, studs a second squared
 SpeedFeel.CLOSE = 4 -- how far it comes in on full brakes
-SpeedFeel.DIP = 1.8 -- how far it drops then
-SpeedFeel.NOD = math.rad(1.6) -- and how far it looks down
+SpeedFeel.DIP = 2.6 -- how far it drops then
+SpeedFeel.NOD = math.rad(2.6) -- and how far it looks down
 SpeedFeel.BRAKING = 70 -- full brakes, studs a second squared
 SpeedFeel.LEAN = math.rad(3) -- how far it leans into a full slide
 SpeedFeel.SLIDE = math.rad(34) -- what counts as one
