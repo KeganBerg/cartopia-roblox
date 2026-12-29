@@ -27,12 +27,12 @@ export type Look = {
 
 -- (The hotter the bluer at the pipe: an ordinary car burns orange, the rarest nearly violet.)
 ExhaustPops.LEVELS = {
-	{ long = 1.6, wide = 0.8, pops = { 1, 2 }, extra = 0, sparks = 0, light = 0.7, root = "#ffd08a", mid = "#ff9a3c", tip = "#e2501a", core = "#fff0cc" },
-	{ long = 1.9, wide = 0.9, pops = { 2, 3 }, extra = 0, sparks = 0, light = 0.9, root = "#ffdc9c", mid = "#ff9c38", tip = "#e64e18", core = "#fff3d6" },
-	{ long = 2.2, wide = 1.05, pops = { 2, 4 }, extra = 1, sparks = 2, light = 1.1, root = "#c9dcff", mid = "#ffa845", tip = "#ec5218", core = "#fff6e2" },
-	{ long = 2.8, wide = 1.25, pops = { 3, 5 }, extra = 1, sparks = 4, light = 1.35, root = "#9fc4ff", mid = "#ffb04a", tip = "#f25a1a", core = "#f4f6ff" },
-	{ long = 3.5, wide = 1.45, pops = { 4, 6 }, extra = 2, sparks = 6, light = 1.6, root = "#7fb0ff", mid = "#ffb860", tip = "#f8601c", core = "#e6efff" },
-	{ long = 4.3, wide = 1.7, pops = { 5, 7 }, extra = 2, sparks = 9, light = 1.9, root = "#6a8cff", mid = "#c79bff", tip = "#ff6a2a", core = "#dfe8ff" },
+	{ long = 1.6, wide = 0.8, pops = { 1, 2 }, extra = 0, sparks = 0, light = 0.7, root = "#ffc46e", mid = "#ff9330", tip = "#dd4712", core = "#ffe3a6" },
+	{ long = 1.9, wide = 0.9, pops = { 2, 3 }, extra = 0, sparks = 0, light = 0.9, root = "#ffc870", mid = "#ff942e", tip = "#e04512", core = "#ffe3a2" },
+	{ long = 2.2, wide = 1.05, pops = { 2, 4 }, extra = 1, sparks = 2, light = 1.1, root = "#8fb2ff", mid = "#ff9a32", tip = "#e64a12", core = "#ffdf96" },
+	{ long = 2.8, wide = 1.25, pops = { 3, 5 }, extra = 1, sparks = 4, light = 1.35, root = "#6f9aff", mid = "#ff9c30", tip = "#ec4e12", core = "#ffdc8c" },
+	{ long = 3.5, wide = 1.45, pops = { 4, 6 }, extra = 2, sparks = 6, light = 1.6, root = "#4f82ff", mid = "#ffa034", tip = "#f25214", core = "#ffd880" },
+	{ long = 4.3, wide = 1.7, pops = { 5, 7 }, extra = 2, sparks = 9, light = 1.9, root = "#4a5cff", mid = "#a866ff", tip = "#ff5a2e", core = "#cdb2ff" },
 } :: { Look }
 
 local BY_RANK = { common = 1, uncommon = 1, rare = 2, epic = 3, legendary = 4, mythic = 5, celestial = 6, divine = 6, ethereal = 6 }
