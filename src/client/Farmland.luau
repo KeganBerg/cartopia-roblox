@@ -230,6 +230,8 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	end
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
+	elseif p.s == "CornerWedge" then
+		part = Instance.new("CornerWedgePart")
 	elseif p.s == "Truss" then
 		-- A climbable truss (a ladder's: unseen, a real ladder drawn on it by other pieces).
 		part = Instance.new("TrussPart")
@@ -844,7 +846,7 @@ function Farmland.start()
 		do
 			local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 			table.insert(places, (require(Shared:WaitForChild("SuburbStreets")) :: any).paint(Edge))
-			table.insert(places, (require(Shared:WaitForChild("SuburbYards")) :: any).spots(Edge, Catalog.SEASON))
+			table.insert(places, (require(Shared:WaitForChild("SuburbYards")) :: any).spots(Edge, Catalog.SEASON, Catalog.MEADOW))
 		end
 		if LostValley.OPEN then
 			-- The Lost Valley behind the south-west cliffs: its gate, tunnel, camp and ruins

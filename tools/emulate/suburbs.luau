@@ -242,7 +242,7 @@ else
 		end
 	end
 	local count = { near = 0, fine = 0, mid = 0, both = 0 }
-	for _, list in if process.env.OLD then {} else { Streets.paint(Edge), if Yards then Yards.spots(Edge, season) else {} } do
+	for _, list in if process.env.OLD then {} else { Streets.paint(Edge), if Yards then Yards.spots(Edge, season, Catalog.MEADOW) else {} } do
 		for _, s in list do
 			if near(s.x, s.z) then
 				local frame = CFrame.new(s.x, s.y - 0.6, s.z) * CFrame.Angles(0, s.yaw, 0)
