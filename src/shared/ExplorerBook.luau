@@ -165,7 +165,7 @@ ExplorerBook.PAGES = {
 	place("snapperbay", "Snapper Bay", "🎣", "Fishing huts on stilts round the island's far side"),
 	place("coralsands", "Coral Sands Resort", "🏨", "A pink hotel with a pool on the Coast Road"),
 	place("surfpoint", "Surf Point", "🏄", "Surfboards and a lifeguard tower on the Coast Road"),
-	place("mountember", "Mount Ember", "⛰️", "Turn off the Coast Road for the volcano's hairpins"),
+	place("mountember", "Mount Ember", "🌋", "Turn off the Coast Road for the volcano's hairpins"),
 	place("craterrim", "Crater Rim", "🌋", "Drive to the very top of Mount Ember"),
 	place("jungletrail", "Jungle Trail", "🌴", "A dirt track off the Coast Road on Mango Key's west side"),
 	place("jungleruins", "Jungle Ruins", "🗿", "Old stones beside the Jungle Trail"),

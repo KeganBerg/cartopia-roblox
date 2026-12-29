@@ -405,7 +405,7 @@ part("fixed", function()
 	end
 end)
 -- Every shared module with spots(): what client/Farmland draws, and whatever's added to it.
-for _, name in { "IslandTown", "IslandCoast", "IslandSpots", "IslandEmber", "IslandJungle", "IslandCover", "IslandSites", "IslandRaces", "IslandRentals", "IslandTemple", "DesertTown", "DesertSites", "DesertPlaces", "DesertRally", "DesertSpeed", "DesertHQ", "DesertQuests", "DesertCover", "SnowTown", "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake", "SnowLeapSite", "ValePlaces", "SnowWoods", "ValleyPlaces", "PrisonPlaces", "Route55", "OldTown", "FathomGate", "FathomExit" } do
+for _, name in { "IslandTown", "IslandCoast", "IslandSpots", "IslandEmber", "EruptionKit", "IslandJungle", "IslandCover", "IslandSites", "IslandRaces", "IslandRentals", "IslandTemple", "DesertTown", "DesertSites", "DesertPlaces", "DesertRally", "DesertSpeed", "DesertHQ", "DesertQuests", "DesertCover", "SnowTown", "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake", "SnowLeapSite", "ValePlaces", "SnowWoods", "ValleyPlaces", "PrisonPlaces", "Route55", "OldTown", "FathomGate", "FathomExit" } do
 	part(name, function()
 		for _, s in S(name).spots(SEASON) do
 			spot(name, s, 700)

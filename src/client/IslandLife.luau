@@ -417,7 +417,6 @@ local FOAM_EVERY = 1 / 20 -- (its see-through-ness set 20 times a second)
 type Foam = { p: any, swash: { BasePart }, rests: { CFrame }, out: BasePart, shown: boolean }
 local foams: { Foam } = {}
 local beamParts: { { anchor: BasePart, list: { Beam }, at: Vector3 } } = {}
-local plume: ParticleEmitter? = nil
 local foamClock = 0
 
 local function buildSea(parent: Instance)
@@ -467,36 +466,6 @@ local function buildSea(parent: Instance)
 		end
 		table.insert(beamParts, { anchor = anchor, list = list, at = Vector3.new(l[1], l[2], l[3]) })
 	end
-	-- Mount Ember's smoke: soft grey puffs out of the crater, rising slow and drifting off.
-	local px, py, pz = Sea.plume()
-	local vent = Instance.new("Part")
-	vent.Name = "EmberSmoke"
-	vent.Size = Vector3.new(40, 1, 40)
-	vent.Transparency = 1
-	quiet(vent)
-	vent.CastShadow = false
-	vent.CFrame = CFrame.new(px, py, pz)
-	vent.Parent = parent
-	local e = Instance.new("ParticleEmitter")
-	e.Name = "Smoke"
-	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	e.Color = ColorSequence.new(Color3.fromHex("#d9d6d2"), Color3.fromHex("#a9a6a3"))
-	e.LightEmission = 0
-	e.LightInfluence = 1
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.62), NumberSequenceKeypoint.new(0.6, 0.78), NumberSequenceKeypoint.new(1, 1) })
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 22), NumberSequenceKeypoint.new(1, 95) })
-	e.Lifetime = NumberRange.new(16, 22)
-	e.Rate = if phone then 1.2 else 2.4
-	e.Speed = NumberRange.new(7, 11)
-	e.SpreadAngle = Vector2.new(12, 12)
-	e.Acceleration = Vector3.new(1.6, 0.4, 0.9) -- (a gentle sea breeze)
-	e.Drag = 0.15
-	e.RotSpeed = NumberRange.new(-6, 6)
-	e.Rotation = NumberRange.new(0, 360)
-	e.LockedToPart = false
-	e.Enabled = false
-	e.Parent = vent
-	plume = e
 end
 
 local function hideSea(list: { BasePart }, cfs: { CFrame })
@@ -515,9 +484,6 @@ local function hideSea(list: { BasePart }, cfs: { CFrame })
 		for _, x in b.list do
 			x.Enabled = false
 		end
-	end
-	if plume then
-		plume.Enabled = false
 	end
 end
 
@@ -577,9 +543,6 @@ local function drawSea(t: number, dt: number, eye: Vector3, list: { BasePart }, 
 				x.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, c), NumberSequenceKeypoint.new(0.7, 1 - (1 - c) * 0.5), NumberSequenceKeypoint.new(1, 1) })
 			end
 		end
-	end
-	if plume and not plume.Enabled then
-		plume.Enabled = true
 	end
 end
 
@@ -797,7 +760,7 @@ function IslandLife._folk(): ({ Folk }, { Beast })
 	return folk, beasts
 end
 function IslandLife._sea(): ({ Foam }, { any }, ParticleEmitter?)
-	return foams, beamParts, plume
+	return foams, beamParts
 end
 
 function IslandLife.start()

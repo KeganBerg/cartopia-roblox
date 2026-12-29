@@ -295,6 +295,9 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 				task.defer(RidePhoto.score, part, r.userId)
 			end
 		end
+		if piece.n == "EmberCore" then
+			task.defer((require(script.Parent.EmberLamp) :: any).on, part)
+		end
 		if piece.flat and piece.item and string.match(piece.n, "^TrophySpot%d+$") then
 			table.insert(spots, { part, piece.flat, piece.item, tonumber(string.sub(piece.n, 11)) or 0 })
 		end

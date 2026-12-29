@@ -447,6 +447,7 @@ local LATE = {
 	"PastLife", -- and the people and cars of 1955
 	"Fathom", -- the town on the sea floor: the toll machine in the harbour yard, the drive down, its air
 	"FathomLife", "FathomGlass", "FathomStreet", "FathomTrench", "FathomPumps", "FathomSleeper", "FathomEscape", -- and its fish, bubbles, big wheel and light
+	"Eruption", -- Mount Ember's week and its weekend eruptions: the Lava Run, its boards, Tavi and her needle
 	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }
 local LATE_BUDGET = 0.01 -- seconds of them started per frame

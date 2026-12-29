@@ -17,7 +17,7 @@ const OUT = 'build/roadblocks'
 const PARTS = {
   land: 'farms highvale cells world serverLandscape serverFunSpots',
   city: 'velora cityprops trees',
-  far: 'fixed IslandTown IslandCoast IslandSpots IslandEmber IslandJungle IslandCover IslandSites IslandRaces IslandRentals IslandTemple DesertTown DesertSites DesertPlaces DesertRally DesertSpeed DesertHQ DesertQuests SnowTown SnowPlaces SnowLifts SnowSlopes IceRaces SnowLake SnowLeapSite ValePlaces SnowWoods ValleyPlaces PrisonPlaces Route55 OldTown FathomGate FathomExit islandroad trialgates oldroad signposts',
+  far: 'fixed IslandTown IslandCoast IslandSpots IslandEmber EruptionKit IslandJungle IslandCover IslandSites IslandRaces IslandRentals IslandTemple DesertTown DesertSites DesertPlaces DesertRally DesertSpeed DesertHQ DesertQuests SnowTown SnowPlaces SnowLifts SnowSlopes IceRaces SnowLake SnowLeapSite ValePlaces SnowWoods ValleyPlaces PrisonPlaces Route55 OldTown FathomGate FathomExit islandroad trialgates oldroad signposts',
   near: 'DesertCover scatter',
 }
 // What stands in a road on purpose: [road, source, piece, why].

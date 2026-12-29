@@ -346,7 +346,7 @@ do
 		local x, z = Island.frameWorld(F, R.wreck.u, R.wreck.v)
 		table.insert(Places.LIST, at + 9, { id = "coralreef", name = "Coral Reef", sub = "Swim out to the corals and the old wreck", icon = "🐠", x = x, z = z, warp = false, pin = false })
 	end
-	table.insert(Places.LIST, at + 10, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
+	table.insert(Places.LIST, at + 10, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "🌋", x = V.x, z = V.z, warp = true, pin = false })
 end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
@@ -809,6 +809,14 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		-- On Port Sol's pier, where the ferry lets you off, facing the town (shared/Ferry).
 		local a = shared("Ferry").islandArrive()
 		return { x = a.x, y = a.y, z = a.z, dx = a.dx, dz = a.dz }
+	elseif id == "mountember" then
+		-- In the car park at the road's top (out of the lava's way), facing the road down and the Lava
+		-- Run's start gate on it (shared/Eruption).
+		local E, P = shared("Eruption"), Island.EMBER_PARK
+		local x, _, z = E.at(-66)
+		local dx, dz = x - P.x, z - P.z
+		local m = math.sqrt(dx * dx + dz * dz)
+		return { x = P.x, y = P.y, z = P.z, dx = dx / m, dz = dz / m }
 	elseif id == "sundown" then
 		-- On the Sundown Gap's road out of the canyon, 60 studs short of Cactus Junction's arch,
 		-- right-hand lane, heading in (the desert's +v).
@@ -974,7 +982,7 @@ if MotorMuseum.NIGHT_OPEN then
 end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil, canarydeep = shared("Mine").OPEN or nil, nightmuseum = MotorMuseum.NIGHT_OPEN or nil }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, mountember = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil, canarydeep = shared("Mine").OPEN or nil, nightmuseum = MotorMuseum.NIGHT_OPEN or nil }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
