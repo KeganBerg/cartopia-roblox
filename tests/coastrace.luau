@@ -246,6 +246,16 @@ return function(test)
 			check(#S.unpaid({ [C.WEEK_KEY] = week - 1 }, 1, week, tops) == 0, "both had")
 		end
 
+		-- Kegan's prizes: the car at its PI, never sold, and the paint, given only by this race.
+		do
+			local data = require("../src/shared/Game/data")
+			local car = data.carDef(C.FIRST_GOLD.car)
+			check(car ~= nil and car.name == C.FIRST_GOLD.carName and car.event == true and car.roll == true, "the Sunchaser isn't in the game")
+			check(car ~= nil and math.floor(car.power * 0.6 + car.grip * 0.3 + (100 - car.weight) * 0.1 + 0.5) == C.FIRST_GOLD.pi, "the Sunchaser's PI isn't what the race says")
+			local paint = data.skinDef(C.ALL_GOLD.paint)
+			check(paint ~= nil and paint.name == C.ALL_GOLD.paintName and paint.unlock ~= nil and paint.unlock.event == "coast", "the Sunrise paint isn't in the game's paints")
+		end
+
 		-- What stands along it: the arch where the Warp stop, banner and road signs say; the country pit stops
 		-- where the land's levelled for them, and every pad on level, dry ground.
 		do

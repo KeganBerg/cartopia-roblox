@@ -474,6 +474,6 @@ export const ROLL_CARS = [
     id: 'sunchaser', name: 'Sunchaser', body: 'sunchaser', geo: 'sunchaserGeo', cls: 'super', price: 700000, unlockLevel: 1, event: true,
     power: 143, grip: 116, weight: 28, skill: 'slipstream', likes: ['motel', 'diner', 'garage'], colors: ['#f57a12', '#2f2a6b', '#0f7d86'],
     shape: { len: 1.62, wid: 0.88, track: 0.408, body: 0.22, lift: 0.07, cabinLen: 0.7, cabinH: 0.17, cabinZ: -0.12, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.16, drop: 0, nose: 0.05 },
-    wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#f57a12', seat: '#6b3a22' },
+    wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#c8372d', seat: '#6b3a22' },
   },
 ]
