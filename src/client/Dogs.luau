@@ -44,6 +44,7 @@ export type Dog = {
 	stride: number,
 	idle: number,
 	walk: number,
+	paws: { number }, -- how far each is into the walk: stopped, each steps back under the dog in its turn
 	sit: number,
 	sniff: number,
 }
@@ -218,6 +219,7 @@ function Dogs.new(parent: Instance, breed: string, coat: number, collar: string,
 		stride = (seed or 0) % 7 / 7,
 		idle = 0,
 		walk = 0,
+		paws = { 0, 0, 0, 0 },
 		sit = 0,
 		sniff = 0,
 	}
@@ -327,9 +329,11 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 	local dt = if first then 0 else math.clamp(now - dog.t, 0, 0.25)
 	dog.t = now
 	local here = at.Position
+	local gone = 0
 	if dog.last and dt > 0 then
 		local d = (here - dog.last) * Vector3.new(1, 0, 1)
-		local v = if d.Magnitude > 6 then 0 else d.Magnitude / dt
+		gone = if d.Magnitude > 6 then 0 else d.Magnitude
+		local v = gone / dt
 		dog.speed += (v - dog.speed) * math.min(1, dt * 10)
 	end
 	dog.last = here
@@ -337,7 +341,8 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 	dog.idle = if going then 0 else dog.idle + dt
 	-- A stride: how far a paw travels on the ground, longer legs further.
 	local reachOut = (0.34 + 0.62 * leg) * k
-	dog.stride = (dog.stride + dog.speed * dt * DUTY / reachOut) % 1
+	-- (By how far it went, not by its smoothed speed: that runs on as it slows, and its paws slid.)
+	dog.stride = (dog.stride + gone * DUTY / reachOut) % 1
 	local does = doing or (if going then "walk" else mood(dog, dog.idle))
 	dog.walk = toward(dog.walk, if going then 1 else 0, dt * 5)
 	dog.sit = toward(dog.sit, if does == "sit" or does == "beg" then 1 else 0, dt * (if going then 4 else 1.7))
@@ -403,9 +408,22 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 			local joint = if front then j.front else j.hind
 			local base = body * place(joint[1] * s, joint[2], joint[3])
 			local jy, jz = base.Position.Y / k, base.Position.Z / k
-			local ahead, high = step(dog.stride + (if (i == 1) == front then 0 else 0.5))
+			local on = (dog.stride + (if (i == 1) == front then 0 else 0.5)) % 1
+			local ahead, high = step(on)
+			local n = i * 2 - 2 + f
+			-- (Stopped: the paws in the air come down first, then the furthest behind step up.)
+			if going then
+				dog.paws[n] = toward(dog.paws[n], 1, dt * 5)
+			elseif dog.idle > (if on < DUTY then (1 - on / DUTY) * 0.35 else 0) then
+				dog.paws[n] = toward(dog.paws[n], 0, dt * 4)
+			end
+			local w = ease(dog.paws[n])
+			high *= w
+			if not going then
+				high = math.max(high, math.sin(w * math.pi) * 0.5 * math.min(1, math.abs(ahead) * 3))
+			end
 			local rest = if front then z1 + 0.02 else z2 - 0.06
-			local paw = rest + ahead * reachOut / k / 2 * walk
+			local paw = rest + ahead * reachOut / k / 2 * w
 			local out = 0
 			if front then
 				paw += -0.03 * sit + 0.1 * sniff * (if i == 1 then 1 else -0.4)
@@ -413,18 +431,18 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 				paw += (jz + (j.a2 + j.b2) * 0.62 - paw) * sit
 				out = 0.09 * sit
 			end
-			local ankle = j.ankle + high * (0.07 + 0.13 * leg) * walk
+			local ankle = j.ankle + high * (0.07 + 0.13 * leg)
 			local a, b = if front then j.a1 else j.a2, if front then j.b1 else j.b2
 			if near then
 				local t1, t2, ky, kz = reach(jy, jz, ankle, paw, a, b, if front then -1 else 1)
 				-- (The leg may not quite reach: the paw goes where the leg ends.)
 				local ey, ez = ky - math.cos(t2) * b, kz + math.sin(t2) * b
 				local x = base.Position.X / k
-				local n = if front then "f" else "h"
-				bones[`{n}u{i}`] = at * CFrame.new(x * k, jy * k, jz * k) * CFrame.Angles(0, 0, s * out * 1.6) * CFrame.Angles(-t1, 0, 0)
+				local which = if front then "f" else "h"
+				bones[`{which}u{i}`] = at * CFrame.new(x * k, jy * k, jz * k) * CFrame.Angles(0, 0, s * out * 1.6) * CFrame.Angles(-t1, 0, 0)
 				local kx = x + s * out * 0.8
-				bones[`{n}l{i}`] = at * place(kx, ky, kz) * CFrame.Angles(-t2, 0, 0)
-				bones[`{n}p{i}`] = at * place(kx, ey, ez) * CFrame.Angles(0, s * (0.06 + 1.4 * out), 0) * CFrame.Angles(high * walk * 0.7, 0, 0)
+				bones[`{which}l{i}`] = at * place(kx, ky, kz) * CFrame.Angles(-t2, 0, 0)
+				bones[`{which}p{i}`] = at * place(kx, ey, ez) * CFrame.Angles(0, s * (0.06 + 1.4 * out), 0) * CFrame.Angles(high * 0.7, 0, 0)
 			else
 				local t = math.atan2(paw - jz, jy - ankle)
 				-- (Sitting far off: the back legs folded forward under it.)

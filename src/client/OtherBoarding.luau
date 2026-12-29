@@ -1,0 +1,409 @@
+--!strict
+-- Other players getting in and out of their cars, as you see it (client/OtherCars runs it).
+--
+-- The server sits a player in a car in one go: their avatar's hidden, and a new car stands round it with a
+-- copy of them at the wheel. New parts take Roblox up to a third of a second to draw, so on everyone
+-- else's screen they vanished and a car came out of thin air. Here:
+--   in   they go on standing by the car (a copy of them as they were) while its door swings open and the
+--        new one's drawn, unseen, in place of the one parked there (server/LeftCars); then they slide in
+--        onto the seat and the door's shut after them;
+--   out  the door opens as they press the button, a copy of them at the wheel slides out through it, and it
+--        swings shut behind them on the car they leave.
+-- A car driven off meanwhile is simply shown as it is.
+
+local Players = game:GetService("Players")
+
+local CarDoor = require(script.Parent:WaitForChild("CarDoor")) :: any
+local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail")) :: any
+
+local OtherBoarding = {}
+
+local NEAR, NEAR_LOW = 90, 45 -- studs from the camera
+local DRAWN = 0.4 -- seconds a new car's given to be drawn (client/CarDoor)
+local STEP = 0.3 -- and then till they sit, when its door's only just begun to open
+local SIT = 0.36
+local OUT = 0.32 -- and to slide out again
+local WIDE = 0.65 -- how far open the door is before they go through it
+local LATE = 1.4 -- a driver who hasn't come by then isn't waited for
+local AWAY = 6 -- studs a second: driving off
+
+type Arrival = {
+	car: Model,
+	t: number,
+	old: Model?, -- the one that stood there
+	figure: Model?,
+	door: any,
+	shown: boolean,
+	sitAt: number,
+	sitting: number?,
+	hid: Instance?, -- their driver, put out of sight till they sit
+}
+
+local arrivals: { [Player]: Arrival } = {}
+-- Someone sliding out: a copy of them at the wheel, waiting there unseen from when the door starts to open.
+type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, side: number, t: number }
+
+local leaving: { [Player]: { car: Model, door: any, ghost: Ghost? } } = {}
+local outs: { [Player]: { ghost: Ghost, character: Model } } = {}
+local stood: { [Player]: CFrame } = {} -- where each was last on foot
+
+local function loudness(d: number): number
+	return math.clamp(1 - d / 70, 0, 1) * 0.6
+end
+
+local function folder(): Instance?
+	return workspace:FindFirstChild("LeftCars")
+end
+
+-- The player as they were a moment ago, standing at `at` (their root's place).
+local function figure(character: Model, root: BasePart, at: CFrame): Model?
+	local copy = Instance.new("Model")
+	copy.Name = "GettingIn"
+	for _, c in character:GetChildren() do
+		if c.Name ~= "Car" and (c:IsA("BasePart") or c:IsA("Accessory") or c:IsA("Humanoid") or c:IsA("Clothing") or c:IsA("BodyColors") or c:IsA("CharacterMesh") or c:IsA("ShirtGraphic")) then
+			local ok, d = pcall(function()
+				return c:Clone()
+			end)
+			if ok and d then
+				d.Parent = copy
+			end
+		end
+	end
+	local any = false
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			local was = d:GetAttribute("DriveWas")
+			d.Transparency = if type(was) == "number" then was elseif d.Name == "HumanoidRootPart" then 1 else d.Transparency
+			d.LocalTransparencyModifier = 0
+			any = any or d.Transparency < 1
+			d.CFrame = at * root.CFrame:ToObjectSpace(d.CFrame)
+			pcall(function()
+				d.CollisionGroup = "Rider"
+			end)
+			d.Anchored = true
+			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+		elseif d:IsA("Decal") then
+			d.Transparency = 0
+		elseif d:IsA("Humanoid") then
+			-- (Kept: Roblox only draws clothes on a figure with one.)
+			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			d.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			d.BreakJointsOnDeath = false
+			d.RequiresNeck = false
+			d.EvaluateStateMachine = false
+		elseif d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("LayerCollector") or d:IsA("Highlight") or d:IsA("ForceField") then
+			d:Destroy()
+		end
+	end
+	if not any then
+		copy:Destroy()
+		return nil
+	end
+	copy.Parent = workspace
+	return copy
+end
+
+local function putAway(m: Model?)
+	if m and m.Parent then
+		m.Parent = nil
+	end
+end
+
+-- The new car takes over from the old one.
+local function show(a: Arrival)
+	if a.shown then
+		return
+	end
+	a.shown = true
+	CarDrive.show(a.car, true)
+	if a.door then
+		CarDoor.rideOther(a.door, a.car)
+	end
+	putAway(a.old)
+	a.old = nil
+end
+
+local function finish(player: Player, wait: number)
+	local a = arrivals[player]
+	if not a then
+		return
+	end
+	arrivals[player] = nil
+	show(a)
+	if a.hid and a.hid.Parent then
+		CarDrive.show(a.hid :: any, true)
+	end
+	putAway(a.figure)
+	if a.door then
+		CarDoor.shutOther(a.door, wait)
+	end
+end
+
+local function ghostOf(driver: Instance, side: number, base: CFrame): Ghost?
+	local ok, copy = pcall(function()
+		return driver:Clone()
+	end)
+	if not ok or not copy then
+		return nil
+	end
+	copy.Name = "GettingOut"
+	local g: Ghost = { model = copy :: Model, parts = {}, at = {}, base = base, side = side, t = 0 }
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+			table.insert(g.parts, d)
+			table.insert(g.at, base:ToObjectSpace(d.CFrame))
+		end
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		end
+	end
+	CarDrive.show(copy, false)
+	copy.Parent = workspace
+	return g
+end
+
+-- (The door's side is +X in the car's own frame, which `base` is: client/CarDrive's faces the other way.)
+-- Puts someone sliding out where they are `share` of the way.
+local function slide(g: Ghost, share: number)
+	local from = CFrame.new(g.side * 2.4 * share * share, math.sin(math.pi * share) * 0.35, 0)
+	local cfs = table.create(#g.at)
+	for i, at in g.at do
+		cfs[i] = g.base * from * at
+	end
+	workspace:BulkMoveTo(g.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- They're out: seen as themselves again.
+local function endOut(player: Player)
+	local o = outs[player]
+	if o then
+		outs[player] = nil
+		putAway(o.ghost.model)
+		if o.character.Parent then
+			CarDrive.show(o.character, true)
+		end
+	end
+end
+
+local function dropLeaving(player: Player)
+	local l = leaving[player]
+	leaving[player] = nil
+	if l and l.ghost then
+		putAway(l.ghost.model)
+	end
+end
+
+-- Another player on foot (called each frame): where they stand.
+function OtherBoarding.foot(player: Player, root: BasePart, dt: number)
+	if arrivals[player] then
+		finish(player, 0)
+	end
+	stood[player] = root.CFrame
+	local o = outs[player]
+	if o then
+		local g = o.ghost
+		g.t += dt
+		if g.t >= OUT or root.Parent ~= o.character then
+			endOut(player)
+		else
+			-- (Themselves unseen till then, again each frame: more of them may have come.)
+			CarDrive.show(o.character, false)
+			slide(g, g.t / OUT)
+		end
+	end
+end
+
+-- They're in a car that wasn't here before, `d` studs from the camera.
+function OtherBoarding.arrive(player: Player, character: Model, root: BasePart, car: Model, d: number)
+	finish(player, 0)
+	endOut(player)
+	local at = stood[player]
+	stood[player] = nil
+	if car:GetAttribute("Door") ~= "in" or not at or d > (if Detail.low() then NEAR_LOW else NEAR) or (at.Position - root.CFrame.Position).Magnitude > 30 then
+		return
+	end
+	local f = folder()
+	local old: Model? = nil
+	for _, m in if f then f:GetChildren() else {} do
+		if m:IsA("Model") and m:GetAttribute("Owner") == player.UserId and (m:GetPivot().Position - car:GetPivot().Position).Magnitude < 4 then
+			old = m
+		end
+	end
+	local a: Arrival = {
+		car = car, t = 0, old = old, figure = figure(character, root, at), door = nil, shown = false,
+		sitAt = if old then DRAWN else DRAWN + STEP, sitting = nil, hid = nil,
+	}
+	arrivals[player] = a
+	CarDrive.show(car, false)
+	-- (With no car there before, the new one's own is put up, to open as soon as it's shown.)
+	a.door = CarDoor.other(old or car, car:GetAttribute("Model"), loudness(d), old == nil)
+end
+
+-- Each frame while they drive: after client/OtherCars has placed the car (`loose`: its body's placed by it,
+-- so whoever's in it can be moved too).
+function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: number, d: number, speed: number, loose: boolean)
+	-- Getting out: their screen has told the server so.
+	local l = leaving[player]
+	if car:GetAttribute("Door") == "out" then
+		if not l and speed < AWAY and d < (if Detail.low() then NEAR_LOW else NEAR) then
+			local door = CarDoor.other(car, car:GetAttribute("Model"), loudness(d))
+			local driver = car:FindFirstChild("Driver")
+			leaving[player] = {
+				car = car, door = door,
+				ghost = if driver and not arrivals[player] then ghostOf(driver, if door then door.entry.side else 1, root.CFrame * CFrame.Angles(0, math.pi, 0)) else nil,
+			}
+		elseif l and l.car == car and l.ghost then
+			-- (It rides along with them, till they've gone from the seat.)
+			local g = l.ghost
+			g.base = root.CFrame * CFrame.Angles(0, math.pi, 0)
+			slide(g, 0)
+			if not car:FindFirstChild("Driver") then
+				CarDrive.show(g.model, true)
+			end
+		end
+	elseif l and l.car == car then
+		-- (They stayed in after all.)
+		if l.door then
+			CarDoor.shutOther(l.door, 0)
+		end
+		dropLeaving(player)
+	end
+	local a = arrivals[player]
+	if not a then
+		return
+	end
+	if a.car ~= car or speed > AWAY then
+		finish(player, 0)
+		return
+	end
+	a.t += dt
+	local driver = car:FindFirstChild("Driver")
+	if not a.shown then
+		if a.t < DRAWN then
+			-- (Again each frame: more of it may have come.)
+			CarDrive.show(car, false)
+		else
+			show(a)
+			if a.door then
+				CarDoor.openOther(a.door)
+			else
+				-- (Its door's shapes have only just come: they wait for it to be drawn.)
+				a.door = CarDoor.other(car, car:GetAttribute("Model"), loudness(d))
+				a.sitAt = if a.door then a.t + DRAWN + STEP - 0.1 else a.t
+			end
+		end
+	end
+	if a.sitting then
+		a.sitting = math.min(1, a.sitting + dt / SIT)
+		local rest = (1 - a.sitting) ^ 2
+		if driver and loose and rest > 0 then
+			local base = root.CFrame * CFrame.Angles(0, math.pi, 0)
+			local from = CFrame.new((if a.door then a.door.entry.side else 1) * 2.4 * rest, math.sin(math.pi * a.sitting) * 0.35, 0)
+			local parts: { BasePart }, cfs: { CFrame } = {}, {}
+			for _, p in driver:GetDescendants() do
+				if p:IsA("BasePart") then
+					table.insert(parts, p)
+					table.insert(cfs, base * from * base:ToObjectSpace(p.CFrame))
+				end
+			end
+			workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		if a.sitting >= 1 then
+			finish(player, 0)
+		end
+		return
+	end
+	-- (Not through a door that's still opening.)
+	local ajar = a.door ~= nil and CarDoor.isUp(a.door) and a.door.swing.at < WIDE
+	if a.t < a.sitAt or ((not driver or ajar) and a.t < LATE) then
+		if driver then
+			CarDrive.show(driver :: any, false)
+			a.hid = driver
+		end
+		return
+	end
+	if not driver then
+		finish(player, 0.2)
+		return
+	end
+	CarDrive.show(driver :: any, true)
+	a.hid = nil
+	putAway(a.figure)
+	a.figure = nil
+	a.sitting = 0
+end
+
+-- A car somebody's left: put away if it's your own (your screen has its own copy of it: client/GetIn),
+-- solid if it isn't, its door swinging shut behind them.
+local function came(car: Instance)
+	if not car:IsA("Model") then
+		return
+	end
+	local owner = car:GetAttribute("Owner")
+	local me = Players.LocalPlayer
+	if me and owner == me.UserId then
+		car:Destroy()
+		return
+	end
+	local hit = car:WaitForChild("Hit", 5)
+	if hit and hit:IsA("BasePart") then
+		hit.CanCollide, hit.CanQuery = true, true
+	end
+end
+
+-- They're out of the car they drove (`car`), or gone.
+function OtherBoarding.left(player: Player, car: Model)
+	finish(player, 0)
+	local l = leaving[player]
+	leaving[player] = nil
+	if l and l.door then
+		CarDoor.shutOther(l.door, 0.5)
+	end
+	if l and l.ghost then
+		local character = player.Character
+		if l.car == car and character and character.Parent then
+			CarDrive.show(l.ghost.model, true)
+			CarDrive.show(character, false)
+			outs[player] = { ghost = l.ghost, character = character }
+		else
+			putAway(l.ghost.model)
+		end
+	end
+	-- (Met just now, or there's no door up: ready for when they get back in.)
+	if car.Parent then
+		pcall(CarDoor.ready, car:GetAttribute("Model"))
+	end
+end
+
+function OtherBoarding.forget(player: Player)
+	finish(player, 0)
+	endOut(player)
+	dropLeaving(player)
+	stood[player] = nil
+end
+
+OtherBoarding._came = came
+-- How far open the door is of the car they're getting in (tools/emulate/boarding.luau).
+function OtherBoarding._ajar(player: Player): number?
+	local a = arrivals[player]
+	return if a and a.door then a.door.swing.at else nil
+end
+
+function OtherBoarding.start()
+	task.spawn(function()
+		local f = workspace:WaitForChild("LeftCars", 1e6)
+		if f then
+			f.ChildAdded:Connect(came)
+			for _, c in f:GetChildren() do
+				task.spawn(came, c)
+			end
+		end
+	end)
+end
+
+return OtherBoarding

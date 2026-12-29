@@ -239,6 +239,10 @@ for _, id in ids do
 		end
 		-- (The server: sits the avatar in a car of its own, or stands it by the car.)
 		serve = function(op)
+			-- (Word for the others' screens: tools/emulate/boarding.luau.)
+			if op ~= "enter" and op ~= "exit" then
+				return true
+			end
 			Emu.task.wait(answer)
 			if op == "exit" then
 				local car = character:FindFirstChild("Car")

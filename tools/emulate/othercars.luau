@@ -32,6 +32,8 @@ towns:open(1, nil)
 local remotes = Instance.new("Folder")
 remotes.Name = "Cartopia"
 remotes.Parent = RS
+-- (Lune can't take a model's PrimaryPart away, nor touch what's destroyed.)
+SSS.Server.LeftCars.Source = string.gsub(string.gsub(SSS.Server.LeftCars.Source, "car%.PrimaryPart = nil", ""), ":Destroy%(%)", ".Parent = nil")
 local GetIn = emu.require(SSS.Server.GetIn)
 local Catalog = emu.require(RS.Shared.Models.Catalog)
 
@@ -55,6 +57,11 @@ character.Parent = game.Workspace
 character.PrimaryPart = root
 player.Character = character
 table.insert(Emu.players, player)
+-- (You, watching.)
+local me = Instance.new("Player")
+me.UserId = 3
+me.Parent = game:GetService("Players")
+game:GetService("Players").LocalPlayer = me
 -- Flat road at y = 0.
 roblox.implementMethod("Workspace", "Raycast", function(_, origin, dir)
 	if dir.Y < 0 then
