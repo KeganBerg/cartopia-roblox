@@ -203,6 +203,63 @@ function noseOf(k: Kit, side: (sd: number, y: number, z: number) => number): [nu
   return [0, 0, 0]
 }
 
+// How high the paint stands at a place seen from above, as it is now.
+function tops(k: Kit, only: (g: BufferGeometry) => boolean = () => true, part = 'paint') {
+  const cells = new Map<number, number[][]>(), size = 0.04, at = (x: number, z: number) => Math.floor(x / size) * 4096 + Math.floor(z / size)
+  for (const g of k.parts.get(part) ?? []) if (only(g)) {
+    const a = tri(g)
+    for (let i = 0; i < a.length; i += 9) {
+      const t = Array.from({ length: 9 }, (_, j) => a[i + j])
+      const [x0, x1] = [Math.min(t[0], t[3], t[6]), Math.max(t[0], t[3], t[6])], [z0, z1] = [Math.min(t[2], t[5], t[8]), Math.max(t[2], t[5], t[8])]
+      for (let x = Math.floor(x0 / size); x <= Math.floor(x1 / size); x++) for (let z = Math.floor(z0 / size); z <= Math.floor(z1 / size); z++) {
+        const key = x * 4096 + z
+        cells.get(key)?.push(t) ?? cells.set(key, [t])
+      }
+    }
+  }
+  return (x: number, z: number) => {
+    let top = -Infinity
+    for (const t of cells.get(at(x, z)) ?? []) {
+      const d = (t[3] - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (t[5] - t[2])
+      if (Math.abs(d) < 1e-12) continue
+      const u = ((x - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (z - t[2])) / d, v = ((t[3] - t[0]) * (z - t[2]) - (x - t[0]) * (t[5] - t[2])) / d
+      if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue
+      top = Math.max(top, t[1] + (t[4] - t[1]) * u + (t[7] - t[1]) * v)
+    }
+    return top
+  }
+}
+
+// The pieces lying on top of the paint (every corner within 2.5 cm of it), and how far off it each
+// corner is. Returns what lays them on the paint as it is by then.
+function lying(k: Kit) {
+  // (Small ones in the paint itself lie on the body's big panels.)
+  const small = new Set((k.parts.get('paint') ?? []).filter((g) => { const { lo, hi } = box3(tri(g)); return Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) < 0.16 }))
+  const panel = (g: BufferGeometry) => !small.has(g)
+  const was = tops(k), body = tops(k, panel), pieces: { g: BufferGeometry; off: number[] }[] = []
+  for (const [part, list] of k.parts) if (!['glass', 'dash', 'cabin', 'floor', 'helm', 'seat'].includes(part)) for (const g of list) {
+    if (part === 'paint' && !small.has(g)) continue
+    const a = tri(g), off: number[] = [], on = part === 'paint' ? body : was
+    for (let i = 0; i < a.length; i += 3) {
+      const d = a[i + 1] - on(a[i], a[i + 2])
+      if (!(d > -0.012 && d < 0.025)) break
+      off.push(d)
+    }
+    if (off.length === a.length / 3) pieces.push({ g, off })
+  }
+  return () => {
+    const lay = (now: ReturnType<typeof tops>, paint: boolean) => {
+      for (const { g, off } of pieces) if (small.has(g) === paint) {
+        const pos = g.getAttribute('position'), a = pos.array as Float32Array
+        off.forEach((d, n) => { const y = now(a[n * 3], a[n * 3 + 2]); if (Number.isFinite(y)) a[n * 3 + 1] = y + d })
+        pos.needsUpdate = true
+      }
+    }
+    lay(tops(k, panel), true)
+    lay(tops(k), false)
+  }
+}
+
 // Round `id`'s wheels. wz, r, tyre: the drawing's own axle, wheel radius and tyre width.
 export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: number }, fit: Fit = {}) {
   const r0 = own.r
@@ -267,11 +324,13 @@ export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: nu
   // (A car's wheels stay where they are when a mod takes something of its body away.)
   const track = COACH[id]?.track ?? wz.map((zz, n) => {
     if (fit.track) return fit.track[n]
-    let x = Infinity
+    const wide: number[] = []
     for (const [dz, y] of [[0, 1.75], [0.55, 1.5], [-0.55, 1.5], [0.8, 1.05], [-0.8, 1.05], [0.2, 1.75], [-0.2, 1.75]]) {
       const w = Math.min(side(1, y * r, zz + dz * r), side(-1, y * r, zz + dz * r))
-      if (w > 0.12) x = Math.min(x, w)
+      if (w > 0.12) wide.push(w)
     }
+    // (A low fender's crown can be under the highest of those: the hood there says nothing of its side.)
+    const x = Math.min(...wide.filter((w) => w > Math.max(...wide) - 0.075))
     return (Number.isFinite(x) ? x : own.r * 2.5) - tyre / 2 - 0.007
   }) as [number, number]
   // How high the paint stands at a place seen from above.
@@ -298,6 +357,11 @@ export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: nu
     belt = lo[1]; roof = hi[1]; cab = [lo[2] - 0.02, hi[2] + 0.02]
   }
   // Fenders up over the tyres.
+  // (What lies on the paint, strips, vents and shut lines, is laid on it again afterwards: a flat piece
+  // moved corner by corner would sink into the swell or stand off it.)
+  const laid = fit.lift !== false ? lying(k) : null
+  // (And the body under a low back glass stays under it.)
+  const glass = tops(k, undefined, 'glass')
   if (fit.lift !== false) wz.forEach((zz, n) => {
     // (The lowest the paint gets over the whole of the tyre, inside edge to out.)
     const top = Math.min(...[-0.52, -0.2, 0.18].map((at) => over(track[n] + tyre * at, zz)))
@@ -316,11 +380,15 @@ export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: nu
         const q = (a[i + 2] - zz) / (r * 1.55), f = Math.exp(-q * q)
         if (f < 0.01) continue
         const w = f * ease((Math.abs(a[i]) - (track[n] - tyre * 2.1)) / (tyre * 1.4)) * ease((a[i + 1] - r) / (top - r - 0.01)) * (foot ?? stays(a[i + 1]))
-        if (w > 0.001) { a[i + 1] += need * w; moved = true }
+        if (w <= 0.001) continue
+        const lid = part === 'paint' ? glass(a[i], a[i + 2]) - 0.008 : Infinity
+        a[i + 1] = Math.max(a[i + 1], Math.min(a[i + 1] + need * w, a[i + 1] < lid + 0.008 ? lid : Infinity))
+        moved = true
       }
       if (moved) { pos.needsUpdate = true }
     }
   })
+  laid?.()
   side = skin(k, ['paint'])
   const cuts: Cut[] = wz.flatMap((zz, n) => [-1, 1].map((sd) => ({ zz, sd, r, R, xin: track[n] - tyre / 2 - 0.012 })))
   for (const [part, list] of k.parts) if (!['dash', 'cabin', 'caliper', 'floor', 'helm', 'seat'].includes(part)) k.parts.set(part, list.map((g) => cutOut(g, cuts)))

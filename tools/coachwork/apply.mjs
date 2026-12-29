@@ -113,6 +113,11 @@ const even = (a: number, b: number, c: number, d: number, h: number[], t: number
     [/\[x, 0\.09 \+ dy, 0\.26\], \[x, 0\.09 \+ dy, -0\.34\]/, '[x, 0.076 + dy, 0.26], [x, 0.076 + dy, -0.34]'],
     ['[x, 0.09 + dy, -0.355]', '[x, 0.076 + dy, -0.355]'],
   ])
+  // The Scatto's tail lamps don't run on round its box flares, which its new arches replace.
+  on('packCars/hothatch.ts', [
+    [/    k\.add\('tail', plane\(0\.064, 0\.032\), \[sd \* \(out - 0\.036\)[^\n]*\n/, ''],
+    [/    if \(!fit\.kit\) k\.add\('tail', plane\(0\.022, 0\.032\), \[sd \* \(out \+ 0\.003\)[^\n]*\n/, ''],
+  ])
   // The garage's parts follow them.
   const mods = join(src, 'scene/CarMods.tsx')
   s = readFileSync(mods, 'utf8').replaceAll('withRoom(carFrame(body, model), all)', 'withRoom(seen(body, model), all)')
