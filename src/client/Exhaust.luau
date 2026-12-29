@@ -248,6 +248,7 @@ function Exhaust.fit(car: Instance, carId: string, own: boolean): (Rig?, any)
 		puff.Name = "Puff"
 		picture(puff, "backflare")
 		puff.LockedToPart = true
+		puff.ZOffset = 0.6 -- (in front of the pipe's own rim, which would show as a dark hole in it)
 		puff.Rate = 0
 		puff.Enabled = false
 		puff.EmissionDirection = Enum.NormalId.Front
