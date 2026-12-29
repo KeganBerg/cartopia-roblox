@@ -16,7 +16,7 @@ local CASES = {
 	garage = { "garage", { kind = "car", model = "vette", color = "#1e88e5", uid = "n" } },
 	gold = { "gold", { kind = "car", model = "sovereign", color = "#8e24aa", uid = "n" } },
 	diamond = { "diamond", { kind = "car", model = "lambo", color = "#ffb300", uid = "n" } },
-	paint = { "gold", { kind = "skin", skin = "goldleaf", part = false } },
+	paint = { "gold", { kind = "skin", skin = "goldleaf", part = true } },
 	hat = { "gold", { kind = "hat", hat = "tophat" } },
 	card = { "diamond", { kind = "callcard", card = "goldrush" } },
 	ten = { "garage", { kind = "car", model = "vette", color = "#1e88e5", uid = "n" }, true },

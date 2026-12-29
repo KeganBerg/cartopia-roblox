@@ -304,7 +304,8 @@ local function Depot(folder: Instance)
 	end
 	Racking(folder, -8, false, 7)
 	Racking(folder, 8, true, 23)
-	Forklift(folder, 4.6, -3.2, -0.7)
+	-- (Its forks point clear of where a crate's lid comes down.)
+	Forklift(folder, 4.6, -3.2, -0.35)
 	Pallet(folder, -4.4, -4.6, 0.2, 4)
 	Pallet(folder, 3.2, 1.8, -0.3, 1)
 	Drum(folder, -4.2, -2.2, "#1565c0")
@@ -1457,7 +1458,8 @@ local function tick(dt: number)
 end
 
 -- Hides the HUD's buttons around the menu (the HUD shows its own again as it updates, so this
--- runs every frame while the depot is up).
+-- runs every frame while the depot is up). Pop-ups stay: the ×10 prize cards and their Continue
+-- button are one, and so is "you need more coins" (Kit.overlay; hidden, a ×10 opening had no way on).
 local function hideHud()
 	local hud, keep = hudRoot, hudKeep
 	if not hud then
@@ -1467,7 +1469,7 @@ local function hideHud()
 		keep = nil
 	end
 	for _, c in hud:GetChildren() do
-		if c:IsA("GuiObject") and c ~= keep and c.Visible and not (keep and keep:IsDescendantOf(c)) then
+		if c:IsA("GuiObject") and c.Name ~= "Popup" and c.Name ~= "PopupClosing" and c ~= keep and c.Visible and not (keep and keep:IsDescendantOf(c)) then
 			c.Visible = false
 			hidden[c] = true
 		end
