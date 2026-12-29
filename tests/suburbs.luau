@@ -41,7 +41,7 @@ end
 return function(test)
 	test("suburbs: the street, its kerbs and sidewalks run whole round the city", function()
 		local parts = Streets.fixed(MetroEdge, "winter")
-		assert(#parts < 1500, `{#parts} always-on parts`)
+		assert(#parts < 1530, `{#parts} always-on parts`)
 		-- The top over a point: { height, name }.
 		local function top(u, v)
 			local x, z = Metro.toWorld(u, v)

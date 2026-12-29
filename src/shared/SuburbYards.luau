@@ -148,14 +148,16 @@ local function fence(put: Put, kind: string, a0: number, b0: number, a1: number,
 		for j = 0, n do
 			local pa, pb = along(len * j / n)
 			local thick = if kind == "board" then 0.55 else 0.45
-			put({ n = "FencePost", s = "Block", y = tall / 2, w = thick, h = tall + 0.6, d = thick, ry = ry, c = wood, m = "Wood", lod = "fine" }, pa, pb)
+			-- (In winter a board fence's posts end in the snow along its top, not out of it as loose caps.)
+			local low = if k.winter and kind == "board" then 0.25 else 0
+			put({ n = "FencePost", s = "Block", y = (tall - low) / 2, w = thick, h = tall + 0.6 - low, d = thick, ry = ry, c = wood, m = "Wood", lod = "fine" }, pa, pb)
 		end
 		if kind == "board" then
 			put({ n = "FenceBoards", s = "Block", y = tall / 2, w = len, h = tall - 0.5, d = 0.22, ry = ry, c = wood, m = "WoodPlanks", solid = true, lod = lod }, ma, mb)
 			if not k.winter then
 				put({ n = "FenceRail", s = "Block", y = tall - 0.18, w = len, h = 0.2, d = 0.62, ry = ry, c = wood, m = "Wood" }, ma, mb)
 			end
-			cap(tall - 0.08, 0.56)
+			cap(tall - 0.08, 0.66)
 		else
 			-- (One thin solid behind the pickets stops a car; the pickets themselves are drawn close up.)
 			for _, y in { 0.95, 2.15 } do

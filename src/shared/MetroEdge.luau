@@ -1321,7 +1321,8 @@ function MetroEdge.fixed(season: string?): { { [string]: any } }
 		local au, av = math.cos(turn), -math.sin(turn)
 		local base = MetroEdge.sample(Metro.toWorld(u, v)).h
 		for _, k in { -1, 1 } do
-			put({ n = "SignPost", s = "Block", y = base + 3.4, w = 0.8, h = 6.8, d = 0.8, c = "#4e342e", m = "Wood", solid = true }, u + au * k * 7.5, v + av * k * 7.5, turn)
+			-- (At the board's ends: across its face they stood in front of the name's first and last letters.)
+			put({ n = "SignPost", s = "Block", y = base + 3.7, w = 0.8, h = 7.4, d = 0.8, c = "#4e342e", m = "Wood", solid = true }, u + au * k * 8.88, v + av * k * 8.88, turn)
 		end
 		put({ n = "ParkSign", s = "Block", y = base + 5.2, w = 17, h = 3.6, d = 0.6, c = if winter then "#2e5d32" else "#2e7d32", m = "Wood", text = p.name }, u, v, turn)
 	end
