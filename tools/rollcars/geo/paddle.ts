@@ -124,7 +124,9 @@ export function paddleGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     }
     S.wall(sd < 0 ? 'tail' : 'mint', rbox(0.03, 0.016, 0.008, 0.005), sd, 0.5, 0.262, 0.002)
     // Bow lamps set into the flanks.
-    lampPod(k, sd * 0.17, 0.235, 0.6, 0.03, 1)
+    let lz = 0.6
+    while (lz < 0.74 && S.side(lz) > 0.185) lz += 0.005
+    lampPod(k, sd * 0.17, 0.235, lz + 0.006, 0.03, 1)
   }
 
   // Bow: a chrome cleat and a fairlead on the stem, the anchor light on a short post.

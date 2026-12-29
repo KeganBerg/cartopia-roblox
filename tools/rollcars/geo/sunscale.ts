@@ -87,7 +87,7 @@ export function sunscaleGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // The hood's sun: a glowing disc in a gold ring, a ring of rays fanning out round it, and a
   // black spine running back from it.
-  const sz = 0.46, sy = S.y(0, sz) + 0.004
+  const sz = 0.46, sy = S.y(0, sz) + 0.02
   k.add('black', new CylinderGeometry(0.07, 0.07, 0.006, 28), [0, sy - 0.002, sz])
   k.add('amber', new CylinderGeometry(0.05, 0.05, 0.008, 28), [0, sy + 0.001, sz])
   k.add('chrome', new TorusGeometry(0.058, 0.006, 6, 28), [0, sy + 0.003, sz], [Math.PI / 2, 0, 0])
@@ -95,7 +95,7 @@ export function sunscaleGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     const a = (i / 12) * Math.PI * 2
     const d = 0.088 + (i % 2) * 0.012
     const x = Math.cos(a) * d, z = sz + Math.sin(a) * d
-    k.add(i % 2 ? 'chrome' : 'amber', new ConeGeometry(0.012, 0.04 + (i % 2) * 0.016, 3), [x, S.y(Math.abs(x), z) + 0.004, z], [Math.PI / 2, -a + Math.PI / 2, 0], [1, 1, 0.25])
+    k.add(i % 2 ? 'chrome' : 'amber', new ConeGeometry(0.012, 0.04 + (i % 2) * 0.016, 3), [x, S.y(Math.abs(x), z) + 0.012, z], [Math.PI / 2, -a + Math.PI / 2, 0], [1, 1, 0.25])
   }
   spine(k, 'black', sz - 0.1, 0.3, (z) => S.y(0, z), () => 0.008, 0.016)
   if (!fit.hood) for (const sd of SIDES) vent(S, sd * 0.2, 0.36, 0.06, 0.1, 4, sd * 0.06)

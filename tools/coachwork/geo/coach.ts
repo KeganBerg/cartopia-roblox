@@ -204,7 +204,7 @@ function noseOf(k: Kit, side: (sd: number, y: number, z: number) => number): [nu
 }
 
 // How high the paint stands at a place seen from above, as it is now.
-function tops(k: Kit, only: (g: BufferGeometry) => boolean = () => true, part = 'paint') {
+export function tops(k: Kit, only: (g: BufferGeometry) => boolean = () => true, part = 'paint') {
   const cells = new Map<number, number[][]>(), size = 0.04, at = (x: number, z: number) => Math.floor(x / size) * 4096 + Math.floor(z / size)
   for (const g of k.parts.get(part) ?? []) if (only(g)) {
     const a = tri(g)
@@ -230,8 +230,9 @@ function tops(k: Kit, only: (g: BufferGeometry) => boolean = () => true, part = 
   }
 }
 
-// The pieces lying on top of the paint (every corner within 2.5 cm of it), and how far off it each
-// corner is. Returns what lays them on the paint as it is by then.
+// The pieces lying on top of the paint (every corner within 2.5 cm of it), or set into it on one side
+// of the car (a headlamp and its socket: within 7 cm), and how far off it each corner is. Returns what
+// lays them on the paint as it is by then.
 function lying(k: Kit) {
   // (Small ones in the paint itself lie on the body's big panels.)
   const small = new Set((k.parts.get('paint') ?? []).filter((g) => { const { lo, hi } = box3(tri(g)); return Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) < 0.16 }))
@@ -239,10 +240,12 @@ function lying(k: Kit) {
   const was = tops(k), body = tops(k, panel), pieces: { g: BufferGeometry; off: number[] }[] = []
   for (const [part, list] of k.parts) if (!['glass', 'dash', 'cabin', 'floor', 'helm', 'seat'].includes(part)) for (const g of list) {
     if (part === 'paint' && !small.has(g)) continue
-    const a = tri(g), off: number[] = [], on = part === 'paint' ? body : was
+    const a = tri(g), off: number[] = [], on = part === 'paint' ? body : was, { lo, hi } = box3(a)
+    const set = part !== 'paint' && (lo[0] > 0.02 || hi[0] < -0.02) && Math.max(hi[0] - lo[0], hi[2] - lo[2]) < 0.3 && hi[1] - lo[1] < 0.12
+    const [low, high] = set ? [-0.07, 0.05] : [-0.012, 0.025]
     for (let i = 0; i < a.length; i += 3) {
       const d = a[i + 1] - on(a[i], a[i + 2])
-      if (!(d > -0.012 && d < 0.025)) break
+      if (!(d > low && d < high)) break
       off.push(d)
     }
     if (off.length === a.length / 3) pieces.push({ g, off })
@@ -365,21 +368,32 @@ export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: nu
   if (fit.lift !== false) wz.forEach((zz, n) => {
     // (The lowest the paint gets over the whole of the tyre, inside edge to out.)
     const top = Math.min(...[-0.52, -0.2, 0.18].map((at) => over(track[n] + tyre * at, zz)))
-    const need = r + R + 0.03 - top
-    if (!(need > 0) || !Number.isFinite(top) || need > r) return
+    let need = r + R + 0.03 - top
+    if (!Number.isFinite(top) || need > r) return
+    // (And ahead of the axle and behind it, where a hood falling away would leave a hole over the tub.)
+    const most = Math.max(need, 0) + 0.04
+    for (const dz of [-0.75, -0.55, -0.3, 0.3, 0.55, 0.75]) for (const at of [-0.58, -0.3]) {
+      const y = over(track[n] + tyre * at, zz + dz * r), f = Math.exp(-((dz / 1.55) ** 2)) * ease((y - r) / (top - r - 0.01))
+      if (f > 0.3) need = Math.max(need, Math.min(most, (r + Math.sqrt(R * R - (dz * r) ** 2) + 0.012 - y) / f))
+    }
+    if (!(need > 0)) return
     // (The cabin over them stays as it was drawn, or a wheel close by would bend its roof: nothing moves
     // from halfway up the glass, and a small piece moves whole, from where it stands. What stands on
     // one fender, ahead of the cabin or behind it, goes up with it.)
-    const from = Math.max(belt, top + 0.004), stays = (y: number) => 1 - ease((y - from) / Math.max(0.02, (roof - from) * 0.5))
+    const from = Math.max(belt, top + 0.004), stays = (y: number, z: number) => {
+      // (Ahead of the cabin and behind it there's no roof to bend: a low car's fenders stand higher than its glass's foot.)
+      const clear = ease(Math.max(cab[0] - z, z - cab[1]) / 0.07)
+      return 1 - (1 - clear) * ease((y - from) / Math.max(0.02, (roof - from) * 0.5))
+    }
     for (const [part, list] of k.parts) for (const g of list) {
       const pos = g.getAttribute('position'), a = pos.array as Float32Array
       const { lo, hi } = box3(a), alone = (lo[0] > 0.02 || hi[0] < -0.02) && (hi[2] < cab[0] || lo[2] > cab[1])
-      const foot = alone ? 1 : part !== 'paint' && hi[1] - lo[1] < 0.1 ? stays(lo[1]) : null
+      const foot = alone ? 1 : part !== 'paint' && hi[1] - lo[1] < 0.1 ? stays(lo[1], (lo[2] + hi[2]) / 2) : null
       let moved = false
       for (let i = 0; i < a.length; i += 3) {
         const q = (a[i + 2] - zz) / (r * 1.55), f = Math.exp(-q * q)
         if (f < 0.01) continue
-        const w = f * ease((Math.abs(a[i]) - (track[n] - tyre * 2.1)) / (tyre * 1.4)) * ease((a[i + 1] - r) / (top - r - 0.01)) * (foot ?? stays(a[i + 1]))
+        const w = f * ease((Math.abs(a[i]) - (track[n] - tyre * 2.1)) / (tyre * 1.4)) * ease((a[i + 1] - r) / (top - r - 0.01)) * (foot ?? stays(a[i + 1], a[i + 2]))
         if (!(w > 0.001)) continue // (no number at all on a car without glass over it)
         const lid = part === 'paint' ? glass(a[i], a[i + 2]) - 0.008 : Infinity
         a[i + 1] = Math.max(a[i + 1], Math.min(a[i + 1] + need * w, a[i + 1] < lid + 0.008 ? lid : Infinity))
@@ -426,6 +440,13 @@ export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: nu
     for (let j = 1; j + 1 < rows.length; j++) k.add(part, band(rows[j], rows[j + 1], j < 3 ? () => [c.sd, 0, 0] : (p) => [c.sd * 0.6, Math.max(0, p[1] - c.r), p[2] - c.zz]))
     if (flare?.bolts) for (const u of [0.14, 0.3, 0.44, 0.56, 0.7, 0.86]) k.add('chrome', new SphereGeometry(0.005, 8, 6), rows[3][Math.round(u * (rim.length - 1))])
     k.add('black', band(ok.map((p) => at(p, p.x - 0.013, 0.994)), ok.map((p) => at(p, c.xin, 0.994)), inward))
+    // (Where the hood beside a high fender lies lower than the opening, the fender's own hump over the tub.)
+    if (ok.some((p) => p.y > c.r && [0.004, 0.03, 0.06].some((d) => c.xin + d < p.x && over(c.sd * (c.xin + d), p.z) < p.y))) {
+      const outward = (p: V3): V3 => [0, p[1] - c.r, p[2] - c.zz], in3 = c.xin - 0.004
+      const crown = ok.filter((p) => p.y >= c.r)
+      k.add('paint', band(crown.map((p) => at(p, p.x - 0.006, 1.02)), crown.map((p) => at(p, in3, 1.02)), outward))
+      k.add('paint', band(crown.map((p) => at(p, in3, 1.02)), crown.map((p) => at(p, in3, 0.6)), () => [-c.sd, 0, 0]))
+    }
     const wall = line.map((p) => at({ y: Math.max(p.y, Math.min(f, b)), z: p.z }, c.xin, 1))
     k.add('black', band(wall, wall.map((): V3 => [c.sd * c.xin, c.r * 0.75, c.zz]), () => [c.sd, 0, 0]))
   }
