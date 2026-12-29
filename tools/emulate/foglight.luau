@@ -211,6 +211,9 @@ phase = 0
 run(8)
 n = Light.state()
 check(n.lamps + n.heads + n.shafts == 0, "no lights standing in it at noon")
+cam.CFrame = STREET
+run(16)
+dump("noon")
 -- Lanterns hang on posts and arches: no cone of their own (Snowcrest's gate).
 local names = {}
 for _, p in lamps do
@@ -221,8 +224,5 @@ phase, cam.CFrame = 0.5, STREET
 run(12)
 check(Light.state().lamps == 0, "no cones under lanterns")
 for p, name in names do p.Name = name end
-cam.CFrame = STREET
-run(16)
-dump("noon")
 if process.args[2] then fs.writeFile(process.args[2], serde.encode("json", out)) end
 if bad > 0 then process.exit(1) end
