@@ -303,6 +303,11 @@ require(script.DustFx).start()
 step("DustFx")
 require(script.SnowTracks).start()
 step("SnowTracks")
+-- Spray off the tires and puddles on wet roads, and rain running over the cars' glass.
+require(script.WetRoads).start()
+step("WetRoads")
+require(script.RainGlass).start()
+step("RainGlass")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 step("OtherCars")

@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { particles } from './particles.mjs'
 import { scenes } from './scenes.mjs'
 import { garage } from './garage.mjs'
+import { wet } from './wet.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -737,6 +738,8 @@ const TEXTURES = [
   { key: 'stormglow', make: stormGlow },
   { key: 'stormpuff', make: stormPuff },
   { key: 'carshade', make: carShade },
+  // Puddles, spray and rain on car glass (wet.mjs).
+  ...Object.entries(wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth })).map(([key, make]) => ({ key, make })),
   // (Shown twice as wide as it's tall: half the height is all it needs.)
   { key: 'gridslot', make: async () => sharp(await gridSlot(1)()).resize(1024, 512, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer() },
   { key: 'gridslotr', make: async () => sharp(await gridSlot(-1)()).resize(1024, 512, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer() },
