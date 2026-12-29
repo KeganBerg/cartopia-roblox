@@ -167,7 +167,7 @@ local scX, scZ = Snowcrest.toWorld(0, (Snowcrest.V_TOP + Snowcrest.V_END) / 2)
 
 -- The Coast to Coast's start arch, and the way the race goes under it (tests/coastrace checks it's
 -- shared/CoastRace's).
-Places.COAST = { x = 7205.64, z = -6865.41, y = 70, dx = -0.66874, dz = -0.7435 }
+Places.COAST = { x = 7191.02, z = -6881.76, y = 70, dx = -0.67767, dz = -0.73536 }
 
 Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
@@ -582,7 +582,7 @@ end
 TESTS.coastrace = function(x: number, z: number, m: number): boolean
 	local A = Places.COAST
 	local ox, oz = x - A.x, z - A.z
-	return math.abs(ox * A.dx + oz * A.dz + 25) <= 75 + m and math.abs(oz * A.dx - ox * A.dz) <= 26 + m
+	return math.abs(ox * A.dx + oz * A.dz + 40) <= 75 + m and math.abs(oz * A.dx - ox * A.dz) <= 26 + m
 end
 TESTS.alpenglow = function(x: number, z: number, m: number): boolean
 	return Snowcrest.inside(x, z) and Snowcrest.village(x, z) <= m
@@ -831,7 +831,7 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 	elseif id == "coastrace" then
 		-- On the lake road behind the grid, right-hand lane, heading for the arch.
 		local A = Places.COAST
-		return { x = A.x - A.dx * 82 - A.dz * 5.5, y = A.y, z = A.z - A.dz * 82 + A.dx * 5.5, dx = A.dx, dz = A.dz }
+		return { x = A.x - A.dx * 104 - A.dz * 3.5, y = A.y, z = A.z - A.dz * 104 + A.dx * 3.5, dx = A.dx, dz = A.dz }
 	elseif id == "snowcrest" then
 		-- On Whitepine Pass, 60 studs short of Alpenglow Village's arch, right-hand lane, heading in.
 		local road = Landscape.WHITEPINE_ROAD
