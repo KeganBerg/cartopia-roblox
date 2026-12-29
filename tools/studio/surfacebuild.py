@@ -4,6 +4,7 @@
 tools/studio/surfacetour's script to compare them with the stock materials.
 
   python tools/studio/surfacebuild.py <copy>      (the copy must be under the temp folder)
+  (add `cloth` for the cloth everywhere in the game: clothtour.client.luau, about 4 minutes)
   rojo build <copy> -o "<copy>/TEST BUILD surfaces (Claude).rbxl"
 
 Open it, run build/surfaces/lookup.luau in edit mode (it puts the pictures on), then Play: it goes
@@ -12,8 +13,10 @@ It prints FAKECHECK: play the place only when it says real=0. Never publish what
 import json, pathlib, runpy, sys
 
 here = pathlib.Path(__file__).resolve().parent
-if len(sys.argv) != 2:
+cloth = sys.argv[2:] == ["cloth"]
+if len(sys.argv) != 2 and not cloth:
     sys.exit(__doc__)
+sys.argv = sys.argv[:2]
 runpy.run_path(str(here / "pastbuild.py"), run_name="__main__")
 root = pathlib.Path(sys.argv[1]).resolve()
 f = root / "src/shared/SurfaceSet.luau"
@@ -35,6 +38,6 @@ p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD surfaces (Claude)"
 d["tree"]["ServerScriptService"]["SurfaceTour"] = {"$path": "tools/studio/surfacetour.server.luau"}
-d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["SurfaceTour"] = {"$path": "tools/studio/surfacetour.client.luau"}
+d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["SurfaceTour"] = {"$path": f"tools/studio/{'clothtour' if cloth else 'surfacetour'}.client.luau"}
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")
 print("surfacebuild: ready")
