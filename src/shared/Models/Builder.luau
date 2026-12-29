@@ -125,12 +125,6 @@ end
 -- found once: nobody sees them until a race starts or they go searching, so a new server doesn't
 -- hold its first players up for them (Builder.loadVenues).
 local venuePacks: { [number]: boolean }? = nil
--- The sculpted race scenery's own packs, which nothing in the game shows yet (client/DragStrip and
--- client/KartWorld draw the plain ones): no server spends time or memory loading them.
-local heldPacks: { [number]: boolean } = {}
-local function held(name: string): boolean
-	return string.sub(name, 1, 10) == "race:kart-" or string.sub(name, 1, 11) == "race:scene-"
-end
 local function venueOnly(): { [number]: boolean }
 	if venuePacks then
 		return venuePacks
@@ -156,17 +150,6 @@ local function venueOnly(): { [number]: boolean }
 	assetsOf(Catalog.MODELS, set, true)
 	for asset in elsewhere do
 		set[asset] = nil
-	end
-	local shown: { [string]: { any } }, waiting: { [string]: { any } } = {}, {}
-	for name, parts in RaceScenery.MODELS do
-		(if held(name) then waiting else shown)[name] = parts
-	end
-	local used: { [number]: boolean } = {}
-	assetsOf(shown, used)
-	assetsOf(Catalog.MODELS, used, true)
-	assetsOf(waiting, heldPacks)
-	for asset in used do
-		heldPacks[asset] = nil
 	end
 	venuePacks = set
 	return set
@@ -291,7 +274,7 @@ end
 function Builder.loadVenues(timeout: number?)
 	local list = {}
 	for asset in venueOnly() do
-		if not packState[asset] and not heldPacks[asset] then
+		if not packState[asset] then
 			table.insert(list, asset)
 		end
 	end
@@ -467,6 +450,14 @@ local function unsharpened(models: { [string]: { any } }, only: string?): { stri
 	local keys: { string } = {}
 	for name, parts in models do
 		if only and name ~= only then
+			continue
+		end
+		-- (The web's plain strips only stand in till the sculpted ones are here, Builder.venue.)
+		if models["race:scene-" .. name:sub(6)] then
+			continue
+		end
+		-- (Dozens of palms and tufts of dune grass stand in sight at once: Roblox's own detail suits them.)
+		if name:sub(1, 14) == "race:kart-palm" or name == "race:kart-marram" then
 			continue
 		end
 		for _, p in parts do
@@ -1252,13 +1243,32 @@ local function template(name: string): Model?
 		-- Its globe and lit band, whose pictures the model build can't carry (GlobeCrown).
 		GlobeCrown.dress(model)
 	end
-	if not (mod and missing) then
+	-- (A race circuit with patches missing says so: client/KartWorld draws a plain road until then.)
+	if missing and merged then
+		model:SetAttribute("Partial", true)
+	end
+	if not ((mod or merged ~= nil) and missing) then
 		templates[name] = model
 		if stood and not Builder.previewMeshes then
 			boxed[name] = true
 		end
 	end
 	return model
+end
+
+-- A drag strip's street and its far horizon: the sculpted ones ("race:scene-<venue>",
+-- tools/models/props/venueart.mjs), or the web's plain ones while any of those meshes isn't in, so a
+-- strip never shows with pieces missing. dist: "half" or "mile" (nil when the build has no such strip).
+function Builder.venue(id: string, dist: string?): (Model?, Model?)
+	for _, prefix in { "race:scene-", "race:" } do
+		local plain = prefix == "race:"
+		local scene = Builder.build(if dist then `{prefix}{id}:{dist}` else `{prefix}{id}`)
+		local far = scene and (plain or not scene:GetAttribute("Partial")) and Builder.build(`{prefix}{id}:far`) or nil
+		if plain or (scene and far and not scene:GetAttribute("Partial") and not far:GetAttribute("Partial")) then
+			return scene, far
+		end
+	end
+	return nil, nil
 end
 
 -- Drops a model's kept template, so its next build reads its parts again (a Sparkplug Customs
