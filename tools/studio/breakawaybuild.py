@@ -39,6 +39,7 @@ for name, old in {
     "DailySpin": "function DailySpin.tryOpen(ctx: any)\n",
     "FlashWarning": "local function queue(ctx: any)\n",
     "FirstWelcome": "function FirstWelcome.start(ctx: any)\n",
+    "Bought": "function Bought.start(ctx: any)\n",  # (the account's own passes, new to an empty save)
 }.items():
     patch(f"src/client/Popups/{name}.luau", [(old, old + "\tif true then\n\t\treturn\n\tend\n")])
 # (A town past the tutorial, so its cards don't come up over the chase.)
