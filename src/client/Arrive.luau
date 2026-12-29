@@ -110,8 +110,9 @@ function Arrive.pose(self: Item, t: number, keep: number?)
 			self.faded = list
 		end
 		for _, f in list :: { Faded } do
-			-- (A letter's outline comes in behind it, so it never shows dark through the letter.)
-			local a = if f.edge then alpha * alpha else alpha
+			-- (A letter's outline waits for the letter to be half there: sooner, it shows dark through it.)
+			local late = math.max(0, alpha * 2 - 1)
+			local a = if f.edge then late * late * (3 - 2 * late) else alpha
 			;(f.inst :: any)[f.prop] = 1 - (1 - f.base) * a
 		end
 	end
