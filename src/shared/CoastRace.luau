@@ -541,7 +541,7 @@ end
 CoastRace.STAGE_COINS = 1000
 CoastRace.PLACE_COINS = { 6000, 4000, 3000, 2000, 2000, 2000, 2000, 2000 }
 CoastRace.FIRST_GOLD = { car = "sunchaser", carName = "Sunchaser", pi = 128, coins = 50000, title = "Coast to Coast" }
-CoastRace.ALL_GOLD = { coins = 100000, gems = 1000, paint = "#sunrise", paintName = "Sunrise" }
+CoastRace.ALL_GOLD = { coins = 100000, gems = 1000, paint = "sunrise", paintName = "Sunrise" }
 CoastRace.WEEKLY = {
 	{ coins = 10000, gems = 150 },
 	{ coins = 6000, gems = 105 },

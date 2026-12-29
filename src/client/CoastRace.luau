@@ -574,7 +574,7 @@ local function begin(e: any)
 				me = i
 			end
 			local gap = if o.ms then (o.ms - lead.ms) / 1000 elseif lead.ms then t - lead.ms / 1000 + (fin - o.s) / pace else (lead.s - o.s) / pace
-			o.gap = if gap >= 99.95 then `+{C.short(gap)}` else string.format("+%.1f", math.max(gap, 0))
+			o.gap = if i == 1 then "" elseif gap >= 99.95 then `+{C.short(gap)}` else string.format("+%.1f", math.max(gap, 0))
 		end
 		return all, me
 	end
@@ -893,7 +893,7 @@ local function prompts(folder: Instance): { ProximityPrompt }
 		prompt:SetAttribute("InCar", o.car)
 		prompt.Triggered:Connect(function()
 			if ctx and not current then
-				ctx.open("race", { tab = "coast" })
+				ctx.open("race", "coast")
 			end
 		end)
 		prompt.Parent = p
@@ -934,6 +934,9 @@ end
 
 -- (Previews.)
 CoastRace._event = onEvent
+CoastRace._remote = function(r: any)
+	remote = r
+end
 CoastRace._current = function(): any
 	return current
 end

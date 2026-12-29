@@ -405,6 +405,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		campaign = "career", chapter = "campaign", tour = "career", road = "career", cup = "career", world = "career", rivals = "career",
 		event = "week", boss = "week", trial = "week", daily = "week",
 		quick = "free", live = "free", ghost = "free", gp = "free", tuner = "free", custom = "free", blast = "free",
+		coast = "tracks",
 	}
 
 	-- A page's size in the HUD's own units (the HUD is scaled down on small screens); before it's
@@ -473,6 +474,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		tuner = { "#ffb74d", "#e65100" },
 		hubcircuit = { "#ff9a5c", "#d8452a" },
 		dragway = { "#ffd54f", "#f57f17" },
+		coast = { "#3aa0ff", "#ff5a2a" },
 		streetrace = { "#4fc3ff", "#1565c0" },
 		stuntpark = { "#ff7ad9", "#9c27b0" },
 		-- Player tracks (RacePages/Track): blueprint blue.
@@ -1324,6 +1326,11 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local best = PAGES.trial and PAGES.trial.last and PAGES.trial.last.week == f.week and PAGES.trial.last.board.me
 			table.insert(tiles, { id = "trial", tag = "TIME TRIAL", title = tvn.name, chips = { if best then string.format("⏱️ %.3fs", best.t) else "No time yet", left }, place = venuePlace(tvn.id) })
 		end
+		-- Coast to Coast: a new forecast and a new board each week.
+		do
+			local q = PAGES.coast.facts()
+			table.insert(tiles, { id = "coast", tag = "COAST TO COAST", title = q.f.name, chips = { if q.best > 0 then `⏱️ {PAGES.coast.short(q.best)}` else "No time yet", left }, place = "coast" })
+		end
 		-- Today's Daily Run.
 		if PAGES.daily then
 			table.insert(tiles, { id = "daily", tag = "DAILY RUN", title = "Daily Run", chips = { if f.dailyDue then "Ready today" else "✔ Done today" }, place = venuePlace((require(Game.daily) :: any).dailyRun().venue.id), badge = if f.dailyDue then "NEW" else nil })
@@ -1525,6 +1532,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local gpLive = st.id == "race" and st.phase == "live"
 		local gpChip = if gpLive then "Grand Prix LIVE" else `Grand Prix {Ev.localTime(Ev.nextStart("race", t))}`
 		local items = {
+			-- The race across the whole map (RacePages/Coast).
+			{ id = "coast", page = "coast", name = "Coast to Coast", chip = PAGES.coast.facts().f.name },
 			{ id = "raceway", to = "raceway", name = "Cartopia Raceway", chip = gpChip, badge = if gpLive then "LIVE" else nil },
 			{ id = "hubcircuit", to = "place:hubcircuit", name = "Hub Circuit", chip = gpChip, badge = if gpLive then "LIVE" else nil },
 			{ id = "dragway", to = "place:dragway", name = "Cartopia Dragway", chip = "Line up and race" },
