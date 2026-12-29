@@ -301,6 +301,9 @@ require(script.HeatHaze).start()
 step("HeatHaze")
 require(script.DustFx).start()
 step("DustFx")
+-- Leaves, petals or blown snow and road dust curling round behind a fast car (SpeedWake).
+require(script.SpeedWake).start()
+step("SpeedWake")
 require(script.SnowTracks).start()
 step("SnowTracks")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
@@ -354,6 +357,9 @@ step("PlaceSounds")
 -- Your car's engine, gears, tyres and drift while you drive (client/EngineSound).
 require(script.EngineSound).start()
 step("EngineSound")
+-- Flames and crackles out of the exhaust as you lift off or shift near the redline (client/Exhaust).
+require(script.Exhaust).start()
+step("Exhaust")
 -- Golden Keys hidden round the world (server/GoldenKeys decides when one is found).
 require(script.GoldenKeys).start()
 step("GoldenKeys")

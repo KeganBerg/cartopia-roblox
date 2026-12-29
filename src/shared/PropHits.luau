@@ -38,7 +38,7 @@ local HITS: { [string]: { { any } } } = {
 	["tree@1"] = { { "cyl", 0, 0, 8, 0, 2.6, 0 } },
 	["pine@1"] = { { "cyl", 0, 0, 5.5, 0, 2, 0 } },
 	-- The park bench (seat and back) and the bin beside it.
-	["bench@1"] = { { "box", 0, 0, 6.6, 0.14, 10.6, 4.2 }, { "cyl", 7.4, 0, 3.75, 0.8, 2, 0 } },
+	["bench@1"] = { { "box", 0, 0, 4.7, 0.14, 10.6, 4.2 }, { "cyl", 7.4, 0, 3.75, 0.8, 2, 0 } },
 }
 
 PropHits.HITS = HITS
