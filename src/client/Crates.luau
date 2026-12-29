@@ -252,6 +252,25 @@ local function prizeInfo(d: any, cars: { any }): (string, string, string)
 	return if mod then mod.name else "Part", if mine then `For your {data.carDef(mine.model).name}` else "New part", "⚙️"
 end
 
+-- The game's own coin in the middle of `parent` (Roblox has no 🪙 letter and draws a money bag).
+local function coinPic(parent: Instance, size: number)
+	local ic = Icons.draw("coin", parent, math.floor(size), nil, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	for _, d in ic:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 7
+		end
+	end
+	ic.ZIndex = 7
+end
+-- A prize's little picture in the ×10 strip.
+local function dropPic(parent: Instance, kind: string)
+	local icon = DROP_ICON[kind] or "🪙"
+	if icon == "🪙" then
+		coinPic(parent, 22)
+	else
+		Ui.text({ Text = icon, TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = parent })
+	end
+end
 -- A prize's picture: the car itself for car prizes, a paint's swatch, otherwise its icon.
 local function prizeArt(parent: Instance, d: any, w: number, h: number, icon: string, look: CrateScene.CarLook?)
 	local model = if d.kind == "car" or d.kind == "dupe" or (d.kind == "piece" and d.uid) then d.model else nil
@@ -276,6 +295,8 @@ local function prizeArt(parent: Instance, d: any, w: number, h: number, icon: st
 			Ui.stroke(2, Ui.WHITE),
 		})
 		Ui.text({ Text = if d.part then "⚙️" else "🚗", TextSize = sw * 0.4, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(sw * 0.5, sw * 0.5), ZIndex = 6, Parent = f })
+	elseif icon == "🪙" then
+		coinPic(parent, math.min(w, h) * 0.8)
 	else
 		Ui.text({ Text = icon, TextSize = math.min(w, h) * 0.8, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w, h), ZIndex = 6, Parent = parent })
 	end
@@ -1315,10 +1336,10 @@ function Crates.draw(parent: Instance, ctx: any)
 						Ui.round(),
 						Ui.stroke(3, Color3.fromHex(RARITY_EDGE[tier])),
 					})
-					Ui.text({ Text = DROP_ICON[o.drop.kind] or "🪙", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = lit })
+					dropPic(lit, o.drop.kind)
 					arrive(lit, "landed", { delay = -0.1, len = 0.35 })
 				elseif got then
-					Ui.text({ Text = DROP_ICON[o.drop.kind] or "🪙", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = dot })
+					dropPic(dot, o.drop.kind)
 				end
 			end
 			if open and open.drop.kind ~= "callcard" then
