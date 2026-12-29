@@ -84,7 +84,7 @@ return {
 	labring = { id = 89753665557421 },
 	labframe = { id = 82847291738223 },
 	labcrate = { id = 110994304002224 },
-	garagewall = { id = 0 },
+	garagewall = { id = 89820996586236 },
 	garagetall = { id = 125018362096362 },
 	garageright = { id = 137791733248135 },
 	garagefan = { id = 127429006575360 },

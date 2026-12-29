@@ -136,13 +136,15 @@ function Nature.shrub(out: { Piece }, n: string, x: number, y: number, z: number
 	local tall = size * (0.85 + 0.3 * hash(salt, 23))
 	local tint = 1 + math.floor(hash(salt, 24) * #GREENS)
 	local leaves = if lod == "near" then "fine" else lod
+	local ground = y
+	y -= size * 0.09 -- (its round lobes sit in the ground: resting on it, they left an arch between them)
 	table.insert(out, Nature.piece(n, name, "core", x, y, z, size, tall, turn, (if winter then WINTER_CORES else CORES)[tint], PLANT, lod))
 	table.insert(out, Nature.piece(n, name, "leaf", x, y, z, size, tall, turn, (if winter then WINTER_GREENS else GREENS)[tint], PLANT, leaves))
 	table.insert(out, Nature.piece(n, name, "shade", x, y, z, size, tall, turn, (if winter then WINTER_SHADES else SHADES)[tint], PLANT, leaves))
 	if winter then
 		table.insert(out, Nature.piece(n .. "Snow", name, "cap", x, y, z, size, tall, turn, Nature.SNOW, "Snow", lod))
 	end
-	sways(out, first, x, y, z, 0.15, size * 0.4)
+	sways(out, first, x, ground, z, 0.28, size * 0.4)
 end
 
 local TUFTS = { "tuftA", "tuftB", "tuftC" }

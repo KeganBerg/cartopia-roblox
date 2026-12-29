@@ -15,6 +15,7 @@ import * as K from './venuekit.mjs'
 
 const S = 10
 export const ROAD = 16, EDGE = 26, WALK_Y = 0.8, GROUND = -0.5
+const LID_Y = 0.06 // spread four times over by build.mjs: a quarter of a stud, clear of the rubber on the road
 const CUT = { patch: 1000, across: 0.5 } // as build.mjs merges the strips (STRIP_CHUNK)
 const SHORE = -81, QUAY = -56, DRESS = 1500
 const SP = 'SmoothPlastic|', SNOW = 'Snow|#f1f5f8'
@@ -389,6 +390,10 @@ export function dressStrip(data, model, season) {
   street(sc, id, web, z0, z1, len, winter)
   VENUES[id](sc, c)
   model.pieces = model.pieces.filter((p) => !out.has(p))
+  // Manhole covers are the web's top layer of paint, which build.mjs spreads (RACE_LAYERS) to 1.2 studs
+  // over the road, so each hung in the air over its own shadow: they lie on it.
+  const lids = new Set(web.filter((q) => q.tex === 'manholeTex').map((q) => q.p))
+  model.pieces = model.pieces.map((p) => (lids.has(p) ? { ...p, m: p.m.map((v, i) => (i === 13 ? LID_Y / S : v)) } : p))
   return sc
 }
 

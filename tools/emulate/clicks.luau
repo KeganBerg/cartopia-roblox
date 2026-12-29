@@ -3699,9 +3699,12 @@ do
 					scroller.CanvasPosition = roblox.Vector2.new(0, y)
 				end
 			end
-			-- (The Daily Run picture's crowd and shops follow a moment after the page opens.)
+			-- (The Daily Run picture's crowd and shops follow a moment after the page opens, and the
+			-- picture shows a few waits after that.)
 			if process.env.DAILY_DAY then
-				Emu.resumeWaits()
+				for _ = 1, 4 do
+					Emu.resumeWaits()
+				end
 			end
 			shot(`m-{p}`, nil, pw, ph)
 			-- CAR_DRAG=1: the garage's car dragged round and tilted, then zoomed out with the wheel.
