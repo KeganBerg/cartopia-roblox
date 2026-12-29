@@ -37,7 +37,7 @@ local function stands(wide: boolean): { Stand }
 	-- (There the crate would hide half of a side one's words, so they're at its outer end.)
 	local side = if wide then 0 else 0.5
 	return {
-		{ x = 0, z = -5.35, h = if wide then 1.15 else 1.3, w = 2.5, d = 1.7, yaw = -0.95, sign = 0 },
+		{ x = 0, z = -5.35, h = if wide then 1.5 else 1.3, w = 2.5, d = 1.7, yaw = -0.95, sign = 0 },
 		{ x = -x, z = if wide then -4.55 else -4.3, h = 0.5, w = 2.35, d = 1.6, yaw = 0.8, sign = -side },
 		{ x = x, z = if wide then -4.55 else -4.3, h = 0.5, w = 2.35, d = 1.6, yaw = -0.8, sign = side },
 	}
@@ -86,7 +86,8 @@ function CrateShow.prizes(parent: Instance, cars: { Car }, wide: boolean, at: nu
 		Kit.sign(face, "WIN ME", "#ffc400", "#1a2126", Enum.Font.LuckiestGuy)
 		still(m)
 		local _, size = m:GetBoundingBox()
-		m:ScaleTo(math.min(2.15 * K / math.max(size.X, size.Z, 0.1), 1.15 * K / math.max(size.Y, 0.1)))
+		-- (A hat's height doesn't count against the car under it.)
+		m:ScaleTo(math.min(2.15 * K / math.max(size.X, size.Z, 0.1), (if cars[next - 1].hat then 1.7 else 1.15) * K / math.max(size.Y, 0.1)))
 		m:PivotTo(CFrame.new(ORIGIN))
 		local box, dims = m:GetBoundingBox()
 		local foot = ORIGIN.Y - (box.Position.Y - dims.Y / 2)

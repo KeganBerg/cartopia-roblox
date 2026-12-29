@@ -601,7 +601,7 @@ local function Shards(folder: Instance, glow: string): Shower
 			w = { (r() - 0.5) * 16, (r() - 0.5) * 10, (r() - 0.5) * 16 },
 			rx = r() * 6, ry = r() * 6, rz = r() * 6, rest = false, bounces = 0, hy = size.Y / 2,
 		}
-		parts[i + 1] = part(folder, size, HIDE, { color = palette[i % #palette + 1], material = Enum.Material.Glass, reflect = 0.3, transparency = 0.25, shape = "Wedge" })
+		parts[i + 1] = part(folder, size, HIDE, { color = palette[i % #palette + 1], material = Enum.Material.SmoothPlastic, reflect = 0.3, transparency = 0.25, shape = "Wedge" }) -- (Not Glass: 72 see-through pieces drawn Roblox's glass way slow the opening down.)
 	end
 	local age = 0
 	local function step(_t: number, dt: number)
@@ -852,6 +852,7 @@ type Stage = {
 	rim: PointLight,
 	lamps: BasePart,
 	showers: { Shower },
+	ready: { burst: Shower?, shards: Shower? }, -- built while the crate shakes, for when it bursts
 	burstAt: number?,
 	coinAt: number?,
 }
@@ -1069,6 +1070,7 @@ function CrateScene.run(def: any, pace: Pace?, now: boolean?)
 		rim = light("PointLight", rimPart, { Color = hex(glow), Brightness = 0, Range = 28 }) :: PointLight,
 		lamps = lamps,
 		showers = {},
+		ready = {},
 		burstAt = nil,
 		coinAt = nil,
 	}
@@ -1483,6 +1485,17 @@ local function tick(dt: number)
 		st.charged = true
 		Sfx.crate.charge(Pc.charge)
 	end
+	-- What flies out is made while it shakes, a kind a frame, not in the very frame it bursts.
+	local function confetti(): Shower
+		return Burst(s.folder, s.glow, math.min(1.3, drama.confetti * (if tier >= 4 then 1.5 elseif tier == 3 then 1.2 else 0.8)))
+	end
+	if t >= 0 and s.burstAt == nil and drop then
+		if not s.ready.burst then
+			s.ready.burst = confetti()
+		elseif style == "shatter" and not s.ready.shards then
+			s.ready.shards = Shards(s.folder, s.def.look.glow)
+		end
+	end
 	if t >= Pc.charge and s.burstAt == nil then
 		-- Burst. Which side the lid goes and which side falls first change every time, so no two
 		-- openings look the same.
@@ -1499,9 +1512,9 @@ local function tick(dt: number)
 			Sfx.crate.reveal(tier - 1, coins)
 		end
 		-- The rarer the prize, the more is thrown up with it.
-		table.insert(s.showers, Burst(s.folder, s.glow, math.min(1.3, drama.confetti * (if tier >= 4 then 1.5 elseif tier == 3 then 1.2 else 0.8))))
+		table.insert(s.showers, s.ready.burst or confetti())
 		if style == "shatter" then
-			table.insert(s.showers, Shards(s.folder, s.def.look.glow))
+			table.insert(s.showers, s.ready.shards or Shards(s.folder, s.def.look.glow))
 		end
 		if coins and drop then
 			s.coinAt = now + 0.1
