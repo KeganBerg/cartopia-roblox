@@ -28,6 +28,7 @@ local Ice = require(ReplicatedStorage.Shared:WaitForChild("Ice")) :: any
 local Snowcrest = require(ReplicatedStorage.Shared:WaitForChild("Snowcrest")) :: any
 local SpeedFeel = require(ReplicatedStorage.Shared:WaitForChild("SpeedFeel"))
 local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
+local Climb = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Climb"))
 local DriverPose = require(ReplicatedStorage.Shared:WaitForChild("DriverPose"))
 local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
@@ -180,6 +181,8 @@ local groundRay = RaycastParams.new()
 -- Getting in: how far into the seat the driver is (0 to 1; nil once sat, or with no door to come in by).
 local sitting: number? = nil
 local SIT = 0.36 -- seconds
+local climbing: Climb.Side? = nil -- they get in and out over its side (shared/Climb)
+local leavingFor: number? = nil -- since when they've been climbing out (seconds)
 groundRay.FilterType = Enum.RaycastFilterType.Exclude
 groundRay.RespectCanCollide = true
 -- Stunts (hooks set): carried round the loop, or flying off a ramp. The camera then follows the
@@ -402,7 +405,9 @@ end
 
 -- Got in by the door: the driver comes in through it once they're here, and it's shut after them.
 local function takeSeat(made: Body)
-	if not CarDoor.isOpen() then
+	-- (Or over its side, a car without one: only just got in where it stood, not called for or won.)
+	local climb = Climb.of(made.car:GetAttribute("Model"))
+	if not CarDoor.isOpen() and not (climb and over) then
 		return
 	end
 	local driver = made.copy:FindFirstChild("Driver")
@@ -421,7 +426,8 @@ local function takeSeat(made: Body)
 	made.seat = seat
 	if sitting == nil and not sat then
 		sitting, sat = 0, true
-		CarDoor.shut(SIT * 0.8)
+		climbing = if made.driver then climb else nil
+		CarDoor.shut(if climbing then Climb.IN * 0.95 else SIT * 0.8)
 	end
 end
 
@@ -448,7 +454,8 @@ local function install(made: Body)
 	if first and root and not carried then
 		settle(made.sway, root.CFrame * CFrame.new(made.pivot), if over and instead and instead.Parent then instead:GetPivot() else nil)
 	end
-	if not boarded and math.abs(state.speed) < 3 then
+	-- (Climbing in, it's when they drop into the seat: below.)
+	if not boarded and math.abs(state.speed) < 3 and not (sitting and climbing) then
 		boarded = true
 		Suspension.board(made.sway)
 	end
@@ -630,6 +637,7 @@ local function begin()
 	feelCam = SpeedFeel.new()
 	fov = workspace.CurrentCamera.FieldOfView
 	sat, sitting, boarded, begun = false, nil, false, os.clock()
+	climbing, leavingFor = nil, nil
 	pcall(makeBody, root, humanoid, car)
 	local character = player.Character
 	if character then
@@ -638,6 +646,21 @@ local function begin()
 end
 
 -- The car as it's drawn for its driver, if it is (client/GetIn opens its door before getting out).
+-- Has them climb out over its side, if that's how one gets out of this car: how long that takes (0: it has a door).
+function CarDrive.climbOut(): number
+	local climb = body and body.driver and Climb.of(body.car:GetAttribute("Model"))
+	if not climb then
+		return 0
+	end
+	climbing, sitting, leavingFor = climb, nil, 0
+	return Climb.OUT
+end
+
+-- (They stay in it after all.)
+function CarDrive.stayIn()
+	climbing, leavingFor = nil, nil
+end
+
 function CarDrive.drawn(): Model?
 	return if body then body.copy else nil
 end
@@ -933,7 +956,19 @@ local function renderStep(dt: number)
 		-- Their hands go round with the wheel, they look into the corner, and the car throws them about.
 		local driver = body.driver
 		if driver then
-			local pose = DriverPose.pose(driver.rig, driver.cab, driver.scale, driver.lean, DriverPose.move(state.steer, side, eased(dt)))
+			local pose
+			if leavingFor and climbing then
+				leavingFor += dt
+				pose = Climb.pose(driver.rig, driver.cab, driver.scale, driver.lean, climbing, 1 - leavingFor / Climb.OUT, Climb.OFF)
+			elseif sitting and climbing then
+				pose = Climb.pose(driver.rig, driver.cab, driver.scale, driver.lean, climbing, sitting)
+				if not boarded and sitting > 0.85 then
+					boarded = true
+					Suspension.board(sway)
+				end
+			else
+				pose = DriverPose.pose(driver.rig, driver.cab, driver.scale, driver.lean, DriverPose.move(state.steer, side, eased(dt)))
+			end
 			local seat = base * driver.from
 			for i, d in driver.parts do
 				local on = pose[d.on]
@@ -943,9 +978,9 @@ local function renderStep(dt: number)
 		if sitting then
 			-- In from outside the door, a little high over the sill, down onto the seat. (Driven off
 			-- already: they're in.)
-			sitting = if math.abs(state.speed) > 12 then 1 else math.min(1, sitting + dt / SIT)
+			sitting = if math.abs(state.speed) > 12 then 1 else math.min(1, sitting + dt / (if climbing then Climb.IN else SIT))
 			local left = (1 - sitting) ^ 2
-			if body.seat and left > 0 then
+			if body.seat and left > 0 and not climbing then
 				local from = CFrame.new(CarDoor.side() * -2.4 * left, math.sin(math.pi * sitting) * 0.35, 0)
 				for i in body.seat do
 					cfs[i] = base * from * base:ToObjectSpace(cfs[i])

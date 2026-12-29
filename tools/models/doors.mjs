@@ -10,9 +10,28 @@
 const STEP = 0.004
 const Z0 = -1.2
 const COLS = 600, ROWS = 260
-// Climbed into over the side or through the roof: a rail buggy, a gun truck, a digger under a dome.
-// Or under a bubble of glass that a door would take a slice out of.
-const NO_DOOR = new Set(['dunerunner', 'tusker', 'motherlode', 'tomorrow', 'stratos', 'masquerade'])
+// Doors a side view can't find by itself (a cab over its own front wheel, a door above a tank's tracks, one
+// lower than the driver's seat), put where the car's own drawing has its lines: its front and back edge, its
+// foot, the belt and the top of its window (none: an open car), and a spot in the window ahead of its pillar.
+const AT = {
+  tomahawk: { d0: 0.045, d1: -0.184, sill: 0.404, belt: 0.486, top: 0.602, zw: -0.12 },
+  firebolt: { d0: 0.033, d1: -0.248, sill: 0.222 },
+  keibox: { d0: 0.45, d1: 0.115, sill: 0.256, belt: 0.352, top: 0.618, zw: 0.25 },
+  fireline: { d0: 0.62, d1: 0.272, sill: 0.35, belt: 0.418, top: 0.672, zw: 0.52 },
+  parcelrocket: { d0: 0.474, d1: 0.149, sill: 0.284, belt: 0.412, top: 0.64, zw: 0.25 },
+  hayloft: { d0: 0.12, d1: -0.2, sill: 0.236 },
+  doppler: { d0: 0.21, d1: -0.13, sill: 0.156, belt: 0.36, top: 0.522, zw: 0.02 },
+  phantasm: { d0: 0.2, d1: -0.058, sill: 0.125 },
+  masquerade: { d0: 0.185, d1: -0.17, sill: 0.118, belt: 0.298, top: 0.488, zw: 0 },
+}
+// A glass dome over the driver, that lifts up and back instead: from where up it's the dome's, and where it ends.
+const LID = {
+  stratos: { from: 0.25, front: 0.33, back: -0.175 },
+  tomorrow: { from: 0.325, front: 0.06, back: -0.345 },
+  motherlode: { from: 0.498, front: 0.065, back: -0.285 },
+}
+// Climbed into over the side: a rail buggy, a gun truck, a racer, a boat, a longship.
+const OVER = ['dunerunner', 'tusker', 'pontone', 'paddle', 'tidebreaker', ...Object.keys(LID)]
 const CARD = { c: '#3d4047', o: 1, met: 0, rough: 0.7 }, PULL = { c: '#c9ced6', o: 1, met: 0.6, rough: 0.35 }
 const LINING = { c: '#2b2d31', o: 1, met: 0, rough: 0.85 }
 
@@ -86,7 +105,7 @@ function railTop(view, isPaint, isGlass, wheels, d0, d1, sill, belt) {
 
 // Where the door goes: its outline (z, y) below the belt and above it, and how far in it's cut.
 function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
-  const side = cabin.hip[0] > 0 ? 1 : -1
+  const side = cabin.hip[0] > 0 ? 1 : -1, own = AT[car]
   const view = sideView(tris, side)
   // (The paint's own side, without what stands out from it.)
   const skinView = sideView(tris.map((t, i) => (paint.includes(i) ? t : null)), side)
@@ -116,6 +135,8 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
       if (room > most + 0.01) { most = room; pillar = z + STEP; zw = (Math.min(to, hz + 0.26) + Math.max(z, hz)) / 2 }
     }
   }
+  if (own?.zw !== undefined) zw = own.zw
+  if (own) sill = own.sill
   // The belt: where the side glass starts, or an open car's body stops.
   // (The tallest stretch of glass there: a badge or a lamp of the same glass lower down isn't it.)
   let belt = 0, top = 0
@@ -125,6 +146,7 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
     while (y < 1 && isGlass.has(view.at(zw, y + STEP))) y += STEP
     if (y - from > top - belt) { belt = from; top = y }
   }
+  if (own) { belt = own.belt ?? 0; top = own.top ?? 0 }
   const open = top - belt < 0.03
   if (open) {
     belt = sill + 0.03
@@ -132,7 +154,7 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
     while (belt < 1 && view.out(zw, belt + STEP) > Math.max(0, out - 0.075)) belt += STEP
     top = belt
   }
-  if (belt - sill < 0.05 || belt > hy + 0.3) return null
+  if (!own && (belt - sill < 0.05 || belt > hy + 0.3)) return null
   // Forward to the arch (the first upright of plain body behind it).
   const solid = (z) => {
     let good = 0, all = 0
@@ -145,10 +167,11 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   // Back to the pillar behind the driver, if there's one near.
   let d1 = Math.max(hz - 0.085, rear + 0.035)
   if (!open && pillar !== null && pillar > hz - 0.2) d1 = Math.max(pillar, rear + 0.02)
+  if (own) { d0 = own.d0; d1 = own.d1 }
   // (No room for a door between the wheels.)
   if (d0 - d1 < 0.15) return null
   // (Over a side pipe or a step that runs along under it, which stay with the car.)
-  sill = Math.max(sill, railTop(view, isPaint, isGlass, wheelSet, d0, d1, sill, belt))
+  if (!own) sill = Math.max(sill, railTop(view, isPaint, isGlass, wheelSet, d0, d1, sill, belt))
   const lower = [[d0, sill + 0.012], [d1, sill + 0.012], [d1, belt], [d0, belt]]
   let upper = null
   if (!open) {
@@ -232,16 +255,81 @@ const normal = ([a, b, c]) => {
   return l > 1e-12 ? n.map((v) => v / l) : null
 }
 
+// Getting in over the side: which side, how far out the car reaches there and how high over it they go.
+function climbOver(cabin, tris, wheels, glass) {
+  const side = cabin.hip[0] < 0 ? -1 : 1, [hx, hy, hz] = cabin.hip, skip = new Set([...wheels, ...glass])
+  const room = [[hz + 0.05, 0], [hz - 0.05, 0], [hz - 0.05, hy + 0.17], [hz + 0.05, hy + 0.17]]
+  let out = 0, up = 0
+  tris.forEach((list, i) => {
+    if (skip.has(i)) return
+    for (const t of list ?? []) {
+      const [got] = carve(t, room, side, Math.abs(hx) + 0.09)
+      for (const p of got ?? []) { out = Math.max(out, p[0] * side); up = Math.max(up, p[1]) }
+    }
+  })
+  return { side, out, up }
+}
+
+// A dome lifts: its glass, and the hoops that stand on it.
+function liftLid(data, car, model, tris, glass, cabin, lid) {
+  const isGlass = new Set(glass), paint = new Set(model.paint ?? []), near = new Set()
+  const within = (tri) => tri.every((p) => p[1] > lid.from - 0.02 && p[2] < lid.front + 0.02 && p[2] > lid.back - 0.02)
+  const key = (x, y, z) => `${Math.round(x * 50)},${Math.round(y * 50)},${Math.round(z * 50)}`
+  // (Every spot on the glass: its corners, and points between them.)
+  for (const i of glass) for (const [a, b, c] of (tris[i] ?? []).filter(within)) for (let u = 0; u <= 6; u++) for (let v = 0; u + v <= 6; v++) {
+    const p = [0, 1, 2].map((n) => a[n] + ((b[n] - a[n]) * u + (c[n] - a[n]) * v) / 6)
+    for (const dx of [-0.012, 0, 0.012]) for (const dy of [-0.012, 0, 0.012]) for (const dz of [-0.012, 0, 0.012]) near.add(key(p[0] + dx, p[1] + dy, p[2] + dz))
+  }
+  const door = [], shell = [], doorFrom = [], shellFrom = [], cut = []
+  const add = (list, from, some, look, i) => {
+    if (!some.length) return
+    const pos = [], nrm = [], idx = []
+    for (const tri of some) { const n = normal(tri); if (!n) continue; const at = pos.length / 3; for (const p of tri) { pos.push(p[0], p[1], p[2]); nrm.push(...(p.length > 5 ? p.slice(3, 6) : n)) } for (let k = 1; k + 1 < tri.length; k++) idx.push(at, at + k, at + k + 1) }
+    data.geos.push({ type: 'BufferGeometry', params: {}, pos: pos.map((v) => Math.round(v * 1e5) / 1e5), nrm: nrm.map((v) => Math.round(v * 1e3) / 1e3), idx })
+    list.push({ g: data.geos.length - 1, m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], look })
+    from.push(i)
+  }
+  model.pieces.forEach((piece, i) => {
+    if (!tris[i] || paint.has(i)) return
+    const up = [], left = []
+    if (isGlass.has(i)) for (const t of tris[i]) {
+      if (!t.some((p) => p[2] > lid.back && p[2] < lid.front) || t.some((p) => p[2] < lid.back - 0.02 || p[2] > lid.front + 0.02)) { left.push(t); continue }
+      const [yes, no] = part(t, (p) => p[1] - lid.from + 0.004)
+      if (yes.length > 2) up.push(yes, [...yes].reverse().map((p) => p.slice(0, 3))) // (seen from inside too)
+      if (no.length > 2) left.push(no)
+    }
+    else for (const bit of bitsOf(tris[i])) {
+      const all = bit.flat(), on = all.filter((p) => near.has(key(p[0], p[1], p[2]))).length
+      ;(on > all.length * 0.6 && Math.max(...all.map((p) => p[1])) > lid.from + 0.04 ? up : left).push(...bit)
+    }
+    if (!up.length) return
+    cut.push(i)
+    add(door, doorFrom, up, piece.look, i)
+    add(shell, shellFrom, left, piece.look, i)
+  })
+  data.models.push({ id: `door:${car}`, kind: 'piece', pieces: door }, { id: `shell:${car}`, kind: 'piece', pieces: shell })
+  data.doorsOf[car] = { lid: true, open: false, panels: { cut: [], door: [], shell: [] }, side: cabin.hip[0] < 0 ? -1 : 1, hinge: [0, lid.from, lid.back], back: lid.front, cut, door: doorFrom, shell: shellFrom }
+}
+
 // Cuts every car's door. Adds the models to `data` and says where each hangs in data.doorsOf.
 export function cutDoors(data, only) {
   data.doorsOf = {}
+  data.climbsOf = {}
   const models = new Map(data.models.map((m) => [m.id, m]))
   for (const [car, cabin] of Object.entries(data.cabins ?? {})) {
     const model = models.get(car)
     // (A town service's car is nobody's to get in.)
-    if (!model || cabin.tall || car.includes(':') || NO_DOOR.has(car) || (only && !only.includes(car))) continue
+    if (!model || cabin.tall || car.includes(':') || (only && !only.includes(car))) continue
     const wheels = data.wheelsOf?.[car] ?? [], paint = model.paint ?? [], glass = data.trimOf?.[car]?.tint ?? []
     const tris = model.pieces.map((p) => trianglesOf(p, data.geos))
+    if (OVER.includes(car)) {
+      data.climbsOf[car] = climbOver(cabin, tris, wheels, glass)
+      // (Under a dome, over what it stands on; a buggy's is in between the bars of its cage.)
+      if (LID[car]) data.climbsOf[car].up = LID[car].from
+      if (car === 'dunerunner') data.climbsOf[car].up = 0.32
+      if (LID[car]) liftLid(data, car, model, tris, glass, cabin, LID[car])
+      continue
+    }
     const d = placeDoor(car, model.pieces, tris, cabin, wheels, paint, glass)
     if (!d) continue
     const { side } = d, skip = new Set(wheels)
@@ -303,15 +391,19 @@ export function cutDoors(data, only) {
       }
       return [inside, left]
     }
-    const whole = new Set([...paint, ...glass])
+    const whole = new Set([...paint, ...glass]), backs = { paint: [], glass: [] }
     model.pieces.forEach((piece, i) => {
       if (skip.has(i) || !tris[i]) return
       const [inside, left] = sort(tris[i], !whole.has(i))
       if (!inside.length) return
       cut.push(i)
       add(door, doorFrom, inside, piece.look, i)
+      // (These doors' skins stand well out from the lining: their backs are seen, down behind the window.)
+      if (AT[car] && whole.has(i)) backs[glass.includes(i) ? 'glass' : 'paint'].push([i, inside.map((poly) => [...poly].reverse().map((p) => p.slice(0, 3)))])
       add(shell, shellFrom, left, piece.look, i)
     })
+    for (const [, polys] of backs.paint) add(door, doorFrom, polys, LINING, -1)
+    for (const [i, polys] of backs.glass) add(door, doorFrom, polys, model.pieces[i].look, i)
     // The door's edges and lining, and the frame it leaves: from the lining out to just inside the skin.
     const outline = (inset) => d.lower.map(([z, y]) => [z + (z > (d.d0 + d.d1) / 2 ? -inset : inset), y + (y > (d.sill + d.belt) / 2 ? -inset : inset)])
     // (Just inside the skin all about that spot: a side that curves in at a corner had it poking through.)

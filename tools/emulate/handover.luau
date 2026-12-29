@@ -219,11 +219,24 @@ local function frame(look)
 	physics[1](DT)
 end
 
+local Climb = emu.require(RS.Shared.Climb)
+local CABINS = emu.require(RS.Shared.Models.Catalog).CABINS
+local Seat = emu.require(game:GetService("ServerScriptService").Server.Driver)
+local person = require("./r15")
+-- Someone sitting in a car that's climbed into, as server/Driver seats them.
+local function sitter(id, at, scale)
+	local s, lean = Seat.scaleFor(person(1), CABINS[id], scale)
+	local rig = person(s)
+	Seat.place(rig, CABINS[id], scale, at, lean)
+	rig:SetAttribute("Lean", lean)
+	return rig
+end
 local WHEELS = emu.require(RS.Shared.Models.Catalog).WHEELS
 local ids = string.split(process.args[2] or "civic,stallion", ",")
 for _, id in ids do
 	Builder.loadDoor(id)
-	assert(CarDoor.ready(id), `{id}'s door isn't in`)
+	local hasDoor, climb = CarDoor.has(id), Climb.of(id)
+	assert(CarDoor.ready(id) or not hasDoor and climb, `{id}'s door isn't in`)
 	for _, slow in { { 0.05, 0 }, { 0.3, 0 }, { 0.05, 0.6 }, { 0.05, 0, 0.2 }, { 0.05, 0, 0.7 }, { 0.05, 0, 1.3 } } do
 		local answer, late, driver = slow[1], slow[2], slow[3]
 		local how = `{id}, answer after {answer} s, its parts {late} s later{if driver then `, its driver after {driver} s` else ""}`
@@ -270,12 +283,14 @@ for _, id in ids do
 			car.Parent = character
 			if driver then
 				Emu.task.delay(driver, function()
-					local rider = Instance.new("Model")
+					local rider = if climb then sitter(id, root.CFrame * CFrame.new(0, -3, 0) * CFrame.Angles(0, math.pi, 0), car:GetScale()) else Instance.new("Model")
 					rider.Name = "Driver"
-					local head = Instance.new("Part")
-					head.Name = "Head"
-					head.CFrame = root.CFrame
-					head.Parent = rider
+					local head = rider:FindFirstChild("Head") or Instance.new("Part")
+					if not climb then
+						head.Name = "Head"
+						head.CFrame = root.CFrame
+						head.Parent = rider
+					end
 					rider.Parent = car
 					if arrived then
 						arrived(head)
@@ -299,6 +314,7 @@ for _, id in ids do
 		local phase = "standing"
 		local empty, copies = 0, {}
 		local wheel, rose = nil, 0
+		local hip, leap, climbed = nil, 0, {} -- how they go over its side: the furthest from their seat, by phase
 		local function fault(what)
 			local k = `{phase}: {what}`
 			if not bad[k] then
@@ -340,6 +356,16 @@ for _, id in ids do
 					empty += 1
 				end
 			end
+			local copy = climb and CarDrive.drawn()
+			local low = copy and copy:FindFirstChild("Driver") and copy.Driver:FindFirstChild("LowerTorso")
+			if low and shows(low) then
+				local p = low.CFrame.Position
+				climbed[phase] = math.max(climbed[phase] or 0, math.abs(p.X))
+				leap = if hip then math.max(leap, (p - hip).Magnitude) else leap
+				hip = p
+			else
+				hip = nil
+			end
 			-- (Its pieces stand over the shut side for a moment before it swings.)
 			opened = if CarDoor.isOpen() then opened or clock else nil
 			local swung = pieces > 0 and opened ~= nil and clock - opened > 0.15
@@ -377,7 +403,7 @@ for _, id in ids do
 				cut[p:GetAttribute("N")] = true
 			end
 		end
-		assert(next(cut), `{id}'s door opens with its shut side showing`)
+		assert(next(cut) or not hasDoor, `{id}'s door opens with its shut side showing`)
 		CarDoor.shut()
 		for _ = 1, 90 do
 			frame(look)
@@ -417,6 +443,18 @@ for _, id in ids do
 		end
 		if rose > 0.12 then
 			fault(string.format("wheels moved %.2f studs from the parked car's", rose))
+		end
+		if climb and driver then
+			for _, k in { "getting in", "getting back in 1", "getting out 1", "getting out 2", "getting back in 2" } do
+				local want = climb.out * 0.8
+				-- (Too late a driver is in their seat from the first.)
+				if (climbed[k] or 0) < want and (driver < 1 or string.find(k, "out")) then
+					fault(string.format("they didn't climb over its side %s: %.1f studs of %.1f", k, climbed[k] or 0, want))
+				end
+			end
+			if leap > 0.75 then
+				fault(string.format("they jumped %.2f studs from one frame to the next", leap))
+			end
 		end
 		local n = 0
 		for _ in copies do

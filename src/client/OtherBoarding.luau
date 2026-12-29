@@ -17,6 +17,8 @@ local CarDoor = require(script.Parent:WaitForChild("CarDoor")) :: any
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 
+local Climb = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Climb"))
+
 local OtherBoarding = {}
 
 local NEAR, NEAR_LOW = 90, 45 -- studs from the camera
@@ -37,12 +39,13 @@ type Arrival = {
 	shown: boolean,
 	sitAt: number,
 	sitting: number?,
+	climb: Climb.Figure?, -- how they get in over its side
 	hid: Instance?, -- their driver, put out of sight till they sit
 }
 
 local arrivals: { [Player]: Arrival } = {}
 -- Someone sliding out: a copy of them at the wheel, waiting there unseen from when the door starts to open.
-type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, side: number, t: number }
+type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, side: number, t: number, climb: Climb.Figure?, from: CFrame }
 
 local leaving: { [Player]: { car: Model, door: any, ghost: Ghost? } } = {}
 local outs: { [Player]: { ghost: Ghost, character: Model } } = {}
@@ -140,7 +143,7 @@ local function finish(player: Player, wait: number)
 	end
 end
 
-local function ghostOf(driver: Instance, side: number, base: CFrame): Ghost?
+local function ghostOf(driver: Instance, side: number, base: CFrame, car: Model): Ghost?
 	local ok, copy = pcall(function()
 		return driver:Clone()
 	end)
@@ -148,7 +151,7 @@ local function ghostOf(driver: Instance, side: number, base: CFrame): Ghost?
 		return nil
 	end
 	copy.Name = "GettingOut"
-	local g: Ghost = { model = copy :: Model, parts = {}, at = {}, base = base, side = side, t = 0 }
+	local g: Ghost = { model = copy :: Model, parts = {}, at = {}, base = base, side = side, t = 0, climb = nil, from = CFrame.identity }
 	for _, d in copy:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -156,6 +159,10 @@ local function ghostOf(driver: Instance, side: number, base: CFrame): Ghost?
 			table.insert(g.parts, d)
 			table.insert(g.at, base:ToObjectSpace(d.CFrame))
 		end
+	end
+	g.climb = Climb.figure(copy, car:GetAttribute("Model"), car:GetScale())
+	if g.climb then
+		g.from = base:ToObjectSpace(Climb.base(g.climb))
 	end
 	for _, d in copy:GetDescendants() do
 		if d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("LuaSourceContainer") then
@@ -170,6 +177,10 @@ end
 -- (The door's side is +X in the car's own frame, which `base` is: client/CarDrive's faces the other way.)
 -- Puts someone sliding out where they are `share` of the way.
 local function slide(g: Ghost, share: number)
+	if g.climb then
+		Climb.move(g.climb, g.base * g.from, 1 - share, Climb.OFF)
+		return
+	end
 	local from = CFrame.new(g.side * 2.4 * share * share, math.sin(math.pi * share) * 0.35, 0)
 	local cfs = table.create(#g.at)
 	for i, at in g.at do
@@ -208,12 +219,13 @@ function OtherBoarding.foot(player: Player, root: BasePart, dt: number)
 	if o then
 		local g = o.ghost
 		g.t += dt
-		if g.t >= OUT or root.Parent ~= o.character then
+		local out = if g.climb then Climb.OUT else OUT
+		if g.t >= out or root.Parent ~= o.character then
 			endOut(player)
 		else
 			-- (Themselves unseen till then, again each frame: more of them may have come.)
 			CarDrive.show(o.character, false)
-			slide(g, g.t / OUT)
+			slide(g, g.t / out)
 		end
 	end
 end
@@ -236,7 +248,7 @@ function OtherBoarding.arrive(player: Player, character: Model, root: BasePart, 
 	end
 	local a: Arrival = {
 		car = car, t = 0, old = old, figure = figure(character, root, at), door = nil, shown = false,
-		sitAt = if old then DRAWN else DRAWN + STEP, sitting = nil, hid = nil,
+		sitAt = if old then DRAWN else DRAWN + STEP, sitting = nil, hid = nil, climb = nil,
 	}
 	arrivals[player] = a
 	CarDrive.show(car, false)
@@ -255,7 +267,7 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 			local driver = car:FindFirstChild("Driver")
 			leaving[player] = {
 				car = car, door = door,
-				ghost = if driver and not arrivals[player] then ghostOf(driver, if door then door.entry.side else 1, root.CFrame * CFrame.Angles(0, math.pi, 0)) else nil,
+				ghost = if driver and not arrivals[player] then ghostOf(driver, if door then door.entry.side else 1, root.CFrame * CFrame.Angles(0, math.pi, 0), car) else nil,
 			}
 		elseif l and l.car == car and l.ghost then
 			-- (It rides along with them, till they've gone from the seat.)
@@ -299,9 +311,11 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 		end
 	end
 	if a.sitting then
-		a.sitting = math.min(1, a.sitting + dt / SIT)
+		a.sitting = math.min(1, a.sitting + dt / (if a.climb then Climb.IN else SIT))
 		local rest = (1 - a.sitting) ^ 2
-		if driver and loose and rest > 0 then
+		if driver and loose and a.climb and rest > 0 then
+			Climb.move(a.climb, Climb.base(a.climb), a.sitting)
+		elseif driver and loose and rest > 0 then
 			local base = root.CFrame * CFrame.Angles(0, math.pi, 0)
 			local from = CFrame.new((if a.door then a.door.entry.side else 1) * 2.4 * rest, math.sin(math.pi * a.sitting) * 0.35, 0)
 			local parts: { BasePart }, cfs: { CFrame } = {}, {}
@@ -336,6 +350,7 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 	putAway(a.figure)
 	a.figure = nil
 	a.sitting = 0
+	a.climb = Climb.figure(driver, car:GetAttribute("Model"), car:GetScale())
 end
 
 -- A car somebody's left: put away if it's your own (your screen has its own copy of it: client/GetIn),

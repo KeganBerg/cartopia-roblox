@@ -571,6 +571,16 @@ function GetIn.exit()
 		if CarDoor.isOpen() and root and root.AssemblyLinearVelocity.Magnitude < 4 then
 			task.wait((if type(wait) == "number" then wait else 0) + 0.18)
 		end
+		-- (Out over its side: seen doing it before the server stands them there.)
+		if root and root.AssemblyLinearVelocity.Magnitude < 4 then
+			local climb = CarDrive.climbOut()
+			if climb > 0 then
+				task.wait(climb)
+			elseif reveal and not CarDoor.isOpen() then
+				-- (Nothing to do but stand up: till the copy that stays behind is drawn, or the car blinks out.)
+				task.wait(CarDrive.DRAWN)
+			end
+		end
 	end
 	local ok, good, at, uid = pcall(function()
 		return rem:InvokeServer("exit", { cf = lying })
@@ -584,6 +594,7 @@ function GetIn.exit()
 		if copy then
 			copy:Destroy()
 		end
+		CarDrive.stayIn()
 		CarDoor.shut()
 		tell("stay")
 		return

@@ -107,9 +107,9 @@ for _, c in cars do
 	end
 	Door.open(c.model, c.id)
 	assert(Door.isOpen(), `{c.id}'s door didn't open`)
-	-- (Nothing from the far side of the car swings with it: a limo's seats once did.)
+	-- (Nothing from the far side of the car swings with it: a limo's seats once did. A dome is all across it.)
 	local side = Catalog.DOORS[c.id].side
-	for _, name in { `door:{c.id}`, `door:{c.id}:panels` } do
+	for _, name in if Catalog.DOORS[c.id].lid then {} else { `door:{c.id}`, `door:{c.id}:panels` } do
 		for _, p in Catalog.MODELS[name] or {} do
 			assert(p[2] * side - p[9] / 2 > 0, `{name} reaches past the middle of the car`)
 		end

@@ -20,7 +20,7 @@ local Builder = require(Models:WaitForChild("Builder")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Swing = require(ReplicatedStorage.Shared:WaitForChild("DoorSwing")) :: any
 
-type Entry = { side: number, hinge: Vector3, back: number, cut: { number }, door: { number }, shell: { number }, panels: any }
+type Entry = { side: number, lid: boolean?, hinge: Vector3, back: number, cut: { number }, door: { number }, shell: { number }, panels: any }
 type Piece = { part: BasePart, at: CFrame, from: BasePart?, shade: boolean, tiles: { Texture } }
 type Open = {
 	id: string,
@@ -52,6 +52,7 @@ local DRAWN = 0.4
 local COVER = 0.1
 local UNSEEN = 0.985 -- (see-through enough not to be seen, and still drawn)
 -- The windows wait down inside the doors: exactly on the car's own, the two flicker.
+local LIFT = 0.85 -- how far a dome lifts, as a share of a door's swing
 local SUNK = CFrame.new(0, -1.5, 0)
 
 -- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
@@ -394,7 +395,10 @@ local function draw(o: Open)
 		return
 	end
 	local pin = CFrame.new(o.entry.hinge * o.size)
-	local open = base * pin * CFrame.Angles(0, Swing.angle(o.swing) * -o.entry.side, 0) * pin:Inverse()
+	local angle = Swing.angle(o.swing)
+	-- (A glass dome lifts up and back instead.)
+	local turn = if o.entry.lid then CFrame.Angles(-angle * LIFT, 0, 0) else CFrame.Angles(0, angle * -o.entry.side, 0)
+	local open = base * pin * turn * pin:Inverse()
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}
 	for i, list in { o.shell, o.door } do
 		for _, p in list do

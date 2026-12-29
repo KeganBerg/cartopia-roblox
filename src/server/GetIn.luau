@@ -26,6 +26,7 @@ local Mods = require(Shared.Models.Mods) :: any
 local Panels = require(Shared.Models.Panels) :: any
 local Trim = require(Shared.Models.Trim) :: any
 local Skins = require(Shared.Models.Skins) :: any
+local Climb = require(Shared.Climb) :: any
 local Drive = require(script.Parent.Drive) :: any
 local LeftCars = require(script.Parent.LeftCars)
 local Guard = require(script.Parent.Guard)
@@ -425,6 +426,7 @@ function GetIn.exit(player: Player, spec: any): (CFrame?, string?)
 	Drive.set(player, false)
 	-- Out on the driver's side: by its door (Catalog.DOORS; a car faces +Z, so 1 is its left).
 	local door = if type(id) == "string" and type(Catalog.DOORS) == "table" then Catalog.DOORS[id] else nil
+	door = door or Climb.of(id) -- (or over its side)
 	local side = Vector3.new(-look.Z, 0, look.X).Unit * (if door then -door.side else 1)
 	local spot = feet + side * 7
 	local outY = groundAt(spot.X, spot.Z, feet.Y, character, 3)
