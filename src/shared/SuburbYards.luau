@@ -427,7 +427,7 @@ local function yard(Edge: any, l: any, k: Look): { Piece }
 
 	-- The driveway and paths, out from the plot to the sidewalk.
 	local gaps: { { number } } = {}
-	local top = 0.42 -- (a hair over the sidewalk's)
+	local top = 0.47 -- (a hair over the sidewalk's)
 	for _, w in f.drives do
 		local a, wide = w[1] * s, w[2] * s
 		put({ n = "Driveway", s = "Block", y = top - 0.5, w = wide, h = 1, d = walk - plot + 0.6, c = k.drive, m = "Concrete", solid = true, lod = "both" }, a, (plot + walk) / 2 - 0.2)

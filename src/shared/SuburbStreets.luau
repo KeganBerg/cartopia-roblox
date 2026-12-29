@@ -215,7 +215,7 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 			for _, s in { -1, 1 } do
 				for _, e in { -1, 1 } do
 					local stop = if e < 0 then Edge.FRONTAGE + WALK + 3 else Edge.HIGHWAY_KERB
-					local r0, r1 = if e < 0 then S - HALF - 0.1 else S + HALF - 1.6, if e < 0 then S - HALF + 1.6 else S + HALF + 0.1
+					local r0, r1 = if e < 0 then S - HALF else S + HALF - 1.6, if e < 0 then S - HALF + 1.6 else S + HALF
 					local function ground(a: number): number
 						return Edge.sample(Metro.toWorld(s * a, base + o * (r0 + r1) / 2)).h + 0.05
 					end
