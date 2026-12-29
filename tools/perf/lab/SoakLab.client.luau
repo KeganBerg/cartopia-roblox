@@ -174,42 +174,20 @@ local function run()
 	pcall(Remote.act, "setTutorial", 99)
 	task.wait(20)
 	-- (Each stop: SHOT when it's ready for a picture, half a minute there.)
-	local function shot(name: string)
+	local function _shot(name: string)
 		metro("SHOT " .. name)
 		watch(name, 30)
 	end
-	local keep: RBXScriptConnection? = nil
-	local function stand(at: Vector3, look: Vector3)
-		if keep then
-			keep:Disconnect()
-		end
-		TownCamera.setWalking(true, true)
-		local character = player.Character or player.CharacterAdded:Wait()
-		local root = character:WaitForChild("HumanoidRootPart") :: BasePart
-		local spot = CFrame.lookAt(at, Vector3.new(look.X, at.Y, look.Z))
-		keep = RunService.PreSimulation:Connect(function()
-			character:PivotTo(spot)
-			root.AssemblyLinearVelocity = Vector3.zero
-		end)
-		pcall(function()
-			player:RequestStreamAroundAsync(at, 8)
-		end)
-		task.wait(20)
-	end
-	stand(Vector3.new(0, 6, 134), Vector3.new(0, 6, 0))
-	task.wait(20)
-	shot("Hub")
-	if keep then
-		keep:Disconnect()
-	end
-	for _, id in { "meridian", "highvale", "snowcrest" } do
+	-- (Studio runs slow for its first seven minutes: nothing before that counts.)
+	watch("warm-up in town", 405)
+	for _, id in { "highvale", "snowcrest", "highvale", "snowcrest" } do
 		local ok, res = Remote.social("place", id)
 		say({ name = "warp", to = id, ok = ok, res = tostring(res) })
-		task.wait(3)
-		metro("SHOT early " .. id)
 		task.wait(15)
-		shot("in the car, " .. id)
+		metro("SHOT " .. id)
+		watch("in the car, " .. id, 60)
 	end
+	watch("snowcrest, last look", 45)
 end
 
 task.spawn(function()

@@ -1450,7 +1450,7 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					end
 					local y = g + PAINT_UP - 0.2 - oy
 					-- (A touch longer than its stretch, so the joins close where the road bends.)
-					box(list, n, "Block", lu, y, lv, w, 0.4, len + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx, proud = PAINT_UP, low = 0.1 })
+					box(list, n, "Block", lu, y, lv, w, 0.4, len + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx, proud = PAINT_UP, low = 0.05 }) -- (low: as RoadPaint.LOW)
 				end
 				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
 				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)

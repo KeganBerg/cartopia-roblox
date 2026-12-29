@@ -62,7 +62,7 @@ end
 
 local function tryNow(ctx: any)
 	-- (Once a day, not on every rejoin: DailySpin.autoAllowed.)
-	if shown or not ready() or busy(ctx) or not DailySpin.autoAllowed() then
+	if true or shown or not ready() or busy(ctx) or not DailySpin.autoAllowed() then
 		return
 	end
 	if me:GetAttribute("Login") == nil then
