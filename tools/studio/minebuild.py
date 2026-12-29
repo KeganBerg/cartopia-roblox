@@ -2,7 +2,7 @@
 """Turns a throwaway COPY of the repo into Canary Deep's Studio check: in-memory saves instead of the
 DataStores (as linezerobuild.py does), the secret open, and tools/studio/minetour's two scripts.
 
-  python tools/studio/minebuild.py <copy>      (the copy must be under the temp folder)
+  python tools/studio/minebuild.py <copy> [quick]     (the copy must be under the temp folder)
   rojo build <copy> -o "<copy>/TEST BUILD mine (Claude).rbxl"
 
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
@@ -11,6 +11,8 @@ import json, pathlib, runpy, sys
 here = pathlib.Path(__file__).resolve().parent
 if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
+quick = "quick" in sys.argv[2:]
+sys.argv = sys.argv[:2]
 runpy.run_path(str(here / "linezerobuild.py"), run_name="__main__")  # stops here if a store is left
 root = pathlib.Path(sys.argv[1]).resolve()
 
@@ -41,7 +43,7 @@ for name, old in {
 swap("src/client/Popups/Kit.luau", "function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: string?, go: () -> () } }, h: number?)\n", "function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: string?, go: () -> () } }, h: number?)\n\trawset(_G :: any, 'MnButtons', list)\n")
 swap("src/client/Popups/Jackpot.luau", "\toverlay = Kit.overlay(ctx, false, close)\n", "\toverlay = Kit.overlay(ctx, false, close)\n\t;(_G :: any).MnShut = close\n")
 swap("src/client/Popups/SecretPrize.luau", "\tlocal claim = Ui.buy(", "\t;(_G :: any).MnShut = close\n\tlocal claim = Ui.buy(")
-if "quick" in sys.argv:
+if quick:
     swap("tools/studio/minetour.server.luau", "local QUICK = false", "local QUICK = true")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
