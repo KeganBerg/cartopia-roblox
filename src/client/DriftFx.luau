@@ -55,6 +55,9 @@ local MARK_LIGHT = Color3.fromHex("#43464b")
 -- On Snowcrest Peaks' ice (shared/Snowcrest.grip): scratches paler than the ice, the spray and
 -- powder thinner than tyre smoke, a soft hiss in place of the squeal.
 local ICE_DARK, ICE_LIGHT = Color3.fromHex("#dcedf5"), Color3.fromHex("#c6dfeb")
+local STEEP = 0.5 -- a piece climbing more than this for its length is a kerb or a barrier, not the road
+local BEND = 0.7 -- and one turned further than this (cosine) from the last is a knock, not a slide
+local JOIN = 0.1 -- each solid piece runs this far under the next, so no gap shows between them
 local ICE_WIDTH = 0.45 -- studs dig a thin line, not a tyre's whole width
 local ICE_SMOKE = 0.45
 local HISS = 9114057104 -- (the one your skis make: client/Skiing)
@@ -63,11 +66,11 @@ local SQUEAL_EVERY = 1.1
 local NEAR_CLEAR = 110 -- another player's drift this close to our camera gets the see-through smoke
 
 local folder: Folder? = nil
-type Mark = { part: Part, born: number }
+type Mark = { part: Part, born: number, join: boolean }
 local marks: { Mark } = {}
 local nextMark = 1
 -- Per car ("me" for this player's, a user id for another player's), per back wheel.
-type Line = { at: Vector3, n: number, tail: { Mark } } -- where a mark has got to, its pieces, the last few
+type Line = { at: Vector3, n: number, tail: { Mark }, way: Vector3? } -- where a mark has got to, its pieces, the last few
 local last: { [string]: Line? } = {}
 type Cloud = {
 	parts: { Part }, -- the emitters' invisible holders: billow 1, billow 2, haze, sparks 1, sparks 2
@@ -383,7 +386,7 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 		p.CastShadow = false
 		p.Material = Enum.Material.SmoothPlastic
 		p.Parent = getFolder()
-		m = { part = p, born = 0 }
+		m = { part = p, born = 0, join = false }
 		marks[nextMark] = m :: Mark
 	end
 	local mark = m :: Mark
@@ -392,7 +395,7 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 	local up = if normal.Magnitude > 0.5 then normal.Unit else Vector3.yAxis
 	local along = (b - a).Unit
 	-- Lifted a little off the road so it never flickers into it.
-	mark.part.Size = Vector3.new(width, 0.05, len + 0.1)
+	mark.part.Size = Vector3.new(width, 0.05, len + JOIN)
 	mark.part.CFrame = CFrame.lookAt(mid + up * 0.12, mid + up * 0.12 + along, up)
 	-- Solid while it's fresh, and lighter grey for a gentler slide: Roblox draws see-through parts
 	-- on top of the smoke, and see-through pieces show a dark bar wherever two overlap.
@@ -400,6 +403,7 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 	mark.part.Transparency = 0
 	mark.part:SetAttribute("Base", 0)
 	mark.born = os.clock()
+	mark.join = true
 	nextMark = nextMark % MAX_MARKS + 1
 	return mark
 end
@@ -432,7 +436,8 @@ local function filter()
 end
 
 local function ground(from: Vector3): RaycastResult?
-	return workspace:Raycast(from + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), rayParams)
+	local hit = workspace:Raycast(from + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), rayParams)
+	return if hit and hit.Normal.Y > 0.6 then hit else nil
 end
 
 local function quiet(key: string)
@@ -597,9 +602,15 @@ local function trail(key: string, cf: CFrame, slip: number, clear: boolean, rig:
 				sp.Rate = if clear then 0 else 12 + 28 * strength
 			end
 			local line = last[k]
-			if line and (at - line.at).Magnitude > 12 then
-				finish(k) -- jumped (respawn, a ramp): start a fresh mark
-				line = nil
+			if line then
+				local step = at - line.at
+				local way = Vector3.new(step.X, 0, step.Z)
+				local far = step.Magnitude
+				-- Jumped (respawn, a ramp), up onto a barrier or knocked aside: start a fresh mark.
+				if far > 12 or math.abs(step.Y) > STEEP + STEEP * way.Magnitude or (far >= MARK_STEP and line.way and line.way:Dot(way.Unit) < BEND) then
+					finish(k)
+					line = nil
+				end
 			end
 			if not line then
 				last[k] = { at = at, n = 0, tail = {} }
@@ -610,6 +621,7 @@ local function trail(key: string, cf: CFrame, slip: number, clear: boolean, rig:
 				if #line.tail > MARK_TAIL then
 					table.remove(line.tail, 1)
 				end
+				line.way = (Vector3.new(at.X - line.at.X, 0, at.Z - line.at.Z)).Unit
 				line.at = at
 			end
 		else
@@ -647,6 +659,12 @@ local function step(dt: number)
 	for _, m in marks do
 		local age = now - m.born
 		if age > MARK_LIFE and m.part.Transparency < 1 then
+			-- (See-through pieces show a dark line wherever two overlap: they only touch from here on.)
+			if m.join then
+				m.join = false
+				local size = m.part.Size
+				m.part.Size = Vector3.new(size.X, size.Y, size.Z - JOIN)
+			end
 			local base = m.part:GetAttribute("Base")
 			local b = if type(base) == "number" then base else 0.4
 			local t = math.clamp((age - MARK_LIFE) / MARK_FADE, 0, 1)
