@@ -48,6 +48,7 @@ local ROAR = { id = 9125975455, volume = 0.35 }
 local RING = CFrame.Angles(0.24, 0, 0.2)
 local LEAP_R = 0.26 -- web units: how wide a dolphin's leap is, from the water's level to its top
 local ARM = math.rad(105)
+local WAKE = 16 -- studs under the engines the smoke starts
 
 type Piece = { part: BasePart, at: CFrame } -- at: from the thing's middle
 type Thing = { kind: string, pivot: CFrame, size: number, n: number, pieces: { Piece }, shown: boolean, put: CFrame? }
@@ -61,6 +62,8 @@ type Life = {
 	flame: { ParticleEmitter },
 	smoke: ParticleEmitter?,
 	light: SpotLight?,
+	wake: Part?,
+	trail: ParticleEmitter?,
 	rider: Part?,
 	roar: Sound?,
 	roared: boolean,
@@ -110,18 +113,20 @@ local function dressRocket(life: Life, t: Thing, holder: Instance)
 	local rider = invisible(holder, "RocketRider", t.pivot, Vector3.new(1, 0.6, 1))
 	life.rider = rider
 	table.insert(life.made, rider)
-	-- (Soft puffs lit from within, small enough to run together: a fire picture showed as speckles.)
+	-- (Soft puffs lit from within, small enough to run together: a fire picture showed as speckles. As
+	-- wide as the engines and some 20 studs long, or it can't be made out from the town view.)
 	for _, f in {
-		{ "Flame", 2.6, 0.42, Color3.fromHex("#ff9a2e"), Color3.fromHex("#f0480f"), 0.35 },
-		{ "Core", 1.3, 0.24, Color3.fromHex("#fff0b8"), Color3.fromHex("#ffb640"), 0.3 },
+		{ "Flame", 4.6, 0.6, Color3.fromHex("#ff9a2e"), Color3.fromHex("#f0480f"), 0.2 },
+		{ "Core", 2.3, 0.34, Color3.fromHex("#fff0b8"), Color3.fromHex("#ffb640"), 0.15 },
 	} :: { { any } } do
 		table.insert(life.flame, emitter(rider, f[1], {
 			Texture = SMOKE,
 			EmissionDirection = Enum.NormalId.Bottom,
-			Speed = NumberRange.new(28, 32),
+			Speed = NumberRange.new(32, 37),
 			Lifetime = NumberRange.new(f[3] * 0.85, f[3]),
 			Rate = if low then 40 else 80,
-			Size = fade({ { 0, f[2] }, { 0.4, f[2] * 0.8 }, { 1, 0.2 } }),
+			Size = fade({ { 0, f[2] }, { 0.4, f[2] * 0.8 }, { 1, f[2] * 0.25 } }),
+			ZOffset = if f[1] == "Core" then 3 else 2, -- (in front of its own smoke)
 			Transparency = fade({ { 0, f[6] }, { 0.6, f[6] + 0.2 }, { 1, 1 } }),
 			Color = ColorSequence.new(f[4], f[5]),
 			LightEmission = 0.25, -- (more adds up to white where they overlap)
@@ -131,7 +136,11 @@ local function dressRocket(life: Life, t: Thing, holder: Instance)
 			SpreadAngle = Vector2.new(3, 3),
 		}))
 	end
-	table.insert(life.flame, emitter(rider, "Trail", {
+	-- (The smoke comes off the flame's end, not over it.)
+	local wake = invisible(holder, "RocketWake", t.pivot, Vector3.new(2, 1, 2))
+	life.wake = wake
+	table.insert(life.made, wake)
+	life.trail = emitter(wake, "Trail", {
 		Texture = SMOKE,
 		EmissionDirection = Enum.NormalId.Bottom,
 		Speed = NumberRange.new(6, 12),
@@ -143,7 +152,7 @@ local function dressRocket(life: Life, t: Thing, holder: Instance)
 		RotSpeed = NumberRange.new(-20, 20),
 		Rotation = NumberRange.new(0, 360),
 		SpreadAngle = Vector2.new(12, 12),
-	}))
+	})
 	-- (Shining down: one all round washed the rocket itself out to white.)
 	local light = Instance.new("SpotLight")
 	light.Face = Enum.NormalId.Bottom
@@ -263,7 +272,7 @@ end
 function LandmarkLife.new(holder: Instance, model: Model, frame: CFrame): Life
 	local life: Life = {
 		model = model, frame = frame, things = {}, made = {}, board = nil, said = nil,
-		flame = {}, smoke = nil, light = nil, rider = nil, roar = nil, roared = false, spray = {}, splash = {}, notes = {},
+		flame = {}, smoke = nil, light = nil, wake = nil, trail = nil, rider = nil, roar = nil, roared = false, spray = {}, splash = {}, notes = {},
 	}
 	local by: { [string]: Thing } = {}
 	local count: { [string]: number } = {}
@@ -413,6 +422,13 @@ local function effects(life: Life, now: number, dt: number, near: boolean)
 	for _, e in life.flame do
 		e.Enabled = flame > 0.05 and h ~= nil
 	end
+	if life.trail and life.wake then
+		-- (Down by the pad its own smoke does.)
+		life.trail.Enabled = flame > 0.05 and h ~= nil and h > WAKE
+		if h and life.rider then
+			life.wake.CFrame = life.rider.CFrame * CFrame.new(0, -WAKE, 0)
+		end
+	end
 	if life.light then
 		life.light.Brightness = flame * 1.6
 	end
@@ -468,6 +484,9 @@ end
 local function rest(life: Life)
 	for _, e in life.flame do
 		e.Enabled = false
+	end
+	if life.trail then
+		life.trail.Enabled = false
 	end
 	if life.smoke then
 		life.smoke.Enabled = false
