@@ -47,10 +47,14 @@ local MARK_STEP = 2.2 -- a new piece of skid mark every this many studs
 local MARK_WIDTH = 0.8 -- of the tyre's radius, at its widest
 local MARK_GROW = 5 -- pieces till a new mark reaches its full width
 local MARK_TAIL = 4 -- and this many narrow away again at its end
--- (One car lays about 50 pieces a second: MAX_MARKS lasts just longer than these two together, so its oldest
--- piece has melted away before it is picked up again, instead of the mark being cut off square.)
-local MARK_LIFE = 2.8 -- seconds a mark stays dark
-local MARK_FADE = 2 -- then fades away over this long
+-- This player's own marks and everyone else's are laid from two separate sets of pieces, so friends drifting
+-- nearby never use up yours. (Your car lays about 50 pieces a second: `max` lasts just longer than `life` and
+-- `fade` together, so the oldest piece has melted away before it is picked up again, instead of the mark being
+-- cut off square. The others' are longer pieces that go sooner: four cars at once must cost no frames.)
+type Pool = { list: { Mark }, next: number, max: number, step: number, life: number, fade: number }
+local OWN: Pool = { list = {}, next = 1, max = 260, step = MARK_STEP, life = 2.8, fade = 2 }
+local OTHERS: Pool = { list = {}, next = 1, max = 240, step = 4.4, life = 1.3, fade = 1.1 }
+local FADE_STEPS = 16 -- a fading piece is redrawn this many times, not every frame
 local MARK_DARK = Color3.fromHex("#151618")
 local MARK_LIGHT = Color3.fromHex("#2b2d30")
 -- On Snowcrest Peaks' ice (shared/Snowcrest.grip): scratches paler than the ice, the spray and
@@ -62,14 +66,11 @@ local JOIN = 0.1 -- each solid piece runs this far under the next, so no gap sho
 local ICE_WIDTH = 0.45 -- studs dig a thin line, not a tyre's whole width
 local ICE_SMOKE = 0.45
 local HISS = 9114057104 -- (the one your skis make: client/Skiing)
-local MAX_MARKS = 260
 local SQUEAL_EVERY = 1.1
 local NEAR_CLEAR = 110 -- another player's drift this close to our camera gets the see-through smoke
 
 local folder: Folder? = nil
-type Mark = { part: Part, born: number, join: boolean }
-local marks: { Mark } = {}
-local nextMark = 1
+type Mark = { part: Part, born: number, join: boolean, shown: number }
 -- Per car ("me" for this player's, a user id for another player's), per back wheel.
 type Line = { at: Vector3, n: number, tail: { Mark }, way: Vector3? } -- where a mark has got to, its pieces, the last few
 local last: { [string]: Line? } = {}
@@ -291,8 +292,8 @@ local BILLOW_CLEAR = seq({ { 0, 1 }, { 0.06, 0.7 }, { 0.4, 0.83 }, { 0.8, 0.945 
 local SIZE_FULL = seq({ { 0, 2.4, 0.5 }, { 0.25, 7.2, 1.3 }, { 1, 12.6, 2.4 } })
 local SIZE_LOW = seq({ { 0, 2.1, 0.4 }, { 0.25, 5.4, 1.1 }, { 1, 9.6, 1.8 } })
 local SIZE_CLEAR = seq({ { 0, 1.7, 0.3 }, { 0.2, 4, 0.8 }, { 1, 8.2, 1.6 } })
--- (Another car, seen from further off than your own: bigger, fainter puffs run together into one trail.)
-local BILLOW_OTHER = seq({ { 0, 1 }, { 0.06, 0.75 }, { 0.4, 0.86 }, { 0.8, 0.955 }, { 1, 1 } })
+-- (Another car, seen from further off than your own: bigger, fewer puffs run together into one trail.)
+local BILLOW_OTHER = seq({ { 0, 1 }, { 0.06, 0.68 }, { 0.4, 0.8 }, { 0.8, 0.935 }, { 1, 1 } })
 local SIZE_OTHER = seq({ { 0, 2.2, 0.4 }, { 0.2, 5.6, 1 }, { 1, 11, 2 } })
 local HAZE_FULL = seq({ { 0, 1 }, { 0.15, 0.734 }, { 0.6, 0.846 }, { 1, 1 } })
 local HAZE_CLEAR = seq({ { 0, 1 }, { 1, 1 } }) -- none: broad clouds are what hides a car
@@ -383,8 +384,8 @@ local function cloudFor(key: string, clear: boolean): Cloud
 end
 
 -- A flat dark strip on the road from `a` to `b`, sitting just above `normal`'s surface.
-local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, width: number, ice: boolean): Mark
-	local m = marks[nextMark]
+local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, width: number, ice: boolean, pool: Pool): Mark
+	local m = pool.list[pool.next]
 	if not m or not m.part.Parent then
 		local p = Instance.new("Part")
 		p.Name = "SkidMark"
@@ -394,8 +395,8 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 		p.CanTouch = false
 		p.CastShadow = false
 		p.Parent = getFolder()
-		m = { part = p, born = 0, join = false }
-		marks[nextMark] = m :: Mark
+		m = { part = p, born = 0, join = false, shown = 0 }
+		pool.list[pool.next] = m :: Mark
 	end
 	local mark = m :: Mark
 	local mid = (a + b) / 2
@@ -403,7 +404,7 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 	local up = if normal.Magnitude > 0.5 then normal.Unit else Vector3.yAxis
 	local along = (b - a).Unit
 	-- Lifted a little off the road so it never flickers into it.
-	local lift = up * (0.12 + (nextMark % 2) * 0.006) -- (and one piece's end off the next one's)
+	local lift = up * (0.12 + (pool.next % 2) * 0.006) -- (and one piece's end off the next one's)
 	mark.part.Size = Vector3.new(width, 0.01, len + JOIN) -- (Thin: its side showed as a dark line.)
 	mark.part.CFrame = CFrame.lookAt(mid + lift, mid + lift + along, up)
 	-- Solid while it's fresh, and lighter grey for a gentler slide: Roblox draws see-through parts
@@ -412,10 +413,10 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 	-- (Rough as the road: a smooth strip catches the sky and reads paler than the asphalt it lies on.)
 	mark.part.Material = if ice then Enum.Material.SmoothPlastic else Enum.Material.Asphalt
 	mark.part.Transparency = 0
-	mark.part:SetAttribute("Base", 0)
+	mark.shown = 0
 	mark.born = os.clock()
 	mark.join = true
-	nextMark = nextMark % MAX_MARKS + 1
+	pool.next = pool.next % pool.max + 1
 	return mark
 end
 
@@ -431,9 +432,15 @@ local function finish(k: string)
 	end
 end
 
--- What the ground rays skip: every driver's avatar and car, our driven copy and the marks.
+-- What the ground rays skip: every driver's avatar and car and our driven copy (the marks can't be hit anyway).
+-- Worked out once a frame, however many cars are drifting.
+local frame, filtered = 0, -1
 local function filter()
-	local list: { Instance } = { getFolder() }
+	if filtered == frame then
+		return
+	end
+	filtered = frame
+	local list: { Instance } = {}
 	for _, pl in Players:GetPlayers() do
 		if pl.Character then
 			table.insert(list, pl.Character)
@@ -482,7 +489,8 @@ local function noSparks(c: Cloud)
 	end
 end
 local BURST, BURST_LOW, PUFFS, PUFFS_LOW = 18, 8, 5, 2
-local function sparksFor(c: Cloud, cf: CFrame, slip: number, held: boolean?, rig: any, ice: boolean)
+-- (hits: where trail() has just found the ground under each tyre, or it's looked for here.)
+local function sparksFor(c: Cloud, cf: CFrame, slip: number, held: boolean?, rig: any, ice: boolean, hits: { RaycastResult? }?)
 	local now = os.clock()
 	local dt = math.min(now - c.at, 0.1)
 	c.at = now
@@ -510,7 +518,7 @@ local function sparksFor(c: Cloud, cf: CFrame, slip: number, held: boolean?, rig
 	local lit = 0
 	for i = 1, 2 do
 		local w = backs[i]
-		local hit = w and ground((cf * CFrame.new(w.x, 0, w.z + 0.5)).Position)
+		local hit = if hits then hits[i] else w and ground((cf * CFrame.new(w.x, 0, w.z)).Position)
 		local e, g = c.spark[i], c.glow[i]
 		if not hit then
 			e.Rate = 0
@@ -519,7 +527,7 @@ local function sparksFor(c: Cloud, cf: CFrame, slip: number, held: boolean?, rig
 			end
 			continue
 		end
-		local from = hit.Position + Vector3.new(0, 0.25, 0)
+		local from = hit.Position + Vector3.new(0, 0.25, 0) - cf.LookVector * 0.5
 		c.parts[3 + i].CFrame = CFrame.lookAt(from, from + dir)
 		if burst then
 			e:Emit(if c.low then BURST_LOW else BURST)
@@ -585,6 +593,8 @@ local function trail(key: string, cf: CFrame, slip: number, clear: boolean, rig:
 	local c = cloudFor(key, clear)
 	local low = c.low
 	local grounded = 0
+	local hits: { RaycastResult? } = {}
+	local pool = if c.own then OWN else OTHERS
 	local mid = Vector3.zero
 	local backs = Wheels.backs(rig)
 	local full = math.clamp((if rig then rig.radius else 1.2) * MARK_WIDTH, 0.5, 1.6)
@@ -592,6 +602,7 @@ local function trail(key: string, cf: CFrame, slip: number, clear: boolean, rig:
 		local k = `{key}{i}`
 		local w = backs[i]
 		local hit = w and ground((cf * CFrame.new(w.x, 0, w.z)).Position)
+		hits[i] = hit or nil
 		local e = c.billow[i]
 		local sp = c.spray[i]
 		if hit then
@@ -607,7 +618,7 @@ local function trail(key: string, cf: CFrame, slip: number, clear: boolean, rig:
 			local from = at + Vector3.new(0, 0.8, 0)
 			c.parts[i].CFrame = CFrame.lookAt(from, from + dir)
 			e.Rate = thick * load * (if clear
-				then (if low then 7 + 9 * strength else 16 + 26 * strength)
+				then (if low then 7 + 9 * strength elseif c.own then 16 + 26 * strength else 9 + 15 * strength)
 				else (if low then 8 + 10 * strength else 13 + 23 * strength))
 			if sp then
 				sp.Rate = if clear then 0 else 12 + 28 * strength
@@ -618,17 +629,17 @@ local function trail(key: string, cf: CFrame, slip: number, clear: boolean, rig:
 				local way = Vector3.new(step.X, 0, step.Z)
 				local far = step.Magnitude
 				-- Jumped (respawn, a ramp), up onto a barrier or knocked aside: start a fresh mark.
-				if far > 12 or math.abs(step.Y) > STEEP + STEEP * way.Magnitude or (far >= MARK_STEP and line.way and line.way:Dot(way.Unit) < BEND) then
+				if far > 12 or math.abs(step.Y) > STEEP + STEEP * way.Magnitude or (far >= pool.step and line.way and line.way:Dot(way.Unit) < BEND) then
 					finish(k)
 					line = nil
 				end
 			end
 			if not line then
 				last[k] = { at = at, n = 0, tail = {} }
-			elseif (at - line.at).Magnitude >= MARK_STEP then
+			elseif (at - line.at).Magnitude >= pool.step then
 				line.n += 1
-				local width = if ice then ICE_WIDTH else full * math.clamp(line.n / MARK_GROW, 0, 1) * (0.7 + 0.3 * strength)
-				table.insert(line.tail, lay(line.at, at, hit.Normal, strength * (if load == 1 then 1 else 0.6), width, ice))
+				local width = if ice then ICE_WIDTH else full * math.clamp(line.n * pool.step / (MARK_GROW * MARK_STEP), 0, 1) * (0.7 + 0.3 * strength)
+				table.insert(line.tail, lay(line.at, at, hit.Normal, strength * (if load == 1 then 1 else 0.6), width, ice, pool))
 				if #line.tail > MARK_TAIL then
 					table.remove(line.tail, 1)
 				end
@@ -651,7 +662,7 @@ local function trail(key: string, cf: CFrame, slip: number, clear: boolean, rig:
 	else
 		c.haze.Rate = 0
 	end
-	sparksFor(c, cf, slip, held, rig, ice)
+	sparksFor(c, cf, slip, held, rig, ice, hits)
 end
 
 -- A car that isn't sliding: its smoke stops, and a drift that has just ended throws its last sparks.
@@ -664,26 +675,33 @@ local function ease(key: string, cf: CFrame, held: boolean?, rig: any)
 	end
 end
 
-local function step(dt: number)
-	local now = os.clock()
-	-- Old marks fade, then hide.
-	for _, m in marks do
+-- Old marks fade, then hide.
+local function fade(pool: Pool, now: number)
+	for _, m in pool.list do
 		local age = now - m.born
-		if age > MARK_LIFE and m.part.Transparency < 1 then
+		if age > pool.life and m.shown < FADE_STEPS then
 			-- (See-through pieces show a dark line wherever two overlap: they only touch from here on.)
 			if m.join then
 				m.join = false
 				local size = m.part.Size
 				m.part.Size = Vector3.new(size.X, size.Y, size.Z - JOIN)
 			end
-			local base = m.part:GetAttribute("Base")
-			local b = if type(base) == "number" then base else 0.4
-			local t = math.clamp((age - MARK_LIFE) / MARK_FADE, 0, 1)
-			-- Eased out, so it melts away rather than stepping.
-			m.part.Transparency = b + (1 - b) * (t * t * (3 - 2 * t))
+			local n = math.min(math.ceil((age - pool.life) / pool.fade * FADE_STEPS), FADE_STEPS)
+			if n ~= m.shown then
+				m.shown = n
+				-- Eased out, so it melts away rather than stepping.
+				local t = n / FADE_STEPS
+				m.part.Transparency = t * t * (3 - 2 * t)
+			end
 		end
 	end
+end
 
+local function step(dt: number)
+	local now = os.clock()
+	frame += 1
+	fade(OWN, now)
+	fade(OTHERS, now)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local slip = CarDrive.slip()

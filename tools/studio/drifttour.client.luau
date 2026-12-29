@@ -163,10 +163,11 @@ local function stat(n)
 	end)
 	return if ok and type(v) == "number" then v else 0
 end
--- Frames while drifting for `secs`, the drift's particles and lights drawn or not, `others` more cars drifting.
-local function measure(on, others, secs)
+-- Frames while drifting for `secs`, `others` more cars drifting; off: nil for the whole look, or what's left out
+-- ("all", "smoke" or "marks").
+local function measure(off, others, secs)
 	local shared: any = _G
-	shared.DriftOff = not on -- (driftbuild.py: no particles, marks, light or their sums)
+	shared.DriftOff = off -- (driftbuild.py; "all": no particles, marks, light or their sums)
 	place("miata")
 	task.wait(2)
 	slide(1)
@@ -197,7 +198,8 @@ local function measure(on, others, secs)
 			cpu += stat("RenderCPUFrameTime")
 		end
 	end
-	print(string.format("DRIFT frames effects %s, %d other cars, %s: %.1f fps, worst %.1f ms, %d over 25 ms, graphics %.2f ms, cpu %.2f ms", if on then "ON " else "OFF", others, tostring(workspace:GetAttribute("DetailTest")), n / secs, worst * 1000, slow, gpu / n * 1000, cpu / n * 1000))
+	local f = workspace:FindFirstChild("DriftMarks")
+	print(string.format("DRIFT frames effects %s, %d other cars, %s: %.1f fps, worst %.1f ms, %d over 25 ms, graphics %.2f ms, cpu %.2f ms; %d things in the folder, own car %.0f studs from the others", if off == nil then "ON" elseif off == "all" then "OFF" else "without " .. off, others, tostring(workspace:GetAttribute("DetailTest")), n / secs, worst * 1000, slow, gpu / n * 1000, cpu / n * 1000, if f then #f:GetDescendants() else 0, (root().Position - mid - Vector3.new(-40, 0, 40)).Magnitude))
 	for i, p in fakes do
 		DriftFx.drop("fake" .. i)
 		p:Destroy()
@@ -249,7 +251,7 @@ task.spawn(function()
 	player:SetAttribute("ReduceMotion", false)
 	end
 	print("DRIFT pictures done")
-	measure(true, 3, 6)
+	measure(nil, 3, 6)
 	if LOOK_ONLY then
 		print("DRIFTEND")
 		return
@@ -263,10 +265,10 @@ task.spawn(function()
 		workspace:SetAttribute("DetailTest", detail)
 		task.wait(3)
 		for _, others in if TIME_ONLY then { if detail == "phone" then 2 else 4 } else { 0, if detail == "phone" then 2 else 4 } do
-			for round = 1, 3 do
-				for _, on in { false, true } do
-					at(string.format("timing, effects %s, %d other cars, %s", if on then "on" else "off", others, detail))
-					measure(on, others, 8)
+			for round = 1, if TIME_ONLY and detail == "phone" then 1 else 3 do
+				for _, off in if TIME_ONLY and detail == "high" then { "all", "", "smoke", "marks" } else { "all", "" } do
+					at(string.format("timing, left out: %s, %d other cars, %s", if off == "" then "nothing" else off, others, detail))
+					measure(if off == "" then nil else off, others, 8)
 				end
 			end
 		end
