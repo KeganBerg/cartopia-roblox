@@ -344,7 +344,7 @@ function Client.camp(model: Model, camp: CFrame)
 		local p = (at * CFrame.new(u, y, v)).Position
 		return SandKit.prompt(SandKit.anchor(model, name, p.X, p.Y, p.Z), action, object, reach)
 	end
-	spot("RushSpot", 0, 4, 2.5, "Look", Rush.NAME, 13).Triggered:Connect(function()
+	spot("RushSpot", 0, 1.6, 2.5, "Look", Rush.NAME, 13).Triggered:Connect(function()
 		if SandKit.afoot() then
 			Client.open()
 		end
