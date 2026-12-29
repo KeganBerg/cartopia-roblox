@@ -146,7 +146,10 @@ local function makeBadge(parent: Instance, v: any, adornee: Instance): Badge
 	local shadow, face = Ui.shadowed({ Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(110, H + 4), Parent = gui }, {
 		radius = 16,
 		stroke = 3,
-		drop = 3,
+		-- (The lip under it is the outline's own navy and tucks under it: a paler one drew a
+		-- thin light line along the bottom and across the pointer.)
+		drop = 2.5,
+		baseColor = Ui.LINE,
 		dark = 0.35,
 		color = Ui.WHITE,
 		class = "TextButton",
