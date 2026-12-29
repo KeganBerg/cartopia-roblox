@@ -1,6 +1,8 @@
 --!nocheck
--- The surfaces' Studio check, on the player's screen (tools/studio/surfacebuild.py). Set these on
--- the player:
+-- The surfaces' Studio check, on the player's screen (tools/studio/surfacebuild.py). It runs by
+-- itself once the town is in: Velora, the wall, then 1955, each view off and on, holding still for a
+-- few seconds after it prints SURFSHOT <name>, and last the speed in 1955 (Studio's own is no guide in
+-- the first seven minutes). Setting SfStop stops it. To look by hand, set these on the player:
 --   SfOn    false : every part back on Roblox's stock materials; true : the game's surfaces again
 --   SfRate  seconds : off and on in turn, three times each, that long a go; prints for each the
 --           frame rate, the CPU's and graphics card's own time for a frame, the memory pictures
@@ -188,4 +190,77 @@ player:GetAttributeChangedSignal("SfWall"):Connect(function()
 		print(string.format("SURFWALL %s %s x %d to %d, y %d to %d", q[1], q[2], a.X, b.X, a.Y, b.Y))
 	end
 	print("SURFWALL done, view", cam.ViewportSize)
+end)
+
+-- The run by itself.
+local HOLD, SETTLE = 6, 420
+local gui = player:WaitForChild("PlayerGui")
+local function set(name, value)
+	if player:GetAttribute(name) == value then
+		player:SetAttribute(name, nil)
+		task.wait()
+	end
+	player:SetAttribute(name, value)
+end
+local function clear()
+	for _, g in gui:GetChildren() do
+		if g:IsA("ScreenGui") and g ~= tag then
+			g.Enabled = false
+		end
+	end
+end
+task.spawn(function()
+	local ask = game:GetService("ReplicatedStorage"):WaitForChild("SfAsk", 30)
+	local start = os.clock()
+	while not (player.Character and player.Character.PrimaryPart) and os.clock() - start < 90 do
+		task.wait(1)
+	end
+	task.wait(25)
+	local function stopped()
+		return player:GetAttribute("SfStop") == true
+	end
+	local function shot(name)
+		clear()
+		print("SURFSHOT", name)
+		task.wait(HOLD)
+	end
+	local function pair(name)
+		for _, want in { false, true } do
+			if stopped() then
+				return
+			end
+			set("SfOn", want)
+			task.wait(2)
+			shot(name .. if want then "-on" else "-off")
+		end
+	end
+	print("SURFRUN velora")
+	for i, see in { "7,4", "7,4,down", "12,5", "4,6" } do
+		set("SfSee", see)
+		task.wait(12)
+		pair("velora" .. i)
+	end
+	set("SfWall", true)
+	task.wait(8)
+	shot("wall")
+	set("SfWall", false)
+	print("SURFRUN 1955")
+	ask:FireServer("PtIn", true)
+	task.wait(25)
+	ask:FireServer("PtAt", "-79,-8")
+	task.wait(10)
+	for _, v in { { "shop1", "-79,-8,5.5 -90.5,-30,7.2" }, { "shop2", "-86,-16,5.5 -118,-21,7.5" }, { "street", "0,0,8 60,0,8" }, { "bricks", "-90,-24,6 -90.5,-30,7.2" } } do
+		set("PtCam", v[2])
+		task.wait(3)
+		pair(v[1])
+	end
+	set("PtCam", "-79,-8,5.5 -118,-21,7.5")
+	while os.clock() - start < SETTLE and not stopped() do
+		task.wait(1)
+	end
+	clear()
+	print("SURFRUN speed")
+	set("SfRate", 8)
+	task.wait(72)
+	print("SURFRUN done")
 end)
