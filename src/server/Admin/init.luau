@@ -33,6 +33,8 @@
 --     "bringAll" nil                 brings everyone here who isn't racing; how many came
 --     "unstick" target               takes them safely back to their own town
 --     "size"   target, scale         their avatar tiny, normal or giant until they respawn or drive
+--     "speedDue" / "speedBegin" / "speedRow" reading / "speedDone"   the phone speed check
+--                                    (Admin/SpeedTour on their screen, Admin/SpeedReports here)
 
 local Admin = {}
 Admin.__index = Admin
@@ -81,6 +83,8 @@ export type Mods = {
 	live: any,
 	-- Codes and like goals (server/Codes).
 	codes: any,
+	-- Where the phone speed check's readings go (Admin/SpeedReports).
+	speed: any,
 	-- The server's own numbers for the debug view.
 	stats: () -> { [string]: any },
 	now: () -> number,
@@ -164,6 +168,21 @@ function Admin.run(self: Admin, caller: any, op: any, target: any, a: any, b: an
 			return false, "unknown"
 		end
 		return m.codes:admin(target, a, b)
+	elseif op == "speedDue" or op == "speedBegin" or op == "speedRow" or op == "speedDone" then
+		local speed = m.speed
+		if not speed then
+			return false, "unknown"
+		end
+		if op == "speedDue" then
+			return true, speed:due(caller.UserId)
+		elseif op == "speedRow" then
+			return true, speed:row(caller.UserId, target)
+		elseif op == "speedBegin" then
+			speed:begin(caller.UserId)
+		else
+			speed:finish(caller.UserId)
+		end
+		return true, nil
 	elseif op == "liveStart" or op == "liveEnd" or op == "live" then
 		if not m.live then
 			return false, "unknown"
@@ -366,6 +385,9 @@ end
 
 function Admin.forget(self: Admin, userId: number)
 	self.calls[userId] = nil
+	if self.mods.speed then
+		self.mods.speed:forget(userId)
+	end
 end
 
 -- Wires the panel up in Roblox: each admin who joins gets the panel and its remote in their own
@@ -405,6 +427,12 @@ function Admin.start(self: Admin, Players: Players)
 			return ok, result
 		end
 		remote.Parent = holder
+		for _, name in { "SpeedCheck", "SpeedTour" } do
+			local part = script:FindFirstChild(name)
+			if part then
+				part:Clone().Parent = holder
+			end
+		end
 		panel:Clone().Parent = holder
 		holder.Parent = gui
 	end
