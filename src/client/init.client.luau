@@ -301,6 +301,9 @@ require(script.HeatHaze).start()
 step("HeatHaze")
 require(script.DustFx).start()
 step("DustFx")
+-- Leaves, petals or blown snow and road dust curling round behind a fast car (SpeedWake).
+require(script.SpeedWake).start()
+step("SpeedWake")
 require(script.SnowTracks).start()
 step("SnowTracks")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
