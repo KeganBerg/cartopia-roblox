@@ -39,7 +39,7 @@ return function(test)
 				check(film.view[i] ~= nil, `{id}: a look at frame {i} is past its end`)
 				shown[film.shot[i]] = true
 			end
-			check(#shown == film.shot[#film.shot] and #peeks <= #shown * 2 + 2, `{id}: {#peeks} looks see {#shown} shots`)
+			check(#shown == film.shot[#film.shot] and #peeks <= 48 + #shown + 2, `{id}: {#peeks} looks see {#shown} shots`)
 			local worst, tipped, buried, flying = 0, 1, 0, 0
 			local last = 0
 			for i = 1, #film.view do

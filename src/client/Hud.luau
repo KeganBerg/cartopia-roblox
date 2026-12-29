@@ -165,7 +165,7 @@ function Hud.start()
 	-- thing on screen: no counters, keys, goal cards or event pills over Pick Your Spot. All of
 	-- it comes back the moment their town is built.
 	local function showForPlot()
-		root.Visible = not Picking.active()
+		root.Visible = not Picking.townless()
 	end
 	Picking.changed(showForPlot)
 	showForPlot()
@@ -1445,7 +1445,7 @@ function Hud.start()
 		end
 		local editing = Placement.active()
 		-- Before they've picked a plot (Popups/Claim) there's no town to play yet.
-		local picking = Picking.active()
+		local picking = Picking.townless()
 		root.Visible = not picking
 		bar.Visible = not editing and not visiting and not picking and not underMenu[bar]
 		setShown(race, not editing and not visiting and not picking and on("race"))
