@@ -320,10 +320,11 @@ local function pitStop(m: Model, frame: CFrame)
 end
 
 -- Where `s` studs along is, `right` studs off the way, looking onward.
-local function frameAt(s: number, right: number): CFrame
-	local x, y, z, dx, dz = C.at(s, right)
+-- (sloped: lying along the road as it climbs.)
+local function frameAt(s: number, right: number, sloped: boolean?): CFrame
+	local x, y, z, dx, dz, climb = C.at(s, right)
 	local at = Vector3.new(x, y, z)
-	return CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
+	return CFrame.lookAt(at, at + Vector3.new(dx, if sloped then climb else 0, dz))
 end
 
 local function model(parent: Instance, name: string): Model
@@ -362,7 +363,7 @@ function CoastSites.build(parent: Instance): { any }
 
 	for _, pit in C.PITS do
 		local m = model(folder, `CoastPit_{pit.id}`)
-		pitStop(m, frameAt(pit.s, pit.side))
+		pitStop(m, frameAt(pit.s, pit.side, true))
 	end
 	folder.Parent = parent
 	return boards
