@@ -27,6 +27,9 @@ local RoadPaint = {}
 RoadPaint.EDGE = Landscape.ROAD_HALF - 1.4 -- the white lines' middles, off the road's middle
 RoadPaint.UP = 0.25 -- the lines' top over the asphalt (as the other roads' paint)
 RoadPaint.COUNT = 10 -- Landscape.ROADS past these are Highvale's streets, with their own look
+-- ... and up close. The Terrain under a line is within 0.02 of it (tests/roadpaint);
+-- at 0.1 the lines still showed a side, a strip laid on the road (Studio, 2026-12-29).
+RoadPaint.LOW = 0.05
 local RUN = 12 -- points of road to a spot (they lie 10 studs apart)
 local SINK = 0.6 -- (client/Farmland sets each spot this far into the ground: FarmProps.SINK)
 local TALL = 0.4
@@ -127,7 +130,7 @@ local function stretch(pts: Points, from: number, to: number, roads: { Points },
 				m = "SmoothPlastic",
 				lod = "near",
 				proud = RoadPaint.UP, -- (sunk nearly flush up close: client/Farmland, shared/FlatPaint)
-				low = 0.1, -- (Terrain isn't as flat as a part)
+				low = RoadPaint.LOW,
 				ry = math.atan2(x1 - x0, z1 - z0) - yaw,
 				rx = -math.atan2(g1 - g0, run),
 			})

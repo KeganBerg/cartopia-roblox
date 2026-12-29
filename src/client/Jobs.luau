@@ -138,8 +138,9 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		Remote.act("tapBuilding", uid)
 	end)
 
-	-- Idle: the game's fuel pump (as on the HUD's fuel bar) and "3", on light grey.
-	local idle = shell(gui, "Idle", Color3.fromHex("#eceff1"), 60, 26, false)
+	-- Every look is plain white (Kegan, 2026-12-29: "make them all white backgrounds").
+	-- Idle: the game's fuel pump (as on the HUD's fuel bar) and "3".
+	local idle = shell(gui, "Idle", Ui.WHITE, 60, 26, false)
 	local idleText = Ui.text({ Text = "", TextSize = 14, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = (idle :: any).Face })
 	local pump = Icons.picture("fuel", (idle :: any).Face, PUMP)
 	pump.Name = "Pump"
@@ -147,19 +148,17 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	pump.Position = UDim2.new(0, IDLE_PAD, 0.5, 0)
 	pump.Visible = false
 
-	-- Working: ⏱, a progress bar and the time left, on dark slate.
-	local working = shell(gui, "Working", Color3.fromHex("#263238"), WORK_MIN_W, 26, false)
+	-- Working: ⏱, a progress bar and the time left.
+	local working = shell(gui, "Working", Ui.WHITE, WORK_MIN_W, 26, false)
 	local wf = (working :: any).Face
-	Ui.text({ Text = "⏱", TextSize = 14, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(18, 26), Parent = wf })
-	local track = Ui.new("Frame", { Position = UDim2.fromOffset(WORK_BAR_X, 9), Size = UDim2.fromOffset(WORK_BAR_W, 8), BackgroundColor3 = Color3.fromHex("#546e7a"), BorderSizePixel = 0, ClipsDescendants = true, Parent = wf }, { Ui.corner(4) })
-	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#76ff03"), BorderSizePixel = 0, Parent = track }, { Ui.corner(4) })
-	local time = Ui.text({ Text = "", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(WORK_TIME_X, 0), Size = UDim2.new(1, -WORK_TIME_X - 4, 1, 0), Parent = wf })
+	Ui.text({ Text = "⏱", TextSize = 14, TextColor3 = Ui.INK, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(18, 26), Parent = wf })
+	local track = Ui.new("Frame", { Position = UDim2.fromOffset(WORK_BAR_X, 9), Size = UDim2.fromOffset(WORK_BAR_W, 8), BackgroundColor3 = Ui.EDGE, BorderSizePixel = 0, ClipsDescendants = true, Parent = wf }, { Ui.corner(4) })
+	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#2fae35"), BorderSizePixel = 0, Parent = track }, { Ui.corner(4) })
+	local time = Ui.text({ Text = "", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(WORK_TIME_X, 0), Size = UDim2.new(1, -WORK_TIME_X - 4, 1, 0), Parent = wf })
 
 	-- Ready: a gold coin in a round white badge.
 	local ready = shell(gui, "Ready", Ui.WHITE, 44, 44, true)
 	local rf = (ready :: any).Face
-	Ui.gradient("#ffffff", "#e3ecf7").Parent = rf
-	rf.BackgroundColor3 = Ui.WHITE
 	-- The baked coin and tick (tools/icons): a "$" typed in Luckiest Guy sat high and left of the
 	-- coin's middle (Kegan, 2026-12-11). Obstacles cleared show the tick instead.
 	local coinBox = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), BackgroundTransparency = 1, Parent = rf })
@@ -429,7 +428,7 @@ local function update(holder: Instance)
 			local pct = math.clamp(1 - left / math.max(1, total), 0, 1)
 			badge.fill.Size = UDim2.fromScale(pct, 1)
 			local tt = fmt(left)
-			-- Long times ("12m 30s") widen the dark badge instead of running past its end.
+			-- Long times ("12m 30s") widen the badge instead of running past its end.
 			local ww = if badge.time.Text == tt then badge.working.Size.X.Offset else math.max(WORK_MIN_W, WORK_TIME_X + Ui.textWidth(tt, 14) + 10)
 			Ui.setText(badge.time, tt)
 			if badge.working.Size.X.Offset ~= ww then
@@ -449,7 +448,7 @@ local function update(holder: Instance)
 				text = tostring((d.fuelCost or 0) * idle)
 				pump = true
 			end
-			-- The grey badge hugs its text. (Measured: counting bytes made emoji like 🌙 and 🚜
+			-- The badge hugs its text. (Measured: counting bytes made emoji like 🌙 and 🚜
 			-- three or four letters wide.)
 			if badge.pump.Visible ~= pump then
 				badge.pump.Visible = pump

@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
 local InView = require(script.Parent:WaitForChild("InView"))
@@ -102,9 +103,11 @@ local taken: { [string]: boolean } = {}
 local guests: { any } = {}
 
 -- The cars on show at the Car Meet (game/meet.ts showcaseOf: the picks, else the three best):
--- always out on the road, ahead of the rest, with a spinning gold gem over each (TownCars.tsx
+-- always out on the road, ahead of the rest, with a turning gold star over each (TownCars.tsx
 -- ShowcaseStars).
 local stars: { string } = {}
+local STAR_GAP = 5.4 -- studs from the roof to the star's middle
+local STAR_LEAN = math.rad(40) -- the most it leans back towards a camera above it
 
 -- The town's roads for its traffic: in the shared world with the lane out to the world's roads
 -- (shared/TownLink) too, so the town's cars use it and give way where it joins.
@@ -162,7 +165,7 @@ local function updateTraffic(save: any)
 	stars = {}
 	local ordered = {}
 	for _, c in meet.showcaseOf(cars, save.showcase) do
-		-- (No gem in the tutorial: over a new player's one car it read as a loose yellow dot.)
+		-- (No star in the tutorial: a new player's one car isn't picked to show off yet.)
 		if (save.tutorial or 99) >= 99 then
 			table.insert(stars, c.uid)
 		end
@@ -1746,36 +1749,97 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 	local peopleFolder = Instance.new("Folder")
 	peopleFolder.Name = "Townspeople"
 	peopleFolder.Parent = workspace
-	-- The gold gems over the cars on show: one part each, at most three.
-	local gems: { BasePart } = {}
-	local gemTime = 0
-	local function stepGems(dt: number)
-		gemTime += dt
-		for i = 1, math.max(#stars, #gems) do
-			local a = stars[i] and not taken[stars[i]] and traffic.agents:get(stars[i])
-			local gem = gems[i]
-			if not a or a.show < 0.5 then
-				if gem then
-					gem.Transparency = 1
+	-- The gold star over each car on show (at most three): the SHOW button's star, modelled
+	-- (tools/models/props/markers.mjs), turning just above the roof. Plain metal, not lit up, so the
+	-- town's own light shades it.
+	type Star = { parts: { BasePart }, sizes: { Vector3 }, offs: { CFrame }, k: number }
+	local medals: { Star } = {}
+	local starTime = 0
+	local function newStar(): Star?
+		-- (Nothing until its meshes are in: a stand-in box over a car would read as a glitch.)
+		if not Builder.has("markers:show") or not Builder.complete("markers:show") then
+			return nil
+		end
+		local model = Builder.build("markers:show")
+		if not model then
+			return nil
+		end
+		model.Name = "ShowcaseStar"
+		local star: Star = { parts = {}, sizes = {}, offs = {}, k = 1 }
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+				d.Material = Enum.Material.SmoothPlastic
+				d.Reflectance = 0.06
+				table.insert(star.parts, d)
+				table.insert(star.sizes, d.Size)
+				table.insert(star.offs, d.CFrame)
+			end
+		end
+		model.Parent = peopleFolder
+		return star
+	end
+	local function stepStars(dt: number, eye: Vector3?)
+		-- (Once a second: its full-detail meshes, when they've come since it was built.)
+		if math.floor(starTime + dt) > math.floor(starTime) then
+			for _, star in medals do
+				for _, p in star.parts do
+					Builder.sharpenPart(p)
 				end
+			end
+		end
+		starTime += dt
+		local parts: { BasePart } = {}
+		local cfs: { CFrame } = {}
+		for i = 1, math.max(#stars, #medals) do
+			local uid = stars[i]
+			local a = uid and not taken[uid] and traffic.agents:get(uid)
+			local car = if a and a.show > 0.05 then carsFolder:FindFirstChild(uid) :: Model? else nil
+			local star = medals[i]
+			if car and not star then
+				star = newStar() :: Star
+				if not star then
+					return
+				end
+				medals[i] = star
+			end
+			if not star then
 				continue
 			end
-			if not gem then
-				gem = Instance.new("Part")
-				gem.Name = "ShowcaseStar"
-				gem.Anchored, gem.CanCollide, gem.CanQuery, gem.CanTouch, gem.CastShadow = true, false, false, false, false
-				gem.Material = Enum.Material.Neon
-				gem.Color = Color3.fromHex("#ffca28")
-				gem.Parent = peopleFolder
-				gems[i] = gem
+			-- It grows and shrinks with its car as the car comes and goes.
+			local k = if car then a.show else 0
+			if math.abs(star.k - k) > 0.001 then
+				star.k = k
+				for n, p in star.parts do
+					p.Transparency = if k > 0 then 0 else 1
+					p.Size = star.sizes[n] * math.max(k, 0.01)
+				end
 			end
-			-- The web's gem is an octahedron 0.26 across; here a cube tipped onto its corner.
-			local side = 0.26 * math.sqrt(2) * S * a.show
-			gem.Size = Vector3.new(side, side, side)
-			gem.Transparency = 0
-			gem.CFrame = CFrame.new(origin + Vector3.new(a.x * S, (1.6 + math.sin(gemTime * 3 + i) * 0.08) * S, a.z * S))
-				* CFrame.Angles(0, gemTime * 2 + i, 0)
-				* CFrame.Angles(math.pi / 4, 0, math.pi / 4)
+			if not car then
+				continue
+			end
+			-- Over the roof (where the car wears a hat, clear of one), wherever the car really is.
+			local spot = (Catalog.HAT_SPOTS or {})[car:GetAttribute("Model")]
+			local roof = math.max(5.5, if spot then spot[2] else 0) * car:GetScale()
+			local t = starTime * 1.1 + i * 1.3
+			local at = car:GetPivot().Position + Vector3.new(0, roof + STAR_GAP + math.sin(t * 1.4) * 0.35, 0)
+			-- Leaned back towards the camera, so it's a star from the town view and from the street,
+			-- and turning slower while a face is towards you.
+			local face = CFrame.new(at)
+			local to = if eye then eye - at else Vector3.zAxis
+			local flat = Vector3.new(to.X, 0, to.Z).Magnitude
+			if to.Magnitude > 0.1 then
+				face *= CFrame.Angles(0, math.atan2(to.X, to.Z), 0) * CFrame.Angles(-math.min(math.atan2(math.max(to.Y, 0), flat), STAR_LEAN), 0, 0)
+			end
+			face *= CFrame.Angles(0, t - 0.42 * math.sin(2 * t), 0)
+			for n, p in star.parts do
+				local off = star.offs[n]
+				table.insert(parts, p)
+				table.insert(cfs, face * CFrame.new(off.Position * k) * off.Rotation)
+			end
+		end
+		if #parts > 0 then
+			workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end
 	local maxPeople = if smallScreen() then 20 else 44
@@ -1960,7 +2024,6 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 		local see = InView.now()
 		traffic:step(dt)
 		stepSignals()
-		stepGems(dt)
 		-- The cars: each server model goes where the sim has it, at its town size.
 		-- A car the player has taken stays wherever they left it.
 		for _, m in carsFolder:GetChildren() do
@@ -2026,6 +2089,7 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 				m:PivotTo(shown)
 			end
 		end
+		stepStars(dt, eyeAt)
 		-- The townspeople.
 		if graph and places then
 			local night = clock.nightAmount(clock.dayPhase(ClockShift.now())) > 0.5
