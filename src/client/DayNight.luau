@@ -493,10 +493,11 @@ local function light(now: number)
 	air.Haze = air0.haze + (if DayNight.film then 0.4 * dusk else 0)
 	local mist = DayNight.mist
 	if mist > 0 then
-		-- (Light: the towns and the skyline stay readable, and by night, kept clear, half as much.)
+		-- (Barely: the fog lies on the ground in banks, client/GroundFog, and the air over it stays clear,
+		-- or it's one flat film that greys the whole view. Studio 2026-12-29.)
 		local m = mist * (1 - 0.5 * night)
-		air.Density *= 1 + 1.1 * m
-		air.Haze += 1 * m
+		air.Density *= 1 + 0.3 * m
+		air.Haze += 0.3 * m
 	end
 	local storm = DayNight.storm
 	if storm > 0 then
