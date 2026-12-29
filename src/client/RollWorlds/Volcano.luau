@@ -9,7 +9,7 @@ local hex, hash, seg, smooth = Kit.hex, Kit.hash, Kit.seg, Kit.smooth
 local BASALT = { "#4a3a48", "#3e3240", "#564452", "#352a38" }
 -- (Deep oranges: Roblox burns a bright neon out to flat yellow, seen in Studio 2026-12-29. The lake is
 -- cracked lava, as in the Depths, not neon, for the same reason.)
-local LAVA = { "#e84e10", "#f06814", "#f58a22", "#dc3a10" }
+local LAVA = { "#e0400c", "#f04c14", "#ff5a1e", "#cc3408" }
 local SLAB = 20
 
 local function v(x: number, y: number, z: number): Vector3
@@ -97,7 +97,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 				local lip = ground * CFrame.new(-side * 6.6, 0, 0)
 				for j = -2, 2 do
 					local drop = h * (1 - 0.34 * hash(i * 5 + j, 40) * math.abs(j) / 2)
-					part("Block", v(3 + 0.5 * (2 - math.abs(j)), drop, 2.6), lip * CFrame.new(-side * 0.6 * (2 - math.abs(j)), h - drop / 2, j * 2.2), if j == 0 then "#f79a2c" else LAVA[(j + 2) % 3 + 1], "neon")
+					part("Block", v(3 + 0.5 * (2 - math.abs(j)), drop, 2.6), lip * CFrame.new(-side * 0.6 * (2 - math.abs(j)), h - drop / 2, j * 2.2), if j == 0 then "#ff6420" else LAVA[(j + 2) % 3 + 1], if j == 0 then "neon" else "lava")
 				end
 				b.pool("glow", lip * CFrame.new(0, 2.4, 0), 60, 60, hex("#ffe08a"), 0.2)
 			end
@@ -160,13 +160,13 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			local out = (WIDE / 2) * (1 - y) ^ 1.35 + 50
 			local to = v(math.cos(at) * out, y * HIGH + 8, math.sin(at) * out)
 			if was then
-				part("Block", v(13 + r * 1.2, 5, (to - was).Magnitude + 6), far * CFrame.lookAt((was + to) / 2, to), LAVA[(i + r) % 2 + 1], "neon")
-				part("Block", v(5 + r * 0.5, 6, (to - was).Magnitude + 6), far * CFrame.lookAt((was + to) / 2, to), "#f79a2c", "neon")
+				part("Block", v(13 + r * 1.2, 5, (to - was).Magnitude + 6), far * CFrame.lookAt((was + to) / 2, to), LAVA[(i + r) % 2 + 1], "lava")
+				part("Block", v(5 + r * 0.5, 6, (to - was).Magnitude + 6), far * CFrame.lookAt((was + to) / 2, to), "#ff6420", "neon")
 			end
 			was = to
 		end
 	end
-	part("Cylinder", v(6, 100, 100), far * CFrame.new(0, HIGH - 10, 0) * CFrame.Angles(0, 0, math.pi / 2), "#f58e26", "neon")
+	part("Cylinder", v(6, 100, 100), far * CFrame.new(0, HIGH - 10, 0) * CFrame.Angles(0, 0, math.pi / 2), "#ff5c1c", "neon")
 	for i = 1, 8 do
 		local a = (i - 4.5) / 4
 		local where = far * CFrame.new(a * 900 + (if a > 0 then 180 else -180), 0, -120 + 260 * math.abs(a))

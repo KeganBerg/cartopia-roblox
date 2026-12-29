@@ -485,7 +485,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				local section, along = knock(i + 1)
 				local k = seg(t, knockAt(i + 1), knockAt(i + 1) + 0.12)
 				local size = (128 + i * 12) * (0.7 + 0.3 * out(k))
-				put(d, along, sectionY(section) + 4, size * 1.25, size * 0.86, scatter(i, 2) * 360, if shut and k > 0 then k * (1 - 0.4 * hush) else 0, WHITE)
+				put(d, along, sectionY(section) + 4, size * 1.25, size * 0.86, scatter(i, 2) * 360, if shut and k > 0 then k * (1 - 0.4 * hush) else 0, WHITE:Lerp(tint, 0.35))
 			end
 			-- It goes: the halves come at you, turning, out past the edges of the screen.
 			for i, f in flying do
@@ -635,7 +635,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 							line.Thickness = if free then 6 else 4
 						end
 					end
-					odds.Position = UDim2.fromOffset(cx, cy + (if not free then SIGN_Y * math.min(zoom, 1.25) elseif upright() then -406 else -250))
+					odds.Position = UDim2.fromOffset(cx, cy + (if not free then (SIGN_Y + 2) * math.min(zoom, 1.25) elseif upright() then -406 else -250))
 					-- (On a log scale, so each colour adds as much as the last; there a moment before
 					-- the door goes, so the last number can be read. The words are set only when they
 					-- change, and at most 15 times a second: drawing new words is the dear part.)
