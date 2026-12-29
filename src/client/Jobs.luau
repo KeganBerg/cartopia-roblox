@@ -105,7 +105,10 @@ local function shell(parent: Instance, name: string, color: Color3, w: number, h
 	local shadow, face = Ui.shadowed({ Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(w, h), Visible = false, Parent = parent }, {
 		radius = if round then h // 2 else 16,
 		stroke = 2.5,
-		drop = 3,
+		-- (The lip under it is the outline's own navy and tucks under it: a paler one drew a
+		-- thin light line along the bottom and across the pointer.)
+		drop = 2,
+		baseColor = Ui.LINE,
 		dark = 0.3,
 		color = color,
 	})
@@ -152,7 +155,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	local working = shell(gui, "Working", Ui.WHITE, WORK_MIN_W, 26, false)
 	local wf = (working :: any).Face
 	Ui.text({ Text = "⏱", TextSize = 14, TextColor3 = Ui.INK, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(18, 26), Parent = wf })
-	local track = Ui.new("Frame", { Position = UDim2.fromOffset(WORK_BAR_X, 9), Size = UDim2.fromOffset(WORK_BAR_W, 8), BackgroundColor3 = Ui.EDGE, BorderSizePixel = 0, ClipsDescendants = true, Parent = wf }, { Ui.corner(4) })
+	local track = Ui.new("Frame", { Position = UDim2.fromOffset(WORK_BAR_X, 9), Size = UDim2.fromOffset(WORK_BAR_W, 8), BackgroundColor3 = Color3.fromHex("#a3b8d8"), BorderSizePixel = 0, ClipsDescendants = true, Parent = wf }, { Ui.corner(4) })
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#2fae35"), BorderSizePixel = 0, Parent = track }, { Ui.corner(4) })
 	local time = Ui.text({ Text = "", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(WORK_TIME_X, 0), Size = UDim2.new(1, -WORK_TIME_X - 4, 1, 0), Parent = wf })
 

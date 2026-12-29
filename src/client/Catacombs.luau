@@ -128,15 +128,15 @@ local function flame(part: BasePart, big: boolean)
 end
 
 -- Woodsmoke from the shack's stovepipe: a tall grey column leaning off downwind, standing over the hill
--- between the shack and the road (about 150 studs). Four emitters, each starting where the one below
+-- between the shack and the road (about 190 studs). Five emitters, each starting where the one below
 -- has got to: Roblox only runs an emitter while it's on screen, so one alone was still a smudge at the
 -- roof when you first looked that way (Studio check, 2026-12-29); this way it's all there in seconds.
 local function chimney(part: BasePart)
 	local RISE, DRIFT = 10, Vector3.new(0.35, 0, 0.12) -- studs a second up; the wind's push
-	local STEP, LEVELS = 3.8, 4 -- seconds of rise between two emitters
+	local STEP, LEVELS = 3.8, 5 -- seconds of rise between two emitters
 	local last = STEP * LEVELS + 1.4
 	local function size(age: number): number
-		return if age < 2 then 1.6 + age * 2.4 else 6.4 + (age - 2) * 1.6
+		return if age < 2 then 1.8 + age * 3.1 else 8 + (age - 2) * 1.75
 	end
 	for k = 0, LEVELS - 1 do
 		local age = k * STEP
@@ -156,7 +156,7 @@ local function chimney(part: BasePart)
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "Smoke"
 		e.Texture = SMOKE
-		e.Rate = if lowFx then 1.4 else 2.4
+		e.Rate = if lowFx then 1.6 else 2.8
 		e.Lifetime = NumberRange.new(life * 0.94, life)
 		e.Speed = NumberRange.new(going.Magnitude * 0.95, going.Magnitude * 1.05)
 		e.SpreadAngle = Vector2.new(2, 2)
@@ -166,10 +166,11 @@ local function chimney(part: BasePart)
 		e.RotSpeed = NumberRange.new(-9, 9)
 		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size(age)), NumberSequenceKeypoint.new(0.4, size(age + life * 0.4)), NumberSequenceKeypoint.new(1, size(age + life)) })
 		-- (Each fades in over the one below's last second, and the top one thins away.)
-		local thick = 0.22 + k * 0.07
+		local thick = 0.08 + k * 0.05
 		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, if k == 0 then 0.5 else 1), NumberSequenceKeypoint.new(if k == 0 then 0.08 else 0.25, thick), NumberSequenceKeypoint.new(if k == LEVELS - 1 then 0.4 else 0.75, thick + 0.05), NumberSequenceKeypoint.new(1, 1) })
+		-- (Dark: pale grey was lost against the snowy hills and the clouds, second Studio check.)
 		local function shade(t: number): Color3
-			return Color3.fromHex("#4c4d52"):Lerp(Color3.fromHex("#7d7f86"), math.clamp(t / last, 0, 1))
+			return Color3.fromHex("#242427"):Lerp(Color3.fromHex("#47484e"), math.clamp(t / last, 0, 1))
 		end
 		e.Color = ColorSequence.new(shade(age), shade(age + life))
 		e.LightEmission = 0
@@ -794,6 +795,7 @@ function Catacombs.start()
 		local top: Model? = nil
 		local topBuilding = false
 		local silasMark: TextLabel? = nil
+		local chestPrompt: ProximityPrompt? = nil
 
 		local function refreshTop()
 			local s = progress("cata1")
@@ -816,6 +818,9 @@ function Catacombs.start()
 				if light then
 					light.Enabled = not open
 				end
+			end
+			if chestPrompt then
+				chestPrompt.ActionText = if open then "Look inside" else "Open"
 			end
 			-- The lid and all that's on it, tipped back on its hinge at the back edge.
 			local h = Cata.CHEST_HINGE
@@ -918,6 +923,7 @@ function Catacombs.start()
 			-- (Low on its front, so the button sits under the padlock, not over it.)
 			local chestAt = anchor(m, "Chest", c.x, c.y + 0.4, c.z)
 			local p = prompt(chestAt, "Open", "Old chest", 8)
+			chestPrompt = p
 			p.Triggered:Connect(function()
 				local st = progress("cata1")
 				if st == 0 then
@@ -940,7 +946,7 @@ function Catacombs.start()
 				end
 				top:Destroy()
 			end
-			top, silasMark = nil, nil
+			top, silasMark, chestPrompt = nil, nil, nil
 		end
 
 		-- -----------------------------------------------------------------------------------

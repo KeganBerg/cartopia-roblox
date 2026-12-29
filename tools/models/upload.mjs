@@ -147,7 +147,8 @@ const sounds = audioList
 const assets = existsSync(ASSETS) ? JSON.parse(readFileSync(ASSETS, 'utf8')) : {}
 const save = () => writeFileSync(ASSETS, JSON.stringify(Object.fromEntries(Object.entries(assets).sort()), null, 1) + '\n')
 const todo = packs.filter((p) => !assets[p.name])
-const soundTodo = sounds.filter((p) => !assets[p.name])
+// (SKIP_AUDIO: a pull request's early upload leaves the sounds, of which Roblox takes only so many a month.)
+const soundTodo = process.env.SKIP_AUDIO === 'true' ? [] : sounds.filter((p) => !assets[p.name])
 console.log(`${packs.length} packs, ${todo.length} to upload; ${sounds.length} sound files, ${soundTodo.length} to upload`)
 let creator = null
 const whoUploads = async () => (creator ??= creatorFromEnv() ?? (await creatorOf(universe)))

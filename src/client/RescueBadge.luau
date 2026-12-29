@@ -81,7 +81,10 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	local shadow, face = Ui.shadowed({ Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(110, H), Parent = gui }, {
 		radius = 16,
 		stroke = 2.5,
-		drop = 3,
+		-- (The lip under it is the outline's own navy and tucks under it: a paler one drew a
+		-- thin light line along the bottom and across the pointer.)
+		drop = 2,
+		baseColor = Ui.LINE,
 		dark = 0.3,
 		color = Ui.WHITE,
 		class = "TextButton",
@@ -91,7 +94,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		Ui.corner(2),
 		Ui.stroke(2.5),
 	})
-	local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, TextColor3 = Color3.fromHex("#5d4037"), Size = UDim2.fromScale(1, 1), Parent = face })
+	local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = face })
 	-- What the tutorial's pulse looks for (client/Popups/Tutorial).
 	face:SetAttribute("Tut", "rescue")
 	;(face :: TextButton).Activated:Connect(function()

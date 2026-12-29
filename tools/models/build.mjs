@@ -2,6 +2,9 @@
 //
 //   node tools/models/build.mjs <web repo>            render the web game's models, then convert
 //   node tools/models/build.mjs --json <export.json>  convert an earlier render
+//   node tools/models/build.mjs --ids                 only put newly uploaded ids into what's converted
+//   node tools/models/build.mjs --key <web repo>      the name of every model as drawn now (parts.mjs)
+//   node tools/models/build.mjs --made-key <web repo> and as converted now
 //
 // 1. export.test.tsx renders every building and car with the web game's own code and lists each
 //    mesh it drew: shape, place, size and look.
@@ -18,9 +21,10 @@ import { ROLES as DOG_ROLES } from './props/dogs.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { pictured, writeCarShapes } from '../carshape/shape.mjs'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { draw, drawParts, setKey } from './parts.mjs'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import { farCar } from './far.mjs'
 import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
@@ -204,6 +208,11 @@ function gullBox() {
   return `${mid[1]},-6400,700;${mid[1]},${Number(mid[2]) + 500},2600`
 }
 
+// What the export is told about this world.
+export const exportEnv = () => ({ RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_LOST: lostBox(), RBX_GULL: gullBox(), RBX_ROOT: ROOT })
+// Settings for a quick look at a few models (export.test.tsx): drawn afresh in one go, never kept.
+const QUICK = ['RBX_ONLY', 'RBX_CARS', 'RBX_BUILDINGS', 'RBX_LEVELS', 'RBX_MODS']
+
 function render(web) {
   const test = join(web, 'src/__rbx_export__.test.tsx')
   const out = join(ROOT, 'build/models.json')
@@ -214,7 +223,7 @@ function render(web) {
       cwd: web,
       stdio: 'inherit',
       // (Every model's shapes are in memory at once, past Node's own 4 GB limit; the runner has 16.)
-      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_LOST: lostBox(), RBX_GULL: gullBox(), RBX_ROOT: ROOT },
+      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, ...exportEnv() },
     })
   } finally {
     rmSync(test, { force: true })
@@ -1626,21 +1635,85 @@ Meshes.MESHES = {
   writeFileSync(join(OUT_DIR, 'Meshes.luau'), mesh)
   // Every mesh's geometry, for the preview tools (tools/emulate/render.mjs), but the web's plain drag
   // strips' own: previews draw the sculpted ones, and one string holds 512 MB at most. (Only previews
-  // read it, so a build too big for it warns instead of stopping the publish.)
-  const seen = new Set()
-  for (const [name, parts] of Object.entries(models)) if (!VENUE.test(name)) for (const p of parts) if (p[12]) seen.add(p[12])
-  const all = {}
-  for (const m of meshes.values()) if (seen.has(m.key) || !VENUE.test(m.owner)) all[m.key] = { pos: m.pos.map((x) => Math.round(x * 1e4) / 1e4), idx: m.idx, size: m.size }
-  try {
-    writeFileSync(join(ROOT, 'build/meshes.json'), JSON.stringify(all))
-  } catch (e) {
-    console.warn(`build/meshes.json (previews only) not written: ${e.message}`)
+  // read it, so the workflows go without, and a build too big for it warns instead of stopping the publish.)
+  if (!process.env.CI) {
+    const seen = new Set()
+    for (const [name, parts] of Object.entries(models)) if (!VENUE.test(name)) for (const p of parts) if (p[12]) seen.add(p[12])
+    const all = {}
+    for (const m of meshes.values()) if (seen.has(m.key) || !VENUE.test(m.owner)) all[m.key] = { pos: m.pos.map((x) => Math.round(x * 1e4) / 1e4), idx: m.idx, size: m.size }
+    try {
+      writeFileSync(join(ROOT, 'build/meshes.json'), JSON.stringify(all))
+    } catch (e) {
+      console.warn(`build/meshes.json (previews only) not written: ${e.message}`)
+    }
   }
   // The textures for upload.mjs to upload.
   mkdirSync(TEX_DIR, { recursive: true })
   writeFileSync(join(TEX_DIR, 'list.json'), JSON.stringify((result.textures ?? []).map((t) => ({ name: t.name, file: t.file })), null, 1))
-  writeFileSync(join(GLB_DIR, 'packs.json'), JSON.stringify(list.map((p) => ({ name: p.name, file: `${p.name}.glb`, meshes: p.meshes.length })), null, 1))
+  writeFileSync(join(GLB_DIR, 'packs.json'), JSON.stringify(list.map((p) => ({ name: p.name, file: `${p.name}.glb`, meshes: p.meshes.length, keys: p.meshes.map((m) => m.key) })), null, 1))
   return list
+}
+
+// Puts the ids in assets.json (and images.json) into the converted files as they stand: what write()
+// would write now, without converting every model again after an upload.
+function putIds() {
+  const read = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {})
+  const assets = read(ASSETS), images = read(join(HERE, 'images.json'))
+  const idOf = new Map(JSON.parse(readFileSync(join(GLB_DIR, 'packs.json'), 'utf8')).flatMap((p) => p.keys.map((k) => [k, assets[p.name] ?? 0])))
+  const patch = (file, line, id) => writeFileSync(file, readFileSync(file, 'utf8').replace(line, (whole, a, key, b, old, c) => a + key + b + id(key) + c))
+  let missing = 0
+  patch(join(OUT_DIR, 'Meshes.luau'), /^(\t\[")([^"]+)("\] = \{ asset = )(\d+)(,)/gm, (key) => {
+    if (!idOf.has(key)) throw new Error(`Meshes.luau's ${key} is in no pack (build/meshes/packs.json)`)
+    if (!idOf.get(key)) missing++
+    return idOf.get(key)
+  })
+  let cat = readFileSync(join(OUT_DIR, 'Catalog.luau'), 'utf8')
+  const from = cat.indexOf('Catalog.TEXTURES = {\n'), to = cat.indexOf('\n}\n', from)
+  const block = cat.slice(from, to).replace(/(\{ image = )\d+(,.*? name = "([^"]+)")/g, (whole, a, b, name) => {
+    const decal = assets[`texture:${name}`]
+    return a + (decal ? images[decal] ?? decal : 0) + b
+  })
+  cat = cat.slice(0, from) + block + cat.slice(to)
+  writeFileSync(join(OUT_DIR, 'Catalog.luau'), cat)
+  console.log(`ids put in${missing ? `; ${missing} meshes not uploaded yet` : ''}`)
+}
+
+// The converted files, kept in build/made/<key>/ while nothing they're made from changes: the drawn
+// models (parts.mjs) and everything in tools/models but the ids, which putIds puts in afterwards.
+// Only for the publish and the checks (CI): it leaves out build/meshes.json, which previews need.
+const MADE = join(ROOT, 'build/made')
+const SHAPES = join(ROOT, 'src/shared/CarShape.luau')
+const KEPT = [[OUT_DIR, 'Models'], [LEVELS_DIR, 'Levels'], [GLB_DIR, 'meshes'], [TEX_DIR, 'textures'], [SHAPES, 'CarShape.luau']]
+function madeKey(web) {
+  const h = createHash('sha256').update(setKey(web, exportEnv()))
+  const add = (f) => h.update(relative(ROOT, f)).update('\0').update(readFileSync(f)).update('\0')
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (['node_modules', 'assets.json', 'images.json'].includes(e.name)) continue
+      if (e.isDirectory()) walk(join(dir, e.name))
+      else add(join(dir, e.name))
+    }
+  }
+  walk(HERE)
+  add(join(ROOT, 'tools/carshape/shape.mjs'))
+  return h.digest('hex').slice(0, 20)
+}
+function keepMade(dir) {
+  rmSync(MADE, { recursive: true, force: true })
+  mkdirSync(`${dir}.tmp`, { recursive: true })
+  for (const [from, name] of KEPT) cpSync(from, join(`${dir}.tmp`, name), { recursive: true })
+  renameSync(`${dir}.tmp`, dir)
+}
+function useMade(dir) {
+  // (Cars whose outline is only in the repo's own file stay in it, as when it's written afresh.)
+  const theirs = join(MADE, 'CarShape-before.luau')
+  copyFileSync(SHAPES, theirs)
+  for (const [to, name] of KEPT) {
+    rmSync(to, { recursive: true, force: true })
+    cpSync(join(dir, name), to, { recursive: true })
+  }
+  execFileSync(process.execPath, [join(ROOT, 'tools/carshape/keep.mjs'), theirs], { stdio: 'inherit' })
+  putIds()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1648,7 +1721,7 @@ Meshes.MESHES = {
 // Reads the export: the models, and their shapes from the file beside it, one per line (too many
 // for one JSON string). Older exports carry the shapes inline.
 export function loadModels(file) {
-  const data = JSON.parse(readFileSync(file, 'utf8'))
+  const data = typeof file === 'string' ? JSON.parse(readFileSync(file, 'utf8')) : file
   if (!data.geos && data.geosFile) {
     const buf = readFileSync(join(dirname(file), data.geosFile))
     data.geos = []
@@ -1803,14 +1876,30 @@ function addSculpt(data, id, subs, colorOf) {
   data.models.push({ id, kind: 'piece', pieces: [{ g: data.geos.length - 1, m, look: { c: '#ffffff', o: 1 } }] })
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await MeshoptSimplifier.ready
+if (process.argv[1] !== fileURLToPath(import.meta.url)) {
+  // (Imported.)
+} else if (process.argv[2] === '--key') console.log(setKey(resolve(process.argv[3] ?? 'web'), exportEnv()))
+else if (process.argv[2] === '--made-key') console.log(madeKey(resolve(process.argv[3] ?? 'web')))
+else if (process.argv[2] === '--draw') await draw(resolve(process.argv[3] ?? 'web'), exportEnv())
+else if (process.argv[2] === '--ids') putIds()
+else {
   const args = process.argv.slice(2)
-  const file = args[0] === '--json' ? args[1] : render(resolve(args[0] ?? 'web'))
-  const data = loadModels(file)
-  const result = convert(data)
-  const list = write(result)
-  writeCarShapes(result, pictured(data))
-  const s = result.stats
-  console.log(`${Object.keys(result.models).length} models, ${s.parts} parts, ${s.meshes} meshes (${s.tris} triangles) in ${list.length} packs; ${s.moved} props moved out of walls, ${s.windows} windows added`)
+  const web = resolve(args[0] ?? 'web')
+  const quick = args[0] === '--json' || QUICK.some((k) => process.env[k] !== undefined)
+  const made = process.env.CI && !quick ? join(MADE, madeKey(web)) : null
+  if (made && existsSync(made)) {
+    useMade(made)
+    console.log('::notice title=3D models::none changed, so the converted ones were used again')
+  } else {
+    await MeshoptSimplifier.ready
+    const data = loadModels(args[0] === '--json' ? args[1] : quick ? render(web) : await drawParts(web, exportEnv()))
+    // (tools/emulate/driver.luau reads the cabins.)
+    if (!quick) writeFileSync(join(ROOT, 'build/models.json'), JSON.stringify({ cabins: data.cabins }))
+    const result = convert(data)
+    const list = write(result)
+    writeCarShapes(result, pictured(data))
+    if (made && !data.incomplete) keepMade(made)
+    const s = result.stats
+    console.log(`${Object.keys(result.models).length} models, ${s.parts} parts, ${s.meshes} meshes (${s.tris} triangles) in ${list.length} packs; ${s.moved} props moved out of walls, ${s.windows} windows added`)
+  }
 }

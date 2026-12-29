@@ -95,7 +95,7 @@ The tests run outside Studio with the standalone [Luau](https://github.com/luau-
 binaries, from the project root:
 
 ```sh
-luau tests/run.luau                # about 6 seconds
+node tests/run.mjs                 # every test, in shares side by side (needs luau on PATH)
 luau -O2 tests/floors.luau         # a few minutes: recomputes all 250 referee floors
 ```
 
@@ -140,6 +140,18 @@ mesh. Meshes are packed into one `.glb` per model (`build/meshes/`) and uploaded
 them with `InsertService` when the server starts. Until a mesh is uploaded the game draws a box in
 its place. The publish workflow does all of this on every run (the Open Cloud key needs Assets read
 and write for the upload).
+
+Drawing them all takes long, so they're drawn in parts side by side, and a part is kept until
+something it's made from changes (`tools/models/parts.mjs`, `build/parts/`; the workflows keep them
+in GitHub's cache). Anything new the export reads from outside the web repo has to go in that file's
+key, or a change to it wouldn't be seen.
+
+## Before a merge
+
+`.github/workflows/ready.yml` converts each pull request exactly as the publish will and runs the
+publish's own tests on it. It uploads the new models and pictures right away and leaves the repo as it
+would go live, ids included, on the branch `ready/<pull request's branch>`: check that out and
+`rojo build` it to look at new models in Studio before merging.
 
 Previews without Studio:
 
