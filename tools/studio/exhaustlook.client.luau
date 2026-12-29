@@ -31,11 +31,21 @@ end)
 local began = os.clock()
 task.wait(60)
 print(`EXH pictures {pics.backfire.id} {pics.backflare.id}`)
-for _, g in player.PlayerGui:GetChildren() do
-	if g:IsA("ScreenGui") then
-		g.Enabled = false
+-- (Nothing over the picture, whatever opens and whenever: the welcome gift, Daily Rewards, their blur.)
+RunService:BindToRenderStep("ExhaustLookClear", 5001, function()
+	for _, g in player.PlayerGui:GetChildren() do
+		if g:IsA("ScreenGui") and g.Enabled then
+			g.Enabled = false
+		end
 	end
-end
+	for _, at in { Lighting, workspace.CurrentCamera } do
+		for _, e in at:GetChildren() do
+			if e:IsA("BlurEffect") or e:IsA("DepthOfFieldEffect") then
+				e.Enabled = false
+			end
+		end
+	end
+end)
 local folder = Instance.new("Folder")
 folder.Name = "ExhaustLook"
 folder.Parent = workspace
