@@ -109,8 +109,7 @@ function LostCarriage.pieces(season: string?, ground: ((u: number, v: number) ->
 	-- ---- Under it: two rusty rails on sleepers sunk in the grass, two bogies, the frame ---------
 	for k = -7, 7 do
 		local u = k * 3.4
-		-- (Its top always a little under the rail foot's: level with it, the two flickered.)
-		add("Sleeper", "Block", u, math.min(g(u, 0), -0.06) + 0.12, 0, 1.1, 0.5, 11.4, "#5b4a3a", { m = "Wood", ry = (hash(k, 3) - 0.5) * 0.06 })
+		add("Sleeper", "Block", u, g(u, 0) + 0.12, 0, 1.1, 0.5, 11.4, "#5b4a3a", { m = "Wood", ry = (hash(k, 3) - 0.5) * 0.06 })
 	end
 	for _, s in { -1, 1 } do
 		add("OldRail", "Block", 0, 0.5, s * 3.9, L + 4, 0.34, 0.5, RUST, { m = "CorrodedMetal" })
