@@ -7,9 +7,9 @@ local Kit = require(script.Parent.Kit)
 local hex, hash, seg, smooth = Kit.hex, Kit.hash, Kit.seg, Kit.smooth
 
 local BASALT = { "#4a3a48", "#3e3240", "#564452", "#352a38" }
--- (Deep oranges: Roblox burns a bright neon out to flat yellow, seen in Studio 2026-12-29. The lake is
--- cracked lava, as in the Depths, not neon, for the same reason.)
-local LAVA = { "#e84e10", "#f06814", "#f58a22", "#dc3a10" }
+-- (Roblox's neon bends the green, seen in Studio 2026-12-29: 2a on screen is plain red, 3c red-orange,
+-- 4a hot orange, 64 flat yellow. Cracked lava on its own is nearly black without lamps: it goes over neon, half clear.)
+local LAVA = { "#f8420c", "#ff4a10", "#ff520f", "#ee3e0a" }
 local SLAB = 20
 
 local function v(x: number, y: number, z: number): Vector3
@@ -62,8 +62,14 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 
 	-- ── The lake of fire, with a crust on it in rafts ──
 	local LAKE = -34
+	-- (Fire close under its own clear crust, and each stretch a step below the one before: two crusts,
+	-- one over the other, would show as a darker stripe.)
+	local function lake(size: Vector3, at: CFrame)
+		part("Block", size, at * CFrame.new(0, -0.25, 0), "#ff5e10", "neon").Name = "LakeFire"
+		part("Block", size, at, "#ff5a1a", "lava", 0.2).Name = "LakeCrust"
+	end
 	for i = -1, math.floor((run + 200) / 90) do
-		part("Block", v(1500, 2, 150), path.flat(math.max(0, i * 90)) * CFrame.new(0, LAKE - path.flat(math.max(0, i * 90)).Position.Y - math.abs(i % 3) * 0.05, 0), "#ff5a1a", "lava")
+		lake(v(1500, 2, 150), path.flat(math.max(0, i * 90)) * CFrame.new(0, LAKE - path.flat(math.max(0, i * 90)).Position.Y - (i % 3) * 0.3, 0))
 	end
 	local rafts: { { p: BasePart, at: CFrame, k: number } } = {}
 	for i = 1, if low then 90 else 230 do
@@ -97,7 +103,8 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 				local lip = ground * CFrame.new(-side * 6.6, 0, 0)
 				for j = -2, 2 do
 					local drop = h * (1 - 0.34 * hash(i * 5 + j, 40) * math.abs(j) / 2)
-					part("Block", v(3 + 0.5 * (2 - math.abs(j)), drop, 2.6), lip * CFrame.new(-side * 0.6 * (2 - math.abs(j)), h - drop / 2, j * 2.2), if j == 0 then "#f79a2c" else LAVA[(j + 2) % 3 + 1], "neon")
+					-- (Molten down the middle, crusted over at both edges.)
+					part("Block", v(3 + 0.5 * (2 - math.abs(j)), drop, 2.6), lip * CFrame.new(-side * 0.6 * (2 - math.abs(j)), h - drop / 2, j * 2.2), if j == 0 then "#ff4a10" else LAVA[(j + 2) % 3 + 1], if math.abs(j) < 2 then "neon" else "lava").Name = "Fall" .. j
 				end
 				b.pool("glow", lip * CFrame.new(0, 2.4, 0), 60, 60, hex("#ffe08a"), 0.2)
 			end
@@ -135,7 +142,16 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 	local far = CFrame.new(edge.X, LAKE, edge.Z) * edge.Rotation * CFrame.new(0, 0, -960)
 	local HIGH = 370
 	local WIDE = 980
-	part("Block", v(2000, 2, 1900), far * CFrame.new(0, -0.4, 60), "#ff5a1a", "lava")
+	lake(v(2000, 2, 1900), far * CFrame.new(0, 0.3, 60))
+	-- (Its crust, broken into plates that thin out towards the mountain.)
+	for i = 1, if low then 40 else 140 do
+		local z = 860 - 640 * hash(i, 61)
+		local wide = 18 + 42 * hash(i, 62) ^ 1.5
+		local at = far * CFrame.new((hash(i, 63) - 0.5) * 1000, 0.9, z) * CFrame.Angles(0, hash(i, 64) * 6.28, 0)
+		for k = 0, 1 do
+			part("Block", v(wide * (1 - 0.25 * k), 1.6 + 0.3 * k, wide * (0.5 + 0.3 * k)), at * CFrame.new(wide * 0.12 * k, 0, 0) * CFrame.Angles(0, 0.7 * k, 0), BASALT[i % 4 + 1], "slate")
+		end
+	end
 	-- Built in rings of slabs, open at the top.
 	local rings = 7
 	for r = 0, rings - 1 do
@@ -160,13 +176,13 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			local out = (WIDE / 2) * (1 - y) ^ 1.35 + 50
 			local to = v(math.cos(at) * out, y * HIGH + 8, math.sin(at) * out)
 			if was then
-				part("Block", v(13 + r * 1.2, 5, (to - was).Magnitude + 6), far * CFrame.lookAt((was + to) / 2, to), LAVA[(i + r) % 2 + 1], "neon")
-				part("Block", v(5 + r * 0.5, 6, (to - was).Magnitude + 6), far * CFrame.lookAt((was + to) / 2, to), "#f79a2c", "neon")
+				part("Block", v(13 + r * 1.2, 5, (to - was).Magnitude + 6), far * CFrame.lookAt((was + to) / 2, to), LAVA[(i + r) % 2 + 1], "lava")
+				part("Block", v(5 + r * 0.5, 6, (to - was).Magnitude + 6), far * CFrame.lookAt((was + to) / 2, to), "#ff6420", "neon")
 			end
 			was = to
 		end
 	end
-	part("Cylinder", v(6, 100, 100), far * CFrame.new(0, HIGH - 10, 0) * CFrame.Angles(0, 0, math.pi / 2), "#f58e26", "neon")
+	part("Cylinder", v(6, 100, 100), far * CFrame.new(0, HIGH - 10, 0) * CFrame.Angles(0, 0, math.pi / 2), "#ff5c1c", "neon")
 	for i = 1, 8 do
 		local a = (i - 4.5) / 4
 		local where = far * CFrame.new(a * 900 + (if a > 0 then 180 else -180), 0, -120 + 260 * math.abs(a))
@@ -181,7 +197,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 	local bombs: { { p: BasePart, tail: BasePart, k: number } } = {}
 	for i = 1, if low then 46 else 120 do
 		local size = 9 + 20 * hash(i, 61) ^ 2
-		bombs[i] = { k = i, p = part("Block", v(size, size, size), AWAY, LAVA[i % 4 + 1], "neon"), tail = part("Block", v(size * 0.55, size * 0.55, size * 5), AWAY, "#ff6a2a", "neon", 0.5) }
+		bombs[i] = { k = i, p = part("Block", v(size, size, size), AWAY, LAVA[i % 4 + 1], "neon"), tail = part("Block", v(size * 0.55, size * 0.55, size * 5), AWAY, "#ff5214", "neon", 0.5) }
 	end
 	-- (And some come down close by: great smoking boulders, past you on either side.)
 	local close: { { g: Kit.Group, k: number, q: Kit.Picture } } = {}
@@ -190,7 +206,7 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 		close[i] = { k = i, q = b.puff("stormpuff", AWAY, 60, 60, hex("#5a3c44"), 0.35), g = b.group(CFrame.identity, function()
 			Kit.rock(b, CFrame.identity, v(size, size, size), BASALT[i % 4 + 1], i + 60)
 			for j = 1, 4 do
-				part("Block", v(size * 1.02, 1, size * 1.02), CFrame.Angles(j * 0.8, j * 1.7, 0.4), "#ff8a2a", "neon")
+				part("Block", v(size * 1.02, 1, size * 1.02), CFrame.Angles(j * 0.8, j * 1.7, 0.4), "#ff5412", "neon")
 			end
 		end) }
 	end
