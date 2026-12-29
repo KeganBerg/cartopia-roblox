@@ -200,7 +200,8 @@ end
 -- The Raceway and the Scrapyard Bowl are under floodlights: at night the ground there is lighter than
 -- the open country's, or their dark tarmac reads black (Studio 2026-12-28: about 12 of 255). The
 -- grade's contrast, which pushes dark things darker, steps back there too.
-DayNight.FLOOD = { sun = 1.6, sky = 1.7, contrast = 1 }
+-- (Studio 2026-12-29: at 1.6 and 1.7 the snowy hills behind the Derby went white. Now no brighter than nights were before.)
+DayNight.FLOOD = { sun = 1.2, sky = 1.35, contrast = 0.5 }
 local flood, floodAt = 0, 0
 local RX, RZ = Raceway.toWorld((Raceway.INSIDE.x0 + Raceway.INSIDE.x1) / 2, (Raceway.INSIDE.z0 + Raceway.INSIDE.z1) / 2)
 local RACEWAY_R = math.max(Raceway.INSIDE.x1 - Raceway.INSIDE.x0, Raceway.INSIDE.z1 - Raceway.INSIDE.z0) / 2 + 40
