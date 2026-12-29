@@ -36,9 +36,9 @@ type Open = {
 
 local CarDoor = {}
 
--- Off until the doors' own shapes are up on Roblox (a publish uploads them) and have been seen moving in
--- Studio; the cars get in and out as they did meanwhile.
-CarDoor.ON = false
+-- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
+-- aren't in yet).
+CarDoor.ON = true
 
 -- A latch letting go, and the soft thump of the door meeting its frame: quiet, under everything else.
 local function sound(speed: number, volume: number)
