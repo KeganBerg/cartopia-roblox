@@ -8,6 +8,8 @@
 --          "seats"   in the driver's seat of six kinds of car, from the front and the side (8 s each), then out
 --          "doors"   the driver's door of five cars open and shut (one in a patterned skin), then getting
 --                    out of and back into the player's own car
+--          "friend"  (motiontour.server starts it) a stand-in for another player gets in and out of a car;
+--                    says every change seen of it and what was ever wrong
 --          "stop"    ends whatever's running
 -- MoAt says what's on screen just now. Everything it prints starts with MO.
 if not game:GetService("RunService"):IsStudio() then
@@ -487,6 +489,66 @@ local function doors(warming, swapping)
 	print(if swapping then "MOEND swap" else "MOEND doors")
 end
 
+-- What a friend sees as somebody gets in and out (server/LeftCars, client/OtherBoarding).
+local function friend()
+	local other = { Character = workspace:WaitForChild("StandIn", 20) }
+	-- (From the driver's side, near enough to see the door.)
+	view = function()
+		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local flat = root.Position
+			return CFrame.lookAt(flat + Vector3.new(13, 6, 11), flat)
+		end
+		return nil
+	end
+	local function count(m)
+		local n = 0
+		for _, d in if m then m:GetDescendants() else {} do
+			if d:IsA("BasePart") and d.Transparency < 0.9 and d.LocalTransparencyModifier < 0.5 then
+				n += 1
+			end
+		end
+		return n
+	end
+	local last, t0, none, two, nobody, place = "", os.clock(), 0, 0, 0, nil
+	local seenCar, frame, slow = false, 0, 0
+	local watch = RunService.RenderStepped:Connect(function(dt)
+		local c = other.Character
+		local car = c and c:FindFirstChild("Car")
+		local f = workspace:FindFirstChild("LeftCars")
+		local left = f and f:GetChildren()[1]
+		local figure, door = workspace:FindFirstChild("GettingIn"), workspace:FindFirstChild("CarDoor")
+		local a, b, k = count(car), count(left), count(door)
+		local driver = car and car:FindFirstChild("Driver")
+		local head = c and c:FindFirstChild("Head")
+		local there = figure ~= nil or count(driver) > 0 or (head ~= nil and head.Transparency < 0.5)
+		seenCar = seenCar or a > 3
+		if seenCar then
+			frame += 1
+			slow += if dt > 1 / 40 then 1 else 0
+			none += if a + b + k <= 3 then 1 else 0
+			two += if a > 3 and b > 3 then 1 else 0
+			nobody += if there then 0 else 1
+		end
+		if left and not place then
+			place = left:GetPivot().Position
+		elseif not left then
+			place = nil
+		end
+		local now = string.format("driven %d, left %d, door %d, standing copy %s, at the wheel %s, on foot %s", if a > 3 then 1 else 0, if b > 3 then 1 else 0,
+			if k > 0 then 1 else 0, tostring(figure ~= nil), tostring(count(driver) > 0), tostring(head ~= nil and head.Transparency < 0.5))
+		if now ~= last then
+			last = now
+			print(string.format("MO %.3f round %s: %s", os.clock() - t0, tostring(workspace:GetAttribute("MoRound")), now))
+		end
+	end)
+	task.wait(4 + 6 * 9.6)
+	watch:Disconnect()
+	view = nil
+	print(string.format("MO friend: %d frames (%d slow), no car %d, two cars %d, nobody %d", frame, slow, none, two, nobody))
+	print("MOEND friend watcher")
+end
+
 player:GetAttributeChangedSignal("MoRun"):Connect(function()
 	local v = player:GetAttribute("MoRun")
 	if type(v) ~= "string" or v == "" then
@@ -502,7 +564,7 @@ player:GetAttributeChangedSignal("MoRun"):Connect(function()
 		elseif v == "driver" then
 			task.spawn(car, "miata", true)
 		else
-			task.spawn(if v == "car" then car elseif v == "snow" then snow elseif v == "seats" then seats elseif v == "doors" then doors else people)
+			task.spawn(if v == "car" then car elseif v == "friend" then friend elseif v == "snow" then snow elseif v == "seats" then seats elseif v == "doors" then doors else people)
 		end
 	end
 end)
