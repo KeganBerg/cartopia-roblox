@@ -1,5 +1,6 @@
 --!nocheck
--- Runs every test file: `luau tests/run.luau` from the project root (see README).
+-- Runs every test file: `luau tests/run.luau` from the project root (see README). With `-a 2 4`, only
+-- the second of every four: `node tests/run.mjs` runs all four shares at once, which is sooner done.
 -- A tiny runner so the shared modules can be tested outside Studio, with plain Luau.
 
 local files = {
@@ -33,7 +34,12 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
-for _, f in files do
+local share, shares = ...
+local mine, of = tonumber(share) or 1, tonumber(shares) or 1
+for i, f in files do
+	if i % of ~= mine % of then
+		continue
+	end
 	print(f)
 	require(f)(test)
 end
