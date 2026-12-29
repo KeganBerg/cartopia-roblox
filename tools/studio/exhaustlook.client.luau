@@ -25,6 +25,11 @@ RunService:BindToRenderStep("ExhaustLook", 5000, function()
 		workspace.CurrentCamera.CFrame = view
 		workspace.CurrentCamera.FieldOfView = 50
 		Lighting.ClockTime = if dark then 0 else 14
+		if not dark then
+			-- (The game's own evening light would stay otherwise.)
+			Lighting.Brightness, Lighting.ExposureCompensation = 2.5, 0
+			Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromRGB(110, 110, 110), Color3.fromRGB(150, 150, 150)
+		end
 	end
 end)
 

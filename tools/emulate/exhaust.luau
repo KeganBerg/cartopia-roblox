@@ -98,7 +98,7 @@ if process.args[2] ~= "film" then
 			for i, t in rig.tips do
 				pipes += 1
 				local cf = rig.at.CFrame * t.base.CFrame
-				local want = stand * (tips[i].at * SCALE)
+				local want = stand * (tips[i].at * SCALE - tips[i].out.Unit * ExhaustPops.INSIDE)
 				local off = (cf.Position - want).Magnitude
 				if off > 0.02 then
 					say(string.format("%s %s: fire %.2f studs off its pipe", id, mod, off))
@@ -145,7 +145,7 @@ if process.args[2] ~= "film" then
 	for stance, rise in (Catalog.STANCE or {}).civic or {} do
 		local m = built("civic", nil, stance)
 		local rig = Exhaust.fit(m, "civic", true)
-		local want = ExhaustPops.tips(Catalog.EXHAUSTS.civic.stock, Vector3.new)[1].at * SCALE + Vector3.new(0, rise * SCALE, 0)
+		local want = ExhaustPops.tips(Catalog.EXHAUSTS.civic.stock, Vector3.new)[1].at * SCALE + Vector3.new(0, rise * SCALE, ExhaustPops.INSIDE)
 		local at = m:GetPivot():ToObjectSpace(rig.at.CFrame * rig.tips[1].base.CFrame).Position
 		if (at - want).Magnitude > 0.03 then
 			say(`civic, {stance}: its fire stays behind`)

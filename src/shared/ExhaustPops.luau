@@ -27,8 +27,8 @@ export type Look = {
 
 -- (The hotter the bluer at the pipe: an ordinary car burns orange, the rarest nearly violet.)
 ExhaustPops.LEVELS = {
-	{ long = 1.3, wide = 0.7, pops = { 1, 2 }, extra = 0, sparks = 0, light = 0.7, root = "#ffd08a", mid = "#ff9a3c", tip = "#e2501a", core = "#fff0cc" },
-	{ long = 1.7, wide = 0.85, pops = { 2, 3 }, extra = 0, sparks = 0, light = 0.9, root = "#ffdc9c", mid = "#ff9c38", tip = "#e64e18", core = "#fff3d6" },
+	{ long = 1.6, wide = 0.8, pops = { 1, 2 }, extra = 0, sparks = 0, light = 0.7, root = "#ffd08a", mid = "#ff9a3c", tip = "#e2501a", core = "#fff0cc" },
+	{ long = 1.9, wide = 0.9, pops = { 2, 3 }, extra = 0, sparks = 0, light = 0.9, root = "#ffdc9c", mid = "#ff9c38", tip = "#e64e18", core = "#fff3d6" },
 	{ long = 2.2, wide = 1.05, pops = { 2, 4 }, extra = 1, sparks = 2, light = 1.1, root = "#c9dcff", mid = "#ffa845", tip = "#ec5218", core = "#fff6e2" },
 	{ long = 2.8, wide = 1.25, pops = { 3, 5 }, extra = 1, sparks = 4, light = 1.35, root = "#9fc4ff", mid = "#ffb04a", tip = "#f25a1a", core = "#f4f6ff" },
 	{ long = 3.5, wide = 1.45, pops = { 4, 6 }, extra = 2, sparks = 6, light = 1.6, root = "#7fb0ff", mid = "#ffb860", tip = "#f8601c", core = "#e6efff" },
@@ -58,6 +58,7 @@ end
 -- Cars that run on no fuel though their engine's sound isn't an electric one's: the solar car.
 ExhaustPops.SILENT = { sunskate = true } :: { [string]: boolean }
 
+ExhaustPops.INSIDE = 0.12 -- how far inside the pipe's mouth its fire starts, studs
 ExhaustPops.SIDE_X = 2 -- a pipe this far out, opening ahead of the back wheels, is a side pipe
 ExhaustPops.SIDE_Z = -4.6
 

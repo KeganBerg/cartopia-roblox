@@ -55,6 +55,7 @@ type Tip = {
 	sparks: ParticleEmitter?,
 	r: number, -- the pipe's own radius, studs
 	high: number, -- how far off the ground it is, studs
+	slim: number, -- how much of its width it has room for, beside its neighbour
 	born: number, -- when what's burning was lit (os.clock)
 	life: number,
 	force: number, -- 0: nothing burning
@@ -174,7 +175,7 @@ local function beam(a: Attachment, b: Attachment, colors: ColorSequence, z: numb
 	e.FaceCamera = true
 	e.Segments = 1
 	e.LightEmission, e.LightInfluence = 0.85, 0
-	e.Brightness = 1.15
+	e.Brightness = 0.85
 	e.TextureMode = Enum.TextureMode.Stretch
 	e.TextureLength, e.TextureSpeed = 1, 0
 	e.Color = colors
@@ -225,11 +226,20 @@ function Exhaust.fit(car: Instance, carId: string, own: boolean): (Rig?, any)
 	})
 	local hotColors = ColorSequence.new(Color3.fromHex(look.core), Color3.fromHex(look.mid))
 	local middle = Vector3.zero
-	for _, e in list do
+	for k, e in list do
 		local at, out = e.at, e.out
+		-- (Pipes side by side share the room, or their fire runs into one white blob.)
+		local slim = 1
+		for j, other in list do
+			if j ~= k then
+				slim = math.min(slim, math.max(0.62, (other.at - at).Magnitude * 0.8 / look.wide))
+			end
+		end
 		local up = if math.abs(out.Y) > 0.95 then Vector3.zAxis else Vector3.yAxis
 		local cf = (back :: CFrame) * CFrame.lookAt(at, at + out, up)
 		cf = cf - cf.Position + cf.Position * scale
+		-- (Lit just inside the pipe, so the fire fills its mouth.)
+		cf *= CFrame.new(0, 0, ExhaustPops.INSIDE)
 		local base, far = Instance.new("Attachment"), Instance.new("Attachment")
 		base.Name, far.Name = "Exhaust", "ExhaustEnd"
 		base.CFrame, far.CFrame = cf, cf
@@ -240,7 +250,7 @@ function Exhaust.fit(car: Instance, carId: string, own: boolean): (Rig?, any)
 		picture(outer, "backfire")
 		outer.Parent = base
 		local core = beam(base, far, hotColors, 0.05)
-		core.Brightness = 1.5
+		core.Brightness = 1
 		picture(core, "backfire")
 		core.Parent = base
 		-- What you see from right behind, looking down the pipe.
@@ -248,7 +258,7 @@ function Exhaust.fit(car: Instance, carId: string, own: boolean): (Rig?, any)
 		puff.Name = "Puff"
 		picture(puff, "backflare")
 		puff.LockedToPart = true
-		puff.ZOffset = 0.6 -- (in front of the pipe's own rim, which would show as a dark hole in it)
+		puff.ZOffset = 0.9 -- (in front of the pipe's own rim, which would show as a dark hole in it)
 		puff.Rate = 0
 		puff.Enabled = false
 		puff.EmissionDirection = Enum.NormalId.Front
@@ -256,13 +266,13 @@ function Exhaust.fit(car: Instance, carId: string, own: boolean): (Rig?, any)
 		puff.SpreadAngle = Vector2.zero
 		puff.Rotation = NumberRange.new(0, 360)
 		puff.LightEmission, puff.LightInfluence = 0.8, 0
-		puff.Brightness = 1
+		puff.Brightness = 0.75
 		puff.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex(look.core)),
-			ColorSequenceKeypoint.new(0.3, Color3.fromHex(look.mid)),
+			ColorSequenceKeypoint.new(0, Color3.fromHex(look.root)),
+			ColorSequenceKeypoint.new(0.25, Color3.fromHex(look.mid)),
 			ColorSequenceKeypoint.new(1, Color3.fromHex(look.tip)),
 		})
-		puff.Transparency = seq({ 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 })
+		puff.Transparency = seq({ 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 })
 		puff.Parent = base
 		local sparks: ParticleEmitter? = nil
 		if own and not low and look.sparks > 0 then
@@ -289,7 +299,7 @@ function Exhaust.fit(car: Instance, carId: string, own: boolean): (Rig?, any)
 				s:Destroy()
 			end
 		end
-		table.insert(rig.tips, { base = base, far = far, outer = outer, core = core, puff = puff, sparks = sparks, r = e.r * scale, high = at.Y * scale, born = 0, life = 0, force = 0, wide = 1, long = 1, calm = false })
+		table.insert(rig.tips, { base = base, far = far, outer = outer, core = core, puff = puff, sparks = sparks, r = e.r * scale, high = at.Y * scale, slim = slim, born = 0, life = 0, force = 0, wide = 1, long = 1, calm = false })
 	end
 	if own and not low then
 		-- One light for all its pipes, so it falls evenly on the road and the bumper.
@@ -333,14 +343,14 @@ local function burn()
 		local wide = look.wide * rig.scale / 0.8 * t.wide * (0.3 + 0.7 * a)
 		t.far.CFrame = t.base.CFrame * CFrame.new(0, 0, -long)
 		t.outer.Width0, t.outer.Width1 = wide, wide
-		t.core.Width0, t.core.Width1 = wide * 0.5, wide * 0.42
+		t.core.Width0, t.core.Width1 = wide * 0.45, wide * 0.36
 		-- (It thins away at the end rather than going out in one frame.)
 		local clear = 0.05 + 0.9 * math.max(0, 1 - a / math.max(0.01, t.force) * 1.8)
 		if t.calm then
 			clear = 1 - 0.75 * a
 		end
 		t.outer.Transparency = NumberSequence.new(clear)
-		t.core.Transparency = NumberSequence.new(math.min(1, clear + 0.05))
+		t.core.Transparency = NumberSequence.new(math.min(1, clear + 0.25))
 		lights[rig] = math.max(lights[rig] or 0, if t.calm then 0 else a)
 	end
 	for rig, a in lights do
@@ -362,16 +372,16 @@ local function light(rig: Rig, t: Tip, force: number, calm: boolean)
 	t.calm = calm
 	t.life = if calm then ExhaustPops.CALM_LIFE else ExhaustPops.LIFE * (0.75 + 0.4 * force) * (0.9 + 0.2 * rand())
 	t.force = if calm then ExhaustPops.CALM_FORCE else force
-	t.long, t.wide = 0.8 + 0.3 * rand(), 0.85 + 0.3 * rand()
+	t.long, t.wide = 0.8 + 0.3 * rand(), (0.85 + 0.3 * rand()) * t.slim
 	t.outer.Enabled = true
 	t.core.Enabled = not calm and (rig.own or not Detail.low())
 	burning[t] = rig
 	local size = rig.look.wide * rig.scale / 0.8 * (0.55 + 0.45 * force) * (if calm then 0.8 else 1)
 	-- (Roblox draws it twice as wide as this: never so big that the road cuts it off in a line.)
-	size = math.min(size, t.high * 1.15)
+	size = math.min(size * 0.85 * t.slim, t.high * 1.15)
 	t.puff.Lifetime = NumberRange.new(t.life * 0.85, t.life)
 	t.puff.Size = seq({ 0, size * 0.45 }, { if calm then 0.5 else 0.2, size }, { 1, size * 0.55 })
-	t.puff.Transparency = if calm then seq({ 0, 1 }, { 0.5, 0.45 }, { 1, 1 }) else seq({ 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 })
+	t.puff.Transparency = if calm then seq({ 0, 1 }, { 0.5, 0.45 }, { 1, 1 }) else seq({ 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 })
 	t.puff:Emit(1)
 	if t.sparks and not calm and not Motion.reduced() then
 		local n = math.floor(rig.look.sparks * force / math.min(MOST, #rig.tips) + rand())
