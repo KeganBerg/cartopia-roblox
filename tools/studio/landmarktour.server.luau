@@ -1,6 +1,6 @@
 --!nocheck
 -- The landmarks' Studio check, server side (tools/studio/landmarkbuild.py puts it in a throwaway
--- build). Set on the player from the SERVER:
+-- build). It runs through everything by itself (`all`). Or set on the player from the SERVER:
 --   LkTown  level : their town becomes one of each landmark at that building level (player level 50)
 --   LkJobs  true  : a job started in each, finished at once and collected, saying what each paid
 --   LkHeist true  : one Corner Bank Job, start to finish, through the server's own steps (3 minutes);
@@ -120,7 +120,53 @@ local function heist(player)
 	print("LK HEIST ended:", c.out[uid], "paid", _G.LkTowns:snapshot(uid).save.coins - coins, "coins; the sheet says", Heists.take(Heists.BY_ID.corner, 50).coins, player:GetAttribute("HeistPrize"))
 end
 
+-- All of it by itself, so a dropped link to Studio can't stop it: the town, the jobs, every view held
+-- 7 s (the rocket's whole flight as it comes round), then the bank job. LK SHOT lines give each
+-- view's time, to find it among ownwindow.ps1's pictures.
+local VIEWS = {
+	"grandhotel,75,35,20,14", "grandhotel,95,75,20,42", "aquarium,38,24,20,6", "aquarium,26,16,-40,4", "aquarium,85,60,20,28",
+	"planetarium,60,30,20,14", "planetarium,40,45,20,22", "symphony,65,30,20,12", "symphony,35,16,0,5", "spacecenter,85,30,20,25",
+}
+local function all(player)
+	local t0 = os.clock()
+	repeat
+		task.wait(1)
+		local ok, snap = pcall(function()
+			return _G.LkTowns:snapshot(player.UserId)
+		end)
+	until ok and snap and snap.save
+	print(string.format("LK ALL the save is in after %.0f s", os.clock() - t0))
+	task.wait(3)
+	print("LK ALL town", pcall(town, player, 10))
+	task.wait(8)
+	print("LK ALL jobs", pcall(jobs, player))
+	local Show = require(RS.Shared.LandmarkShow)
+	local function look(v)
+		player:SetAttribute("LkShot", v)
+		print("LK SHOT", v, os.date("!%H:%M:%S"))
+	end
+	local flown, i = false, 1
+	while i <= #VIEWS or not flown do
+		local _, left = Show.clock(workspace:GetServerTimeNow())
+		if not flown and left < 14 then
+			flown = true
+			look("spacecenter,110,30,20,30")
+			task.wait(left + Show.DOWN + 10)
+		elseif i <= #VIEWS and (flown or left > 20) then
+			look(VIEWS[i])
+			i += 1
+			task.wait(7)
+		else
+			task.wait(0.5)
+		end
+	end
+	look("")
+	print("LK ALL heist", pcall(heist, player))
+	print("LK ALL done", os.date("!%H:%M:%S"))
+end
+
 local function watch(player)
+	task.spawn(all, player)
 	local function on(name, f)
 		player:GetAttributeChangedSignal(name):Connect(function()
 			local v = player:GetAttribute(name)

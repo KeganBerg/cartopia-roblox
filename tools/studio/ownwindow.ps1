@@ -4,9 +4,12 @@
 #   powershell -ExecutionPolicy Bypass -File tools\studio\ownwindow.ps1 -Place <file.rbxl> -Minutes 14
 #   powershell -ExecutionPolicy Bypass -File tools\studio\ownwindow.ps1 -Stop <pid>
 #
+# With -Shots <folder> it also saves a picture of that window (only that one, even when another covers
+# it) every 2 seconds until it closes, named by the UTC time.
+#
 # Any Studio window that was open before is left alone: it only touches a process that was not there
 # before and whose command line names the place file.
-param([string]$Place, [int]$Minutes = 14, [int]$Stop = 0, [int]$Timer = 0)
+param([string]$Place, [int]$Minutes = 14, [int]$Stop = 0, [int]$Timer = 0, [string]$Shots, [int]$Film = 0)
 $ErrorActionPreference = "Stop"
 $note = Join-Path $env:TEMP "claude-own-studio.txt" # pid|start time|place, of the window we opened
 
@@ -17,6 +20,25 @@ function Get-Own([int]$id) {
 	# (Windows hands old ids out again: the start time has to match too.)
 	if ($p -and $was[0] -eq "$id" -and $was[1] -eq "$($p.StartTime.Ticks)") { return $p }
 	return $null
+}
+if ($Film) {
+	Add-Type -AssemblyName System.Drawing
+	Add-Type -Namespace Own -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+	[void][Own.Win]::SetProcessDPIAware()
+	while ($p = Get-Own $Film) {
+		$r = New-Object int[] 4
+		if ($p.MainWindowHandle -ne 0 -and [Own.Win]::GetWindowRect($p.MainWindowHandle, $r) -and $r[2] -gt $r[0] + 200) {
+			$b = New-Object Drawing.Bitmap ($r[2] - $r[0]), ($r[3] - $r[1])
+			$g = [Drawing.Graphics]::FromImage($b)
+			$dc = $g.GetHdc()
+			[void][Own.Win]::PrintWindow($p.MainWindowHandle, $dc, 2) # 2: what the graphics card draws too
+			$g.ReleaseHdc($dc)
+			$b.Save((Join-Path $Shots ((Get-Date).ToUniversalTime().ToString("HHmmss") + ".jpg")), [Drawing.Imaging.ImageFormat]::Jpeg)
+			$g.Dispose(); $b.Dispose()
+		}
+		Start-Sleep -Seconds 2
+	}
+	exit
 }
 if ($Timer) {
 	Start-Sleep -Seconds ($Minutes * 60)
@@ -41,10 +63,15 @@ foreach ($k in 1..40) {
 if (-not $own) { "no new Studio window with that place was found: close it by hand"; exit 1 }
 "$($own.Id)|$($own.StartTime.Ticks)|$Place" | Set-Content $note
 Start-Process powershell -WindowStyle Hidden -ArgumentList "-ExecutionPolicy Bypass -File `"$PSCommandPath`" -Timer $($own.Id) -Minutes $Minutes"
+if ($Shots) {
+	$Shots = (New-Item -ItemType Directory -Force $Shots).FullName
+	Start-Process powershell -WindowStyle Hidden -ArgumentList "-ExecutionPolicy Bypass -File `"$PSCommandPath`" -Film $($own.Id) -Shots `"$Shots`""
+}
 "our Studio is $($own.Id), it closes by itself in $Minutes minutes"
-# Loading takes 13 to 17 GB and most of it is not used again: hand it back as it comes in.
+# Loading takes 13 to 17 GB and most of it is not used again: hand it back as it comes in (only while
+# it loads: later the game being played needs it, and Studio's link to Claude dropped once).
 Add-Type -Namespace Own -Name Mem -MemberDefinition '[DllImport("psapi.dll")] public static extern bool EmptyWorkingSet(IntPtr h);'
-foreach ($k in 1..8) {
+foreach ($k in 1..4) {
 	Start-Sleep -Seconds 8
 	$own.Refresh()
 	if ($own.HasExited) { "our Studio closed"; exit 1 }

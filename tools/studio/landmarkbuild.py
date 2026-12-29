@@ -26,6 +26,8 @@ def swap(file, old, new):
 # (The towns and the heists' crews, for the tour.)
 swap("src/server/init.server.luau", "local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))", "local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))\n;(_G :: any).LkTowns = towns")
 swap("src/server/Heists.luau", "\tServer.attach(self, remotes, world, chase, extra)\n", "\t;(_G :: any).LkHeists = self\n\tServer.attach(self, remotes, world, chase, extra)\n")
+# (A launch every two minutes instead of ten, so the check sees one.)
+swap("src/shared/LandmarkShow.luau", "Show.EVERY = 600", "Show.EVERY = 120")
 # (Daily Rewards, the Daily Spin and the flashing lights notice would come up over the town.)
 for name, old in {
     "LoginRewards": "local function tryNow(ctx: any)\n",
