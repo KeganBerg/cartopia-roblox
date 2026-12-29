@@ -1,10 +1,13 @@
 --!nocheck
 -- The cars' Studio look (see carlookbuild.py). Set CarRun on the player:
 --   "look"    every car in the game, twelve to a page, filmed from the front and then the back
---             (4 s each; CarAt says which page is up), standing on a slab in the sky
---   "street"  a busy Velora street: frames a second, memory, triangles and draws (30 s, three times)
+--             (CarAt says which page is up), standing on a slab in the sky
+--   "page 3 front"  that page alone, held until CarRun is set to something else
+--   "street"  a busy Velora street with sixteen players' cars parked down it: frames a second,
+--             memory, triangles and draws (20 s, three times)
 --   "stop"    ends it
--- CarWait = true on the player holds the page that's up. Everything it prints starts with CAR.
+-- Phone detail is set in the place itself. Everything it prints starts with CAR and says whether the
+-- window was in front: one behind others is held to about 15 frames a second.
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -16,7 +19,25 @@ local Shared = RS:WaitForChild("Shared")
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder"))
 local Catalog = require(Shared.Models:WaitForChild("Catalog"))
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
-local put = RS:WaitForChild("MoPut")
+local put = RS:WaitForChild("MoPut", 60)
+local UIS = game:GetService("UserInputService")
+local front = "unknown"
+UIS.WindowFocused:Connect(function()
+	front = "yes"
+end)
+UIS.WindowFocusReleased:Connect(function()
+	front = "no"
+end)
+do
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.DisplayOrder, gui.ResetOnSpawn, gui.IgnoreGuiInset = "CarLookLabel", 9999, false, true
+	local l = Instance.new("TextLabel")
+	l.AnchorPoint, l.Position, l.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8), UDim2.fromOffset(240, 28)
+	l.BackgroundColor3, l.TextColor3 = Color3.fromHex("#111827"), Color3.new(1, 1, 1)
+	l.Text, l.TextSize, l.FontFace = "TEST BUILD: cars", 20, Font.fromEnum(Enum.Font.BuilderSansBold)
+	l.Parent = gui
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
 
 local view = nil
 RunService:BindToRenderStep("CarLookCam", 5000, function()
@@ -40,12 +61,12 @@ local function names()
 	return all
 end
 local running = 0
-local function look(me)
+local function look(me, only, face)
 	local all = names()
 	local pages = math.ceil(#all / PER)
 	print(`CAR look: {#all} cars, {pages} pages`)
 	local at = CFrame.new(0, 1500, 0)
-	for page = 1, pages do
+	for page = only or 1, only or pages do
 		if running ~= me then
 			break
 		end
@@ -83,20 +104,23 @@ local function look(me)
 				m.Parent = folder
 			end)
 		end
-		for _, side in { "front", "back" } do
+		for _, side in if face then { face } else { "front", "back" } do
 			player:SetAttribute("CarAt", `page {page} of {pages} {side}`)
 			print(`CAR {player:GetAttribute("CarAt")}: {table.concat(list, ", ")}`)
 			local z = if side == "front" then 1 else -1
 			view = CFrame.lookAt((at * CFrame.new(-22, 44, 74 * z)).Position, at.Position)
 			task.wait(if side == "front" then 6 else 4)
-			while player:GetAttribute("CarWait") and running == me do
+			local t0 = os.clock()
+			while only and running == me and os.clock() - t0 < 120 do
 				task.wait(0.2)
 			end
 		end
 		folder:Destroy()
 	end
-	view = nil
-	player:SetAttribute("CarAt", "done")
+	if running == me then
+		view = nil
+		player:SetAttribute("CarAt", "done")
+	end
 	print("CAREND look")
 end
 
@@ -110,17 +134,42 @@ local function street(me)
 	local d = CityStreets.MERIDIAN
 	local x, z = CityStreets.toWorld(d, d.xs[6] + 20, (d.zs[5] + d.zs[6]) / 2)
 	local x2, z2 = CityStreets.toWorld(d, d.xs[6], d.zs[1])
-	put:InvokeServer(CFrame.new(x, d.y + 5, z), false)
+	task.spawn(function()
+		put:InvokeServer(CFrame.new(x, d.y + 5, z), false)
+	end)
 	print("CAR street, settings:", workspace:GetAttribute("DetailTest"))
-	task.wait(25)
-	view = CFrame.lookAt(Vector3.new(x, d.y + 14, z), Vector3.new(x2, d.y, z2))
+	task.wait(20)
+	local folder = Instance.new("Folder")
+	folder.Name = "CarLookStreet"
+	folder.Parent = workspace
+	local from, to = Vector3.new(x, d.y, z), Vector3.new(x2, d.y, z2)
+	local along = CFrame.lookAt(from, to)
+	local shown = 0
+	for i, name in { "zenith", "lambo", "stretch", "gtr", "charger", "civic", "hyper", "wraith", "kitsune", "vette", "salon", "camper", "magnate", "stallion", "cruiser", "trail" } do
+		pcall(Builder.loadCar, name, 5)
+		local m = Builder.complete(name) and Builder.build(name, Color3.fromHex(PAINTS[(i - 1) % #PAINTS + 1]))
+		if m then
+			for _, p in m:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Anchored, p.CanCollide = true, false
+				end
+			end
+			m:ScaleTo(0.8)
+			m:PivotTo(along * CFrame.new(if i % 2 == 0 then 13 else -13, 0, -20 - (i // 2) * 20))
+			m.Parent = folder
+			shown += 1
+		end
+	end
+	print("CAR street cars parked:", shown)
+	view = CFrame.lookAt(from + Vector3.new(0, 14, 0), to)
+	task.wait(5)
 	for round = 1, 3 do
 		if running ~= me then
 			break
 		end
 		player:SetAttribute("CarAt", "street " .. round)
 		local n, t0, last, worst, gpu, cpu, tris, draws = 0, os.clock(), os.clock(), 0, 0, 0, 0, 0
-		while os.clock() - t0 < 30 do
+		while os.clock() - t0 < 20 do
 			RunService.RenderStepped:Wait()
 			local t = os.clock()
 			n, worst, last = n + 1, math.max(worst, t - last), t
@@ -129,9 +178,10 @@ local function street(me)
 			tris += stat("SceneTriangleCount")
 			draws += stat("SceneDrawcallCount")
 		end
-		print(string.format("CAR street %d: %.1f fps, worst %.0f ms, graphics %.2f ms, cpu %.2f ms, %d triangles, %d draws, memory %.0f MB (meshes %.0f, instances %.0f, textures %.0f)", round, n / (os.clock() - t0), worst * 1000, gpu / n, cpu / n, tris / n, draws / n,
+		print(string.format("CAR street %d, window in front: %s: %.1f fps, worst %.0f ms, graphics %.2f ms, cpu %.2f ms, %d triangles, %d draws, memory %.0f MB (meshes %.0f, instances %.0f, textures %.0f)", round, front, n / (os.clock() - t0), worst * 1000, gpu / n, cpu / n, tris / n, draws / n,
 			Stats:GetTotalMemoryUsageMb(), Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsMeshParts), Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.Instances), Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsTexture)))
 	end
+	folder:Destroy()
 	player:SetAttribute("CarAt", "done")
 	view = nil
 	print("CAREND street")
@@ -140,10 +190,13 @@ end
 player:GetAttributeChangedSignal("CarRun"):Connect(function()
 	running += 1
 	local me, what = running, player:GetAttribute("CarRun")
-	view = nil
-	local f = if what == "look" then look elseif what == "street" then street else nil
+	local page, side = string.match(tostring(what), "^page (%d+) (%a+)$")
+	local f = if what == "look" or page then look elseif what == "street" then street else nil
+	if not page then
+		view = nil
+	end
 	if f then
-		local ok, err = pcall(f, me)
+		local ok, err = pcall(f, me, tonumber(page), side)
 		if not ok then
 			warn("CAR failed", err)
 		end
