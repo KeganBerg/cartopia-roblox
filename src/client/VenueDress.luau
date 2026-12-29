@@ -26,7 +26,12 @@ local Facades = require(script.Parent:WaitForChild("Facades")) :: any
 local ClockShift = require(script.Parent:WaitForChild("ClockShift")) :: any
 local Players = game:GetService("Players")
 
+local SignText = require(ReplicatedStorage.Shared:WaitForChild("SignText")) :: any
+
 local VenueDress = {}
+
+local SHED_SIGNS: { [string]: boolean } = { ["PIER 7"] = true, ["COLD STORE"] = true, ["DOCK 3"] = true, ["FREIGHT"] = true, ["PIER 9"] = true }
+local FLAG = Vector3.new(0.08, 1.3, 2.1) -- a fan's flag (client/Raceway FLAG_CLOTH)
 
 -- What moves on the strip built last (VenueDress.step runs it each frame of a race): the fans, who
 -- jump and cheer as the cars come past, and each venue's movers (boats across the bay, a tractor
@@ -724,6 +729,56 @@ end
 
 local DRESS: { [string]: (Instance, CFrame, number, boolean, Model?) -> () } = { docks = docks, beach = beach, farm = farm, desert = desert }
 
+-- The web's own signs on the strip, made to read from a racing car: the sheds' names bigger, and the
+-- finish banner a deeper red, which the haze doesn't wash to the colour of its letters.
+local function signs(into: Instance)
+	for _, l in into:GetDescendants() do
+		if not l:IsA("TextLabel") then
+			continue
+		end
+		local board = l:FindFirstAncestorWhichIsA("BasePart")
+		if l.Text == "FINISH" then
+			l.BackgroundColor3 = Color3.fromHex("#8f0f16")
+		elseif board and SHED_SIGNS[l.Text] then
+			board.Size = Vector3.new(board.Size.X * 1.3, 8, board.Size.Z)
+		end
+	end
+end
+
+-- "GO!" on both faces of the little flag a waving fan holds.
+local function lettered(fan: Instance)
+	for _, d in fan:GetDescendants() do
+		if d:IsA("BasePart") and d.Size:FuzzyEq(FLAG, 0.01) then
+			local c = d.Color
+			-- (Held up over their head, it's upside down: turned over, its words stand upright.)
+			d.CFrame *= CFrame.Angles(math.pi, 0, 0)
+			local dark = c.R * 0.3 + c.G * 0.59 + c.B * 0.11 > 0.6
+			for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+				local g = Instance.new("SurfaceGui")
+				g.Face = face
+				g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+				g.PixelsPerStud = 40
+				g.LightInfluence = 0.5
+				g.MaxDistance = 250
+				local l = Instance.new("TextLabel")
+				l.Size = UDim2.fromScale(1, 1)
+				l.BackgroundTransparency = 1
+				l.Text = "GO!"
+				l.TextScaled = true
+				l.TextColor3 = Color3.fromHex(if dark then "#1a2b4a" else "#ffffff")
+				l.Font = Enum.Font.LuckiestGuy
+				local pad = Instance.new("UIPadding")
+				pad.PaddingTop, pad.PaddingBottom = UDim.new(0.14, 0), UDim.new(0.14, 0)
+				pad.PaddingLeft, pad.PaddingRight = UDim.new(0.08, 0), UDim.new(0.08, 0)
+				pad.Parent = l
+				SignText.mark(l, "LuckiestGuy")
+				l.Parent = g
+				g.Parent = d
+			end
+		end
+	end
+end
+
 -- Scales everything in `m` by k about `pivot` (each part's size and its place from the pivot).
 local function grow(m: Instance, pivot: CFrame, k: number)
 	for _, d in m:GetDescendants() do
@@ -750,6 +805,7 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 	if not okR or type(Raceway) ~= "table" or not Raceway.folk then
 		return
 	end
+	pcall(signs, into)
 	local folk = Raceway.folk
 	local phone = Detail.phone() or Detail.low()
 	local crowd = Instance.new("Model")
@@ -775,6 +831,7 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 			warn(`[Cartopia] Venue crowd not built: {err}`)
 			break
 		end
+		lettered(fan)
 		-- The venues are drawn 1.4 times the town's size (as the race cars are): so are their fans.
 		grow(fan, cf, Spots.FAN_SCALE)
 		fan.Parent = crowd

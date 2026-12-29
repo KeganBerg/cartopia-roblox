@@ -23,6 +23,7 @@ local Panels = require(ReplicatedStorage.Shared.Models.Panels)
 local Trim = require(ReplicatedStorage.Shared.Models.Trim)
 local Skins = require(ReplicatedStorage.Shared.Models.Skins)
 local Remote = require(script.Parent.Remote)
+local Preload = require(script.Parent.Preload)
 local Juice = require(script.Parent.Juice)
 local clockRules = require(Game:WaitForChild("clock")) :: any
 local ClockShift = require(script.Parent.ClockShift) :: any
@@ -274,6 +275,11 @@ local function buildStrip(venueId: string, dist: string?, len: number): (Model, 
 	return m, far
 end
 
+-- Starts fetching the venue's shapes; the answer waits for them, up to `secs` since it began.
+local function fetched(world: Instance, far: Model?): (number) -> ()
+	return Preload.start({ world:FindFirstChild("Scene"), far })
+end
+
 -- The boost's glowing ribbon on the road behind a car (RaceScene's BoostTrail, BOOST_TRAIL): pale
 -- gold at the car, burning to orange and fading out over 0.4 s, 0.55 units across.
 local TRAIL_WIDTH = 0.55 * S
@@ -424,7 +430,12 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	end
 	-- (Both cars' spoilers and custom panels, so neither comes out as grey boxes. A live race waits
 	-- less, as the other player's countdown has already begun.)
+	-- Meanwhile the venue's shapes download, so nobody races over a street with its ground missing.
+	local here = if drag then nil else fetched(world, far)
 	Remote.meshesForRacers({ car, rival }, if live then 1.5 else 4)
+	if here then
+		here(if live then 1.5 else 4)
+	end
 	local meModel, meFlame, meTrail, meSmoke, meBack = placeCar(car.model, Paint.jobOf(car), car.hat, car.mods, car.panels, car.trim, car.skin, car.modSkin, meX, carsFolder)
 	local themModel, themFlame, themTrail, themSmoke, themBack = placeCar(rival.model, { color = rival.color }, nil, rival.mods, rival.panels, rival.trim, rival.skin, rival.modSkin, themX, carsFolder)
 	-- Both cars' wheels roll down the strip (and blur at speed, client/MotionBlur).

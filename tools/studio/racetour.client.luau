@@ -195,7 +195,7 @@ task.spawn(function()
 		for name, list in Race.MODELS do
 			if name:sub(1, 10) == "race:kart-" or name:sub(1, 11) == "race:scene-" then
 				for _, p in list do
-					if p[1] == "m" and not Builder.hasMesh(p[13]) and not RS.MeshLibrary:FindFirstChild(p[13]) then
+					if p[1] == "m" and not Builder.hasMesh(p[13]) and not (RS:FindFirstChild("MeshLibrary") and RS.MeshLibrary:FindFirstChild(p[13])) then
 						left += 1
 					end
 				end

@@ -135,7 +135,8 @@ end
 -- SHOP_MID (the sign, awning and windows), and only within NEAR is it whole; the kerbs' stripes
 -- are drawn within STRIPES_NEAR. KartWorld.detail(at) sets which are which.
 local NEAR, MID = 16, 26
-local SHOP_KEEP, SHOP_MID, TREE_KEEP = 3, 12, 2
+-- (A tree far off keeps its trunk and its layers, or its crown floats over a stump.)
+local SHOP_KEEP, SHOP_MID, TREE_KEEP, PINE_KEEP = 3, 12, 3, 11
 type Far = { at: Vector3, r2: number, extra: { { any } }, shown: boolean }
 local fars: { Far } = {}
 local function farParts(list: { BasePart }, at: Vector3, near: number)
@@ -499,6 +500,23 @@ local LINE_COLS = { hex("#39e07a"), hex("#ffc23d"), hex("#ff4d4d") }
 local function racingLine(into: Instance, t: any)
 	local rl = K.racingLine(t)
 	local off, heat = rl.off, rl.heat
+	-- No dash over the chequered line or a jump, which have paint of their own.
+	local function painted(x: number, z: number, reach: number): boolean
+		local function over(ox: number, oz: number, h: number, long: number): boolean
+			local dx, dz = x - ox, z - oz
+			local ahead, across = dx * math.sin(h) + dz * math.cos(h), dx * math.cos(h) - dz * math.sin(h)
+			return math.abs(ahead) < long + reach + 0.05 and math.abs(across) < t.wall
+		end
+		if over(t.x[0], t.z[0], math.atan2(t.tx[0], t.tz[0]), 0.5) then
+			return true
+		end
+		for _, p in t.ramps do
+			if over(p.x, p.z, p.h, p.l / 2) then
+				return true
+			end
+		end
+		return false
+	end
 	-- Each dash is the run of pieces between two gaps, drawn as one part.
 	local s = 0
 	local dash: { number }? = nil
@@ -509,6 +527,9 @@ local function racingLine(into: Instance, t: any)
 		local x0, z0 = t.x[i] + t.nx[i] * off[i], t.z[i] + t.nz[i] * off[i]
 		local x1, z1 = t.x[j] + t.nx[j] * off[j], t.z[j] + t.nz[j] * off[j]
 		local len = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
+		if painted((x0 + x1) / 2, (z0 + z1) / 2, len / 2) then
+			return
+		end
 		part({ Name = "RacingLine", Size = Vector3.new(0.3 * S, 0.05, (len + 0.02) * S), CFrame = CFrame.new(W((x0 + x1) / 2, Y_PAINT, (z0 + z1) / 2) + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, math.atan2(x1 - x0, z1 - z0), 0), Color = c, Transparency = 0.45 }, into)
 	end
 	for i = 0, t.n - 1 do
@@ -611,7 +632,7 @@ local function townScenery(into: Instance, t: any, sp: any, pool: { string })
 			tree:ScaleTo(scale)
 			tree:PivotTo(CFrame.new(W(x, 0, z)) * CFrame.Angles(0, trees, 0))
 			tree.Parent = into
-			far(tree, TREE_KEEP)
+			far(tree, if def == "pine" then PINE_KEEP else TREE_KEEP)
 		end
 		trees += 1
 	end

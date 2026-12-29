@@ -23,6 +23,7 @@ local store = require(Game.store) :: any
 local nearMiss = require(Game.nearMiss) :: any
 local cones = require(Game.cones) :: any
 local Remote = require(script.Parent.Remote)
+local Preload = require(script.Parent.Preload)
 local Juice = require(script.Parent.Juice)
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
@@ -192,7 +193,10 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 	DayNight.setRaceFog(fog)
 	local views = {}
 	-- (Every racer's spoilers and custom panels, so none comes out as grey boxes.)
+	-- Meanwhile the circuit's shapes download, so nobody races over ground that isn't there yet.
+	local here = Preload.start({ world })
 	Remote.meshesForRacers(field)
+	here(if live then 1.5 else 4)
 	for i, f in field do
 		views[i] = KartWorld.kart(f, folder)
 	end
