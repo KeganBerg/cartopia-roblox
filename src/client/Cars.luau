@@ -971,13 +971,16 @@ function Cars.open(ctx: any, tab: any): Instance
 		-- The details: name, traits, the racing and show-off toggles, then the tabs.
 		local detail = glass(content, "Detail", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 16), Size = UDim2.new(0, 400, 1, -28) })
 		local pad = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 3, Parent = detail })
+		-- (A long name is written a little smaller: the two buttons beside it leave 260 px.)
 		-- A car you built shows its number after its name, smaller (Sparkplug Customs' "No. 0042").
 		local build = if car.d.custom and type(car.c.build) == "table" then car.c.build else nil
 		if build and type(build.serial) == "number" then
 			local safe = string.gsub(car.d.name, "[&<>\"']", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;" })
-			Ui.text({ Text = `{safe} <font size="18">{string.format("No. %04d", math.floor(build.serial))}</font>`, RichText = true, TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -116, 0, 32), ZIndex = 3, Parent = pad })
+			local no = string.format("No. %04d", math.floor(build.serial))
+			local size = Ui.fitSize(car.d.name, 28, 256 - Ui.textWidth(" " .. no, 18), 16)
+			Ui.text({ Text = `{safe} <font size="{math.min(size, 18)}">{no}</font>`, RichText = true, TextSize = size, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -116, 0, 32), ZIndex = 3, Parent = pad })
 		else
-			Ui.text({ Text = car.d.name, TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -116, 0, 32), ZIndex = 3, Parent = pad })
+			Ui.text({ Text = car.d.name, TextSize = Ui.fitSize(car.d.name, 28, 256, 16), TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -116, 0, 32), ZIndex = 3, Parent = pad })
 		end
 		traits(pad, car.d, 40, false)
 		local racing = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
