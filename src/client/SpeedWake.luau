@@ -98,7 +98,8 @@ end
 local function dust(parent: Part, colours: { string }): ParticleEmitter
 	local e = base(parent)
 	e.Name = "RoadDust"
-	local pic = AuraTextures.smokehaze
+	-- (stormpuff is soft all round; smokehaze's lit rim shows as pale ovals on the road.)
+	local pic = AuraTextures.stormpuff
 	if pic and pic.id ~= 0 then
 		Pictures.set(e, "Texture", pic.id)
 	else
