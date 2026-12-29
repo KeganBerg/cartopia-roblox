@@ -15,11 +15,11 @@ export function wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth }) {
       // (How deep it lies: noise with slow lobes and bays, sinking to nothing well inside the picture. Water
       // gathers where it's lowest, so a small pool or two can lie apart from the big one.)
       const low = 1.75 * (lay(x * 1.9 + 9, y * 1.9 + 9, 4) - 0.5) + 0.62 - d * d * 0.95
-      const water = smooth(0.2, 0.3, low) * (0.62 + 0.38 * smooth(0.25, 0.7, 1.75 * (lay(x * 1.9 + 9, y * 1.9 + 9, 2) - 0.5) + 0.62 - d * d * 0.95)), damp = smooth(-0.12, 0.26, low)
+      const water = smooth(0.14, 0.4, low) * (0.62 + 0.38 * smooth(0.25, 0.7, 1.75 * (lay(x * 1.9 + 9, y * 1.9 + 9, 2) - 0.5) + 0.62 - d * d * 0.95)), damp = smooth(-0.12, 0.26, low)
       const away = 1 - smooth(0.82, 0.98, Math.max(Math.abs(x), Math.abs(y)))
-      const sky = 0.74 + 0.42 * (tone(x * 0.8 + 4, y * 1.9 + 4, 1) - 0.5) 
-      const alpha = Math.max(water * 0.8, damp * 0.34) * away
-      const c = 0.13 + (sky - 0.13) * water
+      const sky = 0.4 + 0.3 * (tone(x * 0.8 + 4, y * 1.9 + 4, 1) - 0.5) 
+      const alpha = Math.max(water * 0.72, damp * 0.4) * away
+      const c = 0.1 + (sky - 0.1) * water
       return [c, c, c, alpha]
     })
   }

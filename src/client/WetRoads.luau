@@ -266,6 +266,11 @@ local function puddles(at: Vector3, road: WetLook.Road, now: number)
 		end)
 		local most = if low then POOL_LOW else POOL
 		table.clear(lying)
+		-- (Fewer are drawn once the graphics go down.)
+		for i = #ponds, most + 1, -1 do
+			ponds[i].part:Destroy()
+			ponds[i] = nil
+		end
 		local keep: { Pond? } = {}
 		local fresh: { Square } = {}
 		for n = 1, math.min(#near, most) do
@@ -320,20 +325,21 @@ local function puddles(at: Vector3, road: WetLook.Road, now: number)
 end
 
 -- The air a car drags along carries its spray with it: this much of its speed, so it trails out behind as one
--- plume, not a puff here and there where the tires were.
+-- plume, not a puff here and there where the tires were. (The mist is fixed to its wheel and blown back from
+-- it, so it starts at the tire however fast the car goes; the drops fly free.)
 local CARRY = 0.62
 local OUT, RISE = 4, 5 -- studs a second out to the wheel's own side, and up
 local BY, UP = 17, 13 -- the same out of a puddle
 
 -- ---- Spray ---------------------------------------------------------------------------------------
 
-type Wheel = { part: Part, mist: ParticleEmitter, drops: ParticleEmitter, sheet: ParticleEmitter?, on: boolean, y: number, inPuddle: boolean }
+type Wheel = { part: Part, jet: Attachment, mist: ParticleEmitter, drops: ParticleEmitter, sheet: ParticleEmitter?, on: boolean, y: number, inPuddle: boolean }
 type Car = { wheels: { Wheel }, at: number, low: boolean, slush: number, mist: number, drops: number, seen: number, pace: number }
 local cars: { [string]: Car } = {}
 
 local MIST = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.1, 0.5),
+	NumberSequenceKeypoint.new(0, 0.85),
+	NumberSequenceKeypoint.new(0.08, 0.5),
 	NumberSequenceKeypoint.new(0.45, 0.74),
 	NumberSequenceKeypoint.new(1, 1),
 })
@@ -346,13 +352,14 @@ local function misty(e: ParticleEmitter, low: boolean)
 		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	end
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.7, 0.2),
-		NumberSequenceKeypoint.new(0.35, 2.1, 0.5),
-		NumberSequenceKeypoint.new(1, 3.4, 0.7),
+		NumberSequenceKeypoint.new(0, 1.6, 0.4),
+		NumberSequenceKeypoint.new(0.35, 4.2, 0.9),
+		NumberSequenceKeypoint.new(1, 6.6, 1.2),
 	})
 	e.Transparency = MIST
 	e.Lifetime = if low then NumberRange.new(0.35, 0.55) else NumberRange.new(0.5, 0.85)
 	e.SpreadAngle = Vector2.new(6, 4)
+	e.LockedToPart = true
 	e.Drag = 1
 	e.Acceleration = Vector3.new(0, -3, 0)
 	e.Rotation = NumberRange.new(0, 360)
@@ -366,8 +373,8 @@ local function droppy(e: ParticleEmitter)
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
 	e.Squash = NumberSequence.new(1.1) -- (drawn long, the way it flies)
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.11, 0.05),
-		NumberSequenceKeypoint.new(1, 0.08, 0.03),
+		NumberSequenceKeypoint.new(0, 0.22, 0.1),
+		NumberSequenceKeypoint.new(1, 0.16, 0.06),
 	})
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.25),
@@ -387,9 +394,9 @@ local function sheety(e: ParticleEmitter)
 		Pictures.set(e, "Texture", AuraTextures.watersheet.id)
 	end
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.7),
-		NumberSequenceKeypoint.new(0.4, 2.2, 0.4),
-		NumberSequenceKeypoint.new(1, 2.9, 0.5),
+		NumberSequenceKeypoint.new(0, 1.4),
+		NumberSequenceKeypoint.new(0.4, 4.4, 0.8),
+		NumberSequenceKeypoint.new(1, 5.8, 1),
 	})
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.55),
@@ -402,7 +409,7 @@ local function sheety(e: ParticleEmitter)
 	e.ZOffset = 1.5
 end
 
-local function emitter(parent: Part): ParticleEmitter
+local function emitter(parent: Instance): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Rate = 0
 	e.Shape = Enum.ParticleEmitterShape.Box
@@ -415,17 +422,20 @@ end
 
 local function wheel(low: boolean): Wheel
 	local part = unseen("Spray", Vector3.new(0.9, 0.3, 0.9))
-	local mist, drops = emitter(part), emitter(part)
+	local jet = Instance.new("Attachment") -- the way water flies off the tire
+	jet.Name = "Jet"
+	jet.Parent = part
+	local mist, drops = emitter(part), emitter(jet)
 	misty(mist, low)
 	droppy(drops)
 	local sheet: ParticleEmitter? = nil
 	if has("watersheet") then
-		local e = emitter(part)
+		local e = emitter(jet)
 		sheety(e)
 		sheet = e
 	end
 	part.Parent = getFolder()
-	return { part = part, mist = mist, drops = drops, sheet = sheet, on = false, y = 0, inPuddle = false }
+	return { part = part, jet = jet, mist = mist, drops = drops, sheet = sheet, on = false, y = 0, inPuddle = false }
 end
 
 local function colours(c: Car, slush: number)
@@ -436,8 +446,8 @@ local function colours(c: Car, slush: number)
 		w.drops.Color = colour
 		-- (Lumps of slush, not beads of water.)
 		w.drops.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.11 + 0.08 * slush, 0.05 + 0.05 * slush),
-			NumberSequenceKeypoint.new(1, 0.08 + 0.06 * slush, 0.03),
+			NumberSequenceKeypoint.new(0, 0.22 + 0.16 * slush, 0.1 + 0.1 * slush),
+			NumberSequenceKeypoint.new(1, 0.16 + 0.12 * slush, 0.06),
 		})
 		if w.sheet then
 			w.sheet.Color = colour
@@ -547,6 +557,7 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 	local backs = math.min(2, #at - (if #at > 2 then #at - 2 else 0))
 	local amount = k * road.wet
 	local pace = math.max(speed, 0) * CARRY + 6
+	local back = math.max(speed - pace, 6)
 	local newPace = math.abs(pace - car.pace) > 4
 	if newPace then
 		car.pace = pace
@@ -583,10 +594,11 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 		local fling = if through then BY else OUT
 		local v = cf.LookVector * pace * (if through then 0.75 else 1) + cf.RightVector * side * fling * (0.5 + 0.5 * k) + Vector3.new(0, (if through then UP else RISE * (1 - 0.35 * road.slush)) * (0.5 + 0.5 * k), 0)
 		local from = Vector3.new(spot.X, w.y + 0.35, spot.Z) + cf.RightVector * side * 0.35 - cf.LookVector * 0.5
-		w.part.CFrame = CFrame.lookAt(from, from + v)
+		local trail = cf.LookVector * -back + cf.RightVector * side * OUT + Vector3.new(0, RISE * (1 - 0.35 * road.slush), 0)
+		w.part.CFrame = CFrame.lookAt(from, from + trail)
+		w.jet.CFrame = w.part.CFrame:ToObjectSpace(CFrame.lookAt(from, from + v))
 		if newPace then
-			local range = NumberRange.new(pace * 0.88, pace * 1.12)
-			w.mist.Speed, w.drops.Speed = range, NumberRange.new(pace * 0.8, pace * 1.2)
+			w.mist.Speed, w.drops.Speed = NumberRange.new(back * 0.8, back * 1.2), NumberRange.new(pace * 0.8, pace * 1.2)
 			if w.sheet then
 				w.sheet.Speed = NumberRange.new(pace * 0.8, pace * 0.95)
 			end

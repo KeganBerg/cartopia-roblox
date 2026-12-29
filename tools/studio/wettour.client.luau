@@ -105,16 +105,45 @@ end
 local function shot(name)
 	print("WETSHOT " .. name)
 end
-local function show(name, model, viewName, speed, cf)
+-- Everything stands still just as it was, the spray in the air too, long enough for a picture. (Taking one
+-- holds Studio up, so what's moving is never where it should be.)
+local speedOf, held = CarDrive.speed, nil
+CarDrive.speed = function()
+	return held or speedOf()
+end
+local function still(name)
+	local r, f = root(), workspace:FindFirstChild("WetRoads")
+	held = speedOf()
+	local scales = {}
+	for _, e in if f then f:GetDescendants() else {} do
+		if e:IsA("ParticleEmitter") then
+			scales[e] = true
+			e.TimeScale = 0
+		end
+	end
+	local v = r.AssemblyLinearVelocity
+	r.Anchored = true
+	task.wait(0.2)
+	shot(name)
+	task.wait(1.8)
+	r.Anchored = false
+	r.AssemblyLinearVelocity = v
+	for e in scales do
+		if e.Parent then
+			e.TimeScale = 1
+		end
+	end
+	held = nil
+end
+local function show(name, model, viewName, speed, cf, secs)
 	print("WET car", place(model, cf))
 	at(name .. ", " .. viewName)
 	task.wait(3)
 	view = VIEWS[viewName] or nil
-	drive(speed, 2.5)
-	shot(name:gsub(" ", "-") .. "-" .. viewName)
-	drive(speed, 2)
+	drive(speed, secs or 2.5)
 	local n, ponds, beams = count()
 	print(string.format("WET %s %s: %.0f studs a second, %d emitters going, %d puddles, %d strips of rain", name, viewName, CarDrive.speed(), n, ponds, beams))
+	still((name:gsub(" ", "-")) .. "-" .. viewName)
 	view = nil
 end
 -- Slowly over the nearest puddle ahead, watched from the side: stops the clock's worth of pictures at it.
@@ -137,7 +166,7 @@ local function puddle(name, model)
 		return
 	end
 	view = function()
-		return CFrame.lookAt(best + Vector3.new(-14, 4, 10), best)
+		return CFrame.lookAt(best + Vector3.new(-14, 5, 10), best)
 	end
 	task.wait(1)
 	shot(name .. "-puddle-still")
@@ -145,13 +174,14 @@ local function puddle(name, model)
 	local top = pad.Position + Vector3.new(0, pad.Size.Y / 2 + 4, 0)
 	put:InvokeServer(CFrame.new(best.X + 2.4, top.Y, best.Z + 130), true, model)
 	task.wait(1.5)
-	local shotAt = false
-	drive(75, 3.2, function()
-		if not shotAt and root().Position.Z < best.Z + 6 then
-			shotAt = true
-			shot(name .. "-puddle-splash")
-		end
-	end)
+	-- (A front wheel is just past the middle of it: its water is a tenth of a second up.)
+	local t0 = os.clock()
+	while os.clock() - t0 < 4 and root().Position.Z > best.Z - 4 do
+		want = Vector3.new(0, 0, -1)
+		CarDrive.setSpeed(75)
+		RunService.Heartbeat:Wait()
+	end
+	still(name .. "-puddle-splash")
 	view = nil
 end
 -- Whether a beam's picture keeps its place when its pace changes, and which way one that doesn't face the
@@ -166,8 +196,8 @@ local function beams()
 	local list = {}
 	for i = 1, 3 do
 		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-		-- (x up, z across: so, lying in x and z, they face the camera, which looks along -z ... from +y's side.)
-		local cf = CFrame.fromMatrix(Vector3.new((i - 2) * 7, -4, 0), Vector3.yAxis, Vector3.zAxis, Vector3.xAxis)
+		-- (x up, y across: they lie facing the camera, which looks along -z.)
+		local cf = CFrame.fromMatrix(Vector3.new((i - 2) * 7, -4, 0), Vector3.yAxis, Vector3.xAxis)
 		a.CFrame, b.CFrame = cf, cf + Vector3.new(0, 8, 0)
 		a.Parent, b.Parent = host, host
 		local m = Instance.new("Beam")
@@ -181,6 +211,24 @@ local function beams()
 	view = function()
 		return CFrame.lookAt(up + Vector3.new(0, 0, 18), up)
 	end
+	-- (How big a particle of Size 4 is: beside the same picture on a part 4 across.)
+	local plate = Instance.new("Part")
+	plate.Anchored, plate.CanCollide, plate.Color, plate.Size = true, false, Color3.new(0, 0, 0), Vector3.new(4, 4, 0.2)
+	plate.Position = up + Vector3.new(-3, 7.5, 0)
+	plate.Parent = host
+	local spot = Instance.new("Attachment")
+	spot.Position = Vector3.new(3, 7.5, 0)
+	spot.Parent = host
+	local ruler = Instance.new("ParticleEmitter")
+	ruler.Texture, ruler.Size, ruler.Speed, ruler.LockedToPart = "", NumberSequence.new(4), NumberRange.new(0), true
+	ruler.Lifetime, ruler.Rate, ruler.Transparency, ruler.LightInfluence = NumberRange.new(2), 2, NumberSequence.new(0), 0
+	Pictures.set(ruler, "Texture", AuraTextures.puddle.id)
+	ruler.Parent = spot
+	local face = Instance.new("Decal")
+	face.Face = Enum.NormalId.Back
+	Pictures.set(face, "Texture", AuraTextures.puddle.id)
+	face.Parent = plate
+	plate.Transparency = 1
 	task.wait(3)
 	shot("beams-1-all-still")
 	task.wait(2)
@@ -267,6 +315,12 @@ task.spawn(function()
 	show("rain standing", "civic", "front", 0)
 	show("rain lambo", "lambo", "front", 95)
 	puddle("rain", "miata")
+	-- (Spray half and double the size, in case it's drawn otherwise than thought.)
+	for _, k in { 0.5, 2 } do
+		workspace:SetAttribute("WetSize", k)
+		show(if k < 1 then "rain half size" else "rain double size", "civic", "chase", 95)
+	end
+	workspace:SetAttribute("WetSize", nil)
 	workspace:SetAttribute("WetSky", "slush")
 	task.wait(5)
 	for _, v in { "chase", "side", "back" } do
@@ -283,12 +337,12 @@ task.spawn(function()
 	task.wait(4)
 	show("rain phone", "civic", "chase", 95)
 	workspace:SetAttribute("DetailTest", "high")
-	-- The game's own roads: Velora's highway, then the nearest long country road.
+	-- The game's own roads: Velora's highway into the city, then the nearest long country road.
 	local d = CityStreets.MERIDIAN
-	local x, z = CityStreets.toWorld(d, 0, d.highway + 12)
-	local ax, az = CityStreets.toWorld(d, 1, 0)
-	local spot = Vector3.new(x, d.y + 5, z)
-	show("highway", "civic", "chase", 60, CFrame.lookAt(spot, spot + Vector3.new(ax, 0, az)))
+	local x, z = CityStreets.toWorld(d, 8, d.zs[1] - 420)
+	local ax, az = CityStreets.toWorld(d, 0, 1)
+	local spot = Vector3.new(x, d.y + 6, z)
+	show("highway", "civic", "chase", 60, CFrame.lookAt(spot, spot + Vector3.new(ax, 0, az)), 1.6)
 	local far, road = math.huge, nil
 	for _, p in workspace:GetDescendants() do
 		if p:IsA("BasePart") and p ~= workspace:FindFirstChild("WetPad") and p:GetAttribute("Road") == true and math.max(p.Size.X, p.Size.Z) > 200 and p.Position.Magnitude < far then
@@ -298,7 +352,7 @@ task.spawn(function()
 	if road then
 		local long = if road.Size.X > road.Size.Z then road.CFrame.RightVector else road.CFrame.LookVector
 		local on = road.Position + Vector3.new(0, 5, 0) - long * 60
-		show("country road", "civic", "chase", 60, CFrame.lookAt(on, on + long))
+		show("country road", "civic", "chase", 50, CFrame.lookAt(on, on + long), 1.2)
 	else
 		print("WET no country road came in")
 	end
@@ -308,17 +362,17 @@ task.spawn(function()
 	workspace:SetAttribute("WetSky", "rain")
 	print("WET pictures done")
 	-- (Studio runs slow for its first minutes whatever is on screen.)
-	while os.clock() - began < 7 * 60 do
+	while os.clock() - began < 6.5 * 60 do
 		at("waiting for Studio to settle")
 		task.wait(1)
 	end
 	for _, detail in { "high", "phone" } do
 		workspace:SetAttribute("DetailTest", detail)
 		task.wait(3)
-		for _ = 1, 3 do
+		for _ = 1, 2 do
 			for _, on in { false, true } do
 				at(string.format("timing, effects %s, %s", if on then "on" else "off", detail))
-				measure(on, 8)
+				measure(on, 7)
 			end
 		end
 	end

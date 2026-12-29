@@ -1,6 +1,6 @@
 --!nocheck
 -- The wet roads' Studio check, server side (tools/studio/wetbuild.py): a long straight stretch of road
--- standing over the way into Velora, so nothing's in the way and the city is still in the picture.
+-- standing high over the way into Velora, clear of its hills, lamps and snow.
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
@@ -14,7 +14,7 @@ local pad = Instance.new("Part")
 pad.Name = "WetPad"
 pad.Anchored = true
 pad.Size = Vector3.new(120, 2, 1800)
-pad.CFrame = CFrame.new(x, d.y + 60, z)
+pad.CFrame = CFrame.new(x, d.y + 230, z)
 RoadLook.paint(pad)
 pad.Parent = workspace
 local copy = pad:Clone()

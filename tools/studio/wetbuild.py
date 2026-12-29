@@ -6,7 +6,7 @@ and tools/studio/wettour's two scripts. Use the branch ready/<branch>: it has th
   python tools/studio/wetbuild.py <copy>      (the copy must be under the temp folder)
   rojo build <copy> -o <copy>/wet.rbxl
 
-Press Play and leave the window in front: it runs by itself for about 11 minutes and prints WETEND. It
+Press Play and leave the window in front: it runs by itself for about 9 minutes and prints WETEND. It
 prints WETSHOT <name> when a view is worth a picture, and holds it for 2 seconds.
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
 import json, pathlib, runpy, sys
@@ -43,6 +43,9 @@ swap("src/client/TownWeather.luau", line, line + """	local sky = workspace:GetAt
 for name in ("FirstWelcome", "Welcome", "Tutorial", "LoginRewards", "DailySpin", "Tips", "Recap", "Story"):
     line = f"function {name}.start(ctx: any)\n"
     swap(f"src/client/Popups/{name}.luau", line, line + "\tdo return end\n")
+# (The tour looks at the mist at other sizes.)
+size = "\te.Size = NumberSequence.new({\n\t\tNumberSequenceKeypoint.new(0, 1.6, 0.4),\n\t\tNumberSequenceKeypoint.new(0.35, 4.2, 0.9),\n\t\tNumberSequenceKeypoint.new(1, 6.6, 1.2),\n"
+swap("src/client/WetRoads.luau", size, "\tlocal S = workspace:GetAttribute(\"WetSize\") or 1\n" + size.replace(", 1.6, 0.4", ", 1.6 * S, 0.4 * S").replace(", 4.2, 0.9", ", 4.2 * S, 0.9 * S").replace(", 6.6, 1.2", ", 6.6 * S, 1.2 * S").replace("(0, 1.6 *", "(0, 1.6 *"))
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD wet roads (Claude)"

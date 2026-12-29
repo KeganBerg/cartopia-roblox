@@ -47,12 +47,11 @@ local function vec(v: { number }): Vector3
 	return Vector3.new(v[1], v[2], v[3])
 end
 
--- An attachment `at` a spot with its X along `x` and its Z along `z`: a Beam that doesn't face the camera
--- lies in those two.
-local function end_(at: Vector3, x: Vector3, z: Vector3): CFrame
+-- An attachment `at` a spot with its X along `x` and its Y along `y`: a Beam that doesn't face the camera
+-- runs along the first and is wide along the second (seen in Studio, 2026-12-29).
+local function end_(at: Vector3, x: Vector3, y: Vector3): CFrame
 	local right = x.Unit
-	local back = (z - right * z:Dot(right)).Unit
-	return CFrame.fromMatrix(at, right, back:Cross(right), back)
+	return CFrame.fromMatrix(at, right, (y - right * y:Dot(right)).Unit)
 end
 
 local function lay(s: Strip)

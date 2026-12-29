@@ -190,9 +190,9 @@ for f = 1, 150 do
 	if out then
 		local row = { car = { at():GetComponents() }, speed = speed, spray = {}, ponds = {}, bursts = {} }
 		for i, p in kids("Spray") do
-			row.spray[i] = { cf = { p.CFrame:GetComponents() }, mist = p.Mist.Rate, drops = p.Drops.Rate }
+			row.spray[i] = { cf = { p.CFrame:GetComponents() }, jet = { (p.CFrame * p.Jet.CFrame):GetComponents() }, mist = p.Mist.Rate, drops = p.Jet.Drops.Rate }
 			for _, b in bursts do
-				if b.e.Parent == p then
+				if b.e:IsDescendantOf(p) then
 					table.insert(row.bursts, { i, b.e.Name, b.n })
 				end
 			end
@@ -248,8 +248,8 @@ if out then
 	end
 	local kinds = {}
 	for _, n in { "Mist", "Drops", "Sheet" } do
-		local p = e:FindFirstChild(n)
-		kinds[n] = { size = seq(p.Size), t = seq(p.Transparency), life = { p.Lifetime.Min, p.Lifetime.Max }, speed = { p.Speed.Min, p.Speed.Max }, spread = { p.SpreadAngle.X, p.SpreadAngle.Y }, ay = p.Acceleration.Y, drag = p.Drag, z = p.ZOffset, color = p.Color.Keypoints[1].Value:ToHex(), squash = if n == "Drops" then p.Squash.Keypoints[1].Value else 0, box = { e.Size.X, e.Size.Y, e.Size.Z } }
+		local p = e:FindFirstChild(n, true)
+		kinds[n] = { locked = p.LockedToPart, size = seq(p.Size), t = seq(p.Transparency), life = { p.Lifetime.Min, p.Lifetime.Max }, speed = { p.Speed.Min, p.Speed.Max }, spread = { p.SpreadAngle.X, p.SpreadAngle.Y }, ay = p.Acceleration.Y, drag = p.Drag, z = p.ZOffset, color = p.Color.Keypoints[1].Value:ToHex(), squash = if n == "Drops" then p.Squash.Keypoints[1].Value else 0, box = { e.Size.X, e.Size.Y, e.Size.Z } }
 	end
 	fs.writeFile(out, serde.encode("json", { parts = list, frames = frames, glass = glass, kinds = kinds }))
 end
