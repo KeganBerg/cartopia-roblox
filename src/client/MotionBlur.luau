@@ -20,8 +20,8 @@
 --
 -- It hangs off shared/Models/Wheels: every time a car's wheels are put in place (Wheels.into, for
 -- traffic, other players, rivals and the driven car alike) Wheels.placed tells this module where
--- the car stands; the blur is drawn just before the frame is (RenderPriority.Last), once every
--- car has moved.
+-- the car stands, and the discs go with its wheels there and then. How strong they are, and the
+-- streaks, are worked out once a frame (RenderPriority.Last).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -327,6 +327,26 @@ local function seeThrough(r: Wheels.Rig): boolean
 	return p ~= nil and (p.Material == Enum.Material.ForceField or p.Transparency >= 0.5 or p.LocalTransparencyModifier >= 0.5)
 end
 
+-- Puts a car's discs over its wheels. Done the moment its wheels are (onPlaced), not later in the
+-- frame: traffic moves after this module's own step, so discs placed there trailed a frame behind,
+-- beside the door and the bumper on a fast car (Studio, 2026-12-29).
+local function seat(r: Wheels.Rig, e: Entry)
+	local moved: { BasePart } = {}
+	local cfs: { CFrame } = {}
+	local swing = CFrame.Angles(0, -r.steer, 0)
+	for _, d in e.discs :: { Disc } do
+		local at = e.base * CFrame.new(d.centre)
+		if d.front then
+			at *= swing
+		end
+		table.insert(moved, d.rim)
+		table.insert(cfs, at * CFrame.new(d.out, 0, 0))
+		table.insert(moved, d.hub)
+		table.insert(cfs, at * CFrame.new(d.out + d.outward * 0.02, 0, 0))
+	end
+	workspace:BulkMoveTo(moved, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
 local function onPlaced(r: Wheels.Rig, base: CFrame)
 	if seeThrough(r) then
 		return -- (Not placed for a few frames, it's drawn without: see step.)
@@ -354,32 +374,26 @@ local function onPlaced(r: Wheels.Rig, base: CFrame)
 	e.base = base
 	e.seen = os.clock()
 	e.frame = frame
+	if e.discsOn and e.discs then
+		seat(r, e)
+	end
 end
 
--- The discs over each wheel, faded in by how fast the wheels spin. Adds their parts and CFrames
--- to the lists moved in one go.
-local function wheels(r: Wheels.Rig, e: Entry, moved: { BasePart }, cfs: { CFrame })
+-- The discs over each wheel, faded in by how fast the wheels spin.
+local function wheels(r: Wheels.Rig, e: Entry)
 	local a = ease(math.abs(r.spin or 0), SPIN_FROM, SPIN_FULL)
 	if a <= 0.01 then
 		hideDiscs(e)
 		return
 	end
-	local discs = e.discs
-	if not discs then
-		discs = makeDiscs(r, e)
-		e.discs = discs
+	local discs = e.discs or makeDiscs(r, e)
+	e.discs = discs
+	if not e.discsOn then
+		-- (Hidden till now, they stayed where they were last seen.)
+		seat(r, e)
 	end
-	local swing = CFrame.Angles(0, -r.steer, 0)
 	local rimT, hubT = 1 - RIM_MAX * a, 1 - HUB_MAX * a
-	for _, d in discs :: { Disc } do
-		local at = e.base * CFrame.new(d.centre)
-		if d.front then
-			at *= swing
-		end
-		table.insert(moved, d.rim)
-		table.insert(cfs, at * CFrame.new(d.out, 0, 0))
-		table.insert(moved, d.hub)
-		table.insert(cfs, at * CFrame.new(d.out + d.outward * 0.02, 0, 0))
+	for _, d in discs do
 		if math.abs(d.rim.Transparency - rimT) > 0.01 then
 			d.rim.Transparency = rimT
 			d.hub.Transparency = hubT
@@ -474,8 +488,6 @@ local function step()
 	lastEye = eye
 	-- The view cut to somewhere else (a warp, another race camera): nothing smears across the cut.
 	local cut = eyeStep.Magnitude > 60
-	local moved: { BasePart } = {}
-	local cfs: { CFrame } = {}
 	type Cand = { r: any, e: Entry, strength: number, dist: number }
 	local cands: { Cand } = {}
 	for r, e in entries do
@@ -492,7 +504,7 @@ local function step()
 			e.lastLocal, e.lastPos = nil, nil
 			continue
 		end
-		wheels(r, e, moved, cfs)
+		wheels(r, e)
 		if (r :: Wheels.Rig).own or isLow then
 			hideStreak(e)
 			continue
@@ -521,9 +533,6 @@ local function step()
 		else
 			hideStreak(c.e)
 		end
-	end
-	if #moved > 0 then
-		workspace:BulkMoveTo(moved, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	-- What's on show, on the folder, for checking in Studio (cars, blurred wheels, smeared cars,
 	-- and whether this player's own driven car is among them).
