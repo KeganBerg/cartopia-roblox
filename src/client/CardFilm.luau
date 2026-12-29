@@ -161,10 +161,10 @@ local SUMMER = 200 * 86400000 -- a day in July: no snow on a film
 -- late round a camera that has just got there. The card shows its still picture until then.
 local SETTLE = 1.25
 -- The first time Roblox draws a thing it stops for a moment, and a film's first showing stuttered at
--- its start and after its cuts. So behind the still picture the camera first looks in on every shot,
--- WARM frames each, and the film rolls once CALM frames in a row have come on time (or after LATEST
+-- its start and after its cuts. So behind the still picture the camera first runs through the whole film,
+-- stopping WARM frames at each of CardDrive.looks, and the film rolls once CALM frames in a row have come on time (or after LATEST
 -- seconds, whatever the frames do).
-local WARM, CALM, LATEST = 3, 8, 2.5
+local WARM, CALM, LATEST = 2, 8, 2.5
 -- Round a camera that's jumped to another place they take up to three seconds, and come on all at
 -- once. So they're down till then, and swell up slowly (what lights the car is the sun or moon).
 local DARK, SWELL = 3, 1.6
@@ -376,6 +376,12 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turn
 			for _, e in emitters do
 				e.Enabled = false
 				e:Clear()
+			end
+			for _, t in rubber do
+				t:Clear()
+			end
+			for _, t in trails do
+				t:Clear()
 			end
 		end,
 	}
@@ -614,7 +620,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 					end
 				end
 			end
-			-- (Every shot once, behind the still picture.)
+			-- (All of it once, behind the still picture.)
 			local peek = looks[warm // WARM + 1]
 			if peek then
 				warm += 1

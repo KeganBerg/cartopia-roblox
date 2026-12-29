@@ -3,8 +3,12 @@
 -- up) or one of the townsfolk's everyday cars (client/TownLife), and out again. The driving is
 -- the shared world's (server/Drive): the car is welded round the hidden avatar.
 --
+-- Everyone else sees the door open and the car left standing (server/LeftCars, client/OtherBoarding):
+-- ("opening") as you go to get out, ("stay") if you didn't after all, ("gone") when the car you left isn't
+-- yours any more.
+--
 -- Remote Cartopia.GetIn (RemoteFunction): ("enter", { uid, model, color, cf }) -> ok or why not;
--- ("exit") -> ok, where the car was left (CFrame, nose along +Z), and the uid it was got in by;
+-- ("exit", { cf }) (cf: how the car stands on the driver's own screen) -> ok, where the car was left (CFrame, nose along +Z), and the uid it was got in by;
 -- ("spawn", { uid, spots }) -> ok or why not (and seconds to wait): one of the player's own cars
 -- brought to them (shared/CarCall), at the first of the spots (nearest road first) with room for
 -- it, the player sat in it. Already in a car, the new one takes its place. Not mid-race.
@@ -23,6 +27,7 @@ local Panels = require(Shared.Models.Panels) :: any
 local Trim = require(Shared.Models.Trim) :: any
 local Skins = require(Shared.Models.Skins) :: any
 local Drive = require(script.Parent.Drive) :: any
+local LeftCars = require(script.Parent.LeftCars)
 local Guard = require(script.Parent.Guard)
 local CarCall = require(Shared.CarCall) :: any
 local Metro = require(Shared.Metro) :: any
@@ -245,6 +250,7 @@ function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
 	local turn = select(2, cf:ToEulerAnglesYXZ())
 	local up = humanoid.HipHeight + root.Size.Y / 2
 	character:PivotTo(CFrame.new(cf.Position + Vector3.new(0, up + 0.1, 0)) * CFrame.Angles(0, turn + math.pi, 0))
+	m:SetAttribute("Door", "in")
 	Drive.set(player, m)
 	riding[player] = if type(spec.uid) == "string" then spec.uid else nil
 	whenBuilt(player, character, car, m)
@@ -390,7 +396,7 @@ function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, 
 end
 
 -- Out of the car on foot, beside it. Returns where the car was (nose along +Z) and its uid.
-function GetIn.exit(player: Player): (CFrame?, string?)
+function GetIn.exit(player: Player, spec: any): (CFrame?, string?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -413,6 +419,9 @@ function GetIn.exit(player: Player): (CFrame?, string?)
 	local at = CFrame.lookAt(feet, feet - Vector3.new(look.X, 0, look.Z))
 	local drove = character:FindFirstChild("Car")
 	local id = drove and drove:GetAttribute("Model")
+	if drove and drove:IsA("Model") and uid then
+		LeftCars.keep(player, drove, here * CFrame.new(0, -up, 0) * CFrame.Angles(0, math.pi, 0), LeftCars.lie(at, type(spec) == "table" and spec.cf))
+	end
 	Drive.set(player, false)
 	-- Out on the driver's side: by its door (Catalog.DOORS; a car faces +Z, so 1 is its left).
 	local door = if type(id) == "string" and type(Catalog.DOORS) == "table" then Catalog.DOORS[id] else nil
@@ -441,7 +450,7 @@ function GetIn.start(towns: any)
 		if op == "enter" then
 			return GetIn.enter(player, towns, spec)
 		elseif op == "exit" then
-			local at, uid = GetIn.exit(player)
+			local at, uid = GetIn.exit(player, spec)
 			return at ~= nil, at, uid
 		elseif op == "door" then
 			-- Walked up to a car: its door's shapes (client/CarDoor), ready for when they get in.
@@ -449,6 +458,16 @@ function GetIn.start(towns: any)
 			if type(id) == "string" and data.carDef(id) then
 				Builder.loadDoor(id)
 			end
+			return true
+		elseif op == "opening" or op == "stay" then
+			local character = player.Character
+			local car = character and character:FindFirstChild("Car")
+			if car then
+				car:SetAttribute("Door", if op == "opening" then "out" else nil)
+			end
+			return true
+		elseif op == "gone" then
+			LeftCars.drop(player)
 			return true
 		elseif op == "spawn" then
 			return GetIn.spawn(player, towns, spec)

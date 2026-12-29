@@ -15,6 +15,7 @@ local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
 local ShapesWait = require(script.Parent.Parent.ShapesWait)
 local TownNeeds = require(script.Parent.Parent.TownNeeds)
+local LowBench = require(script.Parent.Parent.LowBench)
 local GlobeCrown = require(script.Parent.GlobeCrown)
 local Pictures = require(script.Parent.Parent.Pictures)
 local Paint = require(script.Parent.Paint)
@@ -1242,6 +1243,9 @@ local function template(name: string): Model?
 	if name == "landmark:globe" then
 		-- Its globe and lit band, whose pictures the model build can't carry (GlobeCrown).
 		GlobeCrown.dress(model)
+	end
+	if name == LowBench.NAME then
+		LowBench.set(model, -LowBench.LOW)
 	end
 	-- (A race circuit with patches missing says so: client/KartWorld draws a plain road until then.)
 	if missing and merged then

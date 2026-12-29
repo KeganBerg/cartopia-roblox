@@ -5,7 +5,7 @@
 
 local files = {
 	"./gemrush",
-	"./speedfeel", "./suspension", "./doorswing", "./driverpose", "./peoplemoves",
+	"./speedfeel", "./suspension", "./lowbench", "./doorswing", "./driverpose", "./peoplemoves",
 	"./baked",
 	"./nature", "./wildair", "./plantlean",
 	"./racemusic",

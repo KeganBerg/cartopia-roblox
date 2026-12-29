@@ -104,6 +104,8 @@ jobs:
       # The car stays whole, once, in every frame as you get in and out.
       - name: Get in and out
         run: lune run tools/emulate/handover.luau build/place.rbxl civic
+      - name: Check others see you get in and out of a car
+        run: lune run tools/emulate/boarding.luau build/place.rbxl civic
 
       - name: Check a car's opening door stands where the car's own parts do
         run: lune run tools/emulate/cardoor.luau build/place.rbxl build/door.json civic,lambo,vette
