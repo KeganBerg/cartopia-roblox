@@ -436,7 +436,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			local all, parked = def.set()
 			rest()
 			local w = window()
-			local sections, cars = CardFilms.seen(film, all, parked, w.w / math.max(1, w.h), if low then 0.016 else 0.005, rest)
+			local sections, cars = CardFilms.seen(film, all, parked, w.w / math.max(1, w.h), if low then 0.016 else 0.01, rest)
 			local count = 0
 			for _, q in sections do
 				local at = frame * CFrame.new(q.x, q.y, q.z) * CFrame.Angles(0, q.yaw, 0) * CFrame.Angles(0, 0, q.tilt)
