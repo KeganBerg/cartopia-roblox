@@ -158,9 +158,8 @@ local function pivotOf(model)
 	return if ok and wp then wp else CFrame.new()
 end
 
-local pivots = setmetatable({}, { __mode = "k" })
 roblox.implementMethod("Model", "GetPivot", function(model)
-	return pivots[model] or pivotOf(model)
+	return pivotOf(model)
 end)
 -- (A part's pivot is its CFrame: no PivotOffset in the emulator.)
 pcall(function()
@@ -171,16 +170,14 @@ pcall(function()
 	end
 end)
 roblox.implementMethod("Model", "PivotTo", function(model, cf)
-	local old = pivots[model] or pivotOf(model)
+	local old = pivotOf(model)
 	local delta = cf * old:Inverse()
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CFrame = delta * d.CFrame
 		end
 	end
-	pivots[model] = cf
-	-- Lune hands out a new object for the same instance, so the table above misses it later on:
-	-- keep the pivot on the model itself too.
+	-- (Kept on the model itself: Lune hands out a new object for the same instance.)
 	pcall(function()
 		model.WorldPivot = cf
 		model:SetAttribute("EmuPivoted", true)
@@ -188,7 +185,7 @@ roblox.implementMethod("Model", "PivotTo", function(model, cf)
 end)
 -- The model's bounding box size in its pivot's frame, as Roblox's (each part's corners).
 roblox.implementMethod("Model", "GetExtentsSize", function(model)
-	local pivot = pivots[model] or pivotOf(model)
+	local pivot = pivotOf(model)
 	local lo, hi = nil, nil
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -208,7 +205,7 @@ roblox.implementMethod("Model", "GetScale", function(model)
 end)
 roblox.implementMethod("Model", "ScaleTo", function(model, k)
 	local by = k / (model:GetAttribute("EmuScale") or 1)
-	local pivot = pivots[model] or pivotOf(model)
+	local pivot = pivotOf(model)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			local rel = pivot:Inverse() * d.CFrame

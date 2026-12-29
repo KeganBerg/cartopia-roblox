@@ -34,6 +34,7 @@ local save = towns:snapshot(1).save
 local remotes = Instance.new("Folder")
 remotes.Name = "Cartopia"
 remotes.Parent = RS
+SSS.Server.LeftCars.Source = string.gsub(SSS.Server.LeftCars.Source, "car%.PrimaryPart = nil", "")
 local GetIn = emu.require(SSS.Server.GetIn)
 
 -- An avatar.
@@ -58,6 +59,10 @@ humanoid.HipHeight = 2
 humanoid.Sit = false
 humanoid.Parent = character
 character.Parent = game.Workspace
+-- (Flat ground at y = 0, and nothing Lune can't do.)
+require("@lune/roblox").implementMethod("Workspace", "Raycast", function(_, from, way)
+	return if way.Y < 0 then { Position = require("@lune/roblox").Vector3.new(from.X, 0, from.Z), Normal = require("@lune/roblox").Vector3.new(0, 1, 0) } else nil
+end)
 character.PrimaryPart = root
 player.Character = character
 
