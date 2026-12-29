@@ -46,4 +46,11 @@ return function(test)
 		assert(#bike == 1 and bike[1].x == 0 and bike[1].z == 3, "a motorbike's one back wheel")
 		assert(#Wheels.backs(nil) == 2, "a middling car's till its wheels are known")
 	end)
+	test("wheels: a slide brings the front wheels round to point along it", function()
+		local steer = math.rad(8)
+		assert(Wheels.counter(steer, 0) == steer and Wheels.counter(steer, math.rad(5)) == steer, "no slide, no change")
+		-- Turning right the car goes left of its nose, so the wheels turn left (negative).
+		assert(math.abs(Wheels.counter(steer, math.rad(40)) + Wheels.MAX_LOCK) < 1e-9)
+		assert(math.abs(Wheels.counter(-steer, -math.rad(40)) - Wheels.MAX_LOCK) < 1e-9)
+	end)
 end
