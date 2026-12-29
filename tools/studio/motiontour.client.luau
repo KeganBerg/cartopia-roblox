@@ -354,7 +354,7 @@ local function doors()
 			continue
 		end
 		if skin then
-			Skins.apply(car, "tiger", nil)
+			Skins.apply(car, "hexcore", nil)
 		end
 		local name = id .. if skin then " skin" else ""
 		from(CarDoor.side(), 6, 2.5, 9)

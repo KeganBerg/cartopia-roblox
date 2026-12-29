@@ -53,6 +53,24 @@ function sideView(tris, side) {
   return { at: (z, y) => what[row(y) * COLS + col(z)] ?? -1, out: (z, y) => far[row(y) * COLS + col(z)] ?? -9 }
 }
 
+// The top of a pipe or a rail standing out from the paint all along the foot of the door (0 for none).
+function railTop(tris, side, view, isPaint, isGlass, wheels, d0, d1, sill, belt) {
+  const skin = sideView(tris.map((t, i) => (isPaint.has(i) ? t : null)), side)
+  let all = 0, some = 0, top = 0
+  for (let z = d1 + 0.01; z < d0 - 0.01; z += STEP) {
+    all++
+    let high = 0
+    for (let y = sill; y < sill + (belt - sill) * 0.45; y += STEP) {
+      const k = view.at(z, y)
+      if (k >= 0 && !isPaint.has(k) && !isGlass.has(k) && !wheels.has(k) && view.out(z, y) > skin.out(z, y) + 0.012) high = y
+      // (The lowest one: a chrome spear halfway up the door goes with it.)
+      else if (high || y > sill + (belt - sill) * 0.2) break
+    }
+    if (high) { some++; top = Math.max(top, high) }
+  }
+  return some > all * 0.8 ? top + STEP : 0
+}
+
 // Where the door goes: its outline (z, y) below the belt and above it, and how far in it's cut.
 function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   const side = cabin.hip[0] > 0 ? 1 : -1
@@ -111,6 +129,8 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   if (!open && pillar !== null && pillar > hz - 0.2) d1 = Math.max(pillar, rear + 0.02)
   // (No room for a door between the wheels.)
   if (d0 - d1 < 0.15) return null
+  // (Over a side pipe or a step that runs along under it, which stay with the car.)
+  sill = Math.max(sill, railTop(tris, side, view, isPaint, isGlass, wheelSet, d0, d1, sill, belt))
   const lower = [[d0, sill + 0.012], [d1, sill + 0.012], [d1, belt], [d0, belt]]
   let upper = null
   if (!open) {

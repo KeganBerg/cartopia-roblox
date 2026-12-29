@@ -1,24 +1,6 @@
 {
-  "Concrete-roughness-d2b047f1aa": 82646047470832,
-  "Limestone-roughness-c38e7a6c2c": 138557610831881,
-  "WoodPlanks-normal-16ae18c5d9": 91708015398910,
-  "WoodPlanks-roughness-046bdfbeed": 109359210552825,
-  "Wood-roughness-fadd5079ec": 90428941598329,
-  "Plaster-color-095337b156": 73644282919123,
-  "Plaster-normal-b93c87eba4": 70877100143810,
-  "Plaster-roughness-b5f1ebc75b": 138589287505033,
-  "Metal-color-9e61795f3d": 93619112781660,
-  "Metal-normal-18d2aece04": 132653063398675,
-  "Metal-roughness-2f926cfc5a": 131552199638924,
-  "Metal-metalness-4f61d15444": 106089236339609,
   "Fabric-color-e2b2bffded": 123037896888622,
   "Fabric-normal-c053d0233f": 109348857830286,
   "Fabric-roughness-2001b94019": 88978516698660,
-  "Fabric-glow-ac9c640322": 74643233014666,
-  "Leaves-normal-0d6daba033": 139533758557482,
-  "Leaves-roughness-02f186a21e": 79757204178081,
-  "Leaves-glow-3ec13658db": 130161432214335,
-  "Shingles-color-744c1fbdcc": 80680816814316,
-  "Shingles-normal-ea970ecb28": 122244635637647,
-  "Shingles-roughness-a03f96cd39": 103951492429612
+  "Fabric-glow-ac9c640322": 74643233014666
 }

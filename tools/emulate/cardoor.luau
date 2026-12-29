@@ -4,7 +4,8 @@
 --   lune run tools/emulate/cardoor.luau build/place.rbxl build/door.json <car,car>
 --   node tools/emulate/film.mjs <folder with three and playwright> build/door.json build/door.mp4 '{"fov":20,"from":[-40,14,24],"at":[0,2,0]}'
 --
--- FPS=60, TURN=<degrees> turns the cars, PANELS=1 gives them custom paint, MODS=gtwing,twintips mods. The meshes need the model build. It fails if a car's door
+-- FPS=60, TURN=<degrees> turns the cars, PANELS=1 gives them custom paint, MODS=gtwing,twintips mods, SKIN=hexcore a skin,
+-- PRETEND=1 takes every shape as uploaded. The meshes need the model build. It fails if a car's door
 -- doesn't open, or leaves anything behind or hidden once it's shut.
 
 local fs = require("@lune/fs")
@@ -30,6 +31,12 @@ local game = emu.game
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 Emu.fakeMeshPacks(emu)
+if process.env.PRETEND then
+	-- (A model build that hasn't been published: its shapes are taken as uploaded.)
+	for _, m in emu.require(Shared.Models.Meshes).MESHES do
+		m.asset = if m.asset == 0 then 1 else m.asset
+	end
+end
 local Builder = emu.require(Shared.Models.Builder)
 Builder.loadMeshes(1)
 -- (A door is only uploaded by a publish: until then its shapes come from the model build.)
@@ -47,6 +54,9 @@ for i, id in ids do
 	end
 	if process.env.MODS then
 		emu.require(Shared.Models.Mods).fit(m, id, string.split(process.env.MODS, ","), Builder.build)
+	end
+	if process.env.SKIN then
+		emu.require(Shared.Models.Skins).apply(m, process.env.SKIN, nil)
 	end
 	m:ScaleTo(0.8)
 	local at = CFrame.new((i - (#ids + 1) / 2) * GAP, 0, 0) * CFrame.Angles(0, TURN, 0)
@@ -76,9 +86,36 @@ local function take()
 end
 for _, c in cars do
 	assert(Door.has(c.id), `{c.id} has no door`)
+	Builder.loadDoor(c.id)
 	assert(Door.ready(c.id), `{c.id}'s door isn't in`)
 	Door.open(c.model, c.id)
 	assert(Door.isOpen(), `{c.id}'s door didn't open`)
+	-- (Shut, every piece stands where Builder itself puts it on the car: half a turn round, once it's a
+	-- real mesh from Roblox's importer. In real Studio, 2026-12-29, the doors came out scattered.)
+	Door._step(0)
+	local want, real = {}, 0
+	for _, name in { `door:{c.id}`, `shell:{c.id}` } do
+		local whole = Builder.build(name)
+		whole:ScaleTo(0.8)
+		whole:PivotTo(c.model:GetPivot())
+		for _, p in whole:GetChildren() do
+			table.insert(want, p)
+		end
+	end
+	if not process.env.PANELS then
+		local pieces = game.Workspace.CarDoor:GetChildren()
+		assert(#pieces == #want, `{c.id}: {#pieces} pieces of {#want}`)
+		for _, p in pieces do
+			local ok = false
+			for _, w in want do
+				local d = w.CFrame:ToObjectSpace(p.CFrame)
+				ok = ok or (d.Position.Magnitude < 0.01 and d.RightVector.X > 0.999 and d.UpVector.Y > 0.999 and (w.Size - p.Size).Magnitude < 0.01)
+			end
+			real += if p:IsA("MeshPart") then 1 else 0
+			assert(ok, `{c.id}: a {p.ClassName} of the door is out of place`)
+		end
+		print(c.id, #pieces, "pieces in place,", real, "real meshes")
+	end
 	for f = 1, 60 * 1.6 do
 		if f == 45 then
 			Door.shut(0)

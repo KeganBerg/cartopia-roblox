@@ -56,7 +56,8 @@ const items = S.parts.map((p) => {
     x.add(q)
   }
   w.add(x)
-  return { x, scale: new T.Matrix4().makeScale(...scale) }
+  // (A real MeshPart from an uploaded pack: Roblox's glTF import turned its geometry half round.)
+  return { x, scale: (p.imported ? new T.Matrix4().makeRotationY(Math.PI) : new T.Matrix4()).multiply(new T.Matrix4().makeScale(...scale)) }
 })
 const cam = new T.PerspectiveCamera(camera.fov || 32, innerWidth / innerHeight, 0.1, 500)
 cam.position.set(...camera.from); cam.lookAt(...camera.at)

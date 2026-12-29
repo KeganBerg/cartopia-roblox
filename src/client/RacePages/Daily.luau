@@ -6,6 +6,7 @@
 -- (server/Modes/Daily) starts the run and pays it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local ModelShelf = require(script.Parent.Parent.ModelShelf)
@@ -18,6 +19,8 @@ local Ui = require(script.Parent.Parent.Ui)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 local VenueDress = require(script.Parent.Parent.VenueDress)
 local Detail = require(script.Parent.Parent.Detail) :: any
+local Preload = require(script.Parent.Parent.Preload)
+local RaceFilm = require(script.Parent.Parent.RaceFilm) :: any
 local Icons = require(script.Parent.Parent.Icons)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint) :: any
@@ -72,6 +75,12 @@ local CAR_TALL = 8.5
 local CAM_Z = 4
 -- The strip's length in studs (a quarter mile, as the race hands client/VenueDress).
 local STRIP_LEN = 1005
+-- Signs up to this far up the strip are lettered: as far as the FINISH banner.
+local SIGNS_TO = 1100
+-- The longest the picture waits for its shapes to download before it shows, in seconds.
+local WAIT = 3
+-- Then this long more: a shape that has downloaded takes a few frames to be drawn.
+local SETTLE = 0.45
 
 -- The venue's scenery, built once per venue (and again once full-detail meshes are in). `dressed`:
 -- with what the race adds to it: the crowd and the venue's own trees, stalls and animals
@@ -91,7 +100,9 @@ local function hazed(m: Model, look: any)
 	for _, d in m:GetDescendants() do
 		-- (Not the road and ground, which run from the camera to the horizon in one piece.)
 		if d:IsA("BasePart") and math.max(d.Size.X, d.Size.Y, d.Size.Z) < 600 then
-			local f = math.clamp((d.CFrame.Position.Z - near) / (far - near), 0, 0.85)
+			-- (A sign and its words stay clear enough to read: the FINISH banner stands far up the strip.)
+			local most = if d.Name == "Letter" or d:GetAttribute("Lettered") then 0.3 else 0.85
+			local f = math.clamp((d.CFrame.Position.Z - near) / (far - near), 0, most)
 			if f > 0 then
 				d.Color = d.Color:Lerp(color, f)
 				-- (A tower's windows fade with it.)
@@ -134,6 +145,7 @@ local function venueScene(look: any, dressed: boolean): Model?
 		DragStrip.mainStreet(m, if Detail.phone() or Detail.low() then -125 else -90, Vector3.zero)
 	end
 	VenueDress.picture(m, CFrame.new(), id, STRIP_LEN, far)
+	RaceFilm.words(m, Vector3.new(CAM_FROM.X, CAM_FROM.Y, CAM_Z), SIGNS_TO)
 	hazed(m, look)
 	if whole then
 		sceneCache[key] = m
@@ -154,6 +166,7 @@ local function loaner(id: string, paint: Color3): Model?
 			d.Color = paint
 		end
 	end
+	m.Name = "Loaner"
 	Paint.coatStock(m)
 	m:ScaleTo(CAR_SCALE)
 	-- Wheels on the road, nose up the strip, in its lane.
@@ -201,8 +214,35 @@ local function drawScene(face: GuiObject, run: any)
 	if scene then
 		scene.Parent = world
 	end
+	-- The place shows once its shapes are in, all together: drawn as they came, the car and crowd
+	-- hung in a plain sky for a moment before their road did (Studio, 2026-12-29). It's drawn from the
+	-- start behind a cover of the same sky, as a picture that isn't drawn gets nothing ready.
+	local cover = sky:Clone()
+	cover.Name = "Cover"
+	cover.ZIndex = 2
+	cover.Parent = face
+	local function show(m: Instance?)
+		if not vp.Parent then
+			return
+		end
+		if m then
+			m.Parent = world
+		end
+		Preload.start({ m, world:FindFirstChild("Loaner") })(WAIT)
+		task.wait(SETTLE)
+		if cover.Parent then
+			local fade = TweenService:Create(cover, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 })
+			fade.Completed:Connect(function()
+				cover:Destroy()
+			end)
+			fade:Play()
+		end
+	end
 	-- The first time, the dressing follows once the page has opened, so the tap never stalls on it.
-	if not sceneCache[sceneKey(id)] then
+	if sceneCache[sceneKey(id)] then
+		-- (Once the car below is in.)
+		task.defer(show, scene)
+	else
 		task.delay(0.35, function()
 			if not vp.Parent then
 				return
@@ -212,7 +252,9 @@ local function drawScene(face: GuiObject, run: any)
 				if scene then
 					scene:Destroy()
 				end
-				full.Parent = world
+				show(full)
+			else
+				show(scene)
 			end
 		end)
 	end

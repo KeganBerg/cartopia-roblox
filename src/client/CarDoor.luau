@@ -36,8 +36,8 @@ type Open = {
 
 local CarDoor = {}
 
--- Off until the doors' own shapes are up on Roblox (a publish uploads them) and have been seen moving in
--- Studio; the cars get in and out as they did meanwhile.
+-- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
+-- aren't in yet). Off until the doors have been seen moving right in Studio on the new car bodies.
 CarDoor.ON = false
 
 -- A latch letting go, and the soft thump of the door meeting its frame: quiet, under everything else.
@@ -236,6 +236,13 @@ local function drop()
 	end
 end
 
+-- (Roblox's glTF import turns a mesh half round about Y; Builder's makePart turns the part back, so its
+-- CFrame is half a turn from where Catalog.MODELS says. The stand-in box for a mesh that isn't in isn't.)
+local HALF = CFrame.Angles(0, math.pi, 0)
+local function turned(cf: CFrame, part: BasePart?): CFrame
+	return if part and part:IsA("MeshPart") then cf * HALF else cf
+end
+
 -- Puts the door on a model of the car (or moves it there from another).
 local function hang(o: Open, car: Model): boolean
 	if o.car == car then
@@ -264,9 +271,9 @@ local function hang(o: Open, car: Model): boolean
 			part.Anchored = true
 			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 			part.Size = Vector3.new(bit.spec[9], bit.spec[10], bit.spec[11]) * size
-			local piece = { part = part, at = at(bit.spec) }
+			local piece = { part = part, at = turned(at(bit.spec), part) }
 			if bit.from then
-				dress(part, bit.from, at(bit.fromSpec):ToObjectSpace(piece.at))
+				dress(part, bit.from, turned(at(bit.fromSpec), bit.from):ToObjectSpace(piece.at))
 			end
 			part.Parent = o.folder
 			table.insert(pair[2], piece)
@@ -275,7 +282,7 @@ local function hang(o: Open, car: Model): boolean
 	for _, m in built do
 		m:Destroy()
 	end
-	o.car, o.ref, o.refAt, o.size = car, plan.ref, at(plan.refSpec), size
+	o.car, o.ref, o.refAt, o.size = car, plan.ref, turned(at(plan.refSpec), plan.ref), size
 	for _, p in plan.hide do
 		table.insert(o.hidden, p)
 		for _, d in p:GetChildren() do
