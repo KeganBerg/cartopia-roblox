@@ -43,6 +43,8 @@ local STORM = Assets.sprites.storm or { id = 0, regions = {} }
 local PRISON = Assets.sprites.prison or { id = 0, regions = {} }
 -- Canary Deep's (client/Mine).
 local MINE = Assets.sprites.mine or { id = 0, regions = {} }
+-- The exhaust's crackles (client/Exhaust, tools/audio/exhaustfx.py).
+local EXHAUST = Assets.sprites.exhaust or { id = 0, regions = {} }
 -- Softer remakes of everyday sounds (tools/audio/softfx.py; Kegan picked them, 2026-12-28), under the
 -- names of the ones they replace. The old ones stay as the fallback until this sprite is uploaded.
 local SOFTER = Assets.sprites.soft or { id = 0, regions = {} }
@@ -96,6 +98,10 @@ local function find(name: string): (any, any)
 	if part then
 		return MINE, part
 	end
+	part = EXHAUST.regions[name]
+	if part then
+		return EXHAUST, part
+	end
 	return nil, nil
 end
 Sfx.find = find
@@ -140,7 +146,10 @@ function Sfx.play(name: string, opts: { volume: number?, speed: number?, length:
 			end
 		end)
 	end
-	Sfx.lastAt = os.clock()
+	-- (Not the exhaust's: those come by themselves, and a button pressed then still clicks.)
+	if sp ~= EXHAUST then
+		Sfx.lastAt = os.clock()
+	end
 	task.delay(length / speed + 0.5, function()
 		s:Destroy()
 	end)

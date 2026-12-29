@@ -266,6 +266,9 @@ for _, name in { "Grass", "LeafyGrass", "Ground", "Sand", "Mud", "Snow", "Pebble
 end
 
 EngineSound.ENABLED = true
+-- Called each step you drive with the car's model, its engine note (shared/EngineNote), profile, throttle and
+-- speed: client/Exhaust's crackles go by the same revs you hear.
+EngineSound.heard = nil :: ((string?, any, any, number, number, number) -> ())?
 
 function EngineSound.start()
 	if not EngineSound.ENABLED then
@@ -308,6 +311,9 @@ function EngineSound.start()
 		end
 		c.note = EngineNote.step(c.note, c.profile, dt, speed, e.top, throttle)
 		local n = c.note
+		if EngineSound.heard and driving and not Mixer.held() then
+			EngineSound.heard(e.model, n, c.profile, throttle, speed, dt)
+		end
 		-- The engine: the cruising and pulling recordings, faded across by the load, pitched
 		-- together with the revs (eased, so a shift is a smooth glide down, never a jump); a little
 		-- louder up the revs and on the throttle, brighter on the throttle.

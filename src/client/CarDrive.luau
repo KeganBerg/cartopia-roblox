@@ -7,7 +7,8 @@
 --   - W/S or the stick's up/down is throttle and brake, A/D or left/right steers, and the car
 --     turns round its back wheels (no spinning on the spot);
 --   - a chase camera sits behind the car and swings round after it smoothly, widening a little
---     with speed; right-drag (or a drag on the right of a phone screen) looks round, the wheel
+--     with speed; it falls back as the car pulls away, dips under braking and leans into drifts
+--     (shared/SpeedFeel; still with Reduce motion on); right-drag (or a drag on the right of a phone screen) looks round, the wheel
 --     zooms;
 --   - the body rides on its springs (shared/Suspension): it lies along the hills, rolls on corners,
 --     squats pulling away, dips under braking and sinks when it lands, while the wheels stay on the
@@ -25,6 +26,7 @@ local CarFeel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 local Drift = require(ReplicatedStorage.Shared:WaitForChild("Drift")) :: any
 local Ice = require(ReplicatedStorage.Shared:WaitForChild("Ice")) :: any
 local Snowcrest = require(ReplicatedStorage.Shared:WaitForChild("Snowcrest")) :: any
+local SpeedFeel = require(ReplicatedStorage.Shared:WaitForChild("SpeedFeel"))
 local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
 local DriverPose = require(ReplicatedStorage.Shared:WaitForChild("DriverPose"))
 local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
@@ -81,7 +83,7 @@ local player = Players.LocalPlayer
 local CAM_DIST = 30 -- studs behind the car
 local CAM_HIGH = 10 -- and above its middle
 local CAM_SWING = 4 -- how fast the camera swings round behind the car
-local pulled: number? = nil -- how far back the camera is in the cliff lab (see renderStep)
+local pulled: number? = nil -- how far back the camera is while something behind the car holds it in (see renderStep)
 local LOOK_AHEAD = 10
 local FOV = 70
 local MAX_BODY_PARTS = 600
@@ -106,6 +108,7 @@ local yaw = 0 -- the car's heading (radians round Y; 0 faces -Z)
 local camYaw = 0
 local camY: number? = nil
 local fov = FOV
+local feelCam = SpeedFeel.new()
 local zoom = 1
 local orbit = 0 -- extra look-round angle from a drag
 local orbitHeld = false
@@ -624,6 +627,7 @@ local function begin()
 	camY = nil
 	orbit = 0
 	zoom = 1
+	feelCam = SpeedFeel.new()
 	fov = workspace.CurrentCamera.FieldOfView
 	sat, sitting, boarded, begun = false, nil, false, os.clock()
 	pcall(makeBody, root, humanoid, car)
@@ -981,8 +985,11 @@ local function renderStep(dt: number)
 	local centre = Vector3.new(target.X, camY :: number, target.Z)
 	local ahead = forwardOf(camYaw)
 	local speedish = math.clamp(math.abs(state.speed) / CarFeel.TOP, 0, 1.5)
-	local dist = (CAM_DIST + speedish * 6) * zoom
-	local high = CAM_HIGH * zoom + 2
+	-- (Reduce motion: it keeps one distance and one width. Stunts that carry the car keep a plain view too.)
+	local calm = Motion.reduced()
+	SpeedFeel.step(feelCam, dt, state.speed, if CarDrive.held then 0 else state.accel, side, drift.slip, calm or carried or flying or frame ~= nil)
+	local dist = (CAM_DIST + feelCam.back) * zoom
+	local high = CAM_HIGH * zoom + 2 - feelCam.dip * SpeedFeel.DIP
 	local look = centre + ahead * LOOK_AHEAD + Vector3.new(0, 3, 0)
 	local want = centre - ahead * dist + Vector3.new(0, high, 0)
 	-- Don't look through walls: pull in in front of whatever is between the car and the camera.
@@ -1025,15 +1032,22 @@ local function renderStep(dt: number)
 			want = from + (want - from).Unit * far
 		end
 		pulled = far
-	else
-		pulled = nil
+	elseif hit or pulled then
+		-- Out on the road the same, only quicker: a sign passed close by nudges the view, once.
+		local whole = (want - from).Magnitude
+		local far = whole
+		if pulled and pulled < whole then
+			far = pulled + (whole - pulled) * (1 - math.exp(-4 * dt))
+			want = from + (want - from).Unit * far
+		end
+		pulled = if hit or whole - far > 0.2 then far else nil
 	end
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
-	local wantFov = FOV + 9 * math.min(speedish, 1) + (if boosting() and state.speed > tune.top then 6 else 0)
+	local wantFov = FOV + (if calm then 0 else 9 * math.min(speedish, 1) + (if boosting() and state.speed > tune.top then 6 else 0))
 	fov += (wantFov - fov) * (1 - math.exp(-4 * dt))
 	cam.FieldOfView = fov
-	cam.CFrame = CFrame.lookAt(want, look, over)
+	cam.CFrame = CFrame.lookAt(want, look, over) * CFrame.Angles(-feelCam.dip * SpeedFeel.NOD, 0, 0) * CFrame.Angles(0, 0, -feelCam.lean)
 	local show = CarDrive.showCam
 	if show and CarDrive.showBlend > 0 then
 		cam.CFrame = cam.CFrame:Lerp(show, math.clamp(CarDrive.showBlend, 0, 1))
@@ -1084,6 +1098,8 @@ function CarDrive.place(cf: CFrame)
 	root.AssemblyLinearVelocity = Vector3.zero
 	yaw = headingOf(cf)
 	camYaw = yaw
+	feelCam = SpeedFeel.new()
+	pulled = nil
 	state.speed = 0
 	hitX, hitZ, stepX, stepZ = 0, 0, 0, 0
 end
