@@ -117,6 +117,7 @@ return {
 	carshade = { id = 73060603340201 },
 	gridslot = { id = 116773026126656 },
 	gridslotr = { id = 122143407106539 },
+	place_coast = { id = 0 },
 	place_dragway = { id = 91012265290804 },
 	place_garage = { id = 108741433969599 },
 	place_grandstand = { id = 119689192020523 },

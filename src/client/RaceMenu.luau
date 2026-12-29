@@ -779,7 +779,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local K = makeKit(parent :: GuiObject)
 		local face = K.tile({ pos = UDim2.new(), size = UDim2.fromOffset(w, h) }, name, nil, parent)
 		local fw, fh = w - 2 * INSET, h - 2 * INSET
-		K.burst(face, { c = o.colors, w = fw, h = fh, place = venuePlace(o.venue), down = true })
+		K.burst(face, { c = o.colors, w = fw, h = fh, place = o.place or venuePlace(o.venue), down = true })
 		if o.tag then
 			K.tag(face, o.tag, o.colors[1])
 		end
