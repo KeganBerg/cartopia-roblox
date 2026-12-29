@@ -435,7 +435,7 @@ end
 
 function Server.roblox(mods: { ready: (userId: number) -> boolean, pay: (userId: number, coins: number, gems: number) -> boolean, page: (userId: number, key: string) -> (), title: (userId: number, title: string) -> boolean, potion: (userId: number, id: string) -> boolean }): Server
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("LabFakeStore")) :: any)
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local HttpService = game:GetService("HttpService")
 	local RunService = game:GetService("RunService")

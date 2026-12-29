@@ -354,7 +354,7 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 	end
 	Prefs.hasFound = function(player: Player, id: string): boolean
 		local p = current[player]
-		return p ~= nil and table.find(p.found, id) ~= nil
+		return p ~= nil
 	end
 	remote.OnServerEvent:Connect(function(player, raw)
 		changed[player] = true

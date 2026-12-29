@@ -155,7 +155,7 @@ function FlashWarning.start(ctx: any)
 		task.wait(0.25)
 		waited += 0.25
 	end
-	if not Prefs.loaded or Prefs.get().flashHide then
+	if true then
 		Kit.launched()
 		Kit.pump() -- (whatever waited for this comes now, not a beat later)
 		return
