@@ -105,7 +105,7 @@ SuburbYards.REACH = 600 -- and those from this near: behind the houses, they're 
 SuburbYards.END = 238 -- the end fence's line, out from the city's ground (the hidden wall's face is 240)
 
 -- Winter and the rest: what's green, what's paved.
-type Look = { winter: boolean, season: string, hedge: string, stone: string, stoneM: string, drive: string, snow: string }
+type Look = { winter: boolean, season: string, hedge: string, stone: string, stoneM: string, drive: string, snow: string, ground: string, groundM: string }
 
 local SNOW = "#f1f5f7"
 local WOODS = { "#8a6240", "#9c7449", "#6f5138", "#a98a63" }
@@ -393,7 +393,7 @@ local SIDES = { "board", "board", "hedge", "picket" }
 local FRONTS = { "low", "picket", "brick", "low", "none" }
 local BLOOMS = { "#e2557a", "#f2c230", "#f4f4f2", "#a06bd1", "#ee7b38" }
 
-local function lookOf(season: string?): Look
+local function lookOf(season: string?, meadow: string?): Look
 	local winter = season == "winter"
 	return {
 		winter = winter,
@@ -403,6 +403,9 @@ local function lookOf(season: string?): Look
 		stoneM = "Concrete", -- (Pavement's sides look like dark brick)
 		drive = if winter then "#c9c7c2" else "#c2bcb0",
 		snow = SNOW,
+		-- (The ground's own colour and material, as the Terrain's round it.)
+		ground = if winter then "#f4f7fa" else (meadow or "#a9b793"),
+		groundM = if winter then "Snow" else "Grass",
 	}
 end
 
@@ -462,6 +465,43 @@ local function yard(Edge: any, l: any, k: Look): { Piece }
 	table.sort(gaps, function(p, q)
 		return p[1] < q[1]
 	end)
+	-- The ground banked up to the slab most homes stand on, which showed its side all round as a grey
+	-- strip (Studio, 2026-12-29).
+	if not string.find(l.name, "^house@") and not string.find(l.name, "^duplex@") and not string.find(l.name, "^townhouse@") then
+		local rise = 0.4 * s
+		-- (From (a0, b0) to (a1, b1), its high side turned `ry` to the slab.)
+		local function bank(a: number, b: number, long: number, deep: number, ry: number)
+			put({ n = "PlotBank", s = "Wedge", y = (rise - 0.01 - 0.12) / 2, w = long, h = rise - 0.01 + 0.12, d = deep, ry = ry, c = k.ground, m = k.groundM }, a, b)
+		end
+		local right, left = math.min(1.6, l.hi - half - 0.3), math.min(1.6, l.lo - half - 0.3)
+		bank(half + right / 2, 0, half * 2, right, -HALF_PI)
+		bank(-half - left / 2, 0, half * 2, left, HALF_PI)
+		bank(0, -half - 0.8, half * 2, 1.6, 0)
+		-- (In front, between the paths and the drive.)
+		local ways: { { number } } = {}
+		for _, list in { f.walks, f.drives } do
+			for _, w in list do
+				table.insert(ways, { (w[1] - w[2] / 2) * s, (w[1] + w[2] / 2) * s })
+			end
+		end
+		table.sort(ways, function(p, q)
+			return p[1] < q[1]
+		end)
+		local at = -half
+		for i = 1, #ways + 1 do
+			local to = if ways[i] then ways[i][1] else half
+			if to - at > 0.3 then
+				bank((at + to) / 2, half + 0.7, to - at, 1.4, math.pi)
+			end
+			at = if ways[i] then math.max(at, ways[i][2]) else at
+		end
+		-- (And round the corners.)
+		for _, c in { { 1, 1, HALF_PI }, { 1, -1, math.pi }, { -1, -1, -HALF_PI }, { -1, 1, 0 } } do
+			local wide, deep = if c[1] > 0 then right else left, if c[2] > 0 then 1.4 else 1.6
+			local turned = c[1] == c[2]
+			put({ n = "PlotBank", s = "CornerWedge", y = (rise - 0.01 - 0.12) / 2, w = if turned then deep else wide, h = rise - 0.01 + 0.12, d = if turned then wide else deep, ry = c[3], c = k.ground, m = k.groundM }, c[1] * (half + wide / 2), c[2] * (half + deep / 2))
+		end
+	end
 
 	-- Along the front, for homes with nothing there of their own.
 	local edging = if f.fenced then "none" else FRONTS[math.floor(hash(seed, 1, 21) * #FRONTS) + 1]
@@ -855,9 +895,9 @@ function SuburbYards.ends(Edge: any): { { number } }
 	return out
 end
 
-function SuburbYards.spots(Edge: any, season: string?): { Spot }
+function SuburbYards.spots(Edge: any, season: string?, meadow: string?): { Spot }
 	local out: { Spot } = {}
-	local k = lookOf(season)
+	local k = lookOf(season, meadow)
 	for _, l in Edge.lots() do
 		if not l.shop then
 			table.insert(out, {

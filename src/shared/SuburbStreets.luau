@@ -208,6 +208,12 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 			raised("SuburbWalk", st, S + HALF + KERB, S + WALK, slab, slabM)
 			raised("SuburbVerge", st, S - WALK - VERGE, S - WALK, green, greenM, WALK, 1, VERGE_FALL)
 			raised("SuburbVerge", st, S + WALK, S + WALK + VERGE, green, greenM, nil, -1, VERGE_FALL, if front then rowSpan() else nil)
+			-- (Along Auto Row's paving, which lies lower than the sidewalk: a sloped edging down to it.)
+			local row = if front then rowSpan() else nil
+			if row and row[1] > st[1] and row[2] < st[2] then
+				local y = Y + CURB - 0.01
+				band("SuburbEdging", row[1], row[2], S + WALK, S + WALK + KERB, y, y, stone, stoneM, nil, -1, 0.34)
+			end
 		end
 		if front then
 			-- (That ground's asphalt stops short of the kerbs in steps of its grid, sidewalk showing
@@ -277,7 +283,7 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 	-- the seam, from that ground down into the Terrain.
 	do
 		local line = Edge.BOX.v0 - S
-		local LONG, INNER, OUTER = 24, 2, 6
+		local LONG, INNER, OUTER = 24, 0.1, 6 -- (from just in from that ground's edge, which stood out of the strip further in)
 		for _, s in { -1, 1 } do
 			local v = Edge.SOLID_FROM + 4
 			while v < Edge.BOX.v0 - 4 do
@@ -297,7 +303,7 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 					local function h(u: number, b: number): number
 						return Edge.sample(Metro.toWorld(u, b)).h
 					end
-					local a0, a1 = h(u0, v) + 0.03, h(u0, to) + 0.03
+					local a0, a1 = h(u0, v) + 0.01, h(u0, to) + 0.01
 					local fall = (a0 + a1) / 2 - (h(u1, v) + h(u1, to)) / 2 + 0.35
 					-- (Its right, facing on along v, is out along u.)
 					run("SuburbVerge", (u0 + u1) / 2, v, (u0 + u1) / 2, to, INNER + OUTER, a0, a1, green, greenM, nil, -s, fall)
@@ -330,7 +336,7 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 				end
 				local cu, cv = c[1] + r * math.cos(a), c[2] + r * math.sin(a)
 				local tu, tv = -math.sin(a), math.cos(a)
-				local y = Y + b[4] - (if k % 2 == 1 then 0.008 else 0)
+				local y = Y + b[4] - (if k % 2 == 1 then 0.002 else 0)
 				run(b[1], cu - tu * reach, cv - tv * reach, cu + tu * reach, cv + tv * reach, b[3] - b[2], y, y, b[5], b[6], b[7], b[8], b[9])
 			end
 		end
