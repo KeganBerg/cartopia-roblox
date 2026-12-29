@@ -27,6 +27,7 @@ local TownView = emu.require(SSS.Server.TownView)
 local World = emu.require(SSS.Server.World)
 local Derby = emu.require(RS.Shared.Derby)
 TownView.sharedGround = true
+emu.require(RS.Shared.Models.Builder).previewMeshes = true
 World.build(game.Workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
 end, TownView.GRASS)
@@ -53,7 +54,6 @@ local function localPlayer()
 end
 if process.env.LIFE then
 	localPlayer()
-	emu.require(RS.Shared.Models.Builder).previewMeshes = true
 	local ex, ey, ez = string.match(process.env.LIFE, "([%-%d.]+),([%-%d.]+),([%-%d.]+)")
 	local Life = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.DerbyLife)
 	local folder, n = Life._preview(Vector3.new(tonumber(ex), tonumber(ey), tonumber(ez)), process.env.PHONE ~= nil)

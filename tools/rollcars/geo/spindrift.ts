@@ -1,4 +1,4 @@
-import { CylinderGeometry, LatheGeometry, TorusGeometry, Vector2 } from 'three'
+import { CylinderGeometry, TorusGeometry } from 'three'
 import type { Kit, Part } from '../CarModel'
 import { Loft } from '../loft'
 import { Surface, bodyRing, box, flatWell, glassRing, greenhouse, interior, plane, poly, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
@@ -12,14 +12,6 @@ import { SIDES, rbox, beam, lampPod, sheet, tube, wellX, type V3 } from './kit'
 // with a snowflake on each door. Our own drawing; the name is invented.
 
 export const SPINDRIFT = { len: 1.3, wid: 0.84, wheel: 0.16 }
-
-// A flared arch: a half ring round the axle from x0 out to x1, its inside at radius R, its outside
-// falling from R + t0 at the body to R + t1 at the lip.
-function flare(k: Kit, part: Part, sd: number, zz: number, cy: number, R: number, x0: number, x1: number, t0: number, t1: number) {
-  const prof = [[R + t0, x0], [R + t1, x1], [R, x1], [R, x0 + 0.005], [R - 0.07, x0 + 0.005], [R - 0.07, x0], [R + t0, x0]].map(([a, b]) => new Vector2(a, b))
-  const g = new LatheGeometry(prof, 24, sd > 0 ? Math.PI * 0.96 : -Math.PI * 0.04, Math.PI * 1.08).rotateZ((-sd * Math.PI) / 2)
-  k.add(part, g, [0, cy, zz])
-}
 
 export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   const r = SPINDRIFT.wheel
@@ -81,12 +73,9 @@ export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   const R = 0.19
   for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R))
 
-  // Flared arches out over every tyre with a black lip, mud flaps behind, a black sill between.
+  // Mud flaps behind every wheel (its arches are cut by tools/coachwork), a black sill between.
   for (const sd of SIDES) {
     for (const zz of [wz, -wz]) {
-      const x0 = 0.31
-      flare(k, 'paint', sd, zz, r, 0.174, x0, 0.472, 0.036, 0.014)
-      flare(k, 'black', sd, zz, r, 0.17, 0.462, 0.48, 0.02, 0.018)
       if (!fit.kit) k.add('black', box(0.1, 0.1, 0.008), [sd * (wellX(S, zz, R) - 0.05), 0.11, zz - R - 0.02])
     }
     if (!fit.kit) k.add('black', rbox(0.024, 0.03, 0.42, 0.008), [sd * (S.side(0) + 0.004), 0.1, 0.0])

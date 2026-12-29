@@ -251,6 +251,18 @@ function Popup.callahan(ctx: any, first: boolean?)
 			-- (On its own floor, never hanging in the air: client/CarStand.)
 			local CarStand = require(script.Parent.Parent.CarStand) :: any
 			CarStand.put(vp, picBox, { aspect = 1.7, fill = 0.74, left = true, slot = true })
+			-- (Its shapes may still be on their way: drawn again once they're in.)
+			if car.rough then
+				local shown = kind
+				task.spawn(function()
+					while vp.Parent and not DerbyCars.ready(shown) do
+						task.wait(0.5)
+					end
+					if vp.Parent then
+						redraw()
+					end
+				end)
+			end
 		end)
 		if not ok then
 			for _, ch in picBox:GetChildren() do

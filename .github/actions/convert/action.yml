@@ -44,6 +44,10 @@ runs:
       shell: bash
       run: node tools/kitfit/apply.mjs web
 
+    - name: Give every car a more realistic body with its wheels inside it (Roblox only, tools/coachwork)
+      shell: bash
+      run: node tools/coachwork/apply.mjs web
+
     - name: Add the taxi and courier rank 7 paint skins (Roblox only, tools/jobskins)
       shell: bash
       run: node tools/jobskins/apply.mjs web
