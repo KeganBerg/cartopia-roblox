@@ -21,7 +21,13 @@ local function town(player, level)
 		for id, at in PLACES do
 			table.insert(list, { uid = `lk_{id}`, def = id, x = at[1], z = at[2], level = level })
 		end
-		store.setState({ buildings = list, level = 50, fuel = 90, coins = 100000, tutorial = 99, updatedAt = os.time() * 1000 })
+		-- (Three cars on show, for the gold star over each: client/TownLife stepStars.)
+		local cars = {}
+		for i, id in { "lemans", "zenith", "lambo" } do
+			assert(require(RS.Shared.Game.data).carDef(id), id)
+			table.insert(cars, { uid = `lkcar{i}`, model = id, color = "#c62828", upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+		end
+		store.setState({ cars = cars, showcase = {}, buildings = list, level = 50, fuel = 90, coins = 100000, tutorial = 99, updatedAt = os.time() * 1000 })
 	end)
 	print("LK town ready, level", level)
 end
@@ -166,6 +172,10 @@ local function all(player)
 		else
 			task.wait(0.5)
 		end
+	end
+	for _, v in if QUICK then { "star,14,3,20,0", "star,45,18,20,0", "star,260,210,20,0", "star,420,340,20,0" } else {} do
+		look(v)
+		task.wait(8)
 	end
 	look("")
 	if not QUICK then

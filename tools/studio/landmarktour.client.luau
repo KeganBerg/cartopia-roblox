@@ -35,8 +35,26 @@ local function find(def)
 	return nil
 end
 local cam = nil
+local star = nil
 player:GetAttributeChangedSignal("LkShot"):Connect(function()
 	local def, d, h, yaw, up = string.match(tostring(player:GetAttribute("LkShot") or ""), "^(%w+),([%d%.]+),(%-?[%d%.]+),(%-?[%d%.]+),(%-?[%d%.]+)$")
+	star = nil
+	if def == "star" then
+		-- The gold star over a car on show: the camera keeps with it as the car drives.
+		local n = 0
+		for _, p in workspace:GetDescendants() do
+			if p.Name == "ShowcaseStar" then
+				local part = p:FindFirstChildWhichIsA("BasePart", true)
+				if part and part.Transparency < 1 then
+					n += 1
+					star = star or { part = part, off = Vector3.new(math.sin(math.rad(tonumber(yaw))) * d, tonumber(h), math.cos(math.rad(tonumber(yaw))) * d) }
+				end
+			end
+		end
+		print("LKLOG stars showing", n, star and star.part:IsA("MeshPart") and star.part.MeshId ~= "" and "mesh in" or "no mesh")
+		cam = nil
+		return
+	end
 	local m = def and find(def)
 	if not m then
 		cam = nil
@@ -48,6 +66,9 @@ player:GetAttributeChangedSignal("LkShot"):Connect(function()
 	cam = CFrame.lookAt(eye, at + Vector3.new(0, tonumber(up), 0))
 end)
 RunService:BindToRenderStep("LkCam", 5000, function()
+	if star and star.part.Parent then
+		cam = CFrame.lookAt(star.part.Position + star.off, star.part.Position)
+	end
 	if cam then
 		workspace.CurrentCamera.CFrame = cam
 		workspace.CurrentCamera.Focus = cam * CFrame.new(0, 0, -30)
