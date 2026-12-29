@@ -33,6 +33,13 @@ return function(test)
 				end
 			end
 			check(#film.car >= #film.view, `{id}: the drive is as long as its film`)
+			-- (Drawn once behind the still picture: something of every shot, and quickly done.)
+			local peeks, shown = CardDrive.looks(film), {}
+			for _, i in peeks do
+				check(film.view[i] ~= nil, `{id}: a look at frame {i} is past its end`)
+				shown[film.shot[i]] = true
+			end
+			check(#shown == film.shot[#film.shot] and #peeks <= #shown * 2 + 2, `{id}: {#peeks} looks see {#shown} shots`)
 			local worst, tipped, buried, flying = 0, 1, 0, 0
 			local last = 0
 			for i = 1, #film.view do

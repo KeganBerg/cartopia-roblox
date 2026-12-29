@@ -27,7 +27,7 @@ local SnowTracks = {}
 
 local FLIP = CFrame.Angles(0, math.pi, 0) -- car models face +Z, avatars -Z
 -- Tyre tracks.
-local WHEELS = { Vector3.new(-4, 0, -8.5), Vector3.new(4, 0, -8.5) } -- a car whose wheels aren't known
+local WHEELS = { Vector3.new(-2.7, 0, -3.9), Vector3.new(2.7, 0, -3.9) } -- a car whose wheels aren't known
 local WIDE = 2.1 -- the picture's width: a tyre's, with the snow pushed up on either side
 local LASTS = 20 -- seconds till it's filled in (the longest a Trail can live)
 local LONG, LONG_LOW = 420, 160 -- studs of track kept behind each wheel
