@@ -852,18 +852,31 @@ inLine = function(p: Person, dt: number)
 	local spot = clubPoint(c, CLUB.queueX + (i - 1) * CLUB.gap, CLUB.queueZ)
 	local dx, dz = spot[1] - p.pos[1], spot[2] - p.pos[2]
 	local len = math.sqrt(dx * dx + dz * dz)
-	local move = p.speed * 0.8 * FIT * dt
-	p.v = 0
-	if len > 0.02 then
+	-- (The line moves up one after another: each waits for the one ahead to have stepped off.)
+	local ahead = if i > 1 then (q :: { Person })[i - 1] else nil
+	local held = false
+	if ahead and p.face then
+		local to = clubPoint(c, CLUB.queueX + (i - 2) * CLUB.gap, CLUB.queueZ)
+		held = math.sqrt((to[1] - ahead.pos[1]) ^ 2 + (to[2] - ahead.pos[2]) ^ 2) > CLUB.gap * 0.8
+	end
+	if len > 0.02 and not held then
 		p.face = nil
-		p.v = p.speed * 0.8 * FIT * S
-		local k = math.min(1, move / len)
-		p.pos[1] += dx * k
-		p.pos[2] += dz * k
+		local top = p.speed * FIT * S
+		local most = top * 0.8
+		-- (Nor do they walk through a slower one who's still on their way.)
+		if ahead and (ahead.v or 0) > 0 and math.sqrt((ahead.pos[1] - p.pos[1]) ^ 2 + (ahead.pos[2] - p.pos[2]) ^ 2) < CLUB.gap then
+			most = math.min(most, (ahead.v :: number) * 0.9)
+		end
+		local v = PeopleMotion.pace(p.v or 0, most * math.clamp(math.cos(math.atan2(dx, dz) - p.heading), 0.4, 1), len * S, dt)
+		p.v = v
+		local move = math.min(v / S * dt, len)
+		p.pos[1] += dx / len * move
+		p.pos[2] += dz / len * move
 		turnTo(p, math.atan2(dx, dz), dt)
-		p.stride += move * S / K * 14
+		p.stride += move * S / K * 14 / PeopleMotion.effort(v, top)
 		return
 	end
+	p.v = 0
 	local a = c.turn * math.pi / 2
 	p.face = math.atan2(-math.cos(a), math.sin(a))
 	turnTo(p, p.face :: number, dt)
@@ -1634,7 +1647,7 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 	-- (Moves made in Blender: client/PeopleMotion.)
 	-- (Turning where they stand, they step round.)
 	local round = not moving and not p.sit and math.abs(p.left or 0) > 0.12
-	local effort = if p.state == "walk" and p.v then PeopleMotion.effort(p.v, p.speed * FIT * S) else nil
+	local effort = if (p.state == "walk" or p.state == "queue") and p.v then PeopleMotion.effort(p.v, p.speed * FIT * S) else nil
 	local how: Pose = PeopleMotion.pose(fig, if p.sit then "sit" elseif round then "round" elseif not moving then "stand" elseif jog then "jog" else "walk", wag, p.stride, if p.sit then seat else nil, effort)
 	if p.type == "dog" and not p.sit then
 		-- A dog walker's right arm holds the leash out.
@@ -2308,6 +2321,11 @@ TownLife._thoughtOf = thoughtOf
 TownLife._whereOf = whereOf
 TownLife._tapped = tapped
 TownLife._queues = queues
+-- (A club to queue at, for tools/emulate/queue.luau, and the bouncer's next look at the line.)
+function TownLife._club(c: any, dt: number)
+	clubsNow = { c }
+	bouncers(dt)
+end
 
 -- The townspeople's figures, for other crowds drawn the same way (client/ClubLife): a new
 -- person's look (from an id), a figure for it (`scale` for a bigger one), posing it and hiding it.
