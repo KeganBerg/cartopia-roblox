@@ -49,6 +49,9 @@ local function clear()
 	end
 end
 
+local Stats = game:GetService("Stats")
+local STATS = { "RenderCPUFrameTime", "RenderGPUFrameTime", "SceneTriangleCount", "SceneDrawcallCount", "ShadowsTriangleCount", "ShadowsDrawcallCount" }
+
 local function fly(name, seconds, at, fog)
 	local DayNight = require(Client.DayNight)
 	local owner = Instance.new("Folder")
@@ -56,7 +59,7 @@ local function fly(name, seconds, at, fog)
 	owner.Parent = workspace
 	fog.owner = owner
 	DayNight.setRaceFog(fog)
-	local t0, times = nil, {}
+	local t0, times, tally = nil, {}, {}
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	local done = false
@@ -70,6 +73,17 @@ local function fly(name, seconds, at, fog)
 		cam.Focus = cam.CFrame * CFrame.new(0, 0, -40)
 		if os.clock() > t0 and not hold then
 			table.insert(times, dt)
+			for _, key in STATS do
+				local ok, v = pcall(function()
+					return (Stats :: any)[key]
+				end)
+				if ok and type(v) == "number" then
+					local e = tally[key] or { 0, 0 }
+					e[1] += v
+					e[2] += 1
+					tally[key] = e
+				end
+			end
 		end
 		done = k >= 1 and not hold
 	end
@@ -85,6 +99,14 @@ local function fly(name, seconds, at, fog)
 		sum += t
 	end
 	local slow = times[math.max(1, math.ceil(#times * 0.95))] or 1
+	-- (What the picture costs, whatever the window is held to: ms a frame, triangles, draw calls.)
+	local cost = {}
+	for _, key in STATS do
+		if tally[key] and tally[key][2] > 0 then
+			table.insert(cost, string.format("%s=%.4g", key, tally[key][1] / tally[key][2]))
+		end
+	end
+	print("RACELOG cost " .. name .. " " .. table.concat(cost, " "))
 	print(string.format("RACELOG %s frames=%d fps=%.0f slowest5%%=%.0f front=%s", name, #times, #times / math.max(sum, 1e-3), 1 / slow, tostring(front)))
 	owner:Destroy()
 end
@@ -110,6 +132,7 @@ local function strip(id, plain)
 	require(Client.VenueDress).start()
 	local scene = m:FindFirstChild("Scene")
 	print(`RACELOG strip {id}: {parts(m)}, scenery {scene and scene:GetPivot() and #scene:GetChildren()}, built in {math.floor((os.clock() - t) * 1000)} ms`)
+	require(Client.Preload).run({ m, far }, 15)
 	local base = Vector3.new(-30000, 0, 0)
 	local fog = { color = Color3.fromHex(look.fog):Lerp(Color3.fromHex(look.sky), 0.5), near = look.fogNear * 12.5, far = look.fogFar * 12.5 }
 	fly(`strip {id} {if plain then "plain" else "sculpted"}`, 8, function(k)
@@ -133,6 +156,7 @@ local function kart(id)
 			local m = KartWorld.circuit(t)
 			local art = m:FindFirstChild("Scenery")
 			print(`RACELOG kart {id}: {parts(m)}, sculpted={art ~= nil}, built in {math.floor((os.clock() - b) * 1000)} ms`)
+			require(Client.Preload).run({ m }, 15)
 			local n, moved = t.n, 0
 			local function spot(s)
 				local i = math.floor(s) % n
@@ -161,7 +185,7 @@ local function go()
 	end
 	busy = true
 	local list = if what == "all"
-		then { "kart main", "kart docks", "kart canyon", "strip beach plain", "strip beach", "strip main plain", "strip main", "strip farm plain", "strip farm", "strip snow", "strip desert", "strip docks" }
+		then { "kart main", "kart docks", "kart canyon", "strip beach plain", "strip beach", "strip main plain", "strip main", "strip farm plain", "strip farm", "strip farm", "strip farm plain", "strip snow", "strip desert", "strip docks" }
 		else { what }
 	require(Client.TownCamera).setPaused(true)
 	for _, one in list do
