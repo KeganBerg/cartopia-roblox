@@ -272,19 +272,19 @@ export function cutDoors(data, only) {
     const sort = (list, trim) => {
       const inside = [], left = []
       for (const bit of bitsOf(list)) {
-        let x1 = -9, y0 = 9, y1 = -9, z0 = 9, z1 = -9
-        for (const tri of bit) for (const p of tri) { x1 = Math.max(x1, p[0] * side); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]) }
+        let x0 = 9, x1 = -9, y0 = 9, y1 = -9, z0 = 9, z1 = -9
+        for (const tri of bit) for (const p of tri) { x0 = Math.min(x0, p[0] * side); x1 = Math.max(x1, p[0] * side); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]) }
         const y = (y0 + y1) / 2, z = (z0 + z1) / 2, over = Math.max(d.d1 - z0, z1 - d.d0)
         // (A mirror: small, at the belt, out past the side.)
-        if (z1 - z0 < 0.14 && y1 - y0 < 0.14 && over < 0.03 && y > d.belt - 0.11 && y < d.belt + (d.open ? 0.2 : 0.11) && x1 > d.view.skin(z, d.belt - 0.03) + 0.03) { inside.push(...bit); continue }
+        if (x1 - x0 < 0.25 && z1 - z0 < 0.14 && y1 - y0 < 0.14 && over < 0.03 && y > d.belt - 0.11 && y < d.belt + (d.open ? 0.2 : 0.11) && x1 > Math.max(d.inLow, d.view.skin(z, d.belt - 0.03)) + 0.03) { inside.push(...bit); continue }
         const [got, rest] = halve(bit, trim)
         if (trim && got.length && rest.length) {
           const on = areaOf(got) / Math.max(1e-9, areaOf(bit))
-          const handle = z1 - z0 < 0.1 && y1 - y0 < 0.05 && over < 0.06, line = z1 - z0 < 0.05 && y1 < d.belt + 0.02
+          const handle = x1 - x0 < 0.1 && z1 - z0 < 0.1 && y1 - y0 < 0.05 && over < 0.06, line = z1 - z0 < 0.05 && y1 < d.belt + 0.02
           if (handle && on >= 0.1) { inside.push(...bit); continue }
           // (The windscreen's frame, leaning back over the door's window, is the car's too.)
           const frame = y0 > d.belt - 0.05 && y1 - y0 > 0.07 && z1 - z0 > 0.06 && z1 > d.d0 - (d.d0 - d.d1) * 0.45
-          if (handle || (line && on < 0.5) || (frame && on < 0.75)) { left.push(...bit); continue }
+          if (handle || (line && on < 0.5) || frame) { left.push(...bit); continue }
         }
         inside.push(...got); left.push(...rest)
       }

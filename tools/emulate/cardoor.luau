@@ -38,6 +38,7 @@ if process.env.PRETEND then
 	end
 end
 local Builder = emu.require(Shared.Models.Builder)
+local Catalog = emu.require(Shared.Models.Catalog)
 Builder.loadMeshes(1)
 -- (A door is only uploaded by a publish: until then its shapes come from the model build.)
 Builder.previewMeshes = true
@@ -90,6 +91,13 @@ for _, c in cars do
 	assert(Door.ready(c.id), `{c.id}'s door isn't in`)
 	Door.open(c.model, c.id)
 	assert(Door.isOpen(), `{c.id}'s door didn't open`)
+	-- (Nothing from the far side of the car swings with it: a limo's seats once did.)
+	local side = Catalog.DOORS[c.id].side
+	for _, name in { `door:{c.id}`, `door:{c.id}:panels` } do
+		for _, p in Catalog.MODELS[name] or {} do
+			assert(p[2] * side - p[9] / 2 > 0, `{name} reaches past the middle of the car`)
+		end
+	end
 	-- (Shut, every piece stands where Builder itself puts it on the car: half a turn round, once it's a
 	-- real mesh from Roblox's importer. In real Studio, 2026-12-29, the doors came out scattered.)
 	Door._step(0)
