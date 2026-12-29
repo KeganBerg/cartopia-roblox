@@ -116,7 +116,8 @@ for _, c in cars do
 	end
 	-- (Shut, every piece stands where Builder itself puts it on the car: half a turn round, once it's a
 	-- real mesh from Roblox's importer. In real Studio, 2026-12-29, the doors came out scattered.)
-	Door._step(0)
+	-- (Past the moment the whole car still shows, the windows not in place yet.)
+	Door._step(0.5)
 	local want, real = {}, 0
 	for _, name in { `door:{c.id}`, `shell:{c.id}` } do
 		local whole = Builder.build(name)

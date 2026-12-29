@@ -28,7 +28,6 @@ type Open = {
 	shell: { Piece },
 	car: Model?, -- the car it's on now
 	hidden: { Instance }, -- that car's parts it stands in for
-	panes: { [Instance]: boolean }, -- (the ones that are glass)
 	ref: BasePart?, -- one of them, which the rest is placed by
 	refAt: CFrame, -- (where that one stands in the car, at the car's size)
 	size: number, -- the car's size (1: as the model build made it)
@@ -37,7 +36,6 @@ type Open = {
 	near: boolean, -- put up and unseen: nobody's opened it yet
 	up: number, -- since when its pieces have stood there (os.clock())
 	cover: number, -- seconds left of the pieces standing over the whole car, before it's hidden
-	glass: number, -- and its windows, after that
 	key: string, -- which pieces they are
 	lost: number, -- since when it's had no car (os.clock()), or 0
 }
@@ -49,8 +47,9 @@ local CarDoor = {}
 -- hidden once they've stood there this long, and drawn over it for at least COVER.
 local DRAWN = 0.4
 local COVER = 0.1
-local GLASS = 0.12 -- its own windows stay this much longer: glass is drawn after the rest
 local UNSEEN = 0.985 -- (see-through enough not to be seen, and still drawn)
+-- The windows wait down inside the doors: exactly on the car's own, the two flicker.
+local SUNK = CFrame.new(0, -1.5, 0)
 
 -- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
 -- aren't in yet).
@@ -361,12 +360,8 @@ local function hang(o: Open, car: Model): boolean
 		end
 	end
 	o.car, o.ref, o.refAt, o.size = car, plan.ref, turned(at(plan.refSpec), plan.ref), size
-	table.clear(o.panes)
 	for _, p in plan.hide do
 		table.insert(o.hidden, p)
-		if p.Transparency > 0.05 then
-			o.panes[p] = true
-		end
 		for _, d in p:GetChildren() do
 			if d:IsA("Decal") then
 				table.insert(o.hidden, d)
@@ -392,9 +387,10 @@ local function draw(o: Open)
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}
 	for i, list in { o.shell, o.door } do
 		for _, p in list do
+			local pane = p.part.Transparency > 0.05
+			local seen = not o.near and (o.cover <= 0 or not pane)
 			table.insert(parts, p.part)
-			table.insert(cfs, (if i == 1 then base else open) * p.at)
-			local seen = not o.near and (o.cover <= 0 or p.part.Transparency <= 0.05)
+			table.insert(cfs, (if i == 1 then base else open) * (if pane and not seen then SUNK else CFrame.identity) * p.at)
 			p.part.LocalTransparencyModifier = if seen then 0 else UNSEEN
 			p.part.CastShadow = seen and p.shade
 			for _, t in p.tiles do
@@ -408,7 +404,7 @@ local function draw(o: Open)
 	end
 	for _, d in o.hidden do
 		local part: any = d
-		part.LocalTransparencyModifier = if o.cover > 0 or (o.glass > 0 and o.panes[d]) then 0 else 1
+		part.LocalTransparencyModifier = if o.cover > 0 then 0 else 1
 	end
 end
 
@@ -432,7 +428,6 @@ local function step(dt: number)
 		o.cover -= dt
 	else
 		o.cover = 0
-		o.glass -= dt
 		shut = Swing.step(o.swing, dt)
 	end
 	if here then
@@ -461,8 +456,8 @@ local function put(car: Model, id: string, entry: Entry): Open?
 	local folder = Instance.new("Model")
 	folder.Name = "CarDoor"
 	local o: Open = {
-		id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, panes = {}, ref = nil, refAt = CFrame.identity,
-		size = 1, swing = Swing.new(), base = nil, near = true, up = os.clock(), cover = 0, glass = 0, key = "", lost = 0,
+		id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity,
+		size = 1, swing = Swing.new(), base = nil, near = true, up = os.clock(), cover = 0, key = "", lost = 0,
 	}
 	if not hang(o, car) then
 		folder:Destroy()
@@ -522,7 +517,6 @@ function CarDoor.open(car: Model, id: any): number
 	end
 	o.near = false
 	o.cover = math.max(COVER, DRAWN - (os.clock() - o.up))
-	o.glass = GLASS
 	lastSide = entry.side
 	sound(1.8, 0.14)
 	Swing.open(o.swing)
