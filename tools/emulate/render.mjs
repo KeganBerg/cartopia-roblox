@@ -1010,6 +1010,9 @@ const high = (px) => {
 // (The words' font has to be in first: it sets where the line's baseline is.)
 ui.getBoundingClientRect()
 await document.fonts.ready
+// How far some pictures' middles are under their square's, in 36ths of it (as client/BubbleRow.SEAT):
+// a car fills only the bottom half in Roblox's emoji font, whatever Chrome's own looks like.
+const SEAT = { '🚗': 6.5, '🚙': 5, '🚜': 2, '🏁': 0.5, '📸': -2, '🕹️': 1, '🧽': 1, '🛏️': 6, '🚌': 4.5 }
 const inks = {}
 // How far a picture's middle is above its baseline, as a share of its size.
 const ink = (text, font) => {
@@ -1031,7 +1034,7 @@ const seatEmoji = () => { for (const t of document.querySelectorAll('span[data-l
   const was = t.getBoundingClientRect(), base = mark.getBoundingClientRect().bottom, box = t.parentElement.getBoundingClientRect()
   mark.remove()
   const pad = parseFloat(t.style.top) || 0
-  const at = base - up * px - pad, want = box.top + box.height / 2 - high(px)
+  const at = base - up * px - pad, want = box.top + box.height / 2 - high(px) + ((SEAT[t.textContent] ?? 0) * px * 14) / 15 / 36
   if (was.height) Object.assign(t.style, { position: 'relative', top: pad + want - at + 'px' })
 } }
 seatEmoji()

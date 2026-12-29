@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
 local Ui = require(script.Parent.Parent.Ui)
+local BubbleRow = require(script.Parent.Parent.BubbleRow)
 local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Town = require(script.Parent.Parent.Town)
@@ -290,7 +291,7 @@ function Visit.start(ctx: any)
 				end, { radius = 17, stroke = 3, drop = 3, flat = true })
 				-- Plain white with the dark outline, as every bubble over a town is (Kegan, 2026-12-29).
 				;(helpFace:FindFirstChildOfClass("UIGradient") :: UIGradient).Color = ColorSequence.new(Ui.WHITE)
-				Ui.text({ Text = actIcon(tostring(m:GetAttribute("Def") or "")), TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = helpFace })
+				BubbleRow.new(helpFace, { h = 34, size = 14, icon = 18 }).set(actIcon(tostring(m:GetAttribute("Def") or "")))
 				local tick = Ui.new("Frame", { Name = "Done", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex("#2e7d32"), BackgroundTransparency = 0.15, Parent = gui }, {
 					Ui.round(),
 					Ui.stroke(2, Ui.WHITE),
