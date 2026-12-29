@@ -36,7 +36,6 @@ local CrateScene = require(script.Parent.CrateScene)
 local Arrive = require(script.Parent.Arrive)
 local Motion = require(script.Parent.Motion)
 local RarityBg = require(script.Parent.RarityBg)
-local PackOpen = require(script.Parent.Popups.PackOpen) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
 local Square = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownSquare")) :: any
 
@@ -49,7 +48,6 @@ end
 
 local Crates = {}
 
-local TIER_GLOW = CrateScene.TIER_GLOW
 -- The dock's dark glass (rgba(24,18,38,.82)) and the prize card's (rgba(20,14,32,.9)).
 local DOCK = Color3.fromHex("#181226")
 local CARD = Color3.fromHex("#140e20")
@@ -83,8 +81,6 @@ local MAX_ALL = 10
 local live: (() -> ())? = nil
 local drawn = 0
 local timer = 0
--- The HUD's ctx (for the full-screen prize cards) and the last open that got one.
-local popCtx: any = nil
 
 -- This player's Roblox rules (they arrive as Player attributes from the server).
 local function rules(): any
@@ -411,6 +407,85 @@ local function awaitParts(o: any)
 	end
 end
 
+-- What stands behind a crate: the best cars it can give you that you don't have yet, best first (a
+-- second one only turns into coins). With fewer than three left, its rarest paints on your own car
+-- fill in.
+local function bestCars(def: any, level: number): { any }
+	local have = {}
+	for _, c in store.useGame.getState().cars do
+		have[c.model] = true
+	end
+	local list = {}
+	for _, o in crates.carOdds(def, level) do
+		local car = data.carDef(o.model)
+		if car.id == o.model and not have[o.model] then
+			table.insert(list, { car = car, worth = crates.carWorth(car) })
+		end
+	end
+	table.sort(list, function(a, b)
+		return if a.worth ~= b.worth then a.worth > b.worth else a.car.id < b.car.id
+	end)
+	-- (Each in the strongest of its own colours that isn't close to one already standing there.)
+	local out, hues = {}, {}
+	for i = 1, math.min(6, #list) do
+		local car = list[i].car
+		local color, best = car.colors[1], -1
+		for _, c in car.colors do
+			local rgb = Color3.fromHex(c)
+			local h, s, v = rgb:ToHSV()
+			-- (A dark blue disappears against the back wall.)
+			local score = s * v * (0.4 + 0.3 * rgb.R + 0.59 * rgb.G + 0.11 * rgb.B)
+			for _, other in hues do
+				local far = math.abs(h - other)
+				if math.min(far, 1 - far) < 0.08 then
+					score *= 0.3
+				end
+			end
+			if score > best then
+				color, best = c, score
+			end
+		end
+		table.insert(hues, (Color3.fromHex(color):ToHSV()))
+		table.insert(out, { model = car.id, color = color })
+	end
+	if #out < 3 then
+		local s = store.useGame.getState()
+		local got = {}
+		for _, id in crates.crateOwnedSkins(s) do
+			got[id] = true
+		end
+		local paints = {}
+		for _, o in crates.skinOdds(def) do
+			if not o.part and not got[o.id] and o.id ~= data.CUSTOM_PAINT.id then
+				table.insert(paints, o)
+			end
+		end
+		table.sort(paints, function(a, b)
+			return if a.p ~= b.p then a.p < b.p else a.id < b.id
+		end)
+		for i = 1, math.min(3 - #out, #paints) do
+			local look = CrateScene.prizeLook({ kind = "skin", skin = paints[i].id }, s.cars, paintCar(s.cars))
+			if look then
+				table.insert(out, look)
+			end
+		end
+		-- (Then its hats, on your car: a new town's Street Crate holds two or three cars and no paint.)
+		local worn = {}
+		for _, id in s.hats or {} do
+			worn[id] = true
+		end
+		for _, h in hats.crateHats(def.id) do
+			if #out < 3 and not worn[h.id] then
+				local look = CrateScene.prizeLook({ kind = "hat", hat = h.id }, s.cars, paintCar(s.cars))
+				if look then
+					table.insert(out, look)
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- Has the parts of every car these prizes are shown on sent over while the first crate opens.
 local function fetchParts(list: { any })
 	for _, o in list do
@@ -421,8 +496,6 @@ local function fetchParts(list: { any })
 	end
 end
 
--- The full-screen prize cards over the depot (Popups/PackOpen): set further down.
-local bigReveal: (list: { any }, closed: () -> ()) -> Instance?
 -- How long a quick crate's prize stays up in a ×10 run, and the last one's.
 local RUN_HOLD, LAST_HOLD = 0.66, 1.6
 
@@ -460,22 +533,10 @@ local function showOpen(pace: CrateScene.Pace, keep: boolean?)
 	CrateScene.update("open", o.drop, lookOf(o), onReveal)
 end
 
--- The ×10 results: the prize cards over the depot first, and the results once they're put away.
-local function toResults(ten: { any })
-	resultsAt, pickedAt = nil, nil
-	local function up()
-		if resultsAt == nil and state.ten == ten then
-			local _, now = CrateScene.times()
-			resultsAt, pickedAt = now, now
-		end
-	end
-	local card = bigReveal(ten, up)
-	if card then
-		-- (However it goes, the results and their buttons come up.)
-		card.Destroying:Connect(up)
-	else
-		up()
-	end
+-- The ×10 results: all ten prizes as cards under the best one, on one page.
+local function toResults()
+	local _, now = CrateScene.times()
+	resultsAt, pickedAt = now, now
 end
 
 -- ×10: the next crate, or after the last one the summary, with the rarest prize on the lift.
@@ -493,7 +554,7 @@ function Crates.tenNext()
 	else
 		state.summary = #ten
 		CrateScene.raise(1.5)
-		toResults(ten)
+		toResults()
 	end
 	redraw()
 end
@@ -508,7 +569,7 @@ local function tenSkip()
 	state.summary = #ten
 	state.tenPace = "show"
 	showOpen("show")
-	toResults(ten)
+	toResults()
 	redraw()
 end
 
@@ -527,6 +588,7 @@ end
 -- Done with what's shown: the next prize handed over late, or back to the crates.
 local function nextOne()
 	timer += 1
+	CrateScene.sendOff()
 	state.shown = false
 	if #state.queue > 1 then
 		table.remove(state.queue, 1)
@@ -558,6 +620,7 @@ local function go(count: number, free: string?, chain: boolean?)
 		state.queue = {}
 		state.ten = nil
 		state.summary = nil
+		CrateScene.sendOff()
 		CrateScene.run(def, "full")
 	end
 	state.phase = "wait"
@@ -964,50 +1027,6 @@ local function tagOf(d: any): (string?, string?)
 	return nil, nil
 end
 
--- All the prizes at once as cards (Kegan 2026-12-21, the pack opening's look): face down, then
--- flipping one by one in their rarity's colour, the rarest last; CONTINUE goes back to the depot,
--- where the prize's own buttons (Equip, Again with its price, Done) are.
-bigReveal = function(list: { any }, closed: () -> ()): Instance?
-	if not popCtx or #list == 0 then
-		return nil
-	end
-	local items = {}
-	local top = 1
-	for _, o in list do
-		local d = o.drop
-		local tier = math.clamp(crates.dropTier(d) + 1, 1, 4)
-		top = math.max(top, tier)
-		local title, _sub, icon = prizeInfo(d, state.carsAt)
-		if d.coins ~= nil and (d.kind == "coins" or d.kind == "dupe" or d.kind == "skindupe" or d.kind == "piecedupe") then
-			title = `+{Ui.commas(d.coins)}`
-		end
-		local tag = tagOf(d)
-		local look = lookOf(o)
-		table.insert(items, {
-			name = title,
-			rank = CARD_RANK[tier],
-			color = Color3.fromHex(RARITY_FACE[tier][2]),
-			tag = RARITY[tier],
-			chips = if tag then { tag } else nil,
-			art = function(box: Frame, w: number, h: number)
-				prizeArt(box, d, w, h, icon, look)
-			end,
-		})
-	end
-	-- (Never let a card that fails to draw stop the depot: it carries on without one.)
-	local ok, err = pcall(PackOpen.show, popCtx, {
-		head = if #list > 1 then `{#list} crates opened!` else "Crate opened!",
-		opener = "none",
-		burst = { rank = CARD_RANK[top], color = Color3.fromHex(RARITY_FACE[top][1]) },
-		items = items,
-	}, closed)
-	if not ok then
-		warn("Crates: prize cards failed: " .. tostring(err))
-		return nil
-	end
-	return err :: any
-end
-
 -- The name under the prize: rarity ribbon, the name in big outlined letters, and its short line.
 -- Anchored by its bottom at `pos`; `big` is the name's text size. The ribbon arrives first, then the
 -- name, then the line under it, on the clock `beat` (`quick`: in a ×10 run, and gone again at `leave`).
@@ -1108,14 +1127,16 @@ local summaryPopped: any = nil
 local function prizeCard(parent: Instance, i: number, d: any, x: number, y: number, cw: number, ch: number, sel: boolean, pop: boolean, rise: number, span: number): TextButton
 	local tier = crates.dropTier(d) + 1
 	local face = RARITY_FACE[tier]
-	local card = Ui.new("TextButton", { Name = `Tile{i}`, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + cw / 2, y + ch / 2 - (if sel then 12 else 0)), Size = UDim2.fromOffset(cw, ch), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = parent }, {
+	local card = Ui.new("TextButton", { Name = `Tile{i}`, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + cw / 2, y + ch / 2 - (if sel then 12 else 0)), Size = UDim2.fromOffset(cw, ch), BackgroundTransparency = 1, ZIndex = 6, Parent = parent })
+	-- Its solid side, a few px under its face. (Both are pieces of the card: a child always draws over
+	-- its parent, and the side darkened the whole face.)
+	Ui.new("Frame", { Name = "Side", Position = UDim2.fromOffset(0, 6), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(face[2]):Lerp(Ui.BLACK, 0.45), ZIndex = 5, Parent = card }, {
+		Ui.corner(16),
+	})
+	Ui.new("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, ZIndex = 6, Parent = card }, {
 		Ui.corner(16),
 		Ui.stroke(if sel then 5 else 3, if sel then Ui.WHITE else Color3.fromHex(RARITY_EDGE[tier])),
 		Ui.gradient(face[1], face[2]),
-	})
-	-- Its solid side, a few px under it.
-	Ui.new("Frame", { Name = "Side", Position = UDim2.fromOffset(0, 6), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(face[2]):Lerp(Ui.BLACK, 0.45), ZIndex = 5, Parent = card }, {
-		Ui.corner(16),
 	})
 	local pad = math.max(5, math.floor(cw * 0.06))
 	local winH = math.floor(ch * 0.62)
@@ -1169,20 +1190,12 @@ local function prizeCard(parent: Instance, i: number, d: any, x: number, y: numb
 		})
 		Ui.text({ Text = tag, TextSize = 16, Size = UDim2.fromScale(1, 1), Stroke = 1.5, StrokeColor = INK, ZIndex = 11, Parent = t })
 	end
-	if sel then
-		-- Picked: a warm glow round it.
-		Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 16, 1, 16), BackgroundTransparency = 1, ZIndex = 4, Parent = card }, {
-			Ui.corner(22),
-			Ui.stroke(8, Color3.fromHex(TIER_GLOW[tier]), 0.45),
-		})
-	end
 	-- One by one, left to right, up from under the screen at full size.
 	arrive(card, "results", { delay = (i - 1) * 0.045, len = 0.75, dy = rise, span = span, solid = true })
 	return card
 end
 
 function Crates.draw(parent: Instance, ctx: any)
-	popCtx = ctx
 	drawn += 1
 	local me = drawn
 	local root = Ui.new("Frame", { Name = "Depot", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3, Parent = parent })
@@ -1236,6 +1249,9 @@ function Crates.draw(parent: Instance, ctx: any)
 				state.pick = def.id
 				CrateScene.run(def, "full")
 			end
+		end
+		if state.phase == "idle" then
+			CrateScene.showPrizes(bestCars(def, level))
 		end
 		local buyable = Policy.canBuyCrate(r, def.pay)
 		local freeHere = freeOf(def.id)
@@ -1691,11 +1707,14 @@ function Crates.debugOdds(kind: string)
 	state.odds = kind
 	redraw()
 end
--- (The ×10 results come up as if the prize cards had just been put away.)
+-- (Straight to the ×10 results.)
 function Crates.debugResults()
 	showOpen("show")
 	local _, now = CrateScene.times()
 	resultsAt, pickedAt = now, now
+end
+function Crates.debugDone()
+	nextOne()
 end
 function Crates.debugOpen(count: number)
 	go(count)
