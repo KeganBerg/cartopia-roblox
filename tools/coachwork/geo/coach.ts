@@ -116,10 +116,17 @@ function cutOut(g: BufferGeometry, cuts: Cut[]) {
     list.push([0, 0, 1, c.zz + c.R], [0, 0, -1, -(c.zz - c.R)])
     return list
   })
+  // (Most pieces are clear of every arch: seen from their corners alone.)
+  const P = at[0].array
+  let near = false
+  for (let i = 0; i < count * 3 && !near; i += 9) for (const c of cuts) {
+    if (!(Math.max(P[i] * c.sd, P[i + 3] * c.sd, P[i + 6] * c.sd) <= c.xin || Math.min(P[i + 2], P[i + 5], P[i + 8]) >= c.zz + c.R || Math.max(P[i + 2], P[i + 5], P[i + 8]) <= c.zz - c.R || Math.min(P[i + 1], P[i + 4], P[i + 7]) >= c.r + c.R)) { near = true; break }
+  }
+  if (!near) return g
   let polys: number[][][] = [], changed = false
   const keep: number[][][] = []
   for (let t = 0; t < count; t += 3) {
-    const v = [0, 1, 2].map((j) => at.flatMap((q) => Array.from({ length: q.itemSize }, (_, c) => q.array[(t + j) * q.itemSize + c] as number)))
+    const v = [0, 1, 2].map((j) => { const o: number[] = []; for (const q of at) for (let c = 0, m = q.itemSize; c < m; c++) o.push(q.array[(t + j) * m + c]); return o })
     polys = [v]
     cuts.forEach((c, n) => {
       const zs = v.map((p) => p[2]), xs = v.map((p) => p[0] * c.sd), ys = v.map((p) => p[1])

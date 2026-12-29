@@ -18,7 +18,7 @@
 // It also measures where a driver sits (CABIN), so the game can seat the player's avatar in the
 // driver's seat at a size that fits under the roof with its hands on the wheel.
 
-import { BoxGeometry, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import { BoxGeometry, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { roundedBox } from './roundedBox'
 
@@ -216,14 +216,47 @@ function shellBox(k: Kit, parts: string[]): [number, number, number] {
 }
 
 function caster(mesh: Mesh | null) {
-  const ray = new Raycaster()
+  const g = mesh?.geometry as BufferGeometry | undefined
+  const at = g?.getAttribute('position'), idx = g?.index
+  const n = g && at ? (idx ? idx.count : at.count) / 3 : 0
+  // Each triangle's first corner, its two edges, and the box round it: hundreds of rays are cast at
+  // the same few thousand triangles, and nearly all of those are nowhere near the ray.
+  const T = new Float64Array(n * 9), B = new Float64Array(n * 6)
+  for (let t = 0; t < n; t++) {
+    const c = [0, 1, 2].map((k) => { const i = idx ? idx.getX(t * 3 + k) : t * 3 + k; return [at!.getX(i), at!.getY(i), at!.getZ(i)] })
+    for (let k = 0; k < 3; k++) {
+      T[t * 9 + k] = c[0][k]
+      T[t * 9 + 3 + k] = c[1][k] - c[0][k]
+      T[t * 9 + 6 + k] = c[2][k] - c[0][k]
+      B[t * 6 + k] = Math.min(c[0][k], c[1][k], c[2][k]) - 1e-9
+      B[t * 6 + 3 + k] = Math.max(c[0][k], c[1][k], c[2][k]) + 1e-9
+    }
+  }
   // Distance to the first surface from p along d (Infinity if none within far).
   return (p: V3, d: V3, far = 3): number => {
-    if (!mesh) return Infinity
-    ray.set(new Vector3(...p), new Vector3(...d).normalize())
-    ray.far = far
-    const hit = ray.intersectObject(mesh, false)[0]
-    return hit ? hit.distance : Infinity
+    const l = Math.hypot(d[0], d[1], d[2]) || 1
+    const dx = d[0] / l, dy = d[1] / l, dz = d[2] / l
+    const reach = Math.min(far, 1e3)
+    const x0 = Math.min(p[0], p[0] + dx * reach), x1 = Math.max(p[0], p[0] + dx * reach)
+    const y0 = Math.min(p[1], p[1] + dy * reach), y1 = Math.max(p[1], p[1] + dy * reach)
+    const z0 = Math.min(p[2], p[2] + dz * reach), z1 = Math.max(p[2], p[2] + dz * reach)
+    let best = Infinity
+    for (let t = 0, b = 0, i = 0; t < n; t++, b += 6, i += 9) {
+      if (B[b] > x1 || B[b + 3] < x0 || B[b + 1] > y1 || B[b + 4] < y0 || B[b + 2] > z1 || B[b + 5] < z0) continue
+      const ax = T[i + 3], ay = T[i + 4], az = T[i + 5], bx = T[i + 6], by = T[i + 7], bz = T[i + 8]
+      const hx = dy * bz - dz * by, hy = dz * bx - dx * bz, hz = dx * by - dy * bx
+      const det = ax * hx + ay * hy + az * hz
+      if (det === 0) continue
+      const sx = p[0] - T[i], sy = p[1] - T[i + 1], sz = p[2] - T[i + 2]
+      const u = (sx * hx + sy * hy + sz * hz) / det
+      if (u < 0 || u > 1) continue
+      const qx = sy * az - sz * ay, qy = sz * ax - sx * az, qz = sx * ay - sy * ax
+      const v = (dx * qx + dy * qy + dz * qz) / det
+      if (v < 0 || u + v > 1) continue
+      const w = (bx * qx + by * qy + bz * qz) / det
+      if (w >= 0 && w <= far && w < best) best = w
+    }
+    return best
   }
 }
 
@@ -297,7 +330,20 @@ function cutLid(k: Kit, parts: string[], x0: number, x1: number, z0: number, z1:
       const names = Object.keys(src.attributes).sort((p, q) => (p === 'position' ? -1 : q === 'position' ? 1 : 0))
       const attrs = names.map((n) => src.getAttribute(n))
       const pos = src.getAttribute('position')
-      const vert = (i: number): Vert => attrs.flatMap((at) => Array.from({ length: at.itemSize }, (_, c) => at.array[i * at.itemSize + c] as number))
+      // (Most pieces are nowhere near the box: seen from their corners alone, before any is taken apart.)
+      const P = pos.array
+      let touches = false
+      for (let t = 0; t < pos.count && !touches; t += 3) {
+        const i = t * 3
+        touches = !(Math.max(P[i + 1], P[i + 4], P[i + 7]) < y0 || Math.min(P[i + 1], P[i + 4], P[i + 7]) > y1 || Math.max(P[i], P[i + 3], P[i + 6]) <= x0 || Math.min(P[i], P[i + 3], P[i + 6]) >= x1
+          || Math.max(P[i + 2], P[i + 5], P[i + 8]) <= z0 || Math.min(P[i + 2], P[i + 5], P[i + 8]) >= z1)
+      }
+      if (!touches) return g
+      const vert = (i: number): Vert => {
+        const v: Vert = []
+        for (const at of attrs) for (let c = 0, n = at.itemSize; c < n; c++) v.push(at.array[i * n + c])
+        return v
+      }
       const tris: Vert[][] = []
       let changed = false
       for (let t = 0; t < pos.count; t += 3) {
