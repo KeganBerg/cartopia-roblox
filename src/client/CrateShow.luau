@@ -56,13 +56,13 @@ function CrateShow.prizes(parent: Instance, cars: { Car }, wide: boolean, at: nu
 	local next = 1
 	for i, s in stands(wide) do
 		-- (A car whose shapes aren't here gives its place to the next: never an empty plinth.)
-		local car: Car?, m: Model? = nil, nil
+		local m: Model? = nil
 		while cars[next] and not m do
-			car = cars[next]
+			local car = cars[next]
 			m = Thumb.carModel(car.model, { color = car.color, finish = car.finish, stripe = car.stripe }, nil, car.mods, car.skin, nil)
 			next += 1
 		end
-		if not car or not m then
+		if not m then
 			break
 		end
 		local base = CFrame.new(ORIGIN + P(s.x, 0, s.z))
