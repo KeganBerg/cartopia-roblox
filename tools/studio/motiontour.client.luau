@@ -306,7 +306,7 @@ end
 
 -- The driver's door, close up: open and held, then shut. Says what's drawn in its place and that all
 -- of it is gone again after.
-local function doors()
+local function doors(warming)
 	local CarDoor = require(Client:WaitForChild("CarDoor"))
 	local CarDrive = require(Client:WaitForChild("CarDrive"))
 	local GetIn = require(Client:WaitForChild("GetIn"))
@@ -336,6 +336,46 @@ local function doors()
 			local cf = root.CFrame
 			return CFrame.lookAt(cf * Vector3.new(-side * out, up, back), cf * Vector3.new(0, 0, 0))
 		end
+	end
+	-- (MoRun = "warm": first openings only, four fresh cars for each way of getting their shapes in beforehand.)
+	if warming then
+		local ways = {
+			{ "", "gtr", "camper", "trail", "woodie" },
+			{ "view", "bug", "rally", "charger", "salon" },
+			{ "ghost", "hellcat", "raiden", "zenith", "cw_van_f" },
+			{ "apart", "kitsune", "shaggy", "sprint", "cw_muscle_n" },
+		}
+		for i = 2, 5 do
+			for _, way in ways do
+				local id = way[i]
+				put:InvokeServer(at, true, id)
+				task.wait(2)
+				CarDoor.WARM = way[1]
+				pcall(function()
+					remote:InvokeServer("door", { model = id })
+				end)
+				local t0 = os.clock()
+				while not CarDoor.ready(id) and os.clock() - t0 < 8 do
+					task.wait(0.1)
+				end
+				task.wait(1)
+				local car = CarDrive.drawn()
+				local name = `{if way[1] == "" then "now" else way[1]} {id}`
+				from(CarDoor.side(), 6, 2.5, 9)
+				task.wait(0.8)
+				print("MO warm", name, "ready", CarDoor.ready(id), "drawn", car ~= nil)
+				if car and CarDoor.ready(id) then
+					player:SetAttribute("MoAt", name .. " open")
+					CarDoor.open(car, id)
+					task.wait(1.2)
+					CarDoor.shut()
+					task.wait(0.6)
+				end
+			end
+		end
+		view = nil
+		print("MOEND warm")
+		return
 	end
 	for _, c in { { "stallion" }, { "civic" }, { "civic", true }, { "lambo" }, { "cw_van_n" } } do
 		local id, skin = c[1], c[2]
@@ -414,7 +454,9 @@ player:GetAttributeChangedSignal("MoRun"):Connect(function()
 	player:SetAttribute("MoRun", nil)
 	view = nil
 	if v ~= "stop" then
-		if v == "driver" then
+		if v == "warm" then
+			task.spawn(doors, true)
+		elseif v == "driver" then
 			task.spawn(car, "miata", true)
 		else
 			task.spawn(if v == "car" then car elseif v == "snow" then snow elseif v == "seats" then seats elseif v == "doors" then doors else people)

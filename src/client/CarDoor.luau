@@ -10,6 +10,7 @@
 -- Looks only: nobody waits for it. A car driven off has its door pulled shut on the way.
 
 local ContentProvider = game:GetService("ContentProvider")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -43,6 +44,9 @@ local CarDoor = {}
 -- whole car this long before it's hidden, or its body blinks out.
 local COVER = 0.12
 
+-- How the shapes are drawn once before they're needed: "" (they aren't), "view", "ghost" or "apart".
+CarDoor.WARM = ""
+
 -- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
 -- aren't in yet).
 CarDoor.ON = true
@@ -63,6 +67,46 @@ local lastSide = 1
 local function entryOf(id: any): Entry?
 	local all = Catalog.DOORS
 	return if type(id) == "string" and type(all) == "table" then all[id] else nil
+end
+
+-- Draws models for a second where nobody sees them, so their shapes are on the graphics card by the time they're
+-- wanted: Roblox leaves out everything drawn along with a new shape until that's in.
+local function drawOnce(models: { Model })
+	local camera = workspace.CurrentCamera
+	if CarDoor.WARM == "view" then
+		local gui = Instance.new("ScreenGui")
+		gui.Name, gui.ResetOnSpawn = "CarDoorShapes", false
+		local frame = Instance.new("ViewportFrame")
+		frame.Size, frame.BackgroundTransparency, frame.ImageTransparency = UDim2.fromOffset(48, 48), 1, 0.98
+		local eye = Instance.new("Camera")
+		eye.CFrame = CFrame.lookAt(Vector3.new(14, 8, 18), Vector3.zero)
+		eye.Parent = frame
+		frame.CurrentCamera = eye
+		frame.Parent = gui
+		for _, m in models do
+			m.Parent = frame
+		end
+		gui.Parent = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		task.wait(1)
+		gui:Destroy()
+	elseif CarDoor.WARM == "ghost" then
+		for _, m in models do
+			for _, d in m:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+					d.LocalTransparencyModifier = 0.985
+				end
+			end
+			m.Parent = workspace
+		end
+		local t0 = os.clock()
+		while os.clock() - t0 < 1 do
+			for _, m in models do
+				m:PivotTo(camera.CFrame * CFrame.new(0, 8, -45))
+			end
+			RunService.RenderStepped:Wait()
+		end
+	end
 end
 
 local warm: { [string]: boolean } = {} -- each car's door shapes: being fetched (false), fetched (true)
@@ -93,6 +137,7 @@ function CarDoor.ready(id: any): boolean
 				table.insert(models, Builder.build(name))
 			end
 			ContentProvider:PreloadAsync(models)
+			drawOnce(models)
 			for _, m in models do
 				m:Destroy()
 			end
@@ -283,7 +328,11 @@ local function hang(o: Open, car: Model): boolean
 		return false
 	end
 	letGo(o)
-	o.folder:ClearAllChildren()
+	for _, d in o.folder:GetChildren() do
+		if d:IsA("BasePart") then
+			d:Destroy()
+		end
+	end
 	o.door, o.shell = {}, {}
 	local size = plan.ref.Size.X / plan.refSpec[9]
 	local function at(p: any): CFrame
@@ -401,7 +450,14 @@ function CarDoor.open(car: Model, id: any)
 	drop()
 	local folder = Instance.new("Model")
 	folder.Name = "CarDoor"
-	local o: Open = { id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity, size = 1, swing = Swing.new(), base = nil, cover = COVER, lost = 0 }
+	if CarDoor.WARM == "apart" then
+		-- (Roblox draws what's in a model with a Humanoid on its own, apart from what's round it.)
+		local h = Instance.new("Humanoid")
+		h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		h.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		h.Parent = folder
+	end
+	local o: Open = { id = id, entry = entry, folder = folder, door = {}, shell = {}, car = nil, hidden = {}, ref = nil, refAt = CFrame.identity, size = 1, swing = Swing.new(), base = nil, cover = if CarDoor.WARM == "view" or CarDoor.WARM == "ghost" then 0 else COVER, lost = 0 }
 	if not hang(o, car) then
 		folder:Destroy()
 		return
