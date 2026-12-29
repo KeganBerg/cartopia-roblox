@@ -106,6 +106,7 @@ local function draw(show: string, size: string)
 	end
 	scale.Scale = math.clamp(math.min(w / 1280, h / 800), 0.66, 1.3)
 	root.Size = UDim2.fromOffset(w / scale.Scale, h / scale.Scale)
+	root.AbsoluteSize = Vector2.new(w, h)
 	if show == "fuel" then
 		Hud.show("fuel", 0.62, 2, "KEEP UP!", false)
 	elseif show == "losing" then
@@ -124,8 +125,10 @@ local function draw(show: string, size: string)
 		one.Position = UDim2.new(0.5, 0, 0, 300)
 		one.Size = UDim2.fromOffset(620, 56)
 		one.BackgroundColor3 = roblox.Color3.fromHex("#1c2b45")
+		one.AbsoluteSize = Vector2.new(620, 56) * scale.Scale
+		one.AbsolutePosition = Vector2.new(0, 300 * scale.Scale)
 		one.Parent = t
-		Hud.show("fuel", 0.08, 5, "SOMEONE'S IN ITS SEAT!", false)
+		Hud.show("fuel", 0.08, 5, "GET BESIDE IT!", false)
 		Hud.leap(0.5, 0.3, function() end)
 	elseif show == "hold" then
 		Hud.show("hold", 0.45, 5, "HOLD IT ON THE ROAD!", false)
