@@ -91,6 +91,15 @@ local function before(on, settle)
 	DayNight.raceFog = nil
 	task.wait(settle or 10)
 end
+-- (A cone takes its brightness when it's hung: the ones already up are given it here.)
+local function hung(bright)
+	FogLight.LAMP.bright = bright
+	for _, p in workspace:WaitForChild("FogLight"):GetChildren() do
+		if p.Name == "LampCone" then
+			p:FindFirstChildOfClass("Beam").Brightness = bright
+		end
+	end
+end
 local function both(name)
 	before(true)
 	shoot(name .. " BEFORE")
@@ -98,13 +107,13 @@ local function both(name)
 	shoot(name .. " AFTER")
 	if QUICK then
 		local L, S = FogLight.LAMP, FogLight.SUN
-		L.bright *= 1.5
-		-- (A cone takes its brightness when it's hung.)
+		hung(L.bright * 1.5)
 		before(false)
 		S.strength = NEW.sun * 1.5
 		task.wait(8)
 		shoot(name .. " STRONG")
-		L.bright, S.strength = L.bright / 1.5, NEW.sun
+		hung(L.bright / 1.5)
+		S.strength = NEW.sun
 	end
 end
 -- Before and after by turns; each turn is counted for 4 s.
