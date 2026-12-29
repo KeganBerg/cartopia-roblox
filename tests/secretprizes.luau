@@ -43,6 +43,8 @@ local WANT = {
 	manor = { car = "phantasm", aura = "poltergeist", coins = 600000, gems = 6000, luck = 2 },
 	-- The Temple of the Stone Serpent (Kegan's "Build it as planned", 2026-12-27 12:55 UTC).
 	stoneserpent = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000, luck = 2 },
+	-- The Ember Forge (Kegan's "Build it as planned", 2026-12-29 17:18 UTC).
+	emberforge = if require("../src/shared/Forge").OPEN then { car = "caldera", aura = "firefall", coins = 600000, gems = 6000, luck = 1.9 } else nil,
 	-- Blackgull Prison (Kegan's "Build it as planned", 2026-12-27 23:07 UTC).
 	blackgull = if require("../src/shared/Blackgull").OPEN then { car = "contraband", aura = "searchlight", coins = 700000, gems = 7000, luck = 2 } else nil,
 	-- Canary Deep (Kegan's "Build it as planned", 2026-12-28 02:44 UTC).

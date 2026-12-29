@@ -279,6 +279,15 @@ if shared("Fathom").OPEN then
 		end
 	end
 end
+-- (The Ember Forge, once it's open: shared/Forge.)
+if shared("Forge").OPEN then
+	for i, p in ExplorerBook.PAGES do
+		if p.id == "secret:stoneserpent" then
+			table.insert(ExplorerBook.PAGES, i + 1, secret("emberforge", "The Ember Forge", "🌋", "Hammering has been heard inside Mount Ember when the lava runs"))
+			break
+		end
+	end
+end
 -- (Blackgull Prison, once it's open: shared/Blackgull.)
 if shared("Blackgull").OPEN then
 	for i, p in ExplorerBook.PAGES do

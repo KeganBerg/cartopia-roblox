@@ -67,7 +67,8 @@ export type Orbit = { n: number, r: number, y: number, speed: number, tilt: numb
 export type Toy = { model: string, color: string, deep: string }
 -- Beams of light from the feet up into the sky. lean: a searchlight instead: its top circles this
 -- many studs out, `spin` turns a second, setting off `start` turns round and opening to `wide`.
-export type Pillar = { x: number, z: number, height: number, width: number, colors: { string }, lean: number?, spin: number?, start: number?, wide: number? }
+-- fall: a thread of lava pouring down out of the sky instead, in its picture's own colours.
+export type Pillar = { x: number, z: number, height: number, width: number, colors: { string }, lean: number?, spin: number?, start: number?, wide: number?, fall: boolean? }
 -- Lightning: n zigzag bolts round the body (radius r), flashing at random.
 export type Bolts = { n: number, r: number, top: number?, colors: { string } }
 -- A crown of n glowing points on the head.
@@ -103,6 +104,7 @@ local LENS, RAILS = "lens", "rails"
 local SWEEP = "lampsweep"
 local CRACKS, GEM = "gemcracks", "cutgem"
 local TOYCAR = "toycar"
+local CRUST = "lavacrust"
 
 -- A soft disc of light on the ground under the player.
 local function disc(colors: { string }, size: number, light: number?): Emit
@@ -136,6 +138,13 @@ local function cloud(top: string, topShade: string, base: string, baseShade: str
 		{ n = 3, r = 0.7, y = 6.8, speed = -0.05, emit = puffs(top, topShade, 2.7) },
 		more,
 	}
+end
+-- Where one of Firefall's threads of lava lands: drops thrown up and falling back, and its hot spot.
+local function splash(x: number, z: number): Emit
+	return { at = V(x, FEET + 0.15, z), tex = DROP, rate = 26, life = { 0.4, 0.7 }, speed = { 5, 10 }, spread = 42, size = { 0.24, 0.08 }, accel = V(0, -26, 0), light = 0.1, colors = { "#ffb52e", "#ff4d0a", "#b81f00" }, along = true, fade = { 0, 0, 0.1, 1 } }
+end
+local function hotspot(x: number, z: number): Emit
+	return { at = V(x, FEET + 0.14, z), tex = GLOW, rate = 3, life = { 0.8, 1 }, speed = { 0.01, 0.01 }, size = { 2.3, 2.6 }, light = 0.3, colors = { "#ffb52e", "#ff5a14" }, locked = true, flat = true }
 end
 -- A star that twinkles: grows in, then shrinks away.
 local TWINKLE = { { 0, 0 }, { 0.3, 1 }, { 1, 0 } }
@@ -1652,6 +1661,35 @@ Auras.LOOKS = {
 		trail = { width = 4.2, life = 1.5, colors = { "#ffd9f6", "#c25bff", "#4b1a9e" } },
 	},
 
+	-- Mount Ember's hidden forge (the Caldera poured, driven out and cooled in the sea). Threads of lava
+	-- falling out of the sky round you, splashing on a pool of cracked black crust.
+	firefall = {
+		colors = { "#ffe08a", "#ff6a14", "#5c1712" },
+		blurb = "Firefall: lava pours down round you and splashes on glowing black crust",
+		icon = DROP,
+		emit = {
+			-- The crust: two copies out at a time, one easing in as the other goes, so the seams smoulder.
+			{ at = V(0, FEET + 0.1, 0), tex = CRUST, rate = 0.5, life = { 4, 4 }, speed = { 0.01, 0.01 }, size = { 10.5, 10.5 }, light = 0, colors = { "#ffffff" }, locked = true, flat = true, fadeKeys = { { 0, 1 }, { 0.25, 0 }, { 0.75, 0 }, { 1, 1 } } },
+			disc({ "#ff5a14" }, 13, 0.4),
+			-- Each fall's splash: drops thrown up and pulled back down, and the hot spot it lands on.
+			splash(-2.7, 0.8),
+			splash(2.6, 1.1),
+			splash(1.3, -2.8),
+			hotspot(-2.7, 0.8),
+			hotspot(2.6, 1.1),
+			hotspot(1.3, -2.8),
+			-- Embers off the crust.
+			{ at = V(0, FEET + 0.2, 0), tex = EMBER, rate = 16, life = { 1.6, 2.6 }, speed = { 1.5, 3.4 }, spread = 48, size = { 0.42, 0.1 }, accel = V(0, 1.6, 0), drag = 0.5, light = 0.35, colors = { "#ffb52e", "#ff5a14", "#d92a00" }, fade = { 0.2, 0, 0.1, 1 } },
+			{ at = V(0, FEET + 0.4, 0), tex = SMOKE, rate = 2, life = { 1.8, 2.6 }, speed = { 0.8, 1.6 }, spread = 50, size = { 1, 2 }, accel = V(0, 0.8, 0), spin = 16, fade = { 1, 0.7, 0.8, 1 }, colors = { "#4a2a22", "#15100f" } },
+		},
+		pillars = {
+			{ x = -2.7, z = 0.8, height = 34, width = 0.95, colors = { "#ffffff" }, fall = true },
+			{ x = 2.6, z = 1.1, height = 34, width = 0.8, colors = { "#ffffff" }, fall = true },
+			{ x = 1.3, z = -2.8, height = 34, width = 1.1, colors = { "#ffffff" }, fall = true },
+		},
+		trail = { width = 4.2, life = 1.5, colors = { "#ffe08a", "#ff5a14", "#3a0f0a" } },
+	},
+
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
 	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
 	-- tilted rings of current, a column of sea light.
@@ -2392,6 +2430,11 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		b.Attachment0, b.Attachment1 = a0, a1
 		local w = if dress(b, if pl.lean then "towerbeam" else "pillar", if pl.lean then 0 else 0.12, math.max(1, math.round(pl.height / 25))) then pl.width * 2 + 0.3 else pl.width
 		b.Width0, b.Width1 = w, pl.wide or w * 0.5
+		if pl.fall then
+			-- (About 14 studs a second, its picture repeating every 7.)
+			local worn = dress(b, "lavafall", 2, math.max(1, math.round(pl.height / 7)))
+			b.Width0, b.Width1 = if worn then pl.width else pl.width * 0.3, if worn then pl.width * 0.7 else pl.width * 0.2
+		end
 		if pl.lean then
 			table.insert(anim.lamps, { pillar = pl, a = a1 })
 			a1.Position = Auras.lampAt(pl, 0)
@@ -2401,6 +2444,10 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 		b.Color = seq(pl.colors)
 		b.LightEmission = 0.45
 		b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.95), NumberSequenceKeypoint.new(0.05, 0.6), NumberSequenceKeypoint.new(0.5, 0.8), NumberSequenceKeypoint.new(1, 1) })
+		if pl.fall then
+			b.LightEmission = 0.15
+			b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		end
 		b.Parent = a0
 	end
 	-- Lightning: each bolt a zigzag of short beams from the storm cloud to the ground, moved and

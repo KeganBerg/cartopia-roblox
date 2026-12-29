@@ -980,6 +980,17 @@ AREAS.clifflab = {
 		return out
 	end,
 }
+-- The Ember Forge's rooms under Mount Ember (shared/ForgeRooms: the pieces that never move).
+AREAS.forge = {
+	pieces = function()
+		local Rooms = emu.require(RS.Shared.ForgeRooms)
+		local out = {}
+		for id, r in Rooms.ROOMS do
+			framed(Rooms.pieces(id, 7), out, r.x, r.y, r.z, 0)
+		end
+		return out
+	end,
+}
 -- The Lost Valley (shared/LostValley, ValleyPlaces), and the Temple of the Stone Serpent's rooms far
 -- under it (shared/SerpentRooms: the pieces that never move). Ground: the valley's own; the rooms
 -- are closed hollows with none.

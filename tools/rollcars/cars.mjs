@@ -467,4 +467,13 @@ export const ROLL_CARS = [
     shape: { len: 1.44, wid: 0.84, track: 0.38, body: 0.24, lift: 0.07, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.16, drop: 0, nose: 0.03 },
     wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#1c1712', seat: '#7a1f3a' },
   },
+  // The prize of the forge under Mount Ember (Roblox only, shared/Forge; Kegan's approved plan
+  // 2026-12-29, look shown to him before the forge opens): a wedge of black volcanic glass, molten in
+  // its cracks. PI 143. Never rolled, sold or in a crate; event: nothing sells it.
+  {
+    id: 'caldera', name: 'Caldera', body: 'caldera', geo: 'calderaGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 162, grip: 126, weight: 20, skill: 'nitro', likes: ['glasstower', 'club', 'firehouse'], colors: ['#1b181d', '#5c1712', '#39424d'],
+    shape: { len: 1.56, wid: 0.88, track: 0.406, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.06, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.152, drop: 0.02, nose: 0.08 },
+    wheels: { rim: 'split', rimColor: '#2a262c', caliper: '#ff5a14', seat: '#3a1a12' },
+  },
 ]

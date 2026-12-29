@@ -3747,6 +3747,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"club", "hq", "garage"},
         colors = {"#3f1770", "#8f1d3f", "#14524a"}
+    },
+    {
+        id = "caldera",
+        name = "Caldera",
+        body = "caldera",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 162,
+        grip = 126,
+        weight = 20,
+        skill = "nitro",
+        likes = {"glasstower", "club", "firehouse"},
+        colors = {"#1b181d", "#5c1712", "#39424d"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

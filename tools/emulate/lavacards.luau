@@ -113,6 +113,12 @@ local DRAW = {
 		Client.pill(nil)
 		Client.pill({ left = "Lava behind", right = "12.4 s", bar = 0.4 })
 	end,
+	pour = function(ctx)
+		SandKit.hud = function()
+			return ctx.gui
+		end
+		emu.require(client.ForgeWorks)._panel()
+	end,
 	lamp = function(ctx)
 		local f = Instance.new("Frame")
 		f.Size, f.Position, f.BackgroundTransparency = UDim2.fromOffset(280, 280), UDim2.fromOffset(120, 0), 1

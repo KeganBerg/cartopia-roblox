@@ -42,6 +42,11 @@ do
 	if Fathom.OPEN then
 		Prefs.FINDABLE.fathom = true
 	end
+	-- (And the Ember Forge: shared/Forge.)
+	local Forge = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Forge")) else (require :: any)("../shared/Forge")) :: any
+	if Forge.OPEN then
+		Prefs.FINDABLE.emberforge = true
+	end
 	-- (And Blackgull Prison: shared/Blackgull.)
 	local Gull = (if roblox then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Blackgull")) else (require :: any)("../shared/Blackgull")) :: any
 	if Gull.OPEN then
