@@ -156,13 +156,13 @@ end
 -- lamps come on, it squats on its back wheels and pulls away, bending further left. Where it is and
 -- how far it has gone in metres; `spin` is how much further its wheels have turned than it has gone.
 export type Away = { x: number, z: number, heading: number, gone: number, spin: number, steer: number, squat: number, sink: number, lamps: boolean }
-CrateMotion.AWAY_TURN = 0.6
+CrateMotion.AWAY_TURN = 0.55
 -- When the next crate starts to drop: as the car pulls out, so it lands just behind its tail and the
 -- lift never stands empty.
-CrateMotion.AWAY_CLEAR = 0.87
+CrateMotion.AWAY_CLEAR = 0.7
 -- How far it goes before it's out of any screen's picture.
 CrateMotion.AWAY_OUT = 11
-local OUT_FROM, OUT_BEND, OUT_PULL = -0.95, -0.075, 7.5
+local OUT_FROM, OUT_BEND, OUT_PULL = -0.95, -0.075, 9.5
 function CrateMotion.away(t: number, from: number): Away
 	local x = math.clamp(t / CrateMotion.AWAY_TURN, 0, 1)
 	local k = x * x * (3 - 2 * x)

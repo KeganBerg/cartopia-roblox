@@ -1200,7 +1200,7 @@ function CrateScene.update(phase: Phase, drop: any?, look: CarLook?, onReveal: (
 end
 
 -- How long after a prize that doesn't drive off starts to go down the next crate falls in.
-local SINK_CLEAR = 0.15
+local SINK_CLEAR = 0.2
 
 -- Done with an opened crate: it folds away into the lift and what it held leaves. A car drives off
 -- (your own in its new paint, hat or part too); coins and the rest go down with the turntable.
@@ -1230,7 +1230,7 @@ function handOver(s: Stage, quick: boolean)
 	local clear = if drives then Motion.AWAY_CLEAR elseif quick then 0.05 else SINK_CLEAR
 	leaving = {
 		s = s, car = car, at = clock, cam = workspace.CurrentCamera.CFrame, turn = turn, clear = clear,
-		fold = if quick then 0.26 elseif drives then 0.62 else 0.5,
+		fold = if quick then 0.26 else 0.62,
 		len = clear + (if quick then PACE.quick.drop else PACE.full.drop), -- (the camera's back as it lands)
 	}
 	stage = nil
@@ -1259,9 +1259,9 @@ local function stepLeaving(dt: number)
 	if l.car then
 		local a = Motion.away(t, l.turn)
 		s.plate.visible = t < l.len - 0.05
-		place(s.plate, CFrame.new(ORIGIN + P(0, PLATE_Y + (LIFT - 0.03 - PLATE_Y) * a.sink, 0)) * CFrame.Angles(0, if a.gone > 0 then Motion.away(0.59, l.turn).heading else a.heading, 0))
+		place(s.plate, CFrame.new(ORIGIN + P(0, PLATE_Y + (LIFT - 0.03 - PLATE_Y) * a.sink, 0)) * CFrame.Angles(0, if a.gone > 0 then Motion.away(Motion.AWAY_TURN, l.turn).heading else a.heading, 0))
 	else
-		local at = CFrame.new(ORIGIN + P(0, PLATE_Y - 2.1 * fold, 0)) * CFrame.Angles(0, l.turn, 0)
+		local at = CFrame.new(ORIGIN + P(0, PLATE_Y - 1.75 * fold, 0)) * CFrame.Angles(0, l.turn, 0)
 		s.plate.visible = x < 1
 		place(s.plate, at)
 		s.prizeNode.visible = s.prizeNode.visible and x < 1
