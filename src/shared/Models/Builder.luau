@@ -27,6 +27,7 @@ local WHEELS: { [string]: any } = (Catalog :: any).WHEELS or {}
 local SPINS: { [string]: any } = (Catalog :: any).SPINS or {}
 local PANEL_DROPS: { [string]: any } = (Catalog :: any).PANEL_DROPS or {}
 local TRIM: { [string]: any } = (Catalog :: any).TRIM or {}
+local TAIL = "#ff1744" -- a tail lamp's red
 -- Parts left out in some seasons (part index -> seasons): marked "Hide" for client/SeasonLook.
 local SEASON_HIDE: { [string]: { [number]: string } } = (Catalog :: any).SEASON_HIDE or {}
 
@@ -1201,6 +1202,10 @@ local function template(name: string): Model?
 	-- WHEELS, PANEL_DROPS, TRIM and SPINS point at.
 	-- (And a door's, by Catalog.DOORS.)
 	local numbered = mod or name:sub(1, 5) == "door:" or name:sub(1, 6) == "shell:" or MOD_DROPS[name] ~= nil or WHEELS[name] ~= nil or PANEL_DROPS[name] ~= nil or TRIM[name] ~= nil or SPINS[name] ~= nil
+	-- A car's headlight glass, and its tail lamps (every car's are the one red): client/CarLamps lights
+	-- them at night.
+	local heads = TRIM[name] and TRIM[name].lights
+	local car = TRIM[name] ~= nil or WHEELS[name] ~= nil
 	local missing = false
 	local stood = false
 	local hide = SEASON_HIDE[name]
@@ -1222,6 +1227,10 @@ local function template(name: string): Model?
 			end
 			if numbered then
 				part.Name = tostring(i)
+			end
+			local look = car and Catalog.LOOKS[p[12]]
+			if look and ((heads and table.find(heads, i)) or look.color == TAIL and not look.paint) then
+				part:AddTag("CarLamp")
 			end
 			if hide and hide[i] then
 				part:SetAttribute("Hide", hide[i])
