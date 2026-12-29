@@ -25,6 +25,9 @@ return function(test)
 			if it.gems then
 				gems += 1
 				assert(it.gems >= 60 and it.gems <= 300, it.id)
+			elseif it.earn then
+				assert(not it.coins and Homes.buyItemCost(it.id, { coins = 1e9, gems = 1e9 }) == nil, `{it.id} is for sale`)
+				assert(Homes.sellValue(it.id).coins == 0, `{it.id} sells`)
 			else
 				assert(it.coins >= 250 and it.coins <= 12000, it.id)
 			end
@@ -194,6 +197,51 @@ return function(test)
 		for tid, wide in Metro.FLAT_WIDE do
 			assert(wide[1] == Homes.TIERS[tid].w + 4, `{tid}: shop width = flat + 4`)
 			assert(#HomeStreet.flats(tid) >= 4, `{tid}: some flats over shops`)
+		end
+	end)
+
+	-- The ride photo: there's bare wall for it in every home, furnished; it lies flat on it, faces the
+	-- room, and shares it with nothing.
+	test("homes: a picture hangs flat on a wall in every kind of home", function()
+		local HomeWalls = require("../src/shared/HomeWalls")
+		local it = Homes.item("ride-photo")
+		assert(it and it.wall and it.earn, "no ride photo")
+		for _, tier in Homes.ORDER do
+			local flats = {}
+			if Homes.TIERS[tier].street then
+				for _, e in HomeStreet.flats(tier) do
+					table.insert(flats, { e.flat, { f = e.f }, e.id })
+				end
+			end
+			for _, e in HomeTowers.flats(towers, tier) do
+				table.insert(flats, { e.flat, HomeTowers.storey(e.f), e.flat.id })
+			end
+			assert(#flats > 0, tier)
+			for n = 1, #flats, math.max(1, math.floor(#flats / 4)) do
+				local flat, st, id = flats[n][1], flats[n][2], flats[n][3]
+				local plan = HomeWalls.on(HomeTowers.plan(flat, if flat.street then nil else st), flat, st)
+				local set = Homes.starterFor(tier)
+				local x, z, r = plan.nearest(set, it, 0, flat.d / 2)
+				assert(x, `nowhere to hang it in {id}`)
+				local off = plan.hang(set, it, x, z, r)
+				assert(off and math.abs(off) <= HomeWalls.REACH, `{id}: {off}`)
+				assert(Homes.fits(plan, set, it, x, z, r), `{id}: doesn't fit where it hangs`)
+				-- (A second one goes beside it, never into it, however far off the wall it's asked for.)
+				local two = table.clone(set)
+				table.insert(two, { i = it.id, x = x, z = z, r = r, c = 1 })
+				for _, k in { -1, 0, 1 } do
+					assert(not Homes.fits(plan, two, it, x + (if r % 2 == 1 then k else 0), z + (if r % 2 == 1 then 0 else k), r), `{id}: two in one place`)
+				end
+				-- Not in the middle of the room, nor on top of another.
+				local nx, nz = HomeWalls.facing(r)
+				assert(not Homes.fits(plan, set, it, x + nx * 4, z + nz * 4, r), `{id}: hangs in the air`)
+				local with = table.clone(set)
+				table.insert(with, { i = it.id, x = x, z = z, r = r, c = 1 })
+				assert(not Homes.fits(plan, with, it, x, z, r), `{id}: two in one place`)
+				-- (It keeps its place when the layout is checked again.)
+				local kept, away = Homes.fitAll(plan, with)
+				assert(away == 0 and #kept == #with, `{id}: put away`)
+			end
 		end
 	end)
 

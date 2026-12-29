@@ -17,6 +17,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rentals = require(Shared:WaitForChild("IslandRentals")) :: any
+local SunCloth = require(Shared:WaitForChild("SunCloth")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
 local Server = {}
@@ -72,6 +73,7 @@ local function partOf(p: any): BasePart
 	part.CFrame = cf
 	part.Color = Color3.fromHex(p.c)
 	part.Material = material(p.m)
+	part.MaterialVariant = SunCloth.of(p.n, p.m, p.shade) or ""
 	if p.t then
 		part.Transparency = p.t
 	end

@@ -5,6 +5,7 @@
 -- stands in for the web's post-processing with ColorCorrection, Bloom and Atmosphere.
 
 local Lighting = game:GetService("Lighting")
+local MaterialService = game:GetService("MaterialService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,6 +16,7 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Raceway = require(Shared:WaitForChild("Raceway")) :: any
 local Derby = require(Shared:WaitForChild("Derby")) :: any
 local SunPath = require(Shared:WaitForChild("SunPath")) :: any
+local SunCloth = require(Shared:WaitForChild("SunCloth")) :: any
 local Horizon = require(script.Parent.Horizon)
 local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
@@ -288,6 +290,28 @@ local function rays(night: number, dusk: number)
 	sun.Spread = DayNight.RAYS.spread
 end
 
+-- ---------- Sun through cloth ----------
+-- Awnings, flags and sails glow in their own colour while the sun's on them (shared/SunCloth): one
+-- material's strength for all of them, written only when it's moved enough to see.
+DayNight.cover = 0 -- how much cloud there is, 0..1 (client/TownWeather)
+local clothWas = -1
+local function cloth(night: number, dusk: number)
+	local race = DayNight.raceFog
+	local strength, r, g, b = SunCloth.glow(night, dusk, DayNight.cover)
+	if DayNight.indoor or DayNight.film or (race and race.room) then
+		strength = 0
+	end
+	strength = math.round(strength * 100) / 100
+	if strength ~= clothWas then
+		local variant: any = MaterialService:FindFirstChild(SunCloth.VARIANT)
+		if variant then
+			clothWas = strength
+			variant.EmissiveTint = Color3.new(r, g, b)
+			variant.EmissiveStrength = strength
+		end
+	end
+end
+
 -- ---------- A place's own grade ----------
 -- The desert's warmth, the snow resort's crisp cold and so on lie on the town's one colour grade,
 -- easing in and out as the player comes and goes. (Each had a full-screen effect of its own,
@@ -377,6 +401,7 @@ local function light(now: number)
 	bloom.Threshold = look.threshold + 0.25
 	bloom.Size = 24
 	rays(night, dusk)
+	cloth(night, dusk)
 
 	-- Indoors (the Crate Depot, closed in high over the town): its own dim light and dark haze, the
 	-- town's air stepping out as for a race.

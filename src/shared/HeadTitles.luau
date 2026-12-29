@@ -6,7 +6,7 @@
 local HeadTitles = {}
 
 -- Bottom to top. A title not in this list isn't moved.
-HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle", "HomeTitle", "StreakTitle", "ChaseTitle", "JobTitle", "HeistTitle", "TrackTitle", "NightTitle", "SpeedTitle", "LeapTitle" }
+HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle", "HomeTitle", "StreakTitle", "ChaseTitle", "JobTitle", "HeistTitle", "TrackTitle", "NightTitle", "SpeedTitle", "LeapTitle", "RushTitle" }
 -- The event trophy a player shows off (client/EventBadges) floats over the whole stack, this
 -- many studs square.
 HeadTitles.TOP = "EventTrophy"
@@ -32,6 +32,9 @@ HeadTitles.ATTR = "HeadTitle"
 -- On a character that's hidden on this screen (inside a car it isn't really driving: client/MineCart):
 -- no titles and no aura about it.
 HeadTitles.UNSEEN = "Unseen"
+-- Set on a character, on this screen only, while they stand reading something their titles would hang
+-- in front of (client/GemRush's board): kept there, only not drawn.
+HeadTitles.ASIDE = "TitlesAside"
 
 local RANK: { [string]: number } = {}
 for i, n in HeadTitles.ORDER do
@@ -201,6 +204,7 @@ function HeadTitles.stack(head: Instance)
 	local char = head.Parent
 	local choice = if char and char:GetAttribute(HeadTitles.UNSEEN) then "none" else choiceOf(head)
 	local shown = HeadTitles.shown(names, choice)
+	local far = if char and char:GetAttribute(HeadTitles.ASIDE) then 0.1 else HeadTitles.MAX_DISTANCE
 	local showing = {}
 	for _, n in names do
 		guis[n].Enabled = shown[n] == true
@@ -223,7 +227,7 @@ function HeadTitles.stack(head: Instance)
 			end
 			g.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
 		end
-		g.MaxDistance = HeadTitles.MAX_DISTANCE
+		g.MaxDistance = far
 		g.AlwaysOnTop = false
 		g.LightInfluence = 0
 	end
@@ -242,7 +246,7 @@ function HeadTitles.stack(head: Instance)
 			end
 			top.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
 		end
-		top.MaxDistance = HeadTitles.MAX_DISTANCE
+		top.MaxDistance = far
 		top.AlwaysOnTop = false
 		top.LightInfluence = 0
 	end
@@ -306,9 +310,11 @@ function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 	if char then
 		table.insert(list, char.ChildAdded:Connect(car))
 		table.insert(list, char.ChildRemoved:Connect(car))
-		table.insert(list, char:GetAttributeChangedSignal(HeadTitles.UNSEEN):Connect(function()
-			HeadTitles.stack(head)
-		end))
+		for _, name in { HeadTitles.UNSEEN, HeadTitles.ASIDE } do
+			table.insert(list, char:GetAttributeChangedSignal(name):Connect(function()
+				HeadTitles.stack(head)
+			end))
+		end
 		local inCar = char:FindFirstChild("Car")
 		if inCar then
 			car(inCar)

@@ -30,6 +30,7 @@ local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
+local SunCloth = require(Shared:WaitForChild("SunCloth")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
@@ -67,7 +68,6 @@ local Fathom = require(Shared:WaitForChild("Fathom")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
 local Route55 = require(Shared:WaitForChild("Route55")) :: any
 local PastTown = require(Shared:WaitForChild("PastTown")) :: any
-local Surfaces = require(Shared:WaitForChild("Surfaces")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -179,7 +179,6 @@ type Farm = {
 	gone: boolean?, -- dropped while it was being built: what that build made is cleared at the end
 	version: (() -> string)?, -- its pieces are made again when this changes (shared/PastMarks)
 	made: string?, -- (what it said when they were made)
-	surf: boolean?, -- wears the game's own surfaces (shared/Surfaces)
 	tag: string?, -- "farm:<seed>" or "shed:<id>": Farmland.built hears when its pieces are built
 }
 
@@ -259,6 +258,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	end
 	part.Color = Color3.fromHex(p.c)
 	part.Material = material(p.m)
+	part.MaterialVariant = SunCloth.of(p.n, p.m, p.shade) or ""
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.CanCollide = p.solid == true
@@ -554,9 +554,6 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				part.Transparency = 1
 				part.CastShadow = false
 			end
-			if f.surf and not hidden then
-				Surfaces.wear(part, p.m)
-			end
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.
 				part.CastShadow = false
@@ -819,7 +816,6 @@ function Farmland.start()
 				rows = s.rows,
 				wide = s.wide,
 				tower = s.far,
-				surf = true,
 			})
 		end
 		-- Mango Key (shared/Island): the Coast Road's asphalt and lines, Port Sol's shops, square,
@@ -895,7 +891,6 @@ function Farmland.start()
 					gull = s.gull,
 					version = s.version,
 					tag = s.tag,
-					surf = s.surf,
 				})
 			end
 		end

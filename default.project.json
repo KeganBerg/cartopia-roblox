@@ -52,11 +52,15 @@
     },
     "MaterialService": {
       "$className": "MaterialService",
+      "$properties": {
+        "FabricName": "SurfFabric"
+      },
       "CarPaint": { "$path": "src/materials/CarPaint.model.json" },
       "CarPaintLight": { "$path": "src/materials/CarPaintLight.model.json" },
       "CarPaintDark": { "$path": "src/materials/CarPaintDark.model.json" },
       "CarPaintBlack": { "$path": "src/materials/CarPaintBlack.model.json" },
-      "SurfFabric": { "$path": "src/materials/SurfFabric.model.json" }
+      "SurfFabric": { "$path": "src/materials/SurfFabric.model.json" },
+      "SurfSunCloth": { "$path": "src/materials/SurfSunCloth.model.json" }
     },
     "HttpService": {
       "$className": "HttpService",
