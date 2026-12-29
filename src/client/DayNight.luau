@@ -220,8 +220,8 @@ end
 
 -- Out on Mango Key the sun stays at least this high (degrees). Roblox stops drawing the sun's glare on
 -- parts some 600 studs off, and with the sun lower than this its glare on the open sea ran into that
--- line: a pale block with a hard, straight edge (Studio 2026-12-28).
-DayNight.ISLAND_SUN = 45
+-- line: a pale block with a hard, straight edge. (Studio 2026-12-29: still faint at 45 and 50, gone at 60.)
+DayNight.ISLAND_SUN = 60
 
 export type Air = { density: number, offset: number, color: Color3, decay: Color3, glare: number, haze: number }
 

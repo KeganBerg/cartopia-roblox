@@ -119,7 +119,7 @@ workspace:GetAttributeChangedSignal("LightCar"):Connect(function()
 	p.Anchored, p.CanCollide, p.Transparency, p.Size = true, false, 1, Vector3.one
 	p.CFrame = CFrame.lookAt(ground - ahead * 25 + Vector3.new(0, 2.5, 0), ground + ahead * 10)
 	if string.find(tostring(workspace:GetAttribute("LightCar")), "^nose") then
-		p.CFrame = at * CFrame.new(0, 2, -car:GetExtentsSize().Z / 2 - 0.5) * CFrame.Angles(math.rad(-8), 0, 0)
+		p.CFrame = at * CFrame.Angles(0, math.pi, 0) * CFrame.new(0, 2, -car:GetExtentsSize().Z / 2 - 0.5) * CFrame.Angles(math.rad(-8), 0, 0) -- (the model faces +Z)
 	end
 	beam = Instance.new("SpotLight")
 	beam.Face, beam.Angle, beam.Range, beam.Brightness, beam.Color = Enum.NormalId.Front, HEAD.angle, HEAD.range, HEAD.brightness, HEAD.color
