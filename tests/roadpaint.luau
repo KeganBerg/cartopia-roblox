@@ -32,4 +32,32 @@ return function(test)
 		end
 		assert(edges > 1500 and dashes > 400, `{edges} edge lines, {dashes} dashes`)
 	end)
+
+	test("roadpaint: up close the lines lie flush, and the Terrain under them doesn't cover them", function()
+		-- (The Terrain's ground: straight from the middle of one 4-stud voxel to the next.)
+		local function ground(x: number, z: number): number
+			local u, v = (x - 2) / 4, (z - 2) / 4
+			local iu, iv = math.floor(u), math.floor(v)
+			local fu, fv = u - iu, v - iv
+			local function at(a: number, b: number): number
+				return Landscape.sample((iu + a) * 4 + 2, (iv + b) * 4 + 2).h
+			end
+			return (at(0, 0) * (1 - fu) + at(1, 0) * fu) * (1 - fv) + (at(0, 1) * (1 - fu) + at(1, 1) * fu) * fv
+		end
+		local all, under = 0, 0
+		for i = 1, #spots, 11 do
+			local s = spots[i]
+			local cy, sy = math.cos(s.yaw), math.sin(s.yaw)
+			for _, q in s.make() do
+				assert(q.low <= 0.06, `{q.n} stands {q.low} proud up close`)
+				local x, z = s.x + q.u * cy + q.v * sy, s.z - q.u * sy + q.v * cy
+				local top = s.y - 0.6 + q.y + q.h / 2 - (q.proud - q.low)
+				all += 1
+				if ground(x, z) > top then
+					under += 1
+				end
+			end
+		end
+		assert(all > 1000 and under <= all * 0.01, `{under} of {all} lines under the ground`)
+	end)
 end

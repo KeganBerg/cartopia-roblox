@@ -2194,6 +2194,156 @@ local function approach(n: string, scale: number, ry: number, hx: number, hz: nu
 	}
 end
 
+-- ---- Room round each step --------------------------------------------------------------------------
+-- Every stand needs head room, every ladder its climber's whole width clear all the way up, and every
+-- jump its way clear. The course follows the sizes of the game's models, so any car redrawn a hair
+-- wider lays another one: these hold whatever they are (2026-12-29: tucked wheels put a stone over a
+-- ladder, and tests/skyrun, which plays by the same rules, stopped the publish).
+
+-- What's solid: { x, z, half width, half depth, cos, sin, bottom, top, round, a post }.
+type Solid = { any }
+local function solidBox(x: number, z: number, w: number, d: number, ry: number, bot: number, top: number, round: boolean, post: boolean): Solid
+	return { x, z, w / 2, d / 2, math.cos(ry), math.sin(ry), bot, top, round, post }
+end
+
+local function headRoom(s: any, list: { Solid }): boolean
+	for _, q in list do
+		if not q[10] and q[7] < s.top + 6.1 and q[8] > s.top + 1.45 then
+			local dx, dz = s.x - q[1], s.z - q[2]
+			if math.abs(dx * q[5] - dz * q[6]) < q[3] + 0.2 and math.abs(dx * q[6] + dz * q[5]) < q[4] + 0.2 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function climbable(L: any, list: { Solid }): boolean
+	local c, n, side = math.cos(L.ry), math.sin(L.ry), L.side or 1
+	for _, q in list do
+		if q[8] > L.y0 + 0.6 and q[7] < L.y1 - 0.05 and math.abs(q[1] - L.x) < q[3] + q[4] + 5 and math.abs(q[2] - L.z) < q[3] + q[4] + 5 then
+			for a = -2, 2 do
+				for _, o in { 0.9, 2.25, 3.6 } do
+					local dx = L.x + c * a + n * side * o - q[1]
+					local dz = L.z - n * a + c * side * o - q[2]
+					local hit = if q[9] then dx * dx + dz * dz < q[3] * q[3] else math.abs(dx * q[5] - dz * q[6]) <= q[3] and math.abs(dx * q[6] + dz * q[5]) <= q[4]
+					if hit then
+						return false
+					end
+				end
+			end
+		end
+	end
+	return true
+end
+
+-- Two stands' nearest points: how far apart, and the pairs of points that near ({ x0, z0, x1, z1 }:
+-- stands side by side have more than one).
+local function nearest(a: any, b: any): (number, { { number } })
+	local all = {}
+	local best = math.huge
+	local function from(p: any, q: any, flip: boolean)
+		local c, n = math.cos(q.ry), math.sin(q.ry)
+		for _, k in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+			local px, pz = along(p.x, p.z, p.ry, k[1] * p.w / 2, k[2] * p.d / 2)
+			local dx, dz = px - q.x, pz - q.z
+			local qx, qz = along(q.x, q.z, q.ry, math.clamp(dx * c - dz * n, -q.w / 2, q.w / 2), math.clamp(dx * n + dz * c, -q.d / 2, q.d / 2))
+			local d = math.sqrt((px - qx) ^ 2 + (pz - qz) ^ 2)
+			best = math.min(best, d)
+			table.insert(all, if flip then { qx, qz, px, pz, d } else { px, pz, qx, qz, d })
+		end
+	end
+	from(a, b, false)
+	from(b, a, true)
+	local out = {}
+	for _, e in all do
+		if e[5] <= best + 0.01 then
+			table.insert(out, e)
+		end
+	end
+	return best, out
+end
+
+-- The jump from one stand to the next: near enough, and nothing in its way (from a stud back from the
+-- near edge to a bit in from the far one).
+local function jumpClear(a: any, b: any, list: { Solid }): boolean
+	local rise = b.top - a.top
+	if b.via ~= "hop" then
+		return true
+	end
+	local gap, ways = nearest(a, b)
+	if math.abs(rise) <= SkyRun.STEP_UP and gap < 0.6 then
+		return true
+	end
+	if rise >= 0 and gap > SkyRun.carry(rise) - 2 then
+		return false
+	end
+	local total = gap + 2.2
+	for _, e in ways do
+		local x0, z0 = e[1], e[2]
+		local ux, uz = if gap > 0 then (e[3] - x0) / gap else 0, if gap > 0 then (e[4] - z0) / gap else 0
+		for k = 1, 9 do
+			local t = k / 10
+			local x, z = x0 + ux * (total * t - 1), z0 + uz * (total * t - 1)
+			local y = math.max(a.top + math.max(SkyRun.arc(total * t), math.min(rise, 0)), math.min(a.top, b.top))
+			for _, q in list do
+				if y + 4.8 > q[7] and y + 0.15 < q[8] then
+					local dx, dz = x - q[1], z - q[2]
+					if math.abs(dx * q[5] - dz * q[6]) < q[3] + 0.9 and math.abs(dx * q[6] + dz * q[5]) < q[4] + 0.9 then
+						-- (Not the two stands themselves.)
+						local own = false
+						for _, s in { a, b } do
+							own = own or (math.abs(q[1] - s.x) < 1e-6 and math.abs(q[2] - s.z) < 1e-6 and math.abs(q[8] - s.top) < 1e-6)
+						end
+						if not own then
+							return false
+						end
+					end
+				end
+			end
+		end
+	end
+	return true
+end
+
+-- Is there room round the step just laid (the pieces, stands, ladders and models after these counts)?
+-- The new ones among what's there, and what's there among the new ones.
+local LOOK_BACK = { pieces = 700, stands = 90, ladders = 12, models = 30 }
+local function roomy(pieces0: number, stands0: number, ladders0: number, models0: number): boolean
+	local old: { Solid }, new: { Solid } = {}, {}
+	for i = math.max(1, pieces0 - LOOK_BACK.pieces), #C.pieces do
+		local p = C.pieces[i]
+		if p.solid and p.s ~= "Truss" then
+			local upright = p.s == "Cylinder" and p.rz ~= nil -- (its w is its height)
+			local w, h = if upright then p.h else p.w, if upright then p.w else p.h
+			table.insert(if i > pieces0 then new else old, solidBox(p.x, p.z, w, p.d, p.ry or 0, p.y - h / 2, p.y + h / 2, upright, p.n == "Post"))
+		end
+	end
+	for i = math.max(1, models0 - LOOK_BACK.models), #C.models do
+		-- (What stands up over a model's landing box, like a sign: client/SkyRun makes it solid.)
+		local m = C.models[i]
+		local top, k = C.stands[m.stand].top, m.scale
+		for _, b in profile(m.name).boxes do
+			if b[3] * k + m.y >= top - 0.3 and (b[2] - b[1]) * (b[6] - b[5]) * k * k > 1 then
+				local x, z = along(m.x, m.z, m.yaw, (b[1] + b[2]) / 2 * k, (b[5] + b[6]) / 2 * k)
+				table.insert(if i > models0 then new else old, solidBox(x, z, (b[2] - b[1]) * k, (b[6] - b[5]) * k, m.yaw, m.y + b[3] * k, m.y + b[4] * k, false, false))
+			end
+		end
+	end
+	for i = math.max(2, stands0 - LOOK_BACK.stands), #C.stands do
+		local s, was = C.stands[i], C.stands[i - 1]
+		if not headRoom(s, new) or not jumpClear(was, s, new) or (i > stands0 and not (headRoom(s, old) and jumpClear(was, s, old))) then
+			return false
+		end
+	end
+	for i = math.max(1, ladders0 - LOOK_BACK.ladders), #C.ladders do
+		if not climbable(C.ladders[i], new) or (i > ladders0 and not climbable(C.ladders[i], old)) then
+			return false
+		end
+	end
+	return true
+end
+
 local function buildSky()
 	local nest = SkyRun.CROWS_NEST
 	-- The climb winds round an axis over the big tower, out to AXIS_R from it.
@@ -2237,16 +2387,8 @@ local function buildSky()
 			table.insert(l, { i, q } :: { any })
 		end
 	end
-	-- (Where you climb each post's ladder: nothing goes over that, however lately the post was put up.)
-	local climbs: { { any } } = {}
 	local function clear(b: { number }, ignore: number): boolean
 		ignore += stuck
-		for _, c in climbs do
-			local i, post, q = c[1], c[2], c[3]
-			if placed[i] == post and b[1] < q[2] and b[2] > q[1] and b[5] < q[6] and b[6] > q[5] and b[3] < q[4] and b[4] > q[3] then
-				return false
-			end
-		end
 		local function hits(q: { number }, i: number?): boolean
 			if b[1] < q[2] + 1.5 and b[2] > q[1] - 1.5 and b[5] < q[6] + 1.5 and b[6] > q[5] - 1.5 and b[3] < q[4] + 7.5 and b[4] > q[3] - 3 then
 				if not i or i <= #placed - ignore then
@@ -2336,6 +2478,9 @@ local function buildSky()
 			local beforeS = #C.stands
 			local beforeM = #C.models
 			local beforeL = #C.ladders
+			local beforeP = #placed
+			local beforeC = #C.checks
+			local wasStart, wasLadder, wasCheck = zoneStart, sinceLadder, sinceCheck
 			local ok = false
 			local si = 0
 			local from: any = nil -- (where the next step leaves from, if not this one's whole box)
@@ -2486,6 +2631,10 @@ local function buildSky()
 				for k = 1, n do
 					local hk = h0 + (hash(seed, count, 60 + k) - 0.5) * 0.7
 					local kx, kz = math.cos(hk), math.sin(hk)
+					if k == 1 then
+						-- (Its edge the way this one goes: off a long blimp's side that's a lot nearer.)
+						pr = math.min(pa, exitR(prev.w, prev.d, prev.ry, kx, kz))
+					end
 					local rise = 0.3 + hash(seed, count, 70 + k) * 1.5
 					local gap = math.min(2.4 + hash(seed, count, 80 + k) * 1.6, SkyRun.maxGap(rise) - 0.9)
 					local dist = pr + gap + 1.3
@@ -2521,20 +2670,22 @@ local function buildSky()
 					stand("PostFoot", fx, fz, prev.top + 0.07, 2.4, 3.4, 0.5, yawOf(hx, hz), "#546e7a", "DiamondPlate", "walk")
 					si = climbPost(zone.id, x, z, prev.top, height, ry, count)
 					local b = { x - 5, x + 5, prev.top, prev.top + height, z - 5, z + 5 }
-					local up = { fx - 3, fx + 3, prev.top + 0.6, prev.top + height, fz - 3, fz + 3 }
-					local open = true
-					for i = math.max(1, #placed - 6), #placed do
-						local q = placed[i]
-						if q[3] > up[3] and q[3] < up[4] and q[1] < up[2] and q[2] > up[1] and q[5] < up[6] and q[6] > up[5] then
-							open = false
-						end
-					end
-					if open and clear(b, 3) then
+					if clear(b, 3) then
 						ok = true
 						table.insert(placed, b)
-						table.insert(climbs, { #placed, b, up } :: { any })
 						sinceLadder = 0
 					end
+				end
+			end
+			if ok and not roomy(before, beforeS, beforeL, beforeM) then
+				ok = false
+				-- (Off the list of what's placed, too, and what it had counted.)
+				zoneStart, sinceLadder, sinceCheck = wasStart, wasLadder, wasCheck
+				for i = #placed, beforeP + 1, -1 do
+					placed[i] = nil
+				end
+				for i = #C.checks, beforeC + 1, -1 do
+					C.checks[i] = nil
 				end
 			end
 			if ok then
@@ -2593,10 +2744,73 @@ local function buildSky()
 		assert(count < 2000, "SkyRun: the climb didn't reach the summit")
 	end
 	-- The Summit: a golden plaza, the trophy and the prize podium, a way home.
-	local h = heading
+	-- (Out past the last stand's nearest corner, and turned, if need be, so its rim isn't over a stand
+	-- or in a jump's way on the way up to it.)
+	local function plazaAt(h: number): (number, number)
+		local hx, hz = math.cos(h), math.sin(h)
+		local c, n = math.cos(prev.ry), math.sin(prev.ry)
+		local pa = math.abs(hx * c - hz * n) * prev.w / 2 + math.abs(hx * n + hz * c) * prev.d / 2 + 2.6 + 18
+		return prev.x + hx * pa, prev.z + hz * pa
+	end
+	-- (Which way it goes, and what it'd be in the way of there: 0 is clear.)
+	local function plazaWay(): (number, number)
+		local h, least = heading, math.huge
+		for k = 0, 48 do
+			local try = heading + math.ceil(k / 2) * (if k % 2 == 0 then 0.13 else -0.13)
+			local x, z = plazaAt(try)
+			local rim = { solidBox(x, z, 54, 54, 0, prev.top - 3.6, prev.top + 1.4, true, false) }
+			local bad = 0
+			for i = math.max(2, #C.stands - 60), #C.stands do
+				if not (headRoom(C.stands[i], rim) and jumpClear(C.stands[i - 1], C.stands[i], rim)) then
+					bad += 1
+				end
+			end
+			if not jumpClear(prev, { x = x, z = z, top = prev.top + 1.5, w = 36, d = 36, ry = yawOf(math.cos(try), math.sin(try)), via = "hop" }, rim) then
+				bad += 1
+			end
+			if bad < least then
+				h, least = try, bad
+			end
+			if bad == 0 then
+				break
+			end
+		end
+		return h, least
+	end
+	local h, inWay = plazaWay()
+	if inWay > 0 then
+		-- (The last stand's too small to have the plaza next to it, like a pole top: a meteor isle
+		-- between them, out whichever way leaves both clear.)
+		local prev0, heading0 = prev, heading
+		local pieces0, stands0 = #C.pieces, #C.stands
+		for k = 0, 48 do
+			local try = heading0 + math.ceil(k / 2) * (if k % 2 == 0 then 0.13 else -0.13)
+			local ux, uz = math.cos(try), math.sin(try)
+			local dist = exitR(prev0.w, prev0.d, prev0.ry, ux, uz) + 2.8 + 7
+			local x, z, top = prev0.x + ux * dist, prev0.z + uz * dist, prev0.top + 1.5
+			local si = stand("SkyIsle", x, z, top, 14, 14, 3, yawOf(ux, uz), "#1b2340", "SmoothPlastic")
+			put({ n = "IsleRock", s = "Egg", x = x, y = top - 3.2, z = z, w = 18.2, h = 7, d = 17.5, ry = yawOf(ux, uz) + 0.5, c = "#2c2838", m = "Slate" })
+			if roomy(pieces0, stands0, #C.ladders, #C.models) then
+				prev, heading = C.stands[si], try
+				h, inWay = plazaWay()
+				if inWay == 0 then
+					break
+				end
+			end
+			for i = #C.pieces, pieces0 + 1, -1 do
+				C.pieces[i] = nil
+			end
+			for i = #C.stands, stands0 + 1, -1 do
+				C.stands[i] = nil
+			end
+			prev, heading = prev0, heading0
+		end
+		if inWay > 0 then
+			h = plazaWay()
+		end
+	end
 	local hx, hz = math.cos(h), math.sin(h)
-	local pa = exitR(prev.w, prev.d, prev.ry, hx, hz) + 2.6 + 18
-	local cx, cz = prev.x + hx * pa, prev.z + hz * pa
+	local cx, cz = plazaAt(h)
 	local top = prev.top + 1.5
 	local si = stand("Summit", cx, cz, top, 36, 36, 4, yawOf(hx, hz), "#ffd54f", "Marble")
 	-- (A marble rim round the plaza, a touch lower than it: solid, so a step off it is still floor.)

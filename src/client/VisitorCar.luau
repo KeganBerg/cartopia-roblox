@@ -39,14 +39,6 @@ local TOUR_COLORS = { "#80deea", "#f8bbd0", "#c5e1a5", "#ffe082" }
 -- How fast each kind drives (TownCars.tsx).
 local CRUISE = { racer = 2.6, mystery = 2.2 }
 
--- The badge's look by kind (.badge-visitor-*): fill top and bottom, text colour.
-local LOOKS = {
-	racer = { "#ff7043", "#d84315", "#ffffff" },
-	tourist = { "#fff8e1", "#ffecb3", "#1b2a4a" },
-	mystery = { "#5e35b1", "#311b92", "#ffffff" },
-	barn = { "#ffb74d", "#ef6c00", "#ffffff" },
-}
-
 local traffic = TownLife._traffic
 local models: { [string]: Model } = {}
 -- Each car's pieces, for rolling its wheels as it drives (client/CarDetail).
@@ -150,7 +142,7 @@ local function makeBadge(parent: Instance, v: any, adornee: Instance): Badge
 		ResetOnSpawn = false,
 		Parent = parent,
 	})
-	local look = LOOKS[v.kind] or LOOKS.racer
+	-- Plain white whoever it is, like every bubble over the town (Kegan, 2026-12-29).
 	local shadow, face = Ui.shadowed({ Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(110, H + 4), Parent = gui }, {
 		radius = 16,
 		stroke = 3,
@@ -159,9 +151,11 @@ local function makeBadge(parent: Instance, v: any, adornee: Instance): Badge
 		color = Ui.WHITE,
 		class = "TextButton",
 	})
-	Ui.gradient(look[1], look[2]).Parent = face
-	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow })
-	local label = Ui.text({ Name = "Label", Text = "", TextSize = 15, TextColor3 = Color3.fromHex(look[3]), Size = UDim2.fromScale(1, 1), Shadow = if look[3] == "#ffffff" then 1 else nil, Parent = face })
+	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
+		Ui.corner(2),
+		Ui.stroke(3),
+	})
+	local label = Ui.text({ Name = "Label", Text = "", TextSize = 15, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = face })
 	local coin: GuiObject? = nil
 	if v.kind == "tourist" then
 		-- 📸 and the gold coin (.coin).
@@ -323,5 +317,6 @@ end
 
 VisitorCar._traffic = traffic
 VisitorCar._models = models
+VisitorCar._updateBadge = updateBadge
 
 return VisitorCar

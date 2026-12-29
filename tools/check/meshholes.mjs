@@ -55,6 +55,7 @@ for (const d of read('dogs.json')) for (const p of d.pieces) pieces.push([`dog $
 for (const a of read('animals.json')) for (const part of new Set(a.meshes.map((m) => m.part))) pieces.push([`${a.name} ${part}`, a.meshes.filter((m) => m.part === part)])
 for (const b of read('bones.json')) pieces.push([`bones ${b.name}`, Object.values(b.subs)])
 for (const n of read('nuggets.json')) pieces.push([`nugget ${n.name}`, Object.values(n.subs)])
+for (const m of read('markers.json')) pieces.push([`marker ${m.name}`, Object.values(m.subs)])
 for (const p of read('avatar.json')) pieces.push([`avatar ${p.name}`, Object.values(p.subs)])
 
 let bad = 0
