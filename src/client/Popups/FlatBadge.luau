@@ -50,17 +50,20 @@ local function make(uid: string, model: Model, parent: Instance, open: (string) 
 		ResetOnSpawn = false,
 		Parent = parent,
 	})
-	-- .badge.badge-flat: pale red with red letters, a white border and the white tail under it.
+	-- .badge.badge-flat: white with red letters, outlined like the
+	-- other bubbles so it stands out on snow.
 	local shadow, face = Ui.shadowed({ Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(90, H), Parent = gui }, {
 		radius = 16,
 		stroke = 3,
 		drop = 3,
 		dark = 0.35,
-		color = Color3.fromHex("#ffebee"),
-		strokeColor = Ui.WHITE,
+		color = Ui.WHITE,
 		class = "TextButton",
 	})
-	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow })
+	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
+		Ui.corner(2),
+		Ui.stroke(3),
+	})
 	local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, TextColor3 = Color3.fromHex("#c62828"), Size = UDim2.fromScale(1, 1), Parent = face })
 	;(face :: TextButton).Activated:Connect(function()
 		open(uid)
