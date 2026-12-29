@@ -38,7 +38,7 @@ GroundFog.POOL, GroundFog.POOL_LOW = 28, 10
 GroundFog.TALL = { every = 4, size = 1.35, solid = 0.5, speed = 2.2 }
 GroundFog.NEAR_GONE, GroundFog.NEAR_FULL = 20, 64 -- studs from the camera: melted away, and full
 GroundFog.RANGE = 460 -- how far out wisps lie, on the ground
-GroundFog.PEAK, GroundFog.PEAK_HIGH = 0.62, 0.8 -- how solid one puff is at full fog (0.2 couldn't be seen over snow, Studio 2026-12-26); and from above
+GroundFog.PEAK, GroundFog.PEAK_HIGH = 0.56, 0.8 -- how solid one puff is at full fog (0.2 couldn't be seen over snow, Studio 2026-12-26); and from above
 GroundFog.MOONGLOW = 0.4 -- how much of its colour it keeps in the dark
 GroundFog.HIGH = 70 -- the camera this far over the ground is looking down on the land
 local LIFE = 13 -- seconds a puff lasts, about
@@ -231,6 +231,10 @@ function GroundFog.step(now: number, t: number, dt: number)
 			want *= 0.25 -- (dry air: only a breath of it, at dawn and dusk)
 		elseif DayNight.tropic then
 			want *= 0.6
+		end
+		if DayNight.snowcrest then
+			-- (White fog over white hills at sunset hid the trees and the road: Studio 2026-12-29.)
+			want *= 1 - 0.45 * dusk
 		end
 		if bare then
 			-- None by day: the road mirage stands there then (client/HeatHaze), and haze would hide it.

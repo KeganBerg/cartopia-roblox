@@ -31,9 +31,11 @@ local Reflections = require(script.Parent:WaitForChild("Reflections")) :: any
 local FogLight = {}
 
 -- How strong each is in the thickest fog (1 = solid light). Kegan's rule: no glow blobs, nothing washed out.
-FogLight.LAMP = { strength = 0.8, reach = 160, low = 5, high = 60, count = 8, countLow = 3 }
-FogLight.HEAD = { strength = 0.6, length = 60, from = 1.8, to = 17 }
-FogLight.SUN = { strength = 0.6, count = 12, near = 40, far = 220, long = 170, wide = 20, open = 0.6 }
+-- (Studio 2026-12-29: at 0.8 the street's cones could hardly be seen from the road; under 10 studs up they lit the post and not the air.)
+FogLight.LAMP = { strength = 1, bright = 1.7, reach = 160, low = 10, high = 60, count = 8, countLow = 3 }
+-- (Studio: 17 wide at the far end, from behind the car they stood up over its roof like two puffs.)
+FogLight.HEAD = { strength = 0.6, length = 80, from = 1.8, to = 9 }
+FogLight.SUN = { strength = 1, count = 12, near = 40, far = 220, long = 210, wide = 26, open = 0.75 }
 local WARM = Color3.fromHex("#ffcf98")
 
 type Ray = { part: Part, a0: Attachment, a1: Attachment, beam: Beam, alpha: number }
@@ -124,6 +126,7 @@ local function stepLamps(eye: Vector3, fog: number, t: number, dt: number)
 			r.beam.Width0 = math.clamp(math.max(s.X, s.Z) * 1.6, 2, 6)
 			r.beam.Width1 = math.clamp(h * 1.15, 8, 30)
 			r.beam.Color = ColorSequence.new(p.Color)
+			r.beam.Brightness = L.bright
 			cones[p] = { ray = r, level = 0 }
 		end
 	end
@@ -177,7 +180,7 @@ local function stepHeads(fog: number, t: number, dt: number)
 		local side = if i == 1 then -1 else 1
 		local from = cf.Position + cf.RightVector * side * 2.2
 		r.part.CFrame = CFrame.lookAt(from, from + look)
-		r.a1.Position = Vector3.new(side * 2.5, 1.5, -H.length)
+		r.a1.Position = Vector3.new(side * 2, -0.4, -H.length)
 		show(r, H.strength * headLevel * thick, 0.05, 0.4)
 	end
 end
@@ -233,8 +236,8 @@ local function stepSun(cam: CFrame, fog: number, t: number, phase: number)
 				show(s.ray, 0, 0.55, 0.85)
 			else
 				-- (Seen end on, one is a bright smudge in the sky and not a shaft: gone before that.)
-				local side = smooth(0.25, 0.6, to.Unit:Cross(sun).Magnitude)
-				local shine = 0.25 + 0.75 * FogLook.scatter(to.Unit:Dot(sun))
+				local side = smooth(0.32, 0.62, to.Unit:Cross(sun).Magnitude)
+				local shine = 0.5 + 0.5 * FogLook.scatter(to.Unit:Dot(sun))
 				local thick = 0.4 + 0.6 * FogLook.thickness(s.at.X, s.at.Z, t, fog)
 				local seen = smooth(30, 90, d) * (1 - smooth(S.far * 1.1, S.far * 1.6, d))
 				show(s.ray, S.strength * on * FogLook.breath(age, s.life) * shine * thick * seen * side * s.edge, 0.55, 0.85)

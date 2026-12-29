@@ -84,7 +84,7 @@ end
 -- and gone from overhead, where a cone of light has no side to see.
 function FogLook.coneSeen(flat: number, up: number, reach: number): number
 	local d = math.sqrt(flat * flat + up * up)
-	return smooth(14, 60, d) * (1 - smooth(reach * 0.65, reach, d)) * (1 - smooth(0.45, 0.85, math.max(up, 0) / math.max(d, 1)))
+	return smooth(14, 60, d) * (1 - smooth(reach * 0.75, reach, d)) * (1 - smooth(0.45, 0.85, math.max(up, 0) / math.max(d, 1)))
 end
 
 return FogLook

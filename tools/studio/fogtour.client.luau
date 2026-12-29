@@ -20,6 +20,7 @@ local GroundFog, FogLight = require(Client:WaitForChild("GroundFog")), require(C
 local put = RS:WaitForChild("FogPut", 60)
 local HOURS = { noon = 0, sunset = 0.265, night = 0.5, sunrise = 0.74 }
 
+local QUICK = true -- only what was retuned after the first look, each also at 1.5 times the light (STRONG), and no frame rates; false: everything
 local view, slide = nil, 0
 RunService:BindToRenderStep("FogTourCam", Enum.RenderPriority.Camera.Value, function(dt)
 	if view then
@@ -95,6 +96,16 @@ local function both(name)
 	shoot(name .. " BEFORE")
 	before(false)
 	shoot(name .. " AFTER")
+	if QUICK then
+		local L, S = FogLight.LAMP, FogLight.SUN
+		L.bright *= 1.5
+		-- (A cone takes its brightness when it's hung.)
+		before(false)
+		S.strength = NEW.sun * 1.5
+		task.wait(8)
+		shoot(name .. " STRONG")
+		L.bright, S.strength = L.bright / 1.5, NEW.sun
+	end
 end
 -- Before and after by turns; each turn is counted for 4 s.
 local function rate(name)
@@ -125,7 +136,7 @@ local along = Vector3.new(math.sin(d.yaw), 0, math.cos(d.yaw))
 local STOPS = {
 	{ "velora-street", Vector3.new(cx, d.y + 4, cz), along },
 }
-for _, id in { "stuntpark", "highvale", "roadside", "snowcrest" } do
+for _, id in if QUICK then { "highvale", "snowcrest" } else { "stuntpark", "highvale", "suburbs", "snowcrest" } do
 	local ok, s = pcall(Places.spot, id)
 	if ok and s then
 		table.insert(STOPS, { id, Vector3.new(s.x, s.y + 4, s.z), Vector3.new(s.dx, 0, s.dz).Unit })
@@ -192,17 +203,17 @@ end
 -- The player's own town from above, where nothing may hide a building.
 view = nil
 pcall(require(Client.TownCamera).setWalking, false)
-for _, h in { "sunset", "night" } do
+for _, h in if QUICK then {} else { "sunset", "night" } do
 	hour(h)
 	task.wait(10)
 	shoot("town from above " .. h)
 end
 -- The frame rate last: Studio takes about 7 minutes after Play to settle.
-while os.clock() - t0 < 450 do
+while not QUICK and os.clock() - t0 < 450 do
 	task.wait(1)
 end
 pcall(require(Client.TownCamera).setWalking, true, true)
-for _, s in { STOPS[1], STOPS[2] } do
+for _, s in if QUICK then {} else { STOPS[1], STOPS[2] } do
 	for _, h in { "night", "sunset" } do
 		hour(h)
 		stand(s[2], if h == "night" then s[3] else sunward(h), 8)
