@@ -31,6 +31,7 @@ import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, 
 import { parkCars } from './parked.mjs'
 import { cutDoors } from './doors.mjs'
 import { tuckWells } from './wells.mjs'
+import { freeBrakes } from './brakes.mjs'
 import { kartScene } from './props/kartart.mjs'
 import { dressFar, dressStrip } from './props/venueart.mjs'
 import { carton, cone, gantry, grandstand, prizebox, worker, palmtree, marram } from './props/kartprops.mjs'
@@ -1349,6 +1350,8 @@ export function convert(data) {
     for (const [mod, list] of Object.entries(byMod)) (modRedraws[car] ??= {})[mod] = toParts(`mod:${car}:${mod}`, list)
   const wheels = {}
   for (const [car, list] of Object.entries(data.wheelsOf ?? {})) wheels[car] = toParts(car, list)
+  const brakes = {}
+  for (const [car, list] of Object.entries(data.brakesOf ?? {})) brakes[car] = toParts(car, list)
   const rims = {}
   for (const [car, list] of Object.entries(data.rimsOf ?? {})) rims[car] = toParts(car, list)
   const panelDrops = {}
@@ -1378,7 +1381,7 @@ export function convert(data) {
   for (const [id, c] of Object.entries(data.cabins ?? {})) {
     cabins[id] = { hip: c.hip.map((x) => x * SCALE), back: c.back, wheel: c.wheel.map((x) => x * SCALE), tilt: c.tilt, rim: c.rim * SCALE, pedals: c.pedals.map((x) => x * SCALE), roof: c.roof * SCALE }
   }
-  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
+  return { models: out, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, brakes, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
 }
 
 // The game's own prop pictures (tools/models/props: the Catacombs' stacked bone ends), as textures
@@ -1567,6 +1570,8 @@ Catalog.LOOKS = {
   for (const [car, byMod] of Object.entries(result.modRedraws ?? {})) cat += `\t[${str(car)}] = { ${lists(byMod)} },\n`
   cat += '}\n\n-- Each car\'s stock wheel parts (tyres and rims), which a set of rims replaces.\nCatalog.WHEELS = {\n'
   for (const [car, list] of Object.entries(result.wheels ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
+  cat += '}\n\n-- Each car\'s brakes, seen through its wheels (tools/models/brakes.mjs): they go where the wheels stand, not\n-- up and down with the body.\nCatalog.BRAKES = {\n'
+  for (const [car, list] of Object.entries(result.brakes ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s stock rims (custom paint colours them).\nCatalog.RIMS = {\n'
   for (const [car, list] of Object.entries(result.rims ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- The car parts its custom paint panels ("panel:<car>:<hood|doors|roof|body>" models) take the\n-- place of: its paint.\nCatalog.PANEL_DROPS = {\n'
@@ -1748,6 +1753,7 @@ export function loadModels(file) {
   addMarkers(data)
   addAvatars(data)
   tuckWells(data)
+  freeBrakes(data)
   addKartCircuits(data)
   addStrips(data)
   parkCars(data, trianglesOf, mul)

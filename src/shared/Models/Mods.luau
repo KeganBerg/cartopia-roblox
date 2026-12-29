@@ -22,6 +22,7 @@ local Mods = {}
 local MOD_DROPS: { [string]: any } = (Catalog :: any).MOD_DROPS or {}
 local MOD_REDRAWS: { [string]: any } = (Catalog :: any).MOD_REDRAWS or {}
 local WHEELS: { [string]: any } = (Catalog :: any).WHEELS or {}
+local BRAKES: { [string]: any } = (Catalog :: any).BRAKES or {}
 local RIMS: { [string]: any } = (Catalog :: any).RIMS or {}
 local STANCE: { [string]: any } = (Catalog :: any).STANCE or {}
 
@@ -221,6 +222,18 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 		local look = data.STANCE[stance.id]
 		if rise then
 			local tyre = look and look.tyre or 1
+			-- (Its brakes stay in the middle of the wheels.)
+			local hub = 0
+			for p in wheels do
+				hub = math.max(hub, pivot:ToObjectSpace(p.CFrame).Y)
+			end
+			local brakes: { [BasePart]: boolean } = {}
+			for _, i in BRAKES[carId] or {} do
+				local b = model:FindFirstChild(tostring(i))
+				if b and b:IsA("BasePart") then
+					brakes[b] = true
+				end
+			end
 			for _, p in model:GetDescendants() do
 				if p:IsA("BasePart") then
 					local at = pivot:ToObjectSpace(p.CFrame)
@@ -228,6 +241,8 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 						-- The wheel grows (or shrinks) about the road under it.
 						p.Size *= tyre
 						p.CFrame = pivot * (CFrame.new(0, at.Y * (tyre - 1), 0) * at)
+					elseif brakes[p] and hub > 0 then
+						p.CFrame = pivot * (CFrame.new(0, hub * (tyre - 1), 0) * at)
 					else
 						p.CFrame = pivot * (CFrame.new(0, rise, 0) * at)
 					end
