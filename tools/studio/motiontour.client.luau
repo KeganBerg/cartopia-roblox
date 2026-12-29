@@ -430,7 +430,22 @@ local function doors(warming, swapping)
 		n, off = drawn()
 		print(string.format("MO door %s shut: %d pieces left, %d parts still hidden (none is right)", name, n, off - before))
 	end
-	-- The way a player does it, in the car they own.
+	-- The way a player does it, in the car they own. (Every change of what there is of the car, as it happens.)
+	local last, t0 = "", os.clock()
+	local watch = game:GetService("RunService").RenderStepped:Connect(function()
+		local real = player.Character and player.Character:FindFirstChild("Car")
+		local n = 0
+		for _, d in if real then real:GetDescendants() else {} do
+			n += if d:IsA("BasePart") then 1 else 0
+		end
+		local f = workspace:FindFirstChild("ParkedCar")
+		local now = string.format("driving %s, real car %s (%d parts), copy %s, parked %d, door %s", tostring(player:GetAttribute("Driving")),
+			tostring(real ~= nil), n, tostring(CarDrive.drawn() ~= nil), if f then #f:GetChildren() else 0, tostring(CarDoor.isOpen()))
+		if now ~= last then
+			last = now
+			print(string.format("MO %.3f %s: %s", os.clock() - t0, tostring(player:GetAttribute("MoAt")), now))
+		end
+	end)
 	put:InvokeServer(at, false)
 	task.wait(1)
 	local own = (store.useGame.getState().cars or {})[1]
@@ -453,11 +468,12 @@ local function doors(warming, swapping)
 		if parked then
 			player:SetAttribute("MoAt", "getting in")
 			GetIn.enter(uid, parked)
-			task.wait(2.5)
+			task.wait(3)
 			local n, off = drawn()
 			print("MO back in:", GetIn.riding() == uid, "door still up", CarDoor.isOpen(), "pieces", n, "hidden", off)
 		end
 	end
+	watch:Disconnect()
 	view = nil
 	print(if swapping then "MOEND swap" else "MOEND doors")
 end

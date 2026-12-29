@@ -156,6 +156,10 @@ local coming: { body: Body, since: number }? = nil
 local DRAWN = 0.4
 CarDrive.DRAWN = DRAWN
 local UNSEEN = 0.985
+-- The car just got in, still standing where it was (client/GetIn): the only one to be seen till the driver's own
+-- copy is drawn, when it goes (`over`) in the same frame.
+local over: (() -> ())? = nil
+local begun = 0 -- when this drive began
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
 -- How hard the car is being pulled round its bend, studs a second squared, positive to the right (the
@@ -278,6 +282,31 @@ function CarDrive.show(copy: Model, on: boolean)
 	end
 end
 
+function CarDrive.over(gone: () -> ()): () -> ()
+	local function go()
+		if over ~= go then
+			return
+		end
+		over = nil
+		gone()
+		-- (No copy of the real one was to be had: it's shown itself.)
+		local character = player.Character
+		local real = character and character:FindFirstChild("Car")
+		for _, d in if real and not body then real:GetDescendants() else {} do
+			if seen(d) then
+				(d :: any).LocalTransparencyModifier = 0
+			end
+		end
+	end
+	over = go
+	return go
+end
+
+-- (It isn't got in after all.)
+function CarDrive.stay()
+	over = nil
+end
+
 local function dropComing()
 	if coming then
 		coming.body.added:Disconnect()
@@ -322,6 +351,7 @@ end
 -- Shows a copy in place of the one before it, or of the car itself.
 local function install(made: Body)
 	local copy = made.copy
+	CarDrive.show(copy, true)
 	dropBody()
 	for _, d in made.car:GetDescendants() do
 		if seen(d) then
@@ -354,6 +384,9 @@ local function install(made: Body)
 		end
 	end
 	groundRay.FilterDescendantsInstances = { player.Character :: any, copy }
+	if over then
+		over()
+	end
 end
 
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
@@ -440,8 +473,8 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		driver = seated(copy, car, copies, rel, pivot),
 	}
 	stale = false
-	if CarDoor.isOpen() then
-		-- (Its door's pieces stand in for the car meanwhile, open: nothing else may show it shut.)
+	if CarDoor.isOpen() and not over and not body then
+		-- (Nothing else is there of it but its door's pieces, open, and the real one would show it shut.)
 		install(made)
 	else
 		CarDrive.show(copy, false)
@@ -489,7 +522,8 @@ local function begin()
 	sat, sitting = false, nil
 	pcall(makeBody, root, humanoid, car)
 	-- (It rocks as you sit down in it, once it's drawn: client/GetIn keeps the car you got in standing till then.)
-	task.delay(DRAWN, function()
+	begun = os.clock()
+	task.delay(DRAWN + 0.1, function()
 		if active and body and body.car == car and math.abs(state.speed) < 3 then
 			Suspension.board(body.sway)
 		end
@@ -512,6 +546,9 @@ local function finish()
 	quietControls(nil)
 	dropComing()
 	dropBody()
+	if over then
+		over()
+	end
 	dropMount()
 	orbitTouch = nil
 	orbitHeld = false
@@ -545,19 +582,20 @@ local function physicsStep(dt: number)
 	if not (humanoid and root) then
 		return
 	end
-	-- (No copy yet: the car's pieces hadn't reached this player when they got in, so it's tried
-	-- again until they have. Without it the car drives with no lean and its wheels don't turn.)
-	local retry = body == nil and os.clock() - bodyTried > 2
-	if coming and (coming.body.car ~= car or os.clock() - coming.since > DRAWN or CarDoor.isOpen()) then
+	local wait = if over then math.abs(state.speed) < 2 else body ~= nil or not CarDoor.isOpen()
+	if coming and (coming.body.car ~= car or os.clock() - coming.since > DRAWN or not wait) then
 		local next = coming.body
 		if next.car ~= car then
 			dropComing()
 		else
 			coming = nil
-			CarDrive.show(next.copy, true)
 			install(next)
 		end
 	end
+	-- (No copy yet: the car's pieces hadn't reached this player when they got in, so it's tried
+	-- again until they have. Without it the car drives with no lean and its wheels don't turn.)
+	-- (At once to begin with: its door hangs open waiting for it, and gives up after 1.5 s.)
+	local retry = body == nil and (os.clock() - begun < 3 or os.clock() - bodyTried > 2)
 	if car and not coming and ((body and body.car ~= car) or stale or retry) then
 		stale = false
 		tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
@@ -718,6 +756,15 @@ local function renderStep(dt: number)
 		titleMount.CFrame = here
 	end
 
+	-- (Two of the car at once would show: the one standing is it for now.)
+	local _, _, _, real = parts()
+	if over and real and not body then
+		for _, d in real:GetDescendants() do
+			if seen(d) then
+				(d :: any).LocalTransparencyModifier = 1
+			end
+		end
+	end
 	if coming then
 		local cfs = {}
 		for i, r in coming.body.rel do

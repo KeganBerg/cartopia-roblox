@@ -1,0 +1,395 @@
+--!nocheck
+-- Gets in and out of a car (client/GetIn, client/CarDrive, client/CarDoor) frame by frame, with the server
+-- answering soon or late and the car's parts turning up with it or well after, and checks what's to be seen
+-- in every frame: each part of the car once, and never both its open door and its shut side. Roblox takes a
+-- third of a second to draw a part it has just been given, and so does this. (In Studio, 2026-12-29, wheels
+-- went missing for a moment, two cars showed one in the other, and a car stood shut behind its open door.)
+--
+--   rojo build -o build/place.rbxl && lune run tools/emulate/handover.luau build/place.rbxl [car,car]
+
+local process = require("@lune/process")
+local Emu = require("./roblox")
+local roblox = require("@lune/roblox")
+local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
+
+local DRAWING = 0.33 -- how long Roblox takes over a new part
+local DT = 1 / 60
+local clock = 0
+Emu.clock = function()
+	return clock
+end
+local sleeping = {}
+local function wake(co)
+	local ok, err = coroutine.resume(co)
+	assert(ok, err)
+end
+Emu.task.wait = function(t)
+	table.insert(sleeping, { at = clock + (t or 0), co = coroutine.running() })
+	coroutine.yield()
+	return t or 0
+end
+Emu.task.delay = function(t, fn, ...)
+	local args = { ... }
+	table.insert(sleeping, { at = clock + (t or 0), co = coroutine.create(function()
+		fn(table.unpack(args))
+	end) })
+end
+Emu.task.spawn = function(fn, ...)
+	local co = coroutine.create(fn)
+	local ok, err = coroutine.resume(co, ...)
+	assert(ok, err)
+	return co
+end
+
+pcall(roblox.implementMethod, "Workspace", "Raycast", function()
+	return nil
+end)
+pcall(roblox.implementMethod, "Workspace", "BulkMoveTo", function(_, parts, cfs)
+	for i, p in parts do
+		p.CFrame = cfs[i]
+	end
+end)
+pcall(roblox.implementMethod, "Humanoid", "Move", function() end)
+pcall(roblox.implementMethod, "UserInputService", "GetFocusedTextBox", function()
+	return nil
+end)
+local serve = nil
+pcall(roblox.implementMethod, "RemoteFunction", "InvokeServer", function(_, op, spec)
+	return serve(op, spec)
+end)
+
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local RS = game:GetService("ReplicatedStorage")
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+-- (Roblox lets a script touch a part that's been destroyed; Lune stops there. So here they're only put away.)
+-- (And no event ever fires in Lune: CarDrive hears of more of the car arriving through `arrived`.)
+local arrived = nil
+_G.carAdded = {
+	Connect = function(_, fn)
+		arrived = fn
+		return { Disconnect = function() end }
+	end,
+}
+for _, name in { "CarDrive", "CarDoor", "GetIn" } do
+	local module = Client[name]
+	module.Source = string.gsub(string.gsub(module.Source, ":Destroy%(%)", ".Parent = nil"), "copy%.PrimaryPart = nil", "")
+	module.Source = string.gsub(module.Source, "UserInputService%.MouseBehavior == Enum", "nil == Enum")
+	module.Source = string.gsub(module.Source, "car%.DescendantAdded", "_G.carAdded")
+end
+local remotes = Instance.new("Folder")
+remotes.Name = "Cartopia"
+for _, n in { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink", "GetIn" } do
+	local r = Instance.new("RemoteFunction")
+	r.Name = n
+	r.Parent = remotes
+end
+for _, n in { "Town", "Kart", "LevelPicture" } do
+	local r = Instance.new("RemoteEvent")
+	r.Name = n
+	r.Parent = remotes
+end
+remotes.Parent = RS
+local steps = {}
+Emu.onBind = function(_, name, _, fn)
+	steps[name] = fn
+end
+
+local players = game:GetService("Players")
+local player = Instance.new("Player")
+Instance.new("PlayerGui").Parent = player
+player.Parent = players
+players.LocalPlayer = player
+local character = Instance.new("Model")
+local root = Instance.new("Part")
+-- (Lune keeps a part's Position apart from its CFrame.)
+local function stand(cf)
+	root.CFrame, root.Position = cf, cf.Position
+end
+root.Name = "HumanoidRootPart"
+root.Size = Vector3.new(2, 2, 1)
+stand(CFrame.new(6, 3, 0))
+root.Transparency = 1
+root.Parent = character
+root.AssemblyLinearVelocity = Vector3.zero
+local humanoid = Instance.new("Humanoid")
+humanoid.Health = 100
+humanoid.HipHeight = 2
+humanoid.Parent = character
+character.Parent = game.Workspace
+player.Character = character
+
+Emu.fakeMeshPacks(emu)
+for _, m in emu.require(RS.Shared.Models.Meshes).MESHES do
+	m.asset = if m.asset == 0 then 1 else m.asset
+end
+local Builder = emu.require(RS.Shared.Models.Builder)
+Builder.loadMeshes(1)
+Builder.previewMeshes = true
+local TownCamera = emu.require(Client.TownCamera)
+TownCamera.isWalking = function()
+	return true
+end
+TownCamera.isPaused = function()
+	return false
+end
+TownCamera.controls = function()
+	return nil
+end
+TownCamera.follow = function() end
+local TownLife = emu.require(Client.TownLife)
+TownLife.take = function()
+	return nil
+end
+TownLife.give = function() end
+
+local CarDrive = emu.require(Client.CarDrive)
+local CarDoor = emu.require(Client.CarDoor)
+Emu.frameTag = "drive"
+CarDrive.start(function()
+	return false
+end)
+CarDoor.start()
+Emu.frameTag = "getin"
+local GetIn = emu.require(Client.GetIn)
+local physics = {}
+for _, c in Emu.frames do
+	if c.tag == "drive" then
+		table.insert(physics, c.fn)
+	end
+end
+assert(#physics == 1, `{#physics} physics steps`)
+
+local function dim(d)
+	local ok, v = pcall(function()
+		return d.LocalTransparencyModifier
+	end)
+	return if ok and type(v) == "number" then v else 0
+end
+
+local born = {} -- (by id: Lune hands out a new value for the same part each time)
+local function shows(p)
+	if p.Transparency >= 1 then
+		return false
+	end
+	local v = dim(p)
+	if v >= 1 then
+		return false
+	end
+	local id = p:GetDebugId()
+	born[id] = born[id] or clock
+	return v < 0.5 and clock - born[id] >= DRAWING
+end
+
+-- One frame, in Roblox's order. `look` sees it as it's drawn.
+local ground = CFrame.new()
+local beside = nil -- the car you're standing by
+local function frame(look)
+	clock += DT
+	local due = {}
+	for i = #sleeping, 1, -1 do
+		if sleeping[i].at <= clock then
+			table.insert(due, 1, table.remove(sleeping, i).co)
+		end
+	end
+	for _, co in due do
+		wake(co)
+	end
+	for _, c in table.clone(Emu.frames) do
+		if c.on and c.tag == "getin" then
+			c.fn(DT)
+		end
+	end
+	-- (As client/GetIn does for the car you could get in or out of.)
+	local car = CarDrive.drawn() or beside
+	if car then
+		CarDoor.near(car, car:GetAttribute("Model"))
+	end
+	steps.CarDrive(DT)
+	steps.CarDoor(DT)
+	if look then
+		look()
+	end
+	physics[1](DT)
+end
+
+local ids = string.split(process.args[2] or "civic,stallion", ",")
+for _, id in ids do
+	Builder.loadDoor(id)
+	assert(CarDoor.ready(id), `{id}'s door isn't in`)
+	for _, slow in { { 0.05, 0 }, { 0.3, 0 }, { 0.05, 0.6 }, { 0.05, 0, 0.2 }, { 0.05, 0, 0.7 } } do
+		local answer, late, driver = slow[1], slow[2], slow[3]
+		local how = `{id}, answer after {answer} s, its parts {late} s later{if driver then `, its driver after {driver} s` else ""}`
+		local function build()
+			local m = Builder.build(id)
+			m:SetAttribute("Model", id)
+			for i, p in m:GetDescendants() do
+				if p:IsA("BasePart") then
+					p:SetAttribute("N", i)
+				end
+			end
+			return m
+		end
+		-- (The server: sits the avatar in a car of its own, or stands it by the car.)
+		serve = function(op)
+			Emu.task.wait(answer)
+			if op == "exit" then
+				local car = character:FindFirstChild("Car")
+				if car then
+					car.Parent = nil
+				end
+				player:SetAttribute("Driving", nil)
+				return true, ground, "own"
+			end
+			stand(ground * CFrame.new(0, 3.1, 0) * CFrame.Angles(0, math.pi, 0))
+			local car = build()
+			local bits = car:GetChildren()
+			car:PivotTo(ground * CFrame.new(0, 0.1, 0))
+			car.Name = "Car"
+			if late > 0 then
+				for _, p in bits do
+					p.Parent = nil
+				end
+				Emu.task.delay(late, function()
+					for _, p in bits do
+						p.Parent = car
+					end
+				end)
+			end
+			car.Parent = character
+			if driver then
+				Emu.task.delay(driver, function()
+					local rider = Instance.new("Model")
+					rider.Name = "Rider"
+					local head = Instance.new("Part")
+					head.CFrame = root.CFrame
+					head.Parent = rider
+					rider.Parent = car
+					if arrived then
+						arrived(head)
+					end
+				end)
+			end
+			player:SetAttribute("Driving", true)
+			return true
+		end
+		local first = build()
+		first:PivotTo(ground)
+		first.Parent = game.Workspace
+		local whole = {}
+		for _, p in first:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 1 then
+				whole[p:GetAttribute("N")] = p.Transparency > 0.05
+			end
+		end
+		local cut, opened = {}, nil
+		local bad, worst = {}, {}
+		local phase = "standing"
+		local function fault(what)
+			local k = `{phase}: {what}`
+			if not bad[k] then
+				bad[k] = 0
+				table.insert(worst, k)
+			end
+			bad[k] += 1
+			if process.env.SAY then
+				print(string.format("%.3f %s, door %s, copy %s", clock, k, tostring(CarDoor.isOpen()), tostring(CarDrive.drawn() ~= nil)))
+			end
+		end
+		local function look()
+			local seen, pieces = {}, 0
+			for _, d in game.Workspace:GetDescendants() do
+				-- (Put away: out of sight.)
+				if d:IsA("BasePart") and d.CFrame.Position.Magnitude < 60 then
+					local up = shows(d)
+					local n = d:GetAttribute("N")
+					if n and up then
+						seen[n] = (seen[n] or 0) + 1
+					elseif not n and up and d.Transparency <= 0.05 and d:FindFirstAncestor("CarDoor") then
+						pieces += 1
+					end
+				end
+			end
+			-- (Its pieces stand over the shut side for a moment before it swings.)
+			opened = if CarDoor.isOpen() then opened or clock else nil
+			local swung = pieces > 0 and opened ~= nil and clock - opened > 0.15
+			for n, glass in whole do
+				local want = if swung and cut[n] then 0 else 1
+				local have = seen[n] or 0
+				-- (A window may be a moment late: nothing shows through that wasn't to be seen.)
+				if have > want then
+					fault(if want == 0 then "shut side behind the open door" else "part drawn twice")
+				elseif have < want and not glass and not (cut[n] and pieces > 0) then
+					fault("part missing")
+				end
+			end
+		end
+		local function run(secs, name, fn)
+			phase = name
+			if fn then
+				Emu.task.spawn(fn)
+			end
+			for _ = 1, math.ceil(secs / DT) do
+				frame(look)
+			end
+		end
+		beside = first
+		for _ = 1, 40 do
+			frame(look)
+		end
+		-- (What its open door stands in for.)
+		CarDoor.open(first, id)
+		for _ = 1, 40 do
+			frame(look)
+		end
+		for _, p in first:GetDescendants() do
+			if p:IsA("BasePart") and dim(p) == 1 then
+				cut[p:GetAttribute("N")] = true
+			end
+		end
+		assert(next(cut), `{id}'s door opens with its shut side showing`)
+		CarDoor.shut()
+		for _ = 1, 90 do
+			frame(look)
+		end
+		table.clear(bad)
+		table.clear(worst)
+		run(3, "getting in", function()
+			beside = nil
+			GetIn.enter("own", first)
+		end)
+		assert(CarDrive.isActive() and CarDrive.drawn(), `{how}: the car isn't being driven`)
+		assert(not CarDoor.isOpen(), `{how}: its door's still up`)
+		for turn = 1, 2 do
+			run(3, `getting out {turn}`, function()
+				GetIn.exit()
+			end)
+			local uid = GetIn.parked()
+			local parked = game.Workspace.ParkedCar:FindFirstChild("own")
+			assert(uid == "own" and parked and not CarDrive.isActive(), `{how}: it isn't parked`)
+			stand(CFrame.new(6, 3, 0))
+			beside = parked
+			run(1, "standing by it")
+			run(3, `getting back in {turn}`, function()
+				beside = nil
+				GetIn.enter("own", parked)
+			end)
+			assert(CarDrive.drawn(), `{how}: the car isn't being driven again`)
+			assert(#game.Workspace.ParkedCar:GetChildren() == 0, `{how}: the old car's still standing`)
+		end
+		for _, k in worst do
+			print(`  {how}: {k}, {bad[k]} times`)
+		end
+		if #worst > 0 then
+			_G.failed = true
+		end
+		-- (Out again, and the car put away, for the next.)
+		run(3, "end", function()
+			GetIn.exit()
+		end)
+		game.Workspace.ParkedCar:FindFirstChild("own").Parent = nil
+		first.Parent = nil
+	end
+end
+assert(not _G.failed, "the car wasn't whole all the way in and out")
+print(`handover: {table.concat(ids, ", ")} whole, once, in every frame in and out`)

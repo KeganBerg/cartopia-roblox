@@ -524,15 +524,6 @@ function CarDoor.open(car: Model, id: any): number
 	return o.cover
 end
 
--- `car` is about to go (or be put away): if the door's on it, the car stays drawn where it stands till `ride` says
--- which model it is next.
-function CarDoor.hold(car: Model)
-	if now and not now.near and now.car == car then
-		draw(now)
-		letGo(now)
-	end
-end
-
 -- The car's drawn by another model now.
 function CarDoor.ride(car: Model, id: any)
 	local o = now

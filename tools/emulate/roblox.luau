@@ -305,6 +305,8 @@ local Task = {
 		return 0
 	end,
 }
+-- (A harness that keeps its own time swaps wait and delay for ones that go by it: tools/emulate/handover.)
+Emu.task = Task
 -- Wakes everything parked in task.wait once (a harness calls this to move time on).
 function Emu.resumeWaits()
 	local list = waiting
