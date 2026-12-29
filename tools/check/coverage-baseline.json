@@ -14,6 +14,7 @@
     "src/server/FrameStats.luau",
     "src/server/FunSpots.luau",
     "src/server/GetIn.luau",
+    "src/server/LeftCars.luau",
     "src/server/GusPipes.luau",
     "src/server/HeistProps.luau",
     "src/server/Homes.luau",

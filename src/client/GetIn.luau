@@ -129,6 +129,18 @@ local function remote(): RemoteFunction?
 	return folder and folder:FindFirstChild("GetIn") :: RemoteFunction?
 end
 
+-- Tells the server, for the others' screens (nobody waits for an answer).
+local function tell(op: string)
+	local rem = remote()
+	if rem then
+		task.spawn(function()
+			pcall(function()
+				rem:InvokeServer(op)
+			end)
+		end)
+	end
+end
+
 -- Walking pace, sped up while Shift or the button is down. In a car, client/CarDrive sets the
 -- speed every step (and reads boosting()).
 local function applySpeed()
@@ -525,13 +537,16 @@ function GetIn.exit()
 	local watch: RBXScriptConnection? = nil
 	local id = copy and copy:GetAttribute("Model")
 	local drawn = CarDrive.drawn()
+	local lying: CFrame? = nil
 	if drawn then
+		tell("opening")
 		local _, wait = pcall(CarDoor.open, drawn, id)
 		-- (Standing still, the door's on its way before you're out.)
 		local root = rootPart()
 		if copy and root and root.AssemblyLinearVelocity.Magnitude < 4 then
 			pcall(function()
 				copy:PivotTo(CarDrive.lie(copy, copy:GetPivot()))
+				lying = copy:GetPivot()
 			end)
 			local show = ready(copy)
 			local shown = false
@@ -558,7 +573,7 @@ function GetIn.exit()
 		end
 	end
 	local ok, good, at, uid = pcall(function()
-		return rem:InvokeServer("exit")
+		return rem:InvokeServer("exit", { cf = lying })
 	end)
 	busy = false
 	if not (ok and good == true) and driving() then
@@ -570,6 +585,7 @@ function GetIn.exit()
 			copy:Destroy()
 		end
 		CarDoor.shut()
+		tell("stay")
 		return
 	end
 	local was = riding
@@ -1709,6 +1725,7 @@ function GetIn.start()
 					nextOwnCheck = os.clock() + 2
 					if not ownsCar(left.uid) then
 						giveBack()
+						tell("gone")
 					end
 				end
 			end

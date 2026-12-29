@@ -1,0 +1,343 @@
+--!nocheck
+-- Another player getting in and out of a car, seen from your screen frame by frame (server/LeftCars,
+-- client/OtherBoarding, client/CarDoor): the car's never missing nor drawn twice, the player's never
+-- nowhere, the door swings and shuts, and the car stays where it was left.
+--
+--   rojo build -o build/place.rbxl && lune run tools/emulate/boarding.luau build/place.rbxl [car,...]
+local process = require("@lune/process")
+local Emu = require("./roblox")
+local roblox = require("@lune/roblox")
+local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
+
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local RS, SSS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService")
+local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+-- (Roblox lets a script touch a part that's been destroyed; Lune stops there.)
+for _, name in { "CarDoor", "OtherBoarding", "CarDrive" } do
+	Client[name].Source = string.gsub(Client[name].Source, ":Destroy%(%)", ".Parent = nil")
+end
+local Server = SSS.Server
+Server.LeftCars.Source = string.gsub(string.gsub(Server.LeftCars.Source, "car%.PrimaryPart = nil", ""), ":Destroy%(%)", ".Parent = nil")
+-- (Delays run at once in the emulator: the old car's going is timed below.)
+local later = nil
+_G.later = function(secs, fn)
+	later = { t = secs, fn = fn }
+end
+Server.LeftCars.Source = string.gsub(Server.LeftCars.Source, "task%.delay", "_G.later")
+Server.Drive.Source = string.gsub(Server.Drive.Source, "Driver%.seat, character, car, Drive%.SCALE", "_G.seat, character, car")
+local seated = nil
+_G.seat = function(character, car)
+	seated = car
+end
+Emu.fakeMeshPacks(emu)
+for _, m in emu.require(RS.Shared.Models.Meshes).MESHES do
+	m.asset = if m.asset == 0 then 1 else m.asset
+end
+local Builder = emu.require(RS.Shared.Models.Builder)
+Builder.loadMeshes(1)
+Builder.previewMeshes = true
+
+local Js = emu.require(RS.Shared.Game.__js)
+Js.setClock(function()
+	return 1760000000000
+end)
+local store = emu.require(RS.Shared.Game.store)
+local towns = emu.require(Server.Towns).new(store, function()
+	return 1760000000000
+end)
+towns:open(1, nil)
+local remotes = Instance.new("Folder")
+remotes.Name = "Cartopia"
+remotes.Parent = RS
+local GetIn = emu.require(Server.GetIn)
+local LeftCars = emu.require(Server.LeftCars)
+local Catalog = emu.require(RS.Shared.Models.Catalog)
+
+local Players = game:GetService("Players")
+local me = Instance.new("Player")
+me.UserId = 3
+me.Parent = Players
+Players.LocalPlayer = me
+local player = Instance.new("Player")
+player.Name, player.UserId = "Other", 7
+player.Parent = Players
+local character, root = Instance.new("Model"), Instance.new("Part")
+root.Name, root.Size, root.Transparency = "HumanoidRootPart", Vector3.new(2, 2, 1), 1
+root.Parent = character
+local torso = Instance.new("Part")
+torso.Name, torso.Size = "UpperTorso", Vector3.new(2, 2, 1)
+torso.Parent = character
+local humanoid = Instance.new("Humanoid")
+humanoid.Health, humanoid.HipHeight = 100, 2
+humanoid.Parent = character
+character.Parent, character.PrimaryPart = game.Workspace, root
+player.Character = character
+table.insert(Emu.players, player)
+roblox.implementMethod("Workspace", "Raycast", function(_, origin, dir)
+	return if dir.Y < 0 then { Position = Vector3.new(origin.X, 0, origin.Z), Normal = Vector3.yAxis or Vector3.new(0, 1, 0), Instance = game.Workspace } else nil
+end)
+
+local OtherCars, Boarding, CarDoor = emu.require(Client.OtherCars), emu.require(Client.OtherBoarding), emu.require(Client.CarDoor)
+local DT = 1 / 60
+local function dim(d)
+	local ok, v = pcall(function()
+		return d.LocalTransparencyModifier
+	end)
+	return if ok and type(v) == "number" then v else 0
+end
+local function seen(m)
+	local n = 0
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.9 and dim(d) < 0.5 and d.Name ~= "Hit" then
+			n += 1
+		end
+	end
+	return n
+end
+local function left()
+	local f = game.Workspace:FindFirstChild("LeftCars")
+	return f and f:GetChildren()[1]
+end
+local function middle(m)
+	local s, n = Vector3.zero or Vector3.new(0, 0, 0), 0
+	for _, d in m:GetChildren() do
+		if tonumber(d.Name) and d:IsA("BasePart") then
+			s += d.CFrame.Position
+			n += 1
+		end
+	end
+	return s / n
+end
+local problems = 0
+local function check(ok, msg)
+	if not ok then
+		problems += 1
+		print("  PROBLEM " .. msg)
+	end
+end
+
+for _, id in string.split(process.args[2] or "civic,miata", ",") do
+	print(id)
+	local function stand(cf)
+		character:SetAttribute("EmuPivoted", nil) -- (its pivot is its root's again)
+		root.CFrame = cf
+		torso.CFrame = cf
+	end
+	local cam = game.Workspace.CurrentCamera
+	cam.CFrame = CFrame.lookAt(Vector3.new(14, 12, 30), Vector3.new(14, 0, 0))
+	local spot = CFrame.new(14, 0, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	stand(CFrame.new(14, 3, 7))
+	-- What the welds would do.
+	local rel, car
+	local function hold()
+		for d, r in rel or {} do
+			if not d.Anchored then
+				d.CFrame = root.CFrame * r
+			end
+		end
+	end
+	local clock = 0
+	local function frame()
+		hold()
+		OtherCars.step(DT)
+		CarDoor._step(DT)
+		clock += DT
+		if later then
+			later.t -= DT
+			if later.t <= 0 then
+				later.fn()
+				later = nil
+			end
+		end
+	end
+	local hasDoor = Catalog.DOORS[id] ~= nil
+	if hasDoor then
+		CarDoor.ready(id)
+		for _ = 1, 5 do
+			CarDoor.ready(id)
+		end
+		check(CarDoor.ready(id), "its door's shapes aren't in")
+	end
+	local function enter()
+		local ok, why = GetIn.enter(player, towns, { uid = "visitor:local:1", model = id, color = "#1e88e5", cf = spot })
+		assert(ok, why)
+		car = character:FindFirstChild("Car")
+		rel = {}
+		for _, d in car:GetDescendants() do
+			if d:IsA("WeldConstraint") then
+				d.Enabled = true
+			end
+		end
+		for _, d in car:GetDescendants() do
+			if d:IsA("BasePart") then
+				rel[d] = root.CFrame:ToObjectSpace(d.CFrame)
+			end
+		end
+		torso.CFrame = root.CFrame
+	end
+	-- How far a person at the wheel is to the door's own side of the seat (studs), told by where its hinge is
+	-- in the world. (They once slid out through the passenger's side: Studio 2026-12-29.)
+	local seat = nil
+	local function doorward(m)
+		local head = m and m:FindFirstChild("Head")
+		local d = Catalog.DOORS[id]
+		if not head or not d or not seat then
+			return 0
+		end
+		local frame = car:FindFirstChild("1").CFrame
+		local hinge = nil
+		for _, p in Catalog.MODELS[id] do
+			local rest = CFrame.new(p[2] * 0.8, p[3] * 0.8, p[4] * 0.8, p[5], p[6], p[7], p[8]) * CFrame.Angles(0, if p[1] == "m" then math.pi else 0, 0)
+			hinge = frame * rest:Inverse() * (d.hinge * 0.8)
+			break
+		end
+		local to = (hinge - seat) * Vector3.new(1, 0, 1)
+		local ahead = root.CFrame.LookVector
+		to -= ahead * to:Dot(ahead)
+		return (head.CFrame.Position - seat):Dot(to.Unit)
+	end
+	-- (Their driver arrives a little after the car, as in the game.)
+	local function driver()
+		local rig, p = Instance.new("Model"), Instance.new("Part")
+		rig.Name = "Driver"
+		p.Name, p.Size, p.CFrame = "Head", Vector3.new(1, 1, 1), root.CFrame
+		local w = Instance.new("WeldConstraint")
+		w.Enabled = true
+		w.Parent = p
+		p.Parent = rig
+		-- (Glasses: an accessory holds its part, and comes before or after the others as it likes.)
+		local glasses, handle = Instance.new("Accessory"), Instance.new("Part")
+		handle.Name, handle.Size, handle.CFrame = "Handle", Vector3.new(1, 0.3, 0.3), root.CFrame
+		handle.Parent = glasses
+		glasses.Parent = rig
+		local w2 = Instance.new("WeldConstraint")
+		w2.Enabled = true
+		w2.Parent = handle
+		rig.Parent = car
+		rel[p], rel[handle] = CFrame.new(), CFrame.new()
+		-- (No event fires in Lune: measured again as when more of a car comes.)
+		return rig
+	end
+	local function run(what, old, driverAt, away)
+		local rig, opened, sat, most, wide = nil, 0, nil, 0, nil
+		clock = 0
+		for f = 1, 110 do
+			if f == driverAt then
+				rig = driver()
+				OtherCars._again(player)
+			end
+			if away and f > away then
+				stand(root.CFrame * CFrame.new(0, 0, -30 * DT))
+			end
+			frame()
+			local figure = game.Workspace:FindFirstChild("GettingIn")
+			local pieces = 0
+			for _, m in game.Workspace:GetChildren() do
+				if m.Name == "CarDoor" then
+					pieces = math.max(pieces, seen(m))
+				end
+			end
+			local new, was = seen(car), if old and old.Parent then seen(old) else 0
+			if old then
+				check(new + was + pieces > 3, `{what}: no car to be seen at frame {f}`)
+			end
+			check(not (new > 3 and was > 3), `{what}: two cars at frame {f}`)
+			check(not (figure and rig and seen(rig) > 0), `{what}: the player's there twice at frame {f}`)
+			if rig and not figure then
+				sat = sat or clock
+				check(seen(rig) > 0, `{what}: nobody to be seen at frame {f}`)
+			end
+			opened += if pieces > 0 then 1 else 0
+			if hasDoor and rig and not figure and not away and not wide then
+				wide = Boarding._ajar(player)
+				check(wide and wide >= 0.6, string.format("%s: they went through a door only %.2f open", what, wide or -1))
+			end
+			if rig and not away then
+				seat = root.CFrame.Position
+				local by = doorward(rig)
+				most = math.max(most, by)
+				check(by > -0.05, `{what}: they climb in from the wrong side at frame {f}`)
+			end
+		end
+		check(not hasDoor or away ~= nil or most > 1, `{what}: they never climbed in`)
+		check(game.Workspace:FindFirstChild("GettingIn") == nil, `{what}: their copy's left behind`)
+		check(game.Workspace:FindFirstChild("CarDoor") == nil, `{what}: the door's still up`)
+		check(not hasDoor or away ~= nil or opened > 20, `{what}: the door never opened`)
+		for _, d in car:GetDescendants() do
+			if d:IsA("BasePart") and math.abs(dim(d)) > 0.01 then
+				check(false, `{what}: {d.Name} is still out of sight`)
+				break
+			end
+		end
+		print(string.format("  %s: door seen %.2f s, in the seat at %.2f s", what, opened * DT, sat or -1))
+	end
+	local function out(what)
+		car:SetAttribute("Door", "out")
+		for _ = 1, 12 do
+			frame()
+		end
+		local before = middle(car)
+		seat = root.CFrame.Position
+		local at = GetIn.exit(player, {})
+		rel = nil
+		torso.CFrame = root.CFrame
+		check(left() == car, `{what}: the car didn't stay`)
+		local opened, slid, far = 0, 0, 0
+		for f = 1, 110 do
+			frame()
+			if f == 1 then
+				Boarding._came(car)
+			end
+			local n = seen(car)
+			local up = game.Workspace:FindFirstChild("CarDoor")
+			check(n + (if up then seen(up) else 0) > 3, `{what}: no car at frame {f}`)
+			local ghost = game.Workspace:FindFirstChild("GettingOut")
+			local a, b = ghost ~= nil and seen(ghost) > 0, torso.Transparency < 0.5 and dim(torso) < 0.5
+			check(a or b, `{what}: nobody at frame {f}`)
+			check(not (a and b), `{what}: they're there twice at frame {f}`)
+			slid += if a then 1 else 0
+			if a then
+				local by = doorward(ghost)
+				far = math.max(far, by)
+				check(by > -0.05, `{what}: they slide out of the wrong side at frame {f}`)
+			end
+			check((middle(car) - before).Magnitude < 0.35, string.format("%s: it moved %.2f studs at frame %d", what, (middle(car) - before).Magnitude, f))
+			opened += if up then 1 else 0
+		end
+		check(not hasDoor or opened > 20, `{what}: the door never shut behind them`)
+		check(not hasDoor or far > 1, `{what}: they never slid out`)
+		check(slid > 10 and slid < 30, `{what}: slid out for {slid} frames`)
+		check(game.Workspace:FindFirstChild("GettingOut") == nil, `{what}: their copy's left behind`)
+		check(game.Workspace:FindFirstChild("CarDoor") == nil, `{what}: the door's still up`)
+		check(car.Hit.CanCollide, `{what}: you'd walk through it`)
+		print(string.format("  %s: door seen %.2f s more, car %.2f studs from where it was", what, opened * DT, (middle(car) - before).Magnitude))
+		return at
+	end
+	for _ = 1, 5 do
+		frame()
+	end
+	enter()
+	run("in", nil, 10)
+	out("out")
+	local old = car
+	stand(CFrame.new(14, 3, 7))
+	for _ = 1, 5 do
+		frame()
+	end
+	enter()
+	run("in again", old, 10)
+	LeftCars.drop(player)
+	out("out again")
+	old = car
+	enter()
+	run("in, straight off", old, 10, 14)
+	GetIn.exit(player, {})
+	LeftCars.drop(player)
+	frame()
+	check(left() == nil, "the car's still there")
+end
+if problems > 0 then
+	error(`boarding: {problems} problems`)
+end
+print("boarding: ok")

@@ -27,8 +27,15 @@ local function covered(): boolean
 	return me:GetAttribute("CoverLifted") ~= true and os.clock() - startedAt < COVER_WAIT
 end
 
-function Picking.active(): boolean
+-- No town on the screen yet: what the HUD waits for.
+function Picking.townless(): boolean
 	return me:GetAttribute("NeedsPlot") == true or me:GetAttribute("PickingPlot") == true or covered()
+end
+
+-- What pop-ups wait for: that, and the admins' phone speed check (server/Admin/SpeedTour), which
+-- times the game with the HUD on and nothing over it.
+function Picking.active(): boolean
+	return Picking.townless() or me:GetAttribute("SpeedTour") == true
 end
 
 -- Calls fn whenever active() may have changed.
@@ -36,6 +43,7 @@ function Picking.changed(fn: () -> ())
 	me:GetAttributeChangedSignal("NeedsPlot"):Connect(fn)
 	me:GetAttributeChangedSignal("PickingPlot"):Connect(fn)
 	me:GetAttributeChangedSignal("CoverLifted"):Connect(fn)
+	me:GetAttributeChangedSignal("SpeedTour"):Connect(fn)
 	task.delay(COVER_WAIT, fn)
 end
 

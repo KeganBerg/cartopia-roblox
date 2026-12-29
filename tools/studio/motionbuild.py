@@ -8,6 +8,9 @@ the DataStores (as linezerobuild.py does) and tools/studio/motiontour's two scri
 Add --seats <Catalog.luau> to seat drivers from another Catalog's CABINS (this one's may be empty until
 a publish's model build).
 
+Add --friend for a stand-in second player who gets in and out of cars, watched from the one screen; it runs
+by itself a minute after Play.
+
 With an older TownLife.luau it also times how long a person takes to draw, old and new.
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
 import json, pathlib, re, runpy, shutil, sys
@@ -18,6 +21,9 @@ if "--seats" in sys.argv:
     i = sys.argv.index("--seats")
     seats = pathlib.Path(sys.argv[i + 1]).read_text(encoding="utf-8")
     del sys.argv[i : i + 2]
+friend = "--friend" in sys.argv
+if friend:
+    sys.argv.remove("--friend")
 if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
 old = sys.argv.pop() if len(sys.argv) == 3 else None
@@ -46,6 +52,27 @@ t = f.read_text(encoding="utf-8")
 old = "if not Prefs.loaded or Prefs.get().flashHide then"
 assert t.count(old) == 1, "FlashWarning has changed"
 f.write_text(t.replace(old, "if true then"), encoding="utf-8")
+if friend:
+    o = root / "src/client/OtherCars.luau"
+    t = o.read_text(encoding="utf-8")
+    old = "for _, player in Players:GetPlayers() do"
+    assert t.count(old) == 1, "OtherCars has changed"
+    t = t.replace(old, "for _, player in standIn(Players:GetPlayers()) do")
+    t = t.replace("local function step(dt: number)", """local fake: any = { UserId = -99, Name = "StandIn", Parent = Players }
+local function standIn(list: { any }): { any }
+	fake.Character = workspace:FindFirstChild("StandIn")
+	if fake.Character then
+		table.insert(list, fake)
+	end
+	return list
+end
+
+local function step(dt: number)""", 1)
+    o.write_text(t, encoding="utf-8")
+    m = root / "tools/studio/motiontour.server.luau"
+    t = m.read_text(encoding="utf-8")
+    assert t.count("local FRIEND = false") == 1
+    m.write_text(t.replace("local FRIEND = false", "local FRIEND = true"), encoding="utf-8")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD cars (Claude)"
