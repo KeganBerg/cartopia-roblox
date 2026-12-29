@@ -32,6 +32,82 @@ RunService:BindToRenderStep("MnCam", 5000, function()
 	end
 end)
 
+-- (Kegan may see the window: it says what it is.)
+local tag = Instance.new("ScreenGui")
+tag.Name, tag.DisplayOrder, tag.IgnoreGuiInset, tag.ResetOnSpawn = "TestBuild", 9999, true, false
+local words = Instance.new("TextLabel")
+words.Text, words.TextSize, words.Font = "TEST BUILD", 14, Enum.Font.GothamBold
+words.TextColor3, words.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(200, 30, 40)
+words.AnchorPoint, words.Position, words.Size = Vector2.new(0, 0.5), UDim2.new(0, 0, 0.6, 0), UDim2.fromOffset(110, 18)
+words.Parent = tag
+tag.Parent = player:WaitForChild("PlayerGui")
+
+-- What the server's run-through asks for (MnDo), a step at a time.
+local function button(...)
+	for _, b in _G.MnButtons or {} do
+		for _, name in { ... } do
+			if string.lower(b.text) == string.lower(name) then
+				_G.MnButtons = nil
+				b.go()
+				return true
+			end
+		end
+	end
+	return false
+end
+local DO = {
+	home = function()
+		Room.home()
+	end,
+	go = function(id)
+		Room.go(id)
+	end,
+	climb = function()
+		Room.ask("climb")
+	end,
+	rushcard = function()
+		require(Client:WaitForChild("GemRush")).open()
+	end,
+	ride = function()
+		return button("Ride")
+	end,
+	-- (Whatever card is up: its CLAIM, AWESOME, NICE or OK.)
+	shut = function()
+		local f = _G.MnShut
+		_G.MnShut = nil
+		if f then
+			f()
+			return "prize"
+		end
+		return button("OK", "Nice!", "Close")
+	end,
+	-- In front of a piece hung on the wall at home.
+	wall = function(name)
+		local here = player.Character:GetPivot().Position
+		local best, far = nil, 200
+		for _, p in workspace:GetDescendants() do
+			if p.Name == name and p:IsA("BasePart") and (p.Position - here).Magnitude < far then
+				best, far = p, (p.Position - here).Magnitude
+			end
+		end
+		if best then
+			-- (Rods lie turned a quarter: the thin way through it is the way it faces.)
+			local s, cf = best.Size, best.CFrame
+			local out = if s.X < s.Z and s.X < s.Y then cf.RightVector else cf.LookVector
+			if out:Dot(here - best.Position) < 0 then
+				out = -out
+			end
+			cam = CFrame.lookAt(best.Position + out * 9 + Vector3.new(1.5, 0.6, 1.5), best.Position)
+		end
+		return best and tostring(best.Position)
+	end,
+}
+player:GetAttributeChangedSignal("MnDo"):Connect(function()
+	local what, arg = string.match(tostring(player:GetAttribute("MnDo") or ""), "^(%w+) ?(%w*)#%d+$")
+	if what then
+		print("MN DO", what, arg, pcall(DO[what], arg))
+	end
+end)
 player:GetAttributeChangedSignal("MnRush"):Connect(function()
 	if player:GetAttribute("MnRush") then
 		Room.ask("rush")
@@ -118,4 +194,11 @@ RunService.RenderStepped:Connect(function(dt)
 	print(string.format("MNLOG at %.0f,%.0f,%.0f room=%s line=%s quest=%s fps=%.0f worst=%.0fms", p.X, p.Y, p.Z, tostring(Room.room()), if r then string.format("%s@%.0f %s", r.edge, r.s, r.mode) else "-", tostring(player:GetAttribute("CanaryDeep")), frames / gone, worst * 1000))
 	frames, worst, since = 0, 0, os.clock()
 end)
-print("MN client ready")
+-- (Ready once the loading screen has lifted.)
+task.spawn(function()
+	while player:GetAttribute("CoverLifted") ~= true and time() < 90 do
+		task.wait(0.5)
+	end
+	print("MN client ready")
+	game:GetService("ReplicatedStorage"):WaitForChild("MnTell"):FireServer()
+end)

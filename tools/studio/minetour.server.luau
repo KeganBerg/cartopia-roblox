@@ -1,6 +1,7 @@
 --!nocheck
 -- Canary Deep's Studio check, server side (tools/studio/minebuild.py puts it in a throwaway build).
--- Set on the player from the SERVER:
+-- It runs through everything by itself after Play (`all`), about 9 minutes. Or set on the player
+-- from the SERVER:
 --   MnCamp  "u,y,v,yaw" : stood there, in the camp's numbers (yaw in degrees)
 --   MnDone  number      : that many done: the boards, the canary, four galleries (with their pages),
 --                         the Deep Line, the car, the way out
@@ -28,7 +29,185 @@ local function stand(player, x, y, z, yaw)
 	pcall(require(Server.Landscape).prepare, at)
 	player.Character:PivotTo(CFrame.new(at) * CFrame.Angles(0, math.rad(yaw or 0), 0))
 end
+-- All of it by itself, so a dropped link to Studio can't stop it: the Lamp Room, the four galleries,
+-- the ride out with its prize and photo, the Gem Rush board and a rush, both pieces hung at home, then
+-- another rush for the frame rate (by then the PC has settled). MN SHOT lines give each view's time,
+-- to find it among ownwindow.ps1's pictures.
+local ready = {}
+local tell = Instance.new("RemoteEvent")
+tell.Name = "MnTell"
+tell.Parent = game:GetService("ReplicatedStorage")
+tell.OnServerEvent:Connect(function(player)
+	ready[player] = true
+end)
+local function all(player)
+	local t0 = os.clock()
+	local function say(what)
+		print(string.format("MN SHOT %s %s (%.0f s in)", what, os.date("!%H:%M:%S"), os.clock() - t0))
+	end
+	local asked = 0
+	local function run(what)
+		asked += 1 -- (the same thing twice is still two)
+		player:SetAttribute("MnDo", `{what}#{asked}`)
+	end
+	local function set(name, v)
+		player:SetAttribute(name, v)
+	end
+	-- Waits for `ready`, at most `most` seconds.
+	local function wait(what, most, ready)
+		local from = os.clock()
+		while os.clock() - from < most do
+			if ready() then
+				return true
+			end
+			task.wait(0.25)
+		end
+		print("MN LATE", what)
+		return false
+	end
+	local function room()
+		return player:GetAttribute("MineRoom")
+	end
+	wait("their quests", 120, function()
+		return player.Character and player:GetAttribute("CanaryDeep") ~= nil and ready[player] == true
+	end)
+	-- (A town of its own at level 50, past the tutorial: its cards would come up over it all.)
+	print("MN town", pcall(function()
+		local store = require(Shared.Game.store).useGame
+		_G.MnTowns:_with(player.UserId, function()
+			store.setState({ level = 50, coins = 100000, tutorial = 99, updatedAt = os.time() * 1000 })
+		end)
+	end))
+	task.wait(8)
+	set("MnDone", 6)
+	task.wait(1)
+	set("MnCamp", "0,2,50,180")
+	task.wait(4)
+	run("home")
+	if not wait("the Lamp Room", 10, function()
+		local p = player.Character:GetPivot().Position
+		return Mine.where(p.X, p.Y, p.Z) == "lamp"
+	end) then
+		local L = require(Shared.MineRooms).LAMP
+		local at = Mine.at("lamp", L.enter.u, 3, L.enter.v)
+		stand(player, at.x, at.y, at.z)
+		run("home")
+	end
+	task.wait(3)
+	local a, b = Mine.at("lamp", 28, 8, 4), Mine.at("lamp", 45, 7, 4)
+	set("MnCam", `{a.x},{a.y},{a.z} {b.x},{b.y},{b.z}`)
+	say("lamp-mouth")
+	task.wait(6)
+	a, b = Mine.at("lamp", 34, 9, -4), Mine.at("lamp", -6, 6, 8)
+	set("MnCam", `{a.x},{a.y},{a.z} {b.x},{b.y},{b.z}`)
+	say("lamp-dust")
+	task.wait(6)
+	set("MnCam", "")
+	set("MnBot", true)
+	run("go violet")
+	for _, id in { "violet", "mill", "sump", "black" } do
+		wait(id, 100, function()
+			return room() == id
+		end)
+		say(`ride-{id}`)
+	end
+	wait("the end of black", 100, function()
+		return room() == "deep"
+	end)
+	set("MnDone", 7)
+	task.wait(3)
+	run("go car")
+	task.wait(5)
+	say("workshop")
+	task.wait(5)
+	run("climb")
+	wait("the ride out", 15, function()
+		return room() == "climb"
+	end)
+	say("climb")
+	wait("out", 150, function()
+		return room() == nil
+	end)
+	say("leap")
+	task.wait(16)
+	say("car-prize")
+	run("shut")
+	task.wait(6)
+	say("ride-photo")
+	task.wait(5)
+	run("shut")
+	task.wait(3)
+	say("rush-is-open")
+	local Gate = require(Shared.MineGate)
+	local s, c = math.sin(Gate.RUSH.yaw), math.cos(Gate.RUSH.yaw)
+	local function board()
+		local x, y, z = Mine.camp(Gate.RUSH.u + s * 12, 3.4, Gate.RUSH.v + c * 12)
+		stand(player, x, y, z)
+		task.wait(3)
+	end
+	board()
+	local x, y, z = Mine.camp(Gate.RUSH.u + s * 19, 7, Gate.RUSH.v + c * 19)
+	local bx, by, bz = Mine.camp(Gate.RUSH.u, 6.5, Gate.RUSH.v)
+	set("MnCam", `{x},{y},{z} {bx},{by},{bz}`)
+	say("rush-board")
+	task.wait(7)
+	set("MnCam", "")
+	local function rush(name)
+		run("rushcard")
+		task.wait(1)
+		say(`{name}-card`)
+		task.wait(5)
+		run("ride")
+		wait(name, 10, function()
+			return room() ~= nil
+		end)
+		say(`{name} {room()}`)
+		wait(`{name} over`, 90, function()
+			return room() == nil
+		end)
+		task.wait(3)
+		say(`{name}-prize {player:GetAttribute("GemRush")}`)
+		task.wait(4)
+		run("shut")
+		task.wait(3)
+		say(`{name}-result`)
+		task.wait(5)
+		run("shut")
+		task.wait(2)
+	end
+	rush("rush")
+	set("MnCam", `{x},{y},{z} {bx},{by},{bz}`)
+	say("rush-board-after")
+	task.wait(5)
+	set("MnCam", "")
+	set("MnGold", 5210)
+	task.wait(1)
+	set("MnHome", "apartment")
+	task.wait(4)
+	set("MnGoHome", true)
+	task.wait(14)
+	for _, piece in { "PhotoBack", "PlaqueField" } do
+		run(`wall {piece}`)
+		task.wait(1)
+		say(`home-{piece}`)
+		task.wait(6)
+	end
+	set("MnCam", "")
+	-- (The frame rate's only fair once the PC has settled: seven minutes in.)
+	while os.clock() - t0 < 430 do
+		task.wait(1)
+	end
+	board()
+	say("fps-from-here")
+	rush("rush2")
+	say("done")
+	print("MN ALL done")
+end
+
 local function watch(player)
+	task.spawn(function()
+		print("MN ALL", pcall(all, player))
+	end)
 	local function on(name, f)
 		player:GetAttributeChangedSignal(name):Connect(function()
 			local v = player:GetAttribute(name)
