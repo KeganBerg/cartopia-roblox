@@ -595,6 +595,7 @@ end
 local folder: Folder? = nil
 local faces: { { part: BasePart, face: Frame, was: string } } = {}
 local bare: Model? = nil
+local prompts: { ProximityPrompt } = {} -- at the start gate: in the car, and on foot
 local function build()
 	local f = Instance.new("Folder")
 	f.Name = "LavaRun"
@@ -608,6 +609,7 @@ local function build()
 	drive.Triggered:Connect(openCard)
 	local walk = SandKit.prompt(SandKit.anchor(f, "LavaGateWalk", lx, ly + 3, lz), "Race the lava", Eruption.NAME, 18)
 	walk:SetAttribute("InCar", false)
+	prompts = { drive, walk }
 	walk.Triggered:Connect(openCard)
 	for i = 1, #EK.boards do
 		local p, fr = face(f, i)
@@ -672,6 +674,11 @@ function Client.step(dt: number)
 			return
 		end
 		lazy = 0
+		if down and not run then
+			-- (Off the mountain, or in the forge under it, with a wave asked for: that wave's let go.)
+			down = nil
+			Client.pill(nil)
+		end
 		Show.step(unix, eye, false)
 		tell(unix, Eruption.state(unix))
 		return
@@ -689,6 +696,10 @@ function Client.step(dt: number)
 	acc += dt
 	if acc > 0.2 then
 		acc = 0
+		for _, p in prompts do
+			-- (The one for how they're there, and neither with a run on or a wave asked for.)
+			p.Enabled = run == nil and down == nil and p:GetAttribute("InCar") == (player:GetAttribute("Driving") == true)
+		end
 		slow(unix, eye)
 		tell(unix, st)
 		if down and not run then

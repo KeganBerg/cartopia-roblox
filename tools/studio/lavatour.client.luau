@@ -109,6 +109,9 @@ RS:WaitForChild("Cartopia"):WaitForChild("LavaRun").OnClientEvent:Connect(functi
 end)
 local still = false
 RunService.PreSimulation:Connect(function()
+	if player:GetAttribute("LavaDone") then
+		return -- (the wheel's forgetour's now)
+	end
 	local r = root()
 	if not go or not r then
 		_G.LvMove = nil

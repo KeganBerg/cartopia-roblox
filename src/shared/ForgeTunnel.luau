@@ -82,6 +82,7 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 		K.wall(out, { -T.HALF - 2, T.HALL }, { T.HALF + 2, T.HALL }, H, { 0, 20 }, 350, T.HIGH)
 		K.endWall(out, U, 0, H, 1, 360)
 		K.roof(out, -U, U, 0, T.HALL, H, 370, 24)
+		K.shell(out, U, 0, T.HALL, H, { T.HALF + 5, T.HIGH + 3 })
 		K.sign(out, "OUT TO SEA", 0, T.HIGH + 3, T.HALL - 2.6, 20, 4)
 		K.coal(out, -30, 16, 21)
 		K.coal(out, 31, 60, 22)
@@ -153,6 +154,13 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 					end
 				end
 				lay(out, "TubeKerb", "Block", v, e * 10.2, 0.2, 0.7, 0.5, d + 0.6, IRON_D, "Metal", { lod = "fine" })
+			end
+			if k % 2 == 0 then
+				-- (Bare rock behind the stones: no daylight between them.)
+				for _, e in { -1, 1 } do
+					lay(out, "RockShell", "Block", v + STEP / 2, e * (T.HALF + 7), 11, 3, 40, STEP * 2 / math.cos(yaw) + 9, "#1a1514", "Basalt", {})
+				end
+				lay(out, "RockShell", "Block", v + STEP / 2, 0, T.HIGH + 3, T.HALF * 2 + 16, 3, STEP * 2 / math.cos(yaw) + 9, "#1a1514", "Basalt", {})
 			end
 			lay(out, "TubeRoof", "Block", v, 0, T.HIGH - 1.6, T.HALF * 2 - 4, 5, d + 3.4, pick(ROCK, k, 5), "Basalt", {})
 			if k % 3 == 1 then

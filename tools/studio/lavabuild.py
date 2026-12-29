@@ -36,12 +36,13 @@ if "Forge.OPEN = true" in (root / "src/shared/Forge.luau").read_text(encoding="u
     old = "\tWorks._panel = panel"
     swap("src/client/ForgeWorks.luau", old, "\t;(_G :: any).FgPress = press\n" + old)
     old = "\t\tif okE and forge then\n"
-    swap("src/server/init.server.luau", old, old + "\t\t\t;(_G :: any).FgServer = forge\n\t\t\t;(_G :: any).FgWalk = function(player: Player)\n\t\t\t\tDrive.set(player, false)\n\t\t\tend\n")
-# (Daily Rewards, the Daily Spin and the flashing lights notice would come up over it all.)
+    swap("src/server/init.server.luau", old, old + "\t\t\tlocal kit = _G :: any\n\t\t\tkit.FgServer = forge\n\t\t\tkit.FgWalk = function(player: Player)\n\t\t\t\tDrive.set(player, false)\n\t\t\tend\n")
+# (Daily Rewards, the Daily Spin, the flashing lights notice and the bought card would come up over it all.)
 for name, old in {
     "LoginRewards": "local function tryNow(ctx: any)\n",
     "DailySpin": "function DailySpin.tryOpen(ctx: any)\n",
     "FlashWarning": "local function queue(ctx: any)\n",
+    "Bought": "function Bought.start(ctx: any)\n",
 }.items():
     swap(f"src/client/Popups/{name}.luau", old, old + "\tif true then\n\t\treturn\n\tend\n")
 p = root / "default.project.json"

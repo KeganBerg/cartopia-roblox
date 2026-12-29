@@ -33,6 +33,7 @@ local along = 0
 local timer: any = nil
 local STRIPS, DEEP = 9, 11 -- the lava behind its front, in slabs this long
 local lava: { { part: BasePart, back: number, ball: boolean, seed: number } } = {}
+local LUMPS = 24 -- in the rolling front
 
 
 local function dust(at: Vector3, colour: string, count: number, size: number, glow: number?)
@@ -63,11 +64,6 @@ local function pour(a: Api)
 	local function part(name: string, ball: boolean, colour: string, material: Enum.Material, back: number, seed: number)
 		local p = Instance.new("Part")
 		p.Name = name
-		if ball then
-			local m = Instance.new("SpecialMesh")
-			m.MeshType = Enum.MeshType.Sphere
-			m.Parent = p
-		end
 		p.Anchored = true
 		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
 		p.Color = Color3.fromHex(colour)
@@ -80,11 +76,28 @@ local function pour(a: Api)
 	for k = 0, STRIPS - 1 do
 		part("FloodLava", false, Rooms.LAVA, Enum.Material.CrackedLava, k * DEEP + DEEP / 2, k)
 	end
-	-- (The front: a rolling heap of hot lumps right across the tube.)
-	for k = 0, 10 do
-		local p = part("FloodFront", true, if k % 3 == 0 then "#ff7a1c" elseif k % 3 == 1 then "#f8520c" else "#3a201a", if k % 3 == 2 then Enum.Material.Basalt else Enum.Material.Neon, 0, k)
-		if k == 4 then
-			SandKit.glow(p, "#ff7a2a", 60, 4)
+	-- (The front: broken crust and cracked melt tumbling over and over, right across the tube.)
+	for k = 0, LUMPS - 1 do
+		local p = part("FloodFront", true, if k % 5 == 2 then "#2f2320" elseif k % 2 == 0 then "#ff8a2c" else "#ff6a1c", if k % 5 == 2 then Enum.Material.Basalt else Enum.Material.CrackedLava, 0, k)
+		local z = k * 0.618 % 1
+		p.Size = Vector3.new(5 + 3 * z, 3.6 + 2.2 * (k * 0.37 % 1), 4 + 2 * (k * 0.81 % 1))
+		if k % 6 == 3 then
+			SandKit.glow(p, "#ff7a2a", 44, 3)
+		end
+		if k % 3 == 0 then
+			local e = Instance.new("ParticleEmitter")
+			e.Name = "Fire"
+			e.Texture = "rbxasset://textures/particles/fire_main.dds"
+			e.Color = ColorSequence.new(Color3.fromHex("#ffd070"), Color3.fromHex("#ff4a10"))
+			e.LightEmission = 1
+			e.Size = NumberSequence.new(5, 1.5)
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+			e.Lifetime = NumberRange.new(0.5, 0.9)
+			e.Rate = 14
+			e.Speed = NumberRange.new(5, 11)
+			e.SpreadAngle = Vector2.new(35, 35)
+			e.Rotation = NumberRange.new(0, 360)
+			e.Parent = p
 		end
 	end
 end
@@ -109,10 +122,12 @@ local function flood(at: number?)
 			local on = a.frame * CFrame.new(u, y, v) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(-climb, 0, 0)
 			if q.ball then
 				-- (Each rolls over and over, the heap of them never flat.)
-				local x = ((q.seed + 0.5) / 11 * 2 - 1) * half
-				local roll = now * 5 + q.seed * 1.7
-				q.part.Size = Vector3.new(half * 0.5, 5.5 + math.sin(roll) * 1.2, 11)
-				cf = on * CFrame.new(x, 2.2 + math.sin(roll * 0.8) * 0.9, math.cos(roll) * 2.4) * CFrame.Angles(roll * 0.5, 0, 0)
+				local x = ((q.seed + 0.5) / LUMPS * 2 - 1) * half * 0.94
+				local z = q.seed * 0.618 % 1
+				-- (Up out of the back, over the top, down the face and under.)
+				local roll = ((now * 0.75 + q.seed * 0.381) % 1) * math.pi * 1.2
+				local high = 5.6 + 2.4 * z
+				cf = on * CFrame.new(x, math.sin(roll) * high - 0.4, -math.cos(roll) * 4.4 - 1) * CFrame.Angles(roll * 1.4, z * 6, z * 2)
 			else
 				q.part.Size = Vector3.new(half * 2 + 3, 7, DEEP / math.cos(yaw) + 3)
 				cf = on * CFrame.new(0, 0.6 + math.min(q.back / DEEP, 3) * 0.8 + math.sin(now * 3 + q.seed) * 0.3, 0)

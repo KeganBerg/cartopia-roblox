@@ -224,6 +224,27 @@ local function roof(out: Out, u0: number, u1: number, v0: number, v1: number, H:
 	end
 end
 
+-- Bare rock behind it all, wall to roof: no daylight between the stones. gap: { half wide, high } left
+-- open in the far end.
+local function shell(out: Out, U: number, v0: number, v1: number, top: number, gap: { number }?)
+	local function put(u: number, y: number, v: number, w: number, h: number, d: number)
+		box(out, "RockShell", "Block", u, y, v, w, h, d, "#1a1514", "Basalt", { lod = "near" })
+	end
+	local tall = top + 10
+	local mid = tall / 2 - 6
+	for _, e in { -1, 1 } do
+		put(e * (U + 5), mid, (v0 + v1) / 2, 4, tall, v1 - v0 + 14)
+	end
+	put(0, mid, v0 - 5, U * 2 + 14, tall, 4)
+	if gap then
+		for _, e in { -1, 1 } do
+			put(e * (gap[1] + U + 7) / 2, mid, v1 + 5, U + 7 - gap[1], tall, 4)
+		end
+		put(0, (gap[2] + tall - 6) / 2, v1 + 5, gap[1] * 2, tall - 6 - gap[2], 4)
+	else
+		put(0, mid, v1 + 5, U * 2 + 14, tall, 4)
+	end
+end
 -- Lava in a pit: the skin of it, and light off it.
 local function lava(out: Out, u0: number, u1: number, v0: number, v1: number, y: number)
 	box(out, "LavaBed", "Block", (u0 + u1) / 2, y - 1.3, (v0 + v1) / 2, u1 - u0, 2, v1 - v0, HOT, "Neon", { lod = "near" })
@@ -362,6 +383,7 @@ local function cooling(): Out
 	endWall(out, U, 0, H, 1, 60)
 	endWall(out, U, L, H, -1, 70, "FURNACES")
 	roof(out, -U, U, 0, L, H, 80, 14)
+	shell(out, U, 0, L, H)
 	-- The water tank the pipes come from, over the way in.
 	for _, u in { -9, 9 } do
 		box(out, "WaterTank", "Cylinder", u, 25, 5.2, 9, 7, 7, COPPER, "Metal", { lod = "near" })
@@ -503,6 +525,7 @@ local function furnaces(uid: number?): Out
 	endWall(out, U, 0, H, 1, 170)
 	endWall(out, U, B, H, -1, 180, "THE POUR")
 	roof(out, -U, U, 0, B, H + 4, 190, 20)
+	shell(out, U, 0, B, H + 4)
 
 	-- The trough and its lava, brackets under it.
 	local v = B - 4
@@ -757,6 +780,7 @@ local function pour(): Out
 	endWall(out, U, 0, H, 1, 270)
 	endWall(out, U, L, H, -1, 280, "THE CALDERA")
 	roof(out, -U, U, 0, L, H + 2, 290, 24)
+	shell(out, U, 0, L, H + 2)
 	-- The gantry the pot hangs in: two frames across, one each side of it.
 	local P = PO.pot
 	for _, e in { -1, 1 } do
@@ -777,7 +801,7 @@ local function pour(): Out
 	-- The shaft from the wheel up to the pot's trunnion.
 	local w = PO.wheel
 	rod(out, "TipShaft", { w.u, 4, w.v + 1.4 }, { P.u, P.y, P.v - 10 }, 0.7, IRON_L, "Metal", { lod = "near" })
-	sign(out, "HOLD THE POUR STEADY", P.u, P.y + 8, P.v - 11.4, 27, 3.4)
+	sign(out, "HOLD THE POUR STEADY", P.u, P.y + 8, P.v - 12.6, 27, 3.4)
 	coal(out, 28, 14, 11)
 	anvil(out, -26, 16, 0.3)
 	anvil(out, 24, 26, 1)
@@ -876,7 +900,7 @@ local MAKE: { [string]: (number?) -> Out } = { cooling = cooling, furnaces = fur
 do
 	local ok, tunnel = pcall(shared, "ForgeTunnel")
 	if ok then
-		for id, f in tunnel(Rooms, { Kit = Kit, Forge = Forge, pick = pick, wall = wall, floor = floor, roof = roof, lamp = lamp, endWall = endWall, sign = sign, coal = coal, anvil = anvil, lava = lava, stanchion = stanchion, ROCK = ROCK, FLAG = FLAG, BRICK = BRICK, IRON = IRON, IRON_D = IRON_D, IRON_L = IRON_L, RUST = RUST, COPPER = COPPER, BRASS = BRASS }) do
+		for id, f in tunnel(Rooms, { Kit = Kit, Forge = Forge, pick = pick, wall = wall, floor = floor, roof = roof, shell = shell, lamp = lamp, endWall = endWall, sign = sign, coal = coal, anvil = anvil, lava = lava, stanchion = stanchion, ROCK = ROCK, FLAG = FLAG, BRICK = BRICK, IRON = IRON, IRON_D = IRON_D, IRON_L = IRON_L, RUST = RUST, COPPER = COPPER, BRASS = BRASS }) do
 			MAKE[id] = f
 		end
 	end
