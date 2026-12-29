@@ -166,9 +166,10 @@ local function ghostOf(driver: Instance, side: number, base: CFrame): Ghost?
 	return g
 end
 
+-- (The door's side is +X in the car's own frame, which `base` is: client/CarDrive's faces the other way.)
 -- Puts someone sliding out where they are `share` of the way.
 local function slide(g: Ghost, share: number)
-	local from = CFrame.new(g.side * -2.4 * share * share, math.sin(math.pi * share) * 0.35, 0)
+	local from = CFrame.new(g.side * 2.4 * share * share, math.sin(math.pi * share) * 0.35, 0)
 	local cfs = table.create(#g.at)
 	for i, at in g.at do
 		cfs[i] = g.base * from * at
@@ -301,7 +302,7 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 		local rest = (1 - a.sitting) ^ 2
 		if driver and loose and rest > 0 then
 			local base = root.CFrame * CFrame.Angles(0, math.pi, 0)
-			local from = CFrame.new((if a.door then a.door.entry.side else 1) * -2.4 * rest, math.sin(math.pi * a.sitting) * 0.35, 0)
+			local from = CFrame.new((if a.door then a.door.entry.side else 1) * 2.4 * rest, math.sin(math.pi * a.sitting) * 0.35, 0)
 			local parts: { BasePart }, cfs: { CFrame } = {}, {}
 			for _, p in driver:GetDescendants() do
 				if p:IsA("BasePart") then

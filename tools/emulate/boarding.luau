@@ -176,6 +176,27 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		end
 		torso.CFrame = root.CFrame
 	end
+	-- How far a person at the wheel is to the door's own side of the seat (studs), told by where its hinge is
+	-- in the world. (They once slid out through the passenger's side: Studio 2026-12-29.)
+	local seat = nil
+	local function doorward(m)
+		local head = m and m:FindFirstChild("Head")
+		local d = Catalog.DOORS[id]
+		if not head or not d or not seat then
+			return 0
+		end
+		local frame = car:FindFirstChild("1").CFrame
+		local hinge = nil
+		for _, p in Catalog.MODELS[id] do
+			local rest = CFrame.new(p[2] * 0.8, p[3] * 0.8, p[4] * 0.8, p[5], p[6], p[7], p[8]) * CFrame.Angles(0, if p[1] == "m" then math.pi else 0, 0)
+			hinge = frame * rest:Inverse() * (d.hinge * 0.8)
+			break
+		end
+		local to = (hinge - seat) * Vector3.new(1, 0, 1)
+		local ahead = root.CFrame.LookVector
+		to -= ahead * to:Dot(ahead)
+		return (head.CFrame.Position - seat):Dot(to.Unit)
+	end
 	-- (Their driver arrives a little after the car, as in the game.)
 	local function driver()
 		local rig, p = Instance.new("Model"), Instance.new("Part")
@@ -199,7 +220,7 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		return rig
 	end
 	local function run(what, old, driverAt, away)
-		local rig, opened, sat = nil, 0, nil
+		local rig, opened, sat, most = nil, 0, nil, 0
 		clock = 0
 		for f = 1, 110 do
 			if f == driverAt then
@@ -228,7 +249,14 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 				check(seen(rig) > 0, `{what}: nobody to be seen at frame {f}`)
 			end
 			opened += if pieces > 0 then 1 else 0
+			if rig and not away then
+				seat = root.CFrame.Position
+				local by = doorward(rig)
+				most = math.max(most, by)
+				check(by > -0.05, `{what}: they climb in from the wrong side at frame {f}`)
+			end
 		end
+		check(not hasDoor or away ~= nil or most > 1, `{what}: they never climbed in`)
 		check(game.Workspace:FindFirstChild("GettingIn") == nil, `{what}: their copy's left behind`)
 		check(game.Workspace:FindFirstChild("CarDoor") == nil, `{what}: the door's still up`)
 		check(not hasDoor or away ~= nil or opened > 20, `{what}: the door never opened`)
@@ -246,11 +274,12 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 			frame()
 		end
 		local before = middle(car)
+		seat = root.CFrame.Position
 		local at = GetIn.exit(player, {})
 		rel = nil
 		torso.CFrame = root.CFrame
 		check(left() == car, `{what}: the car didn't stay`)
-		local opened, slid = 0, 0
+		local opened, slid, far = 0, 0, 0
 		for f = 1, 110 do
 			frame()
 			if f == 1 then
@@ -264,10 +293,16 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 			check(a or b, `{what}: nobody at frame {f}`)
 			check(not (a and b), `{what}: they're there twice at frame {f}`)
 			slid += if a then 1 else 0
+			if a then
+				local by = doorward(ghost)
+				far = math.max(far, by)
+				check(by > -0.05, `{what}: they slide out of the wrong side at frame {f}`)
+			end
 			check((middle(car) - before).Magnitude < 0.35, string.format("%s: it moved %.2f studs at frame %d", what, (middle(car) - before).Magnitude, f))
 			opened += if up then 1 else 0
 		end
 		check(not hasDoor or opened > 20, `{what}: the door never shut behind them`)
+		check(not hasDoor or far > 1, `{what}: they never slid out`)
 		check(slid > 10 and slid < 30, `{what}: slid out for {slid} frames`)
 		check(game.Workspace:FindFirstChild("GettingOut") == nil, `{what}: their copy's left behind`)
 		check(game.Workspace:FindFirstChild("CarDoor") == nil, `{what}: the door's still up`)
