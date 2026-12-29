@@ -1,0 +1,164 @@
+# Everything the game is made of that isn't in this repo as it is: the web game's code as Luau, its
+# 3D models as Roblox parts and meshes, and the pictures drawn from it. The publish and the check
+# before a merge (publish.yml, ready.yml) both run this, so what's checked is what goes live.
+#
+# Redrawing every 3D model takes the longest by far, so nothing is redrawn that hasn't changed
+# (tools/models/parts.mjs): two caches, one of the converted models (used when no model changed) and
+# one of the drawn parts (used when some did). Each is named by a hash of all it's made from.
+name: Convert the game
+description: Converts the web game's code, 3D models and pictures into the game's files
+inputs:
+  pictures:
+    description: Also draw the pictures (the sky, cards, icons...), not only the code and 3D models
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Check out the web game
+      uses: actions/checkout@v5
+      with:
+        repository: KeganBerg/Cartopia
+        path: web
+
+    - uses: actions/setup-node@v5
+      with:
+        node-version: 22
+
+    - name: Add the Lucky Roll's own cars to the web game (Roblox only, tools/rollcars)
+      shell: bash
+      run: node tools/rollcars/apply.mjs web
+
+    - name: Add Sparkplug Customs' base cars, fronts and backs to the web game (Roblox only, tools/workshop)
+      shell: bash
+      run: node tools/workshop/apply.mjs web
+
+    - name: Add the city's service vehicles to the web game (Roblox only, tools/servicecars)
+      shell: bash
+      run: node tools/servicecars/apply.mjs web
+
+    - name: Furnish every car's interior and measure its driver's seat (Roblox only, tools/interiors)
+      shell: bash
+      run: node tools/interiors/apply.mjs web
+
+    - name: Widen the Box Flares and Widebody arches so turned and lifted tyres stay inside (Roblox only, tools/kitfit)
+      shell: bash
+      run: node tools/kitfit/apply.mjs web
+
+    - name: Add the taxi and courier rank 7 paint skins (Roblox only, tools/jobskins)
+      shell: bash
+      run: node tools/jobskins/apply.mjs web
+
+    - name: Add the late game's landmark buildings (Roblox only, tools/townbuildings)
+      shell: bash
+      run: node tools/townbuildings/apply.mjs web
+
+    - name: Convert the web game to Luau and record golden data from it
+      shell: bash
+      run: |
+        npm ci --prefix web
+        npm ci --prefix tools/transpile
+        node tools/transpile/transpile.mjs web
+        node tools/gen-golden.mjs web
+        node tools/gen-store-golden.mjs web
+        node tools/gen-speedway-golden.mjs web
+
+    - name: Install Luau 0.700 (newer releases flag type errors in the port)
+      shell: bash
+      run: |
+        curl -sSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.700/luau-ubuntu.zip
+        unzip -q luau.zip -d "$HOME/luau" && rm luau.zip
+        echo "$HOME/luau" >> "$GITHUB_PATH"
+
+    - name: Keep the browser's fonts (see the playwright install below)
+      if: inputs.pictures == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/browser-fonts
+        key: browser-fonts-ubuntu-24.04-v1
+
+    - name: Name the 3D models as they are now
+      id: models
+      shell: bash
+      run: |
+        npm ci --prefix tools/models
+        made=$(node tools/models/build.mjs --made-key web); drawn=$(node tools/models/build.mjs --key web)
+        [ -n "$made" ] && [ -n "$drawn" ]
+        echo "made=$made" >> "$GITHUB_OUTPUT"; echo "drawn=$drawn" >> "$GITHUB_OUTPUT"
+
+    - name: Fetch the converted 3D models, if none changed
+      id: made
+      uses: actions/cache/restore@v4
+      with:
+        path: build/made
+        key: models-made-${{ steps.models.outputs.made }}
+
+    - name: Fetch the drawn 3D models, if some changed
+      id: drawn
+      if: steps.made.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: build/parts
+        key: models-drawn-${{ steps.models.outputs.drawn }}
+        restore-keys: models-drawn-
+
+    - name: Convert the web game's 3D models (buildings, cars, street pieces)
+      shell: bash
+      run: node --max-old-space-size=11000 tools/models/build.mjs web
+
+    # (Kept straight away, so a test that fails later doesn't cost the next run all of it again.)
+    - name: Keep the converted 3D models
+      if: steps.made.outputs.cache-hit != 'true' && hashFiles('build/made/**/packs.json') != ''
+      uses: actions/cache/save@v4
+      with:
+        path: build/made
+        key: models-made-${{ steps.models.outputs.made }}
+
+    - name: Keep the drawn 3D models
+      if: steps.made.outputs.cache-hit != 'true' && steps.drawn.outputs.cache-hit != 'true' && hashFiles('build/parts/*/models.json') != ''
+      uses: actions/cache/save@v4
+      with:
+        path: build/parts
+        key: models-drawn-${{ steps.models.outputs.drawn }}
+
+    - name: Draw the pictures (loading screen, sky, cards, icons, faces, map, surfaces)
+      if: inputs.pictures == 'true'
+      shell: bash
+      run: |
+        # The loading screen's pictures, from the web game's own splash art.
+        node tools/splash/build.mjs web
+        # The sky past the town, baked from the web game's sky shader in a headless browser.
+        # The fonts Chromium draws with come from the cache below when they can, not from apt:
+        # the runner's apt mirror crawled at 25 kB/s on 2026-12-24 (15 minutes for these 22 MB,
+        # publish run 51560172255). They're the packages `playwright install --with-deps` added
+        # to the ubuntu-24.04 image; its other changes (dbus, pango, cups, alsa updates) don't
+        # touch what the page draws.
+        FONTS="fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei xfonts-cyrillic xfonts-encodings xfonts-scalable xfonts-utils"
+        # (If the download fails, the old way: playwright installs them itself.)
+        if ! ls ~/browser-fonts/*.deb >/dev/null 2>&1; then
+          mkdir -p ~/browser-fonts
+          sudo apt-get update -q
+          (cd ~/browser-fonts && apt-get download $FONTS) || rm -rf ~/browser-fonts
+        fi
+        if ls ~/browser-fonts/*.deb >/dev/null 2>&1; then
+          sudo dpkg -i ~/browser-fonts/*.deb
+          (cd web && npx playwright install chromium)
+        else
+          (cd web && npx playwright install --with-deps chromium)
+        fi
+        node tools/sky/build.mjs web
+        # The Call Cards, baked from the web game's own CSS scenes in the same browser.
+        node tools/callcards/build.mjs web
+        # The HUD's coin, gem and parts icons, from the web game's own vector art.
+        node tools/icons/build.mjs
+        # The auras' particle pictures (leaves, petals, snowflakes, bubbles...).
+        node tools/auratex/build.mjs
+        # The townspeople's faces and tee prints.
+        node tools/avatarfaces/build.mjs
+        # The event trophies' animated pictures (baked in tools/trophies/art).
+        node tools/trophies/build.mjs
+        # The Warp menu's world map picture, sampled from the world's own shared modules.
+        node tools/worldmap/build.mjs
+        # Gloss car paint's clear coat and metal flakes (MaterialVariant pictures).
+        node tools/paintflake/build.mjs
+        # The game's own building surfaces (MaterialVariant pictures).
+        node tools/surfaces/build.mjs

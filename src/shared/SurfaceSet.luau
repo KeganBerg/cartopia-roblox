@@ -4,14 +4,10 @@
 return {
 	ready = false,
 	variants = {
-		Brick = "SurfBrick",
 		Concrete = "SurfConcrete",
 		Limestone = "SurfLimestone",
-		Asphalt = "SurfAsphalt",
 		WoodPlanks = "SurfWoodPlanks",
 		Wood = "SurfWood",
-		Cobblestone = "SurfCobblestone",
-		Pavement = "SurfPavement",
 		Plaster = "SurfPlaster",
 		Metal = "SurfMetal",
 		Fabric = "SurfFabric",

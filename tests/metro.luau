@@ -112,6 +112,26 @@ return function(test)
 		assert(cu <= Metro.HIGHWAY_HALF + 1.5, "a car could slip between the edge walls and the highway's")
 	end)
 
+	test("metro: the highway's road runs into the city's without a step, a gap or a lap", function()
+		-- (A tenth of a stud lower, the end of the city's ground showed as a dark line across the road.)
+		local edge = Metro.V0 - Metro.EDGE
+		local last, stop = nil, -math.huge
+		for _, p in Metro.fixed("winter") do
+			if p.n == "Deck" then
+				local _, v = Metro.toCity(p.x, p.z)
+				if v > stop then
+					last, stop = p, v
+				end
+			end
+		end
+		assert(last, "no highway")
+		-- (Its end's top corner: half its length along it, and half its height up from its middle.)
+		local c, s = math.cos(last.rx), math.sin(last.rx)
+		local v = stop + last.d / 2 * c + last.h / 2 * s
+		local y = last.y - last.d / 2 * s + last.h / 2 * c
+		assert(math.abs(y - Metro.Y) < 0.01, `a step of {Metro.Y - y}`)
+		assert(math.abs(v - edge) < 0.02, `{edge - v} short of the city's ground`)
+	end)
 	test("metro: the city's ground and highway catch falls, onto a street", function()
 		local x, z = Metro.toWorld(105, 10010)
 		assert(not Metro.fallen(x, Metro.Y, z), "standing on the street is not a fall")

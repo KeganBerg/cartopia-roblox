@@ -287,8 +287,9 @@ function Visit.start(ctx: any)
 				})
 				local helpShadow, helpFace = Ui.button({ Name = "Ask", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), Parent = gui }, "white", function()
 					help(uid)
-				end, { radius = 17, stroke = 3, drop = 3, flat = true, strokeColor = Ui.WHITE })
-				Ui.gradient("#f1fff4", "#b9f6ca").Parent = helpFace
+				end, { radius = 17, stroke = 3, drop = 3, flat = true })
+				-- Plain white with the dark outline, as every bubble over a town is (Kegan, 2026-12-29).
+				;(helpFace:FindFirstChildOfClass("UIGradient") :: UIGradient).Color = ColorSequence.new(Ui.WHITE)
 				Ui.text({ Text = actIcon(tostring(m:GetAttribute("Def") or "")), TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = helpFace })
 				local tick = Ui.new("Frame", { Name = "Done", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex("#2e7d32"), BackgroundTransparency = 0.15, Parent = gui }, {
 					Ui.round(),

@@ -171,6 +171,26 @@ end
 check(back.coins >= 999999 and #back.cars == #now.cars, `6 going back: the old build opens it, {same} fields there`)
 store.data.town.lock = nil
 
+-- What a newer version's server left in the save, that this one knows nothing about.
+local function fromNewer()
+	local r = store.data.town
+	r.save.fromNewer = { n = 7 }
+	r.boosts = r.boosts or {}
+	r.boosts.fromNewer = 8
+	r.boosts.home = r.boosts.home or {}
+	r.boosts.home.fromNewer = 9
+	r.boosts.home.owned = { towerFromNewer = true }
+end
+local function kept(what)
+	local r = rec()
+	local h = r.boosts and r.boosts.home or {}
+	check(r.save.fromNewer and r.save.fromNewer.n == 7, what .. ": a newer version's part of the town is kept")
+	check(r.boosts and r.boosts.fromNewer == 8 and h.fromNewer == 9, what .. ": and its boosts and home")
+	check(h.owned and h.owned.towerFromNewer == true, what .. ": and a home only it has")
+	check(h.door ~= nil and h.items ~= nil and type(r.save.cars) == "table" and r.boosts.potions ~= nil, what .. ": next to what this version saved")
+end
+fromNewer()
+
 -- Every read and write takes 8 seconds.
 if QUICK then
 	store.latency = 8
@@ -181,6 +201,7 @@ if QUICK then
 	untilLeft("slow reads")
 	waitFor(function() return rec().lock == nil end, 40)
 	check(rec().lock == nil and rec().save.coins >= 999999, "S slow read: left, saved and lock let go")
+	kept("9 left")
 	say(if bad == 0 then "ALL PASSED" else `{bad} FAILED`)
 	say("NEXT: stop the server")
 	return
@@ -193,6 +214,7 @@ check(open and secs < 5, string.format("7 normal rejoin opened after %.1fs", sec
 game:BindToClose(function()
 	local done = waitFor(function() return rec().lock == nil end, 25)
 	check(done, "8 server closing: saved and lock let go")
+	kept("9 server closing")
 	say(if bad == 0 then "ALL PASSED" else `{bad} FAILED`)
 end)
 waitFor(function() return p:GetAttribute("TownReady") end, 60)

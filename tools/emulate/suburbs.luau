@@ -192,7 +192,7 @@ else
 	local function near(x, z, r)
 		return Vector3.new(x - mid.X, 0, z - mid.Z).Magnitude < (r or REACH)
 	end
-	for _, list in { Metro.fixed(season), Edge.fixed(season), Edge.ground(season, Catalog.MEADOW), if process.env.OLD then {} else Streets.fixed(Edge, season) } do
+	for _, list in { Metro.fixed(season), Edge.fixed(season), Edge.ground(season, Catalog.MEADOW), if process.env.OLD then {} else Streets.fixed(Edge, season, Catalog.MEADOW) } do
 		for _, p in list do
 			if near(p.x, p.z, REACH + math.max(p.w, p.d) / 2) then
 				add(p, CFrame.new(p.x, 0, p.z))

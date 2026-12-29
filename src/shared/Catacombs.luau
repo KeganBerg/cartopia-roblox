@@ -471,9 +471,9 @@ end
 Catacombs.plaque = plaque
 
 -- A page pinned or propped up (frame +l out of the wall), handwritten.
-local function page(list: { Piece }, f: Frame, a: number, y: number, l: number, text: string, w: number?, h: number?)
+local function page(list: { Piece }, f: Frame, a: number, y: number, l: number, text: string, w: number?, h: number?, paper: { c: string, m: string }?)
 	local pw, ph = w or 2.8, h or 2.1
-	put(list, f, "Page", "Block", a, y, l, pw, ph, 0.05, "#d9c9a1", "Fabric", { rz = 0.05, text = text, textFace = "Back", tc = "#2a1d10", font = "hand" })
+	put(list, f, "Page", "Block", a, y, l, pw, ph, 0.05, if paper then paper.c else "#d9c9a1", if paper then paper.m else "Fabric", { rz = 0.05, text = text, textFace = "Back", tc = "#2a1d10", font = "hand" })
 	put(list, f, "Pin", "Ball", a, y + ph / 2 - 0.15, l + 0.06, 0.18, 0.18, 0.18, "#7a1f1f", "SmoothPlastic", { fine = true })
 end
 Catacombs.page = page
@@ -3125,15 +3125,20 @@ function Catacombs.silasPieces(): { Piece }
 end
 
 -- A hanging lantern (its glass's middle at y): a glowing pane in an iron cage, a stepped cap, a ring.
-local function oilLamp(out: { Piece }, f: Frame, a: number, y: number, l: number, range: number, brightness: number)
-	put(out, f, "LampGlass", "Block", a, y, l, 0.85, 1.2, 0.85, "#ffb648", "Neon", { t = 0.1, light = { colour = "#ffb357", range = range, brightness = brightness } })
+-- (A flame inside clear amber glass: one block of glowing yellow read as a flat panel by day, Studio
+-- check 2026-12-29. `k`: its size, 1 the shack's; the ring it hangs by stays at y + 1.25 k.)
+local function oilLamp(out: { Piece }, f: Frame, a: number, y: number, l: number, range: number, brightness: number, k: number?)
+	local q = k or 1
+	put(out, f, "LampGlass", "Block", a, y, l, 0.85 * q, 1.2 * q, 0.85 * q, "#ff9d2e", "SmoothPlastic", { t = 0.62, light = { colour = "#ffb357", range = range, brightness = brightness } })
+	put(out, f, "LampFlame", "Egg", a, y - 0.26 * q, l, 0.68 * q, 0.62 * q, 0.68 * q, "#ff8a1c", "Neon", {})
+	put(out, f, "LampHeart", "Egg", a, y + 0.02 * q, l, 0.5 * q, 1.04 * q, 0.5 * q, "#ffd98a", "Neon", {})
 	for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
-		put(out, f, "LampBar", "Block", a + c[1] * 0.45, y, l + c[2] * 0.45, 0.12, 1.3, 0.12, IRON, "Metal", { fine = true })
+		put(out, f, "LampBar", "Block", a + c[1] * 0.45 * q, y, l + c[2] * 0.45 * q, 0.12 * q, 1.3 * q, 0.12 * q, IRON, "Metal", { fine = true })
 	end
-	put(out, f, "LampBase", "Block", a, y - 0.7, l, 1.15, 0.2, 1.15, IRON, "Metal", {})
-	put(out, f, "LampCap", "Block", a, y + 0.7, l, 1.25, 0.2, 1.25, IRON, "Metal", {})
-	put(out, f, "LampHood", "Block", a, y + 0.92, l, 0.75, 0.28, 0.75, IRON, "Metal", {})
-	put(out, f, "LampRing", "Cylinder", a, y + 1.25, l, 0.1, 0.5, 0.5, IRON, "Metal", {})
+	put(out, f, "LampBase", "Block", a, y - 0.7 * q, l, 1.15 * q, 0.2 * q, 1.15 * q, IRON, "Metal", {})
+	put(out, f, "LampCap", "Block", a, y + 0.7 * q, l, 1.25 * q, 0.2 * q, 1.25 * q, IRON, "Metal", {})
+	put(out, f, "LampHood", "Block", a, y + 0.92 * q, l, 0.75 * q, 0.28 * q, 0.75 * q, IRON, "Metal", {})
+	put(out, f, "LampRing", "Cylinder", a, y + 1.25 * q, l, 0.1 * q, 0.5 * q, 0.5 * q, IRON, "Metal", {})
 end
 
 -- The way to the shack from the Country Loop: a gateway of two leaning timbers by the road, a great
@@ -3187,7 +3192,7 @@ function Catacombs.trailPieces(): { Piece }
 		put(out, g, "GateRagTail", "Block", e * HALF_W + 0.45, 9.4, -1.1, 0.7, 2.7, 0.1, "#8a1c17", "Fabric", { rx = 0.14, rz = -0.1, fine = true })
 		skull(out, g, e * HALF_W, TOP + 2.8, 0, 2.6, BONE, e * HALF_PI)
 		put(out, g, "LampHook", "Block", e * 6, TOP - 1.3, 0, 0.18, 1.6, 0.18, IRON, "Metal", {})
-		oilLamp(out, g, e * 6, TOP - 3.4, 0, 30, 1.5)
+		oilLamp(out, g, e * 6, TOP - 2.15 - 1.25 * 1.7, 0, 30, 1.2, 1.7)
 	end
 	put(out, g, "GateBeam", "Cylinder", 0, TOP, 0, 25, 1.5, 1.5, TIMBER, "Wood", { rz = 0.02 })
 	-- (The great skull faces the road, about seven studs tall, two long bones crossed behind it.)
@@ -3208,7 +3213,7 @@ function Catacombs.trailPieces(): { Piece }
 		put(out, f, "TrailArm", "Block", top - side * 1.3, 7.7, 0, 3, 0.36, 0.36, TIMBER, "Wood", {})
 		put(out, f, "TrailBrace", "Block", top - side * 0.85, 7, 0, 1.6, 0.24, 0.24, "#3a281a", "Wood", { rz = -side * 0.75, fine = true })
 		put(out, f, "LampHook", "Block", top - side * 2.4, 7.3, 0, 0.12, 0.8, 0.12, IRON, "Metal", {})
-		oilLamp(out, f, top - side * 2.4, 5.7, 0, 22, 1.1)
+		oilLamp(out, f, top - side * 2.4, 6.95 - 1.25 * 1.4, 0, 24, 1.3, 1.4)
 		put(out, f, "TrailRag", "Cylinder", top * 0.3, 4.6, 0, 0.7, 1, 1, RAG, "Fabric", { rz = HALF_PI + lean })
 		put(out, f, "TrailRagTail", "Block", top * 0.3, 3.5, -0.55, 0.5, 2, 0.08, RAG, "Fabric", { rx = 0.12, fine = true })
 		-- (Each looks back down the track at whoever's coming.)
@@ -3289,6 +3294,10 @@ function Catacombs.shackPieces(): { Piece }
 			put(out, f, "Rib", "Block", e * Wd / 4, Hh + 2.3, -Dd / 2 + 1.2 + k * (Dd - 2.4) / 7, Wd / 2 + 1.6, 0.12, 0.15, "#5a4434", "CorrodedMetal", { rz = e * -0.32, fine = true })
 		end
 	end
+	-- (Boarded inside: from below, the rusted tin's orange blotches drew the eye off the chest.)
+	for _, e in { -1, 1 } do
+		put(out, f, "Ceiling", "Block", e * (Wd / 4 - 0.07), Hh + 1.84, 0, Wd / 2 + 0.3, 0.1, Dd - 0.4, "#3f2c1e", "WoodPlanks", { rz = e * -0.32 })
+	end
 	put(out, f, "Ridge", "Block", 0, Hh + 3.5, 0, 0.6, 0.4, Dd + 2.2, "#4a3a2c", "Metal", {})
 	for _, l in { -Dd / 2, Dd / 2 } do
 		-- (Each half a wedge standing in the gable wall: thin across it, tall end at the ridge.)
@@ -3309,7 +3318,7 @@ function Catacombs.shackPieces(): { Piece }
 	-- A step up to the doors, a crooked KEEP OUT board on a stake beside the track.
 	put(out, f, "DoorStep", "Block", 0, 0.1, -Dd / 2 - 1.2, 6.4, 0.5, 2, "#4e3622", "WoodPlanks", { solid = true })
 	put(out, f, "KeepOutStake", "Block", -6.6, 2, -Dd / 2 - 6, 0.4, 5.6, 0.4, "#4a3423", "Wood", { rz = 0.06, solid = true })
-	put(out, f, "KeepOut", "Block", -6.6, 3.9, -Dd / 2 - 6.28, 4, 1.4, 0.16, "#8a6a44", "WoodPlanks", { rz = 0.08, text = "KEEP OUT", textFace = "Front", tc = "#3a1a10", font = "hand" })
+	put(out, f, "KeepOut", "Block", -6.6, 3.9, -Dd / 2 - 6.28, 5.2, 1.5, 0.16, "#8a6a44", "WoodPlanks", { rz = 0.08, text = "KEEP OUT", textFace = "Front", tc = "#3a1a10", font = "hand" })
 	-- A cot with a grey blanket, a table with maps and a candle, a chair, shelves of jars.
 	put(out, f, "Cot", "Block", -Wd / 2 + 2, 1.6, -2, 3, 0.4, 7, "#3a281a", "Wood", { solid = true })
 	for _, e in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
@@ -3394,7 +3403,7 @@ function Catacombs.shackPieces(): { Piece }
 		end
 		boneMesh(out, f, "femur", "ChestBone", e * 1.12, 2.98, CL - 1.3, 0.85, 1.15, 1.15, BONE, { ry = if e > 0 then 0 else math.pi, tag = "chest:lid" })
 	end
-	boneMesh(out, f, "skull", "Skull", 0, 3.75, CL - 1.05, 1.25, 1.25, 1.25, BONE, { ry = math.pi, tag = "chest:lid" })
+	boneMesh(out, f, "skull", "Skull", 0, 3.95, CL - 1.3, 1.25, 1.25, 1.25, BONE, { ry = math.pi, tag = "chest:lid" })
 	put(out, f, "Padlock", "Block", 0, 2.05, CL - 1.4, 0.8, 0.8, 0.32, "#c08a2c", "Metal", { tag = "chest:shut" })
 	put(out, f, "PadlockHole", "Block", 0, 2, CL - 1.57, 0.14, 0.34, 0.04, "#1a1410", "SmoothPlastic", { tag = "chest:shut" })
 	for _, e in { -1, 1 } do
@@ -3404,8 +3413,8 @@ function Catacombs.shackPieces(): { Piece }
 			candle(out, f, e * c[1], 0.5, CL + c[2], c[3], true, k > 1)
 		end
 	end
-	-- A note pinned over it: Silas's hand.
-	page(out, frame(f.x, f.y, f.z, f.yaw + math.pi), 0, 6.2, -Dd / 2 + 0.25, "For the one who finds this. The key below opens the dead's door. Don't go alone. S.", 3, 2.1)
+	-- A note pinned over it, clear of the lid's skull when it's open: Silas's hand.
+	page(out, frame(f.x, f.y, f.z, f.yaw + math.pi), 0, 7.65, -Dd / 2 + 0.33, "For the one who finds this. The key below opens the dead's door. Don't go alone. S.", 3.9, 2.5, { c = "#c9b27c", m = "SmoothPlastic" })
 	-- Outside: a woodpile, a chopping block with an axe, a rain barrel, a lantern each side of the
 	-- doors, a skull over them, and pines round the hollow (Catacombs.shackTrees).
 	put(out, f, "Woodpile", "Block", -Wd / 2 - 1.5, 1.4, 4, 2, 2.8, 6, "#6d4c33", "Wood", { solid = true })

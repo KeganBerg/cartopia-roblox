@@ -902,6 +902,8 @@ it('exports every building and car', async () => {
   const models: { id: string; kind: string; level?: number; block?: string; lot?: number[]; pieces: Piece[]; paint?: number[] }[] = []
   // The far land's wind turbines, for the rotors client/Horizon spins: [x, y, z, yaw, tint].
   const turbines: number[][] = []
+  // (Something was left out, so parts.mjs doesn't keep this part.)
+  let incomplete = false
   // The far city's towers, which client/Horizon builds itself (windows by day, lit at night):
   // [x, y, z (the middle of each box), width, height, depth, yaw, colour].
   const city: (number | string)[][] = []
@@ -1004,13 +1006,23 @@ it('exports every building and car', async () => {
   // RBX_ONLY=outskirts skips the buildings, cars and street pieces (a quicker run while working on
   // the countryside); RBX_ONLY=buildings draws only the buildings.
   const only = process.env.RBX_ONLY
+  // RBX_PART: which part of the export this run draws (tools/models/parts.mjs draws them side by side,
+  // keeps each one until something it's made from changes, and puts them together): 'buildings',
+  // 'cars' (every n-th from the i-th: RBX_SHARD=i/n), 'land' or 'scenes' (the rest).
+  const part = process.env.RBX_PART
+  const [shard, shards] = (process.env.RBX_SHARD ?? '0/1').split('/').map(Number)
+  const mine = (i: number) => !part || i % shards === shard
+  const on = (name: string, ...onlys: string[]) => (part ? part === name : !only || onlys.includes(only))
+  // Where each stretch of the models begins, with its place in the whole export (parts.mjs puts them
+  // back in that order), and how many entries each table held by then.
+  const marks: { at: number; order: number[]; had: Record<string, number> }[] = [{ at: 0, order: [0], had: {} }]
   const { MergeScale, KeepShapes } = await import('./scene/mergeScale')
   const { limitFor } = await import('./scene/keepShape')
   const { mergeable } = await import('./game/merge')
   const BLOCKS: [number, number, number][] = [[1, 1, 1], [2, 1, 1], [1, 1, 2], [2, 2, 2]]
   // RBX_BUILDINGS=a,b: only those buildings (with RBX_ONLY=buildings, a quick look at a few).
   const buildingsOnly = process.env.RBX_BUILDINGS?.split(',')
-  if (!only || only === 'buildings') for (const d of BUILDINGS.filter((d) => !buildingsOnly || buildingsOnly.includes(d.id))) {
+  if (on('buildings', 'buildings')) for (const d of BUILDINGS.filter((d) => !buildingsOnly || buildingsOnly.includes(d.id))) {
     const last = new Map<string, string>()
     for (const level of LEVELS) {
       for (const scale of BLOCKS) {
@@ -1097,6 +1109,7 @@ it('exports every building and car', async () => {
   // that are the car redrawn (a plate moved up over a body kit), not the mod.
   const modRedraws: Record<string, Record<string, number[]>> = {}
   const wheelsOf: Record<string, number[]> = {}
+  const hatSpotOf: Record<string, number[]> = {}
   // Each fly-over's turning parts (rotors, props): where it turns about, the axis, how fast, and its pieces.
   const spinsOf: Record<string, { at: number[]; axis: number[]; speed: number; pieces: number[] }[]> = {}
   const rimsOf: Record<string, number[]> = {}
@@ -1209,6 +1222,10 @@ it('exports every building and car', async () => {
     panelDrops[car] = paint
   }
   const stanceOf: Record<string, Record<string, number>> = {}
+  const mark = (...order: number[]) => {
+    const tables = { cabins: cabins ?? {}, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf }
+    marks.push({ at: models.length, order, had: Object.fromEntries(Object.entries(tables).map(([k, t]) => [k, Object.keys(t).length])) })
+  }
   // Sparkplug Customs (tools/workshop, Roblox only): a build is a base car with a front, a back and
   // a hood of its own, any with any. Each base car is drawn once with every front, every back and
   // every hood, and compared triangle by triangle with the stock car: the triangles some front (or
@@ -1427,11 +1444,12 @@ it('exports every building and car', async () => {
   // The city's service vehicles (tools/servicecars, Roblox only: not in CARS), each as "svc:<id>"
   // in its livery (paint, and stripe for the livery's second colour). None in a checkout that
   // tools/servicecars/apply.mjs hasn't patched.
-  if (!only || only === 'cars') {
+  if (on('cars', 'cars')) {
     const svc = await import('./scene/serviceCars/index').catch(() => null)
-    for (const c of svc?.SERVICE_LIST ?? []) {
+    for (const [i, c] of (svc?.SERVICE_LIST ?? []).entries()) {
       const id = `svc:${c.id}`
-      if (carsOnly && !carsOnly.includes(id)) continue
+      if ((carsOnly && !carsOnly.includes(id)) || !mine(i)) continue
+      mark(1, i)
       const a = await render(<CarModel body={c.body as never} model={id} color="#ff00ff" stripe={c.stripe} />)
       const b = await render(<CarModel body={c.body as never} model={id} color="#00ff00" stripe={c.stripe} />)
       const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
@@ -1449,14 +1467,15 @@ it('exports every building and car', async () => {
   }
   // The everyday motorbikes without their riders (tools/servicecars/apply.mjs's RIDERLESS): the
   // city's motorcyclists ride them as separate figures, who can be knocked off (client/WorldLife).
-  if (!only || only === 'cars') {
+  if (on('cars', 'cars')) {
     const cm = (await import('./scene/CarModel')) as { RIDERLESS?: { on: boolean } }
     const flag = cm.RIDERLESS
     if (flag) {
       const BIKES = new Set(['scooter', 'chopper', 'sportbike'])
-      for (const c of CARS.filter((c) => BIKES.has(c.body) && !c.bucks && (c.price ?? 0) > 0 && c.price <= 22000)) {
+      for (const [i, c] of CARS.filter((c) => BIKES.has(c.body) && !c.bucks && (c.price ?? 0) > 0 && c.price <= 22000).entries()) {
         const id = `bike:${c.id}`
-        if (carsOnly && !carsOnly.includes(id)) continue
+        if ((carsOnly && !carsOnly.includes(id)) || !mine(i)) continue
+        mark(2, i)
         flag.on = true
         try {
           const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
@@ -1469,7 +1488,9 @@ it('exports every building and car', async () => {
       }
     }
   }
-  if (!only || only === 'cars') for (const c of ALL_CARS.filter((c) => !carsOnly || carsOnly.includes(c.id))) {
+  if (on('cars', 'cars')) for (const [i, c] of ALL_CARS.filter((c) => !carsOnly || carsOnly.includes(c.id)).entries()) {
+    if (!mine(i)) continue
+    mark(3, i)
     const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
     const b = await render(<CarModel body={c.body} model={c.id} color="#00ff00" />)
     const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
@@ -1532,7 +1553,8 @@ it('exports every building and car', async () => {
     }
   }
   // The city's riderless motorbikes are drawn piece for piece as their own bike, so their wheels
-  // are the same pieces (they roll in the traffic too).
+  // are the same pieces (they roll in the traffic too). (parts.mjs does this again: a bike and its
+  // riderless copy may be drawn in different parts.)
   for (const m of models) {
     const base = m.id.startsWith('bike:') ? wheelsOf[m.id.slice(5)] : undefined
     if (base) wheelsOf[m.id] = base
@@ -1542,8 +1564,8 @@ it('exports every building and car', async () => {
   // looks add up.
   const { HATS, hatChoices, hatPaint } = await import('./game/hats')
   const { HatModel } = await import('./scene/CarHat')
-  const hatSpotOf: Record<string, number[]> = {}
-  if (!only) {
+  mark(4)
+  if (on('scenes')) {
     for (const h of HATS) {
       const choices = hatChoices(h)
       const fits: { id: string; colors?: string[] }[] = [{ id: h.id }]
@@ -1572,7 +1594,9 @@ it('exports every building and car', async () => {
   // Street pieces the town is assembled from (TownView draws each road tile from these, the way
   // World.tsx's RoadTile does): sidewalks for every side and pair of ends, the rounded corners,
   // manholes, and sidewalk furniture standing at its spot's origin, facing south.
-  const piece = async (id: string, el: React.ReactElement) => models.push({ id, kind: 'piece', pieces: await render(<group>{el}</group>) })
+  const piece = async (id: string, el: React.ReactElement) => {
+    if (!part || part === 'scenes') models.push({ id, kind: 'piece', pieces: await render(<group>{el}</group>) })
+  }
   const { Sidewalk, CornerCurb, CornerFillet, StreetProp, Hydrant, StreetLamp } = await import('./scene/Roadside')
   const { Manhole } = await import('./scene/BuildingDetail')
   const { PROPS } = await import('./game/streetFurniture')
@@ -1642,7 +1666,8 @@ it('exports every building and car', async () => {
     }
     await r.unmount()
   }
-  if (!only || only === 'outskirts') {
+  mark(5)
+  if (on('land', 'outskirts')) {
     await outskirts('outskirts:forest', plots, true)
     for (const key of plots) await outskirts(`wilds:${key}`, plots.filter((k) => k !== key), false)
   }
@@ -1650,12 +1675,13 @@ it('exports every building and car', async () => {
   // horizon with its mountains and wind farm, the lake, farms and railway, the highway and the far
   // city, and balloons. One still frame of it at noon in fair weather; the sky is baked into
   // skybox pictures separately (tools/sky/build.mjs).
-  if (!only || only === 'outskirts' || only === 'horizon') await horizon()
+  if (on('land', 'outskirts', 'horizon')) await horizon()
   // What flies over the town now and then (SkyExtras.tsx FlyBys, models in FlyByModels.tsx and
   // Balloon.tsx), each at the size the town sees it: an airliner in each livery, the news
   // helicopter, the banner plane with each banner, the blimp, the town's balloon in each of its
   // colourings and the cartoon rocket. client/SkyExtras flies them. Contrails (a shader) stay behind.
-  if (!only || only === 'flyby') await flyBys()
+  mark(6)
+  if (on('scenes', 'flyby')) await flyBys()
   async function flyBys() {
     type V3 = [number, number, number]
     const { Airliner, BannerPlane, Blimp, NewsHeli, LIVERIES, BANNERS, airlinerGeo, rocketGeo, flyMat } = await import('./scene/FlyByModels')
@@ -1767,6 +1793,7 @@ it('exports every building and car', async () => {
       const { execFileSync } = await import('child_process')
       raw = execFileSync('luau', ['--codegen', join(root, 'tools/landfar/dump.luau'), '-a', SEASON, PAL.ground], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     } catch (e) {
+      incomplete = true
       console.warn(`landfar: couldn't run luau (${(e as Error).message}); the far land has no countryside copy`)
       return null
     }
@@ -1786,7 +1813,7 @@ it('exports every building and car', async () => {
       }
     }
     // (Mixes only of what meets on the land: a short list keeps the far copy to few parts.)
-    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground'], ['Sand', 'Sandstone'], ['Sandstone', 'Limestone'], ['Sand', 'Limestone'], ['Sandstone', 'Rock'], ['Sandstone', 'Grass'], ['Sand', 'Asphalt']]
+    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground'], ['Sand', 'Sandstone'], ['Sandstone', 'Limestone'], ['Sand', 'Limestone'], ['Sandstone', 'Rock'], ['Sandstone', 'Grass'], ['Sand', 'Asphalt'], ['Snow', 'Asphalt']]
     for (const c of Object.values(d.pure)) addTone(rgb(c))
     for (const [a, b] of MIXES) {
       if (d.pure[a] !== undefined && d.pure[b] !== undefined) addTone(rgb(d.pure[a]).map((x, i) => (x + rgb(d.pure[b])[i]) / 2))
@@ -2297,7 +2324,7 @@ it('exports every building and car', async () => {
   // At noon on a fixed day, as the countryside is: the scene lights its lamps and towers by the clock,
   // so Main Street's skyline came out black, or glowing white, by the hour the conversion ran.
   let boxes: BufferGeometry | null = null // (container)
-  if (!only || only === 'race') {
+  if (on('scenes', 'race')) {
     const { DAY_MS } = await import('./game/clock')
     const realNow = Date.now
     Date.now = () => Math.ceil(Date.UTC(2026, 0, 1) / DAY_MS) * DAY_MS
@@ -2607,7 +2634,7 @@ it('exports every building and car', async () => {
   // (client/RescueLot): each spot's tarp ("rescue:tarp:<spot>:<k>", one per tarp shape, in the
   // spot's colours), the tow truck with its crane post ("rescue:truck") and the small finds
   // ("rescue:loot:<kind>").
-  if (!only || only === 'rescue') await rescues()
+  if (on('scenes', 'rescue')) await rescues()
   async function rescues() {
     const { RescueScene } = await import('./scene/RescueScene')
     const { RESCUE_SPOTS, TRUCK } = await import('./game/data')
@@ -2705,14 +2732,15 @@ it('exports every building and car', async () => {
   // doesn't (the oak's canopy in winter, its fallen leaves outside the fall) is listed on its
   // pieces (hide: the seasons it's left out in), for SeasonLook to hide then. Last, as it reloads
   // the scene's modules.
-  if (!only) await seasonPieces(models, geos, geoList)
+  mark(7)
+  if (on('buildings')) await seasonPieces(models, geos, geoList)
   // The shapes go in a file of their own, one per line: all of them in one string is more than
   // JavaScript can hold (build.mjs loadModels reads them back).
   const fd = openSync(`${OUT}.geos`, 'w')
   for (const g of geoList) writeSync(fd, JSON.stringify(g) + '\n')
   closeSync(fd)
-  if (cabins && !Object.keys(cabins).length && (!only || only === 'cars')) throw new Error("no car has a driver's seat: CABIN is empty")
-  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins: cabins ?? {}, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
+  if (cabins && !Object.keys(cabins).length && on('cars', 'cars')) throw new Error("no car has a driver's seat: CABIN is empty")
+  writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins: cabins ?? {}, hatSpots: hatSpotOf, modDrops, modRedraws, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures, ...(part ? { marks, incomplete } : {}) }))
   // (Two hours at most: it took 48 to 52 minutes in the publishes of 2026-12-27, a little more with
   // every new car.)
 }, 7_200_000)

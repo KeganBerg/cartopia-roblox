@@ -389,12 +389,14 @@ function SignalBox.pieces(season: string?, ground: ((u: number, v: number) -> nu
 	-- ---- Outside: the last of the line ------------------------------------------------------------------------
 	-- Two rusty rails on sleepers along the front, to the buffers at the far end.
 	local TV = -hw - 14.4
+	local railBase = math.min(g(-17, TV), g(14, TV))
 	for k = -6, 5 do
 		local u = k * 2.9
-		add("Sleeper", "Block", u, g(u, TV) + 0.12, TV, 1.1, 0.5, 8.4, "#5b4a3a", { m = "Wood", ry = (hash(k, 3) - 0.5) * 0.08 })
+		-- (Never up level with the rails' feet, whose top is at railBase + 0.48: the two flickered.)
+		add("Sleeper", "Block", u, math.min(g(u, TV), railBase + 0.05) + 0.12, TV, 1.1, 0.5, 8.4, "#5b4a3a", { m = "Wood", ry = (hash(k, 3) - 0.5) * 0.08 })
 	end
 	for _, s in { -1, 1 } do
-		local base = math.min(g(-17, TV), g(14, TV))
+		local base = railBase
 		add("OldRail", "Block", -1.5, base + 0.62, TV + s * 2.7, 34, 0.34, 0.36, RUST, { m = "CorrodedMetal" })
 		add("OldRailFoot", "Block", -1.5, base + 0.42, TV + s * 2.7, 34, 0.12, 0.8, "#6f3d23", { m = "CorrodedMetal", lod = "fine" })
 		add("BufferPost", "Block", -17, base + 1.7, TV + s * 2.7, 0.8, 3.4, 0.8, WOOD_DARK, { m = "Wood", solid = true })

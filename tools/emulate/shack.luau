@@ -68,7 +68,7 @@ local function add(p)
 		for k = 0, 22 do
 			local t = k / 22
 			local s = 1.4 + 22 * t
-			box("Ball", p.x + 40 * t * t, p.y + 150 * t, p.z + 12 * t * t, s, s, s, "#5d5753", nil, nil, 0.45 + 0.45 * t)
+			box("Ball", p.x + 40 * t * t, p.y + 150 * t, p.z + 12 * t * t, s, s, s, "#35353a", nil, nil, 0.2 + 0.7 * t)
 		end
 	end
 	if p.t == 1 then

@@ -104,6 +104,9 @@ function Boosts.state(self: Boosts, userId: number): State
 	return st
 end
 
+-- The parts of the saved boosts this version knows (Saves.carry): what toSave writes. home is server/Homes', added in init.
+Boosts.KNOWS = { coins = true, xp = true, potions = true } :: { [string]: any }
+
 -- What to write with the save: the seconds left (nil when nothing's loaded for them).
 function Boosts.toSave(self: Boosts, userId: number): { coins: number, xp: number, potions: { [string]: number } }?
 	local st = self.states[userId]
