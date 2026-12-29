@@ -173,7 +173,7 @@ Metro.HIGHWAY_FROM, Metro.HIGHWAY_TO = HV_FROM, Metro.V0
 -- (The deck is laid in pieces of ~30 studs, HIGHWAY_SEG; its sides open from the first piece's
 -- start past 8,985.)
 Metro.HIGHWAY_SEG = (function()
-	local from, to = HV_FROM, Metro.V0 - Metro.EDGE + 2
+	local from, to = HV_FROM, Metro.V0 - Metro.EDGE - 0.3
 	return (to - from) / math.ceil((to - from) / 30)
 end)()
 Metro.EXIT_FROM = HV_FROM + math.ceil((8985 - HV_FROM) / Metro.HIGHWAY_SEG) * Metro.HIGHWAY_SEG
@@ -203,9 +203,10 @@ Metro.GATES = (function()
 	return out
 end)()
 
--- The highway's road top at v (along its middle).
+-- The highway's road top at v (along its middle): level with the city's streets where it meets them,
+-- at the edge of the city's ground (a tenth of a stud short, it drew a dark line across the road).
 function Metro.highwayY(v: number): number
-	local t = (v - HV_FROM) / (Metro.V0 - HV_FROM)
+	local t = (v - HV_FROM) / (Metro.V0 - Metro.EDGE - HV_FROM)
 	return Landscape.CITY_Y + 0.05 + (Metro.Y - Landscape.CITY_Y - 0.05) * smooth(t)
 end
 
@@ -2658,7 +2659,8 @@ function Metro.fixed(season: string?): { Piece }
 	side(u1, v0, u1, v1, cuts.right)
 	-- The highway: a deck from Highvale to the city's first street, rising gently, on pillars.
 	local SEG = 30
-	local from, to = Metro.HIGHWAY_FROM, Metro.V0 - Metro.EDGE + 2
+	-- (Its pieces run 0.3 past their ends: the last one just touches the city's ground, not over it.)
+	local from, to = Metro.HIGHWAY_FROM, Metro.V0 - Metro.EDGE - 0.3
 	local n = math.ceil((to - from) / SEG)
 	local paint = if winter then "#dfe6ea" else "#f5f5f5"
 	for k = 0, n - 1 do
