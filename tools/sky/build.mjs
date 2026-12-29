@@ -244,6 +244,25 @@ async function bake() {
       g.lineTo(0, -0.62)
     }
     g.fill()
+    if (kind === 'leaf') {
+      // Its veins, a shade darker than the tint.
+      g.strokeStyle = '#c4c4c4'
+      g.lineCap = 'round'
+      g.lineWidth = 0.035
+      g.beginPath()
+      g.moveTo(0, -0.42)
+      g.lineTo(0, 0.4)
+      g.stroke()
+      g.lineWidth = 0.022
+      g.beginPath()
+      for (const y of [-0.24, -0.04, 0.16]) {
+        for (const side of [-1, 1]) {
+          g.moveTo(0, y)
+          g.lineTo(side * (0.2 - Math.max(0, y) * 0.4), y + 0.14)
+        }
+      }
+      g.stroke()
+    }
     return c.toDataURL('image/png')
   }
   window.READY = true

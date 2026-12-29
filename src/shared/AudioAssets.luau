@@ -1117,5 +1117,42 @@ return {
 				},
 			},
 		},
+		exhaust = {
+			id = 79278216567979,
+			regions = {
+				["exhaust-pop-1"] = {
+					start = 0.28,
+					length = 0.5,
+				},
+				["exhaust-pop-2"] = {
+					start = 1,
+					length = 0.5,
+				},
+				["exhaust-pop-3"] = {
+					start = 1.72,
+					length = 0.5,
+				},
+				["exhaust-pop-4"] = {
+					start = 2.44,
+					length = 0.5,
+				},
+				["exhaust-pop-5"] = {
+					start = 3.16,
+					length = 0.5,
+				},
+				["exhaust-pop-6"] = {
+					start = 3.88,
+					length = 0.5,
+				},
+				["exhaust-shift-1"] = {
+					start = 4.6,
+					length = 0.63,
+				},
+				["exhaust-shift-2"] = {
+					start = 5.45,
+					length = 0.63,
+				},
+			},
+		},
 	},
 }

@@ -79,6 +79,9 @@ jobs:
       - name: Check every car's brakes stay with its wheels
         run: lune run tools/emulate/brakes.luau build/place.rbxl
 
+      - name: Check every car's exhaust fire comes out of its pipes
+        run: lune run tools/emulate/exhaust.luau build/place.rbxl
+
   # The branch goes with its pull request.
   tidy:
     if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
