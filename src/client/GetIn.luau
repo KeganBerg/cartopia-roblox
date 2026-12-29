@@ -427,11 +427,11 @@ function GetIn.exit()
 	local id = copy and copy:GetAttribute("Model")
 	local drawn = CarDrive.drawn()
 	if drawn then
-		pcall(CarDoor.open, drawn, id)
+		local _, wait = pcall(CarDoor.open, drawn, id)
 		-- (Standing still, the door's on its way before you're out.)
 		local root = rootPart()
 		if CarDoor.isOpen() and root and root.AssemblyLinearVelocity.Magnitude < 4 then
-			task.wait(0.3)
+			task.wait((if type(wait) == "number" then wait else 0) + 0.18)
 		end
 	end
 	local ok, good, at, uid = pcall(function()
@@ -755,6 +755,9 @@ end
 local function stepPrompt()
 	local root = rootPart()
 	if busy or driving() or skiing() or not TownCamera.isWalking() or not root then
+		if not driving() then
+			CarDoor.near(nil)
+		end
 		prompt.Enabled = false
 		return
 	end
@@ -776,6 +779,7 @@ local function stepPrompt()
 	end
 	promptUid, promptModel = bestUid, bestModel
 	if not (bestUid and bestModel) then
+		CarDoor.near(nil)
 		prompt.Enabled = false
 		return
 	end
@@ -783,6 +787,7 @@ local function stepPrompt()
 	local def = if type(id) == "string" then data.carDef(id) else nil
 	prompt.ObjectText = if def then def.name else ""
 	wantDoor(id)
+	CarDoor.near(bestModel, id)
 	promptPart.CFrame = bestModel:GetPivot() + Vector3.new(0, 3, 0)
 	prompt.Enabled = true
 end
@@ -1542,7 +1547,10 @@ function GetIn.start()
 		stepPrompt()
 		local ridden = CarDrive.drawn()
 		if ridden then
-			wantDoor(ridden:GetAttribute("Model"))
+			-- (Nearly standing still, you may be about to get out.)
+			local id, root = ridden:GetAttribute("Model"), rootPart()
+			wantDoor(id)
+			CarDoor.near(if root and not busy and root.AssemblyLinearVelocity.Magnitude < 6 then ridden else nil, id)
 		end
 		if left then
 			if not left.model.Parent then

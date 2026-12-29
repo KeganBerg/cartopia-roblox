@@ -297,6 +297,8 @@ export function cutDoors(data, only) {
           const frame = y0 > d.belt - 0.05 && y1 - y0 > 0.07 && z1 - z0 > 0.06 && z1 > d.d0 - (d.d0 - d.d1) * 0.45
           if (handle || (line && on < 0.5) || frame) { left.push(...bit); continue }
         }
+        // (An ear or a lamp hung over the window from the roof isn't cut in two.)
+        if (got.length && rest.length && y0 > d.belt - 0.1 && y1 > d.belt + 0.08 && z1 - z0 < 0.35 && y1 - y0 < 0.4 && x1 > d.view.skin(d.d1 + 0.02, d.belt - 0.03) - 0.02) { left.push(...bit); continue }
         inside.push(...got); left.push(...rest)
       }
       return [inside, left]

@@ -97,6 +97,14 @@ for _, c in cars do
 	assert(Door.has(c.id), `{c.id} has no door`)
 	Builder.loadDoor(c.id)
 	assert(Door.ready(c.id), `{c.id}'s door isn't in`)
+	-- (Its pieces go up unseen as you come near, and nothing of the car is hidden for them.)
+	Door.near(c.model, c.id)
+	Door._step(0)
+	assert(game.Workspace:FindFirstChild("CarDoor"), `{c.id}'s door isn't ready beforehand`)
+	assert(not Door.isOpen(), `{c.id}'s door is open already`)
+	for _, d in c.model:GetDescendants() do
+		assert(not d:IsA("BasePart") or dim(d) == 0, `{c.id} has a part hidden before its door's opened`)
+	end
 	Door.open(c.model, c.id)
 	assert(Door.isOpen(), `{c.id}'s door didn't open`)
 	-- (Nothing from the far side of the car swings with it: a limo's seats once did.)
@@ -132,8 +140,8 @@ for _, c in cars do
 		end
 		print(c.id, #pieces, "pieces in place,", real, "real meshes")
 	end
-	for f = 1, 60 * 1.6 do
-		if f == 45 then
+	for f = 1, 60 * 2 do
+		if f == 70 then
 			Door.shut(0)
 		end
 		Door._step(1 / 60)

@@ -337,20 +337,12 @@ local function doors(warming)
 			return CFrame.lookAt(cf * Vector3.new(-side * out, up, back), cf * Vector3.new(0, 0, 0))
 		end
 	end
-	-- (MoRun = "warm": first openings only, four fresh cars for each way of getting their shapes in beforehand.)
+	-- (MoRun = "warm": fresh cars' first openings, close up.)
 	if warming then
-		local ways = {
-			{ "", "gtr", "camper", "trail", "woodie" },
-			{ "view", "bug", "rally", "charger", "salon" },
-			{ "ghost", "hellcat", "raiden", "zenith", "cw_van_f" },
-			{ "apart", "kitsune", "shaggy", "sprint", "cw_muscle_n" },
-		}
-		for i = 2, 5 do
-			for _, way in ways do
-				local id = way[i]
+		do
+			for _, id in { "stallion", "cw_van_n", "bug", "rally", "charger", "salon", "hellcat", "zenith", "shaggy", "fulmine", "miata", "stretch" } do
 				put:InvokeServer(at, true, id)
-				task.wait(2)
-				CarDoor.WARM = way[1]
+				task.wait(1.5)
 				pcall(function()
 					remote:InvokeServer("door", { model = id })
 				end)
@@ -360,7 +352,7 @@ local function doors(warming)
 				end
 				task.wait(1)
 				local car = CarDrive.drawn()
-				local name = `{if way[1] == "" then "now" else way[1]} {id}`
+				local name = `first {id}`
 				from(CarDoor.side(), 6, 2.5, 9)
 				task.wait(0.8)
 				print("MO warm", name, "ready", CarDoor.ready(id), "drawn", car ~= nil)
