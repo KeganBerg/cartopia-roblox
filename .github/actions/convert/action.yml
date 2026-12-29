@@ -105,6 +105,12 @@ runs:
       shell: bash
       run: node --max-old-space-size=11000 tools/models/build.mjs web
 
+    # (Models holds hand-written code beside the converted files: a kept copy put back over it took a
+    # merged change out of the live game on 2026-12-29.)
+    - name: Check that no hand-written file changed
+      shell: bash
+      run: git diff --exit-code --stat -- src/shared/Models ':!src/shared/Models/Catalog.luau' ':!src/shared/Models/Meshes.luau' ':!src/shared/Models/Scenery.luau' ':!src/shared/Models/RaceScenery.luau'
+
     # (Kept straight away, so a test that fails later doesn't cost the next run all of it again.)
     - name: Keep the converted 3D models
       if: steps.made.outputs.cache-hit != 'true' && hashFiles('build/made/**/packs.json') != ''
