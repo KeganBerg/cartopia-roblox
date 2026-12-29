@@ -6,7 +6,8 @@ if not game:GetService("RunService"):IsStudio() then
 end
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
-local mode = RS:GetAttribute("CoastTour")
+local C = require(RS:WaitForChild("Shared"):WaitForChild("CoastRace"))
+local NONE = { engine = 0, turbo = 0, tires = 0, weight = 0 }
 
 local go = Instance.new("RemoteEvent")
 go.Name = "CoastTourGo"
@@ -20,9 +21,27 @@ go.OnServerEvent:Connect(function(player, cf, still)
 	end
 end)
 
+-- The second half: hops from stage to stage don't count as warps, the forecast with the tornado, and
+-- the Sunchaser in the Sunrise paint to race in.
+local second = Instance.new("RemoteEvent")
+second.Name = "CoastTourSecond"
+second.Parent = RS
+second.OnServerEvent:Connect(function(player)
+	C.JUMP, C.LOST, C.IDLE = 1e9, 1e9, 1e9
+	C.forecastOf = function()
+		return C.FORECASTS[1], 1
+	end
+	local store = require(RS.Shared.Game.store).useGame
+	local good, err = pcall(function()
+		_G.CtTowns:_with(player.UserId, function()
+			store.setState({ cars = { { uid = "ctsun", model = C.FIRST_GOLD.car, color = "#ff7a1a", skin = C.ALL_GOLD.paint, upgrades = NONE } }, raceCar = "ctsun", skins = { C.ALL_GOLD.paint }, updatedAt = os.time() * 1000 })
+		end)
+	end)
+	print("COAST second half ready", good, err)
+end)
+
 local function ready(player)
 	local store = require(RS.Shared.Game.store).useGame
-	local C = require(RS.Shared.CoastRace)
 	for _ = 1, 120 do
 		task.wait(1)
 		local ok, snap = pcall(function()
@@ -30,13 +49,9 @@ local function ready(player)
 		end)
 		if ok and snap and snap.save then
 			task.wait(3)
-			local none = { engine = 0, turbo = 0, tires = 0, weight = 0 }
-			local car = if mode == "phone"
-				then { uid = "ctcar", model = C.FIRST_GOLD.car, color = "#ff7a1a", skin = C.ALL_GOLD.paint, upgrades = none }
-				else { uid = "ctcar", model = "lemans", color = "#c62828", upgrades = none }
 			local good, err = pcall(function()
 				_G.CtTowns:_with(player.UserId, function()
-					store.setState({ cars = { car }, raceCar = "ctcar", showcase = {}, skins = { C.ALL_GOLD.paint }, fuel = 90, level = 30, coins = 0, tutorial = 99, updatedAt = os.time() * 1000 })
+					store.setState({ cars = { { uid = "ctcar", model = "lemans", color = "#c62828", upgrades = NONE } }, raceCar = "ctcar", showcase = {}, fuel = 90, level = 30, coins = 0, tutorial = 99, updatedAt = os.time() * 1000 })
 				end)
 			end)
 			print("COAST save ready", good, err)

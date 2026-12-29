@@ -1,8 +1,9 @@
 --!nocheck
 -- Coast to Coast's Studio check, on the player's screen (built by coastbuild.py). By itself after Play:
---   "race"  : its menu pages, then the whole race through the real thing, a pair of hands on the wheel
---             (four pit stops, the third one's tap missed), the win screen, then the pits and arches
---   "phone" : each stage driven for a few seconds with the race on, and before and after it without
+--   1. its menu pages, then the whole race through the real thing, a pair of hands on the wheel (four
+--      pit stops, the third one's tap missed), the win screen, then the pits and arches
+--   2. at a phone's detail (DetailTest, for what's drawn from then on): each stage driven for a few
+--      seconds with the race on, then without
 -- Every COAST line also joins the red TEST BUILD board; "COAST done" comes last.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then
@@ -14,7 +15,6 @@ local Input = game:GetService("UserInputService")
 local player = game:GetService("Players").LocalPlayer
 local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local gui = player:WaitForChild("PlayerGui")
-local mode = RS:GetAttribute("CoastTour")
 local go = RS:WaitForChild("CoastTourGo")
 
 local badge = Instance.new("ScreenGui")
@@ -300,6 +300,14 @@ local function leg(s, name)
 end
 local function phone()
 	pitting = false
+	workspace:SetAttribute("DetailTest", "phone")
+	C.forecastOf = function()
+		return C.FORECASTS[1], 1
+	end
+	RS.CoastTourSecond:FireServer()
+	local hrp0 = rootPart()
+	go:FireServer(hrp0.CFrame, false)
+	task.wait(6)
 	local mids = {}
 	for i, st in C.stages() do
 		-- (Clear of the pits and of the stage's ends.)
@@ -339,9 +347,13 @@ local function phone()
 	view = nil
 end
 
-local ok, err = pcall(if mode == "phone" then phone else whole)
-if not ok then
-	say("FAIL %s", tostring(err))
+for name, half in { whole, phone } do
+	local ok, err = pcall(half)
+	if not ok then
+		say("FAIL %s", tostring(err))
+	end
+	CarDrive.auto, view = nil, nil
+	say("half %d done at %.0f s of Play", name, time())
 end
 say("%d script errors", errors)
 CarDrive.auto = nil
