@@ -217,7 +217,7 @@ local ids = string.split(process.args[2] or "civic,stallion", ",")
 for _, id in ids do
 	Builder.loadDoor(id)
 	assert(CarDoor.ready(id), `{id}'s door isn't in`)
-	for _, slow in { { 0.05, 0 }, { 0.3, 0 }, { 0.05, 0.6 }, { 0.05, 0, 0.2 }, { 0.05, 0, 0.7 } } do
+	for _, slow in { { 0.05, 0 }, { 0.3, 0 }, { 0.05, 0.6 }, { 0.05, 0, 0.2 }, { 0.05, 0, 0.7 }, { 0.05, 0, 1.3 } } do
 		local answer, late, driver = slow[1], slow[2], slow[3]
 		local how = `{id}, answer after {answer} s, its parts {late} s later{if driver then `, its driver after {driver} s` else ""}`
 		local function build()
@@ -260,7 +260,7 @@ for _, id in ids do
 			if driver then
 				Emu.task.delay(driver, function()
 					local rider = Instance.new("Model")
-					rider.Name = "Rider"
+					rider.Name = "Driver"
 					local head = Instance.new("Part")
 					head.CFrame = root.CFrame
 					head.Parent = rider
@@ -285,7 +285,7 @@ for _, id in ids do
 		local cut, opened = {}, nil
 		local bad, worst = {}, {}
 		local phase = "standing"
-		local empty = 0
+		local empty, copies = 0, {}
 		local function fault(what)
 			local k = `{phase}: {what}`
 			if not bad[k] then
@@ -315,7 +315,10 @@ for _, id in ids do
 			if string.find(phase, " in") and player:GetAttribute("Driving") and driver then
 				local someone = game.Workspace:FindFirstChild("GettingIn")
 				local copy = CarDrive.drawn()
-				if not someone and not (copy and copy:FindFirstChild("Rider")) then
+				if copy then
+					copies[copy:GetDebugId()] = true
+				end
+				if not someone and not (copy and copy:FindFirstChild("Driver")) then
 					empty += 1
 				end
 			end
@@ -363,7 +366,7 @@ for _, id in ids do
 		end
 		table.clear(bad)
 		table.clear(worst)
-		run(3, "getting in", function()
+		run(4, "getting in", function()
 			beside = nil
 			GetIn.enter("own", first)
 		end)
@@ -379,7 +382,7 @@ for _, id in ids do
 			stand(CFrame.new(6, 3, 0))
 			beside = parked
 			run(1, "standing by it")
-			run(3, `getting back in {turn}`, function()
+			run(4, `getting back in {turn}`, function()
 				beside = nil
 				GetIn.enter("own", parked)
 			end)
@@ -387,8 +390,18 @@ for _, id in ids do
 			assert(#game.Workspace.ParkedCar:GetChildren() == 0, `{how}: the old car's still standing`)
 		end
 		-- (A driver who's there before the car is drawn is in it from the first.)
-		if driver and driver < 0.35 and empty > 0 then
+		if driver and driver < 1 and empty > 0 then
 			fault(`nobody in or by the car, {empty} frames`)
+		end
+		local n = 0
+		for _ in copies do
+			n += 1
+		end
+		if n > 3 then
+			fault(`the car was made {n} times over in 3 drives`)
+		end
+		if driver then
+			assert(CarDrive.drawn():FindFirstChild("Driver"), `{how}: nobody's at the wheel`)
 		end
 		for _, k in worst do
 			print(`  {how}: {k}, {bad[k]} times`)

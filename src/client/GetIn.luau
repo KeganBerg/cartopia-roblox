@@ -308,7 +308,7 @@ end
 
 -- The player as they stand, to be seen by the car's open door from when the server sits them in it till
 -- the car's drawn with its driver (or they'd be nowhere for most of a second). What's returned takes it away.
-local function figure(): () -> ()
+local function figure(model: Model): () -> ()
 	local character = player.Character
 	local root = rootPart()
 	if not character or not root then
@@ -323,14 +323,22 @@ local function figure(): () -> ()
 	if not ok or not copy then
 		return function() end
 	end
+	-- (It waits unseen inside the car: put up right where the player stands, it gave them a shove.)
+	local parts: { BasePart }, stood: { CFrame } = {}, {}
+	local inside = model:GetPivot().Position + Vector3.new(0, 3, 0) - root.Position
 	for _, d in copy:GetDescendants() do
 		if d:IsA("BasePart") then
+			table.insert(parts, d)
+			table.insert(stood, d.CFrame)
+			d.CFrame += inside
 			d.Anchored = true
 			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
 		elseif d:IsA("Humanoid") then
 			-- (Kept: Roblox only draws clothes on a figure with one.)
 			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 			d.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			d.BreakJointsOnDeath = false
+			d.RequiresNeck = false
 			d.EvaluateStateMachine = false
 		elseif d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("LayerCollector") or d:IsA("Highlight") or d:IsA("ForceField") then
 			d:Destroy()
@@ -344,6 +352,7 @@ local function figure(): () -> ()
 	watch = RunService.RenderStepped:Connect(function()
 		if driving() or (root.Position - from).Magnitude > 3 then
 			watch:Disconnect()
+			workspace:BulkMoveTo(parts, stood, Enum.BulkMoveMode.FireCFrameChanged)
 			CarDrive.show(copy, true)
 		end
 	end)
@@ -375,7 +384,7 @@ function GetIn.enter(uid: string, model: Model)
 	pcall(CarDoor.open, model, model:GetAttribute("Model"))
 	-- (It stays standing here, the only one to be seen, till the real one round the avatar is drawn. Then a
 	-- parked copy goes for good, and a town's own hides while the player drives the real one.)
-	local _, away = pcall(figure)
+	local _, away = pcall(figure, model)
 	local gone = CarDrive.over(function()
 		pcall(away)
 		if again then

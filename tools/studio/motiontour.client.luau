@@ -451,7 +451,7 @@ local function doors(warming, swapping)
 	local own = (store.useGame.getState().cars or {})[1]
 	print("MO own car", own and own.uid, own and GetIn.spawn(own.uid))
 	task.wait(4)
-	for _ = 1, if swapping then 3 else 1 do
+	for round = 1, if swapping then 4 else 1 do
 		player:SetAttribute("MoAt", "getting out")
 		from(CarDoor.side(), 9, 4, 12)
 		task.wait(1)
@@ -468,6 +468,15 @@ local function doors(warming, swapping)
 		if parked then
 			player:SetAttribute("MoAt", "getting in")
 			GetIn.enter(uid, parked)
+			if round == 4 then
+				-- (The last time straight off down the road, before the car's had time to be drawn.)
+				player:SetAttribute("MoAt", "getting in and off")
+				local t1 = os.clock()
+				while os.clock() - t1 < 1.2 do
+					CarDrive.setSpeed(math.min(25, (os.clock() - t1) * 40))
+					task.wait()
+				end
+			end
 			task.wait(3)
 			local n, off = drawn()
 			print("MO back in:", GetIn.riding() == uid, "door still up", CarDoor.isOpen(), "pieces", n, "hidden", off)

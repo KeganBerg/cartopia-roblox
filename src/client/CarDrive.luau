@@ -160,6 +160,11 @@ local UNSEEN = 0.985
 -- copy is drawn, when it goes (`over`) in the same frame.
 local over: (() -> ())? = nil
 local begun = 0 -- when this drive began
+local boarded = false -- the car has rocked as they sat down in it
+-- When the driver's pieces last came, if they came after the car's own (server/Driver seats them once their look
+-- has loaded), and since when they've been waiting unseen in the copy.
+local late: number? = nil
+local seating: number? = nil
 -- Set when more of the car arrives after the copy was made (streaming): the copy is made again.
 local stale = false
 -- How hard the car is being pulled round its bend, studs a second squared, positive to the right (the
@@ -348,6 +353,29 @@ local function seated(copy: Model, car: Model, copies: { BasePart }, rel: { CFra
 	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, parts = parts }
 end
 
+-- Got in by the door: the driver comes in through it once they're here, and it's shut after them.
+local function takeSeat(made: Body)
+	if not CarDoor.isOpen() then
+		return
+	end
+	local driver = made.copy:FindFirstChild("Driver")
+	if not driver then
+		CarDoor.shut(1.2)
+		return
+	end
+	local seat: { [number]: boolean } = {}
+	for i, p in made.parts do
+		if p:IsDescendantOf(driver) then
+			seat[i] = true
+		end
+	end
+	made.seat = seat
+	if sitting == nil and not sat then
+		sitting, sat = 0, true
+		CarDoor.shut(SIT * 0.8)
+	end
+end
+
 -- Shows a copy in place of the one before it, or of the car itself.
 local function install(made: Body)
 	local copy = made.copy
@@ -363,30 +391,58 @@ local function install(made: Body)
 		end
 	end
 	body = made
-	-- Got in by the door: the driver comes in through it once their copy's here, and it's shut after them.
+	seating = nil
 	CarDoor.ride(copy, made.car:GetAttribute("Model"))
-	if CarDoor.isOpen() then
-		local driver = copy:FindFirstChild("Driver")
-		if driver then
-			local seat: { [number]: boolean } = {}
-			for i, p in made.parts do
-				if p:IsDescendantOf(driver) then
-					seat[i] = true
-				end
-			end
-			made.seat = seat
-			if sitting == nil and not sat then
-				sitting, sat = 0, true
-				CarDoor.shut(SIT * 0.8)
-			end
-		else
-			CarDoor.shut(1.2)
-		end
+	takeSeat(made)
+	if not boarded and math.abs(state.speed) < 3 then
+		boarded = true
+		Suspension.board(made.sway)
 	end
 	groundRay.FilterDescendantsInstances = { player.Character :: any, copy }
 	if over then
 		over()
 	end
+end
+
+-- Puts just the driver in the copy that's showing, unseen till they're drawn. (The whole car made again for them,
+-- its wheels broke up for a moment: Studio, 2026-12-29.)
+local function addDriver(root: BasePart, made: Body)
+	local real = made.car:FindFirstChild("Driver")
+	if not real then
+		return
+	end
+	local originals: { BasePart } = {}
+	for _, d in real:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(originals, d)
+			d:SetAttribute("CarDriveI", #originals)
+		end
+	end
+	local copy = real:Clone()
+	for _, d in copy:GetDescendants() do
+		if d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("Sound") or d:IsA("Light") or d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			local i = d:GetAttribute("CarDriveI")
+			local orig = if type(i) == "number" then originals[i] else nil
+			if orig then
+				d.Anchored = true
+				d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+				table.insert(made.parts, d)
+				table.insert(made.rel, root.CFrame:ToObjectSpace(orig.CFrame))
+			end
+		end
+	end
+	for _, d in real:GetDescendants() do
+		if seen(d) then
+			(d :: any).LocalTransparencyModifier = 1
+			table.insert(made.hidden, d)
+		end
+	end
+	CarDrive.show(copy :: Model, false)
+	copy.Parent = made.copy
+	made.driver = seated(made.copy, made.car, made.parts, made.rel, made.pivot)
+	seating = os.clock()
 end
 
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
@@ -464,7 +520,10 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		switched = {},
 		pivot = pivot,
 		added = car.DescendantAdded:Connect(function(d: Instance)
-			if seen(d) or switchable(d) then
+			local driver = car:FindFirstChild("Driver")
+			if driver and (d == driver or d:IsDescendantOf(driver)) then
+				late = os.clock()
+			elseif seen(d) or switchable(d) then
 				stale = true
 			end
 		end),
@@ -472,7 +531,7 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 		sway = if was then was else Suspension.new(if rig then Wheels.spots(rig) else nil),
 		driver = seated(copy, car, copies, rel, pivot),
 	}
-	stale = false
+	stale, late = false, nil
 	if CarDoor.isOpen() and not over and not body then
 		-- (Nothing else is there of it but its door's pieces, open, and the real one would show it shut.)
 		install(made)
@@ -519,15 +578,8 @@ local function begin()
 	orbit = 0
 	zoom = 1
 	fov = workspace.CurrentCamera.FieldOfView
-	sat, sitting = false, nil
+	sat, sitting, boarded, begun = false, nil, false, os.clock()
 	pcall(makeBody, root, humanoid, car)
-	-- (It rocks as you sit down in it, once it's drawn: client/GetIn keeps the car you got in standing till then.)
-	begun = os.clock()
-	task.delay(DRAWN + 0.1, function()
-		if active and body and body.car == car and math.abs(state.speed) < 3 then
-			Suspension.board(body.sway)
-		end
-	end)
 	local character = player.Character
 	if character then
 		pcall(makeMount, character, root)
@@ -584,17 +636,39 @@ local function physicsStep(dt: number)
 	end
 	-- (Its driver comes a moment after the car itself, server/Driver: the copy still waiting is made again with them in
 	-- it. Made again once it's shown, the seat was empty for that long and the wheels broke up: Studio, 2026-12-29.)
-	if coming and stale and car and coming.body.car == car and os.clock() - begun < 1 then
+	if coming and (stale or late) and car and coming.body.car == car and os.clock() - begun < 1 then
 		pcall(makeBody, root, humanoid, car)
 	end
 	local wait = if over then math.abs(state.speed) < 2 else body ~= nil or not CarDoor.isOpen()
-	if coming and (coming.body.car ~= car or os.clock() - coming.since > DRAWN or not wait) then
+	local drawn = coming ~= nil and os.clock() - coming.since > DRAWN
+	if over and coming and drawn and not coming.body.copy:FindFirstChild("Driver") and (Catalog.CABINS or {})[coming.body.car:GetAttribute("Model")] then
+		-- (Their driver's still to come: you're still standing by the car till then.)
+		drawn = os.clock() - begun > 1
+	end
+	if coming and (coming.body.car ~= car or drawn or not wait) then
 		local next = coming.body
 		if next.car ~= car then
 			dropComing()
 		else
 			coming = nil
 			install(next)
+		end
+	end
+	if body and body.car == car and not coming and not stale then
+		if late and os.clock() - late > 0.05 then
+			late = nil
+			if body.copy:FindFirstChild("Driver") then
+				stale = true -- (Someone new at the wheel.)
+			else
+				pcall(addDriver, root, body)
+			end
+		elseif seating and os.clock() - seating > DRAWN then
+			seating = nil
+			local driver = body.copy:FindFirstChild("Driver")
+			if driver then
+				CarDrive.show(driver :: Model, true)
+				takeSeat(body)
+			end
 		end
 	end
 	-- (No copy yet: the car's pieces hadn't reached this player when they got in, so it's tried
