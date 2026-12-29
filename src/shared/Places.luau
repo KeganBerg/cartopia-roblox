@@ -892,6 +892,8 @@ Places.RUMOURS = {
 	{ id = "museum", icon = "🖼️", text = "The old town museum's famous painting vanished, and its lights come on after dark" },
 	-- (The Phantom of the Highway, shared/Phantom: a pale car on the Highvale highway at night.)
 	{ id = "phantom", icon = "👻", text = "Late-night drivers swear a pale car races past them on the Highvale highway" },
+	-- (The Breakaway, shared/Breakaway: always out somewhere; the map marks where it was last seen.)
+	{ id = "breakaway", icon = "🔗", text = "A red car with no driver snapped its tow chain, and nobody has ever caught it" },
 	-- (Bunker 9 under Gull Island, shared/Bunker: its masts read out codes at their hours.)
 	{ id = "bunker", icon = "📻", text = "Hikers hear numbers read out over the old radio masts on the hills" },
 	-- (Gus's pipes behind the vent in the sewer maze's far corner, shared/GusPipes.)

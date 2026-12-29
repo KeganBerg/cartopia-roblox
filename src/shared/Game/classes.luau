@@ -78,6 +78,7 @@ local CLASS_OF_BODY = {
     contraband = "super",
     motherlode = "super",
     masquerade = "super",
+    breakaway = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

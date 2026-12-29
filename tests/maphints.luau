@@ -17,7 +17,8 @@ return function(test)
 
 	test("maphints: a secret under way always shows where its next clue is, on a map", function()
 		for _, q in Quests.LIST do
-			if not q.secret then
+			-- (The Breakaway roams: its circle's its last sighting, below.)
+			if not q.secret or q.roams then
 				continue
 			end
 			for step = 1, #q.steps do
@@ -180,6 +181,35 @@ return function(test)
 			assert(s.to ~= "place:meridian" and s.to ~= "secret:sewer", `{s.to} isn't found yet`)
 		end
 		assert(Hints.nearest(Hints.stops(Places, only({})), shack.x, shack.z, shack.x + 100, shack.z) == nil)
+	end)
+
+	test("maphints: the Breakaway's last sighting is on the map for everyone, near where it is", function()
+		local B = require("../src/shared/Breakaway")
+		local day = 20000
+		for k, p in B.PLACES do
+			local w = B.way(k)
+			for _, mode in { "roam", "bolt", "travel", "gone" } do
+				for _, s in { 0, w.len * 0.4, -w.len * 0.3 } do
+					local info = { Place = k, S = math.floor(s), Mode = mode }
+					local h = Hints.wild(function(n)
+						return (info :: any)[n]
+					end, function()
+						return nil
+					end, 1000, day)
+					assert(h and h.r and h.region, p.name)
+					local to = if mode == "travel" then k % 5 + 1 else k
+					local x, _, z = B.at(B.way(to), if mode == "travel" then 0 else s)
+					assert(math.sqrt((h.x - x) ^ 2 + (h.z - z) ^ 2) < h.r + 1500, `{p.name} {mode} circle is far off`)
+					assert(string.find(h.text, B.PLACES[to].name, 1, true), h.text)
+				end
+			end
+		end
+		local h = Hints.wild(function(n)
+			return ({ Place = 2, S = 0, Mode = "roam" } :: any)[n]
+		end, function()
+			return B.encode({ [B.DAY_KEY] = day, [B.linkKey(1)] = 1 })
+		end, 1000, day)
+		assert(string.find(h.text, "tomorrow", 1, true), h.text)
 	end)
 
 	test("maphints: the Citywide Mystery shows once its board's been read, till it's solved", function()

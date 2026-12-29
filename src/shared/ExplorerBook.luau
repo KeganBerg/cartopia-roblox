@@ -209,6 +209,7 @@ ExplorerBook.PAGES = {
 	secret("funland", "Hollow Pines Funland", "🎡", "Campers in the southern pine hills hear an old fairground organ playing at night"),
 	secret("museum", "The Midnight Museum", "🖼️", "The old town museum's famous painting vanished, and its lights come on after dark"),
 	secret("phantom", "The Phantom", "👻", "Late-night drivers swear a pale car races past them on the Highvale highway"),
+	secret("breakaway", "The Breakaway", "🔗", "A red car with no driver roams the map. Follow its tyre marks, then keep up until its tank runs dry"),
 	secret("bunker", "Bunker 9", "📻", "Hikers hear numbers read out over the old radio masts on the hills"),
 	secret("temple", "The Temple of the Sun", "☀️", "An old fisherman on Port Sol's pier mumbles about a temple in the volcano"),
 	secret("manor", "Grimsworth Manor", "🕯️", "Country folk say a candle burns at midnight in the old manor on the western hills"),

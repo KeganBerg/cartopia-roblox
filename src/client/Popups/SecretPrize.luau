@@ -66,6 +66,7 @@ SecretPrize.EMOJI = {
 	kingscrown = "👑",
 	owleyes = "🦉",
 	scrapsparks = "✨",
+	flyingsparks = "🎇",
 	stormeye = "🌀",
 	midas = "💸",
 } :: { [string]: string }
@@ -655,7 +656,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 	local prize = q.prize or {}
 	local pay = if bundleOnly then { coins = 0, bucks = 0 } else Quests.reward(q, level)
 	card(ctx, {
-		head = if bundleOnly then "PRIZE UPGRADE!" else "SECRET SOLVED!",
+		head = if bundleOnly then "PRIZE UPGRADE!" elseif q.roams then "YOU CAUGHT IT!" else "SECRET SOLVED!",
 		name = q.name,
 		car = prize.car,
 		aura = prize.aura,

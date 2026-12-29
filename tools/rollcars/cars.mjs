@@ -467,4 +467,10 @@ export const ROLL_CARS = [
     shape: { len: 1.44, wid: 0.84, track: 0.38, body: 0.24, lift: 0.07, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.16, drop: 0, nose: 0.03 },
     wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#1c1712', seat: '#7a1f3a' },
   },
+  {
+    id: 'breakaway', name: 'Breakaway', body: 'breakaway', geo: 'breakawayGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 158, grip: 138, weight: 12, skill: 'slipstream', likes: ['garage', 'diner', 'motel'], colors: ['#a3170e', '#14171c', '#c9ced6'],
+    shape: { len: 1.72, wid: 0.88, body: 0.2, lift: 0.06, cabinLen: 0.6, cabinH: 0.14, cabinZ: 0.02, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.155, drop: 0.02, nose: 0.08 },
+    wheels: { rim: 'mesh', rimColor: '#c8923f', caliper: '#14171c', seat: '#6b3a22' },
+  },
 ]

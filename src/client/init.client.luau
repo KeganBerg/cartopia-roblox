@@ -181,6 +181,10 @@ end)
 -- shared/Phantom).
 require(script.Phantom).start()
 step("Phantom")
+-- The Breakaway, the car nobody can catch: its trail, its chase and the leap for its seat
+-- (client/Breakaway, shared/Breakaway).
+require(script.Breakaway).start()
+step("Breakaway")
 -- After Dark, the night street meet: tonight's spot dressed for the Night Owls' meet while the
 -- game's clock says night (client/AfterDark, shared/AfterDark; its card: Popups/AfterDark).
 require(script.AfterDark).start()

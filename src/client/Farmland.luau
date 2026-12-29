@@ -80,6 +80,7 @@ local Storms = require(Shared:WaitForChild("Storms")) :: any
 local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
 local RealCar = require(Shared:WaitForChild("RealCar")) :: any
 local Facades = require(script.Parent.Facades)
+local SignPhoto = require(script.Parent.SignPhoto)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
 local InView = require(script.Parent.InView)
@@ -355,6 +356,10 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
 		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
+	end
+	if p.photo then
+		-- A photograph of one of the cars (a poster's).
+		SignPhoto.put(part, p.photo)
 	end
 	if p.text then
 		-- Lettering on the part's front (and back, for a sign seen both ways). Shop signs choose

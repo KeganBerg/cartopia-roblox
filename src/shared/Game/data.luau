@@ -3747,6 +3747,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"club", "hq", "garage"},
         colors = {"#3f1770", "#8f1d3f", "#14524a"}
+    },
+    {
+        id = "breakaway",
+        name = "Breakaway",
+        body = "breakaway",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 158,
+        grip = 138,
+        weight = 12,
+        skill = "slipstream",
+        likes = {"garage", "diner", "motel"},
+        colors = {"#a3170e", "#14171c", "#c9ced6"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

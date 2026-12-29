@@ -131,6 +131,20 @@ local function regionsOf(): any
 	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapRegions"))
 end
 
+-- The Breakaway's last sighting (shared/MapHints.wild).
+function Warp.wild(): any
+	local info = ReplicatedStorage:FindFirstChild("Breakaway")
+	if not info then
+		return nil
+	end
+	local me = Players.LocalPlayer
+	return hintsOf().wild(function(name: string): any
+		return info:GetAttribute(name)
+	end, function(name: string): any
+		return me:GetAttribute(name)
+	end, workspace:GetServerTimeNow(), math.floor(DateTime.now().UnixTimestampMillis / 86400000))
+end
+
 -- Every quest, story mission and clue this player has, on whichever map (shared/MapHints), and
 -- tonight's street meet and the storm while they're on.
 local function mapHints(): { any }
@@ -157,6 +171,13 @@ local function mapHints(): { any }
 			if h then
 				table.insert(out, h)
 			end
+		end
+	end)
+	-- The Breakaway (shared/Breakaway): where it was last seen, for everyone, always.
+	pcall(function()
+		local h = Warp.wild()
+		if h then
+			table.insert(out, h)
 		end
 	end)
 	-- After Dark (shared/AfterDark): a 🌙 at tonight's street meet, only while it's on.
