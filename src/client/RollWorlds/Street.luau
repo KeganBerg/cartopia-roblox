@@ -354,6 +354,9 @@ local function new(b: Kit.Build, run: number): (Kit.Path, (Kit.Moment) -> (), (n
 			part("Block", v(5, 190, 5), edge * CFrame.new(230 + x, 30, z), "#8a4652", "metal")
 		end
 		part("Block", v(22, 5, 5), edge * CFrame.new(230, 100, z), "#8a4652", "metal")
+		-- (Its feet, standing on the water.)
+		part("Block", v(38, 8, 20), edge * CFrame.new(230, -56, z), "#3a3d56", "concrete")
+		part("Block", v(32, 5, 14), edge * CFrame.new(230, -50, z), "#4a4d68", "concrete")
 	end
 	part("Block", v(26, 3, 620), edge * CFrame.new(230, 0, -290), "#4a4d68", "concrete")
 	for i = -14, 14 do

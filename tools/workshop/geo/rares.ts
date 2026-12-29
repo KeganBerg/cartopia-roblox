@@ -9,14 +9,14 @@ import { SIDES, beam, rbox, sheet as face, tube, type V3 } from './rollCars/kit'
 import { draw, type Style } from './workshopGeo'
 import { ringsAt } from './workshopParts'
 
-type Body = ReturnType<typeof draw>
+export type Body = ReturnType<typeof draw>
 type Rare = { key: string; style: Partial<Style>; add: (k: Kit, b: Body, fit: ExoticFit) => void }
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const steps = (n: number) => Array.from({ length: n + 1 }, (_, i) => i / n)
 
 // A band along the side between two heights (shares of the body's height), on the body's own rings.
-function band(k: Kit, b: Body, part: Parameters<Kit['add']>[0], z0: number, z1: number, lo: (z: number) => number, hi: (z: number) => number, out = 0.0026) {
+export function band(k: Kit, b: Body, part: Parameters<Kit['add']>[0], z0: number, z1: number, lo: (z: number) => number, hi: (z: number) => number, out = 0.0026) {
   for (const sd of SIDES) k.add(part, face(ringsAt(b.loft, z0, z1).map((z) => {
     const p = b.loft.near(z).pts, y0 = lo(z), y1 = hi(z)
     const a = clamp(p[3][1], y0, y1), c = clamp(p[4][1], a, y1)
@@ -25,36 +25,13 @@ function band(k: Kit, b: Body, part: Parameters<Kit['add']>[0], z0: number, z1: 
 }
 
 // A bolt-on fender round each wheel: a lip standing out over the tyre, rolled back down to the body.
-function flares(k: Kit, b: Body, part: Parameters<Kit['add']>[0], wide: number, bolts: boolean) {
-  for (const zz of [b.wz, -b.wz]) for (const sd of SIDES) {
-    const n = 28
-    // The body's side at each angle, just outside its own arch.
-    const at = (i: number, e: number, x: number): V3 => {
-      const a = -0.05 + (Math.PI + 0.1) * (i / n), c = Math.cos(a), g = b.R + e
-      const z = clamp(zz + c * g, b.tz + 0.014, b.fz - 0.014), y = Math.max(b.low + 0.004, b.r + Math.sin(a) * g)
-      const side = b.sideAt(z, clamp(y, b.low + 0.022, b.loft.near(z).pts[4][1]))
-      return [sd * (side + x), Math.min(y, b.loft.near(z).pts[5][1] + 0.004 + x * 0.25), z]
-    }
-    const row = (e: number, x: number) => Array.from({ length: n + 1 }, (_, i) => at(i, e, x))
-    // (In short runs, so each faces out from the wheel for itself.)
-    const lay = (p: Parameters<Kit['add']>[0], rows: V3[][], way: (a: number) => V3) => {
-      for (let i = 0; i < n; i += 4) k.add(p, face(rows.map((r) => r.slice(i, i + 5)), way(-0.05 + (Math.PI + 0.1) * ((i + 2) / n))))
-    }
-    const rows = [row(0.001, wide * 0.8), row(0.004, wide), row(0.016, wide), row(0.026, wide * 0.72), row(0.036, 0.001)]
-    // (Its foot runs on in under the shoulder, so no light shows between them from above.)
-    const foot = steps(n).map((t, i) => {
-      const [x, y, z] = at(i, 0.036, -0.045)
-      return [x, Math.min(y, b.S.y(Math.abs(x), z)) - 0.003, z] as V3
-    })
-    rows.push(foot)
-    lay(part, rows, (a) => [sd, Math.sin(a) * 0.4, Math.cos(a) * 0.4])
-    lay('black', [row(0.001, wide * 0.8), row(0.001, -0.02)], (a) => [0, -Math.sin(a), -Math.cos(a)])
-    if (bolts) for (const i of [5, 9, 12, 16, 19, 23]) k.add('chrome', new SphereGeometry(0.005, 8, 6), at(i, 0.026, wide * 0.72))
-  }
+// (Drawn with the wheel openings themselves, so they fit them: tools/coachwork.)
+export function flares(k: Kit, _b: Body, part: Parameters<Kit['add']>[0], wide: number, bolts: boolean) {
+  Object.assign(k, { flare: { part, wide, bolts } })
 }
 
 // A splitter: a black blade under the nose, its ends turned up.
-function splitter(k: Kit, b: Body, reach: number) {
+export function splitter(k: Kit, b: Body, reach: number) {
   k.add('black', face([b.fz + reach, b.fz - 0.06].map((z, j) => steps(12).map((t) => {
     const x = (b.nose + 0.028) * (1 - 2 * t)
     return [x, b.low + 0.002, z - (j ? 0 : 0.055 * (Math.abs(x) / b.nose) ** 3)] as V3
@@ -67,7 +44,7 @@ function splitter(k: Kit, b: Body, reach: number) {
 }
 
 // A diffuser: a black tray rising under the tail with upright fins.
-function diffuser(k: Kit, b: Body, fins: number, w: number) {
+export function diffuser(k: Kit, b: Body, fins: number, w: number) {
   k.add('black', rbox(w * 2, 0.05, 0.02, 0.006), [0, b.low + 0.03, b.tz + 0.0055])
   k.add('black', rbox(w * 2, 0.008, 0.07, 0.003), [0, b.low + 0.008, b.tz + 0.02], [0.2, 0, 0])
   // (None behind the number plate.)

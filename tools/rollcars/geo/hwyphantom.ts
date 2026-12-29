@@ -121,8 +121,8 @@ export function hwyphantomGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // The ghost-blue glow strip under each sill.
   for (const sd of SIDES) {
-    const x = sd * (wellX(S, 0, R) - 0.01)
-    k.add('lamp', box(0.006, 0.006, 0.5), [x, 0.06, 0])
+    const x = sd * (S.side(0) + 0.001)
+    k.add('lamp', box(0.006, 0.006, 0.5), [x, 0.09, 0])
   }
   // A little ghost decal on each door: a pale outline (a poly in the paint's lamp colour).
   for (const sd of SIDES) {

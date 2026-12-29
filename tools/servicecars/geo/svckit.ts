@@ -4,9 +4,8 @@
 // draw the same way its exotics and pack cars do. Every shape here is our own drawing.
 //
 // The vehicles are boxy work bodies: x across (half width w), y up from the road, z forward. The
-// body stands clear over the wheels, with square wheel openings cut into its lower skirt and a
-// black flare round each, the way trucks and vans are built.
-import { CylinderGeometry, LatheGeometry, SphereGeometry, Vector2, type BufferGeometry } from 'three'
+// body runs down past the wheels, a round opening cut for each by tools/coachwork.
+import { CylinderGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2, type BufferGeometry } from 'three'
 import type { Kit, Part } from '../CarModel'
 import { box, disc, plane } from '../exoticCars'
 import { SIDES, rbox, tube } from '../rollCars/kit'
@@ -14,48 +13,13 @@ import { SIDES, rbox, tube } from '../rollCars/kit'
 export type V3 = [number, number, number]
 export { SIDES, rbox, tube, box, disc, plane }
 
-// A box body from z0 (back) to z1 (front), half width w, yb..yt, corners rounded r, with a wheel
-// opening round each z in `wheels` (radius rw: the opening reaches 2 * rw + gap up and rw + reach
-// either side). `skirt` lifts the body's bottom off the road. Returns the openings' top (y).
+// A box body from z0 (back) to z1 (front), half width w, yb..yt, corners rounded r. Its wheel
+// openings (radius rw, at `wheels`) are cut later, round the tyres, by tools/coachwork; this returns
+// how high they reach (gap over a tyre), for whatever is drawn round them.
 export function shell(k: Kit, part: Part, o: { z0: number; z1: number; w: number; yb: number; yt: number; r: number; wheels?: number[]; rw?: number; gap?: number; reach?: number }) {
-  const rw = o.rw ?? 0.16
-  const top = Math.min(o.yt - 0.05, 2 * rw + (o.gap ?? 0.05))
-  const half = rw + (o.reach ?? 0.04)
-  const cuts = (o.wheels ?? []).filter((z) => z - half < o.z1 && z + half > o.z0).sort((a, b) => a - b)
-  const len = o.z1 - o.z0
-  if (cuts.length === 0 || top <= o.yb) {
-    k.add(part, rbox(o.w * 2, o.yt - o.yb, len, o.r), [0, (o.yt + o.yb) / 2, (o.z0 + o.z1) / 2])
-    return o.yb
-  }
-  // Upper body, over the openings.
-  k.add(part, rbox(o.w * 2, o.yt - top, len, o.r), [0, (o.yt + top) / 2, (o.z0 + o.z1) / 2])
-  // Skirt pieces between the openings (a hair inside the upper body's sides, so their faces
-  // never lie in one plane).
-  let from = o.z0
-  const spans: [number, number][] = []
-  for (const z of cuts) {
-    if (z - half > from + 0.01) spans.push([from, z - half])
-    from = z + half
-  }
-  if (o.z1 > from + 0.01) spans.push([from, o.z1])
-  for (const [a, b] of spans) {
-    const atEnd = a <= o.z0 + 1e-6 || b >= o.z1 - 1e-6
-    k.add(part, rbox(o.w * 2 - 0.004, top - o.yb + 0.02, b - a, atEnd ? Math.min(o.r, 0.02) : 0.006), [0, (top + o.yb) / 2 + 0.01, (a + b) / 2])
-  }
-  // Each opening: a dark well inside (narrower than the tyres' inner faces) and a black flare
-  // round its edge.
-  for (const z of cuts) {
-    const a = Math.max(o.z0, z - half)
-    const b = Math.min(o.z1, z + half)
-    k.add('black', box(o.w * 2 - 0.24, top - o.yb + 0.02, b - a - 0.004), [0, (top + o.yb) / 2 + 0.01, (a + b) / 2])
-    k.add('dark', box(o.w * 2 - 0.02, 0.01, b - a - 0.004), [0, top - 0.006, (a + b) / 2])
-    for (const sd of SIDES) {
-      k.add('black', rbox(0.03, 0.035, b - a + 0.05, 0.008), [sd * (o.w + 0.008), top, (a + b) / 2])
-      if (a > o.z0 + 1e-6) k.add('black', rbox(0.03, top - o.yb + 0.01, 0.03, 0.008), [sd * (o.w + 0.008), (top + o.yb) / 2, a])
-      if (b < o.z1 - 1e-6) k.add('black', rbox(0.03, top - o.yb + 0.01, 0.03, 0.008), [sd * (o.w + 0.008), (top + o.yb) / 2, b])
-    }
-  }
-  return top
+  k.add(part, rbox(o.w * 2, o.yt - o.yb, o.z1 - o.z0, o.r), [0, (o.yt + o.yb) / 2, (o.z0 + o.z1) / 2])
+  const top = Math.min(o.yt - 0.05, 2 * (o.rw ?? 0.16) + (o.gap ?? 0.05))
+  return o.wheels?.length && top > o.yb ? top : o.yb
 }
 
 // A window in a side (sd) at x: glass over a black frame, z middle, y middle, l long, h tall.
@@ -69,6 +33,17 @@ export function endWindow(k: Kit, dir: 1 | -1, z: number, y: number, w: number, 
   const turn: V3 = [-dir * rake, 0, 0]
   k.add('black', rbox(w + 0.026, h + 0.026, 0.012, 0.008), [0, y, z + dir * 0.002], turn)
   k.add(part, box(w, h, 0.006), [0, y, z + dir * 0.008], turn)
+  if (dir > 0 && part === 'glass') wipers(k, z, y, w, h, rake)
+}
+
+// Two wipers parked along the foot of a windscreen (its middle at y, z).
+export function wipers(k: Kit, z: number, y: number, w: number, h: number, rake = 0) {
+  const at = (x: number, v: number, o: number): V3 => [x, y + v * Math.cos(rake) + o * Math.sin(rake), z - v * Math.sin(rake) + o * Math.cos(rake)]
+  for (const x of [-w * 0.06, w * 0.4]) {
+    k.add('black', new CylinderGeometry(0.009, 0.011, 0.014, 12), at(x, -h / 2 - 0.006, 0.014), [Math.PI / 2 - rake, 0, 0])
+    tube(k, 'chrome', [at(x, -h / 2 - 0.006, 0.021), at(x - w * 0.1, -h / 2 + 0.03, 0.02), at(x - w * 0.2, -h / 2 + 0.05, 0.017)], 0.0028, 8, 5)
+    tube(k, 'black', [at(x - w * 0.02, -h / 2 + 0.03, 0.0145), at(x - w * 0.36, -h / 2 + 0.066, 0.0145)], 0.0042, 4, 5)
+  }
 }
 
 // A seam (a thin dark line) on a side at x: from (z0, y0) to (z1, y1), straight up or along.
@@ -108,6 +83,15 @@ export function beacon(k: Kit, x: number, y: number, z: number, part: Part, r = 
 export function lamp(k: Kit, part: Part, dir: 1 | -1, x: number, y: number, z: number, w: number, h: number) {
   k.add('black', rbox(w + 0.014, h + 0.014, 0.012, 0.005), [x, y, z + dir * 0.002])
   k.add(part, rbox(w, h, 0.008, 0.004), [x, y, z + dir * 0.006])
+  // A big headlamp: a chrome rim, two round lenses behind the cover.
+  if (part === 'lamp' && w * h > 0.004) {
+    const o = z + dir * 0.0075, t = 0.005
+    for (const sd of SIDES) k.add('chrome', box(t, h + t, 0.007), [x + sd * (w / 2), y, o])
+    for (const v of SIDES) k.add('chrome', box(w + t, t, 0.007), [x, y + v * (h / 2), o])
+    const r = Math.min(h * 0.36, w * 0.21)
+    for (const sd of SIDES) k.add('chrome', new TorusGeometry(r, r * 0.13, 6, 20), [x + sd * w * 0.24, y, z + dir * 0.0105])
+  }
+  if (part === 'tail' && w * h > 0.003) k.add('black', box(w > h ? 0.003 : w, w > h ? h : 0.003, 0.004), [x, y, z + dir * 0.0095])
 }
 
 // A tall truck mirror on two arms off the cab's side (sd) at x, its head at (y, z).
@@ -115,6 +99,8 @@ export function truckMirror(k: Kit, sd: number, x: number, y: number, z: number,
   for (const dy of [-h * 0.35, h * 0.35]) tube(k, 'chrome', [[sd * x, y + dy, z - 0.01], [sd * (x + out * 0.6), y + dy, z + 0.01], [sd * (x + out), y + dy * 0.9, z + 0.01]], 0.005, 8, 6)
   k.add('black', rbox(0.026, h, 0.05, 0.008), [sd * (x + out + 0.008), y, z + 0.012])
   k.add('glass', box(0.03, h - 0.02, 0.004), [sd * (x + out + 0.008), y, z - 0.014])
+  k.add('black', rbox(0.024, 0.032, 0.04, 0.007), [sd * (x + out + 0.008), y - h / 2 - 0.022, z + 0.012])
+  k.add('glass', box(0.02, 0.022, 0.004), [sd * (x + out + 0.008), y - h / 2 - 0.022, z - 0.0095])
 }
 
 // A grille on the front at z: black recess with chrome bars.
@@ -122,12 +108,19 @@ export function grille(k: Kit, y: number, z: number, w: number, h: number, bars 
   k.add(frame, rbox(w + 0.02, h + 0.02, 0.012, 0.008), [0, y, z + 0.002])
   k.add('black', box(w, h, 0.006), [0, y, z + 0.008])
   for (let i = 0; i < bars; i++) k.add('chrome', rbox(w - 0.01, 0.007, 0.006, 0.0025), [0, y - h / 2 + (h / (bars + 1)) * (i + 1), z + 0.01])
+  k.add('black', box(0.008, h, 0.008), [0, y, z + 0.011])
+  k.add('chrome', new CylinderGeometry(0.017, 0.018, 0.008, 24), [0, y, z + 0.016], [Math.PI / 2, 0, 0])
+  k.add('black', disc(0.0125, 24), [0, y, z + 0.0206])
 }
 
 // A bumper across an end (dir) at z: a black bar with rubber end caps, optionally steps.
 export function bumper(k: Kit, dir: 1 | -1, z: number, y: number, w: number, part: Part = 'black', h = 0.06, d = 0.06) {
   k.add(part, rbox(w, h, d, 0.014), [0, y, z + dir * (d / 2 - 0.01)])
   for (const sd of SIDES) k.add('black', rbox(0.03, h + 0.006, d + 0.006, 0.01), [sd * (w / 2 - 0.012), y, z + dir * (d / 2 - 0.01)])
+  // Its rubber strip, and two tow eyes under it.
+  const f = z + dir * (d - 0.01)
+  if (part !== 'black') k.add('black', rbox(w - 0.07, 0.012, 0.008, 0.003), [0, y, f])
+  for (const sd of SIDES) k.add('chrome', new TorusGeometry(0.012, 0.0045, 6, 16), [sd * w * 0.27, y - h / 2 - 0.004, f - dir * 0.018], [0, Math.PI / 2, 0])
 }
 
 // A number plate on an end.

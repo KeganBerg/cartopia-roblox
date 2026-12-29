@@ -2,7 +2,7 @@ import { CylinderGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import type { ExoticFit, ExoticHelpers } from '../exoticCars'
 import { body, cabin, rr } from '../rollCars/kit'
-import { SIDES, band, box, bumper, endBand, grab, grille, handle, lamp, plate, rbox, seam, shell, sideWindow, truckMirror } from './svckit'
+import { SIDES, band, box, bumper, endBand, grab, grille, handle, lamp, plate, rbox, seam, shell, sideWindow, truckMirror, wipers } from './svckit'
 
 // Velora Freight box truck: the delivery truck that runs goods from the freight yard to the
 // city's shops. A bonneted cab with a raked windscreen, then a tall white box with an orange band
@@ -27,6 +27,7 @@ export function boxtruckGeo(k: Kit, _fit: ExoticFit, h: ExoticHelpers) {
   const rake = Math.atan2(0.66 - 0.5, 0.95 - 0.6)
   k.add('black', rbox(C * 2 - 0.05, 0.33, 0.012, 0.01), [0, 0.775, 0.582], [-rake, 0, 0])
   k.add('glass', box(C * 2 - 0.08, 0.3, 0.006), [0, 0.775, 0.588], [-rake, 0, 0])
+  wipers(k, 0.58, 0.775, C * 2 - 0.08, 0.3, rake)
   k.add('stripe', rbox(C * 2 - 0.02, 0.03, 0.06, 0.01), [0, 0.97, 0.42])
   for (const sd of SIDES) {
     sideWindow(k, sd, C, 0.39, 0.74, 0.2, 0.2)

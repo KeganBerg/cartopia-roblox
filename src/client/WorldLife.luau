@@ -618,6 +618,7 @@ local function carModel(id: string, color: string?): (Model?, CarDetail.Detail?)
 		end
 	end
 	local detail = CarDetail.track(m)
+	CarDetail.far(detail, id)
 	if math.abs(m:GetScale() - SCALE) > 1e-3 then
 		m:ScaleTo(SCALE)
 	end
@@ -2176,8 +2177,8 @@ local function courseStep(c: Car, at: Vector3, eye: Vector3, me: Vector3?, dt: n
 				pieces[d] = 0
 			end
 		end
-		-- (Its small pieces are already hidden this far off: client/CarDetail.)
-		for _, d in if c.detail.far then c.detail.small else {} do
+		-- (Its small pieces, or all but its far shape, are already hidden this far off: client/CarDetail.)
+		for _, d in CarDetail.hidden(c.detail) do
 			pieces[d] = 1
 		end
 		c.pieces = pieces
@@ -2194,6 +2195,9 @@ end
 local function unfade(c: Car)
 	for p, was in c.pieces or {} :: { [BasePart]: number } do
 		p.LocalTransparencyModifier = was
+	end
+	if c.pieces then
+		CarDetail.redraw(c.detail)
 	end
 	c.gone, c.pieces = nil, nil
 end

@@ -75,6 +75,16 @@ for (const file of files) {
     if (!first.has(name)) first.set(name, i + 1)
   })
 }
+// A Builder function that isn't there (its file went back to an older copy: races stopped, 2026-12-29).
+const builder = readFileSync(join(ROOT, 'src/shared/Models/Builder.luau'), 'utf8')
+const has = new Set([...builder.matchAll(/^(?:function )?Builder[.:](\w+)/gm)].map((m) => m[1]))
+for (const file of files) {
+  const source = readFileSync(file, 'utf8')
+  if (!/^\s*local Builder = .*Models\.Builder\b/m.test(source)) continue
+  source.split('\n').forEach((line, i) => {
+    for (const m of line.replace(/--.*/, '').matchAll(/\bBuilder[.:](\w+)\(/g)) if (!has.has(m[1])) bad.push(`${file}(${i + 1}): Builder.${m[1]} isn't in Models/Builder.luau`)
+  })
+}
 for (const b of bad) console.log(b.replace(ROOT + '/', ''))
 console.log(`globals: ${files.length} scripts, ${bad.length} problems`)
 process.exit(bad.length ? 1 : 0)
