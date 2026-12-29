@@ -49,8 +49,8 @@ local MARK_GROW = 7 -- pieces till a new mark reaches its full width
 local MARK_TAIL = 5 -- and this many narrow away again at its end
 local MARK_LIFE = 5 -- seconds a mark stays dark
 local MARK_FADE = 2.5 -- then fades away over this long
-local MARK_DARK = Color3.fromHex("#25272a")
-local MARK_LIGHT = Color3.fromHex("#43464b")
+local MARK_DARK = Color3.fromHex("#151618")
+local MARK_LIGHT = Color3.fromHex("#2b2d30")
 -- On Snowcrest Peaks' ice (shared/Snowcrest.grip): scratches paler than the ice, the spray and
 -- powder thinner than tyre smoke, a soft hiss in place of the squeal.
 local ICE_DARK, ICE_LIGHT = Color3.fromHex("#dcedf5"), Color3.fromHex("#c6dfeb")
@@ -84,6 +84,7 @@ type Cloud = {
 	at: number, -- when it was last drawn
 	clear: boolean,
 	low: boolean,
+	own: boolean, -- this player's own car
 }
 local clouds: { [string]: Cloud } = {}
 local squealAt = 0
@@ -219,13 +220,15 @@ for i, l in Sparks.LEVELS do
 		ColorSequenceKeypoint.new(1, Color3.fromHex(l.hex[3])),
 	})
 end
-local SPARK_SIZE, SPARK_LOW = 0.9, 1.35
-local LIGHT_REACH = 22
+local SPARK_SIZE, SPARK_LOW = 0.8, 1.35
+local LIGHT_REACH = 15
 local function sparksOn(parent: Part): ParticleEmitter
 	local e = emitter(parent)
 	e.Name = "Sparks"
 	picture(e, "spark")
+	-- (At 0 the picture lies across the way it flies, and the sparks stood up like grass: Studio, 2026-12-29.)
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
+	e.Rotation = NumberRange.new(-90)
 	e.Squash = seq({ { 0, 2.2, 0.5 }, { 1, 1.6, 0.4 } })
 	e.SpreadAngle = Vector2.new(17, 17)
 	e.Drag = 1.2
@@ -286,6 +289,9 @@ local BILLOW_CLEAR = seq({ { 0, 1 }, { 0.06, 0.7 }, { 0.4, 0.83 }, { 0.8, 0.945 
 local SIZE_FULL = seq({ { 0, 2.4, 0.5 }, { 0.25, 7.2, 1.3 }, { 1, 12.6, 2.4 } })
 local SIZE_LOW = seq({ { 0, 2.1, 0.4 }, { 0.25, 5.4, 1.1 }, { 1, 9.6, 1.8 } })
 local SIZE_CLEAR = seq({ { 0, 1.7, 0.3 }, { 0.2, 4, 0.8 }, { 1, 8.2, 1.6 } })
+-- (Another car, seen from further off than your own: bigger, fainter puffs run together into one trail.)
+local BILLOW_OTHER = seq({ { 0, 1 }, { 0.06, 0.75 }, { 0.4, 0.86 }, { 0.8, 0.955 }, { 1, 1 } })
+local SIZE_OTHER = seq({ { 0, 2.2, 0.4 }, { 0.2, 5.6, 1 }, { 1, 11, 2 } })
 local HAZE_FULL = seq({ { 0, 1 }, { 0.15, 0.734 }, { 0.6, 0.846 }, { 1, 1 } })
 local HAZE_CLEAR = seq({ { 0, 1 }, { 1, 1 } }) -- none: broad clouds are what hides a car
 
@@ -293,8 +299,8 @@ local function style(c: Cloud, clear: boolean)
 	c.clear = clear
 	for i = 1, 2 do
 		local e = c.billow[i]
-		e.Transparency = if clear then BILLOW_CLEAR else BILLOW_FULL
-		e.Size = if clear then SIZE_CLEAR elseif c.low then SIZE_LOW else SIZE_FULL
+		e.Transparency = if not clear then BILLOW_FULL elseif c.own then BILLOW_CLEAR else BILLOW_OTHER
+		e.Size = if clear then (if c.own then SIZE_CLEAR else SIZE_OTHER) elseif c.low then SIZE_LOW else SIZE_FULL
 		e.Speed = if clear then NumberRange.new(9, 16) else NumberRange.new(5, 9)
 	end
 	c.haze.Transparency = if clear then HAZE_CLEAR else HAZE_FULL
@@ -367,6 +373,7 @@ local function cloudFor(key: string, clear: boolean): Cloud
 		at = os.clock(),
 		clear = clear,
 		low = low,
+		own = key == "me" or key == "park",
 	}
 	style(made, clear)
 	clouds[key] = made
@@ -384,7 +391,6 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
-		p.Material = Enum.Material.SmoothPlastic
 		p.Parent = getFolder()
 		m = { part = p, born = 0, join = false }
 		marks[nextMark] = m :: Mark
@@ -401,6 +407,8 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 	-- Solid while it's fresh, and lighter grey for a gentler slide: Roblox draws see-through parts
 	-- on top of the smoke, and see-through pieces show a dark bar wherever two overlap.
 	mark.part.Color = if ice then ICE_LIGHT:Lerp(ICE_DARK, strength) else MARK_LIGHT:Lerp(MARK_DARK, strength)
+	-- (Rough as the road: a smooth strip catches the sky and reads paler than the asphalt it lies on.)
+	mark.part.Material = if ice then Enum.Material.SmoothPlastic else Enum.Material.Asphalt
 	mark.part.Transparency = 0
 	mark.part:SetAttribute("Base", 0)
 	mark.born = os.clock()
@@ -530,7 +538,7 @@ local function sparksFor(c: Cloud, cf: CFrame, slip: number, held: boolean?, rig
 		if lit > 0 then
 			light.Parent = c.parts[3 + lit]
 		end
-		light.Brightness = if calm or lit == 0 then 0 else 1.6 * st * (0.75 + 0.35 * math.random())
+		light.Brightness = if calm or lit == 0 then 0 else 1.1 * st * (0.75 + 0.35 * math.random())
 	end
 end
 
@@ -617,7 +625,7 @@ local function trail(key: string, cf: CFrame, slip: number, clear: boolean, rig:
 				last[k] = { at = at, n = 0, tail = {} }
 			elseif (at - line.at).Magnitude >= MARK_STEP then
 				line.n += 1
-				local width = if ice then ICE_WIDTH else full * math.clamp(0.2 + line.n / MARK_GROW, 0, 1) * (0.7 + 0.3 * strength)
+				local width = if ice then ICE_WIDTH else full * math.clamp(line.n / MARK_GROW, 0, 1) * (0.7 + 0.3 * strength)
 				table.insert(line.tail, lay(line.at, at, hit.Normal, strength * (if load == 1 then 1 else 0.6), width, ice))
 				if #line.tail > MARK_TAIL then
 					table.remove(line.tail, 1)

@@ -50,6 +50,12 @@ local function place(model)
 	hold(false)
 	want = Vector3.zero
 	local top = pad.Position + Vector3.new(0, pad.Size.Y / 2 + 4, 0)
+	-- (The world's own walls and roofs that cross the pad: the car drives through them.)
+	for _, w in workspace:GetPartBoundsInBox(pad.CFrame * CFrame.new(0, 60, 0), Vector3.new(pad.Size.X, 118, pad.Size.Z)) do
+		if w.CanCollide and w.Name ~= "DriftPad" and not (player.Character and w:IsDescendantOf(player.Character)) then
+			w.CanCollide = false
+		end
+	end
 	local ok = put:InvokeServer(CFrame.new(top) * CFrame.new(-60, 0, 120), true, model)
 	TownCamera.setWalking(true)
 	local t0 = os.clock()
@@ -103,6 +109,7 @@ end
 local function root()
 	return player.Character.HumanoidRootPart
 end
+local LOOK_ONLY = false -- (driftbuild.py <copy> look: the pictures without the timing)
 local VIEWS = {
 	chase = false,
 	side = function()
@@ -254,6 +261,11 @@ task.spawn(function()
 	show("reduce motion", "miata", "chase", 1)
 	player:SetAttribute("ReduceMotion", false)
 	print("DRIFT pictures done")
+	measure(true, 3, 6)
+	if LOOK_ONLY then
+		print("DRIFTEND")
+		return
+	end
 	-- (Studio runs slow for its first minutes whatever is on screen.)
 	while os.clock() - began < 7 * 60 do
 		at("waiting for Studio to settle")

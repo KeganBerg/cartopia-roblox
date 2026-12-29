@@ -41,6 +41,8 @@ towns:open(1, nil)
 local remotes = Instance.new("Folder")
 remotes.Name = "Cartopia"
 remotes.Parent = RS
+-- (Lune can't take a model's PrimaryPart away, nor touch what's destroyed.)
+SSS.Server.LeftCars.Source = string.gsub(string.gsub(SSS.Server.LeftCars.Source, "car%.PrimaryPart = nil", ""), ":Destroy%(%)", ".Parent = nil")
 local GetIn = emu.require(SSS.Server.GetIn)
 local Catalog = emu.require(RS.Shared.Models.Catalog)
 

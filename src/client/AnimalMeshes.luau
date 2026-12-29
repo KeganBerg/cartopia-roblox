@@ -32,6 +32,7 @@ local HIDDEN = CFrame.new(0, -10000, 0)
 export type State = {
 	walk: number?, -- 0 standing to 1 at a walk
 	stride: number?, -- how many strides it's taken
+	square: number?, -- 0 its legs as the walk has them to 1 square under it
 	down: number?, -- 0 head up to 1 head in the grass
 	nod: number?, -- its head's own small up and down (radians, up positive)
 	look: number?, -- its head turned (radians, its left positive)
@@ -161,6 +162,11 @@ end
 ---------------------------------------------------------------------------------------------------
 -- How they move. Worked out facing -z, their feet on y = 0; ahead is -z.
 
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
 local DUTY = 0.62 -- how much of a stride a hoof is on the ground
 
 -- A leg's two turns (from straight down, ahead positive) from its top joint to the sole at (ty, tz),
@@ -203,14 +209,16 @@ local LEGS: { { any } } = { { "h", "-", 0 }, { "f", "-", 0.25 }, { "h", "+", 0.5
 function AnimalMeshes.bones(kind: string, k: number, s: State): Bones
 	local j = AnimalShapes[kind].joints
 	local out: Bones = {}
-	local walk, down = s.walk or 0, s.down or 0
+	local square = s.square or 0
+	local stepping, down = s.walk or 0, s.down or 0
+	local walk = stepping * (1 - square)
 	local body = if s.turn then CFrame.Angles(0, s.turn, 0) else CFrame.identity
 	if j.foreShin and j.foreTop > 0 then
 		-- On four legs.
-		local swing = j.fore[2] * 0.26 * walk
+		local swing = j.fore[2] * 0.26 * stepping
 		local u = s.stride or 0
 		-- (Lower on its legs as it walks, so its hooves reach; its shoulders down a little to graze.)
-		local low = swing * swing / j.fore[2] * 0.55 + j.fore[2] * 0.004
+		local low = swing * swing * (1 - square) / j.fore[2] * 0.55 + j.fore[2] * 0.004
 		local bob = math.cos(u * 4 * math.pi) * low * 0.25
 		local dip = down * 0.045
 		body *= CFrame.new(0, (bob - low) * k, 0) * CFrame.Angles(-dip, 0, math.sin(u * 2 * math.pi) * 0.012 * walk)
@@ -221,7 +229,16 @@ function AnimalMeshes.bones(kind: string, k: number, s: State): Bones
 			local y, z = top[2] - low + bob, -top[3]
 			y += math.sin(-dip) * z
 			local ahead, lift = hoof(u + l[3])
-			local up, lo, ky, kz = reach(y, z, lift * j.fore[2] * 0.13 * walk, z + ahead * swing, a, b)
+			if square > 0 then
+				-- (Stopped, or about to set off: each hoof in its turn steps under it, or out to where
+				-- the walk has it. The ones in the air first, then the ones furthest behind.)
+				local on = (u + l[3]) % 1
+				local first = if on < DUTY then (1 - on / DUTY) * 0.5 else 0
+				local done = smooth((square - first) / 0.5)
+				lift = math.max(lift * (1 - done), math.sin(done * math.pi) * 0.5 * math.min(1, math.abs(ahead) * 3))
+				ahead *= 1 - done
+			end
+			local up, lo, ky, kz = reach(y, z, lift * j.fore[2] * 0.13 * stepping, z + ahead * swing, a, b)
 			out[`{l[1]}1{l[2]}`] = CFrame.new(0, y * k, -z * k) * CFrame.Angles(up, 0, 0) * CFrame.new(0, -top[2] * k, -top[3] * k)
 			out[`{l[1]}2{l[2]}`] = CFrame.new(0, ky * k, -kz * k) * CFrame.Angles(lo, 0, 0) * CFrame.new(0, -b * k, -top[3] * k)
 		end
@@ -313,11 +330,6 @@ end
 ---------------------------------------------------------------------------------------------------
 -- What they do with themselves.
 
-local function smooth(x: number): number
-	x = math.clamp(x, 0, 1)
-	return x * x * (3 - 2 * x)
-end
-
 -- Up at `a`, held till `b`, and down again, each over `e` (seconds).
 local function between(t: number, a: number, b: number, e: number): number
 	return smooth((t - a) / e) * (1 - smooth((t - b) / e))
@@ -396,6 +408,7 @@ end
 -- how it's moving. It walks on a little way, stops to graze, and walks on; a bird flies its ring.
 local PACE: { [string]: number } = { sheep = 1.7, cow = 1.9, horse = 2.8, deer = 2.3 }
 local EASE = 0.9
+local GATHER = 0.9 -- how long its legs take to come square under it, or to step out again
 function AnimalMeshes.roam(a: any, kind: string, t: number): (CFrame, State)
 	local seed = a.phase * 7
 	local s = if a.speed < 0 then -1 else 1
@@ -428,16 +441,16 @@ function AnimalMeshes.roam(a: any, kind: string, t: number): (CFrame, State)
 	local c = walking + still
 	local n, at = math.floor((t + seed) / c), (t + seed) % c
 	local whole = pace * (walking - EASE)
-	local gone, walk
+	local gone
 	if at >= walking then
-		gone, walk = whole, 0
+		gone = whole
 	elseif at < EASE then
-		gone, walk = pace * at * at / (2 * EASE), at / EASE
+		gone = pace * at * at / (2 * EASE)
 	elseif at > walking - EASE then
 		local left = walking - at
-		gone, walk = whole - pace * left * left / (2 * EASE), left / EASE
+		gone = whole - pace * left * left / (2 * EASE)
 	else
-		gone, walk = pace * (at - EASE / 2), 1
+		gone = pace * (at - EASE / 2)
 	end
 	local far = n * whole + gone
 	local up = if WARY[kind] then 0.55 else 0.75 -- when its head comes up for a look round
@@ -445,7 +458,8 @@ function AnimalMeshes.roam(a: any, kind: string, t: number): (CFrame, State)
 	local down = if rest > 0 then between(rest, 0.3, still * up - 1.6, 0.9) + between(rest, still * up + 1.4, still - 1.3, 0.9) else 0
 	local look = if rest > 0 then between(rest, still * up - 0.6, still * up + 1.2, 0.5) * (chance(seed, n) - 0.5) * 1.6 else 0
 	return on(a.phase + s * far / a.r), {
-		walk = smooth(walk * 2.2),
+		walk = 1,
+		square = if rest > 0 then math.min(rest / GATHER, (c - at) / GATHER, 1) else 0,
 		stride = far / AnimalMeshes.stride(kind, 1),
 		down = down,
 		nod = math.sin(t * 5.2 + seed) * 0.03 * down,

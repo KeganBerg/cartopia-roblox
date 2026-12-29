@@ -18,9 +18,9 @@ export type Level = {
 	fast: number, -- studs a second, the quickest
 }
 DriftSparks.LEVELS = {
-	{ hex = { "#ffe08a", "#ffb52e", "#ff6a12" }, rate = 110, big = 1, fast = 26 },
-	{ hex = { "#ffe9b0", "#ff8a22", "#ff3d12" }, rate = 150, big = 1.2, fast = 32 },
-	{ hex = { "#9adcff", "#2f9bff", "#5a35ff" }, rate = 190, big = 1.4, fast = 38 },
+	{ hex = { "#ffd257", "#ffb52e", "#ff6a12" }, rate = 110, big = 1, fast = 26 },
+	{ hex = { "#ffb04a", "#ff8a22", "#ff3d12" }, rate = 150, big = 1.2, fast = 32 },
+	{ hex = { "#62bcff", "#2f9bff", "#5a35ff" }, rate = 190, big = 1.4, fast = 38 },
 } :: { Level }
 
 -- 0 where a slide of `slip` radians starts to show, 1 at a full one.

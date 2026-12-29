@@ -2,7 +2,8 @@
 """Turns a throwaway COPY of the repo into the drift look's Studio check: in-memory saves instead of the
 DataStores (as linezerobuild.py does) and tools/studio/drifttour's two scripts.
 
-  python tools/studio/driftbuild.py <copy>      (the copy must be under the temp folder)
+  python tools/studio/driftbuild.py <copy> [look]      (the copy must be under the temp folder; look: about
+                                                        3 minutes of pictures, no frame timing)
   rojo build <copy> -o <copy>/drift.rbxl
 
 Press Play and leave the window in front: it runs by itself for about 12 minutes and prints DRIFTEND.
@@ -10,6 +11,7 @@ It prints FAKECHECK: play the place only when it says real=0. Never publish what
 import json, pathlib, runpy, sys
 
 here = pathlib.Path(__file__).resolve().parent
+look = sys.argv[2:] == ["look"] and bool(sys.argv.pop())
 if len(sys.argv) != 2:
     sys.exit(__doc__)
 runpy.run_path(str(here / "motionbuild.py"), run_name="__main__")  # stops here if a store is left
@@ -35,6 +37,8 @@ old = "\t\tself.store.useGame.getState().tick(self.now())\n\tend)\n\tself.openin
 swap("src/server/Towns.luau", old, "\t\tself.store.useGame.setState({ tutorial = Tutorial.DONE, level = 12 })\n" + old)
 old = "function DailySpin.tryOpen(ctx: any)\n"
 swap("src/client/Popups/DailySpin.luau", old, old + "\tif true then\n\t\treturn\n\tend\n")
+if look:
+    swap("tools/studio/drifttour.client.luau", "local LOOK_ONLY = false", "local LOOK_ONLY = true")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD drift (Claude)"

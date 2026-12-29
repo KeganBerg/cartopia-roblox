@@ -38,6 +38,7 @@ local walk = require(Game:WaitForChild("walkGraph")) :: any
 local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion"))
 local AvatarMeshes = require(script.Parent:WaitForChild("AvatarMeshes")) :: any
 local AvatarShapes = require(Shared:WaitForChild("AvatarShapes")) :: any
+local LowBench = require(Shared:WaitForChild("LowBench")) :: any
 local Faces = require(Shared:WaitForChild("AvatarFaces")) :: any
 -- (Uploaded pictures are decals: Pictures swaps in the image inside once the server finds it.)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
@@ -851,18 +852,31 @@ inLine = function(p: Person, dt: number)
 	local spot = clubPoint(c, CLUB.queueX + (i - 1) * CLUB.gap, CLUB.queueZ)
 	local dx, dz = spot[1] - p.pos[1], spot[2] - p.pos[2]
 	local len = math.sqrt(dx * dx + dz * dz)
-	local move = p.speed * 0.8 * FIT * dt
-	p.v = 0
-	if len > 0.02 then
+	-- (The line moves up one after another: each waits for the one ahead to have stepped off.)
+	local ahead = if i > 1 then (q :: { Person })[i - 1] else nil
+	local held = false
+	if ahead and p.face then
+		local to = clubPoint(c, CLUB.queueX + (i - 2) * CLUB.gap, CLUB.queueZ)
+		held = math.sqrt((to[1] - ahead.pos[1]) ^ 2 + (to[2] - ahead.pos[2]) ^ 2) > CLUB.gap * 0.8
+	end
+	if len > 0.02 and not held then
 		p.face = nil
-		p.v = p.speed * 0.8 * FIT * S
-		local k = math.min(1, move / len)
-		p.pos[1] += dx * k
-		p.pos[2] += dz * k
+		local top = p.speed * FIT * S
+		local most = top * 0.8
+		-- (Nor do they walk through a slower one who's still on their way.)
+		if ahead and (ahead.v or 0) > 0 and math.sqrt((ahead.pos[1] - p.pos[1]) ^ 2 + (ahead.pos[2] - p.pos[2]) ^ 2) < CLUB.gap then
+			most = math.min(most, (ahead.v :: number) * 0.9)
+		end
+		local v = PeopleMotion.pace(p.v or 0, most * math.clamp(math.cos(math.atan2(dx, dz) - p.heading), 0.4, 1), len * S, dt)
+		p.v = v
+		local move = math.min(v / S * dt, len)
+		p.pos[1] += dx / len * move
+		p.pos[2] += dz / len * move
 		turnTo(p, math.atan2(dx, dz), dt)
-		p.stride += move * S / K * 14
+		p.stride += move * S / K * 14 / PeopleMotion.effort(v, top)
 		return
 	end
+	p.v = 0
 	local a = c.turn * math.pi / 2
 	p.face = math.atan2(-math.cos(a), math.sin(a))
 	turnTo(p, p.face :: number, dt)
@@ -1128,6 +1142,8 @@ local HAND = 0.205 -- shoulder to the middle of the hand, either style
 local SIT_HIP = 0.26 / FIT
 -- The picnic table's benches are lower than the park's and the bus stop's (figure units).
 local PICNIC_HIP = 2.76 / K
+-- The park bench is set down lower than the web's (shared/LowBench), so their feet reach the ground.
+local BENCH_HIP = SIT_HIP - LowBench.LOW / K
 -- Each style's joints: the shoulders' and hips' spread, how high the shoulders and head sit on the
 -- torso, leg lengths, and how far the chest's front is from its middle.
 type Frame = { sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number }
@@ -1626,12 +1642,12 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 	end
 	local moving = (p.state == "walk" and p.waited == 0) or (p.state == "queue" and p.face == nil)
 	local jog = p.type == "jogger"
-	local seat = if p.dest and p.dest.def == "picnic" then PICNIC_HIP else SIT_HIP
+	local seat = if p.dest and p.dest.def == "picnic" then PICNIC_HIP elseif p.dest and p.dest.def == "bench" then BENCH_HIP else SIT_HIP
 	local base = CFrame.new(origin + Vector3.new(p.pos[1], 0, p.pos[2]) * S) * CFrame.Angles(0, p.heading, 0)
 	-- (Moves made in Blender: client/PeopleMotion.)
 	-- (Turning where they stand, they step round.)
 	local round = not moving and not p.sit and math.abs(p.left or 0) > 0.12
-	local effort = if p.state == "walk" and p.v then PeopleMotion.effort(p.v, p.speed * FIT * S) else nil
+	local effort = if (p.state == "walk" or p.state == "queue") and p.v then PeopleMotion.effort(p.v, p.speed * FIT * S) else nil
 	local how: Pose = PeopleMotion.pose(fig, if p.sit then "sit" elseif round then "round" elseif not moving then "stand" elseif jog then "jog" else "walk", wag, p.stride, if p.sit then seat else nil, effort)
 	if p.type == "dog" and not p.sit then
 		-- A dog walker's right arm holds the leash out.
@@ -2305,6 +2321,11 @@ TownLife._thoughtOf = thoughtOf
 TownLife._whereOf = whereOf
 TownLife._tapped = tapped
 TownLife._queues = queues
+-- (A club to queue at, for tools/emulate/queue.luau, and the bouncer's next look at the line.)
+function TownLife._club(c: any, dt: number)
+	clubsNow = { c }
+	bouncers(dt)
+end
 
 -- The townspeople's figures, for other crowds drawn the same way (client/ClubLife): a new
 -- person's look (from an id), a figure for it (`scale` for a bigger one), posing it and hiding it.
@@ -2315,6 +2336,7 @@ TownLife.hideFigure = hide
 TownLife.LEG = LEG
 -- How high a seated figure's hips are, in model units (client/InsidePeople sits shoppers and diners down).
 TownLife.SIT_HIP = SIT_HIP
+TownLife.BENCH_HIP = BENCH_HIP
 TownLife.THIGH = THIGH
 TownLife.SHIN = SHIN
 -- Studs per model unit of a grown-up's figure (LotPeople steps their legs to match the ground).

@@ -28,6 +28,7 @@ local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
 local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
+local LowBench = require(Shared:WaitForChild("LowBench")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -242,6 +243,9 @@ local function model(m: any, standTop: number): Model?
 	if Builder.boxed(mm) then
 		mm:Destroy()
 		return nil
+	end
+	if m.name == LowBench.NAME then
+		LowBench.set(mm, LowBench.LOW)
 	end
 	if m.paint then
 		pcall(function()
