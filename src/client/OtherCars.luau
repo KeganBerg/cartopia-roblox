@@ -348,7 +348,7 @@ local function step(dt: number)
 		else
 			DriftFx.other(key, root, 0)
 		end
-		DustFx.other(key, root.CFrame, speed, d)
+		DustFx.other(key, root.CFrame, speed, d, car.rig)
 		SpeedWake.other(key, root.CFrame, car.vel, d, dt, root.Parent)
 		SnowTracks.car(key, car.rig, root.CFrame, d)
 	end

@@ -565,8 +565,12 @@ do
 			local a, b = s.x - Past.X, s.z - Past.Z
 			if KIND[s.kind] and math.abs(b) < 75 and a > -262 and a < (if s.kind == "main" then 130 else 175) then
 				local q: Section = { x = a, y = s.y - Past.Y, z = b, yaw = s.yaw, tilt = 0, pieces = {} }
+				local c, n = math.cos(s.yaw), math.sin(s.yaw)
 				for _, p in s.make() do
-					if worth(p) then
+					-- (All but the garden bench whose back stood right before the first shot's camera.)
+					local x, z = a + p.u * c + p.v * n, b - p.u * n + p.v * c
+					local bench = s.kind == "square" and p.y < 8 and math.max(p.w, p.d) < 7 and math.abs(x + 7.4) < 3.6 and math.abs(z - 24) < 2
+					if worth(p) and not bench then
 						table.insert(q.pieces, p)
 					end
 				end

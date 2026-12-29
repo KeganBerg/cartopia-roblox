@@ -15,10 +15,10 @@ local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local AuraTextures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
 local Pictures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 
+local Wheels = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Wheels")) :: any
+
 local DustFx = {}
 
-local BACK = 8.5 -- back wheels, studs behind the car's middle
-local SIDE = 4
 local FROM, FULL = 30, 130 -- studs a second: where dust starts and where it's thickest
 local LOOK = 0.12 -- seconds between looks at what's under the wheels
 local NEAR = 260 -- another player's dust past this isn't drawn
@@ -156,7 +156,7 @@ local function plumeFor(key: string): Plume
 end
 
 -- One car this frame. cf: its avatar root (it faces the car's nose, -Z).
-local function plume(key: string, cf: CFrame, speed: number)
+local function plume(key: string, cf: CFrame, speed: number, rig: any)
 	local me = Players.LocalPlayer
 	local ground = if me and me:GetAttribute("InDesert") == true then LOOSE else WILD
 	local k = DustFx.strength(speed)
@@ -165,10 +165,11 @@ local function plume(key: string, cf: CFrame, speed: number)
 		return
 	end
 	local p = plumeFor(key)
+	local backs: { { x: number, z: number } } = Wheels.backs(rig)
 	local now = os.clock()
 	if now - p.at > LOOK then
 		p.at = now
-		local hit = workspace:Raycast((cf * CFrame.new(0, 2, BACK)).Position, Vector3.new(0, -9, 0), rayParams)
+		local hit = workspace:Raycast((cf * CFrame.new(0, 2, backs[1].z)).Position, Vector3.new(0, -9, 0), rayParams)
 		p.on = if hit then ground[hit.Material] else nil
 		local on = p.on
 		if on and on ~= p.shown then
@@ -181,11 +182,12 @@ local function plume(key: string, cf: CFrame, speed: number)
 			end
 		end
 	end
-	for i, side in { -SIDE, SIDE } do
+	for i, side in { -1, 1 } do
 		local e = p.emit[i]
-		if p.on then
-			local from = (cf * CFrame.new(side, -1.6, BACK)).Position
-			local dir = cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.8, 0.35, 0.5))
+		local wheel = backs[i]
+		if p.on and wheel then
+			local from = (cf * CFrame.new(wheel.x, -1.6, wheel.z)).Position
+			local dir = cf:VectorToWorldSpace(Vector3.new(side * 0.8, 0.35, 0.5))
 			p.parts[i].CFrame = CFrame.lookAt(from, from + dir)
 			e.Rate = ((if p.low then 10 else 16) + (if p.low then 16 else 34) * k) * p.on.k
 		else
@@ -195,8 +197,8 @@ local function plume(key: string, cf: CFrame, speed: number)
 end
 
 -- Another player's car this frame, `dist` studs from the camera.
-function DustFx.other(key: string, cf: CFrame, speed: number, dist: number)
-	plume(key, cf, if dist < NEAR then speed else 0)
+function DustFx.other(key: string, cf: CFrame, speed: number, dist: number, rig: any)
+	plume(key, cf, if dist < NEAR then speed else 0, rig)
 end
 
 function DustFx.start()
@@ -204,7 +206,7 @@ function DustFx.start()
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and CarDrive.isActive() then
-			plume("me", root.CFrame, CarDrive.speed())
+			plume("me", root.CFrame, CarDrive.speed(), CarDrive.wheels())
 		else
 			drop("me", 3)
 		end

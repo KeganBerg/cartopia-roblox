@@ -83,7 +83,7 @@ local player = Players.LocalPlayer
 local CAM_DIST = 30 -- studs behind the car
 local CAM_HIGH = 10 -- and above its middle
 local CAM_SWING = 4 -- how fast the camera swings round behind the car
-local pulled: number? = nil -- how far back the camera is in the cliff lab (see renderStep)
+local pulled: number? = nil -- how far back the camera is while something behind the car holds it in (see renderStep)
 local LOOK_AHEAD = 10
 local FOV = 70
 local MAX_BODY_PARTS = 600
@@ -1032,8 +1032,15 @@ local function renderStep(dt: number)
 			want = from + (want - from).Unit * far
 		end
 		pulled = far
-	else
-		pulled = nil
+	elseif hit or pulled then
+		-- Out on the road the same, only quicker: a sign passed close by nudges the view, once.
+		local whole = (want - from).Magnitude
+		local far = whole
+		if pulled and pulled < whole then
+			far = pulled + (whole - pulled) * (1 - math.exp(-4 * dt))
+			want = from + (want - from).Unit * far
+		end
+		pulled = if hit or whole - far > 0.2 then far else nil
 	end
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
@@ -1092,6 +1099,7 @@ function CarDrive.place(cf: CFrame)
 	yaw = headingOf(cf)
 	camYaw = yaw
 	feelCam = SpeedFeel.new()
+	pulled = nil
 	state.speed = 0
 	hitX, hitZ, stepX, stepZ = 0, 0, 0, 0
 end
