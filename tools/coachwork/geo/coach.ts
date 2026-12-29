@@ -380,7 +380,7 @@ export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: nu
         const q = (a[i + 2] - zz) / (r * 1.55), f = Math.exp(-q * q)
         if (f < 0.01) continue
         const w = f * ease((Math.abs(a[i]) - (track[n] - tyre * 2.1)) / (tyre * 1.4)) * ease((a[i + 1] - r) / (top - r - 0.01)) * (foot ?? stays(a[i + 1]))
-        if (w <= 0.001) continue
+        if (!(w > 0.001)) continue // (no number at all on a car without glass over it)
         const lid = part === 'paint' ? glass(a[i], a[i + 2]) - 0.008 : Infinity
         a[i + 1] = Math.max(a[i + 1], Math.min(a[i + 1] + need * w, a[i + 1] < lid + 0.008 ? lid : Infinity))
         moved = true

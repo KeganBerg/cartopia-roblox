@@ -17,6 +17,7 @@ export function coachCar(k: Parameters<typeof coach>[0], id: string, own: { wz: 
   const c = coach(k, id, own, { ...(TOPS[id] && { r: own.r, keep: true }), ...FITS[id] })
   if (!TOPS[id]) finish(k, id, c)
   strays(k)
+  for (const [part, list] of k.parts) for (const g of list) if (Array.prototype.some.call(tri(g), (x: number) => !Number.isFinite(x))) throw new Error(`coachwork: ${id}'s ${part} has a corner nowhere`)
   return c
 }
 
