@@ -157,8 +157,9 @@ end
 -- how far it has gone in metres; `spin` is how much further its wheels have turned than it has gone.
 export type Away = { x: number, z: number, heading: number, gone: number, spin: number, steer: number, squat: number, sink: number, lamps: boolean }
 CrateMotion.AWAY_TURN = 0.6
--- When the next crate may start to drop: the car's tail is off the lift before it lands.
-CrateMotion.AWAY_CLEAR = 1.3
+-- When the next crate starts to drop: as the car pulls out, so it lands just behind its tail and the
+-- lift never stands empty.
+CrateMotion.AWAY_CLEAR = 0.87
 -- How far it goes before it's out of any screen's picture.
 CrateMotion.AWAY_OUT = 11
 local OUT_FROM, OUT_BEND, OUT_PULL = -0.95, -0.075, 7.5

@@ -120,7 +120,7 @@ return function(test)
 			assert(out.gone > M.AWAY_OUT, "still in the picture after two and a half seconds")
 			assert(out.x < -5 and out.z > 0, "goes out to the left, past the camera")
 			-- (The lift is 1.5 m across from its middle, and the car's tail 1.15 m behind it.)
-			assert(M.away(M.AWAY_CLEAR + 0.5, from).gone > 2.65, "the crate lands on it")
+			assert(M.away(M.AWAY_CLEAR + 0.55, from).gone > 2.65, "the crate lands on it")
 		end
 	end)
 

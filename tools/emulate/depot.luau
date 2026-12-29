@@ -218,7 +218,9 @@ for _, case in list("CASES", "street,garage,gold,diamond") do
 					tapped, t = true, 0
 					Crates.debugOpen(if c.ten then 10 else 1)
 				end
-				local late = string.match(when, "^results%+?(.*)$")
+				-- (away+0.2: after Done on the ×10 results.)
+				local off = string.match(when, "^away%+(.*)$")
+				local late = if off then "4.5" else string.match(when, "^results%+?(.*)$")
 				local cards = string.match(when, "^cards%+?(.*)$")
 				if (late or cards) and not t0 then
 					-- (×10: on to the results, all ten prizes at once.)
@@ -232,12 +234,22 @@ for _, case in list("CASES", "street,garage,gold,diamond") do
 						Crates.debugResults()
 					end
 					t0 = t
+					if off then
+						run(t + 4.5, 1 / 60)
+						Crates.debugDone()
+						t0 = t
+					end
 				end
+				if off then late = off end
 				-- (done+0.8: that long after Done is pressed, five seconds into the opening.)
-				local done = string.match(when, "^done%+(.*)$")
+				-- (again+0.8: the same after Again.)
+				local again = string.match(when, "^again%+(.*)$")
+				-- (next+0.2: into the second crate of a ×10 run, two seconds into the first.)
+				local nxt = string.match(when, "^next%+(.*)$")
+				local done = again or nxt or string.match(when, "^done%+(.*)$")
 				if done and not t0 then
-					run(5, 1 / 60)
-					Crates.debugDone()
+					run(if nxt then 2 else 5, 1 / 60)
+					if nxt then Crates.tenNext() elseif again then Crates.debugAgain() else Crates.debugDone() end
 					t0 = t
 				end
 				run(if done then t0 + tonumber(done) elseif late or cards then t0 + (tonumber(late or cards) or 4.5) else tonumber(when), 1 / 60)
