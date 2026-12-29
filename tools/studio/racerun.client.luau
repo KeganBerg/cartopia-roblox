@@ -1,6 +1,6 @@
 --!nocheck
 -- Real races by themselves, on the player's screen (built by racerunbuild.py from what's published):
--- the Race menu's films, the Daily Run's card, two drag races to their result cards and a kart race.
+-- the Race menu's films, the Daily Run's card, two drag races and a kart race to their results.
 -- Each prints a RACERUN line and joins the list on the red TEST BUILD board, so a picture of the
 -- window tells the whole result if the link to Studio drops. "RACERUN done" comes last.
 local RunService = game:GetService("RunService")
@@ -99,12 +99,17 @@ local function daily()
 	say(errors == at and n > 20, `Daily Run page: {errors - at} errors, biggest scene {n} pieces`)
 end
 
-local function drag(n)
+local function drag(mode, which)
 	local Remote, DragStrip, Builder = require(Client.Remote), require(Client.DragStrip), require(RS.Shared.Models.Builder)
 	local store = require(RS.Shared.Game.store)
-	local ok, res = Remote.race("start", { mode = "quick", which = n })
+	-- (Quick, campaign and rival races are laps now: the Daily Run and paint rivals still use a strip.)
+	local ok, res = Remote.race("start", { mode = mode, which = which })
 	if not ok then
-		say(false, `drag race {n} didn't start: {res}`)
+		say(false, `{mode} drag race didn't start: {res}`)
+		return
+	end
+	if res.lap then
+		say(false, `{mode} is a lap race, not a drag race`)
 		return
 	end
 	local id = res.venue and res.venue.id or "main"
@@ -114,7 +119,7 @@ local function drag(n)
 		closed = true
 	end)
 	if not good then
-		say(false, `drag race {n} at {id}: {err}`)
+		say(false, `{mode} drag race at {id}: {err}`)
 		return
 	end
 	local built = os.clock() - t0
@@ -141,13 +146,14 @@ local function drag(n)
 		local s = raceScreen()
 		return s and s:FindFirstChild("Result", true)
 	end)
-	say(result ~= nil and same, string.format("drag race at %s: ready in %.1f s, new scenery %s, %s", id, built, if same then "shown" else "NOT shown", if result then "result card up" else "no result card"))
+	say(result ~= nil and same, string.format("%s drag race at %s: ready in %.1f s, new scenery %s, %s", mode, id, built, if same then "shown" else "NOT shown", if result then "result card up" else "no result card"))
 	task.wait(4)
 	pcall(hands.close)
 	task.wait(1)
+	return id
 end
 
-local function kart(track, long)
+local function kart(track)
 	local KartRun = require(Client.KartRun)
 	KartRun.autopilot = true
 	local at = errors
@@ -158,8 +164,12 @@ local function kart(track, long)
 	task.wait(8)
 	local art = world and world:FindFirstChild("Scenery")
 	say(ok and art ~= nil, `kart circuit {track + 1}: new scenery {if art then "shown" else "NOT shown"}, {fps(3)} fps`)
-	task.wait(long)
-	say(errors == at, `kart circuit {track + 1}: {errors - at} errors racing it for {long + 11} s`)
+	local card, took = till(130, function()
+		local s = raceScreen()
+		return s and s:FindFirstChild("Result", true)
+	end)
+	say(card ~= nil and errors == at, string.format("kart circuit %d: %s after %.0f s, %d errors", track + 1, if card then "win screen up" else "no win screen", took, errors - at))
+	task.wait(6)
 end
 
 function Hud_ctx()
@@ -191,14 +201,19 @@ local _, waited = till(120, function()
 	return left == 0
 end)
 say(left == 0, string.format("track shapes: %d missing after %.0f s", left, waited))
+local first
+local first
+-- (The kart race comes last: its win screen is left with a tap.)
 for _, step in { films, daily, function()
-	pcall(require(Client.Hud).close)
-	drag(1)
+	first = drag("daily", nil)
 end, function()
-	drag(2)
+	-- A paint rival somewhere else than today's Daily Run.
+	drag("row", if first == "main" then "penny" else "sunny")
 end, function()
-	kart(2, 25)
+	kart(2)
 end } do
+	-- (Daily Rewards opens by itself on a new save.)
+	pcall(require(Client.Hud).close)
 	clear()
 	local ok, err = pcall(step)
 	if not ok then
