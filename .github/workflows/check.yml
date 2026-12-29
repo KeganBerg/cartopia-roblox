@@ -98,7 +98,7 @@ jobs:
         run: lune run tools/emulate/spincamera.luau build/place.rbxl
 
       - name: Check a car's opening door stands where the car's own parts do
-        run: lune run tools/emulate/cardoor.luau build/place.rbxl build/door.json civic,lambo,vette
+        run: lune run tools/emulate/cardoor.luau build/place.rbxl build/door.json civic,lambo,vette,stretch,phantom
 
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
