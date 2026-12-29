@@ -11,11 +11,9 @@
 --
 -- Nothing at all while it's closed (Blackgull.OPEN).
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SignText = require(Shared:WaitForChild("SignText")) :: any
@@ -49,12 +47,9 @@ local NIGHT = 0.5 -- the town clock's phase held out there (shared/Game/clock: 0
 local DAWN = 0.74
 ClientGull.TINT = Color3.new(0.93, 0.98, 1)
 ClientGull.SATURATION = -0.06
-local EASE = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 local lookOn = false
 local kept: { [Enum.Material]: Color3 } = {}
-local grade: ColorCorrectionEffect? = nil
-local tween: Tween? = nil
 local fog: any = nil
 local keptClock: number? = nil
 local dawnFrom: number? = nil -- when the sun started up (the drive home)
@@ -88,25 +83,7 @@ local function setLook(on: boolean)
 			fog = nil
 		end
 	end
-	local g = grade
-	if not g then
-		local made = Instance.new("ColorCorrectionEffect")
-		made.Name = "BlackgullCold"
-		made.TintColor = Color3.new(1, 1, 1)
-		made.Saturation = 0
-		made.Parent = Lighting
-		grade = made
-		g = made
-	end
-	if tween then
-		tween:Cancel()
-	end
-	local t = TweenService:Create(g :: ColorCorrectionEffect, EASE, {
-		TintColor = if on then ClientGull.TINT else Color3.new(1, 1, 1),
-		Saturation = if on then ClientGull.SATURATION else 0,
-	})
-	tween = t
-	t:Play()
+	DayNight.setPlace("blackgull", if on then { tint = ClientGull.TINT, saturation = ClientGull.SATURATION } else nil)
 	DayNight.tropic = on
 	player:SetAttribute("OnBlackgull", if on then true else nil)
 end
