@@ -18,7 +18,7 @@ export type Level = {
 	fast: number, -- studs a second, the quickest
 }
 DriftSparks.LEVELS = {
-	{ hex = { "#fff3c4", "#ffc247", "#ff7a1a" }, rate = 110, big = 1, fast = 26 },
+	{ hex = { "#ffe08a", "#ffb52e", "#ff6a12" }, rate = 110, big = 1, fast = 26 },
 	{ hex = { "#ffe9b0", "#ff8a22", "#ff3d12" }, rate = 150, big = 1.2, fast = 32 },
 	{ hex = { "#9adcff", "#2f9bff", "#5a35ff" }, rate = 190, big = 1.4, fast = 38 },
 } :: { Level }

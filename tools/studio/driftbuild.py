@@ -29,6 +29,12 @@ head = "function ____exports.dayPhase(now)\n"
 swap("src/shared/Game/clock.luau", head, head + '    do return if workspace:GetAttribute("DrNight") then 0.5 else 0 end\n')
 # The tour holds the drift button.
 swap("src/client/CarDrive.luau", "move.X, driftHeld() and not", "move.X, (driftHeld() or (_G :: any).DriftTour == true) and not")
+# A new player's cards (the welcome, the tutorial, the Daily Spin) come up over the drive.
+swap("src/client/Popups/FirstWelcome.luau", "function FirstWelcome.due(s: any): boolean\n", "function FirstWelcome.due(s: any): boolean\n\tif true then\n\t\treturn false\n\tend\n")
+old = "\t\tself.store.useGame.getState().tick(self.now())\n\tend)\n\tself.opening = false\n"
+swap("src/server/Towns.luau", old, "\t\tself.store.useGame.setState({ tutorial = Tutorial.DONE, level = 12 })\n" + old)
+old = "function DailySpin.tryOpen(ctx: any)\n"
+swap("src/client/Popups/DailySpin.luau", old, old + "\tif true then\n\t\treturn\n\tend\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD drift (Claude)"

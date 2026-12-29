@@ -50,15 +50,55 @@ local function place(model)
 	hold(false)
 	want = Vector3.zero
 	local top = pad.Position + Vector3.new(0, pad.Size.Y / 2 + 4, 0)
-	return put:InvokeServer(CFrame.new(top) * CFrame.new(-60, 0, 120), true, model)
+	local ok = put:InvokeServer(CFrame.new(top) * CFrame.new(-60, 0, 120), true, model)
+	TownCamera.setWalking(true)
+	local t0 = os.clock()
+	while not CarDrive.isActive() and os.clock() - t0 < 8 do
+		task.wait(0.1)
+	end
+	if not CarDrive.isActive() then
+		print(string.format("DRIFT not driving: Driving %s, walking %s, paused %s, car %s", tostring(player:GetAttribute("Driving")), tostring(TownCamera.isWalking()), tostring(TownCamera.isPaused()), tostring(player.Character:FindFirstChild("Car") ~= nil)))
+	end
+	return ok
 end
+-- Nothing over the picture: a new player's cards and the whole HUD stay off, and none holds the camera.
+task.spawn(function()
+	while true do
+		for _, g in player.PlayerGui:GetChildren() do
+			if g:IsA("ScreenGui") and g ~= gui and g.Enabled and g.Name ~= "Loading" then
+				g.Enabled = false
+			end
+		end
+		if TownCamera.isPaused() then
+			TownCamera.setPaused(false)
+		end
+		task.wait(0.5)
+	end
+end)
 -- Gets up to speed and drifts: right, or left with `side` -1.
 local function slide(side)
 	want = Vector3.new(0, 0, -1)
-	CarDrive.setSpeed(62)
-	task.wait(0.3)
+	-- (The body has to be going as fast as the car says, or CarDrive takes it for a wall.)
+	local body = player.Character.HumanoidRootPart
+	local t0 = os.clock()
+	repeat
+		body.AssemblyLinearVelocity = body.CFrame.LookVector * 58
+		CarDrive.setSpeed(58)
+		task.wait()
+	until os.clock() - t0 > 0.4
+	print(string.format("DRIFT away at %.0f studs a second", CarDrive.speed()))
 	want = Vector3.new(0.62 * side, 0, -1)
 	hold(true)
+	-- (Getting in through the door takes a moment: the clock starts once the car really slides.)
+	local t1 = os.clock()
+	while not (CarDrive.drifting() and math.abs(CarDrive.slip()) > math.rad(10)) and os.clock() - t1 < 10 do
+		if CarDrive.speed() < 30 then
+			body.AssemblyLinearVelocity = body.CFrame.LookVector * 58
+			CarDrive.setSpeed(58)
+		end
+		task.wait()
+	end
+	print(string.format("DRIFT sliding after %.1f s, slip %.0f deg", os.clock() - t1, math.deg(CarDrive.slip())))
 end
 local function root()
 	return player.Character.HumanoidRootPart
@@ -87,7 +127,7 @@ local VIEWS = {
 }
 local function show(name, model, viewName, side, secs)
 	place(model)
-	task.wait(2.5)
+	task.wait(1.5)
 	view = VIEWS[viewName] or nil
 	slide(side)
 	local t0 = os.clock()
@@ -96,7 +136,8 @@ local function show(name, model, viewName, side, secs)
 		task.wait(0.1)
 	end
 	local n = 0
-	for _, e in workspace.DriftMarks:GetDescendants() do
+	local marks = workspace:FindFirstChild("DriftMarks")
+	for _, e in if marks then marks:GetDescendants() else {} do
 		if e:IsA("ParticleEmitter") and e.Rate > 0 then
 			n += 1
 		end
@@ -177,7 +218,14 @@ task.spawn(function()
 	repeat
 		task.wait(1)
 	until player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	task.wait(40)
+	while player:GetAttribute("TownReady") ~= true or player.PlayerGui:FindFirstChild("Loading") do
+		if os.clock() - began > 150 then
+			print("DRIFT the loading screen is still up")
+			break
+		end
+		task.wait(1)
+	end
+	task.wait(8)
 	local controls = TownCamera.controls()
 	usual = controls.GetMoveVector
 	controls.GetMoveVector = function()

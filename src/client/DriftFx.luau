@@ -11,11 +11,10 @@
 -- fewer, bigger ones; Reduce motion half of them and no burst; the glow at the tyre and the light on the road
 -- (this player's own car only) are left out on phones and with Reduce motion or Reduce flashing.
 --
--- The smoke: Roblox has no real volume smoke, so it's built from three layers of particles, each
--- with its own drawn picture (tools/auratex "smoke" and "smokehaze", lit from above with a shaded
--- underside, so a heap of them reads as one rounded bank):
+-- The smoke: Roblox has no real volume smoke, so it's built from three layers of particles, drawn with
+-- a soft wispy puff (tools/auratex "stormpuff") that melts into the next:
 --   billows  per back wheel: puffs that roll out sideways and back, swell and slowly rise,
---            ageing from round and thick to open wisps (a 16-frame flipbook played once);
+--            thinning out as they go;
 --   haze     per car: soft clouds that hang in the air for a few seconds after the car has gone,
 --            drifting with the wind, so a drift leaves a cloud behind it;
 --   spray    per back wheel: quick little wisps fizzing off the tyre itself.
@@ -162,15 +161,16 @@ end
 -- The dense rolling puffs off one back wheel.
 local function billowOn(parent: Part, low: boolean): ParticleEmitter
 	local e = emitter(parent)
-	picture(e, "smoke")
+	-- (stormpuff is wispy and soft all round. The "smoke" flipbook's firm edges read as cotton balls in
+	-- Studio, 2026-12-29.)
+	picture(e, "stormpuff")
 	e.Lifetime = if low then NumberRange.new(1.3, 1.8) else NumberRange.new(1.8, 2.6)
 	e.SpreadAngle = Vector2.new(28, 28)
 	e.Drag = 1.6
 	-- A bank that swells up as it hangs.
 	e.Acceleration = Vector3.new(0, 3, 0)
-	-- Slow turning only: the pictures are lit from above, so a puff mustn't roll onto its side.
-	e.Rotation = NumberRange.new(-15, 15)
-	e.RotSpeed = NumberRange.new(-12, 12)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-20, 20)
 	e.WindAffectsDrag = true
 	return e
 end
@@ -178,7 +178,7 @@ end
 -- The soft clouds left hanging behind the car.
 local function hazeOn(parent: Part, low: boolean): ParticleEmitter
 	local e = emitter(parent)
-	picture(e, "smokehaze")
+	picture(e, "stormpuff")
 	e.Size = if low
 		then seq({ { 0, 4.8, 0.9 }, { 0.4, 10, 1.8 }, { 1, 14.4, 2.4 } })
 		else seq({ { 0, 5.4, 1.2 }, { 0.4, 12, 2.1 }, { 1, 16.8, 2.7 } })
@@ -187,7 +187,7 @@ local function hazeOn(parent: Part, low: boolean): ParticleEmitter
 	e.SpreadAngle = Vector2.new(70, 70)
 	e.Drag = 1
 	e.Acceleration = Vector3.new(0, 1, 0)
-	e.Rotation = NumberRange.new(-20, 20)
+	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-6, 6)
 	e.WindAffectsDrag = true
 	return e
@@ -231,7 +231,7 @@ local function sparksOn(parent: Part): ParticleEmitter
 	e.Drag = 1.2
 	e.Acceleration = Vector3.new(0, -40, 0)
 	e.Transparency = seq({ { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } })
-	e.LightEmission = 1
+	e.LightEmission = 0.85 -- (all of it washes the gold out to white by day)
 	e.LightInfluence = 0
 	e.ZOffset = 0.3
 	return e
@@ -282,10 +282,10 @@ local BILLOW_FULL = seq({ { 0, 1 }, { 0.05, 0.51 }, { 0.45, 0.65 }, { 0.82, 0.87
 -- (Matched to Studio pictures on 2026-12-26: Roblox draws a particle about twice as wide as its Size
 -- says, so a Size of 12 is a cloud some 24 studs across. Anything thicker than the clear numbers
 -- hid the car ahead from the player chasing it.)
-local BILLOW_CLEAR = seq({ { 0, 1 }, { 0.06, 0.78 }, { 0.4, 0.88 }, { 0.8, 0.96 }, { 1, 1 } })
+local BILLOW_CLEAR = seq({ { 0, 1 }, { 0.06, 0.7 }, { 0.4, 0.83 }, { 0.8, 0.945 }, { 1, 1 } })
 local SIZE_FULL = seq({ { 0, 2.4, 0.5 }, { 0.25, 7.2, 1.3 }, { 1, 12.6, 2.4 } })
 local SIZE_LOW = seq({ { 0, 2.1, 0.4 }, { 0.25, 5.4, 1.1 }, { 1, 9.6, 1.8 } })
-local SIZE_CLEAR = seq({ { 0, 1.4, 0.3 }, { 0.2, 3.4, 0.7 }, { 1, 7.2, 1.4 } })
+local SIZE_CLEAR = seq({ { 0, 1.7, 0.3 }, { 0.2, 4, 0.8 }, { 1, 8.2, 1.6 } })
 local HAZE_FULL = seq({ { 0, 1 }, { 0.15, 0.734 }, { 0.6, 0.846 }, { 1, 1 } })
 local HAZE_CLEAR = seq({ { 0, 1 }, { 1, 1 } }) -- none: broad clouds are what hides a car
 
@@ -395,8 +395,9 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, wi
 	local up = if normal.Magnitude > 0.5 then normal.Unit else Vector3.yAxis
 	local along = (b - a).Unit
 	-- Lifted a little off the road so it never flickers into it.
-	mark.part.Size = Vector3.new(width, 0.05, len + JOIN)
-	mark.part.CFrame = CFrame.lookAt(mid + up * 0.12, mid + up * 0.12 + along, up)
+	local lift = up * (0.12 + (nextMark % 2) * 0.006) -- (and one piece's end off the next one's)
+	mark.part.Size = Vector3.new(width, 0.01, len + JOIN) -- (Thin: its side showed as a dark line.)
+	mark.part.CFrame = CFrame.lookAt(mid + lift, mid + lift + along, up)
 	-- Solid while it's fresh, and lighter grey for a gentler slide: Roblox draws see-through parts
 	-- on top of the smoke, and see-through pieces show a dark bar wherever two overlap.
 	mark.part.Color = if ice then ICE_LIGHT:Lerp(ICE_DARK, strength) else MARK_LIGHT:Lerp(MARK_DARK, strength)
