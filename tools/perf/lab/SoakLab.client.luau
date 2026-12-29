@@ -127,12 +127,40 @@ do
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 
+-- How much of Velora's ground is in, and what stands under nine points of the screen.
+local function metro(when: string)
+	local n = { Street = 0, Deck = 0, all = 0 }
+	local folder = workspace:FindFirstChild("Metro")
+	for _, d in if folder then folder:GetChildren() else {} do
+		n.all += 1
+		if d.Name == "Street" or d.Name == "Deck" then
+			(n :: any)[d.Name] += 1
+		end
+	end
+	local cam = workspace.CurrentCamera
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Exclude
+	p.FilterDescendantsInstances = if player.Character then { player.Character } else {}
+	local seen = {}
+	for _, fy in { 0.6, 0.75, 0.9 } do
+		for _, fx in { 0.2, 0.5, 0.8 } do
+			local ray = cam:ViewportPointToRay(cam.ViewportSize.X * fx, cam.ViewportSize.Y * fy)
+			local hit = workspace:Raycast(ray.Origin, ray.Direction * 1500, p)
+			table.insert(seen, if hit then `{hit.Instance.Name}/{hit.Material.Name}` else "nothing")
+		end
+	end
+	local c = cam.CFrame.Position
+	say({ name = when, metro = n, seen = seen, cam = { math.floor(c.X), math.floor(c.Y), math.floor(c.Z) } })
+end
+
 local function run()
 	repeat
 		task.wait(1)
 	until player:GetAttribute("CoverLifted") == true
 	local view = workspace.CurrentCamera.ViewportSize
 	say({ name = "started", screen = { view.X, view.Y } })
+	metro("just in")
+	task.delay(10, metro, "ten seconds in")
 	store = require(Shared:WaitForChild("Game"):WaitForChild("store")) :: any
 	local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
 	local TownCamera = require(Client:WaitForChild("TownCamera")) :: any
@@ -174,6 +202,20 @@ local function run()
 	TownCamera.setWalking(false)
 	task.wait(10)
 	watch("town again", 60)
+	-- A real warp, as the map's own button does it: what's in front of the camera, twice a second.
+	TownCamera.setWalking(true, true)
+	task.wait(4)
+	metro("before the warp")
+	local asked = os.clock()
+	local okWarp, res = Remote.social("place", "meridian")
+	say({ name = "warp", ok = okWarp, res = tostring(res), took = math.floor((os.clock() - asked) * 10) / 10 })
+	for i = 1, 40 do
+		if i <= 20 or i % 4 == 0 then
+			metro("after the warp")
+		end
+		task.wait(0.5)
+	end
+	watch("Velora, warped in", 45)
 	stand(Vector3.new(-7397, 28, -7920), Vector3.new(-7471, 28, -8014))
 	watch("Velora street", 60)
 	local on = false

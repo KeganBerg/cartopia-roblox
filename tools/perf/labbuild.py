@@ -33,6 +33,13 @@ if left or swapped < 20:
     sys.exit("labbuild: some file still reaches the real stores, don't play this build: " + ", ".join(left))
 
 if sys.argv[2:]:
+    # (Velora counts as found, for the real warp there.)
+    f = root / "src/server/Prefs.luau"
+    s = f.read_text()
+    n = re.sub(r"return p ~= nil and table\.find\(p\.found, id\) ~= nil", "return p ~= nil", s)
+    if n == s:
+        sys.exit("labbuild: Prefs.hasFound has changed")
+    f.write_text(n)
     # (The flashing lights warning waits for a tap, and holds a new player's tutorial back with it.)
     f = root / "src/client/Popups/FlashWarning.luau"
     s = f.read_text()
