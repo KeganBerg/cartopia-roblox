@@ -160,10 +160,17 @@ local SUMMER = 200 * 86400000 -- a day in July: no snow on a film
 -- How long the camera waits on the set before the film rolls: Roblox lights lamps up to a second
 -- late round a camera that has just got there. The card shows its still picture until then.
 local SETTLE = 1.25
-CardFilm.SETTLE = SETTLE
+-- The first time Roblox draws a thing it stops for a moment, and a film's first showing stuttered at
+-- its start and after its cuts. So behind the still picture the camera first looks in on every shot,
+-- WARM frames each, and the film rolls once CALM frames in a row have come on time (or after LATEST
+-- seconds, whatever the frames do).
+local WARM, CALM, LATEST = 3, 8, 2.5
 -- Round a camera that's jumped to another place they take up to three seconds, and come on all at
 -- once. So they're down till then, and swell up slowly (what lights the car is the sun or moon).
 local DARK, SWELL = 3, 1.6
+-- (Down, not out: a lamp's first light is one more thing Roblox stops for, so they're lit too faintly
+-- to see from the start, behind the still picture.)
+local FAINT = 0.02
 -- (Roblox's lamps burn far whiter than the previews', most of all on a pale car.)
 local LAMP = 0.45
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -175,6 +182,7 @@ export type Player = {
 	start: () -> (), -- takes the camera and rolls the film
 	close: () -> (), -- gives it all back
 	playing: () -> boolean,
+	rolling: () -> boolean, -- it's drawn everything once and runs: the still picture can go
 }
 
 function CardFilm.has(id: string?): boolean
@@ -201,7 +209,7 @@ end
 
 -- What comes off the car: smoke from sliding tyres, sparks off the rails, a trail in the air, its
 -- headlamps in the dark.
-type Effects = { step: (f: any, body: CFrame, eye: Vector3) -> (), cut: (far: boolean) -> () }
+type Effects = { step: (f: any, body: CFrame, eye: Vector3) -> (), cut: (far: boolean) -> (), clear: () -> () }
 local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turned: CFrame): Effects
 	local wheels: { Part } = {}
 	local emitters: { ParticleEmitter } = {}
@@ -364,6 +372,12 @@ local function effects(folder: Instance, film: any, rig: Rig, low: boolean, turn
 				end
 			end
 		end,
+		clear = function()
+			for _, e in emitters do
+				e.Enabled = false
+				e:Clear()
+			end
+		end,
 	}
 end
 
@@ -373,7 +387,7 @@ end
 function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: Instance?, ready: () -> (), failed: () -> ()): Player
 	local def = CardFilms.get(id) :: any
 	local low = Detail.low()
-	local open, playing = true, false
+	local open, playing, rolling = true, false, false
 	local folder = Instance.new("Folder")
 	folder.Name = "PrizeFilm"
 	-- (Turned so its sun is on the arc the game's sun can stand on: east to west.)
@@ -407,7 +421,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 	-- The set's lamps, `since` seconds after the camera got here.
 	local function swell(since: number)
 		local u = math.clamp((since - DARK) / SWELL, 0, 1)
-		local k = math.floor(u * u * (3 - 2 * u) * 40 + 0.5) / 40
+		local k = math.max(FAINT, math.floor(u * u * (3 - 2 * u) * 40 + 0.5) / 40)
 		if k ~= shown then
 			shown = k
 			for _, l in lamps do
@@ -490,7 +504,7 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			for _, d in folder:GetDescendants() do
 				if d:IsA("Light") then
 					table.insert(lamps, { light = d, full = d.Brightness * def.look.lamps * LAMP })
-					d.Brightness = 0
+					d.Brightness *= def.look.lamps * LAMP * FAINT
 				end
 				rest()
 			end
@@ -586,6 +600,8 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 			})
 		end
 		local t, shot, since = -SETTLE, 0, 0
+		local looks = CardDrive.looks(film)
+		local warm, calm, held = 0, 0, 0
 		local spot = vector.zero
 		local cfs = table.create(#rig.parts)
 		RunService:BindToRenderStep(step, Enum.RenderPriority.Camera.Value + 2, function(dt: number)
@@ -598,19 +614,38 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 					end
 				end
 			end
-			-- (A stall holds the film rather than skipping it on.)
-			t += math.min(dt, 0.1)
-			since += dt
-			if t >= film.time then
-				t %= film.time
+			-- (Every shot once, behind the still picture.)
+			local peek = looks[warm // WARM + 1]
+			if peek then
+				warm += 1
+			else
+				if warm > 0 then
+					warm, shot, spot = 0, 0, vector.zero
+					looks = {}
+					fx.clear()
+				end
+				-- (A stall holds the film rather than skipping it on.)
+				t += math.min(dt, 0.1)
+				since += dt
+				if not rolling then
+					calm = if dt < 0.045 then calm + 1 else 0
+					held += dt
+					rolling = t >= -0.1 and (calm >= CALM or held > SETTLE + LATEST)
+					if not rolling then
+						t = math.min(t, -0.1)
+					end
+				end
+				if t >= film.time then
+					t %= film.time
+				end
 			end
 			-- (Held on its first frame until the set's lamps have come on.)
-			local i, j, f = CardDrive.at(film, CardFilm.hold or math.max(t, 0))
+			local i, j, f = CardDrive.at(film, CardFilm.hold or if peek then (peek - 1) / CardDrive.FPS else math.max(t, 0))
 			if film.shot[i] ~= shot then
 				shot = film.shot[i]
 				local far = vector.magnitude(film.car[i].p - spot)
 				fx.cut(far > 30)
-				if far > 120 and spot ~= vector.zero then
+				if far > 120 and spot ~= vector.zero and not peek then
 					since = 0
 				end
 			end
@@ -670,6 +705,9 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 		close = close,
 		playing = function()
 			return playing
+		end,
+		rolling = function()
+			return rolling
 		end,
 	}
 end

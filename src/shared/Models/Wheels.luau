@@ -196,6 +196,39 @@ function Wheels.spots(r: Rig): { { x: number, y: number, z: number } }
 	return list
 end
 
+-- Where a rig's back wheels stand, left then right, in the avatar's way round (the nose towards -Z): where
+-- anything thrown up by the tyres starts (smoke, sparks, dust, spray, skid marks):
+--   (root.CFrame * CFrame.new(spot.x, 0, spot.z)).Position, then down to the ground.
+-- The rearmost pair of a lorry with several axles, one spot for a motorbike, and a middling car's if there's
+-- no rig yet.
+export type Spot = { x: number, z: number }
+Wheels.BACKS = { { x = -2.7, z = 3.9 }, { x = 2.7, z = 3.9 } } :: { Spot }
+local BIKE = 0.6 -- studs off the middle line: nearer than this it's a motorbike's one back wheel
+function Wheels.backs(r: Rig?): { Spot }
+	if not r then
+		return Wheels.BACKS
+	end
+	local left: Spot?, right: Spot?
+	for _, c in r.corners do
+		if not c.front then
+			local x, z = -c.centre.X, -c.centre.Z
+			if math.abs(x) < BIKE then
+				return { { x = 0, z = z } }
+			elseif x < 0 then
+				if not left or z > left.z then
+					left = { x = x, z = z }
+				end
+			elseif not right or z > right.z then
+				right = { x = x, z = z }
+			end
+		end
+	end
+	if left and right then
+		return { left, right }
+	end
+	return Wheels.BACKS
+end
+
 local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
 end
