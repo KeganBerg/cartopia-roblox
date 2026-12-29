@@ -45,15 +45,14 @@ function SignPhoto.draw(parent: Instance, photo: Photo): boolean
 	-- (Its shadow on the road: a dark disc under it.)
 	local dark = Instance.new("Part")
 	dark.Shape = Enum.PartType.Cylinder
-	dark.Size = Vector3.new(0.02, 10, 25)
+	dark.Size = Vector3.new(0.02, 7.4, 17.6)
 	dark.CFrame = CFrame.Angles(0, 0, math.pi / 2)
-	dark.Color = Color3.fromHex("#14141a")
+	dark.Color = Color3.fromHex("#24242b")
 	dark.Material = Enum.Material.SmoothPlastic
-	dark.Transparency = 0.45
 	dark.Parent = view
 	car.Parent = view
 	local cam = Instance.new("Camera")
-	cam.FieldOfView = 24
+	cam.FieldOfView = 19
 	-- (From its left, a little ahead of it and a little above: the whole car, chain and all.)
 	local mid = Vector3.new(0, 1.6, -0.6)
 	cam.CFrame = CFrame.lookAt(mid + Vector3.new(1, 0.2, 0.42).Unit * 25, mid)

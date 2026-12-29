@@ -97,10 +97,11 @@ function BookPage.card(root: Instance, ctx: any, pages: { string }, coins: numbe
 	task.delay(BookPage.SHOW_FOR, function()
 		if shown == mine and card == shadow then
 			card = nil
-			-- (Renamed first, so the stack lays out without it while it shrinks away.)
-			shadow.Name = "BookPageCardOut"
+			-- (What's under it moves up once it's gone, never over it while it shrinks away.)
+			shadow.Destroying:Once(function()
+				task.defer(RacewayHud.layout)
+			end)
 			Motion.out(shadow)
-			RacewayHud.layout()
 		end
 	end)
 	return shadow

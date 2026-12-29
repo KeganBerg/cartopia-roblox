@@ -136,12 +136,12 @@ local function sparksOn(parent: Attachment, low: boolean): { ParticleEmitter }
 			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		end
 		e.Rate = 0
-		e.LightEmission = 0.4 -- (more and they wash out to white on a bright road or the ice)
+		e.LightEmission = 0.5 -- (more and they wash out to white on a bright road or the ice)
 		e.LightInfluence = 0
 		e.EmissionDirection = Enum.NormalId.Back -- (its tail: the attachment's -Z is the way it's going)
 		e.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#ffb52e")),
-			ColorSequenceKeypoint.new(0.3, Color3.fromHex("#ff7d12")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#ff9f1c")),
+			ColorSequenceKeypoint.new(0.3, Color3.fromHex("#ff6a0a")),
 			ColorSequenceKeypoint.new(1, Color3.fromHex("#e83c06")),
 		})
 		e.Transparency = seq({ { 0, 0 }, { 0.7, 0.15 }, { 1, 1 } })
@@ -408,7 +408,12 @@ local function drawCar(dt: number)
 		Wheels.roll(l.model, B.CAR, cf, dt)
 	end
 	if up <= 0.2 and far < 260 and p.mode ~= "travel" then
-		Client.tip(c.k, w, c.s, c.dir, c.side)
+		-- (Under its back wheels wherever its slide's swung them.)
+		local nose = Vector3.new(cf.ZVector.X, 0, cf.ZVector.Z).Unit
+		local back = cf.Position - nose * AXLE
+		local x, _, z, dx, dz = B.at(w, c.s - c.dir * AXLE)
+		local over = (back.Z - z) * dx - (back.X - x) * dz - B.weave(c.k, w, c.s - c.dir * AXLE)
+		Client.tip(c.k, w, c.s, c.dir, over)
 	else
 		Client.dropTip()
 	end
@@ -498,25 +503,45 @@ local function wobble(s: number): number
 	return math.sin(s * 0.06) * 0.9 + math.sin(s * 0.13) * 0.35
 end
 
--- Lays the three strips from a to b along its way, each end over by its own side.
+-- Lays the three strips from a to b along its way, each end over by its own side. On Terrain, which is
+-- lumpy, each strip's in three, following it. (parts goes left, right, scratch, left, right, scratch...)
 local function lay(parts: { Part }, k: number, w: any, a: number, b: number, sa: number, sb: number)
-	for n, part in parts do
-		local oa = sa + (if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(a))
-		local ob = sb + (if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(b))
-		local p, q = spot(k, w, a, oa), spot(k, w, b, ob)
-		local m = (p + q) / 2
-		local py, pn, soft = ground(p.X, p.Y, p.Z)
-		local qy = ground(q.X, q.Y, q.Z)
-		local my = ground(m.X, m.Y, m.Z)
-		p, q = Vector3.new(p.X, py, p.Z), Vector3.new(q.X, qy, q.Z)
-		-- (Over a rise in the middle of it; and Terrain's drawn lumpier than a ray finds it, so there they're
-		-- thicker, their tops clear of the lumps and their undersides still in it.)
-		local thick = if soft then 0.4 else 0.05
-		local top = (if n == 3 then 0.115 else 0.085) + (if soft then 0.23 else 0) + math.clamp(my - (py + qy) / 2, 0, 0.5)
-		local mid = (p + q) / 2 + pn * (top - thick / 2)
-		part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, thick, (q - p).Magnitude + 0.04)
-		part.CFrame = CFrame.lookAt(mid, mid + (q - p), pn)
-		part.Parent = getFolder()
+	local m = spot(k, w, (a + b) / 2, (sa + sb) / 2)
+	local _, _, soft = ground(m.X, m.Y, m.Z)
+	local cuts = if soft then math.clamp(math.ceil((b - a) / 3), 1, 3) else 1
+	for n = 1, 3 do
+		local p, pn = nil :: any, nil :: any
+		for c = 0, cuts do
+			local f = c / cuts
+			local s = a + (b - a) * f
+			local o = sa + (sb - sa) * f + (if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(s))
+			local q = spot(k, w, s, o)
+			local qy, qn = ground(q.X, q.Y, q.Z)
+			q = Vector3.new(q.X, qy, q.Z)
+			if c > 0 then
+				local j = (c - 1) * 3 + n
+				local part = parts[j]
+				if not part then
+					part = strip(if n == 3 then BRIGHT else BLACK)
+					parts[j] = part
+				end
+				local up = (pn + qn).Unit
+				local mid = (p + q) / 2 + up * ((if n == 3 then 0.09 else 0.06) + (if soft then 0.09 else 0))
+				part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, 0.05, (q - p).Magnitude + 0.04)
+				part.CFrame = CFrame.lookAt(mid, mid + (q - p), up)
+				part.Parent = getFolder()
+			end
+			p, pn = q, qn
+		end
+	end
+	for j = cuts * 3 + 1, #parts do
+		parts[j].Parent = nil
+	end
+end
+
+local function fade(parts: { Part }, clear: number)
+	for j, part in parts do
+		part.Transparency = if j % 3 == 0 then math.min(1, clear + 0.08) else clear
 	end
 end
 
@@ -562,9 +587,7 @@ function Client.tip(k: number, w: any, s: number, dir: number, side: number)
 		tipAt = i
 		sides[from] = side
 		if trailK == k and not pieces[last] and Client.piece(k, w, last) then
-			for j, part in pieces[last].parts do
-				part.Transparency = if j == 3 then 0.2 else 0.12
-			end
+			fade(pieces[last].parts, 0.12)
 		end
 	end
 	if trailK ~= k or pieces[i] or b - a < 0.3 or B.hop(w, a, 1) > 0 or B.hop(w, b, 1) > 0 then
@@ -573,11 +596,9 @@ function Client.tip(k: number, w: any, s: number, dir: number, side: number)
 	end
 	local parts = tip or blank()
 	tip = parts
-	for j, part in parts do
-		part.Transparency = if j == 3 then 0.2 else 0.12
-	end
 	local at0 = sides[from] or side
 	lay(parts, k, w, a, b, if dir > 0 then at0 else side, if dir > 0 then side else at0)
+	fade(parts, 0.12)
 end
 
 local function drawTrail()
@@ -651,9 +672,7 @@ local function drawTrail()
 			local piece = pieces[i]
 			if age and piece then
 				local clear = 0.12 + 0.8 * age ^ 0.7
-				for j, part in piece.parts do
-					part.Transparency = if j == 3 then math.min(1, clear + 0.08) else clear
-				end
+				fade(piece.parts, clear)
 			end
 		end
 	end
