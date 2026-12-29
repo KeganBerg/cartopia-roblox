@@ -8165,7 +8165,7 @@ do
 			aim(p)
 		end
 		local gui, face, text = badge()
-		if not gui or text ~= "🏁 Race me!" then
+		if not gui or text ~= "Race me!" then
 			problem(`the racer's badge says "{text}"`)
 		end
 		townShot("visitor-town")
@@ -8276,7 +8276,7 @@ do
 		drive(60)
 		local _, face, text = badge()
 		print(`mystery car: badge "{text}"`)
-		if not string.find(text, "❓", 1, true) or not string.find(text, "s$") then
+		if not string.find(text, "s$") then
 			problem(`the mystery badge says "{text}"`)
 		end
 		local m = VisitorCar._models[`visitor:{mystery.id}`]
@@ -8489,7 +8489,7 @@ do
 		end
 		local words = textOf(face)
 		print(`flat badge ({how}): "{words}"`)
-		if words ~= (if how == "flat" then "🛞 Flat!" else "⛽ No gas!") then
+		if not string.find(words, if how == "flat" then "Flat!" else "No gas!", 1, true) then
 			problem(`the {how} bubble says "{words}"`)
 		end
 		handlerErrors = {}

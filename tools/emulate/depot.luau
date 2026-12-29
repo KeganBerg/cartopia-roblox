@@ -95,7 +95,7 @@ local CASES = {
 	jackpot = { "street", { kind = "coins", coins = 9500, jackpot = true } },
 	garage = { "garage", { kind = "car", model = "vette", color = "#1e88e5", uid = "n" } },
 	gold = { "gold", { kind = "car", model = "sovereign", color = "#8e24aa", uid = "n" } },
-	paint = { "gold", { kind = "skin", skin = "goldleaf", part = false } },
+	paint = { "gold", { kind = "skin", skin = "goldleaf", part = true } },
 	hat = { "gold", { kind = "hat", hat = "tophat" } },
 	diamond = { "diamond", { kind = "car", model = "lambo", color = "#ffb300", uid = "n" } },
 	white = { "diamond", { kind = "car", model = "fulmine", color = "#ffffff", uid = "n" } },
@@ -204,17 +204,21 @@ for _, case in list("CASES", "street,garage,gold,diamond") do
 					Crates.debugOpen(if c.ten then 10 else 1)
 				end
 				local late = string.match(when, "^results%+?(.*)$")
-				if late and not t0 then
+				local cards = string.match(when, "^cards%+?(.*)$")
+				if (late or cards) and not t0 then
 					-- (×10: on to the results, all ten prizes at once.)
 					for _ = 1, 10 do
 						run(t + 0.1, 1 / 60)
 						Crates.tenNext()
 					end
 					-- (results+0.4: that long after the prize cards are put away.)
-					Crates.debugResults()
+					-- (cards+1: that long into the prize cards themselves.)
+					if late then
+						Crates.debugResults()
+					end
 					t0 = t
 				end
-				run(if late then t0 + (tonumber(late) or 4.5) else tonumber(when), 1 / 60)
+				run(if late or cards then t0 + (tonumber(late or cards) or 4.5) else tonumber(when), 1 / 60)
 				print(case, size, when, snap(`{case}-{size}-{when}`, not process.env.NOGUI and gui, W, H))
 			end
 		end
