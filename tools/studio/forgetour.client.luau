@@ -270,8 +270,10 @@ local function tour()
 	view("bellows", at("furnaces", side * 20, 13, 52), at("furnaces", side * 38, 5, 76))
 	local beat = Rules.beat(UID, Eruption.week(workspace:GetServerTimeNow()))
 	for k = 1, #beat do
-		local u, v = Rooms.bellowsAt(side, tonumber(string.sub(beat, k, k)))
-		stand("furnaces", u - side * 7, 0, v)
+		local n = tonumber(string.sub(beat, k, k))
+		local u, v = Rooms.bellowsAt(side, n)
+		u -= side * 9.6 * Rooms.bellowsSize(n) -- (its handle)
+		stand("furnaces", u - side * 2, 0, v)
 		press("Pump", at("furnaces", u, 4, v))
 		task.wait(1)
 	end
