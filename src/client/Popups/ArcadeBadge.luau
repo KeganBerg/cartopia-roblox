@@ -1,7 +1,8 @@
 --!strict
 -- The joystick over each Pixel Palace (ui/Badges.tsx ArcadeBadge): the arcade games live there,
--- and tapping it opens the Arcade. A merged block gets one, over its anchor. It sits above the
--- building's job badge (the web's 3.3 units up, the job badge's 2.2), bobbing gently.
+-- and tapping it opens the Arcade. A merged block gets one, over its anchor. It stands on the
+-- building's job bubble, bobbing gently: a few pixels over it from any distance (a set number of studs
+-- over it, its tail covered the fuel bubble from the town camera, 2026-12-29).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local merge = require(Game.merge) :: any
+local Jobs = require(script.Parent.Parent.Jobs)
 local Town = require(script.Parent.Parent.Town)
 local BubbleRow = require(script.Parent.Parent.BubbleRow)
 local Ui = require(script.Parent.Parent.Ui)
@@ -18,7 +20,8 @@ local Placement = require(script.Parent.Parent.Placement)
 local ArcadeBadge = {}
 
 local MAX_DISTANCE = 900
-local LIFT = 11 -- studs above the job badge (1.1 web units)
+local H = 44 -- the pill and its tail
+local GAP = 3 -- pixels between its tail and the job bubble
 
 type Badge = { gui: BillboardGui, face: Frame }
 local badges: { [string]: Badge } = {}
@@ -32,8 +35,9 @@ local function make(model: Model, parent: Instance, open: () -> ()): Badge
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Active = true,
 		LightInfluence = 0,
-		Size = UDim2.fromOffset(46, 44),
-		StudsOffsetWorldSpace = Vector3.new(0, Town.overRoof(model, 4 + LIFT), 0),
+		-- (Centred on the job bubble's own spot and twice as tall as it reaches over it: `seat`.)
+		Size = UDim2.fromOffset(46, 2 * H),
+		StudsOffsetWorldSpace = Vector3.new(0, Town.overRoof(model, 4), 0),
 		MaxDistance = MAX_DISTANCE,
 		ResetOnSpawn = false,
 		Parent = parent,
@@ -54,6 +58,22 @@ local function make(model: Model, parent: Instance, open: () -> ()): Badge
 	return { gui = gui, face = face :: any }
 end
 
+-- Puts it on top of its building's job bubble, wherever that's been nudged to.
+local function seat(uid: string, badge: Badge)
+	local at, reach, on = Jobs.carry(uid, H + GAP)
+	local size = UDim2.fromOffset(46, 2 * (H + if at then reach + GAP else 0))
+	if badge.gui.Size ~= size then
+		badge.gui.Size = size
+	end
+	if at and badge.gui.StudsOffsetWorldSpace ~= at then
+		badge.gui.StudsOffsetWorldSpace = at
+	end
+	local show = on and not Placement.active()
+	if badge.gui.Enabled ~= show then
+		badge.gui.Enabled = show
+	end
+end
+
 local function update(holder: Instance, open: () -> ())
 	local s = store.useGame.getState()
 	local f = Town.folder()
@@ -61,7 +81,6 @@ local function update(holder: Instance, open: () -> ())
 	local seen: { [string]: boolean } = {}
 	if s.buildings and list then
 		local merges = merge.mergeGroups(s.buildings)
-		local shown = not Placement.active()
 		for _, b in s.buildings do
 			if b.def ~= "arcade" or (merges.owner:has(b.uid) and not merges.groups:has(b.uid)) then
 				continue
@@ -78,9 +97,7 @@ local function update(holder: Instance, open: () -> ())
 			end
 			local shownBadge = badge or make(m, holder, open)
 			badges[b.uid] = shownBadge
-			if shownBadge.gui.Enabled ~= shown then
-				shownBadge.gui.Enabled = shown
-			end
+			seat(b.uid, shownBadge)
 		end
 	end
 	for uid, badge in badges do
@@ -88,6 +105,12 @@ local function update(holder: Instance, open: () -> ())
 			badge.gui:Destroy()
 			badges[uid] = nil
 		end
+	end
+end
+
+function ArcadeBadge.refresh()
+	for uid, b in badges do
+		seat(uid, b)
 	end
 end
 
@@ -101,6 +124,7 @@ function ArcadeBadge.start(ctx: any)
 	-- The bob (arc-bob: 3px up and back every 2.4 s).
 	RunService.RenderStepped:Connect(function()
 		local y = 2 - 3 * (0.5 - 0.5 * math.cos(os.clock() / 2.4 * math.pi * 2))
+		ArcadeBadge.refresh()
 		for _, b in badges do
 			b.face.Position = UDim2.new(0.5, 0, 0, y)
 		end

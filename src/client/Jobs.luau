@@ -80,6 +80,8 @@ type Badge = {
 	-- Clear of the HUD's top-centre pills (update, 4 a second), and whether there was no room
 	-- for it at all over a crowded street (spread).
 	clear: boolean,
+	-- Pixels of another bubble standing on this one (the arcade's joystick: Jobs.carry).
+	carries: number,
 	crowded: boolean,
 }
 local badges: { [string]: Badge } = {}
@@ -213,6 +215,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		lift = Vector3.zero,
 		target = Vector3.zero,
 		clear = false,
+		carries = 0,
 		crowded = false,
 	}
 end
@@ -559,7 +562,7 @@ function Jobs.spread(dt: number, snap: boolean?)
 			table.insert(list, { b = b, perUp = perUp, perSide = perSide, at = at })
 			table.insert(rects, {
 				x = p.X,
-				top = p.Y - (23 + CHIPS_UP) * k,
+				top = p.Y - (23 + CHIPS_UP) * k - b.carries,
 				bottom = p.Y - 23 * k + h + TAIL * k,
 				w = (f.Size.X.Offset + CHIPS_W) * k,
 				-- Ready coins first, then nearest first.
@@ -601,6 +604,18 @@ function Jobs.spread(dt: number, snap: boolean?)
 			b.gui.StudsOffsetWorldSpace = want
 		end
 	end
+end
+
+-- For a bubble that stands on a building's job bubble (Popups/ArcadeBadge), `px` high with its gap:
+-- where the job bubble is over the building's box, how many pixels over that it (and its level chip)
+-- reaches, and whether it's showing. nil without one. The two go round neighbours' bubbles as one.
+function Jobs.carry(uid: string, px: number): (Vector3?, number, boolean)
+	local b = badges[uid]
+	if not b then
+		return nil, 0, true
+	end
+	b.carries = px
+	return b.gui.StudsOffsetWorldSpace, (23 + CHIPS_UP) * b.k, b.gui.Enabled
 end
 
 local holder: Folder? = nil

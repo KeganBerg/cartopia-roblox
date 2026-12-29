@@ -96,7 +96,7 @@ local function stand(uid)
 	p.Name = "Hit"
 	p.Size = Vector3.new(12, 8, 12)
 	p.Color = Color3.fromHex("#a05a4a")
-	p.CFrame = CFrame.new((slot % 6 - 2.5) * 62, 4, (slot // 6 - 1) * 70)
+	p.CFrame = CFrame.new((slot % 6 - 2.5) * 54, 4, (slot // 6 - 1.75) * 84)
 	p.Position = p.CFrame.Position -- (Lune keeps the two apart)
 	p.Parent = m
 	m.PrimaryPart = p
@@ -132,10 +132,18 @@ if obstacle then
 	business("clear", obstacle, nil)
 	business("cleared", obstacle, NOW - 1)
 end
+-- The arcade's joystick, standing on each of its job bubbles.
+business("arcade", "arcade", nil)
+business("arcade-busy", "arcade", NOW + 90000)
+business("arcade-ready", "arcade", NOW - 1)
 print("night", night, "obstacle", obstacle)
 store.useGame.setState({ tutorial = 99, buildings = buildings, cars = {} })
 Jobs.start(screen)
 Jobs.refresh()
+local ArcadeBadge = emu.require(client.Popups.ArcadeBadge)
+coroutine.resume(coroutine.create(function()
+	ArcadeBadge.start(ctx)
+end))
 
 -- The one-at-a-time bubbles: each made by the game, then kept as a copy on its own stand.
 local kept = Instance.new("Folder")
@@ -192,13 +200,6 @@ for _, g in root:GetChildren() do
 	g:Destroy() -- (the visit's own banner and stars: only bubbles in this picture)
 end
 
--- The arcade's joystick.
-stand("arcade")
-store.useGame.setState({ buildings = { { uid = "arcade", def = "arcade", x = 0, z = 0, rot = 0, level = 1 } } })
-coroutine.resume(coroutine.create(function()
-	emu.require(client.Popups.ArcadeBadge).start(ctx)
-end))
-
 -- Every bubble's face and tail: plain white, no gradient.
 local count, bad = 0, 0
 for _, g in playerGui:GetDescendants() do
@@ -242,6 +243,6 @@ end
 fs.writeFile("build/townbubbles.json", serde.encode("json", { parts = parts, camera = { from = { 0, 230, 290 }, at = { 0, 0, 0 }, fov = 40 } }))
 fs.writeFile("build/townbubbles-gui.json", serde.encode("json", { nodes = Gui.dump(screen, W, H), bubbles = {} }))
 print(`{count} bubbles, {bad} problems`)
-if bad > 0 or count < 17 then
+if bad > 0 or count < 23 then
 	process.exit(1)
 end
