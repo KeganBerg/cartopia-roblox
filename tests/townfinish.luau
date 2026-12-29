@@ -11,6 +11,7 @@ return function(test)
 
 	test("town finish: a plain wall is what its colour already is on the building", function()
 		assert(material("fce4ec", 12, 6, 8, 10, "WoodPlanks") == "WoodPlanks")
+		assert(material("fce4ec", 3.6, 6.6, 1.2, 4, "WoodPlanks") == "WoodPlanks")
 		assert(material("fce4ec", 12, 1, 8, 10, "WoodPlanks") == nil)
 	end)
 

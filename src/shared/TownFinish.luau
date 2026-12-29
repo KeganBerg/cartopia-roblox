@@ -32,7 +32,7 @@ function TownFinish.material(hex: string, x: number, y: number, z: number, high:
 	end
 	local wall = y >= 5 and math.max(x, z) >= 8
 	if like then
-		return if wall then like else nil
+		return if y >= 2.5 and mid >= 2.5 then like else nil -- (porches and gables too, not flat caps)
 	elseif WOOD[hex] then
 		if long > LOG * mid and thin > 0.5 * mid then
 			return nil
