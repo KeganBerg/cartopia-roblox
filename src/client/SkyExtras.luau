@@ -622,12 +622,12 @@ local SPAN, TOP = 56, 22
 -- A leaf shape is about 1.2 across; snow is a few pixels from the town view.
 local SHAPE = { leaf = 1.2, petal = 1, flake = 1 }
 
-local fliers: { emitters: { ParticleEmitter }, fx: any, walking: boolean? }? = nil
+local fliers: { emitters: { ParticleEmitter }, fx: any, walking: boolean?, ready: boolean? }? = nil
 
 function SkyExtras.seasonStart(origin: Vector3)
 	local fx = (FX :: any)[season.SEASON]
-	local pic = fx and image(SkyImages.fliers and SkyImages.fliers[fx.kind])
-	if not fx or not pic then
+	local id = fx and SkyImages.fliers and SkyImages.fliers[fx.kind]
+	if not fx or not id or id == 0 then
 		return
 	end
 	local area = Instance.new("Part")
@@ -644,7 +644,7 @@ function SkyExtras.seasonStart(origin: Vector3)
 	local emitters = {}
 	for _, c in fx.colors do
 		local e = Instance.new("ParticleEmitter")
-		e.Texture = pic
+		e.Enabled = false -- (seasonFliers starts it)
 		e.Color = ColorSequence.new(Color3.fromHex(c))
 		e.Shape = Enum.ParticleEmitterShape.Box
 		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
@@ -662,13 +662,18 @@ function SkyExtras.seasonStart(origin: Vector3)
 		table.insert(emitters, e)
 	end
 	fliers = { emitters = emitters, fx = fx }
-	-- (Until the server has looked its image up, `pic` is the decal's own id, which Roblox refuses.)
-	local id = SkyImages.fliers[fx.kind]
-	workspace:GetAttributeChangedSignal(`Sky{id}`):Connect(function()
-		for _, e in emitters do
-			e.Texture = image(id) or e.Texture
+	-- (Nothing falls until the server has looked the picture's image up: Roblox refuses the decal's own id.)
+	local function dress()
+		local pic = image(id, true)
+		if pic and fliers then
+			for _, e in emitters do
+				e.Texture = pic
+			end
+			fliers.ready = true
 		end
-	end)
+	end
+	workspace:GetAttributeChangedSignal(`Sky{id}`):Connect(dress)
+	dress()
 end
 
 local breezeAt = -math.huge
@@ -678,7 +683,7 @@ local function seasonFliers(t: number, n: number, w: any, walking: boolean)
 		return
 	end
 	local fx = s.fx
-	local on = not (n > 0.5 or w.rain > 0.15 or DayNight.tropic or DayNight.desert) -- (none on Mango Key's or the desert's always-summer)
+	local on = s.ready == true and not (n > 0.5 or w.rain > 0.15 or DayNight.tropic or DayNight.desert) -- (none on Mango Key's or the desert's always-summer)
 		and not (DayNight.snowcrest and fx.kind ~= "flake") -- (nor leaves or petals in Snowcrest Peaks' always-winter)
 	-- Sized to read from the town view; on foot leaves and petals shrink (snow stays a few dots).
 	if s.walking ~= walking then
