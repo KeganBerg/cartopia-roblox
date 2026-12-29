@@ -315,12 +315,6 @@ task.spawn(function()
 	show("rain standing", "civic", "front", 0)
 	show("rain lambo", "lambo", "front", 95)
 	puddle("rain", "miata")
-	-- (Spray half and double the size, in case it's drawn otherwise than thought.)
-	for _, k in { 0.5, 2 } do
-		workspace:SetAttribute("WetSize", k)
-		show(if k < 1 then "rain half size" else "rain double size", "civic", "chase", 95)
-	end
-	workspace:SetAttribute("WetSize", nil)
 	workspace:SetAttribute("WetSky", "slush")
 	task.wait(5)
 	for _, v in { "chase", "side", "back" } do
@@ -345,7 +339,7 @@ task.spawn(function()
 	show("highway", "civic", "chase", 60, CFrame.lookAt(spot, spot + Vector3.new(ax, 0, az)), 1.6)
 	local far, road = math.huge, nil
 	for _, p in workspace:GetDescendants() do
-		if p:IsA("BasePart") and p ~= workspace:FindFirstChild("WetPad") and p:GetAttribute("Road") == true and math.max(p.Size.X, p.Size.Z) > 200 and p.Position.Magnitude < far then
+		if p:IsA("BasePart") and p ~= workspace:FindFirstChild("WetPad") and p:GetAttribute("Road") == true and math.min(p.Size.X, p.Size.Z) > 8 and math.max(p.Size.X, p.Size.Z) > 200 and p.Position.Magnitude < far then
 			far, road = p.Position.Magnitude, p
 		end
 	end
@@ -361,6 +355,10 @@ task.spawn(function()
 	show("dry", "civic", "chase", 95)
 	workspace:SetAttribute("WetSky", "rain")
 	print("WET pictures done")
+	if workspace:GetAttribute("WetQuick") then
+		print("WETEND")
+		return
+	end
 	-- (Studio runs slow for its first minutes whatever is on screen.)
 	while os.clock() - began < 6.5 * 60 do
 		at("waiting for Studio to settle")

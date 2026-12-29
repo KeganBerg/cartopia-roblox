@@ -38,8 +38,8 @@ local LOOKS = 4
 local LIFT = 0.07 -- over the road, so it never flickers into it
 local LEVEL = 0.16 -- how far from flat the road under one may be
 
-local WATER = Color3.fromHex("#dde6ee")
-local SLUSHY = Color3.fromHex("#eceff3")
+local WATER = Color3.fromHex("#d3dce4")
+local SLUSHY = Color3.fromHex("#d9dee5")
 -- What lies in a puddle: the sky, a grey one while it's raining.
 local POND, MELT = Color3.fromHex("#b4c4d4"), Color3.fromHex("#8f9baa")
 
@@ -131,6 +131,10 @@ end
 
 -- ---- Puddles -------------------------------------------------------------------------------------
 
+type Wheel = { part: Part, jet: Attachment, mist: ParticleEmitter, drops: ParticleEmitter, sheet: ParticleEmitter?, on: boolean, y: number, inPuddle: boolean }
+type Car = { wheels: { Wheel }, at: number, low: boolean, slush: number, mist: number, drops: number, seen: number, pace: number, cf: CFrame, amount: number }
+local cars: { [string]: Car } = {}
+
 -- What's known of a square: `y` where its puddle lies (nil: none here).
 type Square = { p: WetLook.Puddle, y: number?, i: number, j: number, at: number, decal: number? }
 type Pond = { part: Part, decal: Decal, square: Square?, shown: number, stirred: number }
@@ -197,6 +201,20 @@ local function clearPuddles()
 		w.part:Destroy()
 	end
 	table.clear(ponds)
+end
+
+-- How far a car's spray hides what lies on the road at (x, z), 0..1: behind its back wheels, as far as it trails.
+-- (Roblox would draw a puddle on top of the spray over it, so it fades out under one and comes back after.)
+local function under(x: number, z: number): number
+	local most = 0
+	for _, c in cars do
+		if c.amount > 0 then
+			local at = c.cf:PointToObjectSpace(Vector3.new(x, c.cf.Position.Y, z))
+			local behind = math.clamp((at.Z + 1) / 7, 0, 1) * math.clamp((40 - at.Z) / 10, 0, 1)
+			most = math.max(most, behind * math.clamp((15 - math.abs(at.X)) / 5, 0, 1) * math.min(1, c.amount * 4))
+		end
+	end
+	return most
 end
 
 local sortedAt = -math.huge
@@ -314,7 +332,7 @@ local function puddles(at: Vector3, road: WetLook.Road, now: number)
 			local seen = WetLook.filled(s.p, road.wet) * math.clamp((far - d) / (far * 0.3), 0, 1)
 			-- (Its water's thrown about a moment after a wheel's been through.)
 			local calm = math.clamp((now - w.stirred) / 1.6, 0, 1)
-			local t = 1 - 0.9 * seen * (0.45 + 0.55 * calm)
+			local t = 1 - 0.9 * seen * (0.45 + 0.55 * calm) * (1 - under(s.p.x, s.p.z))
 			if math.abs(t - w.shown) > 0.02 or (t == 1 and w.shown ~= 1) then
 				w.shown = t
 				w.decal.Transparency = t
@@ -333,13 +351,10 @@ local BY, UP = 17, 13 -- the same out of a puddle
 
 -- ---- Spray ---------------------------------------------------------------------------------------
 
-type Wheel = { part: Part, jet: Attachment, mist: ParticleEmitter, drops: ParticleEmitter, sheet: ParticleEmitter?, on: boolean, y: number, inPuddle: boolean }
-type Car = { wheels: { Wheel }, at: number, low: boolean, slush: number, mist: number, drops: number, seen: number, pace: number }
-local cars: { [string]: Car } = {}
 
 local MIST = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 0.85),
-	NumberSequenceKeypoint.new(0.08, 0.5),
+	NumberSequenceKeypoint.new(0.08, 0.58),
 	NumberSequenceKeypoint.new(0.45, 0.74),
 	NumberSequenceKeypoint.new(1, 1),
 })
@@ -351,10 +366,11 @@ local function misty(e: ParticleEmitter, low: boolean)
 	else
 		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	end
+	-- (Roblox draws a particle twice as wide as its Size.)
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1.6, 0.4),
-		NumberSequenceKeypoint.new(0.35, 4.2, 0.9),
-		NumberSequenceKeypoint.new(1, 6.6, 1.2),
+		NumberSequenceKeypoint.new(0, 1, 0.25),
+		NumberSequenceKeypoint.new(0.35, 2.6, 0.55),
+		NumberSequenceKeypoint.new(1, 4.1, 0.75),
 	})
 	e.Transparency = MIST
 	e.Lifetime = if low then NumberRange.new(0.35, 0.55) else NumberRange.new(0.5, 0.85)
@@ -373,8 +389,8 @@ local function droppy(e: ParticleEmitter)
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
 	e.Squash = NumberSequence.new(1.1) -- (drawn long, the way it flies)
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.22, 0.1),
-		NumberSequenceKeypoint.new(1, 0.16, 0.06),
+		NumberSequenceKeypoint.new(0, 0.1, 0.05),
+		NumberSequenceKeypoint.new(1, 0.07, 0.03),
 	})
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.25),
@@ -394,9 +410,9 @@ local function sheety(e: ParticleEmitter)
 		Pictures.set(e, "Texture", AuraTextures.watersheet.id)
 	end
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1.4),
-		NumberSequenceKeypoint.new(0.4, 4.4, 0.8),
-		NumberSequenceKeypoint.new(1, 5.8, 1),
+		NumberSequenceKeypoint.new(0, 1.1),
+		NumberSequenceKeypoint.new(0.4, 3.5, 0.6),
+		NumberSequenceKeypoint.new(1, 4.6, 0.7),
 	})
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.55),
@@ -446,8 +462,8 @@ local function colours(c: Car, slush: number)
 		w.drops.Color = colour
 		-- (Lumps of slush, not beads of water.)
 		w.drops.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.22 + 0.16 * slush, 0.1 + 0.1 * slush),
-			NumberSequenceKeypoint.new(1, 0.16 + 0.12 * slush, 0.06),
+			NumberSequenceKeypoint.new(0, 0.1 + 0.08 * slush, 0.05 + 0.05 * slush),
+			NumberSequenceKeypoint.new(1, 0.07 + 0.06 * slush, 0.03),
 		})
 		if w.sheet then
 			w.sheet.Color = colour
@@ -457,7 +473,7 @@ end
 
 local function still(c: Car)
 	if c.mist ~= 0 or c.drops ~= 0 then
-		c.mist, c.drops = 0, 0
+		c.mist, c.drops, c.amount = 0, 0, 0
 		for _, w in c.wheels do
 			w.mist.Rate, w.drops.Rate = 0, 0
 		end
@@ -536,7 +552,7 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 				return
 			end
 		end
-		local made: Car = { wheels = {}, at = 0, low = low, slush = -1, mist = 0, drops = 0, seen = now, pace = -1 }
+		local made: Car = { wheels = {}, at = 0, low = low, slush = -1, mist = 0, drops = 0, seen = now, pace = -1, cf = cf, amount = 0 }
 		for i = 1, #at do
 			made.wheels[i] = wheel(low)
 		end
@@ -562,7 +578,7 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 	if newPace then
 		car.pace = pace
 	end
-	local mist = math.round((if low then 20 else 48) * amount * (1 - 0.35 * road.slush))
+	local mist = math.round((if low then 20 else 48) * amount * (1 - 0.45 * road.slush))
 	local drops = math.round((if low then 26 else 90) * amount)
 	for i, w in car.wheels do
 		local s = at[i]
@@ -618,6 +634,7 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 		end
 	end
 	car.mist, car.drops = mist, drops
+	car.cf, car.amount = cf, amount
 end
 
 -- One frame (tools/emulate/wetroads.luau steps it by hand).

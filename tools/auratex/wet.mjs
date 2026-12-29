@@ -25,17 +25,18 @@ export function wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth }) {
   }
 
   // Water thrown up off a tire: a low torn sheet, thickest at its foot, breaking into fingers and then
-  // drops at its top.
+  // drops at its top. It stands on the picture's middle, which is where the game puts it down, so none of it
+  // hangs below the road.
   const watersheet = () => {
-    const tear = fbmOf(noise2(2210)), body = fbmOf(noise2(2240)), FOOT = 0.8
+    const tear = fbmOf(noise2(2210)), body = fbmOf(noise2(2240)), FOOT = 0.1, TALL = 1.65
     const drops = []
     s = 4021
     for (let i = 0; i < 260; i++) {
       const q = (rnd() + rnd() - 1) * 1.05, h = 0.25 + 1.25 * Math.pow(rnd(), 1.1) * (1 - 0.55 * q * q)
-      drops.push([q * (0.4 + 0.5 * h), FOOT - h, 0.0035 + 0.013 * rnd() ** 3, (0.25 + 0.6 * rnd()) * (1.15 - h * 0.55), q * 0.9])
+      drops.push([q * (0.4 + 0.5 * h), FOOT - h / TALL, 0.0035 + 0.013 * rnd() ** 3, (0.25 + 0.6 * rnd()) * (1.15 - h * 0.55), q * 0.9])
     }
     return pixels(512, (x, y) => {
-      const h = FOOT - y // up from the road
+      const h = (FOOT - y) * TALL // up from the road
       // (It leaves along a stretch of road, not from a point, and leans out as it climbs.)
       const q = x / (0.42 + 0.42 * Math.max(h, 0))
       const reach = (0.35 + 0.95 * tear(q * 2.2 + 20, 3 + h * 0.5, 4)) * (1 - 0.75 * q * q)
@@ -58,12 +59,12 @@ export function wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth }) {
   // A breath of the spray itself: fine water torn along the way it's blown, thick in the middle and gone long
   // before the picture's edge, so a run of them is one feathery plume with no puff to be seen in it.
   const wetmist = () => {
-    const torn = fbmOf(noise2(2260)), fine = noise2(2290)
+    const torn = fbmOf(noise2(2260))
     return pixels(256, (x, y) => {
       const d = Math.hypot(x + 0.25 * (torn(x * 1.5 + 8, y * 1.5 + 8, 3) - 0.5), y + 0.35 * (torn(x * 1.5 + 30, y * 1.5 + 3, 3) - 0.5))
       const body = Math.exp(-((d / 0.46) ** 2)) * (1 - smooth(0.72, 0.97, Math.max(Math.abs(x), Math.abs(y))))
-      const wisp = 0.4 + 0.75 * smooth(0.28, 0.72, torn(x * 1.8 + 12, y * 5 + 12, 5)), speck = smooth(0.74, 0.95, fine(x * 26 + 40, y * 26 + 40))
-      return [1, 1, 1, Math.min(1, body * (0.8 * wisp + 0.45 * speck))]
+      const wisp = 0.62 + 0.5 * smooth(0.2, 0.8, torn(x * 1.1 + 12, y * 1.8 + 12, 2))
+      return [1, 1, 1, Math.min(1, body * 0.8 * wisp)]
     })
   }
 
