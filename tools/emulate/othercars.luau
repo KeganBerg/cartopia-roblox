@@ -10,6 +10,15 @@ local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 
+local clock, burst = 1000, 0
+Emu.clock = function()
+	return clock
+end
+roblox.implementMethod("ParticleEmitter", "Emit", function(self, n)
+	if self.Name == "Sparks" then
+		burst += n
+	end
+end)
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
@@ -55,6 +64,12 @@ character.Parent = game.Workspace
 character.PrimaryPart = root
 player.Character = character
 table.insert(Emu.players, player)
+-- (This player, on foot: client/DriftFx asks whether they're up in the resort.)
+local me = Instance.new("Player")
+me.Name = "Me"
+me.UserId = 1
+me.Parent = game:GetService("Players")
+game:GetService("Players").LocalPlayer = me
 -- Flat road at y = 0.
 roblox.implementMethod("Workspace", "Raycast", function(_, origin, dir)
 	if dir.Y < 0 then
@@ -133,6 +148,7 @@ check(#wheels >= 4, `the car has its wheels ({#wheels} pieces)`)
 local DT = 1 / 60
 local function drive(frames, speed, yawRate, slide)
 	for _ = 1, frames do
+		clock += DT
 		local cf = root.CFrame
 		local heading = cf.LookVector
 		local going = if slide then (CFrame.Angles(0, slide, 0) * heading) else heading
@@ -188,6 +204,30 @@ end
 check(n > 20, `a drift leaves skid marks ({n})`)
 local smoke = marks and marks:FindFirstChild("DriftSmoke")
 check(smoke ~= nil and smoke:FindFirstChildOfClass("ParticleEmitter").Rate > 0, "and tyre smoke")
+-- Sparks off both back tyres, behind the car's middle and inside its width, thrown back along the slide
+-- and out to the outside of the bend (it's going left of its nose, so the outside is the left).
+local sparks = {}
+for _, d in marks:GetChildren() do
+	if d.Name == "DriftSparks" then
+		table.insert(sparks, d)
+	end
+end
+check(#sparks == 2 and sparks[1].Sparks.Rate > 0 and sparks[2].Sparks.Rate > 0, "and sparks")
+for _, d in sparks do
+	local at = root.CFrame:PointToObjectSpace(d.CFrame.Position)
+	check(at.Z > 2 and at.Z < 5.5 and math.abs(at.X) > 1.5 and math.abs(at.X) < 3.5, `from a back tyre ({string.format("%.1f, %.1f", at.X, at.Z)})`)
+	local dir = root.CFrame:VectorToObjectSpace(d.CFrame.LookVector)
+	check(dir.Z > 0.5 and dir.Y > 0, `flung back and up ({string.format("%.2f, %.2f, %.2f", dir.X, dir.Y, dir.Z)})`)
+end
+local left = if root.CFrame:PointToObjectSpace(sparks[1].CFrame.Position).X < 0 then 1 else 2
+check(sparks[left].Sparks.Rate > sparks[3 - left].Sparks.Rate, "most off the tyre on the outside of the bend")
+local function hue()
+	return sparks[1].Sparks.Color.Keypoints[2].Value
+end
+check(hue().B < hue().R, "gold or orange at first")
+drive(90, 60, 0.6, math.rad(25))
+check(hue().B > hue().R, "blue once the drift is a long one")
+check(burst == 0, "no burst while it goes on")
 -- Straight again: the smoke stops, no new marks.
 drive(30, 60, 0, nil)
 local still = 0
@@ -197,6 +237,8 @@ for _, d in marks:GetChildren() do
 	end
 end
 check(still == 0, "driving straight, the smoke stops")
+check(sparks[1].Sparks.Rate == 0 and sparks[2].Sparks.Rate == 0, "and the sparks")
+check(burst > 0, `with a last burst ({burst})`)
 
 -- Far off: the wheels go back on the car, straight, welded again.
 cam.CFrame = CFrame.lookAt(root.CFrame.Position + Vector3.new(0, 20, 900), root.CFrame.Position)

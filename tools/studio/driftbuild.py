@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Turns a throwaway COPY of the repo into the drift look's Studio check: in-memory saves instead of the
+DataStores (as linezerobuild.py does) and tools/studio/drifttour's two scripts.
+
+  python tools/studio/driftbuild.py <copy>      (the copy must be under the temp folder)
+  rojo build <copy> -o <copy>/drift.rbxl
+
+Press Play and leave the window in front: it runs by itself for about 12 minutes and prints DRIFTEND.
+It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
+import json, pathlib, runpy, sys
+
+here = pathlib.Path(__file__).resolve().parent
+if len(sys.argv) != 2:
+    sys.exit(__doc__)
+runpy.run_path(str(here / "motionbuild.py"), run_name="__main__")  # stops here if a store is left
+root = pathlib.Path(sys.argv[1]).resolve()
+
+
+def swap(file, old, new):
+    f = root / file
+    s = f.read_text(encoding="utf-8")
+    if s.count(old) != 1:
+        sys.exit(f"driftbuild: {file} has changed, look for: {old}")
+    f.write_text(s.replace(old, new), encoding="utf-8", newline="\n")
+
+
+# Midday, or midnight while the tour asks for it.
+head = "function ____exports.dayPhase(now)\n"
+swap("src/shared/Game/clock.luau", head, head + '    do return if workspace:GetAttribute("DrNight") then 0.5 else 0 end\n')
+# The tour holds the drift button.
+swap("src/client/CarDrive.luau", "move.X, driftHeld() and not", "move.X, (driftHeld() or (_G :: any).DriftTour == true) and not")
+p = root / "default.project.json"
+d = json.loads(p.read_text(encoding="utf-8"))
+d["name"] = "TEST BUILD drift (Claude)"
+scripts = d["tree"]["StarterPlayer"]["StarterPlayerScripts"]
+scripts.pop("MotionTour")
+d["tree"]["ServerScriptService"]["DriftTour"] = {"$path": "tools/studio/drifttour.server.luau"}
+scripts["DriftTour"] = {"$path": "tools/studio/drifttour.client.luau"}
+p.write_text(json.dumps(d, indent=2), encoding="utf-8")
+print("driftbuild: ready")
