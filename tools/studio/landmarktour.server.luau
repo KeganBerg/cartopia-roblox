@@ -125,8 +125,9 @@ end
 -- view's time, to find it among ownwindow.ps1's pictures.
 local VIEWS = {
 	"grandhotel,75,35,20,14", "grandhotel,95,75,20,42", "aquarium,38,24,20,6", "aquarium,26,16,-40,4", "aquarium,85,60,20,28",
-	"planetarium,60,30,20,14", "planetarium,40,45,20,22", "symphony,65,30,20,12", "symphony,35,16,0,5", "spacecenter,85,30,20,25",
+	"planetarium,60,30,20,14", "planetarium,40,45,20,22", "symphony,65,30,20,12", "symphony,35,16,0,5", "spacecenter,85,30,-160,25",
 }
+local QUICK = false -- (landmarkbuild.py <copy> quick: only the Space Center and two launches)
 local function all(player)
 	local t0 = os.clock()
 	repeat
@@ -139,19 +140,25 @@ local function all(player)
 	task.wait(3)
 	print("LK ALL town", pcall(town, player, 10))
 	task.wait(8)
-	print("LK ALL jobs", pcall(jobs, player))
+	if not QUICK then
+		print("LK ALL jobs", pcall(jobs, player))
+	end
 	local Show = require(RS.Shared.LandmarkShow)
 	local function look(v)
 		player:SetAttribute("LkShot", v)
 		print("LK SHOT", v, os.date("!%H:%M:%S"))
 	end
-	local flown, i = false, 1
+	local flown, i = false, if QUICK then #VIEWS else 1
+	local flights = if QUICK then 2 else 1
 	while i <= #VIEWS or not flown do
 		local _, left = Show.clock(workspace:GetServerTimeNow())
 		if not flown and left < 14 then
-			flown = true
-			look("spacecenter,110,30,20,30")
-			task.wait(left + Show.DOWN + 10)
+			flights -= 1
+			flown = flights == 0
+			look("spacecenter,150,90,-160,30") -- (about the town view)
+			task.wait(left + 25)
+			look("spacecenter,90,40,-160,30")
+			task.wait(Show.DOWN - 25 + 8)
 		elseif i <= #VIEWS and (flown or left > 20) then
 			look(VIEWS[i])
 			i += 1
@@ -161,7 +168,9 @@ local function all(player)
 		end
 	end
 	look("")
-	print("LK ALL heist", pcall(heist, player))
+	if not QUICK then
+		print("LK ALL heist", pcall(heist, player))
+	end
 	print("LK ALL done", os.date("!%H:%M:%S"))
 end
 

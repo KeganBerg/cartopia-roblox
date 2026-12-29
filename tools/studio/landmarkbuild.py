@@ -2,13 +2,16 @@
 """Turns a throwaway COPY of the repo into the landmarks' Studio check: in-memory saves instead of the
 DataStores (as linezerobuild.py does) and tools/studio/landmarktour's two scripts.
 
-  python tools/studio/landmarkbuild.py <copy>      (the copy must be under the temp folder)
+  python tools/studio/landmarkbuild.py <copy> [quick]      (the copy must be under the temp folder)
   rojo build <copy> -o "<copy>/TEST BUILD landmarks (Claude).rbxl"
 
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
 import json, pathlib, runpy, sys
 
 here = pathlib.Path(__file__).resolve().parent
+quick = sys.argv[2:] == ["quick"]  # only the Space Center and two launches
+if quick:
+    sys.argv.pop()
 if len(sys.argv) != 2:
     sys.exit(__doc__)
 runpy.run_path(str(here / "linezerobuild.py"), run_name="__main__")  # stops here if a store is left
@@ -35,6 +38,8 @@ for name, old in {
     "FlashWarning": "local function queue(ctx: any)\n",
 }.items():
     swap(f"src/client/Popups/{name}.luau", old, old + "\tif true then\n\t\treturn\n\tend\n")
+if quick:
+    swap("tools/studio/landmarktour.server.luau", "local QUICK = false", "local QUICK = true")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD landmarks (Claude)"

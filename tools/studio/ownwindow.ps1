@@ -11,9 +11,11 @@
 # before and whose command line names the place file.
 param([string]$Place, [int]$Minutes = 14, [int]$Stop = 0, [int]$Timer = 0, [string]$Shots, [int]$Film = 0)
 $ErrorActionPreference = "Stop"
-$note = Join-Path $env:TEMP "claude-own-studio.txt" # pid|start time|place, of the window we opened
+# pid|start time|place of a window we opened: a file for each, so threads never lose each other's.
+function Get-Note([int]$id) { Join-Path $env:TEMP "claude-own-studio-$id.txt" }
 
 function Get-Own([int]$id) {
+	$note = Get-Note $id
 	if (-not (Test-Path $note)) { return $null }
 	$was = (Get-Content $note -Raw).Trim().Split("|")
 	$p = Get-Process -Id $id -ErrorAction SilentlyContinue
@@ -46,7 +48,7 @@ if ($Timer) {
 }
 if ($Stop) {
 	$p = Get-Own $Stop
-	if ($p) { Stop-Process -Id $p.Id -Force; "closed our Studio $Stop" } else { "Studio $Stop is not ours or is already closed: nothing done" }
+	if ($p) { Stop-Process -Id $p.Id -Force; Remove-Item (Get-Note $Stop) -ErrorAction SilentlyContinue; "closed our Studio $Stop" } else { "Studio $Stop is not ours or is already closed: nothing done" }
 	exit
 }
 $Place = (Resolve-Path $Place).Path
@@ -61,7 +63,7 @@ foreach ($k in 1..40) {
 	if ($own) { break }
 }
 if (-not $own) { "no new Studio window with that place was found: close it by hand"; exit 1 }
-"$($own.Id)|$($own.StartTime.Ticks)|$Place" | Set-Content $note
+"$($own.Id)|$($own.StartTime.Ticks)|$Place" | Set-Content (Get-Note $own.Id)
 Start-Process powershell -WindowStyle Hidden -ArgumentList "-ExecutionPolicy Bypass -File `"$PSCommandPath`" -Timer $($own.Id) -Minutes $Minutes"
 if ($Shots) {
 	$Shots = (New-Item -ItemType Directory -Force $Shots).FullName
