@@ -37,8 +37,8 @@ type Open = {
 local CarDoor = {}
 
 -- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
--- aren't in yet).
-CarDoor.ON = true
+-- aren't in yet). Off until the doors have been seen moving right in Studio on the new car bodies.
+CarDoor.ON = false
 
 -- A latch letting go, and the soft thump of the door meeting its frame: quiet, under everything else.
 local function sound(speed: number, volume: number)

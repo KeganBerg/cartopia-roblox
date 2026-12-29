@@ -38,6 +38,7 @@ assert "if not everyday(spec.model) then" in t
 g.write_text(t.replace("if not everyday(spec.model) then", "if false then"), encoding="utf-8")
 # (The car doors, before they're switched on for everyone.)
 c = root / "src/client/CarDoor.luau"
+c.write_text(c.read_text(encoding="utf-8").replace("CarDoor.ON = false", "CarDoor.ON = true"), encoding="utf-8")
 assert "CarDoor.ON = true" in c.read_text(encoding="utf-8")
 # (The flashing lights notice comes up over a new player's town.)
 f = root / "src/client/Popups/FlashWarning.luau"
