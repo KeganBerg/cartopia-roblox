@@ -27,9 +27,7 @@ type Badge = {
 	gui: BillboardGui,
 	shadow: Frame,
 	face: Frame,
-	tail: Frame,
 	label: TextLabel,
-	look: string,
 }
 local badges: { [string]: Badge } = {}
 
@@ -67,13 +65,6 @@ function RescueBadge.look(s: any, t: number): (string, string)
 	return "find", "🔍 Find cars"
 end
 
--- Each look's fill and its text colour (badge-ready, badge-rescue).
-local LOOKS = {
-	ready = { top = "#ffec8a", bottom = "#ffd54a", text = "#5d4037" },
-	working = { top = "#ffffff", bottom = "#ffffff", text = "#5d4037" },
-	find = { top = "#ffffff", bottom = "#ffffff", text = "#5d4037" },
-}
-
 local function make(uid: string, model: Model, parent: Instance): Badge
 	local gui = Ui.new("BillboardGui", {
 		Name = "Rescue",
@@ -95,10 +86,8 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		color = Ui.WHITE,
 		class = "TextButton",
 	})
-	local grad = Ui.gradient("#ffffff", "#ffffff")
-	grad.Parent = face
 	-- The tail: a turned square, half hidden behind the badge, as the job bubbles'.
-	local tail = Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
+	Ui.new("Frame", { Name = "Tail", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 0, Parent = shadow }, {
 		Ui.corner(2),
 		Ui.stroke(2.5),
 	})
@@ -109,27 +98,16 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		Remote.act("tapBuilding", uid)
 	end)
 	TapPop.wrap(gui, { face :: any })
-	return { gui = gui, shadow = shadow, face = face, tail = tail, label = label, look = "" }
+	return { gui = gui, shadow = shadow, face = face, label = label }
 end
 
-local function setLook(b: Badge, look: string, text: string)
+local function setText(b: Badge, text: string)
 	Ui.setText(b.label, text)
 	-- The pill hugs its text.
 	local w = math.max(56, math.ceil(Ui.textWidth(text, 14)) + 22)
 	if b.shadow.Size.X.Offset ~= w then
 		b.shadow.Size = UDim2.fromOffset(w, H)
 	end
-	if b.look == look then
-		return
-	end
-	b.look = look
-	local c = LOOKS[look]
-	local g = b.face:FindFirstChildOfClass("UIGradient")
-	if g then
-		g.Color = Ui.seq(c.top, c.bottom)
-	end
-	b.tail.BackgroundColor3 = Color3.fromHex(c.bottom)
-	b.label.TextColor3 = Color3.fromHex(c.text)
 end
 
 local function modelsByUid(): { [string]: Model }
@@ -156,7 +134,7 @@ local function update(holder: Instance)
 	local seen: { [string]: boolean } = {}
 	-- Edit mode clears the town of badges, as on the web.
 	local shown = not Placement.active()
-	local look, text = RescueBadge.look(s, now())
+	local _, text = RescueBadge.look(s, now())
 	for _, b in s.buildings do
 		if b.def ~= "rescue" then
 			continue
@@ -174,7 +152,7 @@ local function update(holder: Instance)
 		if badge.gui.Enabled ~= shown then
 			badge.gui.Enabled = shown
 		end
-		setLook(badge, look, text)
+		setText(badge, text)
 	end
 	for uid, badge in badges do
 		if not seen[uid] then
