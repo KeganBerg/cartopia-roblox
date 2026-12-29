@@ -15,7 +15,6 @@ import * as K from './venuekit.mjs'
 
 const S = 10
 export const ROAD = 16, EDGE = 26, WALK_Y = 0.8, GROUND = -0.5
-const LID_Y = 0.06 // spread four times over by build.mjs: a quarter of a stud, clear of the rubber on the road
 const CUT = { patch: 1000, across: 0.5 } // as build.mjs merges the strips (STRIP_CHUNK)
 const SHORE = -81, QUAY = -56, DRESS = 1500
 const SP = 'SmoothPlastic|', SNOW = 'Snow|#f1f5f8'
@@ -387,13 +386,16 @@ export function dressStrip(data, model, season) {
     c.lift = web.filter((q) => q.kind === 'Box' && like(q, 'Box', 1.8, 42, 1.8)).map((q) => q.z).filter((z) => z < far)
     web.filter((q) => Math.abs(q.x + 156) < 12 && q.y > 30 && q.kind === 'Box' && (q.size[2] > 2500 || q.size[0] < 6) && !like(q, 'Box', 1.8, 42, 1.8)).forEach((q) => out.delete(q.p))
   }
+  // Main Street's manhole covers: the web's are a drawn picture on a disc, ours are cast iron.
+  for (const q of web.filter((o) => o.tex === 'manholeTex')) { drop(q); K.manhole(sc, at(q.x, 0, q.z)) }
   street(sc, id, web, z0, z1, len, winter)
   VENUES[id](sc, c)
   model.pieces = model.pieces.filter((p) => !out.has(p))
-  // Manhole covers are the web's top layer of paint, which build.mjs spreads (RACE_LAYERS) to 1.2 studs
-  // over the road, so each hung in the air over its own shadow: they lie on it.
-  const lids = new Set(web.filter((q) => q.tex === 'manholeTex').map((q) => q.p))
-  model.pieces = model.pieces.map((p) => (lids.has(p) ? { ...p, m: p.m.map((v, i) => (i === 13 ? LID_Y / S : v)) } : p))
+  // The web's paint on the road (dashes, start line, chequers): build.mjs spreads its layers four times
+  // over (RACE_LAYERS) to stop them flickering, and over our road, flat at 0, they hung up to 0.8 studs
+  // in the air with shadows under them. Down on it, still in their order.
+  const flat = new Map(web.filter((q) => ['Plane', 'Circle'].includes(q.kind) && Math.abs(q.x) < ROAD && q.y > 0.05 && q.y < 0.6).map((q) => [q.p, q.y < 0.15 ? 0.055 : 0.075]))
+  model.pieces = model.pieces.map((p) => (flat.has(p) ? { ...p, m: p.m.map((v, i) => (i === 13 ? flat.get(p) / S : v)) } : p))
   return sc
 }
 
