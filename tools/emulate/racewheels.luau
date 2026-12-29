@@ -299,6 +299,40 @@ do
 		end
 	end
 end
+-- A fast wheel's blur (client/MotionBlur) stays on its wheel: traffic is moved after the blur's own
+-- step in a frame, and discs placed by that step stood a frame behind, beside the door.
+do
+	local Blur = emu.require(client.MotionBlur)
+	Blur.start()
+	for i = 1, 6 do
+		local m = Kit.car({ model = ids[i], color = "#1e6fd0" }, 1.6, 0.9, folder)
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = 0
+			end
+		end
+		local cf, rig = CFrame.new(0, 5, 400 * i), nil
+		for _ = 1, 4 do
+			Blur._step()
+			cf = cf * CFrame.new(0, 0, 90 / 60)
+			m:PivotTo(cf)
+			rig = Wheels.roll(m, nil, cf, 1 / 60)
+		end
+		local e = rig and Blur._entries[rig]
+		if not e or not e.discs or not e.discsOn then
+			print(`blur {ids[i]}: no discs at 90 studs a second`)
+			bad += 1
+			continue
+		end
+		for _, d in e.discs do
+			local off = (cf:ToObjectSpace(d.rim.CFrame).Position - d.centre) * Vector3.new(0, 1, 1)
+			if off.Magnitude > 0.05 then
+				print(`blur {ids[i]}: a disc is {string.format("%.2f", off.Magnitude)} studs off its wheel`)
+				bad += 1
+			end
+		end
+	end
+end
 print(`{#ids} cars, {bad} problem(s)`)
 if bad > 0 then
 	error("still wheels", 0)

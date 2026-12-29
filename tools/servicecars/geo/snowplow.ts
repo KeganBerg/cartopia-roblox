@@ -1,4 +1,4 @@
-import { CylinderGeometry } from 'three'
+import { BufferGeometry, CylinderGeometry, Float32BufferAttribute } from 'three'
 import type { Kit } from '../CarModel'
 import type { ExoticFit, ExoticHelpers } from '../exoticCars'
 import { cabin } from '../rollCars/kit'
@@ -10,6 +10,25 @@ import { SIDES, beacon, box, bumper, endWindow, grab, grille, handle, lamp, ligh
 // back. Our own drawing; the name is invented.
 
 export const SNOWPLOW = { len: 1.6, wid: 0.82, wheel: 0.19 }
+
+// The road salt: one lumpy heap filling the bed, highest in the middle and run down to its walls.
+function heap(k: Kit, y0: number, w: number, z0: number, z1: number) {
+  const nx = 14, nz = 14, at: number[] = []
+  const p = (i: number, j: number) => {
+    const u = (i / nx) * 2 - 1, v = (j / nz) * 2 - 1
+    const rise = (1 - u * u) ** 0.8 * (1 - v * v) ** 0.8
+    return [u * w, y0 + 0.022 + rise * (0.15 + 0.018 * Math.sin(i * 1.9 + j * 0.8) * Math.cos(j * 1.7 - i * 0.6)), z0 + ((v + 1) / 2) * (z1 - z0)]
+  }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const a = p(i, j), b = p(i + 1, j), c = p(i + 1, j + 1), d = p(i, j + 1)
+    at.push(...a, ...c, ...b, ...a, ...d, ...c)
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(at, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Array((at.length / 3) * 2).fill(0), 2))
+  g.computeVertexNormals()
+  k.add('salt', g)
+}
 
 export function snowplowGeo(k: Kit, _fit: ExoticFit, h: ExoticHelpers) {
   const r = SNOWPLOW.wheel
@@ -57,7 +76,7 @@ export function snowplowGeo(k: Kit, _fit: ExoticFit, h: ExoticHelpers) {
   const d1 = 0.08
   shell(k, 'paint', { z0: d0, z1: d1, w: W, yb: 0.42, yt: 0.84, r: 0.02 })
   k.add('dark', box(W * 2 - 0.06, 0.04, d1 - d0 - 0.06), [0, 0.83, (d0 + d1) / 2])
-  k.add('cream', new CylinderGeometry(0.3, 0.36, d1 - d0 - 0.1, 12, 1, false, 0, Math.PI), [0, 0.82, (d0 + d1) / 2], [Math.PI / 2, 0, Math.PI / 2], [1, 1, 0.35])
+  heap(k, 0.82, W - 0.03, d0 + 0.03, d1 - 0.03)
   k.add('paint', rbox(W * 2, 0.16, 0.04, 0.01), [0, 0.92, d1 + 0.01])
   for (const sd of SIDES) for (let z = d0 + 0.1; z < d1; z += 0.18) k.add('paint', rbox(0.02, 0.42, 0.03, 0.006), [sd * (W + 0.008), 0.63, z])
   // Frame under it and the tank.

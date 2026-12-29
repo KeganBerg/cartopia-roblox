@@ -11,6 +11,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local BubbleRow = require(script.Parent.Parent.BubbleRow)
+local HudClear = require(script.Parent.Parent.HudClear)
 local TapPop = require(script.Parent.Parent.TapPop)
 local Placement = require(script.Parent.Parent.Placement)
 local TownLife = require(script.Parent.Parent.TownLife)
@@ -108,6 +109,11 @@ local function update(holder: Instance, ctx: any, open: (string) -> ())
 			local w = b.row.set(text :: string)
 			if b.shadow.Size.X.Offset ~= w then
 				b.shadow.Size = UDim2.fromOffset(w, H)
+			end
+			-- (Not behind the HUD's top-centre pills, as the job bubbles.)
+			local vis = not HudClear.hides(b.gui, w / 2)
+			if b.gui.Enabled ~= vis then
+				b.gui.Enabled = vis
 			end
 		end
 	end
