@@ -112,12 +112,12 @@ local function venueScene(look: any, dressed: boolean): Model?
 	if kept then
 		return kept:Clone()
 	end
-	local m, far = Builder.venue(id)
-	m = m or Builder.build("race:main")
+	local m = Builder.build(`race:{id}`) or Builder.build("race:main")
 	if not m then
 		return nil
 	end
 	m:PivotTo(CFrame.new())
+	local far = Builder.build(`race:{id}:far`)
 	if far then
 		far:PivotTo(CFrame.new())
 		far.Parent = m

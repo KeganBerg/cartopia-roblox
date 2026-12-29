@@ -83,19 +83,4 @@ function Preload.run(roots: { Instance? }, secs: number, progress: ((number, num
 	end
 end
 
--- Starts fetching them and answers straight away with a wait: call it to hold until all are in, or
--- until `secs` seconds have passed since the start.
-function Preload.start(roots: { Instance? }): (number) -> ()
-	local began, done = os.clock(), false
-	task.spawn(function()
-		Preload.run(roots, 30)
-		done = true
-	end)
-	return function(secs: number)
-		while not done and os.clock() - began < secs do
-			task.wait(0.05)
-		end
-	end
-end
-
 return Preload
