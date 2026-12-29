@@ -41,7 +41,7 @@ type Arrival = {
 
 local arrivals: { [Player]: Arrival } = {}
 -- Someone sliding out: a copy of them at the wheel, waiting there unseen from when the door starts to open.
-type Ghost = { model: Model, parts: { BasePart }, from: { BasePart }, at: { CFrame }, base: CFrame, side: number, t: number }
+type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, side: number, t: number }
 
 local leaving: { [Player]: { car: Model, door: any, ghost: Ghost? } } = {}
 local outs: { [Player]: { ghost: Ghost, character: Model } } = {}
@@ -147,16 +147,13 @@ local function ghostOf(driver: Instance, side: number, base: CFrame): Ghost?
 		return nil
 	end
 	copy.Name = "GettingOut"
-	local g: Ghost = { model = copy :: Model, parts = {}, from = {}, at = {}, base = base, side = side, t = 0 }
-	-- (The copy's parts come in the same order as the ones they're copied from.)
-	local theirs = driver:GetDescendants()
-	for i, d in copy:GetDescendants() do
+	local g: Ghost = { model = copy :: Model, parts = {}, at = {}, base = base, side = side, t = 0 }
+	for _, d in copy:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
 			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
 			table.insert(g.parts, d)
-			table.insert(g.from, theirs[i] :: BasePart)
-			table.insert(g.at, base:ToObjectSpace((theirs[i] :: BasePart).CFrame))
+			table.insert(g.at, base:ToObjectSpace(d.CFrame))
 		end
 	end
 	for _, d in copy:GetDescendants() do
@@ -262,14 +259,8 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 			-- (It rides along with them, till they've gone from the seat.)
 			local g = l.ghost
 			g.base = root.CFrame * CFrame.Angles(0, math.pi, 0)
-			local gone = not car:FindFirstChild("Driver")
-			for i, p in g.from do
-				if p.Parent and not gone then
-					g.at[i] = g.base:ToObjectSpace(p.CFrame)
-				end
-			end
 			slide(g, 0)
-			if gone then
+			if not car:FindFirstChild("Driver") then
 				CarDrive.show(g.model, true)
 			end
 		end

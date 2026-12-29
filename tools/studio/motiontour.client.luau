@@ -513,6 +513,12 @@ local function friend()
 	local last, t0, none, two, nobody, twice, place = "", os.clock(), 0, 0, 0, 0, nil
 	local seenCar, frame, slow = false, 0, 0
 	local watch = RunService.RenderStepped:Connect(function(dt)
+		-- (Nothing over the picture.)
+		for _, g in player.PlayerGui:GetChildren() do
+			if g:IsA("ScreenGui") and g.Enabled then
+				g.Enabled = false
+			end
+		end
 		local c = other.Character
 		local car = c and c:FindFirstChild("Car")
 		local f = workspace:FindFirstChild("LeftCars")

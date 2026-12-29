@@ -185,8 +185,16 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		w.Enabled = true
 		w.Parent = p
 		p.Parent = rig
+		-- (Glasses: an accessory holds its part, and comes before or after the others as it likes.)
+		local glasses, handle = Instance.new("Accessory"), Instance.new("Part")
+		handle.Name, handle.Size, handle.CFrame = "Handle", Vector3.new(1, 0.3, 0.3), root.CFrame
+		handle.Parent = glasses
+		glasses.Parent = rig
+		local w2 = Instance.new("WeldConstraint")
+		w2.Enabled = true
+		w2.Parent = handle
 		rig.Parent = car
-		rel[p] = CFrame.new()
+		rel[p], rel[handle] = CFrame.new(), CFrame.new()
 		-- (No event fires in Lune: measured again as when more of a car comes.)
 		return rig
 	end
