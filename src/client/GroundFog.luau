@@ -1,12 +1,13 @@
 --!strict
--- Light, drifting ground fog: a thin veil lying in patches over the fields, the water, the roads and
--- the city's streets, and a touch more haze in the air with it (DayNight.mist). Thickest at sunrise
--- and sunset, thin at noon, a little different every day (shared/FogLook has the sums).
+-- Drifting fog: banks of it standing in patches over the fields, the water, the roads and the city's
+-- streets, from the ground up round the street lamps, and a touch more haze in the air with it
+-- (DayNight.mist). Thickest at sunrise and sunset, thin at noon, a little different every day
+-- (shared/FogLook has the sums).
 --
---   - Low wisps: a pool of unseen boxes, each letting out a few big, soft, slow puffs that drift with
+--   - Banks: a pool of unseen boxes, each letting out a few big, soft, slow puffs that drift with
 --     the air. Boxes are laid on open ground found with rays, never on roofs, indoors or up close:
 --     each melts away before the camera reaches it, so nothing ever fills the screen.
---   - Depth: over the low wisps stand a few taller, thinner rolls that move faster, so the fog has a
+--   - Depth: among them stand a few taller, thinner rolls that move faster, so the fog has a
 --     near and a far side as you go through it. Each bank is lit for where it stands: glowing towards
 --     a low sun, cool in the shade of a hill or a building (FogLook.scatter). The warm fog under
 --     the street lamps is client/FogLight's.
@@ -42,8 +43,10 @@ GroundFog.PEAK, GroundFog.PEAK_HIGH = 0.6, 0.8 -- how solid one puff is at full 
 GroundFog.MOONGLOW = 0.4 -- how much of its colour it keeps in the dark
 GroundFog.HIGH = 70 -- the camera this far over the ground is looking down on the land
 local LIFE = 13 -- seconds a puff lasts, about
-local LIVE = 7 -- puffs in the air over each box
-GroundFog.SIZE = 23 -- studs a puff is, near the ground
+local LIVE = 10 -- puffs in the air over each box
+-- How high over the ground the banks reach (Kegan, 2026-12-29: "much higher"): up round the street lamps.
+GroundFog.TOP = 34
+GroundFog.SIZE = 26 -- studs a puff is, near the ground
 GroundFog.SPREAD = 2.3 -- a bank's box, in puffs
 
 -- Cooler than sunlit snow by day and at sunset, paler than the streets by night: fog the colour of
@@ -109,7 +112,7 @@ local function make(tall: boolean): Wisp
 	e.Rate = LIVE / LIFE
 	e.Rotation = NumberRange.new(-8, 8)
 	e.RotSpeed = NumberRange.new(-1, 1)
-	e.Squash = NumberSequence.new(if tall then -0.9 else -1.3) -- wide and low: it hugs the ground, about to a car's windows
+	e.Squash = NumberSequence.new(if tall then -0.6 else -0.9) -- wide rolls, one over another
 	e.LightInfluence = 1
 	e.LightEmission = 0
 	e.LocalTransparencyModifier = 1
@@ -196,9 +199,11 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 		end
 	end
 	local box = size * GroundFog.SPREAD
-	w.part.Size = Vector3.new(box, 1, box)
+	-- (From above only the lie of it shows: flat on the land.)
+	local deep = if high then 1 else GroundFog.TOP * (if tall then 1 else 0.8)
+	w.part.Size = Vector3.new(box, deep, box)
 	-- (The puffs leave its front, along the drift FogLook.lies moves with.)
-	local at = g + Vector3.new(0, size * (if tall then 0.24 else 0.14), 0)
+	local at = g + Vector3.new(0, size * (if tall then 0.24 else 0.14) + (deep - 1) / 2, 0)
 	w.part.CFrame = CFrame.lookAt(at, at + Vector3.new(2, 0, 0.9))
 	w.air.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.75, size * 0.12), NumberSequenceKeypoint.new(1, size * 1.15, size * 0.12) })
 	-- (Drawn a little toward the camera, or the ground cuts each puff in half.)

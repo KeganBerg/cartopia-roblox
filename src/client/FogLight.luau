@@ -1,7 +1,7 @@
 --!strict
 -- Lamplight standing in the fog (Kegan, 2026-12-29: "Volumetric fog"). Roblox has no volumetric fog of
--- its own, so the fog that a street lamp would light is really there: low billows of it drifting
--- through the lamplight on the ground under each lamp near you at night, in the lamp's own colour,
+-- its own, so the fog that a street lamp would light is really there: billows of it drifting through
+-- the lamplight, from the ground to just over each lamp near you at night, in the lamp's own colour,
 -- among the cool, dark banks of client/GroundFog. (Fog sinking from the lamp itself read as steam.)
 --
 --   - Only while there's fog (GroundFog's amount, DayNight.mist), and swelling as a bank rolls through
@@ -26,7 +26,7 @@ local FogLight = {}
 
 -- peak: how solid one billow is; live: how many hang under each lamp; low, high: a lamp's height over the ground, for it to have any
 -- (a floor lamp or a tower's has none); count: lamps lit at once.
-FogLight.LAMP = { peak = 0.62, reach = 230, low = 8, high = 60, count = 9, countLow = 3, live = 9, liveLow = 4 }
+FogLight.LAMP = { peak = 0.62, reach = 230, low = 8, high = 60, count = 9, countLow = 3, live = 14, liveLow = 6 }
 local LIFE = 9 -- seconds a billow lasts, about
 
 type Glow = { part: Part, air: ParticleEmitter, level: number, shown: number }
@@ -51,8 +51,8 @@ local function make(): Glow
 	e.Lifetime = NumberRange.new(LIFE * 0.85, LIFE * 1.15)
 	e.Rotation = NumberRange.new(-8, 8)
 	e.RotSpeed = NumberRange.new(-1, 1)
-	-- (Low and wide, like the banks it's part of.)
-	e.Squash = NumberSequence.new(-1.2)
+	-- (Wide rolls, like the banks it's part of.)
+	e.Squash = NumberSequence.new(-0.8)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 12, 2), NumberSequenceKeypoint.new(1, 18, 2) })
 	local k = FogLight.LAMP.peak
 	e.Transparency = NumberSequence.new({
@@ -106,7 +106,9 @@ function FogLight.step(t: number, dt: number)
 	for p, h in keep do
 		if not lit[p] then
 			local o = table.remove(spare) or make()
-			o.part.CFrame = CFrame.new(p.Position - Vector3.new(0, h - 2.5, 0))
+			-- (From the ground to just over the lamp.)
+			o.part.Size = Vector3.new(22, h, 22)
+			o.part.CFrame = CFrame.new(p.Position - Vector3.new(0, h * 0.45, 0))
 			o.air.Color = ColorSequence.new(p.Color)
 			o.air.Rate = (if low then L.liveLow else L.live) / LIFE
 			o.level, o.shown = 0, 1

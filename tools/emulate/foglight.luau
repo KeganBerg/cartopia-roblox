@@ -138,7 +138,8 @@ print("  night street", n, banks, "mist", DayNight.mist)
 check(n >= (if low then 2 else 4) and n <= (if low then 3 else 9), "the fog under the lamps is lit at night")
 check(banks >= (if low then 3 else 8), "banks lie along the street")
 for _, o in Light.state().list do
-	check(o.part.CFrame.Position.Y < 4, "it lies on the ground, under the lamp")
+	local y, h = o.part.CFrame.Position.Y, o.part.Size.Y / 2
+	check(y - h > -1 and y - h < 4 and y + h > 22 and y + h < 30, `it stands from the ground to the lamp ({y - h} to {y + h})`)
 	break
 end
 check(j < 0.05, `nothing jumps, standing ({j})`)
