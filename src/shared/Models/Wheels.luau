@@ -48,6 +48,7 @@ export type Rig = {
 	last: CFrame?, -- where the car was last frame (follow)
 	spin: number?, -- how fast the wheels are rolling, radians a second (set by turn)
 	own: boolean?, -- this player's own driven car (client/MotionBlur keeps its body crisp)
+	slip: number?, -- how far it's sliding (shared/Drift), for a car follow steers
 }
 
 -- Called with each rig and the CFrame its car stands at every time its wheels are put in place
@@ -229,6 +230,15 @@ function Wheels.backs(r: Rig?): { Spot }
 	return Wheels.BACKS
 end
 
+-- The front wheels' angle for a car sliding by `slip` (shared/Drift, +: going left of its nose): they come
+-- round from where they're steered to point along the slide, as a driver holding a drift would have them.
+local SLIDE_FROM, SLIDE_OVER = math.rad(6), math.rad(12)
+function Wheels.counter(steer: number, slip: number): number
+	local k = math.clamp((math.abs(slip) - SLIDE_FROM) / SLIDE_OVER, 0, 1)
+	k = k * k * (3 - 2 * k)
+	return steer + (math.clamp(-slip, -Wheels.MAX_LOCK, Wheels.MAX_LOCK) - steer) * k
+end
+
 local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
 end
@@ -256,6 +266,7 @@ function Wheels.follow(r: Rig, model: Model, pivot: CFrame, dt: number, lift: { 
 	-- Positive when turning right (the nose swinging towards the car's -X).
 	local yawRate = -wrap(math.atan2(nf.X, nf.Z) - math.atan2(lf.X, lf.Z)) / dt
 	local want = if math.abs(speed) > 1 then math.clamp(math.atan(yawRate * r.base / speed), -MAX_STEER, MAX_STEER) else r.steer
+	want = Wheels.counter(want, r.slip or 0)
 	Wheels.turn(r, dt, speed, r.steer + (want - r.steer) * math.min(1, dt * 8))
 	local cfs = table.create(#r.parts)
 	local moved: { BasePart } = {}

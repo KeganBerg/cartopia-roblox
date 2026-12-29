@@ -3,6 +3,7 @@
     "src/server/Arena.luau",
     "src/server/CityKey.luau",
     "src/server/CityServices.luau",
+    "src/server/CoastSites.luau",
     "src/server/Cove.luau",
     "src/server/CrewNews.luau",
     "src/server/Derby.luau",

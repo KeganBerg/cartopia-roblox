@@ -17,11 +17,12 @@ const OUT = 'build/roadblocks'
 const PARTS = {
   land: 'farms highvale cells world serverLandscape serverFunSpots',
   city: 'velora cityprops trees',
-  far: 'fixed IslandTown IslandCoast IslandSpots IslandEmber IslandJungle IslandCover IslandSites IslandRaces IslandRentals IslandTemple DesertTown DesertSites DesertPlaces DesertRally DesertSpeed DesertHQ DesertQuests SnowTown SnowPlaces SnowLifts SnowSlopes IceRaces SnowLake SnowLeapSite ValePlaces SnowWoods ValleyPlaces PrisonPlaces Route55 OldTown FathomGate FathomExit islandroad trialgates oldroad signposts',
+  far: 'fixed IslandTown IslandCoast IslandSpots IslandEmber IslandJungle IslandCover IslandSites IslandRaces IslandRentals IslandTemple DesertTown DesertSites DesertPlaces DesertRally DesertSpeed DesertHQ DesertQuests SnowTown SnowPlaces SnowLifts SnowSlopes IceRaces SnowLake SnowLeapSite ValePlaces SnowWoods ValleyPlaces PrisonPlaces Route55 OldTown FathomGate FathomExit islandroad trialgates coastsites oldroad signposts',
   near: 'DesertCover scatter',
 }
 // What stands in a road on purpose: [road, source, piece, why].
 const MEANT = [
+  [/^pit stop$/, /^coastsites$/, /./, "a pit stop's own canopy, rig, tyres and cones, round its box"],
   [/^beyond$/, /^SnowPlaces:fountain$/, /^Basin/, 'Hollowmere Lodge: its forecourt turns round the fountain'],
   [/^beyond$/, /^DesertSites:bridge$/, /^BridgeRail$/, "the Hoodoo bridge's rail, at the deck's very edge"],
   [/^highway$/, /^metro fixed$/, /^(Edge|GantryLeg)$/, "the city wall's cut and the sign gantry, at the deck's edge"],

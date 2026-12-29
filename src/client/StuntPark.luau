@@ -231,7 +231,8 @@ end
 -- Tyre smoke while the park slides the car round the Drift Ring: the same thick smoke as a real
 -- drift (client/DriftFx), the see-through kind, as it's this player's own car.
 local function smokeAt(cf: CFrame?)
-	DriftFx.at("park", cf or CFrame.identity, if cf then math.rad(34) else 0, true)
+	-- (The park turns the drawn body by `slip` over a car that goes where its avatar faces.)
+	DriftFx.at("park", if cf then cf * CFrame.Angles(0, slip, 0) else CFrame.identity, if cf then -slip else 0, true, CarDrive.wheels())
 end
 
 -- What's under the car (ramps carry a Kick).

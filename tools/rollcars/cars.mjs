@@ -473,4 +473,13 @@ export const ROLL_CARS = [
     shape: { len: 1.7, wid: 0.87, body: 0.288, lift: 0.06, cabinLen: 0.84, cabinH: 0.142, cabinZ: -0.33, taper: 0.4, fastback: 0.64, hood: 0, wheel: 0.146, drop: 0, nose: 0.02 },
     wheels: { rim: 'five', rimColor: '#c8923f', caliper: '#14171c', seat: '#6b3a22' },
   },
+  // The Coast to Coast race's prize for a first Gold (Roblox only, shared/CoastRace; Kegan's approved
+  // plan 2026-12-29, look shown to him before it goes in): a long grand tourer with a sun in its
+  // mouth and another in its tail. PI 128. Never rolled, sold or in a crate; event: nothing sells it.
+  {
+    id: 'sunchaser', name: 'Sunchaser', body: 'sunchaser', geo: 'sunchaserGeo', cls: 'super', price: 700000, unlockLevel: 1, event: true,
+    power: 143, grip: 116, weight: 28, skill: 'slipstream', likes: ['motel', 'diner', 'garage'], colors: ['#f57a12', '#2f2a6b', '#0f7d86'],
+    shape: { len: 1.62, wid: 0.88, track: 0.408, body: 0.22, lift: 0.07, cabinLen: 0.7, cabinH: 0.17, cabinZ: -0.12, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.16, drop: 0, nose: 0.05 },
+    wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#c8372d', seat: '#6b3a22' },
+  },
 ]

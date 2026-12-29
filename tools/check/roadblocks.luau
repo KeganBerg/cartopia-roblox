@@ -213,6 +213,16 @@ do
 	end
 	wild(4, 0, Away.way(4).len)
 	wild(5, 0, Away.way(5).len)
+	-- The Coast to Coast's pit stops: their concrete, and the ground a car turns in and out over.
+	local C = S("CoastRace")
+	for _, pit in C.PITS do
+		local list = {}
+		for d = -C.PAD.l / 2 - 2, C.PAD.l / 2 + 2, 8 do
+			local x, y, z = C.at(pit.s + d, pit.side)
+			table.insert(list, { x, y, z })
+		end
+		road("pit stop", 13, list)
+	end
 end
 local CELL = 60
 local grid = {}
@@ -556,6 +566,12 @@ part("trialgates", function()
 		Gates.build(w, r, t.gates[r.id], 1400)
 	end
 	folder("trialgates", w)
+end)
+part("coastsites", function()
+	local w = Instance.new("Folder")
+	w.Parent = game.Workspace
+	emu.require(SSS.Server.CoastSites).build(w)
+	folder("coastsites", w)
 end)
 for _, m in { "Landscape", "FunSpots" } do
 	part("server " .. m, function()
