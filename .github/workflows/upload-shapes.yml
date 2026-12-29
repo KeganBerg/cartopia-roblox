@@ -1,6 +1,6 @@
 # Sends this branch's new 3D shapes to Roblox and writes their ids back to the branch, so they can be
 # looked at in Studio before anything is merged. Nothing is published: the live game doesn't change.
-# Third run: the Iron Curtain, the bubble-top and the roofs changed after the second.
+# Fourth run: roofs that a wheel close by had bent, and the far shapes for the traffic.
 # (Kegan approved this on 2026-12-29. For this branch only; taken out again before it's merged.)
 name: Upload shapes for a Studio look
 on:

@@ -22,6 +22,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
+import { farCar } from './far.mjs'
 import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
 import { parkCars } from './parked.mjs'
 import { cutDoors } from './doors.mjs'
@@ -426,6 +427,11 @@ function eachShape(tris, P) {
   }
   return out
 }
+
+// The cars the traffic drives (client/WorldLife's pool, shared/ServiceFleet, shared/IslandTraffic): each
+// also as it looks from far off, "far:<car>" (far.mjs).
+const FAR = new Set('pip civic trail miata stallion rally camper hotshot ridgeback kitsune schoolbus shaggy scoops courier crusher bug woodie hauler cruiser buggy bandit lemans speedster keibox lowrider paddle stretch fireline tusker'.split(' '))
+const isFar = (model) => model.kind === 'car' && (FAR.has(model.id) || model.id.startsWith('svc:'))
 
 const isScenery = (model) => model.kind === 'building' || /^(landmark|rescue):/.test(model.id) && model.id !== 'rescue:truck'
 
@@ -847,6 +853,14 @@ export function convert(data) {
       const white = lookId({ c: '#fafafa', o: 1 }, false, true)
       for (const p of chequered) p.splice(0, p.length, 'b', ...p.slice(1, 11), white)
       if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
+    }
+    if (isFar(model)) {
+      out[`far:${name}`] = farCar(parts, meshes, looks).map((g) => {
+        const m = cleanMesh(g.pos, null, g.idx, true), b = bounds(m.pos)
+        m.pos = m.pos.map((x, i) => (x - b.c[i % 3]) / SCALE)
+        m.size = b.s.map((x) => x / SCALE)
+        return ['m', ...b.c, 0, 0, 0, 1, ...b.s.map((x) => Math.max(THIN, x)), lookId({ c: g.color, o: 1, mat: g.material }, g.paint, false), remember(m, `far:${name}`)]
+      })
     }
     out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id, model.bare) : parts
   }

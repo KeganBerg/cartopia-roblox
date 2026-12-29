@@ -43,6 +43,14 @@ function Detail.phone(): boolean
 	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
 
+-- How tall the picture is, in pixels, for judging how big something is on screen (a phone's when a
+-- Studio test asks for phone detail in a big window).
+function Detail.height(): number
+	local cam = workspace.CurrentCamera
+	local h = if cam then cam.ViewportSize.Y else 800
+	return if forced() == "phone" then math.min(h, 400) else h
+end
+
 function Detail.low(): boolean
 	local f = forced()
 	if f then

@@ -89,7 +89,13 @@ function rig(k: Kit, full: boolean) {
   // The coupling, air lines looping from cab to trailer, the tractor's frame and its wings.
   for (const sd of SIDES) k.add('black', rbox(0.05, 0.09, 2.0, 0.01), [sd * 0.17, 0.27, 1.6])
   k.add('black', new CylinderGeometry(0.2, 0.22, 0.05, 26), [0, 0.35, 1.08])
-  for (const [i, p] of (['tail', 'chrome', 'black'] as const).entries()) tube(k, p, [[-0.1 + i * 0.1, 0.8, 1.46], [-0.1 + i * 0.1, 0.62, 1.43], [-0.08 + i * 0.08, 0.72, 1.38]] as V3[], 0.008, 12, 6)
+  if (!full) k.add('black', rbox(0.3, 0.03, 0.06, 0.006), [0, 0.3, 1.36])
+  for (const [i, p] of (['tail', 'chrome', 'black'] as const).entries()) {
+    // (To the box's front, or with no box on, down to their couplings on the frame.)
+    const x = -0.1 + i * 0.1
+    tube(k, p, (full ? [[x, 0.8, 1.46], [x, 0.62, 1.43], [x * 0.8, 0.72, 1.38]] : [[x, 0.8, 1.46], [x, 0.6, 1.41], [x * 0.8, 0.42, 1.37], [x * 0.8, 0.31, 1.36]]) as V3[], 0.008, 12, 6)
+    k.add('dark', new CylinderGeometry(0.014, 0.014, 0.03, 10), [x, 0.8, 1.462], [Math.PI / 2, 0, 0])
+  }
 
   // ---- The other axles: twins on the drive axles and the trailer.
   const tyre = (w: number) => { const h = w / 2; return new LatheGeometry([[0.62, 0.8], [0.78, 0.97], [0.9, 0.98], [0.975, 0.88], [1, 0.7], [1, 0.12], [0.955, 0.07], [0.955, -0.07], [1, -0.12], [1, -0.7], [0.975, -0.88], [0.9, -0.98], [0.78, -0.97], [0.62, -0.8]].map(([a, b]) => new Vector2(r * a, -h * b)), 24).rotateZ(Math.PI / 2) }

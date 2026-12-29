@@ -290,19 +290,32 @@ export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: nu
     }
     return top
   }
+  // The cabin's glass: its foot and its top.
+  let belt = Infinity, roof = Infinity, cab = [0, 0]
+  for (const g of k.parts.get('glass') ?? []) {
+    const { lo, hi } = box3(tri(g))
+    if (hi[0] - lo[0] < 0.2 || hi[2] - lo[2] < 0.12 || (roof < Infinity && hi[1] <= roof)) continue
+    belt = lo[1]; roof = hi[1]; cab = [lo[2] - 0.02, hi[2] + 0.02]
+  }
   // Fenders up over the tyres.
   if (fit.lift !== false) wz.forEach((zz, n) => {
     // (The lowest the paint gets over the whole of the tyre, inside edge to out.)
     const top = Math.min(...[-0.52, -0.2, 0.18].map((at) => over(track[n] + tyre * at, zz)))
     const need = r + R + 0.03 - top
     if (!(need > 0) || !Number.isFinite(top) || need > r) return
-    for (const list of k.parts.values()) for (const g of list) {
+    // (The cabin over them stays as it was drawn, or a wheel close by would bend its roof: nothing moves
+    // from halfway up the glass, and a small piece moves whole, from where it stands. What stands on
+    // one fender, ahead of the cabin or behind it, goes up with it.)
+    const from = Math.max(belt, top + 0.004), stays = (y: number) => 1 - ease((y - from) / Math.max(0.02, (roof - from) * 0.5))
+    for (const [part, list] of k.parts) for (const g of list) {
       const pos = g.getAttribute('position'), a = pos.array as Float32Array
+      const { lo, hi } = box3(a), alone = (lo[0] > 0.02 || hi[0] < -0.02) && (hi[2] < cab[0] || lo[2] > cab[1])
+      const foot = alone ? 1 : part !== 'paint' && hi[1] - lo[1] < 0.1 ? stays(lo[1]) : null
       let moved = false
       for (let i = 0; i < a.length; i += 3) {
         const q = (a[i + 2] - zz) / (r * 1.55), f = Math.exp(-q * q)
         if (f < 0.01) continue
-        const w = f * ease((Math.abs(a[i]) - (track[n] - tyre * 2.1)) / (tyre * 1.4)) * ease((a[i + 1] - r) / (top - r - 0.01))
+        const w = f * ease((Math.abs(a[i]) - (track[n] - tyre * 2.1)) / (tyre * 1.4)) * ease((a[i + 1] - r) / (top - r - 0.01)) * (foot ?? stays(a[i + 1]))
         if (w > 0.001) { a[i + 1] += need * w; moved = true }
       }
       if (moved) { pos.needsUpdate = true }
