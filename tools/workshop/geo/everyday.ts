@@ -213,8 +213,14 @@ const CARS: Record<string, (k: Kit, b: Body, fit: Fit) => void> = {
       if (a - c < 0.13) continue
       band(k, b, 'wood', a, c, () => b.low + h * 0.26, () => b.low + h * 0.78, 0.0035)
       for (const y of [0.23, 0.78]) band(k, b, 'seat', a + 0.004, c - 0.004, () => b.low + h * y, () => b.low + h * (y + 0.045), 0.006)
-      const n = Math.max(1, Math.round((a - c) / 0.17))
-      for (let i = 0; i <= n; i++) { const z = a - ((a - c) * i) / n; band(k, b, 'seat', z + 0.006, z - 0.006, () => b.low + h * 0.25, () => b.low + h * 0.8, 0.006) }
+      // Posts between the panels. On a four-door the shut line between the doors runs down one of them
+      // (its line leans back a little), never loose across a panel.
+      const four = (b.cf + b.cr) / 2 - 0.0345, cut = b.st.four && four < a - 0.04 && four > c + 0.04 ? [a, four, c] : [a, c]
+      const post = (z: number, w: number) => band(k, b, 'seat', z + w, z - w, () => b.low + h * 0.25, () => b.low + h * 0.8, 0.006)
+      for (let s = 0; s + 1 < cut.length; s++) {
+        const from = cut[s], to = cut[s + 1], n = Math.max(1, Math.round((from - to) / 0.17))
+        for (let i = s ? 1 : 0; i <= n; i++) post(from - ((from - to) * i) / n, i === n && to === four ? 0.0075 : 0.006)
+      }
     }
     if (roofFree(fit)) surfboard(k, b, rack(k, b), 0.52)
   },
