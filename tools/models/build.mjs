@@ -33,6 +33,7 @@ import { cutDoors } from './doors.mjs'
 import { tuckWells } from './wells.mjs'
 import { freeBrakes } from './brakes.mjs'
 import { panes } from './panes.mjs'
+import { exhaustText, findExhausts } from './exhausts.mjs'
 import { kartScene } from './props/kartart.mjs'
 import { dressFar, dressStrip } from './props/venueart.mjs'
 import { carton, cone, gantry, grandstand, prizebox, worker, palmtree, marram } from './props/kartprops.mjs'
@@ -1353,6 +1354,8 @@ export function convert(data) {
   for (const [car, list] of Object.entries(data.wheelsOf ?? {})) wheels[car] = toParts(car, list)
   const brakes = {}
   for (const [car, list] of Object.entries(data.brakesOf ?? {})) brakes[car] = toParts(car, list)
+  const exhausts = {}
+  for (const [car, byMod] of Object.entries(data.exhaustsOf ?? {})) exhausts[car] = Object.fromEntries(Object.entries(byMod).map(([mod, tips]) => [mod, exhaustText(tips, SCALE)]))
   const rims = {}
   for (const [car, list] of Object.entries(data.rimsOf ?? {})) rims[car] = toParts(car, list)
   const panelDrops = {}
@@ -1386,7 +1389,7 @@ export function convert(data) {
   const glass = {}
   for (const [id, p] of Object.entries(data.panes ?? {}))
     glass[id] = Object.fromEntries(Object.entries(p).map(([end, list]) => [end, list.map((x, n) => (n === list.length - 1 ? x : x * SCALE))]))
-  return { models: out, panes: glass, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, brakes, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
+  return { models: out, panes: glass, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, brakes, exhausts, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
 }
 
 // The game's own prop pictures (tools/models/props: the Catacombs' stacked bone ends), as textures
@@ -1579,6 +1582,7 @@ Catalog.LOOKS = {
   for (const [car, list] of Object.entries(result.brakes ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s windshield and rear window (tools/models/panes.mjs), for the rain that runs over them\n-- (client/RainGlass says what the numbers are), in studs from the car\'s middle on the ground.\nCatalog.PANES = {\n'
   for (const [car, p] of Object.entries(result.panes ?? {})) cat += `\t[${str(car)}] = { ${lists(p)} },\n`
+  cat += exhaustBlock(result.exhausts)
   cat += '}\n\n-- Each car\'s stock rims (custom paint colours them).\nCatalog.RIMS = {\n'
   for (const [car, list] of Object.entries(result.rims ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- The car parts its custom paint panels ("panel:<car>:<hood|doors|roof|body>" models) take the\n-- place of: its paint.\nCatalog.PANEL_DROPS = {\n'
@@ -1739,6 +1743,13 @@ function useMade(dir) {
 
 // Reads the export: the models, and their shapes from the file beside it, one per line (too many
 // for one JSON string). Older exports carry the shapes inline.
+// Where each car's exhaust pipes open, as Catalog.luau has it.
+export function exhaustBlock(exhausts) {
+  let s = '}\n\n-- Where each car\'s exhaust pipes open (tools/models/exhausts.mjs), stock and with each exhaust mod on,\n-- for client/Exhaust: read with shared/ExhaustPops.tips. "": no pipe to be seen.\nCatalog.EXHAUSTS = {\n'
+  for (const [car, byMod] of Object.entries(exhausts ?? {})) s += `\t[${JSON.stringify(car)}] = { ${Object.entries(byMod).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ')} },\n`
+  return s
+}
+
 export function loadModels(file) {
   const data = typeof file === 'string' ? JSON.parse(readFileSync(file, 'utf8')) : file
   if (!data.geos && data.geosFile) {
@@ -1762,6 +1773,7 @@ export function loadModels(file) {
   tuckWells(data)
   freeBrakes(data)
   data.panes = panes(data)
+  findExhausts(data)
   addKartCircuits(data)
   addStrips(data)
   parkCars(data, trianglesOf, mul)
