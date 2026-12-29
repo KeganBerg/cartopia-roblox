@@ -80,6 +80,11 @@ local function sizeOf(p: any, turn: CFrame): Vector3
 	return Vector3.new(along(turn.RightVector), along(turn.UpVector), along(turn.LookVector))
 end
 
+-- A size in a piece's own box, along the axes of its part turned in it.
+function AnimalMeshes.along(turn: CFrame, size: Vector3): Vector3
+	return sizeOf({ w = size.X, h = size.Y, d = size.Z }, turn)
+end
+
 -- How a piece's part is turned in the piece's own box.
 function AnimalMeshes.turnOf(p: any): CFrame
 	-- (Asked for every piece of every animal each frame: straight from what's been worked out. A mesh

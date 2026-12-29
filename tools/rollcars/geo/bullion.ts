@@ -71,7 +71,7 @@ export function bullionGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const sd of SIDES) {
     k.add('black', rbox(0.1, 0.06, 0.01, 0.012), [sd * 0.31, 0.25, fz - 0.004])
     k.add('lamp', rbox(0.04, 0.04, 0.006, 0.008), [sd * 0.29, 0.25, fz + 0.002])
-    k.add('lamp', rbox(0.04, 0.04, 0.006, 0.008), [sd * 0.335, 0.25, fz - 0.002])
+    k.add('lamp', rbox(0.04, 0.04, 0.006, 0.008), [sd * 0.335, 0.25, fz + 0.002])
     k.add('amber', box(0.08, 0.008, 0.004), [sd * 0.31, 0.21, fz + 0.002])
   }
 

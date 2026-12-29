@@ -26,6 +26,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { draw, drawParts, setKey } from './parts.mjs'
 import { MeshoptSimplifier } from 'meshoptimizer'
+import { farCar } from './far.mjs'
 import { chequer, frameSign, markPads, mendBuilding, polishBuilding, pumpFaces, settleFaces, widenSigns } from './walk.mjs'
 import { parkCars } from './parked.mjs'
 import { cutDoors } from './doors.mjs'
@@ -116,6 +117,13 @@ const PACK_TRIS = 60000
 const DENSE = 400
 const KEEP = 0.4
 const ERROR = 0.004
+// The cars standing about in a building or a scene (showrooms, driveways, scrapyards) are scenery:
+// their densest meshes (over LEAN.dense triangles) are drawn with fewer.
+const LEAN = { dense: 2500, keep: 0.2, error: 0.012 }
+// Cars are looked at up close, and their lamps, badges and pillars have to stay round: each separate
+// shape in a car's mesh is simplified on its own, to within CAR.own of its own size (CAR.most web
+// units at most), and none bigger than CAR.bit keeps less than CAR.keep of its triangles.
+const CAR = { own: 0.022, most: 0.002, keep: 0.34, small: 24, bit: 0.3 }
 
 // ---------------------------------------------------------------------------------------------
 // Rendering
@@ -394,10 +402,52 @@ function bothSides(geo, idx) {
   }
 }
 
+// A car's mesh with each of its separate shapes simplified on its own (CAR).
+// (Open edges stay put: shapes that meet edge to edge, a side and its arch, never part.)
+function eachShape(tris, P) {
+  const at = new Map(), own = new Int32Array(P.length / 3)
+  for (let v = 0; v < own.length; v++) {
+    const k = `${Math.round(P[v * 3] * 1e4)},${Math.round(P[v * 3 + 1] * 1e4)},${Math.round(P[v * 3 + 2] * 1e4)}`
+    own[v] = at.get(k) ?? (at.set(k, at.size), at.size - 1)
+  }
+  const up = Int32Array.from({ length: at.size }, (_, i) => i)
+  const root = (x) => { while (up[x] !== x) x = up[x] = up[up[x]]; return x }
+  for (let i = 0; i < tris.length; i += 3) for (const j of [1, 2]) up[root(own[tris[i]])] = root(own[tris[i + j]])
+  const shapes = new Map()
+  for (let i = 0; i < tris.length; i += 3) {
+    const r = root(own[tris[i]]), l = shapes.get(r)
+    if (l) l.push(tris[i], tris[i + 1], tris[i + 2])
+    else shapes.set(r, [tris[i], tris[i + 1], tris[i + 2]])
+  }
+  const out = []
+  for (const list of shapes.values()) {
+    if (list.length / 3 <= CAR.small) { for (const v of list) out.push(v); continue }
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], to = new Map(), pos = []
+    const idx = list.map((v) => {
+      if (!to.has(v)) {
+        to.set(v, to.size)
+        for (let a = 0; a < 3; a++) { const x = P[v * 3 + a]; pos.push(x); lo[a] = Math.min(lo[a], x); hi[a] = Math.max(hi[a], x) }
+      }
+      return to.get(v)
+    })
+    const back = [...to.keys()], size = Math.max(...hi.map((h, a) => h - lo[a]))
+    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(idx), new Float32Array(pos), 3, Math.max(36, Math.floor((idx.length * (size < CAR.bit ? 0.1 : CAR.keep)) / 3) * 3), Math.min(CAR.most, size * CAR.own), ['ErrorAbsolute', 'LockBorder'])
+    for (const v of simple) out.push(back[v])
+  }
+  return out
+}
+
+// The cars the traffic drives (client/WorldLife's pool, shared/ServiceFleet, shared/IslandTraffic): each
+// also as it looks from far off, "far:<car>" (far.mjs).
+const FAR = new Set('pip civic trail miata stallion rally camper hotshot ridgeback kitsune schoolbus shaggy scoops courier crusher bug woodie hauler cruiser buggy bandit lemans speedster keibox lowrider paddle stretch fireline tusker'.split(' '))
+const isFar = (model) => model.kind === 'car' && (FAR.has(model.id) || model.id.startsWith('svc:'))
+
+const isScenery = (model) => model.kind === 'building' || /^(landmark|rescue):/.test(model.id) && model.id !== 'rescue:truck'
+
 // Welds vertices that share a position and normal, drops unused ones, and simplifies dense
 // meshes (unless keep: the far land's terrain, cut up by colour into loose facets that
 // simplifying would punch holes in). Returns positions, normals and indices.
-function cleanMesh(pos, nrm, idx, keep = false) {
+function cleanMesh(pos, nrm, idx, keep = false, car = false, scenery = false) {
   const map = new Map()
   const P = []
   const N = []
@@ -420,8 +470,10 @@ function cleanMesh(pos, nrm, idx, keep = false) {
   const tris = []
   for (let i = 0; i < I.length; i += 3) if (I[i] !== I[i + 1] && I[i + 1] !== I[i + 2] && I[i] !== I[i + 2]) tris.push(I[i], I[i + 1], I[i + 2])
   let out = tris
-  if (tris.length / 3 > DENSE && !keep) {
-    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(tris), new Float32Array(P), 3, Math.max(DENSE * 3, Math.floor((tris.length * KEEP) / 3) * 3), ERROR, [])
+  if (car && !keep) out = eachShape(tris, P)
+  else if (tris.length / 3 > DENSE && !keep) {
+    const lean = scenery && tris.length / 3 > LEAN.dense
+    const [simple] = MeshoptSimplifier.simplify(new Uint32Array(tris), new Float32Array(P), 3, Math.max(DENSE * 3, Math.floor((tris.length * (lean ? LEAN.keep : KEEP)) / 3) * 3), lean ? LEAN.error : ERROR, [])
     out = Array.from(simple)
   }
   // Compact to the vertices still used.
@@ -745,7 +797,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'))
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), model.kind === 'car', isScenery(model))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -767,7 +819,7 @@ export function convert(data) {
           for (let v = 0; v < pos.length; v += 3) for (let k = 0; k < 3; k++) pos[v + k] -= b.c[k]
           const flip = T?.mirrored
           const idx = flip ? m.idx.map((_, j, a) => a[j - (j % 3) + [0, 2, 1][j % 3]]) : m.idx
-          const baked = cleanMesh(pos, null, idx)
+          const baked = cleanMesh(pos, null, idx, false, model.kind === 'car', isScenery(model))
           baked.size = b.s
           const key = keep(baked, packOwner)
           add('m', b.c, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], b.s, key)
@@ -810,6 +862,14 @@ export function convert(data) {
       const white = lookId({ c: '#fafafa', o: 1 }, false, true)
       for (const p of chequered) p.splice(0, p.length, 'b', ...p.slice(1, 11), white)
       if (chequered.length) chequer(parts, chequered, lookId({ c: '#212121', o: 1 }, false, true))
+    }
+    if (isFar(model)) {
+      out[`far:${name}`] = farCar(parts, meshes, looks).map((g) => {
+        const m = cleanMesh(g.pos, null, g.idx, true), b = bounds(m.pos)
+        m.pos = m.pos.map((x, i) => (x - b.c[i % 3]) / SCALE)
+        m.size = b.s.map((x) => x / SCALE)
+        return ['m', ...b.c, 0, 0, 0, 1, ...b.s.map((x) => Math.max(THIN, x)), lookId({ c: g.color, o: 1, mat: g.material }, g.paint, false), remember(m, `far:${name}`)]
+      })
     }
     out[name] = scenery.has(model.id) ? mergeScenery(model.kind === 'race' ? cutLong(parts) : parts, model.id, model.bare) : parts
   }

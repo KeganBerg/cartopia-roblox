@@ -510,32 +510,15 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	local west = Vector3.new(-1, 0, 0)
 	local kick = ramp(m, "Kicker", Vector3.new(-300, T, 240), west, 36, 8, 30, YELLOW, ORANGE, StuntPark.KICK)
 	kick.CastShadow = true
-	for i, x in { -362, -377, -392 } do
-		local at = Vector3.new(x, T + 3.6, 240)
-		part(m, "Bus", Vector3.new(11, 7.2, 28), CFrame.new(at), if i == 2 then YELLOW else LIME, { CastShadow = true })
-		-- Windows down both sides and a white roof.
-		for _, s in { -1, 1 } do
-			part(m, "BusWindows", Vector3.new(0.4, 2.4, 22), CFrame.new(at + Vector3.new(s * 5.7, 1.2, 0)), GLASS)
-		end
-		part(m, "BusRoof", Vector3.new(11.6, 0.6, 28.6), CFrame.new(at + Vector3.new(0, 3.9, 0)), if winter then SNOW else WHITE)
-		for _, s in { -1, 1 } do
-			for _, w in { -9, 9 } do
-				part(m, "BusWheel", Vector3.new(1.2, 4, 4), CFrame.new(at + Vector3.new(s * 5.8, -1.6, w)), TYRE, { Shape = Enum.PartType.Cylinder })
-				part(m, "BusHub", Vector3.new(0.3, 1.8, 1.8), CFrame.new(at + Vector3.new(s * 6.5, -1.6, w)), WHITE, { Shape = Enum.PartType.Cylinder })
-			end
-			-- A stripe under the windows, and the posts between them.
-			part(m, "BusStripe", Vector3.new(0.3, 0.7, 27), CFrame.new(at + Vector3.new(s * 5.6, -0.4, 0)), if i == 2 then RED else BLUE_DARK)
-			for _, w in { -5.5, 0, 5.5 } do
-				part(m, "BusPillar", Vector3.new(0.3, 2.6, 0.7), CFrame.new(at + Vector3.new(s * 5.9, 1.2, w)), if i == 2 then YELLOW else LIME)
-			end
-		end
-		-- Its front and back: a windscreen, a bumper, and the lamps (white before, red behind).
+	-- (Two end to end in each of four rows: the city's own bus, tools/servicecars, over the box it's
+	-- solid with.)
+	local RealCar = shared("RealCar") :: any
+	for i, x in { -360, -371, -382, -393 } do
+		local colour = if i % 2 == 0 then YELLOW else LIME
 		for _, e in { -1, 1 } do
-			part(m, "BusScreen", Vector3.new(9.4, if e < 0 then 3 else 2.2, 0.4), CFrame.new(at + Vector3.new(0, 1.1, e * 14)), GLASS)
-			part(m, "BusBumper", Vector3.new(11.2, 0.9, 0.9), CFrame.new(at + Vector3.new(0, -2.7, e * 14.2)), TYRE)
-			for _, s in { -1, 1 } do
-				part(m, "BusLamp", Vector3.new(1.5, 1, 0.4), CFrame.new(at + Vector3.new(s * 4.2, -1.4, e * 14)), if e < 0 then Color3.fromHex("#fff1c4") else RED, { Material = Enum.Material.Neon })
-			end
+			local at = Vector3.new(x, T, 240 + e * 9.1)
+			local box = part(m, "Bus", Vector3.new(6.8, 7.8, 17.8), CFrame.new(at + Vector3.new(0, 4.1, 0)), colour, { CastShadow = true })
+			RealCar.stand(m, { model = "svc:bus", color = colour, stripe = if i % 2 == 0 then RED else BLUE_DARK, cf = CFrame.new(at) * CFrame.Angles(0, if e > 0 then 0 else math.pi, 0), scale = 0.8, name = "Bus" }, {}, { box })
 		end
 	end
 	landing(m, Vector3.new(-410, T, 240), west, 36, 8, 30, 6, YELLOW, ORANGE)
