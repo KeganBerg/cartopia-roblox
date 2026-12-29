@@ -270,7 +270,7 @@ task.spawn(function()
 		print("CLOTHSHOT", name, "strength", v and v.EmissiveStrength)
 		task.wait(4)
 	end
-	for _, where in { "meridian", "chinatown", "mangokey", "sundown", "alpenglow" } do
+	for _, where in { "meridian", "chinatown", "mangokey", "sundown" } do
 		workspace:SetAttribute("LightShot", where .. " noon clear")
 		task.wait(12)
 		-- (The biggest piece about, seen from its most open side.)
