@@ -58,11 +58,11 @@ export function ironcurtainGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const sd of SIDES) for (const z of [0.06, -0.22]) h.bar(k, 'black', [sd * 0.349, 0.31, z], [sd * (sideX(z) - 0.002), roofY(z) - 0.012, z], 0.034)
 
   // Inside: the driver's seat and a bench, the partition with its little window, a map table.
-  for (const sd of SIDES) h.seat(k, sd * 0.13, 0.17, 0.16, 0.15, 0.14)
+  for (const sd of SIDES) h.seat(k, sd * 0.13, 0.17, 0.1, 0.15, 0.14)
   k.add('dash', rbox(0.6, 0.05, 0.08, 0.02), [0, 0.295, 0.3])
-  h.steering(k, 0.13, 0.315, 0.25)
-  k.add('black', box(0.62, 0.18, 0.016), [0, 0.33, 0.0])
-  k.add('glass', box(0.22, 0.06, 0.004), [0, 0.38, -0.006])
+  h.steering(k, 0.13, 0.315, 0.21)
+  k.add('black', box(0.62, 0.18, 0.016), [0, 0.345, -0.03])
+  k.add('glass', box(0.22, 0.06, 0.004), [0, 0.39, -0.042])
   k.add('seat', rbox(0.56, 0.08, 0.16, 0.02), [0, 0.2, -0.42])
   k.add('seat', rbox(0.56, 0.16, 0.05, 0.02), [0, 0.28, -0.5])
   k.add('wood', box(0.3, 0.01, 0.14), [0, 0.25, -0.18])

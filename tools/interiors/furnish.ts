@@ -468,6 +468,7 @@ export function furnish(k: Kit): Cabin | null {
   let lid = NaN
   let tubBack = NaN
   let tubRect: number[] | null = null
+  let pods = false
   if (wheel && !driver.own) {
     const dl = paintHit([driver.x, lookFrom, driver.z + 0.05], [0, -1, 0], 0.4)
     lid = lookFrom - dl
@@ -480,9 +481,18 @@ export function furnish(k: Kit): Cabin | null {
         mz + Math.min(c([driver.x * 0.5, y, mz], [0, 0, 1], 1.5), 1) - 0.012,
       ]
       const t = rect(lid + 0.02, hit)
+      // (Each seat under a bubble of its own: a tub in each, not one across the middle.)
+      pods = t[1] - t[0] < 0.1 && front.length === 2
+      if (pods) {
+        const at: V3 = [driver.x, lid + 0.02, mz]
+        t[0] = driver.x - Math.min(hit(at, [-1, 0, 0], 1), half) + 0.008
+        t[1] = driver.x + Math.min(hit(at, [1, 0, 0], 1), half) - 0.008
+        t[2] = mz - Math.min(hit(at, [0, 0, -1], 1), 0.5) + 0.012
+        t[3] = mz + Math.min(hit(at, [0, 0, 1], 1), 0.5) - 0.012
+      }
       // (Open doors have no glass to stop at: the tub stays inside their rounded tops, which it cut
       // off, leaving its own black wall showing where the door's paint belongs.)
-      for (const [i, sd] of [[0, -1], [1, 1]]) if (!(hit([0, lid + 0.02, mz], [sd, 0, 0], 1) < 1)) t[i] = sd * Math.min(Math.abs(t[i]), Math.max(half - 0.065, Math.abs(driver.x) + driver.w / 2 + 0.01))
+      for (const [i, sd] of [[0, -1], [1, 1]]) if (!pods && !(hit([0, lid + 0.02, mz], [sd, 0, 0], 1) < 1)) t[i] = sd * Math.min(Math.abs(t[i]), Math.max(half - 0.065, Math.abs(driver.x) + driver.w / 2 + 0.01))
       if (m.front !== undefined) t[3] = Math.min(t[3], m.front)
       // Only the front row's part of the cabin: rear rows keep their seats up on the body.
       // (And never further back than just behind the front seats: past them the body's own top
@@ -520,7 +530,10 @@ export function furnish(k: Kit): Cabin | null {
         if (cz < mz && cz + reach > t[2]) t[2] = Math.min(cz + reach, driver.z - 0.1)
         if (cz > mz && cz - reach < driver.z + 0.2) f = Math.max(f, 2 * cy + 0.012)
       }
-      if (f < lid - 0.025 && t[1] - t[0] > 0.2 && t[3] - t[2] > 0.2) {
+      if (f < lid - 0.025 && t[1] - t[0] > (pods ? 0.17 : 0.2) && t[3] - t[2] > 0.2) {
+        const own = t.slice()
+        for (const side of pods ? [-1, 1] : [1]) {
+        if (side < 0) { t[0] = -own[1]; t[1] = -own[0] } else { t[0] = own[0]; t[1] = own[1] }
         if (!hollow) cutLid(k, ['paint', 'stripe'], t[0], t[1], t[2], t[3], f - 0.02, lid + 0.03, true, false, 0.45, { y: f, part: 'dash' })
         // (And anything else of the body's own running through it low down, like a glowing spine.)
         cutLid(k, ['display', 'dark', 'black'], t[0], t[1], t[2], t[3], f - 0.02, lid - 0.015, true, true)
@@ -534,9 +547,10 @@ export function furnish(k: Kit): Cabin | null {
         else cutLid(k, ['glass'], t[0] - 0.01, t[1] + 0.01, t[2] - 0.01, t[3] + 0.01, f - 0.01, f + 0.1, true, false, 0.97)
         hit = caster(shellOf(k, ['paint', 'glass']))
         paintHit = caster(shellOf(k, ['paint']))
-        const r = rect(f + 0.012, hit)
+        const r = pods ? t : rect(f + 0.012, hit)
         const b = [Math.max(t[0], r[0]), Math.min(t[1], r[1]), Math.max(t[2], r[2]), Math.min(t[3], r[3])]
         tub(k, b, t, f, lid + 0.001)
+        }
         tubFloor = f
         tubBack = t[2]
         tubRect = t
@@ -687,7 +701,7 @@ export function furnish(k: Kit): Cabin | null {
   const hDoor = tubbed ? lid - floorY + (Number.isFinite(head) ? 0.018 : 0.003) : Math.max(0.04, Math.min(0.085, (driver.back + 0.06) * 0.45))
   const cz0 = Math.max(z0 + 0.02, driver.z - 0.1), cz1 = Math.min(z1 - 0.02, driver.z + 0.3)
   const cardLen = cz1 - cz0
-  if (full && cardLen > 0.12) for (const sd of [-1, 1]) {
+  if (full && !pods && cardLen > 0.12) for (const sd of [-1, 1]) {
     // (Only against a real side: a ray that meets nothing leaves Infinity, and no door card.)
     const wallAt = (y: number, z: number) => { const d = hit([0, y, z], [sd, 0, 0], 1); return d <= half ? d : Infinity }
     let inner = tubRect ? (sd > 0 ? tubRect[1] : -tubRect[0]) + 0.003 : Infinity
