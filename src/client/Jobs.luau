@@ -18,6 +18,7 @@ local merge = require(Game.merge) :: any
 local clock = require(Game.clock) :: any
 local wildLand = require(Game.wildLand) :: any
 local Remote = require(script.Parent.Remote)
+local BubbleRow = require(script.Parent.BubbleRow)
 local Icons = require(script.Parent.Icons)
 local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
@@ -49,20 +50,17 @@ local function fitScale(): number
 	end
 	return math.clamp(math.min(v.X / REF_W, v.Y / REF_H), FIT_MIN, 1)
 end
--- The running timer: ⏱, a short bar and the time left, hugging its words.
-local WORK_BAR_X, WORK_BAR_W, WORK_TIME_X, WORK_MIN_W = 24, 30, 60, 92
--- The idle badge: the pump's size, its room at the end, and the gap before the number.
-local PUMP, IDLE_PAD, PUMP_GAP = 20, 9, 4
+-- The running timer's bar.
+local WORK_BAR_W = 30
 
 type Badge = {
 	gui: BillboardGui,
 	tap: TextButton,
 	idle: Frame,
-	idleText: TextLabel,
-	pump: GuiObject,
+	idleRow: BubbleRow.Row,
 	working: Frame,
 	fill: Frame,
-	time: TextLabel,
+	workRow: BubbleRow.Row,
 	ready: Frame,
 	coin: GuiObject,
 	check: GuiObject,
@@ -82,6 +80,8 @@ type Badge = {
 	-- Clear of the HUD's top-centre pills (update, 4 a second), and whether there was no room
 	-- for it at all over a crowded street (spread).
 	clear: boolean,
+	-- Pixels of another bubble standing on this one (the arcade's joystick: Jobs.carry).
+	carries: number,
 	crowded: boolean,
 }
 local badges: { [string]: Badge } = {}
@@ -105,7 +105,10 @@ local function shell(parent: Instance, name: string, color: Color3, w: number, h
 	local shadow, face = Ui.shadowed({ Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(w, h), Visible = false, Parent = parent }, {
 		radius = if round then h // 2 else 16,
 		stroke = 2.5,
-		drop = 3,
+		-- (The lip under it is the outline's own navy and tucks under it: a paler one drew a
+		-- thin light line along the bottom and across the pointer.)
+		drop = 2,
+		baseColor = Ui.LINE,
 		dark = 0.3,
 		color = color,
 	})
@@ -141,20 +144,13 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	-- Every look is plain white (Kegan, 2026-12-29: "make them all white backgrounds").
 	-- Idle: the game's fuel pump (as on the HUD's fuel bar) and "3".
 	local idle = shell(gui, "Idle", Ui.WHITE, 60, 26, false)
-	local idleText = Ui.text({ Text = "", TextSize = 14, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = (idle :: any).Face })
-	local pump = Icons.picture("fuel", (idle :: any).Face, PUMP)
-	pump.Name = "Pump"
-	pump.AnchorPoint = Vector2.new(0, 0.5)
-	pump.Position = UDim2.new(0, IDLE_PAD, 0.5, 0)
-	pump.Visible = false
+	local idleRow = BubbleRow.new((idle :: any).Face, { h = 26, size = 14 })
 
 	-- Working: ⏱, a progress bar and the time left.
-	local working = shell(gui, "Working", Ui.WHITE, WORK_MIN_W, 26, false)
-	local wf = (working :: any).Face
-	Ui.text({ Text = "⏱", TextSize = 14, TextColor3 = Ui.INK, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(18, 26), Parent = wf })
-	local track = Ui.new("Frame", { Position = UDim2.fromOffset(WORK_BAR_X, 9), Size = UDim2.fromOffset(WORK_BAR_W, 8), BackgroundColor3 = Ui.EDGE, BorderSizePixel = 0, ClipsDescendants = true, Parent = wf }, { Ui.corner(4) })
+	local working = shell(gui, "Working", Ui.WHITE, 92, 26, false)
+	local track = Ui.new("Frame", { Name = "Bar", Size = UDim2.fromOffset(WORK_BAR_W, 8), BackgroundColor3 = Color3.fromHex("#a3b8d8"), BorderSizePixel = 0, ClipsDescendants = true }, { Ui.corner(4) })
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#2fae35"), BorderSizePixel = 0, Parent = track }, { Ui.corner(4) })
-	local time = Ui.text({ Text = "", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(WORK_TIME_X, 0), Size = UDim2.new(1, -WORK_TIME_X - 4, 1, 0), Parent = wf })
+	local workRow = BubbleRow.new((working :: any).Face, { h = 26, size = 14, bar = track })
 
 	-- Ready: a gold coin in a round white badge.
 	local ready = shell(gui, "Ready", Ui.WHITE, 44, 44, true)
@@ -203,11 +199,10 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		gui = gui,
 		tap = tap,
 		idle = idle,
-		idleText = idleText,
-		pump = pump,
+		idleRow = idleRow,
 		working = working,
 		fill = fill,
-		time = time,
+		workRow = workRow,
 		ready = ready,
 		coin = coin,
 		check = check,
@@ -220,6 +215,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		lift = Vector3.zero,
 		target = Vector3.zero,
 		clear = false,
+		carries = 0,
 		crowded = false,
 	}
 end
@@ -427,10 +423,7 @@ local function update(holder: Instance)
 			local total = data.jobSeconds(d, data.jobLevel(b), jobsDone)
 			local pct = math.clamp(1 - left / math.max(1, total), 0, 1)
 			badge.fill.Size = UDim2.fromScale(pct, 1)
-			local tt = fmt(left)
-			-- Long times ("12m 30s") widen the badge instead of running past its end.
-			local ww = if badge.time.Text == tt then badge.working.Size.X.Offset else math.max(WORK_MIN_W, WORK_TIME_X + Ui.textWidth(tt, 14) + 10)
-			Ui.setText(badge.time, tt)
+			local ww = badge.workRow.set(`⏱ {fmt(left)}`)
 			if badge.working.Size.X.Offset ~= ww then
 				badge.working.Size = UDim2.fromOffset(ww, 26)
 				badge.look = ""
@@ -439,26 +432,14 @@ local function update(holder: Instance)
 		else
 			setLook(badge, "idle")
 			local text
-			local pump = false
 			if not data.isOpen(d, t) then
 				text = `🌙 {fmt(math.max(1, math.ceil(clock.msUntilNight(t) / 1000)))}`
 			elseif d.kind == "obstacle" then
 				text = `🚜 {Ui.commas(wildLand.clearCost(d, s.level))}`
 			else
-				text = tostring((d.fuelCost or 0) * idle)
-				pump = true
+				text = `⛽ {(d.fuelCost or 0) * idle}`
 			end
-			-- The badge hugs its text. (Measured: counting bytes made emoji like 🌙 and 🚜
-			-- three or four letters wide.)
-			if badge.pump.Visible ~= pump then
-				badge.pump.Visible = pump
-				local x = if pump then IDLE_PAD + PUMP + PUMP_GAP else 0
-				badge.idleText.Position = UDim2.fromOffset(x, 0)
-				badge.idleText.Size = UDim2.new(1, if pump then -x - IDLE_PAD else 0, 1, 0)
-				Ui.setText(badge.idleText, "") -- (so it's measured again)
-			end
-			local w = if badge.idleText.Text == text then badge.idle.Size.X.Offset else if pump then math.ceil(Ui.textWidth(text, 14)) + PUMP + PUMP_GAP + 2 * IDLE_PAD else math.max(48, Ui.textWidth(text, 14) + 20)
-			Ui.setText(badge.idleText, text)
+			local w = badge.idleRow.set(text)
 			if badge.idle.Size.X.Offset ~= w then
 				badge.idle.Size = UDim2.fromOffset(w, 26)
 				badge.look = ""
@@ -581,7 +562,7 @@ function Jobs.spread(dt: number, snap: boolean?)
 			table.insert(list, { b = b, perUp = perUp, perSide = perSide, at = at })
 			table.insert(rects, {
 				x = p.X,
-				top = p.Y - (23 + CHIPS_UP) * k,
+				top = p.Y - (23 + CHIPS_UP) * k - b.carries,
 				bottom = p.Y - 23 * k + h + TAIL * k,
 				w = (f.Size.X.Offset + CHIPS_W) * k,
 				-- Ready coins first, then nearest first.
@@ -623,6 +604,18 @@ function Jobs.spread(dt: number, snap: boolean?)
 			b.gui.StudsOffsetWorldSpace = want
 		end
 	end
+end
+
+-- For a bubble that stands on a building's job bubble (Popups/ArcadeBadge), `px` high with its gap:
+-- where the job bubble is over the building's box, how many pixels over that it (and its level chip)
+-- reaches, and whether it's showing. nil without one. The two go round neighbours' bubbles as one.
+function Jobs.carry(uid: string, px: number): (Vector3?, number, boolean)
+	local b = badges[uid]
+	if not b then
+		return nil, 0, true
+	end
+	b.carries = px
+	return b.gui.StudsOffsetWorldSpace, (23 + CHIPS_UP) * b.k, b.gui.Enabled
 end
 
 local holder: Folder? = nil

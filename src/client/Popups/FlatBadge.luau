@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local Ui = require(script.Parent.Parent.Ui)
+local BubbleRow = require(script.Parent.Parent.BubbleRow)
 local TapPop = require(script.Parent.Parent.TapPop)
 local Placement = require(script.Parent.Parent.Placement)
 local TownLife = require(script.Parent.Parent.TownLife)
@@ -20,7 +21,7 @@ local MAX_DISTANCE = 900
 local H = 26
 local LIFT = 3 -- studs over the car's roof (the web's anchor sits at 1.1 units)
 
-type Badge = { gui: BillboardGui, shadow: Frame, label: TextLabel, model: Model }
+type Badge = { gui: BillboardGui, shadow: Frame, row: BubbleRow.Row, model: Model }
 local badges: { [string]: Badge } = {}
 
 -- The cars on the town's roads now, uid -> model (swapped in the emulator, which runs no traffic).
@@ -55,7 +56,10 @@ local function make(uid: string, model: Model, parent: Instance, open: (string) 
 	local shadow, face = Ui.shadowed({ Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(90, H), Parent = gui }, {
 		radius = 16,
 		stroke = 3,
-		drop = 3,
+		-- (The lip under it is the outline's own navy and tucks under it: a paler one drew a
+		-- thin light line along the bottom and across the pointer.)
+		drop = 2.5,
+		baseColor = Ui.LINE,
 		dark = 0.35,
 		color = Ui.WHITE,
 		class = "TextButton",
@@ -64,12 +68,12 @@ local function make(uid: string, model: Model, parent: Instance, open: (string) 
 		Ui.corner(2),
 		Ui.stroke(3),
 	})
-	local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, TextColor3 = Color3.fromHex("#c62828"), Size = UDim2.fromScale(1, 1), Parent = face })
+	local row = BubbleRow.new(face, { h = H, size = 14, color = Color3.fromHex("#c62828") })
 	;(face :: TextButton).Activated:Connect(function()
 		open(uid)
 	end)
 	TapPop.wrap(gui, { face :: any })
-	return { gui = gui, shadow = shadow, label = label, model = model }
+	return { gui = gui, shadow = shadow, row = row, model = model }
 end
 
 local function update(holder: Instance, ctx: any, open: (string) -> ())
@@ -101,9 +105,9 @@ local function update(holder: Instance, ctx: any, open: (string) -> ())
 					b.gui.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
 				end
 			end
-			if b.label.Text ~= text then
-				Ui.setText(b.label, text :: string)
-				b.shadow.Size = UDim2.fromOffset(math.ceil(Ui.textWidth(text :: string, 14)) + 22, H)
+			local w = b.row.set(text :: string)
+			if b.shadow.Size.X.Offset ~= w then
+				b.shadow.Size = UDim2.fromOffset(w, H)
 			end
 		end
 	end

@@ -107,6 +107,7 @@ local guests: { any } = {}
 -- ShowcaseStars).
 local stars: { string } = {}
 local STAR_GAP = 5.4 -- studs from the roof to the star's middle
+local STAR_GROW = 0.6 -- how much bigger it's drawn from 520 studs off than from 200 and nearer
 local STAR_LEAN = math.rad(40) -- the most it leans back towards a camera above it
 
 -- The town's roads for its traffic: in the shared world with the lane out to the world's roads
@@ -1806,9 +1807,12 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			if not star then
 				continue
 			end
-			-- It grows and shrinks with its car as the car comes and goes.
-			local k = if car then a.show else 0
-			if math.abs(star.k - k) > 0.001 then
+			-- It grows and shrinks with its car as the car comes and goes, and is bigger from far off
+			-- (the whole-town view), where its rim and facets would blur into specks.
+			local far = if car and eye then (eye - car:GetPivot().Position).Magnitude else 0
+			local big = 1 + STAR_GROW * math.clamp((far - 200) / 320, 0, 1)
+			local k = if car then a.show * big else 0
+			if math.abs(star.k - k) > 0.01 or (k == 0) ~= (star.k == 0) then
 				star.k = k
 				for n, p in star.parts do
 					p.Transparency = if k > 0 then 0 else 1
@@ -1822,7 +1826,7 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			local spot = (Catalog.HAT_SPOTS or {})[car:GetAttribute("Model")]
 			local roof = math.max(5.5, if spot then spot[2] else 0) * car:GetScale()
 			local t = starTime * 1.1 + i * 1.3
-			local at = car:GetPivot().Position + Vector3.new(0, roof + STAR_GAP + math.sin(t * 1.4) * 0.35, 0)
+			local at = car:GetPivot().Position + Vector3.new(0, roof + STAR_GAP + (big - 1) * 2.7 + math.sin(t * 1.4) * 0.35, 0)
 			-- Leaned back towards the camera, so it's a star from the town view and from the street,
 			-- and turning slower while a face is towards you.
 			local face = CFrame.new(at)
@@ -1835,7 +1839,7 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			for n, p in star.parts do
 				local off = star.offs[n]
 				table.insert(parts, p)
-				table.insert(cfs, face * CFrame.new(off.Position * k) * off.Rotation)
+				table.insert(cfs, face * CFrame.new(off.Position * star.k) * off.Rotation)
 			end
 		end
 		if #parts > 0 then

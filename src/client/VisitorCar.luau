@@ -22,6 +22,7 @@ local store = require(Game.store) :: any
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
 local Ui = require(script.Parent.Ui)
+local BubbleRow = require(script.Parent.BubbleRow)
 local Icons = require(script.Parent.Icons)
 local Placement = require(script.Parent.Placement)
 local Visitors = require(script.Parent.Visitors)
@@ -47,7 +48,7 @@ local sizes: { [string]: { number } } = {}
 local shownId: string? = nil
 local folder: Folder? = nil
 
-type Badge = { gui: BillboardGui, shadow: Frame, face: GuiButton, label: TextLabel, coin: GuiObject?, kind: string, id: string }
+type Badge = { gui: BillboardGui, shadow: Frame, face: GuiButton, row: BubbleRow.Row, kind: string, id: string }
 local badge: Badge? = nil
 
 local function now(): number
@@ -146,7 +147,10 @@ local function makeBadge(parent: Instance, v: any, adornee: Instance): Badge
 	local shadow, face = Ui.shadowed({ Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(110, H + 4), Parent = gui }, {
 		radius = 16,
 		stroke = 3,
-		drop = 3,
+		-- (The lip under it is the outline's own navy and tucks under it: a paler one drew a
+		-- thin light line along the bottom and across the pointer.)
+		drop = 2.5,
+		baseColor = Ui.LINE,
 		dark = 0.35,
 		color = Ui.WHITE,
 		class = "TextButton",
@@ -155,22 +159,18 @@ local function makeBadge(parent: Instance, v: any, adornee: Instance): Badge
 		Ui.corner(2),
 		Ui.stroke(3),
 	})
-	local label = Ui.text({ Name = "Label", Text = "", TextSize = 15, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = face })
 	local coin: GuiObject? = nil
 	if v.kind == "tourist" then
-		-- 📸 and the gold coin (.coin).
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		-- The baked coin (tools/icons), centred; a typed "$" sat off the coin's middle.
+		-- 📸 and the gold coin (.coin): the baked one (tools/icons); a typed "$" sat off its middle.
 		local c = Icons.picture("coin", face, 22)
 		c.Name = "Coin"
-		c.AnchorPoint = Vector2.new(1, 0.5)
-		c.Position = UDim2.new(1, -6, 0.5, 0)
 		coin = c
 	end
+	local row = BubbleRow.new(face, { h = H + 4, size = 15, icon = if coin then 19 else nil, after = coin })
 	;(face :: GuiButton).Activated:Connect(function()
 		Visitors.tap()
 	end)
-	return { gui = gui, shadow = shadow, face = face, label = label, coin = coin, kind = v.kind, id = v.id }
+	return { gui = gui, shadow = shadow, face = face, row = row, kind = v.kind, id = v.id }
 end
 
 -- The badge's text (VisitorBadges).
@@ -241,13 +241,9 @@ local function updateBadge(t: number)
 		b.gui.Enabled = shown
 	end
 	local text = VisitorCar.label(v, t)
-	if b.label.Text ~= text then
-		Ui.setText(b.label, text)
-		local w = math.max(56, math.ceil(Ui.textWidth(text, 15)) + 24 + (if b.coin then 26 else 0))
+	local w = b.row.set(text)
+	if b.shadow.Size.X.Offset ~= w then
 		b.shadow.Size = UDim2.fromOffset(w, H + 4)
-		if b.coin then
-			b.label.Position = UDim2.fromOffset(10, 0)
-		end
 	end
 	b.face.Active = not Visitors.busy
 	-- bob: 6px up and back every 0.9 s; the mystery car's badge pulses instead (badgepulse).
