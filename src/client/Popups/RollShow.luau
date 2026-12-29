@@ -69,7 +69,7 @@ local ROWS = { 0, 1, 2, 1, 3 } -- its windows on top, the handle at the bottom
 local STEEL = Color3.fromHex("#b4bdd2")
 local SHADE = { 1, 0.96, 0.9, 0.83, 0.76 } -- the lamps are over the door: each section down is a little darker
 local LAMP_X, LAMP_Y = 418, -112 -- the lamps' glass, from the doorway's middle
-local SIGN_Y = -262 -- the sign board over the door
+local SIGN_Y = -272.6 -- the sign board over the door
 local FAN_X, FAN_Y = 544, -108 -- the fan in the wall
 local G = 1500 -- how hard loose things fall
 
@@ -433,7 +433,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			for i, b in bulbs do
 				local on = if i == 1 then first else 1 - first
 				local a = (if shut then lit else 1) * here * math.max(0.22 + 0.78 * on, jolt)
-				put(b, 0, SIGN_Y, 768, 134, if i == 1 then 0 else 180, a, pale:Lerp(WHITE, 0.45))
+				put(b, 0, SIGN_Y, 768, 144, if i == 1 then 0 else 180, a, pale:Lerp(WHITE, 0.45))
 			end
 			-- The fan: idling, then racing, then running down as it all goes quiet.
 			put(fan, FAN_X, FAN_Y, 98, 98, t * 150 + 900 * charge * charge * (gate - SHAKE_AT), here, WHITE:Lerp(tint, 0.15 + 0.25 * jolt))
@@ -630,8 +630,12 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 					local size = if free then 72 else 50
 					if odds.TextSize ~= size then
 						odds.TextSize = size
+						local line = odds:FindFirstChildOfClass("UIStroke")
+						if line then
+							line.Thickness = if free then 6 else 4
+						end
 					end
-					odds.Position = UDim2.fromOffset(cx, cy + SIGN_Y * (if not free then math.min(zoom, 1.25) elseif upright() then 1.55 else 1))
+					odds.Position = UDim2.fromOffset(cx, cy + (if not free then SIGN_Y * math.min(zoom, 1.25) elseif upright() then -406 else -250))
 					-- (On a log scale, so each colour adds as much as the last; there a moment before
 					-- the door goes, so the last number can be read. The words are set only when they
 					-- change, and at most 15 times a second: drawing new words is the dear part.)
@@ -642,7 +646,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 						shownOdds = words
 						odds.Text = words
 					end
-					local shade = colorOf(step, SHAKE_AT):Lerp(WHITE, 0.35)
+					local shade = colorOf(step, SHAKE_AT):Lerp(WHITE, if free then 0.8 else 0.35) -- (nearly white over a sky of any colour)
 					if odds.TextColor3 ~= shade then
 						odds.TextColor3 = shade
 					end
