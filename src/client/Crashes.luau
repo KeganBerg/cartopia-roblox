@@ -78,6 +78,8 @@ type Knock = {
 	age: number,
 	pinned: number, -- seconds left that it's jammed against something solid (it won't be pushed in)
 	parked: boolean, -- a car parked at the kerb (client/CityProps): it stays wherever it comes to rest
+	up: Vector3, -- square to the ground it's on: a parked car lies along a hill (client/CarDrive.lie)
+	lain: boolean?, -- it's come to rest, and lies as it will
 }
 
 -- A car taking part in this frame's hits: the player's own, or another player's.
@@ -239,6 +241,7 @@ local function knock(key: string, model: Model, s: Shape, cf: CFrame, body: Cras
 			age = 0,
 			pinned = 0,
 			parked = false,
+			up = Vector3.yAxis,
 		}
 		knocked[key] = k
 	end
@@ -258,8 +261,17 @@ local function knock(key: string, model: Model, s: Shape, cf: CFrame, body: Cras
 	kk.rollV += math.clamp(side * closing * 0.025, -2.2, 2.2)
 end
 
+-- The turn that lays something standing upright over to `up`.
+local function tilted(up: Vector3): CFrame
+	local axis = Vector3.yAxis:Cross(up)
+	if axis.Magnitude < 1e-4 then
+		return CFrame.identity
+	end
+	return CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, up.Y))
+end
+
 local function drawn(k: Knock): CFrame
-	return CFrame.new(k.pos + Vector3.new(0, k.h, 0)) * k.rot * CFrame.Angles(0, 0, k.roll)
+	return CFrame.new(k.pos + Vector3.new(0, k.h, 0)) * tilted(k.up) * k.rot * CFrame.Angles(0, 0, k.roll)
 end
 
 local function knockBox(k: Knock): Crash.Box
@@ -318,6 +330,7 @@ local function wake(m: Model): Knock?
 		age = 0,
 		pinned = 0,
 		parked = true,
+		up = if cf.UpVector.Y > 0.7 then cf.UpVector else Vector3.yAxis,
 	}
 	knocked[key] = fresh
 	traffic[m] = true
@@ -670,6 +683,9 @@ local function prepare(dt: number)
 			if ground and ground.Position.Y - k.pos.Y > CLIMB then
 				ground = nil
 			end
+			if ground and k.parked and ground.Normal.Y > 0.8 then
+				k.up = k.up:Lerp(ground.Normal, math.min(1, dt * 10)).Unit
+			end
 			if ground then
 				k.pos = Vector3.new(k.pos.X, k.pos.Y + (ground.Position.Y - k.pos.Y) * math.min(1, dt * 12), k.pos.Z)
 			end
@@ -691,8 +707,21 @@ local function prepare(dt: number)
 		k.roll = math.clamp(k.roll + k.rollV * dt, -0.35, 0.35)
 		if speed < 1.5 and math.abs(b.w) < 0.15 and k.h <= 0 then
 			k.rest += dt
+			-- (Come to rest, all four wheels on the ground: as it would lie parked there.)
+			if k.parked and k.model.Parent and not k.lain then
+				local flat = CFrame.new(k.pos) * k.rot
+				local ok, at = pcall(CarDrive.lie, k.model, flat)
+				-- (Given back as it was: no wheels known, so it goes by the ground under its middle.)
+				if ok and typeof(at) == "CFrame" and at ~= flat then
+					local w = math.min(1, dt * 8)
+					k.up = k.up:Lerp(at.UpVector, w).Unit
+					k.pos += Vector3.new(0, (at.Y - k.pos.Y) * w, 0)
+				end
+				k.lain = k.rest > 0.9
+			end
 		else
 			k.rest = 0
+			k.lain = false
 		end
 		-- The player, or another player, running into it again.
 		if me and not passing then

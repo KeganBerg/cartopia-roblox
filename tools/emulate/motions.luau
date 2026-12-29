@@ -7,6 +7,7 @@
 -- Each move is shown by both body styles, side by side. "walk", "jog", "stand" and "sit" are drawn as
 -- the town draws them (client/TownLife); any other is that clip by name (shared/PeopleMoves).
 -- (skate, clasped, ski, poling, swim, paddle, guard, dance and fan:<pose> are the ones worked out as they go.)
+-- "trip": sets off, round a corner, stops, turns round where they stand and sits (client/TownLife's own moving).
 -- SECONDS=4, FPS=60. It also says how far a shoe slides while it's on the ground.
 
 local fs = require("@lune/fs")
@@ -60,6 +61,11 @@ for i, d in doing do
 		p.sit = string.sub(d, 1, 3) == "sit"
 		p.stride = n * 1.1
 		p.heading = TURN
+		if d == "trip" then
+			p.state, p.speed = "walk", 0.78
+			p.steps, p.si = { { p = { 0, 1.4 } }, { p = { 1.4, 1.4 } } }, 1
+			p.dest = { kind = "park", key = "x", def = "bench" }
+		end
 		p.fig = TownLife._figure(p, folder)
 		people[n] = { p = p, d = d, n = n }
 	end
@@ -85,8 +91,27 @@ for f = 0, SECONDS * FPS - 1 do
 	local now = clockNow + f / FPS
 	for _, q in people do
 		local p = q.p
-		p.pos = { q.x / S, 0 }
-		if p.state == "walk" then
+		if q.d == "trip" then
+			if f == 0 then
+				p.pos = { q.x / S, 0 }
+				for _, s in p.steps do
+					s.p[1] += q.x / S
+				end
+			end
+			if p.state == "walk" and p.steps[p.si] then
+				TownLife._updatePerson(nil, nil, p, 1 / FPS, false)
+			elseif p.state == "walk" then
+				p.state, p.v, p.left, p.face, p.timer, q.since = "linger", 0, 0, -math.pi / 2, 1e9, now
+			else
+				TownLife._updatePerson(nil, nil, p, 1 / FPS, false)
+				p.sit = now - q.since > 1.4
+			end
+		else
+			p.pos = { q.x / S, 0 }
+		end
+		if q.d == "trip" then
+			-- (Nothing goes by under them: they go.)
+		elseif p.state == "walk" then
 			-- (On a treadmill: the ground would go by at this speed.)
 			local v = if p.type == "jogger" then 9 else 4.5
 			q.gone = (q.gone or 0) + v / FPS
@@ -95,7 +120,7 @@ for f = 0, SECONDS * FPS - 1 do
 			p.dogHeading = TURN
 		end
 		local list, cfs = {}, {}
-		if q.d == "walk" or q.d == "jog" or q.d == "stand" or q.d == "sit" or q.d == "dog" then
+		if q.d == "trip" or q.d == "walk" or q.d == "jog" or q.d == "stand" or q.d == "sit" or q.d == "dog" then
 			TownLife._draw(Vector3.zero, p, now, nil, list, cfs)
 		elseif q.d == "skate" or q.d == "clasped" then
 			local pose, w = PeopleMotion.skate(p.fig, now * 2.4 + q.n, q.d == "clasped")
@@ -118,7 +143,20 @@ for f = 0, SECONDS * FPS - 1 do
 		for i, x in list do
 			x.CFrame = cfs[i]
 		end
-		if p.state == "walk" then
+		if q.d == "trip" and not p.sit then
+			-- (Each shoe flat on the ground, from one picture to the next.)
+			for _, b in p.fig.bits do
+				if b.foot and b.part.Size.Y < 0.1 then
+					local cf = b.part.CFrame
+					local flat = cf.UpVector.Y > 0.9995 and cf.Position.Y - b.part.Size.Y / 2 < 0.015
+					if q[b] and flat then
+						local s = slide[q.n] or { 0, 0, 0 }
+						slide[q.n] = { s[1] + (cf.Position - q[b]).Magnitude, s[2] + 1 / FPS, 0 }
+					end
+					q[b] = if flat then cf.Position else nil
+				end
+			end
+		elseif p.state == "walk" then
 			-- The lowest point of each shoe's sole, and whether it stays where it is on the ground.
 			for _, b in p.fig.bits do
 				if b.foot and b.part.Size.Y < 0.3 then
