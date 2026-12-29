@@ -17,12 +17,13 @@ local CASES = {
 	gold = { "gold", { kind = "car", model = "sovereign", color = "#8e24aa", uid = "n" } },
 	diamond = { "diamond", { kind = "car", model = "lambo", color = "#ffb300", uid = "n" } },
 	paint = { "gold", { kind = "skin", skin = "goldleaf", part = true } },
+	part = { "garage", { kind = "mod", mod = "spoiler" } },
 	hat = { "gold", { kind = "hat", hat = "tophat" } },
 	card = { "diamond", { kind = "callcard", card = "goldrush" } },
 	ten = { "garage", { kind = "car", model = "vette", color = "#1e88e5", uid = "n" }, true },
 }
 CASES.results = CASES.ten
-local ALL = "street garage gold diamond paint hat card ten"
+local ALL = "street garage gold diamond paint part hat card ten"
 
 -- (Kegan may see the window: it says what it is.)
 local tag = Instance.new("ScreenGui")
@@ -73,6 +74,10 @@ local function open(name)
 		end
 	end
 	local c = CASES[name]
+	if c[2].kind == "mod" then
+		local s = require(game:GetService("ReplicatedStorage").Shared.Game.store).useGame.getState()
+		c[2].car = s.selectedCar or s.cars[1].uid
+	end
 	local got = { { crate = c[1], drop = c[2] } }
 	if c[3] then
 		got = {}

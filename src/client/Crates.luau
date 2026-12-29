@@ -384,6 +384,16 @@ local function lookOf(o: any): CrateScene.CarLook?
 	return o and CrateScene.prizeLook(o.drop, state.carsAt, paintCar())
 end
 
+-- Has the parts of every car these prizes are shown on sent over while the first crate opens.
+local function fetchParts(list: { any })
+	for _, o in list do
+		local look = lookOf(o)
+		if look and look.mods and #look.mods > 0 then
+			task.spawn(CrateScene.fetchParts, look)
+		end
+	end
+end
+
 -- The full-screen prize cards over the depot (Popups/PackOpen): set further down.
 local bigReveal: (list: { any }, closed: () -> ()) -> Instance?
 -- How long a quick crate's prize stays up in a ×10 run, and the last one's.
@@ -545,6 +555,7 @@ local function go(count: number, free: string?, chain: boolean?)
 			state.summary = nil
 			state.tenPace = "quick"
 			state.phase = "open"
+			fetchParts(got)
 			showOpen("quick")
 		else
 			state.carsAt = before

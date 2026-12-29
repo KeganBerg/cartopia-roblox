@@ -26,6 +26,9 @@ local TownCamera = require(script.Parent.TownCamera)
 local DayNight = require(script.Parent.DayNight)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Motion = require(Shared:WaitForChild("CrateMotion"))
+local Settings = require(script.Parent.Motion)
+local Remote = require(script.Parent.Remote)
+local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Pictures = require(Shared:WaitForChild("Pictures"))
 local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: any
 
@@ -1047,6 +1050,32 @@ function CrateScene.run(def: any, pace: Pace?)
 	stage = s
 end
 
+-- Whether the shapes of every part the car wears have reached this player.
+local function partsHere(look: CarLook): boolean
+	for _, id in look.mods or {} do
+		local name = `mod:{look.model}:{id}`
+		if Builder.has(name) and not Builder.complete(name) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Asks for the shapes of a look's car parts and waits for them (at once if they're here): they only
+-- load when something asks, so a part or a part's paint was won on a car without a single part.
+function CrateScene.fetchParts(look: CarLook?): boolean
+	if not look or partsHere(look) then
+		return true
+	end
+	Remote.meshesFor(look.model)
+	-- (They reach this player one by one after the server has them.)
+	local start = os.clock()
+	while not partsHere(look) and os.clock() - start < 6 do
+		task.wait(0.1)
+	end
+	return partsHere(look)
+end
+
 -- The prize to show (once the roll is back) in the crate's glow: its car (or coin pile).
 local function dressPrize(s: Stage)
 	local drop = s.drop
@@ -1079,6 +1108,17 @@ local function dressPrize(s: Stage)
 			m:PivotTo(HIDE)
 			m.Parent = s.folder
 			s.prize = m
+			-- Drawn again with its parts on once they're in.
+			local look = s.look
+			if not partsHere(look) then
+				task.spawn(function()
+					if CrateScene.fetchParts(look) and stage == s and s.prize == m then
+						s.prize = nil
+						m:Destroy()
+						dressPrize(s)
+					end
+				end)
+			end
 		end
 	elseif isCoins(drop) and not showCar and #s.prizeNode.items == 0 then
 		CoinPile(s.folder, s.prizeNode)
@@ -1346,11 +1386,13 @@ local function tick(dt: number)
 		poseOpen(s, style, after)
 	end
 	place(s.crate.root, CFrame.new(ORIGIN))
-	s.flash.Brightness = if after >= 0 then math.max(0, drama.flash * (1 - after * 3)) / 20 else 0
+	-- (Softer in a ×10 run, where ten come one after the other, and with Settings > Reduce flashing.)
+	local burst = drama.flash * (if Settings.calmFlash() then 0.2 elseif quick then 0.4 else 1)
+	s.flash.Brightness = if after >= 0 then math.max(0, burst * (1 - after * 3)) / 20 else 0
 
 	-- The shaft of light: up at once, then fading. (It stops clear of the turntable: a beam that meets
 	-- the plate draws a straight line across it.)
-	local shaft = if after >= 0 and not show then math.min(1, after * 9) * math.exp(-after * 2.6) else 0
+	local shaft = if after >= 0 and not show then math.min(1, after * 9) * math.exp(-after * 2.6) * (if quick then 0.6 else 1) else 0
 	s.beam.Enabled = shaft > 0.02
 	if s.beam.Enabled then
 		local w = 3.4 * K * drama.beam * (0.7 + 0.3 * math.min(1, after * 3))
