@@ -1,6 +1,6 @@
 --!strict
 -- Coast to Coast's race screen (client/CoastRace runs the race and fills this in):
---   - on the line: the race's name, the six stages' weather, and the wait or the countdown;
+--   - on the line: the six stages' weather, and the wait or the countdown;
 --   - driving: place, mile and clock in one card at the top, the way's six stages under it with a white
 --     marker where you are and a notch at each pit stop; the drivers round you down the left; the boost
 --     left in the tank; on a laptop your speed on a dial;
@@ -135,17 +135,17 @@ end
 -- ---- On the line -----------------------------------------------------------------------------------
 
 function CoastHud.line(self: any)
-	local g = topHolder(self, 176)
-	local _, face = card({ Name = "Card", Size = UDim2.fromOffset(TOP_W, 170), Parent = g })
-	Ui.text({ Name = "Title", Text = "COAST TO COAST", TextSize = 28, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 32), Stroke = 2.5, StrokeColor = NAVY, Parent = face })
+	local g = topHolder(self, 134)
+	local _, face = card({ Name = "Card", Size = UDim2.fromOffset(TOP_W, 128), Parent = g })
+	-- (No title: the arch over the road says it.)
 	-- The weather to come, a stage at a time, on the stage's colour.
 	local n = #C.stages()
 	local D, STEP = 40, 58
 	for i, st in C.stages() do
-		local disc = Ui.new("Frame", { Name = `Sky{i}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (i - (n + 1) / 2) * STEP, 0, 54), Size = UDim2.fromOffset(D, D), BackgroundColor3 = Color3.fromHex(st.color), Parent = face }, { Ui.round(), Ui.stroke(2.5, NAVY) })
+		local disc = Ui.new("Frame", { Name = `Sky{i}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (i - (n + 1) / 2) * STEP, 0, 18), Size = UDim2.fromOffset(D, D), BackgroundColor3 = Color3.fromHex(st.color), Parent = face }, { Ui.round(), Ui.stroke(2.5, NAVY) })
 		Ui.glyph(disc, self.forecast.skies[i].icon, 23, 2)
 	end
-	self.count = Ui.text({ Name = "Count", Text = "", TextSize = 34, TextColor3 = GOLD, Position = UDim2.fromOffset(0, 108), Size = UDim2.new(1, 0, 0, 44), Stroke = 2.5, StrokeColor = NAVY, Parent = face })
+	self.count = Ui.text({ Name = "Count", Text = "", TextSize = 34, TextColor3 = GOLD, Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 0, 44), Stroke = 2.5, StrokeColor = NAVY, Parent = face })
 	Motion.pop(self.top.Card)
 	RacewayHud.layout()
 end

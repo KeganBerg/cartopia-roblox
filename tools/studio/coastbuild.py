@@ -3,9 +3,9 @@
 saves and tools/studio/coasttour's two scripts, which do it all by themselves after Play.
 
   python tools/studio/coastbuild.py <copy>      (the copy must be under the temp folder)
-      about 18 minutes: the whole race driven at the car's own speed (four pit stops, the frame rate by
-      stage, the win screen, the Sunchaser handed over), a look round every pit and both arches, then
-      each stage at a phone's detail with the race on and off, in the Sunchaser with the Sunrise paint
+      about 12 minutes: the Race page, one race hopped along (every stage at speed and stood still, two
+      pit stops, the finish, the win screen, the first Gold's card), the pits and the start arch, then
+      the wet stages at a phone's detail with the race's rain and without
   rojo build <copy> -o "<copy>/TEST BUILD coast (Claude).rbxl"
 
 Read the COAST lines. Play it only when it says FAKECHECK real=0. Never publish what it builds."""
@@ -46,6 +46,11 @@ swap("src/client/Hud.luau", "\tHud.open = ctx.open\n", "\tHud.open = ctx.open\n\
 # (Gold whatever the time, so the prizes are handed over for real.)
 old = "function CoastRace.medal(pi: number, secs: number): string?\n"
 swap("src/shared/CoastRace.luau", old, old + "\tif secs < 3000 then\n\t\treturn \"gold\"\n\tend\n")
+# (The race's own books, to hop along it; and the prize card's own way out.)
+old = "local self: any = Server.new(opts.pool)\n"
+swap("src/server/CoastRace.luau", old, old + "\t;(_G :: any).CtCoast = self\n")
+old = "\toverlay = Kit.overlay(ctx, false, close)\n"
+swap("src/client/Popups/Jackpot.luau", old, old + "\t;(_G :: any).CtCard = close\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
 d["name"] = "TEST BUILD coast (Claude)"

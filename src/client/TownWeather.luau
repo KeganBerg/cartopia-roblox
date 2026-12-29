@@ -981,7 +981,13 @@ function TownWeather.step(now: number, t: number)
 	lightning(k, w, t, fr)
 	light(w, night, fx)
 	DayNight.cover = w.cloud
-	precip(k, w, night, fr, if small(cam) then SIZES.small else SIZES.big)
+	local falling = w
+	if TownWeather.race then
+		-- (client/CoastFall draws a racer's rain and snow, close round the car.)
+		falling = table.clone(w)
+		falling.rain, falling.snow, falling.dust = 0, 0, 0
+	end
+	precip(k, falling, night, fr, if small(cam) then SIZES.small else SIZES.big)
 	rainbow(k, fx.rainbow, cam, townOrigin())
 	ground(w, t)
 	TownWeather.last = { weather = w, night = night, fx = fx, frame = fr }

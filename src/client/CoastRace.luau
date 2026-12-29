@@ -37,6 +37,7 @@ local Kit = require(script.Parent.Popups.Kit) :: any
 local LapRun = require(script.Parent.LapRun) :: any
 local Trials = require(script.Parent.Trials) :: any
 local PaceNotes = require(script.Parent.PaceNotes) :: any
+local HeadTitles = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any
 local CoastSky = require(script.Parent.CoastSky) :: any
 local CoastHud = require(script.Parent.CoastHud) :: any
 
@@ -590,7 +591,21 @@ local function begin(e: any)
 		local gui = Ui.new("ScreenGui", { Name = "CoastWin", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = pg })
 		local screen = Ui.new("Frame", { Name = "WinRoot", Size = root.Size, BackgroundTransparency = 1, Parent = gui })
 		Ui.new("UIScale", { Scale = if scale then scale.Scale else 1, Parent = screen })
-		run.staged = { gui = gui, unfilm = LapRun.film(root, folder) }
+		-- (Your titles would hang across the heading: aside till it closes.)
+		local character = player.Character
+		if character then
+			character:SetAttribute(HeadTitles.ASIDE, true)
+		end
+		local unfilm = LapRun.film(root, folder)
+		run.staged = {
+			gui = gui,
+			unfilm = function()
+				unfilm()
+				if character then
+					character:SetAttribute(HeadTitles.ASIDE, nil)
+				end
+			end,
+		}
 		local all = field(t)
 		local Coast = require(script.Parent.Popups.Coast) :: any
 		Coast.finish({

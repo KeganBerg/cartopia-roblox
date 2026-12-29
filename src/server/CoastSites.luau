@@ -273,7 +273,11 @@ local function pitStop(m: Model, frame: CFrame)
 	end
 	local paint = put("Words", 14, 0.08, 9, 0, T + 0.02, 27, CONCRETE, nil, { shadow = false })
 	paint.Transparency = 1
-	words(gui(paint, TOP, 20), "PIT", 170, WHITE, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), nil, 0)
+	-- (Roblox lays a Top face's words with their heads to the part's left: a quarter turn stands them up for
+	-- a car coming in; Studio, 2026-12-29.)
+	local word = words(gui(paint, TOP, 20), "PIT", 170, WHITE, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(280, 180), nil, 0)
+	word.AnchorPoint = Vector2.new(0.5, 0.5)
+	word.Rotation = 90
 	-- The canopy, held up on the side away from the road.
 	for _, z in { -17, 17 } do
 		put("CanopyFoot", 2.6, 1.4, 2.6, -11, 0.9, z, BASE, M.Concrete, { solid = true })

@@ -1486,7 +1486,8 @@ local function makeButtons()
 		local bare = hudRoot()
 		if bare and bare:GetAttribute("BareRace") == true then
 			row.AnchorPoint = Vector2.new(0, 1)
-			row.Position = UDim2.new(0, math.floor(16 * s + 0.5), 1, -math.floor(20 * s + 0.5))
+			-- (Past the photo button on its left: the screen's edge cut it off, Studio 2026-12-29.)
+			row.Position = UDim2.new(0, math.floor(16 * s + 0.5) + 48 + EXIT_ROW_GAP, 1, -math.floor(20 * s + 0.5))
 			return
 		end
 		-- (Clear of RACE at the HUD's scale: on a 1080p screen it grew left past 120 and touched EXIT.)

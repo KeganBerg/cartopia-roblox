@@ -1,9 +1,9 @@
 --!nocheck
 -- Coast to Coast's Studio check, on the player's screen (built by coastbuild.py). By itself after Play:
---   1. its menu pages, then the whole race through the real thing, a pair of hands on the wheel (four
---      pit stops, the third one's tap missed), the win screen, then the pits and arches
---   2. at a phone's detail (DetailTest, for what's drawn from then on): each stage driven for a few
---      seconds with the race on, then without
+--   1. its Race page, then one race through the real thing, hopping along it: the start line, every stage
+--      at speed and stood still (what the weather's drawing is printed), pits 2 and 3 (the third one's tap
+--      missed), over the line, the win screen, the first Gold's card, then the pits and arches
+--   2. at a phone's detail (DetailTest): the three wettest stages, with the race's own rain and without
 -- Every COAST line also joins the red TEST BUILD board; "COAST done" comes last.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then
@@ -196,87 +196,30 @@ local function join()
 	return run
 end
 
-local function whole()
-	for _, tab in { "coast", "tracks", "week" } do
-		pcall(Hud.close)
-		Hud.open("race", tab)
-		task.wait(6)
-	end
-	local run = join()
-	if not run then
+-- What the weather's drawing, as it stands.
+local Fall = require(Client.CoastFall)
+local TownWeather = require(Client.TownWeather)
+local function sky(name)
+	local kit, w = Fall.kit(), TownWeather.race
+	if not kit or not w then
+		say("FAIL %s: no weather", name)
 		return
 	end
-	CarDrive.auto = drive
-	local t0 = os.clock()
-	local stage, done, backs = 0, nil, 0
-	local lastSay, lastS = 0, run.s
-	local over = till(900, function()
-		if Race._current() ~= run then
-			return "gone"
-		end
-		if run.over then
-			return "finished"
-		end
-		if run.s < lastS - 60 then
-			backs += 1
-			say("FAIL put back from %.0f to %.0f", lastS, run.s)
-		end
-		lastS = run.s
-		local racing = workspace:GetServerTimeNow() - run.goAt
-		if racing > 0 then
-			local now = C.stageAt(run.s)
-			if now ~= stage then
-				if done then
-					say("stage %d: %s", stage, done())
-				end
-				stage, done = now, measure()
+	local on = {}
+	for _, list in { kit.rain, kit.snow, { kit.splash } } do
+		for _, e in list do
+			if e.Enabled then
+				table.insert(on, string.format("%s %.0f/s %.2fs %.0f studs/s", e.Name, e.Rate, e.Lifetime.Max, e.Speed.Max))
 			end
 		end
-		local pit = run.pit
-		if pit and not pit.till and not pit.tapped then
-			local t = workspace:GetServerTimeNow() - pit.at
-			-- (The third one's left alone: a slow stop.)
-			if t > 0.35 and pit.k ~= 3 and math.abs(C.marker(t) - 0.5) < 0.06 then
-				run.hud.onTap()
-				say("pit %d tapped after %.2f s", pit.k, t)
-			end
-		end
-		if os.clock() - lastSay > 10 then
-			lastSay = os.clock()
-			print(string.format("COAST at t %.0f s %.0f right %.0f speed %.0f passed %d tank %.2f tyre %s grip %s coins %s", racing, run.s, run.right, CarDrive.speed(), run.passed, run.tank / C.TANK, tostring(run.tyre), tostring(CarDrive.raceGrip), tostring(run.coins)))
-		end
-		return nil
-	end)
-	if done then
-		say("stage %d: %s", stage, done())
 	end
-	local pits = 0
-	for _ in run.pits do
-		pits += 1
-	end
-	say("%s: %s after %.0f s, race time %s, %d checkpoints, %d pits, put back %d times", if over == "finished" and pits == 4 and backs == 0 then "ok" else "FAIL", tostring(over), os.clock() - t0, tostring(run.ms), run.passed, pits, backs)
-	CarDrive.auto = nil
-	task.wait(22) -- (the win screen, and the first Gold's card over it)
-	if run.stop then
-		pcall(run.stop)
-	end
-	pcall(Hud.close)
-	task.wait(3)
-	for k, pit in C.PITS do
-		stand(pit.s, pit.side)
-		lookAt(`pit {k} coming up to it`, pit.s, pit.side, 120, 0, 9, 3)
-		lookAt(`pit {k} from the box`, pit.s, pit.side, 34, pit.side + 14, 13, 1)
-		lookAt(`pit {k} from above`, pit.s, pit.side, 6, pit.side + 2, 60, 0)
-	end
-	stand(C.START - 40, 0)
-	lookAt("start arch", C.START, 0, 85, 0, 9, 9)
-	stand(C.finish() - 60, 0)
-	lookAt("finish arch", C.finish(), 0, 110, 6, 9, 9)
-	view = nil
+	local cam = workspace.CurrentCamera.CFrame
+	local clouds = kit.clouds
+	print(string.format("COAST sky %s: rain %.2f snow %.2f cloud %.2f; clouds %s; plate %.0f studs off; %s", name, w.rain, w.snow, w.cloud, if clouds then string.format("%s %.2f %.2f", tostring(clouds.Enabled), clouds.Cover, clouds.Density) else "none", (kit.sky.Position - cam.Position).Magnitude, table.concat(on, ", ")))
 end
 
--- Into the car and off down the way from `s`, measured once the ground's in.
-local function leg(s, name)
+-- Into the car on the way at `s`, stood still.
+local function hop(s)
 	local x, y, z, dx, dz = C.at(s, 0)
 	local cf = CFrame.lookAt(Vector3.new(x, y + 5, z), Vector3.new(x + dx, y + 5, z + dz))
 	local run = Race._current()
@@ -290,61 +233,164 @@ local function leg(s, name)
 	end
 	task.wait(0.4)
 	CarDrive.place(cf)
+	RS.CoastTourHop:FireServer(s)
 	task.wait(6)
-	CarDrive.auto = drive
-	task.wait(1.5)
-	local done = measure()
-	task.wait(9)
-	local moved = at - s
-	say("%s: %s%s", name, done(), if moved < 150 then string.format(" FAIL only went %.0f studs", moved) else "")
 end
-local function phone()
-	pitting = false
-	workspace:SetAttribute("DetailTest", "phone")
-	C.forecastOf = function()
-		return C.FORECASTS[1], 1
+-- (The foot comes off and the brakes go on.)
+local function halt()
+	CarDrive.auto = function()
+		CarDrive.autoBoost = false
+		local v = CarDrive.speed()
+		return Vector3.new(0, 0, if v > 4 then 1 else 0)
 	end
-	RS.CoastTourSecond:FireServer()
-	local hrp0 = rootPart()
-	go:FireServer(hrp0.CFrame, false)
-	task.wait(6)
+	till(6, function()
+		return CarDrive.speed() < 5
+	end)
+end
+local function middles()
 	local mids = {}
 	for i, st in C.stages() do
 		-- (Clear of the pits and of the stage's ends.)
-		table.insert(mids, { i, st.from + (st.to - st.from) * 0.45 })
+		mids[i] = st.from + (st.to - st.from) * 0.45
 	end
+	return mids
+end
+local function started(run)
+	return till(60, function()
+		return workspace:GetServerTimeNow() > run.goAt + 0.5
+	end)
+end
+
+local function pitted(run, k)
+	hop(C.PITS[k].s - 420)
+	print("COAST view pulling into pit " .. k)
+	CarDrive.auto = drive
+	local got = till(40, function()
+		local pit = run.pit
+		if pit and not pit.till and not pit.tapped and k ~= 3 then
+			local t = workspace:GetServerTimeNow() - pit.at
+			if t > 0.35 and math.abs(C.marker(t) - 0.5) < 0.06 then
+				run.hud.onTap()
+			end
+		end
+		return run.pits[k] and not run.pit
+	end)
+	say("%s pit %d: tyres %s, tank %.2f", if got then "ok" else "FAIL", k, tostring(run.tyre), run.tank / C.TANK)
+	task.wait(4)
+end
+
+local function whole()
+	for _, tab in { "coast", "tracks" } do
+		pcall(Hud.close)
+		Hud.open("race", tab)
+		print("COAST view page " .. tab)
+		task.wait(if tab == "coast" then 15 else 5)
+	end
+	RS.CoastTourSecond:FireServer(false)
+	C.forecastOf = function()
+		return C.FORECASTS[1], 1
+	end
+	task.wait(1)
 	local run = join()
 	if not run then
 		return
 	end
-	till(40, function()
-		return workspace:GetServerTimeNow() > run.goAt + 1
+	print("COAST view start line")
+	started(run)
+	CarDrive.auto = drive
+	task.wait(7)
+	pitting = false
+	for i, s in middles() do
+		hop(s)
+		CarDrive.auto = drive
+		task.wait(1.5)
+		local done = measure()
+		task.wait(5)
+		print(string.format("COAST view stage %d at %.0f studs/s", i, CarDrive.speed()))
+		sky("at speed")
+		task.wait(5)
+		say("stage %d: %s%s", i, done(), if at - s < 150 then string.format(" FAIL only went %.0f studs", at - s) else "")
+		halt()
+		print(string.format("COAST view stage %d stopped", i))
+		sky("stopped")
+		task.wait(5)
+	end
+	pitting = true
+	pitted(run, 2)
+	pitted(run, 3)
+	-- Over the line.
+	hop(C.finish() - 800)
+	CarDrive.auto = drive
+	local over = till(40, function()
+		return run.over or Race._current() ~= run
 	end)
-	for _, m in mids do
-		leg(m[2], `stage {m[1]} racing`)
-	end
-	if run.stop then
-		RS.Cartopia.CoastRace:FireServer("quit")
+	CarDrive.auto = nil
+	say("%s over the line: %s", if run.over then "ok" else "FAIL", tostring(run.ms))
+	if over and run.over then
+		print("COAST view win screen")
+		task.wait(22)
 		pcall(run.stop)
+		if till(15, function()
+			return _G.CtCard
+		end) then
+			print("COAST view first Gold card")
+			task.wait(12)
+			_G.CtCard()
+			_G.CtCard = nil
+		else
+			say("FAIL no first Gold card")
+		end
 	end
+	pcall(Hud.close)
+	task.wait(3)
+	if Fall.kit() or workspace.Terrain:FindFirstChild("CoastClouds") or TownWeather.race then
+		say("FAIL the race's weather stayed on")
+	end
+	for k, pit in C.PITS do
+		stand(pit.s, pit.side)
+		lookAt(`pit {k} coming up to it`, pit.s, pit.side, 120, 0, 9, 3, 4)
+		lookAt(`pit {k} from the box`, pit.s, pit.side, 34, pit.side, 13, 0, 4)
+	end
+	stand(C.START - 50, 0)
+	lookAt("start arch", C.START, 0, 95, 0, 9, 9, 4)
+	view = nil
+end
+
+local function phone()
+	pitting = false
+	workspace:SetAttribute("DetailTest", "phone")
+	RS.CoastTourSecond:FireServer(true)
+	go:FireServer(rootPart().CFrame, false)
+	task.wait(6)
+	local run = join()
+	if not run then
+		return
+	end
+	started(run)
+	local mids = middles()
+	for _, i in { 1, 3, 5 } do
+		hop(mids[i])
+		CarDrive.auto = drive
+		task.wait(1.5)
+		print(string.format("COAST view phone stage %d", i))
+		local with = measure()
+		task.wait(8)
+		sky("phone")
+		say("phone stage %d with rain: %s", i, with())
+		Fall.stop()
+		task.wait(1)
+		local without = measure()
+		task.wait(8)
+		say("phone stage %d without: %s", i, without())
+		Fall.start()
+	end
+	CarDrive.auto = nil
+	RS.Cartopia.CoastRace:FireServer("quit")
+	pcall(run.stop)
 	task.wait(3)
 	if not CarDrive.isActive() then
 		say("FAIL not in the car after leaving")
 	end
-	for _, m in mids do
-		leg(m[2], `stage {m[1]} no race`)
-	end
-	CarDrive.auto = nil
-	-- The Sunchaser in the Sunrise paint, all round.
-	local hrp = rootPart()
-	go:FireServer(hrp.CFrame, true)
-	for i = 0, 5 do
-		local a = i * math.pi / 3 + 0.5
-		view = CFrame.lookAt(hrp.Position + Vector3.new(math.sin(a) * 19, 5, math.cos(a) * 19), hrp.Position - Vector3.new(0, 1, 0))
-		print("COAST view car " .. i)
-		task.wait(4)
-	end
-	view = nil
 end
 
 for name, half in { whole, phone } do

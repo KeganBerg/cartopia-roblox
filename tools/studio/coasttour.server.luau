@@ -21,15 +21,18 @@ go.OnServerEvent:Connect(function(player, cf, still)
 	end
 end)
 
--- The second half: hops from stage to stage don't count as warps, the forecast with the tornado, and
--- the Sunchaser in the Sunrise paint to race in.
+-- Hops from stage to stage don't count as warps, the forecast is the one with the tornado, and (the second
+-- time) it's the Sunchaser in the Sunrise paint to race in.
 local second = Instance.new("RemoteEvent")
 second.Name = "CoastTourSecond"
 second.Parent = RS
-second.OnServerEvent:Connect(function(player)
+second.OnServerEvent:Connect(function(player, swap)
 	C.JUMP, C.LOST, C.IDLE = 1e9, 1e9, 1e9
 	C.forecastOf = function()
 		return C.FORECASTS[1], 1
+	end
+	if not swap then
+		return
 	end
 	local store = require(RS.Shared.Game.store).useGame
 	local good, err = pcall(function()
@@ -38,6 +41,27 @@ second.OnServerEvent:Connect(function(player)
 		end)
 	end)
 	print("COAST second half ready", good, err)
+end)
+
+-- Hopped to s: the race goes on from there, its next checkpoint the first one ahead.
+local hopped = Instance.new("RemoteEvent")
+hopped.Name = "CoastTourHop"
+hopped.Parent = RS
+hopped.OnServerEvent:Connect(function(player, s)
+	local run = _G.CtCoast and _G.CtCoast.runs[player.UserId]
+	if not run then
+		return
+	end
+	local x, _, z = C.at(s, 0)
+	run.s, run.x, run.z, run.passes, run.offAt = s, x, z, nil, nil
+	run.lastAt = workspace:GetServerTimeNow()
+	for i, cp in C.checkpoints() do
+		if cp[6] > s then
+			run.next = i
+			break
+		end
+	end
+	run.stage = C.stageAt(s) - 1
 end)
 
 local function ready(player)

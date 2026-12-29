@@ -34,7 +34,7 @@ CoastRace.MILE = 4000 -- studs
 CoastRace.FIELD = 8 -- cars on the line
 CoastRace.WAIT = 20 -- seconds the line waits for others once somebody's on it
 CoastRace.COUNT = 5 -- and the countdown, with nobody more let in
-CoastRace.START = 90 -- studs along the way: the start arch, the grid behind it
+CoastRace.START = 112 -- studs along the way: the start arch, the grid behind it
 CoastRace.FINISH_LEFT = 46 -- the finish arch, this far before the road's end
 CoastRace.LANE = 5.3 -- the way runs this far right of the road's middle
 CoastRace.HALF = 13.5 -- half the narrowest road's width
@@ -438,7 +438,7 @@ CoastRace.TANK = 4 * CoastRace.MILE -- studs of boost in a full tank
 export type Pit = { id: string, name: string, s: number, side: number }
 CoastRace.PITS = {
 	{ id = "farm", name = "Farm Loop", s = 10970, side = -34 },
-	{ id = "velora", name = "Velora Roadside", s = 29215, side = -36 },
+	{ id = "velora", name = "Velora Roadside", s = 29070, side = -36 },
 	{ id = "hub", name = "The Hub", s = 42200, side = -42 },
 	{ id = "storm", name = "Storm Center", s = 49480, side = -34 },
 } :: { Pit }
@@ -603,10 +603,11 @@ end
 
 -- ---- The line -------------------------------------------------------------------------------------
 
--- Grid place g (1 at the front): two by two behind the arch, studs along and right of the way.
+-- Grid place g (1 at the front): two by two behind the arch, studs along and right of the way. (Far enough
+-- back that the front row's cameras see its name under the countdown.)
 function CoastRace.slot(g: number): (number, number)
 	local row = (g - 1) // 2
-	return CoastRace.START - 14 - row * 17 - (g - 1) % 2 * 5, if g % 2 == 1 then -CoastRace.LANE - 5.6 else -CoastRace.LANE + 5.6
+	return CoastRace.START - 49 - row * 17 - (g - 1) % 2 * 5, if g % 2 == 1 then -CoastRace.LANE - 5.6 else -CoastRace.LANE + 5.6
 end
 
 -- ---- The computer drivers ---------------------------------------------------------------------------

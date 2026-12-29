@@ -41,7 +41,9 @@ function Coast.finish(o: any): any
 	s:custom("Mine", function(f: Frame, _y: number): number
 		IslandRace.medal(f, r.medal, 52, UDim2.fromOffset(6, 0), Vector2.new(0, 0))
 		local name = if r.medal then string.upper(r.medal) else "NO MEDAL"
-		Ui.text({ Name = "Medal", Text = name, TextSize = 28, TextColor3 = if r.medal then Color3.fromHex((COLOR :: any)[r.medal]) else Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(76, 6), Size = UDim2.new(1, -246, 0, 32), Parent = f })
+		-- (On its own it's level with the medal's disc and the time.)
+		local alone = r.medal == "gold" and not r.pb
+		Ui.text({ Name = "Medal", Text = name, TextSize = 28, TextColor3 = if r.medal then Color3.fromHex((COLOR :: any)[r.medal]) else Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(76, if alone then 18 else 6), Size = UDim2.new(1, -246, 0, 32), Parent = f })
 		-- What to go for next.
 		local up = if r.medal == "gold" then nil elseif r.medal == "silver" then "gold" elseif r.medal == "bronze" then "silver" else "bronze"
 		if r.pb and r.medal then

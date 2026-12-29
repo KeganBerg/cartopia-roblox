@@ -97,6 +97,9 @@ jobs:
       - name: Daily Spin camera and timing
         run: lune run tools/emulate/spincamera.luau build/place.rbxl
 
+      - name: Coast to Coast's rain and snow never come through the lens
+        run: lune run tools/emulate/coastfall.luau build/place.rbxl
+
       # The car stays whole, once, in every frame as you get in and out.
       - name: Get in and out
         run: lune run tools/emulate/handover.luau build/place.rbxl civic

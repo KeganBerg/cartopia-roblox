@@ -104,7 +104,7 @@ function Coast.draw(page: Frame, ctx: any, api: any)
 		Ui.emojiIcon({ Text = q.f.skies[i].icon, TextSize = size, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size + 6, size + 6), Parent = cell })
 	end
 	at += SKY + G
-	-- The three times for this car, the ones already won lit.
+	-- The three times for this car, the ones already won ticked.
 	local times = panel(page, { Name = "Medals", Position = UDim2.fromOffset(1, at), Size = UDim2.fromOffset(lw - 2, TIMES) })
 	local t: any = C.times(pi)
 	for i, m in MEDALS do
@@ -115,7 +115,11 @@ function Coast.draw(page: Frame, ctx: any, api: any)
 		local tw = Ui.textWidth(words, ts)
 		local x = math.floor(((lw - 2) / 3 - d - 8 - tw) / 2)
 		local won = q.medal >= C.RANK[m]
-		IslandRace.medal(cell, if won then m else nil, d, UDim2.new(0, x, 0.5, if won then -d * 0.66 else -d * 0.82), Vector2.new(0, 0))
+		-- (Always in its own colour, so each time says what it's for.)
+		local badge = IslandRace.medal(cell, m, d, UDim2.new(0, x, 0.5, -d * 0.66), Vector2.new(0, 0))
+		if won then
+			Ui.emojiIcon({ Name = "Won", Text = "✅", TextSize = math.floor(d * 0.46), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -2, 1, -4), Size = UDim2.fromOffset(math.floor(d * 0.46) + 4, math.floor(d * 0.46) + 4), ZIndex = 6, Parent = badge })
+		end
 		Ui.text({ Name = "Time", Text = words, TextSize = ts, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x + d + 8, 0), Size = UDim2.new(0, tw + 6, 1, 0), Parent = cell })
 	end
 	at += TIMES + G

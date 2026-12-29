@@ -1,7 +1,8 @@
 --!strict
 -- Coast to Coast's sky (shared/CoastRace): the race runs from sunset to sunrise through six stages of
 -- weather, and only its racers see it. The time of day is client/ClockShift's frozen moment, moved on as
--- they drive; the weather goes in front of the town's schedule (client/TownWeather.race); in Storm
+-- they drive; the weather goes in front of the town's schedule (client/TownWeather.race,
+-- its rain and snow drawn by client/CoastFall); in Storm
 -- Country a tornado stands off the road (client/Storms.race). stop() puts it all back.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,7 @@ local Rules = require(Shared:WaitForChild("Storms")) :: any
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local ClockShift = require(script.Parent.ClockShift)
 local TownWeather = require(script.Parent.TownWeather) :: any
+local CoastFall = require(script.Parent.CoastFall) :: any
 local Storms = require(script.Parent.Storms) :: any
 
 local CoastSky = {}
@@ -45,6 +47,7 @@ function CoastSky.start(forecast: any)
 	if not on then
 		kept = ClockShift.frozen
 	end
+	CoastFall.start()
 	on, f, last = true, forecast, -math.huge
 	local st = Rules.at(workspace:GetServerTimeNow())
 	calm = table.clone(st)
@@ -58,6 +61,7 @@ end
 
 -- s: studs along the way.
 function CoastSky.step(s: number)
+	CoastFall.at(s)
 	if not on or os.clock() - last < EVERY then
 		return
 	end
@@ -84,6 +88,7 @@ function CoastSky.stop()
 	ClockShift.frozen = kept
 	TownWeather.race = nil
 	Storms.race = nil
+	CoastFall.stop()
 end
 
 function CoastSky.active(): boolean
