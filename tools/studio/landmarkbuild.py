@@ -3,7 +3,7 @@
 DataStores (as linezerobuild.py does) and tools/studio/landmarktour's two scripts.
 
   python tools/studio/landmarkbuild.py <copy>      (the copy must be under the temp folder)
-  rojo build <copy> -o <copy>/landmarks.rbxl
+  rojo build <copy> -o "<copy>/TEST BUILD landmarks (Claude).rbxl"
 
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
 import json, pathlib, runpy, sys
@@ -26,9 +26,16 @@ def swap(file, old, new):
 # (The towns and the heists' crews, for the tour.)
 swap("src/server/init.server.luau", "local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))", "local towns = Towns.new(require(Game.store), now, require(Game.lib_sound))\n;(_G :: any).LkTowns = towns")
 swap("src/server/Heists.luau", "\tServer.attach(self, remotes, world, chase, extra)\n", "\t;(_G :: any).LkHeists = self\n\tServer.attach(self, remotes, world, chase, extra)\n")
+# (Daily Rewards, the Daily Spin and the flashing lights notice would come up over the town.)
+for name, old in {
+    "LoginRewards": "local function tryNow(ctx: any)\n",
+    "DailySpin": "function DailySpin.tryOpen(ctx: any)\n",
+    "FlashWarning": "local function queue(ctx: any)\n",
+}.items():
+    swap(f"src/client/Popups/{name}.luau", old, old + "\tif true then\n\t\treturn\n\tend\n")
 p = root / "default.project.json"
 d = json.loads(p.read_text(encoding="utf-8"))
-d["name"] = "CartopiaLandmarkCheck"
+d["name"] = "TEST BUILD landmarks (Claude)"
 d["tree"]["ServerScriptService"].pop("LineZeroTour")
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"].pop("LineZeroTour")
 d["tree"]["ServerScriptService"]["LandmarkTour"] = {"$path": "tools/studio/landmarktour.server.luau"}

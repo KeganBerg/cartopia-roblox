@@ -10,6 +10,17 @@ end
 local RunService = game:GetService("RunService")
 local player = game:GetService("Players").LocalPlayer
 local RS = game:GetService("ReplicatedStorage")
+
+-- (Kegan may see the window: it says what it is.)
+local tag = Instance.new("ScreenGui")
+tag.Name, tag.DisplayOrder, tag.IgnoreGuiInset, tag.ResetOnSpawn = "TestBuild", 9999, true, false
+local words = Instance.new("TextLabel")
+words.Text, words.TextSize, words.Font = "TEST BUILD", 14, Enum.Font.GothamBold
+words.TextColor3, words.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(200, 30, 40)
+words.AnchorPoint, words.Position, words.Size = Vector2.new(0, 0.5), UDim2.new(0, 0, 0.6, 0), UDim2.fromOffset(110, 18)
+words.Parent = tag
+tag.Parent = player:WaitForChild("PlayerGui")
+
 local Show = require(RS:WaitForChild("Shared"):WaitForChild("LandmarkShow"))
 
 local function find(def)
@@ -39,6 +50,7 @@ end)
 RunService:BindToRenderStep("LkCam", 5000, function()
 	if cam then
 		workspace.CurrentCamera.CFrame = cam
+		workspace.CurrentCamera.Focus = cam * CFrame.new(0, 0, -30)
 	end
 end)
 task.spawn(function()
