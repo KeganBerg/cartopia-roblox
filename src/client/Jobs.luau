@@ -342,6 +342,16 @@ function Jobs.guideSpot(): Vector3?
 	return if a and a:IsA("BasePart") then a.CFrame.Position elseif a and a:IsA("Model") then a:GetPivot().Position else nil
 end
 
+-- What a bubble covers round its point: the gui is centred on it, its shell starts 23 px over
+-- it; the level and driver chips stick out 10 px each side and 6 over the top, the tail 6 under.
+local CHIPS_W, CHIPS_UP, TAIL = 20, 6, 6
+
+local function shownFrame(b: Badge): Frame
+	return if b.look == "ready" then b.ready elseif b.look == "working" then b.working else b.idle
+end
+
+local guiding = false -- the tutorial has the town to one bubble
+
 local function update(holder: Instance)
 	local s = store.useGame.getState()
 	if not s.buildings then
@@ -353,13 +363,14 @@ local function update(holder: Instance)
 	local jobsDone = (s.stats and s.stats.jobs) or 0
 	local seen: { [string]: boolean } = {}
 	local count = 0
-	-- (The HUD pills bubbles keep out from under, read once for all of them.)
-	local column = HudClear.column()
 	-- Edit mode clears the town of badges, as on the web, and so does screenshot mode.
 	local shown = not Placement.active() and not ShotMode.hiding()
 	local lit = if highlight and os.clock() < highlight.untilT then highlight.defs else nil
 	local k = fitScale()
 	local alone, only = guide(s, models)
+	-- The HUD's pieces bubbles keep out from under, read once for all of them. (Only the top-centre ones for the tutorial's bubble: it has to be there to tap.)
+	local column = if alone then HudClear.column() else HudClear.hud()
+	guiding = alone
 	for _, b in s.buildings do
 		local d = data.buildingDef(b.def)
 		if not d or not d.jobSeconds or count >= MAX_BADGES then
@@ -395,7 +406,7 @@ local function update(holder: Instance)
 		-- Not while it's behind the HUD's top-centre pills (client/HudClear): its bubble showed
 		-- round them like a card stuck behind. (Where it sits over its own roof: one nudged under
 		-- the pills is spread's to hide, so it doesn't blink on and off.)
-		badge.clear = shown and (not alone or b.uid == only) and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), 70 * k, 26 * k, column, badge.carries)
+		badge.clear = shown and (not alone or b.uid == only) and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), (shownFrame(badge).Size.X.Offset + CHIPS_W) / 2 * k, 26 * k, column, badge.carries)
 		local vis = badge.clear and not badge.crowded
 		if badge.gui.Enabled ~= vis then
 			badge.gui.Enabled = vis
@@ -503,15 +514,8 @@ end
 -- overlap one already placed takes the smallest nudge (up, or a little to the side) that clears
 -- every one placed; one with no room within reach waits hidden until the camera comes closer (its
 -- building still takes taps). Ready coins are placed first, so a crowd never hides one of those.
--- What a bubble covers round its point: the gui is centred on it, its shell starts 23 px over
--- it; the level and driver chips stick out 10 px each side and 6 over the top, the tail 6 under.
-local CHIPS_W, CHIPS_UP, TAIL = 20, 6, 6
 local placedAt: CFrame? = nil
 local placedT = 0
-
-local function shownFrame(b: Badge): Frame
-	return if b.look == "ready" then b.ready elseif b.look == "working" then b.working else b.idle
-end
 
 -- Works out where every bubble goes (when the camera moved, or 4 times a second for new looks
 -- and widths) and eases them there. `snap` puts them there at once (the emulator's pictures).
@@ -570,7 +574,7 @@ function Jobs.spread(dt: number, snap: boolean?)
 			})
 		end
 		local moves = BubbleSpread.place(rects)
-		local column = if #list > 0 then HudClear.column() else {}
+		local under = if #list == 0 then {} elseif guiding then HudClear.column() else HudClear.hud()
 		for i, it in list do
 			local m = moves[i]
 			local b = it.b
@@ -579,7 +583,7 @@ function Jobs.spread(dt: number, snap: boolean?)
 			else
 				local off = right * (m[1] / it.perSide) + Vector3.new(0, -m[2] / it.perUp, 0)
 				-- (Nudged up under the HUD's pills: no room for it either.)
-				b.crowded = off.Magnitude > 0 and HudClear.behind(it.at + off, 70 * b.k, 26 * b.k, column, b.carries)
+				b.crowded = off.Magnitude > 0 and HudClear.behind(it.at + off, (shownFrame(b).Size.X.Offset + CHIPS_W) / 2 * b.k, 26 * b.k, under, b.carries)
 				b.target = if b.crowded then Vector3.zero else off
 			end
 		end
