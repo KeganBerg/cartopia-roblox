@@ -187,7 +187,7 @@ function beach(sc, c) {
     sc.lathe([[0.62, 0, white], [0.62, 0.8, white], [0.36, 1.1, white], [0.36, 4.7, white], [0.62, 4.9, white], [0.62, 5.3, white], [0.3, 5.45, white], [0.55, 5.9, white], [0.3, 6.4, white]], 7, M, { cap: white, crease: 45 })
     if (!clear(z + 15, 16)) return
     sc.box(white, M, 0.5, 0.5, 14.8, { y: 4.1, z: 7.5, under: true }); sc.box(white, M, 0.36, 0.36, 14.8, { y: 1.5, z: 7.5, under: true })
-    if (z < len + 300) sc.tube('Fabric|#c9ad7c', [0, 0.25, 0.5, 0.75, 1].map((u) => [0, 3.7 - Math.sin(Math.PI * u) * 0.8, u * 15]), 0.13, 4, M, { cap: false })
+    if (z < len + 300) sc.tube('SmoothPlastic|#c9ad7c', [0, 0.25, 0.5, 0.75, 1].map((u) => [0, 3.7 - Math.sin(Math.PI * u) * 0.8, u * 15]), 0.13, 4, M, { cap: false })
   })
   // Huts, shoulder to shoulder, with bigger beach houses up on the dunes behind them.
   even(z0 + 20, far, 27, (z, i) => { if (clear(z, 34)) { const r = rand(Math.abs(i) * 17 + 5); r(); K.beachHut(sc, at(63 + r() * 2, GROUND, z, face(1) + (r() - 0.5) * 0.06), i * 7 + 900, 17 + r() * 3.5, z < len + 350) } })
