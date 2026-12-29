@@ -133,7 +133,13 @@ for _, id in { "stuntpark", "highvale", "roadside", "snowcrest" } do
 		print("FOG no place", id)
 	end
 end
-for _, s in STOPS do
+-- (Velora last: a build without the bake step works its ground out slowly, and shows blue water till then.)
+local order = {}
+for i = 2, #STOPS do
+	table.insert(order, STOPS[i])
+end
+table.insert(order, STOPS[1])
+for _, s in order do
 	local ok, why = pcall(function()
 		hour("night")
 		stand(s[2], s[3], 8)
