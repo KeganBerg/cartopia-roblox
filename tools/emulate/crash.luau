@@ -20,9 +20,13 @@ local clock = 1000
 _G.serverTimeNow = (function()
 	return clock
 end)
--- No world geometry here: nothing for a knocked car to hit or ride up on.
-pcall(roblox.implementMethod, "Workspace", "Raycast", function()
-	return nil
+-- No world geometry here: nothing for a knocked car to hit or ride up on. (But for the hill the last parked car's on.)
+local hill = nil
+pcall(roblox.implementMethod, "Workspace", "Raycast", function(_, from, way)
+	if not hill or way.X ~= 0 or way.Z ~= 0 then
+		return nil
+	end
+	return { Position = Vector3.new(from.X, hill.y + (from.X - hill.x) * 0.15, from.Z), Normal = Vector3.new(-0.15, 1, 0).Unit }
 end)
 pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
 	local rel = cam.CFrame:PointToObjectSpace(p)
@@ -284,8 +288,9 @@ do
 end
 -- A car parked at the kerb (client/CityProps marks them "Parked"): hit, it's shoved and stays
 -- where it stops.
-do
-	local here = Vector3.new(eye.X, d.y, eye.Z) + Vector3.new(60, 0, 400)
+for _, sloping in { false, true } do
+	local here = Vector3.new(eye.X, d.y, eye.Z) + Vector3.new(60, 0, if sloping then 900 else 400)
+	hill = if sloping then { x = here.X, y = here.Y } else nil
 	local m = roblox.Instance.new("Model")
 	m.Name = "ParkedCar"
 	m:SetAttribute("Parked", true)
@@ -300,9 +305,11 @@ do
 	table.insert(solidParts, body)
 	local start = m:GetPivot().Position
 	drv = { x = here.X + 1.5, z = here.Z - 30, fx = 0, fz = 1, vx = 0, vz = 50 }
-	local deepest = 0
+	local deepest, jerk, was = 0, 0, m:GetPivot().UpVector
 	for k = 1, 30 * 5 do
 		step()
+		local up = m:GetPivot().UpVector
+		jerk, was = math.max(jerk, math.deg((up - was).Magnitude)), up
 		if k > 40 then
 			drv.vx *= 0.8
 			drv.vz *= 0.8
@@ -320,6 +327,13 @@ do
 	end
 	local after = (m:GetPivot().Position - rest).Magnitude
 	print(`  parked car hit at 50 studs/s: shoved {string.format("%.1f", moved)} studs, deepest {string.format("%.2f", deepest)} in; moved {string.format("%.1f", after)} studs in the 6 s after (stays put)`)
+	if sloping then
+		local lean = math.deg(math.acos(math.min(1, m:GetPivot().UpVector:Dot(Vector3.new(-0.15, 1, 0).Unit))))
+		print(string.format("  on a hill: it rests %.1f degrees off the slope, tipping at most %.1f a frame", lean, jerk))
+		if lean > 1 then
+			table.insert(problems, "on a hill, the parked car didn't settle along the slope")
+		end
+	end
 	if moved < 4 then
 		table.insert(problems, "the parked car wasn't shoved")
 	end
