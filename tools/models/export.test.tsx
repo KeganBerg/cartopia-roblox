@@ -1790,7 +1790,7 @@ it('exports every building and car', async () => {
       }
     }
     // (Mixes only of what meets on the land: a short list keeps the far copy to few parts.)
-    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground'], ['Sand', 'Sandstone'], ['Sandstone', 'Limestone'], ['Sand', 'Limestone'], ['Sandstone', 'Rock'], ['Sandstone', 'Grass'], ['Sand', 'Asphalt']]
+    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground'], ['Sand', 'Sandstone'], ['Sandstone', 'Limestone'], ['Sand', 'Limestone'], ['Sandstone', 'Rock'], ['Sandstone', 'Grass'], ['Sand', 'Asphalt'], ['Snow', 'Asphalt']]
     for (const c of Object.values(d.pure)) addTone(rgb(c))
     for (const [a, b] of MIXES) {
       if (d.pure[a] !== undefined && d.pure[b] !== undefined) addTone(rgb(d.pure[a]).map((x, i) => (x + rgb(d.pure[b])[i]) / 2))
