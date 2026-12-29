@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local SunCloth = require(Shared:WaitForChild("SunCloth")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
@@ -61,6 +62,7 @@ function MetroClient.start()
 			part.CFrame = CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(p.rx or 0, 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
 			part.Color = Color3.fromHex(p.c)
 			part.Material = material(p.m)
+			part.MaterialVariant = SunCloth.of(p.n, p.m, p.shade) or ""
 			part.TopSurface = Enum.SurfaceType.Smooth
 			part.BottomSurface = Enum.SurfaceType.Smooth
 			part.CanCollide = p.solid == true
