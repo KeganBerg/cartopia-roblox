@@ -442,6 +442,10 @@ function eachShape(tris, P) {
 const FAR = new Set('pip civic trail miata stallion rally camper hotshot ridgeback kitsune schoolbus shaggy scoops courier crusher bug woodie hauler cruiser buggy bandit lemans speedster keibox lowrider paddle stretch fireline tusker'.split(' '))
 const isFar = (model) => model.kind === 'car' && (FAR.has(model.id) || model.id.startsWith('svc:'))
 
+// (The driver's door and the car without it too, doors.mjs: thinned as scenery, their paint sank
+// under the glass right behind it, and a dark patch came up on the limo as its door opened.)
+const isCarBody = (model) => model.kind === 'car' || /^(door|shell):/.test(model.id)
+
 const isScenery = (model) => model.kind === 'building' || /^(landmark|rescue):/.test(model.id) && model.id !== 'rescue:truck'
 
 // Welds vertices that share a position and normal, drops unused ones, and simplifies dense
@@ -797,7 +801,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), model.kind === 'car', isScenery(model))
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), isCarBody(model), isScenery(model))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -819,7 +823,7 @@ export function convert(data) {
           for (let v = 0; v < pos.length; v += 3) for (let k = 0; k < 3; k++) pos[v + k] -= b.c[k]
           const flip = T?.mirrored
           const idx = flip ? m.idx.map((_, j, a) => a[j - (j % 3) + [0, 2, 1][j % 3]]) : m.idx
-          const baked = cleanMesh(pos, null, idx, false, model.kind === 'car', isScenery(model))
+          const baked = cleanMesh(pos, null, idx, false, isCarBody(model), isScenery(model))
           baked.size = b.s
           const key = keep(baked, packOwner)
           add('m', b.c, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], b.s, key)

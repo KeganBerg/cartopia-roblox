@@ -5,6 +5,7 @@
 --   node tools/emulate/film.mjs <folder with three and playwright> build/door.json build/door.mp4 '{"fov":20,"from":[-40,14,24],"at":[0,2,0]}'
 --
 -- FPS=60, TURN=<degrees> turns the cars, PANELS=1 gives them custom paint, MODS=gtwing,twintips mods, SKIN=hexcore a skin,
+-- "all" for every car with a door. FPS=0 only checks, without the film (three cars' film takes 10 GB).
 -- PRETEND=1 takes every shape as uploaded. The meshes need the model build. It fails if a car's door
 -- doesn't open, or leaves anything behind or hidden once it's shut.
 
@@ -38,6 +39,14 @@ if process.env.PRETEND then
 	end
 end
 local Builder = emu.require(Shared.Models.Builder)
+local Catalog = emu.require(Shared.Models.Catalog)
+if ids[1] == "all" then
+	ids = {}
+	for id in Catalog.DOORS do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+end
 Builder.loadMeshes(1)
 -- (A door is only uploaded by a publish: until then its shapes come from the model build.)
 Builder.previewMeshes = true
@@ -88,11 +97,27 @@ for _, c in cars do
 	assert(Door.has(c.id), `{c.id} has no door`)
 	Builder.loadDoor(c.id)
 	assert(Door.ready(c.id), `{c.id}'s door isn't in`)
+	-- (Its pieces go up unseen as you come near, and nothing of the car is hidden for them.)
+	Door.near(c.model, c.id)
+	Door._step(0)
+	assert(game.Workspace:FindFirstChild("CarDoor"), `{c.id}'s door isn't ready beforehand`)
+	assert(not Door.isOpen(), `{c.id}'s door is open already`)
+	for _, d in c.model:GetDescendants() do
+		assert(not d:IsA("BasePart") or dim(d) == 0, `{c.id} has a part hidden before its door's opened`)
+	end
 	Door.open(c.model, c.id)
 	assert(Door.isOpen(), `{c.id}'s door didn't open`)
+	-- (Nothing from the far side of the car swings with it: a limo's seats once did.)
+	local side = Catalog.DOORS[c.id].side
+	for _, name in { `door:{c.id}`, `door:{c.id}:panels` } do
+		for _, p in Catalog.MODELS[name] or {} do
+			assert(p[2] * side - p[9] / 2 > 0, `{name} reaches past the middle of the car`)
+		end
+	end
 	-- (Shut, every piece stands where Builder itself puts it on the car: half a turn round, once it's a
 	-- real mesh from Roblox's importer. In real Studio, 2026-12-29, the doors came out scattered.)
-	Door._step(0)
+	-- (Past the moment the whole car still shows, the windows not in place yet.)
+	Door._step(0.5)
 	local want, real = {}, 0
 	for _, name in { `door:{c.id}`, `shell:{c.id}` } do
 		local whole = Builder.build(name)
@@ -116,12 +141,12 @@ for _, c in cars do
 		end
 		print(c.id, #pieces, "pieces in place,", real, "real meshes")
 	end
-	for f = 1, 60 * 1.6 do
-		if f == 45 then
+	for f = 1, 60 * 2 do
+		if f == 70 then
 			Door.shut(0)
 		end
 		Door._step(1 / 60)
-		if f % (60 / FPS) == 0 then
+		if FPS > 0 and f % (60 / FPS) == 0 then
 			take()
 		end
 	end
