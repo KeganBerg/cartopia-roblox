@@ -732,7 +732,7 @@ FIT.vinyl = function(kit)
 			local b = 8 + j * 8
 			kit:box("Bin", a, 0, b, 6, 3, 2.6, "#5d4037", "WoodPlanks", true)
 			for r = 0, 9 do
-				local p = kit:box("Record", a - 2.6 + r * 0.55, 2.2, b, 0.12, 2.4, 2.4, bright(kit, i * 40 + j * 20 + r), "Fabric")
+				local p = kit:box("Record", a - 2.6 + r * 0.55, 2.2, b, 0.12, 2.4, 2.4, bright(kit, i * 40 + j * 20 + r), "SmoothPlastic")
 				p.rz = -0.15
 			end
 		end
