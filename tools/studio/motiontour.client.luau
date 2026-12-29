@@ -6,6 +6,8 @@
 --          "driver"  the same drive in an open car, filmed close on its driver
 --          "snow"    Snowcrest: two skaters on the rink, then a skier and a snowboarder (10 s each)
 --          "seats"   in the driver's seat of six kinds of car, from the front and the side (8 s each), then out
+--          "doors"   the driver's door of five cars open and shut (one in a patterned skin), then getting
+--                    out of and back into the player's own car
 --          "stop"    ends whatever's running
 -- MoAt says what's on screen just now. Everything it prints starts with MO.
 if not game:GetService("RunService"):IsStudio() then
@@ -302,6 +304,108 @@ local function snow()
 	print("MOEND snow")
 end
 
+-- The driver's door, close up: open and held, then shut. Says what's drawn in its place and that all
+-- of it is gone again after.
+local function doors()
+	local CarDoor = require(Client:WaitForChild("CarDoor"))
+	local CarDrive = require(Client:WaitForChild("CarDrive"))
+	local GetIn = require(Client:WaitForChild("GetIn"))
+	local Skins = require(Shared.Models.Skins)
+	local store = require(Shared.Game.store)
+	local remote = RS:WaitForChild("Cartopia"):WaitForChild("GetIn")
+	local road = Landscape.ROADS[ROAD]
+	local a, b = road[FROM], road[FROM + 3]
+	local _, y = Landscape.road(a[1], a[2])
+	local at = CFrame.lookAt(Vector3.new(a[1], y + 4, a[2]), Vector3.new(b[1], y + 4, b[2]))
+	local function drawn()
+		local folder = workspace:FindFirstChild("CarDoor")
+		local n, off = 0, 0
+		for _, v in if folder then folder:GetDescendants() else {} do
+			n += if v:IsA("BasePart") then 1 else 0
+		end
+		local car = CarDrive.drawn()
+		for _, v in if car then car:GetDescendants() else {} do
+			off += if v:IsA("BasePart") and v.LocalTransparencyModifier > 0.9 then 1 else 0
+		end
+		return n, off
+	end
+	-- (From behind the driver's shoulder, level with the handle: side 1 is the car's +X, its left.)
+	local function from(side, back, up, out)
+		local root = player.Character.HumanoidRootPart
+		view = function()
+			local cf = root.CFrame
+			return CFrame.lookAt(cf * Vector3.new(-side * out, up, back), cf * Vector3.new(0, 0, 0))
+		end
+	end
+	for _, c in { { "stallion" }, { "civic" }, { "civic", true }, { "lambo" }, { "cw_van_n" } } do
+		local id, skin = c[1], c[2]
+		print("MO put", put:InvokeServer(at, true, id))
+		pcall(function()
+			remote:InvokeServer("door", { model = id })
+		end)
+		local t0 = os.clock()
+		while not CarDoor.ready(id) and os.clock() - t0 < 8 do
+			task.wait(0.2)
+		end
+		task.wait(3)
+		local car = CarDrive.drawn()
+		print("MO door", id, "ready", CarDoor.ready(id), "drawn", car ~= nil)
+		if not (car and CarDoor.ready(id)) then
+			continue
+		end
+		if skin then
+			Skins.apply(car, "tiger", nil)
+		end
+		local name = id .. if skin then " skin" else ""
+		from(CarDoor.side(), 6, 2.5, 9)
+		player:SetAttribute("MoAt", name .. " shut")
+		task.wait(1.5)
+		local _, before = drawn()
+		CarDoor.open(car, id)
+		from(CarDoor.side(), 6, 2.5, 9)
+		task.wait(1)
+		local n, off = drawn()
+		print(string.format("MO door %s open: %d pieces up, %d of the car's parts hidden", name, n, off - before))
+		player:SetAttribute("MoAt", name .. " open")
+		task.wait(3)
+		from(CarDoor.side(), -6, 2.5, 9)
+		player:SetAttribute("MoAt", name .. " open front")
+		task.wait(2)
+		CarDoor.shut()
+		task.wait(1.2)
+		n, off = drawn()
+		print(string.format("MO door %s shut: %d pieces left, %d parts still hidden (none is right)", name, n, off - before))
+	end
+	-- The way a player does it, in the car they own.
+	put:InvokeServer(at, false)
+	task.wait(1)
+	local own = (store.useGame.getState().cars or {})[1]
+	print("MO own car", own and own.uid, own and GetIn.spawn(own.uid))
+	task.wait(4)
+	player:SetAttribute("MoAt", "getting out")
+	from(CarDoor.side(), 9, 4, 12)
+	task.wait(1)
+	local still = workspace.CurrentCamera.CFrame
+	view = function()
+		return still
+	end
+	GetIn.exit()
+	task.wait(2.5)
+	local uid = GetIn.parked()
+	local folder = workspace:FindFirstChild("ParkedCar")
+	local parked = folder and uid and folder:FindFirstChild(uid)
+	print("MO out: parked", parked ~= nil, "door still up", CarDoor.isOpen(), "(false is right)")
+	if parked then
+		player:SetAttribute("MoAt", "getting in")
+		GetIn.enter(uid, parked)
+		task.wait(2.5)
+		local n, off = drawn()
+		print("MO back in:", GetIn.riding() == uid, "door still up", CarDoor.isOpen(), "pieces", n, "hidden", off)
+	end
+	view = nil
+	print("MOEND doors")
+end
+
 player:GetAttributeChangedSignal("MoRun"):Connect(function()
 	local v = player:GetAttribute("MoRun")
 	if type(v) ~= "string" or v == "" then
@@ -313,8 +417,17 @@ player:GetAttributeChangedSignal("MoRun"):Connect(function()
 		if v == "driver" then
 			task.spawn(car, "miata", true)
 		else
-			task.spawn(if v == "car" then car elseif v == "snow" then snow elseif v == "seats" then seats else people)
+			task.spawn(if v == "car" then car elseif v == "snow" then snow elseif v == "seats" then seats elseif v == "doors" then doors else people)
 		end
 	end
 end)
+-- So nobody takes this for the game.
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.DisplayOrder, gui.ResetOnSpawn = "TestBuild", 9999, false
+local label = Instance.new("TextLabel")
+label.AnchorPoint, label.Position, label.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8), UDim2.fromOffset(420, 34)
+label.BackgroundColor3, label.TextColor3 = Color3.fromHex("#b3261e"), Color3.new(1, 1, 1)
+label.Font, label.TextSize, label.Text = Enum.Font.GothamBold, 20, "TEST BUILD (Claude is checking cars)"
+label.Parent = gui
+gui.Parent = player:WaitForChild("PlayerGui", 30)
 print("MO client ready")
