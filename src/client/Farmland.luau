@@ -518,7 +518,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			end
 			local part, cf = make(p, f.frame)
 			if f.surf then
-				Surfaces.wear(part, p.m, p.s, p.n)
+				Surfaces.wear(part, p.m)
 			end
 			if lod == "mid" then
 				-- Far off: no shadows, nothing to bump into but the main walls.

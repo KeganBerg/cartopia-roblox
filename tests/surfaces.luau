@@ -6,30 +6,20 @@ return function(test)
 
 	test("surfaces: stock materials until every picture is uploaded", function()
 		SurfaceSet.ready = false
-		assert(Surfaces.variant("Fabric", "Block") == nil)
 		local part = { MaterialVariant = "" }
-		Surfaces.wear(part, "Fabric", "Block")
+		Surfaces.wear(part, "Fabric")
 		assert(part.MaterialVariant == "")
 		SurfaceSet.ready = was
 	end)
 
-	test("surfaces: each on its own material, leaves on bushes but not on lawns", function()
+	test("surfaces: cloth wears ours, everything else stays Roblox's own", function()
 		SurfaceSet.ready = true
-		assert(Surfaces.variant("Fabric", "Block") == "SurfFabric")
-		assert(Surfaces.variant("RoofShingles", "Wedge") == "SurfShingles")
-		assert(Surfaces.variant("Grass", "Ball") == "SurfLeaves" and Surfaces.variant("Grass", "Egg") == "SurfLeaves")
-		assert(Surfaces.variant("Grass", "Block") == nil, "a lawn covered in leaves")
-		assert(Surfaces.variant("Glass", "Block") == nil and Surfaces.variant("Brick", "Block") == nil)
-		assert(Surfaces.variant(nil, "Block", "Ledge") == "SurfTrim" and Surfaces.variant("SmoothPlastic", "Block", "Core") == nil)
 		local part = { MaterialVariant = "" }
-		Surfaces.wear(part, nil, "Block")
+		Surfaces.wear(part, "Brick")
+		Surfaces.wear(part, nil)
 		assert(part.MaterialVariant == "")
-		local bush = { MaterialVariant = "", Size = { X = 5, Y = 4, Z = 5 } }
-		Surfaces.wear(bush, "Grass", "Ball")
-		assert(bush.MaterialVariant == "SurfLeaves")
-		local hill = { MaterialVariant = "", Size = { X = 90, Y = 30, Z = 90 } }
-		Surfaces.wear(hill, "Grass", "Ball")
-		assert(hill.MaterialVariant == "", "a hill covered in leaves")
+		Surfaces.wear(part, "Fabric")
+		assert(part.MaterialVariant == "SurfFabric")
 		SurfaceSet.ready = was
 	end)
 
