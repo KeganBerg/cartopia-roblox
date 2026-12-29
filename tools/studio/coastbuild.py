@@ -39,6 +39,9 @@ for name, old in {
     "FlashWarning": "local function queue(ctx: any)\n",
 }.items():
     swap(f"src/client/Popups/{name}.luau", old, old + "\tif true then\n\t\treturn\n\tend\n")
+# (And every other pop-up that queues: a new player's welcome gift, a level up... The race's own come up.)
+old = "function Kit.push(ctx: any, key: string, rank: number, show: (done: () -> ()) -> (), when: (() -> boolean)?): boolean\n"
+swap("src/client/Popups/Kit.luau", old, old + "\tif string.sub(key, 1, 5) ~= \"coast\" then\n\t\treturn false\n\tend\n")
 swap("src/client/Hud.luau", "\tHud.open = ctx.open\n", "\tHud.open = ctx.open\n\t;(Hud :: any).ctx = ctx\n")
 # (Gold whatever the time, so the prizes are handed over for real.)
 old = "function CoastRace.medal(pi: number, secs: number): string?\n"
