@@ -38,7 +38,7 @@ for name, old in {
 }.items():
     swap(f"src/client/Popups/{name}.luau", old, old + "\tif true then\n\t\treturn\n\tend\n")
 # (The tour presses the cards' own buttons: what each does is kept where it can call it.)
-swap("src/client/Popups/Kit.luau", "function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: string?, go: () -> () } }, h: number?)\n", "function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: string?, go: () -> () } }, h: number?)\n\trawset(_G :: any, "MnButtons", list)\n")
+swap("src/client/Popups/Kit.luau", "function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: string?, go: () -> () } }, h: number?)\n", "function Kit.buttons(parent: Instance, y: number, list: { { text: string, kind: string?, go: () -> () } }, h: number?)\n\trawset(_G :: any, 'MnButtons', list)\n")
 swap("src/client/Popups/Jackpot.luau", "\toverlay = Kit.overlay(ctx, false, close)\n", "\toverlay = Kit.overlay(ctx, false, close)\n\t;(_G :: any).MnShut = close\n")
 swap("src/client/Popups/SecretPrize.luau", "\tlocal claim = Ui.buy(", "\t;(_G :: any).MnShut = close\n\tlocal claim = Ui.buy(")
 p = root / "default.project.json"
