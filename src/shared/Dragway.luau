@@ -992,44 +992,22 @@ function Dragway.build(parent: Instance): Model
 	-- the middle, the teams' merch tents along the return road side (client/DragwayLife puts the
 	-- queues, shoppers and diners round them: Dragway.fanSpots).
 	local function foodTruck(tu: number, ts: number, name: string, colour: Color3, trim: Color3)
-		-- Along s, its cab at +s, the hatch on its +u side.
-		local B0, B1, CAB = ts - 12, ts + 9, ts + 17
-		slab(fan, "TruckBody", tu - 5, tu + 5, B0, B1, 2.6, 12.4, colour, { CastShadow = true })
-		slab(fan, "TruckRoof", tu - 5.3, tu + 5.3, B0 - 0.3, B1 + 0.3, 12.4, 13.1, WHITE, { Material = M.Metal })
-		slab(fan, "TruckStripe", tu - 5.06, tu + 5.06, B0 - 0.05, B1 + 0.05, 3.4, 4.6, trim)
-		slab(fan, "TruckSkirt", tu - 4.6, tu + 4.6, B0 + 0.5, CAB - 0.5, 1.2, 2.6, DARK)
-		-- The cab: lower than the box, its windscreen sloped back, side windows, lamps, a bumper.
-		slab(fan, "TruckCab", tu - 5, tu + 5, B1, CAB - 2, 2.6, 10.2, colour, { CastShadow = true })
-		slab(fan, "TruckBonnet", tu - 5, tu + 5, CAB - 2, CAB, 2.6, 6.4, colour)
-		local ws = part(fan, "TruckScreen", Vector3.new(9, 3.6, 0.3), at(tu, 8.2, CAB - 2.3) * CFrame.Angles(math.rad(-20), 0, 0), hexc("#9fd8ff"), { Material = M.Glass, Transparency = 0.25 })
-		ws.CastShadow = false
-		for _, k in { -1, 1 } do
-			slab(fan, "TruckSideGlass", tu + k * 5 - 0.1, tu + k * 5 + 0.1, B1 + 1, CAB - 3, 6.6, 9.2, hexc("#9fd8ff"), { Material = M.Glass, Transparency = 0.25 })
-			slab(fan, "TruckLamp", tu + k * 3.4 - 0.9, tu + k * 3.4 + 0.9, CAB - 0.05, CAB + 0.1, 4.6, 5.6, hexc("#fffbe6"), { Material = M.Neon })
-			slab(fan, "TruckTail", tu + k * 4.2 - 0.5, tu + k * 4.2 + 0.5, B0 - 0.1, B0 + 0.05, 4, 5.4, RED, { Material = M.Neon })
-			for _, w in { B0 + 4, CAB - 4 } do
-				part(fan, "TruckWheel", Vector3.new(1.4, 4.2, 4.2), at(tu + k * 4.6, 2.1, w) * CFrame.Angles(0, 0, math.pi / 2), DARK, { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
-				part(fan, "TruckHub", Vector3.new(0.3, 2.2, 2.2), at(tu + k * 5.35, 2.1, w) * CFrame.Angles(0, 0, math.pi / 2), hexc("#cfd8dc"), { Shape = Enum.PartType.Cylinder, Material = M.Metal })
-				slab(fan, "TruckArch", tu + k * 5 - 0.1, tu + k * 5 + 0.1, w - 2.6, w + 2.6, 4.2, 4.8, DARK)
-			end
+		-- Along s, its cab at +s, the hatch on its +u side (shared/FoodTruck).
+		local K = 1.1
+		local B0 = ts - 12
+		local base = at(tu, 0, ts + 1.5)
+		local FoodTruck = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FoodTruck")) :: any
+		FoodTruck.stand(fan, base, K, colour, trim)
+		local M_ = FoodTruck.MENU
+		local menu = part(fan, "TruckMenu", Vector3.new(0.2, M_.h * K, M_.w * K), base * CFrame.new(M_.at * K), DARK)
+		sign(menu, Enum.NormalId.Right, "MENU", Vector2.new(90, 140), GOLD)
+		-- Its name on a board over the roof, both sides.
+		local tb = part(fan, "TruckSign", Vector3.new(0.8, 2.8, 14.4), base * CFrame.new(0, FoodTruck.ROOF * K + 2.1, FoodTruck.MID * K), DARK)
+		sign(tb, Enum.NormalId.Right, name, Vector2.new(520, 100), GOLD)
+		sign(tb, Enum.NormalId.Left, name, Vector2.new(520, 100), GOLD)
+		for _, e in { -5.4, 5.4 } do
+			part(fan, "TruckSignLeg", Vector3.new(0.4, 0.8, 0.4), base * CFrame.new(0, FoodTruck.ROOF * K + 0.4, FoodTruck.MID * K + e), STEEL, { Material = M.Metal })
 		end
-		slab(fan, "TruckBumper", tu - 5.2, tu + 5.2, CAB, CAB + 0.8, 1.6, 2.8, hexc("#cfd8dc"), { Material = M.Metal })
-		-- The hatch: an open window (warm inside), the counter, the propped awning, the menu board.
-		slab(fan, "TruckHatch", tu + 4.95, tu + 5.15, B0 + 3, B1 - 3, 5.8, 10.6, hexc("#ffcc80"), { Material = M.Neon, Transparency = 0.15 })
-		slab(fan, "TruckCounter", tu + 5, tu + 6.6, B0 + 2.6, B1 - 2.6, 5.4, 5.9, hexc("#eceff1"), { Material = M.Metal })
-		local aw = part(fan, "TruckAwning", Vector3.new(4.4, 0.3, B1 - B0 - 4), at(tu + 7, 11.2, (B0 + B1) / 2) * CFrame.Angles(0, 0, math.rad(-14)), trim, { Material = M.Fabric })
-		aw.CastShadow = true
-		for _, e in { B0 + 2.4, B1 - 2.4 } do
-			part(fan, "TruckStrut", Vector3.new(0.25, 4.6, 0.25), at(tu + 7.5, 8.6, e) * CFrame.Angles(0, 0, math.rad(-36)), STEEL, { Material = M.Metal })
-		end
-		local menu = part(fan, "TruckMenu", Vector3.new(0.3, 3.2, 4.4), at(tu + 5.2, 7.6, B1 - 1.4), DARK)
-		sign(menu, Enum.NormalId.Right, "MENU", Vector2.new(120, 90), GOLD)
-		-- Its name on a board over the box, both sides and the hatch side.
-		local tb = part(fan, "TruckSign", Vector3.new(10.4, 2.6, B1 - B0 - 2), at(tu, 14.6, (B0 + B1) / 2), DARK)
-		sign(tb, Enum.NormalId.Right, name, Vector2.new(520, 80), GOLD)
-		sign(tb, Enum.NormalId.Left, name, Vector2.new(520, 80), GOLD)
-		local side = part(fan, "TruckSide", Vector3.new(0.2, 3.6, B1 - B0 - 6), at(tu - 5.1, 8.4, (B0 + B1) / 2), colour)
-		sign(side, Enum.NormalId.Left, name, Vector2.new(520, 90), WHITE, true)
 		-- A generator box behind it and a bin by the hatch.
 		slab(fan, "Generator", tu - 3, tu + 3, B0 - 7, B0 - 3, 0, 3.6, hexc("#455a64"), { Material = M.Metal })
 		part(fan, "Bin", Vector3.new(3.6, 2.2, 2.2), at(tu + 9, 1.8, B0 - 2) * CFrame.Angles(0, 0, math.pi / 2), hexc("#2e7d32"), { Shape = Enum.PartType.Cylinder, Material = M.Metal })

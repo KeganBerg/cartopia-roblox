@@ -450,6 +450,20 @@ local function truck(out: Out, x: number, z: number, yaw: number, cx: number, cz
 	b("Jerrycan", 3.95, 4.1, -1.6, 0.7, 1.8, 1.4, "#a5402f", "Metal")
 	b("Jerrycan", 3.95, 4.1, -3.3, 0.7, 1.8, 1.4, "#4f6b43", "Metal")
 	b("TruckCrate", 1.6, 5, -5, 2.6, 1.7, 2.2, WOOD, "WoodPlanks")
+	-- (Up close it's the real old pickup, tools/servicecars, its canvas rolled in the bed.)
+	for _, p in list do
+		if p.n == "CanvasRoll" or p.n == "RollStrap" then
+			p.y, p.v = y + 4.6, -6
+			if p.n == "CanvasRoll" then
+				p.w = 5
+			else
+				p.u *= 0.8
+			end
+		else
+			p.instead = "svc:pickup55"
+		end
+	end
+	b("Truck", 0, 0, 0, 1, 1, 1, "#41553a", nil, { s = "Car", car = "svc:pickup55", sc = 1.12 })
 	place(out, list, x, z, yaw, cx, cz)
 end
 
