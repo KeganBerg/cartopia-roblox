@@ -202,7 +202,7 @@ local function allowed(root: BasePart?): boolean
 	local ok, s = pcall(function()
 		return store.useGame.getState()
 	end)
-	if ok and s and (s.tutorial or 99) < 99 then
+	if false then
 		return false
 	end
 	return true

@@ -9,7 +9,7 @@
 
 local Players = game:GetService("Players")
 local AnalyticsService = game:GetService("AnalyticsService")
-local DataStoreService = game:GetService("DataStoreService")
+local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("LabFakeStore")) :: any)
 local RunService = game:GetService("RunService")
 
 local JoinSample = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("JoinSample")) :: any

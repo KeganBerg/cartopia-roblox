@@ -301,7 +301,7 @@ local function build(Races: any, cfg: Cfg): any
 		local Players = game:GetService("Players")
 		local RunService = game:GetService("RunService")
 		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local DataStoreService = game:GetService("DataStoreService")
+		local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("LabFakeStore")) :: any)
 		local HttpService = game:GetService("HttpService")
 
 		local self = Server.new()
