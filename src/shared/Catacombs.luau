@@ -3192,7 +3192,7 @@ function Catacombs.trailPieces(): { Piece }
 		put(out, g, "GateRagTail", "Block", e * HALF_W + 0.45, 9.4, -1.1, 0.7, 2.7, 0.1, "#8a1c17", "Fabric", { rx = 0.14, rz = -0.1, fine = true })
 		skull(out, g, e * HALF_W, TOP + 2.8, 0, 2.6, BONE, e * HALF_PI)
 		put(out, g, "LampHook", "Block", e * 6, TOP - 1.3, 0, 0.18, 1.6, 0.18, IRON, "Metal", {})
-		oilLamp(out, g, e * 6, TOP - 2.15 - 1.25 * 1.7, 0, 34, 1.8, 1.7)
+		oilLamp(out, g, e * 6, TOP - 2.15 - 1.25 * 1.7, 0, 30, 1.2, 1.7)
 	end
 	put(out, g, "GateBeam", "Cylinder", 0, TOP, 0, 25, 1.5, 1.5, TIMBER, "Wood", { rz = 0.02 })
 	-- (The great skull faces the road, about seven studs tall, two long bones crossed behind it.)
@@ -3403,7 +3403,7 @@ function Catacombs.shackPieces(): { Piece }
 		end
 		boneMesh(out, f, "femur", "ChestBone", e * 1.12, 2.98, CL - 1.3, 0.85, 1.15, 1.15, BONE, { ry = if e > 0 then 0 else math.pi, tag = "chest:lid" })
 	end
-	boneMesh(out, f, "skull", "Skull", 0, 3.75, CL - 1.05, 1.25, 1.25, 1.25, BONE, { ry = math.pi, tag = "chest:lid" })
+	boneMesh(out, f, "skull", "Skull", 0, 3.95, CL - 1.3, 1.25, 1.25, 1.25, BONE, { ry = math.pi, tag = "chest:lid" })
 	put(out, f, "Padlock", "Block", 0, 2.05, CL - 1.4, 0.8, 0.8, 0.32, "#c08a2c", "Metal", { tag = "chest:shut" })
 	put(out, f, "PadlockHole", "Block", 0, 2, CL - 1.57, 0.14, 0.34, 0.04, "#1a1410", "SmoothPlastic", { tag = "chest:shut" })
 	for _, e in { -1, 1 } do
@@ -3413,8 +3413,8 @@ function Catacombs.shackPieces(): { Piece }
 			candle(out, f, e * c[1], 0.5, CL + c[2], c[3], true, k > 1)
 		end
 	end
-	-- A note pinned over it: Silas's hand.
-	page(out, frame(f.x, f.y, f.z, f.yaw + math.pi), 0, 6.2, -Dd / 2 + 0.33, "For the one who finds this. The key below opens the dead's door. Don't go alone. S.", 3.9, 2.5, { c = "#c9b27c", m = "SmoothPlastic" })
+	-- A note pinned over it, clear of the lid's skull when it's open: Silas's hand.
+	page(out, frame(f.x, f.y, f.z, f.yaw + math.pi), 0, 7.65, -Dd / 2 + 0.33, "For the one who finds this. The key below opens the dead's door. Don't go alone. S.", 3.9, 2.5, { c = "#c9b27c", m = "SmoothPlastic" })
 	-- Outside: a woodpile, a chopping block with an axe, a rain barrel, a lantern each side of the
 	-- doors, a skull over them, and pines round the hollow (Catacombs.shackTrees).
 	put(out, f, "Woodpile", "Block", -Wd / 2 - 1.5, 1.4, 4, 2, 2.8, 6, "#6d4c33", "Wood", { solid = true })
