@@ -220,7 +220,7 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		return rig
 	end
 	local function run(what, old, driverAt, away)
-		local rig, opened, sat, most = nil, 0, nil, 0
+		local rig, opened, sat, most, wide = nil, 0, nil, 0, nil
 		clock = 0
 		for f = 1, 110 do
 			if f == driverAt then
@@ -249,6 +249,10 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 				check(seen(rig) > 0, `{what}: nobody to be seen at frame {f}`)
 			end
 			opened += if pieces > 0 then 1 else 0
+			if hasDoor and rig and not figure and not away and not wide then
+				wide = Boarding._ajar(player)
+				check(wide and wide >= 0.6, string.format("%s: they went through a door only %.2f open", what, wide or -1))
+			end
 			if rig and not away then
 				seat = root.CFrame.Position
 				local by = doorward(rig)

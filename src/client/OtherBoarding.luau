@@ -24,6 +24,7 @@ local DRAWN = 0.4 -- seconds a new car's given to be drawn (client/CarDoor)
 local STEP = 0.3 -- and then till they sit, when its door's only just begun to open
 local SIT = 0.36
 local OUT = 0.32 -- and to slide out again
+local WIDE = 0.65 -- how far open the door is before they go through it
 local LATE = 1.4 -- a driver who hasn't come by then isn't waited for
 local AWAY = 6 -- studs a second: driving off
 
@@ -317,7 +318,9 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 		end
 		return
 	end
-	if a.t < a.sitAt or (not driver and a.t < LATE) then
+	-- (Not through a door that's still opening.)
+	local ajar = a.door ~= nil and CarDoor.isUp(a.door) and a.door.swing.at < WIDE
+	if a.t < a.sitAt or ((not driver or ajar) and a.t < LATE) then
 		if driver then
 			CarDrive.show(driver :: any, false)
 			a.hid = driver
@@ -385,6 +388,11 @@ function OtherBoarding.forget(player: Player)
 end
 
 OtherBoarding._came = came
+-- How far open the door is of the car they're getting in (tools/emulate/boarding.luau).
+function OtherBoarding._ajar(player: Player): number?
+	local a = arrivals[player]
+	return if a and a.door then a.door.swing.at else nil
+end
 
 function OtherBoarding.start()
 	task.spawn(function()
