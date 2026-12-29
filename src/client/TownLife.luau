@@ -38,6 +38,7 @@ local walk = require(Game:WaitForChild("walkGraph")) :: any
 local PeopleMotion = require(script.Parent:WaitForChild("PeopleMotion"))
 local AvatarMeshes = require(script.Parent:WaitForChild("AvatarMeshes")) :: any
 local AvatarShapes = require(Shared:WaitForChild("AvatarShapes")) :: any
+local LowBench = require(Shared:WaitForChild("LowBench")) :: any
 local Faces = require(Shared:WaitForChild("AvatarFaces")) :: any
 -- (Uploaded pictures are decals: Pictures swaps in the image inside once the server finds it.)
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
@@ -1128,6 +1129,8 @@ local HAND = 0.205 -- shoulder to the middle of the hand, either style
 local SIT_HIP = 0.26 / FIT
 -- The picnic table's benches are lower than the park's and the bus stop's (figure units).
 local PICNIC_HIP = 2.76 / K
+-- The park bench is set down lower than the web's (shared/LowBench), so their feet reach the ground.
+local BENCH_HIP = SIT_HIP - LowBench.LOW / K
 -- Each style's joints: the shoulders' and hips' spread, how high the shoulders and head sit on the
 -- torso, leg lengths, and how far the chest's front is from its middle.
 type Frame = { sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number }
@@ -1626,7 +1629,7 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 	end
 	local moving = (p.state == "walk" and p.waited == 0) or (p.state == "queue" and p.face == nil)
 	local jog = p.type == "jogger"
-	local seat = if p.dest and p.dest.def == "picnic" then PICNIC_HIP else SIT_HIP
+	local seat = if p.dest and p.dest.def == "picnic" then PICNIC_HIP elseif p.dest and p.dest.def == "bench" then BENCH_HIP else SIT_HIP
 	local base = CFrame.new(origin + Vector3.new(p.pos[1], 0, p.pos[2]) * S) * CFrame.Angles(0, p.heading, 0)
 	-- (Moves made in Blender: client/PeopleMotion.)
 	-- (Turning where they stand, they step round.)
@@ -2315,6 +2318,7 @@ TownLife.hideFigure = hide
 TownLife.LEG = LEG
 -- How high a seated figure's hips are, in model units (client/InsidePeople sits shoppers and diners down).
 TownLife.SIT_HIP = SIT_HIP
+TownLife.BENCH_HIP = BENCH_HIP
 TownLife.THIGH = THIGH
 TownLife.SHIN = SHIN
 -- Studs per model unit of a grown-up's figure (LotPeople steps their legs to match the ground).
