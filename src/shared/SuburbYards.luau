@@ -35,7 +35,7 @@ local Streets = shared("SuburbStreets")
 local SuburbYards = {}
 
 type Piece = { [string]: any }
-export type Spot = { x: number, y: number, z: number, yaw: number, city: boolean, close: number?, make: () -> { Piece } }
+export type Spot = { x: number, y: number, z: number, yaw: number, city: boolean, close: number?, reach: number?, make: () -> { Piece } }
 type Put = (Piece, number, number) -> ()
 
 local hash = Landscape.hash
@@ -100,7 +100,8 @@ function SuburbYards.inWay(l: any, u: number, v: number, by: number): boolean
 	return false
 end
 
-SuburbYards.CLOSE = 260 -- a yard's posts, swings and shrubs show from this near (its fences and drive from further)
+SuburbYards.CLOSE = 150 -- a yard's posts, swings and shrubs show from this near (its fences and drive from further)
+SuburbYards.REACH = 600 -- and those from this near: behind the houses, they're hardly seen beyond
 SuburbYards.END = 238 -- the end fence's line, out from the city's ground (the hidden wall's face is 240)
 
 -- Winter and the rest: what's green, what's paved.
@@ -143,25 +144,27 @@ local function fence(put: Put, kind: string, a0: number, b0: number, a1: number,
 		cap(1.82, 1.1)
 	else
 		local tall = if kind == "board" then 5 else 3
-		local n = math.max(1, math.round(len / 8))
+		local n = math.max(1, math.round(len / 10))
 		for j = 0, n do
 			local pa, pb = along(len * j / n)
 			local thick = if kind == "board" then 0.55 else 0.45
-			put({ n = "FencePost", s = "Block", y = tall / 2, w = thick, h = tall + 0.6, d = thick, ry = ry, c = wood, m = "Wood" }, pa, pb)
+			put({ n = "FencePost", s = "Block", y = tall / 2, w = thick, h = tall + 0.6, d = thick, ry = ry, c = wood, m = "Wood", lod = "fine" }, pa, pb)
 		end
 		if kind == "board" then
 			put({ n = "FenceBoards", s = "Block", y = tall / 2, w = len, h = tall - 0.5, d = 0.22, ry = ry, c = wood, m = "WoodPlanks", solid = true, lod = lod }, ma, mb)
-			put({ n = "FenceRail", s = "Block", y = tall - 0.18, w = len, h = 0.2, d = 0.62, ry = ry, c = wood, m = "Wood" }, ma, mb)
+			if not k.winter then
+				put({ n = "FenceRail", s = "Block", y = tall - 0.18, w = len, h = 0.2, d = 0.62, ry = ry, c = wood, m = "Wood" }, ma, mb)
+			end
 			cap(tall - 0.08, 0.56)
 		else
 			-- (One thin solid behind the pickets stops a car; the pickets themselves are drawn close up.)
 			for _, y in { 0.95, 2.15 } do
 				put({ n = "PicketRail", s = "Block", y = y, w = len, h = 0.28, d = 0.16, ry = ry, c = wood, m = "Wood", solid = true }, ma, mb)
 			end
-			local m = math.max(1, math.round(len / 1.1))
+			local m = math.max(1, math.round(len / 1.4))
 			for j = 0, m - 1 do
 				local pa, pb = along(len * (j + 0.5) / m)
-				put({ n = "Picket", s = "Block", y = 1.4, w = 0.5, h = 2.5, d = 0.24, ry = ry, c = wood, m = "Wood", lod = "fine" }, pa, pb)
+				put({ n = "Picket", s = "Block", y = 1.4, w = 0.7, h = 2.5, d = 0.24, ry = ry, c = wood, m = "Wood", lod = "fine" }, pa, pb)
 			end
 		end
 	end
@@ -424,7 +427,7 @@ local function yard(Edge: any, l: any, k: Look): { Piece }
 
 	-- The driveway and paths, out from the plot to the sidewalk.
 	local gaps: { { number } } = {}
-	local top = 0.52
+	local top = 0.42 -- (a hair over the sidewalk's)
 	for _, w in f.drives do
 		local a, wide = w[1] * s, w[2] * s
 		put({ n = "Driveway", s = "Block", y = top - 0.5, w = wide, h = 1, d = walk - plot + 0.6, c = k.drive, m = "Concrete", solid = true, lod = "both" }, a, (plot + walk) / 2 - 0.2)
@@ -864,6 +867,7 @@ function SuburbYards.spots(Edge: any, season: string?): { Spot }
 				yaw = l.yaw,
 				city = true,
 				close = SuburbYards.CLOSE,
+				reach = SuburbYards.REACH,
 				make = function()
 					return yard(Edge, l, k)
 				end,
@@ -883,6 +887,7 @@ function SuburbYards.spots(Edge: any, season: string?): { Spot }
 			z = z,
 			yaw = (if g.alongU then math.atan2(0, g.o) else math.atan2(g.o, 0)) + Metro.YAW,
 			city = true,
+			close = SuburbYards.CLOSE,
 			make = function()
 				return green(wide, k, i)
 			end,

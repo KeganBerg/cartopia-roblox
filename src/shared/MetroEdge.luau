@@ -1504,7 +1504,7 @@ end
 function MetroEdge.all(season: string?, meadow: string?, pause: (() -> ())?): { { [string]: any } }
 	return Baked.get(`metro:{season}:{meadow}`, function(): { { [string]: any } }
 		local pieces: { { [string]: any } } = Metro.fixed(season) :: any
-		for _, list in { MetroEdge.fixed(season), MetroEdge.ground(season, meadow, pause), shared("SuburbStreets").fixed(MetroEdge, season) } do
+		for _, list in { MetroEdge.fixed(season), MetroEdge.ground(season, meadow, pause), shared("SuburbStreets").fixed(MetroEdge, season, meadow) } do
 			for _, p in list do
 				table.insert(pieces, p)
 			end

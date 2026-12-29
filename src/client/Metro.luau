@@ -53,7 +53,8 @@ function MetroClient.start()
 		folder.Parent = workspace
 		for _, p in pieces do
 			rest()
-			local part = Instance.new("Part")
+			-- (CornerWedge: a kerb's corner at a gate street, shared/SuburbStreets.)
+			local part: BasePart = if p.s == "CornerWedge" then Instance.new("CornerWedgePart") :: any else Instance.new("Part")
 			part.Name = p.n
 			part.Anchored = true
 			part.Size = Vector3.new(p.w, p.h, p.d)
