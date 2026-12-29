@@ -9,7 +9,7 @@
 //   metalness  only on Metal (bare metal, a little duller where it's smudged)
 //   glow       only on Leaves and Fabric, how much light comes through (thin parts more, ribs and
 //              seams less): Roblox has no subsurface scattering, so an emissive mask stands in for it.
-//              Uploaded but not used yet: Rojo 7.4.4 can't write a variant's emissive mask.
+//              Uploaded but not used yet (Rojo 7.6.1 writes a variant's EmissiveMaskContent).
 //
 // Writes build/surfaces/<name>-<map>.png and build/surfaces/list.json for tools/models/upload.mjs
 // ("surface:<name>-<map>-<hash>"), then src/materials/Surf*.model.json (in MaterialService) and
