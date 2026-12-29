@@ -36,6 +36,7 @@ local CURB, KERB = SuburbStreets.CURB, SuburbStreets.KERB
 local THICK, KERB_THICK = 2, 1
 local VERGE = 4 -- the ground banked up to the sidewalks' back edges reaches this far from them
 local VERGE_FALL = 0.5 -- and goes down this much, into the ground
+local LIP = 0.006 -- and starts this much under them (more showed the sidewalks' sides as dark strips)
 local ARC = 24 -- pieces round each corner
 local RAMP = 8 -- the sidewalks come down to the ground over this much where the parts end
 local LONGEST = 1024
@@ -154,7 +155,7 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 		-- with it, and ramped down flush at its end.
 		local function raised(n: string, st: { any }, r0: number, r1: number, c: string, m: string, half: number?, up: number?, fall: number?, skip: { number }?)
 			local at, last = st[1], st[2]
-			local lift = if fall then CURB - 0.03 else CURB
+			local lift = if fall then CURB - LIP else CURB
 			local top = Y + lift
 			local function flat(a: number, b: number)
 				-- (Not across skip: { from, to }.)
@@ -256,7 +257,7 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 				local w1 = g + s * WALK
 				out_("SuburbWalk", math.min(k1, w1), math.max(k1, w1), S - WALK, CURB, slab, slabM)
 				local e1 = g + s * (WALK + VERGE)
-				out_("SuburbVerge", math.min(w1, e1), math.max(w1, e1), S - WALK, CURB - 0.03, green, greenM, nil, -s, VERGE_FALL)
+				out_("SuburbVerge", math.min(w1, e1), math.max(w1, e1), S - WALK, CURB - LIP, green, greenM, nil, -s, VERGE_FALL)
 				-- The two kerbs' corner, down to both roads: its point over the sidewalk's corner.
 				local ca, cr = (k0 + k1) / 2, base + o * (S - HALF - KERB / 2)
 				local pu, pv = if alongU then s else -o, if alongU then -o else s
@@ -320,8 +321,8 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 			{ "SuburbStreet", S - HALF, S + HALF, 0, RoadLook.HEX, RoadLook.MATERIAL, true },
 			{ "SuburbKerb", S - HALF - KERB, S - HALF, CURB, stone, stoneM, nil, -1 },
 			{ "SuburbWalk", S - WALK, S - HALF - KERB, CURB, slab, slabM },
-			{ "SuburbVerge", S - WALK - VERGE, S - WALK, CURB - 0.03, green, greenM, nil, 1, VERGE_FALL },
-			{ "SuburbVerge", S + WALK, S + WALK + VERGE, CURB - 0.03, green, greenM, nil, -1, VERGE_FALL },
+			{ "SuburbVerge", S - WALK - VERGE, S - WALK, CURB - LIP, green, greenM, nil, 1, VERGE_FALL },
+			{ "SuburbVerge", S + WALK, S + WALK + VERGE, CURB - LIP, green, greenM, nil, -1, VERGE_FALL },
 			{ "SuburbKerb", S + HALF, S + HALF + KERB, CURB, stone, stoneM, nil, 1 },
 			{ "SuburbWalk", S + HALF + KERB, S + WALK, CURB, slab, slabM },
 		} :: { { any } } do
@@ -331,12 +332,17 @@ function SuburbStreets.fixed(Edge: any, season: string?, meadow: string?): { Pie
 			for k = 0, ARC - 1 do
 				local a = c[3] + (k + 0.5) * step
 				-- (Not across the parks' two ways in: SuburbYards.paving.)
-				if b[1] == "SuburbVerge" and b[2] < S and math.abs(math.abs(a - c[3] - math.pi / 4) - 0.13) < step / 2 + 0.03 then
-					continue
-				end
+				-- (There a sloped edging instead, or the sidewalk's side shows beside the path.)
+				local way = b[1] == "SuburbVerge" and b[2] < S and math.abs(math.abs(a - c[3] - math.pi / 4) - 0.13) < step / 2 + 0.03
 				local cu, cv = c[1] + r * math.cos(a), c[2] + r * math.sin(a)
 				local tu, tv = -math.sin(a), math.cos(a)
 				local y = Y + b[4] - (if k % 2 == 1 then 0.002 else 0)
+				if way then
+					local e = b[3] - KERB / 2
+					local eu, ev = c[1] + e * math.cos(a), c[2] + e * math.sin(a)
+					run("SuburbEdging", eu - tu * reach, ev - tv * reach, eu + tu * reach, ev + tv * reach, KERB, y, y, stone, stoneM, nil, b[8], 0.42)
+					continue
+				end
 				run(b[1], cu - tu * reach, cv - tv * reach, cu + tu * reach, cv + tv * reach, b[3] - b[2], y, y, b[5], b[6], b[7], b[8], b[9])
 			end
 		end
