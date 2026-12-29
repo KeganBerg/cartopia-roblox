@@ -405,6 +405,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		campaign = "career", chapter = "campaign", tour = "career", road = "career", cup = "career", world = "career", rivals = "career",
 		event = "week", boss = "week", trial = "week", daily = "week",
 		quick = "free", live = "free", ghost = "free", gp = "free", tuner = "free", custom = "free", blast = "free",
+		coast = "tracks",
 	}
 
 	-- A page's size in the HUD's own units (the HUD is scaled down on small screens); before it's
@@ -473,6 +474,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		tuner = { "#ffb74d", "#e65100" },
 		hubcircuit = { "#ff9a5c", "#d8452a" },
 		dragway = { "#ffd54f", "#f57f17" },
+		coast = { "#3aa0ff", "#ff5a2a" },
 		streetrace = { "#4fc3ff", "#1565c0" },
 		stuntpark = { "#ff7ad9", "#9c27b0" },
 		-- Player tracks (RacePages/Track): blueprint blue.
@@ -699,6 +701,21 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 							pic:GetPropertyChangedSignal("Image"):Connect(function()
 								task.delay(0.5, check)
 							end)
+							-- (Nor does IsLoaded always say when it changes: looked at again. Still not in after
+							-- three seconds, it's let show itself the moment it is; it had stayed hidden behind
+							-- the sunburst for good, Studio 2026-12-29.)
+							task.spawn(function()
+								for i = 1, 60 do
+									task.wait(0.25)
+									if shown or not pic.Parent then
+										return
+									end
+									check()
+									if i == 12 and not shown then
+										pic.ImageTransparency = 0
+									end
+								end
+							end)
 						end
 					end
 				end
@@ -777,7 +794,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local K = makeKit(parent :: GuiObject)
 		local face = K.tile({ pos = UDim2.new(), size = UDim2.fromOffset(w, h) }, name, nil, parent)
 		local fw, fh = w - 2 * INSET, h - 2 * INSET
-		K.burst(face, { c = o.colors, w = fw, h = fh, place = venuePlace(o.venue), down = true })
+		K.burst(face, { c = o.colors, w = fw, h = fh, place = o.place or venuePlace(o.venue), down = true })
 		if o.tag then
 			K.tag(face, o.tag, o.colors[1])
 		end
@@ -1307,6 +1324,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local fw, fh = tw - 2 * INSET, TH - 2 * INSET
 		local left = `⏳ {trial.shortLeft(data.msToNextWeek())}`
 		local tiles: { any } = {}
+		-- Coast to Coast: a new forecast and a new board each week. (First, and the page's
+		-- full width while the others would leave one alone in its row.)
+		do
+			local q = PAGES.coast.facts()
+			table.insert(tiles, { id = "coast", tag = "COAST TO COAST", title = q.f.name, chips = { if q.best > 0 then `⏱️ {PAGES.coast.short(q.best)}` else "No time yet", left }, place = "coast" })
+		end
 		-- The weekly event.
 		do
 			local pips = `{string.rep("●", f.evWon)}{string.rep("○", events.EVENT_RACES - f.evWon)}`
@@ -1329,8 +1352,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			table.insert(tiles, { id = "daily", tag = "DAILY RUN", title = "Daily Run", chips = { if f.dailyDue then "Ready today" else "✔ Done today" }, place = venuePlace((require(Game.daily) :: any).dailyRun().venue.id), badge = if f.dailyDue then "NEW" else nil })
 		end
 		local y = 4
+		local lead = if #tiles % cols == 1 then cols - 1 else 0
 		for i, it in tiles do
-			local c, r = (i - 1) % cols, (i - 1) // cols
+			local n = if i == 1 then 0 else i - 1 + lead
+			local c, r = n % cols, n // cols
+			local tw = if i == 1 and lead > 0 then cw else tw
+			local fw = tw - 2 * INSET
 			local face = K.tile({ pos = UDim2.fromOffset(c * (tw + G), 4 + r * (TH + G)), size = UDim2.fromOffset(tw, TH) }, it.tag, function()
 				show(it.id)
 			end)
@@ -1525,6 +1552,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local gpLive = st.id == "race" and st.phase == "live"
 		local gpChip = if gpLive then "Grand Prix LIVE" else `Grand Prix {Ev.localTime(Ev.nextStart("race", t))}`
 		local items = {
+			-- The race across the whole map (RacePages/Coast).
+			-- (Across the page while the others would leave one alone in its row.)
+			{ id = "coast", page = "coast", name = "Coast to Coast", chip = PAGES.coast.facts().f.name },
 			{ id = "raceway", to = "raceway", name = "Cartopia Raceway", chip = gpChip, badge = if gpLive then "LIVE" else nil },
 			{ id = "hubcircuit", to = "place:hubcircuit", name = "Hub Circuit", chip = gpChip, badge = if gpLive then "LIVE" else nil },
 			{ id = "dragway", to = "place:dragway", name = "Cartopia Dragway", chip = "Line up and race" },
@@ -1534,8 +1564,12 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			{ id = "ptracks", page = "track", name = "Player Tracks", place = "kart_canyon", chip = "Built by players" },
 		}
 		local y = 4
+		local lead = if #items % cols == 1 then cols - 1 else 0
 		for i, it in items do
-			local c, r = (i - 1) % cols, (i - 1) // cols
+			local n = if i == 1 then 0 else i - 1 + lead
+			local c, r = n % cols, n // cols
+			local tw = if i == 1 and lead > 0 then cw else tw
+			local fw = tw - 2 * INSET
 			local function go()
 				if it.page then
 					show(it.page)

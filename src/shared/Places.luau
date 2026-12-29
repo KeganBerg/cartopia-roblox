@@ -165,6 +165,10 @@ local scLX, scLZ = Snowcrest.toWorld(Snowcrest.LAKE.u, Snowcrest.LAKE.v)
 local scPX, scPZ = Snowcrest.toWorld(0, (Snowcrest.CORNER_V + Snowcrest.V_TOP) / 2)
 local scX, scZ = Snowcrest.toWorld(0, (Snowcrest.V_TOP + Snowcrest.V_END) / 2)
 
+-- The Coast to Coast's start arch, and the way the race goes under it (tests/coastrace checks it's
+-- shared/CoastRace's).
+Places.COAST = { x = 7191.02, z = -6881.76, y = 70, dx = -0.67767, dz = -0.73536 }
+
 Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
 	-- on the hub's own).
@@ -242,6 +246,9 @@ Places.LIST = {
 	{ id = "dunesea", name = "The Dune Sea", sub = "Rolling dunes to the edge of the world", icon = "🐪", x = 0, z = 0, warp = false, pin = false, desert = { 0, Desert.DUNES_V + 300 } },
 	{ id = "cactusjunction", name = "Cactus Junction", sub = "Gas, a diner and a motel at the canyon's mouth", icon = "⛽", x = sdJX, z = sdJZ, warp = false, pin = false },
 	{ id = "sundown", name = "Sundown Badlands", sub = "Red canyons, a desert town and open sand", icon = "🌵", x = sdX, z = sdZ, warp = true, pin = true, pinX = Landscape.REACH - 140, pinZ = Landscape.REACH - 140 },
+	-- The Coast to Coast race's start arch (shared/CoastRace, server/CoastSites) on the lake road by
+	-- Alpenglow Village: a Warp row and its spot on Snowcrest's own map, always open, as the race is.
+	{ id = "coastrace", name = "Coast to Coast", sub = "Race 14 miles from the snow to the desert", icon = "🏁", x = Places.COAST.x, z = Places.COAST.z, warp = true, pin = false },
 	-- Snowcrest Peaks, the snowy mountain resort past the farms' north-east corner (shared/Snowcrest),
 	-- up Whitepine Pass from the Farm Loop. Its places first, each with its own banner as you arrive
 	-- (no pins or Warp rows: the map ends at the pass's foot); then the resort, its pin where the
@@ -571,6 +578,12 @@ for id, key in { bunnyslope = "bunny", edelweissglide = "edelweiss", devilsdrop 
 		return past ~= nil and past <= m and on == key
 	end
 end
+-- (Round the Coast to Coast's arch and its grid.)
+TESTS.coastrace = function(x: number, z: number, m: number): boolean
+	local A = Places.COAST
+	local ox, oz = x - A.x, z - A.z
+	return math.abs(ox * A.dx + oz * A.dz + 40) <= 75 + m and math.abs(oz * A.dx - ox * A.dz) <= 26 + m
+end
 TESTS.alpenglow = function(x: number, z: number, m: number): boolean
 	return Snowcrest.inside(x, z) and Snowcrest.village(x, z) <= m
 end
@@ -815,6 +828,10 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Desert.toWorld(-7, shared("DesertTown").ARCH_V - 60)
 		local R2 = math.sqrt(0.5)
 		return { x = x, y = Desert.sample(x, z).h, z = z, dx = R2, dz = R2 }
+	elseif id == "coastrace" then
+		-- On the lake road behind the grid, right-hand lane, heading for the arch.
+		local A = Places.COAST
+		return { x = A.x - A.dx * 104 - A.dz * 3.5, y = A.y, z = A.z - A.dz * 104 + A.dx * 3.5, dx = A.dx, dz = A.dz }
 	elseif id == "snowcrest" then
 		-- On Whitepine Pass, 60 studs short of Alpenglow Village's arch, right-hand lane, heading in.
 		local road = Landscape.WHITEPINE_ROAD
@@ -1252,6 +1269,8 @@ function Places.routes(): { { id: string, name: string, icon: string, entry: { n
 	do
 		local g = Landscape.WHITEPINE_ROAD
 		table.insert(out, { id = "snowcrest", name = "Snowcrest Peaks", icon = "⛷️", entry = { g[1][1], g[1][2] }, out = unit(g[3][1] - g[1][1], g[3][2] - g[1][2]), far = true })
+		-- (The Coast to Coast's start is up there too.)
+		table.insert(out, { id = "coastrace", name = "Coast to Coast", icon = "🏁", entry = { g[1][1], g[1][2] }, out = unit(g[3][1] - g[1][1], g[3][2] - g[1][2]), far = true })
 	end
 	-- The camps: up their tracks off the Farm Loop.
 	for _, c in Landscape.CAMPS do

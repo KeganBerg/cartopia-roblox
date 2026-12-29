@@ -463,6 +463,17 @@
     "skin48-glow3.png",
     "skin48-glow4.png"
    ]
+  },
+  {
+   "n": 49,
+   "depth": 0,
+   "base": "skin49-base.png",
+   "glows": [
+    "skin49-glow1.png",
+    "skin49-glow2.png",
+    "skin49-glow3.png",
+    "skin49-glow4.png"
+   ]
   }
  ],
  "swatches": [
@@ -669,6 +680,10 @@
   {
    "id": "geode",
    "file": "swatch-geode.png"
+  },
+  {
+   "id": "sunrise",
+   "file": "swatch-sunrise.png"
   }
  ]
 }

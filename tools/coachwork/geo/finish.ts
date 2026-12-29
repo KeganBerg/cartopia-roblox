@@ -13,6 +13,8 @@ import { extras } from './extras'
 type V3 = [number, number, number]
 type Plan = { part: Part; g: BufferGeometry }[]
 const PLANS: Record<string, Plan> = {}
+// Sides with a blade of their own along them: no crease beside it.
+const BLADED = new Set(['sunchaser'])
 const BODY = new Set(['paint'])
 
 // Rays along one axis (0 across the car, 2 along it) from outside: how far out the first thing in
@@ -74,7 +76,7 @@ function runs<T>(list: (T | null)[], n: number) {
   return out
 }
 
-function plan(k: Kit, c: { r: number; wz: [number, number]; open: number }): Plan {
+function plan(k: Kit, id: string, c: { r: number; wz: [number, number]; open: number }): Plan {
   const out: Plan = [], across = caster(k, 0), along = caster(k, 2)
   let z0 = -Infinity, z1 = Infinity
   for (const g of k.parts.get('paint') ?? []) { const b = box3(tri(g)); z0 = Math.max(z0, b.hi[2]); z1 = Math.min(z1, b.lo[2]) }
@@ -106,7 +108,7 @@ function plan(k: Kit, c: { r: number; wz: [number, number]; open: number }): Pla
     const len = got.reduce((s, r) => s + r.length, 0)
     if (!best || len > best.len * 1.15) best = { y, got, len }
   }
-  if (best && best.len > n * 0.8) for (const r of best.got) out.push({ part: 'paint', g: ribbon(r, [Math.sign(r[0][0][0]), 0, 0]) })
+  if (best && best.len > n * 0.8 && !BLADED.has(id)) for (const r of best.got) out.push({ part: 'paint', g: ribbon(r, [Math.sign(r[0][0][0]), 0, 0]) })
 
   // The shut lines over the bumpers.
   for (const e of [1, -1]) {
@@ -178,7 +180,7 @@ function shutLines(k: Kit) {
 // (Planned once, on the car as it stands without mods, so a mod never moves it.)
 export function finish(k: Kit, id: string, c: { r: number; wz: [number, number]; open: number } | null) {
   shutLines(k)
-  if (c) PLANS[id] ??= plan(k, c)
+  if (c) PLANS[id] ??= plan(k, id, c)
   extras(k, id)
   if (!c) return
   for (const { part, g } of PLANS[id]) k.parts.set(part, [...(k.parts.get(part) ?? []), g.clone()])

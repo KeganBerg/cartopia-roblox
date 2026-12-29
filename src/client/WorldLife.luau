@@ -2533,7 +2533,7 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 					end
 				end
 			end
-			if not RoadClear.onGrid(lamp.X, lamp.Z, 2) and not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.covers(lamp.X, lamp.Z, 8) and not Dragway.covers(lamp.X, lamp.Z, 8) and not Derby.covers(lamp.X, lamp.Z, 8) and not Sparkplug.covers(lamp.X, lamp.Z, 8) and not HubCircuit.lampBlocked(lamp.X, lamp.Z) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) and not Signposts.nearSmall(lamp.X, lamp.Z, 30) then
+			if not RoadClear.onGrid(lamp.X, lamp.Z, 2) and not RoadClear.onPit(lamp.X, lamp.Z, 4) and not TownLink.covers(lamp.X, lamp.Z, 8) and not TownSquare.covers(lamp.X, lamp.Z, 8) and not StuntPark.inside(lamp.X, lamp.Z, 8) and not SoccerField.covers(lamp.X, lamp.Z, 8) and not Dragway.covers(lamp.X, lamp.Z, 8) and not Derby.covers(lamp.X, lamp.Z, 8) and not Sparkplug.covers(lamp.X, lamp.Z, 8) and not HubCircuit.lampBlocked(lamp.X, lamp.Z) and not MotorRow.inside(lamp.X, lamp.Z, 8) and not HubEvents.onLot(lamp.X, lamp.Z, 8) and not HubEvents.nearArch(lamp.X, lamp.Z) and not Signposts.nearSmall(lamp.X, lamp.Z, 30) then
 				makeLamp(m, lamp, if along == "x" then Vector3.new(0, 0, -side) else Vector3.new(-side, 0, 0))
 			end
 			-- Something growing further out: mostly trees in little clumps.
