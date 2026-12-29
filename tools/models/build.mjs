@@ -1575,15 +1575,17 @@ Meshes.MESHES = {
   writeFileSync(join(OUT_DIR, 'Meshes.luau'), mesh)
   // Every mesh's geometry, for the preview tools (tools/emulate/render.mjs), but the web's plain drag
   // strips' own: previews draw the sculpted ones, and one string holds 512 MB at most. (Only previews
-  // read it, so a build too big for it warns instead of stopping the publish.)
-  const seen = new Set()
-  for (const [name, parts] of Object.entries(models)) if (!VENUE.test(name)) for (const p of parts) if (p[12]) seen.add(p[12])
-  const all = {}
-  for (const m of meshes.values()) if (seen.has(m.key) || !VENUE.test(m.owner)) all[m.key] = { pos: m.pos.map((x) => Math.round(x * 1e4) / 1e4), idx: m.idx, size: m.size }
-  try {
-    writeFileSync(join(ROOT, 'build/meshes.json'), JSON.stringify(all))
-  } catch (e) {
-    console.warn(`build/meshes.json (previews only) not written: ${e.message}`)
+  // read it, so the workflows go without, and a build too big for it warns instead of stopping the publish.)
+  if (!process.env.CI) {
+    const seen = new Set()
+    for (const [name, parts] of Object.entries(models)) if (!VENUE.test(name)) for (const p of parts) if (p[12]) seen.add(p[12])
+    const all = {}
+    for (const m of meshes.values()) if (seen.has(m.key) || !VENUE.test(m.owner)) all[m.key] = { pos: m.pos.map((x) => Math.round(x * 1e4) / 1e4), idx: m.idx, size: m.size }
+    try {
+      writeFileSync(join(ROOT, 'build/meshes.json'), JSON.stringify(all))
+    } catch (e) {
+      console.warn(`build/meshes.json (previews only) not written: ${e.message}`)
+    }
   }
   // The textures for upload.mjs to upload.
   mkdirSync(TEX_DIR, { recursive: true })
