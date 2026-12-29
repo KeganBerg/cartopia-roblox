@@ -176,6 +176,11 @@ local function chase(k, s, fuel, views)
 	end)
 	local st = ask:InvokeServer("state")
 	print(string.format("BKEND chase %s: %s link=%s dry=%s away=%s links=%d stand-in's=%d", name, if ok then "over" else "NOT OVER", tostring(last.link ~= nil), tostring(last.dry ~= nil), tostring(last.away ~= nil), st.links, st.theirs))
+	if k < 5 or st.links == 4 then
+		if not last.dry then
+			print("BKEND link", name, ask:InvokeServer("link", k))
+		end
+	end
 	return last.link or last.dry
 end
 

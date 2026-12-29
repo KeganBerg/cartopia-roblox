@@ -36,8 +36,13 @@ Server.CLOSE_TANK = 40 -- the tank it's back to after the last chase's leap ran 
 Server.KEPT = 300 -- how long a chase cut short by someone else's leap is kept for
 Server.SPIN = 1.3 -- seconds it takes to spin round
 Server.SPIN_EVERY = 19
+Server.SPIN_ROOM = 45 -- it never spins with a car nearer than this: it has to get past it after
+-- Pulling over for a car in its way: how far ahead it looks, the room it leaves (middle to middle), how
+-- fast it moves over, and how far off its line it may go in each place.
+Server.LOOK, Server.PASS, Server.PULL = 130, 11, 26
+Server.ROOM = { country = 13, farms = 13, velora = 7, snowcrest = 11, badlands = 11 }
 
-export type Car = { x: number, y: number, z: number, speed: number, driving: boolean, busy: boolean?, riding: boolean? }
+export type Car = { x: number, y: number, z: number, vx: number?, vz: number?, speed: number, driving: boolean, busy: boolean?, riding: boolean? }
 type Chase = { what: string, fuel: number, far: number, dry: number?, gap: number }
 type State = { [string]: number }
 
@@ -58,6 +63,7 @@ function Server.new(now: number)
 		back = 0, -- (gone: when it breaks loose again)
 		hold = nil :: any, -- { uid, t, bad, at, first }
 		chases = {} :: { [number]: Chase },
+		side = 0, -- how far it's pulled over for a car coming at it
 		rest = {} :: { [number]: number },
 		kept = {} :: { [number]: { fuel: number, what: string, at: number } },
 		told = {} :: { [number]: number },
@@ -73,7 +79,7 @@ function Server.where(self: any): (number, number, number, number, number)
 	local w = self:way()
 	local x, y, z, dx, dz = B.at(w, self.s)
 	if self.mode ~= "travel" then
-		local side = B.weave(self.k, w, self.s)
+		local side = B.weave(self.k, w, self.s) + self.side
 		x, z = x - dz * side, z + dx * side
 	end
 	return x, y, z, dx * self.dir, dz * self.dir
@@ -111,6 +117,40 @@ function Server.pace(self: any): number
 	end
 	local share = if near < 30 then 1.05 elseif near < 60 then 1 elseif near < 130 then 1 - 0.12 * (near - 60) / 70 else 0.88
 	return limit * share
+end
+
+-- How far over it should be after dt: past any car it's coming up on or that's coming at it (it doubles
+-- back on the Country Loop), and back to its own line after. Never where it has a leap to line up for.
+function Server.pull(self: any, dt: number, cars: { [number]: Car }): number
+	local want, room = 0, Server.ROOM[B.PLACES[self.k].id] or 0
+	local w = self:way()
+	local clear = self.mode ~= "travel" and room > 0
+	for _, m in if clear then w.marks else {} do
+		if m.what == "leap" or m.what == "jump" then
+			clear = clear and math.abs((self.s - m.s + w.len / 2) % w.len - w.len / 2) > 260
+		end
+	end
+	if clear then
+		local x, _, z, dx, dz = B.at(w, self.s)
+		local weave, near = B.weave(self.k, w, self.s), Server.LOOK
+		for _, car in cars do
+			local ax, az = car.x - x, car.z - z
+			local along = (ax * dx + az * dz) * self.dir
+			local across = az * dx - ax * dz - weave
+			local closing = self.v - ((car.vx or 0) * dx + (car.vz or 0) * dz) * self.dir
+			if car.driving and along > -Server.PASS and along < near and math.abs(across) < Server.PASS + 2 and closing > 10 then
+				near = along
+				local a, b = across + Server.PASS, across - Server.PASS
+				-- (The side it's already on, unless that's off the road.)
+				want = if math.abs(a - self.side) <= math.abs(b - self.side) then a else b
+				if math.abs(want) > room then
+					want = if math.abs(a) < math.abs(b) then a else b
+				end
+				want = math.clamp(want, -room, room)
+			end
+		end
+	end
+	return self.side + math.clamp(want - self.side, -Server.PULL * dt, Server.PULL * dt)
 end
 
 -- One moment: cars by user id, their saved states, the day. Returns { uid, event } in order.
@@ -274,7 +314,7 @@ function Server.step(self: any, dt: number, now: number, cars: { [number]: Car }
 			gap = math.min(gap, c.gap)
 			dry = dry or c.dry ~= nil
 		end
-		if gap < 120 and not dry then
+		if gap < 120 and gap > Server.SPIN_ROOM and not dry then
 			self.spin, self.spunAt = now + Server.SPIN, now
 			self.dir = -self.dir
 			self.v *= 0.35
@@ -289,6 +329,7 @@ function Server.step(self: any, dt: number, now: number, cars: { [number]: Car }
 	local change = want - self.v
 	self.v += math.clamp(change, -130 * dt, (if self.mode == "travel" then 45 else 52) * dt)
 	self.s += self.v * self.dir * dt
+	self.side = self:pull(dt, cars)
 	self.lo, self.hi = math.min(self.lo, self.s), math.max(self.hi, self.s)
 	if self.mode == "travel" and self.s >= w.len then
 		-- (It goes on round the places in order; if a long chase held it up, it's soon off again.)
@@ -377,6 +418,8 @@ function Server.start(remotes: Instance, opts: Opts): any
 			y = p.Y - 3,
 			z = p.Z,
 			speed = Vector3.new(v.X, 0, v.Z).Magnitude,
+			vx = v.X,
+			vz = v.Z,
 			driving = player:GetAttribute("Driving") == true,
 			busy = opts.rentalOpts.racing(player) or player:GetAttribute("RaceGhost") == true,
 			riding = rentals.driven(player) == Server.RIDE.id,
@@ -580,7 +623,7 @@ function Server.start(remotes: Instance, opts: Opts): any
 		for _, player in list do
 			local car = cars[player.UserId]
 			if car and (car.x - x) ^ 2 + (car.z - z) ^ 2 < 2600 * 2600 then
-				pose:FireClient(player, now, self.k, self.s, self.v, self.dir, self.mode, self.from)
+				pose:FireClient(player, now, self.k, self.s, self.v, self.dir, self.mode, self.from, self.side)
 			end
 		end
 		-- (Where it is, for everyone: as it changes, and every few seconds.)

@@ -194,6 +194,17 @@ function Hud.won(n: number): Frame?
 	return shadow
 end
 
+-- Taken down (the next chase is on: its bar goes there).
+function Hud.dropWon()
+	local r = root()
+	local card = r and r:FindFirstChild("BreakawayLink")
+	if card then
+		card.Name = "BreakawayLinkOut"
+		Motion.out(card)
+		RacewayHud.layout()
+	end
+end
+
 -- ---- The leap --------------------------------------------------------------------------------------
 
 local button: Frame? = nil
@@ -235,6 +246,15 @@ function Hud.leap(x: number?, y: number?, onLeap: () -> ())
 	if bar and tall > 0 then
 		local w = bar.word
 		top = math.max(top, (w.Position.Y.Offset + (1 - w.AnchorPoint.Y) * w.Size.Y.Offset + 32 + 12) / tall)
+	end
+	-- (Nor over a message under that.)
+	local toasts, whole = r:FindFirstChild("Toasts"), (r :: any).AbsoluteSize.Y
+	if toasts and whole > 0 and tall > 0 then
+		for _, t in toasts:GetChildren() do
+			if t:IsA("GuiObject") and t.Visible then
+				top = math.max(top, (t.AbsolutePosition.Y + t.AbsoluteSize.Y - (r :: any).AbsolutePosition.Y) / whole + (32 + 14) / tall)
+			end
+		end
 	end
 	(button :: Frame).Position = UDim2.fromScale(math.clamp(x, 0.3, 0.7), math.clamp(y, top, math.max(top, 0.56)))
 end

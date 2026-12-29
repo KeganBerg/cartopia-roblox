@@ -43,8 +43,8 @@ local function ditch(add: Add, P: { Piece }, k: number, y: (d: number) -> number
 		local crest, foot, mouth = e * half, e * (half + bank), e * (half - inside)
 		local rise = y(crest) - y(foot)
 		local a = math.atan(rise * -e / bank) -- (the ground's own slope under it, uphill the way it faces)
-		add(P, "Bank", "Wedge", 0, (y(crest) + y(foot)) / 2 + high / 2, (crest + foot) / 2, W, high, bank, earth, { m = soil, solid = true, ry = if e < 0 then 0 else math.pi, rx = -a })
-		add(P, "BankInside", "Wedge", 0, (y(crest) + y(mouth)) / 2 + high / 2, (crest + mouth) / 2, W, high, inside, wet, { m = "Mud", solid = true, ry = if e < 0 then math.pi else 0 })
+		add(P, "Bank", "Wedge", 0, (y(crest) + y(foot)) / 2 + high / 2, (crest + foot) / 2, W, high, bank, earth, { m = soil, solid = true, ramp = true, ry = if e < 0 then 0 else math.pi, rx = -a })
+		add(P, "BankInside", "Wedge", 0, (y(crest) + y(mouth)) / 2 + high / 2, (crest + mouth) / 2, W, high, inside, wet, { m = "Mud", solid = true, ramp = true, ry = if e < 0 then math.pi else 0 })
 		-- Its ends slope away into the field.
 		for _, side in { -1, 1 } do
 			-- (Long low mounds of the field's own grass, mostly under it, and tufts where the earth meets it.)

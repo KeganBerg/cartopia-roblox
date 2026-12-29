@@ -367,6 +367,10 @@ local function solids(box: Crash.Box, floor: number): ({ Crash.Box }, { Model },
 		if m and traffic[m] then
 			continue
 		end
+		-- (A bank to drive over, shared/BreakawayProps: its back is upright, but it's no wall.)
+		if p:GetAttribute("Ramp") then
+			continue
+		end
 		-- A parked car isn't a wall: it's shoved like any car (Crashes wakes it).
 		local car = parkedOf(p)
 		if car then

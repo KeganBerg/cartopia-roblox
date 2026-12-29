@@ -47,6 +47,14 @@ ask.OnServerInvoke = function(player, op, a, b)
 		for _, c in self.chases do
 			c.fuel = math.max(c.fuel, a)
 		end
+	elseif op == "link" then -- place a's link, if the pilot lost it: marked as the server marks it
+		if not st[B.linkKey(a)] then
+			st[B.linkKey(a)] = 1
+			bk.quests:mark(player.UserId, B.countKey(B.links(st)), 1)
+			bk.tell()
+			return "given"
+		end
+		return "won"
 	elseif op == "day" then
 		_G.BkDay = (_G.BkDay or 0) + 1
 	elseif op == "stand-ins" then

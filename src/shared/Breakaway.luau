@@ -294,7 +294,7 @@ Breakaway.CUTS = {
 -- down its other side, so a slow car rolls over and a fast one flies.
 Breakaway.DITCH = 22 -- crest to crest
 Breakaway.BANK = 14 -- each bank's run up to its crest
-Breakaway.BANK_IN = 7 -- and down its inside
+Breakaway.BANK_IN = 8.5 -- and down its inside
 Breakaway.BANK_H = 3.2
 Breakaway.DITCH_HALF = 15 -- half its length, across the way
 

@@ -124,7 +124,7 @@ return function(Films: any): { [string]: () -> any }
 				desert(list)
 				return list
 			end,
-			look = { ambient = "#e9c3a6", ground = "#c98f63", hemi = 2.1, sun = "#ffe0b4", sunPower = 3, sunDir = { 0.25, 0.72, 0.5 }, sky = "#ffd9ae", skyTop = "#3f8fd6", fog = "#f0c49a", fogStart = 380, fogEnd = 2100, exposure = -0.1, lift = 0, saturation = -0.12, contrast = 0.1, early = 0, lamps = 0.5, brightness = 2, moon = 1 },
+			look = { ambient = "#e9c3a6", ground = "#c98f63", hemi = 2.1, sun = "#ffe0b4", sunPower = 3, sunDir = { 0.25, 0.72, 0.5 }, sky = "#ffd9ae", skyTop = "#3f8fd6", fog = "#f0c49a", fogStart = 380, fogEnd = 2100, exposure = -0.1, lift = 0, bloom = 0.5, threshold = 1.2, saturation = -0.12, contrast = 0.1, early = 0, lamps = 0.5, brightness = 2, moon = 1 },
 		}
 	end
 	return OUT

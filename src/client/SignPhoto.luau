@@ -3,6 +3,7 @@
 -- client/Farmland.make; the Breakaway's posters, shared/BreakawayProps): the real model, nose to the
 -- left, on a road at dusk. The board shows its plain colour until the car's shapes have arrived.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RealCar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RealCar")) :: any
@@ -36,6 +37,7 @@ function SignPhoto.draw(parent: Instance, photo: Photo): boolean
 	local view = Instance.new("ViewportFrame")
 	view.Name = "Photo"
 	view.Size = UDim2.fromScale(1, 1)
+	view.ZIndex = 2
 	view.BackgroundTransparency = 1
 	view.Ambient = Color3.fromRGB(150, 140, 150)
 	view.LightColor = Color3.fromRGB(255, 236, 214)
@@ -61,14 +63,22 @@ function SignPhoto.draw(parent: Instance, photo: Photo): boolean
 	return true
 end
 
--- On a part's front, as soon as the car's shapes are in.
+-- On a part's front, as soon as the car's shapes are in. (Kept in PlayerGui and shown on the board: a
+-- ViewportFrame draws nothing on a SurfaceGui that's in the world itself. Seen in Studio.)
 function SignPhoto.put(part: BasePart, photo: Photo)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Photo"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
-	gui.Parent = part
+	gui.MaxDistance = 400
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.ResetOnSpawn = false
+	gui.Active = false
+	gui.Adornee = part
+	part.Destroying:Once(function()
+		gui:Destroy()
+	end)
 	task.spawn(function()
 		for _ = 1, 60 do
 			if RealCar.ready({ [photo.car] = true }) then
@@ -76,10 +86,14 @@ function SignPhoto.put(part: BasePart, photo: Photo)
 				if not ok then
 					warn("SignPhoto:", err)
 				end
+				if part:IsDescendantOf(workspace) then
+					gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+				end
 				return
 			end
 			task.wait(1)
 			if not part:IsDescendantOf(workspace) then
+				gui:Destroy()
 				return
 			end
 		end

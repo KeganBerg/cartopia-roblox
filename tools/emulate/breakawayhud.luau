@@ -113,6 +113,20 @@ local function draw(show: string, size: string)
 	elseif show == "dry" then
 		Hud.show("fuel", 0.08, 5, "GET BESIDE IT!", false)
 		Hud.leap(0.62, 0.3, function() end)
+	elseif show == "drytoast" then -- (a message up under the words: the button goes below it)
+		local t = Instance.new("Frame")
+		t.Name = "Toasts"
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, 1)
+		t.Parent = root
+		local one = Instance.new("Frame")
+		one.AnchorPoint = Vector2.new(0.5, 0)
+		one.Position = UDim2.new(0.5, 0, 0, 300)
+		one.Size = UDim2.fromOffset(620, 56)
+		one.BackgroundColor3 = roblox.Color3.fromHex("#1c2b45")
+		one.Parent = t
+		Hud.show("fuel", 0.08, 5, "SOMEONE'S IN ITS SEAT!", false)
+		Hud.leap(0.5, 0.3, function() end)
 	elseif show == "hold" then
 		Hud.show("hold", 0.45, 5, "HOLD IT ON THE ROAD!", false)
 	elseif show == "off" then

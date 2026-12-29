@@ -255,6 +255,36 @@ return function(test)
 		assert(U.mode == "gone" and U.kept[2].fuel == 41)
 	end)
 
+	test("breakaway: it pulls over for a car coming at it, and back after; never by a ditch", function()
+		local w = B.way(1)
+		for _, off in { 0, 3, -3, 8, -8 } do
+			local S = at(1, 6000)
+			S.mode, S.chases = "bolt", { [2] = { what = "link", fuel = 0, far = 0, gap = 50 } }
+			local x, y, z, dx, dz = B.at(w, 6110)
+			local car = { x = x - dz * off, y = y, z = z + dx * off, vx = 0, vz = 0, speed = 0, driving = true, busy = true }
+			local near, most = math.huge, 0
+			for i = 1, 60 do
+				S.spunAt = i * DT
+				S.v = math.max(S.v, 60)
+				S:step(DT, i * DT, { [1] = car }, { [1] = {} }, DAY)
+				local bx, _, bz = S:where()
+				near = math.min(near, math.sqrt((bx - car.x) ^ 2 + (bz - car.z) ^ 2))
+				most = math.max(most, math.abs(S.side))
+			end
+			assert(near > 8.5, `{off}: only {near} from its middle to theirs`)
+			assert(most <= Server.ROOM.country, `{off}: {most} off its line`)
+			assert(S.side == 0, `{off}: it never went back`)
+		end
+		local f = B.way(2)
+		for _, m in f.marks do
+			if m.what == "leap" then
+				local S = at(2, m.s - 60)
+				local x, y, z = B.at(f, m.s - 10)
+				assert(S:pull(DT, { [1] = { x = x, y = y, z = z, speed = 0, driving = true } }) == 0)
+			end
+		end
+	end)
+
 	test("breakaway: it moves on when its time's up, but not from under a chase", function()
 		local S = at(1, 0)
 		local now, modes = 0, {}

@@ -40,7 +40,9 @@ local Client = {}
 Client.SHOW = 1500 -- studs: the car's drawn this near
 Client.SHOW_PHONE = 950
 local PAINT = Color3.fromHex("#a3170e")
-local HL, HW = 13, 5.6 -- half its length and width
+local SCALE = 0.8 -- server/Drive.SCALE: the size every car's driven at
+local HL, HW = 6.9, 3.9 -- half its length and width
+local AXLE = 4.5 -- its wheels, ahead of its middle and behind it
 local FAR = CFrame.new(0, -9000, 0)
 
 local player = Players.LocalPlayer
@@ -70,7 +72,8 @@ params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
 params.IgnoreWater = true
 local skipAt = -1
-local function ground(x: number, y: number, z: number): (number, Vector3)
+-- (And whether that's Terrain, which is drawn a little over where a ray finds it.)
+local function ground(x: number, y: number, z: number): (number, Vector3, boolean)
 	if os.clock() - skipAt > 1 then
 		skipAt = os.clock()
 		local skip: { Instance } = {}
@@ -89,9 +92,9 @@ local function ground(x: number, y: number, z: number): (number, Vector3)
 	end
 	local hit = workspace:Raycast(Vector3.new(x, y + 5, z), Vector3.new(0, -10, 0), params)
 	if hit and hit.Normal.Y > 0.7 and math.abs(hit.Position.Y - y) < 2.6 then
-		return hit.Position.Y, hit.Normal
+		return hit.Position.Y, hit.Normal, hit.Instance == workspace.Terrain
 	end
-	return y, Vector3.yAxis
+	return y, Vector3.yAxis, false
 end
 
 -- ---- The car ---------------------------------------------------------------------------------------
@@ -133,13 +136,13 @@ local function sparksOn(parent: Attachment, low: boolean): { ParticleEmitter }
 			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		end
 		e.Rate = 0
-		e.LightEmission = 1
+		e.LightEmission = 0.75
 		e.LightInfluence = 0
 		e.EmissionDirection = Enum.NormalId.Back -- (its tail: the attachment's -Z is the way it's going)
 		e.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#fff6d8")),
-			ColorSequenceKeypoint.new(0.35, Color3.fromHex("#ffc04a")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#ff5a14")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#ffcf5c")),
+			ColorSequenceKeypoint.new(0.3, Color3.fromHex("#ff9a26")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#ff4a0a")),
 		})
 		e.Transparency = seq({ { 0, 0 }, { 0.7, 0.15 }, { 1, 1 } })
 		if i == 1 then
@@ -205,6 +208,7 @@ local function make(): Look?
 		return nil
 	end
 	m.Name = "BreakawayCar"
+	m:ScaleTo(SCALE)
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -227,7 +231,7 @@ local function make(): Look?
 	base.Parent = m
 	-- (The car's nose is +Z: attachments here are turned to face it.)
 	local chain = Instance.new("Attachment")
-	chain.CFrame = CFrame.new(-0.3, -0.75, -HL - 1.4) * CFrame.Angles(0, math.pi, 0)
+	chain.CFrame = CFrame.new(-0.18, -0.85, -8.7) * CFrame.Angles(0, math.pi, 0)
 	chain.Parent = base
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromHex("#ffa030")
@@ -251,8 +255,8 @@ local function make(): Look?
 end
 
 -- The last look from the server, and what's drawn: eased along between them.
-local seen: { t: number, k: number, s: number, v: number, dir: number, mode: string, from: number }? = nil
-local drawn: { k: number, s: number, dir: number, mode: string, spinAt: number, y: number?, roll: number, heading: number? }? = nil
+local seen: { t: number, k: number, s: number, v: number, dir: number, mode: string, from: number, side: number? }? = nil
+local drawn: { k: number, s: number, side: number, lean: number?, dir: number, mode: string, spinAt: number, y: number?, roll: number, heading: number? }? = nil
 local at: CFrame? = nil -- the car as drawn (its nose -Z here), while it's there to see
 local pace = 0 -- and how fast it's going
 
@@ -328,7 +332,7 @@ local function drawCar(dt: number)
 	local ahead = p.s + p.v * p.dir * math.clamp(now() - p.t, 0, 0.6)
 	local d = drawn
 	if not d or d.k ~= p.k or (d.mode == "travel") ~= (p.mode == "travel") or math.abs(ahead - d.s) > 160 then
-		d = { k = p.k, s = ahead, dir = p.dir, mode = p.mode, spinAt = -1, roll = 0 }
+		d = { k = p.k, s = ahead, side = p.side or 0, dir = p.dir, mode = p.mode, spinAt = -1, roll = 0 }
 		drawn = d
 	end
 	local c = d :: any
@@ -339,9 +343,12 @@ local function drawCar(dt: number)
 	c.mode = p.mode
 	c.s += p.v * p.dir * dt
 	c.s += (ahead - c.s) * math.min(1, dt * 5)
+	c.side += ((p.side or 0) - c.side) * math.min(1, dt * 9)
 	pace = p.v
 	local w = wayOf(c)
 	local pos, dir, up, slip = Client.stand(c.k, w, c.s, c.dir, c.mode)
+	-- (Pulled over for a car coming at it.)
+	pos += Vector3.new(-dir.Z, 0, dir.X) * c.dir * c.side
 	local far = (pos - cam.CFrame.Position).Magnitude
 	if far > (if Detail.phone() then Client.SHOW_PHONE else Client.SHOW) then
 		hideCar()
@@ -353,10 +360,17 @@ local function drawCar(dt: number)
 		l = look
 	end
 	-- On the ground it's over, eased (a kerb isn't a step), or over what it's leaping.
-	local y = pos.Y
-	if up <= 0 and far < 500 then
+	-- (Near, under its front wheels and its back ones, so it lies along the ground.)
+	local y, lean = pos.Y, -math.atan(dir.Y)
+	if up <= 0 and far < 260 then
+		local f = Vector3.new(dir.X, 0, dir.Z).Unit * AXLE
+		local front = ground(pos.X + f.X, pos.Y, pos.Z + f.Z)
+		local back = ground(pos.X - f.X, pos.Y, pos.Z - f.Z)
+		y, lean = (front + back) / 2, -math.atan((front - back) / (2 * AXLE))
+	elseif up <= 0 and far < 500 then
 		y = ground(pos.X, pos.Y, pos.Z)
 	end
+	c.lean = if c.lean then c.lean + (lean - c.lean) * math.min(1, dt * 12) else lean
 	c.y = if c.y and math.abs(c.y - y) < 6 then c.y + (y - c.y) * math.min(1, dt * 14) else y
 	local flat = Vector3.new(dir.X, 0, dir.Z)
 	local heading = math.atan2(flat.X, flat.Z)
@@ -377,7 +391,7 @@ local function drawCar(dt: number)
 		end
 	end
 	local yaw = heading + round - slip
-	local pitch = -math.atan(dir.Y)
+	local pitch = if up > 0 then -math.atan(dir.Y) else c.lean
 	-- (Built with its nose along +Z, as every car here is.)
 	local cf = CFrame.new(pos.X, c.y + up, pos.Z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, c.roll)
 	at = CFrame.lookAt(cf.Position, cf.Position + flat)
@@ -419,7 +433,7 @@ end
 -- ---- Its trail -------------------------------------------------------------------------------------
 
 local PIECE = 9 -- studs of its way to a piece of the marks
-local TRACK = 3.1 -- each tyre's from the middle
+local TRACK = 3 -- each tyre's from the middle
 local BLACK = Color3.fromHex("#1d191c")
 local BRIGHT = Color3.fromHex("#dfe4ea")
 type Piece = { parts: { Part }, i: number, s: number }
@@ -481,10 +495,10 @@ function Client.piece(k: number, w: any, i: number): boolean
 		local oa = if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(a)
 		local ob = if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(b)
 		local p, q = spot(k, w, a, oa), spot(k, w, b, ob)
-		local py, pn = ground(p.X, p.Y, p.Z)
+		local py, pn, soft = ground(p.X, p.Y, p.Z)
 		local qy = ground(q.X, q.Y, q.Z)
 		p, q = Vector3.new(p.X, py, p.Z), Vector3.new(q.X, qy, q.Z)
-		local lift = if n == 3 then 0.09 else 0.06
+		local lift = (if n == 3 then 0.09 else 0.06) + (if soft then 0.16 else 0)
 		local mid = (p + q) / 2 + pn * lift
 		part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, 0.05, (q - p).Magnitude + 0.04)
 		part.CFrame = CFrame.lookAt(mid, mid + (q - p), pn)
@@ -527,7 +541,9 @@ local function drawTrail()
 	trailS = s
 	local p = seen
 	local fresh = p ~= nil and now() - p.t < 2 and p.k == k and p.mode ~= "travel"
-	local here = if fresh and p then p.s else info:GetAttribute("S") :: number
+	-- (Right up to its back wheels as it's drawn, where it is.)
+	local c = drawn
+	local here = if fresh and c and c.k == k then c.s elseif fresh and p then p.s else info:GetAttribute("S") :: number
 	local lo = math.min(info:GetAttribute("Lo") :: number, here)
 	local hi = math.max(info:GetAttribute("Hi") :: number, here)
 	-- (Its far side's its near side again round the loop: pieces are counted round it.)
@@ -592,13 +608,20 @@ local function say(text: string, key: string)
 	Notices.toast(text, "activity", key)
 end
 
+-- Whether somebody else is in its seat just now.
+local function taken(): boolean
+	return seen ~= nil and seen.mode == "held" and now() - seen.t < 2 and not leaping and seat == nil
+end
+
 local function drawChase()
 	local c, h = chase, seat
 	if h then
 		Hud.show("hold", h.t, links(), if h.bad then "BACK ON THE ROAD!" else "HOLD IT ON THE ROAD!", h.bad)
 	elseif c then
 		local word, alarm = "KEEP UP!", false
-		if c.dry then
+		if taken() then
+			word = "SOMEONE'S IN ITS SEAT!"
+		elseif c.dry then
 			word = "GET BESIDE IT!"
 		elseif c.far > 0.12 then
 			word, alarm = "IT'S GETTING AWAY!", true
@@ -636,7 +659,7 @@ end
 
 local function tryLeap()
 	local c = chase
-	if not c or not c.dry or leaping or seat or not remote then
+	if not c or not c.dry or leaping or seat or taken() or not remote then
 		return
 	end
 	leaping = true
@@ -804,6 +827,7 @@ local function onEvent(e: any)
 	if e.op == "start" then
 		chase = { what = e.what, k = e.k, fuel = 0, far = 0, until_ = 0 }
 		after(true)
+		Hud.dropWon()
 		say(`🔗 {B.PLACES[e.k].trick}`, "breakaway")
 		sfx("boost", 0.35, 0.8)
 		drawChase()
@@ -887,7 +911,7 @@ local function leapButton()
 	local cam = workspace.CurrentCamera
 	local root = rootPart()
 	local a = at
-	if c and c.dry and not seat and a and root and cam and (a.Position - root.Position).Magnitude < B.LEAP + 6 then
+	if c and c.dry and not seat and not taken() and a and root and cam and (a.Position - root.Position).Magnitude < B.LEAP + 6 then
 		local p, on = cam:WorldToViewportPoint(a.Position + Vector3.new(0, 11, 0))
 		local v = cam.ViewportSize
 		Hud.leap(if on then p.X / v.X else 0.5, if on then p.Y / v.Y else 0.45, tryLeap)
@@ -911,10 +935,10 @@ function Client.start()
 				warn("Breakaway:", err)
 			end
 		end)
-		pose.OnClientEvent:Connect(function(t: any, k: any, s: any, v: any, dir: any, mode: any, from: any)
+		pose.OnClientEvent:Connect(function(t: any, k: any, s: any, v: any, dir: any, mode: any, from: any, side: any)
 			-- (Looks can come out of order: an older one's dropped.)
 			if type(t) == "number" and B.PLACES[k] and type(s) == "number" and (not seen or t > seen.t) then
-				seen = { t = t, k = k, s = s, v = v, dir = dir, mode = mode, from = from }
+				seen = { t = t, k = k, s = s, v = v, dir = dir, mode = mode, from = from, side = if type(side) == "number" then side else 0 }
 			end
 		end)
 	end)
@@ -939,15 +963,27 @@ function Client.start()
 	end)
 
 	-- The traffic it goes through is shoved aside, as by any other car.
+	-- (Never a wall you're stuck against: still touching after a moment, it goes on through you.)
+	local since, through = 0, 0
 	Crashes.wild = function(): { any }
-		local cf = at
-		if not cf or pace <= 0 then
+		local cf, me = at, rootPart()
+		if not cf or pace <= 0 or os.clock() < through then
 			return {}
+		end
+		local p = if me then cf:PointToObjectSpace(me.Position) else nil
+		if p and math.abs(p.X) < HW + 5 and math.abs(p.Z) < HL + 8 then
+			since = if since > 0 then since else os.clock()
+			if os.clock() - since > 0.8 then
+				since, through = 0, os.clock() + 1.5
+				return {}
+			end
+		else
+			since = 0
 		end
 		local f = cf.LookVector
 		return {
 			{
-				box = Crash.box(cf.X, cf.Z, f.X, f.Z, HL - 1, HW - 0.6),
+				box = Crash.box(cf.X, cf.Z, f.X, f.Z, HL, HW),
 				body = { vx = f.X * pace, vz = f.Z * pace, w = 0, m = Crash.mass(HL, HW), i = math.huge },
 				at = cf.Position,
 				floor = cf.Y,
@@ -962,7 +998,8 @@ function Client.start()
 			buck()
 			leapButton()
 			slow += dt
-			if slow > 0.15 then
+			local near = at ~= nil and (at.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 260
+			if slow > (if near then 0.05 else 0.15) then
 				slow = 0
 				drawTrail()
 			end

@@ -357,6 +357,10 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
 		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
 	end
+	if p.ramp then
+		-- A slope to drive over (client/Crashes takes it for no wall).
+		part:SetAttribute("Ramp", true)
+	end
 	if p.photo then
 		-- A photograph of one of the cars (a poster's).
 		SignPhoto.put(part, p.photo)
