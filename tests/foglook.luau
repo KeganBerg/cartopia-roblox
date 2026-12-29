@@ -35,4 +35,31 @@ return function(test)
 		assert(thin > 0.1 and thin < 0.5, `thin {thin}`)
 		assert(thick > 0.6 and thick < 0.97, `thick {thick}`)
 	end)
+
+	test("foglook: fog glows towards the light, evenly and never past 1", function()
+		assert(FogLook.scatter(1) == 1 and FogLook.scatter(-1) == 0)
+		local was = -1
+		for c = -1, 1, 0.05 do
+			local v = FogLook.scatter(c)
+			assert(v >= was and v <= 1, `{c} {v}`)
+			was = v
+		end
+		assert(FogLook.scatter(0) < 0.15, "plain from the side")
+	end)
+
+	test("foglook: thickness is soft, and agrees with where fog lies", function()
+		for x = 0, 6000, 40 do
+			local a, b = FogLook.thickness(x, 900, 50, 0.8), FogLook.thickness(x + 4, 900, 50, 0.8)
+			assert(a >= 0 and a <= 1 and math.abs(a - b) < 0.12, `{x}: {a} {b}`)
+			assert((a > 0.5) == FogLook.lies(x, 900, 50, 0.8) or math.abs(a - 0.5) < 0.01, `{x}`)
+		end
+	end)
+
+	test("foglook: the lit fog under a lamp comes and goes without a step", function()
+		assert(FogLook.lampLit(0) == 0 and FogLook.lampLit(0.6) == 1 and FogLook.lampLit(0.3) == 0.5)
+		assert(FogLook.coneSeen(5, 0, 160) == 0, "none in your face")
+		assert(FogLook.coneSeen(80, 0, 160) == 1)
+		assert(FogLook.coneSeen(170, 0, 160) == 0)
+		assert(FogLook.coneSeen(20, 90, 160) == 0, "none from overhead")
+	end)
 end

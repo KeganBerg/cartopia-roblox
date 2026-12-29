@@ -115,6 +115,10 @@ jobs:
         env:
           FPS: 0
 
+      # The fog under the street lamps is lit when it should be, softly, and never in a race.
+      - name: Light in the fog
+        run: lune run tools/emulate/foglight.luau build/place.rbxl
+
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
 
