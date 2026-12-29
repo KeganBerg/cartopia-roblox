@@ -2347,6 +2347,8 @@ local function adminCheck()
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "AdminRemote"
 	remote.Parent = holder
+	SSS.Server.Admin.SpeedCheck:Clone().Parent = holder
+	SSS.Server.Admin.SpeedTour:Clone().Parent = holder
 	SSS.Server.Admin.Panel:Clone().Parent = holder
 	holder.Parent = player.PlayerGui
 	handlerErrors = {}
@@ -2451,7 +2453,7 @@ local function adminCheck()
 			end
 			local ask = find(holder.AdminRoot, "Confirm")
 			if ask then
-				if (SHOTS or process.env.ADMIN_SHOTS) and (s[1] == "town" or s[1] == "othertown" or s[1] == "coins" or s[1] == "othermoney") then
+				if (SHOTS or process.env.ADMIN_SHOTS) and (s[1] == "town" or s[1] == "othertown" or s[1] == "coins" or s[1] == "othermoney" or s[1] == "me") then
 					fs.writeFile(`build/shot-admin-confirm{if s[1] == "town" then "" else "-" .. s[1]}-gui.json`, serde.encode("json", { nodes = Gui.dump(holder, vw, vh), bubbles = {} }))
 				end
 				ask:Destroy()
