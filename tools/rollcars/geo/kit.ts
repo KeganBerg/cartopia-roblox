@@ -204,7 +204,8 @@ export function canopy(k: Kit, h: ExoticHelpers, glass: Loft, o: { roof: [number
     const p = glass.near(z).pts
     const wr = p[2][0]
     const yt = p[4][1]
-    roofKeys.push({ z, pts: [[0, yt - 0.01], [wr - i0, yt - 0.01, true], [wr - i0, yt + 0.002, true], [wr - i0 - 0.016, yt + 0.008, true], [0, yt + 0.009]] })
+    // (Its ends stand just clear of the glass's own, or the two flicker.)
+    roofKeys.push({ z: z + (i === 0 ? 0.004 : i === n ? -0.004 : 0), pts: [[0, yt - 0.01], [wr - i0, yt - 0.01, true], [wr - i0, yt + 0.002, true], [wr - i0 - 0.016, yt + 0.008, true], [0, yt + 0.009]] })
   }
   k.add(o.roofPart ?? 'paint', new Loft(roofKeys, 4).geometry({ capFront: true, capBack: true }))
   const line = (part: Part, sd: number, [z0, z1]: [number, number], at: (p: Pt[], z: number) => V3, t: number) => {
