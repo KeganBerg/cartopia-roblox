@@ -233,7 +233,10 @@ export function cutDoors(data, only) {
     // (And a floor in under the driver's feet, so the road doesn't show between the frame and the carpet.)
     const sill = d.sill + 0.0125, deep = side * Math.max(0.02, Math.abs(cabin.hip[0]) - 0.02)
     const floor = [[deep, sill, d.d0], [side * (d.inLow + 0.004), sill, d.d0], [side * (d.inLow + 0.004), sill, d.d1], [deep, sill, d.d1]]
-    add(shell, shellFrom, both([...frame.quads, floor]), LINING, -1)
+    // (And up from it to the seat: a low car's cabin floor stands over the sill, and daylight came in under it.)
+    const under = Math.max(sill, cabin.hip[1] - 0.04)
+    const riser = [[deep, sill, d.d0], [deep, sill, d.d1], [deep, under, d.d1], [deep, under, d.d0]]
+    add(shell, shellFrom, both([...frame.quads, floor, riser]), LINING, -1)
     data.models.push({ id: `door:${car}`, kind: 'piece', pieces: door }, { id: `shell:${car}`, kind: 'piece', pieces: shell })
     // Custom paint draws the paint as panels instead (panel:<car>:<hood|doors|roof|body>): the same door
     // cut out of those, "door:<car>:panels" and "shell:<car>:panels", each part a piece of one of them.

@@ -108,8 +108,12 @@ export function shell(k: Kit, glass: Loft, o: {
     // leaves the way it faces to chance, and Roblox doesn't draw a face's back.)
     // (Its ends reach out as far as the end pieces below, so a second color leaves no line at the corners.)
     const rows = zs.map((z, i) => roofAt(z, e).map(([x, y]) => [x, y, z + (i === 0 ? e : i === zs.length - 1 ? -e : 0)] as V3))
-    k.add(part, sheet(rows.map((r) => r.slice(0, 6)), [1, 1, 0]))
-    k.add(part, sheet(rows.map((r) => r.slice(5)), [-1, 1, 0]))
+    for (const [half, sd] of [[rows.map((r) => r.slice(0, 6)), 1], [rows.map((r) => r.slice(5)), -1]] as const) {
+      const g = sheet(half, [sd, 1, 0]), p = g.getAttribute('position'), n = g.getAttribute('normal')
+      // (Shaded as one roof: no crease down the middle where the halves meet.)
+      for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 1e-6) { const l = Math.hypot(n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, 0, n.getY(i) / l, n.getZ(i) / l) }
+      k.add(part, g)
+    }
     for (const [z, d] of [[za, 1], [zb, -1]] as const) {
       const top = roofAt(z, e)
       k.add(part, sheet([top.map(([x, y]) => [x, y, z + d * e] as V3), top.map(([x, y]) => [x * 0.98, Math.min(y, top[0][1]) - 0.001, z + d * (e - 0.002)] as V3)], [0, 0, d]))

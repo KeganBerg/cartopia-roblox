@@ -782,9 +782,23 @@ do
 	local function climb(list: { Section })
 		local Sky = shared("SkyRun")
 		local q: Section = { x = 0, y = 0, z = 0, yaw = 0, tilt = 0, pieces = {} }
+		-- (The climb is laid out from the cars' and shops' own sizes, so it shifts when one is redrawn:
+		-- whatever now floats in the car's way is left out of the picture.)
+		local function inWay(b: { number }, x: number, y: number, z: number, yaw: number, scale: number): boolean
+			local c, sn, gap = math.cos(yaw), math.sin(yaw), 9
+			for s = 0, PATH.len, 5 do
+				local p = CardDrive.on(PATH, s)
+				local dx, dy, dz = p.x - x, p.y + 3 - y, p.z - z
+				local lx, lz = dx * c - dz * sn, dx * sn + dz * c
+				if lx > b[1] * scale - gap and lx < b[2] * scale + gap and lz > b[5] * scale - gap and lz < b[6] * scale + gap and dy > b[3] * scale - gap and dy < b[4] * scale + gap then
+					return true
+				end
+			end
+			return false
+		end
 		for _, p in Sky.pieces() do
 			local y = p.y - Y
-			if y > LOW and y < HIGH and p.n ~= "Hit" and p.s ~= "Truss" and math.max(p.w, p.h, p.d) > 1.8 then
+			if y > LOW and y < HIGH and p.n ~= "Hit" and p.s ~= "Truss" and math.max(p.w, p.h, p.d) > 1.8 and not inWay({ -p.w / 2, p.w / 2, -p.h / 2, p.h / 2, -p.d / 2, p.d / 2 }, p.x - X, y, p.z - Z, p.ry or 0, 1) then
 				local c = table.clone(p)
 				c.u, c.y, c.v, c.lod = p.x - X, y, p.z - Z, "near"
 				table.insert(q.pieces, c)
@@ -792,7 +806,7 @@ do
 		end
 		for _, m in Sky.models() do
 			local y = m.y - Y
-			if y > LOW and y < HIGH then
+			if y > LOW and y < HIGH and not inWay(Sky.profile(m.name).box, m.x - X, y, m.z - Z, m.yaw, m.scale) then
 				local c = box(q.pieces, "Float", "Model", m.x - X, y, m.z - Z, 1, 1, 1, m.paint or "#ffffff", nil, { lod = "near" }) :: any
 				c.model, c.sc, c.ry, c.paint = m.name, m.scale, m.yaw, m.paint
 			end

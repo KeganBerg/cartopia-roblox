@@ -776,6 +776,16 @@ local function vanPieces(out: Out)
 	for _, a in { -8, -5, -2, 1 } do
 		box(list, "VanRoofRib", "Block", a, 9.24, 0, 0.4, 0.2, 6.6, DARK, "CorrodedMetal", { lod = "near" })
 	end
+	-- Up close all but its name and what the sea left on it is the real van (tools/servicecars), rusted.
+	for _, p in list do
+		if p.n == "VanName" then
+			p.v += if p.v > 0 then 0.1 else -0.1
+			p.y -= 0.45
+		elseif p.n ~= "VanWeed" and p.n ~= "Barnacle" then
+			p.instead = "svc:prisonvan"
+		end
+	end
+	box(list, "PrisonVan", "Car", 0.4, -0.4, 0, 1, 1, 1, BODY, "CorrodedMetal", { lod = "near", car = "svc:prisonvan", sc = 1, rust = RUST, ry = HALF_PI })
 	-- (Its front wheels on the road, the back ones hung up on the kerb.)
 	Kit.tip(list, 1, -0.1, 0.07)
 	for _, p in list do

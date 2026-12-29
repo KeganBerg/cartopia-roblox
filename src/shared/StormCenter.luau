@@ -165,6 +165,7 @@ end
 -- weather mast, a bull bar, mirrors, lights, wheels with rims.
 local function van(out: { Piece }, u: number, v: number, kind: number)
 	local W, L = 7.2, 17
+	local from = #out + 1
 	local y0 = StormCenter.TOP
 	local wheelR = 1.5
 	local bodyY0 = y0 + 1.3
@@ -181,7 +182,7 @@ local function van(out: { Piece }, u: number, v: number, kind: number)
 		add(out, "VanStripe", "Block", u + s * (W / 2 + 0.03), bodyY0 + 2.4, v + 1.5, 0.08, 1.1, L - 3.4, ORANGE, { m = "SmoothPlastic" })
 		add(out, "VanStripe", "Block", u + s * (W / 2 + 0.03), bodyY0 + 1.7, v + 1.5, 0.08, 0.2, L - 3.4, INK, { m = "SmoothPlastic" })
 		-- (Lettering on a thin panel turned so its front faces out of the van's side.)
-		add(out, "VanWords", "Block", u + s * (W / 2 + 0.05), bodyY0 + 4.1, v + 3.2, 9.5, 1.6, 0.05, white, {
+		add(out, "VanWords", "Block", u + s * 3.7, bodyY0 + 4.75, v + 3.75, 8.4, 1.4, 0.05, white, {
 			m = "SmoothPlastic",
 			ry = -s * math.pi / 2,
 			text = "STORM CENTER",
@@ -252,6 +253,19 @@ local function van(out: { Piece }, u: number, v: number, kind: number)
 		end
 		add(out, "SpareTyre", "Cylinder", u - 1.4, top + 0.5, v + 4, 0.9, 2.6, 2.6, "#1c1c1c", { m = "SmoothPlastic", rz = math.pi / 2 })
 	end
+	-- Up close all but the lettering and the roof's gear is the real van (tools/servicecars), whose
+	-- roof stands a little higher.
+	for i = from, #out do
+		local p = out[i]
+		if p.n ~= "VanWords" then
+			if p.y > top + 0.55 and p.n ~= "Beacon" and p.n ~= "LightBar" then
+				p.y += 0.75
+			elseif p.n ~= "SpareTyre" then
+				p.instead = "svc:stormvan"
+			end
+		end
+	end
+	add(out, "StormVan", "Car", u, y0, v, 1, 1, 1, white, { car = "svc:stormvan", sc = 1, ry = math.pi })
 end
 
 -- The pieces. ground(u, v): the ground's height there against the frame (0 or less: the lot is at

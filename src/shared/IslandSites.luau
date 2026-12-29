@@ -410,6 +410,11 @@ local function pickup(out: Out, x: number, y: number, z: number, paint: string)
 	box(L, "TruckScreen", "Block", 2.75, by + 4.5, 0, 0.1, 1.0, 4.4, "#3b5f78", "Glass", { t = 0.25 })
 	box(L, "TruckBedFloor", "Block", -4.6, by + 0.75, 0, 6, 0.3, 4.6, "#4a4a4a", "Metal")
 	box(L, "TruckTailgate", "Block", -7.5, by + 2.0, 0, 0.3, 1.9, 4.6, paint, "SmoothPlastic")
+	-- (Up close it's the real pickup, tools/servicecars, under the same load.)
+	for _, p in L do
+		p.instead = "svc:pickup55"
+	end
+	box(L, "TruckCar", "Car", 0, y, 0, 1, 1, 1, paint, nil, { car = "svc:pickup55", sc = 1.1, ry = HALF_PI, lod = "near" })
 	-- The load: coconuts heaped in the bed, higher in the middle.
 	local n = 0
 	for i = 0, 4 do
@@ -418,7 +423,7 @@ local function pickup(out: Out, x: number, y: number, z: number, paint: string)
 			for k = 0, (if h1 > 2 then 1 else 0) do
 				n += 1
 				local jit = (hash(n, 71) - 0.5) * 0.3
-				box(L, "TruckCoconut", "Ball", -6.9 + i * 1.15 + jit, by + h1 + k * 0.9, -1.65 + j * 1.1 + jit, 1.15, 1.15, 1.15, if n % 4 == 0 then "#6b4a28" else COCONUT_SHELL, "SmoothPlastic", { lod = if k == 0 then "near" else "fine" })
+				box(L, "TruckCoconut", "Ball", -6.9 + i * 1.15 + jit, by + h1 + 0.2 + k * 0.9, -1.65 + j * 1.1 + jit, 1.15, 1.15, 1.15, if n % 4 == 0 then "#6b4a28" else COCONUT_SHELL, "SmoothPlastic", { lod = if k == 0 then "near" else "fine" })
 			end
 		end
 	end
