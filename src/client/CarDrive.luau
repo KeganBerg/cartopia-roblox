@@ -582,6 +582,11 @@ local function physicsStep(dt: number)
 	if not (humanoid and root) then
 		return
 	end
+	-- (Its driver comes a moment after the car itself, server/Driver: the copy still waiting is made again with them in
+	-- it. Made again once it's shown, the seat was empty for that long and the wheels broke up: Studio, 2026-12-29.)
+	if coming and stale and car and coming.body.car == car and os.clock() - begun < 1 then
+		pcall(makeBody, root, humanoid, car)
+	end
 	local wait = if over then math.abs(state.speed) < 2 else body ~= nil or not CarDoor.isOpen()
 	if coming and (coming.body.car ~= car or os.clock() - coming.since > DRAWN or not wait) then
 		local next = coming.body

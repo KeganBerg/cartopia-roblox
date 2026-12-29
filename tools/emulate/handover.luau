@@ -285,6 +285,7 @@ for _, id in ids do
 		local cut, opened = {}, nil
 		local bad, worst = {}, {}
 		local phase = "standing"
+		local empty = 0
 		local function fault(what)
 			local k = `{phase}: {what}`
 			if not bad[k] then
@@ -308,6 +309,14 @@ for _, id in ids do
 					elseif not n and up and d.Transparency <= 0.05 and d:FindFirstAncestor("CarDoor") then
 						pieces += 1
 					end
+				end
+			end
+			-- (Who's getting in: by the car, or in it.)
+			if string.find(phase, " in") and player:GetAttribute("Driving") and driver then
+				local someone = game.Workspace:FindFirstChild("GettingIn")
+				local copy = CarDrive.drawn()
+				if not someone and not (copy and copy:FindFirstChild("Rider")) then
+					empty += 1
 				end
 			end
 			-- (Its pieces stand over the shut side for a moment before it swings.)
@@ -376,6 +385,10 @@ for _, id in ids do
 			end)
 			assert(CarDrive.drawn(), `{how}: the car isn't being driven again`)
 			assert(#game.Workspace.ParkedCar:GetChildren() == 0, `{how}: the old car's still standing`)
+		end
+		-- (A driver who's there before the car is drawn is in it from the first.)
+		if driver and driver < 0.35 and empty > 0 then
+			fault(`nobody in or by the car, {empty} frames`)
 		end
 		for _, k in worst do
 			print(`  {how}: {k}, {bad[k]} times`)

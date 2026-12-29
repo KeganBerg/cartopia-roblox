@@ -306,6 +306,53 @@ local function groundUnder(p: Vector3, skip: { Instance }): number?
 	return hit and hit.Position.Y
 end
 
+-- The player as they stand, to be seen by the car's open door from when the server sits them in it till
+-- the car's drawn with its driver (or they'd be nowhere for most of a second). What's returned takes it away.
+local function figure(): () -> ()
+	local character = player.Character
+	local root = rootPart()
+	if not character or not root then
+		return function() end
+	end
+	local was = character.Archivable
+	character.Archivable = true
+	local ok, copy = pcall(function()
+		return character:Clone()
+	end)
+	character.Archivable = was
+	if not ok or not copy then
+		return function() end
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+		elseif d:IsA("Humanoid") then
+			-- (Kept: Roblox only draws clothes on a figure with one.)
+			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			d.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			d.EvaluateStateMachine = false
+		elseif d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("LayerCollector") or d:IsA("Highlight") or d:IsA("ForceField") then
+			d:Destroy()
+		end
+	end
+	copy.Name = "GettingIn"
+	CarDrive.show(copy, false)
+	copy.Parent = workspace
+	local from = root.Position
+	local watch: RBXScriptConnection
+	watch = RunService.RenderStepped:Connect(function()
+		if driving() or (root.Position - from).Magnitude > 3 then
+			watch:Disconnect()
+			CarDrive.show(copy, true)
+		end
+	end)
+	return function()
+		watch:Disconnect()
+		copy:Destroy()
+	end
+end
+
 function GetIn.enter(uid: string, model: Model)
 	local rem = remote()
 	if busy or driving() or not rem then
@@ -328,7 +375,9 @@ function GetIn.enter(uid: string, model: Model)
 	pcall(CarDoor.open, model, model:GetAttribute("Model"))
 	-- (It stays standing here, the only one to be seen, till the real one round the avatar is drawn. Then a
 	-- parked copy goes for good, and a town's own hides while the player drives the real one.)
+	local _, away = pcall(figure)
 	local gone = CarDrive.over(function()
+		pcall(away)
 		if again then
 			model:Destroy()
 		else
@@ -341,6 +390,7 @@ function GetIn.enter(uid: string, model: Model)
 	busy = false
 	if not (ok and good == true) then
 		CarDrive.stay()
+		pcall(away)
 		if not again then
 			source(uid).give(uid)
 		end
