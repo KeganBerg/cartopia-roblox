@@ -3,7 +3,8 @@
 -- soaked or slushy, every tire on one throws up spray: a low breath of mist that hangs a moment behind the
 -- wheel and drops that arc out of it, more the faster you go. Puddles lie along the roads, here and there,
 -- filling as the rain goes on and drying up after it; a wheel through one throws a sheet of water out to
--- the side. Slush is greyer, heavier and lower. Nothing on a dry road, in a race, indoors or in the air.
+-- the side. Slush is greyer, heavier and lower. Nothing on a dry road, indoors, in the air, or in a race that puts
+-- the weather away (Coast to Coast keeps it).
 --
 -- It all stays low and thrown out to the sides, thin enough to see through, so the road ahead is always
 -- clear from this player's own chase camera and from a car following (as client/DustFx, client/DriftFx).
