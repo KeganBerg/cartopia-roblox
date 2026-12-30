@@ -448,9 +448,17 @@ function CityMapUi.start(ctx: any)
 					table.insert(names, { lx, ly, lx + w, ly + l.Size.Y.Offset })
 				end
 			end
-			for _, h in Hints.clues(progress, function(name: string): any
+			local clues = Hints.clues(progress, function(name: string): any
 				return Players.LocalPlayer:GetAttribute(name)
-			end) do
+			end)
+			-- (And the Breakaway, while it's in the city.)
+			pcall(function()
+				local wild = (require(script.Parent.Warp) :: any).wild()
+				if wild then
+					table.insert(clues, wild)
+				end
+			end)
+			for _, h in clues do
 				local r = h.r
 				local x, y = M.fromWorld(h.x, h.z)
 				if x < 0 or y < 0 or x > M.W or y > M.H then
@@ -484,7 +492,7 @@ function CityMapUi.start(ctx: any)
 					Ui.round(),
 					Ui.stroke(2.5, hex("#5e35b1")),
 				})
-				Ui.glyph(badge, "🔍", 16, 11)
+				Ui.glyph(badge, h.icon, 16, 11)
 				Ui.onTap(badge :: any, function()
 					pcall(Sfx.tab)
 					chooseClue(h, y * fullS)

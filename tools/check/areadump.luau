@@ -397,6 +397,27 @@ AREAS.phantom = {
 	end,
 }
 
+-- The Breakaway's ditches, broken bridge and posters (shared/BreakawayProps), on the ground they stand on.
+AREAS.breakaway = {
+	pieces = function()
+		local QuestProps = emu.require(RS.Shared.QuestProps)
+		local out = {}
+		for _, g in QuestProps.build("summer") do
+			if g.quest == "breakaway" then
+				local n = #out
+				framed(g.pieces, out, g.x, g.y, g.z, g.yaw)
+				-- (Velora's poster stands on its pavement, over the valley.)
+				if g.y - Landscape.sample(g.x, g.z).h > 4 then
+					for i = n + 1, #out do
+						out[i].floorAt = g.y
+					end
+				end
+			end
+		end
+		return out
+	end,
+}
+
 -- The countryside past the ring road, in winter (the season it's in most of the time players see
 -- it now): the Old Velora Road's poles, barricades and tunnel (shared/OldRoad, world pieces),
 -- and round a spot on each side of the band (the old road's start, the west hills, the south

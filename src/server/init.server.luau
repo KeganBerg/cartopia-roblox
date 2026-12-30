@@ -3814,6 +3814,39 @@ do
 			warn(`Night at the museum: {night}`)
 		end
 	end
+	-- The Breakaway, the car nobody can catch (server/Breakaway, shared/Breakaway): one for everyone here,
+	-- its links and its catch kept with the side quests (its quest "breakaway" pays the prize).
+	do
+		local G = GetIn :: any
+		local okB, wild = pcall((require(script.Breakaway) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			pay = G.findPay,
+			open = function(userId: number): boolean
+				return towns:isOpen(userId)
+			end,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			own = function(player: Player): Model?
+				for _, c in towns:save(player.UserId).cars or {} do
+					if c.model == "breakaway" then
+						return carFor(player, c.uid)
+					end
+				end
+				return nil
+			end,
+			drive = function(player: Player, model: Model)
+				Drive.set(player, model)
+			end,
+		})
+		if okB and wild then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or wild:holding(player.UserId)
+			end
+		else
+			warn(`The Breakaway: {wild}`)
+		end
+	end
 	-- Route 55 and Velora in 1955 (server/Past, shared/PastTrip): the trip there and back, a car of
 	-- the time lent while they're there. Shut until the whole secret's ready (shared/Past.OPEN).
 	do

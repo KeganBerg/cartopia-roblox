@@ -22,7 +22,7 @@ import { pathToFileURL } from 'node:url'
 import { place, Ry, I } from './cityfit.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
-const AREAS = ['world', 'town', 'merged', 'raceway', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms', 'windows', 'bunker', 'museum', 'motormuseum', 'motornight', 'phantom', 'country', 'guspipes', 'depths', 'island', 'desert', 'reserve', 'exchange', 'stormcenter', 'manor', 'snow', 'valley', 'serpent', 'clifflab', 'past', 'fathom', 'fathomgate', 'fathomrooms', 'blackgull', 'prison', 'mine', 'minegate', 'mineclimb', 'oldtown', 'oldtownbefore', 'linezero', 'station13', 'suburbs']
+const AREAS = ['world', 'town', 'merged', 'raceway', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms', 'windows', 'bunker', 'museum', 'motormuseum', 'motornight', 'phantom', 'breakaway', 'country', 'guspipes', 'depths', 'island', 'desert', 'reserve', 'exchange', 'stormcenter', 'manor', 'snow', 'valley', 'serpent', 'clifflab', 'past', 'fathom', 'fathomgate', 'fathomrooms', 'blackgull', 'prison', 'mine', 'minegate', 'mineclimb', 'oldtown', 'oldtownbefore', 'linezero', 'station13', 'suburbs']
 // Velora, Highvale, the furnished rooms and the windows built up close come from tools/check/citydump.luau's pieces (placed
 // as client/Farmland places them); tools/check/cityfit.mjs already holds them to "nothing
 // floating", so only flickering faces are counted for them here (cityfit's overlap rule covers the rest).

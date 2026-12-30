@@ -426,9 +426,10 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?, s
 			local y = middle(usual, wordsH)
 			if y > Y + 0.005 then
 				Y = y
-				TweenService:Create(holder, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, Y) }):Play()
+				-- (At once: easing down, it lay under the card for a moment.)
+				TweenService:Create(holder, TweenInfo.new(0.05, Enum.EasingStyle.Linear), { Position = UDim2.fromScale(0.5, Y) }):Play()
 			end
-			task.wait(0.1)
+			task.wait()
 		end
 		if mine ~= serial or not holder.Parent then
 			return

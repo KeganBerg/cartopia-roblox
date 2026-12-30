@@ -49,6 +49,8 @@ local WANT = {
 	canarydeep = if require("../src/shared/Mine").OPEN then { car = "motherlode", aura = "gemvein", coins = 600000, gems = 6000, luck = 1.9 } else nil,
 	-- Night at the Museum (Kegan's "Build it as planned", 2026-12-28 03:46 UTC).
 	nightmuseum = if require("../src/shared/MotorMuseum").NIGHT_OPEN then { car = "masquerade", aura = "nightparade", coins = 650000, gems = 6500, luck = 2 } else nil,
+	-- The Breakaway (Kegan's "Build it as planned", 2026-12-29 17:15 UTC).
+	breakaway = { car = "breakaway", aura = "flyingsparks", coins = 700000, gems = 7000, luck = 2 },
 }
 
 return function(test)

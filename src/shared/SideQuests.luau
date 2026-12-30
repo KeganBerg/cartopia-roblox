@@ -188,6 +188,11 @@ local Motor = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MotorMuseum"))
 		else (require :: any)("./MotorMuseum")
 ) :: any
+local Breakaway = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Breakaway"))
+		else (require :: any)("./Breakaway")
+) :: any
 local MotorNight = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MotorNight"))
@@ -308,6 +313,7 @@ export type Quest = {
 	stay: boolean?, -- a giver's quest that ends at its last spot (no going back to the giver)
 	driving: boolean?, -- starts only with the player in their car (its first step's clock runs at once)
 	covers: string?, -- shared/Story: the townsperson's quest whose giver this mission's stands in for
+	roams: boolean?, -- it has no spot of its own to point at (the Breakaway: shared/MapHints says where)
 	-- A giver's quest they only offer once another's come this far (Old Silas's errands, once
 	-- you've opened his shack's chest: walking up to him starts his secret first).
 	after: { id: string, step: number }?,
@@ -1938,6 +1944,35 @@ local function build(): { Quest }
 			prize = Mine.PRIZE,
 		})
 	end
+	-- Secret: the Breakaway, the car nobody can catch (shared/Breakaway; server/ and client/Breakaway).
+	-- Nobody gives it: it starts the first time they get near it. A link of its chain from each of five
+	-- places, one a day, then the last chase. Kegan's approved prize (2026-12-29).
+	do
+		local steps: { Step } = {}
+		local n = #Breakaway.PLACES
+		local x, z = 0, -Landscape.COUNTRY - 400
+		for i = 0, n + 1 do
+			local key = if i == 0 then Breakaway.SEEN_KEY elseif i <= n then Breakaway.countKey(i) else Breakaway.WON_KEY
+			local text = if i == 0
+				then "That's the Breakaway! Keep up with it until its tank runs dry."
+				elseif i < n - 1 then `A link of its chain! {n - i} to go, one a day. The map marks where it was last seen.`
+				elseif i == n - 1 then "Four links! One more and you can catch it for good."
+				elseif i == n then "All five links! Next chase, pull alongside and leap into its seat."
+				else "You caught the car nobody can catch! The Breakaway and Flying Sparks are yours!"
+			table.insert(steps, { x = x, y = 0, z = z, needs = key, anywhere = true, early = true, hidden = true, text = text })
+		end
+		table.insert(quests, {
+			id = "breakaway",
+			name = Breakaway.NAME,
+			secret = true,
+			roams = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = Breakaway.TITLE,
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
+			prize = Breakaway.PRIZE,
+		})
+	end
 	-- Secret: the night at the Velora Motor Museum (shared/MotorMuseum, MotorNight; server/ and
 	-- client/MotorNight). Nobody gives it: it starts for whoever hides while Marge locks up. Its four
 	-- halls go in any order and have words of their own (Popups/MotorBook), so they're not steps here.
@@ -2442,7 +2477,7 @@ function SideQuests.around(name: string, n: number, x: number, z: number, r: num
 	return x + math.cos(a) * d, z + math.sin(a) * d
 end
 function SideQuests.searchArea(q: Quest, step: number, progress: { [string]: number }?): (number?, number?, number?)
-	if not q.secret or step >= SideQuests.DONE then
+	if not q.secret or q.roams or step >= SideQuests.DONE then
 		return nil
 	end
 	if step <= 0 then

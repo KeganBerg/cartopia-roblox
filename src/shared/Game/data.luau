@@ -3749,6 +3749,22 @@ ____exports.CARS = {
         colors = {"#3f1770", "#8f1d3f", "#14524a"}
     },
     {
+        id = "breakaway",
+        name = "Breakaway",
+        body = "breakaway",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 158,
+        grip = 138,
+        weight = 12,
+        skill = "slipstream",
+        likes = {"garage", "diner", "motel"},
+        colors = {"#a3170e", "#14171c", "#c9ced6"}
+    },
+    {
         id = "sunchaser",
         name = "Sunchaser",
         body = "sunchaser",
