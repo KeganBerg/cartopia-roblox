@@ -107,7 +107,7 @@ return {
 	tyretrack = { id = 81415892427469 },
 	hazeroad = { id = 72299788074080 },
 	hazeair = { id = 119680732779195 },
-	fogbank = { id = 0 },
+	fogbank = { id = 123815227005943 },
 	backfire = { id = 130275662090433 },
 	backflare = { id = 100633675781038 },
 	stormfunnel = { id = 103409655516261 },

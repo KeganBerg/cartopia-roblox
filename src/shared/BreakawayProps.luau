@@ -179,7 +179,7 @@ local function poster(add: Add, P: { Piece }, winter: boolean)
 		-- (Its sheet, torn at a corner and nailed at the others; the words over and under the car.)
 		add(face, "PosterSheet", "Block", 0, 5.7, -0.29, 10.9, 6.3, 0.08, "#e6eaee", { m = "SmoothPlastic" })
 		add(face, "PosterTitle", "Block", 0, 7.86, -0.35, 10.3, 1.5, 0.05, "#e6eaee", { text = "SEEN THIS CAR?", tc = RED, ts = "none", font = "LuckiestGuy", pad = 0.04 })
-		add(face, "PosterWords", "Block", 0, 3.98, -0.35, 10.3, 0.82, 0.05, "#e6eaee", { text = "NO DRIVER. NOBODY CAN CATCH IT.", tc = DARK, ts = "none", font = "LuckiestGuy", pad = 0.04 })
+		add(face, "PosterWords", "Block", 0, 3.98, -0.35, 10.3, 0.8, 0.05, DARK, { text = "NO DRIVER. NOBODY CAN CATCH IT.", tc = "#ffffff", ts = "none", font = "LuckiestGuy", pad = 0.1 })
 		add(face, "PosterHow", "Block", 0, 3.12, -0.35, 10.3, 0.76, 0.05, RED, { text = "KEEP UP UNTIL ITS TANK RUNS DRY!", tc = "#ffffff", ts = "none", font = "LuckiestGuy", pad = 0.1 })
 		for _, n in { { -5.2, 8.6 }, { 5.2, 8.6 }, { -5.2, 2.8 }, { 5.2, 2.8 } } do
 			add(face, "Nail", "Ball", n[1], n[2], -0.36, 0.22, 0.22, 0.14, "#8d949b", { m = "Metal", lod = "fine" })

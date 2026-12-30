@@ -270,6 +270,19 @@ local function wayOf(d: { [string]: any }): any
 	return if d.mode == "travel" then B.road(d.k, if seen then seen.from else 0) else B.way(d.k)
 end
 
+-- The line its marks run along at s: the bend itself, not the corner points it's drawn between, or both
+-- marks would break at each.
+function Client.bend(w: any, s: number): (number, number, number, number, number)
+	local x, y, z, dx, dz = B.at(w, s)
+	local ax, _, az = B.at(w, s - 5)
+	local bx, _, bz = B.at(w, s + 5)
+	local l = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+	if l > 1 then
+		return (ax + 2 * x + bx) / 4, y, (az + 2 * z + bz) / 4, (bx - ax) / l, (bz - az) / l
+	end
+	return x, y, z, dx, dz
+end
+
 -- Where a car s along way w (going dir) stands: on the ground, weaving, over what it leaps, its nose
 -- the way it's going.
 function Client.stand(k: number, w: any, s: number, dir: number, mode: string): (Vector3, Vector3, number, number)
@@ -411,7 +424,7 @@ local function drawCar(dt: number)
 		-- (Under its back wheels wherever its slide's swung them.)
 		local nose = Vector3.new(cf.ZVector.X, 0, cf.ZVector.Z).Unit
 		local back = cf.Position - nose * AXLE
-		local x, _, z, dx, dz = B.at(w, c.s - c.dir * AXLE)
+		local x, _, z, dx, dz = Client.bend(w, c.s - c.dir * AXLE)
 		local over = (back.Z - z) * dx - (back.X - x) * dz - B.weave(c.k, w, c.s - c.dir * AXLE)
 		Client.tip(c.k, w, c.s, c.dir, over)
 	else
@@ -494,7 +507,7 @@ end
 
 -- Where the marks run s along the way: on the ground, off to its side by o.
 local function spot(k: number, w: any, s: number, o: number): Vector3
-	local x, y, z, dx, dz = B.at(w, s)
+	local x, y, z, dx, dz = Client.bend(w, s)
 	local side = B.weave(k, w, s) + o
 	return Vector3.new(x - dz * side, y, z + dx * side)
 end
@@ -508,9 +521,13 @@ end
 local function lay(parts: { Part }, k: number, w: any, a: number, b: number, sa: number, sb: number)
 	local m = spot(k, w, (a + b) / 2, (sa + sb) / 2)
 	local _, _, soft = ground(m.X, m.Y, m.Z)
-	local cuts = if soft then math.clamp(math.ceil((b - a) / 3), 1, 3) else 1
+	-- (Round a bend it's in short ones as well, or it'd go round in corners.)
+	local _, _, _, ax, az = Client.bend(w, a)
+	local _, _, _, bx, bz = Client.bend(w, b)
+	local bent = ax * bx + az * bz < 0.996
+	local cuts = if soft or bent then math.clamp(math.ceil((b - a) / (if bent then 2 else 3)), 1, 9) else 1
 	-- (Where the land's level enough along it, one long strip each does: a third of the parts to draw.)
-	if cuts > 1 then
+	if cuts > 1 and not bent then
 		local bump = 0
 		for _, side in { -TRACK, TRACK } do
 			local y = {}
@@ -523,7 +540,7 @@ local function lay(parts: { Part }, k: number, w: any, a: number, b: number, sa:
 				bump = math.max(bump, math.abs(y[c] - (y[0] + (y[cuts] - y[0]) * c / cuts)))
 			end
 		end
-		if bump < 0.07 then
+		if bump < 0.05 then
 			cuts = 1
 		end
 	end
@@ -531,7 +548,8 @@ local function lay(parts: { Part }, k: number, w: any, a: number, b: number, sa:
 		local p, pn = nil :: any, nil :: any
 		for c = 0, cuts do
 			local f = c / cuts
-			local s = a + (b - a) * f
+			-- (The loop's end is its start: its weave's a little off there.)
+			local s = if c == cuts and b == w.len then 0 else a + (b - a) * f
 			local o = sa + (sb - sa) * f + (if n == 1 then -TRACK elseif n == 2 then TRACK else wobble(s))
 			local q = spot(k, w, s, o)
 			local qy, qn = ground(q.X, q.Y, q.Z)
@@ -544,8 +562,8 @@ local function lay(parts: { Part }, k: number, w: any, a: number, b: number, sa:
 					parts[j] = part
 				end
 				local up = (pn + qn).Unit
-				local mid = (p + q) / 2 + up * ((if n == 3 then 0.09 else 0.06) + (if soft then 0.14 else 0))
-				part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, 0.05, (q - p).Magnitude + 0.01)
+				local mid = (p + q) / 2 + up * ((if n == 3 then 0.09 else 0.06) + (if soft then 0.19 else 0))
+				part.Size = Vector3.new(if n == 3 then 0.3 else 1.6, 0.05, (q - p).Magnitude + (if bent then 0.12 else 0.01))
 				part.CFrame = CFrame.lookAt(mid, mid + (q - p), up)
 				part.Parent = getFolder()
 			end
@@ -571,12 +589,14 @@ local function blank(): { Part }
 end
 
 function Client.piece(k: number, w: any, i: number): boolean
-	local a, b = i * PIECE, (i + 1) * PIECE
+	local count = math.floor(w.len / PIECE)
+	-- (The last one's longer, up to where the loop begins again.)
+	local a, b = i * PIECE, if i == count - 1 then w.len else (i + 1) * PIECE
 	if B.hop(w, a, 1) > 0 or B.hop(w, b, 1) > 0 then
 		return false -- (it was in the air, or on the old bridge)
 	end
 	local parts = blank()
-	lay(parts, k, w, a, b, sides[i] or 0, sides[(i + 1) % math.floor(w.len / PIECE)] or 0)
+	lay(parts, k, w, a, b, sides[i] or 0, sides[(i + 1) % count] or 0)
 	pieces[i] = { parts = parts, i = i, s = a }
 	return true
 end
@@ -597,10 +617,10 @@ end
 function Client.tip(k: number, w: any, s: number, dir: number, side: number)
 	local count = math.floor(w.len / PIECE)
 	local axle = (s - dir * AXLE) % w.len
-	local i = math.floor(axle / PIECE) % count
+	local i = math.min(math.floor(axle / PIECE), count - 1)
 	local a, b = i * PIECE, axle
 	if dir < 0 then
-		a, b = axle, (i + 1) * PIECE
+		a, b = axle, if i == count - 1 then w.len else (i + 1) * PIECE
 	end
 	-- (Its line where it went by this piece's near end, and by any it's gone past since the last frame; the
 	-- ones behind it are whole now, laid afresh so their ends meet, and this one's laid as it goes.)
@@ -626,8 +646,7 @@ function Client.tip(k: number, w: any, s: number, dir: number, side: number)
 			end
 		end
 	end
-	-- (Past the last whole piece of the loop there's a few studs of no piece at all.)
-	if trailK ~= k or pieces[i] or b - a < 0.3 or b - a > PIECE + 0.1 or B.hop(w, a, 1) > 0 or B.hop(w, b, 1) > 0 then
+	if trailK ~= k or pieces[i] or b - a < 0.3 or B.hop(w, a, 1) > 0 or B.hop(w, b, 1) > 0 then
 		Client.dropTip()
 		return
 	end

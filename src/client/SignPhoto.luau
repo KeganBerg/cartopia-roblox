@@ -43,11 +43,15 @@ function SignPhoto.draw(parent: Instance, photo: Photo): boolean
 	view.LightColor = Color3.fromRGB(255, 236, 214)
 	view.LightDirection = Vector3.new(-0.7, -1, -0.5)
 	-- (Its shadow on the road, out to its wheels.)
-	local dark = Instance.new("Part")
-	dark.Size = Vector3.new(8.6, 0.02, 17.4)
-	dark.Color = Color3.fromHex("#24242b")
-	dark.Material = Enum.Material.SmoothPlastic
-	dark.Parent = view
+	for n, look in { { 9.6, 18.4, 0.72 }, { 9.1, 17.9, 0.5 }, { 8.6, 17.4, 0 } } do
+		local dark = Instance.new("Part")
+		dark.Size = Vector3.new(look[1], 0.02, look[2])
+		dark.Color = Color3.fromHex("#24242b")
+		dark.Material = Enum.Material.SmoothPlastic
+		dark.Transparency = look[3]
+		dark.Position = Vector3.new(0, (n - 3) * 0.03, 0)
+		dark.Parent = view
+	end
 	car.Parent = view
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 19
