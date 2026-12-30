@@ -3747,6 +3747,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"club", "hq", "garage"},
         colors = {"#3f1770", "#8f1d3f", "#14524a"}
+    },
+    {
+        id = "sunchaser",
+        name = "Sunchaser",
+        body = "sunchaser",
+        price = 700000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 143,
+        grip = 116,
+        weight = 28,
+        skill = "slipstream",
+        likes = {"motel", "diner", "garage"},
+        colors = {"#f57a12", "#2f2a6b", "#0f7d86"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
@@ -7335,6 +7351,15 @@ ____exports.SKINS = {
         blurb = "Secret prize: find all 12 gem veins",
         unlock = {event = "veins"},
         swatch = "radial-gradient(circle at 48% 48%, #b06bff 0 16%, #ff8ad8 17% 24%, #7a3aa6 25% 32%, #f3c0e2 33% 38%, #5d2a80 39% 46%, #f6e2d6 47% 50%, #2c2638 51%)"
+    },
+    {
+        id = "sunrise",
+        n = 49,
+        name = "Sunrise",
+        tier = "epic",
+        blurb = "Coast to Coast prize: Gold in all 4 forecasts",
+        unlock = {event = "coast"},
+        swatch = "radial-gradient(circle at 50% 80%, #fff3c4 0 13%, transparent 14%), linear-gradient(180deg, #1e164e, #7a288a 32%, #f6624c 60%, #ffcd5c 80%, #58185a 81%, #1e164e)"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(

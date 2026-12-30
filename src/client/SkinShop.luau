@@ -54,6 +54,9 @@ local function source(d: any): { Kit.Item }
 	elseif u.event == "stashes" then
 		-- (A secret's prize for all 15 hidden stashes, server/PrisonStashes: it doesn't say whose.)
 		return { { kind = "lock", text = "Secret" } }
+	elseif u.event == "coast" then
+		-- (Coast to Coast's prize for Gold in all four forecasts, server/CoastRace.)
+		return { { kind = "lock", text = "Coast Race" } }
 	elseif u.event then
 		return { { kind = "lock", text = "Event" } }
 	end

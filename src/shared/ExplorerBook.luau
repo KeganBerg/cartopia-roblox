@@ -145,6 +145,7 @@ ExplorerBook.PAGES = {
 	place("snowcrest", "Snowcrest Peaks", "⛷️", "Up the mountain road off the Farm Loop's north-east corner"),
 	place("whitepine", "Whitepine Pass", "🌲", "The cliff road up from the Farm Loop to the snow"),
 	place("alpenglow", "Alpenglow Village", "🏔️", "At the top of Whitepine Pass"),
+	place("coastrace", "Coast to Coast", "🏁", "The big arch on the lake road by Alpenglow Village"),
 	place("glassmere", "Lake Glassmere", "🧊", "Down the lake road from Alpenglow Village"),
 	place("snowcatdepot", "Snowcat Depot", "🚜", "On the lake road, just before the ice"),
 	place("hollowmere", "Hollowmere Lodge", "🏨", "At the end of the Lodge Road, above the village"),

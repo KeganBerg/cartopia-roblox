@@ -136,6 +136,9 @@ local function tag(model: Model, name: string)
 	Ui.text({ Name = "Name", Text = string.upper(name), TextSize = 18, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Stroke = 1.5, Parent = pill })
 end
 
+LapRun.car = carModel
+LapRun.tag = tag
+
 -- ── The race ────────────────────────────────────────────────────────────────────────────────
 
 local current: any = nil
@@ -155,6 +158,72 @@ local function poseAt(track: any, s: number, lane: number, across: number, pitch
 	local at = Vector3.new(x - dz * lane, track.y, z + dx * lane)
 	local fx, fz = dx - dz * across, dz + dx * across
 	return CFrame.lookAt(at, at + Vector3.new(fx, 0, fz)) * lean * FLIP
+end
+
+-- The town's screen and the driving buttons step aside, the car is held where it stopped, and the
+-- camera cuts to a slow turn round its front corner, on whichever side has the more open view.
+-- gui: the HUD's Root; ignore: what the camera may look through. (Coast to Coast's finish too.)
+function LapRun.film(gui: any, ignore: Instance): () -> ()
+	local pg = player:FindFirstChild("PlayerGui")
+	local hidden: { ScreenGui } = {}
+	for _, name in { "Cartopia", "GetIn" } do
+		local g = pg and pg:FindFirstChild(name)
+		if g and g:IsA("ScreenGui") and g.Enabled then
+			g.Enabled = false
+			table.insert(hidden, g)
+		end
+	end
+	CarDrive.held = true
+	-- (The race is over, but E and EXIT stay off until this closes.)
+	RaceLock.set("lapwin", function() end, true)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances = { player.Character :: any, ignore }
+	local side: number? = nil
+	local clock = 0
+	local far = 18
+	local film = RunService.Heartbeat:Connect(function(dt)
+		local character = player.Character
+		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local cam = workspace.CurrentCamera
+		if not (hrp and cam) then
+			return
+		end
+		clock += if Motion.reduced() then 0 else dt
+		local settle = if Motion.reduced() then 1 else WinScreen.quint(math.min(1, clock / 3.2))
+		local angle = math.rad(58 - 22 * settle + 5 * (1 - math.cos(math.max(0, clock - 3.2) * 0.35)))
+		local at = hrp.CFrame.Position
+		local look = hrp.CFrame.LookVector
+		local ahead = Vector3.new(look.X, 0, look.Z).Unit
+		local right = Vector3.new(-ahead.Z, 0, ahead.X)
+		local function spot(s: number): Vector3
+			return ahead * math.cos(angle) * 18 + right * (s * math.sin(angle) * 18) + Vector3.new(0, 3, 0)
+		end
+		local from = at + Vector3.new(0, 2, 0)
+		local function open(s: number): number
+			local hit = workspace:Raycast(from, spot(s), params)
+			return if hit then (hit.Position - from).Magnitude - 1 else 18
+		end
+		if not side then
+			side = if open(1) >= open(-1) then 1 else -1
+		end
+		-- (In front of a wall at once, back out gently.)
+		local room = math.max(9, open(side :: number))
+		far = if room < far then room else far + (room - far) * (1 - math.exp(-2 * dt))
+		local vp = cam.ViewportSize
+		local place = WinScreen.layout(Vector2.new(gui.Size.X.Offset, gui.Size.Y.Offset))
+		CarDrive.showCam = WinScreen.frame(from + spot(side :: number) * (far / 18), at - Vector3.new(0, 1.2, 0), cam.FieldOfView, vp.X / math.max(1, vp.Y), place.carX, place.carY)
+		CarDrive.showBlend = 1
+	end)
+	return function()
+		film:Disconnect()
+		CarDrive.showCam, CarDrive.showBlend = nil, 0
+		RaceLock.set("lapwin", nil)
+		for _, g in hidden do
+			g.Enabled = true
+		end
+	end
 end
 
 -- Starts the race screen for a lap race Remote.race("start") answered (res.lap: the field, the
@@ -473,70 +542,6 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	CarDrive.held = true
 
 	-- ── The win screen (client/WinScreen) ──
-	-- The town's screen and the driving buttons step aside, the car is held where it stopped, and the
-	-- camera cuts to a slow turn round its front corner, on whichever side has the more open view.
-	local function filmCar(): () -> ()
-		local pg = player:FindFirstChild("PlayerGui")
-		local hidden: { ScreenGui } = {}
-		for _, name in { "Cartopia", "GetIn" } do
-			local g = pg and pg:FindFirstChild(name)
-			if g and g:IsA("ScreenGui") and g.Enabled then
-				g.Enabled = false
-				table.insert(hidden, g)
-			end
-		end
-		CarDrive.held = true
-		-- (The race is over, but E and EXIT stay off until this closes.)
-		RaceLock.set("lapwin", function() end, true)
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.RespectCanCollide = true
-		params.FilterDescendantsInstances = { player.Character :: any, folder }
-		local side: number? = nil
-		local clock = 0
-		local far = 18
-		local film = RunService.Heartbeat:Connect(function(dt)
-			local character = player.Character
-			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local cam = workspace.CurrentCamera
-			if not (hrp and cam) then
-				return
-			end
-			clock += if Motion.reduced() then 0 else dt
-			local settle = if Motion.reduced() then 1 else WinScreen.quint(math.min(1, clock / 3.2))
-			local angle = math.rad(58 - 22 * settle + 5 * (1 - math.cos(math.max(0, clock - 3.2) * 0.35)))
-			local at = hrp.CFrame.Position
-			local look = hrp.CFrame.LookVector
-			local ahead = Vector3.new(look.X, 0, look.Z).Unit
-			local right = Vector3.new(-ahead.Z, 0, ahead.X)
-			local function spot(s: number): Vector3
-				return ahead * math.cos(angle) * 18 + right * (s * math.sin(angle) * 18) + Vector3.new(0, 3, 0)
-			end
-			local from = at + Vector3.new(0, 2, 0)
-			local function open(s: number): number
-				local hit = workspace:Raycast(from, spot(s), params)
-				return if hit then (hit.Position - from).Magnitude - 1 else 18
-			end
-			if not side then
-				side = if open(1) >= open(-1) then 1 else -1
-			end
-			-- (In front of a wall at once, back out gently.)
-			local room = math.max(9, open(side :: number))
-			far = if room < far then room else far + (room - far) * (1 - math.exp(-2 * dt))
-			local vp = cam.ViewportSize
-			local place = WinScreen.layout(Vector2.new(ctx.gui.Size.X.Offset, ctx.gui.Size.Y.Offset))
-			CarDrive.showCam = WinScreen.frame(from + spot(side :: number) * (far / 18), at - Vector3.new(0, 1.2, 0), cam.FieldOfView, vp.X / math.max(1, vp.Y), place.carX, place.carY)
-			CarDrive.showBlend = 1
-		end)
-		return function()
-			film:Disconnect()
-			CarDrive.showCam, CarDrive.showBlend = nil, 0
-			RaceLock.set("lapwin", nil)
-			for _, g in hidden do
-				g.Enabled = true
-			end
-		end
-	end
 	local function result(r: any)
 		run.over = true
 		local won = r.won == true
@@ -546,7 +551,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		local gui = Ui.new("ScreenGui", { Name = "LapWin", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = pg })
 		local screen = Ui.new("Frame", { Name = "WinRoot", Size = hud.Size, BackgroundTransparency = 1, Parent = gui })
 		Ui.new("UIScale", { Scale = if hudScale then hudScale.Scale else 1, Parent = screen })
-		run.staged = { gui = gui, unfilm = filmCar() }
+		run.staged = { gui = gui, unfilm = LapRun.film(ctx.gui, folder) }
 		local place: number = r.place or LapRace.FIELD
 		local winner = r.places and r.places[1]
 		local s = WinScreen.open({

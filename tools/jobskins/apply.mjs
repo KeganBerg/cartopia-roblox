@@ -243,6 +243,34 @@ const GEODE_DEFS = `  // Canary Deep's prize for all 12 gem veins. ${GEODE_MARK}
     swatch: 'radial-gradient(circle at 48% 48%, #b06bff 0 16%, #ff8ad8 17% 24%, #7a3aa6 25% 32%, #f3c0e2 33% 38%, #5d2a80 39% 46%, #f6e2d6 47% 50%, #2c2638 51%)' },
 `
 
+// The Sunrise wrap (n 49): the Coast to Coast race's prize for Gold in all four forecasts
+// (shared/CoastRace; Kegan approved the prize 2026-12-29). The sky at the end of the road: stars going
+// out over violet and rose, clouds lit from under, the sun coming up behind the mesas. Its Roblox
+// tiles are drawn by tools/models/skins-roblox/sunrise.py (skin49-*.png, kept in tools/models/skins/).
+const SUNRISE_MARK = '// coastskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const SUNRISE_GLSL = `  } else if (id == 49) { ${SUNRISE_MARK}
+    // Sunrise (Coast to Coast, Gold in all four forecasts): two dawns down a car's length, night
+    // overhead to gold at the ground, a half sun with its rays, and first light running out along it.
+    float v49 = fract((1.0 - uv0.y) * 2.0 + 0.25);
+    float row49 = floor((1.0 - uv0.y) * 2.0 + 0.25);
+    float x49 = fract(uv0.x + 0.5 * row49) - 0.5;
+    col = mix(vec3(0.02, 0.01, 0.08), vec3(0.2, 0.02, 0.26), smoothstep(0.0, 0.32, v49));
+    col = mix(col, vec3(0.9, 0.12, 0.12), smoothstep(0.3, 0.6, v49));
+    col = mix(col, vec3(1.0, 0.6, 0.12), smoothstep(0.58, 0.78, v49));
+    vec2 s49 = vec2(x49, (0.78 - v49) * 0.5);
+    col = mix(col, vec3(1.0, 0.9, 0.55), smoothstep(0.05, 0.046, length(s49)));
+    col = mix(col, vec3(0.06, 0.01, 0.1), smoothstep(0.79, 0.8, v49 + 0.02 * sin(x49 * 44.0)));
+    float run49 = 0.5 + 0.5 * cos(6.2832 * (abs(x49) * 2.0 - t * 0.5));
+    glow += vec3(1.0, 0.7, 0.3) * run49 * run49 * smoothstep(0.3, 0.7, v49) * (1.0 - step(0.78, v49)) * 0.25;
+    rough = 0.3;
+`
+
+const SUNRISE_DEFS = `  // Coast to Coast's prize for Gold in all four forecasts. ${SUNRISE_MARK}
+  { id: 'sunrise', n: 49, name: 'Sunrise', tier: 'epic', blurb: 'Coast to Coast prize: Gold in all 4 forecasts', unlock: { event: 'coast' },
+    swatch: 'radial-gradient(circle at 50% 80%, #fff3c4 0 13%, transparent 14%), linear-gradient(180deg, #1e164e, #7a288a 32%, #f6624c 60%, #ffcd5c 80%, #58185a 81%, #1e164e)' },
+`
+
 function edit(file, find, put, mark = MARK) {
   let s = readFileSync(file, 'utf8')
   if (s.includes(mark)) return 0
@@ -270,10 +298,12 @@ export function apply(web) {
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', JAILBIRD_DEFS, JAILBIRD_MARK)
   n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', GEODE_GLSL, GEODE_MARK)
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', GEODE_DEFS, GEODE_MARK)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', SUNRISE_GLSL, SUNRISE_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', SUNRISE_DEFS, SUNRISE_MARK)
   return n
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = apply(process.argv[2] ?? '../web')
-  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl, Seafoam 1955, Jailbird Stripes, Geode)` : 'jobskins: already there')
+  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl, Seafoam 1955, Jailbird Stripes, Geode, Sunrise)` : 'jobskins: already there')
 }

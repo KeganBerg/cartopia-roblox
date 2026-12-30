@@ -416,6 +416,7 @@ local LATE = {
 	"MeadowProps", -- benches, fences, snowmen, sleds and rocks on the open meadow
 	"AwayLife", -- other players' towns' cars, driving round their roads
 	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night
+	"FogLight", -- the warm fog lying under the street lamps at night
 	"CarLamps", -- head and tail lamps lit on every car that's driving at night
 	"HubTrees", -- the Hub square's and Motor Row's trees
 	"HubCrowds", -- the fans at the stunt park and Car Soccer, and the trees behind them
@@ -441,6 +442,7 @@ local LATE = {
 	"Bunker", -- Bunker 9: the radio masts and Gull Island
 	"Story", -- "Velora Nights": its cast, the GPS to each mission, the Kings on your tail
 	"StoryRace", -- and its street races
+	"CoastRace", -- Coast to Coast, the race across the whole map: its line, its drivers, its pit stops
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
 	"SnowGlobes", -- Snowcrest Peaks' 25 snow globes and their counter

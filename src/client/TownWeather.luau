@@ -121,14 +121,11 @@ end
 
 -- ?weather=<kind> on the web: one kind at full strength, for testing (nil goes back to the schedule).
 local pinned: any = nil
-function TownWeather.pin(kind: string?)
-	if not kind then
-		pinned = nil
-		return
-	end
+-- A kind at full strength, as the schedule would have it.
+function TownWeather.of(kind: string): any
 	local f = weather.FEEL[kind]
 	assert(f, `no weather kind {kind}`)
-	pinned = {
+	return {
 		kind = kind,
 		strength = 1,
 		mix = weather.mixOf(kind),
@@ -142,6 +139,32 @@ function TownWeather.pin(kind: string?)
 		cover = if f.snow > 0 then 1 else 0,
 		flash = 0,
 	}
+end
+function TownWeather.pin(kind: string?)
+	pinned = if kind then TownWeather.of(kind) else nil
+end
+
+-- One weather turning into another: k 0 all of a, 1 all of b.
+function TownWeather.blend(a: any, b: any, k: number): any
+	local out: any = { kind = if k < 0.5 then a.kind else b.kind, flash = 0, mix = {} }
+	for _, f in { "strength", "rain", "snow", "cloud", "haze", "wind", "dust", "wet", "cover" } do
+		out[f] = a[f] + (b[f] - a[f]) * k
+	end
+	for _, from in { a.mix, b.mix } do
+		for name in from do
+			local x, y = a.mix[name] or 0, b.mix[name] or 0
+			out.mix[name] = x + (y - x) * k
+		end
+	end
+	return out
+end
+
+-- Coast to Coast's own weather (client/CoastSky), on this player's screen only while they race: it goes
+-- in front of the schedule itself, so the sky, the plants, the windows and the sounds all have it.
+TownWeather.race = nil :: any
+local schedule = weather.weatherNow
+weather.weatherNow = function(now: number?): any
+	return TownWeather.race or schedule(now)
 end
 
 -- The weather right now: the shared schedule, or the pinned kind.
@@ -966,7 +989,13 @@ function TownWeather.step(now: number, t: number)
 	lightning(k, w, t, fr)
 	light(w, night, fx)
 	DayNight.cover = w.cloud
-	precip(k, w, night, fr, if small(cam) then SIZES.small else SIZES.big)
+	local falling = w
+	if TownWeather.race then
+		-- (client/CoastFall draws a racer's rain and snow, close round the car.)
+		falling = table.clone(w)
+		falling.rain, falling.snow, falling.dust = 0, 0, 0
+	end
+	precip(k, falling, night, fr, if small(cam) then SIZES.small else SIZES.big)
 	rainbow(k, fx.rainbow, cam, townOrigin())
 	ground(w, t)
 	roadNow = WetLook.road(w)
