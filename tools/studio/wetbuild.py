@@ -46,8 +46,9 @@ swap("src/client/TownWeather.luau", line, line + """	local sky = workspace:GetAt
 		w.cloud = if sky == "dry" then 0 else 0.8
 	end
 """)
-# Nothing may open over the view: a fresh save gets the welcome gift, the tutorial, Daily Rewards, the spin.
-for name in ("FirstWelcome", "Welcome", "Tutorial", "LoginRewards", "DailySpin", "Tips", "Recap", "Story"):
+# Nothing may open over the view: a fresh save gets the welcome gift, the tutorial, Daily Rewards, the spin;
+# "Purchase successful!" (Bought) covered another check.
+for name in ("FirstWelcome", "Welcome", "Tutorial", "LoginRewards", "DailySpin", "Tips", "Recap", "Story", "Bought"):
     line = f"function {name}.start(ctx: any)\n"
     swap(f"src/client/Popups/{name}.luau", line, line + "\tdo return end\n")
 p = root / "default.project.json"
