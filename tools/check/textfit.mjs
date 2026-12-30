@@ -279,7 +279,7 @@ export function blank(nodes, name = '') {
 }
 
 // Pop-up cards checked with --menus, by their tools/emulate/<name>.luau preview scripts.
-export const POPUPS = ['portraits', 'bought', 'cataprize', 'levelup', 'recapcards', 'racecards', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'desertnuggets', 'snowglobes', 'desertquests', 'sandglass', 'pastcards', 'labcards', 'fathomcards', 'serpentcards', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'linezerocards', 'prisoncards', 'prisonstashes', 'ridephoto', 'workshophud', 'social', 'settings', 'huntcards', 'welcomeback', 'taxihud', 'chasehud', 'fishhud', 'valecards', 'stormhud', 'derbyhud']
+export const POPUPS = ['portraits', 'bought', 'cataprize', 'levelup', 'recapcards', 'racecards', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'breakawayhud', 'keys', 'barncards', 'islandrace', 'islandshells', 'desertnuggets', 'snowglobes', 'desertquests', 'sandglass', 'pastcards', 'labcards', 'fathomcards', 'serpentcards', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'linezerocards', 'prisoncards', 'prisonstashes', 'ridephoto', 'workshophud', 'social', 'settings', 'huntcards', 'welcomeback', 'taxihud', 'chasehud', 'fishhud', 'valecards', 'stormhud', 'derbyhud']
 
 // --menus: builds the pictures itself (three emulator runs side by side: a laptop at 1280x800, a
 // 1440x740 window (a Mac's) and a phone on its side at 844x390; needs build/place.rbxl from rojo and lune on PATH), then checks them.

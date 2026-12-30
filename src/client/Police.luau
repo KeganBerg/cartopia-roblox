@@ -972,6 +972,10 @@ local function crime(kind: string, p: Vector3, speed: number)
 	if bad <= 0 then
 		return
 	end
+	-- (After the Breakaway through Velora's traffic: the police leave that chase be, client/Breakaway.)
+	if game:GetService("Players").LocalPlayer:GetAttribute("WildChase") == true then
+		return
+	end
 	local root = where()
 	if not root or not allowed(root) or not district or onDuty() then
 		return

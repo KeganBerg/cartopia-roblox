@@ -1690,6 +1690,36 @@ Auras.LOOKS = {
 		trail = { width = 4.2, life = 1.5, colors = { "#ffe08a", "#ff5a14", "#3a0f0a" } },
 	},
 
+	-- The Breakaway (the car nobody can catch, shared/Breakaway): Flying Sparks. Its chain still drags
+	-- behind you: hot sparks spray off the ground, arc up and fall back, two smoking tyre tracks burn
+	-- in at your heels, and embers of it blow past. No rings: it's all going somewhere, fast.
+	flyingsparks = {
+		colors = { "#fff3c9", "#ffb020", "#e0301e" },
+		blurb = "Flying Sparks: a snapped chain drags behind you, spraying hot sparks and leaving smoking tyre tracks",
+		icon = SPARK,
+		emit = {
+			-- The spray: long hot sparks thrown up off the ground, falling back as they cool.
+			{ at = V(-0.9, FEET + 0.15, 1.1), tex = SPARK, rate = 26, life = { 0.35, 0.75 }, speed = { 9, 17 }, spread = 34, size = { 0.5, 0.08 }, accel = V(0, -30, 0), along = true, light = 1, colors = { "#ffffff", "#ffd873", "#ff6a1a" } },
+			{ at = V(0.9, FEET + 0.15, 1.1), tex = SPARK, rate = 26, life = { 0.35, 0.75 }, speed = { 9, 17 }, spread = 34, size = { 0.5, 0.08 }, accel = V(0, -30, 0), along = true, light = 1, colors = { "#ffffff", "#ffd873", "#ff6a1a" } },
+			-- The fine ones that hang and drift.
+			{ at = V(0, FEET + 0.6, 0.6), tex = EMBER, rate = 14, life = { 1, 1.8 }, speed = { 1.5, 4 }, spread = 60, size = { 0.26, 0.06 }, accel = V(0, 1.4, 0), drag = 1.2, light = 1, colors = { "#fff3c9", "#ffb020", "#e0301e" } },
+			-- Tyre smoke rolling off your heels.
+			{ at = V(-1.2, FEET + 0.35, 1.2), tex = SMOKE, rate = 5, life = { 0.9, 1.5 }, speed = { 0.8, 2 }, spread = 40, size = { 0.7, 2.3 }, accel = V(0, 1.2, 0), drag = 1, spin = 50, light = 0.1, colors = { "#d8d2d0", "#8d8686" } },
+			{ at = V(1.2, FEET + 0.35, 1.2), tex = SMOKE, rate = 5, life = { 0.9, 1.5 }, speed = { 0.8, 2 }, spread = 40, size = { 0.7, 2.3 }, accel = V(0, 1.2, 0), drag = 1, spin = -50, light = 0.1, colors = { "#d8d2d0", "#8d8686" } },
+			-- The ground lit by it, flickering hot.
+			disc({ "#ff8a1e", "#e0301e" }, 7, 0.5),
+			{ at = V(0, -0.4, 0), tex = GLOW, rate = 3, life = { 0.5, 0.8 }, speed = { 0, 0 }, size = { 4.2, 4.8 }, light = 0.45, colors = { "#ffb020" }, locked = true },
+		},
+		orbits = {
+			-- Bright ends of the chain whipping round low, throwing sparks as they go.
+			{ n = 2, r = 2.4, y = -2.1, speed = 1.1, tilt = 9, emit = {
+				{ at = V(0, 0, 0), tex = GLOW, rate = 24, life = { 0.12, 0.16 }, speed = { 0, 0 }, size = { 0.8, 0.5 }, light = 1, colors = { "#ffd873" } },
+				{ at = V(0, 0, 0), tex = SPARK, rate = 22, life = { 0.25, 0.5 }, speed = { 3, 8 }, spread = 70, size = { 0.34, 0.06 }, accel = V(0, -24, 0), along = true, light = 1, colors = { "#ffffff", "#ffb020", "#ff5a14" } },
+			} },
+		},
+		trail = { width = 4.2, life = 1.5, colors = { "#fff3c9", "#ffb020", "#8a1410" } },
+	},
+
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
 	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
 	-- tilted rings of current, a column of sea light.

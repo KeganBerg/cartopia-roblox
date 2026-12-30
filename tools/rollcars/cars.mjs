@@ -467,6 +467,12 @@ export const ROLL_CARS = [
     shape: { len: 1.44, wid: 0.84, track: 0.38, body: 0.24, lift: 0.07, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.16, drop: 0, nose: 0.03 },
     wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#1c1712', seat: '#7a1f3a' },
   },
+  {
+    id: 'breakaway', name: 'Breakaway', body: 'breakaway', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 158, grip: 138, weight: 12, skill: 'slipstream', likes: ['garage', 'diner', 'motel'], colors: ['#a3170e', '#14171c', '#c9ced6'],
+    shape: { len: 1.7, wid: 0.87, body: 0.288, lift: 0.06, cabinLen: 0.84, cabinH: 0.142, cabinZ: -0.33, taper: 0.4, fastback: 0.64, hood: 0, wheel: 0.146, drop: 0, nose: 0.02 },
+    wheels: { rim: 'five', rimColor: '#c8923f', caliper: '#14171c', seat: '#6b3a22' },
+  },
   // The Coast to Coast race's prize for a first Gold (Roblox only, shared/CoastRace; Kegan's approved
   // plan 2026-12-29, look shown to him before it goes in): a long grand tourer with a sun in its
   // mouth and another in its tail. PI 128. Never rolled, sold or in a crate; event: nothing sells it.

@@ -717,6 +717,12 @@ function Reflections.start()
 	RunService.Heartbeat:Connect(step)
 end
 
+-- The lit lamps near the camera, nearest first, none indoors, and how far into the night's lights it is
+-- (0..1): client/FogLight lays lit fog under them.
+function Reflections.lamps(): ({ BasePart }, number)
+	return lamps, fade
+end
+
 Reflections.isLamp = isLamp
 Reflections.add = add
 Reflections.step = step

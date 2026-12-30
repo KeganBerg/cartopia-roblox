@@ -121,6 +121,10 @@ return function(test)
 				assert(Quests.searchArea(q, 1, {}) == nil, `{q.id}: an everyday quest has a circle`)
 				continue
 			end
+			-- (The Breakaway roams: its circle's where it was last seen, shared/MapHints.wild.)
+			if q.roams then
+				continue
+			end
 			if not q.giver then
 				assert(Quests.searchArea(q, 0, {}) == nil or q.steps[1].needs, `{q.id}: a circle before it's found`)
 			else

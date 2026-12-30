@@ -166,6 +166,7 @@ RollOdds.AURA_NAMES = {
 	gemvein = "Gem Vein",
 	firefall = "Firefall",
 	nightparade = "Night Parade",
+	flyingsparks = "Flying Sparks",
 	undertow = "Undertow",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
@@ -378,6 +379,9 @@ RollOdds.SECRET_AURAS = {
 	{ id = "firefall", name = "Firefall", x = 0, color = "#ff6a14", luck = 1.9, secret = true, cars = { "firefall" } },
 	-- The Velora Motor Museum's after dark (shared/MotorNight): the Masquerade driven out into the sunrise.
 	{ id = "nightparade", name = "Night Parade", x = 0, color = "#c58bff", luck = 2, secret = true, cars = { "nightparade" } },
+	-- The Breakaway's (shared/Breakaway): the car nobody can catch, caught. (Kegan approved x2 with the
+	-- plan, 2026-12-29.)
+	{ id = "flyingsparks", name = "Flying Sparks", x = 0, color = "#ffb020", luck = 2, secret = true, cars = { "flyingsparks" } },
 	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan
 	-- approved x1.5 with the fishing plan, 2026-12-24).
 	{ id = "undertow", name = "Undertow", x = 0, color = "#1f8fd6", luck = 1.5, secret = true, cars = { "undertow" } },

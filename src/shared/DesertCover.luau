@@ -358,6 +358,20 @@ end
 -- Kept clear: where Sandglass City's gate comes up out of the dunes (shared/Sandglass GATE_UV).
 Cover.KEEP = { { u = -440, v = 12140, r = 70 } }
 
+-- And the Breakaway's way over open ground to the broken bridge and back (shared/Breakaway.badlands):
+-- nothing grows where it drives. (u0, v0, u1, v1, half as wide as it's kept clear)
+Cover.WAYS = { { 425, 11324, 378, 11338, 14 }, { 378, 11338, 370, 11220, 14 }, { 370, 11220, 370, 10760, 14 }, { 370, 10760, 352, 10570, 14 }, { 352, 10570, 330, 10395, 14 } }
+local function onWay(u: number, v: number, m: number): boolean
+	for _, w in Cover.WAYS do
+		local du, dv = w[3] - w[1], w[4] - w[2]
+		local t = math.clamp(((u - w[1]) * du + (v - w[2]) * dv) / (du * du + dv * dv), 0, 1)
+		if (w[1] + du * t - u) ^ 2 + (w[2] + dv * t - v) ^ 2 < (w[5] + m) ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+
 -- What the ground at (u, v) is, for something reaching m from its middle: "floor", "rim" (a mesa's,
 -- cliff's, canyon's or gorge's edge), "dune", "hoodoo" or "town" (round Cactus Junction), its height; nil where nothing may stand.
 function Cover.ground(u: number, v: number, m: number): (string?, number)
@@ -380,6 +394,9 @@ function Cover.ground(u: number, v: number, m: number): (string?, number)
 		if (u - q.u) ^ 2 + (v - q.v) ^ 2 < (q.r + m) ^ 2 then
 			return nil, 0
 		end
+	end
+	if onWay(u, v, m) then
+		return nil, 0
 	end
 	for _, pad in Desert.PADS do
 		local du, dv = u - pad.u, v - pad.v

@@ -127,6 +127,15 @@ do
 	player:SetAttribute("Book", Book.encode(pages))
 end
 if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
+if process.env.WILD then
+	-- (WILD=<place 1 to 5>: the Breakaway there, server/Breakaway's folder. PICK or CLUE=breakaway.)
+	local f = Instance.new("Folder")
+	f.Name = "Breakaway"
+	for k, v in { Place = tonumber(process.env.WILD), S = 3000, Mode = "roam" } do
+		f:SetAttribute(k, v)
+	end
+	f.Parent = game:GetService("ReplicatedStorage")
+end
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Cartopia"

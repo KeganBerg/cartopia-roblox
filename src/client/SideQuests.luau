@@ -684,6 +684,11 @@ function SideQuests.start()
 				end)
 				return
 			end
+			-- (The Breakaway's sightings and links have a banner and a card of their own: client/Breakaway.)
+			if q.roams then
+				refreshTracker()
+				return
+			end
 			-- (A quest with its own prize card shows its pay there: the sewer's Popups/SewerPrize.)
 			if player:GetAttribute("DepthsRun") ~= nil or (event == "finish" and (OWN_PRIZE[q.id] or (q.prize and q.prize.aura))) then
 				refreshTracker()
@@ -823,7 +828,7 @@ function SideQuests.start()
 				local c = clues[q.id]
 				local cx, cy, cz
 				-- (Not before a giver's started it; a hidden spot only right by it.)
-				if q.secret and step < Quests.DONE and not (q.giver and step == 0) then
+				if q.secret and not q.roams and step < Quests.DONE and not (q.giver and step == 0) then
 					local s = q.steps[math.max(1, step)]
 					local close = s ~= nil and far(s.x, s.z) < CLUE_NEAR
 					-- (Not on a spot you're standing on, like a Catacombs level's arrival: it only

@@ -262,5 +262,11 @@
     "perObject": 7.63,
     "materials": 18,
     "colours": 81
+  },
+  "breakaway": {
+    "bare": 0,
+    "perObject": 3.94,
+    "materials": 10,
+    "colours": 24
   }
 }

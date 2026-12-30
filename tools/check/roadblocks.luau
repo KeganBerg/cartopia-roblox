@@ -181,6 +181,38 @@ do
 		table.insert(pts, { p.x, p.y, p.z })
 	end
 	road("ember", 9, pts)
+	-- The Breakaway's ways where they leave the roads (shared/Breakaway): through the corn, over the ice
+	-- and round the Badlands. (Not what it leaps: the ditches and the gorge under the broken bridge.)
+	local Away = S("Breakaway")
+	local function wild(k, from, to)
+		local w, list = Away.way(k), {}
+		for s = from, to, 8 do
+			local over = false
+			for _, m in w.marks do
+				local d = math.abs((s - m.s + w.len / 2) % w.len - w.len / 2)
+				over = over or (m.what == "leap" and d < 32) or (m.what == "jump" and d < 66)
+			end
+			if over then
+				if #list > 1 then
+					road("breakaway", 6, list)
+				end
+				list = {}
+			else
+				local x, y, z = Away.at(w, s)
+				table.insert(list, { x, y, z })
+			end
+		end
+		if #list > 1 then
+			road("breakaway", 6, list)
+		end
+	end
+	for _, m in Away.way(2).marks do
+		if m.what == "corn" then
+			wild(2, m.s, m.s + m.len)
+		end
+	end
+	wild(4, 0, Away.way(4).len)
+	wild(5, 0, Away.way(5).len)
 	-- The Coast to Coast's pit stops: their concrete, and the ground a car turns in and out over.
 	local C = S("CoastRace")
 	for _, pit in C.PITS do

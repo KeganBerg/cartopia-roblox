@@ -20,6 +20,9 @@ import { ROLL_CARS } from './cars.mjs'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MARK = '// rollcars (Roblox only, tools/rollcars/apply.mjs)'
 
+// (One with no `geo` is drawn by the workshop instead: tools/workshop/everyday.mjs.)
+const DRAWN = ROLL_CARS.filter((c) => c.geo)
+
 export function apply(web) {
   const src = join(resolve(web), 'src')
   const read = (f) => readFileSync(join(src, f), 'utf8')
@@ -36,9 +39,9 @@ export function apply(web) {
     MARK,
     "import type { Kit } from '../CarModel'",
     "import type { ExoticFit, ExoticHelpers } from '../exoticCars'",
-    ...ROLL_CARS.map((c) => `import { ${c.geo} } from './${c.body}'`),
+    ...DRAWN.map((c) => `import { ${c.geo} } from './${c.body}'`),
     'export const ROLL_CARS: Record<string, (k: Kit, fit: ExoticFit, h: ExoticHelpers) => void> = {',
-    ...ROLL_CARS.map((c) => `  ${c.body}: ${c.geo},`),
+    ...DRAWN.map((c) => `  ${c.body}: ${c.geo},`),
     '}',
     '',
   ].join('\n'))

@@ -68,6 +68,7 @@ export type SideQuests = typeof(setmetatable(
 		-- The night it is now (shared/SideQuests nightId), stamped on the nightly quests' steps.
 		nightNow: number?,
 		loaded: { [number]: boolean },
+		woken: { [number]: boolean }, -- just marked: looked at once wherever they are
 		busy: { [number]: boolean },
 		-- A timed step's clock ({ [quest id] = { step, the time it runs out } }; not saved: a run
 		-- left part way starts again from where it starts, shared/SideQuests.restartAt).
@@ -79,7 +80,7 @@ export type SideQuests = typeof(setmetatable(
 ))
 
 function SideQuests.new(store: Store?, pay: Pay): SideQuests
-	return setmetatable({ store = store, pay = pay, progress = {}, bundles = {}, state = {}, loaded = {}, busy = {}, legs = {}, now = os.clock }, SideQuests)
+	return setmetatable({ store = store, pay = pay, progress = {}, bundles = {}, state = {}, loaded = {}, woken = {}, busy = {}, legs = {}, now = os.clock }, SideQuests)
 end
 
 local function keyOf(userId: number): string
@@ -367,6 +368,7 @@ function SideQuests.mark(self: SideQuests, userId: number, key: string, value: n
 		return false
 	end
 	st[key] = value
+	self.woken[userId] = true
 	self:write(userId)
 	return true
 end
@@ -436,6 +438,7 @@ function SideQuests.leave(self: SideQuests, userId: number)
 	self.state[userId] = nil
 	self.loaded[userId] = nil
 	self.busy[userId] = nil
+	self.woken[userId] = nil
 	self.legs[userId] = nil
 end
 
@@ -592,7 +595,9 @@ function SideQuests.start(pay: Pay)
 			local pos = root.Position
 			-- Only out past the mountains, where every quest is (and at the ice cave in the pass,
 			-- the Catacombs' shack in the south-east woods, the theme park and the Star Circle's crater).
-			if not SideQuests.watched(pos.X, pos.Z) and not SideQuests.awaitsAnywhere(self.progress[player.UserId]) then
+			-- (Or just after something marked their state: a secret begun by its flag alone, wherever they
+			-- are, the Breakaway seen on the Country Loop.)
+			if not SideQuests.watched(pos.X, pos.Z) and not SideQuests.awaitsAnywhere(self.progress[player.UserId]) and not self.woken[player.UserId] then
 				continue
 			end
 			-- (Nor down in the Endless Depths, far under the city: a giver overhead isn't near.)
@@ -603,6 +608,7 @@ function SideQuests.start(pay: Pay)
 			if self.busy[id] then
 				continue
 			end
+			self.woken[id] = nil
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
 				-- (A timed step's run, started again where it starts once its time's run out.)
