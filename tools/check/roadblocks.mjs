@@ -30,6 +30,7 @@ const MEANT = [
   [/^grid$/, /^world$/, /^RacewayGate\.Portal$/, "the Raceway's glowing gate: you drive through it"],
   [/^blackgull road$/, /^PrisonPlaces:drownedvan$/, /./, 'the drowned prison van, on one side of the tide road: there is room past it'],
   [/^track /, /^camppost /, /^PostSign$/, "a camp's name board, hung over its track"],
+  [/^breakaway$/, /^DesertSites:rail$/, /^Rail$/, "the old mine's rails, laid on the ground it crosses"],
   [/^spur$/, /^scatter WorldWilds$/, /./, "meadow meshes measured as whole boxes; the game clears them off the towns' roads (TownLink.clearWilds)"],
 ]
 
@@ -68,7 +69,8 @@ for (const hit of names.flatMap((n) => list(read(`${n}.json`)))) {
   seen.add(line)
 }
 const { stdout } = await lune(['tools/check/roadfloors.luau', `${OUT}/segs.json`, `${OUT}/ledges.json`, ...names.map((n) => `${OUT}/${n}.json.floors`)])
-for (const l of list(read('ledges.json'))) problems.push(`${l.road}: a ${l.kind} of ${l.by.toFixed(1)} studs ${at(l.x, l.z)}`)
+// (The Breakaway takes the canyon rally's own jumps: their far sides drop about a stud a step.)
+for (const l of list(read('ledges.json'))) if (l.road !== 'breakaway' || Math.abs(l.by) > 1.5) problems.push(`${l.road}: a ${l.kind} of ${l.by.toFixed(1)} studs ${at(l.x, l.z)}`)
 
 console.log(stdout.trim())
 if (problems.length) {

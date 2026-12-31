@@ -45,7 +45,7 @@ return function(test)
 				-- Prison's are client/Blackgull's and client/Prison*'s: tests/blackgull, tests/prison.
 				-- Canary Deep's are shared/Mine*'s: tests/mine. The Motor Museum's night is client/Motor*'s:
 				-- tests/motornight.)
-				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" or q.id == "past55" or q.id == "fathom" or q.id == "blackgull" or q.id == "canarydeep" or q.id == "nightmuseum" then
+				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or q.id == "stoneserpent" or q.id == "station13" or q.id == "clifflab" or q.id == "past55" or q.id == "fathom" or q.id == "blackgull" or q.id == "canarydeep" or q.id == "nightmuseum" or q.id == "breakaway" then
 					continue
 				end
 				-- (Plough the Pass's snowdrifts are client/SnowQuests': tests/snowquests.)
@@ -94,7 +94,8 @@ return function(test)
 			-- (Velora City's are on its streets: tests/cityquests.)
 			-- (The Sundown Badlands' are past the rim: tests/desertquests. So are Snowcrest Peaks': tests/snowquests.)
 			local quest = SideQuests.byId[g.quest]
-			if Metro.inside(g.x, g.z) or (quest and quest.giver and (quest.giver.desert or quest.giver.snow)) then
+			-- (The Breakaway's stand along its own way, over there too: tests/breakaway.)
+			if g.quest == "breakaway" or Metro.inside(g.x, g.z) or (quest and quest.giver and (quest.giver.desert or quest.giver.snow)) then
 				continue
 			end
 			assert(not Landscape.inRock(g.x, g.z, 4), `{g.id} is in the rock at {g.x}, {g.z}`)
@@ -111,8 +112,9 @@ return function(test)
 		end
 		-- (Only groups within PROP_DRAW of the camera are built; the Midnight Run's arches and board
 		-- along the Old Road took it past 2,500 in 2026-12; Mango Key's quests, 3,100;
-		-- the Sundown Badlands' three, 3,250; Snowcrest Peaks' three, 3,400.)
-		assert(total < 3500, `{total} pieces in all`)
+		-- the Sundown Badlands' three, 3,250; Snowcrest Peaks' three, 3,400; the Breakaway's ditches,
+		-- bridge and posters all round the map, 4,800.)
+		assert(total < 4900, `{total} pieces in all`)
 	end)
 
 	-- (A sign's words go on its Front face, w by h: on a board turned edge on they'd sit on a sliver,

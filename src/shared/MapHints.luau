@@ -266,6 +266,52 @@ function Hints.mystery(view: any, now: number): Hint?
 	return { id = "linezero", quest = "linezero", icon = "🔍", name = Zero.CLUES[k].name, text = Zero.hint(k, now), x = x, z = z, at = { x = at.x, z = at.z }, r = r, region = Regions.at(at.x, at.z).id }
 end
 
+-- The Breakaway (shared/Breakaway), for everyone: a circle where it was last seen, and where it's off to
+-- next. info reads the server's folder of attributes (server/Breakaway), get the player's own; now: the
+-- server's clock.
+Hints.SEEN_R = { main = 850, desert = 420, snow = 420 }
+local SEEN_STEP = 1500 -- studs of its way between one sighting and the next
+function Hints.wild(info: Get, get: Get, now: number, day: number): Hint?
+	local B = shared("Breakaway")
+	local k, s, mode = info("Place"), info("S"), info("Mode")
+	if type(k) ~= "number" or not B.PLACES[k] or type(s) ~= "number" then
+		return nil
+	end
+	local on = k % #B.PLACES + 1
+	local text
+	if mode == "travel" then
+		-- (On its way over: the hunt's where it's going.)
+		k, s = on, 0
+		on = k % #B.PLACES + 1
+		text = `Racing {(string.gsub(B.PLACES[k].at, "^%a+", "to"))} right now!`
+	elseif mode == "gone" or mode == "held" then
+		text = `Someone caught it {B.PLACES[k].at}! It'll break loose again in a minute.`
+	else
+		text = `Last seen {B.PLACES[k].at}. Follow its two black tyre marks and its sparks!`
+	end
+	local why = select(2, B.chaseFor(B.decode(get("Breakaway")), k, day))
+	if why == "today" then
+		text ..= " You've won today's link, so chase it again tomorrow."
+	elseif why == "again" then
+		text ..= " You've caught it today, so chase it again tomorrow."
+	else
+		if why == "have" then
+			text ..= " You have this link already."
+		end
+		local _, ends = B.due(now)
+		local left = math.max(1, math.ceil((ends - now) / 60))
+		if mode ~= "travel" then
+			text ..= ` Next stop: {(string.gsub(B.PLACES[on].at, "^%a+ ", ""))}, in {left} min.`
+		end
+	end
+	local step = math.floor(s / SEEN_STEP)
+	local x, _, z = B.at(B.way(k), step * SEEN_STEP)
+	local region = Regions.at(x, z).id
+	local r = Hints.SEEN_R[region] or Hints.SEEN_R.main
+	local cx, cz = Quests.around("breakaway", step % 1000, x, z, r)
+	return { id = "breakaway", quest = "breakaway", icon = "🔗", name = B.NAME, text = text, x = cx, z = cz, at = { x = x, z = z }, r = r, region = region }
+end
+
 -- ---- Where to warp to for one ------------------------------------------------------------------------
 
 export type Stop = { to: string, name: string, x: number, z: number }

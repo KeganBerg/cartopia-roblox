@@ -213,5 +213,10 @@
     "floating": 0,
     "zfight": 1,
     "hidden": 0
+  },
+  "breakaway": {
+    "floating": 8,
+    "zfight": 0,
+    "hidden": 0
   }
 }

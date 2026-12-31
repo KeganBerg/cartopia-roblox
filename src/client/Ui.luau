@@ -1175,9 +1175,11 @@ function Ui.toast(parent: Instance, text: string, order: number): Frame
 	-- (A little slack: drawn letters can run wider than the measure, and a word went missing off the
 	-- end of a hint on a phone.)
 	local w = math.min(math.ceil(fit.X * 1.05), Ui.TOAST_MAX) + 4
-	local h = math.max(44, math.ceil(fit.Y) * math.max(1, lines) + 20)
+	local h = math.max(44, math.ceil(math.ceil(fit.Y) * math.max(1, lines) * 1.18) + 16)
 	local shadow, face = Ui.shadowed({ Size = UDim2.fromOffset(w + 36 + extra, h), LayoutOrder = order, Parent = parent }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
-	Ui.text({ Text = text, TextSize = Ui.TOAST_TEXT, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -extra / 2, 0.5, 1), Size = UDim2.fromOffset(w, h - 8), Shadow = 2, Parent = face })
+	local words = Ui.text({ Text = text, TextSize = Ui.TOAST_TEXT, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -extra / 2, 0.5, 1), Size = UDim2.fromOffset(w, h - 8), Shadow = 2, Parent = face })
+	-- (Two lines with room between: at Roblox's own spacing one's outline ran into the next's.)
+	words.LineHeight = 1.18
 	if tick then
 		local Icons = require(script.Parent.Icons) :: any
 		Icons.draw("check", face, TICK, Color3.fromHex("#6ee06a"), nil, UDim2.new(0.5, w / 2 - extra / 2 + TICK_GAP, 0.5, 0), Vector2.new(0, 0.5))
