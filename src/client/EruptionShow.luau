@@ -127,7 +127,7 @@ function Show.lake(level: number, st: any): number
 	return y
 end
 
-type Crater = { lake: BasePart, crust: BasePart, heart: BasePart, glow: ParticleEmitter, plates: { BasePart }, light: PointLight, vent: BasePart, smoke: ParticleEmitter, jet: ParticleEmitter, sparks: ParticleEmitter, ash: ParticleEmitter, bombs: { BasePart }, tails: { ParticleEmitter }, spill: { { hot: BasePart, skins: { BasePart }, lumps: { BasePart } } } }
+type Crater = { lake: BasePart, crust: BasePart, heart: BasePart, glow: ParticleEmitter, plates: { BasePart }, light: PointLight, vent: BasePart, smoke: ParticleEmitter, jet: ParticleEmitter, sparks: ParticleEmitter, ash: ParticleEmitter, bombs: { BasePart }, knobs: { { { part: BasePart, at: CFrame } } }, tails: { ParticleEmitter }, spill: { { hot: BasePart, skins: { BasePart }, lumps: { BasePart } } } }
 local crater: Crater? = nil
 local PLATES, BOMBS = 16, 9
 local SPILL = 9 -- slabs the lava comes over the rim in
@@ -155,11 +155,19 @@ local function buildCrater(): Crater
 	local ash = emitter(mouth, "Ash", { texture = "smoke", from = "#6a4a3e", to = "#3b3434", light = 0, size = { 34, 190 }, clear = { 0.18, 0.4 }, life = { 13, 18 }, rate = 9, speed = { 34, 52 }, spread = 10, pull = Vector3.new(2.6, 0.6, 1.4), drag = 0.12, turn = 9 })
 	at[mouth] = nil :: any
 	move(mouth, CFrame.new(V.x, Show.FULL, V.z))
-	local bombs, tails = {}, {}
+	local bombs, tails, knobs = {}, {}, {}
 	for i = 1, if low then 4 else BOMBS do
 		local s = 3 + 3 * hash(i, 41)
-		-- (A torn lump of rock with the fire in its cracks, tumbling inside its own flames.)
-		local b = part("LavaBomb", "Block", Vector3.new(s, s * 0.75, s * 1.15), HOT, Enum.Material.CrackedLava)
+		-- (A torn lump, three knobs of it, with the fire in its cracks, tumbling inside its own flames.)
+		local b = part("LavaBomb", "Egg", Vector3.new(s, s * 0.75, s * 1.25), HOT, Enum.Material.CrackedLava)
+		knobs[i] = {}
+		for k = 1, if low then 1 else 2 do
+			local z = s * (0.55 + 0.2 * hash(i, k + 44))
+			knobs[i][k] = {
+				part = part("LavaBomb", "Egg", Vector3.new(z, z * 0.8, z * 1.1), if k == 1 then CRUST else STONE[i % 3 + 1], if k == 1 then Enum.Material.CrackedLava else Enum.Material.Basalt),
+				at = CFrame.new((if k == 1 then 0.36 else -0.3) * s, (hash(i, k + 46) - 0.4) * 0.4 * s, (if k == 1 then 0.32 else -0.42) * s) * CFrame.Angles(i, k, 0),
+			}
+		end
 		bombs[i] = b
 		emitter(b, "Fire", { texture = "fire", from = "#ffd070", to = "#ff4a10", light = 1, size = { 6, 1.5 }, clear = { 0.15, 0.4 }, life = { 0.3, 0.6 }, rate = 30, speed = { 0, 3 }, spread = 180, turn = 90 })
 		tails[i] = emitter(b, "Tail", { texture = "smoke", from = "#ff8a35", to = "#4a3b38", light = 0.4, size = { 4, 11 }, clear = { 0.25, 0.6 }, life = { 0.9, 1.5 }, rate = 26, speed = { 0, 2 }, spread = 180, turn = 40 })
@@ -179,7 +187,7 @@ local function buildCrater(): Crater
 		end
 		spill[i] = { hot = part("LavaSpill", "Block", Vector3.new(26, 3, 9), HOT, Enum.Material.Neon), skins = skins, lumps = lumps }
 	end
-	return { lake = lake, crust = crust, heart = heart, glow = glow, plates = plates, light = light, vent = vent, smoke = smoke, jet = jet, sparks = sparks, ash = ash, bombs = bombs, tails = tails, spill = spill }
+	return { lake = lake, crust = crust, heart = heart, glow = glow, plates = plates, light = light, vent = vent, smoke = smoke, jet = jet, sparks = sparks, ash = ash, bombs = bombs, knobs = knobs, tails = tails, spill = spill }
 end
 
 local UP = CFrame.Angles(0, 0, math.pi / 2)
@@ -273,9 +281,16 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 		local bx, bz = V.x + math.cos(a) * out * t, V.z + math.sin(a) * out * t
 		local flying = force > 0.3 and t > 0.05 and by > 214 - math.max(0, out * t - 90) * 0.8
 		if flying then
-			move(b, CFrame.new(bx, by, bz) * CFrame.Angles(t * 3 + i, t * 2, 0))
+			local cf = CFrame.new(bx, by, bz) * CFrame.Angles(t * 3 + i, t * 2, 0)
+			move(b, cf)
+			for _, k in c.knobs[i] do
+				move(k.part, cf * k.at)
+			end
 		else
 			move(b, HIDDEN)
+			for _, k in c.knobs[i] do
+				move(k.part, HIDDEN)
+			end
 		end
 		on(c.tails[i], flying)
 		on(b:FindFirstChild("Fire") :: ParticleEmitter, flying)
@@ -360,7 +375,8 @@ local function buildLava()
 		local cf = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x + dx, y + (yb - ya) / LONG, z + dz)) * CFrame.new(0, (i % 2) * 0.05, 0)
 		local h1, h2 = hash(i, 11), hash(i, 12)
 		local hot = part("LavaRoad", "Block", Vector3.new(WIDE + h1, 1.5, long), ORANGE, Enum.Material.Neon)
-		local skin = if low then nil else part("LavaSkin", "Block", Vector3.new(WIDE + h1 + 0.4, 1.5, long), CRUST, Enum.Material.CrackedLava, 0.3)
+		-- (Solid: a see-through one lies double where two stretches lap, a dark stripe across the road.)
+		local skin = if low then nil else part("LavaSkin", "Block", Vector3.new(WIDE + h1 + 0.4, 1.5, long), if i % 3 == 0 then HOT else CRUST, Enum.Material.CrackedLava)
 		local lumps, rests = {}, {}
 		if not low then
 			for _, side in { -1, 1 } do

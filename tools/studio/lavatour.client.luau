@@ -208,6 +208,7 @@ for _, o in gui:GetDescendants() do
 		o:Destroy()
 	end
 end
+_G.KitSkip()
 
 -- And stood still.
 events, still = {}, true

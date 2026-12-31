@@ -25,6 +25,7 @@ local Motion = require(script.Parent.Motion) :: any
 local Notices = require(script.Parent.Notices) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local RaceLock = require(script.Parent.RaceLock) :: any
+local RacewayHud = require(script.Parent.RacewayHud) :: any
 local SandKit = require(script.Parent.SandKit) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Show = require(script.Parent.EruptionShow) :: any
@@ -71,6 +72,7 @@ function Client.pill(o: Pill?)
 		if pill then
 			pill.f:Destroy()
 			pill = nil
+			RacewayHud.layout()
 		end
 		return
 	end
@@ -98,6 +100,8 @@ function Client.pill(o: Pill?)
 			made.bar = Ui.new("Frame", { Name = "Done", Size = UDim2.fromScale(0, 1), BackgroundColor3 = HOT, ZIndex = 22, Parent = track }, { Ui.corner(5) })
 		end
 		pill, p = made, made
+		-- (In the stack at the top, under whatever quest card is up: it covered "The Ember Forge" there.)
+		RacewayHud.layout()
 	end
 	local q = p :: any
 	if q.right and o.right and q.right.Text ~= o.right then

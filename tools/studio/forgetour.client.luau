@@ -18,6 +18,7 @@ local Rooms = require(Shared:WaitForChild("ForgeRooms"))
 local Places = require(Shared:WaitForChild("ForgePlaces"))
 local Eruption = require(Shared:WaitForChild("Eruption"))
 local ask = RS:WaitForChild("ForgeTourAsk")
+local NOON = 1798304400 -- (a Saturday, as lavatour has it)
 local UID = player.UserId
 local function till(secs, f)
 	local t0 = os.clock()
@@ -142,6 +143,7 @@ local function closeCards()
 			o:Destroy()
 		end
 	end
+	_G.KitSkip()
 end
 local function state()
 	return Rules.decode(player:GetAttribute("Forge"))
@@ -365,8 +367,29 @@ local function tour()
 		end) ~= nil, "ashore on foot")
 		task.wait(4)
 		print("FORGE view prize card")
-		task.wait(12)
+		say(till(20, function()
+			for _, o in gui:GetDescendants() do
+				if o.Name == "Popup" and o:IsA("GuiObject") then
+					return true
+				end
+			end
+			return nil
+		end) ~= nil, "the prize card's up")
+		task.wait(9)
 		say(state().out, "the way out's saved")
+		-- The eruption's cost, by now that Studio's settled: the same view asleep, then blowing.
+		closeCards()
+		local lava = RS:WaitForChild("LavaTourAsk")
+		lava:InvokeServer("line")
+		for _, q in { { "asleep", NOON - 5 * 86400 }, { "erupting", NOON + 20 } } do
+			lava:InvokeServer("clock", q[2])
+			task.wait(9)
+			count()
+			task.wait(8)
+			measure("the top, " .. q[1])
+			print("FORGE view top", q[1])
+			task.wait(3)
+		end
 	end
 end
 local ok, err = pcall(tour)

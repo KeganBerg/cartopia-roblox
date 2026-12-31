@@ -81,8 +81,8 @@ local function pour(a: Api)
 		local p = part("FloodFront", true, if k % 5 == 2 then "#2f2320" elseif k % 2 == 0 then "#ff8a2c" else "#ff6a1c", if k % 5 == 2 then Enum.Material.Basalt else Enum.Material.CrackedLava, 0, k)
 		local z = k * 0.618 % 1
 		p.Size = Vector3.new(5 + 3 * z, 3.6 + 2.2 * (k * 0.37 % 1), 4 + 2 * (k * 0.81 % 1))
-		if k % 6 == 3 then
-			SandKit.glow(p, "#ff7a2a", 44, 3)
+		if k % 12 == 5 then
+			SandKit.glow(p, "#ff7a2a", 38, 2)
 		end
 		if k % 3 == 0 then
 			local e = Instance.new("ParticleEmitter")

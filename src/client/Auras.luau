@@ -2464,6 +2464,16 @@ function Auras.build(id: string, root: BasePart, head: BasePart?, thin: number, 
 			-- (About 14 studs a second, its picture repeating every 7.)
 			local worn = dress(b, "lavafall", 2, math.max(1, math.round(pl.height / 7)))
 			b.Width0, b.Width1 = if worn then pl.width else pl.width * 0.3, if worn then pl.width * 0.7 else pl.width * 0.2
+			if worn then
+				-- (Not before its picture's in: a beam with none yet is a plain white bar.)
+				b.Enabled = false
+				task.spawn(function()
+					pcall(function()
+						game:GetService("ContentProvider"):PreloadAsync({ b })
+					end)
+					b.Enabled = true
+				end)
+			end
 		end
 		if pl.lean then
 			table.insert(anim.lamps, { pillar = pl, a = a1 })

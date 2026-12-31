@@ -37,6 +37,12 @@ if "Forge.OPEN = true" in (root / "src/shared/Forge.luau").read_text(encoding="u
     swap("src/client/ForgeWorks.luau", old, "\t;(_G :: any).FgPress = press\n" + old)
     old = "\t\tif okE and forge then\n"
     swap("src/server/init.server.luau", old, old + "\t\t\tlocal kit = _G :: any\n\t\t\tkit.FgServer = forge\n\t\t\tkit.FgWalk = function(player: Player)\n\t\t\t\tDrive.set(player, false)\n\t\t\tend\n")
+# (The checks take a card down by hand: the queue's told, or none comes after it.)
+f = root / "src/client/Popups/Kit.luau"
+k = f.read_text(encoding="utf-8").rstrip()
+if not k.endswith("return Kit"):
+    sys.exit("lavabuild: Kit.luau has changed")
+f.write_text(k[: -len("return Kit")] + ";(_G :: any).KitSkip = function()\n\tshowing = nil\n\ttask.defer(pump)\nend\n\nreturn Kit\n", encoding="utf-8", newline="\n")
 # (Daily Rewards, the Daily Spin, the flashing lights notice and the bought card would come up over it all.)
 for name, old in {
     "LoginRewards": "local function tryNow(ctx: any)\n",

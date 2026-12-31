@@ -95,6 +95,12 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 			local a = k / 12 * math.pi * 2
 			box(out, "CradleBolt", "Ball", C.u + math.sin(a) * 13.8, 0.2, C.v + math.cos(a) * 13.8, 0.9, 0.5, 0.9, BRASS, "Metal", { lod = "near" })
 		end
+		-- A work lamp on a chain either side of the car, so it's seen in all its black glass.
+		for _, e in { -1, 1 } do
+			rod(out, "WorkChain", { C.u + e * 13, 34, C.v - 4 }, { C.u + e * 13, 18, C.v - 4 }, 0.3, IRON_L, "Metal", { lod = "near" })
+			box(out, "WorkHood", "Cylinder", C.u + e * 13, 17.8, C.v - 4, 0.8, 4.4, 4.4, IRON_D, "Metal", { lod = "near", rz = math.pi / 2 })
+			box(out, "WorkLamp", "Egg", C.u + e * 13, 16.9, C.v - 4, 1.8, 1.6, 1.8, "#ffc987", "Neon", { lod = "near", light = { range = 42, brightness = 1.7, colour = "#ffe2bd" } })
+		end
 		for _, e in { -1, 1 } do
 			for _, q in { -1, 1 } do
 				local u, v = C.u + e * 17, C.v + q * 12
@@ -130,7 +136,7 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 					b.rz, b.rx = e * (0.1 + q * 0.18), b.rx + (r - 0.5) * 0.5
 				end
 				-- A gutter of lava either side of the road, crusted over in places.
-				lay(out, "TubeLava", "Block", v, e * 12.1, -0.16, 2.6, 0.5, d + 1.4, Rooms.LAVA, "CrackedLava", { light = if (k + e) % 4 == 0 then { range = 22, brightness = 1.6, colour = "#ff7a2a" } else nil })
+				lay(out, "TubeLava", "Block", v, e * 12.1, -0.16, 2.6, 0.5, d + 1.4, Rooms.LAVA, "CrackedLava", { light = if (k + e) % 4 == 0 then { range = 20, brightness = 1, colour = "#ff7a2a" } else nil })
 				if z > 0.45 then
 					lay(out, "TubeCrust", "Egg", v + z * 5 - 3, e * 12.1, 0.1, 2.4, 0.5, 2.6 + z * 2, ROCK[3], "Basalt", { lod = "fine" })
 				end
@@ -176,8 +182,11 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 					lay(out, "RibFoot", "Block", v, e * (T.HALF - 0.5), 0.7, 2.6, 1.6, 2.6, IRON_D, "Metal", {})
 				end
 				lay(out, "RibTop", "Block", v, 0, T.HIGH - 4, 15, 1.4, 1.5, IRON, "Metal", {})
-				lay(out, "TubeLampHood", "Cylinder", v, 0, T.HIGH - 5.2, 0.6, 3.4, 3.4, IRON_D, "Metal", { rz = math.pi / 2 })
-				lay(out, "TubeLamp", "Egg", v, 0, T.HIGH - 6.2, 1.8, 2, 1.8, "#ffd08a", "Neon", { light = { range = 44, brightness = 1.4, colour = "#ffb870" } })
+				-- (Off the rib's shoulder, one side then the other: over the road they passed right by the camera.)
+				local side = if k % 2 == 0 then 1 else -1
+				lay(out, "TubeLampArm", "Block", v, side * 9.6, 17.6, 0.4, 3, 0.4, IRON_D, "Metal", {})
+				lay(out, "TubeLampHood", "Cylinder", v, side * 9.6, 16, 0.6, 2.8, 2.8, IRON_D, "Metal", { rz = math.pi / 2 })
+				lay(out, "TubeLamp", "Egg", v, side * 9.6, 15.2, 1.3, 1.5, 1.3, "#ffb85e", "Neon", { light = { range = 44, brightness = 1.2, colour = "#ffc890" } })
 			end
 		end
 		for i, q in T.BLOCKS do
@@ -206,7 +215,7 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 				for w = 0, 9 do
 					local z, r = hash(i, w), hash(i, w + 50)
 					local in_ = w < 5
-					lay(out, "CoalLump", "Block", v + (w % 5 - 2) * 1.5 + r, e * (if in_ then 9.8 + z else 12.6 + z * 1.4), if in_ then 3.4 + z * 0.6 else 0.6, 1.5 + z, 1.4 + r * 0.6, 1.7, "#1d1b1c", "Slate", { ry = z * 3, rz = r })
+					lay(out, "CoalLump", "Egg", v + (w % 5 - 2) * 1.5 + r, e * (if in_ then 9.8 + z else 12.6 + z * 1.4), if in_ then 3.4 + z * 0.6 else 0.6, 1.5 + z, 1.4 + r * 0.6, 1.7, if w % 4 == 1 then Rooms.LAVA else "#35302f", if w % 4 == 1 then "CrackedLava" else "Slate", { ry = z * 3, rz = r })
 				end
 			else
 				for w = 0, 8 do
@@ -220,10 +229,22 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 		-- The end: thin rock with daylight in its cracks.
 		local eu, ey = Rooms.tube(T.LONG)
 		box(out, "TubeEnd", "Block", eu, ey + 10, T.LONG + 2, 56, 34, 4, ROCK[2], "Basalt", { lod = "near", solid = true })
-		for k = 0, 8 do
-			local z = hash(k, 420)
-			box(out, "Daylight", "Block", eu + (k - 4) * 3.2 + z, ey + 5 + z * 13, T.LONG - 0.1, 0.5 + z * 0.4, 7 + z * 8, 0.3, "#dff4ff", "Neon", { lod = "near", rz = (z - 0.5) * 1.5, light = if k == 4 then { range = 60, brightness = 2.4, colour = "#dff4ff" } else nil })
+		-- (One crooked split from the floor to the roof, widest in its middle, thinner ones forking off it:
+		-- flat on the rock, each piece starting where the last one ended.)
+		local function crack(x: number, y: number, way: number, n: number, wide: number, key: number, forks: boolean)
+			for w = 0, n - 1 do
+				local bent = way + (hash(key + w, 421) - 0.5) * 1.5
+				local long = 1.7 + 1.7 * hash(key + w, 422)
+				local nx, ny = x + math.cos(bent) * long, y + math.sin(bent) * long
+				local thick = if forks then wide * (0.35 + 0.65 * math.sin((w + 0.5) / n * math.pi)) else wide * (1 - w / n * 0.7)
+				box(out, "Daylight", "Block", (x + nx) / 2, (y + ny) / 2, T.LONG - 0.02 - (if forks then 0.03 else 0) - w % 2 * 0.01, long + thick * 0.5, thick, 0.1, "#d5ecf7", "Neon", { lod = "near", rz = bent, light = if forks and w == n // 2 then { range = 46, brightness = 1.6, colour = "#dff4ff" } else nil })
+				x, y = nx, ny
+				if forks and w < n - 1 and w > 0 then
+					crack(x, y, way + (if w % 2 == 0 then 1 else -1) * (0.8 + 0.5 * hash(key + w, 423)), 2 + w % 2, 0.3, key + 20 + w * 7, false)
+				end
+			end
 		end
+		crack(eu - 4, ey + 1, 1.15, 8, 1.1, 430, true)
 		return out
 	end
 	return { splash = splash }
