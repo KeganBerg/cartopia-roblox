@@ -1676,8 +1676,12 @@ function Hud.start()
 	local RACE_HIDE: { [string]: boolean } = {
 		Pills = true, HubEventPill = true, GoalTracker = true, CityMinimap = true,
 	}
+	-- (Coast to Coast has its own whole race screen on a laptop too, client/CoastHud: the same rule there.)
+	local function bareRace(): boolean
+		return root:GetAttribute("BareRace") == true and deskDrive()
+	end
 	local function phoneRace(): boolean
-		return phoneDrive() and RaceLock.active()
+		return (phoneDrive() or bareRace()) and RaceLock.active()
 	end
 	-- Exploring a secret place (the Catacombs, the sewer, the ice cave: their clients set the
 	-- player's Exploring<Place> attribute while you're inside): the town's own buttons, its name and
@@ -1788,7 +1792,7 @@ function Hud.start()
 		end)
 		local at, size = sheetBox()
 		local key = if at and size then `{math.round(at.X)},{math.round(at.Y)},{math.round(size.X)},{math.round(size.Y)}` else ""
-		local drive = phoneDrive()
+		local drive = phoneDrive() or bareRace()
 		if drive then
 			key ..= if phoneRace() then "|race" else "|drive"
 		end

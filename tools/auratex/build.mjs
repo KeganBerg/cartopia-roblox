@@ -568,6 +568,42 @@ const stormRain = () => {
   })
 }
 
+// Coast to Coast's weather (client/CoastFall), many to a picture so a few hundred particles make a
+// downpour: rain as thin streaks bright at the foot, snow as soft flakes, and one drop's splash.
+const spots = (seed) => { let v = seed; const r = () => (v = (v * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 9; i++) r(); return r }
+const svg512 = (body, defs = '') => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><defs>${defs}</defs>${body}</svg>`)).png({ compressionLevel: 9 }).toBuffer()
+// (Thinning out towards every side, so no picture's square ever shows in the crowd.)
+const loose = (r) => { const a = r() * Math.PI * 2, d = 225 * r() ** 0.8; return [256 + Math.cos(a) * d, 256 + Math.sin(a) * d] }
+const coastRain = () => {
+  const r = spots(4021), at = []
+  let body = ''
+  while (at.length < 15) {
+    const [x, mid] = loose(r), long = 90 + 120 * r(), wide = 3.2 + 3.2 * r(), y = Math.min(Math.max(mid - long / 2, 6), 500 - long)
+    if (!at.every((a) => Math.abs(a - x) > 9)) continue
+    at.push(x)
+    body += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${(x + wide / 2).toFixed(1)} ${(y + long * 0.94).toFixed(1)}Q${x.toFixed(1)} ${(y + long * 1.02).toFixed(1)} ${(x - wide / 2).toFixed(1)} ${(y + long * 0.94).toFixed(1)}Z" fill="url(#s)" opacity="${(0.6 + 0.4 * r()).toFixed(2)}"/>`
+  }
+  return svg512(body, '<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff"/></linearGradient>')
+}
+const coastSnow = () => {
+  const r = spots(977), at = []
+  while (at.length < 17) {
+    const [x, y] = loose(r), size = 4.5 + 8 * r() ** 2
+    if (at.every(([a, b, c]) => Math.hypot(a - x, b - y) > c + size + 22)) at.push([x, y, size])
+  }
+  return svg512(at.map(([x, y, size]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(size * 1.25).toFixed(1)}" fill="url(#f)"/>`).join(''), '<radialGradient id="f"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".92"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>')
+}
+// A low soft burst of spray with a few drops thrown off it, its foot on the picture's foot.
+const coastSplash = () => {
+  const r = spots(61)
+  let body = '<ellipse cx="256" cy="452" rx="150" ry="30" fill="#fff" opacity=".5" filter="url(#b)"/><path d="M130 452Q170 380 176 300Q214 372 236 392Q250 320 262 236Q282 330 294 388Q326 360 346 292Q348 380 384 452Z" fill="#fff" opacity=".55" filter="url(#b)"/>'
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 8 - 0.5) * 2, far = 190 + 150 * r()
+    body += `<ellipse cx="${(256 + Math.sin(a) * far).toFixed(1)}" cy="${(456 - Math.cos(a) * far).toFixed(1)}" rx="${(8 + 6 * r()).toFixed(1)}" ry="${(12 + 8 * r()).toFixed(1)}" fill="#fff" opacity=".9"/>`
+  }
+  return svg512(body, '<filter id="b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>')
+}
+
 // The glow round a stroke of lightning: bright down the middle, all along it.
 const stormGlow = () => downBeam(128, (x, y) => [1, 1, 1, Math.min(1, gauss(y, 0.12) + 0.45 * gauss(y, 0.42)) * (1 - smooth(0.8, 1, Math.abs(y)))])
 
@@ -652,6 +688,24 @@ const hazeAir = () => {
     const s = smooth(0.3, 0.66, strand(wx * 9 + 20, y * 1.3 + 20 + wx * 0.6, 2)) * (0.7 + 0.3 * strand(x * 3 + 5, y * 3 + 5, 2))
     const d = Math.hypot(x * 1.15, y)
     return [1, 1, 1, (0.14 + 0.86 * s) * (1 - smooth(0.2, 0.94, d))]
+  })
+}
+
+// Ground fog (client/GroundFog, client/FogLight): four billows on one sheet, each its own shape. Torn
+// wisps and gaps with real light and dark in them, so banks of it read as fog and not as a film.
+const fogBank = () => {
+  const cells = [0, 1, 2, 3].map((k) => ({ warp: fbmOf(noise2(2100 + k * 40)), body: fbmOf(noise2(2110 + k * 40)), wisp: fbmOf(noise2(2120 + k * 40)) }))
+  return dithered(1024, (X, Y) => {
+    const cx = X < 0 ? 0 : 1, cy = Y < 0 ? 0 : 1, { warp, body, wisp } = cells[cy * 2 + cx]
+    const x = X * 2 + 1 - 2 * cx, y = Y * 2 + 1 - 2 * cy, d = Math.hypot(x, y)
+    const wx = x + 0.7 * (warp(x * 1.6 + 9, y * 1.6 + 4, 4) - 0.5), wy = y + 0.7 * (warp(x * 1.6 + 40, y * 1.6 + 21, 4) - 0.5)
+    const b = body(wx * 1.7 + 20, wy * 1.9 + 13, 5), w = wisp(wx * 3.6 + 7, wy * 4.2 + 30, 5)
+    const dens = smooth(0.3, 0.72, 0.62 * b + 0.38 * w + 0.34 * (1 - Math.hypot(wx, wy) * 1.25))
+    const a = dens * (1 - smooth(0.35, 0.95, d + 0.35 * (b - 0.5)))
+    // (Lit from above: its upper side paler, its hollows darker.)
+    const up = body(wx * 1.7 + 20, (wy - 0.16) * 1.9 + 13, 5)
+    const g = 0.8 + 1.1 * (b - up) + 0.16 * (w - 0.5) - 0.06 * y
+    return [g, g, g, a * (1 - smooth(0.82, 0.97, Math.max(Math.abs(x), Math.abs(y))))]
   })
 }
 
@@ -771,12 +825,16 @@ const TEXTURES = [
   { key: 'tyretrack', make: tyreTrack },
   { key: 'hazeroad', make: hazeRoad },
   { key: 'hazeair', make: hazeAir },
+  { key: 'fogbank', make: fogBank },
   { key: 'backfire', make: backfire },
   { key: 'backflare', make: backflare },
   { key: 'stormfunnel', make: stormFunnel },
   { key: 'stormswirl', make: stormSwirl },
   { key: 'stormcloud', make: stormCloud },
   { key: 'stormrain', make: stormRain },
+  { key: 'coastrain', make: coastRain },
+  { key: 'coastsnow', make: coastSnow },
+  { key: 'coastsplash', make: coastSplash },
   { key: 'stormbank', make: stormBank },
   { key: 'stormglow', make: stormGlow },
   { key: 'stormpuff', make: stormPuff },

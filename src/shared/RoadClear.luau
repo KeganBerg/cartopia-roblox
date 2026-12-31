@@ -105,11 +105,39 @@ function RoadClear.nearPlot(x: number, z: number): boolean
 	return math.max(math.abs(gx), math.abs(gz)) <= RoadClear.RINGS
 end
 
+-- Whether (x, z) is within `margin` of one of the Coast to Coast race's pit stops (shared/CoastRace.PITS):
+-- its concrete, the aprons round it and its canopy's reach.
+local pits: { { number } }? = nil
+function RoadClear.onPit(x: number, z: number, margin: number?): boolean
+	local list = pits
+	if not list then
+		local C = shared("CoastRace")
+		local made: { { number } } = {}
+		for _, p in C.PITS do
+			local px, _, pz, dx, dz = C.at(p.s, p.side)
+			table.insert(made, { px, pz, dx, dz })
+		end
+		pits, list = made, made
+	end
+	local m = margin or 0
+	for _, p in list :: { { number } } do
+		local ex, ez = x - p[1], z - p[2]
+		if math.abs(ex) < 80 + m and math.abs(ez) < 80 + m then
+			local along, across = ex * p[3] + ez * p[4], ez * p[3] - ex * p[4]
+			if math.abs(along) < 54 + m and math.abs(across) < 20 + m then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Whether something reaching `margin` studs round (x, z) would touch a road, lane, car park or
 -- path anywhere in the shared world.
 function RoadClear.blocked(x: number, z: number, margin: number?): boolean
 	local m = margin or 0
 	return RoadClear.onGrid(x, z, m)
+		or RoadClear.onPit(x, z, m)
 		or RoadClear.onCountry(x, z, m)
 		or (RoadClear.nearPlot(x, z) and (TownLink.covers(x, z, m) or TownSquare.covers(x, z, m)))
 		or StuntPark.inside(x, z, m)

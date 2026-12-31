@@ -352,7 +352,7 @@ function RacewayHud.layout()
 		stackBottom = math.max(stackBottom, bottomOf(g) + below)
 		return bottomOf(g) + below + EDGE
 	end
-	for _, name in { "TrialTimer", "TrialWait", "LabTimer", "LabSignal", "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "CaseCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "SandTimer", "BoneFinder", "PloughCard", "ShellPill", "StashPill", "MinePill", "NuggetPill", "GlobePill", "PostcardPill", "SandPill", "SpeedCard", "FathomAir", "FathomGear", "MotorBook", "MotorWord", "GuidePill" } do
+	for _, name in { "BreakawayBar", "BreakawayWord", "BreakawayLink", "TrialTimer", "TrialWait", "LabTimer", "LabSignal", "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "CaseCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "SandTimer", "BoneFinder", "PloughCard", "ShellPill", "StashPill", "MinePill", "NuggetPill", "GlobePill", "PostcardPill", "SandPill", "SpeedCard", "FathomAir", "FathomGear", "MotorBook", "MotorWord", "GuidePill" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
 			local beside = if name == "NuggetPill" then "BoneFinder" elseif name == "GlobePill" then "PloughCard" else nil
@@ -370,7 +370,7 @@ function RacewayHud.layout()
 		end
 	end
 	-- The lap card, and a racing licence test's card (client/LicenceRun) under it.
-	for _, name in { "RacewayLap", "LicenceTest", "LapRaceCard", "TrackTestCard" } do
+	for _, name in { "RacewayLap", "LicenceTest", "CoastTop", "LapRaceCard", "TrackTestCard" } do
 		local lap = r:FindFirstChild(name) :: GuiObject?
 		-- (Off while a race's podium is on screen, client/Podium: the car rolling on over the line
 		-- started a free lap, and its clock covered the stage: 2026-12-26.)

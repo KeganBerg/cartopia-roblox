@@ -20,7 +20,8 @@ for _, q in Q.LIST do
 end
 for _, g in QP.build() do
   local q = Q.byId[g.quest]
-  if not (q and q.giver and q.giver.city) then continue end
+  -- (And the Breakaway's posters: one's on Velora's pavement.)
+  if not ((q and q.giver and q.giver.city) or string.sub(g.id, 1, 11) == "breakPoster") then continue end
   local c, s = math.cos(g.yaw), math.sin(g.yaw)
   for _, p in g.pieces do
     if p.s == "Model" or (p.t or 0) >= 0.98 then continue end

@@ -97,6 +97,9 @@ jobs:
       - name: Daily Spin camera and timing
         run: lune run tools/emulate/spincamera.luau build/place.rbxl
 
+      - name: Coast to Coast's rain and snow never come through the lens
+        run: lune run tools/emulate/coastfall.luau build/place.rbxl
+
       # Leaves and dust behind a fast car: only at speed, never in the wet, a tunnel or with Reduce motion.
       - name: What a fast car stirs up
         run: lune run tools/emulate/speedwake.luau build/place.rbxl
@@ -111,6 +114,10 @@ jobs:
         run: lune run tools/emulate/cardoor.luau build/place.rbxl build/door.json civic,lambo,vette
         env:
           FPS: 0
+
+      # The fog under the street lamps is lit when it should be, softly, and never in a race.
+      - name: Light in the fog
+        run: lune run tools/emulate/foglight.luau build/place.rbxl
 
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs

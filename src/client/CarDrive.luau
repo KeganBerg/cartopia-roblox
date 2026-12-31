@@ -74,6 +74,9 @@ CarDrive.speedScale = 1
 -- In a demolition derby (client/Derby): the top speed's share as the car's front is hurt (and in
 -- the mud wallow), and a pull on the steering from a crumpled front (radians a second, + right).
 CarDrive.derbyScale = 1
+-- (Coast to Coast, client/CoastRace: an empty tank, and how well the tyres fitted hold the road there; nil: a road's own grip.)
+CarDrive.noBoost = false
+CarDrive.raceGrip = nil :: number?
 CarDrive.pull = 0
 -- What the car's driving through, when it isn't air (client/Fathom, under the sea): every car the
 -- same top speed and pull while it's set, boost still on top.
@@ -809,7 +812,7 @@ local function physicsStep(dt: number)
 	local slow = scale < 1
 	-- (On Snowcrest Peaks' ice, and all the way out of the glacier, server/Vale: less pull, brakes and bite, longer slides, shared/Ice.)
 	local out = player:GetAttribute("ValeRun") ~= nil
-	local want = if (out or player:GetAttribute("InSnowcrest") == true) and humanoid.FloorMaterial ~= Enum.Material.Air then (if out then Ice.ICE else Snowcrest.grip(root.Position.X, root.Position.Z)) else 1
+	local want = if (out or player:GetAttribute("InSnowcrest") == true) and humanoid.FloorMaterial ~= Enum.Material.Air then (if out then Ice.ICE else Snowcrest.grip(root.Position.X, root.Position.Z)) else CarDrive.raceGrip or 1
 	grip += (want - grip) * (1 - math.exp(-Ice.EASE * dt))
 	if want == 1 and grip > 0.985 then
 		grip = 1
@@ -1203,7 +1206,9 @@ function CarDrive.slip(): number
 end
 
 function CarDrive.start(isBoosting: () -> boolean, isDrifting: (() -> boolean)?)
-	boosting = isBoosting
+	boosting = function(): boolean
+		return not CarDrive.noBoost and isBoosting()
+	end
 	if isDrifting then
 		driftHeld = isDrifting
 	end

@@ -45,6 +45,9 @@ Crashes.racers = nil :: (() -> { any })?
 -- told when the player's car hits it (hit(closing, nx, nz), the push's direction from the player).
 Crashes.police = nil :: (() -> { any })?
 
+-- The Breakaway (client/Breakaway), near this player: it shoves the traffic aside.
+Crashes.wild = nil :: (() -> { any })?
+
 -- How hard a knocked car slows (studs a second, a second): rolling on along its nose its driver
 -- stands on the brakes; sliding sideways its tyres scrub.
 local BRAKE = 80
@@ -364,6 +367,10 @@ local function solids(box: Crash.Box, floor: number): ({ Crash.Box }, { Model },
 		if m and traffic[m] then
 			continue
 		end
+		-- (A bank to drive over, shared/BreakawayProps: its back is upright, but it's no wall.)
+		if p:GetAttribute("Ramp") then
+			continue
+		end
 		-- A parked car isn't a wall: it's shoved like any car (Crashes wakes it).
 		local car = parkedOf(p)
 		if car then
@@ -571,6 +578,12 @@ local function prepare(dt: number)
 	local police = Crashes.police
 	if police then
 		for _, d in police() do
+			table.insert(others, d)
+		end
+	end
+	local wild = Crashes.wild
+	if wild then
+		for _, d in wild() do
 			table.insert(others, d)
 		end
 	end

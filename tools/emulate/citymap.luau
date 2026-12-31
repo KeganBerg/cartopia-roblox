@@ -120,6 +120,15 @@ player:SetAttribute("Driving", true)
 player:SetAttribute("CoverLifted", true) -- (the loading cover is gone: client/Picking)
 player:SetAttribute("FoundPlaces", "[\"meridian\",\"museum\",\"sewer\"]")
 if process.env.QUESTS then player:SetAttribute("SideQuests", process.env.QUESTS) end
+if process.env.WILD then
+	-- (WILD=<place 1 to 5>: the Breakaway there, server/Breakaway's folder. PICK or CLUE=breakaway.)
+	local f = Instance.new("Folder")
+	f.Name = "Breakaway"
+	for k, v in { Place = tonumber(process.env.WILD), S = 3000, Mode = "roam" } do
+		f:SetAttribute(k, v)
+	end
+	f.Parent = game:GetService("ReplicatedStorage")
+end
 
 local cam = game.Workspace.CurrentCamera or Instance.new("Camera")
 cam.Parent = game.Workspace

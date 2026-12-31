@@ -1724,6 +1724,26 @@ function Landscape.stormLot(x: number, z: number): number
 	local dv = math.max(0, math.abs(dx * STORM.ox + dz * STORM.oz) - STORM.d / 2)
 	return math.sqrt(du * du + dv * dv)
 end
+-- The Coast to Coast race's two pit stops in the country (shared/CoastRace.PITS, off the road's left;
+-- tests/coastrace checks they match): x, z their middles, the way the road goes by them, and its top there.
+-- Each stands on level ground, PIT_L along the road by PIT_W, easing into the land over PIT_EASE.
+Landscape.PITS = {
+	{ x = -1832.02, z = -5381.72, y = 13.2, dx = -0.99152, dz = -0.12994 },
+	{ x = 5365.38, z = 2071.5, y = 16.24, dx = 1, dz = 0.00029 },
+}
+local PIT_L, PIT_W, PIT_EASE = 100, 30, 26
+-- How far (x, z) is outside the nearest pit's ground (0 on it; huge well away), and its level.
+function Landscape.coastPit(x: number, z: number): (number, number)
+	for _, p in Landscape.PITS do
+		local dx, dz = x - p.x, z - p.z
+		if math.abs(dx) < 120 and math.abs(dz) < 120 then
+			local du = math.max(0, math.abs(dx * p.dx + dz * p.dz) - PIT_L / 2)
+			local dv = math.max(0, math.abs(dz * p.dx - dx * p.dz) - PIT_W / 2)
+			return math.sqrt(du * du + dv * dv), p.y
+		end
+	end
+	return math.huge, 0
+end
 -- How far (x, z) is from the middle of the park's track (huge far from it).
 function Landscape.parkTrack(x: number, z: number): number
 	local t = PARK.track
@@ -1811,6 +1831,11 @@ function Landscape.sample(x: number, z: number): Sample
 	local sl = Landscape.stormLot(x, z)
 	if sl < STORM_EASE then
 		h = lerp(h, STORM.y, (1 - smooth(0, STORM_EASE, sl)) * smooth(Landscape.SHOULDER, Landscape.SHOULDER + 2, d))
+	end
+	-- The Coast to Coast's pit stops, the same.
+	local pit, pitY = Landscape.coastPit(x, z)
+	if pit < PIT_EASE then
+		h = lerp(h, pitY, (1 - smooth(0, PIT_EASE, pit)) * smooth(Landscape.SHOULDER - 2, Landscape.SHOULDER + 2, d))
 	end
 	-- And the rim rises over it all at the world's edge, its scree merging into the fields (kept
 	-- off the roads' verges and the farms' yards; its cliffs stand far from both).
@@ -2561,6 +2586,9 @@ function Landscape.clearing(x: number, z: number, margin: number?): boolean
 		return true
 	end
 	if (Landscape.labTrack(x, z)) < LAB_BED + 2 + (margin or 0) then
+		return true
+	end
+	if (Landscape.coastPit(x, z)) < 2 + (margin or 0) then
 		return true
 	end
 	for _, c in Landscape.CLEARINGS do

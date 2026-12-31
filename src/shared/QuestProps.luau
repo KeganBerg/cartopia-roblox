@@ -1628,6 +1628,13 @@ local function build(season: string?): { Group }
 		end
 	end
 
+	-- ---- The Breakaway (shared/Breakaway): the ditches and the broken bridge it leaps, and its posters.
+	for _, b in shared("BreakawayProps").groups(add, winter) do
+		local g = group(b.id, "breakaway", b.x, b.y, b.z, b.yaw, 0, DONE)
+		g.pieces = b.pieces
+		table.insert(out, g)
+	end
+
 	-- ---- The cliff camps' everyday quests (shared/CampQuests) -----------------------------------
 	-- A pine (the camps' own: one of the towns' pine trees, client/TownTrees).
 	local function pine(P: { Piece }, u: number, y: number, v: number, h: number)

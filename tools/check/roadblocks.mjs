@@ -17,11 +17,12 @@ const OUT = 'build/roadblocks'
 const PARTS = {
   land: 'farms highvale cells world serverLandscape serverFunSpots',
   city: 'velora cityprops trees',
-  far: 'fixed IslandTown IslandCoast IslandSpots IslandEmber IslandJungle IslandCover IslandSites IslandRaces IslandRentals IslandTemple DesertTown DesertSites DesertPlaces DesertRally DesertSpeed DesertHQ DesertQuests SnowTown SnowPlaces SnowLifts SnowSlopes IceRaces SnowLake SnowLeapSite ValePlaces SnowWoods ValleyPlaces PrisonPlaces Route55 OldTown FathomGate FathomExit islandroad trialgates oldroad signposts',
+  far: 'fixed IslandTown IslandCoast IslandSpots IslandEmber IslandJungle IslandCover IslandSites IslandRaces IslandRentals IslandTemple DesertTown DesertSites DesertPlaces DesertRally DesertSpeed DesertHQ DesertQuests SnowTown SnowPlaces SnowLifts SnowSlopes IceRaces SnowLake SnowLeapSite ValePlaces SnowWoods ValleyPlaces PrisonPlaces Route55 OldTown FathomGate FathomExit islandroad trialgates coastsites oldroad signposts',
   near: 'DesertCover scatter',
 }
 // What stands in a road on purpose: [road, source, piece, why].
 const MEANT = [
+  [/^pit stop$/, /^coastsites$/, /./, "a pit stop's own canopy, rig, tyres and cones, round its box"],
   [/^beyond$/, /^SnowPlaces:fountain$/, /^Basin/, 'Hollowmere Lodge: its forecourt turns round the fountain'],
   [/^beyond$/, /^DesertSites:bridge$/, /^BridgeRail$/, "the Hoodoo bridge's rail, at the deck's very edge"],
   [/^highway$/, /^metro fixed$/, /^(Edge|GantryLeg)$/, "the city wall's cut and the sign gantry, at the deck's edge"],
@@ -29,6 +30,7 @@ const MEANT = [
   [/^grid$/, /^world$/, /^RacewayGate\.Portal$/, "the Raceway's glowing gate: you drive through it"],
   [/^blackgull road$/, /^PrisonPlaces:drownedvan$/, /./, 'the drowned prison van, on one side of the tide road: there is room past it'],
   [/^track /, /^camppost /, /^PostSign$/, "a camp's name board, hung over its track"],
+  [/^breakaway$/, /^DesertSites:rail$/, /^Rail$/, "the old mine's rails, laid on the ground it crosses"],
   [/^spur$/, /^scatter WorldWilds$/, /./, "meadow meshes measured as whole boxes; the game clears them off the towns' roads (TownLink.clearWilds)"],
 ]
 
@@ -67,7 +69,8 @@ for (const hit of names.flatMap((n) => list(read(`${n}.json`)))) {
   seen.add(line)
 }
 const { stdout } = await lune(['tools/check/roadfloors.luau', `${OUT}/segs.json`, `${OUT}/ledges.json`, ...names.map((n) => `${OUT}/${n}.json.floors`)])
-for (const l of list(read('ledges.json'))) problems.push(`${l.road}: a ${l.kind} of ${l.by.toFixed(1)} studs ${at(l.x, l.z)}`)
+// (The Breakaway takes the canyon rally's own jumps: their far sides drop about a stud a step.)
+for (const l of list(read('ledges.json'))) if (l.road !== 'breakaway' || Math.abs(l.by) > 1.5) problems.push(`${l.road}: a ${l.kind} of ${l.by.toFixed(1)} studs ${at(l.x, l.z)}`)
 
 console.log(stdout.trim())
 if (problems.length) {

@@ -27,6 +27,7 @@ local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :
 local Farmland = require(script.Parent.Farmland) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local PlaceBanner = require(script.Parent.PlaceBanner) :: any
+local RaceLock = require(script.Parent.RaceLock) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 
@@ -1052,7 +1053,8 @@ function BarnFinds.start(ctx: any, on: { found: (any) -> (), home: (any) -> () }
 			say("Tow it home to your town! 🏠")
 		end
 		-- The first time near one each week: its title.
-		if pos then
+		-- (Not across a race: the next time by.)
+		if pos and not RaceLock.active() then
 			for _, slot in Barn.slots(w) do
 				local key = keyOf(w, slot.slot)
 				if not told[key] and not Barn.has(rec, w, slot.slot) and towing ~= slot.slot then
