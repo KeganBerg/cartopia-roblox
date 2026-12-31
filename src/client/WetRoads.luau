@@ -133,7 +133,7 @@ end
 -- ---- Puddles -------------------------------------------------------------------------------------
 
 type Wheel = { part: Part, jet: Attachment, mist: ParticleEmitter, drops: ParticleEmitter, sheet: ParticleEmitter?, on: boolean, y: number, inPuddle: boolean }
-type Car = { wheels: { Wheel }, at: number, low: boolean, slush: number, mist: number, drops: number, seen: number, pace: number, cf: CFrame, amount: number }
+type Car = { wheels: { Wheel }, at: number, low: boolean, slush: number, mist: number, drops: number, seen: number, pace: number, share: number, cf: CFrame, amount: number }
 local cars: { [string]: Car } = {}
 
 -- What's known of a square: `y` where its puddle lies (nil: none here).
@@ -353,12 +353,15 @@ local BY, UP = 17, 13 -- the same out of a puddle
 -- ---- Spray ---------------------------------------------------------------------------------------
 
 
-local MIST = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.85),
-	NumberSequenceKeypoint.new(0.08, 0.7),
-	NumberSequenceKeypoint.new(0.45, 0.8),
-	NumberSequenceKeypoint.new(1, 1),
-})
+-- Less spray is a thinner plume, never fewer puffs: with gaps between them they'd show one by one.
+local function mistAt(share: number): NumberSequence
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1 - 0.15 * share),
+		NumberSequenceKeypoint.new(0.08, 1 - 0.3 * share),
+		NumberSequenceKeypoint.new(0.45, 1 - 0.2 * share),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+end
 
 local function misty(e: ParticleEmitter, low: boolean)
 	e.Name = "Mist"
@@ -373,7 +376,7 @@ local function misty(e: ParticleEmitter, low: boolean)
 		NumberSequenceKeypoint.new(0.35, 2.6, 0.55),
 		NumberSequenceKeypoint.new(1, 4.1, 0.75),
 	})
-	e.Transparency = MIST
+	e.Transparency = mistAt(1)
 	e.Lifetime = if low then NumberRange.new(0.35, 0.55) else NumberRange.new(0.5, 0.85)
 	e.SpreadAngle = Vector2.new(6, 4)
 	e.LockedToPart = true
@@ -553,7 +556,7 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 				return
 			end
 		end
-		local made: Car = { wheels = {}, at = 0, low = low, slush = -1, mist = 0, drops = 0, seen = now, pace = -1, cf = cf, amount = 0 }
+		local made: Car = { wheels = {}, at = 0, low = low, slush = -1, mist = 0, drops = 0, seen = now, pace = -1, share = -1, cf = cf, amount = 0 }
 		for i = 1, #at do
 			made.wheels[i] = wheel(low)
 		end
@@ -579,7 +582,17 @@ function WetRoads.car(key: string, rig: any, cf: CFrame, speed: number, dist: nu
 	if newPace then
 		car.pace = pace
 	end
-	local mist = math.round((if low then 34 else 90) * amount * (1 - 0.3 * road.slush))
+	local thick = amount * (1 - 0.3 * road.slush)
+	local many = 0.65 + 0.35 * thick
+	local mist = math.round((if low then 34 else 90) * many)
+	local share = math.round(thick / many * 25) / 25
+	if share ~= car.share then
+		car.share = share
+		local thin = mistAt(share)
+		for _, w in car.wheels do
+			w.mist.Transparency = thin
+		end
+	end
 	local drops = math.round((if low then 26 else 90) * amount)
 	for i, w in car.wheels do
 		local s = at[i]
