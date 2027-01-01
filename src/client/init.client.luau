@@ -451,6 +451,7 @@ local LATE = {
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
 	"SnowGlobes", -- Snowcrest Peaks' 25 snow globes and their counter
 	"StationThirteen", -- Ashgate, the end of Line Zero: its five rooms, once the station's open
+	"Forge", -- Mount Ember's hidden forge: its door, its three rooms and the drive out to sea
 	"Serpent", -- the Lost Valley's temple: Pilar Sorrel, the vines, the rooms and their traps
 	"Vale", -- the Comet Vault under Hollowmere Lodge: its pins, puzzles, caves and the drive out
 	"CliffLab", -- Halloran's Lab in the south cliffs: the slate truck, its light signal, five experiments, the wheel
@@ -464,6 +465,7 @@ local LATE = {
 	"PastLife", -- and the people and cars of 1955
 	"Fathom", -- the town on the sea floor: the toll machine in the harbour yard, the drive down, its air
 	"FathomLife", "FathomGlass", "FathomStreet", "FathomTrench", "FathomPumps", "FathomSleeper", "FathomEscape", -- and its fish, bubbles, big wheel and light
+	"Eruption", -- Mount Ember's week and its weekend eruptions: the Lava Run, its boards, Tavi and her needle
 	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }
 local LATE_BUDGET = 0.01 -- seconds of them started per frame

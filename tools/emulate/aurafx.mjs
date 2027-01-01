@@ -26,7 +26,7 @@ const looks = JSON.parse(readFileSync(join(ROOT, 'build/aura-looks.json'), 'utf8
 const ids = want.length ? want : Object.keys(looks)
 // STILLS=1: only one picture of each (no GIF), a second or so of play in: a quick look at them all.
 const STILLS = !!process.env.STILLS
-const SIZE = 420, FPS = 30, SECONDS = STILLS ? 1 / 30 : 2.4
+const SIZE = Number(process.env.SIZE ?? 420), FPS = Number(process.env.FPS ?? 30), SECONDS = STILLS ? 1 / 30 : Number(process.env.SECONDS ?? 2.4)
 
 const dir = join(resolve(web), '.aura-fx')
 mkdirSync(dir, { recursive: true })
@@ -74,7 +74,7 @@ const TOYS = ${JSON.stringify(TOYS)}
 const texCache = {}
 const OWN = new Set(${JSON.stringify(AURATEX)}), GRID = ${JSON.stringify(GRIDS)}
 const loader = new T.TextureLoader()
-window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (['ribbon', 'pillar', 'lanternfish', 'towerbeam'].includes(k)) t.wrapS = t.wrapT = T.RepeatWrapping; texCache[k] = t } }
+window.loadOwn = async () => { for (const k of OWN) { const t = await loader.loadAsync('./' + k + '.png'); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (['ribbon', 'pillar', 'lanternfish', 'towerbeam', 'lavafall'].includes(k)) t.wrapS = t.wrapT = T.RepeatWrapping; texCache[k] = t } }
 const lerp = (a, b, f) => a + (b - a) * f
 const colorAt = (cols, f) => { const n = cols.length - 1; if (n === 0) return new T.Color(cols[0]); const x = Math.min(n, f * n), i = Math.min(n - 1, Math.floor(x)); return new T.Color(cols[i]).lerp(new T.Color(cols[i + 1]), x - i) }
 // The fade every aura particle uses (client/Auras fade()): 1 -> .2 at 15% -> .35 at 75% -> 1.
@@ -141,6 +141,7 @@ window.play = (look, frames, fps, warm) => {
     for (const pl of look.pillars || []) {
       const pts = []; for (let i = 0; i <= 25; i++) { const a = ((pl.spin || 0) * t + (pl.start || 0)) * Math.PI * 2, q = (pl.lean || 0) * i / 25; pts.push(new T.Vector3(pl.x + Math.cos(a) * q, ROOT.y + FEET + pl.height * i / 25, pl.z + Math.sin(a) * q)) }
       const tr = (f) => f < 0.05 ? lerp(0.95, 0.6, f / 0.05) : f < 0.5 ? lerp(0.6, 0.8, (f - 0.05) / 0.45) : lerp(0.8, 1, (f - 0.5) / 0.5)
+      if (pl.fall) { add(beam(pts, 'lavafall', (f) => pl.width * (1 - 0.3 * f), () => new T.Color('#ffffff'), (f) => f < 0.3 ? 1 - f / 3 : 0.9 * (1 - f) / 0.7, cam, 0.15, Math.max(1, Math.round(pl.height / 7)), t * 2)); continue }
       const w = pl.width * 2 + 0.3
       add(beam(pts, pl.lean ? 'towerbeam' : 'pillar', (f) => lerp(w, pl.wide || w / 2, f), (f) => colorAt(pl.colors, f), (f) => 1 - tr(f), cam, 0.45, Math.max(1, Math.round(pl.height / 25)), t * 0.12))
     }

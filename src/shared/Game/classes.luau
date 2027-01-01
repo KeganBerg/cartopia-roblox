@@ -80,6 +80,7 @@ local CLASS_OF_BODY = {
     masquerade = "super",
     breakaway = "super",
     sunchaser = "super",
+    caldera = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

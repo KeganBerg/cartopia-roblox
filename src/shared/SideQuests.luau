@@ -203,6 +203,16 @@ local Serpent = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Serpent"))
 		else (require :: any)("./Serpent")
 ) :: any
+local Forge = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Forge"))
+		else (require :: any)("./Forge")
+) :: any
+local ForgePlaces = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ForgePlaces"))
+		else (require :: any)("./ForgePlaces")
+) :: any
 local ValeCaves = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValeCaves"))
@@ -1882,6 +1892,34 @@ local function build(): { Quest }
 			title = Serpent.TITLE,
 			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
 			prize = { car = "basilisk", aura = "emeraldcoil", coins = 700000, gems = 7000 },
+		})
+	end
+	-- Secret: the Ember Forge under Mount Ember (shared/Forge, ForgeRooms, ForgePlaces; server/ and client/
+	-- Forge). Nobody gives it: it starts once they've outrun the lava down the mountain (shared/Eruption). Three
+	-- rooms, then the Caldera's drive into the sea. Kegan's approved prize (2026-12-29).
+	if Forge.OPEN then
+		local D, S = ForgePlaces.DOOR, ForgePlaces.SHORE
+		local steps: { Step } = {
+			{ x = D.x, y = D.y + 3, z = D.z, needs = Forge.DOOR_KEY, anywhere = true, early = true, hidden = true, text = "The lava split the rock by Mount Ember's road, just up from the foot. There's an iron door behind it!" },
+		}
+		local words = {
+			"Across the Cooling Hall! Two rooms to go. The needle at the Ember Observatory will help with the next one.",
+			"The furnaces are roaring! One room to go.",
+			"You poured the Caldera! Take its wheel and drive it out.",
+		}
+		for i, r in Forge.ROOMS do
+			table.insert(steps, { x = D.x, y = D.y + 3, z = D.z, needs = Forge.key(r.id), anywhere = true, early = true, hidden = true, text = words[i] })
+		end
+		table.insert(steps, { x = S.x, y = S.y + 3, z = S.z, needs = Forge.OUT_KEY, anywhere = true, early = true, hidden = true, text = "Splashdown! The Caldera, the forge's gold and the Firefall aura are yours!" })
+		table.insert(quests, {
+			id = Forge.QUEST,
+			name = "The Ember Forge",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = Forge.TITLE,
+			pay = { coins = 0, coinsPerLevel = 0, bucks = 0 }, -- (the prize is all of it)
+			prize = Forge.PRIZE,
 		})
 	end
 	-- Secret: Blackgull Prison, out at sea behind the north cliffs (shared/Blackgull, Prison; server/ and

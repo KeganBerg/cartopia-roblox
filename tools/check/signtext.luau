@@ -167,6 +167,19 @@ for id in SerpentRooms.ROOMS do
 	faceCheck(list, `Stone Serpent {id}`)
 end
 
+-- The Ember Forge under Mount Ember (shared/ForgeRooms, ForgeTunnel) and its door.
+local ForgeRooms = require("../../src/shared/ForgeRooms")
+for id in ForgeRooms.ROOMS do
+	local list = ForgeRooms.pieces(id, 7)
+	walk(list, `Ember Forge {id}`, 0)
+	faceCheck(list, `Ember Forge {id}`)
+end
+do
+	local list = require("../../src/shared/ForgePlaces").door()
+	walk(list, "Ember Forge door", 0)
+	faceCheck(list, "Ember Forge door")
+end
+
 -- Fathom, the town on the sea floor, and its tunnel's mouth in the Seaport (shared/FathomTown,
 -- FathomGate).
 for _, list in { require("../../src/shared/FathomTown").spots(), require("../../src/shared/FathomGate").all() } do

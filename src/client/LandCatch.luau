@@ -35,6 +35,7 @@ local Sandglass = require(Shared:WaitForChild("Sandglass")) :: any
 local SandglassCity = require(Shared:WaitForChild("SandglassCity")) :: any
 local ValeCaves = require(Shared:WaitForChild("ValeCaves")) :: any
 local CliffLab = require(Shared:WaitForChild("CliffLab")) :: any
+local ForgeRooms = require(Shared:WaitForChild("ForgeRooms")) :: any
 local SerpentRooms = require(Shared:WaitForChild("SerpentRooms")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 local Depths = require(Shared:WaitForChild("Depths")) :: any
@@ -200,8 +201,8 @@ function LandCatch.start()
 			return
 		end
 		-- (Nor Halloran's Lab in the south cliffs, client/CliffLab catches its falls; nor the Temple
-		-- of the Stone Serpent's rooms under the Lost Valley: client/Serpent.)
-		if CliffLab.inside(p.X, p.Y, p.Z) or SerpentRooms.where(p.X, p.Y, p.Z) then
+		-- of the Stone Serpent's rooms under the Lost Valley: client/Serpent; nor the Ember Forge's: client/Forge.)
+		if CliffLab.inside(p.X, p.Y, p.Z) or SerpentRooms.where(p.X, p.Y, p.Z) or ForgeRooms.where(p.X, p.Y, p.Z) then
 			return
 		end
 		-- (Nor Canary Deep's rooms under the west cliffs: client/Mine holds you there.)

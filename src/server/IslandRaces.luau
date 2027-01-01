@@ -478,6 +478,11 @@ local function build(Races: any, cfg: Cfg): any
 				event:FireClient(player, { op = "no", why = "race" })
 				return
 			end
+			-- (Mount Ember's road while it erupts: shared/IslandRaces.)
+			if Races.shut and Races.shut(race, workspace:GetServerTimeNow()) then
+				event:FireClient(player, { op = "no", why = "lava" })
+				return
+			end
 			-- (A race opened by medals elsewhere: the rally's Championship, by Silver on every stage.)
 			if Races.locked then
 				local st = sq.state[uid] or {}

@@ -139,6 +139,10 @@ local WAY_IN: { [string]: (step: number) -> { x: number, z: number }? } = {
 		local q = Quests.byId.stoneserpent
 		return if step >= 2 and step < #q.steps then q.steps[1] else nil
 	end,
+	-- (The forge's rooms are deep in the mountain, and its drive ends in the sea: in by its door.)
+	emberforge = function(step)
+		return if step >= 2 then Quests.byId.emberforge.steps[1] else nil
+	end,
 	-- (The glacier's crevasses: down by the lodge's cellar.)
 	cometvault = function(step)
 		return if step == 5 or step == 6 then Quests.byId.cometvault.steps[4] else nil

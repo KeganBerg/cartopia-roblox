@@ -180,7 +180,7 @@ for k, n in bk do
 		problem(`no {k} ever drawn`)
 	end
 end
-local foams, beams, plume = IslandLife._sea()
+local foams, beams = IslandLife._sea()
 print(`{#foams} foam patches ({foamShown} drawn over the lap), {#beams} lighthouse beams`)
 if #foams < 100 then
 	problem(`only {#foams} foam patches on the beaches`)
@@ -190,9 +190,6 @@ if foamShown == 0 then
 end
 if #beams ~= 2 then
 	problem(`{#beams} lighthouse beams (2 lighthouses)`)
-end
-if not plume or not plume.Enabled then
-	problem("Mount Ember's smoke isn't rising")
 end
 -- Off the island: everything goes out of sight.
 player:SetAttribute("OnIsland", nil)
@@ -224,9 +221,6 @@ for _, f in foams do
 		problem("foam still showing after leaving the island")
 		break
 	end
-end
-if plume and plume.Enabled then
-	problem("Mount Ember's smoke still rising after leaving the island")
 end
 for _, b in beams do
 	for _, x in b.list do

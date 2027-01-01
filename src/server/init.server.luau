@@ -3666,19 +3666,45 @@ do
 			end
 		end
 		(GetIn :: any).findPay = findOpts.pay -- (server/CliffLab pays its golds the same way)
+		-- (A week's board: server/Stunts.)
+		local weekly = {
+			ordered = function(name: string): any
+				return DataStoreService:GetOrderedDataStore(name)
+			end,
+			plain = function(name: string): any
+				return DataStoreService:GetDataStore(name)
+			end,
+		}
+		-- Mount Ember's weekend eruptions: the Lava Run (server/Eruption, shared/Eruption), its medals kept
+		-- with the side quests.
+		do
+			local lavaOpts: any = table.clone(findOpts) :: any
+			lavaOpts.backend = weekly
+			lavaOpts.place = function(player: Player, cf: CFrame): boolean
+				return placeInCar(player, cf)
+			end
+			lavaOpts.busy = function(player: Player): boolean
+				return GetIn.racing(player)
+			end
+			local okL, lava = pcall((require(script.Eruption) :: any).start, remotes, lavaOpts)
+			if okL and lava then
+				local racing = GetIn.racing
+				GetIn.racing = function(player: Player): boolean
+					return racing(player) or lava:racing(player.UserId)
+				end
+				(require(script.RaceGhost) :: any).add(function(player: Player): boolean
+					return lava:racing(player.UserId)
+				end)
+			else
+				warn(`Lava Run: {lava}`)
+			end
+		end
 		-- Canary Deep, the abandoned mine behind the Old Granite Quarry (server/Mine, shared/Mine): its
 		-- rides and gem veins, kept with the side quests.
 		if (require(ReplicatedStorage.Shared.Mine) :: any).OPEN then
 			local mineOpts: any = table.clone(findOpts) :: any
 			-- (Gem Rush's board: server/GemRush.)
-			mineOpts.backend = {
-				ordered = function(name: string): any
-					return DataStoreService:GetOrderedDataStore(name)
-				end,
-				plain = function(name: string): any
-					return DataStoreService:GetDataStore(name)
-				end,
-			}
+			mineOpts.backend = weekly
 			local okM, errM = pcall((require(script.Mine) :: any).start, remotes, mineOpts)
 			if not okM then
 				warn(`Canary Deep: {errM}`)
@@ -3927,6 +3953,27 @@ do
 			end
 		else
 			warn(`Stone Serpent: {serpent}`)
+		end
+	end
+	-- The Ember Forge under Mount Ember (server/Forge, shared/Forge): the rooms done and the drive out,
+	-- kept with the side quests (its quest "emberforge" pays the prize).
+	if (require(ReplicatedStorage.Shared.Forge) :: any).OPEN then
+		local G = GetIn :: any
+		local okE, forge = pcall((require(script.Forge) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+		})
+		if okE and forge then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or forge:racing(player.UserId)
+			end
+		else
+			warn(`Ember Forge: {forge}`)
 		end
 	end
 	-- Blackgull Prison out at sea (server/Prison, shared/Prison): its challenges, kept with the side
