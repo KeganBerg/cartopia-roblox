@@ -2592,6 +2592,7 @@
  "race:scene-farm:mile-d89a4f502b97a154": 119490769185561,
  "race:scene-farm:mile-da5a5b8845bcff64": 81553125794270,
  "race:scene-farm:mile-e211af09d28034f4": 129356727146580,
+ "race:scene-farm:mile-e2b4ddd32c083d36": 128788162525191,
  "race:scene-farm:mile-e791863a42f0b0f9": 88224315476358,
  "race:scene-farm:mile-e8267107f6f9c049": 94258115484705,
  "race:scene-farm:mile-e88b9e5b3df3f457": 108151964524854,
@@ -2805,14 +2806,17 @@
  "tomorrow-63221cb7929be367": 135553485445461,
  "tomorrow-b000d719d72ef6d5": 108380411516929,
  "worldmap:island-7f4dff60": 88177722937663,
+ "worldmap:map-3417ebbb": 117812950533898,
  "worldmap:map-39e35765": 92011935609778,
  "worldmap:map-53c6609c": 89493567512199,
  "worldmap:map-de461c62": 127861078162705,
  "worldmap:plots-5ea14874": 101808371109304,
+ "worldmap:tile2-3de16410": 78884818918441,
  "worldmap:tile2-a75dc702": 73962924643024,
  "worldmap:tile2-bb9dd12f": 94006832726275,
  "worldmap:tile3-f2aa2dca": 88219232418259,
  "worldmap:tile4-090168ed": 83524320273739,
  "worldmap:tile4-71e9ed77": 70545894332938,
- "worldmap:tile4-a0d66eb3": 106176534151964
+ "worldmap:tile4-a0d66eb3": 106176534151964,
+ "worldmap:tile4-b1ba5ddc": 94225683709069
 }
