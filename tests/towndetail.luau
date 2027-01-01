@@ -84,6 +84,35 @@ return function(test)
 		end
 	end)
 
+	test("town detail: a glass tower gets its window lines, outside the glass, with doors and a rail", function()
+		local function g(x0, x1, y0, y1, z0, z1)
+			return box(x0, x1, y0, y1, z0, z1, "5ba09e", "SmoothPlastic", { pane = true, grid = { 1.8, 3 }, tint = "7fd1c7" })
+		end
+		local boxes = {
+			box(-7.7, 7.7, 0, 30, -7.7, 7.7, "37474f", "SmoothPlastic"),
+			box(-8.2, 8.2, 30, 30.8, -8.2, 8.2, "eceff1", "SmoothPlastic"),
+			g(-8, 8, 0, 30, 7.95, 8), g(-8, 8, 0, 30, -8, -7.95), g(-8, -7.95, 0, 30, -8, 8), g(7.95, 8, 0, 30, -8, 8),
+			box(-3, 3, 0.2, 5.8, 8, 8.05, "1c2a33", "SmoothPlastic"),
+		}
+		local list = TownDetail.pieces(boxes, 1)
+		local up, floors, rail, handles = 0, 0, 0, 0
+		for _, p in list do
+			assert(math.max(math.abs(p.x) + p.w / 2, math.abs(p.z) + p.d / 2) > 8 or p.y > 30, "a piece inside the glass")
+			if p.z > 8 and math.abs(p.z - 8.135) < 0.01 and p.h > 20 then
+				up += 1
+			elseif p.z > 8 and p.w > 15 and math.abs(p.h - 0.75) < 0.01 then
+				floors += 1
+				assert(p.y % 3 > 0.37 and p.y % 3 < 0.38)
+			elseif p.y > 31 and p.w > 12 and p.h < 0.2 then
+				rail += 1
+			elseif p.c == "eef2f4" and p.h > 1.5 then
+				handles += 1
+			end
+		end
+		assert(up >= 4 and floors >= 8 and rail >= 4 and handles == 2, `{up} {floors} {rail} {handles}`)
+		assert(#list < TownDetail.MAX)
+	end)
+
 	test("town detail: a block grown twice over gets the same pieces, twice the size", function()
 		local big = {}
 		for _, b in shop() do

@@ -32,9 +32,16 @@ local function paneOf(p: Instance): boolean
 	return p:HasTag("Window") or p:HasTag("Curtain") or p:HasTag("SeeGlass")
 end
 
+-- A building's own frame, on the ground under its middle. (Its pivot is its tap box's middle, half
+-- way up.)
+function TownDetail.frame(model: Model): CFrame
+	local hit = model.PrimaryPart
+	return if hit then hit.CFrame * CFrame.new(0, -hit.Size.Y / 2, 0) else model:GetPivot()
+end
+
 -- A building's pieces as boxes in its own frame (shared/TownDetail Box), square to it.
 function TownDetail.read(model: Model): { any }
-	local pivot = model:GetPivot()
+	local pivot = TownDetail.frame(model)
 	local out = {}
 	for _, p in model:GetDescendants() do
 		if not p:IsA("BasePart") or p.Name == "Hit" or p.Name == "Lot" or p.Name == "Embers" then
@@ -199,7 +206,7 @@ function TownDetail.start()
 		for _, e in list do
 			local m = e.m :: Model
 			local id = idOf(m)
-			local cf = m:GetPivot()
+			local cf = TownDetail.frame(m)
 			local k: Known? = known[id]
 			if k and k.cf ~= cf then
 				drop(id)

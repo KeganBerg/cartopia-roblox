@@ -15,6 +15,8 @@ export type Box = {
 	c: string, -- colour, six hex letters
 	m: string, -- material
 	pane: boolean?, -- window glass
+	grid: { number }?, -- an office tower's glass wall: how wide and tall one of its picture's windows is
+	tint: string?, -- (and its glass's own colour, lit up or not)
 	block: boolean?, -- a plain upright block: fills its box (not a mesh, ball or turned piece)
 	vehicle: boolean?,
 	slope: Slope?, -- a slab tilted towards the front, back or a side
@@ -32,7 +34,7 @@ export type Piece = {
 
 local TownDetail = {}
 
-TownDetail.MAX = 560 -- pieces a building
+TownDetail.MAX = 620 -- pieces a building
 
 local WALL = { Brick = true, WoodPlanks = true, Concrete = true, Limestone = true, SmoothPlastic = true, Cobblestone = true }
 local MASONRY = { Brick = true, Limestone = true, Concrete = true, Cobblestone = true }
@@ -111,6 +113,9 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			for _, key in { "x0", "x1", "y0", "y1", "z0", "z1" } do
 				c[key] /= k
 			end
+			if b.grid then
+				c.grid = { b.grid[1] / k, b.grid[2] / k }
+			end
 			if b.slope then
 				c.slope = table.clone(b.slope)
 				for _, key in { "x", "y", "z", "wide", "run", "thick" } do
@@ -172,6 +177,9 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		local list: { Box } = nearby[f] or {}
 		if not nearby[f] then
 			for _, b in boxes do
+				if b.vehicle then
+					continue -- (A parked car hides nothing of the wall.)
+				end
 				local q = rectOn(f, b)
 				if q.n1 > -0.2 and q.n0 < 2.5 and q.u1 > f.u0 - 2 and q.u0 < f.u1 + 2 and q.v1 > f.v0 - 2 and q.v0 < f.v1 + 2 then
 					table.insert(list, b)
@@ -277,6 +285,184 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 	local plain = #panes > 26
 	local plainest = #panes > 80
 	local done: { [Box]: boolean } = {}
+	local tower = false -- it has a glass wall a few floors tall
+	local cradle: { f: Face, metal: string }? = nil -- the wall a window cleaner's cradle hangs on
+	-- (A merged block's picture keeps its size, so it has far more windows: every other line, then.)
+	local lines = 0
+	for _, p in panes do
+		if p.grid and p.y1 - p.y0 >= 5.9 then
+			lines += math.max(p.x1 - p.x0, p.z1 - p.z0) / p.grid[1] + (p.y1 - p.y0) / p.grid[2]
+		end
+	end
+	local every = math.max(1, math.ceil(lines / 300))
+
+	-- Glass walls: metal uprights between the windows and a panel over each floor's edge, lying right
+	-- over the ones in the glass's picture (shared/Models/Builder's curtain: windows start from the
+	-- middle across and from the bottom up; the lowest quarter of each is the floor's edge).
+	for _, p in panes do
+		local grid = p.grid
+		local x, y, z = p.x1 - p.x0, p.y1 - p.y0, p.z1 - p.z0
+		if not grid or y < 5.9 or math.max(x, z) < 3 or math.min(x, z) > 0.5 then
+			continue
+		end
+		if rest then
+			rest()
+		end
+		-- Which side is outside: the one with the most room in front of it.
+		local axis = if z < x then "z" else "x"
+		local cx, cy, cz = (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2
+		local ahead, behind = math.huge, math.huge
+		for _, b in boxes do
+			if b ~= p and b.block and not b.vehicle and b.y0 < cy and b.y1 > cy then
+				local a0, a1, at
+				if axis == "z" then
+					if b.x0 > cx or b.x1 < cx then
+						continue
+					end
+					a0, a1, at = b.z0, b.z1, cz
+				else
+					if b.z0 > cz or b.z1 < cz then
+						continue
+					end
+					a0, a1, at = b.x0, b.x1, cx
+				end
+				-- (Signs and bars in front of the glass are thin: only a building's body counts.)
+				if a1 - a0 > 1 or b.pane then
+					if (a0 + a1) / 2 > at then
+						ahead = math.min(ahead, math.max(0, a0 - at))
+					else
+						behind = math.min(behind, math.max(0, at - a1))
+					end
+				end
+			end
+		end
+		local sign = if ahead >= behind then 1 else -1
+		local f: Face = {
+			axis = axis, sign = sign, plane = if axis == "z" then (if sign > 0 then p.z1 else p.z0) else (if sign > 0 then p.x1 else p.x0),
+			u0 = if axis == "z" then p.x0 else p.z0, u1 = if axis == "z" then p.x1 else p.z1, v0 = p.y0, v1 = p.y1, wall = p, front = false, back = false,
+		}
+		done[p] = true
+		if (if sign > 0 then ahead else behind) < 1.5 then
+			continue -- (Glass against another wall: nobody sees it.)
+		end
+		local tint = p.tint or p.c
+		local metal = mix(tint, if bright(tint) < 0.2 then "8d9aa3" else "e6ecef", 0.55)
+		local rects: { Rect } = {}
+		for _, b in near(f) do
+			if b ~= p and not b.vehicle then
+				local q = rectOn(f, b)
+				if q.n1 > 0.005 and q.n0 < 0.34 and q.u1 > f.u0 and q.u0 < f.u1 and q.v1 > f.v0 and q.v0 < f.v1 then
+					table.insert(rects, q)
+					-- (A sign lying flat on the glass gets a frame, which the uprights end at.)
+					local w, h = q.u1 - q.u0, q.v1 - q.v0
+					if b.block and not b.pane and q.n1 < 0.16 and w > 3 and h > 1.2 and q.u0 > f.u0 + 0.3 and q.u1 < f.u1 - 0.3 and q.v0 > f.v0 + 0.3 and q.v1 < f.v1 - 0.3 then
+						on(f, q.u0 - 0.24, q.u1 + 0.24, q.v1 - 0.02, q.v1 + 0.24, -0.03, 0.36, metal, "Metal")
+						on(f, q.u0 - 0.24, q.u1 + 0.24, q.v0 - 0.24, q.v0 + 0.02, -0.03, 0.36, metal, "Metal")
+						on(f, q.u0 - 0.24, q.u0 + 0.02, q.v0 + 0.02, q.v1 - 0.02, -0.03, 0.35, metal, "Metal")
+						on(f, q.u1 - 0.02, q.u1 + 0.24, q.v0 + 0.02, q.v1 - 0.02, -0.03, 0.35, metal, "Metal")
+					end
+				end
+			end
+		end
+		local panel = mix(tint, "20303a", 0.3)
+		if y >= 12 then
+			tower = true
+		end
+		if y >= 20 and f.axis == "x" and f.u1 - f.u0 >= 6 and not (cradle and cradle.f.v1 >= f.v1) then
+			cradle = { f = f, metal = metal }
+		end
+		-- The way in, a plain dark opening on the glass: glazed doors in a metal frame.
+		for _, q in rects do
+			local w, h = q.u1 - q.u0, q.v1 - q.v0
+			if q.b.block and not q.b.pane and bright(q.b.c) < 0.3 and q.n1 < 0.3 and q.v0 - f.v0 < 1.5 and f.v0 < 2 and w >= 3.4 and w <= 7 and h >= 4.5 and h <= 7.5 then
+				local n = q.n1
+				local mid = (q.u0 + q.u1) / 2
+				local trim = mix(metal, "ffffff", 0.25)
+				on(f, q.u0 - 0.24, q.u0 + 0.04, q.v0, q.v1, -0.03, n + 0.36, trim, "Metal")
+				on(f, q.u1 - 0.04, q.u1 + 0.24, q.v0, q.v1, -0.03, n + 0.36, trim, "Metal")
+				on(f, q.u0 - 0.24, q.u1 + 0.24, q.v1 - 0.04, q.v1 + 0.24, -0.03, n + 0.38, trim, "Metal")
+				-- (Some models have doors on theirs already, or the bar between them.)
+				local base, doors, split = q.v0, false, false
+				for _, r in rects do
+					if r.b.block and r ~= q and r.u0 < mid and r.u1 > mid and r.v0 < q.v0 + 0.2 and r.v1 > base and r.v1 < q.v0 + 1 then
+						base = r.v1 -- (the pavement)
+					end
+				end
+				for _, r in rects do
+					if r ~= q and r.b.block and r.n1 > n + 0.01 and r.n0 < n + 0.3 and r.u0 < q.u1 - 0.3 and r.u1 > q.u0 + 0.3 and r.v0 < q.v1 - 0.3 and r.v1 > base + 0.3 then
+						if r.u1 - r.u0 < 0.3 and math.abs((r.u0 + r.u1) / 2 - mid) < 0.1 then
+							split = true
+						else
+							doors = true
+						end
+					end
+				end
+				if not doors then
+					local head = if h >= 5.4 then q.v1 - 1.15 else q.v1 - 0.04
+					local leaf = mix(q.b.c, "86aabd", 0.42)
+					if not split then
+						on(f, mid - 0.11, mid + 0.11, base, head, n - 0.02, n + 0.16, trim, "Metal")
+					end
+					if h >= 5.4 then
+						on(f, q.u0 + 0.04, q.u1 - 0.04, head, head + 0.2, n - 0.02, n + 0.2, trim, "Metal")
+						on(f, q.u0 + 0.04, q.u1 - 0.04, head + 0.2, q.v1 - 0.04, n - 0.02, n + 0.05, leaf, "SmoothPlastic")
+					end
+					for _, k in { -1, 1 } do
+						local a, b = mid + k * 0.11, if k < 0 then q.u0 + 0.04 else q.u1 - 0.04
+						local lo, hi = math.min(a, b), math.max(a, b)
+						on(f, lo, hi, base + 0.5, head, n - 0.02, n + 0.05, leaf, "SmoothPlastic")
+						on(f, lo, hi, base, base + 0.5, n - 0.02, n + 0.12, trim, "Metal")
+						-- (Its long handle.)
+						local u = mid + k * 0.42
+						on(f, u - 0.07, u + 0.07, base + 1.5, base + 3.4, n + 0.18, n + 0.32, "eef2f4", "Metal")
+						on(f, u - 0.05, u + 0.05, base + 1.7, base + 1.82, n, n + 0.2, "eef2f4", "Metal")
+						on(f, u - 0.05, u + 0.05, base + 3.08, base + 3.2, n, n + 0.2, "eef2f4", "Metal")
+					end
+				end
+			end
+		end
+		local W, H = grid[1], grid[2]
+		local L = f.u1 - f.u0
+		-- (A floor's panel runs on behind whatever stands out further than it does.)
+		local v = f.v0
+		while v < f.v1 - 0.2 do
+			local top = math.min(v + H * 0.25, f.v1)
+			local taken, own = {} :: { { number } }, 0
+			for _, q in rects do
+				if q.v1 > v - 0.1 and q.v0 < top + 0.1 then
+					if q.n1 < 0.16 or q.n0 > 0.1 then
+						table.insert(taken, { q.u0, q.u1 })
+					end
+					if q.v1 - q.v0 < H * 0.5 and q.u1 - q.u0 > L * 0.6 then
+						own += 1
+					end
+				end
+			end
+			if own == 0 then
+				for _, g in gaps(f.u0, f.u1, taken, 0.6) do
+					on(f, g[1], g[2], v, top, -0.03, 0.14, panel, "SmoothPlastic")
+				end
+			end
+			v += H * every
+		end
+		-- (The picture's own start, Builder's OffsetStudsU.)
+		local u = f.u0 + (L % (W * 4)) / 2 % W
+		while u < f.u1 - 0.3 do
+			if u > f.u0 + 0.3 then
+				local taken: { { number } } = {}
+				for _, q in rects do
+					-- (It runs on behind a floor's ledge.)
+					if q.u1 > u - 0.35 and q.u0 < u + 0.35 and (q.n1 < 0.34 or q.n0 > 0.28 or q.v1 - q.v0 > 1.2) then
+						table.insert(taken, { q.v0, q.v1 })
+					end
+				end
+				for _, g in gaps(f.v0, f.v1, taken, 1.5) do
+					on(f, u - 0.11, u + 0.11, g[1], g[2], -0.03, 0.3, metal, "Metal")
+				end
+			end
+			u += W * every
+		end
+	end
 	for _, p in panes do
 		if rest then
 			rest()
@@ -316,9 +502,25 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		end
 		local trim, stone = trimOf[f.wall], stoneOf[f.wall]
 		local front = r.n1
-		-- What the model already has round and across it.
+		-- What the model already has round and across it. (A lamp on the wall, over part of a side,
+		-- doesn't stop it: it runs on behind.)
 		local function bare(u0: number, u1: number, v0: number, v1: number, slopes: boolean?): boolean
-			return clear(f, u0, u1, v0, v1, 0.02, front + 0.2, nil, slopes)
+			if clear(f, u0, u1, v0, v1, 0.02, front + 0.2, nil, slopes) then
+				return true
+			end
+			for _, b in near(f) do
+				if b ~= f.wall and not (slopes and b.slope) then
+					local q = rectOn(f, b)
+					if q.u0 < u1 - 0.03 and q.u1 > u0 + 0.03 and q.v0 < v1 - 0.03 and q.v1 > v0 + 0.03 and q.n0 < front + 0.17 and q.n1 > 0.05 then
+						local across, tall = math.min(q.u1, u1) - math.max(q.u0, u0), math.min(q.v1, v1) - math.max(q.v0, v0)
+						local share = if u1 - u0 > v1 - v0 then across / (u1 - u0) else tall / (v1 - v0)
+						if not b.block or b.pane or b.slope or q.n1 < front + 0.2 or share > 0.45 or q.u1 - q.u0 > 2.6 or q.v1 - q.v0 > 2.6 then
+							return false
+						end
+					end
+				end
+			end
+			return true
 		end
 		local T = if math.min(w, h) < 4 then 0.24 else 0.32
 		local out1 = front + 0.14
@@ -330,6 +532,9 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		-- (Each strip on its own, never a plate behind: client/WindowRooms may open a room there. Each lies a little over the glass's edge; the uprights between the cross pieces.)
 		if plainest then
 			top, low = false, false
+		end
+		if (if top then 1 else 0) + (if low then 1 else 0) + (if left then 1 else 0) + (if right then 1 else 0) == 1 then
+			continue -- (Mostly behind something: one strip by itself looks like a mistake.)
 		end
 		if top then
 			on(f, r.u0 - (if left then T else 0), r.u1 + (if right then T else 0), r.v1 - 0.08, r.v1 + T, 0, out1, trim, "SmoothPlastic")
@@ -351,7 +556,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		local before: { Rect } = {}
 		local split = false -- (the model's own bars)
 		for _, b in near(f) do
-			if b ~= p and b ~= f.wall and not b.slope then
+			if b ~= p and b ~= f.wall and not b.slope and b.block then
 				local q = rectOn(f, b)
 				if q.n1 > front + 0.003 and q.n0 < front + 0.12 and q.u1 > r.u0 + 0.3 and q.u0 < r.u1 - 0.3 and q.v1 > r.v0 + 0.3 and q.v0 < r.v1 - 0.3 then
 					table.insert(before, q)
@@ -389,25 +594,41 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				bar(true, if shop then r.v1 - math.min(1.5, h * 0.28) else r.v0 + h * 0.52, r.u0 + 0.08, r.u1 - 0.08, front + 0.1)
 			end
 		end
-		-- A sill under it and a lintel over it.
+		-- A sill under it and a lintel over it: clear of the next window's, and of the corner stones.
 		local masonry = MASONRY[f.wall.m]
+		local earL, earR = r.u0 - f.u0 - (if masonry then 1.4 else 0.3), f.u1 - r.u1 - (if masonry then 1.4 else 0.3)
+		for _, b in near(f) do
+			if b.pane and b ~= p then
+				local q = rectOn(f, b)
+				if q.v0 < r.v1 + 1 and q.v1 > r.v0 - 1 then
+					if q.u1 <= r.u0 then
+						earL = math.min(earL, (r.u0 - q.u1) / 2 - 0.3)
+					elseif q.u0 >= r.u1 then
+						earR = math.min(earR, (q.u0 - r.u1) / 2 - 0.3)
+					end
+				end
+			end
+		end
+		-- (The same either side, and never less than the frame.)
+		local ear = math.max(T, math.min(earL, earR))
 		if low and not plain and r.v0 - f.v0 > 2 then
-			local e = if masonry then 0.75 else 0.6
+			local e = math.min(ear, if masonry then 0.75 else 0.6)
 			if clear(f, r.u0 - e, r.u1 + e, r.v0 - T - 0.5, r.v0 - T, 0.02, 0.9) then
 				on(f, r.u0 - e, r.u1 + e, r.v0 - T - 0.45, r.v0 - T + 0.05, 0, math.max(0.75, out1 + 0.3), if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic")
 			end
 		end
 		if top and not plain then
-			local e = if masonry then 0.8 else 0.55
+			local e = math.min(ear, if masonry then 0.8 else 0.55)
 			local H = if masonry then 0.7 else 0.45
-			if clear(f, r.u0 - e, r.u1 + e, r.v1 + T, r.v1 + T + H + 0.1, 0.02, 0.6) and r.v1 + T + H < f.v1 - 0.2 then
+			if clear(f, r.u0 - e, r.u1 + e, r.v1 + T, r.v1 + T + H + 0.1, 0.02, 0.6) and r.v1 + T + H < f.v1 - 1.1 then
 				on(f, r.u0 - e, r.u1 + e, r.v1 + T - 0.05, r.v1 + T + H, 0, math.max(0.3, out1 - 0.06), if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic")
 				if masonry and w <= 5 then
 					-- Its keystone.
 					local u = (r.u0 + r.u1) / 2
 					on(f, u - 0.4, u + 0.4, r.v1 + T - 0.15, r.v1 + T + H + 0.2, 0, math.max(0.45, out1 + 0.1), stone, "Limestone")
 				elseif not masonry then
-					on(f, r.u0 - e - 0.2, r.u1 + e + 0.2, r.v1 + T + H - 0.02, r.v1 + T + H + 0.16, 0, 0.62, trim, "SmoothPlastic")
+					local o = math.min(0.2, math.max(0, ear - e))
+					on(f, r.u0 - e - o, r.u1 + e + o, r.v1 + T + H - 0.02, r.v1 + T + H + 0.16, 0, 0.62, trim, "SmoothPlastic")
 				end
 			end
 		end
@@ -557,7 +778,13 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			local n = math.max(3, math.floor(L / 2.6))
 			for i = 0, n do
 				local u = f.u0 + 0.5 + (L - 1) * i / n
-				if clear(f, u - 0.3, u + 0.3, f.v1 - 1.6, f.v1 - 0.75, 0.02, 0.7) then
+				local open = true
+				for _, q in mine do
+					if q.u0 < u + 0.4 and q.u1 > u - 0.4 and q.v1 > f.v1 - 1.65 then
+						open = false
+					end
+				end
+				if open and clear(f, u - 0.3, u + 0.3, f.v1 - 1.6, f.v1 - 0.75, 0.02, 0.7) then
 					on(f, u - 0.28, u + 0.28, f.v1 - 1.5, f.v1 - 0.7, -0.05, 0.36, stone, "Limestone")
 				end
 			end
@@ -686,13 +913,13 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 					for i = 0, n - 1 do
 						-- (Long and short ones in turn; the short ones left to the wall itself on tall walls.)
 						local long = i % 2 == 0
-						if long or n <= 10 then
+						if long or n <= 16 then
 							tried += 1
 							corner(base + i * step + 0.05, base + (i + 1) * step - 0.05, if long then 1.35 else 0.8, if long then 0.8 else 1.35, 0.22, stoneOf[w], "Limestone")
 						end
 					end
 					-- (A stone or two left between windows looks like a mistake: none, then.)
-					if #out - before < tried * 0.5 then
+					if #out - before < tried * 0.7 then
 						while #out > before do
 							table.remove(out)
 						end
@@ -761,6 +988,13 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				end
 			end
 		end
+		-- (Lamps hang under some: a shorter edge leaves them in sight.)
+		local deep = 0.95
+		for _, b in boxes do
+			if b.m == "Neon" and drops == 0 and b.y1 > lowY - 1.1 and b.y0 < lowY and b.x0 < a.x1 and b.x1 > a.x0 and b.z0 < a.z1 and b.z1 > a.z0 then
+				deep = math.clamp(lowY - 0.45 - b.y0, 0.35, deep)
+			end
+		end
 		for i = 0, n - 1 do
 			local u = -s.wide / 2 + step * (i + 0.5)
 			local odd = i % 2 == 1
@@ -770,7 +1004,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			-- The hanging edge.
 			local o = hang
 			local x, z = if s.axis == "x" then s.x + s.sign * o else s.x + u, if s.axis == "x" then s.z + u else s.z + s.sign * o
-			local drop = math.max(0.95, drops + 0.15) + (if odd then 0 else 0.15)
+			local drop = math.max(deep, drops + 0.15) + (if odd then 0 else 0.15)
 			add({ x = x, y = lowY - drop / 2 + 0.15, z = z, w = if s.axis == "x" then 0.14 else step - 0.03, h = drop, d = if s.axis == "x" then step - 0.03 else 0.14, c = if odd then stripe else a.c, m = "Fabric", far = true })
 		end
 	end
@@ -841,12 +1075,93 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 					add({ x = vx, y = y + tall + 0.15, z = vz, w = 1.15, h = 0.3, d = 1.15, c = "7b858b", m = "Metal", s = "Cyl", far = true })
 				end
 			end
+			if tower and roof.y1 > 20 and not (x and z) then
+				-- (A tower's narrow top: a smaller unit.)
+				x, z = spot(2, 1.6, 1.6)
+				if x and z then
+					add({ x = x, y = y + 0.15, z = z, w = 2.2, h = 0.4, d = 1.8, c = "5f696f", m = "Metal", far = true })
+					add({ x = x, y = y + 0.95, z = z, w = 2, h = 1.3, d = 1.6, c = "ccd3d7", m = "Metal", far = true })
+					add({ x = x, y = y + 1.65, z = z, w = 1.3, h = 0.16, d = 1.3, c = "343c42", m = "Metal", s = "Cyl", far = true })
+					for i = 1, 3 do
+						add({ x = x, y = y + 0.45 + i * 0.27, z = z, w = 1.7, h = 0.09, d = 1.68, c = "8b959b", m = "Metal" })
+					end
+				end
+			end
 			local hx, hz = spot(2.6, 2.6, 1)
 			if hx and hz then
 				add({ x = hx, y = y + 0.3, z = hz, w = 2.6, h = 0.7, d = 2.6, c = "8b959b", m = "Metal", far = true })
 				add({ x = hx, y = y + 0.72, z = hz, w = 2.8, h = 0.16, d = 2.8, c = "b9c1c6", m = "Metal", far = true })
 				add({ x = hx, y = y + 0.86, z = hz + 1, w = 0.7, h = 0.14, d = 0.16, c = "3a4248", m = "Metal" })
 			end
+		end
+	end
+
+	-- A glass tower's top: a safety rail round its edge.
+	-- (Not with much on it already: a helicopter pad's lights, a garden.)
+	local busy, first = 0, #out
+	if roof and tower then
+		for _, b in boxes do
+			if b.y0 > roof.y1 - 0.6 and b.y1 > roof.y1 + 0.1 and b.x1 > roof.x0 and b.x0 < roof.x1 and b.z1 > roof.z0 and b.z0 < roof.z1 then
+				busy += 1
+			end
+		end
+	end
+	if roof and tower and roof.y1 > 20 and busy <= 7 then
+		local y, e = roof.y1, 0.35
+		local whole = true
+		local c = "c9d1d6"
+		for _, side in { "n", "s", "e", "w" } do
+			local along = side == "n" or side == "s"
+			local lo, hi = if along then roof.x0 + e else roof.z0 + e, if along then roof.x1 - e else roof.z1 - e
+			local at = if side == "n" then roof.z0 + e elseif side == "s" then roof.z1 - e elseif side == "e" then roof.x1 - e else roof.x0 + e
+			local function bar(a: number, b: number, y0: number, y1: number, t: number): boolean
+				local x0, x1 = if along then a else at - t, if along then b else at + t
+				local z0, z1 = if along then at - t else a, if along then at + t else b
+				if not free(x0, x1, y0 + 0.05, y1, z0, z1, roof, nil, boxes) then
+					return false
+				end
+				add({ x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = (z0 + z1) / 2, w = x1 - x0, h = y1 - y0, d = z1 - z0, c = c, m = "Metal" })
+				return true
+			end
+			if bar(lo - 0.07, hi + 0.07, y + 1.25, y + 1.39, 0.07) then
+				bar(lo + 0.07, hi - 0.07, y + 0.68, y + 0.78, 0.05)
+				local n = math.max(2, math.floor((hi - lo) / 3 + 0.5))
+				-- (Each corner's post belongs to the front and back ones.)
+				for i = if along then 0 else 1, if along then n else n - 1 do
+					local u = lo + (hi - lo) * i / n
+					bar(u - 0.07, u + 0.07, y - 0.05, y + 1.25, 0.07)
+				end
+			else
+				whole = false
+			end
+		end
+		-- (All the way round, or none.)
+		while not whole and #out > first do
+			table.remove(out)
+		end
+	end
+	-- A window cleaner's cradle on one side, two thirds of the way up, on its cables.
+	if cradle then
+		local f, metal = cradle.f, cradle.metal
+		local wide = math.min(5.2, (f.u1 - f.u0) * 0.6)
+		local u = (f.u0 + f.u1) / 2
+		local v = f.v0 + (f.v1 - f.v0) * 0.62
+		if clear(f, u - wide / 2 - 0.3, u + wide / 2 + 0.3, v - 0.3, f.v1, 0.6, 2.1) then
+			local a, b = u - wide / 2, u + wide / 2
+			on(f, a, b, v, v + 0.18, 0.6, 1.9, "6b757b", "Metal", true)
+			on(f, a, b, v + 0.18, v + 0.6, 1.8, 1.9, "f2b632", "Metal", true)
+			on(f, a, b, v + 1.25, v + 1.37, 1.78, 1.9, "f2b632", "Metal")
+			on(f, a, b, v + 1.25, v + 1.37, 0.6, 0.72, "f2b632", "Metal")
+			for _, k in { a + 0.06, b - 0.06 } do
+				on(f, k - 0.06, k + 0.06, v + 0.18, v + 1.25, 1.78, 1.9, "f2b632", "Metal")
+				on(f, k - 0.06, k + 0.06, v + 0.18, v + 1.25, 0.6, 0.72, "f2b632", "Metal")
+				on(f, k - 0.05, k + 0.05, v + 1.3, v + 1.42, 0.72, 1.78, "f2b632", "Metal")
+				-- (Its cable, up to an arm over the edge.)
+				on(f, k - 0.04, k + 0.04, v + 1.42, f.v1 - 0.3, 1.21, 1.29, "3a4248", "Metal")
+				on(f, k - 0.1, k + 0.1, f.v1 - 0.3, f.v1 - 0.08, -0.03, 1.4, metal, "Metal")
+			end
+			-- (A bucket.)
+			on(f, a + 0.7, a + 1.25, v + 0.18, v + 0.78, 1, 1.55, "2f7fc1", "SmoothPlastic", nil, "Cyl")
 		end
 	end
 	return out
