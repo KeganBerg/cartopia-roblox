@@ -21,6 +21,7 @@ local EK = require(Shared:WaitForChild("EruptionKit")) :: any
 local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
+local Ash = require(script.Parent.EruptionAsh) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Notices = require(script.Parent.Notices) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
@@ -31,6 +32,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Show = require(script.Parent.EruptionShow) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Cards = require(script.Parent:WaitForChild("Popups"):WaitForChild("LavaCards")) :: any
+local Call = require(script.Parent:WaitForChild("Popups"):WaitForChild("EruptionCall")) :: any
 
 local Client = {}
 
@@ -140,7 +142,7 @@ end
 
 -- ---- The run --------------------------------------------------------------------------------------------------
 
-type Run = { go: number, next: number, x: number, z: number, at: number, said: number, ended: boolean, hit: { [number]: boolean }, tight: boolean }
+type Run = { go: number, next: number, x: number, z: number, at: number, said: number, ended: boolean, hit: { [number]: boolean }, tight: boolean, look: boolean }
 local down: number? = nil -- when the wave they're down for goes
 local run: Run? = nil
 
@@ -149,7 +151,38 @@ local function carRoot(): BasePart?
 	return if root and player:GetAttribute("Driving") == true then root else nil
 end
 
+-- While they count down the view's round in front of the car, looking back over it at the lake coming up
+-- over the rim behind them; then it swings round to the chase view before "GO!".
+local LOOK_TILL, SWING = -2, 1.7 -- seconds before it's let go that it's round; how long the swing takes
+local function stepLook(r: Run, t: number)
+	if not r.look then
+		return
+	end
+	local root = carRoot()
+	if t >= LOOK_TILL or not root then
+		r.look = false
+		CarDrive.showCam, CarDrive.showBlend = nil, 0
+		return
+	end
+	local k = math.clamp((t - LOOK_TILL + SWING) / SWING, 0, 1)
+	k = k * k * k * (k * (6 * k - 15) + 10)
+	local p = root.CFrame.Position
+	local way = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	way = if way.Magnitude > 0.01 then way.Unit else Vector3.zAxis
+	local side = Vector3.new(-way.Z, 0, way.X)
+	-- (Round the outside of the road, and high enough to see the rim over the boards by the line.)
+	local a = -(0.62 - 0.03 * t) * (1 - k) - math.pi * k
+	local far, up = 15 + 2 * k, 12 - 5.6 * k + 1.5 * math.sin(math.pi * k)
+	local from = p + (way * math.cos(a) + side * math.sin(a)) * far + Vector3.new(0, up, 0)
+	local to = (Show.RIM :: Vector3):Lerp(p + way * 26 + Vector3.new(0, 3, 0), k)
+	CarDrive.showCam = CFrame.lookAt(from, to)
+	CarDrive.showBlend = 1 - math.clamp((k - 0.7) / 0.3, 0, 1)
+end
+
 local function finish()
+	if run and run.look then
+		CarDrive.showCam, CarDrive.showBlend = nil, 0
+	end
 	run = nil
 	CarDrive.held = false
 	CarDrive.medium = nil
@@ -186,7 +219,10 @@ local function onEvent(e: any)
 		if not run then
 			Client.pill(nil)
 		end
-		SandKit.toast(WHY_NO[e.why] or WHY_NO.car)
+		-- (Gone off somewhere else, or down in the forge: they know they've left.)
+		if e.why ~= "late" or player:GetAttribute("OnIsland") == true then
+			SandKit.toast(WHY_NO[e.why] or WHY_NO.car)
+		end
 	elseif e.op == "grid" then
 		down = nil
 		Cards.close()
@@ -196,7 +232,7 @@ local function onEvent(e: any)
 		CarDrive.held = true
 		CarDrive.medium = Eruption.MEDIUM
 		CarDrive.place(CFrame.lookAt(Vector3.new(x, y + 4, z), Vector3.new(x + dx, y + 4, z + dz)))
-		run = { go = e.go, next = 1, x = x, z = z, at = now(), said = 4, ended = false, hit = {}, tight = false }
+		run = { go = e.go, next = 1, x = x, z = z, at = now(), said = 4, ended = false, hit = {}, tight = false, look = not Motion.reduced() and now() < e.go + LOOK_TILL - SWING - 0.6 }
 		RaceLock.set("lavarun", function()
 			send("quit")
 		end, true, "LEAVE RUN")
@@ -233,6 +269,7 @@ Client._event = onEvent
 -- One frame of it.
 local function stepRun(r: Run, unix: number)
 	local t = unix - r.go
+	stepLook(r, t)
 	if t < 0 then
 		local n = math.ceil(-t)
 		if n <= 3 and n < r.said then
@@ -652,14 +689,31 @@ local function slow(unix: number, eye: Vector3)
 	end
 end
 
--- The first eruption of a weekend they're about for: told once.
-local told = 0
-local function tell(unix: number, st: any)
+-- The first eruption of a weekend they're about for: a card from the minute before, its GO straight up
+-- there (Popups/EruptionCall). Once: busy through one, they're asked at the next.
+local told, asked = 0, 0
+local began = os.clock()
+local function tell(unix: number, st: any, at: Vector3)
 	local week = Eruption.week(unix)
-	if st.phase == "on" and st.t < 200 and told ~= week and not run then
-		told = week
-		Notices.toast("🌋 Mount Ember is erupting on Mango Key! Race the lava down", "news", "ember")
+	if told == week or asked == st.at or not Eruption.calls(unix) then
+		return
 	end
+	if run or down or os.clock() - began < 45 or player:GetAttribute("NeedsPlot") == true or RaceLock.active() or player:GetAttribute("Racing") == true then
+		return
+	end
+	-- (Up there already, they can see for themselves.)
+	if (Vector2.new(at.X, at.Z) - Vector2.new(V.x, V.z)).Magnitude < 620 then
+		return
+	end
+	asked = st.at
+	Notices.card("eruption", function(): GuiObject?
+		local root = SandKit.hud()
+		if not root or not Eruption.calls(now()) then
+			return nil
+		end
+		told = week
+		return Call.card(root, now)
+	end, { rank = 2 })
 end
 
 local acc, lazy = 0, 0
@@ -684,10 +738,12 @@ function Client.step(dt: number)
 			Client.pill(nil)
 		end
 		Show.step(unix, eye, false)
-		tell(unix, Eruption.state(unix))
+		Ash.step(unix, false)
+		tell(unix, Eruption.state(unix), eye)
 		return
 	end
 	Show.step(unix, eye, true)
+	Ash.step(unix, true)
 	local st = Eruption.state(unix)
 	stepShake(unix, st, eye)
 	stepDesk(unix, eye)
@@ -705,7 +761,7 @@ function Client.step(dt: number)
 			p.Enabled = run == nil and down == nil and p:GetAttribute("InCar") == (player:GetAttribute("Driving") == true)
 		end
 		slow(unix, eye)
-		tell(unix, st)
+		tell(unix, st, eye)
 		if down and not run then
 			if unix > down + 2 then
 				down = nil

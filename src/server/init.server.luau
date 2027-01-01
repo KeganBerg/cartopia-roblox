@@ -6772,6 +6772,16 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 					return nil, "no storm"
 				end
 			end
+			if arg == "eruption" then
+				-- Mount Ember (the MOUNT EMBER card's GO, client/Popups/EruptionCall): its car park at the
+				-- top, in your car facing the start gate; only from the minute before it blows till the
+				-- last wave's gone.
+				local Ember = require(ReplicatedStorage.Shared:WaitForChild("Eruption")) :: any
+				spot = if Ember.calls(workspace:GetServerTimeNow()) then (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).spot("mountember") else nil
+				if not spot then
+					return nil, "no eruption"
+				end
+			end
 			if not spot then
 				return nil, "no such place"
 			end
@@ -6779,7 +6789,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			-- (Velora Arena opens with Velora. The After Dark meet's GO always takes you: its card
 			-- is how a new player finds it, and nothing else on the card says where Velora is;
 			-- play-test 2026-12-24.)
-			local gate = if arg == "afterdark" or arg == "storm" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
+			local gate = if arg == "afterdark" or arg == "storm" or arg == "eruption" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end

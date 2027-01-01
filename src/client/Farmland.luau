@@ -325,6 +325,9 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	end
 	if p.fire or p.heat then
 		-- Heat shimmers over a fire (client/HeatHaze).
+		if p.flow then
+			part:SetAttribute("HeatSoft", true) -- (close over you in a room: thinner)
+		end
 		part:AddTag("HeatSource")
 	end
 	if p.clock then
