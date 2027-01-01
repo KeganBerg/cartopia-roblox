@@ -28,6 +28,9 @@ local SIT = 0.36
 local OUT = 0.32 -- and to slide out again
 local WIDE = 0.65 -- how far open the door is before they go through it
 local LATE = 1.4 -- a driver who hasn't come by then isn't waited for
+local SHAPES = 1.2 -- nor a door whose shapes aren't in
+local JUMP = 60 -- studs a second: nobody walks that fast, they've been put somewhere else
+local HELD = 0.6 -- and how long what put them there has to show itself
 local AWAY = 6 -- studs a second: driving off
 
 type Arrival = {
@@ -41,6 +44,7 @@ type Arrival = {
 	sitting: number?,
 	climb: Climb.Figure?, -- how they get in over its side
 	hid: Instance?, -- their driver, put out of sight till they sit
+	late: number, -- when it's no longer waited for
 }
 
 local arrivals: { [Player]: Arrival } = {}
@@ -50,6 +54,12 @@ type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, 
 local leaving: { [Player]: { car: Model, door: any, ghost: Ghost? } } = {}
 local outs: { [Player]: { ghost: Ghost, character: Model } } = {}
 local stood: { [Player]: CFrame } = {} -- where each was last on foot
+-- The server moves someone getting in to the car's place, and that gets here before their new car does: where they
+-- were till then, and them, still to be seen standing there (they stood inside the truck: Studio, 2027-01-01).
+type Jump = { from: CFrame, t: number, figure: Model?, character: Model? }
+local jumps: { [Player]: Jump } = {}
+-- The door of a car they're sat in, standing still: put up unseen, drawn by the time they get out.
+local resting: { [Player]: { car: Model, door: any, again: number } } = {}
 
 local function loudness(d: number): number
 	return math.clamp(1 - d / 70, 0, 1) * 0.6
@@ -113,6 +123,14 @@ local function putAway(m: Model?)
 	end
 end
 
+local function dropRest(player: Player)
+	local r = resting[player]
+	resting[player] = nil
+	if r and r.door and CarDoor.isUp(r.door) then
+		CarDoor.shutOther(r.door, 0)
+	end
+end
+
 -- The new car takes over from the old one.
 local function show(a: Arrival)
 	if a.shown then
@@ -138,12 +156,15 @@ local function finish(player: Player, wait: number)
 		CarDrive.show(a.hid :: any, true)
 	end
 	putAway(a.figure)
+	if a.climb then
+		Climb.size(a.climb.model, 1)
+	end
 	if a.door then
 		CarDoor.shutOther(a.door, wait)
 	end
 end
 
-local function ghostOf(driver: Instance, side: number, base: CFrame, car: Model): Ghost?
+local function ghostOf(driver: Instance, side: number, base: CFrame, car: Model, character: Instance?): Ghost?
 	local ok, copy = pcall(function()
 		return driver:Clone()
 	end)
@@ -160,7 +181,7 @@ local function ghostOf(driver: Instance, side: number, base: CFrame, car: Model)
 			table.insert(g.at, base:ToObjectSpace(d.CFrame))
 		end
 	end
-	g.climb = Climb.figure(copy, car:GetAttribute("Model"), car:GetScale())
+	g.climb = Climb.figure(copy, car:GetAttribute("Model"), car:GetScale(), character)
 	if g.climb then
 		g.from = base:ToObjectSpace(Climb.base(g.climb))
 	end
@@ -209,13 +230,68 @@ local function dropLeaving(player: Player)
 	end
 end
 
+-- The car they left, if that's where `at` is.
+local function carOf(player: Player, at: Vector3): Model?
+	local f = folder()
+	for _, m in if f then f:GetChildren() else {} do
+		if m:IsA("Model") and m:GetAttribute("Owner") == player.UserId then
+			local off = m:GetPivot().Position - at
+			if Vector3.new(off.X, 0, off.Z).Magnitude < 2 and math.abs(off.Y) < 8 then
+				return m
+			end
+		end
+	end
+	return nil
+end
+
+-- They've been put somewhere else: no longer held where they were (`back`: to be seen again where they are).
+local function land(player: Player, back: boolean): Jump?
+	local j = jumps[player]
+	jumps[player] = nil
+	if j and back then
+		putAway(j.figure)
+		if j.character and j.character.Parent then
+			CarDrive.show(j.character, true)
+		end
+	end
+	return j
+end
+
 -- Another player on foot (called each frame): where they stand.
 function OtherBoarding.foot(player: Player, root: BasePart, dt: number)
 	if arrivals[player] then
 		finish(player, 0)
 	end
-	stood[player] = root.CFrame
 	local o = outs[player]
+	local was, here = stood[player], root.CFrame
+	stood[player] = here
+	local j = jumps[player]
+	if was and not o then
+		local far = (here.Position - was.Position).Magnitude
+		if far > 0.6 and far > JUMP * dt then
+			if not j or (not j.character and j.t > 0.1) then
+				-- (More than a frame or two since: another move.)
+				j = { from = was, t = 0, figure = nil, character = nil }
+				jumps[player] = j
+			end
+		end
+	end
+	if j then
+		j.t += dt
+		local old = carOf(player, here.Position)
+		if old and not o and not j.character and root.Parent then
+			-- (Put in the car they left here: the new one's on its way.)
+			j.character = root.Parent :: Model
+			j.figure = figure(j.character :: Model, root, j.from)
+		end
+		if j.character and (j.character.Parent == nil or j.t > HELD or o) then
+			land(player, true)
+		elseif j.t > HELD or o then
+			jumps[player] = nil
+		elseif j.character then
+			CarDrive.show(j.character, false)
+		end
+	end
 	if o then
 		local g = o.ghost
 		g.t += dt
@@ -234,8 +310,19 @@ end
 function OtherBoarding.arrive(player: Player, character: Model, root: BasePart, car: Model, d: number)
 	finish(player, 0)
 	endOut(player)
+	dropRest(player)
 	local at = stood[player]
 	stood[player] = nil
+	local j = land(player, false)
+	if j and at and j.t < HELD and (at.Position - root.CFrame.Position).Magnitude < 3 then
+		at = j.from
+	end
+	if j then
+		putAway(j.figure)
+		if j.character then
+			CarDrive.show(j.character, true) -- (The server's hidden them by now: this only lets go.)
+		end
+	end
 	if car:GetAttribute("Door") ~= "in" or not at or d > (if Detail.low() then NEAR_LOW else NEAR) or (at.Position - root.CFrame.Position).Magnitude > 30 then
 		return
 	end
@@ -248,12 +335,47 @@ function OtherBoarding.arrive(player: Player, character: Model, root: BasePart, 
 	end
 	local a: Arrival = {
 		car = car, t = 0, old = old, figure = figure(character, root, at), door = nil, shown = false,
-		sitAt = if old then DRAWN else DRAWN + STEP, sitting = nil, hid = nil, climb = nil,
+		sitAt = if old then DRAWN else DRAWN + STEP, sitting = nil, hid = nil, climb = nil, late = LATE,
 	}
 	arrivals[player] = a
 	CarDrive.show(car, false)
 	-- (With no car there before, the new one's own is put up, to open as soon as it's shown.)
 	a.door = CarDoor.other(old or car, car:GetAttribute("Model"), loudness(d), old == nil)
+end
+
+-- The new car's door, whose shapes had only to come: opened once they're in and drawn. Not waited for past SHAPES.
+local function late(a: Arrival, d: number)
+	local id = a.car:GetAttribute("Model")
+	a.door = CarDoor.other(a.car, id, loudness(d))
+	if a.door then
+		a.sitAt, a.late = a.t + DRAWN + STEP, a.t + LATE
+	elseif CarDoor.has(id) and not CarDoor.ready(id) and a.t < SHAPES then
+		a.sitAt = math.huge
+	else
+		a.sitAt = a.t
+	end
+end
+
+-- Sat in it, standing still, near by: its door's put up, unseen (as client/CarDoor.near does your own).
+local function rest(player: Player, car: Model, d: number, speed: number, dt: number)
+	local r = resting[player]
+	if r and (r.car ~= car or speed > AWAY or d > NEAR_LOW) then
+		dropRest(player)
+		return
+	end
+	if speed > 1 or d > NEAR_LOW or leaving[player] or (r and r.door) or not CarDoor.has(car:GetAttribute("Model")) then
+		return
+	end
+	if not r then
+		r = { car = car, door = nil, again = 1 } -- (Once the one they got in by has shut.)
+		resting[player] = r
+	end
+	local wait = r :: any
+	wait.again -= dt
+	if wait.again <= 0 and CarDoor.others() < 2 then
+		wait.again = 1
+		wait.door = CarDoor.other(car, car:GetAttribute("Model"), 0, true)
+	end
 end
 
 -- Each frame while they drive: after client/OtherCars has placed the car (`loose`: its body's placed by it,
@@ -263,11 +385,19 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 	local l = leaving[player]
 	if car:GetAttribute("Door") == "out" then
 		if not l and speed < AWAY and d < (if Detail.low() then NEAR_LOW else NEAR) then
-			local door = CarDoor.other(car, car:GetAttribute("Model"), loudness(d))
+			local r = resting[player]
+			resting[player] = nil
+			local door = if r and r.car == car and r.door and CarDoor.isUp(r.door) then r.door else nil
+			if door then
+				door.loud = loudness(d)
+				CarDoor.openOther(door)
+			else
+				door = CarDoor.other(car, car:GetAttribute("Model"), loudness(d))
+			end
 			local driver = car:FindFirstChild("Driver")
 			leaving[player] = {
 				car = car, door = door,
-				ghost = if driver and not arrivals[player] then ghostOf(driver, if door then door.entry.side else 1, root.CFrame * CFrame.Angles(0, math.pi, 0), car) else nil,
+				ghost = if driver and not arrivals[player] then ghostOf(driver, if door then door.entry.side else 1, root.CFrame * CFrame.Angles(0, math.pi, 0), car, root.Parent) else nil,
 			}
 		elseif l and l.car == car and l.ghost then
 			-- (It rides along with them, till they've gone from the seat.)
@@ -287,6 +417,7 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 	end
 	local a = arrivals[player]
 	if not a then
+		rest(player, car, d, speed, dt)
 		return
 	end
 	if a.car ~= car or speed > AWAY then
@@ -305,10 +436,12 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 				CarDoor.openOther(a.door)
 			else
 				-- (Its door's shapes have only just come: they wait for it to be drawn.)
-				a.door = CarDoor.other(car, car:GetAttribute("Model"), loudness(d))
-				a.sitAt = if a.door then a.t + DRAWN + STEP - 0.1 else a.t
+				late(a, d)
 			end
 		end
+	end
+	if a.shown and not a.door and not a.sitting and a.sitAt > a.t then
+		late(a, d)
 	end
 	if a.sitting then
 		a.sitting = math.min(1, a.sitting + dt / (if a.climb then Climb.IN else SIT))
@@ -334,7 +467,7 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 	end
 	-- (Not through a door that's still opening.)
 	local ajar = a.door ~= nil and CarDoor.isUp(a.door) and a.door.swing.at < WIDE
-	if a.t < a.sitAt or ((not driver or ajar) and a.t < LATE) then
+	if a.t < a.sitAt or ((not driver or ajar) and a.t < a.late) then
 		if driver then
 			CarDrive.show(driver :: any, false)
 			a.hid = driver
@@ -349,8 +482,13 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 	a.hid = nil
 	putAway(a.figure)
 	a.figure = nil
+	if not a.door and CarDoor.lid(car:GetAttribute("Model")) then
+		-- (Not through the glass: its dome never came.)
+		finish(player, 0)
+		return
+	end
 	a.sitting = 0
-	a.climb = Climb.figure(driver, car:GetAttribute("Model"), car:GetScale())
+	a.climb = Climb.figure(driver, car:GetAttribute("Model"), car:GetScale(), root.Parent)
 end
 
 -- A car somebody's left: put away if it's your own (your screen has its own copy of it: client/GetIn),
@@ -374,6 +512,7 @@ end
 -- They're out of the car they drove (`car`), or gone.
 function OtherBoarding.left(player: Player, car: Model)
 	finish(player, 0)
+	dropRest(player)
 	local l = leaving[player]
 	leaving[player] = nil
 	if l and l.door then
@@ -399,6 +538,8 @@ function OtherBoarding.forget(player: Player)
 	finish(player, 0)
 	endOut(player)
 	dropLeaving(player)
+	dropRest(player)
+	land(player, true)
 	stood[player] = nil
 end
 

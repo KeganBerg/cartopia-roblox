@@ -97,11 +97,13 @@ local function friend(player)
 		return attributes[k]
 	end
 	task.wait(6)
+	workspace:SetAttribute("MoRounds", #MODELS * 3)
+	workspace:SetAttribute("MoModels", table.concat(MODELS, ","))
+	workspace:SetAttribute("MoCar", ground)
+	workspace:SetAttribute("MoRound", 1)
 	player:SetAttribute("MoRun", "friend")
 	task.wait(4)
 	local at = ground
-	workspace:SetAttribute("MoRounds", #MODELS * 3)
-	workspace:SetAttribute("MoModels", table.concat(MODELS, ","))
 	for round = 1, #MODELS * 3 do
 		workspace:SetAttribute("MoRound", round)
 		local model = MODELS[math.ceil(round / 3)]
@@ -124,6 +126,7 @@ local function friend(player)
 		local left = GetIn.exit(fake, {})
 		print("MO stand-in out", round, left ~= nil)
 		at = left or at
+		workspace:SetAttribute("MoCar", at)
 		task.wait(3.5)
 	end
 	print("MOEND friend server")

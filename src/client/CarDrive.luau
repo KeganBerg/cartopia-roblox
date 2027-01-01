@@ -152,7 +152,7 @@ end
 -- The driver at the wheel (server/Driver seats them; shared/DriverPose): what they're moved from as they
 -- drive, the car's middle from the root, and each of their drawn parts: the body part it is or hangs
 -- from, and where it hangs.
-type Seated = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, from: CFrame, parts: { [number]: { on: string, off: CFrame? } } }
+type Seated = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, from: CFrame, model: Model, tall: number, parts: { [number]: { on: string, off: CFrame? } } }
 
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
 type Body = { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State, seat: { [number]: boolean }?, driver: Seated? }
@@ -362,7 +362,7 @@ local function seated(copy: Model, car: Model, copies: { BasePart }, rel: { CFra
 	end
 	-- (Where the car stands is worked out from the root: its own pivot stays where it was made as it's
 	-- driven off, and they'd be drawn up through the roof.)
-	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, parts = parts }
+	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, model = driver, tall = Climb.tall(driver, player.Character), parts = parts }
 end
 
 -- The ground under each wheel (below), and a car's springs come to rest on it before it's first seen: they start out
@@ -410,6 +410,9 @@ end
 local function takeSeat(made: Body)
 	-- (Or over its side, a car without one: only just got in where it stood, not called for or won.)
 	local climb = Climb.of(made.car:GetAttribute("Model"))
+	if climb and not CarDoor.isOpen() and CarDoor.has(made.car:GetAttribute("Model")) then
+		climb = nil -- (A glass dome that isn't open: not through the glass.)
+	end
 	if not CarDoor.isOpen() and not (climb and over) then
 		return
 	end
@@ -652,7 +655,7 @@ end
 -- Has them climb out over its side, if that's how one gets out of this car: how long that takes (0: it has a door).
 function CarDrive.climbOut(): number
 	local climb = body and body.driver and Climb.of(body.car:GetAttribute("Model"))
-	if not climb then
+	if not climb or (CarDoor.has((body :: Body).car:GetAttribute("Model")) and not CarDoor.isOpen()) then
 		return 0
 	end
 	climbing, sitting, leavingFor = climb, nil, 0
@@ -960,11 +963,15 @@ local function renderStep(dt: number)
 		local driver = body.driver
 		if driver then
 			local pose
+			local growth = 1
 			if leavingFor and climbing then
 				leavingFor += dt
-				pose = Climb.pose(driver.rig, driver.cab, driver.scale, driver.lean, climbing, 1 - leavingFor / Climb.OUT, Climb.OFF)
+				local u = 1 - leavingFor / Climb.OUT
+				growth = Climb.growth(u, driver.tall)
+				pose = Climb.pose(driver.rig, driver.cab, driver.scale, driver.lean, climbing, u, Climb.OFF, driver.tall)
 			elseif sitting and climbing then
-				pose = Climb.pose(driver.rig, driver.cab, driver.scale, driver.lean, climbing, sitting)
+				growth = Climb.growth(sitting, driver.tall)
+				pose = Climb.pose(driver.rig, driver.cab, driver.scale, driver.lean, climbing, sitting, nil, driver.tall)
 				if not boarded and sitting > 0.85 then
 					boarded = true
 					Suspension.board(sway)
@@ -972,10 +979,11 @@ local function renderStep(dt: number)
 			else
 				pose = DriverPose.pose(driver.rig, driver.cab, driver.scale, driver.lean, DriverPose.move(state.steer, side, eased(dt)))
 			end
+			Climb.size(driver.model, growth)
 			local seat = base * driver.from
 			for i, d in driver.parts do
 				local on = pose[d.on]
-				cfs[i] = if d.off then seat * on * d.off else seat * on
+				cfs[i] = if d.off then seat * on * Climb.worn(d.off, growth) else seat * on
 			end
 		end
 		if sitting then

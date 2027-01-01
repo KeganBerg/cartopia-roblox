@@ -493,14 +493,22 @@ end
 -- What a friend sees as somebody gets in and out (server/LeftCars, client/OtherBoarding).
 local function friend()
 	local other = { Character = workspace:WaitForChild("StandIn", 20) }
-	-- (From the driver's side, near enough to see the door.)
+	-- (From the driver's side, near enough to see the door: from the front one time, the back the next.)
+	local Catalog = require(Shared.Models.Catalog)
+	local models = string.split(workspace:GetAttribute("MoModels") or "civic,miata", ",")
 	view = function()
+		local at, round = workspace:GetAttribute("MoCar"), workspace:GetAttribute("MoRound") or 1
 		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
-		if root then
-			local flat = root.Position
-			return CFrame.lookAt(flat + Vector3.new(13, 6, 11), flat)
+		if not at or not root then
+			return nil
 		end
-		return nil
+		if (root.Position - at.Position).Magnitude > 9 then
+			at = at.Rotation + root.Position - Vector3.new(0, 3, 0) -- (driven off)
+		end
+		local id = models[math.ceil(round / 3)]
+		local how = Catalog.DOORS[id] or (Catalog.CLIMBS or {})[id]
+		local look = at * Vector3.new(0, 3, 0)
+		return CFrame.lookAt(at * Vector3.new((if how then how.side else 1) * 14, 6.5, if round % 3 == 2 then -7 else 7), look)
 	end
 	local function count(m)
 		local n = 0
@@ -609,13 +617,17 @@ local function mine()
 			print(string.format("MO %.3f %s: %s", os.clock() - t0, tostring(player:GetAttribute("MoAt")), now))
 		end
 	end)
+	-- (Out of the view over the town: no car can be called from there.)
+	require(Client:WaitForChild("TownCamera")).setWalking(true, true)
 	local own = (store.useGame.getState().cars or {})[1]
 	for _, id in string.split(workspace:GetAttribute("MoModels") or "", ",") do
 		on = false
 		view = nil
 		put:InvokeServer(at, false, id)
 		task.wait(11) -- (A car can be called once in ten seconds.)
-		print("MO mine", id, own and GetIn.spawn(own.uid))
+		print("MO mine", id, own and GetIn.spawn(own.uid, function(why)
+			print("MO mine says", why)
+		end))
 		task.wait(4)
 		local side = CarDoor.side()
 		for round = 1, 2 do

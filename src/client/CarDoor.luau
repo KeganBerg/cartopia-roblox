@@ -50,6 +50,10 @@ local CarDoor = {}
 -- hidden once they've stood there this long, and drawn over it for at least COVER.
 local DRAWN = 0.4
 local COVER = 0.1
+-- A kind of door nobody's opened yet takes longer still: 0.4 wasn't enough for the first one of a car, and its
+-- body was gone for a frame (Studio, 2027-01-01).
+local FIRST = 0.7
+local drawn: { [string]: boolean } = {}
 local UNSEEN = 0.985 -- (see-through enough not to be seen, and still drawn)
 -- The windows wait down inside the doors: exactly on the car's own, the two flicker.
 local LIFT = 0.85 -- how far a dome lifts, as a share of a door's swing
@@ -113,6 +117,12 @@ function CarDoor.ready(id: any): boolean
 		warm[id] = true
 	end)
 	return warm[id]
+end
+
+-- Whether its door's a glass dome over the seats.
+function CarDoor.lid(id: any): boolean
+	local entry = entryOf(id)
+	return entry ~= nil and entry.lid == true
 end
 
 function CarDoor.has(id: any): boolean
@@ -282,9 +292,17 @@ local function letGo(o: Open)
 	o.car, o.ref = nil, nil
 end
 
+-- How much longer its pieces need before the car can be hidden behind them.
+local function cover(o: Open): number
+	return math.max(COVER, (if drawn[o.id] then DRAWN else FIRST) - (os.clock() - o.up))
+end
+
 local function drop(which: Open?)
 	local o = which or now
 	if o then
+		if os.clock() - o.up > FIRST then
+			drawn[o.id] = true
+		end
 		if o == now then
 			now = nil
 		else
@@ -543,7 +561,7 @@ function CarDoor.open(car: Model, id: any): number
 		return 0
 	end
 	o.near = false
-	o.cover = math.max(COVER, DRAWN - (os.clock() - o.up))
+	o.cover = cover(o)
 	lastSide = entry.side
 	sound(1.8, 0.14)
 	Swing.open(o.swing)
@@ -600,11 +618,16 @@ function CarDoor.other(car: Model, id: any, loud: number, unseen: boolean?): any
 	return o
 end
 
+-- How many other players' doors are up just now.
+function CarDoor.others(): number
+	return #others
+end
+
 function CarDoor.openOther(o: any)
 	if not o.near or not table.find(others, o) then
 		return
 	end
-	o.near, o.cover = false, math.max(COVER, DRAWN - (os.clock() - o.up))
+	o.near, o.cover = false, cover(o)
 	sound(1.8, 0.14 * o.loud)
 	Swing.open(o.swing)
 	draw(o)

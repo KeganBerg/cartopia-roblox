@@ -31,11 +31,67 @@ local function ease(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
+-- A driver's drawn smaller than the player on foot, to fit the cabin (server/Driver). Getting in over the side
+-- there's nothing to hide that, so they're their own size on the ground and come down to the seat's on the way:
+-- how many times the driver's size they are `u` of the way in (`tall`: on foot).
+function Climb.growth(u: number, tall: number?): number
+	return 1 + ((tall or 1) - 1) * (1 - ease(math.clamp((u - 0.15) / 0.7, 0, 1)))
+end
+
+-- How many times the driver's size `character`, the same person on foot, is.
+function Climb.tall(driver: Instance, character: Instance?): number
+	local a, b = driver:FindFirstChild("UpperTorso"), character and character:FindFirstChild("UpperTorso")
+	if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+		return math.clamp(b.Size.Y / a.Size.Y, 1, 3)
+	end
+	return 1
+end
+
+-- Draws them `growth` times the driver's size. (Their parts have to be put in place again after.)
+local sizes: { [Model]: { own: number, now: number } } = setmetatable({}, { __mode = "k" }) :: any
+function Climb.size(driver: Model, growth: number)
+	local was = sizes[driver]
+	if not was then
+		if growth == 1 then
+			return
+		end
+		was = { own = driver:GetScale(), now = 1 }
+		sizes[driver] = was
+	end
+	if math.abs(was.now - growth) > 1e-3 or (growth == 1 and was.now ~= 1) then
+		was.now = growth
+		driver:ScaleTo(was.own * growth)
+	end
+end
+
+-- Something worn, held at `off` from a body part, at that size.
+function Climb.worn(off: CFrame, growth: number): CFrame
+	return if growth == 1 then off else off + off.Position * (growth - 1)
+end
+
+-- A rig's measurements, all lengths, `k` times as big.
+local function bigger(v: any, k: number): any
+	if type(v) == "number" or typeof(v) == "Vector3" then
+		return v * k
+	elseif type(v) == "table" then
+		local t = {}
+		for key, x in v do
+			t[key] = if key == "sx" then x else bigger(x, k)
+		end
+		return t
+	end
+	return v
+end
+
 -- Where every part of them is (in the car's own frame, as DriverPose.pose) `u` of the way in: 0 standing by the
 -- car, 1 in the seat, hands on the wheel. `off`: how far from the car's middle they stand, level with it (as
--- they get out: where server/GetIn puts them).
-function Climb.pose(rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, how: Side, u: number, off: number?): { [string]: CFrame }
+-- they get out: where server/GetIn puts them). `tall`: Climb.tall.
+function Climb.pose(rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, how: Side, u: number, off: number?, tall: number?): { [string]: CFrame }
 	u = math.clamp(u, 0, 1)
+	local growth = Climb.growth(u, tall)
+	if growth ~= 1 then
+		rig = bigger(rig, growth)
+	end
 	local s1 = rig.sides[1]
 	local leg, arm = s1.ta + s1.tb, s1.a + s1.b1 + s1.b2
 	local hip = cab.hip * scale
@@ -76,11 +132,11 @@ function Climb.pose(rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, l
 	})
 end
 
-export type Figure = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, how: Side, seat: CFrame, torso: BasePart, parts: { BasePart }, on: { { name: string, off: CFrame? } } }
+export type Figure = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, how: Side, seat: CFrame, torso: BasePart, model: Model, tall: number, parts: { BasePart }, on: { { name: string, off: CFrame? } } }
 
 -- A driver as they sit (server/Driver's copy of the player, or a copy of that), ready to be moved. nil: that car
--- isn't climbed into, or they can't be posed.
-function Climb.figure(driver: Instance, id: any, scale: number): Figure?
+-- isn't climbed into, or they can't be posed. `character`: the player on foot.
+function Climb.figure(driver: Instance, id: any, scale: number, character: Instance?): Figure?
 	local how = Climb.of(id)
 	local cab = how and ((require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).CABINS or {})[id]
 	local lean = driver:GetAttribute("Lean")
@@ -89,7 +145,7 @@ function Climb.figure(driver: Instance, id: any, scale: number): Figure?
 	end
 	local rig = DriverPose.measure(driver)
 	local f: Figure = {
-		rig = rig, cab = cab, scale = scale, lean = lean, how = how, parts = {}, on = {},
+		rig = rig, cab = cab, scale = scale, lean = lean, how = how, parts = {}, on = {}, model = driver, tall = Climb.tall(driver, character),
 		seat = Climb.pose(rig, cab, scale, lean, how, 1).LowerTorso, torso = driver:FindFirstChild("LowerTorso") :: BasePart,
 	}
 	for _, p in driver:GetDescendants() do
@@ -116,13 +172,15 @@ end
 
 -- Moves them `u` of the way in, the car standing at `base` (its nose along +Z).
 function Climb.move(f: Figure, base: CFrame, u: number, off: number?)
-	local pose = Climb.pose(f.rig, f.cab, f.scale, f.lean, f.how, u, off)
+	local growth = Climb.growth(u, f.tall)
+	Climb.size(f.model, growth)
+	local pose = Climb.pose(f.rig, f.cab, f.scale, f.lean, f.how, u, off, f.tall)
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}
 	for i, on in f.on do
 		local at = pose[on.name]
 		if at then
 			table.insert(parts, f.parts[i])
-			table.insert(cfs, base * (if on.off then at * on.off else at))
+			table.insert(cfs, base * (if on.off then at * Climb.worn(on.off, growth) else at))
 		end
 	end
 	workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
