@@ -571,7 +571,7 @@ local function stepFires(camPos: Vector3, flat: Vector3, low: boolean, now: numb
 			widen(v, 5)
 			v.part.Size = Vector3.new(math.min(30, ext.X), 0.2, math.min(30, ext.Z))
 			v.part.CFrame = CFrame.new(c.X, top + 1.5, c.Z)
-			rate = 9
+			rate = if src:GetAttribute("HeatSoft") == true then 5 else 9
 		else
 			-- A fire: rising from where its flames end.
 			local flames = src:FindFirstChildWhichIsA("ParticleEmitter") ~= nil

@@ -9,6 +9,7 @@
 -- stays as it was: see LavaFlow.ready.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -29,6 +30,43 @@ function LavaFlow.ready(): boolean
 		end
 	end
 	return true
+end
+
+-- Nothing flows till its pictures are really here: a Beam with its picture still on the way is drawn plain
+-- white (Studio, 2027-01-01: the forge's channels, half a second as you walked in). The lava under it shows
+-- as it always did meanwhile.
+local loaded, loading = false, false
+function LavaFlow.load()
+	if loaded or loading or not LavaFlow.ready() then
+		return
+	end
+	if not Pictures.onClient then
+		loaded = true
+		return
+	end
+	loading = true
+	task.spawn(function()
+		for try = 1, 20 do
+			local left = 0
+			for _, key in if Detail.low() then { "lavastream" } else { "lavamelt", "lavaplates", "lavastream" } do
+				local id = AuraTextures[key].id
+				local got = false
+				if not Pictures.missing(id) then
+					pcall(function()
+						ContentProvider:PreloadAsync({ Pictures.content(id) } :: any, function(_: string, status: Enum.AssetFetchStatus)
+							got = status == Enum.AssetFetchStatus.Success
+						end)
+					end)
+				end
+				left += if got then 0 else 1
+			end
+			if left == 0 then
+				break
+			end
+			task.wait(math.min(try, 5))
+		end
+		loaded = true
+	end)
 end
 
 type Layer = { key: string, pace: number, lift: number, glow: number, lit: number }
@@ -106,6 +144,7 @@ end
 
 function LavaFlow.show(r: Ribbon, i: number, yes: boolean)
 	local row = r.beams[i]
+	yes = yes and loaded
 	if row and r.seen[i] ~= yes then
 		r.seen[i] = yes
 		for _, q in row do
@@ -145,7 +184,7 @@ end
 
 -- ---- Runs over one part, by themselves ----------------------------------------------------------------------------
 
-type Sheet = { clear: number, part: BasePart, beam: Beam, from: number, speed: number, tile: number }
+type Sheet = { on: boolean, clear: number, part: BasePart, beam: Beam, from: number, speed: number, tile: number }
 local sheets: { Sheet } = {}
 local going = false
 local function go()
@@ -169,8 +208,12 @@ local function go()
 				local clear = s.part.Transparency
 				if clear ~= s.clear then
 					s.clear = clear
-					s.beam.Enabled = clear < 0.98
 					s.beam.Transparency = NumberSequence.new(math.clamp((clear - 0.3) / 0.7, 0, 1))
+				end
+				local on = loaded and clear < 0.98
+				if on ~= s.on then
+					s.on = on
+					s.beam.Enabled = on
 				end
 				s.beam:SetTextureOffset(((s.from - now * s.speed) / s.tile) % 1)
 			end
@@ -211,7 +254,9 @@ function LavaFlow.sheet(part: BasePart, f: Flow)
 	local tile = math.clamp(wide, 8, 34)
 	local q = beam(a, b, BOTH, wide, long / tile, part)
 	q.Segments = 2
-	table.insert(sheets, { clear = -1, part = part, beam = q, from = f.from or 0, speed = f.speed or 3, tile = tile })
+	q.Enabled = false
+	table.insert(sheets, { on = false, clear = -1, part = part, beam = q, from = f.from or 0, speed = f.speed or 3, tile = tile })
+	LavaFlow.load()
 	go()
 end
 
