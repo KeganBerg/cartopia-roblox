@@ -222,7 +222,11 @@ local function burst()
 		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
 		p.Size = Vector3.new(2 + i % 3 * 1.4, 1.8 + i % 2 * 1.6, 1.8 + i % 5 * 0.5)
 		p.Color = Color3.fromHex(if hot then "#ff7a1c" elseif i % 2 == 0 then "#3d3734" else "#2f2a28")
-		p.Material = if hot then Enum.Material.Neon else Enum.Material.Basalt
+		p.Material = if hot then Enum.Material.CrackedLava else Enum.Material.Basalt
+		-- (Broken lumps, not boxes.)
+		local round = Instance.new("SpecialMesh")
+		round.MeshType = Enum.MeshType.Sphere
+		round.Parent = p
 		p.Parent = workspace
 		parts[i] = { p = p, v = Vector3.new((i - 8.5) * 4.2, 16 + i % 5 * 7, -40 - i % 3 * 15), s = (i % 3 - 1) * 5 + 1.5 }
 	end
@@ -412,6 +416,13 @@ function Drive.dress(a: Api)
 	local p = SandKit.prompt(SandKit.anchor(a.model, "WheelSpot", w.X, w.Y, w.Z), "Take the wheel", "The Caldera", 17)
 	p.Triggered:Connect(function()
 		if not running and not a.busy() and SandKit.afoot() then
+			-- (Gone at once, not still on the car as it says DRIVE!; back if the drive didn't start.)
+			p.Enabled = false
+			task.delay(4, function()
+				if prompt == p and not running and car then
+					p.Enabled = true
+				end
+			end)
 			a.ask("wake")
 		end
 	end)

@@ -372,13 +372,20 @@ local function buildLava()
 		local _, _, _, sx, sz = Eruption.at(d)
 		local bend = math.acos(math.clamp(tx * sx + tz * sz, -1, 1))
 		local long = LONG + 1.2 + bend * (HALF + 2)
-		local cf = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x + dx, y + (yb - ya) / LONG, z + dz)) * CFrame.new(0, (i % 2) * 0.05, 0)
+		local cf = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x + dx, y + (yb - ya) / LONG, z + dz)) * CFrame.new(0, (i % 2) * 0.02, 0)
 		local h1, h2 = hash(i, 11), hash(i, 12)
 		local hot = part("LavaRoad", "Block", Vector3.new(WIDE + h1, 1.5, long), ORANGE, Enum.Material.Neon)
 		-- (Solid: a see-through one lies double where two stretches lap, a dark stripe across the road.)
-		local skin = if low then nil else part("LavaSkin", "Block", Vector3.new(WIDE + h1 + 0.4, 1.5, long), if i % 3 == 0 then HOT else CRUST, Enum.Material.CrackedLava)
+		local skin = if low then nil else part("LavaSkin", "Block", Vector3.new(WIDE + h1 + 0.4, 1.5, long), CRUST, Enum.Material.CrackedLava)
 		local lumps, rests = {}, {}
 		if not low then
+			-- (Swells of it over the seam to the next stretch, each its own size and turn: laid edge to edge,
+			-- the stretches showed as planks across the road.)
+			for k = 0, 2 do
+				local z = hash(i, 90 + k)
+				table.insert(lumps, part("LavaSwell", "Egg", Vector3.new(8 + 3 * z, 1.5 + 0.5 * hash(i, 93 + k), 5 + 2.5 * hash(i, 96 + k)), if k == i % 6 then HOT else CRUST, Enum.Material.CrackedLava))
+				table.insert(rests, CFrame.new((k - 1) * WIDE * 0.31 + (z - 0.5) * 2, 0.35, -LONG / 2 + (hash(i, 99 + k) - 0.5) * 2.4) * CFrame.Angles(0, (z - 0.5) * 1.2, 0))
+			end
 			for _, side in { -1, 1 } do
 				if hash(i, 13 + side) < 0.8 then
 					local s = 4 + 3.5 * hash(i, 15 + side)
@@ -448,7 +455,7 @@ local function stepLava(unix: number, t: number?, eye: Vector3)
 		end
 		local far = (s.cf.Position - eye).Magnitude
 		-- (Rolling, near enough to see it; still from afar, and when cold.)
-		local roll = if far < 420 and heat > 0.5 then math.sin(unix * 1.7 + i * 0.9) * 0.22 else 0
+		local roll = if far < 420 and heat > 0.5 then math.sin(unix * 1.7 + i * 0.3) * 0.22 else 0
 		local lift = -1.7 + 1.9 * (1 - (1 - up) ^ 2) + roll - 1.9 * (1 - math.min(1, heat * 1.6))
 		local cf = s.cf * CFrame.new(0, lift, 0)
 		move(s.hot, cf)
