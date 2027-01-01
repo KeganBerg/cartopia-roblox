@@ -29,6 +29,7 @@ local RunService = game:GetService("RunService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local RoadLook = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RoadLook")) :: any
+local WetLook = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("WetLook"))
 local weather = require(Game:WaitForChild("weather")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
 local season = require(Game:WaitForChild("scene_season")) :: any
@@ -936,6 +937,13 @@ end
 -- What the last step drew, for the emulator's pictures and tests.
 TownWeather.last = nil :: any
 
+-- How wet the roads are right now (shared/WetLook.Road), as this last drew them: dry wherever the town's
+-- weather stands down (a race, indoors, the desert, Mango Key). client/WetRoads, client/RainGlass.
+local roadNow = WetLook.DRY
+function TownWeather.road(): WetLook.Road
+	return if active then roadNow else WetLook.DRY
+end
+
 -- One frame of town weather at `now` (ms), `t` seconds into the session.
 function TownWeather.step(now: number, t: number)
 	local cam = workspace.CurrentCamera
@@ -990,6 +998,7 @@ function TownWeather.step(now: number, t: number)
 	precip(k, falling, night, fr, if small(cam) then SIZES.small else SIZES.big)
 	rainbow(k, fx.rainbow, cam, townOrigin())
 	ground(w, t)
+	roadNow = WetLook.road(w)
 	TownWeather.last = { weather = w, night = night, fx = fx, frame = fr }
 end
 
