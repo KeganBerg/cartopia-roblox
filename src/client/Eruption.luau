@@ -31,6 +31,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Show = require(script.Parent.EruptionShow) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Cards = require(script.Parent:WaitForChild("Popups"):WaitForChild("LavaCards")) :: any
+local Call = require(script.Parent:WaitForChild("Popups"):WaitForChild("EruptionCall")) :: any
 
 local Client = {}
 
@@ -652,14 +653,31 @@ local function slow(unix: number, eye: Vector3)
 	end
 end
 
--- The first eruption of a weekend they're about for: told once.
-local told = 0
-local function tell(unix: number, st: any)
+-- The first eruption of a weekend they're about for: a card from the minute before, its GO straight up
+-- there (Popups/EruptionCall). Once: busy through one, they're asked at the next.
+local told, asked = 0, 0
+local began = os.clock()
+local function tell(unix: number, st: any, at: Vector3)
 	local week = Eruption.week(unix)
-	if st.phase == "on" and st.t < 200 and told ~= week and not run then
-		told = week
-		Notices.toast("🌋 Mount Ember is erupting on Mango Key! Race the lava down", "news", "ember")
+	if told == week or asked == st.at or not Eruption.calls(unix) then
+		return
 	end
+	if run or down or os.clock() - began < 45 or player:GetAttribute("NeedsPlot") == true or RaceLock.active() or player:GetAttribute("Racing") == true then
+		return
+	end
+	-- (Up there already, they can see for themselves.)
+	if (Vector2.new(at.X, at.Z) - Vector2.new(V.x, V.z)).Magnitude < 620 then
+		return
+	end
+	asked = st.at
+	Notices.card("eruption", function(): GuiObject?
+		local root = SandKit.hud()
+		if not root or not Eruption.calls(now()) then
+			return nil
+		end
+		told = week
+		return Call.card(root, now)
+	end, { rank = 2 })
 end
 
 local acc, lazy = 0, 0
@@ -684,7 +702,7 @@ function Client.step(dt: number)
 			Client.pill(nil)
 		end
 		Show.step(unix, eye, false)
-		tell(unix, Eruption.state(unix))
+		tell(unix, Eruption.state(unix), eye)
 		return
 	end
 	Show.step(unix, eye, true)
@@ -705,7 +723,7 @@ function Client.step(dt: number)
 			p.Enabled = run == nil and down == nil and p:GetAttribute("InCar") == (player:GetAttribute("Driving") == true)
 		end
 		slow(unix, eye)
-		tell(unix, st)
+		tell(unix, st, eye)
 		if down and not run then
 			if unix > down + 2 then
 				down = nil
