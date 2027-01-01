@@ -7,6 +7,7 @@
 --
 -- The bigger pieces (awning stripes, bands, roof plant) go further out, for the town view from above.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -150,7 +151,7 @@ function TownDetail.start()
 	local known: { [number]: Known } = {}
 	local queue: { Dressed } = {}
 	local planning: { { model: Model, known: Known, job: thread? } } = {}
-	local wait = 2
+	local wait = 0
 	local turn = 0 -- when this frame's planning began
 
 	local function drop(id: number)
@@ -262,7 +263,19 @@ function TownDetail.start()
 		end
 	end
 
+	-- Nothing until the player's town is in, and a little more (loading comes first).
+	local began, readyAt = os.clock(), nil :: number?
 	RunService.RenderStepped:Connect(function(dt)
+		if not readyAt then
+			local me = Players.LocalPlayer
+			if me and me:GetAttribute("TownReady") ~= true and os.clock() - began < 60 then
+				return
+			end
+			readyAt = os.clock() + 2
+		end
+		if os.clock() < (readyAt :: number) then
+			return
+		end
 		wait -= dt
 		if wait <= 0 then
 			wait = EVERY

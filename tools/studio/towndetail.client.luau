@@ -1,0 +1,123 @@
+--!nocheck
+-- The town buildings' fine detail (client/TownDetail) in Studio, on the player's screen
+-- (tools/studio/towndetailbuild.py): each view of the town without it, then with it, holding still for
+-- a few seconds after it prints SURFSHOT <name>; then at night; last the speed with and without.
+if not game:GetService("RunService"):IsStudio() then
+	return
+end
+local RunService = game:GetService("RunService")
+local player = game:GetService("Players").LocalPlayer
+
+-- (Kegan may see the window: it says what it is.)
+local tag = Instance.new("ScreenGui")
+tag.Name, tag.DisplayOrder, tag.IgnoreGuiInset, tag.ResetOnSpawn = "TestBuild", 9999, true, false
+local words = Instance.new("TextLabel")
+words.Text, words.TextSize, words.Font = "TEST BUILD", 14, Enum.Font.GothamBold
+words.TextColor3, words.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(200, 30, 40)
+words.AnchorPoint, words.Position, words.Size = Vector2.new(0, 0.5), UDim2.new(0, 0, 0.6, 0), UDim2.fromOffset(110, 18)
+words.Parent = tag
+local gui = player:WaitForChild("PlayerGui")
+tag.Parent = gui
+
+local home = workspace:WaitForChild("TownDetail")
+local function show(on)
+	home.Parent = if on then workspace else nil
+end
+local function count()
+	local n = 0
+	for _, d in home:GetDescendants() do
+		n += if d:IsA("BasePart") then 1 else 0
+	end
+	return n
+end
+
+local function find(def)
+	for _, t in workspace.Towns:GetChildren() do
+		local bs = t:FindFirstChild("Buildings")
+		for _, m in if bs then bs:GetChildren() else {} do
+			if m:GetAttribute("Def") == def and m:GetAttribute("Owner") == player.UserId and m:FindFirstChild("Hit") then
+				return m
+			end
+		end
+	end
+	return nil
+end
+
+local seeing: CFrame? = nil
+local lens = 60
+RunService:BindToRenderStep("FinishCam", 5001, function()
+	local cam = workspace.CurrentCamera
+	if seeing and cam then
+		cam.CFrame = seeing
+		cam.FieldOfView = lens
+		cam.Focus = seeing * CFrame.new(0, 0, -30)
+	end
+end)
+
+-- def, how far off, camera's height, round from its front (degrees), height looked at, name, lens
+local VIEWS = {
+	{ "coffee", 30, 7, 30, 8 }, { "townhouse", 34, 9, 25, 10 }, { "market", 50, 10, 25, 12 }, { "library", 40, 9, 25, 9 }, { "laundry", 30, 8, 30, 8 }, { "police", 40, 9, -30, 9 },
+	{ "house", 36, 10, 30, 9 }, { "bowling", 46, 10, 160, 10 }, { "condos", 95, 55, 30, 0, "street" }, { "pizza", 300, 300, 30, 0, "above", 30 },
+}
+local function look(v)
+	local m = find(v[1])
+	if not m then
+		print("DETAIL no", v[1])
+		return false
+	end
+	local at = m.Hit.Position - Vector3.new(0, m.Hit.Size.Y / 2, 0)
+	local turn = (m:GetAttribute("Turn") or 0) * math.pi / 2 + math.rad(v[4])
+	lens = v[7] or 60
+	seeing = CFrame.lookAt(at + Vector3.new(math.sin(turn) * v[2], v[3], math.cos(turn) * v[2]), at + Vector3.new(0, v[5], 0))
+	return true
+end
+local function shot(name)
+	for _, g in gui:GetChildren() do
+		if g:IsA("ScreenGui") and g ~= tag then
+			g.Enabled = false
+		end
+	end
+	task.wait(1.5)
+	print("SURFSHOT", name)
+	task.wait(4)
+end
+task.spawn(function()
+	while not player:GetAttribute("FinishReady") do
+		task.wait(1)
+	end
+	task.wait(8)
+	for _, v in VIEWS do
+		if look(v) then
+			task.wait(6)
+			print("DETAIL parts", v[6] or v[1], count())
+			for _, on in { false, true } do
+				show(on)
+				shot((v[6] or v[1]) .. if on then "-after" else "-before")
+			end
+		end
+	end
+	workspace:SetAttribute("SeaPhase", 0.5)
+	for _, i in { 2, 3, 9 } do
+		if look(VIEWS[i]) then
+			task.wait(8)
+			shot((VIEWS[i][6] or VIEWS[i][1]) .. "-night")
+		end
+	end
+	workspace:SetAttribute("SeaPhase", 0.12)
+	for _, i in { 9, 10 } do
+		look(VIEWS[i])
+		task.wait(6)
+		for _, on in { false, true, false, true, false, true } do
+			show(on)
+			task.wait(2)
+			local n, from = 0, os.clock()
+			while os.clock() - from < 5 do
+				RunService.RenderStepped:Wait()
+				n += 1
+			end
+			print(string.format("SURFRATE %s %s: %.1f fps", VIEWS[i][6], if on then "after" else "before", n / (os.clock() - from)))
+		end
+	end
+	show(true)
+	print("SURFRUN done")
+end)
