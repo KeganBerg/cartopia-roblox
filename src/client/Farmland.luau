@@ -81,6 +81,8 @@ local Storms = require(Shared:WaitForChild("Storms")) :: any
 local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
 local RealCar = require(Shared:WaitForChild("RealCar")) :: any
 local Facades = require(script.Parent.Facades)
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local WallArt = require(Shared:WaitForChild("WallArt")) :: any
 local SignPhoto = require(script.Parent.SignPhoto)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -363,7 +365,15 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	end
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
-		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
+		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0, nil, p.blind)
+	end
+	if p.art and WallArt[p.art] and WallArt[p.art].image ~= 0 then
+		-- An old ad or a mural painted on a blank side wall: the brick shows through where it's worn.
+		local d = Instance.new("Decal")
+		d.Face = Enum.NormalId.Front
+		Pictures.set(d, "Texture", WallArt[p.art].image)
+		d:SetAttribute("Image", WallArt[p.art].name)
+		d.Parent = part
 	end
 	if p.ramp then
 		-- A slope to drive over (client/Crashes takes it for no wall).

@@ -28,6 +28,7 @@ local ClockShift = require(script.Parent.ClockShift)
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
+local Crowns = require(Shared:WaitForChild("Crowns")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -428,7 +429,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	local paneFaces: { { tex: Texture, part: BasePart, at: Vector3, n: Vector3, on: boolean } } = {}
 	local glows: { SurfaceGui } = {}
 	-- (Each lot's highest roof, by its seed, and the spires: where the red lights go.)
-	local roofs: { [any]: { cf: CFrame, size: Vector3, lift: number, out: number, foot: number, cool: boolean, seed: number } } = {}
+	local roofs: { [any]: { cf: CFrame, size: Vector3, lift: number, out: number, foot: number, cool: boolean, seed: number, hex: string } } = {}
 	local spires: { { cf: CFrame, size: Vector3 } } = {}
 	local boxes: { { cf: CFrame, size: Vector3 } } = {}
 	for k, r in rows do
@@ -444,6 +445,11 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		-- (A spire on a tall tower's roof: plain dark steel. Windows tiled on an 8-stud face lit up
 		-- after dark as one thin bright streak standing over the skyline.)
 		if size.X < 12 and size.Z < 12 then
+			if Crowns.BY[r[9]] then
+				p:Destroy() -- (its own crown has a needle: shared/Crowns)
+				table.remove(boxes)
+				continue
+			end
 			p.Name = "Spire"
 			p.Color = Color3.fromHex("#37474f")
 			p.Material = Enum.Material.Metal
@@ -488,7 +494,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		local key = r[9] or k
 		local best = roofs[key]
 		if not best or cf.Y + size.Y / 2 > best.cf.Y + best.size.Y / 2 then
-			roofs[key] = { cf = cf, size = size, lift = lift + 4, out = out, foot = foot, cool = not stone and style.name ~= "bronze", seed = if type(r[9]) == "number" then r[9] else k }
+			roofs[key] = { cf = cf, size = size, lift = lift + 4, out = out, foot = foot, cool = not stone and style.name ~= "bronze", seed = if type(r[9]) == "number" then r[9] else k, hex = r[8] }
 		end
 		local toTown = (origin - cf.Position) * Vector3.new(1, 0, 1)
 		toTown = if toTown.Magnitude > 0 then toTown.Unit else Vector3.zAxis
@@ -538,7 +544,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	-- (They used to be 30 to 44-stud red balls floating over the roofs: from the street they read
 	-- as huge red spotlights.) A lamp is its real size (a lens about a stud and a half) up close,
 	-- and grows with distance to stay a small dot a few pixels across seen from the far land.
-	local crowns: { { part: BasePart, colour: Color3 } } = {}
+	local crowns: { { part: BasePart, colour: Color3, day: Color3? } } = {}
 	local lamps: { BasePart } = {}
 	local lampFoot: { CFrame } = {}
 	local function inside(at: Vector3): boolean
@@ -588,6 +594,32 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			end
 		end
 	end
+	-- The landmark towers' own tops (shared/Crowns), on their roofs' cornices.
+	for _, roof in roofs do
+		local kind = Crowns.BY[roof.seed]
+		if not kind then
+			continue
+		end
+		local style = FacadeShape.style(roof.seed, roof.hex)
+		local top = roof.cf * CFrame.new(0, roof.lift, 0)
+		local pieces, tip = Crowns.pieces(kind, roof.size.X, roof.size.Z, roof.hex, style.wall, low)
+		if tip > 0 then
+			lamp(top * CFrame.new(0, tip, 0))
+		end
+		for _, c in pieces do
+			local shape = if c.s == "Cylinder" then Enum.PartType.Cylinder elseif c.s == "Ball" then Enum.PartType.Ball elseif c.s == "Wedge" or c.s == "Face" then Enum.PartType.Wedge else nil
+			local q = part(folder, Vector3.new(c.w, c.h, c.d), Color3.fromHex(c.c), shape)
+			q.Name = "TowerCrown"
+			q.Material = (Enum.Material :: any)[c.m]
+			if c.m == "Glass" then
+				q.Reflectance = 0.18
+			end
+			q.CFrame = top * Crowns.frame(c)
+			if c.lit then
+				table.insert(crowns, { part = q, colour = Color3.fromHex(c.lit), day = q.Color })
+			end
+		end
+	end
 	for _, sp in spires do
 		lamp(sp.cf * CFrame.new(0, sp.size.Y / 2, 0))
 	end
@@ -632,7 +664,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			end
 			for _, c in crowns do
 				c.part.Material = if glowing then Enum.Material.Neon else Enum.Material.Metal
-				c.part.Color = if glowing then c.colour else CROWN_DAY
+				c.part.Color = if glowing then c.colour else c.day or CROWN_DAY
 			end
 		end
 		-- A slow soft pulse (about 3 s), never a hard on and off (after dark only).

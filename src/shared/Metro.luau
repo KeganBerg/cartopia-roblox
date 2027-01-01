@@ -36,6 +36,8 @@ local Landscape = shared("Landscape")
 local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
 local Facades = shared("Facades")
+local WallArt = shared("WallArt")
+local Crowns = shared("Crowns")
 local StreetKit = shared("StreetKit")
 local CaseBoard = shared("CaseBoard")
 local PropDetail = shared("PropDetail")
@@ -56,7 +58,7 @@ type Piece = { [string]: any }
 -- wide: a landmark block whose small trimmings (its "fine" pieces) show from across it, not only
 -- right by its middle (the harbour: client/Farmland WIDE_FINE).
 -- (With Metro.spots(season, true), pieces is nil and make() builds them when asked: see there.)
-export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }?, make: (() -> { Piece })?, tall: number, far: boolean?, rows: boolean?, wide: boolean? }
+export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }?, make: (() -> { Piece })?, tall: number, far: boolean?, rows: boolean?, lot: number?, wide: boolean? }
 
 Metro.NAME = "VELORA CITY"
 Metro.YAW = -3 * math.pi / 4 -- the web's towers' yaw: u runs along (cos, -sin), v along (sin, cos)
@@ -406,6 +408,8 @@ function Metro.harbourBasin(): { [string]: number }
 	return { u0 = hu + B.u0, u1 = hu + B.u1, v0 = hv + B.v0, v1 = hv + B.v1 }
 end
 
+local SINK = 0.6
+
 -- ---- Row buildings: every shop its own building -------------------------------------------------
 -- On the low streets (lots under ROW_UNDER studs, away from downtown's towers) a lot isn't one
 -- block over its shops: each shop has its own building over it, as on a real high street (Kegan,
@@ -453,6 +457,130 @@ local flatTier: (u: any, n: number, district: string?) -> string?
 -- one's windows, and flickered.)
 local SETBACKS = { 0, 5, 9.3, 13.8 }
 Metro.SETBACKS = SETBACKS
+
+-- The side walls of the taller shops' buildings, over the roof next door: as on old high streets, about
+-- half have no windows but an old painted ad or a mural; on the tallest of the rest, a fire escape.
+-- m.blind: its sides without windows ({ u, v } out of each). m.sides: what's on its sides:
+-- { f, foot, top (over the lot), deep, mid (along the wall), art (shared/WallArt) or escape = true }.
+local ADS = { "ad-coffee", "ad-tires", "ad-pianos", "ad-flour", "ad-cider", "ad-soap", "ad-hats", "mural-coast", "mural-greetings", "mural-shapes", "mural-koi" }
+local OWN_ADS: { [string]: { string } } = {
+	chinatown = { "ad-tea", "mural-koi", "ad-tea", "mural-shapes" },
+	seaport = { "ad-rope", "mural-coast", "ad-rope", "ad-flour" },
+}
+local TALL_ADS = { "mural-bloom", "ad-oil", "mural-whale", "ad-ginger", "mural-night" }
+local artAt = 0
+local function sideWalls(l: Lot, list: { any })
+	for _, m in list do
+		if not m[7] or m.home then
+			continue
+		end
+		local style = Facades.style(m[9], m[8])
+		if style.bandM then
+			continue -- (a glass front's sides are glass)
+		end
+		for k, f in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local across = f[2] ~= 0
+			local eu, ev = m[5] + f[1] * (m[3] / 2 + 1), m[6] + f[2] * (m[4] / 2 + 1)
+			local o: any = nil
+			for _, q in list do
+				if q ~= m and q[7] and math.abs(eu - q[5]) < q[3] / 2 and math.abs(ev - q[6]) < q[4] / 2 then
+					o = q
+				end
+			end
+			local rise = if o then m[2] - o[2] else 0
+			if rise < 12 then
+				continue
+			end
+			-- (Along the wall: only where the roof next door runs under it.)
+			local mc, mh = if across then m[5] else m[6], (if across then m[3] else m[4]) / 2
+			local oc, oh = if across then o[5] else o[6], (if across then o[3] else o[4]) / 2
+			local a0, a1 = math.max(mc - mh, oc - oh), math.min(mc + mh, oc + oh)
+			if a1 - a0 < 14 then
+				continue
+			end
+			local s = m[9] * 5 + k
+			-- (Which way the street is along the wall: the picture goes at that end.)
+			local street = if across then math.sign(m[5]) else math.sign(m[6])
+			m.sides = m.sides or {}
+			if hash(s, 191) < 0.5 then
+				m.blind = m.blind or {}
+				table.insert(m.blind, f)
+				-- (Round the whole list, so the same one never stands twice in a street.)
+				local own = OWN_ADS[l.district or ""]
+				local from = if rise >= 24 then TALL_ADS elseif own and hash(s, 192) < 0.6 then own else ADS
+				artAt += 1
+				table.insert(m.sides, { f = f, foot = o[2], top = m[2], mid = (a0 + a1) / 2, deep = a1 - a0, street = street, art = from[1 + artAt % #from] })
+			elseif rise >= 24 and hash(s, 193) < 0.7 then
+				table.insert(m.sides, { f = f, foot = o[2], top = m[2], mid = (a0 + a1) / 2, deep = a1 - a0, escape = true })
+			end
+		end
+	end
+end
+
+-- What sideWalls gave a building, as pieces.
+local function sideArt(out: { Piece }, m: any, winter: boolean)
+	for _, sd in m.sides or {} do
+		local f = sd.f
+		local across = f[2] ~= 0
+		local wall = if across then m[4] / 2 else m[3] / 2
+		-- A block a along the wall (from its middle), q out from it.
+		local function put(n: string, a: number, q: number, y: number, along: number, h: number, deep: number, c: string, mat: string, extra: Piece?)
+			local p: Piece = {
+				n = n, s = "Block", c = c, m = mat, lod = "fine",
+				u = if across then sd.mid + a else m[5] + f[1] * (wall + q), v = if across then m[6] + f[2] * (wall + q) else sd.mid + a,
+				y = y, w = if across then along else deep, h = h, d = if across then deep else along,
+			}
+			for key, x in extra or {} do
+				p[key] = x
+			end
+			table.insert(out, p)
+		end
+		local foot, top = SINK + sd.foot, SINK + sd.top
+		if sd.art then
+			local shape = WallArt[sd.art].shape
+			local w = math.min(sd.deep - 2.4, (top - foot - 1.8) * shape)
+			local h = w / shape
+			put("WallArt", sd.street * ((sd.deep - w) / 2 - 1.2), 0.08, math.max(foot + 0.9 + h / 2, top - 1 - h / 2 - (top - foot - h - 1.8) * 0.3), w, h, 0.1, m[8], "SmoothPlastic", { w = w, d = 0.1, ry = math.atan2(-f[1], -f[2]), t = 1, art = sd.art, lod = "near" })
+		else
+			-- A fire escape: a landing at each floor over the roof next door, railed, with a stair down
+			-- to the one under it, out past the windows' skin.
+			local P = Facades.PROUD
+			local nV, cv = Facades.fit(sd.top - Metro.BASE)
+			local iron = "#25282c"
+			local last = foot + 0.6
+			local wide = math.min(13, sd.deep - 4)
+			local turn = 1
+			for j = 1, nV - 1 do
+				local y = SINK + Metro.BASE + j * cv
+				if y < foot + 7 then
+					continue
+				end
+				put("Landing", 0, P + 1.9, y, wide, 0.25, 3.6, iron, "DiamondPlate", { lod = "near" })
+				put("EscapeRail", 0, P + 3.6, y + 3.1, wide, 0.2, 0.2, iron, "Metal", { lod = "near" })
+				put("EscapeRail", 0, P + 3.6, y + 1.6, wide, 0.14, 0.14, iron, "Metal")
+				for e = -1, 1, 2 do
+					put("EscapePost", e * (wide / 2 - 0.12), P + 3.6, y + 1.65, 0.22, 3.1, 0.22, iron, "Metal", { lod = "near" })
+					put("EscapeRail", e * (wide / 2 - 0.12), P + 1.9, y + 3.1, 0.18, 0.18, 3.4, iron, "Metal")
+					put("EscapeBrace", e * (wide / 2 - 1), P + 1.0, y - 0.45, 0.2, 0.65, 2, iron, "Metal")
+				end
+				-- The stair: two strings and its treads.
+				local drop, run = y - last, wide - 4.2
+				local long = math.sqrt(drop * drop + run * run)
+				local tilt = math.atan2(drop, run) * turn
+				for _, q in { 1.5, 3.1 } do
+					put("EscapeStair", 0, P + q, (y + last) / 2, long, 0.35, 0.16, iron, "Metal", if across then { rz = tilt, lod = "near" } else { rx = -tilt, lod = "near" })
+				end
+				local steps = math.max(4, math.floor(drop / 1.5))
+				for i = 1, steps - 1 do
+					local t = i / steps
+					put("EscapeTread", (t - 0.5) * run * turn, P + 2.3, last + drop * t, 0.95, 0.12, 1.5, iron, "DiamondPlate")
+				end
+				last = y
+				turn = -turn
+			end
+		end
+	end
+end
 
 local function rowBuildings(l: Lot)
 	local D = Storefront.DEPTH
@@ -539,7 +667,7 @@ local function rowBuildings(l: Lot)
 		if first then
 			lastFamily = ""
 		end
-		table.insert(list, { 0, Metro.BASE + STOREY * n + lift, w, d, du, dv, true, paint(u.seed), u.seed, set } :: { any })
+		table.insert(list, { 0, Metro.BASE + STOREY * n + lift, w, d, du, dv, true, paint(u.seed), u.seed, set, home = home } :: { any })
 	end
 	-- The corner buildings: a storey or two over their neighbours, often.
 	for ci, cc in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
@@ -564,6 +692,7 @@ local function rowBuildings(l: Lot)
 	if u1 - u0 > 2 and v1 - v0 > 2 then
 		table.insert(list, 1, { 0, Metro.BASE + STOREY * lowest, u1 - u0, v1 - v0, (u0 + u1) / 2, (v0 + v1) / 2 })
 	end
+	sideWalls(l, list)
 	l.row, l.storeys, l.sets = list, storeys, sets
 	l.h = Metro.BASE + STOREY * lowest
 	for _, m in list do
@@ -1073,7 +1202,6 @@ local SHOP_NAMES = {
 	"BISTRO", "GAMES", "FLORIST", "TEA HOUSE", "BURGERS", "BOOKS", "HOTEL", "BANK", "PHARMACY", "GYM",
 }
 -- Pieces stand on the frame Farmland gives a spot: its y SINK (0.6) under the street's top.
-local SINK = 0.6
 
 -- A lot's detail, in its own frame (u, v from its middle).
 --   mid:  the street floor as one solid block under the tower (it's drawn from anywhere)
@@ -1091,7 +1219,18 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	-- (Drawn from further off too, its plain shape with the window picture: past client/Farmland's
 	-- NEAR a low street would otherwise be only its row core, smaller and a different colour, a
 	-- different street from a tower's roof. Metro.spots puts these in a spot of their own.)
-	table.insert(out, { n = "Upper", s = "Block", u = du, y = SINK + lo + tall / 2, v = dv, w = mw, h = tall, d = md, c = hex, m = "SmoothPlastic", lod = "both", solid = true, win = true, shadow = true, seed = seed })
+	-- (Its back wall a hair out, into the row's core: on the row's own depth line it stood level with the end windows' skin of
+	-- the building round the corner, and the two flickered.)
+	local pu, pv, pw, pd = du, dv, mw, md
+	if not m.home then
+		if math.abs(du) + mw / 2 < l.w / 2 - 14 and math.abs(math.abs(dv) - md / 2 - (l.d / 2 - 30)) < 0.5 then
+			pv, pd = dv - math.sign(dv) * 0.07, md + 0.14
+		elseif math.abs(dv) + md / 2 < l.d / 2 - 14 and math.abs(math.abs(du) - mw / 2 - (l.w / 2 - 30)) < 0.5 then
+			pu, pw = du - math.sign(du) * 0.07, mw + 0.14
+		end
+	end
+	table.insert(out, { n = "Upper", s = "Block", u = pu, y = SINK + lo + tall / 2, v = pv, w = pw, h = tall, d = pd, c = hex, m = "SmoothPlastic", lod = "both", solid = true, win = true, shadow = true, seed = seed, blind = m.blind })
+	sideArt(out, m, winter)
 	-- Along each side that looks onto a street, a cornice on top of the wall, standing out past the
 	-- real windows' skin (shared/Facades.PROUD: inside it, it vanished up close): stone or wood
 	-- mouldings on brick and stone, a slim metal edge on the others.
@@ -1357,10 +1496,12 @@ local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 		end
 	end
 	if roof and not l.row then
-		for k, p in roofPlants(l, roof) do
+		-- (A landmark tower's own top stands there instead: shared/Crowns.)
+		local crowned = Crowns.BY[l.seed] ~= nil
+		for k, p in if crowned then {} else roofPlants(l, roof) do
 			roofPlant(out, k, p[1], SINK + top + Metro.CAP, p[2], l, winter)
 		end
-		if l.h > 360 then
+		if l.h > 360 and not crowned then
 			table.insert(out, { n = "Mast", s = "Cylinder", u = roof[5], y = SINK + top + 30, v = roof[6], w = 60, h = 2.4, d = 2.4, rz = HALF_PI, c = "#cfd8dc", m = "Metal", lod = "both" })
 		end
 	end
@@ -1379,6 +1520,23 @@ function Metro.units(): { { [string]: any } }
 			local x, z = Metro.toWorld(l.u, l.v)
 			for _, u in Storefront.world(l, x, z, Metro.YAW, Metro.Y + 0.4) do
 				table.insert(out, u)
+			end
+		end
+	end
+	return out
+end
+
+-- The shops on the blocks' corners, the same way: apart from Metro.units, since those are the
+-- businesses players can own (shared/Businesses).
+function Metro.corners(): { { [string]: any } }
+	local out = {}
+	for _, b in blocks() do
+		for _, l in b.lots do
+			if not l.garage then
+				local x, z = Metro.toWorld(l.u, l.v)
+				for _, u in Storefront.world(l, x, z, Metro.YAW, Metro.Y + 0.4, Storefront.corners(l)) do
+					table.insert(out, u)
+				end
 			end
 		end
 	end
@@ -2742,6 +2900,58 @@ function Metro.manholes(): { { number } }
 	return out
 end
 
+-- A wide lot's small street trimmings (what's in its shop windows, its signs' brackets, door mats)
+-- in parts of their own along its street sides, CELL studs or so each. client/Farmland builds such
+-- trimmings only near their spot's middle, and a wide lot's is so far in that its corner windows
+-- stood empty however close you came (Kegan's corner shopfronts, 2027-01-01).
+local CELL = 100
+local lastLot: Lot?, lastWinter: boolean?, lastMade: { Piece }? = nil, nil, nil
+-- The parts' middles from the lot's; none on a small lot.
+local function trimCells(l: Lot): { { number } }
+	local out: { { number } } = {}
+	if l.garage or math.max(l.w, l.d) < 140 then
+		return out
+	end
+	local nu, nv = math.max(2, math.floor(l.w / CELL + 0.5)), math.max(2, math.floor(l.d / CELL + 0.5))
+	for a = 1, nu do
+		for b = 1, nv do
+			local street = false
+			for _, f in l.faces do
+				street = street or (f[1] == -1 and a == 1) or (f[1] == 1 and a == nu) or (f[2] == -1 and b == 1) or (f[2] == 1 and b == nv)
+			end
+			if street then
+				table.insert(out, { (a - 0.5) * l.w / nu - l.w / 2, (b - 0.5) * l.d / nv - l.d / 2 })
+			end
+		end
+	end
+	return out
+end
+-- One part's pieces (from its own middle), or with cell 0 all that's in none.
+local function trimmed(l: Lot, cells: { { number } }, pieces: { Piece }, cell: number): { Piece }
+	local out: { Piece } = {}
+	for _, p in pieces do
+		local at = 0
+		if p.lod == "fine" and p.y < SINK + Metro.BASE + 4 and p.u and p.v then
+			local near = math.huge
+			for k, c in cells do
+				local d = math.max(math.abs(p.u - c[1]), math.abs(p.v - c[2]))
+				if d < near then
+					at, near = k, d
+				end
+			end
+		end
+		if at == cell then
+			if cell > 0 then
+				p = table.clone(p)
+				p.u -= cells[cell][1]
+				p.v -= cells[cell][2]
+			end
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
 -- Every detail spot in the city. season: Catalog.SEASON.
 -- lazy: each spot carries make() instead of its pieces, building them afresh each time it's
 -- called (the same pieces every time: they follow only the lot's seed). The whole city's pieces are
@@ -2791,11 +3001,36 @@ function Metro.spots(season: string?, lazy: boolean?): { Spot }
 			end
 			local rows: { Piece } = {}
 			local main = if lazy then nil else building(l, winter, rows)
-			add(l.u, l.v, function()
-				return building(l, winter, {})
-			end, l.h, main)
+			local cells = trimCells(l)
+			-- (A lot split so is made once for all its parts, while they're asked for one after another.)
+			local function part(cell: number): { Piece }
+				local made = main
+				if not made then
+					if lastLot ~= l or lastWinter ~= winter then
+						lastLot, lastWinter, lastMade = l, winter, building(l, winter, {})
+					end
+					made = lastMade
+				end
+				return trimmed(l, cells, made :: { Piece }, cell)
+			end
+			if #cells == 0 then
+				add(l.u, l.v, function()
+					return building(l, winter, {})
+				end, l.h, main)
+			else
+				add(l.u, l.v, function()
+					return part(0)
+				end, l.h, if main then part(0) else nil)
+			end
 			-- (Its solid street floor shows from anywhere: the towers stand on it.)
 			out[#out].far = true
+			out[#out].lot = l.seed
+			for k, c in cells do
+				add(l.u + c[1], l.v + c[2], function()
+					return part(k)
+				end, 0, if main then part(k) else nil)
+				out[#out].lot = l.seed -- (whose parts they are: tools/check/cityfit.mjs)
+			end
 			-- A low street's shop buildings: their plain shapes from a good way off (client/Farmland
 			-- ROW_MID), so the street seen from a roof is the one walked down.
 			if hasRows then

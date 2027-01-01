@@ -72,11 +72,11 @@ type FaceRec = {
 	f: any, -- shared/Facades.Face
 	built: { [number]: Chunk },
 	rich: { [number]: Chunk }, -- the rooms' contents, for the chunks nearest
-	hidden: { [number]: boolean },
+	hidden: { [number]: boolean }, plain: boolean?,
 	glow: SurfaceGui?, -- its lit-window picture after dark, while near (none if client/Horizon draws it)
 	far: boolean?, -- client/Horizon draws this face's lit windows itself
 }
-type Entry = { part: BasePart, faces: { FaceRec }, radius: number, body: any, ends: boolean? }
+type Entry = { part: BasePart, faces: { FaceRec }, radius: number, body: any, ends: boolean?, blind: { { number } }? }
 -- (body: its shape for shared/Facades.ends; ends: its faces' ends are worked out, setEnds.)
 
 local entries: { [BasePart]: Entry } = {}
@@ -174,6 +174,9 @@ end
 
 export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, cu: number, cv: number, seed: number, style: any, own: boolean }
 
+-- The way out of each side, in the part's frame (x, z).
+local SIDE: { [string]: { number } } = { Front = { 0, -1 }, Back = { 0, 1 }, Left = { -1, 0 }, Right = { 1, 0 } }
+
 -- Dresses part as a building: what its walls are made of, and on its four sides its style's window
 -- picture (shared/CityTextures: clear where the wall is, so the brick or stone under it shows, its
 -- own colour and roughness), tiled to whole windows Facades.CELL or so a side; and tags it for the
@@ -182,7 +185,8 @@ export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, 
 -- colour, until the style's own are uploaded. Returns each side's grid (and texture), for lit-window
 -- pictures.
 -- hidden: a side inside the building behind it (a bay's back): no picture on it.
-function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: number, hidden: Enum.NormalId?): { Dressed }
+-- blind: sides left as plain wall, with no windows far or near ({ x, z } out of each, in part's frame).
+function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: number, hidden: Enum.NormalId?, blind: { { number } }?): { Dressed }
 	local out: { Dressed } = {}
 	local style = Shape.style(seed, "#" .. colour:ToHex())
 	local own = CityTextures[style.name]
@@ -198,7 +202,12 @@ function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: numbe
 		local _, cu = Shape.fit(across)
 		local _, cv = Shape.fit(part.Size.Y)
 		local tex: Texture? = nil
-		if has and face ~= hidden then
+		local n = SIDE[face.Name]
+		local plain = false
+		for _, b in blind or {} do
+			plain = plain or (n[1] == b[1] and n[2] == b[2])
+		end
+		if has and face ~= hidden and not plain then
 			local t = Instance.new("Texture")
 			t.Face = face
 			Pictures.set(t, "Texture", picture.image)
@@ -215,6 +224,13 @@ function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: numbe
 	end
 	part:SetAttribute("FacadeSeed", seed)
 	part:SetAttribute("FacadeWall", colour:ToHex())
+	if blind and #blind > 0 then
+		local list = {}
+		for _, b in blind do
+			table.insert(list, `{b[1]},{b[2]}`)
+		end
+		part:SetAttribute("FacadeBlind", table.concat(list, ";"))
+	end
 	part:AddTag(TAG)
 	return out
 end
@@ -289,7 +305,7 @@ local function setEnds(e: Entry)
 	end
 	for _, fr in e.faces do
 		local at, x = fr.frame.Position, fr.frame.XVector
-		if Shape.ends(fr.f, { x = at.X, y = b.y0, z = at.Z, ax = x.X, az = x.Z }, others) then
+		if Shape.ends(fr.f, { x = at.X, y = b.y0, z = at.Z, ax = x.X, az = x.Z }, others, e.blind) then
 			table.clear(fr.hidden)
 			dropFace(fr)
 		end
@@ -307,11 +323,26 @@ local function add(inst: Instance)
 	wall = if type(wall) == "string" then "#" .. wall else "#" .. part.Color:ToHex()
 	local style = Shape.style(seed, wall)
 	local e: Entry = { part = part, faces = {}, radius = part.Size.Magnitude / 2, body = body(part) }
+	local blind = part:GetAttribute("FacadeBlind")
+	if type(blind) == "string" then
+		local list = {}
+		for bx, bz in string.gmatch(blind, "(%-?%d+),(%-?%d+)") do
+			local n = part.CFrame:VectorToWorldSpace(Vector3.new(tonumber(bx) :: number, 0, tonumber(bz) :: number))
+			table.insert(list, { n.X, n.Z })
+		end
+		e.blind = list
+	end
 	for k, face in SIDES do
 		local frame, across = faceFrame(part, face)
 		frame *= CFrame.new(0, -Shape.DROP[k], 0)
 		local f = Shape.face(across, part.Size.Y, wall, seed * 4 + k, style)
-		table.insert(e.faces, { part = part, face = face, frame = frame, f = f, built = {}, rich = {}, hidden = {} })
+		local plain = false
+		if type(blind) == "string" then
+			for side in string.gmatch(blind, "[^;]+") do
+				plain = plain or side == `{SIDE[face.Name][1]},{SIDE[face.Name][2]}`
+			end
+		end
+		table.insert(e.faces, { part = part, face = face, frame = frame, f = f, built = {}, rich = {}, hidden = {}, plain = plain })
 	end
 	entries[part] = e
 	-- (The buildings beside it look at their ends again: wanted.)
@@ -566,6 +597,9 @@ local function nearGlows(eye: Vector3)
 			end
 			if fr.far then
 				continue
+			end
+			if fr.plain then
+				continue -- (a side wall with no windows)
 			end
 			if fr.glow then
 				if d > out then

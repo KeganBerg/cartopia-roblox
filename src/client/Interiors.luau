@@ -226,6 +226,12 @@ function InteriorsClient.start()
 		for _, u in Downtown.units(Landscape) do
 			table.insert(all, u)
 		end
+		-- (And both cities' corner shops.)
+		for _, list in { Metro.corners(), Downtown.corners(Landscape) } do
+			for _, u in list do
+				table.insert(all, u)
+			end
+		end
 		-- (Port Sol's on Mango Key, shared/IslandTown.)
 		for _, u in IslandTown.units() do
 			table.insert(all, u)

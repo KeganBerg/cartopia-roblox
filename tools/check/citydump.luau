@@ -222,7 +222,7 @@ local function glazed(name: string, pieces: { any }): any
 			local ax, az = n[2], -n[1]
 			local fx, fz = b.x + n[1] * half, b.z + n[2] * half
 			local f = Facades.face(across, b.p.h, b.p.c, b.p.seed * 4 + k, style)
-			Facades.ends(f, { x = fx, y = b.y0, z = fz, ax = ax, az = az }, others)
+			Facades.ends(f, { x = fx, y = b.y0, z = fz, ax = ax, az = az }, others, b.p.blind)
 			local nci, ncj = Facades.chunks(f)
 			for ci = 0, nci - 1 do
 				for cj = 0, ncj - 1 do

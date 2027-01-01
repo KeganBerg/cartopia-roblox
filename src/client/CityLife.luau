@@ -150,6 +150,8 @@ local function loadDoors()
 	local lists = {
 		{ CityStreets.MERIDIAN, if Metro.units then Metro.units() else {} },
 		{ CityStreets.HIGHVALE, if Downtown.units then Downtown.units(Landscape) else {} },
+		{ CityStreets.MERIDIAN, if Metro.corners then Metro.corners() else {} },
+		{ CityStreets.HIGHVALE, if Downtown.corners then Downtown.corners(Landscape) else {} },
 	}
 	for _, pair in lists do
 		local d: District = pair[1]

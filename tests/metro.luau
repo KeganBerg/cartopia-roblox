@@ -99,6 +99,76 @@ return function(test)
 		assert(top > webTop * 0.8 and top < webTop * 1.35, `tallest {top} vs the web's {webTop}`)
 	end)
 
+	test("metro: every corner has a shop of its own, apart from the ones players can own", function()
+		local Interiors = require("../src/shared/Interiors")
+		local names, owned = {}, {}
+		for _, u in Metro.units() do
+			names[u.name], owned[u.seed] = true, true
+		end
+		local corners = Metro.corners()
+		assert(#corners > 400, `only {#corners} corner shops`)
+		for _, u in corners do
+			assert(Interiors.KINDS[u.kind] and u.w >= 22, `{u.name} can't be furnished`)
+			assert(not names[u.name], `two shops called {u.name}`)
+			assert(not owned[u.seed], `{u.name} shares a shop's seed`)
+			names[u.name], owned[u.seed] = true, true
+		end
+	end)
+
+	test("metro: old ads, murals and fire escapes stand on the wall over the roof next door", function()
+		local WallArt = require("../src/shared/WallArt") :: any
+		local used, escapes = {}, 0
+		for _, b in Metro.blocks() do
+			for _, l in b.lots do
+				for _, m in l.row or {} do
+					for _, s in (m :: any).sides or {} do
+						assert(s.top - s.foot >= 12 and not (m :: any).home, "a side wall with no room, or a home's")
+						if s.art then
+							assert(WallArt[s.art], `no picture {s.art}`)
+							used[s.art] = true
+							local blind = false
+							for _, f in (m :: any).blind do
+								blind = blind or f == s.f
+							end
+							assert(blind, "an ad painted over windows")
+						else
+							escapes += 1
+						end
+					end
+				end
+			end
+		end
+		for name in WallArt do
+			assert(used[name], `{name} is on no wall`)
+		end
+		assert(escapes > 40, `only {escapes} fire escapes`)
+	end)
+
+	test("metro: the landmark towers' crowns fit their roofs", function()
+		local Crowns = require("../src/shared/Crowns") :: any
+		local found = {}
+		for _, b in Metro.blocks() do
+			for _, l in b.lots do
+				local kind = Crowns.BY[l.seed]
+				if kind then
+					found[kind] = true
+					assert(l.seed ~= 5961 and l.seed ~= 5431, "a crown on a Rooftop Run tower")
+					local w, d = 60, 50
+					for _, low in { false, true } do
+						local pieces = Crowns.pieces(kind, w, d, l.hex, "Concrete", low)
+						assert(#pieces > 5 and #pieces < 90, `{kind}: {#pieces} pieces`)
+						for _, p in pieces do
+							assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind}: a piece with no size`)
+						end
+					end
+				end
+			end
+		end
+		for _, kind in Crowns.BY do
+			assert(found[kind], `no tower for the {kind} crown`)
+		end
+	end)
+
 	test("metro: detail stays near the player and within a part budget", function()
 		local spots = Metro.spots("summer")
 		-- The most near pieces within 450 studs of any street crossing.
@@ -123,7 +193,9 @@ return function(test)
 		-- (2,800 since every low-street shop got its own building, 2026-12-15: those replaced the
 		-- skyline's low blocks, so a street spot holds ~500 fewer parts in all on a phone.)
 		-- (2,900 since fronts step in and out, 2027-01-01: each terrace over the shops is one flat part.)
-		assert(worst < 2900, `{worst} detail parts round one crossing`)
+		-- (3,300 since the corners became shops of their own, with fronts on both streets, and side walls
+		-- got fire escapes, 2027-01-01.)
+		assert(worst < 3300, `{worst} detail parts round one crossing`)
 		for _, s in spots do
 			assert(s.yaw == Metro.YAW, "spot turned the city's way")
 			for _, p in s.pieces do

@@ -283,9 +283,10 @@ export type Body = { x: number, z: number, y0: number, y1: number, w: number, d:
 -- Works out where a face's end piers may wrap its corners (f.capL, f.capR). Shops' buildings stand
 -- wall to wall: a pier wrapped round a corner there ran PROUD studs into the next building's
 -- windows, two walls in one plane, and flickered. And which floor shows first (f.first): the ones
--- under it are inside the building against it. at: the face's foot in its middle, and the way x
+-- under it are inside the building against it. blind: the building's sides left as plain wall (the
+-- ways out of them, { x, z }): no windows on those, and no pier wraps round onto one. at: the face's foot in its middle, and the way x
 -- runs across it (ax, az). others: the bodies near it. True if anything changed.
-function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number, az: number }, others: { Body }): boolean
+function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number, az: number }, others: { Body }, blind: { { number } }?): boolean
 	local P = Facades.PROUD
 	-- (Out of the face is x across it turned a quarter: x across is up x out.)
 	local nx, nz = -at.az, at.ax
@@ -353,6 +354,16 @@ function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number
 					end
 				end
 			end
+		end
+	end
+	for _, b in blind or {} do
+		local along = b[1] * at.ax + b[2] * at.az
+		if b[1] * nx + b[2] * nz > 0.9 then
+			first = f.nV
+		elseif along < -0.9 then
+			l = f.h + 1
+		elseif along > 0.9 then
+			r = f.h + 1
 		end
 	end
 	local changed = l ~= f.capL or r ~= f.capR or first ~= (f.first or 0) or front ~= (f.front or 0)

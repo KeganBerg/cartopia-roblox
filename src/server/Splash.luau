@@ -15,6 +15,7 @@ local CallCardLooks = require(ReplicatedStorage.Shared:WaitForChild("CallCardLoo
 local IconImages = require(ReplicatedStorage.Shared:WaitForChild("IconImages")) :: any
 local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 local CityTextures = require(ReplicatedStorage.Shared:WaitForChild("CityTextures")) :: any
+local WallArt = require(ReplicatedStorage.Shared:WaitForChild("WallArt")) :: any
 local TrophyArt = require(ReplicatedStorage.Shared:WaitForChild("TrophyArt")) :: any
 local AvatarFaces = require(ReplicatedStorage.Shared:WaitForChild("AvatarFaces")) :: any
 local Pictures = require(script.Parent.Pictures)
@@ -71,6 +72,12 @@ function Splash.start()
 			if pic.image ~= 0 then
 				Pictures.resolve(pic.image)
 			end
+		end
+	end
+	-- The ads and murals on its side walls.
+	for _, pic in WallArt do
+		if pic.image ~= 0 then
+			Pictures.resolve(pic.image)
 		end
 	end
 	-- The auras' particle pictures (leaves, petals, snowflakes...).

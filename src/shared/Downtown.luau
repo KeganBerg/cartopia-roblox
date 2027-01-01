@@ -457,6 +457,19 @@ function Downtown.units(Landscape: any): { { [string]: any } }
 	return out
 end
 
+-- The shops on its blocks' corners, the same way (see Metro.corners).
+function Downtown.corners(Landscape: any): { { [string]: any } }
+	local out = {}
+	for _, b in layout(Landscape) do
+		for _, l in b.lots do
+			for _, u in Storefront.world(l, l.x, l.z, 0, Landscape.CITY_Y - 0.6 + FLOOR, Storefront.corners(l)) do
+				table.insert(out, u)
+			end
+		end
+	end
+	return out
+end
+
 -- The game's own models along Highvale's streets and in its square (client/CityProps), in world
 -- space: { name, x, y (its foot), z, yaw, seed, scale, reach }.
 function Downtown.props(Landscape: any): { { [string]: any } }
