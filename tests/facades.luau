@@ -111,13 +111,13 @@ return function(test)
 				assert(Facades.lit(f, i, j) == Facades.lit(f, i, j), "steady")
 			end
 		end
-		assert(lit / all > 0.3 and lit / all < 0.55, `{lit} of {all} lit`)
+		assert(lit / all > 0.25 and lit / all < 0.45, `{lit} of {all} lit`)
 	end)
 
 	test("facades: the rooms lit up close are the lit-window picture's, slid per face", function()
 		-- Some lit on every floor and in every column of the tile: no dark bands up a tower.
 		local columns = {}
-		assert(#Facades.GLOW == Facades.TILE_V, "floors in the tile")
+		assert(#Facades.GLOW == Facades.GLOW_V, "floors in the tile")
 		for y, row in Facades.GLOW do
 			assert(#row == Facades.GLOW_U, `row {y}`)
 			local lit = 0
@@ -127,7 +127,7 @@ return function(test)
 					columns[x] = true
 				end
 			end
-			assert(lit >= 2 and lit <= 5, `floor {y}: {lit} lit`)
+			assert(lit >= 3 and lit <= 7, `floor {y}: {lit} lit`)
 		end
 		for x = 1, Facades.GLOW_U do
 			assert(columns[x], `column {x} never lit`)
@@ -137,10 +137,10 @@ return function(test)
 		for k = 1, 40 do
 			local f = Facades.face(140, 14 * 11, "#90a4ae", k)
 			local ox, oy = Facades.glowShift(f.seed)
-			shifts[ox * 8 + oy] = true
+			shifts[ox * 100 + oy] = true
 			for i = 0, f.nU - 1 do
 				for j = 0, f.nV - 1 do
-					local c = string.sub(Facades.GLOW[(f.nV - 1 - j + oy) % 8 + 1], (i + ox) % 8 + 1, (i + ox) % 8 + 1)
+					local c = string.sub(Facades.GLOW[(f.nV - 1 - j + oy) % Facades.GLOW_V + 1], (i + ox) % Facades.GLOW_U + 1, (i + ox) % Facades.GLOW_U + 1)
 					local want = if c == "W" then Facades.WARM elseif c == "C" then Facades.COOL else nil
 					assert(Facades.lit(f, i, j) == want, `face {k} window {i},{j}`)
 				end

@@ -350,18 +350,36 @@ function Facades.rect(f: Face, ci: number, cj: number): (number, number, number,
 	return -f.w / 2 + i0 * f.cu, -f.w / 2 + i1 * f.cu, j0 * f.cv, j1 * f.cv
 end
 
--- The lit windows of the far pictures at night: 8 windows across, 8 floors down from the tile's top;
--- W warm, C cool, . dark. Some on every floor and in every column, so no dark bands run round a
--- tower where the tile repeats. The rooms built up close light exactly these windows, so when a
--- face's real windows replace the picture (or the picture comes back) not one lit window changes.
-Facades.GLOW = { "W..WC...", ".W...WW.", "..CW...W", "WW..W...", "...W.W.C", ".C.W..W.", "W...C.W.", "..W..W.W" }
-Facades.GLOW_U = 8
+-- The lit windows of the far pictures at night: 16 windows across, 16 floors down from the tile's
+-- top; W warm, C cool, . dark. Some on every floor and in every column, so no dark bands run round a
+-- tower where the tile repeats, and about a third of them in uneven runs: a smaller, regular tile
+-- read as a zigzag weave on a tall tower. The rooms built up close light exactly these windows, so
+-- when a face's real windows replace the picture (or the picture comes back) not one changes.
+Facades.GLOW = {
+	"..WW.WC......WWC",
+	".........WWW...W",
+	"W...WWC.....W...",
+	".W.W....WW.C...W",
+	".....WW..W....W.",
+	".W.W...W...W.W..",
+	"CCW.W...........",
+	".......WWW.WWW..",
+	"W..W..W........W",
+	"....CW....C.CW.W",
+	"..W...WW.WW.....",
+	"W.WW.......C...C",
+	"....WWW......WW.",
+	".W.......C.W.W..",
+	".W..WW.C...W....",
+	"W.W.....WW..C...",
+}
+Facades.GLOW_U, Facades.GLOW_V = 16, 16
 
 -- How far a face's picture of lit windows is slid (whole windows across, floors down), so towers
 -- side by side don't light the same windows. faceSeed: the face's seed (Facades.face).
 function Facades.glowShift(faceSeed: number): (number, number)
 	local h = hash(faceSeed * 13 + 5, 977)
-	local n = math.floor(h * 64)
+	local n = math.floor(h * Facades.GLOW_U * Facades.GLOW_V)
 	return n % Facades.GLOW_U, n // Facades.GLOW_U
 end
 
@@ -369,7 +387,7 @@ end
 -- left (as you look at it), j up from its foot.
 function Facades.lit(f: Face, i: number, j: number): string?
 	local ox, oy = Facades.glowShift(f.seed)
-	local row = Facades.GLOW[(f.nV - 1 - j + oy) % Facades.TILE_V + 1]
+	local row = Facades.GLOW[(f.nV - 1 - j + oy) % Facades.GLOW_V + 1]
 	local at = (i + ox) % Facades.GLOW_U + 1
 	local c = string.sub(row, at, at)
 	if c == "W" then

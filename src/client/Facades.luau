@@ -136,8 +136,9 @@ function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv
 	pic.Name = "Picture"
 	pic.BackgroundTransparency = 1
 	pic.ScaleType = Enum.ScaleType.Tile
-	-- (A style's own tile is GLOW_U windows across, the plain picture's TILE_U.)
-	pic.TileSize = UDim2.fromOffset(w * (if own and glow == own.night then Shape.GLOW_U else Shape.TILE_U), h * Shape.TILE_V)
+	-- (A style's own tile is GLOW_U windows by GLOW_V floors, the plain picture's TILE_U by TILE_V.)
+	local mine = own and glow == own.night
+	pic.TileSize = UDim2.fromOffset(w * (if mine then Shape.GLOW_U else Shape.TILE_U), h * (if mine then Shape.GLOW_V else Shape.TILE_V))
 	-- (Slid left and up by whole windows; made bigger by as much so it still covers the face.)
 	pic.Position = UDim2.fromOffset(-ox * w, -oy * h)
 	pic.Size = UDim2.new(1, ox * w, 1, oy * h)

@@ -4,16 +4,16 @@
 -- uploads it; client/Facades then puts up the web game's plain windows instead.
 
 return {
-	glass = { day = { image = 0, name = "glass-day-a3b21f11" }, night = { image = 0, name = "glass-night-519bd6a1" } },
-	teal = { day = { image = 0, name = "teal-day-25a4aa42" }, night = { image = 0, name = "teal-night-9afa2ea2" } },
-	ribbon = { day = { image = 0, name = "ribbon-day-02ce4261" }, night = { image = 0, name = "ribbon-night-01f01b31" } },
-	fins = { day = { image = 0, name = "fins-day-5ddaa5d6" }, night = { image = 0, name = "fins-night-1974684e" } },
-	deco = { day = { image = 0, name = "deco-day-bff9f4be" }, night = { image = 0, name = "deco-night-09763bb4" } },
-	bronze = { day = { image = 0, name = "bronze-day-fbcc49e5" }, night = { image = 0, name = "bronze-night-53d73d8d" } },
-	office = { day = { image = 0, name = "office-day-adeb5b89" }, night = { image = 0, name = "office-night-667976af" } },
-	brick = { day = { image = 0, name = "brick-day-15dda4d3" }, night = { image = 0, name = "brick-night-152a3c91" } },
-	classic = { day = { image = 0, name = "classic-day-995d8f82" }, night = { image = 0, name = "classic-night-128ff786" } },
-	render = { day = { image = 0, name = "render-day-21dbda28" }, night = { image = 0, name = "render-night-a9ad3ea8" } },
-	flats = { day = { image = 0, name = "flats-day-1f4090ff" }, night = { image = 0, name = "flats-night-98e94379" } },
-	loft = { day = { image = 0, name = "loft-day-81f2bf0d" }, night = { image = 0, name = "loft-night-8126bf10" } },
+	glass = { day = { image = 0, name = "glass-day-58e24136" }, night = { image = 0, name = "glass-night-87b79a65" } },
+	teal = { day = { image = 0, name = "teal-day-296ec101" }, night = { image = 0, name = "teal-night-49401e07" } },
+	ribbon = { day = { image = 0, name = "ribbon-day-9374f8b1" }, night = { image = 0, name = "ribbon-night-73b1c62b" } },
+	fins = { day = { image = 0, name = "fins-day-f937c7f4" }, night = { image = 0, name = "fins-night-b802785e" } },
+	deco = { day = { image = 0, name = "deco-day-582f5fb5" }, night = { image = 0, name = "deco-night-00fe344a" } },
+	bronze = { day = { image = 0, name = "bronze-day-9059ee80" }, night = { image = 0, name = "bronze-night-da643fb4" } },
+	office = { day = { image = 0, name = "office-day-5f9e8096" }, night = { image = 0, name = "office-night-6b84cd62" } },
+	brick = { day = { image = 0, name = "brick-day-1b86a7ab" }, night = { image = 0, name = "brick-night-94908969" } },
+	classic = { day = { image = 0, name = "classic-day-cae538cb" }, night = { image = 0, name = "classic-night-5d37f311" } },
+	render = { day = { image = 0, name = "render-day-bc73275e" }, night = { image = 0, name = "render-night-2f157c7b" } },
+	flats = { day = { image = 0, name = "flats-day-211a41c0" }, night = { image = 0, name = "flats-night-a4e89515" } },
+	loft = { day = { image = 0, name = "loft-day-24cd63ac" }, night = { image = 0, name = "loft-night-2088dee3" } },
 } :: { [string]: { day: { image: number, name: string }, night: { image: number, name: string } } }

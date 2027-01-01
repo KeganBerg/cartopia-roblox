@@ -1,6 +1,6 @@
 // Draws the city buildings' window pictures (client/Facades.dress): what each style of building
 // (shared/Facades.STYLES) looks like from across the street or across the city, one tile of 4 windows
-// across (8 for the lit windows at night) and 8 floors up. They're drawn from the very pieces the game builds up close
+// across and 8 floors up (16 by 16 for the lit windows at night). They're drawn from the very pieces the game builds up close
 // (tools/citytex/pieces.luau), looked at straight on, so the windows, sills, balconies, blinds and
 // furniture stand where the real ones will when you come near.
 //
@@ -28,9 +28,9 @@ const sharp = createRequire(join(ROOT, 'tools/models/package.json'))('sharp')
 const OUT = join(ROOT, 'build/citytex')
 mkdirSync(OUT, { recursive: true })
 
-// Drawn PX pixels a window across and a floor up (the day pictures are half that, the night ones a
-// quarter).
-const PX = 256, M = PX * 8
+// Drawn PX pixels a window across and a floor up (half that at night); the pictures are half what is
+// drawn.
+let PX = 256, M = PX * 8, H = 0
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const mod = (a, n) => ((a % n) + n) % n
@@ -53,17 +53,18 @@ function blur(src, n, m, r) {
 const world = JSON.parse(execFileSync('luau', [join(HERE, 'pieces.luau')], { encoding: 'utf8', maxBuffer: 1 << 28 }))
 
 function draw(rows, number, kind) {
-  const across = kind === 'day' ? world.across : world.glowAcross, N = PX * across
-  const px = (M / world.h)
+  const across = kind === 'day' ? world.across : world.glowAcross
+  PX = kind === 'day' ? 256 : 128; H = kind === 'day' ? world.h : world.glowH; M = Math.round(H / world.cell) * PX
+  const N = PX * across, px = M / H
   const pieces = rows.map(([n, x, y, z, w, h, d, c, t, k, lit, s, m]) => ({ n, x, y, z, w, h, d, c: rgb(c), t, k, lit: lit && rgb(lit), ball: s === 'Ball', m, front: z + d / 2 }))
   // (A wall behind it all: hair-thin gaps are left between some pieces at a face's foot and top.)
-  pieces.push({ n: 'Wall', x: world.glowAcross * world.cell / 2, y: world.h / 2, z: 3.5, w: world.glowAcross * world.cell, h: world.h, d: 0, c: [1, 1, 1], k: 0.7, front: -1 })
+  pieces.push({ n: 'Wall', x: world.glowAcross * world.cell / 2, y: H / 2, z: 3.5, w: world.glowAcross * world.cell, h: H, d: 0, c: [1, 1, 1], k: 0.7, front: -1 })
   pieces.sort((a, b) => a.front - b.front)
   const top = new Int32Array(N * M).fill(-1), height = new Float32Array(N * M), panes = [] // (see-through ones, over the rest)
   pieces.forEach((p, i) => {
     if (p.t != null) { panes.push(p); return }
     const x0 = Math.max(0, Math.round((p.x - p.w / 2) * px)), x1 = Math.min(N, Math.round((p.x + p.w / 2) * px))
-    const y0 = Math.max(0, Math.round((world.h - p.y - p.h / 2) * px)), y1 = Math.min(M, Math.round((world.h - p.y + p.h / 2) * px))
+    const y0 = Math.max(0, Math.round((H - p.y - p.h / 2) * px)), y1 = Math.min(M, Math.round((H - p.y + p.h / 2) * px))
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       if (p.ball) { const a = (2 * (x - x0 + 0.5)) / (x1 - x0) - 1, b = (2 * (y - y0 + 0.5)) / (y1 - y0) - 1; if (a * a + b * b > 1) continue }
       top[y * N + x] = i; height[y * N + x] = p.front
@@ -92,7 +93,7 @@ function draw(rows, number, kind) {
   const over = new Int32Array(N * M).fill(-1)
   panes.forEach((p, i) => {
     const x0 = Math.max(0, Math.round((p.x - p.w / 2) * px)), x1 = Math.min(N, Math.round((p.x + p.w / 2) * px))
-    const y0 = Math.max(0, Math.round((world.h - p.y - p.h / 2) * px)), y1 = Math.min(M, Math.round((world.h - p.y + p.h / 2) * px))
+    const y0 = Math.max(0, Math.round((H - p.y - p.h / 2) * px)), y1 = Math.min(M, Math.round((H - p.y + p.h / 2) * px))
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (p.front > height[y * N + x]) over[y * N + x] = i
   })
   const day = new Float32Array(N * M * 4)
@@ -138,8 +139,8 @@ function draw(rows, number, kind) {
 // Night: what glows in the lit rooms, and what stands in front of it.
 function night(pieces, top, N) {
   const across = N / PX, cellX = PX, cellY = PX, glow = [0, 1, 2, 3].map(() => new Float32Array(N * M))
-  const litAt = new Uint8Array(across * 8)
-  for (const p of pieces) if (p.n === 'Room' && p.lit) { const a = Math.floor(p.x / world.cell), b = Math.floor(((world.h - p.y) / world.h) * 8); if (a >= 0 && a < across && b >= 0 && b < 8) litAt[b * across + a] = 1 }
+  const litAt = new Uint8Array(across * (M / PX))
+  for (const p of pieces) if (p.n === 'Room' && p.lit) { const a = Math.floor(p.x / world.cell), b = Math.floor((H - p.y) / world.cell); if (a >= 0 && a < across && b >= 0 && b < M / PX) litAt[b * across + a] = 1 }
   for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x, p = pieces[top[i]], cell = Math.floor(y / cellY) * across + Math.floor(x / cellX)
     if (p.front > 3.25 || !litAt[cell] || p.n === 'Frame') continue
@@ -149,7 +150,7 @@ function night(pieces, top, N) {
     for (let k = 0; k < 3; k++) glow[k][i] = clamp(c[k] * up)
     glow[3][i] = 1
   }
-  const soft = glow.map((g) => blur(blur(g, N, M, 20), N, M, 20))
+  const soft = glow.map((g) => blur(blur(g, N, M, 10), N, M, 10))
   const out = new Float32Array(N * M * 4)
   for (let i = 0; i < N * M; i++) {
     if (glow[3][i]) { for (let k = 0; k < 4; k++) out[i * 4 + k] = glow[k][i]; continue }
@@ -189,7 +190,7 @@ const lines = [
 ]
 for (const [k, style] of names.entries()) {
   const row = []
-  for (const [kind, by] of [['day', 2], ['night', 4]]) {
+  for (const [kind, by] of [['day', 2], ['night', 2]]) {
     const data = await png(draw(world.styles[style], k, kind), by)
     const key = `${style}-${kind}`, name = `${key}-${createHash('sha1').update(data).digest('hex').slice(0, 8)}`
     writeFileSync(join(OUT, `${key}.png`), data)
