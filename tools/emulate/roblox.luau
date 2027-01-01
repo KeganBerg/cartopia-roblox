@@ -449,7 +449,11 @@ function Emu.load(placeFile: string)
 				date = os.date,
 				difftime = os.difftime,
 			},
-			DateTime = { now = function() return { UnixTimestampMillis = os.time() * 1000 } end },
+			DateTime = {
+				now = function() return { UnixTimestampMillis = os.time() * 1000 } end,
+				-- (Only "dddd h:mm A" is asked for anywhere; New York's winter clock.)
+				fromUnixTimestamp = function(t) return { FormatLocalTime = function() return (os.date("!%A %I:%M %p", t - 18000):gsub(" 0", " ")) end } end,
+			},
 			-- Tweens jump straight to where they end: a still picture has no in-between.
 			TweenInfo = { new = function(...) return { ... } end },
 			-- Ray settings are plain tables here (Workspace:Raycast is stubbed where a check needs it).
