@@ -49,7 +49,7 @@ type Arrival = {
 
 local arrivals: { [Player]: Arrival } = {}
 -- Someone sliding out: a copy of them at the wheel, waiting there unseen from when the door starts to open.
-type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, side: number, t: number, climb: Climb.Figure?, from: CFrame }
+type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, side: number, id: any, t: number, climb: Climb.Figure?, from: CFrame }
 
 local leaving: { [Player]: { car: Model, door: any, ghost: Ghost? } } = {}
 local outs: { [Player]: { ghost: Ghost, character: Model } } = {}
@@ -172,7 +172,7 @@ local function ghostOf(driver: Instance, side: number, base: CFrame, car: Model,
 		return nil
 	end
 	copy.Name = "GettingOut"
-	local g: Ghost = { model = copy :: Model, parts = {}, at = {}, base = base, side = side, t = 0, climb = nil, from = CFrame.identity }
+	local g: Ghost = { model = copy :: Model, parts = {}, at = {}, base = base, side = side, id = car:GetAttribute("Model"), t = 0, climb = nil, from = CFrame.identity }
 	for _, d in copy:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -202,7 +202,7 @@ local function slide(g: Ghost, share: number)
 		Climb.move(g.climb, g.base * g.from, 1 - share, Climb.OFF)
 		return
 	end
-	local from = CFrame.new(g.side * 2.4 * share * share, math.sin(math.pi * share) * 0.35, 0)
+	local from = CarDoor.way(share * share, share, g.id, g.side)
 	local cfs = table.create(#g.at)
 	for i, at in g.at do
 		cfs[i] = g.base * from * at
@@ -450,7 +450,7 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 			Climb.move(a.climb, Climb.base(a.climb), a.sitting)
 		elseif driver and loose and rest > 0 then
 			local base = root.CFrame * CFrame.Angles(0, math.pi, 0)
-			local from = CFrame.new((if a.door then a.door.entry.side else 1) * 2.4 * rest, math.sin(math.pi * a.sitting) * 0.35, 0)
+			local from = CarDoor.way(rest, a.sitting, a.car:GetAttribute("Model"), if a.door then a.door.entry.side else 1)
 			local parts: { BasePart }, cfs: { CFrame } = {}, {}
 			for _, p in driver:GetDescendants() do
 				if p:IsA("BasePart") then

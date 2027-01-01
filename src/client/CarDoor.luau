@@ -594,6 +594,18 @@ function CarDoor.side(): number
 	return if now then now.entry.side else lastSide
 end
 
+-- Where someone sliding in or out through a door is, from their seat (in the car's own frame): `share` of the way
+-- out, `lift` of the way through the small hop over the sill, in car `id` with its door on `side`.
+-- (A seat behind its own door, a tank's: forward to the doorway first, or they came out through the pillar.)
+local BODY = 0.9 -- a seated body's half depth and a bit, at the car's own size
+local DRIVEN = 0.8 -- a driven car's size
+function CarDoor.way(share: number, lift: number, id: any, side: number): CFrame
+	local entry, cabin = entryOf(id), (Catalog.CABINS or {})[id]
+	local ahead = if entry and cabin and not entry.lid then math.max(0, entry.back + BODY - cabin.hip.Z) * DRIVEN else 0
+	local t = math.clamp(share / 0.35, 0, 1)
+	return CFrame.new(side * 2.4 * share, math.sin(math.pi * lift) * 0.35, ahead * t * t * (3 - 2 * t))
+end
+
 function CarDoor.isOpen(): boolean
 	return now ~= nil and not now.near
 end

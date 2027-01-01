@@ -12,17 +12,20 @@ const Z0 = -1.2
 const COLS = 600, ROWS = 260
 // Doors a side view can't find by itself (a cab over its own front wheel, a door above a tank's tracks, one
 // lower than the driver's seat), put where the car's own drawing has its lines: its front and back edge, its
-// foot, the belt and the top of its window (none: an open car), and a spot in the window ahead of its pillar.
+// foot, the belt and the top of its window (none: an open car), and a spot in the window ahead of its pillar. Where
+// the window's own front edge isn't a clear stretch of glass, that too, at the belt and at the top (za, zb), and its back
+// edge where the pillar behind it stays with the car (zr). `proud`: trim that lies too close on what's under it, which
+// came through it once cut (the white of a race number's disc): stood out a hair.
 const AT = {
   tomahawk: { d0: 0.045, d1: -0.184, sill: 0.404, belt: 0.486, top: 0.602, zw: -0.12 },
   firebolt: { d0: 0.033, d1: -0.248, sill: 0.222 },
   keibox: { d0: 0.45, d1: 0.115, sill: 0.256, belt: 0.352, top: 0.618, zw: 0.25 },
-  fireline: { d0: 0.62, d1: 0.272, sill: 0.35, belt: 0.418, top: 0.672, zw: 0.52 },
-  parcelrocket: { d0: 0.474, d1: 0.149, sill: 0.284, belt: 0.412, top: 0.64, zw: 0.25 },
+  fireline: { d0: 0.62, d1: 0.272, sill: 0.35, belt: 0.418, top: 0.672, zw: 0.52, za: 0.612, zb: 0.59 },
+  parcelrocket: { d0: 0.474, d1: 0.149, sill: 0.284, belt: 0.412, top: 0.64, zw: 0.25, za: 0.455, zb: 0.275, zr: 0.2 },
   hayloft: { d0: 0.12, d1: -0.2, sill: 0.236 },
-  doppler: { d0: 0.21, d1: -0.13, sill: 0.156, belt: 0.36, top: 0.522, zw: 0.02 },
+  doppler: { d0: 0.21, d1: -0.13, sill: 0.156, belt: 0.36, top: 0.522, zw: 0.02, za: 0.19, zb: 0.095, zr: -0.07 },
   phantasm: { d0: 0.2, d1: -0.058, sill: 0.125 },
-  masquerade: { d0: 0.185, d1: -0.17, sill: 0.118, belt: 0.298, top: 0.488, zw: 0 },
+  masquerade: { d0: 0.185, d1: -0.17, sill: 0.118, belt: 0.298, top: 0.488, zw: 0, proud: '#fff3d6' },
 }
 // A glass dome over the driver, that lifts up and back instead: from where up it's the dome's, and where it ends.
 const LID = {
@@ -178,10 +181,11 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
     const lean = (y) => { let z = zw; while (z < d0 + 0.3 && isGlass.has(view.at(z + STEP, y))) z += STEP; return z }
     // (Its front edge a pillar's width behind the glass's own, straight from the belt to the top.)
     const ya = belt + 0.014, yb = top - 0.012
-    const za = Math.min(lean(ya) - 0.016, d0), zb = Math.min(lean(yb) - 0.016, za)
+    const za = own?.za ?? Math.min(lean(ya) - 0.016, d0), zb = own?.zb ?? Math.min(lean(yb) - 0.016, za)
     top -= 0.004
     // (Glass that keeps going forward of the door, a van's, stops at the door's own front edge.)
-    upper = [[za, belt], [d1, belt], [d1, top], [Math.max(zb, d1 + 0.04), top]]
+    const zr = own?.zr ?? d1
+    upper = [[za, belt], [zr, belt], [zr, top], [Math.max(zb, d1 + 0.04), top]]
   }
   // In as far as the lining: the skin's own line, a door's thickness in, clear of the seat.
   const skin = (y0, y1) => { let least = 9; for (let z = d1 + 0.01; z < d0 - 0.01; z += 0.012) for (let y = y0; y < y1; y += 0.012) { const x = view.out(z, y); if (x > 0) least = Math.min(least, x) } return least }
@@ -190,7 +194,10 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   let glassIn = 9
   if (upper) for (let z = d1 + 0.01; z < d0 - 0.01; z += 0.012) for (let y = belt + 0.01; y < top - 0.01; y += 0.012) { const k = view.at(z, y), x = view.out(z, y); if ((isGlass.has(k) || isPaint.has(k)) && x > Math.abs(cabin.hip[0]) + 0.012) glassIn = Math.min(glassIn, x) }
   const inHigh = upper ? (glassIn < 9 ? glassIn : inLow) - 0.012 : 0
-  return { side, view, lower, upper, inLow, inHigh, d0, d1, sill, belt, open }
+  // (And at the foot of the window, how far in its glass stands there.)
+  let inFoot = 9
+  if (upper) for (let z = upper[1][0] + 0.01; z < upper[0][0] - 0.01; z += 0.012) { const y = belt + 0.014; if (isGlass.has(view.at(z, y))) inFoot = Math.min(inFoot, view.out(z, y) - 0.02) }
+  return { side, view, lower, upper, inLow, inHigh, inFoot, d0, d1, sill, belt, open }
 }
 
 // A polygon parted by a line: what lies on the wanted side, and the rest.
@@ -270,6 +277,18 @@ function climbOver(cabin, tris, wheels, glass) {
   return { side, out, up }
 }
 
+// The back of a skin: turned round, and a hair in from it (drawn in the same place the two shade each other).
+function backOf(poly) {
+  const n = normal(poly) ?? [0, 0, 0]
+  // (Each corner by its own normal, which the next piece along shares: by the piece's own, a curved window came
+  // apart in slats.)
+  return [...poly].reverse().map((p) => {
+    const l = p.length > 5 ? Math.hypot(p[3], p[4], p[5]) : 0, s = l > 1e-3 ? Math.sign(p[3] * n[0] + p[4] * n[1] + p[5] * n[2]) || 1 : 0
+    const own = s ? [p[3], p[4], p[5]].map((v) => (v * s) / l) : n
+    return [...[0, 1, 2].map((i) => p[i] - own[i] * 0.003), ...own.map((v) => -v)]
+  })
+}
+
 // A dome lifts: its glass, and the hoops that stand on it.
 function liftLid(data, car, model, tris, glass, cabin, lid) {
   const isGlass = new Set(glass), paint = new Set(model.paint ?? []), near = new Set()
@@ -293,10 +312,14 @@ function liftLid(data, car, model, tris, glass, cabin, lid) {
     if (!tris[i] || paint.has(i)) return
     const up = [], left = []
     if (isGlass.has(i)) for (const t of tris[i]) {
-      if (!t.some((p) => p[2] > lid.back && p[2] < lid.front) || t.some((p) => p[2] < lid.back - 0.02 || p[2] > lid.front + 0.02)) { left.push(t); continue }
-      const [yes, no] = part(t, (p) => p[1] - lid.from + 0.004)
-      if (yes.length > 2) up.push(yes, [...yes].reverse().map((p) => p.slice(0, 3))) // (seen from inside too)
-      if (no.length > 2) left.push(no)
+      // (Cut clean at the belt and at either end.)
+      let now = t
+      for (const edge of [(p) => p[1] - lid.from + 0.004, (p) => p[2] - lid.back, (p) => lid.front - p[2]]) {
+        const [yes, no] = now.length > 2 ? part(now, edge) : [[], []]
+        if (no.length > 2) left.push(no)
+        now = yes
+      }
+      if (now.length > 2) up.push(now, backOf(now)) // (seen from inside too)
     }
     else for (const bit of bitsOf(tris[i])) {
       const all = bit.flat(), on = all.filter((p) => near.has(key(p[0], p[1], p[2]))).length
@@ -351,11 +374,14 @@ export function cutDoors(data, only) {
     // Cuts one piece: what of it goes with the door, and what stays.
     // (An open car's rail along the top of the door goes with it to its full width.)
     const rail = [[d.d0, d.belt - 0.045], [d.d1, d.belt - 0.045], [d.d1, d.belt + 0.03], [d.d0, d.belt + 0.03]]
+    const foot = [[d.d0, d.belt - 0.06], [d.d1, d.belt - 0.06], [d.d1, d.belt + 0.03], [d.d0, d.belt + 0.03]]
     const halve = (list, trim) => {
       const inside = [], left = []
       for (const t of list) {
         let [got, rest] = carve(t, d.lower, side, d.inLow)
-        if (d.open && trim) rest = rest.flatMap((r) => { const [more, still] = carve(r, rail, side, d.inLow - 0.05); if (more) inside.push(more); return still })
+        // (By hand, the lip along the top of an open one's skin too, and the trim at the foot of a window set well in.)
+        if (AT[car]) rest = rest.flatMap((r) => { const [more, still] = carve(r, d.open ? rail : foot, side, d.open ? d.inLow - 0.05 : d.inFoot); if (more) inside.push(more); return still })
+        else if (d.open && trim) rest = rest.flatMap((r) => { const [more, still] = carve(r, rail, side, d.inLow - 0.05); if (more) inside.push(more); return still })
         if (got) inside.push(got)
         if (d.upper) for (const r of rest) {
           // (The wheel, the dash and the seat behind a window that leans in aren't the door's.)
@@ -382,11 +408,12 @@ export function cutDoors(data, only) {
           const handle = x1 - x0 < 0.1 && z1 - z0 < 0.1 && y1 - y0 < 0.05 && over < 0.06, line = z1 - z0 < 0.05 && y1 < d.belt + 0.02
           if (handle && on >= 0.1) { inside.push(...bit); continue }
           // (The windscreen's frame, leaning back over the door's window, is the car's too.)
-          const frame = y0 > d.belt - 0.05 && y1 - y0 > 0.07 && z1 - z0 > 0.06 && z1 > d.d0 - (d.d0 - d.d1) * 0.45
+          // (Put by hand, the whole window's the door's: its divider, the bars and the trim round it too.)
+          const frame = !AT[car] && y0 > d.belt - 0.05 && y1 - y0 > 0.07 && z1 - z0 > 0.06 && z1 > d.d0 - (d.d0 - d.d1) * 0.45
           if (handle || (line && on < 0.5) || frame) { left.push(...bit); continue }
         }
         // (An ear or a lamp hung over the window from the roof isn't cut in two.)
-        if (got.length && rest.length && y0 > d.belt - 0.1 && y1 > d.belt + 0.08 && z1 - z0 < 0.35 && y1 - y0 < 0.4 && x1 > d.view.skin(d.d1 + 0.02, d.belt - 0.03) - 0.02) { left.push(...bit); continue }
+        if (!AT[car] && got.length && rest.length && y0 > d.belt - 0.1 && y1 > d.belt + 0.08 && z1 - z0 < 0.35 && y1 - y0 < 0.4 && x1 > d.view.skin(d.d1 + 0.02, d.belt - 0.03) - 0.02) { left.push(...bit); continue }
         inside.push(...got); left.push(...rest)
       }
       return [inside, left]
@@ -396,10 +423,11 @@ export function cutDoors(data, only) {
       if (skip.has(i) || !tris[i]) return
       const [inside, left] = sort(tris[i], !whole.has(i))
       if (!inside.length) return
+      if (AT[car]?.proud && piece.look.c === AT[car].proud) for (const poly of inside) for (const p of poly) p[0] += side * 0.0014
       cut.push(i)
       add(door, doorFrom, inside, piece.look, i)
       // (These doors' skins stand well out from the lining: their backs are seen, down behind the window.)
-      if (AT[car] && whole.has(i)) backs[glass.includes(i) ? 'glass' : 'paint'].push([i, inside.map((poly) => [...poly].reverse().map((p) => p.slice(0, 3)))])
+      if (AT[car] && whole.has(i)) backs[glass.includes(i) ? 'glass' : 'paint'].push([i, inside.map(backOf)])
       add(shell, shellFrom, left, piece.look, i)
     })
     for (const [, polys] of backs.paint) add(door, doorFrom, polys, LINING, -1)
@@ -407,7 +435,7 @@ export function cutDoors(data, only) {
     // The door's edges and lining, and the frame it leaves: from the lining out to just inside the skin.
     const outline = (inset) => d.lower.map(([z, y]) => [z + (z > (d.d0 + d.d1) / 2 ? -inset : inset), y + (y > (d.sill + d.belt) / 2 ? -inset : inset)])
     // (Just inside the skin all about that spot: a side that curves in at a corner had it poking through.)
-    const outAt = (z, y) => {
+    const rimAt = (z, y) => {
       let least = 9
       for (const dz of [-0.018, 0, 0.018]) for (const dy of [-0.024, -0.012, 0, 0.012, 0.024]) {
         const x = d.view.out(Math.min(d.d0 - 0.008, Math.max(d.d1 + 0.008, z + dz)), Math.min(d.belt - 0.004, Math.max(d.sill + 0.02, y + dy)))
@@ -416,7 +444,12 @@ export function cutDoors(data, only) {
       return Math.max(d.inLow + 0.004, (least < 9 ? least : d.inLow) - 0.012)
     }
     // (From `inn` in, on each side of the outline but the ones left out.)
-    const rim = (o, inn, not) => o.flatMap((a, i) => {
+    // (`foot`: out to the skin itself under the door, or the road shows through between them.)
+    const footAt = (z) => Math.max(d.inLow + 0.004, d.view.skin(Math.min(d.d0 - 0.004, Math.max(d.d1 + 0.004, z)), d.sill + 0.004) - 0.002)
+    // (`foot` "skin": right out to it all round. A door put by hand has a skin that curls under at its back corner.)
+    const skinAt = (z, y) => Math.max(d.inLow + 0.004, d.view.skin(Math.min(d.d0 - 0.006, Math.max(d.d1 + 0.006, z)), Math.min(d.belt - 0.006, Math.max(d.sill + 0.006, y))) - 0.003)
+    const rim = (o, inn, not, foot) => o.flatMap((a, i) => {
+      const outAt = foot && i === 0 ? footAt : foot === 'skin' ? skinAt : rimAt
       const b = o[(i + 1) % 4]
       return i === not ? [] : Array.from({ length: 8 }, (_, k) => {
         const p = a.map((v, n) => v + ((b[n] - v) * k) / 8), q = a.map((v, n) => v + ((b[n] - v) * (k + 1)) / 8)
@@ -432,7 +465,7 @@ export function cutDoors(data, only) {
     const edge = outline(0.003), high = d.belt - d.sill, long = d.d0 - d.d1, fall = Math.min(0.03, high * 0.15), lip = d.inLow + 0.02
     const face = outline(0.003 + fall)
     add(door, doorFrom, both([
-      ...rim(edge, lip, -1),
+      ...rim(edge, lip, -1, AT[car] && 'skin'),
       ...edge.map((a, i) => { const j = (i + 1) % 4; return [[side * lip, a[1], a[0]], [side * lip, edge[j][1], edge[j][0]], [side * (d.inLow + 0.002), face[j][1], face[j][0]], [side * (d.inLow + 0.002), face[i][1], face[i][0]]] }),
       face.map(([z, y]) => [side * (d.inLow + 0.002), y, z]),
     ]), LINING, -1)
@@ -451,7 +484,7 @@ export function cutDoors(data, only) {
       // (Ahead, on up behind the dash.)
       [[deep, under, d.d0], [inn, under, d.d0], [inn, d.belt - 0.02, d.d0], [deep, d.belt - 0.02, d.d0]],
     ]
-    add(shell, shellFrom, both([...rim(outline(-0.001), d.inLow, 2), ...box]), LINING, -1)
+    add(shell, shellFrom, both([...rim(outline(-0.001), d.inLow, 2, !!AT[car]), ...box]), LINING, -1)
     data.models.push({ id: `door:${car}`, kind: 'piece', pieces: door }, { id: `shell:${car}`, kind: 'piece', pieces: shell })
     // Custom paint draws the paint as panels instead (panel:<car>:<hood|doors|roof|body>): the same door
     // cut out of those, "door:<car>:panels" and "shell:<car>:panels", each part a piece of one of them.

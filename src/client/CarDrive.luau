@@ -992,7 +992,8 @@ local function renderStep(dt: number)
 			sitting = if math.abs(state.speed) > 12 then 1 else math.min(1, sitting + dt / (if climbing then Climb.IN else SIT))
 			local left = (1 - sitting) ^ 2
 			if body.seat and left > 0 and not climbing then
-				local from = CFrame.new(CarDoor.side() * -2.4 * left, math.sin(math.pi * sitting) * 0.35, 0)
+				local way = CarDoor.way(left, sitting, body.car:GetAttribute("Model"), CarDoor.side())
+				local from = CFrame.new(-way.X, way.Y, -way.Z)
 				for i in body.seat do
 					cfs[i] = base * from * base:ToObjectSpace(cfs[i])
 				end
