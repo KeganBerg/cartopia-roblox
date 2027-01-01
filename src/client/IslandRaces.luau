@@ -85,6 +85,7 @@ local function build(Races: any, cfg: Cfg): any
 		far = "🏁 Drive up to the start arch",
 		race = "🏁 Finish your race first",
 		car = "🏁 Can't start the race here",
+		lava = "🌋 Closed while Mount Ember erupts",
 		locked = if Races.LOCK_WORDS then `🏁 Win {string.lower(Races.LOCK_WORDS)} first` else "🏁 Win Silver on every stage first",
 	}
 	local WHY_CANCEL = {

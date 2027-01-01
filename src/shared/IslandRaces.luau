@@ -477,4 +477,10 @@ function Races.spots(_season: string?): { { [string]: any } }
 	return out
 end
 
+-- Whether a race can't be run just now: the Hillclimb, while Mount Ember erupts down its road
+-- (shared/Eruption).
+function Races.shut(race: Race, unix: number): boolean
+	return race.id == "ember" and (shared("Eruption") :: any).shut(unix)
+end
+
 return Races

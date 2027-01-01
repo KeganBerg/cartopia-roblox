@@ -57,6 +57,8 @@ local PRESETS = {
 	cliffLab = { bed = "catacombs", music = "iceCaveMusic", calls = {} },
 	-- The Temple of the Stone Serpent (client/Serpent): dripping stone and low, far-off music.
 	serpent = { bed = "sewer", music = "iceCaveMusic", calls = { "drip" } },
+	-- The Ember Forge under Mount Ember (client/Forge): a low hum in the rock, slow far-off music.
+	emberForge = { bed = "catacombs", music = "iceCaveMusic", calls = {} },
 	-- Blackgull (client/Blackgull): the sea all round, and its gulls; inside, dripping stone.
 	blackgull = { bed = "islandWaves", calls = { "gull" } },
 	blackgullIn = { bed = "catacombs", music = "iceCaveMusic", calls = { "drip" } },

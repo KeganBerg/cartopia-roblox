@@ -353,7 +353,7 @@ do
 		local x, z = Island.frameWorld(F, R.wreck.u, R.wreck.v)
 		table.insert(Places.LIST, at + 9, { id = "coralreef", name = "Coral Reef", sub = "Swim out to the corals and the old wreck", icon = "🐠", x = x, z = z, warp = false, pin = false })
 	end
-	table.insert(Places.LIST, at + 10, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
+	table.insert(Places.LIST, at + 10, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "🌋", x = V.x, z = V.z, warp = true, pin = false })
 end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
@@ -822,6 +822,14 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		-- On Port Sol's pier, where the ferry lets you off, facing the town (shared/Ferry).
 		local a = shared("Ferry").islandArrive()
 		return { x = a.x, y = a.y, z = a.z, dx = a.dx, dz = a.dz }
+	elseif id == "mountember" then
+		-- In the car park at the road's top (out of the lava's way), facing the road down and the Lava
+		-- Run's start gate on it (shared/Eruption).
+		local E, P = shared("Eruption"), Island.EMBER_PARK
+		local x, _, z = E.at(-66)
+		local dx, dz = x - P.x, z - P.z
+		local m = math.sqrt(dx * dx + dz * dz)
+		return { x = P.x, y = P.y, z = P.z, dx = dx / m, dz = dz / m }
 	elseif id == "sundown" then
 		-- On the Sundown Gap's road out of the canyon, 60 studs short of Cactus Junction's arch,
 		-- right-hand lane, heading in (the desert's +v).
@@ -928,6 +936,10 @@ Places.RUMOURS = {
 	-- (The Lost Valley's Temple of the Stone Serpent, shared/LostValley and Serpent: behind the Vine Gate.)
 	{ id = "stoneserpent", icon = "🐍", text = "Farmers say warm mist and parrots come over the south-west cliffs" },
 }
+-- (The Ember Forge under Mount Ember, shared/Forge: its rock splits once you've outrun the lava.)
+if shared("Forge").OPEN then
+	table.insert(Places.RUMOURS, { id = "emberforge", icon = "🌋", text = "Hammering has been heard inside Mount Ember when the lava runs" })
+end
 -- (Velora in 1955, shared/Past: Nana June by the empty base in Old Town starts it.)
 if shared("Past").OPEN then
 	table.insert(Places.RUMOURS, { id = "past55", icon = "🕰️", text = "Someone scratched the name off an empty statue base in Velora's old town" })
@@ -987,13 +999,16 @@ end
 if shared("Mine").OPEN then
 	table.insert(Places.SECRETS, { id = "canarydeep", name = "Canary Deep", sub = "The boards at the Old Granite Quarry", icon = "🐤", plain = true })
 end
+if shared("Forge").OPEN then
+	table.insert(Places.SECRETS, { id = "emberforge", name = "The Ember Forge", sub = "The lowest lava tube on Mount Ember", icon = "🌋" })
+end
 if MotorMuseum.NIGHT_OPEN then
 	-- (Found once the night's begun for them: server/MotorNight says so.)
 	table.insert(Places.SECRETS, { id = "nightmuseum", name = "Night at the Museum", sub = "The Motor Museum's side door, after dark", icon = "🌙" })
 end
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil, canarydeep = shared("Mine").OPEN or nil, nightmuseum = MotorMuseum.NIGHT_OPEN or nil }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, mountember = true, manor = true, snowcrest = true, sandglass = true, cometvault = true, stoneserpent = true, clifflab = true, past55 = shared("Past").OPEN or nil, fathom = shared("Fathom").OPEN or nil, emberforge = shared("Forge").OPEN or nil, blackgull = shared("Blackgull").OPEN or nil, canarydeep = shared("Mine").OPEN or nil, nightmuseum = MotorMuseum.NIGHT_OPEN or nil }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -1050,6 +1065,8 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	elseif id == "clifflab" then
 		-- (Found once the rock has let you in, not from the track outside.)
 		return shared("CliffLab").inside(x, y, z)
+	elseif id == "emberforge" then
+		return shared("ForgeRooms").where(x, y, z) ~= nil
 	elseif id == "stoneserpent" then
 		-- (Found once you're through the serpent's mouth, not from the valley.)
 		return shared("SerpentRooms").where(x, y, z) ~= nil
@@ -1081,6 +1098,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 		or shared("ValeCaves").inside(x, y, z)
 		or shared("CliffLab").inside(x, y, z)
 		or shared("SerpentRooms").where(x, y, z) ~= nil
+		or shared("ForgeRooms").where(x, y, z) ~= nil
 		or shared("StationRooms").where(x, y, z) ~= nil
 		or (y < -60 and shared("Blackgull").OPEN and shared("PrisonDeep").where(x, y, z) ~= nil)
 		or (shared("Mine").OPEN and shared("Mine").where(x, y, z) ~= nil)
@@ -1189,6 +1207,9 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- On the track in front of the rock, facing it.
 		local L = shared("CliffLab")
 		return { x = L.SPOT.x, y = L.SPOT.y, z = L.SPOT.z, lx = L.SPOT.x, lz = L.SPOT.z + 20 }
+	elseif id == "emberforge" then
+		-- On Mount Ember's road, facing its door.
+		return shared("ForgePlaces").warpSpot()
 	elseif id == "stoneserpent" then
 		-- At Pilar's Camp, a few steps from Pilar, facing them.
 		return shared("ValleyPlaces").warpSpot()

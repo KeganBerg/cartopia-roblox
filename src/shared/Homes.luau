@@ -145,6 +145,7 @@ local ITEMS: { Item } = {
 	{ id = "globe-lamp", name = "Globe Lamp", cat = "lights", coins = 500, w = 2, d = 2 },
 	{ id = "paper-lantern", name = "Paper Lantern", cat = "lights", coins = 400, w = 2, d = 2, tint = true, home = "cafe" },
 	{ id = "tripod-lamp", name = "Tripod Lamp", cat = "lights", coins = 800, w = 3, d = 3, home = "market" },
+	{ id = "bottled-ember", name = "Bottled Ember", cat = "lights", w = 2, d = 2, earn = "Win Gold in the Lava Run" },
 	{ id = "fireplace", name = "Fireplace", cat = "lights", coins = 5000, w = 7, d = 2, home = "duplex" },
 	-- Decor
 	{ id = "rug", name = "Rug", cat = "decor", coins = 350, w = 8, d = 6, rug = true, tint = true },

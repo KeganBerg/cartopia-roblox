@@ -38,6 +38,7 @@ local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
 local IslandCoast = require(Shared:WaitForChild("IslandCoast")) :: any
 local IslandSpots = require(Shared:WaitForChild("IslandSpots")) :: any
 local IslandEmber = require(Shared:WaitForChild("IslandEmber")) :: any
+local EruptionKit = require(Shared:WaitForChild("EruptionKit")) :: any
 local IslandJungle = require(Shared:WaitForChild("IslandJungle")) :: any
 local IslandCover = require(Shared:WaitForChild("IslandCover")) :: any
 local IslandSites = require(Shared:WaitForChild("IslandSites")) :: any
@@ -845,7 +846,7 @@ function Farmland.start()
 		-- ski runs (shared/SnowSlopes), its ice races' gates and boards (shared/IceRaces), the lake's stand
 		-- and tower (shared/SnowLake), Eagle Leap (shared/SnowLeapSite), its secret (shared/ValePlaces) and its pinewoods (shared/SnowWoods).
 		-- (And the country roads' painted lines, shared/RoadPaint.)
-		local places = { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() }
+		local places = { RoadPaint.spots(), Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), EruptionKit.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() }
 		-- The suburbs round Velora: their streets' paint and drains (shared/SuburbStreets), and the
 		-- homes' yards with the fence round them all (shared/SuburbYards).
 		do

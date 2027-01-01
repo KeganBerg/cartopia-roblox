@@ -423,6 +423,36 @@ DRAW["lava-lamp"] = function(k, w, d, c)
 	k:ball("Blob", 0.05, 1.9, 0, 0.25, c, "Neon")
 	k:pole("LavaCap", 0, 2.4, 0, 0.3, 0.5, STEEL, "Metal")
 end
+-- The first Gold in the Lava Run (shared/Eruption): a live coal off Mount Ember in a corked flask, on a
+-- foot of its black rock. client/EmberLamp makes it glow brighter as the next eruption nears.
+DRAW["bottled-ember"] = function(k, w, d, c)
+	local ROCK = { "#3d3734", "#2f2a28", "#4a4440" }
+	for i = 0, 6 do
+		local a = i * math.pi * 2 / 7
+		local p = k:box("EmberFoot", math.cos(a) * 0.6, 0, math.sin(a) * 0.6, 0.6, 0.4 + (i % 3) * 0.12, 0.62, ROCK[i % 3 + 1], "Basalt")
+		p.ry = (p.ry or 0) - a
+	end
+	k:pole("EmberSeat", 0, 0.38, 0, 0.16, 1.14, "#c9973f", "Metal")
+	-- The coal: black rock split with fire, on the flask's floor.
+	local y = 1.18
+	local core = k:ball("EmberCore", 0, y, 0, 0.98, "#ff7a1c", "Neon")
+	core.lamp = true
+	core.light = { range = 14, brightness = 1.1, colour = "#ff8a3c" }
+	for i = 0, 8 do
+		-- (Spread round it, the fire showing between them.)
+		local up = 0.86 - i * 0.215
+		local a, r = i * 2.4, 0.43 * math.sqrt(1 - up * up)
+		local p = k:box("EmberCrust", math.cos(a) * r, y + up * 0.43 - 0.14, math.sin(a) * r, 0.34, 0.28, 0.3, ROCK[i % 3 + 1], "Basalt")
+		p.ry, p.rz = (p.ry or 0) - a, up
+	end
+	k:ball("EmberGlass", 0, 1.36, 0, 1.78, "#d6ecf5", "Glass").t = 0.7
+	k:pole("EmberNeck", 0, 2.16, 0, 0.5, 0.62, "#d6ecf5", "Glass").t = 0.55
+	k:pole("EmberLip", 0, 2.6, 0, 0.13, 0.8, "#d6ecf5", "Glass").t = 0.35
+	k:pole("EmberCork", 0, 2.45, 0, 0.46, 0.5, "#a9743f", "Wood")
+	-- A brass collar round its neck, a tag hung from it.
+	k:pole("EmberCord", 0, 2.2, 0, 0.1, 0.7, "#c9973f", "Metal")
+	k:box("EmberTag", 0.12, 1.78, -0.62, 0.3, 0.42, 0.05, "#d9ae55", "Metal").rz = 0.14
+end
 DRAW["fairy-lights"] = function(k, w, d, c)
 	k:pole("TreePot", 0, 0, 0, 1, 1.2, "#eceff1", "SmoothPlastic")
 	k:pole("Trunk", 0, 1, 0, 3, 0.2, "#5d4037", "Wood")
