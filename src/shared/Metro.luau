@@ -549,7 +549,7 @@ local function blocks(): { Block }
 		for j = 1, #V - 1 do
 			local cu, cv = (U[i] + U[i + 1]) / 2, (V[j] + V[j + 1]) / 2
 			local seed = i * 53 + j * 11
-			local high, hex = skyline(cu, cv)
+			local high = skyline(cu, cv)
 			-- The first block right of the highway's end: the city's square, with its sign.
 			local square = U[i] == 0 and j == 1
 			-- The Cartopia Raceway's arena (shared/Raceway) takes these blocks whole: no buildings.
@@ -600,6 +600,7 @@ local function blocks(): { Block }
 					table.insert(spans, { c[1] * (lot / 2 + 1), c[2] * (lot / 2 + 1), q, q })
 				end
 			end
+			local last: string? = nil
 			for k, l in spans do
 				local s = seed * 10 + k
 				local lu, lv = cu + l[1], cv + l[2]
@@ -623,7 +624,9 @@ local function blocks(): { Block }
 						table.insert(faces, f)
 					end
 				end
-				table.insert(b.lots, { u = lu, v = lv, w = l[3], d = l[4], h = h, hex = hex, seed = s, faces = faces, lobby = h > LOBBY_FROM, district = if b.district == "mixed" then nil else b.district })
+				-- (What it's built of goes by its colour: glass, brick, stone ... shared/Facades.PAINT.)
+				last = Facades.paint(s, h, if b.district == "mixed" then nil else b.district, last)
+				table.insert(b.lots, { u = lu, v = lv, w = l[3], d = l[4], h = h, hex = last :: string, seed = s, faces = faces, lobby = h > LOBBY_FROM, district = if b.district == "mixed" then nil else b.district })
 			end
 			-- Along the race's boulevard the lots stop EXTRA short of the street (Metro.RACE).
 			for _, l in b.lots do
@@ -770,6 +773,8 @@ Metro.masses = masses
 
 -- The street floor's height: the shops' floor to the towers' first storey.
 Metro.BASE = 16
+-- How far a tower's cornice (client/Horizon) stands over its roof: what's on the roof stands on it.
+Metro.CAP = 4.6
 
 -- The towers' bodies, in Scenery.CITY's row shape: { x, y (middle), z, w, h, d, yaw, hex, seed }
 -- (seed: its lot's, so all of a building's masses wear the same windows, shared/Facades).
@@ -812,25 +817,6 @@ local SINK = 0.6
 --   near: the street floor as shops: glass fronts with an open door each, walls between them, an
 --         awning and the business's sign over each door; ledges, piers and roof plant up above
 -- (Inside each shop is client/Interiors', built only right by it.)
--- A mass's ledges (heights over the frame's street floor, less SINK): one every third floor, on
--- the floor line between the windows (shared/Facades' rows), up to where they can be told apart
--- from the street. Each is 1.4 high and stands 0.7 out from the walls.
-local function ledges(m: { number }): { number }
-	local y0, mh = m[1], m[2]
-	local out = {}
-	if m[3] < 12 then
-		return out -- (a spire)
-	end
-	local lo = math.max(y0, Metro.BASE)
-	local _, storey = Facades.fit(y0 + mh - lo)
-	local ly = lo + storey * 3
-	while ly < y0 + mh - 14 and ly < 260 do
-		table.insert(out, ly)
-		ly += storey * 3
-	end
-	return out
-end
-
 -- One shop's own building over it (rowBuildings' mass m): its walls with windows from the shop's
 -- roof up (client/Farmland dresses "win" pieces, client/Facades builds real windows up close), a
 -- cornice along its street front, a coping round its roof and something on the roof (a chimney
@@ -843,21 +829,53 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	-- NEAR a low street would otherwise be only its row core, smaller and a different colour, a
 	-- different street from a tower's roof. Metro.spots puts these in a spot of their own.)
 	table.insert(out, { n = "Upper", s = "Block", u = du, y = SINK + lo + tall / 2, v = dv, w = mw, h = tall, d = md, c = hex, m = "SmoothPlastic", lod = "both", solid = true, win = true, shadow = true, seed = seed })
-	-- Which of its sides look onto a street (the cornice runs along those).
-	local trim = darker(hex, 0.78)
+	-- Along each side that looks onto a street, a cornice on top of the wall, standing out past the
+	-- real windows' skin (shared/Facades.PROUD: inside it, it vanished up close): stone or wood
+	-- mouldings on brick and stone, a slim metal edge on the others.
+	local style = Facades.style(seed, hex)
+	local stone = style.crown == "cornice"
+	local trim = if style.sill and stone then style.sill :: string else darker(hex, if stone then 0.78 else 0.55)
+	local cm = if stone then "Limestone" else "Metal"
 	local cap = if winter then "#eef2f5" else darker(hex, 0.7)
+	local streets: { { number } } = {}
 	for _, f in l.faces do
-		local fu, fv = f[1], f[2]
-		local edge = if fv ~= 0 then dv + fv * md / 2 else du + fu * mw / 2
-		local lotEdge = if fv ~= 0 then fv * l.d / 2 else fu * l.w / 2
+		local edge = if f[2] ~= 0 then dv + f[2] * md / 2 else du + f[1] * mw / 2
+		local lotEdge = if f[2] ~= 0 then f[2] * l.d / 2 else f[1] * l.w / 2
 		if math.abs(edge - lotEdge) < 0.5 then
-			-- (Its ends just inside the side walls: flush, they flicker; past them, into the next one's.)
-			local cw = if fv ~= 0 then mw - 0.1 else 1.4
-			local cd = if fv ~= 0 then 1.4 else md - 0.1
-			local cu = if fv ~= 0 then du else du + fu * (mw / 2 + 0.5)
-			local cv = if fv ~= 0 then dv + fv * (md / 2 + 0.5) else dv
-			table.insert(out, { n = "RowCornice", s = "Block", u = cu, y = SINK + mh - 1.4, v = cv, w = cw, h = 1.6, d = cd, c = trim, lod = "near" })
+			table.insert(streets, f)
 		end
+	end
+	-- (How far along each other side it has to reach round a corner onto two streets.)
+	local function band(n: string, over: number, y: number, h: number, c: string, lod: string)
+		local reach = Facades.PROUD + over
+		for k, f in streets do
+			local across = f[2] ~= 0
+			local half, turn = (if across then mw else md) / 2 - 0.05, 0
+			for _, g in streets do
+				-- (One of the two takes the corner.)
+				if g ~= f and across and g[2] == 0 then
+					turn = g[1]
+				end
+			end
+			local x0 = -half - (if turn < 0 then reach - 0.05 else 0)
+			local x1 = half + (if turn > 0 then reach - 0.05 else 0)
+			local deep = reach + 0.8
+			local out1 = (if across then md else mw) / 2 + reach - deep / 2
+			local a, w = (x0 + x1) / 2, x1 - x0
+			local yy = y + (k - 1) * 0.02
+			if across then
+				table.insert(out, { n = n, s = "Block", u = du + a, y = yy, v = dv + f[2] * out1, w = w, h = h, d = deep, c = c, m = cm, lod = lod } :: any)
+			else
+				table.insert(out, { n = n, s = "Block", u = du + f[1] * out1, y = yy, v = dv + a, w = deep, h = h, d = w, c = c, m = cm, lod = lod } :: any)
+			end
+		end
+	end
+	local y1 = SINK + mh
+	if stone then
+		band("RowCornice", 0.35, y1 + 0.49, 1.1, trim, "near")
+		band("RowCorniceLip", 0.75, y1 + 1.34, 0.6, trim, "fine")
+	else
+		band("RowCornice", 0.5, y1 + 0.64, 1.4, trim, "near")
 	end
 	table.insert(out, { n = "RowCoping", s = "Block", u = du, y = SINK + mh + 0.25, v = dv, w = mw, h = 0.5, d = md, c = cap, lod = "fine" })
 	-- On its roof, by its seed.
@@ -879,14 +897,49 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 end
 
 -- rows: where the shops' own buildings over a low street go (rowBuilding), if apart from the rest.
--- The plant rooms on a building's roof (12 x 9 studs, 8 high), in its lot's frame: { { u, v } }.
+-- What stands on a building's roof (roofPlant: up to 12 x 9.4 studs, 8 high), in its lot's frame: { { u, v } }.
 -- (Metro.lobbies hands them on: shared/Story keeps Steele clear of his tower's.)
 local function roofPlants(l: Lot, roof: { any }): { { number } }
 	local out = {}
 	for k = 1, 2 + math.floor(hash(l.seed, 4) * 2) do
-		table.insert(out, { roof[5] + (hash(l.seed, 10 + k) - 0.5) * roof[3] * 0.6, roof[6] + (hash(l.seed, 20 + k) - 0.5) * roof[4] * 0.6 })
+		local u, v = roof[5] + (hash(l.seed, 10 + k) - 0.5) * roof[3] * 0.6, roof[6] + (hash(l.seed, 20 + k) - 0.5) * roof[4] * 0.6
+		-- (None through another, nor through the mast in the roof's middle.)
+		local clear = l.h <= 360 or math.abs(u - roof[5]) > 8 or math.abs(v - roof[6]) > 7
+		for _, p in out do
+			clear = clear and (math.abs(p[1] - u) > 14 or math.abs(p[2] - v) > 10.5)
+		end
+		if clear then
+			table.insert(out, { u, v })
+		end
 	end
 	return out
+end
+
+-- One of them: the lift's machine house (the first: the building's own walls, a door, a flat cap and
+-- a vent) or an air-cooling plant (a steel cabinet with louvred sides, two big fans on top, a pipe
+-- into the roof). (u, v): its middle, y: the roof edge's top (its foot goes on down to the roof).
+local function roofPlant(out: { Piece }, k: number, u: number, y: number, v: number, l: Lot, winter: boolean)
+	local function add(n: string, s: string, du: number, dy: number, dv: number, w: number, h: number, d: number, c: string, m: string, lod: string, rz: number?)
+		table.insert(out, { n = n, s = s, u = u + du, y = y + dy, v = v + dv, w = w, h = h, d = d, rz = rz, c = c, m = m, lod = lod } :: any)
+	end
+	local snow = "#eef2f5"
+	if k == 1 then
+		local style = Facades.style(l.seed, l.hex)
+		add("Plant", "Block", 0, 3.6 - Metro.CAP / 2, 0, 11, 7.2 + Metro.CAP, 8.4, darker(l.hex, 0.86), style.wall, "near")
+		add("PlantCap", "Block", 0, 7.5, 0, 12, 0.6, 9.4, if winter then snow else "#4b5156", "Concrete", "fine")
+		add("PlantDoor", "Block", -2.6, 2.75, 4.27, 2.6, 5.1, 0.2, "#3c444b", "Metal", "fine")
+		add("PlantVent", "Block", 2.4, 4.6, 4.27, 3.4, 2.2, 0.2, "#2c3237", "DiamondPlate", "fine")
+		add("PlantPipe", "Cylinder", 3, 9, -1.6, 2.6, 1, 1, "#a9b1b6", "Metal", "fine", HALF_PI)
+		return
+	end
+	add("Plant", "Block", 0, 3.3, 0, 11.4, 5.4, 7.2, "#aab1b6", "Metal", "near")
+	add("PlantFoot", "Block", 0, 0.38 - Metro.CAP / 2, 0, 10.4, 0.7 + Metro.CAP, 6.2, "#3c444b", "Metal", "near")
+	for _, s in { -1, 1 } do
+		add("PlantLouvre", "Block", 0, 3.1, s * 3.65, 9.8, 3.6, 0.16, "#3b4349", "DiamondPlate", "fine")
+		add("PlantFan", "Cylinder", s * 2.8, 6.2, 0, 0.5, 4.8, 4.8, "#6d767c", "Metal", "fine", HALF_PI)
+		add("PlantBlades", "Cylinder", s * 2.8, 6.5, 0, 0.16, 4.1, 4.1, if winter then "#c9d2d8" else "#23282c", "DiamondPlate", "fine", HALF_PI)
+	end
+	add("PlantPipe", "Cylinder", 6.1, 1.4, 1.2, 4.9, 0.9, 0.9, "#c3cace", "Metal", "fine", HALF_PI)
 end
 
 local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
@@ -896,11 +949,11 @@ local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 	local out: { Piece } = {}
 	-- The street floor: walk-in shops (shared/Storefront).
 	Storefront.floor(out, l, SINK + 0.4, darker(l.hex, 0.86), darker(l.hex, 0.7))
-	-- Up above: piers at the first mass's corners, ledges, plant and a mast on the roof.
-	local trim = darker(l.hex, 0.82)
+	-- Up above: its plant and a mast on the roof. (Its walls are client/Facades', its roof's edge
+	-- client/Horizon's.)
 	local roof, top = nil, 0
-	for k, m in masses(l) do
-		local y0, mh, mw, md, du, dv = m[1], m[2], m[3], m[4], m[5], m[6]
+	for _, m in masses(l) do
+		local y0, mh, mw = m[1], m[2], m[3]
 		if m[7] then
 			rowBuilding(rows or out, l, m, winter)
 			continue
@@ -911,20 +964,10 @@ local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 		if y0 + mh > top then
 			roof, top = m, y0 + mh
 		end
-		local lo = math.max(y0, Metro.BASE)
-		if k == 1 and mh > 160 then
-			for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-				-- (Its foot a little over the wall's, never level with it.)
-				table.insert(out, { n = "Pier", s = "Block", u = du + c[1] * (mw / 2 - 1.2), y = SINK + lo + 0.1 + (y0 + mh - lo) / 2, v = dv + c[2] * (md / 2 - 1.2), w = 3.6, h = y0 + mh - lo, d = 3.6, c = trim, lod = "near" })
-			end
-		end
-		for _, ly in ledges(m) do
-			table.insert(out, { n = "Ledge", s = "Block", u = du, y = SINK + ly, v = dv, w = mw + 1.4, h = 1.4, d = md + 1.4, c = trim, lod = "near" })
-		end
 	end
 	if roof and not l.row then
-		for _, p in roofPlants(l, roof) do
-			table.insert(out, { n = "Plant", s = "Block", u = p[1], y = SINK + top + 4, v = p[2], w = 12, h = 8, d = 9, c = "#9e9e9e", m = "Metal", lod = "near" })
+		for k, p in roofPlants(l, roof) do
+			roofPlant(out, k, p[1], SINK + top + Metro.CAP, p[2], l, winter)
 		end
 		if l.h > 360 then
 			table.insert(out, { n = "Mast", s = "Cylinder", u = roof[5], y = SINK + top + 30, v = roof[6], w = 60, h = 2.4, d = 2.4, rz = HALF_PI, c = "#cfd8dc", m = "Metal", lod = "both" })
@@ -1534,29 +1577,6 @@ end
 -- middle; (nu, nv): out from the wall; (au, av): along it.
 local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv: number, floors: number, lot: Lot)
 	local au, av = -nv, nu
-	-- Raised a little where a landing would cut through one of the building's ledges.
-	local heights = {}
-	for _, m in masses(lot) do
-		for _, ly in ledges(m) do
-			table.insert(heights, ly)
-		end
-	end
-	local lift = 0
-	for k = 0, 16 do
-		lift = k * 0.25
-		local clear = true
-		for f = 1, floors do
-			local y = 0.4 + Metro.BASE + (f - 1) * 13 + lift
-			for _, ly in heights do
-				if math.abs(y - ly) < 0.7 + 0.15 + 0.05 then
-					clear = false
-				end
-			end
-		end
-		if clear then
-			break
-		end
-	end
 	local steel = "#2b2e31"
 	local function at(a: number, n: number): (number, number)
 		return wu + au * a + nu * n, wv + av * a + nv * n
@@ -1564,7 +1584,7 @@ local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv
 	local ry = math.atan2(-av, au) -- the pieces' x along the wall
 	local L, D = 11, 2.6
 	for f = 1, floors do
-		local y = SINK + 0.4 + Metro.BASE + (f - 1) * 13 + lift
+		local y = SINK + 0.4 + Metro.BASE + (f - 1) * 13
 		local u, v = at(0, D / 2)
 		table.insert(out, { n = "EscapeLanding", s = "Block", u = u, y = y, v = v, w = L, h = 0.3, d = D, ry = ry, c = steel, m = "DiamondPlate", lod = "near" })
 		local ru, rv = at(0, D - 0.1)
@@ -1593,7 +1613,7 @@ local function fireEscape(out: { Piece }, wu: number, wv: number, nu: number, nv
 		else
 			-- The drop ladder hangs from the lowest landing's end.
 			local lu, lv = at(L / 2 - 1, D - 0.5)
-			table.insert(out, { n = "EscapeLadder", s = "Block", u = lu, y = SINK + 0.4 + Metro.BASE + lift - 4, v = lv, w = 1.2, h = 8, d = 0.15, ry = ry, c = steel, m = "Metal", lod = "fine" })
+			table.insert(out, { n = "EscapeLadder", s = "Block", u = lu, y = SINK + 0.4 + Metro.BASE - 4, v = lv, w = 1.2, h = 8, d = 0.15, ry = ry, c = steel, m = "Metal", lod = "fine" })
 		end
 	end
 end

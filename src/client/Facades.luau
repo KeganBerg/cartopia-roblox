@@ -40,6 +40,7 @@ local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
 local weather = require(Game:WaitForChild("weather")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local CityTextures = require(Shared:WaitForChild("CityTextures")) :: any
 local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -97,17 +98,20 @@ end
 -- The lit windows picture (Catalog.TEXTURES towerGlow) on one side of part: unlit, so it glows,
 -- tiled to the face's windows (cu across, cv up, studs) and slid by the face's own shift
 -- (shared/Facades.glowShift), so the rooms built up close light the same windows. Starts hidden:
--- set its strength with Facades.setGlow. pps: the canvas's pixels a stud.
+-- set its strength with Facades.setGlow. pps: the canvas's pixels a stud. style: the building's
+-- (shared/Facades.Style), for that style's own lit windows; none wears the plain ones.
 local GLOW_PPS = 0.5
 Facades.GLOW_PPS = GLOW_PPS
-function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv: number, faceSeed: number, pps: number?): SurfaceGui?
-	local glow = (Catalog.TEXTURES or {}).towerGlow
+function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv: number, faceSeed: number, pps: number?, style: any?): SurfaceGui?
+	local own = style and CityTextures[style.name]
+	local glow = if own and own.night.image ~= 0 then own.night else (Catalog.TEXTURES or {}).towerGlow
 	if not glow or glow.image == 0 then
 		return nil
 	end
 	local px = pps or GLOW_PPS
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "LitWindows"
+	gui:SetAttribute("Image", glow.name)
 	gui.Face = face
 	gui.LightInfluence = 0
 	gui.Brightness = 1.4
@@ -132,7 +136,8 @@ function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv
 	pic.Name = "Picture"
 	pic.BackgroundTransparency = 1
 	pic.ScaleType = Enum.ScaleType.Tile
-	pic.TileSize = UDim2.fromOffset(w * Shape.TILE_U, h * Shape.TILE_V)
+	-- (A style's own tile is GLOW_U windows across, the plain picture's TILE_U.)
+	pic.TileSize = UDim2.fromOffset(w * (if own and glow == own.night then Shape.GLOW_U else Shape.TILE_U), h * Shape.TILE_V)
 	-- (Slid left and up by whole windows; made bigger by as much so it still covers the face.)
 	pic.Position = UDim2.fromOffset(-ox * w, -oy * h)
 	pic.Size = UDim2.new(1, ox * w, 1, oy * h)
@@ -151,15 +156,40 @@ function Facades.setGlow(gui: SurfaceGui, level: number)
 	end
 end
 
+local materials: { [string]: Enum.Material } = {}
+local function material(name: string?): Enum.Material
+	if not name then
+		return Enum.Material.SmoothPlastic
+	end
+	local m = materials[name]
+	if not m then
+		m = (Enum.Material :: any)[name]
+		materials[name] = m
+	end
+	return m
+end
+
 -- ---- The window picture -------------------------------------------------------------------------
 
-export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, cu: number, cv: number, seed: number }
+export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, cu: number, cv: number, seed: number, style: any, own: boolean }
 
--- Puts `picture` (Catalog.TEXTURES tower: { image, name }) on part's four sides, tinted colour, tiled
--- to whole windows Facades.CELL or so a side, and tags it for the windows up close. seed tells its
--- building apart (its style). Returns each side's grid (and texture), for lit-window pictures.
+-- Dresses part as a building: what its walls are made of, and on its four sides its style's window
+-- picture (shared/CityTextures: clear where the wall is, so the brick or stone under it shows, its
+-- own colour and roughness), tiled to whole windows Facades.CELL or so a side; and tags it for the
+-- windows up close. Its style goes by its colour (shared/Facades.style); seed tells the building
+-- apart. picture (Catalog.TEXTURES tower: { image, name }): the plain windows worn instead, tinted
+-- colour, until the style's own are uploaded. Returns each side's grid (and texture), for lit-window
+-- pictures.
 function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: number): { Dressed }
 	local out: { Dressed } = {}
+	local style = Shape.style(seed, "#" .. colour:ToHex())
+	local own = CityTextures[style.name]
+	if own and own.day.image ~= 0 then
+		picture = own.day
+		part.Material = material(style.wall)
+	else
+		own = nil
+	end
 	local has = picture and picture.image ~= 0
 	for k, face in SIDES do
 		local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then part.Size.Z else part.Size.X
@@ -173,13 +203,13 @@ function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: numbe
 			-- (Whole windows across and floors up: the tile starts at a corner and ends at the other.)
 			t.StudsPerTileU = cu * Shape.TILE_U
 			t.StudsPerTileV = cv * Shape.TILE_V
-			t.Color3 = colour
+			t.Color3 = if own then Color3.new(1, 1, 1) else colour
 			t:SetAttribute("Image", picture.name)
 			t.Parent = part
 			tex = t
 		end
 		-- (seed: the face's own, as the windows up close number it: see add.)
-		table.insert(out, { face = face, texture = tex, across = across, cu = cu, cv = cv, seed = seed * 4 + k })
+		table.insert(out, { face = face, texture = tex, across = across, cu = cu, cv = cv, seed = seed * 4 + k, style = style, own = own ~= nil })
 	end
 	part:SetAttribute("FacadeSeed", seed)
 	part:SetAttribute("FacadeWall", colour:ToHex())
@@ -273,7 +303,7 @@ local function add(inst: Instance)
 	local wall = part:GetAttribute("FacadeWall")
 	seed = if type(seed) == "number" then seed else math.floor(part.Position.X + part.Position.Z * 3)
 	wall = if type(wall) == "string" then "#" .. wall else "#" .. part.Color:ToHex()
-	local style = Shape.style(seed)
+	local style = Shape.style(seed, wall)
 	local e: Entry = { part = part, faces = {}, radius = part.Size.Magnitude / 2, body = body(part) }
 	for k, face in SIDES do
 		local frame, across = faceFrame(part, face)
@@ -327,19 +357,6 @@ local function colour(hex: string): Color3
 		colours[hex] = c
 	end
 	return c
-end
-
-local function material(name: string?): Enum.Material
-	if name == "Metal" then
-		return Enum.Material.Metal
-	elseif name == "Concrete" then
-		return Enum.Material.Concrete
-	elseif name == "Fabric" then
-		return Enum.Material.Fabric
-	elseif name == "Grass" then
-		return Enum.Material.Grass
-	end
-	return Enum.Material.SmoothPlastic
 end
 
 local function light(l: Light, on: boolean)
@@ -545,7 +562,7 @@ local function nearGlows(eye: Vector3)
 					glowed[fr] = nil
 				end
 			elseif d < near then
-				local g = Facades.glowPicture(part, fr.face, fr.f.cu, fr.f.cv, fr.f.seed)
+				local g = Facades.glowPicture(part, fr.face, fr.f.cu, fr.f.cv, fr.f.seed, nil, fr.f.style)
 				if g then
 					Facades.setGlow(g, glowing)
 					fr.glow = g

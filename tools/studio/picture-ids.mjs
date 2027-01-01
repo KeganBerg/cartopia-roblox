@@ -18,7 +18,7 @@ for (const [, d, i] of readFileSync(process.argv[2], 'utf8').matchAll(/PICID (\d
   read++
 }
 if (!read) throw new Error('no PICID lines in that file')
-const shown = ['AuraTextures', 'AvatarFaces', 'IconImages', 'WorldMapArt', 'PlotMapArt', 'CallCardLooks', 'TrophyArt', 'Models/Catalog']
+const shown = ['AuraTextures', 'CityTextures', 'AvatarFaces', 'IconImages', 'WorldMapArt', 'PlotMapArt', 'CallCardLooks', 'TrophyArt', 'Models/Catalog']
   .map((f) => readFileSync(join(ROOT, `src/shared/${f}.luau`), 'utf8')).join('\n')
 const live = new Set(shown.match(/\b\d{12,}\b/g))
 const kept = [...pairs].filter(([d]) => live.has(d)).sort(([a], [b]) => (BigInt(a) < BigInt(b) ? -1 : 1))

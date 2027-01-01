@@ -214,7 +214,7 @@ local function glazed(name: string, pieces: { any }): any
 				table.insert(others, o)
 			end
 		end
-		local style = Facades.style(b.p.seed)
+		local style = Facades.style(b.p.seed, b.p.c)
 		for k, n in PLAN do
 			local side = n[1] ~= 0
 			local across, half = if side then b.d else b.w, if side then b.w / 2 else b.d / 2

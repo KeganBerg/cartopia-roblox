@@ -377,7 +377,7 @@ function StreetKit.gate(out: { Piece }, u0: number, v0: number, u1: number, v1: 
 		local a = -span / 2 + k * span / nb
 		put({ n = "GateBracket", s = "Block", y = y + C + 6.6, w = 0.8, h = 1, d = 3.4, c = GOLD, m = "SmoothPlastic", lod = "fine" }, a, 0)
 	end
-	roof(C + 7.8, span + 3, 4.2, 0.42, 0)
+	roof(C + 7.8, span + 1.8, 4.2, 0.42, 0)
 	-- The upper roof over the plaque, shorter and higher.
 	put({ n = "GateUpperPost", s = "Block", y = y + C + 9.6, w = 1, h = 2.4, d = 1, c = RED, m = "SmoothPlastic" }, -6, 0)
 	put({ n = "GateUpperPost", s = "Block", y = y + C + 9.6, w = 1, h = 2.4, d = 1, c = RED, m = "SmoothPlastic" }, 6, 0)

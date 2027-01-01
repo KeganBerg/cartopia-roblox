@@ -19,6 +19,7 @@ const LISTS = [
   { from: ['audio', 'tools/audio'], run: ['tools/audio/build.mjs', '--ids'], out: ['src/shared/AudioAssets.luau'] },
   { from: ['tools/icons'], run: ['tools/icons/build.mjs'], out: ['src/shared/IconImages.luau'] },
   { from: ['tools/auratex'], run: ['tools/auratex/build.mjs'], out: ['src/shared/AuraTextures.luau'] },
+  { from: ['tools/citytex', 'src/shared/Facades.luau'], run: ['tools/citytex/build.mjs'], out: ['src/shared/CityTextures.luau'] },
   { from: ['tools/avatarfaces'], run: ['tools/avatarfaces/build.mjs'], out: ['src/shared/AvatarFaces.luau'] },
   { from: ['tools/trophies'], run: ['tools/trophies/build.mjs'], out: ['src/shared/TrophyArt.luau'] },
   { from: ['tools/paintflake'], run: ['tools/paintflake/build.mjs'], out: ['src/shared/Models/PaintCoat.luau', 'src/materials'] },
