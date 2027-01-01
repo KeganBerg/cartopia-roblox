@@ -1,0 +1,108 @@
+--!nocheck
+-- The Velora buildings' Studio check, on the player's screen (tools/studio/velorabuild.py): each kind of
+-- building by day, some by night, holding still for a few seconds after it prints SURFSHOT <name>; last
+-- the speed on three spots. SURFRUN done ends it.
+if not game:GetService("RunService"):IsStudio() then
+	return
+end
+local RunService = game:GetService("RunService")
+local player = game:GetService("Players").LocalPlayer
+
+-- (Kegan may see the window: it says what it is.)
+local tag = Instance.new("ScreenGui")
+tag.Name, tag.DisplayOrder, tag.IgnoreGuiInset, tag.ResetOnSpawn = "TestBuild", 9999, true, false
+local words = Instance.new("TextLabel")
+words.Text, words.TextSize, words.Font = "TEST BUILD", 14, Enum.Font.GothamBold
+words.TextColor3, words.BackgroundColor3 = Color3.new(1, 1, 1), Color3.fromRGB(200, 30, 40)
+words.AnchorPoint, words.Position, words.Size = Vector2.new(0, 0.5), UDim2.new(0, 0, 0.6, 0), UDim2.fromOffset(110, 18)
+words.Parent = tag
+local gui = player:WaitForChild("PlayerGui")
+tag.Parent = gui
+
+-- name, the eye, what it looks at
+local VIEWS = {
+	{ "sky", -7000, 420, -7100, -8100, 300, -8100 },
+	{ "tower", -7900, 40, -7800, -8141, 330, -8010 },
+	{ "street", -7397, 31, -7920, -7480, 60, -8026 },
+	{ "glass", -5896, 43, -8480, -5957, 73, -8478 },
+	{ "teal", -5712, 43, -8717, -5773, 73, -8715 },
+	{ "ribbon", -7098, 43, -8392, -7036, 73, -8394 },
+	{ "fins", -7176, 43, -8314, -7115, 73, -8316 },
+	{ "deco", -5148, 43, -8690, -5209, 73, -8688 },
+	{ "bronze", -6223, 43, -8153, -6284, 73, -8151 },
+	{ "office", -4669, 43, -9169, -4730, 73, -9167 },
+	{ "brick", -5091, 43, -9287, -5152, 73, -9285 },
+	{ "classic", -5027, 43, -8851, -4965, 73, -8853 },
+	{ "flats", -6551, 43, -11052, -6613, 73, -11050 },
+	{ "loft", -5207, 43, -9171, -5269, 73, -9169 },
+	{ "rowchinatown", -5204, 30, -9712, -5289, 59, -9683 },
+	{ "rowold", -4281, 30, -9022, -4366, 59, -8994 },
+	{ "roof", -4652, 201, -9188, -4838, 151, -9290 },
+	{ "topmarket", -5343, 131, -8486, -5469, 61, -8542 },
+	{ "alley2", -4681, 33, -8625, -4725, 55, -8677 },
+}
+local NIGHT = { sky = true, tower = true, street = true, glass = true, brick = true, deco = true, topmarket = true }
+
+local seeing: CFrame? = nil
+RunService:BindToRenderStep("VeloraCam", 5001, function()
+	local cam = workspace.CurrentCamera
+	if seeing and cam then
+		cam.CFrame = seeing
+		cam.Focus = seeing * CFrame.new(0, 0, -30)
+		cam.FieldOfView = 70
+	end
+end)
+local function look(v)
+	local at = Vector3.new(v[2], v[3], v[4])
+	seeing = CFrame.lookAt(at, Vector3.new(v[5], v[6], v[7]))
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		root.Anchored = true
+		player.Character:PivotTo(CFrame.new(at - Vector3.new(0, 0, 0) + seeing.LookVector * -12))
+	end
+end
+local function hideGuis()
+	for _, g in gui:GetChildren() do
+		if g:IsA("ScreenGui") and g ~= tag then
+			g.Enabled = false
+		end
+	end
+end
+
+task.spawn(function()
+	repeat
+		task.wait(1)
+	until player.Character and workspace:FindFirstChild("HorizonCity", true)
+	task.wait(20)
+	local CT = require(game:GetService("ReplicatedStorage").Shared.CityTextures)
+	local have = 0
+	for _, t in CT do
+		have += (if t.day.image ~= 0 then 1 else 0) + (if t.night.image ~= 0 then 1 else 0)
+	end
+	print("VELORA pictures", have)
+	for _, hour in { { "day", 0.1 }, { "night", 0.5 } } do
+		workspace:SetAttribute("SeaPhase", hour[2])
+		task.wait(3)
+		for _, v in VIEWS do
+			if hour[1] == "night" and not NIGHT[v[1]] then
+				continue
+			end
+			look(v)
+			task.wait(5)
+			hideGuis()
+			print("SURFSHOT", v[1] .. "-" .. hour[1])
+			task.wait(4)
+		end
+		for _, k in { 1, 3, 12 } do
+			look(VIEWS[k])
+			task.wait(4)
+			local n, from = 0, os.clock()
+			while os.clock() - from < 5 do
+				RunService.RenderStepped:Wait()
+				n += 1
+			end
+			print(string.format("SURFRATE %s-%s: %.1f fps", VIEWS[k][1], hour[1], n / (os.clock() - from)))
+		end
+	end
+	print("SURFRUN done")
+end)
