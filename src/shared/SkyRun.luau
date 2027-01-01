@@ -344,7 +344,8 @@ type Mass = { u: number, v: number, w: number, d: number, y0: number, top: numbe
 local function massesOf(seed: number): { Mass }
 	local out = {}
 	for _, r in Metro.towers() do
-		if r[9] == seed then
+		-- (Its own tiers, not the bays hung out of them.)
+		if r[9] == seed and not r[11] then
 			local u, v = Metro.toCity(r[1], r[3])
 			table.insert(out, { u = u, v = v, w = r[4], d = r[6], y0 = r[2] - r[5] / 2, top = r[2] + r[5] / 2 })
 		end

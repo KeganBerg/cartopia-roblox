@@ -165,6 +165,8 @@ function Storefront.units(l: Lot): { Unit }
 				kind = kind,
 				district = l.district,
 				upper = l.row ~= nil,
+				-- (How far its building over it stands back: shared/Metro rowBuildings.)
+				set = if l.sets then l.sets[#out + 1] else nil,
 				nth = if l.nth then l.nth[#out + 1] else nil,
 			})
 		end
@@ -1024,7 +1026,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			local out0 = Facades.PROUD + 0.7 + 0.3
 			local tb = -out0 - 1.45
 			for _, by in { y0 + 0.6, y0 + tallH - 0.6 } do
-				box("TallBracket", a, by, -(out0 + 0.2) / 2, 0.25, 0.25, out0 + 0.2, "#1b1b1b", "Metal", { lod = "fine" })
+				box("TallBracket", a, by, ((u.set or 0) - out0 - 0.2) / 2, 0.25, 0.25, out0 + 0.2 + (u.set or 0), "#1b1b1b", "Metal", { lod = "fine" })
 			end
 			put({ n = "TallSignRim", s = "Block", y = floor + y0 + tallH / 2, w = 2.9, h = tallH + 0.4, d = 0.3, ry = math.pi / 2, c = GOLD, m = "Metal", lod = "fine" }, a, tb)
 			put({ n = "TallSign", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tallH, d = 0.5, ry = math.pi / 2, c = sign.plate, m = "SmoothPlastic", text = table.concat(letters, "\n"), font = sign.font, tc = sign.tc, ts = sign.ts, both = true, glow = true, pad = 0.06, biz = seed, bizTall = true }, a, tb)

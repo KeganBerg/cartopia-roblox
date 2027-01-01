@@ -268,6 +268,10 @@ function Facades.face(w: number, h: number, wall: string, seed: number, style: S
 	return { w = w, h = h, nU = nU, nV = nV, cu = cu, cv = cv, wall = wall, style = style or Facades.style(seed, wall), seed = seed }
 end
 
+-- The most one front stands out past the one it meets on the same street, and a little (shared/Metro's
+-- steps).
+Facades.STEP = 14
+
 -- Two buildings closer than this (studs) have an alley between them (shared/Metro's are 8), too
 -- narrow for real windows down both sides.
 local ALLEY = 11
@@ -305,7 +309,26 @@ function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number
 	end
 	-- (Across an alley too: two corners wrapped into it shut its mouth.)
 	local l, r = cap(-f.w / 2 - P / 2, P + ALLEY - P * 1.5), cap(f.w / 2 + P / 2, P + ALLEY - P * 1.5)
-	local behind = math.min(cap(-f.w / 2 + 0.5, 0) or 0, cap(0, 0) or 0, cap(f.w / 2 - 0.5, 0) or 0)
+	-- (Nor round one that stands out past the front it meets: its side is a plain wall back to it,
+	-- shared/Metro's "Return", and a pier wrapped round there would stand in the other's windows.)
+	local function past(a: number?, across: number): number?
+		local b = cap(across, 0, -Facades.STEP)
+		return if a and b then math.max(a, b) else a or b
+	end
+	l, r = past(l, -f.w / 2 - 0.5), past(r, f.w / 2 + 0.5)
+	-- (A strip STEP wide at most may show at either end, where the two fronts don't line up.)
+	local edge = math.min(Facades.STEP, f.w * 0.4)
+	local behind = math.min(cap(-f.w / 2 + edge, 0) or 0, cap(0, 0) or 0, cap(f.w / 2 - edge, 0) or 0)
+	-- (And every window between: bays out of a long wall can stand over all three of those.)
+	for i = 0, f.nU - 1 do
+		if behind <= 0 then
+			break
+		end
+		local across = (i + 0.5) * f.cu - f.w / 2
+		if math.abs(across) < f.w / 2 - edge then
+			behind = math.min(behind, cap(across, 0) or 0)
+		end
+	end
 	-- (So does a wall PROUD thick down both its sides, over the fire escapes and dumpsters: a face
 	-- looking into one keeps its flat picture, up to where the other building ends.)
 	local facing = math.huge
@@ -578,6 +601,8 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 			-- Transoms across the floor's windows.
 			add({ n = "Transom", x = (gx0 + gx1) / 2, y = b - (b - a) * at, z = R + 0.45, w = gx1 - gx0, h = if #s.transoms > 1 then 0.3 else 0.4, d = 0.9, c = s.frame, m = frameM })
 		end
+		-- (Their backs a hair off the tower's face: where they wrap a corner over a
+		-- lower roof they show, level with the corner's own.)
 		-- Stone courses: a sill under the floor's windows, standing out past the wall: a touch over the
 		-- spandrel's top, round the corner as far as out from the wall, or just short of a building
 		-- beside it; and a lintel over them, barely proud.
@@ -587,7 +612,7 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 				local under = course[3] - 0.4
 				local sl = if not endL then x0 elseif f.capL and f.capL > under then gx0 else x0 - z + CUT
 				local sr = if not endR then x1 elseif f.capR and f.capR > under then gx1 else x1 + z - CUT
-				add({ n = course[1], x = (sl + sr) / 2, y = course[3], z = z / 2, w = sr - sl, h = course[4], d = z, c = course[2], m = "Limestone", shadow = course[1] == "Sill" })
+				add({ n = course[1], x = (sl + sr) / 2, y = course[3], z = (z + 0.06) / 2, w = sr - sl, h = course[4], d = z - 0.06, c = course[2], m = "Limestone", shadow = course[1] == "Sill" })
 			end
 		end
 	end

@@ -467,14 +467,15 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		local foot = size.Y / 2 - (1 - style.t) * cv * 0.7
 		local top = size.Y / 2 + Metro.CAP - 0.3
 		local lift = top - 4
-		if not plain then
+		-- (On phones a bay goes without one; a shallow one never gets a roof deck of its own.)
+		if not plain and not (low and r[11]) then
 			local h, s, v = colour:ToHSV()
 			local cap = part(folder, Vector3.new(size.X + out * 2, top - foot, size.Z + out * 2), if stone then Color3.fromHSV(h, s * 0.7, math.min(1, v * 0.9)) else Color3.fromHSV(h, s * 0.7, math.min(0.62, v * 0.8)))
 			cap.Name = "Cornice"
 			cap.Material = if stone then Enum.Material.Limestone else Enum.Material.Metal
 			cap.CFrame = cf * CFrame.new(0, (foot + top) / 2, 0)
 		end
-		if plain or not low then
+		if plain or not (low or r[12]) then
 			-- (A low street's core gets one too, over its own walls: on phones as well, its roof would
 			-- be bare brick.)
 			local over = if plain then Vector3.new(size.X - 0.1, 0.3, size.Z - 0.1) else Vector3.new(size.X + out * 2 - 3, 0.3, size.Z + out * 2 - 3)
@@ -492,7 +493,21 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		local toTown = (origin - cf.Position) * Vector3.new(1, 0, 1)
 		toTown = if toTown.Magnitude > 0 then toTown.Unit else Vector3.zAxis
 		-- The window picture, fitted to whole windows, and real windows up close (client/Facades).
-		for _, side in Facades.dress(p, if hasDay then day else nil, colour, r[9] or k) do
+		-- (A bay out of a tower's front, shared/Metro's relief: its back is inside the wall behind it.)
+		local bay: { number }? = r[11]
+		-- (On phones only its front lights up at night from far off, not its two narrow sides.)
+		local hidden: Enum.NormalId?, ahead: Enum.NormalId? = nil, nil
+		if bay then
+			local N = Enum.NormalId
+			local back
+			if bay[1] ~= 0 then
+				ahead, back = if bay[1] > 0 then N.Right else N.Left, if bay[1] > 0 then N.Left else N.Right
+			else
+				ahead, back = if bay[2] > 0 then N.Back else N.Front, if bay[2] > 0 then N.Front else N.Back
+			end
+			hidden = if r[12] then back else nil
+		end
+		for _, side in Facades.dress(p, if hasDay then day else nil, colour, r[9] or k, hidden) do
 			local face = side.face
 			local normal = cf:VectorToWorldSpace(Vector3.fromNormalId(face))
 			if side.texture then
@@ -509,7 +524,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			-- a SurfaceGui, drawn only after dark, tiled to the same windows.)
 			-- (The same picture client/Facades puts on faces near the camera, and the windows it
 			-- builds up close light these very rooms.)
-			if hasGlow and facing >= CITY_GLOW_FACING and size.Y >= CITY_GLOW_FROM then
+			if hasGlow and face ~= hidden and not (low and bay and face ~= ahead) and facing >= CITY_GLOW_FACING and size.Y >= CITY_GLOW_FROM then
 				local gui = Facades.glowPicture(p, face, side.cu, side.cv, side.seed, CITY_PPS, side.style)
 				if gui then
 					gui:SetAttribute("Skyline", true)

@@ -181,7 +181,8 @@ export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, 
 -- apart. picture (Catalog.TEXTURES tower: { image, name }): the plain windows worn instead, tinted
 -- colour, until the style's own are uploaded. Returns each side's grid (and texture), for lit-window
 -- pictures.
-function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: number): { Dressed }
+-- hidden: a side inside the building behind it (a bay's back): no picture on it.
+function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: number, hidden: Enum.NormalId?): { Dressed }
 	local out: { Dressed } = {}
 	local style = Shape.style(seed, "#" .. colour:ToHex())
 	local own = CityTextures[style.name]
@@ -197,7 +198,7 @@ function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: numbe
 		local _, cu = Shape.fit(across)
 		local _, cv = Shape.fit(part.Size.Y)
 		local tex: Texture? = nil
-		if has then
+		if has and face ~= hidden then
 			local t = Instance.new("Texture")
 			t.Face = face
 			Pictures.set(t, "Texture", picture.image)
@@ -492,14 +493,24 @@ local function wanted(eye: Vector3, from: Vector3, body: Vector3?, reach: number
 					local hid = fr.hidden[key]
 					if hid == nil then
 						-- Inside another tower (a podium, a wing)? Then it'd never be seen.
-						-- (The middle of what shows of it, over any building it stands behind.)
+						-- (Halfway up what shows of it over any building it stands behind, at each of its windows:
+						-- with one look at its middle, a bay over most of it left the rest a bare wall.)
 						local foot = math.max(y0, (f.first or 0) * f.cv)
-						local probe = fr.frame * Vector3.new((x0 + x1) / 2, (foot + y1) / 2, 2.5)
-						hid = foot >= y1
-						for _, other in near do
-							if other ~= part and inside(other, probe, 0) then
-								hid = true
-								break
+						hid = true
+						if foot < y1 then
+							for x = x0 + f.cu / 2, x1, f.cu do
+								local probe = fr.frame * Vector3.new(x, (foot + y1) / 2, 2.5)
+								local within = false
+								for _, other in near do
+									if other ~= part and inside(other, probe, 0) then
+										within = true
+										break
+									end
+								end
+								if not within then
+									hid = false
+									break
+								end
 							end
 						end
 						fr.hidden[key] = hid

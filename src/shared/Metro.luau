@@ -303,7 +303,7 @@ end
 
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 160
-type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean?, nth: { number }?, row: { { any } }?, storeys: { number }? }
+type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean?, nth: { number }?, row: { { any } }?, storeys: { number }?, sets: { number }? }
 type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, arena: boolean, lots: { Lot }, district: string, inset: { number } }
 
 -- The city's parts of town, each with its own shopfronts and trades (shared/Storefront), paving,
@@ -442,6 +442,18 @@ local ROW_PAINT: { [string]: { string } } = {
 }
 Metro.ROW_PAINT, Metro.ROW_FAMILIES = ROW_PAINT, ROW_FAMILIES
 
+-- Which kind of flat a shop's building has over it to rent or buy (Metro.flats), if any: u its shop,
+-- n its storeys.
+local flatTier: (u: any, n: number, district: string?) -> string?
+
+-- How far back from the sidewalk a shop's building may stand, over its shop's own roof terrace: no
+-- two side by side stand the same, so a row isn't one flat wall (Kegan, 2027-01-01: "the buildings
+-- don't all look flat from the road").
+-- (No two of them 4 apart, the windows' skin's own depth: one's wall then stood level with the next
+-- one's windows, and flickered.)
+local SETBACKS = { 0, 5, 9.3, 13.8 }
+Metro.SETBACKS = SETBACKS
+
 local function rowBuildings(l: Lot)
 	local D = Storefront.DEPTH
 	local function onStreet(fu: number, fv: number): boolean
@@ -471,6 +483,8 @@ local function rowBuildings(l: Lot)
 	local target = math.clamp((l.h - Metro.BASE) / STOREY, 1, 5)
 	local list: { { any } } = {}
 	local storeys: { number } = {}
+	local sets: { number } = {}
+	local lastSet = 0
 	local lowest = math.huge
 	local prev, prevFace = -1, nil :: any
 	local units = Storefront.units(l)
@@ -500,13 +514,32 @@ local function rowBuildings(l: Lot)
 		prev, prevFace = n, f
 		storeys[k] = n
 		lowest = math.min(lowest, n)
+		-- Set back or not, and its storeys a little lower or higher than next door's. (A flat to rent
+		-- keeps to the plain grid at the front: its windows are the home's own.)
+		local home = flatTier(u, n, l.district) ~= nil
+		local set, lift = 0, 0
+		if not home then
+			local s0 = math.floor(hash(u.seed, 181) * #SETBACKS)
+			for step = 0, #SETBACKS - 1 do
+				set = SETBACKS[1 + (s0 + step) % #SETBACKS]
+				-- (The run's ends stand back from the corner buildings, which are always at the front.)
+				if math.abs(set - lastSet) > 1 and not ((first or last) and set == 0) then
+					break
+				end
+			end
+			lift = ({ -2.4, 0.9, 1.8, 3.6 })[1 + math.floor(hash(u.seed, 182) * 4)]
+		end
+		sets[k], lastSet = set, set
 		local mc = (lo + hi) / 2
-		local du, dv = fu * (half - D / 2) + au * mc, fv * (half - D / 2) + av * mc
-		local w, d = if fv ~= 0 then hi - lo else D, if fv ~= 0 then D else hi - lo
+		-- (Its back a hair deeper than next door's: level, what shows of the taller one's side wall
+		-- flickered with the lower one's back.)
+		local deep = D - set + (if home or first or last then 0 else 0.07 * (1 + k % 2))
+		local du, dv = fu * (half - set - deep / 2) + au * mc, fv * (half - set - deep / 2) + av * mc
+		local w, d = if fv ~= 0 then hi - lo else deep, if fv ~= 0 then deep else hi - lo
 		if first then
 			lastFamily = ""
 		end
-		table.insert(list, { 0, Metro.BASE + STOREY * n, w, d, du, dv, true, paint(u.seed), u.seed } :: { any })
+		table.insert(list, { 0, Metro.BASE + STOREY * n + lift, w, d, du, dv, true, paint(u.seed), u.seed, set } :: { any })
 	end
 	-- The corner buildings: a storey or two over their neighbours, often.
 	for ci, cc in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
@@ -515,7 +548,9 @@ local function rowBuildings(l: Lot)
 			local n = math.clamp(math.floor(target * (0.8 + 0.8 * hash(cs, 83)) + 0.5), 1, 6)
 			lowest = math.min(lowest, n)
 			lastFamily = ""
-			table.insert(list, { 0, Metro.BASE + STOREY * n, D, D, cc[1] * (l.w / 2 - D / 2), cc[2] * (l.d / 2 - D / 2), true, paint(cs), cs } :: { any })
+			-- (Its two inner sides a hair short of its neighbours' backs: level, they flickered.)
+			local C = D - 0.07
+			table.insert(list, { 0, Metro.BASE + STOREY * n, C, C, cc[1] * (l.w / 2 - C / 2), cc[2] * (l.d / 2 - C / 2), true, paint(cs), cs } :: { any })
 		end
 	end
 	if lowest == math.huge then
@@ -529,7 +564,7 @@ local function rowBuildings(l: Lot)
 	if u1 - u0 > 2 and v1 - v0 > 2 then
 		table.insert(list, 1, { 0, Metro.BASE + STOREY * lowest, u1 - u0, v1 - v0, (u0 + u1) / 2, (v0 + v1) / 2 })
 	end
-	l.row, l.storeys = list, storeys
+	l.row, l.storeys, l.sets = list, storeys, sets
 	l.h = Metro.BASE + STOREY * lowest
 	for _, m in list do
 		l.h = math.max(l.h, m[2])
@@ -688,6 +723,233 @@ function Metro.district(u: number, v: number): string
 	return if b then b.district else "mixed"
 end
 
+-- ---- Fronts that stand in and out ----------------------------------------------------------------
+-- A tower's street side isn't one flat wall on the lot's edge (Kegan, 2027-01-01: "different roof
+-- heights, outcrop widths, so the buildings don't all look flat from the road"): over its shops the
+-- main wall stands SET studs back behind a terrace, and bays stand out of it to the edge again, each
+-- of its own width and height: a corner tower where two streets meet, a wing, a pair of bays.
+
+-- (The Skyline Run is built on these two towers, shared/SkyRun: 5431 stays just as it is; 5961's walls
+-- stay, and its bays hang out of them well under the run, which reaches it 750 studs up.)
+local STILL = { [5961] = 0.7, [5431] = 0 }
+
+-- Whether mass m (of the lot's list) carries homes or a lift's rooms that go by its exact size: the
+-- top mass of a tower over a lobby, deep enough for flats (shared/HomeBand). It stays as it is.
+local function housed(l: Lot, m: { any }, list: { { any } }): boolean
+	if not l.lobby then
+		return false
+	end
+	local top = m
+	for _, o in list do
+		if o[3] >= 12 and o[1] + o[2] > top[1] + top[2] then
+			top = o
+		end
+	end
+	return top == m and math.min(m[3], m[4]) >= 100
+end
+
+-- Reworks the masses standing on the street floor (list) so: see above.
+local function relief(l: Lot, list: { { any } })
+	local fixed: number? = STILL[l.seed]
+	if fixed == 0 then
+		return
+	end
+	local bays = {}
+	for k, m in list do
+		local H = m[2]
+		if m[1] > 0 or m[3] < 50 or m[4] < 50 or H < Metro.BASE + 6 then
+			continue
+		end
+		local s = l.seed * 17 + k
+		local still = fixed ~= nil or housed(l, m, list)
+		-- (Where the wall can't stand back, for the homes in it or the tower straight up over it, the
+		-- bays hang out instead: a little over the sidewalk, more over a plaza.)
+		local hang = if #l.faces == 4 then 7 else 3.4
+		local hung: { [any]: boolean } = {}
+		local set = if math.min(m[3], m[4]) < 90 then 8 elseif hash(s, 201) < 0.5 then 10 else 13
+		-- Its sides on the street, and how far what stands on it keeps in from each.
+		local sides: { { number } } = {}
+		for _, f in l.faces do
+			local edge = if f[1] ~= 0 then m[5] * f[1] + m[3] / 2 else m[6] * f[2] + m[4] / 2
+			local lotEdge = if f[1] ~= 0 then l.w / 2 else l.d / 2
+			if math.abs(edge - lotEdge) >= 0.5 then
+				continue
+			end
+			local free = not still
+			-- (What stands on it flush with this side steps back with it, unless there are homes in it.)
+			local over = {}
+			for _, o in list do
+				if o ~= m and o[1] >= H - 1 and math.abs(o[5] - m[5]) < m[3] / 2 and math.abs(o[6] - m[6]) < m[4] / 2 then
+					local e = if f[1] ~= 0 then o[5] * f[1] + o[3] / 2 else o[6] * f[2] + o[4] / 2
+					if e > edge - set - 1 then
+						if housed(l, o, list) then
+							free = false
+						else
+							table.insert(over, o)
+						end
+					end
+				end
+			end
+			for _, o in over do
+				if not free then
+					break
+				end
+				local at, size = if f[1] ~= 0 then 5 else 6, if f[1] ~= 0 then 3 else 4
+				o[size] -= set
+				o[at] -= (f[1] + f[2]) * set / 2
+			end
+			hung[f] = not free
+			table.insert(sides, f)
+		end
+		if #sides == 0 then
+			continue
+		end
+		for _, f in sides do
+			if hung[f] then
+				continue
+			elseif f[1] ~= 0 then
+				m[3] -= set
+				m[5] -= f[1] * set / 2
+			else
+				m[4] -= set
+				m[6] -= f[2] * set / 2
+			end
+		end
+		-- Nothing stands on it: a bay may rise over its roof.
+		local open = not l.lobby
+		for _, o in list do
+			if o ~= m and o[1] + o[2] > H + 1 then
+				open = false
+			end
+		end
+		local floors = math.max(1, math.floor((H - Metro.BASE) / STOREY + 0.5))
+		-- (A podium under a tower: its bays climb a few storeys up in front of the tower.)
+		local podium = not open and floors <= 2
+		local over = math.huge
+		for _, o in list do
+			if o ~= m and o[3] >= 12 then
+				over = math.min(over, math.floor((o[1] + o[2] - Metro.BASE) / STOREY) - 2)
+			end
+		end
+		local last = -1
+		local function rise(n: number): number
+			-- (In whole storeys of its own, never the main roof's height nor the last bay's.)
+			local r = hash(s, 210 + n)
+			if podium then
+				local p = math.clamp(2 + math.floor(r * 4), 1, math.max(1, over))
+				if p == last or p == floors then
+					p = if p > floors + 1 then p - 1 else p + 1
+				end
+				last = p
+				return Metro.BASE + STOREY * p
+			end
+			local up = if open and r < 0.4 then floors + 1 + math.floor(r * 5) else math.max(2, math.floor(floors * (0.35 + 0.5 * r) + 0.5))
+			if up == floors then
+				up = if floors > 3 then floors - 1 else floors + 1
+			end
+			if up == last then
+				up = if up > 3 then up - 1 else up + 1
+				if up == floors then
+					up += 1
+				end
+			end
+			if not open then
+				up = math.min(up, math.max(2, floors - 1))
+			end
+			if fixed then
+				up = math.min(up, math.floor(floors * fixed) - n % 2)
+			end
+			last = up
+			return Metro.BASE + STOREY * up
+		end
+		-- A bay out of side f, from a0 to a1 along it, its front `back` studs short of the lot's edge.
+		local function bay(f: { number }, a0: number, a1: number, back: number, h: number)
+			local out1 = if hung[f] then hang else 0
+			local deep = (if hung[f] then hang else set) - back + (if h > H then 30 else 16)
+			local mid, w = (a0 + a1) / 2, a1 - a0
+			-- (bay: the way it faces; buried: its back is inside the main wall all the way up.)
+			local b: { [any]: any }
+			if f[1] ~= 0 then
+				b = { 0, h, deep, w, f[1] * (l.w / 2 + out1 - back - deep / 2), mid }
+			else
+				b = { 0, h, w, deep, mid, f[2] * (l.d / 2 + out1 - back - deep / 2) }
+			end
+			b.bay, b.buried = f, h <= H
+			if hung[f] then
+				-- (It hangs over the sidewalk: from the first floor up.)
+				b[1], b[2] = Metro.BASE, h - Metro.BASE
+			end
+			table.insert(bays, b :: any)
+		end
+		-- The corner tower: where two of its streets meet.
+		local corner: { number }? = nil
+		for _, f in sides do
+			for _, g in sides do
+				if f[1] ~= 0 and g[2] ~= 0 and not corner and not hung[f] and not hung[g] and hash(s, 204) < 0.62 then
+					corner = { f[1], g[2] }
+				end
+			end
+		end
+		if corner then
+			local cu, cv = corner[1], corner[2]
+			local w = STOREY * (2 + math.floor(hash(s, 205) * 2)) + set
+			local d = STOREY * (2 + math.floor(hash(s, 206) * 2)) + set
+			table.insert(bays, { 0, rise(1), w, d, cu * (l.w / 2 - w / 2), cv * (l.d / 2 - d / 2) })
+		end
+		-- And along each side: one bay, or on a long one two.
+		for k2, f in sides do
+			local across = f[2] ~= 0
+			local L = if across then m[3] else m[4]
+			local mid = if across then m[5] else m[6]
+			local n, cu = Facades.fit(L)
+			-- (Whole windows of the main wall, two clear of its ends and of the corner tower.)
+			local from, to = 1, n - 1
+			if corner then
+				local end_ = if across then corner[1] else corner[2]
+				if end_ > 0 then
+					to = n - 6
+				else
+					from = 6
+				end
+			end
+			local room = to - from
+			if room < 3 then
+				continue
+			end
+			local r1, r2 = hash(s, 220 + k2), hash(s, 230 + k2)
+			local function put(i0: number, k0: number, n0: number)
+				bay(f, mid - L / 2 + i0 * cu, mid - L / 2 + (i0 + k0) * cu, if not hung[f] and hash(s, 240 + k2 * 4 + n0) < 0.35 then 4.4 else 0, rise(1 + k2 * 2 + n0))
+			end
+			if hung[f] and room >= 7 then
+				-- (A wall that can't stand back: shallow bays all along it, up to four.)
+				local k0 = 2 + math.floor(r1 * 2)
+				local count = math.clamp(math.floor((room + 2) / (k0 + 2)), 2, 4)
+				local gap = (room - count * k0) / (count - 1)
+				for c = 0, count - 1 do
+					put(from + math.floor(c * (k0 + gap) + 0.5), k0, c)
+				end
+			elseif room >= 8 and k2 <= 2 then
+				-- (A narrow one and a wide one.)
+				local k0 = if room >= 11 then 2 + math.floor(r1 * 2) else 2
+				local k1 = math.min(room - k0 - 2, 3 + math.floor(r2 * 3))
+				if r1 > 0.5 then
+					k0, k1 = k1, k0
+				end
+				local spare = math.max(0, room - k0 - k1 - 2)
+				put(from + math.floor(r2 * spare * 0.5), k0, 0)
+				put(to - k1 - math.floor(r1 * spare * 0.5), k1, 1)
+			else
+				-- (One on a tower's third and fourth streets: what's built up adds up.)
+				local k0 = math.clamp((if room >= 9 then 3 else 2) + math.floor(r1 * 4), 2, room - 1)
+				put(from + math.floor(r2 * (room - k0 + 0.99)), k0, 0)
+			end
+		end
+	end
+	for _, b in bays do
+		table.insert(list, b)
+	end
+end
+
 -- A lot's masses above the street: { y0 (over the street), height, width, depth, du, dv (its middle
 -- off the lot's) } each. Every lot gets a style, so the skyline mixes shapes:
 --   stack   setbacks one over another, centred or stepping back to one corner
@@ -757,6 +1019,7 @@ local function masses(l: Lot): { { any } }
 			tw, td = tw * shrink, td * shrink
 		end
 	end
+	relief(l, out)
 	-- The tallest get a spire.
 	if H > 520 and hash(l.seed, 57) < 0.6 then
 		local top, at = 0, out[1]
@@ -795,7 +1058,7 @@ function Metro.towers(hollow: boolean?): { { any } }
 				end
 				local x, z = Metro.toWorld(l.u + m[5], l.v + m[6])
 				-- (A row lot's core: no cornice, its shops' buildings stand round it.)
-				table.insert(out, { x, Metro.Y + y0 + h / 2, z, m[3], h, m[4], Metro.YAW, l.hex, l.seed, if l.row then true else nil })
+				table.insert(out, { x, Metro.Y + y0 + h / 2, z, m[3], h, m[4], Metro.YAW, l.hex, l.seed, if l.row then true else nil, (m :: any).bay, (m :: any).buried })
 			end
 		end
 	end
@@ -841,7 +1104,7 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	for _, f in l.faces do
 		local edge = if f[2] ~= 0 then dv + f[2] * md / 2 else du + f[1] * mw / 2
 		local lotEdge = if f[2] ~= 0 then f[2] * l.d / 2 else f[1] * l.w / 2
-		if math.abs(edge - lotEdge) < 0.5 then
+		if math.abs(edge - lotEdge) < 0.5 + (m[10] or 0) then
 			table.insert(streets, f)
 		end
 	end
@@ -872,10 +1135,10 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	end
 	local y1 = SINK + mh
 	if stone then
-		band("RowCornice", 0.35, y1 + 0.49, 1.1, trim, "near")
+		band("RowCornice", 0.35, y1 + 0.52, 1.1, trim, "near")
 		band("RowCorniceLip", 0.75, y1 + 1.34, 0.6, trim, "fine")
 	else
-		band("RowCornice", 0.5, y1 + 0.64, 1.4, trim, "near")
+		band("RowCornice", 0.5, y1 + 0.67, 1.4, trim, "near")
 	end
 	table.insert(out, { n = "RowCoping", s = "Block", u = du, y = SINK + mh + 0.25, v = dv, w = mw, h = 0.5, d = md, c = cap, lod = "fine" })
 	-- On its roof, by its seed.
@@ -942,6 +1205,117 @@ local function roofPlant(out: { Piece }, k: number, u: number, y: number, v: num
 	add("PlantPipe", "Cylinder", 6.1, 1.4, 1.2, 4.9, 0.9, 0.9, "#c3cace", "Metal", "fine", HALF_PI)
 end
 
+-- What a front standing in and out needs: over the shops in front of a wall that stands back, a roof
+-- terrace with a parapet (and, where there's room, planters); and where one front stands further out
+-- than the one it meets, its own side wall back to it. (Real windows are built on neither: client/
+-- Facades.) list: the lot's masses.
+local function steps(out: { Piece }, l: Lot, list: { { any } }, winter: boolean)
+	local lo = SINK + Metro.BASE
+	for _, m in list do
+		if m[1] > Metro.BASE or m[3] < 10 or m[4] < 10 or (l.row and not m[7]) then
+			continue
+		end
+		local hex: string = m[8] or l.hex
+		local style = Facades.style(m[9] or l.seed, hex)
+		-- (A glass tower's side walls are glass too, no blank steel.)
+		local glassy = style.bandM ~= nil
+		for _, f in l.faces do
+			local across = f[2] ~= 0
+			local sgn = if across then f[2] else f[1]
+			local lotEdge = (if across then l.d else l.w) / 2
+			local front = (if across then m[6] else m[5]) * sgn + (if across then m[4] else m[3]) / 2
+			local mid, half = if across then m[5] else m[6], (if across then m[3] else m[4]) / 2
+			local gap = lotEdge - front
+			if gap > Facades.STEP then
+				continue
+			end
+			local function put(n: string, a: number, w: number, q0: number, q1: number, y0: number, y1: number, c: string, mat: string, lod: string, t: number?)
+				local q = sgn * (q0 + q1) / 2
+				table.insert(out, { n = n, s = "Block", u = if across then a else q, y = (y0 + y1) / 2, v = if across then q else a, w = if across then w else q1 - q0, h = y1 - y0, d = if across then q1 - q0 else w, c = c, m = mat, lod = lod, t = t } :: any)
+			end
+			-- What else stands at a spot a along this side, q out from the lot's middle.
+			local function at(a: number, q: number): { any }?
+				for _, o in list do
+					if o ~= m and o[1] <= Metro.BASE and not (l.row and not o[7]) then
+						local du, dv = (if across then a else sgn * q) - o[5], (if across then sgn * q else a) - o[6]
+						if math.abs(du) < o[3] / 2 - 0.05 and math.abs(dv) < o[4] / 2 - 0.05 then
+							return o
+						end
+					end
+				end
+				return nil
+			end
+			-- Its side walls, out past a front it meets.
+			for _, e in { -1, 1 } do
+				local end_ = mid + e * half
+				if at(end_ + e * 0.5, front - 0.5) then
+					continue
+				end
+				local o = at(end_ + e * 0.5, front - Facades.STEP - 0.5)
+				if o then
+					local back = (if across then o[6] else o[5]) * sgn + (if across then o[4] else o[3]) / 2
+					put("Return", end_ + e * 0.1, 0.5, back - 0.2, front + Facades.PROUD - 0.52, lo - 0.05, SINK + math.min(m[1] + m[2], o[1] + o[2]) - 0.07, if glassy then style.bandC or hex else hex, if glassy then "Glass" else style.wall, if l.row then "fine" else "near")
+				end
+			end
+			if m.bay == f and m[1] == Metro.BASE then
+				-- (A bay hung out over the sidewalk: a finished underside.)
+				put("BaySoffit", mid, half * 2 + Facades.PROUD * 2 + 0.1, lotEdge + 0.05, front + Facades.PROUD + 0.1, lo - 0.35, lo + 0.03, style.sill or "#4a5158", if style.sill then "Limestone" else "Metal", "near")
+			end
+			if gap < 1 then
+				continue
+			end
+			-- The terrace: where nothing stands in front of it.
+			local cuts: { { number } } = {}
+			for _, o in list do
+				if o ~= m and o[1] <= Metro.BASE and o[7] == m[7] then
+					local of = (if across then o[6] else o[5]) * sgn + (if across then o[4] else o[3]) / 2
+					local oa, oh = if across then o[5] else o[6], (if across then o[3] else o[4]) / 2
+					if of > front + 1 and oa + oh > mid - half + 0.5 and oa - oh < mid + half - 0.5 then
+						table.insert(cuts, { oa - oh, oa + oh })
+					end
+				end
+			end
+			table.sort(cuts, function(a, b)
+				return a[1] < b[1]
+			end)
+			local runs: { { number } } = {}
+			local x = mid - half
+			for _, c in cuts do
+				if c[1] > x + 1 then
+					table.insert(runs, { x, c[1] })
+				end
+				x = math.max(x, c[2])
+			end
+			if mid + half > x + 1 then
+				table.insert(runs, { x, mid + half })
+			end
+			local deckC = if winter then "#e8eef2" else "#7b7d7c"
+			for _, r in runs do
+				local a, w = (r[1] + r[2]) / 2, r[2] - r[1]
+				put("Terrace", a, w - 0.04, front - 0.3, lotEdge - 0.06, lo - 0.1, lo + 0.4, deckC, if winter then "Snow" else "Concrete", "near")
+				if gap < 5 then
+					continue
+				end
+				local stone = style.crown == "cornice"
+				if stone then
+					put("TerraceWall", a, w - 0.1, lotEdge - 0.9, lotEdge - 0.14, lo + 0.1, lo + 2.3, hex, style.wall, "fine")
+					put("TerraceCap", a, w - 0.06, lotEdge - 1.05, lotEdge + 0.05, lo + 2.3, lo + 2.6, if winter then "#eef2f5" else style.sill or "#d9d2c3", "Limestone", "fine")
+				else
+					put("TerraceGlass", a, w - 0.1, lotEdge - 0.55, lotEdge - 0.4, lo + 0.1, lo + 2.5, "#9fb9c4", "Glass", "fine", 0.5)
+					put("TerraceRail", a, w - 0.06, lotEdge - 0.65, lotEdge - 0.3, lo + 2.5, lo + 2.7, "#3b444b", "Metal", "fine")
+				end
+				-- Planters along it, a couple of studs in from the ends.
+				local count = math.min(3, math.floor((w - 4) / 11))
+				for k = 1, count do
+					local pa = r[1] + 2 + (w - 4) * (k - 0.5) / count
+					put("TerracePlanter", pa, 7, lotEdge - 2.35, lotEdge - 1.15, lo + 0.3, lo + 1.7, if stone then "#8a5a44" else "#4c555b", if stone then "Brick" else "Metal", "fine")
+					put("TerraceHedge", pa, 6.6, lotEdge - 2.25, lotEdge - 1.25, lo + 1.7, lo + 3.1, if winter then "#dfe8e4" else "#4e7a3c", if winter then "Snow" else "Grass", "fine")
+				end
+			end
+		end
+	end
+end
+
 local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 	if l.garage then
 		return Garage.pieces(l.w, l.d, SINK + 0.4, l.faces[1], l.seed, winter)
@@ -951,8 +1325,25 @@ local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 	Storefront.floor(out, l, SINK + 0.4, darker(l.hex, 0.86), darker(l.hex, 0.7))
 	-- Up above: its plant and a mast on the roof. (Its walls are client/Facades', its roof's edge
 	-- client/Horizon's.)
+	local list = masses(l)
+	steps(if l.row then rows or out else out, l, list, winter)
+	if not l.row and not l.lobby then
+		-- (The open corner of an L: its shops' roofs, one deck over them all.)
+		local open = false
+		for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			local covered = false
+			for _, m in list do
+				covered = covered or (m[1] < 1 and math.abs(q[1] * l.w / 4 - m[5]) < m[3] / 2 and math.abs(q[2] * l.d / 4 - m[6]) < m[4] / 2)
+			end
+			open = open or not covered
+		end
+		if open then
+			local lo = SINK + Metro.BASE
+			table.insert(out, { n = "YardDeck", s = "Block", u = 0, y = lo + 0.05, v = 0, w = l.w - 0.3, h = 0.4, d = l.d - 0.3, c = if winter then "#e8eef2" else "#7b7d7c", m = if winter then "Snow" else "Concrete", lod = "both" })
+		end
+	end
 	local roof, top = nil, 0
-	for _, m in masses(l) do
+	for _, m in list do
 		local y0, mh, mw = m[1], m[2], m[3]
 		if m[7] then
 			rowBuilding(rows or out, l, m, winter)
@@ -2900,6 +3291,27 @@ local FLAT_WIDE: { [string]: { number } } = {
 	townhouse = { 64, 1 },
 }
 Metro.FLAT_WIDE = FLAT_WIDE
+function flatTier(u: any, n: number, district: string?): string?
+	local style = Storefront.style(u.kind, u.seed, u.district)
+	local tier = "loft"
+	if style == "cafe" then
+		tier = "cafe"
+	elseif style == "market" then
+		tier = "market"
+	elseif style == "neon" or style == "diner" then
+		tier = "neon"
+	elseif style == "boutique" and n >= 2 then
+		tier = "duplex"
+	elseif district == "old" and (style == "brick" or style == "timber" or style == "stone") and n >= 3 then
+		tier = "townhouse"
+	end
+	local wide = FLAT_WIDE[tier]
+	if hash(u.seed, 700) >= 1 / (if wide then wide[2] else FLAT_EVERY) or (wide and u.w < wide[1]) then
+		return nil
+	end
+	return tier
+end
+
 local FLATS: { { [string]: any } }? = nil
 
 -- Is the pad at (pu, pv) (city frame) at least 4 studs clear of every street thing round it (lamps,
@@ -2943,21 +3355,8 @@ function Metro.flats(): { { [string]: any } }
 				if not n or u.kind == "lobby" then
 					continue
 				end
-				local style = Storefront.style(u.kind, u.seed, u.district)
-				local tier = "loft"
-				if style == "cafe" then
-					tier = "cafe"
-				elseif style == "market" then
-					tier = "market"
-				elseif style == "neon" or style == "diner" then
-					tier = "neon"
-				elseif style == "boutique" and n >= 2 then
-					tier = "duplex"
-				elseif l.district == "old" and (style == "brick" or style == "timber" or style == "stone") and n >= 3 then
-					tier = "townhouse"
-				end
-				local wide = FLAT_WIDE[tier]
-				if hash(u.seed, 700) >= 1 / (if wide then wide[2] else FLAT_EVERY) or (wide and u.w < wide[1]) then
+				local tier = flatTier(u, n, l.district)
+				if not tier then
 					continue
 				end
 				-- What's on the sidewalk round this block (once per block): street furniture pieces
