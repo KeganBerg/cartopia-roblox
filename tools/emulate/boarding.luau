@@ -314,9 +314,10 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		end
 		print(string.format("  %s: door seen %.2f s, in the seat at %.2f s", what, opened * DT, sat or -1))
 	end
-	local function out(what)
+	-- (`none`: its door can't be put up. `soon`: out the moment they've stopped.)
+	local function out(what, none, soon)
 		car:SetAttribute("Door", "out")
-		for _ = 1, 12 do
+		for _ = 1, if soon then 3 else 12 do
 			frame()
 		end
 		local before = middle(car)
@@ -342,6 +343,10 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 			check(a or b, `{what}: nobody at frame {f}`)
 			check(not (a and b), `{what}: they're there twice at frame {f}`)
 			slid += if a then 1 else 0
+			check(not (none and a), `{what}: they come out through it, shut, at frame {f}`)
+			if a and hasDoor and up and doorward(ghost) > 0.3 then
+				check(CarDoor._ajar(up) > 0.5, `{what}: they come out through a shut door at frame {f}`)
+			end
 			if a and climb then
 				big = ghost.UpperTorso.Size.Y / torso.Size.Y
 			end
@@ -353,10 +358,10 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 			check((middle(car) - before).Magnitude < 0.35, string.format("%s: it moved %.2f studs at frame %d", what, (middle(car) - before).Magnitude, f))
 			opened += if up then 1 else 0
 		end
-		check(not hasDoor or opened > 20, `{what}: the door never shut behind them`)
-		check(not (hasDoor or climb) or far > (if climb then 4 else 1), `{what}: they never slid out`)
-		check(not climb or big and math.abs(big - 1) < 0.06, string.format("%s: %.2f of their own size as they land", what, big or -1))
-		check(slid > 10 and slid < 36, `{what}: slid out for {slid} frames`)
+		check(none or not hasDoor or opened > 20, `{what}: the door never shut behind them`)
+		check(none or not (hasDoor or climb) or far > (if climb then 4 else 1), `{what}: they never slid out`)
+		check(none or not climb or big and math.abs(big - 1) < 0.06, string.format("%s: %.2f of their own size as they land", what, big or -1))
+		check(none or slid > 10 and slid < (if hasDoor then 90 else 36), `{what}: getting out for {slid} frames`)
 		check(game.Workspace:FindFirstChild("GettingOut") == nil, `{what}: their copy's left behind`)
 		check(game.Workspace:FindFirstChild("CarDoor") == nil, `{what}: the door's still up`)
 		check(car.Hit.CanCollide, `{what}: you'd walk through it`)
@@ -386,6 +391,29 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 	frame()
 	check(left() == nil, "the car's still there")
 	if hasDoor then
+		-- (Out again the moment they've stopped, before its door's been put up; and with no room for one.)
+		for _, how in { "soon", "none" } do
+			stand(CFrame.new(14, 3, 7))
+			rel = nil
+			for _ = 1, 50 do
+				frame()
+			end
+			enter()
+			local others, other = CarDoor.others, CarDoor.other
+			CarDoor.others = function()
+				return 9
+			end
+			run("in once more", nil, 10)
+			if how == "none" then
+				CarDoor.other = function()
+					return nil
+				end
+			end
+			out(if how == "none" then "out, no door to open" else "out at once", how == "none", how == "soon")
+			CarDoor.others, CarDoor.other = others, other
+			LeftCars.drop(player)
+			frame()
+		end
 		-- (Its door's shapes only come once the car's there.)
 		stand(CFrame.new(14, 3, 7))
 		rel = nil

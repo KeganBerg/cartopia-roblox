@@ -670,6 +670,15 @@ function CarDoor.isUp(o: any): boolean
 end
 
 CarDoor._step = step
+-- (How far open the door drawn in `folder` is: tools/emulate/boarding.)
+function CarDoor._ajar(folder: Instance): number
+	for _, o in others do
+		if o.folder == folder then
+			return o.swing.at
+		end
+	end
+	return 0
+end
 
 function CarDoor.start()
 	-- (After the car itself has been moved this frame: client/CarDrive runs just after the camera.)

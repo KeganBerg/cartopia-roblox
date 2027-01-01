@@ -24,7 +24,7 @@ const AT = {
   parcelrocket: { d0: 0.474, d1: 0.149, sill: 0.284, belt: 0.412, top: 0.64, zw: 0.25, za: 0.455, zb: 0.275, zr: 0.2 },
   hayloft: { d0: 0.12, d1: -0.2, sill: 0.236 },
   doppler: { d0: 0.21, d1: -0.13, sill: 0.156, belt: 0.36, top: 0.522, zw: 0.02, za: 0.19, zb: 0.095, zr: -0.07 },
-  phantasm: { d0: 0.2, d1: -0.058, sill: 0.125 },
+  phantasm: { d0: 0.2, d1: -0.058, sill: 0.125, zr: -0.008 },
   masquerade: { d0: 0.185, d1: -0.17, sill: 0.118, belt: 0.298, top: 0.488, zw: 0, proud: '#fff3d6' },
 }
 // A glass dome over the driver, that lifts up and back instead: from where up it's the dome's, and where it ends.
@@ -374,13 +374,15 @@ export function cutDoors(data, only) {
     // Cuts one piece: what of it goes with the door, and what stays.
     // (An open car's rail along the top of the door goes with it to its full width.)
     const rail = [[d.d0, d.belt - 0.045], [d.d1, d.belt - 0.045], [d.d1, d.belt + 0.03], [d.d0, d.belt + 0.03]]
-    const foot = [[d.d0, d.belt - 0.06], [d.d1, d.belt - 0.06], [d.d1, d.belt + 0.03], [d.d0, d.belt + 0.03]]
+    // (By hand: what's above the belt only as far back as the window goes.)
+    const back = AT[car]?.zr ?? d.d1, low = d.belt - (d.open ? 0.045 : 0.06)
+    const foots = [[[d.d0, low], [d.d1, low], [d.d1, d.belt], [d.d0, d.belt]], [[d.d0, d.belt], [back, d.belt], [back, d.belt + 0.03], [d.d0, d.belt + 0.03]]]
     const halve = (list, trim) => {
       const inside = [], left = []
       for (const t of list) {
         let [got, rest] = carve(t, d.lower, side, d.inLow)
         // (By hand, the lip along the top of an open one's skin too, and the trim at the foot of a window set well in.)
-        if (AT[car]) rest = rest.flatMap((r) => { const [more, still] = carve(r, d.open ? rail : foot, side, d.open ? d.inLow - 0.05 : d.inFoot); if (more) inside.push(more); return still })
+        if (AT[car]) for (const foot of foots) rest = rest.flatMap((r) => { const [more, still] = carve(r, foot, side, d.open ? d.inLow - 0.05 : d.inFoot); if (more) inside.push(more); return still })
         else if (d.open && trim) rest = rest.flatMap((r) => { const [more, still] = carve(r, rail, side, d.inLow - 0.05); if (more) inside.push(more); return still })
         if (got) inside.push(got)
         if (d.upper) for (const r of rest) {
@@ -447,7 +449,13 @@ export function cutDoors(data, only) {
     // (`foot`: out to the skin itself under the door, or the road shows through between them.)
     const footAt = (z) => Math.max(d.inLow + 0.004, d.view.skin(Math.min(d.d0 - 0.004, Math.max(d.d1 + 0.004, z)), d.sill + 0.004) - 0.002)
     // (`foot` "skin": right out to it all round. A door put by hand has a skin that curls under at its back corner.)
-    const skinAt = (z, y) => Math.max(d.inLow + 0.004, d.view.skin(Math.min(d.d0 - 0.006, Math.max(d.d1 + 0.006, z)), Math.min(d.belt - 0.006, Math.max(d.sill + 0.006, y))) - 0.003)
+    // (Where there's none just there, at a shut line or a rounded corner, the nearest there is towards the middle.)
+    const skinAt = (z, y) => {
+      const mz = (d.d0 + d.d1) / 2, my = (d.sill + d.belt) / 2
+      let z1 = Math.min(d.d0 - 0.006, Math.max(d.d1 + 0.006, z)), y1 = Math.min(d.belt - 0.006, Math.max(d.sill + 0.006, y))
+      for (let k = 0; k < 8 && d.view.skin(z1, y1) < d.inLow; k++) { z1 += Math.sign(mz - z1) * 0.004; y1 += Math.sign(my - y1) * 0.004 }
+      return Math.max(d.inLow + 0.004, d.view.skin(z1, y1) - 0.003)
+    }
     const rim = (o, inn, not, foot) => o.flatMap((a, i) => {
       const outAt = foot && i === 0 ? footAt : foot === 'skin' ? skinAt : rimAt
       const b = o[(i + 1) % 4]
@@ -469,6 +477,19 @@ export function cutDoors(data, only) {
       ...edge.map((a, i) => { const j = (i + 1) % 4; return [[side * lip, a[1], a[0]], [side * lip, edge[j][1], edge[j][0]], [side * (d.inLow + 0.002), face[j][1], face[j][0]], [side * (d.inLow + 0.002), face[i][1], face[i][0]]] }),
       face.map(([z, y]) => [side * (d.inLow + 0.002), y, z]),
     ]), LINING, -1)
+    // (By hand: the window stands in from a skin that curls over at the top. What it runs down into.)
+    if (AT[car] && d.upper) {
+      const n = 12, z1 = d.upper[1][0] + 0.002, z0 = d.upper[0][0] - 0.002, y0 = d.belt - 0.03, y1 = d.belt + 0.008
+      const at = Array.from({ length: n + 1 }, (_, k) => { const z = z1 + ((z0 - z1) * k) / n; return [z, d.view.out(z, d.belt + 0.014) - 0.004] }), waist = []
+      for (let k = 0; k < n; k++) {
+        const [[za, xa], [zb, xb]] = [at[k], at[k + 1]]
+        if (Math.min(xa, xb) < d.inFoot || Math.abs(xa - xb) > 0.02) continue
+        waist.push(
+          [[side * xa, y0, za], [side * xa, y1, za], [side * xb, y1, zb], [side * xb, y0, zb]],
+          [[side * lip, d.belt - 0.003, za], [side * xa, d.belt - 0.003, za], [side * xb, d.belt - 0.003, zb], [side * lip, d.belt - 0.003, zb]])
+      }
+      add(door, doorFrom, both(waist), LINING, -1)
+    }
     const rest = d.sill + high * 0.62
     add(door, doorFrom, block(d.inLow - 0.02, d.inLow + 0.004, rest, rest + 0.024, d.d1 + long * 0.2, d.d1 + long * 0.62), CARD, -1)
     add(door, doorFrom, block(d.inLow - 0.007, d.inLow + 0.004, rest + high * 0.16, rest + high * 0.16 + 0.011, d.d1 + long * 0.56, d.d1 + long * 0.7), PULL, -1)
