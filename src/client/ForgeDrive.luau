@@ -154,6 +154,11 @@ local function showCar(a: Api)
 				m.Name = "Caldera"
 				m.Parent = a.model
 				car = m
+				-- (The soft dark under it.)
+				local under = SandKit.anchor(m, "CarShade", 0, 0, 0)
+				under.Size = Vector3.new(24, 0.05, 15)
+				under.CFrame = a.frame * CFrame.new(T.CAR.u, 0.24, T.CAR.v) * CFrame.Angles(0, T.CAR.yaw + math.pi / 2, 0)
+				;(require(script.Parent.LavaFlow) :: any).shade(under)
 				local eye = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
 				if eye then
 					SandKit.glow(eye :: BasePart, "#ff7a2a", 30, 2.4)
