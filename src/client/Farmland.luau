@@ -314,6 +314,13 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		e.EmissionDirection = Enum.NormalId.Top
 		e.Parent = part
 	end
+	if p.flow then
+		-- Running lava over it, and the soft dark at the foot of a wall (client/LavaFlow).
+		(require(script.Parent.LavaFlow) :: any).sheet(part, p.flow)
+	end
+	if p.soft then
+		(require(script.Parent.LavaFlow) :: any).shade(part)
+	end
 	if p.fire or p.heat then
 		-- Heat shimmers over a fire (client/HeatHaze).
 		part:AddTag("HeatSource")

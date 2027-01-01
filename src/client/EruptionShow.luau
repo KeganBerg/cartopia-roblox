@@ -11,6 +11,9 @@ local Island = require(Shared:WaitForChild("Island")) :: any
 local Eruption = require(Shared:WaitForChild("Eruption")) :: any
 local EK = require(Shared:WaitForChild("EruptionKit")) :: any
 local Detail = require(script.Parent.Detail) :: any
+local LavaFlow = require(script.Parent.LavaFlow) :: any
+local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 
 local Show = {}
 
@@ -28,6 +31,7 @@ local CRUST, STONE = c3("#e0561c"), { c3("#2f2724"), c3("#3b312d"), c3("#271f1d"
 -- ---- Pieces ---------------------------------------------------------------------------------------------------
 
 local low = false
+local flows = false -- the running lava's pictures are there (client/LavaFlow); if not, it lies still, cracked
 local folder: Folder? = nil
 local moves: { BasePart }, cfs: { CFrame } = {}, {}
 local at: { [BasePart]: CFrame } = {}
@@ -94,6 +98,33 @@ local function on(e: ParticleEmitter, yes: boolean, rate: number?)
 	end
 end
 
+-- Hot air rises off it (client/HeatHaze).
+local function hot_(p: BasePart)
+	p:SetAttribute("HeatAlways", true)
+	p:AddTag("HeatSource")
+end
+-- A light with nothing to see but what it lights.
+local function unseenLight(name: string, range: number): (BasePart, PointLight)
+	local p = part(name, "Block", Vector3.one, HOT, Enum.Material.SmoothPlastic, 1)
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Brightness, l.Shadows, l.Enabled = c3("#ff7a2f"), range, 0, false, false
+	l.Parent = p
+	return p, l
+end
+-- (Two slow beats and a quick one: fire's flicker, never a blink.)
+local function flicker(unix: number, n: number): number
+	return 1 + 0.1 * math.sin(unix * 2.3 + n * 2.1) + 0.06 * math.sin(unix * 5.9 + n * 4.7) + 0.03 * math.sin(unix * 13 + n)
+end
+local function shine(l: PointLight, much: number)
+	local yes = much > 0.02
+	if l.Enabled ~= yes then
+		l.Enabled = yes
+	end
+	if yes and math.abs(l.Brightness - much) > 0.02 then
+		l.Brightness = much
+	end
+end
+
 -- ---- The crater ---------------------------------------------------------------------------------------------------
 
 -- Its bowl, by height: how far out the lake reaches when it stands at y.
@@ -130,7 +161,7 @@ function Show.lake(level: number, st: any): number
 	return y
 end
 
-type Crater = { lake: BasePart, crust: BasePart, heart: BasePart, glow: ParticleEmitter, plates: { BasePart }, light: PointLight, vent: BasePart, smoke: ParticleEmitter, jet: ParticleEmitter, sparks: ParticleEmitter, ash: ParticleEmitter, bombs: { BasePart }, knobs: { { { part: BasePart, at: CFrame } } }, tails: { ParticleEmitter }, spill: { { hot: BasePart, skins: { BasePart }, lumps: { BasePart } } } }
+type Crater = { lake: BasePart, crust: BasePart, heart: BasePart, glow: ParticleEmitter, plates: { BasePart }, light: PointLight, vent: BasePart, smoke: ParticleEmitter, jet: ParticleEmitter, sparks: ParticleEmitter, ash: ParticleEmitter, bombs: { BasePart }, knobs: { { { part: BasePart, at: CFrame } } }, tails: { ParticleEmitter }, spill: { { hot: BasePart, skins: { BasePart }, lumps: { BasePart } } }, swirls: { { part: BasePart, decal: Decal } }, ring: { { part: BasePart, light: PointLight } }, over: any?, base: BasePart?, at: number? }
 local crater: Crater? = nil
 local PLATES, BOMBS = 16, 9
 local SPILL = 9 -- slabs the lava comes over the rim in
@@ -180,7 +211,7 @@ local function buildCrater(): Crater
 		local lumps = {}
 		for k = 1, if low then 2 else 4 do
 			local z = 5 + 3 * hash(i, k + 60)
-			lumps[k] = part("LavaSwell", "Egg", Vector3.new(z * 1.3, z * 0.7, z), if k == 1 then STONE[i % 3 + 1] else CRUST, if k == 1 then Enum.Material.Basalt else Enum.Material.CrackedLava)
+			lumps[k] = part("LavaSwell", "Egg", Vector3.new(z * 1.3, z * 0.7, z), if k == 1 or flows and (i + k) % 4 ~= 0 then STONE[(i + k) % 3 + 1] else CRUST, if k == 1 or flows and (i + k) % 4 ~= 0 then Enum.Material.Basalt else Enum.Material.CrackedLava)
 		end
 		-- (Tongues of it side by side, each its own width, turned its own way and moving at its own time: no
 		-- straight edge down either side.)
@@ -190,7 +221,26 @@ local function buildCrater(): Crater
 		end
 		spill[i] = { hot = part("LavaSpill", "Block", Vector3.new(26, 3, 9), HOT, Enum.Material.Neon), skins = skins, lumps = lumps }
 	end
-	return { lake = lake, crust = crust, heart = heart, glow = glow, plates = plates, light = light, vent = vent, smoke = smoke, jet = jet, sparks = sparks, ash = ash, bombs = bombs, knobs = knobs, tails = tails, spill = spill }
+	hot_(lake)
+	-- The lake's skin: welling up in the middle and drifting out to the shore, where it goes under. Two of
+	-- it, half a turn apart, one coming as the other goes: it never stops and never jumps.
+	local swirls = {}
+	for i = 1, if flows then 2 else 0 do
+		local p = part("LavaSwirl", "Block", Vector3.new(1, 0.1, 1), HOT, Enum.Material.SmoothPlastic, 1)
+		local d = Instance.new("Decal")
+		d.Face = Enum.NormalId.Top
+		d.ZIndex = i
+		Pictures.set(d, "Texture", AuraTextures.lavalake.id)
+		d.Parent = p
+		swirls[i] = { part = p, decal = d }
+	end
+	-- Its light up the crater's walls, all round.
+	local ring = {}
+	for i = 1, if low then 2 else 5 do
+		local p, l = unseenLight("LakeLight", 60)
+		ring[i] = { part = p, light = l }
+	end
+	return { swirls = swirls, ring = ring, lake = lake, crust = crust, heart = heart, glow = glow, plates = plates, light = light, vent = vent, smoke = smoke, jet = jet, sparks = sparks, ash = ash, bombs = bombs, knobs = knobs, tails = tails, spill = spill }
 end
 
 local UP = CFrame.Angles(0, 0, math.pi / 2)
@@ -233,7 +283,19 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 	move(c.heart, CFrame.new(V.x, y + 0.6, V.z))
 	on(c.glow, near)
 	move(c.lake, CFrame.new(V.x, y + breathe, V.z) * UP)
-	move(c.crust, CFrame.new(V.x, y + breathe + 0.22, V.z) * CFrame.Angles(0, unix * 0.02 % (2 * math.pi), 0) * UP)
+	for i, s in c.swirls do
+		local k = (unix / 26 + i / 2) % 1
+		local w = 2 * math.min(r * (1 + 0.12 * k), 79)
+		s.part.Size = Vector3.new(w, 0.1, w)
+		s.decal.Transparency = 1 - math.sin(k * math.pi)
+		move(s.part, CFrame.new(V.x, y + breathe + 0.32 + 0.05 * i, V.z) * CFrame.Angles(0, unix * 0.006 + i * 2.2, 0))
+	end
+	for i, q in c.ring do
+		local a = i / #c.ring * 2 * math.pi + 0.5
+		move(q.part, CFrame.new(V.x + math.cos(a) * r * 0.72, y + 7, V.z + math.sin(a) * r * 0.72))
+		shine(q.light, if near then (0.9 + 1.5 * level) * flicker(unix, i) else 0)
+	end
+	move(c.crust, if flows then HIDDEN else CFrame.new(V.x, y + breathe + 0.22, V.z) * CFrame.Angles(0, unix * 0.02 % (2 * math.pi), 0) * UP)
 	c.light.Range = 60
 	c.light.Brightness = 1.2 + 2 * level
 	for i, p in c.plates do
@@ -310,6 +372,33 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 		pour = math.clamp(since / 1.2, 0, 1) * (1 - math.clamp((since - Eruption.REACH) / 14, 0, 1))
 	end
 	local along = (spillTo - spillFrom) * Vector3.new(1, 0, 1) / SPILL
+	if flows and blowing and not c.over then
+		-- Running over the rim: a stretch to each slab, turned with the slope either side of it.
+		local points, d, was = {}, 0, nil :: Vector3?
+		for i = 0, SPILL do
+			local function spot(k: number): Vector3
+				return Vector3.new(spillFrom.X, crest[k] + 1.35, spillFrom.Z) + along * k
+			end
+			local p = spot(i)
+			if was then
+				d += (p - was).Magnitude
+			end
+			was = p
+			table.insert(points, { d = d, cf = CFrame.lookAt(p, p + spot(math.min(SPILL, i + 1)) - spot(math.max(0, i - 1))) })
+		end
+		local base = part("LavaOver", "Block", Vector3.one, HOT, Enum.Material.SmoothPlastic, 1)
+		base.CFrame = CFrame.new(V.x, Show.FULL, V.z)
+		at[base] = base.CFrame
+		c.base, c.over = base, LavaFlow.ribbon(points, 23, base, 24)
+	end
+	if c.over then
+		for i = 1, SPILL do
+			LavaFlow.show(c.over, i, math.clamp(since / 1.3 * (SPILL + 1) - i, 0, 1) * pour > 0.5)
+		end
+		LavaFlow.run(c.over, 17 * math.clamp(unix - (c.at or unix), 0, 0.2), spillTo, 24)
+		c.at = unix
+		move(c.base :: BasePart, CFrame.new(V.x, Show.FULL - 4 * (1 - pour) + 0.15 * math.sin(unix * 2.1), V.z))
+	end
 	for i, q in c.spill do
 		local up = math.clamp(since / 1.3 * (SPILL + 1) - i, 0, 1) * pour
 		if up <= 0.02 then
@@ -355,6 +444,17 @@ local head: { { part: BasePart, u: number, phase: number, r: number, size: numbe
 local floes: { BasePart } = {}
 local front: BasePart? = nil
 local frontFx: { [string]: ParticleEmitter } = {}
+local stream: any, bed: BasePart? = nil, nil -- the running surface, and what it's hung on
+local glows: { { part: BasePart, light: PointLight } } = {}
+local glowAt: number? = nil -- how far down the road the lights are, following you
+local lastUnix: number? = nil
+-- The top of the lava at d, looking down the road.
+local function surface(d: number): CFrame
+	local x, y, z, dx, dz = Eruption.at(d)
+	local _, ya = Eruption.at(d - 4)
+	local _, yb = Eruption.at(d + 4)
+	return CFrame.lookAt(Vector3.new(x, y + 1.22, z), Vector3.new(x + dx, y + 1.22 + (yb - ya) / 8, z + dz))
+end
 local LONG = 7.5 -- studs of road a segment covers
 local WIDE = HALF * 2 + 2.6
 
@@ -379,14 +479,19 @@ local function buildLava()
 		local h1, h2 = hash(i, 11), hash(i, 12)
 		-- (On a phone the fire under it is left out and its skin is all there is: plain Neon there was a flat
 		-- orange road.)
-		local hot = part("LavaRoad", "Block", Vector3.new(WIDE + h1, 1.5, long), if low then CRUST else ORANGE, if low then Enum.Material.CrackedLava else Enum.Material.Neon)
+		-- (Nor under the running lava, which covers it.)
+		local plain = low or flows
+		local hot = part("LavaRoad", "Block", Vector3.new(WIDE + h1, 1.5, long), if plain then CRUST else ORANGE, if plain then Enum.Material.CrackedLava else Enum.Material.Neon)
+		if i % 4 == 2 then
+			hot_(hot)
+		end
 		-- (Solid: a see-through one lies double where two stretches lap, a dark stripe across the road.)
-		local skin = if low then nil else part("LavaSkin", "Block", Vector3.new(WIDE + h1 + 0.4, 1.5, long), CRUST, Enum.Material.CrackedLava)
+		local skin = if plain then nil else part("LavaSkin", "Block", Vector3.new(WIDE + h1 + 0.4, 1.5, long), CRUST, Enum.Material.CrackedLava)
 		local lumps, rests = {}, {}
 		do
 			-- (Swells of it over the seam to the next stretch, each its own size and turn: laid edge to edge,
 			-- the stretches showed as planks across the road.)
-			for k = if low then i % 3 else 0, if low then i % 3 else 2 do
+			for k = if low then i % 3 else 0, if flows then -1 elseif low then i % 3 else 2 do
 				local z = hash(i, 90 + k)
 				table.insert(lumps, part("LavaSwell", "Egg", Vector3.new(8 + 3 * z, 1.5 + 0.5 * hash(i, 93 + k), 5 + 2.5 * hash(i, 96 + k)), if k == (if low then i // 3 % 3 else i % 6) then HOT else CRUST, Enum.Material.CrackedLava))
 				table.insert(rests, CFrame.new((k - 1) * WIDE * 0.31 + (z - 0.5) * 2, 0.35, -LONG / 2 + (hash(i, 99 + k) - 0.5) * 2.4) * CFrame.Angles(0, (z - 0.5) * 1.2, 0))
@@ -394,10 +499,15 @@ local function buildLava()
 			for _, side in { -1, 1 } do
 				if hash(i, 13 + side) < (if low then 0.3 else 0.8) then
 					local s = 4 + 3.5 * hash(i, 15 + side)
-					table.insert(lumps, part("LavaBank", "Egg", Vector3.new(s, 2 + 1.4 * h2, s * 1.5), if (i + side) % 3 == 0 then STONE[i % 3 + 1] else CRUST, if (i + side) % 3 == 0 then Enum.Material.Basalt else Enum.Material.CrackedLava))
+					-- (Beside running lava the banks have set: black rock, a hot one only here and there.)
+					local stone = (i + side) % 3 == 0 or (flows and (i + side) % 7 ~= 1)
+					table.insert(lumps, part("LavaBank", "Egg", Vector3.new(s, 2 + 1.4 * h2, s * 1.5), if stone then STONE[i % 3 + 1] else CRUST, if stone then Enum.Material.Basalt else Enum.Material.CrackedLava))
 					table.insert(rests, CFrame.new(side * (WIDE / 2 - 0.2 + h1), 0.1, (h2 - 0.5) * 5) * CFrame.Angles(0, (h1 - 0.5) * 0.8, 0))
 				end
 			end
+		end
+		for _, p in lumps do
+			p.CastShadow = not low and p.Name == "LavaBank"
 		end
 		local tints = {}
 		for k, p in lumps do
@@ -407,11 +517,32 @@ local function buildLava()
 		d += LONG
 		local _ = turn
 	end
+	if flows then
+		-- The running surface: a point every other stretch, and the end.
+		local points = {}
+		local p = Eruption.LIP
+		while true do
+			local d = math.min(p, Eruption.FINISH)
+			table.insert(points, { d = d, cf = surface(d) })
+			if p >= Eruption.FINISH - 4 then
+				break
+			end
+			p += LONG * 2
+		end
+		local base = part("LavaRun", "Block", Vector3.one, HOT, Enum.Material.SmoothPlastic, 1)
+		base.CFrame = CFrame.new(V.x, 0, V.z)
+		at[base] = base.CFrame
+		bed, stream = base, LavaFlow.ribbon(points, WIDE + 1.4, base)
+	end
+	for k = 1, if low then 2 else 5 do
+		local q, l = unseenLight("LavaGlow", 44)
+		glows[k] = { part = q, light = l }
+	end
 	-- The rolling front: melt and crust tumbling over and over.
 	for k = 1, if low then 12 else 26 do
-		local hotOne = k % 3 ~= 0
+		local hotOne = if flows then k % 2 == 1 else k % 3 ~= 0
 		local s = 4.2 + 2.6 * hash(k, 21)
-		local p = part("LavaFront", "Block", Vector3.new(s * 1.25, s * 0.85, s), if hotOne then (if k % 2 == 0 then HOT else CRUST) else STONE[k % 3 + 1], if not hotOne then Enum.Material.Basalt else Enum.Material.CrackedLava)
+		local p = part("LavaFront", if flows then "Egg" else "Block", if flows then Vector3.new(s * 1.6, s * 1.1, s * 1.25) else Vector3.new(s * 1.25, s * 0.85, s), if hotOne then (if k % 4 < 2 then HOT else CRUST) else STONE[k % 3 + 1], if not hotOne then Enum.Material.Basalt else Enum.Material.CrackedLava)
 		table.insert(head, { part = p, u = (hash(k, 22) - 0.5) * (WIDE - 1), phase = hash(k, 23), r = 3.1 + 2.4 * hash(k, 24), size = s })
 	end
 	for k = 1, if low then 10 else 28 do
@@ -420,6 +551,7 @@ local function buildLava()
 	end
 	local f = part("LavaBreath", "Block", Vector3.new(WIDE, 1, 4), HOT, Enum.Material.SmoothPlastic, 1)
 	front = f
+	hot_(f)
 	local l = Instance.new("PointLight")
 	l.Color, l.Range, l.Brightness, l.Shadows = c3("#ff7a2f"), 46, 3, false
 	l.Parent = f
@@ -464,7 +596,7 @@ local function stepLava(unix: number, t: number?, eye: Vector3)
 		end
 		local far = (s.cf.Position - eye).Magnitude
 		-- (Rolling, near enough to see it; still from afar, and when cold.)
-		local roll = if far < (if low then 140 else 420) and heat > 0.5 then math.sin(unix * 1.7 + i * 0.3) * 0.22 else 0
+		local roll = if not flows and far < (if low then 140 else 420) and heat > 0.5 then math.sin(unix * 1.7 + i * 0.3) * 0.22 else 0
 		local lift = -1.7 + 1.9 * (1 - (1 - up) ^ 2) + roll - 1.9 * (1 - math.min(1, heat * 1.6))
 		local cf = s.cf * CFrame.new(0, lift, 0)
 		move(s.hot, cf)
@@ -486,12 +618,63 @@ local function stepLava(unix: number, t: number?, eye: Vector3)
 			local warm = if tone <= 1 then HOT:Lerp(CRUST, math.max(0, tone)) else CRUST:Lerp(DEAD, cold)
 			if s.skin then
 				s.skin.Color = warm
-			elseif low then
+			elseif low or flows then
 				s.hot.Color = warm
 			end
 			for k, p in s.lumps do
 				p.Color = s.tints[k]:Lerp(DEAD, cold)
 			end
+		end
+	end
+	local dt = math.clamp(unix - (lastUnix or unix), 0, 0.2)
+	lastUnix = unix
+	if stream then
+		for i, p in stream.points do
+			local q = stream.points[i + 1]
+			if not q then
+				break
+			end
+			local yes = t ~= nil and heat > 0.05 and reached > p.d + 1
+			if yes and reached < q.d then
+				LavaFlow.grow(stream, i, reached, surface(reached))
+			else
+				LavaFlow.grow(stream, i, nil)
+			end
+			LavaFlow.show(stream, i, yes)
+			if yes then
+				local tone = math.clamp((reached - p.d) / 260, 0, 1) + (1 - heat) * 3
+				LavaFlow.cool(stream, i, math.clamp((tone - 1) / 2, 0, 1))
+			end
+		end
+		-- (As fast as the front while it runs, then slower and slower, and still once it's black.)
+		local pace = if t and t < Eruption.REACH then 20 else 9 * heat ^ 2
+		LavaFlow.run(stream, pace * dt, eye)
+		move(bed :: BasePart, CFrame.new(V.x, -1.9 * (1 - math.min(1, heat * 1.6)), V.z))
+	end
+	-- Its light, on the stretch of it nearest you: the rock, the rail, your car.
+	local near, best = nil, 130
+	if t and heat > 0.05 then
+		for _, s in segs do
+			if s.d < reached - 4 then
+				local far = (s.cf.Position - eye).Magnitude
+				if far < best then
+					near, best = s.d, far
+				end
+			end
+		end
+	end
+	if near then
+		-- (Sliding along with you; straight there if it's another leg of the road.)
+		glowAt = if glowAt and math.abs(glowAt - near) < 60 then glowAt + (near - glowAt) * (1 - math.exp(-5 * dt)) else near
+	end
+	for k, g in glows do
+		local d = (glowAt or 0) + (k - (#glows + 1) / 2) * 34
+		if near and d > Eruption.LIP and d < reached - 2 then
+			local age = math.clamp((reached - d) / 260, 0, 1)
+			move(g.part, surface(d) * CFrame.new(0, 5, 0))
+			shine(g.light, (1.9 - 0.7 * age) * heat * flicker(unix, k) * math.clamp((130 - best) / 40, 0, 1))
+		else
+			shine(g.light, 0)
 		end
 	end
 	-- The front.
@@ -541,7 +724,7 @@ end
 
 -- ---- The old flows past the bends ---------------------------------------------------------------------------------------
 
-type Tongue = { c: any, hot: { BasePart }, crust: { BasePart }, lamp: { BasePart }, fx: ParticleEmitter, was: string }
+type Tongue = { flow: any?, c: any, hot: { BasePart }, crust: { BasePart }, lamp: { BasePart }, fx: ParticleEmitter, was: string }
 local tongues: { Tongue } = {}
 local function buildTongues()
 	for _, c in Eruption.CHUTES do
@@ -554,6 +737,24 @@ local function buildTongues()
 			h:SetAttribute("Rest", cf * CFrame.new(0, 0.35, 0))
 			k:SetAttribute("Rest", cf * CFrame.new(0, 0.5, 0))
 			hot[i], crust[i] = h, k
+		end
+		local flow = nil
+		if flows then
+			-- Down the top of it: a point at each slab's end, between the two that meet there.
+			local points, d = {}, 0
+			for i = 0, EK.TONGUE do
+				local a = (hot[math.max(1, i)]:GetAttribute("Rest") :: CFrame)
+				local b = (hot[math.min(EK.TONGUE, i + 1)]:GetAttribute("Rest") :: CFrame)
+				local long = hot[math.max(1, i)].Size.Z - 0.4
+				local p = if i == 0 then (b * CFrame.new(0, 0.62, -long / 2)).Position else (a * CFrame.new(0, 0.62, long / 2)).Position
+				local look, up = (-a.LookVector - b.LookVector).Unit, (a.UpVector + b.UpVector).Unit
+				table.insert(points, { d = d, cf = CFrame.lookAt(p, p + look, up) })
+				d += long
+			end
+			local base = part("FlowRun", "Block", Vector3.one, HOT, Enum.Material.SmoothPlastic, 1)
+			base.CFrame = CFrame.new(V.x, 0, V.z)
+			at[base] = base.CFrame
+			flow = LavaFlow.ribbon(points, Eruption.CHUTE_HALF * 2 + 0.4, base, 24)
 		end
 		-- The light at its head, two lamps on a board: one lit at a time.
 		local f = EK.chuteFrame(c)
@@ -572,11 +773,14 @@ local function buildTongues()
 		local mid = part("FlowBreath", "Block", Vector3.new(16, 1, 16), HOT, Enum.Material.SmoothPlastic, 1)
 		move(mid, CFrame.new(f.x, f.y + 1, f.z))
 		local fx = emitter(mid, "Embers", { texture = "sparkles", from = "#ffd76a", to = "#ff4a10", light = 1, size = { 0.8, 0.2 }, clear = { 0, 0.15 }, life = { 1, 1.8 }, rate = 16, speed = { 6, 14 }, spread = 35, pull = Vector3.new(0, 3, 0), turn = 90 })
-		table.insert(tongues, { c = c, hot = hot, crust = crust, lamp = lamp, fx = fx, was = "" })
+		table.insert(tongues, { flow = flow, c = c, hot = hot, crust = crust, lamp = lamp, fx = fx, was = "" })
 	end
 end
 local BLACK = c3("#33211c")
-local function stepTongues(unix: number, t: number?)
+local tonguesAt: number? = nil
+local function stepTongues(unix: number, t: number?, eye: Vector3)
+	local step = math.clamp(unix - (tonguesAt or unix), 0, 0.2)
+	tonguesAt = unix
 	for _, g in tongues do
 		local state, left = "old", 0
 		if t then
@@ -586,14 +790,19 @@ local function stepTongues(unix: number, t: number?)
 			local h, k = g.hot[i], g.crust[i]
 			-- (Fire runs down it from the top as the wave starts; it sinks away once the lava's cold.)
 			local run = if t then math.clamp(t * 2.2 - i * 0.7, 0, 1) * math.clamp(Eruption.heat(t) * 2, 0, 1) else 0
+			if g.flow then
+				LavaFlow.show(g.flow, i, state == "fire" and run > 0.95)
+			end
 			if run <= 0 then
 				move(h, HIDDEN)
 				move(k, HIDDEN)
 				continue
 			end
 			local wave = math.sin(unix * 2.4 - i * 1.1)
-			move(h, (h:GetAttribute("Rest") :: CFrame) * CFrame.new(0, -0.7 * (1 - run) + (if state == "fire" then 0.08 * wave else 0), 0))
-			move(k, (k:GetAttribute("Rest") :: CFrame) * CFrame.new(0, -0.7 * (1 - run) + (if state == "fire" then 0.1 * wave else 0), 0))
+			-- (Well under the running lava over it: their ends stood up through it at every joint.)
+			local under = if g.flow and state == "fire" then 1 else 0
+			move(h, (h:GetAttribute("Rest") :: CFrame) * CFrame.new(0, -0.7 * (1 - run) - under + (if state == "fire" then 0.08 * wave else 0), 0))
+			move(k, (k:GetAttribute("Rest") :: CFrame) * CFrame.new(0, -0.7 * (1 - run) - under + (if state == "fire" then 0.1 * wave else 0), 0))
 			if state == "crust" then
 				-- Black, with fire in its cracks; glowing through again as its time runs out.
 				local go = math.clamp((0.4 - left) / 0.4, 0, 1)
@@ -604,6 +813,9 @@ local function stepTongues(unix: number, t: number?)
 				k.Color = CRUST:Lerp(ORANGE, 0.25 + 0.25 * wave)
 				k.Transparency = 0.4
 			end
+		end
+		if g.flow and g.was ~= "" then
+			LavaFlow.run(g.flow, 15 * step, eye, 24)
 		end
 		on(g.fx, state == "fire")
 		if g.was ~= state then
@@ -742,6 +954,7 @@ end
 local onRoad = false
 function Show.build(parent: Instance): Folder
 	low = Detail.low()
+	flows = LavaFlow.ready()
 	local f = Instance.new("Folder")
 	f.Name = "MountEmber"
 	folder = f
@@ -774,7 +987,7 @@ function Show.step(unix: number, eye: Vector3, near: boolean)
 			stepLava(unix, t, eye)
 			stepRocks(if t then unix - t else nil, t)
 		end
-		stepTongues(unix, t)
+		stepTongues(unix, t, eye)
 		stepLamps(unix)
 	end
 	if #moves > 0 then
