@@ -1,6 +1,7 @@
 -- shared/Facades: the 3D windows built on city tower faces up close.
 return function(test)
 	local Facades = require("../src/shared/Facades")
+	local CityTextures = require("../src/shared/CityTextures") :: any
 	local Metro = require("../src/shared/Metro")
 
 	test("facades: every face holds whole windows about a storey a side", function()
@@ -151,6 +152,23 @@ return function(test)
 			n += 1
 		end
 		assert(n >= 12, `only {n} different shifts`)
+	end)
+
+	test("facades: every style of building has its own far pictures, by day and night", function()
+		local n = 0
+		for _, style in Facades.STYLES do
+			local own = CityTextures[style.name]
+			assert(own, `no pictures for {style.name} (run tools/citytex/build.mjs)`)
+			for kind, pic in { day = own.day, night = own.night } do
+				assert(string.match(pic.name, `^{style.name}%-{kind}%-%x%x%x%x%x%x%x%x$`), pic.name)
+				assert(type(pic.image) == "number" and pic.image >= 0, `{pic.name}'s image`)
+			end
+			n += 1
+		end
+		for _ in CityTextures do
+			n -= 1
+		end
+		assert(n == 0, "pictures of a style that is gone")
 	end)
 
 	test("facades: lit rooms and blinds carry their moment in the dusk", function()
