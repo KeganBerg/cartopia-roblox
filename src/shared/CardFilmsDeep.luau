@@ -59,6 +59,41 @@ return function(Films: any): { [string]: () -> any }
 		}
 	end
 
+	-- The Caldera, up the lava tube out of the Ember Forge.
+	function OUT.emberforge()
+		local Rooms = shared("ForgeRooms")
+		local T = Rooms.TUBE
+		local pts = {}
+		for v = T.HALL + 6, T.LONG - 40, 10 do
+			local u, y = Rooms.tube(v)
+			table.insert(pts, { u, y + 0.1, v })
+		end
+		local PATH = CardDrive.path(pts)
+		return {
+			id = "emberforge",
+			car = "caldera",
+			smoke = "#5a4a42",
+			beam = "#ffc890",
+			sparks = true,
+			drive = { kind = "road", path = PATH, drift = CardDrive.drifts(PATH, 0.7), from = 210, time = 12.4, speed = { { 0, 56 }, { 300, 57 }, { 900, 56 } }, grip = 1.8, power = 50, bumps = 0.05 },
+			shots = {
+				{ kind = "orbit", time = 3, from = -20, till = -44, at = { 12, 5.5, 0 }, to = { 11.4, 5.06, 0 }, look = { 0, 2, 0 }, fov = 52, shake = 0.4 },
+				{ kind = "orbit", time = 3.4, from = -150, till = -168, at = { 13, 8, 0 }, to = { 12.35, 7, 0 }, look = { 0, 1, -1 }, fov = 52, shake = 0.6 },
+				{ kind = "orbit", time = 3, from = -140, till = -160, at = { 12, 4.5, 0 }, to = { 11.6, 4.2, 0 }, look = { 0, 2, -1 }, fov = 58, shake = 0.8 },
+				{ kind = "orbit", time = 3, from = -20, till = -44, at = { 12, 3.2, 0 }, to = { 11.6, 3.5, 0 }, look = { 0, 2.2, 0 }, fov = 52, shake = 0.5 },
+			},
+			set = function()
+				local list = {}
+				-- (Not the rockfalls and coal tubs: they'd sweep by between the camera and the car.)
+				Films.real(list, Rooms.pieces("splash"), nil, function(p: any): boolean
+					return p.v > T.HALL and p.n ~= "FallenRock" and p.n ~= "CoalTub" and p.n ~= "CoalLump" and not string.find(p.n, "^Tub%u") and worth(p)
+				end)
+				return list
+			end,
+			look = indoor("#5e4a42", "#38190e", 90, 340, { exposure = -0.1, early = 0.6 }),
+		}
+	end
+
 	-- The Motherlode, up out of Canary Deep through every seam it cuts.
 	function OUT.canarydeep()
 		local Track, Deep = shared("MineTrack"), shared("MineDeep")

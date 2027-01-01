@@ -16,6 +16,7 @@ end
 
 local Island = shared("Island")
 local Kit = shared("IslandKit")
+local Eruption = shared("Eruption")
 
 local Ember = {}
 
@@ -137,6 +138,10 @@ local function roadChunk(k0: number, k1: number): Out
 				local pnx, pnz, qnx, qnz = plx, plz, qlx, qlz
 				local ax, az = p.x + pnx * side * o, p.z + pnz * side * o
 				local bx, bz = q.x + qnx * side * o, q.z + qnz * side * o
+				-- (None across an old lava flow: a way down past the bend, shared/Eruption.)
+				if Eruption.inWay((ax + bx) / 2, (az + bz) / 2, 1.5) then
+					continue
+				end
 				if k % 2 == 0 then
 					Kit.post(out, "BarrierPost", ax, p.y - 1.5, az, 4.3, 0.45, "#8d949a", "Metal", { lod = "near", solid = true })
 					Kit.box(out, "BarrierBlock", "Block", ax - pnx * side * 0.35, p.y + 2.2, az - pnz * side * 0.35, 0.3, 0.6, 0.5, "#8d949a", "Metal", { lod = "fine", ry = math.atan2(p.tx, p.tz) })

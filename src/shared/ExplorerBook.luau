@@ -166,7 +166,7 @@ ExplorerBook.PAGES = {
 	place("snapperbay", "Snapper Bay", "🎣", "Fishing huts on stilts round the island's far side"),
 	place("coralsands", "Coral Sands Resort", "🏨", "A pink hotel with a pool on the Coast Road"),
 	place("surfpoint", "Surf Point", "🏄", "Surfboards and a lifeguard tower on the Coast Road"),
-	place("mountember", "Mount Ember", "⛰️", "Turn off the Coast Road for the volcano's hairpins"),
+	place("mountember", "Mount Ember", "🌋", "Turn off the Coast Road for the volcano's hairpins"),
 	place("craterrim", "Crater Rim", "🌋", "Drive to the very top of Mount Ember"),
 	place("jungletrail", "Jungle Trail", "🌴", "A dirt track off the Coast Road on Mango Key's west side"),
 	place("jungleruins", "Jungle Ruins", "🗿", "Old stones beside the Jungle Trail"),
@@ -277,6 +277,15 @@ if shared("Fathom").OPEN then
 	for i, p in ExplorerBook.PAGES do
 		if p.id == "secret:cometvault" then
 			table.insert(ExplorerBook.PAGES, i + 1, secret("fathom", "Fathom", "🐠", "Dockers hear dance music coming up through the Seaport's harbour floor"))
+			break
+		end
+	end
+end
+-- (The Ember Forge, once it's open: shared/Forge.)
+if shared("Forge").OPEN then
+	for i, p in ExplorerBook.PAGES do
+		if p.id == "secret:stoneserpent" then
+			table.insert(ExplorerBook.PAGES, i + 1, secret("emberforge", "The Ember Forge", "🌋", "Hammering has been heard inside Mount Ember when the lava runs"))
 			break
 		end
 	end

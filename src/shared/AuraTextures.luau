@@ -20,6 +20,8 @@ return {
 	drop = { id = 78307936386104 },
 	feather = { id = 112811545331877 },
 	bubble = { id = 137031684904817 },
+	lavacrust = { id = 115098233715641 },
+	lavafall = { id = 119845743530266 },
 	coin = { id = 97259462929758, grid = 4 },
 	confetti = { id = 135244525919631, grid = 4 },
 	moon = { id = 99979869662351 },

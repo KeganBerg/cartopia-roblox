@@ -19,6 +19,7 @@ RaceMusic.RACES = {
 	drag = "Drag races, live ones too",
 	coast = "Coast to Coast, the long race across the map",
 	kart = "Kart races and parties",
+	lavarun = "The Lava Run down Mount Ember, ahead of the eruption",
 } :: { [string]: string }
 
 function RaceMusic.isRace(key: string): boolean

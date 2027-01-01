@@ -160,6 +160,65 @@ export function particles(sharp) {
     return svg(256, `<g opacity=".55" filter="url(#b3)">${g}</g><g opacity=".9" filter="url(#b1)">${g}</g>${g}`)
   })
 
+  // ── Lava ───────────────────────────────────────────────────────────────────────────────────
+  // In their own colours: [r, g, b, a] in 0..1 from f(x, y).
+  const colour = (w, h, f) => {
+    const buf = Buffer.alloc(w * h * 4), r = random(19)
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const c = f(((i + 0.5) / w) * 2 - 1, ((j + 0.5) / h) * 2 - 1), o = (j * w + i) * 4, d = (r() - 0.5) / 255
+      for (let k = 0; k < 4; k++) buf[o + k] = Math.round(clamp(c[k] + (c[3] > 0 ? d : 0)) * 255)
+    }
+    return png(buf, w, h)
+  }
+  // Heat 0..1 to its colour: black red, orange, yellow, nearly white.
+  const HEAT = [[0, 0.1, 0.02, 0.02], [0.3, 0.55, 0.05, 0.01], [0.55, 1, 0.26, 0.02], [0.8, 1, 0.62, 0.12], [1, 1, 0.93, 0.62]]
+  const heat = (t) => {
+    const q = clamp(t)
+    let i = 0
+    while (i < HEAT.length - 2 && q > HEAT[i + 1][0]) i++
+    const [a, b] = [HEAT[i], HEAT[i + 1]], f = (q - a[0]) / (b[0] - a[0])
+    return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * f)
+  }
+  // A pool of lava skinned over: plates of black crust adrift on it, the seams white hot in the middle
+  // and dying to red at the pool's ragged edge.
+  const lavacrust = () => {
+    const r = random(1931), warp = fbm(5, 4, 4, 4), rough = fbm(9, 9, 9, 5), edge = fbm(23, 5, 5, 4)
+    const pts = []
+    for (let tries = 0; pts.length < 62 && tries < 9000; tries++) {
+      const p = [r() * 2.2 - 1.1, r() * 2.2 - 1.1], gap = 0.13 + 0.13 * Math.hypot(p[0], p[1])
+      if (pts.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > gap)) pts.push([...p, r()])
+    }
+    return colour(1024, 1024, (x0, y0) => {
+      const u = x0 / 2 + 0.5, v = y0 / 2 + 0.5, d = Math.hypot(x0, y0)
+      const rim = 0.74 + 0.34 * (edge(u, v) - 0.5)
+      if (d > rim + 0.2) return [0, 0, 0, 0]
+      const x = x0 + (warp(u, v) - 0.5) * 0.22, y = y0 + (warp(v + 0.37, u + 0.61) - 0.5) * 0.22
+      let a = 9, b = 9, near = pts[0], next = pts[0]
+      for (const p of pts) { const q = Math.hypot(p[0] - x, p[1] - y); if (q < a) { b = a; next = near; a = q; near = p } else if (q < b) { b = q; next = p } }
+      const seam = (b * b - a * a) / (2 * Math.hypot(near[0] - next[0], near[1] - next[1])) // how far from the crack
+      const wide = 0.012 + 0.03 * (1 - smooth(0.1, 0.75, d)), hot = 1.05 - 0.75 * (d / rim) ** 1.6
+      const lava = 1 - smooth(wide * 0.55, wide, seam), glow = Math.exp(-Math.max(0, seam - wide) / 0.028) * hot
+      const grit = rough(u, v), stone = 0.07 + 0.13 * (grit - 0.3) + 0.05 * near[2] + 0.09 * gauss(seam - wide - 0.012, 0.008)
+      const L = heat(hot * (0.72 + 0.5 * (grit - 0.5) + 0.25 * (1 - seam / wide)))
+      const rgb = [0, 1, 2].map((k) => (stone * [1.05, 0.95, 1][k] + glow * [0.62, 0.13, 0.01][k]) * (1 - lava) + L[k] * lava)
+      return [...rgb, 1 - smooth(rim - 0.05, rim + 0.015, d + 0.1 * (grit - 0.5))]
+    })
+  }
+  // A thread of falling lava, repeating down its length: a white hot core in ropes of orange, flecks of
+  // dark skin riding on it, its sides torn.
+  const lavafall = () => {
+    const ropes = fbm(71, 5, 1, 4), torn = fbm(83, 2, 5, 4), skin = fbm(97, 5, 3, 4)
+    return colour(512, 512, (x, y) => {
+      const u = x / 2 + 0.5, v = y / 2 + 0.5
+      const mid = 0.1 * Math.sin((v + 0.1) * TAU), wide = 0.46 + 0.5 * (torn(x < mid ? 0.2 : 0.7, v) - 0.5)
+      const q = Math.abs(x - mid) / wide
+      const body = 1 - smooth(0.86, 1, q), glow = 0.4 * Math.exp(-Math.max(0, q - 0.9) * 3.4) * (1 - smooth(0.7, 0.97, Math.abs(x)))
+      const t = 1.02 - 0.5 * q ** 1.5 + 0.85 * (ropes(u, v) - 0.5) - 0.55 * smooth(0.6, 0.78, skin(u, v))
+      const c = heat(t), a = Math.max(body, glow)
+      return [0, 1, 2].map((k) => c[k] * body + [1, 0.3, 0.03][k] * (1 - body)).concat(a)
+    })
+  }
+
   // ── Things ─────────────────────────────────────────────────────────────────────────────────
   // A curl of wind: fine strands of air running together round a spiral, thinning to nothing.
   const wisp = () => {
@@ -321,6 +380,7 @@ export function particles(sharp) {
     star: { make: star }, spark: { make: spark }, ember: { make: ember }, ring: { make: ring }, shock: { make: shock }, nebula: { make: nebula },
     flame: { make: flame, grid: 4 }, arc: { make: arc, grid: 4 },
     wisp: { make: wisp }, snowflake: { make: snowflake }, shard: { make: shard }, drop: { make: drop }, feather: { make: feather }, bubble: { make: bubble },
+    lavacrust: { make: lavacrust }, lavafall: { make: lavafall },
     coin: { make: coin, grid: 4 }, confetti: { make: confetti, grid: 4 },
     moon: { make: moon }, beam: { make: beam }, ribbon: { make: ribbon }, pillar: { make: pillar }, spike: { make: spike },
     ...Object.fromEntries(Object.entries(rings).map(([k, make]) => [k, { make }])),
