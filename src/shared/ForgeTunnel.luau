@@ -136,7 +136,7 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 					b.rz, b.rx = e * (0.1 + q * 0.18), b.rx + (r - 0.5) * 0.5
 				end
 				-- A gutter of lava either side of the road, crusted over in places.
-				lay(out, "TubeLava", "Block", v, e * 12.1, -0.16, 2.6, 0.5, d + 1.4, Rooms.LAVA, "CrackedLava", { heat = k % 4 == 0, flow = { way = "v", speed = 5, from = -v - d / 2, long = d, back = true }, light = if (k + e) % 4 == 0 then { range = 18, brightness = 0.8, colour = "#ff9a58" } else nil })
+				lay(out, "TubeLava", "Block", v, e * 12.1, -0.16, 2.6, 0.5, d + 1.4, Rooms.LAVA, "CrackedLava", { heat = k % 4 == 0, flow = { way = "v", speed = 2, from = -v - d / 2, long = d, back = true }, light = if (k + e) % 4 == 0 then { range = 18, brightness = 0.8, colour = "#ff9a58" } else nil })
 				if z > 0.45 then
 					lay(out, "TubeCrust", "Egg", v + z * 5 - 3, e * 12.1, 0.1, 2.4, 0.5, 2.6 + z * 2, ROCK[3], "Basalt", { lod = "fine" })
 				end

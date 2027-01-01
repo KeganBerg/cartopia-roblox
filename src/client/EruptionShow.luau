@@ -284,7 +284,7 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 	on(c.glow, near)
 	move(c.lake, CFrame.new(V.x, y + breathe, V.z) * UP)
 	for i, s in c.swirls do
-		local k = (unix / 26 + i / 2) % 1
+		local k = (unix / 50 + i / 2) % 1
 		local w = 2 * math.min(r * (1 + 0.12 * k), 79)
 		s.part.Size = Vector3.new(w, 0.1, w)
 		s.decal.Transparency = 1 - math.sin(k * math.pi)
@@ -395,7 +395,7 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 		for i = 1, SPILL do
 			LavaFlow.show(c.over, i, math.clamp(since / 1.3 * (SPILL + 1) - i, 0, 1) * pour > 0.5)
 		end
-		LavaFlow.run(c.over, 17 * math.clamp(unix - (c.at or unix), 0, 0.2), spillTo, 24)
+		LavaFlow.run(c.over, 6 * math.clamp(unix - (c.at or unix), 0, 0.2), spillTo, 24)
 		c.at = unix
 		move(c.base :: BasePart, CFrame.new(V.x, Show.FULL - 4 * (1 - pour) + 0.15 * math.sin(unix * 2.1), V.z))
 	end
@@ -646,8 +646,10 @@ local function stepLava(unix: number, t: number?, eye: Vector3)
 				LavaFlow.cool(stream, i, math.clamp((tone - 1) / 2, 0, 1))
 			end
 		end
-		-- (As fast as the front while it runs, then slower and slower, and still once it's black.)
-		local pace = if t and t < Eruption.REACH then 20 else 9 * heat ^ 2
+		-- (Thick and heavy: far slower than the front that rolls over the top of it, slower still once it's
+		-- down, and still once it's black.)
+		local down = if t then math.clamp((t - Eruption.REACH) / 4, 0, 1) else 1
+		local pace = (6 - 3 * down) * heat ^ 2
 		LavaFlow.run(stream, pace * dt, eye)
 		move(bed :: BasePart, CFrame.new(V.x, -1.9 * (1 - math.min(1, heat * 1.6)), V.z))
 	end
@@ -815,7 +817,7 @@ local function stepTongues(unix: number, t: number?, eye: Vector3)
 			end
 		end
 		if g.flow and g.was ~= "" then
-			LavaFlow.run(g.flow, 15 * step, eye, 24)
+			LavaFlow.run(g.flow, 5 * step, eye, 24)
 		end
 		on(g.fx, state == "fire")
 		if g.was ~= state then

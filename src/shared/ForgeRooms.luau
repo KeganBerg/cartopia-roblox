@@ -253,7 +253,7 @@ end
 -- Lava in a pit: the skin of it, and light off it.
 local function lava(out: Out, u0: number, u1: number, v0: number, v1: number, y: number)
 	box(out, "LavaBed", "Block", (u0 + u1) / 2, y - 1.3, (v0 + v1) / 2, u1 - u0, 2, v1 - v0, HOT, "Neon", { lod = "near" })
-	box(out, "LavaSkin", "Block", (u0 + u1) / 2, y - 0.25, (v0 + v1) / 2, u1 - u0, 0.5, v1 - v0, LAVA, "CrackedLava", { lod = "near", t = 0.12, heat = true, flow = { way = "u", speed = 2.2, wide = v1 - v0 } })
+	box(out, "LavaSkin", "Block", (u0 + u1) / 2, y - 0.25, (v0 + v1) / 2, u1 - u0, 0.5, v1 - v0, LAVA, "CrackedLava", { lod = "near", t = 0.12, heat = true, flow = { way = "u", speed = 0.9, wide = v1 - v0 } })
 	local n = math.max(1, math.floor((v1 - v0) / 16 + 0.5))
 	for k = 0, n - 1 do
 		for _, e in { -0.27, 0.27 } do
@@ -539,7 +539,7 @@ local function furnaces(uid: number?): Out
 	for k = -1, 1 do
 		box(out, "TroughLava", "Block", k * (U * 2 - 6.5) / 3, FU.top - 0.7, v, (U * 2 - 6.5) / 3, 1.6, 5.2, HOT, "Neon", { lod = "near", light = { range = 44, brightness = 1.8, colour = "#ff9a4a" } })
 	end
-	box(out, "TroughSkin", "Block", 0, FU.top + 0.15, v, U * 2 - 6.6, 0.3, 5.3, LAVA, "CrackedLava", { lod = "near", heat = true, flow = { way = "u", speed = 4 } })
+	box(out, "TroughSkin", "Block", 0, FU.top + 0.15, v, U * 2 - 6.6, 0.3, 5.3, LAVA, "CrackedLava", { lod = "near", heat = true, flow = { way = "u", speed = 1.5 } })
 	for k = 0, 6 do
 		local u = -36 + k * 12
 		box(out, "TroughBracket", "Block", u, FU.top - 3.4, v + 0.6, 1.2, 1.9, 5, IRON_D, "Metal", { lod = "near" })
@@ -624,7 +624,7 @@ function Rooms.works(uid: number): Out
 	local v = FU.back - 4
 	local function fall(tag: string, u: number, y0: number, y1: number)
 		box(out, "FallHot", "Block", u, (y0 + y1) / 2, v + 0.2, FU.wide - 0.4, y0 - y1, 1.4, HOT, "Neon", { lod = "near", tag = tag })
-		box(out, "FallSkin", "Block", u, (y0 + y1) / 2, v - 0.6, FU.wide - 0.6, y0 - y1, 0.3, LAVA, "CrackedLava", { lod = "near", t = 0.25, tag = tag, flow = { way = "down", speed = 15, from = -y0 } })
+		box(out, "FallSkin", "Block", u, (y0 + y1) / 2, v - 0.6, FU.wide - 0.6, y0 - y1, 0.3, LAVA, "CrackedLava", { lod = "near", t = 0.25, tag = tag, flow = { way = "down", speed = 6, from = -y0 } })
 	end
 	for c, u in FU.cols do
 		if c ~= w.jam then
