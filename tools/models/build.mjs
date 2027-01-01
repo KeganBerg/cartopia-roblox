@@ -726,9 +726,9 @@ export function convert(data) {
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
     // (Its door, and the car with the door out of it, in one of their own: "door:<car>".)
-    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('markers:') ? 'markers' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('caves:') ? 'caves' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('markers:') ? 'markers' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
-    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') ? 0.005 : THIN
+    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('caves:') ? 0.005 : THIN
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -804,7 +804,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), isCarBody(model), isScenery(model))
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('caves:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), isCarBody(model), isScenery(model))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1763,6 +1763,7 @@ export function loadModels(file) {
     }
   }
   addBones(data)
+  addCaves(data)
   addDogs(data)
   addAnimals(data)
   addNature(data)
@@ -1790,6 +1791,14 @@ export function addBones(data) {
   const file = join(HERE, 'props/bones.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('bones:'))) return
   for (const b of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `bones:${b.name}`, b.subs, (key) => (key === 'dark' ? BONE_DARK : [1, 1, 1]))
+}
+
+// The rough things of Frostfall Cavern and the sewer under Velora (tools/models/props/caves.mjs, Roblox
+// only): each "caves:<name>" one white mesh, given its colour by the piece that draws it.
+export function addCaves(data) {
+  const file = join(HERE, 'props/caves.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('caves:'))) return
+  for (const a of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `caves:${a.name}`, { m: a.meshes[0] }, () => [1, 1, 1])
 }
 
 // The townspeople's dogs (tools/models/props/dogs.mjs, Roblox only): each "dogs:<breed>:<piece>" a

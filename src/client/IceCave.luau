@@ -35,6 +35,8 @@ local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
 local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
+local BoneMeshes = require(script.Parent.BoneMeshes) :: any
+local MineAir = require(script.Parent.MineAir) :: any
 
 local IceCave = {}
 
@@ -59,7 +61,38 @@ local function material(name: string?): Enum.Material
 	return Enum.Material.SmoothPlastic
 end
 
-local function make(p: any): BasePart
+local function lamp(light: any, part: BasePart)
+	local l = Instance.new("PointLight")
+	-- (Softer than the numbers say: under the mountain the ice and snow throw a lot back, and
+	-- at full strength the rooms washed out on Kegan's PC.)
+	l.Range = light.range * 0.85
+	l.Brightness = light.brightness * 0.5
+	l.Color = Color3.fromHex(light.colour)
+	l.Shadows = false
+	l.Parent = part
+end
+
+-- What stands in for a modelled piece (shared/CaveShapes) until its mesh has reached this player.
+-- (Nothing for the rock faces: the plain slab is right behind them.)
+local STAND_INS = { crystal = "Block", icicle = "Wedge", icefall = "Block", fish = "Ball", star = "Block", chest = "Block", rock = "Ball", drift = "Ball" }
+
+local function make(p: any): BasePart?
+	if p.s == "Mesh" then
+		local m = BoneMeshes.make(p)
+		if m then
+			m.Material = material(p.m)
+			if p.light then
+				lamp(p.light, m)
+			end
+			return m
+		end
+		local stand = STAND_INS[string.match(p.mesh, "^%l+") or ""]
+		if not stand then
+			return nil
+		end
+		p = table.clone(p)
+		p.s = stand
+	end
 	local part: BasePart
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
@@ -134,14 +167,7 @@ local function make(p: any): BasePart
 		gui.Parent = part
 	end
 	if p.light then
-		local l = Instance.new("PointLight")
-		-- (Softer than the numbers say: under the mountain the ice and snow throw a lot back, and
-		-- at full strength the rooms washed out on Kegan's PC.)
-		l.Range = p.light.range * 0.85
-		l.Brightness = p.light.brightness * 0.5
-		l.Color = Color3.fromHex(p.light.colour)
-		l.Shadows = false
-		l.Parent = part
+		lamp(p.light, part)
 	end
 	if p.heat then
 		-- Heat shimmers over it (client/HeatHaze).
@@ -329,6 +355,9 @@ function IceCave.start()
 				show(`crystal:{id}`, not s.have[id] and not open)
 				show(`lit:{id}`, lit)
 				show(`dark:{id}`, not lit)
+				-- (Its star on the ice wall burns in a ring of light while its pedestal's lit.)
+				show(`starlit:{id}`, lit and not open)
+				show(`starwait:{id}`, not lit and not open)
 				local take = prompts[`take:{id}`]
 				if take then
 					take.Enabled = not s.have[id] and not open
@@ -437,6 +466,9 @@ function IceCave.start()
 					return
 				end
 				local part = make(p)
+				if not part then
+					return
+				end
 				if p.tag then
 					tagged[p.tag] = tagged[p.tag] or {}
 					table.insert(tagged[p.tag], part)
@@ -538,6 +570,9 @@ function IceCave.start()
 					continue
 				end
 				local part = make(p)
+				if not part then
+					continue
+				end
 				if p.tag then
 					tagged[p.tag] = tagged[p.tag] or {}
 					table.insert(tagged[p.tag], part)

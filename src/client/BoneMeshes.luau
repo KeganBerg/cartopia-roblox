@@ -7,6 +7,10 @@
 -- bone takes the piece's colour, the dark one sits inside it as its child (welded on where the
 -- piece moves, the dungeon guard, so it goes along).
 --
+-- The mine-like places' rough things come the same way: a piece naming a model of shared/CaveShapes
+-- (rock faces, crystals, icicles, brickwork: "caves:<name>") or of shared/NatureShapes
+-- ("rockA:stone", "driftB:snow") is that one mesh in the piece's colour and material.
+--
 -- BoneMeshes.make(p) gives the part, or nil while the meshes haven't reached this client (the
 -- caller draws a plain egg then).
 
@@ -15,6 +19,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local BoneShapes = require(Shared:WaitForChild("BoneShapes")) :: any
+local CaveShapes = require(Shared:WaitForChild("CaveShapes")) :: any
+local NatureShapes = require(Shared:WaitForChild("NatureShapes")) :: any
 
 local BoneMeshes = {}
 
@@ -23,12 +29,33 @@ type Sub = { template: BasePart, cf: CFrame, size: Vector3, dark: boolean }
 -- Each model's meshes, from the model's own origin (found once its meshes have all arrived).
 local models: { [string]: { Sub } } = {}
 
-local function subs(name: string): { Sub }?
+-- The Catalog model a piece's mesh names, and its box as modelled.
+local boxes: { [string]: { id: string, size: Vector3, centre: Vector3, plain: boolean } } = {}
+local function box(name: string): { id: string, size: Vector3, centre: Vector3, plain: boolean }?
+	local hit = boxes[name]
+	if hit then
+		return hit
+	end
+	local cave = CaveShapes.SHAPES[name]
+	local sh = cave or BoneShapes.SHAPES[name]
+	if sh then
+		boxes[name] = { id = `{if cave then "caves" else "bones"}:{name}`, size = Vector3.new(sh.size.x, sh.size.y, sh.size.z), centre = Vector3.new(sh.centre.x, sh.centre.y, sh.centre.z), plain = cave ~= nil }
+	else
+		local kit, role = string.match(name, "^(%w+):(%w+)$")
+		local b = kit and NatureShapes[kit] and NatureShapes[kit][role]
+		if not b then
+			return nil
+		end
+		boxes[name] = { id = `nature:{name}`, size = Vector3.new(b[4], b[5], b[6]), centre = Vector3.new(b[1], b[2], b[3]), plain = true }
+	end
+	return boxes[name]
+end
+
+local function subs(name: string, id: string): { Sub }?
 	local hit = models[name]
 	if hit then
 		return hit
 	end
-	local id = `bones:{name}`
 	if not Builder.has(id) or not Builder.complete(id) then
 		return nil
 	end
@@ -40,7 +67,7 @@ local function subs(name: string): { Sub }?
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			local c = d.Color
-			table.insert(list, { template = d, cf = d.CFrame, size = d.Size, dark = c.R + c.G + c.B < 0.9 })
+			table.insert(list, { template = d, cf = d.CFrame, size = d.Size, dark = not box(name).plain and c.R + c.G + c.B < 0.9 })
 		end
 	end
 	-- The bone first: the part the others ride on.
@@ -63,13 +90,13 @@ local function stretch(cf: CFrame, s: Vector3): Vector3
 end
 
 function BoneMeshes.make(p: any): BasePart?
-	local sh = BoneShapes.SHAPES[p.mesh or ""]
-	local list = sh and subs(p.mesh)
+	local sh = box(p.mesh or "")
+	local list = sh and subs(p.mesh, sh.id)
 	if not sh or not list then
 		return nil
 	end
-	local s = Vector3.new(p.w / sh.size.x, p.h / sh.size.y, p.d / sh.size.z)
-	local centre = Vector3.new(sh.centre.x, sh.centre.y, sh.centre.z)
+	local s = Vector3.new(p.w / sh.size.X, p.h / sh.size.Y, p.d / sh.size.Z)
+	local centre = sh.centre
 	-- (A turn as a matrix, shared/Catacombs and CoveGrotto; or as ry then rz, shared/Sewer.)
 	local r = p.r
 	local at = if r then CFrame.new(p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]) else CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
