@@ -137,6 +137,7 @@ return {
 	gridslotr = { id = 122143407106539 },
 	place_coast = { id = 101595957603143 },
 	place_dragway = { id = 91012265290804 },
+	place_ember = { id = 94429606467521 },
 	place_garage = { id = 108741433969599 },
 	place_grandstand = { id = 119689192020523 },
 	place_hubcircuit = { id = 81057322786121 },
