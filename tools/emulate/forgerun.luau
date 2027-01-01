@@ -89,6 +89,7 @@ local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 pcall(function()
 	Emu.fakeMeshPacks(emu)
+	Emu.lavaPictures(emu)
 	emu.require(RS.Shared.Models.Builder).loadMeshes(1)
 end)
 

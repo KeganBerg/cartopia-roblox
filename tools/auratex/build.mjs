@@ -19,6 +19,7 @@ import { particles } from './particles.mjs'
 import { scenes } from './scenes.mjs'
 import { garage } from './garage.mjs'
 import { wet } from './wet.mjs'
+import { lava } from './lava.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -842,6 +843,8 @@ const TEXTURES = [
   { key: 'carshade', make: carShade },
   // Puddles, spray and rain on car glass (wet.mjs).
   ...Object.entries(wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth })).map(([key, make]) => ({ key, make })),
+  // Flowing lava and the shade at the foot of a wall (lava.mjs).
+  ...Object.entries(lava({ pixels, tileFbm, smooth })).map(([key, make]) => ({ key, make })),
   // (Shown twice as wide as it's tall: half the height is all it needs.)
   { key: 'gridslot', make: async () => sharp(await gridSlot(1)()).resize(1024, 512, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer() },
   { key: 'gridslotr', make: async () => sharp(await gridSlot(-1)()).resize(1024, 512, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer() },
@@ -864,6 +867,7 @@ const lines = [
 ]
 let uploaded = 0
 for (const t of TEXTURES) {
+  if (process.env.ONLY && !t.key.startsWith(process.env.ONLY)) continue // (just looking: see below)
   const png = await t.make()
   const hash = createHash('sha1').update(png).digest('hex').slice(0, 8)
   const file = `${t.key}.png`
@@ -876,6 +880,7 @@ for (const t of TEXTURES) {
   lines.push(`\t${t.key} = { id = ${id}${t.grid ? `, grid = ${t.grid}` : ''} },`)
 }
 lines.push('}', '')
+if (process.env.ONLY) process.exit(0) // (pictures drawn to look at; the lists are left as they are)
 writeFileSync(join(OUT, 'list.json'), JSON.stringify(list, null, 1))
 writeFileSync(join(ROOT, 'src/shared/AuraTextures.luau'), lines.join('\n'))
 console.log(`${TEXTURES.length} aura pictures, ${uploaded} uploaded`)

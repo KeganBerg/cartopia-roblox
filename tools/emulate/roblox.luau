@@ -449,7 +449,11 @@ function Emu.load(placeFile: string)
 				date = os.date,
 				difftime = os.difftime,
 			},
-			DateTime = { now = function() return { UnixTimestampMillis = os.time() * 1000 } end },
+			DateTime = {
+				now = function() return { UnixTimestampMillis = os.time() * 1000 } end,
+				-- (Only "dddd h:mm A" is asked for anywhere; New York's winter clock.)
+				fromUnixTimestamp = function(t) return { FormatLocalTime = function() return (os.date("!%A %I:%M %p", t - 18000):gsub(" 0", " ")) end } end,
+			},
 			-- Tweens jump straight to where they end: a still picture has no in-between.
 			TweenInfo = { new = function(...) return { ... } end },
 			-- Ray settings are plain tables here (Workspace:Raycast is stubbed where a check needs it).
@@ -484,6 +488,23 @@ function Emu.load(placeFile: string)
 			return run(inst)
 		end,
 	}
+end
+
+
+-- The running lava's pictures (client/LavaFlow) stand in as uploaded, and a beam's offset is kept where a
+-- preview can read it. Call it before the game's own modules are required; gives back id -> picture.
+function Emu.lavaPictures(emu): { [number]: string }
+	local RS = emu.game:GetService("ReplicatedStorage")
+	local textures = emu.require(RS.Shared.AuraTextures)
+	local names = {}
+	for i, k in { "lavamelt", "lavaplates", "lavastream", "lavalake", "softshade" } do
+		textures[k] = { id = 9000 + i }
+		names[9000 + i] = k
+	end
+	pcall(roblox.implementMethod, "Beam", "SetTextureOffset", function(self, v)
+		self:SetAttribute("Offset", v)
+	end)
+	return names
 end
 
 return Emu
