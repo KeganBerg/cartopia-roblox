@@ -56,6 +56,8 @@ function draw(rows, number, kind) {
   const across = kind === 'day' ? world.across : world.glowAcross, N = PX * across
   const px = (M / world.h)
   const pieces = rows.map(([n, x, y, z, w, h, d, c, t, k, lit, s, m]) => ({ n, x, y, z, w, h, d, c: rgb(c), t, k, lit: lit && rgb(lit), ball: s === 'Ball', m, front: z + d / 2 }))
+  // (A wall behind it all: hair-thin gaps are left between some pieces at a face's foot and top.)
+  pieces.push({ n: 'Wall', x: world.glowAcross * world.cell / 2, y: world.h / 2, z: 3.5, w: world.glowAcross * world.cell, h: world.h, d: 0, c: [1, 1, 1], k: 0.7, front: -1 })
   pieces.sort((a, b) => a.front - b.front)
   const top = new Int32Array(N * M).fill(-1), height = new Float32Array(N * M), panes = [] // (see-through ones, over the rest)
   pieces.forEach((p, i) => {
