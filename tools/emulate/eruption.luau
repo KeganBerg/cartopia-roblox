@@ -1,7 +1,7 @@
 --!nocheck
 -- Mount Ember at any moment (client/EruptionShow, shared/EruptionKit): every part and running emitter
 -- written to a scene, for a preview.
---   lune run tools/emulate/eruption.luau build/place.rbxl <out.json> <unix> [eye d]
+--   lune run tools/emulate/eruption.luau build/place.rbxl <out.json> <unix> [eye d]   (LOW=1: as a phone)
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -19,6 +19,9 @@ Instance.new("PlayerGui").Parent = player
 player.UserId = 1
 game:GetService("Players").LocalPlayer = player
 player:SetAttribute("OnIsland", true)
+if process.env.LOW then
+	player:SetAttribute("Graphics", "saver") -- as a phone draws it
+end
 Emu.fakeMeshPacks(emu)
 local remotes = Instance.new("Folder")
 remotes.Name = "Cartopia"

@@ -71,13 +71,13 @@ for _, n in { "Town", "Kart", "LevelPicture" } do
 end
 remotes.Parent = game:GetService("ReplicatedStorage")
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
-local Ui = emu.require(client.Ui)
-local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
-local Cards = emu.require(client.Popups.LavaCards)
 local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
+local Ui = emu.require(client.Ui)
+local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
+local Cards = emu.require(client.Popups.LavaCards)
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
 local RS = game:GetService("ReplicatedStorage")
 local Eruption = emu.require(RS.Shared.Eruption)

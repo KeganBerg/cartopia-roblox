@@ -101,8 +101,8 @@ local FLOOR = Island.natural(V.x + V.crater * 0.5, V.z) + 0.4
 local bowl: { { number } } = {}
 for r = 38, 84, 2 do
 	local least = math.huge
-	for k = 0, 11 do
-		local a = k / 12 * math.pi * 2
+	for k = 0, 35 do
+		local a = k / 36 * math.pi * 2
 		least = math.min(least, Island.sample(V.x + math.cos(a) * r, V.z + math.sin(a) * r).h)
 	end
 	table.insert(bowl, { r, least })
@@ -110,9 +110,12 @@ end
 local function reach(y: number): number
 	local r = V.crater * 0.5
 	for _, b in bowl do
-		if b[2] < y then
-			r = b[1] + 2
+		-- (Only to where the wall first stands clear of it all round: past that is the mountain's outside,
+		-- lower again, and the lake would come out through it.)
+		if b[2] >= y then
+			break
 		end
+		r = b[1] + 2
 	end
 	return r
 end
@@ -175,14 +178,14 @@ local function buildCrater(): Crater
 	local spill = {}
 	for i = 1, SPILL do
 		local lumps = {}
-		for k = 1, if low then 0 else 4 do
+		for k = 1, if low then 2 else 4 do
 			local z = 5 + 3 * hash(i, k + 60)
 			lumps[k] = part("LavaSwell", "Egg", Vector3.new(z * 1.3, z * 0.7, z), if k == 1 then STONE[i % 3 + 1] else CRUST, if k == 1 then Enum.Material.Basalt else Enum.Material.CrackedLava)
 		end
 		-- (Tongues of it side by side, each its own width, turned its own way and moving at its own time: no
 		-- straight edge down either side.)
 		local skins = {}
-		for k = 1, if low then 2 else 4 do
+		for k = 1, if low then 3 else 4 do
 			skins[k] = part("LavaSpillSkin", "Block", Vector3.new(7 + 3 * hash(i, k + 100), 2.6, 9), if (i + k) % 3 == 0 then CRUST else HOT, Enum.Material.CrackedLava)
 		end
 		spill[i] = { hot = part("LavaSpill", "Block", Vector3.new(26, 3, 9), HOT, Enum.Material.Neon), skins = skins, lumps = lumps }
@@ -346,7 +349,7 @@ end
 
 -- ---- The lava on the road --------------------------------------------------------------------------------------------
 
-type Seg = { d: number, cf: CFrame, hot: BasePart, skin: BasePart?, lumps: { BasePart }, rests: { CFrame }, was: number }
+type Seg = { d: number, cf: CFrame, hot: BasePart, skin: BasePart?, lumps: { BasePart }, rests: { CFrame }, tints: { Color3 }, was: number }
 local segs: { Seg } = {}
 local head: { { part: BasePart, u: number, phase: number, r: number, size: number } } = {}
 local floes: { BasePart } = {}
@@ -374,27 +377,33 @@ local function buildLava()
 		local long = LONG + 1.2 + bend * (HALF + 2)
 		local cf = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x + dx, y + (yb - ya) / LONG, z + dz)) * CFrame.new(0, (i % 2) * 0.02, 0)
 		local h1, h2 = hash(i, 11), hash(i, 12)
-		local hot = part("LavaRoad", "Block", Vector3.new(WIDE + h1, 1.5, long), ORANGE, Enum.Material.Neon)
+		-- (On a phone the fire under it is left out and its skin is all there is: plain Neon there was a flat
+		-- orange road.)
+		local hot = part("LavaRoad", "Block", Vector3.new(WIDE + h1, 1.5, long), if low then CRUST else ORANGE, if low then Enum.Material.CrackedLava else Enum.Material.Neon)
 		-- (Solid: a see-through one lies double where two stretches lap, a dark stripe across the road.)
 		local skin = if low then nil else part("LavaSkin", "Block", Vector3.new(WIDE + h1 + 0.4, 1.5, long), CRUST, Enum.Material.CrackedLava)
 		local lumps, rests = {}, {}
-		if not low then
+		do
 			-- (Swells of it over the seam to the next stretch, each its own size and turn: laid edge to edge,
 			-- the stretches showed as planks across the road.)
-			for k = 0, 2 do
+			for k = if low then i % 3 else 0, if low then i % 3 else 2 do
 				local z = hash(i, 90 + k)
-				table.insert(lumps, part("LavaSwell", "Egg", Vector3.new(8 + 3 * z, 1.5 + 0.5 * hash(i, 93 + k), 5 + 2.5 * hash(i, 96 + k)), if k == i % 6 then HOT else CRUST, Enum.Material.CrackedLava))
+				table.insert(lumps, part("LavaSwell", "Egg", Vector3.new(8 + 3 * z, 1.5 + 0.5 * hash(i, 93 + k), 5 + 2.5 * hash(i, 96 + k)), if k == (if low then i // 3 % 3 else i % 6) then HOT else CRUST, Enum.Material.CrackedLava))
 				table.insert(rests, CFrame.new((k - 1) * WIDE * 0.31 + (z - 0.5) * 2, 0.35, -LONG / 2 + (hash(i, 99 + k) - 0.5) * 2.4) * CFrame.Angles(0, (z - 0.5) * 1.2, 0))
 			end
 			for _, side in { -1, 1 } do
-				if hash(i, 13 + side) < 0.8 then
+				if hash(i, 13 + side) < (if low then 0.3 else 0.8) then
 					local s = 4 + 3.5 * hash(i, 15 + side)
 					table.insert(lumps, part("LavaBank", "Egg", Vector3.new(s, 2 + 1.4 * h2, s * 1.5), if (i + side) % 3 == 0 then STONE[i % 3 + 1] else CRUST, if (i + side) % 3 == 0 then Enum.Material.Basalt else Enum.Material.CrackedLava))
 					table.insert(rests, CFrame.new(side * (WIDE / 2 - 0.2 + h1), 0.1, (h2 - 0.5) * 5) * CFrame.Angles(0, (h1 - 0.5) * 0.8, 0))
 				end
 			end
 		end
-		table.insert(segs, { d = mid, cf = cf, hot = hot, skin = skin, lumps = lumps, rests = rests, was = -1 })
+		local tints = {}
+		for k, p in lumps do
+			tints[k] = p.Color
+		end
+		table.insert(segs, { d = mid, cf = cf, hot = hot, skin = skin, lumps = lumps, rests = rests, tints = tints, was = -1 })
 		d += LONG
 		local _ = turn
 	end
@@ -455,7 +464,7 @@ local function stepLava(unix: number, t: number?, eye: Vector3)
 		end
 		local far = (s.cf.Position - eye).Magnitude
 		-- (Rolling, near enough to see it; still from afar, and when cold.)
-		local roll = if far < 420 and heat > 0.5 then math.sin(unix * 1.7 + i * 0.3) * 0.22 else 0
+		local roll = if far < (if low then 140 else 420) and heat > 0.5 then math.sin(unix * 1.7 + i * 0.3) * 0.22 else 0
 		local lift = -1.7 + 1.9 * (1 - (1 - up) ^ 2) + roll - 1.9 * (1 - math.min(1, heat * 1.6))
 		local cf = s.cf * CFrame.new(0, lift, 0)
 		move(s.hot, cf)
@@ -471,9 +480,17 @@ local function stepLava(unix: number, t: number?, eye: Vector3)
 		if s.was ~= tone + 1 then
 			s.was = tone + 1
 			s.hot.Color = if tone <= 0.3 then WHITE_HOT:Lerp(HOT, tone / 0.3) elseif tone <= 1 then HOT:Lerp(ORANGE, (tone - 0.3) / 0.7) elseif tone < 2.4 then ORANGE:Lerp(RED, (tone - 1) / 1.4) else RED:Lerp(DEAD, math.min(1, (tone - 2.4) / 1.2))
+			-- (The skin stays solid, its colour alone cooling: see-through, it lay double where two stretches
+			-- lap, a dark stripe across the road at every one.)
+			local cold = math.clamp((tone - 1) / 2, 0, 1)
+			local warm = if tone <= 1 then HOT:Lerp(CRUST, math.max(0, tone)) else CRUST:Lerp(DEAD, cold)
 			if s.skin then
-				s.skin.Color = if tone <= 1 then CRUST else CRUST:Lerp(DEAD, math.min(1, (tone - 1) / 2))
-				s.skin.Transparency = if tone <= 1 then 0.42 - 0.14 * tone else math.max(0, 0.28 - (tone - 1) * 0.15)
+				s.skin.Color = warm
+			elseif low then
+				s.hot.Color = warm
+			end
+			for k, p in s.lumps do
+				p.Color = s.tints[k]:Lerp(DEAD, cold)
 			end
 		end
 	end
