@@ -293,4 +293,13 @@ return function(test)
 		assert(n > 25, `only {n} patterns in 40 players`)
 		assert(Island.EMBER_PARK.wide / 2 > math.abs(EK.TAVI.u), "Tavi's off the car park")
 	end)
+
+	test("eruption: the card calls from the minute before till there's no wave left to catch", function()
+		local at = E.next(1798304448)
+		for _, q in { { -61, false }, { -59, true }, { 0, true }, { 200, true }, { 216, false }, { 400, false } } do
+			assert(E.calls(at + q[1]) == q[2], `{q[1]} s from it`)
+		end
+		-- (Long enough, once there, to drive to the line and put your name down.)
+		assert(E.WAVES[#E.WAVES] - 215 >= 20)
+	end)
 end

@@ -118,6 +118,11 @@ function Eruption.state(unix: number): State
 	return { phase = if t < -Eruption.WARN then "calm" elseif t < 0 then "warn" else "on", at = at, t = t, wave = wave, go = at + Eruption.WAVES[wave] }
 end
 -- Whether its road's shut to everything but the run (the Hillclimb, server/IslandRaces).
+-- Whether there's still time to get up there for a wave (the card that calls everyone, and its GO).
+function Eruption.calls(unix: number): boolean
+	local st = Eruption.state(unix)
+	return st.phase == "warn" or (st.phase == "on" and st.t < Eruption.WAVES[#Eruption.WAVES] - 25)
+end
 Eruption.SHUT = 75 -- a climb begun just before would still be on it
 function Eruption.shut(unix: number): boolean
 	return unix - Eruption.next(unix) >= -Eruption.SHUT
