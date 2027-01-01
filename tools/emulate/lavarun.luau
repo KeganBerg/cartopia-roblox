@@ -36,6 +36,7 @@ game:GetService("Players").LocalPlayer = player
 player:SetAttribute("OnIsland", true)
 player:SetAttribute("Driving", true)
 Emu.fakeMeshPacks(emu)
+Emu.lavaPictures(emu)
 local E = emu.require(RS.Shared.Eruption)
 local Client = emu.require(S.Eruption)
 local SandKit = emu.require(S.SandKit)

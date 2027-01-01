@@ -490,4 +490,21 @@ function Emu.load(placeFile: string)
 	}
 end
 
+
+-- The running lava's pictures (client/LavaFlow) stand in as uploaded, and a beam's offset is kept where a
+-- preview can read it. Call it before the game's own modules are required; gives back id -> picture.
+function Emu.lavaPictures(emu): { [number]: string }
+	local RS = emu.game:GetService("ReplicatedStorage")
+	local textures = emu.require(RS.Shared.AuraTextures)
+	local names = {}
+	for i, k in { "lavamelt", "lavaplates", "lavastream", "lavalake", "softshade" } do
+		textures[k] = { id = 9000 + i }
+		names[9000 + i] = k
+	end
+	pcall(roblox.implementMethod, "Beam", "SetTextureOffset", function(self, v)
+		self:SetAttribute("Offset", v)
+	end)
+	return names
+end
+
 return Emu
