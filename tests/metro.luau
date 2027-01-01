@@ -156,7 +156,7 @@ return function(test)
 					local w, d = 60, 50
 					for _, low in { false, true } do
 						local pieces = Crowns.pieces(kind, w, d, l.hex, "Concrete", low)
-						assert(#pieces > 5 and #pieces < 90, `{kind}: {#pieces} pieces`)
+						assert(#pieces > 5 and #pieces < 120, `{kind}: {#pieces} pieces`)
 						for _, p in pieces do
 							assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind}: a piece with no size`)
 						end
@@ -193,9 +193,9 @@ return function(test)
 		-- (2,800 since every low-street shop got its own building, 2026-12-15: those replaced the
 		-- skyline's low blocks, so a street spot holds ~500 fewer parts in all on a phone.)
 		-- (2,900 since fronts step in and out, 2027-01-01: each terrace over the shops is one flat part.)
-		-- (3,300 since the corners became shops of their own, with fronts on both streets, and side walls
-		-- got fire escapes, 2027-01-01.)
-		assert(worst < 3300, `{worst} detail parts round one crossing`)
+		-- (3,450 since the corners became shops of their own, with fronts on both streets, and side walls
+		-- got fire escapes and the roofs behind the shops their own plant, 2027-01-01.)
+		assert(worst < 3450, `{worst} detail parts round one crossing`)
 		for _, s in spots do
 			assert(s.yaw == Metro.YAW, "spot turned the city's way")
 			for _, p in s.pieces do

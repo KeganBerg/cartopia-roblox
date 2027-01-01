@@ -128,7 +128,7 @@ function Crowns.pieces(kind: string, w: number, d: number, hex: string, wall: st
 			block(y, a, up, a, PALE, "Metal")
 			local cy = y + up
 			for _, ry in { 0, math.pi / 2 } do
-				add("Cylinder", 0, cy, 0, a + 0.1 + ry * 0.05, a, a, PALE, "Metal", { ry = ry })
+				add("Cylinder", 0, cy, 0, a - 0.2 + ry * 0.05, a, a, PALE, "Metal", { ry = ry })
 				add("Cylinder", 0, cy, 0, a + 1.2, a * 0.8, a * 0.8, STEEL, "Metal", { ry = ry, lit = WARM })
 				add("Cylinder", 0, cy, 0, a + 2.4, a * 0.66, a * 0.66, DARK, "Metal", { ry = ry })
 			end
@@ -141,6 +141,14 @@ function Crowns.pieces(kind: string, w: number, d: number, hex: string, wall: st
 					for k = -2, 2 do
 						add("Block", 0, cy, 0, a + 3.4, a * 0.17, a * 0.045, PALE, "Metal", { ry = ry, ray = k * 0.56, far = a * 0.225, lit = WARM })
 					end
+				end
+			end
+			-- (Steel fins up the plain wall under the arch.)
+			if not low and i < 2 then
+				for k = -3, 3 do
+					local x = k * a * 0.13
+					add("Block", x, (y + cy) / 2, 0, a * 0.022, cy - y - 1, a + 4.8, STEEL, "Metal")
+					add("Block", 0, (y + cy) / 2, x, a + 4.8, cy - y - 1, a * 0.022, STEEL, "Metal")
 				end
 			end
 			y = cy

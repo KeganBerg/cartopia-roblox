@@ -541,6 +541,24 @@ local function sideArt(out: { Piece }, m: any, winter: boolean)
 			local w = math.min(sd.deep - 2.4, (top - foot - 1.8) * shape)
 			local h = w / shape
 			put("WallArt", sd.street * ((sd.deep - w) / 2 - 1.2), 0.08, math.max(foot + 0.9 + h / 2, top - 1 - h / 2 - (top - foot - h - 1.8) * 0.3), w, h, 0.1, m[8], "SmoothPlastic", { w = w, d = 0.1, ry = math.atan2(-f[1], -f[2]), t = 1, art = sd.art, lod = "near" })
+			-- Three swan-neck lamps over it, lit after dark.
+			local at = sd.street * ((sd.deep - w) / 2 - 1.2)
+			local head = math.max(foot + 0.9 + h / 2, top - 1 - h / 2 - (top - foot - h - 1.8) * 0.3) + h / 2
+			if head + 0.8 < top then
+				for k = -1, 1 do
+					local a = at + k * w * 0.32
+					put("WallLampArm", a, 0.9, head + 0.62, 0.16, 0.16, 1.8, "#25282c", "Metal")
+					put("WallLampShade", a, 1.9, head + 0.48, 1, 0.34, 0.8, "#2f3a36", "Metal")
+					put("WallLampGlow", a, 1.9, head + 0.27, 0.8, 0.1, 0.6, "#fff1cf", "Glass", if k == 0 then { lamp = "#ffcf7a", light = { range = 16, brightness = 1.1, colour = "#ffcf8a" } } else { lamp = "#ffcf7a" })
+				end
+			end
+			-- A downpipe from the roof, down the wall's back edge.
+			local pipe = -sd.street * (sd.deep / 2 - 0.7)
+			put("Downpipe", pipe, 0.35, (foot + top) / 2, 0.55, top - foot - 0.8, 0.6, "#4b5358", "Metal")
+			put("PipeHopper", pipe, 0.5, top - 1.1, 1, 1.1, 0.95, "#4b5358", "Metal")
+			for y = foot + 2.5, top - 3, 6 do
+				put("PipeClip", pipe, 0.3, y, 0.85, 0.3, 0.68, "#343b3f", "Metal")
+			end
 		else
 			-- A fire escape: a landing at each floor over the roof next door, railed, with a stair down
 			-- to the one under it, out past the windows' skin.
@@ -569,6 +587,27 @@ local function sideArt(out: { Piece }, m: any, winter: boolean)
 				local tilt = math.atan2(drop, run) * turn
 				for _, q in { 1.5, 3.1 } do
 					put("EscapeStair", 0, P + q, (y + last) / 2, long, 0.35, 0.16, iron, "Metal", if across then { rz = tilt, lod = "near" } else { rx = -tilt, lod = "near" })
+				end
+				-- (Its handrail on the outer side, a foot where it lands, and the landing's toe boards.)
+				put("EscapeRail", 0, P + 3.1, (y + last) / 2 + 2.9, long, 0.16, 0.16, iron, "Metal", if across then { rz = tilt } else { rx = -tilt })
+				for _, t in { 0.06, 0.5, 0.94 } do
+					put("EscapePost", (t - 0.5) * run * turn, P + 3.1, last + drop * t + 1.45, 0.16, 2.9, 0.16, iron, "Metal")
+				end
+				put("EscapeFoot", -0.5 * run * turn, P + 2.3, last + 0.06, 1.6, 0.14, 2.2, iron, "DiamondPlate")
+				put("EscapeToe", 0, P + 3.66, y + 0.3, wide, 0.4, 0.1, iron, "Metal")
+				for e = -1, 1, 2 do
+					put("EscapeStay", e * (wide / 2 - 1), P + 1.7, y - 0.95, 0.18, 0.18, 3.4, iron, "Metal", if across then { rx = f[2] * 0.5 * -1 } else { rz = f[1] * 0.5 })
+				end
+				-- (From the top one, a ladder on over the roof's edge.)
+				if j == nV - 1 then
+					local up, a = top + 2.6 - y, turn * (wide / 2 - 1.6)
+					for _, e in { -0.7, 0.7 } do
+						put("EscapeLadder", a + e, P + 0.35, y + up / 2, 0.16, up, 0.2, iron, "Metal")
+						put("EscapeLadder", a + e, P / 2 - 0.4, top + 2.6, 0.16, 0.16, P + 1.5, iron, "Metal")
+					end
+					for r = 1, math.floor(up / 1.2) do
+						put("EscapeRung", a, P + 0.35, y + r * 1.2 - 0.3, 1.4, 0.12, 0.12, iron, "Metal")
+					end
 				end
 				local steps = math.max(4, math.floor(drop / 1.5))
 				for i = 1, steps - 1 do
@@ -1287,11 +1326,21 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	if r < 0.4 then
 		table.insert(out, { n = "Chimney", s = "Block", u = ru, y = SINK + mh + 0.5 + 2.2, v = rv, w = 2.4, h = 4.4, d = 2.4, c = darker(hex, 0.85), m = "Brick", lod = "fine" })
 		table.insert(out, { n = "ChimneyCap", s = "Block", u = ru, y = SINK + mh + 0.5 + 4.6, v = rv, w = 2.9, h = 0.4, d = 2.9, c = "#5d5d5d", m = "Concrete", lod = "fine" })
+		for _, e in { -0.65, 0.65 } do
+			table.insert(out, { n = "ChimneyPot", s = "Cylinder", u = ru + e, y = SINK + mh + 0.5 + 5.4, v = rv, w = 1.3, h = 0.85, d = 0.85, rz = HALF_PI, c = "#a8583a", m = "Concrete", lod = "fine" })
+		end
+		table.insert(out, { n = "ChimneyBand", s = "Block", u = ru, y = SINK + mh + 0.5 + 3.7, v = rv, w = 2.65, h = 0.3, d = 2.65, c = darker(hex, 0.7), m = "Brick", lod = "fine" })
 	elseif r < 0.75 then
 		table.insert(out, { n = "AirCon", s = "Block", u = ru, y = SINK + mh + 0.5 + 1.2, v = rv, w = 3.6, h = 2.4, d = 2.8, c = "#b0b5b9", m = "Metal", lod = "fine" })
 		table.insert(out, { n = "AirConFan", s = "Cylinder", u = ru, y = SINK + mh + 0.5 + 2.45, v = rv, w = 0.1, h = 2, d = 2, rz = HALF_PI, c = "#3a3f44", m = "Metal", lod = "fine" })
 	else
 		table.insert(out, { n = "WaterTank", s = "Cylinder", u = ru, y = SINK + mh + 0.5 + 1.6 + 2.6, v = rv, w = 5.2, h = 4.4, d = 4.4, rz = HALF_PI, c = "#8d6e63", m = "WoodPlanks", lod = "fine" })
+		for k = 0, 2 do
+			table.insert(out, { n = "TankHoop", s = "Cylinder", u = ru, y = SINK + mh + 0.5 + 2.4 + k * 1.7, v = rv, w = 0.2, h = 4.55, d = 4.55, rz = HALF_PI, c = "#2e3438", m = "Metal", lod = "fine" })
+		end
+		for k = 0, 1 do
+			table.insert(out, { n = "TankCap", s = "Cylinder", u = ru, y = SINK + mh + 0.5 + 7.05 + k * 0.5, v = rv, w = 0.5, h = 5 - k * 2, d = 5 - k * 2, rz = HALF_PI, c = if winter then "#eef2f5" else "#4b5156", m = "Slate", lod = "fine" })
+		end
 		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 			table.insert(out, { n = "WaterTankLeg", s = "Block", u = ru + c[1] * 1.4, y = SINK + mh + 0.5 + 0.8, v = rv + c[2] * 1.4, w = 0.4, h = 1.6, d = 0.4, c = "#37474f", m = "Metal", lod = "fine" })
 		end
@@ -1342,6 +1391,95 @@ local function roofPlant(out: { Piece }, k: number, u: number, y: number, v: num
 		add("PlantBlades", "Cylinder", s * 2.8, 6.5, 0, 0.16, 4.1, 4.1, if winter then "#c9d2d8" else "#23282c", "DiamondPlate", "fine", HALF_PI)
 	end
 	add("PlantPipe", "Cylinder", 6.1, 1.4, 1.2, 4.9, 0.9, 0.9, "#c3cace", "Metal", "fine", HALF_PI)
+end
+
+-- What's on the wide flat roof behind a low street's shops (its core, mass m): a stair house, skylights
+-- that glow after dark, air-cooling units with their ducts, a wooden water tank and vents, spread over
+-- it in cells. It was one bare sheet seen from any tower or fire escape (detail pass, 2027-01-01).
+local function coreRoof(out: { Piece }, l: Lot, m: { any }, winter: boolean)
+	local y = SINK + m[1] + m[2] + 0.3
+	local steel, dark, cap = "#aab1b6", "#3c444b", if winter then "#eef2f5" else "#5b6166"
+	local nu, nv = math.max(1, math.floor((m[3] - 16) / 36)), math.max(1, math.floor((m[4] - 16) / 36))
+	local home = 1 + math.floor(hash(l.seed, 231) * nu * nv)
+	for a = 1, nu do
+		for b = 1, nv do
+			local s = l.seed * 7 + a * 13 + b * 31
+			local cu = m[5] + (a - 0.5 - nu / 2) * (m[3] - 16) / nu + (hash(s, 232) - 0.5) * 8
+			local cv = m[6] + (b - 0.5 - nv / 2) * (m[4] - 16) / nv + (hash(s, 233) - 0.5) * 8
+			local function add(n: string, sh: string, du: number, dy: number, dv: number, w: number, h: number, d: number, c: string, mat: string, lod: string, extra: Piece?)
+				local p: Piece = { n = n, s = sh, u = cu + du, y = y + dy, v = cv + dv, w = w, h = h, d = d, c = c, m = mat, lod = lod }
+				for key, x in extra or {} do
+					p[key] = x
+				end
+				table.insert(out, p)
+			end
+			local r = hash(s, 234)
+			if (a - 1) * nv + b == home then
+				add("RoofHouse", "Block", 0, 4, 0, 10, 8, 8, darker(l.hex, 0.9), "Brick", "near")
+				add("RoofHouseCap", "Block", 0, 8.25, 0, 11, 0.5, 9, cap, "Concrete", "fine")
+				add("RoofDoor", "Block", -2, 3.1, 4.05, 3, 5.8, 0.2, "#35513f", "Metal", "fine")
+				add("RoofDoorKnob", "Ball", -0.9, 3, 4.2, 0.3, 0.3, 0.3, "#b0b5b9", "Metal", "fine")
+				add("RoofStep", "Block", -2, 0.15, 4.9, 3.8, 0.3, 1.8, "#8b8f90", "Concrete", "fine")
+				add("RoofLamp", "Block", -2, 6.8, 4.25, 0.9, 0.5, 0.5, "#fff1cf", "Glass", "fine", { lamp = "#ffcf7a" })
+				for k = 0, 4 do
+					add("Duckboard", "Block", -2, 0.12, 7.2 + k * 2.1, 2.6, 0.22, 1.9, "#8a6f55", "WoodPlanks", "fine")
+				end
+				add("RoofVent", "Block", 2.6, 5, 4.05, 2.6, 1.8, 0.2, dark, "DiamondPlate", "fine")
+			elseif r < 0.3 then
+				-- A skylight: two panes leaning together on a kerb, glazing bars between.
+				add("SkylightKerb", "Block", 0, 0.5, 0, 15, 1, 8, "#8b9196", "Concrete", "near")
+				for _, e in { -1, 1 } do
+					add("SkylightGlass", "Block", 0, 2.2, e * 1.9, 14.4, 0.2, 4.5, "#a9c6d2", "Glass", "near", { rx = e * 0.56, lamp = "#d99a4a" })
+					for k = -2, 2 do
+						add("SkylightBar", "Block", k * 3.55, 2.3, e * 1.9, 0.25, 0.3, 4.6, "#e4e8ea", "Metal", "fine", { rx = e * 0.56 })
+					end
+				end
+				add("SkylightRidge", "Block", 0, 3.45, 0, 14.8, 0.35, 0.6, "#e4e8ea", "Metal", "fine")
+				for _, e in { -1, 1 } do
+					add("SkylightEnd", "Block", e * 7.2, 1.6, 0, 0.25, 1.4, 5, "#e4e8ea", "Metal", "fine")
+				end
+			elseif r < 0.58 then
+				-- An air-cooling unit on rails, two fans on top, its duct running off across the roof.
+				for _, e in { -1, 1 } do
+					add("UnitRail", "Block", 0, 0.3, e * 2.3, 10.5, 0.6, 0.6, dark, "Metal", "fine")
+					add("UnitLouvre", "Block", 0, 2.8, e * 3.03, 8, 2.8, 0.14, dark, "DiamondPlate", "fine")
+					add("UnitFan", "Cylinder", e * 2.4, 5.2, 0, 0.5, 3.9, 3.9, "#6d767c", "Metal", "fine", { rz = HALF_PI })
+					add("UnitBlades", "Cylinder", e * 2.4, 5.48, 0, 0.14, 3.2, 3.2, if winter then "#c9d2d8" else "#23282c", "DiamondPlate", "fine", { rz = HALF_PI })
+				end
+				add("RoofUnit", "Block", 0, 2.8, 0, 9.6, 4.4, 6, steel, "Metal", "near")
+				add("RoofDuct", "Block", 9.2, 1.6, -1, 9, 1.8, 2, "#c3cace", "Metal", "fine")
+				add("RoofDuct", "Block", 13.7, 1.6, 2.5, 2, 1.8, 9, "#c3cace", "Metal", "fine")
+				for k = 0, 2 do
+					add("DuctJoint", "Block", 6.4 + k * 2.8, 1.6, -1, 0.25, 2.1, 2.3, "#8d979d", "Metal", "fine")
+				end
+				add("DuctFoot", "Block", 10, 0.35, -1, 0.5, 0.7, 2.4, dark, "Metal", "fine")
+				add("DuctFoot", "Block", 13.7, 0.35, 4.5, 2.4, 0.7, 0.5, dark, "Metal", "fine")
+			elseif r < 0.72 then
+				-- A wooden water tank on a steel frame, iron hoops round it and a shingled cone's cap.
+				for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+					add("TankLeg", "Block", q[1] * 2.6, 2.5, q[2] * 2.6, 0.5, 5, 0.5, "#37474f", "Metal", "fine")
+				end
+				add("TankBeam", "Block", 0, 4.9, 0, 6.4, 0.4, 6.4, "#37474f", "Metal", "fine")
+				add("RoofTank", "Cylinder", 0, 8.8, 0, 7.4, 7.6, 7.6, "#8d6e63", "WoodPlanks", "near", { rz = HALF_PI })
+				for k = 0, 2 do
+					add("TankHoop", "Cylinder", 0, 6.6 + k * 2.2, 0, 0.25, 7.8, 7.8, "#2e3438", "Metal", "fine", { rz = HALF_PI })
+				end
+				add("TankCap", "Cylinder", 0, 12.8, 0, 0.8, 8.2, 8.2, cap, "Slate", "fine", { rz = HALF_PI })
+				add("TankCap", "Cylinder", 0, 13.5, 0, 0.8, 5, 5, cap, "Slate", "fine", { rz = HALF_PI })
+				add("TankPipe", "Cylinder", 0.6, 2.4, 0.4, 4.8, 0.7, 0.7, "#8d979d", "Metal", "fine", { rz = HALF_PI })
+			elseif r < 0.88 then
+				-- Vents: cowled pipes of three heights and a round extractor.
+				for k = 0, 2 do
+					local h = 2 + k * 0.9
+					add("VentPipe", "Cylinder", k * 2.6 - 4, h / 2, k * 0.8, h, 0.9, 0.9, "#a9b1b6", "Metal", "fine", { rz = HALF_PI })
+					add("VentCowl", "Cylinder", k * 2.6 - 4, h + 0.25, k * 0.8, 0.5, 1.5, 1.5, "#7d878d", "Metal", "fine", { rz = HALF_PI })
+				end
+				add("Extractor", "Block", 5, 0.6, 0, 3.4, 1.2, 3.4, "#8b9196", "Concrete", "fine")
+				add("ExtractorDrum", "Cylinder", 5, 2, 0, 1.6, 2.8, 2.8, "#c3cace", "Metal", "fine", { rz = HALF_PI })
+				add("ExtractorCap", "Cylinder", 5, 3, 0, 0.4, 3.5, 3.5, "#8d979d", "Metal", "fine", { rz = HALF_PI })
+			end
+		end
+	end
 end
 
 -- What a front standing in and out needs: over the shops in front of a wall that stands back, a roof
@@ -1487,6 +1625,9 @@ local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 		if m[7] then
 			rowBuilding(rows or out, l, m, winter)
 			continue
+		end
+		if l.row then
+			coreRoof(rows or out, l, m, winter)
 		end
 		if mw < 12 then
 			continue -- (a spire)
