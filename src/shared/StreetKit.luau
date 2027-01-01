@@ -29,7 +29,7 @@ export type Look = {
 
 StreetKit.LOOKS = {
 	old = { kind = "heritage", paint = "#1c1f22", trim = "#b8923a", banner = "#7a1f2b", bannerTc = "#f3e6c8", text = "OLD\nTOWN", basket = true },
-	market = { kind = "heritage", paint = "#1f4a3a", trim = "#c9a24a", banner = "#e0782a", bannerTc = "#fff8e8", text = "MARKET\nST", basket = false },
+	market = { kind = "heritage", paint = "#1f4a3a", trim = "#c9a24a", banner = "#b4561a", bannerTc = "#fff8e8", text = "MARKET\nST", basket = false },
 	downtown = { kind = "model", paint = "#2b3035", trim = "#2b3035", banner = "#163a63", bannerTc = "#ffffff", text = "DOWN\nTOWN" },
 	chinatown = { kind = "heritage", paint = "#9e1b16", trim = "#d4a53a", banner = "#b71c1c", bannerTc = "#f6cf5a", text = "CHINA\nTOWN", basket = false },
 	financial = { kind = "model", paint = "#2b3035", trim = "#c9a45c", banner = "#0b2545", bannerTc = "#f2d27a", text = "FINANCIAL\nDISTRICT" },

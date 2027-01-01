@@ -414,7 +414,7 @@ function Storefront.corner(out: { Piece }, l: Lot, u: any, floor: number)
 	block("PostBase", floor, base + 0.06, 0.5, style.wall, style.wallM, "near")
 	block("PostHead", floor + TOP, H - TOP - 0.2, 0.9, style.fascia, style.fasciaM, "near")
 	block("PostCap", floor + H - 0.72, 0.78, 1.5, style.frame, style.frameM, "fine")
-	put("PostFoot", hx + 0.35, hn - 0.35, floor, POST + 0.7, 0.5, POST + 0.7, style.frame, style.frameM, "fine")
+	put("PostFoot", hx + 0.38, hn - 0.38, floor, POST + 0.66, 0.5, POST + 0.66, style.frame, style.frameM, "fine")
 	local y0, gh = floor + base + 0.06, TOP - base - 0.06
 	put("Post", W / 2 + POST - 0.45, 0.45, y0, 0.9, gh, 0.9, style.frame, style.frameM, "near").solid = true
 	local gw = POST - 0.9
@@ -621,6 +621,28 @@ function Storefront.trade(seed: number, district: string?): string
 	return Interiors.pick(seed)
 end
 
+-- How well letters in colour a read on b: 1 (not at all) to 21 (black on white); 3 is the least for
+-- big letters.
+function Storefront.contrast(a: string, b: string): number
+	local function bright(hex: string): number
+		local sum = 0
+		for i, share in { 0.2126, 0.7152, 0.0722 } do
+			local c = (tonumber(string.sub(hex, i * 2, i * 2 + 1), 16) or 0) / 255
+			sum += share * (if c <= 0.03928 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4)
+		end
+		return sum
+	end
+	local x, y = bright(a), bright(b)
+	return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
+end
+-- A sign's letters on a board: its own colour, or near black (or white) where that wouldn't read.
+local function readable(tc: string, on: string): (string, boolean)
+	if Storefront.contrast(tc, on) >= 3 then
+		return tc, true
+	end
+	return if Storefront.contrast("#1b1712", on) >= 4.5 then "#1b1712" else "#fffaf0", false
+end
+
 local function pick(list: { string }, seed: number, k: number): string
 	return list[1 + math.floor(hash(seed, k) * #list)]
 end
@@ -635,6 +657,8 @@ local CREAM = "#e8e0d2"
 local LACQUER = { "#a8231d", "#8e1b17", "#9e2a22", "#b52a20" }
 -- The Seaport's clapboard: harbour colours, white trim, rope.
 local HARBOUR = { "#2f5d7c", "#b3261e", "#e0b23c", "#3f7f6e", "#1d3346", "#6fa3b8", "#e07b24" }
+-- (Of them, the ones too pale to read as letters on a white board: lettered in navy instead.)
+local PALE: { [string]: boolean } = { ["#e0b23c"] = true, ["#6fa3b8"] = true, ["#e07b24"] = true }
 local TRIM, ROPE = "#f4f1ea", "#c8a870"
 -- The Financial District's granite fronts: bronze, and the market's prices on their tickers.
 local BRONZE = "#9c7a42"
@@ -724,7 +748,7 @@ function Storefront.sign(kind: string, seed: number, style: string, nth: number?
 	elseif style == "diner" then
 		-- Neon script over chrome, and a lit lightbox out on a bracket.
 		local tube = pick({ "#ff4f8b", "#4ff0ff", "#ffd34f" }, seed, 56)
-		return { name = name, font = if r < 0.6 then "Kalam" else "PermanentMarker", tc = tube, ts = "#ffffff", glow = true, pad = 0.05, box = short, boxTc = "#c62828" }
+		return { name = name, font = if r < 0.6 then "Kalam" else "PermanentMarker", plate = pick({ "#12343b", "#1b2447", "#4a1420" }, seed, 62), plateM = "SmoothPlastic", tc = tube, ts = "#16181c", glow = true, pad = 0.05, box = short, boxTc = "#c62828" }
 	elseif style == "stone" then
 		-- Gilded letters on a deep-coloured panel framed in the stone, lit at night.
 		local plate = pick({ "#0d2a4a", "#1f4d3a", "#3b1420", "#1b1b1f", "#2c1f4a" }, seed, 59)
@@ -740,7 +764,7 @@ function Storefront.sign(kind: string, seed: number, style: string, nth: number?
 	elseif style == "dock" then
 		-- Big friendly painted letters on a white plank board, the trade's word on a board hung out.
 		local paint = pick(HARBOUR, seed, 1)
-		return { name = string.upper(name), font = if r < 0.5 then "LuckiestGuy" else "DenkOne", plate = TRIM, plateM = "WoodPlanks", tc = if paint == "#e0b23c" or paint == "#6fa3b8" then "#1d3346" else paint, ts = "none", pad = 0.12, blade = short, bladeC = "#1d3346", bladeTc = TRIM, bladeFont = "LuckiestGuy" }
+		return { name = string.upper(name), font = if r < 0.5 then "LuckiestGuy" else "DenkOne", plate = TRIM, plateM = "WoodPlanks", tc = if PALE[paint] then "#1d3346" else paint, ts = "none", pad = 0.12, blade = short, bladeC = "#1d3346", bladeTc = TRIM, bladeFont = "LuckiestGuy" }
 	elseif style == "pagoda" then
 		-- Gold letters on a red lacquer board (or red on gold), lit after dark, and the trade's word
 		-- down a tall red sign hung out over the sidewalk.
@@ -972,6 +996,13 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 	end
 	local sign = Storefront.sign(u.kind, seed, style, u.nth)
 	local name = sign.name
+	if not sign.plate then
+		-- (Gilt letters on a mustard front read as nothing at all.)
+		local tc, same = readable(sign.tc, fasciaC)
+		if not same then
+			sign.tc, sign.ts = tc, "none"
+		end
+	end
 	local signW = math.min(inner - 3, 26)
 	-- (Stone carries its letters on the entablature, which stands further out.)
 	local front = if style == "stone" then -3 else -fasciaOut - 0.2
@@ -1046,14 +1077,29 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 			put({ n = "AwningArm", s = "Block", lod = "fine", y = floor + TOP - 0.3 - math.sin(tilt) * deep / 2, w = 0.2, h = 0.2, d = deep, rx = -tilt, c = "#333333", m = "Metal" }, sd * (w / 2 + 0.1), -fasciaOut - math.cos(tilt) * deep / 2)
 		end
 	end
+	if u.kind == "lobby" then
+		-- Two flagpoles leaning out over the tower's doors, the city's flag on each.
+		for _, sd in { -1, 1 } do
+			local a, tilt = sd * math.min(inner / 2 - 0.6, signW / 2 + 3.2), 0.62
+			local y0, b0, long = TOP + 1.2, -math.abs(front) - 0.1, 7
+			box("FlagSocket", a, y0 - 0.5, b0 + 0.2, 0.9, 1, 1.1, "#8a6a2c", "Metal", { lod = "fine" })
+			put({ n = "FlagPole", s = "Block", y = floor + y0 + math.sin(tilt) * long / 2, w = 0.22, h = 0.22, d = long, rx = tilt, c = "#dfe4e7", m = "Metal", lod = "near" }, a, b0 - math.cos(tilt) * long / 2)
+			put({ n = "FlagBall", s = "Ball", y = floor + y0 + math.sin(tilt) * long + 0.1, w = 0.55, h = 0.55, d = 0.55, c = "#d9b65a", m = "Metal", lod = "fine" }, a, b0 - math.cos(tilt) * (long + 0.15))
+			for k, band in { { "#1d3f72", 1.5 }, { "#f2c84b", 0.5 }, { "#f5f7f8", 1.5 } } do
+				-- (Hung from the pole's outer end, its three stripes side by side down from it.)
+				local q = long - 0.6 - (if k == 1 then 0.75 elseif k == 2 then 1.75 else 2.75)
+				box("Flag", a, y0 + math.sin(tilt) * q - 3.5, b0 - math.cos(tilt) * q, 0.08, 3.4, band[2] * math.cos(tilt) + 0.02, band[1], "Fabric", { lod = "near" })
+			end
+		end
+	end
 	if style == "brick" then
 		if hash(seed, 7) < 0.6 then
 			slope("Awning", inner - 0.6, 5, canvas[1], canvas[2], 0.9)
 		end
 	elseif style == "timber" then
-		slope("Awning", inner - 0.6, 4.6, canvas[1], nil, 0.8, { text = name, font = "Garamond", tc = canvas[2], ts = "none", pad = 0.08, biz = seed })
+		slope("Awning", inner - 0.6, 4.6, canvas[1], nil, 0.8, { text = name, font = "Garamond", tc = (readable(canvas[2], canvas[1])), ts = "none", pad = 0.08, biz = seed })
 	elseif style == "market" then
-		slope("Awning", W - 0.4, 6.4, canvas[1], canvas[2], 1.1, { text = name, font = sign.font, tc = canvas[2], ts = "none", pad = 0.06, biz = seed })
+		slope("Awning", W - 0.4, 6.4, canvas[1], canvas[2], 1.1, { text = name, font = sign.font, tc = (readable(canvas[2], canvas[1])), ts = "none", pad = 0.06, biz = seed })
 		box("ShutterBox", 0, TOP - 0.2, -0.7, inner, 1.4, 1.4, "#9e9e9e", "Metal")
 		-- Produce on stands either side of the door.
 		for _, sd in if u.side then {} else { -1, 1 } do

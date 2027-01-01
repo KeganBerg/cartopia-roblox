@@ -1315,6 +1315,17 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 	if stone then
 		band("RowCornice", 0.35, y1 + 0.52, 1.1, trim, "near")
 		band("RowCorniceLip", 0.75, y1 + 1.34, 0.6, trim, "fine")
+		-- Stone brackets in a row under it, out on the windows' skin.
+		for _, f in streets do
+			local across = f[2] ~= 0
+			local long = if across then mw else md
+			local n = math.max(3, math.floor(long / 4.4))
+			local q = (if across then md else mw) / 2 + Facades.PROUD + 0.12
+			for k = 0, n - 1 do
+				local a = (k + 0.5) * long / n - long / 2
+				table.insert(out, { n = "RowBracket", s = "Block", u = if across then du + a else du + f[1] * q, y = y1 - 0.58, v = if across then dv + f[2] * q else dv + a, w = if across then 0.8 else 0.62, h = 1.15, d = if across then 0.62 else 0.8, c = trim, m = cm, lod = "fine" })
+			end
+		end
 	else
 		band("RowCornice", 0.5, y1 + 0.67, 1.4, trim, "near")
 	end

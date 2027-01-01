@@ -76,6 +76,27 @@ return function(test)
 		assert(n.RoomFloor == 16 and n.RoomWall == 5, "a floor per room and side walls down every pier")
 	end)
 
+	test("facades: flower boxes and coolers stand on the sills of some windows, inside their chunk", function()
+		local seen = {}
+		for k = 1, 40 do
+			local style = Facades.STYLES[1 + k % #Facades.STYLES]
+			local f = Facades.face(56 + k * 3, 56, "#90a4ae", k * 7, style)
+			local nci, ncj = Facades.chunks(f)
+			for ci = 0, nci - 1 do
+				for cj = 0, ncj - 1 do
+					local x0, x1, y0, y1 = Facades.rect(f, ci, cj)
+					for _, p in Facades.sills(f, ci, cj, k % 2 == 0) do
+						assert(style.sill and not style.balconies, `{style.name} has no sills`)
+						seen[p.n] = true
+						assert(p.x - p.w / 2 >= x0 and p.x + p.w / 2 <= x1 and p.y - p.h / 2 >= y0 and p.y + p.h / 2 <= y1, `{p.n} out of its chunk`)
+						assert(p.z + p.d / 2 <= Facades.SILL_OUT + 0.15, `{p.n} sticks out {p.z + p.d / 2}`)
+					end
+				end
+			end
+		end
+		assert(seen.SillBox and seen.SillBloom and seen.SillCooler, "nothing on the sills")
+	end)
+
 	test("facades: the rooms' contents stay inside their rooms, a few pieces each", function()
 		for k = 1, 24 do
 			local f = Facades.face(56 + k * 3, 56, "#90a4ae", k * 7, Facades.STYLES[1 + k % #Facades.STYLES])

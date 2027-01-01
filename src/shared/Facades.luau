@@ -702,6 +702,7 @@ local SOFA = { "#5c6f82", "#8e5a4a", "#6b7f5a", "#b8a58a", "#4a4f63", "#7a5c8e" 
 local LEAF = { "#3f6b3a", "#4d7a3f", "#35603a" }
 local ART = { "#e07a5f", "#3d85c6", "#f2cc8f", "#81b29a", "#c06c84" }
 local SHADE = "#efe3c8"
+local BLOOM = { "#e0455e", "#f2b632", "#d977c8", "#f4f1ea", "#e8743b" }
 local SCREEN = "#1b2228"
 
 -- The contents of one chunk's rooms (ci across, cj up), in the face's frame: a few pieces each, set
@@ -800,6 +801,53 @@ function Facades.furnish(f: Face, ci: number, cj: number, low: boolean?): { Piec
 					add("Tv", mid, 2.3, BACK + 0.18, 3.0, 1.7, 0.14, SCREEN, "#8fb8ff")
 					add("Pot", mid + side * 2.6, 0.45, BACK + 0.6, 0.9, 0.9, 0.9, "#c7b8a3")
 					add("Leaves", mid + side * 2.6, 1.6, BACK + 0.6, 1.5, 1.5, 1.5, pick(LEAF, h1), nil, "Grass", "Ball")
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- What people have put out on their window sills, in the same frame as the rooms' contents: flower
+-- boxes and air-conditioners in some of the windows of the older walls (those with sills). winter: the
+-- boxes hold evergreens and berries.
+Facades.SILL_OUT = 5.3 -- how far out they reach
+function Facades.sills(f: Face, ci: number, cj: number, winter: boolean?): { Piece }
+	local out: { Piece } = {}
+	if not f.style.sill or f.style.balconies then
+		return out
+	end
+	local C, P = Facades.CHUNK, Facades.PROUD
+	for i = ci * C, math.min(ci * C + C, f.nU) - 1 do
+		for j = cj * C, math.min(cj * C + C, f.nV) - 1 do
+			if j < (f.first or 0) then
+				continue
+			end
+			local a, b = -f.w / 2 + (i + f.style.l) * f.cu, -f.w / 2 + (i + f.style.r) * f.cu
+			local lo = (j + f.style.b) * f.cv
+			local h = hash(f.seed * 13 + i * 31, j * 19 + 5)
+			local h2 = hash(f.seed * 7 + j * 3, i * 41 + 11)
+			local function add(n: string, x: number, y: number, z: number, w: number, hh: number, d: number, c: string, m: string?, shape: string?)
+				table.insert(out, { n = n, x = x, y = lo + y, z = z, w = w, h = hh, d = d, c = c, m = m, s = shape })
+			end
+			if h < 0.15 then
+				-- An air-conditioner in one half of the sash, on a bracket.
+				local x = if h2 < 0.5 then a + 1.75 else b - 1.75
+				add("SillCooler", x, 1.05, P + 0.1, 2.7, 1.8, 2.3, "#c9cdc9", "Metal")
+				add("SillGrille", x, 1.05, P + 1.28, 2.2, 1.3, 0.08, "#565e62", "DiamondPlate")
+				add("SillBracket", x, -0.2, P + 0.7, 0.3, 0.5, 0.9, "#3c444b", "Metal")
+			elseif h < 0.33 then
+				-- A flower box along the sill, green with blooms standing in it.
+				local w = math.min(b - a - 0.4, 6.4)
+				local mid = (a + b) / 2
+				add("SillBox", mid, 0.45, P + 0.72, w, 0.85, 0.95, if h2 < 0.5 then "#6d4a33" else "#3f5a4c", "WoodPlanks")
+				local n = math.max(3, math.floor(w / 1.15))
+				local bloom = if winter then "#b3261e" else BLOOM[1 + math.floor(h2 * 997) % #BLOOM]
+				for k = 1, n do
+					local x = mid - w / 2 + (k - 0.5) * w / n
+					local up = 1.1 + hash(k * 5 + i, j + 3) * 0.3
+					add("SillLeaves", x, up, P + 0.72, 1.1, 1.1, 1.1, LEAF[1 + k % #LEAF], "Grass", "Ball")
+					add("SillBloom", x + 0.15, up + 0.42, P + 0.98, if winter then 0.32 else 0.55, if winter then 0.32 else 0.55, if winter then 0.32 else 0.55, bloom, "Fabric", "Ball")
 				end
 			end
 		end

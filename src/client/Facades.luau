@@ -417,7 +417,14 @@ local function build(fr: FaceRec, ci: number, cj: number, contents: boolean?): C
 	model.Name = if contents then "Rooms" else "Windows"
 	local lights = {}
 	local low = lowGraphics()
-	for _, p in (if contents then Shape.furnish(fr.f, ci, cj, low) else Shape.chunk(fr.f, ci, cj, low)) do
+	local pieces = if contents then Shape.furnish(fr.f, ci, cj, low) else Shape.chunk(fr.f, ci, cj, low)
+	if contents and not low then
+		-- (What's out on the sills: flower boxes, air-conditioners.)
+		for _, p in Shape.sills(fr.f, ci, cj, Catalog.SEASON == "winter") do
+			table.insert(pieces, p)
+		end
+	end
+	for _, p in pieces do
 		local part = template:Clone()
 		part.Name = p.n
 		part.Size = Vector3.new(p.w, p.h, p.d)
