@@ -98,6 +98,7 @@ local function emit(e, n)
 		table.insert(sparks, {
 			p0 = cf.Position, v0 = dir * sp, t0 = simT, life = life, drag = e.Drag, acc = e.Acceleration,
 			size = e.Size, color = e.Color, trans = e.Transparency,
+			rot = math.rad(e.Rotation.Min),
 			squash = if e.Orientation == roblox.Enum.ParticleOrientation.VelocityParallel then e.Squash else nil,
 		})
 	end
@@ -106,6 +107,7 @@ roblox.implementMethod("ParticleEmitter", "Emit", function(self, n)
 	emit(self, n or 1)
 end)
 
+local EYE = Vector3.new(0, 6, 140) -- where the pictures are taken from
 local streaks = {}
 local function snapshot(T)
 	local out = {}
@@ -126,10 +128,15 @@ local function snapshot(T)
 			local op = 1 - seqAt(s.trans, f)
 			local size = seqAt(s.size, f)
 			if s.squash then
-				-- A streak along its flight: Squash stretches it to (1 + squash) its size.
+				-- Squash stretches the picture up its own height to (1 + squash) its size. As Roblox does it
+				-- (seen in Studio), that height lies along the flight only at Rotation -90 or 90: at 0 it
+				-- lies across it.
 				local v = if k > 1e-4 then s.v0 * math.exp(-k * t) + s.acc * ((1 - math.exp(-k * t)) / k) else s.v0 + s.acc * t
 				local len = size * (1 + seqAt(s.squash, f))
-				local d = if v.Magnitude > 1e-3 then v.Unit else Vector3.new(0, -1, 0)
+				local fly = if v.Magnitude > 1e-3 then v.Unit else Vector3.new(0, -1, 0)
+				local across = fly:Cross(EYE - p)
+				across = if across.Magnitude > 1e-3 then across.Unit else Vector3.new(1, 0, 0)
+				local d = across * math.cos(s.rot) - fly * math.sin(s.rot)
 				local a, b = p + d * (len / 2), p - d * (len / 2)
 				table.insert(streaks, { a.X, a.Y, a.Z, b.X, b.Y, b.Z, c:ToHex(), op, size })
 			else
@@ -160,7 +167,6 @@ game.Workspace.CurrentCamera = cam
 pcall(function()
 	cam.ViewportSize = roblox.Vector2.new(W, H)
 end)
-local EYE = Vector3.new(0, 6, 140)
 local LOOK = Vector3.new(0, 150, -60)
 cam.CFrame = CFrame.lookAt(EYE, LOOK)
 

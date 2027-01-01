@@ -283,8 +283,10 @@ local function burst(shell: any, at: Vector3, now: number)
 	placeCF(s.att, CFrame.new(at))
 	local main, second, flick = s.main, s.second, s.flick
 	-- The defaults: a round burst falling slowly, each spark drawn as a streak along its flight.
+	-- (Turned -90: at 0 Roblox lays the stretched picture across the way it flies, as in client/DriftFx.)
 	for _, e in { main, second } do
 		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		e.Rotation = NumberRange.new(-90)
 		e.Squash = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.2), NumberSequenceKeypoint.new(0.35, 0.9), NumberSequenceKeypoint.new(1, 0) })
 	end
 	main.Texture = SPARK
@@ -437,8 +439,10 @@ local function burst(shell: any, at: Vector3, now: number)
 		life = 3
 	elseif kind == "year" then
 		main.Orientation = Enum.ParticleOrientation.FacingCamera
+		main.Rotation = NumberRange.new(0)
 		main.Squash = NumberSequence.new(0)
 		second.Orientation = Enum.ParticleOrientation.FacingCamera
+		second.Rotation = NumberRange.new(0)
 		second.Squash = NumberSequence.new(0)
 		-- The year in sparks, turned to face this player's camera, then a soft glitter fall.
 		local cam = workspace.CurrentCamera
