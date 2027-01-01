@@ -74,6 +74,8 @@ export function lava({ pixels, tileFbm, smooth }) {
     lavastream: () => pixels(1024, (x, y) => { const [u, mid, edge] = across(x), v = (y + 1) / 2; return [...over(crust(u, v, mid), melt(u, v, mid)), edge] }),
     lavalake: () => pixels(1024, lake),
     // (Darkest down its middle, which lies along the corner, gone at both sides: no line where it ends.)
+    // (A flake of ash: torn round the edge, thin in places.)
+    ashflake: () => { const n = tileFbm(4700, 3, 3, 4), m = tileFbm(4720, 7, 7, 3); return pixels(128, (x, y) => { const u = (x + 1) / 2, v = (y + 1) / 2, r = Math.hypot(x * 1.15, y * 0.95) / (0.5 + 0.75 * n(u, v)), g = 0.74 + 0.26 * m(u, v); return [g, g, g, (1 - smooth(0.72, 0.98, r)) * (0.75 + 0.25 * m(v, u))] }) },
     softshade: () => pixels(64, (x) => [0, 0, 0, 0.74 * Math.pow(1 - Math.abs(x), 1.8)]),
   }
 }

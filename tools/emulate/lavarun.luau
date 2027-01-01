@@ -81,6 +81,9 @@ end
 Cards.home = function(e)
 	home = e
 end
+pcall(roblox.implementMethod, "Workspace", "Raycast", function()
+	return nil
+end)
 local unix = 1798304400 - 30
 Client._clock(function()
 	return unix
@@ -121,9 +124,20 @@ want(pill() == "Next wave" and select(2, pill()) == "0:29", `the wait says "{pil
 unix = 1798304400 - 5
 Client._event({ op = "grid", go = 1798304400, slot = 1 })
 want(CarDrive.held and CarDrive.medium == E.MEDIUM and RaceLock.active() and placed == 1, "not held on the grid")
+-- (Round in front of the car first, looking back at the rim; the chase view's again two seconds before GO.)
+local back, late, jump, last = 0, 0, 0, nil
 while unix < 1798304400 + 0.1 do
 	step(0.05)
+	local cf = CarDrive.showCam
+	if cf and CarDrive.showBlend > 0 then
+		back += 1
+		late += if unix > 1798304400 - 1.9 then 1 else 0
+		jump = math.max(jump, if last then (cf.Position - last).Magnitude else 0)
+		last = cf.Position
+	end
 end
+want(back > 40 and late == 0 and CarDrive.showCam == nil and CarDrive.showBlend == 0, `the look back: {back} frames, {late} of them too late`)
+want(jump < 3.5, `the look back jumps {jump} studs in a frame`)
 want(not CarDrive.held, "still held after GO")
 local leads = 0
 while at < E.FINISH + 8 and unix < 1798304400 + 70 do
@@ -133,6 +147,10 @@ while at < E.FINISH + 8 and unix < 1798304400 + 70 do
 end
 want(count("pass") == #E.GATES, `{count("pass")} of {#E.GATES} gates told`)
 want(count("caught") == 0, "caught at 37 studs a second")
+-- The ash: thick by now, and gone again once the road's clear.
+local Ash, DayNight = emu.require(S.EruptionAsh), emu.require(S.DayNight)
+want(DayNight.ash == 1, `the ash is {DayNight.ash} in mid eruption`)
+want(Ash.amount(1798304400 - 1) == 0 and Ash.amount(1798304400 + E.OVER) == 0, "ash outside an eruption")
 want(leads > 500, "no plate on the way down")
 Client._event({ op = "home", lead = 1200, medal = 2, coins = 15000, gems = 0, first = false, out = true, best = 1200, beat = true, week = 1 })
 want(not RaceLock.active() and CarDrive.medium == nil and pill() == nil, "not let go at the end")
