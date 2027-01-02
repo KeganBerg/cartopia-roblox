@@ -81,6 +81,7 @@ local CLASS_OF_BODY = {
     breakaway = "super",
     sunchaser = "super",
     caldera = "super",
+    marshal = "sport",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

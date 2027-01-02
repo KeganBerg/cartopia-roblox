@@ -3795,6 +3795,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"glasstower", "club", "firehouse"},
         colors = {"#1b181d", "#5c1712", "#39424d"}
+    },
+    {
+        id = "marshal",
+        name = "Grand Marshal",
+        body = "marshal",
+        price = 600000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 130,
+        grip = 104,
+        weight = 72,
+        skill = "smooth",
+        likes = {"hq", "library", "stadium"},
+        colors = {"#eef0f2", "#16254d", "#7a0f1e"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

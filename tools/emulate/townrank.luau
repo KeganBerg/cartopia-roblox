@@ -8,7 +8,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
-local Instance, Vector2, UDim2 = roblox.Instance, roblox.Vector2, roblox.UDim2
+local Instance, Vector2, UDim2, Color3 = roblox.Instance, roblox.Vector2, roblox.UDim2, roblox.Color3
 local Emu = require("./roblox")
 local Gui = require("./gui")
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
@@ -40,6 +40,24 @@ local store = emu.require(RS.Shared.Game.store)
 local data = emu.require(RS.Shared.Game.data)
 local TownRanks = emu.require(RS.Shared.TownRanks)
 TownRanks.apply(data, store)
+-- (CAR: another car in the parade car's place, where its model isn't built yet.)
+if process.env.CAR then
+	TownRanks.LIST[5].car = process.env.CAR
+end
+-- (The car itself, on the shelf its picture takes it from.)
+local Builder = emu.require(RS.Shared.Models.Builder)
+Emu.fakeMeshPacks(emu)
+pcall(Builder.loadMeshes, 1)
+pcall(Builder.useLibrary, 1)
+Builder.previewMeshes = true
+local lib, shelf = Instance.new("Folder"), Instance.new("Folder")
+lib.Name, shelf.Name = "ModelLibrary", "Cars"
+lib:SetAttribute("Ready", true)
+shelf.Parent, lib.Parent = lib, RS
+local model = Builder.build(TownRanks.LIST[5].car, Color3.fromHex("#888888"))
+if model then
+	model.Name, model.Parent = TownRanks.LIST[5].car, shelf
+end
 local Panel = emu.require(client.Panels.TownRank)
 local Moment = emu.require(client.Popups.TownRank)
 
@@ -65,6 +83,10 @@ local CASES = {
 	up4 = { up = { 3, 4 } },
 	up3 = { up = { 0, 3 } },
 	up6 = { up = { 5, 6 } },
+	up5 = { up = { 4, 5 } },
+	all = { up = { 0, 7 } },
+	car = { up = { 6, 6 } },
+	city = { rank = 4, level = 13, built = built(15, 9, 3, 6) },
 	up7 = { up = { 6, 7 } },
 }
 local only = process.env.CASES

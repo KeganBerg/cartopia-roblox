@@ -3,7 +3,7 @@
 -- its next rank, the screen clears, the camera comes down low and glides round the town, and "YOUR
 -- TOWN IS NOW A BIG TOWN" stands over it with what it pays. COLLECT takes it. It waits until the
 -- player is looking at their own town with nothing else open. A town from before ranks gets every
--- rank it has earned in one go.
+-- rank it has earned in one go, and one that was a City before the parade car was made gets that alone.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -104,7 +104,7 @@ function TownRank.draw(gui: Instance, scale: number, view: Vector2, from: number
 	nameSize = Ui.fitSize(name, nameSize, w - 120, 48)
 	local headTop = if low then 40 else 58
 	local head = Ui.new("Frame", { Name = "Head", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, headTop), Size = UDim2.new(1, 0, 0, 44 + nameSize), Parent = root })
-	Ui.text({ Name = "Lead", Text = "YOUR TOWN IS NOW A", TextSize = if low then 30 else 36, Stroke = 3, StrokeColor = Ui.LINE, Size = UDim2.new(1, 0, 0, 40), Parent = head })
+	Ui.text({ Name = "Lead", Text = if from == to then "NEW FOR YOUR" else "YOUR TOWN IS NOW A", TextSize = if low then 30 else 36, Stroke = 3, StrokeColor = Ui.LINE, Size = UDim2.new(1, 0, 0, 40), Parent = head })
 	local nameBox = Ui.new("Frame", { Name = "NameBox", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, nameSize), Parent = head })
 	Ui.text({ Name = "RankName", Text = name, TextSize = nameSize, TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 6, StrokeColor = Ui.LINE, Shadow = 6, Size = UDim2.fromScale(1, 1), Parent = nameBox })
 
@@ -112,7 +112,13 @@ function TownRank.draw(gui: Instance, scale: number, view: Vector2, from: number
 	local tileW, tileH = if low then 158 else 176, if low then 132 else 152
 	local BTN = if low then 58 else 64
 	local foot = if low then 26 else 40
-	local rowW = #prizes * tileW + (#prizes - 1) * 16
+	if #prizes == 1 then
+		-- (The car by itself: a big card.)
+		tileW, tileH = math.floor(tileW * 1.4), math.floor(tileH * 1.4)
+	end
+	local most = math.floor((w - 80 - 16 * (#prizes - 1)) / RankTiles.rowWidth(prizes, 1, 0))
+	tileW = math.min(tileW, most)
+	local rowW = RankTiles.rowWidth(prizes, tileW, 16)
 	local row = Ui.new("Frame", { Name = "Prizes", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -foot - BTN - 20), Size = UDim2.fromOffset(rowW, tileH), Parent = root })
 	local cards = RankTiles.row(row, prizes, rowW, tileH, 16, tileW)
 	local btn = Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -foot), Size = UDim2.fromOffset(290, BTN), Parent = root }, "COLLECT", "green", onCollect, 32)
@@ -150,7 +156,7 @@ local function show(ctx: any, done: () -> ())
 	local from, to = TownRanks.rank(s), TownRanks.ready(s)
 	local hud = (ctx.gui :: Instance):FindFirstAncestorOfClass("ScreenGui") :: ScreenGui?
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
-	if to <= from or not hud or not pg then
+	if not TownRanks.waiting(s) or not hud or not pg then
 		done()
 		return
 	end
@@ -218,7 +224,7 @@ function TownRank.offer(ctx: any, now: boolean?)
 		return
 	end
 	local s = store.useGame.getState()
-	if (s.tutorial or 0) < 99 or TownRanks.ready(s) <= TownRanks.rank(s) then
+	if (s.tutorial or 0) < 99 or not TownRanks.waiting(s) then
 		return
 	end
 	Kit.push(ctx, "townrank", 6, function(done)

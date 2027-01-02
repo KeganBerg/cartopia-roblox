@@ -6,8 +6,9 @@
 -- The numbers are Kegan's; don't change them without asking. `pay` is the whole boost at that rank,
 -- not added to the one before.
 --
--- Two numbers in the town's stats hold it, so they save with the town: townRank (1 = Village) and
--- townLand (free plots used so far). A rank never goes down, even if the shops are sold.
+-- Three numbers in the town's stats hold it, so they save with the town: townRank (1 = Village),
+-- townLand (free plots used so far) and rankCar (1 once City's car has been given: a town that was a
+-- City before the car was made gets it then, and nobody gets it twice by trading it away). A rank never goes down, even if the shops are sold.
 -- apply() adds the boost to the web's data module and the claim to its store, on the server and the
 -- client, before any town loads.
 
@@ -19,7 +20,7 @@ TownRanks.LIST = {
 	{ id = "smalltown", name = "Small Town", level = 5, kinds = 7, homes = 4, upgraded = 1, at = 3, pay = 0.2, gems = 75 },
 	{ id = "town", name = "Town", level = 8, kinds = 10, homes = 6, upgraded = 3, at = 4, pay = 0.35, gems = 100 },
 	{ id = "bigtown", name = "Big Town", level = 12, kinds = 14, homes = 8, upgraded = 5, at = 5, pay = 0.55, gems = 150 },
-	{ id = "city", name = "City", level = 15, kinds = 17, homes = 10, upgraded = 5, at = 6, pay = 0.8, gems = 250 },
+	{ id = "city", name = "City", level = 15, kinds = 17, homes = 10, upgraded = 5, at = 6, pay = 0.8, gems = 250, car = "marshal" },
 	{ id = "grandcity", name = "Grand City", level = 20, kinds = 21, homes = 12, upgraded = 7, at = 7, pay = 1.1, gems = 400 },
 	{ id = "metropolis", name = "Metropolis", level = 28, kinds = 26, homes = 14, upgraded = 5, at = 10, pay = 1.5, gems = 600, title = "Mayor" },
 }
@@ -134,6 +135,26 @@ function TownRanks.ready(s: any): number
 	return rank
 end
 
+-- The car a town at this rank has been given by, or nil before City.
+function TownRanks.car(rank: number): string?
+	for i = 1, math.min(rank, TownRanks.TOP) do
+		if TownRanks.LIST[i].car then
+			return TownRanks.LIST[i].car
+		end
+	end
+	return nil
+end
+
+-- Whether the town is a City or more and never got its car.
+function TownRanks.owesCar(s: any): boolean
+	return TownRanks.car(TownRanks.rank(s)) ~= nil and whole(s.stats and s.stats.rankCar) == 0
+end
+
+-- Whether there's anything to collect.
+function TownRanks.waiting(s: any): boolean
+	return TownRanks.ready(s) > TownRanks.rank(s) or TownRanks.owesCar(s)
+end
+
 -- How far to the next rank, 0 to 1 (1 at the top).
 function TownRanks.progress(s: any): number
 	local needs = TownRanks.needs(s, TownRanks.rank(s) + 1)
@@ -202,17 +223,30 @@ function TownRanks.apply(dataModule: any, store: any)
 			return out
 		end,
 		-- Takes every rank the town has earned at once (a town from before ranks may have several).
-		-- Returns the rank before and after, or nil when none is ready.
+		-- Returns the rank before and after (the same when only the car was owed), or nil when there's
+		-- nothing to collect.
 		claimTownRank = function()
 			local s = game.getState()
 			local from, to = TownRanks.rank(s), TownRanks.ready(s)
-			if to <= from then
+			if not TownRanks.waiting(s) then
 				return nil
 			end
-			game.setState({
-				bucks = (s.bucks or 0) + TownRanks.gems(from, to),
-				stats = setStats(s, { townRank = to }),
-			})
+			local patch: any = { bucks = (s.bucks or 0) + TownRanks.gems(from, to) }
+			local car = TownRanks.car(to)
+			if car and whole(s.stats and s.stats.rankCar) == 0 then
+				local cars = table.clone(s.cars or {})
+				table.insert(cars, {
+					uid = string.format("rk%x%06x", os.time(), math.random(0, 0xffffff)),
+					model = car,
+					color = data.carDef(car).colors[1],
+					upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 },
+				})
+				patch.cars = cars
+				patch.stats = setStats(s, { townRank = to, rankCar = 1 })
+			else
+				patch.stats = setStats(s, { townRank = to })
+			end
+			game.setState(patch)
 			return { from = from, to = to }
 		end,
 	})

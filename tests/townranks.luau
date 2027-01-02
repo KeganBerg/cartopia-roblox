@@ -174,4 +174,46 @@ return function(test)
 		assert(towns.states[1].coins == 15000 and price() == 7500, `then it goes up as ever, got {price()}`)
 		TownRanks._undo()
 	end)
+
+	test("townranks: City gives its car once, and a City from before it gets it too", function()
+		TownRanks.apply(data, store)
+		assert(data.carDef("marshal") and TownRanks.LIST[5].car == "marshal", "City's car is the Grand Marshal")
+		local function marshals(s: any): number
+			local n = 0
+			for _, c in s.cars do
+				n += if c.model == "marshal" then 1 else 0
+			end
+			return n
+		end
+		local t = townFor(5)
+		local towns = opened({ level = t.level, buildings = t.buildings, bucks = 0 })
+		local before = #towns.states[1].cars
+		local got = towns:run(1, "claimTownRank")
+		assert(got and got.to == 5 and marshals(towns.states[1]) == 1 and #towns.states[1].cars == before + 1, "given with the rank")
+		-- Traded away: it doesn't come back, here or after loading.
+		towns:_with(1, function()
+			store.useGame.setState({ cars = {} })
+		end)
+		assert(towns:run(1, "claimTownRank") == nil, "not a second time")
+		local again = Towns.new(store, function()
+			return now
+		end)
+		again:open(2, towns:save(1))
+		assert(again:run(2, "claimTownRank") == nil and marshals(again.states[2]) == 0, "nor after loading")
+		-- A Grand City from before the car was made.
+		local old = opened({ level = 20, buildings = {}, bucks = 7 })
+		old:_with(1, function(s)
+			local stats = table.clone(s.stats)
+			stats.townRank = 6
+			store.useGame.setState({ stats = stats })
+		end)
+		assert(TownRanks.waiting(old.states[1]), "it's waiting")
+		got = old:run(1, "claimTownRank")
+		assert(got and got.from == 6 and got.to == 6 and marshals(old.states[1]) == 1, "only the car")
+		assert(old.states[1].bucks == 7 and TownRanks.rank(old.states[1]) == 6, "no gems again, same rank")
+		assert(old:run(1, "claimTownRank") == nil, "once")
+		-- Below City: nothing owed.
+		assert(not TownRanks.waiting({ level = 1, stats = { townRank = 4 }, buildings = {} }), "not at Big Town")
+		TownRanks._undo()
+	end)
 end
