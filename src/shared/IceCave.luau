@@ -921,7 +921,7 @@ local function room(list: { Piece }, name: string, seed: number, floorColour: st
 		if skip then
 			continue
 		end
-		local ex, ez = edge(r, a, 9) -- (clear of the walls' broken faces)
+		local ex, ez = edge(r, a, if name == "hall" then 6 else 9) -- (clear of the walls' broken faces, and the Hall's crate)
 		local x, y, z = W(ex, -0.5, ez)
 		local ids = IceCave.IDS
 		local col = COLOURS[ids[1 + (seed + k) % #ids]]

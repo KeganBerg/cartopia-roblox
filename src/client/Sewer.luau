@@ -1004,7 +1004,7 @@ local function heart(parent: Instance)
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromHex("#ffcf96")
 	glow.Range = 17
-	glow.Brightness = 1.1
+	glow.Brightness = 0.6
 	glow.Shadows = false
 	glow.Parent = tube
 	-- Under it a lamp for each valve, red till it's turned: how far you've got, and what's missing.
