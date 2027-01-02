@@ -120,6 +120,7 @@ for id in Catalog.SIGNALS do
 	local m = Builder.build(id)
 	m.Parent = game.Workspace
 	m:SetAttribute("Model", id)
+	-- (A motorbike's bulbs are on stalks by its bars, back from its front wheel.)
 	local lo, hi, wide = math.huge, -math.huge, 0
 	for _, p in m:GetDescendants() do
 		if p:IsA("BasePart") then
@@ -134,7 +135,7 @@ for id in Catalog.SIGNALS do
 		if p.Name == "TurnSignal" then
 			seen += 1
 			local q = p.CFrame.Position
-			if q.X >= 0 or math.abs(q.X) > wide or p.Transparency ~= 0 or math.min(math.abs(q.Z - lo), math.abs(q.Z - hi)) > 1.2 then
+			if q.X >= 0 or math.abs(q.X) > wide or p.Transparency ~= 0 or math.min(math.abs(q.Z - lo), math.abs(q.Z - hi)) > (if wide < 3 then 2.5 else 1.2) then
 				table.insert(off, `{id} {q}`)
 			end
 		end

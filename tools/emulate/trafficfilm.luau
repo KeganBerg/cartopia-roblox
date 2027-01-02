@@ -4,7 +4,7 @@
 -- up to a turn (its brake lights and turn signals).
 --
 --   lune run tools/emulate/trafficfilm.luau build/place.rbxl [police|turn|corner] [seconds] [out.json]
---   (SEED=n: another moment; AT=i,j: the crossing it starts round; WARM=s: how long the city runs first; NIGHT=1: after dark, every car's lamps lit)
+--   (SEED=n: another moment; AT=i,j: the crossing it starts round; WARM=s: how long the city runs first; CAR=id: that car; NIGHT=1: after dark, every car's lamps lit)
 
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -120,10 +120,10 @@ local function pick()
 		table.insert(cops, { c, Vector3.new(c.x, d.y, c.z), c.speed })
 	end
 	for _, c in WorldLife._cars do
-		if c.shown and not c.taken and c.net.district == d and not c.rider then
+		if c.shown and not c.taken and c.net.district == d then
 			if WHAT == "police" and string.find(c.uid, "svc:police", 1, true) then
 				table.insert(cops, { c, c.shown.Position, c.v })
-			elseif WHAT == "turn" and not string.find(c.uid, "svc:", 1, true) and c.turn ~= 0 and c.plan and math.abs(c.plan - c.s) > 130 and math.abs(c.plan - c.s) < 190 and c.v > 30 then
+			elseif WHAT == "turn" and not string.find(c.uid, "svc:", 1, true) and c.turn ~= 0 and c.plan and math.abs(c.plan - c.s) > 130 and math.abs(c.plan - c.s) < 190 and c.v > 30 and (not process.env.CAR or string.find(tostring(c.model:GetAttribute("Model")) .. tostring(c.model:GetAttribute("Build")), process.env.CAR, 1, true)) then
 				table.insert(cops, { c, c.shown.Position, c.v })
 			end
 		end

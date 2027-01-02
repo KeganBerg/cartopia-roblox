@@ -22,6 +22,7 @@ CarSignals.BLINK = 0.36 -- seconds lit, and dark again (about 85 blinks a minute
 local THICK = 0.07 -- studs the lit patch stands off its lamp
 local LEAST = 0.13 -- studs: the thinnest it's drawn
 local BIG = 0.45 -- a round headlight this wide isn't lit all over: its outer half is
+local BIKE = 1.5 -- a lamp this near the middle is a motorbike's
 local HARD, EASE = -9, -3 -- studs/s²: slowing harder than this puts the brake lights on, less than that off
 local HELD = 25 -- seconds standing still before it counts as parked, brakes off
 
@@ -89,6 +90,9 @@ local function patch(model: Model, k: number, at: { number }, side: number, way:
 		x += w / 4
 		w, h = w / 2, h / 2
 	end
+	if x < BIKE then
+		w, h = w * 1.7, h * 1.7 -- (a glow over its tiny bulb, which is amber unlit too)
+	end
 	local p = Instance.new("Part")
 	p.Name = "TurnSignal"
 	p.Shape = if round then Enum.PartType.Cylinder else Enum.PartType.Block
@@ -114,7 +118,8 @@ function CarSignals.turn(b: Blink, model: Model, side: number, near: boolean, dt
 	local have = b.made[side]
 	if lit and (not have or have[1] ~= nil and have[1].part.Parent ~= model) then
 		local id = model:GetAttribute("Build") or model:GetAttribute("Model")
-		local at = type(id) == "string" and Catalog.SIGNALS[id]
+		-- (A city motorbike is its bike drawn without the rider, "bike:<id>".)
+		local at = type(id) == "string" and Catalog.SIGNALS[(string.gsub(id, "^bike:", ""))]
 		local list = {}
 		if at then
 			local k = model:GetScale()

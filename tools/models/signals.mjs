@@ -7,6 +7,7 @@
 import { apply } from './wells.mjs'
 
 const TAIL = '#ff1744' // every car's tail lamps are the one red (shared/Models/Builder's TAIL)
+const AMBER = '#ffa000' // a motorbike's own signals, little bulbs on stalks
 const END = 0.16 // a lamp is this near the car's very front or back (not a side marker, nor a lit button inside)
 const LEAST = 0.0004 // and no smaller than this
 const LOW = 0.05 // nor reaching this low: the rally car's red mud flaps
@@ -55,6 +56,15 @@ function outer(list, end, way) {
   return [x, (best.lo[1] + best.hi[1]) / 2, z, w, best.h, round]
 }
 
+// A motorbike's own amber bulb on the +x side, toward one end (way 1: its front).
+function bulb(list, way) {
+  let best = null
+  for (const c of list) if (c.lo[0] > 0.02 && (c.lo[2] + c.hi[2]) * way > 0 && (!best || c.hi[0] > best.hi[0])) best = c
+  if (!best) return null
+  const [w, h] = [0, 1].map((k) => best.hi[k] - best.lo[k])
+  return [(best.lo[0] + best.hi[0]) / 2, (best.lo[1] + best.hi[1]) / 2, way > 0 ? best.hi[2] : best.lo[2], w, h, 1]
+}
+
 export function signals(data) {
   // (A car without trim of its own, a service vehicle, has its headlights in the same colours as the rest.)
   const glass = new Set()
@@ -63,7 +73,7 @@ export function signals(data) {
   for (const model of data.models) {
     if (model.kind !== 'car' || !data.wheelsOf?.[model.id]) continue
     const heads = data.trimOf?.[model.id]?.lights
-    const back = [], front = []
+    const back = [], front = [], amber = []
     let lo = 9, hi = -9
     model.pieces.forEach((piece, n) => {
       const g = data.geos[piece.g]
@@ -74,12 +84,14 @@ export function signals(data) {
         const v = apply(piece.m, g.pos[i], g.pos[i + 1], g.pos[i + 2])
         p.push(v); lo = Math.min(lo, v[2]); hi = Math.max(hi, v[2])
       }
-      if (!red && !lit) return
+      const own = piece.look.c === AMBER
+      if (!red && !lit && !own) return
       const group = piece.group != null ? g.groups?.[piece.group] : null
       const from = group ? group.start : 0, to = group ? group.start + group.count : g.idx.length
-      for (let t = from; t + 2 < to; t += 3) (red ? back : front).push([p[g.idx[t]], p[g.idx[t + 1]], p[g.idx[t + 2]]])
+      for (let t = from; t + 2 < to; t += 3) (own ? amber : red ? back : front).push([p[g.idx[t]], p[g.idx[t + 1]], p[g.idx[t + 2]]])
     })
-    const b = outer(lamps(back), lo, -1), f = outer(lamps(front), hi, 1)
+    const bulbs = lamps(amber)
+    const b = outer(lamps(back), lo, -1) ?? bulb(bulbs, -1), f = outer(lamps(front), hi, 1) ?? bulb(bulbs, 1)
     if (b || f) out[model.id] = { ...(b ? { back: b } : {}), ...(f ? { front: f } : {}) }
   }
   return out
