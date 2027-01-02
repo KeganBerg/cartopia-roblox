@@ -18,6 +18,7 @@ export type State = {
 	fall: number, -- how fast they were falling
 	dip: number, -- 0 (standing) to 1
 	dipV: number,
+	landed: number, -- just came down, 0 (no) to 1 (from high up)
 }
 export type Body = { hip: number, thigh: number, shin: number } -- the pelvis over the soles, and the legs' lengths
 
@@ -28,7 +29,7 @@ local FALL = 24 -- studs a second down: less is a kerb or a step
 AvatarFeel.FAST = 45 -- faster than anyone runs: carried, thrown or driving
 
 function AvatarFeel.new(): State
-	return { heading = nil, speed = 0, turn = 0, roll = 0, rollV = 0, pitch = 0, pitchV = 0, push = 0, sprint = 0, fall = 0, dip = 0, dipV = 0 }
+	return { heading = nil, speed = 0, turn = 0, roll = 0, rollV = 0, pitch = 0, pitchV = 0, push = 0, sprint = 0, fall = 0, dip = 0, dipV = 0, landed = 0 }
 end
 
 local function spring(x: number, v: number, to: number, w: number, damp: number, dt: number): (number, number)
@@ -75,6 +76,7 @@ function AvatarFeel.step(s: State, v: Vector3, dt: number, on: boolean)
 	local pitch = if on and not air then s.sprint * 0.13 + math.clamp(s.push / 900, -0.13, 0.1) else 0
 	s.pitch, s.pitchV = spring(s.pitch, s.pitchV, pitch, 13, 0.8, dt)
 	-- Landing.
+	s.landed = 0
 	if not on then
 		s.fall = 0
 	elseif v.Y < -FALL then
@@ -82,6 +84,7 @@ function AvatarFeel.step(s: State, v: Vector3, dt: number, on: boolean)
 	elseif s.fall > 0 and v.Y > -10 then
 		-- (Running on, they roll through it.)
 		local hard = math.clamp((s.fall - 10) / 90, 0, 1)
+		s.landed = math.max(0.05, hard)
 		s.dipV += (6 + 20 * hard) * (1 - 0.45 * math.clamp(flat / SPRINT, 0, 1))
 		s.fall = 0
 	end

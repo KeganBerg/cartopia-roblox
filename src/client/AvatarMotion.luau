@@ -8,6 +8,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local InView = require(script.Parent:WaitForChild("InView")) :: any
+local Footsteps = require(script.Parent:WaitForChild("Footsteps"))
 local Feel = require(Shared:WaitForChild("AvatarFeel"))
 
 local AvatarMotion = {}
@@ -18,7 +19,7 @@ local NEAR, NEAR_LOW = 110, 55 -- studs from the camera
 local JOINTS = { "Root", "Waist", "Neck", "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow" }
 
 type Joint = { name: string, it: any, base: CFrame, put: CFrame? }
-type Set = { character: Model, humanoid: Humanoid, root: BasePart, joints: { Joint }, body: Feel.Body, state: Feel.State, at: Vector3 }
+type Set = { character: Model, humanoid: Humanoid, root: BasePart, joints: { Joint }, body: Feel.Body, state: Feel.State, at: Vector3, feet: Footsteps.Feet? }
 
 local sets: { [Player]: Set } = {}
 
@@ -58,7 +59,7 @@ local function meet(character: Model): Set?
 	return {
 		character = character, humanoid = humanoid, root = root, joints = joints,
 		body = { hip = (thigh + shin) * 1.28, thigh = thigh, shin = shin },
-		state = Feel.new(), at = root.Position,
+		state = Feel.new(), at = root.Position, feet = Footsteps.new(character),
 	}
 end
 
@@ -104,7 +105,7 @@ local function onFoot(p: Player, s: Set): boolean
 	return p:GetAttribute("Ski") == nil and not s.root.Anchored and not s.humanoid.Sit and not s.humanoid.PlatformStand and s.humanoid.Health > 0 and STANDING[s.humanoid:GetState()] == true
 end
 
-local function stepOne(p: Player, s: Set, dt: number, seen: boolean)
+local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: number, low: boolean)
 	local at = s.root.Position
 	-- (Put somewhere else: nothing they did with their legs.)
 	if (at - s.at).Magnitude > 12 then
@@ -113,11 +114,22 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean)
 	s.at = at
 	local on = onFoot(p, s)
 	Feel.step(s.state, s.root.AssemblyLinearVelocity, dt, on)
+	if on and s.feet then
+		Footsteps.step(s.feet, s.character, s.root, s.state.speed, s.state.sprint, s.state.landed, s.state.push, away, low, dt)
+	end
 	if not on or not seen or Feel.still(s.state) then
 		off(s.joints)
 		return
 	end
 	lay(s.joints, Feel.adds(s.state, s.body))
+end
+
+local function forget(p: Player)
+	local s = sets[p]
+	sets[p] = nil
+	if s and s.feet then
+		Footsteps.drop(s.feet)
+	end
 end
 
 local function step(dt: number)
@@ -126,20 +138,21 @@ local function step(dt: number)
 	end
 	local cam = workspace.CurrentCamera
 	local eye = if cam then cam.CFrame.Position else Vector3.zero
-	local near = if Detail.low() then NEAR_LOW else NEAR
+	local low = Detail.low()
+	local near = if low then NEAR_LOW else NEAR
 	local see = InView.now()
 	for _, p in Players:GetPlayers() do
 		local character = p.Character
 		local s: Set? = sets[p]
 		if s and (s.character ~= character or not s.root.Parent or not s.joints[1].it.Parent) then
-			sets[p] = nil
+			forget(p)
 			s = nil
 		end
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not character or not root or not root:IsA("BasePart") or (root.Position - eye).Magnitude > near then
 			if s then
 				off(s.joints)
-				sets[p] = nil
+				forget(p)
 			end
 			continue
 		end
@@ -148,16 +161,14 @@ local function step(dt: number)
 			sets[p] = s :: any
 		end
 		if s then
-			stepOne(p, s, dt, see(root.Position, 5 + InView.SHADOW))
+			stepOne(p, s, dt, see(root.Position, 5 + InView.SHADOW), (root.Position - eye).Magnitude, low)
 		end
 	end
 end
 AvatarMotion._step = step
 
 function AvatarMotion.start()
-	Players.PlayerRemoving:Connect(function(p: Player)
-		sets[p] = nil
-	end)
+	Players.PlayerRemoving:Connect(forget)
 	-- Before physics: after Roblox's own animations have set the joints, before they're drawn.
 	RunService.PreSimulation:Connect(step)
 end

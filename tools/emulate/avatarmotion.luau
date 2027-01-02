@@ -13,7 +13,7 @@ local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 local Emu = require("./roblox")
 local Gui = require("./gui")
-local rig = require("./r15")
+local Body = require("./r15run")
 
 local place, out = process.args[1], process.args[2]
 local s = tonumber(process.args[3] or "") or 1
@@ -54,47 +54,8 @@ do
 	print("checks ok")
 end
 
--- Parent part, child part, the attachment both have.
-local JOINTS = {
-	{ "Waist", "LowerTorso", "UpperTorso" }, { "Neck", "UpperTorso", "Head" },
-}
-for _, side in { "Left", "Right" } do
-	for _, j in { { "Hip", "LowerTorso", "UpperLeg" }, { "Knee", "UpperLeg", "LowerLeg" }, { "Ankle", "LowerLeg", "Foot" }, { "Shoulder", "UpperTorso", "UpperArm" }, { "Elbow", "UpperArm", "LowerArm" }, { "Wrist", "LowerArm", "Hand" } } do
-		table.insert(JOINTS, { side .. j[1], if j[2]:find("Torso") then j[2] else side .. j[2], side .. j[3] })
-	end
-end
 local folder = Instance.new("Folder")
 folder.Parent = game.Workspace
-
-local function at(part, name)
-	return CFrame.new(part:FindFirstChild(name .. "RigAttachment").Position)
-end
-
-local SKIN, SHIRT, TROUSERS, SHOE, HAIR = "#e0a878", "#e8503a", "#2f4a78", "#f2f2f2", "#3b2519"
-local function person(x, with)
-	local m = rig(s)
-	m.Parent = folder
-	for _, p in m:GetDescendants() do
-		if p:IsA("BasePart") then
-			local n = p.Name
-			p.Color = roblox.Color3.fromHex(if n == "Handle" then HAIR elseif n:find("Foot") then SHOE elseif n:find("Leg") or n == "LowerTorso" then TROUSERS elseif n:find("UpperTorso") or n:find("UpperArm") then SHIRT else SKIN)
-		end
-	end
-	-- (The boxes overlap at the joints with their sides level, which flickers: each a hair slimmer than the last.)
-	for n, k in { LowerTorso = 0.985, UpperArm = 0.99, LowerArm = 0.95, Hand = 0.91, UpperLeg = 0.965, LowerLeg = 0.93, Foot = 0.96 } do
-		for _, e in { "", "Left", "Right" } do
-			local p = m:FindFirstChild(e .. n)
-			if p then
-				p.Size *= Vector3.new(k, 1, k)
-			end
-		end
-	end
-	local leg = m.LeftUpperLeg
-	local thigh = math.abs(leg.LeftHipRigAttachment.Position.Y - leg.LeftKneeRigAttachment.Position.Y)
-	local low = m.LeftLowerLeg
-	local shin = math.abs(low.LeftKneeRigAttachment.Position.Y - low.LeftAnkleRigAttachment.Position.Y)
-	return { m = m, x = x, with = with, state = Feel.new(), body = { hip = (thigh + shin) * 1.28, thigh = thigh, shin = shin }, phase = 0 }
-end
 
 -- How they go: speed, turning and height at a time.
 local function course(t)
@@ -110,43 +71,12 @@ local function course(t)
 	return speed, turn, y1 + y2, v1 + v2
 end
 
--- (A stand-in for Roblox's run: legs, arms and a little bounce.)
-local function runPose(p, k)
-	local c, t = p.phase, {}
-	t.Root = CFrame.new(0, math.abs(math.sin(c)) * 0.12 * k * s, 0)
-	for _, side in { "Left", "Right" } do
-		local q = c + if side == "Left" then 0 else math.pi
-		local w = math.sin(q)
-		t[side .. "Hip"] = A((w * 0.85 + 0.15) * k, 0, 0)
-		t[side .. "Knee"] = A(-(0.35 + 0.75 * math.max(0, math.cos(q))) * k, 0, 0)
-		t[side .. "Ankle"] = A(0.15 * k, 0, 0)
-		t[side .. "Shoulder"] = A(-w * 0.9 * k, 0, 0)
-		t[side .. "Elbow"] = A(0.5 * k, 0, 0)
-	end
-	return t
+local people = {}
+for i, x in { -3.2, 3.2 } do
+	local p = Body.new(s, folder)
+	p.x, p.with, p.state = x, i == 2, Feel.new()
+	people[i] = p
 end
-local function airPose(p)
-	local t = runPose(p, 0)
-	t.LeftHip, t.LeftKnee, t.RightHip, t.RightKnee = A(0.7, 0, 0), A(-0.9, 0, 0), A(-0.1, 0, 0), A(-0.4, 0, 0)
-	t.LeftShoulder, t.RightShoulder = A(0.6, 0, -0.5), A(0.6, 0, 0.5)
-	return t
-end
-
-local function draw(p, root, t)
-	local cf = { LowerTorso = root * (t.Root or CFrame.new()) }
-	for _, j in JOINTS do
-		local a, b = p.m[j[2]], p.m[j[3]]
-		cf[j[3]] = cf[j[2]] * at(a, j[1]) * (t[j[1]] or CFrame.new()) * at(b, j[1]):Inverse()
-	end
-	for n, c in cf do
-		p.m[n].CFrame = c
-	end
-	local h = p.m:FindFirstChildOfClass("Accessory").Handle
-	h.CFrame = cf.Head * CFrame.new(p.m.Head.HairAttachment.Position) * CFrame.new(h.HairAttachment.Position):Inverse()
-end
-
-local people = { person(-3.2, false), person(3.2, true) }
-local stand = s * (0.2 + 0.83 + 0.75 + 0.1 + 0.15)
 local order, parts, frames, cams = {}, {}, {}, {}
 for _, d in folder:GetDescendants() do
 	if d:IsA("BasePart") then
@@ -173,23 +103,13 @@ for f = 0, math.floor(8.8 * FPS) - 1 do
 	local v = face:VectorToWorldSpace(Vector3.new(0, vy, -speed))
 	pos += Vector3.new(v.X, 0, v.Z) / FPS
 	for _, p in people do
-		p.phase += speed / FPS * 0.42 / s
-		local t2 = if y > 0 then airPose(p) else runPose(p, math.min(1, speed / 20))
-		p.air = (p.air or 0) + ((if y > 0 then 1 else 0) - (p.air or 0)) * 0.25
-		if p.last then
-			for n, c in t2 do
-				t2[n] = p.last[n] and p.last[n]:Lerp(c, 0.45) or c
-			end
-		end
-		p.last = table.clone(t2)
-		if p.with then
+		-- (Both run the same line, side by side.)
+		Body.step(p, CFrame.new(pos.X + p.x, p.stand + y, pos.Z) * face, speed, y > 0, 1 / FPS, p.with and function(pose)
 			Feel.step(p.state, v, 1 / FPS, true)
 			for n, c in Feel.adds(p.state, p.body) do
-				t2[n] = c * (t2[n] or CFrame.new())
+				pose[n] = c * (pose[n] or CFrame.new())
 			end
-		end
-		-- (Both run the same line, side by side.)
-		draw(p, CFrame.new(pos.X, stand + y, pos.Z) * CFrame.new(p.x, 0, 0) * face, t2)
+		end)
 	end
 	seen = if seen then seen:Lerp(pos, 0.3) else pos
 	local up = math.max(0, y - 2) * 0.8

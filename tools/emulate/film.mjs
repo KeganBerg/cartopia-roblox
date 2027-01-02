@@ -28,6 +28,9 @@ try {
   JSON.parse(readFileSync(join(ROOT, 'build/avatarfaces/list.json'), 'utf8')).forEach((t, i) => { decals[`rbxassetid://${900000001 + i}`] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/avatarfaces', t.file)).toString('base64') })
 } catch {}
 
+// (PUFF=smokehaze.png: the dust's picture, drawn by tools/auratex.)
+const puff = process.env.PUFF && 'data:image/png;base64,' + readFileSync(process.env.PUFF).toString('base64')
+
 const PAGE = `<!doctype html><style>body{margin:0;overflow:hidden}</style>
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script><script src="scene.js"></script><script type="module">
 import * as T from 'three'
@@ -61,12 +64,18 @@ const items = S.parts.map((p) => {
 })
 const cam = new T.PerspectiveCamera(camera.fov || 32, innerWidth / innerHeight, 0.1, 500)
 cam.position.set(...camera.from); cam.lookAt(...camera.at)
+const haze = window.DATA.puff && await new T.TextureLoader().loadAsync(window.DATA.puff); if (haze) haze.colorSpace = T.SRGBColorSpace
+const puffs = []
 const M = new T.Matrix4()
 window.draw = (f) => {
   const row = S.frames[f]
   // A camera that moves (and the sun's shadow with it): S.cams, one { from, at } a frame.
   const c = S.cams && S.cams[f]
   if (c) { cam.position.set(...c.from); cam.lookAt(...c.at); sun.position.set(c.at[0] + 8, c.at[1] + 22, c.at[2] + 14); sun.target.position.set(...c.at); sun.target.updateMatrixWorld(); floor.position.set(c.at[0], 0, c.at[2]) }
+  // Dust: S.puffs, a list a frame of { at, size, alpha, turn, colour }.
+  const ps = (S.puffs && S.puffs[f]) || []
+  while (puffs.length < ps.length) { const q = new T.Sprite(new T.SpriteMaterial({ map: haze, transparent: true, depthWrite: false })); w.add(q); puffs.push(q) }
+  puffs.forEach((q, i) => { const p = ps[i]; q.visible = !!p; if (p) { q.position.set(...p.at); q.position.add(cam.position.clone().sub(q.position).setLength(2.5)); q.scale.setScalar(p.size); q.material.opacity = p.alpha; q.material.rotation = p.turn; q.material.color.set(p.colour) } })
   items.forEach(({ x, scale }, i) => { const c = row.slice(i * 12, i * 12 + 12); M.set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1); x.matrix.multiplyMatrices(M, scale) })
   r.render(w, cam)
 }
@@ -77,7 +86,7 @@ window.draw(0); window.READY = true
 const dir = mkdtempSync(join(tmpdir(), 'film-'))
 const req = createRequire(join(resolve(web), 'package.json'))
 for (const f of ['three.module.js', 'three.core.js']) try { copyFileSync(join(dirname(req.resolve('three')), f), join(dir, f)) } catch {}
-writeFileSync(join(dir, 'scene.js'), `window.DATA = ${JSON.stringify({ S: scene, meshes, decals, camera })}`)
+writeFileSync(join(dir, 'scene.js'), `window.DATA = ${JSON.stringify({ S: scene, meshes, decals, camera, puff })}`)
 writeFileSync(join(dir, 'index.html'), PAGE)
 const server = createServer((q, r) => {
   const f = q.url === '/' ? 'index.html' : q.url.slice(1)
