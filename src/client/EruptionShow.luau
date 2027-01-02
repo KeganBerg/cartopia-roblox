@@ -187,7 +187,7 @@ local function buildCrater(): Crater
 	-- (The fountain: ropes of melt thrown up and falling back, sparks further, ash over it all.)
 	local jet = emitter(mouth, "Jet", { texture = "smoke", from = "#ffd76a", to = "#ff3d08", light = 1, size = { 7, 13 }, clear = { 0.05, 0.3 }, life = { 2.4, 3.6 }, rate = 70, speed = { 62, 128 }, spread = 7, pull = Vector3.new(0, -62, 0), turn = 60 })
 	local sparks = emitter(mouth, "Sparks", { texture = "sparkles", from = "#ffe08a", to = "#ff5a14", light = 1, size = { 4.5, 1 }, clear = { 0, 0.1 }, life = { 2.6, 4.4 }, rate = 60, speed = { 80, 175 }, spread = 24, pull = Vector3.new(0, -66, 0), turn = 90 })
-	local ash = emitter(mouth, "Ash", { texture = "smoke", from = "#6a4a3e", to = "#3b3434", light = 0, size = { 34, 190 }, clear = { 0.18, 0.4 }, life = { 13, 18 }, rate = 9, speed = { 34, 52 }, spread = 10, pull = Vector3.new(2.6, 0.6, 1.4), drag = 0.12, turn = 9 })
+	local ash = emitter(mouth, "Ash", { texture = "smoke", from = "#6a4a3e", to = "#3b3434", light = 0, size = { 36, 190 }, clear = { 0.06, 0.26 }, life = { 13, 18 }, rate = 9, speed = { 34, 52 }, spread = 10, pull = Vector3.new(2.6, 0.6, 1.4), drag = 0.12, turn = 9 })
 	at[mouth] = nil :: any
 	move(mouth, CFrame.new(V.x, Show.FULL, V.z))
 	local bombs, tails, knobs = {}, {}, {}
@@ -340,7 +340,7 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 	local many = if low then 0.45 else 1
 	on(c.jet, force > 0.02, 70 * force * many)
 	on(c.sparks, force > 0.02, 60 * force * many)
-	on(c.ash, blowing and st.t < Eruption.OVER - 20, (4 + 6 * force) * many)
+	on(c.ash, blowing and st.t < Eruption.OVER - 20, (2.4 + 3.2 * force) * many)
 	-- Glowing bombs thrown clear, one after another.
 	for i, b in c.bombs do
 		local T = 5.2

@@ -61,11 +61,13 @@ function LavaFlow.load()
 				left += if got then 0 else 1
 			end
 			if left == 0 then
-				break
+				loaded = true
+				return
 			end
 			task.wait(math.min(try, 5))
 		end
-		loaded = true
+		-- (They never came: the old lava stays, and the next place that flows asks again.)
+		loading = false
 	end)
 end
 

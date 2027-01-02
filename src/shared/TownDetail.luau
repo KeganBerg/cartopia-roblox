@@ -19,6 +19,7 @@ export type Box = {
 	tint: string?, -- (and its glass's own colour, lit up or not)
 	block: boolean?, -- a plain upright block: fills its box (not a mesh, ball or turned piece)
 	vehicle: boolean?,
+	lamp: string?, -- a lamp's glass: "block" or "ball"
 	slope: Slope?, -- a slab tilted towards the front, back or a side
 }
 -- A tilted slab: its middle, width along the wall, run down the slope, thickness, which way is down
@@ -273,6 +274,23 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		stoneOf[w] = if l > 0.72 then mix("aab1b6", w.c, 0.25) elseif l < 0.2 then mix("7d868d", w.c, 0.15) else mix("e3e6e8", w.c, 0.12)
 	end
 
+	-- The sides of the smaller blocks a window may sit on (a bay, a dormer, a tower's top): for their
+	-- windows' frames only.
+	local minor: { Face } = {}
+	for _, b in boxes do
+		if b.block and not b.pane and not b.vehicle and not b.lamp and not trimOf[b] and b.m ~= "Glass" and b.m ~= "Neon" then
+			local x, y, z = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
+			if y >= 2.2 and math.min(x, z) >= 0.7 and math.max(x, z) >= 1.8 then
+				local l = bright(b.c)
+				trimOf[b] = if l < 0.2 then "9aa5ad" elseif l > 0.8 then "d3d9dd" else "f2f4f5"
+				stoneOf[b] = if l > 0.72 then mix("aab1b6", b.c, 0.25) elseif l < 0.2 then mix("7d868d", b.c, 0.15) else mix("e3e6e8", b.c, 0.12)
+				for _, f in facesOf(b) do
+					table.insert(minor, f)
+				end
+			end
+		end
+	end
+
 	-- ---- Windows
 	local panes: { Box } = {}
 	for _, p in boxes do
@@ -470,11 +488,16 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		-- The face it's on: the nearest behind it.
 		local best: Face? = nil
 		local br: Rect? = nil
-		for _, f in faces do
-			local r = rectOn(f, p)
-			if r.n1 - r.n0 <= 0.8 and r.n1 > 0 and r.n0 < 1.2 and r.u0 > f.u0 - 0.2 and r.u1 < f.u1 + 0.2 and r.v0 > f.v0 - 0.2 and r.v1 < f.v1 + 0.2 then
-				if not br or r.n1 < br.n1 then
-					best, br = f, r
+		for _, set in { faces, minor } do
+			if best then
+				break
+			end
+			for _, f in set do
+				local r = rectOn(f, p)
+				if r.n1 - r.n0 <= 0.8 and r.n1 > 0 and r.n0 < (if set == minor then 0.3 else 1.2) and r.u0 > f.u0 - 0.2 and r.u1 < f.u1 + 0.2 and r.v0 > f.v0 - 0.2 and r.v1 < f.v1 + 0.2 then
+					if not br or r.n1 < br.n1 then
+						best, br = f, r
+					end
 				end
 			end
 		end
@@ -498,6 +521,21 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		end
 		local w, h = r.u1 - r.u0, r.v1 - r.v0
 		if w < 1.1 or h < 1.1 or (plain and f.wall.m == "SmoothPlastic") then
+			continue
+		end
+		-- (Mostly behind something bigger standing out from the wall, a porch's gable say: what shows of
+		-- it is only a corner, and a frame round that looks loose.)
+		local behind = 0
+		for _, b in near(f) do
+			if b ~= p and b ~= f.wall and not b.pane and not b.slope then
+				local q = rectOn(f, b)
+				if q.n1 > r.n1 + 0.5 and q.u1 - q.u0 > w and q.v1 - q.v0 > 1.5 then
+					local over = math.max(0, math.min(q.u1, r.u1) - math.max(q.u0, r.u0)) * math.max(0, math.min(q.v1, r.v1) - math.max(q.v0, r.v0))
+					behind = math.max(behind, over / (w * h))
+				end
+			end
+		end
+		if behind > 0.5 then
 			continue
 		end
 		local trim, stone = trimOf[f.wall], stoneOf[f.wall]
@@ -637,6 +675,18 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 	local windowPieces = table.clone(out)
 
 	-- ---- Shutters and doors
+	-- Whether an opening is a garage's open bay: as high as the roller shutter beside it.
+	local function bay(f: Face, d: Box, r: Rect): boolean
+		for _, b in near(f) do
+			if b ~= d and b.block and not b.pane and b.m == "Metal" then
+				local q = rectOn(f, b)
+				if q.u1 - q.u0 >= 3 and q.n1 - q.n0 <= 0.8 and q.v1 - q.v0 >= 5 and math.abs(q.v1 - r.v1) < 0.5 and math.abs(q.v0 - r.v0) < 0.8 then
+					return true
+				end
+			end
+		end
+		return false
+	end
 	for _, d in boxes do
 		if d.pane or not d.block or d.vehicle then
 			continue
@@ -665,7 +715,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				if clear(f, mid - 0.9, mid + 0.9, r.v0 + 0.45, r.v0 + 1.3, r.n1, r.n1 + 0.3) then
 					on(f, mid - 0.5, mid + 0.5, r.v0 + 0.55, r.v0 + 0.72, r.n1 - 0.02, r.n1 + 0.2, "2b3136", "Metal")
 				end
-			elseif (d.m == "Wood" or d.m == "WoodPlanks" or d.m == "SmoothPlastic") and w >= 2.2 and w <= 5 and h <= 9.5 and h > w * 1.25 then
+			elseif (d.m == "Wood" or d.m == "WoodPlanks" or d.m == "SmoothPlastic") and w >= 2.2 and w <= 5 and h <= 9.5 and h > w * 1.25 and not bay(f, d, r) then
 				local trim = trimOf[f.wall]
 				local function side(u0: number, u1: number, v0: number, v1: number): boolean
 					return clear(f, u0, u1, v0, v1, 0.02, r.n1 + 0.2)
@@ -695,6 +745,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 	end
 
 	-- ---- The walls' own dressings
+	local pipes: { { number } } = {}
 	for _, f in faces do
 		if rest then
 			rest()
@@ -776,15 +827,14 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		-- Under the roof's edge: a moulding, with brackets below it on masonry.
 		if strip(f.v1 - 0.75, f.v1 - 0.05, 0.42, if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic", if side then 0 else 0.42, 1, true) > L * 0.5 and masonry and not f.back and H >= 9 then
 			local n = math.max(3, math.floor(L / 2.6))
+			for _, q in mine do
+				if q.v1 > f.v1 - 1.65 then
+					n = -1 -- (Its top windows reach up among them: one here and there looks like a mistake.)
+				end
+			end
 			for i = 0, n do
 				local u = f.u0 + 0.5 + (L - 1) * i / n
-				local open = true
-				for _, q in mine do
-					if q.u0 < u + 0.4 and q.u1 > u - 0.4 and q.v1 > f.v1 - 1.65 then
-						open = false
-					end
-				end
-				if open and clear(f, u - 0.3, u + 0.3, f.v1 - 1.6, f.v1 - 0.75, 0.02, 0.7) then
+				if clear(f, u - 0.3, u + 0.3, f.v1 - 1.6, f.v1 - 0.75, 0.02, 0.7) then
 					on(f, u - 0.28, u + 0.28, f.v1 - 1.5, f.v1 - 0.7, -0.05, 0.36, stone, "Limestone")
 				end
 			end
@@ -811,10 +861,31 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		if not f.front and H >= 7 and f.v0 < 2.5 then
 			local spots = if f.sign > 0 and side then { f.u0 + 1.9, f.u0 + 2.9, f.u1 - 1.9 } else { f.u1 - 1.9, f.u1 - 2.9, f.u0 + 1.9 }
 			for _, u in spots :: { number } do
+				-- (One to a corner: the back's keeps away from the side's.)
+				local at = if side then { f.plane, u } else { u, f.plane }
+				local taken = false
+				for _, q in pipes do
+					taken = taken or math.abs(q[1] - at[1]) + math.abs(q[2] - at[2]) < 7
+				end
+				if taken then
+					break
+				end
 				if clear(f, u - 0.45, u + 0.45, f.v0 + 0.2, f.v1 - 0.8, 0.02, 0.95) then
 					local pipe = if bright(w.c) > 0.45 then mix("8d979e", w.c, 0.15) else "5b656c"
-					on(f, u - 0.25, u + 0.25, f.v0 + 0.5, f.v1 - 0.8, 0.5, 1, pipe, "Metal", nil, "Cyl")
-					on(f, u - 0.36, u + 0.36, f.v1 - 1.35, f.v1 - 0.76, 0.38, 1.1, pipe, "Metal")
+					table.insert(pipes, at)
+					-- (On up the next storeys' wall, where that stands right over this one.)
+					local top = f.v1
+					for _ = 1, 3 do
+						for _, g in faces do
+							if g.axis == f.axis and g.sign == f.sign and g.wall ~= w and math.abs(g.plane - f.plane) < 0.35 and math.abs(g.v0 - top) < 1.2 and g.v1 > top + 2 and u > g.u0 + 0.5 and u < g.u1 - 0.5 and clear(g, u - 0.45, u + 0.45, g.v0 + 1, g.v1 - 0.8, 0.02, 1.3) then
+								top = g.v1
+								on(f, u - 0.36, u + 0.36, (g.v0 + g.v1) / 2, (g.v0 + g.v1) / 2 + 0.22, -0.4, 1.06, mix(pipe, "20262b", 0.3), "Metal")
+								break
+							end
+						end
+					end
+					on(f, u - 0.25, u + 0.25, f.v0 + 0.5, top - 0.8, 0.5, 1, pipe, "Metal", nil, "Cyl")
+					on(f, u - 0.36, u + 0.36, top - 1.35, top - 0.76, 0.38, 1.1, pipe, "Metal")
 					on(f, u - 0.27, u + 0.27, f.v0 + 0.1, f.v0 + 0.62, 0.48, 1.5, pipe, "Metal")
 					for _, k in { 0.3, 0.68 } do
 						on(f, u - 0.36, u + 0.36, f.v0 + H * k, f.v0 + H * k + 0.22, -0.05, 1.06, mix(pipe, "20262b", 0.3), "Metal")
@@ -875,8 +946,12 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		if top - base < 4 then
 			continue
 		end
-		for _, sx in { -1, 1 } do
-			for _, sz in { 1, -1 } do
+		local fronts = 0 -- (front corners that got theirs)
+		for _, sz in { 1, -1 } do
+			if sz < 0 and fronts == 0 then
+				break -- (None at the front: none at the back either, where they'd just stick out.)
+			end
+			for _, sx in { -1, 1 } do
 				local cx, cz = if sx > 0 then w.x1 else w.x0, if sz > 0 then w.z1 else w.z0
 				-- (What stands at this corner at all.)
 				local by = {}
@@ -923,8 +998,11 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 						while #out > before do
 							table.remove(out)
 						end
+					elseif sz > 0 then
+						fronts += 1
 					end
 				else
+					fronts = 1
 					corner(base, top, 0.75, 0.75, 0.24, trimOf[w], "SmoothPlastic", true)
 				end
 			end
@@ -991,7 +1069,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		-- (Lamps hang under some: a shorter edge leaves them in sight.)
 		local deep = 0.95
 		for _, b in boxes do
-			if b.m == "Neon" and drops == 0 and b.y1 > lowY - 1.1 and b.y0 < lowY and b.x0 < a.x1 and b.x1 > a.x0 and b.z0 < a.z1 and b.z1 > a.z0 then
+			if (b.m == "Neon" or b.lamp) and drops == 0 and b.y1 > lowY - 1.1 and b.y0 < lowY and b.x0 < a.x1 and b.x1 > a.x0 and b.z0 < a.z1 and b.z1 > a.z0 then
 				deep = math.clamp(lowY - 0.45 - b.y0, 0.35, deep)
 			end
 		end
@@ -1006,6 +1084,159 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			local x, z = if s.axis == "x" then s.x + s.sign * o else s.x + u, if s.axis == "x" then s.z + u else s.z + s.sign * o
 			local drop = math.max(deep, drops + 0.15) + (if odd then 0 else 0.15)
 			add({ x = x, y = lowY - drop / 2 + 0.15, z = z, w = if s.axis == "x" then 0.14 else step - 0.03, h = drop, d = if s.axis == "x" then step - 0.03 else 0.14, c = if odd then stripe else a.c, m = "Fabric", far = true })
+		end
+	end
+
+	-- ---- The backs of rooftop signs: a steel frame on the board, and struts down to the roof
+	for _, b in boxes do
+		local w, h, d = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
+		if not b.block or b.pane or b.vehicle or b.lamp or b.slope or b.m == "Glass" or b.m == "Neon" or d > 1 or d < 0.25 or w < 6 or h < 2 or w < h * 1.3 or b.y0 < 7 then
+			continue
+		end
+		-- (Its front is the side with the lettering's panel on it; nothing on the back.)
+		local front = false
+		for _, o in boxes do
+			if o ~= b and o.z1 > b.z1 and o.z0 < b.z1 + 0.2 and o.z1 - o.z0 < 0.5 and o.x0 > b.x0 - 0.1 and o.x1 < b.x1 + 0.1 and o.y0 > b.y0 - 0.1 and o.y1 < b.y1 + 0.1 and o.x1 - o.x0 > w * 0.7 then
+				front = true
+				break
+			end
+		end
+		-- (Lettering on the back too, or hard against a wall: its back isn't seen, or is a front.)
+		local hidden = false
+		for _, o in boxes do
+			if o ~= b and o.z0 < b.z0 and o.z1 > b.z0 - 0.2 and o.x1 - o.x0 > w * 0.6 and o.y1 - o.y0 > h * 0.6 and o.x0 < b.x1 and o.x1 > b.x0 and o.y0 < b.y1 - 0.5 and o.y1 > b.y0 + 0.5 then
+				hidden = true
+				break
+			end
+		end
+		if not front or hidden then
+			continue
+		end
+		local steel = if bright(b.c) < 0.3 then "8b959b" else "4a555c"
+		local f: Face = { axis = "z", sign = -1, plane = b.z0, u0 = b.x0, u1 = b.x1, v0 = b.y0, v1 = b.y1, wall = b, front = false, back = true }
+		for _, v in { b.y0 + 0.3, (b.y0 + b.y1) / 2, b.y1 - 0.3 } do
+			for _, g in runs(f, b.x0 + 0.1, b.x1 - 0.1, v - 0.11, v + 0.11, 0.02, 0.2, 0.4) do
+				on(f, g[1], g[2], v - 0.11, v + 0.11, -0.03, 0.2, steel, "Metal", true)
+			end
+		end
+		local n = math.max(2, math.floor(w / 3.4 + 0.5))
+		-- The flat roof behind it, if it stands on one.
+		local ground: number? = nil
+		for _, o in boxes do
+			if o ~= b and o.block and not o.pane and o.y1 <= b.y0 + 0.4 and o.y1 > b.y0 - 2.5 and o.x0 < b.x0 + 1 and o.x1 > b.x1 - 1 and o.z0 < b.z0 - 1.5 and o.z1 > b.z0 - 0.5 and (not ground or o.y1 > ground) then
+				ground = o.y1
+			end
+		end
+		for i = 0, n do
+			local u = b.x0 + 0.35 + (w - 0.7) * i / n
+			if not clear(f, u - 0.15, u + 0.15, b.y0 + 0.05, b.y1 - 0.05, 0.14, 0.4) then
+				continue
+			end
+			on(f, u - 0.11, u + 0.11, b.y0 + 0.05, b.y1 - 0.05, 0.14, 0.34, steel, "Metal")
+			if ground and (i == 0 or i == n or (n >= 4 and i == n // 2)) then
+				local y0, y1 = ground :: number, b.y0 + h * 0.62
+				local out1 = math.clamp((y1 - y0) * 0.6, 0.8, 2.6)
+				if free(u - 0.35, u + 0.35, y0 + 0.1, y1, b.z0 - out1 - 0.5, b.z0 - 0.4, b, nil, boxes) and free(u - 0.3, u + 0.3, y0 - 0.2, y0 - 0.1, b.z0 - out1 - 0.4, b.z0 - out1 + 0.4, b, nil, boxes) == false then
+					local tilt = math.atan2(y1 - y0, out1)
+					local long = math.sqrt((y1 - y0) ^ 2 + out1 ^ 2)
+					local zm = b.z0 - 0.24 - out1 / 2
+					local s: Slope = { x = u, y = (y0 + y1) / 2, z = zm, wide = 0.2, run = long, thick = 0.2, axis = "z", sign = -1, tilt = tilt }
+					add({ x = u, y = (y0 + y1) / 2, z = zm, w = 0.2, h = 0.2, d = long, c = steel, m = "Metal", slope = s })
+					-- (Its foot, bolted down.)
+					add({ x = u, y = y0 + 0.07, z = b.z0 - 0.24 - out1, w = 0.6, h = 0.14, d = 0.6, c = steel, m = "Metal" })
+				end
+			end
+		end
+	end
+
+	-- ---- Lanterns: a dark metal frame round each lamp's plain glass
+	for _, b in boxes do
+		local w, h, d = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
+		if not b.lamp or b.vehicle or math.min(w, h, d) < 0.35 or math.max(w, h, d) > 1.9 then
+			continue
+		end
+		local x, z = (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2
+		local IRON = "2b323b"
+		local function piece(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, s: string?)
+			add({ x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = (z0 + z1) / 2, w = x1 - x0, h = y1 - y0, d = z1 - z0, c = IRON, m = "Metal", s = s })
+		end
+		-- What stands close by, but for the wall or post it's fixed into.
+		local by = {}
+		for _, o in boxes do
+			if o ~= b and o.x0 < b.x1 + 1 and o.x1 > b.x0 - 1 and o.y0 < b.y1 + 1 and o.y1 > b.y0 - 1 and o.z0 < b.z1 + 1 and o.z1 > b.z0 - 1 then
+				local into = o.x0 < b.x1 and o.x1 > b.x0 and o.z0 < b.z1 and o.z1 > b.z0 and math.min(o.y1, b.y1) - math.max(o.y0, b.y0) > h * 0.6
+				if not into then
+					table.insert(by, o)
+				end
+			end
+		end
+		-- Whether there's room over it (the cabin's has a roof already), and under it.
+		local function room(y0: number, y1: number, k: number): boolean
+			return free(x - w * k, x + w * k, y0, y1, z - d * k, z + d * k, b, nil, by)
+		end
+		-- (Under it, an awning its top is tucked behind doesn't count.)
+		local below = {}
+		for _, o in by do
+			if not o.slope and o.y1 < b.y0 + 0.1 then
+				table.insert(below, o)
+			end
+		end
+		local function under(y0: number, y1: number, k: number): boolean
+			return free(x - w * k, x + w * k, y0, y1, z - d * k, z + d * k, b, nil, below)
+		end
+		if b.lamp == "ball" then
+			-- A globe: the cup it sits in and a small crown.
+			if w >= 0.75 and free(x - 0.2, x + 0.2, b.y0 - 0.3, b.y0 - 0.05, z - 0.2, z + 0.2, b, nil, by) then
+				-- (Hung from above, not on a post.)
+				piece(x - w * 0.33, x + w * 0.33, b.y1 - h * 0.15, b.y1 + 0.05, z - w * 0.33, z + w * 0.33, "Cyl")
+			elseif w >= 0.75 then
+				piece(x - w * 0.33, x + w * 0.33, b.y0 - 0.06, b.y0 + h * 0.15, z - w * 0.33, z + w * 0.33, "Cyl")
+				if room(b.y1 + 0.02, b.y1 + 0.3, 0.2) then
+					piece(x - w * 0.2, x + w * 0.2, b.y1 - h * 0.06, b.y1 + 0.08, z - w * 0.2, z + w * 0.2, "Cyl")
+					piece(x - 0.07, x + 0.07, b.y1 + 0.08, b.y1 + 0.28, z - 0.07, z + 0.07)
+				end
+			end
+			continue
+		end
+		local t = math.clamp(math.min(w, d) * 0.16, 0.08, 0.14)
+		if h < math.max(w, d) * 0.72 then
+			-- A wide, low one (over a garage door): a hood and two ends.
+			local over = room(b.y1 + 0.02, b.y1 + 0.1, 0.45)
+			if over then
+				piece(b.x0 - 0.12, b.x1 + 0.12, b.y1 - 0.02, b.y1 + 0.1, b.z0 - 0.02, b.z1 + 0.16)
+			end
+			local top = if over then b.y1 - 0.02 else b.y1 + 0.02
+			if under(b.y0 - 0.12, b.y0 - 0.02, 0.45) then
+				piece(b.x0 - 0.09, b.x1 + 0.09, b.y0 - 0.11, b.y0 - 0.01, b.z0 - 0.02, b.z1 + 0.1)
+			end
+			if w >= d then
+				piece(b.x0 - 0.06, b.x0 + 0.06, b.y0 - 0.05, top, b.z0 - 0.04, b.z1 + 0.06)
+				piece(b.x1 - 0.06, b.x1 + 0.06, b.y0 - 0.05, top, b.z0 - 0.04, b.z1 + 0.06)
+			else
+				piece(b.x0 - 0.03, b.x1 + 0.03, b.y0 - 0.05, top, b.z0 - 0.06, b.z0 + 0.06)
+				piece(b.x0 - 0.03, b.x1 + 0.03, b.y0 - 0.05, top, b.z1 - 0.06, b.z1 + 0.06)
+			end
+			continue
+		end
+		-- Four corner bars, a foot, a stepped roof and its finial.
+		for _, i in { -1, 1 } do
+			for _, j in { -1, 1 } do
+				local cx, cz = x + i * (w / 2 - t / 2 + 0.03), z + j * (d / 2 - t / 2 + 0.03)
+				piece(cx - t / 2, cx + t / 2, b.y0 + 0.02, b.y1 - 0.02, cz - t / 2, cz + t / 2)
+			end
+		end
+		if under(b.y0 - 0.12, b.y0 - 0.02, 0.45) then
+			piece(b.x0 - 0.1, b.x1 + 0.1, b.y0 - 0.1, b.y0 + 0.04, b.z0 - 0.1, b.z1 + 0.1)
+			if under(b.y0 - 0.3, b.y0 - 0.12, 0.2) then
+				piece(x - w * 0.18, x + w * 0.18, b.y0 - 0.24, b.y0 - 0.1, z - d * 0.18, z + d * 0.18)
+			end
+		end
+		if room(b.y1 + 0.02, b.y1 + 0.12, 0.45) then
+			piece(b.x0 - 0.15, b.x1 + 0.15, b.y1 - 0.04, b.y1 + 0.1, b.z0 - 0.15, b.z1 + 0.15)
+			if room(b.y1 + 0.12, b.y1 + 0.5, 0.3) then
+				piece(x - w * 0.34, x + w * 0.34, b.y1 + 0.1, b.y1 + 0.28, z - d * 0.34, z + d * 0.34)
+				piece(x - 0.07, x + 0.07, b.y1 + 0.28, b.y1 + 0.44, z - 0.07, z + 0.07)
+			end
 		end
 	end
 
