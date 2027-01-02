@@ -4,6 +4,7 @@
 --
 -- A player's own part is saved inside the record's boosts table, under "hq" (as server/Homes' is):
 --   got    { ["1"] = true }: the level prizes they've had, once ever in any crew
+--   hang   the day (UTC, "2027-01-02") they last had the hanging-out prize
 --   owed   { id, n, crew }: a chip-in on its way from their town to the fund. It's saved with the
 --          town the coins left, so if the server dies in between, the next one they join either
 --          finds it in the fund or hands the coins back.
@@ -16,7 +17,7 @@ local Desk = {}
 Desk.__index = Desk
 
 -- The parts of "hq" this version knows (Saves.carry).
-Desk.KNOWS = { got = true, owed = true }
+Desk.KNOWS = { got = true, owed = true, hang = true }
 
 export type Deps = {
 	hq: any, -- server/CrewHQ
@@ -46,18 +47,20 @@ function Desk.load(self: any, userId: number, saved: any)
 	self.raw[userId] = saved
 	local got = {}
 	local owed = nil
+	local hang = nil
 	if type(saved) == "table" then
 		for k, v in (if type(saved.got) == "table" then saved.got else {}) :: any do
 			if v == true then
 				got[tostring(k)] = true
 			end
 		end
+		hang = if type(saved.hang) == "string" then saved.hang else nil
 		local o = saved.owed
 		if type(o) == "table" and type(o.id) == "string" and type(o.crew) == "string" and type(o.n) == "number" then
 			owed = { id = o.id, crew = o.crew, n = o.n }
 		end
 	end
-	self.states[userId] = { got = got, owed = owed }
+	self.states[userId] = { got = got, owed = owed, hang = hang }
 end
 
 function Desk.toSave(self: any, userId: number): any
@@ -65,10 +68,10 @@ function Desk.toSave(self: any, userId: number): any
 	if not s then
 		return self.raw[userId]
 	end
-	if next(s.got) == nil and not s.owed then
+	if next(s.got) == nil and not s.owed and not s.hang then
 		return nil
 	end
-	return { got = table.clone(s.got), owed = if s.owed then table.clone(s.owed) else nil }
+	return { got = table.clone(s.got), owed = if s.owed then table.clone(s.owed) else nil, hang = s.hang }
 end
 
 function Desk.forget(self: any, userId: number)
@@ -145,6 +148,26 @@ function Desk.pay(self: any, userId: number, crewId: string): { number }
 	end)
 	self.deps.save(userId)
 	return due
+end
+
+-- Whether today's hanging-out prize is still to be had, and paying it. True when it was paid.
+function Desk.canHang(self: any, userId: number, day: string): boolean
+	local s = self.states[userId]
+	return s ~= nil and s.hang ~= day
+end
+function Desk.hung(self: any, userId: number, day: string): boolean
+	if not self:canHang(userId, day) or not self.deps.towns:isOpen(userId) then
+		return false
+	end
+	local s = self.states[userId]
+	local H = Rules.HANG
+	self.deps.towns:_with(userId, function(st: any)
+		s.hang = day
+		self.deps.store.useGame.setState({ coins = (st.coins or 0) + H.coins, bucks = (st.bucks or 0) + H.gems })
+		st.toast("🏠 Good times at the HQ! 5,000 coins and 25 gems")
+	end)
+	self.deps.save(userId)
+	return true
 end
 
 -- ---- What players ask for -----------------------------------------------------------------------

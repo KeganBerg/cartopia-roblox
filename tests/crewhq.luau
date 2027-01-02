@@ -5,6 +5,7 @@
 local Rules = require("../src/shared/CrewHQ")
 local CrewHQ = require("../src/server/CrewHQ")
 local Desk = require("../src/server/HQDesk")
+local Row = require("../src/server/CrewRow")
 
 local function expectEq(a, b, what)
 	if a ~= b then
@@ -258,5 +259,120 @@ return function(test)
 		w.desk:handle(1, "hqChip", 10)
 		expectEq(w.store.data["h:c"].pool.deep, true, "its new things")
 		expectEq(w.store.data["h:c"].v, 9, "its version")
+	end)
+
+	test("crew hq: trophies are counted once each", function()
+		local hq = Rules.load({ level = 1 })
+		Rules.addBonus(hq, "goal", "w1", { "w1" })
+		Rules.addBonus(hq, "goal", "w1", { "w1" })
+		Rules.addBonus(hq, "war", "w1", { "w1" })
+		expectEq(hq.done.goal, 1, "goals")
+		expectEq(hq.done.war, 1, "wars")
+	end)
+
+	test("crew hq: hanging out pays once a day", function()
+		local w = make()
+		local before = w.towns[1].coins
+		expectEq(w.desk:hung(1, "2027-01-02"), true, "paid")
+		expectEq(w.desk:hung(1, "2027-01-02"), false, "not twice")
+		expectEq(w.towns[1].coins - before, 5000, "coins")
+		expectEq(w.towns[1].bucks, 25, "gems")
+		local saved = w.desk:toSave(1)
+		w.desk:load(1, saved)
+		expectEq(w.desk:canHang(1, "2027-01-02"), false, "remembered")
+		expectEq(w.desk:canHang(1, "2027-01-03"), true, "the next day")
+	end)
+
+	-- ---- Crew Row (server/CrewRow) ----
+	local function row()
+		local w = { now = 1000, hqs = {} }
+		local function crew(id, ...)
+			local members = {}
+			for i, uid in { ... } do
+				members[tostring(uid)] = { name = `D{uid}`, role = if i == 1 then "leader" else "member", at = i }
+			end
+			w.hqs[id] = Rules.load({ level = 1 })
+			return { id = id, name = id, tag = id, emblem = "🐺", color = "#123456", members = members }
+		end
+		w.crew = crew
+		w.row = Row.new({
+			hq = { get = function(_, id)
+				return w.hqs[id], true
+			end },
+			clock = function()
+				return w.now
+			end,
+			facts = function()
+				return { lift = 1, trophies = { wins = 2 } }
+			end,
+		})
+		return w
+	end
+
+	test("crew row: a warehouse while a driver's here", function()
+		local w = row()
+		local a, b = w.crew("a", 1, 2), w.crew("b", 3)
+		w.hqs.b.level = 0
+		w.row:seen(1, a)
+		w.row:seen(3, b)
+		w.row:refresh({})
+		expectEq(w.row:slotOf("a"), 1, "a has the first")
+		expectEq(w.row:slotOf("b"), nil, "no headquarters, no warehouse")
+		w.hqs.a.cars["1"] = { car = { model = "x" }, at = 1 }
+		local look = w.row:look(1)
+		expectEq(look.drivers[1].id, 1, "leader first")
+		expectEq(look.lift.model, "x", "the top racer's car is on the lift")
+		expectEq(look.trophies.wins, 2, "trophies")
+		-- Gone once they leave, but not while someone's inside.
+		w.row:seen(1, nil)
+		w.row:refresh({ [1] = true })
+		expectEq(w.row:slotOf("a"), 1, "someone's inside")
+		w.row:refresh({})
+		expectEq(w.row:slotOf("a"), nil, "freed")
+	end)
+
+	test("crew row: the seventh crew can still go in", function()
+		local w = row()
+		for i = 1, 7 do
+			w.row:seen(i, w.crew(`c{i}`, i))
+		end
+		w.row:refresh({})
+		expectEq(w.row:slotOf("c7"), nil, "all six taken")
+		local c7 = w.row.crewOf[7]
+		local busy = { [1] = true, [2] = true, [4] = true, [5] = true, [6] = true }
+		expectEq(w.row:give(c7, busy, true), 3, "the empty one")
+		busy[3] = true
+		expectEq(w.row:give(w.row.crewOf[3], busy, true), nil, "all busy")
+		-- Kept while they're on their way.
+		expectEq(w.row:give(w.row.crewOf[3], {}, true), 1, "not the one just asked for")
+	end)
+
+	test("crew row: who may come in", function()
+		local w = row()
+		local a = w.crew("a", 1)
+		w.row:seen(1, a)
+		w.row:seen(2, w.crew("b", 2))
+		expectEq(w.row:welcome(2, { crew = "a", door = "open" }), true, "open door")
+		expectEq(w.row:welcome(2, { crew = "a", door = "crew" }), false, "crew only")
+		expectEq(w.row:welcome(1, { crew = "a", door = "crew" }), true, "its own")
+	end)
+
+	test("crew row: hanging out takes three crewmates", function()
+		local w = row()
+		local a = w.crew("a", 1, 2, 3)
+		for i = 1, 3 do
+			w.row:seen(i, a)
+		end
+		w.row:seen(9, w.crew("b", 9))
+		w.row:refresh({})
+		local n = w.row:slotOf("a")
+		local done = w.row:hangStep({ [1] = n, [2] = n, [9] = n }, 400)
+		expectEq(#done, 0, "two and a visitor don't count")
+		done = w.row:hangStep({ [1] = n, [2] = n, [3] = n }, 299)
+		expectEq(#done, 0, "not yet")
+		done = w.row:hangStep({ [1] = n, [2] = n, [3] = n }, 1)
+		expectEq(#done, 3, "all three")
+		done = w.row:hangStep({ [1] = n, [2] = n, [3] = n }, 60)
+		expectEq(#done, 0, "once")
 	end)
 end

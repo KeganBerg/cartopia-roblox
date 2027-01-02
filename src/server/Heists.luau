@@ -1357,24 +1357,29 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 			end
 		end
 	end
-	-- The planning table in The Hideout: E opens the card.
+	-- The planning table in The Hideout: E opens the card. (So do the crew headquarters' own tables:
+	-- server/CrewRow, through extra.tables.)
+	local function plan(player: Player)
+		local GetIn = require(script.Parent:WaitForChild("GetIn")) :: any
+		if GetIn.racing(player) then
+			return
+		end
+		local uid = player.UserId
+		task.spawn(function()
+			local info = Server.tableInfo(self, uid, level(uid))
+			event:FireClient(player, "table", info)
+		end)
+	end
+	if extra and extra.tables then
+		extra.tables(plan)
+	end
 	task.spawn(function()
 		local ok, prompt = pcall(Props.table, parent)
 		if not ok or not prompt then
 			warn(`[Cartopia] heist table: {prompt}`)
 			return
 		end
-		prompt.Triggered:Connect(function(player: Player)
-			local GetIn = require(script.Parent:WaitForChild("GetIn")) :: any
-			if GetIn.racing(player) then
-				return
-			end
-			local uid = player.UserId
-			task.spawn(function()
-				local info = Server.tableInfo(self, uid, level(uid))
-				event:FireClient(player, "table", info)
-			end)
-		end)
+		prompt.Triggered:Connect(plan)
 	end)
 	-- This week's BIGGEST SCORE board on The Hideout's wall: redrawn every minute.
 	task.spawn(function()

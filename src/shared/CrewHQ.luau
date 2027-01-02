@@ -14,6 +14,7 @@
 --   ids      the last chip-ins' ids, newest last, so one that's tried again isn't counted twice
 --   bonus    { ["goal:<week>"] | ["war:<week>"] = true }: what the game has already added
 --   cars     { [user id] = { car = the car's look, uid, name, at } }: the members' show cars
+--   done     { goal, war, heist }: how many of each since the headquarters opened (its trophies)
 --   door     "open" (default: anyone may look round) or "crew"
 
 local CrewHQ = {}
@@ -42,13 +43,15 @@ CrewHQ.LEVELS = {
 
 -- What the game adds to the fund for each weekly goal reached and each crew war won.
 CrewHQ.BONUS = 25000
+-- Hanging out: this many crewmates in their headquarters together for this long, once a day each.
+CrewHQ.HANG = { mates = 3, secs = 300, coins = 5000, gems = 25 }
 -- The amounts the CHIP IN card offers.
 CrewHQ.CHIPS = { 1000, 5000, 25000, 100000 }
 -- How many chip-ins' ids are remembered.
 CrewHQ.IDS = 40
 
 function CrewHQ.new(): any
-	return { v = CrewHQ.VERSION, level = 0, fund = 0, gave = {}, ids = {}, bonus = {}, cars = {}, door = "open" }
+	return { v = CrewHQ.VERSION, level = 0, fund = 0, gave = {}, ids = {}, bonus = {}, cars = {}, done = { goal = 0, war = 0, heist = 0 }, door = "open" }
 end
 
 local function whole(v: any): number
@@ -62,10 +65,13 @@ function CrewHQ.load(saved: any): any
 	hq.v = math.max(whole(hq.v), 1)
 	hq.level = math.min(whole(hq.level), #CrewHQ.LEVELS)
 	hq.fund = whole(hq.fund)
-	for _, k in { "gave", "ids", "bonus", "cars" } do
+	for _, k in { "gave", "ids", "bonus", "cars", "done" } do
 		if type(hq[k]) ~= "table" then
 			hq[k] = {}
 		end
+	end
+	for _, k in { "goal", "war", "heist" } do
+		hq.done[k] = whole(hq.done[k])
 	end
 	if hq.door ~= "crew" then
 		hq.door = "open"
@@ -121,6 +127,9 @@ function CrewHQ.addBonus(hq: any, kind: string, week: string, keep: { string }, 
 	end
 	kept[key] = true
 	hq.bonus = kept
+	if kind == "goal" or kind == "war" then
+		hq.done[kind] += 1
+	end
 	hq.fund += coins or CrewHQ.BONUS
 	return true
 end
