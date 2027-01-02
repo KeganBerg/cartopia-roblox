@@ -5,7 +5,7 @@
 import { CylinderGeometry, type BufferGeometry } from 'three'
 
 // (back: where the hood's shut line runs in front of the windshield)
-type Top = { y: (x: number, z: number) => number; back: number }
+type Top = { y: (x: number, z: number) => number; back: number ; r?: number }
 
 // The top of each lofted body, by car, as it was last drawn.
 export const TOPS: Record<string, Top> = {}

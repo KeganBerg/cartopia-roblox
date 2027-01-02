@@ -14,7 +14,7 @@ export const FITS: Record<string, Fit> = { skeletonkey: { r: 0.122 }, wayfinder:
 export function coachCar(k: Parameters<typeof coach>[0], id: string, own: { wz: number; r: number; tyre: number }) {
   if (OPEN_WHEELS.has(id)) { if (!TOPS[id]) finish(k, id, null); return null }
   // (The workshop's bodies, TOPS, are drawn round wheels already the right size.)
-  const c = coach(k, id, own, { ...(TOPS[id] && { r: own.r, keep: true }), ...FITS[id] })
+  const c = coach(k, id, own, { ...(TOPS[id] && { r: TOPS[id].r ?? own.r, keep: true }), ...FITS[id] })
   if (!TOPS[id]) finish(k, id, c)
   lampsOut(k)
   strays(k)

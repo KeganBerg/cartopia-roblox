@@ -73,15 +73,15 @@ const STYLE: Record<string, Style> = {
 }
 
 // A half section of the body at z: tucked in under the sill, fullest a little below the
-// shoulder, the shoulder rolling over into a crowned top (9 points; the side is point 4, the top
-// starts at point 6). Hard only along the sill, so the sides and top read smooth.
+// shoulder, the shoulder one crisp line under a crowned top (9 points; the side is point 4, the top
+// starts at point 6). Hard only along the sill and that line, so the sides and top read smooth.
 function sideRing(z: number, w: number, yb: number, ysh: number, yd: number, yc: number, flat: boolean, crisp = false) {
   const mid = yb + (ysh - yb) * 0.5
   return {
     z,
     pts: [
-      [0, yb], [w - 0.05, yb, true], [w - (crisp ? 0.022 : 0.014), yb + 0.02, true], [w - 0.002, mid, crisp], [w - 0.004, ysh, crisp],
-      [w - (crisp ? 0.013 : 0.018), ysh + (yd - ysh) * (crisp ? 0.75 : 0.55), crisp], [w - 0.05, yd], [w * (flat ? 0.66 : 0.48), yc + 0.002], [0, yc],
+      [0, yb], [w - 0.05, yb, true], [w - (crisp ? 0.022 : 0.014), yb + 0.02, true], [w, mid], [w - 0.005, ysh],
+      [w - 0.015, ysh + (yd - ysh) * 0.7, true], [w - 0.06, yd], [w * (flat ? 0.66 : 0.48), yc + 0.002], [0, yc],
     ] as [number, number, boolean?][],
   }
 }
@@ -141,7 +141,9 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
   const s: Sh = { ...BASE[base ?? own.body], ...own.shape }
   const st = { ...STYLE[base ?? own.body], ...tweak }
   const F = carFrame(own.body as never, id)
-  const L = s.len, fz = L / 2, tz = -L / 2, r = s.wheel, wz = L * 0.33
+  const L = s.len, fz = L / 2, tz = -L / 2, wz = L * 0.33
+  // (Road cars' wheels in proportion, as real ones are; the tall ones keep theirs.)
+  const r = s.wheel * (s.lift >= 0.12 ? 1 : 0.88)
   const W = s.wid / 2 + 0.012
   const deck = F.deck > s.lift + 0.05 && !(F.deck > s.lift + s.body + 0.08) ? F.deck : s.lift + s.body
   const hood = Math.min(deck, F.hoodTop - s.hood)
@@ -192,7 +194,7 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
   const uniq = zs.filter((z, i) => i === 0 || zs[i - 1] - z > 0.005)
   const rings = uniq.map((z) => {
     const w = halfW(z)
-    const yc = crown(z)
+    let yc = crown(z)
     const endLift = Math.max(0, 1 - Math.min(fz - z, z - tz) / 0.08)
     const yb = low + endLift * 0.025
     // A crowned top falling away to the shoulder, so light runs along the fenders.
@@ -204,17 +206,19 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
     const hump = (c: number) => Math.exp(-(((z - c) / (r * 1.9)) ** 2))
     const fade = ease(clamp(Math.min(fz - z, z - tz) / 0.14, 0, 1))
     const fen = Math.max(hump(wz) * fade, hump(-wz) * fade)
-    const arch = (c: number) => Math.abs(z - c) < R ? r + Math.sqrt(R * R - (z - c) ** 2) + 0.03 : 0
-    const over = r + R + 0.03 - yd
+    const arch = (c: number) => Math.abs(z - c) < R ? r + Math.sqrt(R * R - (z - c) ** 2) + 0.024 : 0
+    const over = r + R + 0.024 - yd
     if (over > 0) yd += over * fen
     yd = Math.max(yd, arch(wz), arch(-wz))
-    const ysh = Math.max(yb + 0.04, yd - (st.crisp ? 0.022 : 0.032))
+    // (The hood and the deck come up between them, so they're one surface with their fenders.)
+    if (!bed) yc = Math.max(yc, yc + (yd - 0.006 - yc) * 0.8 * ease(clamp(Math.max(z - hoodEnd - 0.02, cr - 0.06 - z) / 0.1, 0, 1)))
+    const ysh = Math.max(yb + 0.04, yd - 0.024)
     return sideRing(z, w, yb, ysh, yd, yc, bed, st.crisp)
   })
   const loft = new Loft(rings, 5)
   k.add('paint', loft.geometry({ capFront: true, capBack: true }))
   const S = new Surface(k, loft, 6, 4)
-  TOPS[id] = { y: (x, z) => S.y(x, z), back: cf + 0.045 }
+  TOPS[id] = { y: (x, z) => S.y(x, z), back: cf + 0.045, r }
 
   // A decal lying on the body, following its curve, lifted `out`: at(u, v) gives its x and z, u
   // across from the car's left (+x) and v from front to back, both 0 to 1.
@@ -296,8 +300,8 @@ export function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: 
         const q = ease(clamp((roofF + 0.03 - z) / 0.08, 0, 1)), m = 1 - 0.62 * q, d1 = 1 - 0.9 * q // (melting into the roof's edge)
         const [sx, sy] = [p[2][0] - p[1][0], p[2][1] - p[1][1]], l = Math.hypot(sx, sy) || 1
         // (Its outer foot down the side glass, its inner one on the windscreen.)
-        const d = Math.min(0.03, l * 0.8)
-        return [[p[2][0] - sx / l * d * d1 + 0.004, p[2][1] - sy / l * d * d1, z], [p[2][0] + 0.0125 * m, p[2][1] + 0.004 * m, z], [p[2][0] + 0.004 * m, p[2][1] + 0.0145 * m, z], ...[0.006, 0.013, 0.02].map((dx) => [p[2][0] - dx, glass.top(p[2][0] - dx, z, 1) + 0.0105 * m, z]), [p[2][0] - 0.0215, glass.top(p[2][0] - 0.0215, z, 1) - 0.002, z]].map(([x, y, zz]) => [sd * x, y, zz] as V3)
+        const d = Math.min(0.019, l * 0.8)
+        return [[p[2][0] - sx / l * d * d1 + 0.004, p[2][1] - sy / l * d * d1, z], [p[2][0] + 0.0125 * m, p[2][1] + 0.004 * m, z], [p[2][0] + 0.004 * m, p[2][1] + 0.0145 * m, z], ...[0.005, 0.01, 0.014].map((dx) => [p[2][0] - dx, glass.top(p[2][0] - dx, z, 1) + 0.0105 * m, z]), [p[2][0] - 0.0215, glass.top(p[2][0] - 0.0215, z, 1) - 0.002, z]].map(([x, y, zz]) => [sd * x, y, zz] as V3)
       }), [sd, 0.8, 0.3]))
       // (A long back glass gets a long pillar, so a fastback's flank runs down with its roof.)
       const post = back + (bed ? st.pillar : Math.max(st.pillar, (roofR - back) * 0.78))

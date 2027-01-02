@@ -37,6 +37,14 @@ export function apply(web) {
   // (As it stands without mods first: that's where its wheels go.)
   swap("  if (body === 'formula') return formulaGeo(key, fit)\n", "  if (body === 'formula') return formulaGeo(key, fit)\n  if (!COACH[model ?? body] && Object.keys(fit).length) carGeo(body, {}, model)\n")
   swap('function carGeo(', 'export function carGeo(')
+  // Windows are smoked, as real ones are, not sky blue: the cabin still shows through.
+  swap("const seeGlass = new MeshStandardMaterial({ color: '#3d6a8c', metalness: 0.6, roughness: 0.04, transparent: true, opacity: 0.55", "const seeGlass = new MeshStandardMaterial({ color: '#1f2c36', metalness: 0.6, roughness: 0.04, transparent: true, opacity: 0.66")
+  swap("glass: new MeshStandardMaterial({ color: '#4f86b0'", "glass: new MeshStandardMaterial({ color: '#2c3d4a'")
+  // The cars modelled in Blender stand in for the drawn ones.
+  const blended = readdirSync(join(HERE, 'bodies')).map((f) => f.replace('.json', ''))
+  for (const id of blended) writeFileSync(join(src, 'scene', `blended_${id}.ts`), `import type { Blended } from './blended'\nexport default JSON.parse(${JSON.stringify(readFileSync(join(HERE, 'bodies', `${id}.json`), 'utf8'))}) as Blended\n`)
+  swap('const exotic = (model ? WORKSHOP_GEO[model] : undefined)', 'const exotic = (model ? BLENDED[model] ?? WORKSHOP_GEO[model] : undefined)')
+  s += `\n${MARK}\nimport { blendedGeo } from './blended'\n${blended.map((id) => `import blended_${id} from './blended_${id}'\n`).join('')}const BLENDED: Record<string, ReturnType<typeof blendedGeo>> = { ${blended.map((id) => `${id}: blendedGeo('${id}', blended_${id})`).join(', ')} }\n`
   // Roof racks, boards and lamps come off for anything standing on the roof (and only then), the way
   // the web's own bodies do it: the shapes are kept by whether they did (roofMod), not by which part.
   swap('    exotic(k, fit, {', "    exotic(k, { ...fit, lights: roofMod ? 'roofbar' : undefined }, {")
@@ -58,7 +66,7 @@ export function apply(web) {
     let t = readFileSync(f, 'utf8')
     for (const [find, to] of list) {
       if (typeof find === 'string' ? !t.includes(find) : !find.test(t)) throw new Error(`coachwork: can't find ${String(find)} in ${name}`)
-      t = t.replace(find, () => to)
+      t = t.replace(find, typeof to === 'function' ? to : () => to)
     }
     writeFileSync(f, t)
   }
@@ -106,6 +114,13 @@ const even = (a: number, b: number, c: number, d: number, h: number[], t: number
 
 // Catmull-Rom between key sections`],
     [/const cr = \(a: number[^\n]*\n[^\n]*\n/, ''],
+    // Bodies drawn with the exotics' rings stand better (geo/stance.ts).
+    ["import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'\n", `import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'\n${MARK}\nimport { stance } from './stance'\n`],
+    ['    this.steps = steps\n', '    this.steps = steps\n    this.keys = stance(keys, (z) => this.near(z))\n'],
+  ])
+  on('exoticCars.ts', [
+    ["import { Loft, type Pt, type Section } from './loft'\n", `import { Loft, type Pt, type Section } from './loft'\n${MARK}\nimport { ringed } from './stance'\n`],
+    [/(\[W - 0\.05, yd, !soft\][^\n]*\n  \]\n  )return \{ z, pts \}/, (m, a) => m.replace('return { z, pts }', 'return ringed({ z, pts })')],
   ])
   // The Pontone's number sits clear above its side pipes (they covered the 8's lower half).
   on('restoCars.ts', [

@@ -266,7 +266,7 @@ function lying(k: Kit) {
 // Round `id`'s wheels. wz, r, tyre: the drawing's own axle, wheel radius and tyre width.
 export function coach(k: Kit, id: string, own: { wz: number; r: number; tyre: number }, fit: Fit = {}) {
   const r0 = own.r
-  const r = fit.r ?? r0 * 0.93
+  const r = fit.r ?? r0 * 0.82
   const tyre = fit.tyre ?? Math.min(own.tyre, r * 0.86)
   const wz = [own.wz, -own.wz]
   const R = r * OPEN
