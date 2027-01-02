@@ -99,6 +99,39 @@ task.spawn(function()
 			end
 		end
 	end
+	-- (Shop windows from the pavement, the backs of rooftop signs, the windows on bays and towers. And
+	-- where the glass tower's uprights stand, from the street's left to right.)
+	for _, v in {
+		{ "coffee", 15, 4, 0, 4, "coffee-window", 50 }, { "tires", 17, 5, -10, 5, "tires-window", 50 }, { "pizza", 17, 5, 0, 5, "pizza-window", 50 }, { "market", 18, 5, -15, 4, "market-window", 50 },
+		{ "coffee", 34, 22, 160, 14, "coffee-sign" }, { "market", 50, 32, 160, 20, "market-sign" }, { "tires", 34, 22, 200, 14, "tires-sign" },
+		{ "townhouse", 30, 14, 20, 14, "townhouse-bay" }, { "firehouse", 45, 24, 25, 20, "firehouse-tower" }, { "glasstower", 40, 30, 0, 30, "tower-street", 40 },
+	} do
+		if look(v) then
+			task.wait(6)
+			show(true)
+			shot(v[6])
+		end
+	end
+	-- (What stands on the pavement round the coffee shop, sign height.)
+	local cafe = find("coffee")
+	for _, p in workspace:GetPartBoundsInRadius(cafe.Hit.Position, 30) do
+		local y = p.Position.Y - cafe.Hit.Position.Y + cafe.Hit.Size.Y / 2
+		if y > 3.5 and y < 11 and p.Transparency < 0.9 and not p:IsDescendantOf(cafe) and not p:IsDescendantOf(home) and math.max(p.Size.X, p.Size.Y, p.Size.Z) < 4 then
+			print("DETAIL street", p.Parent.Name .. "/" .. p.Name, p.ClassName, p.Size, p.Color:ToHex(), p.Position - cafe.Hit.Position)
+		end
+	end
+	for _, t in workspace.Towns:GetDescendants() do
+		if t:IsA("Model") and t:GetAttribute("Def") == "glasstower" and t:GetAttribute("Owner") == player.UserId then
+			local at = {}
+			for _, p in require(player.PlayerScripts.Client.TownDetail).plan(t) do
+				if p.h > 15 and p.w < 0.3 and p.d < 0.4 and p.z > 0 then
+					table.insert(at, string.format("%.1f/%.1f", p.x, p.z))
+				end
+			end
+			table.sort(at)
+			print("DETAIL uprights", t:GetAttribute("Level"), t:GetAttribute("Turn"), table.concat(at, " "))
+		end
+	end
 	workspace:SetAttribute("SeaPhase", 0.5)
 	-- (Lanterns: by the coffee shop's door, the library's posts and wall, the townhouse's, over the lube bay.)
 	local NIGHTS = {

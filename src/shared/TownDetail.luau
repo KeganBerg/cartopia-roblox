@@ -660,6 +660,18 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 	local windowPieces = table.clone(out)
 
 	-- ---- Shutters and doors
+	-- Whether an opening is a garage's open bay: as high as the roller shutter beside it.
+	local function bay(f: Face, d: Box, r: Rect): boolean
+		for _, b in near(f) do
+			if b ~= d and b.block and not b.pane and b.m == "Metal" then
+				local q = rectOn(f, b)
+				if q.u1 - q.u0 >= 3 and q.n1 - q.n0 <= 0.8 and q.v1 - q.v0 >= 5 and math.abs(q.v1 - r.v1) < 0.5 and math.abs(q.v0 - r.v0) < 0.8 then
+					return true
+				end
+			end
+		end
+		return false
+	end
 	for _, d in boxes do
 		if d.pane or not d.block or d.vehicle then
 			continue
@@ -688,7 +700,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				if clear(f, mid - 0.9, mid + 0.9, r.v0 + 0.45, r.v0 + 1.3, r.n1, r.n1 + 0.3) then
 					on(f, mid - 0.5, mid + 0.5, r.v0 + 0.55, r.v0 + 0.72, r.n1 - 0.02, r.n1 + 0.2, "2b3136", "Metal")
 				end
-			elseif (d.m == "Wood" or d.m == "WoodPlanks" or d.m == "SmoothPlastic") and w >= 2.2 and w <= 5 and h <= 9.5 and h > w * 1.25 then
+			elseif (d.m == "Wood" or d.m == "WoodPlanks" or d.m == "SmoothPlastic") and w >= 2.2 and w <= 5 and h <= 9.5 and h > w * 1.25 and not bay(f, d, r) then
 				local trim = trimOf[f.wall]
 				local function side(u0: number, u1: number, v0: number, v1: number): boolean
 					return clear(f, u0, u1, v0, v1, 0.02, r.n1 + 0.2)
@@ -718,6 +730,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 	end
 
 	-- ---- The walls' own dressings
+	local pipes: { { number } } = {}
 	for _, f in faces do
 		if rest then
 			rest()
@@ -799,15 +812,14 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		-- Under the roof's edge: a moulding, with brackets below it on masonry.
 		if strip(f.v1 - 0.75, f.v1 - 0.05, 0.42, if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic", if side then 0 else 0.42, 1, true) > L * 0.5 and masonry and not f.back and H >= 9 then
 			local n = math.max(3, math.floor(L / 2.6))
+			for _, q in mine do
+				if q.v1 > f.v1 - 1.65 then
+					n = -1 -- (Its top windows reach up among them: one here and there looks like a mistake.)
+				end
+			end
 			for i = 0, n do
 				local u = f.u0 + 0.5 + (L - 1) * i / n
-				local open = true
-				for _, q in mine do
-					if q.u0 < u + 0.4 and q.u1 > u - 0.4 and q.v1 > f.v1 - 1.65 then
-						open = false
-					end
-				end
-				if open and clear(f, u - 0.3, u + 0.3, f.v1 - 1.6, f.v1 - 0.75, 0.02, 0.7) then
+				if clear(f, u - 0.3, u + 0.3, f.v1 - 1.6, f.v1 - 0.75, 0.02, 0.7) then
 					on(f, u - 0.28, u + 0.28, f.v1 - 1.5, f.v1 - 0.7, -0.05, 0.36, stone, "Limestone")
 				end
 			end
@@ -834,10 +846,31 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		if not f.front and H >= 7 and f.v0 < 2.5 then
 			local spots = if f.sign > 0 and side then { f.u0 + 1.9, f.u0 + 2.9, f.u1 - 1.9 } else { f.u1 - 1.9, f.u1 - 2.9, f.u0 + 1.9 }
 			for _, u in spots :: { number } do
+				-- (One to a corner: the back's keeps away from the side's.)
+				local at = if side then { f.plane, u } else { u, f.plane }
+				local taken = false
+				for _, q in pipes do
+					taken = taken or math.abs(q[1] - at[1]) + math.abs(q[2] - at[2]) < 7
+				end
+				if taken then
+					break
+				end
 				if clear(f, u - 0.45, u + 0.45, f.v0 + 0.2, f.v1 - 0.8, 0.02, 0.95) then
 					local pipe = if bright(w.c) > 0.45 then mix("8d979e", w.c, 0.15) else "5b656c"
-					on(f, u - 0.25, u + 0.25, f.v0 + 0.5, f.v1 - 0.8, 0.5, 1, pipe, "Metal", nil, "Cyl")
-					on(f, u - 0.36, u + 0.36, f.v1 - 1.35, f.v1 - 0.76, 0.38, 1.1, pipe, "Metal")
+					table.insert(pipes, at)
+					-- (On up the next storeys' wall, where that stands right over this one.)
+					local top = f.v1
+					for _ = 1, 3 do
+						for _, g in faces do
+							if g.axis == f.axis and g.sign == f.sign and g.wall ~= w and math.abs(g.plane - f.plane) < 0.35 and math.abs(g.v0 - top) < 1.2 and g.v1 > top + 2 and u > g.u0 + 0.5 and u < g.u1 - 0.5 and clear(g, u - 0.45, u + 0.45, g.v0 + 1, g.v1 - 0.8, 0.02, 1.3) then
+								top = g.v1
+								on(f, u - 0.36, u + 0.36, (g.v0 + g.v1) / 2, (g.v0 + g.v1) / 2 + 0.22, -0.4, 1.06, mix(pipe, "20262b", 0.3), "Metal")
+								break
+							end
+						end
+					end
+					on(f, u - 0.25, u + 0.25, f.v0 + 0.5, top - 0.8, 0.5, 1, pipe, "Metal", nil, "Cyl")
+					on(f, u - 0.36, u + 0.36, top - 1.35, top - 0.76, 0.38, 1.1, pipe, "Metal")
 					on(f, u - 0.27, u + 0.27, f.v0 + 0.1, f.v0 + 0.62, 0.48, 1.5, pipe, "Metal")
 					for _, k in { 0.3, 0.68 } do
 						on(f, u - 0.36, u + 0.36, f.v0 + H * k, f.v0 + H * k + 0.22, -0.05, 1.06, mix(pipe, "20262b", 0.3), "Metal")
@@ -898,8 +931,12 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		if top - base < 4 then
 			continue
 		end
-		for _, sx in { -1, 1 } do
-			for _, sz in { 1, -1 } do
+		local fronts = 0 -- (front corners that got theirs)
+		for _, sz in { 1, -1 } do
+			if sz < 0 and fronts == 0 then
+				break -- (None at the front: none at the back either, where they'd just stick out.)
+			end
+			for _, sx in { -1, 1 } do
 				local cx, cz = if sx > 0 then w.x1 else w.x0, if sz > 0 then w.z1 else w.z0
 				-- (What stands at this corner at all.)
 				local by = {}
@@ -946,8 +983,11 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 						while #out > before do
 							table.remove(out)
 						end
+					elseif sz > 0 then
+						fronts += 1
 					end
 				else
+					fronts = 1
 					corner(base, top, 0.75, 0.75, 0.24, trimOf[w], "SmoothPlastic", true)
 				end
 			end
