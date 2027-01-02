@@ -34,10 +34,22 @@ local ZOOM, ZOOM_S = 0.07, 44
 local GO_S = 0.7 -- seconds the last move in takes once the game is ready
 local CAR_WAIT = 1.5 -- how long the street waits for the car's picture, so they appear together
 local FLAKES = 60
+-- How big each row of parked cars is drawn against the nearest: they stand 30, 52 and 74 studs down
+-- the avenue, and the camera 45 before it.
+local KERB = { 1, 75 / 97, 75 / 119 }
 -- Luckiest Guy's letter widths (2048ths of the text size) from the space to "z", from
 -- tools/check/fontmetrics.json: the event's words are laid out from the right without waiting for
 -- Roblox to measure them.
 local WIDTHS = { 400, 572, 982, 1242, 894, 1484, 1290, 476, 797, 782, 1110, 933, 456, 783, 454, 1034, 1296, 795, 1043, 1081, 1104, 1087, 1174, 1036, 1170, 1137, 508, 506, 932, 800, 932, 1135, 1361, 1282, 1217, 1054, 1193, 981, 998, 1283, 1282, 609, 1044, 1258, 926, 1619, 1441, 1306, 1220, 1415, 1241, 1087, 1112, 1276, 1255, 1859, 1205, 1243, 997, 749, 1035, 748, 994, 618, 580, 1282, 1217, 1050, 1195, 1181, 999, 1285, 1282, 603, 1044, 1234, 924, 1839, 1335, 1306, 1222, 1415, 1241, 1089, 1116, 1252, 1258, 1863, 1218, 1240, 1015 }
+
+-- How bright the headlights are, secs after the game is ready: a blink, then on for good. Each
+-- comes up quickly and goes down a little slower, as a bulb does.
+local function flash(secs: number): number
+	local function blink(from: number, to: number): number
+		return math.clamp((secs - from) / 0.05, 0, 1) * (1 - math.clamp((secs - to) / 0.08, 0, 1))
+	end
+	return math.max(blink(0.03, 0.14), blink(0.25, math.huge))
+end
 
 local function new(class: string, props: { [string]: any }): any
 	local inst = Instance.new(class)
@@ -138,11 +150,16 @@ export type Options = {
 	hubEvents: any?,
 	-- A random number generator, for previews (the snow). Defaults to a new one.
 	random: Random?,
+	-- The day (month and day of the month), for previews: the street is dressed up for some.
+	-- Defaults to today's here.
+	day: { month: number, day: number }?,
 }
 
 -- The player's car in the street: itself (with its shadow and its reflection on the road), and its
 -- paint over it, which is drawn white and tinted.
-type Car = { id: string, root: Frame, base: ImageLabel, paint: ImageLabel, since: number? }
+type Car = { id: string, root: Frame, base: ImageLabel, paint: ImageLabel, lamps: ImageLabel?, since: number? }
+-- Another of their cars, parked at the kerb: its base and its paint.
+type Parked = { id: string, base: ImageLabel, paint: ImageLabel }
 type Flake = { label: ImageLabel, x: number, y: number, fall: number, depth: number, sway: number, phase: number }
 
 export type LoadingScreen = typeof(setmetatable(
@@ -176,18 +193,43 @@ export type LoadingScreen = typeof(setmetatable(
 		fetched: { [string]: boolean },
 		sure: { [string]: boolean },
 		tiles: { ImageLabel },
+		-- which street they show ("scene", or a holiday's), and its tiles in SplashImages
+		street: string,
+		drawn: { any },
 		-- when the street's tiles were all in, and when it began to show
 		streetIn: number?,
 		shownSince: number?,
 		player: Car?,
 		-- the car before it, until the new one's picture is in
 		last: Car?,
+		parked: { Parked },
 		flakes: { Flake },
 		-- the street's picture on this screen at its widest view: its size and its left top corner
 		view: { x: number, y: number, w: number, h: number },
 	},
 	LoadingScreen
 ))
+
+-- The street's tiles for a day: dressed up for Halloween (from a fortnight before) and for the whole
+-- of December, each only over the season it was drawn for.
+local function tilesFor(day: { month: number, day: number }): (string, { any })
+	local name = nil
+	if day.month == 10 and day.day >= 17 then
+		name = "halloween"
+	elseif day.month == 12 then
+		name = "december"
+	end
+	local dressed = name and (Images.holidays or {})[name]
+	if dressed and dressed.season == Images.SEASON then
+		return name :: string, dressed.tiles
+	end
+	return "scene", Images.scene.tiles
+end
+
+local function today(): { month: number, day: number }
+	local now = DateTime.now():ToLocalTime() :: any
+	return { month = now.Month, day = now.Day }
+end
 
 function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	local options: Options = opts or {}
@@ -225,11 +267,13 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	-- The street and the car in it, moved and sized together (step).
 	p.scene = new("Frame", { Name = "Street", BackgroundTransparency = 1, ZIndex = 1, Parent = root })
 	local tiles = {}
-	for i, t in Images.scene.tiles do
+	local street, drawn = tilesFor(options.day or today())
+	for i, t in drawn do
 		-- (At the back of the pile, in order, each lying a little over the one before.)
 		tiles[i] = picture({ Name = `Tile{i}`, Position = UDim2.fromScale(t.x, t.y), Size = UDim2.fromScale(t.w, t.h), ZIndex = 1, Parent = p.scene })
 	end
-	p.carLayer = new("Frame", { Name = "Player", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Parent = p.scene })
+	p.kerb = new("Frame", { Name = "Kerb", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Parent = p.scene })
+	p.carLayer = new("Frame", { Name = "Player", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3, Parent = p.scene })
 	-- What shows until the street is in: the same sky and road, with nothing on them.
 	p.cover = new("Frame", { Name = "Cover", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = root })
 	gradient(p.cover, { { 0, "#4a9fe8" }, { 0.3, "#8ac6f4" }, { 0.5, "#d3e8f9" }, { 0.62, "#a9b3c4" }, { 0.75, "#5d6475" }, { 1, "#434857" } })
@@ -303,6 +347,9 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 		fetched = {},
 		sure = {},
 		tiles = tiles,
+		street = street,
+		drawn = drawn,
+		parked = {},
 		streetIn = nil,
 		shownSince = nil,
 		player = nil,
@@ -328,26 +375,66 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	return self
 end
 
--- A car's two layers, in the street's own measure, hidden until its picture has loaded.
+-- One piece of a car's sheet, where it lies in the street's picture.
+local function piece(name: string, info: any, z: number, parent: Instance): ImageLabel
+	local rect, at = info.rect, info.at
+	return picture({
+		Name = name,
+		Position = UDim2.fromScale(at[1], at[2]),
+		Size = UDim2.fromScale(at[3], at[4]),
+		ImageRectOffset = Vector2.new(rect[1], rect[2]),
+		ImageRectSize = Vector2.new(rect[3], rect[4]),
+		ZIndex = z,
+		Parent = parent,
+	})
+end
+
+-- The player's car: its two layers, hidden until its picture has loaded, and its headlights' light.
 function LoadingScreen._car(self: LoadingScreen, id: string, paint: Color3): Car
 	local info = Images.cars[id]
 	local root = new("Frame", { Name = id, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Parent = self.parts.carLayer })
-	local function layer(name: string, piece: any, z: number): ImageLabel
-		local rect, at = piece.rect, piece.at
-		return picture({
-			Name = name,
-			Position = UDim2.fromScale(at[1], at[2]),
-			Size = UDim2.fromScale(at[3], at[4]),
-			ImageRectOffset = Vector2.new(rect[1], rect[2]),
-			ImageRectSize = Vector2.new(rect[3], rect[4]),
-			ZIndex = z,
-			Parent = root,
-		})
-	end
-	local base = layer("Car", info.base, 2)
-	local coat = layer("Paint", info.paint, 3)
+	local base = piece("Car", info.base, 2, root)
+	local coat = piece("Paint", info.paint, 3, root)
 	coat.ImageColor3 = paint
-	return { id = id, root = root, base = base, paint = coat, since = nil }
+	local more = (Images.more or {})[id]
+	return { id = id, root = root, base = base, paint = coat, lamps = if more and more.lamps then piece("Lamps", more.lamps, 4, root) else nil, since = nil }
+end
+
+-- The player's other cars, parked along both kerbs behind the one they race, nearest first (left,
+-- right, left, right...). Each fades in once its picture is in; nothing waits for them.
+function LoadingScreen.setGarage(self: LoadingScreen, cars: { { model: string, paint: string? } })
+	for _, c in self.parked do
+		c.base:Destroy()
+		c.paint:Destroy()
+	end
+	self.parked = {}
+	for _, c in cars do
+		local more = (Images.more or {})[c.model]
+		local n = #self.parked
+		local away = KERB[n // 2 + 1]
+		if not away then
+			break
+		end
+		if more and c.model ~= self.model then
+			-- (Further along the kerb is the same picture, smaller towards the vanishing point.)
+			local slot = self.parts.kerb:FindFirstChild(`Row{n // 2 + 1}`)
+				or new("Frame", {
+					Name = `Row{n // 2 + 1}`,
+					Size = UDim2.fromScale(away, away),
+					Position = UDim2.fromScale(VANISH.X * (1 - away), VANISH.Y * (1 - away)),
+					BackgroundTransparency = 1,
+					ZIndex = #KERB - n // 2,
+					Parent = self.parts.kerb,
+				})
+			local side = if n % 2 == 0 then "L" else "R"
+			local p: Parked = { id = c.model, base = piece(c.model, more[`{side}base`], 1, slot), paint = piece(`{c.model}Paint`, more[`{side}paint`], 2, slot) }
+			if c.paint and string.match(c.paint, "^#%x%x%x%x%x%x$") then
+				p.paint.ImageColor3 = Color3.fromHex(c.paint)
+			end
+			table.insert(self.parked, p)
+		end
+	end
+	self:refreshImages()
 end
 
 function LoadingScreen._content(self: LoadingScreen, id: number): string
@@ -427,6 +514,9 @@ function LoadingScreen._setCar(self: LoadingScreen, c: Car)
 	local key = `car-{c.id}`
 	self:_set(c.base, id, key)
 	self:_set(c.paint, id, key)
+	if c.lamps then
+		self:_set(c.lamps, Images.more[c.id].sheet or 0, `more-{c.id}`)
+	end
 end
 
 -- Points every picture at its image (again, after the server finds an image's own id).
@@ -435,13 +525,18 @@ function LoadingScreen.refreshImages(self: LoadingScreen)
 	self:_set(p.wordmark, Images.wordmark or 0, "wordmark")
 	self:_set(p.eventIcon, (Images.events or {}).id or 0, "events")
 	for i, label in self.tiles do
-		self:_set(label, Images.scene.tiles[i].id, `scene-t{i}`)
+		self:_set(label, self.drawn[i].id, `{self.street}-t{i}`)
 	end
 	if self.player then
 		self:_setCar(self.player)
 	end
 	if self.last then
 		self:_setCar(self.last)
+	end
+	for _, c in self.parked do
+		local id, key = Images.more[c.id].sheet or 0, `more-{c.id}`
+		self:_set(c.base, id, key)
+		self:_set(c.paint, id, key)
 	end
 	for _, f in self.flakes do
 		self:_set(f.label, Images.glow or 0, "glow")
@@ -719,6 +814,19 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 	p.scene.Size = UDim2.fromOffset(v.w * zoom, v.h * zoom)
 	p.scene.Position = UDim2.fromOffset(v.x - (zoom - 1) * v.w * VANISH.X, v.y - (zoom - 1) * v.h * VANISH.Y)
 
+	-- Ready: the headlights blink twice and stay on as the screen goes.
+	local lamps = self.player and self.player.lamps
+	if lamps and not self.fading then
+		local on = if self.goSince then flash(t - self.goSince) else 0
+		lamps.ImageTransparency = if on > 0 and self:_loaded(lamps) then 1 - on else HIDDEN
+	end
+	if self.shownSince then
+		for _, c in self.parked do
+			self:_show(c.base, dt)
+			c.paint.ImageTransparency = c.base.ImageTransparency
+		end
+	end
+
 	if not self.fading then
 		-- The street shows once all of it is in, with the car if that's nearly in too.
 		local car = self.player
@@ -798,7 +906,7 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 end
 
 -- The game is ready: the bar fills, the view moves in and the screen fades away. Returns once it's
--- gone.
+-- gone. (The headlights blink in the 0.4 s before the fade: see flash.)
 function LoadingScreen.finish(self: LoadingScreen)
 	-- (Everything's ready by now, so this is all waiting: well under a second.)
 	self:set("Let's go!", 1)

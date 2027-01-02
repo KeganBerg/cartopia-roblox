@@ -16,6 +16,7 @@ local IconImages = require(ReplicatedStorage.Shared:WaitForChild("IconImages")) 
 local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 local TrophyArt = require(ReplicatedStorage.Shared:WaitForChild("TrophyArt")) :: any
 local AvatarFaces = require(ReplicatedStorage.Shared:WaitForChild("AvatarFaces")) :: any
+local KerbCars = require(ReplicatedStorage.Shared:WaitForChild("KerbCars")) :: any
 local Pictures = require(script.Parent.Pictures)
 
 local Splash = {}
@@ -39,6 +40,13 @@ function Splash.start()
 	splash((Images.events or {}).id)
 	for _, t in Images.scene.tiles do
 		splash(t.id)
+	end
+	for _, h in Images.holidays or {} do
+		if h.season == Images.SEASON then
+			for _, t in h.tiles do
+				splash(t.id)
+			end
+		end
 	end
 	local hotshot = Images.cars.hotshot
 	if hotshot then
@@ -120,14 +128,28 @@ function Splash.start()
 	end
 end
 
--- A player's car (a CARS id) and paint (#rrggbb) for their loading screen.
-function Splash.forPlayer(player: Player, model: string?, paint: string?)
+-- Which of a player's cars stand along the kerb (shared/KerbCars), of those with a picture there.
+function Splash.garage(cars: { any }, model: string?, price: (string) -> number): string
+	return KerbCars.pick(cars, model or "hotshot", price, function(id)
+		return (Images.more or {})[id] ~= nil
+	end)
+end
+
+-- A player's car (a CARS id) and paint (#rrggbb) for their loading screen, and the cars along the
+-- kerb (Splash.garage).
+function Splash.forPlayer(player: Player, model: string?, paint: string?, garage: string?)
 	local car = (model and Images.cars[model]) or Images.cars.hotshot
 	if car then
 		splash(car.sheet)
 	end
+	-- (Their headlights, and the parked cars.)
+	splash(((Images.more or {})[model or "hotshot"] or {}).sheet)
+	for id in string.gmatch(garage or "", "([%w_]+)=") do
+		splash(((Images.more or {})[id] or {}).sheet)
+	end
 	player:SetAttribute("SplashPaint", paint)
 	player:SetAttribute("SplashCar", model or "hotshot")
+	player:SetAttribute("SplashGarage", garage)
 end
 
 return Splash

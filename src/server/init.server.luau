@@ -2007,7 +2007,12 @@ local function joinPlayer(player: Player)
 	pcall(function()
 		local save = towns:snapshot(player.UserId).save
 		local car = (require(Game.raceCar) :: any).raceCarOf(save.cars or {}, save.raceCar)
-		Splash.forPlayer(player, car and car.model, car and car.color)
+		local carDef = (require(Game.data) :: any).carDef
+		local garage = Splash.garage(save.cars or {}, car and car.model, function(id)
+			local def = carDef(id)
+			return def and def.price or 0
+		end)
+		Splash.forPlayer(player, car and car.model, car and car.color, garage)
 	end)
 	if not player.Parent then
 		return

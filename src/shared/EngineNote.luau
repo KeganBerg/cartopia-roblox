@@ -125,4 +125,15 @@ function EngineNote.rev(p: Profile, rpm: number): number
 	return math.clamp((rpm - p.idle) / (p.red - p.idle), 0, 1)
 end
 
+-- A parked car starting up (the loading screen's last moment): how loud (0..1) and how high its revs
+-- are (0 idle .. 1 redline), secs after the key is turned. It catches, the revs rise softly, settle
+-- to idle and fade away.
+EngineNote.WAKE_S = 2.4
+function EngineNote.wake(secs: number): (number, number)
+	local loud = math.clamp(secs / 0.25, 0, 1) * (1 - math.clamp((secs - 1.1) / (EngineNote.WAKE_S - 1.1), 0, 1)) ^ 1.5
+	local up = math.clamp(secs / 0.4, 0, 1)
+	local down = math.clamp((secs - 0.4) / 0.8, 0, 1)
+	return loud, 0.4 * up * up * (3 - 2 * up) * (1 - down * down * (3 - 2 * down))
+end
+
 return EngineNote

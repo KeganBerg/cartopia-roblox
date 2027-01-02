@@ -43,6 +43,7 @@ for _, size in { { 1280, 720 }, { 1920, 1080 }, { 844, 390 }, { 667, 375 }, { 10
 			return 12 * 3600
 		end,
 		hubEvents = HubEvents,
+		day = { month = 1, day = 2 },
 	})
 	screen:setCar("hotshot", "#d32f2f")
 	screen:setFriends({ { userId = 1, name = "Mia" }, { userId = 2, name = "Leo" } })
