@@ -155,6 +155,17 @@ check(Light.state().lamps > 0, "and it comes back after")
 phase = 0
 run(12)
 check(Light.state().lamps == 0, "no lit fog at noon")
+-- From above (the town view, and a phone's, which stands lower): no fog at all, and it's back after.
+phase = 0.5
+for _, up in { 300, 40 } do
+	cam.CFrame = STREET
+	run(16)
+	check(Fog.state().wisps > 0, "fog on the street")
+	cam.CFrame = look(V(0, up, 14), V(0, -0.6, -0.8))
+	run(8)
+	check(Fog.state().wisps == 0 and Light.state().lamps == 0 and DayNight.mist < 0.01, `none from {up} studs up, looking down`)
+end
+cam.CFrame = STREET
 -- Small lanterns hang on posts and arches: none under those (Snowcrest's gate). The old town's street
 -- lamps are called LanternGlass, and have it.
 for _, p in lamps do p.Name = "ArchLantern" end
