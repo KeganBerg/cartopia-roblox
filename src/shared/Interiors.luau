@@ -19,6 +19,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local PropDetail = shared("PropDetail")
+local StreetLight = shared("StreetLight")
 local Vale = shared("Vale")
 
 type Piece = { [string]: any }
@@ -5640,7 +5641,7 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	kit:box("Ceiling", 0, H - 0.3, D / 2, W - 0.2, 0.3, D - 0.6, "#fafafa")
 	-- One warm light to fill the room, shining down from the whole ceiling (client/Interiors: a
 	-- SurfaceLight under it, so none goes up through the roof).
-	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 0.9, colour = "#ffe7c2" }
+	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 0.9, colour = StreetLight.shop(kind) }
 	-- And low lamps just inside the window, one about every 16 studs across: their warm glow lights
 	-- the shop's front, its glass and sign and the sidewalk outside after dark, but stops (FRONT_REACH)
 	-- well short of the roof over the street floor.
