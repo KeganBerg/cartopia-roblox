@@ -2410,7 +2410,7 @@ local function buildNets(g: Grid): { Net }
 			along = other(along)
 		end
 		local line, s = roadsOf(highvale, along)[1], crossesOf(highvale, along)[1] + 12
-		if not laneClear(c, highvale, along, line, 1, s) then
+		if not laneClear(c, highvale, along, line, 1, s) or not laneClear(c, highvale, along, line, 1, s + GLIDE) then
 			-- No room yet: it waits at the highway's end.
 			c.s, c.v = hwFrom + 10, 0
 			return true
@@ -2430,7 +2430,7 @@ local function buildNets(g: Grid): { Net }
 		if not upTheHighway(c) then
 			return false
 		end
-		if not laneClear(c, meridian, "z", 0, 1, hwFrom + 12) then
+		if not laneClear(c, meridian, "z", 0, 1, hwFrom + 12) or not laneClear(c, meridian, "z", 0, 1, hwFrom + 12 + GLIDE) then
 			return false
 		end
 		c.net, c.along, c.line, c.s, c.dir, c.hold = meridian, "z", 0, hwFrom + 12, 1, nil

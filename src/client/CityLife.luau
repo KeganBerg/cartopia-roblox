@@ -609,7 +609,7 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 	local ux, uz = if long > 0.5 then lx / long else math.sin(w.heading), if long > 0.5 then lz / long else math.cos(w.heading)
 	local left = if long > 0.5 then gx * ux + gz * uz else math.sqrt(gx * gx + gz * gz)
 	local out = onRoad(d, w.x, w.z)
-	local aside, slow = makeWay(w, ux, uz, if out then 1.1 else 1.5, dt)
+	local aside, slow = makeWay(w, ux, uz, if out then 1 else 1.5, dt)
 	-- (Back on the line for a kerb or a door.)
 	if goal[3] == 3 or goal[3] == 1 then
 		aside *= math.clamp((left - 1.5) / 4, 0, 1)
