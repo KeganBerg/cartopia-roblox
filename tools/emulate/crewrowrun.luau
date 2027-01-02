@@ -3,6 +3,9 @@
 -- cars, changes, the HANGING OUT pill. Frames are stepped by hand; any error in them is printed:
 --
 --   lune run tools/emulate/crewrowrun.luau build/place.rbxl
+--
+-- DECOR=1|2|3 [LEVEL=4] [SIZE=1280x720] [CAT=crew] instead draws DECORATE (client/CrewDecor) on that floor:
+--   node tools/emulate/render.mjs <web> build/crewdecor.json out.png build/crewdecor-gui.json "$(cat build/crewdecor-cam.json)"
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -10,6 +13,7 @@ local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 
+local pressed
 local prompts = {}
 pcall(roblox.implementProperty, "ProximityPrompt", "Triggered", function(p)
 	return {
@@ -27,7 +31,7 @@ local changed = {}
 pcall(roblox.implementProperty, "StringValue", "Changed", function(v)
 	return {
 		Connect = function(_, fn)
-			changed[v.Name] = fn
+			changed[if v.Name == "Decor" then `{v.Parent.Name}d` else v.Name] = fn
 			return { Disconnect = function() end }
 		end,
 	}
@@ -35,6 +39,41 @@ end)
 pcall(roblox.implementProperty, "Humanoid", "SeatPart", function()
 	return nil
 end)
+if process.env.DECOR then
+	local function quiet()
+		return { Connect = function()
+			return { Connected = true, Disconnect = function() end }
+		end }
+	end
+	for _, e in { { "Player", "CharacterRemoving" }, { "UserInputService", "TouchPinch" }, { "Player", "AncestryChanged" } } do
+		pcall(roblox.implementProperty, e[1], e[2], quiet)
+	end
+	-- (Buttons keep what a press does, so one can be pressed.)
+	pressed = {}
+	pcall(roblox.implementProperty, "GuiButton", "Activated", function(b)
+		return { Connect = function(_, fn)
+			local id = `{#pressed + 1}`
+			pressed[#pressed + 1] = fn
+			b:SetAttribute("Press", id)
+			return { Connected = true, Disconnect = function() end }
+		end }
+	end)
+	pcall(roblox.implementMethod, "Workspace", "GetPartBoundsInBox", function(ws)
+		local out = {}
+		for _, d in ws:GetDescendants() do
+			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+				d.Position = d.CFrame.Position
+				if not pcall(function()
+					return d.LocalTransparencyModifier
+				end) then
+					d.LocalTransparencyModifier = 0
+				end
+				table.insert(out, d)
+			end
+		end
+		return out
+	end)
+end
 
 local Emu = require("./roblox")
 local Gui = require("./gui")
@@ -143,6 +182,10 @@ for n = 1, 6 do
 	v.Name = tostring(n)
 	v.Value = ""
 	v.Parent = folder
+	local d = Instance.new("StringValue")
+	d.Name = "Decor"
+	d.Value = ""
+	d.Parent = v
 	values[n] = v
 end
 folder.Parent = RS
@@ -200,6 +243,120 @@ local function say(what)
 		local c = count(`HQ{n}`)
 		print(what, n, `parts {c.all}, cars {c.cars}, seats {c.seats}, slats {c.slats} ({c.up} rolled up), faces {c.faces}, {table.concat(c.notices, "/")}`)
 	end
+end
+if process.env.DECOR then
+	local remotes = Instance.new("Folder")
+	remotes.Name = "Cartopia"
+	for class, names in { RemoteFunction = { "Act", "Crate", "Homes", "Meshes", "Race", "Social", "WebLink" }, RemoteEvent = { "Kart", "LevelPicture", "Town" } } do
+		for _, n in names do
+			local e = Instance.new(class)
+			e.Name = n
+			e.Parent = remotes
+		end
+	end
+	remotes.Parent = RS
+	local floor, level = tonumber(process.env.DECOR), tonumber(process.env.LEVEL) or 4
+	local Rules, Decor = emu.require(RS.Shared.CrewHQ), emu.require(RS.Shared.CrewDecor)
+	local hq = Rules.load({ level = level, fund = 250000 })
+	local function put(i, f, x, z, r, c)
+		local ok, why = Decor.change(hq, "place", { i = i, f = f, x = x, z = z, r = r, c = c }, 250)
+		if not ok then
+			print("doesn't go there:", i, f, x, z, why)
+		end
+	end
+	local fund = hq.fund
+	hq.fund = 1e9
+	hq.items["neon-sign"] = 1
+	put("rug", 1, 0, 56, 0, 6)
+	put("foosball", 1, 0, 56, 0)
+	put("crew-banner", 1, -15, 24, 0)
+	put("crew-banner", 1, 15, 24, 0)
+	put("slot-cars", 1, 0, 43, 0)
+	put("punching-bag", 1, 18, 54, 0, 6)
+	put("tire-stack", 1, 18, 60, 0)
+	put("jukebox", 1, -20, 60, 0)
+	put("crew-neon", 1, 0, 33, 0)
+	put("tool-wall", 1, 0, 24, 0)
+	if level >= 3 then
+		put("crew-neon", 2, 8, 128, 0)
+		put("plant", 2, 19, 126, 0)
+	end
+	if level >= 4 then
+		put("jukebox", 3, 4, 30, 0)
+		put("slot-cars", 3, 0, 52, 0)
+		put("crew-banner", 3, 10, 12, 0)
+	end
+	hq.fund = fund
+	local function publish()
+		local short = {}
+		for i, p in hq.decor do
+			short[i] = { p.i, p.f, p.x, p.z, p.r, p.c }
+		end
+		values[1].Decor.Value = Http.enc(short)
+		if changed["1d"] then
+			changed["1d"]()
+		end
+	end
+	set(1, lookOf({ level = level }))
+	look(spot(1, 0, 4, 30), spot(1, 0, 4, 60))
+	step(8)
+	publish()
+	step(4)
+	emu.require(Client.Remote).social = function(op, arg)
+		if op ~= "hqDecor" then
+			local ok, why = Decor.change(hq, ({ hqPlace = "place", hqMove = "move", hqPaint = "paint", hqStore = "store", hqSell = "sell" })[op], arg, Rules.room(hq))
+			if not ok then
+				return false, why
+			end
+			publish()
+		end
+		return true, { decor = hq.decor, items = hq.items, fund = hq.fund, level = hq.level, cap = Rules.room(hq) }
+	end
+	emu.require(RS.Shared.Game.store).useGame.setState({ coins = 48250, bucks = 145, level = 12 })
+	local W, H = string.match(process.env.SIZE or "1280x720", "(%d+)x(%d+)")
+	W, H = tonumber(W), tonumber(H)
+	game.Workspace.CurrentCamera.ViewportSize = roblox.Vector2.new(W, H)
+	local D = emu.require(Client.CrewDecor)
+	print("opened", D.go())
+	local fg = player.PlayerGui:FindFirstChild("Furnish")
+	assert(fg, "DECORATE didn't open")
+	if floor > 1 then
+		local b = fg:FindFirstChild("Floors", true):FindFirstChild(Decor.FLOORS[floor].name)
+		b = if b:IsA("GuiButton") then b else b:FindFirstChildWhichIsA("GuiButton", true)
+		pressed[tonumber(b:GetAttribute("Press"))]()
+	end
+	step(3)
+	local parts = {}
+	for _, d in game.Workspace:GetDescendants() do
+		local _, t = pcall(function()
+			return d.LocalTransparencyModifier
+		end)
+		if d:IsA("BasePart") and d.Transparency < 1 and t ~= 1 and d.Name ~= "HumanoidRootPart" then
+			table.insert(parts, Gui.partOf(d))
+		end
+	end
+	local cf = game.Workspace.CurrentCamera.CFrame
+	local o = at(0, 0, 0)
+	for _, p in parts do
+		p.cf[1] -= o.X
+		p.cf[2] -= o.Y
+		p.cf[3] -= o.Z
+	end
+	local from = cf.Position - o
+	local to = from + cf.LookVector * 50
+	-- (CLOSE="x,y,z,tx,ty,tz;...": more cameras, from and at in the warehouse's own studs.)
+	for n, v in string.split(process.env.CLOSE or "", ";") do
+		local c = string.split(v, ",")
+		if #c == 6 then
+			local a, b = spot(1, tonumber(c[1]), tonumber(c[2]), tonumber(c[3])) - o, spot(1, tonumber(c[4]), tonumber(c[5]), tonumber(c[6])) - o
+			fs.writeFile(`build/crewdecor-close{n}.json`, serde.encode("json", { from = { a.X, a.Y, a.Z }, at = { b.X, b.Y, b.Z }, fov = 45 }))
+		end
+	end
+	fs.writeFile("build/crewdecor.json", serde.encode("json", { parts = parts }))
+	fs.writeFile("build/crewdecor-gui.json", serde.encode("json", { nodes = Gui.dump(fg, W, H), bubbles = {} }))
+	fs.writeFile("build/crewdecor-cam.json", serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { to.X, to.Y, to.Z }, fov = game.Workspace.CurrentCamera.FieldOfView }))
+	print(#parts, "parts,", fails, "errors")
+	process.exit(fails)
 end
 look(at(0, 60, 1400), at(0, 20, 0))
 step(3)

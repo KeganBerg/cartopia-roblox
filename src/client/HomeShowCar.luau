@@ -52,7 +52,7 @@ function HomeShowCar.dress(root: Instance)
 		if #list == 0 then
 			return
 		end
-		local seed = math.abs(math.floor(spot.Position.X * 7 + spot.Position.Z * 3))
+		local seed = math.abs(math.floor(spot.CFrame.Position.X * 7 + spot.CFrame.Position.Z * 3))
 		local c = list[1 + seed % #list]
 		local ok, car = pcall(Builder.build, c.id)
 		if not ok or not car then
@@ -70,7 +70,7 @@ function HomeShowCar.dress(root: Instance)
 			end
 		end
 		-- Scaled to the stand: its longest side LONG studs.
-		local at = CFrame.new(spot.Position - spot.CFrame.UpVector * (spot.Size.Y / 2)) * spot.CFrame.Rotation
+		local at = CFrame.new(spot.CFrame.Position - spot.CFrame.UpVector * (spot.Size.Y / 2)) * spot.CFrame.Rotation
 		car:PivotTo(at)
 		local _, size = car:GetBoundingBox()
 		local long = math.max(size.X, size.Z)

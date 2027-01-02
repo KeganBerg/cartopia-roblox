@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Row = require(Shared:WaitForChild("CrewRow")) :: any
 local Rules = require(Shared:WaitForChild("CrewHQ")) :: any
+local Decor = require(Shared:WaitForChild("CrewDecor")) :: any
 local RealCar = require(Shared:WaitForChild("RealCar")) :: any
 local Detail = require(script.Parent.Detail) :: any
 local Farmland = require(script.Parent.Farmland) :: any
@@ -58,12 +59,48 @@ type House = {
 	roomsText: string?,
 	ready: boolean, -- its rooms are all there
 	busy: boolean,
+	decorText: string, -- its furniture as it came
+	decor: { any }, -- ... and read: { i, f, x, z, r, c }
+	furniture: Made?,
+	furnitureText: string?, -- what's drawn of it
 	seats: Model?,
 	seatsAt: number,
 	cars: { [string]: Car },
 	slats: { Slat }?,
 	up: number,
 }
+
+-- The floor being decorated (client/CrewDecor): always drawn while it is.
+CrewRow.showing = nil :: number?
+local houses: { House } = {}
+
+-- Your own crew's headquarters here: its warehouse, its look, its furniture, the frame it stands in
+-- (x across, z in from its front, y from the street) and the model it's all in. Nil when it has none
+-- on this server, or its rooms aren't built yet.
+function CrewRow.mine(): any?
+	for _, h in houses do
+		for _, d in (h.look and h.look.drivers or {}) :: { any } do
+			if d.id == player.UserId then
+				if not h.ready then
+					return nil
+				end
+				local ox, oz = Row.toWorld(0, 0)
+				local frame = CFrame.new(ox, Row.STREET_Y, oz) * CFrame.Angles(0, Row.YAW, 0) * CFrame.new(h.u.a, 0, h.u.l) * CFrame.Angles(0, h.u.turn, 0)
+				return { u = h.u, look = h.look, decor = h.decor, frame = frame, root = h.root, role = d.role }
+			end
+		end
+	end
+	return nil
+end
+
+local function readDecor(text: string): { any }
+	local ok, list = pcall(HttpService.JSONDecode, HttpService, text)
+	local out = {}
+	for i, p in if ok and type(list) == "table" then list else {} do
+		out[i] = { i = p[1], f = p[2], x = p[3], z = p[4], r = p[5], c = p[6] }
+	end
+	return out
+end
 
 -- Its look as shared/CrewRow draws it (the cars there are only names).
 local function drawn(look: any): any
@@ -157,11 +194,15 @@ function CrewRow.start()
 		-- builds; still() says whether to go on. Returns whether it got to the end.
 		local function draw(made: Made, list: { any }, into: Instance, still: () -> boolean): boolean
 			local want: { [string]: { any } } = {}
+			local keys: { [any]: string }, items: { [any]: number } = {}, {}
 			for i, p in list do
 				if low and p.tier == "fine" then
 					continue
 				end
+				-- (Which piece of furniture it's of isn't part of how it looks.)
+				items[p], p.item = p.item, nil
 				local key = HttpService:JSONEncode(p)
+				keys[p] = key
 				want[key] = want[key] or {}
 				table.insert(want[key], p)
 				if i % 400 == 0 then
@@ -185,7 +226,7 @@ function CrewRow.start()
 				if low and p.tier == "fine" then
 					continue
 				end
-				local key = HttpService:JSONEncode(p)
+				local key = keys[p]
 				local parts = made[key]
 				if not parts then
 					parts = {}
@@ -201,6 +242,11 @@ function CrewRow.start()
 						end
 					end
 				end
+				if items[p] then
+					for _, part in parts do
+						part:SetAttribute("Item", items[p])
+					end
+				end
 			end
 			return true
 		end
@@ -212,12 +258,11 @@ function CrewRow.start()
 			end
 		end
 
-		local houses: { House } = {}
 		for n, u in Row.UNITS do
 			local root = Instance.new("Model")
 			root.Name = `HQ{n}`
 			root.Parent = top
-			houses[n] = { u = u, text = "", root = root, ready = false, busy = false, seatsAt = 0, cars = {}, up = 0 }
+			houses[n] = { u = u, text = "", decorText = "", decor = {}, root = root, ready = false, busy = false, seatsAt = 0, cars = {}, up = 0 }
 		end
 
 		-- ---- The door ---------------------------------------------------------------------------
@@ -354,7 +399,9 @@ function CrewRow.start()
 				return
 			end
 			clear(h.rooms)
+			clear(h.furniture)
 			h.rooms, h.roomsText, h.ready = nil, nil, false
+			h.furniture, h.furnitureText = nil, nil
 			if h.seats then
 				h.seats:Destroy()
 				h.seats = nil
@@ -388,6 +435,40 @@ function CrewRow.start()
 			local dx = math.max(0, math.abs(x) - Row.W / 2)
 			local dz = math.max(0, -z, z - Row.D)
 			return math.sqrt(dx * dx + dz * dz), math.sqrt(x * x + z * z)
+		end
+
+		-- Its furniture. On a phone only what's on the floors the camera could see: up on the roof, or
+		-- under it.
+		local function furnish(h: House, n: number, look: any)
+			local cam = workspace.CurrentCamera
+			local up = cam ~= nil and cam.CFrame.Position.Y > Row.STREET_Y + Row.EAVE - 4
+			local floors: { [number]: boolean }? = nil
+			if low then
+				floors = if CrewRow.showing then { [CrewRow.showing] = true } elseif up then { [3] = true } else { [1] = true, [2] = true }
+			end
+			local text = `{h.decorText}|{look.color}|{look.emblem}|{look.name}|{if floors then (if floors[3] then "r" elseif floors[1] and floors[2] then "b" else tostring(CrewRow.showing)) else ""}`
+			if h.furnitureText == text then
+				return
+			end
+			h.busy = true
+			task.spawn(function()
+				local ok, err = pcall(function()
+					local made = h.furniture or {}
+					h.furniture = made
+					local from = h.decorText
+					local list = Decor.pieces(h.u, { name = look.name, emblem = look.emblem, color = look.color, decor = h.decor }, floors)
+					if draw(made, list, h.root, function()
+						return h.decorText == from
+					end) then
+						h.furnitureText = text
+					end
+				end)
+				h.busy = false
+				if not ok then
+					h.furnitureText = text
+					warn(`[Cartopia] crew row furniture {n}: {err}`)
+				end
+			end)
 		end
 
 		local function update(h: House, n: number, near: boolean, rooms: boolean)
@@ -468,6 +549,8 @@ function CrewRow.start()
 						warn(`[Cartopia] crew row {n}: {err}`)
 					end
 				end)
+			elseif h.ready then
+				furnish(h, n, look)
 			end
 		end
 
@@ -479,6 +562,14 @@ function CrewRow.start()
 				end
 				v.Changed:Connect(take)
 				take()
+				local d = v:WaitForChild("Decor", 60)
+				if d and d:IsA("StringValue") then
+					local function furniture()
+						h.decorText, h.decor = d.Value, if d.Value == "" then {} else readDecor(d.Value)
+					end
+					d.Changed:Connect(furniture)
+					furniture()
+				end
 			end
 		end
 

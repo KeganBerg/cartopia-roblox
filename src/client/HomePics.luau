@@ -484,6 +484,21 @@ function HomePics.hung(parent: GuiObject, id: string): ViewportFrame?
 	return vp
 end
 
+-- A piece of furniture by itself, from a little over its front.
+local function still(parent: GuiObject, it: any, sketch: (k: any) -> ()): ViewportFrame
+	local vp = viewport(parent, "#e3ecf7")
+	vp.BackgroundTransparency = 1
+	local list = {}
+	sketch(HomeRooms.kit(list, 0, 0, 0, 1))
+	local top = 1
+	for _, p in list do
+		top = math.max(top, p.y + p.h / 2)
+	end
+	local size = math.max(it.w, it.d, top)
+	put(vp, list, Vector3.new(size * 0.9, top * 0.6 + size * 0.75, -size * 1.35), Vector3.new(0, top * 0.4, 0), 40)
+	return vp
+end
+
 -- One piece of furniture, turned a little towards you. colour: its paint (nil: its own).
 function HomePics.item(parent: GuiObject, id: string, colour: string?): ViewportFrame?
 	local it = Homes.item(id)
@@ -493,18 +508,20 @@ function HomePics.item(parent: GuiObject, id: string, colour: string?): Viewport
 	if it.wall then
 		return HomePics.hung(parent, id)
 	end
-	local vp = viewport(parent, "#e3ecf7")
-	vp.BackgroundTransparency = 1
-	local list = {}
-	local k = HomeRooms.kit(list, 0, 0, 0, 1)
-	HomeFurniture.draw(k, it, colour or (if it.tint then Homes.PAINT[11] else nil))
-	local top = 1
-	for _, p in list do
-		top = math.max(top, p.y + p.h / 2)
-	end
-	local size = math.max(it.w, it.d, top)
-	put(vp, list, Vector3.new(size * 0.9, top * 0.6 + size * 0.75, -size * 1.35), Vector3.new(0, top * 0.4, 0), 40)
-	return vp
+	return still(parent, it, function(k: any)
+		HomeFurniture.draw(k, it, colour or (if it.tint then Homes.PAINT[11] else nil))
+	end)
+end
+
+-- A piece for a crew's headquarters (shared/CrewDecor): the crew's own ones in its colours.
+function HomePics.crewItem(parent: GuiObject, id: string, look: any): ViewportFrame?
+	local Decor = require(Shared:WaitForChild("CrewDecor")) :: any
+	local it = Decor.item(id)
+	return if it
+		then still(parent, it, function(k: any)
+			Decor.sketch(k, it, if it.tint then Homes.PAINT[11] else nil, look)
+		end)
+		else nil
 end
 
 return HomePics

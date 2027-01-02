@@ -11,6 +11,7 @@ local Game = Shared:WaitForChild("Game")
 local data = require(Game.data) :: any
 local store = require(Game.store) :: any
 local Rules = require(Shared:WaitForChild("CrewHQ")) :: any
+local Decor = require(Shared:WaitForChild("CrewDecor")) :: any
 local Ui = require(script.Parent.Parent.Ui) :: any
 local Icons = require(script.Parent.Parent.Icons) :: any
 local Remote = require(script.Parent.Parent.Remote) :: any
@@ -223,6 +224,24 @@ function HQ.page(list: Instance, o: any)
 		L.words(inner, it[2], 26, { Name = "Count", Position = UDim2.fromOffset(46, 0), Size = UDim2.new(0, w, 1, 0) })
 	end
 
+	-- What there is to do with it: furnish it (its officers), and give it a gem piece (anyone).
+	if level > 0 then
+		local acts = Ui.new("Frame", { Name = "Acts", LayoutOrder = o.next(), Size = UDim2.new(1, 0, 0, 66), BackgroundTransparency = 1, Parent = list })
+		local wide = if o.officer then UDim2.new(0.5, -6, 0, 56) else UDim2.new(1, -8, 0, 56)
+		if o.officer then
+			L.button(acts, "Decorate", "🛋️ DECORATE", "garage", wide, UDim2.fromOffset(0, 4), Vector2.zero, function()
+				Sfx.click()
+				o.kit.ctx.close()
+				task.spawn(function()
+					(require(script.Parent.Parent.CrewDecor) :: any).go()
+				end)
+			end, 26)
+		end
+		L.button(acts, "Give", "🎁 GIVE A PRESENT", "friends", wide, UDim2.new(1, -4, 0, 4), Vector2.new(1, 0), function()
+			HQ.pick(o, "give", level)
+		end, 24)
+	end
+
 	-- What the crew is saving for, and this player's part of it.
 	if up then
 		local opens = full and o.officer
@@ -282,11 +301,13 @@ function HQ.page(list: Instance, o: any)
 		HQ.chipCard(list, o, ask)
 	elseif state.hqPick == "car" then
 		HQ.carCard(list, o, view, ask)
+	elseif state.hqPick == "give" then
+		HQ.giveCard(list, o, ask)
 	end
 
 	if state.hqSee then
 		state.hqSee = nil
-		reveal(list, if state.hqPick == "chip" then "ChipCard" else "CarCard")
+		reveal(list, if state.hqPick == "chip" then "ChipCard" elseif state.hqPick == "give" then "GiveCard" else "CarCard")
 	end
 
 	-- Every level's prize, and how near this player is to it.
@@ -387,6 +408,49 @@ function HQ.chipCard(list: Instance, o: any, ask: (string, any, ((any) -> ())?) 
 		p.Size = UDim2.fromOffset(pw, 32)
 	end
 	Ui.text({ Name = "Stays", Text = "Coins you chip in belong to the crew. You can't take them back.", Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 122), Size = UDim2.new(1, -36, 0, 24), Parent = c })
+end
+
+-- GIVE A PRESENT: the gem pieces, each with its picture; one tap puts it in the crew's storage.
+function HQ.giveCard(list: Instance, o: any, ask: (string, any, ((any) -> ())?) -> ())
+	local L = o.look
+	local gems = store.useGame.getState().bucks or 0
+	local pieces = {}
+	for _, it in Decor.ITEMS do
+		if it.gems then
+			table.insert(pieces, it)
+		end
+	end
+	table.sort(pieces, function(a, b)
+		return a.gems < b.gems
+	end)
+	local cols = 3
+	local rows = math.ceil(#pieces / cols)
+	local c = L.card(list, o.next(), 100 + rows * 164, "GiveCard", Color3.fromHex("#8e24aa"), Color3.fromHex("#fbf4ff"))
+	L.words(c, "GIVE THE HQ A PRESENT", 24, { Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -200, 0, 34) })
+	local a, aw = amount(L, c, "bucks", Ui.commas(gems), 20, { Name = "Have", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 13) })
+	a.Size = UDim2.fromOffset(aw, 30)
+	for i, it in pieces do
+		local col, r = (i - 1) % cols, (i - 1) // cols
+		local can = gems >= it.gems
+		local t = Ui.new("Frame", { Name = `Piece{i}`, Position = UDim2.new(col / cols, 18 - col * 6, 0, 52 + r * 164), Size = UDim2.new(1 / cols, -24, 0, 154), BackgroundColor3 = Ui.WHITE, Parent = c }, { Ui.corner(16), Ui.stroke(3, Ui.EDGE) })
+		t:SetAttribute("Flat", true)
+		local pic = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 72), Parent = t })
+		HomePics.crewItem(pic, it.id, { name = o.crew.name, emblem = o.crew.emblem, color = o.crew.color })
+		L.words(t, string.upper(it.name), 16, { TextXAlignment = CENTRE, Position = UDim2.fromOffset(0, 76), Size = UDim2.new(1, 0, 0, 24) })
+		local _, face = L.button(t, "GiveIt", "", if can then "green" else "grey", UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 104), Vector2.zero, function()
+			if not can then
+				o.kit.toast("Not enough gems")
+				return
+			end
+			ask("hqGive", it.id, function()
+				Sfx.reward()
+				o.kit.toast(`🎁 {it.name} is in your crew's storage!`)
+			end)
+		end, 20)
+		local p, pw = amount(L, face, "bucks", tostring(it.gems), 20, { Name = "Price", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 }, true)
+		p.Size = UDim2.fromOffset(pw, 30)
+	end
+	Ui.text({ Name = "Stays", Text = "It belongs to the crew. Your Leader puts it on show with DECORATE.", Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 62 + rows * 164), Size = UDim2.new(1, -36, 0, 24), Parent = c })
 end
 
 -- MY CAR: the garage, one tap puts a car on show (the one there now has a tick, and goes home).

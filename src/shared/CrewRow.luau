@@ -764,8 +764,8 @@ local function lounge(k: any, look: Look)
 	for _, e in { -1, 1 } do
 		k:box("Speaker", DX + e * 6.6, y, BACK - 2.4, 3.4, 7, 3, "#17181d", "SmoothPlastic", true)
 		for _, q in { { 1.9, 2.5 }, { 5, 1.7 } } do
-			local cone = k:pole("SpeakerCone", DX + e * 6.6, y + q[1] - 0.05, BACK - 3.95, 0.14, q[2], "#3a3d46", "Metal")
-			cone.rx = HALF_PI
+			local cone = k:rod("SpeakerCone", DX + e * 6.6, y + q[1], BACK - 3.95, 0.14, q[2], "#3a3d46", "Metal")
+			cone.ry += HALF_PI
 		end
 	end
 	-- The jukebox and the snack machine.
@@ -776,12 +776,20 @@ local function lounge(k: any, look: Look)
 			k:box("Snack", 22.5 + j * 0.68, y + 2.6 + row * 1.15, BACK - 3.65, 0.5, 0.75, 0.12, ({ "#e23b2e", "#ffb300", "#43a047", "#1e88e5" })[(row + j) % 4 + 1], "SmoothPlastic").tier = "fine"
 		end
 	end
-	k:box("Jukebox", 18, y, BACK - 1.9, 4, 5, 2.8, "#5d2b1a", "Wood", true)
-	local dome = k:pole("JukeboxDome", 18, y + 3.6, BACK - 1.9, 2.8, 4, "#ffc46b", "Neon")
-	dome.rx = HALF_PI
-	local face = k:pole("JukeboxFace", 18, y + 3.55, BACK - 1.95, 2.9, 3, "#5d2b1a", "Wood")
-	face.rx = HALF_PI
-	k:box("JukeboxKeys", 18, y + 2.9, BACK - 3.35, 2.6, 0.5, 0.2, "#fff4dd", "Neon")
+	do
+		local Crew = shared("CrewFurniture") :: any
+		local c2, s2 = math.cos(k.th), math.sin(k.th)
+		local x, z = 18, BACK - 1.9
+		local from = #k.out + 1
+		for _, it in Crew.ITEMS do
+			if it.id == "jukebox" then
+				Crew.draw((shared("HomeRooms") :: any).kit(k.out, k.oa + x * c2 + z * s2, k.ob - x * s2 + z * c2, k.th, k.seed), it, nil, look)
+			end
+		end
+		for i = from, #k.out do
+			k.out[i].y += y
+		end
+	end
 	-- The bar and its stools, sofas round a rug, arcade machines, pool and foosball.
 	furnish(k, "home-bar", 6, y, BACK - 2, 0, nil)
 	for i = -1, 1 do

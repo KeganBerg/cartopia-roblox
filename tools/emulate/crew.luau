@@ -183,7 +183,7 @@ local SHOTS = {
 	{ "requests", "asked", "drivers" }, { "myask", "asked", "drivers", "parts" },
 	-- The HEADQUARTERS page: not open yet, each level, a full fund, its two cards, as a member.
 	{ "hq0", "busy", "hq", nil, { hq = hqAt(0, 12000) } }, { "hq1", "busy", "hq", nil, { hq = hqAt(1, 64000) } }, { "hq2full", "busy", "hq", nil, { hq = hqAt(2, 1000000) } }, { "hq4", "busy", "hq", nil, { hq = hqAt(4, 84000) } },
-	{ "hqchip", "busy", "hq", nil, { hq = hqAt(1, 64000), hqPick = "chip" }, 420 }, { "hqcar", "busy", "hq", nil, { hq = hqAt(1, 64000), hqPick = "car" }, 420 }, { "hqlow", "busy", "hq", nil, { hq = hqAt(1, 64000) }, 700 },
+	{ "hqchip", "busy", "hq", nil, { hq = hqAt(1, 64000), hqPick = "chip" }, 420 }, { "hqcar", "busy", "hq", nil, { hq = hqAt(1, 64000), hqPick = "car" }, 420 }, { "hqgive", "busy", "hq", nil, { hq = hqAt(1, 64000), hqPick = "give" }, 330 }, { "hqlow", "busy", "hq", nil, { hq = hqAt(1, 64000) }, 700 },
 	-- The lower halves (the last number: how far the list is scrolled).
 	{ "homelow", "busy", "home", nil, nil, 260 }, { "warlow", "busy", "war", nil, nil, 400 }, { "chestslow", "busy", "chests", nil, nil, 400 }, { "settingslow", "busy", "settings", nil, nil, 480 }, { "browselow", "browse", nil, nil, nil, 330 },
 }

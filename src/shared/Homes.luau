@@ -808,8 +808,9 @@ end
 export type Rect = { x0: number, x1: number, z0: number, z1: number }
 -- A flat's plan for placing furniture: its room (x across -w/2..w/2, z in from the glass 0..d)
 -- and the rectangles nothing may stand on (inner walls, the bathroom, door ways, the lift core).
+-- items: the pieces there are, by id (nil: these).
 -- hang: whether a wall item lies flat on a wall there (shared/HomeWalls.on; nil: not asked).
-export type Plan = { w: number, d: number, blocked: { Rect }, hang: ((list: { any }, it: any, x: number, z: number, r: number) -> number?)? }
+export type Plan = { w: number, d: number, blocked: { Rect }, hang: ((list: { any }, it: any, x: number, z: number, r: number) -> number?)?, items: { [string]: Item }? }
 
 local function overlap(a: Rect, b: Rect): boolean
 	return a.x0 < b.x1 - 1e-6 and b.x0 < a.x1 - 1e-6 and a.z0 < b.z1 - 1e-6 and b.z0 < a.z1 - 1e-6
@@ -826,6 +827,7 @@ function Homes.fits(plan: Plan, list: { Placed }, it: Item, x: number, z: number
 	if x * 2 ~= math.floor(x * 2) or z * 2 ~= math.floor(z * 2) then
 		return false, "off grid"
 	end
+	local known = plan.items or BY_ID -- (a crew's headquarters has its own pieces too, shared/CrewDecor)
 	local box = Homes.rect(it, x, z, r)
 	if it.wall then
 		-- (On the wall: the walls, doors and furniture say where, shared/HomeWalls; rough leaves
@@ -834,7 +836,7 @@ function Homes.fits(plan: Plan, list: { Placed }, it: Item, x: number, z: number
 			return false, "Doesn't fit here"
 		end
 		for k, p in list do
-			local other = BY_ID[p.i]
+			local other = known[p.i]
 			if k ~= skip and other and other.wall then
 				local b = Homes.rect(other, p.x, p.z, p.r)
 				-- (Two on one wall slide flat onto it from up to HomeWalls.REACH off, so one half a step
@@ -868,7 +870,7 @@ function Homes.fits(plan: Plan, list: { Placed }, it: Item, x: number, z: number
 		return true, nil
 	end
 	for k, p in list do
-		local other = BY_ID[p.i]
+		local other = known[p.i]
 		if k ~= skip and other and not other.rug and not other.wall and overlap(box, Homes.rect(other, p.x, p.z, p.r)) then
 			return false, "Something's there"
 		end

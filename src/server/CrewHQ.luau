@@ -10,6 +10,7 @@
 local roblox: any = (getfenv(1) :: any).game
 local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
 local Rules = (if Shared then require(Shared:WaitForChild("CrewHQ")) else (require :: any)("../shared/CrewHQ")) :: any
+local Decor = (if Shared then require(Shared:WaitForChild("CrewDecor")) else (require :: any)("../shared/CrewDecor")) :: any
 
 local CrewHQ = {}
 CrewHQ.__index = CrewHQ
@@ -152,6 +153,10 @@ function CrewHQ.open(self: CrewHQ, crewId: string, from: number): (any?, string?
 			return false
 		end
 		up, no = Rules.open(hq)
+		if up then
+			-- (Its new rooms may be where furniture stood: that goes to the crew's storage.)
+			Decor.settle(hq)
+		end
 		return up ~= nil
 	end)
 	if not ok then
@@ -195,6 +200,41 @@ function CrewHQ.park(self: CrewHQ, crewId: string, userId: number, name: string,
 		return nil, "try again"
 	end
 	return if no then nil else true, no
+end
+
+-- One change to the furniture (shared/CrewDecor.change). Returns true, or nil and why not.
+function CrewHQ.decorate(self: CrewHQ, crewId: string, op: string, arg: any): (boolean?, string?)
+	local done, no = false, nil :: string?
+	local _, ok = self:change(crewId, function(hq)
+		if hq.level < 1 then
+			done, no = false, "hq closed"
+			return false
+		end
+		done, no = Decor.change(hq, op, arg, Rules.room(hq))
+		return done
+	end)
+	if not ok then
+		return nil, "try again"
+	end
+	return if done then true else nil, no
+end
+
+-- A gem piece (already paid for with the member's own gems) into the crew's storage. As chip: false
+-- means the gems must go back.
+function CrewHQ.give(self: CrewHQ, crewId: string, item: string, id: string): boolean
+	for try = 1, CrewHQ.TRIES do
+		local _, ok = self:change(crewId, function(hq)
+			return Rules.give(hq, item, id)
+		end)
+		if ok then
+			return true
+		end
+		if self.mods.wait then
+			self.mods.wait(try)
+		end
+	end
+	local hq = self:get(crewId, true)
+	return hq ~= nil and table.find(hq.ids, id) ~= nil
 end
 
 -- Who may come in: "open" or "crew".
@@ -248,7 +288,14 @@ function CrewHQ.view(self: CrewHQ, crewId: string, userId: number, members: { [s
 		spaces = Rules.spaces(hq),
 		door = hq.door,
 		done = table.clone(hq.done),
+		items = #hq.decor,
 	}
+end
+
+-- What decorating it needs: the furniture, where it stands, and what's left to spend.
+function CrewHQ.decor(self: CrewHQ, crewId: string): any?
+	local hq = self:get(crewId)
+	return if hq then { decor = copy(hq.decor), items = table.clone(hq.items), fund = hq.fund, level = hq.level, cap = Rules.room(hq) } else nil
 end
 
 return CrewHQ

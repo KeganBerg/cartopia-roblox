@@ -15,6 +15,7 @@
 --   bonus    { ["goal:<week>"] | ["war:<week>"] = true }: what the game has already added
 --   cars     { [user id] = { car = the car's look, uid, name, at } }: the members' show cars
 --   done     { goal, war, heist }: how many of each since the headquarters opened (its trophies)
+--   items    { [furniture id] = how many the crew owns }, decor = where they stand (shared/CrewDecor)
 --   door     "open" (default: anyone may look round) or "crew"
 
 local CrewHQ = {}
@@ -51,7 +52,7 @@ CrewHQ.CHIPS = { 1000, 5000, 25000, 100000 }
 CrewHQ.IDS = 40
 
 function CrewHQ.new(): any
-	return { v = CrewHQ.VERSION, level = 0, fund = 0, gave = {}, ids = {}, bonus = {}, cars = {}, done = { goal = 0, war = 0, heist = 0 }, door = "open" }
+	return { v = CrewHQ.VERSION, level = 0, fund = 0, gave = {}, ids = {}, bonus = {}, cars = {}, done = { goal = 0, war = 0, heist = 0 }, items = {}, decor = {}, door = "open" }
 end
 
 local function whole(v: any): number
@@ -65,7 +66,7 @@ function CrewHQ.load(saved: any): any
 	hq.v = math.max(whole(hq.v), 1)
 	hq.level = math.min(whole(hq.level), #CrewHQ.LEVELS)
 	hq.fund = whole(hq.fund)
-	for _, k in { "gave", "ids", "bonus", "cars", "done" } do
+	for _, k in { "gave", "ids", "bonus", "cars", "done", "items", "decor" } do
 		if type(hq[k]) ~= "table" then
 			hq[k] = {}
 		end
@@ -104,6 +105,19 @@ function CrewHQ.chip(hq: any, userId: number, amount: number, id: string): boole
 	end
 	hq.gave[key] = g
 	hq.fund += amount
+	table.insert(hq.ids, id)
+	while #hq.ids > CrewHQ.IDS do
+		table.remove(hq.ids, 1)
+	end
+	return true
+end
+
+-- A gem piece a member gives the crew, into its storage. False when this very present is in already.
+function CrewHQ.give(hq: any, item: string, id: string): boolean
+	if table.find(hq.ids, id) then
+		return false
+	end
+	hq.items[item] = whole(hq.items[item]) + 1
 	table.insert(hq.ids, id)
 	while #hq.ids > CrewHQ.IDS do
 		table.remove(hq.ids, 1)
@@ -169,6 +183,12 @@ end
 function CrewHQ.spaces(hq: any): number
 	local l = CrewHQ.LEVELS[hq.level]
 	return if l then l.cars else 0
+end
+
+-- Furniture that may stand there at its level.
+function CrewHQ.room(hq: any): number
+	local l = CrewHQ.LEVELS[hq.level]
+	return if l then l.items else 0
 end
 
 -- The show cars in the order they stand: first come, first parked, members only.

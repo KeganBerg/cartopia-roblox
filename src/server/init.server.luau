@@ -1704,6 +1704,9 @@ homes:start()
 			end
 		end
 	end,
+	gave = function(userId: number, c: any, item: any)
+		pcall(crewNews.add, crewNews, c.id, userId, nameOfPlayer(userId), "🎁", `gave the HQ a {item.name}`)
+	end,
 	changed = function(_crewId: string)
 		task.spawn((QuestHooks :: any).crewRow.update)
 	end,
@@ -7577,7 +7580,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))
 			return { house = house, browse = Crews.forPlayer(crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), towns:save(player.UserId).level or 1, os.time()), asked = crews:asked(player.UserId), invites = crews:invites(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
-		elseif op == "hq" or op == "hqChip" or op == "hqOpen" or op == "hqCar" or op == "hqDoor" then
+		elseif op == "hq" or op == "hqChip" or op == "hqOpen" or op == "hqCar" or op == "hqDoor" or op == "hqGive" or op == "hqDecor" or op == "hqPlace" or op == "hqMove" or op == "hqPaint" or op == "hqStore" or op == "hqSell" then
 			-- The crew's headquarters (server/HQDesk).
 			local page, no = (QuestHooks :: any).hq:handle(player.UserId, op, arg)
 			push(player)

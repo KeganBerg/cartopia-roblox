@@ -5,13 +5,15 @@
 -- A player's own part is saved inside the record's boosts table, under "hq" (as server/Homes' is):
 --   got    { ["1"] = true }: the level prizes they've had, once ever in any crew
 --   hang   the day (UTC, "2027-01-02") they last had the hanging-out prize
---   owed   { id, n, crew }: a chip-in on its way from their town to the fund. It's saved with the
+--   owed   { id, n, crew, item? }: a chip-in on its way from their town to the fund (item: the gem
+--          piece n gems of theirs are buying the crew instead). It's saved with the
 --          town the coins left, so if the server dies in between, the next one they join either
 --          finds it in the fund or hands the coins back.
 
 local roblox: any = (getfenv(1) :: any).game
 local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
 local Rules = (if Shared then require(Shared:WaitForChild("CrewHQ")) else (require :: any)("../shared/CrewHQ")) :: any
+local Decor = (if Shared then require(Shared:WaitForChild("CrewDecor")) else (require :: any)("../shared/CrewDecor")) :: any
 
 local Desk = {}
 Desk.__index = Desk
@@ -33,6 +35,8 @@ export type Deps = {
 	-- Something everyone should see changed (a level, a car, the door).
 	changed: ((crewId: string) -> ())?,
 	opened: ((userId: number, crew: any, level: any) -> ())?,
+	-- A member gave the crew a gem piece.
+	gave: ((userId: number, crew: any, item: any) -> ())?,
 	-- A garage car's look, or nil when it isn't theirs.
 	look: (userId: number, uid: string) -> any?,
 }
@@ -57,7 +61,7 @@ function Desk.load(self: any, userId: number, saved: any)
 		hang = if type(saved.hang) == "string" then saved.hang else nil
 		local o = saved.owed
 		if type(o) == "table" and type(o.id) == "string" and type(o.crew) == "string" and type(o.n) == "number" then
-			owed = { id = o.id, crew = o.crew, n = o.n }
+			owed = { id = o.id, crew = o.crew, n = o.n, item = if type(o.item) == "string" then o.item else nil }
 		end
 	end
 	self.states[userId] = { got = got, owed = owed, hang = hang }
@@ -100,8 +104,13 @@ local function giveBack(self: any, userId: number, s: any)
 	end
 	self.deps.towns:_with(userId, function(st: any)
 		s.owed = nil
-		self.deps.store.useGame.setState({ coins = (st.coins or 0) + owed.n })
-		st.toast(`💰 {owed.n} back: the crew fund didn't answer`)
+		if owed.item then
+			self.deps.store.useGame.setState({ bucks = (st.bucks or 0) + owed.n })
+			st.toast(`💎 {owed.n} back: the HQ didn't answer`)
+		else
+			self.deps.store.useGame.setState({ coins = (st.coins or 0) + owed.n })
+			st.toast(`💰 {owed.n} back: the crew fund didn't answer`)
+		end
 	end)
 	self.deps.save(userId)
 end
@@ -209,7 +218,10 @@ function Desk.short(self: any, crewId: string): any?
 end
 
 -- op: "hq" the page; "hqChip" coins; "hqOpen" the level they see; "hqCar" a car's uid, or false to
--- take it home; "hqDoor" "open" or "crew". Each answers with the page as it is now.
+-- take it home; "hqDoor" "open" or "crew"; "hqGive" a gem piece's id. Each answers with the page as it
+-- is now. Decorating (shared/CrewDecor.change has what each takes) answers with CrewHQ.decor instead:
+-- "hqDecor" just that, "hqPlace", "hqMove", "hqPaint", "hqStore" and "hqSell" after the change.
+local DECORATE: { [string]: string } = { hqPlace = "place", hqMove = "move", hqPaint = "paint", hqStore = "store", hqSell = "sell" }
 function Desk.handle(self: any, userId: number, op: string, arg: any): (any?, string?)
 	local s = self.states[userId]
 	if not s or not self.deps.towns:isOpen(userId) then
@@ -222,6 +234,9 @@ function Desk.handle(self: any, userId: number, op: string, arg: any): (any?, st
 	local crew, officer = mine.crew, Rules.officer(mine.role)
 	if op == "hq" then
 		return view(self, userId, mine)
+	elseif op == "hqDecor" then
+		local d = self.deps.hq:decor(crew.id)
+		return d, if d then nil else "try again"
 	end
 	if self.busy[userId] then
 		return nil, "try again"
@@ -277,6 +292,45 @@ function Desk.handle(self: any, userId: number, op: string, arg: any): (any?, st
 			if not parked then
 				return nil, bad
 			end
+		elseif op == "hqGive" then
+			local it = Decor.item(arg)
+			if not it or not it.gems or s.owed then
+				return nil, "try again"
+			end
+			local hq = self.deps.hq:get(crew.id)
+			if not hq or hq.level < 1 then
+				return nil, if hq then "hq closed" else "try again"
+			end
+			local id = self.deps.newId()
+			local took = self.deps.towns:_with(userId, function(st: any)
+				if (st.bucks or 0) < it.gems then
+					return false
+				end
+				s.owed = { id = id, crew = crew.id, n = it.gems, item = it.id }
+				self.deps.store.useGame.setState({ bucks = st.bucks - it.gems })
+				return true
+			end)
+			if not took then
+				return nil, "gems"
+			end
+			if not self.deps.hq:give(crew.id, it.id, id) then
+				giveBack(self, userId, s)
+				return nil, "try again"
+			end
+			s.owed = nil
+			self.deps.save(userId)
+			if self.deps.gave then
+				self.deps.gave(userId, crew, it)
+			end
+			return true, nil
+		elseif DECORATE[op] then
+			if not officer then
+				return nil, "rank"
+			end
+			local done, bad = self.deps.hq:decorate(crew.id, DECORATE[op], arg)
+			if not done then
+				return nil, bad
+			end
 		elseif op == "hqDoor" and (arg == "open" or arg == "crew") then
 			if not officer then
 				return nil, "rank"
@@ -299,6 +353,9 @@ function Desk.handle(self: any, userId: number, op: string, arg: any): (any?, st
 	end
 	if not ok then
 		return nil, why
+	end
+	if DECORATE[op] then
+		return self.deps.hq:decor(crew.id), nil
 	end
 	return view(self, userId, mine)
 end

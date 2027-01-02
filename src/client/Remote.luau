@@ -103,6 +103,10 @@ local WHY = {
 	["invite gone"] = "That invite has run out",
 	["rank"] = "Only the Leader or a Co-Leader can do that",
 	["no crew"] = "You're not in a crew",
+	["hq full up"] = "That's all the furniture your HQ has room for. Open the next level for more",
+	["hq gift"] = "A gem piece: GIVE it to the crew first",
+	["hq broke"] = "Not enough in the crew fund. CHIP IN for more",
+	["hq present"] = "That one was a present: it can't be sold",
 	["hq fund"] = "The crew fund isn't full yet",
 	["hq top"] = "Your headquarters is as big as it gets",
 	["hq opened"] = "That level's open already",
@@ -245,6 +249,11 @@ function Remote.social(op: string, arg: any?, quiet: boolean?): (boolean, any)
 		failed:Fire(WHY[result] or NameWait.words(result) or "That didn't work. Try again.")
 	end
 	return ok, result
+end
+
+-- What a refusal from Remote.social means, in words (for a screen that says it itself: ask with quiet).
+function Remote.words(result: any): string
+	return WHY[result] or NameWait.words(result) or (if type(result) == "string" and string.match(result, "^%u") then result else "Try again")
 end
 
 -- Brings the player's web town over with a code from the web game's Settings (server/WebLink).

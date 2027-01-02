@@ -10,6 +10,9 @@
 -- on the floor, green where it fits, red where it doesn't; click or PLACE to put it down. Click a
 -- piece in the flat to pick it: MOVE, TURN, PAINT, STORE (back to storage) or SELL (half back).
 -- DONE puts the camera back.
+--
+-- A crew's headquarters is decorated with the same screen (client/CrewDecor): what differs between the
+-- two is the Source below.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -244,6 +247,39 @@ end
 
 -- ---- Furnish mode -------------------------------------------------------------------------------
 
+-- Where it's being furnished, and with what: your home here, a crew's headquarters in client/CrewDecor.
+export type Source = {
+	title: string,
+	first: string, -- "pick something first"
+	outside: string, -- "come in first"
+	ask: (op: string, a: any?, b: any?) -> (any, string?),
+	-- The storey, the flat in it, its frame and whether you're standing in it (as mine() above).
+	mine: () -> (any, any, CFrame?, boolean),
+	plan: (f: any, flat: any) -> any,
+	item: (id: any) -> any,
+	items: { any },
+	cats: { any },
+	needs: (id: string) -> string?, -- why a piece can't go in here (nil: it can)
+	lock: (it: any) -> string, -- ... short, for its card
+	draw: (k: any, it: any, c: string?) -> (),
+	picture: (parent: GuiObject, id: string) -> (),
+	parts: (index: number) -> { BasePart }, -- a piece of furniture's parts
+	index: (part: BasePart) -> number?, -- ... and which one a part belongs to
+	folder: () -> Instance?, -- what a click can land on
+	hide: (f: any, flat: any, frame: CFrame, one: (BasePart) -> ()) -> (), -- puts what's over the room away
+	focus: (at: Vector3?) -> (),
+	prompts: (on: boolean) -> (),
+	purse: () -> string,
+	buyFirst: (it: any) -> boolean, -- bought as you pick it (else as you put it down)
+	sell: (index: number, id: string) -> (any, string?),
+	rooms: boolean, -- has ROOM's walls and floors
+	floors: (() -> { { id: number, name: string } })?,
+	floor: ((id: number?) -> number)?,
+	stopped: (() -> ())?,
+}
+local src: Source
+local HOME: Source
+
 local active = false
 local gui: ScreenGui? = nil
 local view: any = nil -- the server's homes view (layout, spare, items)
@@ -273,7 +309,6 @@ local function clearGhost()
 end
 
 local boxes: { SelectionBox } = {}
-local itemParts: (number) -> { BasePart }
 -- A gold outline round the piece you picked.
 local function outline(index: number?)
 	for _, b in boxes do
@@ -283,7 +318,7 @@ local function outline(index: number?)
 	if not index then
 		return
 	end
-	for _, part in itemParts(index) do
+	for _, part in src.parts(index) do
 		local b = Instance.new("SelectionBox")
 		b.Adornee = part
 		b.LineThickness = 0.06
@@ -294,7 +329,7 @@ local function outline(index: number?)
 	end
 end
 
-function itemParts(index: number): { BasePart }
+local function itemParts(index: number): { BasePart }
 	local id = HomeView.mine()
 	local out = {}
 	local folder = workspace:FindFirstChild("HomeView")
@@ -312,6 +347,9 @@ end
 -- The flat's plan, with its walls to hang things on (worked out once a flat).
 local walls: { flat: any, plan: any }? = nil
 local function planOf(f: any, flat: any): any
+	return src.plan(f, flat)
+end
+local function homePlan(f: any, flat: any): any
 	if not walls or walls.flat ~= flat then
 		local st = if flat.street then { f = f } else HomeTowers.storey(f)
 		walls = { flat = flat, plan = HomeWalls.on(HomeTowers.plan(flat, if flat.street then nil else st), flat, st) }
@@ -328,7 +366,7 @@ local function others(p: any): { any }
 end
 -- A picture goes to the nearest bare stretch of wall by itself, facing into the room.
 local function snap(f: any, flat: any, p: any)
-	local it = Homes.item(p.id)
+	local it = src.item(p.id)
 	if it and it.wall then
 		local x, z, r = planOf(f, flat).nearest(others(p), it, p.x, p.z)
 		if x then
@@ -346,7 +384,7 @@ local function drawGhost(f: any, flat: any, frame: CFrame)
 	if ghost then
 		ghost:Destroy()
 	end
-	local it = Homes.item(p.id)
+	local it = src.item(p.id)
 	if not it then
 		return
 	end
@@ -360,7 +398,7 @@ local function drawGhost(f: any, flat: any, frame: CFrame)
 	end
 	local oa, ob = HomeTowers.toFloor(flat, px, pz)
 	local k = HomeRooms.kit(list, oa, ob, flat.yaw + p.r * math.pi / 2, 1)
-	HomeFurniture.draw(k, it, if it.tint then Homes.PAINT[p.c] else nil)
+	src.draw(k, it, if it.tint then Homes.PAINT[p.c] else nil)
 	local make = (require(script.Parent:WaitForChild("Interiors")) :: any).make
 	local m = Instance.new("Model")
 	m.Name = "FurnishGhost"
@@ -503,9 +541,9 @@ local function stop()
 		return
 	end
 	active = false
-	prompts(true)
+	src.prompts(true)
 	outline(nil)
-	pcall(HomeView.focus, nil)
+	pcall(src.focus, nil)
 	clearGhost()
 	placing = nil
 	selected = nil
@@ -531,6 +569,9 @@ local function stop()
 		hudGui.Enabled = true
 	end
 	local _ = Hud
+	if src.stopped then
+		src.stopped()
+	end
 end
 
 local function apply(res: any, why: string?): boolean
@@ -549,18 +590,84 @@ end
 -- (A locked piece's card names the home it needs, short enough for the card.)
 local LOCK_NAME = { villa = "SKY VILLA", crown = "CROWN SUITE" }
 
-local function begin()
-	local f, flat, frame, inside = mine()
+HOME = {
+	title = "FURNISH",
+	first = "Click a piece in your home first",
+	outside = "🏠 Step inside your home first",
+	ask = ask,
+	mine = mine,
+	plan = homePlan,
+	item = Homes.item,
+	items = Homes.ITEMS,
+	cats = Homes.CATS,
+	needs = function(id: string): string?
+		return Homes.itemNeeds(id, view and view.tier)
+	end,
+	lock = function(it: any): string
+		return LOCK_NAME[it.home :: string] or string.upper(it.home :: string)
+	end,
+	draw = HomeFurniture.draw,
+	picture = function(parent: GuiObject, id: string)
+		HomePics.item(parent, id, nil)
+	end,
+	parts = itemParts,
+	index = function(part: BasePart): number?
+		local k = part:GetAttribute("Item")
+		return if type(k) == "number" and part:GetAttribute("Flat") == HomeView.mine() then k else nil
+	end,
+	folder = function(): Instance?
+		return workspace:FindFirstChild("HomeView")
+	end,
+	hide = function(f: any, flat: any, frame: CFrame)
+		hideAbove(f, flat, frame)
+	end,
+	focus = HomeView.focus,
+	prompts = prompts,
+	purse = function(): string
+		local s = store.useGame.getState()
+		return `💰 {commas(s.coins or 0)}   💎 {commas(s.bucks or 0)}`
+	end,
+	buyFirst = function(): boolean
+		return true
+	end,
+	sell = function(k: number, id: string): (any, string?)
+		local res, why = ask("store", k)
+		if not res then
+			return nil, why
+		end
+		view = if res.view then res.view else res
+		return ask("sell", id)
+	end,
+	rooms = true,
+	floors = nil,
+	floor = nil,
+	stopped = nil,
+}
+src = HOME
+
+local function begin(from: Source)
+	if active then
+		return
+	end
+	src = from
+	local f, flat, frame, inside = src.mine()
 	if not f or not frame then
 		return
 	end
 	if not inside then
-		toast("🏠 Step inside your home first")
+		toast(src.outside)
 		return
 	end
-	prompts(false)
+	src.prompts(false)
 	active = true
-	local res = ask("state")
+	local known = false
+	for _, c in src.cats do
+		known = known or c.id == cat
+	end
+	if not known or src.floors then
+		cat = src.cats[1].id
+	end
+	local res = src.ask("state")
 	view = res or { layout = {}, spare = {}, items = {} }
 	-- ---- The camera ------------------------------------------------------------------------------
 	-- Over the flat, outside its glass, looking down in at about 50 degrees. It starts on where
@@ -583,6 +690,15 @@ local function begin()
 	end
 	local far = span * 1.05 + 10
 	local dist = math.min(far, if span > 60 then 58 else 78)
+	local function away()
+		local function one(part: BasePart)
+			if not hiddenAbove[part] then
+				hiddenAbove[part] = part.LocalTransparencyModifier
+				part.LocalTransparencyModifier = 1
+			end
+		end
+		src.hide(f, flat, frame :: CFrame, one)
+	end
 	local near = 26
 	local DIR = Vector3.new(0, 0.76, -0.65).Unit -- (in the flat's frame: up, and back out past the glass)
 	local function eyeLook(): (Vector3, Vector3)
@@ -604,14 +720,14 @@ local function begin()
 	cam.CFrame = CFrame.lookAt(e0, l0)
 	-- (Built as if you were standing in it, wherever the camera is.)
 	local fa, fb = HomeTowers.toFloor(flat, 0, flat.d / 2)
-	HomeView.focus(frame * Vector3.new(fa, 6, fb))
-	hideAbove(f, flat, frame)
+	src.focus(frame * Vector3.new(fa, 6, fb))
+	away()
 	-- (Storeys rebuilt over it later are hidden too.)
 	task.spawn(function()
 		while active do
 			task.wait(0.5)
 			if active then
-				hideAbove(f, flat, frame)
+				away()
 			end
 		end
 	end)
@@ -661,7 +777,9 @@ local function begin()
 	fit()
 	table.insert(conns, cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit))
 	local R = rootFrame
-	Ui.text({ Name = "Title", Text = "FURNISH", TextSize = 44, Stroke = 3.5, Shadow = 4, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(360, 52), Parent = R })
+	-- (A headquarters' purse is longer, so its title keeps to the left.)
+	local left = src.floors ~= nil
+	Ui.text({ Name = "Title", Text = src.title, TextSize = if left then 40 else 44, Stroke = 3.5, Shadow = 4, TextXAlignment = if left then Enum.TextXAlignment.Left else nil, AnchorPoint = Vector2.new(if left then 0 else 0.5, 0), Position = if left then UDim2.fromOffset(18, 8) else UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(360, 52), Parent = R })
 	local note = Ui.text({ Name = "Note", Text = "", TextSize = 22, Stroke = 2.5, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -224), Size = UDim2.fromOffset(620, 30), Visible = false, Parent = R })
 	local noteN = 0
 	say = function(text: string)
@@ -676,7 +794,7 @@ local function begin()
 		end)
 	end
 	-- Coins / gems, DONE under them; PLACE (touch) and the zoom keys down the right.
-	local purse = Ui.new("Frame", { Name = "Purse", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 8), Size = UDim2.fromOffset(300, 44), Parent = R })
+	local purse = Ui.new("Frame", { Name = "Purse", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 8), Size = UDim2.fromOffset(if left then 700 else 300, 44), Parent = R })
 	local purseLabel = Ui.text({ Name = "Amount", Text = "", TextSize = 28, Stroke = 3, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromScale(1, 1), Parent = purse })
 	Ui.button({ Name = "Done", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 60), Size = UDim2.fromOffset(176, 62), Parent = R }, "green", function()
 		stop()
@@ -688,6 +806,40 @@ local function begin()
 		Ui.button({ Name = z[1], LayoutOrder = i, Size = UDim2.fromOffset(60, 60), Parent = zoomRow }, "white", function()
 			zoom(z[3])
 		end, { radius = 16, drop = 3, text = z[2], textSize = 36, textColor = Ui.INK })
+	end
+	-- The floors of a headquarters, between the tools and DONE.
+	if src.floors and src.floor then
+		local floors, floor = src.floors(), src.floor
+		local row2 = Ui.new("Frame", { Name = "Floors", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -208, 0, 70), Size = UDim2.fromOffset(444, 48), Parent = R })
+		local function draw()
+			row2:ClearAllChildren()
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = row2 })
+			for i, e in floors do
+				local on = floor(nil) == e.id
+				Ui.button({ Name = e.name, LayoutOrder = i, Size = UDim2.fromOffset(142, 44), Parent = row2 }, if on then "green" else "white", function()
+					if floor(nil) == e.id then
+						return
+					end
+					placing, selected = nil, nil
+					clearGhost()
+					outline(nil)
+					showAbove()
+					floor(e.id)
+					f, flat, frame = src.mine()
+					span = math.max(flat.w, flat.d)
+					far = span * 1.05 + 10
+					dist = math.min(dist, far)
+					cx, cz = 0, flat.d * 0.5
+					view = src.ask("state") or view
+					away()
+					draw()
+					redraw()
+				end, { radius = 14, drop = 3, text = e.name, textSize = 20, textColor = if on then nil else Ui.INK })
+			end
+		end
+		if #floors > 1 then
+			draw()
+		end
 	end
 	-- The tools: a row across the top left.
 	local TOOL, GAP = 80, 8
@@ -716,9 +868,9 @@ local function begin()
 		end
 		local res2, why
 		if p.index then
-			res2, why = ask("move", p.index, { x = p.x, z = p.z, r = p.r })
+			res2, why = src.ask("move", p.index, { x = p.x, z = p.z, r = p.r })
 		else
-			res2, why = ask("place", p.id, { x = p.x, z = p.z, r = p.r, c = p.c })
+			res2, why = src.ask("place", p.id, { x = p.x, z = p.z, r = p.r, c = p.c })
 		end
 		if apply(res2, why) then
 			placing = nil
@@ -744,12 +896,12 @@ local function begin()
 		local k = selected
 		local lay = view and view.layout
 		if not k or not lay or not lay[k] then
-			toast("Click a piece in your home first")
+			toast(src.first)
 			return
 		end
 		local p = lay[k]
 		placing = { id = p.i, r = p.r, x = p.x, z = p.z, index = k, c = p.c }
-		for _, part in itemParts(k) do
+		for _, part in src.parts(k) do
 			hiddenItem[part] = part.LocalTransparencyModifier
 			part.LocalTransparencyModifier = 1
 		end
@@ -767,52 +919,52 @@ local function begin()
 		local lay = view and view.layout
 		if k and lay and lay[k] then
 			local p = lay[k]
-			local it = Homes.item(p.i)
+			local it = src.item(p.i)
 			if it and it.wall then
 				toast("Use MOVE to hang it on another wall")
 				return
 			end
-			apply(ask("move", k, { x = p.x, z = p.z, r = (p.r + 1) % 4 }))
+			apply(src.ask("move", k, { x = p.x, z = p.z, r = (p.r + 1) % 4 }))
 		else
-			toast("Click a piece in your home first")
+			toast(src.first)
 		end
 	end)
 	tool(3, "PAINT", "🎨", "friends", function()
 		popOnly(paintRow)
 	end)
-	tool(4, "ROOM", "🖌️", "crates", function()
-		popOnly(roomRow)
-	end)
+	if src.rooms then
+		tool(4, "ROOM", "🖌️", "crates", function()
+			popOnly(roomRow)
+		end)
+	end
 	tool(5, "STORE", "📦", "shop", function()
 		popOnly(nil)
 		local k = selected
 		if not k then
-			toast("Click a piece in your home first")
+			toast(src.first)
 			return
 		end
 		selected = nil
 		outline(nil)
-		apply(ask("store", k))
+		apply(src.ask("store", k))
 	end)
 	tool(6, "SELL", "💰", "red", function()
 		popOnly(nil)
 		local k = selected
 		local lay = view and view.layout
 		if not k or not lay or not lay[k] then
-			toast("Click a piece in your home first")
+			toast(src.first)
 			return
 		end
 		local id = lay[k].i
-		local it = Homes.item(id)
+		local it = src.item(id)
 		if it and it.earn then
 			toast("That one's a keepsake: it can't be sold")
 			return
 		end
 		selected = nil
 		outline(nil)
-		if apply(ask("store", k)) then
-			apply(ask("sell", id))
-		end
+		apply(src.sell(k, id))
 	end)
 	-- A flat swatch: a rounded button filled with one colour (no gloss over it).
 	local function swatch(parent: Instance, name: string, order: number, size: number, hex: string, fn: () -> ()): TextButton
@@ -835,10 +987,10 @@ local function begin()
 			end
 			local k = selected
 			if not k then
-				toast("Click a piece in your home first")
+				toast(src.first)
 				return
 			end
-			apply(ask("paint", k, i))
+			apply(src.ask("paint", k, i))
 		end)
 	end
 	-- ROOM: a row of wall paints and a row of floors; "As Built" first; finer ones locked till a
@@ -856,7 +1008,7 @@ local function begin()
 					toast(`🔒 {needs}`)
 					return
 				end
-				if apply(ask("look", kind, i)) then
+				if apply(src.ask("look", kind, i)) then
 					toast(`{if kind == "w" then "Walls" else "Floor"}: {l.name}`)
 				end
 			end)
@@ -909,7 +1061,7 @@ local function begin()
 	})
 
 	local function startPlacing(id: string)
-		local it = Homes.item(id)
+		local it = src.item(id)
 		if not it then
 			return
 		end
@@ -922,17 +1074,18 @@ local function begin()
 		drawGhost(f, flat, frame)
 	end
 
-	local NCAT = #Homes.CATS
+	local NCAT = #src.cats
 	redraw = function()
-		local s = store.useGame.getState()
-		purseLabel.Text = `💰 {commas(s.coins or 0)}   💎 {commas(s.bucks or 0)}`
-		drawRoom()
+		purseLabel.Text = src.purse()
+		if src.rooms then
+			drawRoom()
+		end
 		for _, c in tabs:GetChildren() do
 			if not c:IsA("UIListLayout") then
 				c:Destroy()
 			end
 		end
-		for i, c in Homes.CATS do
+		for i, c in src.cats do
 			local on = c.id == cat
 			local _, face = Ui.button({ Name = c.id, LayoutOrder = i, Size = UDim2.new(1 / NCAT, -8 * (NCAT - 1) / NCAT, 0, 42), Parent = tabs }, if on then "green" else "white", function()
 				cat = c.id
@@ -946,14 +1099,14 @@ local function begin()
 			end
 		end
 		local order = 0
-		for _, it in Homes.ITEMS do
+		for _, it in src.items do
 			-- (What's only earned shows once it's theirs.)
 			if it.cat ~= cat or (it.earn and ((view and view.items and view.items[it.id]) or 0) < 1) then
 				continue
 			end
 			order += 1
 			local spare = (view and view.spare and view.spare[it.id]) or ((view and view.items and view.items[it.id]) or 0)
-			local needs = Homes.itemNeeds(it.id, view and view.tier)
+			local needs = src.needs(it.id)
 			-- (Pieces this home can't take yet sort after the rest; what you earned comes first.)
 			local _, face = Ui.button({ Name = it.id, LayoutOrder = order + (if needs then 1000 elseif it.earn then -1000 else 0), Size = UDim2.fromOffset(150, 140), Parent = row }, "white", function()
 				if needs then
@@ -967,15 +1120,19 @@ local function begin()
 					toast("It's already on your wall")
 					return
 				end
-				local res2, why = ask("buyItem", it.id)
+				if not src.buyFirst(it) then
+					startPlacing(it.id)
+					return
+				end
+				local res2, why = src.ask("buyItem", it.id)
 				if apply(res2, why) then
 					startPlacing(it.id)
 				end
 			end, { radius = 16, drop = 4 })
 			local picHolder = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 84), Parent = face })
-			HomePics.item(picHolder, it.id, nil)
+			src.picture(picHolder, it.id)
 			Ui.text({ Name = "Name", Text = it.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Ui.INK, Position = UDim2.fromOffset(4, 88), Size = UDim2.new(1, -8, 0, 20), TextScaled = false, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
-			Ui.text({ Name = "Price", Text = if needs then `🔒 {LOCK_NAME[it.home :: string] or string.upper(it.home :: string)}` elseif spare > 0 then (if it.wall then "HANG" else "PLACE") elseif it.earn then "ON SHOW" elseif it.gems then `💎 {it.gems}` else `💰 {commas(it.coins or 0)}`, TextSize = if needs then 17 else 22, Stroke = 2.5, Position = UDim2.fromOffset(4, 108), Size = UDim2.new(1, -8, 0, 28), Parent = face })
+			Ui.text({ Name = "Price", Text = if needs then `🔒 {src.lock(it)}` elseif spare > 0 then (if it.wall then "HANG" else "PLACE") elseif it.earn then "ON SHOW" elseif it.gems then `💎 {it.gems}` else `💰 {commas(it.coins or 0)}`, TextSize = if needs then 17 else 22, Stroke = 2.5, Position = UDim2.fromOffset(4, 108), Size = UDim2.new(1, -8, 0, 28), Parent = face })
 			if needs then
 				face.BackgroundTransparency = 0.25
 			end
@@ -985,7 +1142,7 @@ local function begin()
 			end
 		end
 		if selected and view and view.layout and view.layout[selected] then
-			local it = Homes.item(view.layout[selected].i)
+			local it = src.item(view.layout[selected].i)
 			pickedLabel.Text = if it then `PICKED: {string.upper(it.name)}` else ""
 		elseif not placing then
 			pickedLabel.Text = ""
@@ -1022,7 +1179,7 @@ local function begin()
 		local ray = cam2:ScreenPointToRay(screen.X, screen.Y)
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Include
-		local folder = workspace:FindFirstChild("HomeView")
+		local folder = src.folder()
 		if not folder then
 			return
 		end
@@ -1044,8 +1201,8 @@ local function begin()
 			from = h.Position + dir * 0.05
 		end
 		local part = hit and hit.Instance
-		local index = part and part:GetAttribute("Item")
-		if part and type(index) == "number" and part:GetAttribute("Flat") == HomeView.mine() then
+		local index = part and src.index(part)
+		if index then
 			selected = index
 			outline(index)
 			redraw()
@@ -1154,7 +1311,7 @@ function HomeFurnish.go()
 	end
 	local _, _, _, inside = mine()
 	if inside then
-		begin()
+		begin(HOME)
 		return
 	end
 	if not HomeFurnish.goHome() then
@@ -1166,7 +1323,7 @@ function HomeFurnish.go()
 			local _, _, _, now = mine()
 			if now then
 				task.wait(0.6)
-				begin()
+				begin(HOME)
 				return
 			end
 		end
@@ -1177,6 +1334,11 @@ end
 function HomeFurnish.inside(): boolean
 	local _, _, _, inside = mine()
 	return inside
+end
+
+-- Furnishes somewhere else with the same screen (client/CrewDecor).
+function HomeFurnish.at(from: Source)
+	begin(from)
 end
 
 function HomeFurnish.active(): boolean

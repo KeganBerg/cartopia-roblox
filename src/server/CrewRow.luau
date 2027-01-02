@@ -4,7 +4,8 @@
 -- drivers is here; with more than six such crews, a crew that's asked for (GO IN) takes over one
 -- with nobody in it. The headquarters itself is always the crew's own, whichever door it has.
 --
--- ReplicatedStorage.CrewRow holds "1" to "6", each a StringValue: the crew's look as JSON, or "".
+-- ReplicatedStorage.CrewRow holds "1" to "6", each a StringValue: the crew's look as JSON, or "". Its
+-- furniture is beside it, in a StringValue of its own inside that one, "Decor" (shared/CrewDecor).
 -- Also here: who's hanging out with their crewmates (shared/CrewHQ.HANG).
 
 local roblox: any = (getfenv(1) :: any).game
@@ -194,6 +195,17 @@ function CrewRow.look(self: any, n: number): any?
 	}
 end
 
+-- The furniture in warehouse n, short: { { id, floor, x, z, r, c } }.
+function CrewRow.decor(self: any, n: number): { any }
+	local s: Slot? = self.slots[n]
+	local hq = s and self.deps.hq:get(s.crew.id)
+	local out = {}
+	for i, p in if hq and hq.level >= 1 then hq.decor else {} do
+		out[i] = { p.i, p.f, p.x, p.z, p.r, p.c }
+	end
+	return out
+end
+
 -- Whether a player may go in a crew's headquarters.
 function CrewRow.welcome(self: any, userId: number, look: any): boolean
 	local mine = self.crewOf[userId]
@@ -250,6 +262,9 @@ function CrewRow.start(self: any, hooks: Hooks)
 	for n = 1, #Row.UNITS do
 		local v = Instance.new("StringValue")
 		v.Name = tostring(n)
+		local d = Instance.new("StringValue")
+		d.Name = "Decor"
+		d.Parent = v
 		v.Parent = folder
 		values[n] = v
 	end
@@ -314,17 +329,24 @@ function CrewRow.start(self: any, hooks: Hooks)
 	function self.publish(n: number)
 		local look = self:look(n)
 		local text = if look then Http:JSONEncode(look) else ""
+		local decor = self:decor(n)
+		local furniture = if look and #decor > 0 then Http:JSONEncode(decor) else ""
+		local d = values[n]:FindFirstChild("Decor") :: StringValue
+		if d.Value ~= furniture then
+			d.Value = furniture
+		end
 		if values[n].Value ~= text then
 			values[n].Value = text
 		end
 		tables[n].Enabled = look ~= nil and look.level >= 2
 	end
-	local updating = false
+	local updating, again = false, false
 	function self.update()
 		if updating then
+			again = true -- (something changed while it was looking: once more after)
 			return
 		end
-		updating = true
+		updating, again = true, false
 		local ok, err = pcall(function()
 			self:refresh(busyNow())
 			for n = 1, #Row.UNITS do
@@ -334,6 +356,9 @@ function CrewRow.start(self: any, hooks: Hooks)
 		updating = false
 		if not ok then
 			warn(`[Cartopia] crew row: {err}`)
+		end
+		if again then
+			task.defer(self.update)
 		end
 	end
 
