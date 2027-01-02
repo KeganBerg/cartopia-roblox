@@ -5,6 +5,7 @@
 local Feel = require("../src/shared/AvatarFeel")
 
 local Idle = require("../src/shared/AvatarIdle")
+local Arm = require("../src/shared/ArmReach")
 
 local function vec(x, y, z)
 	return { X = x, Y = y, Z = z }
@@ -88,5 +89,24 @@ return function(test)
 				assert(s.on == 0 and s.lean == 0, "gone as they set off")
 			end
 		end
+	end)
+
+	-- (How the arm bends to get there has CFrames in it: tools/emulate/reach.luau.)
+	test("arm reach: for what's near and in front, with the nearer hand, out and back smoothly", function()
+		local function len(x, y, z)
+			return { X = x, Y = y, Z = z, Magnitude = math.sqrt(x * x + y * y + z * z) }
+		end
+		local arm = { upper = len(0, -0.8, 0), fore = len(0, -0.9, 0) }
+		assert(math.abs(Arm.long(arm) - 1.7) < 1e-9)
+		assert(Arm.hand(len(0, 0, -1.5), arm) == 1 and Arm.hand(len(1, 0, -1), arm) == 1, "the right hand")
+		assert(Arm.hand(len(-1.2, 0, -1), arm) == -1, "the left, for something on the left")
+		assert(Arm.hand(len(0, 0, 2), arm) == nil and Arm.hand(len(0, 0, -6), arm) == nil, "not behind, nor far off")
+		local last = 0
+		for t = 0, Arm.IN + 0.01, 0.01 do
+			local w = Arm.weight(t)
+			assert(w >= last and w - last < 0.1)
+			last = w
+		end
+		assert(Arm.weight(-1) == 0 and Arm.weight(Arm.IN) == 1 and Arm.weight(5, 0) == 1 and Arm.weight(5, Arm.OUT) == 0)
 	end)
 end
