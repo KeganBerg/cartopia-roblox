@@ -66,19 +66,25 @@ local function deck(out: Out, line: { Point }, lands: boolean)
 		local e = Island.ember(p[1], p[3], Island.EMBER.half - 0.4)
 		return #e > 0 and math.abs(e[1].y - p[2]) < 4
 	end
+	local met: { [number]: number } = {} -- the length each line of the boards met the road in: none past it
 	for k = 1, #line - 1 do
 		local a, b = line[k], line[k + 1]
-		if not lands or not (onRoad(at(b, H, 0)) or onRoad(at(b, -H, 0)) or onRoad(at(b, 0, 0))) then
+		if not lands or next(met) == nil and not (onRoad(at(b, H, 0)) or onRoad(at(b, -H, 0)) or onRoad(at(b, 0, 0))) then
 			quad(k, at(a, H, 0), at(a, -H, 0), at(b, -H, 0), at(b, H, 0))
 		else
 			-- Where it meets the road: lengths side by side, each cut at the road's edge.
 			for i = -6, 5 do
 				local o0, o1 = i * H / 6, (i + 1) * H / 6
 				local function till(o: number): number
+					local was = met[o]
+					if was and was < k then
+						return 0
+					end
 					local t = 0
 					while t < 1 do
 						local m = at({ x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t, tx = a.tx, tz = a.tz, s = 0 }, o, 0)
 						if onRoad(m) then
+							met[o] = k
 							break
 						end
 						t += 0.05
@@ -116,7 +122,7 @@ local function edges(out: Out, line: { Point }, from: number, till: number)
 				Kit.span(out, "JumpKerb", "Block", at(a, e * (H - 0.35), 0.35), at(b, e * (H - 0.35), 0.35), 0.5, 0.7, ORANGE, "Wood", { lod = "near", solid = true })
 				if k % 2 == 0 then
 					local p = at(a, e * (H - 0.35), 0)
-					Kit.box(out, "JumpPost", "Block", p[1], p[2] + 1.1, p[3], 0.6, 2.4, 0.6, BEAM, "Wood", { lod = "near", ry = math.atan2(a.tx, a.tz) })
+					Kit.box(out, "JumpPost", "Block", p[1], p[2] + 1.3, p[3], 0.6, 2.8, 0.6, BEAM, "Wood", { lod = "near", ry = math.atan2(a.tx, a.tz) })
 				end
 			end
 		end
@@ -177,9 +183,14 @@ end
 
 -- An arrow painted on the boards, pointing the way it goes.
 local function arrow(out: Out, line: { Point }, d: number, size: number, c: string)
+	local thick = size * 0.5
+	local tip, notch, tail, back = pointAt(line, d + size), pointAt(line, d + size - thick), pointAt(line, d), pointAt(line, d - thick)
 	for _, e in { -1, 1 } do
-		local tip, tail = pointAt(line, d + size), pointAt(line, d)
-		Kit.span(out, "JumpArrow", "Block", at(tail, e * size * 1.1, 0.06), at(tip, e * size * 0.06, 0.06), size * 0.42, 0.06, c, "SmoothPlastic", { lod = "near" })
+		-- (Its two arms share the line down the middle.)
+		local p, q = at(tip, 0, 0.1), at(notch, 0, 0.1)
+		local r, t = at(back, e * size * 1.05, 0.1), at(tail, e * size * 1.05, 0.1)
+		Ember.slab3(out, p, q, r, "both", "JumpArrow", c, "SmoothPlastic")
+		Ember.slab3(out, p, r, t, "both", "JumpArrow", c, "SmoothPlastic")
 	end
 end
 
