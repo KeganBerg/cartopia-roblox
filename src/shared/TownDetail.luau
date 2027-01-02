@@ -777,6 +777,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 
 	-- ---- The walls' own dressings
 	local pipes: { { number } } = {}
+	local bracketed: { [any]: boolean } = {}
 	for _, f in faces do
 		if rest then
 			rest()
@@ -859,7 +860,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			strip(f.v0, f.v0 + foot, 0.5, if masonry then mix(stone, "6f777d", 0.3) else mix("9aa1a6", w.c, 0.15), "Concrete", if side then 0 else 0.5, 0.5)
 		end
 		-- Under the roof's edge: a moulding, with brackets below it on masonry.
-		if strip(f.v1 - 0.75, f.v1 - 0.05, 0.42, if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic", if side then 0 else 0.42, 1, true, nil, true) > L * 0.5 and masonry and not f.back and H >= 9 then
+		if strip(f.v1 - 0.75, f.v1 - 0.05, 0.42, if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic", if side then 0 else 0.42, 1, true, nil, true) > L * 0.5 and masonry and not f.back and H >= 9 and (not side or bracketed[f.wall]) then
 			local n = math.max(3, math.floor(L / 2.6))
 			for _, q in mine do
 				if q.v1 > f.v1 - 1.65 then
@@ -869,6 +870,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			for i = 0, n do
 				local u = f.u0 + 0.5 + (L - 1) * i / n
 				if clear(f, u - 0.3, u + 0.3, f.v1 - 1.6, f.v1 - 0.75, 0.02, 0.7) then
+					bracketed[f.wall] = true -- (A side has them only where the front does.)
 					on(f, u - 0.28, u + 0.28, f.v1 - 1.5, f.v1 - 0.7, -0.05, 0.36, stone, "Limestone")
 				end
 			end
@@ -1158,16 +1160,18 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		-- The flat roof behind it, if it stands on one.
 		local ground: number? = nil
 		for _, o in boxes do
-			if o ~= b and o.block and not o.pane and o.y1 <= b.y0 + 0.4 and o.y1 > b.y0 - 2.5 and o.x0 < b.x0 + 1 and o.x1 > b.x1 - 1 and o.z0 < b.z0 - 1.5 and o.z1 > b.z0 - 0.5 and (not ground or o.y1 > ground) then
+			if o ~= b and o.block and not o.pane and o.y1 <= b.y0 + 0.8 and o.y1 > b.y0 - 2.5 and o.x0 < b.x0 + 1 and o.x1 > b.x1 - 1 and o.z0 < b.z0 - 1.5 and o.z1 > b.z0 - 0.5 and (not ground or o.y1 > ground) then
 				ground = o.y1
 			end
 		end
+		-- (From the roof up, if the board's foot is sunk into it.)
+		local foot = math.max(b.y0, ground or b.y0) + 0.05
 		for i = 0, n do
 			local u = b.x0 + 0.35 + (w - 0.7) * i / n
-			if not clear(f, u - 0.15, u + 0.15, b.y0 + 0.05, b.y1 - 0.05, 0.14, 0.4) then
+			if not clear(f, u - 0.15, u + 0.15, foot, b.y1 - 0.05, 0.14, 0.4) then
 				continue
 			end
-			on(f, u - 0.11, u + 0.11, b.y0 + 0.05, b.y1 - 0.05, 0.14, 0.34, steel, "Metal")
+			on(f, u - 0.11, u + 0.11, foot, b.y1 - 0.05, 0.14, 0.34, steel, "Metal", true)
 			if ground and (i == 0 or i == n or (n >= 4 and i == n // 2)) then
 				local y0, y1 = ground :: number, b.y0 + h * 0.62
 				local out1 = math.clamp((y1 - y0) * 0.6, 0.8, 2.6)

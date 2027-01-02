@@ -33,9 +33,9 @@ end
 
 -- Levels also put plain round trees, balls for flowers and green blocks for hedges about these. For
 -- each such piece (its middle, size and colour): leaves and petals instead. The middles of those
--- to take off the screen come second. (A hedge's block stays, with leaves all over it.)
+-- to take off the screen come second.
 ParkDetail.GARDEN = { ["decor:pond"] = true, ["decor:fountain"] = true, ["decor:statue"] = true }
-function ParkDetail.garden(K: any, boxes: { any }, winter: boolean): { { number } }
+function ParkDetail.garden(K: any, boxes: { any }, winter: boolean, kind: string?): { { number } }
 	local gone = {}
 	for i, b in boxes do
 		local even = math.abs(b.w - b.h) < 0.05 and math.abs(b.h - b.d) < b.h * 0.1
@@ -52,8 +52,16 @@ function ParkDetail.garden(K: any, boxes: { any }, winter: boolean): { { number 
 			-- (Its underside, seen from the ground.)
 			local p = K.ball(b.x, b.y - b.h * 0.2, b.z, b.h * 0.78, if winter then "3f5c3c" else "3f7228", "SmoothPlastic")
 			p.h, p.far = b.h * 0.55, true
+		elseif kind == "decor:fountain" and b.c == "FFC107" and not b.ball and b.w > 15 and b.h < 0.6 and b.y < 4 then
+			-- (The top level's square gold plate, whose corners stuck out from under the round basin.)
+			table.insert(gone, { b.x, b.y, b.z })
+			K.tube(b.x, b.y - 0.02, b.z, 0.2, 19.05, "d9ae45", "Metal")
 		elseif b.c == "2E7D32" and not b.ball and math.abs(math.min(b.w, b.d) - 1.6) < 0.05 and math.max(b.w, b.d) > 6 then
 			local long = math.max(b.w, b.d)
+			-- (A dark heart instead of the bright block, which showed between the leaves.)
+			table.insert(gone, { b.x, b.y, b.z })
+			local heart = K.box(b.x, b.y - 0.15, b.z, if b.w > b.d then b.w - 0.3 else b.w * 0.7, b.h - 0.3, if b.w > b.d then b.d * 0.7 else b.d - 0.3, if winter then "27452a" else "24562a", "SmoothPlastic")
+			heart.far = true
 			local n = math.floor(long / 2.7 + 0.5)
 			K.plant(function(out)
 				for j = 1, n do
@@ -90,6 +98,8 @@ function ParkDetail.ripple(x: number, t: number): (number, number)
 	return a * math.sin(s), -math.atan(a * k * math.cos(s) + slope * math.sin(s))
 end
 
+-- (Its picture of the lettering, under the crisp one: the two showed through each other from afar.)
+HIDE["prop:sign"] = { { 0, 6.4, -0.195 } }
 HIDE["decor:flagpole"] = { { 3.65, MID, 0 } }
 BUILD["decor:flagpole"] = function(K)
 	local from, n = 0.42, 13
@@ -380,14 +390,7 @@ BUILD["decor:playground"] = function(K, winter)
 		beam(s * 3.6, 1.5, 0.24, 0.24, 1.5, IRON)
 	end
 	beam(0, 0, 0.5, 0.56, 1.5, STEEL, "Metal")
-	-- Snow the children haven't got to yet.
-	if winter then
-		K.plant(function(out)
-			for i, d in { { 8, -3.4, 5.5, 0.1 }, { 22.6, 14, 4.8, 1.2 }, { -3, 9.5, 5, 1.7 }, { 9.5, 23.4, 5.2, 0.1 }, { 6.6, -3.1, 2.6, 0.5 } } do
-				Nature.drift(out, "Play", d[1], ground - 0.06, d[2], d[3], 0.42, d[4], i * 7)
-			end
-		end, true)
-	end
+	-- (Its floor is swept: patches of snow on it read as white ovals, Studio 2027-01-02.)
 	K.snow(16.5, 11.05, 4.5, 9.5, 0.44, 0.1)
 end
 
@@ -418,10 +421,14 @@ BUILD["decor:fountain"] = function(K, _, steps)
 	for i = 0, 7 do
 		local a = i * math.pi / 4
 		K.rod(math.sin(a) * 3.1, 9.95, math.cos(a) * 3.1, math.sin(a) * 4, 9.65, math.cos(a) * 4, 0.42, BRASS)
-		for _, o in { { 0, 5.85, 1.5 }, { 0.12, 6.35, 0.8 }, { -0.14, 6.2, 0.7 } } do
-			local p = K.ball(math.sin(a + o[1]) * o[2], 3.25, math.cos(a + o[1]) * o[2], 1, "eef8fc", "SmoothPlastic")
-			p.w, p.h, p.d = o[3], 0.16, o[3] * 0.8
-			p.ry = a
+		-- (A low heap of little bubbles, no two heaps alike.)
+		for j = 1, 8 do
+			local turn, off = j * 2.4 + i, 0.17 * math.sqrt(j) * 1.25
+			local size = 0.44 - j * 0.028 + ((i * 5 + j * 3) % 4) * 0.05
+			local r = 5.95 + math.cos(turn) * off
+			local w = math.sin(turn) * off * 1.3 / 6
+			local p = K.ball(math.sin(a + w) * r, 3.14 + (8 - j) * 0.02, math.cos(a + w) * r, size, if j % 3 == 0 then "b9dfee" else "dff1f8", "SmoothPlastic")
+			p.h = size * 0.7
 		end
 	end
 end
@@ -664,8 +671,8 @@ end
 
 -- ---- The bare tree ---------------------------------------------------------------------------------
 
--- (In winter the plain one is a trunk with a few stumps: one of the countryside's bare trees.)
-ParkDetail.WINTER_HIDE = { ["decor:tree"] = { { 0.24, 13.81, -0.02 }, { 0.24, 8.28, -0.01 }, { 0.19, 7.04, 0.1 } } }
+-- (In winter the plain one is a trunk with a few stumps on a flat white disc: one of the countryside's bare trees.)
+ParkDetail.WINTER_HIDE = { ["decor:tree"] = { { 0.24, 13.81, -0.02 }, { 0.24, 8.28, -0.01 }, { 0.19, 7.04, 0.1 }, { 0, 0.2, 0 } } }
 BUILD["decor:tree"] = function(K, winter)
 	if winter then
 		local p = K.box(0, 9, 0, 11, 18, 11, "5a3b26", "Wood")

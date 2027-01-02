@@ -115,6 +115,51 @@ function Grand.glazeModel(model: Instance)
 	end
 end
 
+-- The library's upper windows behind its porch's gable come out: only their blue corners showed past it.
+-- (`model` before it's turned and placed.)
+function Grand.clearGable(model: Instance)
+	local panes, gables = {}, {}
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			if p:HasTag("Window") then
+				table.insert(panes, p)
+			elseif p:IsA("MeshPart") and p.Size.X > 9 and p.Size.Y > 3 and p.Size.Y < 6 and p.Size.Z > 2 and p.Size.Z < 5 then
+				table.insert(gables, p)
+			end
+		end
+	end
+	for _, p in panes do
+		for _, g in gables do
+			local a, b = p.CFrame.Position, g.CFrame.Position
+			if math.abs(a.X - b.X) < g.Size.X / 2 and math.abs(a.Y - b.Y) < g.Size.Y / 2 and math.abs(a.Z - b.Z) < 4 then
+				p:Destroy()
+				break
+			end
+		end
+	end
+end
+
+-- The lube shop's lamp over its bay: its bigger sizes put a window where it hangs, so it goes from those.
+function Grand.clearLamp(model: Instance)
+	local panes = {}
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and p:HasTag("Window") then
+			table.insert(panes, p)
+		end
+	end
+	for _, l in model:GetDescendants() do
+		if l:IsA("Part") and l:HasTag("Lantern") and l.Shape == Enum.PartType.Block then
+			for _, p in panes do
+				local a, b = l.CFrame.Position, p.CFrame.Position
+				if math.abs(a.X - b.X) < (l.Size.X + p.Size.X) / 2 - 0.1 and math.abs(a.Y - b.Y) < (l.Size.Y + p.Size.Y) / 2 - 0.1 and math.abs(a.Z - b.Z) < 1.5 then
+					l:Destroy()
+					break
+				end
+			end
+		end
+	end
+end
+
 -- The warm lamps on a building (over its doors, on its posts, its strings of bulbs): the web's glowing
 -- material came across as a dull orange that never changed. They become pale glass that lights up at
 -- dusk with the street lamps (client/WindowLights, "Lantern"); client/TownDetail builds the lantern
@@ -132,7 +177,7 @@ function Grand.lampModel(model: Instance)
 					if p:IsA("MeshPart") and math.min(s.X, s.Y, s.Z) < 0.15 and math.max(s.X, s.Y, s.Z) < 1 then
 						break -- (A traffic light's lens, a small dial.)
 					end
-					local hex = if area > 6 then "#b27f3c" else "#ffb454"
+					local hex = if area > 6 then "#a86a2a" else "#d9822c"
 					p.Color = Color3.fromHex("#f0ede4"):Lerp(Color3.fromHex(hex), 0.3)
 					p.Material = Enum.Material.SmoothPlastic
 					p:SetAttribute("Night", hex)

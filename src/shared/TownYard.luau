@@ -205,7 +205,8 @@ function TownYard.backDoor(c: any)
 	local at, far = nil :: number?, math.huge
 	local u = f.u0 + 2
 	while u <= f.u1 - 2 do
-		local d = math.abs(u - want)
+		-- (Rather where its roof stays clear of a window's frame.)
+		local d = math.abs(u - want) + (if c.clear(f, u - 2.5, u + 2.5, 1.4, 8.2, 0.02, 1.2) then 0 else 100)
 		if d < far then
 			local b = solid(f, u - 1.8, u + 1.8, f.v0, f.v0 + 7.2, 0.35, 0.85)
 			local g = ground(c, b.x0, b.x1, b.z0, b.z1)
@@ -247,7 +248,7 @@ function TownYard.backDoor(c: any)
 	else
 		put(at - 1.75, at + 1.75, g - 0.05, base, -0.05, deep, "a7aeb3", "Concrete")
 	end
-	if top + 1.1 < f.v1 - 0.9 and c.clear(f, at - 1.9, at + 1.9, top + 0.7, top + 1.1, 0.02, 1.4) then
+	if top + 1.1 < f.v1 - 0.9 and c.clear(f, at - 2.4, at + 2.4, top + 0.5, top + 1.1, 0.02, 1.4) then
 		put(at - 1.8, at + 1.8, top + 0.72, top + 0.92, -0.05, 1.35, "59646b", "Metal")
 		table.insert(c.ledges, c.out[#c.out])
 	end

@@ -31,14 +31,14 @@ local NeonTown = require(Shared:WaitForChild("NeonTown")) :: any
 local WindowLights = {}
 
 -- (Amber, a good way under white: paler ones burnt out to blank sheets, Studio 2027-01-02.)
-local WARM = { Color3.fromHex("#e2ad5c"), Color3.fromHex("#dcb878"), Color3.fromHex("#dc9c48") }
+local WARM = { Color3.fromHex("#c98d42"), Color3.fromHex("#c4985a"), Color3.fromHex("#c28034") }
 -- The share of windows lit at night.
 local LIT = 0.5
 -- More of them in the Neon town theme: a small shop could draw none and sit dark.
 local NEON_LIT = 0.8
 -- Lit offices behind curtain glass: the web's warm and cool whites (curtainGlowTex), a little
 -- dimmer than a home's window so a whole tower's face doesn't flare.
-local OFFICE = { Color3.fromHex("#e8c27e"), Color3.fromHex("#b4cde3") }
+local OFFICE = { Color3.fromHex("#c89a55"), Color3.fromHex("#86a0b8") }
 
 local textures = (Catalog.TEXTURES or {}) :: { [string]: { image: number, name: string } }
 local NIGHT = textures.curtainNight
@@ -65,6 +65,12 @@ local function soften(c: Color3, p: BasePart, most: number): Color3
 	local s = p.Size
 	local area = s.X * s.Y * s.Z / math.max(0.01, math.min(s.X, s.Y, s.Z))
 	return c:Lerp(Color3.new(), most * math.clamp((area - 8) / 60, 0, 1))
+end
+
+-- (An arched or round pane never gets a room behind it, so it's dimmer: beside the rooms it read as a
+-- bright sheet, Studio 2027-01-02.)
+local function dim(c: Color3, p: BasePart): Color3
+	return if p:IsA("Part") and p.Shape == Enum.PartType.Block then c else c:Lerp(Color3.new(), 0.22)
 end
 
 -- A window of a building in the Neon town theme (shared/NeonTown) lights in its neon colours; nil
@@ -94,7 +100,7 @@ local function set(p: Instance)
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
-		p.Color = neon or soften(WARM[math.floor(h / LIT * #WARM) % #WARM + 1], p, 0.3)
+		p.Color = neon or dim(soften(WARM[math.floor(h / LIT * #WARM) % #WARM + 1], p, 0.45), p)
 		p.Material = Enum.Material.Neon
 		p.Reflectance = 0
 	else

@@ -19,6 +19,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local Park = shared("ParkDetail") -- (the decorations' own lists)
+local Nature = shared("Nature")
 
 local StreetDetail = {}
 
@@ -102,16 +103,16 @@ local function kit(out: { Piece }, winter: boolean)
 		if not winter then
 			return
 		end
-		if w * d > 30 then
-			add(nil, x, y + deep * 0.3, z, w * 0.97, deep * 0.6, d * 0.94, SNOW, "Snow", true)
-		end
+		-- (A sheet over all of it, and low swells on that: mounds alone read as a row of white ovals.)
+		add(nil, x, y + deep * 0.28, z, w * 0.98, deep * 0.56, d * 0.95, SNOW, "Snow", w * d > 30)
 		local along = w >= d
 		local long, short = math.max(w, d), math.min(w, d)
 		local n = math.clamp(math.floor(long / short + 0.5), 2, 4)
 		for i = 1, n do
-			local o = ((i - 0.5) / n - 0.5) * long * 0.9
+			-- (Overlapping, and the end ones flush with the sheet's ends.)
 			local l, tall = long / n * 1.3, deep * (if i % 2 == 0 then 1.9 else 1.5)
-			table.insert(out, Nature.cover(ox + x + (if along then o else 0), oy + y + deep * 0.3, oz + z + (if along then 0 else o), if along then l else short * 0.96, if along then short * 0.96 else l, tall * 0.55, i * 7 + math.floor(math.abs(x + z) * 3)))
+			local o = ((i - 1) / (n - 1) - 0.5) * (long * 0.96 - l)
+			table.insert(out, Nature.cover(ox + x + (if along then o else 0), oy + y + deep * 0.5, oz + z + (if along then 0 else o), if along then l else short * 0.96, if along then short * 0.96 else l, tall * 0.4, i * 7 + math.floor(math.abs(x + z) * 3)))
 		end
 	end
 	-- Four bolts round a middle.
@@ -339,20 +340,16 @@ end
 
 BUILD["decor:bench"] = function(K)
 	-- Snow along the seat's back half and the top rail; the front edge is brushed clear.
-	K.drift(-1.6, 1.32, 0.55, 6.2, 1.5, 0.2)
-	K.drift(3.9, 1.32, 0.6, 2.2, 1.3, 0.16)
+	K.drift(0, 1.32, 0.55, 10.2, 1.5, 0.2)
 	K.snow(0, 4.24, 1.95, 10.2, 0.32, 0.12)
-	K.snow(7.4, 3.6, 0.9, 1.4, 1.3, 0.2)
+	K.snow(7.4, 3.72, 0.9, 1.3, 1.2, 0.22)
 end
 
 BUILD["decor:picnic"] = function(K)
 	for _, s in { -1, 1 } do
-		K.drift(-1.2, 2.53, s * 4.45, 7.4, 1.3, 0.2)
-		K.drift(4.2, 2.53, s * 4.45, 2, 1.2, 0.16)
+		K.drift(0, 2.53, s * 4.45, 12, 1.5, 0.2)
 	end
-	K.snow(4.6, 4, 1.4, 1.7, 1.9, 0.14)
-	K.snow(0.4, 4, 1.7, 2.6, 1.5, 0.12)
-	K.snow(-4.4, 4, 1.5, 1.9, 1.8, 0.14)
+	K.drift(0, 4, 1.85, 12, 1.5, 0.16)
 end
 
 BUILD["decor:lamp"] = function(K)
@@ -442,7 +439,7 @@ function StreetDetail.garden(kind: string, season: string, boxes: () -> { any })
 	if not Park.GARDEN[kind] then
 		return out, {}
 	end
-	return out, Park.garden(kit(out, season == "winter"), boxes(), season == "winter")
+	return out, Park.garden(kit(out, season == "winter"), boxes(), season == "winter", kind)
 end
 
 function StreetDetail.kinds(): { string }
