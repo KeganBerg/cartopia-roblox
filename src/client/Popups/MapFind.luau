@@ -1,0 +1,349 @@
+--!strict
+-- The maps' search (Kegan, 2027-01-02: "Make any shop or location searchable and navigatible within the
+-- M map menu"): a box in the map's title bar, on the world map (client/Popups/Warp) and Velora's own
+-- (client/Popups/CityMap). Type part of a name, or what you're after ("flowers", "gas"), and the places
+-- it finds cover the map, nearest first (shared/MapSearch). Picking one goes back to the map with a pin
+-- on it and its card (client/Popups/ClueCard): a warp close by, and GUIDE ME to its door.
+--
+-- In the title bar it stays in sight over a phone's keyboard, and the list takes the map's whole place,
+-- so nothing on the map shows half under it.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ui = require(script.Parent.Parent.Ui)
+local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
+
+local Find = {}
+
+Find.PREFIX = "find:" -- what its spots' ids start with (client/GuideMe)
+Find.H = 42 -- the box's height
+local ROW, GAP, PAD = 66, 10, 12
+local CHIP = 42 -- a quick button's height
+local PURPLE = Color3.fromHex("#5e35b1")
+local BODY = Color3.fromHex("#37506a")
+
+local function shared(name: string): any
+	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(name)) :: any
+end
+
+-- A find as the maps' cards, pins and GUIDE ME take it (shared/MapHints' shape). mx, mz: where its pin
+-- stands, when that isn't where the way there ends.
+export type Spot = { id: string, icon: string, name: string, text: string, x: number, z: number, mx: number, mz: number, region: string }
+
+-- A line of the search's own in the player's language.
+local function tr(en: string): string
+	local own = shared("I18nExtra").find[(require(script.Parent.Parent.Lang) :: any).current()]
+	return own and own[en] or Ui.translate(en)
+end
+
+-- A find's line: what it is, and the part of the world it's in.
+-- (A place out in another land says which.)
+local function line(e: any): string
+	local land = shared("MapRegions").byId[e.region]
+	local where = e.area
+	if not where and land and land.place and e.id ~= `place:{land.place}` then
+		where = land.name
+	end
+	return tr(e.what) .. (if where then `, {tr(where)}` else "")
+end
+Find.line = line
+
+-- open: the lands whose map the player can open (client/Popups/Warp): one in a land they haven't been to
+-- is pinned at the way there, on the main map.
+function Find.spot(e: any, open: { [string]: boolean }?): Spot
+	local Regions = shared("MapRegions")
+	local h: Spot = { id = Find.PREFIX .. e.id, icon = e.icon, name = e.name, text = line(e), x = e.x, z = e.z, mx = e.mx or e.x, mz = e.mz or e.z, region = e.region }
+	if open and not open[e.region] then
+		local land = Regions.byId[e.region]
+		local p = if land.place then shared("Places").get(land.place) else nil
+		if p then
+			h.region, h.mx, h.mz = "main", p.pinX or p.x, p.pinZ or p.z
+			if p.id ~= string.match(e.id, "^place:(.+)$") then
+				h.text = `{h.text}. {Ui.translate("The way there starts here.")}`
+			end
+		end
+	end
+	return h
+end
+
+-- What the search may show: not a secret the player hasn't found.
+local function allowed(e: any): boolean
+	return e.secret == nil or (require(script.Parent.Warp) :: any).found(e.secret)
+end
+
+local function me(): { x: number, z: number }?
+	local c = Players.LocalPlayer.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at = r and r.CFrame.Position
+	return if at then { x = at.X, z = at.Z } else nil
+end
+
+-- The list's made the first time it's wanted, 3 ms a frame (and again in a new language).
+local lang: any = nil
+local function ready(): boolean
+	local Search = shared("MapSearch")
+	local now = (require(script.Parent.Parent.Lang) :: any).current()
+	if lang ~= now then
+		lang = now
+		Search.forget()
+	end
+	if not Search.ready() then
+		local from = os.clock()
+		Search.build(function()
+			if os.clock() - from > 0.003 then
+				task.wait()
+				from = os.clock()
+			end
+		end, tr)
+	end
+	return Search.ready()
+end
+
+export type Control = { close: () -> (), type: (text: string) -> (), frame: Frame }
+
+-- bar: the title bar's row; over: what the list covers (the map), size: how big that is; width: the box's. onPick(e) goes there.
+function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObject, size: Vector2, onOpen: (() -> ())?, onPick: (e: any) -> () }): Control
+	local frame = Ui.new("Frame", { Name = "Find", LayoutOrder = o.order, Size = UDim2.fromOffset(o.width, Find.H), BackgroundColor3 = Ui.WHITE, Parent = o.bar }, {
+		Ui.corner(12),
+		Ui.stroke(2.5, Ui.LINE),
+	}) :: Frame
+	local glass = Ui.new("Frame", { Name = "Glass", BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(30, Find.H), Parent = frame })
+	Ui.glyph(glass, "🔍", 19)
+	local words = "Find any shop or place"
+	local box = Ui.new("TextBox", {
+		Name = "Input",
+		Text = "",
+		PlaceholderText = words,
+		PlaceholderColor3 = Color3.fromHex("#6b7a90"),
+		ClearTextOnFocus = false,
+		FontFace = Ui.HEAVY,
+		TextSize = Ui.fitSize(words, 18, o.width - 40 - 44, 12, Ui.HEAVY_ENUM),
+		TextColor3 = Ui.INK,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(40, 0),
+		Size = UDim2.new(1, -52, 1, 0),
+		Parent = frame,
+	}) :: TextBox
+
+	local sheet: GuiObject? = nil
+	local clear: GuiObject
+	local top: any = nil -- the best of what's listed: Enter goes there
+	local asked = 0
+	local chip: string? = nil -- the quick button that's down
+	local chips: { [string]: GuiObject } = {}
+
+	-- The quick button that's down is gold, like the lands' tabs.
+	local function paint()
+		for id, c in chips do
+			c.BackgroundColor3 = if id == chip then Color3.fromHex("#ffd23f") else Ui.WHITE
+		end
+	end
+
+	local function close()
+		asked += 1
+		chip = nil
+		chips = {}
+		top = nil
+		if sheet then
+			sheet:Destroy()
+			sheet = nil
+		end
+		clear.Visible = false
+		box.Size = UDim2.new(1, -52, 1, 0)
+		box.Text = ""
+		pcall(function()
+			box:ReleaseFocus()
+		end)
+	end
+	-- (A quiet one: the map's own red X is right beside it. Its tap's a good finger wide.)
+	clear = Ui.new("TextButton", { Name = "Clear", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(Find.H, Find.H), BackgroundTransparency = 1, Visible = false, ZIndex = 3, Parent = frame })
+	local dot = Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromHex("#8fa3c0"), ZIndex = 3, Parent = clear }, { Ui.round() })
+	for _, turn in { 45, -45 } do
+		Ui.new("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(13, 3), Rotation = turn, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = dot }, { Ui.round() })
+	end
+	Ui.onTap(clear :: any, function()
+		pcall(Sfx.click)
+		close()
+	end)
+
+	local function pick(e: any)
+		pcall(Sfx.equip)
+		close()
+		o.onPick(e)
+	end
+
+	local function say(text: string)
+		local s = sheet :: GuiObject
+		Ui.text({ Name = "Say", Text = text, TextSize = 22, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(30, 24), Size = UDim2.new(1, -60, 0, 64), Parent = s:FindFirstChild("Body") })
+	end
+
+	-- The list for what's typed.
+	local function draw()
+		local s = sheet
+		if not s then
+			return
+		end
+		local body = s:FindFirstChild("Body") :: GuiObject
+		asked += 1
+		local mine = asked
+		if not body:FindFirstChild("Rows") then
+			body:ClearAllChildren()
+			say("Looking...")
+		end
+		while not ready() do
+			task.wait(0.1) -- (the other map's still making it)
+			if asked ~= mine then
+				return
+			end
+		end
+		if asked ~= mine or sheet ~= s then
+			return
+		end
+		local text = box.Text
+		local Search = shared("MapSearch")
+		local found = if chip then Search.near(chip, me(), allowed) else Search.search(text, me(), allowed)
+		top = if string.find(text, "%S") then found[1] else nil
+		body:ClearAllChildren()
+		if #found == 0 then
+			say("Nothing by that name. Try part of it, or what they sell!")
+			return
+		end
+		local cols = if o.size.X >= 640 then 2 else 1
+		local rows = Ui.scroller({ Name = "Rows", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), VerticalScrollBarInset = Enum.ScrollBarInset.None, Parent = body })
+		local w = (o.size.X - 8 - PAD * 2 - GAP * (cols - 1)) / cols
+		local nameW = w - 12 - 46 - 12 - 12
+		for i, e in found do
+			local c, r = (i - 1) % cols, (i - 1) // cols
+			local row = Ui.new("TextButton", { Name = `Row{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(math.floor(PAD + c * (w + GAP)), PAD + r * (ROW + GAP)), Size = UDim2.fromOffset(math.floor(w), ROW), BackgroundColor3 = Ui.WHITE, Parent = rows }, {
+				Ui.corner(14),
+				Ui.stroke(2.5, if i == 1 and top then PURPLE else Color3.fromHex("#b9c9e2")),
+			})
+			row:SetAttribute("Find", e.id)
+			local disc = Ui.new("Frame", { Name = "Disc", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = Color3.fromHex("#ede7f6"), ZIndex = 2, Parent = row }, { Ui.round(), Ui.stroke(2, Color3.fromHex("#b39ddb")) })
+			Ui.glyph(disc, e.icon, 25, 3)
+			local about = line(e)
+			-- (Too long for a phone: its last parts go until it fits. "Courier shifts: deliver ..." = "Courier shifts")
+			while not e.shop and Ui.textWidth(about, 14, Ui.HEAVY_ENUM) > nameW do
+				local shorter = string.match(about, "^(.+), ") or string.match(about, "^(.+): ")
+				local joined = string.match(about, "^(.+) and ")
+				if joined and #joined > #(shorter or "") then
+					shorter = joined
+				end
+				if not shorter then
+					break
+				end
+				about = shorter
+			end
+			Ui.text({ Name = "Name", Text = e.name, TextSize = Ui.fitSize(e.name, 20, nameW, 14), TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(70, 10), Size = UDim2.fromOffset(nameW, 24), ZIndex = 2, Parent = row })
+			Ui.text({ Name = "About", Text = about, Body = true, Weight = "heavy", TextSize = Ui.fitSize(about, 17, nameW, 14, Ui.HEAVY_ENUM), TextColor3 = BODY, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(70, 34), Size = UDim2.fromOffset(nameW, 21), ZIndex = 2, Parent = row })
+			Ui.onTap(row :: any, function()
+				pick(e)
+			end)
+		end
+		-- (Room under the last row.)
+		Ui.new("Frame", { Name = "Foot", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, PAD + math.ceil(#found / cols) * (ROW + GAP) - GAP), Size = UDim2.fromOffset(1, PAD), Parent = rows })
+	end
+
+	local function press(id: string?)
+		chip = id
+		box.Text = ""
+		paint()
+		draw()
+	end
+
+	local function open()
+		if sheet then
+			return
+		end
+		-- (A button, so a tap between rows doesn't fall through to the map.)
+		local s = Ui.new("TextButton", { Name = "FindList", Text = "", AutoButtonColor = false, Position = o.over.Position, AnchorPoint = o.over.AnchorPoint, Size = o.over.Size, BackgroundColor3 = Color3.fromHex("#eef4fd"), ZIndex = 50, Parent = o.over.Parent })
+		s:SetAttribute("NoMotion", true)
+		s:SetAttribute("Flat", true)
+		Ui.corner(18).Parent = s
+		Ui.stroke(3, Color3.fromHex("#b39ddb")).Parent = s
+		sheet = s
+		-- The quick buttons, as wide as the rows under them.
+		local groups = shared("MapSearch").GROUPS
+		local across = o.size.X - 8 - PAD * 2
+		local cw = (across - GAP * (#groups - 1)) / #groups
+		local size = 20
+		for _, g in groups do
+			size = math.min(size, Ui.fitSize(tr(g.name), 20, cw - 24 - 30, 12))
+		end
+		for i, g in groups do
+			local x0, x1 = math.floor((i - 1) * (cw + GAP)), math.floor((i - 1) * (cw + GAP) + cw)
+			local c = Ui.new("TextButton", { Name = `Chip{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(4 + PAD + x0, 4 + PAD), Size = UDim2.fromOffset(x1 - x0, CHIP), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = s }, {
+				Ui.corner(14),
+				Ui.stroke(2.5, PURPLE),
+			})
+			local name = tr(g.name)
+			local nw = math.ceil(Ui.textWidth(name, size)) + 4
+			local left = (x1 - x0 - (30 + nw)) / 2
+			local pic = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(math.floor(left), 0), Size = UDim2.fromOffset(26, CHIP), ZIndex = 2, Parent = c })
+			Ui.glyph(pic, g.icon, 21, 3)
+			Ui.text({ Name = "Name", Text = name, TextSize = size, TextColor3 = Ui.INK, Position = UDim2.fromOffset(math.floor(left) + 30, 0), Size = UDim2.fromOffset(nw, CHIP), ZIndex = 2, Parent = c })
+			chips[g.id] = c
+			Ui.onTap(c :: any, function()
+				pcall(Sfx.click)
+				press(if chip == g.id then nil else g.id)
+			end)
+		end
+		Ui.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 4 + PAD + CHIP), Size = UDim2.new(1, 0, 1, -(4 + PAD + CHIP)), Parent = s })
+		clear.Visible = true
+		box.Size = UDim2.new(1, -40 - 42, 1, 0)
+		if o.onOpen then
+			o.onOpen()
+		end
+		draw()
+	end
+
+	box.Focused:Connect(function()
+		task.spawn(open)
+	end)
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if not sheet then
+			return
+		end
+		if string.find(box.Text, "%S") then
+			chip = nil
+			paint()
+		end
+		-- (Fast typing draws once it pauses.)
+		asked += 1
+		local mine = asked
+		task.delay(0.08, function()
+			if asked == mine then
+				draw()
+			end
+		end)
+	end)
+	box.FocusLost:Connect(function(enter: boolean)
+		if not enter or not sheet then
+			return
+		end
+		-- (Enter goes to the best match for what's typed now, drawn yet or not.)
+		draw()
+		if top then
+			pick(top)
+		end
+	end)
+	return {
+		close = close,
+		-- (For the previews: types it in, or "#gas" presses that quick button.)
+		type = function(text: string)
+			open()
+			if string.sub(text, 1, 1) == "#" then
+				press(string.sub(text, 2))
+				return
+			end
+			box.Text = text
+			draw()
+		end,
+		frame = frame,
+	}
+end
+
+return Find

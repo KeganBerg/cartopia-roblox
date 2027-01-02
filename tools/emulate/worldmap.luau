@@ -15,6 +15,9 @@
 -- opens on the land it's on (AT, or REGION=desert). ONLY=1 stops after that one.
 -- GUIDE=1 with it presses the card's GUIDE ME and opens the map again: the way there drawn on it, and
 -- the card's STOP GUIDE.
+-- FIND="ivy" types that in the map's search: writes "find", its list, then "findpick", the first of them
+-- (or the FIND_ROWth) picked. ONLY=1 stops there; GUIDE=1 presses its GUIDE ME and opens the map again.
+-- (FIND="#homes" presses that quick button; SAY=es or pt: in that language.)
 -- FACE=dx,dz turns the camera that way (default north, 0,-1).
 -- Set src/shared/WorldMapArt.luau's ids to non-zero first to see the baked picture (build/worldmap).
 
@@ -260,6 +263,59 @@ if process.env.PICK then
 	count(c)
 	dump("pick")
 	panel:Destroy()
+	if process.env.ONLY then
+		return
+	end
+end
+if process.env.FIND then
+	local Lang = emu.require(Client.Lang)
+	if process.env.SAY then
+		Lang.set(process.env.SAY)
+	end
+	Warp.map({ region = process.env.REGION, zoom = 1 })
+	Emu.resumeWaits()
+	dump("findbox")
+	local from = os.clock()
+	coroutine.wrap(function()
+		Warp._find.type(if process.env.FIND == "-" then "" else process.env.FIND)
+	end)()
+	-- (Its list is made a slice at a time: move time on till it's drawn.)
+	for _ = 1, 400 do
+		local sheet = root:FindFirstChild("FindList", true)
+		local say = sheet and sheet:FindFirstChild("Say", true)
+		if sheet and (sheet:FindFirstChild("Rows", true) or say and say.Text ~= "Looking...") then
+			break
+		end
+		Emu.resumeWaits()
+	end
+	print(`searched in {os.clock() - from} s`)
+	Lang.sweep(root)
+	dump("find")
+	local row = root:FindFirstChild("FindList", true):FindFirstChild("Row" .. (process.env.FIND_ROW or "1"), true)
+	print("found:", row and row:GetAttribute("Find"))
+	local panel
+	if row then
+		signalFor(row, "Activated"):Fire()
+		Emu.resumeWaits()
+		local c
+		c, panel = card()
+		count(c)
+		Lang.sweep(root)
+		dump("findpick")
+		local guide = process.env.GUIDE and c:FindFirstChild("Guide", true)
+		guide = guide and (guide:IsA("TextButton") and guide or guide:FindFirstChildWhichIsA("TextButton", true))
+		if guide then
+			signalFor(guide, "Activated"):Fire()
+			Emu.resumeWaits()
+			Warp.map({ region = process.env.REGION, zoom = 1 })
+			Emu.resumeWaits()
+			c, panel = card()
+			dump("findguide")
+		end
+	end
+	if panel then
+		panel:Destroy()
+	end
 	if process.env.ONLY then
 		return
 	end

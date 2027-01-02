@@ -17,6 +17,7 @@
 -- the full map's places (shared/CityRoute.places: the Raceway, City Hall, the hospital, the fire
 -- station, the subway stations, the car parks) are pins to tap. A tap picks one (it grows, and the
 -- map's title bar shows its name with GO); GO closes the map and client/CityGps draws the way.
+-- The search (client/Popups/MapFind, 2027-01-02) finds every shop too: its card is a clue's, with GUIDE ME.
 -- The way shows on both maps too, with the place's pin; tap it again on the full map to STOP.
 
 local Players = game:GetService("Players")
@@ -31,6 +32,8 @@ local TownCamera = require(script.Parent.Parent.TownCamera) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local CityGps = require(script.Parent.Parent.CityGps) :: any
+local GuideMe = require(script.Parent.Parent.GuideMe) :: any
+local MapFind = require(script.Parent.MapFind) :: any
 local RouteLine = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RouteLine")) :: any
 
 local Map: any = nil
@@ -407,12 +410,55 @@ function CityMapUi.start(ctx: any)
 		-- (The one tapped: its card, client/Popups/ClueCard, at the end of the map away from it.)
 		local clueSpots: { Vector2 } = {}
 		local clueCard: Instance? = nil
+		-- What on the map a card or a found place's pin would cover makes way for it: the city's pins, its
+		-- names and the clues' badges. by: whose turn it is; no box: they're all back.
+		local hid: { [string]: { GuiObject } } = {}
+		local function makeWay(by: string, box: Rect?, spare: Instance?)
+			local was = hid[by] or {}
+			hid[by] = {}
+			for _, g in was do
+				local still = false
+				for _, list in hid do
+					still = still or table.find(list, g) ~= nil
+				end
+				g.Visible = not still
+			end
+			if not box then
+				return
+			end
+			for _, g in canvas:GetChildren() do
+				if g == spare or not g:IsA("GuiObject") then
+					continue
+				end
+				local x, y = g.Position.X.Offset, g.Position.Y.Offset
+				local out: GuiObject? = nil
+				local x0, y0, x1, y1 = 0, 0, 0, 0
+				if g.Name == "Place" then
+					out, x0, y0, x1, y1 = g, x - 19, y - 19, x + 19, y + 19
+				elseif g:IsA("TextLabel") then
+					local w, t = Ui.textWidth(g.Text, g.TextSize) + 6, g.Size.Y.Offset
+					local ax = if g.TextXAlignment == Enum.TextXAlignment.Left then x - g.AnchorPoint.X * g.Size.X.Offset else x - g.AnchorPoint.X * g.Size.X.Offset + (g.Size.X.Offset - w) / 2
+					out, x0, y0, x1, y1 = g, ax, y - g.AnchorPoint.Y * t, ax + w, y - g.AnchorPoint.Y * t + t
+				elseif string.sub(g.Name, 1, 6) == "Search" then
+					local b = g:FindFirstChild("Clue") :: GuiObject?
+					if b then
+						local bx, by2 = x - g.Size.X.Offset / 2 + b.Position.X.Offset, y - g.Size.Y.Offset / 2 + b.Position.Y.Offset
+						out, x0, y0, x1, y1 = b, bx - 17, by2 - 17, bx + 17, by2 + 17
+					end
+				end
+				if out and x0 < box.Max.X + 3 and x1 > box.Min.X - 3 and y0 < box.Max.Y + 3 and y1 > box.Min.Y - 3 then
+					out.Visible = false
+					table.insert(hid[by], out)
+				end
+			end
+		end
 		local function chooseClue(h: any?, at: number?)
 			if clueCard then
 				clueCard:Destroy()
 				clueCard = nil
 			end
 			if not h then
+				makeWay("card")
 				return
 			end
 			local ClueCard = require(script.Parent.ClueCard)
@@ -421,6 +467,8 @@ function CityMapUi.start(ctx: any)
 			local w = math.min(ClueCard.MAX_W, mw - 24)
 			local low = (at or 0) > mh / 2
 			local pos = where()
+			local tall = ClueCard.height(h, w)
+			makeWay("card", Rect.new((mw - w) / 2, if low then 12 else mh - 14 - tall, (mw + w) / 2, if low then 12 + tall else mh - 14))
 			clueCard = ClueCard.draw(h, w, { AnchorPoint = Vector2.new(0.5, if low then 0 else 1), Position = UDim2.new(0.5, 0, if low then 0 else 1, if low then 12 else -14), ZIndex = 40, Parent = frame }, ClueCard.offer(h, Warp.found, if pos then Vector2.new(pos.X, pos.Z) else nil), function(to: string, name: string)
 				if Warp.go(to, name) then
 					closeFull()
@@ -622,6 +670,65 @@ function CityMapUi.start(ctx: any)
 		end
 		paintPins()
 		refreshCard()
+
+		-- The search: what it finds in the city gets a gold pin and its name here, and its card; anything
+		-- else opens the world map on it. (A place being guided to keeps its pin.)
+		local findPin: GuiObject? = nil
+		local function pinFind(h: any): number
+			if findPin then
+				findPin:Destroy()
+				findPin = nil
+			end
+			local mw = M.W * fullS
+			local px, py = M.fromWorld(h.x, h.z)
+			local x, y = px * fullS, py * fullS
+			-- (By the map's top edge it hangs under its spot.)
+			local under = y < 58
+			local discY = if under then 6 else 0
+			local holderPin = Ui.new("TextButton", { Name = "Found", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, if under then 0 else 1), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(44, 50), BackgroundTransparency = 1, ZIndex = 16, Parent = canvas })
+			Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(22, if under then 7 else 43), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = hex("#5e35b1"), BorderSizePixel = 0, ZIndex = 16, Parent = holderPin })
+			local disc = Ui.new("Frame", { Name = "Disc", Position = UDim2.fromOffset(0, discY), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = hex("#ffd23f"), ZIndex = 17, Parent = holderPin }, { Ui.round(), Ui.stroke(3, hex("#5e35b1")) })
+			Ui.glyph(disc, h.icon, 26, 18)
+			-- (Its name on the side with room.)
+			local w = Ui.textWidth(h.name, 20) + 8
+			local right = x + 28 + w < mw - 8
+			Ui.text({ Name = "Name", Text = h.name, TextSize = 20, Stroke = 2.5, StrokeColor = INK, AnchorPoint = Vector2.new(if right then 0 else 1, 0.5), Position = UDim2.fromOffset(if right then 50 else -6, discY + 21), Size = UDim2.fromOffset(w, 24), TextXAlignment = if right then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right, ZIndex = 17, Parent = holderPin })
+			findPin = holderPin
+			Ui.onTap(holderPin :: any, function()
+				pcall(Sfx.tab)
+				chooseClue(h, y)
+			end)
+			makeWay("find", Rect.new(if right then x - 24 else x - 28 - w, if under then y else y - 53, if right then x + 28 + w else x + 24, if under then y + 53 else y), holderPin)
+			return y
+		end
+		local function inCity(h: any): boolean
+			local px, py = M.fromWorld(h.x, h.z)
+			return h.region == "main" and px > 0 and py > 0 and px < M.W and py < M.H
+		end
+		local finder = MapFind.new({
+			bar = extras,
+			order = 0,
+			width = math.floor(math.clamp(bw + 28 - 62 - (if keys then 48 else 0) - 430 - Ui.textWidth("🗺️ Velora City", 32) - 18 - 30, 190, 300)),
+			over = Ui.new("Frame", { Name = "Over", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = body }),
+			size = Vector2.new(bw, bh),
+			onOpen = function()
+				chooseClue(nil)
+			end,
+			onPick = function(e: any)
+				local h = MapFind.spot(e)
+				if inCity(h) then
+					chooseClue(h, pinFind(h))
+				else
+					closeFull()
+					;(require(script.Parent.Warp) :: any).map({ find = e })
+				end
+			end,
+		})
+		CityMapUi._find = finder
+		local to = GuideMe.spot()
+		if to and string.sub(to.id, 1, #MapFind.PREFIX) == MapFind.PREFIX and inCity(to) then
+			pinFind(to)
+		end
 		CityMapUi._pins = pins
 		CityMapUi._pick = function(id: string?)
 			picked = id

@@ -28,7 +28,8 @@ local Picking = require(script.Parent.Parent.Picking)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local ClueCard = require(script.Parent.ClueCard)
 local PicTile = require(script.Parent.Parent.PicTile)
-local FoundList = require(script.Parent.FoundList) :: any
+local FoundList = require(script.Parent.FoundList)
+local MapFind = require(script.Parent.MapFind) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local CityGps = require(script.Parent.Parent.CityGps) :: any
 local GuideMe = require(script.Parent.Parent.GuideMe)
@@ -59,7 +60,7 @@ local MAP_ASPECT = 1.25 -- the world map card's width over its height
 -- place is named too, the zoom from which every place is named, and how close (on the card, in
 -- the HUD's units) Side Quest ❗ stand to share one badge.
 local MAP_MAX_ZOOM = 3.2
-local MAP_MAJOR: { [string]: boolean } = { hub = true, meridian = true, highvale = true }
+local MAP_MAJOR: { [string]: boolean } = { hub = true, meridian = true, highvale = true, find = true }
 local MAP_NEAR = 2400
 local MAP_NAMES_ZOOM = 1.9
 local MAP_CLUSTER = 80
@@ -840,6 +841,12 @@ function Warp.start(ctx: any)
 		-- The pins: the hub, then each place. Tap to go. Each pin's spot is a point of the map
 		-- (sx, sy: 0-1), so it rides along as the map drags and zooms; its name is laid out again
 		-- whenever the zoom changes.
+		-- (o.find: a place they searched for, client/Popups/MapFind: a pin of its own, in place of any the
+		-- map has there already.)
+		local finding: any? = if o.find and o.find.region == region.id then o.find else nil
+		local function findIs(kind: string, id: string): boolean
+			return finding ~= nil and finding.id == `find:{kind}:{id}`
+		end
 		type PinE = { id: string, holder: GuiButton, label: TextLabel, text: string, sx: number, sy: number, x: number, z: number, spot: Vector2?, named: Rect? }
 		local placed: { PinE } = {}
 		local hovered: { [string]: boolean } = {}
@@ -857,7 +864,7 @@ function Warp.start(ctx: any)
 				ZIndex = 5,
 				Parent = area,
 			}) :: TextButton
-			local disc = Ui.new("Frame", { Name = "Disc", Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = holder }, {
+			local disc = Ui.new("Frame", { Name = "Disc", Size = UDim2.fromOffset(40, 40), BackgroundColor3 = if id == "find" then Color3.fromHex("#ffd23f") else Ui.WHITE, ZIndex = 5, Parent = holder }, {
 				Ui.round(),
 				Ui.stroke(3, Color3.fromHex("#5e35b1")),
 			})
@@ -881,7 +888,7 @@ function Warp.start(ctx: any)
 		end
 		-- (What a tap on a quest, a clue or a place you can't warp to does: its card. Set below.)
 		local choose: (h: any?) -> () = function() end
-		if main then
+		if main and not (finding and finding.id == "find:hub") then
 			pin("hub", "⛲", 0, 0, "Hub", function()
 				go("hub", "the hub")
 			end)
@@ -889,7 +896,7 @@ function Warp.start(ctx: any)
 		for _, p in P.LIST do
 			-- (A land's own map has the pin where you'd land; the main one where the way there is.)
 			local at = if main then { x = p.pinX or p.x, z = p.pinZ or p.z } elseif p.id == region.place then P.spot(p.id) else nil
-			if p.pin and at then
+			if p.pin and at and not findIs("place", p.id) then
 				pin(p.id, p.icon, at.x, at.z, p.name, function()
 					if p.id == "raceway" then
 						go("raceway", "the Cartopia Raceway")
@@ -904,6 +911,14 @@ function Warp.start(ctx: any)
 					end
 				end)
 			end
+		end
+
+		if finding then
+			local h = finding
+			pin("find", h.icon, h.mx, h.mz, h.name, function()
+				Sfx.click()
+				choose(h)
+			end)
 		end
 
 		-- The Side Quests (shared/SideQuests): a ❗ at each giver with a quest to give or finish, a 📜
@@ -1048,14 +1063,14 @@ function Warp.start(ctx: any)
 			-- (First come, first shown where they're close: the secrets found, then the warp spots.)
 			for _, sec in P.SECRETS or {} do
 				local sp = if found(sec.id) then P.secretSpot(sec.id) else nil
-				if sp and not sp.deep and Regions.at(sp.x, sp.z).id == region.id then
+				if sp and not sp.deep and Regions.at(sp.x, sp.z).id == region.id and not findIs("secret", sec.id) then
 					mark({ id = sec.id, icon = sec.icon, name = sec.name, x = sp.x, z = sp.z }, "#5e35b1", false, function()
 						go(`secret:{sec.id}`, sec.name)
 					end)
 				end
 			end
 			for _, p in P.LIST do
-				if p.pin or p.farm or Regions.at(p.x, p.z).id ~= region.id then
+				if p.pin or p.farm or Regions.at(p.x, p.z).id ~= region.id or findIs("place", p.id) then
 					continue
 				end
 				if p.warp and P.spot(p.id) and found(p.id) then
@@ -1069,6 +1084,9 @@ function Warp.start(ctx: any)
 				end
 			end
 			for _, fp in list do
+				if findIs("place", fp.id) then
+					continue
+				end
 				local paint = if FarmProps and fp.farm then FarmProps.look(fp.farm.kind, fp.farm.seed).paint.c else "#8d6e63"
 				mark(fp, paint, true, function()
 					choose({ id = fp.id, icon = fp.icon, name = fp.name, text = fp.sub, x = fp.x, z = fp.z })
@@ -1230,11 +1248,11 @@ function Warp.start(ctx: any)
 			for i, e in placed do
 				spots[i] = Vector2.new(e.sx * AW, e.sy * AH)
 			end
-			-- (Zoomed out: the main places first, then the rest where there's room.)
+			-- (Zoomed out: the place searched for, the main places, then the rest where there's room.)
 			local up: { boolean } = {}
-			for _, major in { true, false } do
+			for turn = 1, 3 do
 				for i, e in placed do
-					if (MAP_MAJOR[e.id] == true) ~= major then
+					if (if e.id == "find" then 1 elseif MAP_MAJOR[e.id] then 2 else 3) ~= turn then
 						continue
 					end
 					up[i] = true
@@ -1256,8 +1274,9 @@ function Warp.start(ctx: any)
 						local d = spots[j] - spots[i]
 						if up[i] and up[j] and d.Magnitude < GAP then
 							local push = (if d.Magnitude > 0.01 then d.Unit else Vector2.new(1, 0)) * (GAP - d.Magnitude) / 2
-							spots[i] -= push
-							spots[j] += push
+							-- (A place searched for stays put: the other one makes all the room.)
+							spots[i] -= push * (if placed[i].id == "find" then 0 elseif placed[j].id == "find" then 2 else 1)
+							spots[j] += push * (if placed[j].id == "find" then 0 elseif placed[i].id == "find" then 2 else 1)
 							moved = true
 						end
 					end
@@ -1730,7 +1749,7 @@ function Warp.start(ctx: any)
 			if h then
 				local v = viewSize()
 				local _, _, top = frame()
-				local _, py = Regions.point(region, h.x, h.z)
+				local _, py = Regions.point(region, h.mx or h.x, h.mz or h.z)
 				infoTop = top + py * AH > v.Y * 0.56
 				local x0, x1 = COMPASS + 10, v.X - 78
 				local w = math.min(ClueCard.MAX_W, x1 - x0)
@@ -2546,6 +2565,12 @@ function Warp.start(ctx: any)
 		local title = overlay:FindFirstChild("Title", true) :: TextLabel?
 		local tabs: { [string]: GuiObject } = {}
 		local canOpen: { [string]: boolean } = {}
+		-- (The place they searched for, or the one they're being guided to.)
+		local find: any? = GuideMe.spot()
+		if find and string.sub(find.id, 1, #MapFind.PREFIX) ~= MapFind.PREFIX then
+			find = nil
+		end
+		local finder: any = nil
 		local show: (id: string, at: any?, pickIt: any?) -> ()
 		show = function(id: string, at: any?, pickIt: any?)
 			local old = list:FindFirstChild("WorldMap")
@@ -2562,7 +2587,10 @@ function Warp.start(ctx: any)
 			if title then
 				Ui.setText(title, if id == "main" then "🗺️ Map" else `{Regions.byId[id].icon} {Regions.byId[id].name}`)
 			end
-			worldMap(list, 1, P, nil, { big = true, size = size, focus = at, region = id, pick = pickIt, lands = canOpen, toLand = show })
+			if finder then
+				finder.close()
+			end
+			worldMap(list, 1, P, nil, { big = true, size = size, focus = at, region = id, pick = pickIt, lands = canOpen, toLand = show, find = find })
 		end
 		local lands = {}
 		for _, r in Regions.LIST do
@@ -2588,6 +2616,37 @@ function Warp.start(ctx: any)
 					show(r.id)
 				end)
 			end
+		end
+		-- Goes to a place they searched for: all the way in on it, its pin and its card up.
+		local function goFind(h: any)
+			find = h
+			local land = Regions.byId[h.region]
+			local sx, sy = Regions.point(land, h.mx, h.mz)
+			show(land.id, { sx = sx, sy = sy, zoom = land.zoom }, h)
+		end
+		do
+			-- (The search box, left of the lands' tabs: what room the longest title leaves it.)
+			local longest = 0
+			for _, r in lands do
+				longest = math.max(longest, Ui.textWidth(if r.id == "main" then "🗺️ Map" else `{r.icon} {r.name}`, 32))
+			end
+			local tabsW = if #lands > 1 then #lands * 52 else 0
+			local sheetW = math.min(MAP_PANEL_W, hw - 200)
+			finder = MapFind.new({
+				bar = extras,
+				order = 0,
+				width = math.floor(math.clamp(sheetW - 62 - tabsW - longest - 18 - 30, 190, 330)),
+				over = list,
+				size = size + Vector2.new(8, 8), -- (its padding's in it)
+				onPick = function(e: any)
+					goFind(MapFind.spot(e, canOpen))
+				end,
+			})
+			Warp._find = finder
+		end
+		if f and f.find then
+			goFind(MapFind.spot(f.find, canOpen))
+			return
 		end
 		show(if f and f.region then f.region else here, if f and f.zoom and f.zoom > 1 then f else nil, f and f.pick)
 	end
