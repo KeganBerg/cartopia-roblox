@@ -87,6 +87,12 @@ jobs:
       - name: Check players standing still keep their feet put
         run: lune run tools/emulate/idle.luau build/place.rbxl
 
+      - name: Check waving, cheering and sitting keep to the floor
+        run: lune run tools/emulate/emote.luau build/place.rbxl
+
+      - name: Check bracing against a tornado's wind
+        run: lune run tools/emulate/windbrace.luau build/place.rbxl
+
       - name: Check a town's buildings land and grow into their places
         run: lune run tools/emulate/landing.luau build/place.rbxl
 
