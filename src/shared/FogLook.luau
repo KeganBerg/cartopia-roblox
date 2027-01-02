@@ -8,7 +8,7 @@
 
 local FogLook = {}
 
-FogLook.NOON, FogLook.NIGHT, FogLook.DUSK = 0.28, 0.6, 0.85 -- (at night, 0.75 hid Velora down its own streets: Studio, 2027-01-02)
+FogLook.NOON, FogLook.NIGHT, FogLook.DUSK = 0.28, 0.55, 0.6 -- (Studio, 2027-01-02: 0.75 at night hid Velora down its own streets, 0.85 at sunset washed its towers out)
 
 local function lerp(a: number, b: number, t: number): number
 	return a + (b - a) * t

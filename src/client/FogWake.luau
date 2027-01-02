@@ -26,7 +26,7 @@ local TownWeather = require(script.Parent:WaitForChild("TownWeather")) :: any
 
 local FogWake = {}
 
-FogWake.PEAK = 0.34 -- how solid one curl is at most (a bank's puff is 0.68)
+FogWake.PEAK, FogWake.DUSK = 0.32, 0.25 -- how solid one curl is at most (a bank's puff is 0.68), and how much less at sunset, where they read as tyre smoke (Studio, 2027-01-02)
 FogWake.NEAR = 170 -- another player's past this isn't drawn
 FogWake.MOST = 3 -- other players' cars with one at once
 local RATE, RATE_LOW = 13, 6 -- curls a second off each side at full speed
@@ -156,7 +156,7 @@ function FogWake.car(key: string, rig: any, cf: CFrame, speed: number, dist: num
 		FogWake.drop(key)
 		return
 	end
-	local m = 1 - o.level * (if low then 0.8 else 1)
+	local m = 1 - o.level * (if low then 0.8 else 1) * (1 - FogWake.DUSK * GroundFog.dusk)
 	local write = math.abs(m - o.shown) > 0.01
 	if write then
 		o.shown = m

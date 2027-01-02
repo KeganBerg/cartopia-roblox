@@ -12,7 +12,7 @@ return function(test)
 				assert(noon > 0 and noon < 0.35, `noon {noon}`)
 				assert(noon < night and night < dusk and dusk <= 1, `{noon} {night} {dusk}`)
 				if FogLook.foggy(day) then
-					assert(dusk > 0.55, `a foggy evening {dusk}`)
+					assert(dusk > 0.4, `a foggy evening {dusk}`)
 				else
 					assert(dusk < 0.25, `a clear evening {dusk}`)
 				end

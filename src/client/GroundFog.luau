@@ -68,8 +68,9 @@ local lastLook = -math.huge
 local lastLay = -math.huge
 local roofed = false
 local sunward = Vector3.yAxis -- towards the light (shared/SunPath)
--- What client/FogWake needs to match the banks: their colour, how much of the light they take, and the time they drift by.
-GroundFog.shade, GroundFog.takes, GroundFog.t = Color3.new(1, 1, 1), 1, 0
+-- What client/FogWake needs to match the banks: their colour, how much of the light they take, the time they drift
+-- by, and how much of a sunset or sunrise it is.
+GroundFog.shade, GroundFog.takes, GroundFog.t, GroundFog.dusk = Color3.new(1, 1, 1), 1, 0, 0
 -- Where this player's car is going through it, and how hard (0..1): the banks there thin a little, and close again.
 GroundFog.opened, GroundFog.opening = Vector3.zero, 0
 GroundFog.PART, GroundFog.PART_REACH = 0.35, 48 -- how much a bank thins at the car, and how far off it's whole again
@@ -286,7 +287,7 @@ function GroundFog.step(now: number, t: number, dt: number)
 	local glow = math.max(0.45 * dusk, 0.35 * night)
 	local live = 0
 	parted = ease(parted, GroundFog.opening, dt, 0.8)
-	GroundFog.shade, GroundFog.takes, GroundFog.t = plain, 1 - GroundFog.MOONGLOW * night - 0.65 * dusk, t
+	GroundFog.shade, GroundFog.takes, GroundFog.t, GroundFog.dusk = plain, 1 - GroundFog.MOONGLOW * night - 0.65 * dusk, t, dusk
 	local spare: Wisp? = nil
 	for i, o in wisps do
 		if o.on then
