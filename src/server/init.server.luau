@@ -1518,6 +1518,7 @@ local function saveId(userId: number, release: boolean?): boolean
 		local boostSave = boosts:toSave(userId)
 		if boostSave and homes then
 			boostSave.home = homes:toSave(userId)
+			boostSave.hq = (QuestHooks :: any).hq:toSave(userId)
 		end
 		local okWrite, wroteOrErr = pcall(saves.write, saves, userId, towns:save(userId), release, receipts, boostSave)
 		writing -= 1
@@ -1636,6 +1637,74 @@ homes = (require(script.Homes) :: any).new({
 })
 Boosts.KNOWS.home = (require(script.Homes) :: any).KNOWS
 homes:start()
+-- Crew headquarters (server/CrewHQ keeps them, server/HQDesk takes what players ask for). On
+-- QuestHooks: this script is at Luau's limit of 200 locals.
+;(QuestHooks :: any).hq = (require(script.HQDesk) :: any).new({
+	hq = (require(script.CrewHQ) :: any).new({
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+		clock = os.time,
+		wait = task.wait,
+	}),
+	mine = function(userId: number): (any?, string?)
+		return crews:mine(userId)
+	end,
+	towns = towns,
+	store = require(Game.store),
+	save = function(userId: number)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			push(player)
+		end
+		task.spawn(saveId, userId)
+	end,
+	newId = function(): string
+		return HttpService:GenerateGUID(false)
+	end,
+	weeks = function(): (string, string)
+		return CrewGoals.weeks(os.time())
+	end,
+	earned = function(userId: number, crewId: string): any
+		local out = { goal = {}, war = {} }
+		for _, week in { CrewGoals.weeks(os.time()) } do
+			if crewGoals:view(crewId, week, userId, 0, {}).reached then
+				out.goal[week] = true
+			end
+		end
+		for _, w in crewBattles:history(crewId) do
+			if w.result == "win" then
+				out.war[w.week] = true
+			end
+		end
+		return out
+	end,
+	-- A new level: in the crew's news, and everyone in the crew who's here hears it.
+	opened = function(userId: number, c: any, level: any)
+		pcall(crewNews.add, crewNews, c.id, userId, nameOfPlayer(userId), "🏠", `opened the {level.name} at your HQ`)
+		for uid in c.members do
+			local other = Players:GetPlayerByUserId(tonumber(uid) or 0)
+			if other and towns:isOpen(other.UserId) then
+				towns:_with(other.UserId, function(st: any)
+					st.toast(`🏠 Your crew opened the {level.name}!`)
+				end)
+				push(other)
+				task.spawn(pcall, function()
+					(QuestHooks :: any).hq:pay(other.UserId, c.id)
+				end)
+			end
+		end
+	end,
+	look = function(userId: number, uid: string): any?
+		for _, car in towns:save(userId).cars or {} do
+			if car.uid == uid then
+				return Meet.carOf(car)
+			end
+		end
+		return nil
+	end,
+})
+Boosts.KNOWS.hq = (require(script.HQDesk) :: any).KNOWS
 
 -- Invite rewards (server/Invites): a new player who joined from a friend's game invite counts as
 -- theirs, and both get gems once the new player reaches level 10.
@@ -1921,6 +1990,7 @@ local function joinPlayer(player: Player)
 	if homes then
 		local savedBoosts = saves:boostsOf(player.UserId)
 		homes:load(player.UserId, if type(savedBoosts) == "table" then savedBoosts.home else nil)
+		;(QuestHooks :: any).hq:load(player.UserId, if type(savedBoosts) == "table" then savedBoosts.hq else nil)
 	end
 	showBoosts(player)
 	local newPlayer = data == nil
@@ -2006,6 +2076,7 @@ local function joinPlayer(player: Player)
 	push(player, true)
 	if homes then
 		pcall(homes.opened, homes, player)
+		task.spawn(pcall, (QuestHooks :: any).hq.settle, (QuestHooks :: any).hq, player.UserId)
 	end
 	-- Everyone's plot is picked for them as they join (server/AutoPlot; Kegan 2026-12-26: press
 	-- Play and land in your finished town, new players too), so the loading screen lifts straight
@@ -2095,6 +2166,7 @@ Players.PlayerRemoving:Connect(function(player)
 	boosts:forget(player.UserId)
 	if homes then
 		homes:forget(player.UserId)
+		;(QuestHooks :: any).hq:forget(player.UserId)
 	end
 	policies:forget(player.UserId)
 	if views[player] then
@@ -7409,6 +7481,9 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))
 			return { house = house, browse = Crews.forPlayer(crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), towns:save(player.UserId).level or 1, os.time()), asked = crews:asked(player.UserId), invites = crews:invites(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
+		elseif op == "hq" or op == "hqChip" or op == "hqOpen" or op == "hqCar" or op == "hqDoor" then
+			-- The crew's headquarters (server/HQDesk).
+			return (QuestHooks :: any).hq:handle(player.UserId, op, arg)
 		elseif op == "crewLadder" then
 			-- The crew ladder (web CrewLadder): every crewmate's ghost, fastest real run first,
 			-- then pars, then no car yet. Racing one is a ghost race (Modes/Ghost).
@@ -7633,7 +7708,15 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 		elseif op == "crewRespond" and type(arg) == "table" and type(arg.id) == "number" then
 			return crews:respond(player.UserId, arg.id, arg.yes == true)
 		elseif op == "crewLeave" then
+			local id = crews:mineId(player.UserId)
 			local ok, no = crews:leave(player.UserId)
+			if ok and id then
+				-- The last one out closes the crew, and its headquarters with it.
+				local c, answered = crews:crew(id)
+				if answered and not c then
+					(QuestHooks :: any).hq.deps.hq:close(id)
+				end
+			end
 			return if ok then true else nil, no
 		elseif op == "crewKick" and type(arg) == "number" then
 			local ok, no = crews:kick(player.UserId, arg)

@@ -1,0 +1,262 @@
+--!nocheck
+-- Tests for the crew headquarters: the fund, levels, prizes and show cars (shared/CrewHQ,
+-- server/CrewHQ, server/HQDesk).
+
+local Rules = require("../src/shared/CrewHQ")
+local CrewHQ = require("../src/server/CrewHQ")
+local Desk = require("../src/server/HQDesk")
+
+local function expectEq(a, b, what)
+	if a ~= b then
+		error(`{what}: expected {tostring(b)}, got {tostring(a)}`, 2)
+	end
+end
+
+-- A store that can be told to fail: "before" (nothing written) or "after" (written, then an error).
+local function fakeStore()
+	local f = { data = {}, fail = nil, writes = 0 }
+	local function copy(v)
+		if type(v) ~= "table" then
+			return v
+		end
+		local o = {}
+		for k, x in v do
+			o[k] = copy(x)
+		end
+		return o
+	end
+	f.api = {
+		GetAsync = function(_, key)
+			if f.readFail then
+				error("down")
+			end
+			return copy(f.data[key])
+		end,
+		UpdateAsync = function(_, key, fn)
+			if f.fail == "before" then
+				error("down")
+			end
+			local v = fn(copy(f.data[key]))
+			if v ~= nil then
+				f.data[key] = copy(v)
+				f.writes += 1
+			end
+			if f.fail == "after" then
+				error("timed out")
+			end
+			return v
+		end,
+		RemoveAsync = function(_, key)
+			f.data[key] = nil
+		end,
+	}
+	return f
+end
+
+local function make()
+	local w = { now = 1000, ids = 0, saves = 0, towns = {}, changed = 0 }
+	w.store = fakeStore()
+	w.hq = CrewHQ.new({
+		clock = function()
+			return w.now
+		end,
+		plain = function()
+			return w.store.api
+		end,
+	})
+	w.crew = { id = "c", members = { ["1"] = { name = "Ana" }, ["2"] = { name = "Ben" }, ["3"] = { name = "Cy" } } }
+	w.roles = { [1] = "leader", [2] = "member", [3] = "co_leader" }
+	w.earned = {}
+	local turn
+	local towns = {
+		isOpen = function(_, id)
+			return w.towns[id] ~= nil
+		end,
+		_with = function(_, id, fn)
+			turn = w.towns[id]
+			turn.toast = function(t)
+				w.toast = t
+			end
+			return fn(turn)
+		end,
+	}
+	w.desk = Desk.new({
+		hq = w.hq,
+		mine = function(id)
+			return if w.roles[id] then { crew = w.crew, role = w.roles[id] } else nil
+		end,
+		towns = towns,
+		store = { useGame = { setState = function(t)
+			for k, v in t do
+				turn[k] = v
+			end
+		end } },
+		save = function()
+			w.saves += 1
+		end,
+		newId = function()
+			w.ids += 1
+			return `id{w.ids}`
+		end,
+		weeks = function()
+			return "w2", "w1"
+		end,
+		earned = function()
+			return w.earned
+		end,
+		changed = function()
+			w.changed += 1
+		end,
+		look = function(id, uid)
+			return if uid == "mine" then { uid = uid, model = "roadster" } else nil
+		end,
+	})
+	for id = 1, 3 do
+		w.towns[id] = { coins = 5000000, bucks = 0 }
+		w.desk:load(id, nil)
+	end
+	return w
+end
+
+return function(test)
+	test("crew hq: Kegan's prices and prizes", function()
+		local want = { { 50000, 6, 60, 5000, 100 }, { 250000, 10, 100, 10000, 250 }, { 1000000, 15, 160, 25000, 750 }, { 3000000, 20, 250, 50000, 2000 } }
+		for i, l in Rules.LEVELS do
+			for k, v in { l.cost, l.cars, l.items, l.min, l.gems } do
+				expectEq(v, want[i][k], `{l.name} {k}`)
+			end
+		end
+		expectEq(Rules.BONUS, 25000, "each goal and war")
+	end)
+
+	test("crew hq: chipping in moves coins from the town to the fund once", function()
+		local w = make()
+		local v = w.desk:handle(2, "hqChip", 5000)
+		expectEq(v.fund, 5000, "the fund")
+		expectEq(v.mine, 5000, "towards the Garage")
+		expectEq(w.towns[2].coins, 4995000, "out of the town")
+		expectEq(w.desk:toSave(2), nil, "nothing left owing")
+		for _, bad in { 0, -5, 0.5, 0 / 0, math.huge, "100", false } do
+			expectEq(w.desk:handle(2, "hqChip", bad), nil, `{tostring(bad)} isn't an amount`)
+		end
+		w.towns[2].coins = 10
+		local r, no = w.desk:handle(2, "hqChip", 11)
+		expectEq(r, nil, "can't afford it")
+		expectEq(no, "coins", "why")
+		expectEq(w.towns[2].coins, 10, "coins kept")
+	end)
+
+	test("crew hq: a store that fails gives the coins back, and a late success isn't counted twice", function()
+		local w = make()
+		w.store.fail = "before"
+		local r, no = w.desk:handle(2, "hqChip", 5000)
+		expectEq(r, nil, "not in")
+		expectEq(no, "try again", "why")
+		expectEq(w.towns[2].coins, 5000000, "handed back")
+		-- Written, but the store said it wasn't: in once, and not handed back too.
+		w.store.fail = "after"
+		r = w.desk:handle(2, "hqChip", 5000)
+		expectEq(r ~= nil, true, "in after all")
+		expectEq(w.store.data["h:c"].fund, 5000, "once")
+		expectEq(w.towns[2].coins, 4995000, "paid once")
+	end)
+
+	test("crew hq: a server that dies mid chip-in settles it on the next one", function()
+		local w = make()
+		w.store.data["h:c"] = { v = 1, level = 0, fund = 700, ids = { "got" } }
+		w.desk:load(1, { owed = { id = "lost", crew = "c", n = 300 } })
+		w.desk:settle(1)
+		expectEq(w.towns[1].coins, 5000300, "never got in: back to them")
+		w.desk:load(1, { owed = { id = "got", crew = "c", n = 300 } })
+		w.desk:settle(1)
+		expectEq(w.towns[1].coins, 5000300, "got in: theirs no more")
+		expectEq(w.desk:toSave(1), nil, "settled")
+		-- While the store is down it's kept for later.
+		w.desk:load(1, { owed = { id = "x", crew = "c", n = 300 } })
+		w.store.readFail = true
+		w.desk:settle(1)
+		expectEq(w.desk:toSave(1).owed.id, "x", "still owing")
+	end)
+
+	test("crew hq: officers open levels, one at a time, out of the fund", function()
+		local w = make()
+		local _, no = w.desk:handle(1, "hqOpen", 0)
+		expectEq(no, "hq fund", "not full yet")
+		w.desk:handle(2, "hqChip", 60000)
+		_, no = w.desk:handle(2, "hqOpen", 0)
+		expectEq(no, "rank", "a member can't")
+		local v = w.desk:handle(3, "hqOpen", 0)
+		expectEq(v.level, 1, "the Garage")
+		expectEq(v.fund, 10000, "the rest stays")
+		expectEq(v.spaces, 6, "spaces")
+		_, no = w.desk:handle(1, "hqOpen", 0)
+		expectEq(no, "hq opened", "the second press opens nothing")
+	end)
+
+	test("crew hq: prizes go once ever to members who chipped in enough", function()
+		local w = make()
+		w.desk:handle(1, "hqChip", 4999)
+		w.desk:handle(2, "hqChip", 5000)
+		w.desk:handle(3, "hqChip", 50000)
+		w.desk:handle(1, "hqOpen", 0)
+		expectEq(w.towns[1].bucks, 0, "a coin short")
+		local v = w.desk:handle(2, "hq")
+		expectEq(v.paid[1], 1, "the Garage's prize")
+		expectEq(w.towns[2].bucks, 100, "100 gems")
+		w.desk:handle(2, "hq")
+		expectEq(w.towns[2].bucks, 100, "once")
+		-- Kept with the town: not again in another crew.
+		w.desk:load(2, w.desk:toSave(2))
+		w.desk:handle(2, "hq")
+		expectEq(w.towns[2].bucks, 100, "not after a rejoin")
+		expectEq(w.desk:title(2), nil, "no title yet")
+		w.desk:handle(2, "hqChip", 250000)
+		w.desk:handle(1, "hqOpen", 1)
+		w.desk:handle(2, "hq")
+		expectEq(w.towns[2].bucks, 350, "the Workshop's")
+		expectEq(w.desk:title(2), "House Crew", "its title")
+	end)
+
+	test("crew hq: goals and wars add 25,000 each, once", function()
+		local w = make()
+		w.earned = { goal = { w2 = true, w0 = true }, war = { w1 = true } }
+		expectEq(w.desk:handle(1, "hq").fund, 50000, "one goal, one war; old weeks don't count")
+		expectEq(w.desk:handle(2, "hq").fund, 50000, "once")
+	end)
+
+	test("crew hq: show cars stand in order, members only, as many as fit", function()
+		local w = make()
+		local _, no = w.desk:handle(1, "hqCar", "mine")
+		expectEq(no, "hq closed", "no Garage yet")
+		w.desk:handle(1, "hqChip", 50000)
+		w.desk:handle(1, "hqOpen", 0)
+		_, no = w.desk:handle(1, "hqCar", "theirs")
+		expectEq(no, "no car", "not their car")
+		w.desk:handle(2, "hqCar", "mine")
+		w.now += 5
+		local v = w.desk:handle(1, "hqCar", "mine")
+		expectEq(v.cars[1].name, "Ben", "first parked")
+		expectEq(v.cars[2].name, "Ana", "then")
+		v = w.desk:handle(2, "hqCar", false)
+		expectEq(#v.cars, 1, "taken home")
+		w.crew.members["1"] = nil
+		w.now += 60
+		expectEq(#w.desk:handle(2, "hq").cars, 0, "gone with its driver")
+		-- Full.
+		local hq = Rules.load({ level = 1 })
+		local members = {}
+		for i = 1, 8 do
+			members[tostring(i)] = { name = `D{i}` }
+			hq.cars[tostring(i)] = { car = {}, at = i }
+		end
+		expectEq(#Rules.parked(hq, members), 6, "six in a Garage")
+	end)
+
+	test("crew hq: what a newer version saved is kept", function()
+		local w = make()
+		w.store.data["h:c"] = { v = 9, level = 1, fund = 5, pool = { deep = true } }
+		w.desk:handle(1, "hqChip", 10)
+		expectEq(w.store.data["h:c"].pool.deep, true, "its new things")
+		expectEq(w.store.data["h:c"].v, 9, "its version")
+	end)
+end

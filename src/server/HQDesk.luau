@@ -1,0 +1,277 @@
+--!strict
+-- The Crew Headquarters' desk: what players ask for from the HEADQUARTERS page (server/CrewHQ keeps
+-- the headquarters, shared/CrewHQ the rules). Coins leave the player's town here, prizes come in.
+--
+-- A player's own part is saved inside the record's boosts table, under "hq" (as server/Homes' is):
+--   got    { ["1"] = true }: the level prizes they've had, once ever in any crew
+--   owed   { id, n, crew }: a chip-in on its way from their town to the fund. It's saved with the
+--          town the coins left, so if the server dies in between, the next one they join either
+--          finds it in the fund or hands the coins back.
+
+local roblox: any = (getfenv(1) :: any).game
+local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
+local Rules = (if Shared then require(Shared:WaitForChild("CrewHQ")) else (require :: any)("../shared/CrewHQ")) :: any
+
+local Desk = {}
+Desk.__index = Desk
+
+-- The parts of "hq" this version knows (Saves.carry).
+Desk.KNOWS = { got = true, owed = true }
+
+export type Deps = {
+	hq: any, -- server/CrewHQ
+	mine: (userId: number) -> (any?, string?), -- Crews.mine
+	towns: any,
+	store: any,
+	save: (userId: number) -> (),
+	newId: () -> string,
+	-- This week's and last week's names (CrewGoals.weeks).
+	weeks: () -> (string, string),
+	-- { goal = { [week] = true }, war = { [week] = true } }: what the crew has reached and won.
+	earned: (userId: number, crewId: string) -> any,
+	-- Something everyone should see changed (a level, a car, the door).
+	changed: ((crewId: string) -> ())?,
+	opened: ((userId: number, crew: any, level: any) -> ())?,
+	-- A garage car's look, or nil when it isn't theirs.
+	look: (userId: number, uid: string) -> any?,
+}
+
+function Desk.new(deps: Deps): any
+	return setmetatable({ deps = deps, states = {} :: { [number]: any }, raw = {} :: { [number]: any }, busy = {} :: { [number]: boolean } }, Desk)
+end
+
+-- ---- Saving -------------------------------------------------------------------------------------
+
+function Desk.load(self: any, userId: number, saved: any)
+	self.raw[userId] = saved
+	local got = {}
+	local owed = nil
+	if type(saved) == "table" then
+		for k, v in (if type(saved.got) == "table" then saved.got else {}) :: any do
+			if v == true then
+				got[tostring(k)] = true
+			end
+		end
+		local o = saved.owed
+		if type(o) == "table" and type(o.id) == "string" and type(o.crew) == "string" and type(o.n) == "number" then
+			owed = { id = o.id, crew = o.crew, n = o.n }
+		end
+	end
+	self.states[userId] = { got = got, owed = owed }
+end
+
+function Desk.toSave(self: any, userId: number): any
+	local s = self.states[userId]
+	if not s then
+		return self.raw[userId]
+	end
+	if next(s.got) == nil and not s.owed then
+		return nil
+	end
+	return { got = table.clone(s.got), owed = if s.owed then table.clone(s.owed) else nil }
+end
+
+function Desk.forget(self: any, userId: number)
+	self.states[userId], self.raw[userId], self.busy[userId] = nil, nil, nil
+end
+
+-- The title a level prize gave them: the best one.
+function Desk.title(self: any, userId: number): string?
+	local s = self.states[userId]
+	local best = nil
+	for n, l in Rules.LEVELS do
+		if s and l.title and s.got[tostring(n)] then
+			best = l.title
+		end
+	end
+	return best
+end
+
+-- ---- Coins and prizes ---------------------------------------------------------------------------
+
+-- Hands back a chip-in that never reached the fund.
+local function giveBack(self: any, userId: number, s: any)
+	local owed = s.owed
+	if not owed or not self.deps.towns:isOpen(userId) then
+		return
+	end
+	self.deps.towns:_with(userId, function(st: any)
+		s.owed = nil
+		self.deps.store.useGame.setState({ coins = (st.coins or 0) + owed.n })
+		st.toast(`💰 {owed.n} back: the crew fund didn't answer`)
+	end)
+	self.deps.save(userId)
+end
+
+-- A chip-in left hanging by the last server they were on: in the fund, or back to them. Waits for
+-- the store, so never inside a town turn.
+function Desk.settle(self: any, userId: number)
+	local s = self.states[userId]
+	if not s or not s.owed or self.busy[userId] then
+		return
+	end
+	self.busy[userId] = true
+	local hq = self.deps.hq:get(s.owed.crew, true)
+	if hq and self.states[userId] == s then
+		if table.find(hq.ids, s.owed.id) then
+			s.owed = nil
+		else
+			giveBack(self, userId, s)
+		end
+	end
+	self.busy[userId] = nil
+end
+
+-- Pays a member every level prize they've earned and never had. Returns the levels paid.
+function Desk.pay(self: any, userId: number, crewId: string): { number }
+	local s = self.states[userId]
+	local hq = self.deps.hq:get(crewId)
+	if not s or not hq or not self.deps.towns:isOpen(userId) then
+		return {}
+	end
+	local due = Rules.due(hq, userId, s.got)
+	if #due == 0 then
+		return {}
+	end
+	local gems = 0
+	for _, n in due do
+		gems += Rules.LEVELS[n].gems
+	end
+	self.deps.towns:_with(userId, function(st: any)
+		self.deps.store.useGame.setState({ bucks = (st.bucks or 0) + gems })
+		for _, n in due do
+			s.got[tostring(n)] = true
+		end
+	end)
+	self.deps.save(userId)
+	return due
+end
+
+-- ---- What players ask for -----------------------------------------------------------------------
+
+local function view(self: any, userId: number, mine: any): (any?, string?)
+	local c = mine.crew
+	-- The game's share for goals and wars, added the first time anyone looks.
+	local this, last = self.deps.weeks()
+	local ok, earned = pcall(self.deps.earned, userId, c.id)
+	if ok and earned then
+		for _, kind in { "goal", "war" } do
+			for week in earned[kind] or {} do
+				if week == this or week == last then
+					self.deps.hq:bonus(c.id, kind, week, { this, last })
+				end
+			end
+		end
+	end
+	local paid = self:pay(userId, c.id)
+	local v = self.deps.hq:view(c.id, userId, c.members)
+	if not v then
+		return nil, "try again"
+	end
+	v.role = mine.role
+	v.paid = paid
+	local s = self.states[userId]
+	v.got = if s then table.clone(s.got) else {}
+	return v, nil
+end
+
+local function whole(n: any): number?
+	return if type(n) == "number" and n == n and n >= 1 and n < 1e12 and n == math.floor(n) then n else nil
+end
+
+-- op: "hq" the page; "hqChip" coins; "hqOpen" the level they see; "hqCar" a car's uid, or false to
+-- take it home; "hqDoor" "open" or "crew". Each answers with the page as it is now.
+function Desk.handle(self: any, userId: number, op: string, arg: any): (any?, string?)
+	local s = self.states[userId]
+	if not s or not self.deps.towns:isOpen(userId) then
+		return nil, "try again"
+	end
+	local mine, no = self.deps.mine(userId)
+	if not mine then
+		return nil, no or "no crew"
+	end
+	local crew, officer = mine.crew, Rules.officer(mine.role)
+	if op == "hq" then
+		return view(self, userId, mine)
+	end
+	if self.busy[userId] then
+		return nil, "try again"
+	end
+	self.busy[userId] = true
+	local ran, ok, why = pcall(function(): (any, string?)
+		if op == "hqChip" then
+			local n = whole(arg)
+			if not n or s.owed then
+				return nil, "try again"
+			end
+			local id = self.deps.newId()
+			-- The coins and the note that they're on their way change in the same turn.
+			local took = self.deps.towns:_with(userId, function(st: any)
+				if (st.coins or 0) < n then
+					return false
+				end
+				s.owed = { id = id, crew = crew.id, n = n }
+				self.deps.store.useGame.setState({ coins = st.coins - n })
+				return true
+			end)
+			if not took then
+				return nil, "coins"
+			end
+			if not self.deps.hq:chip(crew.id, userId, n, id) then
+				giveBack(self, userId, s)
+				return nil, "try again"
+			end
+			s.owed = nil
+			self.deps.save(userId)
+			return true, nil
+		elseif op == "hqOpen" then
+			if not officer then
+				return nil, "rank"
+			end
+			local up, bad = self.deps.hq:open(crew.id, tonumber(arg) or -1)
+			if not up then
+				return nil, bad
+			end
+			if self.deps.opened then
+				self.deps.opened(userId, crew, up)
+			end
+		elseif op == "hqCar" then
+			local car = nil
+			if arg ~= false then
+				car = if type(arg) == "string" and #arg <= 64 then self.deps.look(userId, arg) else nil
+				if not car then
+					return nil, "no car"
+				end
+			end
+			local me = crew.members[tostring(userId)]
+			local parked, bad = self.deps.hq:park(crew.id, userId, me.name, car, crew.members)
+			if not parked then
+				return nil, bad
+			end
+		elseif op == "hqDoor" and (arg == "open" or arg == "crew") then
+			if not officer then
+				return nil, "rank"
+			end
+			local done, bad = self.deps.hq:door(crew.id, arg)
+			if not done then
+				return nil, bad
+			end
+		else
+			return nil, "try again"
+		end
+		if self.deps.changed then
+			self.deps.changed(crew.id)
+		end
+		return true, nil
+	end)
+	self.busy[userId] = nil
+	if not ran then
+		error(ok, 0)
+	end
+	if not ok then
+		return nil, why
+	end
+	return view(self, userId, mine)
+end
+
+return Desk
