@@ -428,8 +428,8 @@ function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number
 		end
 		local same = o.seed == own
 		-- (Its side's own windows stand PROUD out of it; another building's side is a plain wall. And
-		-- another's roof has its parapet over it.)
-		local skin = if same then P else 0.6
+		-- another's roof has its parapet over it. 0.75, not 0.6: a reveal ended on the very line of the next corner's pier.)
+		local skin = if same then P else 0.75
 		local x0, x1, y0, y1 = across - ha - skin, across + ha + skin, o.y0 - at.y, o.y1 - at.y + (if same then 0 else 2.6)
 		if x1 > -f.w / 2 + 0.1 and x0 < f.w / 2 - 0.1 and y1 > 0.1 and y0 < f.h then
 			table.insert(cover, { x0, x1, y0, y1 })
