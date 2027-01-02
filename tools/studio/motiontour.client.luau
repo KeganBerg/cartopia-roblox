@@ -9,7 +9,7 @@
 --          "doors"   the driver's door of five cars open and shut (one in a patterned skin), then getting
 --                    out of and back into the player's own car
 --          "mine"    (after it) the player's own car of the same models, out and in;
---          "moves"   on foot: standing, sprinting, jumping, opening a chest, standing in snow (about a minute)
+--          "moves"   on foot: standing, sprinting, jumping, a chest, snow, emotes, wind; then a town building and an arrest (3 min)
 --          "friend"  (motiontour.server starts it) a stand-in for another player gets in and out of a car;
 --                    says every change seen of it and what was ever wrong
 --          "stop"    ends whatever's running
@@ -31,6 +31,7 @@ local d = CityStreets.MERIDIAN
 local put = RS:WaitForChild("MoPut")
 require(RS:WaitForChild("MotionSeats"))(require(Shared:WaitForChild("Models"):WaitForChild("Catalog")).CABINS)
 
+local town, arrest -- (run after the player's moves)
 local view = nil -- () -> CFrame?
 RunService:BindToRenderStep("MoCam", 5000, function()
 	local cf = view and view()
@@ -522,6 +523,15 @@ local function friend()
 	end
 	local last, t0, none, two, nobody, twice, place = "", os.clock(), 0, 0, 0, 0, nil
 	local seenCar, frame, slow = false, 0, 0
+	local lost, short, most, moved, lastRoot = 0, 0, {}, 0, nil
+	local function spot(m)
+		for _, d in if m then m:GetDescendants() else {} do
+			if d:IsA("BasePart") and d.Transparency < 0.9 and d.LocalTransparencyModifier < 0.5 and not d:FindFirstAncestor("Driver") then
+				return d.Position
+			end
+		end
+		return nil
+	end
 	local watch = RunService.RenderStepped:Connect(function(dt)
 		-- (Nothing over the picture.)
 		for _, g in player.PlayerGui:GetChildren() do
@@ -548,6 +558,34 @@ local function friend()
 			none += if a + b + k <= 3 then 1 else 0
 			two += if a > 3 and b > 3 then 1 else 0
 			nobody += if there then 0 else 1
+			local round, ground = workspace:GetAttribute("MoRound") or 1, workspace:GetAttribute("MoCar")
+			for name, one in { driven = car, left = left } do
+				local n = if name == "driven" then a - count(driver) else b
+				local p = if n > 3 then spot(one) else nil
+				if p then
+					local key = name .. tostring(math.ceil(round / 3))
+					most[key] = math.max(most[key] or 0, n)
+					if round % 3 ~= 0 and (p - ground.Position).Magnitude > 16 then
+						lost += 1
+						print(string.format("MO %.3f %s car %.1f studs off its place", os.clock() - t0, name, (p - ground.Position).Magnitude))
+					end
+					if n < most[key] * 0.7 then
+						short += 1
+						print(string.format("MO %.3f %s car has %d of %d pieces", os.clock() - t0, name, n, most[key]))
+					end
+				end
+			end
+			local r = c and c:FindFirstChild("HumanoidRootPart")
+			if r then
+				if lastRoot and (r.Position - lastRoot).Magnitude > 3 then
+					moved += 1
+					print(string.format("MO %.3f the friend's avatar moved %.1f studs in a frame", os.clock() - t0, (r.Position - lastRoot).Magnitude))
+				end
+				lastRoot = r.Position
+			end
+			if f and #f:GetChildren() > 1 then
+				print(string.format("MO %.3f %d cars left standing", os.clock() - t0, #f:GetChildren()))
+			end
 		end
 		if left and not place then
 			place = left:GetPivot().Position
@@ -564,7 +602,7 @@ local function friend()
 	task.wait(4 + (workspace:GetAttribute("MoRounds") or 6) * 9.9)
 	watch:Disconnect()
 	view = nil
-	print(string.format("MO friend: %d frames (%d slow), no car %d, two cars %d, nobody %d, there twice %d", frame, slow, none, two, nobody, twice))
+	print(string.format("MO friend: %d frames (%d slow), no car %d, two cars %d, nobody %d, there twice %d, car out of place %d, short of pieces %d, avatar jumps %d", frame, slow, none, two, nobody, twice, lost, short, moved))
 	print("MOEND friend watcher")
 end
 
@@ -675,6 +713,95 @@ local function mine()
 	print("MOEND mine")
 end
 
+-- One of their town's buildings turned where it stands (it lands), then sunk.
+function town()
+	local Remote = require(Client:WaitForChild("Remote"))
+	local BuildLand = require(Client:WaitForChild("BuildLand"))
+	local store = require(Shared.Game.store)
+	player:SetAttribute("MoAt", "town")
+	TownCamera.setWalking(false)
+	task.wait(5)
+	local function find(uid)
+		for _, m in workspace:GetDescendants() do
+			if m:IsA("Model") and m:GetAttribute("Uid") == uid and m:FindFirstChild("Hit") then
+				return m
+			end
+		end
+		return nil
+	end
+	local done = 0
+	for _, b in store.useGame.getState().buildings or {} do
+		local m = find(b.uid)
+		if m and done < 2 then
+			local hit = m.Hit
+			local p, size = hit.Position, hit.Size
+			view = function()
+				return CFrame.lookAt(p + Vector3.new(size.X * 1.1 + 12, size.Y * 0.9 + 12, size.Z * 1.1 + 12), p)
+			end
+			task.wait(1.5)
+			player:SetAttribute("MoAt", `turning {b.def}`)
+			local ok = Remote.act("moveBuilding", b.uid, b.x, b.z, ((b.rot or 0) + 1) % 4)
+			local seen, t0 = 0, os.clock()
+			while os.clock() - t0 < 2 do
+				RunService.RenderStepped:Wait()
+				seen += if #BuildLand._ones > 0 then 1 else 0
+			end
+			local now = find(b.uid)
+			print("MO town turned", b.def, ok, "frames landing", seen, "still there", now ~= nil)
+			if ok and now then
+				done += 1
+				player:SetAttribute("MoAt", `sinking {b.def}`)
+				print("MO town sinks for", BuildLand.sink(now))
+				task.wait(1.6)
+			end
+		end
+	end
+	print("MOEND town", done)
+end
+
+-- Stood in the street with one star: an officer out of their door, and the arrest.
+function arrest()
+	local Police = require(Client:WaitForChild("Police"))
+	TownCamera.setWalking(true, true)
+	local x, z = CityStreets.toWorld(d, d.xs[9], (d.zs[5] + d.zs[6]) / 2)
+	put:InvokeServer(CFrame.new(x, d.y + 4, z), false)
+	player:SetAttribute("MoAt", "arrest")
+	local t0 = os.clock()
+	while #Police._cops == 0 and os.clock() - t0 < 12 do
+		task.wait(0.2)
+	end
+	local c = Police._cops[1]
+	if not c then
+		print("MOEND arrest: no patrol car", Police.allowedHere())
+		return
+	end
+	c.x, c.z = CityStreets.toWorld(d, d.xs[9], (d.zs[5] + d.zs[6]) / 2 - 90)
+	view = function()
+		-- (Looking at the car's left side, where the door is, from the front.)
+		local f = Vector3.new(math.sin(c.a), 0, math.cos(c.a))
+		local s = Vector3.new(f.Z, 0, -f.X)
+		local at = if c.officer then Vector3.new(c.officer.x, c.officer.y + 3, c.officer.z) else Vector3.new(c.x, d.y + 3, c.z)
+		return CFrame.lookAt(at + f * 13 + s * 13 + Vector3.new(0, 5, 0), at)
+	end
+	Police._setStars(1)
+	t0 = os.clock()
+	local out, back = nil, nil
+	while os.clock() - t0 < 32 do
+		RunService.RenderStepped:Wait()
+		if c.officer and not out then
+			out = os.clock() - t0
+			player:SetAttribute("MoAt", "officer out")
+		elseif out and not c.officer and not back then
+			back = os.clock() - t0
+		end
+		if back and os.clock() - t0 > back + 2 then
+			break
+		end
+	end
+	print("MOEND arrest: officer out at", out, "back in at", back, "stars", Police.state().stars)
+	Police._setStars(0)
+end
+
 -- The player's own moves on a bit of floor put up over the road: standing still on paving, a sprint through two
 -- bends, a stop and two jumps, opening a chest by its own [E] prompt, standing in snow, a sprint off over it.
 local function moves()
@@ -683,7 +810,7 @@ local function moves()
 	local road = Landscape.ROADS[ROAD]
 	local a = road[FROM]
 	local _, y = Landscape.road(a[1], a[2])
-	local base = CFrame.new(a[1], y + 30, a[2])
+	local base = CFrame.new(a[1], y + 160, a[2])
 	local folder = Instance.new("Folder")
 	folder.Name = "MoFloor"
 	local function part(size, cf, colour, material)
@@ -781,7 +908,7 @@ local function moves()
 	for i = 1, 2 do
 		at("jump " .. i)
 		go = if i == 2 then Vector3.new(0, 0, 1) else Vector3.zero
-		human.Jump = true
+		human:ChangeState(Enum.HumanoidStateType.Jumping) -- (Jump alone is undone by the player's own controls.)
 		task.wait(1.5)
 	end
 	go = Vector3.zero
@@ -829,11 +956,69 @@ local function moves()
 	task.wait(1.8)
 	go = Vector3.zero
 	task.wait(1)
+	-- Waving, cheering and sitting, as the buttons do them.
+	local Emotes = require(Client:WaitForChild("Emotes"))
+	face(CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi, 0))
+	follow(Vector3.new(4, 1.5, 9))
+	task.wait(1)
+	local function lowest()
+		local low = math.huge
+		for _, n in { "LeftFoot", "RightFoot", "LowerTorso" } do
+			low = math.min(low, (base:PointToObjectSpace(c[n].Position)).Y - c[n].Size.Y / 2)
+		end
+		return low
+	end
+	for _, what in { "wave", "cheer", "sit" } do
+		at(what)
+		Emotes.play(what)
+		local low, t1 = math.huge, os.clock()
+		while os.clock() - t1 < 3.2 do
+			RunService.RenderStepped:Wait()
+			low = math.min(low, lowest())
+		end
+		print(string.format("MO %s: told %s, doing %s, lowest %.2f over the floor, hips %.2f", what, tostring(player:GetAttribute("Emote")), tostring(Motion._sets[player].emote.what), low, base:PointToObjectSpace(c.LowerTorso.Position).Y))
+	end
+	at("up and off")
+	go = Vector3.new(0, 0, 1)
+	task.wait(1)
+	go = Vector3.zero
+	task.wait(0.6)
+	print("MO up: told", player:GetAttribute("Emote"), "doing", Motion._sets[player].emote.what)
+	-- A tornado's wind, made up: from ahead, rising, then walking into it, then from the side.
+	local real, wind, from = Motion.wind, 0, Vector3.new(0, 0, 1)
+	Motion.wind = function()
+		return wind, from
+	end
+	face(CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi, 0))
+	follow(Vector3.new(9, 2, 6))
+	at("wind rising")
+	local t2 = os.clock()
+	while os.clock() - t2 < 4 do
+		wind = math.min(1, (os.clock() - t2) / 3)
+		RunService.RenderStepped:Wait()
+	end
+	local b = Motion._sets[player].brace
+	print(string.format("MO wind: braced %.2f, arm %.2f, hand %.2f from the head", b.on, b.arm, ((if b.side < 0 then c.LeftHand else c.RightHand).Position - c.Head.Position).Magnitude))
+	at("walking into the wind")
+	speed, go = 10, Vector3.new(0, 0, 1)
+	task.wait(2)
+	go = Vector3.zero
+	at("wind from the side")
+	from = Vector3.new(1, 0, 0)
+	task.wait(2)
+	Motion.wind = real
+	task.wait(1.5)
 	RunService:UnbindFromRenderStep("MoWalk")
 	hide:Disconnect()
 	view = nil
 	folder:Destroy()
 	print("MOEND moves")
+	for name, fn in { town = town, arrest = arrest } do
+		local ok, why = pcall(fn)
+		print("MO", name, if ok then "ran" else why)
+		view = nil
+	end
+	put:InvokeServer("done")
 end
 
 player:GetAttributeChangedSignal("MoRun"):Connect(function()

@@ -12,6 +12,10 @@ local put = Instance.new("RemoteFunction")
 put.Name = "MoPut"
 put.Parent = RS
 put.OnServerInvoke = function(player, cf, car, first)
+	if cf == "done" then
+		workspace:SetAttribute("MoDone", true)
+		return true
+	end
 	local GetIn = require(Server.GetIn)
 	local Drive = require(Server.Drive)
 	player:RequestStreamAroundAsync(cf.Position, 6)
@@ -143,7 +147,10 @@ if FRIEND then
 		task.wait(45) -- (Loaded, their town built.)
 		local player = Players:GetPlayers()[1]
 		player:SetAttribute("MoRun", "moves")
-		task.wait(75)
+		local t0 = os.clock()
+		while not workspace:GetAttribute("MoDone") and os.clock() - t0 < 260 do
+			task.wait(1)
+		end
 		friend(Players:GetPlayers()[1])
 	end)
 end
