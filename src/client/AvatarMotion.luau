@@ -282,7 +282,7 @@ local function step(dt: number)
 		end
 	end
 end
-AvatarMotion._step = step
+AvatarMotion._step, AvatarMotion._sets = step, sets
 
 function AvatarMotion.start()
 	Reach.start()

@@ -140,7 +140,10 @@ if FRIEND then
 		while not (Players:GetPlayers()[1] and Players:GetPlayers()[1].Character) do
 			task.wait(1)
 		end
-		task.wait(60) -- (Loaded, their town built.)
+		task.wait(45) -- (Loaded, their town built.)
+		local player = Players:GetPlayers()[1]
+		player:SetAttribute("MoRun", "moves")
+		task.wait(75)
 		friend(Players:GetPlayers()[1])
 	end)
 end

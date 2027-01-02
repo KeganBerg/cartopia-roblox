@@ -9,7 +9,7 @@ Add --seats <Catalog.luau> to seat drivers from another Catalog's CABINS (this o
 a publish's model build).
 
 Add --friend for a stand-in second player who gets in and out of cars, watched from the one screen, and then
-the player's own; it runs by itself a minute after Play. --friend=keibox,tusker picks which cars.
+the player's own, after the player's moves on foot; it runs by itself 45 seconds after Play. --friend=keibox,tusker picks which cars.
 
 With an older TownLife.luau it also times how long a person takes to draw, old and new.
 It prints FAKECHECK: play the place only when it says real=0. Never publish what it builds."""
@@ -57,6 +57,7 @@ f.write_text(t.replace(old, "if true then"), encoding="utf-8")
 for name, old in {
     "LoginRewards": "local function tryNow(ctx: any)\n",
     "DailySpin": "function DailySpin.tryOpen(ctx: any)\n",
+    "Bought": "function Bought.start(ctx: any)\n",
     "FirstWelcome": "function FirstWelcome.due(s: any): boolean\n",
 }.items():
     f = root / f"src/client/Popups/{name}.luau"
