@@ -585,7 +585,7 @@ Sewer.grime = grime
 local function pipeValve(put: any, look: Look, l: number)
 	local a = -(Sewer.HALF - 1.4)
 	put({ n = "ValveBody", s = "Cylinder", w = 1.3, h = 2.1, d = 2.1, ry = HALF_PI, c = shade(look.pipe, 0.75), m = look.pipeM }, a, 5.2, l)
-	for _, e in { -0.8, 0.8 } do
+	for _, e in { -0.84, 0.84 } do
 		sculpt(put, "Flange", "flange", a, 5.2, l + e, 0.5, 2.5, 2.5, shade(look.pipe, 0.9), look.pipeM, HALF_PI)
 	end
 	put({ n = "Stem", s = "Cylinder", w = 1.4, h = 0.34, d = 0.34, c = "#4a5053", m = "Metal" }, a + 1.2, 5.2, l)
@@ -662,8 +662,8 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 		if kind == 1 or kind == 3 then
 			-- A flange where one length meets the next (each cell puts the one at its +l end).
 			if not inner then
-				-- (Reaching just past the cell's end, so it doesn't end flush with the pipe.)
-				sculpt(put, "Flange", "flange", a, y, len / 2 - 0.15, 0.55, d + 0.6, d + 0.6, shade(colour, 0.8), m, HALF_PI)
+				-- (Its face stops short of the pipe's end: flush, the two would flicker.)
+				sculpt(put, "Flange", "flange", a, y, len / 2 - 0.22, 0.55, d + 0.6, d + 0.6, shade(colour, 0.8), m, HALF_PI)
 			end
 		end
 		if kind == 1 and not inner then

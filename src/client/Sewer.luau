@@ -682,7 +682,7 @@ local function valve(parent: Instance, k: number, v: any)
 	part(parent, "Bonnet", Vector3.new(1.3, 1.7, 1.7), face * CFrame.new(0, 3.6, 1.2) * CFrame.Angles(0, HALF_PI, 0), "#6e2e22", "Metal", Enum.PartType.Cylinder)
 	sculpted(parent, "Flange", "flange", Vector3.new(0.5, 2.2, 2.2), face * CFrame.new(0, 3.6, 1.55) * CFrame.Angles(0, HALF_PI, 0), "#5a3328", "Metal")
 	for _, s in { -1, 1 } do
-		local f = face * CFrame.new(s * 1.45, 3.6, -0.15)
+		local f = face * CFrame.new(s * 1.5, 3.6, -0.15)
 		if not sculpted(parent, "Flange", "flange", Vector3.new(0.7, 3.1, 3.1), f, "#6b4032", "Metal") then
 			part(parent, "Flange", Vector3.new(0.4, 3.0, 3.0), f, "#5a3328", "Metal", Enum.PartType.Cylinder)
 		end

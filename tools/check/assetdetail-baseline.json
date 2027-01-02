@@ -19,13 +19,13 @@
   },
   "icecave": {
     "bare": 0,
-    "perObject": 2.66,
+    "perObject": 3.45,
     "materials": 13,
     "colours": 151
   },
   "deepfreeze": {
     "bare": 0,
-    "perObject": 2.68,
+    "perObject": 3.32,
     "materials": 14,
     "colours": 163
   },
