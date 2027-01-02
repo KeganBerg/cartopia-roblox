@@ -25,6 +25,7 @@ local RaceMenu = require(script.Parent.Parent.RaceMenu)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Juice = require(script.Parent.Parent.Juice)
+local HQ = require(script.Parent.HQ)
 
 local Crew = {}
 
@@ -279,6 +280,9 @@ local function stars(parent: Instance, n: number, size: number, pos: UDim2, anch
 	end
 	return row
 end
+
+-- What the HEADQUARTERS page draws with (client/Social/HQ).
+Crew.look = { card = card, words = words, bold = bold, chip = chip, bar = bar, button = bigButton, coinButton = coinButton, carDisc = carDisc, ORANGE = ORANGE, LIME = LIME, GREEN = GREEN, RED = RED, GOLD = GOLD, CHIP = CHIP }
 
 -- ── The war map (web WarMap, lib/warMap.ts) ───────────────────────────────────────────────────
 -- Cars for street crew drivers: picked from the crew's tag so they stay put.
@@ -970,6 +974,12 @@ function Crew.draw(list: Instance, kit: any, state: any)
 		Crew.crest(hero, c, 66, UDim2.fromOffset(18, 15))
 		bold(hero, c.name, 30, { Name = "CrewName", Position = UDim2.fromOffset(98, 6), Size = UDim2.new(1, -184, 0, 38) })
 		local px = 98
+		if view == "hq" then
+			-- The headquarters' own page, in place of the banner and the tabs.
+			hero:Destroy()
+			HQ.page(list, { look = Crew.look, crest = Crew.crest, crew = c, officer = officer, me = me, state = state, kit = kit, next = nextOrder, show = show, redraw = redraw, short = short })
+			return
+		end
 		local function heroPill(name: string, text: string)
 			local w = math.ceil(Ui.textWidth(text, 18)) + 26
 			local p = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(px, 48), Size = UDim2.fromOffset(w, 34), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.75, Parent = hero }, { Ui.round() })
@@ -1048,6 +1058,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					Ui.text({ Name = "Text", Text = it[2], TextSize = ts, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(ts + 8, 0), Size = UDim2.new(0, textW + 2, 1, 0), Parent = inner })
 				end
 			end
+			HQ.card(list, { look = Crew.look, crew = c, hq = res.hq, officer = officer, next = nextOrder, show = show })
 			-- The war, with one button to it.
 			if war then
 				local tz = card(list, nextOrder(), 92, "WarTeaser", Color3.fromHex("#e57373"), Color3.fromHex("#fff3f2"))

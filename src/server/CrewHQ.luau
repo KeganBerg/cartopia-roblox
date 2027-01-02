@@ -247,6 +247,7 @@ function CrewHQ.view(self: CrewHQ, crewId: string, userId: number, members: { [s
 		cars = Rules.parked(hq, members),
 		spaces = Rules.spaces(hq),
 		door = hq.door,
+		done = table.clone(hq.done),
 	}
 end
 

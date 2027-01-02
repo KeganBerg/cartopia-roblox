@@ -7571,13 +7571,17 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 					end
 				end
 				mine.here = here
+				-- Their headquarters in short, for its card (the page asks for the rest: op "hq").
+				mine.hq = (QuestHooks :: any).hq:short(mine.crew.id)
 				return mine, nil
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))
 			return { house = house, browse = Crews.forPlayer(crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), towns:save(player.UserId).level or 1, os.time()), asked = crews:asked(player.UserId), invites = crews:invites(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
 		elseif op == "hq" or op == "hqChip" or op == "hqOpen" or op == "hqCar" or op == "hqDoor" then
 			-- The crew's headquarters (server/HQDesk).
-			return (QuestHooks :: any).hq:handle(player.UserId, op, arg)
+			local page, no = (QuestHooks :: any).hq:handle(player.UserId, op, arg)
+			push(player)
+			return page, no
 		elseif op == "hqGo" then
 			-- GO IN: to their own crew's headquarters on Crew Row (server/CrewRow).
 			local mine, no = crews:mine(player.UserId)

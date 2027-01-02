@@ -72,6 +72,21 @@ local function start(w, id, name, tag, over)
 end
 -- What the "crew" op answers (server/init), from these modules.
 local w, house, level, mates
+local hqShort = { level = 0, fund = 12000 }
+-- The HEADQUARTERS page as server/HQDesk answers it, at a level.
+local function hqAt(n, fund, o)
+	local v = { level = n, fund = fund, mine = 6000, gave = 9000, top = {}, cars = {}, spaces = ({ [0] = 0, 6, 10, 15, 20 })[n], door = "open", items = 12 * n, done = { goal = n, war = 2 * n, heist = 3 * n }, got = if n > 0 then { ["1"] = true } else {}, role = "leader", paid = {} }
+	for i = 1, 6 do
+		v.top[i] = { id = i, name = NAMES[i], coins = 250000 // i }
+	end
+	for i = 1, math.min(5, v.spaces) do
+		v.cars[i] = { id = i, name = NAMES[i], uid = `c{i}`, car = { model = data.CARS[2].id, color = "#3a6ea5" } }
+	end
+	for k, x in o or {} do
+		v[k] = x
+	end
+	return v
+end
 local function answer(q)
 	local mine = w.crews:mine(1)
 	if mine then
@@ -81,6 +96,7 @@ local function answer(q)
 		mine.battle = w.battles:battle(1, mine.crew.id, {})
 		mine.news = w.news:list(mine.crew.id)
 		mine.here = mates
+		mine.hq = hqShort
 		return mine
 	end
 	return { house = house, browse = Crews.forPlayer(w.crews:browse(q), level, now), asked = w.crews:asked(1), invites = w.crews:invites(1), level = level, goal = w.goals:goal(1, nil, 0), battle = w.battles:battle(1, nil, {}) }
@@ -165,6 +181,9 @@ local SHOTS = {
 	{ "manage", "busy", "drivers", nil, { manage = 2 } }, { "ladder", "busy", "drivers", "ladder" }, { "parts", "busy", "drivers", "parts" }, { "settings", "busy", "settings" },
 	{ "invited", "invited" }, { "needhouse", "needhouse" }, { "invite", "solo", "drivers", "invite" }, { "invitefull", "busy", "drivers", "invite" },
 	{ "requests", "asked", "drivers" }, { "myask", "asked", "drivers", "parts" },
+	-- The HEADQUARTERS page: not open yet, each level, a full fund, its two cards, as a member.
+	{ "hq0", "busy", "hq", nil, { hq = hqAt(0, 12000) } }, { "hq1", "busy", "hq", nil, { hq = hqAt(1, 64000) } }, { "hq2full", "busy", "hq", nil, { hq = hqAt(2, 1000000) } }, { "hq4", "busy", "hq", nil, { hq = hqAt(4, 84000) } },
+	{ "hqchip", "busy", "hq", nil, { hq = hqAt(1, 64000), hqPick = "chip" }, 420 }, { "hqcar", "busy", "hq", nil, { hq = hqAt(1, 64000), hqPick = "car" }, 420 }, { "hqlow", "busy", "hq", nil, { hq = hqAt(1, 64000) }, 700 },
 	-- The lower halves (the last number: how far the list is scrolled).
 	{ "homelow", "busy", "home", nil, nil, 260 }, { "warlow", "busy", "war", nil, nil, 400 }, { "chestslow", "busy", "chests", nil, nil, 400 }, { "settingslow", "busy", "settings", nil, nil, 480 }, { "browselow", "browse", nil, nil, nil, 330 },
 }

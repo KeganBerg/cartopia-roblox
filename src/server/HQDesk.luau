@@ -202,6 +202,12 @@ local function whole(n: any): number?
 	return if type(n) == "number" and n == n and n >= 1 and n < 1e12 and n == math.floor(n) then n else nil
 end
 
+-- A headquarters in short: { level, fund }, or nil when the store doesn't answer.
+function Desk.short(self: any, crewId: string): any?
+	local ok, hq = pcall(self.deps.hq.get, self.deps.hq, crewId)
+	return if ok and hq then { level = hq.level, fund = hq.fund } else nil
+end
+
 -- op: "hq" the page; "hqChip" coins; "hqOpen" the level they see; "hqCar" a car's uid, or false to
 -- take it home; "hqDoor" "open" or "crew". Each answers with the page as it is now.
 function Desk.handle(self: any, userId: number, op: string, arg: any): (any?, string?)

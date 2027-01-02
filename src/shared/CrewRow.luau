@@ -909,6 +909,17 @@ function CrewRow.inside(u: Unit, look: Look): { Piece }
 	return out
 end
 
+-- One warehouse by itself, its walls and its rooms, at x across and z in: for a picture of it.
+function CrewRow.room(look: Look): { Piece }
+	local u: Unit = { n = 2, a = 0, l = 0, turn = 0, brick = "#8a3f2d", trim = "#d3c3b4" }
+	local out: { Piece } = {}
+	building(out, u)
+	for _, p in CrewRow.inside(u, look) do
+		table.insert(out, p)
+	end
+	return out
+end
+
 -- A notice hung on a shutter that stays down: one line, or two (the second smaller).
 function CrewRow.notice(u: Unit, line: string, under: string?, board: string?): { Piece }
 	local out: { Piece } = {}
