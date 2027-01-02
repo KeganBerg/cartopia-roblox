@@ -81,6 +81,7 @@ type Car = {
 	from: Vector3, -- where the avatar was as the car came
 	age: number,
 	last: CFrame?,
+	out: boolean, -- they're getting out of it
 	stale: boolean, -- more of the car has arrived (its driver) since it was measured
 	added: RBXScriptConnection,
 }
@@ -232,6 +233,7 @@ local function setUp(model: Model, root: BasePart): Car
 		from = root.CFrame.Position,
 		age = 0,
 		last = nil,
+		out = false,
 		foot = { on = false, still = 0, t = 0 },
 		stale = false,
 		added = model.DescendantAdded:Connect(function(d: Instance)
@@ -300,22 +302,38 @@ end
 -- of don't get here together: the car stood where they'd been standing for half a second as they got in, and went
 -- with them out onto the pavement as they got out (Studio, 2027-01-02). Till both are here the car stays put.
 local LATE = 1.5
-local LEAP = 3 -- studs, and more than 120 a second: nobody drives that fast
+local LEAP = 3 -- studs off, and they're somewhere else
+local GOING = 3 -- seconds getting out takes, at the very longest
+local STOOD = 2 -- studs a second: standing still
 local function place(c: Car, root: BasePart, dt: number): CFrame
 	local here = root.CFrame
 	c.age += dt
 	local out = c.model:GetAttribute("Door") == "out"
+	if out and not c.out then
+		-- (They're getting out. It waits for that from here on, even if they never got here at all.)
+		c.age = 0
+	end
+	c.out = out
 	if c.pin then
-		local there = (here.Position - c.pin.Position).Magnitude < LEAP
-		local gone = (here.Position - c.from).Magnitude
-		-- (Or it has moved off from where it was: they drove away meanwhile.)
-		if there or (if out then c.age > LATE else gone > LEAP * 4 or (c.age > LATE and gone > 1)) then
-			c.pin = nil
+		local off = (here.Position - c.pin.Position).Magnitude
+		if out then
+			if c.age > GOING then
+				c.pin = nil
+			end
+		else
+			local gone = (here.Position - c.from).Magnitude
+			-- (Or it has moved off from where it was: they drove away meanwhile.)
+			if off < LEAP or gone > LEAP * 4 or (c.age > LATE and gone > 1) then
+				c.pin = nil
+			end
 		end
-	elseif out and c.last then
+	elseif out and c.last and c.age < GOING then
+		-- It stays where it's stopped: they're moved a bit at a time on some screens, and in one go on others.
+		-- (Still rolling, it's let roll, as far as it would at that speed.)
 		local far = (here.Position - c.last.Position).Magnitude
-		if far > LEAP and far > 120 * dt then
-			c.pin, c.age = c.last, 0
+		local speed = c.vel.Magnitude
+		if speed < STOOD or far > LEAP + speed * dt * 2 then
+			c.pin, c.from = c.last, c.last.Position
 		end
 	end
 	here = c.pin or here
@@ -346,14 +364,14 @@ local function step(dt: number)
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local c = cars[player]
 		local known: Model? = nil -- (the same car, measured again)
-		local pin, from, age, last = nil, nil, 0, nil
+		local pin, from, age, last, out = nil, nil, 0, nil, false
 		if c and (c.model ~= model or c.root ~= root or not c.model.Parent or c.stale) then
 			if c.model ~= model then
 				OtherBoarding.left(player, c.model)
 			end
 			known = if c.model == model then model else nil
 			if known then
-				pin, from, age, last = c.pin, c.from, c.age, c.last
+				pin, from, age, last, out = c.pin, c.from, c.age, c.last, c.out
 			end
 			forget(player)
 			c = nil
@@ -372,7 +390,7 @@ local function step(dt: number)
 			end
 			-- Measured once, as the server welded it (straight wheels).
 			local made = setUp(model, root)
-			made.pin, made.from, made.age, made.last = pin, from or made.from, age, last
+			made.pin, made.from, made.age, made.last, made.out = pin, from or made.from, age, last, out
 			cars[player] = made
 			c = made
 		end
@@ -394,7 +412,7 @@ local function step(dt: number)
 		-- Its body on its springs, close by.
 		local bodyNear = if low then BODY_NEAR_LOW else BODY_NEAR
 		-- (Not welded to them, either, while it isn't where they are.)
-		local sprung = (bodies < (if low then BODY_MAX_LOW else BODY_MAX) and d < (if car.shell.on then bodyNear * 1.2 else bodyNear) and #car.shell.parts <= MAX_PARTS) or car.pin ~= nil
+		local sprung = (bodies < (if low then BODY_MAX_LOW else BODY_MAX) and d < (if car.shell.on then bodyNear * 1.2 else bodyNear) and #car.shell.parts <= MAX_PARTS) or car.pin ~= nil or OtherBoarding.coming(player)
 		local stand = here
 		if sprung then
 			bodies += 1

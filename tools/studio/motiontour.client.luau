@@ -31,6 +31,7 @@ local d = CityStreets.MERIDIAN
 local put = RS:WaitForChild("MoPut")
 require(RS:WaitForChild("MotionSeats"))(require(Shared:WaitForChild("Models"):WaitForChild("Catalog")).CABINS)
 
+local SHORT = false -- (only what a second look's for: motionbuild.py --short)
 local town, arrest -- (run after the player's moves)
 local view = nil -- () -> CFrame?
 RunService:BindToRenderStep("MoCam", 5000, function()
@@ -546,7 +547,7 @@ local function friend()
 		end
 		return n
 	end
-	local last, t0, none, two, nobody, twice, place = "", os.clock(), 0, 0, 0, 0, nil
+	local last, t0, none, two, nobody, twice = "", os.clock(), 0, 0, 0, 0
 	local seenCar, frame, slow = false, 0, 0
 	local lost, short, most, moved, lastRoot = 0, 0, {}, 0, nil
 	local off = placer()
@@ -560,7 +561,12 @@ local function friend()
 		local c = other.Character
 		local car = c and c:FindFirstChild("Car")
 		local f = workspace:FindFirstChild("LeftCars")
+		-- (The car they've just left is drawn by a copy of it for a moment: client/OtherBoarding.)
 		local left = f and f:GetChildren()[1]
+		local twin = workspace:FindFirstChild("LeavingCar")
+		if twin and count(twin) > 3 then
+			left = twin
+		end
 		local figure, door = workspace:FindFirstChild("GettingIn"), workspace:FindFirstChild("CarDoor")
 		local a, b, k = count(car), count(left), count(door)
 		local driver = car and car:FindFirstChild("Driver")
@@ -608,11 +614,6 @@ local function friend()
 			if f and #f:GetChildren() > 1 then
 				print(string.format("MO %.3f %d cars left standing", os.clock() - t0, #f:GetChildren()))
 			end
-		end
-		if left and not place then
-			place = left:GetPivot().Position
-		elseif not left then
-			place = nil
 		end
 		local now = string.format("driven %d, left %d, door %d, standing copy %s, at the wheel %s, sliding out %s, on foot %s", if a > 3 then 1 else 0, if b > 3 then 1 else 0,
 			if k > 0 then 1 else 0, tostring(figure ~= nil), tostring(count(driver) > 0), tostring(count(sliding) > 0), tostring(foot))
@@ -899,11 +900,24 @@ local function moves()
 	end
 	local joint = c:FindFirstChild("LeftUpperLeg") and (c.LeftUpperLeg:FindFirstChild("LeftHip"))
 	print("MO body", human.RigType.Name, "joints", joint and joint.ClassName, "set", Motion._sets[player] ~= nil)
+	-- (Its shape, in studs: what a pose looks like hangs on it.)
+	for _, n in { "Head", "UpperTorso", "LowerTorso", "RightUpperArm", "RightLowerArm", "RightHand", "RightUpperLeg", "RightLowerLeg", "RightFoot" } do
+		local v = c[n].Size
+		print(string.format("MO   %s %.2f %.2f %.2f", n, v.X, v.Y, v.Z))
+	end
+	for _, v in c:GetChildren() do
+		local h = v:IsA("Accessory") and v:FindFirstChild("Handle")
+		if h then
+			local o = c.Head.CFrame:PointToObjectSpace(h.Position)
+			print(string.format("MO   worn: %.2f %.2f %.2f at %.2f %.2f %.2f from the head", h.Size.X, h.Size.Y, h.Size.Z, o.X, o.Y, o.Z))
+		end
+	end
+	print(string.format("MO   hips %.2f over the floor", human.HipHeight))
 	-- Stands for `secs`, and says what went on.
 	local function stand(name, secs)
 		at(name)
 		local l, r = c.LeftFoot, c.RightFoot
-		local slid, jump, hug, lean, last = 0, 0, 0, 0, nil
+		local slid, jump, hug, lean, last, apart = 0, 0, 0, 0, nil, 0
 		local from, t0 = nil, os.clock()
 		while os.clock() - t0 < secs do
 			RunService.RenderStepped:Wait()
@@ -915,25 +929,30 @@ local function moves()
 				lean, hug = math.max(lean, math.abs(s.idle.lean)), math.max(hug, s.idle.hug)
 			end
 			local up = root.CFrame:ToObjectSpace(c.UpperTorso.CFrame)
+			if s and s.idle.hug == 1 then
+				apart = math.max(apart, (c.LeftHand.Position - c.RightHand.Position).Magnitude)
+			end
 			if last then
 				jump = math.max(jump, (up.Position - last.Position).Magnitude)
 			end
 			last = up
 		end
 		local s = Motion._sets[player]
-		print(string.format("MO %s: free %s, cold %s, leant %.2f, hugged %.2f, feet moved %.3f, chest at most %.3f in a frame", name, tostring(s and s.free), tostring(s and s.cold), lean, hug, slid, jump))
+		print(string.format("MO %s: free %s, cold %s, leant %.2f, hugged %.2f, feet moved %.3f, chest at most %.3f in a frame, warming hands %.2f apart", name, tostring(s and s.free), tostring(s and s.cold), lean, hug, slid, jump, apart))
 		for _, t in human:FindFirstChildOfClass("Animator"):GetPlayingAnimationTracks() do
 			print("MO   playing", t.Name, t.Animation and t.Animation.AnimationId, string.format("%.2f", t.WeightTarget))
 		end
 	end
 	face(CFrame.Angles(0, math.pi, 0))
 	follow(Vector3.new(2, 1.5, 9))
-	stand("standing", 14)
+	if not SHORT then
+		stand("standing", 14)
+	end
 	at("sprint and bends")
 	follow(Vector3.new(11, 3, 9))
 	speed = 26
 	local t0, n, worst = os.clock(), 0, 0
-	while os.clock() - t0 < 6 do
+	while os.clock() - t0 < (if SHORT then 3 else 6) do
 		local t = os.clock() - t0
 		local h = if t < 1.2 then 0 elseif t < 2.8 then (t - 1.2) * 1.9 elseif t < 4.6 then 3.04 - (t - 2.8) * 1.9 else -0.38
 		go = Vector3.new(-math.sin(h), 0, -math.cos(h))
@@ -941,11 +960,11 @@ local function moves()
 		n += 1
 		worst = math.max(worst, dt)
 	end
-	print(string.format("MO sprint: %.1f frames a second, worst %.1f ms", n / 6, worst * 1000))
+	print(string.format("MO sprint: %.1f frames a second, worst %.1f ms", n / (os.clock() - t0), worst * 1000))
 	go = Vector3.zero
 	at("stop")
 	task.wait(1.2)
-	for i = 1, 2 do
+	for i = 1, if SHORT then 1 else 2 do
 		at("jump " .. i)
 		go = if i == 2 then Vector3.new(0, 0, 1) else Vector3.zero
 		human:ChangeState(Enum.HumanoidStateType.Jumping) -- (Jump alone is undone by the player's own controls.)
@@ -959,7 +978,7 @@ local function moves()
 	prompt.ActionText, prompt.ObjectText, prompt.RequiresLineOfSight, prompt.MaxActivationDistance = "Open", "Chest", false, 12
 	prompt.Parent = chest
 	task.wait(2)
-	for i = 1, 2 do
+	for i = 1, if SHORT then 0 else 2 do
 		at("opening a chest " .. i)
 		local began = false
 		local seen = prompt.Triggered:Connect(function()
@@ -1015,6 +1034,13 @@ local function moves()
 		while os.clock() - t1 < 3.2 do
 			RunService.RenderStepped:Wait()
 			low = math.min(low, lowest())
+		end
+		if what == "sit" then
+			for _, n in { "Left", "Right" } do
+				local hand, shin = c[n .. "Hand"], c[n .. "LowerLeg"]
+				local o = shin.CFrame:PointToObjectSpace(hand.Position)
+				print(string.format("MO sit: %s hand %.2f in front of the shin's middle (it's %.2f thick), %.2f up it, %.2f across, %.2f under the chin", n, -o.Z, shin.Size.Z, o.Y, o.X, c.Head.Position.Y - c.Head.Size.Y / 2 - hand.Position.Y))
+			end
 		end
 		print(string.format("MO %s: told %s, doing %s, lowest %.2f over the floor, hips %.2f", what, tostring(player:GetAttribute("Emote")), tostring(Motion._sets[player].emote.what), low, base:PointToObjectSpace(c.LowerTorso.Position).Y))
 	end

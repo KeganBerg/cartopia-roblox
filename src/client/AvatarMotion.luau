@@ -43,6 +43,8 @@ end
 
 -- Their hips, from the joint the pelvis turns on.
 local function legs(character: Model, thigh: number, shin: number): Idle.Body
+	local humanoid, root = character:FindFirstChildOfClass("Humanoid"), character:FindFirstChild("HumanoidRootPart")
+	local top = root and root:FindFirstChild("RootRigAttachment")
 	local pelvis = character:FindFirstChild("LowerTorso")
 	local hip, mid = pelvis and pelvis:FindFirstChild("RightHipRigAttachment"), pelvis and pelvis:FindFirstChild("RootRigAttachment")
 	local seat: number? = nil
@@ -52,7 +54,15 @@ local function legs(character: Model, thigh: number, shin: number): Idle.Body
 		seat = thigh + shin + ankle.Position.Y + foot.Size.Y / 2 - hip.Position.Y - pelvis.Size.Y / 2
 	end
 	if hip and mid and hip:IsA("Attachment") and mid:IsA("Attachment") then
-		return { wide = math.abs(hip.Position.X - mid.Position.X), rise = hip.Position.Y - mid.Position.Y, thigh = thigh, shin = shin, seat = seat }
+		local sunk = 0
+		if seat and humanoid and root and root:IsA("BasePart") and top and top:IsA("Attachment") and pelvis and pelvis:IsA("BasePart") then
+			-- (Where the floor really is: some avatars' soles are a little way into it with their legs straight.)
+			local real = humanoid.HipHeight + root.Size.Y / 2 + top.Position.Y - mid.Position.Y - pelvis.Size.Y / 2
+			if math.abs(real - seat) < 0.5 then
+				sunk, seat = math.max(0, seat - real), real
+			end
+		end
+		return { wide = math.abs(hip.Position.X - mid.Position.X), rise = hip.Position.Y - mid.Position.Y, thigh = thigh, shin = shin, seat = seat, sunk = sunk }
 	end
 	return { wide = 0.5, rise = -0.2, thigh = thigh, shin = shin, seat = seat }
 end
@@ -164,39 +174,103 @@ local function lay(joints: { Joint }, adds: { [string]: CFrame }, owns: { Own }?
 end
 AvatarMotion._lay, AvatarMotion._off, AvatarMotion._legs = lay, off, legs
 
--- Arms round themselves: each hand on the other arm, the right one over the left.
-function AvatarMotion.hug(character: Model): { [string]: CFrame }
+-- The arm's turns that put the middle of a hand at `at`, its fingers along `along` and its palm to `palm` (all in the
+-- chest's frame): the wrist goes half a hand short of it.
+local function put(to: { [string]: CFrame }, b: Reach.Bones, e: number, at: Vector3, along: Vector3, palm: Vector3)
+	local half = b.hand.Size.Y * 0.5
+	local arm = { upper = b.arm.upper, fore = b.arm.fore + Vector3.new(0, half, 0) }
+	local up, fore = ArmReach.solve(arm, at - along.Unit * half - b.sAt)
+	local twist, wrist = ArmReach.flat(up * fore, e, along, palm)
+	local name = if e < 0 then "Left" else "Right"
+	to[name .. "Shoulder"], to[name .. "Elbow"], to[name .. "Wrist"] = up, fore * twist, wrist
+end
+
+-- Warming their hands: palms together in front of them and rubbed (`rub`, -1 to 1), or up at the mouth to be blown on
+-- (`lift`, 0 to 1). (They hugged themselves at first, but no avatar's arms reach round its chest: it looked like
+-- folded hands in Studio, 2027-01-02.)
+function AvatarMotion.warm(character: Model, rub: number, lift: number): { [string]: CFrame }
 	local to: { [string]: CFrame } = {}
+	local head = character:FindFirstChild("Head")
 	for _, e in { -1, 1 } do
 		local b = Reach.bones(character, e)
-		if b then
-			local across, deep = math.abs(b.sAt.X), b.chest.Size.Z / 2
-			local long = ArmReach.long(b.arm)
-			local at = Vector3.new(-e * across * 0.9, b.sAt.Y - long * (if e > 0 then 0.36 else 0.52), -deep - b.hand.Size.Z * (if e > 0 then 0.8 else 0.45))
-			local name = if e < 0 then "Left" else "Right"
-			local up, fore = ArmReach.solve(b.arm, at - b.sAt)
-			-- (Palms on the arms and fingers round them: left as they came, they read as two hands held up crossed.)
-			local twist, wrist = ArmReach.flat(up * fore, e, Vector3.new(-e * 0.72, 0.12, 0.68), Vector3.new(e * 0.55, 0, 0.83))
-			to[name .. "Shoulder"], to[name .. "Elbow"], to[name .. "Wrist"] = up, fore * twist, wrist
+		if b and head and head:IsA("BasePart") then
+			local face = b.chest.CFrame:PointToObjectSpace(head.CFrame * Vector3.new(0, -head.Size.Y * 0.42, -head.Size.Z * 0.5))
+			local hand = b.hand.Size
+			local wide, long = math.min(hand.X, hand.Z), ArmReach.long(b.arm)
+			local low = Vector3.new(0, b.sAt.Y - long * 0.3, -b.chest.Size.Z / 2 - long * 0.3)
+			local high = Vector3.new(0, face.Y - hand.Y * 0.5, math.min(face.Z, -b.chest.Size.Z / 2) - wide * 0.55)
+			local along = Vector3.new(-e * 0.1, 0.45 + lift * 0.4, -0.85 + lift * 0.45).Unit
+			local at = low:Lerp(high, lift) + Vector3.new(e * wide * (0.5 + lift * 0.08), 0, 0) + along * (e * rub * long * 0.075)
+			put(to, b, e, at, along, Vector3.new(-e, 0, 0))
 		end
 	end
 	return to
 end
 
--- Sat on the floor: each hand on its own knee.
+-- Sat on the floor: each hand on its own knee, or as far down the shin from it as the arm goes easily. (A person's
+-- proportions bring the knees up to the chest: there on top of them the hands were up under the chin. Studio, 2027-01-02.)
+local EASY, DOWN = 0.86, 0.45
 function AvatarMotion.rest(character: Model): { [string]: CFrame }
 	local to: { [string]: CFrame } = {}
 	for _, e in { -1, 1 } do
 		local b = Reach.bones(character, e)
 		local name = if e < 0 then "Left" else "Right"
 		local shin = character:FindFirstChild(name .. "LowerLeg")
-		local knee = shin and shin:FindFirstChild(name .. "KneeRigAttachment")
-		if b and shin and shin:IsA("BasePart") and knee and knee:IsA("Attachment") then
-			local at = shin.CFrame * knee.Position + Vector3.new(0, shin.Size.Z * 0.5 + b.hand.Size.Y * 0.35, 0)
-			to[name .. "Shoulder"], to[name .. "Elbow"] = ArmReach.solve(b.arm, b.chest.CFrame:PointToObjectSpace(at) - b.sAt)
+		local knee, ankle = shin and shin:FindFirstChild(name .. "KneeRigAttachment"), shin and shin:FindFirstChild(name .. "AnkleRigAttachment")
+		if b and shin and shin:IsA("BasePart") and knee and knee:IsA("Attachment") and ankle and ankle:IsA("Attachment") then
+			local lift = Vector3.new(0, 0, -shin.Size.Z * 0.5 - b.hand.Size.Y * 0.3)
+			local function spot(u: number): Vector3
+				return b.chest.CFrame:PointToObjectSpace(shin.CFrame * (knee.Position:Lerp(ankle.Position, u) + lift)) - b.sAt
+			end
+			local long = ArmReach.long(b.arm) * EASY
+			local near, far = 0, DOWN
+			if spot(far).Magnitude > long then
+				for _ = 1, 6 do
+					local mid = (near + far) / 2
+					if spot(mid).Magnitude > long then
+						far = mid
+					else
+						near = mid
+					end
+				end
+			else
+				near = far
+			end
+			-- (Fingers down the shin, palm on it.)
+			local flat = b.chest.CFrame:ToObjectSpace(shin.CFrame)
+			put(to, b, e, spot(near) + b.sAt, flat:VectorToWorldSpace(Vector3.new(0, -1, 0)), flat:VectorToWorldSpace(Vector3.new(0, 0, 1)))
 		end
 	end
 	return to
+end
+
+-- How far what they wear on their head stands out in front of its middle (a helmet's visor, a big hat's brim): looked
+-- up now and then, not each frame.
+local front: { [Model]: { at: number, out: number } } = setmetatable({}, { __mode = "k" }) :: any
+local function visor(character: Model, head: BasePart): number
+	local f = front[character]
+	if f and os.clock() - f.at < 2 then
+		return f.out
+	end
+	local out = head.Size.Z * 0.5
+	for _, a in character:GetChildren() do
+		local handle = a:IsA("Accessory") and a:FindFirstChild("Handle")
+		if handle and handle:IsA("BasePart") and handle.Transparency < 0.95 then
+			local at = head.CFrame:ToObjectSpace(handle.CFrame)
+			local half = handle.Size / 2
+			local function reach(v: Vector3): number
+				return math.abs(at.RightVector:Dot(v)) * half.X + math.abs(at.UpVector:Dot(v)) * half.Y + math.abs(at.LookVector:Dot(v)) * half.Z
+			end
+			-- (Only what's in front of the face: not a cape, nor a halo or a hat up over it.)
+			local y, tall = at.Position.Y, reach(Vector3.yAxis)
+			if at.Position.Magnitude < head.Size.Y * 1.2 and y - tall < head.Size.Y * 0.35 and y + tall > -head.Size.Y * 0.2 then
+				out = math.max(out, reach(Vector3.zAxis) - at.Position.Z)
+			end
+		end
+	end
+	out = math.min(out, head.Size.Z * 1.25)
+	front[character] = { at = os.clock(), out = out }
+	return out
 end
 
 -- Their arm up across their face, in the wind.
@@ -205,12 +279,9 @@ function AvatarMotion.shield(character: Model, wind: any): { [string]: CFrame }
 	local b = Reach.bones(character, wind.side)
 	local head = character:FindFirstChild("Head")
 	if b and head and head:IsA("BasePart") then
-		local name = if wind.side < 0 then "Left" else "Right"
-		local at = b.chest.CFrame:PointToObjectSpace(head.CFrame.Position) + Brace.hand(wind, head.Size)
-		local up, fore = ArmReach.solve(b.arm, at - b.sAt)
+		local at = b.chest.CFrame:PointToObjectSpace(head.CFrame.Position) + Brace.hand(wind, head.Size, visor(character, head) + math.min(b.hand.Size.X, b.hand.Size.Z) * 0.5)
 		-- (Fingers across the brow, palm out to the wind.)
-		local twist, wrist = ArmReach.flat(up * fore, wind.side, Vector3.new(-wind.side * 0.9, 0.35, 0), Vector3.new(0, 0, -1))
-		to[name .. "Shoulder"], to[name .. "Elbow"], to[name .. "Wrist"] = up, fore * twist, wrist
+		put(to, b, wind.side, at, Vector3.new(-wind.side * 0.9, 0.35, 0), Vector3.new(0, 0, -1))
 	end
 	return to
 end
@@ -287,7 +358,7 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 	local owns: { Own } = {}
 	local hug = Idle.arms(s.idle)
 	if hug > 0 then
-		table.insert(owns, { to = AvatarMotion.hug(s.character), share = hug })
+		table.insert(owns, { to = AvatarMotion.warm(s.character, Idle.warm(s.idle)), share = hug })
 	end
 	if acting then
 		local pose, share = Emote.pose(s.emote, s.legs)

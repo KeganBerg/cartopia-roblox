@@ -60,6 +60,7 @@ end
 -- out of a car, through the game's own server/GetIn. motionbuild.py --friend has client/OtherCars take it for
 -- a player, and sets this going by itself.
 local FRIEND = false
+local SHORT = false -- (motionbuild.py --short: not the player's own cars again)
 local MODELS = { "civic", "miata" } -- (each three times over)
 local function friend(player)
 	local GetIn = require(Server.GetIn)
@@ -134,6 +135,9 @@ local function friend(player)
 		task.wait(3.5)
 	end
 	print("MOEND friend server")
+	if SHORT then
+		return
+	end
 	-- (Then the player's own, in cars of the same models.)
 	task.wait(3)
 	player:SetAttribute("MoRun", "mine")

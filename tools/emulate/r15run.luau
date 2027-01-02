@@ -26,8 +26,8 @@ local function at(part, name)
 end
 
 local SKIN, SHIRT, TROUSERS, SHOE, HAIR = "#e0a878", "#e8503a", "#2f4a78", "#f2f2f2", "#3b2519"
-function Body.new(s, folder)
-	local m = rig(s)
+function Body.new(s, folder, slim)
+	local m = rig(s, slim)
 	m.Parent = folder
 	for _, p in m:GetDescendants() do
 		if p:IsA("BasePart") then
@@ -48,7 +48,8 @@ function Body.new(s, folder)
 	local thigh = math.abs(leg.LeftHipRigAttachment.Position.Y - leg.LeftKneeRigAttachment.Position.Y)
 	local low = m.LeftLowerLeg
 	local shin = math.abs(low.LeftKneeRigAttachment.Position.Y - low.LeftAnkleRigAttachment.Position.Y)
-	return { m = m, s = s, stand = s * (0.2 + 0.83 + 0.75 + 0.1 + 0.15), body = { hip = (thigh + shin) * 1.28, thigh = thigh, shin = shin }, phase = 0 }
+	local foot = m.LeftFoot
+	return { m = m, s = s, stand = thigh + shin - m.LowerTorso.LeftHipRigAttachment.Position.Y + foot.LeftAnkleRigAttachment.Position.Y + foot.Size.Y / 2, body = { hip = (thigh + shin) * 1.28, thigh = thigh, shin = shin }, phase = 0 }
 end
 
 -- (A stand-in for Roblox's run: legs, arms and a little bounce.)

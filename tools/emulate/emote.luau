@@ -24,8 +24,8 @@ local A = CFrame.Angles
 local folder = Instance.new("Folder")
 folder.Parent = game.Workspace
 
-local function make(s)
-	local p = Body.new(s, folder)
+local function make(s, slim)
+	local p = Body.new(s, folder, slim)
 	p.emote = Emote.new()
 	p.legs = Motion._legs(p.m, p.body.thigh, p.body.shin)
 	return p
@@ -47,9 +47,10 @@ local function step(p, root, speed)
 	end)
 end
 
-for _, s in { 0.7, 1, 1.35 } do
+for _, size in { 0.7, 1, 1.35, -1 } do -- (-1: a slim body)
+	local s = math.abs(size)
 	for _, what in Emote.LIST do
-		local p = make(s)
+		local p = make(s, size < 0)
 		local root = CFrame.new(0, p.stand, 0)
 		step(p, root)
 		local foot, head = p.m.LeftFoot.CFrame.Position.Y, p.m.Head.CFrame.Position
@@ -75,15 +76,22 @@ for _, s in { 0.7, 1, 1.35 } do
 				for _, e in { "Left", "Right" } do
 					local knee = (p.m[e .. "LowerLeg"].CFrame * CFrame.new(p.m[e .. "LowerLeg"][e .. "KneeRigAttachment"].Position)).Position
 					local d = (p.m[e .. "Hand"].CFrame.Position - knee).Magnitude
-					assert(d < 0.75 * s, `size {s}: a hand {d} studs from its knee`)
+					local hand, low = p.m[e .. "Hand"], p.m[e .. "LowerLeg"]
+					-- (On the front of the leg, at the knee or a little down it; and well below the chin.)
+					local on = low.CFrame:PointToObjectSpace(hand.CFrame.Position)
+					local off = math.abs(-on.Z - low.Size.Z / 2)
+					local chin = p.m.Head.CFrame.Position.Y - p.m.Head.Size.Y / 2
+					print(string.format("  %s hand %.2f from the knee, %.2f off the leg, %.2f under the chin", e, d, off, chin - hand.CFrame.Position.Y))
+					assert(off < 0.4 * s and math.abs(on.X) < low.Size.X / 2 and math.abs(on.Y) < low.Size.Y / 2 + 0.1, `size {size}: a hand isn't on its leg ({on})`)
+					assert(chin - hand.CFrame.Position.Y > 0.6 * s, `size {size}: hands up under the chin`)
 				end
 			end
 		end
 		print(string.format("size %.2f %s: feet %.2f to %.2f, hips down to %.2f, head at most %.1f studs a second", s, what, low, high, lowest, fast))
-		assert(low > -0.06 * s, "a foot went through the floor")
+		assert(low > -0.04 * (p.body.thigh + p.body.shin), "a foot went through the floor")
 		assert(what == "cheer" or high < 0.08 * s, "a foot came off the floor")
 		assert(lowest > -0.06 * s, "sat through the floor")
-		assert(fast < 11 * s, "the head jumps")
+		assert(fast < 7 * (p.body.thigh + p.body.shin), "the head jumps")
 		assert(p.emote.what == nil and (head - home).Magnitude < 0.02 * s, "doesn't come back")
 		p.m:Destroy()
 	end
@@ -97,7 +105,7 @@ floor.Size, floor.CFrame, floor.Color = Vector3.new(20, 0.1, 9), CFrame.new(0, -
 floor.Parent = folder
 local people = {}
 for i, what in Emote.LIST do
-	people[i] = { p = make(1), x = (2 - i) * 5.5, what = what }
+	people[i] = { p = make(1, process.env.SLIM ~= nil), x = (2 - i) * 5.5, what = what }
 end
 local order, parts, frames = {}, {}, {}
 for _, d in folder:GetDescendants() do

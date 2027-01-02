@@ -49,6 +49,8 @@ type Arrival = {
 	late: number, -- when it's no longer waited for
 }
 
+local SINK = CFrame.new(0, -1.5, 0) -- (windows exactly on windows flicker, or aren't drawn: client/CarDrive)
+
 local arrivals: { [Player]: Arrival } = {}
 -- Someone sliding out: a copy of them at the wheel, waiting there unseen from when the door starts to open.
 type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, side: number, id: any, t: number, climb: Climb.Figure?, from: CFrame }
@@ -229,7 +231,6 @@ local function endOut(player: Player)
 	end
 end
 
-local SINK = CFrame.new(0, -1.5, 0) -- (windows exactly on windows flicker: client/CarDrive)
 
 local function twinOf(car: Model): Twin?
 	local real: { BasePart } = {}
@@ -491,6 +492,23 @@ local function rest(player: Player, car: Model, d: number, speed: number, dt: nu
 	end
 end
 
+local function lower(car: Model)
+	local parts: { BasePart }, cfs: { CFrame } = {}, {}
+	for _, d in car:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency > 0.05 and d.Transparency < 1 then
+			table.insert(parts, d)
+			table.insert(cfs, SINK * d.CFrame)
+		end
+	end
+	workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Whether they're getting into a car that isn't to be seen yet (its body has to be placed each frame till then).
+function OtherBoarding.coming(player: Player): boolean
+	local a = arrivals[player]
+	return a ~= nil and not a.shown
+end
+
 -- Each frame while they drive: after client/OtherCars has placed the car (`loose`: its body's placed by it,
 -- so whoever's in it can be moved too).
 function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: number, d: number, speed: number, loose: boolean, here: CFrame)
@@ -551,6 +569,12 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 		if a.t < DRAWN then
 			-- (Again each frame: more of it may have come.)
 			CarDrive.show(car, false)
+			if loose and a.old then
+				-- Its windows wait down inside its doors: glass hides the glass behind it however faint it is, and
+				-- the parked car's windows were gone till the new one was shown (Studio, 2027-01-02). Every frame
+				-- puts them back up first (client/OtherCars).
+				lower(car)
+			end
 		else
 			show(a)
 			if a.door then
@@ -621,7 +645,10 @@ local function came(car: Instance)
 	local owner = car:GetAttribute("Owner")
 	local me = Players.LocalPlayer
 	if CarDrive.mine(car) or (me and owner == me.UserId) then
-		car:Destroy()
+		-- (Not while Roblox is still putting it in its place, which it warns of.)
+		task.defer(function()
+			car:Destroy()
+		end)
 		return
 	end
 	local hit = car:WaitForChild("Hit", 5)

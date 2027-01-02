@@ -70,6 +70,22 @@ local view = emu.require(SSS.TownView).new(folder, "Player1", Vector3.zero, 1, f
 local BuildLand = emu.require(Client.BuildLand)
 local buildings = view.folder.Buildings
 
+local TownDetail = emu.require(Client.TownDetail)
+-- (Its list as text, the same however Lune orders it; to a hundredth of a stud.)
+local function planOf(m)
+	local lines = {}
+	for i, p in TownDetail.plan(m) do
+		lines[i] = string.format("%s %.2f %.2f %.2f %.2f %.2f %.2f %s", tostring(p.s), p.x or 0, p.y or 0, p.z or 0, p.w or 0, p.h or 0, p.d or 0, tostring(p.c))
+	end
+	return table.concat(lines, "\n")
+end
+local function dressing(m)
+	local dress, chimney = Instance.new("Model"), Instance.new("Part")
+	chimney.Name, chimney.Size, chimney.CFrame = "Chimney", Vector3.new(1, 3, 1), CFrame.new(m.Hit.CFrame.Position.X, 20, m.Hit.CFrame.Position.Z)
+	chimney.Parent = dress
+	return dress
+end
+
 local function at(uid, def, x, z, level, merge)
 	return { uid = uid, def = def, x = x, z = z, level = level, merge = merge }
 end
@@ -184,7 +200,23 @@ for _, s in SCENES do
 	local rest, hit = table.clone(o.rest), o.model.Hit.CFrame
 	print(`{s.name}: {o.kind} {string.format("%.1f", o.far)} studs, {#o.parts} parts, {string.format("%.1f", o.model:GetAttribute("Height"))} tall`)
 	emitted = 0
-	if out then
+	if not out then
+		-- (What it's dressed in, client/TownDetail: worked out on the way as it is in its place, and goes along.)
+		for _ = 1, 9 do
+			BuildLand.step(1 / FPS)
+		end
+		assert(math.abs(BuildLand.off(o.model)) > 0.2, "on its way")
+		local on = planOf(o.model)
+		local off = BuildLand.off(o.model)
+		local dress = dressing(o.model)
+		BuildLand.ride(o.model, dress)
+		assert(math.abs(dress.Chimney.CFrame.Position.Y - 20 - off) < 1e-3, "goes along")
+		for _ = 1, 80 do
+			BuildLand.step(1 / FPS)
+		end
+		assert(math.abs(dress.Chimney.CFrame.Position.Y - 20) < 1e-3, "and is put in its place")
+		assert(#on > 50 and on == planOf(o.model), `{s.name}: dressed differently on the way`)
+	elseif out then
 		film(partsOf(), from + 40, 80, true)
 	else
 		for _ = 1, 80 do
@@ -193,7 +225,7 @@ for _, s in SCENES do
 	end
 	assert(#BuildLand._ones == 0 and emitted > 0)
 	for i, p in o.parts do
-		assert(p.CFrame == rest[i], "in its place again")
+		assert(p.CFrame == (rest[i] or o.rest[i]), "in its place again")
 	end
 	assert(o.model.Hit.CFrame == hit)
 	total += 120
@@ -210,6 +242,10 @@ do
 		film(before, from, 40)
 	end
 	local rest = before[1].CFrame
+	local dress = dressing(m)
+	TownDetail.on = function()
+		return { dress }
+	end
 	local secs = BuildLand.sink(m)
 	assert(secs > 0.2 and #BuildLand._ones == 1)
 	local o = BuildLand._ones[1]

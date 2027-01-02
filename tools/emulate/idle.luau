@@ -25,10 +25,11 @@ local A = CFrame.Angles
 local folder = Instance.new("Folder")
 folder.Parent = game.Workspace
 
-local function make(s, seed)
-	local p = Body.new(s, folder)
+local function make(s, seed, slim)
+	local p = Body.new(s, folder, slim)
 	p.idle = Idle.new(seed)
-	p.legs = { wide = 0.5 * s, rise = -0.2 * s, thigh = p.body.thigh, shin = p.body.shin }
+	local hip = p.m.LowerTorso.RightHipRigAttachment.Position
+	p.legs = { wide = hip.X, rise = hip.Y, thigh = p.body.thigh, shin = p.body.shin }
 	return p
 end
 local clock = 0
@@ -44,7 +45,7 @@ local function step(p, root, speed, still, cold)
 			end
 			local hug = Idle.arms(p.idle)
 			if hug > 0 then
-				for n, c in Motion.hug(p.m) do
+				for n, c in Motion.warm(p.m, Idle.warm(p.idle)) do
 					pose[n] = (pose[n] or CFrame.new()):Lerp(c, hug)
 				end
 			end
@@ -52,10 +53,12 @@ local function step(p, root, speed, still, cold)
 	end)
 end
 
-for _, s in { 0.7, 1, 1.35 } do
+for _, size in { 0.7, 1, 1.35, -1 } do -- (-1: a slim body)
+	local s = math.abs(size)
+	local apart, mid = 0, 0
 	local slid, tilt, most, fast, hugged, sides = 0, 0, 0, 0, 0, {}
 	for seed = 1, 4 do
-		local p = make(s, seed * 77)
+		local p = make(s, seed * 77, size < 0)
 		local root = CFrame.new(0, p.stand, 0)
 		step(p, root, 0, false, false)
 		local was, head = {}, nil
@@ -76,6 +79,14 @@ for _, s in { 0.7, 1, 1.35 } do
 			most = math.max(most, math.abs(p.m.LowerTorso.CFrame.Position.X))
 			hugged = math.max(hugged, Idle.arms(p.idle))
 			sides[math.sign(p.idle.leanTo)] = true
+			if Idle.arms(p.idle) == 1 then
+				-- (Palms together, in front of them, whatever their shape.)
+				local chest = p.m.UpperTorso
+				local l, r = chest.CFrame:PointToObjectSpace(p.m.LeftHand.CFrame.Position), chest.CFrame:PointToObjectSpace(p.m.RightHand.CFrame.Position)
+				local wide = math.min(p.m.LeftHand.Size.X, p.m.LeftHand.Size.Z)
+				apart, mid = math.max(apart, math.abs((r.X - l.X) / wide - 1)), math.max(mid, math.abs(l.X + r.X))
+				assert(l.Z < -chest.Size.Z / 2 and r.Z < -chest.Size.Z / 2, `size {size}: a hand in their chest`)
+			end
 		end
 		assert(seed % 2 == 0 or Idle.arms(p.idle) == 0, "no shivering on a pavement")
 		-- Off they go: gone in a moment.
@@ -88,7 +99,8 @@ for _, s in { 0.7, 1, 1.35 } do
 	assert(slid < 0.01 * s and tilt < 1e-4, `size {s}: a foot slid {slid}, tipped {tilt}`)
 	assert(most > 0.15 * s and sides[1] and sides[-1] and hugged == 1, "moves at all")
 	assert(fast < 1.5 * s, `size {s}: the head went at {fast} studs a second`)
-	print(`size {s}: feet within {math.round(slid * 10000) / 10000} studs, hips {math.round(most * 100) / 100} over, head at most {math.round(fast * 100) / 100} studs a second`)
+	assert(apart < 0.35 and mid < 0.2 * s, `size {size}: their hands aren't together ({apart}, {mid})`)
+	print(`size {size}: feet within {math.round(slid * 10000) / 10000} studs, hips {math.round(most * 100) / 100} over, head at most {math.round(fast * 100) / 100} studs a second`)
 end
 print("checks ok")
 if not out then
@@ -103,7 +115,7 @@ end
 -- Left on paving, right in the snow.
 part(Vector3.new(7, 0.1, 9), CFrame.new(-3.6, -0.04, 0), "#9a958c")
 part(Vector3.new(7, 0.1, 9), CFrame.new(3.6, -0.04, 0), "#f4f8ff")
-local people = { { p = make(1, 405), x = -3, cold = false }, { p = make(1, 1311), x = 3, cold = true } }
+local people = { { p = make(1, 405, process.env.SLIM ~= nil), x = -3, cold = process.env.SLIM ~= nil }, { p = make(1, 1311), x = 3, cold = true } }
 local order, parts, frames = {}, {}, {}
 for _, d in folder:GetDescendants() do
 	if d:IsA("BasePart") then

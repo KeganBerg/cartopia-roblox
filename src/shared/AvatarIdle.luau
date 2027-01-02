@@ -1,6 +1,6 @@
 --!strict
 -- A player standing still: they settle their weight on one leg and then the other, glance about, and in the snow
--- hug themselves and shiver. client/AvatarMotion lays it over Roblox's own idle animation (which it leaves going).
+-- rub their hands, blow on them and shiver. client/AvatarMotion lays it over Roblox's own idle animation (which it leaves going).
 -- Their feet stay where they are.
 
 local AvatarIdle = {}
@@ -13,13 +13,14 @@ export type State = {
 	yaw: number, yawV: number, yawTo: number, -- where they look
 	nod: number, nodV: number, nodTo: number,
 	lookAt: number, -- when they next look somewhere else
-	hug: number, -- 0 to 1: arms round themselves
+	hug: number, -- 0 to 1: warming their hands
 	hugTill: number, hugAt: number,
 	shake: number, -- the shiver's own clock
 }
 -- From the pelvis's joint: a hip to the right (out, up), the legs' lengths.
 export type Body = { wide: number, rise: number, thigh: number, shin: number,
-	seat: number? } -- (stood up, how high the pelvis's underside is over the floor)
+	seat: number?, -- stood up, how high the pelvis's underside is over the floor
+	sunk: number? } -- and how far into it their soles are
 
 local WAIT = 1.1 -- seconds still before any of it
 local IN, OUT = 1.2, 0.16 -- seconds for it to come on, and to go as they set off
@@ -103,7 +104,14 @@ local function ease(u: number): number
 	return u * u * (3 - 2 * u)
 end
 
--- How far their arms are round them (0 to 1).
+-- What their hands do meanwhile: how far along each other they're rubbed (-1 to 1), then up to be blown on (0 to 1).
+local BLOW = 1.7 -- seconds of that, at the end
+function AvatarIdle.warm(s: State): (number, number)
+	local lift = ease((s.t - (s.hugTill - BLOW)) / 0.45)
+	return math.sin(s.t * 19) * (1 - lift), lift
+end
+
+-- How far their hands are up to it (0 to 1).
 function AvatarIdle.arms(s: State): number
 	return ease(s.hug) * ease(s.on)
 end

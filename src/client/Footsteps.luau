@@ -21,16 +21,17 @@ local KINDS = 4 -- of each step
 local GAP = 0.13 -- seconds at least between steps
 
 type Dust = { colour: Color3, k: number } -- `k`: how much of it
-type Ground = { sound: string, dust: Dust }
+-- (`loose`: a sprint kicks some up. Off a road or a lawn it was round puffs and a smoky trail: Studio, 2027-01-02.)
+type Ground = { sound: string, dust: Dust, loose: boolean? }
 local function dust(hex: string, k: number): Dust
 	return { colour = Color3.fromHex(hex), k = k }
 end
 local HARD: Ground = { sound = "hard", dust = dust("#d8d4cc", 0.4) }
 local GRASS: Ground = { sound = "grass", dust = dust("#b8b08a", 0.5) }
-local EARTH: Ground = { sound = "earth", dust = dust("#c9b28f", 1) }
-local SAND: Ground = { sound = "earth", dust = dust("#f0e2c0", 1) }
+local EARTH: Ground = { sound = "earth", dust = dust("#c9b28f", 1), loose = true }
+local SAND: Ground = { sound = "earth", dust = dust("#f0e2c0", 1), loose = true }
 local WOOD: Ground = { sound = "wood", dust = dust("#d8ccb8", 0.3) }
-local SNOW: Ground = { sound = "snow", dust = dust("#ffffff", 0.6) }
+local SNOW: Ground = { sound = "snow", dust = dust("#ffffff", 0.6), loose = true }
 local GROUND: { [string]: Ground } = {
 	Grass = GRASS,
 	LeafyGrass = GRASS,
@@ -149,8 +150,10 @@ local function puff(f: Feet, at: Vector3, way: Vector3, g: Ground, n: number, si
 		e.Lifetime = NumberRange.new(0.55, 1)
 		e.Drag = 3
 		e.Acceleration = Vector3.new(0, 3.5, 0)
-		e.Rotation = NumberRange.new(0, 360)
-		e.RotSpeed = NumberRange.new(-30, 30)
+		-- (Low and wide, and near level: turned any way up, the thin middle of the picture made rings of them.)
+		e.Squash = NumberSequence.new(-0.5)
+		e.Rotation = NumberRange.new(-18, 18)
+		e.RotSpeed = NumberRange.new(-14, 14)
 		e.LightInfluence = 1
 		e.Parent = p
 		part, emit = p, e
@@ -250,9 +253,9 @@ function Footsteps.step(f: Feet, character: Model, root: BasePart, speed: number
 		f.kind = (f.kind + math.random(0, KINDS - 2)) % KINDS + 1
 		play(f, root, `step-{g.sound}-{f.kind}`, (0.5 + 0.35 * sprint) * (0.9 + 0.2 * math.random()), 0.95 + 0.1 * math.random())
 	end
-	if sprint > 0.5 then
+	if sprint > 0.5 and g.loose then
 		local foot = if now < 0 then f.left else f.right
-		puff(f, Vector3.new(foot.Position.X, hit.Position.Y, foot.Position.Z), -way, g, 4, 0.8, low)
+		puff(f, Vector3.new(foot.Position.X, hit.Position.Y, foot.Position.Z), -way, g, 5, 0.75, low)
 	end
 end
 

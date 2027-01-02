@@ -121,7 +121,7 @@ local function placeOf(p: ProximityPrompt): Vector3?
 end
 
 -- The bones of an arm of a still copy of a player.
-type Bones = { chest: BasePart, upper: BasePart, lower: BasePart, hand: BasePart, sAt: Vector3, sU: Vector3, eU: Vector3, eL: Vector3, arm: ArmReach.Arm }
+export type Bones = { chest: BasePart, upper: BasePart, lower: BasePart, hand: BasePart, sAt: Vector3, sU: Vector3, eU: Vector3, eL: Vector3, arm: ArmReach.Arm }
 local function att(p: Instance?, name: string): Vector3?
 	local a = p and p:FindFirstChild(name)
 	return if a and a:IsA("Attachment") then a.Position else nil

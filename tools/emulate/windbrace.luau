@@ -25,8 +25,14 @@ local folder = Instance.new("Folder")
 folder.Parent = game.Workspace
 
 
-local function make(s)
-	local p = Body.new(s, folder)
+local function make(s, slim, helmet)
+	local p = Body.new(s, folder, slim)
+	if helmet then
+		-- (A full helmet, visor and all, over the head.)
+		local h = p.m:FindFirstChildOfClass("Accessory").Handle
+		h.Size = p.m.Head.Size * 1.4
+		h.HairAttachment.Position = p.m.Head.HairAttachment.Position
+	end
 	p.wind = Brace.new()
 	p.legs = Motion._legs(p.m, p.body.thigh, p.body.shin)
 	return p
@@ -50,11 +56,12 @@ local function step(p, root, wind, from, speed)
 	end)
 end
 
-for _, s in { 0.7, 1, 1.35 } do
+for _, kind in { { 0.7 }, { 1 }, { 1.35 }, { 1, slim = true }, { 1, slim = true, helmet = true }, { 1, helmet = true } } do
+	local s = kind[1]
 	for turn = 0, 315, 45 do
 		local yaw = math.rad(turn)
 		local from = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
-		local p = make(s)
+		local p = make(s, kind.slim, kind.helmet)
 		local root = CFrame.new(0, p.stand, 0)
 		step(p, root, 0, from)
 		local foot, head = p.m.LeftFoot.CFrame.Position.Y, p.m.Head.CFrame.Position
@@ -72,11 +79,11 @@ for _, s in { 0.7, 1, 1.35 } do
 			if f > 90 and f < 200 and Brace.arm(p.wind) > 0.9 then
 				local hand = p.m[if p.wind.side < 0 then "LeftHand" else "RightHand"]
 				local at = p.m.Head.CFrame:PointToObjectSpace(hand.CFrame.Position)
-				local half = p.m.Head.Size / 2
+				local half = (if kind.helmet then p.m:FindFirstChildOfClass("Accessory").Handle else p.m.Head).Size / 2
 				near = math.min(near, Vector3.new(math.max(0, math.abs(at.X) - half.X), math.max(0, math.abs(at.Y) - half.Y), math.max(0, math.abs(at.Z) - half.Z)).Magnitude)
 			end
 		end
-		print(string.format("size %.2f wind from %3d: feet %.2f to %.2f, head at most %.1f studs a second, hand %.2f from the head", s, turn, low, high, fast, near))
+		print(string.format((if kind.slim then "slim " else "") .. (if kind.helmet then "helmet " else "") .. "size %.2f wind from %3d: feet %.2f to %.2f, head at most %.1f studs a second, hand %.2f from the head", s, turn, low, high, fast, near))
 		assert(low > -0.07 * s and high < 0.09 * s, "a foot's off the floor, or through it")
 		assert(fast < 9 * s, "the head jumps")
 		assert(near > 0.12 * s, "the hand's in the head")

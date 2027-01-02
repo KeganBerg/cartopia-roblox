@@ -99,6 +99,17 @@ local function seen(m)
 	end
 	return n
 end
+-- Where its windows are, on the whole.
+local function glass(m)
+	local s, n = Vector3.new(0, 0, 0), 0
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") and d.Transparency > 0.05 and d.Transparency < 1 and d.Name ~= "Hit" then
+			s += d.CFrame.Position
+			n += 1
+		end
+	end
+	return if n > 0 then s / n else nil
+end
 local function left()
 	local f = game.Workspace:FindFirstChild("LeftCars")
 	return f and f:GetChildren()[1]
@@ -142,7 +153,8 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		end
 	end
 	local clock = 0
-	local function frame()
+	local function frame(slow)
+		local DT = slow or DT
 		hold()
 		OtherCars.step(DT)
 		CarDoor._step(DT)
@@ -270,6 +282,7 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		return rig
 	end
 	local function run(what, old, driverAt, away)
+		local windows = old and glass(old)
 		local rig, opened, sat, most, wide = nil, 0, nil, 0, nil
 		clock = 0
 		for f = 1, 170 do
@@ -296,6 +309,16 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 			for _, m in game.Workspace:GetChildren() do
 				if m.Name == "CarDoor" then
 					pieces = math.max(pieces, seen(m))
+				end
+			end
+			if old and old.Parent and old == game.Workspace.LeftCars:GetChildren()[1] then
+				-- (Glass hides the glass behind it, however faint: the new one's isn't to lie on the parked one's.)
+				local new, was = glass(car), glass(old)
+				if new and was and seen(old) > 3 then
+					check(was.Y - new.Y > 1, string.format("%s: its windows hide the parked car's at frame %d (%.1f)", what, f, was.Y - new.Y))
+				elseif new and seen(car) > 3 then
+					windows = windows or new
+					check((new - windows).Magnitude < 0.3, `{what}: its windows aren't back up at frame {f}`)
 				end
 			end
 			local new, was = seen(car), if old and old.Parent then seen(old) else 0
@@ -343,13 +366,18 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		local before = middle(car)
 		-- (Word that they're standing beside it comes before word that they're out of it.)
 		local here = root.CFrame
-		for _ = 1, 5 do
-			root.CFrame = here * CFrame.new(-7, 0, 0)
+		-- (At once; a bit at a time, as Roblox smooths it; and on a slow computer: Studio, 2027-01-02.)
+		for n, way in { { 1 }, { 0.2, 0.4, 0.6, 0.8, 1 }, { 1, slow = 0.09 } } do
+			for f = 1, 5 do
+				root.CFrame = here * CFrame.new(-7 * (way[f] or 1), 0, 0)
+				frame(way.slow)
+				local off = (middle(car) - before).Magnitude
+				check(off < 0.35, string.format("%s: it went %.1f studs with them (%d)", what, off, n))
+			end
+			root.CFrame = here
 			frame()
-			local off = (middle(car) - before).Magnitude
-			check(off < 0.35, string.format("%s: it went %.1f studs with them", what, off))
 		end
-		root.CFrame = here
+		root.CFrame = place.root -- (Where the server has them, whatever got here.)
 		seat, car0 = root.CFrame.Position, root.CFrame * CFrame.Angles(0, math.pi, 0)
 		local at = GetIn.exit(player, {})
 		if climb then
@@ -435,8 +463,10 @@ for _, id in string.split(process.args[2] or "civic,miata", ",") do
 		end
 		enter(0, n)
 		run(`in, their move {n} frames later`, nil, 10)
-		root.CFrame = place.root
-		frame()
+		if n < 1000 then
+			root.CFrame = place.root
+			frame()
+		end
 		out(`out after that ({n})`)
 		LeftCars.drop(player)
 		frame()

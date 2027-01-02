@@ -61,6 +61,20 @@ function BuildLand.moving(p: Instance): boolean
 	return false
 end
 
+function BuildLand.any(): boolean
+	return #ones > 0
+end
+
+-- How far over its place `m` is now.
+function BuildLand.off(m: Instance): number
+	for _, o in ones do
+		if o.model == m then
+			return if #o.parts > 0 then o.off else 0
+		end
+	end
+	return 0
+end
+
 -- Whether `m` is one of yours that what you've just done may have redrawn.
 function BuildLand.expecting(m: Instance): boolean
 	return BuildLand.ON and os.clock() <= till and m:GetAttribute("Owner") == Players.LocalPlayer.UserId
@@ -186,6 +200,21 @@ local function add(o: One, d: Instance)
 	end
 end
 
+-- `dress`, put up in its place, goes along with `m` if that's on its way (client/TownDetail).
+function BuildLand.ride(m: Model, dress: Instance)
+	for _, o in ones do
+		if o.model == m and #o.parts > 0 then
+			for _, d in dress:GetDescendants() do
+				local n = #o.parts
+				add(o, d)
+				if #o.parts > n then
+					(d :: BasePart).CFrame += Vector3.new(0, o.off, 0)
+				end
+			end
+		end
+	end
+end
+
 local function shift(o: One, off: number)
 	o.off = off
 	local cfs = table.create(#o.parts) :: { CFrame }
@@ -205,6 +234,11 @@ function BuildLand.begin(m: Model, kind: string, far: number)
 	if not alive(m) and not under(m) then
 		for _, d in m:GetDescendants() do
 			add(o, d)
+		end
+		for _, dress in (require(script.Parent:WaitForChild("TownDetail")) :: any).on(m) do
+			for _, d in dress:GetDescendants() do
+				add(o, d)
+			end
 		end
 		-- (What a season puts on it, a moment later.)
 		o.conn = m.DescendantAdded:Connect(function(d)
@@ -237,7 +271,16 @@ function BuildLand.sink(m: Model): number
 	if not look or alive(m) or under(m) then
 		return 0
 	end
-	local far = look.tall + 1.5
+	-- (Chimneys, aerials and the rest of what it's dressed in go under too.)
+	local foot, top = m.PrimaryPart.CFrame.Position.Y - m.PrimaryPart.Size.Y / 2, look.tall
+	for _, dress in (require(script.Parent:WaitForChild("TownDetail")) :: any).on(m) do
+		for _, d in dress:GetDescendants() do
+			if d:IsA("BasePart") then
+				top = math.max(top, d.CFrame.Position.Y + d.Size.Y / 2 - foot)
+			end
+		end
+	end
+	local far = math.min(top, look.tall + 12) + 1.5
 	BuildLand.begin(m, "sink", far)
 	return Landing.sinking(far)
 end

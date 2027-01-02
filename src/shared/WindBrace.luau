@@ -69,11 +69,12 @@ function WindBrace.arm(s: State): number
 	return ease(s.arm) * math.min(1, s.on * 1.9)
 end
 
--- Where that hand goes, from the middle of the head and as the chest faces; `head` the head's size.
-function WindBrace.hand(s: State, head: Vector3): Vector3
+-- Where that hand goes, from the middle of the head and as the chest faces; `head` the head's size, `clear` how far
+-- out it has to be to be clear of it and what's worn on it.
+function WindBrace.hand(s: State, head: Vector3, clear: number): Vector3
 	local yaw = math.clamp(s.yaw, -0.7, 0.7)
 	local out = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
-	return out * (head.Z * 0.5 + head.Y * 0.42) + Vector3.new(s.side * head.X * 0.06, head.Y * (0.24 + 0.02 * math.sin(s.t * 6.5)), 0)
+	return out * (clear + head.Y * 0.1) + Vector3.new(s.side * head.X * 0.06, head.Y * (0.24 + 0.02 * math.sin(s.t * 6.5)), 0)
 end
 
 -- What goes on each joint, before its own animation.
