@@ -33,7 +33,7 @@ end
 
 -- The button's width for this map's count.
 function List.width(c: any): number
-	return 8 + 24 + 6 + math.ceil(Ui.textWidth(words(c), TEXT)) + 14
+	return 8 + 24 + 6 + math.ceil(Ui.textWidth(words(c), TEXT)) + 9
 end
 
 -- The button. c: its map's count. h: as tall as the legend across from it.

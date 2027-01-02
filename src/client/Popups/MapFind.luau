@@ -19,8 +19,8 @@ local Find = {}
 Find.PREFIX = "find:" -- what its spots' ids start with (client/GuideMe)
 local H = 48 -- the box's height
 local WIDE, TALL = 900, 780 -- the menu at its biggest
-local ROW, GAP = 66, 10
-local EDGE = 10 -- in from the body's sides (the right one has the scroll bar)
+local ROW, GAP = 66, 13 -- (8 to see between their outlines, as on the map)
+local EDGE, TOP = 8, 12 -- the same room round the box at the top and both sides: in from the body's sides (the right one has the scroll bar)
 local CHIP = 42 -- a quick button's height
 local PURPLE = Color3.fromHex("#5e35b1")
 local BODY = Color3.fromHex("#37506a")
@@ -151,7 +151,7 @@ function Find.open(gui: Instance, o: { onPick: (e: any) -> (), onBack: () -> () 
 	local root = gui :: any
 	local wide = math.min(root.Size.X.Offset - 200, WIDE) - 28
 	local across = wide - EDGE * 2
-	local frame = Ui.new("Frame", { Name = "Find", Position = UDim2.fromOffset(EDGE, 2), Size = UDim2.fromOffset(across, H), BackgroundColor3 = Ui.WHITE, Parent = body }, {
+	local frame = Ui.new("Frame", { Name = "Find", Position = UDim2.fromOffset(EDGE, TOP), Size = UDim2.fromOffset(across, H), BackgroundColor3 = Ui.WHITE, Parent = body }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, Ui.LINE),
 	}) :: Frame
@@ -175,7 +175,8 @@ function Find.open(gui: Instance, o: { onPick: (e: any) -> (), onBack: () -> () 
 		Parent = frame,
 	}) :: TextBox
 
-	local list = Ui.new("Frame", { Name = "FindList", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 2 + H + GAP + CHIP + 4), Size = UDim2.new(1, 0, 1, -(2 + H + GAP + CHIP + 4)), Parent = body })
+	-- (8 wider than the body: its scroll bar runs clear of the rows, in the menu's own margin.)
+	local list = Ui.new("Frame", { Name = "FindList", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, TOP + H + GAP + CHIP + GAP - 6), Size = UDim2.new(1, 8, 1, -(TOP + H + GAP + CHIP + GAP - 6)), Parent = body })
 	local clear: GuiObject
 	local top: any = nil -- the best of what's listed: Enter goes there
 	local asked = 0
@@ -299,7 +300,7 @@ function Find.open(gui: Instance, o: { onPick: (e: any) -> (), onBack: () -> () 
 	end
 	for i, g in groups do
 		local x0, x1 = math.floor((i - 1) * (cw + GAP)), math.floor((i - 1) * (cw + GAP) + cw)
-		local c = Ui.new("TextButton", { Name = `Chip{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(EDGE + x0, 2 + H + GAP), Size = UDim2.fromOffset(x1 - x0, CHIP), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = body }, {
+		local c = Ui.new("TextButton", { Name = `Chip{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(EDGE + x0, TOP + H + GAP), Size = UDim2.fromOffset(x1 - x0, CHIP), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = body }, {
 			Ui.corner(14),
 			Ui.stroke(2.5, PURPLE),
 		})

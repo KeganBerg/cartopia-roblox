@@ -1129,12 +1129,12 @@ function Warp.start(ctx: any)
 				break
 			end
 		end
-		local LEGEND_TEXT, LEGEND_DOT, LEGEND_GAP, LEGEND_PAD = 16, 24, 12, 8
+		local LEGEND_TEXT, LEGEND_DOT, LEGEND_GAP, LEGEND_PAD = 16, 24, 12, 6 -- (the first dot sits in the pill's round end, as far in from every side)
 		local legendW = LEGEND_PAD
 		for _, it in LEGEND do
 			legendW += LEGEND_DOT + 5 + math.ceil(Ui.textWidth(it[2], LEGEND_TEXT)) + LEGEND_GAP
 		end
-		legendW += LEGEND_PAD - LEGEND_GAP
+		legendW += 10 - LEGEND_GAP
 		local LEGEND_H = LEGEND_DOT + 2 * 6
 		-- The card of the quest, clue or place tapped (client/Popups/ClueCard): along the bottom between the
 		-- compass and the zoom buttons, or along the top (over the legend) when what it's about is down there.
@@ -1156,7 +1156,7 @@ function Warp.start(ctx: any)
 		local showFound: (on: boolean) -> () = function() end
 		local function cardBoxes(left: number, top: number, v: Vector2): { Rect }
 			local out = { Rect.new(-left - 10, v.Y - COMPASS - top - 10, COMPASS - left + 10, v.Y - top + 10) }
-			table.insert(out, Rect.new(v.X - 70 - left, v.Y - 130 - top, v.X - left, v.Y - top))
+			table.insert(out, Rect.new(v.X - 70 - left, v.Y - 133 - top, v.X - left, v.Y - top))
 			if big and not infoTop then
 				table.insert(out, Rect.new(-left, -top, 10 + legendW + 6 - left, 10 + LEGEND_H + 6 - top))
 				table.insert(out, Rect.new(v.X - 16 - foundW - left, -top, v.X - left, 10 + LEGEND_H + 6 - top))
@@ -1193,7 +1193,7 @@ function Warp.start(ctx: any)
 		shade = function(left: number, top: number, v: Vector2)
 			local controls = {
 				Rect.new(6, v.Y - COMPASS, COMPASS, v.Y - 6),
-				if big then Rect.new(v.X - 66, v.Y - 124, v.X - 8, v.Y - 8) else Rect.new(v.X - 66, v.Y - 66, v.X - 8, v.Y - 8),
+				if big then Rect.new(v.X - 66, v.Y - 129, v.X - 8, v.Y - 8) else Rect.new(v.X - 66, v.Y - 66, v.X - 8, v.Y - 8),
 			}
 			if big and not infoTop then
 				table.insert(controls, Rect.new(6, 6, 10 + legendW + 4, 10 + LEGEND_H + 4))
@@ -1890,10 +1890,10 @@ function Warp.start(ctx: any)
 		local glide, lastMove = Vector2.zero, 0
 		if big then
 			-- + and - in the bottom-right corner (the mouse wheel and a pinch zoom too).
-			local plus = mapButton("ZoomIn", "+", UDim2.new(1, -12, 1, -70), function()
+			local plus = mapButton("ZoomIn", "+", UDim2.new(1, -10, 1, -73), function()
 				zoomTo(zoom * 1.6, nil, nil, true)
 			end)
-			local minus = mapButton("ZoomOut", "-", UDim2.new(1, -12, 1, -12), function()
+			local minus = mapButton("ZoomOut", "-", UDim2.new(1, -10, 1, -10), function()
 				zoomTo(zoom / 1.6, nil, nil, true)
 			end)
 			showFound = function(on: boolean)
@@ -2466,7 +2466,7 @@ function Warp.start(ctx: any)
 		pcall(Sfx.menuOpen)
 		local rail = Ui.new("Frame", { Name = "Rail", BackgroundTransparency = 1, Parent = body })
 		local list = Ui.new("Frame", { Name = "List", BackgroundTransparency = 1, Parent = body })
-		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = list })
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), Parent = list })
 		-- (Its size before Roblox lays it out, as Ui.panel sizes the sheet: for the first frame and
 		-- the previews.)
 		local okAbs, hud = pcall(function()
@@ -2481,7 +2481,7 @@ function Warp.start(ctx: any)
 			hw, hh = ctx.gui.Size.X.Offset, ctx.gui.Size.Y.Offset
 		end
 		local _, topInset = Ui.topbarInset()
-		local size = Vector2.new(math.min(MAP_PANEL_W, hw - 200) - 28 - 8, math.min(MAP_PANEL_H, hh - 40 - topInset) - 85 - 8)
+		local size = Vector2.new(math.min(MAP_PANEL_W, hw - 200) - 28 - 4, math.min(MAP_PANEL_H, hh - 40 - topInset) - 85 - 4)
 		-- The rail: one column, or two on a phone's low screen.
 		do
 			local short = hh > 0 and hh < 700
@@ -2522,13 +2522,13 @@ function Warp.start(ctx: any)
 			end
 			local cols = if short then 2 else 1
 			local rows = math.ceil(#stops / cols)
-			local RAIL_GAP = if short then 8 else 10
+			local RAIL_GAP = 14 -- (8 to see between their outlines, as between them and the map)
 			local tw = if short then 112 else 128
 			local railW = tw * cols + RAIL_GAP * (cols - 1)
 			local th = (size.Y - RAIL_GAP * (rows - 1)) / rows - 5
-			-- (4 in from the top and bottom, as the map's card is.)
-			rail.Position = UDim2.fromOffset(0, 4)
-			rail.Size = UDim2.new(0, railW, 1, -8)
+			-- (Their tops and bottoms in line with the map's: a tile's face rides 5 up on its side.)
+			rail.Position = UDim2.fromOffset(0, 9)
+			rail.Size = UDim2.new(0, railW, 1, -4)
 			list.Position = UDim2.fromOffset(railW + 10, 0)
 			list.Size = UDim2.new(1, -railW - 10, 1, 0)
 			size -= Vector2.new(railW + 10, 0)

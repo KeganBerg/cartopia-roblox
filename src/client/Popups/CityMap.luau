@@ -122,6 +122,9 @@ CityMapUi.FERRY_NAME = "Mango Key Ferry"
 local function drawCity(parent: Instance, S: number, full: boolean): Frame
 	local M = map()
 	local canvas = Ui.new("Frame", { Name = "Canvas", Size = UDim2.fromOffset(M.W * S, M.H * S), BackgroundColor3 = hex(LAND), BorderSizePixel = 0, ZIndex = 2, Parent = parent })
+	if full then
+		Ui.corner(14).Parent = canvas -- (clipping is square: its corners poked out past the frame's round ones)
+	end
 	local square: { [string]: number }? = nil
 	for _, r in M.rects() do
 		local color, z = STREET, 3
@@ -145,6 +148,8 @@ local function drawCity(parent: Instance, S: number, full: boolean): Frame
 		})
 		if r.kind ~= "city" and r.kind ~= "highway" then
 			Ui.corner(math.max(2, math.min(r.w, r.h) * S * 0.08)).Parent = f
+		elseif full and r.kind == "city" then
+			Ui.corner(12).Parent = f -- (inside the map's own round corners)
 		end
 		if r.kind == "square" then
 			square = { x = r.x + r.w / 2, y = r.y + r.h / 2, r = math.min(r.w, r.h) * 0.34 }
@@ -570,6 +575,9 @@ function CityMapUi.start(ctx: any)
 		end
 		for _, p in Route.places() do
 			local x, y = M.fromWorld(p.x, p.z)
+			-- (Whole, inside the map's edge: the ferry's was cut in half by it.)
+			local edge = (PIN_SIZE / 2 + 7) / fullS
+			x, y = math.clamp(x, edge, M.W - edge), math.clamp(y, edge, M.H - edge)
 			local h = Ui.new("TextButton", { Name = "Place", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x * fullS, y * fullS), Size = UDim2.fromOffset(PIN_SIZE, PIN_SIZE), BackgroundTransparency = 1, ZIndex = 12, Parent = canvas })
 			h:SetAttribute("Place", p.id)
 			local sc = Ui.new("UIScale", { Scale = 1, Parent = h })
@@ -631,7 +639,7 @@ function CityMapUi.start(ctx: any)
 
 		-- The title bar's card: what to do, or the place picked with GO (STOP if it's the one
 		-- you're already being routed to).
-		local card = Ui.new("Frame", { Name = "Gps", LayoutOrder = 1, Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = extras }, {
+		local card = Ui.new("Frame", { Name = "Gps", LayoutOrder = 0, Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = extras }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		refreshCard = function()
@@ -749,7 +757,7 @@ function CityMapUi.start(ctx: any)
 				end,
 			})
 		end
-		MapFind.button(extras, 0, search)
+		MapFind.button(extras, 1, search) -- (with the other buttons, the words before them)
 		CityMapUi._search = search
 		local to = GuideMe.spot()
 		if to and string.sub(to.id, 1, #MapFind.PREFIX) == MapFind.PREFIX and inCity(to) then
