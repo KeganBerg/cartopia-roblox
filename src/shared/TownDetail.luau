@@ -274,6 +274,23 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		stoneOf[w] = if l > 0.72 then mix("aab1b6", w.c, 0.25) elseif l < 0.2 then mix("7d868d", w.c, 0.15) else mix("e3e6e8", w.c, 0.12)
 	end
 
+	-- The sides of the smaller blocks a window may sit on (a bay, a dormer, a tower's top): for their
+	-- windows' frames only.
+	local minor: { Face } = {}
+	for _, b in boxes do
+		if b.block and not b.pane and not b.vehicle and not b.lamp and not trimOf[b] and b.m ~= "Glass" and b.m ~= "Neon" then
+			local x, y, z = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
+			if y >= 2.2 and math.min(x, z) >= 0.7 and math.max(x, z) >= 1.8 then
+				local l = bright(b.c)
+				trimOf[b] = if l < 0.2 then "9aa5ad" elseif l > 0.8 then "d3d9dd" else "f2f4f5"
+				stoneOf[b] = if l > 0.72 then mix("aab1b6", b.c, 0.25) elseif l < 0.2 then mix("7d868d", b.c, 0.15) else mix("e3e6e8", b.c, 0.12)
+				for _, f in facesOf(b) do
+					table.insert(minor, f)
+				end
+			end
+		end
+	end
+
 	-- ---- Windows
 	local panes: { Box } = {}
 	for _, p in boxes do
@@ -471,11 +488,16 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		-- The face it's on: the nearest behind it.
 		local best: Face? = nil
 		local br: Rect? = nil
-		for _, f in faces do
-			local r = rectOn(f, p)
-			if r.n1 - r.n0 <= 0.8 and r.n1 > 0 and r.n0 < 1.2 and r.u0 > f.u0 - 0.2 and r.u1 < f.u1 + 0.2 and r.v0 > f.v0 - 0.2 and r.v1 < f.v1 + 0.2 then
-				if not br or r.n1 < br.n1 then
-					best, br = f, r
+		for _, set in { faces, minor } do
+			if best then
+				break
+			end
+			for _, f in set do
+				local r = rectOn(f, p)
+				if r.n1 - r.n0 <= 0.8 and r.n1 > 0 and r.n0 < (if set == minor then 0.3 else 1.2) and r.u0 > f.u0 - 0.2 and r.u1 < f.u1 + 0.2 and r.v0 > f.v0 - 0.2 and r.v1 < f.v1 + 0.2 then
+					if not br or r.n1 < br.n1 then
+						best, br = f, r
+					end
 				end
 			end
 		end
@@ -1010,6 +1032,68 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		end
 	end
 
+	-- ---- The backs of rooftop signs: a steel frame on the board, and struts down to the roof
+	for _, b in boxes do
+		local w, h, d = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
+		if not b.block or b.pane or b.vehicle or b.lamp or b.slope or b.m == "Glass" or b.m == "Neon" or d > 1 or d < 0.25 or w < 6 or h < 2 or w < h * 1.3 or b.y0 < 7 then
+			continue
+		end
+		-- (Its front is the side with the lettering's panel on it; nothing on the back.)
+		local front = false
+		for _, o in boxes do
+			if o ~= b and o.z1 > b.z1 and o.z0 < b.z1 + 0.2 and o.z1 - o.z0 < 0.5 and o.x0 > b.x0 - 0.1 and o.x1 < b.x1 + 0.1 and o.y0 > b.y0 - 0.1 and o.y1 < b.y1 + 0.1 and o.x1 - o.x0 > w * 0.7 then
+				front = true
+				break
+			end
+		end
+		-- (Lettering on the back too, or hard against a wall: its back isn't seen, or is a front.)
+		local hidden = false
+		for _, o in boxes do
+			if o ~= b and o.z0 < b.z0 and o.z1 > b.z0 - 0.2 and o.x1 - o.x0 > w * 0.6 and o.y1 - o.y0 > h * 0.6 and o.x0 < b.x1 and o.x1 > b.x0 and o.y0 < b.y1 - 0.5 and o.y1 > b.y0 + 0.5 then
+				hidden = true
+				break
+			end
+		end
+		if not front or hidden then
+			continue
+		end
+		local steel = if bright(b.c) < 0.3 then "8b959b" else "4a555c"
+		local f: Face = { axis = "z", sign = -1, plane = b.z0, u0 = b.x0, u1 = b.x1, v0 = b.y0, v1 = b.y1, wall = b, front = false, back = true }
+		for _, v in { b.y0 + 0.3, (b.y0 + b.y1) / 2, b.y1 - 0.3 } do
+			for _, g in runs(f, b.x0 + 0.1, b.x1 - 0.1, v - 0.11, v + 0.11, 0.02, 0.2, 0.4) do
+				on(f, g[1], g[2], v - 0.11, v + 0.11, -0.03, 0.2, steel, "Metal", true)
+			end
+		end
+		local n = math.max(2, math.floor(w / 3.4 + 0.5))
+		-- The flat roof behind it, if it stands on one.
+		local ground: number? = nil
+		for _, o in boxes do
+			if o ~= b and o.block and not o.pane and o.y1 <= b.y0 + 0.4 and o.y1 > b.y0 - 2.5 and o.x0 < b.x0 + 1 and o.x1 > b.x1 - 1 and o.z0 < b.z0 - 1.5 and o.z1 > b.z0 - 0.5 and (not ground or o.y1 > ground) then
+				ground = o.y1
+			end
+		end
+		for i = 0, n do
+			local u = b.x0 + 0.35 + (w - 0.7) * i / n
+			if not clear(f, u - 0.15, u + 0.15, b.y0 + 0.05, b.y1 - 0.05, 0.14, 0.4) then
+				continue
+			end
+			on(f, u - 0.11, u + 0.11, b.y0 + 0.05, b.y1 - 0.05, 0.14, 0.34, steel, "Metal")
+			if ground and (i == 0 or i == n or (n >= 4 and i == n // 2)) then
+				local y0, y1 = ground :: number, b.y0 + h * 0.62
+				local out1 = math.clamp((y1 - y0) * 0.6, 0.8, 2.6)
+				if free(u - 0.35, u + 0.35, y0 + 0.1, y1, b.z0 - out1 - 0.5, b.z0 - 0.4, b, nil, boxes) and free(u - 0.3, u + 0.3, y0 - 0.2, y0 - 0.1, b.z0 - out1 - 0.4, b.z0 - out1 + 0.4, b, nil, boxes) == false then
+					local tilt = math.atan2(y1 - y0, out1)
+					local long = math.sqrt((y1 - y0) ^ 2 + out1 ^ 2)
+					local zm = b.z0 - 0.24 - out1 / 2
+					local s: Slope = { x = u, y = (y0 + y1) / 2, z = zm, wide = 0.2, run = long, thick = 0.2, axis = "z", sign = -1, tilt = tilt }
+					add({ x = u, y = (y0 + y1) / 2, z = zm, w = 0.2, h = 0.2, d = long, c = steel, m = "Metal", slope = s })
+					-- (Its foot, bolted down.)
+					add({ x = u, y = y0 + 0.07, z = b.z0 - 0.24 - out1, w = 0.6, h = 0.14, d = 0.6, c = steel, m = "Metal" })
+				end
+			end
+		end
+	end
+
 	-- ---- Lanterns: a dark metal frame round each lamp's plain glass
 	for _, b in boxes do
 		local w, h, d = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
@@ -1058,8 +1142,8 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			end
 			local top = if over then b.y1 - 0.02 else b.y1 + 0.02
 			if w >= d then
-				piece(b.x0 - 0.06, b.x0 + 0.06, b.y0 - 0.05, top, b.z0 - 0.01, b.z1 + 0.06)
-				piece(b.x1 - 0.06, b.x1 + 0.06, b.y0 - 0.05, top, b.z0 - 0.01, b.z1 + 0.06)
+				piece(b.x0 - 0.06, b.x0 + 0.06, b.y0 - 0.05, top, b.z0 - 0.04, b.z1 + 0.06)
+				piece(b.x1 - 0.06, b.x1 + 0.06, b.y0 - 0.05, top, b.z0 - 0.04, b.z1 + 0.06)
 			else
 				piece(b.x0 - 0.03, b.x1 + 0.03, b.y0 - 0.05, top, b.z0 - 0.06, b.z0 + 0.06)
 				piece(b.x0 - 0.03, b.x1 + 0.03, b.y0 - 0.05, top, b.z1 - 0.06, b.z1 + 0.06)
