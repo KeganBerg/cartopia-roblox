@@ -56,9 +56,12 @@ end)
 
 -- def, how far off, camera's height, round from its front (degrees), height looked at, name, lens
 local VIEWS = {
-	{ "coffee", 30, 7, 30, 8 }, { "townhouse", 34, 9, 25, 10 }, { "market", 50, 10, 25, 12 }, { "library", 40, 9, 25, 9 }, { "laundry", 30, 8, 30, 8 }, { "police", 40, 9, -30, 9 },
-	{ "house", 36, 10, 30, 9 }, { "bowling", 46, 10, 160, 10 }, { "condos", 95, 55, 30, 0, "street" }, { "pizza", 300, 300, 30, 0, "above", 30 },
+	{ "glasstower", 75, 22, 30, 22, "tower" }, { "glasstower", 24, 5, 12, 5, "tower-door" }, { "glasstower", 34, 24, 20, 24, "tower-wall", 45 },
+	{ "glasstower", 60, 62, 40, 42, "tower-top", 45 }, { "offices", 80, 40, 30, 32 }, { "condos", 60, 36, 30, 30, "condos", 45 },
+	{ "hospital", 85, 45, 30, 34 }, { "hq", 90, 40, -30, 34 }, { "police", 40, 9, -30, 9 }, { "townhouse", 34, 12, 60, 14 },
+	{ "duplex", 34, 9, 15, 7 }, { "lube", 30, 9, 15, 9 }, { "coffee", 26, 5, 15, 6 }, { "market", 30, 8, 15, 8 }, { "market", 46, 12, 160, 12, "market-back" }, { "tires", 26, 7, 15, 7 }, { "pizza", 300, 300, 30, 0, "above", 30 },
 }
+-- (Its floors' panels lie over the glass picture's own: shown with and without.)
 local function look(v)
 	local m = find(v[1])
 	if not m then
@@ -97,14 +100,14 @@ task.spawn(function()
 		end
 	end
 	workspace:SetAttribute("SeaPhase", 0.5)
-	for _, i in { 2, 3, 9 } do
+	for _, i in { 1, 3, 6 } do
 		if look(VIEWS[i]) then
 			task.wait(8)
 			shot((VIEWS[i][6] or VIEWS[i][1]) .. "-night")
 		end
 	end
 	workspace:SetAttribute("SeaPhase", 0.12)
-	for _, i in { 9, 10 } do
+	for _, i in { 1, 17 } do
 		look(VIEWS[i])
 		task.wait(6)
 		for _, on in { false, true, false, true, false, true } do
@@ -115,7 +118,7 @@ task.spawn(function()
 				RunService.RenderStepped:Wait()
 				n += 1
 			end
-			print(string.format("SURFRATE %s %s: %.1f fps", VIEWS[i][6], if on then "after" else "before", n / (os.clock() - from)))
+			print(string.format("SURFRATE %s %s: %.1f fps", VIEWS[i][6] or VIEWS[i][1], if on then "after" else "before", n / (os.clock() - from)))
 		end
 	end
 	show(true)

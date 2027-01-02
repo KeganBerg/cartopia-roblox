@@ -69,6 +69,11 @@ function TownDetail.read(model: Model): { any }
 			c = string.lower(p.Color:ToHex()), m = p.Material.Name,
 			pane = pane, block = plain and square and p.Transparency < 0.9, vehicle = p:GetAttribute("Vehicle") ~= nil,
 		}
+		local glass = if pane and plain and square then p:FindFirstChild("Curtain") else nil
+		if glass and glass:IsA("Texture") then
+			box.grid = { glass.StudsPerTileU / 4, glass.StudsPerTileV / 4 }
+			box.tint = string.lower(glass.Color3:ToHex())
+		end
 		if plain and not square and not pane then
 			-- A slab tilted about one level axis: an awning, perhaps.
 			local sizes = { { v = X, s = s.X }, { v = Y, s = s.Y }, { v = Z, s = s.Z } }
