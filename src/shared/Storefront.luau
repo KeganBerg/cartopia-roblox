@@ -744,6 +744,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 	local W = u.w
 	local seed = u.seed
 	local style = Storefront.style(u.kind, seed, u.district)
+	local begin = #out + 1
 	local function put(p: Piece, a: number, b: number)
 		p.u, p.v = u.front[1] + au * a + bu * b, u.front[2] + av * a + bv * b
 		p.ry = th + (p.ry or 0)
@@ -1163,6 +1164,25 @@ put({ n = "TallBoard", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tal
 		end
 	elseif style == "boutique" then
 		slope("Awning", math.min(inner - 0.6, 14), 3.6, pick({ "#f8bbd0", "#d1c4e9", "#b2dfdb", "#fff9c4" }, seed, 10), "#ffffff", 0.7)
+	end
+	if not u.side and (style == "cafe" or style == "timber" or style == "brick") and hash(seed, 93) < 0.6 then
+		-- A chalkboard out on the sidewalk, on a side of the door with nothing standing there.
+		local first, n = if hash(seed, 97) < 0.5 then -1 else 1, #out
+		for _, sd in { first, -first } do
+			local a, b = sd * (DOOR / 2 + 2.3), -2.4
+			local cu, cv = u.front[1] + au * a + bu * b, u.front[2] + av * a + bv * b
+			local free = true
+			for k = begin, n do
+				local p = out[k]
+				if p.y - floor < 4.4 and math.max(math.abs(p.u - cu) - p.w / 2, math.abs(p.v - cv) - p.d / 2) < 1.5 and (p.u - cu) * bu + (p.v - cv) * bv < 2.2 and p.h < 6 then
+					free = false
+				end
+			end
+			if free then
+				ShopSigns.chalkboard({ kind = u.kind, seed = seed, floor = floor + 0.4, a = a, b = b, turn = sd * 0.3, put = put })
+				break
+			end
+		end
 	end
 	if not u.side then
 		box("Mat", 0, 0, 1.4, DOOR - 1, 0.1, 2.4, "#4e342e", "Fabric", { lod = "fine" })

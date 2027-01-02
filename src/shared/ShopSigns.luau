@@ -534,6 +534,70 @@ function ShopSigns.late(phase: number): boolean
 	return phase >= 0.5 and phase < 0.7
 end
 
+-- What a shop chalks up on the board it stands out on the sidewalk: a word big, a line small.
+ShopSigns.CHALK = {
+	tea = { { "Matcha", "FRESHLY WHISKED" }, { "Chai", "POT FOR TWO" }, { "Scones", "WARM ALL DAY" } },
+	bagels = { { "Bagels", "HOT FROM SIX" }, { "Sourdough", "BAKED TODAY" }, { "Cinnamon", "ROLLS ARE OUT" } },
+	bistro = { { "Soup", "OF THE DAY" }, { "Brunch", "ALL WEEKEND" }, { "Pancakes", "STACK OF FOUR" } },
+	juice = { { "Mango", "SMOOTHIES" }, { "Ginger", "SHOTS" }, { "Melon", "ICE COLD" } },
+	deli = { { "Pickles", "MADE HERE" }, { "Pastrami", "ON RYE" }, { "Soup", "AND A ROLL" } },
+	ramen = { { "Miso", "HOT BOWLS" }, { "Gyoza", "SIX A PLATE" } },
+	florist = { { "Peonies", "JUST IN" }, { "Tulips", "BY THE BUNCH" } },
+	books = { { "Stories", "READ ALOUD" }, { "Comics", "NEW TODAY" } },
+} :: { [string]: { { string } } }
+-- (The door of a player's home upstairs is where these shops' boards would stand, shared/HomeTowers;
+-- tools/check/cityfit.mjs finds any that isn't here.)
+ShopSigns.NO_CHALK = { [521413] = true, [521226] = true, [468118] = true, [457241] = true, [521313] = true, [521314] = true } :: { [number]: boolean }
+local CHALKS = { "#ffd35c", "#ff9db0", "#8fe0c2", "#9fd0ff" }
+-- A chalkboard on the sidewalk by the door: a slate in a wooden frame leaning on its back legs, the
+-- special and the trade's symbol chalked on it. o: kind, seed, floor (the sidewalk's top), a, b (its
+-- middle on the ground), turn (to the door), put (ShopSigns.dress's).
+function ShopSigns.chalkboard(o: any)
+	local list = ShopSigns.CHALK[o.kind]
+	if not list or ShopSigns.NO_CHALK[o.seed] then
+		return
+	end
+	local say = pick(list, o.seed, 94)
+	local wood, ink = pick({ "#8a5a34", "#5d3b22", "#b98a55" }, o.seed, 95), pick(CHALKS, o.seed, 96)
+	local W, H, lean, turn = 2.5, 3.7, 0.2, o.turn
+	local sy, cy, sx, cx = math.sin(turn), math.cos(turn), math.sin(lean), math.cos(lean)
+	-- A piece x across the board (right as it's read), y up it from its foot, out off its middle plane.
+	local function on(p: any, x: number, y: number, out: number)
+		local up, z = y * cx + out * sx, y * sx - out * cx - 0.75
+		p.y, p.rx, p.ry, p.lod = o.floor + up, lean, turn, p.lod or "fine"
+		o.put(p, o.a - x * cy + z * sy, o.b + x * sy + z * cy)
+	end
+	on({ n = "ChalkBoard", s = "Block", w = W, h = H - 0.3, d = 0.12, c = "#23282a", m = "Slate" }, 0, H / 2 + 0.15, 0)
+	for _, e in { -1, 1 } do
+		on({ n = "ChalkFrame", s = "Block", w = 0.2, h = H + 0.12, d = 0.24, c = wood, m = "Wood" }, e * (W / 2), H / 2 + 0.06, 0)
+	end
+	for _, y in { 0.4, H - 0.02 } do
+		on({ n = "ChalkFrame", s = "Block", w = W, h = 0.2, d = 0.2, c = wood, m = "Wood" }, 0, y, 0)
+	end
+	-- (Its back: the same lean the other way, meeting it at the top.)
+	local z = 0.38
+	o.put({ n = "ChalkBack", s = "Block", y = o.floor + H / 2 * cx, w = W - 0.3, h = H - 0.1, d = 0.12, rx = -lean, ry = turn, c = wood, m = "Wood", lod = "fine" }, o.a + z * sy, o.b + z * cy)
+	local function line(font: string, text: string, y: number, tall: number, track: number, c: string)
+		local wide = ShopSigns.width(font, text, track)
+		local cap = math.min(tall, (W - 0.55) / wide)
+		local x = -wide / 2
+		for ch in string.gmatch(text, ".") do
+			local g = Letters[font][ch]
+			if g[4] > 0 then
+				on({ n = "ChalkLetter", s = "Mesh", mesh = `letters:{font}:{string.byte(ch)}`, w = g[4] * cap, h = g[5] * cap, d = 0.04, c = c, m = "SmoothPlastic" }, (x + g[2] + g[4] / 2) * cap, y + (g[3] + g[5] / 2) * cap, 0.08)
+			end
+			x += g[1] + track
+		end
+	end
+	local p = ShopSigns.symbol(o.kind, 0.95, 0.04, "#f4f4ef")
+	if p then
+		p.n = "ChalkMark"
+		on(p, 0, 2.85, 0.08)
+	end
+	line("pacifico", say[1], 1.5, 0.62, 0, ink)
+	line("josefin", say[2], 0.72, 0.3, 0.1, "#f4f4ef")
+end
+
 function ShopSigns.dress(o: any)
 	local seed, style, kind = o.seed, o.style, o.kind
 	local put, box, floor, TOP, H = o.put, o.box, o.floor, o.TOP, o.H

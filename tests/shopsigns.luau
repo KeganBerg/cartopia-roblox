@@ -68,6 +68,39 @@ return function(test)
 		assert(#closed == #open + 2, "CLOSED has two letters more")
 	end)
 
+	test("shop signs: a chalkboard stands by the door, clear of it and of everything else out there", function()
+		local boards = 0
+		for _, u in Metro.units() do
+			if ShopSigns.CHALK[u.kind] then
+				local pieces = {}
+				Storefront.front(pieces, { face = { 0, -1 }, theta = 0, front = { 0, 0 }, w = u.w, seed = u.seed, kind = u.kind, district = u.district, nth = u.nth }, 0)
+				local board = find(pieces, "ChalkBoard")
+				if board then
+					boards += 1
+					assert(math.abs(board.u) - board.w / 2 > 3.5 and math.abs(board.u) + 1.3 < u.w / 2, `{u.name}: in the doorway, or past the shop`)
+					for _, p in pieces do
+						if string.sub(p.n, 1, 5) == "Chalk" then
+							assert(p.y - p.h / 2 > 0.3 and p.v > -4.2 and p.v < -1, `{u.name}: {p.n} off the sidewalk`)
+						else
+							assert(p.y > 4.6 or math.abs(p.u - board.u) > p.w / 2 + 1.3 or math.abs(p.v + 2.4) > p.d / 2 + 1.1, `{u.name}: {p.n} in the chalkboard's way`)
+						end
+					end
+				end
+			end
+		end
+		assert(boards > 200, `{boards} chalkboards`)
+		for kind, list in ShopSigns.CHALK do
+			for _, say in list do
+				for ch in string.gmatch(say[1], ".") do
+					assert(Letters.pacifico[ch], `{kind}: no {ch}`)
+				end
+				for ch in string.gmatch(say[2], ".") do
+					assert(Letters.josefin[ch], `{kind}: no {ch}`)
+				end
+			end
+		end
+	end)
+
 	test("shop signs: every style that hangs one out is looked at", function()
 		local seen = {}
 		for _, f in fronts do
