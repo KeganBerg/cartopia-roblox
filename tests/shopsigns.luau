@@ -179,7 +179,7 @@ return function(test)
 			assert(Storefront.contrast(c.tc, c.bg) >= 3, `{c.id}: {c.tc} on {c.bg}`)
 		end
 		for font, set in Letters do
-			if font ~= "icon" then
+			if font ~= "icon" and font ~= "board" then
 				for ch in string.gmatch("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&'-.! ", ".") do
 					assert(set[ch], `{font} has no "{ch}"`)
 				end
@@ -244,6 +244,51 @@ return function(test)
 						assert(not sq or sq.x - sq.size / 2 > -w / 2, "badge off the board")
 					end
 				end
+			end
+		end
+	end)
+
+	test("shop signs: the towns' signs keep their words and symbols on the board, clear of each other", function()
+		for style in ShopSigns.TOWNS do
+			for _, n in { { "TIKI BOOKS" }, { "REEL DEAL", "BAIT AND TACKLE" }, { "THE SALTY PELICAN" }, { "SLEEPY MARMOT INN" }, { "ISLAND", "RENTALS" }, { "PRICKLY PETE'S" } } do
+				local out = ShopSigns.town(style, { name = n[1], sub = n[2], icon = "tea", w = 23, h = 3, bg = "#123456", tc = "#ffffff" })
+				local w, letters, l, r, sl, sr = 0, 0, math.huge, -math.huge, -math.huge, math.huge
+				for _, p in out do
+					if p.n == "SignBoard" then
+						w = p.w
+					end
+				end
+				for _, p in out do
+					assert(math.abs(p.x) + p.w / 2 <= 23 / 2 + 0.2, `{style}: {p.n} too wide`)
+					if p.n == "Letter" then
+						letters += 1
+						l, r = math.min(l, p.x - p.w / 2), math.max(r, p.x + p.w / 2)
+						assert(math.abs(p.y) + p.h / 2 < 1.4, `{style}: {n[1]}: a letter off the board`)
+					elseif p.n == "TradeSymbol" then
+						assert(math.abs(p.x) + p.w / 2 < w / 2 * 0.95, `{style}: {n[1]}: the symbol off the board`)
+						if p.x < 0 then
+							sl = p.x + p.w / 2
+						else
+							sr = p.x - p.w / 2
+						end
+					end
+				end
+				assert(letters == #string.gsub(n[1] .. (n[2] or ""), " ", ""), `{style}: {n[1]}: {letters} letters`)
+				assert(sl < l and sr > r, `{style}: {n[1]}: a symbol over the words`)
+			end
+		end
+	end)
+
+	test("shop signs: every town shop wears one, with every word of its name", function()
+		local Island, Desert, Snow = (require :: any)("../src/shared/IslandTown"), (require :: any)("../src/shared/DesertTown"), (require :: any)("../src/shared/SnowTown")
+		for _, shop in Island.SHOPS do
+			local s = Island.SIGNS[shop.name]
+			assert(s and s[1] .. (if s[2] then " " .. s[2] else "") == shop.name, `{shop.name}'s sign`)
+			assert(Letters.icon[s[3]], `{shop.name}'s symbol`)
+		end
+		for _, list in { Desert.SHOPS, Snow.SHOPS } do
+			for _, shop in list do
+				assert(Letters.icon[shop.kind], `{shop.name} ({shop.kind}) has no symbol`)
 			end
 		end
 	end)

@@ -322,6 +322,137 @@ function ShopSigns.board(look: any, w: number, h: number, mark: boolean?): ({ an
 	return out, if mark then square else nil
 end
 
+-- The signs of the towns' shops outside the cities, each town its own: a surfboard with a script name
+-- (Port Sol), a riveted plate of rusting steel under a row of bulbs (Cactus Junction), a carved board
+-- with gold letters (the snow villages). o: { name, sub? (a smaller line), w, h (the most it may
+-- take), bg, tc, icon? }. Pieces as ShopSigns.board's.
+ShopSigns.TOWNS = {
+	surf = { font = "pacifico", second = "josefin", track = 0, side = 0.13, m = "SmoothPlastic", lm = "SmoothPlastic" },
+	rust = { font = "alfa", second = "josefin", track = 0.07, side = 0.07, caps = true, m = "Metal", lm = "Metal" },
+	carved = { font = "playfair", second = "josefin", track = 0.05, side = 0.1, m = "Wood", lm = "Metal" },
+} :: { [string]: any }
+function ShopSigns.town(style: string, o: any): { any }
+	local set = ShopSigns.TOWNS[style]
+	local out: { any } = {}
+	local function add(n: string, s: string, x: number, y: number, back: number, pw: number, ph: number, d: number, c: string, m: string, more: any?)
+		local p: any = { n = n, s = s, x = x, y = y, out = back + d / 2, w = pw, h = ph, d = d, c = c, m = m, lod = "near" }
+		for k, v in more or {} do
+			p[k] = v
+		end
+		table.insert(out, p)
+	end
+	local one = if set.caps then string.upper(o.name) else ShopSigns.title(o.name)
+	local two = if o.sub then string.upper(o.sub) else nil
+	local says = o.name .. (if o.sub then " " .. o.sub else "") -- (what the board reads, for the tests)
+	local h = o.h
+	local foot, top = ShopSigns.reach(set.font, one)
+	local wide1 = ShopSigns.width(set.font, one, set.track)
+	local wide2 = if two then ShopSigns.width(set.second, two, 0.2) else 0
+	-- (Heights in capitals of the name: the small line is 0.46 of one, 0.3 under it.)
+	local all = top - foot + (if two then 0.24 + 0.46 else 0)
+	local icon = if o.icon and Letters.icon[o.icon] then o.icon else nil
+	local symbol = if icon then h * 0.5 else 0
+	local gap = h * 0.16
+	local room = o.w * (1 - set.side * 2) - (if icon then (symbol + gap) * 2 else 0)
+	local cap = math.min(h * (if two then 0.74 else 0.62) / all, room / math.max(wide1, wide2 * 0.46))
+	local words = math.max(wide1, wide2 * 0.46) * cap
+	-- The board, no longer than its words want, the symbol at both ends.
+	local w = math.min(o.w, (words + (if icon then (symbol + gap) * 2 else 0)) / (1 - set.side * 2))
+	local face = 0.3
+	if style == "surf" then
+		add("SignBoard", "Mesh", 0, 0, 0, w, h, face, o.bg, set.m, { mesh = "letters:board:surf", says = says })
+		add("SignRail", "Mesh", 0, 0, 0, w + 0.36, h + 0.36, face * 0.6, o.tc, set.m, { mesh = "letters:board:surf" })
+		-- (The stringer: a seam down the board's middle, broken by the words.)
+		local from, to = words / 2 + (if icon then symbol + gap * 1.6 else gap), w / 2 - 0.35
+		if to - from > 0.5 then
+			for _, e in { -1, 1 } do
+				add("SignLine", "Block", e * (from + to) / 2, 0, face, to - from, 0.1, 0.03, o.tc, "SmoothPlastic", { lod = "fine" })
+			end
+		end
+	elseif style == "rust" then
+		add("SignRust", "Mesh", 0, 0, 0, w, h, face * 0.6, "#8a4b2a", "CorrodedMetal", { mesh = "letters:board:plate" })
+		add("SignBoard", "Mesh", 0, 0, 0, w - 0.7, h - 0.7, face, o.bg, set.m, { mesh = "letters:board:plate", says = says })
+		for _, a in { -1, 1 } do
+			for _, b in { -1, 1 } do
+				add("SignBolt", "Ball", a * (w / 2 - h * 0.24), b * (h / 2 - h * 0.17), face - 0.12, 0.24, 0.24, 0.24, "#b08a5a", "Metal", { lod = "fine" })
+			end
+		end
+		local n = math.max(5, math.floor(w / 1.5))
+		for k = 0, n - 1 do
+			add("SignBulb", "Ball", -w / 2 + h * 0.3 + k * (w - h * 0.6) / (n - 1), h / 2 + 0.12, 0.02, 0.32, 0.32, 0.32, "#ffe9bd", "SmoothPlastic", { lamp = "#ffb84d", lod = "fine" })
+		end
+	else
+		add("SignRim", "Mesh", 0, 0, 0, w, h, face * 0.7, o.tc, "Metal", { mesh = "letters:board:plaque" })
+		add("SignBoard", "Mesh", 0, 0, 0, w - 0.24, h - 0.24, face, o.bg, set.m, { mesh = "letters:board:plaque", says = says })
+	end
+	-- The words.
+	local function line(font: string, text: string, size: number, track: number, y: number, d: number, lod: string?)
+		local x = -ShopSigns.width(font, text, track) / 2
+		for ch in string.gmatch(text, ".") do
+			local g = Letters[font][ch]
+			if g then
+				if g[4] > 0 then
+					add("Letter", "Mesh", (x + g[2] + g[4] / 2) * size, y + (g[3] + g[5] / 2) * size, face, g[4] * size, g[5] * size, d, o.tc, set.lm, { mesh = `letters:{font}:{string.byte(ch)}`, lamp = WARM, lod = lod or "near" })
+				end
+				x += g[1] + track
+			end
+		end
+	end
+	local base = all * cap / 2 - top * cap
+	line(set.font, one, cap, set.track, base, 0.16)
+	if two then
+		line(set.second, two, cap * 0.46, 0.2, -all * cap / 2, 0.12)
+	end
+	if icon then
+		for _, e in { -1, 1 } do
+			local p = ShopSigns.symbol(icon, symbol, 0.12, o.tc, set.lm) :: any
+			p.x, p.y, p.out, p.lamp = e * (words / 2 + gap + symbol / 2), 0, face + 0.06, WARM
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+-- Puts a sign's pieces (as ShopSigns.board, town and panel give them) up in a frame where a piece at
+-- ry looks toward -z: (a, y, b) is the sign's middle on the wall. put(piece, a, y, b).
+function ShopSigns.hang(marks: { any }, a: number, y: number, b: number, ry: number, put: (any, number, number, number) -> ())
+	local c, s = math.cos(ry), math.sin(ry)
+	for _, q in marks do
+		local p = table.clone(q)
+		p.x, p.y, p.out = nil, nil, nil
+		p.ry = if ry ~= 0 then ry else nil
+		put(p, a - q.x * c - q.out * s, y + q.y, b + q.x * s - q.out * c)
+	end
+end
+
+-- Hangs marks on a list of pieces that stand at (u, y, v), as the towns' builders keep them.
+function ShopSigns.onto(out: { any }, marks: { any }, u: number, y: number, v: number, ry: number?)
+	ShopSigns.hang(marks, u, y, v, ry or 0, function(p: any, a: number, py: number, b: number)
+		p.u, p.y, p.v = a, py, b
+		table.insert(out, p)
+	end)
+end
+
+-- A small board with words (a piece with text, already in the list) in raised letters instead, on
+-- both its faces if it's read from both.
+function ShopSigns.carve(out: { any }, p: any, seed: number)
+	local board, marks = ShopSigns.panel(p, seed)
+	if not (board and marks) then
+		return
+	end
+	for _, q in marks do
+		q.s, q.lod = if q.mesh then "Mesh" else "Block", p.lod
+		q.lamp = if p.glow then WARM else nil
+	end
+	local ry = p.ry or 0
+	for _, turn in if p.both then { 0, math.pi } else { 0 } do
+		local r = ry + turn
+		ShopSigns.onto(out, marks, p.u - math.sin(r) * p.d / 2, p.y, p.v - math.cos(r) * p.d / 2, r)
+	end
+	p.says = p.text
+	p.text, p.tc, p.font, p.glow, p.both = nil, nil, nil, nil, nil
+end
+
 -- o: the front's put, box and sizes (Storefront.front).
 function ShopSigns.dress(o: any)
 	local seed, style, kind = o.seed, o.style, o.kind

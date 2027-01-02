@@ -27,6 +27,7 @@ local Desert = shared("Desert")
 local Landscape = shared("Landscape")
 local Kit = shared("IslandKit")
 local Interiors = shared("Interiors")
+local ShopSigns = shared("ShopSigns")
 
 local Town = {}
 
@@ -323,7 +324,7 @@ local function gasPieces(): { Piece }
 	put("Parapet", "Block", 0, H + 1.6, -0.2, W + 2.4, 1.2, 1.2, wall, "Plaster", { lod = "both" })
 	put("ParapetCap", "Block", 0, H + 2.3, -0.2, W + 2.8, 0.3, 1.6, "#e0c9a6", "Sandstone", { lod = "near" })
 	put("Roof", "Block", 0, H + 0.6, DEPTH / 2, W + 1.6, 0.8, DEPTH + 1, "#8f8577", "Concrete", { lod = "both", solid = true })
-	put("ShopSign", "Block", 3, 14.6, -0.95, 20, 2.8, 0.3, "#fff6e0", "SmoothPlastic", { lod = "near", text = "MINI MART", tc = red, font = "LuckiestGuy", glow = true })
+	ShopSigns.onto(out, ShopSigns.town("rust", { name = "MINI MART", icon = "gasshop", w = 20, h = 2.8, bg = "#fff6e0", tc = red }), 3, 14.6, -0.8)
 	sunsetLogo(out, -12, 14.6, -0.85, 1.25, -1, red)
 	for _, a in { -12, -3, 9 } do
 		rod(out, "LampArm", { a, 17.2, -0.8 }, { a, 17.9, -2.4 }, 0.2, "#2b2f33", "Metal", { lod = "fine" })
@@ -725,8 +726,7 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		put("FrontTrim", "Block", sx * (W / 2 + 0.75), (14 + FALSE_TOP) / 2, -0.8, 0.5, FALSE_TOP - 14, 0.3, trim, "Wood", { lod = "near" })
 		put("CorniceBracket", "Block", sx * (W / 2 + 0.5), FALSE_TOP - 0.7, -0.9, 0.5, 1.2, 0.8, trim, "Wood", { lod = "fine" })
 	end
-	local sw = math.min(W - 3, 4 + #shop.name * 1.35)
-	put("ShopSign", "Block", 0, 21.6, -0.95, sw, 4, 0.3, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
+	ShopSigns.onto(out, ShopSigns.town("rust", { name = shop.name, icon = shop.kind, w = W - 10, h = 4.2, bg = shop.sign, tc = shop.tc }), 0, 22.3, -0.75)
 	-- Two upper windows in the false front, a corner of the attic behind each (over the shop's ceiling).
 	for _, sx in { -1, 1 } do
 		local a = sx * (W / 2 - 4.6)
@@ -793,7 +793,7 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		Kit.bench(out, -6, 0, -5.4, math.pi)
 		Kit.span(out, "Broom", "Block", { 4.4, 0.2, -0.9 }, { 4.9, 5.6, -0.7 }, 0.18, 0.18, "#8d6e4f", "Wood", { lod = "fine" })
 		box(out, "BroomHead", "Block", 4.4, 0.6, -1, 1.1, 1.1, 0.4, "#c9a46a", "Fabric", { lod = "fine" })
-		box(out, "OpenSign", "Block", -1.3, 9.4, -0.42, 2.6, 1.3, 0.15, "#f6f0dc", "Wood", { lod = "fine", text = "OPEN", tc = "#2f5d34", font = "LuckiestGuy" })
+		ShopSigns.carve(out, box(out, "OpenSign", "Block", -1.3, 9.4, -0.42, 2.6, 1.3, 0.15, "#f6f0dc", "Wood", { lod = "fine", text = "OPEN", tc = "#2f5d34", font = "LuckiestGuy" }), shop.u + shop.v)
 	end
 end
 Town.shopHouse = shopHouse
@@ -803,11 +803,11 @@ function Town.units(): { { [string]: any } }
 	local out = {}
 	for i, shop in Town.SHOPS do
 		local x, z, yaw = shopFrame(shop)
-		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, kind = shop.kind, seed = 94000 + i * 37, name = shop.name, sign = { name = shop.name, font = "LuckiestGuy", tc = shop.tc } })
+		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, kind = shop.kind, seed = 94000 + i * 37, name = shop.name, city = true })
 	end
 	local G = Town.GAS
 	local gx, gz = at(G.u, G.v)
-	table.insert(out, { x = gx, y = FLOOR, z = gz, yaw = yawOf(-1, 0), w = G.w - 2, kind = "gasshop", seed = 94200, name = "MINI MART", sign = { name = "MINI MART", font = "LuckiestGuy", tc = "#c8372d" } })
+	table.insert(out, { x = gx, y = FLOOR, z = gz, yaw = yawOf(-1, 0), w = G.w - 2, kind = "gasshop", seed = 94200, name = "MINI MART", city = true })
 	return out
 end
 

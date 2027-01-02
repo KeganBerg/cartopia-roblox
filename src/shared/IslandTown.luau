@@ -23,6 +23,7 @@ end
 local Island = shared("Island")
 local Kit = shared("IslandKit")
 local Interiors = shared("Interiors")
+local ShopSigns = shared("ShopSigns")
 
 local Town = {}
 
@@ -98,10 +99,29 @@ function Town.units(): { { [string]: any } }
 	local out = {}
 	for i, shop in Town.SHOPS do
 		local x, z, yaw = shopFrame(shop)
-		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, kind = shop.kind, seed = 91000 + i * 37, name = shop.name, sign = { name = shop.name, font = shop.font, tc = shop.tc } })
+		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, kind = shop.kind, seed = 91000 + i * 37, name = shop.name, city = true })
 	end
 	return out
 end
+
+-- Each shop's name on its surfboard: the name, what it sells under it, the symbol at its ends.
+Town.SIGNS = {
+	["BIG KAHUNA SURF CO."] = { "BIG KAHUNA", "SURF CO.", "surf" },
+	["MANGO TANGO SMOOTHIES"] = { "MANGO TANGO", "SMOOTHIES", "juice" },
+	["COCONUT CORNER"] = { "COCONUT CORNER", nil, "sun" },
+	["SHELL SHACK"] = { "SHELL SHACK", nil, "souvenir" },
+	["ISLAND RENTALS"] = { "ISLAND", "RENTALS", "rentals" },
+	["SUNNY SIDE CAFE"] = { "SUNNY SIDE", "CAFE", "sun" },
+	["PORT SOL POST"] = { "PORT SOL", "POST", "post" },
+	["TIKI BOOKS"] = { "TIKI BOOKS", nil, "books" },
+	["HULA HATS"] = { "HULA HATS", nil, "lotus" },
+	["REEL DEAL BAIT AND TACKLE"] = { "REEL DEAL", "BAIT AND TACKLE", "tackle" },
+	["HIBISCUS FLOWERS"] = { "HIBISCUS", "FLOWERS", "lotus" },
+	["TRADE WINDS TEA"] = { "TRADE WINDS", "TEA", "tea" },
+	["THE SALTY PELICAN"] = { "THE SALTY PELICAN", nil, "chowder" },
+	["SURF AND TURF GRILL"] = { "SURF AND TURF", "GRILL", "burgers" },
+	["LAGOON GALLERY"] = { "LAGOON", "GALLERY", "gallery" },
+} :: { [string]: any }
 
 local H1 = 16.4 -- the shop floor's storey (the room is 15.6 high, the upper floor's slab over it)
 local H2 = 12 -- the upper storey
@@ -144,9 +164,8 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	put("Transom", "Block", 0, 11.2, -0.1, 6, 2, 0.3, "#a9d7e6", "Glass", { lod = "near", t = 0.5 })
 	put("DoorHead", "Block", 0, 12.35, -0.3, 6.9, 0.5, 0.6, trim, "Wood", { lod = "near" })
 	put("Fascia", "Block", 0, (12.6 + H1 - 0.05) / 2, -0.35, W - 0.1, H1 - 12.65, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
-	local sw = math.min(W - 3, 3 + #shop.name * 1.05)
-	put("ShopSign", "Block", 0, 14.5, -0.95, sw, 2.7, 0.3, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = shop.font, ts = "none", glow = true })
-	put("SignFrame", "Block", 0, 14.5, -0.85, sw + 0.6, 3.3, 0.2, trim, "Wood", { lod = "near" })
+	local words = Town.SIGNS[shop.name] or { shop.name }
+	ShopSigns.onto(out, ShopSigns.town("surf", { name = words[1], sub = words[2], icon = words[3], w = W - 2, h = 3, bg = shop.sign, tc = shop.tc }), 0, 14.25, -0.75)
 	-- The striped awning over each window, sloping out over the sidewalk, a scalloped valance.
 	local stripes = shop.stripe
 	for _, sx in { -1, 1 } do
