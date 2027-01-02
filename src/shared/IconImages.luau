@@ -29,7 +29,7 @@ return {
 	},
 	-- Town Ranks (client/Panels/TownRank): rank0 to rank7 and their grey ones, a plot, a shop going up;
 	-- rankSize pixels square at rankAt[name] (0 until uploaded).
-	ranks = 0,
+	ranks = 93694465305230,
 	rankSize = 196,
 	rankAt = {
 		rank0 = Vector2.new(2, 2),
