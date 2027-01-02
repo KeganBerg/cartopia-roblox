@@ -193,8 +193,10 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 	if on and s.feet then
 		Footsteps.step(s.feet, s.character, s.root, s.state.speed, s.state.sprint, s.state.landed, s.state.push, away, low, dt)
 	end
+	local own = p == Players.LocalPlayer
+	local reaching = if own then Reach.mine ~= nil else Reach.theirs[p] ~= nil
 	-- Standing still.
-	local quiet = on and seen and Feel.still(s.state) and s.state.speed < 0.5 and not p:GetAttribute("FishingNow") and not (p == Players.LocalPlayer and Reach.mine)
+	local quiet = on and seen and Feel.still(s.state) and s.state.speed < 0.5 and not p:GetAttribute("FishingNow") and not reaching
 	if quiet then
 		s.looked -= dt
 		if s.looked <= 0 then
@@ -211,20 +213,20 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 	if hug > 0 then
 		table.insert(owns, { to = AvatarMotion.hug(s.character), share = hug })
 	end
-	-- (Your hand, on what you're opening.)
-	if p == Players.LocalPlayer and Reach.mine then
+	-- (Their hand, on what they're opening.)
+	if reaching then
 		local right, left = Reach.bones(s.character, 1), Reach.bones(s.character, -1)
 		if on and right and left and not p:GetAttribute("FishingNow") then
 			local w, goal, side = Reach.step(dt, right.chest.CFrame, function(e: number)
 				return if e < 0 then left.sAt else right.sAt
-			end, right.arm, s.character:FindFirstChild("HubTreat") ~= nil)
+			end, right.arm, s.character:FindFirstChild("HubTreat") ~= nil, if own then nil else p)
 			if w then
 				local up, fore = ArmReach.solve((if side < 0 then left else right).arm, goal)
 				local name = if side < 0 then "Left" else "Right"
 				table.insert(owns, { to = { [name .. "Shoulder"] = up, [name .. "Elbow"] = fore }, share = w })
 			end
 		else
-			Reach.mine = nil
+			Reach.drop(p)
 		end
 	end
 	local idle = s.idle.on > 0

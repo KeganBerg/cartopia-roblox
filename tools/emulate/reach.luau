@@ -5,7 +5,8 @@
 --   lune run tools/emulate/reach.luau build/place.rbxl build/reach.json [car civic] [size 1]
 --
 -- A chest's lid, a door to push, then a car's own door (client/CarDoor). The body, chest and shed door are
--- stand-ins; the arm is the real module's. Without an output name it only checks.
+-- stand-ins; the arm is the real module's. FRIEND=1: another player (in blue) at the chest and the door, and you by.
+--  Without an output name it only checks.
 
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -37,7 +38,7 @@ local function lay(p, dt)
 		local r, l = Reach.bones(p.m, 1), Reach.bones(p.m, -1)
 		local w, at, side = Reach.step(dt, r.chest.CFrame, function(e)
 			return if e < 0 then l.sAt else r.sAt
-		end, r.arm)
+		end, r.arm, false, p.who)
 		p.w, p.side = w, side
 		if w then
 			local up, fore = Arm.solve((if side < 0 then l else r).arm, at)
@@ -136,6 +137,30 @@ for _, s in { 0.7, 1, 1.35 } do
 	move()
 	p.m:Destroy()
 end
+do
+	-- A friend's: theirs alone, gone by itself, and nothing if it's old news.
+	local who = Instance.new("Player")
+	local p = Body.new(1, folder)
+	p.who = who
+	local root = CFrame.new(0, p.stand, 0)
+	Body.step(p, root, 0, false, DT)
+	local to = Reach.bones(p.m, 1).chest.CFrame * Vector3.new(0.6, 0.2, -1.2)
+	Reach.mine = nil
+	Reach.theirsTo(who, to, 0.05)
+	Body.step(p, root, 0, false, DT, lay(p, DT))
+	assert(Reach.mine == nil and p.w, "a friend's hand goes out, and not yours")
+	local t0 = os.clock()
+	while os.clock() - t0 < 0.06 do
+	end
+	for _ = 1, 30 do
+		Body.step(p, root, 0, false, DT, lay(p, DT))
+	end
+	assert(next(Reach.theirs) == nil, "and comes back")
+	Reach.theirsTo(who, to, 0)
+	Body.step(p, root, 0, false, DT, lay(p, DT))
+	assert(p.w == nil or p.w < 0.05)
+	p.m:Destroy()
+end
 assert(Reach.byHand("Open") and Reach.byHand("Enter the code") and Reach.byHand("Pull the lever") and not Reach.byHand("Enter") and not Reach.byHand("Talk") and not Reach.byHand("Take off") and not Reach.byHand("Turnstone"), "what's done by hand")
 print("checks ok")
 if not out then
@@ -183,6 +208,14 @@ CarDoor.near(car, id)
 CarDoor._step(0)
 
 local p = Body.new(size, folder)
+local you = nil
+if process.env.FRIEND then
+	p.who = Instance.new("Player")
+	for _, n in { "UpperTorso", "LeftUpperArm", "RightUpperArm" } do
+		p.m[n].Color = roblox.Color3.fromHex("#2f6fd0")
+	end
+	you = Body.new(size, folder)
+end
 local function smooth(u)
 	u = math.clamp(u, 0, 1)
 	return u * u * (3 - 2 * u)
@@ -190,6 +223,15 @@ end
 local clock = 0
 local function press(at, secs)
 	local till = clock + secs
+	if p.who then
+		-- (As server/Reaches passes it on: where it was, and for how long. By the film's clock, not this machine's.)
+		local there = at()
+		Reach.theirsTo(p.who, there, 1e6)
+		Reach.theirs[p.who].aim = function()
+			return if clock < till then there else nil
+		end
+		return
+	end
 	Reach.begin(function()
 		return if clock < till then at() else nil
 	end)
@@ -215,7 +257,7 @@ local LONG = 3.2
 local stops = { Vector3.new(-0.3, 0, 1.35 + 1.5 * size), Vector3.new(GAP + 0.6, 0, 0.35 + 1.55 * size), Vector3.new(grip.X + 1.2 * size, 0, grip.Z + 1.3 * size) }
 local order, parts, rows, cams, doorUp = {}, {}, {}, {}, nil
 local speed, opened, pressed = 0, { 0, 0 }, 0
-for f = 0, math.floor(LONG * 3 / DT) - 1 do
+for f = 0, math.floor(LONG * (if you then 2 else 3) / DT) - 1 do
 	clock = f * DT
 	local leg = math.min(3, math.floor(clock / LONG) + 1)
 	local t = clock - (leg - 1) * LONG
@@ -224,9 +266,9 @@ for f = 0, math.floor(LONG * 3 / DT) - 1 do
 	if t >= 1.1 and pressed < leg then
 		pressed = leg
 		if leg == 1 then
-			press(knobAt, 0.75)
+			press(knobAt, if you then 0.42 else 0.75)
 		elseif leg == 2 then
-			press(plate, 0.6)
+			press(plate, if you then 0.42 else 0.6)
 		else
 			CarDoor.open(car, id)
 			Reach.begin(handle)
@@ -247,6 +289,9 @@ for f = 0, math.floor(LONG * 3 / DT) - 1 do
 	CarDoor._step(DT)
 	local at = stops[leg] + Vector3.new(0, p.stand, far)
 	Body.step(p, CFrame.new(at), speed, false, DT, lay(p, DT))
+	if you then
+		Body.step(you, CFrame.new(stops[leg].X - 4.2, you.stand, stops[leg].Z + 0.6) * CFrame.Angles(0, -1.2, 0), 0, false, DT)
+	end
 	local eye = if leg < 3 then Vector3.new(at.X + 9, 6, stops[leg].Z + 6) else Vector3.new(at.X - 6, 7, stops[leg].Z + 9.5)
 	cams[f + 1] = { from = { eye.X, eye.Y, eye.Z }, at = { stops[leg].X + 0.2, 2.5, stops[leg].Z - 0.9 } }
 	local row = {}

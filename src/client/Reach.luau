@@ -5,6 +5,7 @@
 -- car while it's swapped are moved here.
 
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local ArmReach = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ArmReach"))
@@ -34,23 +35,37 @@ export type Mine = { aim: Aim, t: number, off: number?, side: number?, rel: Vect
 -- Your own reach, if there's one (client/AvatarMotion reads it).
 Reach.mine = nil :: Mine?
 
-local function begin(aim: Aim)
-	local was = Reach.mine
+-- Other players', near you (server/Reaches says).
+local theirs: { [Player]: Mine } = {}
+Reach.theirs = theirs
+
+-- A reach for `aim`, going on from `was`, if they'd one out.
+local function after(was: Mine?, aim: Aim): Mine
 	-- (One hand does it all: still out from the last, it goes on from as far as it was.)
 	local w = if was and was.rel then ArmReach.weight(was.t, was.off) else 0
 	if was and w > 0.01 then
 		local t = ArmReach.IN * (0.5 - math.sin(math.asin(1 - 2 * math.clamp(w, 0, 1)) / 3))
-		Reach.mine = { aim = aim, t = t, off = nil, side = was.side, rel = was.rel, from = was.rel, s = 0 }
-	else
-		Reach.mine = { aim = aim, t = 0, off = nil, side = nil, rel = nil, from = nil, s = 0 }
+		return { aim = aim, t = t, off = nil, side = was.side, rel = was.rel, from = was.rel, s = 0 }
 	end
+	return { aim = aim, t = 0, off = nil, side = nil, rel = nil, from = nil, s = 0 }
+end
+local function begin(aim: Aim)
+	Reach.mine = after(Reach.mine, aim)
 end
 Reach.begin = begin
 
--- One frame of it: how much, where, and with which hand (nil: nothing). `chest` is the upper body's place,
+-- Another player's hand goes out to `at` for `secs`.
+function Reach.theirsTo(p: Player, at: Vector3, secs: number)
+	local till = os.clock() + secs
+	theirs[p] = after(theirs[p], function()
+		return if os.clock() < till then at else nil
+	end)
+end
+
+-- One frame of `who`'s (nil: your own): how much, where, and with which hand (nil: nothing). `chest` is the upper body's place,
 -- `shoulder(side)` where that arm hangs from in it, and `full` whether the right hand has something in it.
-function Reach.step(dt: number, chest: CFrame, shoulder: (number) -> Vector3, arm: ArmReach.Arm, full: boolean?): (number?, Vector3, number)
-	local m = Reach.mine
+function Reach.step(dt: number, chest: CFrame, shoulder: (number) -> Vector3, arm: ArmReach.Arm, full: boolean?, who: Player?): (number?, Vector3, number)
+	local m = if who then theirs[who] else Reach.mine
 	if not m then
 		return nil, Vector3.zero, 1
 	end
@@ -69,10 +84,22 @@ function Reach.step(dt: number, chest: CFrame, shoulder: (number) -> Vector3, ar
 		end
 	end
 	if not m.rel or not m.side or (m.off and m.off > ArmReach.OUT) then
-		Reach.mine = nil
+		if who then
+			theirs[who] = nil
+		else
+			Reach.mine = nil
+		end
 		return nil, Vector3.zero, 1
 	end
 	return ArmReach.weight(m.t, m.off), m.rel - shoulder(m.side), m.side
+end
+
+-- No more of it, at once.
+function Reach.drop(p: Player)
+	theirs[p] = nil
+	if p == Players.LocalPlayer then
+		Reach.mine = nil
+	end
 end
 
 -- Where a prompt is: the nearest of its part to them.
@@ -82,7 +109,7 @@ local function placeOf(p: ProximityPrompt): Vector3?
 		return on.WorldPosition
 	elseif on and on:IsA("BasePart") then
 		local cam = workspace.CurrentCamera
-		local character = game:GetService("Players").LocalPlayer.Character
+		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local from = if root and root:IsA("BasePart") then root.Position + Vector3.new(0, 0.7, 0) else if cam then cam.CFrame.Position else on.Position
 		local l, h = on.CFrame:PointToObjectSpace(from), on.Size / 2
@@ -179,6 +206,28 @@ function Reach.figure(m: Model, aim: Aim, since: number)
 end
 
 function Reach.start()
+	local event: UnreliableRemoteEvent? = nil
+	task.spawn(function()
+		local folder = game:GetService("ReplicatedStorage"):WaitForChild("Cartopia", 60)
+		event = folder and folder:WaitForChild("Reached", 60) :: any
+		if event then
+			event.OnClientEvent:Connect(function(p: Player?, at: Vector3, secs: number)
+				-- (Nil: gone from the game already.)
+				if p and p.Parent then
+					Reach.theirsTo(p, at, secs)
+				end
+			end)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(p)
+		theirs[p] = nil
+	end)
+	-- (Only what your own hand goes out to: near, and in front.)
+	local function tell(at: Vector3?, secs: number)
+		if event and at then
+			event:FireServer(at, secs)
+		end
+	end
 	local held: ProximityPrompt? = nil
 	ProximityPromptService.PromptButtonHoldBegan:Connect(function(p: ProximityPrompt)
 		if Reach.byHand(p.ActionText) then
@@ -186,6 +235,7 @@ function Reach.start()
 			begin(function()
 				return if held == p and p.Parent then placeOf(p) else nil
 			end)
+			tell(placeOf(p), p.HoldDuration + HOLD)
 		end
 	end)
 	ProximityPromptService.PromptButtonHoldEnded:Connect(function(p: ProximityPrompt)
@@ -204,6 +254,7 @@ function Reach.start()
 			begin(function()
 				return if os.clock() < till then at else nil
 			end)
+			tell(at, ArmReach.IN + HOLD)
 		end
 	end)
 end
