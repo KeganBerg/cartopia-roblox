@@ -80,8 +80,8 @@ export function road({ sharp, tileFbm, fbmOf, noise2, smooth }) {
     const { deep, lip } = carve(pw, ph, w, h, lines), grit = speck(off), gap = fbmOf(noise2(off + 9))
     return plate(pw, ph, w, h, (x, y, i, j) => {
       const d = deep[j * pw + i] * (0.62 + 0.45 * gap(x * 2.4 + 9, y * 2.4 + 9, 3) + 0.25 * (grit(i, j) - 0.5)), l = lip[j * pw + i] * (0.3 + 0.7 * grit(i, j)) * (1 - d)
-      const a = Math.max(d * 0.86, l * 0.4)
-      const g = d * 0.86 >= l * 0.4 ? 0.15 + 0.2 * grit(i, j) : LEVEL + 0.22
+      const a = Math.max(Math.min(0.96, d * 1.05), l * 0.45)
+      const g = d * 1.05 >= l * 0.45 ? 0.15 + 0.2 * grit(i, j) : LEVEL + 0.22
       return [g, g, g * 1.01, a]
     })
   }
@@ -111,11 +111,12 @@ export function road({ sharp, tileFbm, fbmOf, noise2, smooth }) {
   const stones = speck(3260), pebbled = (i, j, w) => { const st = stones(i, j); return smooth(0.72, 1, st) * (0.1 + 0.14 * w) - smooth(0.3, 0, st) * 0.17 }
   const shade = (by) => { const g = by > 0 ? 0.95 : 0.29; return [g, g, g, Math.min(0.55, Math.abs(by))] }
   // (20 x 11.36)
-  const tone = (off) => () => {
+  // (`much`: how much stronger than most, for a stretch that's due for repaving. Its ends stay the same.)
+  const tone = (off, much = 1) => () => {
     const blot = tileFbm(off, 3, 3, 4), sway = tileFbm(off + 30, 4, 2, 3)
     return plate(1024, 512, 20, 11.36, (x, y, i, j) => {
       const u = x / 20 + 0.5, v = y / 11.36 + 0.5, w = sway(u, v), k = smooth(10, 6, Math.abs(x))
-      return shade(atEnd(y) * (1 - k) + lanes(y, blot(u, v), w) * k + pebbled(i, j, w))
+      return shade(atEnd(y) * (1 - k) + lanes(y, blot(u, v), w) * k * (1 + (much - 1) * smooth(10, 7.5, Math.abs(x))) + pebbled(i, j, w))
     })
   }
   // Where roads meet: each way's lanes run in and lose themselves, and the middle's rubbed all over. (20 x 20)
@@ -133,8 +134,8 @@ export function road({ sharp, tileFbm, fbmOf, noise2, smooth }) {
   const roadfresh = () => {
     const b = fbmOf(noise2(3297)), fine = speck(3298)
     return plate(512, 512, 2, 2, (x, y, i, j) => {
-      const g = 0.27 + 0.1 * (fine(i, j) - 0.5) + 0.05 * (b(x * 2.5 + 5, y * 2.5 + 5, 3) - 0.5) + 0.025 * gauss(y, 0.02)
-      return [g, g * 1.01, g * 1.04, 0.84]
+      const g = 0.2 + 0.08 * (fine(i, j) - 0.5) + 0.05 * (b(x * 2.5 + 5, y * 2.5 + 5, 3) - 0.5) + 0.025 * gauss(y, 0.02)
+      return [g, g * 1.01, g * 1.04, 0.93]
     })
   }
   // The dirt along a kerb by itself, for the sides of such a tile. The kerb's along its top. (12 x 2)
@@ -149,14 +150,14 @@ export function road({ sharp, tileFbm, fbmOf, noise2, smooth }) {
   const roadcrack = () => {
     s = 771
     const a = jag([-4.5, 0.9], [4.3, -0.7], 0.3, 8)
-    return cracks(1024, 512, 10, 5, 3300, [{ pts: a, wide: 0.1, from: 1, to: 0.05 }, { pts: [...a].reverse().slice(-30), wide: 0.07, from: 1, to: 0 }, ...branches(a, 7, 1.3, 0.06)])
+    return cracks(1024, 512, 10, 5, 3300, [{ pts: a, wide: 0.17, from: 1, to: 0.15 }, { pts: [...a].reverse().slice(-30), wide: 0.11, from: 1, to: 0 }, ...branches(a, 9, 1.6, 0.1)])
   }
   // One that runs from the kerb across the lane and forks. (5 x 5)
   const roadcracktwo = () => {
     s = 1913
     const a = jag([-0.4, 2.5], [0.5, -1.7], 0.42, 6), m = a[Math.floor(a.length * 0.45)]
     const b = jag(m, [1.9, -0.6], 0.45, 6)
-    return cracks(512, 512, 5, 5, 3340, [{ pts: a, wide: 0.1, from: 1, to: 0 }, { pts: b, wide: 0.075, from: 0.9, to: 0 }, ...branches(a, 4, 0.9, 0.055), ...branches(b, 3, 0.7, 0.05)])
+    return cracks(512, 512, 5, 5, 3340, [{ pts: a, wide: 0.21, from: 1, to: 0 }, { pts: b, wide: 0.15, from: 0.9, to: 0 }, ...branches(a, 5, 1.1, 0.09), ...branches(b, 4, 0.8, 0.08)])
   }
   // Crazing: where the road's tired it breaks into little plates, worst in the middle. (5 x 5)
   const roadcraze = () => {
@@ -169,25 +170,10 @@ export function road({ sharp, tileFbm, fbmOf, noise2, smooth }) {
       let a = 9, b = 9
       for (const [px, py] of pts) { const d = Math.hypot(wx - px, wy - py); if (d < a) { b = a; a = d } else if (d < b) b = d }
       const near = smooth(2.5, 0.3, Math.hypot(x, y * 1.45) + 2.9 * (patch(x * 0.9 + 5, y * 0.9 + 5, 3) - 0.5)) * smooth(2.45, 1.9, Math.max(Math.abs(x), Math.abs(y)))
-      const line = (1 - smooth(0.004 + 0.02 * near, 0.022 + 0.035 * near, b - a)) * smooth(0.06, 0.55, near - 0.35 * warp(x * 1.6 + 30, y * 1.6, 3) + 0.1)
-      const dirt = near * 0.16
+      const line = (1 - smooth(0.012 + 0.05 * near, 0.035 + 0.075 * near, b - a)) * smooth(0.06, 0.55, near - 0.35 * warp(x * 1.6 + 30, y * 1.6, 3) + 0.1)
+      const dirt = near * 0.3
       const g = 0.14 + 0.2 * grit(i, j)
       return [g, g, g, Math.max(line * (0.6 + 0.3 * grit(i, j)), dirt * (0.5 + grit(i, j)))]
-    })
-  }
-  // A square of newer, blacker asphalt let into the road: raked edges, a run of tar round it that's thick
-  // here and gone there. (6 x 3.4)
-  const roadpatch = () => {
-    const wave = fbmOf(noise2(3500)), stone = speck(3520), tar = fbmOf(noise2(3540))
-    return plate(768, 448, 6, 3.4, (x, y, i, j) => {
-      const o = 0.14 * (wave(x * 2.2 + 9, y * 2.2 + 9, 5) - 0.5), ax = Math.abs(x) - 2.35, ay = Math.abs(y) - 1.15
-      const d = (ax > 0 && ay > 0 ? Math.hypot(ax, ay) : Math.max(ax, ay)) - 0.12 + o // (inside < 0)
-      const body = 1 - smooth(-0.03, 0.05, d), st = stone(i, j)
-      const t = tar(x * 1.1 + 20, y * 1.1 + 20, 3), thick = 0.01 + 0.04 * smooth(0.4, 0.7, t)
-      const seam = (1 - smooth(thick * 0.55, thick + 0.03, Math.abs(d - 0.02))) * (0.25 + 0.75 * smooth(0.34, 0.52, t)) * (0.8 + 0.3 * st)
-      const spill = gauss(d, 0.22) * 0.14
-      const g = seam > 0.45 ? 0.2 + 0.05 * st : 0.44 + 0.3 * (st - 0.5) + 0.1 * (wave(x * 0.8, y * 0.8, 3) - 0.5)
-      return [g, g, g * 1.02, Math.max(body * 0.55, seam * 0.82, d > 0 ? spill : 0)]
     })
   }
   // A crack that's been filled: a poured bead of tar, fat and thin, soft-shouldered. (11 x 2.75)
@@ -198,7 +184,7 @@ export function road({ sharp, tileFbm, fbmOf, noise2, smooth }) {
     const near = (pts, x, y) => { let m = 9, at = 0; for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], dx = pts[i][0] - a, dy = pts[i][1] - b, q = Math.min(1, Math.max(0, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1e-6))), d = Math.hypot(x - a - dx * q, y - b - dy * q); if (d < m) { m = d; at = (i + q) / pts.length } } return [m, at] }
     return plate(1024, 256, 11, 2.75, (x, y, i, j) => {
       const [d1, t1] = near(line, x, y), [d2, t2] = near(side, x, y)
-      const w = (t) => (0.035 + 0.1 * swell(x * 1.3 + 7, y * 0.6 + 7, 3)) * (smooth(0, 0.05, t) * (1 - smooth(0.94, 1, t)))
+      const w = (t) => (0.025 + 0.075 * swell(x * 1.3 + 7, y * 0.6 + 7, 3)) * (smooth(0, 0.05, t) * (1 - smooth(0.94, 1, t)))
       const k = Math.max(1 - smooth(w(t1) * 0.6, w(t1) + 0.03, d1), (1 - smooth(w(t2) * 0.45, w(t2) * 0.75 + 0.05, d2)) * (1 - smooth(0.85, 1, t2)))
       const g = 0.22 + 0.1 * grit(i, j)
       return [g, g, g * 1.03, k * (0.74 + 0.14 * grit(i, j))]
@@ -262,5 +248,5 @@ export function road({ sharp, tileFbm, fbmOf, noise2, smooth }) {
     }
     return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="256">${out}</svg>`)).png({ compressionLevel: 9 }).toBuffer()
   }
-  return { roadtone: tone(3210), roadtonetwo: tone(3245), roadmeet, roadfresh, roadkerb, roadcrack, roadcracktwo, roadcraze, roadpatch, roadseal, roadskid, roaddash, roadzebra, roadslush, roadleaves }
+  return { roadtone: tone(3210), roadtonetwo: tone(3245), roadtoneworn: tone(3225, 2.1), roadmeet, roadfresh, roadkerb, roadcrack, roadcracktwo, roadcraze, roadseal, roadskid, roaddash, roadzebra, roadslush, roadleaves }
 }

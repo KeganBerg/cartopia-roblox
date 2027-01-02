@@ -94,10 +94,6 @@ function RoadDetail.build(K: any, t: Tile, season: string)
 	local function either(k: number): number
 		return if r(k) < 0.5 then 0 else math.pi
 	end
-	-- A worn stretch's mark: one of those there's room for.
-	local function mark(kinds: { string }): string?
-		return if worn then kinds[math.floor(r(1) * #kinds) + 1] else nil
-	end
 
 	if straight then
 		-- Which end has a crossing: its stop line reaches in to 4.7 from the middle.
@@ -108,28 +104,42 @@ function RoadDetail.build(K: any, t: Tile, season: string)
 		if fresh then
 			lay("roadfresh", 0, 0, TONE, 20, 11.36, 0, either(3))
 		else
-			lay(if r(6) < 0.5 then "roadtone" else "roadtonetwo", 0, 0, TONE, 20, 11.36, 0, either(3))
+			lay(if worn then "roadtoneworn" elseif r(6) < 0.5 then "roadtone" else "roadtonetwo", 0, 0, TONE, 20, 11.36, 0, either(3))
 		end
-		local kinds = { "roadpatch", "roadcracktwo" }
-		if clean then
-			table.insert(kinds, "roadseal")
-			table.insert(kinds, "roadcrack")
-		end
-		if not t.manhole then
-			table.insert(kinds, "roadcraze")
-		end
-		local kind = mark(kinds)
-		if kind == "roadseal" then
-			lay(kind, (r(4) - 0.5) * 4, side * 2.9, MARK, 11, 2.75, 0.12, either(5))
-		elseif kind == "roadpatch" then
-			lay(kind, mid + (r(4) - 0.5) * 2, side * 3.1, MARK, 5.4, 3.06, 0.12, either(5))
-		elseif kind == "roadcrack" then
-			lay(kind, (r(4) - 0.5) * 6, side * 2.6, MARK, 8, 4, 0.05, either(5))
-		elseif kind == "roadcracktwo" then
-			-- (Its foot is at the kerb.)
-			lay(kind, mid + (r(4) - 0.5) * 3, side * 3.5, MARK, 4.4, 4.4, 0.05, if side > 0 then 0 else math.pi)
-		elseif kind then
-			lay(kind, mid + (r(4) - 0.5) * 3, side * 2.9, MARK, 4.6, 4.6, 0.15, r(5) * 6)
+		if worn then
+			-- Two or three marks, plain to see from the town view: it's what says a stretch wants repaving.
+			-- (One that only ran hairlines looked as good as new, Studio 2027-01-02.)
+			local over, kind = MARK + 0.008, math.floor(r(1) * (if clean then 4 else 2))
+			local function kerbCrack(u: number, way: number, size: number, top: number)
+				-- (Its foot is at the kerb.)
+				lay("roadcracktwo", u, way * (5.68 - size / 2), top, size, size, 0, if way > 0 then 0 else math.pi)
+			end
+			local function craze(u: number, way: number, size: number, top: number)
+				lay("roadcraze", u, way * 2.9, top, size, size, 0, r(5) * 6)
+			end
+			if kind >= 2 then
+				-- A long crack down one lane, or a tar seam, and another in from the other kerb.
+				if kind == 2 then
+					lay("roadcrack", (r(4) - 0.5) * 3, side * 2.5, MARK, 14, 6.3, 0, either(5))
+				else
+					lay("roadseal", (r(4) - 0.5) * 3, side * 2.9, MARK, 14, 3.5, 0, either(5))
+				end
+				if t.manhole then
+					kerbCrack((if r(8) < 0.5 then -1 else 1) * 5, -side, 5, over)
+				else
+					craze((if r(8) < 0.5 then -1 else 1) * 4, -side, 6.4, over)
+				end
+			else
+				local near = if clean then 3.4 else 1
+				local way = if r(8) < 0.5 then -1 else 1
+				if t.manhole or kind == 1 then
+					kerbCrack(mid + way * near, side, 5.5, MARK)
+					kerbCrack(mid - way * near, -side, 5, over)
+				else
+					craze(mid + way * near, side, 6.4, MARK)
+					kerbCrack(mid - way * near, -side, 5.5, over)
+				end
+			end
 		end
 		-- The paint, worn through to the road.
 		for _, s in if used then { -1, 1 } else {} do
@@ -153,13 +163,9 @@ function RoadDetail.build(K: any, t: Tile, season: string)
 		-- Where roads meet, and bends.
 		lay(if fresh then "roadfresh" else "roadmeet", 0, 0, TONE, 20, 20, 0, math.floor(r(7) * 4) * math.pi / 2)
 		local u, v, turn = (r(2) - 0.5) * 4, (r(3) - 0.5) * 4, r(4) * 6
-		local kind = mark({ "roadpatch", "roadcrack", "roadcraze" })
-		if kind == "roadpatch" then
-			lay("roadpatch", u, v, MARK, 5.4, 3.06, 0.12, math.floor(r(5) * 4) * math.pi / 2)
-		elseif kind == "roadcrack" then
-			lay("roadcrack", u, v, MARK, 8, 4, 0.05, turn)
-		elseif kind then
-			lay("roadcraze", u, v, MARK, 5, 5, 0.15, turn)
+		if worn then
+			lay("roadcrack", u, v, MARK, 13, 6.5, 0, turn)
+			lay("roadcraze", -u * 1.4, -v * 1.4, MARK + 0.008, 7.5, 7.5, 0, r(5) * 6)
 		end
 		local a, b = (if r(12) < 0.5 then -1 else 1) * 3.8, (if r(13) < 0.5 then -1 else 1) * 3.8
 		K.tube(a, 0.1, b, 0.15, 1.1, "4a5156")

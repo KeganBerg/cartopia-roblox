@@ -242,7 +242,7 @@ function RoadCare.crew(s: Stretch, parent: Instance): Crew
 		strip.Anchored, strip.CanCollide, strip.CanQuery, strip.CanTouch, strip.CastShadow = true, false, false, false, false
 		strip.Material = s.road.Material
 		-- (As dark as tools/auratex/road.mjs's `roadfresh` comes out over this road.)
-		strip.Color = Color3.new(s.road.Color.R * 0.48, s.road.Color.G * 0.48, s.road.Color.B * 0.49)
+		strip.Color = Color3.new(s.road.Color.R * 0.34, s.road.Color.G * 0.34, s.road.Color.B * 0.35)
 		strip.Transparency = 1
 		strip.Parent = folder
 		local machine = roller(folder)
