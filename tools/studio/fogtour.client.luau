@@ -17,6 +17,11 @@ local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock"))
 local SunPath = require(Shared:WaitForChild("SunPath"))
 local TownWeather = require(Client:WaitForChild("TownWeather"))
 local GroundFog, FogLight = require(Client:WaitForChild("GroundFog")), require(Client:WaitForChild("FogLight"))
+-- (A foggy day throughout; the last stops show a clear one.)
+local FogLook = require(Shared:WaitForChild("FogLook"))
+FogLook.dayRoll = function()
+	return 1
+end
 local put = RS:WaitForChild("FogPut", 60)
 local HOURS = { noon = 0, sunset = 0.265, night = 0.5, sunrise = 0.74 }
 
@@ -170,7 +175,7 @@ for _, s in order do
 end
 -- A car driving through it, from its chase camera: client/FogWake's curls, at three strengths.
 pcall(function()
-	local FogWake, FogLook = require(Client:WaitForChild("FogWake")), require(Shared.FogLook)
+	local FogWake = require(Client:WaitForChild("FogWake"))
 	local real, peak = FogLook.thickness, FogWake.PEAK
 	FogLook.thickness = function()
 		return 1 -- (in a bank all the way: the most it ever is)
@@ -206,6 +211,18 @@ pcall(function()
 		end
 	end
 	FogWake.PEAK, FogLook.thickness = peak, real
+	-- (And what most evenings are like.)
+	FogLook.dayRoll = function()
+		return 0.17
+	end
+	for _, h in { "sunset", "night" } do
+		hour(h)
+		stand(s[2], s[3], 12)
+		shoot("velora-street, an ordinary " .. h)
+	end
+	FogLook.dayRoll = function()
+		return 1
+	end
 end)
 -- The player's own town from above, where nothing may hide a building.
 view = nil

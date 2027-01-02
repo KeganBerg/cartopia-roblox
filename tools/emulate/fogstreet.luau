@@ -265,6 +265,8 @@ Refl.ground = function() return Metro.Y end
 local tex = emu.require(SH.AuraTextures)
 tex.stormpuff.id = 901
 if tex.fogbank then tex.fogbank.id = if process.env.OLD then 0 else 902 end
+-- (A foggy day, or DAY=clear: what most are like.)
+emu.require(SH.FogLook).dayRoll = function() return if process.env.DAY == "clear" then 0.17 else 1 end
 local Fog, Light = emu.require(client.GroundFog), emu.require(client.FogLight)
 if process.env.OLD then
 	-- (The fog as it was live before: PR 1083's numbers.)

@@ -8,7 +8,7 @@
 
 local FogLook = {}
 
-FogLook.NOON, FogLook.NIGHT, FogLook.DUSK = 0.28, 0.75, 0.85
+FogLook.NOON, FogLook.NIGHT, FogLook.DUSK = 0.28, 0.6, 0.85 -- (at night, 0.75 hid Velora down its own streets: Studio, 2027-01-02)
 
 local function lerp(a: number, b: number, t: number): number
 	return a + (b - a) * t
@@ -31,9 +31,19 @@ local function noise(x: number, z: number): number
 	return lerp(lerp(hash(ix, iz), hash(ix + 1, iz), ux), lerp(hash(ix, iz + 1), hash(ix + 1, iz + 1), ux), uz)
 end
 
--- How foggy one of the game's days is, against the usual: no two mornings the same.
+-- Whether one of the game's days (20 minutes, noon to noon, so an evening, its night and the morning after go
+-- together) is a properly foggy one: one in every four, never the same one each time. Most evenings are clear,
+-- so a foggy one is worth stopping for (Kegan, 2027-01-02). The same for everyone: it's worked out, not sent.
+FogLook.EVERY = 4
+function FogLook.foggy(day: number): boolean
+	local block = math.floor(day / FogLook.EVERY)
+	return day - block * FogLook.EVERY == math.floor(hash(block % 997, 11) * FogLook.EVERY)
+end
+
+-- How much fog a day has, against a full one's: a foggy day nearly all of it, the others a wisp or two.
 function FogLook.dayRoll(day: number): number
-	return 0.75 + 0.45 * hash(day % 997, 5)
+	local h = hash(day % 997, 5)
+	return if FogLook.foggy(day) then 0.95 + 0.15 * h else 0.08 + 0.17 * h
 end
 
 -- How much fog there is, 0..1. night, dusk: 0..1 (game/clock); w: the weather's wind, rain and snow
