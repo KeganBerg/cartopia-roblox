@@ -39,6 +39,9 @@ DayNight.tropic = false
 DayNight.desert = false
 -- A sandstorm where the camera is, 0..1 (client/Sandglass): the air thick with sand.
 DayNight.storm = 0
+-- Ash in the air over Mango Key while Mount Ember erupts, 0..1 (client/EruptionAsh): a dark, smoky
+-- orange sky and a duller sun.
+DayNight.ash = 0
 -- Light ground fog about, 0..1 (client/GroundFog): a touch more haze in the air with it.
 DayNight.mist = 0
 -- In Snowcrest Peaks (client/Snowcrest): always winter there, whatever the season on the farms.
@@ -378,6 +381,9 @@ local function light(now: number)
 	local fl = if DayNight.film then 0 else floodlit(workspace.CurrentCamera) * night
 	Lighting.Brightness = look.sunIntensity * 1.4 * (1 + (DayNight.FLOOD.sun - 1) * fl)
 	Lighting.ColorShift_Top = sun
+	if DayNight.ash > 0 and not DayNight.film then
+		Lighting.Brightness *= 1 - 0.38 * DayNight.ash * (1 - night)
+	end
 	Lighting.OutdoorAmbient = look.sky:Lerp(look.ground, 0.35):Lerp(Color3.new(0, 0, 0), 1 - math.clamp(look.hemi + 0.35, 0, 1))
 	if fl > 0 then
 		local c, k = Lighting.OutdoorAmbient, 1 + (DayNight.FLOOD.sky - 1) * fl
@@ -498,6 +504,18 @@ local function light(now: number)
 		local m = mist * (1 - 0.5 * night)
 		air.Density *= 1 + 0.3 * m
 		air.Haze += 0.3 * m
+	end
+	local ash = DayNight.ash
+	if ash > 0 then
+		-- (Thin enough to see the mountain by from the far shore: by day the island's air is 0.08, by night 0.25.)
+		-- (As bright by night as by day: the air's colour is dimmed with the light, and a dark one left the
+		-- sky black and the mountain lost in it. Studio, 2027-01-02. Mango Key's own night air is as pale.)
+		local smoke = Color3.fromHex("#b06a42"):Lerp(Color3.fromHex("#b8694a"), night)
+		air.Density = math.max(air.Density, air.Density + (0.2 + 0.08 * night - air.Density) * ash)
+		air.Color = air.Color:Lerp(smoke, 0.85 * ash)
+		air.Decay = air.Decay:Lerp(smoke:Lerp(Color3.fromHex("#3a2420"), 0.45 - 0.3 * night), 0.85 * ash)
+		air.Haze += (2.3 - air.Haze) * ash
+		air.Glare += (0.3 * (1 - night) - air.Glare) * ash
 	end
 	local storm = DayNight.storm
 	if storm > 0 then

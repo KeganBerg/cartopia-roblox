@@ -161,9 +161,10 @@ function Show.lake(level: number, st: any): number
 	return y
 end
 
-type Crater = { lake: BasePart, crust: BasePart, heart: BasePart, glow: ParticleEmitter, plates: { BasePart }, light: PointLight, vent: BasePart, smoke: ParticleEmitter, jet: ParticleEmitter, sparks: ParticleEmitter, ash: ParticleEmitter, bombs: { BasePart }, knobs: { { { part: BasePart, at: CFrame } } }, tails: { ParticleEmitter }, spill: { { hot: BasePart, skins: { BasePart }, lumps: { BasePart } } }, swirls: { { part: BasePart, decal: Decal } }, ring: { { part: BasePart, light: PointLight } }, over: any?, base: BasePart?, at: number? }
+type Crater = { lake: BasePart, crust: BasePart, heart: BasePart, glow: ParticleEmitter, plates: { BasePart }, light: PointLight, vent: BasePart, smoke: ParticleEmitter, jet: ParticleEmitter, sparks: ParticleEmitter, ash: ParticleEmitter, bombs: { BasePart }, knobs: { { { part: BasePart, at: CFrame } } }, tails: { ParticleEmitter }, spill: { { hot: BasePart, skins: { BasePart }, lumps: { BasePart }, ground: { number } } }, swirls: { { part: BasePart, decal: Decal } }, ring: { { part: BasePart, light: PointLight } }, over: any?, base: BasePart?, at: number? }
 local crater: Crater? = nil
 local PLATES, BOMBS = 16, 9
+local WELLS = 6 -- seconds before a wave's let go that the lake starts up over the rim
 local SPILL = 9 -- slabs the lava comes over the rim in
 
 local function buildCrater(): Crater
@@ -186,7 +187,7 @@ local function buildCrater(): Crater
 	-- (The fountain: ropes of melt thrown up and falling back, sparks further, ash over it all.)
 	local jet = emitter(mouth, "Jet", { texture = "smoke", from = "#ffd76a", to = "#ff3d08", light = 1, size = { 7, 13 }, clear = { 0.05, 0.3 }, life = { 2.4, 3.6 }, rate = 70, speed = { 62, 128 }, spread = 7, pull = Vector3.new(0, -62, 0), turn = 60 })
 	local sparks = emitter(mouth, "Sparks", { texture = "sparkles", from = "#ffe08a", to = "#ff5a14", light = 1, size = { 4.5, 1 }, clear = { 0, 0.1 }, life = { 2.6, 4.4 }, rate = 60, speed = { 80, 175 }, spread = 24, pull = Vector3.new(0, -66, 0), turn = 90 })
-	local ash = emitter(mouth, "Ash", { texture = "smoke", from = "#6a4a3e", to = "#3b3434", light = 0, size = { 34, 190 }, clear = { 0.18, 0.4 }, life = { 13, 18 }, rate = 9, speed = { 34, 52 }, spread = 10, pull = Vector3.new(2.6, 0.6, 1.4), drag = 0.12, turn = 9 })
+	local ash = emitter(mouth, "Ash", { texture = "smoke", from = "#6a4a3e", to = "#3b3434", light = 0, size = { 36, 190 }, clear = { 0.06, 0.26 }, life = { 13, 18 }, rate = 9, speed = { 34, 52 }, spread = 10, pull = Vector3.new(2.6, 0.6, 1.4), drag = 0.12, turn = 9 })
 	at[mouth] = nil :: any
 	move(mouth, CFrame.new(V.x, Show.FULL, V.z))
 	local bombs, tails, knobs = {}, {}, {}
@@ -219,7 +220,7 @@ local function buildCrater(): Crater
 		for k = 1, if low then 3 else 4 do
 			skins[k] = part("LavaSpillSkin", "Block", Vector3.new(7 + 3 * hash(i, k + 100), 2.6, 9), if (i + k) % 3 == 0 then CRUST else HOT, Enum.Material.CrackedLava)
 		end
-		spill[i] = { hot = part("LavaSpill", "Block", Vector3.new(26, 3, 9), HOT, Enum.Material.Neon), skins = skins, lumps = lumps }
+		spill[i] = { hot = part("LavaSpill", "Block", Vector3.new(26, 3, 9), if flows then CRUST else HOT, if flows then Enum.Material.CrackedLava else Enum.Material.Neon), skins = skins, lumps = lumps, ground = {} }
 	end
 	hot_(lake)
 	-- The lake's skin: welling up in the middle and drifting out to the shore, where it goes under. Two of
@@ -253,6 +254,7 @@ end
 -- Where the lava comes over the rim: from the lake to the road's top.
 local spillFrom, spillTo
 local crest: { number } = {} -- the rim's height along the way
+local bank: { number } = {} -- how the ground leans there: the lava lies on it, no side of it out in the air
 do
 	local x1, y1, z1, _, _ = Eruption.at(Eruption.LIP)
 	local a = math.atan2(z1 - V.z, x1 - V.x) + 0.12
@@ -261,13 +263,16 @@ do
 	for i = 0, SPILL do
 		local p = spillFrom:Lerp(spillTo, i / SPILL)
 		local side = Vector3.new(-(spillTo - spillFrom).Z, 0, (spillTo - spillFrom).X).Unit
-		local top = -math.huge
-		for _, u in { -9, 0, 9 } do
-			top = math.max(top, Island.sample(p.X + side.X * u, p.Z + side.Z * u).h)
+		local function h(u: number): number
+			return Island.sample(p.X + side.X * u, p.Z + side.Z * u).h
 		end
-		crest[i] = math.max(top + 1.2, if i == SPILL then y1 + 0.9 else Show.FULL - 1)
+		local l, r = h(-9), h(9)
+		crest[i] = if i == SPILL then y1 + 0.9 else math.max(math.max((l + r) / 2, h(0)) + 1.2, Show.FULL - 1)
+		bank[i] = if i == 0 or i == SPILL then 0 else math.atan((r - l) / 18) * (if i == SPILL - 1 then 0.6 else 1)
 	end
 	crest[0] = Show.FULL - 1
+	local mid = spillFrom:Lerp(spillTo, 0.5)
+	Show.RIM = Vector3.new(mid.X, 217, mid.Z) -- (what the cars look back at)
 end
 
 local function stepCrater(c: Crater, unix: number, st: any, level: number, near: boolean)
@@ -321,12 +326,13 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 	end
 	-- The fountain: hardest as each wave's let go.
 	local force = 0
-	if blowing then
-		force = 0.35
+	local waking = blowing or (st.phase == "warn" and st.t > -WELLS)
+	if waking then
+		force = if blowing then 0.35 else 0
 		for _, w in Eruption.WAVES do
 			local since = st.t - w
-			if since >= -1 and since < 26 then
-				force = math.max(force, 1 - math.max(0, since - 9) / 17 * 0.65)
+			if since >= -WELLS and since < 26 then
+				force = math.max(force, if since < 0 then 0.3 + 0.7 * (1 + since / WELLS) ^ 2 else 1 - math.max(0, since - 9) / 17 * 0.65)
 			end
 		end
 		force *= math.clamp((Eruption.OVER - 25 - st.t) / 20, 0, 1)
@@ -334,7 +340,7 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 	local many = if low then 0.45 else 1
 	on(c.jet, force > 0.02, 70 * force * many)
 	on(c.sparks, force > 0.02, 60 * force * many)
-	on(c.ash, blowing and st.t < Eruption.OVER - 20, (4 + 6 * force) * many)
+	on(c.ash, blowing and st.t < Eruption.OVER - 20, (2.4 + 3.2 * force) * many)
 	-- Glowing bombs thrown clear, one after another.
 	for i, b in c.bombs do
 		local T = 5.2
@@ -360,19 +366,22 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 		on(c.tails[i], flying)
 		on(b:FindFirstChild("Fire") :: ParticleEmitter, flying)
 	end
-	-- The lake heaving up over the rim as a wave's let go, and pouring on while it runs.
-	local pour, since = 0, 0
-	if blowing then
-		since = unix - st.at - Eruption.WAVES[1]
+	-- The lake welling up over the rim while the cars count down (they're looking back at it: client/Eruption),
+	-- down to the road as the wave's let go, and pouring on while it runs.
+	local pour, since, over = 0, 0, 0
+	if waking then
+		since = st.t - Eruption.WAVES[1]
 		for _, w in Eruption.WAVES do
-			if st.t >= w then
+			if st.t >= w - WELLS then
 				since = st.t - w
 			end
 		end
-		pour = math.clamp(since / 1.2, 0, 1) * (1 - math.clamp((since - Eruption.REACH) / 14, 0, 1))
+		-- (Up over the rim early, then slowly down to the road.)
+		over = math.clamp((since + WELLS) / (WELLS + 1.3), 0, 1) ^ 0.6 * (SPILL + 1)
+		pour = math.clamp((since + WELLS) / 1.2, 0, 1) * (1 - math.clamp((since - Eruption.REACH) / 14, 0, 1))
 	end
 	local along = (spillTo - spillFrom) * Vector3.new(1, 0, 1) / SPILL
-	if flows and blowing and not c.over then
+	if flows and waking and not c.over then
 		-- Running over the rim: a stretch to each slab, turned with the slope either side of it.
 		local points, d, was = {}, 0, nil :: Vector3?
 		for i = 0, SPILL do
@@ -384,7 +393,7 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 				d += (p - was).Magnitude
 			end
 			was = p
-			table.insert(points, { d = d, cf = CFrame.lookAt(p, p + spot(math.min(SPILL, i + 1)) - spot(math.max(0, i - 1))) })
+			table.insert(points, { d = d, cf = CFrame.lookAt(p, p + spot(math.min(SPILL, i + 1)) - spot(math.max(0, i - 1))) * CFrame.Angles(0, 0, bank[i]) })
 		end
 		local base = part("LavaOver", "Block", Vector3.one, HOT, Enum.Material.SmoothPlastic, 1)
 		base.CFrame = CFrame.new(V.x, Show.FULL, V.z)
@@ -393,14 +402,14 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 	end
 	if c.over then
 		for i = 1, SPILL do
-			LavaFlow.show(c.over, i, math.clamp(since / 1.3 * (SPILL + 1) - i, 0, 1) * pour > 0.5)
+			LavaFlow.show(c.over, i, math.clamp(over - i, 0, 1) * pour > 0.5)
 		end
 		LavaFlow.run(c.over, 6 * math.clamp(unix - (c.at or unix), 0, 0.2), spillTo, 24)
 		c.at = unix
 		move(c.base :: BasePart, CFrame.new(V.x, Show.FULL - 4 * (1 - pour) + 0.15 * math.sin(unix * 2.1), V.z))
 	end
 	for i, q in c.spill do
-		local up = math.clamp(since / 1.3 * (SPILL + 1) - i, 0, 1) * pour
+		local up = math.clamp(over - i, 0, 1) * pour
 		if up <= 0.02 then
 			move(q.hot, HIDDEN)
 			for _, l in q.skins do
@@ -417,20 +426,37 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 		if math.abs(q.hot.Size.Z - long) > 0.2 then
 			q.hot.Size = Vector3.new(17, 3, long)
 			for k, l in q.skins do
-				l.Size = Vector3.new(l.Size.X, 2.6, long * (1.05 + 0.4 * hash(i, k + 104)))
+				-- (Deep enough to meet the ground where it falls away at the sides.)
+				l.Size = Vector3.new(l.Size.X, 7.4, long * (1.05 + 0.4 * hash(i, k + 104)))
 			end
 		end
 		local roll = 0.35 * math.sin(unix * 2.1 - i * 1.2)
-		local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -1.5 - 3 * (1 - up) + roll, 0)
+		local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, 0, (bank[i - 1] + bank[i]) / 2) * CFrame.new(0, -1.5 - 3 * (1 - up) + roll, 0)
+		-- (The one at its front noses down into the ground, or it'd reach out over the slope.)
+		local tip = math.clamp(i + 1.6 - over, 0, 1)
+		if i < SPILL and tip > 0 then
+			cf *= CFrame.new(0, -1.3 * tip, 0) * CFrame.Angles(-0.42 * tip, 0, 0)
+		end
 		move(q.hot, cf)
 		for k, l in q.skins do
 			local n = #q.skins
 			local slide = math.sin(unix * (1.1 + 0.5 * hash(i, k + 108)) - i * 0.9 + k * 2.1)
-			move(l, cf * CFrame.new(((k - 0.5) / n - 0.5) * 21 + (hash(i, k + 112) - 0.5) * 3, 0.35 + 0.5 * hash(i, k + 116) + 0.35 * slide, slide * 0.8) * CFrame.Angles((hash(i, k + 120) - 0.5) * 0.16, (hash(i, k + 124) - 0.5) * 0.5, (hash(i, k + 128) - 0.5) * 0.3))
+			move(l, cf * CFrame.new(((k - 0.5) / n - 0.5) * 21 + (hash(i, k + 112) - 0.5) * 3, (if flows then -3.3 else -2.05) + (if flows then 0.25 else 0.5) * hash(i, k + 116) + (if flows then 0 else 0.35) * slide, slide * 0.8) * (if flows
+				-- (Under the flowing skin, no corner of it up through that.)
+				then CFrame.identity
+				else CFrame.Angles((hash(i, k + 120) - 0.5) * 0.16, (hash(i, k + 124) - 0.5) * 0.5, (hash(i, k + 128) - 0.5) * 0.3)))
 		end
 		for k, l in q.lumps do
 			local side = if k % 2 == 0 then 1 else -1
-			move(l, cf * CFrame.new(side * (11 + 2.4 * hash(i, k + 70)), 0.7 + 0.5 * hash(i, k + 75), (hash(i, k + 80) - 0.5) * 7) * CFrame.Angles(0, hash(i, k) * 3, 0))
+			local at = cf * CFrame.new(side * (10 + 2 * hash(i, k + 70)), -0.5 + 0.5 * hash(i, k + 75), (hash(i, k + 80) - 0.5) * 7) * CFrame.Angles(0, hash(i, k) * 3, 0)
+			-- (Sat on the ground, which falls away either side of the rim: never on air.)
+			local g = q.ground[k]
+			if not g then
+				g = if i == SPILL then math.huge else Island.sample(at.X, at.Z).h
+				q.ground[k] = g
+			end
+			local sit = g + l.Size.Y * 0.22 - 3 * (1 - up)
+			move(l, if at.Y > sit then at - Vector3.new(0, at.Y - sit, 0) else at)
 		end
 	end
 	local _ = near
@@ -842,7 +868,7 @@ local function buildRocks()
 		for k = 1, if low then 2 else 4 do
 			local s = if k == 1 then 1 else 0.55 + 0.2 * hash(n, k)
 			local core = k == 2
-			parts[k] = part("LavaBoulder", "Block", Vector3.new(1.5, 1.25, 1.4) * s * (if core then 1.62 else 1), if core then ORANGE else STONE[(n + k) % 3 + 1], if core then Enum.Material.CrackedLava else Enum.Material.Basalt)
+			parts[k] = part("LavaBoulder", "Egg", Vector3.new(1.5, 1.25, 1.4) * s * (if core then 1.62 else 1), if core then ORANGE else STONE[(n + k) % 3 + 1], if core then Enum.Material.CrackedLava else Enum.Material.Basalt)
 			rests[k] = CFrame.new((hash(n, k + 5) - 0.5) * (k - 1) * 0.5, (hash(n, k + 9) - 0.4) * (k - 1) * 0.4, (hash(n, k + 13) - 0.5) * (k - 1) * 0.5) * CFrame.Angles(hash(n, k + 17) * 3, hash(n, k + 21) * 3, hash(n, k + 25) * 3)
 		end
 		local shade = part("RockShadow", "Cylinder", Vector3.new(0.08, 6, 6), c3("#0a0605"), Enum.Material.SmoothPlastic, 0.5)
@@ -870,7 +896,7 @@ local function stepRocks(go: number?, t: number?)
 				local high = if how == "falling" then (1 - k) * 150 + (1 - k) ^ 2 * 30 else 0
 				local c = road * CFrame.new(0, high + q.r * 0.42, -high * 0.22) * CFrame.Angles(q.spin + (1 - k) * 5, q.spin * 2, (1 - k) * 4)
 				for n, p in s.parts do
-					local w = q.r * (if n == 1 then 1.5 elseif n == 2 then 1.32 else 0.85)
+					local w = q.r * (if n == 1 then 1.75 elseif n == 2 then 1.7 else 1.2)
 					if math.abs(p.Size.X - w) > 0.05 then
 						p.Size = Vector3.new(w, w * 0.84, w * 0.93)
 					end
@@ -973,6 +999,9 @@ function Show.step(unix: number, eye: Vector3, near: boolean)
 	local c = crater
 	if not c then
 		return
+	end
+	if near then
+		LavaFlow.load()
 	end
 	local st = Eruption.state(unix)
 	-- (The lava's hundreds of parts: made the first time it's about to run.)

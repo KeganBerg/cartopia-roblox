@@ -1029,6 +1029,10 @@ local function blockModel(b: any, g: any, turn: number, level: number): Model?
 		end
 		Ladders.add(m, drawn or name)
 		stretch(m, if drawn then Vector3.one * k else Vector3.new(sx, sy, sz))
+		-- (How many times its usual size it stands: client/TownDetail grows its fine detail with it.)
+		if math.min(sx, sy, sz) > 1 then
+			m:SetAttribute("Grown", math.min(sx, sy, sz))
+		end
 		m:PivotTo(CFrame.new(part.at[1] * TILE, 0, part.at[2] * TILE) * facing)
 		if model then
 			join(model, m)
@@ -1414,6 +1418,10 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 	CityTint.apply(model, theme)
 	-- Windows of real-looking glass that light up at night (client/WindowLights).
 	Grand.glazeModel(model)
+	-- (The nightclub's are its own show's: client/ClubLife.)
+	if def.id ~= "club" then
+		Grand.lampModel(model)
+	end
 	local w, h, c
 	if g then
 		w, h = g.w, g.h

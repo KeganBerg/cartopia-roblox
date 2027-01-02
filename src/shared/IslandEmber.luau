@@ -73,6 +73,17 @@ local function roadChunk(k0: number, k1: number): Out
 	local pts = Island.EMBER_ROAD
 	local n = #pts
 	local half = Island.EMBER.half
+	-- How far the road turns at point j. (A slab has to be longer by that much for its corners to meet the
+	-- next one's, which lies turned to it: short of that, thin dark wedges opened across the road. Studio,
+	-- 2027-01-02.)
+	local function turn(j: number): number
+		if j < 2 or j > n - 1 then
+			return 0
+		end
+		local p, q, r = pts[j - 1], pts[j], pts[j + 1]
+		local t = math.atan2(r.x - q.x, r.z - q.z) - math.atan2(q.x - p.x, q.z - p.z)
+		return math.abs((t + math.pi) % (2 * math.pi) - math.pi)
+	end
 	for k = k0, math.min(k1, n - 1) do
 		local a, b = pts[k], pts[k + 1]
 		local cx, cz, cy = (a.x + b.x) / 2, (a.z + b.z) / 2, (a.y + b.y) / 2
@@ -85,21 +96,26 @@ local function roadChunk(k0: number, k1: number): Out
 		local drop = if k == 1 then 0.03 else 0
 		local alx, alz = leftOf(k)
 		local blx, blz = leftOf(k + 1)
+		local bent = math.tan(math.max(turn(k), turn(k + 1)) / 2)
 		if onBend(k) or onBend(k + 1) then
 			-- Round a bend: the slab in strips across, each as long as the road is at its offset, so
 			-- the outside closes up and nothing pokes out past the edge.
 			local STRIPS = 4
 			local sw = half * 2 / STRIPS
+			local over = math.max(0.3, sw * bent + 0.15)
 			for i = 0, STRIPS - 1 do
 				local o = -half + sw * (i + 0.5)
 				local ax, az = a.x + alx * o, a.z + alz * o
 				local bx, bz = b.x + blx * o, b.z + blz * o
 				local sflat = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
 				local slen = math.sqrt(sflat * sflat + ey * ey)
-				table.insert(out, { n = "Asphalt", s = "Block", u = (ax + bx) / 2, y = cy - Island.SLAB / 2 - drop, v = (az + bz) / 2, w = sw + 0.05, h = Island.SLAB, d = slen + 0.3, ry = math.atan2(bx - ax, bz - az), rx = -math.atan2(ey, sflat), c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
+				-- (No two that lap at quite the same height, or they'd flicker.)
+				table.insert(out, { n = "Asphalt", s = "Block", u = (ax + bx) / 2, y = cy - Island.SLAB / 2 - drop - 0.01 * (k % 2 * 2 + i % 2), v = (az + bz) / 2, w = sw + 0.05, h = Island.SLAB, d = slen + over, ry = math.atan2(bx - ax, bz - az), rx = -math.atan2(ey, sflat), c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
 			end
 		else
-			table.insert(out, { n = "Asphalt", s = "Block", u = cx, y = cy - Island.SLAB / 2 - drop, v = cz, w = half * 2, h = Island.SLAB, d = len + 0.7, ry = ry, rx = rx, c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
+			local over = half * 2 * bent + 0.15
+			local low = if over > 0.7 then 0.02 * (k % 2) else 0
+			table.insert(out, { n = "Asphalt", s = "Block", u = cx, y = cy - Island.SLAB / 2 - drop - low, v = cz, w = half * 2, h = Island.SLAB, d = len + math.max(0.7, over), ry = ry, rx = rx, c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
 		end
 		if k > 2 then
 			for _, side in { -1, 1 } do

@@ -222,4 +222,38 @@ return function(test)
 			end
 		end
 	end)
+
+	test("windowrooms: a shop's street window shows its own things, inside its room and clear of the rest", function()
+		local Shop = require("../src/shared/ShopWindows")
+		local size = { X = 20, Y = 13, Z = 14 }
+		local function carve(id, street, low)
+			return WR.carve(size, { { axis = "Z", sign = 1, u0 = -6, u1 = 6, v0 = -4, v1 = 1.5, seed = 5, street = street } }, WR.kindOf(id), low, id)
+		end
+		for id in Shop.WARES do
+			local wares, room = 0, {}
+			local front = math.huge
+			for _, p in carve(id, true) do
+				if p.n == "Ware" then
+					wares += 1
+					front = math.min(front, p.z - p.d / 2)
+				elseif p.pane and string.sub(p.n, 1, 4) ~= "Room" and string.sub(p.n, 1, 7) ~= "Display" then
+					table.insert(room, p)
+				end
+				if p.pane then
+					assert(math.abs(p.x) + p.w / 2 <= 7 and p.z + p.d / 2 <= 7 - 0.29 or string.sub(p.n, 1, 4) == "Room", `{id}: {p.n} through the glass`)
+				end
+			end
+			assert(wares >= 6, `{id}: {wares} pieces`)
+			for _, p in room do
+				assert(p.z + p.d / 2 <= front + 0.06, `{id}: {p.n} among the things in the window`)
+			end
+			assert(#carve(id, true, true) < #carve(id, true), `{id}: as many on a phone`)
+		end
+		for _, p in carve("donut", false) do
+			assert(p.n ~= "Ware", "things in an upstairs window")
+		end
+		-- A door's little pane in front of a wide window doesn't take its room.
+		local use = WR.usable(size, { { axis = "Z", sign = 1, u0 = -1, u1 = 1, v0 = -2, v1 = 0, seed = 1 }, { axis = "Z", sign = 1, u0 = -6, u1 = 6, v0 = -4, v1 = 1.5, seed = 2 } })
+		assert(use[2] and not use[1])
+	end)
 end

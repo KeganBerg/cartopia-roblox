@@ -51,6 +51,9 @@ step("WindowLights")
 -- Rooms behind the windows of buildings players can't enter, near the camera (client/WindowRooms).
 require(script.WindowRooms).start()
 step("WindowRooms")
+-- Window frames, sills, corner stones, awning stripes and the rest on town buildings, near the camera.
+require(script.TownDetail).start()
+step("TownDetail")
 require(script.TownCamera).start()
 step("TownCamera")
 require(script.Remote)

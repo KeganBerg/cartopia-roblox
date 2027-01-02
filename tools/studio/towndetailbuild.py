@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Turns a throwaway COPY of the repo into the town buildings' fine detail Studio check (client/TownDetail): in-memory
+saves (landmarkbuild.py), noon held still (as seabuild.py) and finishtown's streets and tools/studio/towndetail.client.luau.
+
+  python tools/studio/towndetailbuild.py <copy>      (the copy must be under the temp folder)
+  rojo build <copy> -o "<copy>/TEST BUILD town (Claude).rbxl"
+
+It runs by itself after Play (about 4 minutes). It prints FAKECHECK: play the place only when it says
+real=0. Never publish what it builds."""
+import json, pathlib, runpy, sys
+
+here = pathlib.Path(__file__).resolve().parent
+if len(sys.argv) != 2:
+    sys.exit(__doc__)
+runpy.run_path(str(here / "landmarkbuild.py"), run_name="__main__")  # stops here if a store is left
+root = pathlib.Path(sys.argv[1]).resolve()
+
+
+def swap(file, old, new):
+    f = root / file
+    s = f.read_text(encoding="utf-8")
+    if s.count(old) != 1:
+        sys.exit(f"towndetailbuild: {file} has changed, look for: {old}")
+    f.write_text(s.replace(old, new), encoding="utf-8", newline="\n")
+
+
+head = "function ____exports.dayPhase(now)\n"
+swap("src/shared/Game/clock.luau", head, head + '    local held = (workspace :: any):GetAttribute("SeaPhase")\n    if held then\n        return held\n    end\n')
+p = root / "default.project.json"
+d = json.loads(p.read_text(encoding="utf-8"))
+d["name"] = "TEST BUILD town (Claude)"
+d["tree"]["ServerScriptService"].pop("LandmarkTour")
+d["tree"]["StarterPlayer"]["StarterPlayerScripts"].pop("LandmarkTour")
+d["tree"]["ServerScriptService"]["FinishTown"] = {"$path": "tools/studio/finishtown.server.luau"}
+d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["FinishTown"] = {"$path": "tools/studio/towndetail.client.luau"}
+# (Glass towers in place of some of finishtown's shops.)
+for old, new in (
+    ('{ "diner", 5, 10, 1 }', '{ "tires", 5, 10, 6 }'), ('{ "bowling", 9, 10, 3 }', '{ "offices", 9, 10, 8 }'), ('{ "police", 14, 10, 1 }', '{ "police", 14, 10, 9 }'),
+    ('{ "condos", 12, 12, 3 }', '{ "condos", 12, 12, 8 }'), ('{ "villa", 5, 5, 1 }', '{ "glasstower", 5, 5, 3 }'),
+    ('{ "cinema", 7, 5, 1 }', '{ "hospital", 7, 5, 8 }'), ('{ "garage", 13, 5, 1 }', '{ "glasstower", 13, 5, 10 }'),
+    ('{ "motel", 16, 10, 1 }', '{ "hq", 16, 10, 8 }'),
+):
+    swap("tools/studio/finishtown.server.luau", old, new)
+p.write_text(json.dumps(d, indent=2), encoding="utf-8")
+print("towndetailbuild: ready")

@@ -30,7 +30,8 @@ local NeonTown = require(Shared:WaitForChild("NeonTown")) :: any
 
 local WindowLights = {}
 
-local WARM = { Color3.fromHex("#ffd98a"), Color3.fromHex("#ffe7b3"), Color3.fromHex("#ffc970") }
+-- (Amber, a good way under white: paler ones burnt out to blank sheets, Studio 2027-01-02.)
+local WARM = { Color3.fromHex("#e2ad5c"), Color3.fromHex("#dcb878"), Color3.fromHex("#dc9c48") }
 -- The share of windows lit at night.
 local LIT = 0.5
 -- More of them in the Neon town theme: a small shop could draw none and sit dark.
@@ -56,6 +57,14 @@ local function hash(p: BasePart): number
 	local v = p.Position
 	local x = math.sin(math.floor(v.X * 3.1) * 12.9898 + math.floor(v.Y * 2.3) * 78.233 + math.floor(v.Z * 3.7) * 37.719) * 43758.5453
 	return x - math.floor(x)
+end
+
+-- A big pane at a small window's brightness flares into a blank white sheet from the street's end or
+-- from above (a condo's whole front did, Studio 2027-01-01): the bigger it is, the softer it glows.
+local function soften(c: Color3, p: BasePart, most: number): Color3
+	local s = p.Size
+	local area = s.X * s.Y * s.Z / math.max(0.01, math.min(s.X, s.Y, s.Z))
+	return c:Lerp(Color3.new(), most * math.clamp((area - 8) / 60, 0, 1))
 end
 
 -- A window of a building in the Neon town theme (shared/NeonTown) lights in its neon colours; nil
@@ -85,7 +94,7 @@ local function set(p: Instance)
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
-		p.Color = neon or WARM[math.floor(h / LIT * #WARM) % #WARM + 1]
+		p.Color = neon or soften(WARM[math.floor(h / LIT * #WARM) % #WARM + 1], p, 0.3)
 		p.Material = Enum.Material.Neon
 		p.Reflectance = 0
 	else
@@ -125,7 +134,7 @@ local function setCurtain(p: Instance)
 	if FadeIn.lit((hash(p) * 3.7) % 1, night) then
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
-			p.Color = neonGlow(p, hash(p)) or OFFICE[if hash(p) < 0.55 then 1 else 2]
+			p.Color = neonGlow(p, hash(p)) or soften(OFFICE[if hash(p) < 0.55 then 1 else 2], p, 0.34)
 			p.Material = Enum.Material.Neon
 			p.Reflectance = 0
 			pictures(p, true)

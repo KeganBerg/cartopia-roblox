@@ -52,7 +52,7 @@ local SEE = 0.65
 -- A wall block must be at least this thick to take rooms; a frame plate at most this thin.
 local THICK, THIN = 2.5, 1
 
-type Found = { body: BasePart, plates: { BasePart }, twins: { BasePart }, axis: string, sign: number, u0: number, u1: number, v0: number, v1: number, tight: boolean, kind: string }
+type Found = { body: BasePart, plates: { BasePart }, twins: { BasePart }, axis: string, sign: number, u0: number, u1: number, v0: number, v1: number, tight: boolean, kind: string, id: string?, street: boolean }
 type Built = {
 	body: BasePart,
 	cf: CFrame,
@@ -269,11 +269,17 @@ local function find(pane: BasePart): Found | false
 				-- What the building is (its model id), for what's in the rooms.
 				local own = pane:GetAttribute("RoomKind")
 				local id: string? = nil
+				local street = false
 				local m: Instance? = pane.Parent
 				while not own and m and m ~= workspace and not id do
 					local def = m:GetAttribute("Def")
 					if type(def) == "string" then
 						id = def
+						-- (Its sill within reach of someone walking by: shared/ShopWindows.)
+						local hit = if m:IsA("Model") then m.PrimaryPart else nil
+						if hit then
+							street = pane.CFrame.Y - pane.Size.Y / 2 - (hit.CFrame.Y - hit.Size.Y / 2) < 4.2
+						end
 					elseif m:IsA("Model") and string.find(m.Name, "@", 1, true) then
 						id = m.Name
 					end
@@ -288,7 +294,7 @@ local function find(pane: BasePart): Found | false
 				if u1 - u0 < 0.5 or v1 - v0 < 0.5 then
 					return false
 				end
-				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u0, u1 = u1, v0 = v0, v1 = v1, tight = tight, kind = if type(own) == "string" then own else Shape.kindOf(id) }
+				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u0, u1 = u1, v0 = v0, v1 = v1, tight = tight, kind = if type(own) == "string" then own else Shape.kindOf(id), id = id, street = street }
 			end
 			return false
 		end
@@ -297,6 +303,9 @@ local function find(pane: BasePart): Found | false
 end
 
 local function resolve(pane: BasePart): Found | false
+	if not isBlock(pane) then
+		return false -- (An arched top or a round window: a square room would show outside it.)
+	end
 	local k = idOf(pane)
 	local f = found[k]
 	if f == nil or (type(f) == "number" and os.clock() - f > RETRY) then
@@ -321,7 +330,7 @@ template.TopSurface = Enum.SurfaceType.Smooth
 template.BottomSurface = Enum.SurfaceType.Smooth
 template.Material = Enum.Material.SmoothPlastic
 
-local MATERIALS: { [string]: Enum.Material } = { Wood = Enum.Material.Wood, Fabric = Enum.Material.Fabric, Grass = Enum.Material.Grass }
+local MATERIALS: { [string]: Enum.Material } = { Wood = Enum.Material.Wood, Fabric = Enum.Material.Fabric, Grass = Enum.Material.Grass, Metal = Enum.Material.Metal }
 
 -- Materials with no pattern to break: their walls are drawn as pieces (no CSG wait).
 -- (By name: EnumItems aren't the same table key twice in the emulator.)
@@ -416,14 +425,14 @@ local function build(body: BasePart, panes: { BasePart })
 		if f then
 			table.insert(spans, { pane = pane, f = f })
 			local pos = pane.Position
-			table.insert(list, { axis = f.axis, sign = f.sign, u0 = f.u0, u1 = f.u1, v0 = f.v0, v1 = f.v1, tight = f.tight, seed = math.floor(pos.X * 3 + pos.Y * 7 + pos.Z * 11) })
+			table.insert(list, { axis = f.axis, sign = f.sign, u0 = f.u0, u1 = f.u1, v0 = f.v0, v1 = f.v1, tight = f.tight, street = f.street, seed = math.floor(pos.X * 3 + pos.Y * 7 + pos.Z * 11) })
 		end
 	end
 	local kind = if spans[1] then spans[1].f.kind else "home"
 	-- (In the Neon town theme, shared/NeonTown, the rooms go dark like the walls outside.)
 	local owner = body:FindFirstAncestorOfClass("Model")
 	local dark = if owner and owner:GetAttribute("Neon") then Color3.fromHex("#2c2548") else nil
-	local pieces = Shape.carve(body.Size, list, kind, Detail.low())
+	local pieces = Shape.carve(body.Size, list, kind, Detail.low(), if spans[1] then spans[1].f.id else nil)
 	if #pieces == 0 then
 		return
 	end
