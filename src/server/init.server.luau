@@ -1271,7 +1271,7 @@ local crews = Crews.new({
 	newId = function(): string
 		return HttpService:GenerateGUID(false)
 	end,
-	emblems = (require(Game.data) :: any).CLAN_EMBLEMS,
+	emblems = (require(ReplicatedStorage.Shared.CrewEmblems) :: any).ALL,
 	colors = (require(Game.data) :: any).CLAN_COLORS,
 	week = leaders.week,
 })
@@ -1657,6 +1657,9 @@ homes:start()
 		end,
 		clock = os.time,
 		wait = task.wait,
+		grew = function(crewId: string, level: number)
+			(QuestHooks :: any).crewHear(crewId, "⭐", `⭐ Your crew is level {level}! New looks are open in its settings.`, `took the crew to level {level}`)
+		end,
 	}),
 	mine = function(userId: number): (any?, string?)
 		return crews:mine(userId)
@@ -1742,6 +1745,51 @@ homes:start()
 	end,
 })
 Boosts.KNOWS.hq = (require(script.HQDesk) :: any).KNOWS
+-- Something the whole crew did: everyone in it who's here hears it, and it goes in the crew's news.
+;(QuestHooks :: any).crewHear = function(crewId: string, icon: string, text: string, news: string)
+	local c = crews:crew(crewId)
+	local by: Player? = nil
+	for uid in if c then c.members else {} do
+		local other = Players:GetPlayerByUserId(tonumber(uid) or 0)
+		if other and towns:isOpen(other.UserId) then
+			by = by or other
+			towns:_with(other.UserId, function(st: any)
+				st.toast(text)
+			end)
+			push(other)
+		end
+	end
+	if by then
+		pcall(crewNews.add, crewNews, crewId, by.UserId, nameOfPlayer(by.UserId), icon, news)
+	end
+end
+-- The crews' three missions a week (server/CrewMissions).
+;(QuestHooks :: any).missions = (require(script.CrewMissions) :: any).new({
+	plain = function(name: string): any
+		return DataStoreService:GetDataStore(name)
+	end,
+	clock = os.time,
+	hq = (QuestHooks :: any).hq.deps.hq,
+	weeks = function(): (string, string)
+		return CrewGoals.weeks(os.time())
+	end,
+	crewOf = function(userId: number): (string?, boolean)
+		return crews:mineId(userId)
+	end,
+	active = function(crewId: string): number?
+		local c = crews:crew(crewId)
+		return if c then Crews.active(c, os.time(), leaders.week()) else nil
+	end,
+	done = function(crewId: string, mission: any, all: boolean)
+		(QuestHooks :: any).crewHear(crewId, mission.icon, if all then "🎯 All three crew missions done! 30,000 coins for the HQ fund" else `{mission.icon} Crew mission done! 10,000 coins for the HQ fund`, if all then "finished all three crew missions" else "finished a crew mission")
+	end,
+})
+task.spawn(function()
+	while true do
+		task.wait(60)
+		pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions)
+	end
+end)
 -- A crew's tag over its members' heads, and its colours on their cars (server/CrewTags).
 ;(QuestHooks :: any).crewTags = (require(script.CrewTags) :: any).new({
 	towns = towns,
@@ -2295,6 +2343,7 @@ Players.PlayerRemoving:Connect(function(player)
 	visitorAsked[player] = nil
 	linkTries[player] = nil
 	save(player, true)
+	pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions, player.UserId)
 	writing -= 1
 	towns:close(player.UserId)
 	purchases:forget(player.UserId)
@@ -5404,6 +5453,9 @@ do
 	local EventDefs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
 	local Events = require(script.Events) :: any
 	local events = Events.roblox({
+		counted = function(userId: number, stat: string, n: number)
+			(QuestHooks :: any).missions:count(userId, stat, n)
+		end,
 		pay = function(userId: number, gift: any, tag: string): boolean
 			return payGift(userId, gift, EventDefs.CRATE_SOURCE, tag, function(text: string): string
 				return `🏆 Event reward: {text}!`
@@ -7638,6 +7690,9 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				end
 				mine.here = here
 				-- Their headquarters in short, for its card (the page asks for the rest: op "hq").
+				pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions, player.UserId)
+				mine.missions = (QuestHooks :: any).missions:view(mine.crew.id, Crews.active(mine.crew, os.time(), leaders.week()))
+				pcall((QuestHooks :: any).hq.share, (QuestHooks :: any).hq, player.UserId, mine.crew.id)
 				mine.hq = (QuestHooks :: any).hq:short(mine.crew.id)
 				return mine, nil
 			end
@@ -7812,7 +7867,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				end
 			end
 			-- (What can be told without the filter is told first, so it doesn't cost the minute.)
-			local unfit = crews:unfit(spec)
+			local unfit = if (require(ReplicatedStorage.Shared.CrewLevels) :: any).locked(spec, nil, 1, data.CLAN_EMBLEMS) then "emblem" else crews:unfit(spec)
 			if unfit then
 				return nil, unfit
 			end
@@ -7919,6 +7974,12 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				if filtered(player, spec.motto) ~= spec.motto then
 					return nil, "motto filtered"
 				end
+			end
+			-- (Looks its level hasn't opened yet: shared/CrewLevels.)
+			local levels = require(ReplicatedStorage.Shared.CrewLevels) :: any
+			local short = mine and (QuestHooks :: any).hq:short(mine.crew.id)
+			if levels.locked(spec, mine and mine.crew, if short then levels.of(short.xp) else 1, (require(Game.data) :: any).CLAN_EMBLEMS) then
+				return nil, "crew level"
 			end
 			local ok, no = crews:settings(player.UserId, spec)
 			return if ok then true else nil, no

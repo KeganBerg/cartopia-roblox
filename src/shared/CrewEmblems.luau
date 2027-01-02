@@ -8,20 +8,16 @@ local CrewEmblems = {}
 CrewEmblems.FIRST = { "🏁", "🔥", "⚡", "🦅", "🐺", "💀", "👑", "🚀", "🐉", "⭐", "🏎️", "🛞" }
 CrewEmblems.MORE = { "🦁", "🦈", "🐍", "💎", "🦂", "🌪️", "🔱", "🦍" }
 
-local N: { [string]: number } = {}
+CrewEmblems.ALL = {} :: { string }
 for _, list in { CrewEmblems.FIRST, CrewEmblems.MORE } do
 	for _, e in list do
-		local n = 0
-		for _ in N do
-			n += 1
-		end
-		N[e] = n + 1
+		table.insert(CrewEmblems.ALL, e)
 	end
 end
 
 -- Its number in the pictures, or nil for an emblem there isn't one of.
 function CrewEmblems.number(emblem: string?): number?
-	return if emblem then N[emblem] else nil
+	return if emblem then table.find(CrewEmblems.ALL, emblem) else nil
 end
 
 -- Its badge ({ image, name, span }), or nil before the model build that has it.

@@ -72,7 +72,8 @@ local function start(w, id, name, tag, over)
 end
 -- What the "crew" op answers (server/init), from these modules.
 local w, house, level, mates
-local hqShort = { level = 0, fund = 12000 }
+local hqShort = { level = 0, fund = 12000, xp = tonumber(process.env.XP) or 620 }
+local Missions = emu.require(game:GetService("ReplicatedStorage").Shared.CrewMissions)
 -- The HEADQUARTERS page as server/HQDesk answers it, at a level.
 local function hqAt(n, fund, o)
 	local v = { level = n, fund = fund, mine = 6000, gave = 9000, top = {}, cars = {}, spaces = ({ [0] = 0, 6, 10, 15, 20 })[n], door = "open", items = 12 * n, done = { goal = n, war = 2 * n, heist = 3 * n }, got = if n > 0 then { ["1"] = true } else {}, role = "leader", paid = {} }
@@ -97,6 +98,12 @@ local function answer(q)
 		mine.news = w.news:list(mine.crew.id)
 		mine.here = mates
 		mine.hq = hqShort
+		mine.crew.banner, mine.crew.glow = process.env.BANNER, process.env.GLOW
+		mine.missions = {}
+		for i, m in Missions.of("2027-01-04") do
+			local t = Missions.target(m, 9)
+			mine.missions[i] = { id = m.id, n = if i == 1 then t else t * i // 5, t = t }
+		end
 		return mine
 	end
 	return { house = house, browse = Crews.forPlayer(w.crews:browse(q), level, now), asked = w.crews:asked(1), invites = w.crews:invites(1), level = level, goal = w.goals:goal(1, nil, 0), battle = w.battles:battle(1, nil, {}) }

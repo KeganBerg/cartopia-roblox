@@ -202,20 +202,24 @@ end
 
 -- ---- What players ask for -----------------------------------------------------------------------
 
-local function view(self: any, userId: number, mine: any): (any?, string?)
-	local c = mine.crew
-	-- The game's share for goals and wars, added the first time anyone looks.
+-- The game's share for goals and wars, added the first time anyone looks. Waits for the store.
+function Desk.share(self: any, userId: number, crewId: string)
 	local this, last = self.deps.weeks()
-	local ok, earned = pcall(self.deps.earned, userId, c.id)
+	local ok, earned = pcall(self.deps.earned, userId, crewId)
 	if ok and earned then
 		for _, kind in { "goal", "war" } do
 			for week in earned[kind] or {} do
 				if week == this or week == last then
-					self.deps.hq:bonus(c.id, kind, week, { this, last })
+					self.deps.hq:bonus(crewId, kind, week, { this, last })
 				end
 			end
 		end
 	end
+end
+
+local function view(self: any, userId: number, mine: any): (any?, string?)
+	local c = mine.crew
+	self:share(userId, c.id)
 	local paid = self:pay(userId, c.id)
 	local v = self.deps.hq:view(c.id, userId, c.members)
 	if not v then
@@ -232,10 +236,10 @@ local function whole(n: any): number?
 	return if type(n) == "number" and n == n and n >= 1 and n < 1e12 and n == math.floor(n) then n else nil
 end
 
--- A headquarters in short: { level, fund }, or nil when the store doesn't answer.
+-- A headquarters in short: { level, fund, xp }, or nil when the store doesn't answer.
 function Desk.short(self: any, crewId: string): any?
 	local ok, hq = pcall(self.deps.hq.get, self.deps.hq, crewId)
-	return if ok and hq then { level = hq.level, fund = hq.fund } else nil
+	return if ok and hq then { level = hq.level, fund = hq.fund, xp = hq.xp } else nil
 end
 
 -- op: "hq" the page; "hqChip" coins; "hqOpen" the level they see; "hqCar" a car's uid, or false to

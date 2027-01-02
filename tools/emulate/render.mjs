@@ -874,6 +874,19 @@ function draw(node, into = ui, ox = 0, oy = 0) {
       const [l, r, tp, b] = node.textPad
       if (l || r || tp || b) Object.assign(t.style, { position: 'relative', left: (node.xAlign === 'Left' ? l : node.xAlign === 'Right' ? -r : (l - r) / 2) + 'px', top: (tp - b) / 2 + 'px' })
     }
+    // Letters with a UIGradient: its colours over them, inside their outline.
+    if (node.grad && new Set(node.grad.stops.map(([, c]) => c)).size > 1 && !node.scaled) {
+      // (A pseudo-element, so the text audits read the words once.)
+      if (!document.getElementById('glow-css')) {
+        const css = document.createElement('style')
+        css.id = 'glow-css'
+        css.textContent = '.glow::after{content:attr(data-label);position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:0;background:var(--glow);-webkit-background-clip:text;background-clip:text}'
+        document.head.append(css)
+      }
+      if (t.style.position === 'static') t.style.position = 'relative'
+      t.classList.add('glow')
+      t.style.setProperty('--glow', 'linear-gradient(' + (node.grad.rot + 90) + 'deg,' + node.grad.stops.map(([at, c]) => '#' + c + ' ' + at * 100 + '%').join(',') + ')')
+    }
     el.append(t)
     // TextScaled: sized after the fonts load (below), as Roblox picks it.
     if (node.scaled) t.dataset.scaled = JSON.stringify([Math.min(100, node.textMax ?? 100), node.textMin ?? 1])

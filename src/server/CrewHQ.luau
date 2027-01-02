@@ -11,6 +11,7 @@ local roblox: any = (getfenv(1) :: any).game
 local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
 local Rules = (if Shared then require(Shared:WaitForChild("CrewHQ")) else (require :: any)("../shared/CrewHQ")) :: any
 local Decor = (if Shared then require(Shared:WaitForChild("CrewDecor")) else (require :: any)("../shared/CrewDecor")) :: any
+local Levels = (if Shared then require(Shared:WaitForChild("CrewLevels")) else (require :: any)("../shared/CrewLevels")) :: any
 
 local CrewHQ = {}
 CrewHQ.__index = CrewHQ
@@ -25,6 +26,8 @@ export type Mods = {
 	plain: ((name: string) -> any)?,
 	clock: () -> number,
 	wait: ((number) -> ())?,
+	-- A crew reached a level.
+	grew: ((crewId: string, level: number) -> ())?,
 }
 
 export type CrewHQ = typeof(setmetatable(
@@ -136,9 +139,23 @@ function CrewHQ.bonus(self: CrewHQ, crewId: string, kind: string, week: string, 
 	if hq and hq.bonus[`{kind}:{week}`] then
 		return false
 	end
+	local had = 0
 	local wrote = self:change(crewId, function(h)
+		had = h.xp
 		return Rules.addBonus(h, kind, week, keep, coins)
 	end)
+	-- (Every bonus is XP for the crew's level too: shared/CrewLevels.)
+	if wrote and self.mods.grew then
+		local was, now = Levels.of(had), Levels.of(wrote.xp)
+		if now > was then
+			local grew = self.mods.grew
+			if roblox then
+				task.spawn(grew, crewId, now)
+			else
+				grew(crewId, now)
+			end
+		end
+	end
 	return wrote ~= nil
 end
 

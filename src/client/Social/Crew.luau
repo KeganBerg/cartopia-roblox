@@ -3,7 +3,8 @@
 -- Kegan's bold style, 2026-12-14). Without a crew: why to join, the crews to join (search by name
 -- or tag), the invites waiting, and "Start a crew" (a Crew House and 2,000 coins; joining needs neither). In one: the crew's banner, then four
 -- big tabs, each with a badge for what waits there:
---   HOME     the weekly crew goal and what adds to it, the war score with one button to it, crew
+--   HOME     the weekly crew goal and what adds to it, the week's missions, the crew's level and
+--            what it opens next, the war score with one button to it, crew
 --            luck, crew chat and the crew's news (server/CrewNews)
 --   WAR      the score, ONE "your next race" card with the RACE button, what winning pays and
 --            their racers to pick from, then the war log
@@ -26,6 +27,10 @@ local Thumb = require(script.Parent.Parent.Thumb)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Juice = require(script.Parent.Parent.Juice)
 local HQ = require(script.Parent.HQ)
+local Banner = require(script.Parent.Banner)
+local CrewLevels = require(ReplicatedStorage.Shared.CrewLevels) :: any
+local CrewMissions = require(ReplicatedStorage.Shared.CrewMissions) :: any
+local CrewEmblems = require(ReplicatedStorage.Shared.CrewEmblems) :: any
 
 local Crew = {}
 
@@ -60,6 +65,31 @@ function Crew.crest(parent: Instance, c: any, size: number, pos: UDim2?): Frame
 	})
 	Ui.text({ Text = c.emblem or "🏁", TextSize = math.floor(size * 0.55), Size = UDim2.fromScale(1, 1), Parent = f })
 	return f
+end
+
+-- A label in a crew's name colour (shared/CrewLevels.GLOWS), or the crew's own colour.
+function Crew.glowText(t: TextLabel, glow: string?, color: string?)
+	local old = t:FindFirstChild("Glow")
+	if old then
+		old:Destroy()
+	end
+	local g = CrewLevels.glow(glow)
+	if not g then
+		t.TextColor3 = hex(color or "#ff7043"):Lerp(Color3.new(1, 1, 1), 0.25)
+		return
+	end
+	t.TextColor3 = Ui.WHITE
+	local keys = {}
+	for i, c in g.colors do
+		keys[i] = ColorSequenceKeypoint.new((i - 1) / (#g.colors - 1), hex(c))
+	end
+	local w = Ui.textWidth(t.Text, t.TextSize)
+	Ui.new("UIGradient", { Name = "Glow", Color = ColorSequence.new(keys), Parent = t })
+	t.Size = if t.Size.X.Scale > 0 and t.TextXAlignment == Enum.TextXAlignment.Center then UDim2.new(0, math.ceil(w) + 8, t.Size.Y.Scale, t.Size.Y.Offset) else t.Size
+	if t.Size.X.Scale == 0 and t.TextXAlignment == Enum.TextXAlignment.Center then
+		t.AnchorPoint = Vector2.new(0.5, 0)
+		t.Position = UDim2.new(0.5, 0, 0, t.Position.Y.Offset)
+	end
 end
 
 -- The emblem and tag on a pill of the crew's colour (web ClanTag), for names elsewhere.
@@ -519,10 +549,38 @@ end
 
 -- The look a crew picks: emblem, colour, motto, level needed, who may join. Draws into a box
 -- from height y and returns the look being edited and the height reached.
-local function lookEditor(parent: Frame, y: number, start: any): (any, number)
-	local look = { emblem = start.emblem, color = start.color, motto = start.motto or "", minLevel = start.minLevel or 1, joinMode = start.joinMode or "open" }
+-- level: the crew's level, for a crew that's already going: every look is there, the ones it hasn't
+-- opened yet under a lock with the level they need.
+local function lookEditor(parent: Frame, y: number, start: any, level: number?, toast: ((string) -> ())?): (any, number)
+	local look = { emblem = start.emblem, color = start.color, motto = start.motto or "", minLevel = start.minLevel or 1, joinMode = start.joinMode or "open" } :: any
+	local list: { string } = table.clone(if level then CrewEmblems.ALL else CrewEmblems.FIRST)
+	-- (In the order they open.)
+	local place: { [string]: number } = {}
+	for i, e in list do
+		place[e] = (CrewLevels.opens("emblem", e, CrewEmblems.FIRST) or 1) * 100 + i
+	end
+	table.sort(list, function(a, b)
+		return place[a] < place[b]
+	end)
+	local rows = if level then 2 else 1
+	-- The level a look waits for, or nil when it's open (or worn already).
+	local function waits(kind: "emblem" | "banner" | "glow", id: string): number?
+		local need = CrewLevels.opens(kind, id, CrewEmblems.FIRST) or 1
+		return if level and need > level and start[kind] ~= id then need else nil
+	end
+	local function lock(b: GuiObject, need: number)
+		local tag = Ui.new("Frame", { Name = "Lock", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 23), BackgroundColor3 = Ui.INK, ZIndex = 3, Parent = b }, { Ui.corner(8) })
+		tag:SetAttribute("Flat", true)
+		Ui.text({ Name = "Needs", Text = `🔒{need}`, TextSize = 16, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = tag })
+	end
+	local function notYet(need: number)
+		Sfx.click()
+		if toast then
+			toast(`Opens at crew level {need}`)
+		end
+	end
 	label(parent, "EMBLEM", y)
-	local emblems = Ui.new("Frame", { Name = "Emblems", Position = UDim2.fromOffset(18, y + 28), Size = UDim2.new(1, -36, 0, 50), BackgroundTransparency = 1, Parent = parent }, {
+	local emblems = Ui.new("Frame", { Name = "Emblems", Position = UDim2.fromOffset(18, y + 28), Size = UDim2.new(1, -36, 0, 58 * rows - 8), BackgroundTransparency = 1, Parent = parent }, {
 		Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(50, 50), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local emblemButtons: { [string]: TextButton } = {}
@@ -535,16 +593,27 @@ local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 			end
 		end
 	end
-	for i, e in data.CLAN_EMBLEMS do
+	for i, e in list do
+		local need = waits("emblem", e)
 		local b = Ui.new("TextButton", { Name = `Emblem{i}`, LayoutOrder = i, Text = e, TextSize = 28, AutoButtonColor = true, BackgroundColor3 = Ui.WHITE, Parent = emblems }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#cfd8dc")) }) :: TextButton
 		emblemButtons[e] = b
+		if need then
+			b.BackgroundColor3 = CHIP
+			b.TextTransparency = 0.45
+			lock(b, need)
+		end
 		b.Activated:Connect(function()
+			if need then
+				notYet(need)
+				return
+			end
 			look.emblem = e
 			paintEmblems()
 		end)
 	end
 	paintEmblems()
-	y += 94
+	y += 36 + 58 * rows
+	local paintLooks: (() -> ())? = nil
 	label(parent, "COLOUR", y)
 	local colors = Ui.new("Frame", { Name = "Colors", Position = UDim2.fromOffset(20, y + 30), Size = UDim2.new(1, -40, 0, 42), BackgroundTransparency = 1, Parent = parent }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -565,10 +634,69 @@ local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 		b.Activated:Connect(function()
 			look.color = c
 			paintColors()
+			if paintLooks then
+				paintLooks()
+			end
 		end)
 	end
 	paintColors()
 	y += 88
+	if level then
+		look.banner, look.glow = start.banner or "plain", start.glow or "crew"
+		-- The banner behind its name, then the colours of its tag: each drawn as it will look.
+		local function choices(title: string, kind: "banner" | "glow", all: { any }, paint: (GuiObject, any) -> ())
+			label(parent, title, y)
+			local row = Ui.new("Frame", { Name = title, Position = UDim2.fromOffset(20, y + 30), Size = UDim2.new(1, -40, 0, 54), BackgroundTransparency = 1, Parent = parent }, {
+				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			local buttons: { [string]: TextButton } = {}
+			local function mark()
+				for id, b in buttons do
+					local st = b:FindFirstChildOfClass("UIStroke")
+					if st then
+						st.Color = if id == look[kind] then Color3.fromHex("#1e88e5") else Color3.fromHex("#cfd8dc")
+						st.Thickness = if id == look[kind] then 4 else 2
+					end
+				end
+			end
+			for i, it in all do
+				local need = waits(kind, it.id)
+				local b = Ui.new("TextButton", { Name = it.id, LayoutOrder = i, Text = "", AutoButtonColor = true, BackgroundColor3 = hex(look.color), Size = UDim2.new(1 / #all, -12 * (#all - 1) / #all, 1, 0), Parent = row }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#cfd8dc")) }) :: TextButton
+				buttons[it.id] = b
+				paint(b, it)
+				if need then
+					lock(b, need)
+				end
+				b.Activated:Connect(function()
+					if need then
+						notYet(need)
+						return
+					end
+					look[kind] = it.id
+					mark()
+				end)
+			end
+			mark()
+			y += 100
+			return buttons
+		end
+		local banners = choices("BANNER", "banner", CrewLevels.BANNERS, function(b, it)
+			Banner.draw(b, it.id, 54, 12)
+		end)
+		local glows = choices("NAME COLOUR", "glow", CrewLevels.GLOWS, function(b, it)
+			b.BackgroundColor3 = Color3.fromHex("#3d4f63")
+			Crew.glowText(bold(b, start.tag or "CREW", 24, { Name = "Sample", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, if waits("glow", it.id) then -18 else 0) }), it.id, look.color)
+		end)
+		paintLooks = function()
+			for _, b in banners do
+				b.BackgroundColor3 = hex(look.color)
+			end
+			local sample = glows.crew:FindFirstChild("Sample") :: TextLabel?
+			if sample then
+				Crew.glowText(sample, "crew", look.color)
+			end
+		end
+	end
 	label(parent, "MOTTO", y)
 	local motto = field(parent, y + 28, look.motto, "What your crew is about", 140, nil, "Motto")
 	motto:GetPropertyChangedSignal("Text"):Connect(function()
@@ -896,6 +1024,12 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			local level = res.level or 1
 			for _, c in rows do
 				local row = card(list, nextOrder(), if c.motto and c.motto ~= "" then 116 else 92, `Crew{c.tag}`)
+				if c.banner and c.banner ~= "plain" then
+					-- Its banner, on a plate of its colour behind the crest.
+					local plate = Ui.new("Frame", { Name = "Plate", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(0, 80, 1, -12), BackgroundColor3 = hex(c.color):Lerp(Color3.new(0, 0, 0), 0.15), Parent = row }, { Ui.corner(14) })
+					plate:SetAttribute("Flat", true)
+					Banner.draw(plate, c.banner, 80, 14)
+				end
 				Crew.crest(row, c, 60, UDim2.new(0, 18, 0.5, -30))
 				words(row, c.name, 24, { Position = UDim2.fromOffset(92, 8), Size = UDim2.new(1, -278, 0, 30) })
 				local x = 92
@@ -971,6 +1105,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(hex(c.color):Lerp(Color3.new(1, 1, 1), 0.2), hex(c.color):Lerp(Color3.new(0, 0, 0), 0.08)) }),
 		})
 		Ui.lift(hero, 5, hex(c.color):Lerp(Color3.new(0, 0, 0), 0.4))
+		Banner.draw(hero, c.banner, 96, 20)
 		Crew.crest(hero, c, 66, UDim2.fromOffset(18, 15))
 		bold(hero, c.name, 30, { Name = "CrewName", Position = UDim2.fromOffset(98, 6), Size = UDim2.new(1, -184, 0, 38) })
 		local px = 98
@@ -1059,6 +1194,71 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				end
 			end
 			HQ.card(list, { look = Crew.look, crew = c, hq = res.hq, officer = officer, next = nextOrder, show = show })
+			-- The week's three missions (shared/CrewMissions): what each puts in the headquarters' fund
+			-- stands at the end of its line, a tick once it's paid.
+			if res.missions and #res.missions > 0 then
+				local week = CrewMissions.byId()
+				local ms = card(list, nextOrder(), 64 + #res.missions * 58, "CrewMissions")
+				words(ms, "🎯 CREW MISSIONS", 26, { Position = UDim2.fromOffset(18, 14) })
+				local all = true
+				for i, m in res.missions do
+					local def = week[m.id]
+					local yy = 60 + (i - 1) * 58
+					local done = m.n >= m.t
+					all = all and done
+					Ui.text({ Text = def.icon, TextSize = 30, Position = UDim2.fromOffset(16, yy), Size = UDim2.fromOffset(40, 44), Parent = ms })
+					words(ms, string.upper(def.name), 20, { Name = "Mission", Position = UDim2.fromOffset(64, yy), Size = UDim2.new(0.4, -64, 0, 44) })
+					bar(ms, "Progress", UDim2.new(0.4, 6, 0, yy + 6), UDim2.new(0.6, -178, 0, 32), m.n / math.max(1, m.t), if done then LIME else ORANGE, `{Ui.commas(math.min(m.n, m.t))} / {Ui.commas(m.t)}`)
+					words(ms, if done then "✔ PAID" else `🏛️ {Ui.commas(CrewMissions.COINS)}`, 20, { Name = "Pays", TextColor3 = if done then GREEN else Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, yy), Size = UDim2.fromOffset(146, 44) })
+				end
+				chip(ms, "🏛️", if all then "ALL 3 DONE" else `ALL 3: +{Ui.commas(CrewMissions.ALL)}`, 18, { Name = "AllThree", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 13) })
+			end
+			-- The crew's level: how far to the next, and exactly what that one opens.
+			do
+				local xp = (res.hq and res.hq.xp) or 0
+				local lv = CrewLevels.of(xp)
+				local now, nxt = CrewLevels.LEVELS[lv], CrewLevels.LEVELS[lv + 1]
+				local lc = card(list, nextOrder(), 104, "CrewLevel")
+				words(lc, `⭐ CREW LEVEL {lv}`, 26, { Position = UDim2.fromOffset(18, 12) })
+				local wide = if nxt then 250 else 36
+				-- What fills it: the weekly goal, a war won, a mission.
+				chips(lc, 290, 10, { { "🧰", `+{CrewLevels.XP.goal}` }, { "⚔️", `+{CrewLevels.XP.war}` }, { "🎯", `+{CrewLevels.XP.mission}` } }, 16)
+				bar(lc, "Xp", UDim2.fromOffset(18, 54), UDim2.new(1, -18 - wide, 0, 34), if nxt then (xp - now.xp) / (nxt.xp - now.xp) else 1, ORANGE, if nxt then `{Ui.commas(xp)} / {Ui.commas(nxt.xp)} XP` else "TOP LEVEL")
+				if nxt then
+					words(lc, `LEVEL {lv + 1}`, 18, { Name = "NextLevel", TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 10), Size = UDim2.fromOffset(200, 26) })
+					local things: { any } = {}
+					for _, e in nxt.emblems or {} do
+						table.insert(things, { "emblem", e })
+					end
+					if nxt.banner then
+						table.insert(things, { "banner", nxt.banner })
+					end
+					if nxt.glow then
+						table.insert(things, { "glow", nxt.glow })
+					end
+					local sizes = { emblem = 52, banner = 80, glow = 80 }
+					local total = (#things - 1) * 8
+					for _, t in things do
+						total += sizes[t[1]]
+					end
+					local tx = 100 - total / 2
+					local box = Ui.new("Frame", { Name = "Opens", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 38), Size = UDim2.fromOffset(200, 52), BackgroundTransparency = 1, Parent = lc })
+					for _, t in things do
+						if t[1] == "emblem" then
+							Crew.crest(box, { emblem = t[2], color = c.color }, 52, UDim2.fromOffset(tx, 0))
+						else
+							local p = Ui.new("Frame", { Name = t[2], Position = UDim2.fromOffset(tx, 2), Size = UDim2.fromOffset(80, 48), BackgroundColor3 = if t[1] == "banner" then hex(c.color) else Color3.fromHex("#3d4f63"), Parent = box }, { Ui.corner(12), Ui.stroke(3, Ui.WHITE) })
+							p:SetAttribute("Flat", true)
+							if t[1] == "banner" then
+								Banner.draw(p, t[2], 48, 12)
+							else
+								Crew.glowText(bold(p, c.tag, 24, { Name = "Sample", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) }), t[2], c.color)
+							end
+						end
+						tx += sizes[t[1]] + 8
+					end
+				end
+			end
 			-- The war, with one button to it.
 			if war then
 				local tz = card(list, nextOrder(), 92, "WarTeaser", Color3.fromHex("#e57373"), Color3.fromHex("#fff3f2"))
@@ -1555,7 +1755,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			if officer then
 				local panel = card(list, nextOrder(), 10, "Settings")
 				words(panel, "⚙️ CREW SETTINGS", 26, { Position = UDim2.fromOffset(18, 12) })
-				local look, y, motto = lookEditor(panel, 60, c)
+				local look, y, motto = lookEditor(panel, 60, c, CrewLevels.of(res.hq and res.hq.xp), kit.toast)
 				bigButton(panel, "Save", "SAVE", "green", UDim2.new(1, -36, 0, 56), UDim2.fromOffset(18, y), Vector2.zero, function()
 					look.motto = motto.Text
 					call("crewSettings", look, function()

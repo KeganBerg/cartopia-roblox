@@ -102,6 +102,7 @@ local WHY = {
 	["invite limit"] = "You've sent 20 invites today. More tomorrow!",
 	["invite gone"] = "That invite has run out",
 	["rank"] = "Only the Leader or a Co-Leader can do that",
+	["crew level"] = "Your crew's level hasn't opened that yet",
 	["no crew"] = "You're not in a crew",
 	["hq full up"] = "That's all the furniture your HQ has room for. Open the next level for more",
 	["hq gift"] = "A gem piece: GIVE it to the crew first",

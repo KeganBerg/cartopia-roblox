@@ -10,14 +10,19 @@
 --   v        the shape of this record (CrewHQ.VERSION)
 --   level    0 (not open yet) to 4
 --   fund     coins in the crew's fund
+--   xp       the crew's level grows with it (shared/CrewLevels): every bonus below adds some
 --   gave     { [user id] = { t = all they've chipped in, ["1"].. = towards that level } }
 --   ids      the last chip-ins' ids, newest last, so one that's tried again isn't counted twice
---   bonus    { ["goal:<week>"] | ["war:<week>"] = true }: what the game has already added
+--   bonus    { ["goal:<week>"] | ["war:<week>"] | ["m1:<week>"] to m3 and "all" (missions) = true }: what the game has already added
 --   cars     { [user id] = { car = the car's look, uid, name, at } }: the members' show cars
 --   done     { goal, war, heist }: how many of each since the headquarters opened (its trophies)
 --   items    { [furniture id] = how many the crew owns }, decor = where they stand (shared/CrewDecor)
 --   photo    the crew photo over the door: { at, who = { { id, name, a?, t? } }, cars = { car look } }
 --   door     "open" (default: anyone may look round) or "crew"
+
+local roblox: any = (getfenv(1) :: any).game
+local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
+local Levels = (if Shared then require(Shared:WaitForChild("CrewLevels")) else (require :: any)("./CrewLevels")) :: any
 
 local CrewHQ = {}
 
@@ -70,6 +75,7 @@ function CrewHQ.load(saved: any): any
 	hq.v = math.max(whole(hq.v), 1)
 	hq.level = math.min(whole(hq.level), #CrewHQ.LEVELS)
 	hq.fund = whole(hq.fund)
+	hq.xp = whole(hq.xp)
 	for _, k in { "gave", "ids", "bonus", "cars", "done", "items", "decor" } do
 		if type(hq[k]) ~= "table" then
 			hq[k] = {}
@@ -152,6 +158,7 @@ function CrewHQ.addBonus(hq: any, kind: string, week: string, keep: { string }, 
 		hq.done[kind] += 1
 	end
 	hq.fund += coins or CrewHQ.BONUS
+	hq.xp = whole(hq.xp) + Levels.worth(kind)
 	return true
 end
 

@@ -6,6 +6,7 @@
 local roblox: any = (getfenv(1) :: any).game
 local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
 local CrewPaint = (if Shared then require(Shared:WaitForChild("CrewPaint")) else (require :: any)("../shared/CrewPaint")) :: any
+local Levels = (if Shared then require(Shared:WaitForChild("CrewLevels")) else (require :: any)("../shared/CrewLevels")) :: any
 local HeadTitles: any = if Shared then require(Shared:WaitForChild("HeadTitles")) else nil
 
 local CrewTags = {}
@@ -34,7 +35,8 @@ local function bright(hex: string): Color3
 	return Color3.fromHSV(h, math.min(s, 0.62), math.max(v, 0.98))
 end
 
-local function line(head: Instance, name: string, text: string?, color: string)
+-- glow: a colour the crew's level opened (shared/CrewLevels.GLOWS), across the words.
+local function line(head: Instance, name: string, text: string?, color: string, glow: any?)
 	local gui = head:FindFirstChild(name) :: BillboardGui?
 	if not text then
 		if gui then
@@ -62,8 +64,36 @@ local function line(head: Instance, name: string, text: string?, color: string)
 		g.Parent = head
 	end
 	label.Text = text
-	label.TextColor3 = bright(color)
-	label.TextStrokeColor3 = dark(color)
+	label.TextColor3 = if glow then Color3.new(1, 1, 1) else bright(color)
+	label.TextStrokeColor3 = if glow then Color3.fromHex(glow.edge) else dark(color)
+	local sweep = label:FindFirstChildOfClass("UIGradient")
+	if sweep then
+		sweep:Destroy()
+	end
+	-- (A gradient would colour a TextStroke too: those words have a UIStroke, which has its own.)
+	local edge = label:FindFirstChildOfClass("UIStroke")
+	if edge then
+		edge:Destroy()
+	end
+	label.TextStrokeTransparency = if glow then 1 else 0
+	if glow then
+		-- (White over the emblem: a gradient tints an emoji, which TextColor3 doesn't.)
+		local white = Color3.new(1, 1, 1)
+		local g, keys = Instance.new("UIGradient"), { ColorSequenceKeypoint.new(0, white), ColorSequenceKeypoint.new(0.3, white) }
+		for i, c in glow.colors do
+			table.insert(keys, ColorSequenceKeypoint.new(0.32 + 0.68 * (i - 1) / (#glow.colors - 1), Color3.fromHex(c)))
+		end
+		g.Color = ColorSequence.new(keys)
+		g.Parent = label
+		local s = Instance.new("UIStroke")
+		s.Color = Color3.fromHex(glow.edge)
+		-- (As thick as the letters are big, however far off they are.)
+		pcall(function()
+			(s :: any).StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize
+			s.Thickness = 0.06
+		end)
+		s.Parent = label
+	end
 end
 
 -- crew: { id, tag, emblem, color } or nil; title: theirs from the HQ prizes, or nil. Called when
@@ -77,7 +107,7 @@ function CrewTags.show(self: any, player: Player, crew: any?, title: string?)
 	if not head then
 		return
 	end
-	line(head, "CrewTag", if crew then `{crew.emblem} {crew.tag}` else nil, if crew then crew.color else "#ffffff")
+	line(head, "CrewTag", if crew then `{crew.emblem} {crew.tag}` else nil, if crew then crew.color else "#ffffff", if crew then Levels.glow(crew.glow) else nil)
 	line(head, "CrewTitle", if title then `🏠 {title}` else nil, if crew then crew.color else "#ffd54f")
 	if HeadTitles then
 		pcall(HeadTitles.stack, head)

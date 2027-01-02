@@ -161,6 +161,7 @@ function Crews.summary(c: Crew, week: string?): any
 		tag = c.tag,
 		emblem = c.emblem,
 		color = c.color,
+		banner = (c :: any).banner,
 		motto = c.motto,
 		minLevel = c.minLevel,
 		joinMode = c.joinMode,
@@ -315,7 +316,7 @@ function Crews.badge(self: Crews, userId: number): any?
 	if not m then
 		return nil
 	end
-	return { id = m.crew.id, tag = m.crew.tag, emblem = m.crew.emblem, color = m.crew.color, name = m.crew.name }
+	return { id = m.crew.id, tag = m.crew.tag, emblem = m.crew.emblem, color = m.crew.color, name = m.crew.name, glow = (m.crew :: any).glow }
 end
 
 local function member(who: Who, role: string, at: number): Member
@@ -1026,6 +1027,9 @@ function Crews.settings(self: Crews, userId: number, spec: any): (boolean, strin
 			return nil
 		end
 		old.emblem, old.color, old.motto, old.minLevel, old.joinMode = spec.emblem, spec.color, spec.motto, spec.minLevel, spec.joinMode
+		-- (What its level opened, shared/CrewLevels: checked in init. Left alone when not said.)
+		old.banner = if type(spec.banner) == "string" then spec.banner else old.banner
+		old.glow = if type(spec.glow) == "string" then spec.glow else old.glow
 		dropped = {}
 		if spec.joinMode == "closed" then
 			for uid in old.requests do
