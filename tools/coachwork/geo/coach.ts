@@ -555,7 +555,10 @@ function drawFlares(id: string, parts: Partial<Record<string, BufferGeometry>>, 
     const row = Array.from({ length: n + 1 }, (_, i) => {
       const ang = a0 + ((Math.PI - 2 * a0) * i) / n
       const on = (R: number) => { const [y, z] = at(ang, R); return side(sd, y, z) }
-      return { ang, edge: on(EDGE), skin: Math.max(on(EDGE), on(LIP + 0.01)) }
+      const edge = on(EDGE), skin = Math.max(edge, on(LIP + 0.01))
+      // (Over the top of a low fender there's no flank that high: the arch ends at its lip there,
+      // or it would run in over the hood.)
+      return edge < skin - 0.12 ? { ang, edge: skin - 0.03, skin, far: LIP + 0.012 } : { ang, edge, skin, far: EDGE }
     })
     if (row.filter((q) => q.skin < tyre * 0.72).length > 2) return null
     // The lip runs level with its neighbours, so a crease in the flank doesn't kink it.
@@ -564,7 +567,7 @@ function drawFlares(id: string, parts: Partial<Record<string, BufferGeometry>>, 
       const p = (R: number, x: number) => { const [y, z] = at(q.ang, R); return [sd * x, y, z] }
       const x = Math.max(lip[i], q.skin + OUT * 0.6)
       out = Math.max(out, x)
-      return [p(IN, x - 0.075), p(IN, x - 0.008), p(IN + 0.006, x), p(LIP, x), ...(square ? [p(EDGE, x - 0.012)] : [p((LIP + EDGE) / 2, x - (x - q.edge) * 0.35)]), p(EDGE, q.edge - 0.012)]
+      return [p(IN, x - 0.075), p(IN, x - 0.008), p(IN + 0.006, x), p(LIP, x), ...(square ? [p(EDGE, x - 0.012)] : [p((LIP + q.far) / 2, x - (x - q.edge) * 0.35)]), p(q.far, q.edge - 0.012)]
     })
     const tris = (a: number[], b: number[], d: number[]) => pos.push(...a, ...(sd > 0 ? [...b, ...d] : [...d, ...b]))
     for (let i = 0; i < n; i++) for (let k = 0; k < 5; k++) {

@@ -1249,7 +1249,7 @@ it('exports every building and car', async () => {
   for (const id of (await import('./scene/workshopEveryday').catch(() => null))?.EVERYDAY ?? []) RARE_IDS.add(id)
   // The Lucky Roll cars past the Paradox (tools/rollcars) have their mods cut apart the same way: a
   // wing takes their own wings, towers or key, and a body kit beside it must not bring bits of them back.
-  const CUT_MODS = new Set(['clockwork', 'cathedral', 'phoenix', 'orrery', 'seraph'])
+  const CUT_MODS = new Set(['clockwork', 'cathedral', 'phoenix', 'orrery', 'seraph', 'fossil', 'ronin', 'pharaoh', 'kraken', 'kintsugi', 'dragon'])
   // Every car drawn: the game's own and the base cars (which aren't in CARS).
   const ALL_CARS = [...CARS, ...(wsKit?.WORKSHOP_CARS ?? []).map((w) => ({ id: w.id, body: w.body as (typeof CARS)[number]['body'], colors: w.colors }))]
   type Tri = { key: string; look: string; v: number[]; n?: number[] }

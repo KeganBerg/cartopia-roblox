@@ -31,20 +31,28 @@ RollOdds.TIERS = {
 	-- a new car rarity above Divine.
 	-- Past the Paradox (Kegan, 2027-01-02: "make one in like QI the max", "Yes, with closer odds"):
 	-- the Seraph is the rarest thing in the game, a car to dream of; the other four can be chased.
+	-- And six between them (Kegan, 2027-01-02: "more cars more animations"): the Fossil, Ronin, Pharaoh,
+	-- Kraken, Kintsugi and Dragon.
 	{ id = "ethereal7", name = "Ethereal", x = 1e18, color = "#d7a6ff", rank = "divine", cars = { "seraph" } },
+	{ id = "ethereal10", name = "Ethereal", x = 640e12, color = "#d7a6ff", rank = "divine", cars = { "dragon" } },
+	{ id = "ethereal9", name = "Ethereal", x = 9.9e12, color = "#d7a6ff", rank = "divine", cars = { "kintsugi" } },
 	{ id = "ethereal6", name = "Ethereal", x = 77e9, color = "#d7a6ff", rank = "divine", cars = { "orrery" } },
 	{ id = "ethereal5", name = "Ethereal", x = 24e9, color = "#d7a6ff", rank = "divine", cars = { "phoenix" } },
 	{ id = "ethereal4", name = "Ethereal", x = 8.8e9, color = "#d7a6ff", rank = "divine", cars = { "cathedral" } },
 	{ id = "ethereal3", name = "Ethereal", x = 3.7e9, color = "#d7a6ff", rank = "divine", cars = { "clockwork" } },
 	{ id = "ethereal2", name = "Ethereal", x = 1.2e9, color = "#d7a6ff", rank = "divine", cars = { "paradox" } },
+	{ id = "ethereal8", name = "Ethereal", x = 520e6, color = "#d7a6ff", rank = "divine", cars = { "kraken" } },
 	{ id = "ethereal", name = "Ethereal", x = 180e6, color = "#d7a6ff", rank = "divine", cars = { "singularity" } },
 	{ id = "divine2", name = "Divine", x = 37e6, color = "#ffffff", rank = "divine", cars = { "prism" } },
 	{ id = "divine", name = "Divine", x = 25000000, color = "#ffffff", cars = { "eclat" } },
+	{ id = "celestial3", name = "Celestial", x = 11e6, color = "#7df9ff", rank = "celestial", cars = { "pharaoh" } },
 	{ id = "celestial2", name = "Celestial", x = 4.1e6, color = "#7df9ff", rank = "celestial", cars = { "orbita" } },
 	{ id = "celestial", name = "Celestial", x = 2500000, color = "#7df9ff", cars = { "wraith", "zenith" } },
+	{ id = "mythic4", name = "Mythic", x = 1.4e6, color = "#ff3d7f", rank = "mythic", cars = { "ronin" } },
 	{ id = "mythic3", name = "Mythic", x = 620000, color = "#ff3d7f", rank = "mythic", cars = { "lancer" } },
 	{ id = "mythic2", name = "Mythic", x = 380000, color = "#ff3d7f", rank = "mythic", cars = { "hover" } },
 	{ id = "mythic", name = "Mythic", x = 250000, color = "#ff3d7f", cars = { "monoposto", "raiden", "hyper", "tomahawk" } },
+	{ id = "legendary4", name = "Legendary", x = 130000, color = "#ffb300", rank = "legendary", cars = { "fossil" } },
 	{ id = "legendary3", name = "Legendary", x = 48000, color = "#ffb300", rank = "legendary", cars = { "jetsetter" } },
 	{ id = "legendary2", name = "Legendary", x = 31000, color = "#ffb300", rank = "legendary", cars = { "nightwing" } },
 	{

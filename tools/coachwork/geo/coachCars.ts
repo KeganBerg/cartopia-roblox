@@ -8,8 +8,9 @@ import { TOPS } from './workshopSeat'
 // fenders of their own, tanks and rockets. Drawn as they were.
 const OPEN_WHEELS = new Set(['monoposto', 'svc:transporter', 'svc:boxrig', 'svc:tuktuk', 'lancer', 'comet', 'orbita', 'firebolt', 'dunerunner', 'tusker', 'crusher', 'tomahawk', 'sunskate', 'paddle', 'phantom', 'motherlode', 'tidebreaker', 'hayloft', 'phantasm', 'silvercomet', 'svc:pickup55', 'svc:truck55', 'svc:fire34', 'cw_hotrod_n', 'cw_hotrod_f', 'cw_hotrod_l'])
 // (The Skeleton Key's flat deck: smaller wheels, so its fenders hardly have to swell.)
+// (The Ronin's shoulder guards and the Dragon's scales lie round its wheels: they stay as drawn.)
 // (The Wayfinder's nose falls away over its front tires: its wheels stand out as far as the rear ones.)
-export const FITS: Record<string, Fit> = { skeletonkey: { r: 0.122 }, wayfinder: { track: [0.312, 0.318] } }
+export const FITS: Record<string, Fit> = { skeletonkey: { r: 0.122 }, wayfinder: { track: [0.312, 0.318] }, ronin: { keep: true }, dragon: { keep: true } }
 
 export function coachCar(k: Parameters<typeof coach>[0], id: string, own: { wz: number; r: number; tyre: number }) {
   if (OPEN_WHEELS.has(id)) { if (!TOPS[id]) finish(k, id, null); return null }
