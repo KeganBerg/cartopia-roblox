@@ -49,10 +49,10 @@ local function make(): Glow
 	e.SpreadAngle = Vector2.new(180, 0)
 	e.Speed = NumberRange.new(0.6, 1.6)
 	e.Lifetime = NumberRange.new(LIFE * 0.85, LIFE * 1.15)
-	e.Rotation = NumberRange.new(-8, 8)
+	e.Rotation = NumberRange.new(-25, 25)
 	e.RotSpeed = NumberRange.new(-1, 1)
 	-- (Wide rolls, like the banks it's part of.)
-	e.Squash = NumberSequence.new(-0.8)
+	e.Squash = NumberSequence.new(-0.3)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 12, 2), NumberSequenceKeypoint.new(1, 18, 2) })
 	local k = FogLight.LAMP.peak
 	e.Transparency = NumberSequence.new({

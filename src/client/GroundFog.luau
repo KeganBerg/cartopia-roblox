@@ -11,8 +11,9 @@
 --     near and a far side as you go through it. Each bank is lit for where it stands: glowing towards
 --     a low sun, cool in the shade of a hill or a building (FogLook.scatter). The warm fog under
 --     the street lamps is client/FogLight's.
---   - From the town's top-down view the wisps lie on the open land round the town, bigger and fewer;
---     never over the town itself, whose buildings you're reading.
+--   - None from above, in the town's top-down view or from the air: each puff stands up facing you, so
+--     seen from up there the land sliced it in hard lines and it smeared the town you're reading
+--     (Kegan, 2027-01-02: "Fog looks bad").
 --   - Stands down in races, indoors and underground (their own light), and in blowing weather.
 --     Phones and Saver graphics get half the wisps.
 -- Everything eases in and out, so nothing pops. No sound.
@@ -39,9 +40,10 @@ GroundFog.POOL, GroundFog.POOL_LOW = 34, 12
 GroundFog.TALL = { every = 5, size = 1.5, solid = 0.5, speed = 1.8 }
 GroundFog.NEAR_GONE, GroundFog.NEAR_FULL = 14, 52 -- studs from the camera: melted away, and full
 GroundFog.RANGE = 460 -- how far out wisps lie, on the ground
-GroundFog.PEAK, GroundFog.PEAK_HIGH = 0.6, 0.8 -- how solid one puff is at full fog (0.2 couldn't be seen over snow, Studio 2026-12-26); and from above
+GroundFog.PEAK = 0.68 -- how solid one puff is at full fog (0.2 couldn't be seen over snow, Studio 2026-12-26)
 GroundFog.MOONGLOW = 0.4 -- how much of its colour it keeps in the dark
-GroundFog.HIGH = 70 -- the camera this far over the ground is looking down on the land
+-- The camera this far over the ground is above the fog; or half as far, looking down (a phone's town view).
+GroundFog.HIGH, GroundFog.HIGH_TILTED, GroundFog.TILT = 70, 25, -0.45
 local LIFE = 13 -- seconds a puff lasts, about
 local LIVE = 10 -- puffs in the air over each box
 -- How high over the ground the banks reach (Kegan, 2026-12-29: "much higher"): up round the street lamps.
@@ -58,7 +60,7 @@ local DUSK = Color3.fromHex("#d3dcee") -- (cool: pink fog over pink snow was one
 local SUNLIT = Color3.fromHex("#ffd2a0")
 local MOONLIT = Color3.fromHex("#ccd8ff")
 
-type Wisp = { part: Part, air: ParticleEmitter, on: boolean, leaving: boolean, high: boolean, tall: boolean, sun: number, tint: number, amount: number, shown: number }
+type Wisp = { part: Part, air: ParticleEmitter, on: boolean, leaving: boolean, tall: boolean, sun: number, tint: number, amount: number, shown: number }
 local wisps: { Wisp } = {}
 local folder: Folder? = nil
 local fog = 0 -- eased 0..1
@@ -110,16 +112,16 @@ local function make(tall: boolean): Wisp
 	e.Speed = NumberRange.new(1.2 * fast, 3 * fast)
 	e.Lifetime = NumberRange.new(LIFE * 0.8, LIFE * 1.2)
 	e.Rate = LIVE / LIFE
-	e.Rotation = NumberRange.new(-8, 8)
+	e.Rotation = NumberRange.new(-25, 25)
 	e.RotSpeed = NumberRange.new(-1, 1)
-	e.Squash = NumberSequence.new(if tall then -0.6 else -0.9) -- wide rolls, one over another
+	e.Squash = NumberSequence.new(if tall then -0.4 else -0.7) -- a little wider than high (more, and its picture stretched into streaks)
 	e.LightInfluence = 1
 	e.LightEmission = 0
 	e.LocalTransparencyModifier = 1
 	e.Enabled = false
 	e.Parent = p
 	p.Parent = folder
-	return { part = p, air = e, on = false, leaving = false, high = false, tall = tall, sun = 1, tint = -1, amount = 0, shown = 1 }
+	return { part = p, air = e, on = false, leaving = false, tall = tall, sun = 1, tint = -1, amount = 0, shown = 1 }
 end
 
 local function solid(peak: number): NumberSequence
@@ -139,7 +141,7 @@ end
 
 -- Open ground at (x, z), looked for down from `top`: the land, the water, a lawn or a road; and
 -- whether it's the open country, where a bank can spread wider than a street lets it.
-local function openGround(x: number, z: number, top: number, high: boolean): (Vector3?, boolean)
+local function openGround(x: number, z: number, top: number): (Vector3?, boolean)
 	local hit = workspace:Raycast(Vector3.new(x, top, z), Vector3.new(0, -top - 200, 0), rayParams)
 	if not hit or hit.Normal.Y < 0.85 then
 		return nil, false
@@ -148,14 +150,11 @@ local function openGround(x: number, z: number, top: number, high: boolean): (Ve
 	if p:IsA("Terrain") or p.Name == "Meadow" then
 		return hit.Position, true
 	end
-	if high then
-		return nil, false -- (from above: the open land only, clear of the town and its streets)
-	end
 	return if GROUND[p.Name] or p:GetAttribute("Road") == true then hit.Position else nil, false
 end
 
 -- Lays a free box somewhere fog lies, near (cx, cz) within `range`.
-local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number, top: number, high: boolean, size: number, t: number)
+local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number, top: number, size: number, t: number)
 	local flat = Vector3.new(look.X, 0, look.Z)
 	local ahead = if flat.Magnitude > 0.01 then math.atan2(flat.Z, flat.X) else 0
 	-- Cold air runs downhill: of a few places looked at, fog lies in the lowest, so it fills the
@@ -167,18 +166,14 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 			break
 		end
 		-- (Facing a row of buildings most places looked at are roofs: keep looking a little longer.)
-		-- Mostly the way you're looking; from above, all round the middle of the view.
-		local a = if high or math.random() < 0.15 then math.random() * 2 * math.pi else ahead + (math.random() - 0.5) * 1.7
-		local r = if high then range * math.sqrt(math.random()) else GroundFog.NEAR_FULL + (range - GroundFog.NEAR_FULL) * math.random() ^ 1.6 -- (more of them near, where the depth shows)
+		-- Mostly the way you're looking.
+		local a = if math.random() < 0.15 then math.random() * 2 * math.pi else ahead + (math.random() - 0.5) * 1.7
+		local r = GroundFog.NEAR_FULL + (range - GroundFog.NEAR_FULL) * math.random() ^ 1.6 -- (more of them near, where the depth shows)
 		local x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
 		if FogLook.lies(x, z, t, fog) then
-			local g, open = openGround(x, z, top, high)
-			if g then
-				-- (From above the hollows hardly show: anywhere will do.)
-				local score = if high then math.random() else g.Y
-				if score < bestScore then
-					best, bestScore, bestOpen, bestR = g, score, open, r
-				end
+			local g, open = openGround(x, z, top)
+			if g and g.Y < bestScore then
+				best, bestScore, bestOpen, bestR = g, g.Y, open, r
 			end
 		end
 	end
@@ -187,14 +182,14 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 	end
 	local g = best
 	local x, z = g.X, g.Z
-	if bestOpen and not high then
+	if bestOpen then
 		size += bestR * 0.08 -- (banks far off are broader, so they still read at that distance)
 	end
-	local tall = w.tall and not high
+	local tall = w.tall
 	if tall then
 		size *= GroundFog.TALL.size
 	end
-	local gap = size * (if bestOpen and not high then 2.4 else 1.5) -- (clear air between them in the open, or they run into one film)
+	local gap = size * (if bestOpen then 2.4 else 1.5) -- (clear air between them in the open, or they run into one film)
 	for _, o in wisps do
 		local q = o.part.CFrame.Position
 		-- (A tall roll may stand over a low wisp: that's the depth.)
@@ -203,17 +198,17 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 		end
 	end
 	local box = size * GroundFog.SPREAD
-	-- (From above only the lie of it shows: flat on the land.)
-	local deep = if high then 1 else GroundFog.TOP * (if tall then 1 else 0.8)
+	local deep = GroundFog.TOP * (if tall then 0.9 else 0.7)
 	w.part.Size = Vector3.new(box, deep, box)
-	-- (The puffs leave its front, along the drift FogLook.lies moves with.)
-	local at = g + Vector3.new(0, size * (if tall then 0.24 else 0.14) + (deep - 1) / 2, 0)
+	-- (Its lowest puffs clear the ground by most of their half height, or the ground cuts them in a line.
+	-- They leave its front, along the drift FogLook.lies moves with.)
+	local at = g + Vector3.new(0, size * (if tall then 0.36 else 0.28) + deep / 2, 0)
 	w.part.CFrame = CFrame.lookAt(at, at + Vector3.new(2, 0, 0.9))
 	w.air.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.75, size * 0.12), NumberSequenceKeypoint.new(1, size * 1.15, size * 0.12) })
 	-- (Drawn a little toward the camera, or the ground cuts each puff in half.)
 	w.air.ZOffset = size * 0.1
-	w.air.Transparency = solid(if high then GroundFog.PEAK_HIGH else GroundFog.PEAK * (if tall then GroundFog.TALL.solid else 1))
-	w.on, w.leaving, w.high, w.amount = true, false, high, 0
+	w.air.Transparency = solid(GroundFog.PEAK * (if tall then GroundFog.TALL.solid else 1))
+	w.on, w.leaving, w.amount = true, false, 0
 	-- (In the sun, or in the shade of a hill or a building? Asked once: it stays where it's laid.)
 	w.sun = if workspace:Raycast(at + Vector3.new(0, size * 0.2, 0), sunward * 500, rayParams) then 0 else 1
 	w.air.Enabled = true
@@ -266,20 +261,16 @@ function GroundFog.step(now: number, t: number, dt: number)
 			want *= math.max(night, dusk)
 		end
 	end
-	-- (A scene with its own light takes over at once; the rest glides.)
-	fog = if away then 0 else ease(fog, want, dt, 3)
+	local up = if under then pos.Y - under else 0
+	local above = up > GroundFog.HIGH or (up > GroundFog.HIGH_TILTED and look.Y < GroundFog.TILT)
+	if above then
+		want = 0
+	end
+	-- (A scene with its own light takes over at once; the rest glides, quickest on the way up.)
+	fog = if away then 0 else ease(fog, want, dt, if above then 0.5 else 3)
 	DayNight.mist = fog
 
-	local up = if under then pos.Y - under else 0
-	local high = up > GroundFog.HIGH
-	-- From above: round the ground in the middle of the view, as wide and as big as it shows.
 	local cx, cz, range, size = pos.X, pos.Z, GroundFog.RANGE, GroundFog.SIZE
-	if high and under then
-		local d = math.min(up / math.max(-look.Y, 0.25), 1600)
-		cx, cz = pos.X + look.X * d, pos.Z + look.Z * d
-		range = math.clamp(d * 0.85, 340, 1100)
-		size = math.clamp(d * 0.14, 50, 150)
-	end
 	local show = if roofed or away or under == nil then 0 else fog
 	local pool = if Detail.low() then GroundFog.POOL_LOW else GroundFog.POOL
 	local use = math.ceil(pool * (0.35 + 0.65 * show))
@@ -297,10 +288,10 @@ function GroundFog.step(now: number, t: number, dt: number)
 			local to = q - pos
 			local behind = to:Dot(look) < -0.2 * to.Magnitude
 			-- (Unseen ones move round to where you're looking; a quarter stay for when you turn.)
-			if away or (behind and (out or (not high and i % 4 ~= 0))) then
+			if away or (behind and (out or i % 4 ~= 0)) then
 				free(o)
 			else
-				o.leaving = o.leaving or out or show <= 0.02 or i > pool or high ~= o.high
+				o.leaving = o.leaving or out or show <= 0.02 or i > pool
 				o.amount = ease(o.amount, if o.leaving then 0 else 1, dt, 1.2)
 				if o.leaving and o.amount < 0.02 then
 					free(o)
@@ -340,7 +331,7 @@ function GroundFog.step(now: number, t: number, dt: number)
 		end
 		if s and t - lastLay > 0.1 then
 			lastLay = t
-			lay(s, cx, cz, look, range, pos.Y + (if high then 0 else 60), high, size, t)
+			lay(s, cx, cz, look, range, pos.Y + 60, size, t)
 		end
 	end
 end

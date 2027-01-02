@@ -13,7 +13,7 @@ if len(sys.argv) != 2:
     sys.exit(__doc__)
 runpy.run_path(str(here / "seabuild.py"), run_name="__main__")  # stops here if a store is left
 root = pathlib.Path(sys.argv[1]).resolve()
-for name, old in (("Popups/FlashWarning.luau", "local function queue(ctx: any)\n"), ("Popups/DailySpin.luau", "function DailySpin.tryOpen(ctx: any)\n"), ("Popups/LoginRewards.luau", "local function tryNow(ctx: any)\n"), ("Popups/FirstWelcome.luau", "function FirstWelcome.start(ctx: any)\n"), ("Popups/Welcome.luau", "function Welcome.start(ctx: any)\n")):
+for name, old in (("Popups/FlashWarning.luau", "local function queue(ctx: any)\n"), ("Popups/DailySpin.luau", "function DailySpin.tryOpen(ctx: any)\n"), ("Popups/LoginRewards.luau", "local function tryNow(ctx: any)\n"), ("Popups/FirstWelcome.luau", "function FirstWelcome.start(ctx: any)\n"), ("Popups/Welcome.luau", "function Welcome.start(ctx: any)\n"), ("Popups/Bought.luau", "function Bought.start(ctx: any)\n")):
     f = root / "src/client" / name
     s = f.read_text(encoding="utf-8")
     if s.count(old) != 1:

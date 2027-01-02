@@ -693,21 +693,20 @@ const hazeAir = () => {
   })
 }
 
-// Ground fog (client/GroundFog, client/FogLight): four billows on one sheet, each its own shape. Torn
-// wisps and gaps with real light and dark in them, so banks of it read as fog and not as a film.
+// Ground fog (client/GroundFog, client/FogLight): four billows on one sheet, each its own shape. Broad and
+// soft, thick in the middle and melting right away; only slow swells in them (fine wisps read as smoke
+// up close, and as smears when they're drawn big).
 const fogBank = () => {
-  const cells = [0, 1, 2, 3].map((k) => ({ warp: fbmOf(noise2(2100 + k * 40)), body: fbmOf(noise2(2110 + k * 40)), wisp: fbmOf(noise2(2120 + k * 40)) }))
+  const cells = [0, 1, 2, 3].map((k) => ({ warp: fbmOf(noise2(2100 + k * 40)), body: fbmOf(noise2(2110 + k * 40)) }))
   return dithered(1024, (X, Y) => {
-    const cx = X < 0 ? 0 : 1, cy = Y < 0 ? 0 : 1, { warp, body, wisp } = cells[cy * 2 + cx]
+    const cx = X < 0 ? 0 : 1, cy = Y < 0 ? 0 : 1, { warp, body } = cells[cy * 2 + cx]
     const x = X * 2 + 1 - 2 * cx, y = Y * 2 + 1 - 2 * cy, d = Math.hypot(x, y)
-    const wx = x + 0.7 * (warp(x * 1.6 + 9, y * 1.6 + 4, 4) - 0.5), wy = y + 0.7 * (warp(x * 1.6 + 40, y * 1.6 + 21, 4) - 0.5)
-    const b = body(wx * 1.7 + 20, wy * 1.9 + 13, 5), w = wisp(wx * 3.6 + 7, wy * 4.2 + 30, 5)
-    const dens = smooth(0.3, 0.72, 0.62 * b + 0.38 * w + 0.34 * (1 - Math.hypot(wx, wy) * 1.25))
-    const a = dens * (1 - smooth(0.35, 0.95, d + 0.35 * (b - 0.5)))
-    // (Lit from above: its upper side paler, its hollows darker.)
-    const up = body(wx * 1.7 + 20, (wy - 0.16) * 1.9 + 13, 5)
-    const g = 0.8 + 1.1 * (b - up) + 0.16 * (w - 0.5) - 0.06 * y
-    return [g, g, g, a * (1 - smooth(0.82, 0.97, Math.max(Math.abs(x), Math.abs(y))))]
+    const wx = x + 0.5 * (warp(x * 1.1 + 9, y * 1.1 + 4, 2) - 0.5), wy = y + 0.5 * (warp(x * 1.1 + 40, y * 1.1 + 21, 2) - 0.5)
+    const b = body(wx * 1.5 + 20, wy * 1.6 + 13, 3)
+    const a = (1 - smooth(0.12, 0.95, d + 0.5 * (b - 0.5))) * (0.55 + 0.45 * smooth(0.3, 0.7, b))
+    // (Lit from above: its upper side a little paler.)
+    const g = 0.93 + 0.22 * (b - body(wx * 1.5 + 20, (wy - 0.2) * 1.6 + 13, 3)) - 0.05 * y
+    return [g, g, g, a * (1 - smooth(0.8, 0.97, Math.max(Math.abs(x), Math.abs(y))))]
   })
 }
 
