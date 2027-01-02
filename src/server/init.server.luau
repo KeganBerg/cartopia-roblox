@@ -3688,7 +3688,8 @@ do
 			end
 			local okL, lava = pcall((require(script.Eruption) :: any).start, remotes, lavaOpts)
 			if okL and lava then
-				;(require(script.Eruption) :: any).live = lava
+				local Eruption = require(script.Eruption) :: any
+				Eruption.live = lava
 				local racing = GetIn.racing
 				GetIn.racing = function(player: Player): boolean
 					return racing(player) or lava:racing(player.UserId)
