@@ -772,10 +772,14 @@ end
 -- 8 studs apart, which would otherwise lift columns through the road where the slope beside it
 -- climbs fast (its hairpins); tests/island checks the surface Roblox draws from them stays under.
 function Island.underEmber(x: number, z: number, h: number): number
-	local em = Island.ember(x, z, Island.EMBER.half + 7.8)
+	local em = Island.ember(x, z, Island.EMBER.half + 10.4)
 	local half = if #em > 0 then Island.emberHalf(em[1].k) else 0
-	if #em > 0 and em[1].d < half + 4 then
-		return math.min(h, em[1].y - Island.SLAB + 0.3 + math.max(0, em[1].d - half - 1))
+	if #em > 0 and em[1].d < half + 6.6 then
+		-- (Deeper under its middle: Roblox draws far ground coarsely, and specks of it came up through the
+		-- asphalt on the hairpins. Its edges keep their bank, started a little further out.)
+		local d = em[1].d
+		local dip = 2.2 * math.clamp((half - 1.5 - d) / 4, 0, 1)
+		return math.min(h, em[1].y - Island.SLAB + 0.3 - dip + math.max(0, d - half - 2.6))
 	end
 	return h
 end
