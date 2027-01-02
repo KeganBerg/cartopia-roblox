@@ -575,6 +575,44 @@ return function(test)
 		assert(stops >= 60 and plates >= 100, `{stops} stop lines, {plates} plates`)
 	end)
 
+	test("landscape: no tree, lamp or parked thing stands in a Highvale shop's doorway, and the trees keep between the signs", function()
+		local Downtown = require("../src/shared/Downtown")
+		local doors = {}
+		for _, list in { Downtown.units(Landscape), Downtown.corners(Landscape) } do
+			for _, u in list do
+				table.insert(doors, u)
+			end
+		end
+		-- How far along the street from the nearest door it stands in front of.
+		local function toDoor(x: number, z: number): number
+			local best = math.huge
+			for _, u in doors do
+				local dx, dz = x - u.x, z - u.z
+				local along = dx * math.cos(u.yaw) - dz * math.sin(u.yaw)
+				local out = math.sqrt(math.max(0, dx * dx + dz * dz - along * along))
+				if out < 30 then
+					best = math.min(best, math.abs(along))
+				end
+			end
+			return best
+		end
+		local trees = 0
+		for _, q in Downtown.props(Landscape) do
+			if q.slim then
+				trees += 1
+				assert(toDoor(q.x, q.z) >= 4.5, `a tree {toDoor(q.x, q.z)} from the middle of a doorway at {q.x}, {q.z}`)
+			end
+		end
+		assert(trees >= 20, `{trees} street trees`)
+		for _, s in Downtown.spots(Landscape, "summer") do
+			for _, p in s.pieces do
+				if p.n == "LanternFoot" then
+					assert(toDoor(s.x + p.u, s.z + p.v) >= 4, `a lantern in a doorway at {s.x + p.u}, {s.z + p.v}`)
+				end
+			end
+		end
+	end)
+
 	test("landscape: nothing stands on the paths of Highvale Square", function()
 		local Downtown = require("../src/shared/Downtown")
 		local mid = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2

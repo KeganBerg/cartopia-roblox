@@ -308,6 +308,19 @@ local function flowerClump(out: { Piece }, u: number, y: number, v: number, salt
 	table.insert(out, Nature.piece("BedBloom", if salt % 2 == 0 then "flowerA" else "flowerB", "petal", u, y, v, 2, 1.45, spin, bloom, "SmoothPlastic", "fine"))
 end
 
+-- One bush of a hedge, its foot at (u, y, v): leafy, with snow on top in winter.
+local function hedgeBush(out: { Piece }, u: number, y: number, v: number, salt: number, winter: boolean)
+	local spin = hash(salt + 40, 33) * math.pi * 2
+	local bush = ({ "shrubA", "shrubB", "shrubC" })[1 + math.floor(hash(salt + 40, 34) * 3)]
+	local tall = 2.5 + 0.35 * hash(salt + 40, 35)
+	table.insert(out, Nature.piece("BedHedge", bush, "core", u, y, v, 3.2, tall, spin, if winter then "#466340" else "#38652a", "SmoothPlastic", "near"))
+	table.insert(out, Nature.piece("BedHedge", bush, "leaf", u, y, v, 3.2, tall, spin, if winter then "#5d7d52" else "#4f8431", "SmoothPlastic", "fine"))
+	table.insert(out, Nature.piece("BedHedge", bush, "shade", u, y, v, 3.2, tall, spin, if winter then "#3f5c3c" else "#3a6a2c", "SmoothPlastic", "fine"))
+	if winter then
+		table.insert(out, Nature.piece("BedSnow", bush, "cap", u, y, v, 3.2, tall, spin, Nature.SNOW, "Snow", "fine"))
+	end
+end
+
 -- The town's sign on Highvale Square: a navy board in a gilt frame between two brick piers with
 -- stone caps and lanterns, on a stone plinth, a planted bed along its front and lamps on it at night.
 -- (sc, sc): its middle in the square's frame; turn: its front faces the avenues' corner.
@@ -356,10 +369,33 @@ local function townSign(out: { Piece }, sc: number, turn: number, winter: boolea
 		add("BedEdge", "Block", e * 16.65, 1.3, 4.7, 0.7, 1.4, 4.2, brick, "Brick", "near")
 	end
 	add("BedEarth", "Block", 0, 1.15, 4.7, 32.6, 1.1, 4.4, if winter then "#e8eef2" else "#4b3a2c", if winter then "Snow" else "Ground", "near")
-	for k = -3, 3 do
-		add("BedHedge", "Block", k * 4.7, 2.45, 3.75, 4.7, 1.5 + 0.2 * (k % 2), 1.5, if k % 2 == 0 then "#4e7a3c" else "#477237", "Grass", "near")
+	local function at(a: number, q: number): (number, number)
+		return sc + a * math.cos(turn) - q * math.sin(turn), sc - a * math.sin(turn) - q * math.cos(turn)
+	end
+	for k = -6, 6 do
+		local u, v = at(k * 2.5, 3.9)
+		hedgeBush(out, u, 1.45, v, k, winter)
+	end
+	-- Its back, seen from the square: the gilt line again, the square's name over the old brass plate
+	-- (shared/QuestProps), and a low planted bed along the foot.
+	for _, e in { -1, 1 } do
+		add("SignLine", "Block", 0, 8.6 + e * 4.55, -1.04, 35, 0.16, 0.12, gilt, "Metal", "fine")
+		add("SignLine", "Block", e * 17.42, 8.6, -1.04, 0.16, 9, 0.12, gilt, "Metal", "fine")
+	end
+	add("SignBack", "Block", 0, 11, -1.06, 26, 2.9, 0.12, "#1e3a5f", "SmoothPlastic", "near", { ry = turn + math.pi, text = "HIGHVALE SQUARE", tc = "#f3e6c8", ts = "#0b1a2e", pad = 0.04 })
+	add("BedEdge", "Block", 0, 1.1, -5.4, 34, 1, 0.5, brick, "Brick", "near")
+	for _, e in { -1, 1 } do
+		add("BedEdge", "Block", e * 16.75, 1.1, -3.85, 0.5, 1, 2.6, brick, "Brick", "near")
+	end
+	add("BedEarth", "Block", 0, 1, -3.85, 33, 0.9, 2.6, if winter then "#e8eef2" else "#4b3a2c", if winter then "Snow" else "Ground", "near")
+	for k = -7, 7 do
+		local u, v = at(k * 2.15, -3.9)
 		if winter then
-			add("BedSnow", "Block", k * 4.7, 3.3 + 0.1 * (k % 2), 3.75, 4.5, 0.24, 1.3, snow, "Snow", "fine")
+			if k % 2 == 0 then
+				hedgeBush(out, u, 1.3, v, k + 20, true)
+			end
+		else
+			flowerClump(out, u, 1.35, v, k + 30, ({ "#e0455e", "#f2b632", "#f4f1ea" })[1 + k % 3])
 		end
 	end
 	if not winter then
@@ -400,11 +436,15 @@ local function cornerBeds(out: { Piece }, inner: number, winter: boolean, season
 			local brick = "#93503d"
 			add("BedEdge", "Block", mid, 1.1, DEEP - 0.25, long, 1, 0.5, brick, "Brick", "near")
 			add("BedEdge", "Block", LONG - 0.25, 1.1, (DEEP - 0.5) / 2, 0.5, 1, DEEP - 0.5, brick, "Brick", "near")
+			-- (And along the sidewalk, one arm's bricks running past the other's to close the corner.)
+			local first = if alongU then 0 else -0.5
+			add("BedEdge", "Block", (first + LONG) / 2, 1.1, -0.25, LONG - first, 1, 0.5, brick, "Brick", "near")
 			add("BedEarth", "Block", mid - 0.25, 1, (DEEP - 0.5) / 2, long - 0.5, 0.9, DEEP - 0.5, if winter then "#e8eef2" else "#4b3a2c", if winter then "Snow" else "Ground", "near")
-			add("BedHedge", "Block", mid - 0.4, 2.1, 0.85, long - 0.9, 1.6, 1.4, "#4a7439", "Grass", "near")
-			if winter then
-				add("BedSnow", "Block", mid - 0.4, 3, 0.85, long - 1, 0.22, 1.2, "#eef2f5", "Snow", "near")
-			else
+			for a = from + 1.4, LONG - 1.6, 2.7 do
+				local i, j = inner - 2 - a, inner - 2 - 1.15
+				hedgeBush(out, c[1] * (if alongU then i else j), 1.3, c[2] * (if alongU then j else i), math.floor(a * 3) + c[1] * 7 + c[2] * 11 + (if alongU then 50 else 0), winter)
+			end
+			if not winter then
 				local n = 0
 				for a = from + 1.5, LONG - 1.5, 2.15 do
 					n += 1
@@ -441,9 +481,70 @@ end
 -- or "car" for a traffic car picked by seed), at (u, v) from its block's middle, turned turn.
 export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number, slim: boolean? }
 
+-- Where each side of a block's shops have their doors, and where one shop ends and the next begins,
+-- along that side from the block's middle (sides as furniture's: -v, +v, -u, +u).
+type Fronts = { { doors: { number }, seams: { number } } }
+local function fronts(b: any): Fronts
+	local out: Fronts = {}
+	for side = 1, 4 do
+		out[side] = { doors = {}, seams = {} }
+	end
+	for _, l in b.lots do
+		local function shop(u: any)
+			local side = if u.face[2] < 0 then 1 elseif u.face[2] > 0 then 2 elseif u.face[1] < 0 then 3 else 4
+			local at = if side <= 2 then l.x - b.x + u.front[1] else l.z - b.z + u.front[2]
+			if not u.side then
+				table.insert(out[side].doors, at)
+			end
+			table.insert(out[side].seams, at - u.w / 2)
+			table.insert(out[side].seams, at + u.w / 2)
+		end
+		for _, u in Storefront.units(l) do
+			shop(u)
+		end
+		for _, u in Storefront.corners(l) do
+			shop(u)
+			shop(u.other)
+		end
+	end
+	return out
+end
+
+-- The best place near s for a thing `wide` across: out of the shops' doorways, and for a tree (`seam`)
+-- where two shops meet, so its crown hangs between their signs. At most `most` from where it was.
+local DOORWAY = 3.5 -- half a shop's doorway (shared/Storefront)
+local function clearOf(f: { doors: { number }, seams: { number } }?, s: number, wide: number, most: number, seam: boolean): number
+	if not f then
+		return s
+	end
+	local best, least = s, math.huge
+	for k = 0, most * 2 do
+		for _, e in { 1, -1 } do
+			local a = s + e * k / 2
+			if math.abs(a) <= 76 then
+				local cost = k / 2 * (if seam then 0.3 else 1)
+				for _, d in f.doors do
+					cost += 12 * math.max(0, DOORWAY + wide / 2 + 0.5 - math.abs(a - d))
+				end
+				if seam then
+					local near = math.huge
+					for _, q in f.seams do
+						near = math.min(near, math.abs(a - q))
+					end
+					cost += math.min(near, 12)
+				end
+				if cost < least - 1e-6 then
+					best, least = a, cost
+				end
+			end
+		end
+	end
+	return best
+end
+
 -- A block's street furniture: lamps and trees along its sidewalks (block middle cx, cz; half its
 -- span half). In its own frame (u = x - cx).
-local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?, season: string?): { Piece }
+local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?, season: string?, shops: Fronts?): { Piece }
 	local out: { Piece } = {}
 	sidewalk(out, half, park, winter)
 	local edge = half - FURNITURE
@@ -465,22 +566,26 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 		local s = -ends + 12
 		while s < ends - 8 do
 			k += 1
-			local u, v
-			if side == 1 then
-				u, v = s, -edge
-			elseif side == 2 then
-				u, v = s, edge
-			elseif side == 3 then
-				u, v = -edge, s
-			else
-				u, v = edge, s
+			local front = shops and shops[side]
+			local function spot(a: number): (number, number)
+				if side == 1 then
+					return a, -edge
+				elseif side == 2 then
+					return a, edge
+				elseif side == 3 then
+					return -edge, a
+				end
+				return edge, a
 			end
+			local u, v = spot(s)
 			-- (Which way the street is from here: a lamp's arm and a parked car face it.)
 			local toStreet = if side == 1 then 0 elseif side == 2 then math.pi elseif side == 3 then HALF_PI else -HALF_PI
 			if k % 2 == 1 then
 				-- Cast-iron lanterns with the town's banner (shared/StreetKit), on the sidewalk's top,
 				-- on every other lamp slot (the slots between stay clear: cars park only between them).
 				if k % 4 == 1 then
+					-- (Stepped aside from a doorway if it would stand in one.)
+					u, v = spot(clearOf(front, s, 2.5, 5, false))
 					StreetKit.lamp(out, StreetKit.LOOKS.highvale, u, v, WALK, toStreet, winter, seed * 16 + side * 4 + k, true)
 					if season == "winter" then
 						Seasonal.wreath(out, u, v, WALK, toStreet, 0.375, 5.6)
@@ -488,7 +593,11 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				end
 				if not park and hash(seed * 4 + side, k + 20) < 0.4 then
 					-- Highvale's cast-iron bin (shared/DistrictKit).
-					DistrictKit.bin(out, DistrictKit.KITS.highvale, u + (if side >= 3 then 0 else 3.2), v + (if side <= 2 then 0 else 3.2), WALK, toStreet, winter)
+					local lamp = if side <= 2 then u else v
+					local right, left = lamp + 3.2, lamp - 3.2
+					-- (On whichever side of the lamp is further from a door.)
+					local bu, bv = spot(if math.abs(clearOf(front, left, 2, 5, false) - left) < math.abs(clearOf(front, right, 2, 5, false) - right) then left else right)
+					DistrictKit.bin(out, DistrictKit.KITS.highvale, bu, bv, WALK, toStreet, winter)
 				end
 			elseif not park and hash(seed * 4 + side, k) < 0.3 then
 				-- A car parked at the kerb, facing the way the traffic on its side goes, and a meter.
@@ -498,6 +607,8 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				prop("car", cu, cv, if side == 1 then HALF_PI elseif side == 2 then -HALF_PI elseif side == 3 then math.pi else 0, { y = 0, seed = seed * 100 + side * 30 + k })
 				prop("prop:meter", u, v, toStreet)
 			elseif not park and hash(seed * 4 + side, k + 90) < 0.65 then
+				-- (Between two shops, so its crown hides neither's sign.)
+				u, v = spot(clearOf(front, s, 2.6, 8, true))
 				-- A steel grate round its foot (a white snow square in winter looked stuck on).
 				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = WALK + 0.02, v = v, w = 4.4, h = 0.12, d = 4.4, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
 				-- (Its iron rim and the open earth in the middle.)
@@ -509,6 +620,7 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.2 * hash(seed + k, side), reach = 700, slim = true })
 			elseif not park then
 				local r = hash(seed * 4 + side, k + 130)
+				u, v = spot(clearOf(front, s, if r < 0.3 then 7.2 elseif r < 0.48 then 7 else 4, 7, false))
 				if r < 0.3 then
 					DistrictKit.bench(out, DistrictKit.KITS.highvale, u, v, WALK, toStreet, winter)
 				elseif r < 0.48 and not cart then
@@ -805,7 +917,7 @@ function Downtown.spots(Landscape: any, season: string?): { Spot }
 		end
 	end
 	for _, b in layout(Landscape) do
-		local street = furniture(b.half, b.seed, winter, b.park, nil, season)
+		local street = furniture(b.half, b.seed, winter, b.park, nil, season, fronts(b))
 		-- The alleys between its buildings: bins, crates and fire escapes at each mouth (shared/Metro's).
 		for k, a in KIT.alleys(b) do
 			for _, e in { -1, 1 } do
@@ -861,7 +973,7 @@ function Downtown.props(Landscape: any): { { [string]: any } }
 	local out = {}
 	for _, b in layout(Landscape) do
 		local list: { Prop } = {}
-		furniture(b.half, b.seed, false, b.park, list)
+		furniture(b.half, b.seed, false, b.park, list, nil, fronts(b))
 		for _, q in list do
 			table.insert(out, { name = q.name, x = b.x + q.u, y = Landscape.CITY_Y + q.y, z = b.z + q.v, yaw = q.turn, seed = q.seed, scale = q.scale, reach = q.reach, slim = q.slim })
 		end
