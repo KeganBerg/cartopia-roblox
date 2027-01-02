@@ -90,6 +90,9 @@ jobs:
       - name: Check a town's buildings land and grow into their places
         run: lune run tools/emulate/landing.luau build/place.rbxl
 
+      - name: Check what players pick up comes up in their hand
+        run: lune run tools/emulate/held.luau build/place.rbxl
+
       - name: Check every car's brakes stay with its wheels
         run: lune run tools/emulate/brakes.luau build/place.rbxl
 

@@ -188,6 +188,44 @@ for _, s in SCENES do
 	-- (Drawn again with nothing of yours behind it.)
 	BuildLand._late()
 end
+-- Cleared away: it sinks; the server takes it once it's down. (And back, if it never does.)
+do
+	local have = view.buildings["h1"]
+	local m = have.model
+	local before = partsOf()
+	local from = total
+	if out then
+		film(before, from, 40)
+	end
+	local rest = before[1].CFrame
+	local secs = BuildLand.sink(m)
+	assert(secs > 0.2 and #BuildLand._ones == 1)
+	local o = BuildLand._ones[1]
+	local n = math.ceil(secs * FPS)
+	if out then
+		film(before, from + 40, n, true)
+	else
+		for _ = 1, n do
+			BuildLand.step(1 / FPS)
+		end
+	end
+	for i, p in o.parts do
+		assert(p.CFrame.Position.Y + p.Size.Magnitude / 2 < o.rest[i].Position.Y, "down")
+		assert(p.CFrame.Position.Y < 3, "out of sight")
+	end
+	if out then
+		town(around({}))
+		BuildLand.step(1 / FPS)
+		film(partsOf(), from + 40 + n, 80 - n, true)
+	else
+		for _ = 1, 200 do
+			BuildLand.step(1 / FPS)
+		end
+		assert(before[1].CFrame == rest)
+	end
+	assert(#BuildLand._ones == 0)
+	total += 120
+end
 print("checks ok")
 if not out then
 	return

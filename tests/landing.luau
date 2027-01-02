@@ -22,6 +22,14 @@ return function(test)
 		assert(k == "grow" and far == 6, "its roof starts where it was")
 		assert(Landing.kind(look(), look()) == nil, "a colour, or streamed back in")
 	end)
+	test("landing: one cleared away sinks out of sight, and is back if it's never taken", function()
+		for _, far in { 4, 40, 90 } do
+			local long = Landing.sinking(far)
+			assert(long < 0.5 and Landing.touch("sink", far) == 0 and Landing.at("sink", far, 0) == 0)
+			assert(Landing.at("sink", far, long) == -far and Landing.at("sink", far, long + 1) == -far)
+			assert(Landing.at("sink", far, long + 3) == nil)
+		end
+	end)
 	test("landing: smooth, quick, and ends in its place", function()
 		for _, c in { { "drop", 2.5 }, { "drop", 9 }, { "set", 1.2 }, { "grow", 1.6 }, { "grow", 40 } } do
 			local kind, far = c[1], c[2]

@@ -1,12 +1,14 @@
 --!strict
--- How a town building comes down when it's placed, moved or merged, and comes up when it's upgraded
+-- How a town building comes down when it's placed, moved or merged, comes up when it's upgraded, and goes
+-- down into the ground when it's cleared away
 -- (client/BuildLand moves it): how far off its place it is at each moment. Looks only.
 
 local Landing = {}
 
 -- drop: falls the last few studs and lands. set: a short one (turned, or a new look no taller).
 -- grow: up out of the ground, from as tall as it was.
-export type Kind = "drop" | "set" | "grow"
+-- sink: down out of sight, and stays there for the server to take it away.
+export type Kind = "drop" | "set" | "grow" | "sink"
 -- What's known of a building: where its lot's middle is, its level, how many are merged in it, how tall.
 export type Look = { x: number, z: number, turn: number, level: number, merged: number, tall: number }
 
@@ -14,6 +16,7 @@ export type Look = { x: number, z: number, turn: number, level: number, merged: 
 Landing.LEAD = 0.1
 local TALLER = 1.5 -- studs: less than this much taller is no growing
 local REBOUND = 0.15 -- seconds
+local GONE = 2.5 -- seconds under the ground: still there after that, it wasn't taken away, and is back
 
 -- What to do with one that's just been drawn: `was` is how it looked before (nil: not there).
 function Landing.kind(was: Look?, now: Look): (Kind?, number)
@@ -35,13 +38,25 @@ function Landing.kind(was: Look?, now: Look): (Kind?, number)
 	return nil, 0
 end
 
--- Seconds until it touches down (grow: until it starts).
+-- Seconds it takes to sink.
+function Landing.sinking(far: number): number
+	return math.clamp(0.26 + far / 200, 0.3, 0.48)
+end
+
+-- Seconds until it touches down (grow, sink: until it starts).
 function Landing.touch(kind: Kind, far: number): number
+	if kind == "sink" then
+		return 0
+	end
 	return Landing.LEAD + (if kind == "grow" then 0 else math.clamp(0.12 * math.sqrt(far), 0.13, 0.34))
 end
 
 -- Studs over its place `t` seconds in, or nil once it's done.
 function Landing.at(kind: Kind, far: number, t: number): number?
+	if kind == "sink" then
+		local long = Landing.sinking(far)
+		return if t > long + GONE then nil else -far * math.min(t / long, 1) ^ 2
+	end
 	t -= Landing.LEAD
 	if kind == "grow" then
 		local k = math.max(t, 0) / 0.6

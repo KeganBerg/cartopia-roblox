@@ -1,6 +1,7 @@
 --!strict
 -- Your own town's buildings land with a little weight as you place, move, turn or merge them, and come up
 -- out of the ground as you upgrade them (shared/Landing says how), with dust round the foot and a low thud.
+-- One you clear away sinks into it.
 -- On this screen only: the server has them in their place from the start. Only what your own doing changed:
 -- nothing moves as a town loads, streams in or changes colour.
 
@@ -209,6 +210,20 @@ function BuildLand.begin(m: Model, kind: string, far: number)
 	table.insert(ones, o)
 	shift(o, Landing.at(kind, far, 0) or 0)
 	again()
+end
+
+-- You're clearing `m` away: it sinks. Seconds to wait before it's really taken (the server takes it at once).
+function BuildLand.sink(m: Model): number
+	if not BuildLand.ON or BuildLand.moving(m) or not m.PrimaryPart or (require(script.Parent:WaitForChild("Prefs")) :: any).reduceMotion() then
+		return 0
+	end
+	local look = lookOf(m)
+	if not look or alive(m) or under(m) then
+		return 0
+	end
+	local far = look.tall + 2
+	BuildLand.begin(m, "sink", far)
+	return Landing.sinking(far)
 end
 
 function BuildLand.step(dt: number)
