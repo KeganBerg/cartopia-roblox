@@ -83,7 +83,11 @@ return function(Rooms: any, K: any): { [string]: () -> Out }
 		K.endWall(out, U, 0, H, 1, 360)
 		K.roof(out, -U, U, 0, T.HALL, H, 370, 24)
 		K.shell(out, U, 0, T.HALL, H, { T.HALF + 5, T.HIGH + 3 })
-		K.sign(out, "OUT TO SEA", 0, T.HIGH + 3, T.HALL - 2.6, 20, 4)
+		-- (Hung down in its mouth on two rods: higher up, the lava's clock on the screen would cover it.)
+		K.sign(out, "OUT TO SEA", 0, 17.2, T.HALL - 2.6, 18, 3.6)
+		for _, e in { -1, 1 } do
+			box(out, "SignRod", "Block", e * 7.4, 24.4, T.HALL - 2.5, 0.35, 10.8, 0.35, "#23262a", "Metal", { lod = "near" })
+		end
 		K.coal(out, -30, 16, 21)
 		K.coal(out, 31, 60, 22)
 		K.anvil(out, 30, 18, 0.7)

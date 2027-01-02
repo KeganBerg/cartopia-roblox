@@ -162,7 +162,7 @@ return function(test)
 	end)
 
 	test("eruption: a full wave sends the next one down to the wave after, never into a taken box", function()
-		local run = setmetatable({ down = {}, long = { [1] = 21.7, [3] = 12 } }, { __index = Server })
+		local run = setmetatable({ down = {}, tried = {}, long = { [1] = 21.7, [3] = 12 } }, { __index = Server })
 		local waves = #E.WAVES
 		for uid = 1, E.SLOTS * waves do
 			local go = run:join(uid, NOON - 30)
@@ -172,6 +172,23 @@ return function(test)
 		assert(run:join(2, NOON - 30) == NOON, "asking twice loses the place")
 		local order = run:called(NOON - 5)
 		assert(#order == E.SLOTS and order[1][1] == 3 and order[E.SLOTS][1] == 1, "the longest car isn't at the back")
+		-- Caught, and down again: somebody who's had no go yet takes their place, and they go a wave later.
+		local s = setmetatable({ down = {}, tried = {}, runs = {}, long = {} }, { __index = Server })
+		local t = NOON + 20
+		for uid = 1, E.SLOTS do
+			s:begin(uid, NOON, 0, 0)
+			assert(s:again(uid, t) == NOON + E.WAVES[2], "not down again")
+		end
+		local go, moved, to = s:join(50, t)
+		assert(go == NOON + E.WAVES[2] and moved == 1 and to == NOON + E.WAVES[3], `{go} {moved} {to}`)
+		go, moved = s:join(1, t)
+		assert(go == NOON + E.WAVES[3] and moved == nil, "a repeat try pushed somebody out")
+		-- (Everything full of first-timers: nobody's moved.)
+		for uid = 51, 50 + 2 * E.SLOTS do
+			s:join(uid, t)
+		end
+		assert(s:join(99, t) == nil, "pushed a first-timer out")
+		assert(E.after(t) == NOON + 1800, "the next eruption's at half past")
 	end)
 
 	test("eruption: a clean drive beats the lava; Gold takes boost and nerve; a tongue saves seconds", function()

@@ -139,6 +139,11 @@ function Eruption.nextWave(unix: number): (number, number)
 	return Eruption.next(at + Eruption.OVER + 1), 1
 end
 
+-- When the eruption after this one blows.
+function Eruption.after(unix: number): number
+	return Eruption.next(Eruption.next(unix) + Eruption.OVER + 1)
+end
+
 -- ---- The shakes --------------------------------------------------------------------------------------------
 
 local function roll(seed: number): () -> number

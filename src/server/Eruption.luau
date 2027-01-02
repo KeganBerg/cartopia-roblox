@@ -45,6 +45,7 @@ function Server.new(opts: any): any
 			return tostring(Eruption.week(clock()))
 		end, Server.MOST, "LavaRun"),
 		down = {} :: { [number]: number }, -- by when their wave goes
+		tried = {} :: { [number]: number }, -- the eruption they last had a go in
 		long = {} :: { [number]: number }, -- how long their car is
 		runs = {} :: { [number]: Run },
 	}, Server)
@@ -66,28 +67,40 @@ function Server.near(x: number, y: number, z: number): boolean
 end
 
 -- Down for the next wave with a box free: when it goes. Nil if every one left this eruption's full.
-function Server.join(self: any, userId: number, now: number): number?
+-- Somebody who hasn't had a go this eruption comes before anyone who has: they take the box of one of
+-- those, who's moved to a later wave if there's room (the second and third results: who, and when they go
+-- now, if they still do).
+function Server.join(self: any, userId: number, now: number): (number?, number?, number?)
 	local first = Eruption.nextWave(now)
+	local this = Eruption.next(now)
 	local go = first
 	while go - first < 300 do
 		local n = 0
+		local again: number? = nil
 		for uid, at in self.down do
 			if at == go and uid ~= userId then
 				n += 1
+				if self.tried[uid] == this and (again == nil or uid < again) then
+					again = uid
+				end
 			end
 		end
 		if n < Eruption.SLOTS then
 			self.down[userId] = go
 			return go
+		elseif again and self.tried[userId] ~= this then
+			self.down[userId] = go
+			self.down[again] = nil
+			return go, again, (self:join(again, now))
 		end
 		go = Eruption.nextWave(go)
 	end
 	return nil
 end
--- Caught: down for the next wave, if there's another this eruption.
+-- Caught: down for the next wave with room, if there's another this eruption.
 function Server.again(self: any, userId: number, now: number): number?
 	local go = Eruption.nextWave(now)
-	return if go - now < 200 then self:join(userId, now) else nil
+	return if go - now < 200 then (self:join(userId, now)) else nil
 end
 -- Everyone whose wave's count has come, off the list.
 function Server.called(self: any, now: number): { { number } }
@@ -109,6 +122,7 @@ function Server.called(self: any, now: number): { { number } }
 	return out
 end
 function Server.begin(self: any, userId: number, go: number, x: number, z: number)
+	self.tried[userId] = Eruption.next(go)
 	self.runs[userId] = { goAt = go, next = 1, x = x, z = z, lastSeen = go, stray = 0 }
 end
 function Server.leave(self: any, userId: number)
@@ -118,6 +132,7 @@ end
 function Server.forget(self: any, userId: number)
 	self:leave(userId)
 	self.long[userId] = nil
+	self.tried[userId] = nil
 	self.stunts.bests[userId] = nil
 	self.stunts.lastRun[userId] = nil
 end
@@ -312,7 +327,11 @@ function Server.start(remotes: Instance, opts: any): any
 			else
 				-- (a: how long their car is, as their screen measured it: only for who waits where.)
 				self.long[uid] = if type(a) == "number" and a > 4 and a < 30 then a else nil
-				local go = self:join(uid, now)
+				local go, moved, to = self:join(uid, now)
+				local other = moved and Players:GetPlayerByUserId(moved)
+				if other then
+					event:FireClient(other, { op = "moved", go = to })
+				end
 				event:FireClient(player, if go then { op = "down", go = go } else { op = "no", why = "full" })
 			end
 		elseif op == "quit" then
