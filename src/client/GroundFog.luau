@@ -68,6 +68,12 @@ local lastLook = -math.huge
 local lastLay = -math.huge
 local roofed = false
 local sunward = Vector3.yAxis -- towards the light (shared/SunPath)
+-- What client/FogWake needs to match the banks: their colour, how much of the light they take, and the time they drift by.
+GroundFog.shade, GroundFog.takes, GroundFog.t = Color3.new(1, 1, 1), 1, 0
+-- Where this player's car is going through it, and how hard (0..1): the banks there thin a little, and close again.
+GroundFog.opened, GroundFog.opening = Vector3.zero, 0
+GroundFog.PART, GroundFog.PART_REACH = 0.35, 48 -- how much a bank thins at the car, and how far off it's whole again
+local parted = 0 -- `opening`, eased
 local under: number? = nil -- the ground's height under the camera
 
 local rayParams = RaycastParams.new()
@@ -279,6 +285,8 @@ function GroundFog.step(now: number, t: number, dt: number)
 	-- (Most at sunrise and sunset; at noon fog is evenly white, and by moonlight only a breath.)
 	local glow = math.max(0.45 * dusk, 0.35 * night)
 	local live = 0
+	parted = ease(parted, GroundFog.opening, dt, 0.8)
+	GroundFog.shade, GroundFog.takes, GroundFog.t = plain, 1 - GroundFog.MOONGLOW * night - 0.65 * dusk, t
 	local spare: Wisp? = nil
 	for i, o in wisps do
 		if o.on then
@@ -301,6 +309,10 @@ function GroundFog.step(now: number, t: number, dt: number)
 					local wide = o.part.Size.X / GroundFog.SPREAD / GroundFog.SIZE
 					local gone, full = GroundFog.NEAR_GONE * wide, GroundFog.NEAR_FULL * wide
 					local near = math.clamp((to.Magnitude - gone) / (full - gone), 0, 1)
+					if parted > 0.01 then
+						local by = math.clamp((q - GroundFog.opened).Magnitude / (GroundFog.PART_REACH * wide), 0, 1)
+						near *= 1 - GroundFog.PART * parted * (1 - by * by * (3 - 2 * by))
+					end
 					local m = 1 - show * o.amount * near
 					if math.abs(m - o.shown) > 0.004 then
 						o.shown = m
@@ -314,7 +326,7 @@ function GroundFog.step(now: number, t: number, dt: number)
 						o.tint = key
 						o.air.Color = ColorSequence.new(c)
 						-- (By night and at dusk it holds some light of its own, or it's as dark as the street it lies on.)
-						o.air.LightInfluence = 1 - GroundFog.MOONGLOW * night - 0.65 * dusk
+						o.air.LightInfluence = GroundFog.takes
 					end
 				end
 			end

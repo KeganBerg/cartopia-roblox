@@ -73,6 +73,13 @@ function FogLook.scatter(cos: number): number
 	return math.clamp((hg(math.clamp(cos, -1, 1)) - low) / (high - low), 0, 1)
 end
 
+-- How much a car stirs the fog it drives through, 0..1, for its speed (studs a second, either way): nothing
+-- at a crawl, and no more past a good cruising speed.
+FogLook.STIR_FROM, FogLook.STIR_FULL = 24, 85
+function FogLook.stir(speed: number): number
+	return smooth(FogLook.STIR_FROM, FogLook.STIR_FULL, math.abs(speed))
+end
+
 -- How strongly a lamp lights the fog under it, 0..1, for how much fog there is.
 function FogLook.lampLit(k: number): number
 	return smooth(0, 0.6, k)

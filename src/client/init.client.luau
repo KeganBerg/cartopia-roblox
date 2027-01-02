@@ -424,6 +424,7 @@ local LATE = {
 	"AwayLife", -- other players' towns' cars, driving round their roads
 	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night
 	"FogLight", -- the warm fog lying under the street lamps at night
+	"FogWake", -- the fog curling off a car driving through it
 	"CarLamps", -- head and tail lamps lit on every car that's driving at night
 	"HubTrees", -- the Hub square's and Motor Row's trees
 	"HubCrowds", -- the fans at the stunt park and Car Soccer, and the trees behind them

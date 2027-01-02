@@ -62,4 +62,10 @@ return function(test)
 		assert(FogLook.coneSeen(170, 0, 160) == 0)
 		assert(FogLook.coneSeen(20, 90, 160) == 0, "none from overhead")
 	end)
+
+	test("foglook: a car stirs it more the faster it goes, never at a crawl", function()
+		assert(FogLook.stir(0) == 0 and FogLook.stir(15) == 0 and FogLook.stir(-10) == 0)
+		assert(FogLook.stir(40) > 0 and FogLook.stir(60) > FogLook.stir(40))
+		assert(FogLook.stir(85) == 1 and FogLook.stir(400) == 1)
+	end)
 end

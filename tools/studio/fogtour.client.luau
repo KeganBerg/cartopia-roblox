@@ -168,6 +168,45 @@ for _, s in order do
 		print("FOGFAIL", s[1], why)
 	end
 end
+-- A car driving through it, from its chase camera: client/FogWake's curls, at three strengths.
+pcall(function()
+	local FogWake, FogLook = require(Client:WaitForChild("FogWake")), require(Shared.FogLook)
+	local real, peak = FogLook.thickness, FogWake.PEAK
+	FogLook.thickness = function()
+		return 1 -- (in a bank all the way: the most it ever is)
+	end
+	local s = STOPS[1]
+	put:InvokeServer(s[2])
+	local road = s[2] - Vector3.new(0, 4, 0)
+	local face = CFrame.lookAt(Vector3.zero, s[3])
+	for _, h in { "night", "sunset" } do
+		hour(h)
+		task.wait(8)
+		for _, k in { peak, peak * 0.6 } do
+			FogWake.PEAK = k
+			local car = require(Shared.Models.Builder).build("gtr")
+			car.Parent = workspace
+			words.Text = string.format("TEST BUILD (Claude)  driving %s, strength %.2f", h, k)
+			print(string.format("FOGDRIVE %s strength %.2f, 6 s: picture at 2 s and 4 s", h, k))
+			local from, frames, was = os.clock(), 0, os.clock()
+			while os.clock() - from < 6 do
+				local now = os.clock()
+				local at = face + road + s[3] * (90 * (now - from) % 300)
+				car:PivotTo(at * CFrame.Angles(0, math.pi, 0))
+				view = CFrame.lookAt((at * CFrame.new(0, 11, 27)).Position, (at * CFrame.new(0, 4, -12)).Position)
+				FogWake.car("tour", nil, at * CFrame.new(0, 3, 0), 90, 20, now - was)
+				was = now
+				frames += 1
+				RunService.RenderStepped:Wait()
+			end
+			print(string.format("FOGDRIVE %s fps %.1f", h, frames / 6))
+			FogWake.drop("tour")
+			car:Destroy()
+			task.wait(2)
+		end
+	end
+	FogWake.PEAK, FogLook.thickness = peak, real
+end)
 -- The player's own town from above, where nothing may hide a building.
 view = nil
 pcall(require(Client.TownCamera).setWalking, false)

@@ -32,6 +32,7 @@ local DustFx = require(script.Parent:WaitForChild("DustFx")) :: any
 local SpeedWake = require(script.Parent:WaitForChild("SpeedWake")) :: any
 local SnowTracks = require(script.Parent:WaitForChild("SnowTracks")) :: any
 local WetRoads = require(script.Parent:WaitForChild("WetRoads")) :: any
+local FogWake = require(script.Parent:WaitForChild("FogWake")) :: any
 local RainGlass = require(script.Parent:WaitForChild("RainGlass")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local OtherBoarding = require(script.Parent:WaitForChild("OtherBoarding")) :: any
@@ -223,6 +224,7 @@ local function forget(player: Player)
 	SpeedWake.drop(tostring(player.UserId))
 	SnowTracks.drop(tostring(player.UserId))
 	WetRoads.drop(tostring(player.UserId))
+	FogWake.drop(tostring(player.UserId))
 	RainGlass.drop(tostring(player.UserId))
 end
 
@@ -381,6 +383,7 @@ local function step(dt: number)
 		SpeedWake.other(key, root.CFrame, car.vel, d, dt, root.Parent)
 		SnowTracks.car(key, car.rig, root.CFrame, d)
 		WetRoads.car(key, car.rig, root.CFrame, speed, d)
+		FogWake.car(key, car.rig, root.CFrame, speed, d, dt)
 		RainGlass.car(key, car.model, speed, d)
 	end
 	for player in cars do
