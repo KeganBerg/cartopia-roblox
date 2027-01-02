@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("TownDetail")) :: any
 local Street = require(Shared:WaitForChild("StreetDetail")) :: any
+local Yard = require(Shared:WaitForChild("TownYard")) :: any
 local Park = require(Shared:WaitForChild("ParkDetail")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Detail = require(script.Parent.Detail)
@@ -257,9 +258,21 @@ local function at(root: Instance, frame: CFrame, places: { { number } }): { Base
 	return out
 end
 
--- The plain pieces of a decoration that its own list stands in for.
+-- The plain pieces of a decoration that its own list stands in for, or a building's round bushes and
+-- flowers (shared/TownYard plants).
 function TownDetail.stoodIn(model: Model): { BasePart }
 	local kind = `decor:{model:GetAttribute("Def")}`
+	if not Street.pieces(kind, Catalog.SEASON, model:GetAttribute("Level")) then
+		if not model:FindFirstChild("Lot") then
+			return {}
+		end
+		local balls = {}
+		for _, one in Yard.plants(TownDetail.read(model), model:GetAttribute("Grown") :: number?) do
+			local b = one.b
+			table.insert(balls, { (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2 })
+		end
+		return if #balls > 0 then at(model, TownDetail.frame(model), balls) else {}
+	end
 	local places = table.clone(Street.hides(kind, Catalog.SEASON) or {})
 	local _, more = Street.garden(kind, Catalog.SEASON, function()
 		return boxes(model)

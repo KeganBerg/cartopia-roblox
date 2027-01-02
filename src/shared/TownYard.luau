@@ -6,6 +6,15 @@
 -- Part of shared/TownDetail, which works out the building itself and passes its helpers in (c). All of
 -- it keeps to the building's own lot and clear of everything the model has there.
 
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local Nature = shared("Nature")
+
 local TownYard = {}
 
 type Box = { [string]: any }
@@ -13,6 +22,87 @@ type Face = { [string]: any }
 
 local SNOW = "f1f5f7"
 local GREENS = { "2f6e37", "3c7f41", "27602f" }
+
+-- The plain balls that stand for bushes and flowers on the buildings' models: real leaves and petals go
+-- in their place (the client takes the balls off the screen: client/TownDetail stoodIn). By colour:
+-- the smallest and biggest that's one (bowling balls and fruit share a colour or two).
+local LEAFY: { [string]: { number } } = {
+	["43a047"] = { 1.1, 3 }, ["2e7d32"] = { 0.45, 3 }, ["1e5921"] = { 0.8, 3 }, ["216025"] = { 0.6, 3 }, ["388e3c"] = { 1.5, 3 }, ["558b2f"] = { 0.5, 1 },
+	["66bb6a"] = { 1, 4.6 }, ["7cb342"] = { 0.35, 0.8 }, ["2e5d3a"] = { 1.8, 3.2 }, ["356b43"] = { 1.8, 3.2 }, ["3c7a4c"] = { 1.2, 2.2 },
+}
+-- (A flower's heart, and its size: 0.45 to 1.3 but for these.)
+local PETALS: { [string]: string } = {
+	ff4081 = "#ffd23f", ffeb3b = "#e08a1e", ffffff = "#ffd23f", ec407a = "#ffd23f", ab47bc = "#ffd23f", ef5350 = "#ffd23f", ffca28 = "#e08a1e", f06292 = "#ffd23f",
+	ff7043 = "#ffd23f", ce93d8 = "#ffd23f", fff176 = "#e08a1e", fdd835 = "#e08a1e",
+}
+local SIZES: { [string]: { number } } = { ffeb3b = { 0.75, 1.3 }, ff7043 = { 0.75, 1 }, f06292 = { 0.45, 0.56 } }
+export type Plant = { b: Box, petal: string? }
+function TownYard.plants(boxes: { Box }, grown: number?): { Plant }
+	local k = grown or 1
+	local out: { Plant } = {}
+	local buds: { Box } = {}
+	for _, b in boxes do
+		local w, h, d = (b.x1 - b.x0) / k, (b.y1 - b.y0) / k, (b.z1 - b.z0) / k
+		if b.block or b.slope or b.pane or b.lamp or b.vehicle or b.m == "Neon" or math.abs(w - d) > 0.12 * w or h < w * 0.6 or h > w * 1.25 then
+			continue
+		end
+		local leafy = LEAFY[b.c]
+		if leafy and w >= leafy[1] and w <= leafy[2] then
+			table.insert(out, { b = b })
+		elseif PETALS[b.c] and w >= (SIZES[b.c] or { 0.45 })[1] and w <= (SIZES[b.c] or { 0, 1.3 })[2] then
+			table.insert(buds, b)
+		end
+	end
+	-- (A flower has another, or leaves, right by it.)
+	for i, b in buds do
+		local function by(o: Box): boolean
+			local x, y, z = (b.x0 + b.x1 - o.x0 - o.x1) / 2, (b.y0 + b.y1 - o.y0 - o.y1) / 2, (b.z0 + b.z1 - o.z0 - o.z1) / 2
+			return math.sqrt(x * x + y * y + z * z) < (b.x1 - b.x0 + o.x1 - o.x0) / 2 + 0.9 * k
+		end
+		local near = false
+		for j, o in buds do
+			near = near or (i ~= j and by(o))
+		end
+		for _, o in out do
+			near = near or (o.petal == nil and by(o.b))
+		end
+		if near then
+			table.insert(out, { b = b, petal = PETALS[b.c] })
+		end
+	end
+	return out
+end
+
+-- Plants of shared/Nature's kit (far: their leaves and petals seen from far off too).
+function TownYard.plant(c: any, grow: ({ any }) -> (), far: boolean)
+	local list: { any } = {}
+	grow(list)
+	for _, q in list do
+		local role = string.match(q.mesh, ":(%w+)$")
+		c.add({ n = q.n, mesh = q.mesh, x = q.u, y = q.y, z = q.v, w = q.w, h = q.h, d = q.d, ry = q.ry, c = string.lower(string.sub(q.c, 2)), m = q.m, s = "Mesh", far = far and role ~= "shade" and role ~= "heart" and role ~= "stem" })
+	end
+end
+
+-- The model's own bushes and flowers, grown for real. (First of all a building's detail, so that its
+-- limit never leaves one out: their balls are gone.)
+function TownYard.grow(c: any)
+	c.planted = {}
+	for i, one in TownYard.plants(c.boxes) do
+		local b = one.b
+		c.planted[b] = true
+		local w, h = b.x1 - b.x0, b.y1 - b.y0
+		local x, z = (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2
+		local salt = c.seed % 997 + i * 7
+		TownYard.plant(c, function(out)
+			if one.petal then
+				-- (A bud's a clump, its stems down where the ball sat.)
+				Nature.flowers(out, "Yard", x, b.y0 - h * 0.08, z, w * 1.25, salt, "#" .. b.c, one.petal)
+			else
+				Nature.bush(out, "Yard", x, b.y0, z, w * 1.1, h * 1.06, salt, c.winter)
+			end
+		end, true)
+	end
+end
 
 -- How far from a wall its lot's edge is.
 local function room(f: Face, lot: Box): number
@@ -179,6 +269,13 @@ function TownYard.dress(c: any)
 		add({ x = x, y = y, z = z, w = w, h = h, d = d, c = col, m = m, s = "Drop" })
 	end
 
+	local function plant(grow: ({ any }) -> ())
+		TownYard.plant(c, grow, false)
+	end
+	local function cover(x: number, y: number, z: number, w: number, d: number, deep: number)
+		add(Nature.cover(x, y, z, w, d, deep, math.floor(chance() * 9999)))
+	end
+
 	-- What's out in the open gets snow: gathered before our own things go in.
 	local open: { Box } = {}
 	if c.winter then
@@ -301,10 +398,11 @@ function TownYard.dress(c: any)
 	end
 
 	-- ---- Bushes: berries in winter, blossom the rest of the year, on a bed of earth
+	local planted: { [Box]: boolean } = c.planted
 	for _, b in c.boxes do
 		local w, h, d = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
 		local r, g, bl = tonumber(string.sub(b.c, 1, 2), 16) or 0, tonumber(string.sub(b.c, 3, 4), 16) or 0, tonumber(string.sub(b.c, 5, 6), 16) or 0
-		if b.block or b.vehicle or b.y0 > 0.75 or math.max(w, d) > 3.2 or math.min(w, d, h) < 1.2 or math.abs(w - d) > 0.3 or math.abs(w - h) > 0.7 or not (g > r * 1.35 and g > bl * 1.25) then
+		if planted[b] or b.block or b.vehicle or b.y0 > 0.75 or math.max(w, d) > 3.2 or math.min(w, d, h) < 1.2 or math.abs(w - d) > 0.3 or math.abs(w - h) > 0.7 or not (g > r * 1.35 and g > bl * 1.25) then
 			continue
 		end
 		local x, y, z = (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2
@@ -327,11 +425,9 @@ function TownYard.dress(c: any)
 
 	-- ---- Along the front wall: flower beds at home, an evergreen in a tub at each end of a shop
 	local function shrub(x: number, y: number, z: number, size: number)
-		local col = GREENS[math.floor(chance() * 3) + 1]
-		drop(x, y + size * 0.38, z, size, size * 0.95, size, col, "Grass")
-		if c.winter then
-			drop(x, y + size * 0.74, z, size * 0.74, size * 0.3, size * 0.74, SNOW, "Snow")
-		end
+		plant(function(out)
+			Nature.bush(out, "Bed", x, y, z, size * 1.05, size * 0.95, math.floor(chance() * 9999), c.winter)
+		end)
 	end
 	for _, f in c.faces do
 		local L = f.u1 - f.u0
@@ -387,11 +483,9 @@ function TownYard.dress(c: any)
 								-- (Heather and hellebores now; brighter ones in the warm months.)
 								local cols = if c.winter then { "b05c9c", "f2eef2", "8e4a86" } else { "ec407a", "ffd54f", "ffffff", "ff7043" }
 								local col = cols[math.floor(chance() * #cols) + 1]
-								drop(x, base + 0.34, z, 0.62, 0.4, 0.62, "3a6b3c", "Grass")
-								for k = 1, 4 do
-									local t = k * 1.57 + chance()
-									drop(x + math.cos(t) * 0.17, base + 0.54 + chance() * 0.1, z + math.sin(t) * 0.17, 0.22, 0.24, 0.22, col, "SmoothPlastic")
-								end
+								plant(function(out)
+									Nature.flowers(out, "Bed", x, base + 0.18, z, 0.85, math.floor(chance() * 9999), "#" .. col, if col == "ffd54f" then "#e08a1e" else "#ffd23f")
+								end)
 							end
 						end
 					end
@@ -414,13 +508,11 @@ function TownYard.dress(c: any)
 						block(x - 0.62, x + 0.62, g - 0.05, g + 1.05, z - 0.62, z + 0.62, "4a545b", "Concrete", nil, true)
 						block(x - 0.72, x + 0.72, g + 1.03, g + 1.22, z - 0.72, z + 0.72, "5d686f", "Concrete")
 						block(x - 0.55, x + 0.55, g + 1.15, g + 1.26, z - 0.55, z + 0.55, "4d3b2e", "Ground")
-						local col = GREENS[1]
-						for i, t in { { 1.3, 1.75 }, { 1.02, 2.5 }, { 0.68, 3.15 } } do
-							drop(x, g + t[2], z, t[1], 1.05, t[1], mix(col, "ffffff", (i - 1) * 0.05), "Grass")
-							if c.winter then
-								drop(x, g + t[2] + 0.34, z, t[1] * 0.8, 0.36, t[1] * 0.8, SNOW, "Snow")
-							end
-						end
+						plant(function(out)
+							-- (Clipped in two tiers.)
+							Nature.bush(out, "Tub", x, g + 1.2, z, 1.5, 1.35, math.floor(chance() * 9999), c.winter, true)
+							Nature.bush(out, "Tub", x, g + 2.25, z, 1.02, 1.2, math.floor(chance() * 9999), c.winter)
+						end)
 						break
 					end
 				end
@@ -487,7 +579,8 @@ function TownYard.dress(c: any)
 		end
 		local function snow(u0: number, u1: number, v: number, n0: number, n1: number)
 			if c.winter then
-				c.on(f, u0, u1, v - 0.13, v + 0.15, n0, n1, SNOW, "Snow", nil, "Drop")
+				local s = solid(f, u0, u1, v, v, n0, n1, "", "")
+				cover((s.x0 + s.x1) / 2, v, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.z1 - s.z0, 0.14)
 			end
 		end
 		if c.home then
@@ -643,7 +736,7 @@ function TownYard.dress(c: any)
 		if left <= 0 then
 			break
 		end
-		if b.vehicle or b.slope or b.pane or b.lamp or b.m == "Neon" or b.m == "Snow" or b.m == "Glass" or b.y1 < 1.3 or b.y1 > 6.5 or b.y0 > 5 then
+		if planted[b] or b.vehicle or b.slope or b.pane or b.lamp or b.m == "Neon" or b.m == "Snow" or b.m == "Glass" or b.y1 < 1.3 or b.y1 > 6.5 or b.y0 > 5 then
 			continue
 		end
 		if math.max(w, d) > 4.6 or math.min(w, d) < 0.24 or w * d < 0.1 then
@@ -680,7 +773,7 @@ function TownYard.dress(c: any)
 			drop(x, b.y1 - h * 0.1, z, w * 0.72, h * 0.3, d * 0.72, SNOW, "Snow")
 		else
 			local deep = math.clamp(math.min(w, d) * 0.34, 0.14, 0.42)
-			drop(x, b.y1, z, w * 0.97, deep * (0.9 + chance() * 0.3), d * 0.97, SNOW, "Snow")
+			cover(x, b.y1, z, w * 0.98, d * 0.98, deep * (0.5 + chance() * 0.2))
 		end
 	end
 end

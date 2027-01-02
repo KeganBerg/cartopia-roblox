@@ -701,6 +701,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			boxes = boxes, out = out, faces = faces, lot = yard.lot, home = yard.home, winter = winter, seed = seed or 1, ledges = ledges,
 			near = near, clear = clear, on = on, add = add, free = free, rectOn = rectOn, gaps = gaps, mix = mix,
 		}
+		TownYard.grow(round)
 		TownYard.backDoor(round)
 	end
 
@@ -1506,17 +1507,27 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				end
 			end
 		end
-		-- Icicles, in little clusters here and there.
+		-- Icicles: a few along some edges, no two lots alike, longest where the drip is and dying away to
+		-- one side. Plenty of edges have none.
 		local function icicles(x: number, y: number, z: number, axis: string, long: number, thick: number)
-			local n = math.clamp(math.floor(long / 6 + chance()), 1, 4)
+			if chance() < 0.3 then
+				return
+			end
+			local n = math.clamp(math.floor(long / 11 + chance() * 1.2), 1, 3)
 			for k = 1, n do
-				-- (Each in its own stretch, so no two run together.)
-				local at = ((k - 0.5 + (chance() - 0.5) * 0.5) / n - 0.5) * math.max(0, long - 1.6)
-				for i = -1, 1 do
-					local u = at + i * (0.3 + chance() * 0.08)
+				-- (Each lot in its own stretch, so no two run together.)
+				local at = ((k - 0.5 + (chance() - 0.5) * 0.7) / n - 0.5) * math.max(0, long - 2.4)
+				local many = ({ 1, 2, 2, 4, 5, 6 })[math.floor(chance() * 6) + 1]
+				local way = if chance() < 0.5 then -1 else 1
+				local tall = 0.7 + chance() * 1.1
+				local u = at - way * many * 0.14
+				for i = 1, many do
 					-- (y: the edge's underside. A quarter of each is up inside it, never out of its top.)
-					local h = math.min((if i == 0 then 1.3 else 0.75) + chance() * 0.55, thick * 3)
-					add({ x = if axis == "x" then x + u else x, y = y - h * 0.25, z = if axis == "x" then z else z + u, w = 0.17, h = h, d = 0.17, c = ICE, m = "Ice", s = "Drop" })
+					local h = math.min(math.max(0.22, tall * (0.55 + chance() * 0.5)), thick * 3)
+					local w = 0.08 + h * 0.07
+					add({ x = if axis == "x" then x + u else x, y = y - h * 0.25, z = if axis == "x" then z else z + u, w = w, h = h, d = w, c = ICE, m = "Ice", s = "Drop" })
+					u += way * (0.16 + chance() * 0.34)
+					tall *= 0.72 + chance() * 0.3
 				end
 			end
 		end

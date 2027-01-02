@@ -223,6 +223,13 @@ end
 
 local DRIFTS = { "driftA", "driftB", "driftC" }
 
+-- Snow lying on something `w` by `d` studs, its top `deep` over it: a wind-blown mound's own uneven
+-- outline, not an oval. (As shared/StreetDetail has its pieces.)
+function Nature.cover(x: number, y: number, z: number, w: number, d: number, deep: number, salt: number): { [string]: any }
+	local b = Shapes[pick(DRIFTS, salt, 61)].snow
+	return { s = "Mesh", n = "Snow", mesh = `nature:{pick(DRIFTS, salt, 61)}:snow`, x = x, y = y + deep * 0.42, z = z, w = w, h = deep * 1.16, d = d, c = string.lower(string.sub(Nature.SNOW, 2)), m = "Snow", ry = if b and hash(salt, 62) < 0.5 then math.pi else 0 }
+end
+
 -- A mound of wind-blown snow `long` studs from end to end and `tall` high, lying along `turn`.
 function Nature.drift(out: { Piece }, n: string, x: number, y: number, z: number, long: number, tall: number, turn: number, salt: number)
 	table.insert(out, Nature.piece(n, pick(DRIFTS, salt, 61), "snow", x, y, z, long, tall / 0.105, turn, Nature.SNOW, "Snow", "near"))

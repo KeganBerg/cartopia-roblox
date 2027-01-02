@@ -89,7 +89,10 @@ local function kit(out: { Piece }, winter: boolean)
 		if not winter then
 			return nil
 		end
-		local p = add("Drop", x, y, z, w, deep * 2, d, SNOW, "Snow", w * d > 4)
+		-- (A mound's own uneven outline: shared/Nature. Each place's is always the same one.)
+		local p = Nature.cover(ox + x, oy + y, oz + z, w, d, deep, math.floor(math.abs(x * 31 + z * 57 + y * 13)) + 1)
+		p.far = w * d > 4
+		table.insert(out, p)
 		if tilt then
 			p.slope = { x = ox + x, y = oy + y, z = oz + z, wide = w, run = d, thick = deep * 2, axis = "z", sign = 1, tilt = tilt }
 		end
@@ -108,7 +111,7 @@ local function kit(out: { Piece }, winter: boolean)
 		for i = 1, n do
 			local o = ((i - 0.5) / n - 0.5) * long * 0.9
 			local l, tall = long / n * 1.3, deep * (if i % 2 == 0 then 1.9 else 1.5)
-			add("Drop", x + (if along then o else 0), y + deep * 0.45, z + (if along then 0 else o), if along then l else short * 0.9, tall, if along then short * 0.9 else l, SNOW, "Snow")
+			table.insert(out, Nature.cover(ox + x + (if along then o else 0), oy + y + deep * 0.3, oz + z + (if along then 0 else o), if along then l else short * 0.96, if along then short * 0.96 else l, tall * 0.55, i * 7 + math.floor(math.abs(x + z) * 3)))
 		end
 	end
 	-- Four bolts round a middle.
