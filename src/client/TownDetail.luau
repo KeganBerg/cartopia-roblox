@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("TownDetail")) :: any
 local Detail = require(script.Parent.Detail)
+local BuildLand = require(script.Parent.BuildLand) :: any
 
 local TownDetail = {}
 
@@ -161,6 +162,8 @@ local function idOf(m: Model): number
 	return k :: number
 end
 
+function TownDetail.again() end -- looks round again at once
+
 function TownDetail.start()
 	local home = Instance.new("Folder")
 	home.Name = "TownDetail"
@@ -170,6 +173,10 @@ function TownDetail.start()
 	local queue: { Dressed } = {}
 	local planning: { { model: Model, known: Known, job: thread? } } = {}
 	local wait = 0
+	-- (A building landing or growing, client/BuildLand, has none till it's down.)
+	TownDetail.again = function()
+		wait = 0
+	end
 	local turn = 0 -- when this frame's planning began
 
 	local function drop(id: number)
@@ -262,7 +269,7 @@ function TownDetail.start()
 				continue
 			end
 			for _, m in buildings:GetChildren() do
-				if m:IsA("Model") and m:GetAttribute("Def") and m.PrimaryPart then
+				if m:IsA("Model") and m:GetAttribute("Def") and m.PrimaryPart and not BuildLand.moving(m) then
 					seen[idOf(m)] = true
 					local d = (m:GetPivot().Position - eye).Magnitude * lens
 					if d < far * KEEP then

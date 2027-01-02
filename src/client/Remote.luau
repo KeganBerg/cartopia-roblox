@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local NameWait = require(ReplicatedStorage.Shared:WaitForChild("NameWait")) :: any
+local BuildLand = require(script.Parent:WaitForChild("BuildLand")) :: any
 
 local remotes = ReplicatedStorage:WaitForChild("Cartopia")
 local actRemote = remotes:WaitForChild("Act") :: RemoteFunction
@@ -137,6 +138,7 @@ local WHY = {
 -- Asks the server to run a store action, e.g. Remote.act("tapBuilding", uid).
 -- Returns ok and the action's result (or why it was refused).
 function Remote.act(name: string, ...: any): (boolean, any)
+	BuildLand.expect(name, ...)
 	local sent, ok, result = pcall(actRemote.InvokeServer, actRemote, name, ...)
 	if not sent then
 		warn(`[Cartopia] {name}: {ok}`)

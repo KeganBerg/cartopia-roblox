@@ -29,6 +29,7 @@ end)()
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("WindowRooms")) :: any
 local Detail = require(script.Parent.Detail)
+local BuildLand = require(script.Parent.BuildLand) :: any
 
 local WindowRooms = {}
 
@@ -305,6 +306,9 @@ end
 local function resolve(pane: BasePart): Found | false
 	if not isBlock(pane) then
 		return false -- (An arched top or a round window: a square room would show outside it.)
+	end
+	if BuildLand.moving(pane) then
+		return false -- (On its way down: client/BuildLand.)
 	end
 	local k = idOf(pane)
 	local f = found[k]
