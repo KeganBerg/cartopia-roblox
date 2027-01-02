@@ -28,18 +28,28 @@ local function toFrame(x: number, y: number, z: number): Vector3
 	return Vector3.new(x, y, -z)
 end
 
+-- Roblox's part in it (tools/emulate/craterjump.luau stands in for these). It makes no meshes that can be bent
+-- unless the game's "Enable Mesh / Image APIs" setting is on: then the car burns and sinks in stiff pieces.
+CarMelt._edit = function(part: any): any
+	return (AssetService :: any):CreateEditableMeshAsync((Content :: any).fromUri(part.MeshId), { FixedSize = false })
+end
+CarMelt._part = function(mesh: any): any
+	return (AssetService :: any):CreateMeshPartAsync((Content :: any).fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+end
+CarMelt._size = function(part: any): Vector3
+	return part.MeshSize
+end
+
 -- One big piece as a mesh that can be bent. Yields now and then, so the drive up to the jump never hitches.
 local function soften(kit: Kit, p: Piece)
 	local part = p.part :: any
-	local ok, mesh = pcall(function()
-		return (AssetService :: any):CreateEditableMeshAsync((Content :: any).fromUri(part.MeshId), { FixedSize = false })
-	end)
+	local ok, mesh = pcall(CarMelt._edit, part)
 	if not ok or not mesh then
 		return
 	end
 	local made: any = nil
 	ok = pcall(function()
-		local scale = part.Size / part.MeshSize
+		local scale = part.Size / CarMelt._size(part)
 		local ids = mesh:GetVertices()
 		local held, where = table.create(#ids), {}
 		local began = os.clock()
@@ -73,7 +83,7 @@ local function soften(kit: Kit, p: Piece)
 				rest()
 			end
 		end
-		made = (AssetService :: any):CreateMeshPartAsync((Content :: any).fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+		made = CarMelt._part(mesh)
 		made.Name = part.Name
 		made.Size = part.Size
 		made.Material, made.Reflectance = part.Material, part.Reflectance

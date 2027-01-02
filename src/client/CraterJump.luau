@@ -31,6 +31,11 @@ local ACROSS = Vector3.new(LIP.tz, 0, -LIP.tx)
 
 local HIGH = AHEAD * -19 + Vector3.new(0, 19, 0) -- where the camera is as it lands
 
+-- At p, looking along `way`.
+local function facing(p: Vector3, way: Vector3): CFrame
+	return CFrame.lookAt(p, p + way)
+end
+
 local busy = false
 local kit: any = nil -- the copy that'll melt, got ready on the run-up
 local kitOf: Model? = nil
@@ -86,7 +91,7 @@ local function over()
 end
 
 -- Into the lake, the car's nose down at `from`, going `ahead` and falling at `down` studs a second.
-local function sink(from: CFrame, ahead: number, down: number)
+local function sink(from: CFrame, ahead: number, down: number, short: boolean)
 	busy = true
 	hush(true)
 	getReady()
@@ -96,7 +101,7 @@ local function sink(from: CFrame, ahead: number, down: number)
 	local look = Vector3.new(from.LookVector.X, 0, from.LookVector.Z)
 	look = if look.Magnitude > 0.05 then look.Unit else AHEAD
 	-- (Kept off the crater's wall: it goes on a few lengths from here.)
-	local at = CFrame.lookAlong(Vector3.new(from.X, lake, from.Z), look)
+	local at = facing(Vector3.new(from.X, lake, from.Z), look)
 	local cars = {}
 	for _, p in Players:GetPlayers() do
 		local r = p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -105,7 +110,7 @@ local function sink(from: CFrame, ahead: number, down: number)
 		end
 	end
 	local x, y, z, dx, dz = Eruption.parking(Eruption.parkAt(cars))
-	local home = CFrame.lookAlong(Vector3.new(x, y + up, z), Vector3.new(dx, 0, dz))
+	local home = facing(Vector3.new(x, y + up, z), Vector3.new(dx, 0, dz))
 	if not melting or not root then
 		CarDrive.place(home)
 		over()
@@ -146,7 +151,7 @@ local function sink(from: CFrame, ahead: number, down: number)
 			return true
 		end
 		over()
-		SandKit.toast("Too slow! Hit it faster 🔥")
+		SandKit.toast(if short then "Too slow! Hit it faster 🔥" else "Your car melted! Here it is, good as new 🔥")
 		return false
 	end
 	task.spawn(function()
@@ -171,7 +176,7 @@ local function leap(speed: number)
 	hush(true)
 	local f = Jump.flight(speed)
 	local clears = Jump.clears(speed)
-	local off = (root.Position - LIP_AT):Dot(ACROSS)
+	local off = (root.CFrame.Position - LIP_AT):Dot(ACROSS)
 	local side = not Motion.reduced()
 	SandKit.play("boost", 0.8, 0.35)
 	local t = 0
@@ -181,7 +186,7 @@ local function leap(speed: number)
 		-- (Eased in to the middle of the far track on the way over.)
 		local o = off * (if clears then 1 - 0.6 * Melt.smooth(0, 1, t / f.time) else 1)
 		local p = Vector3.new(x, y, z) + ACROSS * o
-		local stood = CFrame.lookAlong(p, AHEAD) * CFrame.Angles(pitch * 0.75, 0, 0)
+		local stood = facing(p, AHEAD) * CFrame.Angles(pitch * 0.75, 0, 0)
 		body.CFrame = stood * CFrame.new(0, up, 0)
 		body.AssemblyLinearVelocity = Vector3.zero
 		body.AssemblyAngularVelocity = Vector3.zero
@@ -200,7 +205,7 @@ local function leap(speed: number)
 		end
 		if not clears then
 			CarDrive.carry = nil
-			sink(stood, f.along, -(f.vy - Jump.PULL * t))
+			sink(stood, f.along, -(f.vy - Jump.PULL * t), true)
 			return true
 		end
 		-- (Kept high behind it down the far track, which the chase camera would be under, till it's on the road.)
@@ -265,7 +270,7 @@ function CraterJump._step()
 	local lake, r = EruptionShow.lakeY, EruptionShow.lakeR
 	if lake and at.Y < lake + 1.2 and at.Y > lake - 6 and (at.X - V.x) ^ 2 + (at.Z - V.z) ^ 2 < (r - 3) ^ 2 and not Temple.inShaft(at.X, at.Y + 3, at.Z) then
 		local _, root = SandKit.body()
-		sink(at, speed, if root then -root.AssemblyLinearVelocity.Y else 20)
+		sink(at, speed, if root then -root.AssemblyLinearVelocity.Y else 20, false)
 	end
 end
 
