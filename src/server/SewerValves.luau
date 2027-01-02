@@ -6,51 +6,56 @@
 --
 --   SewerValves  RemoteEvent  client -> server: (valve number)
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Sewer = require(Shared:WaitForChild("Sewer")) :: any
-local Quests = require(Shared:WaitForChild("SideQuests")) :: any
+-- (Plain requires outside Roblox, so tests/sewervalves can run SewerValves.turn.)
+local env = (getfenv(1) :: any)
+local Shared = if env.game then env.game:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
+local Sewer = (if Shared then require(Shared:WaitForChild("Sewer")) else (require :: any)("../shared/Sewer")) :: any
+local Quests = (if Shared then require(Shared:WaitForChild("SideQuests")) else (require :: any)("../shared/SideQuests")) :: any
 
 local SewerValves = {}
 
+SewerValves.GAP = 0.5 -- seconds between one player's tries
+
+-- Each valve's step of the quest.
+local steps: { [number]: number } = {}
+for i, s in Quests.byId.sewer.steps do
+	for k in Sewer.valves() do
+		if s.needs == Sewer.valveKey(k) then
+			steps[k] = i
+		end
+	end
+end
+SewerValves.STEPS = steps
+
+-- A player standing at pos turns valve k (whatever the client sent) at time now: marks it, and says
+-- whether it counted. last: when each player last tried.
+function SewerValves.turn(sideQuests: any, last: { [number]: number }, uid: number, k: any, pos: any, now: number): boolean
+	if type(k) ~= "number" or not steps[k] then
+		return false
+	end
+	if last[uid] and now - last[uid] < SewerValves.GAP then
+		return false
+	end
+	last[uid] = now
+	local p = sideQuests.progress[uid]
+	if not p or (p.sewer or 0) ~= steps[k] or not pos or not Sewer.atValve(k, pos.X, pos.Y, pos.Z) then
+		return false
+	end
+	sideQuests:mark(uid, Sewer.valveKey(k), 1)
+	return true
+end
+
 function SewerValves.start(remotes: Instance, sideQuests: any)
+	local Players = game:GetService("Players")
 	local event = Instance.new("RemoteEvent")
 	event.Name = "SewerValves"
 	event.Parent = remotes
-	local valves = Sewer.valves()
-	-- Each valve's step of the quest.
-	local steps: { [number]: number } = {}
-	for i, s in Quests.byId.sewer.steps do
-		for k in valves do
-			if s.needs == Sewer.valveKey(k) then
-				steps[k] = i
-			end
-		end
-	end
 	local last: { [number]: number } = {}
 
 	event.OnServerEvent:Connect(function(player: Player, k: any)
-		if type(k) ~= "number" or not valves[k] then
-			return
-		end
-		local uid = player.UserId
-		local t = os.clock()
-		if t - (last[uid] or 0) < 0.5 then
-			return
-		end
-		last[uid] = t
-		local p = sideQuests.progress[uid]
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not p or (p.sewer or 0) ~= steps[k] or not root then
-			return
-		end
-		local pos = root.Position
-		if Sewer.atValve(k, pos.X, pos.Y, pos.Z) then
-			sideQuests:mark(uid, Sewer.valveKey(k), 1)
-		end
+		SewerValves.turn(sideQuests, last, player.UserId, k, root and root.Position, os.clock())
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		last[player.UserId] = nil
