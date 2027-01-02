@@ -29,6 +29,7 @@ end)()
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("WindowRooms")) :: any
 local Detail = require(script.Parent.Detail)
+local WindowLights = require(script.Parent.WindowLights)
 
 local WindowRooms = {}
 
@@ -64,6 +65,8 @@ type Built = {
 	shown: boolean, -- the rooms are up (the block hidden, the panes see-through)
 	lights: { { part: BasePart, pane: BasePart, day: Color3, mat: Enum.Material, glow: Color3, lit: boolean } },
 	conns: { RBXScriptConnection },
+	spots: { any }, -- the rooms someone can be seen in (shared/WindowRooms.spots)
+	faces: { BasePart }, -- its panes, as the spots number them
 }
 
 -- A number for each pane and wall block, kept on it as a (local) attribute: the tables below are
@@ -312,6 +315,7 @@ local function resolve(pane: BasePart): Found | false
 		local got = find(pane)
 		f = if got then got else os.clock()
 		found[k] = f
+		WindowLights.noRoom(pane, not got)
 	end
 	return if type(f) == "table" then f else false
 end
@@ -434,6 +438,9 @@ local function build(body: BasePart, panes: { BasePart })
 	local dark = if owner and owner:GetAttribute("Neon") then Color3.fromHex("#2c2548") else nil
 	local pieces = Shape.carve(body.Size, list, kind, Detail.low(), if spans[1] then spans[1].f.id else nil)
 	if #pieces == 0 then
+		for _, sp in spans do
+			WindowLights.noRoom(sp.pane, true)
+		end
 		return
 	end
 	-- The wall: the block with the room openings cut out by CSG, so its brick or wood pattern
@@ -442,14 +449,24 @@ local function build(body: BasePart, panes: { BasePart })
 	-- (Studio only: workspace attribute RoomsCut = "pieces" forces pieces, for comparing.)
 	local cut = not SMOOTH[body.Material.Name] and not (studio and workspace:GetAttribute("RoomsCut") == "pieces")
 	local use = Shape.usable(body.Size, list)
+	-- (A door's small pane in front of a shop's wide window: the room is the window's.)
+	for i, sp in spans do
+		WindowLights.noRoom(sp.pane, not use[i])
+	end
 	local model = Instance.new("Model")
 	model.Name = "Rooms"
-	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, pictures = {}, reflect = {}, lights = {}, conns = {}, shown = false }
+	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, pictures = {}, reflect = {}, lights = {}, conns = {}, shown = false, spots = {}, faces = {} }
 	for _, sp in spans do
 		for _, t in sp.f.twins do
 			if not table.find(b.hidden, t) then
 				table.insert(b.hidden, t)
 			end
+		end
+	end
+	if not Detail.low() and not dark and string.sub(kind, 1, 5) ~= "ruin:" and spans[1].f.id ~= "haunted" then
+		b.spots = Shape.spots(body.Size, list, pieces)
+		for _, sp in spans do
+			table.insert(b.faces, sp.pane)
 		end
 	end
 	for _, p in pieces do
@@ -599,6 +616,20 @@ local function build(body: BasePart, panes: { BasePart })
 			end
 		end))
 	end
+end
+
+-- The rooms up now that someone can be seen in, for client/WindowPeople: each with its wall block, its
+-- pane, and the rooms' own model (gone from the world once they're put away).
+function WindowRooms.spots(): { any }
+	local out = {}
+	for _, b in built do
+		if b.shown then
+			for _, s in b.spots do
+				table.insert(out, { spot = s, body = b.body, rooms = b.model, pane = b.faces[s.pane] })
+			end
+		end
+	end
+	return out
 end
 
 -- ---- Watching ---------------------------------------------------------------------------------
