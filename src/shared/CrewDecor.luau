@@ -101,6 +101,10 @@ local function blockedOn(floor: any, level: number): { any }
 	if floor.id == 1 then
 		-- The way in and the aisle the cars drive down, and every space for a show car.
 		add(CrewRow.DOOR.x0, CrewRow.DOOR.x1, -2, 20)
+		-- (Room to stand on the emblem for the crew photo, and to get to its camera.)
+		local P = CrewRow.PHOTO
+		add(P.x - P.r, P.x + P.r, P.z - P.r, P.z + P.r)
+		add(P.cam.x - 2.5, P.cam.x + 2.5, P.cam.z - 2.5, P.cam.z + 2.5)
 		local Rules = shared("CrewHQ")
 		for n = 1, Rules.LEVELS[level].cars do
 			local p = CrewRow.space(n)

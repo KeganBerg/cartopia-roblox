@@ -332,6 +332,40 @@ return function(test)
 		expectEq(w.row:slotOf("a"), nil, "freed")
 	end)
 
+	test("crew photo: who's in it, whose cars, who may take it", function()
+		local w = row()
+		local a = w.crew("a", 1, 2, 3)
+		local hung = nil
+		w.row.deps.hq.hang = function(_, _, photo)
+			hung = photo
+			return true
+		end
+		w.row:seen(1, a)
+		w.row:seen(9, w.crew("b", 9))
+		w.row:refresh({})
+		for i = 1, 3 do
+			w.hqs.a.cars[tostring(i)] = { car = { model = `m{i}` }, at = i }
+		end
+		expectEq(w.row:canSnap(1, 1), nil, "its own crew may")
+		expectEq(w.row:canSnap(9, 1), "hq not yours", "others may not")
+		w.row.snaps.a = w.now
+		expectEq(w.row:canSnap(1, 1), "hq camera", "one at a time")
+		local none, why = w.row:snap(1, { { id = 9, name = "D9", x = 0 } })
+		expectEq(none, nil, "a visitor alone isn't a crew photo")
+		expectEq(why, "hq nobody", "and says so")
+		w.row:snap(1, { { id = 3, x = 4, a = "55", t = 1.5 }, { id = 9, x = 0 }, { id = 2, x = -4 } })
+		expectEq(#hung.who, 2, "only the crew's own")
+		expectEq(hung.who[1].id, 2, "as they stood")
+		expectEq(hung.who[2].a, "55", "doing what they did")
+		expectEq(hung.cars[1].model .. hung.cars[2].model, "m2m3", "their cars first")
+		local many = {}
+		for i = 1, 12 do
+			many[i] = { id = i, name = "x", x = i }
+		end
+		expectEq(#Rules.photo(many, {}, 1).who, Rules.PHOTO.who, "no more than fit")
+		expectEq(Rules.load({ photo = "junk" }).photo, nil, "junk is dropped")
+	end)
+
 	test("crew row: the seventh crew can still go in", function()
 		local w = row()
 		for i = 1, 7 do
@@ -383,16 +417,16 @@ return function(test)
 			w.desk:handle(1, "hqChip", Rules.LEVELS[n].cost)
 			w.desk:handle(1, "hqOpen", n - 1)
 		end
-		expectEq(select(2, w.desk:handle(1, "hqPlace", { i = "foosball", f = 1, x = 0, z = 30, r = 0 })), "hq closed", "not before the Garage")
+		expectEq(select(2, w.desk:handle(1, "hqPlace", { i = "foosball", f = 1, x = 0, z = 60, r = 0 })), "hq closed", "not before the Garage")
 		open(1)
-		expectEq(select(2, w.desk:handle(1, "hqPlace", { i = "foosball", f = 1, x = 0, z = 30, r = 0 })), "hq broke", "an empty fund buys nothing")
+		expectEq(select(2, w.desk:handle(1, "hqPlace", { i = "foosball", f = 1, x = 0, z = 60, r = 0 })), "hq broke", "an empty fund buys nothing")
 		w.desk:handle(2, "hqChip", 20000)
-		expectEq(select(2, w.desk:handle(2, "hqPlace", { i = "foosball", f = 1, x = 0, z = 30, r = 0 })), "rank", "a member can't")
-		local d = w.desk:handle(3, "hqPlace", { i = "foosball", f = 1, x = 0, z = 30, r = 0 })
+		expectEq(select(2, w.desk:handle(2, "hqPlace", { i = "foosball", f = 1, x = 0, z = 60, r = 0 })), "rank", "a member can't")
+		local d = w.desk:handle(3, "hqPlace", { i = "foosball", f = 1, x = 0, z = 60, r = 0 })
 		expectEq(d.fund, 14000, "6,000 out of the fund")
 		expectEq(#d.decor, 1, "it stands there")
 		for what, bad in {
-			["on top of it"] = { i = "foosball", f = 1, x = 2, z = 31, r = 0 },
+			["on top of it"] = { i = "foosball", f = 1, x = 2, z = 61, r = 0 },
 			["in a car's space"] = { i = "jukebox", f = 1, x = 38, z = 20, r = 0 },
 			["in the doorway"] = { i = "jukebox", f = 1, x = 0, z = 10, r = 0 },
 			["past the boards"] = { i = "jukebox", f = 1, x = 0, z = 90, r = 0 },
@@ -409,7 +443,7 @@ return function(test)
 		d = w.desk:handle(1, "hqStore", { k = 1, i = "foosball" })
 		expectEq(#d.decor, 0, "put away")
 		expectEq(d.items.foosball, 1, "still the crew's")
-		d = w.desk:handle(1, "hqPlace", { i = "foosball", f = 1, x = 0, z = 30, r = 0 })
+		d = w.desk:handle(1, "hqPlace", { i = "foosball", f = 1, x = 0, z = 60, r = 0 })
 		expectEq(d.fund, 14000, "out of storage for nothing")
 		d = w.desk:handle(1, "hqSell", { k = 1, i = "foosball" })
 		expectEq(d.fund, 17000, "half back")
@@ -420,7 +454,7 @@ return function(test)
 		local w = make()
 		w.desk:handle(1, "hqChip", 50000)
 		w.desk:handle(1, "hqOpen", 0)
-		expectEq(select(2, w.desk:handle(1, "hqPlace", { i = "neon-sign", f = 1, x = 0, z = 30, r = 0 })), "hq gift", "not out of the fund")
+		expectEq(select(2, w.desk:handle(1, "hqPlace", { i = "neon-sign", f = 1, x = 0, z = 60, r = 0 })), "hq gift", "not out of the fund")
 		w.towns[2].bucks = 100
 		expectEq(w.desk:handle(2, "hqGive", "foosball"), nil, "only gem pieces")
 		w.store.fail = "before"
@@ -430,7 +464,7 @@ return function(test)
 		w.desk:handle(2, "hqGive", "neon-sign")
 		expectEq(w.towns[2].bucks, 40, "60 gems")
 		expectEq(select(2, w.desk:handle(2, "hqGive", "neon-sign")), "gems", "can't afford another")
-		local d = w.desk:handle(1, "hqPlace", { i = "neon-sign", f = 1, x = 0, z = 30, r = 0 })
+		local d = w.desk:handle(1, "hqPlace", { i = "neon-sign", f = 1, x = 0, z = 60, r = 0 })
 		expectEq(#d.decor, 1, "on show")
 		expectEq(select(2, w.desk:handle(1, "hqSell", { k = 1, i = "neon-sign" })), "hq present", "never sold")
 		-- Given on a server that died: settled on the next one.
@@ -440,7 +474,7 @@ return function(test)
 	end)
 
 	test("crew hq: a new level puts away what its rooms are built over", function()
-		local hq = Rules.load({ level = 1, fund = 250000, items = { jukebox = 2 }, decor = { { i = "jukebox", f = 1, x = -36, z = 66, r = 0, c = 1 }, { i = "jukebox", f = 1, x = 0, z = 30, r = 0, c = 1 } } })
+		local hq = Rules.load({ level = 1, fund = 250000, items = { jukebox = 2 }, decor = { { i = "jukebox", f = 1, x = -36, z = 66, r = 0, c = 1 }, { i = "jukebox", f = 1, x = 0, z = 60, r = 0, c = 1 } } })
 		for i, p in hq.decor do
 			local rest = table.clone(hq.decor)
 			table.remove(rest, i)
@@ -466,7 +500,7 @@ return function(test)
 				end
 			end
 			expectEq(#hq.decor, l.items, `{l.name}: {l.items} pieces`)
-			local _, why = Decor.change(hq, "place", { i = "bar-stool", f = 1, x = 0, z = 30, r = 0 }, l.items)
+			local _, why = Decor.change(hq, "place", { i = "bar-stool", f = 1, x = 0, z = 60, r = 0 }, l.items)
 			expectEq(why, "hq full up", "and no more")
 		end
 		for _, it in Decor.ITEMS do

@@ -31,7 +31,7 @@ local changed = {}
 pcall(roblox.implementProperty, "StringValue", "Changed", function(v)
 	return {
 		Connect = function(_, fn)
-			changed[if v.Name == "Decor" then `{v.Parent.Name}d` else v.Name] = fn
+			changed[if v.Name == "Decor" then `{v.Parent.Name}d` elseif v.Name == "Photo" then `{v.Parent.Name}p` else v.Name] = fn
 			return { Disconnect = function() end }
 		end,
 	}
@@ -186,6 +186,10 @@ for n = 1, 6 do
 	d.Name = "Decor"
 	d.Value = ""
 	d.Parent = v
+	local ph = Instance.new("StringValue")
+	ph.Name = "Photo"
+	ph.Value = ""
+	ph.Parent = v
 	values[n] = v
 end
 folder.Parent = RS
@@ -243,6 +247,61 @@ local function say(what)
 		local c = count(`HQ{n}`)
 		print(what, n, `parts {c.all}, cars {c.cars}, seats {c.seats}, slats {c.slats} ({c.up} rolled up), faces {c.faces}, {table.concat(c.notices, "/")}`)
 	end
+end
+-- PHOTO=<people>: the crew photo over the door by itself (build/crewphoto.json), and the wall and camera.
+if process.env.PHOTO then
+	local n = tonumber(process.env.PHOTO)
+	local P = emu.require(Client.CrewPhoto)
+	-- (Roblox's avatars can't be had here: a plain figure their size.)
+	P.avatar = function(id)
+		local m = Instance.new("Model")
+		local shirt, legs = ({ "#e53935", "#1e88e5", "#43a047", "#fdd835", "#8e24aa" })[1 + id % 5], ({ "#263238", "#3e4a5c", "#4e342e" })[1 + id % 3]
+		local function b(name, x, y, w, h, d, c)
+			local p = Instance.new("Part")
+			p.Name, p.Size, p.CFrame, p.Color = name, Vector3.new(w, h, d), CFrame.new(x, y, 0), roblox.Color3.fromHex(c)
+			p.Parent = m
+			return p
+		end
+		local r = b("HumanoidRootPart", 0, 3, 2, 2, 1, "#ffffff")
+		r.Transparency = 1
+		m.PrimaryPart = r
+		b("Torso", 0, 3, 2, 2, 1, shirt)
+		b("Head", 0, 4.6, 1.2, 1.2, 1.2, "#e0ac69")
+		b("Hair", 0, 5.2, 1.3, 0.4, 1.3, "#3b2417")
+		for _, e in { -1, 1 } do
+			b("Arm", e * 1.5, 3, 0.95, 2, 1, shirt)
+			b("Leg", e * 0.5, 1, 0.95, 2, 1, legs)
+		end
+		return m
+	end
+	local who = {}
+	for i = 1, n do
+		who[i] = { id = i, name = `Driver {i}` }
+	end
+	local car = { model = "starter", color = "#1565c0", finish = "gloss" }
+	local gui = Instance.new("SurfaceGui")
+	P.draw(gui, { at = 1, who = who, cars = { car, if n > 1 then { model = "starter", color = "#e53935", finish = "gloss" } else nil } }, { color = "#ff6d00" }, emu.require(Client.CrewRow).model, function()
+		return true
+	end)
+	step(1)
+	local view = gui.Photo
+	local parts = {}
+	for _, d in view:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			table.insert(parts, Gui.partOf(d))
+		end
+	end
+	local pc = view:FindFirstChildOfClass("Camera")
+	local cf = pc.CFrame
+	local to = cf.Position + cf.LookVector * 30
+	fs.writeFile("build/crewphoto.json", serde.encode("json", { parts = parts }))
+	fs.writeFile("build/crewphoto-cam.json", serde.encode("json", { from = { cf.X, cf.Y, cf.Z }, at = { to.X, to.Y, to.Z }, fov = pc.FieldOfView }))
+	look(spot(1, 0, 9, 40), spot(1, 0, 14, 0))
+	step(8)
+	shot("photowall", spot(1, -6, 9, 44), spot(1, 2, 14, 0), 70)
+	shot("camera", spot(1, 9, 8, 28), spot(1, 14.5, 4.5, 19), 50)
+	print(#parts, "photo parts,", fails, "errors")
+	process.exit(fails)
 end
 if process.env.DECOR then
 	local remotes = Instance.new("Folder")

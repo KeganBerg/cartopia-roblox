@@ -5,7 +5,8 @@
 -- with nobody in it. The headquarters itself is always the crew's own, whichever door it has.
 --
 -- ReplicatedStorage.CrewRow holds "1" to "6", each a StringValue: the crew's look as JSON, or "". Its
--- furniture is beside it, in a StringValue of its own inside that one, "Decor" (shared/CrewDecor).
+-- furniture is beside it, in a StringValue of its own inside that one, "Decor" (shared/CrewDecor), and
+-- its crew photo in "Photo" (attribute Snap on the first: the server time one is being taken).
 -- Also here: who's hanging out with their crewmates (shared/CrewHQ.HANG).
 
 local roblox: any = (getfenv(1) :: any).game
@@ -40,6 +41,8 @@ function CrewRow.new(deps: Deps): any
 		-- Which crew each player here is in (nil: none), as last seen.
 		crewOf = {} :: { [number]: any },
 		hang = {} :: { [number]: number },
+		-- When each crew last took a photo.
+		snaps = {} :: { [string]: number },
 	}, CrewRow)
 end
 
@@ -206,6 +209,45 @@ function CrewRow.decor(self: any, n: number): { any }
 	return out
 end
 
+-- Whether this player may press the camera in warehouse n now: nil, or why not.
+function CrewRow.canSnap(self: any, userId: number, n: number): string?
+	local s: Slot?, mine = self.slots[n], self.crewOf[userId]
+	if not s or not mine or mine.id ~= s.crew.id then
+		return "hq not yours"
+	end
+	local last = self.snaps[s.crew.id]
+	if last and self.deps.clock() - last < Rules.PHOTO.again then
+		return "hq camera"
+	end
+	return nil
+end
+
+-- Takes warehouse n's photo of the crewmates in `there` ({ { id, name, x, a?, t? } }) and hangs it up.
+-- Returns it, or nil and why not. Yields.
+function CrewRow.snap(self: any, n: number, there: { any }): (any?, string?)
+	local s: Slot? = self.slots[n]
+	local hq = s and self.deps.hq:get(s.crew.id)
+	if not s or not hq or hq.level < 1 then
+		return nil, "try again"
+	end
+	local crew = s.crew
+	local mine = {}
+	for _, w in there do
+		local m = crew.members[tostring(w.id)]
+		if m then
+			table.insert(mine, { id = w.id, name = m.name, x = w.x, a = w.a, t = w.t })
+		end
+	end
+	local photo = Rules.photo(mine, Rules.parked(hq, crew.members), self.deps.clock())
+	if not photo then
+		return nil, "hq nobody"
+	end
+	if not self.deps.hq:hang(crew.id, photo) then
+		return nil, "try again"
+	end
+	return photo, nil
+end
+
 -- Whether a player may go in a crew's headquarters.
 function CrewRow.welcome(self: any, userId: number, look: any): boolean
 	local mine = self.crewOf[userId]
@@ -251,7 +293,40 @@ export type Hooks = {
 	-- Whether today's hang-out prize is still to be had.
 	canHang: (userId: number) -> boolean,
 	plan: (player: Player) -> (),
+	-- Tells a player why not (a word client/Remote knows).
+	no: (player: Player, why: string) -> (),
+	-- A new crew photo is up: by is who pressed the camera.
+	snapped: (by: number, crew: any, photo: any) -> (),
 }
+
+-- What someone is doing, for the photo: the animation they're playing (not standing or walking about)
+-- and how far into it.
+local function doing(character: Model): (string?, number?)
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if not animator then
+		return nil, nil
+	end
+	local plain: { [string]: boolean } = {}
+	local animate = character:FindFirstChild("Animate")
+	for _, kind in { "idle", "walk", "run", "jump", "fall", "climb", "sit", "swim", "swimidle", "toolnone", "pose" } do
+		local folder = animate and animate:FindFirstChild(kind)
+		for _, a in if folder then folder:GetChildren() else {} do
+			if a:IsA("Animation") then
+				plain[string.match(a.AnimationId, "%d+") or ""] = true
+			end
+		end
+	end
+	local best, id, at = 0.3, nil :: string?, nil :: number?
+	for _, track in animator:GetPlayingAnimationTracks() do
+		local a = track.Animation
+		local this = a and string.match(a.AnimationId, "%d+")
+		if this and not plain[this] and track.WeightCurrent > best then
+			best, id, at = track.WeightCurrent, this, math.floor(track.TimePosition * 100) / 100
+		end
+	end
+	return id, at
+end
 
 function CrewRow.start(self: any, hooks: Hooks)
 	local Players = game:GetService("Players")
@@ -265,6 +340,9 @@ function CrewRow.start(self: any, hooks: Hooks)
 		local d = Instance.new("StringValue")
 		d.Name = "Decor"
 		d.Parent = v
+		local photo = Instance.new("StringValue")
+		photo.Name = "Photo"
+		photo.Parent = v
 		v.Parent = folder
 		values[n] = v
 	end
@@ -298,6 +376,68 @@ function CrewRow.start(self: any, hooks: Hooks)
 			hooks.plan(player)
 		end)
 		tables[n] = prompt
+	end
+
+	-- Each camera (shared/CrewRow.PHOTO): E starts the count, then whoever of the crew is on the emblem
+	-- is in the picture.
+	local cameras: { ProximityPrompt } = {}
+	local P = Row.PHOTO
+	for n, u in Row.UNITS do
+		local at = Row.spot(u, P.cam.x, P.cam.z, Row.G + 5.6)
+		local p = Instance.new("Part")
+		p.Name = `CrewCamera{n}`
+		p.Size = Vector3.new(2, 2, 2)
+		p.Transparency = 1
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.CastShadow = false
+		p.CFrame = CFrame.new(at.x, at.y, at.z)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "Snap"
+		prompt.ActionText = "Take a crew photo"
+		prompt.ObjectText = "Camera"
+		prompt.MaxActivationDistance = 9
+		prompt.RequiresLineOfSight = false
+		prompt.Enabled = false
+		prompt.Parent = p
+		p.Parent = workspace
+		prompt.Triggered:Connect(function(player: Player)
+			local no = self:canSnap(player.UserId, n)
+			if no then
+				hooks.no(player, no)
+				return
+			end
+			local crew = self.slots[n].crew
+			self.snaps[crew.id] = self.deps.clock()
+			values[n]:SetAttribute("Snap", workspace:GetServerTimeNow() + Rules.PHOTO.count)
+			task.wait(Rules.PHOTO.count)
+			local there = {}
+			for _, other in Players:GetPlayers() do
+				local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and math.abs(root.Position.Y - Row.STREET_Y - Row.G - 4) < 7 then
+					local unit, x, z = Row.at(root.Position.X, root.Position.Z)
+					if unit and unit.n == n and (x - P.x) ^ 2 + (z - P.z) ^ 2 <= (P.r + 1) ^ 2 then
+						local a, t = doing(other.Character :: Model)
+						table.insert(there, { id = other.UserId, name = other.Name, x = x, a = a, t = t })
+					end
+				end
+			end
+			local photo, why = nil, "try again" :: string?
+			if self.slots[n] and self.slots[n].crew.id == crew.id then
+				photo, why = self:snap(n, there)
+			end
+			values[n]:SetAttribute("Snap", nil)
+			if photo then
+				self.update()
+				hooks.snapped(player.UserId, crew, photo)
+			else
+				self.snaps[crew.id] = nil
+				hooks.no(player, why or "try again")
+			end
+		end)
+		cameras[n] = prompt
 	end
 
 	local function insideNow(): { [number]: number }
@@ -338,6 +478,14 @@ function CrewRow.start(self: any, hooks: Hooks)
 		if values[n].Value ~= text then
 			values[n].Value = text
 		end
+		local s: Slot? = self.slots[n]
+		local hq = look and s and self.deps.hq:get(s.crew.id)
+		local photo = if hq and hq.photo then Http:JSONEncode(hq.photo) else ""
+		local pv = values[n]:FindFirstChild("Photo") :: StringValue
+		if pv.Value ~= photo then
+			pv.Value = photo
+		end
+		cameras[n].Enabled = look ~= nil
 		tables[n].Enabled = look ~= nil and look.level >= 2
 	end
 	local updating, again = false, false

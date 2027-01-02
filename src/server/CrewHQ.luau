@@ -237,6 +237,15 @@ function CrewHQ.give(self: CrewHQ, crewId: string, item: string, id: string): bo
 	return hq ~= nil and table.find(hq.ids, id) ~= nil
 end
 
+-- A new crew photo on the wall (shared/CrewHQ.photo).
+function CrewHQ.hang(self: CrewHQ, crewId: string, photo: any): boolean
+	local _, ok = self:change(crewId, function(hq)
+		hq.photo = photo
+		return true
+	end)
+	return ok
+end
+
 -- Who may come in: "open" or "crew".
 function CrewHQ.door(self: CrewHQ, crewId: string, door: string): (boolean?, string?)
 	local _, ok = self:change(crewId, function(hq)

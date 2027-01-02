@@ -1782,6 +1782,27 @@ Boosts.KNOWS.hq = (require(script.HQDesk) :: any).KNOWS
 			(QuestHooks :: any).plan(player)
 		end
 	end,
+	no = function(player: Player, why: string)
+		local words = if why == "hq not yours" then "📸 Only this crew can take photos here" elseif why == "hq camera" then "📸 The camera needs a moment" elseif why == "hq nobody" then "📸 Nobody was on the emblem" else "📸 That didn't come out. Try again"
+		if towns:isOpen(player.UserId) then
+			towns:_with(player.UserId, function(st: any)
+				st.toast(words)
+			end)
+			push(player)
+		end
+	end,
+	snapped = function(by: number, c: any, photo: any)
+		pcall(crewNews.add, crewNews, c.id, by, nameOfPlayer(by), "📸", "took a new crew photo")
+		for _, w in photo.who do
+			local other = Players:GetPlayerByUserId(w.id)
+			if other and towns:isOpen(w.id) then
+				towns:_with(w.id, function(st: any)
+					st.toast("📸 You're on the wall! It's over the door")
+				end)
+				push(other)
+			end
+		end
+	end,
 })
 
 -- Invite rewards (server/Invites): a new player who joined from a friend's game invite counts as

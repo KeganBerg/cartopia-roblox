@@ -495,6 +495,50 @@ local function crewWall(k: any, look: Look)
 	end
 end
 
+-- The crew photo: its frame over the door (client/CrewPhoto draws the picture on the "CrewPhoto"
+-- board), and the camera on its tripod. People stand on the emblem for it (PHOTO.r from its middle).
+CrewRow.PHOTO = { x = 0, z = 36, r = 9, cam = { x = 14.5, z = 19 }, y = 24.2, w = 26, h = 11.4 }
+local function photoWall(k: any, look: Look)
+	local P = CrewRow.PHOTO
+	k:box("PhotoFrame", P.x, P.y - P.h / 2 - 0.5, T + 0.2, P.w + 1, P.h + 1, 0.4, "#14161d", "SmoothPlastic")
+	for _, e in { -1, 1 } do
+		k:box("PhotoEdge", P.x, P.y + e * (P.h / 2 + 0.35) - 0.15, T + 0.25, P.w + 1.3, 0.3, 0.5, look.color, "Neon")
+		k:box("PhotoEdge", P.x + e * (P.w / 2 + 0.5), P.y - P.h / 2 - 0.5, T + 0.25, 0.3, P.h + 1, 0.5, look.color, "Neon")
+	end
+	local board = k:box("CrewPhoto", P.x, P.y - P.h / 2, T + 0.44, P.w, P.h, 0.1, "#232733", "SmoothPlastic")
+	board.ry += math.pi
+	words(k, "PhotoTitle", P.x, P.y + 3.4, T + 0.54, P.w - 2, 4.4, "#232733", "CREW PHOTO", { turn = math.pi, pad = 0.05 })
+	words(k, "PhotoHow", P.x, P.y - 1.9, T + 0.54, P.w - 2, 2.2, "#232733", "STAND ON THE EMBLEM, THEN PRESS THE CAMERA", { turn = math.pi, pad = 0.05, tc = "#ffc42e" })
+	-- The camera: three legs, its head, body, lens and flash, turned to the emblem.
+	local C = P.cam
+	local turn = math.atan2(-(P.x - C.x), -(P.z - C.z))
+	local fx, fz = -math.sin(turn), -math.cos(turn)
+	for i = 0, 2 do
+		local t = turn + math.pi + i * 2 * math.pi / 3
+		local leg = k:box("TripodLeg", C.x - math.sin(t) * 0.85, G, C.z - math.cos(t) * 0.85, 0.22, 4.5, 0.22, DARK, "Metal")
+		leg.ry += t
+		leg.rx = 0.36
+		k:ball("TripodFoot", C.x - math.sin(t) * 1.66, G + 0.14, C.z - math.cos(t) * 1.66, 0.34, "#3a3d46", "SmoothPlastic")
+	end
+	k:pole("TripodPost", C.x, G + 2.6, C.z, 2.3, 0.3, "#3a3d46", "Metal")
+	k:pole("TripodHead", C.x, G + 4.75, C.z, 0.3, 0.9, DARK, "Metal")
+	local function part(n: string, f: number, side: number, y: number, w: number, h: number, d: number, c: string, m: string?): Piece
+		local p = k:box(n, C.x + fx * f - fz * side, y, C.z + fz * f + fx * side, w, h, d, c, m or "SmoothPlastic")
+		p.ry += turn
+		return p
+	end
+	part("CameraBody", 0, 0, G + 5.05, 1.9, 1.25, 0.8, "#1d1f26")
+	part("CameraBand", 0, 0, G + 5.3, 1.94, 0.55, 0.84, look.color)
+	part("CameraPrism", 0, 0, G + 6.3, 0.75, 0.38, 0.66, "#1d1f26")
+	part("CameraGrip", 0.12, -0.8, G + 5.05, 0.36, 1.15, 0.9, "#2b2e37")
+	part("CameraShutter", 0, -0.72, G + 6.3, 0.26, 0.12, 0.26, "#e53935")
+	part("CameraScreen", -0.42, 0, G + 5.3, 1.2, 0.75, 0.04, "#bfe6ff", "Neon").tier = "fine"
+	for i, l in { { 0.65, 1.02, 0.5, "#15171c" }, { 1.0, 0.92, 0.3, "#3a3d46" }, { 1.16, 0.7, 0.06, "#6fa8dc" } } do
+		local lens = k:rod("CameraLens", C.x + fx * l[1], G + 5.65, C.z + fz * l[1], l[3], l[2], l[4], if i == 3 then "Glass" else "SmoothPlastic")
+		lens.ry += turn + HALF_PI
+	end
+end
+
 -- The boarded wall where the next level will be.
 local function boards(k: any, z: number, up: any, x: number)
 	local n = 16
@@ -898,6 +942,7 @@ function CrewRow.inside(u: Unit, look: Look): { Piece }
 	frame(k, look, reach)
 	markings(k, look, reach, Rules.LEVELS[level].cars)
 	crewWall(k, look)
+	photoWall(k, look)
 	if level >= 2 then
 		workshop(k, look, if level >= 3 then 104 else reach)
 	end

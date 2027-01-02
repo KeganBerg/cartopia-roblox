@@ -16,6 +16,7 @@
 --   cars     { [user id] = { car = the car's look, uid, name, at } }: the members' show cars
 --   done     { goal, war, heist }: how many of each since the headquarters opened (its trophies)
 --   items    { [furniture id] = how many the crew owns }, decor = where they stand (shared/CrewDecor)
+--   photo    the crew photo over the door: { at, who = { { id, name, a?, t? } }, cars = { car look } }
 --   door     "open" (default: anyone may look round) or "crew"
 
 local CrewHQ = {}
@@ -48,6 +49,9 @@ CrewHQ.BONUS = 25000
 CrewHQ.HANG = { mates = 3, secs = 300, coins = 5000, gems = 25 }
 -- The amounts the CHIP IN card offers.
 CrewHQ.CHIPS = { 1000, 5000, 25000, 100000 }
+-- The crew photo: seconds from the button to the flash, before another can be taken, and how many
+-- people and cars fit in it.
+CrewHQ.PHOTO = { count = 5, again = 30, who = 8, cars = 2 }
 -- How many chip-ins' ids are remembered.
 CrewHQ.IDS = 40
 
@@ -76,6 +80,9 @@ function CrewHQ.load(saved: any): any
 	end
 	if hq.door ~= "crew" then
 		hq.door = "open"
+	end
+	if type(hq.photo) ~= "table" or type(hq.photo.who) ~= "table" then
+		hq.photo = nil
 	end
 	return hq
 end
@@ -177,6 +184,34 @@ function CrewHQ.due(hq: any, userId: number, got: any): { number }
 		end
 	end
 	return out
+end
+
+-- A crew photo. there: { { id, name, x, a?, t? } } who's standing for it; parked: the show cars
+-- ({ { id, car } }): those of the people in it first. Nil when there's nobody.
+function CrewHQ.photo(there: { any }, parked: { any }, now: number): any?
+	if #there == 0 then
+		return nil
+	end
+	local P = CrewHQ.PHOTO
+	local list = table.clone(there)
+	table.sort(list, function(a, b)
+		return if a.x ~= b.x then a.x < b.x else a.id < b.id
+	end)
+	local who, inIt = {}, {}
+	for i = 1, math.min(#list, P.who) do
+		local w = list[i]
+		who[i] = { id = w.id, name = w.name, a = w.a, t = w.t }
+		inIt[w.id] = true
+	end
+	local cars = {}
+	for _, theirs in { true, false } do
+		for _, c in parked do
+			if #cars < P.cars and (inIt[c.id] == true) == theirs then
+				table.insert(cars, c.car)
+			end
+		end
+	end
+	return { at = now, who = who, cars = cars }
 end
 
 -- Show car spaces open at the headquarters' level.

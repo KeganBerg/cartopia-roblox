@@ -20,6 +20,7 @@ local Row = require(Shared:WaitForChild("CrewRow")) :: any
 local Rules = require(Shared:WaitForChild("CrewHQ")) :: any
 local Decor = require(Shared:WaitForChild("CrewDecor")) :: any
 local RealCar = require(Shared:WaitForChild("RealCar")) :: any
+local CrewPhoto = require(script.Parent.CrewPhoto) :: any
 local Detail = require(script.Parent.Detail) :: any
 local Farmland = require(script.Parent.Farmland) :: any
 local Icons = require(script.Parent.Icons) :: any
@@ -63,6 +64,9 @@ type House = {
 	decor: { any }, -- ... and read: { i, f, x, z, r, c }
 	furniture: Made?,
 	furnitureText: string?, -- what's drawn of it
+	photoText: string, -- its crew photo as it came
+	photoUp: string?, -- ... and the one on the wall
+	takeDown: (() -> ())?,
 	seats: Model?,
 	seatsAt: number,
 	cars: { [string]: Car },
@@ -151,6 +155,43 @@ local function face(part: BasePart, userId: number)
 	pic.Image = `rbxthumb://type=AvatarHeadShot&id={userId}&w=150&h=150`
 	pic.Parent = gui
 	gui.Parent = part
+end
+
+-- One show car as its owner has it, at the size it stands on the floor, once its shapes have arrived (yields);
+-- nil when still() says it isn't wanted any more.
+function CrewRow.model(look: any, still: () -> boolean): (Model?, Vector3)
+	local job = { color = look.color, finish = look.finish, stripe = look.stripe }
+	local model: Model? = nil
+	while still() and not model do
+		local src = ModelShelf.find("Cars", look.model)
+		model = if src then src:Clone() else nil
+		if not model then
+			task.wait(2)
+		end
+	end
+	if not model then
+		return nil, Vector3.zero
+	elseif not still() then
+		model:Destroy()
+		return nil, Vector3.zero
+	end
+	pcall(Thumb.dress, model, look.model, job :: any, look.hat, look.mods, look.panels, look.trim, look.skin, look.modSkin)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+		end
+	end
+	model:PivotTo(CFrame.identity)
+	model:ScaleTo(RealCar.SCALE)
+	local _, size = model:GetBoundingBox()
+	if size.Z > LONGEST then
+		model:ScaleTo(RealCar.SCALE * LONGEST / size.Z)
+		_, size = model:GetBoundingBox()
+	end
+	return model, size
 end
 
 function CrewRow.start()
@@ -262,7 +303,7 @@ function CrewRow.start()
 			local root = Instance.new("Model")
 			root.Name = `HQ{n}`
 			root.Parent = top
-			houses[n] = { u = u, text = "", decorText = "", decor = {}, root = root, ready = false, busy = false, seatsAt = 0, cars = {}, up = 0 }
+			houses[n] = { u = u, text = "", decorText = "", decor = {}, photoText = "", root = root, ready = false, busy = false, seatsAt = 0, cars = {}, up = 0 }
 		end
 
 		-- ---- The door ---------------------------------------------------------------------------
@@ -314,37 +355,13 @@ function CrewRow.start()
 			local c: Car = { key = key, model = nil, busy = true }
 			h.cars[id] = c
 			task.spawn(function()
-				local job = { color = look.color, finish = look.finish, stripe = look.stripe }
-				local model: Model? = nil
-				while h.cars[id] == c and not model do
-					local src = ModelShelf.find("Cars", look.model)
-					model = if src then src:Clone() else nil
-					if not model then
-						task.wait(2)
-					end
-				end
-				if h.cars[id] ~= c or not model then
-					if model then
-						model:Destroy()
-					end
+				local model, size = CrewRow.model(look, function()
+					return h.cars[id] == c
+				end)
+				if not model then
 					return
 				end
-				pcall(Thumb.dress, model, look.model, job :: any, look.hat, look.mods, look.panels, look.trim, look.skin, look.modSkin)
-				for _, d in model:GetDescendants() do
-					if d:IsA("BasePart") then
-						d.Anchored = true
-						d.CanCollide = false
-						d.CanTouch = false
-						d.CanQuery = false
-					end
-				end
-				model:PivotTo(CFrame.identity)
-				model:ScaleTo(RealCar.SCALE)
-				local box, size = model:GetBoundingBox()
-				if size.Z > LONGEST then
-					model:ScaleTo(RealCar.SCALE * LONGEST / size.Z)
-					box, size = model:GetBoundingBox()
-				end
+				local box = model:GetBoundingBox()
 				-- Its middle over the spot, its tyres on the floor.
 				local mid = CFrame.new(box.Position)
 				model:PivotTo(at * CFrame.new(0, size.Y / 2, 0) * mid:Inverse())
@@ -402,6 +419,10 @@ function CrewRow.start()
 			clear(h.furniture)
 			h.rooms, h.roomsText, h.ready = nil, nil, false
 			h.furniture, h.furnitureText = nil, nil
+			if h.takeDown then
+				h.takeDown()
+			end
+			h.takeDown, h.photoUp = nil, nil
 			if h.seats then
 				h.seats:Destroy()
 				h.seats = nil
@@ -551,6 +572,19 @@ function CrewRow.start()
 				end)
 			elseif h.ready then
 				furnish(h, n, look)
+				local text = `{h.photoText}|{look.color}`
+				if h.photoUp ~= text then
+					if h.takeDown then
+						h.takeDown()
+						h.takeDown = nil
+					end
+					h.photoUp = text
+					local board = h.root:FindFirstChild("CrewPhoto") :: BasePart?
+					local photo = read(h.photoText)
+					if board and photo then
+						h.takeDown = CrewPhoto.hang(board, photo, look, CrewRow.model)
+					end
+				end
 			end
 		end
 
@@ -570,6 +604,36 @@ function CrewRow.start()
 					d.Changed:Connect(furniture)
 					furniture()
 				end
+				local pv = v:WaitForChild("Photo", 60)
+				if pv and pv:IsA("StringValue") then
+					local function photo()
+						h.photoText = pv.Value
+					end
+					pv.Changed:Connect(photo)
+					photo()
+				end
+				v:GetAttributeChangedSignal("Snap"):Connect(function()
+					local at = v:GetAttribute("Snap")
+					if type(at) ~= "number" then
+						return
+					end
+					task.spawn(CrewPhoto.count, at, function(): boolean?
+						local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+						if not root or away(h.u, root.Position) > 0 or root.Position.Y > Row.STREET_Y + Row.EAVE then
+							return nil
+						end
+						-- (Only the crew's own are in it.)
+						local mine = false
+						for _, d in (h.look and h.look.drivers or {}) :: { any } do
+							mine = mine or d.id == player.UserId
+						end
+						if not mine then
+							return nil
+						end
+						local x, z = Row.toUnit(h.u, Row.fromWorld(root.Position.X, root.Position.Z))
+						return (x - Row.PHOTO.x) ^ 2 + (z - Row.PHOTO.z) ^ 2 <= Row.PHOTO.r ^ 2
+					end)
+				end)
 			end
 		end
 
