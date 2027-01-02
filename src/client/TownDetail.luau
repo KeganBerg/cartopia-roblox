@@ -27,6 +27,9 @@ local KEEP = 1.15 -- kept till this much further out, so nothing flickers on the
 local EVERY = 0.4 -- seconds between looks round
 local BUDGET = 0.0015 -- of each frame spent building
 local PLAN = 0.002 -- of each frame spent working out new buildings
+-- After dark the nearest lanterns throw a little light on the wall and step by them (not on phones).
+local LIGHTS = 10
+local LIGHT_REACH = 70
 
 local function paneOf(p: Instance): boolean
 	return p:HasTag("Window") or p:HasTag("Curtain") or p:HasTag("SeeGlass")
@@ -69,6 +72,14 @@ function TownDetail.read(model: Model): { any }
 			c = string.lower(p.Color:ToHex()), m = p.Material.Name,
 			pane = pane, block = plain and square and p.Transparency < 0.9, vehicle = p:GetAttribute("Vehicle") ~= nil,
 		}
+		local glass = if pane and plain and square then p:FindFirstChild("Curtain") else nil
+		if p:HasTag("Lantern") and square then
+			box.lamp = if plain then "block" elseif p:IsA("Part") and (p :: Part).Shape == Enum.PartType.Ball then "ball" else nil
+		end
+		if glass and glass:IsA("Texture") then
+			box.grid = { glass.StudsPerTileU / 4, glass.StudsPerTileV / 4 }
+			box.tint = string.lower(glass.Color3:ToHex())
+		end
 		if plain and not square and not pane then
 			-- A slab tilted about one level axis: an awning, perhaps.
 			local sizes = { { v = X, s = s.X }, { v = Y, s = s.Y }, { v = Z, s = s.Z } }
@@ -135,7 +146,7 @@ end
 
 type Dressed = { cf: CFrame, near: boolean, folder: Model, left: { any }, on: boolean }
 -- plan: nil while it's being worked out.
-type Known = { cf: CFrame, plan: { any }? }
+type Known = { cf: CFrame, plan: { any }?, lamps: { Part }? }
 
 -- (Kept by a number on each model, not the model itself: the emulator's instances aren't the same
 -- table key twice.)
@@ -171,6 +182,68 @@ function TownDetail.start()
 		end
 	end
 
+	-- The lanterns with a light in them now.
+	local glowing: { PointLight } = {}
+	local function light(close: { Model }, eye: Vector3)
+		local list = {}
+		for _, m in close do
+			local k = known[idOf(m)]
+			if not k then
+				continue
+			end
+			local lamps = k.lamps
+			if not lamps then
+				-- (Not the strings of little bulbs, which are meshes.)
+				local found: { Part } = {}
+				for _, p in m:GetDescendants() do
+					if p:IsA("Part") and p:HasTag("Lantern") and math.max(p.Size.X, p.Size.Y, p.Size.Z) < 2 then
+						table.insert(found, p)
+					end
+				end
+				k.lamps = found
+				lamps = found
+			end
+			for _, p in lamps :: { Part } do
+				-- (Lit by client/WindowLights, each at its moment in the dusk.)
+				if p.Material == Enum.Material.Neon and p.Parent then
+					local d = (p.Position - eye).Magnitude
+					if d < LIGHT_REACH then
+						table.insert(list, { p = p, d = d })
+					end
+				end
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.d < b.d
+		end)
+		local keep: { PointLight } = {}
+		for i = 1, math.min(LIGHTS, #list) do
+			local p = list[i].p :: Part
+			local l = p:FindFirstChild("LanternLight") :: PointLight?
+			if not l then
+				local new = Instance.new("PointLight")
+				new.Name = "LanternLight"
+				new.Color = Color3.fromHex("#ffbe66")
+				new.Range = 11
+				new.Shadows = false
+				new.Brightness = 0
+				new.Parent = p
+				l = new
+			end
+			-- (Fades out with distance, so none pops on or off.)
+			if (l :: PointLight):GetAttribute("RaveBrightness") == nil then
+				(l :: PointLight).Brightness = 0.9 * math.clamp((LIGHT_REACH - list[i].d) / 25, 0, 1)
+			end
+			table.insert(keep, l :: PointLight)
+		end
+		for _, l in glowing do
+			if not table.find(keep, l) then
+				l:Destroy()
+			end
+		end
+		glowing = keep
+	end
+
 	local function look()
 		local cam = workspace.CurrentCamera
 		local towns = workspace:FindFirstChild("Towns")
@@ -201,6 +274,15 @@ function TownDetail.start()
 		table.sort(list, function(a, b)
 			return a.d < b.d
 		end)
+		if not low then
+			local close = {}
+			for i = 1, math.min(8, #list) do
+				if list[i].d < near then
+					table.insert(close, list[i].m)
+				end
+			end
+			light(close, eye)
+		end
 		local want: { [number]: boolean } = {}
 		local room = if low then MOST_LOW else MOST
 		for _, e in list do

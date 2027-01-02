@@ -33,5 +33,13 @@ d["tree"]["ServerScriptService"].pop("LandmarkTour")
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"].pop("LandmarkTour")
 d["tree"]["ServerScriptService"]["FinishTown"] = {"$path": "tools/studio/finishtown.server.luau"}
 d["tree"]["StarterPlayer"]["StarterPlayerScripts"]["FinishTown"] = {"$path": "tools/studio/towndetail.client.luau"}
+# (Glass towers in place of some of finishtown's shops.)
+for old, new in (
+    ('{ "diner", 5, 10, 1 }', '{ "tires", 5, 10, 6 }'), ('{ "bowling", 9, 10, 3 }', '{ "offices", 9, 10, 8 }'), ('{ "police", 14, 10, 1 }', '{ "police", 14, 10, 9 }'),
+    ('{ "condos", 12, 12, 3 }', '{ "condos", 12, 12, 8 }'), ('{ "villa", 5, 5, 1 }', '{ "glasstower", 5, 5, 3 }'),
+    ('{ "cinema", 7, 5, 1 }', '{ "hospital", 7, 5, 8 }'), ('{ "garage", 13, 5, 1 }', '{ "glasstower", 13, 5, 10 }'),
+    ('{ "motel", 16, 10, 1 }', '{ "hq", 16, 10, 8 }'),
+):
+    swap("tools/studio/finishtown.server.luau", old, new)
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")
 print("towndetailbuild: ready")
