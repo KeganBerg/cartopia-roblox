@@ -25,6 +25,7 @@ local Rules = require(Shared:WaitForChild("Storms")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
+local AvatarMotion = require(script.Parent.AvatarMotion) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local RaceLock = require(script.Parent.RaceLock) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
@@ -740,6 +741,22 @@ local function windAt(st: any, at: Vector3): (number, number)
 	return math.clamp(1 - (d - edge) / Chase.WIND, 0, 1), d
 end
 
+-- The same for anyone on foot at `at`, and the way to the funnel: none of it under the ground or up in the clouds.
+local footAt, footSt = -1, nil :: any
+function Chase.windOnFoot(at: Vector3): (number, Vector3)
+	-- (One look at the storm a frame does for everyone.)
+	local t = now()
+	if math.abs(t - footAt) > 0.01 then
+		footAt, footSt = t, Rules.at(t)
+	end
+	local st = footSt
+	local k, d = windAt(st, at)
+	if k <= 0 or d < 1 or math.abs(at.Y - Landscape.sample(at.X, at.Z).h) > 60 then
+		return 0, Vector3.zero
+	end
+	return k, Vector3.new((st.x - at.X) / d, 0, (st.z - at.Z) / d)
+end
+
 -- ---- Each frame ----------------------------------------------------------------------------------
 
 -- Seconds you've held the core ring (as server/Storms counts them), for the radar card.
@@ -850,6 +867,7 @@ local function step(dt: number)
 end
 
 function Chase.start()
+	AvatarMotion.wind = Chase.windOnFoot
 	task.spawn(function()
 		local world = workspace:WaitForChild("World", math.huge)
 		while type(world:GetAttribute("Reach")) ~= "number" do

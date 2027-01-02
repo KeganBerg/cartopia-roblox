@@ -17,19 +17,33 @@ local BODY = {
 	LeftLowerLeg = { size = { 1, 1.19, 1 }, att = { LeftKneeRigAttachment = { 0, 0.2, 0 }, LeftAnkleRigAttachment = { 0, -0.55, 0 } } },
 	LeftFoot = { size = { 1, 0.3, 1 }, att = { LeftAnkleRigAttachment = { 0, 0.1, 0 } } },
 }
-for name, p in table.clone(BODY) do
-	if name:sub(1, 4) == "Left" then
-		local att = {}
-		for a, at in p.att do
-			att[a:gsub("^Left", "Right")] = { (a:find("Shoulder") and -at[1] or at[1]), at[2], at[3] }
+-- And a slim one, as most avatars with a person's proportions are: long legs, narrow chest, small head, thin arms.
+local SLIM = {
+	LowerTorso = { size = { 1.25, 0.5, 0.8 }, att = { WaistRigAttachment = { 0, 0.25, 0 }, LeftHipRigAttachment = { -0.33, -0.15, 0 }, RightHipRigAttachment = { 0.33, -0.15, 0 } } },
+	UpperTorso = { size = { 1.45, 1.4, 0.85 }, att = { WaistRigAttachment = { 0, -0.7, 0 }, NeckRigAttachment = { 0, 0.7, 0 }, LeftShoulderRigAttachment = { -0.65, 0.45, 0 }, RightShoulderRigAttachment = { 0.65, 0.45, 0 } } },
+	Head = { size = { 0.8, 0.85, 0.8 }, att = { NeckRigAttachment = { 0, -0.45, 0 }, HairAttachment = { 0, 0.43, 0 } } },
+	LeftUpperArm = { size = { 0.5, 1.2, 0.5 }, att = { LeftShoulderRigAttachment = { 0.15, 0.45, 0 }, LeftElbowRigAttachment = { 0, -0.45, 0 } } },
+	LeftLowerArm = { size = { 0.45, 1.1, 0.45 }, att = { LeftElbowRigAttachment = { 0, 0.4, 0 }, LeftWristRigAttachment = { 0, -0.5, 0 } } },
+	LeftHand = { size = { 0.4, 0.45, 0.5 }, att = { LeftWristRigAttachment = { 0, 0.18, 0 }, LeftGripAttachment = { 0, -0.15, 0 } } },
+	LeftUpperLeg = { size = { 0.65, 1.55, 0.7 }, att = { LeftHipRigAttachment = { 0, 0.6, 0 }, LeftKneeRigAttachment = { 0, -0.6, 0 } } },
+	LeftLowerLeg = { size = { 0.55, 1.5, 0.6 }, att = { LeftKneeRigAttachment = { 0, 0.5, 0 }, LeftAnkleRigAttachment = { 0, -0.65, 0 } } },
+	LeftFoot = { size = { 0.5, 0.35, 1 }, att = { LeftAnkleRigAttachment = { 0, 0.12, 0.2 } } },
+}
+for _, BODY in { BODY, SLIM } do
+	for name, p in table.clone(BODY) do
+		if name:sub(1, 4) == "Left" then
+			local att = {}
+			for a, at in p.att do
+				att[a:gsub("^Left", "Right")] = { (a:find("Shoulder") and -at[1] or at[1]), at[2], at[3] }
+			end
+			BODY[name:gsub("^Left", "Right")] = { size = p.size, att = att }
 		end
-		BODY[name:gsub("^Left", "Right")] = { size = p.size, att = att }
 	end
 end
 
-local function rig(s)
+local function rig(s, slim)
 	local m = Instance.new("Model")
-	for name, p in BODY do
+	for name, p in if slim then SLIM else BODY do
 		local part = Instance.new("Part")
 		part.Name = name
 		part.Size = Vector3.new(p.size[1] * s, p.size[2] * s, p.size[3] * s)

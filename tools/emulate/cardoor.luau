@@ -57,7 +57,7 @@ local folder = Instance.new("Folder")
 folder.Parent = game.Workspace
 local cars = {}
 for i, id in ids do
-	local m = Builder.build(id, Color3.fromHex(COLOURS[(i - 1) % #COLOURS + 1]))
+	local m = Builder.build(Catalog.DOORS[id].car or id, Color3.fromHex(COLOURS[(i - 1) % #COLOURS + 1]))
 	if process.env.PANELS then
 		emu.require(Shared.Models.Panels).apply(m, id, { hood = { color = "#111111" }, doors = { color = "#ffffff" }, roof = { color = "#111111" } }, "gloss", Builder.build)
 	end
@@ -107,9 +107,9 @@ for _, c in cars do
 	end
 	Door.open(c.model, c.id)
 	assert(Door.isOpen(), `{c.id}'s door didn't open`)
-	-- (Nothing from the far side of the car swings with it: a limo's seats once did.)
+	-- (Nothing from the far side of the car swings with it: a limo's seats once did. A dome is all across it.)
 	local side = Catalog.DOORS[c.id].side
-	for _, name in { `door:{c.id}`, `door:{c.id}:panels` } do
+	for _, name in if Catalog.DOORS[c.id].lid or Catalog.DOORS[c.id].leaves then {} else { `door:{c.id}`, `door:{c.id}:panels` } do
 		for _, p in Catalog.MODELS[name] or {} do
 			assert(p[2] * side - p[9] / 2 > 0, `{name} reaches past the middle of the car`)
 		end
@@ -117,7 +117,7 @@ for _, c in cars do
 	-- (Shut, every piece stands where Builder itself puts it on the car: half a turn round, once it's a
 	-- real mesh from Roblox's importer. In real Studio, 2026-12-29, the doors came out scattered.)
 	-- (Past the moment the whole car still shows, the windows not in place yet.)
-	Door._step(0.5)
+	Door._step(0.75)
 	local want, real = {}, 0
 	for _, name in { `door:{c.id}`, `shell:{c.id}` } do
 		local whole = Builder.build(name)

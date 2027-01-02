@@ -12,11 +12,17 @@ local put = Instance.new("RemoteFunction")
 put.Name = "MoPut"
 put.Parent = RS
 put.OnServerInvoke = function(player, cf, car, first)
+	if cf == "done" then
+		workspace:SetAttribute("MoDone", true)
+		return true
+	end
 	local GetIn = require(Server.GetIn)
 	local Drive = require(Server.Drive)
 	player:RequestStreamAroundAsync(cf.Position, 6)
 	pcall(require(Server.Landscape).prepare, cf.Position)
 	-- (Out of the last car for another.)
+	-- (Their own car is a car of this model from now on: motionbuild.py --friend.)
+	workspace:SetAttribute("MoOwn", if not car then first else nil)
 	if Drive.isDriving(player) and (not car or first) then
 		pcall(GetIn.exit, player)
 		Drive.set(player, false)
@@ -54,7 +60,8 @@ end
 -- out of a car, through the game's own server/GetIn. motionbuild.py --friend has client/OtherCars take it for
 -- a player, and sets this going by itself.
 local FRIEND = false
-local ROUNDS = 6
+local SHORT = false -- (motionbuild.py --short: not the player's own cars again)
+local MODELS = { "civic", "miata" } -- (each three times over)
 local function friend(player)
 	local GetIn = require(Server.GetIn)
 	local Landscape = require(RS.Shared.Landscape)
@@ -95,12 +102,16 @@ local function friend(player)
 		return attributes[k]
 	end
 	task.wait(6)
+	workspace:SetAttribute("MoRounds", #MODELS * 3)
+	workspace:SetAttribute("MoModels", table.concat(MODELS, ","))
+	workspace:SetAttribute("MoCar", ground)
+	workspace:SetAttribute("MoRound", 1)
 	player:SetAttribute("MoRun", "friend")
 	task.wait(4)
 	local at = ground
-	for round = 1, ROUNDS do
+	for round = 1, #MODELS * 3 do
 		workspace:SetAttribute("MoRound", round)
-		local model = if round <= 3 then "civic" else "miata"
+		local model = MODELS[math.ceil(round / 3)]
 		pcall(require(RS.Shared.Models.Builder).loadDoor, model)
 		task.wait(1)
 		local ok, why = GetIn.enter(fake, nil, { uid = "visitor:standin", model = model, color = "#1e88e5", cf = at })
@@ -120,9 +131,16 @@ local function friend(player)
 		local left = GetIn.exit(fake, {})
 		print("MO stand-in out", round, left ~= nil)
 		at = left or at
+		workspace:SetAttribute("MoCar", at)
 		task.wait(3.5)
 	end
 	print("MOEND friend server")
+	if SHORT then
+		return
+	end
+	-- (Then the player's own, in cars of the same models.)
+	task.wait(3)
+	player:SetAttribute("MoRun", "mine")
 end
 if FRIEND then
 	task.spawn(function()
@@ -130,7 +148,13 @@ if FRIEND then
 		while not (Players:GetPlayers()[1] and Players:GetPlayers()[1].Character) do
 			task.wait(1)
 		end
-		task.wait(60) -- (Loaded, their town built.)
+		task.wait(45) -- (Loaded, their town built.)
+		local player = Players:GetPlayers()[1]
+		player:SetAttribute("MoRun", "moves")
+		local t0 = os.clock()
+		while not workspace:GetAttribute("MoDone") and os.clock() - t0 < 260 do
+			task.wait(1)
+		end
 		friend(Players:GetPlayers()[1])
 	end)
 end

@@ -17,6 +17,8 @@ local merge = require(Game.merge) :: any
 local placementRules = require(Game.placement) :: any
 local lualib = require(Game.lualib_bundle) :: any
 local traffic = require(Game.traffic) :: any
+local wildLand = require(Game.wildLand) :: any
+local BuildLand = require(script.Parent.BuildLand) :: any
 local Remote = require(script.Parent.Remote)
 local Town = require(script.Parent.Town)
 local TownCamera = require(script.Parent.TownCamera)
@@ -719,6 +721,21 @@ local function hover(screen: Vector2)
 	end
 end
 
+-- The building that clearing the tile takes away (shared/Game/store bulldoze: some can't be, and it says why).
+local function clears(tx: number, tz: number): Model?
+	local s = state()
+	local uid = store.occupancy(s):get(`{tx},{tz}`)
+	local b = if uid and uid ~= "road" then findBuilding(uid) else nil
+	local d = b and data.buildingDef(b.def)
+	if not b or not d or d.kind == "showroom" or d.kind == "garage" or b.def == "rescue" or d.parked or blockOf(b.uid) then
+		return nil
+	end
+	if d.kind == "obstacle" and b.jobEndsAt == nil and s.coins < wildLand.clearCost(d, s.level) then
+		return nil
+	end
+	return modelOf(b.uid)
+end
+
 -- Lays road or bulldozes the tile under the pointer, once per tile as a drag crosses it.
 local function brush(screen: Vector2)
 	local tx, tz = tileAt(screen)
@@ -733,6 +750,12 @@ local function brush(screen: Vector2)
 	if mode == "road" then
 		Remote.act("paintRoad", tx, tz)
 	elseif mode == "bulldoze" then
+		-- (Down into the ground first: client/BuildLand.)
+		local m = clears(tx, tz)
+		local secs = if m then BuildLand.sink(m) else 0
+		if secs > 0 then
+			task.wait(secs)
+		end
 		Remote.act("bulldoze", tx, tz)
 	end
 end

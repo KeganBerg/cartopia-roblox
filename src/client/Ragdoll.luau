@@ -22,6 +22,7 @@ local Ragdoll = {}
 
 -- The figure's bones (client/TownLife): hips, torso, head, thighs, shins, arms.
 local HIPS, TORSO, HEAD, THIGH_L, THIGH_R, SHIN_L, SHIN_R, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6, 7, 8, 9
+local SKIRT = 10 -- (hangs from the hips; a sitting figure's lap, the one after, is hidden on anyone standing)
 
 export type Ragdoll = {
 	bodies: { [number]: BasePart },
@@ -139,8 +140,12 @@ function Ragdoll.knock(fig: any, bones: { CFrame }, velocity: Vector3, spin: Vec
 	-- The figure's parts ride on their bone's body.
 	local bits = {}
 	for _, bit in fig.bits do
-		local bone = if bit.bone == HIPS then TORSO else bit.bone
+		local bone = if bit.bone == HIPS or bit.bone == SKIRT then TORSO else bit.bone
 		local p = bit.part :: BasePart
+		if not bodies[bone] then
+			table.insert(bits, { part = p, bone = bit.bone, off = bit.off })
+			continue
+		end
 		-- (A bent forearm goes limp as it was bent.)
 		p.CFrame = ((bit.fore and fig.fores and fig.fores[bit.bone]) or bones[bit.bone]) * bit.off
 		p.Anchored = false

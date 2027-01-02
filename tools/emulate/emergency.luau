@@ -12,6 +12,8 @@
 --          ambulance comes for them as for anyone knocked over.
 --
 --   lune run tools/emulate/emergency.luau build/place.rbxl [hurt|crash|bike] [near|far]
+--   FILM=build/scene.json films it from a second before they get there, for tools/emulate/film.mjs
+--   (the camera's numbers are from the first vehicle there: +Z ahead of it); FILM_LONG=<seconds>.
 --   (near: a street by the civic blocks; far: across the city from them)
 
 local process = require("@lune/process")
@@ -66,8 +68,24 @@ local CityLife = emu.require(Client.CityLife)
 local Crashes = emu.require(Client.Crashes)
 local CarDrive = emu.require(Client.CarDrive)
 local Emergency = emu.require(Client.Emergency)
+local CarDoor = emu.require(Client.CarDoor)
 Emu.fakeMeshPacks(emu)
+-- (Shapes of a model build that hasn't been published, such as the ambulance's back doors: taken as
+-- uploaded. NODOOR=1 leaves them out, as before the publish.)
+if not process.env.NODOOR then
+	for _, m in emu.require(RS.Shared.Models.Meshes).MESHES do
+		m.asset = if m.asset == 0 then 1 else m.asset
+	end
+end
 Builder.loadMeshes(1)
+-- (People ease from pose to pose by this run's clock, not by how long the run takes.)
+do
+	local Motion = emu.require(Client.PeopleMotion)
+	local pose = Motion.pose
+	Motion.pose = function(fig, what, _, ...)
+		return pose(fig, what, clock, ...)
+	end
+end
 local roads = WorldLife.attach(world)
 local city = CityLife.attach()
 
@@ -127,6 +145,7 @@ local function step()
 	end
 	roads(dt, eye, nil, false)
 	city(dt, eye, clock)
+	CarDoor._step(dt)
 end
 
 for _ = 1, 20 * 6 do
@@ -269,9 +288,30 @@ local call, units = nil, {}
 local startAt = {}
 local maxSiren = 0
 local riderSeen = nil
-for k = 1, 20 * 140 do
+local tallest, tallestOf = 0, ""
+local doorsSeen, fastest, medicAt = false, 0, nil
+-- FILM: every part near the first vehicle there, each frame, measured from it.
+local film = require("./filmer").new(game)
+local function take(pose)
+	film.take(pose, 26, function(x, folder)
+		if folder == world or folder.Name == "CityLights" then
+			return true
+		end
+		-- (Only who the scene's about: passers-by stroll in front of it.)
+		local who = folder.Name == "CityPeople" and x:FindFirstAncestorOfClass("Model")
+		local m = CityLife._medic()
+		return who and not ((target.fig and who == target.fig.model) or (m and who == m.fig.model))
+	end)
+end
+local filmAt = nil
+t = 0
+while t < 140 do
+	if process.env.FILM and filmAt then
+		dt = 1 / 30
+	end
 	step()
-	t = k * dt
+	t += dt
+	local k = math.round(t * 20)
 	if drv and t > 1 then
 		drv = nil -- (the player drives off)
 	end
@@ -373,6 +413,45 @@ for k = 1, 20 * 140 do
 			once("cleared", "wreck back in traffic")
 		end
 	end
+	-- (Nobody on the scene may leap: the paramedic climbs down and up, and walks.)
+	for _, m in { CityLife._medic() } do
+		if m.state ~= "off" then
+			local at = m.at + Vector3.new(0, m.up or 0, 0)
+			if medicAt and m.fade == 0 then
+				fastest = math.max(fastest, (at - medicAt).Magnitude / dt)
+			end
+			medicAt = at
+			once("medic" .. m.state, `paramedic: {m.state}`)
+			doorsSeen = doorsSeen or m.door ~= nil
+			-- (Nobody's head goes through its roof.)
+			for _, who in { if m.up > 2 then m.fig else false, if m.patient and (m.patient.up or 0) > 0.6 then m.patient.fig else false } do
+				for _, x in if who then who.model:GetDescendants() else {} do
+					if x:IsA("BasePart") and x.CFrame.Position.Y < call.pos.Y + 30 then
+						-- (Its top as if it were an egg: a head and its hair are round.)
+						local cf, half = x.CFrame, x.Size / 2
+						local up = math.sqrt((cf.XVector.Y * half.X) ^ 2 + (cf.YVector.Y * half.Y) ^ 2 + (cf.ZVector.Y * half.Z) ^ 2)
+						local top = cf.Position.Y + up - call.car:GetPivot().Position.Y
+						if top > tallest then
+							tallest, tallestOf = top, `{if who == m.fig then "paramedic" else "patient"} {x.Name}, {if who.skirt then "skirt" else "no skirt"}, {if who.human then "human" else "blocky"}, up {m.patient and m.patient.up}`
+						end
+					end
+				end
+			end
+		end
+	end
+	if call and not seen.near and t > seen.call + 2 then
+		-- (The player comes over to look: the doors are only drawn for someone near.)
+		once("near", "the camera comes near")
+		eye = call.pos + Vector3.new(14, 9, 20)
+		game.Workspace.CurrentCamera.CFrame = CFrame.lookAt(eye, call.pos)
+	end
+	if process.env.FILM and call and call.car then
+		filmAt = filmAt or t
+		local m = CityLife._medic()
+		if (not m or m.state ~= "out") and t < filmAt + tonumber(process.env.FILM_LONG or "30") then
+			take(call.car:GetPivot())
+		end
+	end
 	if process.env.SHOT and seen.there and not seen.shot and t >= seen.there + tonumber(process.env.SHOT_AT or "3") then
 		once("shot", "picture taken")
 		local centre = call.rear or call.pos
@@ -390,6 +469,22 @@ for k = 1, 20 * 140 do
 	end
 	if seen.done and t > seen.done + 6 then
 		break
+	end
+end
+if process.env.FILM then
+	film.save(process.env.FILM, 30)
+end
+if KIND ~= "crash" then
+	print(string.format("paramedic's fastest move %.0f studs a second, %s", fastest, if doorsSeen then "through the back doors" else "no doors"))
+	print(string.format("highest head in the ambulance %.1f studs (its roof is 7.5): %s", tallest, tallestOf))
+	if tallest > 7.55 then
+		problem("a head went through the ambulance's roof")
+	end
+	if fastest > 30 then
+		problem("the paramedic leapt")
+	end
+	if not doorsSeen and not process.env.NODOOR then
+		problem("the ambulance's doors never opened")
 	end
 end
 if not call then

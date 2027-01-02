@@ -70,6 +70,9 @@ require(script.SkyExtras).start()
 step("SkyExtras")
 require(script.TownLife).start()
 step("TownLife")
+-- Your buildings land with a little weight as you place, move, merge and upgrade them. (Before TownFar.)
+require(script.BuildLand).start()
+step("BuildLand")
 -- Far towns stand on the skyline: each building's far copy shows until the real one streams in.
 require(script.TownFar).start()
 step("TownFar")
@@ -344,6 +347,13 @@ require(script.CentreLife).start()
 step("CentreLife")
 require(script.SkinMotion).start()
 step("SkinMotion")
+-- Players on foot lean into turns, sprint and land with weight (AvatarMotion).
+require(script.AvatarMotion).start()
+-- Tap yourself to wave, cheer or sit down (Emotes).
+require(script.Emotes).start()
+-- What they pick up comes up in their hand for a moment (Held).
+require(script.Held).start()
+step("AvatarMotion")
 -- Tap-to-explain bubbles and Settings' FPS counter, over every screen.
 require(script.TapTip).start()
 step("TapTip")

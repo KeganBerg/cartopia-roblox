@@ -39,6 +39,7 @@ local TownLife = require(script.Parent.TownLife) :: any
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local CarDoor = require(script.Parent.CarDoor) :: any
+local Reach = require(script.Parent:WaitForChild("Reach"))
 local ShotMode = require(script.Parent.ShotMode) :: any
 local RaceLock = require(script.Parent.RaceLock)
 local FootExit = require(script.Parent.FootExit)
@@ -322,9 +323,17 @@ local function groundUnder(p: Vector3, skip: { Instance }): number?
 	return hit and hit.Position.Y
 end
 
+local LET_GO = 0.5 -- how far open a door is as the hand leaves it
 -- The player as they stand, to be seen by the car's open door from when the server sits them in it till
 -- the car's drawn with its driver (or they'd be nowhere for most of a second). What's returned takes it away.
 local function figure(model: Model): () -> ()
+	-- (A hand on the door's handle till it's swung out of reach, theirs and then the copy's.)
+	local since = os.clock()
+	local function handle(): Vector3?
+		local at, swung = CarDoor.handle()
+		return if at and swung < LET_GO then at else nil
+	end
+	Reach.begin(handle)
 	local character = player.Character
 	local root = rootPart()
 	if not character or not root then
@@ -374,6 +383,7 @@ local function figure(model: Model): () -> ()
 			watch:Disconnect()
 			workspace:BulkMoveTo(parts, stood, Enum.BulkMoveMode.FireCFrameChanged)
 			CarDrive.show(copy, true)
+			Reach.figure(copy, handle, since)
 		end
 	end)
 	return function()
@@ -531,9 +541,16 @@ function GetIn.exit()
 		return
 	end
 	busy = true
+	-- (In it only just now: till it's the one that's drawn. Straight out again there was no car to be seen for a
+	-- moment: Studio, 2027-01-02.)
+	local since = os.clock()
+	while CarDrive.waiting() and driving() and os.clock() - since < 2 do
+		task.wait()
+	end
 	-- The car as it is, taken before the server takes it off the avatar.
 	local copy = snapshot()
 	local reveal: (() -> ())? = nil
+	local up = 0 -- when the copy was put up
 	local watch: RBXScriptConnection? = nil
 	local id = copy and copy:GetAttribute("Model")
 	local drawn = CarDrive.drawn()
@@ -549,6 +566,7 @@ function GetIn.exit()
 				lying = copy:GetPivot()
 			end)
 			local show = ready(copy)
+			up = os.clock()
 			local shown = false
 			local function appear()
 				if not shown then
@@ -571,7 +589,20 @@ function GetIn.exit()
 		if CarDoor.isOpen() and root and root.AssemblyLinearVelocity.Magnitude < 4 then
 			task.wait((if type(wait) == "number" then wait else 0) + 0.18)
 		end
+		-- (Out over its side: seen doing it before the server stands them there.)
+		if root and root.AssemblyLinearVelocity.Magnitude < 4 then
+			local climb = CarDrive.climbOut()
+			if climb > 0 then
+				task.wait(climb)
+			end
+			-- (And not till the copy that stays behind is drawn, or the car blinks out: the door can be open already.)
+			local rest = if reveal then CarDrive.DRAWN - (os.clock() - up) else 0
+			if rest > 0 then
+				task.wait(rest)
+			end
+		end
 	end
+	CarDrive.going()
 	local ok, good, at, uid = pcall(function()
 		return rem:InvokeServer("exit", { cf = lying })
 	end)
@@ -584,6 +615,7 @@ function GetIn.exit()
 		if copy then
 			copy:Destroy()
 		end
+		CarDrive.stayIn()
 		CarDoor.shut()
 		tell("stay")
 		return

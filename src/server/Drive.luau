@@ -100,6 +100,8 @@ function Drive.set(player: Player, model: Model | false | nil)
 			weld.Parent = d
 		end
 	end
+	local first = car:FindFirstChild("1")
+	car:SetAttribute("Held", if first and first:IsA("BasePart") then root.CFrame:ToObjectSpace(first.CFrame) else nil)
 	car.Parent = character
 	hide(character, true)
 	-- (In a car again: the one they'd left goes.)

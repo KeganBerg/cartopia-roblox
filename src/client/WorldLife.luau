@@ -43,6 +43,7 @@ local InView = require(script.Parent:WaitForChild("InView"))
 local ServiceFleet = require(Shared:WaitForChild("ServiceFleet")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
+local CarDoor = require(script.Parent:WaitForChild("CarDoor")) :: any
 local CityServices = require(Shared:WaitForChild("CityServices")) :: any
 local Crash = require(Shared:WaitForChild("Crash")) :: any
 local RaceCourse = require(Shared:WaitForChild("RaceCourse"))
@@ -1219,6 +1220,9 @@ local function emergencyStep(dt: number, eye: Vector3, now: number)
 			continue
 		end
 		call.sent = true
+		if call.kind == "hurt" then
+			CarDoor.fetch("svc:ambulance")
+		end
 		local n = cityAt(call.pos)
 		local any = false
 		if n then
@@ -1275,6 +1279,7 @@ local function emergencyStep(dt: number, eye: Vector3, now: number)
 				-- Its back doors, for the paramedic.
 				local _, size = c.model:GetBoundingBox()
 				call.rear = (at * CFrame.new(0, 0, -(size.Z / 2 + 2.5))).Position
+				call.car = c.model
 				call.state = "there"
 			elseif c.model:GetAttribute("Model") == "fireline" then
 				-- The hose on the wreck, and the smoke dies away.

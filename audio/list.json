@@ -1201,5 +1201,99 @@
     "length": 0.63
    }
   }
+ },
+ {
+  "file": "sprites/steps.mp3",
+  "hash": "a0d6b71dd2",
+  "regions": {
+   "step-earth-1": {
+    "start": 0.28,
+    "length": 0.42
+   },
+   "step-earth-2": {
+    "start": 0.92,
+    "length": 0.42
+   },
+   "step-earth-3": {
+    "start": 1.56,
+    "length": 0.42
+   },
+   "step-earth-4": {
+    "start": 2.2,
+    "length": 0.42
+   },
+   "step-grass-1": {
+    "start": 2.84,
+    "length": 0.44
+   },
+   "step-grass-2": {
+    "start": 3.5,
+    "length": 0.44
+   },
+   "step-grass-3": {
+    "start": 4.16,
+    "length": 0.44
+   },
+   "step-grass-4": {
+    "start": 4.82,
+    "length": 0.44
+   },
+   "step-hard-1": {
+    "start": 5.48,
+    "length": 0.38
+   },
+   "step-hard-2": {
+    "start": 6.08,
+    "length": 0.38
+   },
+   "step-hard-3": {
+    "start": 6.68,
+    "length": 0.38
+   },
+   "step-hard-4": {
+    "start": 7.28,
+    "length": 0.38
+   },
+   "step-land-1": {
+    "start": 7.88,
+    "length": 0.53
+   },
+   "step-land-2": {
+    "start": 8.63,
+    "length": 0.53
+   },
+   "step-snow-1": {
+    "start": 9.38,
+    "length": 0.5
+   },
+   "step-snow-2": {
+    "start": 10.1,
+    "length": 0.5
+   },
+   "step-snow-3": {
+    "start": 10.82,
+    "length": 0.5
+   },
+   "step-snow-4": {
+    "start": 11.54,
+    "length": 0.5
+   },
+   "step-wood-1": {
+    "start": 12.26,
+    "length": 0.44
+   },
+   "step-wood-2": {
+    "start": 12.92,
+    "length": 0.44
+   },
+   "step-wood-3": {
+    "start": 13.58,
+    "length": 0.44
+   },
+   "step-wood-4": {
+    "start": 14.24,
+    "length": 0.44
+   }
+  }
  }
 ]

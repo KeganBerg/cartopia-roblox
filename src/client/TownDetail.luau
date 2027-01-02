@@ -20,6 +20,7 @@ local Yard = require(Shared:WaitForChild("TownYard")) :: any
 local Park = require(Shared:WaitForChild("ParkDetail")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Detail = require(script.Parent.Detail)
+local BuildLand = require(script.Parent.BuildLand) :: any
 local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
 local TownTrees = require(script.Parent.TownTrees) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
@@ -41,6 +42,7 @@ local KEEP = 1.15 -- kept till this much further out, so nothing flickers on the
 local EVERY = 0.4 -- seconds between looks round
 local BUDGET = 0.0015 -- of each frame spent building
 local PLAN = 0.002 -- of each frame spent working out new buildings
+local HURRY = 2.5 -- and this many times as much of both while one's landing
 -- After dark the nearest lanterns throw a little light on the wall and step by them (not on phones).
 local LIGHTS = 10
 local LIGHT_REACH = 70
@@ -61,9 +63,14 @@ function TownDetail.frame(model: Model): CFrame
 	return hit.CFrame * CFrame.new(0, -hit.Size.Y / 2, 0) * CFrame.Angles(0, (if type(turn) == "number" then turn else 0) * math.pi / 2, 0)
 end
 
+-- Where that is for its pieces now: they're off their place while it lands or sinks (client/BuildLand).
+local function held(model: Model): CFrame
+	return TownDetail.frame(model) + Vector3.new(0, BuildLand.off(model), 0)
+end
+
 -- A building's pieces as boxes in its own frame (shared/TownDetail Box), square to it.
 function TownDetail.read(model: Model): { any }
-	local pivot = TownDetail.frame(model)
+	local pivot = held(model)
 	local out = {}
 	for _, p in model:GetDescendants() do
 		if not p:IsA("BasePart") or p.Name == "Hit" or p.Name == "Lot" or p.Name == "Embers" then
@@ -230,10 +237,10 @@ end
 -- A decoration's own pieces, as shared/ParkDetail looks them over for the garden round it.
 local function boxes(model: Model): { any }
 	local out = {}
-	local frame = TownDetail.frame(model)
+	local frame, now = TownDetail.frame(model), held(model)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d.Transparency < 1 then
-			local cf = frame:ToObjectSpace(d.CFrame)
+			local cf = (if d.Name == "Lot" then frame else now):ToObjectSpace(d.CFrame)
 			local s = d.Size
 			table.insert(out, {
 				x = cf.X,
@@ -293,14 +300,14 @@ function TownDetail.stoodIn(model: Model): { BasePart }
 			local b = one.from or one.b
 			table.insert(balls, { (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2 })
 		end
-		return if #balls > 0 then at(model, TownDetail.frame(model), balls) else {}
+		return if #balls > 0 then at(model, held(model), balls) else {}
 	end
 	local places = table.clone(Street.hides(kind, Catalog.SEASON) or {})
 	local _, more = Street.garden(kind, Catalog.SEASON, function()
 		return boxes(model)
 	end)
 	table.move(more, 1, #more, #places + 1, places)
-	return if #places > 0 then at(model, TownDetail.frame(model), places) else {}
+	return if #places > 0 then at(model, held(model), places) else {}
 end
 
 function TownDetail.build(p: any, pivot: CFrame): Instance
@@ -430,6 +437,11 @@ local function idOf(m: Instance): number
 	return k :: number
 end
 
+function TownDetail.again() end -- looks round again at once
+function TownDetail.on(_: Model): { Instance }
+	return {}
+end
+
 function TownDetail.start()
 	local home = Instance.new("Folder")
 	home.Name = "TownDetail"
@@ -441,6 +453,21 @@ function TownDetail.start()
 	-- Each town's street furniture, listed afresh now and then (roads get built, lamps swapped).
 	local streets: { [string]: { at: number, list: { Stand } } } = {}
 	local wait = 0
+	TownDetail.again = function()
+		wait = 0
+	end
+	-- What `m` is dressed in, to go along with it (client/BuildLand).
+	TownDetail.on = function(m: Model): { Instance }
+		local id = m:GetAttribute("DetailId")
+		local out: { Instance } = {}
+		local d = if type(id) == "number" then up[id] else nil
+		for _, e in { d or false, d and d.old or false } do
+			if e and (e :: Dressed).folder.Parent then
+				table.insert(out, (e :: Dressed).folder)
+			end
+		end
+		return out
+	end
 	local blew = 0 -- when the flags last moved
 	local turn = 0 -- when this frame's planning began
 
@@ -605,7 +632,8 @@ function TownDetail.start()
 				known[id] = fresh
 				k = fresh
 				if not stand then
-					table.insert(planning, { model = e.m :: Model, known = fresh })
+					-- (One on its way down first: it's being watched.)
+					table.insert(planning, if BuildLand.moving(e.m :: Model) then 1 else #planning + 1, { model = e.m :: Model, known = fresh })
 				end
 			end
 			local plan = (k :: Known).plan
@@ -652,7 +680,7 @@ function TownDetail.start()
 				f.Name = "Detail"
 				local d: Dressed = { cf = cf, near = close, folder = f, left = pieces, on = true, waves = {}, old = old, model = e.m, stand = stand }
 				up[id] = d
-				table.insert(queue, d)
+				table.insert(queue, if e.m and BuildLand.moving(e.m) then 1 else #queue + 1, d)
 			end
 		end
 		for id in known do
@@ -685,12 +713,14 @@ function TownDetail.start()
 			look()
 		end
 		local start = os.clock()
+		-- (A building on its way down is dressed before it's there, if that can be done.)
+		local hurry = if BuildLand.any() then HURRY else 1
 		-- New buildings, nearest first, each worked out over as many frames as it takes.
-		while #planning > 0 and os.clock() - start < PLAN do
+		while #planning > 0 and os.clock() - start < PLAN * hurry do
 			local j = planning[1]
 			local job = j.job or coroutine.create(function()
 				return TownDetail.plan(j.model, function()
-					if os.clock() - turn > PLAN then
+					if os.clock() - turn > PLAN * (if BuildLand.any() then HURRY else 1) then
 						coroutine.yield(nil)
 					end
 				end)
@@ -702,7 +732,7 @@ function TownDetail.start()
 				-- (A building taken away half way: nothing for it.)
 				j.known.plan = if ok then plan else {}
 				table.remove(planning, 1)
-				if #planning % 4 == 0 then
+				if #planning % 4 == 0 or hurry > 1 then
 					wait = 0
 				end
 			end
@@ -712,7 +742,7 @@ function TownDetail.start()
 			blew = os.clock()
 			local parts, frames = {}, {}
 			for _, d in up do
-				if d.near then
+				if d.near and not (d.model and #d.waves > 0 and BuildLand.moving(d.model)) then
 					for _, w in d.waves do
 						table.insert(parts, w.part)
 						table.insert(frames, d.cf * waved(w.p, blew))
@@ -724,7 +754,7 @@ function TownDetail.start()
 			end
 		end
 		start = os.clock()
-		while #queue > 0 and os.clock() - start < BUDGET do
+		while #queue > 0 and os.clock() - start < BUDGET * hurry do
 			local d = queue[1]
 			-- (Shown whole: a building's detail comes in together.)
 			for _ = 1, 20 do
@@ -741,6 +771,9 @@ function TownDetail.start()
 			if #d.left == 0 then
 				table.remove(queue, 1)
 				if d.on then
+					if d.model then
+						BuildLand.ride(d.model, d.folder)
+					end
 					d.folder.Parent = home
 					local old = d.old
 					d.old = nil

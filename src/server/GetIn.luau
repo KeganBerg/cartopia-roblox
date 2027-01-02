@@ -26,6 +26,7 @@ local Mods = require(Shared.Models.Mods) :: any
 local Panels = require(Shared.Models.Panels) :: any
 local Trim = require(Shared.Models.Trim) :: any
 local Skins = require(Shared.Models.Skins) :: any
+local Climb = require(Shared.Climb) :: any
 local Drive = require(script.Parent.Drive) :: any
 local LeftCars = require(script.Parent.LeftCars)
 local Guard = require(script.Parent.Guard)
@@ -251,6 +252,8 @@ function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
 	local up = humanoid.HipHeight + root.Size.Y / 2
 	character:PivotTo(CFrame.new(cf.Position + Vector3.new(0, up + 0.1, 0)) * CFrame.Angles(0, turn + math.pi, 0))
 	m:SetAttribute("Door", "in")
+	-- (Where they sit in it: word of that reaches the others' screens later than the car does, client/OtherCars.)
+	m:SetAttribute("At", root.CFrame)
 	Drive.set(player, m)
 	riding[player] = if type(spec.uid) == "string" then spec.uid else nil
 	whenBuilt(player, character, car, m)
@@ -425,6 +428,7 @@ function GetIn.exit(player: Player, spec: any): (CFrame?, string?)
 	Drive.set(player, false)
 	-- Out on the driver's side: by its door (Catalog.DOORS; a car faces +Z, so 1 is its left).
 	local door = if type(id) == "string" and type(Catalog.DOORS) == "table" then Catalog.DOORS[id] else nil
+	door = door or Climb.of(id) -- (or over its side)
 	local side = Vector3.new(-look.Z, 0, look.X).Unit * (if door then -door.side else 1)
 	local spot = feet + side * 7
 	local outY = groundAt(spot.X, spot.Z, feet.Y, character, 3)
@@ -455,7 +459,7 @@ function GetIn.start(towns: any)
 		elseif op == "door" then
 			-- Walked up to a car: its door's shapes (client/CarDoor), ready for when they get in.
 			local id = type(spec) == "table" and spec.model
-			if type(id) == "string" and data.carDef(id) then
+			if type(id) == "string" and (data.carDef(id) or (type(Catalog.DOORS) == "table" and Catalog.DOORS[id])) then
 				Builder.loadDoor(id)
 			end
 			return true
