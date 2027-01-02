@@ -150,6 +150,23 @@ function Nature.shrub(out: { Piece }, n: string, x: number, y: number, z: number
 	sways(out, first, x, ground, z, 0.28, size * 0.4)
 end
 
+-- A garden's bush, clipped to a size of its own: `across` studs wide, its top `tall` over the ground
+-- (bare: under another one, so no snow on it).
+function Nature.bush(out: { Piece }, n: string, x: number, y: number, z: number, across: number, tall: number, salt: number, winter: boolean, bare: boolean?)
+	local name = pick(SHRUBS, salt, 21)
+	local turn = hash(salt, 22) * math.pi * 2
+	local tint = 1 + math.floor(hash(salt, 24) * #GREENS)
+	local leaf = Shapes[name].leaf
+	local h = tall / (leaf[2] + leaf[5] / 2 - BED[name])
+	y -= h * BED[name]
+	table.insert(out, Nature.piece(n, name, "core", x, y, z, across, h, turn, (if winter then WINTER_CORES else CORES)[tint], PLANT, "near"))
+	table.insert(out, Nature.piece(n, name, "leaf", x, y, z, across, h, turn, (if winter then WINTER_GREENS else GREENS)[tint], PLANT, "near"))
+	table.insert(out, Nature.piece(n, name, "shade", x, y, z, across, h, turn, (if winter then WINTER_SHADES else SHADES)[tint], PLANT, "near"))
+	if winter and not bare then
+		table.insert(out, Nature.piece(n .. "Snow", name, "cap", x, y, z, across, h, turn, Nature.SNOW, "Snow", "near"))
+	end
+end
+
 local TUFTS = { "tuftA", "tuftB", "tuftC" }
 
 -- A clump of grass `tall` studs high, its blades in two colours.

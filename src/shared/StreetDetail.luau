@@ -8,7 +8,17 @@
 --   lamp:<kind>   the town's street lamps (shared/StreetLamps, the foot at y = 0)
 --   decor:<def>   what players place themselves (benches, bus stops...), the ground at y = 0
 --
--- A piece with sign = "speed" carries the speed limit's lettering on its -z face.
+-- A piece with sign = "speed" carries the speed limit's lettering on its -z face ("plaque": its +z).
+-- One with s = "Mesh" is a mesh of shared/Nature's kit; rx, ry, rz turn a piece (up first, then over).
+
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local Park = shared("ParkDetail") -- (the decorations' own lists)
 
 local StreetDetail = {}
 
@@ -19,13 +29,49 @@ local STEEL, STEEL_DARK, IRON, BRASS = "8f999f", "5d676d", "20262d", "c9a24a"
 
 local function kit(out: { Piece }, winter: boolean)
 	local K = {}
+	local ox, oy, oz = 0, 0, 0
 	local function add(s: string?, x: number, y: number, z: number, w: number, h: number, d: number, c: string, m: string?, far: boolean?): Piece
-		local p: Piece = { x = x, y = y, z = z, w = w, h = h, d = d, c = c, m = m or "Metal", s = s, far = far }
+		local p: Piece = { x = ox + x, y = oy + y, z = oz + z, w = w, h = h, d = d, c = c, m = m or "Metal", s = s, far = far }
 		table.insert(out, p)
 		return p
 	end
 	function K.box(x: number, y: number, z: number, w: number, h: number, d: number, c: string, m: string?): Piece
 		return add(nil, x, y, z, w, h, d, c, m)
+	end
+	-- Measured from this corner from here on.
+	function K.from(x: number, z: number)
+		ox, oz = x, z
+	end
+	-- Everything from here on so much higher.
+	function K.lift(y: number)
+		oy = y
+	end
+	-- A round bar from one point to another.
+	function K.rod(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, thick: number, c: string, m: string?): Piece
+		local dx, dy, dz = x2 - x1, y2 - y1, z2 - z1
+		local flat = math.sqrt(dx * dx + dz * dz)
+		local p = add("CylZ", (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, thick, thick, math.sqrt(flat * flat + dy * dy), c, m)
+		p.ry, p.rx = math.atan2(dx, dz), -math.atan2(dy, flat)
+		return p
+	end
+	-- Boxes on a wall that faces `a` round from +z: how far along it, up, and out from the middle.
+	function K.face(a: number)
+		local sin, cos = math.sin(a), math.cos(a)
+		return function(u: number, y: number, out: number, w: number, h: number, d: number, c: string, m: string?): Piece
+			local p = add(nil, u * cos + out * sin, y, out * cos - u * sin, w, h, d, c, m)
+			p.ry = a
+			return p
+		end
+	end
+	-- Plants and rocks of shared/Nature's kit. With `far`, their bigger pieces are seen from far too.
+	function K.plant(grow: ({ Piece }) -> (), far: boolean)
+		local list: { Piece } = {}
+		grow(list)
+		for _, q in list do
+			local role = string.match(q.mesh, ":(%w+)$")
+			local p = add("Mesh", q.u, q.y, q.v, q.w, q.h, q.d, string.sub(q.c, 2), q.m, far and role ~= "shade" and role ~= "heart" and role ~= "stem")
+			p.mesh, p.ry, p.n = q.mesh, q.ry, q.n
+		end
 	end
 	-- Standing up, its foot at y0.
 	function K.tube(x: number, y0: number, z: number, h: number, d: number, c: string, m: string?)
@@ -35,17 +81,19 @@ local function kit(out: { Piece }, winter: boolean)
 	function K.disc(x: number, y: number, z: number, d: number, thick: number, c: string, m: string?)
 		add("CylZ", x, y, z, d, d, thick, c, m)
 	end
-	function K.ball(x: number, y: number, z: number, d: number, c: string, m: string?)
-		add("Drop", x, y, z, d, d, d, c, m)
+	function K.ball(x: number, y: number, z: number, d: number, c: string, m: string?): Piece
+		return add("Drop", x, y, z, d, d, d, c, m)
 	end
 	-- Snow lying on something whose top is at y: a soft mound, or a run of mounds (on a slab, on a roof).
-	function K.snow(x: number, y: number, z: number, w: number, d: number, deep: number, tilt: number?)
-		if winter then
-			local p = add("Drop", x, y, z, w, deep * 2, d, SNOW, "Snow", w * d > 4)
-			if tilt then
-				p.slope = { x = x, y = y, z = z, wide = w, run = d, thick = deep * 2, axis = "z", sign = 1, tilt = tilt }
-			end
+	function K.snow(x: number, y: number, z: number, w: number, d: number, deep: number, tilt: number?): Piece?
+		if not winter then
+			return nil
 		end
+		local p = add("Drop", x, y, z, w, deep * 2, d, SNOW, "Snow", w * d > 4)
+		if tilt then
+			p.slope = { x = ox + x, y = oy + y, z = oz + z, wide = w, run = d, thick = deep * 2, axis = "z", sign = 1, tilt = tilt }
+		end
+		return p
 	end
 	function K.drift(x: number, y: number, z: number, w: number, d: number, deep: number)
 		if not winter then
@@ -72,7 +120,7 @@ local function kit(out: { Piece }, winter: boolean)
 	return K
 end
 
-local BUILD: { [string]: (any) -> () } = {}
+local BUILD: { [string]: (any, boolean) -> () } = {}
 
 -- ---- Sidewalk furniture --------------------------------------------------------------------------
 
@@ -159,9 +207,6 @@ BUILD["prop:planter"] = function(K)
 		K.snow(s * 1.55, 2.43, 0, 0.24, 1.7, 0.1)
 		K.snow(0, 2.43, s * 0.79, 2.9, 0.22, 0.1)
 	end
-	K.snow(0, 3.56, 0, 1.06, 1.06, 0.17)
-	K.snow(-0.9, 3.16, 0.05, 0.7, 0.66, 0.13)
-	K.snow(0.85, 3.16, 0.05, 0.7, 0.66, 0.13)
 end
 
 BUILD["prop:box"] = function(K)
@@ -360,25 +405,52 @@ end
 
 -- The pieces for one kind of thing ("prop:sign"), or nil if there's nothing to add to it.
 local made: { [string]: { Piece } } = {}
-function StreetDetail.pieces(kind: string, season: string): { Piece }?
-	local make = BUILD[kind]
-	if not make then
+function StreetDetail.pieces(kind: string, season: string, level: number?): { Piece }?
+	local make, grow = BUILD[kind], Park.BUILD[kind]
+	if not make and not grow then
 		return nil
 	end
-	local key = `{kind}|{season}`
+	local grade = Park.grade(kind, level or 1)
+	local key = `{kind}|{season}|{grade}`
 	local have = made[key]
 	if not have then
 		have = {}
-		make(kit(have, season == "winter"))
+		local winter = season == "winter"
+		if make then
+			make(kit(have, winter), winter)
+		end
+		if grow then
+			grow(kit(have, winter), winter, grade)
+		end
 		made[key] = have
 	end
 	return have
+end
+
+-- Where the middles are of the plain model's pieces this list stands in for (none: nil).
+function StreetDetail.hides(kind: string, season: string): { { number } }?
+	return Park.HIDE[kind] or (if season == "winter" then Park.WINTER_HIDE[kind] else nil)
+end
+
+-- Leaves and petals for the plain trees, flowers and hedges a level has put round a decoration
+-- (ParkDetail.garden; `boxes` lists its pieces), and the middles of what they stand in for.
+function StreetDetail.garden(kind: string, season: string, boxes: () -> { any }): ({ Piece }, { { number } })
+	local out: { Piece } = {}
+	if not Park.GARDEN[kind] then
+		return out, {}
+	end
+	return out, Park.garden(kit(out, season == "winter"), boxes(), season == "winter")
 end
 
 function StreetDetail.kinds(): { string }
 	local out = {}
 	for k in BUILD do
 		table.insert(out, k)
+	end
+	for k in Park.BUILD do
+		if not BUILD[k] then
+			table.insert(out, k)
+		end
 	end
 	table.sort(out)
 	return out

@@ -41,6 +41,8 @@ for old, new in (
     # (And what players place by the road: shared/StreetDetail.)
     ('{ "motel", 16, 10, 1 }', '{ "hq", 16, 10, 8 }, { "bench", 18, 10, 1 }, { "busstop", 19, 10, 1 }'),
     ('{ "showroom", 15, 5, 1 }', '{ "showroom", 15, 5, 1 }, { "billboard", 17, 5, 1 }, { "picnic", 19, 5, 1 }'),
+    # (And their parks: shared/ParkDetail.)
+    ('{ "coffee", 18, 12, 1 },', '{ "coffee", 18, 12, 1 }, { "pond", 5, 15, 4 }, { "playground", 8, 15, 1 }, { "flagpole", 11, 15, 1 }, { "flowers", 12, 15, 1 }, { "hedge", 13, 15, 1 }, { "clocktower", 14, 15, 2 }, { "statue", 15, 15, 1 }, { "gazebo", 16, 15, 1 }, { "fountain", 17, 15, 5 }, { "tree", 18, 15, 1 }, { "arch", 11, 17, 1 }, { "hotdog", 13, 17, 1 }, { "fence", 15, 17, 1 },'),
 ):
     swap("tools/studio/finishtown.server.luau", old, new)
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")

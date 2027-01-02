@@ -161,6 +161,18 @@ task.spawn(function()
 			shot(v[6])
 		end
 	end
+	-- The parks: leaves, flowers, the flag (twice, to see it move), and the plain pieces gone.
+	local PARKS = {
+		{ "pond", 46, 26, 25, 2, "pond", 50 }, { "playground", 38, 17, 20, 4, "playground", 50 }, { "flagpole", 16, 27, 15, 24.5, "flag", 45 }, { "flagpole", 16, 27, 15, 24.5, "flag-2", 45 },
+		{ "flowers", 15, 10, 25, 2, "flowers", 45 }, { "hedge", 20, 9, 30, 3, "hedge", 45 }, { "clocktower", 36, 24, 25, 19, "clocktower", 50 }, { "statue", 22, 9, 20, 5, "statue", 50 },
+		{ "gazebo", 30, 15, 25, 10, "gazebo", 50 }, { "fountain", 28, 18, 25, 6, "fountain", 50 }, { "tree", 28, 12, 20, 8, "tree", 45 }, { "arch", 32, 13, 20, 10, "arch", 45 }, { "hotdog", 22, 11, 20, 7, "hotdog", 45 }, { "fence", 22, 7, 20, 3, "fence", 50 },
+	}
+	for _, v in PARKS do
+		if look(v) then
+			task.wait(3)
+			shot("park-" .. v[6])
+		end
+	end
 	local folk = workspace:FindFirstChild("WindowPeople")
 	print("DETAIL people", folk and #folk:GetChildren())
 	workspace:SetAttribute("SeaPhase", 0.5)

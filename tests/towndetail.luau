@@ -247,4 +247,52 @@ return function(test)
 		assert(Street.pieces("prop:nothing", "winter") == nil)
 		assert(Street.pieces("decor:nil", "winter") == nil)
 	end)
+
+	test("park detail: real leaves, a flag that ripples, snow in winter only, close to each thing's spot", function()
+		local Street = require("../src/shared/StreetDetail")
+		local Park = require("../src/shared/ParkDetail")
+		local Shapes = require("../src/shared/NatureShapes")
+		local data = require("../src/shared/Game/data")
+		local n = 0
+		for k in Park.BUILD do
+			local def = data.buildingDef(string.sub(k, 7))
+			assert(def or k == "prop:planter", k)
+			-- (Half its tiles, and a little over: a flower leaning out, a rope round a plinth.)
+			local reach = if def then math.max(def.w, def.h) * 10 + 0.5 else 2
+			for i, season in { "winter", "spring", "summer", "autumn", "winter", "summer" } do
+				local level = if i > 4 then 10 else i
+				local top = if k == "decor:clocktower" then 60 else 36
+				local list = Street.pieces(k, season, level)
+				assert(list and #list <= 360, k)
+				for _, p in list do
+					n += 1
+					assert(p.w > 0 and p.h > 0 and p.d > 0 and p.y > -1 and p.y < top, k)
+					assert(math.abs(p.x) < reach and math.abs(p.z) < reach, `{k} {p.x} {p.z}`)
+					assert(season == "winter" or p.m ~= "Snow", k)
+					assert(string.match(p.c, "^%x%x%x%x%x%x$"), k)
+					if p.mesh then
+						local name, role = string.match(p.mesh, "^nature:(%w+):(%w+)$")
+						assert(Shapes[name][role], p.mesh)
+					end
+				end
+			end
+			-- (What a list takes off the screen it must put something in the place of from afar too.)
+			if Street.hides(k, "winter") then
+				assert(count(Street.pieces(k, "winter"), function(p) return p.far end) > 0, k)
+			end
+		end
+		assert(n > 4000)
+		assert(Street.hides("decor:tree", "summer") == nil and Street.hides("decor:tree", "winter"))
+		-- The flag stays put at the pole, in one piece along its length, and never stands still.
+		for t = 0, 4, 0.37 do
+			assert(math.abs((Park.ripple(0, t))) < 1e-9)
+			local last = 0
+			for x = 0.1, 6.6, 0.1 do
+				local z = Park.ripple(x, t)
+				assert(math.abs(z - last) < 0.06 and math.abs(z) < 0.4)
+				last = z
+			end
+		end
+		assert(math.abs(Park.ripple(5, 0) - Park.ripple(5, 0.5)) > 0.05)
+	end)
 end
