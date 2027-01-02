@@ -492,6 +492,31 @@ local function doors(warming, swapping)
 	print(if swapping then "MOEND swap" else "MOEND doors")
 end
 
+-- The biggest piece of a car to be seen (not its driver): the same one of the same model each time.
+local function spot(m)
+	local best, size = nil, 0
+	for _, d in if m then m:GetDescendants() else {} do
+		if d:IsA("BasePart") and d.Transparency < 0.9 and d.LocalTransparencyModifier < 0.5 and d.Size.Magnitude > size and not d:FindFirstAncestor("Driver") then
+			best, size = d, d.Size.Magnitude
+		end
+	end
+	return if best then best.Position else nil
+end
+-- Where each car belongs: where it's stood still for a second. Says how far off it is, once that's known.
+local function placer()
+	local home, last, since = {}, {}, {}
+	return function(key, p)
+		local now = os.clock()
+		if not last[key] or (p - last[key]).Magnitude > 0.3 then
+			last[key], since[key] = p, now
+		end
+		if not home[key] and now - since[key] > 1 then
+			home[key] = p
+		end
+		return if home[key] then (p - home[key]).Magnitude else 0
+	end
+end
+
 -- What a friend sees as somebody gets in and out (server/LeftCars, client/OtherBoarding).
 local function friend()
 	local other = { Character = workspace:WaitForChild("StandIn", 20) }
@@ -524,14 +549,7 @@ local function friend()
 	local last, t0, none, two, nobody, twice, place = "", os.clock(), 0, 0, 0, 0, nil
 	local seenCar, frame, slow = false, 0, 0
 	local lost, short, most, moved, lastRoot = 0, 0, {}, 0, nil
-	local function spot(m)
-		for _, d in if m then m:GetDescendants() else {} do
-			if d:IsA("BasePart") and d.Transparency < 0.9 and d.LocalTransparencyModifier < 0.5 and not d:FindFirstAncestor("Driver") then
-				return d.Position
-			end
-		end
-		return nil
-	end
+	local off = placer()
 	local watch = RunService.RenderStepped:Connect(function(dt)
 		-- (Nothing over the picture.)
 		for _, g in player.PlayerGui:GetChildren() do
@@ -565,9 +583,12 @@ local function friend()
 				if p then
 					local key = name .. tostring(math.ceil(round / 3))
 					most[key] = math.max(most[key] or 0, n)
-					if round % 3 ~= 0 and (p - ground.Position).Magnitude > 16 then
+					-- (As it sits in the car's place, which moves a little each time; the same for driven and left.)
+					local by = if round % 3 == 0 then 0 else off(math.ceil(round / 3), ground:PointToObjectSpace(p))
+					if by > 1.5 then
 						lost += 1
-						print(string.format("MO %.3f %s car %.1f studs off its place", os.clock() - t0, name, (p - ground.Position).Magnitude))
+						local r = c and c:FindFirstChild("HumanoidRootPart")
+						print(string.format("MO %.3f %s car %.1f studs off its place; the avatar is at %s from it", os.clock() - t0, name, by, if r then tostring(ground:PointToObjectSpace(r.Position)) else "nowhere"))
 					end
 					if n < most[key] * 0.7 then
 						short += 1
@@ -577,6 +598,7 @@ local function friend()
 			end
 			local r = c and c:FindFirstChild("HumanoidRootPart")
 			if r then
+				-- (One jump into the seat and one out of it each time is how the game does it.)
 				if lastRoot and (r.Position - lastRoot).Magnitude > 3 then
 					moved += 1
 					print(string.format("MO %.3f the friend's avatar moved %.1f studs in a frame", os.clock() - t0, (r.Position - lastRoot).Magnitude))
@@ -627,7 +649,8 @@ local function mine()
 		return n
 	end
 	local on, last, t0 = false, "", os.clock()
-	local frame, none, nobody, twice = 0, 0, 0, 0
+	local frame, none, nobody, twice, two, lost = 0, 0, 0, 0, 0, 0
+	local off = placer()
 	local watch = RunService.RenderStepped:Connect(function()
 		for _, g in player.PlayerGui:GetChildren() do
 			if g:IsA("ScreenGui") and g.Enabled and g.Name ~= "TestBuild" then
@@ -650,6 +673,22 @@ local function mine()
 		none += if cars <= 3 then 1 else 0
 		nobody += if people == 0 then 1 else 0
 		twice += if people > 1 then 1 else 0
+		local up = 0
+		for name, m in { real = real, drawn = if copy ~= real then copy else nil, parked = parked } do
+			local p = if count(m) - count(m:FindFirstChild("Driver")) > 3 then spot(m) else nil
+			if p then
+				up += 1
+				local by = off(workspace:GetAttribute("MoOwnNow"), p)
+				if by > 1.5 then
+					lost += 1
+					print(string.format("MO %.3f own %s car %.1f studs off its place", os.clock() - t0, name, by))
+				end
+			end
+		end
+		if up > 1 then
+			two += 1
+			print(string.format("MO %.3f %d of your own cars to be seen at once", os.clock() - t0, up))
+		end
 		local now = string.format("car parts %d, door %s, at the wheel %s, on foot %s, standing copy %s", cars, tostring(CarDoor.isOpen()), tostring(wheel > 0), tostring(foot), tostring(figure > 0))
 		if now ~= last then
 			last = now
@@ -662,6 +701,7 @@ local function mine()
 	for _, id in string.split(workspace:GetAttribute("MoModels") or "", ",") do
 		on = false
 		view = nil
+		workspace:SetAttribute("MoOwnNow", id)
 		put:InvokeServer(at, false, id)
 		task.wait(11) -- (A car can be called once in ten seconds.)
 		print("MO mine", id, own and GetIn.spawn(own.uid, function(why)
@@ -709,7 +749,7 @@ local function mine()
 	end
 	watch:Disconnect()
 	view = nil
-	print(string.format("MO mine: %d frames, no car %d, nobody %d, there twice %d", frame, none, nobody, twice))
+	print(string.format("MO mine: %d frames, no car %d, two cars %d, nobody %d, there twice %d, car out of place %d", frame, none, two, nobody, twice, lost))
 	print("MOEND mine")
 end
 
