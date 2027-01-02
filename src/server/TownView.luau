@@ -39,6 +39,7 @@ local Ladders = require(Shared.Models.Ladders)
 local Grand = require(Shared.Models.Grand)
 local TownLink = require(Shared.TownLink)
 local RoadLook = require(Shared.RoadLook)
+local RoadDetail = require(Shared.RoadDetail)
 local StreetLamps = require(Shared.StreetLamps)
 local TownNeeds = require(Shared.TownNeeds)
 
@@ -719,6 +720,7 @@ function TownView._roadModel(self: TownView, t: any): Model
 		CastShadow = false,
 		Parent = m,
 	})
+	local drains = {}
 	for i, sd in SIDES do
 		if arms[i] then
 			continue
@@ -730,7 +732,8 @@ function TownView._roadModel(self: TownView, t: any): Model
 			ends[k] = if not arms[j] then "corner" elseif xing[j] then "ramp" else "open"
 		end
 		local drain = plain and (t.x * 2 + t.z + (i - 1)) % 4 == 0
-		place(m, `walk:{sd}:{ends[1]}:{ends[2]}` .. (if drain and ends[1] == "open" and ends[2] == "open" then ":drain" else ""), here)
+		drains[i] = drain and ends[1] == "open" and ends[2] == "open"
+		place(m, `walk:{sd}:{ends[1]}:{ends[2]}` .. (if drains[i] then ":drain" else ""), here)
 		-- Grime along the kerb (RoadWear). It stops short of a corner's sidewalk and of the stop
 		-- line and zebra at a crossing, rather than lying 0.025 over their paint (it flickered).
 		local rot = CFrame.Angles(0, SIDE_ROT[sd], 0)
@@ -759,7 +762,10 @@ function TownView._roadModel(self: TownView, t: any): Model
 			place(m, `{corner}:{i - 1}`, here)
 		end
 	end
-	if plain and (t.x * 3 + t.z * 7) % 5 == 1 then
+	local manhole = plain and (t.x * 3 + t.z * 7) % 5 == 1
+	-- (For the wear and fittings each player's screen adds: client/TownDetail.)
+	m:SetAttribute("Tile", RoadDetail.write({ x = t.x, z = t.z, arms = arms, xing = xing, oneWay = t.oneWay, drains = drains, manhole = manhole }))
+	if manhole then
 		place(m, "manhole", here * CFrame.new((if straightX then 0 else 0.45) * SCALE, 0, (if straightX then 0.45 else 0) * SCALE))
 	end
 	-- Zebra crossings where the road meets an intersection, and stop lines before them.

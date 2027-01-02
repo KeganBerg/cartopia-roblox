@@ -311,6 +311,7 @@ function TownDetail.build(p: any, pivot: CFrame): Instance
 		return part
 	end
 	part.Material = (Enum.Material :: any)[p.m]
+	part.Transparency = p.t or 0
 	if p.sign then
 		letter(part, p.sign)
 	end
@@ -351,6 +352,14 @@ type Stand = { id: number, cf: CFrame, plan: { any }, tile: Instance?, hides: { 
 function TownDetail.stands(roads: Instance, idOf: (Instance) -> number): { Stand }
 	local out: { Stand } = {}
 	for _, tile in roads:GetChildren() do
+		local words, asphalt = tile:GetAttribute("Tile"), tile:FindFirstChild("Asphalt")
+		if type(words) == "string" and asphalt and asphalt:IsA("BasePart") then
+			local plan = Street.road(words, Catalog.SEASON or "summer")
+			if plan then
+				-- (From the ground: the asphalt's top is 0.2 over it.)
+				table.insert(out, { id = idOf(tile) + 1 / 128, cf = CFrame.new(asphalt.CFrame.Position + Vector3.new(0, asphalt.Size.Y / 2 - 0.2, 0)), plan = plan })
+			end
+		end
 		local text = tile:GetAttribute("Stands")
 		if type(text) == "string" then
 			for i, one in string.split(text, ";") do

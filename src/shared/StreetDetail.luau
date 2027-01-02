@@ -19,6 +19,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local Park = shared("ParkDetail") -- (the decorations' own lists)
+local Road = shared("RoadDetail") -- (the road tiles' own)
 
 local StreetDetail = {}
 
@@ -440,6 +441,23 @@ function StreetDetail.garden(kind: string, season: string, boxes: () -> { any })
 		return out, {}
 	end
 	return out, Park.garden(kit(out, season == "winter"), boxes(), season == "winter")
+end
+
+-- The pieces for a road tile, from what server/TownView wrote on it (shared/RoadDetail).
+local roads: { [string]: { Piece } } = {}
+function StreetDetail.road(text: string, season: string): { Piece }?
+	local key = `{text}|{season}`
+	local have = roads[key]
+	if not have then
+		local tile = Road.read(text)
+		if not tile then
+			return nil
+		end
+		have = {}
+		Road.build(kit(have, season == "winter"), tile, season)
+		roads[key] = have
+	end
+	return have
 end
 
 function StreetDetail.kinds(): { string }
