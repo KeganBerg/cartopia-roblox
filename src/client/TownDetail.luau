@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
 local Shape = require(Shared:WaitForChild("TownDetail")) :: any
 local Street = require(Shared:WaitForChild("StreetDetail")) :: any
 local Yard = require(Shared:WaitForChild("TownYard")) :: any
@@ -24,6 +25,9 @@ local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
 local TownTrees = require(script.Parent.TownTrees) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+
+local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 
@@ -303,7 +307,18 @@ function TownDetail.stoodIn(model: Model): { BasePart }
 	return if #places > 0 then at(model, TownDetail.frame(model), places) else {}
 end
 
-function TownDetail.build(p: any, pivot: CFrame): Instance
+-- The tint for a picture drawn against the road's own colour (tools/auratex/road.mjs, LEVEL).
+local function onRoad(c: Color3): Color3
+	return Color3.new(c.R / 0.7, c.G / 0.7, c.B / 0.7)
+end
+
+-- road: the colour of the road a picture is laid on.
+-- How many times prouder road pictures stand from far off than up close: as the paint, which is built
+-- 0.5 proud (server/TownView PAINT_UP).
+TownDetail.LIFT = 0.5 / FlatPaint.LOW
+local ROAD_TOP = 0.2
+
+function TownDetail.build(p: any, pivot: CFrame, road: Color3?): Instance
 	local cf = placeOf(p)
 	if p.s == "Mesh" then
 		local mesh, turn = AnimalMeshes.part({ n = p.n, mesh = p.mesh, w = p.w, h = p.h, d = p.d, c = p.c, m = p.m })
@@ -346,6 +361,32 @@ function TownDetail.build(p: any, pivot: CFrame): Instance
 		return part
 	end
 	part.Material = (Enum.Material :: any)[p.m]
+	if p.pic then
+		-- (Only the picture on its top is seen: nothing at all until that's uploaded.)
+		-- (Studio, 2027-01-02: a picture on a part's top has its own top at +Z. These are drawn for -Z.)
+		part.CFrame *= CFrame.Angles(0, math.pi, 0)
+		part.Transparency = 1
+		part.CastShadow = false
+		-- (Built proud of the road and sunk near the camera in step with the paint round it, so from far
+		-- off the two neither flicker nor swap places. What leans on the kerb goes up over the road's tone.)
+		local low = p.y + p.h / 2 - ROAD_TOP
+		local sink = if p.rx then 0.7 else low * (TownDetail.LIFT - 1)
+		part.CFrame += Vector3.yAxis * sink
+		FlatPaint.mark(part, low + sink, low)
+		local art = AuraTextures[p.pic]
+		if art and art.id ~= 0 then
+			local d = Instance.new("Decal")
+			d.Name = if p.tint == "road" then "OnRoad" else "Lying"
+			d.Face = Enum.NormalId.Top
+			d.Transparency = p.t or 0
+			if p.tint == "road" and road then
+				d.Color3 = onRoad(road)
+			end
+			Pictures.set(d, "Texture", art.id)
+			d.Parent = part
+		end
+		return part
+	end
 	if p.sign then
 		letter(part, p.sign)
 	end
@@ -380,12 +421,34 @@ function TownDetail.plan(model: Model, rest: (() -> ())?): { any }
 	return Shape.pieces(TownDetail.read(model), math.floor(math.abs(at.X * 3 + at.Z * 7)) + 1, model:GetAttribute("Neon") ~= nil, model:GetAttribute("Grown") :: number?, rest, Catalog.SEASON, yard)
 end
 
+-- The plain strips of dirt along a tile's kerbs: the road's own picture has it, with no edges. (Left be
+-- until that's uploaded.)
+function TownDetail.grime(tile: Instance): { BasePart }
+	local out: { BasePart } = {}
+	local art = AuraTextures.roadtone
+	for _, p in tile:GetChildren() do
+		if p.Name == "Grime" and p:IsA("BasePart") and art and art.id ~= 0 then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
 -- What stands along a town's streets: where, and its detail (shared/StreetDetail).
--- tile, hides: where the plain pieces are that it stands in for.
-type Stand = { id: number, cf: CFrame, plan: { any }, tile: Instance?, hides: { { number } }? }
+-- tile, hides: where the plain pieces are that it stands in for. road: the asphalt it's the wear of.
+type Stand = { id: number, cf: CFrame, plan: { any }, tile: Instance?, hides: { { number } }?, road: BasePart? }
 function TownDetail.stands(roads: Instance, idOf: (Instance) -> number): { Stand }
 	local out: { Stand } = {}
 	for _, tile in roads:GetChildren() do
+		-- (TileWas: what it still shows while a road crew's at work on it, client/RoadCare.)
+		local words, asphalt = tile:GetAttribute("TileWas") or tile:GetAttribute("Tile"), tile:FindFirstChild("Asphalt")
+		if type(words) == "string" and asphalt and asphalt:IsA("BasePart") then
+			local plan = Street.road(words, Catalog.SEASON or "summer")
+			if plan then
+				-- (From the ground: the asphalt's top is 0.2 over it.)
+				table.insert(out, { id = idOf(tile) + 1 / 128, cf = CFrame.new(asphalt.CFrame.Position + Vector3.new(0, asphalt.Size.Y / 2 - 0.2, 0)), plan = plan, tile = tile, road = asphalt })
+			end
+		end
 		local text = tile:GetAttribute("Stands")
 		if type(text) == "string" then
 			for i, one in string.split(text, ";") do
@@ -409,11 +472,17 @@ function TownDetail.stands(roads: Instance, idOf: (Instance) -> number): { Stand
 	return out
 end
 
+-- Has the streets looked over again at once (client/RoadCare, as a stretch is repaved).
+local stale = false
+function TownDetail.refresh()
+	stale = true
+end
+
 -- ---- Watching ---------------------------------------------------------------------------------
 
 -- waves: a flag's moving pieces. old: what it showed before (fewer pieces, or more), up till this is.
 -- stoodIn: the plain model's pieces taken off the screen meanwhile.
-type Dressed = { cf: CFrame, near: boolean, folder: Model, left: { any }, on: boolean, waves: { any }, old: Dressed?, model: Model?, stand: Stand?, stoodIn: { BasePart }? }
+type Dressed = { cf: CFrame, near: boolean, folder: Model, left: { any }, on: boolean, waves: { any }, old: Dressed?, model: Model?, stand: Stand?, stoodIn: { BasePart }?, tint: Color3? }
 -- plan: nil while it's being worked out.
 type Known = { cf: CFrame, plan: { any }?, lamps: { Part }?, ready: boolean? }
 
@@ -562,7 +631,8 @@ function TownDetail.start()
 				end
 				for _, e in s.list do
 					local d = (e.cf.Position - eye).Magnitude * lens
-					if d < near * STREET * KEEP then
+					-- (A road's pictures are seen from as far as a building's bigger pieces: its wear shows from above.)
+					if d < (if e.road then FAR else near) * STREET * KEEP then
 						seen[e.id] = true
 						table.insert(list, { stand = e, d = d / STREET })
 					end
@@ -591,7 +661,7 @@ function TownDetail.start()
 			local id = if stand then stand.id else idOf(e.m :: Model)
 			local cf = if stand then stand.cf else TownDetail.frame(e.m :: Model)
 			local k: Known? = known[id]
-			if k and k.cf ~= cf then
+			if k and (k.cf ~= cf or (stand and k.plan ~= stand.plan)) then
 				drop(id)
 				k = nil
 			end
@@ -655,6 +725,19 @@ function TownDetail.start()
 				table.insert(queue, d)
 			end
 		end
+		-- The marks on a road change with it, as rain and snow come and go (client/TownWeather).
+		for _, d in up do
+			local road = d.stand and d.stand.road
+			if road and d.folder.Parent and d.tint ~= road.Color then
+				d.tint = road.Color
+				for _, p in d.folder:GetChildren() do
+					local mark = p:FindFirstChild("OnRoad")
+					if mark and mark:IsA("Decal") then
+						mark.Color3 = onRoad(road.Color)
+					end
+				end
+			end
+		end
 		for id in known do
 			local gone = not seen[id]
 			if gone then
@@ -680,6 +763,11 @@ function TownDetail.start()
 			return
 		end
 		wait -= dt
+		if stale then
+			stale = false
+			wait = 0
+			table.clear(streets)
+		end
 		if wait <= 0 then
 			wait = EVERY
 			look()
@@ -732,7 +820,8 @@ function TownDetail.start()
 				if not p then
 					break
 				end
-				local part = TownDetail.build(p, d.cf)
+				local road = d.stand and d.stand.road
+				local part = TownDetail.build(p, d.cf, if road then road.Color else nil)
 				part.Parent = d.folder
 				if p.wave then
 					table.insert(d.waves, { p = p, part = part })
@@ -748,9 +837,9 @@ function TownDetail.start()
 						old.on = false
 						old.folder:Destroy()
 						d.stoodIn = old.stoodIn
-					elseif d.model or (d.stand and d.stand.hides) then
+					elseif d.model or (d.stand and (d.stand.hides or d.stand.road)) then
 						local s = d.stand
-						d.stoodIn = if d.model then TownDetail.stoodIn(d.model) elseif s and s.tile and s.hides then at(s.tile, d.cf, s.hides) else {}
+						d.stoodIn = if d.model then TownDetail.stoodIn(d.model) elseif s and s.road and s.tile then TownDetail.grime(s.tile) elseif s and s.tile and s.hides then at(s.tile, d.cf, s.hides) else {}
 						for _, p in d.stoodIn :: { BasePart } do
 							hide(p, true)
 						end

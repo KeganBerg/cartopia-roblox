@@ -404,6 +404,9 @@ require(script.Host).start()
 step("Host")
 require(script.RescueBadge).start()
 step("RescueBadge")
+-- The bubble over a worn stretch of the player's roads, and the crew that repaves it.
+require(script.RoadCare).start()
+step("RoadCare")
 require(script.Sounds).start()
 step("Sounds")
 

@@ -968,6 +968,15 @@ require(script.HubProps).start(world)
 require(script.Arena).start()
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
+-- How worn each town's roads are, and repaving them (server/RoadCare): a store of its own.
+do
+	local careRemote = Instance.new("RemoteFunction")
+	careRemote.Name = "RoadCare"
+	careRemote.Parent = remotes
+	;(require(script.RoadCare) :: any).start(careRemote, function(player: Player): any
+		return views[player]
+	end)
+end
 -- Towns of friends and crewmates who aren't in this server, shown read-only on spare plots
 -- (server/AwayTowns; built in visitAway below).
 local away = AwayTowns.new(os.time)
