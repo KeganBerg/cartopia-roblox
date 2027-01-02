@@ -62,6 +62,7 @@ screen = LoadingScreen.new(roblox.Instance.new("Folder"), {
 		return now + screen.clock
 	end,
 	hubEvents = HubEvents,
+	day = { month = 1, day = 2 },
 })
 screen:setCar(car, paint)
 screen:setFriends(friends)
