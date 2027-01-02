@@ -111,7 +111,7 @@ local SCENES = {
 	{ name = "merged", kind = "drop", was = four(nil), now = four(2) },
 }
 
-local parts, frames, cams, puffs = {}, {}, {}, {}
+local parts, frames, cams, puffs, fades = {}, {}, {}, {}, {}
 local function film(list, from, n, step)
 	local first = #parts
 	for _, d in list do
@@ -130,6 +130,17 @@ local function film(list, from, n, step)
 				row[(first + j - 1) * 12 + c] = math.round(v * 1000) / 1000
 			end
 		end
+		local faded = {}
+		for j, d in list do
+			if d.Name == "Lot" then
+				-- (Lune only knows a part's LocalTransparencyModifier once it's been set.)
+				local ok, v = pcall(function()
+					return d.LocalTransparencyModifier
+				end)
+				faded[tostring(first + j - 1)] = if ok then v else 0
+			end
+		end
+		fades[f] = faded
 		local dust = {}
 		for k = #air, 1, -1 do
 			local a = air[k]
@@ -216,7 +227,7 @@ do
 	if out then
 		town(around({}))
 		BuildLand.step(1 / FPS)
-		film(partsOf(), from + 40 + n, 80 - n, true)
+		film(partsOf(), from + 40 + n, 110 - n, true)
 	else
 		for _ = 1, 200 do
 			BuildLand.step(1 / FPS)
@@ -224,7 +235,7 @@ do
 		assert(before[1].CFrame == rest)
 	end
 	assert(#BuildLand._ones == 0)
-	total += 120
+	total += 150
 end
 print("checks ok")
 if not out then
@@ -246,5 +257,5 @@ for f = 1, total do
 	end
 	cams[f] = { from = { mid.X + 55, 62, mid.Z + 85 }, at = { mid.X, 9, mid.Z } }
 end
-fs.writeFile(out, serde.encode("json", { fps = FPS, parts = parts, frames = frames, cams = cams, puffs = puffs, width = 110 }))
+fs.writeFile(out, serde.encode("json", { fps = FPS, parts = parts, frames = frames, cams = cams, puffs = puffs, fades = fades, width = 110 }))
 print(`filmed {total} frames, {#parts} parts`)

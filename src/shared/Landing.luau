@@ -38,9 +38,15 @@ function Landing.kind(was: Look?, now: Look): (Kind?, number)
 	return nil, 0
 end
 
--- Seconds it takes to sink.
+-- Seconds it takes to sink: slowly enough to watch it go (half a second read as a jerk: Kegan, 2027-01-02).
 function Landing.sinking(far: number): number
-	return math.clamp(0.26 + far / 200, 0.3, 0.48)
+	return math.clamp(0.8 + far / 80, 0.9, 1.4)
+end
+
+-- How far its paving has faded as it sinks (0 to 1).
+function Landing.paving(far: number, t: number): number
+	local u = math.clamp((t / Landing.sinking(far) - 0.7) / 0.28, 0, 1)
+	return u * u * (3 - 2 * u)
 end
 
 -- Seconds until it touches down (grow, sink: until it starts).
@@ -55,7 +61,9 @@ end
 function Landing.at(kind: Kind, far: number, t: number): number?
 	if kind == "sink" then
 		local long = Landing.sinking(far)
-		return if t > long + GONE then nil else -far * math.min(t / long, 1) ^ 2
+		local u = math.min(t / long, 1)
+		-- (Gently off, and gently to rest as the last of its roof goes under.)
+		return if t > long + GONE then nil else -far * u * u * (3 - 2 * u)
 	end
 	t -= Landing.LEAD
 	if kind == "grow" then

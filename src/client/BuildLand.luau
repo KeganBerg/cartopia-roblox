@@ -25,7 +25,7 @@ local WITHIN = 3 -- seconds after it that a building's redrawn because of it
 local DUST = "#d6cfbf"
 
 type Look = { x: number, z: number, turn: number, level: number, merged: number, tall: number }
-type One = { model: Model, parts: { BasePart }, rest: { CFrame }, kind: string, far: number, t: number, off: number, down: boolean, conn: RBXScriptConnection? }
+type One = { model: Model, parts: { BasePart }, rest: { CFrame }, kind: string, far: number, t: number, off: number, down: boolean, puffs: number, lot: { BasePart }, conn: RBXScriptConnection? }
 local known: { [string]: Look } = {}
 local ones: { One } = {}
 BuildLand._ones = ones
@@ -78,8 +78,8 @@ local function lookOf(m: Model): Look?
 	return { x = hit.CFrame.Position.X, z = hit.CFrame.Position.Z, turn = n("Turn", 0), level = n("Level", 1), merged = n("Merged", 1), tall = n("Height", hit.Size.Y) }
 end
 
--- Dust out from under its four sides, and the thud. `k`: how hard, 0 to 1.
-local function touch(m: Model, k: number)
+-- Dust out from under its four sides, and the thud. `k`: how hard, 0 to 1. `quiet`: only the dust.
+local function touch(m: Model, k: number, quiet: boolean?)
 	local hit = m.PrimaryPart
 	if not hit then
 		return
@@ -132,6 +132,9 @@ local function touch(m: Model, k: number)
 		p.Parent = workspace
 		e:Emit(math.ceil(math.clamp(wide / 2.6, 3, 16) * (0.5 + 0.5 * k) * (if low then 0.5 else 1)))
 		task.delay(1.4, p.Destroy, p)
+	end
+	if quiet then
+		return
 	end
 	local Sounds = script.Parent:WaitForChild("Sounds")
 	local Mixer = require(Sounds:WaitForChild("Mixer")) :: any
@@ -193,7 +196,7 @@ local function again()
 end
 
 function BuildLand.begin(m: Model, kind: string, far: number)
-	local o: One = { model = m, parts = {}, rest = {}, kind = kind, far = far, t = 0, off = 0, down = false, conn = nil }
+	local o: One = { model = m, parts = {}, rest = {}, kind = kind, far = far, t = 0, off = 0, down = false, puffs = 0, lot = {}, conn = nil }
 	if not alive(m) and not under(m) then
 		for _, d in m:GetDescendants() do
 			add(o, d)
@@ -206,6 +209,14 @@ function BuildLand.begin(m: Model, kind: string, far: number)
 				(d :: BasePart).CFrame += Vector3.new(0, o.off, 0)
 			end
 		end)
+	end
+	-- (Its paving fades with the last of its roof, rather than going all at once.)
+	if kind == "sink" then
+		for _, d in m:GetChildren() do
+			if d.Name == "Lot" and d:IsA("BasePart") then
+				table.insert(o.lot, d)
+			end
+		end
 	end
 	table.insert(ones, o)
 	shift(o, Landing.at(kind, far, 0) or 0)
@@ -221,7 +232,7 @@ function BuildLand.sink(m: Model): number
 	if not look or alive(m) or under(m) then
 		return 0
 	end
-	local far = look.tall + 2
+	local far = look.tall + 1.5
 	BuildLand.begin(m, "sink", far)
 	return Landing.sinking(far)
 end
@@ -236,9 +247,17 @@ function BuildLand.step(dt: number)
 			o.down = true
 			touch(o.model, if o.kind == "drop" then math.clamp(o.far / 9, 0.3, 1) else 0.15)
 		end
+		-- (Sinking, the ground's stirred all the way down.)
+		if not gone and o.kind == "sink" and o.puffs < 3 and o.t >= (o.puffs + 1) * Landing.sinking(o.far) * 0.24 then
+			o.puffs += 1
+			touch(o.model, 0.1, true)
+		end
 		local off = if gone then nil else Landing.at(o.kind, o.far, o.t)
 		if off then
 			shift(o, off)
+			for _, p in o.lot do
+				p.LocalTransparencyModifier = Landing.paving(o.far, o.t)
+			end
 			continue
 		end
 		table.remove(ones, i)
@@ -247,6 +266,9 @@ function BuildLand.step(dt: number)
 		end
 		if not gone then
 			shift(o, 0)
+			for _, p in o.lot do
+				p.LocalTransparencyModifier = 0
+			end
 			again()
 		end
 	end

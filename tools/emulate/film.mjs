@@ -76,6 +76,8 @@ window.draw = (f) => {
   const ps = (S.puffs && S.puffs[f]) || []
   while (puffs.length < ps.length) { const q = new T.Sprite(new T.SpriteMaterial({ map: haze, transparent: true, depthWrite: false })); w.add(q); puffs.push(q) }
   puffs.forEach((q, i) => { const p = ps[i]; q.visible = !!p; if (p) { q.position.set(...p.at); q.position.add(cam.position.clone().sub(q.position).setLength(2.5)); q.scale.setScalar(p.size); q.material.opacity = p.alpha; q.material.rotation = p.turn; q.material.color.set(p.colour) } })
+  // Pieces that fade: S.fades, a frame's { piece's number (from 0): how far it's faded }.
+  for (const [i, k] of Object.entries((S.fades && S.fades[f]) || {})) { const m = items[i].x.material; m.transparent = true; m.opacity = 1 - k; items[i].x.visible = k < 1 }
   items.forEach(({ x, scale }, i) => { const c = row.slice(i * 12, i * 12 + 12); M.set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1); x.matrix.multiplyMatrices(M, scale) })
   r.render(w, cam)
 }
