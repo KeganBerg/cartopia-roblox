@@ -20,6 +20,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local StreetLight = require(Shared:WaitForChild("StreetLight"))
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local WallArt = require(Shared:WaitForChild("WallArt")) :: any
 local ClockShift = require(script.Parent.ClockShift)
 local DayNight = require(script.Parent.DayNight)
 local Detail = require(script.Parent.Detail) :: any
@@ -41,7 +43,7 @@ StreetGlow.POOL_WIDE = 62 -- studs across
 StreetGlow.SHOP = { reach = 340, near = 60, spill = 0.3 }
 -- A traffic car's headlights on the road (your own are brighter: Reflections.HEAD).
 StreetGlow.BEAM = { range = 46, angle = 64, brightness = 1.6, reach = 210, color = Color3.fromHex("#fff1dc") }
-StreetGlow.STREAK = { strength = 0.7, wide = 2.6, long = 20, reach = 240, white = Color3.fromHex("#fff1dc"), red = Color3.fromHex("#ff2a1c") }
+StreetGlow.STREAK = { strength = 0.85, glow = 2.4, wide = 3.2, long = 26, reach = 240, white = Color3.fromHex("#fff1dc"), red = Color3.fromHex("#ff2a1c") }
 
 local folder: Folder? = nil
 local function holder(): Folder
@@ -81,6 +83,9 @@ local function flat(name: string): Flat
 	beam.TextureSpeed = 0
 	beam.LightEmission = 1
 	beam.LightInfluence = 0
+	-- (Drawn a touch nearer than it lies, or a kerb or a crossing's paint cuts it off in a straight line.)
+	beam.ZOffset = 1.5
+	beam.Brightness = if string.find(name, "Streak") then StreetGlow.STREAK.glow else 1
 	beam.Transparency = NumberSequence.new(1)
 	beam.Enabled = false
 	beam.Parent = part
@@ -148,8 +153,8 @@ local function pickPools(eye: Vector3, most: number, on: boolean)
 end
 
 -- ---------- The shops down the street ----------
-type Shop = { at: Vector3, frame: CFrame, w: number, tone: Color3, room: Color3, h: number, seed: number, key: string }
-type Lit = { model: Model, room: BasePart, dark: { BasePart }, glow: Glow, seen: number }
+type Shop = { at: Vector3, frame: CFrame, w: number, tone: Color3, room: Color3, h: number, seed: number, kind: string, key: string }
+type Lit = { model: Model, pic: ImageLabel, glow: Glow, seen: number }
 local CELL = 128
 local shops: { [number]: { Shop } } = {}
 local lit: { [Shop]: Lit } = {}
@@ -160,54 +165,64 @@ function StreetGlow.key(x: number, z: number): string
 	return `{math.round(x)},{math.round(z)}`
 end
 
--- (Neon burns pale colours white: the room is the shop's light at about two thirds.)
+-- (Each its own strength: no two rooms down a street are lit alike.)
 local function addShop(u: any)
 	local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
 	local tone = Color3.fromHex(StreetLight.shop(u.kind))
-	local dim = 0.56 + 0.16 * ((u.seed * 7) % 10) / 10
+	local dim = 0.62 + 0.3 * ((u.seed * 7) % 10) / 10
 	local at = frame.Position
 	local k = cell(math.floor(at.X / CELL), math.floor(at.Z / CELL))
 	shops[k] = shops[k] or {}
 	local h, s, v = tone:ToHSV()
-	table.insert(shops[k], { at = at, frame = frame, w = u.w, tone = tone, room = Color3.fromHSV(h, math.min(s * 1.5, 1), v * dim), h = ((u.seed * 37) % 101) / 101, seed = u.seed, key = StreetGlow.key(u.x, u.z) })
+	table.insert(shops[k], { at = at, frame = frame, w = u.w, tone = tone, room = Color3.fromHSV(h, s, v * dim), h = ((u.seed * 37) % 101) / 101, seed = u.seed, kind = u.kind, key = StreetGlow.key(u.x, u.z) })
 end
 StreetGlow.addShop = addShop
 
-local GOODS = { "#3d2b22", "#472a28", "#26332e", "#2b3040" }
+-- What's behind the glass from down the street: a soft picture of a lit shop, shelves, a counter or
+-- clothes on stands (tools/citytex/art), in the shop's own white. (A flat glowing panel with dark
+-- bars on it read as just that: Studio, 2027-01-02.)
+local INSIDES = { "shop-shelves", "shop-cafe", "shop-clothes" }
+local CAFE, CLOTHES = { ramen = true, bagels = true, sushi = true, bistro = true, tea = true, burgers = true, dimsum = true, chowder = true, diner = true, bakery = true, inn = true, fondue = true, juice = true, hotel = true }, { boutique = true, shoes = true, tailor = true, thrift = true }
+function StreetGlow.inside(kind: string, seed: number): string
+	return if CAFE[kind] then "shop-cafe" elseif CLOTHES[kind] then "shop-clothes" else INSIDES[if seed % 3 == 0 then 3 else 1]
+end
+local PPS = 12
 local function furnish(s: Shop): Lit
 	local m = Instance.new("Model")
 	m.Name = "ShopAfar"
-	local function put(name: string, a: number, y: number, b: number, w: number, h: number, d: number, color: Color3, material: Enum.Material): BasePart
-		local p = bare(name)
-		p.Size = Vector3.new(w, h, d)
-		p.CFrame = s.frame * CFrame.new(a, y, b)
-		p.Color = color
-		p.Material = material
-		p.Parent = m
-		return p
-	end
-	-- The lit room a little behind the glass, and a counter and goods standing dark against it.
 	local wide = s.w - 3.4
-	local room = put("ShopRoom", 0, 6.1, 1.1, wide, 11.6, 0.1, s.room, Enum.Material.Neon)
-	local dark = { put("ShopCounter", 0, 1.6, 0.9, wide, 2.6, 0.2, Color3.fromHex("#2a2420"), Enum.Material.SmoothPlastic) }
-	-- (A shelf or two and somebody's display, not a row of blocks: those read as castle walls.)
-	local n = math.clamp(math.floor(wide / 9), 2, 4)
-	for k = 0, n - 1 do
-		local r = (s.seed * 13 + k * 29) % 17 / 17
-		local a = -wide / 2 + (k + 0.5) * wide / n
-		local col = Color3.fromHex(GOODS[(s.seed + k) % #GOODS + 1])
-		if r < 0.55 then
-			for row = 1, 2 do
-				table.insert(dark, put("ShopGoods", a + (r - 0.3) * 2, 3.5 + row * 2.3, 0.9, wide / n * (0.45 + 0.3 * r), 0.28 + 0.5 * ((r * 7 + row * 0.37) % 1), 0.2, col, Enum.Material.SmoothPlastic))
-			end
-		else
-			table.insert(dark, put("ShopGoods", a, 4.6, 0.9, 1.3, 2.4, 0.2, col, Enum.Material.SmoothPlastic))
-			table.insert(dark, put("ShopGoods", a, 11, 0.9, 1.9, 1, 0.2, col, Enum.Material.SmoothPlastic))
-		end
+	local room = bare("ShopRoom")
+	room.Size = Vector3.new(wide, 11.6, 0.1)
+	room.CFrame = s.frame * CFrame.new(0, 6.1, 1.1)
+	room.Parent = m
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "ShopLit"
+	gui.Face = Enum.NormalId.Front
+	gui.LightInfluence = 0
+	gui.Brightness = 1
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = PPS
+	gui.Adornee = room
+	gui.Parent = room
+	local pic = Instance.new("ImageLabel")
+	pic.Name = "Picture"
+	pic.BackgroundTransparency = 1
+	pic.Size = UDim2.fromScale(1, 1)
+	-- (A wide shop shows it more than once, each about its own shape.)
+	local times = math.max(1, math.round(wide / 24))
+	pic.ScaleType = Enum.ScaleType.Tile
+	pic.TileSize = UDim2.fromScale(1 / times, 1)
+	pic.ImageColor3 = s.room
+	pic.ImageTransparency = 1
+	local art = WallArt[StreetGlow.inside(s.kind, s.seed)]
+	if art and art.image ~= 0 then
+		Pictures.set(pic, "Image", art.image)
+		gui:SetAttribute("Image", art.name)
 	end
+	pic.Parent = gui
 	m.Parent = holder()
 	local glow = { flat = table.remove(spare) or flat("ShopPool"), level = 0, at = (s.frame * CFrame.new(0, 0.25, -6)).Position, color = s.tone, want = true }
-	return { model = m, room = room, dark = dark, glow = glow, seen = 0 }
+	return { model = m, pic = pic, glow = glow, seen = 0 }
 end
 
 local function pickShops(eye: Vector3, most: number, night: number, on: boolean)
@@ -249,10 +264,7 @@ local function showShop(l: Lit, k: number)
 	k = math.round(k * 50) / 50
 	if k ~= l.seen then
 		l.seen = k
-		l.room.Transparency = 1 - k
-		for _, p in l.dark do
-			p.Transparency = 1 - k
-		end
+		l.pic.ImageTransparency = 1 - k
 	end
 end
 
@@ -426,7 +438,7 @@ function StreetGlow.step(dt: number)
 			local d = (p.Position - eye).Magnitude
 			-- (Soft round the one you're nearly under, whose real light is on.)
 			lay(g.flat, g.at, eye, StreetGlow.POOL_WIDE, StreetGlow.POOL_WIDE, g.color)
-			show(g.flat, StreetLight.pool(d, Reflections.showing(p)) * fade * g.level * math.clamp((d - 50) / 40, 0, 1))
+			show(g.flat, StreetLight.pool(d, Reflections.showing(p)) * fade * g.level * math.clamp((d - 30) / 40, 0, 1))
 		end
 	end
 	local S = StreetGlow.SHOP
@@ -441,8 +453,12 @@ function StreetGlow.step(dt: number)
 			local d = (s.at - eye).Magnitude
 			local far = math.clamp((S.reach - d) / (S.reach * 0.3), 0, 1)
 			showShop(l, g.level * far)
+			-- (Long across the shop's front and short out from it whichever way you look at it: laid the
+			-- other way, down the street, its end ran under the wall and left a slanted sliver.)
 			local wide = math.min(s.w * 0.9, 34)
-			lay(g.flat, g.at, eye, 16, wide, g.color)
+			local to = Vector3.new(eye.X - g.at.X, 0, eye.Z - g.at.Z)
+			local square = if to.Magnitude > 0.1 then math.abs(to.Unit:Dot(s.frame.LookVector)) else 1
+			lay(g.flat, g.at, eye, wide + (11 - wide) * square, 11 + (wide - 11) * square, g.color)
 			show(g.flat, S.spill * fade * g.level * far * math.clamp((d - S.near) / 40, 0, 1))
 		end
 	end

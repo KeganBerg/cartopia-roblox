@@ -29,6 +29,9 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
 local Crowns = require(Shared:WaitForChild("Crowns")) :: any
+local TowerLooks = require(Shared:WaitForChild("TowerLooks")) :: any
+local WallArt = require(Shared:WaitForChild("WallArt")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -403,6 +406,8 @@ local CROWN_WARM, CROWN_COOL = Color3.fromHex("#d98a2b"), Color3.fromHex("#3f86c
 local CROWN_DAY = Color3.fromHex("#7d868c")
 -- Window pictures drawn at this many pixels a stud (a SurfaceGui's canvas).
 local CITY_PPS = 0.5
+-- How see-through the sky in the towers' glass is at its strongest (client side, by day).
+local SKY_CLEAR = 0.1
 
 -- Builds the city round a town whose middle is at origin, into parent, and returns a function to
 -- call every frame (t: seconds since it appeared) that blinks its lights and lights its windows.
@@ -428,10 +433,18 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	-- texture shows only from in front), about half the skyline's pictures at any moment.
 	local paneFaces: { { tex: Texture, part: BasePart, at: Vector3, n: Vector3, on: boolean } } = {}
 	local glows: { SurfaceGui } = {}
+	local skies: { Texture } = {} -- the sky in the towers' glass
 	-- (Each lot's highest roof, by its seed, and the spires: where the red lights go.)
 	local roofs: { [any]: { cf: CFrame, size: Vector3, lift: number, out: number, foot: number, cool: boolean, seed: number, hex: string } } = {}
 	local spires: { { cf: CFrame, size: Vector3 } } = {}
 	local boxes: { { cf: CFrame, size: Vector3 } } = {}
+	-- (How high each lot goes: only its top roof has the full edge, see below.)
+	local peak: { [any]: number } = {}
+	for k, r in rows do
+		if r[4] >= 12 or r[6] >= 12 then
+			peak[r[9] or k] = math.max(peak[r[9] or k] or 0, r[2] + r[5] / 2)
+		end
+	end
 	for k, r in rows do
 		local size = Vector3.new(r[4], r[5], r[6])
 		local cf = CFrame.new(origin + Vector3.new(r[1], r[2], r[3])) * CFrame.fromEulerAnglesYXZ(0, r[7], 0)
@@ -471,17 +484,20 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		local out = FacadeShape.PROUD + (if stone then 1.8 else 1)
 		-- (Its foot in the band over the top floor's windows, so it never cuts them.)
 		local foot = size.Y / 2 - (1 - style.t) * cv * 0.7
-		local top = size.Y / 2 + Metro.CAP - 0.3
+		-- (A lower roof's edge stays under the sills of the floor beside or over it: higher, it cut
+		-- across those windows.)
+		local highest = r[2] + r[5] / 2 > (peak[r[9] or k] or 0) - 1
+		local top = size.Y / 2 + (if highest then Metro.CAP - 0.3 else math.min(Metro.CAP - 0.3, style.b * cv - 0.35))
 		local lift = top - 4
 		-- (On phones a bay goes without one; a shallow one never gets a roof deck of its own.)
-		if not plain and not (low and r[11]) then
+		if not plain and not (low and r[11]) and not r[13] then
 			local h, s, v = colour:ToHSV()
 			local cap = part(folder, Vector3.new(size.X + out * 2, top - foot, size.Z + out * 2), if stone then Color3.fromHSV(h, s * 0.7, math.min(1, v * 0.9)) else Color3.fromHSV(h, s * 0.7, math.min(0.62, v * 0.8)))
 			cap.Name = "Cornice"
 			cap.Material = if stone then Enum.Material.Limestone else Enum.Material.Metal
 			cap.CFrame = cf * CFrame.new(0, (foot + top) / 2, 0)
 		end
-		if plain or not (low or r[12]) then
+		if (plain or not (low or r[12])) and not r[13] then
 			-- (A low street's core gets one too, over its own walls: on phones as well, its roof would
 			-- be bare brick.)
 			local over = if plain then Vector3.new(size.X - 0.1, 0.3, size.Z - 0.1) else Vector3.new(size.X + out * 2 - 3, 0.3, size.Z + out * 2 - 3)
@@ -490,6 +506,20 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			deck.Material = if snowy then Enum.Material.Snow else Enum.Material.Concrete
 			deck.CastShadow = false
 			deck.CFrame = cf * CFrame.new(0, (if plain then size.Y / 2 else top) + 0.15, 0)
+		end
+		-- Its look from the street (shared/TowerLooks): ribs, crosses, slabs or bands over its windows.
+		local dress = r[14]
+		local looks = dress and TowerLooks.of(r[9], style.name)
+		if looks then
+			for _, c in TowerLooks.pieces(looks, size.X, size.Z, size.Y, style, r[8], dress.top and not Crowns.BY[r[9]], dress.homes, low) do
+				local q = part(folder, Vector3.new(c.w, c.h, c.d), Color3.fromHex(c.c))
+				-- (Over the roof it goes with the crowns: client/Lifts clears those for the roof terrace.)
+				q.Name = if c.over then "TowerCrown" else "TowerLook"
+				q.Material = (Enum.Material :: any)[c.m]
+				local turn = if c.face == 1 then math.pi elseif c.face == 2 then 0 elseif c.face == 3 then -math.pi / 2 else math.pi / 2
+				local deep = if c.face <= 2 then size.Z / 2 else size.X / 2
+				q.CFrame = cf * CFrame.Angles(0, turn, 0) * CFrame.new(c.x, c.y - size.Y / 2, deep + c.z) * CFrame.Angles(0, 0, c.rz or 0)
+			end
 		end
 		local key = r[9] or k
 		local best = roofs[key]
@@ -521,6 +551,25 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 				-- glass in a dark wall.)
 				if not side.own then
 					table.insert(panes, side.texture)
+				end
+				-- (Glass takes on more of the sky the higher it goes: pale with cloud at the top of the lot,
+				-- its own colour at the street. By day; not on phones and low graphics.)
+				local sky = WallArt["sky-rise"]
+				if (dress or bay) and style.wall == "Metal" and not low and sky and sky.image ~= 0 then
+					local high = math.max(TowerLooks.FROM, if dress then dress.high else 0, (peak[r[9] or k] or 0) - Metro.Y)
+					local rise = Instance.new("Texture")
+					rise.Name = "SkyRise"
+					rise.Face = face
+					Pictures.set(rise, "Texture", sky.image)
+					rise:SetAttribute("Image", sky.name)
+					rise.StudsPerTileU = 420
+					rise.StudsPerTileV = high
+					rise.OffsetStudsU = (r[9] or k) * 97 % 420
+					rise.OffsetStudsV = math.max(0, high - (r[2] + r[5] / 2 - Metro.Y))
+					rise.ZIndex = 2
+					rise.Transparency = SKY_CLEAR
+					rise.Parent = p
+					table.insert(skies, rise)
 				end
 				local half = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then size.X / 2 else size.Z / 2
 				table.insert(paneFaces, { tex = side.texture, part = p, at = cf.Position + normal * half, n = normal, on = true })
@@ -696,6 +745,9 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			return
 		end
 		lit = want
+		for _, tex in skies do
+			tex.Transparency = SKY_CLEAR + (1 - SKY_CLEAR) * want
+		end
 		for _, tex in panes do
 			tex.Transparency = want * 0.6
 		end

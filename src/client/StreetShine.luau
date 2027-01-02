@@ -25,9 +25,9 @@ StreetShine.BUDGET = {
 	phone = { pools = 3, streaks = 2, lights = 0, sweeps = 1 },
 	low = { pools = 3, streaks = 2, lights = 0, sweeps = 0 },
 }
-StreetShine.SIGNAL = { reach = 300, pool = 0.26, wide = 34, out = 17, streak = 0.8, thick = 3.2, range = 60, angle = 100, brightness = 1.2 }
+StreetShine.SIGNAL = { reach = 300, pool = 0.24, wide = 30, out = 17, streak = 1, thick = 4.4, range = 52, angle = 120, brightness = 0.55 }
 -- The shine: how far round the car it rides (to the side, up, to the front), its reach and strength.
-StreetShine.SWEEP = { side = 4, up = 4.2, front = 7.5, range = 10.5, brightness = 2.2 }
+StreetShine.SWEEP = { side = 5.5, up = 6, front = 8.5, range = 14, brightness = 1.25 }
 
 -- ---------- Traffic lights ----------
 type Face = { part: BasePart, out: Vector3, aim: Vector3, road: number, color: Color3, want: boolean, level: number, d: number, pool: any, streak: any }
@@ -115,7 +115,7 @@ local function signals(eye: Vector3, budget: any, night: number, wet: number, dt
 			f.streak = f.streak or table.remove(idle) or StreetGlow.flat("SignalStreak")
 			-- From just past the point under the lamp towards the eye, as Reflections' streaks run; the last one
 			-- picked has faded out by the distance of the next one waiting.
-			local long = math.min(30 + flat * 0.3, flat * 0.85)
+			local long = math.min(44 + flat * 0.4, flat * 0.9)
 			local dir = if flat > 0.1 then to.Unit else f.out
 			local nextOne = list[budget.streaks + 1]
 			local cut = if nextOne then nextOne.d else S.reach
@@ -135,7 +135,7 @@ local function signals(eye: Vector3, budget: any, night: number, wet: number, dt
 			local part, light = StreetGlow.bare("SignalLight"), Instance.new("SpotLight")
 			light.Face, light.Angle, light.Range, light.Shadows = Enum.NormalId.Front, S.angle, S.range, false
 			light.Parent = part
-			part.Parent = f.part.Parent
+			part.Parent = workspace -- (not beside its lamp: that folder goes when the city does)
 			l = { part = part, light = light }
 			lights[i] = l
 		end

@@ -204,7 +204,7 @@ local function glazed(name: string, pieces: { any }): any
 	local out, boxes = table.clone(pieces), {}
 	for _, p in pieces do
 		if p.win then
-			table.insert(boxes, { p = p, x = p.u, z = p.v, y0 = p.y - p.h / 2, y1 = p.y + p.h / 2, w = p.w, d = p.d, yaw = 0 })
+			table.insert(boxes, { p = p, x = p.u, z = p.v, y0 = p.y - p.h / 2, y1 = p.y + p.h / 2, w = p.w, d = p.d, yaw = 0, seed = p.seed })
 		end
 	end
 	for _, b in boxes do
@@ -233,7 +233,7 @@ local function glazed(name: string, pieces: { any }): any
 					end
 					local foot = math.max(y0, (f.first or 0) * f.cv)
 					local hid = true
-					for m = x0 + f.cu / 2, x1, f.cu do
+					for m = x0 + f.cu / 8, x1, f.cu * 3 / 8 do
 						for _, at in if foot < y1 then { (foot + y1) / 2 } else {} do
 							local y = b.y0 + at
 							local px, pz = fx + ax * m + n[1] * 2.5, fz + az * m + n[2] * 2.5

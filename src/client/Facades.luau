@@ -282,9 +282,9 @@ local function dropFace(fr: FaceRec, key: number?, soft: boolean?)
 end
 
 -- A tower as shared/Facades.ends wants it.
-local function body(part: BasePart): any
+local function body(part: BasePart, seed: number): any
 	local p, s, r = part.Position, part.Size, part.CFrame.RightVector
-	return { x = p.X, z = p.Z, y0 = p.Y - s.Y / 2, y1 = p.Y + s.Y / 2, w = s.X, d = s.Z, yaw = math.atan2(-r.Z, r.X) }
+	return { x = p.X, z = p.Z, y0 = p.Y - s.Y / 2, y1 = p.Y + s.Y / 2, w = s.X, d = s.Z, yaw = math.atan2(-r.Z, r.X), seed = seed }
 end
 
 -- Works out where a tower's corners may be wrapped and which of its floors show, against the towers
@@ -322,7 +322,7 @@ local function add(inst: Instance)
 	seed = if type(seed) == "number" then seed else math.floor(part.Position.X + part.Position.Z * 3)
 	wall = if type(wall) == "string" then "#" .. wall else "#" .. part.Color:ToHex()
 	local style = Shape.style(seed, wall)
-	local e: Entry = { part = part, faces = {}, radius = part.Size.Magnitude / 2, body = body(part) }
+	local e: Entry = { part = part, faces = {}, radius = part.Size.Magnitude / 2, body = body(part, seed) }
 	local blind = part:GetAttribute("FacadeBlind")
 	if type(blind) == "string" then
 		local list = {}
@@ -417,7 +417,7 @@ local function build(fr: FaceRec, ci: number, cj: number, contents: boolean?): C
 	model.Name = if contents then "Rooms" else "Windows"
 	local lights = {}
 	local low = lowGraphics()
-	local pieces = if contents then Shape.furnish(fr.f, ci, cj, low) else Shape.chunk(fr.f, ci, cj, low)
+	local pieces = if contents then Shape.furnish(fr.f, ci, cj, low) else Shape.chunk(fr.f, ci, cj, low, cj > 0 and fr.hidden[ci * 4096 + cj - 1] == true)
 	if contents and not low then
 		-- (What's out on the sills: flower boxes, air-conditioners.)
 		for _, p in Shape.sills(fr.f, ci, cj, Catalog.SEASON == "winter") do
@@ -531,12 +531,13 @@ local function wanted(eye: Vector3, from: Vector3, body: Vector3?, reach: number
 					local hid = fr.hidden[key]
 					if hid == nil then
 						-- Inside another tower (a podium, a wing)? Then it'd never be seen.
-						-- (Halfway up what shows of it over any building it stands behind, at each of its windows:
+						-- (Halfway up what shows of it over any building it stands behind, at each of its windows'
+						-- two sides and middle: a strip of one beside the wall it meets is wall to build too:
 						-- with one look at its middle, a bay over most of it left the rest a bare wall.)
 						local foot = math.max(y0, (f.first or 0) * f.cv)
 						hid = true
 						if foot < y1 then
-							for x = x0 + f.cu / 2, x1, f.cu do
+							for x = x0 + f.cu / 8, x1, f.cu * 3 / 8 do
 								local probe = fr.frame * Vector3.new(x, (foot + y1) / 2, 2.5)
 								local within = false
 								for _, other in near do

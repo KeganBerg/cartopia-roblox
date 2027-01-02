@@ -37,6 +37,7 @@ local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local WallArt = shared("WallArt")
+local TowerLooks = shared("TowerLooks")
 local Crowns = shared("Crowns")
 local StreetKit = shared("StreetKit")
 local StreetLight = shared("StreetLight")
@@ -850,6 +851,25 @@ local function blocks(): { Block }
 			end
 		end
 	end
+	-- The tall ones are painted again all together, so none stands by another like it (Facades.skyline).
+	local tall = {}
+	for _, b in out do
+		for _, l in b.lots do
+			if not l.garage and l.h > 260 and (not l.district or l.district == "downtown" or l.district == "financial") then
+				table.insert(tall, l)
+			end
+		end
+	end
+	table.sort(tall, function(a, b)
+		return if a.h ~= b.h then a.h > b.h else a.seed < b.seed
+	end)
+	local places = {}
+	for k, l in tall do
+		places[k] = { l.u, l.v, l.h, l.seed }
+	end
+	for k, hex in Facades.skyline(places) do
+		tall[k].hex = hex
+	end
 	-- On the low streets every shop gets its own building over it (rowBuildings).
 	for _, b in out do
 		for _, l in b.lots do
@@ -992,9 +1012,18 @@ local function relief(l: Lot, list: { { any } })
 			end
 		end
 		local floors = math.max(1, math.floor((H - Metro.BASE) / STOREY + 0.5))
+		-- (Its own storey, a little over or under STOREY: bays in it keep their floors level with its.)
+		local storey = (H - Metro.BASE) / floors
 		-- (A podium under a tower: its bays climb a few storeys up in front of the tower.)
 		local podium = not open and floors <= 2
 		local over = math.huge
+		-- (And the storey of the tower standing on it: a bay's floors go by that one from there up.)
+		local storey2 = storey
+		for _, o in list do
+			if o ~= m and o[3] >= 12 and math.abs(o[1] - H) < 1 then
+				storey2 = o[2] / math.max(1, math.floor(o[2] / STOREY + 0.5))
+			end
+		end
 		for _, o in list do
 			if o ~= m and o[3] >= 12 then
 				over = math.min(over, math.floor((o[1] + o[2] - Metro.BASE) / STOREY) - 2)
@@ -1010,7 +1039,7 @@ local function relief(l: Lot, list: { { any } })
 					p = if p > floors + 1 then p - 1 else p + 1
 				end
 				last = p
-				return Metro.BASE + STOREY * p
+				return if p > floors then H + storey2 * (p - floors) else Metro.BASE + storey * p
 			end
 			local up = if open and r < 0.4 then floors + 1 + math.floor(r * 5) else math.max(2, math.floor(floors * (0.35 + 0.5 * r) + 0.5))
 			if up == floors then
@@ -1029,7 +1058,22 @@ local function relief(l: Lot, list: { { any } })
 				up = math.min(up, math.floor(floors * fixed) - n % 2)
 			end
 			last = up
-			return Metro.BASE + STOREY * up
+			return Metro.BASE + storey * up
+		end
+		-- (One that climbs past the podium is two, one on the other, so each has the floors of the wall
+		-- behind it. joined: the lower one, no roof's edge on it.)
+		local function raise(b: { [any]: any })
+			local top = b[1] + b[2]
+			if podium and top > H + 1 then
+				local up = table.clone(b)
+				up[1], up[2] = H, top - H
+				b[2] = H - b[1]
+				b.joined = true
+				table.insert(bays, b :: any)
+				table.insert(bays, up :: any)
+			else
+				table.insert(bays, b :: any)
+			end
 		end
 		-- A bay out of side f, from a0 to a1 along it, its front `back` studs short of the lot's edge.
 		local function bay(f: { number }, a0: number, a1: number, back: number, h: number)
@@ -1048,7 +1092,7 @@ local function relief(l: Lot, list: { { any } })
 				-- (It hangs over the sidewalk: from the first floor up.)
 				b[1], b[2] = Metro.BASE, h - Metro.BASE
 			end
-			table.insert(bays, b :: any)
+			raise(b)
 		end
 		-- The corner tower: where two of its streets meet.
 		local corner: { number }? = nil
@@ -1063,7 +1107,9 @@ local function relief(l: Lot, list: { { any } })
 			local cu, cv = corner[1], corner[2]
 			local w = STOREY * (2 + math.floor(hash(s, 205) * 2)) + set
 			local d = STOREY * (2 + math.floor(hash(s, 206) * 2)) + set
-			table.insert(bays, { 0, rise(1), w, d, cu * (l.w / 2 - w / 2), cv * (l.d / 2 - d / 2) })
+			local c: { [any]: any } = { 0, rise(1), w, d, cu * (l.w / 2 - w / 2), cv * (l.d / 2 - d / 2) }
+			c.corner = true
+			raise(c)
 		end
 		-- And along each side: one bay, or on a long one two.
 		for k2, f in sides do
@@ -1155,7 +1201,11 @@ local function masses(l: Lot): { { any } }
 		local back = if hash(l.seed, 45) < 0.5 then -1 else 1
 		local side = if hash(l.seed, 46) < 0.5 then -1 else 1
 		table.insert(out, { 0, H, w, d * 0.5, 0, back * d * 0.25 })
-		table.insert(out, { 0, math.max(30, H * (0.35 + 0.4 * hash(l.seed, 47))), w * 0.5, d * 0.5, side * w * 0.25, -back * d * 0.25 })
+		-- (In whole storeys of the long one, so their floors meet level.)
+		local storey = (H - Metro.BASE) / math.max(1, math.floor((H - Metro.BASE) / STOREY + 0.5))
+		local low = math.max(30, H * (0.35 + 0.4 * hash(l.seed, 47)))
+		low = Metro.BASE + storey * math.max(1, math.floor((low - Metro.BASE) / storey + 0.5))
+		table.insert(out, { 0, low, w * 0.5, d * 0.5, side * w * 0.25, -back * d * 0.25 })
 		if H > 260 then
 			table.insert(out, { H, H * 0.15, w * 0.5, d * 0.35, side * w * 0.12, back * d * 0.25 })
 		end
@@ -1216,7 +1266,8 @@ function Metro.towers(hollow: boolean?): { { any } }
 	local out = {}
 	for _, b in blocks() do
 		for _, l in b.lots do
-			for _, m in masses(l) do
+			local list = masses(l)
+			for _, m in list do
 				if m[7] then
 					continue -- (a shop's own building: client/Farmland's, up close)
 				end
@@ -1226,8 +1277,19 @@ function Metro.towers(hollow: boolean?): { { any } }
 					y0 = Metro.BASE
 				end
 				local x, z = Metro.toWorld(l.u + m[5], l.v + m[6])
+				-- (What client/Horizon dresses it by, shared/TowerLooks: how high its lot goes, whether
+				-- anything stands on it, whether there are homes or a lift's rooms in it.)
+				local look = nil
+				if not l.row and not (m :: any).bay and not (m :: any).corner and l.h > TowerLooks.FROM and math.min(m[3], m[4]) >= 12 then
+					look = { high = l.h, top = true, homes = housed(l, m, list) or STILL[l.seed] ~= nil }
+					for _, o in list do
+						if o[3] >= 12 and not (o :: any).bay and o[1] >= m[1] + m[2] - 1 and math.abs(o[5] - m[5]) < m[3] / 2 and math.abs(o[6] - m[6]) < m[4] / 2 then
+							look.top = false
+						end
+					end
+				end
 				-- (A row lot's core: no cornice, its shops' buildings stand round it.)
-				table.insert(out, { x, Metro.Y + y0 + h / 2, z, m[3], h, m[4], Metro.YAW, l.hex, l.seed, if l.row then true else nil, (m :: any).bay, (m :: any).buried })
+				table.insert(out, { x, Metro.Y + y0 + h / 2, z, m[3], h, m[4], Metro.YAW, l.hex, l.seed, if l.row then true else nil, (m :: any).bay, (m :: any).buried, (m :: any).joined, look })
 			end
 		end
 	end
@@ -1541,8 +1603,10 @@ local function steps(out: { Piece }, l: Lot, list: { { any } }, winter: boolean)
 					continue
 				end
 				local o = at(end_ + e * 0.5, front - Facades.STEP - 0.5)
-				if o then
-					local back = (if across then o[6] else o[5]) * sgn + (if across then o[4] else o[3]) / 2
+				local back = if o then (if across then o[6] else o[5]) * sgn + (if across then o[4] else o[3]) / 2 else 0
+				-- (One deep enough has windows down its sides instead: shared/Facades.ends. On a low street
+				-- the shops' buildings are each their own.)
+				if o and (l.row or front - back < Facades.SHALLOW) then
 					put("Return", end_ + e * 0.1, 0.5, back - 0.2, front + Facades.PROUD - 0.52, lo - 0.05, SINK + math.min(m[1] + m[2], o[1] + o[2]) - 0.07, if glassy then style.bandC or hex else hex, if glassy then "Glass" else style.wall, if l.row then "fine" else "near")
 				end
 			end

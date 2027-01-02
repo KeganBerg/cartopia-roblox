@@ -225,7 +225,7 @@ return function(test)
 		end
 	end)
 
-	local RUNS = { Pier = true, Spandrel = true, Sill = true, Lintel = true, Fin = true, Corner = true }
+	local RUNS = { Pier = true, Spandrel = true, Sill = true, Lintel = true, Fin = true, Corner = true, Nook = true }
 	-- Kegan's "z fighting" (2026-12-28): the windows over Velora's shops.
 	test("facades: nothing set in the wall comes level with a chunk's edges", function()
 		for s, style in Facades.STYLES do
@@ -277,6 +277,82 @@ return function(test)
 				assert(p.y - p.h / 2 >= 27.9, `{p.n} inside the next building`)
 			end
 		end
+	end)
+
+	-- Kegan's "Alignment pass" (2027-01-02): windows at an inside corner ran into the next wall.
+	test("facades: windows beside another wall of the building stand clear of it, evenly", function()
+		local P = Facades.PROUD
+		for k, style in Facades.STYLES do
+			-- A 112 wide front (seed 9's building), and a bay 3 windows wide standing 13 out of its middle, 3
+			-- of its 6 floors tall.
+			local f = Facades.face(112, 84, "#c9b8a0", 9 * 4 + 2, style)
+			local bay = { x = 7, z = 20, y0 = 16, y1 = 16 + 42, w = 42, d = 26, yaw = 0, seed = 9 }
+			Facades.ends(f, { x = 0, y = 16, z = 20, ax = 1, az = 0 }, { bay })
+			assert(f.first == 0, "windows either side of a bay")
+			for j = 0, 5 do
+				for i = 0, 7 do
+					local l, r = Facades.opening(f, i, j)
+					local a = -56 + (i + style.l) * 14
+					local b = -56 + (i + style.r) * 14
+					if j > 2 then
+						assert(l and r and math.abs(l - a) + math.abs(r - b) < 0.01, `{style.name}: a window over the bay's roof moved`)
+					elseif l and r then
+						assert(l >= a - 0.01 and r <= b + 0.01 and r - l >= 4, `{style.name}: too narrow`)
+						-- (The bay's side, its own windows' skin and the same margin as any window's.)
+						if i <= 2 then
+							assert(r <= -14 - P - (1 - style.r) * 14 + 0.01, `{style.name}: window into the bay's left side`)
+						else
+							assert(l >= 28 + P + style.l * 14 - 0.01, `{style.name}: window into the bay's right side`)
+						end
+					else
+						assert(i >= 2 and i <= 6, `{style.name}: window {i} lost`)
+					end
+				end
+			end
+			-- No bar down the front of a stone or metal band between floors.
+			for _, p in Facades.chunk(f, 0, 0) do
+				if p.n == "Mullion" and style.bandM ~= "Glass" then
+					assert(p.z + p.d / 2 < P - style.bandBack, `{style.name}: a mullion across the band`)
+				end
+			end
+		end
+	end)
+
+	test("facades: no two tall towers near each other are built alike, and their looks clear the windows", function()
+		local Metro = require("../src/shared/Metro")
+		local TowerLooks = require("../src/shared/TowerLooks")
+		local middle, seen = {}, {}
+		for _, b in Metro.blocks() do
+			for _, l in b.lots do
+				if l.district == "financial" and l.h > 400 then
+					local name = Facades.style(l.seed, l.hex).name
+					for _, o in middle do
+						assert(o[3] ~= name or math.abs(o[1] - l.u) + math.abs(o[2] - l.v) > 400, `two {name} towers face each other`)
+					end
+					table.insert(middle, { l.u, l.v, name })
+				end
+			end
+		end
+		local parts, few = 0, 0
+		for _, r in Metro.towers(true) do
+			local dress = r[14]
+			local style = Facades.style(r[9], r[8])
+			local look = dress and TowerLooks.of(r[9], style.name)
+			if look then
+				local list = TowerLooks.pieces(look, r[4], r[6], r[5], style, r[8], dress.top, dress.homes)
+				parts += #list
+				few += #TowerLooks.pieces(look, r[4], r[6], r[5], style, r[8], dress.top, dress.homes, true)
+				for _, p in list do
+					seen[look] = true
+					assert(p.w > 0 and p.h > 0 and p.d > 0 and p.h < 2048 and p.z - p.d / 2 < 0.5 + Facades.PROUD, "a piece off the wall")
+					assert(p.over or p.y + p.h / 2 <= r[5] + 0.01 or p.rz or not dress.homes, "over the roof, and not said so")
+					assert(not (dress.homes and p.face <= 4 and p.w > 14 and p.h > 20 and not p.rz), "a slab before a home's windows")
+				end
+			end
+		end
+		assert(seen.ribs and seen.shafts and seen.belts, "a look nobody wears")
+		assert(parts < 3000, `{parts} parts`)
+		assert(few < 1800, `{few} parts on phones`)
 	end)
 
 	test("facades: a face onto an alley keeps its flat picture, and no corner wraps into it", function()

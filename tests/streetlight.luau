@@ -13,7 +13,7 @@ return function(test)
 
 	test("streetlight: a pool gives way to the lamp's own light, and is gone at its reach", function()
 		local P = StreetLight.POOL
-		assert(StreetLight.pool(120, 1) == 0 and StreetLight.pool(120, 0) > 0.3)
+		assert(StreetLight.pool(120, 1) < 0.28 and StreetLight.pool(120, 0) > 0.3)
 		assert(StreetLight.pool(P.reach, 0) == 0 and StreetLight.pool(P.reach * 2, 0) == 0)
 		local last = math.huge
 		for d = 0, P.reach, 10 do

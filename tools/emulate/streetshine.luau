@@ -84,7 +84,7 @@ for k = 0, 180 do -- (90 studs a second)
 	streak = math.max(streak, s.streaks)
 end
 print(string.format("  shine %.2f to %.2f, most in a frame %.2f", least, most, jump))
-check(most > 1.5 and least < most / 8, "each lamp's shine rises and falls")
+check(most > 0.9 and least < most / 8, "each lamp's shine rises and falls")
 check(jump < most / 6, "no jump on the car")
 check(streak == 1, "the traffic light's streak on a wet road")
 check(at(-540).lights == 1, "and its light on the road")
