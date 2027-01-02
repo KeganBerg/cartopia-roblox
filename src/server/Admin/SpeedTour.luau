@@ -1,5 +1,5 @@
 --!strict
--- The phone speed check (Kegan, 2026-12-29): one tap and the game takes itself round eleven places,
+-- The phone speed check (Kegan, 2026-12-29): one tap and the game takes itself round twelve places,
 -- times how smoothly this phone draws each one, and sends the readings by itself (Admin/SpeedReports).
 -- Only an admin's screen ever has this script (server/Admin copies it in beside the panel).
 --
@@ -365,7 +365,7 @@ end
 
 -- Goes to a stop. Returns whether it got there.
 local function travel(d: Deps, stop: any): boolean
-	if stop.how == "town" then
+	if stop.how == "town" or stop.how == "street" then
 		if d.TownCamera.isWalking() then
 			if not d.call("unstick", player.UserId) then
 				return false
@@ -413,6 +413,57 @@ local function lookInto(): any
 	return out
 end
 
+-- Over the road in the middle of most of the player's buildings, at a driver's height and a half.
+local function street(): CFrame?
+	local towns = workspace:FindFirstChild("Towns")
+	for _, town in if towns then towns:GetChildren() else {} do
+		if town:GetAttribute("Owner") ~= player.UserId then
+			continue
+		end
+		local roads, buildings = town:FindFirstChild("Roads"), town:FindFirstChild("Buildings")
+		local homes = {}
+		for _, b in if buildings then buildings:GetChildren() else {} do
+			if b:IsA("Model") then
+				table.insert(homes, b:GetPivot().Position)
+			end
+		end
+		local best, most = nil :: Vector3?, -1
+		for _, tile in if roads then roads:GetChildren() else {} do
+			local asphalt = tile:FindFirstChild("Asphalt")
+			if asphalt and asphalt:IsA("BasePart") then
+				local at, n = asphalt.Position, 0
+				for _, h in homes do
+					n += if (h - at).Magnitude < 65 then 1 else 0
+				end
+				if n > most then
+					best, most = at, n
+				end
+			end
+		end
+		return if best then CFrame.new(best + Vector3.new(0, 9, 0)) else nil
+	end
+	return nil
+end
+
+-- What the fine detail on a town's buildings and streets costs (client/TownDetail): with it, without, with.
+local function detail(): any
+	local home = workspace:FindFirstChild("TownDetail")
+	if not home then
+		return nil
+	end
+	local parts = all(home, function(d)
+		return d:IsA("BasePart") or d:IsA("Decal")
+	end)
+	local before = sample(OUT)
+	local back = set(parts, "LocalTransparencyModifier", 1)
+	task.wait(BREATH)
+	local without = sample(OUT)
+	back()
+	task.wait(BREATH)
+	local after = sample(OUT)
+	return { pieces = #parts, with = r1((before.mid + after.mid) / 2), without = without.mid, drawswith = before.draws, draws = without.draws, triswith = before.tris, tris = without.tris }
+end
+
 local function visit(d: Deps, stop: any, cover: Cover, looks: number): (any, boolean)
 	local row: any = { stop = stop.id, how = stop.how }
 	if stop.how == "drive" and player:GetAttribute("RaceGhost") == nil then
@@ -425,6 +476,21 @@ local function visit(d: Deps, stop: any, cover: Cover, looks: number): (any, boo
 	if not travel(d, stop) then
 		row.missed = true
 		return row, false
+	end
+	if stop.how == "street" then
+		view = street()
+		local cam = workspace.CurrentCamera
+		if not view or not cam then
+			row.missed = true
+			view = nil
+			return row, false
+		end
+		-- (The town view looks through a long lens. And the detail's told where the eye is.)
+		held({ cam }, "FieldOfView", 70)
+		player:SetAttribute("SpeedView", view)
+		undoable(function()
+			player:SetAttribute("SpeedView", nil)
+		end)
 	end
 	row.arrive = sample(SETTLE)
 	if stopped then
@@ -446,7 +512,7 @@ local function visit(d: Deps, stop: any, cover: Cover, looks: number): (any, boo
 		row.studs = if root and from then math.floor((root.Position - from).Magnitude) else 0
 	else
 		-- All the way round once, from over the player's head.
-		local at = (if root then root.Position else workspace.CurrentCamera.CFrame.Position) + Vector3.new(0, 9, 0)
+		local at = if stop.how == "street" and view then view.Position else (if root then root.Position else workspace.CurrentCamera.CFrame.Position) + Vector3.new(0, 9, 0)
 		local sums, counts = table.create(SECTORS, 0), table.create(SECTORS, 0)
 		local turned = 0
 		view = CFrame.new(at)
@@ -470,6 +536,9 @@ local function visit(d: Deps, stop: any, cover: Cover, looks: number): (any, boo
 	end
 	row.memory = memory()
 	row.count = census()
+	if stop.how == "street" and not stopped then
+		row.detail = detail()
+	end
 	local looked = false
 	if not stopped and looks < LOOK_INTO and stop.how ~= "drive" and stop.id ~= "townagain" and (row.now.mid > SMOOTH or (row.round and row.round[slowest] > SMOOTH)) then
 		row.without = lookInto()

@@ -494,6 +494,11 @@ function TownDetail.start()
 		end
 		local eye = cam.CFrame.Position
 		local lens = math.tan(math.rad(cam.FieldOfView) / 2) / math.tan(math.rad(35))
+		-- (The phone speed check holds the view somewhere of its own: server/Admin/SpeedTour.)
+		local held = Players.LocalPlayer:GetAttribute("SpeedView")
+		if typeof(held) == "CFrame" then
+			eye, lens = held.Position, 1
+		end
 		local low = Detail.low()
 		local near, far = if low then NEAR_LOW else NEAR, if low then FAR_LOW else FAR
 		local list: { { d: number, m: Model?, stand: Stand? } } = {}
